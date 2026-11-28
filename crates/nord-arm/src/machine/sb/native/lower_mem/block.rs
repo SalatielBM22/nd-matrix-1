@@ -12,12 +12,20 @@
 //! writes it back after the store of the lowest register, so a base that is not the lowest
 //! register of the list is stored updated (the register variable is read after the write-back).
 
-use super::access::{data_flags, host_addr};
+use super::access::{data_flags, host_addr, record};
 use super::mutant;
 use crate::machine::sb::exec_mem::{F_P, F_U, F_WB};
 use crate::machine::sb::native::emit::{NCtx, Unsupported};
+#[cfg(test)]
+use crate::machine::sb::testkit::logbus::kind as lk;
 use crate::machine::sb::uop::{k, Uop};
 use cranelift_codegen::ir::{types, InstBuilder};
+#[cfg(not(test))]
+mod lk {
+    //! Access kinds (`testkit::logbus::kind`), see `single.rs`.
+    pub const LOAD32: u8 = 2;
+    pub const STORE32: u8 = 5;
+}
 
 /// `ldm` / `stm`.
 pub(super) fn lower_block(cx: &mut NCtx<'_>, u: &Uop) -> Result<(), Unsupported> {
@@ -54,6 +62,8 @@ pub(super) fn lower_block(cx: &mut NCtx<'_>, u: &Uop) -> Result<(), Unsupported>
         };
         for (j, r) in order {
             let v = cx.b.ins().load(types::I32, fl, host, 4 * j as i32);
+            let at = cx.b.ins().iadd_imm(aligned, 4 * j as i64);
+            record(cx, lk::LOAD32, at, None, u.pc);
             cx.set_reg(r, v);
         }
         if wb && (list >> rn & 1 == 0 || mutant(866)) && !mutant(857) {
@@ -63,9 +73,16 @@ pub(super) fn lower_block(cx: &mut NCtx<'_>, u: &Uop) -> Result<(), Unsupported>
         if mutant(865) && wb {
             cx.set_reg(rn, wb_val);
         }
-        for (j, r) in regs.iter().copied().enumerate() {
+        let order: Vec<(usize, u8)> = if mutant(894) {
+            regs.iter().copied().enumerate().rev().collect()
+        } else {
+            regs.iter().copied().enumerate().collect()
+        };
+        for (j, r) in order {
             let v = cx.reg(r);
             cx.b.ins().store(fl, v, host, 4 * j as i32);
+            let at = cx.b.ins().iadd_imm(aligned, 4 * j as i64);
+            record(cx, lk::STORE32, at, Some((v, u32::MAX)), u.pc);
             if wb && j == 0 && !mutant(857) {
                 cx.set_reg(rn, wb_val);
             }

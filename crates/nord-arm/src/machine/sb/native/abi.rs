@@ -61,6 +61,10 @@ impl NativeCtl {
             limit,
             exit: 0,
             target: 0,
+            // a test build hands the access recorder of the thread to the code (`accesslog`)
+            #[cfg(test)]
+            pad: super::accesslog::active_pad(),
+            #[cfg(not(test))]
             pad: [0; 2],
         }
     }
@@ -101,6 +105,11 @@ pub const CTL_ARENA: usize = offset_of!(NativeCtl, arena);
 pub const CTL_LIMIT: usize = offset_of!(NativeCtl, limit);
 pub const CTL_EXIT: usize = offset_of!(NativeCtl, exit);
 pub const CTL_TARGET: usize = offset_of!(NativeCtl, target);
+/// Offset of `NativeCtl::pad`: zero in a product build; the access recorder of a test build
+/// (`accesslog`) puts its buffer address here as two little-endian words.
+///
+/// VERIFIED: `offset_of!`, 32 on 64-bit hosts, by `the_control_block_layout_is_the_documented_one`.
+pub const CTL_PAD: usize = offset_of!(NativeCtl, pad);
 
 /// Exit index native code returns for "run this instruction through the interpreter": the state
 /// is exact before the instruction and `r15` is its address.
@@ -164,8 +173,8 @@ mod tests {
         );
         assert_eq!(core::mem::size_of::<NativeCtl>(), 8 + 8 + 8 + 4 + 4 + 8);
         assert_eq!(
-            [CTL_TABLE, CTL_ARENA, CTL_LIMIT, CTL_EXIT, CTL_TARGET],
-            [0, 8, 16, 24, 28]
+            [CTL_TABLE, CTL_ARENA, CTL_LIMIT, CTL_EXIT, CTL_TARGET, CTL_PAD],
+            [0, 8, 16, 24, 28, 32]
         );
         assert_eq!(
             (ctl.limit, ctl.exit, ctl.target, ctl.pad),

@@ -21,6 +21,8 @@
 //! the driver does, before the entry): the optimiser may share them between accesses.
 
 use super::mutant;
+#[cfg(test)]
+use crate::machine::sb::native::abi::CTL_PAD;
 use crate::machine::sb::native::abi::{CTL_ARENA, CTL_TABLE, MASK_IDX, MASK_LOAD, MASK_STORE};
 use crate::machine::sb::native::emit::NCtx;
 use cranelift_codegen::ir::condcodes::IntCC;
@@ -32,6 +34,58 @@ pub(super) fn data_flags() -> MemFlags {
     MemFlags::new()
         .with_notrap()
         .with_endianness(Endianness::Little)
+}
+
+/// Test builds only: append `(kind, address, value, pc)` to the access recorder of the thread
+/// (`native::accesslog`) right after an access, so a test can compare the ordered access log with
+/// the interpreter's `LogBus`. `value` is the stored value and the mask that narrows it to the
+/// access width (a load logs 0, like `LogBus`). Nothing is emitted unless a recorder is alive on
+/// the lowering thread, and this function does not exist outside a test build.
+#[cfg(test)]
+pub(super) fn record(
+    cx: &mut NCtx<'_>,
+    kind: u8,
+    addr: Value,
+    value: Option<(Value, u32)>,
+    pc: u32,
+) {
+    use crate::machine::sb::native::accesslog::{recording, ENTRIES};
+    if !recording() {
+        return;
+    }
+    let fl = MemFlags::new().with_notrap();
+    let ptr = cx.ptr();
+    let log =
+        cx.b.ins()
+            .load(ptr, MemFlags::trusted(), cx.ctl, CTL_PAD as i32);
+    let n = cx.b.ins().load(types::I32, fl, log, 0);
+    let at = cx.b.ins().uextend(ptr, n);
+    let at = cx.b.ins().ishl_imm(at, 4);
+    let ent = cx.b.ins().iadd(log, at);
+    let v = match value {
+        None => cx.const32(0),
+        Some((v, 0xFFFF_FFFF)) => v,
+        Some((v, mask)) => cx.b.ins().band_imm(v, i64::from(mask)),
+    };
+    let k = cx.const32(u32::from(kind));
+    let p = cx.const32(pc);
+    for (j, x) in [k, addr, v, p].into_iter().enumerate() {
+        cx.b.ins().store(fl, x, ent, ENTRIES + 4 * j as i32);
+    }
+    let n1 = cx.b.ins().iadd_imm(n, 1);
+    cx.b.ins().store(fl, n1, log, 0);
+}
+
+/// Outside a test build there is no recorder: nothing is emitted.
+#[cfg(not(test))]
+#[inline(always)]
+pub(super) fn record(
+    _cx: &mut NCtx<'_>,
+    _kind: u8,
+    _addr: Value,
+    _value: Option<(Value, u32)>,
+    _pc: u32,
+) {
 }
 
 /// Emit the entry check and return the host address of the byte at guest address `a` (see the

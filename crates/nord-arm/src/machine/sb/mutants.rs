@@ -159,6 +159,23 @@ pub(crate) const MUTANTS: &[(u32, &str)] = &[
     ),
     #[cfg(feature = "sb-native")]
     (893, "native flow: a predicated body is one uop short"),
+    // W3-NINT (`native/difftest*.rs` kills them): the order of two stores to different words
+    // leaves the final memory equal, so only the access log sees it (894, 895)
+    #[cfg(feature = "sb-native")]
+    (894, "native mem: stm stores the highest register first"),
+    #[cfg(feature = "sb-native")]
+    (895, "native mem: strd stores the high word first"),
+    #[cfg(feature = "sb-native")]
+    (896, "native backend: bus.pc is not set after a static exit"),
+    #[cfg(feature = "sb-native")]
+    (
+        897,
+        "native backend: the fault of the stepped instruction is dropped",
+    ),
+    #[cfg(feature = "sb-native")]
+    (898, "native backend: the loop limit is unbounded"),
+    #[cfg(feature = "sb-native")]
+    (899, "native backend: a run is not refused while probing"),
 ];
 
 /// The mutant enabled on this thread, if any.
