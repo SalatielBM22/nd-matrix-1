@@ -98,7 +98,7 @@ impl SynthLayer {
             });
 
         let (sample_zone_idx, sample_step) = if let Some(sound) = &self.sample_sound {
-            if let Some(z_idx) = sound.zone_for_note(note) {
+            if let Some(z_idx) = sound.zone_for(note, velocity.clamp(1, 127)) {
                 let zone = &sound.zones[z_idx];
                 let step = if self.sample_pitch_fw {
                     crate::sinc::step_join::output_step(

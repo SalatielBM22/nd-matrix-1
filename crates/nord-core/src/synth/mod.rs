@@ -202,6 +202,8 @@ mod tests_resonance;
 #[cfg(test)]
 mod tests_sample_pitch;
 #[cfg(test)]
+mod tests_sample_velocity;
+#[cfg(test)]
 mod tests_strip;
 #[cfg(test)]
 mod tests_super_lp24_a25;
