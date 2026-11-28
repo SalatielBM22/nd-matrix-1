@@ -210,6 +210,8 @@ The ticks below mean the model exists and is tested. Which parts match the firmw
 
 **Goal:** Use the firmware's own DSP code as a test oracle ([D18](DECISIONS.md#d18-rust-sharc-oracle-validated-against-the-adi-cycle-accurate-simulator)) and the host firmware as the parameter-stream source ([D19](DECISIONS.md#d19-arm-firmware-emulation-harness-unicorn-as-the-parameter-stream-source)), then move proven constants and algorithms into `nord-core` as opt-in paths ([D22](DECISIONS.md#d22-opt-in-firmware-paths-in-nord-core-defaults-change-only-when-verified-end-to-end)). Specs: [sharc-core](specs/sharc-core.md), [organ-engine](specs/organ-engine.md), [effects-and-routing](specs/effects-and-routing.md), [piano-engine](specs/piano-engine.md), [synth-engine](specs/synth-engine.md). Policy: derived values only ([D20](DECISIONS.md#d20-derived-values-only-no-firmware-bytes-in-the-repository)).
 
+- [x] Measurement tool for every fast-engine fix: `audio_compare` scores two renders (lag, level, null depth, per-band spectral error, attack / T60, pass/fail) singly or as a `--batch` matrix of sounds x velocities ([audio-compare](specs/audio-compare.md), bean `ns4-a7cq`); thresholds are `ASSUMED` until swept against a known-good pair
+
 ### 7b.1 SHARC oracle (`crates/nord-sharc`)
 
 - [x] M1 decoder: `visa/` ports `tools/sharc_visa.py`; `sharc-disasm` output equals the Python listing on about 970,000 instruction lines ([sharc-core](specs/sharc-core.md) s5)
