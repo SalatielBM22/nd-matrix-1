@@ -5,6 +5,7 @@ members = [
     "crates/nord-tools",
     "crates/nord-sharc",
     "crates/nord-arm",
+    "crates/nord-lle",
     "crates/nord-gui",
     "crates/nord-plugin",
     "crates/nord-panel",
@@ -12,7 +13,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.1.6"
+version = "0.1.7"
 edition = "2021"
 license = "PolyForm-Noncommercial-1.0.0"
 publish = false

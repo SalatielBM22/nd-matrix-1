@@ -165,13 +165,29 @@ mod tests {
         );
         let mut fctx = FunctionBuilderContext::new();
         let mut cx = NCtx::new(&mut func, &mut fctx, &t);
-        for kind in [k::ADD_IMM, k::LDR_IMM, k::EXIT, k::CMP_GUARD_I] {
-            assert_eq!(
-                lower_uop(&mut cx, &Uop::new(kind, 0x1000)),
-                Err(Unsupported),
-                "kind {kind}"
-            );
-        }
+        // the fused family is routed to lower_flow (W2-NDP): the fused compare lowers now
+        assert_eq!(
+            lower_uop(&mut cx, &Uop::new(k::CMP_GUARD_I, 0x1000)),
+            Ok(()),
+            "CMP_GUARD_I is routed to lower_flow"
+        );
+        // A data-processing kind that touches r15 stays unsupported (I2).
+        let mut pc_add = Uop::new(k::ADD_IMM, 0x1000);
+        (pc_add.rd, pc_add.rn) = (15, 1);
+        assert_eq!(
+            lower_uop(&mut cx, &pc_add),
+            Err(Unsupported),
+            "ADD_IMM rd=r15"
+        );
+        let mut add = Uop::new(k::ADD_IMM, 0x1000);
+        (add.rd, add.rn, add.imm) = (1, 1, 1);
+        assert_eq!(
+            lower_uop(&mut cx, &add),
+            Ok(()),
+            "ADD_IMM is routed to lower_dp"
+        );
+        // the memory family reaches `lower_mem` (W2-NMEM): a load of r0 from [r0] lowers
+        assert_eq!(lower_uop(&mut cx, &Uop::new(k::LDR_IMM, 0x1000)), Ok(()));
         cx.exit_generic(0x1000);
         cx.finish();
         verify(&func);
