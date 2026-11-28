@@ -39,6 +39,12 @@ pub fn report(r: &Report) -> String {
         },
         r.verdict.worst_ratio
     );
+    if r.channel_count[0] != r.channel_count[1] {
+        o += &format!(
+            "  note: channel counts differ ({} vs {}), compared as the mean mix\n",
+            r.channel_count[0], r.channel_count[1]
+        );
+    }
     o += &format!(
         "  frames: reference {} test {} compared {} (length diff {:.3} s), rate {} Hz\n",
         r.frames.ref_frames,
@@ -132,5 +138,17 @@ mod tests {
         )
         .unwrap();
         assert!(report(&same).starts_with("same: PASS (exact"));
+        assert!(!report(&same).contains("channel counts differ"));
+        let x = synth(4_000, 0, 0.5);
+        let mixed = compare(
+            "m",
+            &sig(&[x.clone(), x.clone()]),
+            &sig(&[x]),
+            &[],
+            &Config::default(),
+        )
+        .unwrap();
+        assert!(report(&mixed)
+            .contains("note: channel counts differ (2 vs 1), compared as the mean mix"));
     }
 }

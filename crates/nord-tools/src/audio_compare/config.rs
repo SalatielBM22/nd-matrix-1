@@ -148,7 +148,8 @@ impl Config {
         for (k, v) in obj {
             match v {
                 Value::Number(n) => self.set_number(k, n.as_f64().unwrap_or(f64::NAN))?,
-                Value::String(s) => self.set_text(k, s)?,
+                Value::String(s) if k == "bands" => self.set_text(k, s)?,
+                Value::String(_) => return Err(format!("{k}: expected a number")),
                 _ => return Err(format!("{k}: expected a number or a string")),
             }
         }
@@ -217,6 +218,11 @@ mod tests {
         assert_eq!(a, b);
         assert!(b.apply_text("max-lag", "x").is_err());
         assert!(b.apply_text("bands", "x").is_err());
+        let text: Value = serde_json::from_str(r#"{"max-lag": "x"}"#).unwrap();
+        assert_eq!(
+            b.apply_json(text.as_object().unwrap()).unwrap_err(),
+            "max-lag: expected a number"
+        );
         let bad: Value = serde_json::from_str(r#"{"max-lag": [1]}"#).unwrap();
         assert!(b.apply_json(bad.as_object().unwrap()).is_err());
     }

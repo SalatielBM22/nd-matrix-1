@@ -56,6 +56,8 @@ pub fn find_lag(reference: &[f64], test: &[f64], search_lag: usize, window: usiz
     let start = or.min(ot);
     let r = &reference[start..reference.len().min(start + window)];
     let t = &test[start..test.len().min(start + window)];
+    // Correlation is zero beyond the longer window, so a larger search costs memory for nothing.
+    let search_lag = search_lag.min(r.len().max(t.len()));
     let m = (r.len().max(t.len()) + search_lag)
         .next_power_of_two()
         .max(2);
@@ -230,6 +232,15 @@ mod tests {
         assert!(find_lag(&tone, &tone, 500, 1 << 13).ambiguity > 0.9);
         let b = noise_burst(8_000, 0);
         assert!(find_lag(&b, &b, 500, 1 << 13).ambiguity < 0.5);
+    }
+
+    #[test]
+    fn a_huge_search_lag_is_clamped_instead_of_exhausting_memory() {
+        let r = burst(4_000, 10);
+        let t = burst(4_000, 25);
+        let a = find_lag(&r, &t, usize::MAX, 1 << 13);
+        assert_eq!(a.lag, 15);
+        assert_eq!(find_lag(&r, &t, 100_000_000_000, 1 << 13).lag, 15);
     }
 
     #[test]

@@ -105,6 +105,9 @@ pub fn parse_manifest(v: &Value) -> Result<Manifest, String> {
         _ => return Err("manifest must be an array or an object".into()),
     };
     let list = list.as_array().ok_or("\"pairs\" must be an array")?;
+    if list.is_empty() {
+        return Err("manifest has no pairs".into());
+    }
     let mut pairs = Vec::new();
     for (i, p) in list.iter().enumerate() {
         let text = |k: &str| {
@@ -310,6 +313,8 @@ mod tests {
         assert!(parse(r#"{"x":[]}"#).is_err());
         assert!(parse("3").is_err());
         assert!(parse(r#"{"pairs":3}"#).is_err());
+        assert!(parse(r#"{"pairs":[]}"#).unwrap_err().contains("no pairs"));
+        assert!(parse("[]").is_err());
         assert!(parse(r#"{"thresholds":3,"pairs":[]}"#).is_err());
         assert!(parse(
             r#"{"pairs":[{"reference":"a","test":"b","notes":[{"start_s":2,"end_s":1}]}]}"#
@@ -376,6 +381,9 @@ mod tests {
         } else {
             panic!("quiet pair should be scored");
         }
+        // A huge search lag is clamped: the batch finishes and every pair is still scored.
+        let huge = parse(r#"{"thresholds":{"search-lag":1e11},"pairs":[{"reference":"ref.wav","test":"same.wav"}]}"#).unwrap();
+        assert!(run_batch(&huge, &dir, &[]).unwrap()[0].pass());
         assert!(run_batch(&m, &dir, &[("max-level-db".into(), "x".into())])
             .unwrap()
             .iter()
@@ -383,7 +391,7 @@ mod tests {
     }
 
     #[test]
-    fn equal_ratios_keep_manifest_order_and_empty_batches_are_valid() {
+    fn equal_ratios_keep_manifest_order_and_an_empty_outcome_list_renders() {
         let mut v = vec![
             Outcome::Failed("b".into(), "e".into()),
             Outcome::Failed("a".into(), "e".into()),

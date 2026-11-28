@@ -15,6 +15,7 @@ Generic comparison of two renders of the same material: alignment, level, null d
 
 - WAV, float 32 or PCM 16, mono or stereo (any channel count is read), same sample rate in both files. A rate mismatch is an error (exit 2), never resampled.
 - Optional note list (JSON, section 6) that names time windows of the reference timeline.
+- Mono against stereo (or any channel-count mismatch) compares the mean mix; the text report says so and `channels.reference` / `channels.test` carry the counts.
 - Different lengths are allowed: the metrics run on the common range after the lag (section 2) and the report carries both lengths, the trims and `length_diff_s`.
 
 ## 2. Pipeline
@@ -68,7 +69,7 @@ Fixed analysis: FFT length 16384, periodic Hann window, hop 8192, whole frames o
 | `octave` | `1000 * 2^k` Hz, `k = -5..4` (31.25 Hz to 16 kHz), edges `fc * 2^(+-1/2)` |
 | `third` (default) | `1000 * 2^(k/3)` Hz, `k = -15..12`, edges `fc * 2^(+-1/6)` |
 
-Band level `L = 10 log10(max(sum of P[k] for bins with centre frequency in [lo, hi), 1e-12))`. A band takes part when `max(L_ref, L_test) > -90 dB` and it holds at least one bin. Then:
+The top band ends at 22.6 kHz (octave) or 18.0 kHz (third); content above that is not compared, which matters at 96 kHz. Band level `L = 10 log10(max(sum of P[k] for bins with centre frequency in [lo, hi), 1e-12))`. A band takes part when `max(L_ref, L_test) > -90 dB` and it holds at least one bin. Then:
 
 | Metric | Formula |
 |---|---|
@@ -125,7 +126,7 @@ Every threshold below is **ASSUMED** (no hardware evidence yet): a loose "same s
 
 A metric that is absent on both sides (a steady tone has no T60) is skipped. The verdict passes when every check passes. Exit code: 0 all pass, 1 any fail or error, 2 usage or I/O error.
 
-Search settings (also ASSUMED): `--search-lag` 2400 frames (50 ms at 48 kHz), `--align-frames` 262144 (5.5 s at 48 kHz), `--bands third`.
+Search settings (also ASSUMED): `--search-lag` 2400 frames (50 ms at 48 kHz; clamped to the window length, since correlation is zero beyond it), `--align-frames` 262144 (5.5 s at 48 kHz), `--bands third`.
 
 ## 5. Command line
 
@@ -158,7 +159,7 @@ Manifest (`--batch`), a bare array of pairs or:
 
 - Paths are relative to the manifest's directory. `notes` is a path or an inline list.
 - Settings precedence: defaults, manifest `thresholds`, pair `thresholds`, command-line flags. Keys are the flag names without dashes (`_` also works); `bands` takes a string.
-- Output: one table, worst first (`label, pass, ratio, worst check, lag, rms dB, null dB, band dB`), then one `SUMMARY_JSON {...}` line. `--json` prints the summary (`total`, `passed`, `failed`, `errors`, `worst_label`, `pairs` sorted by `worst_ratio` descending, ties in manifest order). A pair that cannot be read is an `error` row with ratio 1000 and does not stop the run.
+- Output: one table, worst first (`label, pass, ratio, worst check, lag, rms dB, null dB, band dB`), then one `SUMMARY_JSON {...}` line. `--json` prints the summary (`total`, `passed`, `failed`, `errors`, `worst_label`, `pairs` sorted by `worst_ratio` descending, ties in manifest order). A pair that cannot be read is an `error` row with ratio 1000 and does not stop the run. A manifest without pairs is an error (exit 2).
 - A matrix of sounds by velocities is one pair per cell, with the cell in the label.
 
 ## 7. Determinism and provenance
