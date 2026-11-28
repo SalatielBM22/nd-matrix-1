@@ -13,6 +13,8 @@
 use nord_core::lle_io::{LleEvent, LleInput, LleTelemetry, TelemetrySnapshot, Wire};
 
 /// Events the log keeps; later ones are counted in [`FakeBackend::lost`], not stored.
+/// ASSUMED: 4096 entries cover every test script (the longest logs about 10); it only bounds the
+/// test log, no hardware meaning.
 pub const LOG_CAPACITY: usize = 4096;
 
 /// Loopback backend; see the module doc.
