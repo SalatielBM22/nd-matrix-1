@@ -10,9 +10,9 @@ parent: ns4-lle1
 ---
 
 ## Context
-Gap G10 of the fast synth engine audit ([synth-fast-engine-audit](docs/research/synth-fast-engine-audit.md), bean `ns4-3hga`): Filter envelope depth: 8 octaves model against the 127 semitone firmware law. Rank 5 of 34: 190 factory programs, 345 sounding layers, audibility 3 of 5, score 570.
+Gap G10 of the fast synth engine audit ([synth-fast-engine-audit](../docs/research/synth-fast-engine-audit.md), bean `ns4-3hga`): Filter envelope depth: 8 octaves model against the 127 semitone firmware law. Rank 5 of 34: 190 factory programs, 345 sounding layers, audibility 3 of 5, score 570.
 
-Now: Default: `2^(amount x 8 x level)` octaves (`render.rs:531-537`, EMPIRICAL, one clip +/-1 octave). Firmware: 127 semitones (10.58 octaves) in the cutoff index sum, VERIFIED at the oracle, opt-in `--synth-fw-env-law` because the clips score worse ([default-flip-audit](default-flip-audit.md) s1, [synth-0x2f-filter-env-adr](synth-0x2f-filter-env-adr.md)).
+Now: Default: `2^(amount x 8 x level)` octaves (`render.rs:531-537`, EMPIRICAL, one clip +/-1 octave). Firmware: 127 semitones (10.58 octaves) in the cutoff index sum, VERIFIED at the oracle, opt-in `--synth-fw-env-law` because the clips score worse ([default-flip-audit](../docs/research/default-flip-audit.md) s1, [synth-0x2f-filter-env-adr](../docs/research/synth-0x2f-filter-env-adr.md)).
 
 Why this audibility: The filter envelope sweeps most factory sounds (345 layers with a non-zero amount); a depth error changes the tone of the attack on a whole class of programs.
 

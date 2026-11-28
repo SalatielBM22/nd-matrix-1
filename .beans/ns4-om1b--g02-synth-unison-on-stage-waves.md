@@ -10,9 +10,9 @@ parent: ns4-lle1
 ---
 
 ## Context
-Gap G02 of the fast synth engine audit ([synth-fast-engine-audit](docs/research/synth-fast-engine-audit.md), bean `ns4-3hga`): Unison knob ignored on firmware-stage ANALOG waves. Rank 7 of 34: 95 factory programs, 127 sounding layers, audibility 4 of 5, score 380.
+Gap G02 of the fast synth engine audit ([synth-fast-engine-audit](../docs/research/synth-fast-engine-audit.md), bean `ns4-3hga`): Unison knob ignored on firmware-stage ANALOG waves. Rank 7 of 34: 95 factory programs, 127 sounding layers, audibility 4 of 5, score 380.
 
-Now: The stage branch (`render.rs:361`) runs before the unison branch (`render.rs:366`); stage waves play their fixed P-word unison. The kOscUnison to stage-word mapping is not captured ([synth-unison-level](synth-unison-level.md) follow-up 2, OQ22).
+Now: The stage branch (`render.rs:361`) runs before the unison branch (`render.rs:366`); stage waves play their fixed P-word unison. The kOscUnison to stage-word mapping is not captured ([synth-unison-level](../docs/research/synth-unison-level.md) follow-up 2, OQ22).
 
 Why this audibility: The Unison knob is the main fattening control of leads and pads; on SUPER, MULTI, SHAPE and SYNC waves it does nothing (127 layers).
 

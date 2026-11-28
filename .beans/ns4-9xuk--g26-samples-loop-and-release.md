@@ -10,9 +10,9 @@ parent: ns4-lle1
 ---
 
 ## Context
-Gap G26 of the fast synth engine audit ([synth-fast-engine-audit](docs/research/synth-fast-engine-audit.md), bean `ns4-3hga`): SAMPLES loops: loop points and crossfade unverified, no release samples. Rank 15 of 34: 97 factory programs, 160 sounding layers, audibility 2 of 5, score 194.
+Gap G26 of the fast synth engine audit ([synth-fast-engine-audit](../docs/research/synth-fast-engine-audit.md), bean `ns4-3hga`): SAMPLES loops: loop points and crossfade unverified, no release samples. Rank 15 of 34: 97 factory programs, 160 sounding layers, audibility 2 of 5, score 194.
 
-Now: Loop end = stroke end, no cross-fade for `.nsmp4` (`sample_osc.rs:61-110`, `synth_sample.rs:129,140`), no release sample code ([synth-sample-kernel-rule](synth-sample-kernel-rule.md) s4).
+Now: Loop end = stroke end, no cross-fade for `.nsmp4` (`sample_osc.rs:61-110`, `synth_sample.rs:129,140`), no release sample code ([synth-sample-kernel-rule](../docs/research/synth-sample-kernel-rule.md) s4).
 
 Why this audibility: 160 sample layers loop; wrong loop points or no cross-fade would be heard as a click or a timbre change in the sustain; unverified rather than known wrong.
 

@@ -10,7 +10,7 @@ parent: ns4-lle1
 ---
 
 ## Context
-Gap G08 of the fast synth engine audit ([synth-fast-engine-audit](docs/research/synth-fast-engine-audit.md), bean `ns4-3hga`): Envelope rate tables are the stale sweep (up to 2.5x off). Rank 4 of 34: 289 factory programs, 581 sounding layers, audibility 2 of 5, score 578.
+Gap G08 of the fast synth engine audit ([synth-fast-engine-audit](../docs/research/synth-fast-engine-audit.md), bean `ns4-3hga`): Envelope rate tables are the stale sweep (up to 2.5x off). Rank 4 of 34: 289 factory programs, 581 sounding layers, audibility 2 of 5, score 578.
 
 Now: Knob index and record stepping are VERIFIED, the default tables are the stale sweep (`synth/fw_env_rates.rs:122`; 104 of 129 indexes off by more than 2 %). The settled tables are VERIFIED (D237, `synth-env-pass-period.md`) and opt-in (`--synth-settled-rates`).
 

@@ -10,7 +10,7 @@ parent: ns4-lle1
 ---
 
 ## Context
-Gap G21 of the fast synth engine audit ([synth-fast-engine-audit](docs/research/synth-fast-engine-audit.md), bean `ns4-3hga`): Polyphony 16 per layer and quietest-voice stealing have no firmware evidence. Rank 8 of 34: 275 factory programs, 533 sounding layers, audibility 1 of 5, score 275.
+Gap G21 of the fast synth engine audit ([synth-fast-engine-audit](../docs/research/synth-fast-engine-audit.md), bean `ns4-3hga`): Polyphony 16 per layer and quietest-voice stealing have no firmware evidence. Rank 8 of 34: 275 factory programs, 533 sounding layers, audibility 1 of 5, score 275.
 
 Now: 16 voices per layer, 3 pools (docs say 46; `synth/mod.rs:235`), steal the quietest amp envelope, no release-first rule (`voice_alloc.rs:82-98`, untagged, no steal test). Unison costs no voices.
 
@@ -21,7 +21,7 @@ Make the fast synth engine sound like the firmware on the factory programs that 
 
 ## Acceptance Criteria
 - [ ] Spec or firmware fact found and recorded in `docs/research/` with Checked, Sources, Question, Implications, Follow-ups: The firmware voice count, the pool split between layers, and the steal order.
-- [ ] LLE trace taken (or recorded as not needed): SY / SMP trace of 20 note-ons on one layer: which record is reused ([sy-live-chip](sy-live-chip.md) lists it as open).
+- [ ] LLE trace taken (or recorded as not needed): SY / SMP trace of 20 note-ons on one layer: which record is reused ([sy-live-chip](../docs/research/sy-live-chip.md) lists it as open).
 - [ ] Hardware recording compared (or recorded as not available): Hold 20 notes on a pad and listen for the dropped one.
 - [ ] Engine change with a unit test that fails without it and provenance tags (VERIFIED / EMPIRICAL / ASSUMED) on every new constant: Set the pool size and policy from the trace; add the steal test that is missing today.
 - [ ] `docs/specs/synth-engine.md` and the audit table updated in the same commit; `python tools/check_tests.py` and the checks of `AGENTS.md` pass

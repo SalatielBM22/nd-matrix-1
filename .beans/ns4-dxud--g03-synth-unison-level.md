@@ -10,7 +10,7 @@ parent: ns4-lle1
 ---
 
 ## Context
-Gap G03 of the fast synth engine audit ([synth-fast-engine-audit](docs/research/synth-fast-engine-audit.md), bean `ns4-3hga`): Unison level 3 to 6 dB low on the VA and WAVE paths. Rank 19 of 34: 36 factory programs, 45 sounding layers, audibility 4 of 5, score 144.
+Gap G03 of the fast synth engine audit ([synth-fast-engine-audit](../docs/research/synth-fast-engine-audit.md), bean `ns4-3hga`): Unison level 3 to 6 dB low on the VA and WAVE paths. Rank 19 of 34: 36 factory programs, 45 sounding layers, audibility 4 of 5, score 144.
 
 Now: Level `1 / sqrt(N)` (`render.rs:118-131`, EMPIRICAL); the firmware weights `0.92388 / 0.38268` are VERIFIED words (`--synth-unison-weights`, D178) and stay off until the SHAPE / MULTI / SUPER rows are refit (D194).
 

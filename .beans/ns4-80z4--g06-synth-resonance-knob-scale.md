@@ -10,7 +10,7 @@ parent: ns4-lle1
 ---
 
 ## Context
-Gap G06 of the fast synth engine audit ([synth-fast-engine-audit](docs/research/synth-fast-engine-audit.md), bean `ns4-3hga`): Resonance knob scaled by 0.95: peak Q several times too low at high settings. Rank 18 of 34: 56 factory programs, 74 sounding layers, audibility 3 of 5, score 168.
+Gap G06 of the fast synth engine audit ([synth-fast-engine-audit](../docs/research/synth-fast-engine-audit.md), bean `ns4-3hga`): Resonance knob scaled by 0.95: peak Q several times too low at high settings. Rank 18 of 34: 56 factory programs, 74 sounding layers, audibility 3 of 5, score 168.
 
 Now: The decode multiplies the knob by 0.95 (`cbin/synth_preset.rs:455`, covered only by the blanket 'scales ASSUMED'), then `fw_filter_law.rs:48` maps to table position 64 + 128 (r - 0.5): knob 127 reaches 121.6 instead of 127.999, knob 64 reaches 61.3 instead of 64.5. The oracle test feeds `knob / 127` and skips the decode.
 

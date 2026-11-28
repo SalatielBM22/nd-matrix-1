@@ -10,7 +10,7 @@ parent: ns4-lle1
 ---
 
 ## Context
-Gap G27 of the fast synth engine audit ([synth-fast-engine-audit](docs/research/synth-fast-engine-audit.md), bean `ns4-3hga`): SAMPLES pitch: 12-TET from the zone root, firmware zone key and tune unknown. Rank 11 of 34: 119 factory programs, 215 sounding layers, audibility 2 of 5, score 238.
+Gap G27 of the fast synth engine audit ([synth-fast-engine-audit](../docs/research/synth-fast-engine-audit.md), bean `ns4-3hga`): SAMPLES pitch: 12-TET from the zone root, firmware zone key and tune unknown. Rank 11 of 34: 119 factory programs, 215 sounding layers, audibility 2 of 5, score 238.
 
 Now: `voice_alloc.rs:100-115` (ASSUMED, `tests_sample_pitch.rs:26`); `--sample-pitch fw` (VERIFIED law, ASSUMED entry `e`) is off; the kernel key ignores Octave Shift.
 

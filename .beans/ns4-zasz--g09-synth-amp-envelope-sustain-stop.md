@@ -10,9 +10,9 @@ parent: ns4-lle1
 ---
 
 ## Context
-Gap G09 of the fast synth engine audit ([synth-fast-engine-audit](docs/research/synth-fast-engine-audit.md), bean `ns4-3hga`): Amp envelope has no 0.5 stop level: finite Decay falls to silence. Rank 14 of 34: 66 factory programs, 102 sounding layers, audibility 3 of 5, score 198.
+Gap G09 of the fast synth engine audit ([synth-fast-engine-audit](../docs/research/synth-fast-engine-audit.md), bean `ns4-3hga`): Amp envelope has no 0.5 stop level: finite Decay falls to silence. Rank 14 of 34: 66 factory programs, 102 sounding layers, audibility 3 of 5, score 198.
 
-Now: `sustain_level` is 0 or 1 (`synth_params.rs:120`); the oracle record chain stops at 0.5 (VERIFIED chain, audibility ASSUMED, [synth-env-law](synth-env-law.md) s3); opt-in `--synth-fw-adr-law`.
+Now: `sustain_level` is 0 or 1 (`synth_params.rs:120`); the oracle record chain stops at 0.5 (VERIFIED chain, audibility ASSUMED, [synth-env-law](../docs/research/synth-env-law.md) s3); opt-in `--synth-fw-adr-law`.
 
 Why this audibility: 102 layers have a finite Decay; whether the note stops at 0.5 or at silence is heard on every held note of those programs, but the hardware behaviour is not confirmed.
 

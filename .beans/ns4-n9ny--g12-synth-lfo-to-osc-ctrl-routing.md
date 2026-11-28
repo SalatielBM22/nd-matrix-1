@@ -10,7 +10,7 @@ parent: ns4-lle1
 ---
 
 ## Context
-Gap G12 of the fast synth engine audit ([synth-fast-engine-audit](docs/research/synth-fast-engine-audit.md), bean `ns4-3hga`): LFO to Osc Ctrl does not reach stage, SHAPE, SUPER or SAMPLES oscillators. Rank 17 of 34: 44 factory programs, 55 sounding layers, audibility 4 of 5, score 176.
+Gap G12 of the fast synth engine audit ([synth-fast-engine-audit](../docs/research/synth-fast-engine-audit.md), bean `ns4-3hga`): LFO to Osc Ctrl does not reach stage, SHAPE, SUPER or SAMPLES oscillators. Rank 17 of 34: 44 factory programs, 55 sounding layers, audibility 4 of 5, score 176.
 
 Now: Reaches WAVE (+/-0.5), FM (+/-0.4) and PURE pulses only (`render.rs:80-86,459`, `render_va.rs:67-70`); stage oscillators never read it.
 

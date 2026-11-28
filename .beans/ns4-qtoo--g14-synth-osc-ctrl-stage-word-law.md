@@ -10,7 +10,7 @@ parent: ns4-lle1
 ---
 
 ## Context
-Gap G14 of the fast synth engine audit ([synth-fast-engine-audit](docs/research/synth-fast-engine-audit.md), bean `ns4-3hga`): Osc Ctrl to stage shape word only checked at the idle word. Rank 9 of 34: 128 factory programs, 183 sounding layers, audibility 2 of 5, score 256.
+Gap G14 of the fast synth engine audit ([synth-fast-engine-audit](../docs/research/synth-fast-engine-audit.md), bean `ns4-3hga`): Osc Ctrl to stage shape word only checked at the idle word. Rank 9 of 34: 128 factory programs, 183 sounding layers, audibility 2 of 5, score 256.
 
 Now: `shape word = Osc Ctrl` is EMPIRICAL on two SHAPE programs; SHAPE SINE, SHAPE 3 / 4, SYNC, SUB use it unverified (`fw_stages/mod.rs:140-190`); 9 waves ignore Osc Ctrl.
 

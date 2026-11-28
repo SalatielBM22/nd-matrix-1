@@ -10,9 +10,9 @@ parent: ns4-lle1
 ---
 
 ## Context
-Gap G31 of the fast synth engine audit ([synth-fast-engine-audit](docs/research/synth-fast-engine-audit.md), bean `ns4-3hga`): Per-layer FX chain: engine reverb FDN and Mod 2 / amp stand-ins by default. Rank 6 of 34: 265 factory programs, 524 sounding layers, audibility 2 of 5, score 530.
+Gap G31 of the fast synth engine audit ([synth-fast-engine-audit](../docs/research/synth-fast-engine-audit.md), bean `ns4-3hga`): Per-layer FX chain: engine reverb FDN and Mod 2 / amp stand-ins by default. Rank 6 of 34: 265 factory programs, 524 sounding layers, audibility 2 of 5, score 530.
 
-Now: Reverb, Amp LP24 / HP24, Ensemble and the delay modes are engine models by default; the firmware reverb ports are VERIFIED against the oracle but off by owner veto; Mod 2 on synth chains borrows the piano unit's words (`fx/firmware_fx.rs:169`, [effects-and-routing](../specs/effects-and-routing.md)).
+Now: Reverb, Amp LP24 / HP24, Ensemble and the delay modes are engine models by default; the firmware reverb ports are VERIFIED against the oracle but off by owner veto; Mod 2 on synth chains borrows the piano unit's words (`fx/firmware_fx.rs:169`, [effects-and-routing](../docs/specs/effects-and-routing.md)).
 
 Why this audibility: Reverb is on in 265 of the synth programs, so any reverb mismatch is heard in most presets; the per-unit size is unknown, and the FX are audited elsewhere, hence 2.
 

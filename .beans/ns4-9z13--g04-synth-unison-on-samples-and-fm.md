@@ -10,7 +10,7 @@ parent: ns4-lle1
 ---
 
 ## Context
-Gap G04 of the fast synth engine audit ([synth-fast-engine-audit](docs/research/synth-fast-engine-audit.md), bean `ns4-3hga`): Unison ignored on SAMPLES and FM layers. Rank 20 of 34: 33 factory programs, 46 sounding layers, audibility 4 of 5, score 132.
+Gap G04 of the fast synth engine audit ([synth-fast-engine-audit](../docs/research/synth-fast-engine-audit.md), bean `ns4-3hga`): Unison ignored on SAMPLES and FM layers. Rank 20 of 34: 33 factory programs, 46 sounding layers, audibility 4 of 5, score 132.
 
 Now: `render.rs:453-496`; the doc says 'unmodelled'; the firmware has a detune set for samples that is not captured.
 

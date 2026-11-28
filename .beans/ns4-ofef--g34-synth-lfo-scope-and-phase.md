@@ -10,7 +10,7 @@ parent: ns4-lle1
 ---
 
 ## Context
-Gap G34 of the fast synth engine audit ([synth-fast-engine-audit](docs/research/synth-fast-engine-audit.md), bean `ns4-3hga`): LFO scope: one free-running phase per layer, no key sync or delay. Rank 12 of 34: 109 factory programs, 156 sounding layers, audibility 2 of 5, score 218.
+Gap G34 of the fast synth engine audit ([synth-fast-engine-audit](../docs/research/synth-fast-engine-audit.md), bean `ns4-3hga`): LFO scope: one free-running phase per layer, no key sync or delay. Rank 12 of 34: 109 factory programs, 156 sounding layers, audibility 2 of 5, score 218.
 
 Now: One free-running phase per layer, no key sync, no delay (`render.rs:19-20`); S/H is a sin-hash (ASSUMED).
 
@@ -21,7 +21,7 @@ Make the fast synth engine sound like the firmware on the factory programs that 
 
 ## Acceptance Criteria
 - [ ] Spec or firmware fact found and recorded in `docs/research/` with Checked, Sources, Question, Implications, Follow-ups: LFO state per voice or per layer in the firmware stage and its phase reset.
-- [ ] LLE trace taken (or recorded as not needed): PNO core 1 LFO words ([dsoundman-synth-lfo](dsoundman-synth-lfo.md) s6): rate words at two note-ons.
+- [ ] LLE trace taken (or recorded as not needed): PNO core 1 LFO words ([dsoundman-synth-lfo](../docs/research/dsoundman-synth-lfo.md) s6): rate words at two note-ons.
 - [ ] Hardware recording compared (or recorded as not available): A 0.5 Hz triangle on pitch, two notes 0.7 s apart.
 - [ ] Engine change with a unit test that fails without it and provenance tags (VERIFIED / EMPIRICAL / ASSUMED) on every new constant: Per-voice phase if the firmware has it; real S/H.
 - [ ] `docs/specs/synth-engine.md` and the audit table updated in the same commit; `python tools/check_tests.py` and the checks of `AGENTS.md` pass

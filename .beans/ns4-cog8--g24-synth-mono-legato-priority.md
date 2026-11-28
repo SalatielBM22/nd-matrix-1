@@ -10,9 +10,9 @@ parent: ns4-lle1
 ---
 
 ## Context
-Gap G24 of the fast synth engine audit ([synth-fast-engine-audit](docs/research/synth-fast-engine-audit.md), bean `ns4-3hga`): Mono, legato and voice priority semantics unverified. Rank 16 of 34: 60 factory programs, 86 sounding layers, audibility 3 of 5, score 180.
+Gap G24 of the fast synth engine audit ([synth-fast-engine-audit](../docs/research/synth-fast-engine-audit.md), bean `ns4-3hga`): Mono, legato and voice priority semantics unverified. Rank 16 of 34: 60 factory programs, 86 sounding layers, audibility 3 of 5, score 180.
 
-Now: `mono = mono or legato`, constant-rate glide, priority only in mono (`synth_params.rs:164-170`, `voice_alloc.rs:22-77`, untagged); the ARM voice-mode logic was not recovered ([synth-voice-control](synth-voice-control.md)).
+Now: `mono = mono or legato`, constant-rate glide, priority only in mono (`synth_params.rs:164-170`, `voice_alloc.rs:22-77`, untagged); the ARM voice-mode logic was not recovered ([synth-voice-control](../docs/research/synth-voice-control.md)).
 
 Why this audibility: 86 layers use Mono, Legato or a priority; the retrigger and glide rules are plausible but unverified.
 

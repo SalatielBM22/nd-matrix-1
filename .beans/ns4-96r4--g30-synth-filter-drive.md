@@ -10,9 +10,9 @@ parent: ns4-lle1
 ---
 
 ## Context
-Gap G30 of the fast synth engine audit ([synth-fast-engine-audit](docs/research/synth-fast-engine-audit.md), bean `ns4-3hga`): Filter Drive is decoded but plays nothing on the strip chain. Rank 10 of 34: 80 factory programs, 110 sounding layers, audibility 3 of 5, score 240.
+Gap G30 of the fast synth engine audit ([synth-fast-engine-audit](../docs/research/synth-fast-engine-audit.md), bean `ns4-3hga`): Filter Drive is decoded but plays nothing on the strip chain. Rank 10 of 34: 80 factory programs, 110 sounding layers, audibility 3 of 5, score 240.
 
-Now: `filter_drive` is decoded (`cbin/synth_preset.rs:418`) and only used by the legacy ZDF branch (`render.rs:605,640`); the strip chain ignores it. The drive byte does not move the stage record ([synth-env-oracle-trace](synth-env-oracle-trace.md)); its DSP effect was never traced.
+Now: `filter_drive` is decoded (`cbin/synth_preset.rs:418`) and only used by the legacy ZDF branch (`render.rs:605,640`); the strip chain ignores it. The drive byte does not move the stage record ([synth-env-oracle-trace](../docs/research/synth-env-oracle-trace.md)); its DSP effect was never traced.
 
 Why this audibility: 110 layers set Drive 1 to 3; whatever Drive does in the firmware (level, saturation) is absent.
 

@@ -223,7 +223,7 @@ Path: `cbin/synth_osc.rs:36` maps (category, wave) to a legacy waveform; `synth_
 | Unison 0 (363/213) | EXACT (trivial) | `render.rs:119` | none | `voice_alloc.rs` unison test | |
 | Unison 1, 2, 3 ratios (70/51, 57/47, 91/72) on the VA and WAVE paths | EXACT ratios | `synth_tables.rs:38,54` | VERIFIED ratios (`0x2f9ee8`), EMPIRICAL count and channels | `synth_tables.rs:128`, `voice_alloc.rs:241` | evidence: one pure-saw clip |
 | Unison level `1 / sqrt(N)` | APPROX, known 3 to 6 dB low | `render.rs:118-131` | EMPIRICAL | `tests_strip.rs:275,296` | firmware weights `0.92388 / 0.38268` VERIFIED but OFF |
-| Unison on stage waves (127 layers) | **IGNORED** | `render.rs:361` before `:370` | untagged | none | 33 of 45 ANALOG waves play their fixed P-word unison |
+| Unison on stage waves (127 layers) | **IGNORED** | `render.rs:361` before `:366` | untagged | none | 33 of 45 ANALOG waves play their fixed P-word unison |
 | Unison on SAMPLES, FM (46 layers) | IGNORED | `render.rs:453-496`, `synth/mod.rs:429-431` | doc "unmodelled" | none | |
 
 ### 4.4 Filter, envelopes
@@ -335,6 +335,8 @@ Programs and layers are from the bank (predicates in `crates/nord-tools/src/synt
 | 33 | G25 | SAMPLES Natural / No Dyn / Fast Atk option (kSmpDynamic) not decoded | 10 | 18 | 3 | 30 |
 | 34 | G28 | SAMPLES ignore fine and coarse tune | 2 | 4 | 3 | 6 |
 
+Caveat on the population-driven rows: G19, G21, G27 and G34 count the layers that *use* the feature (577 of 581 layers carry the SUSTPED bit because it is the firmware default; every SAMPLES layer is in G27), not layers where a difference was heard. Their audibility scores are ASSUMED judgements (G19: only when CC64 is used; G21: only past 16 voices) and the formula favours them for their population. Read their rank as 'cheap to settle and widely used', not as 'most wrong'.
+
 Reading the table: the formula favours broad, moderately audible items (G19, G07, G08, G10) over narrow, certain ones. The certain, high-audibility items with few programs sit lower and are the cheapest to settle: G15 WAVE bank (12 programs), G16 FM (25), G18 vibrato WHL / A.T. (31), G29 osc envelope to pitch depth (9), G11 LFO to cutoff depth (26), G13 osc envelope to Osc Ctrl (27). G21 ranks 8th only through its population (audibility 1).
 
 ### 5.1 Audibility reasons and current state of the top 20
@@ -412,7 +414,7 @@ Beans (parent `ns4-lle1`): G19 `ns4-zyx9`, G07 `ns4-dowg`, G01 `ns4-5m4r`, G08 `
 
 ## 8. Implications
 
-- **The default synth is closer to the firmware than the coverage table says.** Section 4.1 shows firmware stage cores (equal to the SHARC oracle) for 33 of the 45 ANALOG waves, covering all MULTI, SUPER, SYNC 1 to 8, SHAPE SINE 0 to 5, MISC, SHAPE 2 to 4. `program-coverage.md` still lists SHAPE SINE and SYNC as unmodelled; `cbin/synth_osc.rs:33`, `synth/mod.rs:324`, `render.rs:174`, `strip_path.rs:1`, the decode comments at `synth_preset.rs:87-93` and `synth-engine.md` s4.2 / s4.3 still describe the stage path as opt-in or the morphs as slot-less. These are doc and comment fixes, outside this PR.
+- **The default synth is closer to the firmware than the coverage table says.** Section 4.1 shows firmware stage cores (equal to the SHARC oracle) for 33 of the 45 ANALOG waves, covering all MULTI, SUPER, SYNC 1 to 3 and 6 to 8 (SYNC 4 and 5 run the stage on the idle pulse word, a placeholder), SHAPE SINE 0 to 5, MISC, SHAPE 2 to 4. `program-coverage.md` still lists SHAPE SINE and SYNC as unmodelled; `cbin/synth_osc.rs:33`, `synth/mod.rs:324`, `render.rs:174`, `strip_path.rs:1`, the decode comments at `synth_preset.rs:87-93` and `synth-engine.md` s4.2 / s4.3 still describe the stage path as opt-in or the morphs as slot-less. These are doc and comment fixes, outside this PR.
 - **The oscillator cores are exact; what surrounds them is not.** Every EXACT\* row has a fitted level row, an assumed P block or an Osc Ctrl link that was only checked at the idle word. The biggest default-path errors by population are not oscillators: the filter section is fitted (G07, G10), the envelope tables are stale (G08), the sample engine ignores velocity layering (G01), and Unison does nothing on 127 stage layers (G02).
 - **Two cheap, no-hardware fixes were found.** G06 (the `0.95` resonance scale; the oracle test skips the decode) and G18 (vibrato WHL / A.T. never read the wheel or aftertouch) are code-only, with the facts already in the repository.
 - **Two defaults differ from the firmware in a way a render does not show.** G19 (synth sustain pedal) and G18 only matter when a controller is used, so the factory sweeps and `render_hash` cannot see them.
