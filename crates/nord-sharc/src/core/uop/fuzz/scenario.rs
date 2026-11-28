@@ -11,6 +11,9 @@
 //! anything is written (a core with peripheral models is compared through its census), and
 //! programs that move float registers get the stale-extension fill (`Prep::stale`), because
 //! `exact_diff` compares the raw hidden extension bytes.
+use super::inject::Inject;
+use super::kinds;
+pub(super) use super::plant::{plant, plant_with};
 use super::ran::{fault_diff, Ran};
 use super::rig::Rig;
 use super::state::{aim_at, arm_interrupts, prepare, Prep, ISR_PC};
@@ -37,6 +40,8 @@ pub(super) enum Step {
     Maintain,
     /// The same through a synchronous translation service pumped on the calling thread.
     MaintainAsync,
+    /// An event at this step boundary, on both cores (`inject.rs`).
+    Inject(Inject),
 }
 
 /// A register a case pins to a value after the state fill (the aim of a store, the value it
@@ -202,32 +207,6 @@ impl Scenario {
     }
 }
 
-/// Wraps the handler of the `nth` (modulo their number) distinct fast uop kinds that `got` holds
-/// in `m`. Returns the kind, or `None` when every uop is a `NOP` or `Interp` uop. Kind 0 is the
-/// first in program order.
-pub(super) fn plant(got: &mut Core, m: Mutant, nth: usize) -> Option<UopKind> {
-    plant_with(got, nth, |h| perturb(h, m))
-}
-
-/// [`plant`] with any wrapper: replaces the handler of the chosen kind by `wrap(handler)`.
-pub(super) fn plant_with(
-    got: &mut Core,
-    nth: usize,
-    wrap: impl FnOnce(Handler) -> Handler,
-) -> Option<UopKind> {
-    let hot = got.uop.as_mut()?;
-    let mut kinds: Vec<UopKind> = Vec::new();
-    for u in hot.arena.iter().map(|u| UopKind(u.h)) {
-        if u != UopKind::NOP && u != UopKind::INTERP && u != UopKind::FIN && !kinds.contains(&u) {
-            kinds.push(u);
-        }
-    }
-    let kind = *kinds.get(nth.checked_rem(kinds.len())?)?;
-    let at = usize::from(kind.0);
-    hot.handlers[at] = wrap(hot.handlers[at]);
-    Some(kind)
-}
-
 /// Runs the plan on both cores; stops at the first difference.
 pub(super) fn run(s: &Scenario) -> Result<Ran, UopError> {
     let (mut want, mut got) = (s.core(), s.core());
@@ -236,12 +215,19 @@ pub(super) fn run(s: &Scenario) -> Result<Ran, UopError> {
     if let Some(m) = s.mutant {
         plant(&mut got, m, s.nth).expect("a fast uop to plant the mutant in");
     }
+    kinds::install(&mut got);
+    let (steps_at_start, mut faults, mut first) = (got.steps, 0, None);
     let mut rig = Rig::new(s);
     let mut diff = None;
     for step in &s.plan {
         match step {
             Step::Run(n) => {
-                diff = fault_diff(want.run(*n), got.run_uop(*n));
+                let (fa, fb) = (want.run(*n), got.run_uop(*n));
+                faults += u64::from(fb.is_some());
+                diff = fault_diff(fa, fb);
+                if first.is_none() {
+                    first = Some((got.uop_stats(), got.interrupts_taken()));
+                }
             }
             Step::Poke { word, value } => {
                 let (a, b) = (want.dm_write(*word, *value), got.dm_write(*word, *value));
@@ -262,6 +248,10 @@ pub(super) fn run(s: &Scenario) -> Result<Ran, UopError> {
             Step::MaintainAsync => {
                 rig.round(&mut got, &s.cfg);
             }
+            Step::Inject(e) => {
+                e.apply(&mut want);
+                e.apply(&mut got);
+            }
         }
         diff = diff.or_else(|| exact_diff(&want, &got));
         if diff.is_some() {
@@ -274,6 +264,11 @@ pub(super) fn run(s: &Scenario) -> Result<Ran, UopError> {
         taken: got.interrupts_taken(),
         installed: rig.installed(),
         fast_after_install: rig.fast_after_install(&got),
+        steps: got.steps - steps_at_start,
+        faults,
+        first: first.unwrap_or_default().0,
+        taken_first: first.map_or(0, |f| f.1),
+        kinds: kinds::take(),
     })
 }
 

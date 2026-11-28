@@ -1,4 +1,4 @@
-//! The environment knobs of the differential fuzz: how many cases, which seed, strict mode.
+//! The environment knobs of the differential fuzz: how many cases and which seed.
 //!
 //! OWNER: W3-FUZZ. The names are the ones of the other fuzz tests of the workspace
 //! (`NS4_FUZZ_CASES`, `NS4_FUZZ_SEED`, see `nord-arm/src/machine/sb/testkit.rs`), so one export
@@ -30,13 +30,6 @@ pub(super) fn seed() -> u64 {
     env_u64("NS4_FUZZ_SEED", 0)
 }
 
-/// Whether a recorded finding fails its test (`NS4_FUZZ_STRICT=1`). A finding is a defect in a
-/// file this package does not own: its test runs by default and prints the observation, so the
-/// finding is recorded without turning the suite red; strict mode asserts the correct behaviour.
-pub(super) fn strict() -> bool {
-    env_u64("NS4_FUZZ_STRICT", 0) != 0
-}
-
 /// The generator of one test: the same test number and seed offset always draw the same cases.
 pub(super) fn rng_for(test: u64) -> Rng {
     Rng::new(0x57A6_E4C0_DE00_0000 ^ test.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ seed())
@@ -61,9 +54,6 @@ mod tests {
         }
         if std::env::var_os("NS4_FUZZ_SEED").is_none() {
             assert_eq!(seed(), 0);
-        }
-        if std::env::var_os("NS4_FUZZ_STRICT").is_none() {
-            assert!(!strict());
         }
     }
 
