@@ -66,15 +66,24 @@ pub(crate) fn enter(core: &mut Core, hot: &UopHot, id: u32, room: u32) -> (Exit,
         (code, nc)
     };
     let (idx, done) = (nc.ctx.exit_idx, nc.ctx.done);
-    let attempted = idx + u32::from(!matches!(code, 0 | DEOPT));
-    let (a, n) = (attempted as usize, uops.len());
+    let n = uops.len();
     let c = table.counters();
-    Counters::add(&c.entries, 1);
-    Counters::add(&c.attempted, u64::from(attempted));
-    Counters::add(&c.inline_gross, u64::from(info.inline_prefix[a.min(n)]));
-    Counters::add(&c.helper_calls, u64::from(info.helper_prefix[a.min(n)]));
-    Counters::add(&c.fallbacks, nc.fallbacks);
-    Counters::add(&c.deopts, u64::from(code == DEOPT));
+    if code == 0 {
+        // the common exit: one add; the block's static totals are applied by `stats()`
+        info.full_runs.set(info.full_runs.get() + 1);
+        if nc.fallbacks != 0 {
+            Counters::add(&c.fallbacks, nc.fallbacks);
+        }
+    } else {
+        let attempted = idx + u32::from(code != DEOPT);
+        let a = (attempted as usize).min(n);
+        Counters::add(&c.entries, 1);
+        Counters::add(&c.attempted, u64::from(attempted));
+        Counters::add(&c.inline_gross, u64::from(info.inline_prefix[a]));
+        Counters::add(&c.helper_calls, u64::from(info.helper_prefix[a]));
+        Counters::add(&c.fallbacks, nc.fallbacks);
+        Counters::add(&c.deopts, u64::from(code == DEOPT));
+    }
     // SAFETY: `cp` is the live core again; `idx` is an index the generated code stored.
     unsafe {
         let ctx = &nc.ctx;

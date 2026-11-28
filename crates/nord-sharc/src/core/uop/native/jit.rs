@@ -32,12 +32,35 @@ fn opt_level() -> &'static str {
 
 /// The code memory of one engine.
 pub struct NativeModule {
-    module: JITModule,
+    /// `None` only inside `drop`.
+    module: Option<JITModule>,
     sig: Signature,
     fbc: FunctionBuilderContext,
     count: usize,
     pending: bool,
 }
+
+impl Drop for NativeModule {
+    /// Returns the code memory to the system. `JITModule` does not do it on drop (its memory
+    /// provider leaks the mappings unless `free_memory` is called), and a test run that arms
+    /// thousands of engines runs into the mapping limit of the process: `mprotect` then fails and
+    /// blocks silently stay in Tier 1.
+    fn drop(&mut self) {
+        if let Some(m) = self.module.take() {
+            // SAFETY: the module is dropped with the `NativeTable`, which lives in the `UopHot`
+            // of one core; no generated function runs while the table is dropped (`enter` holds
+            // `&UopHot` for the whole call, so it cannot overlap the drop), and no entry address
+            // is used afterwards (the slots die with the table).
+            unsafe { m.free_memory() };
+            #[cfg(test)]
+            FREED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        }
+    }
+}
+
+/// Modules whose memory was returned (test build only).
+#[cfg(test)]
+pub(crate) static FREED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 /// A block defined in the module, not yet finalized.
 pub(crate) struct Defined {
@@ -70,7 +93,7 @@ impl NativeModule {
         sig.params.push(AbiParam::new(p));
         sig.returns.push(AbiParam::new(types::I32));
         Ok(NativeModule {
-            module,
+            module: Some(module),
             sig,
             fbc: FunctionBuilderContext::new(),
             count: 0,
@@ -81,9 +104,10 @@ impl NativeModule {
     /// Emits and defines the function of block `d`. The function is callable only after
     /// [`NativeModule::finalize`].
     pub(crate) fn define(&mut self, d: &BlockDesc<'_>) -> Result<Defined, String> {
-        let ptr = self.module.target_config().pointer_type();
-        let cc = self.module.isa().default_call_conv();
-        let mut ctx = self.module.make_context();
+        let module = self.module.as_mut().ok_or("module freed")?;
+        let ptr = module.target_config().pointer_type();
+        let cc = module.isa().default_call_conv();
+        let mut ctx = module.make_context();
         ctx.func.signature = self.sig.clone();
         let built = {
             let mut fb = FunctionBuilder::new(&mut ctx.func, &mut self.fbc);
@@ -94,28 +118,27 @@ impl NativeModule {
         let built = match built {
             Ok(b) => b,
             Err(e) => {
-                self.module.clear_context(&mut ctx);
+                module.clear_context(&mut ctx);
                 return Err(e);
             }
         };
         let name = format!("nb{}", self.count);
         self.count += 1;
-        let id = self
-            .module
+        let id = module
             .declare_function(&name, Linkage::Local, &self.sig)
             .map_err(|e| e.to_string())?;
         #[cfg(test)]
         let want_disasm = std::env::var_os("NORD_UOP_NATIVE_DISASM").is_some();
         #[cfg(test)]
         ctx.set_disasm(want_disasm);
-        let r = self.module.define_function(id, &mut ctx);
+        let r = module.define_function(id, &mut ctx);
         #[cfg(test)]
         if want_disasm {
             if let Some(v) = ctx.compiled_code().and_then(|c| c.vcode.as_ref()) {
                 eprintln!("native-disasm {name}:\n{v}");
             }
         }
-        self.module.clear_context(&mut ctx);
+        module.clear_context(&mut ctx);
         r.map_err(|e| format!("{e:?}"))?;
         self.pending = true;
         Ok(Defined { id, built })
@@ -124,9 +147,8 @@ impl NativeModule {
     /// Makes every defined function executable.
     pub fn finalize(&mut self) -> Result<(), String> {
         if self.pending {
-            self.module
-                .finalize_definitions()
-                .map_err(|e| e.to_string())?;
+            let module = self.module.as_mut().ok_or("module freed")?;
+            module.finalize_definitions().map_err(|e| e.to_string())?;
             self.pending = false;
         }
         Ok(())
@@ -134,7 +156,9 @@ impl NativeModule {
 
     /// The entry address of a finalized function.
     pub(crate) fn address(&self, d: &Defined) -> usize {
-        self.module.get_finalized_function(d.id) as usize
+        self.module
+            .as_ref()
+            .map_or(0, |m| m.get_finalized_function(d.id) as usize)
     }
 
     /// Functions defined so far.
@@ -169,6 +193,29 @@ mod tests {
         assert_ne!(m.address(&a), 0);
         assert_ne!(m.address(&a), m.address(&b));
         assert_eq!((m.functions(), a.built.modes.len()), (2, 1));
+    }
+
+    #[test]
+    fn dropping_a_module_returns_its_code_memory() {
+        use std::sync::atomic::Ordering::Relaxed;
+        let before = FREED.load(Relaxed);
+        for _ in 0..3 {
+            let mut m = NativeModule::new().unwrap();
+            let h: Vec<Handler> = crate::core::uop::hot::UopHot::handler_table().into_vec();
+            let uops = [Uop::new(UopKind::NOP, 1, 0x12_0000, 0, 0)];
+            let d = BlockDesc {
+                uops: &uops,
+                cum: &[0],
+                need: 1,
+                fin: &[(0x12_0001, false)],
+                handlers: &h,
+                cfg: EmitCfg::default(),
+            };
+            m.define(&d).unwrap();
+            m.finalize().unwrap();
+        }
+        // other tests free modules concurrently, so at least ours
+        assert!(FREED.load(Relaxed) >= before + 3);
     }
 
     #[test]

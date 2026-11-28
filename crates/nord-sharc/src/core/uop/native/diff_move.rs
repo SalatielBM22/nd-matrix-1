@@ -92,6 +92,17 @@ fn dag_into_code(c: &mut Core, rng: &mut Rng) {
     c.rwatch_on = false;
 }
 
+/// [`dag`] with every index at the last word of a live circular buffer, so a positive
+/// post-modify wraps.
+fn dag_wrapping(c: &mut Core, rng: &mut Rng) {
+    dag_data(c, rng);
+    c.mode1 |= 1 << 24;
+    for k in 0..16 {
+        c.l[k] = 4 + rng.below(28);
+        c.b[k] = c.i[k].wrapping_sub(c.l[k] - 1);
+    }
+}
+
 /// [`dag`] with the data region of the indices watched for writes and for reads.
 fn dag_watched(c: &mut Core, rng: &mut Rng) {
     dag(c, rng);
@@ -179,6 +190,7 @@ fn every_move_mutant_is_caught() {
         let prep = match m {
             NMutant::StoreSkipsCodeGuard => dag_into_code,
             NMutant::StoreSkipsWatch | NMutant::LoadSkipsRwatch => dag_watched,
+            NMutant::PostModifyIgnoresCircular => dag_wrapping,
             _ => dag,
         };
         let outs = run_cases_with(&p, 0xB30_0000, 600, 6, FAM_MOVE, Some(m), prep);

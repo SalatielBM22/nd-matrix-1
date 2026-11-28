@@ -70,6 +70,21 @@ pub struct BlockInfo {
     pub inline_prefix: Box<[u32]>,
     /// Calls of `native_after` / `native_quiet` among the first `k` uops (`len + 1` entries).
     pub helper_prefix: Box<[u32]>,
+    /// Runs of the block that reached its end (one add on the hot path of `enter`; the counters
+    /// of those runs are `full_runs` times the static totals of the block).
+    pub full_runs: Cell<u64>,
+}
+
+impl BlockInfo {
+    /// Uops attempted, inline-capable uops and helper calls of one run to the end of the block.
+    fn totals(&self) -> (u64, u64, u64) {
+        let last = |p: &[u32]| u64::from(p.last().copied().unwrap_or(0));
+        (
+            u64::from(self.len),
+            last(&self.inline_prefix),
+            last(&self.helper_prefix),
+        )
+    }
 }
 
 /// Counters of the native tier. Deterministic: counts, never times. Updated by `enter` after
@@ -165,19 +180,30 @@ impl NativeTable {
         self.infos.get(slot as usize)?.as_ref()
     }
 
-    /// The counters.
+    /// The counters. Runs that reached the end of their block are counted per slot (one add on
+    /// the entry path) and expanded here with the static totals of the block.
     pub fn stats(&self) -> NativeStats {
         let c = &self.counters;
-        let (attempted, gross, fallbacks) =
-            (c.attempted.get(), c.inline_gross.get(), c.fallbacks.get());
+        let (mut entries, mut attempted, mut gross, mut helpers) = (
+            c.entries.get(),
+            c.attempted.get(),
+            c.inline_gross.get(),
+            c.helper_calls.get(),
+        );
+        for info in self.infos.iter().flatten() {
+            let (n, (len, inl, hel)) = (info.full_runs.get(), info.totals());
+            (entries, attempted) = (entries + n, attempted + n * len);
+            (gross, helpers) = (gross + n * inl, helpers + n * hel);
+        }
+        let fallbacks = c.fallbacks.get();
         NativeStats {
-            entries: c.entries.get(),
+            entries,
             declined: c.declined.get(),
             attempted,
             inline_uops: gross - fallbacks,
             handler_calls: attempted - gross + fallbacks,
             fallbacks,
-            helper_calls: c.helper_calls.get(),
+            helper_calls: helpers,
             deopts: c.deopts.get(),
         }
     }
@@ -190,6 +216,9 @@ impl NativeTable {
     /// Zeroes the counters.
     pub fn reset_stats(&self) {
         self.counters.reset();
+        for info in self.infos.iter().flatten() {
+            info.full_runs.set(0);
+        }
     }
 
     /// The entry of `slot`, or `None` when it is free, tombstoned or out of range.
@@ -202,7 +231,15 @@ impl NativeTable {
         if let Some(e) = self.entries.get_mut(slot as usize) {
             self.used -= usize::from(*e != 0);
             *e = 0;
-            self.infos[slot as usize] = None;
+            // the runs of the dropped block stay in the counters
+            if let Some(info) = self.infos[slot as usize].take() {
+                let (n, (len, inl, hel)) = (info.full_runs.get(), info.totals());
+                let c = &self.counters;
+                Counters::add(&c.entries, n);
+                Counters::add(&c.attempted, n * len);
+                Counters::add(&c.inline_gross, n * inl);
+                Counters::add(&c.helper_calls, n * hel);
+            }
         }
     }
 }
@@ -222,6 +259,42 @@ mod tests {
         assert_eq!((t.get(0), t.len()), (None, 1));
         assert_eq!(t.install(0x3000), Some(0), "the freed slot is reused first");
         assert_eq!(t.capacity(), SLOTS);
+    }
+
+    fn info(len: u32, inline: u32, helpers: u32) -> BlockInfo {
+        BlockInfo {
+            pc: 0x12_0000,
+            len,
+            code_hash: 7,
+            inline_prefix: vec![0, 0, inline].into(),
+            helper_prefix: vec![0, 0, helpers].into(),
+            full_runs: Cell::new(0),
+        }
+    }
+
+    #[test]
+    fn runs_to_the_end_of_a_block_expand_with_its_totals_and_survive_a_tombstone() {
+        let mut t = NativeTable::new();
+        let s = t.install_block(0x1000, info(2, 1, 1)).unwrap();
+        t.info(s).unwrap().full_runs.set(3);
+        // a partial run goes through the counters
+        let c = t.counters();
+        Counters::add(&c.entries, 1);
+        Counters::add(&c.attempted, 1);
+        Counters::add(&c.inline_gross, 1);
+        let want = NativeStats {
+            entries: 4,
+            attempted: 7,
+            inline_uops: 4,
+            handler_calls: 3,
+            helper_calls: 3,
+            ..Default::default()
+        };
+        assert_eq!(t.stats(), want);
+        t.tombstone(s);
+        assert_eq!(t.stats(), want, "the dropped block's runs stay counted");
+        t.reset_stats();
+        assert_eq!(t.stats(), NativeStats::default());
     }
 
     #[test]

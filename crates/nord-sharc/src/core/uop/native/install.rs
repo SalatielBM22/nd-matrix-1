@@ -25,7 +25,7 @@ use crate::core::Core;
 use crate::visa::Kind;
 
 /// What one install did.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct NativeReport {
     /// Live blocks without a native slot when the install started.
     pub candidates: u32,
@@ -38,6 +38,8 @@ pub struct NativeReport {
     /// Uops of the installed blocks emitted inline, and those emitted as calls.
     pub inline_uops: u32,
     pub call_uops: u32,
+    /// The first reason a block was refused (an emitter or Cranelift error), for diagnostics.
+    pub first_error: Option<String>,
 }
 
 impl Core {
@@ -130,15 +132,24 @@ impl Core {
             };
             match table.module.as_mut().map(|m| m.define(&d)) {
                 Some(Ok(def)) => defined.push((k, def)),
-                _ => report.refused += 1,
+                other => {
+                    report.refused += 1;
+                    if let Some(Err(e)) = other {
+                        report.first_error.get_or_insert(e);
+                    }
+                }
             }
         }
         let Some(module) = table.module.as_mut() else {
             report.refused = report.candidates;
+            report
+                .first_error
+                .get_or_insert("no Cranelift module".into());
             return;
         };
-        if module.finalize().is_err() {
+        if let Err(e) = module.finalize() {
             report.refused += defined.len() as u32;
+            report.first_error.get_or_insert(e);
             return;
         }
         let entries: Vec<(usize, usize, Defined)> = defined
@@ -165,6 +176,7 @@ impl Core {
                 code_hash: b.code_hash,
                 inline_prefix: inl.into(),
                 helper_prefix: hel.into(),
+                full_runs: Default::default(),
             };
             match table.install_block(addr, info) {
                 Some(slot) => {

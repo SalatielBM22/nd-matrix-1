@@ -158,6 +158,13 @@ pub(crate) fn run_case(case: &Case) -> Outcome {
         let (mut a, _) = build(case, false, false).expect("interpreter core");
         let (mut b, _) = build(case, false, true).expect("tier 1 core");
         let (mut c, install) = build(case, true, false).expect("native core");
+        // a block the module could not compile would silently run in Tier 1 and the case would
+        // prove nothing about native code
+        assert_eq!(
+            (install.refused, install.table_full),
+            (0, 0),
+            "native install refused blocks: {install:?}"
+        );
         let mut diff = None;
         let mut steps = 0;
         for (k, n) in case.slices.iter().enumerate() {
