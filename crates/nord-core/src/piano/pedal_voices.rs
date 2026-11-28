@@ -78,7 +78,7 @@ mod tests {
     }
 
     #[test]
-    fn opt_in_pedal_down_starts_the_same_voices_as_pedal_up() {
+    fn pedal_down_starts_the_same_voices_as_pedal_up() {
         let mut up = layer(true);
         up.note_on(60, 64);
         let mut down = layer(true);
@@ -91,7 +91,7 @@ mod tests {
     }
 
     #[test]
-    fn opt_in_voices_are_held_by_the_pedal_and_released_by_its_lift() {
+    fn pedal_down_voices_are_held_by_the_pedal_and_released_by_its_lift() {
         let mut layer = layer(true);
         layer.set_damper_pedal(true, 64);
         layer.note_on(60, 64);

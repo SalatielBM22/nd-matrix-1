@@ -50,7 +50,7 @@ Key-up (kind 2) records exist on 34 to 36 of the 38 sounds' roots (Clavinet D6 a
 ## 4. What is not played, and what stays open
 
 - **Extra voice, default engine:** played (all five classes). Muted only under `--piano-slew-fw`: the SMP ramp of the first record is zero (`F-2 = F3 = 0`, [smp-slew](smp-slew.md)), so the slew voice starts the main voice only. Not a gap.
-- **Pedal-down notes, default engine:** legacy path (one damper stroke instead of the firmware pair). The opt-in flag plays the firmware list. The engine's own sustain logic holds and releases the voices; the firmware's key-up record placement under the pedal (`1.0` words at the note-off, one `0.979` record at the pedal-up, against two records at a plain note-off) is **not** modelled: the engine spawns one release sample at the pedal-up either way. ASSUMED equivalent until a single-note pedal clip exists.
+- **Pedal-down notes, default engine (D262, issue #679):** the firmware list. The legacy path (one damper stroke instead of the firmware pair) is `--legacy-piano-pedal-voices`. The engine's own sustain logic holds and releases the voices; the firmware's key-up record placement under the pedal (`1.0` words at the note-off, one `0.979` record at the pedal-up, against two records at a plain note-off) is **not** modelled: the engine spawns one release sample at the pedal-up either way. ASSUMED equivalent until a single-note pedal clip exists.
 - Key-up record gain and `F15` law remain D103 (ASSUMED between velocities 100 and 127).
 
 ## 5. Against the hardware clips
@@ -72,13 +72,13 @@ Emulator against hardware, transcribed velocities and pedal (`python tools/emu_v
 | | piano-chain + slew | -2.5 | 57.1 / 52.4 | -0.76 / -4.72 | 2.61 |
 | | pedal-voices + chain + slew | -6.1 | 57.1 / 51.0 | -0.76 / -4.81 | 1.73 |
 
-Reading: `pedal-voices` alone raises the level by +0.8 to +2.1 dB (Velvet -2.6 to -0.8, Felt -4.2 to -3.4, Grand Pad -1.0 to +1.1; all inside the D22 3 dB RMS target before and after). The score worsens on Velvet (1.37 to 2.74: presence +1.9 to +4.1 dB, brilliance +3.9 to +7.7 dB, centroid +3 to +42 Hz), is neutral on Felt (1.37 to 1.33) and slightly worse on Grand Pad (1.43 to 1.51). On the opt-in `chain + slew` paths it improves the score on Velvet (3.74 to 1.53) and Grand Pad (2.61 to 1.73) and worsens it on Felt (1.31 to 2.49), with the level 5 to 13 dB low in every case. No default flips; the slew paths stay opt-in.
+Reading: `pedal-voices` alone raises the level by +0.8 to +2.1 dB (Velvet -2.6 to -0.8, Felt -4.2 to -3.4, Grand Pad -1.0 to +1.1; all inside the D22 3 dB RMS target before and after). The score worsens on Velvet (1.37 to 2.74: presence +1.9 to +4.1 dB, brilliance +3.9 to +7.7 dB, centroid +3 to +42 Hz), is neutral on Felt (1.37 to 1.33) and slightly worse on Grand Pad (1.43 to 1.51). On the opt-in `chain + slew` paths it improves the score on Velvet (3.74 to 1.53) and Grand Pad (2.61 to 1.73) and worsens it on Felt (1.31 to 2.49), with the level 5 to 13 dB low in every case. Written before D262: the `pedal-voices` rows are now the default path (D262 accepts the Velvet regression, see its D123 reconciliation); the slew paths stay opt-in.
 
 ## 6. Engine census on all 38 sounds (D202)
 
 `cargo run --release -p nord-tools --bin piano_voice_census -- "<Factory Restore RevK v1.66.ns4b>"` (data: [piano-voice-census.csv](data/piano-voice-census.csv)). Per `.npno`: 30 notes (21 to 108 step 3) x 6 velocities (1, 32, 64, 90, 110, 127) = 6,834 points with a firmware list. The firmware list is `NpnoLevel::voices` (VERIFIED against the ARM level calls, D23 and s2); the engine side is the stroke index and amplitude of the voices `PianoLayer::note_on` starts (tolerance 1e-6).
 
-| Class | Sounds | Points | Two-voice | Damper-down extra | Pedal up = fw | Pedal down default = fw | Pedal down opt-in = fw |
+| Class | Sounds | Points | Two-voice | Damper-down extra | Pedal up = fw | Pedal down legacy (`firmware_pedal_voices = false`) = fw | Pedal down firmware voices (default since D262) = fw |
 |---|---|---|---|---|---|---|---|
 | 1 | 1 | 180 | 180 | 0 | 180 | 0 | 180 |
 | 2 | 9 | 1620 | 1620 | 0 | 1620 | 0 | 1620 |
@@ -91,11 +91,11 @@ Reading: `pedal-voices` alone raises the level by +0.8 to +2.1 dB (Velvet -2.6 t
 | 15 | 2 | 360 | 0 | 0 | 360 | 231 | 360 |
 | 16 | 2 | 360 | 0 | 0 | 360 | 156 | 360 |
 
-Reading: tag VERIFIED (deterministic census, tests in `piano_voice_census.rs` and `piano/pedal_voices.rs`; the firmware side rests on s2). Pedal up and the opt-in pedal-down path reproduce the firmware list at 6,834 of 6,834 points. The default pedal-down path plays one legacy voice: it equals the firmware list on 0 of 4,680 two-voice points and on 1,395 of 2,154 single-voice points (it picks a damper-down stroke where the firmware plays the normal one). The extra voice is the damper-down stroke at 1,812 of 2,520 grand and upright points. No mismatch remains outside the default pedal-down path, which the opt-in flag already replaces; no engine change.
+Reading: tag VERIFIED (deterministic census, tests in `piano_voice_census.rs` and `piano/pedal_voices.rs`; the firmware side rests on s2). Pedal up and the pedal-down firmware voices (default since D262) reproduce the firmware list at 6,834 of 6,834 points. The legacy pedal-down path (`--legacy-piano-pedal-voices`) plays one legacy voice: it equals the firmware list on 0 of 4,680 two-voice points and on 1,395 of 2,154 single-voice points (it picks a damper-down stroke where the firmware plays the normal one). The extra voice is the damper-down stroke at 1,812 of 2,520 grand and upright points. No mismatch remains outside the legacy pedal-down path, which D262 replaces by default.
 
 ## Implications
 
-- Item 21 closes without an engine change: the extra voice is already played. The remaining piano voice-list difference was the pedal-down bypass, which the firmware does not have; the opt-in flag removes it. Defaults stay (D22) until the clips below justify a flip.
+- Item 21 closes without an engine change: the extra voice is already played. The remaining piano voice-list difference was the pedal-down bypass, which the firmware does not have; the pedal-down firmware voices remove it, and are the default since D262 (the clip regression of s5 is accepted there).
 - The "damper-down strokes are an ordinary list with a different level" reading of [smp-slew](smp-slew.md) s4 is refined: the damper-down strokes are the **extra voice of the grands and uprights on every note-on, pedal or not**, selected by the layer-1 list; the pedal does not select them.
 - The legacy path's use of kind-1 strokes as the main stroke with the pedal down has no firmware counterpart.
 
@@ -120,4 +120,4 @@ Level, pedal-down over pedal-up, engine output RMS (stereo, 200 ms after the not
 | Bright Grand | 0.00 dB at 9 of 9 | -4.4 to -6.8 dB |
 | Hybrid EP | 0.00 dB at 9 of 9 | -0.5 to +3.1 dB (louder at low velocity) |
 
-The level measurement is a throwaway program (not in the repo); the two commands above are the reproducible part. The EP result shows the legacy path was not uniformly quieter: it differed from the firmware list in both directions.
+Reproduce the level table with `cargo run --release -p nord-tools --bin piano_pedal_level -- ".reference/Nord Stage 4 Factory Restore RevK v1.66.ns4b"` (engine output only, EMPIRICAL: no hardware recording is compared). The EP result shows the legacy path was not uniformly quieter: it differed from the firmware list in both directions.
