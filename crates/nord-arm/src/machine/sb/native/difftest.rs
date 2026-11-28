@@ -222,7 +222,7 @@ mod tests {
     #[test]
     fn the_closed_gate_runs_the_interpreter() {
         for case_no in 0..20u64 {
-            let words = random_program(&mut Rng::new(case_no + 100), 64);
+            let words = random_program(&mut Rng::new((case_no + 100) << 1), 64);
             let t0 = run(Tier::T0, 0, &words, case_no, 200, 0, None);
             let gated = run(Tier::T3Gated, 0, &words, case_no, 200, 0, None);
             same("the gated tier 3", &t0, &gated).unwrap();
@@ -235,6 +235,30 @@ mod tests {
                 assert_eq!((gated.native_enters, gated.native_traces), (0, 0));
             }
         }
+    }
+
+    #[test]
+    fn an_armed_watch_keeps_native_code_out_and_the_result_equals_tier_2() {
+        use crate::machine::sb::run::run_fast;
+        use crate::machine::sb::Watch;
+        if !evidence_host() {
+            return;
+        }
+        let mut seen = Vec::new();
+        for tier in [Tier::T2, Tier::T3] {
+            let mut m = machine_with(&tiny_loop(), 7, true);
+            let mut sb = state(tier, 0);
+            sb.watch = Watch {
+                armed: true,
+                hit: false,
+                pc: CODE + 24,
+            };
+            let fault = run_fast(&mut m, &mut sb, 100, 0, u32::MAX);
+            seen.push((snapshot(&m, fault), sb.watch.hit, sb.stats.native_enters));
+        }
+        assert_eq!(seen[0].0.diff(&seen[1].0), None);
+        assert_eq!((seen[0].1, seen[1].1), (true, true), "the watch fired");
+        assert_eq!(seen[1].2, 0, "an armed watch never enters native code");
     }
 
     #[test]

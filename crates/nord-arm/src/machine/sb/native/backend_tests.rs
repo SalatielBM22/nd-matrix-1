@@ -96,17 +96,31 @@ mod tests {
     }
 
     #[test]
-    fn probing_runs_nothing_and_a_released_module_starts_over() {
+    fn probing_runs_nothing_and_only_a_full_released_module_starts_over() {
         let Some(mut be) = evidence() else { return };
         probing_check().unwrap();
         let (_, sb) = trace_of(&[0xE3A0_0001, 0xE12F_FF1E]);
         let id = be.compile(&sb).unwrap();
         be.release(id);
         let bytes = be.code_bytes();
-        assert!(bytes > 0, "released code stays until the module is reset");
+        assert!(bytes > 0, "released code stays until the module is full");
+        assert_eq!(
+            be.compile(&sb),
+            Some(id),
+            "not full: the slot is reused, no reset"
+        );
+        assert!(be.code_bytes() > bytes, "the module grew");
+        be.release(id);
+        be.set_code_cap(1);
         let again = be.compile(&sb).unwrap();
-        assert_eq!(again, 0, "ids start over with the module");
-        assert_eq!(be.code_bytes(), bytes, "the module was reset, not grown");
+        assert_eq!(
+            again, 0,
+            "full and empty: ids start over with a fresh module"
+        );
+        assert!(
+            be.code_bytes() <= bytes + 64,
+            "the module was reset, not grown"
+        );
     }
 
     #[test]
@@ -132,5 +146,62 @@ mod tests {
         sb.uops = Box::new([]);
         assert_eq!(be.compile(&sb), None);
         assert_eq!(be.live(), 0);
+    }
+
+    #[test]
+    fn attaching_over_an_earlier_backend_or_a_populated_cache_cannot_run_a_stale_id() {
+        use crate::machine::sb::backend::Tier2Backend;
+        use crate::machine::sb::config::SbConfig;
+        use crate::machine::sb::run::run_sb_full;
+        use crate::machine::sb::testgen::{machine_with, tiny_loop};
+        use crate::machine::sb::SbState;
+        if evidence().is_none() {
+            return;
+        }
+        let cfg = SbConfig {
+            native: true,
+            ..SbConfig::on()
+        };
+        // traces built under another backend carry its ids
+        let mut sb = SbState {
+            cfg,
+            backend: Some(Box::new(Tier2Backend::default())),
+            ..SbState::default()
+        };
+        let mut m = machine_with(&tiny_loop(), 7, true);
+        run_sb_full(&mut m, &mut sb, 40, 0, None);
+        assert!(sb.cache.live_count() > 0);
+        assert!(sb
+            .cache
+            .iter_live()
+            .any(|(_, t)| t.native != crate::machine::sb::NO_SB));
+        // a state that already has a backend is left alone
+        assert_eq!(
+            attach_with(&mut sb, NativeBackend::for_evidence),
+            Attach::AlreadyAttached
+        );
+        assert_eq!(sb.backend.as_ref().map(|b| b.name()), Some("tier2"));
+        // without one, the cache is flushed before the new backend comes in
+        sb.backend = None;
+        assert_eq!(
+            attach_with(&mut sb, NativeBackend::for_evidence),
+            Attach::Native
+        );
+        assert_eq!(
+            sb.cache.live_count(),
+            0,
+            "no trace keeps an id of the old backend"
+        );
+        let mut want = machine_with(&tiny_loop(), 7, false);
+        want.run(40, 0, None);
+        let n = run_sb_full(&mut m, &mut sb, 60, 0, None).0;
+        want.run(60, 0, None);
+        assert_eq!((m.cpu.r, m.cpu.insns, n), (want.cpu.r, want.cpu.insns, 60));
+        assert!(sb.stats.native_enters > 0, "the new backend ran");
+        // a second attach changes nothing
+        assert_eq!(
+            attach_with(&mut sb, NativeBackend::for_evidence),
+            Attach::AlreadyAttached
+        );
     }
 }

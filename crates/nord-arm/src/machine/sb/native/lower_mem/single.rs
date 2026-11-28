@@ -5,20 +5,7 @@
 //! The decision (`plan`) is made before anything is emitted: a shape the executor arms refuse or
 //! the contract keeps out of the family is `Err(Unsupported)` with an untouched function.
 
-use super::access::{data_flags, host_addr, record};
-#[cfg(test)]
-use crate::machine::sb::testkit::logbus::kind as lk;
-#[cfg(not(test))]
-mod lk {
-    //! Access kinds (`testkit::logbus::kind`); the recorder is a test feature, so outside a test
-    //! build they only fill the arguments of the empty `record`.
-    pub const LOAD8: u8 = 0;
-    pub const LOAD16: u8 = 1;
-    pub const LOAD32: u8 = 2;
-    pub const STORE8: u8 = 3;
-    pub const STORE16: u8 = 4;
-    pub const STORE32: u8 = 5;
-}
+use super::access::{data_flags, host_addr, lk, record};
 use super::mutant;
 use crate::machine::sb::exec_mem::{F_P, F_REG, F_U, F_WB};
 use crate::machine::sb::native::emit::{NCtx, Unsupported};
@@ -181,7 +168,7 @@ pub(super) fn lower_single(cx: &mut NCtx<'_>, u: &Uop) -> Result<(), Unsupported
             };
             let host = host_addr(cx, aligned, false, None, u.pc);
             let v = cx.b.ins().load(types::I32, fl, host, 0);
-            record(cx, lk::LOAD32, aligned, None, u.pc);
+            record(cx, lk::LOAD32, aligned, 0, None, u.pc);
             let rot = cx.b.ins().band_imm(addr, 3);
             let rot = cx.b.ins().ishl_imm(rot, 3);
             let v = if mutant(852) {
@@ -198,7 +185,7 @@ pub(super) fn lower_single(cx: &mut NCtx<'_>, u: &Uop) -> Result<(), Unsupported
             } else {
                 cx.b.ins().sload8(types::I32, fl, host, 0)
             };
-            record(cx, lk::LOAD8, addr, None, u.pc);
+            record(cx, lk::LOAD8, addr, 0, None, u.pc);
             finish_load(cx, u, moved, v);
         }
         (true, Op::Half | Op::SignedHalf) => {
@@ -209,7 +196,7 @@ pub(super) fn lower_single(cx: &mut NCtx<'_>, u: &Uop) -> Result<(), Unsupported
             } else {
                 cx.b.ins().sload16(types::I32, fl, host, 0)
             };
-            record(cx, lk::LOAD16, aligned, None, u.pc);
+            record(cx, lk::LOAD16, aligned, 0, None, u.pc);
             finish_load(cx, u, moved, v);
         }
         (true, Op::Pair) => {
@@ -217,10 +204,9 @@ pub(super) fn lower_single(cx: &mut NCtx<'_>, u: &Uop) -> Result<(), Unsupported
             let span = (!mutant(863)).then_some(8);
             let host = host_addr(cx, aligned, false, span, u.pc);
             let lo = cx.b.ins().load(types::I32, fl, host, 0);
-            record(cx, lk::LOAD32, aligned, None, u.pc);
+            record(cx, lk::LOAD32, aligned, 0, None, u.pc);
             let hi = cx.b.ins().load(types::I32, fl, host, 4);
-            let next = cx.b.ins().iadd_imm(aligned, 4);
-            record(cx, lk::LOAD32, next, None, u.pc);
+            record(cx, lk::LOAD32, aligned, 4, None, u.pc);
             let (lo, hi) = if mutant(862) { (hi, lo) } else { (lo, hi) };
             // the pair lands after the write-back, so it wins when `rn` is `rd` or `rd + 1`
             if wb {
@@ -234,7 +220,7 @@ pub(super) fn lower_single(cx: &mut NCtx<'_>, u: &Uop) -> Result<(), Unsupported
             let host = host_addr(cx, aligned, true, None, u.pc);
             let v = store_value(cx, u, moved, wb);
             cx.b.ins().store(fl, v, host, 0);
-            record(cx, lk::STORE32, aligned, Some((v, u32::MAX)), u.pc);
+            record(cx, lk::STORE32, aligned, 0, Some((v, u32::MAX)), u.pc);
             write_back(cx, u, moved, wb);
         }
         (false, Op::Byte) => {
@@ -245,7 +231,7 @@ pub(super) fn lower_single(cx: &mut NCtx<'_>, u: &Uop) -> Result<(), Unsupported
             } else {
                 cx.b.ins().istore8(fl, v, host, 0);
             }
-            record(cx, lk::STORE8, addr, Some((v, 0xFF)), u.pc);
+            record(cx, lk::STORE8, addr, 0, Some((v, 0xFF)), u.pc);
             write_back(cx, u, moved, wb);
         }
         (false, Op::Half) => {
@@ -257,7 +243,7 @@ pub(super) fn lower_single(cx: &mut NCtx<'_>, u: &Uop) -> Result<(), Unsupported
             } else {
                 cx.b.ins().istore16(fl, v, host, 0);
             }
-            record(cx, lk::STORE16, aligned, Some((v, 0xFFFF)), u.pc);
+            record(cx, lk::STORE16, aligned, 0, Some((v, 0xFFFF)), u.pc);
             write_back(cx, u, moved, wb);
         }
         (false, Op::Pair) => {
@@ -265,17 +251,16 @@ pub(super) fn lower_single(cx: &mut NCtx<'_>, u: &Uop) -> Result<(), Unsupported
             let span = (!mutant(863)).then_some(8);
             let host = host_addr(cx, aligned, true, span, u.pc);
             let (lo, hi) = (cx.reg(u.rd), cx.reg(u.rd + 1));
-            let next = cx.b.ins().iadd_imm(aligned, 4);
             if mutant(895) {
                 cx.b.ins().store(fl, hi, host, 4);
-                record(cx, lk::STORE32, next, Some((hi, u32::MAX)), u.pc);
+                record(cx, lk::STORE32, aligned, 4, Some((hi, u32::MAX)), u.pc);
                 cx.b.ins().store(fl, lo, host, 0);
-                record(cx, lk::STORE32, aligned, Some((lo, u32::MAX)), u.pc);
+                record(cx, lk::STORE32, aligned, 0, Some((lo, u32::MAX)), u.pc);
             } else {
                 cx.b.ins().store(fl, lo, host, 0);
-                record(cx, lk::STORE32, aligned, Some((lo, u32::MAX)), u.pc);
+                record(cx, lk::STORE32, aligned, 0, Some((lo, u32::MAX)), u.pc);
                 cx.b.ins().store(fl, hi, host, 4);
-                record(cx, lk::STORE32, next, Some((hi, u32::MAX)), u.pc);
+                record(cx, lk::STORE32, aligned, 4, Some((hi, u32::MAX)), u.pc);
             }
             write_back(cx, u, moved, wb);
         }
@@ -316,7 +301,7 @@ pub(super) fn lower_abs(cx: &mut NCtx<'_>, u: &Uop) -> Result<(), Unsupported> {
     let aligned = cx.const32(u.imm & !3);
     let host = host_addr(cx, aligned, false, None, u.pc);
     let v = cx.b.ins().load(types::I32, data_flags(), host, 0);
-    record(cx, lk::LOAD32, aligned, None, u.pc);
+    record(cx, lk::LOAD32, aligned, 0, None, u.pc);
     let rot = 8 * (u.imm & 3);
     let v = if rot == 0 || mutant(871) {
         v

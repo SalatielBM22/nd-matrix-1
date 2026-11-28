@@ -9,8 +9,9 @@
 //!   registry and defines it in the module. It returns `None`, and the trace stays on the T2
 //!   executor, when the trace does not end in an exit, when its first uop is `Unsupported` (the
 //!   native trace would only leave at once, [`Lowered::is_pointless`]), when Cranelift refuses
-//!   the function or when the module is full. A module whose traces were all released starts
-//!   over (`Jit::free_all`), so a cache flush gives the code memory back.
+//!   the function or when the module is full. A full module whose traces were all released
+//!   (a cache flush) starts over (`Jit::free_all`): reset on overflow only, because
+//!   `free_memory` leaks pages on Windows (`rt.rs`).
 //! * `run` refreshes `NativeCtl` from `Mem::raw_parts` (inside `Jit::run`), calls the code and
 //!   applies the exit exactly as `exec::run_sb` does: `left -= done`, `bus.pc = last_pc`. The
 //!   epilogue already stored the registers, the flags, `cpu.insns` and `cpu.r[15]`. An
@@ -142,8 +143,9 @@ impl NativeBackend {
 
 impl Backend for NativeBackend {
     fn compile(&mut self, sb: &Sb) -> Option<u32> {
-        if self.live == 0 && self.jit.code_bytes() > 0 {
-            // every trace was released: give the code memory back
+        if self.live == 0 && self.jit.is_full() {
+            // the module is full and every trace was released: start a fresh one (design note 9,
+            // "Code memory": reset on overflow only, `free_memory` leaks pages on Windows)
             self.jit.free_all();
             self.traces.clear();
             self.free.clear();
@@ -221,11 +223,15 @@ pub enum Attach {
     Unavailable,
     /// The native backend is installed.
     Native,
+    /// `sb.backend` was already set: left alone (its traces hold ids of that backend).
+    AlreadyAttached,
 }
 
 /// Install the native backend into `sb` when `sb.cfg.native` asks for it and the host can run it
 /// (`NativeBackend::new`). Where it cannot, `sb.backend` is left as it was and the driver runs
-/// every trace on the T2 executor, exactly.
+/// every trace on the T2 executor, exactly. A state that already has a backend is left alone
+/// ([`Attach::AlreadyAttached`]); the cache of a state without one is flushed first, because a
+/// trace of an earlier backend holds an id that means nothing (or another trace) to the new one.
 pub fn attach(sb: &mut SbState) -> Attach {
     attach_with(sb, NativeBackend::new)
 }
@@ -235,8 +241,14 @@ pub fn attach_with(sb: &mut SbState, make: fn() -> Option<NativeBackend>) -> Att
     if !sb.cfg.native {
         return Attach::Disabled;
     }
+    if sb.backend.is_some() {
+        return Attach::AlreadyAttached;
+    }
     match make() {
         Some(b) => {
+            if sb.cache.live_count() > 0 {
+                sb.flush_all();
+            }
             sb.backend = Some(Box::new(b));
             Attach::Native
         }
@@ -274,7 +286,12 @@ mod tests {
         };
         assert_eq!(attach(&mut on), want);
         assert_eq!(on.backend.is_some(), available());
+        if available() {
+            assert_eq!(attach(&mut on), Attach::AlreadyAttached);
+            on.backend = None;
+        }
         assert_eq!(attach_with(&mut on, || None), Attach::Unavailable);
+        assert!(on.backend.is_none());
         let got = attach_with(&mut on, NativeBackend::for_evidence);
         assert_eq!(got == Attach::Native, host_runs_native());
         assert_eq!(
