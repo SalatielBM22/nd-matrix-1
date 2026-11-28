@@ -42,3 +42,14 @@ pub(super) use types::{Addr, Data, MemXfer};
 const SRAM_LO: u32 = 0x9_0000;
 #[allow(dead_code)]
 const SRAM_N: u32 = 0x10_0000 - 0x9_0000;
+
+#[cfg(test)]
+mod tests {
+    use super::super::memory::SRAM_WORDS;
+    use super::*;
+
+    #[test]
+    fn the_fast_path_window_is_the_flat_sram_image() {
+        assert_eq!(SRAM_LO..SRAM_LO + SRAM_N, SRAM_WORDS);
+    }
+}

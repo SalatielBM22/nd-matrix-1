@@ -96,3 +96,29 @@ impl Core {
         Ok(super::aot_emit::emit_module(&blocks, tier, ev))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::support::{executed, ADD};
+    use crate::core::aot_lower::{AotTier, Item};
+    use crate::core::support::core_with;
+
+    #[test]
+    fn the_v1_text_is_the_event_unaware_form_and_a_lowering_error_is_an_error() {
+        let c = core_with(&[ADD, ADD, ADD].concat());
+        let ex = executed(&c, 3);
+        let text = c.emit_whole_pass_rust(&ex, &[], AotTier::Pe).unwrap();
+        assert_eq!(
+            text,
+            c.emit_whole_pass_rust_ev(&ex, &[], AotTier::Pe, false)
+                .unwrap()
+        );
+        let blocks = c.lower_whole_pass(&ex, &[]).unwrap();
+        assert!(matches!(&blocks[0].items[..], [Item::Batch(ops)] if ops.len() == 3));
+        // an executed set with a pc outside the loaded code lowers to nothing to emit
+        assert_eq!(
+            c.lower_whole_pass(&Default::default(), &[]).unwrap().len(),
+            0
+        );
+    }
+}

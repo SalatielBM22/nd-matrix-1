@@ -70,3 +70,15 @@ fn selected_blocks() -> &'static [AotBlock] {
         .and_then(|t| gen::by_tag(&t))
         .unwrap_or_else(gen::blocks)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_build_without_a_generated_module_embeds_no_block_and_no_tag() {
+        assert!(gen::blocks().is_empty() && gen::tags().is_empty());
+        assert!(gen::by_tag("any").is_none());
+        assert!(selected_blocks().is_empty());
+    }
+}
