@@ -104,7 +104,17 @@ impl NativeModule {
             .module
             .declare_function(&name, Linkage::Local, &self.sig)
             .map_err(|e| e.to_string())?;
+        #[cfg(test)]
+        let want_disasm = std::env::var_os("NORD_UOP_NATIVE_DISASM").is_some();
+        #[cfg(test)]
+        ctx.set_disasm(want_disasm);
         let r = self.module.define_function(id, &mut ctx);
+        #[cfg(test)]
+        if want_disasm {
+            if let Some(v) = ctx.compiled_code().and_then(|c| c.vcode.as_ref()) {
+                eprintln!("native-disasm {name}:\n{v}");
+            }
+        }
         self.module.clear_context(&mut ctx);
         r.map_err(|e| format!("{e:?}"))?;
         self.pending = true;

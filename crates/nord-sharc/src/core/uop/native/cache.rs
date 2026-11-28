@@ -12,6 +12,43 @@ use super::jit::NativeModule;
 use crate::core::uop::types::NONE;
 use std::cell::Cell;
 
+/// The counters as separate cells: the entry path adds a handful of numbers to them, each one a
+/// load, an add and a store (a `Cell<NativeStats>` copy costs several times that). `inline_gross`
+/// counts inline-capable uops attempted, including those whose guard failed; [`NativeTable::stats`]
+/// turns it into the net figures.
+#[derive(Default)]
+pub(super) struct Counters {
+    pub entries: Cell<u64>,
+    pub declined: Cell<u64>,
+    pub attempted: Cell<u64>,
+    pub inline_gross: Cell<u64>,
+    pub fallbacks: Cell<u64>,
+    pub helper_calls: Cell<u64>,
+    pub deopts: Cell<u64>,
+}
+
+impl Counters {
+    /// Adds `n` to `c`.
+    #[inline(always)]
+    pub fn add(c: &Cell<u64>, n: u64) {
+        c.set(c.get() + n);
+    }
+
+    fn reset(&self) {
+        for c in [
+            &self.entries,
+            &self.declined,
+            &self.attempted,
+            &self.inline_gross,
+            &self.fallbacks,
+            &self.helper_calls,
+            &self.deopts,
+        ] {
+            c.set(0);
+        }
+    }
+}
+
 /// How a uop of a native block runs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum UopMode {
@@ -70,7 +107,7 @@ pub struct NativeTable {
     infos: Vec<Option<BlockInfo>>,
     used: usize,
     pub(super) module: Option<NativeModule>,
-    stats: Cell<NativeStats>,
+    counters: Counters,
 }
 
 impl Default for NativeTable {
@@ -87,7 +124,7 @@ impl NativeTable {
             infos: vec![None; SLOTS],
             used: 0,
             module: None,
-            stats: Cell::new(NativeStats::default()),
+            counters: Counters::default(),
         }
     }
 
@@ -130,19 +167,29 @@ impl NativeTable {
 
     /// The counters.
     pub fn stats(&self) -> NativeStats {
-        self.stats.get()
+        let c = &self.counters;
+        let (attempted, gross, fallbacks) =
+            (c.attempted.get(), c.inline_gross.get(), c.fallbacks.get());
+        NativeStats {
+            entries: c.entries.get(),
+            declined: c.declined.get(),
+            attempted,
+            inline_uops: gross - fallbacks,
+            handler_calls: attempted - gross + fallbacks,
+            fallbacks,
+            helper_calls: c.helper_calls.get(),
+            deopts: c.deopts.get(),
+        }
     }
 
-    /// Applies `f` to the counters.
-    pub fn count(&self, f: impl FnOnce(&mut NativeStats)) {
-        let mut s = self.stats.get();
-        f(&mut s);
-        self.stats.set(s);
+    /// The counters of the table, for the entry path (`enter`), which adds to them one by one.
+    pub(super) fn counters(&self) -> &Counters {
+        &self.counters
     }
 
     /// Zeroes the counters.
     pub fn reset_stats(&self) {
-        self.stats.set(NativeStats::default());
+        self.counters.reset();
     }
 
     /// The entry of `slot`, or `None` when it is free, tombstoned or out of range.

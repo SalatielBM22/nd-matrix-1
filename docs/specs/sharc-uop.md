@@ -1,6 +1,6 @@
 # SHARC uop engine (D260)
 
-Status: **Tier 1 integrated (wave 2)**. The module tree, types, driver, invalidation, verification harness, gate tooling and the float, fixed, move and flow families exist and are tested against `Core::step`; an instruction no family takes is an `Interp` uop, which is bit-exact by construction. Tier 2 (native) is still a stub. Design, scores and work packages: [sharc-compiler-design](../research/sharc-compiler-design.md). Decision: [D260](../DECISIONS.md) (proposed).
+Status: **Tier 1 integrated (wave 2), Tier 2 native blocks with inline fixed ALU, move and jump families (section 11)**. The module tree, types, driver, invalidation, verification harness, gate tooling and the float, fixed, move and flow families exist and are tested against `Core::step`; an instruction no family takes is an `Interp` uop, which is bit-exact by construction. Tier 2 (feature `uop-native`) compiles each block to one Cranelift function; the float family, register promotion and the translation worker are still not native. Design, scores and work packages: [sharc-compiler-design](../research/sharc-compiler-design.md). Decision: [D260](../DECISIONS.md) (proposed).
 
 Code: `crates/nord-sharc/src/core/uop/`, `runner/uop_pass/`, `runner/pass_sched/`, `runner/uop_report/`, `crates/nord-tools/src/bin/uop_report.rs` (+ `uop_report/`), `crates/nord-tools/src/bin/lle_sharc_bench.rs`, `tools/uop_gates.py`.
 
@@ -147,5 +147,57 @@ Each stub file starts with `OWNER: <package>`; after W0 a file belongs to one pa
 - Constants in the cost model, the page size (256 short words), the 8 translation-validation states and every gate threshold are `ASSUMED`; nothing here is `VERIFIED` against hardware beyond the layout tests (`uop_is_16_bytes`, `code_pages_cover_short_window`, handler-table order, `CTX_*` offsets).
 - Sticky bail of the fixed uops (`exec/h_fixed/mod.rs`, measured by `h_fixed/diff_sticky.rs`): a fixed uop whose effect sets an arithmetic sticky bit answers `Slow` (the uop did not run) and the interpreter runs it. Latching is not a no-op even when STKY already holds the bit: `note_arith_exception_in` re-raises the vector and pokes `irq.due` to 0 on every event (PRM A-21), which `exact_diff` compares. Share of bails: 3 of 480 cases (0.6%) on the census pool (T2a, T2b, T6n; 2 seeds, both PEy modes), 24 of 840 (2.9%) on edge-biased random ALU programs (an upper bound: the rig draws operands from the edges). The handler is kept as is.
 - `AF` (all-float flag) in `h_fixed/eff.rs`: the position and "float sets it" are `VERIFIED` (`simd_measured.rs`); "a fixed ALU op clears it" is `ASSUMED` (an ASTAT measurement after a fixed op that follows a float op would confirm it).
-- Tier 2 sources under `core/uop/native/` are stubs (`enter` returns `Slow`, emitters emit nothing). `UopNative` degrades to Tier 1.
+- Tier 2 (`core/uop/native/`) is section 11. `Engine::UopNative` still arms Tier 1 only until `arm_for` calls `Core::uop_native_install` (the one-line wiring that `runner/` owns, see 11.6).
 - Real-time on ORG Core2 stays unlikely (design 9.2: x1.14 raw); the hybrid verdict in `sharc-lle-realtime.md` stands until K3 passes.
+
+## 11. Native tier (Tier 2, feature `uop-native`, bean `ns4-nat1`)
+
+Code: `crates/nord-sharc/src/core/uop/native/`. Off by default (`UopConfig::native`); the default build does not compile it. A block runs natively only when its `Block::native` slot holds an entry; every other block, and every uop an emitter declines, runs as in Tier 1.
+
+### 11.1 Which families are native
+
+Before this change: none. `enter` answered `Slow`, every emitter declined, no block had a slot. Now (`UopConfig::families` bits `FAM_FIXED = 32`, `FAM_MOVE = 4`, `FAM_FLOW = 8`; `FAM_FLOAT = 2` and `FAM_REGPROMO = 16` are unchanged stubs; bit 1 is call-threaded and is always on):
+
+| Family | Uop kinds | Native | When it calls the handler instead |
+|---|---|---|---|
+| Core | `NOP` | inline (nothing); the lowering turns the instruction NOP into an `INTERP` uop today, so this kind is not reached from firmware code | never |
+| Core | `INTERP`, `FIN`, `BAIL` | call | always |
+| Fixed | ALU `0x01 0x02 0x05 0x06 0x0A 0x0B 0x21 0x22 0x25 0x26 0x29 0x2A 0x40 0x41 0x42 0x43 0x61 0x62`, PEx and PEy (`UF_SIMD`), conditions EQ LT LE AC AV MV MS SV SZ TF and their negations (`inline_fixed.rs`, `cond.rs`) | inline | an element whose condition holds overflows (AV): the handler answers `Slow` (sticky bail), as before |
+| Fixed | ALU `0x09` avg, `0x30` abs, `0x63` clip, multiplier, shifter, dual, multifunction; conditions FLAG pins, SF, NOT LCE | call | always |
+| Float | all | call | always (`FAM_FLOAT` not built) |
+| Move | `LOAD_IMM` R and S classes, `MODIFY` (linear buffer), `MODIFY_IMM` (linear), `BITREV_IMM` | inline | `MODIFY`: `L[Is] != 0` |
+| Move | transfers R and S classes, 5 address modes, load and store, PEx and PEy | inline, guarded | address outside the SRAM window (also `addr + 1` in SIMD), `I0`/`I8` bit-reversed, circular post-modify (`CBUFEN` and `L != 0`), a load with `rwatch_on`, a store to a watched address, with a JIT engine, inside the decode-cache extent, on a marked code page or with `RF_SMC` set |
+| Move | broadcast loads of `I1`/`I9`, OTHER register class, `IMM_STORE`, `REG_MOVE`, `REG_SWAP`, `DUAL` | call | always |
+| Flow | `JUMP`, not a call, not delayed, conditions as above | inline, guarded | a loop frame or a delayed branch is active (`native_quiet` false) |
+| Flow | calls, delayed jumps, `JUMP_I`, `RET`, `DO_COUNT`, `DO_UNTIL`, `IDLE`, `SYS_LOAD` | call | always |
+
+The tail of a `UF_FIN`/`UF_CB` uop (loop back-edge, delay-slot countdown, wrap latch) is `native_after`, a Rust function with the decode lookup replaced by the next pc and the loop kind read once at install. It is not inline: the loop and call stacks are `Vec`s.
+
+### 11.2 Block function and exit protocol
+
+One function per block, `fn(*mut NativeCtx, *const Uop) -> u32`, the dispatch loop of `exec/dispatch.rs` unrolled. `NativeCtx` is `repr(C)` with the `UopCtx` first, so the same pointer is the context of every handler call. Constants known at install (`ctx.done` before each call, the exit `done`, handler addresses) are immediates; `block.steps` and `cum` must agree with the sum of the uop steps or the block is refused.
+
+| Result of a uop | Exit of the function | Materialized by `enter` |
+|---|---|---|
+| `Ok` | continue; at the end `Ok`, index `n` | `pc = end_pc`, `steps = base + done` |
+| `Jump` | `Jump`, `done` includes the uop; `UF_FIN`/`UF_CB` skipped | `pc = ctx.next_pc` |
+| `Smc` | `Smc`, `done` includes the uop; the tail runs, a `finish_step` that moved the pc wins (`Jump`) | `pc =` next uop's pc, `end_pc` after the last |
+| `Fault`, `Guard`, any other code | the uop did not run, `done` before it; unknown codes are `Slow` | `pc = u.pc` |
+| `Slow` | as `Fault` | `pc = u.pc` |
+| room lowered by a call or `native_after` below `block.steps`, before the last uop | `DEOPT` (6): the rest of the block runs in `exec::run_block_checked` from the next uop with `room - done` | as Tier 1 from there |
+
+`enter` sends a block to Tier 1 without running generated code when the slot is empty or its identity (`pc`, `len`, `code_hash`) no longer matches the block, and to the checked loop when `room < block.steps`; both are counted as `declined`.
+
+### 11.3 Verification
+
+| Check | Where | What a failure looks like |
+|---|---|---|
+| Exit protocol: every placement of `Ok Jump Fault Guard Smc Slow` and two room-lowering handlers at every uop of blocks of 1 to 5 uops, with `UF_FIN`, `UF_CB`, an active loop, rooms 0 to `n + 3`: result, uops run, `pc`, `steps`, `irq.due`, loop stack equal to `exec::run_block` | `native/diff_exits.rs` | `exits_equal_the_dispatch_loop` |
+| Fixed ALU: each listed opcode on random states with the hidden state filled (sticky, ASTAT extras, stale float extensions, ALUSAT, shifter FIFO), PEy on and off, TRUE, unconditional and random condition codes, slices of 1 to 4 steps (budget expiries inside blocks): `exact_diff` of interpreter, Tier 1 and native after every slice | `native/diff_fixed.rs` | `native differs from the interpreter` |
+| Moves: census instructions of every transfer kind on states that place the indices inside the SRAM window, on its edges, in translated code, in the IOP and device ranges, bit-reversed and circular, with watches | `native/diff_move.rs` | as above, plus the watch logs |
+| Flow and events: conditional jumps over ALU instructions, in loops, delayed; interrupts at random cycles; a stop pc on an instruction boundary; interrupts and stop pc together | `native/diff_flow.rs`, `native/diff_events.rs` | as above |
+| Mutants (`native/mutant.rs`): 14 planted faults, each must be caught | `diff_fixed`, `diff_move`, `diff_flow`, `diff_exits` | a mutant that survives fails its test |
+
+The generators and the comparator are `verify::gen` and `verify::compare` used read-only (the `fuzz/` directory is private to its owner). Cases per test come from `NORD_UOP_FUZZ_N`, capped. A test build compiles with Cranelift `opt_level = none` to keep hundreds of compiles cheap; `NORD_UOP_NATIVE_OPT=speed` runs the same suite on the optimized code, as the release build does.
+
+Mutants and the check that catches each: `AluCarry`, `AluKeepsAf`, `AluNoFxClear`, `AluSkipsBail` (`diff_fixed`: flags, ASTAT, float extension, sticky bail); `LoadWrongTwin`, `StoreSkipsCodeGuard`, `StoreSkipsWatch`, `LoadSkipsRwatch`, `PostModifyIgnoresCircular` (`diff_move`: register, code, watch logs, index); `JumpTarget`, `JumpIgnoresLoop`, `CondInverted` (`diff_flow`); `DoneOffByOne`, `SkipRoomCheck` (`diff_exits`).

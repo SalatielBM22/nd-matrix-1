@@ -65,6 +65,8 @@ pub(crate) struct Env<'a, 'b> {
     pub nctx: Value,
     pub ptr: Type,
     pub cfg: EmitCfg,
+    /// The SRAM base pointer, loaded once in the entry block (it dominates every uop).
+    pub sram: Option<Value>,
     cc: CallConv,
     sig_quiet: Option<SigRef>,
     /// Calls of `native_quiet` emitted for the uop in progress (the caller reads and resets it).
@@ -87,6 +89,7 @@ impl<'a, 'b> Env<'a, 'b> {
             nctx,
             ptr,
             cfg,
+            sram: None,
             cc,
             sig_quiet: None,
             helpers: 0,

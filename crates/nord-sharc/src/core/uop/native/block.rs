@@ -117,7 +117,16 @@ pub(crate) fn build(
         after: sig(fb, &[ptr, ptr, types::I32, types::I32]),
     };
     let n = d.uops.len();
-    let env = Env::new(fb, core, nctx, ptr, cc, d.cfg);
+    // `NativeCtx::sram` does not change during a block: one load in the entry block, which
+    // dominates every use, and a read-only one so the optimizer may share it
+    let sram = fb.ins().load(
+        ptr,
+        MemFlags::trusted().with_readonly(),
+        nctx,
+        super::ctx::NCTX_SRAM as i32,
+    );
+    let mut env = Env::new(fb, core, nctx, ptr, cc, d.cfg);
+    env.sram = Some(sram);
     let mut g = Gen {
         env,
         d,

@@ -134,8 +134,13 @@ fn bitrev(env: &mut Env<'_, '_>, u: &Uop) -> Inline {
 
 /// The byte address in the SRAM image of normal word `addr`: `sram + 4 * addr`.
 fn sram_ptr(env: &mut Env<'_, '_>, addr: Value) -> Value {
-    let nctx = env.nctx;
-    let base = env.ld64(nctx, NCTX_SRAM);
+    let base = match env.sram {
+        Some(b) => b,
+        None => {
+            let nctx = env.nctx;
+            env.ld64(nctx, NCTX_SRAM)
+        }
+    };
     let w = env.fb.ins().uextend(types::I64, addr);
     let off = env.fb.ins().ishl_imm(w, 2);
     env.fb.ins().iadd(base, off)

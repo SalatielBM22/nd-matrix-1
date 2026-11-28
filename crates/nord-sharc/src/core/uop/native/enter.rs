@@ -14,6 +14,7 @@
 //! * the handler returned [`DEOPT`](super::block::DEOPT): the rest of the block runs in the
 //!   checked loop from the next uop, because a handler lowered the room.
 use super::block::DEOPT;
+use super::cache::Counters;
 use super::ctx::NativeCtx;
 use crate::core::uop::exec::{self, exit};
 use crate::core::uop::hot::UopHot;
@@ -42,11 +43,11 @@ pub(crate) fn enter(core: &mut Core, hot: &UopHot, id: u32, room: u32) -> (Exit,
         return (Exit::Slow, 0, 0);
     };
     if (info.pc, info.len, info.code_hash) != (block.pc, block.len, block.code_hash) {
-        table.count(|s| s.declined += 1);
+        Counters::add(&table.counters().declined, 1);
         return tier1(core, hot, id, room, false);
     }
     if room < block.steps {
-        table.count(|s| s.declined += 1);
+        Counters::add(&table.counters().declined, 1);
         return tier1(core, hot, id, room, true);
     }
     let cp: *mut Core = core;
@@ -67,16 +68,13 @@ pub(crate) fn enter(core: &mut Core, hot: &UopHot, id: u32, room: u32) -> (Exit,
     let (idx, done) = (nc.ctx.exit_idx, nc.ctx.done);
     let attempted = idx + u32::from(!matches!(code, 0 | DEOPT));
     let (a, n) = (attempted as usize, uops.len());
-    let inl = info.inline_prefix[a.min(n)];
-    table.count(|s| {
-        s.entries += 1;
-        s.attempted += u64::from(attempted);
-        s.inline_uops += u64::from(inl) - nc.fallbacks.min(u64::from(inl));
-        s.handler_calls += u64::from(attempted - inl) + nc.fallbacks.min(u64::from(inl));
-        s.fallbacks += nc.fallbacks;
-        s.helper_calls += u64::from(info.helper_prefix[a.min(n)]);
-        s.deopts += u64::from(code == DEOPT);
-    });
+    let c = table.counters();
+    Counters::add(&c.entries, 1);
+    Counters::add(&c.attempted, u64::from(attempted));
+    Counters::add(&c.inline_gross, u64::from(info.inline_prefix[a.min(n)]));
+    Counters::add(&c.helper_calls, u64::from(info.helper_prefix[a.min(n)]));
+    Counters::add(&c.fallbacks, nc.fallbacks);
+    Counters::add(&c.deopts, u64::from(code == DEOPT));
     // SAFETY: `cp` is the live core again; `idx` is an index the generated code stored.
     unsafe {
         let ctx = &nc.ctx;
