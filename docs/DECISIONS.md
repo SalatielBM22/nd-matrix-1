@@ -6,7 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
-| [D262](#d262-the-host-project-saves-the-library-path-with-an-identity-check-and-the-edits-armed-over-the-program-issue-669) | 2026-11-28 | The host project saves the library path with an identity check and the edits armed over the program (issue #669) | accepted |
+| [D264](#d264-the-host-project-saves-the-library-path-with-an-identity-check-and-the-edits-armed-over-the-program-issue-669) | 2026-11-28 | The host project saves the library path with an identity check and the edits armed over the program (issue #669) | accepted |
 | [D253](#d253-the-unified-lle-engine-is-a-virtual-clock-single-thread-offline-orchestrator-in-cratesnord-lle-the-arm-timer-tick-owns-time) | 2026-11-27 | The unified LLE engine is a virtual-clock, single-thread, offline orchestrator in `crates/nord-lle`; the ARM timer tick owns time |
 | [D261](#d261-no-crash-telemetry-is-added-for-issue-629-if-any-is-added-later-it-is-a-local-redacted-never-sent-panic-report) | 2026-11-28 | No crash telemetry is added for issue #629; if any is added later it is a local, redacted, never-sent panic report | proposed |
 | [D260](#d260-two-tier-exact-uop-engine-for-sharc-lle-a-predecoded-uop-interpreter-first-cranelift-native-code-behind-a-feature-second) | 2026-11-28 | Two-tier exact uop engine for SHARC LLE: a predecoded uop interpreter first, Cranelift native code behind a feature second | proposed |
@@ -2800,7 +2800,7 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Limits:** NOT allocation-free (`mpsc` sends, `Vec` pushes): a DSP integration needs a preallocated SPSC ring. Start-up underruns remain without a prefill. Live MIDI is applied up to `queue` ticks late while the queue is full (25 to 69 ms during program load; key phases run at 0.07 to 0.17 ms per tick so the lead could be capped there, follow-up). The 1.5 margin and 2 ticks of slack are ASSUMED. All timing at 65 to 100 % host load, one machine, one program. The instruction budget per ms is still ASSUMED.
 - **Impact:** `crates/nord-arm/src/machine/{producer,consumer,runstats}.rs` (new), `machine/{mod,fastrun}.rs` (counters), `crates/nord-tools/src/{arm_bench.rs,bin/arm_tail_bench.rs,bin/arm_rt_bench.rs}` (new), [specs/arm0-runtime.md](specs/arm0-runtime.md), [research/arm0-rust-runtime.md](research/arm0-rust-runtime.md), ROADMAP Gate 1a, bean `ns4-lle2`.
 
-### D262. The host project saves the library path with an identity check and the edits armed over the program (issue #669)
+### D264. The host project saves the library path with an identity check and the edits armed over the program (issue #669)
 
 - **Status:** accepted 2026-11-28 (not yet verified in Logic Pro or as AUv2 on macOS: Linux unit tests only)
 - **Decided by:** Claude Code session on the reporter's issue, for review by the repo owner

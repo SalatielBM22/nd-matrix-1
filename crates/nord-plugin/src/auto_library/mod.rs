@@ -51,7 +51,7 @@ pub enum LibrarySource {
     None,
     Path(PathBuf),
     /// The project's saved path, else `user`, without reading `NS4_LIBRARY` or the settings
-    /// file (tests of the project state, D262).
+    /// file (tests of the project state, D264).
     #[cfg(test)]
     Project {
         user: Option<PathBuf>,
@@ -91,7 +91,7 @@ impl LibraryLink {
     }
 
     /// [`Self::start`] with the project's library reference: the worker follows its path and
-    /// reports a missing file there (D262).
+    /// reports a missing file there (D264).
     pub fn start_with(
         path: Option<PathBuf>,
         loads: LoadSender,

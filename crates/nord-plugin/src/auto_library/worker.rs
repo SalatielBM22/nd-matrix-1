@@ -53,7 +53,7 @@ pub(super) struct Worker {
     /// The OS update tables were waited for once and did not come: do not wait again.
     wave_wait_failed: bool,
     /// The project's library reference: the path to follow (restored late, or chosen in the
-    /// editor) and where the status is reported (D262).
+    /// editor) and where the status is reported (D264).
     state: Option<Arc<LibraryPersist>>,
     /// The request to try again because the library file was not there, with its generation.
     retry: Option<(u64, i32)>,
