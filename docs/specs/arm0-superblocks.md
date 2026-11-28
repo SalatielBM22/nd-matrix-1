@@ -1,8 +1,8 @@
 # ARM0 superblock tiers (`crates/nord-arm/src/machine/sb/`)
 
-Status: **skeleton (S0, commit 1b06822a) plus this spec (W1-DOC), 2026-11-28.** Bean [ns4-arm-sb](../../.beans/ns4-arm-sb--arm0-superblock-tiers-and-exact-idle-skipping-v2.md). Decision: none yet. W4-DOC records one; until it does, the deferral of translation in [D245](../DECISIONS.md) and [D250](../DECISIONS.md) stands and nothing here is on by default. Design, cost model, work packages and risks: [arm0-jit-design](../research/arm0-jit-design.md). Baseline this builds on: [arm0-runtime](arm0-runtime.md), [arm0-rust-runtime](../research/arm0-rust-runtime.md).
+Status: **skeleton (S0, commit 1b06822a) plus this spec (W1-DOC), 2026-11-28; hot loops (W3-LOOP, section 5.1) and the stage-2 loop-watch (section 5) implemented, tests green, nothing on by default.** Bean [ns4-arm-sb](../../.beans/ns4-arm-sb--arm0-superblock-tiers-and-exact-idle-skipping-v2.md). Decision: none yet. W4-DOC records one; until it does, the deferral of translation in [D245](../DECISIONS.md) and [D250](../DECISIONS.md) stands and nothing here is on by default. Design, cost model, work packages and risks: [arm0-jit-design](../research/arm0-jit-design.md). Baseline this builds on: [arm0-runtime](arm0-runtime.md), [arm0-rust-runtime](../research/arm0-rust-runtime.md).
 
-Code: `crates/nord-arm/src/machine/sb/` (tier 2, safe Rust; `native/` is tier 3, feature `sb-native`), `crates/nord-arm/src/mem/raw.rs`, `crates/nord-tools/src/bin/arm_sb_bench.rs` (counters, gate G0), `arm_sb_ab.rs` (A/B, gates G2 and G3).
+Code: `crates/nord-arm/src/machine/sb/` (tier 2, safe Rust; `native/` is tier 3, feature `sb-native`), `crates/nord-arm/src/mem/raw.rs`, `crates/nord-tools/src/bin/arm_sb_bench.rs` (counters, gate G0), `arm_sb_ab.rs` (A/B, gates G2 and G3), `arm_sb_prof.rs` (executor profile and host-instruction counters, section 13; dispatch counters behind the cargo feature `sb-prof`).
 
 Every speed figure in this spec is a model (`ASSUMED`) until gates G2 and G3 have run. At the skeleton every lowerer and executor family is a stub that returns "not handled", so each instruction becomes a `GENERIC` uop and the stack equals the interpreter by construction (`skeleton_stack_equals_the_interpreter_on_a_synthetic_program`); the work packages of section 11 replace the stubs one file at a time.
 
@@ -47,7 +47,7 @@ Every work package obeys these. "Pinned by" names the test or file that holds th
 | I8 | Anything not lowered is `GENERIC`, executed by the interpreter's own `exec_decoded`. A missing lowering costs speed, never exactness. | `an_unlowered_instruction_becomes_one_generic_uop` |
 | I9 | The tier never maps a page: building reads only mapped, unhooked pages. | `nothing_is_built_on_unmapped_hooked_or_misaligned_code_and_nothing_is_mapped` |
 | I10 | T3 native code calls no Rust function and exits to the driver for anything outside its fast path. | `native/abi.rs` tests; W2-NMEM |
-| I11 | No stale page is lost: pages that go stale while the real `SbState` is taken out are recorded by the placeholder and forwarded before the next drain. The driver drains after every trace run whatever the exit kind, so a chain never continues into a trace that just died. | `pages_that_go_stale_while_the_state_is_out_reach_it_when_it_is_put_back`, `a_placeholder_records_pages_once_and_touches_nothing_else` |
+| I11 | No stale page is lost: pages that go stale while the real `SbState` is taken out are recorded by the placeholder and forwarded before the next drain. The driver drains after every trace run whatever the exit kind, so a chain never continues into a trace that just died, and after every tier-1 slice (`run_cached` pops `stale_code` itself, so that drain is the only place the page reaches the state; mutant 660). The `absorb_pending` call in `drain_stale` needs `Machine::sb` and waits for W4-SEAM. | `pages_that_go_stale_while_the_state_is_out_reach_it_when_it_is_put_back`, `a_placeholder_records_pages_once_and_touches_nothing_else`, `a_tier_one_store_into_a_traced_page_is_seen_by_the_next_dispatch` |
 
 Real-time rule (`.agents/rules/dsp-and-realtime.md`): trace building, compilation, revalidation and every `HashMap` or `Vec` growth of the cache happen in the dispatch path of `Machine::run`, which on the audio thread runs ahead of `process_block`; the engine's `process_block` and `render_frame` never call into this module. A page going stale is rare (program load, SRAM overlay); the only allocation it causes outside the cache is the first push to `SbState::pending`.
 
@@ -188,14 +188,15 @@ loop:
 | After each instruction | The builder allocates the early exit of every store uop and every `GENERIC` (static `done`, `last_pc`) and stores its index with `Uop::set_exit_idx`. |
 | Passes | `fuse::run`, `flagopt::run`, `pred::run`, in this order, each gated by its `BuildOpts` flag. Each preserves state against the unpassed trace and never changes the `done` or `last_pc` of an exit. |
 
-### 4.3 Executor (`exec.rs`, `exec_alu.rs`, `exec_mem.rs`, `exec_flow.rs`)
+### 4.3 Executor (`exec.rs`, `exec/flat.rs`, `exec_alu.rs`, `exec_mem.rs`, `exec_flow.rs`)
 
-One `loop` over the uops, dispatching on `k::family`, with `cpu.r`, the flag nibble `f` and the index `i` in locals.
+One `loop` over the uops (a slice that shrinks, `exec/flat.rs`) with `cpu.r`, the flag nibble `f` and the loop state in locals. The loop is one `match u.kind` over every defined id: the 96 generic data-processing ids through the literal table `exec_alu/table.rs` (`flat_dp!`, pinned to `k::dp` by `the_flat_table_calls_the_arm_of_its_own_id`), every other id to an inline arm. The family entry points (`exec_dp`, `exec_mem`, `exec_flow`) are thin matches over the same inline functions, so the arm tests, the mutation sites and the differential suites that call them cover the loop (`the_flat_loop_equals_the_family_entry_points_*` compares both on random operands for every Dp and Mem id).
 
-* Data processing arms are monomorphised per `(OP, S, FORM)` const generics like the interpreter's `h_dp`; the semantics are those of `Cpu::dp_exec` (logic ops keep V and take the shifter carry, arithmetic uses `alu::add_c`, `adc`/`sbc`/`rsc` use the pre-instruction C).
+* Data processing arms are monomorphised per `(OP, S, FORM)` const generics like the interpreter's `h_dp`; the semantics are those of `Cpu::dp_exec` (logic ops keep V and take the shifter carry, subtraction and compare use `sub_c` (equal to `alu::add_c(a, !b, true)`, `sub_c_equals_add_c_of_the_complement`), `adc`/`sbc`/`rsc` use `alu::add_c` with the pre-instruction C).
 * Memory arms are generic over `SbBus` and call the same `read32/write32/...` as the interpreter's handlers: word loads rotate by `8 * (a & 3)`, stores use `a & !3`, halfword `a & !1`, write-back is skipped on a load with `rn == rd`. `bus.set_pc(u.pc)` precedes every access (I5). After a store, `bus.stale()` ends the trace through the uop's early exit (I6).
-* `PRED` skips the next `imm` uops when its condition fails. `GENERIC` (a non-ender: cannot fault or jump) writes the nibble to `cpu`, calls `exec_pure`, reloads the nibble and leaves through its early exit when a store made code stale. `GENERIC_END` calls `exec_decoded`, reloads the nibble and leaves through its `Dynamic` exit; a fault stays in `cpu.fault`.
-* `LOOP_BACK` adds the iteration length to a local accumulator and re-enters while `left >= acc + n_guest`.
+* `PRED` skips the next `imm` uops when its condition fails. `GENERIC` and `GENERIC_END` first try `exec_flow/fast.rs`: the instruction classes the profile shows running in the interpreter (`UMULL UMLAL SMULL SMLAL` with S, `ldm{cond} rn{!}, {.., pc}` without S, `bl{cond}`, `clz`) are restated on the registers and the nibble for the encodings they can state exactly; a `pc` operand, `cond == 0xF` or any other word returns to the old path (`exec_pure` / `exec_decoded` on the nibble spilled to `cpu`). `GENERIC` leaves through its early exit when a store made code stale; `GENERIC_END` leaves through its `Dynamic` exit and a fault stays in `cpu.fault`.
+* `LOOP_BACK` adds the iteration length to a local accumulator and re-enters while `left >= acc + n_guest`. After each lap of a counted loop (`Sb::shape`, section 5.1) it also skips the laps it can prove, `loopshape::skip`, and leaves room for one real lap.
+* With the cargo feature `sb-prof` the loop counts dispatches by kind, by adjacent pair and the words handed to the interpreter (`exec/prof.rs`, thread-local, zero cost without the feature).
 
 ### 4.4 Budget
 
@@ -208,11 +209,38 @@ The existing rule (`machine/idle.rs`, [arm0-runtime](arm0-runtime.md)) is exact:
 | Stage | Change | Exactness argument | Owner |
 |---|---|---|---|
 | 1 (T1 only, no trace needed) | `probe_idle_v2`: call `same_state` only when `r[15] == start.r[15]`; hoist the `HOOK_X` and `stop_pc` checks to page changes; after a failed probe grow the next slice geometrically past `MAX_SLICE` (up to 2^20, never past the tick end) | `same_state` compares `r`, which contains `r[15]`, so equal pc is a necessary condition and the first matching instant is unchanged; the skip itself is untouched; a larger slice only delays the next probe | W1-IDLE |
-| 2 (needs T2) | `LoopWatch`: arm when one trace self-links four times in a row or the same entry pc is dispatched twice; take `S0` at that dispatch point with `bus.probing = true`; compare at dispatch points and `LOOP_BACK` where `pc == S0.pc`; skip `k * L`; disarm with back-off on impurity or after `MAX_PERIOD` instructions | the instants inspected are a subset of the instants the interpreter inspects, so a missed loop costs speed only; the probe runs through the same instrumented `SysBus` accessors | W3-LOOP |
+| 2 (needs T2, `cfg.enabled`) | the *window* of `loopwatch.rs` (implemented, differential tests vs `Machine::run_tick_idle` per tick): take `S0` at the end of a slice, `bus.probing = true`, `watch = { armed, pc: S0.pc }`, run `run_fast` (the watch makes a loop trace return to the driver after every lap) for at most `MAX_PERIOD` instructions, compare `same_state` whenever `pc == S0.pc` and `bus.impure` is clear, skip `k * L` by the rule above; no window when the trace at the pc is a counted loop (section 5.1) | every instruction of a window is real execution, so wherever it ends the state is the interpreter's; a skip needs `same_state` between two instants `L` apart with nothing impure in between (the same `SysBus` instrumentation as stage 1), which makes the loop periodic with period `L` (a multiple of the minimal period when the watch point is visited every second lap); the instants compared are a subset of the interpreter's, so a missed loop costs speed only | W3-LOOP |
 
 Watch contract between W2-DRV and W3-LOOP: while `SbState::watch.armed` the driver passes `watch = true` to the executor and, at every dispatch point with `pc == watch.pc`, sets `watch.hit` and returns; `run_sb` leaves a `LOOP_BACK` through its own exit (kind `LoopBack`, target the loop head) after every lap in that case, never through an exit of kind `Watch` (decided with the interpreter as oracle, `run/watch_tests.rs`). The dispatch point at `watch.pc` counts only after at least one instruction of the current `run_fast` call: arming at pc `P` and calling at `P` runs the loop once instead of returning at once; `run_sb_full` ends the call with `Stop::Budget` when it sees `watch.hit`. W3-LOOP reads and writes only `SbState::watch` and the `Machine`. `run_tick_idle_v2` is `Machine::run_tick_idle` built from the stage-1 and stage-2 functions (it must not call `run_tick_idle`: the seam forwards that function here, so it would recurse).
 
 Equivalence to the current path is proven per tick, not only per phase: the per-tick state hash of idle v2 equals the current `run_tick_idle` for all 1,900 ticks at five budgets (gate G1). Zeroing the 64 KB of low memory only when dirty (about 1.5 to 2 us per tick, ASSUMED) needs a `HOOK_W` dirty flag inside `SysBus::on_write`, an existing file; it is follow-up F6 for the seam owner, not in this work.
+
+### 5.1 Hot loops: native laps, loop shapes, closed-form skip (`loopshape.rs`, `exec_flow.rs`)
+
+A trace that returns to its own head ends in `LOOP_BACK` and the T2 executor runs it as a native loop (`Lap`, section 4.3): a lap costs the uops of its body with no dispatch in between, and the budget test `left >= acc + n_guest` is the interpreter's budget (the lap that does not fit is left to T1, which honours the exact limit). Deadlines are the driver's: an `until` or `stop_pc` on a page of the trace keeps the trace from being entered (I7, `chain::enterable`; such a loop runs in T1, which is the exact rule, kept); the timer interrupt is injected at tick boundaries only; a store into the trace's pages ends it through the store's `Stale` exit. `Sb::from_parts` classifies the loop once (`Sb::shape`, `loopshape::classify`):
+
+| Shape | Body before `LOOP_BACK` | Closed form |
+|---|---|---|
+| `Counted`, down | `subs rc,rc,#k`, guard EQ (`bne`); or `sub rc,rc,#k`, `cmp rc,#T`, guard EQ (unfused or `CMP_GUARD_I`) | `j` laps at once: `rc -= j * k`, `acc += j * lap` |
+| `Counted`, up | `add rc,rc,#k`, `cmp rc,#T`, guard EQ (`bne`) or CS (`blo`), unfused or fused; `adds` with guard EQ | `rc += j * k` |
+| `Poll` | one plain load (no write-back, `rd != rn`), a compare or test of `rd`, a guard (`ldr/cmp/bne`) | none in the executor: a poll loop is pure only if its load hits plain RAM, which is the idle rule's question; it keeps iterating natively and the stage-2 window (section 5) skips it |
+| `Other` | anything else, including every loop with a store, a `GENERIC`, a `PRED`, a second register write or a signed exit | none |
+
+`Counted::safe_laps` is the number of laps before the first exit and before `rc` wraps (down: `(c0 - T) / k - 1` when `k` divides `c0 - T` and `T < c0`, else `c0 / k`; up, EQ: `(T - c0) / k - 1` when `k` divides it and `T > c0`, else `(0xFFFF_FFFF - c0) / k`; up, CS: `(T - c0 - 1) / k`, 0 when `T <= c0`). `skip` takes the smaller of that and the laps the budget has room for after reserving one real lap (`(left - acc - n_guest) / lap`), so the lap that sets the final flags, the lap that leaves and every lap that wraps run natively. The body has no memory uop, `GENERIC`, `PRED` or `r15`, so a lap writes only `rc` and NZCV and its guard reads only the compare of `rc`. Check: `the_safe_laps_are_exactly_the_laps_that_continue_without_wrapping` (brute force over more than 3,000 cases against lap-by-lap iteration).
+
+Exactness checks, all against the interpreter. `loopshape/diff.rs`: 33 loop programs (every counted form with counters that hit the limit, miss it, start past it and wrap; a prologue; code rewritten after the loop; extra updates; a store into the code page; memcpy; polls) through the cacheless trace driver and the cached driver (also with a trace cap of 3 uops), each with a first slice of every length from 1 to 14 (1 to 9 capped) followed by a second slice; seeded schedules with `until`, `stop_pc` and hooks; long runs whose budget expires at four offsets of a skipped stretch. `loopwatch/tests.rs`: whole ticks of the stage-2 tick against `Machine::run_tick_idle` on the six idle programs, 120 generated programs (idle tails of period 1 to 40, polls, device reads, WFI) and a patch made by the interrupt handler (needs the revalidation of the tail: without it tick 2 differs, checked). Mutants `640..=649` (this package's block of the shared `600..=699`): 640 a falling counter moved up, 641 the exit lap skipped, 642 budget room ignored, 643 skipped laps not counted, 644 a rising counter may wrap, 645 an extra uop accepted, 646 an at-least exit treated as an equality, 647 skip without the state test, 648 impurity ignored, 649 one period too many. Each is killed by a named suite: `loopshape/kills.rs` (`shapes` or `closed form` first; the executor sweep alone kills all of 640 to 646) and `loopwatch/tests.rs` (`idle programs`, `generated programs`).
+
+Deterministic counters: uops dispatched by `run_sb` from the first lap to the `b .` (test `the_dispatch_counters_of_the_spec_rows_are_these`; `SbConfig::on()`, `hot = 0`, a run of exactly the loop's instructions, the closed form off against on; counters only, no wall clock was taken and none is claimed):
+
+| Loop | Laps | Instructions | Uops before | Uops after | Per lap before / after |
+|---|---|---|---|---|---|
+| `subs rc,rc,#1 ; bne` from 1000 | 1000 | 2000 | 2999 | 5 | 3.0 / 0.005 |
+| `subs rc,rc,#3 ; bne` from 3000 | 1000 | 2000 | 2999 | 5 | 3.0 / 0.005 |
+| `sub rc,rc,#1 ; cmp rc,#0 ; bne` from 1000 | 1000 | 3000 | 2999 | 5 | 3.0 / 0.005 |
+| `add rc,rc,#1 ; cmp rc,#1024 ; bne` from 0 | 1024 | 3072 | 3071 | 5 | 3.0 / 0.005 |
+| `add rc,rc,#4 ; cmp rc,#1024 ; blo` from 0 | 256 | 768 | 767 | 5 | 3.0 / 0.02 |
+
+The last lap or two of each run is in T1 (the budget ends inside them), so "before" is one lap short of 3 per lap; "after" is the first lap, the skip and one real lap. Not covered: the native tier (`native/`, W3-NINT) has its own `LOOP_BACK`, does not use the closed form and stays exact by iterating; a loop whose `until`/`stop_pc` page is the trace page runs in T1; a window opens only at the end of a slice, so a loop whose head is never at a slice end is found by a later slice (speed only, bounded by the slice doubling of stage 1).
 
 ## 6. Events, interrupts, overlays, invalidation
 
@@ -259,13 +287,15 @@ Observable state compared everywhere (`testkit/snapshot.rs`; each field has a te
 | L5 mutation | at least 40 mutants (flip a carry rule, drop a rotate, swap write-back order, wrong condition polarity, off-by-one `done`, wrong `last_pc`), each a `cfg(test)` branch `if mutants::is_active(N)`; each must be killed by L0 or L1 at the default case count; the comparator has mutants too | `mutants.rs` | kill rate 95 % or more |
 | L6 invariants | sum of `done` equals the `cpu.insns` delta; no trace entered with `left < n_guest`; `live` and link consistency after invalidation; every kind id has an arm; every `Exit.done <= n_guest` | tests in `exec.rs`, `cache.rs`, `run.rs` | always on |
 
-Mutant id blocks (reserved so the sites are written in parallel without a clash; W3-VERIF registers the `(id, name)` pairs and checks every id has a site): 0..=99 W1-DP, 100..=199 W1-MEM, 200..=299 W1-FLOW, 300..=399 W1-XALU and W1-XMEM, 400..=499 W2-XCORE, 500..=599 W2-PEEP, 600..=699 W2-DRV and W1-CACHE, 700..=799 comparator, 800..=849 W2-NDP, 850..=899 W2-NMEM.
+Mutant id blocks (reserved so the sites are written in parallel without a clash): 0..=99 W1-DP, 100..=199 W1-MEM, 200..=299 W1-FLOW, 300..=349 W1-XALU (with the multiply sites 314..=317), 350..=399 W1-XMEM, 400..=499 W2-XCORE (400..=449 `exec_flow`, 450..=499 `exec`), 500..=599 W2-PEEP (500..=529 `flagopt`, 530..=559 `fuse`, 560..=589 `pred`), 600..=639 and 660..=669 W2-DRV, 640..=649 W3-LOOP (640..=646 `loopshape.rs`, 647..=649 `loopwatch.rs`), 650..=659 W1-CACHE, 700..=799 comparator (no site yet), 800..=849 W2-NDP, 850..=879 W2-NMEM, 880..=899 W2-NFLOW, 900..=949 W2-MUL.
+
+Central registry (`mutants.rs`: `BLOCKS`, `MUTANTS`, data in `mutants/table.rs`; 255 ids with the `sb-native` feature, 185 without). `mutants/registry.rs` proves, on every test run: ids are unique, ascending and inside one block; every site in the sources (`mutant(<id>)`, `is_active(<id>)`, `pick(<id>,`, `m(<id>)`) is registered and every id has a site; the registry equals the union of the tables the owners keep next to their sites; every id lies in the range of a named kill suite that iterates its owner's table, and each non-native suite passes when the test binary runs it by name. A suite replays its table under `mutants::with(id, ..)` and asserts that a check fails. The native suites (800..=899) skip where `native::available()` is false (only Windows x86_64 is proven), so the registry names them and checks their text and leaves their run to their own tests on the Windows CI job.
 
 T3 adds: its output is compared against the T2 executor on the same `Sb` (an in-process oracle at native speed) before it is compared with the interpreter; an exit sweep (for each trace and each k below its length, force a budget exit after k instructions and compare); the same L0 to L5 with the backend switched. Where `native::available()` is false the native tests assert the fallback instead of skipping.
 
 Three implementations of one semantics exist (interpreter handlers, T2 arms, T3 lowering). A change to the semantics of `cpu/arm_dp.rs`, `arm_mem.rs`, `alu.rs` or `arm_cached.rs` lands in the same PR as the matching `exec_alu.rs` / `exec_mem.rs` arm and native lowering, or the family reverts to `GENERIC`; L0 and L1 in CI catch drift at bounded cost.
 
-State of the layers at the skeleton: L0 and L1 run on the stub stack (`difftest.rs`, `testgen.rs`, `testkit/`); `shadow.rs` (L3) and `validate.rs` (L4) fail closed (they report that nothing was compared); `mutants.rs` has the switch and the report but no mutants.
+State of the layers at the skeleton: L0 and L1 run on the stub stack (`difftest.rs`, `testgen.rs`, `testkit/`); `shadow.rs` (L3) and `validate.rs` (L4) fail closed (they report that nothing was compared); `mutants.rs` has the switch, the report and the registry of every mutant id (see above).
 
 ## 8. Tier 3 native (feature `sb-native`, `native/`)
 
@@ -325,7 +355,7 @@ Every file starts with `OWNER: <package>`; after S0 a file belongs to one packag
 | W2-PEEP | 2 | `fuse.rs`, `pred.rs`, `flagopt.rs` | W1-FLOW, W2-XCORE |
 | W2-NDP | 2 | `native/lower_dp.rs` | W1-NCORE, W1-XALU |
 | W2-NMEM | 2 | `native/lower_mem.rs`, `native/lower_flow.rs` | W1-NCORE, W1-XMEM, W2-XCORE |
-| W3-LOOP | 3 | `loopwatch.rs` | W2-DRV, W1-IDLE |
+| W3-LOOP | 3 | `loopwatch.rs`, `loopshape.rs` (section 5.1; hunks in `exec_flow.rs`, `exec.rs`, `uop.rs`, `mutants.rs` registry) | W2-DRV, W1-IDLE |
 | W3-VERIF | 3 | `difftest.rs`, `mutants.rs`, `shadow.rs`, `validate.rs` | W2-DRV, W2-XCORE, W2-PEEP, W1-VGEN |
 | W3-NINT | 3 | `native/backend.rs`, `native/link.rs`, `native/difftest.rs` | W2-NDP, W2-NMEM, W2-DRV |
 | W4-SEAM | 4 | hunks of section 6 in `machine/{mod,fastrun,idle}.rs`, one line of `sb/run.rs` | W3-LOOP, W3-VERIF, W3-NINT, PR 689 and PR 687 merged or rebased over |
@@ -354,9 +384,66 @@ Policy:
 
 Open items:
 
-* **Long multiplies.** `MUL`, `MLA` and their S forms have kind ids 108..=111 (W2-MUL: `lower_mul.rs`, executor arm `exec_alu::exec_mul_with`, differential against `Cpu::step` in `lower_mul/diff.rs`). `UMULL`, `UMLAL`, `SMULL`, `SMLAL` (two result registers, flags from a 64-bit value) and the ARMv5E halfword multiplies stay `GENERIC`: they have no id and no executor arm. W2-NDP can lower the four 32-bit ids natively.
+* **Long multiplies.** `MUL`, `MLA` and their S forms have kind ids 108..=111 (W2-MUL: `lower_mul.rs`, executor arm `exec_alu::exec_mul_with`, differential against `Cpu::step` in `lower_mul/diff.rs`). `UMULL`, `UMLAL`, `SMULL`, `SMLAL` (two result registers, flags from a 64-bit value) and the ARMv5E halfword multiplies stay `GENERIC`: they have no id and no executor arm; the four long multiplies run through the fast arm of `exec_flow/fast.rs` (section 4.3) instead of the interpreter, the halfword multiplies still through the interpreter. W2-NDP can lower the four 32-bit ids natively.
 * **Framing conflict (R5, follow-up F10).** `nord-lle` runs `TICK_INSNS = 200_000` per 24 kHz tick (4.8 G virtual instructions per second, against an AM1705 bound of 0.3 to 0.456 G); both framings cannot be true, and every steady-state figure scales with the one chosen. G0 (c) and (e) measure it; the cost model is given at both.
 * **Goldens (R12).** The L2 goldens are for OS v1.66 and one program; PR 687 (v1.68 layouts) may change them, so they are re-derived on T1 first.
 * **Conflicts (R11).** PR 689 and PR 687 edit `machine/mod.rs`; PR 689 edits `fastrun.rs`. All new code is in new files and W4-SEAM is last.
 * **Files over 400 lines (TD-22).** `cpu/predecode.rs`, `mem.rs`, `machine/fastrun.rs` are not split by this work unless separately agreed; new files stay under about 400 lines and a package may split its own file with `mod x;` declared inside it.
 * **Risks and follow-ups.** R1 to R19 and F1 to F10 of the design note stand; the ones that decide a gate are R2 (every speed figure is a model), R4 (the idle-tick fixed cost is explained only by hypothesis), R7 (executable memory and unsafe on three OSes), R8 (page-granular device flags exit native code at 150 or more cycles; G3 caps it at 1 %), R10 (three implementations of one semantics) and R17 (a slow lowering or wrong fusion is found only at G1 and G2, because parallel packages run no benchmark).
+
+## 13. Executor profile and host-work counters (PR 718)
+
+Question: where does the tier-2 executor spend host instructions per guest instruction on a real boot slice, and which cuts are exact and worth their size? Method and result, deterministic counters only (no wall clock; the cloud host is noisy).
+
+**Workload.** User image OS v1.68 (downloaded into the git-ignored `.reference/`, container cut at `0x79C330`, unpacked with `ns4 inspect --unpack`; no firmware byte is committed, D20, D128), a blank 256 KB EEPROM (0xFF) in place of the factory EEPROM, the boot of `arm-sb-bench`, the `load`, `idle`, `key1` phases on the idle-skipping tier-1 path, the eight-key chord, then whole ticks of 200,000 virtual instructions flat out (no idle skipping), each followed by the tick tail of `run_tick_idle` (low memory zeroed, timer interrupt through a nested tier-1 `call_preserving`, messages drained). Tool: `arm-sb-prof` (`crates/nord-tools/src/bin/arm_sb_prof.rs`); it drives `run_sb_full` because `Machine::run_tier` is not wired yet. `--check` runs T1 and T2 from one boot and fails unless state hash, message digest and instruction count agree (they do in every window below). Tests do not need the firmware: `arm-sb-prof - - -` runs a synthetic loop machine, and the executor changes are covered by the L0/L1 suites of `difftest.rs`, `testgen` and the suites named in section 4.3.
+
+**Counter.** Host instructions (`Ir`) from `valgrind --tool=callgrind --instr-atstart=no`; the tool switches instrumentation on only around `measured_window` (`ARM_SB_PROF_CG=1`), so the 516 M-instruction boot is not counted. Same guest work in every column (the state digests are equal). The executor counter is the inclusive `Ir` of `exec::run_sb` (the trace executor with the `GENERIC` fast arms and the interpreter calls it makes), the window counter is everything the window runs (driver, trace builds, tier-1 slices, hooks, interrupt tail).
+
+Window A: 4 ticks of 200,000 after 2 warm-up ticks, 814,869 guest instructions, 424,890 of them in traces (52.1 %), 307,668 in tier-1 slices, digest `c5c4d55f3c5ea1a3`.
+
+| Step | `run_sb` Ir | against base | window Ir | against base |
+|---|---|---|---|---|
+| base (main at PR 708) | 38,419,543 | | 101,927,412 | |
+| R1 flat `match u.kind`, arms inline, `shift` inlined | 26,576,591 | -30.8 % | 90,125,081 | -11.6 % |
+| R2 `sub`/`add` flag formulas without the 64-bit widening, then fast arms for the `GENERIC` classes | 23,405,431 | -39.1 % | 86,059,861 | -15.6 % |
+| R3 slice-walking loop (no index, no spill) | 22,798,019 | -40.7 % | 85,449,843 | -16.2 % |
+| R4 fast arms called from the loop (no `exec_flow` call, no `Step`) | 21,758,374 | -43.4 % | 84,449,277 | -17.1 % |
+| T1 (`Machine::run`), same window, for reference | | | 75,093,101 | -26.3 % |
+
+Per guest instruction run in a trace: 90.4 Ir (base) to 51.2 Ir (final) in the executor. The final binary is the one measured below; an earlier R4 build that skipped the stale check after a fast `GENERIC` arm was 19,000 Ir lower and is not kept (it hid mutant 502 of `flagopt/effect.rs`: with `stale_code` non-empty a trace must leave at every `GENERIC`, see `a_generic_run_by_a_fast_arm_leaves_through_its_early_exit_when_code_is_stale`).
+
+| Window | Guest insns | base `run_sb` | final `run_sb` | base window | final window | T1 window | State digest T1 = T2 |
+|---|---|---|---|---|---|---|---|
+| A, 4 ticks x 200,000 | 814,869 | 38,419,543 | 21,758,374 (-43.4 %) | 101,927,412 | 84,449,277 (-17.1 %) | 75,093,101 | `c5c4d55f3c5ea1a3` |
+| B, 96 ticks x 8,333 (24 kHz framing, 24 warm-up) | 862,520 | 34,001,617 | 20,857,621 (-38.7 %) | 127,572,722 | 114,165,321 (-10.5 %) | not run | `8fbe1a21d7ac404a` |
+| C, 16 ticks x 200,000 (4 warm-up) | 3,212,083 | 221,637,865 | 124,865,433 (-43.7 %) | 440,057,569 | 338,121,230 (-23.2 %) | 325,652,574 | `12076d7c2f91cdbf` |
+
+**What the profile showed** (8 ticks, 1,617,118 guest insns, 1,059,286 in traces; counters of `arm-sb-prof --features sb-prof`):
+
+| Item | Value |
+|---|---|
+| uops dispatched per trace guest instruction | 1.066 (fused uops 1.94 % of dispatches) |
+| top kinds by dispatch | `PRED` 12.2 %, `GUARD` 9.9 %, `mov` and `orr` with a shifted register 5.6 % and 5.3 %, `MOV_REG` 5.5 %, `MOV_IMM` 5.0 %, `CMP_IMM` 4.1 %, `GENERIC_END` 3.7 %; generic ids with a shift-by-immediate operand (form 1) about 28 % of all dispatches; memory uops about 4 % |
+| adjacent pairs | none above 2.8 % of dispatches (`MOV_REG MOV_REG` 2.83 %, `orrs PRED` 2.19 %, `PRED orrs` 2.14 %): no pair is worth a superinstruction (kind id, validator row, effect row, native fallback, mutants, differential tests) on this workload |
+| trace entries and exits | 79,974 entries, 13.25 guest insns per entry (G2 asks 15); exits `Direct` 38,319, `Dynamic` 41,588 (52 %: every one a `GENERIC_END` ender), `Indirect` 67, `Stale` 0, `LoopBack` 0 |
+| trace length | uops per trace: 10 traces <= 4, 14 <= 8, 56 <= 16, 43 <= 24, 76 <= 32, 28 <= 48, 3 <= 64, 1 <= 128 (entries concentrate in <= 16 and 25 to 32 uops) |
+| `GENERIC*` words run by the interpreter | before the fast arms 68,436 executions (6.1 % of dispatches): long multiplies 24,041, `ldm {.., pc}` 33,522 (19,651 AL, 13,871 conditional), conditional `bl` 6,813, `clz` 4,060, `bx` and `b` with a condition 356; each cost 190 to 290 host instructions in the interpreter (`arm_ldm` walks all 16 list bits and decodes the word again); after: 356 |
+| dispatch cost | about 12 host instructions per uop for the jump-table dispatch and the loop step (31 % of `run_sb` self cost), 96 per trace entry and exit (prologue, `pack_flags`, `unpack_flags`, exit target, return) |
+
+**Stop rule.** Rounds R3 (-2.6 % of the executor counter) and R4 (-4.6 %) are each under 5 %, so the work stops here. What is left in the executor is the dispatch itself (about 12 Ir per uop) and the entry and exit cost (about 96 Ir per trace), both a floor for a switch interpreter in safe Rust; further cuts need fewer, fatter uops (no pair above 2.8 %) or longer traces.
+
+**No new kind id was allocated**, so the kind table, `validate.rs`, the effect model of `flagopt/effect.rs` and the native routing are unchanged: the fast arms sit behind the existing `GENERIC` and `GENERIC_END` ids, and the native lowerers keep returning `Unsupported` for both. The mutation sites `670..=684` and the suites of `exec_flow/fast.rs` are the differential tests of the new arms: `fast_arms_equal_the_interpreter` (3,000 words of the four classes on random and edge states through `lowered_vs_step`), a budget sweep that ends at every instruction of a program holding every class (`a_budget_that_ends_at_every_instruction_of_the_fast_classes_equals_the_interpreter`), and the mutation kill test.
+
+**Where the rest of the window goes (outside the executor, not changed here).** In window C the tier-2 stack is at 338.1 M Ir against 325.7 M for T1, so on this workload tier 2 is not yet ahead of tier 1 in host instructions; the executor is 36.9 % of the window and no longer the main cost:
+
+| Cost in window C (final) | Ir | Share | Owner |
+|---|---|---|---|
+| `chain::enter` inclusive (executor included) | 152.0 M | 45.0 % | arm-seam (`sb/run/`) |
+| `Machine::run_hook` (a SipHash lookup per hooked-page pc) | 48.0 M | 14.2 % | machine hooks (same cost in T1: 47.7 M) |
+| plain `Cpu::step` for code on hooked pages (`exec_arm`, `arm_dp`) | about 40 M | about 12 % | hooks; never traced by design |
+| tier-1 slices (`run_cached`) | 26.8 M | 7.9 % | driver (`slice`, hotness) |
+| `chain::resolve` + `build_flipped` + `relayout` + `build_at` | 28.0 M | 8.3 % | driver, builder |
+
+Follow-ups for the owners of those files: (1) replace the SipHash map behind `run_hook` by a per-page flag or an FxHash table (about 14 % of the window in every tier, bit-exact by construction); (2) the 52 % `Dynamic` exits end a trace at every function return: `ldm {.., pc}` as an inlined return (a `GUARD_REG_EQ`-style exit with the return address checked) would lengthen traces and remove the re-dispatch; (3) `build_flipped` and `relayout` cost 14 M in a 16-tick window (re-layout after 64 entries): measure whether the flip pays for itself; (4) `SbStats::guest_generic` is never incremented by the executor (the tool derives the interpreter share from `sb-prof` instead).
+
+Provenance: counters are VERIFIED measurements (`valgrind --tool=callgrind` 3.22, one run each, the Ir count is exact and reproducible) on the stated workload; the 5 % stop threshold is the task's. The workload uses a blank EEPROM, so absolute shares may differ on a factory EEPROM; the executor ratios (Ir per trace instruction) do not depend on it.

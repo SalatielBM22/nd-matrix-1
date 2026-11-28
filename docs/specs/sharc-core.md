@@ -108,3 +108,18 @@ Evidence, timing table and limits: [org-system-run](../research/org-system-run.m
 | Runner | `lle_sharc_bus --node ... --route FROM>TO[:GAIN] --in-wav NODE:FILE --ticks N --wav OUT` (nord-tools), one thread, deterministic |
 | Exactness | FX Core1 behind the bus equals `sharc-fxlive --core 1` byte for byte (17 000 passes, `identity` stage, `cmp` of the WAVs) |
 | Open | tone-chip to FX topology and DMA depth (ASSUMED, caller data), real tone audio through installed FX chains (needs ARM key/effect messages), frame exchange inside the threaded scheduler, `ns4-36hw` gaps (not hit) |
+
+## 11. Audio clock (D266, derived)
+
+`crates/nord-sharc/src/audio_clock.rs` is the one place for the numbers every budget reads; [audio-clock](../research/audio-clock.md) has the evidence and `tools/audio_clock.py` recomputes the firmware-derived inputs.
+
+| Quantity | Value | Tag |
+|---|---|---|
+| Frame rate `F` | 43,402.34375 Hz = 44,444,000 / 1024 (ARM float32 `0x47298A58`, OS v1.66 and v1.68) | VERIFIED as the firmware's rate; oscillator ASSUMED within 10 ppm |
+| Frames per pass | 2 (PNO core 1); FX 4 (`runner::fx_run`) | VERIFIED for PNO core 1, ASSUMED for ORG, SY, SMP |
+| Pass period | 46.0805 us exact; 46.08 us quoted (`2 * 9,216 / 400 MHz`), the host budget input | VERIFIED arithmetic |
+| ADSP-2148x (SY1SY2, SMP) | `PLLM = 18`; `fVCO = 2 * PLLM * fINPUT <= 800 MHz`; CCLK 399.996 MHz = 9,216 cycles per frame at `fINPUT = 22.222 MHz`, `PLLD = 2` | PLLM VERIFIED; `PLLD`, input ASSUMED |
+| ADSP-2157x (FX, PNO, ORG) | `CGU0_CTL.MSEL = 20`; CCLK 444.44 MHz = 10,240 cycles per frame at `CLKIN = 22.222 MHz` | MSEL VERIFIED; `CLKIN` ASSUMED |
+| Core timer | `TCOUNT = 0x2400 = 9,216` per pass, `TPERIOD = 0xFFFFFFFF` | VERIFIED value, role ASSUMED |
+
+Consumers: `runner/system.rs` (`FRAME_RATE`, `FRAMES_PER_PASS`, `pass_period_s`), `runner/uop_report/model.rs` (`BUDGET_CYCLES`), `lle_sharc_bench`, `lle_sharc_bus`, `lle_engine_run`, `sharc-sys`, `sharc-fxlive`, `nord-tools` `leslie_probe`, `core/jit_diff.rs` benchmarks; `nord-lle/src/clock.rs` keeps its integer ratio with a test that ties it to the module.

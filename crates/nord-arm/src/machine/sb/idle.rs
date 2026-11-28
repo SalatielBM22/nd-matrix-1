@@ -37,7 +37,7 @@ mod diff;
 #[cfg(test)]
 mod drift;
 #[cfg(test)]
-mod progs;
+pub(super) mod progs;
 #[cfg(test)]
 mod ticks;
 
@@ -128,7 +128,7 @@ fn probe_loop_v2(
 }
 
 /// A `WFI` ends the tick: virtual time jumps to `end` (the one semantic of every run path).
-fn wake_at_end(m: &mut Machine, end: u64, stats: &mut IdleStats) -> Stop {
+pub(super) fn wake_at_end(m: &mut Machine, end: u64, stats: &mut IdleStats) -> Stop {
     stats.wfi += 1;
     m.wfi += 1;
     stats.skipped += end - m.cpu.insns;

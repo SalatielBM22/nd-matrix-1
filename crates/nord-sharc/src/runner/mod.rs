@@ -34,6 +34,7 @@ pub mod rt_sched;
 pub mod system;
 pub mod system_diff;
 pub mod tap_run;
+pub mod threaded_bus;
 pub mod uop_pass;
 pub mod uop_report;
 

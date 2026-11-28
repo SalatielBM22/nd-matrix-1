@@ -7,8 +7,10 @@
 //! Provenance: `WORK_PER_STEP` is the mean of the section 9.1 compute and move rows over the
 //! 6,155 non-`Interp` steps of the ORG Core2 reference pass: (2,300 x 89 + 2,900 x 18) / 6,155
 //! = 41.7, ASSUMED. `NATIVE_PER_STEP` is section 9.2: 236k cycles over 6,280 steps = 37.6,
-//! ASSUMED. `BUDGET_CYCLES` is 46.08 us x 4.5 GHz, ASSUMED (the host clock is the dev machine
-//! class; confirm with the owner's CPU before reading a cycle count as time).
+//! ASSUMED. `BUDGET_CYCLES` is the pass period of `crate::audio_clock` (46.08 us) x 4.5 GHz; the
+//! host clock is ASSUMED (the dev machine class; confirm with the owner's CPU before reading a
+//! cycle count as time), the pass period is derived (`docs/research/audio-clock.md`).
+use crate::audio_clock;
 use crate::core::UopStats;
 
 /// Host cycles per dispatched uop (indirect call, return, `done += steps`). ASSUMED.
@@ -22,8 +24,11 @@ pub const INTERP_STEP: u64 = 100;
 pub const WORK_PER_STEP: u64 = 42;
 /// Host cycles per step of a native block, dispatch and transitions included. ASSUMED.
 pub const NATIVE_PER_STEP: u64 = 38;
-/// Host cycles of one real-time pass: 46.08 us x 4.5 GHz = 207,360 (design section 2). ASSUMED.
-pub const BUDGET_CYCLES: u64 = 207_360;
+/// Host clock the budget assumes, in Hz. ASSUMED (dev machine class, design section 2).
+pub const HOST_HZ: f64 = 4.5e9;
+/// Host cycles of one real-time pass: 46.08 us x 4.5 GHz = 207,360 (design section 2). The period is
+/// [`audio_clock::PASS_PERIOD_S`]; the host clock is ASSUMED.
+pub const BUDGET_CYCLES: u64 = audio_clock::pass_budget_host_cycles(HOST_HZ);
 
 /// Which tier a model evaluates.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -208,6 +213,6 @@ mod tests {
     #[test]
     fn the_budget_is_46_us_at_4_5_ghz() {
         assert_eq!(BUDGET_CYCLES, 207_360);
-        assert_eq!((4.608e-5_f64 * 4.5e9).round() as u64, BUDGET_CYCLES);
+        assert_eq!((4.608e-5_f64 * HOST_HZ).round() as u64, BUDGET_CYCLES);
     }
 }

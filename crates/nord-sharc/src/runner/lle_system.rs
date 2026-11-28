@@ -22,13 +22,16 @@ use super::live_sy::SyModel;
 use super::msg::{parse_msg_text, Msg};
 use super::pass_sched::{Engine, PassJob};
 use super::periph_run::PeriphOpts;
+use crate::audio_clock::FRAMES_PER_PASS;
 use crate::core::Core;
 
 /// Frames per FX pass and ticks per FX pass.
 pub const FX_FRAMES: usize = 4;
 pub const FX_EVERY: u32 = 2;
-/// Audio interrupts of a sample chip per pass.
-pub const SY_ISRS: u32 = 2;
+/// Audio interrupts of a sample chip per pass: one interrupt is one frame (VERIFIED,
+/// `sy-smp-audio.md` s3), a pass is [`FRAMES_PER_PASS`] frames (`audio_clock`, VERIFIED for PNO
+/// core 1, `audio-clock.md`; ASSUMED that SY1SY2 and SMP are run for the same pass period).
+pub const SY_ISRS: u32 = FRAMES_PER_PASS;
 
 /// `NAME=IMAGE,PRESET[,MSGFILE]`.
 #[derive(Clone, Debug, PartialEq)]

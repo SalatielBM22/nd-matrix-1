@@ -1,6 +1,6 @@
 //! Piano voice-list census: the firmware list of a note-on (extra voice, main voice) against the
-//! voices the engine starts with the damper pedal up, down (default legacy path) and down with
-//! `firmware_pedal_voices` (opt-in).
+//! voices the engine starts with the damper pedal up, down on the legacy path
+//! (`firmware_pedal_voices = false`) and down with the firmware voices (the default since D262).
 //!
 //! The firmware list is `NpnoLevel::voices` (VERIFIED against the ARM level calls, 96 of 96
 //! notes, `docs/research/piano-sound-load.md` s10); with CC64 = 127 the firmware runs the same
@@ -35,9 +35,10 @@ pub struct SoundRow {
     pub damper_extra: usize,
     /// Engine pedal up equals the firmware list.
     pub up_eq: usize,
-    /// Engine pedal down, default path, equals the firmware list.
+    /// Engine pedal down, legacy path (`firmware_pedal_voices = false`), equals the firmware list.
     pub down_default_eq: usize,
-    /// Engine pedal down with `firmware_pedal_voices` equals the firmware list.
+    /// Engine pedal down with `firmware_pedal_voices` (the default since D262) equals the firmware
+    /// list. The column names `down_default_eq` / `down_optin_eq` keep their pre-D262 spelling.
     pub down_optin_eq: usize,
 }
 

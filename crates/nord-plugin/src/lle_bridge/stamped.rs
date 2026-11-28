@@ -4,7 +4,7 @@
 //! block. [`Stamped`] packs both into the same 16-byte ring slot: the event keeps its own wire
 //! bytes (0 to 4 are used by every variant) and the offset sits in bytes 12 to 15.
 
-use nord_core::lle_io::{Consumer, LleEvent, LleInput, Wire, MAX_EVENTS_PER_DRAIN};
+use nord_core::lle_io::{drain_with, Consumer, LleEvent, LleInput, Wire};
 
 /// An event and its sample offset inside the audio block it arrived in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -43,33 +43,21 @@ impl Wire for Stamped {
 
 /// [`LleInput::drain`] for stamped events: applies up to [`MAX_EVENTS_PER_DRAIN`] events in order
 /// through `handle_event_at`, skips `Nop`, and runs `resync_after_drop` once after the queue
-/// empties if the producer lost events. Returns how many queue items it consumed. Allocation- and
-/// lock-free.
+/// empties if the producer lost events (the loop is `nord_core::lle_io::drain_with`). Returns how
+/// many queue items it consumed. Allocation- and lock-free.
 pub fn drain_stamped<I: LleInput + ?Sized>(input: &mut I, rx: &mut StampedConsumer) -> usize {
-    let mut n = 0;
-    while n < MAX_EVENTS_PER_DRAIN {
-        match rx.pop() {
-            Some(Stamped {
-                event: LleEvent::Nop,
-                ..
-            }) => {}
-            Some(s) => input.handle_event_at(s.offset, s.event),
-            None => {
-                if rx.take_new_drops() > 0 {
-                    input.resync_after_drop();
-                }
-                break;
-            }
+    drain_with(input, rx, |input, s: Stamped| {
+        if s.event != LleEvent::Nop {
+            input.handle_event_at(s.offset, s.event);
         }
-        n += 1;
-    }
-    n
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use nord_core::lle_io::ring::channel;
+    use nord_core::lle_io::MAX_EVENTS_PER_DRAIN;
     use nord_core::lle_io::{PanelEvent, Pedal};
 
     fn every_variant() -> [LleEvent; 11] {

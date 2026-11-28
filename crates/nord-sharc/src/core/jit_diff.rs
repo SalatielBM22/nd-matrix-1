@@ -115,8 +115,8 @@ fn jit_differential_multi_voice_every_n_steps() {
 #[test]
 #[ignore = "polyphony benchmark: run with cargo test --release -p nord-sharc --features jit --lib bench_jit_polyphony_8_and_32_voices -- --ignored --nocapture"]
 fn bench_jit_polyphony_8_and_32_voices() {
-    const FRAMES: u32 = 128; // 2.667 ms audio buffer @ 48 kHz
-    const RT_BUDGET_MS: f64 = 128.0 / 48.0;
+    const FRAMES: u32 = 128; // 2.949 ms audio buffer at the DSP frame rate (was 2.667 ms at 48 kHz)
+    const RT_BUDGET_MS: f64 = crate::audio_clock::frames_period_ms(FRAMES);
 
     for voices in [8u32, 32u32] {
         let (program, total_steps) = build_polyphony_program(voices, FRAMES);
@@ -163,8 +163,8 @@ fn bench_jit_polyphony_8_and_32_voices() {
 #[test]
 #[ignore = "multicore polyphony benchmark: run with cargo test --release -p nord-sharc --features jit --lib bench_multicore_4x8_32_voices -- --ignored --nocapture"]
 fn bench_multicore_4x8_32_voices() {
-    const FRAMES: u32 = 128; // 2.667 ms @ 48 kHz
-    const RT_BUDGET_MS: f64 = 128.0 / 48.0;
+    const FRAMES: u32 = 128; // 2.949 ms at the DSP frame rate (was 2.667 ms at 48 kHz)
+    const RT_BUDGET_MS: f64 = crate::audio_clock::frames_period_ms(FRAMES);
     let (program, per_core_steps) = build_polyphony_program(8, FRAMES);
 
     let cores: Vec<Core> = (0..4)

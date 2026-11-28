@@ -20,9 +20,9 @@ pub const RESERVED_LOGICAL: usize = 2;
 /// A thread affinity mask is one `usize`: bits 0..63 of the current processor group. Machines
 /// with more logical processors are planned as if they had 64 (processor groups: follow-up).
 ///
-/// VERIFIED: equals `usize::BITS`, the width of `SetThreadAffinityMask`'s `DWORD_PTR` mask on
-/// the targets we build (checked by `tests::zero_threads_and_mask_cap`); the 64-processor group
-/// limit itself is ASSUMED from the Windows documentation (not re-fetched).
+/// ASSUMED: the mask is `usize` wide (`DWORD_PTR`) and one processor group holds 64 logical
+/// processors, from memory of the Windows documentation (not fetched). `tests::zero_threads_and_mask_cap`
+/// only checks that the constant equals `usize::BITS`.
 pub const MAX_MASK_CPUS: usize = usize::BITS as usize;
 
 /// Why a plan does not pin.

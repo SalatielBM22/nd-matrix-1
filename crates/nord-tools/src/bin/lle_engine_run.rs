@@ -6,21 +6,35 @@
 //! ```text
 //! lle_engine_run --dir DIR [--ticks N] [--runs N] [--note-on TICK:NOTE:VEL]... [--note-off TICK:NOTE]...
 //!                [--npno FILE] [--no-arm] [--wav OUT] [--dump-msgs DIR]
+//!                [--arm-tier baseline|sb|sb-native] [--sharc-tier interp|uop|uop-native]
+//!                [--warmup N] [--telemetry FILE] [--check-baseline]
 //!   DIR      image directory, layout in `nord_lle::load` (arm/, PNO/, ORG/, SY/, SMP/, FX/)
 //!   --ticks  ARM timer ticks to run after the boot (24,000 = 1 s of virtual time), default 2400
 //!   --runs   how many times to run the whole thing for the determinism check (default 2)
 //!   --no-arm DSP chips only, scripted events are dropped (no firmware needed)
+//!   --arm-tier / --sharc-tier  the execution tiers (default baseline / interp = today's behaviour,
+//!            same digest in every combination; the native tiers need
+//!            `--features nord-lle/sb-native` / `nord-lle/uop-native`, else the run is refused)
+//!   --warmup  ticks excluded from the timing percentiles (counters and state are not reset)
+//!   --telemetry  writes the tier report (ARM tick and SHARC pass p50/p99/max, uop step split) as JSON
+//!   --check-baseline  one more run on the baseline tiers; digest and host buffer must be identical
 //!   a fault in any run exits non-zero; data bytes (note, velocity) must be 0..=127
 //! ```
 use nord_core::lle_io::{link, LleEvent, LleInput};
 use nord_lle::arm::{Arm0, ArmHost, FakeArm};
 use nord_lle::engine::{LleEngine, LoggedMsg, Precision};
 use nord_lle::load::{build_chips, default_routes, read_dir};
+use nord_lle::telemetry::LleTierTelemetry;
+use nord_lle::tier_chips::build_tiered_chips;
+use nord_lle::tiers::{EngineTiers, SharcTier};
+use nord_sharc::audio_clock::FRAME_RATE_HZ;
 use nord_sharc::runner::audio::wav_bytes;
-use nord_sharc::runner::system::FRAME_RATE;
 use std::fmt::Write as _;
 use std::path::PathBuf;
 use std::time::Instant;
+
+#[path = "lle_engine_run/tiers.rs"]
+mod tiers;
 
 struct Args {
     dir: PathBuf,
@@ -31,6 +45,10 @@ struct Args {
     no_arm: bool,
     wav: Option<String>,
     dump_msgs: Option<PathBuf>,
+    tiers: EngineTiers,
+    warmup: u64,
+    telemetry: Option<PathBuf>,
+    check_baseline: bool,
 }
 
 fn parse_event(kind: &str, v: &str) -> Result<(u64, LleEvent), String> {
@@ -73,6 +91,10 @@ fn parse(args: &[String]) -> Result<Args, String> {
         no_arm: false,
         wav: None,
         dump_msgs: None,
+        tiers: EngineTiers::default(),
+        warmup: 0,
+        telemetry: None,
+        check_baseline: false,
     };
     let mut it = args.iter();
     while let Some(k) = it.next() {
@@ -86,12 +108,19 @@ fn parse(args: &[String]) -> Result<Args, String> {
             "--no-arm" => a.no_arm = true,
             "--wav" => a.wav = Some(val()?),
             "--dump-msgs" => a.dump_msgs = Some(val()?.into()),
+            "--warmup" => a.warmup = val()?.parse().map_err(|e| format!("--warmup: {e}"))?,
+            "--telemetry" => a.telemetry = Some(val()?.into()),
+            "--check-baseline" => a.check_baseline = true,
+            "--arm-tier" | "--sharc-tier" => {
+                tiers::parse_tier_flag(k, &val()?, &mut a.tiers)?;
+            }
             _ => return Err(format!("unknown argument {k:?}")),
         }
     }
     if a.dir.as_os_str().is_empty() || a.runs == 0 {
         return Err("usage: lle_engine_run --dir DIR [--ticks N] [--runs N] [--note-on T:N:V]... [--note-off T:N]... [--npno FILE] [--no-arm] [--wav OUT]".into());
     }
+    a.tiers.check()?;
     a.events.sort_by_key(|e| e.0);
     Ok(a)
 }
@@ -145,7 +174,7 @@ fn ms(ns: u64) -> f64 {
     ns as f64 / 1e6
 }
 
-fn run_once(a: &Args, first: bool) -> Result<Outcome, String> {
+fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String> {
     let mut out = String::new();
     let t = Instant::now();
     let images = read_dir(&a.dir)?;
@@ -159,7 +188,14 @@ fn run_once(a: &Args, first: bool) -> Result<Outcome, String> {
         let _ = writeln!(out, "  missing {m}");
     }
     let t = Instant::now();
-    let chips = build_chips(&images)?;
+    // tier-capable chips only when a SHARC tier or the timing is asked for: the default run
+    // builds exactly the chips it always did
+    let (chips, handles) = if tiers.sharc != SharcTier::Interp || a.telemetry.is_some() {
+        let t = build_tiered_chips(&images, tiers.sharc)?;
+        (t.chips, Some(t.handles))
+    } else {
+        (build_chips(&images)?, None)
+    };
     let names: Vec<String> = chips.iter().map(|c| c.name.clone()).collect();
     let _ = writeln!(
         out,
@@ -186,6 +222,10 @@ fn run_once(a: &Args, first: bool) -> Result<Outcome, String> {
         (_, true) => Box::new(FakeArm::default()),
     };
     let mut e = LleEngine::new(arm, chips, routes, Precision::Exact)?;
+    if let Some(h) = handles {
+        e.attach_handles(h)?;
+    }
+    e.set_tiers(tiers)?;
     if let Some(p) = &a.npno {
         let len = std::fs::metadata(p)
             .map_err(|x| format!("{}: {x}", p.display()))?
@@ -216,6 +256,9 @@ fn run_once(a: &Args, first: bool) -> Result<Outcome, String> {
         if let Err(x) = e.step() {
             fault = Some(x);
             break;
+        }
+        if tick + 1 == a.warmup {
+            e.reset_timing();
         }
     }
     let wall = t.elapsed().as_secs_f64();
@@ -265,7 +308,7 @@ fn run_once(a: &Args, first: bool) -> Result<Outcome, String> {
         );
     }
     let (peak, rms, nz) = level(&e.host().left, &e.host().right);
-    let _ = writeln!(out, "host: {} frames, nonzero {nz}, peak {peak:.6}, rms {rms:.6} (DSP frame rate {FRAME_RATE} Hz, not resampled)", e.host().left.len());
+    let _ = writeln!(out, "host: {} frames, nonzero {nz}, peak {peak:.6}, rms {rms:.6} (DSP frame rate {FRAME_RATE_HZ} Hz, not resampled)", e.host().left.len());
     let _ = writeln!(
         out,
         "precision: requested {:?}, effective {:?}",
@@ -282,8 +325,15 @@ fn run_once(a: &Args, first: bool) -> Result<Outcome, String> {
         write_msgs(dir, e.node_names(), log)?;
         let _ = writeln!(out, "wrote {} messages to {}", log.len(), dir.display());
     }
+    let tier_report = e.tier_report();
+    let _ = write!(out, "{}", tiers::report_text(&tier_report));
     let digest = e.digest();
     let _ = writeln!(out, "digest {digest:016x}");
+    if let (Some(f), true) = (&a.telemetry, first) {
+        let doc = tiers::report_json(&tier_report, digest, e.stats.ticks);
+        std::fs::write(f, format!("{doc}\n")).map_err(|x| format!("{}: {x}", f.display()))?;
+        let _ = writeln!(out, "wrote {}", f.display());
+    }
     Ok(Outcome {
         fault,
         digest,
@@ -303,6 +353,36 @@ fn fault_exit(faults: &[String], text: &mut String) -> Result<(), String> {
     Err(std::mem::take(text))
 }
 
+/// One more run on the baseline tiers, compared with the first run: digest and every host sample
+/// must be identical. A difference is an error (non-zero exit).
+fn check_baseline(
+    a: &Args,
+    digest: u64,
+    host: Option<&(Vec<f32>, Vec<f32>)>,
+) -> Result<String, String> {
+    if a.tiers == EngineTiers::default() {
+        return Ok("tier check: the run is the baseline, nothing to compare".into());
+    }
+    let base = run_once(a, EngineTiers::default(), false)?;
+    if let Some(f) = &base.fault {
+        return Err(format!("the baseline run faulted: {f}"));
+    }
+    let bits = |v: &[f32]| v.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
+    let same_host =
+        host.is_some_and(|(l, r)| bits(l) == bits(&base.left) && bits(r) == bits(&base.right));
+    if base.digest == digest && same_host {
+        Ok(format!(
+            "tier check vs baseline ({}): IDENTICAL digest {digest:016x} and host buffer",
+            a.tiers
+        ))
+    } else {
+        Err(format!(
+            "tier check vs baseline ({}): DIFFERENT digest {digest:016x} vs {:016x}, host buffer equal: {same_host}",
+            a.tiers, base.digest
+        ))
+    }
+}
+
 fn run(args: &[String]) -> Result<String, String> {
     let a = parse(args)?;
     let mut text = String::new();
@@ -310,7 +390,7 @@ fn run(args: &[String]) -> Result<String, String> {
     let mut first = None;
     let mut faults: Vec<String> = Vec::new();
     for i in 0..a.runs {
-        let o = run_once(&a, i == 0)?;
+        let o = run_once(&a, a.tiers, i == 0)?;
         let _ = writeln!(text, "== run {} ==\n{}", i + 1, o.report);
         digests.push(o.digest);
         if let Some(f) = o.fault {
@@ -332,8 +412,12 @@ fn run(args: &[String]) -> Result<String, String> {
             "DIFFERENT"
         }
     );
+    if a.check_baseline {
+        let line = check_baseline(&a, digests[0], first.as_ref())?;
+        let _ = writeln!(text, "{line}");
+    }
     if let (Some(f), Some((l, r))) = (&a.wav, first) {
-        std::fs::write(f, wav_bytes(&[l, r], FRAME_RATE as u32))
+        std::fs::write(f, wav_bytes(&[l, r], FRAME_RATE_HZ as u32))
             .map_err(|e| format!("{f}: {e}"))?;
         let _ = writeln!(text, "wrote {f}");
     }
@@ -474,3 +558,7 @@ mod tests {
         assert!(run(&v(&["--dir", "/no/such/dir"])).is_err());
     }
 }
+
+#[cfg(test)]
+#[path = "lle_engine_run/tier_tests.rs"]
+mod tier_tests;

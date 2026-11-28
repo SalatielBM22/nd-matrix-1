@@ -1,6 +1,6 @@
 # LLE live I/O (engine-neutral half of `ns4-lle6`)
 
-Status: v1.1, 2026-11-28 (adds the plugin bridge). Code: `crates/nord-core/src/lle_io/`, `crates/nord-plugin/src/lle_bridge/`. Epic `ns4-lle1`, bean `ns4-lle6`.
+Status: v1.2, 2026-11-28 (adds the plugin bridge; review follow-ups). Code: `crates/nord-core/src/lle_io/`, `crates/nord-plugin/src/lle_bridge/`. Epic `ns4-lle1`, bean `ns4-lle6`.
 
 Everything the future `LleEngine` (`ns4-lle5`) needs to be played and watched, with no dependency on ARM0 (`ns4-lle2`) or SHARC (`ns4-lle3`). Wiring into ARM0 input queues stays in `ns4-lle6` after `ns4-lle5`.
 
@@ -61,9 +61,11 @@ LleTelemetry::fill_telemetry --publish_telemetry--> seqlock --poll_telemetry / t
 |---|---|
 | Switch | `LleBridge::from_process_settings()` in `initialize`: `engine_select::requested(&[], NS4_ENGINE, saved engine)`, the same precedence and the same saved `engine = "lle"` the Settings tab writes. Not LLE (or unknown value): `Off`. |
 | Availability | LLE requested and `LleBackend::probe()` unavailable (every build today): state `Unavailable`, text `LLE engine not available in this build` (`status_text()`, logged at `initialize`), nothing forwarded, HLE keeps running. Available: `Active`, rings allocated once. |
-| `Stamped` | `LleEvent` plus `offset: u32` samples into the block, packed in the 16-byte slot (event bytes 0 to 4, offset bytes 12 to 15; a test proves no event uses bytes 12 to 15). `LleInput::handle_event_at(offset, event)` (default: `handle_event`) is the new additive trait hook; `drain_stamped` mirrors `LleInput::drain` (256 per call, `Nop` skipped, one `resync_after_drop` after a loss). |
+| `Stamped` | `LleEvent` plus `offset: u32` samples into the block, packed in the 16-byte slot (event bytes 0 to 4, offset bytes 12 to 15; a test proves no event uses bytes 12 to 15). `LleInput::handle_event_at(offset, event)` (default: `handle_event`) is the new additive trait hook; `drain_stamped` and `LleInput::drain` share one loop, `lle_io::drain_with` (256 per call, `Nop` skipped, one `resync_after_drop` after a loss). |
 | Forwarded | note on / off (choke as note off), CC (64 / 66 / 67 / 11 become `Pedal`), pitch bend, channel aftertouch, program change. Dropped: polyphonic aftertouch (`midi::to_core_midi_event` has no mapping), wildcard keys (note >= 128), system messages. |
 | Panel / controls | Every host parameter is watched (`bind_params`, baseline = value at `initialize`); a changed normalised value becomes `Panel(Analog { id: parameter index, value: unit_to_u16 })` at offset 0. Covers editor edits and host automation. |
+| Offsets | `offset` is samples from the start of the block that carried the event. The ring has **no block marker or running sample count**, so the offset alone is unambiguous only when the same callback that forwards also drains (`attach_backend` / `end_block`). A separate engine thread (`take_engine_ends()`) cannot tell which block an event belongs to: add a block-start marker or an absolute sample position to `Stamped` before using that path (follow-up for `ns4-lle5`). |
+| Parameter lifetime | `bind_params(&Arc<Stage4Params>)` keeps a clone, so the watched `ParamPtr`s cannot outlive the parameters. |
 | Overflow | Full ring: the newest item is rejected and counted, `overflow_count()`; `process()` never waits. |
 | Backend | `attach_backend(Box<dyn LleBackendIo>)` pumps from the callback (`end_block`: drain, then publish telemetry), or `take_engine_ends()` for an engine thread. `FakeBackend` is the loopback used by the tests: logs `(offset, event)`, echoes the last event into `oled[0][..16]` / `oled[1][..4]` and held notes into LEDs. |
 
@@ -71,6 +73,7 @@ Provenance of the bridge items:
 
 | Item | Tag | Evidence |
 |---|---|---|
+| `LOG_CAPACITY = 4096` (fake backend) | `ASSUMED` | test log size only, no hardware meaning |
 | `RING_CAPACITY = 1024` | `ASSUMED` | one block of MIDI plus changed parameters is under 100 items; only bounds the worst case |
 | Panel `id` = parameter index, scale `unit_to_u16` of the normalised value | `ASSUMED` | placeholder: real firmware control ids and value scales come with `ns4-lle5`; parameter order is the `param_map()` order and not a stable contract |
 | Loopback mapping of `FakeBackend` | `ASSUMED` | a test convention, not firmware behaviour |

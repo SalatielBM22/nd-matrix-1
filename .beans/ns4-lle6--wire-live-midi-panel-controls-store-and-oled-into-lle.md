@@ -28,7 +28,7 @@ A musician can play the LLE engine live from a MIDI keyboard and the ND Matrix 1
 ## Summary of Changes (so far)
 Added `crates/nord-core/src/lle_io/` (SPSC ring, seqlock, events, translation, telemetry, `LleInput` / `LleTelemetry`), `tests/no_alloc_lle_io.rs` and `docs/specs/lle-io.md`. Program store (`ns4-pyqg`) and all ARM0 wiring remain, blocked on `ns4-lle5`.
 
-Plugin bridge: `crates/nord-plugin/src/lle_bridge/` (`LleBridge`, `Stamped` ring items with the host sample offset, `FakeBackend`), `LleInput::handle_event_at`, hooks in `NdMatrix1Plugin::{initialize, process}`, `tests/lle_bridge.rs`. Still open: a real engine to attach (`ns4-lle5`), real firmware panel ids, drawing OLED / LEDs and the status line in the editor, Windows and macOS host runs.
+Plugin bridge: `crates/nord-plugin/src/lle_bridge/` (`LleBridge`, `Stamped` ring items with the host sample offset, `FakeBackend`), `LleInput::handle_event_at`, hooks in `NdMatrix1Plugin::{initialize, process}`, `tests/lle_bridge.rs`. PR #683 (unified LLE engine) is merged; attaching it through `LleBridge::attach_backend` and flipping `LleBackend::probe` is the next step. Review follow-ups: `bind_params` keeps an `Arc`, the drain loop is shared (`lle_io::drain_with`), the offset limitation on the engine-thread path is documented. Still open: real firmware panel ids, the block marker for the engine-thread path, real firmware panel ids, drawing OLED / LEDs and the status line in the editor, Windows and macOS host runs.
 
 ## Out of Scope
 Default backend switch (`ns4-lle7`).
