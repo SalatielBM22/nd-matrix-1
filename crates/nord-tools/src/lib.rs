@@ -8,6 +8,7 @@ pub mod fx_defaults_cmp;
 pub mod fx_parity;
 pub mod leslie_probe;
 pub mod native_events;
+pub mod piano_pedal_level;
 pub mod piano_voice_census;
 pub mod rank_groups;
 pub mod rank_metrics;

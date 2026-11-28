@@ -90,6 +90,8 @@ pub fn run_sb<B: SbBus>(
                 sb.uops.len()
             );
         };
+        #[cfg(test)]
+        super::loopshape::note_dispatch();
         match k::family(u.kind) {
             k::Family::Dp => {
                 exec_dp(&mut cpu.r, &mut f, u);
