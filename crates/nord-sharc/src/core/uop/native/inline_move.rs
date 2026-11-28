@@ -50,10 +50,12 @@ pub const FAMILY: u32 = FAM_MOVE;
 pub const WINDOW_START: u32 = 0x9_0000;
 pub const WINDOW_END: u32 = 0x10_0000;
 
-/// MODE1 bits of the DAG: `BR8` (bit 0), `BR0` (bit 1) and `CBUFEN` (bit 24). VERIFIED: `dag.rs`,
-/// checked by `the_mode1_bits_are_the_dags`.
-const BR8: u32 = 1;
-const BR0: u32 = 1 << 1;
+/// MODE1 bits of the DAG: `BR8` (bit 0), `BR0` (bit 1) and `CBUFEN` (bit 24). VERIFIED: `BR0` and
+/// `BR8` by the effect on `Core::dag_out` (the constants of `dag.rs` are private), `CBUFEN` against
+/// `dag::MODE1_CBUFEN`: `diff_guards::the_af_and_bit_reverse_constants_are_the_handlers_and_the_dags`
+/// and `the_mode1_bits_are_the_dags`, max err 0.
+pub(super) const BR8: u32 = 1;
+pub(super) const BR0: u32 = 1 << 1;
 const CBUFEN: u32 = 1 << 24;
 
 /// Emitter of the inline move family.
@@ -109,8 +111,10 @@ fn modify(env: &mut Env<'_, '_>, u: &Uop, imm: bool) -> Inline {
     let a = u.a;
     let (src, dst) = (a_ii(a), a_mi(a));
     let l = env.reg(CORE_L, src);
-    let linear = env.cmp_imm(IntCC::Equal, l, 0);
-    env.guard(linear);
+    if !on(NMutant::ModifyIgnoresCircular) {
+        let linear = env.cmp_imm(IntCC::Equal, l, 0);
+        env.guard(linear);
+    }
     let i = env.reg(CORE_I, src);
     let delta = if imm {
         env.c32(u.b)
@@ -154,7 +158,7 @@ fn in_window(env: &mut Env<'_, '_>, addr: Value) -> Value {
 
 /// `i8` truth value: a store at `addr` is plain (not watched, cannot reach cached code).
 /// `wr_plain` and `code_cached` of `exec/mem/mod.rs`, as one condition.
-fn store_plain(env: &mut Env<'_, '_>, addr: Value) -> Value {
+pub(super) fn store_plain(env: &mut Env<'_, '_>, addr: Value) -> Value {
     let core = env.core;
     let mut ok = env.fb.ins().iconst(types::I8, 1);
     if !on(NMutant::StoreSkipsWatch) {
@@ -165,7 +169,8 @@ fn store_plain(env: &mut Env<'_, '_>, addr: Value) -> Value {
         let not_watched = env.cmp(IntCC::UnsignedGreaterThanOrEqual, d, len);
         ok = env.fb.ins().band(ok, not_watched);
     }
-    if !on(NMutant::StoreSkipsCodeGuard) {
+    let guards = !on(NMutant::StoreSkipsCodeGuard);
+    if guards {
         // no JIT engine
         #[cfg(feature = "jit")]
         {
@@ -174,36 +179,42 @@ fn store_plain(env: &mut Env<'_, '_>, addr: Value) -> Value {
             ok = env.fb.ins().band(ok, none);
         }
         // outside the extent of the decode cache: `addr < nw_lo || addr > nw_hi`
-        let (lo, hi) = (env.ld32(core, CORE_NW_LO), env.ld32(core, CORE_NW_HI));
-        let below = env.cmp(IntCC::UnsignedLessThan, addr, lo);
-        let above = env.cmp(IntCC::UnsignedGreaterThan, addr, hi);
-        let outside = env.fb.ins().bor(below, above);
-        ok = env.fb.ins().band(ok, outside);
-        // its code page is not marked: bits[(page >> 6) & 63] >> (page & 63) & 1, page of the
-        // short word `2 * addr`
-        let fs = env.fb.ins().ishl_imm(addr, 1);
-        let rel = env.fb.ins().iadd_imm(fs, -i64::from(CODE_BASE));
-        let page = env.fb.ins().ushr_imm(rel, i64::from(PAGE_SHIFT));
-        let wi = env.fb.ins().ushr_imm(page, 6);
-        let wi = env.fb.ins().band_imm(wi, (CODE_PAGE_WORDS - 1) as i64);
-        let wi = env.fb.ins().uextend(types::I64, wi);
-        let off = env.fb.ins().ishl_imm(wi, 3);
-        let at = env.fb.ins().iadd(core, off);
-        let word = env
-            .fb
-            .ins()
-            .load(types::I64, MemFlags::trusted(), at, CORE_CODE_BITS as i32);
-        let bit = env.fb.ins().band_imm(page, 63);
-        let bit = env.fb.ins().uextend(types::I64, bit);
-        let sh = env.fb.ins().ushr(word, bit);
-        let marked = env.fb.ins().band_imm(sh, 1);
-        let unmarked = env.fb.ins().icmp_imm(IntCC::Equal, marked, 0);
-        ok = env.fb.ins().band(ok, unmarked);
+        if !on(NMutant::StoreSkipsNwRange) {
+            let (lo, hi) = (env.ld32(core, CORE_NW_LO), env.ld32(core, CORE_NW_HI));
+            let below = env.cmp(IntCC::UnsignedLessThan, addr, lo);
+            let above = env.cmp(IntCC::UnsignedGreaterThan, addr, hi);
+            let outside = env.fb.ins().bor(below, above);
+            ok = env.fb.ins().band(ok, outside);
+        }
+        if !on(NMutant::StoreSkipsPageBit) {
+            // its code page is not marked: bits[(page >> 6) & 63] >> (page & 63) & 1, page of the
+            // short word `2 * addr`
+            let fs = env.fb.ins().ishl_imm(addr, 1);
+            let rel = env.fb.ins().iadd_imm(fs, -i64::from(CODE_BASE));
+            let page = env.fb.ins().ushr_imm(rel, i64::from(PAGE_SHIFT));
+            let wi = env.fb.ins().ushr_imm(page, 6);
+            let wi = env.fb.ins().band_imm(wi, (CODE_PAGE_WORDS - 1) as i64);
+            let wi = env.fb.ins().uextend(types::I64, wi);
+            let off = env.fb.ins().ishl_imm(wi, 3);
+            let at = env.fb.ins().iadd(core, off);
+            let word =
+                env.fb
+                    .ins()
+                    .load(types::I64, MemFlags::trusted(), at, CORE_CODE_BITS as i32);
+            let bit = env.fb.ins().band_imm(page, 63);
+            let bit = env.fb.ins().uextend(types::I64, bit);
+            let sh = env.fb.ins().ushr(word, bit);
+            let marked = env.fb.ins().band_imm(sh, 1);
+            let unmarked = env.fb.ins().icmp_imm(IntCC::Equal, marked, 0);
+            ok = env.fb.ins().band(ok, unmarked);
+        }
         // a store cannot report self-modified code the flag already holds (`Mem::finish`)
-        let flags = env.ld32(core, CORE_RUN_FLAGS);
-        let clean = env.fb.ins().band_imm(flags, i64::from(RF_SMC));
-        let clean = env.fb.ins().icmp_imm(IntCC::Equal, clean, 0);
-        ok = env.fb.ins().band(ok, clean);
+        if !on(NMutant::StoreSkipsSmcFlag) {
+            let flags = env.ld32(core, CORE_RUN_FLAGS);
+            let clean = env.fb.ins().band_imm(flags, i64::from(RF_SMC));
+            let clean = env.fb.ins().icmp_imm(IntCC::Equal, clean, 0);
+            ok = env.fb.ins().band(ok, clean);
+        }
     }
     ok
 }
@@ -230,7 +241,7 @@ fn xfer(env: &mut Env<'_, '_>, u: &Uop, write: bool, mode: u8, class: u8) -> Inl
     };
     let mut ok = in_window(env, addr);
     let addr1 = env.fb.ins().iadd_imm(addr, 1);
-    if second {
+    if second && !on(NMutant::SimdTwinWindowLoose) {
         let w1 = in_window(env, addr1);
         ok = env.fb.ins().band(ok, w1);
     }
@@ -267,7 +278,7 @@ fn xfer(env: &mut Env<'_, '_>, u: &Uop, write: bool, mode: u8, class: u8) -> Inl
     if write {
         let p = store_plain(env, addr);
         ok = env.fb.ins().band(ok, p);
-        if second {
+        if second && !on(NMutant::SimdStoreTwinUnchecked) {
             let p1 = store_plain(env, addr1);
             ok = env.fb.ins().band(ok, p1);
         }
@@ -283,6 +294,10 @@ fn xfer(env: &mut Env<'_, '_>, u: &Uop, write: bool, mode: u8, class: u8) -> Inl
     let p0 = sram_ptr(env, addr);
     let twin_addr = if on(NMutant::LoadWrongTwin) && !write {
         addr
+    } else if on(NMutant::SimdTwinWindowLoose) {
+        // the mutant skips the window test of `addr + 1`; clamp the pointer into the image so
+        // that the mutant reads and writes inside it (the wrong word, which the comparison sees)
+        env.fb.ins().band_imm(addr1, i64::from(WINDOW_END - 1))
     } else {
         addr1
     };

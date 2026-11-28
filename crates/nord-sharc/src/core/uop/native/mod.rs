@@ -16,13 +16,22 @@
 //! guards, the counters and what is not done: `docs/specs/sharc-uop.md` section 11.
 #[cfg(test)]
 mod bench;
+#[cfg(not(all(target_pointer_width = "64", target_endian = "little")))]
+compile_error!(
+    "feature `uop-native` supports 64-bit little-endian hosts only: the generated code reads \
+     host memory as little-endian words and addresses `Core` fields through 64-bit pointers"
+);
+
 pub mod block;
+pub mod block_exit;
 pub mod cache;
 pub mod call;
 pub mod cond;
 pub mod ctx;
 #[cfg(test)]
 mod diff;
+#[cfg(test)]
+mod diff_consts;
 #[cfg(test)]
 mod diff_events;
 #[cfg(test)]
@@ -31,6 +40,8 @@ mod diff_exits;
 mod diff_fixed;
 #[cfg(test)]
 mod diff_flow;
+#[cfg(test)]
+mod diff_guards;
 #[cfg(test)]
 mod diff_move;
 pub mod emit;
@@ -43,6 +54,8 @@ pub mod inline_move;
 pub mod install;
 pub mod jit;
 pub mod mutant;
+#[cfg(test)]
+mod probe;
 pub mod regpromo;
 pub mod service;
 #[cfg(test)]

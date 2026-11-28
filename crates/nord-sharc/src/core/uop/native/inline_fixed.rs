@@ -42,8 +42,11 @@ pub const INLINE_OPS: [u8; 18] = [
     0x61, 0x62,
 ];
 
-/// ASTAT extra bit 10 (AF). VERIFIED: `h_fixed::eff::AF`, checked by `the_af_bit_is_the_handlers`.
-const AF: u32 = 1 << 10;
+/// ASTAT extra bit 10 (AF). VERIFIED: the Tier 1 fixed ALU handler clears exactly this bit of
+/// `ASTAT_extra` and no other, measured by running the handler on an all-ones ASTAT in
+/// `diff_guards::the_af_and_bit_reverse_constants_are_the_handlers_and_the_dags`, max err 0 (the
+/// constant of `h_fixed/eff.rs` is private to that module, so the test reads its effect).
+pub(super) const AF: u32 = 1 << 10;
 
 /// Emitter of the inline fixed-point family.
 pub(crate) struct FixedInline;

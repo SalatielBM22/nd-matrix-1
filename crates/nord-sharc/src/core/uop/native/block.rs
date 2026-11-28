@@ -36,9 +36,7 @@ use cranelift_codegen::ir::{types, AbiParam, Block, InstBuilder, MemFlags, SigRe
 use cranelift_codegen::isa::CallConv;
 use cranelift_frontend::FunctionBuilder;
 
-/// The return code that hands the rest of the block to the Tier 1 checked loop. Outside the
-/// range of the `Exit` codes (0 to 5).
-pub const DEOPT: u32 = 6;
+pub use super::block_exit::DEOPT;
 
 /// Everything the emission of one block reads.
 pub(crate) struct BlockDesc<'a> {
@@ -82,12 +80,12 @@ struct Sigs {
     after: SigRef,
 }
 
-struct Gen<'a, 'b> {
-    env: Env<'a, 'b>,
-    d: &'a BlockDesc<'a>,
+pub(super) struct Gen<'a, 'b> {
+    pub(super) env: Env<'a, 'b>,
+    pub(super) d: &'a BlockDesc<'a>,
     sigs: Sigs,
-    uops_p: Value,
-    n: usize,
+    pub(super) uops_p: Value,
+    pub(super) n: usize,
 }
 
 /// Builds the function of block `d` into `fb`.
@@ -170,42 +168,12 @@ fn check(d: &BlockDesc<'_>) -> Result<(), String> {
 }
 
 impl Gen<'_, '_> {
-    fn total_steps(&self) -> u32 {
+    pub(super) fn total_steps(&self) -> u32 {
         self.d.need
     }
 
-    /// Returns `code` with `exit_idx = idx` and `done = done`.
-    fn exit_const(&mut self, code: u32, idx: u32, done: u32) {
-        let done = done + u32::from(on(NMutant::DoneOffByOne) && code != 0);
-        let (nctx, fb) = (self.env.nctx, &mut *self.env.fb);
-        let (i, d) = (
-            fb.ins().iconst(types::I32, i64::from(idx)),
-            fb.ins().iconst(types::I32, i64::from(done)),
-        );
-        fb.ins()
-            .store(MemFlags::trusted(), i, nctx, CTX_EXIT_IDX as i32);
-        fb.ins()
-            .store(MemFlags::trusted(), d, nctx, CTX_DONE as i32);
-        let c = fb.ins().iconst(types::I32, i64::from(code));
-        fb.ins().return_(&[c]);
-    }
-
-    /// Like [`Self::exit_const`] with a dynamic code.
-    fn exit_dyn(&mut self, code: Value, idx: u32, done: u32) {
-        let (nctx, fb) = (self.env.nctx, &mut *self.env.fb);
-        let (i, d) = (
-            fb.ins().iconst(types::I32, i64::from(idx)),
-            fb.ins().iconst(types::I32, i64::from(done)),
-        );
-        fb.ins()
-            .store(MemFlags::trusted(), i, nctx, CTX_EXIT_IDX as i32);
-        fb.ins()
-            .store(MemFlags::trusted(), d, nctx, CTX_DONE as i32);
-        fb.ins().return_(&[code]);
-    }
-
     /// Starts block `b` (all its predecessors are emitted).
-    fn begin(&mut self, b: Block) {
+    pub(super) fn begin(&mut self, b: Block) {
         self.env.fb.switch_to_block(b);
         self.env.fb.seal_block(b);
     }
@@ -245,7 +213,7 @@ impl Gen<'_, '_> {
     }
 
     /// `native_after` for uop `i`: an `i8` truth value, true when it moved the pc.
-    fn after(&mut self, i: usize) -> Value {
+    pub(super) fn after(&mut self, i: usize) -> Value {
         let (next, t12a) = self.d.fin[i];
         let (nctx, fb) = (self.env.nctx, &mut *self.env.fb);
         let up = fb.ins().iadd_imm(self.uops_p, (i * 16) as i64);
@@ -340,66 +308,6 @@ impl Gen<'_, '_> {
             }
         }
         built.helpers.push(helpers);
-    }
-
-    /// The exits of a non-`Ok` result `e` of uop `i`.
-    fn cold(&mut self, i: usize, e: Value, tail: bool, done0: u32, steps: u32) {
-        let (jump, not_jump, smc, ran) = {
-            let fb = &mut *self.env.fb;
-            (
-                fb.create_block(),
-                fb.create_block(),
-                fb.create_block(),
-                fb.create_block(),
-            )
-        };
-        let is_jump = self.env.fb.ins().icmp_imm(IntCC::Equal, e, 1);
-        self.env.fb.ins().brif(is_jump, jump, &[], not_jump, &[]);
-        self.begin(jump);
-        self.exit_const(1, i as u32, done0 + steps);
-        self.begin(not_jump);
-        let is_smc = self.env.fb.ins().icmp_imm(IntCC::Equal, e, 4);
-        self.env.fb.ins().brif(is_smc, smc, &[], ran, &[]);
-        // the uop did not run: Fault and Guard keep their code, everything else is Slow
-        self.begin(ran);
-        let fb = &mut *self.env.fb;
-        let (is2, is3) = (
-            fb.ins().icmp_imm(IntCC::Equal, e, 2),
-            fb.ins().icmp_imm(IntCC::Equal, e, 3),
-        );
-        let keep = fb.ins().bor(is2, is3);
-        let slow = fb.ins().iconst(types::I32, 5);
-        let code = fb.ins().select(keep, e, slow);
-        self.exit_dyn(code, i as u32, done0);
-        // Smc: the uop ran, its tail runs, a finish_step that moved the pc wins
-        self.begin(smc);
-        if tail {
-            let j = self.after(i);
-            let (jump2, plain) = (self.env.fb.create_block(), self.env.fb.create_block());
-            self.env.fb.ins().brif(j, jump2, &[], plain, &[]);
-            self.begin(jump2);
-            self.exit_const(1, i as u32, done0 + steps);
-            self.begin(plain);
-        }
-        self.exit_const(4, i as u32, done0 + steps);
-    }
-
-    /// Leaves with [`DEOPT`] when `ctx.room` is lower than the steps of the block.
-    fn room_check(&mut self, i: usize, done: u32) {
-        let (nctx, need) = (self.env.nctx, self.d.need);
-        let fb = &mut *self.env.fb;
-        let room = fb
-            .ins()
-            .load(types::I32, MemFlags::trusted(), nctx, CTX_ROOM as i32);
-        let low = fb
-            .ins()
-            .icmp_imm(IntCC::UnsignedLessThan, room, i64::from(need));
-        let (deopt, cont) = (fb.create_block(), fb.create_block());
-        fb.set_cold_block(deopt);
-        fb.ins().brif(low, deopt, &[], cont, &[]);
-        self.begin(deopt);
-        self.exit_const(DEOPT, i as u32 + 1, done);
-        self.begin(cont);
     }
 }
 

@@ -11,6 +11,7 @@ use super::ctx::{
     FLAG_SZ, FLAG_TF,
 };
 use super::emit::Env;
+use super::mutant::{on, NMutant};
 use cranelift_codegen::ir::{InstBuilder, Value};
 
 /// ALUSAT in MODE1. VERIFIED: `float::MODE1_ALUSAT`, checked by `the_alusat_bit_is_the_cores`.
@@ -67,7 +68,11 @@ pub(crate) fn value(env: &mut Env<'_, '_>, y: bool, c: u32) -> Value {
                 let inner = env.fb.ins().select(sat, an, xor);
                 env.fb.ins().select(af, t_af, inner)
             } else {
-                let either = env.fb.ins().bor(af, sat);
+                let either = if on(NMutant::LeIgnoresAlusat) {
+                    af
+                } else {
+                    env.fb.ins().bor(af, sat)
+                };
                 let pick = env.fb.ins().select(either, an, xor);
                 env.fb.ins().bor(pick, az)
             }

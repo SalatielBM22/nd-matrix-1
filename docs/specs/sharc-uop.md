@@ -223,15 +223,17 @@ One function per block, `fn(*mut NativeCtx, *const Uop) -> u32`, the dispatch lo
 
 | Check | Where | What a failure looks like |
 |---|---|---|
-| Exit protocol: every placement of `Ok Jump Fault Guard Smc Slow` and two room-lowering handlers at every uop of blocks of 1 to 5 uops, with `UF_FIN`, `UF_CB`, an active loop, rooms 0 to `n + 3`: result, uops run, `pc`, `steps`, `irq.due`, loop stack equal to `exec::run_block` | `native/diff_exits.rs` | `exits_equal_the_dispatch_loop` |
+| Exit protocol: every placement of `Ok Jump Fault Guard Smc Slow` and two room-lowering handlers at every uop of blocks of 1 to 5 uops, with `UF_FIN`, `UF_CB`, an active loop, rooms 0 to `n + 3`: result, uops run, `pc`, `steps`, `irq.due`, loop stack equal to `exec::run_block` | `native/diff_exits.rs` | `every_exit_placement_equals_the_dispatch_loop` |
 | Fixed ALU: each listed opcode on random states with the hidden state filled (sticky, ASTAT extras, stale float extensions, ALUSAT, shifter FIFO), PEy on and off, TRUE, unconditional and random condition codes, slices of 1 to 4 steps (budget expiries inside blocks): `exact_diff` of interpreter, Tier 1 and native after every slice | `native/diff_fixed.rs` | `native differs from the interpreter` |
 | Moves: census instructions of every transfer kind on states that place the indices inside the SRAM window, on its edges, in translated code, in the IOP and device ranges, bit-reversed and circular, with watches | `native/diff_move.rs` | as above, plus the watch logs |
 | Flow and events: conditional jumps over ALU instructions, in loops, delayed; interrupts at random cycles; a stop pc on an instruction boundary; interrupts and stop pc together | `native/diff_flow.rs`, `native/diff_events.rs` | as above |
-| Mutants (`native/mutant.rs`): 14 planted faults, each must be caught | `diff_fixed`, `diff_move`, `diff_flow`, `diff_exits` | a mutant that survives fails its test |
+| Directed guards: the PEy word at `addr + 1` at the window edges, a watched twin word, a store on a marked page beyond the decoded code, a store into code only the interpreter ran, `RF_SMC` already set, `MODIFY`/`MODIFY_IMM`/`BITREV_IMM` with a live circular buffer (the census holds none: encoded from the field layout), `LT`/`LE` over every AF and ALUSAT combination; the store guard against `exec::mem::wr_plain` at all 4,096 code pages | `native/diff_guards.rs` | as above |
+| Engine state: Tier 1 and native `UopStats` (all counters but `steps_native`), `uop_run.flags` and `dirty` equal after every slice | `native/diff.rs` | a dropped guard that leaves the registers alone (an unreported store into code) |
+| Mutants (`native/mutant.rs`): 21 planted faults, each must be caught | `diff_fixed`, `diff_move`, `diff_flow`, `diff_exits`, `diff_guards` | a mutant that survives fails its test |
 
 The generators and the comparator are `verify::gen` and `verify::compare` used read-only (the `fuzz/` directory is private to its owner). Cases per test come from `NORD_UOP_FUZZ_N`, capped. A test build compiles with Cranelift `opt_level = none` to keep hundreds of compiles cheap; `NORD_UOP_NATIVE_OPT=speed` runs the same suite on the optimized code, as the release build does.
 
-Mutants and the check that catches each: `AluCarry`, `AluKeepsAf`, `AluNoFxClear`, `AluSkipsBail` (`diff_fixed`: flags, ASTAT, float extension, sticky bail); `LoadWrongTwin`, `StoreSkipsCodeGuard`, `StoreSkipsWatch`, `LoadSkipsRwatch`, `PostModifyIgnoresCircular` (`diff_move`: register, code, watch logs, index); `JumpTarget`, `JumpIgnoresLoop`, `CondInverted` (`diff_flow`); `DoneOffByOne`, `SkipRoomCheck` (`diff_exits`).
+Mutants and the check that catches each: `AluCarry`, `AluKeepsAf`, `AluNoFxClear`, `AluSkipsBail` (`diff_fixed`: flags, ASTAT, float extension, sticky bail); `LoadWrongTwin`, `StoreSkipsCodeGuard`, `StoreSkipsWatch`, `LoadSkipsRwatch`, `PostModifyIgnoresCircular` (`diff_move`: register, code, watch logs, index); `JumpTarget`, `JumpIgnoresLoop`, `CondInverted` (`diff_flow`); `DoneOffByOne`, `SkipRoomCheck` (`diff_exits`); `ModifyIgnoresCircular`, `SimdTwinWindowLoose`, `SimdStoreTwinUnchecked`, `StoreSkipsNwRange`, `StoreSkipsPageBit`, `StoreSkipsSmcFlag`, `LeIgnoresAlusat` (`diff_guards`; the first two memory mutants clamp their pointer into the image so the mutant itself stays memory safe).
 
 ### 11.4 Counters
 
@@ -269,11 +271,12 @@ Stop rule: rounds 2 to 4 gave 4.8, 3.1 and 2.1 percent on `alu_move`, so that co
 |---|---|
 | Install | `Core::enable_uop_native(cfg, ranges)` = `enable_uop` + `uop_native_install`; `uop_native_install` also after `uop_maintain` for the blocks it added (blocks with a slot are skipped). `drive/` and `runner/` are owned by other packages, so `Engine::UopNative` still arms Tier 1 only: the follow-up is one call, `core.uop_native_install()` after `enable_uop` in `runner/uop_pass/engines.rs::arm_for`, and the same in `Core::enable_uop` when `cfg.native` |
 | Code memory | owned by the `NativeTable` (`NativeModule`), freed when the engine is disabled or re-armed. A dropped block's function stays allocated until then (one function per translated block; `uop_maintain` retranslation adds new ones) |
-| Table | 4,096 slots; a full table leaves the remaining blocks in Tier 1 (`NativeReport::table_full`) |
+| Table | 4,096 slots; a full table leaves the remaining blocks in Tier 1 (`NativeReport::table_full`). Slots are never reclaimed yet: `NativeTable::tombstone` has no caller and `UopHot::drop_block` leaves `Block::native` set, so after 4,096 translated blocks (counting every retranslation) new blocks stay in Tier 1 (exact, a performance cliff). The wiring package must tombstone the slot where a block is dropped |
+| Real time | `uop_native_install` allocates and runs Cranelift. It belongs at arming and at a pass boundary on a non-real-time thread, never inside a real-time pass (`enter` itself allocates nothing) |
 | Float, multiplier, shifter, multifunction, `INTERP` | calls of the Tier 1 handlers; no register promotion (`FAM_REGPROMO`) |
 | Loop back-edge and delay slots | `native_after` (a call per `UF_FIN` uop), not inline: `Vec` and `Option` have no layout generated code may read |
 | Translation worker (`native/service.rs`, `tv.rs`) | skeletons; install is synchronous on the arming thread |
-| Hosts | x86-64 and arm64 little-endian (inline memory bodies read host memory as `u32::from_le_bytes`); the offsets of `native/ctx.rs` are valid for the build that compiled the crate and are pinned by a test per field |
+| Hosts | 64-bit little-endian only, enforced by a `compile_error!` in `native/mod.rs` (inline memory bodies read host memory as `u32::from_le_bytes`); x86-64 is what ran here, arm64 is untested; the offsets of `native/ctx.rs` are valid for the build that compiled the crate and are pinned by a test per field |
 | Measured on | synthetic workloads only. The ORG Core2 pass needs the user's firmware image (not available here), so K3 stays on the model of section 6 |
 
 ### 11.6 Provenance

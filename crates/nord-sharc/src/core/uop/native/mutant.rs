@@ -16,6 +16,13 @@
 //! | `StoreSkipsWatch` | a store ignores the watched address range |
 //! | `LoadSkipsRwatch` | a load ignores `rwatch_on` (the read watch log) |
 //! | `PostModifyIgnoresCircular` | a post-modify ignores a live circular buffer |
+//! | `ModifyIgnoresCircular` | `MODIFY` / `MODIFY_IMM` ignore a live circular buffer |
+//! | `SimdTwinWindowLoose` | the PEy word at `addr + 1` is not checked against the SRAM window (its pointer is clamped into the image so the mutant itself stays memory safe) |
+//! | `SimdStoreTwinUnchecked` | the PEy store at `addr + 1` skips the watch, code and `RF_SMC` guards |
+//! | `StoreSkipsNwRange` | a store ignores the decode-cache extent `sram_code_nw_lo..=hi` |
+//! | `StoreSkipsPageBit` | a store ignores the marked-code-page bitmap |
+//! | `StoreSkipsSmcFlag` | a store ignores `RF_SMC` already set |
+//! | `LeIgnoresAlusat` | the LE condition ignores `MODE1.ALUSAT` |
 //! | `JumpTarget` | a taken jump writes `target + 1` |
 //! | `JumpIgnoresLoop` | a jump skips the loop/delay quiet test |
 //! | `DoneOffByOne` | the steps accounted at an exit are one too many |
@@ -34,6 +41,13 @@ pub enum NMutant {
     StoreSkipsWatch,
     LoadSkipsRwatch,
     PostModifyIgnoresCircular,
+    ModifyIgnoresCircular,
+    SimdTwinWindowLoose,
+    SimdStoreTwinUnchecked,
+    StoreSkipsNwRange,
+    StoreSkipsPageBit,
+    StoreSkipsSmcFlag,
+    LeIgnoresAlusat,
     JumpTarget,
     JumpIgnoresLoop,
     DoneOffByOne,
@@ -43,7 +57,7 @@ pub enum NMutant {
 
 impl NMutant {
     /// Every class.
-    pub const ALL: [NMutant; 14] = [
+    pub const ALL: [NMutant; 21] = [
         NMutant::AluCarry,
         NMutant::AluKeepsAf,
         NMutant::AluNoFxClear,
@@ -53,6 +67,13 @@ impl NMutant {
         NMutant::StoreSkipsWatch,
         NMutant::LoadSkipsRwatch,
         NMutant::PostModifyIgnoresCircular,
+        NMutant::ModifyIgnoresCircular,
+        NMutant::SimdTwinWindowLoose,
+        NMutant::SimdStoreTwinUnchecked,
+        NMutant::StoreSkipsNwRange,
+        NMutant::StoreSkipsPageBit,
+        NMutant::StoreSkipsSmcFlag,
+        NMutant::LeIgnoresAlusat,
         NMutant::JumpTarget,
         NMutant::JumpIgnoresLoop,
         NMutant::DoneOffByOne,
@@ -104,7 +125,7 @@ mod tests {
     fn the_class_list_has_no_duplicates() {
         let mut v = NMutant::ALL.to_vec();
         v.dedup();
-        assert_eq!(v.len(), 14);
+        assert_eq!(v.len(), 21);
         for (i, a) in NMutant::ALL.iter().enumerate() {
             assert!(NMutant::ALL[i + 1..].iter().all(|b| a != b));
         }

@@ -39,6 +39,11 @@ pub(crate) struct Case {
     /// `(cycle, vector)` interrupts scheduled on all three cores (with `arm_irq` state).
     pub irq: Vec<(u64, u8)>,
     pub mutant: Option<NMutant>,
+    /// Short words of the program the engines translate (all of it when `None`); the rest is
+    /// code only the interpreter runs.
+    pub translate_len: Option<u32>,
+    /// Applied to the engine cores after arming (the arm resets the engine state).
+    pub post: Option<Prep>,
 }
 
 impl Case {
@@ -53,6 +58,8 @@ impl Case {
             stop_pc: None,
             irq: Vec::new(),
             mutant: None,
+            translate_len: None,
+            post: None,
         }
     }
 
@@ -128,7 +135,7 @@ fn build(case: &Case, native: bool, tier1: bool) -> Result<(Core, NativeReport),
     };
     let mut rep = NativeReport::default();
     if native || tier1 {
-        let len = case.program.len() as u32;
+        let len = case.translate_len.unwrap_or(case.program.len() as u32);
         let ranges: Vec<(u32, u32)> = std::iter::once((CODE_PC, CODE_PC + len))
             .chain((!case.irq.is_empty()).then_some((ISR, ISR + 3)))
             .collect();
@@ -147,6 +154,9 @@ fn build(case: &Case, native: bool, tier1: bool) -> Result<(Core, NativeReport),
                 .1;
         } else {
             c.enable_uop(cfg, &ranges).map_err(|e| format!("{e:?}"))?;
+        }
+        if let Some(p) = case.post {
+            p(&mut c, &mut Rng::new(case.seed ^ 0x9057));
         }
     }
     Ok((c, rep))
@@ -180,6 +190,8 @@ pub(crate) fn run_case(case: &Case) -> Outcome {
                 Some(format!("tier 1 differs from the interpreter: {d:?}"))
             } else if let Some(d) = exact_diff(&a, &c) {
                 Some(format!("native differs from the interpreter: {d:?}"))
+            } else if let Some(d) = engine_differs(&b, &c) {
+                Some(d)
             } else {
                 logs_differ(&a, &c)
             };
@@ -200,6 +212,26 @@ pub(crate) fn run_case(case: &Case) -> Outcome {
         Some(m) => mutant::with(m, go),
         None => go(),
     }
+}
+
+/// What the engine itself did, which `exact_diff` does not read: Tier 1 and native run the same
+/// blocks through the same driver, so every counter (blocks, uops, steps, each exit kind, guard
+/// failures, self-modifying code) and the invalidation state must be equal. A guard that is
+/// dropped from an inline body is often invisible in the registers (a store that should have
+/// reported self-modified code, left a code page unmarked, or hit a flag already set) and shows
+/// here.
+fn engine_differs(t1: &Core, nat: &Core) -> Option<String> {
+    // `steps_native` is the one counter that differs by definition
+    let (mut a, mut b) = (t1.uop_stats(), nat.uop_stats());
+    (a.steps_native, b.steps_native) = (0, 0);
+    if a != b {
+        return Some(format!("engine counters: tier 1 {a:?} native {b:?}"));
+    }
+    let (fa, fb) = (
+        (t1.uop_run.flags, t1.uop_run.dirty),
+        (nat.uop_run.flags, nat.uop_run.dirty),
+    );
+    (fa != fb).then(|| format!("invalidation state (flags, dirty): tier 1 {fa:?} native {fb:?}"))
 }
 
 /// The access logs the comparator does not read: the write and read watch hits (a guard that

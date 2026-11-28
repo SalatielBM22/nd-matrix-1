@@ -80,7 +80,7 @@ fn dag_with(c: &mut Core, rng: &mut Rng, code: bool) {
 }
 
 /// [`dag`] with most index registers inside the program itself: a store is self-modifying code.
-fn dag_into_code(c: &mut Core, rng: &mut Rng) {
+pub(super) fn dag_into_code(c: &mut Core, rng: &mut Rng) {
     dag(c, rng);
     for k in 0..16 {
         if rng.below(10) < 7 {
@@ -94,7 +94,7 @@ fn dag_into_code(c: &mut Core, rng: &mut Rng) {
 
 /// [`dag`] with every index at the last word of a live circular buffer, so a positive
 /// post-modify wraps.
-fn dag_wrapping(c: &mut Core, rng: &mut Rng) {
+pub(super) fn dag_wrapping(c: &mut Core, rng: &mut Rng) {
     dag_data(c, rng);
     c.mode1 |= 1 << 24;
     for k in 0..16 {
