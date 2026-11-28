@@ -201,3 +201,56 @@ One function per block, `fn(*mut NativeCtx, *const Uop) -> u32`, the dispatch lo
 The generators and the comparator are `verify::gen` and `verify::compare` used read-only (the `fuzz/` directory is private to its owner). Cases per test come from `NORD_UOP_FUZZ_N`, capped. A test build compiles with Cranelift `opt_level = none` to keep hundreds of compiles cheap; `NORD_UOP_NATIVE_OPT=speed` runs the same suite on the optimized code, as the release build does.
 
 Mutants and the check that catches each: `AluCarry`, `AluKeepsAf`, `AluNoFxClear`, `AluSkipsBail` (`diff_fixed`: flags, ASTAT, float extension, sticky bail); `LoadWrongTwin`, `StoreSkipsCodeGuard`, `StoreSkipsWatch`, `LoadSkipsRwatch`, `PostModifyIgnoresCircular` (`diff_move`: register, code, watch logs, index); `JumpTarget`, `JumpIgnoresLoop`, `CondInverted` (`diff_flow`); `DoneOffByOne`, `SkipRoomCheck` (`diff_exits`).
+
+### 11.4 Counters
+
+Deterministic only: dispatch counts from `NativeStats` (`Core::uop_native_stats`) and host instructions (`Ir`) from `valgrind --tool=callgrind` on a release build of the lib test binary, `NORD_UOP_NATIVE_OPT=speed` (the Cranelift level of a normal build). Per-pass `Ir` is the difference of two runs with 10 and 60 (or 110) passes divided by the difference, so the fixed cost of building the core and compiling the blocks cancels. No wall-clock appears anywhere. Command and workloads: `native/bench.rs` (`NORD_NATIVE_BENCH=<workload>:<mode>:<passes>`; modes `interp`, `tier1`, `native0` call-threaded, `native` inline families). Both workloads are synthetic (no firmware), PEy on, 1,000 steps per pass, small operands so nothing bails; `alu_move` is one 31-step block of 20 moves, 10 fixed ALU ops and a jump back, `flow` is conditional jumps over 2 to 4 ALU instructions (blocks of about 2.7 steps). They show what the families change; they are not the ORG Core2 pass.
+
+Dispatch counts, 60 passes (`attempted` = uops reached by generated code):
+
+| Workload | Mode | Native entries | Uops attempted | Run inline | Tier 1 handler calls | Helper calls |
+|---|---|---|---|---|---|---|
+| `alu_move` | call-threaded | 1,877 | 58,187 | 0 | 58,187 | 0 |
+| `alu_move` | inline families | 1,877 | 58,187 | 56,310 (96.8%) | 1,877 | 1,877 |
+| `flow` | call-threaded | 22,351 | 59,889 | 0 | 59,889 | 0 |
+| `flow` | inline families | 22,351 | 59,889 | 59,889 (100%) | 0 | 18,771 |
+
+(`declined` entries, 59 and 38, are block entries that did not fit the budget left in the pass and ran the Tier 1 checked loop, not generated code. The one handler call per `alu_move` block is `REG_SWAP`, which stays a call; the helper calls of `flow` are `native_quiet` before each inline jump.)
+
+Host instructions per step (`Ir` per pass / 1,000), by round. Round 1 is call-threaded to inline families; each later round is one change and the percentage is against the round before:
+
+| Round | Change | `alu_move` call-threaded | `alu_move` inline | `flow` call-threaded | `flow` inline |
+|---|---|---|---|---|---|
+| 0 | `Core::run` (interpreter), reference | 445.3 | | 358.8 | |
+| 0 | Tier 1 (`run_uop`), reference | 143.7 | | 336.2 | |
+| 1 | inline fixed ALU, moves, jumps (call-threaded base) | 122.0 | 47.5 (-61.1% vs call-threaded) | 358.0 | 232.3 (-35.1%) |
+| 2 | SRAM base loaded once per block; entry counters as separate cells | 119.7 | 45.2 (-4.8%) | 331.2 | 205.5 (-11.5%) |
+| 3 | guarded inline path skips the result test and room check | 119.8 | 43.8 (-3.1%) | 331.2 | 201.5 (-1.9%) |
+| 4 | whole-block runs counted with one add | 118.8 | 42.9 (-2.1%) | 314.2 | 184.6 (-8.4%) |
+
+Reading: on a move heavy block the inline families take 143.7 (Tier 1) and 122.0 (call-threaded) down to 42.9, which is 3.3x and 2.8x fewer host instructions, and 10.4x fewer than the interpreter; the dispatch counts show why (96.8% of the uops no longer call a handler). On short blocks (`flow`) the gain over Tier 1 is 1.8x, because about half of the 184.6 per step is the driver (`Core::uop_enter` with the chain, 48.3k per pass, and `guard::check`, 37.8k, both in files owned by another package) and `enter` itself (41.6k per pass, 112 per block entry); the generated code is the rest, about 57k.
+
+Stop rule: rounds 2 to 4 gave 4.8, 3.1 and 2.1 percent on `alu_move`, so that counter stopped paying after round 2. `flow` gave 11.5, 1.9 and 8.4 percent and did not meet "two rounds under 5%": it was stopped by judgment after round 4. What is left there is the driver, and `enter`'s own bookkeeping (slot and identity lookups with bounds checks, the context setup, the materialization), which would need unchecked indexing to shrink further; that trade was not made.
+
+### 11.5 Wiring, limits and what is not done
+
+| Item | State |
+|---|---|
+| Install | `Core::enable_uop_native(cfg, ranges)` = `enable_uop` + `uop_native_install`; `uop_native_install` also after `uop_maintain` for the blocks it added (blocks with a slot are skipped). `drive/` and `runner/` are owned by other packages, so `Engine::UopNative` still arms Tier 1 only: the follow-up is one call, `core.uop_native_install()` after `enable_uop` in `runner/uop_pass/engines.rs::arm_for`, and the same in `Core::enable_uop` when `cfg.native` |
+| Code memory | owned by the `NativeTable` (`NativeModule`), freed when the engine is disabled or re-armed. A dropped block's function stays allocated until then (one function per translated block; `uop_maintain` retranslation adds new ones) |
+| Table | 4,096 slots; a full table leaves the remaining blocks in Tier 1 (`NativeReport::table_full`) |
+| Float, multiplier, shifter, multifunction, `INTERP` | calls of the Tier 1 handlers; no register promotion (`FAM_REGPROMO`) |
+| Loop back-edge and delay slots | `native_after` (a call per `UF_FIN` uop), not inline: `Vec` and `Option` have no layout generated code may read |
+| Translation worker (`native/service.rs`, `tv.rs`) | skeletons; install is synchronous on the arming thread |
+| Hosts | x86-64 and arm64 little-endian (inline memory bodies read host memory as `u32::from_le_bytes`); the offsets of `native/ctx.rs` are valid for the build that compiled the crate and are pinned by a test per field |
+| Measured on | synthetic workloads only. The ORG Core2 pass needs the user's firmware image (not available here), so K3 stays on the model of section 6 |
+
+### 11.6 Provenance
+
+| Item | Tag |
+|---|---|
+| Every inline body equals its Tier 1 handler on random states (interpreter, Tier 1 and native compared with `exact_diff` after every slice) | VERIFIED by `native/diff_*.rs`, mutants prove each check can fail |
+| Exit protocol equals `exec/dispatch.rs` | VERIFIED by `diff_exits.rs` over every placement (4,000+ cases per run) |
+| Cranelift flags (`speed`, no PIC), table size 4,096, the 64-bit and little-endian restriction | ASSUMED (same flags as `core/jit.rs`; 4,096 leaves room over ORG Core2's ~1,000 blocks) |
+| Counter workloads (`alu_move`, `flow`) and their mix | ASSUMED: synthetic, move heavy, small values so nothing bails; not the ORG Core2 pass |
+| Instruction counts (callgrind `Ir`) | EMPIRICAL: valgrind 3.22 on x86-64, release build, difference of two runs with different pass counts divided by the difference |
