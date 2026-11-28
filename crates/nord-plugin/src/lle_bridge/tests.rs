@@ -174,7 +174,7 @@ fn overflow_is_counted_never_blocks_and_triggers_one_resync() {
 
 #[test]
 fn moved_parameters_become_panel_events_and_unmoved_ones_do_not() {
-    let params = Stage4Params::default();
+    let params = Arc::new(Stage4Params::default());
     let mut b = LleBridge::active(64);
     let mut ends = b.take_engine_ends().unwrap();
     b.bind_params(&params);
@@ -225,6 +225,16 @@ fn attached_backend_echoes_events_as_telemetry_to_the_editor_side() {
 fn attach_needs_an_active_bridge() {
     let mut b = LleBridge::off();
     assert!(!b.attach_backend(Box::new(FakeBackend::new())));
-    b.bind_params(&Stage4Params::default());
+    b.bind_params(&Arc::new(Stage4Params::default()));
     assert!(b.watched.is_empty(), "bind is a no-op when off");
+}
+
+#[test]
+fn binding_params_keeps_them_alive_for_the_watched_pointers() {
+    let params = Arc::new(Stage4Params::default());
+    let mut b = LleBridge::active(8);
+    b.bind_params(&params);
+    assert_eq!(Arc::strong_count(&params), 2, "the bridge holds a clone");
+    drop(b);
+    assert_eq!(Arc::strong_count(&params), 1);
 }

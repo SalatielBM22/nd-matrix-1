@@ -119,6 +119,9 @@ fn activate() -> NdMatrix1Plugin {
         },
         &mut Init,
     ));
+    // Hermetic: `initialize` reads `NS4_ENGINE` and the saved config; a developer machine with
+    // either set to LLE must not change what these tests start from.
+    plugin.lle = LleBridge::off();
     plugin
 }
 
