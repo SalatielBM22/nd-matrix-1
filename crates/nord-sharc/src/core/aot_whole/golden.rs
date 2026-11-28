@@ -5,10 +5,8 @@
 use super::super::aot_lower::AotTier;
 use super::super::support::core_with;
 use super::super::Core;
+use super::support::ADD;
 use std::collections::BTreeMap;
-
-/// `R0 = R0 + R1` (fixed, 3 parcels): a native op.
-const ADD: [u16; 3] = [0x013e, 0x0000, 0x1312];
 
 /// FNV-1a 64 of `text` (a stable, dependency-free hash).
 fn fnv1a(text: &str) -> u64 {
