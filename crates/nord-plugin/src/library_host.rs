@@ -58,12 +58,15 @@ impl NdMatrix1Plugin {
                 library_state::resolve(forced, project, user.as_deref())
             }
         };
-        let before = state.path();
         if let Some(p) = &path {
             state.remember(p);
         }
-        if before != state.path() {
+        // Compare with the file the worker was last pointed at, not with the state: a host that
+        // restores the state after the first `initialize` has already replaced the state's path
+        // by now (nih-plug re-runs `initialize` after `state.load`).
+        if path != self.library_served {
             self.last_library_program = -1;
+            self.library_served = path.clone();
         }
         if let Some(msg) = status.message() {
             auto_library::report(&msg);

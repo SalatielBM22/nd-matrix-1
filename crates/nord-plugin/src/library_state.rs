@@ -22,6 +22,9 @@ use std::sync::{Arc, Mutex, MutexGuard};
 /// Bytes hashed from the start of the file for [`Identity::head_hash`]. ASSUMED: the first
 /// 64 KiB of a `.ns4b` (the first stored entry) differ between libraries and cost no more than
 /// a page read on an external volume; a file edited elsewhere keeps the head but changes size.
+/// What would confirm it: two different factory restores (v1.66 vs another) differing in size or
+/// head; a same-size edit that keeps the head would go unnoticed (the file stamp in the worker
+/// still re-indexes it).
 const HEAD_BYTES: usize = 64 * 1024;
 
 /// Size and header hash of the library file at save time.
@@ -42,14 +45,17 @@ impl Identity {
             .take(HEAD_BYTES as u64)
             .read_to_end(&mut head)
             .ok()?;
-        let head_hash = head.iter().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| {
-            (h ^ u64::from(*b)).wrapping_mul(0x0100_0000_01b3)
-        });
+        let head_hash = nord_core::firmware_setting::fnv1a64(&head);
         Some(Self { size, head_hash })
     }
 }
 
-/// The serialized form (the `library-state` persist key). Every field is optional so an older
+/// Version written to `LibraryRef::version`. A blob with a higher one (a newer build) keeps its
+/// path but its masks are dropped: the `Group` bit positions may mean something else there.
+pub const VERSION: u32 = 1;
+
+/// The serialized form (the `library-state` persist key). `hold_armed` bits are
+/// `program_hold::Group` positions, an append-only persisted format (pinned by a test there). Every field is optional so an older
 /// blob, or one from a newer build, still loads.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LibraryRef {
@@ -133,10 +139,13 @@ impl LibraryPersist {
 
     /// Records `path` (and its identity, when readable) as this instance's library.
     pub fn remember(&self, path: &Path) {
+        // The read may touch a slow or hung volume: never under the lock the host's save and the
+        // editor's per-frame `path()` take.
+        let identity = Identity::of(path);
         let mut d = lock(&self.data);
-        d.version = 1;
+        d.version = VERSION;
         d.path = Some(path.display().to_string());
-        d.identity = Identity::of(path).or(d.identity);
+        d.identity = identity.or(d.identity);
     }
 
     /// The identity saved with the project.
@@ -162,7 +171,11 @@ impl LibraryPersist {
 }
 
 impl<'a> PersistentField<'a, LibraryRef> for LibraryPersist {
-    fn set(&self, new_value: LibraryRef) {
+    fn set(&self, mut new_value: LibraryRef) {
+        if new_value.version > VERSION {
+            new_value.hold_armed = 0;
+            new_value.overrides_armed = 0;
+        }
         self.pending_hold.store(new_value.hold_armed, Relaxed);
         self.pending_overrides
             .store(new_value.overrides_armed, Relaxed);
@@ -174,8 +187,11 @@ impl<'a> PersistentField<'a, LibraryRef> for LibraryPersist {
         F: Fn(&LibraryRef) -> R,
     {
         let mut v = lock(&self.data).clone();
-        v.hold_armed = self.hold_armed.load(Relaxed);
-        v.overrides_armed = self.overrides_armed.load(Relaxed);
+        // Restored masks wait in `pending_*` until the first program applies: a save before then
+        // (volume not mounted, an autosave) must carry them, or the edits are lost for good.
+        v.hold_armed = self.hold_armed.load(Relaxed) | self.pending_hold.load(Relaxed);
+        v.overrides_armed =
+            self.overrides_armed.load(Relaxed) | self.pending_overrides.load(Relaxed);
         f(&v)
     }
 }
@@ -211,6 +227,8 @@ pub fn resolve(
         };
         return (forced, status);
     }
+    // A damaged blob can hold an empty path: it names nothing, so the user's library applies.
+    let project = project.filter(|(p, _)| !p.as_os_str().is_empty());
     let Some((saved, identity)) = project else {
         return (
             user.map(Path::to_path_buf),
@@ -230,11 +248,15 @@ pub fn resolve(
     // stands in only when it is the same file, never another library's A:11.
     if let Some(u) = user.filter(|u| u.is_file()) {
         let same_name = u.file_name() == saved.file_name();
-        if same_name || identity.is_some_and(|i| Identity::of(u) == Some(i)) {
-            return (
-                Some(u.to_path_buf()),
-                LibraryStatus::Relocated(saved.display().to_string()),
-            );
+        let same_file = identity.map(|i| Identity::of(u) == Some(i));
+        let from = || saved.display().to_string();
+        match (same_file, same_name) {
+            (Some(true), _) | (None, true) => {
+                return (Some(u.to_path_buf()), LibraryStatus::Relocated(from()));
+            }
+            // The same name with other content: the user's file stands in, flagged as changed.
+            (Some(false), true) => return (Some(u.to_path_buf()), LibraryStatus::Changed),
+            _ => {}
         }
     }
     (
@@ -345,6 +367,56 @@ mod tests {
         let _ = std::fs::remove_file(&f);
         assert_eq!(p.as_deref(), Some(other));
         assert!(matches!(s, LibraryStatus::Missing(_)));
+    }
+
+    #[test]
+    fn masks_restored_but_not_yet_applied_are_saved_again() {
+        let a = persist();
+        a.set(LibraryRef {
+            version: VERSION,
+            path: Some("/Volumes/X/f.ns4b".into()),
+            hold_armed: 0b110,
+            overrides_armed: 0b1,
+            ..Default::default()
+        });
+        let saved: LibraryRef = serde_json::from_str(&json(&a)).unwrap();
+        assert_eq!((saved.hold_armed, saved.overrides_armed), (0b110, 0b1));
+        a.hold_armed.store(0b1000, Relaxed);
+        let saved: LibraryRef = serde_json::from_str(&json(&a)).unwrap();
+        assert_eq!(saved.hold_armed, 0b1110, "live and pending");
+        assert_eq!(a.take_rearm(), (0b110, 0b1));
+    }
+
+    #[test]
+    fn a_blob_from_a_newer_build_keeps_the_path_and_drops_the_masks() {
+        let a = persist();
+        a.set(LibraryRef {
+            version: VERSION + 1,
+            path: Some("/a.ns4b".into()),
+            hold_armed: 0b11,
+            ..Default::default()
+        });
+        assert_eq!(a.path(), Some(PathBuf::from("/a.ns4b")));
+        assert_eq!(a.take_rearm(), (0, 0));
+        assert_eq!(a.map(|v| v.hold_armed), 0);
+    }
+
+    #[test]
+    fn the_same_name_with_other_content_is_changed_and_an_empty_path_is_ignored() {
+        let f = two_program_backup("res-samename");
+        let gone = Path::new("/Volumes/Old").join(f.file_name().unwrap());
+        let other = Some(Identity {
+            size: 1,
+            head_hash: 2,
+        });
+        let (p, s) = resolve(None, Some((&gone, other)), Some(&f));
+        assert_eq!(
+            (p.as_deref(), s),
+            (Some(f.as_path()), LibraryStatus::Changed)
+        );
+        let (p, s) = resolve(None, Some((Path::new(""), None)), Some(&f));
+        let _ = std::fs::remove_file(&f);
+        assert_eq!((p.as_deref(), s), (Some(f.as_path()), LibraryStatus::Ready));
     }
 
     #[test]

@@ -12,8 +12,7 @@
 //! this module runs after the host unloaded the plugin.
 
 mod archive;
-#[cfg(test)]
-mod follow_tests;
+mod follow;
 mod handled;
 mod log;
 #[cfg(test)]

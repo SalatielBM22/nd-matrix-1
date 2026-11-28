@@ -169,3 +169,70 @@ fn without_edits_the_reloaded_program_owns_every_group() {
     let _ = std::fs::remove_file(&file);
     assert!(b.params.program_hold.owned_by_program(Group::Organ));
 }
+
+fn armed_in(blob: &std::collections::BTreeMap<String, String>) -> u32 {
+    let v: serde_json::Value = serde_json::from_str(&blob["library-state"]).unwrap();
+    v["hold_armed"].as_u64().unwrap() as u32
+}
+
+#[test]
+fn a_project_saved_while_the_library_is_missing_keeps_the_edits() {
+    let file = two_program_backup("proj-missing-edits");
+    let mut a = plugin(LibrarySource::Path(file.clone()));
+    initialize(&mut a);
+    a.params.program_hold.set_test_value("drawbar_1_16", 0.123);
+    a.params.program_hold.observe();
+    let blob = save(&a);
+    assert_ne!(armed_in(&blob), 0);
+    let _ = std::fs::remove_file(&file); // the volume is gone when Logic reopens the project
+
+    let mut b = project_with(None);
+    restore(&b, &blob);
+    initialize(&mut b);
+    block(&mut b);
+    let autosave = save(&b); // no program ever loaded in this session
+    assert_eq!(
+        armed_in(&autosave),
+        armed_in(&blob),
+        "the edits are saved again"
+    );
+
+    write_two_program_backup(&file, "First"); // mounted, and the project reopened from the autosave
+    let mut c = project_with(None);
+    restore(&c, &autosave);
+    initialize(&mut c);
+    let _ = std::fs::remove_file(&file);
+    assert!(
+        c.params.program_hold.runs(Group::Organ),
+        "the edit still wins"
+    );
+}
+
+#[test]
+fn a_state_restored_after_the_first_initialize_switches_the_library() {
+    let user = two_program_backup("proj-late-user");
+    let project = two_program_backup("proj-late-project");
+    write_two_program_backup(&project, "Renamed");
+    let mut project_side = plugin(LibrarySource::Path(project.clone()));
+    initialize(&mut project_side);
+    let blob = save(&project_side);
+
+    let mut b = project_with(Some(user.clone()));
+    initialize(&mut b); // the host activated the instance before it restored the state
+    assert_eq!(program_name(&b).as_deref(), Some("First"));
+    restore(&b, &blob);
+    initialize(&mut b); // nih-plug re-runs `initialize` after `state.load`
+    let end = Instant::now() + Duration::from_secs(10);
+    while program_name(&b).as_deref() != Some("Renamed") && Instant::now() < end {
+        block(&mut b);
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    for f in [&user, &project] {
+        let _ = std::fs::remove_file(f);
+    }
+    assert_eq!(
+        program_name(&b).as_deref(),
+        Some("Renamed"),
+        "the project's library plays"
+    );
+}
