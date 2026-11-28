@@ -40,6 +40,10 @@ Nothing is committed (D128); everything is the user's own, under git-ignored `ta
 
 **G2 counters.** `--uop-ranges probe` is the useful mode: it translates only the code the passes run. The default `extent` takes data tables for code, so stores into them count as `smc` and G2 `smc == 0` fails for that reason.
 
+## What CI covers
+
+CI and `cargo test` run the tool only on the synthetic poll core (11 steps per pass, no gate verdicts) and on fake clocks and fake loads; no test uses a wall time or the live host load. The real-firmware paths (image and message-script loading, the AOT row, the ORG and PNO presets, the ARM boot and the six-phase loop) are covered by unit tests of their logic only and have never been run end to end. The first run on real images, on the owner's machine, is also the first test of those paths: expect to find a bug there, and check the exactness and load lines before reading any number.
+
 ## What is measured
 
 | Part | Engines or tiers | Per pass or tick |
