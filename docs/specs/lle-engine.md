@@ -129,6 +129,7 @@ Status: implemented and tested with synthetic nodes and two real `CoreNode`s; **
 | Exchange | one pre-allocated SPSC ring per route (`depth + 1` entries of `slot_frames` frames, atomics only, no `unsafe`, no lock); an entry is one producer pass times the route gain; the consumer sums entries in route order into its FIFO, so every `f32` sum equals the single-thread sum |
 | Hop | one tick (2 frames of a tone chip); FX nodes run every 2nd tick (`every()`), so their routes carry an entry every 2nd tick only |
 | Epoch | each worker publishes `done = ticks completed`; a worker starts tick `t` when `gate > t` (`gate = min(done) + depth`, run-ahead of at most `depth` ticks) and after every producer worker has `done >= t` |
+| Between runs | a run ends by routing its last tick into the node FIFOs (`drain_tick`), so `queued` and `push_input` between runs and after a stop equal those of `AudioBus` after the same ticks |
 | Errors | a node `Err` or panic ends the run with the lowest `(tick, node)` failure, text `tick T node I: ...` as on the single-thread bus; host buffer = the ticks before it; the bus refuses further runs |
 | Stop | `StopHandle::stop()` ends `run` at a tick boundary equal to the single-thread bus after that many ticks; `run` can continue |
 | Telemetry | `RunTelemetry` / `ThreadStats`: per thread busy ns, wait ns, stalls, passes, ticks; wall ns of the run; `speedup_vs(serial_wall_ns)`, `ideal_speedup()`, `parallelism()`, `efficiency()`. Never part of the digest |
