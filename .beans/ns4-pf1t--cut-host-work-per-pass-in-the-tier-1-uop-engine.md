@@ -26,4 +26,4 @@ Real-time bit-exact LLE of the 8 SHARC cores (`ns4-lle1`): every host instructio
 The fuzz and verify trees (`core/uop/fuzz`, `core/uop/verify`), `core/aot_*` and `aot2/`; Tier 2; the cost model constants; lowering NOP and long-word moves (spec 11.3.3).
 
 ## Summary of Changes
-`exec/profile` and `uop-report --profile`; fused move+compute uops (`h_move/fused.rs`, `lower/moves/form.rs`): ORG Core2 -40.5%, PNO Core2 -42.7% host instructions per pass; conditional type 3 and 4 transfers (`h_move/cond.rs`): -3.0% and -4.7%; a fast path for a plain `Ok` in `dispatch::run`: -0.7% and -0.8%. Total -42.7% and -45.9%; ORG Core2 passes G2.
+`exec/profile` and `uop-report --profile`; fused move+compute uops (`h_move/fused.rs`, `lower/moves/form.rs`): ORG Core2 -40.5%, PNO Core2 -42.7% host instructions per pass; conditional type 3 and 4 transfers (`h_move/cond.rs`): -3.0% and -4.7%; a fast path for a plain `Ok` in `dispatch::run`: -0.7% and -0.8%. Total -42.8% and -46.0%; ORG Core2 passes G2.

@@ -1,6 +1,6 @@
 # SHARC uop engine (D260)
 
-Status: **Tier 1 integrated (wave 2)**. The module tree, types, driver, invalidation, verification harness, gate tooling and the float, fixed, move and flow families exist and are tested against `Core::step`; an instruction no family takes is an `Interp` uop, which is bit-exact by construction. Tier 2 (native) is still a stub. Tier 1 perf rounds 1 to 3 are in section 11 (ORG Core2 host instructions per pass -42.7%). Design, scores and work packages: [sharc-compiler-design](../research/sharc-compiler-design.md). Decision: [D260](../DECISIONS.md) (proposed).
+Status: **Tier 1 integrated (wave 2)**. The module tree, types, driver, invalidation, verification harness, gate tooling and the float, fixed, move and flow families exist and are tested against `Core::step`; an instruction no family takes is an `Interp` uop, which is bit-exact by construction. Tier 2 (native) is still a stub. Tier 1 perf rounds 1 to 3 are in section 11 (ORG Core2 host instructions per pass -42.8%). Design, scores and work packages: [sharc-compiler-design](../research/sharc-compiler-design.md). Decision: [D260](../DECISIONS.md) (proposed).
 
 Code: `crates/nord-sharc/src/core/uop/`, `runner/uop_pass/`, `runner/pass_sched/`, `runner/uop_report/`, `crates/nord-tools/src/bin/uop_report.rs` (+ `uop_report/`), `crates/nord-tools/src/bin/lle_sharc_bench.rs`, `tools/uop_gates.py`.
 
@@ -179,16 +179,18 @@ Base is the engine of PR #708. ORG Core2 runs 6,280 steps per pass, PNO Core2 4,
 | ORG Core2 | 1 fused move+compute | 2,538,023 | -40.5% | 439.3 (7.0%) | 6,265.6 | 229.6 | 0 | 14.0 |
 | ORG Core2 | 2 conditional transfers | 2,462,812 | -3.0% | 268.4 (4.3%) | 6,265.6 | 229.6 | 0 | 14.0 |
 | ORG Core2 | 3 dispatch fast path | 2,444,656 | -0.7% | 268.4 (4.3%) | 6,265.6 | 229.6 | 0 | 14.0 |
+| ORG Core2 | 3b compute table published (no allocation in a handler) | 2,440,015 | -0.2% | 268.4 (4.3%) | 6,265.6 | 229.6 | 0 | 14.0 |
 | PNO Core2 | base | 2,740,253 | | 1,933.0 (45.5%) | 4,252.0 | 199.0 | 0 | 14.0 |
 | PNO Core2 | 1 | 1,569,929 | -42.7% | 436.0 (10.3%) | 4,252.0 | 199.0 | 0 | 14.0 |
 | PNO Core2 | 2 | 1,495,577 | -4.7% | 266.0 (6.3%) | 4,252.0 | 199.0 | 0 | 14.0 |
 | PNO Core2 | 3 | 1,482,914 | -0.8% | 266.0 (6.3%) | 4,252.0 | 199.0 | 0 | 14.0 |
+| PNO Core2 | 3b | 1,480,044 | -0.2% | 266.0 (6.3%) | 4,252.0 | 199.0 | 0 | 14.0 |
 | synthetic poll (11 steps) | base, 1, 2 | 7,351 | | 10 | 11 | 2 | 0 | 0 |
 | synthetic poll | 3 | 7,321 | -0.4% | 10 | 11 | 2 | 0 | 0 |
 
-Total: ORG Core2 -42.7%, PNO Core2 -45.9%. The host instruction count per pass is the deterministic counter; the uop and block counts do not move because a fused uop is still one uop for one step. Gates (`tools/uop_gates.py`, thresholds ASSUMED): G2 on ORG Core2 went from 4 failing rows (fast share 56.3% against 90%, `INTERP` share 43.7% against 6%) to passing (fast share 95.5%, 4.5%); PNO Core2 passes all rows but the `INTERP` share (6.56% against 6%: the remaining long-word moves and NOPs, 11.3.3). K3 (modeled cycles, ASSUMED constants that do not know the fused kinds) still fails on ORG Core2 (326,441 against 290,000) and now passes on PNO Core2 (228,486): the model is not a measurement and this PR does not change it.
+Total (head of the branch, round 3b): ORG Core2 -42.8%, PNO Core2 -46.0%. The host instruction count per pass is the deterministic counter; the uop and block counts do not move because a fused uop is still one uop for one step. Gates (`tools/uop_gates.py`, thresholds ASSUMED): G2 on ORG Core2 went from 4 failing rows (fast share 56.3% against 90%, `INTERP` share 43.7% against 6%) to passing (fast share 95.5%, 4.5%); PNO Core2 passes all rows but the `INTERP` share (6.56% against 6%: the remaining long-word moves and NOPs, 11.3.3). K3 (modeled cycles, ASSUMED constants that do not know the fused kinds) still fails on ORG Core2 (326,441 against 290,000) and now passes on PNO Core2 (228,486): the model is not a measurement and this PR does not change it.
 
-Wall-clock, not a verdict (shared cloud host, load average 1.5 to 2, `lle_sharc_bench --core ORGc2=... --engine uop --uop-ranges probe`, mean microseconds per pass of 300 passes, 9 alternating runs): base median 302.4 us (min 265.3, max 422.1), after round 3 median 144.1 us (min 139.2, max 231.3), the same direction as the counter.
+Wall-clock, not a verdict (shared cloud host, load average 1.5 to 2, `lle_sharc_bench --core ORGc2=... --engine uop --uop-ranges probe`, mean microseconds per pass of 300 passes, 9 alternating runs): base median 302.4 us (min 265.3, max 422.1), after round 3 (7aec818) median 144.1 us (min 139.2, max 231.3), the same direction as the counter.
 
 ### 11.3 What the profile showed
 
