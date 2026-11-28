@@ -65,6 +65,10 @@ The B3 Chords n Solo peak is of the order of the Python live link of [arm-dsp-li
 * The FX topology is still ASSUMED (`default_routes`): sources into FX1, FX1 into FX2, **FX1 and FX2 to the host**. The old default sent only FX2 to the host, which is silent, so the host could never be audible; the FX1 tap is EMPIRICAL (FX1 carries the dry signal), whether it is the board's final output is not known.
 * The boot log comes from the Python harness (unicorn), not from `Arm0`; the Rust boot gives the same instruction count but its DSP traffic is not captured. Message order inside the first tick is the log order, not the interleaving with the boot.
 * The volume event is injected, not produced by a panel event (`Arm0` models no panel).
+* **Program match:** the boot log was captured by the Python harness with the default "Studio Grand" EEPROM, while the engine boots `Arm0` with the EEPROM of the program under test. The boot's DSP initialisation is taken to be program independent (the recall comes after it); not checked by comparing two logs.
+* **Double route:** `default_routes` sends FX1 to FX2 and to the host. While FX2 is silent this is harmless; once FX2 carries signal the host would get FX1's share through both paths (ASSUMED wiring, see the follow-ups).
+* **Other tiers:** `org1` is in `SLOTS`, so the tiered chip builder builds it too; nothing here runs `org1` on a non-baseline tier.
+* **Control run:** the same events without the NoteOn/NoteOff give exact zero on pno1, fx1 and the host (the test asserts it), so the sound comes from the key, not from the boot stream or the volume event alone.
 * `lle_engine_run` is unchanged: it still boots `Arm0` without the boot stream, so its output stays all zero; the test above is the reproducer.
 * Wall time: about 16 s for a 6,000-tick run on a 4 core container (about 60x slower than real time).
 

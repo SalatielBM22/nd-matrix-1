@@ -56,7 +56,8 @@ struct Run {
     counted: u64,
 }
 
-fn run(d: &Path) -> Run {
+/// `keys` false is the control run: same boot stream and volume event, no key.
+fn run(d: &Path, keys: bool) -> Run {
     let images = read_dir(d).unwrap();
     let chips = build_chips(&images).unwrap();
     let routes = default_routes(&chips);
@@ -88,7 +89,9 @@ fn run(d: &Path) -> Run {
             ),
         ] {
             if at == tick {
-                assert!(host.events.push(ev));
+                if keys {
+                    assert!(host.events.push(ev));
+                }
             }
         }
         e.drain(&mut eng.events);
@@ -130,7 +133,8 @@ fn a_key_through_arm_dsp_and_the_fx_chain_gives_a_deterministic_non_silent_host_
         );
         return;
     };
-    let (a, b) = (run(&d), run(&d));
+    let (a, b) = (run(&d, true), run(&d, true));
+    let ctl = run(&d, false);
     for (n, peak, rms, first, nf) in &a.nodes {
         eprintln!("out {n:<5} peak {peak:.6} rms {rms:.6} first {first:?} non-finite {nf}");
     }
@@ -151,11 +155,37 @@ fn a_key_through_arm_dsp_and_the_fx_chain_gives_a_deterministic_non_silent_host_
     assert!(sent(3, 0) > 0, "SY is addressed by the boot stream");
     assert!(sent(2, 1) > 0, "ORG core 1 is driven");
     assert_eq!(a.counted, 0, "every message has a chip");
-    assert!(out("pno1").1 > 0.0, "the key makes the tone chip sound");
-    assert!(out("fx1").1 > 0.0, "the FX chain passes it");
+    // the key causes the sound: it starts after the key (bus ticks run about 0.904 per ARM tick,
+    // the onset was 1,809 for a key at 2,000), the FX chain follows the tone chip, and the same
+    // run without the key is silent on the tone chip, the FX chain and the host
+    let (pno, fx) = (out("pno1"), out("fx1"));
+    assert!(pno.1 > 1e-3, "the key makes the tone chip sound: {}", pno.1);
+    assert!(fx.1 > 1e-3, "the FX chain passes it: {}", fx.1);
+    let first = |n: &(String, f32, f64, Option<u64>, u64)| n.3.expect("a first non-zero tick");
     assert!(
-        nz > 0 && peak > 0.0 && peak.is_finite(),
+        first(pno) as f64 >= 0.85 * KEY_ON as f64,
+        "pno1 sounded at bus tick {} before the key at ARM tick {KEY_ON}",
+        first(pno)
+    );
+    assert!(
+        first(fx) >= first(pno),
+        "the FX chain cannot lead the tone chip"
+    );
+    assert!(
+        nz > 0 && peak > 1e-3 && peak.is_finite(),
         "the host buffer is not silent"
+    );
+    let (cp, _, cn) = level(&ctl.left, &ctl.right);
+    let cout = |n: &str| ctl.nodes.iter().find(|x| x.0 == n).unwrap().1;
+    eprintln!(
+        "control (no key): pno1 {} fx1 {} host peak {cp} non-zero {cn}",
+        cout("pno1"),
+        cout("fx1")
+    );
+    assert_eq!(
+        (cout("pno1"), cout("fx1"), cn),
+        (0.0, 0.0, 0),
+        "no key, no sound"
     );
     assert_eq!(
         a.digest, b.digest,

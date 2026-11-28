@@ -6,6 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [D265](#d265-the-lle-engine-takes-the-arm-boots-dsp-messages-from-a-recorded-log-until-nord-arm-captures-the-real-emifa-ports) | 2026-11-28 | The LLE engine takes the ARM boot's DSP messages from a recorded log until `nord-arm` captures the real EMIFA ports | proposed |
 | [D253](#d253-the-unified-lle-engine-is-a-virtual-clock-single-thread-offline-orchestrator-in-cratesnord-lle-the-arm-timer-tick-owns-time) | 2026-11-27 | The unified LLE engine is a virtual-clock, single-thread, offline orchestrator in `crates/nord-lle`; the ARM timer tick owns time |
 | [D261](#d261-no-crash-telemetry-is-added-for-issue-629-if-any-is-added-later-it-is-a-local-redacted-never-sent-panic-report) | 2026-11-28 | No crash telemetry is added for issue #629; if any is added later it is a local, redacted, never-sent panic report | proposed |
 | [D260](#d260-two-tier-exact-uop-engine-for-sharc-lle-a-predecoded-uop-interpreter-first-cranelift-native-code-behind-a-feature-second) | 2026-11-28 | Two-tier exact uop engine for SHARC LLE: a predecoded uop interpreter first, Cranelift native code behind a feature second | proposed |
@@ -2841,7 +2842,7 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Alternatives:** (a) panic hook now (cheap, but no reported case and it would not have helped #629); (b) vectored exception handler writing module and offset (the only thing that would have named the address, rejected above); (c) automatic upload (rejected: nothing leaves the machine without an explicit opt-in, and no service exists).
 - **Impact:** None in code. Revisit when a user reports a panic, or when a crash is reproduced that a local file would have explained.
 
-### D262. The LLE engine takes the ARM boot's DSP messages from a recorded log until `nord-arm` captures the real EMIFA ports
+### D265. The LLE engine takes the ARM boot's DSP messages from a recorded log until `nord-arm` captures the real EMIFA ports
 
 - **Status:** proposed 2026-11-28 (decided when the PR is merged)
 - **Context:** In every engine run all chips were silent and SY1SY2 was never addressed. The cause is that the firmware writes the boot's DSP initialisation (80,815 messages, 290 of them to SY) to the real EMIFA port words, while `Machine::install_dsp_ports` points the firmware at the capturing fake ports only after the boot. Installing the fake ports earlier gets 0 messages (the boot rebuilds the port objects), installing them mid-boot hangs the boot in the flow-control loop `0xC006CD40..0xC006CE58`.

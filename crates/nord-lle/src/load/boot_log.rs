@@ -1,4 +1,4 @@
-//! The ARM boot's DSP message stream, recorded outside the engine (decision D262,
+//! The ARM boot's DSP message stream, recorded outside the engine (decision D265,
 //! `docs/research/lle4-live-audio.md`): the log parser, the host wrapper that plays it on the first
 //! tick and the volume event that unmutes FX Core1.
 
@@ -57,7 +57,8 @@ pub fn parse_boot_log(text: &str) -> Vec<Message> {
 /// (muted) and the boot never writes it (`docs/research/piano-receiver-scale.md` s2), so without
 /// a volume event the FX chain outputs exact zero whatever its input is.
 pub fn master_volume_message(v: u8) -> Message {
-    let x = f32::from(v.min(127)) / 127.0;
+    // the firmware's own arithmetic: int to float of `v << 16`, times the literal, squared
+    let x = ((u32::from(v.min(127)) << 16) as f32) * f32::from_bits(0x3401_0204);
     Message {
         path: 2,
         comm: 0,
@@ -152,8 +153,10 @@ mod tests {
         assert_eq!((m.path, m.comm, m.word1), (2, 0, 0x282D_9460));
         assert_eq!(f32::from_bits(m.word2), 1.0);
         assert_eq!(f32::from_bits(master_volume_message(0).word2), 0.0);
-        let half = f32::from_bits(master_volume_message(64).word2);
-        assert!((half - (64.0f32 / 127.0).powi(2)).abs() < 1e-7);
+        // `python tools/arm_master_level.py word V` (the firmware law), bit patterns of the printed floats
+        for (v, bits) in [(100, 0x3f1e_b866), (64, 0x3e82_0610), (1, 0x3882_0610)] {
+            assert_eq!(master_volume_message(v).word2, bits, "volume {v}");
+        }
         assert_eq!(master_volume_message(200).word2, m.word2, "clamped to 127");
         // routes to FX core 1, data word 0xB6518
         assert_eq!(

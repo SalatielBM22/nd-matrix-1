@@ -94,11 +94,12 @@ A native tier without its feature is refused (`EngineTiers::check`, `LleEngine::
 | `code_written_into_a_dsp_code_page_...` | a changed, an identical and a restored code write between ticks (`translations`, `maintain_calls` seen); the patch changes the run |
 | `an_arm_write_into_its_own_code_page_...`, `switching_the_arm_tier_around_...` | ARM `str` into the page its loops run from, with a timer handler each tick, `hot` 0 and 3, switches around the write |
 | `the_default_path_is_byte_identical_...` | `TierNode` on `Interp` equals the plain `CoreNode` |
-| `the_real_boot_is_identical_across_tiers_...` | the first ticks of the real boot, every combination; skips with a message unless `NS4_LLE_DIR` names the images of `load.rs` (`NS4_LLE_TICKS`, default 400) |
+| `a_key_through_arm_dsp_and_the_fx_chain_gives_a_deterministic_non_silent_host_buffer` (`tests/live_audio.rs`) | real images, boot stream, volume event and a key: PNO core 1 and FX Core1 sound only after the key, host peak above 1e-3, two runs give equal digest and bit-identical buffers, a no-key control run is silent; skips with a message unless `NS4_LLE_DIR` is complete ([lle4-live-audio](../research/lle4-live-audio.md)) |
+| `the_real_boot_is_identical_across_tiers_...` | the first ticks of the real boot, every combination; skips with a message unless `NS4_LLE_DIR` names the images of `load/mod.rs` (`NS4_LLE_TICKS`, default 400) |
 
 Mutation check, run once by hand: flipping a register after arming made the three DSP comparison tests fail; dropping `inject_irq` from the tier tick made the two ARM tests fail.
 
-**Not shown.** No real firmware ran in the session that wrote this: the real-boot test skipped. No speed figure here is a measurement; the telemetry exists so the gates can take them. Open: fold `tier_chips` into `load.rs` once `lle4-audio` releases it; SY and SMP nodes on the uop engine.
+**Not shown.** No real firmware ran in the session that wrote this: the real-boot test skipped. No speed figure here is a measurement; the telemetry exists so the gates can take them. Open: fold `tier_chips` into `load/mod.rs` once `lle4-audio` releases it; SY and SMP nodes on the uop engine.
 
 ## Precision
 
@@ -138,7 +139,7 @@ Threading removes the serial sum of the cores (about 31.6 to 8.0 budget periods 
 
 ## Image layout
 
-See `crates/nord-lle/src/load.rs`: `DIR/arm/{bank0_CODE.bin,bank0_SRAM.bin,eeprom.bin}`, `DIR/<PNO|ORG|SY|SMP|FX>/core<N>_sram.bin`. Images are read at run time and never committed (D20, D128).
+See `crates/nord-lle/src/load/mod.rs`: `DIR/arm/{bank0_CODE.bin,bank0_SRAM.bin,eeprom.bin}`, `DIR/<PNO|ORG|SY|SMP|FX>/core<N>_sram.bin`. Images are read at run time and never committed (D20, D128).
 
 ## Acceptance (`ns4-lle5`)
 
