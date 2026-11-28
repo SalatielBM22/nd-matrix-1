@@ -13,7 +13,7 @@
 //! The wrapper is the outermost one: install it after `scenario::plant`, so the count also covers a
 //! planted wrong handler. [`unexercised`] is the verdict on a set of counts; the test of the whole
 //! fuzz (`the_fuzz_runs_every_registered_kind`) draws one of each shape and applies it.
-use crate::core::uop::hot::UopHot;
+use crate::core::uop::exec::{h_core, h_fixed, h_float, h_flow, h_move};
 use crate::core::uop::types::{bail_handler, Exit, Handler, KindFamily, Uop, UopCtx, UopKind};
 use crate::core::Core;
 use std::cell::RefCell;
@@ -57,18 +57,16 @@ unsafe extern "C" fn counting(ctx: *mut UopCtx, u: *const Uop) -> u32 {
     exit
 }
 
-/// Wraps every registered handler of the engine core `core` and clears the counts. A kind is
-/// registered when its slot holds something other than the default `bail_handler`. No-op on a core
+/// Wraps every registered handler of the engine core `core` and clears the counts. No-op on a core
 /// without an engine.
 pub(super) fn install(core: &mut Core) {
     let Some(hot) = core.uop.as_mut() else {
         return;
     };
-    let bail = bail_handler as Handler as usize;
     INNER.with(|t| *t.borrow_mut() = hot.handlers.to_vec());
     COUNTS.with(|c| c.borrow_mut().clear());
-    for h in hot.handlers.iter_mut().filter(|h| **h as usize != bail) {
-        *h = counting;
+    for k in registered() {
+        hot.handlers[usize::from(k)] = counting;
     }
 }
 
@@ -77,13 +75,28 @@ pub(super) fn take() -> Vec<(u16, Count)> {
     COUNTS.with(|c| std::mem::take(&mut *c.borrow_mut()).into_iter().collect())
 }
 
-/// Every kind the engine registers a handler for, in table order.
+/// A handler that no family registered: the filler of a table in which the families register
+/// themselves (see [`registered`]).
+unsafe extern "C" fn unregistered(_ctx: *mut UopCtx, _u: *const Uop) -> u32 {
+    Exit::Slow as u32
+}
+
+/// Every kind the engine registers a handler for, in table order: the families register into a
+/// table filled with one sentinel, and a slot that no longer holds that very pointer is a kind.
+/// (A pointer to `bail_handler` taken in another place is not a safe sentinel: on macOS a second
+/// cast of the same function gave another address, which made every slot look registered.)
 pub(super) fn registered() -> Vec<u16> {
-    let bail = bail_handler as Handler as usize;
-    UopHot::handler_table()
-        .iter()
+    let sentinel: Handler = unregistered;
+    let mut t = vec![sentinel; usize::from(UopKind::MAX)];
+    h_core::register(&mut t);
+    h_float::register(&mut t);
+    h_fixed::register(&mut t);
+    h_move::register(&mut t);
+    h_flow::register(&mut t);
+    let bail_slot = usize::from(UopKind::BAIL.0);
+    t.iter()
         .enumerate()
-        .filter(|(_, h)| **h as usize != bail)
+        .filter(|(k, h)| *k != bail_slot && **h as usize != sentinel as usize)
         .map(|(k, _)| k as u16)
         .collect()
 }
