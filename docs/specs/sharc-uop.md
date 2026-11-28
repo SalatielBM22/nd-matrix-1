@@ -1,6 +1,6 @@
 # SHARC uop engine (D260)
 
-Status: **Tier 1 integrated (wave 2)**. The module tree, types, driver, invalidation, verification harness, gate tooling and the float, fixed, move and flow families exist and are tested against `Core::step`; an instruction no family takes is an `Interp` uop, which is bit-exact by construction. Tier 2 (native) is still a stub. Design, scores and work packages: [sharc-compiler-design](../research/sharc-compiler-design.md). Decision: [D260](../DECISIONS.md) (proposed).
+Status: **Tier 1 integrated (wave 2)**. The module tree, types, driver, invalidation, verification harness, gate tooling and the float, fixed, move and flow families exist and are tested against `Core::step`; an instruction no family takes is an `Interp` uop, which is bit-exact by construction. Tier 2 (native) is still a stub. Tier 1 perf rounds 1 to 3 are in section 11 (ORG Core2 host instructions per pass -42.7%). Design, scores and work packages: [sharc-compiler-design](../research/sharc-compiler-design.md). Decision: [D260](../DECISIONS.md) (proposed).
 
 Code: `crates/nord-sharc/src/core/uop/`, `runner/uop_pass/`, `runner/pass_sched/`, `runner/uop_report/`, `crates/nord-tools/src/bin/uop_report.rs` (+ `uop_report/`), `crates/nord-tools/src/bin/lle_sharc_bench.rs`, `tools/uop_gates.py`.
 
@@ -45,6 +45,7 @@ Code: `crates/nord-sharc/src/core/uop/`, `runner/uop_pass/`, `runner/pass_sched/
 | `lean_pass_uop`, `lean_pass_uop_checked` | pass loops (`runner/uop_pass/`: `mod.rs` the engine loop, `checked.rs` the interpreter replay with `shadowed_with`, `diff_of`, `checked_with`; `*_entries` forms report each block entry to a callback for the histogram; `engines.rs` the engine names and `arm_for`). The checked tests get a wrong engine from a test-only hook (`support::mark_wrong_engine`): the engine equals the interpreter, so without a wrong one no test could show that a check sees a difference. |
 | `run_ticks`, `run_ticks_with` | threaded pass scheduler (`runner/pass_sched/`). A panic in a core's pass stops every core at once (shared abort flag) and returns `Err("core NAME panicked in pass N: ...")`; the bench exits non-zero. `CoreSeries::uop_at_warmup` is the counter snapshot taken when the first measured pass starts. |
 | `Engine::{Uop, UopChecked, UopNative}` | census and pass-scheduler selection; `#[default] Interp`. |
+| `uop_profile_begin`, `uop_profile_end -> UopProfile` | dispatch profile of a run (section 11.1): the handler table is wrapped on request, one profile per thread, never in a timed run. |
 
 ## 4. Entry guard and event split
 
@@ -93,6 +94,8 @@ Events raised inside a block follow design section 7.3: a system-register write 
 
 `uop-report` runs `warmup + passes` passes on one thread (it can reset the counters between the phases); `lle_sharc_bench --uop-report FILE` runs the cores on their own threads and reports counters minus the warm-up snapshot. The report has no `block_steps` and no `replay` there.
 
+`uop-report --profile [--profile-rows N]` (default 24 rows) wraps the handler table for the measured passes and prints, on stderr, the tables of section 11.1; the JSON is the same with and without it.
+
 The default binary arms the engine on a synthetic poll program (no firmware) and is the schema and wiring check; with firmware (`--image`, `--preset`) the same report comes from the real pass of that core.
 
 ## 7. Gates (`tools/uop_gates.py`)
@@ -137,6 +140,8 @@ Each stub file starts with `OWNER: <package>`; after W0 a file belongs to one pa
 
 - Handler ABI: `handler(ctx, up)` gets `up = uops.as_ptr().add(i)`, a pointer into the block slice, never one made from a `&Uop` (that covers one element). The float family relies on it: after a raised arithmetic exception `run.rs::poked` returns `Jump` to the next uop's pc (`(*up.add(1)).pc`) unless `irq.due` is unchanged or the uop is `UF_LAST`/`UF_FIN`, so the interpreter prologue sees the interrupt at the step where it would have.
 - Kind tables and operand layouts are in the module docs of `exec/h_float/mod.rs` (FGEN..FABSNEG), `exec/h_fixed/kinds.rs`, `exec/h_move/layout.rs` (register classes split at `SYS_UREG`, the same constant as `lower::cut::SYS_UREG`) and `exec/h_flow/mod.rs`. Each float kind carries a `VERIFIED` tag naming its differential test.
+- Moves with a compute (`exec/h_move/fused.rs`, kinds `0x340..0x35F`, `0x360`, `0x361`): types 3a, 4a and 5a with a compute field are ONE uop that carries the move's operands (the plain kind's layout) plus the handler kind and operand of the compute, which `FloatFamily` or `FixedFamily` lowered for it as an instruction of its own (`lower/moves/form.rs::fuse`). The handler runs, in the interpreter's order: address, plain-access check, capture of the stored registers, the compute through the handler table, the access, broadcast, index update. Everything that can bail happens before anything is written (the access must be plain, the compute handler answers `Slow` with the core untouched), so a `Slow` leaves the core as `Core::step` expects it. A compute that raised an arithmetic exception pokes `irq.due`: like the float handlers the uop then returns `Jump` to the next uop's pc unless it is `UF_LAST` or `UF_FIN`. A fused form in the first delay slot of a delayed branch stays `Interp` (same rule as the float family). The compute table is a copy published by `UopHot::handler_table` (`h_move::publish`), so no handler allocates. VERIFIED by `exec/h_move/diff_fused.rs`.
+- Conditional transfers (`exec/h_move/cond.rs`, kinds `0x380..0x39D`): types 3 and 4 with `IF cond` and no compute are the plain transfer behind the interpreter's per-element conditions (x for PEx, y for PEy in a PEy block; a register that is not a data register loads when either holds; the index updates when either does; nothing at all when neither does). Operand `b` holds the condition in bits 0..4 and the type 4 immediate in bits 26..31. VERIFIED by `exec/h_move/diff_cond.rs`.
 - DO_UNTIL (arithmetic loops): `Core::refresh_check` computes the check address with two walks (`walk_body`) and does not allocate; `the_check_address_equals_the_list_walk_on_random_bodies_and_does_not_allocate` compares it with the list walk on 400 random bodies, and `h_flow/allocs.rs` counts 0 allocations for a steady call of every flow handler, DO_UNTIL included.
 - `TransReq::capture` copies `lo..hi` plus `TAIL_WORDS` (8) of the code window; it returns `None` for an empty range, a range over `CODE_SPAN`, or ISA-mode code. The service (`Service::new/spawn/spawn_with/submit/poll/pump`) has a request ring of `CAP = 16`.
 - `exact_diff` hidden extension: the f40 registers compare `effective_f40` (`lo` counts only while `tag == r`) plus `raw_ext` (`lo`, and `tag` if `lo != 0`), so a stale `lo` under a different tag is seen when it can matter.
@@ -145,7 +150,70 @@ Each stub file starts with `OWNER: <package>`; after W0 a file belongs to one pa
 ## 10. Provenance and open items
 
 - Constants in the cost model, the page size (256 short words), the 8 translation-validation states and every gate threshold are `ASSUMED`; nothing here is `VERIFIED` against hardware beyond the layout tests (`uop_is_16_bytes`, `code_pages_cover_short_window`, handler-table order, `CTX_*` offsets).
-- Sticky bail of the fixed uops (`exec/h_fixed/mod.rs`, measured by `h_fixed/diff_sticky.rs`): a fixed uop whose effect sets an arithmetic sticky bit answers `Slow` (the uop did not run) and the interpreter runs it. Latching is not a no-op even when STKY already holds the bit: `note_arith_exception_in` re-raises the vector and pokes `irq.due` to 0 on every event (PRM A-21), which `exact_diff` compares. Share of bails: 3 of 480 cases (0.6%) on the census pool (T2a, T2b, T6n; 2 seeds, both PEy modes), 24 of 840 (2.9%) on edge-biased random ALU programs (an upper bound: the rig draws operands from the edges). The handler is kept as is.
+- Sticky bail of the fixed uops (`exec/h_fixed/mod.rs`, measured by `h_fixed/diff_sticky.rs`): a fixed uop whose effect sets an arithmetic sticky bit answers `Slow` (the uop did not run) and the interpreter runs it. Latching is not a no-op even when STKY already holds the bit: `note_arith_exception_in` re-raises the vector and pokes `irq.due` to 0 on every event (PRM A-21), which `exact_diff` compares. Share of bails: 3 of 480 cases (0.6%) on the census pool (T2a, T2b, T6n; 2 seeds, both PEy modes), 24 of 840 (2.9%) on edge-biased random ALU programs (an upper bound: the rig draws operands from the edges). The handler is kept as is. On the real passes it never fires: 0 `Slow` exits per pass on ORG Core2 and PNO Core2 in all three measured states (section 11.3).
 - `AF` (all-float flag) in `h_fixed/eff.rs`: the position and "float sets it" are `VERIFIED` (`simd_measured.rs`); "a fixed ALU op clears it" is `ASSUMED` (an ASTAT measurement after a fixed op that follows a float op would confirm it).
 - Tier 2 sources under `core/uop/native/` are stubs (`enter` returns `Slow`, emitters emit nothing). `UopNative` degrades to Tier 1.
 - Real-time on ORG Core2 stays unlikely (design 9.2: x1.14 raw); the hybrid verdict in `sharc-lle-realtime.md` stands until K3 passes.
+
+## 11. Performance of Tier 1 (host work per pass)
+
+Question of the perf work: how much host work does one pass cost, where does it go, and what removes it without changing one bit of the state. The unit is **host instructions per pass** (`Ir`, counted by `valgrind --tool=callgrind`), plus the engine's own counters, so the numbers do not depend on the host's load. Wall-clock is given once, as median of 9 runs with min and max, and is not a verdict.
+
+### 11.1 Method
+
+| Item | How |
+|---|---|
+| Firmware | OS v1.68 downloaded into the git-ignored `.reference/`, container cut from the `.exe`, `ns4 inspect --unpack`, `tools/ns4_dsp_images.py` and `tools/ns4_dsp_ldr.py --sram` for the SRAM images of ORG Core2 and PNO Core2 (`target/`, never committed). ORG Core2 gets the 912 ARM messages of `docs/research/data/org-system-load-core2.script` flattened to pass 0 plus `DM(0x3e021) = 1`. Tests do not need any of it. |
+| Run | `uop-report --ranges probe --image IMG --preset org [--msgs FILE] --warmup 16 --passes N`: only code the passes run is translated (`smc` 0, `maintain_calls` 0). |
+| Host instructions per pass | `valgrind --tool=callgrind --toggle-collect='nord_sharc::runner::uop_report::measure::measure*'` counts only the measuring loop. `Ir(16 warm-up + 120 passes) - Ir(16 + 20)`, divided by 100: the boot, the probe and the arming cancel. Two runs give the same number to the unit. |
+| Dispatch profile | `uop-report --profile`: the handler table is wrapped for the measured passes (`exec/profile`), so the tables below are exact dispatch counts, not samples. |
+| Exactness | every round: `cargo test -p nord-sharc --all-features` (the fuzz, verify, census and exit-sweep suites included), and `uop-report --engine uop-checked`, which replays every pass on the interpreter and compares all state: 200 passes of ORG Core2 and of PNO Core2 compared, 0 differences, 0 not comparable, with the ranges of `probe` and with `extent`. |
+
+### 11.2 Counters, before and after
+
+Base is the engine of PR #708. ORG Core2 runs 6,280 steps per pass, PNO Core2 4,266. `uops` are dispatches, `INTERP` the steps run through `exec_cached`, `Core::step` the steps the driver left to the interpreter (the guard row `Steps`: the deadline falls on a block entry, 14 per pass, unchanged).
+
+| Core | Round | Host instr/pass | vs previous | `INTERP` steps/pass | uops/pass | blocks/pass | `Slow` exits/pass | `Core::step` steps/pass |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| ORG Core2 | base | 4,268,255 | | 2,731.8 (43.6%) | 6,265.6 | 229.6 | 0 | 14.0 |
+| ORG Core2 | 1 fused move+compute | 2,538,023 | -40.5% | 439.3 (7.0%) | 6,265.6 | 229.6 | 0 | 14.0 |
+| ORG Core2 | 2 conditional transfers | 2,462,812 | -3.0% | 268.4 (4.3%) | 6,265.6 | 229.6 | 0 | 14.0 |
+| ORG Core2 | 3 dispatch fast path | 2,444,656 | -0.7% | 268.4 (4.3%) | 6,265.6 | 229.6 | 0 | 14.0 |
+| PNO Core2 | base | 2,740,253 | | 1,933.0 (45.5%) | 4,252.0 | 199.0 | 0 | 14.0 |
+| PNO Core2 | 1 | 1,569,929 | -42.7% | 436.0 (10.3%) | 4,252.0 | 199.0 | 0 | 14.0 |
+| PNO Core2 | 2 | 1,495,577 | -4.7% | 266.0 (6.3%) | 4,252.0 | 199.0 | 0 | 14.0 |
+| PNO Core2 | 3 | 1,482,914 | -0.8% | 266.0 (6.3%) | 4,252.0 | 199.0 | 0 | 14.0 |
+| synthetic poll (11 steps) | base, 1, 2 | 7,351 | | 10 | 11 | 2 | 0 | 0 |
+| synthetic poll | 3 | 7,321 | -0.4% | 10 | 11 | 2 | 0 | 0 |
+
+Total: ORG Core2 -42.7%, PNO Core2 -45.9%. The host instruction count per pass is the deterministic counter; the uop and block counts do not move because a fused uop is still one uop for one step. Gates (`tools/uop_gates.py`, thresholds ASSUMED): G2 on ORG Core2 went from 4 failing rows (fast share 56.3% against 90%, `INTERP` share 43.7% against 6%) to passing (fast share 95.5%, 4.5%); PNO Core2 passes all rows but the `INTERP` share (6.56% against 6%: the remaining long-word moves and NOPs, 11.3.3). K3 (modeled cycles, ASSUMED constants that do not know the fused kinds) still fails on ORG Core2 (326,441 against 290,000) and now passes on PNO Core2 (228,486): the model is not a measurement and this PR does not change it.
+
+Wall-clock, not a verdict (shared cloud host, load average 1.5 to 2, `lle_sharc_bench --core ORGc2=... --engine uop --uop-ranges probe`, mean microseconds per pass of 300 passes, 9 alternating runs): base median 302.4 us (min 265.3, max 422.1), after round 3 median 144.1 us (min 139.2, max 231.3), the same direction as the counter.
+
+### 11.3 What the profile showed
+
+**11.3.1 Where the host work was.** ORG Core2 base (callgrind inclusive cost of the 136 passes of the measuring loop, 530 M instructions): `dispatch::run` 97.2%, of which `interp_handler` 401 M (75.7% of the pass, 78% of the dispatch) for 43.6% of the steps: one `INTERP` step cost about 1,080 host instructions, a fast uop about 240 (float kernels included). Handlers by dispatch count, per pass: `INTERP` 2,731.8 (43.6%), `XFER+0x9` (load, pre-modify with an immediate, R) 741.8 (11.8%), `XFER+0xe` 280.2, `XFER+0xc` 247.9, `FGEN` 223.5, `FADD` 219.6, `FMUL` 192.7, `LOAD_IMM+0x2` 186.0.
+
+**11.3.2 What was interpreted, before.** Per pass on ORG Core2: type 4a moves with a compute 1,506.5 (55.1% of the interpreted steps, 24% of all steps), type 3a with a float ALU or multiplier compute 354.5, type 4b conditional 170.9, type 5a register moves and swaps with a compute 416, long-word direct loads 71.7, NOPs 60.2, conditional type 3b 48.0. About 85% of it was a move with a compute in parallel, which the move family declined until the compute families could run next to a move (round 1).
+
+**11.3.3 What is still interpreted.** ORG Core2, 268.4 steps per pass: long-word moves (types 14a 71.7, 3b 48.0 and 15b 15.7: 135.4), NOPs 60.2, type 4a with a condition and a compute 45.9, type 18a bit operations 11.0, a type 5b read of a system register 14.6, one type 5a 1.0. An `INTERP` step still costs about 576 host instructions (`interp_handler` inclusive cost after round 1). A NOP uop was written and dropped: `core/uop/fuzz` and `core/uop/verify` use a NOP program as "the program that lowers nothing" (three `should_panic` and exercised-ness tests that this work may not edit), so lowering NOP is a change for their owner (about -1.3% of the pass: 60 steps at 576 against about 20). The long-word forms would be about -1.9% (135 steps at 576 against about 240).
+
+**11.3.4 Bail-outs.** None on the real passes: the block exits over 300 passes are 38,288 `Ok` and 30,600 `Jump` (102 `Jump`s per pass: 41 returned by the `RET`, `JUMP_I` and `JUMP` handlers, 32.0, 6.0 and 3.0, the others by the dispatch loop after the `finish_step` of a delay slot), `Fault`, `Guard`, `Smc` and `Slow` are 0, so the fixed-sticky bail (0.6% of census cases, 2.9% of random ALU) costs nothing here and was not worked on. The 14 `Core::step` steps per pass are the `Steps` guard row (a deadline at a block entry) and are 0.2% of the steps. The fused handler bails only before it writes: a non-plain access or a compute that asks for the interpreter answers `Slow` with the core untouched.
+
+**11.3.5 Steps per block.** `blocks_run` is 229.6 per pass at 27.3 steps. The driver chains linked blocks inside one `uop_try`: 14 entries per pass (1 plain, 13 chained), each ending where a deadline falls on a block entry and one `Core::step` runs, so the entry histogram of section 6 has one bucket. Runs between two exits (`--profile`, fall-through blocks of the size cut merge): 41 per pass, 36.6% of 9 to 16 steps, 14.6% of 17 to 32, 39.6% of 129 to 256, 7.3% of more.
+
+**11.3.6 What was not done, and why.**
+
+| Candidate | Why not |
+|---|---|
+| Superinstructions for adjacent pairs | The dispatch loop is about 34 host instructions per uop (10.6% of the pass); fusing the most frequent pair (`XFER+0x9` twice, 5.0% of pairs) saves about 25 instructions on 310 pairs per pass: 0.3%. The loop was trimmed instead (round 3). |
+| Cheaper entry guards, block chaining on `Jump` | `guard::check` is 1.1% and `uop_enter` 1.2% of the pass; the links are already cached (`next_block`), 14 entries per pass. Below 5% even if free. |
+| The float next-uop pointer | Read only after an arithmetic exception (cold); no cost in a steady pass. |
+| Handler table lookup without bounds check | Measured: no change in the counter (2,444,658 against 2,444,469). Reverted. |
+| Zero allocation in the dispatch loop | Already the rule; the fused handlers needed a table the first call would have built, so it is published when the engine's table is built (`h_move::publish`), and `a_fused_uop_allocates_nothing_not_even_on_its_first_call` pins it. |
+
+### 11.4 Stop rule
+
+Round 2 gained 3.0% (ORG Core2) and 4.7% (PNO Core2), round 3 0.7% and 0.8%: two consecutive rounds under 5% in the deterministic counter, so the work stops here. Where the host work of a pass is now (ORG Core2 after round 3, self cost of the measuring loop grouped by symbol name): float handlers and kernels 47.8% (exact 40-bit arithmetic), move handlers 18.8%, dispatch loop 10.8%, the interpreter (`INTERP` uops and the 14 `Core::step` steps) 9.7%, fixed handlers 5.6%, the entry guard, driver and the rest about 7%. None of the remaining candidates of 11.3.3 and 11.3.6 reaches 5% alone. A further step needs either Tier 2 or a cheaper exact float kernel, not more Tier 1 handlers.
+
+Provenance: the instruction counts are measured (callgrind 3.22, x86-64, rustc 1.100.0, release profile of the workspace, ORG/PNO images of OS v1.68) and reproducible to the unit; the 5% threshold and the round boundaries are the task's, ASSUMED; the 11.3.6 estimates of 0.3% and 1.3% are arithmetic on the profile, not measurements.
