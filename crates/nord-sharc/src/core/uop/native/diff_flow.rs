@@ -6,7 +6,7 @@
 //! and ALU/move instructions between them, run in slices that end inside blocks, with
 //! interrupts at random cycles and a stop pc, so the exits (`Jump`, `Slow` after a lowered room,
 //! the deopt) all happen.
-use super::diff::{cases, run_case, Case, Outcome};
+use super::diff::{cases, collect_cases, run_case, Case, Outcome};
 use super::mutant::NMutant;
 use super::{FAM_FIXED, FAM_FLOW, FAM_MOVE};
 use crate::core::uop::exec::h_flow::enc;
@@ -73,8 +73,8 @@ fn jump_shape(rng: &mut Rng) -> Vec<u16> {
 }
 
 fn run(n: u32, seed0: u64, families: u32, m: Option<NMutant>, with_irq: bool) -> Vec<Outcome> {
-    (0..n)
-        .map(|k| {
+    collect_cases(
+        (0..n).map(|k| {
             let seed = seed0 + u64::from(k);
             let mut rng = Rng::new(seed);
             let p = jump_shape(&mut rng);
@@ -87,8 +87,9 @@ fn run(n: u32, seed0: u64, families: u32, m: Option<NMutant>, with_irq: bool) ->
                 c.prep = Some(flags);
             }
             run_case(&c)
-        })
-        .collect()
+        }),
+        m.is_some(),
+    )
 }
 
 #[test]

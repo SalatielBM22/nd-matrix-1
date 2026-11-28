@@ -137,7 +137,7 @@ fn compare_on(hot: &UopHot, n: u32, flags: &[(u32, u8)], room: u32, loops: bool)
 fn sweep(m: Option<NMutant>) -> (u32, Vec<String>) {
     let run = || {
         let (mut cases, mut found) = (0, Vec::new());
-        for n in 1..=5u32 {
+        'sweep: for n in 1..=5u32 {
             for at in 0..n {
                 for code in [0u32, 1, 2, 3, 4, 5, 9, 10, 7] {
                     for flags in [
@@ -152,7 +152,11 @@ fn sweep(m: Option<NMutant>) -> (u32, Vec<String>) {
                             for loops in [false, true] {
                                 cases += 1;
                                 if let Some(d) = compare_on(&hot, n, &flags, room, loops) {
+                                    let stop = m.is_some();
                                     found.push(format!("n {n} at {at} code {code} room {room} flags {flags:?} loops {loops}: {d}"));
+                                    if stop {
+                                        break 'sweep;
+                                    }
                                 }
                             }
                         }

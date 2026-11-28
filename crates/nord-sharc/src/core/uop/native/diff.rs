@@ -252,6 +252,21 @@ fn logs_differ(a: &Core, c: &Core) -> Option<String> {
     })
 }
 
+/// Collects the outcomes of `it`. With `stop_at_diff` (a mutant is planted: the test only asks
+/// whether some case sees it) the run ends at the first difference, which keeps the mutant tests
+/// to a fraction of the cases a clean run needs.
+pub(crate) fn collect_cases(it: impl Iterator<Item = Outcome>, stop_at_diff: bool) -> Vec<Outcome> {
+    let mut v = Vec::new();
+    for o in it {
+        let found = o.diff.is_some();
+        v.push(o);
+        if stop_at_diff && found {
+            break;
+        }
+    }
+    v
+}
+
 /// Cases per test: `NORD_UOP_FUZZ_N` (the knob of `verify::fuzz`) capped by `max`, so the default
 /// debug run stays short and the release gate can raise it.
 pub(crate) fn cases(max: u32) -> u32 {

@@ -7,7 +7,7 @@
 //! body and a wrong result, and its mutant (`mutant.rs`) must be seen. Several of these faults
 //! leave the registers alone and show only in what the engine did (exit counts, `smc`, the
 //! invalidation state), which `diff::run_case` compares between Tier 1 and native.
-use super::diff::{run_case, Case, Outcome};
+use super::diff::{collect_cases, run_case, Case, Outcome};
 use super::diff_move::{dag_data, dag_wrapping};
 use super::inline_move::store_plain;
 use super::mutant::NMutant;
@@ -39,8 +39,8 @@ fn cases(
     n: u32,
     m: Option<NMutant>,
 ) -> Vec<Outcome> {
-    (0..n)
-        .map(|k| {
+    collect_cases(
+        (0..n).map(|k| {
             let seed = seed0 + u64::from(k);
             let mut rng = Rng::new(seed);
             let count = 1 + rng.below(5) as usize;
@@ -49,8 +49,9 @@ fn cases(
             let mut c = Case::new(p, seed, true, FAM_MOVE | FAM_FIXED, steps).sliced(steps, 4);
             (c.prep, c.post, c.mutant) = (Some(prep), post, m);
             run_case(&c)
-        })
-        .collect()
+        }),
+        m.is_some(),
+    )
 }
 
 fn all_equal(outs: &[Outcome]) {
@@ -257,7 +258,12 @@ fn lt_le(m: Option<NMutant>) -> Vec<Outcome> {
             let mut c = Case::new(p, 7, false, FAM_FLOW, 6);
             c.prep = Some(flags_from_bits);
             c.mutant = m;
-            outs.push(run_case(&c));
+            let o = run_case(&c);
+            let found = o.diff.is_some();
+            outs.push(o);
+            if m.is_some() && found {
+                return outs;
+            }
         }
     }
     outs
@@ -311,13 +317,14 @@ fn two_regions(seed: u64) -> Case {
 #[test]
 fn a_store_into_code_only_the_interpreter_ran_takes_the_handler() {
     let run = |m: Option<NMutant>| -> Vec<Outcome> {
-        (0..60)
-            .map(|k| {
+        collect_cases(
+            (0..60).map(|k| {
                 let mut c = two_regions(0xE60_0000 + k);
                 c.mutant = m;
                 run_case(&c)
-            })
-            .collect()
+            }),
+            m.is_some(),
+        )
     };
     let outs = run(None);
     all_equal(&outs);

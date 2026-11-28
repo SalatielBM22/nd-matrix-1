@@ -4,7 +4,7 @@
 //! translation holds one of the inline opcodes, on random states with the hidden state filled
 //! (sticky bits, ASTAT extras, stale float extensions, MODE1 ALUSAT), PEy on and off, in slices
 //! that end inside blocks.
-use super::diff::{cases, run_case, Case, Outcome};
+use super::diff::{cases, collect_cases, run_case, Case, Outcome};
 use super::inline_fixed::INLINE_OPS;
 use super::mutant::NMutant;
 use super::sieve::pool;
@@ -69,8 +69,8 @@ fn run_cases(
     families: u32,
     m: Option<NMutant>,
 ) -> Vec<Outcome> {
-    (0..n)
-        .map(|k| {
+    collect_cases(
+        (0..n).map(|k| {
             let seed = seed0 + u64::from(k);
             let mut rng = Rng::new(seed);
             let count = 1 + rng.below(len) as usize;
@@ -80,8 +80,9 @@ fn run_cases(
             c.prep = Some(hidden);
             c.mutant = m;
             run_case(&c)
-        })
-        .collect()
+        }),
+        m.is_some(),
+    )
 }
 
 /// Programs of any inline opcode.

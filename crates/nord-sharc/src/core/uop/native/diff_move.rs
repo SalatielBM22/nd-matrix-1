@@ -6,7 +6,7 @@
 //! window, on its edges (the PEy word at `addr + 1` leaves it), in translated code (a store is
 //! self-modifying), in the IOP and device ranges, bit-reversed and circular DAG modes, watched
 //! addresses and read watches.
-use super::diff::{cases, run_case, Case, Outcome};
+use super::diff::{cases, collect_cases, run_case, Case, Outcome};
 use super::mutant::NMutant;
 use super::sieve::pool;
 use super::{FAM_FIXED, FAM_MOVE};
@@ -134,8 +134,8 @@ fn run_cases_with(
     m: Option<NMutant>,
     prep: super::diff::Prep,
 ) -> Vec<Outcome> {
-    (0..n)
-        .map(|k| {
+    collect_cases(
+        (0..n).map(|k| {
             let seed = seed0 + u64::from(k);
             let mut rng = Rng::new(seed);
             let count = 1 + rng.below(len) as usize;
@@ -145,8 +145,9 @@ fn run_cases_with(
             c.prep = Some(prep);
             c.mutant = m;
             run_case(&c)
-        })
-        .collect()
+        }),
+        m.is_some(),
+    )
 }
 
 #[test]
