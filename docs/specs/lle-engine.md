@@ -77,6 +77,25 @@ The three SPI read routines are answered inside `Machine` (`install_dsp_return`,
 
 Not real time; allocates while running (`Vec` in the bus and message queues); panel key map, OLED/LED, live-chip return layers, Fast precision, 48 kHz resampling, SY `epchain`, program-store wiring: not done. Default audio wiring (all tone chips into FX1, FX1 into FX2, FX2 to host) is ASSUMED.
 
+## Threaded audio bus (`runner/threaded_bus/`)
+
+Status: implemented and tested with synthetic nodes and two real `CoreNode`s; **not yet wired into `LleEngine`** (it still owns an `AudioBus`). Design, barrier points and the equality argument: [threaded-bus](../research/threaded-bus.md).
+
+`ThreadedBus` runs the same graph as `AudioBus` (same `BusNode`s, routes, gains, host buffer) on worker threads and is bit-identical to `AudioBus::run_tick` whatever the thread timing: host sample bits, `underruns`, node `Level`s and `digest()` (FNV-1a over those, no wall time).
+
+| Item | Rule |
+|---|---|
+| Threads | `Placement::PerNode` (default), `Threads(n)` (node `i` on thread `i % n`), `Groups(..)`, `Placement::balanced(weights, n)` (longest first). The result does not depend on it |
+| Exchange | one pre-allocated SPSC ring per route (`depth + 1` entries of `slot_frames` frames, atomics only, no `unsafe`, no lock); an entry is one producer pass times the route gain; the consumer sums entries in route order into its FIFO, so every `f32` sum equals the single-thread sum |
+| Hop | one tick (2 frames of a tone chip); FX nodes run every 2nd tick (`every()`), so their routes carry an entry every 2nd tick only |
+| Epoch | each worker publishes `done = ticks completed`; a worker starts tick `t` when `gate > t` (`gate = min(done) + depth`, run-ahead of at most `depth` ticks) and after every producer worker has `done >= t` |
+| Errors | a node `Err` or panic ends the run with the lowest `(tick, node)` failure, text `tick T node I: ...` as on the single-thread bus; host buffer = the ticks before it; the bus refuses further runs |
+| Stop | `StopHandle::stop()` ends `run` at a tick boundary equal to the single-thread bus after that many ticks; `run` can continue |
+| Telemetry | `RunTelemetry` / `ThreadStats`: per thread busy ns, wait ns, stalls, passes, ticks; wall ns of the run; `speedup_vs(serial_wall_ns)`, `ideal_speedup()`, `parallelism()`, `efficiency()`. Never part of the digest |
+| Limits | nodes are `Send`; `in_frames()` / `every()` read once; `post` between runs only; a pass that produces more than `slot_frames` frames or fills a FIFO of `fifo_frames` is an error; the node's own `Vec<Frame>` per pass is still an allocation (follow-up `run_pass_into`); defaults `depth` 4, `slot_frames` 16, `fifo_frames` 1024 are ASSUMED |
+
+Threading removes the serial sum of the cores (about 31.6 to 8.0 budget periods with 8 threads on the assumed weights) but not the slowest core, so it does not make the engine real time ([sharc-lle-realtime](../research/sharc-lle-realtime.md), D249).
+
 ## Image layout
 
 See `crates/nord-lle/src/load.rs`: `DIR/arm/{bank0_CODE.bin,bank0_SRAM.bin,eeprom.bin}`, `DIR/<PNO|ORG|SY|SMP|FX>/core<N>_sram.bin`. Images are read at run time and never committed (D20, D128).
