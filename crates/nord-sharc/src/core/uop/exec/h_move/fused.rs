@@ -25,6 +25,12 @@
 //! `Slow` having changed nothing and `Core::step` runs the whole instruction. After the compute
 //! has run, nothing can bail.
 //!
+//! VERIFIED: a fused uop equals one `Core::step` (every field `exact_diff` compares, the watch logs
+//! included) on random full states in scalar and PEy mode, for every compute the families take:
+//! `every_fused_kind_equals_the_interpreter_with_every_compute_family` (3000 cases) and, with a
+//! successor uop so the exception path runs, `an_arithmetic_exception_in_the_compute_hands_over_with_a_jump_to_the_next_uop`
+//! (4000 cases), max err 0; a mutant that captures after the compute fails the first test.
+//!
 //! An arithmetic exception raised by the compute pokes the interrupt controller (`irq.due`):
 //! like the float handlers the uop then hands over to the driver with `Jump` to the next uop's pc
 //! (`poked`), unless it ends the block or finishes the step itself.
@@ -44,12 +50,23 @@ const JUMP: u32 = Exit::Jump as u32;
 const SLOW: u32 = Exit::Slow as u32;
 const FAULT: u32 = Exit::Fault as u32;
 
-/// The handler table every engine starts from: the compute handlers a fused uop calls. The table
-/// of a running engine is a copy of it (registration is static), so the entry of a kind is the
-/// same function in both.
+/// The compute handlers a fused uop calls: a copy of the table every engine starts from. Registration
+/// is static, so the entry of a kind is the same function in the table of a running engine. Built
+/// by [`publish`] when an engine's table is built (`UopHot::handler_table`), never by a handler:
+/// building it allocates, and a handler must not.
+static TABLE: OnceLock<Box<[Handler]>> = OnceLock::new();
+
+/// Keeps a copy of the engine's handler table for the fused uops (the first table built wins; they
+/// are all the same).
+pub(crate) fn publish(t: &[Handler]) {
+    TABLE.get_or_init(|| t.into());
+}
+
+/// The published table, empty before the first engine table was built (a fused uop cannot run
+/// then, and would answer `Slow`).
+#[inline(always)]
 fn table() -> &'static [Handler] {
-    static TABLE: OnceLock<Box<[Handler]>> = OnceLock::new();
-    TABLE.get_or_init(UopHot::handler_table)
+    TABLE.get().map_or(&[], |t| t)
 }
 
 /// Runs the compute of the fused uop `up`. `Err(Slow)` when the compute handler asked for the

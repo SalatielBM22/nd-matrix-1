@@ -78,6 +78,8 @@ mod tests_misc;
 #[cfg(test)]
 mod tests_xfer;
 
+pub(crate) use fused::publish;
+
 use super::super::types::Handler;
 
 /// Fills the move range of `t`.

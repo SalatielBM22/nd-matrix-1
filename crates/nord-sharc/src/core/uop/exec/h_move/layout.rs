@@ -82,7 +82,8 @@ pub(crate) const DUAL: UopKind = UopKind(UopKind::MOVE_BASE + 0x2A);
 
 /// First of the 30 numbers of the transfers with a compute in parallel (`fused.rs`): kind
 /// `FUSED_XFER_BASE + (write * MODES + mode) * 3 + class`, the number of [`xfer_kind`] plus
-/// `0x40`.
+/// `0x40`. ASSUMED: like every kind number it is a partition of the handler table, not a hardware
+/// fact; the layout of the range is pinned by `every_plain_transfer_has_one_fused_twin_and_nothing_else_has`.
 pub(crate) const FUSED_XFER_BASE: u16 = UopKind::MOVE_BASE + 0x40;
 /// `Ureg = Ureg` with a compute in parallel.
 pub(crate) const FUSED_REG_MOVE: UopKind = UopKind(UopKind::MOVE_BASE + 0x60);
@@ -105,7 +106,9 @@ pub(crate) const fn fused_of(kind: UopKind) -> Option<UopKind> {
 }
 
 /// Bit position of the compute's handler kind in operand `a` of a fused uop (above the 15 bits of
-/// the move fields, below the instruction length).
+/// the move fields, below the instruction length). ASSUMED: the bit positions of this block are
+/// this file's own layout, pinned by
+/// `a_fused_uop_keeps_the_move_fields_the_compute_kind_operand_and_immediate`.
 pub(crate) const FUSE_KIND_SHIFT: u32 = 15;
 /// Width mask of the compute kind (`UopKind::MAX` is `0x500`, 11 bits).
 const FUSE_KIND_MASK: u32 = 0x7FF;
@@ -145,7 +148,9 @@ pub(crate) const fn fused_imm(b: u32) -> u32 {
 }
 
 /// First of the 30 numbers of the conditional transfers (`cond.rs`): kind `COND_XFER_BASE + (write
-/// * MODES + mode) * 3 + class`, the number of [`xfer_kind`] plus `0x80`.
+/// * MODES + mode) * 3 + class`, the number of [`xfer_kind`] plus `0x80`. ASSUMED: a partition of
+/// the handler table (see [`FUSED_XFER_BASE`]), pinned by
+/// `a_conditional_transfer_keeps_the_condition_and_the_immediate`.
 pub(crate) const COND_XFER_BASE: u16 = UopKind::MOVE_BASE + 0x80;
 
 /// The conditional twin of a plain transfer kind, `None` for every other kind.

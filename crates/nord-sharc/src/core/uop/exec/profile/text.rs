@@ -6,7 +6,8 @@
 //! `docs/specs/sharc-uop.md` section 11 come from it.
 use super::{kind_name, UopProfile};
 
-/// Longest run bucket listed on its own; longer runs share the last one.
+/// Upper bounds of the run-length buckets; longer runs share the last one. ASSUMED: powers of two,
+/// fine enough to tell the 2-step runs of branchy code from the 100-step runs of a straight pass.
 const RUN_EDGES: [u32; 9] = [1, 2, 4, 8, 16, 32, 64, 128, 256];
 
 fn share(n: u64, total: u64) -> String {
@@ -110,6 +111,14 @@ fn runs_text(p: &UopProfile, passes: u64) -> String {
     parts.join(" ")
 }
 
+impl UopProfile {
+    /// The profile as lines of text: `passes` turns totals into counts per pass, `top` is how many
+    /// rows each table lists.
+    pub fn lines(&self, passes: u64, top: usize) -> Vec<String> {
+        profile_lines(self, passes, top)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -158,13 +167,5 @@ mod tests {
     fn an_empty_profile_prints_headers_and_no_division_by_zero() {
         let t = profile_lines(&UopProfile::default(), 0, 5).join("\n");
         assert!(t.contains("0 dispatches") && !t.contains("NaN"), "{t}");
-    }
-}
-
-impl UopProfile {
-    /// The profile as lines of text: `passes` turns totals into counts per pass, `top` is how many
-    /// rows each table lists.
-    pub fn lines(&self, passes: u64, top: usize) -> Vec<String> {
-        profile_lines(self, passes, top)
     }
 }

@@ -18,6 +18,11 @@
 //!    census cases it cites: `IF cc M12 = DM(I0, M0)` over 10 conditions and SIMD states);
 //! 5. the broadcast load of `I1` / `I9` runs whenever the instruction did.
 //!
+//! VERIFIED: equal to one `Core::step` (every field `exact_diff` compares) on random full states in
+//! scalar and PEy mode with random flags on both elements, 4000 cases over the 16 reachable kinds,
+//! max err 0: `every_conditional_kind_equals_the_interpreter_on_random_states`; a mutant that gates
+//! the PEy twin with the wrong element's condition fails it.
+//!
 //! Operand `b` holds the condition code (bits 0..4) and the signed immediate of type 4 (bits 26..31,
 //! `layout::cond_operand`); `a` is the plain transfer's. The kinds are the plain kinds plus `0x80`.
 use super::layout::{

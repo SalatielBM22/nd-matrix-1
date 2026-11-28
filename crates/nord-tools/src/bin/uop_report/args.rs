@@ -3,7 +3,8 @@ use nord_sharc::runner::parse_number;
 use nord_sharc::runner::pass_sched::Engine;
 use nord_sharc::runner::uop_pass::{engine_named, uop_config, RangeMode};
 
-/// Rows per table when `--profile` has no `--profile-rows`.
+/// Rows per table when `--profile` has no `--profile-rows`. ASSUMED: enough to show the handlers,
+/// instruction classes and pairs that make up 80% of a pass on ORG Core2 and PNO Core2.
 pub const DEFAULT_ROWS: usize = 24;
 
 pub const USAGE: &str = "usage: uop-report [--passes N] [--warmup N] [--label TEXT] \

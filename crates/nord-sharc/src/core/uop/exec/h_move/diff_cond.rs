@@ -13,7 +13,7 @@ use std::collections::BTreeSet;
 
 #[test]
 fn every_conditional_kind_equals_the_interpreter_on_random_states() {
-    let mut rng = Rng::new(0xC0_4D_0001);
+    let mut rng = Rng::new(0xC04D_0001);
     let (mut kinds, mut taken, mut plain_taken) = (BTreeSet::new(), 0u32, 0u32);
     let mut exits = BTreeSet::new();
     for k in 0..4000u64 {

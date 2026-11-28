@@ -339,7 +339,7 @@ mod tests {
         .unwrap();
         assert_eq!(wrap.flags & UF_CB, UF_CB);
         // condition TRUE is the plain form
-        assert_eq!(UopKind(plain.h).0 < COND_XFER_BASE, true);
+        assert!(UopKind(plain.h).0 < COND_XFER_BASE);
     }
 
     #[test]

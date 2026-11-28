@@ -8,7 +8,7 @@
 use super::layout::{fused_compute_kind, fused_of, FUSED_REG_MOVE, FUSED_REG_SWAP};
 use super::support::{build, lower, rand_with_compute, run, Run};
 use crate::core::uop::hot::UopHot;
-use crate::core::uop::types::{Exit, KindFamily, Uop, UopCtx, UopKind, UF_CB, UF_SIMD};
+use crate::core::uop::types::{Exit, KindFamily, Uop, UopCtx, UopKind, UF_CB, UF_LAST, UF_SIMD};
 use crate::core::uop::verify::compare::{exact_diff, ExactDiff};
 use crate::core::uop::verify::gen::Rng;
 use crate::core::Core;
@@ -165,4 +165,28 @@ fn an_arithmetic_exception_in_the_compute_hands_over_with_a_jump_to_the_next_uop
     }
     assert!(jumps > 20, "{jumps} jumps: the exception path ran");
     assert!(oks > 200, "{oks} plain completions");
+}
+
+#[test]
+fn a_fused_uop_allocates_nothing_not_even_on_its_first_call() {
+    use crate::core::uop::verify::count_alloc::allocs_in;
+    // fused uops of three shapes: load, store and register move, each with a float compute
+    let mut rng = Rng::new(0xA110C);
+    let table = UopHot::handler_table(); // building the table allocates (and publishes the compute table)
+    let mut seen = BTreeSet::new();
+    for k in 0..400 {
+        let p = rand_with_compute(&mut rng, 0x81 << 12 | 3 << 8 | 1 << 4 | 2);
+        let mut c = build(&p, 60_000 + k, k % 2 == 0);
+        let (lowered, _) = lower(&mut c, k % 2 == 0);
+        let Some(mut uops) = lowered else { continue };
+        uops[0].flags |= UF_LAST;
+        let mut ctx = UopCtx::new(&mut c as *mut Core, c.steps, 100);
+        // SAFETY: the uop slice and the core outlive the call
+        let (r, n) =
+            allocs_in(|| unsafe { table[usize::from(uops[0].h)](&mut ctx, uops.as_ptr()) });
+        assert!(r <= Exit::Slow as u32);
+        assert_eq!(n, 0, "kind {:#x} allocated", uops[0].h);
+        seen.insert(uops[0].h);
+    }
+    assert!(seen.len() >= 6, "{} fused kinds ran: {seen:x?}", seen.len());
 }
