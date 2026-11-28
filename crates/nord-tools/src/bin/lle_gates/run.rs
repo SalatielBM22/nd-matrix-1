@@ -357,13 +357,11 @@ mod tests {
         let o = run(&a, &|| Some(1.0));
         assert_eq!(o.code, 0);
         assert_eq!(o.json["status"], "skipped");
-        assert!(
-            o.text.contains(
-                "SKIPPED ORG Core2: missing /nonexistent/lle-gates-fw/ORG/core2_sram.bin"
-            ),
-            "{}",
-            o.text
-        );
+        // the path is printed with the separators of the platform
+        let org = a.org_path();
+        let want = format!("SKIPPED ORG Core2: missing {}", org.display());
+        assert!(o.text.contains(&want), "{want}\n{}", o.text);
+        assert!(org.ends_with("ORG/core2_sram.bin"), "{}", org.display());
         assert!(
             o.text.contains("SKIPPED ARM0 tick loop") && o.text.contains("bank0_CODE.bin"),
             "{}",
