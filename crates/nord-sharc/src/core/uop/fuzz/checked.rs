@@ -8,7 +8,7 @@
 //! (`runner::uop_pass`), so what is checked here is what the tools run. The cores have no
 //! peripheral model (no access log): the checked and shadow forms rewind the core and skip a core
 //! with peripherals, so a verdict of `Skipped` would prove nothing and is refused.
-use super::knobs::{cases, rng_for, strict};
+use super::knobs::{cases, rng_for};
 use super::shapes::{loops, straight, ALL, REGS};
 use super::sieve::Fam;
 use super::state::{prepare, Prep};
@@ -146,30 +146,25 @@ fn the_checked_and_shadowed_passes_find_no_difference_and_really_check() {
     }
 }
 
-/// What `tv::validate` does, with the one known difference counted instead of stopping the run:
-/// each random state is run by the engine and replayed by the interpreter, and a difference in a
-/// field other than `irq_due` panics with the state number. Returns `(compared, irq_due_only)`.
-/// FINDING (`findings.rs`): `irq_due` alone differs after an exception-raising fixed-point
-/// instruction on some random states; `NS4_FUZZ_STRICT=1` makes that a failure too.
-pub(super) fn random_states(c: &mut Core, states: u32, seed: u64, steps: u64) -> (u32, u32) {
+/// What `tv::validate` does, but a difference panics with the state number and the seed instead of
+/// returning: each random state is run by the engine and replayed by the interpreter. Returns the
+/// states compared.
+pub(super) fn random_states(c: &mut Core, states: u32, seed: u64, steps: u64) -> u32 {
     let start = CoreSnap::capture(c);
     let simd = c.simd();
     let mut rng = Rng::new(seed);
-    let (mut compared, mut known) = (0, 0);
+    let mut compared = 0;
     for n in 0..states {
         start.restore(c);
         fill_state(c, &mut rng, simd);
-        match shadow_run(c, |c| {
-            c.run_uop(steps);
-        }) {
+        match shadow_run(c, |c| c.run_uop(steps)) {
             Shadow::Match => compared += 1,
-            Shadow::Mismatch(d) if d.field == "irq_due" && !strict() => known += 1,
             Shadow::Mismatch(d) => panic!("state {n} of seed {seed:#x}: {d:?}"),
             Shadow::Skipped => panic!("a skipped check proves nothing (state {n})"),
         }
     }
     start.restore(c);
-    (compared, known)
+    compared
 }
 
 #[test]
@@ -182,9 +177,9 @@ fn translation_validation_on_random_states_runs_the_real_families_and_matches() 
         let (mut c, cfg) = pass_core(&program, seed, simd);
         c.pc = CODE; // validation runs the body from its start
         arm_uop(&mut c, UopConfig::default(), cfg.idle_pc).unwrap();
-        let (done, known) = random_states(&mut c, 6, seed, 12);
+        let done = random_states(&mut c, 6, seed, 12);
         compared += done;
-        assert_eq!(done + known, 6, "case {n} seed {seed:#x}");
+        assert_eq!(done, 6, "case {n} seed {seed:#x}");
         assert!(
             fast_steps(&c) > 0,
             "case {n}: the validation ran nothing fast: {:?}",
@@ -226,13 +221,9 @@ fn a_shadow_run_of_the_engine_matches_and_ran_fast_uops() {
         c.pc = CODE;
         arm_uop(&mut c, UopConfig::default(), cfg.idle_pc).unwrap();
         let steps = 20 + u64::from(rng.below(40));
-        let verdict = shadow_run(&mut c, |c| {
-            c.run_uop(steps);
-        });
-        // FINDING 1 (`findings.rs`): an `irq_due`-only difference is counted, not failed
-        let known = matches!(&verdict, Shadow::Mismatch(d) if d.field == "irq_due" && !strict());
+        let verdict = shadow_run(&mut c, |c| c.run_uop(steps));
         assert!(
-            known || verdict == Shadow::Match,
+            verdict == Shadow::Match,
             "case {n} seed {seed:#x}: {verdict:?}\n{program:04x?}"
         );
         fast += u64::from(fast_steps(&c) > 0);

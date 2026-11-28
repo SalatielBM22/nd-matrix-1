@@ -29,6 +29,10 @@ pub(super) struct Totals {
     pub exits: [u64; 6],
     /// Cases flagged `heavy` and how many of them ran a fast uop.
     pub heavy: (u64, u64),
+    /// Cases that served an interrupt in the first slice of their plan, and how many of those
+    /// entered a block after it (`Ran::first`).
+    pub irq_served: u64,
+    pub irq_resumed: u64,
     /// Uops that ran and bailed, per kind, over every case (`kinds`).
     pub kinds: std::collections::BTreeMap<u16, Count>,
 }
@@ -50,6 +54,8 @@ impl Totals {
             *t += e;
         }
         self.heavy = (self.heavy.0 + o.heavy.0, self.heavy.1 + o.heavy.1);
+        self.irq_served += o.irq_served;
+        self.irq_resumed += o.irq_resumed;
         for (k, c) in &o.kinds {
             let n = self.kinds.entry(*k).or_default();
             n.ran += c.ran;
@@ -61,6 +67,29 @@ impl Totals {
 /// One vacuous case in this many is tolerated per sweep. ASSUMED: measured 1.5 percent at 400
 /// cases per sweep (a slice too short for its first block); 5 percent leaves room for a seed.
 const VACUOUS_ONE_IN: u64 = 20;
+
+/// The step count decision (`docs/specs/sharc-uop.md` section 4a). The architectural count
+/// (`core.steps`) is the interpreter's at every exit: `exact_diff` compares it after every slice
+/// and the exit sweeps cut every block. The engine's own counters partition the completed steps:
+/// each is counted once, `steps_uop + steps_core_step == steps`. A faulting step is not a step of
+/// the core, but the `Core::step` path counts the call before it knows (`uop_try` returned false
+/// and the caller steps), while a fault inside an `Interp` uop is not counted. So a run that ended
+/// in `faults` faults counts between 0 and `faults` more. `steps` is the core's step count over
+/// the run and `st` the counters of the same run.
+pub(super) fn step_accounting(
+    st: &crate::core::uop::config::UopStats,
+    steps: u64,
+    faults: u64,
+) -> Result<(), String> {
+    let counted = st.steps_uop + st.steps_core_step;
+    if counted >= steps && counted - steps <= faults {
+        return Ok(());
+    }
+    Err(format!(
+        "the engine counted {} uop and {} Core::step steps, the core ran {steps} and faulted {faults} times",
+        st.steps_uop, st.steps_core_step
+    ))
+}
 
 /// Runs `default_cases` cases (or `NS4_FUZZ_CASES`) drawn by `gen(rng, case_seed)`; `id` names the
 /// stream of the test. Panics at the end if any case diverged, was vacuous or could not arm the
@@ -99,10 +128,19 @@ pub(super) fn sweep(
                 for (t, e) in totals.exits.iter_mut().zip(st.exits) {
                     *t += e;
                 }
+                if r.taken_first > 0 {
+                    totals.irq_served += 1;
+                    totals.irq_resumed += u64::from(st.blocks_run > r.first.blocks_run);
+                }
                 for (k, c) in &r.kinds {
                     let n = totals.kinds.entry(*k).or_default();
                     n.ran += c.ran;
                     n.bailed += c.bailed;
+                }
+                if r.run.diff.is_none() {
+                    if let Err(e) = step_accounting(&st, r.steps, r.faults) {
+                        failures.push(format!("case {n}: STEP COUNT: {e}\n{}", s.describe()));
+                    }
                 }
                 if let Some(d) = &r.run.diff {
                     failures.push(format!(
@@ -169,6 +207,30 @@ mod tests {
         let n = cases(5);
         assert_eq!(t.cases, n);
         assert!(t.steps_uop >= n && t.blocks_run >= n, "{t:?}");
+    }
+
+    #[test]
+    fn the_step_accounting_accepts_exact_counts_and_a_counted_fault_and_refuses_the_rest() {
+        let st = |uop, core_step| crate::core::uop::config::UopStats {
+            steps_uop: uop,
+            steps_core_step: core_step,
+            ..Default::default()
+        };
+        assert!(step_accounting(&st(8, 4), 12, 0).is_ok());
+        assert!(
+            step_accounting(&st(8, 5), 12, 1).is_ok(),
+            "the faulting Core::step is counted"
+        );
+        assert!(
+            step_accounting(&st(8, 4), 12, 1).is_ok(),
+            "a fault inside an Interp uop is not"
+        );
+        // the deliberately broken variants: a step counted twice, a step lost, one too many faults
+        assert!(step_accounting(&st(8, 5), 12, 0)
+            .unwrap_err()
+            .contains("counted 8 uop and 5"));
+        assert!(step_accounting(&st(8, 3), 12, 0).is_err());
+        assert!(step_accounting(&st(8, 6), 12, 1).is_err());
     }
 
     #[test]

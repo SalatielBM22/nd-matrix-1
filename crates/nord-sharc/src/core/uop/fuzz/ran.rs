@@ -2,6 +2,7 @@
 //!
 //! OWNER: W3-FUZZ. Split out of `scenario.rs` (design P11) so that file stays under the size rule.
 use super::kinds::Count;
+use crate::core::uop::config::UopStats;
 use crate::core::uop::verify::compare::ExactDiff;
 use crate::core::uop::verify::fuzz::DiffRun;
 
@@ -14,6 +15,17 @@ pub(super) struct Ran {
     /// Blocks the async rounds installed, and the fast steps run after the first such install.
     pub installed: u64,
     pub fast_after_install: u64,
+    /// Steps the engine core ran (`core.steps` after the plan, from its start value): the interpreter
+    /// ran the same number or `diff` is set.
+    pub steps: u64,
+    /// The engine counters and the interrupts taken when the first `Step::Run` of the plan was over:
+    /// a case that serves its first interrupt in that slice shows what the engine did after it
+    /// (`stats` minus `first`).
+    pub first: UopStats,
+    pub taken_first: u64,
+    /// Runs of the plan that ended in a fault (the faulting step is not a step of the core: the
+    /// interpreter leaves `steps` where it was).
+    pub faults: u64,
     /// Uops that ran (and bailed) per kind, from the counting wrappers of `kinds`.
     pub kinds: Vec<(u16, Count)>,
 }
@@ -63,6 +75,10 @@ mod tests {
             taken: 0,
             installed: 0,
             fast_after_install: 0,
+            steps: 0,
+            faults: 0,
+            first: Default::default(),
+            taken_first: 0,
             kinds: Vec::new(),
         };
         assert!(!ran.exercised());

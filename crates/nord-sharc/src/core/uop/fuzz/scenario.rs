@@ -238,12 +238,18 @@ pub(super) fn run(s: &Scenario) -> Result<Ran, UopError> {
         plant(&mut got, m, s.nth).expect("a fast uop to plant the mutant in");
     }
     kinds::install(&mut got);
+    let (steps_at_start, mut faults, mut first) = (got.steps, 0, None);
     let mut rig = Rig::new(s);
     let mut diff = None;
     for step in &s.plan {
         match step {
             Step::Run(n) => {
-                diff = fault_diff(want.run(*n), got.run_uop(*n));
+                let (fa, fb) = (want.run(*n), got.run_uop(*n));
+                faults += u64::from(fb.is_some());
+                diff = fault_diff(fa, fb);
+                if first.is_none() {
+                    first = Some((got.uop_stats(), got.interrupts_taken()));
+                }
             }
             Step::Poke { word, value } => {
                 let (a, b) = (want.dm_write(*word, *value), got.dm_write(*word, *value));
@@ -276,6 +282,10 @@ pub(super) fn run(s: &Scenario) -> Result<Ran, UopError> {
         taken: got.interrupts_taken(),
         installed: rig.installed(),
         fast_after_install: rig.fast_after_install(&got),
+        steps: got.steps - steps_at_start,
+        faults,
+        first: first.unwrap_or_default().0,
+        taken_first: first.map_or(0, |f| f.1),
         kinds: kinds::take(),
     })
 }
