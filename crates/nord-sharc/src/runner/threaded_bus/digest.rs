@@ -4,7 +4,10 @@
 //! time, no thread id and no node timing enters it.
 use crate::runner::audio_bus::{Level, NodeLevels, Stereo};
 
+/// VERIFIED: FNV-1a 64-bit offset basis of the published FNV reference (Fowler, Noll, Vo), checked
+/// by test `fnv_matches_the_published_reference_vectors` (inputs "", "a", "foobar"), exact.
 const BASIS: u64 = 0xcbf2_9ce4_8422_2325;
+/// VERIFIED: FNV 64-bit prime 2^40 + 2^8 + 0xb3, same reference and test as [`BASIS`], exact.
 const PRIME: u64 = 0x0000_0100_0000_01b3;
 
 /// FNV-1a accumulator.
@@ -58,6 +61,19 @@ mod tests {
             left: l.to_vec(),
             right: r.to_vec(),
         }
+    }
+
+    #[test]
+    fn fnv_matches_the_published_reference_vectors() {
+        let h = |s: &str| {
+            let mut f = Fnv(BASIS);
+            f.bytes(s.as_bytes());
+            f.0
+        };
+        assert_eq!(h(""), 0xcbf2_9ce4_8422_2325);
+        assert_eq!(h("a"), 0xaf63_dc4c_8601_ec8c);
+        assert_eq!(h("foobar"), 0x8594_4171_f739_67e8);
+        assert_eq!(PRIME, (1 << 40) + (1 << 8) + 0xb3);
     }
 
     #[test]
