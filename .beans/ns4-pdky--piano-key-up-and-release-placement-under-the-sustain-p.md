@@ -9,7 +9,7 @@ updated_at: 2026-11-28T16:00:00Z
 ---
 
 ## Context
-D262 (PR #699) made notes struck under the damper pedal take the firmware voice list. The firmware key-up record placement under the pedal (stroke kind 2) was left unmodelled (OQ20): the engine holds pedal-held voices and releases them at the lift with its own rule.
+D262 (accepted, merged #724) made notes struck under the damper pedal take the firmware voice list. The firmware key-up record placement under the pedal (stroke kind 2) was left unmodelled (OQ20): the engine holds pedal-held voices and releases them at the lift with its own rule.
 
 ## Higher Goal
 The release of a note struck or held under the sustain pedal matches the firmware: key-up record placed at the same moment, with the same velocity, gain and decay as the real ARM + SMP path.
