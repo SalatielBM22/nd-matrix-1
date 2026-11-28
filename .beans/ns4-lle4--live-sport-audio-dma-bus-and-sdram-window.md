@@ -33,3 +33,25 @@ ARM0 host integration (`ns4-lle5`); GUI/plugin integration (`ns4-lle7`).
 - **Delay window:** `0x20xxxxxx` loader addresses are the data window `0x0800_0000..0x0804_0000` (`loader = 0x2000_0000 + 4 * (w - 0x0800_0000)`, VERIFIED on both FX zero blocks, 409 600 B = 5 lines of 0x5000 words); dense store `core/sdram.rs` with counters; reverb type 0 run unchanged (null -129.2354 dB vs `FwReverb`, 102 000 reads / 112 016 writes). [sharc-sdram-window](../docs/research/sharc-sdram-window.md).
 - **Audio bus:** `runner/audio_bus.rs` (FIFOs, routes with gains, host buffer, one tick per hop), `audio_bus_node.rs` (`CoreNode`, `OutTap`: ORG/PNO lane, FX block/pointer), `audio_bus_sy.rs` (`SyNode` for SY1SY2/SMP), `lle_system.rs` + binary `lle_sharc_bus`. FX Core1 behind the bus is byte identical to `sharc-fxlive` on a real image; ORG Core2 -> FX1 -> FX2 -> host ran 400 ticks idle (silent: no key/effect messages captured). Topology is ASSUMED caller data. [sharc-audio-bus](../docs/research/sharc-audio-bus.md), D247, spec s10.
 - **Not done:** `ns4-36hw` gaps (not hit by any run, left unticked); real PNO/SY/SMP image runs through the bus and real tone audio through installed FX chains (need ARM key/effect messages); frame exchange inside the threaded scheduler; real time (Gate 1 NO-GO).
+
+## Coverage follow-up: all five chips in the scheduler and the benchmark (2026-11-28)
+
+### Context
+The 300-pass benchmark (`lle_sharc_bench`, `pass_sched`) ran ORG Core2 under load but PNO Core1/Core2 and FX on idle-state images, and could not run SY1SY2 or SMP at all (no poll loop, `Not measured` table of `docs/research/sharc-lle-realtime.md`).
+
+### Higher Goal
+Gate 1b and the hybrid verdict need a per-core cost for every chip driven the way the real ARM drives it.
+
+### Acceptance Criteria
+- [x] PNO Core2 loaded pass from a real ARM0 run (`tools/lle_core_scripts.py`, boot 18,507 + load 912 messages, key held adds none): 6,378 steps per pass against 4,266 idle, deterministic (`crates/nord-lle/tests/isr_chips.rs`)
+- [x] FX Core1/Core2: already on main (`fx1`, `fx2`, `FxDrive`); scripts generated, 3,370 / 3,220 steps per pass with or without them
+- [x] ORG Core1: script generated (13,510 messages); its `org1` preset is PR #717 (not duplicated), measured with #717 merged into a scratch tree: 6,377 steps per pass loaded, x9.7; `lle_sharc_bench --core ORGc1=...,org1,SCRIPT` works from this branch once #717 merges
+- [x] SY1SY2 and SMP as interrupt-driven job types in `pass_sched` (`PassJob::isr`, `IsrDrive`, `IsrStats`); 9,460 and 2,636 steps per pass with the real ARM messages
+- [x] Deterministic synthetic tests (`pass_sched/isr_job_tests.rs`) and firmware-gated tests: two runs bit-identical, finite, non-silent where the chip has a voice (SY sine voice peak 0.4546, SMP synthetic piano page peak 0.1135), silent without one
+- [x] Specs and the research note updated (`docs/specs/lle-engine.md`, `docs/research/sharc-lle-realtime.md`)
+
+### Out of Scope
+The `org1` preset (PR #717), AOT or uop tiers on the loaded passes, SY and SMP voices started by the real ARM (the sample and piano library is read through storage `Arm0` does not model), `crates/nord-tools/src/bin/lle_gates*` (PR #706).
+
+### Summary of Changes
+`runner/pass_sched/isr.rs` (`IsrDrive`, `IsrStats`) and the `isr` field of `PassJob`; `lle_sharc_bench` accepts the `sy` and `smp` presets and prints an `isr` line per such core; `tools/lle_core_scripts.py` with `tools/tests/test_lle_core_scripts.py`; `crates/nord-lle/tests/isr_chips.rs`. Measured (interpreter, loaded host): PNO Core1 x14.6, PNO Core2 x9.4, ORG Core2 x9.5, FX x3.9 / x3.4, SY1SY2 x6.3, SMP x2.9, 50.0 budget periods for the seven cores, 59.7 with ORG Core1. No firmware, script or boot-log bytes are committed (D20, D128).
