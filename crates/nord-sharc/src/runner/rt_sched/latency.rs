@@ -235,10 +235,12 @@ mod tests {
         assert!(e.to_string().contains("no policy"));
     }
 
-    /// B3: a waiter that never becomes ready ends the measurement at the deadline.
+    /// B3: a waiter that never becomes ready ends the measurement at the deadline. The deadline is
+    /// zero, so the first clock check (after 256 spins) ends it; the sleep in `setup` is only
+    /// there to keep the waiter busy and is orders of magnitude longer than those spins.
     #[test]
     fn a_stuck_waiter_times_out() {
-        let e = measure_wakeup(10, 1_000, Duration::from_millis(50), || {
+        let e = measure_wakeup(10, 1_000, Duration::ZERO, || {
             std::thread::sleep(Duration::from_millis(400))
         })
         .unwrap_err();
