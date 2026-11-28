@@ -8,6 +8,7 @@ use nord_arm::machine::grouper::Message;
 use nord_arm::machine::idle::IdleStats;
 use nord_arm::machine::metrics::digest_messages;
 use nord_arm::machine::{Machine, Stop};
+use nord_lle::digest_parts::{mix, nearest_rank, FNV};
 use nord_lle::tick_budget::HARDWARE_TICK_INSNS;
 
 /// What one engine tick did, from the idle-skipping counters.
@@ -61,15 +62,6 @@ pub struct PhaseStats {
     pub msg_ticks: Option<[u64; 5]>,
 }
 
-/// Value at nearest rank `ceil(n * p / 1000)` of the sorted samples (`p_milli` in 1..=1000).
-pub fn nearest_rank(sorted: &[u64], p_milli: u64) -> u64 {
-    if sorted.is_empty() {
-        return 0;
-    }
-    let rank = (sorted.len() as u64 * p_milli).div_ceil(1000).max(1) as usize;
-    sorted[rank - 1]
-}
-
 /// Summarises the ticks of one phase.
 pub fn summarise(name: &str, recs: &[TickRec]) -> PhaseStats {
     let mut need: Vec<u64> = recs.iter().map(TickRec::need).collect();
@@ -109,7 +101,7 @@ pub fn summarise(name: &str, recs: &[TickRec]) -> PhaseStats {
 /// FNV-1a digest of every message together with the global tick it was drained at: two runs agree
 /// only when the same messages arrive in the same ticks (`digest_messages` ignores the tick).
 pub fn timed_digest(timed: &[(u64, Message)]) -> u64 {
-    let mut h: u64 = 0xCBF2_9CE4_8422_2325;
+    let mut h = FNV;
     for (t, m) in timed {
         for w in [
             *t,
@@ -119,7 +111,7 @@ pub fn timed_digest(timed: &[(u64, Message)]) -> u64 {
             m.word2 as u64,
             m.pc as u64,
         ] {
-            h = (h ^ w).wrapping_mul(0x100_0000_01B3);
+            mix(&mut h, w);
         }
     }
     h
@@ -194,6 +186,50 @@ pub fn run_budget(base: &Machine, budget: u64, scale: usize) -> Result<BudgetRun
     })
 }
 
+/// The per-tick section of the `arm-tick-census run` report: for every budget the phase table and
+/// the digests, then which budgets give the same messages, the same order and the same arrival
+/// ticks as the first one.
+pub fn budget_report(base: &Machine, budgets: &[u64], scale: usize) -> Result<String, String> {
+    use std::fmt::Write as _;
+    let mut out = String::new();
+    let _ = writeln!(out, "\n== instructions the firmware needs per tick ==");
+    let _ = writeln!(
+        out,
+        "need = executed + interrupt handlers per tick, skipped spin excluded; bound = ticks that used the whole budget; >ceil = ticks above 19,000"
+    );
+    let mut digests = Vec::new();
+    for &b in budgets {
+        let r = run_budget(base, b, scale)?;
+        let _ = writeln!(out, "\n-- budget {b} instructions per tick --\n{HEADER}");
+        for p in &r.phases {
+            let _ = writeln!(out, "{}", row(&summarise(p.name, &p.recs)));
+        }
+        let td = timed_digest(&r.timed);
+        let _ = writeln!(
+            out,
+            "messages {} digest {:016x} set digest {:016x} timed digest {td:016x} state {:016x}",
+            r.timed.len(),
+            r.digest,
+            r.set_digest,
+            r.state
+        );
+        digests.push((b, r.digest, r.set_digest, td));
+    }
+    let _ = writeln!(out, "\n== does the budget change the message stream? ==");
+    let first = digests.first().copied();
+    for (b, d, sd, td) in &digests {
+        let _ = writeln!(
+            out,
+            "budget {b:>7} against {}: same message set {}, same order {}, same arrival ticks {}",
+            first.map_or(0, |f| f.0),
+            first.is_some_and(|f| f.2 == *sd),
+            first.is_some_and(|f| f.1 == *d),
+            first.is_some_and(|f| f.3 == *td)
+        );
+    }
+    Ok(out)
+}
+
 /// One table row of a phase (the header is [`HEADER`]).
 pub fn row(p: &PhaseStats) -> String {
     let mt = p.msg_ticks.map_or("-".to_string(), |[a, b, c, d, e]| {
@@ -249,17 +285,6 @@ mod tests {
         assert_eq!(r.need(), 3_400);
         assert!(!r.bound());
         assert!(rec(200_000, 0, 400, 0).bound());
-    }
-
-    #[test]
-    fn nearest_rank_matches_hand_computed_ranks() {
-        let v: Vec<u64> = (1..=10).collect();
-        assert_eq!(nearest_rank(&v, 500), 5);
-        assert_eq!(nearest_rank(&v, 900), 9);
-        assert_eq!(nearest_rank(&v, 990), 10);
-        assert_eq!(nearest_rank(&v, 1000), 10);
-        assert_eq!(nearest_rank(&[], 500), 0);
-        assert_eq!(nearest_rank(&[7], 1), 7);
     }
 
     #[test]
@@ -341,6 +366,26 @@ mod tests {
             (b.state, b.digest, b.timed.len())
         );
         assert_ne!(a.state, run_budget(&m, 2_000, 1).unwrap().state);
+    }
+
+    #[test]
+    fn the_budget_report_has_a_table_per_budget_and_compares_with_the_first() {
+        let r = budget_report(&machine(true), &[1_000, 2_000], 1).unwrap();
+        assert!(r.contains("-- budget 1000 instructions per tick --"), "{r}");
+        assert!(r.contains("-- budget 2000 instructions per tick --"), "{r}");
+        assert_eq!(r.matches(HEADER).count(), 2);
+        assert!(
+            r.contains("budget    1000 against 1000: same message set true"),
+            "{r}"
+        );
+        // a spinning machine sends nothing, so the message streams are equal; the state is not
+        assert!(
+            r.contains("budget    2000 against 1000: same message set true"),
+            "{r}"
+        );
+        assert!(budget_report(&machine(false), &[], 1)
+            .unwrap()
+            .contains("== does the budget"));
     }
 
     #[test]

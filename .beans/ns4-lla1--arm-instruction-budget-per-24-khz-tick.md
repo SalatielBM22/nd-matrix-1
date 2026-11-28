@@ -31,7 +31,7 @@ No `ASSUMED` tag is left on a constant the LLE output depends on where firmware,
 Changing HLE engines. Queue sizing of the real-time producer (`consumer.rs:90`). Speed work on the ARM tiers.
 
 ## Summary of Changes
-- Firmware (OS v1.68): tick is 24 kHz (`PRD34 = 1,000`, VERIFIED); no image of the update programs PLL0; the firmware names 456 MHz and 228 MHz only. Ceiling 19,000 instructions per tick at CPI 1, 200,000 is 10.5 x that (`docs/research/arm-tick-budget.md`).
+- Firmware (OS v1.68): tick is 24 kHz (`PRD34 = 1,000`, VERIFIED); PLL0 not seen programmed by the update (0 stores in one boot); the firmware names 456 MHz and 228 MHz only. Ceiling 19,000 instructions per tick at CPI 1, 200,000 is 10.5 x that (`docs/research/arm-tick-budget.md`).
 - `crates/nord-lle/src/tick_budget.rs` (`TickBudget`, one tested derivation), `Arm0::set_tick_budget`, `lle_engine_run --tick-budget`; default unchanged (legacy), pinned by a test.
 - `arm-tick-census` (`scan`, `run`): clock integers and a store census of the clock, timer, SPI, UART and I2C windows (`machine/regtrace.rs`), and the instructions the firmware needs per tick at five budgets; counters only.
 - `LleEngine::digest_parts`, `delivery_digest`, `content_digest`, `delivery_passes`: which part of the digest a budget moves.

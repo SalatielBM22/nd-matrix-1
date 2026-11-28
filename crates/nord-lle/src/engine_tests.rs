@@ -404,19 +404,6 @@ fn real_nodes_are_deterministic_and_the_digest_sees_dsp_state() {
     let (a, ha) = run(1);
     let (b, hb) = run(1);
     let (c, hc) = run(2);
-    // the split digest sees the same difference in the node part and nowhere else
-    let parts = |extra: u32| {
-        let mut e = real_core_engine(script(extra));
-        e.render(100).unwrap();
-        e.digest_parts()
-    };
-    let (p1, p2) = (parts(1), parts(2));
-    assert_eq!(
-        (p1.host, p1.arm, p1.counters),
-        (p2.host, p2.arm, p2.counters)
-    );
-    assert_ne!(p1.nodes, p2.nodes, "only a core digest differs");
-    assert_eq!(p1.nodes, parts(1).nodes);
     assert_eq!((a, &ha), (b, &hb), "two runs of real nodes are identical");
     assert!(ha.left.contains(&0.25), "the tap carries the stored level");
     assert_eq!(

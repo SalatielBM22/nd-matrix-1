@@ -10,11 +10,23 @@
 use crate::arm::ArmHost;
 use crate::engine::{core_digest, LleEngine, LoggedMsg};
 
-const FNV: u64 = 0xCBF2_9CE4_8422_2325;
+/// FNV-1a 64 bit offset basis.
+pub const FNV: u64 = 0xCBF2_9CE4_8422_2325;
 const PRIME: u64 = 0x100_0000_01B3;
 
-fn mix(h: &mut u64, v: u64) {
+/// One FNV-1a step (`h = (h ^ v) * prime`), the mix every digest of the engine and its tools uses.
+pub fn mix(h: &mut u64, v: u64) {
     *h = (*h ^ v).wrapping_mul(PRIME);
+}
+
+/// Value at nearest rank `ceil(n * p / 1000)` of the sorted samples (`p_milli` in 1..=1000), 0 for
+/// no samples.
+pub fn nearest_rank(sorted: &[u64], p_milli: u64) -> u64 {
+    if sorted.is_empty() {
+        return 0;
+    }
+    let rank = (sorted.len() as u64 * p_milli).div_ceil(1000).max(1) as usize;
+    sorted[rank - 1]
 }
 
 /// The parts of [`LleEngine::digest`].
@@ -47,7 +59,7 @@ pub fn delivery_digest(log: &[LoggedMsg]) -> u64 {
 pub fn delivery_passes(log: &[LoggedMsg]) -> Option<[u64; 5]> {
     let mut p: Vec<u64> = log.iter().map(|m| m.pass).collect();
     p.sort_unstable();
-    let at = |per_mille: usize| p[((p.len() * per_mille).div_ceil(1000)).max(1) - 1];
+    let at = |per_mille| nearest_rank(&p, per_mille);
     (!p.is_empty()).then(|| [p[0], at(100), at(500), at(900), p[p.len() - 1]])
 }
 
@@ -132,6 +144,104 @@ mod tests {
         let log: Vec<LoggedMsg> = (1..=10).map(|p| m(0, p, 0, 0)).rev().collect();
         assert_eq!(delivery_passes(&log), Some([1, 1, 5, 9, 10]));
         assert_eq!(delivery_passes(&log[..1]), Some([10; 5]));
+    }
+
+    #[test]
+    fn nearest_rank_matches_hand_computed_ranks() {
+        let v: Vec<u64> = (1..=10).collect();
+        assert_eq!(nearest_rank(&v, 500), 5);
+        assert_eq!(nearest_rank(&v, 900), 9);
+        assert_eq!(nearest_rank(&v, 990), 10);
+        assert_eq!(nearest_rank(&v, 1000), 10);
+        assert_eq!(nearest_rank(&[], 500), 0);
+        assert_eq!(nearest_rank(&[7], 1), 7);
+    }
+
+    #[test]
+    fn mix_is_fnv_1a() {
+        // FNV-1a of the one byte 0x61 ("a") is 0xAF63DC4C8601EC8C
+        let mut h = FNV;
+        mix(&mut h, 0x61);
+        assert_eq!(h, 0xAF63_DC4C_8601_EC8C);
+    }
+
+    /// ARM0 spinning on `add r0,r0,#1; b .-4`: idle skipping never applies, so a tick executes
+    /// exactly its budget.
+    fn busy_arm() -> crate::arm::Arm0 {
+        let mut m = nord_arm::machine::Machine::new();
+        m.bus.mem.write32(0xC000_0000, 0xE280_0001);
+        m.bus.mem.write32(0xC000_0004, 0xEAFF_FFFD);
+        m.cpu.r[15] = 0xC000_0000;
+        crate::arm::Arm0::from_booted(m, 0)
+    }
+
+    #[test]
+    fn a_tick_executes_the_budget_and_two_budgets_move_only_the_arm_part() {
+        use crate::tick_budget::TickBudget;
+        let run = |b: TickBudget| {
+            let mut arm = busy_arm();
+            arm.set_tick_budget(b);
+            let mut e =
+                LleEngine::new(arm, vec![], vec![], crate::engine::Precision::Exact).unwrap();
+            e.run_ticks(10).unwrap();
+            (e.arm.insns(), e.digest_parts())
+        };
+        let (n1, a) = run(TickBudget::Insns(1_000));
+        let (n2, b) = run(TickBudget::Insns(2_500));
+        assert_eq!(
+            (n1, n2),
+            (10_000, 25_000),
+            "no handler: exactly budget x ticks"
+        );
+        assert_ne!(a.arm, b.arm, "the ARM ran more instructions");
+        assert_eq!(
+            (a.host, a.counters, &a.nodes),
+            (b.host, b.counters, &b.nodes)
+        );
+    }
+
+    /// A chip double with a core, so the node part of the parts has an entry.
+    struct CoreNode(nord_sharc::core::Core);
+
+    impl nord_sharc::runner::audio_bus::BusNode for CoreNode {
+        fn in_frames(&self) -> usize {
+            0
+        }
+        fn core_mut(&mut self) -> Option<&mut nord_sharc::core::Core> {
+            Some(&mut self.0)
+        }
+        fn run_pass(&mut self, _: &[[f32; 2]]) -> Result<Vec<[f32; 2]>, String> {
+            Ok(vec![])
+        }
+    }
+
+    #[test]
+    fn the_node_part_lists_cores_by_name_and_sees_a_data_word() {
+        use crate::engine::{ChipNode, Precision};
+        let build = |word: u32| {
+            let mut core = nord_sharc::core::Core::new(&vec![0u8; 0x24_0000]);
+            let _ = core.dm_write(0x9_3000, word);
+            let chip = ChipNode {
+                comm: 1,
+                core: 1,
+                name: "pno1".into(),
+                node: Box::new(CoreNode(core)),
+            };
+            let mut e = LleEngine::new(
+                crate::arm::FakeArm::default(),
+                vec![chip],
+                vec![],
+                Precision::Exact,
+            )
+            .unwrap();
+            e.digest_parts()
+        };
+        let (a, b, c) = (build(1), build(1), build(2));
+        assert_eq!(a.nodes.len(), 1);
+        assert_eq!(a.nodes[0].0, "pno1");
+        assert_eq!(a, b);
+        assert_ne!(a.nodes, c.nodes);
+        assert_eq!((a.host, a.arm, a.counters), (c.host, c.arm, c.counters));
     }
 
     #[test]

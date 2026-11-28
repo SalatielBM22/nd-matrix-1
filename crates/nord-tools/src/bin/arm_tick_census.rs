@@ -24,7 +24,7 @@ use nord_arm::machine::{Machine, Stop};
 use nord_core::firmware_setting::fnv1a64;
 use nord_tools::arm_bench::RESERVE_PAGES;
 use nord_tools::clock_census::{report, scan_report, watch_windows};
-use nord_tools::tick_census::{row, run_budget, summarise, timed_digest, HEADER};
+use nord_tools::tick_census::budget_report;
 use std::fmt::Write as _;
 
 /// ASSUMED: default budgets: the engine's legacy figure, the hardware ceiling (456 MHz at CPI 1)
@@ -191,41 +191,7 @@ fn run(
     );
     let _ = writeln!(out, "\n== clock and timer stores of the boot ==");
     out.push_str(&report(base.bus.trace.as_ref().ok_or("no trace")?));
-    let _ = writeln!(out, "\n== instructions the firmware needs per tick ==");
-    let _ = writeln!(
-        out,
-        "need = executed + interrupt handlers per tick, skipped spin excluded; bound = ticks that used the whole budget; >ceil = ticks above 19,000"
-    );
-    let mut digests = Vec::new();
-    for &b in budgets {
-        let r = run_budget(&base, b, scale)?;
-        let _ = writeln!(out, "\n-- budget {b} instructions per tick --\n{HEADER}");
-        for p in &r.phases {
-            let _ = writeln!(out, "{}", row(&summarise(p.name, &p.recs)));
-        }
-        let td = timed_digest(&r.timed);
-        let _ = writeln!(
-            out,
-            "messages {} digest {:016x} set digest {:016x} timed digest {td:016x} state {:016x}",
-            r.timed.len(),
-            r.digest,
-            r.set_digest,
-            r.state
-        );
-        digests.push((b, r.digest, r.set_digest, td));
-    }
-    let _ = writeln!(out, "\n== does the budget change the message stream? ==");
-    let first = digests.first().copied();
-    for (b, d, sd, td) in &digests {
-        let _ = writeln!(
-            out,
-            "budget {b:>7} against {}: same message set {}, same order {}, same arrival ticks {}",
-            first.map_or(0, |f| f.0),
-            first.is_some_and(|f| f.2 == *sd),
-            first.is_some_and(|f| f.1 == *d),
-            first.is_some_and(|f| f.3 == *td)
-        );
-    }
+    out.push_str(&budget_report(&base, budgets, scale)?);
     Ok(out)
 }
 

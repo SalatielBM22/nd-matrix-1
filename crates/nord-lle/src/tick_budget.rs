@@ -8,10 +8,10 @@
 //!
 //! | Quantity | Value | Tag |
 //! |---|---|---|
-//! | tick rate | 24,000 Hz = 24 MHz / `PRD34` 1,000 | VERIFIED (D130, `arm-tick-timers.md`; `arm-tick-census` shows the `PRD34` store) |
-//! | CPU clock | 456,000,000 Hz | the firmware's own constant, ASSUMED for the board (PLL0 is not programmed by any image of the update) |
-//! | cycles per tick | 19,000 | VERIFIED arithmetic |
-//! | ceiling | 19,000 instructions per tick (CPI 1) | upper bound of a single-issue core, ASSUMED clock |
+//! | tick rate | 24,000 Hz = 24 MHz / `PRD34` 1,000 | ASSUMED (the 24 MHz timer input); `PRD34 = 1,000` itself is VERIFIED (D130, `arm-tick-timers.md`; `arm-tick-census` shows the store) |
+//! | CPU clock | 456,000,000 Hz | ASSUMED: the firmware's own constant, not seen programmed (no PLL0 store in one boot of bank 0) |
+//! | cycles per tick | 19,000 | ASSUMED (follows from the two rows above; the division is exact) |
+//! | ceiling | 19,000 instructions per tick (CPI 1) | ASSUMED: an upper bound only if the clock is 456 MHz |
 //! | legacy | 200,000 | ASSUMED, the "1 ms" harness figure of `tools/arm_steady.py` |
 
 use std::fmt;
@@ -19,21 +19,24 @@ use std::str::FromStr;
 
 /// ARM timer tick rate in Hz.
 ///
-/// VERIFIED: `PRD34 = 1000` on a 24 MHz input (`docs/research/arm-tick-timers.md` s2, D130); the
-/// store is listed by `arm-tick-census run` (Timer0 `0x01C2001C`, value `0x3E8`).
+/// ASSUMED: the 24 MHz timer input. `PRD34 = 1000` itself is VERIFIED (`docs/research/arm-tick-timers.md`
+/// s2, D130); the store is listed by `arm-tick-census run` (Timer0 `0x01C2001C`, value `0x3E8`).
 pub const TIMER_HZ: u64 = 24_000;
 
 /// ARM core clock in Hz as the firmware states it.
 ///
 /// ASSUMED: the integer `456,000,000` sits in the data of both banks of OS v1.68 (found by
 /// `arm-tick-census scan`) and `228,000,000`, exactly half, is the module clock the SPI divider
-/// routine divides by. No image of the update programs PLL0 (`arm-tick-census run`: no store to
-/// `0x01C11000..0x01C12000`), so the board value is whatever the boot loader set. What would
-/// confirm it: the boot loader's PLL0 writes, the SPI1 clock on a scope, or the UART2 baud divisor
-/// the firmware stores (`arm-tick-census run` lists it).
+/// routine divides by. One boot of bank 0 stores nothing to PLL0 (`arm-tick-census run`: no store to
+/// `0x01C11000..0x01C12000`) and the literal-pool scan of both banks finds only a reset-reason read
+/// and the software reset (a computed base would escape that scan), so the board value is most
+/// likely whatever the boot loader set. What would confirm it: the boot loader's PLL0 writes, or
+/// the SPI clock on a scope.
 pub const CPU_HZ: u64 = 456_000_000;
 
 /// Core cycles of one timer tick: `CPU_HZ / TIMER_HZ` = 19,000.
+///
+/// ASSUMED: it inherits [`CPU_HZ`] and [`TIMER_HZ`]; the division is exact.
 pub const CYCLES_PER_TICK: u64 = CPU_HZ / TIMER_HZ;
 
 /// Instructions per tick of the legacy engine and harness budget.
@@ -44,7 +47,7 @@ pub const LEGACY_TICK_INSNS: u64 = 200_000;
 
 /// Instructions per tick at CPI 1: the most a single-issue ARM926EJ-S can retire in one tick.
 ///
-/// ASSUMED (the clock, see [`CPU_HZ`]); VERIFIED arithmetic. A real part retires fewer (cache
+/// ASSUMED: a ceiling only if the clock is [`CPU_HZ`] (the division is exact). A real part retires fewer (cache
 /// misses, load-use stalls, branch penalties, slow device accesses), see [`tick_insns`].
 pub const HARDWARE_TICK_INSNS: u64 = CYCLES_PER_TICK;
 

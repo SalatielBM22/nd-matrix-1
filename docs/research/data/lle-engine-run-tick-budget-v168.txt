@@ -1,4 +1,4 @@
-# lle_engine_run, OS v1.68 images (arm formatted EEPROM, FX, PNO, ORG, SY, SMP), 4000 ticks, note-on 1500:60:100, note-off 3000:60, one run per budget
+# lle_engine_run --delivery, OS v1.68 images (arm formatted EEPROM, FX, PNO, ORG, SY, SMP), 4000 ticks, note-on 1500:60:100, note-off 3000:60, one run per budget
 # counters and digests only; the wall times of the tool output are left out on purpose
 
 == --tick-budget legacy

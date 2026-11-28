@@ -15,9 +15,13 @@ nord-lle = { path = "../nord-lle" }
 serde_json = "1.0"
 
 [features]
-# Forwards the ARM0 native tier (docs/research/arm0-jit-design.md); default off.
-sb-native = ["nord-arm/sb-native"]
+# Forwards the ARM0 native tier (docs/research/arm0-jit-design.md) to the arm benches and to the
+# unified engine (`lle_engine_run --arm-tier sb-native`); default off.
+sb-native = ["nord-arm/sb-native", "nord-lle/sb-native"]
 sb-prof = ["nord-arm/sb-prof"]
+# Forwards the SHARC uop native tier (docs/specs/sharc-uop.md) to the unified engine
+# (`lle_engine_run --sharc-tier uop-native`); default off.
+uop-native = ["nord-sharc/uop-native", "nord-lle/uop-native"]
 
 [[bin]]
 name = "arm-layout"
@@ -58,7 +62,3 @@ path = "src/bin/uop_report.rs"
 [[bin]]
 name = "arm-sb-prof"
 path = "src/bin/arm_sb_prof.rs"
-
-[[bin]]
-name = "lle-gates"
-path = "src/bin/lle_gates.rs"
