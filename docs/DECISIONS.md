@@ -6,7 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
-| [D263](#d263-the-arm0-harness-finds-its-firmware-addresses-by-masked-window-anchors-the-version-tables-are-a-cross-check) | 2026-11-28 | The ARM0 harness finds its firmware addresses by masked-window anchors; the version tables are a cross-check | accepted |
+| [D267](#d267-the-arm0-harness-finds-its-firmware-addresses-by-masked-window-anchors-the-version-tables-are-a-cross-check) | 2026-11-28 | The ARM0 harness finds its firmware addresses by masked-window anchors; the version tables are a cross-check | accepted |
 | [D262](#d262-notes-struck-with-the-damper-pedal-down-take-the-firmware-voice-list-by-default-issue-679) | 2026-11-28 | Notes struck with the damper pedal down take the firmware voice list by default (issue #679) | accepted |
 | [D253](#d253-the-unified-lle-engine-is-a-virtual-clock-single-thread-offline-orchestrator-in-cratesnord-lle-the-arm-timer-tick-owns-time) | 2026-11-27 | The unified LLE engine is a virtual-clock, single-thread, offline orchestrator in `crates/nord-lle`; the ARM timer tick owns time |
 | [D261](#d261-no-crash-telemetry-is-added-for-issue-629-if-any-is-added-later-it-is-a-local-redacted-never-sent-panic-report) | 2026-11-28 | No crash telemetry is added for issue #629; if any is added later it is a local, redacted, never-sent panic report | proposed |
@@ -2842,7 +2842,7 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Decision:** (1) Where the data has a recognisable layout, find it by scanning and keep the v1.66 address as the first guess: WAVE registry, UI font table, bar font (and the existing DSP image chain). (2) Where the ARM code needs fixed addresses, keep them in one table per OS version (`nord-arm` `Layout::V166` / `V168`, picked from the `bank0_CODE` length; Bass `A` line offset shifts `OS_V168`), values derived with `tools/fw_addr_map.py`, never vendor bytes; an unknown image keeps the v1.66 layout and the Bass guard still rejects it. (3) `ns4 inspect` prints the OS version (container byte `+0x21`).
 - **Why:** a layout scan makes the next update free; a table is the smallest safe change for the ARM harness, whose addresses cannot be scanned for without understanding the code. The fingerprint guard (`IMAGE_FNV`) already proves the Bass image is the verified one, so the table cannot silently feed a wrong program.
 - **Alternatives:** scan everything at run time (no table) was rejected for the ARM harness for now: needs anchors per function, left as a follow-up; porting the 100 Unicorn scripts (`tools/arm_*.py`) was rejected as out of scope: the Rust runtime is the supported path.
-- **Unknown images (superseded by [D263](#d263-the-arm0-harness-finds-its-firmware-addresses-by-masked-window-anchors-the-version-tables-are-a-cross-check)):** `Layout::detect` knew only the two lengths. For any other image `Machine::load_firmware` keeps the v1.66 addresses, sets `Machine::layout_known = false` and prints a warning to stderr when the image is 1 MiB or more; the boot then most likely fails. A new OS needs a `Layout` made with `tools/fw_addr_map.py` (bean `ns4-c6kq` automates it).
+- **Unknown images (superseded by [D267](#d267-the-arm0-harness-finds-its-firmware-addresses-by-masked-window-anchors-the-version-tables-are-a-cross-check)):** `Layout::detect` knew only the two lengths. For any other image `Machine::load_firmware` keeps the v1.66 addresses, sets `Machine::layout_known = false` and prints a warning to stderr when the image is 1 MiB or more; the boot then most likely fails. A new OS needs a `Layout` made with `tools/fw_addr_map.py` (bean `ns4-c6kq` automates it).
 - **Impact:** `crates/nord-arm/src/machine/layout.rs` (new), `crates/nord-core/src/{synth/fw_wave_tables,oled_font/locate,dsp_image/dm_text,organ/b3_bass_fw/image,firmware/mod}.rs`, `tools/fw_addr_map.py`, `tools/synth_wave_registry.py`; `ns4 firmware info` now accepts v1.44 to v1.68. Beans `ns4-zgka` (done), `ns4-c6kq` (open follow-up).
 
 ### D261. No crash telemetry is added for issue #629; if any is added later it is a local, redacted, never-sent panic report
@@ -2854,7 +2854,7 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Alternatives:** (a) panic hook now (cheap, but no reported case and it would not have helped #629); (b) vectored exception handler writing module and offset (the only thing that would have named the address, rejected above); (c) automatic upload (rejected: nothing leaves the machine without an explicit opt-in, and no service exists).
 - **Impact:** None in code. Revisit when a user reports a panic, or when a crash is reproduced that a local file would have explained.
 
-### D263. The ARM0 harness finds its firmware addresses by masked-window anchors; the version tables are a cross-check
+### D267. The ARM0 harness finds its firmware addresses by masked-window anchors; the version tables are a cross-check
 
 - **Status:** accepted 2026-11-28
 - **Decided by:** task brief of the repo owner (bean `ns4-c6kq`: derive the `Layout` automatically so the next OS needs no hand table, keep `V166` / `V168` as the cross-check)

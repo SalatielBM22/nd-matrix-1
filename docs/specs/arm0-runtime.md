@@ -28,7 +28,7 @@ Native Rust ARM926EJ-S (ARMv5TE) interpreter that boots the user's OS v1.66 or v
 
 ## OS versions
 
-Firmware addresses (flow control, comm table, `operator new`, stubbed functions, init array, application thunk, main loop, AINTC table, SPI read routines, panel detect and wait ranges, board attach: 27 in all) are **found in the image at load time** by `machine/layout/` ([D263](../DECISIONS.md), [arm-layout-discovery](../research/arm-layout-discovery.md)):
+Firmware addresses (flow control, comm table, `operator new`, stubbed functions, init array, application thunk, main loop, AINTC table, SPI read routines, panel detect and wait ranges, board attach: 27 in all) are **found in the image at load time** by `machine/layout/` ([D267](../DECISIONS.md), [arm-layout-discovery](../research/arm-layout-discovery.md)):
 
 | File | Role |
 |---|---|

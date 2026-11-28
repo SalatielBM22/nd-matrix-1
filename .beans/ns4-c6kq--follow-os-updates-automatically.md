@@ -15,7 +15,7 @@ OS v1.68 (2026-11-26) was a recompile of v1.66 ([os-1-68-vs-1-66](docs/research/
 A new Nord OS update works with no code change: the app and tools read the user's own update file and find every address they need.
 
 ## Acceptance Criteria
-- [x] `Layout` addresses of `nord-arm` found at run time (masked-window anchors, `tools/fw_addr_map.py` masks ported to Rust), `V166` / `V168` kept as tests of the finder (D263)
+- [x] `Layout` addresses of `nord-arm` found at run time (masked-window anchors, `tools/fw_addr_map.py` masks ported to Rust), `V166` / `V168` kept as tests of the finder (D267)
 - [ ] Bass `A` line offsets found by content (the delta names the words, the finder locates them) instead of `dm_text::OS_V168`
 - [ ] A check that runs the finder against every update in `.reference/` (v1.44 to the newest) and reports boot / WAVE / font / Bass status per version
 - [ ] Release-time note: a new update triggers `tools/fw_addr_map.py` and the check above
