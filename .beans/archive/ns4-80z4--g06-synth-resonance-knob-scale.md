@@ -22,7 +22,7 @@ Make the fast synth engine sound like the firmware on the factory programs that 
 ## Acceptance Criteria
 - [x] Spec or firmware fact found and recorded in `docs/research/` with Checked, Sources, Question, Implications, Follow-ups: Whether the stored value is the knob (then drop 0.95) or something else; can be settled from the ARM word of a recalled program (`tools/arm_*`).
 - [x] LLE trace taken (or recorded as not needed): None needed.
-- [ ] Hardware recording compared (or recorded as not available): Peak height at knob 100 and 127 on one LP24 patch (optional confirmation).
+- [x] Hardware recording compared (or recorded as not available): not available; recorded in OQ46: Peak height at knob 100 and 127 on one LP24 patch (optional confirmation).
 - [x] Engine change with a unit test that fails without it and provenance tags (VERIFIED / EMPIRICAL / ASSUMED) on every new constant: Remove or justify the 0.95 factor; add a test through the decode path; revisit the morph inverse (`synth_morph.rs:218`).
 - [x] `docs/specs/synth-engine.md` and the audit table updated in the same commit; `python tools/check_tests.py` and the checks of `AGENTS.md` pass
 

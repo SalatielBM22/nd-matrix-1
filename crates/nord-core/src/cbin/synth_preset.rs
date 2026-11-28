@@ -452,10 +452,12 @@ fn unpack_synth_layer_pair(
         filter_on,
         filter_cutoff_hz: FILTER_CUTOFF_HZ_TABLE[(flt_freq_raw as usize).min(127)],
         filter_cutoff_morph,
-        // VERIFIED: the stored knob `0..=127` is the firmware resonance word, table position
-        // `128 knob / 127` (`synth::fw_filter_law`, oracle, 128 of 128 knobs, test
-        // `a_recalled_resonance_knob_reaches_the_firmware_table_position`). The earlier
-        // `0.95` cap (ASSUMED) is gone (audit G06).
+        // VERIFIED: the firmware position law `128 knob / 127` for a knob injected into an idle
+        // harness (`synth::fw_filter_law`, `docs/research/synth-knob-laws.md`, 128 of 128 knobs).
+        // ASSUMED: the stored 7-bit program field equals that knob; no ARM recall of a program was
+        // traced to the position (the ARM word of a recalled program would confirm it). The
+        // earlier `0.95` cap (ASSUMED) is gone (audit G06); test
+        // `a_recalled_resonance_knob_reaches_the_firmware_table_position` pins the decode.
         filter_resonance: flt_res_raw as f32 / 127.0,
         filter_resonance_morph,
         filter_drive,

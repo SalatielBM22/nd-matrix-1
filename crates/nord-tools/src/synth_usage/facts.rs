@@ -320,6 +320,20 @@ mod tests {
     }
 
     #[test]
+    fn resonance_buckets_use_the_unscaled_knob() {
+        // G06: the decode no longer carries the 0.95 cap, so the bucket reads the field as is
+        // (0.74 used to be divided by 0.95 and land in the top bucket).
+        let layer = |r: f32| SynthLayerDecoded {
+            filter_resonance: r,
+            ..SynthLayerDecoded::default()
+        };
+        let f = layer_facts(&layer(0.74), &FxDecoded::default());
+        assert_eq!(value(&f, "filter.resonance"), Some("0.5..0.75"));
+        let f = layer_facts(&layer(1.0), &FxDecoded::default());
+        assert_eq!(value(&f, "filter.resonance"), Some(">=0.75"));
+    }
+
+    #[test]
     fn fm_and_wave_layers_carry_their_own_identity_keys() {
         let fm = SynthLayerDecoded {
             osc_mode: SynthOscMode::Fm,

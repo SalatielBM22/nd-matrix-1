@@ -159,9 +159,11 @@ impl SynthSampleSound {
     /// covering the key whatever the velocity (a velocity gap in the map); else the nearest root,
     /// preferring zones whose velocity range matches.
     ///
-    /// VERIFIED (data): every factory multisample carries 2 or more partial velocity ranges per
-    /// key (`docs/research/synth-fast-engine-audit.md` s3, `sample.velocity_partial_range` 215/215
-    /// layers), read from the `.nsmp4` map records (`cbin/sample.rs`, `SampleZone::matches`).
+    /// VERIFIED (data): every factory multisample has at least 2 distinct velocity ranges
+    /// (`docs/research/synth-fast-engine-audit.md` s3, `sample.velocity_layers` 2 or more and
+    /// `sample.velocity_partial_range` on 215 of 215 layers), read from the `.nsmp4` map records
+    /// (`cbin/sample.rs`, `SampleZone::matches`). Known approximation: `SmpDynamic` (Natural /
+    /// No Dyn / Fast Atk, 18 layers non-zero) is not decoded and does not alter the choice.
     /// ASSUMED: the firmware picks by these ranges with a hard edge on the raw key velocity (no
     /// cross-fade, before the velocity curve); the ARM selection rule was not traced (audit G01,
     /// [synth-sample-kernel-rule](../../docs/research/synth-sample-kernel-rule.md)).

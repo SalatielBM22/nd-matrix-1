@@ -447,7 +447,7 @@ def _decode_synth_layer(
         "filter_type": flt_type,
         "filter_cutoff_hz": cutoff_hz,
         "filter_cutoff_morph": flt_freq_m,
-        "filter_resonance": round((flt_res / 127.0) * 0.95, 3),
+        "filter_resonance": round(flt_res / 127.0, 3),
         "filter_env_adr_idx": fenv_adr,
         "raw_fields": raw_fields,
         "arp_enabled": arp_run,

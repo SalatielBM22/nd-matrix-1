@@ -217,10 +217,10 @@ fn field(synth: &SynthLayer, k: usize) -> f32 {
 fn write_field(synth: &mut SynthLayer, k: usize, norm: f32, pulse_base: f32) {
     match k {
         0 => crate::synth_params::set_osc_ctrl(synth, norm, pulse_base),
-        // VERIFIED: the engine resonance is the knob `0..=1` (`knob / 127`) of the decode in
-        // `cbin/synth_preset.rs`, whose firmware table position is `128 knob / 127`
-        // (`synth::fw_filter_law`, 128 of 128 knobs). ASSUMED: a morphed resonance adds in knob
-        // units like the base; its DSP word was not captured.
+        // VERIFIED: position law `128 knob / 127` (`synth::fw_filter_law`, idle-harness knob).
+        // ASSUMED: the stored 7-bit field equals that knob (the decode of
+        // `cbin/synth_preset.rs`) and a morphed resonance adds in knob units like the base; no
+        // recalled program or morphed DSP word was captured.
         1 => synth.resonance = norm,
         2 => synth.lfo_rate_hz = lfo_norm_to_hz(norm),
         3 => synth.lfo_amount = norm,

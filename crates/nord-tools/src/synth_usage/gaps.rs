@@ -87,7 +87,7 @@ fn va_path(l: &Layer) -> bool {
 /// Every gap, in id order. Predicates read the fact keys of `facts.rs`, `facts_layer.rs`,
 /// `combos.rs`, `raw_bits.rs` and `sample_facts.rs`.
 pub const GAPS: &[Gap] = &[
-    Gap { id: "G01", title: "SAMPLES velocity layers ignored (first zone covering the key always plays)", audibility: 5,
+    Gap { id: "G01", title: "SAMPLES velocity layers ignored (first zone covering the key always plays; fixed in the engine, population only)", audibility: 5,
         test: |l| l.is("sample.velocity_partial_range", "yes") },
     Gap { id: "G02", title: "Unison knob ignored on firmware-stage ANALOG waves", audibility: 4,
         test: |l| l.is("osc.mode", "Analog") && unison_on(l) && !va_path(l) },
@@ -97,7 +97,7 @@ pub const GAPS: &[Gap] = &[
         test: |l| unison_on(l) && l.any("osc.mode", &["Sample", "Fm"]) },
     Gap { id: "G05", title: "Filter type LP+HP (raw 3) plays as LP12", audibility: 5,
         test: |l| l.is("filter.on", "on") && l.is("filter.type_raw", "3") },
-    Gap { id: "G06", title: "Resonance knob scaled by 0.95: peak Q several times too low at high settings", audibility: 3,
+    Gap { id: "G06", title: "Resonance knob scaled by 0.95: peak Q several times too low at high settings (fixed in the engine, population only)", audibility: 3,
         test: |l| l.is("filter.on", "on") && l.any("filter.resonance", &["0.5..0.75", ">=0.75"]) },
     Gap { id: "G07", title: "Cutoff unit, per-wave row and per-type factors are fitted, not firmware", audibility: 3,
         test: |l| l.is("filter.on", "on") },
@@ -122,7 +122,7 @@ pub const GAPS: &[Gap] = &[
         test: |l| l.is("osc.mode", "Fm") },
     Gap { id: "G17", title: "ANALOG waves with a stand-in oscillator (sine, triangle, pulses, sub, sync 0, shape saw)", audibility: 3,
         test: |l| l.any("osc.analog.wave", &PLACEHOLDER_WAVES) },
-    Gap { id: "G18", title: "Vibrato WHL and A.T. are not wired to the controllers", audibility: 4,
+    Gap { id: "G18", title: "Vibrato WHL and A.T. are not wired to the controllers (fixed in the engine, population only)", audibility: 4,
         test: |l| l.any("vibrato.mode", &["WHL", "A.T."]) },
     Gap { id: "G19", title: "Synth SUSTPED program bit ignored: CC64 never holds synth notes", audibility: 3,
         test: |l| l.is("layer.sustped", "on") },
