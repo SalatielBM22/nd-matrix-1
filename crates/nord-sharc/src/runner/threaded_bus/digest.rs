@@ -26,7 +26,7 @@ impl Fnv {
         self.u64(l.rms().to_bits());
         self.u64(l.samples);
         self.u64(l.non_finite);
-        self.u64(l.first_nonzero_tick.map_or(u64::MAX, |t| t));
+        self.u64(l.first_nonzero_tick.unwrap_or(u64::MAX));
     }
 }
 
