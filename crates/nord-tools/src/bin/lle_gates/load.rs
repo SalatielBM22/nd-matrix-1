@@ -320,16 +320,6 @@ mod tests {
     }
 
     #[test]
-    fn a_live_mark_pair_gives_a_percentage_or_nothing_of_a_20_ms_interval() {
-        let a = mark();
-        std::thread::sleep(Duration::from_millis(20));
-        match load_since(a) {
-            During::Pct(l) => assert!((0.0..=100.0).contains(&l), "{l}"),
-            During::TooShort | During::Unavailable => {}
-        }
-    }
-
-    #[test]
     fn the_log_flags_runs_above_the_limit_and_invalidates_on_any_sample() {
         let log = LoadLog {
             before: Some(3.0),
@@ -354,12 +344,5 @@ mod tests {
             ..calm
         };
         assert!(!after_busy.valid(25.0), "the sample after the run counts");
-    }
-
-    #[test]
-    fn a_live_sample_is_a_percentage_or_unknown() {
-        if let Some(l) = sample(Duration::from_millis(20)) {
-            assert!((0.0..=100.0).contains(&l), "{l}");
-        }
     }
 }

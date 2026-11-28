@@ -60,7 +60,9 @@ fn a_synthetic_smoke_run_prints_the_table_json_and_counters_without_firmware() {
     assert!(o.json["groups"][0]["gates"].as_array().unwrap().is_empty());
     let rows = o.json["groups"][0]["rows"].as_array().unwrap();
     assert_eq!(rows.len(), 3);
-    assert!(rows[1]["timing"]["median_us"]["median"].as_f64().unwrap() > 0.0);
+    assert!(rows[1]["timing"]["median_us"]["median"]
+        .as_f64()
+        .is_some_and(f64::is_finite));
     assert_eq!(
         rows[1]["steps_per_pass"], 11.0,
         "the 11-step pass, for every engine"

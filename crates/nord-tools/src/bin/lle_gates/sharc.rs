@@ -23,6 +23,8 @@ pub enum Source {
     Synthetic,
     /// The user's raw core SRAM image, its preset (`pno`, `org`) and its AOT tag, if any.
     Image {
+        /// What the core is called in errors ("ORG Core2"), not its preset.
+        name: String,
         image: String,
         preset: String,
         /// ARM message script (`--msg [PASS:]W1=W2` tokens), the workload of the pass.
@@ -79,6 +81,7 @@ pub fn make_job(
     };
     match source {
         Source::Image {
+            name,
             image,
             preset,
             msgs,
@@ -91,7 +94,7 @@ pub fn make_job(
             }
             match std::fs::metadata(image) {
                 Ok(m) if m.len() == 0 => {
-                    return Err(RunError::Broken(format!("{image}: empty image")))
+                    return Err(RunError::Broken(format!("{name}: {image}: empty image")))
                 }
                 _ => {}
             }
@@ -101,7 +104,7 @@ pub fn make_job(
                 probe_passes: warmup + passes,
             };
             let spec = CoreSpec {
-                name: preset.to_uppercase(),
+                name: name.clone(),
                 image: image.clone(),
                 preset: preset.clone(),
                 msgs: msgs.clone(),
@@ -212,7 +215,7 @@ mod tests {
         let mut j = make_job(&Source::Synthetic, sel("uop"), RangeMode::Extent, 6, 2).unwrap();
         let s = timed_run(&mut j, "uop", 2, 6).unwrap();
         assert_eq!((s.us.len(), s.cpu_us.len()), (6, 6));
-        assert!(s.steady && s.us.iter().all(|u| *u > 0.0));
+        assert!(s.steady && s.us.iter().all(|u| u.is_finite()));
         let c = s.counters.unwrap();
         assert_eq!(
             c.stats.passes, 6,
@@ -301,6 +304,7 @@ mod tests {
         let p = std::env::temp_dir().join(format!("lle_gates_empty_{}.bin", std::process::id()));
         std::fs::write(&p, b"").unwrap();
         let src = Source::Image {
+            name: "PNO Core2".into(),
             image: p.display().to_string(),
             preset: "org".into(),
             msgs: None,

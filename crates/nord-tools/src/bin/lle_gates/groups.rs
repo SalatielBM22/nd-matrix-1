@@ -111,6 +111,7 @@ fn core(
         return;
     }
     let source = Source::Image {
+        name: name.into(),
         image: image.display().to_string(),
         preset: preset.into(),
         msgs: msgs.as_ref().map(|m| m.display().to_string()),

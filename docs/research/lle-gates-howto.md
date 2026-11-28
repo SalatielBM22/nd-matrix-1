@@ -34,7 +34,7 @@ Nothing is committed (D128); everything is the user's own, under git-ignored `ta
 
 `--fw` covers the ARM files only; the SHARC images come from the SRAM directories. A missing file skips that part with a message listing where it looked and exits 0; an unreadable or empty file, or an ARM image that does not boot, is a failure (exit 3).
 
-**Workload.** The ORG G3 threshold (115 us = 161 us / 1.4) is for the pass measured with the load messages `target/lle/org2.msgtokens` (912 messages, 6,280 steps per pass). Without `--org-msgs` the pass is an idle-state one and G3 and G3-RT can PASS where the design's workload would not. Every row prints its steps per pass: compare it with 6,280 before believing a G3 verdict.
+**Workload.** The ORG G3 threshold (115 us = 161 us / 1.4) is for the pass measured with the load messages `target/lle/org2.msgtokens` (912 messages). Without `--org-msgs` the pass is an idle-state one and G3 and G3-RT can PASS where the design's workload would not. Every row prints its steps per pass, the mean over the measured passes: the design brief gives 6,280 steps per ORG Core2 pass, which `sharc-compiler-design.md` tags ASSUMED (it records 5,953 for an 8-voice pass), and a review of #706 reports that figure as the one of pass 0, the pass that takes the load messages. The measured passes start after `--warmup` passes, so check the steps per pass on a measured pass of YOUR run (compare `--warmup 0 --passes 1` with the default) and do not assume 6,280 before believing a G3 verdict.
 
 **AOT row.** It needs the whole-pass module compiled into the binary: generate the modules as in the "Reproduce" section of [sharc-lle-realtime.md](sharc-lle-realtime.md), then build with `NORD_SHARC_AOT_HOT="ORG2=...;PNO2=..."` and pass `--aot-tag-org ORG2 --aot-tag-pno PNO2`. Without a tag the row says `n/a: needs an AOT tag` and the G3 speedup gate is `n/a`.
 
@@ -63,7 +63,7 @@ Per engine the report gives mean, median, p99 and max per pass, each as median [
 
 ## Exit codes
 
-0 report printed or a clean skip; 1 a gate FAILed (`--strict`: any gate that is not PASS, including indicative and n/a ones, and `uop_gates.py` not run); 2 usage; 3 a part failed, a group is `EXACTNESS FAILED`, nothing was measured, or `uop_gates.py` ended with a status other than 0 or 1; 4 timings refused for host load. If several apply, 3 wins over 4 over 1.
+0 report printed or a clean skip; 1 a gate FAILed (**with the default budgets, exit 1 is expected**: the design expects tier 2 to be marginal at 200,000 instructions per tick and to fail at 300,000 and 456,000, so those groups' heavy-tick and G2 gates are expected FAILs; read the groups, not the exit code, until you restrict `--budgets`) (`--strict`: any gate that is not PASS, including indicative and n/a ones, and `uop_gates.py` not run); 2 usage; 3 a part failed, a group is `EXACTNESS FAILED`, nothing was measured, or `uop_gates.py` ended with a status other than 0 or 1; 4 timings refused for host load. If several apply, 3 wins over 4 over 1.
 
 ## Implications
 

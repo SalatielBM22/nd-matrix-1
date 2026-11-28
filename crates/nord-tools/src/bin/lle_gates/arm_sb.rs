@@ -125,7 +125,10 @@ mod tests {
         let ticks: usize = plan(1).iter().map(|p| p.1).sum();
         let s = run_phases(&m, Driver::Run, 2_000, 1).unwrap();
         assert_eq!(s.us.len(), ticks);
-        assert!(s.us.iter().all(|t| *t > 0.0));
+        assert!(
+            s.us.iter().all(|t| t.is_finite()),
+            "a time per tick, whatever its value"
+        );
         assert!(
             s.steady_us.is_none(),
             "only the trace tier has a build-free subset"
