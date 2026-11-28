@@ -11,12 +11,10 @@ from __future__ import annotations
 import json
 import math
 import struct
-from fractions import Fraction
 from pathlib import Path
 from typing import Any, Sequence
 
 import numpy as np
-from scipy.signal import resample_poly
 
 #: ARM timer tick of the LLE engine in Hz (`docs/specs/lle-engine.md`, "Who owns time"; D130).
 LLE_TICK_HZ = 24_000
@@ -94,12 +92,34 @@ def lle_ticks(seg: dict[str, Any], tail_s: float = 0.0) -> int:
     return math.ceil((seg["duration_s"] + tail_s) * LLE_TICK_HZ)
 
 
-def resample_to(x: np.ndarray, rate_in: float, rate_out: int) -> np.ndarray:
-    """Polyphase resample along axis 0 (Kaiser FIR of ``resample_poly``), exact rational ratio."""
+def resample_to(x: np.ndarray, rate_in: float, rate_out: int, half_taps: int = 16) -> np.ndarray:
+    """Windowed-sinc resample along axis 0 (Kaiser beta 8, ``2 * half_taps`` taps per output).
+
+    Output sample ``n`` sits at input time ``n * rate_in / rate_out``. When ``rate_out`` is lower
+    the sinc cutoff drops to ``rate_out / rate_in`` of Nyquist (anti-alias, taps widen to match).
+    numpy only (CI installs no scipy). ASSUMED: 32 taps and beta 8 are plenty for a scoring
+    tool; the stop band is checked by the unit tests, not against a reference resampler.
+    """
     if float(rate_in) == float(rate_out):
         return x
-    ratio = Fraction(rate_out) / Fraction(rate_in).limit_denominator(1 << 20)
-    return resample_poly(x, ratio.numerator, ratio.denominator, axis=0)
+    step = rate_in / rate_out
+    fc = min(1.0, rate_out / rate_in)
+    width = int(np.ceil(half_taps / fc))
+    n_out = int((len(x) - 1) / step) + 1
+    taps = np.arange(-width + 1, width + 1)
+    flat = x.reshape(len(x), -1)
+    out = np.zeros((n_out, flat.shape[1]))
+    for lo in range(0, n_out, 8192):
+        u = np.arange(lo, min(lo + 8192, n_out)) * step
+        i0 = np.floor(u).astype(np.int64)
+        d = (i0[:, None] + taps[None, :]) - u[:, None]  # input position minus output position
+        win = np.i0(8.0 * np.sqrt(np.clip(1.0 - (d / width) ** 2, 0.0, 1.0))) / np.i0(8.0)
+        w = fc * np.sinc(fc * d) * win
+        idx = np.clip(i0[:, None] + taps[None, :], 0, len(x) - 1)
+        valid = (i0[:, None] + taps[None, :] >= 0) & (i0[:, None] + taps[None, :] < len(x))
+        w = np.where(valid, w, 0.0)
+        out[lo : lo + len(u)] = np.einsum("nk,nkc->nc", w, flat[idx])
+    return out.reshape((n_out,) + x.shape[1:])
 
 
 def cut_window(x: np.ndarray, rate: int, window_s: Sequence[float]) -> np.ndarray:
