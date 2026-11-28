@@ -85,17 +85,21 @@ pub fn exec_mem<B: SbBus>(r: &mut [u32; 16], bus: &mut B, u: &Uop) {
         k::STRD => half::<B, { k::STRD }>(r, bus, u),
         k::LDM => block::<B, true>(r, bus, u),
         k::STM => block::<B, false>(r, bus, u),
-        k::LDR_ABS => {
-            debug_assert!(u.rd != 15, "I2: a load into r15 is a block ender");
-            publish_pc(bus, u);
-            r[u.rd as usize] = if mutant(365) {
-                bus.read32(u.imm & !3)
-            } else {
-                Cpu::load32(bus, u.imm)
-            };
-        }
+        k::LDR_ABS => ldr_abs(r, bus, u),
         _ => unreachable!("uop kind {} is not a memory uop (OWNER W1-XMEM)", u.kind),
     }
+}
+
+/// `ldr rd, [#abs]`: a literal on a page the builder could not fold.
+#[inline(always)]
+pub(in crate::machine::sb) fn ldr_abs<B: SbBus>(r: &mut [u32; 16], bus: &mut B, u: &Uop) {
+    debug_assert!(u.rd != 15, "I2: a load into r15 is a block ender");
+    publish_pc(bus, u);
+    r[u.rd as usize] = if mutant(365) {
+        bus.read32(u.imm & !3)
+    } else {
+        Cpu::load32(bus, u.imm)
+    };
 }
 
 /// Tell the bus which guest instruction accesses memory (I5).
@@ -169,7 +173,12 @@ fn reg_offset(r: &[u32; 16], u: &Uop) -> u32 {
 }
 
 /// `ldr`/`ldrb`/`str`/`strb` with an immediate or a shifted register offset.
-fn single<B: SbBus, const LOAD: bool, const BYTE: bool, const REG_OFF: bool>(
+pub(in crate::machine::sb) fn single<
+    B: SbBus,
+    const LOAD: bool,
+    const BYTE: bool,
+    const REG_OFF: bool,
+>(
     r: &mut [u32; 16],
     bus: &mut B,
     u: &Uop,
@@ -215,7 +224,11 @@ fn half_addr(addr: u32) -> u32 {
 }
 
 /// `ldrh`, `ldrsh`, `ldrsb`, `strh`, `ldrd`, `strd`; `KIND` is the uop kind.
-fn half<B: SbBus, const KIND: u8>(r: &mut [u32; 16], bus: &mut B, u: &Uop) {
+pub(in crate::machine::sb) fn half<B: SbBus, const KIND: u8>(
+    r: &mut [u32; 16],
+    bus: &mut B,
+    u: &Uop,
+) {
     let (rn, rd) = (u.rn as usize, u.rd as usize);
     debug_assert!(
         rn != 15 && rd != 15,
@@ -321,7 +334,11 @@ fn block_span(base: u32, flags: u8, n: u32) -> (u32, u32) {
 }
 
 /// `ldm` / `stm` (S = 0, no `r15` in the list).
-fn block<B: SbBus, const LOAD: bool>(r: &mut [u32; 16], bus: &mut B, u: &Uop) {
+pub(in crate::machine::sb) fn block<B: SbBus, const LOAD: bool>(
+    r: &mut [u32; 16],
+    bus: &mut B,
+    u: &Uop,
+) {
     let rn = u.rn as usize;
     let list = u.imm;
     debug_assert!(

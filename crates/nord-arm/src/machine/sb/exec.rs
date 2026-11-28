@@ -38,18 +38,20 @@
 
 use super::backend::RunOut;
 use super::bus::SbBus;
-use super::exec_alu::exec_dp;
-use super::exec_flow::{exec_flow, mutant, Lap, Step};
-use super::exec_mem::exec_mem;
-use super::uop::{k, pack_flags, unpack_flags, Exit, ExitKind, Sb};
+use super::exec_flow::{mutant, Lap};
+#[cfg(test)]
+use super::uop::k;
+use super::uop::{pack_flags, unpack_flags, Exit, ExitKind, Sb};
 use crate::cpu::Cpu;
 
 #[cfg(test)]
 mod exits;
+mod flat;
 #[cfg(test)]
 mod kills;
 #[cfg(test)]
 mod kinds;
+pub mod prof;
 #[cfg(test)]
 mod stores;
 
@@ -82,40 +84,7 @@ pub fn run_sb<B: SbBus>(
 ) -> RunOut {
     let mut f = pack_flags(cpu);
     let mut lap = Lap::start(*left, watch);
-    let mut i = 0usize;
-    let exit = loop {
-        let Some(u) = sb.uops.get(i) else {
-            unreachable!(
-                "a trace ends with a terminal uop (uop {i} of {})",
-                sb.uops.len()
-            );
-        };
-        match k::family(u.kind) {
-            k::Family::Dp => {
-                exec_dp(&mut cpu.r, &mut f, u);
-                i += 1;
-            }
-            k::Family::Mem => {
-                exec_mem(&mut cpu.r, bus, u);
-                let ends = if mutant(458) {
-                    matches!(u.kind, k::STR_IMM | k::STM)
-                } else {
-                    k::is_store(u.kind)
-                };
-                if ends && bus.stale() && !mutant(450) {
-                    break u.exit_idx();
-                }
-                i += 1;
-            }
-            k::Family::Flow | k::Family::Fused => {
-                match exec_flow(cpu, bus, sb, i, &mut f, &mut lap) {
-                    Step::Next(n) => i = n,
-                    Step::Exit(e) => break e,
-                }
-            }
-            k::Family::Invalid => unreachable!("unknown uop kind {}", u.kind),
-        }
-    };
+    let exit = flat::run_loop(cpu, bus, sb, &mut f, &mut lap);
     finish(cpu, bus, sb, exit, f, lap.acc, left)
 }
 
