@@ -9,9 +9,10 @@ use super::archive::{
 use super::handled::Handled;
 use super::{report, QUEUE_WAIT, WAVE_TABLES_WAIT};
 use crate::library_select::{label, location};
+use crate::library_state::LibraryPersist;
 use crate::loader::{LoadJob, LoadSender, Refused};
 use crate::shared_sounds::Shared;
-use crossbeam_channel::Receiver;
+use crossbeam_channel::{Receiver, RecvTimeoutError};
 use nord_core::piano::NpnoSound;
 use nord_core::synth::SynthSampleSound;
 use std::collections::HashMap;
@@ -25,24 +26,40 @@ use std::time::{Duration, Instant};
 static PIANOS: Shared<NpnoSound> = Shared::new();
 static SAMPLES: Shared<SynthSampleSound> = Shared::new();
 
+/// How often a request for a library that is not there is tried again (an external volume
+/// mounted after the host started). ASSUMED: a few seconds is quick enough for a user who just
+/// mounted a disk and costs one `stat` per try. What would confirm it: a mount on a real macOS
+/// external volume showing the program within a few seconds of the mount.
+#[cfg(not(test))]
+const RETRY_EVERY: Duration = Duration::from_secs(5);
+#[cfg(test)]
+const RETRY_EVERY: Duration = Duration::from_millis(100);
+
 const CLOSING: &str = "the plugin instance is closing";
 
 pub(super) struct Worker {
-    path: PathBuf,
+    pub(super) path: PathBuf,
     loads: LoadSender,
     /// Records the newest handled request (`LibraryLink::wait_handled`).
     done: Arc<Handled>,
     /// Set by the link's `Drop`: finish at once.
     closed: Arc<AtomicBool>,
     /// The library, indexed on the first request.
-    archive: Option<Arc<Indexed>>,
+    pub(super) archive: Option<Arc<Indexed>>,
     /// Banks of the current program, kept alive here (the process-wide `PIANOS` / `SAMPLES`
     /// hold only weak references; a factory piano is hundreds of megabytes).
-    pianos: HashMap<String, Arc<NpnoSound>>,
-    samples: HashMap<String, Arc<SynthSampleSound>>,
+    pub(super) pianos: HashMap<String, Arc<NpnoSound>>,
+    pub(super) samples: HashMap<String, Arc<SynthSampleSound>>,
     wave_bank_sent: bool,
     /// The OS update tables were waited for once and did not come: do not wait again.
     wave_wait_failed: bool,
+    /// The project's library reference: the path to follow (restored late, or chosen in the
+    /// editor) and where the status is reported (D264).
+    pub(super) state: Option<Arc<LibraryPersist>>,
+    /// The request to try again because the library file was not there, with its generation.
+    pub(super) retry: Option<(u64, i32)>,
+    /// The last `not loaded` line reported, so a retry that fails the same way is not logged again.
+    last_failure: Option<String>,
     /// Tests: `load` panics for this location (a decoder bug the guard in `handle` must survive).
     #[cfg(test)]
     panic_on_load: Option<u16>,
@@ -54,8 +71,12 @@ impl Worker {
         loads: LoadSender,
         done: Arc<Handled>,
         closed: Arc<AtomicBool>,
+        state: Option<Arc<LibraryPersist>>,
     ) -> Self {
         Self {
+            state,
+            retry: None,
+            last_failure: None,
             path,
             loads,
             done,
@@ -71,7 +92,19 @@ impl Worker {
     }
 
     pub(super) fn run(mut self, rx: Receiver<(u64, i32)>) {
-        while let Ok((mut generation, mut want)) = rx.recv() {
+        loop {
+            let next = match self.retry {
+                Some(again) => match rx.recv_timeout(RETRY_EVERY) {
+                    Ok(request) => request,
+                    Err(RecvTimeoutError::Timeout) => again,
+                    Err(RecvTimeoutError::Disconnected) => return,
+                },
+                None => match rx.recv() {
+                    Ok(request) => request,
+                    Err(_) => return,
+                },
+            };
+            let (mut generation, mut want) = next;
             // Only the newest request matters when the host scrubbed through several.
             while let Ok((later_generation, later)) = rx.try_recv() {
                 generation = later_generation;
@@ -80,7 +113,11 @@ impl Worker {
             if self.closing() {
                 return;
             }
+            self.retry = None;
             self.handle(want);
+            if self.retry.is_some() {
+                self.retry = Some((generation, want));
+            }
             self.done.record(generation, want);
         }
     }
@@ -91,10 +128,24 @@ impl Worker {
     /// wait out its whole timeout.
     fn handle(&mut self, want: i32) {
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            self.follow_state();
             if let Some(flat) = location(want) {
                 match self.load(flat) {
-                    Ok(name) => report(&format!("program {} loaded: {name}", label(want))),
-                    Err(e) => report(&format!("program {} not loaded ({e})", label(want))),
+                    Ok(name) => {
+                        self.note_found();
+                        self.last_failure = None;
+                        report(&format!("program {} loaded: {name}", label(want)));
+                    }
+                    Err(e) => {
+                        // A retry of the same failure stays quiet: one line per change, not one
+                        // per 5 s per instance in `plugin.log`.
+                        let msg = format!("program {} not loaded ({e})", label(want));
+                        if self.last_failure.as_deref() != Some(msg.as_str()) {
+                            report(&msg);
+                            self.last_failure = Some(msg);
+                        }
+                        self.note_missing();
+                    }
                 }
             } else if want == 0 {
                 self.unload();
@@ -323,7 +374,7 @@ mod tests {
 
     fn worker(loads: LoadSender, closed: Arc<AtomicBool>) -> Worker {
         let done = Arc::new(Handled::default());
-        Worker::new(PathBuf::from("unused.ns4b"), loads, done, closed)
+        Worker::new(PathBuf::from("unused.ns4b"), loads, done, closed, None)
     }
 
     #[test]
@@ -369,6 +420,7 @@ mod tests {
             tx,
             Arc::clone(&done),
             Arc::new(AtomicBool::new(false)),
+            None,
         );
         // Program 1 is location 0 (A:11); the panic hits it, program 2 (A:12) loads normally.
         w.panic_on_load = location(1);

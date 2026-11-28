@@ -2,8 +2,9 @@
 //! wrong, and the run with a deadline.
 //!
 //! OWNER: W1-RUN. Hand-written parcels.
-use super::{run_ticks_with, Engine, PassFn, PassJob, SchedReport};
+use super::{run_ticks_with, Engine, IsrDrive, PassFn, PassJob, SchedReport};
 use crate::core::support::core_with;
+use crate::core::Core;
 use crate::runner::pass::PassConfig;
 use crate::runner::uop_pass::support::mark_wrong_engine;
 use std::time::Duration;
@@ -26,8 +27,45 @@ pub fn poll_job(name: &str, engine: Engine) -> PassJob {
         msg_base: 0,
         ping_pong: None,
         fx: None,
+        isr: None,
         engine,
     }
+}
+
+/// A core whose interrupt vectors are all `RTI` (the IVT at short word `0x120000`, 12 parcels per
+/// vector) with the audio interrupt (vector 17) unmasked, so an ISR pass costs a few steps and the
+/// frame it taps is whatever the test wrote to the frame buffer. Hand-written parcels, no
+/// firmware. `stuck` makes vector 17 a `JUMP` to itself: its interrupt never returns.
+pub fn rti_core(stuck: bool) -> Core {
+    let mut image = vec![0u8; 0x24_0000 + 2 * 12 * 20];
+    for v in 0..20usize {
+        let at = 0x24_0000 + 2 * 12 * v;
+        let own = (0x12_0000 + 12 * v) as u32;
+        let parcels = if stuck && v == 17 {
+            [own as u16, 0x0012, 0x063e] // JUMP to its own address, parcels least significant first
+        } else {
+            [0x0bbe, 1, 1] // RTI, same order
+        };
+        for (k, p) in parcels.iter().enumerate() {
+            image[at + 2 * k..at + 2 * k + 2].copy_from_slice(&p.to_le_bytes());
+        }
+    }
+    let mut c = Core::new(&image);
+    c.pc = 0x12_0000 + 3 * 100;
+    c.mode1 |= 1 << 12; // MODE1.IRPTEN
+    c.write_ureg(0x7D, 1 << 10); // LIRPTL mask bit of vector 17 (P6I), as the firmware sets it
+    c
+}
+
+/// An ISR job on [`rti_core`] with a tapped frame `[left, right]` in the SY frame buffer.
+pub fn isr_job(name: &str, frame: [f32; 2], stuck: bool) -> PassJob {
+    let mut job = poll_job(name, Engine::Interp);
+    job.core = rti_core(stuck);
+    job.core.dm_write(0x9_3590, 0x9_4000).unwrap(); // FRAME_POINTER
+    job.core.dm_write(0x9_4000, frame[0].to_bits()).unwrap();
+    job.core.dm_write(0x9_4001, frame[1].to_bits()).unwrap();
+    job.isr = Some(IsrDrive::new(false));
+    job
 }
 
 /// [`poll_job`] whose uop engine is wrong (`uop_pass::support::mark_wrong_engine`): every pass

@@ -17,6 +17,7 @@
 //! growing `Vec` (follow-up in the design note).
 mod config;
 mod digest;
+mod exchange;
 mod fifo;
 mod plan;
 mod ring;
@@ -28,7 +29,11 @@ mod telemetry;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod tests_between_runs;
+#[cfg(test)]
 mod tests_faults;
+#[cfg(test)]
+mod tests_mutants;
 mod worker;
 
 pub use config::{Config, Placement};
@@ -115,8 +120,8 @@ impl ThreadedBus {
         self.groups.len()
     }
 
-    /// Frames waiting in the input FIFO of node `n` (as of the last completed run: the entries of
-    /// the last tick are still in the rings).
+    /// Frames waiting in the input FIFO of node `n`: what `AudioBus::queued` reports after the same
+    /// ticks (a run ends by routing its last tick into the FIFOs).
     pub fn queued(&self, n: usize) -> usize {
         self.slots[n].fifo.len()
     }

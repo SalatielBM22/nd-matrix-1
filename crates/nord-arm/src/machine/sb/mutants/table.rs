@@ -194,6 +194,25 @@ pub(crate) const MUTANTS: &[(u32, &str)] = &[
     ),
     (605, "run_fast: the fault of a trace run is dropped"),
     (606, "run_fast: a looked-up successor is not linked"),
+    (640, "loopshape: a falling counter is moved up"),
+    (
+        641,
+        "loopshape: the lap that reaches the limit is skipped too",
+    ),
+    (642, "loopshape: the skip ignores the budget room"),
+    (643, "loopshape: the skipped laps are not counted"),
+    (644, "loopshape: a rising counter may wrap"),
+    (645, "loopshape: a body with an extra uop is accepted"),
+    (
+        646,
+        "loopshape: an at-least exit is treated as an equality exit",
+    ),
+    (
+        647,
+        "loopwatch: a skip is taken without comparing the state",
+    ),
+    (648, "loopwatch: impurity does not end the window"),
+    (649, "loopwatch: one period too many is skipped"),
     (650, "cache: revalidation accepts a changed word"),
     (
         651,
@@ -207,6 +226,30 @@ pub(crate) const MUTANTS: &[(u32, &str)] = &[
         660,
         "run_fast: no stale drain after a tier-1 slice (DRV/CACHE block 660..=669)",
     ),
+    (670, "fast long mul: always unsigned"),
+    (671, "fast long mul: the accumulate bit is ignored"),
+    (672, "fast long mul: N from the low word"),
+    (
+        673,
+        "fast long mul: the high word is written before the low word",
+    ),
+    (674, "fast clz: counts trailing zeros"),
+    (675, "fast ldm pc: the write-back is skipped"),
+    (
+        676,
+        "fast ldm pc: written back although the base is in the list",
+    ),
+    (677, "fast ldm pc: the condition is ignored"),
+    (678, "fast ldm pc: the pc load does not interwork"),
+    (679, "fast ldm pc: decrement-before starts one word low"),
+    (680, "fast ldm pc: the pc is the lowest word of the block"),
+    (681, "fast bl: the link register is not written"),
+    (682, "fast bl: the condition is ignored"),
+    (
+        683,
+        "fast bl: a failed condition leaves the pc on the instruction",
+    ),
+    (684, "fast long mul: the condition is ignored"),
     #[cfg(feature = "sb-native")]
     (800, "native adc ignores the carry in"),
     #[cfg(feature = "sb-native")]

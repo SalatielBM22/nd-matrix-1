@@ -55,7 +55,7 @@ Technical specifications and component-level verification for the Clavia Nord St
   - $\div 512 = 48{,}000\text{ Hz}$ ($f_s$, base audio DSP frame rate).
   - $\div 256 = 96{,}000\text{ Hz}$ ($2 \times f_s$, available for internal oversampled distortion/filter stages).
   - $\div 8 = 3.072\text{ MHz}$ (Bit Clock / BCLK for 64-bit stereo $I^2S$ frames at 48 kHz).
-- **Correction (2026-11-13):** this crystal derivation is not supported by the firmware: the DSP images run at **43,402.34 Hz** ([dsp-frame-rate](dsp-frame-rate.md)). The emulator's engine sample rate stays a free parameter.
+- **Correction (2026-11-13):** this crystal derivation is not supported by the firmware: the DSP images run at **43,402.34 Hz** ([dsp-frame-rate](dsp-frame-rate.md)). The emulator's engine sample rate stays a free parameter. See also [audio-clock](audio-clock.md) (2026-11-28): the PLL and CGU writes of the DSP images against the datasheet limits.
 - **Direct Consequence (superseded by the correction above):** Nord Stage 4 DSP executes natively at **$48\text{ kHz}$**. No internal $44.1\text{ kHz} \leftrightarrow 48\text{ kHz}$ sample rate conversion is performed on the audio bus.
 
 ### 3.4 Keybed Triple-Sensor Scanning

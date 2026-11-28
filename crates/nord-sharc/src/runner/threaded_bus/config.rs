@@ -80,8 +80,14 @@ pub struct Config {
     /// per tick). ASSUMED 4: the exchange has one tick of latency per hop, so a few ticks of slack
     /// hide the 2 : 1 pass rate of the tone and FX chips without growing the rings.
     pub depth: usize,
-    /// Frames one pass of any node may produce. VERIFIED values: 2 per tone pass, 4 per FX pass
-    /// (`audio_bus` module docs, `pno-full-pass.md` s1); ASSUMED 16 leaves room for other nodes.
+    /// Frames one pass of any node may produce.
+    /// VERIFIED: 4 frames per FX pass = `fx_run::FRAMES_PER_PASS` (source: `docs/research/sharc-audio-bus.md`
+    /// section 3, row "Frames per pass"), checked by test `the_default_slot_holds_one_pass_of_every_node_kind`,
+    /// which pins `lle_system::FX_FRAMES` to that constant, exact.
+    /// VERIFIED (research doc only, no test here): 2 frames per tone pass, `pno-full-pass.md` s1
+    /// (local-image run); the code that depends on it is `lle_system::SY_ISRS` and `tone_tap`.
+    /// ASSUMED: the default 16, headroom for nodes not yet on the bus; a larger pass is an error
+    /// that names this field, so a wrong value cannot corrupt a run.
     pub slot_frames: usize,
     /// Frames the input FIFO of a node holds. ASSUMED 1024; a balanced graph keeps a few frames,
     /// only a graph that routes more frames into a node than it consumes ever fills it.
@@ -150,6 +156,20 @@ mod tests {
         let many = Placement::balanced(&[1, 1], 8);
         assert_eq!(many, Placement::Groups(vec![vec![0], vec![1]]));
         assert!(p.groups(5).is_ok());
+    }
+
+    #[test]
+    fn the_default_slot_holds_one_pass_of_every_node_kind() {
+        use crate::runner::{
+            fx_run::FRAMES_PER_PASS,
+            lle_system::{FX_FRAMES, SY_ISRS},
+        };
+        assert_eq!(
+            FX_FRAMES, FRAMES_PER_PASS,
+            "the bus and the FX core agree on 4 frames"
+        );
+        let slot = Config::default().slot_frames;
+        assert!(slot >= FRAMES_PER_PASS && slot >= SY_ISRS as usize);
     }
 
     #[test]

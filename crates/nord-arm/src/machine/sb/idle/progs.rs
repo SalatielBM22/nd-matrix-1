@@ -12,9 +12,9 @@ use super::super::testkit::Rng;
 use crate::machine::Machine;
 
 /// Where the programs are loaded.
-pub(super) const CODE: u32 = 0xC000_0000;
+pub(in crate::machine::sb) const CODE: u32 = 0xC000_0000;
 
-pub(super) const AL: u32 = 0xE;
+pub(in crate::machine::sb) const AL: u32 = 0xE;
 const EQ: u32 = 0x0;
 const NE: u32 = 0x1;
 
@@ -27,10 +27,10 @@ const NE: u32 = 0x1;
 /// whole probe) are the same; the ninth slice is 8192 in v1 and 16 384 in v2. Confirmed by
 /// `ticks::a_long_counting_stretch_moves_the_v2_schedule_and_both_still_skip`, which asserts
 /// that the probe counts differ above this and are equal below it.
-pub(super) const SCHEDULES_PART_AFTER: u64 = 16_320 + 8 * 4096;
+pub(in crate::machine::sb) const SCHEDULES_PART_AFTER: u64 = 16_320 + 8 * 4096;
 
 /// A machine with `code` at [`CODE`] and `pc` on its first word.
-pub(super) fn machine(code: &[u32]) -> Machine {
+pub(in crate::machine::sb) fn machine(code: &[u32]) -> Machine {
     let mut m = Machine::new();
     for (i, w) in code.iter().enumerate() {
         m.bus.mem.write32(CODE + 4 * i as u32, *w);
@@ -40,12 +40,12 @@ pub(super) fn machine(code: &[u32]) -> Machine {
 }
 
 /// `mov rd, #(imm8 ror 2*rot)`.
-pub(super) fn mov_imm(cond: u32, rd: u32, imm8: u32, rot: u32) -> u32 {
+pub(in crate::machine::sb) fn mov_imm(cond: u32, rd: u32, imm8: u32, rot: u32) -> u32 {
     cond << 28 | 0x03A0_0000 | rd << 12 | rot << 8 | imm8
 }
 
 /// `b<cond>` at word index `from` to word index `to`.
-pub(super) fn branch(cond: u32, from: usize, to: usize) -> u32 {
+pub(in crate::machine::sb) fn branch(cond: u32, from: usize, to: usize) -> u32 {
     let off = to as i32 - (from as i32 + 2);
     cond << 28 | 0x0A00_0000 | (off as u32 & 0x00FF_FFFF)
 }
@@ -70,13 +70,13 @@ fn mem(load: bool, byte: bool, rd: u32, rn: u32, off: u32) -> u32 {
 }
 
 /// `mcr p15, 0, r0, c7, c0, 4`: wait for interrupt.
-pub(super) const WFI: u32 = 0xEE07_0F90;
+pub(in crate::machine::sb) const WFI: u32 = 0xEE07_0F90;
 /// `b .`
-pub(super) const SPIN1: u32 = 0xEAFF_FFFE;
+pub(in crate::machine::sb) const SPIN1: u32 = 0xEAFF_FFFE;
 
 /// How a program ends.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Tail {
+pub(in crate::machine::sb) enum Tail {
     /// A pure loop of this period.
     Spin(u32),
     /// `ldr r5,[r10] ; cmp r5,#0 ; beq top ; b .` (a memory poll that never changes).
@@ -88,7 +88,7 @@ pub(super) enum Tail {
 }
 
 /// A generated program.
-pub(super) struct Prog {
+pub(in crate::machine::sb) struct Prog {
     pub code: Vec<u32>,
     pub budget: u64,
     pub tail: Tail,
@@ -123,7 +123,7 @@ fn pure_op(rng: &mut Rng) -> u32 {
 }
 
 /// A loop of exactly `period` instructions ending in the branch to its first word.
-pub(super) fn spin_loop(rng: &mut Rng, period: u32) -> Vec<u32> {
+pub(in crate::machine::sb) fn spin_loop(rng: &mut Rng, period: u32) -> Vec<u32> {
     let n = period as usize;
     let mut code: Vec<u32> = (0..n - 1).map(|_| pure_op(rng)).collect();
     code.push(branch(AL, n - 1, 0));
@@ -171,7 +171,7 @@ fn long_phase(rng: &mut Rng, code: &mut Vec<u32>) -> u64 {
 
 /// Program number `i` of a run: the tail kind and the spin period cycle with `i`, so any 200
 /// consecutive programs cover every period 1..=40 and every tail; the rest comes from `rng`.
-pub(super) fn random_prog(rng: &mut Rng, i: u64) -> Prog {
+pub(in crate::machine::sb) fn random_prog(rng: &mut Rng, i: u64) -> Prog {
     let mut code = vec![0xE3A0_AA02, 0xE3A0_B206]; // mov r10,#0x2000 ; mov r11,#0x6000_0000
     let mut work = 2;
     for _ in 0..rng.below(3) {
