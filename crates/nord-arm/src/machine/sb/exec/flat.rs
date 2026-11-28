@@ -60,6 +60,8 @@ pub(super) fn run_loop<B: SbBus>(
             unreachable!("a trace ends with a terminal uop ({} uops)", uops.len());
         };
         prof::count(u.kind);
+        #[cfg(test)]
+        crate::machine::sb::loopshape::note_dispatch();
         let mut next = tail;
         // a macro for the arms that share one shape: a memory uop, a store that may end the trace
         macro_rules! load {
@@ -120,7 +122,7 @@ pub(super) fn run_loop<B: SbBus>(
                     break u.exit_idx();
                 }
             }
-            k::LOOP_BACK => match loop_back(sb, u, lap) {
+            k::LOOP_BACK => match loop_back(&mut cpu.r, sb, u, lap) {
                 Step::Next(n) => next = &uops[n..],
                 Step::Exit(e) => break e,
             },

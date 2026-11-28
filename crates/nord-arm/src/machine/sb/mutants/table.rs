@@ -194,6 +194,25 @@ pub(crate) const MUTANTS: &[(u32, &str)] = &[
     ),
     (605, "run_fast: the fault of a trace run is dropped"),
     (606, "run_fast: a looked-up successor is not linked"),
+    (640, "loopshape: a falling counter is moved up"),
+    (
+        641,
+        "loopshape: the lap that reaches the limit is skipped too",
+    ),
+    (642, "loopshape: the skip ignores the budget room"),
+    (643, "loopshape: the skipped laps are not counted"),
+    (644, "loopshape: a rising counter may wrap"),
+    (645, "loopshape: a body with an extra uop is accepted"),
+    (
+        646,
+        "loopshape: an at-least exit is treated as an equality exit",
+    ),
+    (
+        647,
+        "loopwatch: a skip is taken without comparing the state",
+    ),
+    (648, "loopwatch: impurity does not end the window"),
+    (649, "loopwatch: one period too many is skipped"),
     (650, "cache: revalidation accepts a changed word"),
     (
         651,

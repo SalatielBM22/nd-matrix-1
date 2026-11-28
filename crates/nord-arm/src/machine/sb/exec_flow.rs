@@ -45,6 +45,7 @@
 //! signature belong to this work package and `exec.rs`.
 
 use super::bus::SbBus;
+use super::loopshape;
 use super::uop::{holds, k, pack_flags, unpack_flags, Sb, Uop};
 use crate::cpu::predecode::decode_arm;
 use crate::cpu::Cpu;
@@ -157,8 +158,10 @@ pub(super) fn guard_reg_hit(r: &[u32; 16], u: &Uop) -> bool {
 }
 
 /// `LOOP_BACK` at uop `u`: re-enter at uop 0 while the budget covers another worst-case iteration.
+/// After a lap of a counted loop (`Sb::shape`) it skips the laps it can prove (`loopshape::skip`,
+/// which updates the counter register in `r`) and leaves room for one real lap.
 #[inline(always)]
-pub(super) fn loop_back(sb: &Sb, u: &Uop, lap: &mut Lap) -> Step {
+pub(super) fn loop_back(r: &mut [u32; 16], sb: &Sb, u: &Uop, lap: &mut Lap) -> Step {
     let idx = u.exit_idx();
     let acc = lap.acc + u64::from(sb.exits[idx].done);
     let room = if mutant(404) {
@@ -170,6 +173,7 @@ pub(super) fn loop_back(sb: &Sb, u: &Uop, lap: &mut Lap) -> Step {
         if !mutant(405) {
             lap.acc = acc;
         }
+        lap.acc += loopshape::skip(&sb.shape, r, lap.left, lap.acc, sb.n_guest);
         Step::Next(0)
     } else {
         Step::Exit(idx)
@@ -203,7 +207,7 @@ pub fn exec_flow<B: SbBus>(
                 Step::Next(i + 1)
             }
         }
-        k::LOOP_BACK => loop_back(sb, u, lap),
+        k::LOOP_BACK => loop_back(&mut cpu.r, sb, u, lap),
         k::EXIT | k::EXIT_REG | k::EXIT_REG_ARM => Step::Exit(u.exit_idx()),
         k::GENERIC => {
             bus.set_pc(u.pc);
