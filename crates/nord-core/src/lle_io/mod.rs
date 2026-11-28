@@ -64,6 +64,13 @@ pub trait LleInput {
     /// Applies one event (the engine writes it into the ARM0 input queues). Real-time safe.
     fn handle_event(&mut self, event: LleEvent);
 
+    /// Applies one event that happened `offset` samples into the current audio block (the host
+    /// MIDI timestamp). The default ignores the offset; an engine that renders sample-accurately
+    /// overrides it. Real-time safe.
+    fn handle_event_at(&mut self, _offset: u32, event: LleEvent) {
+        self.handle_event(event);
+    }
+
     /// Applies up to [`MAX_EVENTS_PER_DRAIN`] queued events in order; returns how many queued
     /// events it consumed.
     ///
@@ -72,21 +79,11 @@ pub trait LleInput {
     /// drain, [`Self::resync_after_drop`] runs (after the queued events, so a surviving `NoteOn`
     /// is cut rather than a lost `NoteOff` left sounding).
     fn drain(&mut self, rx: &mut EventConsumer) -> usize {
-        let mut n = 0;
-        while n < MAX_EVENTS_PER_DRAIN {
-            match rx.pop() {
-                Some(LleEvent::Nop) => {}
-                Some(e) => self.handle_event(e),
-                None => {
-                    if rx.take_new_drops() > 0 {
-                        self.resync_after_drop();
-                    }
-                    break;
-                }
+        drain_with(self, rx, |input, e| {
+            if e != LleEvent::Nop {
+                input.handle_event(e);
             }
-            n += 1;
-        }
-        n
+        })
     }
 
     /// Releases everything a dropped event may have left held: all-notes-off and sustain /
@@ -108,6 +105,31 @@ pub trait LleInput {
             }
         }
     }
+}
+
+/// The drain loop shared by [`LleInput::drain`] and the plugin's stamped drain: pops up to
+/// [`MAX_EVENTS_PER_DRAIN`] items from `rx`, hands each to `apply` (which skips its own `Nop`s),
+/// and once the queue is empty runs [`LleInput::resync_after_drop`] if the producer lost items
+/// since the last call. Returns how many queue items it consumed. Allocation- and lock-free.
+pub fn drain_with<I: LleInput + ?Sized, T: Wire>(
+    input: &mut I,
+    rx: &mut Consumer<T>,
+    mut apply: impl FnMut(&mut I, T),
+) -> usize {
+    let mut n = 0;
+    while n < MAX_EVENTS_PER_DRAIN {
+        match rx.pop() {
+            Some(item) => apply(input, item),
+            None => {
+                if rx.take_new_drops() > 0 {
+                    input.resync_after_drop();
+                }
+                break;
+            }
+        }
+        n += 1;
+    }
+    n
 }
 
 /// Output side of an LLE engine: reports what the emulated panel shows.
@@ -161,6 +183,17 @@ mod tests {
         assert_eq!(m.drain(&mut eng.events), 4);
         assert_eq!(m.seen, notes);
         assert_eq!(m.drain(&mut eng.events), 0);
+    }
+
+    #[test]
+    fn handle_event_at_defaults_to_handle_event() {
+        let mut m = Mock::default();
+        let e = LleEvent::ProgramChange {
+            channel: 1,
+            program: 9,
+        };
+        m.handle_event_at(77, e);
+        assert_eq!(m.seen, [e]);
     }
 
     #[test]
