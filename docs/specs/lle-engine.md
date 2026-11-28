@@ -46,7 +46,7 @@ The host buffer is at the **DSP frame rate**, not 48 kHz; resampling is not impl
 | anything else, or no node owns it | counted (`router.counted`) |
 | a bad SMP descriptor (`rec11` outside the directory) | counted `stats.bad_descriptors`, skipped, no fault |
 
-Nodes are registered by `(comm, core)`; a missing image just leaves its messages counted. Driven in the run so far: PNO core 1 and 2, ORG core 2, SMP, FX 1, FX 2 (six nodes, `SLOTS`). **SY is loaded but idle** (no message addressed to comm 3). **ORG core 1 is not loaded** (under the `org` preset it does not return to the poll loop, 2,000,000 steps at pass 0) and its 912 messages are counted without a chip. Basis: of the 8 DSP cores (PNO 1 and 2, ORG 1 and 2, SY, SMP, FX 1 and 2), 7 are loaded, the ARM addresses 7 (not SY), 6 are driven, SY is idle, ORG core 1 is not loaded. Claiming "all six DSP cores driven" is wrong.
+Nodes are registered by `(comm, core)`; a missing image just leaves its messages counted. Driven in the run: PNO core 1 and 2, **ORG core 1** (own preset `org1`, mailbox `DM(0xB00E1)`, poll loop `0x125DF3`, Core1 gates), ORG core 2, SY, SMP, FX 1, FX 2 (eight nodes, `SLOTS`). **SY is addressed only by the ARM boot** (290 path 1 words): the boot's DSP traffic goes to the real EMIFA ports, which `Arm0` does not capture, so the engine takes it from a recorded log (`load::parse_boot_log`, `BootLogArm`, `docs/research/lle4-live-audio.md`); after the boot no program or key makes the ARM address SY. With the boot stream every message has a chip (`counted` 0). Claiming "all DSP cores produce audio" is wrong: only PNO core 1 (organ) and FX 1 do, see the research note.
 
 ## DSP to ARM return path (`ns4-nds8`)
 
@@ -75,7 +75,7 @@ The three SPI read routines are answered inside `Machine` (`install_dsp_return`,
 
 ## Stubs and limits
 
-Not real time; allocates while running (`Vec` in the bus and message queues); panel key map, OLED/LED, live-chip return layers, Fast precision, 48 kHz resampling, SY `epchain`, program-store wiring: not done. Default audio wiring (all tone chips into FX1, FX1 into FX2, FX2 to host) is ASSUMED.
+Not real time; allocates while running (`Vec` in the bus and message queues); panel key map, OLED/LED, live-chip return layers, Fast precision, 48 kHz resampling, SY `epchain`, program-store wiring: not done. Default audio wiring (all tone chips into FX1, FX1 into FX2, FX1 and FX2 to host) is ASSUMED; FX2 stays silent in every run (output pointer is the DMA view `0x0A0B00C8`, stage chain is the null stub). FX1 outputs exact zero until a volume event writes `DM(0xB6518)` (`load::master_volume_message`).
 
 ## Image layout
 
@@ -87,5 +87,5 @@ See `crates/nord-lle/src/load.rs`: `DIR/arm/{bank0_CODE.bin,bank0_SRAM.bin,eepro
 |---|---|
 | unified `LleEngine`: ARM0, 5 DSP images, return path, SMP refill | composed and run end to end on local images; return path partial (two layers), refill tested synthetically only |
 | pre-allocated, no alloc/lock/IO in `process_block()` | **not met**: offline engine, no `process_block` |
-| CLI render smoke test | `lle_engine_run`: boots, renders, per-stage peak/RMS; ARM + DSP state deterministic; **output all zero** in every run so far ([lle-engine-run](../research/lle-engine-run.md)); a fault exits non-zero |
+| CLI render smoke test | `lle_engine_run`: boots, renders, per-stage peak/RMS; ARM + DSP state deterministic; output all zero without the boot stream and the volume event ([lle-engine-run](../research/lle-engine-run.md)); with them an organ key gives a non-silent, deterministic host buffer ([lle4-live-audio](../research/lle4-live-audio.md), firmware-gated test `crates/nord-lle/tests/live_audio.rs`); a fault exits non-zero |
 | synthetic tests: lockstep scheduling, zero-alloc rendering | scheduling, routing, return, refill, determinism, fault: yes; zero-alloc: no |
