@@ -8,7 +8,7 @@ use nord_sharc::runner::periph_run::PeriphOpts;
 use nord_sharc::runner::uop_pass::{arm_for, ranges_for};
 use nord_sharc::runner::uop_report::build_summary;
 use nord_sharc::runner::uop_report::measure::{
-    measure, synthetic_image, synthetic_preset, Measured,
+    measure_profiled, synthetic_image, synthetic_preset, Measured,
 };
 
 /// The image, preset and messages of the source.
@@ -41,6 +41,8 @@ pub struct Run {
     pub note: String,
     /// The block-length histogram of the measured passes, as one line.
     pub histogram: Option<String>,
+    /// The dispatch profile as lines (`--profile`), empty without it.
+    pub profile: Vec<String>,
 }
 
 /// Boots, arms and measures.
@@ -62,17 +64,23 @@ pub fn run(a: &Args) -> Result<Run, String> {
         Source::Firmware { preset, .. } => format!("{preset} {}", a.engine_name),
     });
     let mut job = PassJob::from_preset(&label, core, &preset, msgs, a.engine);
-    let measured = measure(&mut job, &label, a.warmup, a.passes)?;
+    let measured = measure_profiled(&mut job, &label, a.warmup, a.passes, a.profile > 0)?;
     let mut note = format!("{}; {}", build_summary(&build), measured.report.summary());
     if a.engine == Engine::UopChecked {
         let (c, k) = (measured.checked, measured.skipped);
         note += &format!("; compared with the interpreter: {c} passes, {k} not comparable");
     }
     let histogram = measured.report.histogram_text();
+    let profile = measured
+        .profile
+        .as_ref()
+        .map(|p| p.lines(u64::from(a.passes), a.profile))
+        .unwrap_or_default();
     Ok(Run {
         measured,
         note,
         histogram,
+        profile,
     })
 }
 

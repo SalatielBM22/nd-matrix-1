@@ -3,8 +3,11 @@ use nord_sharc::runner::parse_number;
 use nord_sharc::runner::pass_sched::Engine;
 use nord_sharc::runner::uop_pass::{engine_named, uop_config, RangeMode};
 
+/// Rows per table when `--profile` has no `--profile-rows`.
+pub const DEFAULT_ROWS: usize = 24;
+
 pub const USAGE: &str = "usage: uop-report [--passes N] [--warmup N] [--label TEXT] \
-[--engine uop|uop-checked|uop-native] [--uop-families BITS] [--ranges extent|probe] [--image FILE --preset NAME [--msgs FILE]]";
+[--engine uop|uop-checked|uop-native] [--uop-families BITS] [--ranges extent|probe] [--profile] [--profile-rows N] [--image FILE --preset NAME [--msgs FILE]]";
 
 /// Where the core comes from.
 #[derive(Debug, PartialEq, Eq)]
@@ -29,6 +32,8 @@ pub struct Args {
     pub families: u32,
     pub ranges: RangeMode,
     pub label: Option<String>,
+    /// Rows per table of the dispatch profile (`--profile`), 0 = no profile.
+    pub profile: usize,
 }
 
 /// The arguments of the command line, or the reason they are not usable.
@@ -42,6 +47,7 @@ pub fn parse_args(args: impl Iterator<Item = String>) -> Result<Args, String> {
         families: 0,
         ranges: RangeMode::Extent,
         label: None,
+        profile: 0,
     };
     let (mut image, mut preset, mut msgs) = (None, None, None);
     let mut args = args;
@@ -71,6 +77,11 @@ pub fn parse_args(args: impl Iterator<Item = String>) -> Result<Args, String> {
                 let v = val()?;
                 a.ranges =
                     RangeMode::named(&v).ok_or(format!("--ranges {v:?}: want extent or probe"))?;
+            }
+            "--profile" => a.profile = DEFAULT_ROWS,
+            "--profile-rows" => {
+                let v = val()?;
+                a.profile = v.parse().map_err(|_| format!("bad --profile-rows {v}"))?;
             }
             "--image" => image = Some(val()?),
             "--preset" => preset = Some(val()?),
@@ -112,7 +123,18 @@ pub mod tests {
             (d.source, d.passes, d.warmup, d.engine, d.families, d.label),
             (Source::Synthetic, 100, 2, Engine::Uop, 0, None)
         );
-        assert_eq!(d.ranges, RangeMode::Extent);
+        assert_eq!((d.ranges, d.profile), (RangeMode::Extent, 0));
+        assert_eq!(
+            parse_args(args(&["--profile"])).unwrap().profile,
+            DEFAULT_ROWS
+        );
+        assert_eq!(
+            parse_args(args(&["--profile", "--profile-rows", "5"]))
+                .unwrap()
+                .profile,
+            5
+        );
+        assert!(parse_args(args(&["--profile-rows", "x"])).is_err());
         assert_eq!(
             parse_args(args(&["--ranges", "probe"])).unwrap().ranges,
             RangeMode::Probe
