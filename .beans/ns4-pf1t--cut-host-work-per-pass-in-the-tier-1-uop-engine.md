@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-11-28T17:30:00Z
-updated_at: 2026-11-28T19:00:00Z
+updated_at: 2026-11-28T20:00:00Z
 parent: ns4-lle1
 ---
 
@@ -20,7 +20,7 @@ Real-time bit-exact LLE of the 8 SHARC cores (`ns4-lle1`): every host instructio
 - [x] Each change has a before/after deterministic counter (host instructions per pass, callgrind) and keeps `exact_diff`, the fuzz suite and `uop-checked` green
 - [x] Stop rule: two consecutive rounds under 5% (rounds 2 and 3: 3.0% and 0.7% on ORG Core2), written down in `docs/specs/sharc-uop.md` section 11.4
 - [x] Perf rows of `docs/specs/sharc-uop.md` updated with the counters
-- [ ] CI green on the PR
+- [x] CI green on the PR (11 checks on 774923d; re-run after the review round)
 
 ## Out of Scope
 The fuzz and verify trees (`core/uop/fuzz`, `core/uop/verify`), `core/aot_*` and `aot2/`; Tier 2; the cost model constants; lowering NOP and long-word moves (spec 11.3.3).

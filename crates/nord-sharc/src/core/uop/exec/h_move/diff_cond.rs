@@ -5,8 +5,9 @@
 //! reached, so one that stopped exercising the conditional kinds fails instead of passing empty.
 //!
 //! OWNER: W2-DRIVE (perf round 2), test build only.
+use super::gen::rand_conditional;
 use super::layout::{conditional_of, COND_XFER_BASE};
-use super::support::{rand_conditional, run};
+use super::support::run;
 use crate::core::uop::types::{Exit, UopKind};
 use crate::core::uop::verify::gen::Rng;
 use std::collections::BTreeSet;

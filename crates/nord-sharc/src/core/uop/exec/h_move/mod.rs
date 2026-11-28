@@ -8,8 +8,10 @@
 //! `dm_read` / `dm_write` with the core materialized at the uop boundary, and the handler then
 //! re-checks the deadline and the self-modified-code flag (`Mem::finish`: `Jump` to the next
 //! instruction when `irq.due` moved, `Smc` after a store into translated code). An instruction
-//! that can fault after mutating state, a conditional move, a long-word access, a move with a
-//! compute and any access to a system register stay `Interp` uops (rule 3 of design 4.5).
+//! that can fault after mutating state, a conditional move with a compute, a conditional register
+//! move, a long-word access, a move with a compute the compute families do not take and any access
+//! to a system register stay `Interp` uops (rule 3 of design 4.5). A move with a compute is a fused
+//! uop (`fused.rs`) and a conditional transfer a conditional one (`cond.rs`).
 //!
 //! # Exactness
 //!
@@ -67,6 +69,8 @@ mod xfer;
 mod diff_cond;
 #[cfg(test)]
 mod diff_fused;
+#[cfg(test)]
+mod gen;
 #[cfg(test)]
 mod probe;
 #[cfg(test)]

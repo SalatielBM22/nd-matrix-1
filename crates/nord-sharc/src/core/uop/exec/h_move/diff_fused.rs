@@ -5,10 +5,13 @@
 //! one that stopped reaching its target fails instead of passing empty.
 //!
 //! OWNER: W2-DRIVE (perf round 1), test build only.
+use super::gen::rand_with_compute;
 use super::layout::{fused_compute_kind, fused_of, FUSED_REG_MOVE, FUSED_REG_SWAP};
-use super::support::{build, lower, rand_with_compute, run, Run};
+use super::support::{build, lower, run, Run};
 use crate::core::uop::hot::UopHot;
-use crate::core::uop::types::{Exit, KindFamily, Uop, UopCtx, UopKind, UF_CB, UF_LAST, UF_SIMD};
+use crate::core::uop::types::{
+    Exit, KindFamily, Uop, UopCtx, UopKind, UF_CB, UF_FIN, UF_LAST, UF_SIMD,
+};
 use crate::core::uop::verify::compare::{exact_diff, ExactDiff};
 use crate::core::uop::verify::gen::Rng;
 use crate::core::Core;
@@ -102,7 +105,12 @@ fn a_move_with_a_compute_the_families_do_not_take_stays_with_the_interpreter() {
 /// an arithmetic exception of the compute may hand over with `Jump` to its pc. The first uop runs
 /// alone and the state is compared with one `Core::step`. `None` when nothing was lowered or the
 /// uop bailed (a bail changes nothing: `support::run` proves that on the single-uop form).
-fn run_with_successor(parcels: &[u16], seed: u64, simd: bool) -> Option<(Exit, Option<ExactDiff>)> {
+fn run_with_successor(
+    parcels: &[u16],
+    seed: u64,
+    simd: bool,
+    fin: bool,
+) -> Option<(Exit, Option<ExactDiff>, bool)> {
     let make = || build(parcels, seed, simd);
     let (mut want, mut got) = (make(), make());
     want.step().ok()?;
@@ -111,7 +119,12 @@ fn run_with_successor(parcels: &[u16], seed: u64, simd: bool) -> Option<(Exit, O
     assert_eq!(uops.len(), 1, "one uop for one instruction");
     // the uop is not the last of its block now: no `UF_LAST`
     uops.push(Uop::new(UopKind::NOP, 1, insn.next_pc, 0, 0));
+    if fin {
+        // a delay slot or a loop end: the dispatch loop owes the uop `finish_step`
+        uops[0].flags |= UF_FIN;
+    }
     let base = got.steps;
+    let due = got.irq.due;
     let table = UopHot::handler_table();
     let mut ctx = UopCtx::new(&mut got as *mut Core, base, 1000);
     // SAFETY: `uops` holds the uop and its successor, the pointer comes from the slice
@@ -126,11 +139,16 @@ fn run_with_successor(parcels: &[u16], seed: u64, simd: bool) -> Option<(Exit, O
             }
             insn.next_pc
         }
-        other => return Some((other, None)),
+        other => return Some((other, None, false)),
     };
-    got.pc = pc;
+    got.pc = if fin && exit == Exit::Ok {
+        got.finish_step(uops[0].pc, insn.insn.kind, insn.next_pc)
+    } else {
+        pc
+    };
     got.steps = base + 1;
-    Some((exit, exact_diff(&want, &got)))
+    let poked = got.irq.due != due;
+    Some((exit, exact_diff(&want, &got), poked))
 }
 
 #[test]
@@ -147,7 +165,7 @@ fn an_arithmetic_exception_in_the_compute_hands_over_with_a_jump_to_the_next_uop
             | rng.below(16) << 4
             | rng.below(16);
         let p = rand_with_compute(&mut rng, c);
-        let Some((exit, diff)) = run_with_successor(&p, 90_000 + k, k % 2 == 1) else {
+        let Some((exit, diff, _)) = run_with_successor(&p, 90_000 + k, k % 2 == 1, false) else {
             continue;
         };
         assert_eq!(
@@ -189,4 +207,47 @@ fn a_fused_uop_allocates_nothing_not_even_on_its_first_call() {
         seen.insert(uops[0].h);
     }
     assert!(seen.len() >= 6, "{} fused kinds ran: {seen:x?}", seen.len());
+}
+
+#[test]
+fn a_fused_uop_that_owes_finish_step_never_hands_over_and_equals_the_interpreter() {
+    // the uop is not the last of its block and carries `UF_FIN` (a delay slot followed by another
+    // uop): after an arithmetic exception that poked `irq.due` it must return `Ok`, never `Jump`,
+    // because the dispatch loop skips `finish_step` after a `Jump`. The lowering keeps such a uop
+    // out of the first delay slot (`the_first_delay_slot_keeps_a_move_with_a_compute_in_the_interpreter`);
+    // this is the handler's side of the same rule.
+    let mut rng = Rng::new(0xF1_71);
+    let (mut poked, mut oks) = (0, 0);
+    for k in 0..4000 {
+        let c = match rng.below(3) {
+            0 => 1 << 20 | 0x30 << 12,
+            1 => 0x81 << 12,
+            _ => 0x91 << 12,
+        } | rng.below(16) << 8
+            | rng.below(16) << 4
+            | rng.below(16);
+        let p = rand_with_compute(&mut rng, c);
+        let Some((exit, diff, was_poked)) = run_with_successor(&p, 120_000 + k, k % 2 == 1, true)
+        else {
+            continue;
+        };
+        assert_eq!(
+            diff,
+            None,
+            "{p:x?} compute {c:#x} seed {} exit {exit:?}",
+            120_000 + k
+        );
+        assert_ne!(
+            exit,
+            Exit::Jump,
+            "{p:x?}: a uop that owes finish_step handed over"
+        );
+        oks += u32::from(exit == Exit::Ok);
+        poked += u32::from(was_poked);
+    }
+    assert!(
+        poked > 20,
+        "{poked} cases moved irq.due: the exception path ran"
+    );
+    assert!(oks > 200, "{oks} completions");
 }
