@@ -7,16 +7,30 @@
 //! * [`input`]: neutral live events to ARM0 input traffic (`nord_core::lle_io`).
 //! * [`engine`]: [`engine::LleEngine`] composing all of it with the audio bus.
 //! * [`load`]: images from a user-provided directory at run time.
+//! * [`tiers`], [`arm_tier`], [`node`], [`tier_chips`], [`telemetry`], `engine_tiers`: the fast
+//!   ARM and SHARC tiers behind [`tiers::EngineTiers`] (default: today's behaviour) and their timing.
 //!
 //! No vendor bytes live in this crate (D20, D128); images are read at run time.
 
 pub mod arm;
+pub mod arm_tier;
 pub mod clock;
 pub mod engine;
+mod engine_tiers;
 pub mod input;
 pub mod load;
+pub mod node;
 pub mod route;
 pub mod smp_refill;
+pub mod telemetry;
+pub mod tier_chips;
+pub mod tiers;
 
 #[cfg(test)]
 mod engine_tests;
+#[cfg(test)]
+mod tier_arm_tests;
+#[cfg(test)]
+mod tier_fixtures;
+#[cfg(test)]
+mod tier_tests;
