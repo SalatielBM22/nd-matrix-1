@@ -25,13 +25,22 @@ const KEY_OFF: u64 = 5000;
 
 fn dir() -> Option<PathBuf> {
     let d = PathBuf::from(std::env::var("NS4_LLE_DIR").ok()?);
+    // every file the test reads: ARM0 (code, SRAM, the EEPROM that holds the organ program), the
+    // boot stream, and all eight DSP cores (`counted == 0` and the SY / ORG core 1 asserts need
+    // them, the FX chain and PNO core 1 carry the audio)
     let need = [
         "arm/bank0_CODE.bin",
         "arm/bank0_SRAM.bin",
         "arm/eeprom.bin",
         "arm/boot_log.jsonl",
-        "FX/core1_sram.bin",
         "PNO/core1_sram.bin",
+        "PNO/core2_sram.bin",
+        "ORG/core1_sram.bin",
+        "ORG/core2_sram.bin",
+        "SY/core1_sram.bin",
+        "SMP/core1_sram.bin",
+        "FX/core1_sram.bin",
+        "FX/core2_sram.bin",
     ];
     need.iter().all(|f| d.join(f).exists()).then_some(d)
 }
