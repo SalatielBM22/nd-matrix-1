@@ -1,11 +1,11 @@
 ---
 # ns4-lla1
 title: 'ARM instruction budget per 24 kHz tick'
-status: todo
+status: in-progress
 type: task
 priority: high
 created_at: 2026-11-28T19:41:19Z
-updated_at: 2026-11-28T19:41:19Z
+updated_at: 2026-11-28T22:40:00Z
 parent: ns4-lle1
 ---
 
@@ -18,14 +18,23 @@ Audit rows A01 of [`docs/research/lle-assumptions-audit.md`](../docs/research/ll
 No `ASSUMED` tag is left on a constant the LLE output depends on where firmware, a public datasheet, a local recording or a hardware measurement can settle it, so the LLE output matches the real keyboard (epic `ns4-lle1`, audit [`docs/research/lle-assumptions-audit.md`](../docs/research/lle-assumptions-audit.md)).
 
 ## Acceptance Criteria
-- [ ] `lle_engine_run` runs at 8,333, 12,500, 15,625, 19,000 and 200,000 instructions per tick (`Arm0::tick_insns`); digest, messages per pass and the tick of the first key word are recorded in a data file under `docs/research/data/` and summarised in the audit note
-- [ ] `docs/specs/arm0-runtime.md` (per 1 ms) and `docs/specs/lle-engine.md` (per 24 kHz tick) agree on the unit
-- [ ] An ARM926EJ-S cycle model of the busy stretches (TRM timings, stated cache assumption) gives a bound per tick, or the note says why it is skipped
-- [ ] The default budget is decided and recorded in `docs/DECISIONS.md` (Context, Decision, Why, Alternatives, Impact, Status)
-- [ ] A hardware measurement (SPI or UART module clock, or ARM to DSP burst timing during a program recall) is either recorded or listed in `docs/OPEN-QUESTIONS.md` with what it needs
-- [ ] Tags at `arm.rs:12`, `boot.rs:32`, `arm_steady.py:51` follow the result
-- [ ] Every tag touched is changed in the doc comment next to the item and mirrored in its spec in the same PR (`.agents/rules/provenance-in-code.md`); what stays unresolved moves to `docs/OPEN-QUESTIONS.md`
-- [ ] The row is removed from the audit note, or its target tag is recorded there
+- [x] `lle_engine_run --tick-budget` runs at 8,333, 12,500, 15,625, 19,000 and 200,000 instructions per tick; digest (full and per part), messages and their delivery pass are in `docs/research/data/lle-engine-run-tick-budget-v168.txt` and the audit row. The tick of the first key word does not exist: no key word reaches a DSP yet (A02)
+- [x] `docs/specs/arm0-runtime.md` (per 1 ms) and `docs/specs/lle-engine.md` (per 24 kHz tick) agree on the unit (both name the two framings, D268)
+- [x] Cycle model: skipped, with the reason (cache state and wait states unknown, so it would carry the same ASSUMED label); a CPI ladder replaces it (`docs/research/arm-tick-budget.md` s2)
+- [ ] The default budget is decided and recorded in `docs/DECISIONS.md`: D268 is **proposed** (selectable, default stays legacy); acceptance and the flip of `DEFAULT_TICK_BUDGET` are the owner's
+- [x] A hardware measurement is listed in `docs/OPEN-QUESTIONS.md` with what it needs (OQ46: PLL0 and CPI; OQ47: the long handlers)
+- [x] Tags at `arm.rs`, `boot.rs` (`CHUNK`), `arm_steady.py` follow the result
+- [x] Every tag touched is changed in the doc comment next to the item and mirrored in its spec in the same PR (`.agents/rules/provenance-in-code.md`); what stays unresolved moves to `docs/OPEN-QUESTIONS.md`
+- [x] The row is kept in the audit note with its result and the target tag recorded (clock and CPI stay open until OQ46)
 
 ## Out of Scope
 Changing HLE engines. Queue sizing of the real-time producer (`consumer.rs:90`). Speed work on the ARM tiers.
+
+## Summary of Changes
+- Firmware (OS v1.68): tick is 24 kHz (`PRD34 = 1,000`, VERIFIED); no image of the update programs PLL0; the firmware names 456 MHz and 228 MHz only. Ceiling 19,000 instructions per tick at CPI 1, 200,000 is 10.5 x that (`docs/research/arm-tick-budget.md`).
+- `crates/nord-lle/src/tick_budget.rs` (`TickBudget`, one tested derivation), `Arm0::set_tick_budget`, `lle_engine_run --tick-budget`; default unchanged (legacy), pinned by a test.
+- `arm-tick-census` (`scan`, `run`): clock integers and a store census of the clock, timer, SPI, UART and I2C windows (`machine/regtrace.rs`), and the instructions the firmware needs per tick at five budgets; counters only.
+- `LleEngine::digest_parts`, `delivery_digest`, `content_digest`, `delivery_passes`: which part of the digest a budget moves.
+- Result: idle and keys need a median 4.7 k per tick; the 6.5 M instruction load stretch is the only place the budget decides timing (last decile of its messages 2.4 x to 4.5 x later); host audio (silent) is unchanged, 5 of 7 core digests change.
+- Required `lle-gates` changes (PR 706, not edited) are listed in the research note s5.
+- Open: D268 acceptance and the default flip, OQ46 (PLL0 and CPI), OQ47 (handlers of up to 98 k instructions).

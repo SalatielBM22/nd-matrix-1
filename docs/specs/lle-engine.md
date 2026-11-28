@@ -17,6 +17,8 @@ One Rust object, `LleEngine`, that boots ARM0 from the user's OS update, lets th
 | `input` | `LleEvent` to ARM MIDI bytes / panel |
 | `load` | directory layout, preset per image, default audio routes |
 | `engine` | `LleEngine<A: ArmHost>`: composition, `step`, `render`, `digest`, `LleInput` / `LleTelemetry` |
+| `tick_budget` | `TickBudget`, `tick_insns`, `LEGACY_TICK_INSNS`, `HARDWARE_TICK_INSNS`: the ARM instructions per tick, derived from the firmware clocks |
+| `digest_parts` | `LleEngine::digest_parts` (host, ARM, counters, per core), `delivery_digest`, `content_digest`, `delivery_passes` of the message log; `digest()` itself is unchanged |
 | `tiers`, `arm_tier`, `node`, `tier_chips`, `engine_tiers`, `telemetry` | the fast execution tiers behind `EngineTiers` and their timing (section Tiers) |
 
 Reused unchanged: `AudioBus` / `BusNode` / `CoreNode` / `SyNode` / presets (`crates/nord-sharc/src/runner/`), `Machine` (`crates/nord-arm`), `lle_io` rings and traits (`crates/nord-core`). Added to `nord-sharc`: `BusNode::post` (queue one ARM message for the node's next pass), `AudioBus::{post, every, node_ns, node_levels}` (per-node wall time and input/output `Level` = peak, RMS, first non-zero tick).
@@ -25,7 +27,7 @@ Reused unchanged: `AudioBus` / `BusNode` / `CoreNode` / `SyNode` / presets (`cra
 
 The **ARM timer tick** (24 kHz, 41.67 us, D130) is the master clock. One `LleEngine::step` is one tick, in this fixed order:
 
-1. `ArmHost::tick`: ARM0 runs `TICK_INSNS` (200,000, ASSUMED) with idle skipping, then the timer interrupt.
+1. `ArmHost::tick`: ARM0 runs `Arm0::tick_insns` instructions with idle skipping, then the timer interrupt. The budget is a `TickBudget` ([`tick_budget.rs`](../../crates/nord-lle/src/tick_budget.rs), D268, `lle_engine_run --tick-budget`): `Legacy` 200,000 per tick (default, ASSUMED: 4.8 G instructions per second, 10.5 x the ceiling), `Hardware` 19,000 (456 MHz / 24 kHz at CPI 1, the ceiling; the clock is a firmware constant, OQ46). Idle and key handling need a median 4.7 k per tick, so the budget is a cap there and changes nothing; the program load is one 6.5 M instruction stretch that the budget cuts into 33 (legacy) or 384 (ceiling) ticks, which moves the last decile of its messages to a later pass (2.4 x at the ceiling) and changes the digest of five of seven cores ([arm-tick-budget](../research/arm-tick-budget.md) s4).
 2. Messages completed in that tick are drained, each routed and `post`ed to its node.
 3. `clock.tick()` returns the DSP passes owed: `floor(t * 1,388,875 / 1,536,000)` cumulative (0.9042 per tick, integer, `tools/arm_dsp_link.py`). Each is one `AudioBus::run_tick` (one pass period = 2 frames at `FRAME_RATE` 43,402.34375 Hz; FX cores every 2nd tick).
 
@@ -110,6 +112,7 @@ Mutation check, run once by hand: flipping a register after arming made the thre
 * pass count from integer arithmetic; maps are `BTreeMap`;
 * DSP and ARM state are pure functions of images and event stream (`Machine::state_hash`, bit-exact SHARC core);
 * `digest()` = FNV-1a over host buffers, ARM state hash, routing counters **and the state of every DSP core** (`engine::core_digest` over each node's `core_mut()`: PC, step counter, register files, MODE1/2 and the data window `DM 0x90000..0x100000` (read with `dm_peek`); ASSUMED: nothing the passes write lives outside it, PM, L2 and SDRAM are not hashed); wall times (`Stats`, `node_ns`) are excluded. Test: `real_nodes_are_deterministic_and_the_digest_sees_dsp_state` runs real `CoreNode`s twice on a synthetic program and compares the full digest;
+* the ARM budget per tick is part of the input: two budgets give two digests (`digest_parts` says which part moved: ARM state and the cores that received messages in other passes, not the silent host buffer). A comparison between budgets uses `delivery_digest` / `content_digest`;
 * until a chip produces output the determinism result is "ARM state + DSP state + counters equal; audio all zero". It does not show that audio is reproducible;
 * an error from ARM or a node is sticky: `step` keeps returning it, nothing runs on.
 

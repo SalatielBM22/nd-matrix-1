@@ -301,6 +301,8 @@ mod tests {
             "1,2",
             "--scale",
             "50",
+            "--save-eeprom",
+            "e.bin",
         ]))
         else {
             panic!("run expected")
@@ -309,6 +311,7 @@ mod tests {
             (eeprom, budgets, scale),
             (Eeprom::Formatted, vec![1, 2], 50)
         );
+        assert_eq!(save.as_deref(), Some("e.bin"));
     }
 
     #[test]
