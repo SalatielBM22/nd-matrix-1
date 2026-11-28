@@ -20,6 +20,33 @@ pub struct Plan {
     pub every: Vec<u64>,
     /// For each worker, the other workers it consumes from.
     pub deps: Vec<Vec<usize>>,
+    /// A deliberate bug a test switches on to prove the tests would notice it.
+    #[cfg(test)]
+    pub mutation: Mutation,
+}
+
+/// Deliberate bugs of the exchange, for the tests that prove the equivalence tests are not blind
+/// (`tests_mutants.rs`). Test builds only.
+#[cfg(test)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mutation {
+    None,
+    /// Sum the inbound routes of a node in reverse route order.
+    ReverseRoutes,
+    /// Let a consumer start tick `t` when its producers have only completed tick `t - 2`.
+    ShortProducerWait,
+}
+
+impl Plan {
+    /// How many ticks short of `t` a producer's `done` may be when a consumer starts tick `t`:
+    /// always 0 (the barrier B2), except under [`Mutation::ShortProducerWait`] in tests.
+    pub fn b2_slack(&self) -> u64 {
+        #[cfg(test)]
+        if self.mutation == Mutation::ShortProducerWait {
+            return 1;
+        }
+        0
+    }
 }
 
 /// One node with the state the bus keeps for it between ticks.
@@ -122,10 +149,82 @@ pub fn build(
         .collect();
     Ok(Wiring {
         slots,
-        plan: Plan { edges, every, deps },
+        plan: Plan {
+            edges,
+            every,
+            deps,
+            #[cfg(test)]
+            mutation: Mutation::None,
+        },
         groups,
         host_edges,
     })
+}
+
+/// Two-node fixture shared by the worker and exchange tests.
+#[cfg(test)]
+pub(super) mod fixtures {
+    use super::*;
+    use crate::runner::audio_bus::tests::{Counter, Doubler};
+
+    /// A plan of two nodes (counter 0 -> doubler 1 -> host) on one worker, and their slots.
+    pub fn two_node_plan(every1: u32) -> (Plan, Vec<NodeSlot>) {
+        let edges = vec![
+            Edge {
+                from: 0,
+                to: Dest::Node(1),
+                gain: 1.0,
+                ring: FrameRing::new(3, 4),
+            },
+            Edge {
+                from: 1,
+                to: Dest::Host,
+                gain: 1.0,
+                ring: FrameRing::new(3, 4),
+            },
+        ];
+        let mk = |i: usize, node: Box<dyn BusNode + Send>, inputs, outputs| NodeSlot {
+            index: i,
+            in_frames: node.in_frames(),
+            node,
+            fifo: FrameFifo::new(16),
+            acc: Vec::with_capacity(4),
+            input: Vec::with_capacity(4),
+            inputs,
+            outputs,
+            underruns: 0,
+            levels: NodeLevels::default(),
+            ns: 0,
+        };
+        let counter = Counter {
+            n: 0.0,
+            frames: 2,
+            every: 1,
+        };
+        let doubler = Doubler {
+            frames: 2,
+            every: every1,
+        };
+        let slots = vec![
+            mk(0, Box::new(counter), vec![], vec![0]),
+            mk(1, Box::new(doubler), vec![0], vec![1]),
+        ];
+        let plan = Plan {
+            edges,
+            every: vec![1, u64::from(every1)],
+            deps: vec![vec![]],
+            mutation: Mutation::None,
+        };
+        (plan, slots)
+    }
+
+    #[test]
+    fn the_fixture_is_a_counter_into_a_doubler_into_the_host() {
+        let (plan, slots) = two_node_plan(2);
+        assert_eq!((plan.edges.len(), slots.len()), (2, 2));
+        assert_eq!(plan.every, vec![1, 2]);
+        assert_eq!(plan.b2_slack(), 0);
+    }
 }
 
 #[cfg(test)]
