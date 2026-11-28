@@ -1,0 +1,35 @@
+# Anchors of the ARM0 harness addresses (`arm-layout anchors`; images v1.66 v1.68).
+# code NAME LEN HASH: masked window starting at the address. cell NAME LEN HASH: window
+# starting at `ldr rX,[pc,#imm]` whose literal is the cell. Hashes only, no firmware words.
+code flow_control 8 154c9e17646afd29
+code operator_new 8 a1b3cfbd93b179d0
+code mmu_enable_mcr 8 8c7fa1088d3ccd5c
+code dsp_download 8 a3efd841f23c0123
+code spi_download_block 8 c00e77c918a2b9d0
+code logger 8 366361b866f1e475
+code board_config_query 8 d677a07bf8946f36
+code event_insert 8 ecdb87a089918dc4
+code text_measure 8 1c69778e7d972d1d
+code spi_transfer 8 c60c1d5623a98da4
+code spi_count_check 8 74efaa8abe81f7c4
+code app_thunk 8 3056392929a9ab30
+code main_loop 8 e320b53cbde336d3
+code spi_read4 64 b38eea0da4e80a46
+code spi_read2 64 2bccc6562bb1e834
+code detect_start 8 3feabb0a9f20cd3f
+code detect_end 8 009399e6c3bbbd88
+code wait_start 8 a74bbfd4ab68bc75
+code wait_end 8 63b9851b71f06102
+code board_attach 8 545ed5d49c368357
+cell port_object_ptr 8 5b4c8e7747688d1d
+cell port_object_ptr 8 a227736a2a20d771
+cell port_object_ptr 8 04b799c8492ba353
+cell port_object_ptr 32 09d499f1b917515f
+cell comm_table 8 624ecc724d1862f9
+cell comm_table 8 0e3377e3ff8c55a9
+cell comm_table 8 92a53829b54c9235
+cell comm_table 8 b0991b13085af807
+cell irq_table 8 8e9542574be65524
+cell irq_table 8 d9e9a275877a0cd5
+cell irq_table 8 13e9fae923ed6a47
+cell irq_table 8 40113d6be6f50dfb
