@@ -13,6 +13,15 @@
 //! (idempotent). The class is never `REALTIME_PRIORITY_CLASS` (the type has no such variant): see
 //! `docs/research/windows-rt-scheduling.md`.
 //!
+//! [`apply_to_current_thread`] returns an [`RtGuard`]: dropping it reverts what was set (MMCSS,
+//! thread priority, thread affinity, and the process class when the last guard goes), so the
+//! coordinator, which runs on the caller's own thread, leaves it as it found it. A worker thread
+//! that ends right after its run can just let the guard drop.
+//!
+//! When the plan cannot pin ([`NoPin::TooFewLogical`]) the class, priority and MMCSS are not
+//! raised either: more time-critical spinning threads than free logical processors starve the
+//! machine.
+//!
 //! Backends: [`SchedBackend`]. `windows.rs` is the Win32 one (cfg(windows)), [`NoopBackend`] is
 //! the portable one, `fake.rs` records calls for the unit tests.
 //!
@@ -20,6 +29,7 @@
 mod apply;
 #[cfg(test)]
 mod fake;
+mod guard;
 pub mod latency;
 pub mod plan;
 #[cfg(any(windows, test))]
@@ -28,6 +38,7 @@ mod windows;
 use std::fmt;
 
 pub use apply::{apply_if_enabled, apply_to_current_thread, apply_with};
+pub use guard::RtGuard;
 pub use plan::{plan_affinity, AffinityPlan, NoPin, PinMode, RESERVED_LOGICAL};
 
 /// Environment variable that turns the policy on (`1`).
@@ -85,6 +96,25 @@ impl RtPolicy {
         }
     }
 
+    /// [`RtPolicy::audio`] with the placement planned from the backend's logical processor count
+    /// for `cores` core threads (plus the coordinator). `smt_pairs`: see [`plan_affinity`].
+    pub fn audio_for<B: SchedBackend + ?Sized>(
+        backend: &B,
+        cores: usize,
+        coordinator: bool,
+        smt_pairs: bool,
+        mode: PinMode,
+    ) -> Self {
+        Self::audio(plan_affinity(
+            backend.logical_processors(),
+            cores,
+            coordinator,
+            RESERVED_LOGICAL,
+            smt_pairs,
+            mode,
+        ))
+    }
+
     /// High class, time-critical threads, "Pro Audio" MMCSS, with the given placement.
     pub fn audio(affinity: AffinityPlan) -> Self {
         Self {
@@ -107,6 +137,8 @@ pub enum SchedError {
     InvalidPolicy(&'static str),
     /// An OS call failed (`GetLastError` code).
     Os { call: &'static str, code: u32 },
+    /// This thread already holds a guard for a different policy or role: drop it first.
+    Busy,
 }
 
 impl fmt::Display for SchedError {
@@ -116,6 +148,10 @@ impl fmt::Display for SchedError {
             Self::NoSlot { core } => write!(f, "affinity plan has no slot for core {core}"),
             Self::InvalidPolicy(why) => write!(f, "invalid policy: {why}"),
             Self::Os { call, code } => write!(f, "{call} failed (error {code})"),
+            Self::Busy => write!(
+                f,
+                "this thread already has another real-time policy applied"
+            ),
         }
     }
 }
@@ -164,15 +200,56 @@ impl Applied {
     }
 }
 
+/// An opaque value a backend hands out when it changes something, to put it back later (the
+/// previous class, priority, affinity mask or ideal processor, or the MMCSS handle).
+pub type Token = u64;
+
 /// The OS calls. `Err(Unsupported)` means "skip", any other error is reported as a failed step.
+/// Every setter returns the [`Token`] its `restore` / `leave` / `unpin` counterpart needs.
 pub trait SchedBackend {
-    /// Logical processors visible to the process.
+    /// Logical processors visible to the process; [`RtPolicy::audio_for`] plans from it.
     fn logical_processors(&self) -> usize;
-    /// Process-wide.
-    fn set_priority_class(&self, class: PriorityClass) -> Result<(), SchedError>;
-    fn set_thread_priority(&self, priority: ThreadPriority) -> Result<(), SchedError>;
-    fn join_mmcss(&self, task: &str) -> Result<(), SchedError>;
-    fn pin_current_thread(&self, cpu: usize, mode: PinMode) -> Result<(), SchedError>;
+    /// Process-wide. The backend counts its users: only the last `restore_priority_class`
+    /// puts the original class back.
+    fn set_priority_class(&self, class: PriorityClass) -> Result<Token, SchedError>;
+    fn restore_priority_class(&self, prev: Token);
+    fn set_thread_priority(&self, priority: ThreadPriority) -> Result<Token, SchedError>;
+    fn restore_thread_priority(&self, prev: Token);
+    fn join_mmcss(&self, task: &str) -> Result<Token, SchedError>;
+    fn leave_mmcss(&self, handle: Token);
+    fn pin_current_thread(&self, cpu: usize, mode: PinMode) -> Result<Token, SchedError>;
+    fn unpin_current_thread(&self, mode: PinMode, prev: Token);
+}
+
+/// A shared reference to a backend is a backend (tests keep the fake to inspect it).
+impl<T: SchedBackend + ?Sized> SchedBackend for &T {
+    fn logical_processors(&self) -> usize {
+        (**self).logical_processors()
+    }
+    fn set_priority_class(&self, c: PriorityClass) -> Result<Token, SchedError> {
+        (**self).set_priority_class(c)
+    }
+    fn restore_priority_class(&self, prev: Token) {
+        (**self).restore_priority_class(prev)
+    }
+    fn set_thread_priority(&self, p: ThreadPriority) -> Result<Token, SchedError> {
+        (**self).set_thread_priority(p)
+    }
+    fn restore_thread_priority(&self, prev: Token) {
+        (**self).restore_thread_priority(prev)
+    }
+    fn join_mmcss(&self, task: &str) -> Result<Token, SchedError> {
+        (**self).join_mmcss(task)
+    }
+    fn leave_mmcss(&self, handle: Token) {
+        (**self).leave_mmcss(handle)
+    }
+    fn pin_current_thread(&self, cpu: usize, mode: PinMode) -> Result<Token, SchedError> {
+        (**self).pin_current_thread(cpu, mode)
+    }
+    fn unpin_current_thread(&self, mode: PinMode, prev: Token) {
+        (**self).unpin_current_thread(mode, prev)
+    }
 }
 
 /// Portable backend: every call is "unsupported", so every step is skipped.
@@ -183,30 +260,40 @@ impl SchedBackend for NoopBackend {
     fn logical_processors(&self) -> usize {
         std::thread::available_parallelism().map_or(1, |n| n.get())
     }
-    fn set_priority_class(&self, _: PriorityClass) -> Result<(), SchedError> {
+    fn set_priority_class(&self, _: PriorityClass) -> Result<Token, SchedError> {
         Err(SchedError::Unsupported)
     }
-    fn set_thread_priority(&self, _: ThreadPriority) -> Result<(), SchedError> {
+    fn restore_priority_class(&self, _: Token) {}
+    fn set_thread_priority(&self, _: ThreadPriority) -> Result<Token, SchedError> {
         Err(SchedError::Unsupported)
     }
-    fn join_mmcss(&self, _: &str) -> Result<(), SchedError> {
+    fn restore_thread_priority(&self, _: Token) {}
+    fn join_mmcss(&self, _: &str) -> Result<Token, SchedError> {
         Err(SchedError::Unsupported)
     }
-    fn pin_current_thread(&self, _: usize, _: PinMode) -> Result<(), SchedError> {
+    fn leave_mmcss(&self, _: Token) {}
+    fn pin_current_thread(&self, _: usize, _: PinMode) -> Result<Token, SchedError> {
         Err(SchedError::Unsupported)
     }
+    fn unpin_current_thread(&self, _: PinMode, _: Token) {}
 }
 
 /// The backend of this platform: Win32 on Windows, [`NoopBackend`] elsewhere.
 #[cfg(windows)]
-pub fn default_backend() -> impl SchedBackend {
+pub fn default_backend() -> DefaultBackend {
     windows::WindowsBackend
 }
+/// The backend type of this platform.
+#[cfg(windows)]
+pub type DefaultBackend = windows::WindowsBackend;
 /// The backend of this platform: Win32 on Windows, [`NoopBackend`] elsewhere.
 #[cfg(not(windows))]
-pub fn default_backend() -> impl SchedBackend {
+pub fn default_backend() -> DefaultBackend {
     NoopBackend
 }
+/// The backend type of this platform.
+#[cfg(not(windows))]
+pub type DefaultBackend = NoopBackend;
 
 /// `NS4_RT_SCHED` value to switch: only `1` turns it on.
 pub fn enabled_from(value: Option<&str>) -> bool {
@@ -235,6 +322,19 @@ mod tests {
     fn default_backend_reports_processors() {
         assert!(default_backend().logical_processors() >= 1);
         assert!(NoopBackend.logical_processors() >= 1);
+    }
+
+    #[test]
+    fn audio_for_plans_from_the_backend_processor_count() {
+        let b = fake::FakeBackend::with_logical(8);
+        let p = RtPolicy::audio_for(&b, 4, true, false, PinMode::Hard);
+        assert_eq!(p.affinity.cpu_for_coordinator(), Some(2));
+        let few = fake::FakeBackend::with_logical(4);
+        let p = RtPolicy::audio_for(&few, 4, true, false, PinMode::Hard);
+        assert!(matches!(
+            p.affinity,
+            AffinityPlan::Unpinned(NoPin::TooFewLogical { .. })
+        ));
     }
 
     #[test]

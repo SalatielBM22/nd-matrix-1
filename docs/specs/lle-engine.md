@@ -66,7 +66,7 @@ The three SPI read routines are answered inside `Machine` (`install_dsp_return`,
 
 ## Determinism rules
 
-* single thread, fixed order (ARM, route, passes), no wall clock in any decision;
+* single thread, fixed order (ARM, route, passes), no wall clock in any decision; an OS scheduling policy (`runner/rt_sched`, [sharc-core](sharc-core.md)) may change timing but never a result;
 * pass count from integer arithmetic; maps are `BTreeMap`;
 * DSP and ARM state are pure functions of images and event stream (`Machine::state_hash`, bit-exact SHARC core);
 * `digest()` = FNV-1a over host buffers, ARM state hash, routing counters **and the state of every DSP core** (`engine::core_digest` over each node's `core_mut()`: PC, step counter, register files, MODE1/2 and the data window `DM 0x90000..0x100000` (read with `dm_peek`); ASSUMED: nothing the passes write lives outside it, PM, L2 and SDRAM are not hashed); wall times (`Stats`, `node_ns`) are excluded. Test: `real_nodes_are_deterministic_and_the_digest_sees_dsp_state` runs real `CoreNode`s twice on a synthetic program and compares the full digest;

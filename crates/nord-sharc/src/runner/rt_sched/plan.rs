@@ -19,6 +19,10 @@ pub const RESERVED_LOGICAL: usize = 2;
 
 /// A thread affinity mask is one `usize`: bits 0..63 of the current processor group. Machines
 /// with more logical processors are planned as if they had 64 (processor groups: follow-up).
+///
+/// VERIFIED: equals `usize::BITS`, the width of `SetThreadAffinityMask`'s `DWORD_PTR` mask on
+/// the targets we build (checked by `tests::zero_threads_and_mask_cap`); the 64-processor group
+/// limit itself is ASSUMED from the Windows documentation (not re-fetched).
 pub const MAX_MASK_CPUS: usize = usize::BITS as usize;
 
 /// Why a plan does not pin.
@@ -64,7 +68,7 @@ pub enum AffinityPlan {
 ///
 /// `smt_pairs`: logical processors `2k` and `2k+1` are siblings of one physical core, so the
 /// plan takes the even ones first (one thread per physical core) and the odd ones only when it
-/// runs out. Threads are placed from `reserved` upward, core 0 first, the coordinator last.
+/// runs out; the coordinator's own sibling comes last of all. Threads are placed from `reserved` upward: the coordinator first, then core 0, 1, ...
 pub fn plan_affinity(
     logical: usize,
     cores: usize,
@@ -88,10 +92,19 @@ pub fn plan_affinity(
     let mut order: Vec<usize> = (reserved..logical).collect();
     if smt_pairs {
         order.sort_by_key(|c| (c % 2, *c));
+        if coordinator && !order.is_empty() {
+            // the coordinator's sibling is the last processor any thread gets
+            if let Some(pos) = order.iter().position(|&c| c == order[0] ^ 1) {
+                let sibling = order.remove(pos);
+                order.push(sibling);
+            }
+        }
     }
     AffinityPlan::Pinned {
-        cores: order[..cores].to_vec(),
-        coordinator: coordinator.then(|| order[cores]),
+        // the coordinator is the most latency-sensitive thread: it takes the first slot, which on
+        // an SMT machine is a physical core of its own
+        cores: order[usize::from(coordinator)..needed].to_vec(),
+        coordinator: coordinator.then(|| order[0]),
         mode,
     }
 }
@@ -181,8 +194,9 @@ mod tests {
     #[test]
     fn sequential_order_without_smt() {
         let p = plan_affinity(8, 4, true, 2, false, PinMode::Hard);
-        assert_eq!(all_cpus(&p), vec![2, 3, 4, 5, 6]);
-        assert_eq!(p.cpu_for_coordinator(), Some(6));
+        assert_eq!(all_cpus(&p), vec![3, 4, 5, 6, 2]);
+        assert_eq!(p.cpu_for_coordinator(), Some(2));
+        assert_eq!(p.cpu_for_core(0), Ok(Some(3)));
     }
 
     #[test]
@@ -190,6 +204,22 @@ mod tests {
         // 16 logical = 8 physical; reserved 0,1 = physical core 0
         let p = plan_affinity(16, 8, false, 2, true, PinMode::Hard);
         assert_eq!(all_cpus(&p), vec![2, 4, 6, 8, 10, 12, 14, 3]);
+    }
+
+    #[test]
+    fn smt_gives_the_coordinator_a_physical_core_before_any_sibling_is_shared() {
+        // 16 logical, 8 cores plus the coordinator: the coordinator takes the first even
+        // processor, so none of its siblings is a core thread that runs in parallel with it
+        let p = plan_affinity(16, 8, true, 2, true, PinMode::Hard);
+        let coord = p.cpu_for_coordinator().unwrap();
+        assert_eq!(coord, 2);
+        let AffinityPlan::Pinned { cores, .. } = &p else {
+            panic!("pinned")
+        };
+        assert!(
+            !cores.contains(&(coord ^ 1)),
+            "sibling of the coordinator is free"
+        );
     }
 
     #[test]
@@ -215,6 +245,7 @@ mod tests {
         );
         let p = plan_affinity(256, 9, false, 2, false, PinMode::Ideal);
         assert!(all_cpus(&p).iter().all(|&c| c < MAX_MASK_CPUS));
+        assert_eq!(MAX_MASK_CPUS, usize::BITS as usize);
         assert_eq!(p.mode(), Some(PinMode::Ideal));
     }
 
