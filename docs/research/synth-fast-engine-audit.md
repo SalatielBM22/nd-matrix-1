@@ -264,7 +264,7 @@ Path: `cbin/synth_osc.rs:36` maps (category, wave) to a legacy waveform; `synth_
 | LFO Master Clock (13/10) | IGNORED | decoded `synth_preset.rs:397`, `synth_params.rs:132-150` never reads it | untagged | `tests_perf.rs:280` (manual API) | spec s5 "lockable to Master Clock" holds only through the manual API |
 | LFO rate / amount morph | EXACT sums | `synth_morph.rs:92-98,221-222` | VERIFIED sum, geometric Hz ASSUMED | `synth_morph.rs` tests | decode comments "engine has no slot" are stale |
 | Vibrato ON (13/11), DLY (46/38) | APPROX | `render.rs:304-312`, `synth_preset.rs:141-175` | structure EMPIRICAL; delay list VERIFIED | `tests_osc_lfo.rs:31` | depth 92 cents at 10 from one amount (46 c at 5.0) |
-| Vibrato WHL (33/22), A.T. (17/10) | **PLACEHOLDER** | `render.rs:313-315` reads `vibrato_ctrl`; only writer `engine/pedal_assign.rs:242` | untagged | `foot_switch.rs:120` (pedal only) | mod wheel (`midi_dispatch.rs:109`) and aftertouch reach the morph matrix only, so depth stays 0 |
+| Vibrato WHL (33/22), A.T. (17/10) | APPROX (wired, G18 fixed) | `render.rs:313-315` reads `vibrato_ctrl`; writers `engine/vibrato_ctrl.rs` (wheel, aftertouch) and `engine/pedal_assign.rs:242` (pedal) | ASSUMED depth linear in `v / 127` | `engine/vibrato_ctrl.rs` tests, `foot_switch.rs:120` (pedal) | before the fix the mod wheel and aftertouch reached the morph matrix only, so depth stayed 0 |
 | Vibrato rate | APPROX | `synth_preset.rs:530` | ASSUMED | none | firmware 61 steps, within 0.1 Hz |
 | Level morph Wheel (39/23), A.T. (2/2) | EXACT | `engine/mix.rs:20,83-96` | VERIFIED ARM run | `mix.rs:173` | |
 | Osc Ctrl, resonance morph | EXACT sum, ASSUMED scale | `synth_morph.rs:106-112,216-221` | ASSUMED (`0.95`) | `synth_morph.rs:310` | inherits the resonance scale |
@@ -321,7 +321,7 @@ Programs and layers are from the bank (predicates in `crates/nord-tools/src/synt
 | 19 | G03 | Unison level 3 to 6 dB low on the VA and WAVE paths | 36 | 45 | 4 | 144 |
 | 20 | G04 | Unison ignored on SAMPLES and FM layers | 33 | 46 | 4 | 132 |
 | 21 | G16 | FM ratio, feedback and sub oscillator are placeholders | 25 | 38 | 5 | 125 |
-| 22 | G18 | Vibrato WHL and A.T. are not wired to the controllers | 31 | 50 | 4 | 124 |
+| 22 | G18 | Vibrato WHL and A.T. are not wired to the controllers (**fixed**, see section 10) | 31 | 50 | 4 | 124 |
 | 23 | G23 | Glide law and scale are assumed | 37 | 52 | 3 | 111 |
 | 24 | G13 | Osc envelope to Osc Ctrl does not reach ANALOG or SAMPLES oscillators | 27 | 30 | 4 | 108 |
 | 25 | G11 | LFO to cutoff depth about 3x too shallow (0.8 factor) | 26 | 34 | 4 | 104 |
@@ -398,7 +398,7 @@ Beans (parent `ns4-lle1`): G19 `ns4-zyx9`, G07 `ns4-dowg`, G01 `ns4-5m4r`, G08 `
 | Gap | What | Programs / layers | Audibility | Note |
 |---|---|---|---|---|
 | G16 | FM ratio, feedback and sub oscillator are placeholders | 25 / 38 | 5 | Wrong kind of sound. Needs the firmware partial table (`bank0_CODE@0x2D82A8`) and the FM voice wiring; the verified stages `fw_fm/` exist and are unreachable. |
-| G18 | Vibrato WHL and A.T. are not wired to the controllers | 31 / 50 | 4 | One writer is missing: route the mod wheel and aftertouch to `vibrato_ctrl` (no hardware fact needed beyond the depth scale). |
+| G18 | Vibrato WHL and A.T. are not wired to the controllers | 31 / 50 | 4 | **Fixed** (section 10): `engine/vibrato_ctrl.rs` routes the mod wheel and aftertouch to `vibrato_ctrl`. Open: the depth scale (linear, ASSUMED). |
 | G23 | Glide law and scale are assumed | 37 / 52 | 3 | Glide generator not found (strip word 55 only). |
 | G13 | Osc envelope to Osc Ctrl does not reach ANALOG or SAMPLES oscillators | 27 / 30 | 4 | Osc envelope target Osc Ctrl is dead on ANALOG and SAMPLES; same fix family as G12. |
 | G11 | LFO to cutoff depth about 3x too shallow (0.8 factor) | 26 / 34 | 4 | Hardware needs at least +1.8 / -2.7 octave at Mod Amt 4.4 against about +/-0.6; opt-in oracle law exists (`--synth-fw-env-law`). |
@@ -430,3 +430,9 @@ Beans (parent `ns4-lle1`): G19 `ns4-zyx9`, G07 `ns4-dowg`, G01 `ns4-5m4r`, G08 `
 - Open questions touched: OQ7 (scales), OQ22 (SAMPLES, P block), OQ39 (arpeggiator clock), OQ43 (Gate); none is answered by this audit.
 
 Data: derived counts only; regenerate with `cargo run --release -p nord-tools --bin synth_usage -- <backup.ns4b> --md --out target/synth-usage.md`.
+
+## 10. Fixes since this audit
+
+| Gap | Status | Evidence | Remaining |
+|---|---|---|---|
+| G18 | Fixed: `Stage4Engine::sync_vibrato_controllers` (`engine/vibrato_ctrl.rs`) copies the mod wheel (`VibMode WHL`) or channel aftertouch (`A.T.`) to `vibrato_ctrl` once per frame; the pedal mode keeps its writer | `engine/vibrato_ctrl.rs` tests: wheel at 0 renders bit-identical to vibrato off, wheel 127 and aftertouch 127 bend the pitch, the wheel does not drive `A.T.`, ON mode ignores the wheel | depth is linear in `v / 127` (ASSUMED); a recording of the wheel at 0, 64, 127 on one `WHL` program would confirm the map and whether the firmware weight `v / 128` applies (`morph.rs:42`) |

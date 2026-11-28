@@ -87,6 +87,7 @@ mod tests_pump_load;
 mod tests_routing;
 mod undo;
 mod undo_ops;
+mod vibrato_ctrl;
 mod zone_assign;
 pub mod zone_table;
 
