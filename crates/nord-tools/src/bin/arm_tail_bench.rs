@@ -157,9 +157,7 @@ fn main() {
         .collect();
     let runs: usize = env("RUNS", "7").parse().unwrap();
     let scale: usize = env("PHASE_SCALE", "100").parse().unwrap();
-    let code = std::fs::read(&a[1]).expect("code");
-    let sram = std::fs::read(&a[2]).expect("sram");
-    let eeprom = std::fs::read(&a[3]).expect("eeprom image");
+    let (code, sram, eeprom) = nord_tools::arm_bench::arm_inputs_from_args(&a);
     let m = boot(&code, &sram, &eeprom);
     if std::env::var("PROFILE").is_ok() {
         return profile(&m, budgets[0], scale);

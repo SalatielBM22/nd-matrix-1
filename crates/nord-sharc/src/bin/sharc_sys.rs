@@ -35,6 +35,7 @@
 //! --census                  list every register the boot and the passes touch outside SRAM
 //! ```
 //! Evidence: `docs/research/org-system-run.md`.
+use nord_sharc::audio_clock::{pass_period_s, FRAME_RATE_HZ};
 use nord_sharc::core::Core;
 use nord_sharc::runner::audio::wav_bytes;
 use nord_sharc::runner::feed_run::{feed_run, parse_feed, Feed};
@@ -44,8 +45,7 @@ use nord_sharc::runner::msg::{deliver, parse_msg, parse_rx_irq, parse_script, Ms
 use nord_sharc::runner::pass::{fault_text, pc_ranges, run_steps, PassConfig, SRAM_WORDS};
 use nord_sharc::runner::periph_run::{census_run, lane_run, PeriphOpts};
 use nord_sharc::runner::system::{
-    pass_period_s, probe_pass, region_hash, run_system, series, set_ping_pong, stats, PassTiming,
-    FRAME_RATE,
+    probe_pass, region_hash, run_system, series, set_ping_pong, stats, PassTiming,
 };
 use nord_sharc::runner::tap_run::{parse_tap, tap_run};
 use nord_sharc::runner::{parse_number, parse_value};
@@ -107,7 +107,7 @@ fn parse_args(args: &[String]) -> Result<Options, String> {
         boot: org.boot,
         passes: 300,
         warmup: 16,
-        frame_rate: FRAME_RATE,
+        frame_rate: FRAME_RATE_HZ,
         chunk: 1_000,
         rate: 48_000,
         trigger: org.trigger,

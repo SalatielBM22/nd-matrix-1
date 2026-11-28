@@ -7,6 +7,11 @@ publish.workspace = true
 repository.workspace = true
 description = "Unified multi-chip LLE engine: ARM0 + the five SHARC DSP images on a virtual-time scheduler (ns4-lle5). Offline, deterministic, slower than real time."
 
+[features]
+# Forward the native tiers (off by default). Without them a native tier request is an error.
+sb-native = ["nord-arm/sb-native"]
+uop-native = ["nord-sharc/uop-native"]
+
 [dependencies]
 nord-arm = { path = "../nord-arm" }
 nord-core = { path = "../nord-core" }

@@ -19,6 +19,10 @@ serde_json = "1.0"
 sb-native = ["nord-arm/sb-native"]
 
 [[bin]]
+name = "arm-layout"
+path = "src/bin/arm_layout.rs"
+
+[[bin]]
 name = "arm-lle-bench"
 path = "src/bin/arm_lle_bench.rs"
 

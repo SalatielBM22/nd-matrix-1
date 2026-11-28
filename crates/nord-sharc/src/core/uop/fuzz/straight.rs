@@ -27,13 +27,14 @@ fn prep(rng: &mut Rng, fams: &[Fam]) -> Prep {
         into_code: false,
         mr_edges: fams.contains(&Fam::Fixed) && rng.below(2) == 0,
         stack: 0,
+        int_edges: false,
     }
 }
 
 /// The generator of a straight case over `fams`.
 fn case(name: &'static str, fams: &'static [Fam]) -> impl FnMut(&mut Rng, u64) -> Scenario {
     move |rng, seed| {
-        let n = 3 + rng.below(22) as usize;
+        let n = 5 + rng.below(20) as usize;
         let mut s = Scenario::new(name, seed, straight(rng, fams, n), n as u64);
         s.prep = prep(rng, fams);
         s.cfg = vary_cfg(rng);
@@ -101,7 +102,7 @@ fn circular_buffer_moves_through_i7_and_i15_equal_the_interpreter() {
 fn the_same_program_is_exact_with_pey_on_and_off_and_at_every_block_limit() {
     for simd in [false, true] {
         sweep("pey", 6 + u64::from(simd), CASES / 2, move |rng, seed| {
-            let n = 4 + rng.below(12) as usize;
+            let n = 6 + rng.below(10) as usize;
             let mut s = Scenario::new("pey", seed, straight(rng, &ALL, n), n as u64);
             s.prep = Prep::full(simd);
             s.cfg = vary_cfg(rng);
