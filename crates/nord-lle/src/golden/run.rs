@@ -34,17 +34,10 @@ pub struct Outcome {
     pub native_active: Option<bool>,
 }
 
-/// Runs `sc` for `ticks` ARM ticks on `tiers`. A fault of the engine is an error.
-pub fn run_engine(
-    world: &dyn World,
-    sc: &Scenario,
-    ticks: u64,
-    tiers: EngineTiers,
-) -> Result<Outcome, String> {
-    let Built { arm, chips, routes } = world.build(sc)?;
-    let TieredChips { chips, handles } = chips;
-    let mut taps: Vec<Shared> = Vec::new();
-    let chips: Vec<ChipNode> = chips
+/// Puts a [`Tap`] on every chip; the [`Shared`] captures come back in chip order.
+pub fn tap_chips(chips: Vec<ChipNode>) -> (Vec<ChipNode>, Vec<Shared>) {
+    let mut taps = Vec::new();
+    let chips = chips
         .into_iter()
         .map(|c| {
             let (tap, cap) = Tap::<dyn BusNode>::new(c.node);
@@ -55,6 +48,19 @@ pub fn run_engine(
             }
         })
         .collect();
+    (chips, taps)
+}
+
+/// Runs `sc` for `ticks` ARM ticks on `tiers`. A fault of the engine is an error.
+pub fn run_engine(
+    world: &dyn World,
+    sc: &Scenario,
+    ticks: u64,
+    tiers: EngineTiers,
+) -> Result<Outcome, String> {
+    let Built { arm, chips, routes } = world.build(sc)?;
+    let TieredChips { chips, handles } = chips;
+    let (chips, taps) = tap_chips(chips);
     let mut e = LleEngine::new(arm, chips, routes, Precision::Exact)?;
     e.attach_handles(handles)?;
     e.set_tiers(tiers)?;

@@ -1,4 +1,4 @@
-//! Offline versus live (bean `ns4-lle9`): the host MIDI that travels through the plugin's LLE
+//! Offline versus live (bean `ns4-lle10`): the host MIDI that travels through the plugin's LLE
 //! bridge (host event, sample offset, wait-free ring, drain) leaves the engine in exactly the
 //! state the same events give when applied to the offline engine directly, so the host buffer
 //! and the engine digest are bit-identical. The engine is the synthetic world of
@@ -8,17 +8,24 @@
 //! the engine side of the bridge (`take_engine_ends` + `drain_stamped`), the way an engine thread
 //! would, not as an attached backend.
 //!
-//! Real-time scope, stated exactly: the counting allocator is armed around the HOST side only
-//! (`forward_host_event`, `scan_params`, `end_block`) and around `drain_stamped` into a
-//! preallocated sink. The engine itself allocates while it runs (`Vec`s in the bus, documented
-//! in `docs/specs/lle-engine.md`): it is an offline oracle, no `process_block` exists yet, so no
-//! claim is made about it. Own test binary: it installs a counting `#[global_allocator]`.
+//! Real-time scope, stated exactly: the counting allocator is armed around two calls only,
+//! `forward_host_event` (host side) and `drain_stamped` into a preallocated sink (engine side of
+//! the ring). `scan_params` and `end_block` are not exercised here: no parameters are bound and no
+//! backend is attached, so both would be no-ops; the real `process()` with a bound bridge and an
+//! attached backend is counted in `tests/lle_bridge.rs`
+//! (`process_with_an_active_bridge_and_backend_allocates_nothing`). The engine itself allocates
+//! while it runs (`Vec`s in the bus, documented in `docs/specs/lle-engine.md`): it is an offline
+//! oracle, no `process_block` exists yet, so no claim is made about it. Own test binary: it
+//! installs a counting `#[global_allocator]`; `the_counter_sees_an_allocation` is its positive
+//! control.
 
 use nih_plug::prelude::NoteEvent;
 use nord_core::lle_io::{LleEvent, LleInput};
 use nord_lle::engine::{LleEngine, Precision};
+use nord_lle::golden::run::tap_chips;
 use nord_lle::golden::scenario::find;
 use nord_lle::golden::synth::SynthWorld;
+use nord_lle::golden::tap::{Capture, Shared};
 use nord_lle::golden::world::World;
 use nord_lle::tiers::EngineTiers;
 use nord_plugin::lle_bridge::fake::FakeBackend;
@@ -116,22 +123,27 @@ fn script(block: usize) -> Vec<NoteEvent<()>> {
     }
 }
 
-fn engine() -> LleEngine<Box<dyn nord_lle::arm::ArmHost>> {
+type Engine = LleEngine<Box<dyn nord_lle::arm::ArmHost>>;
+
+/// The synthetic engine with a tap on every chip: what each chip output and which ARM messages it
+/// accepted can be compared, not only the host buffer.
+fn engine() -> (Engine, Vec<Shared>) {
     let sc = find("fx-chain").unwrap();
     let b = SynthWorld.build(sc).unwrap();
-    LleEngine::new_tiered(
-        b.arm,
-        b.chips,
-        b.routes,
-        Precision::Exact,
-        EngineTiers::BASELINE,
-    )
-    .unwrap()
+    let (chips, taps) = tap_chips(b.chips.chips);
+    let mut e = LleEngine::new(b.arm, chips, b.routes, Precision::Exact).unwrap();
+    e.attach_handles(b.chips.handles).unwrap();
+    e.set_tiers(EngineTiers::BASELINE).unwrap();
+    (e, taps)
+}
+
+fn captures(taps: &[Shared]) -> Vec<Capture> {
+    taps.iter().map(Shared::snapshot).collect()
 }
 
 /// Engine fed by the bridge: host events forwarded into the ring, drained by the engine side.
-fn live(forward: bool) -> LleEngine<Box<dyn nord_lle::arm::ArmHost>> {
-    let mut e = engine();
+fn live(forward: bool) -> (Engine, Vec<Shared>) {
+    let (mut e, taps) = engine();
     let mut bridge = LleBridge::active(256);
     let mut ends = bridge.take_engine_ends().unwrap();
     for block in 0..BLOCKS {
@@ -141,12 +153,10 @@ fn live(forward: bool) -> LleEngine<Box<dyn nord_lle::arm::ArmHost>> {
                 for ev in &events {
                     bridge.forward_host_event(ev);
                 }
-                bridge.scan_params();
-                bridge.end_block();
             });
             assert_eq!(
                 allocs, 0,
-                "block {block}: the host side of the bridge must not allocate"
+                "block {block}: forward_host_event must not allocate"
             );
         }
         let drained = drain_stamped(&mut e, &mut ends.events);
@@ -158,12 +168,12 @@ fn live(forward: bool) -> LleEngine<Box<dyn nord_lle::arm::ArmHost>> {
         e.run_ticks(TICKS_PER_BLOCK).unwrap();
     }
     assert_eq!(bridge.overflow_count(), 0);
-    e
+    (e, taps)
 }
 
 /// The offline reference: the same events, converted the same way, applied at the same tick.
-fn offline() -> LleEngine<Box<dyn nord_lle::arm::ArmHost>> {
-    let mut e = engine();
+fn offline() -> (Engine, Vec<Shared>) {
+    let (mut e, taps) = engine();
     for block in 0..BLOCKS {
         for ev in script(block) {
             let core = to_core_midi_event(&ev).expect("the script holds forwardable events");
@@ -171,13 +181,13 @@ fn offline() -> LleEngine<Box<dyn nord_lle::arm::ArmHost>> {
         }
         e.run_ticks(TICKS_PER_BLOCK).unwrap();
     }
-    e
+    (e, taps)
 }
 
 #[test]
 fn the_live_bridge_and_the_offline_engine_produce_identical_samples() {
-    let (mut a, mut b) = (live(true), offline());
-    let bits = |e: &LleEngine<_>| -> Vec<u32> {
+    let ((mut a, ta), (mut b, tb)) = (live(true), offline());
+    let bits = |e: &Engine| -> Vec<u32> {
         let h = e.host();
         h.left.iter().chain(&h.right).map(|x| x.to_bits()).collect()
     };
@@ -191,6 +201,18 @@ fn the_live_bridge_and_the_offline_engine_produce_identical_samples() {
         "events reached ARM0: {}",
         a.stats.events_midi
     );
+    // the ARM message stream itself: every chip accepted the same messages before the same
+    // passes and produced the same digest, so the equality above is not a coincidence of sums
+    let (ca, cb) = (captures(&ta), captures(&tb));
+    assert_eq!(
+        ca, cb,
+        "per chip: output digest, passes and accepted ARM messages"
+    );
+    assert!(
+        ca.iter().take(2).all(|c| c.posts.len() >= 16),
+        "the tone chips took the note words: {:?}",
+        ca.iter().map(|c| c.posts.len()).collect::<Vec<_>>()
+    );
     // finite, and not silence: equality of two silent runs would prove nothing
     let h = a.host();
     assert!(h.left.iter().chain(&h.right).all(|x| x.is_finite()));
@@ -203,15 +225,21 @@ fn the_live_bridge_and_the_offline_engine_produce_identical_samples() {
 #[test]
 fn without_the_forwarded_events_the_live_run_differs() {
     // the negative control: the comparison above is sensitive to the events
-    let (silent, mut played) = (live(false), live(true));
+    let ((mut silent, ts), (mut played, tp)) = (live(false), live(true));
     assert_ne!(silent.host(), played.host());
-    assert_ne!(
-        {
-            let mut s = silent;
-            s.digest()
-        },
-        played.digest()
-    );
+    assert_ne!(silent.digest(), played.digest());
+    assert_ne!(captures(&ts), captures(&tp));
+}
+
+#[test]
+fn the_counter_sees_an_allocation() {
+    // positive control: a counter that always reads 0 would make the zero assertions empty
+    let n = count_allocator_calls(|| {
+        let v: Vec<u8> = Vec::with_capacity(64);
+        std::hint::black_box(&v);
+    });
+    assert!(n >= 1, "{n}");
+    assert_eq!(count_allocator_calls(|| {}), 0);
 }
 
 #[test]

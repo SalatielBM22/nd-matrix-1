@@ -41,6 +41,7 @@ struct Args {
     ticks: u64,
     threads: usize,
     pins: PathBuf,
+    pins_given: bool,
     mode: Mode,
 }
 
@@ -52,6 +53,7 @@ fn parse(args: &[String]) -> Result<Args, String> {
         ticks: DEFAULT_TICKS,
         threads: DEFAULT_THREADS,
         pins: default_path(),
+        pins_given: false,
         mode: Mode::Check,
     };
     let mut it = args.iter();
@@ -67,7 +69,10 @@ fn parse(args: &[String]) -> Result<Args, String> {
             }
             "--ticks" => a.ticks = val()?.parse().map_err(|e| format!("--ticks: {e}"))?,
             "--threads" => a.threads = val()?.parse().map_err(|e| format!("--threads: {e}"))?,
-            "--pins" => a.pins = val()?.into(),
+            "--pins" => {
+                a.pins = val()?.into();
+                a.pins_given = true;
+            }
             "--check" => a.mode = Mode::Check,
             "--write" => a.mode = Mode::Write,
             "--matrix" => a.mode = Mode::Matrix,
@@ -79,6 +84,11 @@ fn parse(args: &[String]) -> Result<Args, String> {
     }
     if a.dir.is_none() && !a.synthetic {
         return Err("usage: lle_golden (--dir DIR | --synthetic) [--scenario NAME]... [--ticks N] [--threads N] [--pins FILE] [--check | --write | --matrix]".into());
+    }
+    if a.synthetic && !a.pins_given && a.mode != Mode::Matrix {
+        // the synthetic world writes `name@ticks` keys like the firmware: on the default pin file
+        // it would replace or be compared with the real pins
+        return Err("--synthetic with --write or --check needs --pins FILE (the default file holds the firmware pins)".into());
     }
     if a.ticks == 0 || a.threads == 0 {
         return Err("--ticks and --threads must be at least 1".into());
@@ -97,7 +107,12 @@ pub fn run(args: &[String], out: &mut String) -> Result<bool, String> {
         _ => Box::new(SynthWorld),
     };
     let _ = writeln!(out, "world: {}", world.label());
-    let mut pins = Pins::load(&a.pins)?.unwrap_or_default();
+    // the matrix needs no pins: a damaged pin file must not stop it
+    let mut pins = if a.mode == Mode::Matrix {
+        Pins::default()
+    } else {
+        Pins::load(&a.pins)?.unwrap_or_default()
+    };
     let mut ok = true;
     let mut wrote = false;
     for sc in &a.scenarios {
@@ -256,6 +271,8 @@ mod tests {
             &["--synthetic", "--scenario", "nope"],
             &["--synthetic", "--ticks"],
             &["--synthetic", "--threads", "x"],
+            &["--synthetic", "--write"],
+            &["--synthetic", "--check"],
         ] {
             assert!(go(bad).0.is_err(), "{bad:?}");
         }

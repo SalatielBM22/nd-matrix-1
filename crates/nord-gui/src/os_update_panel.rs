@@ -27,13 +27,20 @@ pub struct OsUpdatePanel {
 impl OsUpdatePanel {
     /// `env` is the value of `NS4_WAVE_TABLES` at start (after the saved default was applied).
     pub fn new(config: Option<PathBuf>, env: Option<&str>) -> Self {
+        Self::with_args(config, env, &[])
+    }
+
+    /// [`Self::new`] for a binary with a command line: `args` may carry `--engine <hle|lle>`, which
+    /// the engine selector shows as an override of this run. The plugin has no such flag and uses
+    /// [`Self::new`].
+    pub fn with_args(config: Option<PathBuf>, env: Option<&str>, args: &[String]) -> Self {
         let status = match &config {
             Some(c) => firmware_setting::status(env, c),
             None => firmware_setting::status(env, Path::new("")),
         };
         let session = status.path.as_ref().map(|(p, _)| p.clone());
         Self {
-            engine: crate::engine_panel::EnginePanel::new(config.clone()),
+            engine: crate::engine_panel::EnginePanel::new(config.clone(), args, session.as_deref()),
             config,
             session,
             status,

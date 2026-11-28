@@ -47,10 +47,14 @@ Jitter: p99 is 1.5x to 2.5x the mean for the 300 to 450 us passes and the worst 
 
 ### Not measured (blockers, listed on purpose)
 
-| Core | Why |
+Updated 2026-11-28 (section "Message scripts for every core and the sample chips as ISR jobs"): the blockers of the first benchmark are closed, except that ORG Core1 needs the preset of PR #717.
+
+| Core | State |
 |---|---|
-| ORG Core1, FX Core1/Core2 | the `org` and `pno` presets fault at boot on these images (`unimplemented at 0x1286f4` for FX Core2, `0x121182` for ORG Core1 with the PNO preset): their entry pcs, gates and message scripts are not in `live_presets.rs`. Needs their own presets (follow-up) |
-| SY1SY2, SMP | interrupt-driven (`live_sy`, `live_smp`), no poll loop: `pass_sched` runs poll-loop passes only. Needs the `SyModel` ISR driver as a job type (follow-up). Their step counts per audio interrupt come from `sy-smp-audio.md`, not from this benchmark |
+| ORG Core1 | **Script ready; measured with PR #717's preset, which is not in this branch.** `lle_core_scripts.py` writes its script (13,510 messages); the `org1` preset (entry `0x125C88`, poll loop `0x125DF3`, Core1 gates) is in PR #717, so `lle_sharc_bench` cannot boot it from this branch (under the `org` preset it spins at `DM(0x3108C06C)`). With #717 merged into a scratch tree: 4,265 steps per pass idle (the figure of #717), **6,377 loaded, 446.3 us median (x9.7)**, the same steps as ORG Core2 |
+| FX Core1/Core2 | **Closed** (`ns4-lle4`, `fx1` / `fx2` presets, `FxDrive`): 3 370 and 3 220 steps per pass, with or without the ARM scripts (the 3 495 / 2 765 messages do not change the pass) |
+| PNO Core2 under load | **Closed**: script from a real ARM0 run (organ program and piano program, key held), 6 378 steps per pass against 4 266 idle |
+| SY1SY2, SMP | **Closed**: interrupt-driven job type in `pass_sched` (`PassJob::isr`, `pass_sched/isr.rs`): 2 audio interrupts per pass on the `SyModel` driver, ARM messages through the command FIFO; 9 460 and 2 636 steps per pass |
 | 128/256/512-frame buffers | a buffer of N frames is N/2 passes, so the per-pass budget is unchanged (512 frames = 256 passes in 11.8 ms). Larger buffers only absorb jitter, they do not lower the throughput needed |
 
 ## 3. Risks found
@@ -375,6 +379,73 @@ By the profiles (shares inflated by the profiler, so upper bounds): generic `aot
 
 Reproduce: `target/lle/gen.sh` (modules incl. `--ev`), `target/lle/build.sh OUT`, then `NORD_SHARC_AOT_TAG=ORG2E sharc_jit_diff IMG $(cat org2.run) --aot-top 999 --chunk 20000` and `lle_sharc_bench --engine aot --profile --core ORGc2=...,ORG2E` (scripts are local, same commands as "Reproduce" below with `sharc-aot --ev`).
 
+## Message scripts for every core and the sample chips as ISR jobs (2026-11-28, `ns4-lle4`)
+
+Checked: 2026-11-28
+Sources (local, never committed): OS v1.66 container (`fw_v1.66.bin`, fnv1a64 `5fd75f195e3671be`) unpacked to `target/fw_unpacked/`, the five DSP images from it (`tools/ns4_dsp_images.py`, `ns4_dsp_ldr.py --sram`, `ns4_dsp_raw.py --sram`; v1.68 images are identical, [os-1-68-vs-1-66](os-1-68-vs-1-66.md)), the programs "B3 Chords n Solo" and "Astoria Grand" from `Nord Stage 4 Factory Restore RevK v1.66.ns4b` (`ns4 backup --extract`), the ARM boot log of `tools/arm_bulk_tables.py capture` (80,815 messages); `tools/arm_org_stream.py`, `tools/lle_core_scripts.py` (new), `crates/nord-sharc/src/runner/pass_sched/{mod,isr}.rs`, `crates/nord-tools/src/bin/lle_sharc_bench*`, `crates/nord-lle/tests/isr_chips.rs`; [org-system-run](org-system-run.md), [sy-smp-audio](sy-smp-audio.md), [lle4-live-audio](lle4-live-audio.md) (PR #717).
+Question: the 300-pass benchmark covered ORG Core2 under load and PNO Core1/Core2 and FX on idle-state images. What does every core cost when it is driven the way the real ARM drives it, and can SY1SY2 and SMP, which have no poll loop, be part of the same scheduler run?
+
+Tags follow `.agents/rules/provenance-in-code.md`.
+
+### Scripts (`tools/lle_core_scripts.py`)
+
+One run of the real ARM firmware (boot log, 800 load ticks, 300 idle ticks, then C4 down and held for 40 ticks) writes one script per DSP core into a git-ignored directory (`<stem>.script` with natural pass numbers, `<stem>.flat.script` with every message before pass 0, `manifest.json` with counts and FNV-1a of each script, no words). Routing is `nord_lle::route::classify`, L2 window stores included (they go to core 2 of the chip as data word `byte >> 2`). Messages per core (B3 Chords n Solo; the Astoria Grand run differs by 21 messages in the load phase and by the key, below):
+
+| Core | Boot | Load | Idle | Key held | Total (flat) | Preset |
+|---|---:|---:|---:|---:|---:|---|
+| PNO Core1 | 22,465 | 7,340 | 3 | 126 | 29,934 | `pno` |
+| PNO Core2 | 18,507 | 912 | 0 | **0** | 19,420 (+1 stub) | `org` |
+| ORG Core1 | 12,597 | 912 | 0 | 0 | 13,510 | `org1` (PR #717) |
+| ORG Core2 | 24,417 | 912 | 0 | 0 | 25,330 | `org` |
+| FX Core1 | 1,655 | 1,840 | 0 | 0 | 3,495 | `fx1` |
+| FX Core2 | 860 | 1,905 | 0 | 0 | 2,765 | `fx2` |
+| SY1SY2 | 290 | 0 | 0 | 0 | 290 | `sy` |
+| SMP | 24 | 1,516 | 0 | 0 | 1,540 | `smp` |
+
+VERIFIED (run): the counts equal those of [org-system-run](org-system-run.md) s2 and [lle4-live-audio](lle4-live-audio.md) s1 (load 912 / 7,340 / 1,840 / 1,905 / 1,516, boot 80,815 in all); the 912 load messages of PNO Core2 are word for word the committed `docs/research/data/org-system-load-core2.script` (sorted `W1 W2` equal). **The key does not reach PNO Core2**: with the organ program and with the piano program (Astoria Grand) the key phase sends 126 / 3 messages to PNO Core1 and none to any other core, so "a loaded pass with a key held" of PNO Core2 is the loaded pass: boot plus load. The scripts of the cores that run under `org` / `org1` start with the stub `0 0x3e021 1` (the external-port DMA register of [org-system-run](org-system-run.md) s1, ASSUMED value 1).
+
+### Interrupt-driven job type
+
+`PassJob` has a field `isr: Option<IsrDrive>` next to `fx` (`FxDrive`). `PassJob::from_preset` fills it for the `sy` and `smp` presets and forces the interpreter. The scheduler is unchanged: `before_pass` queues the due messages in the `SyModel` FIFO queue (opcode 0 pairs, `DM(word1) = word2`) instead of storing them, skips the input refresh (these chips have no DMA input words) and `run_pass` runs `SyModel::pass`: per audio interrupt a FIFO reset interrupt (vector 13) with up to the ISR's cap of queued pairs, the staging refill, and the audio interrupt (vector 17); a pass is 2 interrupts (`lle_system::SY_ISRS` = `audio_clock::FRAMES_PER_PASS`, VERIFIED for PNO core 1 in [audio-clock](audio-clock.md), ASSUMED for SY1SY2 and SMP). `IsrStats` folds every tapped frame into frames, non-zero frames, peak, non-finite words and a word-wise FNV-1a digest, so a benchmark run carries its own output proof (`lle_sharc_bench` prints one `isr` line per such core). `sy-smp-audio.md` gives the ISR's structure but no step counts; they are measured here.
+
+### Proof per driver
+
+| Test | Needs | Shows |
+|---|---|---|
+| `pass_sched/isr_job_tests.rs` (synthetic `RTI` vectors) | nothing | a threaded ISR job next to a poll job counts 2 frames per pass; messages are queued, not stored; equal digests on two runs, different on a different frame; silence is not audible; a stuck interrupt fails the pass with the model's error |
+| `crates/nord-lle/tests/isr_chips.rs` | `NS4_LLE_DIR` | SY and SMP on the real images: two runs from the same image give equal digests and step counts, no non-finite word, 2 frames per pass, FIFO drained |
+| same, SY voice | `NS4_LLE_DIR` | the ARM's own "prepare" and "go" messages, the pitch entry and a sine in the ring ([sy_voice_sine.scn](../../tools/oracle_scenarios/sy_voice_sine.scn)): 116 of 120 frames non-zero, peak 0.4546, steps per pass 9,503 to 9,780 |
+| same, SMP voice | `NS4_LLE_DIR` | one voice record on a synthetic 8-bit CNSP page (`smp_page::synthetic_page`, no `.npno`), gates opened by ARM messages, bus pointer on the post stage: 193 of 200 frames non-zero, peak 0.1135, steps per pass 2,736 to 2,889 |
+| same, real ARM messages | `NS4_LLE_DIR/scripts/` | SY: 290 messages in 5 FIFO resets, queue empty, 9,460 to 9,504 steps per pass; SMP: 1,540 in 97 resets, queue empty, 1,709 to 3,633 steps per pass; both silent (no voice start, as in [lle4-live-audio](lle4-live-audio.md)) |
+| same, PNO Core2 | `NS4_LLE_DIR/scripts/` | the 19,420-message history: every pass returns to the poll loop, two runs end in the same state (`state_mismatch` empty), 6,378 steps per pass against 4,266 idle, pass buffers finite |
+
+Without the images the tests print `skipped` and pass. The SY and SMP stimuli stand in for what the ARM never sends in the engine runs (no program makes it start a sample or piano voice, [lle4-live-audio](lle4-live-audio.md) s1); the ring fill and the SMP voice record are the DMA / ARM-record stand-ins of the oracle scenarios, written by the test, not by the driver. PNO Core2, ORG Core2, FX Core2 produce no audio in any state tried.
+
+### Measurement (interpreter, one core at a time, 300 passes after 150 warm-up, median of 3 runs)
+
+The budget is `audio_clock::PASS_PERIOD_S` = 46.08 us. Container with 4 vCPUs, other work on the host (single runs vary by up to 1.4x: PNO Core1 667 to 720 us, FX Core2 157 to 276 us), so the step counts are exact and the times are EMPIRICAL with that band. Scripts: `.reference/scripts/b3/*.flat.script` (every message before pass 0, key held).
+
+| Core | State | Steps/pass | Median us | x of 46.08 us | Before (idle image) |
+|---|---|---:|---:|---:|---|
+| PNO Core1 | boot + load + key | 7,890 | 671.8 | **14.6** | 1,214 steps, x1.3 |
+| PNO Core2 | boot + load | 6,378 | 433.1 | 9.4 | 4,266 steps, x6.9 to x7.5 |
+| ORG Core2 | boot + load | 6,377 | 439.5 | 9.5 | 6,280 (load only) |
+| ORG Core1 (`org1` of PR #717, scratch tree) | boot + load | 6,377 | 446.3 | 9.7 | not run (spun under `org`) |
+| FX Core1 | boot + load | 3,370 | 181.5 | 3.9 | same |
+| FX Core2 | boot + load | 3,220 | 157.7 | 3.4 | same |
+| SY1SY2 | 290 boot words, no voice | 9,460 (4,730 per interrupt) | 290.3 | 6.3 | not run |
+| SMP | 1,540 words, no voice | 2,636 (1,318 per interrupt; 2,898 idle) | 132.2 | 2.9 | not run |
+
+With only the 912 load messages (no boot stream) PNO Core2 takes 6,281 and ORG Core2 6,280 steps: the 18,507 and 24,417 boot messages add 97 steps. ORG Core2 6,377 equals the "6,377 steady" of [org-system-run](org-system-run.md) s2.
+
+### What this changes
+
+* **The "PNO Core1 x1.3" of the first benchmark and of the "Total host need" tables is the bare image.** With the real ARM stream PNO Core1 takes 7,890 steps per pass (x14.6 on the interpreter), the slowest core in the set; this was already in [org-system-run](org-system-run.md) s6 (x14.2) and is now measured in the same scheduler as the others. PNO Core2 under load (6,378) is the ASSUMED "costs like ORG Core2 (6,280)" of the PNO Core2 section, now measured.
+* **SY1SY2 is not "PNO Core1" in the 8-core projection (ASSUMED x1.3): 9,460 steps per pass, x6.3.** SMP is x2.9, FX Core1/Core2 x3.9 / x3.4. The projection row of the verdict table becomes: PNO Core1 671.8 + PNO Core2 433.1 + ORG Core2 439.5 + FX 181.5 + 157.7 + SY 290.3 + SMP 132.2 = **2,306 us = 50.0 budget periods of one host core** on the interpreter for the seven cores of this branch, plus ORG Core1 (446.3 us, preset of PR #717): **2,752 us = 59.7 budget periods for all eight cores**. The AOT modules (ORG2, PNO2) were built from idle-state pc sets and cut ORG Core2 to x3.5 and PNO Core2 to x2.9 on those passes; they are not re-diffed on the loaded passes, so the interpreter figures above are the ones that hold for the loaded state.
+* The verdict is unchanged and the gap is wider than the first table said: the slowest core under real load is PNO Core1 (x14.6 interpreted), not ORG Core2.
+
+Not measured: the AOT or uop tiers on the loaded passes; ORG Core1 from this branch alone (it needs PR #717's preset; ORG Core1 and ORG Core2 were measured back to back on the quiet host: 446.3 and 443.9 us); SY and SMP with voices started by the real ARM (no program does it, the sample and piano library is read through storage that `Arm0` does not model); a quiet host.
+
 ## Alternatives (what to do instead)
 
 - **HLE hybrid** (recommended by the numbers): run LLE only for cores that fit the budget and keep the Rust HLE engines for the rest. On these measurements only PNO Core1 (x1.6 over, closest) could ever fit; ORG/PNO Core2 are x7 to x8 over.
@@ -389,8 +460,8 @@ Reproduce: `target/lle/gen.sh` (modules incl. `--ev`), `target/lle/build.sh OUT`
 
 ## Follow-ups
 
-- Presets and message scripts for ORG Core1 (FX Core1/Core2 done in `ns4-lle4`); SY1SY2/SMP as ISR-driven jobs in `pass_sched`, so the 300-pass benchmark covers all five chips.
-- AOT module for PNO Core2: done (section "PNO Core2 AOT module"). Still open: a PNO Core2 message script for a loaded pass; a re-measure on a quiet host; lowering of the 475 generic `aot_step` steps (below the noise band, see Step 4 there). The 14 refused block entries per pass are gone with the event-aware blocks (D258, section "Stages C and D").
+- ORG Core1: its script exists (`lle_core_scripts.py`); the preset is PR #717's `org1`, then `lle_sharc_bench --core ORGc1=...,org1,.../org1.flat.script` measures it. FX Core1/Core2, SY1SY2, SMP and PNO Core2 under load: done (section "Message scripts for every core and the sample chips as ISR jobs").
+- AOT module for PNO Core2: done (section "PNO Core2 AOT module"). Still open: regenerate the PNO Core2 and ORG Core2 AOT modules from the pc sets of the loaded pass (the script exists now) and diff them 1:1; a re-measure on a quiet host; lowering of the 475 generic `aot_step` steps (below the noise band, see Step 4 there). The 14 refused block entries per pass are gone with the event-aware blocks (D258, section "Stages C and D").
 - Fast-vs-Exact: measured 2026-11-27 on ORG and PNO Core2 with `fast_vs_exact` (state error 2e-5 relative, bounded; `sharc-kernel-speed.md`, D256). The SNR in dB of the output is still open: both streams are silent.
 - Listening/null test for the fast-f32 tier, only if the compute share of the pass becomes native.
 

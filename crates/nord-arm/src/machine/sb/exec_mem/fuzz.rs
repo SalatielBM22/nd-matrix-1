@@ -354,7 +354,8 @@ fn every_mutant_is_killed_by_the_differential_suite() {
 
 #[test]
 fn the_mutant_ids_are_unique_in_the_block_of_this_package_and_each_has_a_site() {
-    let source = include_str!("../exec_mem.rs");
+    // the sites live in `exec_mem.rs` and, for `LDM`/`STM`, in its `block.rs`
+    let source = [include_str!("../exec_mem.rs"), include_str!("block.rs")].concat();
     let mut ids: Vec<u32> = MUTANTS.iter().map(|m| m.0).collect();
     ids.sort_unstable();
     ids.dedup();

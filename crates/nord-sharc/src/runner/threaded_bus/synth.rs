@@ -1,3 +1,9 @@
+//! Provenance: every coefficient, seed and increment below is ASSUMED. They are arbitrary test
+//! values, chosen only so the arithmetic is stateful and order sensitive (a changed sum order, a
+//! frame one tick early or late, or a repeated frame changes the output bits). Nothing is compared
+//! with hardware or firmware; nothing here would be confirmed by anything but the equivalence
+//! tests themselves.
+//!
 //! Synthetic nodes for the threaded-bus tests: stateful, order-sensitive stand-ins for the ORG/PNO
 //! producers, the SY/SMP sources and the FX consumers, plus a wrapper that injects timing jitter
 //! and faults. No firmware, no `Core`: the state is plain `f32` arithmetic whose result changes if
