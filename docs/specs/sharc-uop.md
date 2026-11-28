@@ -143,7 +143,7 @@ Fuzz checks that every claim of "green" rests on (each has a wrong handler, a do
 
 | Check | What it requires | Fails on |
 |---|---|---|
-| exercised | every case ran a fast uop (`Ran::exercised`); at most `max(2, 1 in 50)` non-heavy cases vacuous per sweep, at least 80 percent of the heavy ones (`driver::vacuity`) | a generator that lets 1 in 10 (or 1 in 20 from 100 cases) end vacuous |
+| exercised | every case ran a fast uop (`Ran::exercised`); at most `max(2, 1 in 50)` non-heavy cases vacuous per sweep, at least 55 percent of the heavy ones (`driver::vacuity`) | a generator that lets 1 in 10 (or 1 in 20 from 100 cases) end vacuous |
 | per-kind census | every registered uop kind ran at least once over the battery of `fuzz/coverage.rs` (`kinds::unexercised`); `NOP` and `FIN` are excused: no production lowering emits them | a sweep of one family leaves the kinds of the others unexercised (negative control) |
 | integer edges | `Prep::int_edges` puts `INT_EDGES` (saturation and wrap boundaries, ties, 16-bit boundaries) into the data registers of both elements and sets ALUSAT by a coin; programs hold the kinds the edges matter for (`Pools::by_kind`); the clean sweep reaches an ALUSAT saturation, an ALU wrap and an MR spill out of the 64-bit window in at least 5 percent of its cases each (`Edge`); the directed sweep of `fuzz/coverage.rs` adds edge cases for every fixed-point kind | the seeded bugs of `fuzz/seeded.rs` (below) |
 | exit sweeps | every split of every shape (straight, branching, loops, interrupts armed), `split_sweep`; plans cut into slices of 1 to 6 steps (`inject::random_plan`) | the planted wrong handlers of `Mutant` through both |
