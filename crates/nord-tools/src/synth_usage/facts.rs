@@ -140,7 +140,7 @@ fn filter_facts(l: &SynthLayerDecoded, out: &mut Vec<Fact>) {
     push(
         out,
         "filter.resonance",
-        bucket(l.filter_resonance / 0.95, &[0.05, 0.25, 0.5, 0.75]),
+        bucket(l.filter_resonance, &[0.05, 0.25, 0.5, 0.75]),
     );
     push(
         out,

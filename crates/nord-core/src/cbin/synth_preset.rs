@@ -452,7 +452,11 @@ fn unpack_synth_layer_pair(
         filter_on,
         filter_cutoff_hz: FILTER_CUTOFF_HZ_TABLE[(flt_freq_raw as usize).min(127)],
         filter_cutoff_morph,
-        filter_resonance: (flt_res_raw as f32 / 127.0) * 0.95,
+        // VERIFIED: the stored knob `0..=127` is the firmware resonance word, table position
+        // `128 knob / 127` (`synth::fw_filter_law`, oracle, 128 of 128 knobs, test
+        // `a_recalled_resonance_knob_reaches_the_firmware_table_position`). The earlier
+        // `0.95` cap (ASSUMED) is gone (audit G06).
+        filter_resonance: flt_res_raw as f32 / 127.0,
         filter_resonance_morph,
         filter_drive,
         filter_env_amount: flt_env_raw as f32 / 127.0,
@@ -721,7 +725,7 @@ fn pack_synth_layer_pair(
     write_morph(
         w,
         sound_base + 252,
-        ((layer.filter_resonance / 0.95).clamp(0.0, 1.0) * 127.0).round() as u32,
+        (layer.filter_resonance.clamp(0.0, 1.0) * 127.0).round() as u32,
         layer.filter_resonance_morph,
         7,
         127,
@@ -936,6 +940,43 @@ mod tests {
         assert!((l.glide - 10.0).abs() < 1e-4);
         assert_eq!(l.unison, 3);
         assert!((l.vibrato_delay_sec - 3.0).abs() < 1e-4);
+    }
+
+    #[test]
+    fn resonance_decodes_as_the_knob_over_127_and_packs_back() {
+        // The program stores the knob 0..=127; the firmware reads its table position as
+        // `128 knob / 127` (`synth::fw_filter_law`), so the full knob must decode to 1.0.
+        for raw in [0u32, 1, 64, 100, 126, 127] {
+            let mut buf = blank_payload();
+            put(&mut buf, SOUND_A + 252, raw, 7);
+            let dec = SynthPresetDecoded::unpack(&buf).unwrap();
+            let want = raw as f32 / 127.0;
+            assert!(
+                (dec.layer_a.filter_resonance - want).abs() < 1e-6,
+                "{raw}: {}",
+                dec.layer_a.filter_resonance
+            );
+            let repacked = dec.pack().unwrap();
+            assert_eq!(repacked, buf, "knob {raw} must round trip bit-identical");
+        }
+    }
+
+    #[test]
+    fn a_recalled_resonance_knob_reaches_the_firmware_table_position() {
+        // VERIFIED (`synth::fw_filter_law`, all 128 knobs): position `128 knob / 127`, clipped at
+        // `127.999`. The default engine path (`fw_resonance`, D223) maps the decoded value through
+        // `resonance_position`; the old 0.95 scale stopped a full knob at 121.6 and knob 64 at 61.3.
+        for raw in [127u32, 100, 64, 0] {
+            let want = (128.0 * raw as f32 / 127.0).min(127.999);
+            let mut buf = blank_payload();
+            put(&mut buf, SOUND_A + 252, raw, 7);
+            let dec = SynthPresetDecoded::unpack(&buf).unwrap();
+            let mut synth = crate::synth::SynthLayer::new(48_000.0);
+            let mut cutoff_morph = crate::morph::MorphParameter::new(0.0);
+            crate::synth_params::apply_decoded_layer(&mut synth, &mut cutoff_morph, &dec.layer_a);
+            let pos = crate::synth::fw_filter_law::resonance_position(synth.resonance);
+            assert!((pos - want).abs() < 2e-3, "knob {raw}: {pos} vs {want}");
+        }
     }
 
     #[test]
