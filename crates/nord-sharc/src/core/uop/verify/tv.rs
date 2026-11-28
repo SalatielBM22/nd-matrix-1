@@ -22,9 +22,7 @@ pub fn validate(core: &mut Core, states: u32, seed: u64, steps: u64) -> Result<u
     for _ in 0..states {
         start.restore(core);
         fill_state(core, &mut rng, simd);
-        match shadow_run(core, |c| {
-            let _ = c.run_uop(steps);
-        }) {
+        match shadow_run(core, |c| c.run_uop(steps)) {
             Shadow::Match => compared += 1,
             Shadow::Mismatch(d) => return Err(d),
             Shadow::Skipped => {}

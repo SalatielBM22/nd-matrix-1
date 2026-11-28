@@ -13,35 +13,35 @@
 
 use super::mutant;
 use crate::machine::sb::bus::SbBus;
-use crate::machine::sb::exec_alu::exec_dp;
-use crate::machine::sb::exec_mem::exec_mem;
+use crate::machine::sb::exec_alu::{cmp_imm, cmp_reg, tst_imm};
+use crate::machine::sb::exec_mem::single;
 use crate::machine::sb::uop::{holds, k, Uop};
 
 /// The compare or test half of a `CMP_GUARD_*` / `TST_GUARD_I`, then the guard: `true` when the
-/// trace leaves through the exit of `u`.
+/// trace leaves through the exit of `u`. The fused uop carries the operands of its first half in
+/// the fields the unfused `CMP_IMM`, `CMP_REG` and `TST_IMM` read (`rn`, `rm`, `imm`, `sh`).
 #[inline(always)]
-pub(super) fn cmp_guard(r: &mut [u32; 16], f: &mut u8, u: &Uop) -> bool {
-    let kind = match u.kind {
-        k::CMP_GUARD_I => k::CMP_IMM,
-        k::CMP_GUARD_R => k::CMP_REG,
-        _ => k::TST_IMM,
-    };
-    let mut a = Uop::new(kind, u.pc);
-    (a.rn, a.rm, a.imm, a.sh) = (u.rn, u.rm, u.imm, u.sh);
-    if mutant(420) && kind == k::TST_IMM {
-        a.sh = 1; // the shifter carry is always the old C
-    }
-    if mutant(416) {
-        exec_dp(r, &mut f.clone(), &a);
-    } else {
-        exec_dp(r, f, &a);
+pub(in crate::machine::sb) fn cmp_guard(r: &mut [u32; 16], f: &mut u8, u: &Uop) -> bool {
+    let mut scratch = *f;
+    // mutant 416: the compare leaves the flags alone
+    let flags = if mutant(416) { &mut scratch } else { &mut *f };
+    match u.kind {
+        k::CMP_GUARD_I => cmp_imm(r, flags, u),
+        k::CMP_GUARD_R => cmp_reg(r, flags, u),
+        _ if mutant(420) => {
+            // the shifter carry is always the old C
+            let mut a = *u;
+            a.sh = 1;
+            tst_imm(r, flags, &a);
+        }
+        _ => tst_imm(r, flags, u),
     }
     holds(u.cond, *f) != mutant(415)
 }
 
 /// `mov rd, #a ; mov rn, #b` with `a = imm & 0xFFFF`, `b = imm >> 16` (no flags).
 #[inline(always)]
-pub(super) fn mov_pair(r: &mut [u32; 16], u: &Uop) {
+pub(in crate::machine::sb) fn mov_pair(r: &mut [u32; 16], u: &Uop) {
     debug_assert!(u.rd < 15 && u.rn < 15, "I2: MOV_PAIR never names r15");
     let (lo, hi) = (u.imm & 0xFFFF, u.imm >> 16);
     let (first, second) = if mutant(417) { (hi, lo) } else { (lo, hi) };
@@ -52,7 +52,7 @@ pub(super) fn mov_pair(r: &mut [u32; 16], u: &Uop) {
 /// `ldr rd, [rn, #a] ; ldr rm, [rn, #b]` with `a = imm & 0xFFFF`, `b = imm >> 16`, `rs` the flags
 /// of both and no write-back.
 #[inline(always)]
-pub(super) fn ldr_pair<B: SbBus>(r: &mut [u32; 16], bus: &mut B, u: &Uop) {
+pub(in crate::machine::sb) fn ldr_pair<B: SbBus>(r: &mut [u32; 16], bus: &mut B, u: &Uop) {
     let mut a = Uop::new(k::LDR_IMM, u.pc);
     (a.rd, a.rn, a.rs, a.imm) = (u.rd, u.rn, u.rs, u.imm & 0xFFFF);
     let mut b = Uop::new(k::LDR_IMM, u.pc.wrapping_add(4));
@@ -63,14 +63,15 @@ pub(super) fn ldr_pair<B: SbBus>(r: &mut [u32; 16], bus: &mut B, u: &Uop) {
     if mutant(419) {
         b.rd = u.rd;
     }
-    exec_mem(r, bus, &a);
-    exec_mem(r, bus, &b);
+    single::<B, true, false, false>(r, bus, &a);
+    single::<B, true, false, false>(r, bus, &b);
 }
 
 #[cfg(test)]
 pub(in crate::machine::sb) mod tests {
     use super::*;
-    use crate::machine::sb::exec_mem::{F_P, F_U};
+    use crate::machine::sb::exec_alu::exec_dp;
+    use crate::machine::sb::exec_mem::{exec_mem, F_P, F_U};
     use crate::machine::sb::testkit::oracle::oracle_trace_on;
     use crate::machine::sb::testkit::{random_cpu, CpuSnap, DiffRun, LogBus, Need, Rng};
     use crate::machine::sb::trace::testexec::suite;

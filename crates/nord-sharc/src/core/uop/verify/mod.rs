@@ -13,6 +13,7 @@ pub(crate) mod count_alloc;
 pub mod fuzz;
 pub mod gen;
 pub mod lockstep;
+pub mod lockstep_fw;
 pub mod mutate;
 pub mod shadow;
 pub mod snap;
