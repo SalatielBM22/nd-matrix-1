@@ -14,7 +14,8 @@
 //! | `ran` | the evidence of one run (counters, installs, interrupts taken, uops run per kind) |
 //! | `kinds`, `coverage` | the per-kind execution census: every registered uop kind must have run in the battery of sweeps |
 //! | `inject`, `interleave` | events (latched interrupts, IRPTL/IMASK writes, timers) at random step boundaries, slices of 1 to 6 steps, exit sweeps over every shape |
-//! | `plant` | the wrong handler planted in an engine core |
+//! | `plant`, `seeded` | the wrong handler planted in an engine core; seeded bugs that show only at the integer edges |
+//! | `edges` | the integer edges of the fixed-point unit (ALUSAT, wrap, rounding ties, MR spill) and the seeded bugs it must find |
 //! | `rig` | the translation service of a run (synchronous or a worker thread) |
 //! | `straight` | random straight programs per family, PEy on and off, block limits |
 //! | `control` | jumps, calls, DO and DO UNTIL (nested), delayed branches and their slots |
@@ -34,10 +35,12 @@ mod checked;
 mod control;
 mod coverage;
 mod driver;
+mod edges;
 mod events;
 mod findings;
 mod firmware;
 mod inject;
+mod int_edges;
 mod interleave;
 mod kinds;
 mod knobs;
@@ -46,6 +49,7 @@ mod plant;
 mod ran;
 mod rig;
 mod scenario;
+mod seeded;
 mod service;
 mod shapes;
 mod sieve;

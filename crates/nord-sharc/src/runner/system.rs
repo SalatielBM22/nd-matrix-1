@@ -9,9 +9,11 @@
 //! | `stub` | the audio-input refresh stub ([`refresh_inputs`]): the pass-input words that the hardware DMA writes are re-stored with their current value, so the cost of "a DMA touches the buffers" is paid but no data changes (no DMA model, ASSUMED) |
 //! | `sharc` | the interpreter steps from the trigger write to the poll loop |
 //!
-//! The pass period in audio time is `2 / frame_rate` seconds (ASSUMED, `docs/research/org-system-run.md`).
+//! The pass period in audio time is `FRAMES_PER_PASS / frame_rate` seconds, from the one module
+//! that holds the derived audio clock ([`crate::audio_clock`], `docs/research/audio-clock.md`).
 use super::msg::{deliver, Msg};
 use super::pass::{PassConfig, SEC_CSID};
+use crate::audio_clock;
 use crate::core::Core;
 use std::collections::BTreeSet;
 use std::time::{Duration, Instant};
@@ -21,15 +23,14 @@ use std::time::{Duration, Instant};
 /// two ranges as DMA-filled inputs; the oracle has no DMA, the stub only rewrites them.
 pub const INPUT_RANGES: [(u32, u32); 2] = [(0xB_0078, 20), (0xB_00C8, 12)];
 
-/// Audio frames per pass (ASSUMED, one LP24 path; see the research note).
-pub const FRAMES_PER_PASS: f64 = 2.0;
-/// Audio frame rate in Hz (ASSUMED: `docs/research/org-system-run.md`).
-pub const FRAME_RATE: f64 = 43_402.343_75;
+/// Audio frames per pass: [`audio_clock::FRAMES_PER_PASS`] (VERIFIED for PNO core 1, ASSUMED for
+/// the other chips, `docs/research/audio-clock.md`).
+pub const FRAMES_PER_PASS: f64 = audio_clock::FRAMES_PER_PASS as f64;
+/// Audio frame rate in Hz: [`audio_clock::FRAME_RATE_HZ`] (the rate the firmware was written for,
+/// `docs/research/audio-clock.md`).
+pub const FRAME_RATE: f64 = audio_clock::FRAME_RATE_HZ;
 
-/// Audio time of one pass in seconds.
-pub fn pass_period_s(frame_rate: f64) -> f64 {
-    FRAMES_PER_PASS / frame_rate
-}
+pub use crate::audio_clock::pass_period_s;
 
 /// Timing of one pass.
 #[derive(Clone, Copy, Debug, Default)]

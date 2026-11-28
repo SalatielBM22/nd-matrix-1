@@ -302,9 +302,7 @@ fn main() {
     if std::env::var("MICRO").is_ok() {
         return nord_arm::machine::micro::print_dispatch_rates(50_000_000);
     }
-    let code = std::fs::read(&a[1]).expect("code");
-    let sram = std::fs::read(&a[2]).expect("sram");
-    let eeprom = std::fs::read(&a[3]).expect("eeprom image");
+    let (code, sram, eeprom) = nord_tools::arm_bench::arm_inputs_from_args(&a);
     let scale: usize = std::env::var("PHASE_SCALE")
         .ok()
         .and_then(|v| v.parse().ok())
@@ -313,7 +311,8 @@ fn main() {
     if std::env::var("STEADY_BOOT").is_ok() {
         // same boot as `tools/arm_steady.py` (display stubs on, no board): null-call comparison
         let mut m = Machine::new();
-        m.prepare(&code, &sram).expect("init array");
+        m.prepare(&code, &sram)
+            .unwrap_or_else(|e| panic!("{}", m.stop_reason(e)));
         let (n, stop) = m.boot_to_main_loop(1_500_000_000);
         println!(
             "steady boot: {stop:?} pc={:#x} ~{n} instructions, nulls={}",
@@ -347,7 +346,8 @@ fn main() {
         }
     );
     let t = Instant::now();
-    m.prepare_system(&code, &sram).expect("init array");
+    m.prepare_system(&code, &sram)
+        .unwrap_or_else(|e| panic!("{}", m.stop_reason(e)));
     m.bus.i2c.as_mut().unwrap().load_image(&eeprom);
     let mut boot_stats = IdleStats::default();
     let (n, irqs, stop) = m.boot_system(1_500_000_000, &mut boot_stats);

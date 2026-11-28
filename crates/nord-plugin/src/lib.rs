@@ -23,6 +23,9 @@ pub mod library_host;
 #[cfg(test)]
 mod library_off_tests;
 pub mod library_select;
+pub mod library_state;
+#[cfg(test)]
+mod library_state_tests;
 pub mod lle_bridge;
 pub mod load_queue;
 pub mod loader;
@@ -85,6 +88,8 @@ pub struct NdMatrix1Plugin {
     pub library: Option<auto_library::LibraryLink>,
     /// The `library_program` value last sent to the worker; a change in `process()` sends again.
     last_library_program: i32,
+    /// The library file the worker was last pointed at (`resolve_library`).
+    library_served: Option<std::path::PathBuf>,
     /// Where the library comes from: the user's saved one, or what a test or tool sets.
     pub library_source: auto_library::LibrarySource,
     /// Opt-in live I/O bridge to the LLE layer (`lle_bridge`); off unless requested.
@@ -114,6 +119,7 @@ impl Default for NdMatrix1Plugin {
             telemetry,
             library: None,
             last_library_program: -1,
+            library_served: None,
             library_source: auto_library::LibrarySource::Saved,
             lle: lle_bridge::LleBridge::off(),
         }
@@ -203,7 +209,8 @@ impl Plugin for NdMatrix1Plugin {
         wave_tables::install_saved_in_background();
         // The saved sound library: the wanted program is decoded off-thread, queued, and
         // applied before the first block (the host may render at once).
-        if self.start_library(self.library_source.path()) {
+        let library = self.resolve_library();
+        if self.start_library(library) {
             auto_library::report(&format!(
                 "initialize: {:?} at {} Hz, loading program {}",
                 buffer_config.process_mode,

@@ -12,8 +12,10 @@ use super::shapes::{cb_insn, control, loops, straight, vary_cfg, ALL, REGS};
 use super::sieve::{pools, Fam};
 use super::state::Prep;
 use crate::core::uop::exec::h_flow::enc::{self, TRUE};
+use crate::core::uop::types::KindFamily;
 use crate::core::uop::types::UopKind;
 use crate::core::uop::verify::gen::{Rng, CODE_PC};
+use crate::core::Core;
 
 /// Kinds the engine registers and the production lowering never emits, with the reason.
 /// `FIN` is the kind of the design's "terminator that runs `finish_step`"; the translator sets
@@ -56,19 +58,59 @@ fn holding(rng: &mut Rng, pool: &[Vec<u16>]) -> Vec<u16> {
     p
 }
 
+/// Extra cases per fixed-point kind with the integer edges in the registers (`Prep::int_edges`),
+/// whether or not the first attempts ran the kind. ASSUMED: 6 reach ALUSAT on and off and a wrap
+/// for the common ALU kinds; the full directed sweep takes 6, a sweep restricted to some kinds
+/// ([`FOCUSED_EDGE_ATTEMPTS`]) more.
+const EDGE_ATTEMPTS: u64 = 6;
+
+/// Edge attempts per kind when `directed_with` is restricted to some kinds (the seeded bugs of
+/// `edges.rs`). EMPIRICAL: a rounding tie of the average (odd sum, even half, `IF TRUE`) is in
+/// about 1 case in 10; 64 attempts find it with a probability above 99.8 percent.
+pub(super) const FOCUSED_EDGE_ATTEMPTS: u64 = 64;
+
 /// The directed sweep: for each kind the pools hold, cases are drawn until the handler of that kind
-/// ran (at most [`ATTEMPTS`]); a divergence fails at once. Every case counts in the totals.
-fn directed() -> Totals {
+/// ran (at most [`ATTEMPTS`]); for the fixed-point kinds [`EDGE_ATTEMPTS`] more follow with the
+/// integer edges in the registers. `only` restricts the sweep to those kinds (empty: all of them). `hook` is planted in the engine core of every case (a seeded
+/// bug). Every case counts in the totals; the first divergence is the error.
+pub(super) fn directed_with(hook: Option<fn(&mut Core)>, only: &[u16]) -> Result<Totals, String> {
+    let edge_attempts = if only.is_empty() {
+        EDGE_ATTEMPTS
+    } else {
+        FOCUSED_EDGE_ATTEMPTS
+    };
     let mut rng = rng_for(105);
     let mut t = Totals::default();
-    for (kind, pool) in &pools().by_kind {
-        for attempt in 0..ATTEMPTS {
+    for (kind, pool) in pools()
+        .by_kind
+        .iter()
+        .filter(|(k, _)| only.is_empty() || only.contains(k))
+    {
+        let fixed = UopKind(*kind).family() == Some(KindFamily::Fixed);
+        // the plain attempts, until the kind ran; then the edge attempts of a fixed-point kind
+        let plan = (0..ATTEMPTS)
+            .map(|a| (a, false))
+            .chain((0..edge_attempts).map(|a| (a, true)));
+        for (attempt, edge) in plan {
+            let ran = t.kinds.get(kind).is_some_and(|c| c.ran > 0);
+            if (!edge && ran) || (edge && !fixed) {
+                continue;
+            }
             let seed = rng.next_u64();
             let p = holding(&mut rng, pool);
             let n = 6 + p.len() as u64 / 2;
             let mut s = Scenario::new("cov-by-kind", seed, p, n);
+            s.hook = hook;
             let simd = rng.below(2) == 1;
-            s.prep = if attempt < ATTEMPTS / 2 {
+            s.prep = if edge {
+                Prep {
+                    simd,
+                    stale: true,
+                    mr_edges: rng.below(2) == 0,
+                    int_edges: true,
+                    ..Prep::default()
+                }
+            } else if attempt < ATTEMPTS / 2 {
                 Prep {
                     simd,
                     stale: true,
@@ -80,28 +122,29 @@ fn directed() -> Totals {
             };
             s.cfg = vary_cfg(&mut rng);
             let r = run(&s).expect("armed");
-            assert!(
-                r.run.diff.is_none(),
-                "{kind:#x}: {:?}\n{}",
-                r.run.diff,
-                s.describe()
-            );
+            if let Some(d) = &r.run.diff {
+                return Err(format!("{kind:#x}: {d}\n{}", s.describe()));
+            }
             t.cases += 1;
+            t.edge[0] += u64::from(r.edge.saturated);
+            t.edge[1] += u64::from(r.edge.wrapped);
+            t.edge[2] += u64::from(r.edge.mr_spill);
             for (k, c) in &r.kinds {
                 let n = t.kinds.entry(*k).or_default();
                 n.ran += c.ran;
                 n.bailed += c.bailed;
             }
-            if t.kinds.get(kind).is_some_and(|c| c.ran > 0) {
-                break;
-            }
         }
     }
-    t
+    Ok(t)
+}
+
+fn directed() -> Totals {
+    directed_with(None, &[]).unwrap_or_else(|e| panic!("divergence: {e}"))
 }
 
 /// The sweeps: every shape of the fuzz once, `Totals` summed.
-fn battery() -> Totals {
+fn run_battery() -> Totals {
     let mut all = Totals::default();
     for fams in [&[Fam::Float][..], &[Fam::Fixed], &[Fam::Move], &ALL] {
         all.add(&sweep("cov-straight", 100, CASES, |rng, seed| {
@@ -193,6 +236,12 @@ fn battery() -> Totals {
         s
     }));
     all
+}
+
+/// The battery, run once per test binary: three tests read it.
+fn battery() -> &'static Totals {
+    static BATTERY: std::sync::OnceLock<Totals> = std::sync::OnceLock::new();
+    BATTERY.get_or_init(run_battery)
 }
 
 #[test]

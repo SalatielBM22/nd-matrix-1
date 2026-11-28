@@ -34,11 +34,8 @@ fn main() {
         .collect();
     let scale: usize = env("PHASE_SCALE", "100").parse().unwrap();
     let forced: Option<usize> = std::env::var("QUEUE").ok().and_then(|v| v.parse().ok());
-    let m = boot(
-        &std::fs::read(&a[1]).expect("code"),
-        &std::fs::read(&a[2]).expect("sram"),
-        &std::fs::read(&a[3]).expect("eeprom image"),
-    );
+    let (code, sram, eeprom) = nord_tools::arm_bench::arm_inputs_from_args(&a);
+    let m = boot(&code, &sram, &eeprom);
     let ticks = total_ticks(scale);
     for budget in budgets {
         // queue from the DETERMINISTIC executed-instruction series and a conservative rate

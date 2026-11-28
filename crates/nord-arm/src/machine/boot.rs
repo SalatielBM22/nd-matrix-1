@@ -5,7 +5,7 @@
 //! `run_init_array`, `prepare`) and `tools/arm_steady.py` (`run_until`, `boot_to_main_loop`).
 //! Addresses are inherited from those scripts; each carries its own tag below.
 
-use super::layout::Layout;
+use super::layout::{Layout, REAL_IMAGE_MIN};
 use super::sysbus::{COMM_COUNT, FAKE_BASE, PORT1_BASE, PORT2_BASE};
 use super::{Hook, Machine, Stop, LOW_MEMORY, SENTINEL, STACK_TOP};
 use crate::cpu::Bus;
@@ -43,25 +43,16 @@ impl Machine {
         m.write_bytes(SRAM_BASE, sram);
         m.map(STACK_TOP - 0x10_0000, 0x20_0000);
         m.map(FAKE_BASE, FAKE_SIZE);
-        match Layout::detect(code) {
-            Some(l) => {
-                self.layout = l;
-                self.layout_known = true;
-            }
-            None => {
-                self.layout_known = false;
-                // a real image (not a test stub) of an unknown OS: the v1.66 addresses would hit
-                // other code, so say so; callers can check `layout_known`
-                if code.len() >= 1 << 20 {
-                    eprintln!(
-                        concat!(
-                            "nord-arm: unknown bank0_CODE length {} (known: OS v1.66, v1.68); ",
-                            "using the v1.66 addresses, the boot will most likely fail. ",
-                            "Add a Layout with tools/fw_addr_map.py"
-                        ),
-                        code.len()
-                    );
+        self.layout_error = None;
+        self.layout_known = false;
+        // a short image is a test stub, not an OS: keep the default layout silently
+        if code.len() >= REAL_IMAGE_MIN {
+            match Layout::resolve(code) {
+                Ok(r) => {
+                    self.layout = r.layout;
+                    self.layout_known = true;
                 }
+                Err(e) => self.layout_error = Some(e),
             }
         }
         self.install_dsp_ports();
@@ -101,6 +92,9 @@ impl Machine {
 
     /// Run the four static initialisers for real (`run_init_array`).
     pub fn run_init_array(&mut self) -> Result<(), Stop> {
+        if self.layout_error.is_some() {
+            return Err(Stop::UnknownImage);
+        }
         for f in self.layout.init_array {
             let (_, stop) = self.call(f, &[], 300_000_000);
             if stop != Stop::Until {
@@ -109,6 +103,15 @@ impl Machine {
         }
         self.install_dsp_ports();
         Ok(())
+    }
+
+    /// The reason a `prepare`/`prepare_system` stop happened, in words: the layout error of an
+    /// image that is not a known Nord OS, else the stop itself.
+    pub fn stop_reason(&self, stop: Stop) -> String {
+        match &self.layout_error {
+            Some(e) if stop == Stop::UnknownImage => e.to_string(),
+            _ => format!("{stop:?}"),
+        }
     }
 
     /// `arm_boot_full.prepare`: firmware + stubs + static initialisers.
@@ -256,17 +259,46 @@ mod tests {
     }
 
     #[test]
-    fn load_firmware_picks_the_layout_of_the_image_version() {
+    fn an_unreadable_real_size_image_is_refused_with_the_reason() {
         let mut m = Machine::new();
-        m.load_firmware(&vec![0u8; Layout::V168.image_len], &[]);
-        assert_eq!(m.layout.version, 168);
-        assert!(m.layout_known);
-        assert_eq!(m.read32(Layout::V168.port_object_ptr), FAKE_BASE);
-        assert_eq!(m.hooks[&Layout::V168.flow_control], Hook::Return(1));
-        // an unknown image keeps the layout in force (v1.66 by default)
+        let err = m.prepare(&vec![0u8; REAL_IMAGE_MIN], &[]).unwrap_err();
+        assert_eq!(err, Stop::UnknownImage);
+        assert!(!m.layout_known);
+        let why = m.stop_reason(err);
+        assert!(
+            why.contains("unsupported Nord OS image") && why.contains("flow_control"),
+            "{why}"
+        );
+        // other stops keep their plain description
+        assert_eq!(m.stop_reason(Stop::Budget), "Budget");
+    }
+
+    #[test]
+    fn a_short_stub_keeps_the_default_layout_without_an_error() {
         let mut m = Machine::new();
         m.load_firmware(&[0u8; 16], &[]);
         assert_eq!(m.layout.version, 166);
-        assert!(!m.layout_known);
+        assert!(!m.layout_known && m.layout_error.is_none());
+    }
+
+    /// Real images (`NS4_ARM_CODE_166` / `NS4_ARM_CODE_168`: paths of `bank0_CODE.bin`): the
+    /// machine resolves the layout by discovery and installs the hooks at the found addresses.
+    /// Returns early when neither is set.
+    #[test]
+    fn real_images_load_with_their_discovered_layout() {
+        for (var, known) in [
+            ("NS4_ARM_CODE_166", Layout::V166),
+            ("NS4_ARM_CODE_168", Layout::V168),
+        ] {
+            let Some(code) = std::env::var_os(var).and_then(|p| std::fs::read(p).ok()) else {
+                continue;
+            };
+            let mut m = Machine::new();
+            m.load_firmware(&code, &[]);
+            assert!(m.layout_known, "{var}: {:?}", m.layout_error);
+            assert_eq!(m.layout, known, "{var}");
+            assert_eq!(m.read32(known.port_object_ptr), FAKE_BASE);
+            assert_eq!(m.hooks[&known.flow_control], Hook::Return(1));
+        }
     }
 }

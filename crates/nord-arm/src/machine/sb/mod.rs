@@ -44,6 +44,7 @@ pub mod flagopt;
 pub mod fuse;
 pub mod hot;
 pub mod idle;
+pub mod loopshape;
 pub mod loopwatch;
 pub mod lower_dp;
 pub mod lower_flow;

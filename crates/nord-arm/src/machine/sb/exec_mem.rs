@@ -85,17 +85,21 @@ pub fn exec_mem<B: SbBus>(r: &mut [u32; 16], bus: &mut B, u: &Uop) {
         k::STRD => half::<B, { k::STRD }>(r, bus, u),
         k::LDM => block::<B, true>(r, bus, u),
         k::STM => block::<B, false>(r, bus, u),
-        k::LDR_ABS => {
-            debug_assert!(u.rd != 15, "I2: a load into r15 is a block ender");
-            publish_pc(bus, u);
-            r[u.rd as usize] = if mutant(365) {
-                bus.read32(u.imm & !3)
-            } else {
-                Cpu::load32(bus, u.imm)
-            };
-        }
+        k::LDR_ABS => ldr_abs(r, bus, u),
         _ => unreachable!("uop kind {} is not a memory uop (OWNER W1-XMEM)", u.kind),
     }
+}
+
+/// `ldr rd, [#abs]`: a literal on a page the builder could not fold.
+#[inline(always)]
+pub(in crate::machine::sb) fn ldr_abs<B: SbBus>(r: &mut [u32; 16], bus: &mut B, u: &Uop) {
+    debug_assert!(u.rd != 15, "I2: a load into r15 is a block ender");
+    publish_pc(bus, u);
+    r[u.rd as usize] = if mutant(365) {
+        bus.read32(u.imm & !3)
+    } else {
+        Cpu::load32(bus, u.imm)
+    };
 }
 
 /// Tell the bus which guest instruction accesses memory (I5).
@@ -169,7 +173,12 @@ fn reg_offset(r: &[u32; 16], u: &Uop) -> u32 {
 }
 
 /// `ldr`/`ldrb`/`str`/`strb` with an immediate or a shifted register offset.
-fn single<B: SbBus, const LOAD: bool, const BYTE: bool, const REG_OFF: bool>(
+pub(in crate::machine::sb) fn single<
+    B: SbBus,
+    const LOAD: bool,
+    const BYTE: bool,
+    const REG_OFF: bool,
+>(
     r: &mut [u32; 16],
     bus: &mut B,
     u: &Uop,
@@ -215,7 +224,11 @@ fn half_addr(addr: u32) -> u32 {
 }
 
 /// `ldrh`, `ldrsh`, `ldrsb`, `strh`, `ldrd`, `strd`; `KIND` is the uop kind.
-fn half<B: SbBus, const KIND: u8>(r: &mut [u32; 16], bus: &mut B, u: &Uop) {
+pub(in crate::machine::sb) fn half<B: SbBus, const KIND: u8>(
+    r: &mut [u32; 16],
+    bus: &mut B,
+    u: &Uop,
+) {
     let (rn, rd) = (u.rn as usize, u.rd as usize);
     debug_assert!(
         rn != 15 && rd != 15,
@@ -299,68 +312,8 @@ fn half<B: SbBus, const KIND: u8>(r: &mut [u32; 16], bus: &mut B, u: &Uop) {
     }
 }
 
-/// The one address computation of a block transfer of `n` registers from `base`: the lowest
-/// address accessed and the written-back base. `flags` carries U and P (IA, IB, DA, DB).
-#[inline(always)]
-fn block_span(base: u32, flags: u8, n: u32) -> (u32, u32) {
-    let bytes = 4 * n;
-    let up = flags & F_U != 0;
-    let low = match (up, flags & F_P != 0) {
-        (true, false) => base,
-        (true, true) => base.wrapping_add(4),
-        (false, false) => base.wrapping_sub(bytes).wrapping_add(4),
-        (false, true) if mutant(361) => base.wrapping_sub(bytes).wrapping_sub(4),
-        (false, true) => base.wrapping_sub(bytes),
-    };
-    let wb_val = if up {
-        base.wrapping_add(bytes)
-    } else {
-        base.wrapping_sub(bytes)
-    };
-    (low, wb_val)
-}
-
-/// `ldm` / `stm` (S = 0, no `r15` in the list).
-fn block<B: SbBus, const LOAD: bool>(r: &mut [u32; 16], bus: &mut B, u: &Uop) {
-    let rn = u.rn as usize;
-    let list = u.imm;
-    debug_assert!(
-        rn != 15 && list >> 15 == 0,
-        "I2: no uop but GENERIC*/EXIT* names r15"
-    );
-    debug_assert_eq!(
-        u32::from(u.sh),
-        list.count_ones(),
-        "sh is the popcount of the list"
-    );
-    let (low, wb_val) = block_span(r[rn], u.rs, u32::from(u.sh));
-    let wb = u.rs & F_WB != 0;
-    publish_pc(bus, u);
-    let (mut addr, mut rest) = (low, list);
-    if LOAD {
-        while rest != 0 {
-            let i = rest.trailing_zeros() as usize;
-            rest &= rest - 1;
-            r[i] = bus.read32(addr & !3);
-            addr = addr.wrapping_add(4);
-        }
-        if wb && (list >> rn & 1 == 0 || mutant(360)) {
-            r[rn] = wb_val;
-        }
-    } else {
-        let first = list.trailing_zeros(); // 32 for an empty list: never a register index
-        while rest != 0 {
-            let i = rest.trailing_zeros();
-            rest &= rest - 1;
-            bus.write32(addr & !3, r[i as usize]);
-            addr = addr.wrapping_add(4);
-            if wb && (if mutant(359) { rest == 0 } else { i == first }) {
-                r[rn] = wb_val;
-            }
-        }
-    }
-}
-
+mod block;
+pub(in crate::machine::sb) use block::block;
 #[cfg(test)]
 mod cases;
 #[cfg(test)]

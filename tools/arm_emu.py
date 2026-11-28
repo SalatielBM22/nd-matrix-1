@@ -29,6 +29,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import arm_layout
+
 LOAD_BASE = 0xC0000000
 SRAM_BASE = 0x80000000
 RAM_SIZE = 0x01000000  # 0xC0000000..0xC1000000: code, data, BSS (channel tables end at 0xC054B000)
@@ -36,6 +38,10 @@ STACK_TOP = 0x700F0000
 SENTINEL = 0x70100000  # return address of a top-level call; never executed
 PAGE = 0x1000
 
+# The ARM addresses below and in `arm_boot.py`, `arm_boot_full.py`, `arm_steady.py`, `arm_panel.py`
+# and `arm_dsp_return.py` are the OS v1.66 values. `ArmEmu` rebinds them to the loaded image with
+# `arm_layout.bind` (anchor scan, `docs/research/arm-layout-discovery.md`), so the same harness
+# boots v1.66 and v1.68; a script that uses another hard-coded address is v1.66 only.
 # VERIFIED: tools/arm_params.py (docs/research/arm-param-messages.md): flow control routine of the
 # DSP comm object, chosen so that `call` never waits for a DSP acknowledge.
 FLOW_CONTROL = 0xC006CA48
@@ -176,6 +182,9 @@ class ArmEmu:
         except ImportError as exc:  # pragma: no cover
             raise SystemExit("needs unicorn: uv run --with unicorn python ...") from exc
         self._u = unicorn
+        # version agnostic harness: point the module constants at the addresses of this image
+        # (no-op for the synthetic stubs of the unit tests)
+        arm_layout.bind(self.code, extra={"arm_emu": sys.modules[__name__]})
         self.uc = Uc(UC_ARCH_ARM, UC_MODE_ARM)
         # ASSUMED: the host SoC core is an ARM926EJ-S (TI AM1705); the default model aborts on the
         # firmware's cp15 sequences.
