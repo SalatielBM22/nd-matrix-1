@@ -54,3 +54,7 @@ path = "src/bin/uop_report.rs"
 [[bin]]
 name = "arm-sb-prof"
 path = "src/bin/arm_sb_prof.rs"
+
+[[bin]]
+name = "lle-gates"
+path = "src/bin/lle_gates.rs"
