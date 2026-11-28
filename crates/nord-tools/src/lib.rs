@@ -18,6 +18,7 @@ pub mod sweep_flags;
 pub mod sweep_load;
 pub mod synth_census;
 pub mod synth_filter_gain;
+pub mod synth_usage;
 pub mod touch_census;
 pub mod velocity_census;
 pub mod wav_io;

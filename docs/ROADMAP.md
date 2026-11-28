@@ -466,6 +466,10 @@ The ticks below mean the model exists and is tested. Which parts match the firmw
   - [x] Plugin side (`nord-plugin/src/lle_bridge/`): opt-in bridge (off by default; `NS4_ENGINE=lle` or the saved `engine = "lle"`) forwarding host MIDI with sample offsets and parameter / panel edits into the ring from `process()`, telemetry read for the editor, deterministic loopback fake backend, "LLE engine not available in this build" state, bridge-off audio byte-identical ([lle-io](specs/lle-io.md))
   - [ ] Wiring into ARM0 input queues, `.ns4b` program store and real OLED / LED data (blocked on `ns4-lle5`)
 - [ ] **Gate 3b — Opt-in LLE backend & D2/D119 decision (`ns4-lle7`):** selection seam done (`--engine lle` / `--precision exact|fast` / Settings toggle in `nd-matrix-1` and `nord-plugin`, fallback with notice, stub backend, D246 proposed); open: real LLE backend, real-time stability in DAW hosts, and the decision whether LLE retires firmware-derived HLE tables (`ns4-u8o2`)
+- [ ] **Assumption audit of the LLE path (`ns4-lla1` to `ns4-llac`, parent `ns4-lle1`):** no `ASSUMED` tag left on a constant the LLE output depends on where firmware, public datasheets, local recordings or a hardware measurement can settle it ([lle-assumptions-audit](research/lle-assumptions-audit.md): 24 items, 12 beans)
+  - [x] Audit note and one bean per group (2026-11-28, docs only, nothing resolved)
+  - [ ] Close the P0 rows first: ARM instruction budget per tick (`ns4-lla1`), keybed link and key/weight sender (`ns4-lla2`), faked device reads and ARM stubs (`ns4-lla3`)
+  - [ ] Topology, clocks, message link, SY feed, host edge, DSP handshakes, SHARC semantics, retag batch, I/O mapping (`ns4-lla4` to `ns4-llac`)
 
 ## Legal & Licensing (`ns4-9wq1`)
 
@@ -503,5 +507,5 @@ The ticks below mean the model exists and is tested. Which parts match the firmw
 | **Lane C2 — Phase 6b Hardware Parity & 2.5D Panel** | `ns4-xc5n` | `ns4-707f` | Control inventory, `crates/nord-panel`, baked-sprite renderer, parameter parity, plugin editor ([control inventory](specs/control-inventory.md)) |
 | **Lane D — Track B Firmware & `CNSP` Codec** | `ns4-trkb` | `ns4-3387` (done) | Full custom LZ firmware unpacker + `CNSP` (`.npno` / `.nsmp4`) sample codec decoder |
 | **Lane E — Track B Oracle & Firmware Parity (Phase 7b)** | `ns4-36hw`, `ns4-doy1`, `ns4-vnp2`, `ns4-qll9`, `ns4-ca0i`, `ns4-af6y`, `ns4-wzyz` | `ns4-trkb` | SHARC oracle, ARM harness, key-down capture, FX wiring, Vox / Farfisa / B3 Rust paths, synth filter and envelope parity, simulator probes |
-| **Lane F — Full Real-Time ARM + SHARC LLE (Phase 8)** | `ns4-lle1`, `ns4-lle2`, `ns4-lle3`, `ns4-lle4`, `ns4-lle5`, `ns4-lle6`, `ns4-lle7` | `ns4-trkb` | Rust ARM0 runtime + idle-skip, multi-core SHARC JIT/AOT 48 kHz benchmark, live SPORT/SDRAM bus, unified `LleEngine`, live MIDI/panel/OLED, opt-in LLE backend |
+| **Lane F — Full Real-Time ARM + SHARC LLE (Phase 8)** | `ns4-lle1`, `ns4-lle2`, `ns4-lle3`, `ns4-lle4`, `ns4-lle5`, `ns4-lle6`, `ns4-lle7`, `ns4-lla1` to `ns4-llac` | `ns4-trkb` | Rust ARM0 runtime + idle-skip, multi-core SHARC JIT/AOT 48 kHz benchmark, live SPORT/SDRAM bus, unified `LleEngine`, live MIDI/panel/OLED, opt-in LLE backend |
 
