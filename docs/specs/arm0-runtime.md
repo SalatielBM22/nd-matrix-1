@@ -28,7 +28,17 @@ Native Rust ARM926EJ-S (ARMv5TE) interpreter that boots the user's OS v1.66 or v
 
 ## OS versions
 
-Firmware addresses (flow control, comm table, `operator new`, stubbed functions, init array, application thunk, main loop, AINTC table, SPI read routines, panel detect and wait ranges, board attach: 27 in all) live in `machine/layout.rs` as one `Layout` per OS version. `Machine::load_firmware` picks the layout whose `image_len` equals the `bank0_CODE` length (`Layout::detect`); an unknown length keeps the layout in force (v1.66 by default). Known: `V166` (5,499,504 B) and `V168` (5,500,432 B). A new version needs one more constant, found with `python tools/fw_addr_map.py OLD_CODE NEW_CODE <old addresses>` ([D257](../DECISIONS.md), [os-1-68-vs-1-66](../research/os-1-68-vs-1-66.md)). Check: `arm-lle-bench` on the v1.68 image boots to `0xC00A029C` after 232,822,685 virtual instructions with 25 null calls and the same message counts per phase as v1.66.
+Firmware addresses (flow control, comm table, `operator new`, stubbed functions, init array, application thunk, main loop, AINTC table, SPI read routines, panel detect and wait ranges, board attach: 27 in all) are **found in the image at load time** by `machine/layout/` ([D263](../DECISIONS.md), [arm-layout-discovery](../research/arm-layout-discovery.md)):
+
+| File | Role |
+|---|---|
+| `layout/scan.rs` | masked words (`B`/`BL` offsets and address-like words cleared), window hash, `fnv1a64` of the image |
+| `layout/anchors.rs`, `anchors.txt` | table format (`code` / `cell` lines of `name length hash`), shortest unique window; the shipped table is hashes only (D20, D128) |
+| `layout/discover.rs` | finds each anchor, the init array by structure, and writes a table (`generate`) |
+| `layout/known.rs` | reference tables `V166` / `V168` keyed by the `bank0_CODE` hash: cross-check and fallback, never the primary source |
+| `layout/mod.rs` | `Layout`, `Layout::resolve`, `LayoutError` |
+
+`Machine::load_firmware` resolves the layout of an image of 1 MiB or more; a shorter image is a test stub and keeps the default (v1.66 table). An image that cannot be resolved (`LayoutError::NotFound`, listing each missing field and why) makes `prepare` / `prepare_system` stop with `Stop::UnknownImage`; `Machine::stop_reason` gives the text. A known image whose discovered addresses differ from its table is refused (`Disagrees`). Known tables: `V166` (5,499,504 B) and `V168` (5,500,432 B). A new OS update needs no code when `arm-layout show <bank0_CODE.bin>` finds all 27 fields; otherwise regenerate `anchors.txt` with `arm-layout anchors <old> <new>`. `tools/arm_layout.py` reads the same table (same hash) for the Unicorn harness; `arm_emu.ArmEmu` rebinds the constants of `arm_emu`, `arm_boot`, `arm_boot_full`, `arm_steady`, `arm_panel` and `arm_dsp_return`, the other `tools/arm_*.py` probes are v1.66 only. Check: discovery returns every table address on both real images and anchors made from one image find the other (tests `real_images_resolve_to_...`, `anchors_made_from_one_real_image_find_the_other_one`, env `NS4_ARM_CODE_166` / `NS4_ARM_CODE_168`); `arm-lle-bench` boots v1.66 to `0xC00A0248` and v1.68 to `0xC00A029C`, 25 null calls and equal message counts per phase in both.
 
 ## Time model
 

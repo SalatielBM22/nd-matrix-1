@@ -57,6 +57,8 @@ pub enum Stop {
     Fault(Fault),
     /// A hook returned to a hooked address [`HOOK_SPIN`] times without executing an instruction.
     HookLoop(u32),
+    /// The loaded image is not a Nord OS the layout discovery can read (`Machine::layout_error`).
+    UnknownImage,
 }
 
 /// CPU + bus + hooks.
@@ -88,8 +90,11 @@ pub struct Machine {
     pub stats: RunStats,
     /// Firmware addresses of the loaded OS version (`load_firmware` picks it from the image).
     pub layout: layout::Layout,
-    /// Whether `load_firmware` recognised the image length (`false`: the default layout is a guess).
+    /// Whether `load_firmware` resolved a layout for the image (`false`: the default layout is a
+    /// guess, as for the synthetic stubs of the tests).
     pub layout_known: bool,
+    /// Why a real-size image has no layout (`prepare` then stops with `Stop::UnknownImage`).
+    pub layout_error: Option<layout::LayoutError>,
 }
 
 impl Default for Machine {
@@ -119,6 +124,7 @@ impl Machine {
             stats: RunStats::default(),
             layout: layout::Layout::V166,
             layout_known: false,
+            layout_error: None,
         }
     }
 
