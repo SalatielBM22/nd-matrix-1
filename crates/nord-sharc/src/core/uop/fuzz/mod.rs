@@ -12,7 +12,9 @@
 //! | `shapes` | program shapes: straight, nested loops, delayed branches, calls, system loads |
 //! | `scenario`, `driver` | one case end to end, the loop that collects every divergence |
 //! | `ran` | the evidence of one run (counters, installs, interrupts taken, uops run per kind) |
-//! | `kinds` | the per-kind execution census: every registered uop kind must have run |
+//! | `kinds`, `coverage` | the per-kind execution census: every registered uop kind must have run in the battery of sweeps |
+//! | `inject`, `interleave` | events (latched interrupts, IRPTL/IMASK writes, timers) at random step boundaries, slices of 1 to 6 steps, exit sweeps over every shape |
+//! | `plant` | the wrong handler planted in an engine core |
 //! | `rig` | the translation service of a run (synchronous or a worker thread) |
 //! | `straight` | random straight programs per family, PEy on and off, block limits |
 //! | `control` | jumps, calls, DO and DO UNTIL (nested), delayed branches and their slots |
@@ -20,14 +22,14 @@
 //! | `smc`, `service` | stores into code, host pokes and overlays, async translation rounds |
 //! | `checked` | pass loops, `UopChecked`, shadow and translation validation on real families |
 //! | `splits`, `mutants` | the exit sweep on any scenario; every `Mutant` class caught |
-//! | `findings` | what the fuzz found, pinned (gated by `NS4_FUZZ_STRICT`), the census gate |
+//! | `findings` | what the fuzz found, each pinned by a test of the resolved behaviour, the census gate |
 //! | `firmware` | the real ORG and PNO Core2 passes in lockstep (`NORD_UOP_FW`), and the same driver with a wrong handler |
 //!
 //! Knobs (`knobs.rs`): `NS4_FUZZ_CASES` (cases per test, the default is the CI bound),
-//! `NS4_FUZZ_SEED` (seed offset), `NS4_FUZZ_STRICT` (a recorded finding fails its test).
-//! Every case asserts that it exercised a fast uop (`DiffRun::exercised`, design P10, and a block
-//! was entered): a case in which the lowering declined everything is identical to the
-//! interpreter by construction and proves nothing.
+//! `NS4_FUZZ_SEED` (seed offset). Every sweep fails when more than 1 in 50 of its cases (never
+//! fewer than 2) ran no fast uop (`DiffRun::exercised`, design P10, and a block was entered): a
+//! case in which the lowering declined everything is identical to the interpreter by
+//! construction and proves nothing (`driver::vacuity`).
 mod checked;
 mod control;
 mod coverage;
@@ -35,9 +37,12 @@ mod driver;
 mod events;
 mod findings;
 mod firmware;
+mod inject;
+mod interleave;
 mod kinds;
 mod knobs;
 mod mutants;
+mod plant;
 mod ran;
 mod rig;
 mod scenario;

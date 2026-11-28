@@ -64,9 +64,43 @@ impl Totals {
     }
 }
 
-/// One vacuous case in this many is tolerated per sweep. ASSUMED: measured 1.5 percent at 400
-/// cases per sweep (a slice too short for its first block); 5 percent leaves room for a seed.
-const VACUOUS_ONE_IN: u64 = 20;
+/// A sweep tolerates one vacuous case (no fast uop ran) in this many, and fails beyond it. A random
+/// case can end before its first fast uop (every uop of its first blocks bailed on a sticky bit, a
+/// slice too short for its first block), and such a case proves nothing. EMPIRICAL: at the CI bound
+/// of every sweep (seed 0) none is vacuous; at 400 cases per sweep (`NS4_FUZZ_CASES=400`, seeds 0
+/// to 3) at most 1.3 percent were, in the sweeps whose start state raises exceptions on purpose.
+/// So 2 percent: a generator that lets one case in ten end vacuous fails, and so does one in
+/// twenty (the old tolerance) from 100 cases on.
+const VACUOUS_ONE_IN: u64 = 50;
+
+/// A sweep of fewer than 100 cases tolerates this many vacuous cases whatever the rate. EMPIRICAL:
+/// with other seeds a sweep of 30 sometimes has two (a first block that bails on a sticky bit or a
+/// program that faults at its third step, then a loop that keeps the `Loop` guard row shut); seed 0,
+/// the CI run, has none.
+const SMALL_SWEEP: u64 = 2;
+
+/// Cases flagged `heavy` (a start state in which the fast handlers bail by design) must run a fast
+/// uop in at least this many in one hundred. EMPIRICAL: 93 to 100 percent measured at 400 cases per
+/// sweep (the lowest, the arithmetic-exception interrupts, 93); the old bound was 50.
+const HEAVY_PERCENT: u64 = 80;
+
+/// The vacuity verdict of a sweep: what is wrong with `vacuous` non-heavy cases that ran nothing
+/// among `cases`, and `heavy_run` of `heavy` heavy cases that ran something. Empty when fine.
+fn vacuity(cases: u64, vacuous: u64, heavy: u64, heavy_run: u64) -> Vec<String> {
+    let mut out = Vec::new();
+    let allowed = (cases / VACUOUS_ONE_IN).max(SMALL_SWEEP);
+    if vacuous > allowed {
+        out.push(format!(
+            "{vacuous} of {cases} cases ran no fast uop (at most {allowed}: 1 in {VACUOUS_ONE_IN}, never fewer than {SMALL_SWEEP})"
+        ));
+    }
+    if heavy_run * 100 < heavy * HEAVY_PERCENT {
+        out.push(format!(
+            "only {heavy_run} of {heavy} exception-heavy cases ran a fast uop ({HEAVY_PERCENT} percent are required)"
+        ));
+    }
+    out
+}
 
 /// The step count decision (`docs/specs/sharc-uop.md` section 4a). The architectural count
 /// (`core.steps`) is the interpreter's at every exit: `exact_diff` compares it after every slice
@@ -164,14 +198,11 @@ pub(super) fn sweep(
     // A random case can end before its first fast uop: a slice of a few steps whose block does not
     // fit, an exception at the first instruction. Such a case proves nothing, so more than one in
     // twenty of them fails the sweep (and at the CI bound a single one is allowed to pass).
-    if vacuous.len() as u64 * VACUOUS_ONE_IN > totals.cases.max(VACUOUS_ONE_IN) {
-        failures.append(&mut vacuous);
-    }
     let (heavy, heavy_run) = totals.heavy;
-    if heavy_run * 2 < heavy {
-        failures.push(format!(
-            "only {heavy_run} of {heavy} exception-heavy cases ran a fast uop (half are required)"
-        ));
+    let verdict = vacuity(totals.cases, vacuous.len() as u64, heavy, heavy_run);
+    if !verdict.is_empty() {
+        failures.extend(verdict);
+        failures.append(&mut vacuous);
     }
     if !failures.is_empty() {
         let shown = failures
@@ -210,6 +241,41 @@ mod tests {
     }
 
     #[test]
+    fn the_vacuity_verdict_passes_a_healthy_sweep_and_fails_a_leaky_generator() {
+        assert!(vacuity(400, 8, 0, 0).is_empty(), "2 percent is the bound");
+        assert_eq!(vacuity(400, 9, 0, 0).len(), 1);
+        assert!(vacuity(400, 0, 400, 320).is_empty());
+        // one vacuous case in 20 (the old tolerance) and in 10, and a sweep of 30 with one
+        assert_eq!(vacuity(400, 20, 0, 0).len(), 1);
+        assert_eq!(vacuity(400, 40, 0, 0).len(), 1);
+        assert!(
+            vacuity(30, 2, 0, 0).is_empty(),
+            "a small sweep tolerates two"
+        );
+        assert_eq!(vacuity(30, 3, 0, 0).len(), 1);
+        assert!(vacuity(30, 0, 0, 0).is_empty());
+        // heavy cases: half is no longer enough
+        let e = vacuity(60, 0, 60, 30);
+        assert!(e.len() == 1 && e[0].contains("80 percent"), "{e:?}");
+        assert_eq!(vacuity(60, 3, 60, 10).len(), 2, "both complaints at once");
+    }
+
+    #[test]
+    #[should_panic(expected = "ran no fast uop")]
+    fn a_generator_that_leaks_one_vacuous_case_in_ten_fails_its_sweep() {
+        // 10 cases, every tenth a program of NOPs that no family lowers
+        let mut n = 0;
+        sweep("leaky", 93, 50, |rng, case| {
+            n += 1;
+            if n % 10 == 0 {
+                return Scenario::new("nops", case, vec![0x0001; 3], 3);
+            }
+            let p = straight(rng, &[Fam::Float], 4);
+            Scenario::new("ok", case, p, 4)
+        });
+    }
+
+    #[test]
     fn the_step_accounting_accepts_exact_counts_and_a_counted_fault_and_refuses_the_rest() {
         let st = |uop, core_step| crate::core::uop::config::UopStats {
             steps_uop: uop,
@@ -236,7 +302,7 @@ mod tests {
     #[test]
     #[should_panic(expected = "vacuous")]
     fn a_vacuous_case_fails_the_sweep() {
-        sweep("t", 91, 2, |_, case| {
+        sweep("t", 91, 5, |_, case| {
             Scenario::new("nops", case, vec![0x0001; 3], 3)
         });
     }

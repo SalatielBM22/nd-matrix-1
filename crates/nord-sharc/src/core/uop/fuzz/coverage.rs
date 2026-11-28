@@ -6,7 +6,8 @@
 //! `events` and `smc` at the CI bound; a run with `NS4_FUZZ_CASES` raised draws more of each.
 use super::driver::{sweep, Totals};
 use super::kinds::{self, unexercised};
-use super::scenario::{Irq, Scenario};
+use super::knobs::rng_for;
+use super::scenario::{run, Irq, Scenario};
 use super::shapes::{cb_insn, control, loops, straight, vary_cfg, ALL, REGS};
 use super::sieve::{pools, Fam};
 use super::state::Prep;
@@ -40,6 +41,65 @@ fn excused() -> Vec<u16> {
 /// Cases per shape. ASSUMED: 60 of each keep the file near 3 s in the debug profile.
 const CASES: u64 = 60;
 
+/// Attempts per kind of [`directed`] before the kind counts as unreachable. ASSUMED: a kind that can
+/// run does so within a few states (the plain one runs every kind that is not about exceptions).
+const ATTEMPTS: u64 = 12;
+
+/// One program that holds an instruction of `pool` between draws of every family.
+fn holding(rng: &mut Rng, pool: &[Vec<u16>]) -> Vec<u16> {
+    let head = 1 + rng.below(3) as usize;
+    let mut p = straight(rng, &ALL, head);
+    for _ in 0..1 + rng.below(2) {
+        p.extend(&pool[rng.below(pool.len() as u32) as usize]);
+    }
+    p.extend(straight(rng, &ALL, 2));
+    p
+}
+
+/// The directed sweep: for each kind the pools hold, cases are drawn until the handler of that kind
+/// ran (at most [`ATTEMPTS`]); a divergence fails at once. Every case counts in the totals.
+fn directed() -> Totals {
+    let mut rng = rng_for(105);
+    let mut t = Totals::default();
+    for (kind, pool) in &pools().by_kind {
+        for attempt in 0..ATTEMPTS {
+            let seed = rng.next_u64();
+            let p = holding(&mut rng, pool);
+            let n = 6 + p.len() as u64 / 2;
+            let mut s = Scenario::new("cov-by-kind", seed, p, n);
+            let simd = rng.below(2) == 1;
+            s.prep = if attempt < ATTEMPTS / 2 {
+                Prep {
+                    simd,
+                    stale: true,
+                    dag: true,
+                    ..Prep::default()
+                }
+            } else {
+                Prep::full(simd)
+            };
+            s.cfg = vary_cfg(&mut rng);
+            let r = run(&s).expect("armed");
+            assert!(
+                r.run.diff.is_none(),
+                "{kind:#x}: {:?}\n{}",
+                r.run.diff,
+                s.describe()
+            );
+            t.cases += 1;
+            for (k, c) in &r.kinds {
+                let n = t.kinds.entry(*k).or_default();
+                n.ran += c.ran;
+                n.bailed += c.bailed;
+            }
+            if t.kinds.get(kind).is_some_and(|c| c.ran > 0) {
+                break;
+            }
+        }
+    }
+    t
+}
+
 /// The sweeps: every shape of the fuzz once, `Totals` summed.
 fn battery() -> Totals {
     let mut all = Totals::default();
@@ -54,30 +114,9 @@ fn battery() -> Totals {
         }));
     }
     // every kind the pools reach, steered: a program that holds an instruction of the kind between
-    // draws of its family, so a rare kind is run whatever the plain draws favour
-    let by_kind: Vec<(u16, Vec<Vec<u16>>)> = pools().by_kind.clone().into_iter().collect();
-    let mut at = 0;
-    all.add(&sweep(
-        "cov-by-kind",
-        105,
-        (by_kind.len() * 3) as u64,
-        |rng, seed| {
-            let (_, pool) = &by_kind[at % by_kind.len()];
-            at += 1;
-            let head = 1 + rng.below(3) as usize;
-            let mut p = straight(rng, &ALL, head);
-            for _ in 0..1 + rng.below(2) {
-                p.extend(&pool[rng.below(pool.len() as u32) as usize]);
-            }
-            p.extend(straight(rng, &ALL, 2));
-            let n = 6 + p.len() as u64 / 2;
-            let mut s = Scenario::new("cov-by-kind", seed, p, n);
-            s.prep = Prep::full(rng.below(2) == 1);
-            s.cfg = vary_cfg(rng);
-            s.heavy = true;
-            s
-        },
-    ));
+    // draws of its family, retried (a plain state first, then the busiest) until the kind ran, so
+    // a rare kind is run whatever the plain draws favour
+    all.add(&directed());
     all.add(&sweep("cov-cb", 101, CASES, |rng, seed| {
         let n = 3 + rng.below(16) as usize;
         let p = (0..n)
