@@ -13,11 +13,17 @@
 //! | dual data move, type 1a/1b | `DUAL` |
 //!
 //! Taken only when the handler can reproduce the interpreter exactly: unconditional (`IF TRUE`,
-//! cond 31), no long-word access, no compute in parallel (the compute field is 0), VISA code,
-//! and registers below the system registers (`SYS_UREG`: their reads and writes depend on `pc`,
-//! the step count and the interrupt state, and a write can change what a block assumes). A
-//! move with a compute stays an `Interp` uop until the compute families publish a protocol to run
-//! their handler next to a move uop (reported as a need of W2-MOVE).
+//! cond 31), no long-word access, VISA code, and registers below the system registers
+//! (`SYS_UREG`: their reads and writes depend on `pc`, the step count and the interrupt state, and
+//! a write can change what a block assumes).
+//!
+//! A transfer, register move or swap with a compute in parallel (types 3a, 4a, 5a) becomes ONE
+//! fused uop (`exec/h_move/fused.rs`) when the compute families take the compute as an
+//! instruction of its own: the uop carries the compute's kind and operand and its handler runs
+//! them next to the move. The compute is lowered by `FloatFamily` and `FixedFamily` into a scratch
+//! block, so what runs is the handler their own differential tests prove; a compute neither takes
+//! stays with the interpreter, and so does a fused form outside a block's delay slot protocol
+//! (the first slot of a delayed branch, as for the float family).
 //!
 //! Flags: `UF_SIMD` on every uop of a PEy block, `UF_CB` exactly on the uops that can wrap the
 //! circular buffer of `I7` or `I15` (a post-modify, `MODIFY` or dual move through that index), so
@@ -25,12 +31,16 @@
 //! The instruction length goes to the top bits of operand `a` (`mem::LEN_SHIFT`): a handler that
 //! leaves the block early needs the pc after the instruction.
 use crate::core::aot_mem::{Addr, Data, MemXfer};
-use crate::core::decode_cache::{CachedInsn, DecodedOp, DualMoveOp, MoveOp};
+use crate::core::decode_cache::{CachedInsn, ComputeOp, DecodedOp, DualMoveOp, MoveOp};
 use crate::core::uop::exec::h_move::layout::{
-    class_of, dual_a, load_imm_kind, pair_a, xfer_a, xfer_kind, Side, BITREV_IMM, CLASS_R, DIRECT,
-    DUAL, IMM_STORE, MODIFY, MODIFY_IMM, POST_IMM, POST_M, PRE_IMM, PRE_M, REG_MOVE, REG_SWAP,
+    class_of, dual_a, fuse_operands, fused_of, load_imm_kind, pair_a, xfer_a, xfer_kind, Side,
+    BITREV_IMM, CLASS_R, DIRECT, DUAL, IMM_STORE, MODIFY, MODIFY_IMM, POST_IMM, POST_M, PRE_IMM,
+    PRE_M, REG_MOVE, REG_SWAP,
 };
-use crate::core::uop::lower::LowerCtx;
+use crate::core::uop::lower::builder::BlockBuilder;
+use crate::core::uop::lower::fixed::FixedFamily;
+use crate::core::uop::lower::float::FloatFamily;
+use crate::core::uop::lower::{Family, LowerCtx};
 use crate::core::uop::types::{Uop, UopKind, UF_CB, UF_SIMD};
 use crate::core::Core;
 use crate::visa::{bits, Kind};
@@ -49,8 +59,9 @@ fn compute_free(kind: Kind, w: u64) -> bool {
     ) || bits(w, 22, 0) == 0
 }
 
-/// The uop of `c`, `None` when the instruction stays with the interpreter.
-pub(super) fn lowered(cx: &LowerCtx<'_>, c: &CachedInsn) -> Option<Uop> {
+/// The uop of `c`, `None` when the instruction stays with the interpreter. `out` is the block under
+/// construction (a fused form depends on the delay slots it owes).
+pub(super) fn lowered(cx: &LowerCtx<'_>, c: &CachedInsn, out: &BlockBuilder) -> Option<Uop> {
     if c.isa || cx.isa {
         return None;
     }
@@ -58,10 +69,12 @@ pub(super) fn lowered(cx: &LowerCtx<'_>, c: &CachedInsn) -> Option<Uop> {
         .next_pc
         .checked_sub(c.pc)
         .filter(|n| (1..=3).contains(n))?;
-    if !compute_free(c.insn.kind, c.w) {
-        return None;
-    }
     let (kind, a, b, cb) = shape(c, len)?;
+    let (kind, a, b) = if compute_free(c.insn.kind, c.w) {
+        (kind, a, b)
+    } else {
+        fuse(cx, c, out, (kind, a, b))?
+    };
     let mut u = Uop::new(kind, 1, c.pc, a, b);
     if cx.simd {
         u.flags |= UF_SIMD;
@@ -70,6 +83,42 @@ pub(super) fn lowered(cx: &LowerCtx<'_>, c: &CachedInsn) -> Option<Uop> {
         u.flags |= UF_CB;
     }
     Some(u)
+}
+
+/// The fused uop of a move `(kind, a, b)` that has a compute in parallel: the kind of its fused
+/// twin and the operands carrying the compute, `None` when it stays with the interpreter (a form
+/// without a fused twin, a compute the families do not take, operands that do not fit, the first
+/// delay slot).
+fn fuse(
+    cx: &LowerCtx<'_>,
+    c: &CachedInsn,
+    out: &BlockBuilder,
+    (kind, a, b): (UopKind, u32, u32),
+) -> Option<(UopKind, u32, u32)> {
+    // as the float family: a compute that raises an exception hands over to the driver, which a
+    // `finish_step` still owed after the first slot of a delayed branch would not allow
+    if out.owed_slots() > 1 {
+        return None;
+    }
+    let fused = fused_of(kind)?;
+    let op = ComputeOp::decode(bits(c.w, 22, 0));
+    if matches!(op, ComputeOp::Nop | ComputeOp::Invalid) {
+        return None;
+    }
+    // the compute as the instruction of its own the families lower (condition TRUE)
+    let alone = CachedInsn {
+        op: DecodedOp::ComputeBoth { op },
+        ..*c
+    };
+    let mut scratch = BlockBuilder::new(c.pc, cx.simd, false);
+    let taken = FloatFamily::lower(cx, &alone, &mut scratch)
+        || FixedFamily::lower(cx, &alone, &mut scratch);
+    let [u] = scratch.uops() else { return None };
+    if !taken || u.steps != 1 || u.b != 31 || u.flags & !UF_SIMD != 0 {
+        return None;
+    }
+    let (fa, fb) = fuse_operands(a, b, UopKind(u.h), u.a)?;
+    Some((fused, fa, fb))
 }
 
 /// `(kind, a, b, can wrap I7/I15)` of the instruction.
@@ -164,12 +213,19 @@ mod tests {
     use crate::core::support::core_with;
     use crate::core::uop::config::UopConfig;
     use crate::core::uop::exec::h_move::layout::{
-        a_ii, a_mi, a_ureg, dual_sides, CLASS_OTHER, CLASS_R, CLASS_S,
+        a_ii, a_mi, a_ureg, dual_sides, fused_compute_a, fused_compute_kind, fused_imm,
+        CLASS_OTHER, CLASS_R, CLASS_S, FUSED_REG_SWAP,
     };
     use crate::core::uop::lower::decode::decode_at;
+    use crate::core::uop::lower::float;
 
     /// The uop the move family makes of the first instruction of `program`.
     fn lower_one(program: &[u16], simd: bool) -> Option<Uop> {
+        lower_owing(program, simd, 0)
+    }
+
+    /// [`lower_one`] in a block that owes `owed` delay slots.
+    fn lower_owing(program: &[u16], simd: bool, owed: u8) -> Option<Uop> {
         let mut core = core_with(program);
         let pc = core.pc;
         let insn = decode_at(&mut core, pc);
@@ -180,7 +236,9 @@ mod tests {
             simd,
             isa: false,
         };
-        lowered(&cx, &insn)
+        let mut b = BlockBuilder::new(pc, simd, false);
+        b.owe_slots(owed);
+        lowered(&cx, &insn, &b)
     }
 
     #[test]
@@ -219,14 +277,66 @@ mod tests {
             lower_one(&[0x1100, 0x0009, 0x2196], false).is_some(),
             "the plain store"
         );
-        // R3 = DM(...) with a compute (type 4a): 6a3f 218d a00f
+        // R3 = DM(...) with a compute (type 4a): 6a3f 218d a00f is a fused uop now when the
+        // compute families take the compute, and stays Interp when they do not (opcode 0x03 of
+        // the fixed ALU does not exist)
         assert!(
-            lower_one(&[0x6a3f, 0x218d, 0xa00f], false).is_none(),
-            "compute"
+            lower_one(&[0x6a3f, 0x218d, 0x3300], false).is_none(),
+            "no such compute"
         );
         // IF NE R1 = DM(I6, 2) (type 4b, cond field patched): not unconditional
         assert!(lower_one(&[0x6c7e, 0x10bf], false).is_some());
         assert!(lower_one(&[0x6c7e & !(0x1F << 1) | (0x10 << 1), 0x10bf], false).is_none());
+    }
+
+    #[test]
+    fn a_move_with_a_compute_is_one_fused_uop_that_carries_the_compute() {
+        // type 4a `R3 = DM(...)` with a compute (6a3f 218d a00f): the compute field is 0x0da00f,
+        // which the float family takes as its own instruction; the same move without a compute
+        // (6a3f 2180 0000) is the plain kind, and the fused uop is its twin
+        let u = lower_one(&[0x6a3f, 0x218d, 0xa00f], false).expect("fused");
+        let plain = lower_one(&[0x6a3f, 0x2180, 0x0000], false).expect("plain");
+        assert_eq!(fused_of(UopKind(plain.h)).map(|k| k.0), Some(u.h));
+        assert_eq!((u.steps, u.flags, u.a >> 30), (1, 0, 3));
+        let (kind, a) = float::select(ComputeOp::decode(0x0d_a00f)).expect("a float compute");
+        assert_eq!(fused_compute_kind(u.a), kind.0);
+        assert_eq!(fused_compute_a(u.b), a, "the operand of the compute uop");
+        assert_eq!(
+            fused_imm(u.b),
+            plain.b,
+            "the immediate of the type 4 access"
+        );
+        assert_eq!(
+            u.a & 0x7FFF,
+            plain.a & 0x7FFF,
+            "the move fields are the plain ones"
+        );
+        // PEy: the flag of the block, which the compute handler gets too
+        assert_eq!(
+            lower_one(&[0x6a3f, 0x218d, 0xa00f], true).unwrap().flags,
+            UF_SIMD
+        );
+        // a conditional move, and a compute no family takes (fixed ALU opcode 0x03), stay with the
+        // interpreter
+        assert!(lower_one(&[0x6a3f & !(0x1F << 1) | 0x10 << 1, 0x218d, 0xa00f], false).is_none());
+        assert!(lower_one(&[0x6a3f, 0x2180, 0x3300], false).is_none());
+    }
+
+    #[test]
+    fn the_first_delay_slot_keeps_a_move_with_a_compute_in_the_interpreter() {
+        let p = [0x6a3f, 0x218d, 0xa00f];
+        assert!(
+            lower_owing(&p, false, 2).is_none(),
+            "first slot of a delayed branch"
+        );
+        assert!(
+            lower_owing(&p, false, 1).is_some(),
+            "second slot: the last uop of the group"
+        );
+        assert!(
+            lower_owing(&[0x6a3f, 0x2180, 0], false, 2).is_some(),
+            "a move without a compute is not affected"
+        );
     }
 
     #[test]
@@ -265,10 +375,14 @@ mod tests {
         let u = lower_one(&[0x703e, 0x933f], false).unwrap();
         assert_eq!(UopKind(u.h), REG_MOVE);
         assert_eq!(u.a & 0x3FFF_FFFF, 1 | 0x26 << 8);
-        // R9 <-> S8 without a compute is taken, with one (7a3e 0480 1001) it is not
+        // R9 <-> S8 without a compute is taken; with one (7a3e 0480 1001) it is the fused swap
+        // that carries the compute, and with one no family takes (opcode 0x03) it is not
         let u = lower_one(&[0x7a3e, 0x0480, 0x0000], false).unwrap();
         assert_eq!((UopKind(u.h), u.a & 0xFF), (REG_SWAP, 9 | 8 << 4));
-        assert!(lower_one(&[0x7a3e, 0x0480, 0x1001], false).is_none());
+        let u = lower_one(&[0x7a3e, 0x0480, 0x1001], false).unwrap();
+        assert_eq!((UopKind(u.h), u.a & 0xFF), (FUSED_REG_SWAP, 9 | 8 << 4));
+        assert_eq!(fused_compute_kind(u.a), 0x201, "the fixed ALU opcode 0x01");
+        assert!(lower_one(&[0x7a3e, 0x0480, 0x0300], false).is_none());
     }
 
     #[test]

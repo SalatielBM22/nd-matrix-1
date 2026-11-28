@@ -20,7 +20,7 @@ pub(in crate::core) struct MoveFamily;
 
 impl Family for MoveFamily {
     fn lower(cx: &LowerCtx<'_>, c: &CachedInsn, out: &mut BlockBuilder) -> bool {
-        match form::lowered(cx, c) {
+        match form::lowered(cx, c, out) {
             Some(u) => {
                 out.push(u);
                 true

@@ -36,7 +36,7 @@ const SLOW: u32 = Exit::Slow as u32;
 
 /// The address of the access.
 #[inline(always)]
-fn address<const A: u8>(core: &Core, a: u32, b: u32) -> u32 {
+pub(super) fn address<const A: u8>(core: &Core, a: u32, b: u32) -> u32 {
     let (ii, mi) = (a_ii(a), a_mi(a));
     match A {
         POST_M | POST_IMM => core.dag_out(ii, core.i[ii]),
@@ -50,7 +50,7 @@ fn address<const A: u8>(core: &Core, a: u32, b: u32) -> u32 {
 /// noted in `cb_wrap` here, so this runs only once the uop is sure to run (after the `UF_FIN`
 /// preflight: a uop that answers `Slow` leaves the core as it found it).
 #[inline(always)]
-fn update<const A: u8>(core: &Core, a: u32, b: u32) -> u32 {
+pub(super) fn update<const A: u8>(core: &Core, a: u32, b: u32) -> u32 {
     if A == POST_M {
         core.modified(a_ii(a), a_mi(a))
     } else {

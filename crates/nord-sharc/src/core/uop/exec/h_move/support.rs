@@ -14,7 +14,7 @@ use crate::core::uop::lower::builder::BlockBuilder;
 use crate::core::uop::lower::decode::decode_at;
 use crate::core::uop::lower::moves::MoveFamily;
 use crate::core::uop::lower::{Family, LowerCtx};
-use crate::core::uop::types::{bail_handler, Exit, Handler, Uop, UopCtx, UF_CB, UF_FIN};
+use crate::core::uop::types::{bail_handler, Exit, Handler, Uop, UopCtx, UF_CB, UF_FIN, UF_LAST};
 use crate::core::uop::verify::compare::{exact_diff, ExactDiff};
 use crate::core::uop::verify::gen::{core_with_code, fill_stale_ext, fill_state, Rng, CODE_PC};
 use crate::core::Core;
@@ -117,6 +117,14 @@ pub(super) fn rand_insn(rng: &mut Rng, kinds: &[Kind]) -> Vec<u16> {
         let out = [(w >> 32) as u16, (w >> 16) as u16, w as u16];
         return out[..len].to_vec();
     }
+}
+
+/// A random type 3a, 4a or 5a instruction (the forms with a compute field) with `compute` in bits
+/// 22..0, steered like [`rand_insn`] otherwise: unconditional, registers below the system ones.
+pub(super) fn rand_with_compute(rng: &mut Rng, compute: u32) -> Vec<u16> {
+    let p = rand_insn(rng, &[Kind::T3a, Kind::T4a, Kind::T5a]);
+    let w = patch(word48(&[p[0], p[1], p[2]]), 22, 0, u64::from(compute));
+    vec![(w >> 32) as u16, (w >> 16) as u16, w as u16]
 }
 
 /// Steers the fields of one instruction word towards the forms the lowering takes (`keep`).
@@ -296,8 +304,11 @@ pub(super) fn run(
         };
     };
     assert!(stepped.is_ok(), "the interpreter faults on {parcels:x?}");
-    if fin {
-        if let Some(last) = uops.last_mut() {
+    if let Some(last) = uops.last_mut() {
+        // the translator marks the last uop of a block: a handler that looks at its successor
+        // (the fused uop after an arithmetic exception) must not read past the instruction
+        last.flags |= UF_LAST;
+        if fin {
             last.flags |= UF_FIN;
         }
     }

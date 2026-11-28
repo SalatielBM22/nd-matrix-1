@@ -36,6 +36,8 @@ pub fn kind_name(k: u16) -> String {
         (h_move::layout::REG_MOVE, "REG_MOVE"),
         (h_move::layout::REG_SWAP, "REG_SWAP"),
         (h_move::layout::DUAL, "DUAL"),
+        (h_move::layout::FUSED_REG_MOVE, "REG_MOVE_C"),
+        (h_move::layout::FUSED_REG_SWAP, "REG_SWAP_C"),
         (h_flow::JUMP, "JUMP"),
         (h_flow::JUMP_I, "JUMP_I"),
         (h_flow::RET, "RET"),
@@ -52,6 +54,9 @@ pub fn kind_name(k: u16) -> String {
         Some(KindFamily::Fixed) if k < h_fixed::kinds::XMUL_K => (0x200, "XALU"),
         Some(KindFamily::Move) if k < UopKind::MOVE_BASE + 0x20 => (0x300, "XFER"),
         Some(KindFamily::Move) if k < UopKind::MOVE_BASE + 0x24 => (0x320, "LOAD_IMM"),
+        Some(KindFamily::Move) if (h_move::layout::FUSED_XFER_BASE..0x360).contains(&k) => {
+            (h_move::layout::FUSED_XFER_BASE, "XFER_C")
+        }
         Some(KindFamily::Core) => (0, "CORE"),
         Some(KindFamily::Float) => (0x100, "FLOAT"),
         Some(KindFamily::Fixed) => (0x200, "FIXED"),
@@ -130,6 +135,8 @@ mod tests {
         assert_eq!(kind_name(h_flow::JUMP.0), "JUMP");
         assert_eq!(kind_name(0x205), "XALU+0x5");
         assert_eq!(kind_name(0x304), "XFER+0x4");
+        assert_eq!(kind_name(0x349), "XFER_C+0x9");
+        assert_eq!(kind_name(0x360), "REG_MOVE_C");
         assert_eq!(kind_name(0x321), "LOAD_IMM+0x1");
         assert_eq!(kind_name(0x4F0), "FLOW+0xf0");
         assert_eq!(kind_name(0x600), "?+0x600");
