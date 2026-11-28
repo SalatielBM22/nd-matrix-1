@@ -8,17 +8,13 @@
 //! (the comparator reads `irq.due`, `irq.stall`, the latches, the serviced stack and the call
 //! and loop stacks, so a drift of one step shows).
 //!
-//! KNOWN: after the first interrupt the `Window` row of the entry guard refuses every block
-//! (`irq.stall` is cumulative, `findings.rs`), so the engine finishes the run through
-//! `Core::step`: the results are still equal, but only the steps before the first interrupt run
-//! as uops. The tests assert exactness and what ran before the interrupt, not after it;
-//! [`after_interrupts`] records how much ran as uops and, with `NS4_FUZZ_STRICT=1` (once
-//! W2B-SFIX has fixed the row), asserts that most of it did. Until then the service routine and
-//! RTI as uops, an interrupt inside a delay slot or at a loop end, and the event split after a
-//! served interrupt are untested at uop level.
+//! After the first interrupt has been served the engine must run blocks again: the `Window` row of
+//! the entry guard once refused every block for the rest of the run (finding 2 of `findings.rs`,
+//! fixed in `lower/guard.rs`). Each case here splits its plan after the first interrupt
+//! ([`serve_first`]) so the sweep can count the cases that entered a block afterwards
+//! ([`after_interrupts`]); that count is asserted, not recorded.
 use super::driver::{sweep, Totals};
-use super::knobs::strict;
-use super::scenario::{Irq, Scenario};
+use super::scenario::{Irq, Scenario, Step};
 use super::shapes::{control, loops, straight, ALL, REGS};
 use super::sieve::Fam;
 use super::state::Prep;
@@ -31,10 +27,10 @@ const CASES: u64 = 30;
 
 /// Vectors an interrupt may be scheduled on: IRPTL bits 4 to 16 (`vectors.rs`), the first of
 /// which (`TMZHI`) also pushes the status stack. VERIFIED: PRM Table A-12 as `vectors::slot`.
-const VECTORS: [u8; 13] = [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
+pub(super) const VECTORS: [u8; 13] = [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
 
 /// A service routine of 1 to 3 fast instructions ending in `RTI` (16 or 48 bits).
-fn isr(rng: &mut Rng, fams: &[Fam]) -> Vec<u16> {
+pub(super) fn isr(rng: &mut Rng, fams: &[Fam]) -> Vec<u16> {
     let n = 1 + rng.below(3) as usize;
     let mut p = straight(rng, fams, n);
     p.extend(if rng.below(2) == 0 {
@@ -59,21 +55,49 @@ fn schedule(rng: &mut Rng, n: u32, horizon: u64) -> Vec<(u64, u8)> {
         .collect()
 }
 
-/// Records the steps the engine ran as fast uops against the steps it handed to `Core::step`, over
-/// a sweep whose cases serve interrupts. Strict mode asserts that the fast steps are the majority
-/// (finding 2 of `findings.rs`: after the first interrupt they are not).
+/// Cases of a sweep that served their first interrupt in the first slice of the plan, and those of
+/// them that entered a block after it, must be at least this many in one hundred. EMPIRICAL: measured
+/// 47 to 69 percent over six seeds at the CI bound, 13 to 30 cases served (a case whose program is
+/// over by then, or that jumped into data, has nothing left to run); with the `Window` row refusing
+/// for good (the old behaviour) it is 0, so 25 percent leaves a healthy sweep a wide margin.
+const RESUMED_PERCENT: u64 = 25;
+
+/// The verdict of [`after_interrupts`] on the counts of a sweep.
+fn resumed_enough(served: u64, resumed: u64) -> Result<(), String> {
+    if served == 0 {
+        return Err("no case served an interrupt in its first slice".into());
+    }
+    if resumed * 100 < served * RESUMED_PERCENT {
+        return Err(format!(
+            "only {resumed} of {served} cases entered a block after their first interrupt"
+        ));
+    }
+    Ok(())
+}
+
+/// Asserts that the engine ran blocks again after the first interrupt in most cases of the sweep.
 #[track_caller]
 fn after_interrupts(name: &str, t: &Totals) {
-    let fast = t.steps_uop.saturating_sub(t.steps_interp_uop);
     eprintln!(
-        "{name}: {fast} fast steps against {} through Core::step ({} interrupts in {} cases)",
-        t.steps_core_step, t.taken, t.cases
+        "{name}: {} of {} cases entered a block after their first interrupt ({} interrupts in {} cases)",
+        t.irq_resumed, t.irq_served, t.taken, t.cases
     );
-    if strict() {
-        assert!(
-            fast > t.steps_core_step,
-            "{name}: most steps still run through Core::step after an interrupt: {t:?}"
-        );
+    if let Err(e) = resumed_enough(t.irq_served, t.irq_resumed) {
+        panic!("{name}: {e}: {t:?}");
+    }
+}
+
+/// Splits the first run of `s` after its first interrupt (plus a few steps to leave the service
+/// routine), so the case reports what the engine did afterwards (`Ran::first`).
+fn serve_first(s: &mut Scenario) {
+    let first = s
+        .irq
+        .as_ref()
+        .and_then(|i| i.at.iter().map(|a| a.0).min())
+        .unwrap_or(0);
+    if let Some(Step::Run(n)) = s.plan.first().cloned() {
+        let cut = (first + 6).min(n.saturating_sub(1));
+        s.plan = vec![Step::Run(cut), Step::Run(n - cut)];
     }
 }
 
@@ -116,6 +140,7 @@ fn interrupts_at_random_cycles_in_branching_code_equal_the_interpreter() {
             },
             isr: isr(rng, &REGS),
         });
+        serve_first(&mut s);
         s
     });
     assert!(t.taken >= t.cases / 2, "too few interrupts taken: {t:?}");
@@ -146,6 +171,7 @@ fn interrupts_inside_loops_and_straight_code_equal_the_interpreter() {
             },
             isr: isr(rng, &REGS),
         });
+        serve_first(&mut s);
         s
     });
     assert!(t.taken >= t.cases / 2, "too few interrupts taken: {t:?}");
@@ -250,4 +276,15 @@ fn a_mask_or_mode_write_in_the_middle_of_a_program_takes_effect_at_the_same_step
         s
     });
     assert!(t.steps_uop > 0, "{t:?}");
+}
+
+#[test]
+fn the_resumption_verdict_passes_a_healthy_sweep_and_fails_a_stuck_engine() {
+    assert!(resumed_enough(30, 27).is_ok());
+    assert!(resumed_enough(40, 10).is_ok(), "exactly the bound");
+    // the engine that refuses every block after the first interrupt, and a sweep with none served
+    let stuck = resumed_enough(30, 0).unwrap_err();
+    assert!(stuck.contains("only 0 of 30"), "{stuck}");
+    assert!(resumed_enough(40, 9).is_err());
+    assert!(resumed_enough(0, 0).is_err());
 }

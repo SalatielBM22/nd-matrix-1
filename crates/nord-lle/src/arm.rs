@@ -1,7 +1,10 @@
 //! The ARM0 side of the engine behind a trait, so the engine runs against the real firmware
 //! machine ([`Arm0`]) or a scripted fake (unit tests, no firmware).
 
+use crate::arm_tier;
+use crate::tiers::ArmTier;
 use nord_arm::machine::idle::IdleStats;
+use nord_arm::machine::sb::SbState;
 use nord_arm::machine::system::Message;
 use nord_arm::machine::{Machine, Stop};
 use nord_core::lle_io::PanelEvent;
@@ -13,6 +16,25 @@ pub const TICK_INSNS: u64 = 200_000;
 /// ASSUMED: instruction budget of the boot to the main loop (`arm-lle-bench` uses 1.5 G; the OS
 /// v1.66 boot needs about 232 M).
 pub const BOOT_BUDGET: u64 = 1_500_000_000;
+
+/// Counters of the ARM tier (a measurement, never part of the digest), since the last
+/// [`ArmHost::set_tier`].
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ArmTierStats {
+    pub tier: ArmTier,
+    /// Native code is installed (`Native` requested, feature `sb-native`, host runs it); false on
+    /// `Native` means the tier runs on tier 2.
+    pub native_active: bool,
+    pub built: u64,
+    pub enters: u64,
+    pub guest_in_traces: u64,
+    pub guest_in_tier1: u64,
+    pub guest_generic: u64,
+    pub flushes: u64,
+    pub dropped: u64,
+    pub shadow_mismatches: u64,
+    pub idle: IdleStats,
+}
 
 /// What the engine needs from ARM0.
 pub trait ArmHost {
@@ -33,6 +55,23 @@ pub trait ArmHost {
     /// Instructions retired so far (0 for a double).
     fn insns(&self) -> u64 {
         0
+    }
+    /// Switches the execution tier between ticks. The architectural state is untouched: every tier
+    /// continues from exactly the state the previous one left. A host without tiers accepts only
+    /// [`ArmTier::Baseline`].
+    fn set_tier(&mut self, tier: ArmTier) -> Result<(), String> {
+        match tier {
+            ArmTier::Baseline => Ok(()),
+            t => Err(format!("this ARM host has no tier {}", t.name())),
+        }
+    }
+    /// The tier in use.
+    fn tier(&self) -> ArmTier {
+        ArmTier::Baseline
+    }
+    /// Counters of the tier, `None` for a host without any.
+    fn tier_stats(&self) -> Option<ArmTierStats> {
+        None
     }
 }
 
@@ -55,6 +94,15 @@ impl<T: ArmHost + ?Sized> ArmHost for Box<T> {
     fn insns(&self) -> u64 {
         (**self).insns()
     }
+    fn set_tier(&mut self, tier: ArmTier) -> Result<(), String> {
+        (**self).set_tier(tier)
+    }
+    fn tier(&self) -> ArmTier {
+        (**self).tier()
+    }
+    fn tier_stats(&self) -> Option<ArmTierStats> {
+        (**self).tier_stats()
+    }
 }
 
 /// The real ARM0: [`Machine`] with idle skipping and the native DSP return source.
@@ -64,6 +112,10 @@ pub struct Arm0 {
     pub tick_insns: u64,
     /// Instructions the boot executed (virtual).
     pub boot_insns: u64,
+    /// The superblock state, used while `tier` is not `Baseline` (`arm_tier`).
+    pub sb: SbState,
+    tier: ArmTier,
+    native_active: bool,
 }
 
 impl Arm0 {
@@ -73,7 +125,7 @@ impl Arm0 {
     pub fn boot(code: &[u8], sram: &[u8], eeprom: Option<&[u8]>) -> Result<Self, String> {
         let mut m = Machine::new();
         m.prepare_system(code, sram)
-            .map_err(|s| format!("ARM0 init array stopped: {s:?}"))?;
+            .map_err(|s| format!("ARM0 init array stopped: {}", m.stop_reason(s)))?;
         if let (Some(e), Some(i2c)) = (eeprom, m.bus.i2c.as_mut()) {
             i2c.load_image(e);
         }
@@ -98,13 +150,25 @@ impl Arm0 {
             idle: IdleStats::default(),
             tick_insns: TICK_INSNS,
             boot_insns,
+            sb: SbState::default(),
+            tier: ArmTier::Baseline,
+            native_active: false,
         }
     }
 }
 
 impl ArmHost for Arm0 {
     fn tick(&mut self) -> Result<(), String> {
-        match self.machine.run_tick_idle(self.tick_insns, &mut self.idle) {
+        let stop = match self.tier {
+            ArmTier::Baseline => self.machine.run_tick_idle(self.tick_insns, &mut self.idle),
+            ArmTier::Superblock | ArmTier::Native => arm_tier::tick(
+                &mut self.machine,
+                &mut self.sb,
+                self.tick_insns,
+                &mut self.idle,
+            ),
+        };
+        match stop {
             Stop::Budget => Ok(()),
             s => Err(format!(
                 "ARM0 stopped: {s:?} at pc {:#x}",
@@ -128,6 +192,42 @@ impl ArmHost for Arm0 {
     fn insns(&self) -> u64 {
         self.machine.cpu.insns
     }
+
+    /// A new tier starts from an empty trace cache: the baseline ticks pop `Mem::stale_code`
+    /// without telling the state, so traces kept from before would be stale. Counters restart.
+    fn set_tier(&mut self, tier: ArmTier) -> Result<(), String> {
+        let (sb, native) = arm_tier::new_state(tier);
+        if tier == ArmTier::Native && !cfg!(feature = "sb-native") {
+            return Err(
+                "ARM tier `sb-native` needs a build with feature nord-lle/sb-native".into(),
+            );
+        }
+        self.sb = sb;
+        self.native_active = native;
+        self.tier = tier;
+        Ok(())
+    }
+
+    fn tier(&self) -> ArmTier {
+        self.tier
+    }
+
+    fn tier_stats(&self) -> Option<ArmTierStats> {
+        let s = &self.sb.stats;
+        Some(ArmTierStats {
+            tier: self.tier,
+            native_active: self.native_active,
+            built: s.built,
+            enters: s.enters,
+            guest_in_traces: s.guest_in_traces,
+            guest_in_tier1: s.guest_in_tier1,
+            guest_generic: s.guest_generic,
+            flushes: s.flushes,
+            dropped: s.dropped,
+            shadow_mismatches: s.shadow_mismatches,
+            idle: self.idle,
+        })
+    }
 }
 
 /// Scripted ARM for tests: emits the listed messages on the listed ticks.
@@ -140,6 +240,9 @@ pub struct FakeArm {
     pub pending: Vec<Message>,
     /// Tick at which `tick` fails (fault injection).
     pub fail_at: Option<u64>,
+    /// The tier last set. The double has no tiers: it accepts every one and behaves the same, so
+    /// one test matrix runs with and without a real machine.
+    pub tier: ArmTier,
 }
 
 impl ArmHost for FakeArm {
@@ -164,6 +267,15 @@ impl ArmHost for FakeArm {
 
     fn insns(&self) -> u64 {
         self.ticks
+    }
+
+    fn set_tier(&mut self, tier: ArmTier) -> Result<(), String> {
+        self.tier = tier;
+        Ok(())
+    }
+
+    fn tier(&self) -> ArmTier {
+        self.tier
     }
 }
 

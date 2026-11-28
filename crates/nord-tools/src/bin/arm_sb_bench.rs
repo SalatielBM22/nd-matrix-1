@@ -83,7 +83,8 @@ fn run(
             return EXIT_FAILED;
         }
     };
-    let inputs = read(&args.code).and_then(|c| Ok((c, read(&args.sram)?, read(&args.eeprom)?)));
+    let inputs = nord_tools::arm_bench::load_arm_images(&args.code, &args.sram)
+        .and_then(|(c, s)| Ok((c, s, read(&args.eeprom)?)));
     let (code, sram, eeprom) = match inputs {
         Ok(i) => i,
         Err(e) => {

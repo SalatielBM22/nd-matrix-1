@@ -9,6 +9,7 @@
 //! register fields the census never tried, steered half of the time to the unconditional form).
 //! The family decides what it takes ([`Family::lower`] on the decoded instruction), no opcode
 //! table is repeated here, so the pools follow the lowering when it grows.
+use super::steer::{add_kinds, compute_encodings, rare, steer};
 use crate::core::decode_cache::{CachedInsn, DecodedOp, MoveOp};
 use crate::core::uop::lower::builder::BlockBuilder;
 use crate::core::uop::lower::fixed::FixedFamily;
@@ -70,9 +71,9 @@ pub(super) fn cached(parcels: &[u16]) -> Option<CachedInsn> {
 /// The lowering function of a family.
 type Lower = fn(&LowerCtx<'_>, &CachedInsn, &mut BlockBuilder) -> bool;
 
-/// Which family takes `c` as a fast uop in a block of PEy mode `simd`, and whether that uop has
-/// the circular-buffer latch bit (`UF_CB`).
-fn lowered_by(c: &CachedInsn, simd: bool) -> Option<(Fam, bool)> {
+/// Which family takes `c` as a fast uop in a block of PEy mode `simd`, whether that uop has the
+/// circular-buffer latch bit (`UF_CB`), and the kinds of the uops it lowers to.
+fn lowered_by(c: &CachedInsn, simd: bool) -> Option<(Fam, bool, Vec<u16>)> {
     let cfg = UopConfig::default();
     let cx = LowerCtx {
         cfg: &cfg,
@@ -88,22 +89,37 @@ fn lowered_by(c: &CachedInsn, simd: bool) -> Option<(Fam, bool)> {
     families.into_iter().find_map(|(fam, lower)| {
         let mut b = BlockBuilder::new(CODE_PC, simd, false);
         let taken = lower(&cx, c, &mut b);
-        taken.then(|| (fam, b.uops().iter().any(|u| u.flags & UF_CB != 0)))
+        taken.then(|| {
+            let cb = b.uops().iter().any(|u| u.flags & UF_CB != 0);
+            (fam, cb, b.uops().iter().map(|u| u.h).collect())
+        })
     })
 }
 
 /// The family that takes `parcels` in both PEy modes, with the latch flag, or `None`.
 pub(super) fn family_of(parcels: &[u16]) -> Option<(Fam, bool)> {
+    lowering_of(parcels).map(|(fam, cb, _)| (fam, cb))
+}
+
+/// [`family_of`] with the kinds of the uops the instruction lowers to, in both PEy modes.
+pub(super) fn lowering_of(parcels: &[u16]) -> Option<(Fam, bool, Vec<u16>)> {
     let c = cached(parcels)?;
     let (a, b) = (lowered_by(&c, false)?, lowered_by(&c, true)?);
-    (a.0 == b.0).then_some(a)
+    if a.0 != b.0 {
+        return None;
+    }
+    let mut kinds = a.2;
+    kinds.extend(b.2);
+    kinds.sort_unstable();
+    kinds.dedup();
+    Some((a.0, a.1, kinds))
 }
 
 /// Whether an absolute address stays in a window the state filler populates (`h_move` uses the
 /// same list of places a transfer meets): SRAM data, the IOP array, the short-word alias, SDRAM
 /// and the device store. An absolute access anywhere else is a bad-address fault, which both
 /// engines raise alike but which ends the run, so the pools leave it out.
-fn safe_address(a: u32) -> bool {
+pub(super) fn safe_address(a: u32) -> bool {
     let around = |base: u32, n: u32| a >= base && a - base < n;
     around(DATA - 8, DATA_SPAN + 8) || around(0x3_E000, 8) || around(0x70_0000, 8)
 }
@@ -130,6 +146,10 @@ pub(super) struct Pools {
     pub moves: Vec<Vec<u16>>,
     /// Moves whose uop latches the circular-buffer wrap of I7 or I15.
     pub cb: Vec<Vec<u16>>,
+    /// The instructions of every pool by the uop kind they lower to (an instruction of several
+    /// kinds is under each), so a case can be steered to a kind that a draw from the pool of its
+    /// family rarely reaches. The `Interp`, `NOP` and `FIN` kinds are not in it.
+    pub by_kind: std::collections::BTreeMap<u16, Vec<Vec<u16>>>,
 }
 
 impl Pools {
@@ -148,6 +168,10 @@ impl Pools {
 const TRIES: u32 = 120_000;
 /// Entries kept per family from the random draws.
 const RANDOM_KEEP: usize = 300;
+/// Entries wanted per uop kind in `by_kind`: a draw that lowers to a kind with fewer goes there
+/// whatever its family holds, so the rare kinds (one ALU opcode, a move form) have instructions
+/// to be drawn.
+pub(super) const KIND_KEEP: usize = 6;
 
 /// The pools, built once from the census and from random draws with a fixed seed.
 pub(super) fn pools() -> &'static Pools {
@@ -161,14 +185,19 @@ fn build() -> Pools {
         fixed: Vec::new(),
         moves: Vec::new(),
         cb: Vec::new(),
+        by_kind: Default::default(),
     };
+    // phase 1: the family pools, the census and plain random draws, as they have always been
+    // (the sweeps that draw from them keep their meaning: the exotic encodings of phase 2 bail to
+    // the interpreter far more often and would make the plain sweeps vacuous)
     let sort = |parcels: Vec<u16>, p: &mut Pools| {
-        let Some((fam, cb)) = family_of(&parcels) else {
+        let Some((fam, cb, kinds)) = lowering_of(&parcels) else {
             return;
         };
         if fam == Fam::Move && !move_is_tame(&parcels) {
             return;
         }
+        add_kinds(p, &parcels, kinds);
         match fam {
             Fam::Float => p.float.push(parcels),
             Fam::Fixed => p.fixed.push(parcels),
@@ -198,6 +227,18 @@ fn build() -> Pools {
             if !skip {
                 sort(parcels, &mut p);
             }
+        }
+    }
+    // phase 2: the rare kinds, for `by_kind` only. Every opcode of every compute unit, then random
+    // draws steered towards the move forms a plain draw almost never is, kept while their kind has
+    // fewer than `KIND_KEEP` instructions.
+    let mut rng = Rng::new(0x51E7_E000_0000_0002);
+    for parcels in compute_encodings(&mut rng) {
+        rare(&mut p, parcels);
+    }
+    for _ in 0..TRIES {
+        if let Some(parcels) = random_insn(&mut rng).map(|i| steer(i, &mut rng)) {
+            rare(&mut p, parcels);
         }
     }
     p
@@ -253,6 +294,26 @@ mod tests {
         assert!(p.cb.iter().all(|e| family_of(e).is_some_and(|f| f.1)));
         assert!(p.moves.iter().all(|e| family_of(e).is_some_and(|f| !f.1)));
         assert_eq!(p.of(Fam::Move).len(), p.moves.len());
+    }
+
+    #[test]
+    fn every_instruction_of_a_kind_lowers_to_that_kind_and_the_rare_kinds_have_some() {
+        let by_kind = &pools().by_kind;
+        for (k, entries) in by_kind {
+            assert!(!entries.is_empty());
+            for e in entries {
+                let (_, _, kinds) = lowering_of(e).expect("a pool entry lowers");
+                assert!(
+                    kinds.contains(k),
+                    "{e:x?} is under {k:#x}, lowers to {kinds:x?}"
+                );
+            }
+        }
+        // kinds a plain draw never reaches: one ALU opcode, the absolute move, `MODIFY` with an
+        // immediate, the dual move (the census sweeps of `coverage.rs` run each of them)
+        for k in [0x205, 0x230, 0x30c, 0x326, 0x32a] {
+            assert!(by_kind.get(&k).is_some_and(|v| !v.is_empty()), "{k:#x}");
+        }
     }
 
     #[test]

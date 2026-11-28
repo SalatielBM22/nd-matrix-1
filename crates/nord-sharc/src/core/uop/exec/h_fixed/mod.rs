@@ -96,7 +96,7 @@ pub(crate) fn register(t: &mut [Handler]) {
 /// The table of the handlers without the bail (test build only, see `run::forced`): the same
 /// kinds in the same slots, every other slot the bail handler.
 #[cfg(test)]
-fn forced_table() -> Vec<Handler> {
+pub(crate) fn forced_table() -> Vec<Handler> {
     let mut t = vec![crate::core::uop::types::bail_handler as Handler; usize::from(UopKind::MAX)];
     install!(t, forced);
     t
