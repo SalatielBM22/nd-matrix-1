@@ -33,6 +33,9 @@ pub(super) struct Totals {
     /// entered a block after it (`Ran::first`).
     pub irq_served: u64,
     pub irq_resumed: u64,
+    /// Cases that reached an ALUSAT saturation, an ALU wrap and a multiplier spill out of the 64-bit
+    /// window (`Edge`, from the interpreter core at the end of the case).
+    pub edge: [u64; 3],
     /// Uops that ran and bailed, per kind, over every case (`kinds`).
     pub kinds: std::collections::BTreeMap<u16, Count>,
 }
@@ -54,6 +57,9 @@ impl Totals {
             *t += e;
         }
         self.heavy = (self.heavy.0 + o.heavy.0, self.heavy.1 + o.heavy.1);
+        for (t, e) in self.edge.iter_mut().zip(o.edge) {
+            *t += e;
+        }
         self.irq_served += o.irq_served;
         self.irq_resumed += o.irq_resumed;
         for (k, c) in &o.kinds {
@@ -162,6 +168,9 @@ pub(super) fn sweep(
                 for (t, e) in totals.exits.iter_mut().zip(st.exits) {
                     *t += e;
                 }
+                totals.edge[0] += u64::from(r.edge.saturated);
+                totals.edge[1] += u64::from(r.edge.wrapped);
+                totals.edge[2] += u64::from(r.edge.mr_spill);
                 if r.taken_first > 0 {
                     totals.irq_served += 1;
                     totals.irq_resumed += u64::from(st.blocks_run > r.first.blocks_run);

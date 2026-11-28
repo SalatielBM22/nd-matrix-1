@@ -14,7 +14,8 @@
 //! one per core from a real ARM run), `AOT_TAG` the embedded whole-pass module of the core
 //! (`NORD_SHARC_AOT_HOT=TAG=file;...` at build time). With `--engine aot` only cores that have a
 //! tag run the AOT blocks; the others stay on the interpreter. Output: one row per core and the
-//! scheduler tick, all against the 46.08 us pass period (2 frames at 43 402.34 Hz).
+//! scheduler tick, all against the 46.08 us pass period (`nord_sharc::audio_clock`: 2 frames at
+//! 43 402.34 Hz, `docs/research/audio-clock.md`).
 //!
 //! The sample chips `sy` and `smp` have no poll loop: their job (`PassJob::isr`) is two audio
 //! interrupts per pass on the interpreter, whatever `--engine` says, and the messages go into the
@@ -39,10 +40,10 @@
 //! same window as `uop-report`), so the steady-state gates see the measured passes only. The
 //! scheduler cannot watch block entries either: the reports carry no `block_steps` histogram
 //! (`uop-report` prints it) and no `replay` counts (`uop-checked` panics on a difference).
+use nord_sharc::audio_clock::{pass_period_s, FRAME_RATE_HZ};
 use nord_sharc::core::aot_prof::aot_prof_enable;
 use nord_sharc::runner::parse_number;
 use nord_sharc::runner::pass_sched::{run_ticks, summarize, Engine, PassJob, SchedReport};
-use nord_sharc::runner::system::{pass_period_s, FRAME_RATE};
 use nord_sharc::runner::uop_pass::{engine_named, uop_config, RangeMode};
 use nord_sharc::runner::uop_report::{counters_text, UopReport};
 use std::fmt::Write as _;
@@ -161,7 +162,7 @@ fn main() -> Result<(), String> {
     let jobs: Vec<PassJob> = armed.into_iter().map(|a| a.job).collect();
     aot_prof_enable(profile);
     let r = run_ticks(jobs, warmup, passes)?;
-    let budget_us = pass_period_s(FRAME_RATE) * 1e6;
+    let budget_us = pass_period_s(FRAME_RATE_HZ) * 1e6;
     let mut out = String::new();
     let _ = writeln!(
         out,

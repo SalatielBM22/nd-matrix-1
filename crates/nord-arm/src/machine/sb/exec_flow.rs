@@ -45,6 +45,7 @@
 //! signature belong to this work package and `exec.rs`.
 
 use super::bus::SbBus;
+use super::loopshape;
 use super::uop::{holds, k, pack_flags, unpack_flags, Sb};
 use crate::cpu::predecode::decode_arm;
 use crate::cpu::Cpu;
@@ -171,6 +172,8 @@ pub fn exec_flow<B: SbBus>(
                 if !mutant(405) {
                     lap.acc = acc;
                 }
+                // a counted loop skips the laps it can prove (`loopshape.rs`); the next lap runs
+                lap.acc += loopshape::skip(&sb.shape, &mut cpu.r, lap.left, lap.acc, sb.n_guest);
                 Step::Next(0)
             } else {
                 Step::Exit(idx)

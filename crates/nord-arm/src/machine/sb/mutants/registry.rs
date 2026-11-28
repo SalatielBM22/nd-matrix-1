@@ -24,7 +24,7 @@
 
 use super::{block_of, BLOCKS, MUTANTS};
 use crate::machine::sb::{exec, exec_alu, exec_flow, exec_mem, flagopt, fuse, lower_dp};
-use crate::machine::sb::{lower_flow, lower_mem, lower_mul, pred, run};
+use crate::machine::sb::{loopshape, loopwatch, lower_flow, lower_mem, lower_mul, pred, run};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
@@ -110,6 +110,14 @@ const SUITES: &[Suite] = &[
         file: "run/mutant_tests.rs",
         marker: "MUTANTS",
         lo: 600,
+        hi: 639,
+        native: false,
+    },
+    Suite {
+        test: "loopshape::kills::every_mutant_of_the_loop_package_is_killed_by_a_named_suite",
+        file: "loopshape/kills.rs",
+        marker: "MUTANTS",
+        lo: 640,
         hi: 649,
         native: false,
     },
@@ -175,6 +183,8 @@ fn owner_tables() -> BTreeSet<u32> {
         fuse::MUTANTS,
         pred::MUTANTS,
         run::MUTANTS,
+        loopshape::MUTANTS,
+        loopwatch::MUTANTS,
         lower_mul::MUTANT_SITES,
     ];
     for t in tables {
@@ -376,7 +386,7 @@ fn every_registered_id_is_in_the_range_of_a_named_suite_that_iterates_its_table(
 fn every_named_suite_passes_when_the_test_binary_runs_it() {
     let exe = std::env::current_exe().expect("the test binary");
     let mut running: Vec<(&Suite, std::process::Child)> = Vec::new();
-    // one test may cover two ranges (the driver's `600..=649` and `660..=669`): run it once
+    // one test may cover two ranges (the driver's `600..=639` and `660..=669`): run it once
     for s in SUITES.iter().filter(|s| !s.native) {
         if running.iter().any(|(r, _)| r.test == s.test) {
             continue;

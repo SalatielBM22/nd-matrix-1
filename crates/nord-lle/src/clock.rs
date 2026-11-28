@@ -1,8 +1,8 @@
 //! Virtual time: who owns time in the engine.
 //!
 //! One ARM timer tick is 1/24,000 s (D130). One DSP pass period (one bus tick) is two audio
-//! frames at `F = 1,388,875 / 32` Hz (`dsp-frame-rate.md`), so passes per tick are
-//! `1,388,875 / 1,536,000`. The passes owed after `t` ticks are `floor(t * NUM / DEN)`: integer
+//! frames at `F = 1,388,875 / 32` Hz (`dsp-frame-rate.md`, `nord_sharc::audio_clock`), so passes
+//! per tick are `1,388,875 / 1,536,000`. The passes owed after `t` ticks are `floor(t * NUM / DEN)`: integer
 //! arithmetic only, so equal inputs give equal pass schedules on every host.
 
 /// Numerator of passes per ARM tick.
@@ -50,6 +50,16 @@ mod tests {
         assert_eq!(passes_due(1), 0);
         assert_eq!(passes_due(2), 1);
         assert_eq!(passes_due(24_000), 21_701);
+    }
+
+    #[test]
+    fn the_ratio_is_the_derived_audio_clock_over_the_arm_tick() {
+        // `audio_clock` is the one place the frame rate and frames per pass live; this integer
+        // ratio must stay its exact value (`F / 2 / 24,000`, no rounding anywhere)
+        use nord_sharc::audio_clock::{FRAMES_PER_PASS, FRAME_RATE_HZ};
+        let passes_per_s = FRAME_RATE_HZ / f64::from(FRAMES_PER_PASS);
+        assert_eq!(PASS_NUM as f64 / PASS_DEN as f64, passes_per_s / 24_000.0);
+        assert_eq!(passes_per_s, 21_701.171_875);
     }
 
     #[test]

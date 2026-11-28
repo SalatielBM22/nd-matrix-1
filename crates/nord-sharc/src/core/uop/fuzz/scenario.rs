@@ -14,7 +14,7 @@
 use super::inject::Inject;
 use super::kinds;
 pub(super) use super::plant::{plant, plant_with};
-use super::ran::{fault_diff, Ran};
+use super::ran::{fault_diff, Edge, Ran};
 use super::rig::Rig;
 use super::state::{aim_at, arm_interrupts, prepare, Prep, ISR_PC};
 use crate::core::uop::config::{UopConfig, UopError, UopStats};
@@ -90,6 +90,9 @@ pub(super) struct Scenario {
     pub mutant: Option<Mutant>,
     /// Which distinct fast kind of the program holds the planted handler (modulo their number).
     pub nth: usize,
+    /// Anything else planted in the engine core after it is armed (`seeded.rs`: a seeded bug of a
+    /// handler, which `mutant` cannot express because it perturbs a field whatever the kind does).
+    pub hook: Option<fn(&mut Core)>,
     /// Translate on a worker thread instead of the calling thread (`MaintainAsync` rounds).
     pub threaded: bool,
     /// Registers pinned after the state fill (before the interrupts are armed).
@@ -116,6 +119,7 @@ impl Scenario {
             due_far: true,
             mutant: None,
             nth: 0,
+            hook: None,
             threaded: false,
             set: Vec::new(),
             targets: Vec::new(),
@@ -215,6 +219,9 @@ pub(super) fn run(s: &Scenario) -> Result<Ran, UopError> {
     if let Some(m) = s.mutant {
         plant(&mut got, m, s.nth).expect("a fast uop to plant the mutant in");
     }
+    if let Some(hook) = s.hook {
+        hook(&mut got);
+    }
     kinds::install(&mut got);
     let (steps_at_start, mut faults, mut first) = (got.steps, 0, None);
     let mut rig = Rig::new(s);
@@ -266,6 +273,7 @@ pub(super) fn run(s: &Scenario) -> Result<Ran, UopError> {
         fast_after_install: rig.fast_after_install(&got),
         steps: got.steps - steps_at_start,
         faults,
+        edge: Edge::of(&want),
         first: first.unwrap_or_default().0,
         taken_first: first.map_or(0, |f| f.1),
         kinds: kinds::take(),

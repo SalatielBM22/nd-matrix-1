@@ -10,8 +10,8 @@
 //! benchmark run carries the output proof (finite, non-silent, digest) along with the latency.
 //!
 //! Provenance. VERIFIED (`sy-smp-audio.md` s1, `sy_voice_sine.scn`): one ISR is one output frame.
-//! ASSUMED (`dsp-frame-rate.md`, as `lle_system::SY_ISRS`): two frames per pass, the period of
-//! the tone chips. The step counts of an ISR are not in `sy-smp-audio.md` (it gives the ISR's
+//! `lle_system::SY_ISRS` is `audio_clock::FRAMES_PER_PASS` (2 frames per pass, VERIFIED for PNO
+//! core 1, `audio-clock.md`; ASSUMED that SY1SY2 and SMP are run for the same pass period). The step counts of an ISR are not in `sy-smp-audio.md` (it gives the ISR's
 //! structure, not its length): they are measured by `lle_sharc_bench` and recorded in
 //! `docs/research/sharc-lle-realtime.md`.
 use super::super::live_presets::Preset;
@@ -141,6 +141,12 @@ mod tests {
         core.dm_write(FRAME_POINTER, 0x9_4000).unwrap();
         core.dm_write(0x9_4000, l.to_bits()).unwrap();
         core.dm_write(0x9_4001, r.to_bits()).unwrap();
+    }
+
+    #[test]
+    fn a_pass_is_as_many_interrupts_as_the_audio_clock_has_frames() {
+        assert_eq!(SY_ISRS, crate::audio_clock::FRAMES_PER_PASS);
+        assert_eq!(IsrDrive::new(false).model.isrs_per_pass, SY_ISRS);
     }
 
     #[test]

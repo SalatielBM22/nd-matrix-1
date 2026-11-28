@@ -1,8 +1,8 @@
-# Whole-Pass AOT and multi-core SHARC pass benchmark at 48 kHz: verdict NO-GO
+# Whole-Pass AOT and multi-core SHARC pass benchmark against the 46.08 us pass: verdict NO-GO
 
 Checked: 2026-11-24 (bounded experiment: same day)
 Sources: ORG/PNO Core1/Core2 SRAM images (local-only, `target/sram/{ORG,PNO,FX}/`, produced from `.reference/` as in `org-system-run.md`); ORG Core2 messages `docs/research/data/org-system-load-core2.script` flattened to pass 0 plus `--msg 0:0x3e021=1`; `crates/nord-sharc/src/core/{aot_whole,aot_mem,aot_emit,aot_lower,aot_hot,aot_glue}.rs`, `runner/pass_sched.rs`, `sharc-aot --whole-pass`, `sharc_jit_diff --aot-pcs/--aot-top/--bench`, `crates/nord-tools/src/bin/lle_sharc_bench.rs`; baselines `sharc-aot-multi-block.md` (PR #466 / D118), `pno-jit-arm-profile.md`; bean `ns4-lle3`.
-Question: can Whole-Pass AOT (`sharc-aot` generates Rust, `rustc -O` compiles it into the binary) with native lowering of memory, SIMD, register-move and shift instructions, run on a 1-thread-per-core spin-barrier scheduler, execute every SHARC core of the Nord Stage 4 inside the real-time budget of 46.08 us per pass (2 frames at 43 402.34 Hz, ASSUMED in `org-system-run.md`)?
+Question: can Whole-Pass AOT (`sharc-aot` generates Rust, `rustc -O` compiles it into the binary) with native lowering of memory, SIMD, register-move and shift instructions, run on a 1-thread-per-core spin-barrier scheduler, execute every SHARC core of the Nord Stage 4 inside the real-time budget of 46.08 us per pass (2 frames at 43 402.34 Hz, derived in `audio-clock.md`; the numbers use the DSP frame rate, not 48 kHz)?
 
 ## Result in one paragraph
 
@@ -406,7 +406,7 @@ VERIFIED (run): the counts equal those of [org-system-run](org-system-run.md) s2
 
 ### Interrupt-driven job type
 
-`PassJob` has a field `isr: Option<IsrDrive>` next to `fx` (`FxDrive`). `PassJob::from_preset` fills it for the `sy` and `smp` presets and forces the interpreter. The scheduler is unchanged: `before_pass` queues the due messages in the `SyModel` FIFO queue (opcode 0 pairs, `DM(word1) = word2`) instead of storing them, skips the input refresh (these chips have no DMA input words) and `run_pass` runs `SyModel::pass`: per audio interrupt a FIFO reset interrupt (vector 13) with up to the ISR's cap of queued pairs, the staging refill, and the audio interrupt (vector 17); a pass is 2 interrupts (`lle_system::SY_ISRS`, ASSUMED 2 frames per pass). `IsrStats` folds every tapped frame into frames, non-zero frames, peak, non-finite words and a word-wise FNV-1a digest, so a benchmark run carries its own output proof (`lle_sharc_bench` prints one `isr` line per such core). `sy-smp-audio.md` gives the ISR's structure but no step counts; they are measured here.
+`PassJob` has a field `isr: Option<IsrDrive>` next to `fx` (`FxDrive`). `PassJob::from_preset` fills it for the `sy` and `smp` presets and forces the interpreter. The scheduler is unchanged: `before_pass` queues the due messages in the `SyModel` FIFO queue (opcode 0 pairs, `DM(word1) = word2`) instead of storing them, skips the input refresh (these chips have no DMA input words) and `run_pass` runs `SyModel::pass`: per audio interrupt a FIFO reset interrupt (vector 13) with up to the ISR's cap of queued pairs, the staging refill, and the audio interrupt (vector 17); a pass is 2 interrupts (`lle_system::SY_ISRS` = `audio_clock::FRAMES_PER_PASS`, VERIFIED for PNO core 1 in [audio-clock](audio-clock.md), ASSUMED for SY1SY2 and SMP). `IsrStats` folds every tapped frame into frames, non-zero frames, peak, non-finite words and a word-wise FNV-1a digest, so a benchmark run carries its own output proof (`lle_sharc_bench` prints one `isr` line per such core). `sy-smp-audio.md` gives the ISR's structure but no step counts; they are measured here.
 
 ### Proof per driver
 
@@ -423,7 +423,7 @@ Without the images the tests print `skipped` and pass. The SY and SMP stimuli st
 
 ### Measurement (interpreter, one core at a time, 300 passes after 150 warm-up, median of 3 runs)
 
-Container with 4 vCPUs, other work on the host (single runs vary by up to 1.4x: PNO Core1 667 to 720 us, FX Core2 157 to 276 us), so the step counts are exact and the times are EMPIRICAL with that band. Scripts: `.reference/scripts/b3/*.flat.script` (every message before pass 0, key held).
+The budget is `audio_clock::PASS_PERIOD_S` = 46.08 us. Container with 4 vCPUs, other work on the host (single runs vary by up to 1.4x: PNO Core1 667 to 720 us, FX Core2 157 to 276 us), so the step counts are exact and the times are EMPIRICAL with that band. Scripts: `.reference/scripts/b3/*.flat.script` (every message before pass 0, key held).
 
 | Core | State | Steps/pass | Median us | x of 46.08 us | Before (idle image) |
 |---|---|---:|---:|---:|---|
