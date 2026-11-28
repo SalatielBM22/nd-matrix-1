@@ -384,6 +384,9 @@ impl Core {
 }
 
 #[cfg(test)]
+mod golden;
+
+#[cfg(test)]
 mod tests {
     use super::super::support::core_with;
     use super::*;
