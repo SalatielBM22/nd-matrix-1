@@ -58,3 +58,7 @@ path = "src/bin/uop_report.rs"
 [[bin]]
 name = "arm-sb-prof"
 path = "src/bin/arm_sb_prof.rs"
+
+[[bin]]
+name = "arm-poll-census"
+path = "src/bin/arm_poll_census.rs"
