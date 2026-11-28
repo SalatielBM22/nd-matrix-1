@@ -59,6 +59,28 @@ fn decide(ok: bool, valid: bool) -> Verdict {
     }
 }
 
+/// A speedup gate: `fast` must beat `slow` by `min` and the bands must not overlap.
+fn speedup(
+    gate: &'static str,
+    label: &str,
+    slow: Band,
+    fast: Band,
+    min: f64,
+    valid: bool,
+) -> GateResult {
+    let ratio = slow.median / fast.median.max(f64::MIN_POSITIVE);
+    let clear = matches!(compare(&fast, &slow), Compare::AFaster(_));
+    GateResult {
+        gate,
+        value: format!(
+            "x{ratio:.2} ({label}, ranges {})",
+            if clear { "apart" } else { "overlap" }
+        ),
+        limit: format!(">= x{min}, ranges apart"),
+        verdict: decide(ratio >= min && clear, valid),
+    }
+}
+
 /// G3, G3 absolute (ORG only) and G3-RT for one core. `valid` is false when the host load made
 /// the timings unusable: the values are then reported as indicative only.
 pub fn sharc_gates(
@@ -88,19 +110,7 @@ pub fn sharc_gates(
             limit: format!(">= x{G3_MIN_SPEEDUP}"),
             verdict: Verdict::NotApplicable("no aot row (needs an AOT tag)".into()),
         },
-        Some(aot) => {
-            let ratio = aot.median / uop.median.max(f64::MIN_POSITIVE);
-            let clear = matches!(compare(&uop, &aot), Compare::AFaster(_));
-            GateResult {
-                gate: "G3 speedup over AOT",
-                value: format!(
-                    "x{ratio:.2} ({core}, ranges {})",
-                    if clear { "apart" } else { "overlap" }
-                ),
-                limit: format!(">= x{G3_MIN_SPEEDUP}, ranges apart"),
-                verdict: decide(ratio >= G3_MIN_SPEEDUP && clear, valid),
-            }
-        }
+        Some(aot) => speedup("G3 speedup over AOT", core, aot, uop, G3_MIN_SPEEDUP, valid),
     });
     if is_org {
         out.push(GateResult {
@@ -116,6 +126,46 @@ pub fn sharc_gates(
         value: format!("{:.1} us ({core})", uop.median),
         limit: format!("<= {rt:.1} us ({G3_RT_BUDGETS} x budget)"),
         verdict: decide(uop.median <= rt, valid),
+    });
+    out
+}
+
+/// ARM0 G2 (tier 2 over tier 1): `arm0-jit-design.md` section 13, "A/B heavy ticks T2 >= 1.35x T1,
+/// ranges not overlapping". ASSUMED proxy for "heavy ticks": the p99 tick of each run.
+pub const ARM_G2_MIN_SPEEDUP: f64 = 1.35;
+/// The tick deadline in microseconds (1 ms framing).
+pub const ARM_TICK_US: f64 = 1000.0;
+
+/// The ARM gates from the per-run p99 tick bands (microseconds) of the two drivers of `arm_sb.rs`.
+pub fn arm_gates(noskip: Option<Band>, sb: Option<Band>, valid: bool) -> Vec<GateResult> {
+    let na = |gate, why: &str| GateResult {
+        gate,
+        value: String::new(),
+        limit: String::new(),
+        verdict: Verdict::NotApplicable(why.into()),
+    };
+    let Some(sb) = sb else {
+        return vec![
+            na("ARM G2 sb over noskip", "no sb row"),
+            na("ARM heavy tick under 1 ms", "no sb row"),
+        ];
+    };
+    let mut out = vec![match noskip {
+        Some(t1) => speedup(
+            "ARM G2 sb over noskip",
+            "p99 tick",
+            t1,
+            sb,
+            ARM_G2_MIN_SPEEDUP,
+            valid,
+        ),
+        None => na("ARM G2 sb over noskip", "no noskip row"),
+    }];
+    out.push(GateResult {
+        gate: "ARM heavy tick under 1 ms",
+        value: format!("{:.0} us (sb p99 tick)", sb.median),
+        limit: format!("< {ARM_TICK_US} us"),
+        verdict: decide(sb.median < ARM_TICK_US, valid),
     });
     out
 }
@@ -210,5 +260,42 @@ mod tests {
             .iter()
             .all(|g| matches!(g.verdict, Verdict::NotApplicable(_))));
         assert!(r[0].line().starts_with("n/a"));
+    }
+
+    #[test]
+    fn the_arm_gates_need_a_clear_1_35_speedup_and_a_p99_tick_under_one_millisecond() {
+        let t1 = band(1500.0, 1600.0, 1700.0);
+        let fast = band(700.0, 720.0, 740.0);
+        let g = arm_gates(Some(t1), Some(fast), true);
+        assert!(g.iter().all(|x| x.verdict == Verdict::Pass), "{g:?}");
+        assert!(g[0].value.starts_with("x2.22"), "{}", g[0].value);
+        let slow = arm_gates(Some(t1), Some(band(1300.0, 1350.0, 1400.0)), true);
+        assert_eq!(slow[0].verdict, Verdict::Fail, "x1.19 is below 1.35");
+        assert_eq!(
+            slow[1].verdict,
+            Verdict::Fail,
+            "a 1350 us p99 is over a millisecond"
+        );
+        let overlap = arm_gates(
+            Some(band(900.0, 1000.0, 1300.0)),
+            Some(band(600.0, 700.0, 1000.0)),
+            true,
+        );
+        assert!(overlap[0].value.contains("overlap"), "{}", overlap[0].value);
+        assert_eq!(overlap[0].verdict, Verdict::Fail);
+    }
+
+    #[test]
+    fn the_arm_gates_are_indicative_on_a_loaded_host_and_n_a_without_rows() {
+        let b = band(700.0, 720.0, 740.0);
+        let g = arm_gates(Some(band(1500.0, 1600.0, 1700.0)), Some(b), false);
+        assert!(g.iter().all(|x| x.verdict == Verdict::Indicative));
+        assert!(arm_gates(None, None, true)
+            .iter()
+            .all(|x| matches!(x.verdict, Verdict::NotApplicable(_))));
+        assert!(matches!(
+            arm_gates(None, Some(b), true)[0].verdict,
+            Verdict::NotApplicable(_)
+        ));
     }
 }

@@ -4,7 +4,7 @@ use crate::load::LOAD_LIMIT_PCT;
 use std::path::PathBuf;
 
 pub const USAGE: &str = "usage: lle-gates [--fw DIR] [--bank N] [--synthetic] [--only sharc|arm]\n\
-  [--engines interp,aot,uop,uop-checked,uop-native] [--tiers plain,predecode,sb,sb-native]\n\
+  [--engines interp,aot,uop,uop-checked,uop-native] [--tiers plain,predecode,noskip,sb,sb-native]\n\
   [--runs N] [--passes N] [--warmup N] [--tick-insns N] [--phase-scale PCT]\n\
   [--org-image F] [--pno-image F] [--eeprom F] [--aot-tag-org T] [--aot-tag-pno T]\n\
   [--uop-ranges extent|probe] [--load-limit PCT] [--load-window-ms N] [--indicative]\n\
@@ -65,7 +65,7 @@ pub fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Args, String
         synthetic: false,
         only: Only::Both,
         engines: list("interp,aot,uop,uop-checked,uop-native"),
-        tiers: list("plain,predecode,sb,sb-native"),
+        tiers: list("plain,predecode,noskip,sb,sb-native"),
         runs: RUNS_DEFAULT,
         passes: 300,
         warmup: 16,
@@ -190,7 +190,7 @@ pub mod tests {
         assert!(code.ends_with("bank0_CODE.bin") && sram.ends_with("bank0_SRAM.bin"));
         assert!(ee.ends_with("eeprom_image_256k.bin"));
         assert_eq!(a.engines.len(), 5);
-        assert_eq!(a.tiers.len(), 4);
+        assert_eq!(a.tiers.len(), 5);
     }
 
     #[test]

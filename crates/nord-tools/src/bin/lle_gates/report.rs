@@ -2,7 +2,7 @@
 //! JSON object. Timings are shown only when the host load allowed them (or `--indicative` asks for
 //! them marked as such); counters never depend on the host and are always shown.
 
-use crate::gates::{sharc_gates, CoreBands, GateResult};
+use crate::gates::{arm_gates, sharc_gates, CoreBands, GateResult};
 use crate::sched::{Measured, Series};
 use crate::stats::{compare, share_below, Band, RunStats};
 
@@ -186,19 +186,25 @@ pub fn table(name: &str, kind: Kind, rows: &[Row], notes: &[String]) -> String {
 
 /// The gates of one SHARC group from its rows (engine labels `interp`, `aot`, `uop`, ...).
 pub fn gates_of(name: &str, kind: Kind, rows: &[Row], valid: bool) -> Vec<GateResult> {
-    let Kind::Sharc { budget_us, is_org } = kind else {
-        return Vec::new();
-    };
-    let med = |label: &str| {
+    let find = |label: &str| {
         rows.iter()
             .find(|r| r.label == label)
-            .and_then(|r| r.timing.map(|t| t.median))
+            .and_then(|r| r.timing)
     };
-    let bands = CoreBands {
-        aot: med("aot"),
-        uop: med("uop"),
-    };
-    sharc_gates(name, &bands, budget_us, valid, is_org)
+    match kind {
+        Kind::Sharc { budget_us, is_org } => {
+            let bands = CoreBands {
+                aot: find("aot").map(|t| t.median),
+                uop: find("uop").map(|t| t.median),
+            };
+            sharc_gates(name, &bands, budget_us, valid, is_org)
+        }
+        Kind::Arm => arm_gates(
+            find("noskip").map(|t| t.p99),
+            find("sb").map(|t| t.p99),
+            valid,
+        ),
+    }
 }
 
 /// Whether the group has measured anything at all.
@@ -328,6 +334,9 @@ mod tests {
             g.iter().all(|x| x.verdict == crate::gates::Verdict::Pass),
             "{g:?}"
         );
-        assert!(gates_of("ARM0", Kind::Arm, &[], true).is_empty());
+        let arm = gates_of("ARM0", Kind::Arm, &[], true);
+        assert!(arm
+            .iter()
+            .all(|g| matches!(g.verdict, crate::gates::Verdict::NotApplicable(_))));
     }
 }

@@ -25,12 +25,16 @@
 mod args;
 #[path = "lle_gates/arm.rs"]
 mod arm;
+#[path = "lle_gates/arm_sb.rs"]
+mod arm_sb;
 #[path = "lle_gates/emit.rs"]
 mod emit;
 #[path = "lle_gates/gates.rs"]
 mod gates;
 #[path = "lle_gates/load.rs"]
 mod load;
+#[path = "lle_gates/pygates.rs"]
+mod pygates;
 #[path = "lle_gates/report.rs"]
 mod report;
 #[path = "lle_gates/run.rs"]
@@ -67,6 +71,13 @@ fn main() {
         if let Err(e) = std::fs::write(path, &out.uop_reports) {
             eprintln!("lle-gates: {}: {e}", path.display());
             std::process::exit(3);
+        }
+        if out.uop_reports != "[]" {
+            println!(
+                "== structural gates (tools/uop_gates.py {}) ==",
+                path.display()
+            );
+            println!("{}", pygates::uop_gates(path));
         }
     }
     if out.code != 0 {

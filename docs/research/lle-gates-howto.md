@@ -35,9 +35,11 @@ Close other programs first. Do not run the tool next to a build, a browser or a 
 | Part | Engines or tiers | Per pass or tick |
 |---|---|---|
 | SHARC ORG Core2, PNO Core2 | `interp`, `aot`, `uop` (tier 1), `uop-checked`, `uop-native` | wall and thread-CPU microseconds |
-| ARM0 six-phase tick loop | `plain` (`Cpu::step`), `predecode`; `sb`, `sb-native` listed as unavailable | wall microseconds |
+| ARM0 six-phase tick loop | `plain`, `predecode` (idle skipping, the `arm-lle-bench` loop); `noskip` (`Machine::run`) and `sb` (`run_sb_full`, tier 2) on the same loop without idle skipping; `sb-native` listed as unavailable | wall microseconds per tick |
 
-`uop-checked` replays every pass on the interpreter and allocates: it contributes counters and the number of passes compared, never a time. The superblock ARM tiers cannot be selected on a `Machine` until the seam lands; the tool says so instead of measuring something else.
+`uop-checked` replays every pass on the interpreter and allocates: it contributes counters and the number of passes compared, never a time.
+
+ARM: `Machine` has no `sb` field until the seam lands, so the only way to run the superblock tiers is `run_sb_full`, which has no idle skipping. `noskip` and `sb` therefore run the identical loop (same phases, MIDI, end-of-tick work) and differ only in the driver; compare those two, not `sb` against `predecode`. Every tick of that loop executes its whole instruction budget. `sb-native` stays unavailable while `NativeBackend::compile` returns `None` (it would measure tier 2).
 
 Per engine the report gives mean, median, p99 and max per pass, each as median [min..max] over the runs; the share of the 46.08 us pass budget (or the 1 ms tick); for uop engines steps per pass, the interpreter share of steps, `maintain_calls` and `smc` of the measured passes (G2); for ARM the share of ticks under 1 ms.
 
@@ -47,7 +49,8 @@ Per engine the report gives mean, median, p99 and max per pass, each as median [
 2. **Refusal.** Above the limit before the start: no timing is taken (exit 4). Above it during or after: the timings are withheld, counters stay. `--indicative` prints the numbers marked INDICATIVE with no gate verdict.
 3. **Alternation.** Runs go engine by engine in rounds (interp, aot, uop, ... then again), so drift hits all engines alike. Round 0 is discarded; each run also drops `--warmup` passes. Default 7 measured rounds (ASSUMED, as `arm_sb_ab`).
 4. **Bands and noise.** The figure compared is the median of the per-run medians; its band is min..max over runs. Two engines whose medians differ by less than the larger band print `within noise` and no ratio.
-5. **Gates.** Counts (G2, K3) are evaluated by `tools/uop_gates.py` from `--uop-reports`, which holds counts only. The tool evaluates the wall-clock rows itself: G3 (uop at least x1.4 over AOT with ranges apart, ORG pass <= 115 us) and G3-RT (pass <= 1.3 x 46.08 us). Thresholds are the design tables' numbers, ASSUMED decision thresholds, not measurements.
+5. **Gates.** Counts (G2, K3) are evaluated by `tools/uop_gates.py` from `--uop-reports` (counts only); with that option the tool runs the script and prints its verdict, or says why it could not. The tool evaluates the wall-clock rows itself: SHARC G3 (uop at least x1.4 over AOT with ranges apart, ORG pass <= 115 us), G3-RT (pass <= 1.3 x 46.08 us), ARM G2 (`sb` at least x1.35 over `noskip` on the p99 tick, ranges apart) and ARM heavy tick (`sb` p99 tick under 1 ms). Thresholds are the design tables' numbers, ASSUMED decision thresholds, not measurements; the p99 tick as the "heavy tick" is ASSUMED too.
+6. **Not produced.** G1 (exactness: lockstep, fuzz, `exact_diff`) is not a timing gate and is run by the tests and `uop-checked`; K0 and the ARM G0 counters come from `arm-sb-bench`. This tool prints no verdict for them.
 
 Exit codes: 0 report or clean skip, 2 usage, 3 a run did not return to its poll loop, 4 timings refused for host load.
 
@@ -58,6 +61,6 @@ Exit codes: 0 report or clean skip, 2 usage, 3 a run did not return to its poll 
 
 ## Follow-ups
 
-- Hook for the ARM superblock tiers: a `Machine`-level switch for `SbConfig` honoured by `run_tick_idle`, then `arm::unavailable` can go.
-- ARM G2/G3 rows (tier-2 A/B, exits share) once those tiers can run.
+- The seam (`Machine.sb` honoured by `run_tick_idle`): then `sb` can run with idle skipping and `noskip` can go.
+- ARM G3 (native tier) rows once `NativeBackend::compile` does something.
 - Real numbers from the owner's machine go into [OPEN-QUESTIONS.md](../OPEN-QUESTIONS.md) / the design notes, not into this file.
