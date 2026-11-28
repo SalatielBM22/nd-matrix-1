@@ -7,7 +7,6 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 | # | Date | Decision | Status |
 |---|---|---|---|
 | [D264](#d264-the-host-project-saves-the-library-path-with-an-identity-check-and-the-edits-armed-over-the-program-issue-669) | 2026-11-28 | The host project saves the library path with an identity check and the edits armed over the program (issue #669) | accepted |
-| [D262](#d262-notes-struck-with-the-damper-pedal-down-take-the-firmware-voice-list-by-default-issue-679) | 2026-11-28 | Notes struck with the damper pedal down take the firmware voice list by default (issue #679) | proposed |
 | [D262](#d262-notes-struck-with-the-damper-pedal-down-take-the-firmware-voice-list-by-default-issue-679) | 2026-11-28 | Notes struck with the damper pedal down take the firmware voice list by default (issue #679) | accepted |
 | [D253](#d253-the-unified-lle-engine-is-a-virtual-clock-single-thread-offline-orchestrator-in-cratesnord-lle-the-arm-timer-tick-owns-time) | 2026-11-27 | The unified LLE engine is a virtual-clock, single-thread, offline orchestrator in `crates/nord-lle`; the ARM timer tick owns time |
 | [D261](#d261-no-crash-telemetry-is-added-for-issue-629-if-any-is-added-later-it-is-a-local-redacted-never-sent-panic-report) | 2026-11-28 | No crash telemetry is added for issue #629; if any is added later it is a local, redacted, never-sent panic report | proposed |
