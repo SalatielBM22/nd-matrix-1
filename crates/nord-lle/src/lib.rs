@@ -35,4 +35,6 @@ mod tier_cross_tests;
 #[cfg(test)]
 mod tier_fixtures;
 #[cfg(test)]
+mod tier_lockstep_tests;
+#[cfg(test)]
 mod tier_tests;

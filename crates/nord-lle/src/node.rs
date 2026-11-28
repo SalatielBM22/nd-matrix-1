@@ -45,7 +45,10 @@ fn decode(c: u8) -> SharcTier {
 struct Shared {
     want: AtomicU8,
     effective: AtomicU8,
-    /// Lock-free: the pass path only does relaxed atomic stores and adds.
+    /// Lock-free: the pass path only does relaxed atomic stores and adds. The eight `split` cells
+    /// are stored one by one, so a `report()` from another thread while a pass ends can read a
+    /// mix of two passes (each cell is whole, the row may not be consistent); read it between
+    /// ticks, as the engine's own `tier_report` does.
     series: Series,
     split: [AtomicU64; 8],
 }

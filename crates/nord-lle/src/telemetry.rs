@@ -306,6 +306,43 @@ mod tests {
     }
 
     #[test]
+    fn concurrent_recording_keeps_every_sample_in_n_total_and_the_buckets() {
+        const THREADS: u64 = 8;
+        const PER: u64 = 5_000;
+        let s = std::sync::Arc::new(Series::default());
+        let handles: Vec<_> = (0..THREADS)
+            .map(|t| {
+                let s = s.clone();
+                std::thread::spawn(move || {
+                    for k in 0..PER {
+                        // values spread over many buckets, one thread each strides differently
+                        s.record(1 + (k * (t + 3)) % 100_000);
+                    }
+                })
+            })
+            .collect();
+        for h in handles {
+            h.join().unwrap();
+        }
+        let want_total: u64 = (0..THREADS)
+            .map(|t| (0..PER).map(|k| 1 + (k * (t + 3)) % 100_000).sum::<u64>())
+            .sum();
+        let want_max = (0..THREADS)
+            .flat_map(|t| (0..PER).map(move |k| 1 + (k * (t + 3)) % 100_000))
+            .max()
+            .unwrap();
+        let m = s.summary();
+        assert_eq!((m.n, m.total, m.max), (THREADS * PER, want_total, want_max));
+        let in_buckets: u64 = s.buckets.iter().map(|b| b.load(Ordering::Relaxed)).sum();
+        assert_eq!(
+            in_buckets,
+            THREADS * PER,
+            "every sample is in exactly one bucket"
+        );
+        assert!(m.p50 <= m.p99 && m.p99 <= m.max);
+    }
+
+    #[test]
     fn a_huge_sample_keeps_exact_max_and_total_and_a_percentile_clamped_to_max() {
         let s = Series::default();
         s.record(u64::from(u32::MAX) + 10);

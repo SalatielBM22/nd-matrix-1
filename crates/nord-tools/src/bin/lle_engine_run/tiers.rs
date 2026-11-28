@@ -1,12 +1,14 @@
 //! Tier options and the tier report of `lle_engine_run`: the text lines of a run and the JSON file
-//! (`--telemetry`) the gate tool reads. Schema 1, counts and nanoseconds only.
+//! (`--telemetry`) the gate tool reads. Schema 2, counts and nanoseconds only (schema 1 had a
+//! `truncated` flag per timing series, gone with the sample vector, and no `native_active`; nothing
+//! read schema 1).
 //!
 //! ```text
-//! {"schema":1,"tiers":{"arm":s,"sharc":s},"digest":"16 hex","ticks":n,
+//! {"schema":2,"tiers":{"arm":s,"sharc":s},"digest":"16 hex","ticks":n,
 //!  "arm_tick_ns":{n,p50,p99,max,total},
 //!  "arm":null|{tier,native_active,built,enters,guest_in_traces,guest_in_tier1,guest_generic,
 //!              flushes,dropped,shadow_mismatches,idle:{probes,skips,skipped,executed,probe_executed,wfi}},
-//!  "nodes":[{name,requested,effective,pass_ns:{..},uop:{passes,steps_uop,steps_interp_uop,
+//!  "nodes":[{name,requested,effective,native_active,pass_ns:{..},uop:{passes,steps_uop,steps_interp_uop,
 //!            steps_core_step,steps_native,translations,smc,maintain_calls}}]}
 //! ```
 
@@ -149,7 +151,7 @@ fn arm_json(a: &ArmTierStats) -> Value {
 /// The JSON document of one run (see the module docs).
 pub fn report_json(r: &TierReport, digest: u64, ticks: u64) -> Value {
     json!({
-        "schema": 1,
+        "schema": 2,
         "tiers": {"arm": r.tiers.arm.name(), "sharc": r.tiers.sharc.name()},
         "digest": format!("{digest:016x}"),
         "ticks": ticks,
@@ -358,7 +360,7 @@ mod tests {
     #[test]
     fn the_json_carries_the_schema_the_gate_tool_reads() {
         let v = report_json(&report(), 0xAB, 24);
-        assert_eq!(v["schema"], 1);
+        assert_eq!(v["schema"], 2);
         assert_eq!(v["tiers"]["arm"], "sb");
         assert_eq!(v["tiers"]["sharc"], "uop");
         assert_eq!(v["digest"], "00000000000000ab");

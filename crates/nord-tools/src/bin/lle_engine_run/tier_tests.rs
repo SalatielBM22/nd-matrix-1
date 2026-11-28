@@ -85,7 +85,7 @@ fn a_tiered_run_checks_itself_against_the_baseline_and_writes_the_telemetry() {
     let j: serde_json::Value = serde_json::from_str(&json.unwrap()).unwrap();
     assert_eq!(
         (j["schema"].as_u64(), j["ticks"].as_u64()),
-        (Some(1), Some(40))
+        (Some(2), Some(40))
     );
     assert_eq!(
         j["arm_tick_ns"]["n"].as_u64(),
