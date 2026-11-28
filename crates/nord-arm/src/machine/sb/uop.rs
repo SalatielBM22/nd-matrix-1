@@ -230,6 +230,8 @@ pub struct Sb {
     pub enters: u32,
     /// Id in the native backend, `NO_SB` when the trace is not compiled.
     pub native: SbId,
+    /// What the loop at the end of the trace is (derived by `from_parts`, `loopshape.rs`).
+    pub shape: super::loopshape::LoopShape,
 }
 
 impl Sb {
@@ -256,11 +258,13 @@ impl Sb {
                 n_pages += 1;
             }
         }
+        let shape = super::loopshape::classify(&uops, &exits);
         Some(Sb {
             entry,
             pages,
             n_pages: n_pages as u8,
             n_guest,
+            shape,
             uops: uops.into_boxed_slice(),
             exits: exits.into_boxed_slice(),
             words: words.into_boxed_slice(),
