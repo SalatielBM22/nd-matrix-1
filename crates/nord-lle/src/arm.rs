@@ -2,6 +2,7 @@
 //! machine ([`Arm0`]) or a scripted fake (unit tests, no firmware).
 
 use crate::arm_tier;
+use crate::tick_budget::TickBudget;
 use crate::tiers::ArmTier;
 use nord_arm::machine::idle::IdleStats;
 use nord_arm::machine::sb::SbState;
@@ -9,10 +10,16 @@ use nord_arm::machine::system::Message;
 use nord_arm::machine::{Machine, Stop};
 use nord_core::lle_io::PanelEvent;
 
-/// ASSUMED: ARM instructions per 24 kHz timer tick, the harness convention of
-/// `tools/arm_steady.py` (`docs/research/arm0-rust-runtime.md` s5: bound 300 k to 456 k per ms,
-/// not measured on hardware). Unchanged from `arm-lle-bench`.
-pub const TICK_INSNS: u64 = 200_000;
+/// The budget [`Arm0`] starts with: [`TickBudget::Legacy`] until D268 is accepted. Switching the
+/// default to [`TickBudget::Hardware`] changes the message timing of every golden digest in the
+/// repository (`docs/research/arm-tick-budget.md` s5), so it is one line here and one decision.
+pub const DEFAULT_TICK_BUDGET: TickBudget = TickBudget::Legacy;
+/// ARM instructions per 24 kHz timer tick of [`DEFAULT_TICK_BUDGET`].
+///
+/// ASSUMED while the default is [`TickBudget::Legacy`] (the "1 ms" harness figure of
+/// `tools/arm_steady.py`, 10.5 times the hardware ceiling); see [`crate::tick_budget`] for the
+/// firmware-derived value and the evidence.
+pub const TICK_INSNS: u64 = DEFAULT_TICK_BUDGET.insns();
 /// ASSUMED: instruction budget of the boot to the main loop (`arm-lle-bench` uses 1.5 G; the OS
 /// v1.66 boot needs about 232 M).
 pub const BOOT_BUDGET: u64 = 1_500_000_000;
@@ -138,6 +145,11 @@ impl Arm0 {
             ));
         }
         Ok(Self::from_booted(m, n))
+    }
+
+    /// Sets the instructions ARM0 runs per engine tick.
+    pub fn set_tick_budget(&mut self, b: TickBudget) {
+        self.tick_insns = b.insns();
     }
 
     /// Wraps a machine that already booted (also used by tests on tiny programs).
@@ -320,6 +332,17 @@ mod tests {
         assert_eq!(out, vec![m]);
         a.fail_at = Some(2);
         assert!(a.tick().is_err());
+    }
+
+    #[test]
+    fn the_default_budget_is_the_legacy_one_and_can_be_switched_to_the_hardware_figure() {
+        assert_eq!(TICK_INSNS, 200_000);
+        let mut a = Arm0::from_booted(Machine::new(), 0);
+        assert_eq!(a.tick_insns, TICK_INSNS);
+        a.set_tick_budget(TickBudget::Hardware);
+        assert_eq!(a.tick_insns, 19_000);
+        a.set_tick_budget(TickBudget::Insns(12_500));
+        assert_eq!(a.tick_insns, 12_500);
     }
 
     #[test]

@@ -18,6 +18,7 @@ pub mod paced;
 pub mod panel;
 mod probe;
 pub mod producer;
+pub mod regtrace;
 mod runstats;
 pub mod sb;
 pub mod sysbus;

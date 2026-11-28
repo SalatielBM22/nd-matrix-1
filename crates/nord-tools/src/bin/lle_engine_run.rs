@@ -7,7 +7,7 @@
 //! lle_engine_run --dir DIR [--ticks N] [--runs N] [--note-on TICK:NOTE:VEL]... [--note-off TICK:NOTE]...
 //!                [--npno FILE] [--no-arm] [--wav OUT] [--dump-msgs DIR]
 //!                [--arm-tier baseline|sb|sb-native] [--sharc-tier interp|uop|uop-native]
-//!                [--warmup N] [--telemetry FILE] [--check-baseline]
+//!                [--warmup N] [--telemetry FILE] [--check-baseline] [--tick-budget legacy|hardware|N]
 //!   DIR      image directory, layout in `nord_lle::load` (arm/, PNO/, ORG/, SY/, SMP/, FX/)
 //!   --ticks  ARM timer ticks to run after the boot (24,000 = 1 s of virtual time), default 2400
 //!   --runs   how many times to run the whole thing for the determinism check (default 2)
@@ -17,14 +17,18 @@
 //!            `--features nord-lle/sb-native` / `nord-lle/uop-native`, else the run is refused)
 //!   --warmup  ticks excluded from the timing percentiles (counters and state are not reset)
 //!   --telemetry  writes the tier report (ARM tick and SHARC pass p50/p99/max, uop step split) as JSON
+//!   --tick-budget  ARM instructions per 24 kHz tick: legacy (200,000, default), hardware (19,000,
+//!            456 MHz / 24 kHz at CPI 1) or a count (`nord_lle::tick_budget`, D268)
 //!   --check-baseline  one more run on the baseline tiers; digest and host buffer must be identical
 //!   a fault in any run exits non-zero; data bytes (note, velocity) must be 0..=127
 //! ```
 use nord_core::lle_io::{link, LleEvent, LleInput};
 use nord_lle::arm::{Arm0, ArmHost, FakeArm};
+use nord_lle::digest_parts::{content_digest, delivery_digest, delivery_passes};
 use nord_lle::engine::{LleEngine, LoggedMsg, Precision};
 use nord_lle::load::{build_chips, default_routes, read_dir};
 use nord_lle::telemetry::LleTierTelemetry;
+use nord_lle::tick_budget::TickBudget;
 use nord_lle::tier_chips::build_tiered_chips;
 use nord_lle::tiers::{EngineTiers, SharcTier};
 use nord_sharc::audio_clock::FRAME_RATE_HZ;
@@ -49,6 +53,7 @@ struct Args {
     warmup: u64,
     telemetry: Option<PathBuf>,
     check_baseline: bool,
+    budget: Option<TickBudget>,
 }
 
 fn parse_event(kind: &str, v: &str) -> Result<(u64, LleEvent), String> {
@@ -95,6 +100,7 @@ fn parse(args: &[String]) -> Result<Args, String> {
         warmup: 0,
         telemetry: None,
         check_baseline: false,
+        budget: None,
     };
     let mut it = args.iter();
     while let Some(k) = it.next() {
@@ -111,6 +117,7 @@ fn parse(args: &[String]) -> Result<Args, String> {
             "--warmup" => a.warmup = val()?.parse().map_err(|e| format!("--warmup: {e}"))?,
             "--telemetry" => a.telemetry = Some(val()?.into()),
             "--check-baseline" => a.check_baseline = true,
+            "--tick-budget" => a.budget = Some(val()?.parse()?),
             "--arm-tier" | "--sharc-tier" => {
                 tiers::parse_tier_flag(k, &val()?, &mut a.tiers)?;
             }
@@ -206,12 +213,16 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
     let arm: Box<dyn ArmHost> = match (&images.arm, a.no_arm) {
         (Some(im), false) => {
             let t = Instant::now();
-            let arm = Arm0::boot(&im.code, &im.sram, im.eeprom.as_deref())?;
+            let mut arm = Arm0::boot(&im.code, &im.sram, im.eeprom.as_deref())?;
+            if let Some(b) = a.budget {
+                arm.set_tick_budget(b);
+            }
             let _ = writeln!(
                 out,
-                "ARM0 booted in {:.2}s ({} virtual insns)",
+                "ARM0 booted in {:.2}s ({} virtual insns), {} instructions per tick",
                 t.elapsed().as_secs_f64(),
-                arm.boot_insns
+                arm.boot_insns,
+                arm.tick_insns
             );
             Box::new(arm)
         }
@@ -235,9 +246,8 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
         }
         e.bind_smp(std::fs::read(p).map_err(|x| format!("{}: {x}", p.display()))?)?;
     }
-    if a.dump_msgs.is_some() {
-        e.record_messages();
-    }
+    // always on: the delivery digests below need the log, and it is a few thousand entries
+    e.record_messages();
     let (mut host, mut eng) = link(256);
     let mut next = 0;
     let t = Instant::now();
@@ -329,6 +339,25 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
     let _ = write!(out, "{}", tiers::report_text(&tier_report));
     let digest = e.digest();
     let _ = writeln!(out, "digest {digest:016x}");
+    let parts = e.digest_parts();
+    let _ = writeln!(
+        out,
+        "digest parts: host {:016x} arm {:016x} counters {:016x}",
+        parts.host, parts.arm, parts.counters
+    );
+    for (name, d) in &parts.nodes {
+        let _ = writeln!(out, "digest node {name} {d:016x}");
+    }
+    if let Some(log) = &e.msg_log {
+        let _ = writeln!(
+            out,
+            "delivery: {} messages, pass-and-order digest {:016x}, content digest {:016x}, delivery pass first/p10/p50/p90/last {:?}",
+            log.len(),
+            delivery_digest(log),
+            content_digest(log),
+            delivery_passes(log)
+        );
+    }
     if let (Some(f), true) = (&a.telemetry, first) {
         let doc = tiers::report_json(&tier_report, digest, e.stats.ticks);
         std::fs::write(f, format!("{doc}\n")).map_err(|x| format!("{}: {x}", f.display()))?;
@@ -480,6 +509,24 @@ mod tests {
         ] {
             assert!(parse(&v(bad)).is_err(), "{bad:?}");
         }
+    }
+
+    #[test]
+    fn the_tick_budget_flag_takes_a_name_or_a_count_and_defaults_to_the_engine_default() {
+        let d = parse(&v(&["--dir", "d"])).unwrap();
+        assert_eq!(d.budget, None);
+        for (arg, want) in [
+            ("hardware", TickBudget::Hardware),
+            ("legacy", TickBudget::Legacy),
+            ("12500", TickBudget::Insns(12_500)),
+        ] {
+            let a = parse(&v(&["--dir", "d", "--tick-budget", arg])).unwrap();
+            assert_eq!(a.budget, Some(want));
+        }
+        for bad in ["0", "fast", ""] {
+            assert!(parse(&v(&["--dir", "d", "--tick-budget", bad])).is_err());
+        }
+        assert!(parse(&v(&["--dir", "d", "--tick-budget"])).is_err());
     }
 
     #[test]

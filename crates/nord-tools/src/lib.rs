@@ -2,6 +2,7 @@
 
 pub mod arm_bench;
 pub mod band_response;
+pub mod clock_census;
 pub mod csv_cols;
 pub mod fx_cases;
 pub mod fx_defaults_cmp;
@@ -19,6 +20,7 @@ pub mod sweep_load;
 pub mod synth_census;
 pub mod synth_filter_gain;
 pub mod synth_usage;
+pub mod tick_census;
 pub mod touch_census;
 pub mod velocity_census;
 pub mod wav_io;
