@@ -15,11 +15,11 @@
 //! Example (local images only): `--node org=ORG/core2_sram.bin,org,org.script
 //! --node fx2=FX/core2_sram.bin,fx2,fx2.script --route org>fx2 --route fx2>host --ticks 4000`.
 //! Prints per node the passes and the frames short at the input, and the host peak / rms.
+use nord_sharc::audio_clock::FRAME_RATE_HZ;
 use nord_sharc::runner::audio::wav_bytes;
 use nord_sharc::runner::fx_run::read_wav;
 use nord_sharc::runner::lle_system::{build_bus, build_node, NodeSpec};
 use nord_sharc::runner::pass_sched::Engine;
-use nord_sharc::runner::system::FRAME_RATE;
 use std::fmt::Write as _;
 
 struct Args {
@@ -113,7 +113,7 @@ fn run(args: &[String]) -> Result<String, String> {
     if let Some(f) = &a.wav {
         let w = wav_bytes(
             &[bus.host.left.clone(), bus.host.right.clone()],
-            FRAME_RATE as u32,
+            FRAME_RATE_HZ as u32,
         );
         std::fs::write(f, w).map_err(|e| format!("{f}: {e}"))?;
         let _ = writeln!(out, "wrote {f}");

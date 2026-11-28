@@ -66,7 +66,7 @@ pub fn boot(
     let mut m = Machine::new();
     m.predecode = predecode;
     m.prepare_system(code, sram)
-        .map_err(|s| format!("prepare_system stopped with {s:?}"))?;
+        .map_err(|s| format!("prepare_system stopped: {}", m.stop_reason(s)))?;
     m.bus
         .i2c
         .as_mut()

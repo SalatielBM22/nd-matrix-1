@@ -190,6 +190,7 @@ fn core_job(name: &str, trigger: u32) -> PassJob {
         msg_base: 0,
         ping_pong: None,
         fx: None,
+        isr: None,
         engine: Engine::Interp,
     }
 }

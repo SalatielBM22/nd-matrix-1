@@ -5,6 +5,7 @@
 //! `fill_sticky`, ...); the DAG and the memory are the domain of the move family and are filled
 //! here (design P13: a family's domain is filled by its tests, not by `fill_state`). Everything
 //! is a function of one seed, so the interpreter core and the engine core get the same state.
+use super::int_edges::fill_int_edges;
 use super::sieve::{DATA, DATA_SPAN};
 use crate::core::interrupts::{IRPTEN, NESTM, VECTOR_PARCELS};
 use crate::core::support::load;
@@ -37,6 +38,11 @@ pub(super) struct Prep {
     pub mr_edges: bool,
     /// Return addresses on the call stack.
     pub stack: usize,
+    /// The data registers of both elements hold the integer boundaries (saturation, wrap, rounding
+    /// ties, `int_edges::INT_EDGES`) and ALUSAT is set or clear by a coin: the fixed-point ALU and the
+    /// multiplier meet an overflow often. `fill_state` draws float edges, which are almost never
+    /// the integer ones.
+    pub int_edges: bool,
 }
 
 impl Prep {
@@ -50,6 +56,7 @@ impl Prep {
             into_code: false,
             mr_edges: true,
             stack: 2,
+            int_edges: false,
         }
     }
 }
@@ -150,6 +157,9 @@ pub(super) fn prepare(c: &mut Core, seed: u64, prep: &Prep) {
     }
     if prep.mr_edges {
         fill_mr_edges(c, &mut rng);
+    }
+    if prep.int_edges {
+        fill_int_edges(c, &mut rng);
     }
     if prep.stack > 0 {
         fill_stacks(c, &mut rng, prep.stack, 0);

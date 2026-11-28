@@ -8,11 +8,20 @@
 //!   [--uop-ranges extent|probe]
 //! ```
 //!
-//! `PRESET` is `pno` or `org` (`runner::live_presets`), `MSGFILE` a text of `--msg [PASS:]W1=W2`
-//! tokens (as `sharc-sys` takes them), `AOT_TAG` the embedded whole-pass module of the core
+//! `PRESET` is a name of `runner::live_presets` (`pno`, `org`, `fx1`, `fx2`, `sy`, `smp`),
+//! `MSGFILE` a text of `--msg [PASS:]W1=W2` tokens (as `sharc-sys` takes them) or a flat ARM
+//! script (`PASS W1 W2` lines, every message before pass 0; `tools/lle_core_scripts.py` writes
+//! one per core from a real ARM run), `AOT_TAG` the embedded whole-pass module of the core
 //! (`NORD_SHARC_AOT_HOT=TAG=file;...` at build time). With `--engine aot` only cores that have a
 //! tag run the AOT blocks; the others stay on the interpreter. Output: one row per core and the
-//! scheduler tick, all against the 46.08 us pass period (2 frames at 43 402.34 Hz).
+//! scheduler tick, all against the 46.08 us pass period (`nord_sharc::audio_clock`: 2 frames at
+//! 43 402.34 Hz, `docs/research/audio-clock.md`).
+//!
+//! The sample chips `sy` and `smp` have no poll loop: their job (`PassJob::isr`) is two audio
+//! interrupts per pass on the interpreter, whatever `--engine` says, and the messages go into the
+//! command FIFO of the model, a few per interrupt. `idle` then means "every interrupt ran to its
+//! `RTI`", and one `isr` line per such core follows the table (frames, non-zero frames, peak,
+//! digest, model counters). A FIFO that is still draining shows in `queued`: raise `--warmup`.
 //!
 //! The uop engines (D260, `docs/specs/sharc-uop.md`) apply to every core: the booted core is
 //! armed with `runner::uop_pass::arm_for` (its code translated, the pass idle pc the stop pc)
@@ -31,10 +40,10 @@
 //! same window as `uop-report`), so the steady-state gates see the measured passes only. The
 //! scheduler cannot watch block entries either: the reports carry no `block_steps` histogram
 //! (`uop-report` prints it) and no `replay` counts (`uop-checked` panics on a difference).
+use nord_sharc::audio_clock::{pass_period_s, FRAME_RATE_HZ};
 use nord_sharc::core::aot_prof::aot_prof_enable;
 use nord_sharc::runner::parse_number;
 use nord_sharc::runner::pass_sched::{run_ticks, summarize, Engine, PassJob, SchedReport};
-use nord_sharc::runner::system::{pass_period_s, FRAME_RATE};
 use nord_sharc::runner::uop_pass::{engine_named, uop_config, RangeMode};
 use nord_sharc::runner::uop_report::{counters_text, UopReport};
 use std::fmt::Write as _;
@@ -45,7 +54,7 @@ mod profile;
 // one core: its `--core` argument and its armed job
 #[path = "lle_sharc_bench/job.rs"]
 mod core_job;
-use core_job::{job, parse_core, Arming, CoreSpec};
+use core_job::{isr_text, job, parse_core, Arming, CoreSpec};
 
 /// The command line.
 #[derive(Debug)]
@@ -153,7 +162,7 @@ fn main() -> Result<(), String> {
     let jobs: Vec<PassJob> = armed.into_iter().map(|a| a.job).collect();
     aot_prof_enable(profile);
     let r = run_ticks(jobs, warmup, passes)?;
-    let budget_us = pass_period_s(FRAME_RATE) * 1e6;
+    let budget_us = pass_period_s(FRAME_RATE_HZ) * 1e6;
     let mut out = String::new();
     let _ = writeln!(
         out,
@@ -191,6 +200,7 @@ fn main() -> Result<(), String> {
         "tick wall (slowest core + barrier): mean {:.1} us, p50 {:.1}, p99 {:.1}, worst {:.1} | total CPU per pass {:.1} us = {:.2} host cores of real time",
         mean / 1e3, med / 1e3, p99 / 1e3, worst / 1e3, total_mean / 1e3, total_mean / 1e3 / budget_us
     );
+    out += &isr_text(&r.jobs);
     if profile {
         let steps = summarize(&r.cores[0].steps, warmup as usize).0;
         out += &profile::profile_text(&r.jobs[0].core.aot_prof_report(), steps);
