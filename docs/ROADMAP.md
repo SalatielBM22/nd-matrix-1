@@ -461,6 +461,7 @@ The ticks below mean the model exists and is tested. Which parts match the firmw
   - [ ] Real-time safe `process_block()`, live-chip return layers, audible output
 - [ ] **Gate 3a — Live I/O, `.ns4b` store & OLED (`ns4-lle6`):** wire real-time MIDI, pedals, panel controls, ARM program store (`ns4-pyqg`), and real OLED framebuffers (`ns4-2gdc`)
   - [x] Engine-neutral half: wait-free SPSC event rings, MIDI / pedal / panel events and translation, lock-free OLED / LED telemetry, `LleInput` / `LleTelemetry` traits ([lle-io](specs/lle-io.md))
+  - [x] Plugin side (`nord-plugin/src/lle_bridge/`): opt-in bridge (off by default; `NS4_ENGINE=lle` or the saved `engine = "lle"`) forwarding host MIDI with sample offsets and parameter / panel edits into the ring from `process()`, telemetry read for the editor, deterministic loopback fake backend, "LLE engine not available in this build" state, bridge-off audio byte-identical ([lle-io](specs/lle-io.md))
   - [ ] Wiring into ARM0 input queues, `.ns4b` program store and real OLED / LED data (blocked on `ns4-lle5`)
 - [ ] **Gate 3b — Opt-in LLE backend & D2/D119 decision (`ns4-lle7`):** selection seam done (`--engine lle` / `--precision exact|fast` / Settings toggle in `nd-matrix-1` and `nord-plugin`, fallback with notice, stub backend, D246 proposed); open: real LLE backend, real-time stability in DAW hosts, and the decision whether LLE retires firmware-derived HLE tables (`ns4-u8o2`)
 
