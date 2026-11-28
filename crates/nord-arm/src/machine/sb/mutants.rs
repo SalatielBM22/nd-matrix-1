@@ -30,6 +30,27 @@ thread_local! {
 /// with the `sb-native` feature, and `native/lower_mem/tests.rs` checks that this list and the
 /// modules' own `MUTANTS` agree and kills each of them.
 pub(crate) const MUTANTS: &[(u32, &str)] = &[
+    // W3-LOOP, block 640..=649 (`loopshape.rs` 640..=646, `loopwatch.rs` 647..=649); killed by
+    // `loopshape/kills.rs` and `loopwatch/tests.rs`
+    (640, "loopshape: a falling counter is moved up"),
+    (
+        641,
+        "loopshape: the lap that reaches the limit is skipped too",
+    ),
+    (642, "loopshape: the skip ignores the budget room"),
+    (643, "loopshape: the skipped laps are not counted"),
+    (644, "loopshape: a rising counter may wrap"),
+    (645, "loopshape: a body with an extra uop is accepted"),
+    (
+        646,
+        "loopshape: an at-least exit is treated as an equality exit",
+    ),
+    (
+        647,
+        "loopwatch: a skip is taken without comparing the state",
+    ),
+    (648, "loopwatch: impurity does not end the window"),
+    (649, "loopwatch: one period too many is skipped"),
     #[cfg(feature = "sb-native")]
     (850, "native mem: a load ignores HOOK_R"),
     #[cfg(feature = "sb-native")]
