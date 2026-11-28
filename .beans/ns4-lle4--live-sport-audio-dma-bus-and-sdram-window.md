@@ -33,7 +33,7 @@ Audio flows live from the tone-generating SHARC chips (`ORG`, `PNO`, `SY1SY2`, `
 - [ ] SMP piano voices produce audio: same reason, plus no `.npno` bound; output exact zero
 - [ ] FX Core2 produces output: silent in every run (stage chain is the null stub; output pointer `0x0A0B00C8` is the DMA view of local `DM(0xB00C8)`)
 - [ ] `nord-arm` captures the real EMIFA ports so the recorded boot log is not needed (D262 follow-up)
-- [ ] Frame exchange inside the threaded scheduler (not started)
+- [ ] Frame exchange inside the threaded scheduler: the deterministic threaded bus exists (`ns4-thbs`, `runner/threaded_bus/`) but is not wired into `LleEngine`
 
 ## Out of Scope
 ARM0 host integration (`ns4-lle5`); GUI/plugin integration (`ns4-lle7`).
