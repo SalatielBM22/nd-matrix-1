@@ -5,7 +5,7 @@
 //! A `Box<dyn BusNode>` hides the pass engine, so a node that must change tier is built here from
 //! the same parts (`PassJob::from_preset`, `CoreNode::new`, the FX and tone taps of
 //! `wrap_node`). Booting and presets are shared with `load` (`SLOTS`, `periph_for`).
-//! TODO(lle4-audio): fold this into `load.rs` (one `build_chips` with a tier) once that file is
+//! TODO(lle4-audio): fold this into `load/mod.rs` (one `build_chips` with a tier) once that file is
 //! free; the two share every line but the wrapper.
 
 use crate::engine::ChipNode;

@@ -27,8 +27,11 @@ fn dir() -> Option<PathBuf> {
     let d = PathBuf::from(std::env::var("NS4_LLE_DIR").ok()?);
     let need = [
         "arm/bank0_CODE.bin",
+        "arm/bank0_SRAM.bin",
+        "arm/eeprom.bin",
         "arm/boot_log.jsonl",
         "FX/core1_sram.bin",
+        "PNO/core1_sram.bin",
     ];
     need.iter().all(|f| d.join(f).exists()).then_some(d)
 }
