@@ -1,19 +1,128 @@
 //! Entry into a native block from the driver.
 //!
-//! OWNER: W4-NCORE. `drive.rs` calls [`enter`] when `Block::native != NONE` (the one
-//! `#[cfg(feature = "uop-native")]` call of design 10.4). The generated function has the shape
-//! `fn(*mut UopCtx, *const Uop) -> u32` and materializes state at every exit like Tier 1.
-//! Skeleton: no block carries a native entry, so this is never reached; if it were, it declines
-//! with `Slow` and no step done, which sends the caller to the interpreter.
+//! OWNER: W4-NCORE. `drive/chain.rs` calls [`enter`] when `Block::native != NONE` and the block
+//! is entered at its first uop (the one `#[cfg(feature = "uop-native")]` call of design 10.4).
+//! The generated function (`block.rs`) runs the uops and returns an exit code; this function
+//! gives it a [`NativeCtx`], and then does what `dispatch::run` does at an exit: materialize `pc`
+//! and `steps` at the uop boundary (`exit::materialize`, the pc of each exit as in `exec/exit.rs`).
+//!
+//! Three cases never run the generated code and use Tier 1 instead, all exact:
+//! * `room < block.steps` (the event deadline falls inside the block): the Tier 1 checked loop,
+//!   which stops in front of the first uop that does not fit;
+//! * the slot's identity (`pc`, `len`, `code_hash`) does not match the block, or the slot is
+//!   empty: the dispatch loop runs the block;
+//! * the handler returned [`DEOPT`](super::block::DEOPT): the rest of the block runs in the
+//!   checked loop from the next uop, because a handler lowered the room.
+use super::block::DEOPT;
+use super::ctx::NativeCtx;
+use crate::core::uop::exec::{self, exit};
 use crate::core::uop::hot::UopHot;
-use crate::core::uop::types::Exit;
+use crate::core::uop::types::{Exit, Uop, UopCtx};
 use crate::core::Core;
+
+/// The signature of a generated block function.
+type BlockFn = unsafe extern "C" fn(*mut NativeCtx, *const Uop) -> u32;
 
 /// Runs block `id` natively with `room` steps before the event deadline. Returns the exit, the
 /// index of the uop it happened at and the steps accounted, like `exec::run_block`.
 pub(crate) fn enter(core: &mut Core, hot: &UopHot, id: u32, room: u32) -> (Exit, u32, u32) {
-    let _ = (core, hot, id, room);
-    (Exit::Slow, 0, 0)
+    let Some(table) = hot.native.as_deref() else {
+        return tier1(core, hot, id, room, false);
+    };
+    let Some(block) = hot.blocks.get(id as usize) else {
+        return (Exit::Slow, 0, 0);
+    };
+    let (Some(entry), Some(info)) = (table.get(block.native), table.info(block.native)) else {
+        return tier1(core, hot, id, room, false);
+    };
+    let uops = hot
+        .arena
+        .get(block.first as usize..(block.first + block.len) as usize);
+    let Some(uops) = uops else {
+        return (Exit::Slow, 0, 0);
+    };
+    if (info.pc, info.len, info.code_hash) != (block.pc, block.len, block.code_hash) {
+        table.count(|s| s.declined += 1);
+        return tier1(core, hot, id, room, false);
+    }
+    if room < block.steps {
+        table.count(|s| s.declined += 1);
+        return tier1(core, hot, id, room, true);
+    }
+    let cp: *mut Core = core;
+    // SAFETY: `entry` is the address of a function this module emitted for exactly this block
+    // (identity checked above) with the signature of `BlockFn`; `cp` is the one pointer to the
+    // core during the call, derived from the `&mut Core` this function holds and not used again
+    // until the call returns; `nc` outlives the call and `uops` is the slice of the block.
+    let (code, nc) = unsafe {
+        let mut nc = NativeCtx {
+            ctx: UopCtx::new(cp, (*cp).steps, room),
+            sram: (*cp).sram.as_mut_ptr(),
+            fallbacks: 0,
+        };
+        let f: BlockFn = std::mem::transmute::<usize, BlockFn>(entry);
+        let code = f(&mut nc, uops.as_ptr());
+        (code, nc)
+    };
+    let (idx, done) = (nc.ctx.exit_idx, nc.ctx.done);
+    let attempted = idx + u32::from(!matches!(code, 0 | DEOPT));
+    let (a, n) = (attempted as usize, uops.len());
+    let inl = info.inline_prefix[a.min(n)];
+    table.count(|s| {
+        s.entries += 1;
+        s.attempted += u64::from(attempted);
+        s.inline_uops += u64::from(inl) - nc.fallbacks.min(u64::from(inl));
+        s.handler_calls += u64::from(attempted - inl) + nc.fallbacks.min(u64::from(inl));
+        s.fallbacks += nc.fallbacks;
+        s.helper_calls += u64::from(info.helper_prefix[a.min(n)]);
+        s.deopts += u64::from(code == DEOPT);
+    });
+    // SAFETY: `cp` is the live core again; `idx` is an index the generated code stored.
+    unsafe {
+        let ctx = &nc.ctx;
+        let at = |i: u32| uops.get(i as usize).map_or(block.end_pc, |u| u.pc);
+        match code {
+            0 => {
+                exit::materialize(&mut *cp, ctx, block.end_pc);
+                (Exit::Ok, n as u32, done)
+            }
+            1 => {
+                exit::materialize(&mut *cp, ctx, ctx.next_pc);
+                (Exit::Jump, idx, done)
+            }
+            4 => {
+                exit::materialize(
+                    &mut *cp,
+                    ctx,
+                    exit::resume_pc(uops, idx as usize, block.end_pc),
+                );
+                (Exit::Smc, idx, done)
+            }
+            DEOPT => {
+                exit::materialize(&mut *cp, ctx, at(idx));
+                let rest = ctx.room.saturating_sub(done);
+                let (e, i, more) = exec::run_block_checked(&mut *cp, hot, id, idx, rest);
+                (e, i, done + more)
+            }
+            c => {
+                // Fault, Guard, Slow: the uop did not run, the pc is its own
+                exit::materialize(&mut *cp, ctx, at(idx));
+                (Exit::from_u32(c).unwrap_or(Exit::Slow), idx, done)
+            }
+        }
+    }
+}
+
+/// Runs the block in Tier 1: the checked loop when `checked`, else the dispatch loop.
+fn tier1(core: &mut Core, hot: &UopHot, id: u32, room: u32, checked: bool) -> (Exit, u32, u32) {
+    // SAFETY: as `exec::run_block`: `hot` is the table the block was built for.
+    unsafe {
+        if checked {
+            exec::run_block_checked(core, hot, id, 0, room)
+        } else {
+            exec::run_block(core, hot, id, 0, room)
+        }
+    }
 }
 
 #[cfg(test)]
@@ -22,10 +131,11 @@ mod tests {
     use crate::core::support::core_with;
 
     #[test]
-    fn the_skeleton_declines_without_touching_the_core() {
+    fn a_block_id_that_does_not_exist_asks_for_the_interpreter_and_changes_nothing() {
         let mut c = core_with(&[0x0001]);
         let (pc, steps) = (c.pc, c.steps);
-        assert_eq!(enter(&mut c, &UopHot::new(), 0, 8), (Exit::Slow, 0, 0));
+        let hot = UopHot::new();
+        assert_eq!(enter(&mut c, &hot, 0, 8), (Exit::Slow, 0, 0));
         assert_eq!((c.pc, c.steps), (pc, steps));
     }
 }
