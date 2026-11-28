@@ -41,7 +41,14 @@ use super::uop::{k, Uop};
 use crate::cpu::alu::{add_c, shift};
 
 mod mul;
+mod special;
+pub(super) mod table;
+pub(super) use mul::exec_mul_flat;
 pub use mul::{exec_mul, exec_mul_with};
+pub(super) use special::{
+    add_imm, add_reg, cmp_imm, cmp_reg, mov_imm, mov_reg, mvn_imm, orr_imm, sub_imm, sub_reg,
+    tst_imm, tst_reg,
+};
 
 #[cfg(test)]
 mod diff;
@@ -114,10 +121,25 @@ const fn nzcv(res: u32, carry: bool, ovf: bool) -> u8 {
     nz(res) | ((carry as u8) << 1) | ovf as u8
 }
 
+/// `a - b` with carry "no borrow" and signed overflow; equal to `add_c(a, !b, true)` (checked by
+/// `sub_c_equals_add_c_of_the_complement`) without the 64-bit widening.
+#[inline(always)]
+fn sub_c(a: u32, b: u32) -> (u32, bool, bool) {
+    let (res, borrow) = a.overflowing_sub(b);
+    (res, !borrow, (a as i32).overflowing_sub(b as i32).1)
+}
+
+/// `a + b` with carry-out and signed overflow; equal to `add_c(a, b, false)`.
+#[inline(always)]
+fn add_nc(a: u32, b: u32) -> (u32, bool, bool) {
+    let (res, carry) = a.overflowing_add(b);
+    (res, carry, (a as i32).overflowing_add(b as i32).1)
+}
+
 /// Nibble of `a - b` (a compare): carry is "no borrow".
 #[inline(always)]
 fn sub_flags(a: u32, b: u32) -> u8 {
-    let (res, carry, ovf) = add_c(a, !b, true);
+    let (res, carry, ovf) = sub_c(a, b);
     nzcv(res, carry != mutant(308), ovf)
 }
 
@@ -146,7 +168,7 @@ fn operand<const FORM: u32>(r: &Regs, u: &Uop, c: bool) -> (u32, bool) {
 
 /// One generic data-processing arm: opcode `OP`, S bit `S`, operand form `FORM`.
 #[inline(always)]
-fn dp<const OP: u32, const S: bool, const FORM: u32>(r: &mut Regs, f: &mut u8, u: &Uop) {
+pub(super) fn dp<const OP: u32, const S: bool, const FORM: u32>(r: &mut Regs, f: &mut u8, u: &Uop) {
     let fl = *f;
     let (c, v) = (fl & 2 != 0, fl & 1 != 0 && !mutant(303));
     let (b, sc) = operand::<FORM>(r, u, c);
@@ -159,10 +181,10 @@ fn dp<const OP: u32, const S: bool, const FORM: u32>(r: &mut Regs, f: &mut u8, u
     let (res, carry, ovf) = match OP {
         0 | 8 => (a & b, sc, v),
         1 | 9 => (a ^ b, sc, v),
-        2 | 10 => add_c(a, !b, true),
-        3 if mutant(302) => add_c(a, !b, true),
-        3 => add_c(b, !a, true),
-        4 | 11 => add_c(a, b, false),
+        2 | 10 => sub_c(a, b),
+        3 if mutant(302) => sub_c(a, b),
+        3 => sub_c(b, a),
+        4 | 11 => add_nc(a, b),
         5 => add_c(a, b, c && !mutant(300)),
         6 => add_c(a, !b, c != mutant(301)),
         7 => add_c(b, !a, c),
@@ -197,35 +219,19 @@ macro_rules! generic_arms {
 /// The specialised ids `MOV_IMM..=ORR_IMM`: no shifter, no generic operand decoding.
 #[inline(always)]
 fn special(r: &mut Regs, f: &mut u8, u: &Uop) {
-    let (rn, rm) = (u.rn, u.rm);
     match u.kind {
-        k::MOV_IMM => put(r, u.rd, u.imm),
-        k::MOV_REG => put(r, u.rd, reg(r, rm)),
-        k::MVN_IMM => put(r, u.rd, if mutant(312) { u.imm } else { !u.imm }),
-        k::ADD_IMM => put(r, u.rd, reg(r, rn).wrapping_add(u.imm)),
-        k::SUB_IMM => put(r, u.rd, reg(r, rn).wrapping_sub(u.imm)),
-        k::ADD_REG => put(r, u.rd, reg(r, rn).wrapping_add(reg(r, rm))),
-        k::SUB_REG => put(r, u.rd, reg(r, rn).wrapping_sub(reg(r, rm))),
-        k::ORR_IMM => put(r, u.rd, reg(r, rn) | u.imm),
-        k::CMP_IMM if mutant(311) => {
-            let (res, carry, ovf) = add_c(reg(r, rn), u.imm, false);
-            *f = nzcv(res, carry, ovf);
-        }
-        k::CMP_IMM => *f = sub_flags(reg(r, rn), u.imm),
-        k::CMP_REG => *f = sub_flags(reg(r, rn), reg(r, rm)),
-        k::TST_IMM => {
-            let carry = if u.sh & 1 != 0 {
-                *f & 2 != 0
-            } else {
-                u.imm >> 31 != 0
-            };
-            *f = nz(reg(r, rn) & u.imm) | ((carry as u8) << 1) | (*f & 1);
-        }
-        k::TST_REG => {
-            // lsl #0: the shifter carry is the old C
-            let keep = if mutant(313) { 1 } else { 3 };
-            *f = nz(reg(r, rn) & reg(r, rm)) | (*f & keep);
-        }
+        k::MOV_IMM => mov_imm(r, u),
+        k::MOV_REG => mov_reg(r, u),
+        k::MVN_IMM => mvn_imm(r, u),
+        k::ADD_IMM => add_imm(r, u),
+        k::SUB_IMM => sub_imm(r, u),
+        k::ADD_REG => add_reg(r, u),
+        k::SUB_REG => sub_reg(r, u),
+        k::ORR_IMM => orr_imm(r, u),
+        k::CMP_IMM => cmp_imm(r, f, u),
+        k::CMP_REG => cmp_reg(r, f, u),
+        k::TST_IMM => tst_imm(r, f, u),
+        k::TST_REG => tst_reg(r, f, u),
         kind => unreachable!("kind {kind} is not a specialised data-processing id"),
     }
 }
@@ -237,11 +243,7 @@ pub fn exec_dp(r: &mut [u32; 16], f: &mut u8, u: &Uop) {
     match u.kind {
         0..=95 => generic_arms!(r, f, u; 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15),
         96..=107 => special(r, f, u),
-        k::MUL..=k::MLAS => {
-            let id = u.kind - k::MUL;
-            let acc = id & 2 != 0 && !mutant(317);
-            exec_mul_with(r, f, u, acc, id & 1 != 0);
-        }
+        k::MUL..=k::MLAS => exec_mul_flat(r, f, u, u.kind - k::MUL),
         kind => unreachable!(
             "uop kind {kind} is not a data-processing uop (family {:?})",
             k::family(kind)
@@ -272,6 +274,27 @@ mod tests {
                 exec_dp(&mut [0; 16], &mut 0, &Uop::new(kind, 0x1000));
             });
             assert!(caught.is_err(), "kind {kind} is not a data-processing id");
+        }
+    }
+
+    #[test]
+    fn sub_c_equals_add_c_of_the_complement() {
+        const EDGES: [u32; 9] = [
+            0,
+            1,
+            2,
+            0x7FFF_FFFE,
+            0x7FFF_FFFF,
+            0x8000_0000,
+            0x8000_0001,
+            0xFFFF_FFFE,
+            0xFFFF_FFFF,
+        ];
+        for a in EDGES {
+            for b in EDGES {
+                assert_eq!(sub_c(a, b), add_c(a, !b, true), "{a:#x} - {b:#x}");
+                assert_eq!(add_nc(a, b), add_c(a, b, false), "{a:#x} + {b:#x}");
+            }
         }
     }
 
