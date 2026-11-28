@@ -356,6 +356,7 @@ fn real_core_engine(script: Vec<(u64, Message)>) -> LleEngine<FakeArm> {
         msg_base: 0,
         ping_pong: None,
         fx: None,
+        isr: None,
         engine: Engine::Interp,
     };
     let node = CoreNode::new(job, None, OutTap::Lane { set: 2, pair: 0 }, 1);

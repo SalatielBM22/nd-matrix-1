@@ -1,6 +1,7 @@
 //! Shared helpers of the `nord-tools` evaluation binaries.
 
 pub mod arm_bench;
+pub mod audio_compare;
 pub mod band_response;
 pub mod clock_census;
 pub mod csv_cols;
