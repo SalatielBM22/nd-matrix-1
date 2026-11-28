@@ -50,9 +50,11 @@ pub const CLOCK_INTS: [(&str, u32); 8] = [
 
 /// Addresses (`base + offset`) of every aligned little-endian word of `code` equal to `word`.
 pub fn find_word(code: &[u8], base: u32, word: u32) -> Vec<u32> {
-    code.chunks_exact(4)
+    code.as_chunks::<4>()
+        .0
+        .iter()
         .enumerate()
-        .filter(|(_, c)| u32::from_le_bytes([c[0], c[1], c[2], c[3]]) == word)
+        .filter(|(_, c)| u32::from_le_bytes(**c) == word)
         .map(|(i, _)| base + 4 * i as u32)
         .collect()
 }
