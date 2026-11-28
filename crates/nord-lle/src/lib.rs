@@ -32,6 +32,10 @@ pub mod tiers;
 mod engine_tests;
 #[cfg(test)]
 mod tier_arm_tests;
+#[cfg(test)]
+mod tier_cross_tests;
 pub mod tier_fixtures;
+#[cfg(test)]
+mod tier_lockstep_tests;
 #[cfg(test)]
 mod tier_tests;

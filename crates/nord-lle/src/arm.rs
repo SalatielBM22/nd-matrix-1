@@ -116,6 +116,8 @@ pub struct Arm0 {
     pub sb: SbState,
     tier: ArmTier,
     native_active: bool,
+    /// Counters of the tier periods that ended (a new `SbState` starts at zero).
+    banked: ArmTierStats,
 }
 
 impl Arm0 {
@@ -125,7 +127,7 @@ impl Arm0 {
     pub fn boot(code: &[u8], sram: &[u8], eeprom: Option<&[u8]>) -> Result<Self, String> {
         let mut m = Machine::new();
         m.prepare_system(code, sram)
-            .map_err(|s| format!("ARM0 init array stopped: {s:?}"))?;
+            .map_err(|s| format!("ARM0 init array stopped: {}", m.stop_reason(s)))?;
         if let (Some(e), Some(i2c)) = (eeprom, m.bus.i2c.as_mut()) {
             i2c.load_image(e);
         }
@@ -153,6 +155,7 @@ impl Arm0 {
             sb: SbState::default(),
             tier: ArmTier::Baseline,
             native_active: false,
+            banked: ArmTierStats::default(),
         }
     }
 }
@@ -194,14 +197,16 @@ impl ArmHost for Arm0 {
     }
 
     /// A new tier starts from an empty trace cache: the baseline ticks pop `Mem::stale_code`
-    /// without telling the state, so traces kept from before would be stale. Counters restart.
+    /// without telling the state, so traces kept from before would be stale. The counters of the
+    /// period that ends are kept ([`ArmHost::tier_stats`] sums all periods).
     fn set_tier(&mut self, tier: ArmTier) -> Result<(), String> {
-        let (sb, native) = arm_tier::new_state(tier);
         if tier == ArmTier::Native && !cfg!(feature = "sb-native") {
             return Err(
                 "ARM tier `sb-native` needs a build with feature nord-lle/sb-native".into(),
             );
         }
+        self.banked = self.counters();
+        let (sb, native) = arm_tier::new_state(tier);
         self.sb = sb;
         self.native_active = native;
         self.tier = tier;
@@ -213,20 +218,27 @@ impl ArmHost for Arm0 {
     }
 
     fn tier_stats(&self) -> Option<ArmTierStats> {
-        let s = &self.sb.stats;
-        Some(ArmTierStats {
+        Some(self.counters())
+    }
+}
+
+impl Arm0 {
+    /// The banked counters plus those of the live `SbState`.
+    fn counters(&self) -> ArmTierStats {
+        let (s, b) = (&self.sb.stats, &self.banked);
+        ArmTierStats {
             tier: self.tier,
             native_active: self.native_active,
-            built: s.built,
-            enters: s.enters,
-            guest_in_traces: s.guest_in_traces,
-            guest_in_tier1: s.guest_in_tier1,
-            guest_generic: s.guest_generic,
-            flushes: s.flushes,
-            dropped: s.dropped,
-            shadow_mismatches: s.shadow_mismatches,
+            built: b.built + s.built,
+            enters: b.enters + s.enters,
+            guest_in_traces: b.guest_in_traces + s.guest_in_traces,
+            guest_in_tier1: b.guest_in_tier1 + s.guest_in_tier1,
+            guest_generic: b.guest_generic + s.guest_generic,
+            flushes: b.flushes + s.flushes,
+            dropped: b.dropped + s.dropped,
+            shadow_mismatches: b.shadow_mismatches + s.shadow_mismatches,
             idle: self.idle,
-        })
+        }
     }
 }
 

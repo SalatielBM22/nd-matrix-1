@@ -7,9 +7,6 @@ priority: normal
 created_at: 2026-11-28T17:00:00Z
 updated_at: 2026-11-28T18:30:00Z
 parent: ns4-lle1
-blocked_by:
-    - ns4-lle5
-    - ns4-arm-sb
 ---
 
 ## Context
@@ -26,6 +23,16 @@ Real-time bit-exact LLE of ARM0 and the SHARC cores: the engine must be able to 
 
 ## Out of Scope
 Real-firmware speed or exactness numbers (no images in the session that wrote this), the seam inside `Machine::run` (W4-SEAM), SY and SMP nodes on the uop engine (their pass is `SyModel::pass`), audio bus and routing files (`lle4-audio`).
+
+## Follow-up (review of #712, merged)
+- [x] Lockstep `Core::state_mismatch` tests per node per tick, fixture with flag and MR consumers
+- [x] Pinned golden digest of the FakeArm DSP world
+- [x] Real `Arm0` messages into tiered DSP nodes under every tier combination
+- [x] Telemetry without a lock or a growing Vec (fixed log histogram, atomics)
+- [x] `lle_engine_run.rs` split (`lle_engine_run/{tiers,tests,tier_tests}.rs`)
+- [x] `sb-native` and `uop-native` forwarded in `nord-tools`; `native_active` for SHARC; `--no-arm` and `--check-baseline` say what they compared; boot-not-tiered note; ARM tier counters banked
+- [x] Review of #721: conflict with main (`FRAME_RATE_HZ`), `tier_lockstep_tests.rs` split out, the lockstep checks that the fast tier really ran, JSON schema 2, a multi-thread `Series` test, the torn-read note
+- [ ] Open, by decision: `wrap_tiered` duplication and `Send` (TECH_DEBT TD-26), the real-firmware comparison (no images in the sessions so far); the bean stays `completed` for the engine work and lists these as open
 
 ## Summary of Changes
 `crates/nord-lle`: `tiers`, `arm_tier` (the `run_idle_skip` schedule over `run_sb_full`, flush after probes and the timer interrupt), `node` (`TierNode`, `NodeHandle`: switch and time a node between passes), `tier_chips`, `telemetry`, `engine_tiers`, synthetic fixtures and tests; `ArmHost::{set_tier, tier, tier_stats}`; `lle_engine_run` options and JSON report; spec section Tiers.

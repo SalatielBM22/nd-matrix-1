@@ -11,7 +11,11 @@
 //!
 //! This file holds the engines, the job and the report types; the threaded loop is in [`sched`]
 //! (re-exported here), where a panic in one core's pass ends the whole run with a message instead
-//! of leaving the barrier waiting for a count that never comes.
+//! of leaving the barrier waiting for a count that never comes. The two chips without a poll
+//! loop (SY1SY2, SMP) are jobs too: their pass is audio interrupts, see [`isr`].
+mod isr;
+#[cfg(test)]
+mod isr_job_tests;
 mod sched;
 #[cfg(test)]
 mod support;
@@ -23,6 +27,7 @@ use super::system::{lean_pass, refresh_inputs, set_ping_pong};
 use super::uop_pass::{lean_pass_uop, lean_pass_uop_checked};
 use crate::core::{Core, UopStats};
 
+pub use isr::{IsrDrive, IsrStats};
 pub use sched::{run_ticks, run_ticks_with, PassFn};
 
 /// How a core runs its pass.
@@ -104,11 +109,15 @@ pub struct PassJob {
     pub ping_pong: Option<(u32, u32, u32)>,
     /// FX chip core: the Core1 hand-over counter and ping selector before every pass.
     pub fx: Option<FxDrive>,
+    /// SY1SY2 or SMP core: interrupt-driven. `msgs` go into the FIFO queue of the model, the pass
+    /// is audio interrupts on the interpreter, and `engine` is not used.
+    pub isr: Option<IsrDrive>,
     pub engine: Engine,
 }
 
 impl PassJob {
-    /// A job from a booted core and its start-up preset (poll loop, mailbox, ping-pong, FX drive).
+    /// A job from a booted core and its start-up preset (poll loop, mailbox, ping-pong, FX drive,
+    /// or the ISR drive of a sample chip, which always runs on the interpreter).
     pub fn from_preset(
         name: &str,
         core: Core,
@@ -116,6 +125,12 @@ impl PassJob {
         msgs: Vec<Msg>,
         engine: Engine,
     ) -> Self {
+        let isr = IsrDrive::from_preset(preset);
+        let engine = if isr.is_some() {
+            Engine::Interp
+        } else {
+            engine
+        };
         Self {
             name: name.into(),
             core,
@@ -129,6 +144,7 @@ impl PassJob {
             msg_base: 0,
             ping_pong: preset.ping_pong,
             fx: preset.fx.map(FxDrive::new),
+            isr,
             engine,
         }
     }
@@ -136,26 +152,39 @@ impl PassJob {
     /// Everything that happens before pass `p`: the ping-pong pointer, the ARM messages due
     /// (`next_msg` indexes `msgs`, which must be sorted by pass), the FX hand-over words and the
     /// input refresh. The first message that cannot be stored is returned after all were tried.
+    /// An ISR job queues its messages in the model instead, and has no input words to refresh.
     pub fn before_pass(&mut self, p: u32, next_msg: &mut usize) -> Result<(), String> {
         let mut err = Ok(());
         if let Some(pp) = self.ping_pong {
             set_ping_pong(&mut self.core, pp, p);
         }
         while *next_msg < self.msgs.len() && self.msgs[*next_msg].pass <= p {
-            if let Err(e) = msg::deliver(&mut self.core, self.msg_base, &self.msgs[*next_msg]) {
-                err = Err(e);
+            let m = self.msgs[*next_msg];
+            match self.isr.as_mut() {
+                Some(isr) => isr.send(&m),
+                None => {
+                    if let Err(e) = msg::deliver(&mut self.core, self.msg_base, &m) {
+                        err = Err(e);
+                    }
+                }
             }
             *next_msg += 1;
         }
         if let Some(fx) = self.fx.as_mut() {
             fx.before_pass(&mut self.core);
         }
-        refresh_inputs(&mut self.core);
+        if self.isr.is_none() {
+            refresh_inputs(&mut self.core);
+        }
         err
     }
 
-    /// Runs the pass on the job's engine; `(steps, returned to the poll loop)`.
+    /// Runs the pass on the job's engine; `(steps, returned to the poll loop)`. For an ISR job
+    /// the second value is "every audio interrupt ran to its `RTI`".
     pub fn run_pass(&mut self) -> (u64, bool) {
+        if let Some(isr) = self.isr.as_mut() {
+            return isr.run_pass(&mut self.core);
+        }
         match self.engine {
             Engine::Interp => lean_pass(&mut self.core, &self.cfg),
             Engine::Aot => lean_pass_aot(&mut self.core, &self.cfg),

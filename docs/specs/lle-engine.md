@@ -83,9 +83,11 @@ A native tier without its feature is refused (`EngineTiers::check`, `LleEngine::
 
 **SHARC nodes.** `TierNode::sync` runs at the start of a node's pass: `disable_uop`, then `arm_for` for `Uop` / `Native`; the counters of a disarmed period are banked, so the report sums them. SY and SMP (`SyNode`, `SyModel::pass`) have no uop pass loop: they stay on the interpreter and report `effective = Interp` whatever was asked.
 
-**Telemetry.** `LleTelemetry::fill_telemetry` fills `TelemetrySnapshot`, the fixed-size panel payload of `nord-core` (not this crate's), so the tier data is in `LleTierTelemetry::tier_report() -> TierReport`: ARM time per engine step, per node pass time (message delivery, input, pass, output), p50 / p99 / max in ns (nearest rank over the first 4 M samples, `truncated` says when there were more), the ARM tier counters (traces built and entered, guest instructions in traces / tier 1 / generic, flushes, idle skips) and per node the uop split `steps_uop`, `steps_interp_uop`, `steps_core_step`, `steps_native`, `translations`, `smc`, `maintain_calls`. `reset_timing()` drops the samples after a warm-up. Wall times are never part of the digest. `lle_engine_run --telemetry FILE` writes it as JSON (schema 1, `tools.rs` of the binary).
+**Telemetry.** `LleTelemetry::fill_telemetry` fills `TelemetrySnapshot`, the fixed-size panel payload of `nord-core` (not this crate's), so the tier data is in `LleTierTelemetry::tier_report() -> TierReport`: ARM time per engine step, per node pass time (message delivery, input, pass, output), p50 / p99 / max in ns, the ARM tier counters (traces built and entered, guest instructions in traces / tier 1 / generic, flushes, idle skips; summed over all tier periods, `set_tier` banks the ending one) and per node the uop split `steps_uop`, `steps_interp_uop`, `steps_core_step`, `steps_native`, `translations`, `smc`, `maintain_calls` plus `native_active` (native blocks really ran: false on a `Native` node means it ran tier 1). Times go into a fixed log histogram (`Series`: 16 buckets per power of two, relaxed atomics): no lock and no allocation on the pass path, p50 and p99 are bucket upper bounds at most 6.25 % above the sample, max and total are exact. `reset_timing()` drops the samples after a warm-up. Wall times are never part of the digest. `lle_engine_run --telemetry FILE` writes it as JSON (schema 2, `lle_engine_run/tiers.rs`; schema 1 had `truncated` and no `native_active` and had no reader). `--no-arm` has no ARM0 to tier: the ARM option is not applied and the run prints that; `--check-baseline` states what it compared (ARM tier on or none, DSP nodes on the uop engine) and says so when nothing ran on a fast tier.
 
-**Evidence** (`tier_tests.rs`, `tier_arm_tests.rs`, synthetic images only):
+**Boot is not tiered.** `Arm0::boot` runs the init array and the boot to the main loop on the baseline; only the ticks after it use the ARM tier. `--check-baseline` and every test below therefore compare the run after the boot, not the boot.
+
+**Evidence** (`tier_tests.rs`, `tier_arm_tests.rs`, `tier_cross_tests.rs`, synthetic images only):
 
 | Test | Shows |
 |---|---|
@@ -94,12 +96,16 @@ A native tier without its feature is refused (`EngineTiers::check`, `LleEngine::
 | `switching_tiers_mid_run_in_every_order_...` | forward and reverse tier walks, a return to the baseline, a jump |
 | `code_written_into_a_dsp_code_page_...` | a changed, an identical and a restored code write between ticks (`translations`, `maintain_calls` seen); the patch changes the run |
 | `an_arm_write_into_its_own_code_page_...`, `switching_the_arm_tier_around_...` | ARM `str` into the page its loops run from, with a timer handler each tick, `hot` 0 and 3, switches around the write |
-| `the_default_path_is_byte_identical_...` | `TierNode` on `Interp` equals the plain `CoreNode` |
+| `the_program_exercises_flags_and_mr` | the fixture is not blind: MR is written, AZ takes both values, `IF EQ JUMP` goes both ways |
+| `every_tier_combination_stays_in_lockstep_...`, `a_switching_walk_and_dsp_code_writes_...` | a baseline and a tiered engine side by side, every DSP core compared with `Core::state_mismatch` after every tick: flags, MR, STKY, USTAT, float extensions and the interrupt latches, which `digest()` does not hash |
+| `the_digest_does_not_hash_flags_but_...` | a flipped AZ and a changed MR leave the digest equal and are found by `state_mismatch` |
+| `the_default_path_is_byte_identical_...` | plain `CoreNode`s (no wrapper) reproduce `GOLDEN`, four pinned checkpoint digests of the FakeArm DSP world (EMPIRICAL, a regression pin), and equal the `TierNode` path |
+| `real_arm_messages_into_tiered_dsp_nodes_...`, `switching_both_sides_...` | a real `Arm0` whose timer handler sends one DSP message per tick through the ORG port, into tiered nodes: both matrices crossed, switches on both sides, ARM traces entered |
 | `the_real_boot_is_identical_across_tiers_...` | the first ticks of the real boot, every combination; skips with a message unless `NS4_LLE_DIR` names the images of `load.rs` (`NS4_LLE_TICKS`, default 400) |
 
-Mutation check, run once by hand: flipping a register after arming made the three DSP comparison tests fail; dropping `inject_irq` from the tier tick made the two ARM tests fail.
+Mutation checks, run by hand: flipping a register after arming made the three DSP comparison tests fail; adding 1 to MRB after arming (state the digest does not hash) passed every digest test and failed the two lockstep tests; dropping `inject_irq` from the tier tick made the two ARM tests fail.
 
-**Not shown.** No real firmware ran in the session that wrote this: the real-boot test skipped. No speed figure here is a measurement; the telemetry exists so the gates can take them. Open: fold `tier_chips` into `load.rs` once `lle4-audio` releases it; SY and SMP nodes on the uop engine.
+**Not shown.** No real firmware ran in the session that wrote this: the real-boot test skipped. No speed figure here is a measurement; the telemetry exists so the gates can take them. Open (TECH_DEBT TD-26): fold `tier_chips` into `load.rs`, give the SY and SMP body a `Send` bound; SY and SMP nodes on the uop engine.
 
 ## Golden render and equivalence (`ns4-lle9`)
 
@@ -162,12 +168,29 @@ Status: implemented and tested with synthetic nodes and two real `CoreNode`s; **
 | Exchange | one pre-allocated SPSC ring per route (`depth + 1` entries of `slot_frames` frames, atomics only, no `unsafe`, no lock); an entry is one producer pass times the route gain; the consumer sums entries in route order into its FIFO, so every `f32` sum equals the single-thread sum |
 | Hop | one tick (2 frames of a tone chip); FX nodes run every 2nd tick (`every()`), so their routes carry an entry every 2nd tick only |
 | Epoch | each worker publishes `done = ticks completed`; a worker starts tick `t` when `gate > t` (`gate = min(done) + depth`, run-ahead of at most `depth` ticks) and after every producer worker has `done >= t` |
+| Between runs | a run ends by routing its last tick into the node FIFOs (`drain_tick`), so `queued` and `push_input` between runs and after a stop equal those of `AudioBus` after the same ticks |
 | Errors | a node `Err` or panic ends the run with the lowest `(tick, node)` failure, text `tick T node I: ...` as on the single-thread bus; host buffer = the ticks before it; the bus refuses further runs |
 | Stop | `StopHandle::stop()` ends `run` at a tick boundary equal to the single-thread bus after that many ticks; `run` can continue |
 | Telemetry | `RunTelemetry` / `ThreadStats`: per thread busy ns, wait ns, stalls, passes, ticks; wall ns of the run; `speedup_vs(serial_wall_ns)`, `ideal_speedup()`, `parallelism()`, `efficiency()`. Never part of the digest |
 | Limits | nodes are `Send`; `in_frames()` / `every()` read once; `post` between runs only; a pass that produces more than `slot_frames` frames or fills a FIFO of `fifo_frames` is an error; the node's own `Vec<Frame>` per pass is still an allocation (follow-up `run_pass_into`); defaults `depth` 4, `slot_frames` 16, `fifo_frames` 1024 are ASSUMED |
 
 Threading removes the serial sum of the cores (about 31.6 to 8.0 budget periods with 8 threads on the assumed weights) but not the slowest core, so it does not make the engine real time ([sharc-lle-realtime](../research/sharc-lle-realtime.md), D249).
+
+## Scheduler job types and per-core message scripts (`ns4-lle4`)
+
+The benchmark scheduler (`runner/pass_sched`, binary `lle_sharc_bench`) and the engine run the same five chips; a core is a `PassJob` and the job says how a pass starts and ends:
+
+| Job | Chips | Pass | Messages | Ends |
+|---|---|---|---|---|
+| poll loop (default) | PNO 1 and 2, ORG 1 and 2 | mailbox write or Core1 receive interrupt, run to the poll pc | stored as `DM(word1) = word2` before the pass (`msg::deliver`) | back at the poll pc with the mailbox clear |
+| poll loop + `FxDrive` | FX Core1, FX Core2 | as above, with the peer counter and ping selector written first | as above | as above |
+| interrupt driven, `PassJob::isr = Some(IsrDrive)` (`pass_sched/isr.rs`) | SY1SY2 (`sy`), SMP (`smp`) | `SyModel::pass`: `SY_ISRS` (2) times FIFO reset interrupt (vector 13, up to the ISR's cap of queued pairs) + staging refill + audio interrupt (vector 17), one stereo frame each | queued in the model (`SyModel::send`), consumed through the command FIFO; no input refresh | every interrupt ran to its `RTI`; the first error stays in the model (`IsrDrive::take_error`) |
+
+`PassJob::from_preset` chooses the job from the preset (`Preset::sy`, `Preset::smp`) and puts an ISR job on the interpreter whatever engine was asked (the uop and AOT passes are poll-loop passes). `IsrStats` (passes, frames, non-zero frames, non-finite words, peak, word-wise FNV-1a digest of every tapped word) is what a run reports for such a core: equal digests on two runs are bit-identical output. VERIFIED: one audio interrupt is one stereo frame (`sy-smp-audio.md` s3) and a pass of PNO core 1 is `audio_clock::FRAMES_PER_PASS` = 2 frames ([audio-clock](../research/audio-clock.md)); `SY_ISRS` is that constant. ASSUMED: SY1SY2 and SMP are run for the same pass period. The engine's own SY and SMP nodes (`SyNode`) are unchanged and run the same `SyModel`.
+
+**Message scripts.** `tools/lle_core_scripts.py capture ... --out DIR` runs the real ARM firmware once (boot log of `arm_bulk_tables.py capture`, 800 load ticks, 300 idle ticks, key C4 held for 40 ticks) and writes per core `<stem>.script` (natural pass numbers), `<stem>.flat.script` (every message before pass 0; `lle_sharc_bench --core NAME=IMAGE,PRESET,SCRIPT` and `msg::parse_msg_text` read it) and `manifest.json`. Routing is the table of "Message routing" (L2 window stores go to core 2 as data word `byte >> 2`). The files are firmware traffic: git-ignored, never committed (D20, D128); only the generator and its synthetic-fixture tests are. PNO Core2 receives no message from the key (organ and piano program alike), so its "loaded pass with a key held" is the boot plus load script (19,420 messages, 6,378 steps per pass).
+
+Evidence and numbers: [sharc-lle-realtime](../research/sharc-lle-realtime.md), section "Message scripts for every core and the sample chips as ISR jobs". Gated tests: `crates/nord-lle/tests/isr_chips.rs` (`NS4_LLE_DIR`, plus `NS4_LLE_DIR/scripts/` for the real-ARM cases).
 
 ## Image layout
 
