@@ -127,6 +127,16 @@ pub(super) fn rand_with_compute(rng: &mut Rng, compute: u32) -> Vec<u16> {
     vec![(w >> 32) as u16, (w >> 16) as u16, w as u16]
 }
 
+/// A random type 3 or 4 transfer (any of 3a, 3b, 4a, 4b) with `IF cond` drawn from the 31 real
+/// conditions (`cond` TRUE is the plain form), no compute, steered like [`rand_insn`] otherwise.
+pub(super) fn rand_conditional(rng: &mut Rng) -> Vec<u16> {
+    let p = rand_insn(rng, &[Kind::T3a, Kind::T3b, Kind::T4a, Kind::T4b]);
+    let mut q = [0u16; 3];
+    q[..p.len()].copy_from_slice(&p);
+    let w = patch(word48(&q), 37, 33, u64::from(rng.below(31)));
+    [(w >> 32) as u16, (w >> 16) as u16, w as u16][..p.len()].to_vec()
+}
+
 /// Steers the fields of one instruction word towards the forms the lowering takes (`keep`).
 fn steer(kind: Kind, mut w: u64, keep: bool, rng: &mut Rng) -> u64 {
     if !keep {

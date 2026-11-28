@@ -55,6 +55,7 @@
 //!
 //! The decode-cache invalidation of a store into cached code is outlined (`mem::note_code_write`,
 //! cold): inlined it added about 65 instructions to every store handler (`store_post_r` 296).
+mod cond;
 mod dual;
 mod fused;
 mod imm;
@@ -62,6 +63,8 @@ pub(crate) mod layout;
 mod regs;
 mod xfer;
 
+#[cfg(test)]
+mod diff_cond;
 #[cfg(test)]
 mod diff_fused;
 #[cfg(test)]
@@ -81,6 +84,7 @@ use super::super::types::Handler;
 pub(crate) fn register(t: &mut [Handler]) {
     xfer::register(t);
     fused::register(t);
+    cond::register(t);
     imm::register(t);
     regs::register(t);
     dual::register(t);
@@ -102,8 +106,8 @@ mod tests {
             .collect();
         assert_eq!(
             changed.len(),
-            26 + 3 + 1 + 3 + 2 + 1 + 16 + 2,
-            "every reachable kind of layout.rs, and the fused ones"
+            26 + 3 + 1 + 3 + 2 + 1 + 16 + 2 + 16,
+            "every reachable kind of layout.rs, the fused and the conditional ones"
         );
         assert!(changed.iter().all(|i| range.contains(i)));
         // the engine's own table gets them too, next to the other families

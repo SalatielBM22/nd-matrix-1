@@ -33,9 +33,9 @@
 use crate::core::aot_mem::{Addr, Data, MemXfer};
 use crate::core::decode_cache::{CachedInsn, ComputeOp, DecodedOp, DualMoveOp, MoveOp};
 use crate::core::uop::exec::h_move::layout::{
-    class_of, dual_a, fuse_operands, fused_of, load_imm_kind, pair_a, xfer_a, xfer_kind, Side,
-    BITREV_IMM, CLASS_R, DIRECT, DUAL, IMM_STORE, MODIFY, MODIFY_IMM, POST_IMM, POST_M, PRE_IMM,
-    PRE_M, REG_MOVE, REG_SWAP,
+    class_of, cond_operand, conditional_of, dual_a, fuse_operands, fused_of, load_imm_kind, pair_a,
+    xfer_a, xfer_kind, Side, BITREV_IMM, CLASS_R, DIRECT, DUAL, IMM_STORE, MODIFY, MODIFY_IMM,
+    POST_IMM, POST_M, PRE_IMM, PRE_M, REG_MOVE, REG_SWAP,
 };
 use crate::core::uop::lower::builder::BlockBuilder;
 use crate::core::uop::lower::fixed::FixedFamily;
@@ -69,12 +69,20 @@ pub(super) fn lowered(cx: &LowerCtx<'_>, c: &CachedInsn, out: &BlockBuilder) -> 
         .next_pc
         .checked_sub(c.pc)
         .filter(|n| (1..=3).contains(n))?;
-    let (kind, a, b, cb) = shape(c, len)?;
+    let Some((kind, a, b, cb)) = shape(c, len) else {
+        let (kind, a, b, cb) = conditional(c, len)?;
+        return Some(uop_of(cx, c, (kind, a, b), cb));
+    };
     let (kind, a, b) = if compute_free(c.insn.kind, c.w) {
         (kind, a, b)
     } else {
         fuse(cx, c, out, (kind, a, b))?
     };
+    Some(uop_of(cx, c, (kind, a, b), cb))
+}
+
+/// The uop of a lowered move: one step at `c.pc`, flagged for PEy and for a circular-buffer wrap.
+fn uop_of(cx: &LowerCtx<'_>, c: &CachedInsn, (kind, a, b): (UopKind, u32, u32), cb: bool) -> Uop {
     let mut u = Uop::new(kind, 1, c.pc, a, b);
     if cx.simd {
         u.flags |= UF_SIMD;
@@ -82,7 +90,23 @@ pub(super) fn lowered(cx: &LowerCtx<'_>, c: &CachedInsn, out: &BlockBuilder) -> 
     if cb {
         u.flags |= UF_CB;
     }
-    Some(u)
+    u
+}
+
+/// `(kind, a, b, can wrap I7/I15)` of a conditional transfer (`IF cond`, types 3 and 4, no
+/// compute): the plain transfer of the same word with the condition TRUE, as its conditional twin
+/// (`exec/h_move/cond.rs`) with the condition code in `b`.
+fn conditional(c: &CachedInsn, len: u32) -> Option<(UopKind, u32, u32, bool)> {
+    let kind = c.insn.kind;
+    if !matches!(kind, Kind::T3a | Kind::T3b | Kind::T4a | Kind::T4b)
+        || !compute_free(kind, c.w)
+        || c.cond >= 31
+    {
+        return None;
+    }
+    let x = MemXfer::from_insn(&c.insn, c.w | 31 << 33)?;
+    let (plain, a, b, cb) = transfer(&x, len)?;
+    Some((conditional_of(plain)?, a, cond_operand(b, c.cond)?, cb))
 }
 
 /// The fused uop of a move `(kind, a, b)` that has a compute in parallel: the kind of its fused
@@ -213,8 +237,8 @@ mod tests {
     use crate::core::support::core_with;
     use crate::core::uop::config::UopConfig;
     use crate::core::uop::exec::h_move::layout::{
-        a_ii, a_mi, a_ureg, dual_sides, fused_compute_a, fused_compute_kind, fused_imm,
-        CLASS_OTHER, CLASS_R, CLASS_S, FUSED_REG_SWAP,
+        a_ii, a_mi, a_ureg, cond_code, dual_sides, fused_compute_a, fused_compute_kind, fused_imm,
+        CLASS_OTHER, CLASS_R, CLASS_S, COND_XFER_BASE, FUSED_REG_SWAP,
     };
     use crate::core::uop::lower::decode::decode_at;
     use crate::core::uop::lower::float;
@@ -284,9 +308,38 @@ mod tests {
             lower_one(&[0x6a3f, 0x218d, 0x3300], false).is_none(),
             "no such compute"
         );
-        // IF NE R1 = DM(I6, 2) (type 4b, cond field patched): not unconditional
         assert!(lower_one(&[0x6c7e, 0x10bf], false).is_some());
-        assert!(lower_one(&[0x6c7e & !(0x1F << 1) | (0x10 << 1), 0x10bf], false).is_none());
+        // a conditional move with a compute stays Interp (only the plain conditional twin exists)
+        assert!(lower_one(
+            &[0x6a3f & !(0x1F << 1) | (0x10 << 1), 0x218d, 0xa00f],
+            false
+        )
+        .is_none());
+    }
+
+    #[test]
+    fn a_conditional_transfer_is_the_conditional_twin_with_its_condition_in_b() {
+        // IF NE R1 = DM(I6, 2) (type 4b, cond field patched to 16): the twin of the plain kind
+        let plain = lower_one(&[0x6c7e, 0x10bf], false).unwrap();
+        let u = lower_one(&[0x6c7e & !(0x1F << 1) | (0x10 << 1), 0x10bf], false).unwrap();
+        assert_eq!(conditional_of(UopKind(plain.h)).map(|k| k.0), Some(u.h));
+        assert_eq!((cond_code(u.b), fused_imm(u.b)), (16, plain.b));
+        assert_eq!((u.a, u.steps, u.flags), (plain.a, 1, 0));
+        // the same in a PEy block, and with a post-modify through I7: the wrap flag is kept
+        assert_eq!(
+            lower_one(&[0x6c7e & !(0x1F << 1) | (0x10 << 1), 0x10bf], true)
+                .unwrap()
+                .flags,
+            UF_SIMD
+        );
+        let wrap = lower_one(
+            &[WRAP_I7[0] & !(0x1F << 1) | (0x10 << 1), WRAP_I7[1]],
+            false,
+        )
+        .unwrap();
+        assert_eq!(wrap.flags & UF_CB, UF_CB);
+        // condition TRUE is the plain form
+        assert_eq!(UopKind(plain.h).0 < COND_XFER_BASE, true);
     }
 
     #[test]
@@ -338,6 +391,9 @@ mod tests {
             "a move without a compute is not affected"
         );
     }
+
+    /// `R1 = DM(I7, 2)` post-modify, type 4b: the wrap candidate of the conditional test.
+    const WRAP_I7: [u16; 2] = [0x6c7e & !(7 << 9) | 7 << 9, 0x10bf];
 
     #[test]
     fn only_a_post_modify_through_i7_or_i15_can_wrap() {

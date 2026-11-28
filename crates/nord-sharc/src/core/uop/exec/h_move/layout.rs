@@ -144,6 +144,34 @@ pub(crate) const fn fused_imm(b: u32) -> u32 {
     ((b as i32) >> FUSE_IMM_SHIFT) as u32
 }
 
+/// First of the 30 numbers of the conditional transfers (`cond.rs`): kind `COND_XFER_BASE + (write
+/// * MODES + mode) * 3 + class`, the number of [`xfer_kind`] plus `0x80`.
+pub(crate) const COND_XFER_BASE: u16 = UopKind::MOVE_BASE + 0x80;
+
+/// The conditional twin of a plain transfer kind, `None` for every other kind.
+pub(crate) const fn conditional_of(kind: UopKind) -> Option<UopKind> {
+    match kind.0 {
+        k if k >= UopKind::MOVE_BASE && k < UopKind::MOVE_BASE + 30 => {
+            Some(UopKind(k + COND_XFER_BASE - UopKind::MOVE_BASE))
+        }
+        _ => None,
+    }
+}
+
+/// Operand `b` of a conditional transfer from that of its plain twin (`b`: 0 or a 6-bit signed
+/// immediate) and the condition code (`0..31`): the condition in bits 0..4, the immediate in
+/// bits 26..31 (as in a fused uop). `None` when the immediate does not fit.
+pub(crate) fn cond_operand(b: u32, cond: u8) -> Option<u32> {
+    let fits = ((b as i32) << FUSE_IMM_SHIFT >> FUSE_IMM_SHIFT) as u32 == b;
+    (fits && cond < 32).then_some(u32::from(cond) | b << FUSE_IMM_SHIFT)
+}
+
+/// The condition code of a conditional transfer.
+#[inline(always)]
+pub(crate) const fn cond_code(b: u32) -> u64 {
+    (b & 31) as u64
+}
+
 /// The kind of `LOAD_IMM` for register class `class`.
 pub(crate) const fn load_imm_kind(class: u8) -> UopKind {
     UopKind(LOAD_IMM + class as u16)
@@ -280,6 +308,25 @@ mod tests {
         assert_eq!(fuse_operands(a, 0, UopKind(0x800), 0), None);
         // an operand that already uses the field is refused, not merged
         assert_eq!(fuse_operands(a | 1 << 15, 0, UopKind(0x100), 0), None);
+    }
+
+    #[test]
+    fn a_conditional_transfer_keeps_the_condition_and_the_immediate() {
+        for (imm, cond) in [
+            (0u32, 0u8),
+            (5, 16),
+            ((-3i32) as u32, 31),
+            ((-32i32) as u32, 9),
+        ] {
+            let b = cond_operand(imm, cond).unwrap();
+            assert_eq!((cond_code(b), fused_imm(b)), (u64::from(cond), imm));
+        }
+        assert_eq!(cond_operand(32, 1), None, "a 7-bit immediate");
+        assert_eq!(cond_operand(0, 32), None, "no such condition");
+        let k = conditional_of(xfer_kind(true, PRE_IMM, CLASS_R)).unwrap();
+        assert_eq!(k.0, 0x380 + 24);
+        assert_eq!(conditional_of(REG_MOVE), None);
+        assert_eq!(UopKind(k.0).family(), Some(KindFamily::Move));
     }
 
     #[test]

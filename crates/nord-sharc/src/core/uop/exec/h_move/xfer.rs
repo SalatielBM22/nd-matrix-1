@@ -75,7 +75,7 @@ pub(super) fn capture<const D: u8>(core: &Core, ureg: u8) -> (u32, u32) {
 
 /// Loads `v` into the register (`Core::write_ureg`).
 #[inline(always)]
-fn put<const D: u8>(core: &mut Core, ureg: u8, v: u32) {
+pub(super) fn put<const D: u8>(core: &mut Core, ureg: u8, v: u32) {
     let n = usize::from(ureg & 15);
     match D {
         CLASS_R => {
@@ -92,7 +92,7 @@ fn put<const D: u8>(core: &mut Core, ureg: u8, v: u32) {
 
 /// Loads `v` into the PEy twin of the register.
 #[inline(always)]
-fn put_twin<const D: u8>(core: &mut Core, ureg: u8, v: u32) {
+pub(super) fn put_twin<const D: u8>(core: &mut Core, ureg: u8, v: u32) {
     let n = usize::from(ureg & 15);
     if D == CLASS_R {
         core.s[n] = v;

@@ -57,6 +57,9 @@ pub fn kind_name(k: u16) -> String {
         Some(KindFamily::Move) if (h_move::layout::FUSED_XFER_BASE..0x360).contains(&k) => {
             (h_move::layout::FUSED_XFER_BASE, "XFER_C")
         }
+        Some(KindFamily::Move) if (h_move::layout::COND_XFER_BASE..0x3A0).contains(&k) => {
+            (h_move::layout::COND_XFER_BASE, "XFER_IF")
+        }
         Some(KindFamily::Core) => (0, "CORE"),
         Some(KindFamily::Float) => (0x100, "FLOAT"),
         Some(KindFamily::Fixed) => (0x200, "FIXED"),
@@ -137,6 +140,7 @@ mod tests {
         assert_eq!(kind_name(0x304), "XFER+0x4");
         assert_eq!(kind_name(0x349), "XFER_C+0x9");
         assert_eq!(kind_name(0x360), "REG_MOVE_C");
+        assert_eq!(kind_name(0x389), "XFER_IF+0x9");
         assert_eq!(kind_name(0x321), "LOAD_IMM+0x1");
         assert_eq!(kind_name(0x4F0), "FLOW+0xf0");
         assert_eq!(kind_name(0x600), "?+0x600");
