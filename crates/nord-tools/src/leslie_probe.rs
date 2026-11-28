@@ -7,7 +7,7 @@
 use std::f64::consts::PI;
 
 /// DSP frame rate of the firmware, 44,444,000 / 1024 Hz (`docs/research/dsp-frame-rate.md`).
-pub const FS_DSP: f64 = 44_444_000.0 / 1024.0;
+pub const FS_DSP: f64 = nord_sharc::audio_clock::FRAME_RATE_HZ;
 /// Frames per envelope block (about 2.95 ms at [`FS_DSP`]).
 pub const BLOCK: usize = 128;
 
@@ -82,6 +82,13 @@ pub fn envelope_peak(env: &[f64], block_rate: f64, lo: f64, hi: f64) -> (f64, f6
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_dsp_frame_rate_is_one_number_across_crates() {
+        // `nord-sharc` derives it (`audio_clock`), `nord-core` runs the engines at it
+        assert_eq!(FS_DSP, nord_core::organ::FIRMWARE_FRAME_RATE_HZ);
+        assert_eq!(FS_DSP, 44_444_000.0 / 1024.0);
+    }
 
     #[test]
     fn slow_horn_word_is_the_arm_word() {

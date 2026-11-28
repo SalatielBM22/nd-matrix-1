@@ -1,3 +1,8 @@
+//! SUPERSEDED by `lle-gates` (`docs/research/lle-gates-howto.md`), which takes this protocol (interleaved
+//! runs, host load, min..max bands) further: exactness check first, load observed during the runs, both
+//! ARM drivers and the SHARC passes, and prints the verdicts. Kept as the skeleton of the W4-BENCH row
+//! until its owner retires it.
+//!
 //! OWNER: W4-BENCH. The single A/B of gates G2 and G3 of `docs/research/arm0-jit-design.md`:
 //! tiers off against tiers on, interleaved, thread CPU cycles, host load recorded. Skeleton: the
 //! statistics, the verdict rule and the printer; the runs themselves are not written yet and

@@ -14,7 +14,7 @@
 //! | `abi` `emit` `codegen` `rt` `spike` (and the test files `rt_tests`, `emit_tests`) | W1-NCORE |
 //! | `lower_dp` | W2-NDP |
 //! | `lower_mem` `lower_flow` | W2-NMEM |
-//! | `backend` `backend_tests` `link` `difftest` `difftest_log` `difftest_kinds` `accesslog` | W3-NINT |
+//! | `backend` `backend_tests` `link` `difftest` `difftest_exits` `difftest_log` `difftest_kinds` `accesslog` | W3-NINT |
 //!
 //! Plumbing for the later packages: [`rt::Jit`] compiles (`compile(sb)`, `define_native(func)`)
 //! and runs (`run(&native, cpu, mem, limit)`, the only safe entry), [`emit::NCtx`] is the
@@ -30,7 +30,9 @@ pub mod backend;
 mod backend_tests;
 pub mod codegen;
 #[cfg(test)]
-mod difftest;
+pub(crate) mod difftest;
+#[cfg(test)]
+mod difftest_exits;
 #[cfg(test)]
 mod difftest_kinds;
 #[cfg(test)]

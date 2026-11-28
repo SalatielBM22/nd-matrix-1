@@ -2,14 +2,16 @@
 //! exit and applies the exit.
 //!
 //! Spec (design note 4.3, 4.4, WP W2-XCORE): one `loop` over the uops with the registers
-//! (`cpu.r`), the flag nibble `f` (I4) and the index `i` in locals, dispatching on the static
-//! registry `k::family`:
+//! (`cpu.r`), the flag nibble `f` (I4) and the position in locals (`flat.rs`). The loop is one
+//! `match u.kind` over every defined id, each arm the inline function the family entry point of
+//! the same kind runs, so `exec_alu::exec_dp`, `exec_mem::exec_mem` and `exec_flow::exec_flow`
+//! stay the unit-test and documentation surface of the arms:
 //!
 //! | Family | Arm |
 //! |---|---|
-//! | `Dp` (`0..=111`) | `exec_alu::exec_dp` on `cpu.r` and `f` (`108..=111`: `MUL`, `MULS`, `MLA`, `MLAS`) |
-//! | `Mem` (`112..=128`) | `exec_mem::exec_mem`; after a store `bus.stale()` ends the trace through the uop's early exit (I6) |
-//! | `Flow`, `Fused` | `exec_flow::exec_flow` (`PRED`, `GUARD*`, `LOOP_BACK`, `EXIT*`, `GENERIC*`, `MRS`, `MSR_C`, the fused kinds) |
+//! | `Dp` (`0..=111`) | `exec_alu::dp`/`special`/`exec_mul_flat` on `cpu.r` and `f` (`108..=111`: `MUL`, `MULS`, `MLA`, `MLAS`), table `exec_alu/table.rs` |
+//! | `Mem` (`112..=128`) | `exec_mem::{single, half, block, ldr_abs}`; after a store `bus.stale()` ends the trace through the uop's early exit (I6) |
+//! | `Flow`, `Fused` | `PRED`, `GUARD*`, `LOOP_BACK`, `EXIT*` and the fused guards inline (`exec_flow` helpers); `GENERIC*` through `exec_flow/fast.rs` first, then `exec_flow::exec_flow` (the interpreter); `MRS`, `MSR_C`, the fused moves and loads |
 //! | anything else | `unreachable!`: a guest cannot produce it, only a lowerer bug can |
 //!
 //! `kinds.rs` runs one uop of every defined id (no arm may reach `unreachable!`) and checks that
@@ -33,23 +35,30 @@
 //! # Mutation sites (L5, ids `450..=499` of `mutants.rs`)
 //!
 //! [`MUTANTS`] lists the sites of this file; those of `exec_flow.rs` and its children are
-//! `exec_flow::MUTANTS` (`400..=449`). `kills.rs` proves each one is killed by this package's
-//! own suites.
+//! `exec_flow::MUTANTS` (`400..=449`), those of the `GENERIC*` fast arms `670..=684`
+//! (`exec_flow/fast.rs`). `kills.rs` proves each one is killed by this package's own suites.
+//!
+//! # Profile counters
+//!
+//! `prof.rs` counts the dispatches by kind, by adjacent pair and the words handed to the
+//! interpreter, only with the cargo feature `sb-prof` (a profile build; `arm-sb-prof` prints them).
 
 use super::backend::RunOut;
 use super::bus::SbBus;
-use super::exec_alu::exec_dp;
-use super::exec_flow::{exec_flow, mutant, Lap, Step};
-use super::exec_mem::exec_mem;
-use super::uop::{k, pack_flags, unpack_flags, Exit, ExitKind, Sb};
+use super::exec_flow::{mutant, Lap};
+#[cfg(test)]
+use super::uop::k;
+use super::uop::{pack_flags, unpack_flags, Exit, ExitKind, Sb};
 use crate::cpu::Cpu;
 
 #[cfg(test)]
 mod exits;
+mod flat;
 #[cfg(test)]
 mod kills;
 #[cfg(test)]
 mod kinds;
+pub mod prof;
 #[cfg(test)]
 mod stores;
 
@@ -82,40 +91,7 @@ pub fn run_sb<B: SbBus>(
 ) -> RunOut {
     let mut f = pack_flags(cpu);
     let mut lap = Lap::start(*left, watch);
-    let mut i = 0usize;
-    let exit = loop {
-        let Some(u) = sb.uops.get(i) else {
-            unreachable!(
-                "a trace ends with a terminal uop (uop {i} of {})",
-                sb.uops.len()
-            );
-        };
-        match k::family(u.kind) {
-            k::Family::Dp => {
-                exec_dp(&mut cpu.r, &mut f, u);
-                i += 1;
-            }
-            k::Family::Mem => {
-                exec_mem(&mut cpu.r, bus, u);
-                let ends = if mutant(458) {
-                    matches!(u.kind, k::STR_IMM | k::STM)
-                } else {
-                    k::is_store(u.kind)
-                };
-                if ends && bus.stale() && !mutant(450) {
-                    break u.exit_idx();
-                }
-                i += 1;
-            }
-            k::Family::Flow | k::Family::Fused => {
-                match exec_flow(cpu, bus, sb, i, &mut f, &mut lap) {
-                    Step::Next(n) => i = n,
-                    Step::Exit(e) => break e,
-                }
-            }
-            k::Family::Invalid => unreachable!("unknown uop kind {}", u.kind),
-        }
-    };
+    let exit = flat::run_loop(cpu, bus, sb, &mut f, &mut lap);
     finish(cpu, bus, sb, exit, f, lap.acc, left)
 }
 

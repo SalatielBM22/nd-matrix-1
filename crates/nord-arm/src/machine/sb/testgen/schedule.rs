@@ -56,6 +56,7 @@ impl SchedStats {
             Stop::StopPc => self.stop_pc += 1,
             Stop::Fault(_) => self.faults += 1,
             Stop::HookLoop(_) => self.hook_loops += 1,
+            Stop::UnknownImage => self.faults += 1,
         }
     }
 

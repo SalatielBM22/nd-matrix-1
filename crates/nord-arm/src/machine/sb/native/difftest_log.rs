@@ -31,6 +31,7 @@ use super::lower_mem::harness::{
 };
 use crate::cpu::Cpu;
 use crate::machine::sb::backend::{Backend, EXIT_STEPPED};
+use crate::machine::sb::testgen::asm::{block, AL};
 use crate::machine::sb::testgen::{lower_single, random_of, Family};
 use crate::machine::sb::testkit::logbus::kind;
 use crate::machine::sb::testkit::oracle::oracle_trace_on;
@@ -248,11 +249,42 @@ pub(crate) fn suite(
     Ok(tally)
 }
 
+/// `stm r0, {r1, r2, r3}` and `strd r2, [r0]` on a RAM page: two or three stores to
+/// different words, whose order only the log shows.
+fn ordered_stores(be: &mut NativeBackend, rec: &Recorder) -> Result<(), String> {
+    let mut rng = Rng::new(0x0DE5);
+    for fill in 0..6 {
+        let mut cpu = random_state(&mut rng, true);
+        cpu.r[0] = page_addr(RAM1) + 0x40;
+        (cpu.r[1], cpu.r[2], cpu.r[3]) = (0x1111_1111, 0x2222_2222, 0x3333_3333);
+        let stm = block(AL, false, false, true, false, 0, 0b1110);
+        let strd = 0xE1C0_20F0;
+        for word in [stm, strd] {
+            let c = case(be, rec, word, &cpu, fill)?;
+            if !matches!(c, Case::Completed { stores, .. } if stores >= 2) {
+                return Err(format!(
+                    "word {word:#x} was not a native multi-store: {c:?}"
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The order check of the mutation suite: `Ok` where native code cannot run (nothing to
+/// compare), else [`ordered_stores`] on a fresh backend and recorder.
+pub(crate) fn order_suite() -> Result<(), String> {
+    let Some(mut be) = NativeBackend::for_evidence() else {
+        return Ok(());
+    };
+    let rec = Recorder::start();
+    ordered_stores(&mut be, &rec)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::machine::sb::mutants;
-    use crate::machine::sb::testgen::asm::{block, AL};
 
     fn rig() -> Option<(NativeBackend, Recorder)> {
         let be = NativeBackend::for_evidence();
@@ -262,28 +294,6 @@ mod tests {
             return None;
         }
         be.map(|b| (b, Recorder::start()))
-    }
-
-    /// `stm r0, {r1, r2, r3}` and `strd r2, [r0]` on a RAM page: two or three stores to
-    /// different words, whose order only the log shows.
-    fn ordered_stores(be: &mut NativeBackend, rec: &Recorder) -> Result<(), String> {
-        let mut rng = Rng::new(0x0DE5);
-        for fill in 0..6 {
-            let mut cpu = random_state(&mut rng, true);
-            cpu.r[0] = page_addr(RAM1) + 0x40;
-            (cpu.r[1], cpu.r[2], cpu.r[3]) = (0x1111_1111, 0x2222_2222, 0x3333_3333);
-            let stm = block(AL, false, false, true, false, 0, 0b1110);
-            let strd = 0xE1C0_20F0;
-            for word in [stm, strd] {
-                let c = case(be, rec, word, &cpu, fill)?;
-                if !matches!(c, Case::Completed { stores, .. } if stores >= 2) {
-                    return Err(format!(
-                        "word {word:#x} was not a native multi-store: {c:?}"
-                    ));
-                }
-            }
-        }
-        Ok(())
     }
 
     #[test]
