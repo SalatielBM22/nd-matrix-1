@@ -713,7 +713,8 @@ pub struct PianoLayer {
     /// that instance ringing until the pedal lifts (the firmware writes the hold word to the old
     /// voices, `piano/pedal_restrike.rs`, `docs/research/piano-pedal-keyup.md` s3), and the lift
     /// plays one key-up sample per note. Default `false` (D22, D263): the engine damps the
-    /// previous instance with its soft release.
+    /// previous instance with its soft release. ASSUMED for the audible result: the hold word on
+    /// the old voices is VERIFIED on the ARM run, the key-up count at the lift is not observable.
     pub firmware_pedal_restrike: bool,
     /// Play the Soft / Mid / Bright timbre as the firmware does: a gain per note from the ROM tables of
     /// `kEq` (`piano/timbre_gain.rs`, VERIFIED by the ARM run, `docs/research/piano-timbre-gain.md`)
@@ -938,20 +939,7 @@ impl PianoLayer {
 
         // Smoothly damp any previous sustaining instance of the same note rather than hard-cutting
         // mid-wave; pedal-held instances stay under `firmware_pedal_restrike`.
-        let keep_held = self.restrike_keeps_held_voices();
-        for v in &mut self.voices {
-            if v.active
-                && !v.is_release_sample
-                && v.note == note
-                && !v.releasing
-                && !(keep_held && v.sustained)
-            {
-                v.releasing = true;
-                v.soft_release = false;
-                v.sustained = false;
-                v.sostenuto_held = false;
-            }
-        }
+        self.damp_previous_instances(note);
 
         let touch = self.touch_curve();
         let firmware_gain = if self.firmware_velocity_level {

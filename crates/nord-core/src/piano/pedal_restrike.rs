@@ -24,6 +24,26 @@ impl PianoLayer {
     pub(super) fn restrike_keeps_held_voices(&self) -> bool {
         self.firmware_pedal_restrike && self.damper_pedal_down
     }
+
+    /// Soft-releases every earlier, not yet releasing instance of `note` before a new note-on
+    /// starts its voices (both the legacy and the firmware voice path call this). With
+    /// `restrike_keeps_held_voices` the pedal-held (`sustained`) instances are left ringing.
+    pub(super) fn damp_previous_instances(&mut self, note: u8) {
+        let keep_held = self.restrike_keeps_held_voices();
+        for v in &mut self.voices {
+            if v.active
+                && !v.is_release_sample
+                && v.note == note
+                && !v.releasing
+                && !(keep_held && v.sustained)
+            {
+                v.releasing = true;
+                v.soft_release = false;
+                v.sustained = false;
+                v.sostenuto_held = false;
+            }
+        }
+    }
 }
 
 /// Adds `entry` to `list[..*count]`. With `one_per_note` an entry of a note already listed
@@ -46,8 +66,9 @@ pub(super) fn push_key_up(list: &mut [KeyUp], count: &mut usize, entry: KeyUp, o
 
 #[cfg(test)]
 mod tests {
+    use super::super::npno_level::{test_image, NpnoLevel};
     use super::super::tests::build_test_wav_i16;
-    use super::super::NpnoSound;
+    use super::super::{NpnoSound, PianoSampleZone};
     use super::*;
     use std::sync::Arc;
 
@@ -64,6 +85,33 @@ mod tests {
     fn layer(restrike: bool) -> PianoLayer {
         let mut piano = PianoLayer::new(48_000.0);
         piano.set_sound(Some(key_up_sound()));
+        piano.firmware_pedal_restrike = restrike;
+        piano
+    }
+
+    /// Firmware-level sound (class 5: main + extra voice per note-on) with a key-up zone: the
+    /// default `start_firmware_voices` path, which an SFZ fixture never reaches (review of #707).
+    fn firmware_layer(restrike: bool) -> PianoLayer {
+        let mut image = test_image(60, &[(0, 66, 0), (0, 56, 16), (0, 36, 46)], 40);
+        image[0x44] = 5;
+        let mut snd = NpnoSound::new_synthetic("fw", 60, &[0.2; 256], 48_000.0);
+        let stroke = snd.strokes[0].clone();
+        snd.strokes = vec![stroke; 3];
+        snd.firmware_level = NpnoLevel::parse(&image).map(Arc::new);
+        snd.zones = vec![PianoSampleZone {
+            key_low: 0,
+            key_high: 127,
+            vel_low: 1,
+            vel_high: 127,
+            root_key: 60,
+            tune_cents: 0,
+            trigger_release: true,
+            damper_down: false,
+            stroke_idx: 2,
+        }];
+        let mut piano = PianoLayer::new(48_000.0);
+        piano.set_sound(Some(Arc::new(snd)));
+        piano.firmware_velocity_level = true;
         piano.firmware_pedal_restrike = restrike;
         piano
     }
@@ -166,6 +214,49 @@ mod tests {
         piano.note_off(60);
         piano.set_damper_pedal(false, 64);
         assert!(key_ups(&piano) >= 1);
+    }
+
+    fn firmware_restruck(restrike: bool) -> PianoLayer {
+        let mut piano = firmware_layer(restrike);
+        piano.set_damper_pedal(true, 64);
+        piano.note_on(60, 90);
+        piano.note_off(60);
+        piano.note_on(60, 70);
+        piano
+    }
+
+    #[test]
+    fn firmware_path_default_damps_both_voices_of_the_older_instance() {
+        let piano = firmware_restruck(false);
+        let active: Vec<_> = piano.voices.iter().filter(|v| v.active).collect();
+        assert_eq!(active.len(), 4, "two voices per instance");
+        assert_eq!(active.iter().filter(|v| v.releasing).count(), 2);
+        assert!(active.iter().any(|v| v.releasing && v.extra));
+    }
+
+    #[test]
+    fn firmware_path_opt_in_keeps_main_and_extra_voice_of_the_held_instance() {
+        let piano = firmware_restruck(true);
+        let active: Vec<_> = piano.voices.iter().filter(|v| v.active).collect();
+        assert_eq!(active.len(), 4);
+        assert!(active.iter().all(|v| !v.releasing), "nothing is damped");
+        let held: Vec<_> = active.iter().filter(|v| v.sustained).collect();
+        assert_eq!(held.len(), 2, "the first instance stays pedal-held");
+        assert!(held.iter().any(|v| v.extra) && held.iter().any(|v| !v.extra));
+    }
+
+    #[test]
+    fn firmware_path_lift_releases_all_four_voices_with_one_key_up() {
+        let mut piano = firmware_restruck(true);
+        piano.note_off(60);
+        assert_eq!(key_ups(&piano), 0, "no key-up under the pedal");
+        piano.set_damper_pedal(false, 64);
+        assert!(piano
+            .voices
+            .iter()
+            .filter(|v| v.active && !v.is_release_sample)
+            .all(|v| v.releasing));
+        assert_eq!(key_ups(&piano), 1);
     }
 
     #[test]

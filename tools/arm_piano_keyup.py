@@ -31,8 +31,9 @@ import arm_smp_slew_init as si
 
 # VERIFIED (`tools/arm_steady.py` `TIMER_IRQ` note, D130): one timer interrupt is 24 kHz.
 TICK_US = 1e6 / 24000.0
-# VERIFIED (`docs/research/smp-slew.md` s6): one slew update per second interrupt at 43,402.34 Hz
-# (the interrupt rate itself ASSUMED one per output frame).
+# ASSUMED: one slew update per second interrupt at 43,402.34 Hz. The update cadence is VERIFIED
+# on the oracle (`docs/research/smp-slew.md` s6), but one interrupt per output frame is not;
+# confirm with a measured SMP interrupt rate. Only the `tau_ms` column depends on it.
 UPDATE_HZ = 43402.34 / 2.0
 # VERIFIED (run, `docs/research/smp-slew.md` s6, D68): the release write is `F14 = 1.0`,
 # `F12 = F11 = 0` and the decay factor `F16` per update; `F16 = 1.0` leaves only the hold decay.
