@@ -1,0 +1,292 @@
+//! A DSP bus node that can change its execution tier between passes and times every pass.
+//!
+//! `BusNode` exposes a node's core but not the pass engine behind it, and the audio bus files are
+//! not this crate's, so [`TierNode`] owns the `CoreNode` itself (the same one `wrap_node` builds)
+//! and implements `BusNode` by delegation. A [`NodeHandle`] shared with the engine carries the
+//! requested tier in and the pass times and uop counters out.
+//!
+//! * The tier is applied at the start of the node's next pass, so a switch happens at a pass
+//!   boundary, which the virtual clock fixes: the same inputs switch at the same state.
+//! * `Uop` and `Native` arm the core with `arm_for` (`Core::enable_uop` on the code of the core,
+//!   the pass idle pc as stop pc) and run `lean_pass_uop`; `Interp` disables the engine and runs
+//!   `lean_pass`. Both leave the core in the state the other expects: `enable_uop` translates the
+//!   memory as it is, `disable_uop` drops only the translation.
+//! * SY and SMP nodes (`SyNode`, `SyModel::pass`) have no uop pass loop: they stay on the
+//!   interpreter and report `effective = Interp`.
+
+use crate::telemetry::{NodeTierReport, Series, StepSplit};
+use crate::tiers::SharcTier;
+use nord_sharc::core::Core;
+use nord_sharc::runner::audio_bus::{BusNode, Frame};
+use nord_sharc::runner::audio_bus_node::CoreNode;
+use nord_sharc::runner::pass_sched::Engine;
+use nord_sharc::runner::uop_pass::arm_for;
+use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Instant;
+
+fn code(t: SharcTier) -> u8 {
+    match t {
+        SharcTier::Interp => 0,
+        SharcTier::Uop => 1,
+        SharcTier::Native => 2,
+    }
+}
+
+fn decode(c: u8) -> SharcTier {
+    match c {
+        1 => SharcTier::Uop,
+        2 => SharcTier::Native,
+        _ => SharcTier::Interp,
+    }
+}
+
+#[derive(Default)]
+struct Shared {
+    want: AtomicU8,
+    effective: AtomicU8,
+    series: Mutex<Series>,
+    split: Mutex<StepSplit>,
+}
+
+/// The engine's end of a [`TierNode`]: the requested tier in, the measurements out. Clones share
+/// one node.
+#[derive(Clone, Default)]
+pub struct NodeHandle(Arc<Shared>);
+
+impl NodeHandle {
+    /// Asks for `tier` at the node's next pass.
+    pub fn request(&self, tier: SharcTier) {
+        self.0.want.store(code(tier), Ordering::Relaxed);
+    }
+
+    /// The tier last asked for.
+    pub fn requested(&self) -> SharcTier {
+        decode(self.0.want.load(Ordering::Relaxed))
+    }
+
+    /// The tier the node ran its last pass on.
+    pub fn effective(&self) -> SharcTier {
+        decode(self.0.effective.load(Ordering::Relaxed))
+    }
+
+    /// Drops the pass-time samples (the uop counters stay).
+    pub fn reset_timing(&self) {
+        if let Ok(mut s) = self.0.series.lock() {
+            *s = Series::default();
+        }
+    }
+
+    /// The node's measurements under `name`.
+    pub fn report(&self, name: &str) -> NodeTierReport {
+        NodeTierReport {
+            name: name.into(),
+            requested: self.requested(),
+            effective: self.effective(),
+            pass: self
+                .0
+                .series
+                .lock()
+                .map(|s| s.summary())
+                .unwrap_or_default(),
+            uop: self.0.split.lock().map(|s| *s).unwrap_or_default(),
+        }
+    }
+}
+
+enum Body {
+    /// A mailbox pass node: tiers apply.
+    Pass(Box<CoreNode>),
+    /// Anything else (`SyNode`): interpreter only.
+    Other(Box<dyn BusNode>),
+}
+
+/// A bus node with a switchable tier and a pass timer.
+pub struct TierNode {
+    body: Body,
+    handle: NodeHandle,
+    /// The tier the core is armed for now.
+    applied: SharcTier,
+    /// Uop counters of the periods that ended (the core resets them when it is disarmed).
+    banked: StepSplit,
+}
+
+impl TierNode {
+    /// A mailbox pass node on the interpreter; ask for another tier through the handle.
+    pub fn pass(node: CoreNode) -> (Self, NodeHandle) {
+        Self::with(Body::Pass(Box::new(node)))
+    }
+
+    /// A node without a uop pass loop (reports `Interp` whatever is asked).
+    pub fn other(node: Box<dyn BusNode>) -> (Self, NodeHandle) {
+        Self::with(Body::Other(node))
+    }
+
+    fn with(body: Body) -> (Self, NodeHandle) {
+        let handle = NodeHandle::default();
+        (
+            Self {
+                body,
+                handle: handle.clone(),
+                applied: SharcTier::Interp,
+                banked: StepSplit::default(),
+            },
+            handle,
+        )
+    }
+
+    fn live_split(&self) -> StepSplit {
+        match &self.body {
+            Body::Pass(n) if n.job.core.uop_enabled() => StepSplit::of(&n.job.core.uop_stats()),
+            _ => StepSplit::default(),
+        }
+    }
+
+    /// Moves the node to `want` if it is not there already. Only a pass node can leave `Interp`.
+    fn sync(&mut self) -> Result<(), String> {
+        let want = self.handle.requested();
+        let Body::Pass(n) = &mut self.body else {
+            return Ok(());
+        };
+        if want == self.applied {
+            return Ok(());
+        }
+        let job = &mut n.job;
+        if job.core.uop_enabled() {
+            self.banked = self.banked.plus(&StepSplit::of(&job.core.uop_stats()));
+        }
+        job.core.disable_uop();
+        job.engine = Engine::Interp;
+        self.applied = SharcTier::Interp;
+        let engine = match want {
+            SharcTier::Interp => None,
+            SharcTier::Uop => Some(Engine::Uop),
+            SharcTier::Native => Some(Engine::UopNative),
+        };
+        if let Some(e) = engine {
+            arm_for(&mut job.core, e, 0, job.cfg.idle_pc, None)
+                .map_err(|x| format!("{}: {x}", job.name))?;
+            job.engine = e;
+        }
+        self.applied = want;
+        Ok(())
+    }
+}
+
+impl BusNode for TierNode {
+    fn in_frames(&self) -> usize {
+        match &self.body {
+            Body::Pass(n) => n.in_frames(),
+            Body::Other(n) => n.in_frames(),
+        }
+    }
+
+    fn every(&self) -> u32 {
+        match &self.body {
+            Body::Pass(n) => n.every(),
+            Body::Other(n) => n.every(),
+        }
+    }
+
+    fn core_mut(&mut self) -> Option<&mut Core> {
+        match &mut self.body {
+            Body::Pass(n) => n.core_mut(),
+            Body::Other(n) => n.core_mut(),
+        }
+    }
+
+    fn run_pass(&mut self, input: &[Frame]) -> Result<Vec<Frame>, String> {
+        self.sync()?;
+        let t = Instant::now();
+        let out = match &mut self.body {
+            Body::Pass(n) => n.run_pass(input),
+            Body::Other(n) => n.run_pass(input),
+        };
+        let ns = t.elapsed().as_nanos() as u64;
+        let split = self.banked.plus(&self.live_split());
+        let s = &self.handle.0;
+        s.effective.store(code(self.applied), Ordering::Relaxed);
+        if let Ok(mut series) = s.series.lock() {
+            series.record(ns);
+        }
+        if let Ok(mut sp) = s.split.lock() {
+            *sp = split;
+        }
+        out
+    }
+
+    fn post(&mut self, word1: u32, word2: u32) -> bool {
+        match &mut self.body {
+            Body::Pass(n) => n.post(word1, word2),
+            Body::Other(n) => n.post(word1, word2),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tier_fixtures::{pass_node, SyntheticOther};
+
+    #[test]
+    fn codes_round_trip() {
+        for t in [SharcTier::Interp, SharcTier::Uop, SharcTier::Native] {
+            assert_eq!(decode(code(t)), t);
+        }
+        assert_eq!(decode(200), SharcTier::Interp);
+    }
+
+    #[test]
+    fn a_pass_node_arms_on_request_times_each_pass_and_banks_the_counters_when_disarmed() {
+        let (mut n, h) = pass_node("p");
+        n.run_pass(&[]).unwrap();
+        assert_eq!(
+            (h.requested(), h.effective()),
+            (SharcTier::Interp, SharcTier::Interp)
+        );
+        assert!(!n.core_mut().unwrap().uop_enabled());
+        h.request(SharcTier::Uop);
+        n.run_pass(&[]).unwrap();
+        assert!(n.core_mut().unwrap().uop_enabled());
+        assert_eq!(h.effective(), SharcTier::Uop);
+        let armed = h.report("p");
+        assert!(armed.uop.passes >= 1, "{armed:?}");
+        h.request(SharcTier::Interp);
+        n.run_pass(&[]).unwrap();
+        assert!(!n.core_mut().unwrap().uop_enabled());
+        let after = h.report("p");
+        assert_eq!(after.pass.n, 3);
+        assert!(
+            after.uop.passes >= armed.uop.passes,
+            "the counters of the armed period survive the disarm: {after:?}"
+        );
+    }
+
+    #[test]
+    fn a_node_without_a_uop_pass_loop_stays_on_the_interpreter_whatever_is_asked() {
+        let (mut n, h) = TierNode::other(Box::new(SyntheticOther));
+        h.request(SharcTier::Uop);
+        n.run_pass(&[]).unwrap();
+        let r = h.report("sy");
+        assert_eq!(
+            (r.requested, r.effective),
+            (SharcTier::Uop, SharcTier::Interp)
+        );
+        assert_eq!(r.uop, StepSplit::default());
+        assert!(n.core_mut().is_none() && n.in_frames() == 0 && n.every() == 1);
+        assert!(!n.post(1, 2));
+    }
+
+    #[test]
+    fn an_unavailable_native_tier_is_an_error_naming_the_feature() {
+        let (mut n, h) = pass_node("p");
+        h.request(SharcTier::Native);
+        let r = n.run_pass(&[]);
+        if cfg!(feature = "uop-native") {
+            assert!(r.is_ok(), "{r:?}");
+        } else {
+            let e = r.unwrap_err();
+            assert!(e.contains("uop-native") && e.starts_with("p:"), "{e}");
+        }
+    }
+}

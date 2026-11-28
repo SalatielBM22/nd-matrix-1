@@ -34,12 +34,13 @@
 //! also drains after a hook and a plain step. While the seam holds `SbState` taken out of the
 //! machine (`SbState::take_real`), `Machine::drop_stale_code` notifies the placeholder left in
 //! `Machine::sb`, so the seam adds `sb.absorb_pending(&mut m.sb, &mut m.bus.mem)` as the first
-//! line of `drain_stale` (W4-SEAM; the skeleton has no field to read).
+//! line of `drain_stale` (W4-SEAM; `Machine::sb` does not exist yet, so there is no field to read).
 //!
-//! # Mutation sites (L5, ids `600..=606` of the block shared with W1-CACHE)
+//! # Mutation sites (L5, ids `600..=606` and `660` of the block shared with W1-CACHE)
 //!
 //! [`MUTANTS`] lists them; `mutant_tests.rs` kills each one with this package's own tests.
 
+use super::stale::is_active;
 use super::SbState;
 use crate::cpu::Fault;
 use crate::machine::{Machine, Stop, HOOK_SPIN};
@@ -58,9 +59,11 @@ mod mutant_tests;
 #[cfg(test)]
 mod plumbing_tests;
 #[cfg(test)]
+mod seam_tests;
+#[cfg(test)]
 mod watch_tests;
 
-/// `(id, name)` of the mutation sites of the driver (block `600..=605`; W1-CACHE owns `650..=655`).
+/// `(id, name)` of the mutation sites of the driver (blocks `600..=605` and `660..=669`; W1-CACHE owns `650..=655`).
 #[cfg(test)]
 pub(crate) const MUTANTS: &[(u32, &str)] = &[
     (600, "run_fast: the budget test is skipped"),
@@ -73,6 +76,10 @@ pub(crate) const MUTANTS: &[(u32, &str)] = &[
     ),
     (605, "run_fast: the fault of a trace run is dropped"),
     (606, "run_fast: a looked-up successor is not linked"),
+    (
+        660,
+        "run_fast: no stale drain after a tier-1 slice (DRV/CACHE block 660..=669)",
+    ),
 ];
 
 /// Forward every page that went stale since the last call to `sb`, then drop the decoded pages
@@ -153,7 +160,9 @@ pub fn run_fast(
         let upto = limit.min(before + u64::from(sb.cfg.slice.max(1)));
         let fault = m.run_cached(upto, until, stop);
         sb.stats.guest_in_tier1 += m.cpu.insns - before;
-        drain_stale(m, sb);
+        if !is_active(660) {
+            drain_stale(m, sb);
+        }
         if fault.is_some() {
             return fault;
         }
