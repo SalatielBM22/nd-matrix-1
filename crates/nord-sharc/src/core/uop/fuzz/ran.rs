@@ -6,6 +6,38 @@ use crate::core::uop::config::UopStats;
 use crate::core::uop::verify::compare::ExactDiff;
 use crate::core::uop::verify::fuzz::DiffRun;
 
+/// Sticky bit AOS of STKY (ALU overflow). VERIFIED: `core/fixed_alu.rs::STKY_AOS`, bit 2.
+const STKY_AOS: u32 = 1 << 2;
+
+/// What the run reached at the integer edges, read from the interpreter core at the end of the plan
+/// (a start state with the sticky bits clear, so a bit that is set was set by the run).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct Edge {
+    /// An ALU overflow with ALUSAT set: a result was saturated.
+    pub saturated: bool,
+    /// An ALU overflow with ALUSAT clear: a result wrapped.
+    pub wrapped: bool,
+    /// A multiplier result register left the 64-bit window (the 80-bit spill into the upper bits).
+    pub mr_spill: bool,
+}
+
+impl Edge {
+    /// The evidence of the interpreter core `c` after a run.
+    pub fn of(c: &crate::core::Core) -> Edge {
+        let aos = c.sys.stky[0] & STKY_AOS != 0;
+        let alusat = c.mode1 & crate::core::float::MODE1_ALUSAT != 0;
+        Edge {
+            saturated: aos && alusat,
+            wrapped: aos && !alusat,
+            mr_spill: c
+                .mr
+                .iter()
+                .chain(&c.mr_y)
+                .any(|m| i64::try_from(*m).is_err()),
+        }
+    }
+}
+
 /// What a scenario did: the verdict and evidence of [`DiffRun`], plus the interrupts the engine
 /// core took (equal to the interpreter's when `diff` is `None`) and what the async rounds did.
 #[derive(Clone, Debug)]
@@ -23,6 +55,8 @@ pub(super) struct Ran {
     /// (`stats` minus `first`).
     pub first: UopStats,
     pub taken_first: u64,
+    /// What the interpreter core reached at the integer edges (`Edge`).
+    pub edge: Edge,
     /// Runs of the plan that ended in a fault (the faulting step is not a step of the core: the
     /// interpreter leaves `steps` where it was).
     pub faults: u64,
@@ -77,6 +111,7 @@ mod tests {
             fast_after_install: 0,
             steps: 0,
             faults: 0,
+            edge: Edge::default(),
             first: Default::default(),
             taken_first: 0,
             kinds: Vec::new(),

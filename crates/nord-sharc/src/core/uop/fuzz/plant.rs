@@ -33,6 +33,19 @@ pub(super) fn plant_with(
     Some(kind)
 }
 
+/// Replaces the handler of `kind` by `wrap(handler)`. Returns whether the kind is registered.
+pub(super) fn plant_kind(got: &mut Core, kind: u16, wrap: impl FnOnce(Handler) -> Handler) -> bool {
+    let Some(h) = got
+        .uop
+        .as_mut()
+        .and_then(|hot| hot.handlers.get_mut(usize::from(kind)))
+    else {
+        return false;
+    };
+    *h = wrap(*h);
+    true
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -49,6 +62,16 @@ mod tests {
         let k0 = plant(&mut c, Mutant::ResultBit, 0).expect("a fast kind");
         let k7 = plant(&mut c, Mutant::ResultBit, 7).expect("the same one: one kind only");
         assert_eq!(k0, k7);
+    }
+
+    #[test]
+    fn a_kind_is_wrapped_by_its_number_and_an_unknown_one_is_refused() {
+        let mut c = core_with_code(&FADD);
+        assert!(!plant_kind(&mut c, 0x101, |h| h), "no engine");
+        c.enable_uop(UopConfig::default(), &[(CODE_PC, CODE_PC + 3)])
+            .unwrap();
+        assert!(plant_kind(&mut c, 0x101, |h| h));
+        assert!(!plant_kind(&mut c, 0xFFFF, |h| h));
     }
 
     #[test]
