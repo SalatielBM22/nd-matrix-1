@@ -364,7 +364,7 @@ Open items:
 * **Files over 400 lines (TD-22).** `cpu/predecode.rs`, `mem.rs`, `machine/fastrun.rs` are not split by this work unless separately agreed; new files stay under about 400 lines and a package may split its own file with `mod x;` declared inside it.
 * **Risks and follow-ups.** R1 to R19 and F1 to F10 of the design note stand; the ones that decide a gate are R2 (every speed figure is a model), R4 (the idle-tick fixed cost is explained only by hypothesis), R7 (executable memory and unsafe on three OSes), R8 (page-granular device flags exit native code at 150 or more cycles; G3 caps it at 1 %), R10 (three implementations of one semantics) and R17 (a slow lowering or wrong fusion is found only at G1 and G2, because parallel packages run no benchmark).
 
-## 13. Executor profile and host-work counters (branch `perf/arm-sb-executor`)
+## 13. Executor profile and host-work counters (PR 718)
 
 Question: where does the tier-2 executor spend host instructions per guest instruction on a real boot slice, and which cuts are exact and worth their size? Method and result, deterministic counters only (no wall clock; the cloud host is noisy).
 

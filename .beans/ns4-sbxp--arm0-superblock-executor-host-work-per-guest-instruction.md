@@ -21,7 +21,7 @@ Real-time bit-exact LLE of ARM0 (`ns4-lle1`): every 24 kHz tick (200,000 guest i
 - [x] Every change under the existing differential suites (L0/L1, `difftest`, fuzz); new arms have mutants `670..=684` (new block, additive), a differential suite, and a budget sweep at every instruction
 - [x] Stop rule: rounds R3 (-2.6 %) and R4 (-4.6 %) are under 5 % in the executor counter; documented
 - [x] Before/after counters recorded in `docs/specs/arm0-superblocks.md` section 13 (executor inclusive `Ir` 38.4 M to 21.8 M, window 101.9 M to 84.4 M, state digests equal to tier 1)
-- [ ] CI green on the PR (`cargo +1.100.0 fmt/clippy/test`, `check_tests.py`, `check_fw_derived.py`)
+- [x] CI green on the PR (`cargo +1.100.0 fmt/clippy/test`, `check_tests.py`, `check_fw_derived.py`), all 11 checks on 0a7bebb
 
 ## Out of Scope
 - `sb/run/*`, `sb/stale*`, `sb/native/*`, `sb/loopwatch.rs` (other sessions). The measured remainder outside the executor (SipHash in `run_hook` 14 %, plain steps on hooked pages 12 %, driver 8 %, `Dynamic` exits at function returns) is listed as follow-ups in the spec.

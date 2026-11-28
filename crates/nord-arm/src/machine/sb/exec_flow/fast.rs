@@ -15,8 +15,9 @@
 //! on random and edge states, with every condition and every flag nibble; the mutation sites
 //! `670..=684` are killed by it (`fast_arms_kill_every_mutant`).
 //!
-//! Provenance: VERIFIED against `Cpu::step` (the oracle of the tier design) by the suites named
-//! above; that the interpreter matches the AM1705 core stays ASSUMED, as in `cpu/`.
+//! Provenance: the arms are VERIFIED equal to `Cpu::step` (the oracle of the tier design) by the
+//! suites named above; the class masks and the arms are therefore tagged ASSUMED with respect to
+//! the AM1705 core, as everything that rests on the interpreter in `cpu/`.
 
 use super::mutant;
 use crate::cpu::Cpu;
@@ -52,17 +53,17 @@ pub(crate) const FAST_MUTANTS: &[(u32, &str)] = &[
     (684, "fast long mul: the condition is ignored"),
 ];
 
-/// VERIFIED: `UMULL UMLAL SMULL SMLAL` (`cond 0000 1UAS`, bits 7..4 = 1001; opcode field 4..=7) as
+/// ASSUMED (equal to the interpreter, not shown equal to the AM1705 core): `UMULL UMLAL SMULL SMLAL` (`cond 0000 1UAS`, bits 7..4 = 1001; opcode field 4..=7) as
 /// `(mask, value)` = the class `Cpu::arm_mul` runs as a long multiply, checked by
 /// `fast_arms_equal_the_interpreter`, zero differences over 750 words on random and edge states.
 const LONG_MUL: (u32, u32) = (0x0F80_00F0, 0x0080_0090);
-/// VERIFIED: `clz{cond} rd, rm` (`0001 0110 1111 rd 1111 0001 rm`) = the `(11, 1)` case of
+/// ASSUMED (as above): `clz{cond} rd, rm` (`0001 0110 1111 rd 1111 0001 rm`) = the `(11, 1)` case of
 /// `Cpu::arm_misc`, same check; the SBO fields must be exactly 1.
 const CLZ: (u32, u32) = (0x0FFF_0FF0, 0x016F_0F10);
-/// VERIFIED: `ldm{cond}{mode} rn{!}, {.., pc}` without the S bit (`100`, S = 0, L = 1, bit 15 = 1)
+/// ASSUMED (as above): `ldm{cond}{mode} rn{!}, {.., pc}` without the S bit (`100`, S = 0, L = 1, bit 15 = 1)
 /// = the pc-in-list case of `Cpu::arm_ldm`, same check.
 const LDM_PC: (u32, u32) = (0x0E50_8000, 0x0810_8000);
-/// VERIFIED: `bl{cond}` (`1011`) = `h_bl`, same check (`cond == 0xF` is `blx`, excluded).
+/// ASSUMED (as above): `bl{cond}` (`1011`) = `h_bl`, same check (`cond == 0xF` is `blx`, excluded).
 const BL: (u32, u32) = (0x0F00_0000, 0x0B00_0000);
 
 /// True when `word` is in the class `(mask, value)`.

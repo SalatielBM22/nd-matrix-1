@@ -11,10 +11,12 @@
 //!
 //! Ids are reserved per work package so the sites can be written in parallel without a clash:
 //! `0..=99` W1-DP, `100..=199` W1-MEM, `200..=299` W1-FLOW, `300..=399` W1-XALU and W1-XMEM,
-//! `400..=499` W2-XCORE, `500..=599` W2-PEEP, `600..=699` W2-DRV (`600..=649`, `660..=669`) and W1-CACHE (`650..=659`), `700..=799` the
-//! comparator, `800..=899` the native lowerers, `900..=949` W2-MUL (`lower_mul.rs`; the dispatch site in
-//! `exec_alu.rs` is 317 of the W1-XALU block). A site uses `is_active(<its id>)` (or its file's
-//! `mutant(..)`, `pick(..)` or `m(..)` wrapper); W3-VERIF registers the `(id, name)` pairs in
+//! `400..=499` W2-XCORE, `500..=599` W2-PEEP, `600..=649` and `660..=669` W2-DRV, `650..=659`
+//! W1-CACHE, `670..=699` the executor fast arms (`exec_flow/fast.rs`, branch
+//! `perf/arm-sb-executor`; 670..=684 are used), `700..=799` the comparator, `800..=899` the native
+//! lowerers, `900..=949` W2-MUL (`lower_mul.rs`; the dispatch site in `exec_alu.rs` is 317 of the
+//! W1-XALU block). A site uses `is_active(<its id>)` (or its file's `mutant(..)`, `pick(..)` or
+//! `m(..)` wrapper); W3-VERIF registers the `(id, name)` pairs in
 //! [`MUTANTS`] (an edit of this file owned by W3-VERIF). `registry` (`mutants/registry.rs`) checks
 //! that every registered id is unique, inside its block, consulted by a site, listed in its owner's
 //! own table and killed by a named suite, and that no site is left unregistered.
@@ -44,11 +46,12 @@ pub(crate) const BLOCKS: &[(&str, u32, u32)] = &[
     ("W2-XCORE", 400, 499),
     // `500..=529` flagopt, `530..=559` fuse, `560..=589` pred (the tables of those files).
     ("W2-PEEP", 500, 599),
-    // The shared block `600..=699`: the driver takes `600..=649` and its stale-seam sites
-    // `660..=669`, W1-CACHE `650..=659`; `670..=699` is free.
+    // The block `600..=699`: the driver takes `600..=649` and its stale-seam sites `660..=669`,
+    // W1-CACHE `650..=659`, the executor fast arms `670..=699`.
     ("W2-DRV", 600, 649),
     ("W1-CACHE", 650, 659),
     ("W2-DRV", 660, 669),
+    ("W2-XFAST", 670, 699),
     ("comparator", 700, 799),
     ("W2-NDP", 800, 849),
     ("W2-NMEM", 850, 879),

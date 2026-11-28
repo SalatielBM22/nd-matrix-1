@@ -130,6 +130,14 @@ const SUITES: &[Suite] = &[
         native: false,
     },
     Suite {
+        test: "exec_flow::fast::tests::fast_arms_kill_every_mutant",
+        file: "exec_flow/fast.rs",
+        marker: "FAST_MUTANTS",
+        lo: 670,
+        hi: 699,
+        native: false,
+    },
+    Suite {
         test: "native::lower_dp::kill::every_native_dp_mutant_is_killed_by_the_differential_suite",
         file: "native/lower_dp/kill.rs",
         marker: "MUTANTS",
@@ -170,6 +178,7 @@ fn owner_tables() -> BTreeSet<u32> {
         exec_alu::MUTANTS,
         exec_mem::MUTANTS,
         exec_flow::MUTANTS,
+        exec_flow::fast::FAST_MUTANTS,
         exec::MUTANTS,
         flagopt::MUTANTS,
         fuse::MUTANTS,
