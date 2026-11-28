@@ -26,7 +26,13 @@ fn script(ticks: u64) -> Vec<(u64, Message)> {
     let mut out = Vec::new();
     for t in (0..ticks).step_by(7) {
         for k in 0..4u32 {
-            let v = ((next() >> 40) as f32 / (1u64 << 23) as f32 - 1.0).to_bits();
+            let r = next();
+            // one word in five is exactly zero, so the flags (AZ) take both values
+            let v = if r % 5 == 0 {
+                0
+            } else {
+                ((r >> 40) as f32 / (1u64 << 23) as f32 - 1.0).to_bits()
+            };
             // PNO core 1 (comm 1) and ORG core 2 (comm 2): DM word IN_BASE + k
             for (comm, base) in [(1u8, 0x2800_0000u32), (2, 0x2880_0000)] {
                 out.push((
@@ -35,7 +41,11 @@ fn script(ticks: u64) -> Vec<(u64, Message)> {
                         path: 2,
                         comm,
                         word1: base + 4 * (IN_BASE + k),
-                        word2: v ^ (u32::from(comm) * 0x1000),
+                        word2: if v == 0 {
+                            0
+                        } else {
+                            v ^ (u32::from(comm) * 0x1000)
+                        },
                         pc: 0,
                     },
                 ));
@@ -45,7 +55,7 @@ fn script(ticks: u64) -> Vec<(u64, Message)> {
     out
 }
 
-fn dsp_chips() -> TieredChips {
+pub(crate) fn dsp_chips() -> TieredChips {
     let mut chips = Vec::new();
     let mut handles = Vec::new();
     for (comm, core, name, node) in [
@@ -65,7 +75,7 @@ fn dsp_chips() -> TieredChips {
     TieredChips { chips, handles }
 }
 
-fn routes() -> Vec<Route> {
+pub(crate) fn routes() -> Vec<Route> {
     let r = |from, to, gain| Route { from, to, gain };
     vec![
         r(0, Dest::Node(2), 1.0),
@@ -301,5 +311,146 @@ fn the_default_path_is_byte_identical_to_chips_without_the_tier_wrapper() {
     };
     let mut e = LleEngine::new(arm, chips, routes(), Precision::Exact).unwrap();
     assert_eq!(e.tiers(), EngineTiers::default());
-    assert_eq!(drive(&mut e, TICKS, EVERY, vec![]), baseline_dsp());
+    let t = drive(&mut e, TICKS, EVERY, vec![]);
+    assert_eq!(
+        t.digests, GOLDEN,
+        "the engine's digest of the FakeArm DSP world changed"
+    );
+    assert_eq!(t, baseline_dsp());
+}
+
+/// The digests of the FakeArm DSP world (`script`, `dsp_engine` over plain `CoreNode`s, `TICKS`
+/// ticks, a checkpoint every `EVERY`).
+///
+/// EMPIRICAL: recorded from the plain `CoreNode` path (no `TierNode`) at the commit that added
+/// the tiers' follow-up, identical in the debug and the release build. A regression pin for the
+/// default path (engine, clock, router, bus, core digest), not evidence of agreement with
+/// hardware. A change to the fixture, the script or the digest definition changes it on purpose:
+/// re-record it then and say why in the commit.
+const GOLDEN: [u64; 4] = [
+    0x7059_6269_57a0_3e64,
+    0xc816_cff6_40d2_d074,
+    0xe56b_478c_a1df_e157,
+    0x3781_4866_3e53_3bd7,
+];
+
+// ---- whole-core lockstep: what the digest does not hash ---------------------------------------
+
+use nord_sharc::core::Core;
+
+/// `edit(tick, engine)` runs on both engines before each tick; `plan` switches the fast engine.
+type Edit<'a> = &'a dyn Fn(u64, &mut LleEngine<FakeArm>);
+
+/// A baseline and a tiered engine side by side: after every tick every DSP core of the tiered
+/// engine must equal the baseline's by `Core::state_mismatch` (flags, MR, STKY, float extensions,
+/// interrupt latches, ... on top of what `digest()` hashes).
+fn lockstep(plan: &[(u64, EngineTiers)], ticks: u64, edit: Edit<'_>) -> Result<(), String> {
+    let (mut base, mut fast) = (dsp_engine(ticks), dsp_engine(ticks));
+    for t in 0..ticks {
+        for (at, tiers) in plan {
+            if *at == t {
+                fast.set_tiers(*tiers)
+                    .map_err(|e| format!("tick {t}: {e}"))?;
+            }
+        }
+        edit(t, &mut base);
+        edit(t, &mut fast);
+        base.step()?;
+        fast.step()?;
+        for n in 0..3 {
+            let a: &Core = base.bus.nodes_mut()[n].core_mut().unwrap();
+            let b: &Core = fast.bus.nodes_mut()[n].core_mut().unwrap();
+            if let Some(m) = a.state_mismatch(b) {
+                return Err(format!("tick {t} node {n}: {m}"));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn no_edit(_: u64, _: &mut LleEngine<FakeArm>) {}
+
+#[test]
+fn the_program_exercises_flags_and_mr() {
+    // the lockstep below only means something if flags, MR and both paths of the conditional
+    // jump really vary in the baseline
+    let mut e = dsp_engine(TICKS);
+    let (mut flags, mut mr, mut steps) = (
+        std::collections::BTreeSet::new(),
+        false,
+        std::collections::BTreeSet::new(),
+    );
+    let mut last = 0;
+    for _ in 0..TICKS {
+        e.step().unwrap();
+        let c: &Core = e.bus.nodes_mut()[0].core_mut().unwrap();
+        flags.insert((c.flags.az, c.flags.an));
+        mr |= c.mr != [0, 0];
+        if c.steps != last {
+            steps.insert(c.steps - last);
+            last = c.steps;
+        }
+    }
+    assert!(mr, "the multiplier wrote MR");
+    assert!(flags.len() >= 2, "AZ/AN took several values: {flags:?}");
+    assert!(
+        steps.len() >= 2,
+        "the conditional jump went both ways (steps per pass): {steps:?}"
+    );
+}
+
+#[test]
+fn every_tier_combination_stays_in_lockstep_with_the_baseline_core_by_core() {
+    for tiers in EngineTiers::all_available() {
+        lockstep(&[(0, tiers)], TICKS, &no_edit).unwrap_or_else(|e| panic!("{tiers}: {e}"));
+    }
+}
+
+#[test]
+fn a_switching_walk_and_dsp_code_writes_stay_in_lockstep() {
+    let all = EngineTiers::all_available();
+    let plan: Vec<(u64, EngineTiers)> = all
+        .iter()
+        .enumerate()
+        .map(|(i, t)| (9 + 23 * i as u64, *t))
+        .chain([
+            (TICKS - 30, EngineTiers::BASELINE),
+            (TICKS - 20, *all.last().unwrap()),
+        ])
+        .collect();
+    let edit = |t: u64, e: &mut LleEngine<FakeArm>| match t {
+        70 | 110 => patch(0, [0x0001, 0x0001])(e),
+        150 => patch(0, [0x0180, 0x1ecc])(e),
+        _ => {}
+    };
+    lockstep(&plan, TICKS, &edit).unwrap();
+}
+
+#[test]
+fn the_digest_does_not_hash_flags_but_the_lockstep_comparison_does() {
+    let (mut a, mut b) = (dsp_engine(8), dsp_engine(8));
+    a.run_ticks(8).unwrap();
+    b.run_ticks(8).unwrap();
+    assert_eq!(a.digest(), b.digest());
+    let c = b.bus.nodes_mut()[0].core_mut().unwrap();
+    c.flags.az = !c.flags.az;
+    assert_eq!(
+        a.digest(),
+        b.digest(),
+        "a wrong AZ is invisible to the digest"
+    );
+    let x: &Core = a.bus.nodes_mut()[0].core_mut().unwrap();
+    let y: &Core = b.bus.nodes_mut()[0].core_mut().unwrap();
+    assert!(x.state_mismatch(y).unwrap().starts_with("flags"));
+    let c = b.bus.nodes_mut()[0].core_mut().unwrap();
+    c.flags.az = !c.flags.az;
+    c.mr[0] += 1;
+    let (x, y): (&Core, &Core) = (
+        a.bus.nodes_mut()[0].core_mut().unwrap(),
+        b.bus.nodes_mut()[0].core_mut().unwrap(),
+    );
+    assert!(
+        x.state_mismatch(y).unwrap().starts_with("mr"),
+        "and so is MR"
+    );
 }

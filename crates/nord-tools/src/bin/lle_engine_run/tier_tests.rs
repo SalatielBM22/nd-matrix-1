@@ -23,11 +23,11 @@ fn tier_options_parse_and_a_native_tier_needs_its_feature() {
         "--check-baseline",
     ]))
     .unwrap();
-    assert_eq!(a.tiers.to_string(), "arm=sb sharc=uop");
-    assert_eq!((a.warmup, a.check_baseline), (7, true));
-    assert_eq!(a.telemetry, Some(PathBuf::from("t.json")));
+    assert_eq!(a.tier.tiers.to_string(), "arm=sb sharc=uop");
+    assert_eq!((a.tier.warmup, a.tier.check_baseline), (7, true));
+    assert_eq!(a.tier.telemetry, Some(PathBuf::from("t.json")));
     assert_eq!(
-        parse(&v(&["--dir", "d"])).unwrap().tiers,
+        parse(&v(&["--dir", "d"])).unwrap().tier.tiers,
         EngineTiers::default()
     );
     assert!(parse(&v(&["--dir", "d", "--arm-tier", "jit"])).is_err());
@@ -71,9 +71,15 @@ fn a_tiered_run_checks_itself_against_the_baseline_and_writes_the_telemetry() {
     let json = std::fs::read_to_string(&js);
     let _ = std::fs::remove_dir_all(&dir);
     let t = t.unwrap();
-    assert!(t.contains("tiers: arm=sb sharc=uop"), "{t}");
+    // --no-arm: no ARM0 to tier, and an empty directory has no DSP nodes: the run says both
+    assert!(t.contains("tiers: arm=baseline sharc=uop"), "{t}");
     assert!(
-        t.contains("tier check vs baseline (arm=sb sharc=uop): IDENTICAL"),
+        t.contains("--no-arm, so --arm-tier sb is not applied"),
+        "{t}"
+    );
+    assert!(
+        t.contains("tier check vs baseline (arm=baseline sharc=uop): IDENTICAL")
+            && t.contains("nothing ran on a fast tier"),
         "{t}"
     );
     let j: serde_json::Value = serde_json::from_str(&json.unwrap()).unwrap();

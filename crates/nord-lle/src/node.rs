@@ -21,8 +21,8 @@ use nord_sharc::runner::audio_bus::{BusNode, Frame};
 use nord_sharc::runner::audio_bus_node::CoreNode;
 use nord_sharc::runner::pass_sched::Engine;
 use nord_sharc::runner::uop_pass::arm_for;
-use std::sync::atomic::{AtomicU8, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicU64, AtomicU8, Ordering};
+use std::sync::Arc;
 use std::time::Instant;
 
 fn code(t: SharcTier) -> u8 {
@@ -45,8 +45,9 @@ fn decode(c: u8) -> SharcTier {
 struct Shared {
     want: AtomicU8,
     effective: AtomicU8,
-    series: Mutex<Series>,
-    split: Mutex<StepSplit>,
+    /// Lock-free: the pass path only does relaxed atomic stores and adds.
+    series: Series,
+    split: [AtomicU64; 8],
 }
 
 /// The engine's end of a [`TierNode`]: the requested tier in, the measurements out. Clones share
@@ -72,24 +73,21 @@ impl NodeHandle {
 
     /// Drops the pass-time samples (the uop counters stay).
     pub fn reset_timing(&self) {
-        if let Ok(mut s) = self.0.series.lock() {
-            *s = Series::default();
-        }
+        self.0.series.reset();
     }
 
     /// The node's measurements under `name`.
     pub fn report(&self, name: &str) -> NodeTierReport {
+        let uop = StepSplit::from_array(std::array::from_fn(|i| {
+            self.0.split[i].load(Ordering::Relaxed)
+        }));
         NodeTierReport {
             name: name.into(),
             requested: self.requested(),
             effective: self.effective(),
-            pass: self
-                .0
-                .series
-                .lock()
-                .map(|s| s.summary())
-                .unwrap_or_default(),
-            uop: self.0.split.lock().map(|s| *s).unwrap_or_default(),
+            native_active: uop.steps_native > 0,
+            pass: self.0.series.summary(),
+            uop,
         }
     }
 }
@@ -206,11 +204,9 @@ impl BusNode for TierNode {
         let split = self.banked.plus(&self.live_split());
         let s = &self.handle.0;
         s.effective.store(code(self.applied), Ordering::Relaxed);
-        if let Ok(mut series) = s.series.lock() {
-            series.record(ns);
-        }
-        if let Ok(mut sp) = s.split.lock() {
-            *sp = split;
+        s.series.record(ns);
+        for (cell, v) in s.split.iter().zip(split.to_array()) {
+            cell.store(v, Ordering::Relaxed);
         }
         out
     }
@@ -287,6 +283,30 @@ mod tests {
         } else {
             let e = r.unwrap_err();
             assert!(e.contains("uop-native") && e.starts_with("p:"), "{e}");
+        }
+    }
+
+    #[test]
+    fn native_active_follows_the_native_blocks_that_really_ran() {
+        let (mut n, h) = pass_node("p");
+        h.request(SharcTier::Uop);
+        for _ in 0..3 {
+            n.run_pass(&[]).unwrap();
+        }
+        let r = h.report("p");
+        assert!(
+            r.uop.steps_uop > 0 && !r.native_active,
+            "tier 1 has no native blocks: {r:?}"
+        );
+        if cfg!(feature = "uop-native") {
+            let (mut n, h) = pass_node("p");
+            h.request(SharcTier::Native);
+            for _ in 0..3 {
+                n.run_pass(&[]).unwrap();
+            }
+            let r = h.report("p");
+            assert_eq!(r.native_active, r.uop.steps_native > 0, "{r:?}");
+            assert_eq!(r.requested, SharcTier::Native);
         }
     }
 }

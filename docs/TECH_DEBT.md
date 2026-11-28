@@ -30,7 +30,8 @@ This document tracks deliberate trade-offs, structural compromises, temporary wo
 | **TD-22** | `crates/nord-arm` (`cpu/predecode.rs` 440 lines, `mem.rs` 453, `machine/fastrun.rs` 415), `crates/nord-tools/src/bin/arm_lle_bench.rs` (437, was 453 before the shared helpers moved to `arm_bench.rs`) | Low | Four files are over the 400-line rule ([code-structure](../.agents/rules/code-structure.md)); most of the excess is unit tests and the benchmark's report code | `ns4-lle3` (split with the next change to these files) | Open |
 | **TD-23** | `crates/nord-gui/src/main.rs` (1 029 lines), `crates/nord-plugin/src/editor/draw.rs` (731), `crates/nord-plugin/src/lib.rs` (507), `loader.rs` (421), `crates/nord-core/src/cbin/backup.rs` (about 665, of which about 200 are the in-file tests with the synthetic zip builder) | Low | Five plugin / app / core files are over the 400-line rule | next change that touches them | Open |
 | **TD-24** | `crates/nord-tools/src/bin/fast_vs_exact.rs` (554 lines) | Low | Over the 400-line rule ([code-structure](../.agents/rules/code-structure.md)); about 150 lines are unit tests, the rest is the comparison, the report text and the argument parser in one binary | `ns4-lle3` (split with the next change to this tool) | Open |
-| **TD-25** | `crates/nord-tools/src/bin/lle_engine_run.rs` (476 lines), `crates/nord-lle/src/engine_tests.rs` (441) | Low | Two `ns4-lle5` files are over the 400-line rule ([code-structure](../.agents/rules/code-structure.md)); the excess is the CLI report and the engine's fake-chip and real-core tests | next change to the LLE engine or its CLI | Open |
+| **TD-25** | `crates/nord-tools/src/bin/lle_engine_run.rs` (453 lines, was 476; tests and the tier options moved to `lle_engine_run/`), `crates/nord-lle/src/engine_tests.rs` (441) | Low | Two `ns4-lle5` files are over the 400-line rule ([code-structure](../.agents/rules/code-structure.md)); the excess is the CLI report and the engine's fake-chip and real-core tests | next change to the LLE engine or its CLI | Open |
+| **TD-26** | `crates/nord-lle` (`tier_chips.rs`, `node.rs`) | Low | The tier-capable chips copy the 10 lines of `nord_sharc::runner::lle_system::wrap_node` (a `Box<dyn BusNode>` hides the pass engine), and `TierNode`'s `Body::Other(Box<dyn BusNode>)` is not `Send` | when `load.rs` is free (`lle4-audio`) and before a threaded bus needs `BusNode + Send` | Open |
 
 ---
 
@@ -196,9 +197,15 @@ This document tracks deliberate trade-offs, structural compromises, temporary wo
 
 ### TD-25: LLE engine CLI and test file over the 400-line rule
 
-- **What:** `lle_engine_run.rs` (476 lines: argument parsing, per-stage report, message dump, determinism loop, 9 tests) and `nord-lle/src/engine_tests.rs` (441 lines: fake-chip routing, bus, refill, return-path and real-`CoreNode` tests) exceed about 400 lines. The tests stay in the same file because `tools/check_tests.py` counts a source file as covered only by tests in it or in a module it declares.
+- **What:** `lle_engine_run.rs` (453 lines after the tier options and most of its tests moved to `lle_engine_run/{tiers,tests,tier_tests}.rs`; it was 476) and `nord-lle/src/engine_tests.rs` (441 lines: fake-chip routing, bus, refill, return-path and real-`CoreNode` tests) exceed about 400 lines. The tests stay in the same file because `tools/check_tests.py` counts a source file as covered only by tests in it or in a module it declares.
 - **Plan:** move the report and message-dump code of the bin into a `lle_engine_run/` module split (`args.rs`, `report.rs`) with their own tests, and split `engine_tests.rs` into `engine_tests/{routing,refill,real_cores}.rs` sharing a `support` module, in the next change to the engine.
 - **Risk:** none for behaviour; review cost only.
+
+### TD-26: Tier-capable chips duplicate `wrap_node` and are not `Send`
+
+- **What:** `tier_chips::wrap_tiered` repeats `wrap_node` (`PassJob::from_preset`, the FX and tone taps) because `wrap_node` returns a `Box<dyn BusNode>` that hides `job.engine`, and `load::build_chips` has a twin `build_tiered_chips` because `load.rs` belongs to another change. `TierNode::Body::Other` wraps a `Box<dyn BusNode>` (the SY and SMP node) without a `Send` bound, so a bus that moves nodes to threads cannot take it.
+- **Plan:** give `wrap_node` an engine argument it already has and a tier-capable wrapper in `nord-sharc` (or fold `build_tiered_chips` into `load.rs` with one `build_chips(images, tier)`), and make the SY and SMP body `Box<dyn BusNode + Send>` once `wrap_node` returns one.
+- **Risk:** none for behaviour; a second place to change when the preset wiring changes.
 
 ---
 

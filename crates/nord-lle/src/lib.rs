@@ -31,6 +31,8 @@ mod engine_tests;
 #[cfg(test)]
 mod tier_arm_tests;
 #[cfg(test)]
+mod tier_cross_tests;
+#[cfg(test)]
 mod tier_fixtures;
 #[cfg(test)]
 mod tier_tests;
