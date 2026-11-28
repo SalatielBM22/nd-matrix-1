@@ -1,6 +1,7 @@
 //! The evidence one scenario run leaves behind, and the verdict on a fault mismatch.
 //!
 //! OWNER: W3-FUZZ. Split out of `scenario.rs` (design P11) so that file stays under the size rule.
+use super::kinds::Count;
 use crate::core::uop::verify::compare::ExactDiff;
 use crate::core::uop::verify::fuzz::DiffRun;
 
@@ -13,6 +14,8 @@ pub(super) struct Ran {
     /// Blocks the async rounds installed, and the fast steps run after the first such install.
     pub installed: u64,
     pub fast_after_install: u64,
+    /// Uops that ran (and bailed) per kind, from the counting wrappers of `kinds`.
+    pub kinds: Vec<(u16, Count)>,
 }
 
 impl Ran {
@@ -60,6 +63,7 @@ mod tests {
             taken: 0,
             installed: 0,
             fast_after_install: 0,
+            kinds: Vec::new(),
         };
         assert!(!ran.exercised());
     }

@@ -7,11 +7,12 @@
 //!
 //! | File | What it fuzzes |
 //! |---|---|
-//! | `sieve` | the instruction pools per family, found by asking the lowering (census plus random) |
+//! | `sieve`, `steer` | the instruction pools per family, found by asking the lowering (census plus random), and the rare kinds steered for |
 //! | `state` | the start state: hidden state, DAG with live circular buffers, MR edges, IVT |
 //! | `shapes` | program shapes: straight, nested loops, delayed branches, calls, system loads |
 //! | `scenario`, `driver` | one case end to end, the loop that collects every divergence |
-//! | `ran` | the evidence of one run (counters, installs, interrupts taken) |
+//! | `ran` | the evidence of one run (counters, installs, interrupts taken, uops run per kind) |
+//! | `kinds` | the per-kind execution census: every registered uop kind must have run |
 //! | `rig` | the translation service of a run (synchronous or a worker thread) |
 //! | `straight` | random straight programs per family, PEy on and off, block limits |
 //! | `control` | jumps, calls, DO and DO UNTIL (nested), delayed branches and their slots |
@@ -20,6 +21,7 @@
 //! | `checked` | pass loops, `UopChecked`, shadow and translation validation on real families |
 //! | `splits`, `mutants` | the exit sweep on any scenario; every `Mutant` class caught |
 //! | `findings` | what the fuzz found, pinned (gated by `NS4_FUZZ_STRICT`), the census gate |
+//! | `firmware` | the real ORG and PNO Core2 passes in lockstep (`NORD_UOP_FW`), and the same driver with a wrong handler |
 //!
 //! Knobs (`knobs.rs`): `NS4_FUZZ_CASES` (cases per test, the default is the CI bound),
 //! `NS4_FUZZ_SEED` (seed offset), `NS4_FUZZ_STRICT` (a recorded finding fails its test).
@@ -28,9 +30,12 @@
 //! interpreter by construction and proves nothing.
 mod checked;
 mod control;
+mod coverage;
 mod driver;
 mod events;
 mod findings;
+mod firmware;
+mod kinds;
 mod knobs;
 mod mutants;
 mod ran;
@@ -42,6 +47,7 @@ mod sieve;
 mod smc;
 mod splits;
 mod state;
+mod steer;
 mod straight;
 
 #[cfg(test)]

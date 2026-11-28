@@ -11,6 +11,7 @@
 //! anything is written (a core with peripheral models is compared through its census), and
 //! programs that move float registers get the stale-extension fill (`Prep::stale`), because
 //! `exact_diff` compares the raw hidden extension bytes.
+use super::kinds;
 use super::ran::{fault_diff, Ran};
 use super::rig::Rig;
 use super::state::{aim_at, arm_interrupts, prepare, Prep, ISR_PC};
@@ -236,6 +237,7 @@ pub(super) fn run(s: &Scenario) -> Result<Ran, UopError> {
     if let Some(m) = s.mutant {
         plant(&mut got, m, s.nth).expect("a fast uop to plant the mutant in");
     }
+    kinds::install(&mut got);
     let mut rig = Rig::new(s);
     let mut diff = None;
     for step in &s.plan {
@@ -274,6 +276,7 @@ pub(super) fn run(s: &Scenario) -> Result<Ran, UopError> {
         taken: got.interrupts_taken(),
         installed: rig.installed(),
         fast_after_install: rig.fast_after_install(&got),
+        kinds: kinds::take(),
     })
 }
 

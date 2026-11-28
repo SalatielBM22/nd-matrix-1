@@ -4,6 +4,7 @@
 //! OWNER: W3-FUZZ. A test that stops at the first divergence hides the second; the long run of
 //! a fuzz is for finding all of them, so every failing case is reported with its seed, its
 //! program and the first differing field (`Scenario::describe`), up to [`SHOWN`] of them in full.
+use super::kinds::Count;
 use super::knobs::{cases, rng_for, seed};
 use super::scenario::{run, Scenario};
 use crate::core::uop::verify::gen::Rng;
@@ -28,6 +29,33 @@ pub(super) struct Totals {
     pub exits: [u64; 6],
     /// Cases flagged `heavy` and how many of them ran a fast uop.
     pub heavy: (u64, u64),
+    /// Uops that ran and bailed, per kind, over every case (`kinds`).
+    pub kinds: std::collections::BTreeMap<u16, Count>,
+}
+
+impl Totals {
+    /// Adds the totals of another sweep (every counter, the per-kind counts too).
+    pub fn add(&mut self, o: &Totals) {
+        self.cases += o.cases;
+        self.steps_uop += o.steps_uop;
+        self.steps_interp_uop += o.steps_interp_uop;
+        self.steps_core_step += o.steps_core_step;
+        self.blocks_run += o.blocks_run;
+        self.taken += o.taken;
+        self.smc += o.smc;
+        self.maintain += o.maintain;
+        self.installed += o.installed;
+        self.fast_after_install += o.fast_after_install;
+        for (t, e) in self.exits.iter_mut().zip(o.exits) {
+            *t += e;
+        }
+        self.heavy = (self.heavy.0 + o.heavy.0, self.heavy.1 + o.heavy.1);
+        for (k, c) in &o.kinds {
+            let n = self.kinds.entry(*k).or_default();
+            n.ran += c.ran;
+            n.bailed += c.bailed;
+        }
+    }
 }
 
 /// One vacuous case in this many is tolerated per sweep. ASSUMED: measured 1.5 percent at 400
@@ -70,6 +98,11 @@ pub(super) fn sweep(
                 totals.fast_after_install += r.fast_after_install;
                 for (t, e) in totals.exits.iter_mut().zip(st.exits) {
                     *t += e;
+                }
+                for (k, c) in &r.kinds {
+                    let n = totals.kinds.entry(*k).or_default();
+                    n.ran += c.ran;
+                    n.bailed += c.bailed;
                 }
                 if let Some(d) = &r.run.diff {
                     failures.push(format!(

@@ -107,7 +107,7 @@ fn the_census_replays_equal_on_both_uop_engines_and_the_firmware_entry_skips_cle
     // without the user firmware the lockstep reports Skipped instead of failing
     let out = firmware_lockstep(256).expect("the firmware lockstep found no difference");
     assert!(
-        matches!(out, Outcome::Skipped(_) | Outcome::Done { .. }),
+        matches!(out, Outcome::Skipped(_) | Outcome::Done(_)),
         "{out:?}"
     );
 }
