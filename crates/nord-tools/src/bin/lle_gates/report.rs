@@ -2,12 +2,11 @@
 //! JSON object. Timings are shown only when the host load allowed them (or `--indicative` asks for
 //! them marked as such); counters never depend on the host and are always shown.
 
-use crate::gates::{arm_gates, sharc_gates, CoreBands, GateResult};
+use crate::gates::{arm_gates, sharc_gates, ArmBands, CoreBands, GateResult};
 use crate::sched::{Measured, Series};
 use crate::stats::{compare, share_below, Band, RunStats};
 
-/// Tick deadline of the ARM0 loop in microseconds.
-pub const TICK_US: f64 = 1000.0;
+use crate::gates::ARM_TICK_US as TICK_US;
 
 /// What a group of engines is measured against.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -31,6 +30,8 @@ pub struct Timing {
     pub share: f64,
     /// ARM: share of ticks under 1 ms over all runs.
     pub under_1ms: Option<f64>,
+    /// p99 over the ticks without a trace build, for the trace tier.
+    pub steady_p99: Option<Band>,
 }
 
 /// Counters of a uop engine in the measured passes (G2).
@@ -51,6 +52,8 @@ pub struct Row {
     pub error: Option<String>,
     pub timing: Option<Timing>,
     pub counts: Option<Counts>,
+    /// Mean steps per measured pass, from the pass loop (every SHARC engine).
+    pub steps_per_pass: Option<f64>,
     /// Whether the engine's run is a timing at all (the checked engine's is not).
     pub timed: bool,
     pub steady: bool,
@@ -107,15 +110,31 @@ pub fn row_of(series: &Series, kind: Kind, with_timing: bool) -> Row {
                 .then(|| bands(series, |r| r.median, true)),
             share: median.median / reference,
             under_1ms: (kind == Kind::Arm).then(|| share_below(&all, TICK_US)),
+            steady_p99: series
+                .runs
+                .iter()
+                .all(|r| r.steady_us.is_some())
+                .then(|| {
+                    let per_run: Vec<f64> = series
+                        .runs
+                        .iter()
+                        .map(|r| RunStats::of(r.steady_us.as_deref().unwrap_or(&[])).p99)
+                        .collect();
+                    Band::of(&per_run)
+                })
+                .filter(|_| !series.runs.is_empty()),
         }
     });
     let last = series.runs.last();
     Row {
         label: series.label.clone(),
         runs: series.runs.len(),
-        error: series.error.clone(),
+        error: series.error().map(String::from),
         timing,
         counts: last.and_then(|r| r.counters.as_ref()).map(counts_of),
+        steps_per_pass: last
+            .filter(|r| !r.steps.is_empty())
+            .map(|r| r.steps.iter().sum::<u64>() as f64 / r.steps.len() as f64),
         timed: series.timed,
         steady: !series.runs.is_empty() && series.runs.iter().all(|r| r.steady),
         load_max: series
@@ -163,13 +182,24 @@ pub fn table(name: &str, kind: Kind, rows: &[Row], notes: &[String]) -> String {
             fmt_band(r, |t| t.median),
             fmt_band(r, |t| t.p99),
             fmt_band(r, |t| t.max),
-            c.map_or("-".into(), |c| format!("{:.0}", c.steps_per_pass)),
+            r.steps_per_pass
+                .or(c.map(|c| c.steps_per_pass))
+                .map_or("-".into(), |n| format!("{n:.0}")),
             c.map_or("-".into(), |c| format!("{:.2}", c.interp_share * 100.0)),
             c.map_or("-".into(), |c| c.maintain_calls.to_string()),
             c.map_or("-".into(), |c| c.smc.to_string()),
             if r.steady { "yes" } else { "NO" },
             r.load_max.map_or("?".into(), |l| format!("{l:.0}")),
         );
+    }
+    for r in rows {
+        if let Some(b) = r.timing.as_ref().and_then(|t| t.steady_p99) {
+            out += &format!(
+                "  {}: p99 {} us over the ticks without a trace build\n",
+                r.label,
+                b.text(0)
+            );
+        }
     }
     let timed: Vec<&Row> = rows.iter().filter(|r| r.timing.is_some()).collect();
     if let Some((first, rest)) = timed.split_first() {
@@ -199,11 +229,14 @@ pub fn gates_of(name: &str, kind: Kind, rows: &[Row], valid: bool) -> Vec<GateRe
             };
             sharc_gates(name, &bands, budget_us, valid, is_org)
         }
-        Kind::Arm => arm_gates(
-            find("noskip").map(|t| t.p99),
-            find("sb").map(|t| t.p99),
-            valid,
-        ),
+        Kind::Arm => {
+            let bands = |t: Timing| ArmBands {
+                p99: t.p99,
+                max: t.max,
+                steady_p99: t.steady_p99,
+            };
+            arm_gates(find("noskip").map(bands), find("sb").map(bands), valid)
+        }
     }
 }
 
@@ -231,7 +264,7 @@ mod tests {
                 })
                 .collect(),
             load: vec![Some(3.0); runs.len()],
-            error: None,
+            failure: None,
         }
     }
 
@@ -317,7 +350,9 @@ mod tests {
     fn an_unavailable_engine_prints_its_reason() {
         let s = Series {
             label: "uop-native".into(),
-            error: Some("build without feature nord-sharc/uop-native".into()),
+            failure: Some(crate::sched::RunError::Unavailable(
+                "build without feature nord-sharc/uop-native".into(),
+            )),
             ..Series::default()
         };
         let t = table("ORG Core2", SHARC, &[row_of(&s, SHARC, true)], &[]);

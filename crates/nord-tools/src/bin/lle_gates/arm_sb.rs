@@ -7,8 +7,10 @@
 //! between tiers. Every tick therefore executes its whole budget. The `SbState` of a run starts
 //! cold and lives across its ticks (traces are built during the run).
 
+use crate::exact::pair_fingerprint;
 use crate::sched::Sample;
 use nord_arm::machine::boot::TIMER_IRQ;
+use nord_arm::machine::metrics::digest_messages;
 use nord_arm::machine::sb::run::run_sb_full;
 use nord_arm::machine::sb::{SbConfig, SbState};
 use nord_arm::machine::system::Message;
@@ -38,7 +40,10 @@ fn tick(m: &mut Machine, sb: &mut SbState, d: Driver, budget: u64) -> Stop {
     stop
 }
 
-/// All phases once on a clone of `base`; microseconds per tick.
+/// All phases once on a clone of `base`; microseconds per tick, a fingerprint of the end state and
+/// message stream, and (for `sb`) the ticks in which no trace was built, which are the tier's steady
+/// state: the traces of a cold `SbState` are built inside the first ticks, so the first phase would
+/// otherwise measure translation, not execution.
 pub fn run_phases(base: &Machine, d: Driver, budget: u64, scale: usize) -> Result<Sample, String> {
     let mut m = base.clone();
     let mut sb = SbState {
@@ -49,29 +54,39 @@ pub fn run_phases(base: &Machine, d: Driver, budget: u64, scale: usize) -> Resul
         },
         ..SbState::default()
     };
-    let (mut us, mut buf): (Vec<f64>, Vec<Message>) = (Vec::new(), Vec::with_capacity(4096));
+    let (mut us, mut steady_us) = (Vec::new(), Vec::new());
+    let (mut buf, mut all): (Vec<Message>, Vec<Message>) = (Vec::with_capacity(4096), Vec::new());
     for (name, ticks, action) in plan(scale) {
         for i in 0..ticks {
             buf.clear();
+            let built = sb.stats.built;
             let t = Instant::now();
             if i == 0 {
                 action(&mut m);
             }
             let stop = tick(&mut m, &mut sb, d, budget);
             m.drain_messages_into(&mut buf);
-            us.push(t.elapsed().as_secs_f64() * 1e6);
+            let took = t.elapsed().as_secs_f64() * 1e6;
             if !matches!(stop, Stop::Budget) {
                 return Err(format!(
                     "phase {name}, tick {i}: stopped on {stop:?}, not the budget"
                 ));
             }
+            us.push(took);
+            if sb.stats.built == built {
+                steady_us.push(took);
+            }
+            all.extend_from_slice(&buf);
         }
     }
     Ok(Sample {
         us,
         cpu_us: Vec::new(),
+        steps: Vec::new(),
         counters: None,
         steady: true,
+        fingerprint: Some(pair_fingerprint(m.state_hash(), digest_messages(&all))),
+        steady_us: (d == Driver::Sb).then_some(steady_us),
     })
 }
 
@@ -111,5 +126,24 @@ mod tests {
         let s = run_phases(&m, Driver::Run, 2_000, 1).unwrap();
         assert_eq!(s.us.len(), ticks);
         assert!(s.us.iter().all(|t| *t > 0.0));
+        assert!(
+            s.steady_us.is_none(),
+            "only the trace tier has a build-free subset"
+        );
+    }
+
+    #[test]
+    fn the_two_drivers_end_in_the_same_state_and_the_sb_run_has_a_steady_subset() {
+        let m = spinner();
+        let a = run_phases(&m, Driver::Run, 3_000, 1).unwrap();
+        let b = run_phases(&m, Driver::Sb, 3_000, 1).unwrap();
+        assert_eq!(a.fingerprint, b.fingerprint, "state and messages agree");
+        assert!(a.fingerprint.is_some());
+        let steady = b.steady_us.unwrap();
+        assert!(!steady.is_empty() && steady.len() <= b.us.len());
+        assert!(
+            steady.len() < b.us.len(),
+            "the first tick builds a trace and is left out"
+        );
     }
 }

@@ -6,7 +6,8 @@
 //! unavailable instead of being measured as something else.
 
 use crate::arm_sb::{run_phases, Driver};
-use crate::sched::{Contender, Sample};
+use crate::exact::pair_fingerprint;
+use crate::sched::{Contender, RunError, Sample};
 use nord_arm::machine::Machine;
 use nord_tools::arm_bench::run_all;
 use std::rc::Rc;
@@ -46,13 +47,13 @@ pub fn unavailable(tier: Tier) -> Option<&'static str> {
 }
 
 /// The run of one tier: all phases at `budget` instructions per tick, ticks in microseconds.
-pub fn run_tier(base: &Machine, tier: Tier, budget: u64, scale: usize) -> Result<Sample, String> {
+pub fn run_tier(base: &Machine, tier: Tier, budget: u64, scale: usize) -> Result<Sample, RunError> {
     if let Some(why) = unavailable(tier) {
-        return Err(why.into());
+        return Err(RunError::Unavailable(why.into()));
     }
     match tier {
-        Tier::NoSkip => return run_phases(base, Driver::Run, budget, scale),
-        Tier::Sb => return run_phases(base, Driver::Sb, budget, scale),
+        Tier::NoSkip => return Ok(run_phases(base, Driver::Run, budget, scale)?),
+        Tier::Sb => return Ok(run_phases(base, Driver::Sb, budget, scale)?),
         _ => {}
     }
     let mut m = base.clone();
@@ -62,8 +63,11 @@ pub fn run_tier(base: &Machine, tier: Tier, budget: u64, scale: usize) -> Result
         us: r.ms.iter().map(|ms| ms * 1e3).collect(),
         // thread cycles are not microseconds on every platform: no CPU column for the ARM loop
         cpu_us: Vec::new(),
+        steps: Vec::new(),
         counters: None,
         steady: true,
+        fingerprint: Some(pair_fingerprint(r.state, r.digest)),
+        steady_us: None,
     })
 }
 
@@ -92,9 +96,9 @@ mod tests {
         }
         assert!(unavailable(Tier::SbNative).unwrap().contains("skeleton"));
         let m = Machine::new();
-        assert!(run_tier(&m, Tier::SbNative, 1000, 1)
-            .unwrap_err()
-            .contains("native"));
+        assert!(
+            matches!(run_tier(&m, Tier::SbNative, 1000, 1), Err(RunError::Unavailable(w)) if w.contains("native"))
+        );
     }
 
     #[test]

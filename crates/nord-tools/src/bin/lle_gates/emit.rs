@@ -16,6 +16,7 @@ pub fn row_json(r: &Row) -> Value {
             "p99_us": band_json(&t.p99), "max_us": band_json(&t.max),
             "cpu_median_us": t.cpu_median.as_ref().map(band_json), "share_of_budget": t.share,
             "share_ticks_under_1ms": t.under_1ms,
+            "steady_p99_us": t.steady_p99.as_ref().map(band_json),
         })
     });
     let counts = r.counts.as_ref().map(|c| {
@@ -26,7 +27,8 @@ pub fn row_json(r: &Row) -> Value {
         })
     });
     json!({
-        "engine": r.label, "runs": r.runs, "error": r.error, "steady": r.steady,
+        "engine": r.label, "runs": r.runs, "error": r.error, "steady": r.steady, "timed": r.timed,
+        "steps_per_pass": r.steps_per_pass,
         "load_max_pct": r.load_max, "timing": timing, "counters": counts,
     })
 }
@@ -105,7 +107,7 @@ mod tests {
                     ..Sample::default()
                 }],
                 load: vec![Some(3.0)],
-                error: None,
+                failure: None,
             },
             SHARC,
             false,

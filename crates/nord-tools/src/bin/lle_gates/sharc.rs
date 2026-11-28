@@ -5,7 +5,8 @@
 //! returns a time per pass.
 
 use crate::core_job::{job, Arming, CoreSpec};
-use crate::sched::{Contender, Sample};
+use crate::exact::core_fingerprint;
+use crate::sched::{Contender, RunError, Sample};
 use nord_sharc::core::UopStats;
 use nord_sharc::cpu_clock::ThreadClock;
 use nord_sharc::runner::live_presets::boot_core;
@@ -24,6 +25,8 @@ pub enum Source {
     Image {
         image: String,
         preset: String,
+        /// ARM message script (`--msg [PASS:]W1=W2` tokens), the workload of the pass.
+        msgs: Option<String>,
         tag: Option<String>,
     },
 }
@@ -58,20 +61,39 @@ pub const ENGINES: [EngineSel; 5] = [
     },
 ];
 
-/// Booted, armed job of `source` for `engine`; an `Err` is the reason the engine is unavailable.
+/// Booted, armed job of `source` for `engine`. An engine that cannot run here (no AOT module, the
+/// native feature off) is `Unavailable`; anything else that goes wrong is `Broken`.
 pub fn make_job(
     source: &Source,
     sel: EngineSel,
     ranges: RangeMode,
     passes: u32,
     warmup: u32,
-) -> Result<PassJob, String> {
+) -> Result<PassJob, RunError> {
+    let unavailable = |e: String| {
+        if sel.engine == Engine::UopNative && e.contains("uop-native") {
+            RunError::Unavailable(e)
+        } else {
+            RunError::Broken(e)
+        }
+    };
     match source {
-        Source::Image { image, preset, tag } => {
+        Source::Image {
+            image,
+            preset,
+            msgs,
+            tag,
+        } => {
             if sel.engine == Engine::Aot && tag.is_none() {
-                return Err(
-                    "needs an AOT tag (--aot-tag-*, NORD_SHARC_AOT_HOT at build time)".into(),
-                );
+                return Err(RunError::Unavailable(
+                    "needs an AOT tag (--aot-tag-*; NORD_SHARC_AOT_HOT at build time)".into(),
+                ));
+            }
+            match std::fs::metadata(image) {
+                Ok(m) if m.len() == 0 => {
+                    return Err(RunError::Broken(format!("{image}: empty image")))
+                }
+                _ => {}
             }
             let arming = Arming {
                 families: 0,
@@ -82,18 +104,20 @@ pub fn make_job(
                 name: preset.to_uppercase(),
                 image: image.clone(),
                 preset: preset.clone(),
-                msgs: None,
+                msgs: msgs.clone(),
                 tag: tag.clone(),
             };
-            Ok(job(&spec, sel.engine, arming)?.job)
+            Ok(job(&spec, sel.engine, arming).map_err(unavailable)?.job)
         }
         Source::Synthetic => {
             if sel.engine == Engine::Aot {
-                return Err("the synthetic core has no AOT module".into());
+                return Err(RunError::Unavailable(
+                    "the synthetic core has no AOT module".into(),
+                ));
             }
             let preset = synthetic_preset();
             let mut core = boot_core(&synthetic_image(), &preset, &PeriphOpts::default())?;
-            arm_for(&mut core, sel.engine, 0, preset.idle_pc, None)?;
+            arm_for(&mut core, sel.engine, 0, preset.idle_pc, None).map_err(unavailable)?;
             Ok(PassJob::from_preset(
                 sel.name,
                 core,
@@ -105,7 +129,8 @@ pub fn make_job(
     }
 }
 
-/// Times `passes` passes after `warmup`; the engine counters are of the measured passes only.
+/// Times `passes` passes after `warmup`; the engine counters are of the measured passes only. The
+/// sample carries the steps of every measured pass and a fingerprint of the end state.
 pub fn timed_run(
     job: &mut PassJob,
     label: &str,
@@ -114,19 +139,21 @@ pub fn timed_run(
 ) -> Result<Sample, String> {
     job.msgs.sort_by_key(|m| m.pass);
     let (mut next, mut steady) = (0usize, true);
-    let (mut us, mut cpu_us) = (Vec::with_capacity(passes as usize), Vec::new());
+    let (mut us, mut cpu_us, mut steps) =
+        (Vec::with_capacity(passes as usize), Vec::new(), Vec::new());
     for p in 0..warmup + passes {
         if p == warmup {
             job.core.uop_reset_stats();
         }
         job.before_pass(p, &mut next)?;
         let clock = ThreadClock::start();
-        let (_, idle) = job.run_pass();
+        let (n, idle) = job.run_pass();
         let (wall, cpu) = (clock.wall_ns(), clock.elapsed_ns());
         steady &= idle;
         if p >= warmup {
             us.push(wall as f64 / 1e3);
             cpu_us.push(cpu as f64 / 1e3);
+            steps.push(n);
         }
     }
     let counters = (job.engine != Engine::Interp && job.engine != Engine::Aot)
@@ -134,8 +161,11 @@ pub fn timed_run(
     Ok(Sample {
         us,
         cpu_us,
+        steps,
         counters,
         steady,
+        fingerprint: Some(core_fingerprint(&mut job.core)),
+        steady_us: None,
     })
 }
 
@@ -158,11 +188,11 @@ pub fn contender(
                 let m = measure(&mut j, sel.name, warmup, passes)?;
                 return Ok(Sample {
                     counters: Some(m.report),
-                    steady: m.all_idle && m.skipped == 0,
+                    steady: m.all_idle,
                     ..Sample::default()
                 });
             }
-            timed_run(&mut j, sel.name, warmup, passes)
+            Ok(timed_run(&mut j, sel.name, warmup, passes)?)
         }),
     }
 }
@@ -201,7 +231,7 @@ mod tests {
         let s = timed_run(&mut j, "interp", 1, 3).unwrap();
         assert!(s.counters.is_none() && s.steady);
         let e = make_job(&Source::Synthetic, sel("aot"), RangeMode::Extent, 3, 1).err();
-        assert!(e.unwrap().contains("no AOT module"));
+        assert!(matches!(e, Some(RunError::Unavailable(w)) if w.contains("no AOT module")));
     }
 
     #[test]
@@ -224,26 +254,63 @@ mod tests {
 
     #[test]
     fn the_engines_alternate_on_the_synthetic_core_without_firmware() {
+        use crate::load::{During, Mark};
+        use crate::sched::Meter;
         let mut cs: Vec<Contender> = ENGINES
             .iter()
             .map(|e| contender(Source::Synthetic, *e, RangeMode::Extent, 5, 1))
             .collect();
-        let m = alternate(&mut cs, 2, &|| Some(1.0));
+        let meter = Meter {
+            idle: &|| Some(1.0),
+            begin: &Mark::default,
+            end: &|_| During::Pct(1.0),
+        };
+        let m = alternate(&mut cs, 2, &meter);
         for s in &m.series {
             match s.label.as_str() {
-                "aot" => assert!(s.error.as_deref().unwrap().contains("no AOT module")),
-                "uop-native" if s.error.is_some() => {
-                    assert!(
-                        s.error.as_deref().unwrap().contains("uop-native"),
-                        "{:?}",
-                        s.error
-                    )
+                "aot" => assert!(s.error().unwrap().contains("no AOT module")),
+                "uop-native" if s.failure.is_some() => {
+                    assert!(!s.broken(), "an absent feature is unavailable, not broken");
+                    assert!(s.error().unwrap().contains("uop-native"), "{:?}", s.error());
                 }
                 label => {
-                    assert_eq!(s.runs.len(), 2, "{label}: {:?}", s.error);
+                    assert_eq!(s.runs.len(), 2, "{label}: {:?}", s.error());
                     assert!(s.runs.iter().all(|r| r.steady), "{label}");
                 }
             }
         }
+    }
+
+    #[test]
+    fn every_timed_engine_reports_its_steps_and_an_end_state_that_equals_the_interpreters() {
+        let run = |name: &str| {
+            let mut j = make_job(&Source::Synthetic, sel(name), RangeMode::Extent, 4, 1).unwrap();
+            timed_run(&mut j, name, 1, 4).unwrap()
+        };
+        let (a, b) = (run("interp"), run("uop"));
+        assert_eq!(a.steps, vec![11; 4], "the 11-step pass, per measured pass");
+        assert_eq!(
+            (a.steps.clone(), a.fingerprint),
+            (b.steps.clone(), b.fingerprint)
+        );
+        assert!(a.fingerprint.is_some());
+    }
+
+    #[test]
+    fn an_empty_image_is_a_broken_row_not_a_panic() {
+        let p = std::env::temp_dir().join(format!("lle_gates_empty_{}.bin", std::process::id()));
+        std::fs::write(&p, b"").unwrap();
+        let src = Source::Image {
+            image: p.display().to_string(),
+            preset: "org".into(),
+            msgs: None,
+            tag: None,
+        };
+        let e = make_job(&src, sel("interp"), RangeMode::Extent, 2, 1).err();
+        let _ = std::fs::remove_file(&p);
+        assert!(
+            matches!(&e, Some(RunError::Broken(w)) if w.contains("empty image")),
+            "{e:?}"
+        );
     }
 }

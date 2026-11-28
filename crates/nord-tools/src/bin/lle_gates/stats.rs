@@ -5,14 +5,14 @@
 //! is the min-max of that figure over its runs, and two engines are "within noise" when their
 //! medians differ by less than the larger of the two bands.
 
-/// Percentile `p` in `[0, 1]` of `v` (nearest rank on the sorted copy); 0 for an empty slice.
+/// Percentile `p` in `[0, 1]` of `v` (`nord_arm::machine::metrics::percentile`, index truncated
+/// toward zero); 0 for an empty slice.
 pub fn percentile(v: &[f64], p: f64) -> f64 {
     if v.is_empty() {
-        return 0.0;
+        0.0
+    } else {
+        nord_arm::machine::metrics::percentile(v, p)
     }
-    let mut s = v.to_vec();
-    s.sort_by(f64::total_cmp);
-    s[((s.len() - 1) as f64 * p).round() as usize]
 }
 
 /// Mean, median, p99 and max of one run's samples (all in the unit of the samples).
@@ -59,6 +59,11 @@ impl Band {
 
     pub fn width(&self) -> f64 {
         self.max - self.min
+    }
+
+    /// Whether this band lies wholly below `other` (the min..max ranges do not overlap).
+    pub fn below(&self, other: &Band) -> bool {
+        self.max < other.min
     }
 
     /// `median [min..max]` with `dp` decimals.
@@ -117,7 +122,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn percentiles_use_the_nearest_rank_and_survive_empty_input() {
+    fn percentiles_truncate_the_rank_as_the_arm_metrics_do_and_survive_empty_input() {
         let v: Vec<f64> = (1..=100).map(f64::from).collect();
         assert_eq!(
             (
@@ -125,7 +130,7 @@ mod tests {
                 percentile(&v, 0.5),
                 percentile(&v, 1.0)
             ),
-            (1.0, 51.0, 100.0)
+            (1.0, 50.0, 100.0)
         );
         assert_eq!(percentile(&v, 0.99), 99.0);
         assert_eq!(percentile(&[], 0.5), 0.0);
@@ -170,11 +175,35 @@ mod tests {
 
     #[test]
     fn the_noise_limit_is_strict_and_a_zero_median_claims_nothing() {
-        let a = Band::of(&[10.0, 12.0]); // median 12 (nearest rank, rounds up), band 2
-        let b = Band::of(&[14.0, 14.0]); // median 14, band 0: gap 2 is not below 2
+        let a = Band {
+            min: 10.0,
+            median: 12.0,
+            max: 12.0,
+        }; // band 2
+        let b = Band {
+            min: 14.0,
+            median: 14.0,
+            max: 14.0,
+        }; // gap 2 is not below 2
         assert!(matches!(compare(&a, &b), Compare::AFaster(_)));
         let z = Band::of(&[0.0, 0.0]);
         assert_eq!(compare(&z, &b), Compare::WithinNoise);
+    }
+
+    #[test]
+    fn disjoint_means_the_whole_range_lies_below_the_other() {
+        let fast = Band::of(&[10.0, 20.0, 100.0]);
+        let slow = Band::of(&[95.0, 110.0, 111.0]);
+        assert!(
+            matches!(compare(&fast, &slow), Compare::AFaster(_)),
+            "medians far apart"
+        );
+        assert!(!fast.below(&slow), "but the ranges overlap (100 >= 95)");
+        assert!(Band::of(&[1.0, 2.0]).below(&Band::of(&[3.0, 4.0])));
+        assert!(
+            !Band::of(&[1.0, 3.0]).below(&Band::of(&[3.0, 4.0])),
+            "touching is overlapping"
+        );
     }
 
     #[test]
