@@ -48,14 +48,7 @@ impl PianoLayer {
         if !usable {
             return false;
         }
-        for v in &mut self.voices {
-            if v.active && !v.is_release_sample && v.note == note && !v.releasing {
-                v.releasing = true;
-                v.soft_release = false;
-                v.sustained = false;
-                v.sostenuto_held = false;
-            }
-        }
+        self.damp_previous_instances(note);
         let una_corda_scale = if self.soft_pedal_down { 0.76 } else { 1.0 };
         let cents = f32::from(sound.tuning_cents[usize::from(effective_note.min(127))]);
         let last = voices.len() - 1;
