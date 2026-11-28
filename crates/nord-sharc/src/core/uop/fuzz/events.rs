@@ -56,7 +56,7 @@ fn schedule(rng: &mut Rng, n: u32, horizon: u64) -> Vec<(u64, u8)> {
 }
 
 /// Cases of a sweep that served their first interrupt in the first slice of the plan, and those of
-/// them that entered a block after it, must be at least this many in one hundred. ASSUMED: measured
+/// them that entered a block after it, must be at least this many in one hundred. EMPIRICAL: measured
 /// 47 to 69 percent over six seeds at the CI bound, 13 to 30 cases served (a case whose program is
 /// over by then, or that jumped into data, has nothing left to run); with the `Window` row refusing
 /// for good (the old behaviour) it is 0, so 25 percent leaves a healthy sweep a wide margin.

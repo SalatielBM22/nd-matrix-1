@@ -27,6 +27,7 @@ fn prep(rng: &mut Rng, fams: &[Fam]) -> Prep {
         into_code: false,
         mr_edges: fams.contains(&Fam::Fixed) && rng.below(2) == 0,
         stack: 0,
+        int_edges: false,
     }
 }
 
