@@ -1,0 +1,269 @@
+//! The logic of the `lle_golden` binary (`nord-tools`), here so it is tested.
+//!
+//! ```text
+//! lle_golden (--dir DIR | --synthetic) [--scenario NAME]... [--ticks N] [--threads N]
+//!            [--pins FILE] (--check | --write | --matrix)
+//!   --check   (default) run the baseline engine, demand finite output and equality with the pins
+//!   --write   run the baseline engine and (re)write the pins of the scenarios named
+//!   --matrix  run every tier and bus combination and demand identical digests (no pins needed)
+//! ```
+//! Exit status: `Ok(true)` all good, `Ok(false)` a check failed (text says which), `Err` usage.
+
+use super::fw::{dir_from_env, FirmwareWorld};
+use super::matrix::run_matrix;
+use super::pin::{default_path, diff, key, Pins};
+use super::run::run_engine;
+use super::scenario::{find, Scenario, SCENARIOS};
+use super::synth::SynthWorld;
+use super::world::World;
+use crate::tiers::EngineTiers;
+use std::fmt::Write as _;
+use std::path::PathBuf;
+
+/// Default run length: ARM ticks (24,000 = 1 s of virtual time), the length of the real-boot
+/// tier test. ASSUMED: long enough for the boot to reach the first notes' messages; unverified
+/// without firmware.
+pub const DEFAULT_TICKS: u64 = 400;
+/// Default highest thread count of the `ThreadedBus` rows.
+pub const DEFAULT_THREADS: usize = 4;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Mode {
+    Check,
+    Write,
+    Matrix,
+}
+
+struct Args {
+    dir: Option<PathBuf>,
+    synthetic: bool,
+    scenarios: Vec<&'static Scenario>,
+    ticks: u64,
+    threads: usize,
+    pins: PathBuf,
+    mode: Mode,
+}
+
+fn parse(args: &[String]) -> Result<Args, String> {
+    let mut a = Args {
+        dir: None,
+        synthetic: false,
+        scenarios: Vec::new(),
+        ticks: DEFAULT_TICKS,
+        threads: DEFAULT_THREADS,
+        pins: default_path(),
+        mode: Mode::Check,
+    };
+    let mut it = args.iter();
+    while let Some(k) = it.next() {
+        let mut val = || it.next().cloned().ok_or(format!("{k} needs a value"));
+        match k.as_str() {
+            "--dir" => a.dir = Some(val()?.into()),
+            "--synthetic" => a.synthetic = true,
+            "--scenario" => {
+                let n = val()?;
+                a.scenarios
+                    .push(find(&n).ok_or(format!("unknown scenario {n:?}"))?);
+            }
+            "--ticks" => a.ticks = val()?.parse().map_err(|e| format!("--ticks: {e}"))?,
+            "--threads" => a.threads = val()?.parse().map_err(|e| format!("--threads: {e}"))?,
+            "--pins" => a.pins = val()?.into(),
+            "--check" => a.mode = Mode::Check,
+            "--write" => a.mode = Mode::Write,
+            "--matrix" => a.mode = Mode::Matrix,
+            _ => return Err(format!("unknown argument {k:?}")),
+        }
+    }
+    if a.dir.is_none() && !a.synthetic {
+        a.dir = dir_from_env();
+    }
+    if a.dir.is_none() && !a.synthetic {
+        return Err("usage: lle_golden (--dir DIR | --synthetic) [--scenario NAME]... [--ticks N] [--threads N] [--pins FILE] [--check | --write | --matrix]".into());
+    }
+    if a.ticks == 0 || a.threads == 0 {
+        return Err("--ticks and --threads must be at least 1".into());
+    }
+    if a.scenarios.is_empty() {
+        a.scenarios = SCENARIOS.iter().collect();
+    }
+    Ok(a)
+}
+
+/// Runs the tool; `out` receives what it prints.
+pub fn run(args: &[String], out: &mut String) -> Result<bool, String> {
+    let a = parse(args)?;
+    let world: Box<dyn World> = match &a.dir {
+        Some(d) if !a.synthetic => Box::new(FirmwareWorld::open(d)?),
+        _ => Box::new(SynthWorld),
+    };
+    let _ = writeln!(out, "world: {}", world.label());
+    let mut pins = Pins::load(&a.pins)?.unwrap_or_default();
+    let mut ok = true;
+    let mut wrote = false;
+    for sc in &a.scenarios {
+        if let Some(why) = sc.pending {
+            let _ = writeln!(out, "{}: PENDING, not run ({why})", sc.name);
+            continue;
+        }
+        if a.mode == Mode::Matrix {
+            let rep = run_matrix(world.as_ref(), sc, a.ticks, a.threads);
+            ok &= rep.ok();
+            out.push_str(&rep.render());
+            continue;
+        }
+        let o = run_engine(world.as_ref(), sc, a.ticks, EngineTiers::BASELINE)?;
+        let bad: Vec<_> = o.pin.streams.iter().filter(|(_, d)| !d.finite()).collect();
+        for (n, d) in o.pin.streams.iter() {
+            let kind = if d.silent() { "silent" } else { "driven" };
+            let _ = writeln!(out, "{}@{} {n:<5} {kind} {}", sc.name, a.ticks, d.text());
+        }
+        if !bad.is_empty() {
+            let names: Vec<_> = bad.iter().map(|b| b.0.as_str()).collect();
+            let _ = writeln!(out, "{}: NON-FINITE output in {names:?}", sc.name);
+            ok = false;
+            continue;
+        }
+        let k = key(sc.name, a.ticks);
+        if a.mode == Mode::Write {
+            pins.0.insert(k, o.pin);
+            wrote = true;
+        } else {
+            match pins.0.get(&k) {
+                None => {
+                    let _ = writeln!(out, "{k}: no pin in {}; run with --write", a.pins.display());
+                    ok = false;
+                }
+                Some(want) => {
+                    let d = diff(want, &o.pin);
+                    ok &= d.is_empty();
+                    let _ = writeln!(
+                        out,
+                        "{k}: {}",
+                        if d.is_empty() {
+                            "matches the pin".into()
+                        } else {
+                            format!("MISMATCH\n  {}", d.join("\n  "))
+                        }
+                    );
+                }
+            }
+        }
+    }
+    if wrote && ok {
+        let header = "nord-lle golden digests: derived data, git-ignored, never committed.\nRegenerate: cargo run --release -p nord-tools --bin lle_golden -- --dir $NS4_LLE_DIR --write\nA speed tier never changes a digest: see docs/research/golden-audio.md.";
+        pins.save(&a.pins, header)?;
+        let _ = writeln!(out, "wrote {}", a.pins.display());
+    }
+    Ok(ok)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn go(args: &[&str]) -> (Result<bool, String>, String) {
+        let a: Vec<String> = args.iter().map(|s| s.to_string()).collect();
+        let mut out = String::new();
+        (run(&a, &mut out), out)
+    }
+
+    fn tmp(name: &str) -> String {
+        std::env::temp_dir()
+            .join(format!("nord_lle_cli_{}_{name}", std::process::id()))
+            .display()
+            .to_string()
+    }
+
+    #[test]
+    fn write_then_check_then_a_changed_run_length_has_no_pin() {
+        let pins = tmp("pins.txt");
+        let base = [
+            "--synthetic",
+            "--pins",
+            &pins,
+            "--scenario",
+            "pno-key",
+            "--ticks",
+            "120",
+        ];
+        let with = |m: &'static str| [&base[..], &[m]].concat();
+        let (r, out) = go(&with("--check"));
+        assert_eq!(r, Ok(false), "{out}");
+        assert!(out.contains("no pin"), "{out}");
+        let (r, out) = go(&with("--write"));
+        assert_eq!(r, Ok(true), "{out}");
+        assert!(
+            out.contains("driven"),
+            "the key drives the synthetic chips: {out}"
+        );
+        let (r, out) = go(&with("--check"));
+        assert_eq!(r, Ok(true), "{out}");
+        assert!(out.contains("matches the pin"));
+        let (r, out) = go(&[
+            "--synthetic",
+            "--pins",
+            &pins,
+            "--scenario",
+            "pno-key",
+            "--ticks",
+            "121",
+        ]);
+        assert_eq!(r, Ok(false), "{out}");
+        // a pin that differs is reported, not accepted
+        let text = std::fs::read_to_string(&pins)
+            .unwrap()
+            .replacen("frames=", "frames=9", 1);
+        std::fs::write(&pins, text).unwrap();
+        let (r, out) = go(&with("--check"));
+        let _ = std::fs::remove_file(&pins);
+        assert_eq!(r, Ok(false), "{out}");
+        assert!(out.contains("MISMATCH"), "{out}");
+    }
+
+    #[test]
+    fn the_matrix_runs_every_runnable_scenario_and_lists_the_pending_ones() {
+        let (r, out) = go(&[
+            "--synthetic",
+            "--matrix",
+            "--ticks",
+            "100",
+            "--threads",
+            "3",
+            "--pins",
+            &tmp("none.txt"),
+        ]);
+        assert_eq!(r, Ok(true), "{out}");
+        for want in [
+            "idle @ 100",
+            "pno-key @ 100",
+            "org-key @ 100",
+            "fx-chain @ 100",
+            "replay bus=threaded threads=3",
+        ] {
+            assert!(out.contains(want), "{want}\n{out}");
+        }
+        assert!(
+            out.contains("sy-key: PENDING") && out.contains("smp-key: PENDING"),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn usage_errors_are_errors() {
+        for bad in [
+            &["--bogus"][..],
+            &["--synthetic", "--ticks", "0"],
+            &["--synthetic", "--scenario", "nope"],
+            &["--synthetic", "--ticks"],
+            &["--synthetic", "--threads", "x"],
+        ] {
+            assert!(go(bad).0.is_err(), "{bad:?}");
+        }
+        if std::env::var_os("NS4_LLE_DIR").is_none() {
+            assert!(go(&[]).0.unwrap_err().starts_with("usage"));
+        }
+        assert!(go(&["--dir", "/definitely/not/here", "--ticks", "5"])
+            .0
+            .is_err());
+    }
+}

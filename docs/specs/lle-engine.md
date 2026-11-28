@@ -18,6 +18,7 @@ One Rust object, `LleEngine`, that boots ARM0 from the user's OS update, lets th
 | `load` | directory layout, preset per image, default audio routes |
 | `engine` | `LleEngine<A: ArmHost>`: composition, `step`, `render`, `digest`, `LleInput` / `LleTelemetry` |
 | `tiers`, `arm_tier`, `node`, `tier_chips`, `engine_tiers`, `telemetry` | the fast execution tiers behind `EngineTiers` and their timing (section Tiers) |
+| `golden` | the golden render harness: per-chip digests, pin file, tier and bus equivalence matrix (section Golden render) |
 
 Reused unchanged: `AudioBus` / `BusNode` / `CoreNode` / `SyNode` / presets (`crates/nord-sharc/src/runner/`), `Machine` (`crates/nord-arm`), `lle_io` rings and traits (`crates/nord-core`). Added to `nord-sharc`: `BusNode::post` (queue one ARM message for the node's next pass), `AudioBus::{post, every, node_ns, node_levels}` (per-node wall time and input/output `Level` = peak, RMS, first non-zero tick).
 
@@ -99,6 +100,38 @@ A native tier without its feature is refused (`EngineTiers::check`, `LleEngine::
 Mutation check, run once by hand: flipping a register after arming made the three DSP comparison tests fail; dropping `inject_irq` from the tier tick made the two ARM tests fail.
 
 **Not shown.** No real firmware ran in the session that wrote this: the real-boot test skipped. No speed figure here is a measurement; the telemetry exists so the gates can take them. Open: fold `tier_chips` into `load.rs` once `lle4-audio` releases it; SY and SMP nodes on the uop engine.
+
+## Golden render and equivalence (`ns4-lle9`)
+
+Contract: the exact render (ARM0 + SHARC emulation, baseline tiers, single-thread `AudioBus`) is the reference; the speed tiers, the threaded bus and the live bridge must never change a sample. `crates/nord-lle/src/golden/` checks it; the method, the commands and when a pin may change are in [golden-audio](../research/golden-audio.md).
+
+| Piece | Role |
+|---|---|
+| `Tap` / `Replay` | `BusNode` wrappers: digest a node's output (FNV-1a over sample bits, finite count, peak, first non-zero frame) and record the ARM messages it accepted; `Replay` posts a recorded stream before the pass that saw it, so any bus runs the same input |
+| `scenario` | `idle`, `pno-key`, `org-key`, `fx-chain` run today; `sy-key`, `smp-key` are listed as pending until SY and SMP are driven (PR 728) |
+| `pin` | `.reference/golden/lle-golden.txt` (git-ignored, `NS4_LLE_GOLDEN` overrides): per scenario `images` (FNV of the loaded bytes), `state` (`LleEngine::digest()`), one digest per chip and `host` |
+| `matrix` | engine on every ARM tier x SHARC tier, the message stream replayed on `AudioBus` and on `ThreadedBus` with 1..=N threads; a row that cannot run is listed `SKIPPED (reason)`, never dropped; a SHARC tier that ran no uop step fails (equality would be vacuous) |
+| `synth`, `fw` | `World`s: synthetic chips behind a scripted ARM (everywhere), and the firmware images of `load.rs` (`NS4_LLE_DIR`) |
+| `cli`, `lle_golden` | `--write`, `--check`, `--matrix`, `--synthetic` |
+
+**Evidence** (`golden/harness_tests.rs`, `matrix.rs`, `run.rs`, `fw_tests.rs`, `crates/nord-plugin/tests/lle_offline_live.rs`):
+
+| Test | Shows |
+|---|---|
+| `a_key_drives_the_synthetic_chips_and_idle_stays_silent` | the synthetic world sounds under a key, is silent without one, digests are finite |
+| `the_same_run_twice_gives_the_same_pin` | the harness itself is deterministic |
+| `every_tier_and_every_bus_equals_the_reference_for_every_scenario` | all four runnable scenarios: every engine tier row and the `AudioBus` / `ThreadedBus` 1..4 thread replays equal per chip, host and state; the uop engine took over 50 % of the steps |
+| `native_rows_are_listed_as_skipped_unless_their_feature_is_on` | the 8 non-reference tier rows are always listed; native rows say which cargo feature they need |
+| `a_replay_that_differs_is_a_mismatch_not_a_pass`, `a_tier_that_never_ran_is_not_counted_as_equal`, `replays_reproduce_..._tampered_stream` | the matrix fails on a different graph, a vacuous tier and a truncated message stream (negative controls) |
+| `write_then_check_...` (`cli.rs`) | pin written, matched, absent for another length, mismatch reported |
+| `the_pinned_digests_match_...`, `every_tier_and_bus_equals_the_baseline_...` (`fw_tests.rs`) | with `NS4_LLE_DIR`: fails on a pin mismatch; without it prints `SKIPPED: NS4_LLE_DIR is not set` |
+| `the_live_bridge_and_the_offline_engine_produce_identical_samples` (plugin) | host MIDI through `LleBridge` (offset, ring, drain) gives the same host buffer and engine digest as the same events applied offline; finite, not silent |
+| `without_the_forwarded_events_the_live_run_differs` | negative control of the line above |
+| `the_ring_and_drain_path_allocates_nothing_...` (plugin) | counting allocator armed around `forward_host_event` + `drain_stamped`: 0 calls |
+
+**Real firmware** (OS v1.66 images, run once by hand, 2026-11-28, `lle_golden --dir ... --ticks 400 --matrix`): 5 loaded chips (FX 1 and 2, PNO core 1 and 2, ORG core 2; SY and SMP images are not loader streams for `ns4_dsp_ldr.py`, so those slots are absent); ARM messages accepted `pno1=6972 pno2=912 fx1=1844 fx2=1905`; every tier row and every bus row equal; **every chip stream and the host buffer are silent** (peak 0), so the pins fix engine and DSP state, not audio, until the engine produces sound ([lle-engine-run](../research/lle-engine-run.md)). Counts and the commands are in [golden-audio](../research/golden-audio.md).
+
+**Not shown.** The threaded bus is not wired into `LleEngine` (section Threaded audio bus): its equality is shown by replaying the recorded ARM stream on `ThreadedBus`, not by running the engine on it. The live bridge test drives a synthetic engine on the engine side of the bridge (`take_engine_ends`): `LleEngine` is not `Send`, so no engine is attached as a backend and the audio callback does not run it. The engine allocates while it runs (documented above), so the no-allocation check covers the host side of the bridge only. Host sample offsets are not applied inside a block yet (`LleInput::handle_event_at` falls back to `handle_event`): live and offline agree because both apply a block's events at its start.
 
 ## Precision
 

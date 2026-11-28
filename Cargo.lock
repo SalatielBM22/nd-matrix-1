@@ -2812,6 +2812,7 @@ dependencies = [
  "nih_plug_egui",
  "nord-core",
  "nord-gui",
+ "nord-lle",
  "nord-panel",
  "serde",
  "serde_json",
