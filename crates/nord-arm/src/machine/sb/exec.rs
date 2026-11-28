@@ -7,14 +7,14 @@
 //!
 //! | Family | Arm |
 //! |---|---|
-//! | `Dp` (`0..=107`) | `exec_alu::exec_dp` on `cpu.r` and `f` |
+//! | `Dp` (`0..=111`) | `exec_alu::exec_dp` on `cpu.r` and `f` (`108..=111`: `MUL`, `MULS`, `MLA`, `MLAS`) |
 //! | `Mem` (`112..=128`) | `exec_mem::exec_mem`; after a store `bus.stale()` ends the trace through the uop's early exit (I6) |
 //! | `Flow`, `Fused` | `exec_flow::exec_flow` (`PRED`, `GUARD*`, `LOOP_BACK`, `EXIT*`, `GENERIC*`, `MRS`, `MSR_C`, the fused kinds) |
 //! | anything else | `unreachable!`: a guest cannot produce it, only a lowerer bug can |
 //!
 //! `kinds.rs` runs one uop of every defined id (no arm may reach `unreachable!`) and checks that
-//! every other id does. The multiply kinds (ids `108..=111`) are not allocated yet: `MUL`/`MLA`
-//! stay `GENERIC` (`exec_alu::exec_mul` is complete and waits for the ids).
+//! every other id does. The long multiplies and the halfword multiplies have no kind id and stay
+//! `GENERIC`.
 //!
 //! # Applying the exit ([`finish`])
 //!
@@ -50,6 +50,8 @@ mod exits;
 mod kills;
 #[cfg(test)]
 mod kinds;
+#[cfg(test)]
+mod stores;
 
 /// `(id, name)` of the mutation sites of `exec.rs` (block `450..=499`).
 #[cfg(test)]
@@ -62,6 +64,10 @@ pub(crate) const MUTANTS: &[(u32, &str)] = &[
     (455, "finish: the budget is not decremented"),
     (456, "finish: cpu.r[15] is not set"),
     (457, "finish: the exit counts one instruction too few"),
+    (
+        458,
+        "run_sb: only STR_IMM and STM end the trace after a store",
+    ),
 ];
 
 /// Run trace `sb` from its first uop. The caller guarantees I7 (`*left >= sb.n_guest`, no page
@@ -91,7 +97,12 @@ pub fn run_sb<B: SbBus>(
             }
             k::Family::Mem => {
                 exec_mem(&mut cpu.r, bus, u);
-                if k::is_store(u.kind) && bus.stale() && !mutant(450) {
+                let ends = if mutant(458) {
+                    matches!(u.kind, k::STR_IMM | k::STM)
+                } else {
+                    k::is_store(u.kind)
+                };
+                if ends && bus.stale() && !mutant(450) {
                     break u.exit_idx();
                 }
                 i += 1;
@@ -193,7 +204,7 @@ mod tests {
             };
             per_family[slot] += 1;
         }
-        assert_eq!(per_family, [108, 17, 11, 5, 256 - k::DEFINED]);
+        assert_eq!(per_family, [112, 17, 11, 5, 256 - k::DEFINED]);
     }
 
     #[test]
