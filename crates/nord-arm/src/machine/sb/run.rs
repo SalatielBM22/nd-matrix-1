@@ -63,7 +63,7 @@ mod seam_tests;
 #[cfg(test)]
 mod watch_tests;
 
-/// `(id, name)` of the mutation sites of the driver (blocks `600..=605` and `660..=669`; W1-CACHE owns `650..=655`).
+/// `(id, name)` of the mutation sites of the driver (blocks `600..=606` and `660..=669`; W1-CACHE owns `650..=659`).
 #[cfg(test)]
 pub(crate) const MUTANTS: &[(u32, &str)] = &[
     (600, "run_fast: the budget test is skipped"),
