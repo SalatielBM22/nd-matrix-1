@@ -33,6 +33,32 @@ pub fn parse_core(s: &str) -> Result<CoreSpec, String> {
     })
 }
 
+/// One line per interrupt-driven core (SY1SY2, SMP): what its tapped frames held over every pass
+/// it ran, warm-up included, and the model's own counters (interrupts, FIFO resets, pairs taken,
+/// messages still queued). The proof that the chip made sound (`audible`) and the digest that two
+/// runs compare.
+pub fn isr_text(jobs: &[PassJob]) -> String {
+    let mut out = String::new();
+    for j in jobs {
+        if let Some(d) = &j.isr {
+            let s = d.stats;
+            out += &format!(
+                "{} | isr passes={} frames={} nonzero={} peak={:.6e} non-finite={} audible={} digest={:016x} | {}\n",
+                j.name,
+                s.passes,
+                s.frames,
+                s.nonzero_frames,
+                s.peak,
+                s.non_finite,
+                s.is_audible(),
+                s.digest,
+                d.model.report()
+            );
+        }
+    }
+    out
+}
+
 /// A job and, for the uop engines, what arming it built.
 pub struct Armed {
     pub job: PassJob,
@@ -57,7 +83,9 @@ pub fn job(spec: &CoreSpec, engine: Engine, arming: Arming) -> Result<Armed, Str
     };
     let boot = || boot_core(&data, &preset, &PeriphOpts::default());
     let mut core = boot()?;
-    let mut engine = engine;
+    // the sample chips (`sy`, `smp`) are interrupt driven: their job runs audio interrupts on
+    // the interpreter whatever engine was asked for (`PassJob::from_preset`)
+    let mut engine = if preset.sy { Engine::Interp } else { engine };
     let mut build = None;
     match (&spec.tag, engine) {
         (Some(tag), Engine::Aot) => {
@@ -176,6 +204,30 @@ mod tests {
             Err(e) => assert!(e.contains("uop-native") && e.contains("T:"), "{e}"),
         }
         std::fs::remove_file(&image).unwrap();
+    }
+
+    #[test]
+    fn a_sample_chip_job_is_interrupt_driven_and_ignores_the_uop_engine() {
+        // a blank image: the sy preset boots 100,000 steps of NOPs and reaches no fault
+        let image = std::env::temp_dir().join(format!("uop_bench_sy_{}.bin", std::process::id()));
+        std::fs::write(&image, vec![0u8; 0x24_0000]).unwrap();
+        let spec = parse_core(&format!("S={},sy", image.display())).unwrap();
+        let a = job(&spec, Engine::Uop, EXTENT).unwrap();
+        assert!(a.job.isr.is_some(), "an ISR job");
+        assert_eq!(a.job.engine, Engine::Interp);
+        assert!(a.build.is_none() && !a.job.core.uop_enabled());
+        let text = isr_text(&[a.job]);
+        assert!(
+            text.starts_with("S | isr passes=0 frames=0 nonzero=0 ")
+                && text.contains("audible=false"),
+            "{text}"
+        );
+        std::fs::remove_file(&image).unwrap();
+    }
+
+    #[test]
+    fn a_poll_job_has_no_isr_line() {
+        assert_eq!(isr_text(&[]), "");
     }
 
     #[test]

@@ -136,6 +136,22 @@ Status: implemented and tested with synthetic nodes and two real `CoreNode`s; **
 
 Threading removes the serial sum of the cores (about 31.6 to 8.0 budget periods with 8 threads on the assumed weights) but not the slowest core, so it does not make the engine real time ([sharc-lle-realtime](../research/sharc-lle-realtime.md), D249).
 
+## Scheduler job types and per-core message scripts (`ns4-lle4`)
+
+The benchmark scheduler (`runner/pass_sched`, binary `lle_sharc_bench`) and the engine run the same five chips; a core is a `PassJob` and the job says how a pass starts and ends:
+
+| Job | Chips | Pass | Messages | Ends |
+|---|---|---|---|---|
+| poll loop (default) | PNO 1 and 2, ORG 1 and 2 | mailbox write or Core1 receive interrupt, run to the poll pc | stored as `DM(word1) = word2` before the pass (`msg::deliver`) | back at the poll pc with the mailbox clear |
+| poll loop + `FxDrive` | FX Core1, FX Core2 | as above, with the peer counter and ping selector written first | as above | as above |
+| interrupt driven, `PassJob::isr = Some(IsrDrive)` (`pass_sched/isr.rs`) | SY1SY2 (`sy`), SMP (`smp`) | `SyModel::pass`: `SY_ISRS` (2) times FIFO reset interrupt (vector 13, up to the ISR's cap of queued pairs) + staging refill + audio interrupt (vector 17), one stereo frame each | queued in the model (`SyModel::send`), consumed through the command FIFO; no input refresh | every interrupt ran to its `RTI`; the first error stays in the model (`IsrDrive::take_error`) |
+
+`PassJob::from_preset` chooses the job from the preset (`Preset::sy`, `Preset::smp`) and puts an ISR job on the interpreter whatever engine was asked (the uop and AOT passes are poll-loop passes). `IsrStats` (passes, frames, non-zero frames, non-finite words, peak, word-wise FNV-1a digest of every tapped word) is what a run reports for such a core: equal digests on two runs are bit-identical output. VERIFIED: one audio interrupt is one stereo frame (`sy-smp-audio.md` s3) and a pass of PNO core 1 is `audio_clock::FRAMES_PER_PASS` = 2 frames ([audio-clock](../research/audio-clock.md)); `SY_ISRS` is that constant. ASSUMED: SY1SY2 and SMP are run for the same pass period. The engine's own SY and SMP nodes (`SyNode`) are unchanged and run the same `SyModel`.
+
+**Message scripts.** `tools/lle_core_scripts.py capture ... --out DIR` runs the real ARM firmware once (boot log of `arm_bulk_tables.py capture`, 800 load ticks, 300 idle ticks, key C4 held for 40 ticks) and writes per core `<stem>.script` (natural pass numbers), `<stem>.flat.script` (every message before pass 0; `lle_sharc_bench --core NAME=IMAGE,PRESET,SCRIPT` and `msg::parse_msg_text` read it) and `manifest.json`. Routing is the table of "Message routing" (L2 window stores go to core 2 as data word `byte >> 2`). The files are firmware traffic: git-ignored, never committed (D20, D128); only the generator and its synthetic-fixture tests are. PNO Core2 receives no message from the key (organ and piano program alike), so its "loaded pass with a key held" is the boot plus load script (19,420 messages, 6,378 steps per pass).
+
+Evidence and numbers: [sharc-lle-realtime](../research/sharc-lle-realtime.md), section "Message scripts for every core and the sample chips as ISR jobs". Gated tests: `crates/nord-lle/tests/isr_chips.rs` (`NS4_LLE_DIR`, plus `NS4_LLE_DIR/scripts/` for the real-ARM cases).
+
 ## Image layout
 
 See `crates/nord-lle/src/load.rs`: `DIR/arm/{bank0_CODE.bin,bank0_SRAM.bin,eeprom.bin}`, `DIR/<PNO|ORG|SY|SMP|FX>/core<N>_sram.bin`. Images are read at run time and never committed (D20, D128).
