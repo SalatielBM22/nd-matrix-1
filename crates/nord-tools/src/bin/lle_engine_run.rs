@@ -27,8 +27,8 @@ use nord_lle::load::{build_chips, default_routes, read_dir};
 use nord_lle::telemetry::LleTierTelemetry;
 use nord_lle::tier_chips::build_tiered_chips;
 use nord_lle::tiers::{EngineTiers, SharcTier};
+use nord_sharc::audio_clock::FRAME_RATE_HZ;
 use nord_sharc::runner::audio::wav_bytes;
-use nord_sharc::runner::system::FRAME_RATE;
 use std::fmt::Write as _;
 use std::path::PathBuf;
 use std::time::Instant;
@@ -306,7 +306,7 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
         );
     }
     let (peak, rms, nz) = level(&e.host().left, &e.host().right);
-    let _ = writeln!(out, "host: {} frames, nonzero {nz}, peak {peak:.6}, rms {rms:.6} (DSP frame rate {FRAME_RATE} Hz, not resampled)", e.host().left.len());
+    let _ = writeln!(out, "host: {} frames, nonzero {nz}, peak {peak:.6}, rms {rms:.6} (DSP frame rate {FRAME_RATE_HZ} Hz, not resampled)", e.host().left.len());
     let _ = writeln!(
         out,
         "precision: requested {:?}, effective {:?}",
@@ -404,7 +404,7 @@ fn run(args: &[String]) -> Result<String, String> {
     }
     if let (Some(f), Some(first)) = (&a.wav, first) {
         let (l, r) = (first.left, first.right);
-        std::fs::write(f, wav_bytes(&[l, r], FRAME_RATE as u32))
+        std::fs::write(f, wav_bytes(&[l, r], FRAME_RATE_HZ as u32))
             .map_err(|e| format!("{f}: {e}"))?;
         let _ = writeln!(text, "wrote {f}");
     }

@@ -127,7 +127,7 @@ impl Arm0 {
     pub fn boot(code: &[u8], sram: &[u8], eeprom: Option<&[u8]>) -> Result<Self, String> {
         let mut m = Machine::new();
         m.prepare_system(code, sram)
-            .map_err(|s| format!("ARM0 init array stopped: {s:?}"))?;
+            .map_err(|s| format!("ARM0 init array stopped: {}", m.stop_reason(s)))?;
         if let (Some(e), Some(i2c)) = (eeprom, m.bus.i2c.as_mut()) {
             i2c.load_image(e);
         }

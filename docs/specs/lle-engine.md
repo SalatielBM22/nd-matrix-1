@@ -123,6 +123,41 @@ Mutation checks, run by hand: flipping a register after arming made the three DS
 
 Not real time; allocates while running (`Vec` in the bus and message queues); panel key map, OLED/LED, live-chip return layers, Fast precision, 48 kHz resampling, SY `epchain`, program-store wiring: not done. Default audio wiring (all tone chips into FX1, FX1 into FX2, FX2 to host) is ASSUMED.
 
+## Threaded audio bus (`runner/threaded_bus/`)
+
+Status: implemented and tested with synthetic nodes and two real `CoreNode`s; **not yet wired into `LleEngine`** (it still owns an `AudioBus`). Design, barrier points and the equality argument: [threaded-bus](../research/threaded-bus.md).
+
+`ThreadedBus` runs the same graph as `AudioBus` (same `BusNode`s, routes, gains, host buffer) on worker threads and is bit-identical to `AudioBus::run_tick` whatever the thread timing: host sample bits, `underruns`, node `Level`s and `digest()` (FNV-1a over those, no wall time).
+
+| Item | Rule |
+|---|---|
+| Threads | `Placement::PerNode` (default), `Threads(n)` (node `i` on thread `i % n`), `Groups(..)`, `Placement::balanced(weights, n)` (longest first). The result does not depend on it |
+| Exchange | one pre-allocated SPSC ring per route (`depth + 1` entries of `slot_frames` frames, atomics only, no `unsafe`, no lock); an entry is one producer pass times the route gain; the consumer sums entries in route order into its FIFO, so every `f32` sum equals the single-thread sum |
+| Hop | one tick (2 frames of a tone chip); FX nodes run every 2nd tick (`every()`), so their routes carry an entry every 2nd tick only |
+| Epoch | each worker publishes `done = ticks completed`; a worker starts tick `t` when `gate > t` (`gate = min(done) + depth`, run-ahead of at most `depth` ticks) and after every producer worker has `done >= t` |
+| Errors | a node `Err` or panic ends the run with the lowest `(tick, node)` failure, text `tick T node I: ...` as on the single-thread bus; host buffer = the ticks before it; the bus refuses further runs |
+| Stop | `StopHandle::stop()` ends `run` at a tick boundary equal to the single-thread bus after that many ticks; `run` can continue |
+| Telemetry | `RunTelemetry` / `ThreadStats`: per thread busy ns, wait ns, stalls, passes, ticks; wall ns of the run; `speedup_vs(serial_wall_ns)`, `ideal_speedup()`, `parallelism()`, `efficiency()`. Never part of the digest |
+| Limits | nodes are `Send`; `in_frames()` / `every()` read once; `post` between runs only; a pass that produces more than `slot_frames` frames or fills a FIFO of `fifo_frames` is an error; the node's own `Vec<Frame>` per pass is still an allocation (follow-up `run_pass_into`); defaults `depth` 4, `slot_frames` 16, `fifo_frames` 1024 are ASSUMED |
+
+Threading removes the serial sum of the cores (about 31.6 to 8.0 budget periods with 8 threads on the assumed weights) but not the slowest core, so it does not make the engine real time ([sharc-lle-realtime](../research/sharc-lle-realtime.md), D249).
+
+## Scheduler job types and per-core message scripts (`ns4-lle4`)
+
+The benchmark scheduler (`runner/pass_sched`, binary `lle_sharc_bench`) and the engine run the same five chips; a core is a `PassJob` and the job says how a pass starts and ends:
+
+| Job | Chips | Pass | Messages | Ends |
+|---|---|---|---|---|
+| poll loop (default) | PNO 1 and 2, ORG 1 and 2 | mailbox write or Core1 receive interrupt, run to the poll pc | stored as `DM(word1) = word2` before the pass (`msg::deliver`) | back at the poll pc with the mailbox clear |
+| poll loop + `FxDrive` | FX Core1, FX Core2 | as above, with the peer counter and ping selector written first | as above | as above |
+| interrupt driven, `PassJob::isr = Some(IsrDrive)` (`pass_sched/isr.rs`) | SY1SY2 (`sy`), SMP (`smp`) | `SyModel::pass`: `SY_ISRS` (2) times FIFO reset interrupt (vector 13, up to the ISR's cap of queued pairs) + staging refill + audio interrupt (vector 17), one stereo frame each | queued in the model (`SyModel::send`), consumed through the command FIFO; no input refresh | every interrupt ran to its `RTI`; the first error stays in the model (`IsrDrive::take_error`) |
+
+`PassJob::from_preset` chooses the job from the preset (`Preset::sy`, `Preset::smp`) and puts an ISR job on the interpreter whatever engine was asked (the uop and AOT passes are poll-loop passes). `IsrStats` (passes, frames, non-zero frames, non-finite words, peak, word-wise FNV-1a digest of every tapped word) is what a run reports for such a core: equal digests on two runs are bit-identical output. VERIFIED: one audio interrupt is one stereo frame (`sy-smp-audio.md` s3) and a pass of PNO core 1 is `audio_clock::FRAMES_PER_PASS` = 2 frames ([audio-clock](../research/audio-clock.md)); `SY_ISRS` is that constant. ASSUMED: SY1SY2 and SMP are run for the same pass period. The engine's own SY and SMP nodes (`SyNode`) are unchanged and run the same `SyModel`.
+
+**Message scripts.** `tools/lle_core_scripts.py capture ... --out DIR` runs the real ARM firmware once (boot log of `arm_bulk_tables.py capture`, 800 load ticks, 300 idle ticks, key C4 held for 40 ticks) and writes per core `<stem>.script` (natural pass numbers), `<stem>.flat.script` (every message before pass 0; `lle_sharc_bench --core NAME=IMAGE,PRESET,SCRIPT` and `msg::parse_msg_text` read it) and `manifest.json`. Routing is the table of "Message routing" (L2 window stores go to core 2 as data word `byte >> 2`). The files are firmware traffic: git-ignored, never committed (D20, D128); only the generator and its synthetic-fixture tests are. PNO Core2 receives no message from the key (organ and piano program alike), so its "loaded pass with a key held" is the boot plus load script (19,420 messages, 6,378 steps per pass).
+
+Evidence and numbers: [sharc-lle-realtime](../research/sharc-lle-realtime.md), section "Message scripts for every core and the sample chips as ISR jobs". Gated tests: `crates/nord-lle/tests/isr_chips.rs` (`NS4_LLE_DIR`, plus `NS4_LLE_DIR/scripts/` for the real-ARM cases).
+
 ## Image layout
 
 See `crates/nord-lle/src/load.rs`: `DIR/arm/{bank0_CODE.bin,bank0_SRAM.bin,eeprom.bin}`, `DIR/<PNO|ORG|SY|SMP|FX>/core<N>_sram.bin`. Images are read at run time and never committed (D20, D128).

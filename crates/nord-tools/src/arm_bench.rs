@@ -6,6 +6,7 @@ use nord_arm::machine::idle::IdleStats;
 use nord_arm::machine::metrics::{digest_messages, percentile};
 use nord_arm::machine::uart::{note_off, note_on};
 use nord_arm::machine::{Machine, RunStats, Stop};
+use std::path::Path;
 use std::time::Instant;
 
 /// CPU cycles consumed by the calling thread (immune to preemption by other processes, unlike wall
@@ -112,11 +113,46 @@ pub fn spread(v: &[f64]) -> [f64; 3] {
     [percentile(v, 0.0), percentile(v, 0.5), percentile(v, 1.0)]
 }
 
+/// ARM0 images from the two path arguments of the benchmarks: `code` is a raw `bank0_CODE.bin`
+/// (then `sram` is `bank0_SRAM.bin`), or the user's OS update (`.exe`, `.dmg`, a `.zip` holding
+/// one, or the raw container), whose `bank0` `CODE` and `SRAM` segments are read at run time and
+/// `sram` may be `-`. Any OS version works: the machine finds its own addresses
+/// (`nord_arm::machine::layout`).
+pub fn load_arm_images(code: &Path, sram: &Path) -> Result<(Vec<u8>, Vec<u8>), String> {
+    let raw = nord_core::os_update::read_capped(code)?;
+    let Ok(container) = nord_core::os_update::extract_firmware_container(&raw) else {
+        let sram_bytes = std::fs::read(sram).map_err(|e| format!("{}: {e}", sram.display()))?;
+        return Ok((raw, sram_bytes));
+    };
+    let fw = nord_core::firmware::FirmwareContainer::parse(&container)?;
+    let at = |name: &str| fw.extract_segment(0, name, &container);
+    Ok((at("CODE")?, at("SRAM")?))
+}
+
+/// `load_arm_images` for the `main` of a benchmark: the first three arguments are
+/// `<code> <sram> <eeprom>`; exits with the reason when one cannot be read.
+pub fn arm_inputs_from_args(a: &[String]) -> (Vec<u8>, Vec<u8>, Vec<u8>) {
+    let fail = |e: String| -> ! {
+        eprintln!("{e}");
+        std::process::exit(2)
+    };
+    let [_, code, sram, eeprom, ..] = a else {
+        fail(
+            "usage: <bank0_CODE.bin | OS update> <bank0_SRAM.bin | -> <eeprom_image_256k.bin>"
+                .into(),
+        )
+    };
+    let (c, s) = load_arm_images(Path::new(code), Path::new(sram)).unwrap_or_else(|e| fail(e));
+    let e = std::fs::read(eeprom).unwrap_or_else(|e| fail(format!("{eeprom}: {e}")));
+    (c, s, e)
+}
+
 /// The machine of `arm-lle-bench`, booted to the main loop with panel, I2C EEPROM, UART2, DSP
 /// ports and the real timer; the arena is reserved so timed runs never reallocate.
 pub fn boot(code: &[u8], sram: &[u8], eeprom: &[u8]) -> Machine {
     let mut m = Machine::new();
-    m.prepare_system(code, sram).expect("init array");
+    m.prepare_system(code, sram)
+        .unwrap_or_else(|e| panic!("{}", m.stop_reason(e)));
     m.bus.i2c.as_mut().expect("i2c").load_image(eeprom);
     let (_, _, stop) = m.boot_system(1_500_000_000, &mut IdleStats::default());
     assert!(matches!(stop, Stop::StopPc), "boot stopped with {stop:?}");
@@ -174,6 +210,52 @@ mod tests {
     fn plan_keeps_every_phase_at_any_scale() {
         assert_eq!(plan(100).map(|p| p.1), [800, 300, 200, 200, 200, 200]);
         assert!(plan(0).iter().all(|p| p.1 == 1));
+    }
+
+    fn temp(name: &str, bytes: &[u8]) -> std::path::PathBuf {
+        let p = std::env::temp_dir().join(format!(
+            "nord-tools-arm-bench-{}-{name}",
+            std::process::id()
+        ));
+        std::fs::write(&p, bytes).unwrap();
+        p
+    }
+
+    #[test]
+    fn raw_images_are_read_as_they_are() {
+        let (c, s) = (temp("code.bin", b"abcd1234"), temp("sram.bin", b"xyz"));
+        let (code, sram) = load_arm_images(&c, &s).unwrap();
+        assert_eq!(
+            (code.as_slice(), sram.as_slice()),
+            (&b"abcd1234"[..], &b"xyz"[..])
+        );
+        // a raw image needs its SRAM file: `-` is only for an OS update
+        let e = load_arm_images(&c, Path::new("-")).unwrap_err();
+        assert!(e.contains('-'), "{e}");
+        let missing = load_arm_images(Path::new("/no/such/code.bin"), &s).unwrap_err();
+        assert!(missing.contains("/no/such/code.bin"), "{missing}");
+        for p in [c, s] {
+            std::fs::remove_file(p).ok();
+        }
+    }
+
+    /// Real OS updates (`NS4_ARM_UPDATE_166` / `_168`: the update `.exe`) give the same images
+    /// as the unpacked files (`NS4_ARM_CODE_xxx`, `NS4_ARM_SRAM_xxx`). Returns early when unset.
+    #[test]
+    fn an_os_update_gives_the_unpacked_images() {
+        for v in ["166", "168"] {
+            let var = |k: &str| std::env::var_os(format!("{k}_{v}"));
+            let (Some(up), Some(code), Some(sram)) = (
+                var("NS4_ARM_UPDATE"),
+                var("NS4_ARM_CODE"),
+                var("NS4_ARM_SRAM"),
+            ) else {
+                continue;
+            };
+            let (c, s) = load_arm_images(Path::new(&up), Path::new("-")).unwrap();
+            assert_eq!(c, std::fs::read(code).unwrap(), "v{v} code");
+            assert_eq!(s, std::fs::read(sram).unwrap(), "v{v} sram");
+        }
     }
 
     #[test]

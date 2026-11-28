@@ -32,6 +32,7 @@ The transmit side of the SPORT DMA never appears as a DSP access (`dsp-periphera
 | Start-up | a consumer's FIFO is zero padded and the shortfall counted (`underruns`) | model |
 | Mixing | routes into one input add sample by sample times their gain | ASSUMED (the PNO block holds the sum of three sections already, `fx_oracle_live.py` BUS comment) |
 | Which chip feeds which FX input, Core1 -> Core2 | routes given on the command line, none by default | ASSUMED, open |
+| Tick length | 2 frames at `F` = 46.0805 us (46.08 us quoted), from `nord_sharc::audio_clock`; `F` VERIFIED as the firmware's rate, 2 frames VERIFIED for PNO core 1 ([audio-clock](audio-clock.md)) | VERIFIED / ASSUMED as stated |
 
 Output taps (`OutTap`): a block at an address, a block behind a pointer cell (FX Core2 `DM(0xC03D7)`), an ORG/PNO lane pair (`DM(0xB0159 + set)`, VERIFIED layout), the SY/SMP tapped frame of `SyModel` (D153/D200/D235). Input: the 4-frame block at `FxCore::input_base` (`0xC01BC` Core1, `0xC0180` Core2).
 

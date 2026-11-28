@@ -44,9 +44,10 @@ fn the_ids_are_unique_and_in_the_block_of_this_package() {
     ids.sort_unstable();
     ids.dedup();
     assert_eq!(ids.len(), n);
-    // 600..=649 is the driver's own block, 660..=669 its stale-seam sites (650..=655 are W1-CACHE's)
+    // 600..=639 is the driver's own block, 660..=669 its stale-seam sites (640..=649 are
+    // W3-LOOP's, 650..=655 W1-CACHE's)
     assert!(ids
         .iter()
-        .all(|id| (600..=649).contains(id) || (660..=669).contains(id)));
-    assert!(scenario(649).is_none() && scenario(661).is_none());
+        .all(|id| (600..=639).contains(id) || (660..=669).contains(id)));
+    assert!(scenario(639).is_none() && scenario(661).is_none());
 }

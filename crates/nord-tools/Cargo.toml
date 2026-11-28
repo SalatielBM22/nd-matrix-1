@@ -23,6 +23,10 @@ sb-native = ["nord-arm/sb-native", "nord-lle/sb-native"]
 uop-native = ["nord-sharc/uop-native", "nord-lle/uop-native"]
 
 [[bin]]
+name = "arm-layout"
+path = "src/bin/arm_layout.rs"
+
+[[bin]]
 name = "arm-lle-bench"
 path = "src/bin/arm_lle_bench.rs"
 
