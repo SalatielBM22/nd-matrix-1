@@ -17,6 +17,7 @@ One Rust object, `LleEngine`, that boots ARM0 from the user's OS update, lets th
 | `input` | `LleEvent` to ARM MIDI bytes / panel |
 | `load` | directory layout, preset per image, default audio routes |
 | `engine` | `LleEngine<A: ArmHost>`: composition, `step`, `render`, `digest`, `LleInput` / `LleTelemetry` |
+| `tiers`, `arm_tier`, `node`, `tier_chips`, `engine_tiers`, `telemetry` | the fast execution tiers behind `EngineTiers` and their timing (section Tiers) |
 
 Reused unchanged: `AudioBus` / `BusNode` / `CoreNode` / `SyNode` / presets (`crates/nord-sharc/src/runner/`), `Machine` (`crates/nord-arm`), `lle_io` rings and traits (`crates/nord-core`). Added to `nord-sharc`: `BusNode::post` (queue one ARM message for the node's next pass), `AudioBus::{post, every, node_ns, node_levels}` (per-node wall time and input/output `Level` = peak, RMS, first non-zero tick).
 
@@ -59,6 +60,45 @@ The three SPI read routines are answered inside `Machine` (`install_dsp_return`,
 ## Input and telemetry
 
 `LleInput::handle_event`: note, CC, pedal, pitch bend, aftertouch, program change become raw MIDI bytes on ARM UART2 (`ArmHost::midi`). Panel events go to `ArmHost::panel`, which `Arm0` does not model (control id to key-matrix table not ported): counted as `events_unmodelled`. `LleTelemetry::fill_telemetry` fills the frame counter and ARM milliseconds only; OLED and LEDs stay zero (stub, `ns4-lle6`).
+
+## Tiers (`ns4-lle8`)
+
+`EngineTiers { arm: ArmTier, sharc: SharcTier }`, default `Baseline` / `Interp` = the behaviour before the tiers existed. **Every combination must give the same `digest()` and host buffer**; that is the contract, and the tests below are its evidence.
+
+| Side | Tier | Runs | Needs |
+|---|---|---|---|
+| ARM0 | `Baseline` | `Machine::run_tick_idle` | |
+| ARM0 | `Superblock` | the `run_idle_skip` schedule with `sb::run::run_sb_full` as slice runner (`arm_tier`), then low-memory zeroing and the timer interrupt | |
+| ARM0 | `Native` | `Superblock` plus `NativeBackend` when `native::available()` | cargo feature `nord-lle/sb-native` |
+| SHARC | `Interp` | `lean_pass` | |
+| SHARC | `Uop` | `Core::enable_uop` (via `arm_for`, idle pc as stop pc) and `lean_pass_uop` (tier 1) | |
+| SHARC | `Native` | `Uop` with `UopConfig::native` (tier 2; the sources are stubs and degrade to tier 1) | cargo feature `nord-lle/uop-native` |
+
+A native tier without its feature is refused (`EngineTiers::check`, `LleEngine::set_tiers`), never run as something else. With the feature but no native code on the host, the ARM tier reports `native_active = false` and runs tier 2 (exact, `arm0-superblocks.md` s1).
+
+**API.** `LleEngine::new_tiered(arm, TieredChips, routes, precision, tiers)`, or `new` + `attach_handles` + `set_tiers`; `set_tiers` between ticks switches ARM0 at once and each SHARC node at its next pass (a boundary the clock fixes). `tier_chips::build_tiered_chips(images, tier)` is `load::build_chips` with `TierNode` wrappers: a `Box<dyn BusNode>` hides the pass engine and the audio bus files are not this crate's, so the wrapper owns the `CoreNode` and implements `BusNode` by delegation. `lle_engine_run` builds them only when a SHARC tier or `--telemetry` is asked for.
+
+**ARM0 and the seam.** `Machine::run` does not call the tiers yet (W4-SEAM), so `Arm0` owns the `SbState` and `arm_tier::tick` repeats `run_idle_skip` line for line with one change (the slice runner). The probes and `inject_irq` run on the interpreter and pop `Mem::stale_code` without telling the state, so the cache is flushed after each (`SbState::flush_all`): exact, and costs rebuilding hot traces; the seam's placeholder protocol replaces it. `set_tier` starts from an empty cache (baseline ticks pop stale pages unseen). The tier hotness is `SbConfig::default().hot` (24), ASSUMED, speed only.
+
+**SHARC nodes.** `TierNode::sync` runs at the start of a node's pass: `disable_uop`, then `arm_for` for `Uop` / `Native`; the counters of a disarmed period are banked, so the report sums them. SY and SMP (`SyNode`, `SyModel::pass`) have no uop pass loop: they stay on the interpreter and report `effective = Interp` whatever was asked.
+
+**Telemetry.** `LleTelemetry::fill_telemetry` fills `TelemetrySnapshot`, the fixed-size panel payload of `nord-core` (not this crate's), so the tier data is in `LleTierTelemetry::tier_report() -> TierReport`: ARM time per engine step, per node pass time (message delivery, input, pass, output), p50 / p99 / max in ns (nearest rank over the first 4 M samples, `truncated` says when there were more), the ARM tier counters (traces built and entered, guest instructions in traces / tier 1 / generic, flushes, idle skips) and per node the uop split `steps_uop`, `steps_interp_uop`, `steps_core_step`, `steps_native`, `translations`, `smc`, `maintain_calls`. `reset_timing()` drops the samples after a warm-up. Wall times are never part of the digest. `lle_engine_run --telemetry FILE` writes it as JSON (schema 1, `tools.rs` of the binary).
+
+**Evidence** (`tier_tests.rs`, `tier_arm_tests.rs`, synthetic images only):
+
+| Test | Shows |
+|---|---|
+| `the_baseline_is_not_trivial_...` | digests move at every checkpoint and the host buffer is not silence, so equality means something |
+| `every_tier_combination_equals_the_baseline_...` | digest at every checkpoint and the host buffer bit equal for all combinations; the uop engine ran (`uop_step_share > 0.5`) |
+| `switching_tiers_mid_run_in_every_order_...` | forward and reverse tier walks, a return to the baseline, a jump |
+| `code_written_into_a_dsp_code_page_...` | a changed, an identical and a restored code write between ticks (`translations`, `maintain_calls` seen); the patch changes the run |
+| `an_arm_write_into_its_own_code_page_...`, `switching_the_arm_tier_around_...` | ARM `str` into the page its loops run from, with a timer handler each tick, `hot` 0 and 3, switches around the write |
+| `the_default_path_is_byte_identical_...` | `TierNode` on `Interp` equals the plain `CoreNode` |
+| `the_real_boot_is_identical_across_tiers_...` | the first ticks of the real boot, every combination; skips with a message unless `NS4_LLE_DIR` names the images of `load.rs` (`NS4_LLE_TICKS`, default 400) |
+
+Mutation check, run once by hand: flipping a register after arming made the three DSP comparison tests fail; dropping `inject_irq` from the tier tick made the two ARM tests fail.
+
+**Not shown.** No real firmware ran in the session that wrote this: the real-boot test skipped. No speed figure here is a measurement; the telemetry exists so the gates can take them. Open: fold `tier_chips` into `load.rs` once `lle4-audio` releases it; SY and SMP nodes on the uop engine.
 
 ## Precision
 
