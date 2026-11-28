@@ -8,8 +8,9 @@
 //! the loop state stay in registers across arms, and the hot control uops (`PRED`, `GUARD`,
 //! `LOOP_BACK`, `EXIT*`, the fused guards) need no `Step` round trip.
 //!
-//! Next-uop convention: `next` starts at `i + 1`; an arm that jumps (`PRED`, `LOOP_BACK`, a control
-//! uop through `exec_flow`) assigns it, an arm that leaves does `break exit_index`.
+//! Next-uop convention: `next` (the slice of uops still to run) starts as the tail after the current
+//! uop; an arm that jumps (`PRED`, `LOOP_BACK`, a control uop through `exec_flow`) assigns it, an
+//! arm that leaves does `break exit_index`.
 //!
 //! Exactness: `the_flat_loop_equals_the_family_entry_points` runs every defined kind through this
 //! loop and through `exec_dp`/`exec_mem`/`exec_flow` on random states; `exec/kinds.rs` runs every
@@ -22,8 +23,9 @@ use crate::machine::sb::exec_alu::{
     self, add_imm, add_reg, cmp_imm, cmp_reg, mov_imm, mov_reg, mvn_imm, orr_imm, sub_imm, sub_reg,
     table::flat_dp, tst_imm, tst_reg,
 };
+use crate::machine::sb::exec_flow::fast;
 use crate::machine::sb::exec_flow::{
-    self, fused, guard_hit, guard_reg_hit, loop_back, mutant, pred_next, Lap, Step,
+    self, fused, guard_hit, guard_reg_hit, loop_back, mutant, pred_skip, Lap, Step,
 };
 use crate::machine::sb::exec_mem::{self, block, half, single};
 use crate::machine::sb::uop::{k, Sb};
@@ -50,16 +52,15 @@ pub(super) fn run_loop<B: SbBus>(
     lap: &mut Lap,
 ) -> usize {
     let uops = &*sb.uops;
-    let mut i = 0usize;
+    // `rest` is the slice of uops still to run, `u` its first element: a step is a slice split,
+    // a skip or a jump is a slice of `uops`, and the index is only rebuilt on the cold paths
+    let mut rest = uops;
     loop {
-        let Some(u) = uops.get(i) else {
-            unreachable!(
-                "a trace ends with a terminal uop (uop {i} of {})",
-                uops.len()
-            );
+        let Some((u, tail)) = rest.split_first() else {
+            unreachable!("a trace ends with a terminal uop ({} uops)", uops.len());
         };
         prof::count(u.kind);
-        let mut next = i + 1;
+        let mut next = tail;
         // a macro for the arms that share one shape: a memory uop, a store that may end the trace
         macro_rules! load {
             ($call:expr) => {{
@@ -108,7 +109,7 @@ pub(super) fn run_loop<B: SbBus>(
             k::LDM => load!(block::<B, true>(&mut cpu.r, bus, u)),
             k::STM => store!(block::<B, false>(&mut cpu.r, bus, u)),
             k::LDR_ABS => load!(exec_mem::ldr_abs(&mut cpu.r, bus, u)),
-            k::PRED => next = pred_next(u, *f, i),
+            k::PRED => next = &tail[pred_skip(u, *f)..],
             k::GUARD => {
                 if guard_hit(u, *f) {
                     break u.exit_idx();
@@ -120,7 +121,7 @@ pub(super) fn run_loop<B: SbBus>(
                 }
             }
             k::LOOP_BACK => match loop_back(sb, u, lap) {
-                Step::Next(n) => next = n,
+                Step::Next(n) => next = &uops[n..],
                 Step::Exit(e) => break e,
             },
             k::EXIT | k::EXIT_REG | k::EXIT_REG_ARM => break u.exit_idx(),
@@ -131,15 +132,36 @@ pub(super) fn run_loop<B: SbBus>(
             }
             k::MOV_PAIR => fused::mov_pair(&mut cpu.r, u),
             k::LDR_PAIR => fused::ldr_pair(&mut cpu.r, bus, u),
+            // the profile-driven classes run here, without the call and the `Step` of `exec_flow`;
+            // anything else (and every `MRS`, `MSR_C`) goes through it
+            k::GENERIC if {
+                bus.set_pc(u.pc);
+                fast::pure(&mut cpu.r, f, u.imm)
+            } =>
+            {
+                // the arm stores nothing, but a trace that starts with `stale_code` non-empty (the
+                // I6 probes do) leaves at every `GENERIC`, so the check stays
+                if bus.stale() && !mutant(406) {
+                    break u.exit_idx();
+                }
+            }
+            k::GENERIC_END if {
+                bus.set_pc(u.pc);
+                fast::ender(cpu, bus, *f, u)
+            } =>
+            {
+                break u.exit_idx();
+            }
             k::GENERIC | k::GENERIC_END | k::MRS | k::MSR_C => {
+                let i = uops.len() - rest.len();
                 match exec_flow::exec_flow(cpu, bus, sb, i, f, lap) {
-                    Step::Next(n) => next = n,
+                    Step::Next(n) => next = &uops[n..],
                     Step::Exit(e) => break e,
                 }
             }
             kind => unreachable!("unknown uop kind {kind}"),
         });
-        i = next;
+        rest = next;
     }
 }
 
@@ -196,7 +218,7 @@ mod tests {
                 );
                 u.sh = rng.below(256) as u8;
                 u.imm = rng.biased();
-                if kind >= 64 && kind < 96 {
+                if (64..96).contains(&kind) {
                     u.sh &= 0xE0; // register-specified shift: only the type is used
                 }
                 let mut a = cpu.clone();
@@ -210,6 +232,28 @@ mod tests {
                 assert_eq!(c.r, want, "kind {kind} case {case}");
                 assert_eq!(pack_flags(&c), f, "kind {kind} case {case}: flags");
             }
+        }
+    }
+
+    /// A `GENERIC` the fast arm runs still leaves through its early exit when code went stale
+    /// (I6: the dead-flag pass relies on it, `fuse::kills`).
+    #[test]
+    fn a_generic_run_by_a_fast_arm_leaves_through_its_early_exit_when_code_is_stale() {
+        let mut u = Uop::generic(0xE0C7_6594, PC, 1); // smull r6, r7, r4, r5
+        u.n = 1;
+        let sb = trace(u);
+        for stale in [false, true] {
+            let mut rng = Rng::new(7);
+            let (mut cpu, mut bus) = random_machine(&mut rng);
+            if stale {
+                bus.mem.stale_code.push(5);
+            }
+            let out = run_sb(&mut cpu, &mut bus, &sb, &mut 4, false);
+            assert_eq!(
+                out.exit,
+                u16::from(stale),
+                "stale = {stale}: exit 1 is the early exit"
+            );
         }
     }
 

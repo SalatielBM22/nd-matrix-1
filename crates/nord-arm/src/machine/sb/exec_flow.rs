@@ -11,8 +11,8 @@
 //! | `GUARD_REG_EQ` | leave through exit `rs` when `r[rn] != imm` (an inlined return that does not go where the trace assumed) |
 //! | `LOOP_BACK` | re-enter at uop 0 while `left >= acc + n_guest` ([`Lap`]), else leave through exit `rs`; with `Lap::watch` it always leaves (idle v2) |
 //! | `EXIT`, `EXIT_REG`, `EXIT_REG_ARM` | leave through exit `rs`; the target is computed by `exec::exit_target` from the exit kind (`Indirect` switches to Thumb on bit 0) |
-//! | `GENERIC` | a non-ender through `exec_pure` with the nibble spilled and reloaded; leaves through its early exit (`cond`) when a store made code stale (I6) |
-//! | `GENERIC_END` | an ender through `exec_decoded` with the nibble spilled and reloaded; leaves through its own `Dynamic` exit (`rs`); a fault stays in `cpu.fault` |
+//! | `GENERIC` | the long multiplies through `fast::pure`, else a non-ender through `exec_pure` with the nibble spilled and reloaded; leaves through its early exit (`cond`) when a store made code stale (I6) |
+//! | `GENERIC_END` | `ldm {.., pc}`, `bl{cond}` and `clz` through `fast::ender`, else an ender through `exec_decoded` with the nibble spilled and reloaded; leaves through its own `Dynamic` exit (`rs`); a fault stays in `cpu.fault` |
 //! | `MRS`, `MSR_C` | `psr.rs` |
 //! | `CMP_GUARD_*`, `TST_GUARD_I`, `MOV_PAIR`, `LDR_PAIR` | `fused.rs`: each is its unfused expansion (`uop::fused::expand`) |
 //!
@@ -51,7 +51,7 @@ use crate::cpu::Cpu;
 
 #[cfg(test)]
 pub(super) mod cases;
-pub(super) mod fast;
+pub(in crate::machine::sb) mod fast;
 pub(in crate::machine::sb) mod fused;
 pub(super) mod psr;
 
@@ -127,15 +127,21 @@ pub(super) const fn mutant(_id: u32) -> bool {
     false
 }
 
-/// `PRED`: the next uop index after the predicate at `i` (the body is skipped when the condition
-/// fails, the instruction still retires: `done` is static).
+/// `PRED`: how many uops the predicate at `u` skips (the body when the condition fails; the
+/// instruction still retires: `done` is static).
+#[inline(always)]
+pub(super) fn pred_skip(u: &Uop, f: u8) -> usize {
+    if holds(u.cond, f) != mutant(401) {
+        0
+    } else {
+        u.imm as usize + usize::from(mutant(400))
+    }
+}
+
+/// `PRED`: the next uop index after the predicate at `i`.
 #[inline(always)]
 pub(super) fn pred_next(u: &Uop, f: u8, i: usize) -> usize {
-    if holds(u.cond, f) != mutant(401) {
-        i + 1
-    } else {
-        i + 1 + u.imm as usize + usize::from(mutant(400))
-    }
+    i + 1 + pred_skip(u, f)
 }
 
 /// `GUARD`: true when the trace leaves through the exit of `u`.

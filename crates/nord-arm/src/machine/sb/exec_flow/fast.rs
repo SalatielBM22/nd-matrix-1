@@ -52,6 +52,25 @@ pub(crate) const FAST_MUTANTS: &[(u32, &str)] = &[
     (684, "fast long mul: the condition is ignored"),
 ];
 
+/// VERIFIED: `UMULL UMLAL SMULL SMLAL` (`cond 0000 1UAS`, bits 7..4 = 1001; opcode field 4..=7) as
+/// `(mask, value)` = the class `Cpu::arm_mul` runs as a long multiply, checked by
+/// `fast_arms_equal_the_interpreter`, zero differences over 750 words on random and edge states.
+const LONG_MUL: (u32, u32) = (0x0F80_00F0, 0x0080_0090);
+/// VERIFIED: `clz{cond} rd, rm` (`0001 0110 1111 rd 1111 0001 rm`) = the `(11, 1)` case of
+/// `Cpu::arm_misc`, same check; the SBO fields must be exactly 1.
+const CLZ: (u32, u32) = (0x0FFF_0FF0, 0x016F_0F10);
+/// VERIFIED: `ldm{cond}{mode} rn{!}, {.., pc}` without the S bit (`100`, S = 0, L = 1, bit 15 = 1)
+/// = the pc-in-list case of `Cpu::arm_ldm`, same check.
+const LDM_PC: (u32, u32) = (0x0E50_8000, 0x0810_8000);
+/// VERIFIED: `bl{cond}` (`1011`) = `h_bl`, same check (`cond == 0xF` is `blx`, excluded).
+const BL: (u32, u32) = (0x0F00_0000, 0x0B00_0000);
+
+/// True when `word` is in the class `(mask, value)`.
+#[inline(always)]
+const fn is(word: u32, (mask, value): (u32, u32)) -> bool {
+    word & mask == value
+}
+
 /// Condition of `word` against the nibble; `cond == 0xF` is the unconditional space (a different
 /// instruction set), which no arm here takes.
 #[inline(always)]
@@ -68,11 +87,11 @@ fn no_pc(regs: [u32; 4]) -> bool {
 /// A non-ender `GENERIC` word as an arm: `UMULL UMLAL SMULL SMLAL` (with `S`).
 /// `true` when the word was executed here (the nibble `f` updated), `false` for the interpreter.
 #[inline]
-pub(super) fn pure(r: &mut [u32; 16], f: &mut u8, word: u32) -> bool {
+pub(in crate::machine::sb) fn pure(r: &mut [u32; 16], f: &mut u8, word: u32) -> bool {
     if word >> 28 == 15 {
         return false;
     }
-    if word & 0x0F80_00F0 == 0x0080_0090 {
+    if is(word, LONG_MUL) {
         let (hi, lo) = ((word >> 16 & 15) as usize, (word >> 12 & 15) as usize);
         let (rs, rm) = ((word >> 8 & 15) as usize, (word & 15) as usize);
         if !no_pc([hi as u32, lo as u32, rs as u32, rm as u32]) {
@@ -127,20 +146,20 @@ fn long_mul(
 /// leaves `cpu.r[15]` and `cpu.thumb` as the interpreter does; the caller leaves through the
 /// `Dynamic` exit. `true` when executed here, `false` for the interpreter.
 #[inline]
-pub(super) fn ender<B: SbBus>(cpu: &mut Cpu, bus: &mut B, f: u8, u: &Uop) -> bool {
+pub(in crate::machine::sb) fn ender<B: SbBus>(cpu: &mut Cpu, bus: &mut B, f: u8, u: &Uop) -> bool {
     let word = u.imm;
     if word >> 28 == 15 {
         return false;
     }
-    if word & 0x0E50_8000 == 0x0810_8000 && word >> 16 & 15 != 15 {
+    if is(word, LDM_PC) && word >> 16 & 15 != 15 {
         ldm_pc(cpu, bus, f, word, u.pc);
         return true;
     }
-    if word & 0x0F00_0000 == 0x0B00_0000 {
+    if is(word, BL) {
         bl(cpu, f, word, u.pc);
         return true;
     }
-    if word & 0x0FFF_0FF0 == 0x016F_0F10 {
+    if is(word, CLZ) {
         let (rd, rm) = ((word >> 12 & 15) as usize, (word & 15) as usize);
         if no_pc([rd as u32, rm as u32, 0, 0]) {
             cpu.jumped = false;
@@ -244,11 +263,6 @@ mod tests {
         w
     }
 
-    const LONG_MUL: (u32, u32) = (0x0F80_00F0, 0x0080_0090);
-    const CLZ: (u32, u32) = (0x0FFF_0FF0, 0x016F_0F10);
-    const LDM_PC: (u32, u32) = (0x0E50_8000, 0x0810_8000);
-    const BL: (u32, u32) = (0x0F00_0000, 0x0B00_0000);
-
     /// Every class on random and edge states: the interpreter is the oracle.
     pub(in crate::machine::sb) fn run_all() {
         let mut rng = Rng::new(0xFA57_0001);
@@ -274,6 +288,30 @@ mod tests {
     #[test]
     fn fast_arms_equal_the_interpreter() {
         run_all();
+    }
+
+    /// The classes in a program, the budget ending at every instruction: tier 0, tier 1, the
+    /// traces built per pc and the driver agree at each cut (L1).
+    #[test]
+    fn a_budget_that_ends_at_every_instruction_of_the_fast_classes_equals_the_interpreter() {
+        use crate::machine::sb::difftest::l1_case;
+        let words = [
+            0xE0B3_2594, // umlals r2, r3, r4, r5
+            0xE0C7_6594, // smull r6, r7, r4, r5
+            0xE16F_8F14, // clz r8, r4
+            0xE3B0_1000, // movs r1, #0 (Z set)
+            0x0B00_0000, // bleq +0
+            0x1B00_0000, // blne +0
+            0xE1A0_0000, // nop
+            0xE8BD_8030, // ldmfd sp!, {r4, r5, pc}
+            0xEAFF_FFFE, // b .
+        ];
+        for seed in 0..6u64 {
+            for budget in 1..=14u64 {
+                l1_case(&words, seed, budget, 0, None)
+                    .unwrap_or_else(|e| panic!("seed {seed} budget {budget}: {e}"));
+            }
+        }
     }
 
     #[test]

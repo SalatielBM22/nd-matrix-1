@@ -76,7 +76,8 @@ pub fn class_of(w: u32) -> String {
 }
 
 /// The report of one window: `kinds` is the dispatch table (zeros without the `sb-prof` feature),
-/// `words` the executed `GENERIC*` words, most executed first.
+/// `words` the executed `GENERIC*` words, most executed first (only their classes are printed:
+/// the words are firmware bytes, D20).
 pub fn render(
     sb: &SbState,
     kinds: &[u64; 256],
@@ -91,13 +92,12 @@ pub fn render(
         out.push_str(&t);
         out.push('\n');
     };
+    let interpreted: u64 = words.iter().map(|w| w.1).sum();
     line(format!(
-        "window insns {insns}: in traces {} ({:.2}%), tier-1 slices {}, generic {} ({:.2}% of trace insns)",
+        "window insns {insns}: in traces {} ({:.2}%), tier-1 slices {}, GENERIC words run by the interpreter {interpreted} (needs sb-prof)",
         s.guest_in_traces,
         pct(s.guest_in_traces, insns),
         s.guest_in_tier1,
-        s.guest_generic,
-        pct(s.guest_generic, s.guest_in_traces)
     ));
     line(format!(
         "traces: enters {} insns/enter {:.2} built {} failed {} dropped {} flushes {} live {} uops {}",
@@ -169,9 +169,6 @@ pub fn render(
     for (c, n) in classes.iter().take(16) {
         line(format!("generic class {c:<18} {n:>10}"));
     }
-    for (w, n) in words.iter().take(12) {
-        line(format!("generic word {w:08x} {n:>10} {}", class_of(*w)));
-    }
     out
 }
 
@@ -209,7 +206,10 @@ mod tests {
         assert!(at("MOV_PAIR") < at("MOV_IMM") && at("MOV_IMM") < at("LDR_IMM"));
         assert!(text.contains("pair MOV_IMM"), "{text}");
         assert!(text.contains("generic class ldm pc"), "{text}");
-        assert!(text.contains("generic word 0a000001"), "{text}");
+        assert!(
+            !text.contains("0a000001"),
+            "no guest word is printed (D20): {text}"
+        );
     }
 
     #[test]
