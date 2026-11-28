@@ -4,7 +4,7 @@
 use crate::arm::ArmHost;
 use crate::engine::{LleEngine, Precision};
 use crate::node::NodeHandle;
-use crate::telemetry::{LleTierTelemetry, Series, TierReport};
+use crate::telemetry::{LleTierTelemetry, TierReport};
 use crate::tier_chips::TieredChips;
 use crate::tiers::{EngineTiers, SharcTier};
 use nord_sharc::runner::audio_bus::Route;
@@ -66,7 +66,7 @@ impl<A: ArmHost> LleEngine<A> {
 
     /// Forgets the timing samples (the warm-up) and keeps every counter and the state.
     pub fn reset_timing(&mut self) {
-        self.arm_series = Series::default();
+        self.arm_series.reset();
         for h in &self.handles {
             h.reset_timing();
         }
