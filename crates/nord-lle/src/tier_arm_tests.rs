@@ -12,12 +12,12 @@ use nord_core::lle_io::{link, LleEvent, LleInput};
 
 // ---- ARM0 on a synthetic program, with a store into the program's own code page ------------
 
-const ARM_CODE: u32 = 0xC000_0000;
+pub(crate) const ARM_CODE: u32 = 0xC000_0000;
 
 /// Phase 1 calls the routine at `+0x40` 100 times, then a `str` patches its first instruction
 /// (`add r2,r2,#1` becomes `add r2,r2,#7`, in the page the loops run from), phase 2 calls it 100
 /// times more, then `b .`. r2 ends at 100 + 700 only if the patch took effect.
-fn self_modifying_program() -> Vec<u32> {
+pub(crate) fn self_modifying_program() -> Vec<u32> {
     let mut w = vec![0u32; 0x18];
     w[0x00] = 0xE59F_1030; // ldr r1,[pc,#0x30]  ; &routine
     w[0x01] = 0xE59F_3030; // ldr r3,[pc,#0x30]  ; patched instruction
@@ -231,4 +231,26 @@ fn the_real_boot_is_identical_across_tiers_when_the_images_are_present() {
             report.nodes.len()
         );
     }
+}
+
+#[test]
+fn the_arm_tier_counters_survive_a_tier_switch() {
+    let mut e = arm_engine(0);
+    let sb = EngineTiers {
+        arm: ArmTier::Superblock,
+        sharc: SharcTier::Interp,
+    };
+    e.set_tiers(sb).unwrap();
+    e.arm.sb.cfg.hot = 0;
+    e.run_ticks(2).unwrap();
+    let before = e.arm.tier_stats().unwrap();
+    assert!(before.built > 0 && before.enters > 0, "{before:?}");
+    e.set_tiers(EngineTiers::BASELINE).unwrap();
+    let after = e.arm.tier_stats().unwrap();
+    assert_eq!(after.tier, ArmTier::Baseline);
+    assert_eq!((after.built, after.enters), (before.built, before.enters));
+    e.set_tiers(sb).unwrap();
+    e.arm.sb.cfg.hot = 0;
+    e.run_ticks(2).unwrap();
+    assert!(e.arm.tier_stats().unwrap().enters >= before.enters);
 }
