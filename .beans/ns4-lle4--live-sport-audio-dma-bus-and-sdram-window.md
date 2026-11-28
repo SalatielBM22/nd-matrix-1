@@ -45,7 +45,7 @@ Gate 1b and the hybrid verdict need a per-core cost for every chip driven the wa
 ### Acceptance Criteria
 - [x] PNO Core2 loaded pass from a real ARM0 run (`tools/lle_core_scripts.py`, boot 18,507 + load 912 messages, key held adds none): 6,378 steps per pass against 4,266 idle, deterministic (`crates/nord-lle/tests/isr_chips.rs`)
 - [x] FX Core1/Core2: already on main (`fx1`, `fx2`, `FxDrive`); scripts generated, 3,370 / 3,220 steps per pass with or without them
-- [x] ORG Core1: script generated (13,510 messages); its `org1` preset is PR #717 (not duplicated), measured with #717 merged into a scratch tree: 6,377 steps per pass loaded, x9.7; `lle_sharc_bench --core ORGc1=...,org1,SCRIPT` works from this branch once #717 merges
+- [ ] ORG Core1: script generated (13,510 messages); its `org1` preset is PR #717 and is not duplicated here. Measured with #717 merged into a scratch tree: 6,377 steps per pass loaded, x9.7. Tick this when #717 has merged and `lle_sharc_bench --core ORGc1=...,org1,SCRIPT` runs from main
 - [x] SY1SY2 and SMP as interrupt-driven job types in `pass_sched` (`PassJob::isr`, `IsrDrive`, `IsrStats`); 9,460 and 2,636 steps per pass with the real ARM messages
 - [x] Deterministic synthetic tests (`pass_sched/isr_job_tests.rs`) and firmware-gated tests: two runs bit-identical, finite, non-silent where the chip has a voice (SY sine voice peak 0.4546, SMP synthetic piano page peak 0.1135), silent without one
 - [x] Specs and the research note updated (`docs/specs/lle-engine.md`, `docs/research/sharc-lle-realtime.md`)
