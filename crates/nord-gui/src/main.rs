@@ -198,9 +198,10 @@ impl Stage4App {
             firmware: FirmwarePanelState::new(nord_gui::firmware_panel::live::live_options(
                 cli.firmware,
             )),
-            os_update: nord_gui::os_update_panel::OsUpdatePanel::new(
+            os_update: nord_gui::os_update_panel::OsUpdatePanel::with_args(
                 nord_core::user_config::default_config_path(),
                 std::env::var("NS4_WAVE_TABLES").ok().as_deref(),
+                &std::env::args().collect::<Vec<_>>(),
             ),
             debug_dialog: nord_gui::debug_dialog::DebugDialogState::default(),
             text_scale,
