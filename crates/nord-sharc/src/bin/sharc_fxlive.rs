@@ -24,6 +24,7 @@
 //! --census                 count every access outside SRAM
 //! ```
 //! Evidence: `docs/research/fx-oracle-live.md`.
+use nord_sharc::audio_clock::FRAME_RATE_HZ;
 use nord_sharc::core::Core;
 use nord_sharc::runner::audio::wav_bytes;
 use nord_sharc::runner::fx_run::{
@@ -32,7 +33,6 @@ use nord_sharc::runner::fx_run::{
 use nord_sharc::runner::msg::{parse_msg, parse_script, Msg};
 use nord_sharc::runner::parse_number;
 use nord_sharc::runner::periph_run::PeriphOpts;
-use nord_sharc::runner::system::FRAME_RATE;
 use std::fmt::Write as _;
 use std::process::ExitCode;
 
@@ -72,7 +72,7 @@ fn parse_args(args: &[String]) -> Result<Options, String> {
         msgs: Vec::new(),
         slots: Vec::new(),
         source: Source::Sine(440.0, 0.25),
-        rate: FRAME_RATE as u32,
+        rate: FRAME_RATE_HZ as u32,
         lead: 0,
         tap: None,
         wav: None,
