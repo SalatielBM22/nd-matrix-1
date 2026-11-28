@@ -26,7 +26,13 @@ fn script(ticks: u64) -> Vec<(u64, Message)> {
     let mut out = Vec::new();
     for t in (0..ticks).step_by(7) {
         for k in 0..4u32 {
-            let v = ((next() >> 40) as f32 / (1u64 << 23) as f32 - 1.0).to_bits();
+            let r = next();
+            // one word in five is exactly zero, so the flags (AZ) take both values
+            let v = if r % 5 == 0 {
+                0
+            } else {
+                ((r >> 40) as f32 / (1u64 << 23) as f32 - 1.0).to_bits()
+            };
             // PNO core 1 (comm 1) and ORG core 2 (comm 2): DM word IN_BASE + k
             for (comm, base) in [(1u8, 0x2800_0000u32), (2, 0x2880_0000)] {
                 out.push((
@@ -35,7 +41,11 @@ fn script(ticks: u64) -> Vec<(u64, Message)> {
                         path: 2,
                         comm,
                         word1: base + 4 * (IN_BASE + k),
-                        word2: v ^ (u32::from(comm) * 0x1000),
+                        word2: if v == 0 {
+                            0
+                        } else {
+                            v ^ (u32::from(comm) * 0x1000)
+                        },
                         pc: 0,
                     },
                 ));
@@ -45,7 +55,7 @@ fn script(ticks: u64) -> Vec<(u64, Message)> {
     out
 }
 
-fn dsp_chips() -> TieredChips {
+pub(crate) fn dsp_chips() -> TieredChips {
     let mut chips = Vec::new();
     let mut handles = Vec::new();
     for (comm, core, name, node) in [
@@ -65,7 +75,7 @@ fn dsp_chips() -> TieredChips {
     TieredChips { chips, handles }
 }
 
-fn routes() -> Vec<Route> {
+pub(crate) fn routes() -> Vec<Route> {
     let r = |from, to, gain| Route { from, to, gain };
     vec![
         r(0, Dest::Node(2), 1.0),
@@ -74,7 +84,7 @@ fn routes() -> Vec<Route> {
     ]
 }
 
-fn dsp_engine(ticks: u64) -> LleEngine<FakeArm> {
+pub(crate) fn dsp_engine(ticks: u64) -> LleEngine<FakeArm> {
     let arm = FakeArm {
         script: script(ticks),
         ..Default::default()
@@ -139,7 +149,7 @@ pub(crate) fn switch<A: ArmHost>(t: EngineTiers) -> Action<'static, A> {
     Box::new(move |e| e.set_tiers(t).unwrap())
 }
 
-const TICKS: u64 = 260;
+pub(crate) const TICKS: u64 = 260;
 const EVERY: u64 = 65;
 
 fn baseline_dsp() -> Trace {
@@ -213,7 +223,7 @@ fn switching_tiers_mid_run_in_every_order_changes_nothing() {
 
 /// Replaces the `[0x0180, 0x1ecc]` instruction at `CODE + 5` of `node` (parcels written through
 /// the short-word window, the way a program load does) by two NOPs, or puts it back.
-fn patch(node: usize, code: [u16; 2]) -> Action<'static, FakeArm> {
+pub(crate) fn patch(node: usize, code: [u16; 2]) -> Action<'static, FakeArm> {
     Box::new(move |e| {
         let c = e.bus.nodes_mut()[node].core_mut().unwrap();
         for (k, p) in code.iter().enumerate() {
@@ -301,5 +311,25 @@ fn the_default_path_is_byte_identical_to_chips_without_the_tier_wrapper() {
     };
     let mut e = LleEngine::new(arm, chips, routes(), Precision::Exact).unwrap();
     assert_eq!(e.tiers(), EngineTiers::default());
-    assert_eq!(drive(&mut e, TICKS, EVERY, vec![]), baseline_dsp());
+    let t = drive(&mut e, TICKS, EVERY, vec![]);
+    assert_eq!(
+        t.digests, GOLDEN,
+        "the engine's digest of the FakeArm DSP world changed"
+    );
+    assert_eq!(t, baseline_dsp());
 }
+
+/// The digests of the FakeArm DSP world (`script`, `dsp_engine` over plain `CoreNode`s, `TICKS`
+/// ticks, a checkpoint every `EVERY`).
+///
+/// EMPIRICAL: recorded from the plain `CoreNode` path (no `TierNode`) at the commit that added
+/// the tiers' follow-up, identical in the debug and the release build. A regression pin for the
+/// default path (engine, clock, router, bus, core digest), not evidence of agreement with
+/// hardware. A change to the fixture, the script or the digest definition changes it on purpose:
+/// re-record it then and say why in the commit.
+const GOLDEN: [u64; 4] = [
+    0x7059_6269_57a0_3e64,
+    0xc816_cff6_40d2_d074,
+    0xe56b_478c_a1df_e157,
+    0x3781_4866_3e53_3bd7,
+];

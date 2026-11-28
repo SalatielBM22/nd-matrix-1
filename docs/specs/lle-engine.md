@@ -82,9 +82,11 @@ A native tier without its feature is refused (`EngineTiers::check`, `LleEngine::
 
 **SHARC nodes.** `TierNode::sync` runs at the start of a node's pass: `disable_uop`, then `arm_for` for `Uop` / `Native`; the counters of a disarmed period are banked, so the report sums them. SY and SMP (`SyNode`, `SyModel::pass`) have no uop pass loop: they stay on the interpreter and report `effective = Interp` whatever was asked.
 
-**Telemetry.** `LleTelemetry::fill_telemetry` fills `TelemetrySnapshot`, the fixed-size panel payload of `nord-core` (not this crate's), so the tier data is in `LleTierTelemetry::tier_report() -> TierReport`: ARM time per engine step, per node pass time (message delivery, input, pass, output), p50 / p99 / max in ns (nearest rank over the first 4 M samples, `truncated` says when there were more), the ARM tier counters (traces built and entered, guest instructions in traces / tier 1 / generic, flushes, idle skips) and per node the uop split `steps_uop`, `steps_interp_uop`, `steps_core_step`, `steps_native`, `translations`, `smc`, `maintain_calls`. `reset_timing()` drops the samples after a warm-up. Wall times are never part of the digest. `lle_engine_run --telemetry FILE` writes it as JSON (schema 1, `tools.rs` of the binary).
+**Telemetry.** `LleTelemetry::fill_telemetry` fills `TelemetrySnapshot`, the fixed-size panel payload of `nord-core` (not this crate's), so the tier data is in `LleTierTelemetry::tier_report() -> TierReport`: ARM time per engine step, per node pass time (message delivery, input, pass, output), p50 / p99 / max in ns, the ARM tier counters (traces built and entered, guest instructions in traces / tier 1 / generic, flushes, idle skips; summed over all tier periods, `set_tier` banks the ending one) and per node the uop split `steps_uop`, `steps_interp_uop`, `steps_core_step`, `steps_native`, `translations`, `smc`, `maintain_calls` plus `native_active` (native blocks really ran: false on a `Native` node means it ran tier 1). Times go into a fixed log histogram (`Series`: 16 buckets per power of two, relaxed atomics): no lock and no allocation on the pass path, p50 and p99 are bucket upper bounds at most 6.25 % above the sample, max and total are exact. `reset_timing()` drops the samples after a warm-up. Wall times are never part of the digest. `lle_engine_run --telemetry FILE` writes it as JSON (schema 2, `lle_engine_run/tiers.rs`; schema 1 had `truncated` and no `native_active` and had no reader). `--no-arm` has no ARM0 to tier: the ARM option is not applied and the run prints that; `--check-baseline` states what it compared (ARM tier on or none, DSP nodes on the uop engine) and says so when nothing ran on a fast tier.
 
-**Evidence** (`tier_tests.rs`, `tier_arm_tests.rs`, synthetic images only):
+**Boot is not tiered.** `Arm0::boot` runs the init array and the boot to the main loop on the baseline; only the ticks after it use the ARM tier. `--check-baseline` and every test below therefore compare the run after the boot, not the boot.
+
+**Evidence** (`tier_tests.rs`, `tier_arm_tests.rs`, `tier_cross_tests.rs`, synthetic images only):
 
 | Test | Shows |
 |---|---|
@@ -93,12 +95,16 @@ A native tier without its feature is refused (`EngineTiers::check`, `LleEngine::
 | `switching_tiers_mid_run_in_every_order_...` | forward and reverse tier walks, a return to the baseline, a jump |
 | `code_written_into_a_dsp_code_page_...` | a changed, an identical and a restored code write between ticks (`translations`, `maintain_calls` seen); the patch changes the run |
 | `an_arm_write_into_its_own_code_page_...`, `switching_the_arm_tier_around_...` | ARM `str` into the page its loops run from, with a timer handler each tick, `hot` 0 and 3, switches around the write |
-| `the_default_path_is_byte_identical_...` | `TierNode` on `Interp` equals the plain `CoreNode` |
+| `the_program_exercises_flags_and_mr` | the fixture is not blind: MR is written, AZ takes both values, `IF EQ JUMP` goes both ways |
+| `every_tier_combination_stays_in_lockstep_...`, `a_switching_walk_and_dsp_code_writes_...` | a baseline and a tiered engine side by side, every DSP core compared with `Core::state_mismatch` after every tick: flags, MR, STKY, USTAT, float extensions and the interrupt latches, which `digest()` does not hash |
+| `the_digest_does_not_hash_flags_but_...` | a flipped AZ and a changed MR leave the digest equal and are found by `state_mismatch` |
+| `the_default_path_is_byte_identical_...` | plain `CoreNode`s (no wrapper) reproduce `GOLDEN`, four pinned checkpoint digests of the FakeArm DSP world (EMPIRICAL, a regression pin), and equal the `TierNode` path |
+| `real_arm_messages_into_tiered_dsp_nodes_...`, `switching_both_sides_...` | a real `Arm0` whose timer handler sends one DSP message per tick through the ORG port, into tiered nodes: both matrices crossed, switches on both sides, ARM traces entered |
 | `the_real_boot_is_identical_across_tiers_...` | the first ticks of the real boot, every combination; skips with a message unless `NS4_LLE_DIR` names the images of `load.rs` (`NS4_LLE_TICKS`, default 400) |
 
-Mutation check, run once by hand: flipping a register after arming made the three DSP comparison tests fail; dropping `inject_irq` from the tier tick made the two ARM tests fail.
+Mutation checks, run by hand: flipping a register after arming made the three DSP comparison tests fail; adding 1 to MRB after arming (state the digest does not hash) passed every digest test and failed the two lockstep tests; dropping `inject_irq` from the tier tick made the two ARM tests fail.
 
-**Not shown.** No real firmware ran in the session that wrote this: the real-boot test skipped. No speed figure here is a measurement; the telemetry exists so the gates can take them. Open: fold `tier_chips` into `load.rs` once `lle4-audio` releases it; SY and SMP nodes on the uop engine.
+**Not shown.** No real firmware ran in the session that wrote this: the real-boot test skipped. No speed figure here is a measurement; the telemetry exists so the gates can take them. Open (TECH_DEBT TD-26): fold `tier_chips` into `load.rs`, give the SY and SMP body a `Send` bound; SY and SMP nodes on the uop engine.
 
 ## Precision
 
