@@ -131,9 +131,7 @@ fn the_shadow_check_sees_a_perturbed_handler_and_heals_the_core() {
             if plant(&mut got, m, s.nth).is_none() {
                 continue;
             }
-            let verdict = shadow_run(&mut got, |c| {
-                c.run_uop(steps_of(&s));
-            });
+            let verdict = shadow_run(&mut got, |c| c.run_uop(steps_of(&s)));
             want.run(steps_of(&s));
             assert_ne!(verdict, Shadow::Skipped, "a skipped check proves nothing");
             if matches!(verdict, Shadow::Mismatch(_)) {

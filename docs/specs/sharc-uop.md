@@ -68,6 +68,18 @@ For the families (W2-MOVE generic memory outside the SRAM windows and peripheral
 
 Events raised inside a block follow design section 7.3: a system-register write is a block terminator; a peripheral access re-checks `irq.due` after the access; the I7/I15 wrap latch is processed by `UF_CB` uops; `IDLE` runs through the interpreter body.
 
+## 4a. Step accounting
+
+Decision (the `StepCount` question of the fuzz review): the engine's step count matches `Core::step` at every block exit, and its own counters count each step once.
+
+| Quantity | Rule | Pinned by |
+|---|---|---|
+| `core.steps` after any exit (block end, `Slow`, `Guard`, `Jump`, `Smc`, a cut by the step limit) | equals the interpreter's after the same number of steps; every exit materializes `steps` from `ctx.done` | `exact_diff` field `steps` after every slice of every fuzz case; `fuzz/splits.rs` and `verify/sweep.rs` cut every block at every uop boundary; `verify/lockstep.rs::lockstep_pass` compares every chunk of a firmware pass; the wrong handler that adds to `ctx.done` is seen as `steps` (`mutants.rs`) |
+| `UopStats.steps_uop + UopStats.steps_core_step` | equals the steps the core ran. A faulting step is not a step of the core (the interpreter leaves `steps` where it was) but the `Core::step` path counts the call before it knows, so a run that ended in `f` faults counts between 0 and `f` more; a fault inside an `Interp` uop is not counted | `fuzz/driver.rs::step_accounting`, asserted for every case of every sweep; its unit test feeds it an off-by-one, a lost step and one fault too many |
+| `Mutant::StepCount` (adds to `core.steps` after the handler) | dead in the engine: every exit rewrites `steps` from the context. It is seen at the handler level (`perturb` names the field `steps`) and as the `ctx.done` miscount above | `fuzz/mutants.rs::a_handler_that_miscounts_the_context_steps_is_seen_as_the_step_count` |
+
+The shadow check (`verify/shadow.rs`) replays `core.steps - steps0` steps and, when the engine run ended in a fault, the faulting step too: that step ran its prologue (it refreshed the cached deadline `irq.due`, which `exact_diff` compares) before the fault. Before this was fixed a correct engine showed an `irq_due` mismatch after any run that ended in a fault following an exception-raising instruction (fuzz finding 1; the engine was right).
+
 ## 5. Invalidation
 
 1. `uop_note_write` ORs the bitmap words a write touches into `uop_run.dirty` and, when the write hits a code page, sets `RF_SMC` and counts `smc`; `uop_note_all` marks everything. Both hooks use `Core::uop_run` only, never `UopHot`.
@@ -120,7 +132,22 @@ The other gates of design section 12 need wall-clock or firmware runs and are ev
 | `shadow` | `shadow_run_with`: engine result and interpreter result compared, interpreter result wins |
 | `tv` | translation validation on random states through the shadow check |
 | `sweep` | exit sweep: every uop boundary of a block is a valid exit |
-| `lockstep` | firmware lockstep, skips cleanly without `NORD_UOP_FW` |
+| `lockstep` | `lockstep_cores` (any two cores), `lockstep_pass` (one pass: the interpreter decides where it ends, the engine runs the same steps through `run_uop`, full strict state compared every chunk), `firmware_lockstep` (below) |
+| `lockstep_fw` | `firmware_lockstep(chunk)`: boots the user's ORG Core2 and PNO Core2 images from the directory in `NORD_UOP_FW` (`ORG/core2_sram.bin`, `PNO/core2_sram.bin`, the `nord-lle` layout, made by `tools/ns4_dsp_ldr.py IMG --sram`), 4 passes each (ORG with the eight-voice load of `uop_report::measure::real_org`), `Skipped(why)` naming the missing variable or file, `Failure::{Diff, Setup}` otherwise |
+| `fuzz/` (test-only) | the long differential fuzz, see the table in `fuzz/mod.rs`; knobs `NS4_FUZZ_CASES`, `NS4_FUZZ_SEED` |
+
+Fuzz checks that every claim of "green" rests on (each has a wrong handler, a doctored input or a deliberately broken variant that it must reject):
+
+| Check | What it requires | Fails on |
+|---|---|---|
+| exercised | every case ran a fast uop (`Ran::exercised`); at most `max(2, 1 in 50)` non-heavy cases vacuous per sweep, at least 80 percent of the heavy ones (`driver::vacuity`) | a generator that lets 1 in 10 (or 1 in 20 from 100 cases) end vacuous |
+| per-kind census | every registered uop kind ran at least once over the battery of `fuzz/coverage.rs` (`kinds::unexercised`); `NOP` and `FIN` are excused: no production lowering emits them | a sweep of one family leaves the kinds of the others unexercised (negative control) |
+| exit sweeps | every split of every shape (straight, branching, loops, interrupts armed), `split_sweep`; plans cut into slices of 1 to 6 steps (`inject::random_plan`) | the planted wrong handlers of `Mutant` through both |
+| events | latched interrupts, `IRPTL` and `IMASK` writes, restarted timers and scheduled interrupts at random step boundaries; a timer that expires inside one long slice | an event applied to one core only |
+| after an interrupt | at least 25 percent of the cases that served their first interrupt entered a block afterwards (`events::resumed_enough`) | an engine that refuses every block after the first interrupt (the old `Window` row) |
+| firmware | the lockstep of `lockstep_fw` on the real passes | a planted wrong handler in the real engine core |
+
+Fuzz findings, both resolved. 1: `irq_due` differed after a run that ended in a fault (a defect of `shadow_run`, section 4a). 2: blocks refused for good after the first interrupt (the `Window` row, section 4). `NS4_FUZZ_STRICT` is gone: both tests assert the resolved behaviour.
 
 ## 9. Work packages and ownership
 
@@ -149,3 +176,5 @@ Each stub file starts with `OWNER: <package>`; after W0 a file belongs to one pa
 - `AF` (all-float flag) in `h_fixed/eff.rs`: the position and "float sets it" are `VERIFIED` (`simd_measured.rs`); "a fixed ALU op clears it" is `ASSUMED` (an ASTAT measurement after a fixed op that follows a float op would confirm it).
 - Tier 2 sources under `core/uop/native/` are stubs (`enter` returns `Slow`, emitters emit nothing). `UopNative` degrades to Tier 1.
 - Real-time on ORG Core2 stays unlikely (design 9.2: x1.14 raw); the hybrid verdict in `sharc-lle-realtime.md` stands until K3 passes.
+- Registered kinds that production never emits: `NOP` (0x000, only the test lowerings `harness::flow_only` and `support::fast_lower` build one; `lower_insn` makes an unclaimed instruction an `INTERP` uop, a `NOP` instruction included) and `FIN` (0x002, the translator sets `UF_FIN` on the uop instead). Their handlers run only in their own unit tests. `fuzz/coverage.rs` excuses them by name and fails when an excused kind runs, so the list cannot go stale. Decision left to the owner: delete the two kinds or give them a use.
+- Observation (not verified further): vacuous fuzz cases cluster on the `Loop` guard row. A case whose first block bailed and that then entered a `DO` loop through `Core::step` was refused every later block (100+ `guard_fail[Loop]` in one 171-step run) and ran entirely in the interpreter. Exact, so not a divergence; it costs speed only on that shape. `fuzz/driver.rs` tolerates it (`SMALL_SWEEP`).

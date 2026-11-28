@@ -83,7 +83,7 @@ fn without_the_tier_the_tick_is_stage_one() {
 }
 
 /// The six idle programs of `machine/idle.rs`, through the watch.
-pub(super) fn idle_programs() {
+pub(in crate::machine::sb) fn idle_programs() {
     // a pure loop is skipped by a window, a counting loop is not
     let pure = machine(&[0xE351_0000, 0x01A0_2002, 0xEAFF_FFFC]);
     let p = tick_pair(&pure, &mut tier(), 100_001, "pure loop");
@@ -232,11 +232,14 @@ fn a_patch_made_by_the_interrupt_handler_reaches_the_traces_of_the_next_tick() {
 /// The suites a mutant of the watch must fail.
 type Suite = (&'static str, fn());
 
+/// The generated-program suite at its fixed size (a mutant must fail it).
+pub(in crate::machine::sb) fn generated_suite() {
+    generated(60);
+}
+
 const SUITES: [Suite; 2] = [
     ("idle programs", idle_programs),
-    ("generated programs", || {
-        generated(60);
-    }),
+    ("generated programs", generated_suite),
 ];
 
 #[test]

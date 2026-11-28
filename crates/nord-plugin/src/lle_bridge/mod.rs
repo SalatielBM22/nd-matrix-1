@@ -25,6 +25,7 @@ use nord_core::lle_io::ring::channel;
 use nord_core::lle_io::telemetry::{self, TelemetryReader, TelemetrySnapshot, TelemetryWriter};
 use nord_core::lle_io::{panel_edit, LleEvent, LleInput, LleTelemetry, PanelKind, Producer};
 pub use stamped::{drain_stamped, Stamped, StampedConsumer};
+use std::sync::Arc;
 
 /// Text shown in place of the engine state when LLE was requested but cannot run.
 pub const LLE_UNAVAILABLE: &str = "LLE engine not available in this build";
@@ -69,6 +70,8 @@ pub struct LleBridge {
     /// Engine ends waiting for [`Self::take_engine_ends`] or [`Self::attach_backend`].
     ends: Option<StampedEnds>,
     pump: Option<Pump>,
+    /// Keeps the params alive for as long as `watched` points into them.
+    bound: Option<Arc<Stage4Params>>,
     watched: Vec<ParamPtr>,
     shadow: Vec<f32>,
 }
@@ -88,6 +91,7 @@ impl LleBridge {
             reader: None,
             ends: None,
             pump: None,
+            bound: None,
             watched: Vec::new(),
             shadow: Vec::new(),
         }
@@ -185,12 +189,15 @@ impl LleBridge {
     /// Starts watching every host parameter: later changes are forwarded as panel events. The
     /// current values are the baseline, so nothing is sent for them. Allocates; call it from
     /// `initialize`. No-op unless active.
-    pub fn bind_params(&mut self, params: &Stage4Params) {
+    pub fn bind_params(&mut self, params: &Arc<Stage4Params>) {
         if !self.is_active() {
             return;
         }
+        // The bridge owns a clone, so the pointers below cannot outlive the parameters they read.
+        self.bound = Some(Arc::clone(params));
         self.watched = params.param_map().into_iter().map(|(_, p, _)| p).collect();
-        // SAFETY: the pointers belong to `params`, which the plugin keeps alive; read-only.
+        // SAFETY: the pointers belong to `params`; `self.bound` keeps it alive while they exist
+        // (`bind_params` replaces both together). Read-only.
         self.shadow = self
             .watched
             .iter()
@@ -221,6 +228,11 @@ impl LleBridge {
 
     /// Forwards every parameter that moved since the last call as a panel event at offset 0.
     /// Real-time safe.
+    ///
+    /// ASSUMED: the panel `id` is the parameter's index in `param_map()` and the value is
+    /// `unit_to_u16` of the normalised value. Placeholder until `ns4-lle5` provides the firmware
+    /// control ids and scales; what would confirm it: the ARM0 panel event table. The index is
+    /// not a stable contract (parameters may be added).
     pub fn scan_params(&mut self) {
         let Some(tx) = self.tx.as_mut() else { return };
         for (i, (ptr, old)) in self.watched.iter().zip(self.shadow.iter_mut()).enumerate() {

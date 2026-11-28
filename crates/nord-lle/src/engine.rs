@@ -11,8 +11,11 @@
 use crate::arm::ArmHost;
 use crate::clock::Clock;
 use crate::input::{apply, Applied};
+use crate::node::NodeHandle;
 use crate::route::{Action, Router};
 use crate::smp_refill::{bind_flash, SmpRefill};
+use crate::telemetry::Series;
+use crate::tiers::EngineTiers;
 use nord_arm::machine::system::Message;
 use nord_core::lle_io::{LleEvent, LleInput, LleTelemetry, TelemetrySnapshot};
 use nord_sharc::core::Core;
@@ -86,6 +89,12 @@ pub struct LleEngine<A: ArmHost> {
     requested: Precision,
     /// Every message posted to a node, when [`LleEngine::record_messages`] was called.
     pub msg_log: Option<Vec<LoggedMsg>>,
+    /// The tiers last set (`engine_tiers.rs`; the baseline until [`LleEngine::set_tiers`]).
+    pub(crate) tiers: EngineTiers,
+    /// One handle per chip when the chips are tier-capable (`tier_chips`), else empty.
+    pub(crate) handles: Vec<NodeHandle>,
+    /// Wall time of every ARM tick (`ArmHost::tick` and the message drain).
+    pub(crate) arm_series: Series,
 }
 
 impl<A: ArmHost> LleEngine<A> {
@@ -119,6 +128,9 @@ impl<A: ArmHost> LleEngine<A> {
             fault: None,
             requested: precision,
             msg_log: None,
+            tiers: EngineTiers::default(),
+            handles: Vec::new(),
+            arm_series: Series::default(),
         })
     }
 
@@ -191,7 +203,9 @@ impl<A: ArmHost> LleEngine<A> {
         self.arm.tick()?;
         self.buf.clear();
         self.arm.take_messages(&mut self.buf);
-        self.stats.arm_ns += t.elapsed().as_nanos() as u64;
+        let arm_ns = t.elapsed().as_nanos() as u64;
+        self.stats.arm_ns += arm_ns;
+        self.arm_series.record(arm_ns);
 
         let t = Instant::now();
         let msgs = std::mem::take(&mut self.buf);

@@ -24,10 +24,12 @@
 //! the interpreter compares; a loop whose head is never a dispatch point is not skipped, and
 //! stage 1's slice doubling bounds what a miss costs.
 //!
-//! [`Counted`](super::loopshape::Counted) loops are never windows: their counter changes every
-//! lap, so no state recurs within `MAX_PERIOD`; when the trace at the current pc has that shape
-//! the window is not opened (`WatchCounters::counted`). Poll loops are windows like any other
-//! (`WatchCounters::poll`).
+//! [`Counted`](super::loopshape::Counted) loops do not open a window: their counter changes every
+//! lap, so a state recurs inside `MAX_PERIOD` only when the step is large (the counter wraps
+//! after a few laps, e.g. `add r0,r0,#0x40000000 ; cmp ; bne` has period 4). That case is a
+//! missed skip, which costs speed only: no window opens and the result stays exact. When the
+//! trace at the current pc has that shape the window is not opened (`WatchCounters::counted`).
+//! Poll loops are windows like any other (`WatchCounters::poll`).
 //!
 //! Without the tier (`cfg.enabled == false`) the tick is stage 1 (`idle.rs`).
 //!
@@ -53,7 +55,7 @@ use crate::machine::{Machine, Stop, LOW_MEMORY, SENTINEL};
 use crate::mem::HOOK_X;
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;
 
 /// `(id, name)` of the mutation sites of this file (block `640..=649`, see `loopshape.rs`).
 #[cfg(test)]

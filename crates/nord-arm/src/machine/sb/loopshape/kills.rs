@@ -4,13 +4,16 @@
 //! what stands between a wrong closed form and the firmware).
 
 use super::{diff, tests, MUTANTS};
+use crate::machine::sb::loopwatch::{tests as watch, MUTANTS as WATCH_MUTANTS};
 use crate::machine::sb::mutants::{self, with};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 /// The suites in order of cost.
-const SUITES: [(&str, fn()); 4] = [
+const SUITES: [(&str, fn()); 6] = [
     ("shapes", tests::shapes),
     ("closed form", tests::closed_form),
+    ("idle programs", watch::idle_programs),
+    ("generated programs", watch::generated_suite),
     ("executor sweep", diff::executor_sweep),
     ("cached driver sweep", diff::driver_sweep),
 ];
@@ -24,7 +27,7 @@ fn killer(id: u32) -> Option<&'static str> {
 }
 
 #[test]
-fn every_mutant_of_the_loop_skip_is_killed_by_a_named_suite() {
+fn every_mutant_of_the_loop_package_is_killed_by_a_named_suite() {
     let expected = [
         (640, "closed form"),
         (641, "closed form"),
@@ -35,7 +38,16 @@ fn every_mutant_of_the_loop_skip_is_killed_by_a_named_suite() {
         (646, "closed form"),
     ];
     assert_eq!(MUTANTS.len(), expected.len());
-    for (id, name) in MUTANTS {
+    for (id, name) in MUTANTS.iter().chain(WATCH_MUTANTS) {
+        if *id >= 647 {
+            // the watch is killed by the tick comparison (`loopwatch/tests.rs`)
+            let by = killer(*id);
+            assert!(
+                matches!(by, Some("idle programs" | "generated programs")),
+                "mutant {id}: {name}: {by:?}"
+            );
+            continue;
+        }
         let want = expected.iter().find(|e| e.0 == *id).map(|e| e.1);
         assert_eq!(killer(*id), want, "mutant {id}: {name}");
     }
