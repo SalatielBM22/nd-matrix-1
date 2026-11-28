@@ -89,4 +89,18 @@ HLE (this spec's engine) is the default. The opt-in low-level engine (LLE) does 
 | Backend seam | `EngineChoice::precision`, set by `precision::apply_startup`; HLE ignores it |
 | Settings | Precision radio below the Engine radio; greyed with an explanation unless LLE is selected; the plugin shows it on the same page |
 
+### Engine selector panel (D246, `ns4-lle7`)
+
+The Engine block of Settings & Diagnostics > OS & Wave Tables (`nord-gui/src/engine_panel/`, shared with the plugin) reads its inputs through `nord_core::engine_status::status_with(args, env, saved, os_update, probe)`. Precedence is the `--engine` flag (parsed by `engine_select::from_args`), `NS4_ENGINE`, the saved `engine` key, then HLE; a missing or unknown value at any level reads as HLE and a note names the value and its source. The probe runs once per reading.
+
+| Line | Meaning |
+|---|---|
+| Saved choice (radio) | Written to the `engine` key; other keys are kept |
+| Running this session | Captured once when the panel is built (flag, env, saved value, start-up update file, one probe); never follows later clicks or file changes |
+| After restart | The saved choice with the current update file and the same probe result |
+| Override | Names `--engine` or `NS4_ENGINE` when one overrides the saved choice |
+| Build / update file | Whether the LLE engine exists in this build (the probe reason when not) and whether an existing update file is set |
+
+The panel says the built-in engine (HLE) is the default and is built to play in real time (ASSUMED), and that LLE is exact but may not run in real time on every machine (EMPIRICAL, D249). If LLE is chosen but cannot run, HLE keeps running and the notice says why; the app never switches silently. There is no hot switch (the engine is built once at start), so a change applies at the next start. `OsUpdatePanel::with_args` passes the command line (standalone only); `OsUpdatePanel::new`, used by the plugin, passes none. Checked: unit tests on Linux (precedence, bad flag values, running unchanged after a later probe, fallback reasons, config keys kept, dialog text). Not checked: visual layout on Windows and macOS.
+
 `ns4 firmware set|clear` keeps the saved engine key. An unknown engine value is reported and HLE runs. Status: seam implemented and unit-tested; LLE itself and real-time stability in DAW hosts are not.
