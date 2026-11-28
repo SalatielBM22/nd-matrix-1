@@ -88,10 +88,8 @@ fn run(d: &Path, keys: bool) -> Run {
                 },
             ),
         ] {
-            if at == tick {
-                if keys {
-                    assert!(host.events.push(ev));
-                }
+            if keys && at == tick {
+                assert!(host.events.push(ev));
             }
         }
         e.drain(&mut eng.events);
