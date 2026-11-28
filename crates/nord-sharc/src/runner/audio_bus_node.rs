@@ -175,6 +175,7 @@ mod tests {
             msg_base: 0,
             ping_pong: None,
             fx: None,
+            isr: None,
             engine: Engine::Interp,
         }
     }

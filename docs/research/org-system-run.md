@@ -89,7 +89,7 @@ Whole interval (sequential, one thread): ARM idle 0.815 ms + SHARC 0.493 ms = 1.
 
 ### Pass period
 
-One pass is 2 audio frames at `F = 43,402.34375 Hz` (44,444,000 / 1024) = **46.08 us**. `F` is VERIFIED by five independent readouts ([dsp-frame-rate](dsp-frame-rate.md): ARM literal `0x47298A58`, FX delay words, SY fade constants, Pipe bank ladder, B3 generator), so other paths agree on `F`. **2 frames per ORG Core2 pass is still ASSUMED**: it is read from the B3 generator and the Vox note step, not from an ORG Core2 audio output (none exists, section 3). The poll loop is woken once per pass by the Core1 P4I clock; if the real pass were 1 frame the factors above double.
+One pass is 2 audio frames at `F = 43,402.34375 Hz` (44,444,000 / 1024) = **46.08 us**. `F` is VERIFIED by five independent readouts ([dsp-frame-rate](dsp-frame-rate.md): ARM literal `0x47298A58`, FX delay words, SY fade constants, Pipe bank ladder, B3 generator), so other paths agree on `F`. **2 frames per ORG Core2 pass is still ASSUMED**: it is read from the B3 generator and the Vox note step, not from an ORG Core2 audio output (none exists, section 3). The poll loop is woken once per pass by the Core1 P4I clock; if the real pass were 1 frame the factors above double. Update 2026-11-28 ([audio-clock](audio-clock.md), D266): the exact period is 46.0805 us (46.08 us is its rounding, 10 ppm), 2 frames per pass is VERIFIED for PNO core 1 and stays ASSUMED for ORG Core2, and the numbers come from `nord_sharc::audio_clock`.
 
 ## 5. What is stubbed or unmodelled
 

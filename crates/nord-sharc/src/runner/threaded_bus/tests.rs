@@ -11,8 +11,13 @@ pub(super) fn within<T: Send + 'static>(secs: u64, f: impl FnOnce() -> T + Send 
     std::thread::spawn(move || {
         let _ = tx.send(f());
     });
-    rx.recv_timeout(Duration::from_secs(secs))
-        .expect("the run hung")
+    match rx.recv_timeout(Duration::from_secs(secs)) {
+        Ok(v) => v,
+        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => panic!("the run hung ({secs} s)"),
+        Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
+            panic!("the closure panicked before it returned (see the panic message above)")
+        }
+    }
 }
 
 pub(super) fn threaded(seed: u64, max_us: u64, faults: &Faults, cfg: Config) -> ThreadedBus {
