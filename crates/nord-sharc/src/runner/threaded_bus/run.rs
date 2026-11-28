@@ -1,9 +1,10 @@
 //! The coordinator of [`ThreadedBus::run`]: spawns the workers, drives the epoch gate, sums the host
 //! routes in tick order, handles the stop request and collects failures and telemetry.
+use super::exchange::{drain_tick, panic_text};
 use super::plan::{NodeSlot, Plan};
 use super::sync::{Failure, Shared, Wait};
 use super::telemetry::{RunTelemetry, ThreadStats, WaitStats};
-use super::worker::{panic_text, run_worker};
+use super::worker::run_worker;
 use super::ThreadedBus;
 use crate::runner::audio_bus::{Frame, Stereo};
 use std::sync::atomic::Ordering;
@@ -167,8 +168,19 @@ impl ThreadedBus {
             }
             tc += 1;
         }
-        self.tick = tc;
         let failure = failures.into_iter().min_by_key(Failure::key);
+        if failure.is_none() && host_err.is_none() && tc > start {
+            // the single-thread bus routes the frames of a tick into the FIFOs at the end of that
+            // tick: do the same for the last tick of this run, so `queued` and `push_input`
+            // between runs see what they see on `AudioBus`
+            for slot in self.slots.iter_mut() {
+                if let Err(e) = drain_tick(&self.plan, slot, tc - 1) {
+                    host_err = Some(e);
+                    break;
+                }
+            }
+        }
+        self.tick = tc;
         if let Some(f) = failure {
             self.poisoned = Some(f.msg.clone());
             return Err(f.msg);

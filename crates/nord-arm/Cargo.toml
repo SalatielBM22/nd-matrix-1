@@ -9,6 +9,8 @@ description = "Native Rust ARM926EJ-S (ARMv5TE, ARM + Thumb) interpreter and Nor
 
 [features]
 default = []
+# Dispatch counters by uop kind in the tier-2 executor (`sb/exec/prof.rs`); profile builds only.
+sb-prof = []
 # Tier 3 of the ARM0 execution tiers (docs/research/arm0-jit-design.md): native code from the
 # superblock IR. Off by default; adds the crate's only dependencies and its only unsafe code.
 sb-native = [

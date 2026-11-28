@@ -48,6 +48,13 @@ pub fn exec_mul_with(r: &mut Regs, f: &mut u8, u: &Uop, acc: bool, s: bool) {
     }
 }
 
+/// The multiply of id `MUL + id` (`id` 0 to 3, see `k::mul`), as the executor loop dispatches it.
+#[inline(always)]
+pub(in crate::machine::sb) fn exec_mul_flat(r: &mut Regs, f: &mut u8, u: &Uop, id: u8) {
+    let acc = id & 2 != 0 && !mutant(317);
+    exec_mul_with(r, f, u, acc, id & 1 != 0);
+}
+
 #[cfg(test)]
 pub(super) use tests::suite;
 
