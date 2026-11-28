@@ -210,9 +210,8 @@ impl Gen<'_, '_> {
         self.env.fb.seal_block(b);
     }
 
-    /// Calls the Tier 1 handler of uop `i` with `ctx.done` set, and jumps to `post` with its
-    /// answer.
-    fn call_into(&mut self, i: usize, post: Block) {
+    /// Calls the Tier 1 handler of uop `i` with `ctx.done` set; returns its answer.
+    fn call(&mut self, i: usize) -> Value {
         let u = &self.d.uops[i];
         let addr = self.d.handlers.get(usize::from(u.h)).map_or(
             crate::core::uop::types::bail_handler as *const () as usize,
@@ -226,8 +225,23 @@ impl Gen<'_, '_> {
         let up = fb.ins().iadd_imm(self.uops_p, (i * 16) as i64);
         let f = fb.ins().iconst(self.env.ptr, addr as i64);
         let call = fb.ins().call_indirect(self.sigs.handler, f, &[nctx, up]);
-        let e = fb.inst_results(call)[0];
-        fb.ins().jump(post, &[e]);
+        fb.inst_results(call)[0]
+    }
+
+    /// Ends the current block on the result `e` of uop `i`: a non-`Ok` result takes the cold
+    /// exits, `Ok` goes on in a new block. `room` adds the room check of design 4.5 rule 5 on
+    /// that path (a call may have lowered `ctx.room`).
+    fn result(&mut self, i: usize, e: Value, tail: bool, room: bool) {
+        let (done0, steps) = (u32::from(self.d.cum[i]), u32::from(self.d.uops[i].steps));
+        let (ok, cold) = (self.env.fb.create_block(), self.env.fb.create_block());
+        self.env.fb.set_cold_block(cold);
+        self.env.fb.ins().brif(e, cold, &[], ok, &[]);
+        self.begin(cold);
+        self.cold(i, e, tail, done0, steps);
+        self.begin(ok);
+        if room && i + 1 < self.n && !on(NMutant::SkipRoomCheck) {
+            self.room_check(i, done0 + steps);
+        }
     }
 
     /// `native_after` for uop `i`: an `i8` truth value, true when it moved the pc.
@@ -250,6 +264,13 @@ impl Gen<'_, '_> {
     }
 
     /// Emits uop `i`, its exit handling and the room check that follows it.
+    ///
+    /// Three shapes. An inline body with no guard and an `Ok` exit needs nothing after it. A call
+    /// (no emitter took the uop) checks its result and then the room. An inline body with guards
+    /// leaves its inline path straight into the continuation (it cannot raise an exit or lower
+    /// the room) and puts the result test and the room check on the fallback path only. The
+    /// continuation runs the `UF_FIN`/`UF_CB` tail and, when there is one, the room check for
+    /// both paths.
     fn uop(&mut self, i: usize, ems: &mut [Box<dyn Emitter>], built: &mut Built) {
         let u = self.d.uops[i];
         let (done0, steps) = (u32::from(self.d.cum[i]), u32::from(u.steps));
@@ -263,20 +284,24 @@ impl Gen<'_, '_> {
             }
         }
         let inline = !matches!(taken, Inline::No);
-        // an inline body with no guard and an `Ok` exit needs no result handling at all
         let direct = matches!(taken, Inline::Ok) && !self.env.has_fallback();
         let mut guarded = false;
         if !direct {
-            let post = self.env.fb.create_block();
-            self.env.fb.append_block_param(post, types::I32);
+            let cont = self.env.fb.create_block();
             match taken {
-                Inline::No => self.call_into(i, post),
+                Inline::No => {
+                    let e = self.call(i);
+                    // with a tail the room is checked after it (a wrap latch lowers the room)
+                    self.result(i, e, tail, !tail);
+                    self.env.fb.ins().jump(cont, &[]);
+                }
                 Inline::Ok => {
-                    let z = self.env.c32(0);
-                    self.env.fb.ins().jump(post, &[z]);
+                    self.env.fb.ins().jump(cont, &[]);
                 }
                 Inline::Exit(v) => {
-                    self.env.fb.ins().jump(post, &[v]);
+                    // the exit code is dynamic (`Ok` or `Jump`): no room to lower on this path
+                    self.result(i, v, tail, false);
+                    self.env.fb.ins().jump(cont, &[]);
                 }
             }
             if let Some(fallback) = self.env.take_fallback() {
@@ -289,17 +314,12 @@ impl Gen<'_, '_> {
                 let c = fb.ins().iadd_imm(c, 1);
                 fb.ins()
                     .store(MemFlags::trusted(), c, nctx, NCTX_FALLBACKS as i32);
-                self.call_into(i, post);
+                let e = self.call(i);
+                // with a tail the room is checked once, after it, for both paths
+                self.result(i, e, tail, !tail);
+                self.env.fb.ins().jump(cont, &[]);
             }
-            self.begin(post);
-            let e = self.env.fb.block_params(post)[0];
-            // a result other than Ok leaves (cold)
-            let (ok, cold) = (self.env.fb.create_block(), self.env.fb.create_block());
-            self.env.fb.set_cold_block(cold);
-            self.env.fb.ins().brif(e, cold, &[], ok, &[]);
-            self.begin(cold);
-            self.cold(i, e, tail, done0, steps);
-            self.begin(ok);
+            self.begin(cont);
         }
         built.modes.push(match (inline, guarded) {
             (false, _) => UopMode::Call,
@@ -315,9 +335,9 @@ impl Gen<'_, '_> {
             self.begin(jump);
             self.exit_const(1, i as u32, done0 + steps);
             self.begin(cont);
-        }
-        if (!inline || guarded || tail) && i + 1 < self.n && !on(NMutant::SkipRoomCheck) {
-            self.room_check(i, done0 + steps);
+            if (!inline || guarded || tail) && i + 1 < self.n && !on(NMutant::SkipRoomCheck) {
+                self.room_check(i, done0 + steps);
+            }
         }
         built.helpers.push(helpers);
     }

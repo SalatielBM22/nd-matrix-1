@@ -101,12 +101,14 @@ pub(crate) fn program(name: &str) -> Option<Vec<u16>> {
     Some(p)
 }
 
-/// `Rn = Rx op Ry` under `IF TRUE`.
+/// `Rn = Rx op Ry` under `IF TRUE`, the destination one of R8..R15 and the operands one of
+/// R0..R7. The operands are never written by an ALU op (loads write small data values), so the
+/// results stay small: no overflow, no sticky bail, the same work every pass.
 fn alu_true(rng: &mut Rng, op: u8) -> Vec<u16> {
     assert!(ALU_OPS.contains(&op));
     let c = crate::core::uop::exec::h_fixed::kinds::word(
         op,
-        rng.below(8) as u8,
+        8 + rng.below(8) as u8,
         rng.below(8) as u8,
         rng.below(8) as u8,
     );
