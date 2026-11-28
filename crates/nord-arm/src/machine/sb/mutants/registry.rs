@@ -118,7 +118,15 @@ const SUITES: &[Suite] = &[
         file: "stale/revalidate_tests.rs",
         marker: "655,",
         lo: 650,
-        hi: 699,
+        hi: 659,
+        native: false,
+    },
+    Suite {
+        test: "run::mutant_tests::every_driver_mutant_is_killed_by_its_scenario",
+        file: "run/mutant_tests.rs",
+        marker: "MUTANTS",
+        lo: 660,
+        hi: 669,
         native: false,
     },
     Suite {
@@ -367,8 +375,12 @@ fn every_registered_id_is_in_the_range_of_a_named_suite_that_iterates_its_table(
 #[test]
 fn every_named_suite_passes_when_the_test_binary_runs_it() {
     let exe = std::env::current_exe().expect("the test binary");
-    let mut running = Vec::new();
+    let mut running: Vec<(&Suite, std::process::Child)> = Vec::new();
+    // one test may cover two ranges (the driver's `600..=649` and `660..=669`): run it once
     for s in SUITES.iter().filter(|s| !s.native) {
+        if running.iter().any(|(r, _)| r.test == s.test) {
+            continue;
+        }
         let child = std::process::Command::new(&exe)
             .args([
                 "--exact",

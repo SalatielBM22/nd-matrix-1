@@ -203,6 +203,10 @@ pub(crate) const MUTANTS: &[(u32, &str)] = &[
     (653, "cache: the volatile rule fires one change early"),
     (654, "cache: a dropped trace keeps its dispatch count"),
     (655, "cache: a killed trace stays in the entry table"),
+    (
+        660,
+        "run_fast: no stale drain after a tier-1 slice (DRV/CACHE block 660..=669)",
+    ),
     #[cfg(feature = "sb-native")]
     (800, "native adc ignores the carry in"),
     #[cfg(feature = "sb-native")]
