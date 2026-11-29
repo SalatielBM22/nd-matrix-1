@@ -53,6 +53,8 @@ ARM_MASTER_HZ = 44_444_000.0
 HALF_MASTER_RATIO = 512
 #: `PLLM` the boot kernel programs (read from the replayed PMCTL block).
 EXPECTED_PLLM = 18
+#: `PLLD` the final PMCTL word selects (bits 7:6 clear, VERIFIED, `def21489.h`).
+EXPECTED_PLLD = 2
 
 
 #: Integer clock values a master-clock constant might take (Hz); none of them is in the ARM image.
@@ -236,7 +238,7 @@ class Chain:
     ppm_vs_ideal: float
 
 
-def chain(pllm: int = EXPECTED_PLLM, plld: int = 2) -> Chain:
+def chain(pllm: int = EXPECTED_PLLM, plld: int = EXPECTED_PLLD) -> Chain:
     """Frame rate, 22.222 MHz half master and the 2148x PLL numbers they imply."""
     frame_rate = ARM_MASTER_HZ / 1024
     half = frame_rate * HALF_MASTER_RATIO
