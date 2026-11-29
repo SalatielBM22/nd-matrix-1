@@ -21,6 +21,8 @@
 //! the driver does, before the entry): the optimiser may share them between accesses.
 
 use super::mutant;
+#[cfg(test)]
+use crate::machine::sb::native::abi::CTL_PAD;
 use crate::machine::sb::native::abi::{CTL_ARENA, CTL_TABLE, MASK_IDX, MASK_LOAD, MASK_STORE};
 use crate::machine::sb::native::emit::NCtx;
 use cranelift_codegen::ir::condcodes::IntCC;
@@ -32,6 +34,78 @@ pub(super) fn data_flags() -> MemFlags {
     MemFlags::new()
         .with_notrap()
         .with_endianness(Endianness::Little)
+}
+
+/// Test builds only: append `(kind, address, value, pc)` to the access recorder of the thread
+/// (`native::accesslog`) right after an access, so a test can compare the ordered access log with
+/// the interpreter's `LogBus`. The address is `addr + delta` (computed here, so a product build
+/// emits no instruction for it). Code compiled while a recorder is alive reads its buffer from
+/// `ctl.pad` and must run under that recorder. `value` is the stored value and the mask that narrows it to the
+/// access width (a load logs 0, like `LogBus`). Nothing is emitted unless a recorder is alive on
+/// the lowering thread, and this function does not exist outside a test build.
+#[cfg(test)]
+pub(super) fn record(
+    cx: &mut NCtx<'_>,
+    kind: u8,
+    addr: Value,
+    delta: i64,
+    value: Option<(Value, u32)>,
+    pc: u32,
+) {
+    use crate::machine::sb::native::accesslog::{recording, ENTRIES};
+    if !recording() {
+        return;
+    }
+    let addr = if delta == 0 {
+        addr
+    } else {
+        cx.b.ins().iadd_imm(addr, delta)
+    };
+    let fl = MemFlags::new().with_notrap();
+    let ptr = cx.ptr();
+    let log =
+        cx.b.ins()
+            .load(ptr, MemFlags::trusted(), cx.ctl, CTL_PAD as i32);
+    let n = cx.b.ins().load(types::I32, fl, log, 0);
+    let at = cx.b.ins().uextend(ptr, n);
+    let at = cx.b.ins().ishl_imm(at, 4);
+    let ent = cx.b.ins().iadd(log, at);
+    let v = match value {
+        None => cx.const32(0),
+        Some((v, 0xFFFF_FFFF)) => v,
+        Some((v, mask)) => cx.b.ins().band_imm(v, i64::from(mask)),
+    };
+    let k = cx.const32(u32::from(kind));
+    let p = cx.const32(pc);
+    for (j, x) in [k, addr, v, p].into_iter().enumerate() {
+        cx.b.ins().store(fl, x, ent, ENTRIES + 4 * j as i32);
+    }
+    let n1 = cx.b.ins().iadd_imm(n, 1);
+    cx.b.ins().store(fl, n1, log, 0);
+}
+
+/// Outside a test build there is no recorder: nothing is emitted.
+#[cfg(not(test))]
+#[inline(always)]
+pub(super) fn record(
+    _cx: &mut NCtx<'_>,
+    _kind: u8,
+    _addr: Value,
+    _delta: i64,
+    _value: Option<(Value, u32)>,
+    _pc: u32,
+) {
+}
+
+/// The access kinds of `testkit::logbus::kind`, defined here so that the product build (which has
+/// no testkit) can name them in the arguments of the empty [`record`]; a test checks equality.
+pub(super) mod lk {
+    pub const LOAD8: u8 = 0;
+    pub const LOAD16: u8 = 1;
+    pub const LOAD32: u8 = 2;
+    pub const STORE8: u8 = 3;
+    pub const STORE16: u8 = 4;
+    pub const STORE32: u8 = 5;
 }
 
 /// Emit the entry check and return the host address of the byte at guest address `a` (see the
@@ -88,6 +162,29 @@ mod unit {
     use crate::machine::sb::native::emit::testing::build_and_verify;
     use crate::machine::sb::native::lower_mem::tests::one;
     use crate::machine::sb::uop::{k, Uop};
+
+    #[test]
+    fn the_access_kinds_are_the_log_bus_kinds() {
+        use crate::machine::sb::testkit::logbus::kind;
+        assert_eq!(
+            [
+                lk::LOAD8,
+                lk::LOAD16,
+                lk::LOAD32,
+                lk::STORE8,
+                lk::STORE16,
+                lk::STORE32
+            ],
+            [
+                kind::LOAD8,
+                kind::LOAD16,
+                kind::LOAD32,
+                kind::STORE8,
+                kind::STORE16,
+                kind::STORE32
+            ]
+        );
+    }
 
     #[test]
     fn a_span_adds_the_page_end_check_and_a_store_uses_its_own_mask() {

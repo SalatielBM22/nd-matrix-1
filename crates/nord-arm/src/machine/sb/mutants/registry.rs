@@ -158,6 +158,14 @@ const SUITES: &[Suite] = &[
         file: "native/lower_mem/kill.rs",
         marker: "MUTANTS",
         lo: 850,
+        hi: 893,
+        native: true,
+    },
+    Suite {
+        test: "native::difftest::tests::every_w3_nint_mutant_is_killed",
+        file: "native/difftest.rs",
+        marker: "MUTANTS",
+        lo: 894,
         hi: 899,
         native: true,
     },
@@ -201,8 +209,14 @@ fn owner_tables() -> BTreeSet<u32> {
     }
     #[cfg(feature = "sb-native")]
     {
-        use crate::machine::sb::native::{lower_dp as ndp, lower_flow as nflow, lower_mem as nmem};
-        for t in [ndp::MUTANTS, nmem::MUTANTS, nflow::MUTANTS] {
+        use crate::machine::sb::native::lower_mem as nmem;
+        use crate::machine::sb::native::{difftest, lower_dp as ndp, lower_flow as nflow};
+        for t in [
+            ndp::MUTANTS,
+            nmem::MUTANTS,
+            nflow::MUTANTS,
+            difftest::MUTANTS,
+        ] {
             ids.extend(t.iter().map(|m| m.0));
         }
     }
