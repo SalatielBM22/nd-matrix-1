@@ -213,6 +213,15 @@ mod tests {
     }
 
     #[test]
+    fn fixed_gaps_say_they_are_fixed_in_the_engine() {
+        // G01, G06 and G18 are fixed (audit s10); the tool still counts their population.
+        for id in ["G01", "G06", "G18"] {
+            let g = GAPS.iter().find(|g| g.id == id).unwrap();
+            assert!(g.title.contains("fixed in the engine"), "{id}: {}", g.title);
+        }
+    }
+
+    #[test]
     fn a_layer_with_no_facts_only_hits_the_universal_gap() {
         assert_eq!(hits(&[]), vec!["G08"]);
     }
