@@ -1,7 +1,7 @@
 # A:52 Stereo Wah Clav end to end: fast engine against the exact LLE
 
 - **Checked:** 2026-11-28 (`origin/main` `84a2332`, OS v1.66)
-- **Sources (local, never committed):** factory restore `.reference/Nord Stage 4 Factory Restore RevK v1.66.ns4b` (`Program/Bank A/Stereo Wah Clav.ns4p`, `Piano/Clavinet/Clavinet D6  6.1.npno`); `target/fw_unpacked/bank0_CODE.bin`, `bank0_SRAM.bin`; `target/DSP/dsp_image_{0..4}_*.bin`; `target/oled/eeprom.bin` (factory restore EEPROM); `target/bulk/boot_log.jsonl` (Python boot capture). Code: `ns4 render-patch`, `lle_engine_run` (new `--cc`, `--boot-log`, `--volume`), `a52_chain` (new, counters only), `tools/wav_stats.py` (new). Background: [lle-engine-run](lle-engine-run.md), [lle4-live-audio](lle4-live-audio.md), [piano-sound-load](piano-sound-load.md), [lle-assumptions-audit](lle-assumptions-audit.md), PR #736 (hw-compare), PR #738 (keybed link, not merged when this was written).
+- **Sources (local, never committed):** factory restore `.reference/Nord Stage 4 Factory Restore RevK v1.66.ns4b` (`Program/Bank A/Stereo Wah Clav.ns4p`, `Piano/Clavinet/Clavinet D6  6.1.npno`); `target/fw_unpacked/bank0_CODE.bin`, `bank0_SRAM.bin`; `target/DSP/dsp_image_{0..4}_*.bin`; `target/oled/eeprom.bin` (factory restore EEPROM); `target/bulk/boot_log.jsonl` (Python boot capture). Code: `ns4 render-patch`, `lle_engine_run` (new `--cc`, `--boot-log`, `--volume`), `arm_sound_probe` (new, counters only), `tools/wav_stats.py` (new). Background: [lle-engine-run](lle-engine-run.md), [lle4-live-audio](lle4-live-audio.md), [piano-sound-load](piano-sound-load.md), [lle-assumptions-audit](lle-assumptions-audit.md), PR #736 (hw-compare), PR #738 (keybed link, not merged when this was written).
 - **Question:** Rendering the same MIDI through the fast engine and the exact LLE on one real factory program, how far apart are the WAVs, and if the exact engine is silent, where does the chain break first?
 
 ## 1. Answer
@@ -50,7 +50,7 @@ Fast: `ns4 render-patch "Program/Bank A/Stereo Wah Clav.ns4p" --backup <ns4b> --
 
 ## 3. Bisect of the exact chain (counters only)
 
-`a52_chain` boots `Arm0` with the program EEPROM, counts entries of twelve firmware functions with `Hook::Count` (a new hook kind: counts and records `r0..r3`, then runs the instruction normally) and reads the sound-object state from the ARM heap. No DSP chip runs. Run: `a52_chain --dir IMG --ticks 3000 --note-on 1500:60:100`.
+`arm_sound_probe` boots `Arm0` with the program EEPROM, counts entries of twelve firmware functions with `Hook::Count` (a new hook kind: counts and records `r0..r3`, then runs the instruction normally) and reads the sound-object state from the ARM heap. No DSP chip runs. Run: `arm_sound_probe --dir IMG --ticks 3000 --note-on 1500:60:100`.
 
 | Stage | Counter | A:52 EEPROM | Factory EEPROM (no program) |
 |---|---|---|---|
@@ -75,7 +75,7 @@ Reading:
 3. `[core+4]` stays 0 and the key path DSP post is not entered. The step "empty pool, therefore select is never called" is ASSUMED: the Python flow calls `select_sound` itself (`tools/arm_program_touch.py:124`) and [piano-sound-load](piano-sound-load.md) s2 does not decode the firmware's own callers of `0xC00AAA58`, so 0 calls would be expected with or without a library. What is measured: nothing loads, nothing selects, nothing binds. What triggers the select on a program recall is OQ49.
    Positive control: the same probe sees the note arrive (`0xC0085630`, note 60, velocity 100) and, for the piano program, the key object (`0xC00BC7AC`); the organ program `B3 Old Forest` reaches the first only (0 calls at `0xC00BC7AC`), as the piano and organ key paths differ. The unit tests also cover a pool with loaded objects and a bound `[core+4]` on synthetic memory.
 4. The same counters for the factory EEPROM are identical, so this is not specific to A:52; every piano program is affected.
-5. Heap addresses of the Python harness (`0x90BF53D0`) differ from the Rust boot by `0xE8D0` (managers and first pool object shift together), so `a52_chain` finds the managers by their vtable word and takes the core object at manager 0 + `0x30` (the Python layout, ASSUMED to hold in the Rust boot; the word read there is 0 in both cases, and the stronger evidence is the 0 calls of `0xC00AAA58` and `0xC00A3988`; neither shows binding is impossible, see reading 3).
+5. Heap addresses of the Python harness (`0x90BF53D0`) differ from the Rust boot by `0xE8D0` (managers and first pool object shift together), so `arm_sound_probe` finds the managers by their vtable word and takes the core object at manager 0 + `0x30` (the Python layout, ASSUMED to hold in the Rust boot; the word read there is 0 in both cases, and the stronger evidence is the 0 calls of `0xC00AAA58` and `0xC00A3988`; neither shows binding is impossible, see reading 3).
 
 ## 4. The LLE output, and the controls
 
@@ -120,7 +120,7 @@ The `B3 Old Forest` row reproduces [lle4-live-audio](lle4-live-audio.md) s3 to t
 
 ## Follow-ups
 
-1. Native library stub for `Arm0` (OQ49), then re-run `a52_chain` and look for `[core+4]` != 0 and the key path calls.
+1. Native library stub for `Arm0` (OQ49), then re-run `arm_sound_probe` and look for `[core+4]` != 0 and the key path calls.
 2. Re-run this render when (1) lands; the commands above need no change; add the audio_compare numbers to section 5.
 3. `B3 Old Forest` fast-versus-exact comparison now (audible exact render exists), with the 43.4 kHz to 48 kHz resampling.
 4. Merge `--boot-log` into the default `lle_engine_run` path once `nord-arm` captures the real EMIFA ports (D265 follow-up), so no flag is needed.

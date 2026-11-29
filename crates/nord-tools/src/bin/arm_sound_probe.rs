@@ -1,11 +1,11 @@
-//! `a52_chain`: counters-only probe of the ARM side of the sound chain (bean `ns4-urg9`,
+//! `arm_sound_probe`: counters-only probe of the ARM side of the sound chain (bean `ns4-urg9`,
 //! `docs/research/a52-end-to-end.md`). Boots `Arm0` from a `nord_lle::load` image directory (the
 //! EEPROM there holds the recalled program), runs ticks, optionally sends one MIDI note, and reads
 //! the sound-object state the piano key path depends on, plus message counts per DSP comm.
 //! No DSP chip runs, no audio is produced, nothing is written.
 //!
 //! ```text
-//! a52_chain --dir DIR [--ticks N] [--note-on TICK:NOTE:VEL]
+//! arm_sound_probe --dir DIR [--ticks N] [--note-on TICK:NOTE:VEL]
 //! ```
 //!
 //! Addresses are OS v1.66 heap objects found by `docs/research/piano-sound-load.md` (a settled
@@ -212,7 +212,7 @@ fn print_hits(m: &Machine) {
 
 fn run(args: &[String]) -> Result<(), String> {
     let dir = PathBuf::from(
-        arg(args, "--dir").ok_or("usage: a52_chain --dir DIR [--ticks N] [--note-on T:N:V]")?,
+        arg(args, "--dir").ok_or("usage: arm_sound_probe --dir DIR [--ticks N] [--note-on T:N:V]")?,
     );
     let ticks: u64 = arg(args, "--ticks")
         .map_or(Ok(2000), |v| v.parse().map_err(|e| format!("--ticks: {e}")))?;
@@ -267,7 +267,7 @@ fn run(args: &[String]) -> Result<(), String> {
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if let Err(e) = run(&args) {
-        eprintln!("a52_chain: {e}");
+        eprintln!("arm_sound_probe: {e}");
         std::process::exit(2);
     }
 }
