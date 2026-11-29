@@ -1,0 +1,162 @@
+//! The fixed list of golden scenarios. A scenario names the chips that are loaded (a subset of
+//! `load::SLOTS`), the keys played and, for a chip the engine does not drive yet, what blocks it.
+//!
+//! The ARM firmware decides which chip a key sounds on (the program it boots with), so a scenario
+//! cannot force a chip to play. What it fixes is the input: the loaded chips and the note
+//! script. Whether a stream was driven is reported next to its digest (`StreamDigest::silent`),
+//! so a pinned digest of silence is never mistaken for audio.
+
+use nord_core::lle_io::LleEvent;
+
+/// One golden scenario.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Scenario {
+    pub name: &'static str,
+    /// Chip names (`load::SLOTS` field 5) to load; every other slot is left out.
+    pub chips: &'static [&'static str],
+    /// Notes played on channel 0 (on at 1/8 of the run, off at 5/8; each note 1 tick later).
+    pub notes: &'static [u8],
+    /// `Some(why)` when the engine cannot drive this scenario yet: it is listed, not run.
+    pub pending: Option<&'static str>,
+}
+
+const FX: [&str; 2] = ["fx1", "fx2"];
+
+/// Every scenario, in report order.
+///
+/// ASSUMED: the chip subsets follow the default routing of `load::default_routes` (sources into
+/// `fx1`, `fx2`, host). `sy-key` and `smp-key` become runnable when SY and SMP are driven by ISR
+/// jobs (PR 728); until then they are listed as pending so the report never omits them quietly.
+pub const SCENARIOS: [Scenario; 6] = [
+    Scenario {
+        name: "idle",
+        chips: &[],
+        notes: &[],
+        pending: None,
+    },
+    Scenario {
+        name: "pno-key",
+        chips: &["pno1", "pno2", FX[0], FX[1]],
+        notes: &[60],
+        pending: None,
+    },
+    Scenario {
+        name: "org-key",
+        chips: &["org2", FX[0], FX[1]],
+        notes: &[60],
+        pending: None,
+    },
+    Scenario {
+        name: "fx-chain",
+        chips: &[],
+        notes: &[48, 60, 67],
+        pending: None,
+    },
+    Scenario {
+        name: "sy-key",
+        chips: &["sy", FX[0], FX[1]],
+        notes: &[60],
+        pending: Some("SY1SY2 is not driven by ISR jobs yet (PR 728)"),
+    },
+    Scenario {
+        name: "smp-key",
+        chips: &["smp", FX[0], FX[1]],
+        notes: &[60],
+        pending: Some("SMP is not driven by ISR jobs yet (PR 728)"),
+    },
+];
+
+/// The scenario called `name`.
+pub fn find(name: &str) -> Option<&'static Scenario> {
+    SCENARIOS.iter().find(|s| s.name == name)
+}
+
+impl Scenario {
+    /// `true` when chip `name` is part of the scenario (an empty list loads every chip).
+    pub fn loads(&self, name: &str) -> bool {
+        self.chips.is_empty() || self.chips.contains(&name)
+    }
+
+    /// `(tick, event)` in tick order for a run of `ticks` ticks: note on at `ticks / 8`, off at
+    /// `5 * ticks / 8`, each following note one tick later.
+    pub fn events(&self, ticks: u64) -> Vec<(u64, LleEvent)> {
+        let (on, off) = (ticks / 8, 5 * ticks / 8);
+        let mut v = Vec::new();
+        for (i, &note) in self.notes.iter().enumerate() {
+            let i = i as u64;
+            v.push((
+                on + i,
+                LleEvent::NoteOn {
+                    channel: 0,
+                    note,
+                    velocity: 100,
+                },
+            ));
+            v.push((
+                off + i,
+                LleEvent::NoteOff {
+                    channel: 0,
+                    note,
+                    velocity: 0,
+                },
+            ));
+        }
+        v.sort_by_key(|e| e.0);
+        v
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_are_unique_and_the_requested_scenarios_exist() {
+        for (i, s) in SCENARIOS.iter().enumerate() {
+            assert!(
+                SCENARIOS[i + 1..].iter().all(|o| o.name != s.name),
+                "{}",
+                s.name
+            );
+            assert_eq!(find(s.name), Some(s));
+        }
+        for n in ["idle", "pno-key", "org-key", "fx-chain"] {
+            assert!(find(n).unwrap().pending.is_none(), "{n} runs today");
+        }
+        for n in ["sy-key", "smp-key"] {
+            assert!(find(n).unwrap().pending.unwrap().contains("728"), "{n}");
+        }
+        assert!(find("nope").is_none());
+    }
+
+    #[test]
+    fn chip_subsets_name_real_slots() {
+        for s in &SCENARIOS {
+            for c in s.chips {
+                assert!(
+                    crate::load::SLOTS.iter().any(|slot| slot.5 == *c),
+                    "{}: {c}",
+                    s.name
+                );
+            }
+        }
+        assert!(find("idle").unwrap().loads("sy"));
+        assert!(find("pno-key").unwrap().loads("pno1") && !find("pno-key").unwrap().loads("org2"));
+    }
+
+    #[test]
+    fn events_are_ordered_paired_and_scale_with_the_run_length() {
+        assert!(find("idle").unwrap().events(800).is_empty());
+        let e = find("fx-chain").unwrap().events(800);
+        assert_eq!(e.len(), 6);
+        assert!(e.windows(2).all(|w| w[0].0 <= w[1].0));
+        assert_eq!(e[0].0, 100);
+        assert!(matches!(e[0].1, LleEvent::NoteOn { note: 48, .. }));
+        assert_eq!(e.last().unwrap().0, 502);
+        let ons = e
+            .iter()
+            .filter(|x| matches!(x.1, LleEvent::NoteOn { .. }))
+            .count();
+        assert_eq!(ons, 3);
+    }
+}

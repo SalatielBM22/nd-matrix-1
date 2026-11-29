@@ -7,6 +7,7 @@
 //! * [`input`]: neutral live events to ARM0 input traffic (`nord_core::lle_io`).
 //! * [`keybed`]: opt-in serial pacing of the MIDI bytes (`InputMode`, audit row A02).
 //! * [`engine`]: [`engine::LleEngine`] composing all of it with the audio bus.
+//! * [`golden`]: the golden render harness (per-chip digests, tier and bus equivalence).
 //! * [`load`]: images from a user-provided directory at run time.
 //! * [`tiers`], [`arm_tier`], [`node`], [`tier_chips`], [`telemetry`], `engine_tiers`: the fast
 //!   ARM and SHARC tiers behind [`tiers::EngineTiers`] (default: today's behaviour) and their timing.
@@ -18,6 +19,7 @@ pub mod arm_tier;
 pub mod clock;
 pub mod engine;
 mod engine_tiers;
+pub mod golden;
 pub mod input;
 pub mod keybed;
 pub mod load;
@@ -34,8 +36,7 @@ mod engine_tests;
 mod tier_arm_tests;
 #[cfg(test)]
 mod tier_cross_tests;
-#[cfg(test)]
-mod tier_fixtures;
+pub mod tier_fixtures;
 #[cfg(test)]
 mod tier_lockstep_tests;
 #[cfg(test)]
