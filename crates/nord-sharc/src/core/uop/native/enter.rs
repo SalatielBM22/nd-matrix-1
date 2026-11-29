@@ -67,6 +67,13 @@ pub(crate) fn enter(core: &mut Core, hot: &UopHot, id: u32, room: u32) -> (Exit,
     };
     let (idx, done) = (nc.ctx.exit_idx, nc.ctx.done);
     let n = uops.len();
+    // every exit of the generated code stores its index first; a code with no index (or one past
+    // the block) means the function did not run as emitted, and the core cannot be materialized
+    assert!(
+        (idx as usize) <= n,
+        "native block pc {:#x} returned code {code} with exit index {idx:#x} (block of {n} uops, done {done})",
+        block.pc
+    );
     let c = table.counters();
     if code == 0 {
         // the common exit: one add; the block's static totals are applied by `stats()`
