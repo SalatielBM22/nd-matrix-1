@@ -2,10 +2,12 @@
 //!
 //! * [`clock`]: the virtual-time scheduler (ARM timer ticks to DSP passes, integer exact).
 //! * [`arm`]: the ARM0 side behind the [`arm::ArmHost`] trait (real [`arm::Arm0`] or a test fake).
+//! * [`tick_budget`]: the ARM instruction budget of a 24 kHz tick, derived from the firmware clocks.
 //! * [`route`]: ARM message to chip/core routing.
 //! * [`smp_refill`]: SMP `.npno` page refill (descriptor detection, flash placement).
 //! * [`input`]: neutral live events to ARM0 input traffic (`nord_core::lle_io`).
 //! * [`engine`]: [`engine::LleEngine`] composing all of it with the audio bus.
+//! * [`golden`]: the golden render harness (per-chip digests, tier and bus equivalence).
 //! * [`load`]: images from a user-provided directory at run time.
 //! * [`tiers`], [`arm_tier`], [`node`], [`tier_chips`], [`telemetry`], `engine_tiers`: the fast
 //!   ARM and SHARC tiers behind [`tiers::EngineTiers`] (default: today's behaviour) and their timing.
@@ -15,25 +17,29 @@
 pub mod arm;
 pub mod arm_tier;
 pub mod clock;
+pub mod digest_parts;
 pub mod engine;
 mod engine_tiers;
+pub mod golden;
 pub mod input;
 pub mod load;
 pub mod node;
 pub mod route;
 pub mod smp_refill;
 pub mod telemetry;
+pub mod tick_budget;
 pub mod tier_chips;
 pub mod tiers;
 
+#[cfg(test)]
+mod engine_core_tests;
 #[cfg(test)]
 mod engine_tests;
 #[cfg(test)]
 mod tier_arm_tests;
 #[cfg(test)]
 mod tier_cross_tests;
-#[cfg(test)]
-mod tier_fixtures;
+pub mod tier_fixtures;
 #[cfg(test)]
 mod tier_lockstep_tests;
 #[cfg(test)]

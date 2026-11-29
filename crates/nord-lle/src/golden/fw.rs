@@ -1,0 +1,161 @@
+//! The firmware world: ARM0 and the DSP images of `load.rs` read from the directory named by
+//! `NS4_LLE_DIR` (D20, D128: nothing is embedded, nothing is committed). Without the variable
+//! every firmware-gated test says so and returns.
+
+use super::scenario::Scenario;
+use super::world::{fingerprint, Built, World};
+use crate::arm::Arm0;
+use crate::load::{default_routes, periph_for, read_dir, Images, SLOTS};
+use crate::tier_chips::{build_tiered_chips, TieredChips};
+use crate::tiers::SharcTier;
+use nord_sharc::runner::audio_bus::BusNode;
+use nord_sharc::runner::audio_bus_node::{CoreNode, OutTap};
+use nord_sharc::runner::audio_bus_sy::SyNode;
+use nord_sharc::runner::live_presets::{boot_core, preset_named};
+use nord_sharc::runner::live_sy::SyModel;
+use nord_sharc::runner::lle_system::{tone_tap, FX_EVERY, FX_FRAMES, SY_ISRS};
+use nord_sharc::runner::pass_sched::{Engine, PassJob};
+use std::path::{Path, PathBuf};
+
+/// Environment variable naming the image directory.
+pub const DIR_ENV: &str = "NS4_LLE_DIR";
+
+/// The directory of images, if the environment names one.
+pub fn dir_from_env() -> Option<PathBuf> {
+    std::env::var_os(DIR_ENV).map(PathBuf::from)
+}
+
+/// Images read once; every run boots a fresh copy.
+pub struct FirmwareWorld {
+    dir: PathBuf,
+    images: Images,
+}
+
+impl FirmwareWorld {
+    /// Reads `dir`. `Err` when there is no ARM image or no DSP image to drive (nothing to run).
+    pub fn open(dir: &Path) -> Result<Self, String> {
+        let images = read_dir(dir)?;
+        if images.arm.is_none() || images.chips.is_empty() {
+            return Err(format!(
+                "{}: needs arm/bank0_CODE.bin, arm/bank0_SRAM.bin and at least one DSP image ({} files missing)",
+                dir.display(),
+                images.missing.len()
+            ));
+        }
+        Ok(Self {
+            dir: dir.into(),
+            images,
+        })
+    }
+
+    /// The slots of `sc` that have an image: `(slot index, bytes)`.
+    fn chips(&self, sc: &Scenario) -> Vec<(usize, &Vec<u8>)> {
+        let wanted = |i: &usize| sc.loads(SLOTS[*i].5);
+        self.images
+            .chips
+            .iter()
+            .filter(|(i, _)| wanted(i))
+            .map(|(i, b)| (*i, b))
+            .collect()
+    }
+
+    fn subset(&self, sc: &Scenario) -> Images {
+        Images {
+            arm: None,
+            chips: self
+                .chips(sc)
+                .into_iter()
+                .map(|(i, b)| (i, b.clone()))
+                .collect(),
+            missing: Vec::new(),
+        }
+    }
+}
+
+impl World for FirmwareWorld {
+    fn label(&self) -> String {
+        self.dir.display().to_string()
+    }
+
+    fn fingerprint(&self, sc: &Scenario) -> u64 {
+        let arm = self.images.arm.as_ref();
+        let mut parts: Vec<&[u8]> = vec![];
+        if let Some(a) = arm {
+            parts.extend([&a.code[..], &a.sram[..], a.eeprom.as_deref().unwrap_or(&[])]);
+        }
+        for (i, b) in self.chips(sc) {
+            parts.extend([SLOTS[i].5.as_bytes(), &b[..]]);
+        }
+        fingerprint(parts)
+    }
+
+    fn build(&self, sc: &Scenario) -> Result<Built, String> {
+        let a = self.images.arm.as_ref().ok_or("no ARM images")?;
+        let arm = Arm0::boot(&a.code, &a.sram, a.eeprom.as_deref())?;
+        let chips: TieredChips = build_tiered_chips(&self.subset(sc), SharcTier::Interp)?;
+        let routes = default_routes(&chips.chips);
+        Ok(Built {
+            arm: Box::new(arm),
+            chips,
+            routes,
+        })
+    }
+
+    fn send_nodes(&self, sc: &Scenario) -> Result<Vec<Box<dyn BusNode + Send>>, String> {
+        self.chips(sc)
+            .into_iter()
+            .map(|(i, data)| {
+                let (_, _, _, _, preset, name) = SLOTS[i];
+                let p = preset_named(preset).ok_or_else(|| format!("no preset {preset}"))?;
+                let core =
+                    boot_core(data, &p, &periph_for(preset)).map_err(|e| format!("{name}: {e}"))?;
+                if p.sy {
+                    let model = if p.smp {
+                        SyModel::smp(SY_ISRS)
+                    } else {
+                        SyModel::new(SY_ISRS)
+                    };
+                    return Ok(Box::new(SyNode::new(name, core, model, vec![], 1))
+                        as Box<dyn BusNode + Send>);
+                }
+                let job = PassJob::from_preset(name, core, &p, vec![], Engine::Interp);
+                Ok(Box::new(match p.fx {
+                    Some(fx) => CoreNode::new(
+                        job,
+                        Some((fx.input_base, FX_FRAMES)),
+                        OutTap::of_fx(&fx),
+                        FX_EVERY,
+                    ),
+                    None => CoreNode::new(job, None, tone_tap(), 1),
+                }) as Box<dyn BusNode + Send>)
+            })
+            .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_directory_without_images_is_refused_with_a_reason() {
+        let dir = std::env::temp_dir().join(format!("nord_lle_fw_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let e = FirmwareWorld::open(&dir).err().unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(
+            e.contains("bank0_CODE.bin") && e.contains("files missing"),
+            "{e}"
+        );
+        assert!(FirmwareWorld::open(Path::new("/definitely/not/here")).is_err());
+    }
+
+    #[test]
+    fn the_environment_names_the_directory() {
+        assert_eq!(DIR_ENV, "NS4_LLE_DIR");
+        assert_eq!(
+            dir_from_env().is_some(),
+            std::env::var_os(DIR_ENV).is_some()
+        );
+    }
+}

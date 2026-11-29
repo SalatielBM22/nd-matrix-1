@@ -108,7 +108,7 @@ Writers of the flag: `arm_tick_probe.py flagscan` lists every `str rX, [rN, #0xC
 1. Opt-in `TICK_SECONDS = 1/24,000` for the Vox timeline once a Vox attack clip or the ARM work time is measured (a 12,500-cycle budget per interrupt: measure the instructions the ARM needs for the key-down handler with the real `ARM926` timing, not the harness count).
 2. OQ36: find the writer of the PUMP counter `c[-0x15]` (DSP side or a Master Clock word) and drive it from the engine's Master Clock; one PUMP clip (A:25) as the check.
 3. Opt-in arp gate 2/3 and staccato plain arpeggio (stored as eighths: GUI dial, host parameters, pattern words) behind a flag; hardware clip of an arp note against its step.
-4. Re-label the harness: `arm_steady.INSNS_PER_TICK` comments and the "1 ms" docstrings (done for `arm_steady.py` here); decide whether `INSNS_PER_TICK` should become 12,500 so that instruction-gated work matches the 300 MHz hardware (changes every capture; not done).
+4. Re-label the harness: `arm_steady.INSNS_PER_TICK` comments and the "1 ms" docstrings (done for `arm_steady.py` here); decide whether `INSNS_PER_TICK` should become 12,500 so that instruction-gated work matches the 300 MHz hardware (changes every capture; not done). Update 2026-11-28 ([arm-tick-budget](arm-tick-budget.md), D268): the update names 456 MHz, not 300 MHz (ceiling 19,000 per tick); the Rust engine takes the budget as `TickBudget`, the Python harness keeps 200,000.
 5. Identify the other periodic tasks (entries 2 to 7, 9, 10 to 16, 18) by the objects they service; none wrote DSP words in an idle run, so try a sounding program.
 
 ## Reproduce

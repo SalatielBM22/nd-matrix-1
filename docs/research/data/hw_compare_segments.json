@@ -1,0 +1,167 @@
+{
+ "video": "_zksT69H30c",
+ "note": "Segments of tools/hw_compare.py. Times are seconds from the clip start (at_s into the Part A demo video, docs/research/data/video_part_a_programs.json). window_s is the scored range. Notes marked with note_source are estimates from the audio; velocity defaults to 100 where absent. Rejected: A:74 B3 Old Forest (a stationary A minor chord at 2078 s): the program is a split (split_points 41, 60, 77) with organ B one octave up and a synth section, so no single-sound reading exists.",
+ "segments": [
+  {
+   "id": "piano_chord",
+   "program": "A:61 Velvet Grand",
+   "entry": "Program/Bank A/Velvet Grand.ns4p",
+   "at_s": 1708.0,
+   "duration_s": 2.35,
+   "window_s": [
+    0.88,
+    2.3
+   ],
+   "notes": [
+    {
+     "midi": 55,
+     "onset_s": 0.3203,
+     "offset_s": 0.4896,
+     "velocity": 81
+    },
+    {
+     "midi": 55,
+     "onset_s": 0.6234,
+     "offset_s": 0.7214,
+     "velocity": 80
+    },
+    {
+     "midi": 52,
+     "onset_s": 0.8844,
+     "offset_s": 1.65,
+     "velocity": 53
+    },
+    {
+     "midi": 55,
+     "onset_s": 0.8859,
+     "offset_s": 1.4641,
+     "velocity": 72
+    },
+    {
+     "midi": 40,
+     "onset_s": 0.887,
+     "offset_s": 1.65,
+     "velocity": 45
+    },
+    {
+     "midi": 48,
+     "onset_s": 0.8885,
+     "offset_s": 1.6729,
+     "velocity": 50
+    },
+    {
+     "midi": 60,
+     "onset_s": 0.8906,
+     "offset_s": 1.6964,
+     "velocity": 80
+    }
+   ],
+   "pedal": [
+    {
+     "t": 0.0,
+     "value": 0
+    },
+    {
+     "t": 0.2802,
+     "value": 127
+    },
+    {
+     "t": 0.9068,
+     "value": 0
+    },
+    {
+     "t": 1.5104,
+     "value": 127
+    }
+   ],
+   "note_source": "Transkun 2.0 stream of the whole video (velocity per note, pedal), `piano_events__zksT69H30c.json`"
+  },
+  {
+   "id": "lead_note",
+   "program": "A:87 Smooth Lead",
+   "entry": "Program/Bank A/Smooth Lead.ns4p",
+   "at_s": 2420.0,
+   "duration_s": 2.5,
+   "window_s": [
+    0.7,
+    2.2
+   ],
+   "notes": [
+    {
+     "midi": 57,
+     "onset_s": 0.0,
+     "offset_s": 2.43
+    }
+   ],
+   "note_source": "audio note detection (video_support 0.75), peaks 220 and 437 Hz"
+  },
+  {
+   "id": "pad_chord",
+   "program": "A:76 Oo Pad Whl",
+   "entry": "Program/Bank A/Oo Pad Whl.ns4p",
+   "at_s": 2156.5,
+   "duration_s": 9.7,
+   "window_s": [
+    1.0,
+    9.0
+   ],
+   "notes": [
+    {
+     "midi": 39,
+     "onset_s": 0.0,
+     "offset_s": 9.6
+    },
+    {
+     "midi": 46,
+     "onset_s": 0.0,
+     "offset_s": 9.6
+    },
+    {
+     "midi": 51,
+     "onset_s": 0.0,
+     "offset_s": 9.6
+    },
+    {
+     "midi": 55,
+     "onset_s": 0.0,
+     "offset_s": 9.6
+    },
+    {
+     "midi": 58,
+     "onset_s": 0.0,
+     "offset_s": 9.6
+    },
+    {
+     "midi": 62,
+     "onset_s": 0.0,
+     "offset_s": 9.6
+    }
+   ],
+   "note_source": "spectral peaks 78 116 155 196 234 294 Hz; a single low note with harmonics is the other reading"
+  },
+  {
+   "id": "farfisa_chord",
+   "program": "A:64 Tiny Transistor",
+   "entry": "Program/Bank A/Tiny Transistor.ns4p",
+   "at_s": 1820.8,
+   "duration_s": 1.9,
+   "window_s": [
+    0.45,
+    1.75
+   ],
+   "notes": [
+    {
+     "midi": 69,
+     "onset_s": 0.0,
+     "offset_s": 1.8
+    },
+    {
+     "midi": 72,
+     "onset_s": 0.0,
+     "offset_s": 1.8
+    }
+   ],
+   "note_source": "spectral peaks 440 and 523 Hz"
+  }
+ ]
+}

@@ -49,9 +49,11 @@ IRQ_TABLE = 0xC055F674
 # `[0x8000C000]` to 3 and drains the context 3 ring. One interrupt is 41.67 us, not 1 ms.
 TIMER_IRQ = 22
 # ASSUMED: virtual time. One timer interrupt (41.67 us at 24 kHz, D130) per this many ARM
-# instructions; 200,000 is 16 x the 12,500 cycles of an ARM926 at 300 MHz per interrupt, so
-# instruction-gated work runs relatively fast here and timer-gated work is right in ticks. The
-# emulator itself runs 15 to 20 M instructions per second.
+# instructions. 200,000 is a per-1 ms figure (200 M instructions per second, plausible for the
+# part) applied per 41.67 us interrupt: 10.5 x the 19,000 cycles of one tick at the 456 MHz the
+# firmware itself names (`docs/research/arm-tick-budget.md`, D268), so instruction-gated work runs
+# relatively fast here and timer-gated work is right in ticks. Unchanged: it fixes every capture.
+# The emulator itself runs 15 to 20 M instructions per second.
 INSNS_PER_TICK = 200_000
 
 
