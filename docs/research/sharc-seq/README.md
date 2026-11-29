@@ -22,3 +22,5 @@ Stack probe: `gen_stack_probe.py`, `stack_fixture.txt`, `stack_measured.txt`, `s
 SIMD: `gen_simd_probe.py`, `simd_fixture.txt`, `simd_measured.txt`, `simd_names.json`; results in `../sharc-simd.md`, check in `crates/nord-sharc/src/core/simd_measured.rs`.
 
 Census diff (every firmware instruction against the simulator): `gen_census_probe.py`, `sim_batch.py`, `census_diff.py`, `census_regress.py`, fixtures `census_*.txt`; results `../sharc-census-diff.md`, check `crates/nord-sharc/src/core/census_regress.rs`.
+
+Core probe (ASTAT.AF, core timer latency): `gen_core_probe.py`, `core_fixture.txt`, `core_measured.txt`, `core_names.json`; results `../sharc-core-probes.md`, check `crates/nord-sharc/src/core/core_measured.rs`.
