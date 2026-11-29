@@ -62,7 +62,7 @@ fn the_mutants_are_listed_once_inside_the_reserved_block() {
     ids.sort_unstable();
     ids.dedup();
     assert_eq!(ids.len(), all, "no id twice");
-    assert!(ids.iter().all(|id| (850..=899).contains(id)));
+    assert!(ids.iter().all(|id| (850..=893).contains(id)));
     assert!(mutants::active().is_none());
     assert!(
         MUTANTS.iter().all(|(id, _)| !super::mutant(*id)),
@@ -80,7 +80,7 @@ fn the_registry_in_mutants_rs_lists_exactly_the_sites_of_the_two_modules() {
     own.sort_unstable();
     let mut registered: Vec<(u32, &str)> = mutants::MUTANTS
         .iter()
-        .filter(|(id, _)| (850..=899).contains(id))
+        .filter(|(id, _)| (850..=893).contains(id))
         .copied()
         .collect();
     registered.sort_unstable();
