@@ -26,6 +26,7 @@ use super::faults::guarded_fault;
 use super::faults::is_fault_word;
 use super::parts::{callees, straight_word, tail, with_cond};
 use super::CODE;
+use crate::machine::poll::{PollBreaker, PollMode};
 use crate::machine::sb::testkit::state::{attach_boards, DATA_A, DATA_B, STACK};
 use crate::machine::sb::testkit::Rng;
 use crate::machine::sysbus::{GPIO_BASE, PORT1_BASE, PORT2_BASE, TICK_ADDRESS};
@@ -142,6 +143,8 @@ impl Program {
 /// pages mapped, boards attached; `predecode` selects tier 1 or the plain interpreter.
 pub(crate) fn machine_from(p: &Program, predecode: bool) -> Machine {
     let mut m = Machine::new();
+    // generated programs spin on device words: the old global breaker ends their loops
+    m.bus.poll = PollBreaker::with_mode(PollMode::Legacy);
     m.predecode = predecode;
     for (at, words) in &p.segments {
         for (i, w) in words.iter().enumerate() {

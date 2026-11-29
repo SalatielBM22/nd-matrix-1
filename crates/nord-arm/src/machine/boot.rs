@@ -148,7 +148,9 @@ impl Machine {
         self.cpu.r[14] = SENTINEL;
         self.cpu.thumb = false;
         self.cpu.r[15] = self.layout.app_thunk;
-        self.run_chunked(Some(self.layout.main_loop), max, CHUNK)
+        let r = self.run_chunked(Some(self.layout.main_loop), max, CHUNK);
+        self.bus.poll.boot_done |= matches!(r.1, Stop::StopPc);
+        r
     }
 
     /// `arm_steady.enable_real_timer`: stop the +5000-per-read tick, the injected IRQ counts.
