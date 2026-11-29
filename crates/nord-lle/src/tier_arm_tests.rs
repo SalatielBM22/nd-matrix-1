@@ -191,7 +191,7 @@ fn input_events_reach_every_tier_alike() {
 // ---- real firmware, when present -----------------------------------------------------------
 
 /// First ticks of the real boot, every tier combination against the baseline. Needs the images
-/// of `load.rs` in the directory named by `NS4_LLE_DIR` (`NS4_LLE_TICKS`, default 400); without
+/// of `load/mod.rs` in the directory named by `NS4_LLE_DIR` (`NS4_LLE_TICKS`, default 400); without
 /// them the test says so and passes (D20, D128: the images are local only).
 #[test]
 fn the_real_boot_is_identical_across_tiers_when_the_images_are_present() {
