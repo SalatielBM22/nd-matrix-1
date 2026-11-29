@@ -27,6 +27,15 @@ nih_plug_egui = { path = "vendor/nih_plug_egui" }
 # Build profiles (D259). The DSP and emulator crates run optimized (opt-level 1) in dev and test
 # builds, so the fuzz, render and golden-hash tests finish in a quarter of the time; overflow
 # checks and debug assertions stay on (docs/research/build-bench-speed.md).
+# Dependencies run at opt-level 2 (D268). EMPIRICAL: on a 4-core Linux host the lib tests of
+# nord-gui, nord-arm, nord-sharc, nord-core and nord-plugin took 341 s at opt-level 0 and 189 s with
+# this setting (the nord-gui click probe drives egui frames); a warm workspace recompile grew from
+# 157 s to 179 s. Dependencies are built once and cached by Swatinem/rust-cache. Overflow checks
+# and debug assertions stay on: a per-package `opt-level` leaves both switches alone, shown by
+# `cargo test --unit-graph` in docs/research/ci-speed.md.
+[profile.dev.package."*"]
+opt-level = 2
+
 [profile.dev.package.nord-core]
 opt-level = 1
 
