@@ -1,0 +1,100 @@
+# CI speed
+
+Checked: 2026-11-29.
+Sources: main CI run 46196381317 (job logs, per-binary `finished in` lines); PR #741 CI runs 46210498040 and 46212986127; the temporary "CI speed probe" run 46210498055 (old, new and new-lines side by side on the same runners at the same time; workflow removed before merge); local timing on a 4-core Linux host with `cargo test` and `cargo nextest 0.9.152`; `cargo test --unit-graph`; `Cargo.toml` profiles; `.github/workflows/ci.yml`; [D272](../DECISIONS.md).
+Question: why does the Rust CI job take 11 to 20 minutes per OS, which changes shorten it without removing a test, a lint or a fuzz case count, and what does each change save?
+
+## Profile of main (run 46196381317)
+
+| Step (seconds) | Ubuntu | Windows | macOS |
+|---|---|---|---|
+| Job wall | 854 | 1187 | 685 |
+| `cargo clippy` | 26 | 56 | 27 |
+| `cargo test`, compile | 177 | 323 | 162 |
+| `cargo test`, run (sum of `finished in`) | 544 | 585 | 388 |
+| Bundle step | 44 | 88 | 45 |
+| Post cache save | 13 | 67 | 23 |
+
+Three lib test binaries are 59 to 78% of the run: nord-arm 201 / 255 s, nord-gui 182 / 149 s, nord-sharc 59 / 98 s (Ubuntu / Windows). `cargo test` runs binaries one after another, so a few long tests set the pace: nord-arm's differential sweeps (33 to 43 s each) and nord-gui `full_panel_click_probe` (72 s on one thread), which drives egui frames with every dependency built at opt-level 0. About 100 test binaries (one per `src/bin/*.rs`) are also linked with full debuginfo.
+
+Jobs also waited 2 to 5 minutes for a runner (created 22:23:04, started 22:25 to 22:28): the runner pool is shared by all open PRs, so more jobs per run is not free of wall-time cost even though a public repository pays no minutes.
+
+## What was tried (local, 4-core Linux, same method, warm dependencies)
+
+| Variant | Warm workspace compile | Lib test run | Sum |
+|---|---|---|---|
+| Baseline (D259: nord-core, nord-sharc, nord-arm at opt-level 1) | 157 s | 341 s | 498 s |
+| Dependencies at opt-level 2 | 179 s | 189 s | 368 s |
+| Dependencies 1, plus nord-gui, nord-plugin, nord-lle at 1 | 218 s | 194 s | 412 s |
+| Dependencies 2, plus nord-gui, nord-plugin, nord-lle at 1 | 225 s | 147 s | 372 s |
+| Dependencies 2, gui group at 1, emulator crates at 2 | 243 s | 153 s | 396 s |
+| `cargo nextest run` instead of `cargo test` (same binaries) | n/a | 167 s vs 153 s | no gain |
+
+Wall times on this host vary by 20 to 30% between identical runs, so a difference under about 10% is not claimed. All variants ran 6844 tests, 0 failed, 10 ignored (the same 10 as before). Opt-level for the workspace crates beyond D259 gave nothing once dependencies are optimized, so only the dependency override was kept.
+
+## Cold CI numbers on the real runners (probe run, empty cache for each variant, seconds)
+
+| | Ubuntu compile + run | Windows | macOS |
+|---|---|---|---|
+| old (dependencies opt-level 0, full debuginfo) | 249 + 464 = 713 | 383 + 439 = 822 | 400 + 484 = 884 |
+| new (dependencies opt-level 2) | 547 + 250 = 797 | 812 + 322 = 1134 | 569 + 217 = 786 |
+| new + `line-tables-only` (adopted) | 353 + 180 = 533 | 702 + 283 = 985 | 362 + 181 = 543 |
+
+With an empty cache opt-level 2 alone is slower on Ubuntu (+84 s) and Windows (+313 s). It pays through the cache, which holds the optimized dependencies between runs, and with line-tables-only. Test counts were equal in all variants on all OSes.
+
+## PR #741 final head 124bb4bf, run 46212986127 (cache restored from the first run of the branch, a partial hit because the debuginfo setting changed the key)
+
+| Job wall (seconds) | Main | PR | Change |
+|---|---|---|---|
+| Ubuntu Rust job | 854 | 692 | -19% |
+| Windows Rust job | 1187 (with bundle) | 886 | -25% |
+| macOS Rust job | 685 | 327 | -52% |
+| Whole run, queue to last job | 1399 | 907 | -35% |
+
+Steps of the PR run: clippy 132 / 206 / 75 s (Ubuntu / Windows / macOS), `cargo test` 498 / 597 / 218 s. The bundle jobs run in parallel and are off the critical path: 256 / 302 / 352 s. Clippy is slower than on main in this run because its dependency artifacts were not in the restored cache; that step is the one a warm cache shortens most.
+
+## PR #741 head 8deaf473, run 46214562041 (cache hit on this branch's own cache, same key; best case)
+
+| Job wall (seconds) | Main 46196381317 | PR run with warm branch cache | Change |
+|---|---|---|---|
+| Ubuntu Rust job | 854 | 392 | -54% |
+| Windows Rust job | 1187 (with bundle) | 433 (bundle is a parallel job) | -64% |
+| macOS Rust job | 685 | 225 | -67% |
+| Whole run, queue to last job | 1399 | 491 | -65% |
+
+| Step (seconds) | Ubuntu | Windows | macOS |
+|---|---|---|---|
+| `cargo clippy` | 21 | 41 | 17 |
+| `cargo test` (compile + run) | 305 | 346 | 176 |
+| Bundle job (own runner, parallel) | 70 | 154 | 52 |
+| Post cache save | 0 | 0 | 0 |
+
+Main's `cargo test` step was 722 / 911 / 552 s, so the test step fell 58% / 62% / 68%. All three Rust jobs, all three bundle jobs, Python, license, notice, DCO and `CI result` passed. Caveat: the cache was written by this branch, not by `main`; a PR against a `main` whose cache was written by the new profile should restore the same artifacts, but that is not measured.
+
+**Not measured:** a steady-state run, meaning a pull request against a `main` whose cache was written by the new profile and the new key. The first `main` run after merging writes that cache, and its numbers, and the numbers of the first PR run after it, belong in the follow-ups. Costs: the repository is public, so hosted runners are free. Weighted minutes (Linux 1x, Windows 2x, macOS 10x) were 20 / 20 / 12 on main and 25 / 21 / 12 on the final head with all three bundles cold; a steady-state PR bundles on Ubuntu only and is expected to cost less, which is not measured.
+
+## What each change does
+
+| Change | Effect (evidence above) |
+|---|---|
+| Dependencies at opt-level 2 | Test run -45% locally (341 s to 189 s); cold build slower, warm workspace build +22 s |
+| `CARGO_PROFILE_DEV_DEBUG=line-tables-only` (CI only) | Cold compile 547 to 353 s Ubuntu, 569 to 362 s macOS, 812 to 702 s Windows; test run also shorter on all three |
+| Cache saved only on `main` | A PR run no longer saves a cache that only that PR reuses, and no longer pushes `main`'s entries toward the 10 GB limit; Windows post-cache step was 67 s on main |
+| Bundle as its own job | Cannot consume the test job's timeout; Windows and macOS bundle only on `main`, tags, or paths that can change bundling |
+| `changes` job | A pull request that only edits `docs/**/*.md` or root Markdown skips the Rust jobs (not run on GitHub yet; unit-tested in `tools/tests/test_ci_changes.py`, including a rename out of Rust code) |
+| `ci-result` | One check for branch protection; none is configured on `main` today (the branch-protection API returns 404 and there are no rulesets) |
+
+Kept as they were: fmt and clippy on all three OSes (there is `cfg(windows)` and `cfg(macos)` code in nord-gui, nord-plugin and nord-core), every test, fuzz case counts, DCO, the Python and ratchet job, the license and notice jobs. Linux already links with lld by default in this toolchain, so no linker change was made. `timeout-minutes` on Windows is 30 as a margin only.
+
+## Implications
+
+- The test binaries are bound by dependency code compiled without optimization and by debuginfo, not by the emulator crates.
+- A cold cache is expensive: after a `Cargo.lock` change or a cache eviction the first run pays the optimized dependency build once.
+- A docs-only change cannot be fully classified by extension: Rust tests read `docs/research/data/**`, `docs/research/sharc-*/**`, `docs/gui-testing.md`, `docs/guides/commands.md` and `.beans/`, so those always run the Rust jobs.
+
+## Follow-ups
+
+- Measure the first `main` run after merge and a steady-state PR run; replace the "not measured" rows here.
+- Open a throwaway docs-only pull request to see the skip and `ci-result` on GitHub end to end. This PR cannot show it: its diff contains code, and the filter looks at the whole PR diff.
+- Delete the caches the temporary probe saved (`probe-old`, `probe-new`, `probe-new-lines`, and the PR-ref caches) from the repository's Actions caches; they count toward the 10 GB limit.
+- If Windows stays the longest job, try `rust-lld` as the linker there and measure.
