@@ -83,8 +83,7 @@ mod tests {
             assert_eq!(stop, Stop::StopPc, "{mode:?}");
             if mode == PollMode::PerAddress {
                 assert!(m.bus.poll.boot_done);
-                let fired = m.bus.poll.entry_fires.iter().filter(|n| **n > 0).count();
-                assert!(fired <= ALLOW.len());
+                assert_eq!(m.bus.poll.entry_fires.len(), ALLOW.len());
                 assert_eq!(m.bus.poll_hits, m.bus.poll.entry_fires.iter().sum::<u64>());
             }
         }

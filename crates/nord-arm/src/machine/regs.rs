@@ -15,40 +15,42 @@ use super::i2c::{I2C_BASE, I2C_PDIN};
 pub const PSC0_BASE: u32 = 0x01C1_0000;
 /// ASSUMED: TI PSC1 base; same confirmation as `PSC0_BASE`.
 pub const PSC1_BASE: u32 = 0x01E2_7000;
-/// ASSUMED: module status registers `MDSTAT0..` offset (one word per module). Confirmed by the TRM
+/// ASSUMED: module status registers `MDSTAT0..` offset (one word per module). Would be confirmed by the TRM
 /// PSC register table; the firmware wait at `0xC0069CCC` reads `base + 0x834` = module 13.
 const MDSTAT: u32 = 0x800;
-/// ASSUMED: module control registers `MDCTL0..` offset (`NEXT` in bits 4..0). Confirmed by the TRM
+/// ASSUMED: module control registers `MDCTL0..` offset (`NEXT` in bits 4..0). Would be confirmed by the TRM
 /// PSC register table, or by the firmware writing `MDCTL13` (`+0xA34`) before that wait.
 const MDCTL: u32 = 0xA00;
 /// ASSUMED: end of both arrays (up to 32 modules); the TRM module count would confirm it.
 const MD_END: u32 = 0x80;
 /// ASSUMED: `MDCTL.NEXT` and `MDSTAT.STATE` share one encoding (0 reset, 1 sync reset, 2 disable,
-/// 3 enable); state is `NEXT` after `PTCMD`. Confirmed by the TRM `MDSTAT` / `MDCTL` field
+/// 3 enable); state is `NEXT` after `PTCMD`. Would be confirmed by the TRM `MDSTAT` / `MDCTL` field
 /// tables.
 const STATE_MASK: u32 = 0x1F;
-/// ASSUMED: SYSCFG0 base and `CFGCHIP2` offset (USB PHY control and status). Confirmed by the TRM
+/// ASSUMED: SYSCFG0 base and `CFGCHIP2` offset (USB PHY control and status). Would be confirmed by the TRM
 /// SYSCFG0 register table.
 pub const SYSCFG0_BASE: u32 = 0x01C1_4000;
+/// ASSUMED: address of `CFGCHIP2` (`SYSCFG0_BASE + 0x184`); same confirmation as `SYSCFG0_BASE`.
 pub const CFGCHIP2: u32 = SYSCFG0_BASE + 0x184;
 /// ASSUMED: `CFGCHIP2.PHYCLKGD`, "PHY clock good" status bit 17; the firmware spins on it after
 /// powering the PHY (`0xC00646F4`, `tst #0x20000`; read from the firmware loop with a
-/// disassembler outside the repository). Confirmed by the TRM `CFGCHIP2` bit table.
+/// disassembler outside the repository). Would be confirmed by the TRM `CFGCHIP2` bit table.
 pub const PHYCLKGD: u32 = 1 << 17;
 
 /// ASSUMED: `ICPDIN` of I2C0 (`i2c::I2C_BASE + i2c::I2C_PDIN`): bit 0 SDA, bit 1 SCL pin levels.
 /// Between transactions both lines are pulled up; the firmware tests both high (`tst #1`,
-/// `tst #2` at `0xC00602F4`) before it drives the bus. Confirmed by the TRM I2C `ICPDIN` table.
+/// `tst #2` at `0xC00602F4`) before it drives the bus. Would be confirmed by the TRM I2C `ICPDIN` table.
 const I2C0_PDIN: u32 = I2C_BASE + I2C_PDIN;
 const PDIN_IDLE: u32 = 0x3;
 /// ASSUMED: USB0 `CTRLR` (software reset in bit 0, self clearing); the firmware sets it and spins
-/// until it reads 0 (`0xC0064628`, `tst #1`, `bne`). Confirmed by the TRM USB0 `CTRLR` table.
+/// until it reads 0 (`0xC0064628`, `tst #1`, `bne`). Would be confirmed by the TRM USB0 `CTRLR` table.
 const USB0_CTRLR: u32 = 0x01E0_0004;
+/// ASSUMED: `USB0 CTRLR.RESET`, bit 0; same confirmation as `USB0_CTRLR`.
 const USB0_RESET: u32 = 1;
 /// ASSUMED: SPI1 `SPIBUF` (receive buffer, TXFULL bit 29, RXEMPTY bit 31). The model reads 0 whatever
 /// was held: received data 0 (the DSP slave answers 0, like the SPI transfer stub
 /// `Hook::SpiTransfer`), RXEMPTY and TXFULL clear, so the driver neither waits nor sees an empty
-/// buffer. Confirmed by the TRM `SPIBUF` table and by capturing the DSP's real replies (OQ51).
+/// buffer. Would be confirmed by the TRM `SPIBUF` table and by capturing the DSP's real replies (OQ51).
 const SPI1_SPIBUF: u32 = 0x01E1_2040;
 
 /// The value a register model answers for a read of `word`, given the content `held` and a reader
