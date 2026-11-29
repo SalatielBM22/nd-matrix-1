@@ -19,7 +19,7 @@
 //! `LoopBack` exit used by anything but `LOOP_BACK`) makes its uop `Unsupported` with nothing
 //! emitted. `cond` outside `0..=15` is not a condition and is `Unsupported` too.
 //!
-//! The mutants `880..=899` belong to this module and its children ([`MUTANTS`]); the
+//! The mutants `880..=893` belong to this module and its children ([`MUTANTS`]); the
 //! memory lowerer's are `850..=879` (`lower_mem::MUTANTS`). `lower_mem/tests.rs` kills them all.
 
 use super::emit::{NCtx, Unsupported};
@@ -37,7 +37,7 @@ mod tests;
 
 use super::lower_mem::mutant;
 
-/// `(id, name)` of the mutation sites of the flow lowerer (block `880..=899` of `mutants.rs`).
+/// `(id, name)` of the mutation sites of the flow lowerer (block `880..=893` of `mutants.rs`; `894..=899` are W3-NINT's).
 #[cfg(test)]
 pub(crate) const MUTANTS: &[(u32, &str)] = &[
     (
