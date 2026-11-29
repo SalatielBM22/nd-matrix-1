@@ -212,7 +212,8 @@ fn print_hits(m: &Machine) {
 
 fn run(args: &[String]) -> Result<(), String> {
     let dir = PathBuf::from(
-        arg(args, "--dir").ok_or("usage: arm_sound_probe --dir DIR [--ticks N] [--note-on T:N:V]")?,
+        arg(args, "--dir")
+            .ok_or("usage: arm_sound_probe --dir DIR [--ticks N] [--note-on T:N:V]")?,
     );
     let ticks: u64 = arg(args, "--ticks")
         .map_or(Ok(2000), |v| v.parse().map_err(|e| format!("--ticks: {e}")))?;
