@@ -18,7 +18,7 @@ One Rust object, `LleEngine`, that boots ARM0 from the user's OS update, lets th
 | `load` | directory layout, preset per image, default audio routes |
 | `engine` | `LleEngine<A: ArmHost>`: composition, `step`, `render`, `digest`, `LleInput` / `LleTelemetry` |
 | `tick_budget` | `TickBudget`, `tick_insns`, `LEGACY_TICK_INSNS`, `HARDWARE_TICK_INSNS`: the ARM instructions per tick, derived from the firmware clocks |
-| `digest_parts` | `LleEngine::digest_parts` (host, ARM, counters, per core), `delivery_digest`, `content_digest`, `delivery_passes` of the message log; `digest()` itself is unchanged |
+| `digest_parts` | `LleEngine::digest_parts` (host, ARM, counters, per core), `delivery_digest`, `content_digest`, `delivery_passes` of the message log; `digest()` itself is unchanged. The log (`record_messages`; `lle_engine_run --delivery` or `--dump-msgs`) holds at most `DEFAULT_MSG_LOG_CAP` entries (2^20, 24 MiB); later messages are counted in `msg_log_dropped` and the tool prints `TRUNCATED` |
 | `tiers`, `arm_tier`, `node`, `tier_chips`, `engine_tiers`, `telemetry` | the fast execution tiers behind `EngineTiers` and their timing (section Tiers) |
 
 Reused unchanged: `AudioBus` / `BusNode` / `CoreNode` / `SyNode` / presets (`crates/nord-sharc/src/runner/`), `Machine` (`crates/nord-arm`), `lle_io` rings and traits (`crates/nord-core`). Added to `nord-sharc`: `BusNode::post` (queue one ARM message for the node's next pass), `AudioBus::{post, every, node_ns, node_levels}` (per-node wall time and input/output `Level` = peak, RMS, first non-zero tick).

@@ -2,6 +2,7 @@
 //! the telemetry file.
 use super::*;
 use nord_lle::tiers::ArmTier;
+use std::path::PathBuf;
 
 fn v(a: &[&str]) -> Vec<String> {
     a.iter().map(|s| s.to_string()).collect()

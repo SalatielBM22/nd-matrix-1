@@ -184,6 +184,21 @@ fn run(
         fnv1a64(&image)
     );
     let (base, idle, n, _) = boot(code, sram, &image)?;
+    out.push_str(&census(&base, &idle, n, budgets, scale)?);
+    Ok(out)
+}
+
+/// Everything after the boot: the boot counters, the store census of the clock and timer windows
+/// (`base` was booted with [`watch_windows`] on) and the per-tick census at every budget. Pure on
+/// its arguments, so a synthetic machine can stand in for the firmware.
+fn census(
+    base: &Machine,
+    idle: &IdleStats,
+    n: u64,
+    budgets: &[u64],
+    scale: usize,
+) -> Result<String, String> {
+    let mut out = String::new();
     let _ = writeln!(
         out,
         "boot: {n} virtual instructions, {} executed, {} skipped (boot ticks are 200,000 instructions, not the engine tick)",
@@ -191,7 +206,7 @@ fn run(
     );
     let _ = writeln!(out, "\n== clock and timer stores of the boot ==");
     out.push_str(&report(base.bus.trace.as_ref().ok_or("no trace")?));
-    out.push_str(&budget_report(&base, budgets, scale)?);
+    out.push_str(&budget_report(base, budgets, scale)?);
     Ok(out)
 }
 
@@ -302,5 +317,67 @@ mod tests {
         assert_eq!(DEFAULT_BUDGETS[0], LEGACY_TICK_INSNS);
         assert_eq!(DEFAULT_BUDGETS[1], HARDWARE_TICK_INSNS);
         assert!(DEFAULT_BUDGETS[1..].windows(2).all(|w| w[0] > w[1]));
+    }
+
+    /// ARM0 spinning on `b .` at 0xC0000000 with the store census on (a booted machine stand-in).
+    fn spin() -> Machine {
+        let mut m = Machine::new();
+        m.bus.watch_registers(&watch_windows());
+        m.bus.mem.write32(0xC000_0000, 0xEAFF_FFFE);
+        m.cpu.r[15] = 0xC000_0000;
+        m
+    }
+
+    #[test]
+    fn the_census_of_a_synthetic_machine_has_every_section_and_is_reproducible() {
+        let idle = IdleStats {
+            executed: 10,
+            skipped: 90,
+            ..Default::default()
+        };
+        let t = census(&spin(), &idle, 100, &[20_000, 10_000], 1).unwrap();
+        assert!(t.starts_with("boot: 100 virtual instructions, 10 executed, 90 skipped"));
+        for s in [
+            "== clock and timer stores of the boot ==",
+            "-- budget 20000 instructions per tick --",
+            "-- budget 10000 instructions per tick --",
+            "== does the budget change the message stream? ==",
+        ] {
+            assert!(t.contains(s), "{s}\n{t}");
+        }
+        assert_eq!(
+            t,
+            census(&spin(), &idle, 100, &[20_000, 10_000], 1).unwrap()
+        );
+        let mut m = spin();
+        m.bus.trace = None;
+        assert_eq!(
+            census(&m, &idle, 0, &[1_000], 1),
+            Err("no trace".to_string())
+        );
+    }
+
+    #[test]
+    fn a_missing_eeprom_file_is_named_and_a_garbage_image_does_not_boot() {
+        let missing = Eeprom::File("/no/such/eeprom.bin".into());
+        let e = run(&[0; 64], &[], &missing, &[1], 1, None).unwrap_err();
+        assert!(e.contains("/no/such/eeprom.bin"), "{e}");
+        assert!(boot(&[0; 64], &[], &vec![0xFFu8; 4 * 0x1_0000]).is_err());
+    }
+
+    /// The real firmware (`NS4_ARM_CODE_166` and `NS4_ARM_SRAM_166`: paths of `bank0_CODE.bin` and
+    /// `bank0_SRAM.bin` of OS 1.66): returns early when either is not set.
+    #[test]
+    fn the_firmware_boots_and_reports_one_budget() {
+        let rd = |v: &str| std::env::var_os(v).and_then(|p| std::fs::read(p).ok());
+        let (Some(code), Some(sram)) = (rd("NS4_ARM_CODE_166"), rd("NS4_ARM_SRAM_166")) else {
+            return;
+        };
+        let t = run(&code, &sram, &Eeprom::Blank, &[19_000], 1, None).unwrap();
+        assert!(t.contains("image bank0_CODE"), "{t}");
+        assert!(
+            t.contains("-- budget 19000 instructions per tick --"),
+            "{t}"
+        );
     }
 }

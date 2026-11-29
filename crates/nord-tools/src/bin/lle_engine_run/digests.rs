@@ -28,6 +28,15 @@ pub fn lines<A: ArmHost>(e: &mut LleEngine<A>) -> String {
             content_digest(log),
             delivery_passes(log)
         );
+        if e.msg_log_dropped > 0 {
+            let _ = writeln!(
+                out,
+                "delivery log TRUNCATED at {} messages, {} more were not logged: the delivery digests cover the first {} only",
+                e.msg_log_cap,
+                e.msg_log_dropped,
+                log.len()
+            );
+        }
     }
     out
 }
@@ -49,5 +58,8 @@ mod tests {
         let kept = lines(&mut e);
         assert!(kept.contains("delivery: 0 messages"), "{kept}");
         assert!(kept.contains("first/p10/p50/p90/last None"), "{kept}");
+        assert!(!kept.contains("TRUNCATED"), "{kept}");
+        e.msg_log_dropped = 4;
+        assert!(lines(&mut e).contains("TRUNCATED at"));
     }
 }

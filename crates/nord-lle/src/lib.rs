@@ -30,6 +30,8 @@ pub mod tier_chips;
 pub mod tiers;
 
 #[cfg(test)]
+mod engine_core_tests;
+#[cfg(test)]
 mod engine_tests;
 #[cfg(test)]
 mod tier_arm_tests;
