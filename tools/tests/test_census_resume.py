@@ -142,3 +142,10 @@ def test_resume_skips_finished_shards_and_restarts_when_the_cases_changed(tmp_pa
     fake = FakeSim()
     lines = run(tmp_path, monkeypatch, fake, jobs=3, resume_run=True)  # other shard layout
     assert len(fake.calls) == 3 and len(lines) == 6, "old outputs discarded, all shards rerun"
+
+
+def test_plus_cases_prepends_plus_line(tmp_path):
+    src = tmp_path / "cases.txt"
+    src.write_text("scr 1 2\n0000 1\n")
+    out = cd.plus_cases(str(src), str(tmp_path / "cases_plus.txt"))
+    assert open(out).read() == "plus\nscr 1 2\n0000 1\n"
