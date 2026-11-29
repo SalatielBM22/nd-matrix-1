@@ -1,17 +1,21 @@
 #!/usr/bin/env python3
-"""Decide which CI jobs a pull request needs, from the paths it changes (D267).
+"""Decide which CI jobs a pull request needs, from the paths it changes (D272).
 
 Usage: python tools/ci_changes.py BASE HEAD   (writes `key=value` lines for $GITHUB_OUTPUT)
 
+Decision D272 in docs/DECISIONS.md; measurements in docs/research/ci-speed.md.
+
 Outputs:
 
-* `rust`: `true` unless every changed path is documentation or task tracking that no Rust
-  test reads. Tests read `docs/research/data/**`, `docs/research/sharc-*/**` and the two
-  Markdown files in `READ_BY_TESTS`, so those still run the full Rust matrix. Pushes to
-  `main` and `v*` tags never call this script: they always run everything.
+* `rust`: `true` unless every changed path is Markdown under `docs/` or at the repository root
+  that no Rust test reads. Tests read `docs/research/data/**`, `docs/research/sharc-*/**`, the
+  two Markdown files in `READ_BY_TESTS` and `.beans/` (`nord-panel` checks that bean ids exist),
+  so those still run the full Rust matrix. Pushes to `main` and `v*` tags never call this
+  script: they always run everything.
 * `bundle_os`: JSON list of the runners that build the CLAP/VST3 bundle. Ubuntu always builds
-  it when Rust runs; Windows and macOS only when a path that can change the bundling
-  (plugin, GUI, panel, xtask, dependency or workflow files) changed.
+  it (the `bundle` job is skipped when `rust` is false); Windows and macOS only when a path that
+  can change the bundling (plugin, core, LLE, GUI, panel, xtask, dependency, bundler or
+  workflow files) changed.
 
 The logic works on plain path lists; git is only used to list the diff.
 """
@@ -28,14 +32,19 @@ READ_BY_TESTS = frozenset({"docs/gui-testing.md", "docs/guides/commands.md"})
 # Prefixes whose changes can alter bundling or packaging on Windows and macOS.
 BUNDLE_PREFIXES = (
     "crates/nord-plugin/",
+    "crates/nord-core/",
+    "crates/nord-lle/",
     "crates/nord-gui/",
     "crates/nord-panel/",
     "crates/xtask/",
     "vendor/",
     ".cargo/",
     ".github/workflows/ci.yml",
+    ".github/actions/",
 )
-BUNDLE_FILES = frozenset({"Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "rust-toolchain"})
+BUNDLE_FILES = frozenset(
+    {"Cargo.toml", "Cargo.lock", "bundler.toml", "rust-toolchain.toml", "rust-toolchain"}
+)
 
 ALL_OS = ["ubuntu-24.04", "windows-latest", "macos-latest"]
 
@@ -44,8 +53,6 @@ def is_rust_irrelevant(path: str) -> bool:
     """True when `path` is documentation or tracking that no Rust test reads."""
     if path in READ_BY_TESTS:
         return False
-    if path.startswith(".beans/"):
-        return True
     if path.endswith(".md") and (path.startswith("docs/") or "/" not in path):
         return True
     return False
@@ -64,19 +71,19 @@ def touches_bundle(paths: list[str]) -> bool:
 def classify(paths: list[str]) -> dict[str, str]:
     """Map changed paths to the `key=value` outputs described in the module docstring."""
     rust = needs_rust(paths)
-    if not rust:
-        bundle_os: list[str] = []
-    elif touches_bundle(paths):
-        bundle_os = list(ALL_OS)
-    else:
-        bundle_os = ALL_OS[:1]
+    # Never empty: a matrix with no entries is an error even for a job that is skipped.
+    bundle_os = list(ALL_OS) if rust and touches_bundle(paths) else ALL_OS[:1]
     return {"rust": "true" if rust else "false", "bundle_os": json.dumps(bundle_os)}
 
 
 def changed_paths(base: str, head: str) -> list[str]:
-    """List the paths changed between `base` and `head` (three-dot: the PR's own changes)."""
+    """List the paths changed between `base` and `head` (three-dot: the PR's own changes).
+
+    `--no-renames` lists both sides of a rename: with rename detection only the destination
+    shows, so moving a Rust file to `docs/x.md` would look like a docs-only change.
+    """
     out = subprocess.run(
-        ["git", "diff", "--name-only", f"{base}...{head}"],
+        ["git", "diff", "--name-only", "--no-renames", f"{base}...{head}"],
         check=True,
         capture_output=True,
         text=True,

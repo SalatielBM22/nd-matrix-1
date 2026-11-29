@@ -12,7 +12,6 @@ import ci_changes as cc  # noqa: E402
 
 def test_docs_and_beans_only_skip_rust():
     paths = [
-        ".beans/ns4-abcd--task.md",
         "docs/ROADMAP.md",
         "docs/research/ci-speed.md",
         "README.md",
@@ -20,7 +19,11 @@ def test_docs_and_beans_only_skip_rust():
     assert not cc.needs_rust(paths)
     out = cc.classify(paths)
     assert out["rust"] == "false"
-    assert json.loads(out["bundle_os"]) == []
+    assert json.loads(out["bundle_os"]) == ["ubuntu-24.04"]
+
+
+def test_beans_run_rust_because_nord_panel_tests_read_them():
+    assert cc.needs_rust([".beans/ns4-abcd--task.md"])
 
 
 def test_markdown_read_by_tests_still_runs_rust():
@@ -53,8 +56,8 @@ def test_empty_diff_skips_rust():
     assert not cc.needs_rust([])
 
 
-def test_dsp_change_bundles_on_ubuntu_only():
-    out = cc.classify(["crates/nord-core/src/organ/mod.rs"])
+def test_sharc_change_bundles_on_ubuntu_only():
+    out = cc.classify(["crates/nord-sharc/src/lib.rs"])
     assert out["rust"] == "true"
     assert json.loads(out["bundle_os"]) == ["ubuntu-24.04"]
 
@@ -62,6 +65,10 @@ def test_dsp_change_bundles_on_ubuntu_only():
 def test_plugin_gui_xtask_and_manifests_bundle_everywhere():
     for path in (
         "crates/nord-plugin/src/lib.rs",
+        "crates/nord-core/src/lib.rs",
+        "crates/nord-lle/src/lib.rs",
+        "bundler.toml",
+        ".github/actions/linux-deps/action.yml",
         "crates/nord-gui/src/main.rs",
         "crates/nord-panel/src/lib.rs",
         "crates/xtask/src/main.rs",
@@ -95,9 +102,31 @@ def test_changed_paths_lists_the_three_dot_diff(tmp_path, monkeypatch):
     assert cc.changed_paths("main", "topic") == ["b.txt"]
 
 
+def test_a_rename_out_of_rust_code_runs_rust(tmp_path, monkeypatch):
+    def git(*args):
+        subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True)
+
+    git("init", "-q", "-b", "main")
+    git("config", "user.email", "t@example.com")
+    git("config", "user.name", "t")
+    src = tmp_path / "crates" / "a" / "src"
+    src.mkdir(parents=True)
+    (src / "lib.rs").write_text("pub fn f() -> u32 { 1 }\n" * 20)
+    (tmp_path / "docs").mkdir()
+    git("add", ".")
+    git("commit", "-q", "-m", "base")
+    git("checkout", "-q", "-b", "topic")
+    git("mv", "crates/a/src/lib.rs", "docs/notes.md")
+    git("commit", "-q", "-m", "move code into docs")
+    monkeypatch.chdir(tmp_path)
+    paths = cc.changed_paths("main", "topic")
+    assert "crates/a/src/lib.rs" in paths
+    assert cc.needs_rust(paths)
+
+
 def test_main_prints_key_value_lines(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(cc, "changed_paths", lambda base, head: ["docs/PRD.md"])
     assert cc.main(["ci_changes.py", "base", "head"]) == 0
     lines = capsys.readouterr().out.splitlines()
-    assert lines == ["rust=false", "bundle_os=[]"]
+    assert lines == ["rust=false", 'bundle_os=["ubuntu-24.04"]']
     assert cc.main(["ci_changes.py"]) == 2

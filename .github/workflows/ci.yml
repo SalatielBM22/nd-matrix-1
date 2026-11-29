@@ -25,7 +25,7 @@ env:
   CARGO_PROFILE_DEV_DEBUG: line-tables-only
 
 jobs:
-  # Decides which jobs a change needs (D268). Pushes to main and v* tags always run everything;
+  # Decides which jobs a change needs (D272). Pushes to main and v* tags always run everything;
   # a pull request that only touches docs or beans skips the Rust jobs. Nothing is required by
   # branch protection today; `ci-result` below is the one check to require if that changes.
   changes:
@@ -82,7 +82,7 @@ jobs:
       - name: Rust cache
         uses: Swatinem/rust-cache@v2
         with:
-          save-if: ${{ github.ref == 'refs/heads/main' || github.head_ref == 'claude/ecstatic-johnson-6n6ydy' }} # TEMP: PR cache for warm measurements
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Install Linux system dependencies
         uses: ./.github/actions/linux-deps
@@ -120,7 +120,7 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           shared-key: bundle
-          save-if: ${{ github.ref == 'refs/heads/main' || github.head_ref == 'claude/ecstatic-johnson-6n6ydy' }} # TEMP: PR cache for warm measurements
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Install Linux system dependencies
         uses: ./.github/actions/linux-deps
