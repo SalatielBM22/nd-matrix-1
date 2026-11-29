@@ -1,0 +1,45 @@
+# bank0_CODE.bin, OS v1.68
+image 5500432 bytes at 0xc0000000
+word 24 MHz (24000000): 3 at 0xc0050370 0xc00698f4 0xc029ee84
+word 100 MHz (100000000): 1 at 0xc0284140
+word 150 MHz (150000000): 0 at 
+word 200 MHz (200000000): 0 at 
+word 228 MHz (228000000): 2 at 0xc00116c8 0xc0011850
+word 300 MHz (300000000): 0 at 
+word 375 MHz (375000000): 0 at 
+word 456 MHz (456000000): 1 at 0xc027aa30
+base PSC0 (0x01c10000): 1 at 0xc0069e44
+base PLL0 (0x01c11000): 2 at 0xc0067170 0xc006d20c
+base SYSCFG0 (0x01c14000): 4 at 0xc0024838 0xc00647c4 0xc0068730 0xc024bb04
+base Timer0 (0x01c20000): 2 at 0xc005036c 0xc00698f0
+base I2C0 (0x01c22000): 1 at 0xc006936c
+base SPI0 (0x01c41000): 1 at 0xc0065714
+base UART0 (0x01c42000): 0 at 
+base UART1 (0x01d0c000): 2 at 0xc00677f8 0xc0067998
+base UART2 (0x01d0d000): 2 at 0xc00677f0 0xc0067990
+base SPI1 (0x01e12000): 1 at 0xc006570c
+base PLL1 (0x01e1a000): 0 at 
+base PSC1 (0x01e27000): 1 at 0xc0069e48
+
+# bank1_CODE.bin, OS v1.68
+image 798912 bytes at 0xc0000000
+word 24 MHz (24000000): 1 at 0xc0014ca4
+word 100 MHz (100000000): 0 at 
+word 150 MHz (150000000): 0 at 
+word 200 MHz (200000000): 0 at 
+word 228 MHz (228000000): 1 at 0xc0003f10
+word 300 MHz (300000000): 0 at 
+word 375 MHz (375000000): 0 at 
+word 456 MHz (456000000): 1 at 0xc00900b8
+base PSC0 (0x01c10000): 1 at 0xc0068c94
+base PLL0 (0x01c11000): 1 at 0xc00207b4
+base SYSCFG0 (0x01c14000): 4 at 0xc001902c 0xc006220c 0xc00636c4 0xc0066ab0
+base Timer0 (0x01c20000): 1 at 0xc0014ca0
+base I2C0 (0x01c22000): 1 at 0xc0060588
+base SPI0 (0x01c41000): 1 at 0xc00203a8
+base UART0 (0x01c42000): 0 at 
+base UART1 (0x01d0c000): 1 at 0xc00202a8
+base UART2 (0x01d0d000): 1 at 0xc00202ac
+base SPI1 (0x01e12000): 1 at 0xc00203a0
+base PLL1 (0x01e1a000): 0 at 
+base PSC1 (0x01e27000): 1 at 0xc0068c90
