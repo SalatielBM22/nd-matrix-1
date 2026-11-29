@@ -3,7 +3,7 @@
 title: Check the cycle model against ADI's documented routine cycle counts
 status: todo
 type: task
-priority: high
+priority: low
 created_at: 2026-11-29T06:13:41Z
 updated_at: 2026-11-29T06:13:41Z
 parent: ns4-4f1r
@@ -21,3 +21,5 @@ parent: ns4-4f1r
 **Out of Scope**: copying vendor source text into the repository (D20); routines the firmware does not use as a goal in themselves
 
 **Summary of Changes**: (fill in on completion)
+
+**Finding (2026-11-29)**: the documented counts are not hardware figures. The libdsp headers say "Measured for an ADSP-21469 using version 3.3.4.11 of the ADSP-214xx Family Simulator" and exclude silicon-anomaly workarounds, so they only show that the simulator has not changed since; they cannot confirm hardware timing. Priority lowered. The useful part is a consistency check of the 2.12.1 simulator against those counts (cheap once a call harness exists) and the slopes (cycles per element), which the model already gets right for straight loops.
