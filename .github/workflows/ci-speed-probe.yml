@@ -1,0 +1,75 @@
+# TEMPORARY (docs/research/ci-speed.md): measures the Cargo profile variants side by side on the
+# real runners in one run, so each change is attributed on the same hardware at the same time.
+# Deleted before the pull request is marked ready.
+name: CI speed probe
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/ci-speed-probe.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_INCREMENTAL: '0'
+  CARGO_TERM_COLOR: never
+
+jobs:
+  probe:
+    name: probe ${{ matrix.variant }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest, macos-latest]
+        variant: [old, new, new-lines]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: probe-${{ matrix.variant }}
+          save-if: 'true'
+
+      - name: Install Linux system dependencies
+        uses: ./.github/actions/linux-deps
+
+      - name: Compile all test targets
+        run: |
+          FLAGS=()
+          case "${{ matrix.variant }}" in
+            old) FLAGS=(--config 'profile.dev.package."*".opt-level=0') ;;
+            new-lines) export CARGO_PROFILE_DEV_DEBUG=line-tables-only ;;
+          esac
+          start=$(date +%s)
+          cargo test --workspace --all-targets --all-features --no-run "${FLAGS[@]}"
+          echo "PROBE compile ${{ matrix.variant }} ${{ matrix.os }} $(( $(date +%s) - start )) s"
+
+      - name: Run all tests
+        run: |
+          FLAGS=()
+          case "${{ matrix.variant }}" in
+            old) FLAGS=(--config 'profile.dev.package."*".opt-level=0') ;;
+            new-lines) export CARGO_PROFILE_DEV_DEBUG=line-tables-only ;;
+          esac
+          start=$(date +%s)
+          status=0
+          cargo test --workspace --all-targets --all-features "${FLAGS[@]}" 2>&1 | tee probe-test.log || status=$?
+          echo "PROBE run ${{ matrix.variant }} ${{ matrix.os }} $(( $(date +%s) - start )) s"
+          awk '/test result:/ { p += $4; f += $6 } END { print "PROBE tests passed=" p " failed=" f }' probe-test.log
+          awk '/Running /{n=$0} /test result:/{ if (match($0, /finished in [0-9.]+s/)) { t = substr($0, RSTART + 12, RLENGTH - 13); printf "%s %s\n", t, n } }' probe-test.log | sort -rn | head -8 | sed 's/^/PROBE slowest /'
+          exit "$status"
