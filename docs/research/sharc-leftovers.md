@@ -91,6 +91,6 @@ The dispatcher walks records through `I0` (`r0 = DM(I0, M1)`, `FEXT` of the opco
 
 - Model the DMA receive of the boot kernel (`DM(0x1080)` and the `0x30024` control register) to run the block stream through the oracle instead of loading the flat image.
 - Find the writer of the SMP record buffer and the count words `DM(0x92416)`, `DM(0x92419)`, and drive the dispatcher with real records.
-- Done 2026-11-29: loop evaluation point measured for first pass, SIMD and jumps in the body (`sharc-loops.md`). Left: a jump first or last in the loop body (126 pinned cases), conditional/backward jumps and calls in the body.
+- Done 2026-11-29: loop evaluation point measured for first pass, SIMD and jumps in the body (`sharc-loops.md`). SEC, MDMA and SPI2 behaviour cannot be measured there (no peripheral model, `sharc-chip-identity.md` section 6). Left: a jump first or last in the loop body (126 pinned cases), conditional/backward jumps and calls in the body.
 - `CB7I/CB15I` with `L = 0`, extended-precision and long-word broadcast loads, `EMUIDLE`, `IICDI`, the extra interrupt cycle of PRM 4-43 (still listed in `sharc-sequencer.md`).
 - `T10a` (jump with dual move) is still raw text in the decoder (2 rows in FX Core1).
