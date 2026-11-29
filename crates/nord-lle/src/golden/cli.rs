@@ -87,16 +87,13 @@ fn parse(args: &[String]) -> Result<Args, String> {
     if a.dir.is_none() && !a.synthetic {
         return Err("usage: lle_golden (--dir DIR | --synthetic) [--scenario NAME]... [--ticks N] [--threads N] [--pins FILE] [--check | --write | --matrix]".into());
     }
+    if a.synthetic && a.mode != Mode::Matrix && (!a.pins_given || a.pins == default_path()) {
+        // the synthetic world writes `name@ticks` keys like the firmware: on the default pin file
+        // it would replace or be compared with the real pins
+        return Err(format!("--synthetic with --write or --check needs --pins FILE other than {} (the default file holds the firmware pins)", default_path().display()));
+    }
     if a.ticks == 0 || a.threads == 0 {
         return Err("--ticks and --threads must be at least 1".into());
-    }
-    // The synthetic pins use the same `name@ticks` keys as the real ones: written to the default
-    // file they would silently replace the pins made from the firmware images.
-    if a.synthetic && a.mode == Mode::Write && (!a.pins_given || a.pins == default_path()) {
-        return Err(format!(
-            "--synthetic --write needs --pins FILE other than {}: synthetic digests share the keys of the real-firmware pins and would replace them",
-            default_path().display()
-        ));
     }
     if a.scenarios.is_empty() {
         a.scenarios = SCENARIOS.iter().collect();
@@ -112,7 +109,12 @@ pub fn run(args: &[String], out: &mut String) -> Result<bool, String> {
         _ => Box::new(SynthWorld),
     };
     let _ = writeln!(out, "world: {}", world.label());
-    let mut pins = Pins::load(&a.pins)?.unwrap_or_default();
+    // the matrix needs no pins: a damaged pin file must not stop it
+    let mut pins = if a.mode == Mode::Matrix {
+        Pins::default()
+    } else {
+        Pins::load(&a.pins)?.unwrap_or_default()
+    };
     let mut ok = true;
     let mut wrote = false;
     for sc in &a.scenarios {
@@ -251,7 +253,7 @@ mod tests {
             let (r, out) = go(args);
             let err = r.unwrap_err();
             assert!(
-                err.contains("--synthetic --write needs --pins FILE"),
+                err.contains("needs --pins FILE other than"),
                 "{err}"
             );
             assert!(out.is_empty(), "nothing ran: {out}");
@@ -305,6 +307,8 @@ mod tests {
             &["--synthetic", "--scenario", "nope"],
             &["--synthetic", "--ticks"],
             &["--synthetic", "--threads", "x"],
+            &["--synthetic", "--write"],
+            &["--synthetic", "--check"],
         ] {
             assert!(go(bad).0.is_err(), "{bad:?}");
         }

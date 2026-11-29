@@ -10,12 +10,16 @@
 //! * `every_tier_and_bus_equals...` needs no pin: it demands that every combination equals the
 //!   baseline run of the same process, and prints which combinations ran and which were skipped.
 //!
+//! The engine tier rows cost one full engine run each, and `tier_arm_tests` already compares every
+//! tier on the real boot, so they run for `fx-chain` only (the scenario with every chip and
+//! three keys); the other scenarios run the bus replay rows.
+//!
 //! `NS4_LLE_TICKS` sets the run length (default `cli::DEFAULT_TICKS`), `NS4_LLE_THREADS` the
 //! highest thread count of the bus rows (default `cli::DEFAULT_THREADS`).
 
 use super::cli::{DEFAULT_THREADS, DEFAULT_TICKS};
-use super::fw::{dir_from_env, FirmwareWorld};
-use super::matrix::run_matrix;
+use super::fw::{dir_from_env, FirmwareWorld, DIR_ENV};
+use super::matrix::run_matrix_rows;
 use super::pin::{default_path, diff, key, Pins};
 use super::run::run_engine;
 use super::scenario::SCENARIOS;
@@ -58,7 +62,7 @@ fn world_from(dir: Option<PathBuf>) -> Option<FirmwareWorld> {
     };
     match FirmwareWorld::open(&dir) {
         Ok(w) => Some(w),
-        Err(e) => panic!("NS4_LLE_DIR is set but unusable: {e}"),
+        Err(e) => panic!("{DIR_ENV} is set but unusable: {e}"),
     }
 }
 
@@ -117,7 +121,7 @@ fn every_tier_and_bus_equals_the_baseline_when_the_images_are_present() {
     let threads = env_num("NS4_LLE_THREADS", DEFAULT_THREADS as u64) as usize;
     let mut failed = Vec::new();
     for sc in SCENARIOS.iter().filter(|s| s.pending.is_none()) {
-        let rep = run_matrix(&w, sc, ticks, threads);
+        let rep = run_matrix_rows(&w, sc, ticks, threads, sc.name == "fx-chain");
         eprintln!("{}", rep.render());
         if !rep.ok() {
             failed.push(sc.name);

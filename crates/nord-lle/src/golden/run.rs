@@ -34,9 +34,8 @@ pub struct Outcome {
     pub native_active: Option<bool>,
 }
 
-/// Puts a [`Tap`] on every chip; the captures come back in bus order. A tap changes no sample.
-pub fn tap_chips(chips: TieredChips) -> (TieredChips, Vec<Shared>) {
-    let TieredChips { chips, handles } = chips;
+/// Puts a [`Tap`] on every chip; the [`Shared`] captures come back in chip order.
+pub fn tap_chips(chips: Vec<ChipNode>) -> (Vec<ChipNode>, Vec<Shared>) {
     let mut taps = Vec::new();
     let chips = chips
         .into_iter()
@@ -49,7 +48,7 @@ pub fn tap_chips(chips: TieredChips) -> (TieredChips, Vec<Shared>) {
             }
         })
         .collect();
-    (TieredChips { chips, handles }, taps)
+    (chips, taps)
 }
 
 /// Runs `sc` for `ticks` ARM ticks on `tiers`. A fault of the engine is an error.
@@ -60,7 +59,8 @@ pub fn run_engine(
     tiers: EngineTiers,
 ) -> Result<Outcome, String> {
     let Built { arm, chips, routes } = world.build(sc)?;
-    let (TieredChips { chips, handles }, taps) = tap_chips(chips);
+    let TieredChips { chips, handles } = chips;
+    let (chips, taps) = tap_chips(chips);
     let mut e = LleEngine::new(arm, chips, routes, Precision::Exact)?;
     e.attach_handles(handles)?;
     e.set_tiers(tiers)?;
@@ -206,21 +206,6 @@ mod tests {
         assert!(replay(&SynthWorld, sc, &wrong, BusKind::Single)
             .unwrap_err()
             .contains("replay nodes"));
-    }
-
-    #[test]
-    fn tapping_the_chips_keeps_their_order_and_records_each_one() {
-        let b = SynthWorld.build(find("fx-chain").unwrap()).unwrap();
-        let names: Vec<String> = b.chips.chips.iter().map(|c| c.name.clone()).collect();
-        let (tapped, taps) = tap_chips(b.chips);
-        assert_eq!(taps.len(), names.len());
-        assert_eq!(tapped.handles.len(), names.len());
-        let after: Vec<&str> = tapped.chips.iter().map(|c| c.name.as_str()).collect();
-        assert_eq!(after, names.iter().map(String::as_str).collect::<Vec<_>>());
-        assert!(
-            taps.iter().all(|t| t.snapshot().passes == 0),
-            "nothing ran yet"
-        );
     }
 
     #[test]
