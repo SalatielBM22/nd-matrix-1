@@ -1,6 +1,6 @@
 //! Arguments of `lle_engine_run`.
 
-use super::tiers;
+use super::{boot, tiers};
 use nord_core::lle_io::LleEvent;
 use nord_lle::keybed::InputMode;
 use nord_lle::tick_budget::TickBudget;
@@ -16,6 +16,7 @@ pub struct Args {
     pub wav: Option<String>,
     pub dump_msgs: Option<PathBuf>,
     pub tier: tiers::TierOpts,
+    pub boot: boot::BootOpts,
     pub budget: Option<TickBudget>,
     pub delivery: bool,
     pub input: InputMode,
@@ -47,6 +48,14 @@ fn parse_event(kind: &str, v: &str) -> Result<(u64, LleEvent), String> {
                 velocity: 0,
             },
         )),
+        ("--cc", [t, c, v]) => Ok((
+            *t,
+            LleEvent::ControlChange {
+                channel: 0,
+                controller: u8::try_from(*c).map_err(|_| bad())?,
+                value: u8::try_from(*v).map_err(|_| bad())?,
+            },
+        )),
         _ => Err(bad()),
     }
 }
@@ -62,6 +71,7 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
         wav: None,
         dump_msgs: None,
         tier: tiers::TierOpts::default(),
+        boot: boot::BootOpts::default(),
         budget: None,
         delivery: false,
         input: InputMode::default(),
@@ -73,7 +83,7 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
             "--dir" => a.dir = val()?.into(),
             "--ticks" => a.ticks = val()?.parse().map_err(|e| format!("--ticks: {e}"))?,
             "--runs" => a.runs = val()?.parse().map_err(|e| format!("--runs: {e}"))?,
-            "--note-on" | "--note-off" => a.events.push(parse_event(k, &val()?)?),
+            "--note-on" | "--note-off" | "--cc" => a.events.push(parse_event(k, &val()?)?),
             "--npno" => a.npno = Some(val()?.into()),
             "--no-arm" => a.no_arm = true,
             "--wav" => a.wav = Some(val()?),
@@ -86,7 +96,7 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
                     .ok_or(format!("--input-mode {v:?}: expected instant or paced"))?;
             }
             _ => {
-                if !a.tier.flag(k, &mut val)? {
+                if !a.tier.flag(k, &mut val)? && !a.boot.flag(k, &mut val)? {
                     return Err(format!("unknown argument {k:?}"));
                 }
             }
@@ -94,6 +104,9 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
     }
     if a.dir.as_os_str().is_empty() || a.runs == 0 {
         return Err("usage: lle_engine_run --dir DIR [--ticks N] [--runs N] [--note-on T:N:V]... [--note-off T:N]... [--npno FILE] [--no-arm] [--wav OUT]".into());
+    }
+    if a.no_arm && a.boot.is_set() {
+        return Err("--boot-log and --volume need the ARM (drop --no-arm)".into());
     }
     a.tier.check()?;
     a.events.sort_by_key(|e| e.0);
@@ -109,6 +122,29 @@ mod tests {
         assert!(parse_event("--note-on", "1:60:127").is_ok());
         assert!(parse_event("--note-on", "1:60:128").is_err());
         assert!(parse_event("--note-off", "1:200").is_err());
+    }
+
+    #[test]
+    fn boot_options_conflict_with_no_arm() {
+        let v = |s: &[&str]| s.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        assert!(parse(&v(&["--dir", "d", "--no-arm", "--volume", "127"])).is_err());
+        assert!(parse(&v(&["--dir", "d", "--volume", "127"])).is_ok());
+    }
+
+    #[test]
+    fn a_controller_event_carries_its_values_and_rejects_big_ones() {
+        assert!(matches!(
+            parse_event("--cc", "5:64:127").unwrap(),
+            (
+                5,
+                LleEvent::ControlChange {
+                    channel: 0,
+                    controller: 64,
+                    value: 127
+                }
+            )
+        ));
+        assert!(parse_event("--cc", "5:64:128").is_err());
     }
 
     #[test]

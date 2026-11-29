@@ -75,6 +75,8 @@ pub struct Machine {
     pub null_calls: Vec<(u32, u32)>,
     /// Every null call, also those past `NULL_CALL_CAP`.
     pub null_call_count: u64,
+    /// `Hook::Count` entries: `pc -> (calls, r0..r3 of the last call)`.
+    pub hit_counts: std::collections::BTreeMap<u32, (u64, [u32; 4])>,
     /// `WFI` instructions executed (both run paths: the rest of the budget is skipped).
     pub wfi: u64,
     /// Interrupts injected while the CPSR I bit was set (`inject_irq` ignores the mask, as the
@@ -117,6 +119,7 @@ impl Machine {
             hooks: HashMap::new(),
             null_calls: Vec::new(),
             null_call_count: 0,
+            hit_counts: Default::default(),
             wfi: 0,
             irq_while_masked: 0,
             null_guard: false,
