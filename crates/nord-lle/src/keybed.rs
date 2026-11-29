@@ -207,14 +207,14 @@ mod tests {
     #[test]
     fn long_run_rate_is_exactly_31250_over_10_bits() {
         let mut p = UartPacer::default();
-        p.push(&vec![0x55; 20_000]);
-        // 192 ticks carry exactly 25 bytes (192 * 31250 = 25 * 240000); 192,000 ticks stay on
-        // the schedule, a baud off by one in 31,250 would deliver 8 bytes more
+        p.push(&vec![0x55; 25_000]);
+        // 192 ticks carry exactly 25 bytes (192 * 31250 = 25 * 240000); 800 times that is 20,000
+        // bytes, so a baud off by one in 31,250 would change the count
         let mut n = 0;
-        for _ in 0..192_000 {
+        for _ in 0..153_600 {
             n += u32::from(p.step().is_some());
         }
-        assert_eq!(n, 25_000 - 5000);
+        assert_eq!(n, 20_000);
         assert_eq!(p.pending(), 5000);
     }
 
