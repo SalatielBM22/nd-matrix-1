@@ -48,7 +48,7 @@ const USB0_RESET: u32 = 1;
 /// ASSUMED: SPI1 `SPIBUF` (receive buffer, TXFULL bit 29, RXEMPTY bit 31). The model reads 0 whatever
 /// was held: received data 0 (the DSP slave answers 0, like the SPI transfer stub
 /// `Hook::SpiTransfer`), RXEMPTY and TXFULL clear, so the driver neither waits nor sees an empty
-/// buffer. Confirmed by the TRM `SPIBUF` table and by capturing the DSP's real replies (OQ49).
+/// buffer. Confirmed by the TRM `SPIBUF` table and by capturing the DSP's real replies (OQ51).
 const SPI1_SPIBUF: u32 = 0x01E1_2040;
 
 /// The value a register model answers for a read of `word`, given the content `held` and a reader

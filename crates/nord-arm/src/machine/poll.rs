@@ -226,7 +226,7 @@ impl PollBreaker {
 /// run, `arm-poll-census` with `NS4_ALLOW`); the wait conditions were read from the firmware with
 /// a disassembler outside the repository, so no test here can check them. A model of the real
 /// device (PRU, the `0x01D04000` block, the GPIO pin) or the TRM and schematic would confirm and
-/// replace each entry (OQ49).
+/// replace each entry (OQ51).
 ///
 /// Every entry is boot only: the census (`docs/research/arm-poll-census.md`) shows no word of it
 /// is forced after the boot reaches the main loop, in 1,900 ticks of load, idle and key events.
