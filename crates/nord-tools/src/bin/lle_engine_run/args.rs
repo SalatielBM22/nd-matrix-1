@@ -97,6 +97,9 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
     if a.dir.as_os_str().is_empty() || a.runs == 0 {
         return Err("usage: lle_engine_run --dir DIR [--ticks N] [--runs N] [--note-on T:N:V]... [--note-off T:N]... [--npno FILE] [--no-arm] [--wav OUT]".into());
     }
+    if a.no_arm && a.boot.is_set() {
+        return Err("--boot-log and --volume need the ARM (drop --no-arm)".into());
+    }
     a.tier.check()?;
     a.events.sort_by_key(|e| e.0);
     Ok(a)
@@ -111,6 +114,13 @@ mod tests {
         assert!(parse_event("--note-on", "1:60:127").is_ok());
         assert!(parse_event("--note-on", "1:60:128").is_err());
         assert!(parse_event("--note-off", "1:200").is_err());
+    }
+
+    #[test]
+    fn boot_options_conflict_with_no_arm() {
+        let v = |s: &[&str]| s.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        assert!(parse(&v(&["--dir", "d", "--no-arm", "--volume", "127"])).is_err());
+        assert!(parse(&v(&["--dir", "d", "--volume", "127"])).is_ok());
     }
 
     #[test]

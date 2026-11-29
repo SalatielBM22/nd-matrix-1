@@ -24,7 +24,15 @@ const CORE_FROM_MANAGER: u32 = 0x30;
 const MANAGER_VTABLE: u32 = 0xC02B_06D0;
 /// Functions of the sound chain counted by `Hook::Count` (entry addresses, OS v1.66,
 /// `piano-sound-load.md` and `keydown-paths.md`; names are this note's labels).
-const WATCH: [(u32, &str); 10] = [
+const WATCH: [(u32, &str); 12] = [
+    (
+        0xC008_5630,
+        "MIDI note-on handler (control: the note arrives)",
+    ),
+    (
+        0xC00B_C7AC,
+        "key object slot 3 (control: key object reached)",
+    ),
     (0xC00C_0444, "loader dispatch(manager, op, ..)"),
     (0xC009_4EA0, "library file read"),
     (0xC009_6264, "library directory lookup"),
@@ -40,10 +48,10 @@ const WATCH: [(u32, &str); 10] = [
 /// `[core + 4 + 4 * layer]` is the bound sound object (core = manager 0 + `CORE_FROM_MANAGER`).
 /// Pool object layout: id word and layer/state byte offsets, object stride.
 const POOL_ID: u32 = 0x6420;
-const POOL_STRIDE: u32 = 0x64D0;
-/// Pool header: `[pool + 4]` = object count; object array pointer chain.
+/// Id word of a pool object that holds no file (observed in the Rust boot, EMPIRICAL).
+const UNLOADED: u32 = 0xFFFF_FFFF;
+/// `[pool + 4]` = object count.
 const POOL_COUNT: u32 = 4;
-const POOL_ARRAY: [u32; 3] = [0x18, 0x20, 0x40];
 
 /// What the probe reads from the ARM heap.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -53,13 +61,16 @@ struct SoundState {
     /// Pool object count (`[pool + 4]`), objects with a non-zero id, first ids.
     pool_count: u32,
     pool_loaded: u32,
+    /// Objects whose id word is the sentinel `UNLOADED` and objects whose id word is 0.
+    pool_sentinel: u32,
+    pool_zero: u32,
     first_ids: Vec<u32>,
     /// `[core + 4]` and `[core + 8]`: the bound sound objects of layer 0 and 1.
     bound: [u32; 2],
 }
 
 /// Reads the state through `rd` (an ARM word reader), so tests need no machine.
-fn read_state(rd: &mut dyn FnMut(u32) -> u32, managers: [u32; 2]) -> SoundState {
+fn read_state(rd: &mut dyn FnMut(u32) -> u32, managers: [u32; 2], objects: &[u32]) -> SoundState {
     let mut s = SoundState::default();
     for m in managers {
         let (vt, pool, st) = (rd(m), rd(m + 4), rd(m + 8));
@@ -68,13 +79,14 @@ fn read_state(rd: &mut dyn FnMut(u32) -> u32, managers: [u32; 2]) -> SoundState 
     let pool = s.managers[0].2;
     if s.managers[0].1 == MANAGER_VTABLE && pool != 0 {
         s.pool_count = rd(pool + POOL_COUNT).min(256);
-        let mut p = pool;
-        for off in POOL_ARRAY {
-            p = rd(p + off);
-        }
-        for i in 0..s.pool_count {
-            let id = rd(p.wrapping_add(i * POOL_STRIDE + POOL_ID));
-            if id != 0 {
+    }
+    // The objects come from the vtable scan (heap layout differs between the Python harness and
+    // the Rust boot, so no pointer chain is followed); an id word is `UNLOADED` until a load.
+    for &o in objects {
+        match rd(o.wrapping_add(POOL_ID)) {
+            UNLOADED => s.pool_sentinel += 1,
+            0 => s.pool_zero += 1,
+            id => {
                 s.pool_loaded += 1;
                 if s.first_ids.len() < 4 {
                     s.first_ids.push(id);
@@ -131,14 +143,19 @@ fn find_managers(rd: &mut dyn FnMut(u32) -> u32) -> [u32; 2] {
     }
 }
 
+/// Addresses of the pool sound objects (vtable `SOUND_VTABLE`), at most 256.
+fn find_objects(rd: &mut dyn FnMut(u32) -> u32) -> Vec<u32> {
+    scan(rd, HEAP, SOUND_VTABLE, 256).0
+}
+
 fn print_state(tag: &str, s: &SoundState) {
     println!("[{tag}]");
     for (m, vt, pool, st) in &s.managers {
         println!("  manager {m:#010x} vtable {vt:#010x} pool {pool:#010x} storage {st:#010x}");
     }
     println!(
-        "  pool objects {} with id {} first ids {:x?}",
-        s.pool_count, s.pool_loaded, s.first_ids
+        "  pool count word {}; id word: {} unloaded (0xFFFFFFFF), {} zero, {} loaded, first ids {:x?}",
+        s.pool_count, s.pool_sentinel, s.pool_zero, s.pool_loaded, s.first_ids
     );
     println!(
         "  [core+4] {:#010x}  [core+8] {:#010x}  => sound {}",
@@ -221,9 +238,10 @@ fn run(args: &[String]) -> Result<(), String> {
         if im.eeprom.is_some() { "yes" } else { "none" }
     );
     let mgrs = find_managers(&mut |a| arm.machine.read32(a));
+    let objs = find_objects(&mut |a| arm.machine.read32(a));
     print_state(
         "after boot",
-        &read_state(&mut |a| arm.machine.read32(a), mgrs),
+        &read_state(&mut |a| arm.machine.read32(a), mgrs, &objs),
     );
     print_scan(&mut |a| arm.machine.read32(a));
     let (mut counts, mut buf) = ([0u64; 8], Vec::new());
@@ -238,7 +256,7 @@ fn run(args: &[String]) -> Result<(), String> {
     }
     print_state(
         &format!("after {ticks} ticks"),
-        &read_state(&mut |a| arm.machine.read32(a), mgrs),
+        &read_state(&mut |a| arm.machine.read32(a), mgrs, &objs),
     );
     print_scan(&mut |a| arm.machine.read32(a));
     print_hits(&arm.machine);
@@ -264,37 +282,36 @@ mod tests {
     }
 
     #[test]
-    fn unbound_core_and_empty_pool_read_as_unbound() {
+    fn an_all_sentinel_pool_reads_as_unloaded_and_unbound() {
+        let objs = [0x2000, 0x2000 + 0x64D0];
         let m = mem(&[
             (MANAGERS[0], MANAGER_VTABLE),
             (MANAGERS[0] + 4, 0x1000),
-            (0x1000 + 4, 2),
+            (0x1000 + POOL_COUNT, 2),
+            (objs[0] + POOL_ID, UNLOADED),
+            (objs[1] + POOL_ID, UNLOADED),
         ]);
-        let s = read_state(&mut |a| *m.get(&a).unwrap_or(&0), MANAGERS);
-        assert_eq!(s.pool_count, 2);
-        assert_eq!(s.pool_loaded, 0);
+        let s = read_state(&mut |a| *m.get(&a).unwrap_or(&0), MANAGERS, &objs);
+        assert_eq!((s.pool_count, s.pool_sentinel, s.pool_loaded), (2, 2, 0));
         assert_eq!(s.bound, [0, 0]);
     }
 
     #[test]
-    fn loaded_pool_objects_and_bound_word_are_counted() {
-        let (pool, a1, a2, arr) = (0x1000, 0x2000, 0x3000, 0x4000);
+    fn positive_control_loaded_objects_and_a_bound_word_are_seen() {
+        let objs = [0x2000, 0x3000, 0x4000];
         let m = mem(&[
             (MANAGERS[0], MANAGER_VTABLE),
-            (MANAGERS[0] + 4, pool),
-            (pool + POOL_COUNT, 3),
-            (pool + POOL_ARRAY[0], a1),
-            (a1 + POOL_ARRAY[1], a2),
-            (a2 + POOL_ARRAY[2], arr),
-            (arr + POOL_ID, 1),
-            (arr + POOL_STRIDE + POOL_ID, 0),
-            (arr + 2 * POOL_STRIDE + POOL_ID, 5),
-            (MANAGERS[0] + CORE_FROM_MANAGER + 4, arr),
+            (MANAGERS[0] + 4, 0x1000),
+            (0x1000 + POOL_COUNT, 3),
+            (objs[0] + POOL_ID, 1),
+            (objs[1] + POOL_ID, UNLOADED),
+            (objs[2] + POOL_ID, 5),
+            (MANAGERS[0] + CORE_FROM_MANAGER + 4, objs[0]),
         ]);
-        let s = read_state(&mut |a| *m.get(&a).unwrap_or(&0), MANAGERS);
-        assert_eq!((s.pool_count, s.pool_loaded), (3, 2));
+        let s = read_state(&mut |a| *m.get(&a).unwrap_or(&0), MANAGERS, &objs);
+        assert_eq!((s.pool_loaded, s.pool_sentinel, s.pool_zero), (2, 1, 0));
         assert_eq!(s.first_ids, vec![1, 5]);
-        assert_eq!(s.bound[0], arr);
+        assert_eq!(s.bound[0], objs[0]);
     }
 
     #[test]
@@ -311,7 +328,7 @@ mod tests {
             (MANAGERS[0] + 4, 0x1000),
             (0x1000 + 4, 9),
         ]);
-        let s = read_state(&mut |a| *m.get(&a).unwrap_or(&0), MANAGERS);
+        let s = read_state(&mut |a| *m.get(&a).unwrap_or(&0), MANAGERS, &[]);
         assert_eq!(s.pool_count, 0);
     }
 

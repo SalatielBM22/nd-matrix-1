@@ -73,3 +73,25 @@ def test_main_prints_json_for_one_and_two_files(tmp_path, capsys):
     assert w.main([str(p), str(q)]) == 0
     assert '"shape_error_db": null' in capsys.readouterr().out
     assert w.main([]) == 2
+
+
+def test_extensible_header_is_read_by_its_sub_format():
+    pcm = tone(440).astype("<f4").tobytes()
+    fmt = struct.pack("<HHIIHH", 0xFFFE, 2, RATE, RATE * 8, 8, 32)
+    fmt += struct.pack("<HHI", 22, 32, 3) + struct.pack("<H", 3) + bytes(14)
+    body = (
+        b"WAVEfmt "
+        + struct.pack("<I", len(fmt))
+        + fmt
+        + b"data"
+        + struct.pack("<I", len(pcm))
+        + pcm
+    )
+    y, rate = w.read_wav(b"RIFF" + struct.pack("<I", len(body)) + body)
+    assert rate == RATE and y.shape[1] == 2 and np.max(np.abs(y)) > 0.4
+
+
+def test_low_rate_leaves_out_bands_above_nyquist_without_nan():
+    s = w.stats(tone(300), RATE)
+    assert "8000-16000" not in s["band_mean_db"]
+    assert all(np.isfinite(v) for v in s["band_mean_db"].values())

@@ -5,7 +5,7 @@
 //! tick instead. The FX master level is 0 until a volume event, so one is injected on request.
 //! Without either option the run is the old one (all zero on every program).
 
-use nord_lle::arm::{Arm0, ArmHost};
+use nord_lle::arm::ArmHost;
 use nord_lle::load::{master_volume_message, parse_boot_log, BootLogArm};
 use std::path::PathBuf;
 
@@ -36,6 +36,11 @@ impl BootOpts {
         Ok(true)
     }
 
+    /// True when either option was given.
+    pub fn is_set(&self) -> bool {
+        self.log.is_some() || self.volume.is_some()
+    }
+
     /// The messages to hand the engine before the ARM's own: the recorded boot stream, then the
     /// volume event. Empty when neither option was given.
     pub fn messages(&self) -> Result<Vec<nord_arm::machine::grouper::Message>, String> {
@@ -53,7 +58,7 @@ impl BootOpts {
 
     /// `arm` wrapped so the messages of [`Self::messages`] arrive on the first tick (unchanged
     /// when there are none).
-    pub fn wrap(&self, arm: Arm0) -> Result<Box<dyn ArmHost>, String> {
+    pub fn wrap<A: ArmHost + 'static>(&self, arm: A) -> Result<Box<dyn ArmHost>, String> {
         let m = self.messages()?;
         Ok(if m.is_empty() {
             Box::new(arm)
@@ -91,6 +96,38 @@ mod tests {
         assert!(o.messages().unwrap().is_empty());
         o.volume = Some(127);
         assert_eq!(o.messages().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_log_file_and_volume_are_replayed_in_order_through_wrap() {
+        use nord_lle::arm::FakeArm;
+        let dir = std::env::temp_dir().join(format!("a52_boot_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("boot_log.jsonl");
+        std::fs::write(
+            &f,
+            concat!(
+                "{\"phase\": \"boot\", \"comm\": 3, \"path\": 1, \"w1\": \"0x92406\", \"w2\": \"0x2a\", \"pc\": \"0x10\"}
+",
+                "{\"phase\": \"settle 1\", \"comm\": 1, \"path\": 1, \"w1\": \"0x1\", \"w2\": \"0x2\"}
+"
+            ),
+        )
+        .unwrap();
+        let o = BootOpts {
+            log: Some(f),
+            volume: Some(127),
+        };
+        assert!(o.is_set());
+        let mut arm = o.wrap(FakeArm::default()).unwrap();
+        let mut out = Vec::new();
+        arm.take_messages(&mut out);
+        assert_eq!(out.len(), 2);
+        assert_eq!(
+            (out[0].comm, out[0].word1, out[0].word2),
+            (3, 0x92406, 0x2a)
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

@@ -26,18 +26,21 @@ def read_wav(data: bytes) -> tuple[np.ndarray, int]:
     """`(frames x channels float64 in -1..1, sample rate)` of a PCM16 or float32 RIFF WAV."""
     if data[:4] != b"RIFF" or data[8:12] != b"WAVE":
         raise ValueError("not a RIFF WAVE file")
-    pos, fmt, pcm = 12, None, None
+    pos, fmt, fmt_body, pcm = 12, None, b"", None
     while pos + 8 <= len(data):
         tag, size = data[pos : pos + 4], struct.unpack_from("<I", data, pos + 4)[0]
         body = data[pos + 8 : pos + 8 + size]
         if tag == b"fmt ":
             fmt = struct.unpack_from("<HHIIHH", body, 0)
+            fmt_body = body
         elif tag == b"data":
             pcm = body
         pos += 8 + size + (size & 1)
     if fmt is None or pcm is None:
         raise ValueError("missing fmt or data chunk")
     code, ch, rate, _, _, bits = fmt
+    if code == 0xFFFE and len(fmt_body) >= 26:  # WAVE_FORMAT_EXTENSIBLE: sub-format code first
+        code = struct.unpack_from("<H", fmt_body, 24)[0]
     if (code, bits) == (3, 32):
         x = np.frombuffer(pcm[: len(pcm) // 4 * 4], dtype="<f4").astype(np.float64)
     elif (code, bits) == (1, 16):
@@ -94,7 +97,12 @@ def stats(x: np.ndarray, rate: int) -> dict:
     rms_blocks = [db(np.sqrt(np.mean(x[i : i + blk] ** 2))) for i in range(0, len(x), blk)]
     cents = [c for i in range(0, len(x), blk) if (c := centroid(x[i : i + blk], rate)) is not None]
     spec, f = log_spectrum(x, rate)
-    bands = {f"{lo}-{hi}": float(np.mean(spec[(f >= lo) & (f < hi)])) for lo, hi in BANDS_HZ}
+    # a band with no bin (above Nyquist at low rates) is left out instead of giving NaN
+    bands = {
+        f"{lo}-{hi}": float(np.mean(spec[sel]))
+        for lo, hi in BANDS_HZ
+        if (sel := (f >= lo) & (f < hi)).any()
+    }
     corr = None
     if x.shape[1] == 2 and np.std(x[:, 0]) > 1e-9 and np.std(x[:, 1]) > 1e-9:
         corr = float(np.corrcoef(x[:, 0], x[:, 1])[0, 1])

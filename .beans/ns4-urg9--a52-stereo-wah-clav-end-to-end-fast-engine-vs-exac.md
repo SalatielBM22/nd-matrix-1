@@ -25,6 +25,6 @@ One program rendered by both engines from the same MIDI, compared with numbers, 
 Fixing the sound bind in product code beyond a minimal proof, DSP parameter changes, committing WAVs, firmware bytes or derived tables.
 
 ## Summary of Changes
-- `docs/research/a52-end-to-end.md`: fast engine audible (peak -13.1 dBFS, RMS -31.2), exact LLE all zero in 4 configurations; first break = empty ARM sound library (0 of 120 pool objects loaded, select and bind never called, `[core+4]` = 0); second break = `lle_engine_run` without boot stream and volume silent on every program (organ control audible with the new flags).
+- `docs/research/a52-end-to-end.md`: fast engine audible (peak -13.1 dBFS, RMS -31.2), exact LLE all zero in 4 configurations; first break = no sound library served and nothing binds (0 of 120 pool objects loaded, select and bind never called, `[core+4]` = 0); second break = `lle_engine_run` without boot stream and volume silent on every program (organ control audible with the new flags).
 - `a52_chain` (counters-only ARM probe), `Hook::Count`, `lle_engine_run --cc --boot-log --volume`, `tools/wav_stats.py`, OQ49, OQ50, `lle-engine.md` CLI row.
 - No WAV, firmware byte or derived table committed.
