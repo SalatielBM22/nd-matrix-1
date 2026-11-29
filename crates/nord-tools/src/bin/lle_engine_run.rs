@@ -7,7 +7,7 @@
 //! lle_engine_run --dir DIR [--ticks N] [--runs N] [--note-on TICK:NOTE:VEL]... [--note-off TICK:NOTE]...
 //!                [--npno FILE] [--no-arm] [--wav OUT] [--dump-msgs DIR]
 //!                [--arm-tier baseline|sb|sb-native] [--sharc-tier interp|uop|uop-native]
-//!                [--warmup N] [--telemetry FILE] [--check-baseline]
+//!                [--warmup N] [--telemetry FILE] [--check-baseline] [--input-mode instant|paced]
 //!   DIR      image directory, layout in `nord_lle::load` (arm/, PNO/, ORG/, SY/, SMP/, FX/)
 //!   --ticks  ARM timer ticks to run after the boot (24,000 = 1 s of virtual time), default 2400
 //!   --runs   how many times to run the whole thing for the determinism check (default 2)
@@ -17,12 +17,15 @@
 //!            `--features nord-lle/sb-native` / `nord-lle/uop-native`, else the run is refused)
 //!   --warmup  ticks excluded from the timing percentiles (counters and state are not reset)
 //!   --telemetry  writes the tier report (ARM tick and SHARC pass p50/p99/max, uop step split) as JSON
+//!   --input-mode  `instant` (default, today's behaviour) queues each MIDI message at once; `paced`
+//!            delivers one byte per 7.68 ticks (31250 baud, `docs/research/keybed-link.md`)
 //!   --check-baseline  one more run on the baseline tiers; digest and host buffer must be identical
 //!   a fault in any run exits non-zero; data bytes (note, velocity) must be 0..=127
 //! ```
 use nord_core::lle_io::{link, LleEvent, LleInput};
 use nord_lle::arm::{Arm0, ArmHost, FakeArm};
 use nord_lle::engine::{LleEngine, LoggedMsg, Precision};
+use nord_lle::keybed::{InputMode, PacedHost};
 use nord_lle::load::{build_chips, default_routes, read_dir};
 use nord_lle::telemetry::LleTierTelemetry;
 use nord_lle::tier_chips::build_tiered_chips;
@@ -46,6 +49,7 @@ struct Args {
     wav: Option<String>,
     dump_msgs: Option<PathBuf>,
     tier: tiers::TierOpts,
+    input: InputMode,
 }
 
 fn parse_event(kind: &str, v: &str) -> Result<(u64, LleEvent), String> {
@@ -89,6 +93,7 @@ fn parse(args: &[String]) -> Result<Args, String> {
         wav: None,
         dump_msgs: None,
         tier: tiers::TierOpts::default(),
+        input: InputMode::default(),
     };
     let mut it = args.iter();
     while let Some(k) = it.next() {
@@ -102,6 +107,11 @@ fn parse(args: &[String]) -> Result<Args, String> {
             "--no-arm" => a.no_arm = true,
             "--wav" => a.wav = Some(val()?),
             "--dump-msgs" => a.dump_msgs = Some(val()?.into()),
+            "--input-mode" => {
+                let v = val()?;
+                a.input = InputMode::parse(&v)
+                    .ok_or(format!("--input-mode {v:?}: expected instant or paced"))?;
+            }
             _ => {
                 if !a.tier.flag(k, &mut val)? {
                     return Err(format!("unknown argument {k:?}"));
@@ -208,7 +218,10 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
                 t.elapsed().as_secs_f64(),
                 arm.boot_insns
             );
-            Box::new(arm)
+            match a.input {
+                InputMode::Instant => Box::new(arm),
+                mode => Box::new(PacedHost::new(arm, mode)),
+            }
         }
         (None, false) => return Err(
             "ARM images missing (arm/bank0_CODE.bin, bank0_SRAM.bin); use --no-arm for DSP only"

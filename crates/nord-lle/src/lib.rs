@@ -5,6 +5,7 @@
 //! * [`route`]: ARM message to chip/core routing.
 //! * [`smp_refill`]: SMP `.npno` page refill (descriptor detection, flash placement).
 //! * [`input`]: neutral live events to ARM0 input traffic (`nord_core::lle_io`).
+//! * [`keybed`]: opt-in serial pacing of the MIDI bytes (`InputMode`, audit row A02).
 //! * [`engine`]: [`engine::LleEngine`] composing all of it with the audio bus.
 //! * [`load`]: images from a user-provided directory at run time.
 //! * [`tiers`], [`arm_tier`], [`node`], [`tier_chips`], [`telemetry`], `engine_tiers`: the fast
@@ -18,6 +19,7 @@ pub mod clock;
 pub mod engine;
 mod engine_tiers;
 pub mod input;
+pub mod keybed;
 pub mod load;
 pub mod node;
 pub mod route;

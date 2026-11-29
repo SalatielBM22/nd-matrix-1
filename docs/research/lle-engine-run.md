@@ -50,6 +50,7 @@ Findings:
 ## What is missing to get sound (data or work, not a plain bug)
 
 * The ARM-side writer of the key-flag and weight words for the Vox / B3 path is an open item of [pno-full-pass](pno-full-pass.md). The engine does not reproduce it; either the ARM stream needs an input it does not get (panel or keybed scan, which `Arm0` does not model: UART2 MIDI is the only input), or the sender lives in a part of the firmware not reached in 0.5 s of virtual time.
+* **Update 2026-11-28 ([keybed-link](keybed-link.md), D269):** the missing input is not a UART keybed packet: UART2 is the MIDI input and its parser delivers note-on / note-off to the layers intact. With the engine's convention (200,000 instructions per tick) a note-on, note-off, three pedals and aftertouch add **no** ARM-to-DSP message in either input timing (`arm-keybed-link`, 1,900 ticks, 15,323 messages in both); only CC 11 adds 12 words. The next blocker is the unbound piano sound object (`[core + 4] == 0`, [keydown-paths](keydown-paths.md) s4), plus the zone enables for organ and synth.
 * A recall that reaches the tone chips (program change through the ARM menu or MIDI program change) instead of an EEPROM-stored program; not tried.
 * The ARM tick budget `TICK_INSNS` (200,000, ASSUMED) sets how much ARM work happens per DSP pass; if the sender is timing sensitive this matters. Not varied.
 

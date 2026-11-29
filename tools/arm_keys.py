@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Front-panel key matrix of the host board: strobe `0x60000015`, reads `0x60000010` / `0x60000020`.
 
+This is the panel button matrix (98 bits) and the encoders, not the keybed
+(`docs/research/keybed-link.md` F8).
+
 The panel scan is a state machine in SRAM (`0x800014E8`, one column per call, called from the
 phase hook slot 2 installed by `0xC024DB74`; the ROM twin is `0xC024DA6C`). Table `0xC05298D8`
 (11 entries of 5 words, `{column id, strobe, kind, mask, destination}`):
