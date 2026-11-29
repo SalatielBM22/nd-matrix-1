@@ -370,16 +370,24 @@ Stop rule: rounds 2 to 4 gave 4.8, 3.1 and 2.1 percent on `alu_move`, so that co
 | Counter workloads (`alu_move`, `flow`) and their mix | ASSUMED: synthetic, move heavy, small values so nothing bails; not the ORG Core2 pass |
 | Instruction counts (callgrind `Ir`) | EMPIRICAL: valgrind 3.22 on x86-64, release build, difference of two runs with different pass counts divided by the difference |
 
-### 12.7 Open risk: a run that leaves no exit index (OQ53)
+### 12.7 Open risk: native code on macOS arm64 (OQ53)
 
-Every exit of a generated function stores `ctx.exit_idx` and `ctx.done` before it returns (`block_exit.rs`), and `enter` reads them. One macOS CI run (head `b36860b`, run 46221899043) saw a non-zero code with `exit_idx` still `NONE` in the exit sweep; the rerun passed. A function that returns without its stores did not run as emitted, so the core may already be modified by uops that ran and no exact way on exists: falling back to Tier 1 or the interpreter from there would continue from an unknown state and could diverge silently. `enter` therefore stops (`bad_exit`, a `panic!`) instead of guessing, and the message carries the evidence below. Not a fix: the cause is open.
+Two macOS arm64 CI runs of PR #723 failed in the native tests, and nothing else did:
+
+| Run, head | Failure |
+|---|---|
+| 46221899043, `b36860b` | `diff_exits::every_exit_placement_equals_the_dispatch_loop`: a non-zero exit code with `ctx.exit_idx` still `NONE` (`attempt to add with overflow` at `enter.rs:78`) |
+| 46226624309, `7203cfc7` | the whole test process died with SIGBUS (a protection fault on macOS) while the native tests ran; no test name, the next test in the log is a different test |
+
+Every exit of a generated function stores `exit_idx` and `done` before it returns (`block_exit.rs`), so the first failure means the function did not run as emitted. The core may already be modified by uops that ran, so no exact way on exists: falling back to Tier 1 from there could diverge silently. `enter` stops (`bad_exit`, a `panic!`) with the block pc, code, index, entry address, thread and whether the bytes in memory equal the emitted bytes (`equals`: the instruction stream was wrong; `DIFFERS`: the memory was overwritten).
 
 | Fact | Source |
 |---|---|
-| All returns store the index first | `block_exit.rs` (`exit_const`, `exit_dyn`), the only `return_` of block functions; `diff_exits.rs` places every exit |
-| macOS passed on heads `584ceb1`, `6460cfa`, `88bfc0c`, `6c050f1` and `535e7ed` and failed once on `b36860b` (Linux and Windows never failed this test) | PR #723 CI history |
-| `cranelift-jit` 0.116.1 clears the instruction cache per allocation (`clear_cache`), but `pipeline_flush_mt` is a no-op on arm64 outside Linux (`wasmtime-jit-icache-coherence` 29.0.1, `libc.rs`) | crate source |
-| `JITModule::free_memory` returns the pages to the global allocator, which reuses them: the failing test builds the most modules in a row (about 500 `rig` calls, each freed) | `jit.rs` (`Drop`), `diff_exits.rs` |
-| Hypotheses, none shown: a stale instruction stream on reused pages; an arm64 lowering fault; both would need arm64 to separate | `bad_exit` message: `equals` or `DIFFERS` from the emitted bytes |
+| All returns store the index first | `block_exit.rs` (`exit_const`, `exit_dyn`), the only `return_` sites of block functions; `diff_exits.rs` places every exit |
+| macOS passed on heads `584ceb1`, `6460cfa`, `88bfc0c`, `6c050f1`, `535e7ed`; failed on `b36860b` and `7203cfc7`. Linux and Windows never failed | PR #723 CI history |
+| By default `cranelift-jit` 0.116.1 takes code pages from the global allocator (`alloc::alloc` with page alignment), `mprotect`s them executable, and on `free_memory` makes them writable and hands them back; `pipeline_flush_mt` is a no-op on arm64 outside Linux | crate sources `memory.rs`, `wasmtime-jit-icache-coherence` 29.0.1 |
+| The native tests arm thousands of engines, each freed on drop (`jit.rs`), so this path runs thousands of times per process | `diff_*.rs`, `jit.rs` |
 
-Fail-closed state today: the failure cannot go unnoticed (a panic, not a wrong result), and nothing outside the feature depends on it. If arm64 shows the stale-stream cause, the candidates are to never reuse code pages inside a process (quarantine the freed modules) or to flush explicitly before the first run.
+**Change (mitigation, cause not proven):** `crates/nord-sharc/Cargo.toml` enables the `selinux-fix` feature of `cranelift-jit`, which gives each module its own anonymous mapping, unmapped on free, so no executable page shares allocator state or comes back from it. It adds `memmap2` 0.2.3 (MIT/Apache-2.0) to `Cargo.lock`. Whether it removes the failures is judged by repeated macOS runs of the same head, listed in OQ53; a clean streak is evidence, not proof. If a macOS run fails again, the `bad_exit` message or the SIGBUS log is the next lead.
+
+Fail-closed state: a failure cannot go unnoticed (a panic or a crash, not a wrong result), and nothing outside the `uop-native` feature calls `enter` yet.
