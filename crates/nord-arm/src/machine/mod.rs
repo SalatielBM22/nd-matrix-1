@@ -12,6 +12,7 @@ mod hooks;
 pub mod i2c;
 pub mod idle;
 pub mod layout;
+pub mod library;
 pub mod metrics;
 pub mod micro;
 pub mod paced;
@@ -73,6 +74,8 @@ pub struct Machine {
     /// Every null call, also those past `NULL_CALL_CAP`.
     pub null_call_count: u64,
     /// `Hook::Count` entries: `pc -> (calls, r0..r3 of the last call)`.
+    /// Served sound library (`library.rs`), consulted by `Hook::LibraryRead` / `LibraryLookup`.
+    pub library: Option<library::Library>,
     pub hit_counts: std::collections::BTreeMap<u32, (u64, [u32; 4])>,
     /// `WFI` instructions executed (both run paths: the rest of the budget is skipped).
     pub wfi: u64,
@@ -116,6 +119,7 @@ impl Machine {
             hooks: HashMap::new(),
             null_calls: Vec::new(),
             null_call_count: 0,
+            library: None,
             hit_counts: Default::default(),
             wfi: 0,
             irq_while_masked: 0,

@@ -5,14 +5,19 @@
 //! tick instead. The FX master level is 0 until a volume event, so one is injected on request.
 //! Without either option the run is the old one (all zero on every program).
 
-use nord_lle::arm::ArmHost;
+use nord_lle::arm::{Arm0, ArmHost};
 use nord_lle::load::{master_volume_message, parse_boot_log, BootLogArm};
+use nord_lle::sound_bind::bind_library;
 use std::path::PathBuf;
 
 #[derive(Default)]
 pub struct BootOpts {
     pub log: Option<PathBuf>,
     pub volume: Option<u8>,
+    /// `--library FILE [--library-entry N]`: a piano `.npno` served to the ARM and bound to the core
+    /// after the boot (`nord_lle::sound_bind`). Read at run time, never committed (D20).
+    pub library: Option<PathBuf>,
+    pub library_entry: Option<u32>,
 }
 
 impl BootOpts {
@@ -24,6 +29,14 @@ impl BootOpts {
     ) -> Result<bool, String> {
         match flag {
             "--boot-log" => self.log = Some(value()?.into()),
+            "--library" => self.library = Some(value()?.into()),
+            "--library-entry" => {
+                self.library_entry = Some(
+                    value()?
+                        .parse()
+                        .map_err(|e| format!("--library-entry: {e}"))?,
+                );
+            }
             "--volume" => {
                 let v: u8 = value()?.parse().map_err(|e| format!("--volume: {e}"))?;
                 if v > 127 {
@@ -38,7 +51,7 @@ impl BootOpts {
 
     /// True when either option was given.
     pub fn is_set(&self) -> bool {
-        self.log.is_some() || self.volume.is_some()
+        self.log.is_some() || self.volume.is_some() || self.library.is_some()
     }
 
     /// The messages to hand the engine before the ARM's own: the recorded boot stream, then the
@@ -54,6 +67,24 @@ impl BootOpts {
             m.push(master_volume_message(v));
         }
         Ok(m)
+    }
+
+    /// Serves and binds the `--library` file on the booted `arm` (no-op without the option);
+    /// returns the report line to print.
+    pub fn prepare(&self, arm: &mut Arm0) -> Result<Option<String>, String> {
+        let Some(p) = &self.library else {
+            return Ok(None);
+        };
+        let raw = std::fs::read(p).map_err(|e| format!("{}: {e}", p.display()))?;
+        let entry = self.library_entry.unwrap_or(1);
+        let r = bind_library(&mut arm.machine, &raw, entry, 0)?;
+        Ok(Some(format!(
+            "library entry {entry}: load status {}, select returns {:#x}, [core+4] = {:#010x}{}",
+            r.load_status,
+            r.select_result,
+            r.bound,
+            if r.bound == 0 { " (NOT bound)" } else { "" }
+        )))
     }
 
     /// `arm` wrapped so the messages of [`Self::messages`] arrive on the first tick (unchanged
@@ -117,6 +148,7 @@ mod tests {
         let o = BootOpts {
             log: Some(f),
             volume: Some(127),
+            ..BootOpts::default()
         };
         assert!(o.is_set());
         let mut arm = o.wrap(FakeArm::default()).unwrap();
@@ -131,10 +163,24 @@ mod tests {
     }
 
     #[test]
+    fn library_flags_parse_and_count_as_boot_options() {
+        let mut o = BootOpts::default();
+        assert_eq!(take(&mut o, "--library", "c.npno"), Ok(true));
+        assert_eq!(take(&mut o, "--library-entry", "3"), Ok(true));
+        assert!(o.is_set());
+        assert_eq!(
+            (o.library_entry, o.library.as_deref()),
+            (Some(3), Some("c.npno".as_ref()))
+        );
+        assert!(take(&mut o, "--library-entry", "x").is_err());
+    }
+
+    #[test]
     fn a_missing_log_is_an_error() {
         let o = BootOpts {
             log: Some("no/such/boot_log.jsonl".into()),
             volume: None,
+            ..BootOpts::default()
         };
         assert!(o.messages().is_err());
     }
