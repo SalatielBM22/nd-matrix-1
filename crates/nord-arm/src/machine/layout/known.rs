@@ -12,7 +12,7 @@
 //! - `V166`: EMPIRICAL. The addresses of `tools/arm_emu.py`, `arm_boot.py`, `arm_boot_full.py`,
 //!   `arm_steady.py`, `arm_panel.py` and `arm_dsp_return.py` (found by disassembly and runs in
 //!   the Unicorn harness). Check: `arm-lle-bench` boots the v1.66 image to `main_loop`
-//!   (232,822,686 virtual instructions) with 25 null calls, and discovery from `anchors.txt`
+//!   (232,822,686 virtual instructions with the legacy poll breaker, `NS4_POLL_BREAKER=legacy`; 232,622,687 per-address, D270) with 25 null calls, and discovery from `anchors.txt`
 //!   returns every one of these addresses (`arm-layout show`, `docs/research/arm-layout-discovery.md`).
 //! - `V168`: EMPIRICAL. Derived from `V166` with `tools/fw_addr_map.py`. Check: `arm-lle-bench`
 //!   boots the v1.68 image to `main_loop` (232,822,685 virtual instructions), and discovery from

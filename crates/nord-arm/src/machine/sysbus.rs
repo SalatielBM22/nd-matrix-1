@@ -4,12 +4,12 @@
 
 use super::grouper::{Grouper, Message};
 use super::i2c::{I2cBus, I2C_BASE, I2C_END};
-use super::panel::{KeyMatrix, CS2_BASE, CS2_END, PANEL_STATUS};
+use super::panel::{KeyMatrix, CS2_BASE, CS2_END};
+use super::poll::{PollBreaker, PollMode};
 use super::regtrace::RegTrace;
 use super::uart::Uart2;
 use crate::cpu::Bus;
 use crate::mem::{Mem, HOOK_R, HOOK_W};
-use std::collections::HashMap;
 
 /// ASSUMED: address of the 64 bit RTOS tick read by the `ldrd` delay loop at `0xC0080684`
 /// (`tools/arm_boot.py` TICK_ADDRESS); confirm by tracing that loop on a boot.
@@ -30,18 +30,6 @@ pub const DEVICE_WINDOWS: [(u32, u32); 3] = [
     (0x6000_0000, 0x6A00_0000),
     (0xB000_0000, 0xB001_0000),
 ];
-/// ASSUMED: values tried, in order, on a polled device word until a firmware wait loop exits.
-pub const POLL_VALUES: [u32; 8] = [
-    0xFFFF_FFFF,
-    0,
-    3,
-    1,
-    0x3F,
-    0x10001,
-    0x8000_0000,
-    0x0F0F_0F0F,
-];
-const POLL_LIMIT: u32 = 40;
 
 /// Most messages the bus keeps between two drains; later ones are counted in
 /// [`SysBus::dropped_messages`], not stored (the caller drains every tick).
@@ -57,7 +45,8 @@ pub struct SysBus {
     pub tick_step: u64,
     pub tick_t: u64,
     pub gpio_writes: u64,
-    poll_counts: HashMap<(u32, u32), u32>,
+    /// Breaker and census of the device-window reads no register model owns.
+    pub poll: PollBreaker,
     pub poll_hits: u64,
     /// Grouping state of the port stores (survives drains).
     pub grouper: Grouper,
@@ -91,7 +80,7 @@ impl SysBus {
             tick_step: 5000,
             tick_t: 0,
             gpio_writes: 0,
-            poll_counts: HashMap::new(),
+            poll: PollBreaker::default(),
             poll_hits: 0,
             grouper: Grouper::default(),
             messages: Vec::new(),
@@ -125,45 +114,37 @@ impl SysBus {
             let t = self.tick_t;
             self.mem.write_bytes(TICK_ADDRESS, &t.to_le_bytes());
         }
-        if DEVICE_WINDOWS
+        let in_window = DEVICE_WINDOWS
             .iter()
-            .any(|(lo, hi)| (*lo..*hi).contains(&addr))
-        {
-            self.device_reads += 1;
-            let key = (self.pc, addr & !3);
-            let n = self.poll_counts.entry(key).or_insert(0);
-            *n += 1;
-            if *n > POLL_LIMIT {
-                let v = POLL_VALUES[((*n - POLL_LIMIT) / 8) as usize % POLL_VALUES.len()];
-                self.poll_hits += 1;
-                if self.mem.is_mapped(addr) {
-                    self.mem.write32(addr & !3, v);
-                }
+            .any(|(lo, hi)| (*lo..*hi).contains(&addr));
+        if !in_window {
+            self.board_read(addr);
+            return;
+        }
+        self.device_reads += 1;
+        let word = addr & !3;
+        // legacy order: the breaker first, the models overwrite its value; per-address order:
+        // a word a model owns is never a poll
+        let legacy = self.poll.mode == PollMode::Legacy;
+        let owned_first = if legacy { false } else { self.board_read(addr) };
+        let held = if self.mem.is_mapped(addr) {
+            self.mem.read32(word)
+        } else {
+            0
+        };
+        if let Some(v) = self.poll.read(self.pc, word, held, owned_first) {
+            self.poll_hits += 1;
+            if self.mem.is_mapped(addr) {
+                self.mem.write32(word, v);
             }
         }
-        self.board_read(addr);
-    }
-
-    /// Board models that overwrite the polled word (they run after the poll breaker and win).
-    fn board_read(&mut self, addr: u32) {
-        let base = addr & !3;
-        if let Some(k) = &self.panel {
-            if (CS2_BASE..CS2_END).contains(&addr) && PANEL_STATUS.contains(&base) {
-                let b = k.block(self.pc, base);
-                self.mem.write32(base, u32::from_le_bytes(b));
-            }
-        }
-        if let Some(bus) = &mut self.i2c {
-            if (I2C_BASE..I2C_END).contains(&addr) {
-                if let Some(v) = bus.read(base - I2C_BASE) {
-                    self.mem.write32(base, v);
-                }
-            }
-        }
-        if let Some(u) = &mut self.uart2 {
-            if let Some(v) = u.read(addr) {
-                self.mem.write32(base, v);
-            }
+        let owned = if legacy {
+            self.board_read(addr)
+        } else {
+            owned_first
+        };
+        if owned {
+            self.poll.mark_owned(word, self.pc);
         }
     }
 
@@ -233,10 +214,7 @@ impl SysBus {
 
     /// Distinct `(pc, word)` poll sites that crossed the poll limit (for tests and reports).
     pub fn poll_sites(&self) -> usize {
-        self.poll_counts
-            .values()
-            .filter(|n| **n > POLL_LIMIT)
-            .count()
+        self.poll.sites()
     }
 }
 
@@ -332,19 +310,44 @@ mod tests {
     }
 
     #[test]
-    fn poll_breaker_rotates_values_after_the_limit() {
+    fn register_models_answer_before_the_breaker_and_count_as_owned() {
         let mut b = bus();
+        b.mem.map(0x01C1_0000, 0x1_0000);
+        b.mem.write32(0x01C1_0000 + 0xA34, 3);
+        b.pc = 0xC000_0100;
+        for _ in 0..100 {
+            assert_eq!(b.read32(0x01C1_0000 + 0x834), 3);
+        }
+        assert_eq!((b.poll_hits, b.poll.unlisted_waits), (0, 0));
+    }
+
+    #[test]
+    fn legacy_poll_breaker_rotates_values_after_the_limit() {
+        let mut b = bus();
+        b.poll = PollBreaker::with_mode(PollMode::Legacy);
         b.mem.map(0x6000_0000, 0x1000);
         b.pc = 0xC000_0100;
         let first: Vec<u32> = (0..41).map(|_| b.read32(0x6000_0010)).collect();
         assert!(first[..40].iter().all(|v| *v == 0));
-        assert_eq!(first[40], POLL_VALUES[0]);
+        assert_eq!(first[40], crate::machine::poll::POLL_VALUES[0]);
         assert_eq!(b.poll_sites(), 1);
         // 8 more hits rotate to the next value
         for _ in 0..7 {
             b.read32(0x6000_0010);
         }
-        assert_eq!(b.read32(0x6000_0010), POLL_VALUES[1]);
+        assert_eq!(b.read32(0x6000_0010), crate::machine::poll::POLL_VALUES[1]);
+    }
+
+    #[test]
+    fn per_address_mode_leaves_a_polled_word_alone_and_counts_the_wait() {
+        let mut b = bus();
+        b.mem.map(0x6000_0000, 0x1000);
+        b.poll.set_allow(Vec::new());
+        b.pc = 0xC000_0100;
+        for _ in 0..100 {
+            assert_eq!(b.read32(0x6000_0010), 0);
+        }
+        assert_eq!((b.poll_hits, b.poll.unlisted_waits), (0, 60));
     }
 
     #[test]
