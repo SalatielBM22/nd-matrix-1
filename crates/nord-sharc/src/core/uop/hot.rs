@@ -140,6 +140,8 @@ impl UopHot {
         h_fixed::register(&mut t);
         h_move::register(&mut t);
         h_flow::register(&mut t);
+        // the fused move uops call the compute handlers of this table (`h_move/fused.rs`)
+        h_move::publish(&t);
         t.into_boxed_slice()
     }
 
