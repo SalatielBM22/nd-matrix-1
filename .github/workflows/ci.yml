@@ -20,6 +20,9 @@ permissions:
 env:
   CARGO_INCREMENTAL: '0'
   CARGO_TERM_COLOR: always
+  # Line tables keep panic backtraces readable; full debuginfo made the ~100 test binaries slow to
+  # compile, link and load (docs/research/ci-speed.md). CI only: local builds keep full debuginfo.
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
 
 jobs:
   # Decides which jobs a change needs (D268). Pushes to main and v* tags always run everything;
