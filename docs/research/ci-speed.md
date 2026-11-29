@@ -53,6 +53,24 @@ With an empty cache opt-level 2 alone is slower on Ubuntu (+84 s) and Windows (+
 
 Steps of the PR run: clippy 132 / 206 / 75 s (Ubuntu / Windows / macOS), `cargo test` 498 / 597 / 218 s. The bundle jobs run in parallel and are off the critical path: 256 / 302 / 352 s. Clippy is slower than on main in this run because its dependency artifacts were not in the restored cache; that step is the one a warm cache shortens most.
 
+## PR #741 head 8deaf473, run 46214562041 (cache hit on this branch's own cache, same key; best case)
+
+| Job wall (seconds) | Main 46196381317 | PR run with warm branch cache | Change |
+|---|---|---|---|
+| Ubuntu Rust job | 854 | 392 | -54% |
+| Windows Rust job | 1187 (with bundle) | 433 (bundle is a parallel job) | -64% |
+| macOS Rust job | 685 | 225 | -67% |
+| Whole run, queue to last job | 1399 | 491 | -65% |
+
+| Step (seconds) | Ubuntu | Windows | macOS |
+|---|---|---|---|
+| `cargo clippy` | 21 | 41 | 17 |
+| `cargo test` (compile + run) | 305 | 346 | 176 |
+| Bundle job (own runner, parallel) | 70 | 154 | 52 |
+| Post cache save | 0 | 0 | 0 |
+
+Main's `cargo test` step was 722 / 911 / 552 s, so the test step fell 58% / 62% / 68%. All three Rust jobs, all three bundle jobs, Python, license, notice, DCO and `CI result` passed. Caveat: the cache was written by this branch, not by `main`; a PR against a `main` whose cache was written by the new profile should restore the same artifacts, but that is not measured.
+
 **Not measured:** a steady-state run, meaning a pull request against a `main` whose cache was written by the new profile and the new key. The first `main` run after merging writes that cache, and its numbers, and the numbers of the first PR run after it, belong in the follow-ups. Costs: the repository is public, so hosted runners are free. Weighted minutes (Linux 1x, Windows 2x, macOS 10x) were 20 / 20 / 12 on main and 25 / 21 / 12 on the final head with all three bundles cold; a steady-state PR bundles on Ubuntu only and is expected to cost less, which is not measured.
 
 ## What each change does
@@ -63,7 +81,7 @@ Steps of the PR run: clippy 132 / 206 / 75 s (Ubuntu / Windows / macOS), `cargo 
 | `CARGO_PROFILE_DEV_DEBUG=line-tables-only` (CI only) | Cold compile 547 to 353 s Ubuntu, 569 to 362 s macOS, 812 to 702 s Windows; test run also shorter on all three |
 | Cache saved only on `main` | A PR run no longer saves a cache that only that PR reuses, and no longer pushes `main`'s entries toward the 10 GB limit; Windows post-cache step was 67 s on main |
 | Bundle as its own job | Cannot consume the test job's timeout; Windows and macOS bundle only on `main`, tags, or paths that can change bundling |
-| `changes` job | A pull request that only edits `docs/**/*.md` or root Markdown skips the Rust jobs (not measured on GitHub yet; unit-tested in `tools/tests/test_ci_changes.py`, including a rename out of Rust code) |
+| `changes` job | A pull request that only edits `docs/**/*.md` or root Markdown skips the Rust jobs (not run on GitHub yet; unit-tested in `tools/tests/test_ci_changes.py`, including a rename out of Rust code) |
 | `ci-result` | One check for branch protection; none is configured on `main` today (the branch-protection API returns 404 and there are no rulesets) |
 
 Kept as they were: fmt and clippy on all three OSes (there is `cfg(windows)` and `cfg(macos)` code in nord-gui, nord-plugin and nord-core), every test, fuzz case counts, DCO, the Python and ratchet job, the license and notice jobs. Linux already links with lld by default in this toolchain, so no linker change was made. `timeout-minutes` on Windows is 30 as a margin only.
@@ -77,6 +95,6 @@ Kept as they were: fmt and clippy on all three OSes (there is `cfg(windows)` and
 ## Follow-ups
 
 - Measure the first `main` run after merge and a steady-state PR run; replace the "not measured" rows here.
-- Push one docs-only commit to see the skip and `ci-result` on GitHub end to end.
+- Open a throwaway docs-only pull request to see the skip and `ci-result` on GitHub end to end. This PR cannot show it: its diff contains code, and the filter looks at the whole PR diff.
 - Delete the caches the temporary probe saved (`probe-old`, `probe-new`, `probe-new-lines`, and the PR-ref caches) from the repository's Actions caches; they count toward the 10 GB limit.
 - If Windows stays the longest job, try `rust-lld` as the linker there and measure.
