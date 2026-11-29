@@ -25,13 +25,14 @@ Render a piano program through the exact LLE and compare it with the fast engine
 - [x] `lle_engine_run --library`, `arm_sound_probe --npno`
 - [x] Tests: synthetic-machine `bind_library`, `BootOpts::prepare`, `run_hook` with the library hooks (mutants of hook order and `set_library` fail)
 - [x] A:52 measured: sound binds, note reaches voice start ([a52-library-bind](docs/research/a52-library-bind.md))
-- [ ] The ARM sends the key-flag and weight words to PNO core 1 (OQ50)
-- [ ] The firmware's own trigger of select on a program recall found (OQ49)
+- [x] Note-on path traced against the Python flow: the note goes to the SMP chip only (PNO key words are an organ-engine matter); the SMP silence moves to ns4-a701 (OQ50)
+- [x] Firmware trigger of select: not found, moved to ns4-c3lg (OQ49)
 
 ## Out of Scope
 
 - A model of the unit's storage and filesystem.
-- Fast-versus-exact error numbers (needs a non-silent render).
+- Fast-versus-exact error numbers (ns4-z0mb, ns4-o9kr).
+- Why SMP output stays silent (ns4-a701) and what triggers select (ns4-c3lg).
 
 ## Summary of Changes
 

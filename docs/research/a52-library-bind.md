@@ -54,6 +54,8 @@ Findings:
 
 ## Follow-ups
 
+Beans: ns4-a701 (SMP, item 1), ns4-c3lg (OQ49, item 2), ns4-z0mb (A:52 scoring, item 3), ns4-o9kr (B3 Old Forest null test).
+
 1. Follow the SMP chip after the note: does it consume the `0x92856` voice record and which stream does it read; bind a second entry on layer 1 (`select(core, id, 1)`) and check whether the second key event, voice frame and voice start appear (OQ50).
 2. Decode the callers of `0xC00AAA58` (OQ49) so that a program recall binds without the harness.
 3. Re-render A:52 once SMP carries the note, and score with `tools/wav_stats.py` and `audio_compare`.
