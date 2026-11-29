@@ -21,7 +21,7 @@ No `ASSUMED` tag is left on a constant the LLE output depends on where firmware,
 - [ ] FX Core2's wait reads Core1's real `DM(0xB0141)`; the sequence is compared with `FxPeer::counter`; the writers of both ping selectors are traced
 - [ ] The loop body at `0x12717C..0x12717F` is disassembled; ORG core 2 passes 15 to 20 run with counts 0, 1, 2 and the SRAM diff is recorded
 - [ ] An `AccessLog` census of external addresses over a program sweep bounds the delay window; `sdram.rs` tags follow
-- [x] Each boot wait loop's register bits are named against the CCES headers; presets are derived from them or retagged; the reason ORG core 1 does not idle is found (`docs/research/dsp-boot-gate-registers.md`; the `0x28xxxxxx` gate words stay ASSUMED)
+- [x] Each boot wait loop's register bits are named against the CCES headers; presets are derived from them or retagged; the reason ORG core 1 does not idle is found (`docs/research/dsp-boot-gate-registers.md`; the `0x28xxxxxx` gate words are peer-core L1 aliases, writer not yet traced)
 - [ ] A per-preset list of DSP register accesses outside the modelled blocks exists (`memory.rs:37`)
 - [ ] Every tag touched is changed in the doc comment next to the item and mirrored in its spec in the same PR (`.agents/rules/provenance-in-code.md`); what stays unresolved moves to `docs/OPEN-QUESTIONS.md`
 - [ ] The row is removed from the audit note, or its target tag is recorded there

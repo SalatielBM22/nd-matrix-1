@@ -49,7 +49,8 @@ pub struct FxCore {
 
 /// FX Core1 (`DM(0xC02C1)` mailbox, P4I vector 15 with SEC source `0x41`). `devs`: `RCU0_MSG`
 /// `C2IDLE`, `RCU0_CRSTAT` `CR2`, `CGU0_STAT` `PLLEN | PLOCK` are named in
-/// `docs/research/dsp-boot-gate-registers.md` (VERIFIED bits); `0x28B00B00` is ASSUMED (no header symbol).
+/// `docs/research/dsp-boot-gate-registers.md` (VERIFIED bits); `0x28B00B00` is Core 2's `DM(0xC02C0)` through the SHARC1 L1 window
+/// `0x28800000` (VERIFIED alias, value ASSUMED); `PEER_COUNTER` `0x282C0504` is Core 1's `DM(0xB0141)`.
 pub const FX1: FxCore = FxCore {
     name: "FX core 1",
     entry: 0x12_11E3,

@@ -30,8 +30,9 @@ pub struct Preset {
 /// `0x121091`, mailbox `0xB00E1`, board gates. Gate words named against CCES 2.12.1
 /// `ADSP_21571.h` in `docs/research/dsp-boot-gate-registers.md`: `0x3108D008` = `CGU0_STAT` 5
 /// (`PLLEN | PLOCK`, the value the firmware compares with), `0x3108C06C` = `RCU0_MSG` `0x400`
-/// (`C2IDLE`), `0x3108C00C` = `RCU0_CRSTAT` 4 (`CR2`); `0x28AC0380` is no register of the
-/// header (ASSUMED, source unknown).
+/// (`C2IDLE`), `0x3108C00C` = `RCU0_CRSTAT` 4 (`CR2`); `0x28AC0380` is Core 2's `DM(0xB00E0)` seen
+/// through the SHARC1 L1 window `0x28800000` (CCES `address_translation.h`; VERIFIED alias, the
+/// value 1 stands in for the peer's store, ASSUMED).
 pub fn pno_preset() -> Preset {
     Preset {
         entry: 0x12_1007,
