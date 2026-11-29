@@ -1,0 +1,127 @@
+//! Arguments of `lle_engine_run`.
+
+use super::tiers;
+use nord_core::lle_io::LleEvent;
+use nord_lle::keybed::InputMode;
+use nord_lle::tick_budget::TickBudget;
+use std::path::PathBuf;
+
+pub struct Args {
+    pub dir: PathBuf,
+    pub ticks: u64,
+    pub runs: u32,
+    pub events: Vec<(u64, LleEvent)>,
+    pub npno: Option<PathBuf>,
+    pub no_arm: bool,
+    pub wav: Option<String>,
+    pub dump_msgs: Option<PathBuf>,
+    pub tier: tiers::TierOpts,
+    pub budget: Option<TickBudget>,
+    pub delivery: bool,
+    pub input: InputMode,
+}
+
+fn parse_event(kind: &str, v: &str) -> Result<(u64, LleEvent), String> {
+    let f: Vec<u64> = v
+        .split(':')
+        .map(|x| x.parse::<u64>().map_err(|e| format!("{kind} {v:?}: {e}")))
+        .collect::<Result<_, _>>()?;
+    let bad = || format!("bad {kind} {v:?} (data bytes are 0..=127)");
+    if f.iter().skip(1).any(|x| *x > 127) {
+        return Err(bad());
+    }
+    match (kind, f.as_slice()) {
+        ("--note-on", [t, n, vel]) => Ok((
+            *t,
+            LleEvent::NoteOn {
+                channel: 0,
+                note: u8::try_from(*n).map_err(|_| bad())?,
+                velocity: u8::try_from(*vel).map_err(|_| bad())?,
+            },
+        )),
+        ("--note-off", [t, n]) => Ok((
+            *t,
+            LleEvent::NoteOff {
+                channel: 0,
+                note: u8::try_from(*n).map_err(|_| bad())?,
+                velocity: 0,
+            },
+        )),
+        _ => Err(bad()),
+    }
+}
+
+pub fn parse(args: &[String]) -> Result<Args, String> {
+    let mut a = Args {
+        dir: PathBuf::new(),
+        ticks: 2400,
+        runs: 2,
+        events: Vec::new(),
+        npno: None,
+        no_arm: false,
+        wav: None,
+        dump_msgs: None,
+        tier: tiers::TierOpts::default(),
+        budget: None,
+        delivery: false,
+        input: InputMode::default(),
+    };
+    let mut it = args.iter();
+    while let Some(k) = it.next() {
+        let mut val = || it.next().cloned().ok_or(format!("{k} needs a value"));
+        match k.as_str() {
+            "--dir" => a.dir = val()?.into(),
+            "--ticks" => a.ticks = val()?.parse().map_err(|e| format!("--ticks: {e}"))?,
+            "--runs" => a.runs = val()?.parse().map_err(|e| format!("--runs: {e}"))?,
+            "--note-on" | "--note-off" => a.events.push(parse_event(k, &val()?)?),
+            "--npno" => a.npno = Some(val()?.into()),
+            "--no-arm" => a.no_arm = true,
+            "--wav" => a.wav = Some(val()?),
+            "--dump-msgs" => a.dump_msgs = Some(val()?.into()),
+            "--tick-budget" => a.budget = Some(val()?.parse()?),
+            "--delivery" => a.delivery = true,
+            "--input-mode" => {
+                let v = val()?;
+                a.input = InputMode::parse(&v)
+                    .ok_or(format!("--input-mode {v:?}: expected instant or paced"))?;
+            }
+            _ => {
+                if !a.tier.flag(k, &mut val)? {
+                    return Err(format!("unknown argument {k:?}"));
+                }
+            }
+        }
+    }
+    if a.dir.as_os_str().is_empty() || a.runs == 0 {
+        return Err("usage: lle_engine_run --dir DIR [--ticks N] [--runs N] [--note-on T:N:V]... [--note-off T:N]... [--npno FILE] [--no-arm] [--wav OUT]".into());
+    }
+    a.tier.check()?;
+    a.events.sort_by_key(|e| e.0);
+    Ok(a)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn data_bytes_above_127_are_rejected() {
+        assert!(parse_event("--note-on", "1:60:127").is_ok());
+        assert!(parse_event("--note-on", "1:60:128").is_err());
+        assert!(parse_event("--note-off", "1:200").is_err());
+    }
+
+    #[test]
+    fn a_note_event_carries_its_tick_and_channel_zero() {
+        let (t, e) = parse_event("--note-off", "9:61").unwrap();
+        assert_eq!(t, 9);
+        assert!(matches!(
+            e,
+            LleEvent::NoteOff {
+                channel: 0,
+                note: 61,
+                velocity: 0
+            }
+        ));
+    }
+}

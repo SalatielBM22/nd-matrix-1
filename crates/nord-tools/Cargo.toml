@@ -32,6 +32,10 @@ name = "arm-lle-bench"
 path = "src/bin/arm_lle_bench.rs"
 
 [[bin]]
+name = "arm-tick-census"
+path = "src/bin/arm_tick_census.rs"
+
+[[bin]]
 name = "kernel-bench"
 path = "src/bin/kernel_bench.rs"
 

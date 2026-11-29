@@ -19,7 +19,7 @@ use std::collections::VecDeque;
 pub const UART_DIVISOR: u64 = 456;
 /// ASSUMED: UART clock = PLL0 SYSCLK2 = 228 MHz (half of the 456 MHz ARM speed grade). Nothing in
 /// the image fixes it; the exact MIDI rate it gives is the only evidence. Settles it: a scope on
-/// the MIDI line or the PLL0 multiplier readback (`docs/research/keybed-link.md` A1, OQ49).
+/// the MIDI line or the PLL0 multiplier readback (`docs/research/keybed-link.md` A1, OQ50).
 pub const UART_CLOCK_HZ: u64 = 228_000_000;
 /// ASSUMED (derived from the two items above): 31250 baud.
 pub const UART_BAUD: u64 = UART_CLOCK_HZ / (16 * UART_DIVISOR);

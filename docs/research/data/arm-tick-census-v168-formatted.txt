@@ -1,0 +1,191 @@
+image bank0_CODE 5500432 bytes fnv1a64 d920a0f658818463, bank0_SRAM 64640 bytes fnv1a64 0b31367d63239d56
+eeprom formatted by a first blank boot fnv1a64 bfb5f1334e7cb81e
+boot: 232422542 virtual instructions, 231329085 executed, 1091877 skipped (boot ticks are 200,000 instructions, not the engine tick)
+
+== clock and timer stores of the boot ==
+window PSC0 (0x01c10000): 2 stores, 2 distinct
+  +0x120         pc 0xc0069d04 value 0x00000001 x1
+  +0xa34         pc 0xc0069cf8 value 0x00000003 x1
+window PLL0 (0x01c11000): 0 stores, 0 distinct
+window SYSCFG0 (0x01c14000): 33 stores, 33 distinct
+  +0x038         pc 0xc00246a4 value 0x83e70b13 x1
+  +0x038         pc 0xc00246f8 value 0x00000000 x1
+  +0x038         pc 0xc006468c value 0x83e70b13 x1
+  +0x038         pc 0xc0064750 value 0x00000000 x1
+  +0x038         pc 0xc0068668 value 0x83e70b13 x1
+  +0x038         pc 0xc0068684 value 0x00000000 x1
+  +0x038         pc 0xc024b83c value 0x83e70b13 x1
+  +0x038         pc 0xc024b84c value 0x00000000 x1
+  +0x03c         pc 0xc00246a8 value 0x95a4f1e0 x1
+  +0x03c         pc 0xc00246fc value 0x00000000 x1
+  +0x03c         pc 0xc0064690 value 0x95a4f1e0 x1
+  +0x03c         pc 0xc0064754 value 0x00000000 x1
+  +0x03c         pc 0xc0068670 value 0x95a4f1e0 x1
+  +0x03c         pc 0xc0068688 value 0x00000000 x1
+  +0x03c         pc 0xc024b844 value 0x95a4f1e0 x1
+  +0x03c         pc 0xc024b850 value 0x00000000 x1
+  +0x114         pc 0xc00246b8 value 0x00000000 x1
+  +0x114         pc 0xc00246cc value 0x00001000 x1
+  +0x114         pc 0xc00246dc value 0x00001000 x1
+  +0x114         pc 0xc00246f0 value 0x00001010 x1
+  +0x154         pc 0xc024b848 value 0x11088818 x1
+  +0x180         pc 0xc0068680 value 0x00001000 x1
+  +0x184         pc 0xc006469c value 0x00008000 x1
+  +0x184         pc 0xc00646c8 value 0x00000000 x1
+  +0x184         pc 0xc00646d8 value 0x00004000 x1
+  +0x184         pc 0xc00646e4 value 0x00004200 x1
+  +0x184         pc 0xc00646f0 value 0x00004200 x1
+  +0x184         pc 0xc00646fc value 0x00004300 x1
+  +0x184         pc 0xc0064708 value 0x00004300 x1
+  +0x184         pc 0xc0064714 value 0x00004300 x1
+  +0x184         pc 0xc0064724 value 0x00004302 x1
+  +0x184         pc 0xc0064730 value 0x00004b02 x1
+  +0x184         pc 0xc006473c value 0x00004b42 x1
+window Timer0 (0x01c20000): 24 stores, 22 distinct
+  TIM12(+0x10)   pc 0xc0069504 value 0x00000000 x1
+  TIM34(+0x14)   pc 0xc0050324 value 0x00000000 x2
+  PRD12(+0x18)   pc 0xc0069564 value 0x000000fa x1
+  PRD34(+0x1c)   pc 0xc00502e0 value 0x000003e8 x2
+  TCR(+0x20)     pc 0xc002429c value 0x00000080 x1
+  TCR(+0x20)     pc 0xc00242dc value 0x00800000 x1
+  TCR(+0x20)     pc 0xc00242dc value 0x00800080 x1
+  TCR(+0x20)     pc 0xc006373c value 0x00800080 x1
+  TCR(+0x20)     pc 0xc0069520 value 0x00800000 x1
+  TGCR(+0x24)    pc 0xc0050220 value 0x00000004 x1
+  TGCR(+0x24)    pc 0xc0050220 value 0x00000007 x1
+  TGCR(+0x24)    pc 0xc005022c value 0x00000004 x1
+  TGCR(+0x24)    pc 0xc005022c value 0x00000007 x1
+  TGCR(+0x24)    pc 0xc0050250 value 0x00000006 x1
+  TGCR(+0x24)    pc 0xc0050250 value 0x00000007 x1
+  TGCR(+0x24)    pc 0xc00502fc value 0x00000006 x1
+  TGCR(+0x24)    pc 0xc00502fc value 0x00000007 x1
+  TGCR(+0x24)    pc 0xc005030c value 0x00000006 x1
+  TGCR(+0x24)    pc 0xc005030c value 0x00000007 x1
+  TGCR(+0x24)    pc 0xc00694b8 value 0x00000006 x1
+  TGCR(+0x24)    pc 0xc00694c8 value 0x00000006 x1
+  TGCR(+0x24)    pc 0xc0069798 value 0x00000007 x1
+window I2C0 (0x01c22000): 245846 stores, 301 distinct
+  ICCLKL(+0xc)   pc 0xc0069278 value 0x00000005 x1
+  ICCLKH(+0x10)  pc 0xc006928c value 0x00000005 x1
+  ICPSC(+0x30)   pc 0xc0069358 value 0x00000002 x1
+window SPI0 (0x01c41000): 29 stores, 29 distinct
+  SPIFMT1(+0x54) pc 0xc0011730 value 0x00000000 x1
+  SPIFMT1(+0x54) pc 0xc0011744 value 0x00000000 x1
+  SPIFMT1(+0x54) pc 0xc0011758 value 0x00000000 x1
+  SPIFMT1(+0x54) pc 0xc0011770 value 0x00000000 x1
+  SPIFMT1(+0x54) pc 0xc001178c value 0x00000000 x1
+  SPIFMT1(+0x54) pc 0xc00117a8 value 0x00040000 x1
+  SPIFMT1(+0x54) pc 0xc00117c4 value 0x00060000 x1
+  SPIFMT1(+0x54) pc 0xc00117e0 value 0x00060000 x1
+  SPIFMT1(+0x54) pc 0xc00117f8 value 0x0006eb00 x1
+  SPIFMT1(+0x54) pc 0xc0011818 value 0x0006eb10 x1
+window UART0 (0x01c42000): 0 stores, 0 distinct
+window UART1 (0x01d0c000): 0 stores, 0 distinct
+window UART2 (0x01d0d000): 10 stores, 10 distinct
+  IER/DLH(+0x4)  pc 0xc00678b8 value 0x00000000 x1
+  IER/DLH(+0x4)  pc 0xc0069bfc value 0x00000001 x1
+  LCR(+0xc)      pc 0xc00678c0 value 0x00000003 x1
+window SPI1 (0x01e12000): 1792 stores, 295 distinct
+  SPIFMT1(+0x54) pc 0xc0011730 value 0x00000000 x9
+  SPIFMT1(+0x54) pc 0xc0011730 value 0x00000001 x8
+  SPIFMT1(+0x54) pc 0xc0011730 value 0x00000003 x8
+  SPIFMT1(+0x54) pc 0xc0011730 value 0x0000003f x8
+  SPIFMT1(+0x54) pc 0xc0011730 value 0x00010001 x8
+  SPIFMT1(+0x54) pc 0xc0011730 value 0x00040710 x39
+  SPIFMT1(+0x54) pc 0xc0011730 value 0x80000000 x6
+  SPIFMT1(+0x54) pc 0xc0011730 value 0xc0ffffff x7
+  SPIFMT1(+0x54) pc 0xc0011744 value 0x00000000 x9
+  SPIFMT1(+0x54) pc 0xc0011744 value 0x00000001 x8
+  SPIFMT1(+0x54) pc 0xc0011744 value 0x00000003 x8
+  SPIFMT1(+0x54) pc 0xc0011744 value 0x0000003f x8
+  SPIFMT1(+0x54) pc 0xc0011744 value 0x00010001 x8
+  SPIFMT1(+0x54) pc 0xc0011744 value 0x00040710 x39
+  SPIFMT1(+0x54) pc 0xc0011744 value 0x80000000 x6
+  SPIFMT1(+0x54) pc 0xc0011744 value 0xff7fffff x7
+  SPIFMT1(+0x54) pc 0xc0011758 value 0x00000000 x9
+  SPIFMT1(+0x54) pc 0xc0011758 value 0x00000001 x8
+  SPIFMT1(+0x54) pc 0xc0011758 value 0x00000003 x8
+  SPIFMT1(+0x54) pc 0xc0011758 value 0x0000003f x8
+  SPIFMT1(+0x54) pc 0xc0011758 value 0x00010001 x8
+  SPIFMT1(+0x54) pc 0xc0011758 value 0x00040710 x39
+  SPIFMT1(+0x54) pc 0xc0011758 value 0x80000000 x6
+  SPIFMT1(+0x54) pc 0xc0011758 value 0xffbfffff x7
+  SPIFMT1(+0x54) pc 0xc0011770 value 0x00000000 x9
+  SPIFMT1(+0x54) pc 0xc0011770 value 0x00000001 x8
+  SPIFMT1(+0x54) pc 0xc0011770 value 0x00000003 x8
+  SPIFMT1(+0x54) pc 0xc0011770 value 0x0000003f x8
+  SPIFMT1(+0x54) pc 0xc0011770 value 0x00010001 x8
+  SPIFMT1(+0x54) pc 0xc0011770 value 0x00040710 x39
+  SPIFMT1(+0x54) pc 0xc0011770 value 0x80000000 x6
+  SPIFMT1(+0x54) pc 0xc0011770 value 0xffdfffff x7
+  SPIFMT1(+0x54) pc 0xc001178c value 0x00000000 x9
+  SPIFMT1(+0x54) pc 0xc001178c value 0x00000001 x8
+  SPIFMT1(+0x54) pc 0xc001178c value 0x00000003 x8
+  SPIFMT1(+0x54) pc 0xc001178c value 0x0000003f x8
+  SPIFMT1(+0x54) pc 0xc001178c value 0x00010001 x8
+  SPIFMT1(+0x54) pc 0xc001178c value 0x00040710 x39
+  SPIFMT1(+0x54) pc 0xc001178c value 0x80000000 x6
+  SPIFMT1(+0x54) pc 0xc001178c value 0xffefffff x7
+  ... 50 more
+window PLL1 (0x01e1a000): 0 stores, 0 distinct
+window PSC1 (0x01e27000): 0 stores, 0 distinct
+
+== instructions the firmware needs per tick ==
+need = executed + interrupt handlers per tick, skipped spin excluded; bound = ticks that used the whole budget; >ceil = ticks above 19,000
+
+-- budget 200000 instructions per tick --
+phase     ticks  need total     p50     p90     p99     max  bound  >ceil isr p50 isr max    msgs  msg tick first/p10/p50/p90/last
+load       2400    17168016    4647    5707  200280  202111     33     57    347  98284   15317  3/51/147/234/2364
+idle        900     3692585    4638    5458    7321   10226      0      0    347   4830       9  216/216/468/720/720
+key1 on     600     2472895    4638    5428    7321   10223      0      0    347   3216       9  72/72/324/576/576
+key1 off    600     2454393    4638    5458    7321   10223      0      0    347   2993       6  228/228/228/480/480
+key8 on     600     2454056    4638    5458    7574   16878      0      0    347  12520       6  132/132/132/384/384
+key8 off    600     2452433    4638    5458    7321   15660      0      0    347  15082       9  36/36/288/540/540
+messages 15356 digest 2e4ab01709f42a49 set digest 9ab92739584a2869 timed digest 0a19c059242b49ee state bc5d03f9f74446e2
+
+-- budget 19000 instructions per tick --
+phase     ticks  need total     p50     p90     p99     max  bound  >ceil isr p50 isr max    msgs  msg tick first/p10/p50/p90/last
+load       2400    16098978    4699   19315   20815  101913    384    388    333  97547   15314  4/52/166/561/2272
+idle        900     3684825    4699    6495    7974   10454      0      0    333   3800      12  124/124/376/880/880
+key1 on     600     2441669    4699    6204    7974    8749      0      0    333   3752       6  232/232/232/484/484
+key1 off    600     2494290    4699    6495    8022   10616      0      0    333   3752       6  136/136/136/388/388
+key8 on     600     2482635    4699    6559    7974   16900      0      0    333  12534       9  40/40/292/544/544
+key8 off    600     2499399    4699    6447    7974   15358      0      0    333  15096       6  196/196/196/448/448
+messages 15353 digest ae2e36aa5bc10bc0 set digest aea990724d75352a timed digest 6b31969d51d28174 state bcbd56626e8326e7
+
+-- budget 15625 instructions per tick --
+phase     ticks  need total     p50     p90     p99     max  bound  >ceil isr p50 isr max    msgs  msg tick first/p10/p50/p90/last
+load       2400    15819994    4740   15958   17736   97747    466      3    347  97458   15314  5/53/172/640/2353
+idle        900     3632609    4740    5742    7356    8633      0      0    347   3216       9  205/205/457/709/709
+key1 on     600     2462463    4740    5736    7356    9223      0      0    347   4830       9  61/61/313/565/565
+key1 off    600     2444990    4740    5742    7356    8633      0      0    347   3216       6  217/217/217/469/469
+key8 on     600     2464921    4740    5742    7356   16913      0      0    347  12520       6  121/121/121/373/373
+key8 off    600     2479739    4740    5742    7609   15402      0      0    347  15113       9  25/25/277/529/529
+messages 15353 digest ae2e36aa5bc10bc0 set digest aea990724d75352a timed digest b961ffe385e004c9 state 6190d4793f1ba0e3
+
+-- budget 12500 instructions per tick --
+phase     ticks  need total     p50     p90     p99     max  bound  >ceil isr p50 isr max    msgs  msg tick first/p10/p50/p90/last
+load       2400    15328441    4693   12847   14634  101840    588      2    347  97494   15311  6/56/180/751/2212
+idle        900     3675982    4626    5503    7309    8743      0      0    347   3216      12  64/64/316/820/820
+key1 on     600     2394430    4626    5632    7309    8743      0      0    347   3216       6  172/172/172/424/424
+key1 off    600     2473195    4626    5500    7562    9176      0      0    347   4830       9  76/76/328/580/580
+key8 on     600     2462990    4626    5523    7309   12847      0      0    347  12551       6  232/232/232/484/484
+key8 off    600     2453302    4626    5719    7309   15378      0      0    347  15082       6  136/136/136/388/388
+messages 15350 digest 5ca73632ee93eecb set digest ba434072a8c8f7df timed digest fa4e4bf753d1c277 state 180a7a6824831d26
+
+-- budget 8333 instructions per tick --
+phase     ticks  need total     p50     p90     p99     max  bound  >ceil isr p50 isr max    msgs  msg tick first/p10/p50/p90/last
+load       2400    14421077    5270    9301   11270  101938    886      2    333  97547   15308  9/62/207/1040/2258
+idle        900     3677715    4685    6096    8696   10533      5      0    333   4445      12  110/110/362/866/866
+key1 on     600     2482860    4685    6096    8669    8836      4      0    333   4445       6  218/218/218/470/470
+key1 off    600     2472396    4685    6096    8666   10533      3      0    333   4445       6  122/122/122/374/374
+key8 on     600     2544092    4685    6096    8836   16925      4      0    333  12534       9  26/26/278/530/530
+key8 off    600     2436774    4685    6096    8696   19487      3      1    333  15096       6  182/182/182/434/434
+messages 15347 digest e11bb0adabca233e set digest 06e05c1113f00510 timed digest 50c7a4a04a081375 state ab86caae74b3a96c
+
+== does the budget change the message stream? ==
+budget  200000 against 200000: same message set true, same order true, same arrival ticks true
+budget   19000 against 200000: same message set false, same order false, same arrival ticks false
+budget   15625 against 200000: same message set false, same order false, same arrival ticks false
+budget   12500 against 200000: same message set false, same order false, same arrival ticks false
+budget    8333 against 200000: same message set false, same order false, same arrival ticks false
