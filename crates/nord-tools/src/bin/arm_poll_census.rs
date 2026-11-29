@@ -146,3 +146,36 @@ fn main() {
         std::process::exit(1);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn site(reads: u64, fires: u64, owned: u64) -> SiteCensus {
+        let mut s = SiteCensus::default();
+        (s.reads, s.fires, s.owned) = (reads, fires, owned);
+        s
+    }
+
+    #[test]
+    fn delta_keeps_only_the_sites_read_since_the_last_phase() {
+        let before = Sites::from([((8, 4), site(50, 10, 2)), ((12, 4), site(3, 0, 0))]);
+        let now = Sites::from([
+            ((8, 4), site(80, 25, 2)),
+            ((12, 4), site(3, 0, 0)),
+            ((16, 4), site(5, 0, 5)),
+        ]);
+        let d = delta(&now, &before);
+        assert_eq!(d.len(), 2);
+        assert_eq!(
+            (d[&(8, 4)].reads, d[&(8, 4)].fires, d[&(8, 4)].owned),
+            (30, 15, 0)
+        );
+        assert_eq!(d[&(16, 4)].owned, 5);
+    }
+
+    #[test]
+    fn env_num_falls_back_to_the_default() {
+        assert_eq!(env_num("NS4_NO_SUCH_VARIABLE_FOR_TEST", 7), 7);
+    }
+}
