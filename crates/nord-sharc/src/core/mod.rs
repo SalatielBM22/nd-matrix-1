@@ -127,7 +127,8 @@ use types::sign_extend;
 pub use types::{Fault, Flags};
 use types::{LoopFrame, Pending};
 pub use uop::{
-    shadow_run_with, ExactDiff, Exit, Shadow, UopBuildReport, UopConfig, UopError, UopStats,
+    shadow_run_with, ExactDiff, Exit, Shadow, UopBuildReport, UopConfig, UopError, UopProfile,
+    UopStats,
 };
 pub use vectors::{vector_by_name, VECTOR_COUNT};
 

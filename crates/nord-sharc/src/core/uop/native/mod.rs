@@ -13,7 +13,7 @@
 //! preconditions first and branches to that same call when one fails, with the core untouched.
 //! The function returns an exit code and `enter` materializes `pc` and `steps` as the dispatch
 //! loop does, so the state at every exit equals `Core::step`'s. Which families are native, the
-//! guards, the counters and what is not done: `docs/specs/sharc-uop.md` section 11.
+//! guards, the counters and what is not done: `docs/specs/sharc-uop.md` section 12.
 #[cfg(test)]
 mod bench;
 #[cfg(not(all(target_pointer_width = "64", target_endian = "little")))]

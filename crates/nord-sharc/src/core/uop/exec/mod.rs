@@ -36,6 +36,7 @@ pub mod h_flow;
 pub mod h_move;
 pub mod mem;
 pub mod pe;
+pub mod profile;
 
 use super::hot::UopHot;
 use super::types::Exit;

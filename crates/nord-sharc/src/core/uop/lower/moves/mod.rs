@@ -7,8 +7,10 @@
 //! kinds and operand layout are in `exec/h_move/layout.rs`); the handlers are in `exec/h_move/`.
 //!
 //! Everything the handlers cannot reproduce stays an `Interp` uop (exact by construction): a
-//! conditional move, a long-word access, a move with a compute in parallel and any access to a
-//! system register. `docs/specs/sharc-uop.md` lists the forms.
+//! conditional move with a compute, a long-word access, a move with a compute the compute families
+//! do not take (or in the first delay slot of a delayed branch), a conditional register move and
+//! any access to a system register. A move with a compute in parallel is a fused uop and a
+//! conditional transfer a conditional one (`form.rs`). `docs/specs/sharc-uop.md` lists the forms.
 mod form;
 
 use super::builder::BlockBuilder;
@@ -20,7 +22,7 @@ pub(in crate::core) struct MoveFamily;
 
 impl Family for MoveFamily {
     fn lower(cx: &LowerCtx<'_>, c: &CachedInsn, out: &mut BlockBuilder) -> bool {
-        match form::lowered(cx, c) {
+        match form::lowered(cx, c, out) {
             Some(u) => {
                 out.push(u);
                 true

@@ -14,7 +14,7 @@ use crate::core::uop::lower::builder::BlockBuilder;
 use crate::core::uop::lower::decode::decode_at;
 use crate::core::uop::lower::moves::MoveFamily;
 use crate::core::uop::lower::{Family, LowerCtx};
-use crate::core::uop::types::{bail_handler, Exit, Handler, Uop, UopCtx, UF_CB, UF_FIN};
+use crate::core::uop::types::{bail_handler, Exit, Handler, Uop, UopCtx, UF_CB, UF_FIN, UF_LAST};
 use crate::core::uop::verify::compare::{exact_diff, ExactDiff};
 use crate::core::uop::verify::gen::{core_with_code, fill_stale_ext, fill_state, Rng, CODE_PC};
 use crate::core::Core;
@@ -91,7 +91,7 @@ pub(super) fn loop_end_here(c: &mut Core) {
     });
 }
 
-fn patch(w: u64, hi: u32, lo: u32, v: u64) -> u64 {
+pub(super) fn patch(w: u64, hi: u32, lo: u32, v: u64) -> u64 {
     let mask = (u64::MAX >> (63 - (hi - lo))) << lo;
     (w & !mask) | ((v << lo) & mask)
 }
@@ -296,8 +296,11 @@ pub(super) fn run(
         };
     };
     assert!(stepped.is_ok(), "the interpreter faults on {parcels:x?}");
-    if fin {
-        if let Some(last) = uops.last_mut() {
+    if let Some(last) = uops.last_mut() {
+        // the translator marks the last uop of a block: a handler that looks at its successor
+        // (the fused uop after an arithmetic exception) must not read past the instruction
+        last.flags |= UF_LAST;
+        if fin {
             last.flags |= UF_FIN;
         }
     }
