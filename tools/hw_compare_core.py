@@ -98,7 +98,8 @@ def resample_to(x: np.ndarray, rate_in: float, rate_out: int, half_taps: int = 1
     Output sample ``n`` sits at input time ``n * rate_in / rate_out``. When ``rate_out`` is lower
     the sinc cutoff drops to ``rate_out / rate_in`` of Nyquist (anti-alias, taps widen to match).
     numpy only (CI installs no scipy). ASSUMED: 32 taps and beta 8 are plenty for a scoring
-    tool; the stop band is checked by the unit tests, not against a reference resampler.
+    tool. The unit tests check the passband and the attenuation of a tone above the new Nyquist
+    (both branches); they do not compare with a reference resampler.
     """
     if float(rate_in) == float(rate_out):
         return x

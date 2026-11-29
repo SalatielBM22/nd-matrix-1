@@ -48,7 +48,10 @@ def exe(name: str) -> Path:
 
 
 def extract_clip(video: str, seg: dict[str, Any], out: Path) -> Path:
-    """48 kHz stereo float WAV of the segment (audio only, `ffmpeg` on PATH)."""
+    """48 kHz stereo float WAV of the segment (audio only, `ffmpeg` on PATH).
+
+    An existing ``out`` is reused without checking it against the segment (stale-file risk).
+    """
     if not out.exists():
         ffmpeg = shutil.which("ffmpeg")
         if ffmpeg is None:
@@ -73,7 +76,10 @@ def render_fast(args: argparse.Namespace, seg: dict[str, Any], work: Path) -> Pa
 
 
 def render_lle(args: argparse.Namespace, seg: dict[str, Any], work: Path) -> Path:
-    """Exact engine: slower than real time (100x to 280x, `docs/research/lle-engine-run.md`)."""
+    """Exact engine, slower than real time (`docs/research/lle-engine-run.md`).
+
+    An existing ``lle.wav`` is reused without checking notes, program, binary or images.
+    """
     out = work / "lle.wav"
     if out.exists():  # a render takes minutes; delete the file to redo it
         return out
