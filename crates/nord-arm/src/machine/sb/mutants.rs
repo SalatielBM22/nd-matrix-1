@@ -13,7 +13,7 @@
 //! `0..=99` W1-DP, `100..=199` W1-MEM, `200..=299` W1-FLOW, `300..=399` W1-XALU and W1-XMEM,
 //! `400..=499` W2-XCORE, `500..=599` W2-PEEP, `600..=639` and `660..=669` W2-DRV, `640..=649`
 //! W3-LOOP, `650..=659` W1-CACHE, `670..=699` the executor fast arms (`exec_flow/fast.rs`;
-//! 670..=684 are used), `700..=799` the comparator, `800..=899` the native lowerers, `900..=949`
+//! 670..=684 are used), `700..=799` the comparator, `800..=893` the native lowerers and `894..=899` W3-NINT (native backend, store order), `900..=949`
 //! W2-MUL (`lower_mul.rs`; the dispatch site in `exec_alu.rs` is 317 of the W1-XALU block). A site
 //! uses `is_active(<its id>)` (or its file's `mutant(..)`, `pick(..)` or `m(..)` wrapper); W3-VERIF
 //! registers the `(id, name)` pairs in
@@ -57,7 +57,9 @@ pub(crate) const BLOCKS: &[(&str, u32, u32)] = &[
     ("comparator", 700, 799),
     ("W2-NDP", 800, 849),
     ("W2-NMEM", 850, 879),
-    ("W2-NFLOW", 880, 899),
+    ("W2-NFLOW", 880, 893),
+    // the order of two stores (894, 895) and the native backend (896..=899)
+    ("W3-NINT", 894, 899),
     ("W2-MUL", 900, 949),
 ];
 

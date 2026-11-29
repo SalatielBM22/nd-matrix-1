@@ -70,12 +70,19 @@ impl EngineTiers {
         Ok(())
     }
 
-    /// Every combination this build can run, the baseline first.
-    pub fn all_available() -> Vec<Self> {
+    /// Every combination of the tiers, whether this build can run it or not, the baseline first.
+    pub fn all() -> Vec<Self> {
         let arms = [ArmTier::Baseline, ArmTier::Superblock, ArmTier::Native];
         let sharcs = [SharcTier::Interp, SharcTier::Uop, SharcTier::Native];
         arms.iter()
             .flat_map(|&arm| sharcs.iter().map(move |&sharc| Self { arm, sharc }))
+            .collect()
+    }
+
+    /// Every combination this build can run, the baseline first.
+    pub fn all_available() -> Vec<Self> {
+        Self::all()
+            .into_iter()
             .filter(|t| t.check().is_ok())
             .collect()
     }
@@ -191,5 +198,9 @@ mod tests {
         for (i, t) in all.iter().enumerate() {
             assert!(!all[i + 1..].contains(t), "{t} twice");
         }
+        // `all` is the full grid; the available ones are the subset this build can run
+        let grid = EngineTiers::all();
+        assert_eq!((grid.len(), grid[0]), (9, EngineTiers::BASELINE));
+        assert!(all.iter().all(|t| grid.contains(t)));
     }
 }
