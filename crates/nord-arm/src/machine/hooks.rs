@@ -26,6 +26,10 @@ pub enum Hook {
     BoardPresent,
     /// DSP to ARM SPI read routine, answered by `DspReturn`.
     DspRead,
+    /// Counter only: records the entry (count and the first four argument registers of the last
+    /// call) in `Machine::hit_counts`, then runs the instruction normally. For probes that ask
+    /// "is this function ever called" without changing behaviour.
+    Count,
 }
 
 impl Machine {
@@ -74,6 +78,12 @@ impl Machine {
                 self.cpu.r[5] = 0;
                 return false;
             }
+            Hook::Count => {
+                let args = [self.cpu.r[0], self.cpu.r[1], self.cpu.r[2], self.cpu.r[3]];
+                let e = self.hit_counts.entry(pc).or_insert((0, args));
+                *e = (e.0 + 1, args);
+                return false;
+            }
         }
         true
     }
@@ -101,6 +111,19 @@ mod tests {
         let mut m = Machine::new();
         m.cpu.r[15] = 0xC000_0000;
         m
+    }
+
+    #[test]
+    fn count_hook_records_entries_and_last_args_and_runs_on() {
+        let mut m = m();
+        m.add_hook(0xC000_0000, Hook::Count);
+        m.cpu.r[0] = 7;
+        m.cpu.r[1] = 9;
+        assert!(!m.run_hook(0xC000_0000));
+        m.cpu.r[0] = 8;
+        assert!(!m.run_hook(0xC000_0000));
+        assert_eq!(m.hit_counts[&0xC000_0000], (2, [8, 9, 0, 0]));
+        assert!(!m.run_hook(0xC000_0004));
     }
 
     #[test]

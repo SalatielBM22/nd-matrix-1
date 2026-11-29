@@ -5,6 +5,9 @@
 //!
 //! ```text
 //! lle_engine_run --dir DIR [--ticks N] [--runs N] [--note-on TICK:NOTE:VEL]... [--note-off TICK:NOTE]...
+//!                [--cc TICK:CONTROLLER:VALUE]... [--boot-log FILE] [--volume 0..127]
+//!   --boot-log / --volume  replay the recorded boot DSP stream and inject a master volume
+//!            event (`boot.rs`); without them every program renders digital silence
 //!                [--npno FILE] [--no-arm] [--wav OUT] [--dump-msgs DIR]
 //!                [--arm-tier baseline|sb|sb-native] [--sharc-tier interp|uop|uop-native]
 //!                [--warmup N] [--telemetry FILE] [--check-baseline]
@@ -33,6 +36,8 @@ use std::fmt::Write as _;
 use std::path::PathBuf;
 use std::time::Instant;
 
+#[path = "lle_engine_run/boot.rs"]
+mod boot;
 #[path = "lle_engine_run/tiers.rs"]
 mod tiers;
 
@@ -46,6 +51,7 @@ struct Args {
     wav: Option<String>,
     dump_msgs: Option<PathBuf>,
     tier: tiers::TierOpts,
+    boot: boot::BootOpts,
 }
 
 fn parse_event(kind: &str, v: &str) -> Result<(u64, LleEvent), String> {
@@ -74,6 +80,14 @@ fn parse_event(kind: &str, v: &str) -> Result<(u64, LleEvent), String> {
                 velocity: 0,
             },
         )),
+        ("--cc", [t, c, v]) => Ok((
+            *t,
+            LleEvent::ControlChange {
+                channel: 0,
+                controller: u8::try_from(*c).map_err(|_| bad())?,
+                value: u8::try_from(*v).map_err(|_| bad())?,
+            },
+        )),
         _ => Err(bad()),
     }
 }
@@ -89,6 +103,7 @@ fn parse(args: &[String]) -> Result<Args, String> {
         wav: None,
         dump_msgs: None,
         tier: tiers::TierOpts::default(),
+        boot: boot::BootOpts::default(),
     };
     let mut it = args.iter();
     while let Some(k) = it.next() {
@@ -97,13 +112,13 @@ fn parse(args: &[String]) -> Result<Args, String> {
             "--dir" => a.dir = val()?.into(),
             "--ticks" => a.ticks = val()?.parse().map_err(|e| format!("--ticks: {e}"))?,
             "--runs" => a.runs = val()?.parse().map_err(|e| format!("--runs: {e}"))?,
-            "--note-on" | "--note-off" => a.events.push(parse_event(k, &val()?)?),
+            "--note-on" | "--note-off" | "--cc" => a.events.push(parse_event(k, &val()?)?),
             "--npno" => a.npno = Some(val()?.into()),
             "--no-arm" => a.no_arm = true,
             "--wav" => a.wav = Some(val()?),
             "--dump-msgs" => a.dump_msgs = Some(val()?.into()),
             _ => {
-                if !a.tier.flag(k, &mut val)? {
+                if !a.tier.flag(k, &mut val)? && !a.boot.flag(k, &mut val)? {
                     return Err(format!("unknown argument {k:?}"));
                 }
             }
@@ -208,7 +223,7 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
                 t.elapsed().as_secs_f64(),
                 arm.boot_insns
             );
-            Box::new(arm)
+            a.boot.wrap(arm)?
         }
         (None, false) => return Err(
             "ARM images missing (arm/bank0_CODE.bin, bank0_SRAM.bin); use --no-arm for DSP only"
@@ -434,6 +449,18 @@ mod helper_tests {
         assert!(parse_event("--note-on", "1:60:127").is_ok());
         assert!(parse_event("--note-on", "1:60:128").is_err());
         assert!(parse_event("--note-off", "1:200").is_err());
+        assert_eq!(
+            parse_event("--cc", "5:64:127").unwrap(),
+            (
+                5,
+                LleEvent::ControlChange {
+                    channel: 0,
+                    controller: 64,
+                    value: 127
+                }
+            )
+        );
+        assert!(parse_event("--cc", "5:64:128").is_err());
     }
 
     #[test]
