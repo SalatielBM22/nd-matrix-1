@@ -1,8 +1,8 @@
 //! Neutral live events (`nord_core::lle_io`) to ARM0 input traffic.
 //!
 //! MIDI-class events become raw MIDI bytes on the ARM UART2 receive path
-//! ([`ArmHost::midi`], the path `arm-lle-bench` drives). UART2 is the firmware's MIDI input, not the
-//! keybed link (`docs/research/keybed-link.md`); wrap the host in `keybed::PacedHost` to deliver the
+//! ([`ArmHost::midi`], the path `arm-lle-bench` drives). UART2 is a MIDI-rate UART with a full MIDI parser; no
+//! keybed route was found (`docs/research/keybed-link.md`); wrap the host in `keybed::PacedHost` to deliver the
 //! bytes at the 31250 baud line rate instead of all at once. Pedals go in as their CC numbers (the
 //! mapping of `lle_io::event::Pedal`, ASSUMED to be what the firmware reads). Panel events go to
 //! [`ArmHost::panel`], which models nothing yet for the real ARM0: the firmware control id to key

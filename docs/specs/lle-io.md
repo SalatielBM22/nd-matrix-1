@@ -32,7 +32,7 @@ GUI <--TelemetryReader::read-- seqlock <--TelemetryWriter::publish-- LleTelemetr
 | Encoder index / key id as firmware UI event ids | `VERIFIED` | `tools/arm_events.py` (`turn`), research note s15; not covered by a Rust test |
 | Framebuffer layout: byte `page * 128 + x`, bit `i` = row `page * 8 + i` | `VERIFIED` | flush `0xC0076924` and the draw routines, [arm-oled-render](research/arm-oled-render.md) s2.3, `tools/arm_panel.py capture` (the Rust test only proves our accessor matches it) |
 | Glass shows RAM upright | `ASSUMED` | same note s2.3; a video frame would confirm |
-| CC 64 / 66 / 67 / 11 to `Pedal` (CC 11 is Expression in standard MIDI, named control pedal by `midi::cc`) | `ASSUMED` | CC 11 changes 12 DSP words in the real image (value 100/128), 64 / 66 / 67 change none while no sound is bound ([keybed-link](../research/keybed-link.md) s4); whether the pedal jacks reach the same signals is OQ47 |
+| CC 64 / 66 / 67 / 11 to `Pedal` (CC 11 is Expression in standard MIDI, named control pedal by `midi::cc`) | `ASSUMED` | CC 11 changes 12 DSP words in the real image (value 100/128), 64 / 66 / 67 change none while no sound is bound ([keybed-link](../research/keybed-link.md) s4); whether the pedal jacks reach the same signals is OQ49 |
 | 512 LEDs (`LED_WORDS = 16`), analog `u16` scale, `MAX_EVENTS_PER_DRAIN = 256`, 64 reader retries | `ASSUMED` | sizes only; real LED map and ADC scale come with `ns4-lle5` |
 
 ## Tests
@@ -88,9 +88,9 @@ Bridge tests:
 | `tests/lle_bridge.rs` `requested_without_an_engine_...`, `an_active_bridge_does_not_change_the_audio_...` | same hash with the bridge unavailable or active; script offsets `[0, 37, 90, 5, 20, 20, 1, 50, 127, 0]` reach the backend in order |
 | `tests/lle_bridge.rs` `a_flooded_ring_...`, `process_with_an_active_bridge_...allocates_nothing` | 64 events into 4 slots: 60 counted, `process()` returns; 300 blocks with an attached backend and telemetry polling make 0 allocator calls |
 
-## ARM input timing (`nord-lle/src/keybed.rs`, D269, proposed)
+## ARM input timing (`nord-lle/src/keybed.rs`, D271, proposed)
 
-`input::apply` hands MIDI-class events to `ArmHost::midi`. UART2 is the firmware's **MIDI input** (31250 baud 8N1, [keybed-link](../research/keybed-link.md)), not the keybed link. `InputMode` selects how the bytes reach it; `PacedHost<A: ArmHost>` wraps any host and forwards everything but `midi` / `tick`.
+`input::apply` hands MIDI-class events to `ArmHost::midi`. UART2 is a **MIDI-rate UART with a full MIDI parser** (divisor 456, 8N1; no keybed route was found, [keybed-link](../research/keybed-link.md)), not the keybed link. `InputMode` selects how the bytes reach it; `PacedHost<A: ArmHost>` wraps any host and forwards everything but `midi` / `tick`.
 
 | Mode | Behaviour | Flag |
 |---|---|---|
@@ -99,11 +99,12 @@ Bridge tests:
 
 | Item | Tag | Evidence |
 |---|---|---|
-| 31250 baud, 8N1, FIFO trigger 1 byte (`DLL 0xC8`, `DLH 1`, `LCR 3`, `FCR 7`) | `VERIFIED` | `python -I tools/arm_keybed_link.py` (decode of `0xC0067820..0xC00678A8`) |
-| UART clock 228 MHz (gives exactly 31250) | `ASSUMED` | OQ47 (3) |
+| Divisor 456, 8N1, FIFO trigger 1 byte (`DLL 0xC8`, `DLH 1`, `LCR 3`, `FCR 7`) | `VERIFIED` | `python -I tools/arm_keybed_link.py` (decode of `0xC0067820..0xC00678A8`) |
+| UART clock 228 MHz (gives exactly 31250) | `ASSUMED` | OQ49 (3) |
+| 31250 baud and 7.68 ticks per byte (follow from the divisor only with the 228 MHz clock) | `ASSUMED` | OQ49 (3) |
 | `TICK_HZ = 24,000` | `ASSUMED` | audit row A05 |
 | Parser forwards note-on velocity unchanged; note-on 0 becomes note-off with release velocity `0x40`; `0x80` forwards its velocity | `VERIFIED` | same tool, `note_on_zero_velocity` |
-| MIDI CC 64 / 66 / 67 / 11 as the pedal inputs, half-pedal, aftertouch source, keybed velocity and release velocity | `ASSUMED` | OQ47 |
+| MIDI CC 64 / 66 / 67 / 11 as the pedal inputs, half-pedal, aftertouch source, keybed velocity and release velocity | `ASSUMED` | OQ49 |
 
 Tests: `keybed::tests::*` (instant forwards whole messages; paced delivers at ticks 7, 15, 23; 192 ticks carry exactly 25 bytes; idle line keeps no credit; everything else forwarded), `nord-tools keybed_link::tests::*` (script order, equal bytes in both modes, compare logic, an optional real-firmware run that returns early without `NS4_ARM_CODE`, `NS4_ARM_SRAM`, `NS4_ARM_EEPROM`), `lle_engine_run` argument test, `tools/tests/test_arm_keybed_link.py`. Counter result on the real image: [keybed-link](../research/keybed-link.md) s4.
 

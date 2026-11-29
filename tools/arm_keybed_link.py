@@ -30,7 +30,7 @@ NOTE_ON_CASE = (0xC008DA20, 0xC008DA44)
 FCR, LCR, DLL, DLH = 0x08, 0x0C, 0x20, 0x24
 # ASSUMED: UART clock = PLL0 SYSCLK2 = ARM clock / 2 at the 456 MHz speed grade, 16x oversampling
 # (MDR untouched by the firmware). Nothing in the image fixes the clock; a scope on the MIDI line
-# or the PLL0 multiplier store would (docs/research/keybed-link.md s6).
+# or the PLL0 multiplier store would (docs/research/keybed-link.md A1).
 UART_CLOCK_HZ = 228_000_000
 
 
@@ -120,9 +120,11 @@ def keyboard_strings(code: bytes) -> dict[str, int]:
     """`{text: address of the first occurrence}` of the keybed strings found in the image."""
     out: dict[str, int] = {}
     for text in KEYBOARD_STRINGS:
-        at = code.find(text + NUL)
-        if at >= 0:
-            out[text.decode()] = LOAD_BASE + at
+        # a title and its message share one string (title, newline, message): a text ends
+        # at a NUL or at the newline between the two
+        hits = [at for end in (NUL, b"\n") if (at := code.find(text + end)) >= 0]
+        if hits:
+            out[text.decode()] = LOAD_BASE + min(hits)
     return out
 
 

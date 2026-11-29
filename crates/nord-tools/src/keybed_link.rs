@@ -207,10 +207,10 @@ mod tests {
         ) else {
             return;
         };
-        let Ok((code, sram)) = crate::arm_bench::load_arm_images(c.as_ref(), s.as_ref()) else {
-            return;
-        };
-        let Ok(eeprom) = std::fs::read(e) else { return };
+        // the variables are set: unreadable images are an error, not a skip
+        let (code, sram) = crate::arm_bench::load_arm_images(c.as_ref(), s.as_ref()).unwrap();
+        let eeprom = std::fs::read(e).unwrap();
+        let mut digests = Vec::new();
         let bytes: u64 = script().iter().map(|s| s.2.len() as u64).sum();
         for mode in [InputMode::Instant, InputMode::Paced] {
             let arm = nord_lle::arm::Arm0::boot(&code, &sram, Some(&eeprom)).unwrap();
@@ -221,6 +221,9 @@ mod tests {
             assert_eq!(u.reads - reads0, bytes, "{mode:?}: every byte read once");
             assert!(u.queue.is_empty());
             assert!(!trace.events.is_empty());
+            digests.push(trace.digest());
         }
+        // timing changes the ticks, not the words or their order
+        assert_eq!(digests[0], digests[1]);
     }
 }

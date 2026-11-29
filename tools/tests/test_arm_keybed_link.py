@@ -81,3 +81,7 @@ def test_keyboard_strings_are_found_with_their_load_address() -> None:
     got = kl.keyboard_strings(blob)
     assert got == {"Not Calibrated": kl.LOAD_BASE + 16, "Fatar SL": kl.LOAD_BASE + 16 + 15 + 1}
     assert kl.keyboard_strings(b"Keyboard Errors" + NUL) == {}
+    title = bytes(8) + b"Keyboard Error\nNot Calibrated" + NUL
+    got = kl.keyboard_strings(title)
+    assert got["Keyboard Error"] == kl.LOAD_BASE + 8
+    assert got["Not Calibrated"] == kl.LOAD_BASE + 8 + 15

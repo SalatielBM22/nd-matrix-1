@@ -1,7 +1,7 @@
 //! UART2 (TI 16550 receive side) that carries MIDI into the firmware (`tools/arm_keydown.py`).
 //!
-//! This is the firmware's MIDI input (31250 baud 8N1, `docs/research/keybed-link.md` F1 to F5),
-//! not the keybed link: nothing in the image routes keybed contacts through it.
+//! This is a MIDI-rate UART (divisor 456, 8N1) read by a full MIDI parser (`docs/research/keybed-link.md`
+//! F1 to F5). That it is the DIN input and not a keybed link is ASSUMED (A2): no keybed route was found.
 
 use std::collections::VecDeque;
 

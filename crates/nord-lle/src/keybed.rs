@@ -1,4 +1,4 @@
-//! Opt-in serial pacing of the ARM0 input bytes (audit row A02, decision D268).
+//! Opt-in serial pacing of the ARM0 input bytes (audit row A02, decision D271).
 //!
 //! The firmware has one receive UART, UART2, set up as 31250 baud 8N1 (`docs/research/keybed-link.md`
 //! s2). [`InputMode::Instant`] (the default, what `arm-lle-bench` always did) queues every byte of
@@ -13,12 +13,19 @@ use nord_arm::machine::system::Message;
 use nord_core::lle_io::PanelEvent;
 use std::collections::VecDeque;
 
-/// VERIFIED: UART2 divisor `0x1C8` (DLL `0xC8`, DLH `1`) and 16x oversampling; with the 228 MHz
-/// UART clock of the 456 MHz ARM this is exactly 31250 baud (`tools/arm_keybed_link.py` decodes
-/// the stores at `0xC0067840` / `0xC006784C`; the clock is ASSUMED, see the research note).
-pub const UART_BAUD: u64 = 31_250;
+/// VERIFIED: UART2 divisor `0x1C8` = 456 (DLL `0xC8`, DLH `1`; stores at `0xC0067840` /
+/// `0xC006784C`, `python -I tools/arm_keybed_link.py`). 16x oversampling is the TI default (MDR is
+/// not written by the firmware).
+pub const UART_DIVISOR: u64 = 456;
+/// ASSUMED: UART clock = PLL0 SYSCLK2 = 228 MHz (half of the 456 MHz ARM speed grade). Nothing in
+/// the image fixes it; the exact MIDI rate it gives is the only evidence. Settles it: a scope on
+/// the MIDI line or the PLL0 multiplier readback (`docs/research/keybed-link.md` A1, OQ49).
+pub const UART_CLOCK_HZ: u64 = 228_000_000;
+/// ASSUMED (derived from the two items above): 31250 baud.
+pub const UART_BAUD: u64 = UART_CLOCK_HZ / (16 * UART_DIVISOR);
 /// VERIFIED: line control `3` (8 data bits, no parity, 1 stop bit) at `0xC0067874`, plus the start
-/// bit: 10 bit times per byte (`tools/arm_keybed_link.py`).
+/// bit: 10 bit times per byte; `FCR` 7 gives a receive trigger of 1 byte, so one interrupt per
+/// byte (`tools/arm_keybed_link.py`).
 pub const BITS_PER_BYTE: u64 = 10;
 /// ASSUMED: ARM timer ticks per second (24 MHz input, audit row A05; `clock.rs`).
 pub const TICK_HZ: u64 = 24_000;
@@ -130,8 +137,11 @@ impl<A: ArmHost> ArmHost for PacedHost<A> {
         self.inner.panel(e)
     }
 
+    /// The inner hash, with the bytes still on the line and the line credit mixed in so two runs
+    /// that differ only in what has not been delivered yet do not look identical.
     fn state_hash(&self) -> u64 {
-        self.inner.state_hash()
+        let line = (self.pacer.pending() as u64) << 32 ^ self.pacer.credit;
+        self.inner.state_hash() ^ line.wrapping_mul(0x9E37_79B9_7F4A_7C15)
     }
 
     fn insns(&self) -> u64 {
@@ -197,13 +207,15 @@ mod tests {
     #[test]
     fn long_run_rate_is_exactly_31250_over_10_bits() {
         let mut p = UartPacer::default();
-        p.push(&vec![0x55; 1000]);
-        // 192 ticks carry exactly 25 bytes (192 * 31250 = 25 * 240000)
+        p.push(&vec![0x55; 20_000]);
+        // 192 ticks carry exactly 25 bytes (192 * 31250 = 25 * 240000); 192,000 ticks stay on
+        // the schedule, a baud off by one in 31,250 would deliver 8 bytes more
         let mut n = 0;
-        for _ in 0..192 * 10 {
+        for _ in 0..192_000 {
             n += u32::from(p.step().is_some());
         }
-        assert_eq!(n, 250);
+        assert_eq!(n, 25_000 - 5000);
+        assert_eq!(p.pending(), 5000);
     }
 
     #[test]
@@ -212,9 +224,29 @@ mod tests {
         for _ in 0..100 {
             assert_eq!(p.step(), None);
         }
-        p.push(&[1]);
+        // three bytes leave 30,000 of credit (3 * 7.68 ticks); the line then goes idle
+        p.push(&[1, 2, 3]);
+        assert_eq!((0..24).filter(|_| p.step().is_some()).count(), 3);
+        assert_eq!(p.step(), None);
+        p.push(&[4]);
+        // with the leftover kept, the byte would complete at index 6
         let first = (0..20).position(|_| p.step().is_some());
         assert_eq!(first, Some(7));
+    }
+
+    #[test]
+    fn the_state_hash_sees_bytes_still_on_the_line() {
+        let mut a = PacedHost::new(FakeArm::default(), InputMode::Paced);
+        let b = PacedHost::new(FakeArm::default(), InputMode::Paced);
+        assert_eq!(a.state_hash(), b.state_hash());
+        a.midi(&[0x90]);
+        assert_ne!(a.state_hash(), b.state_hash());
+    }
+
+    #[test]
+    fn the_baud_follows_from_the_divisor_and_the_clock() {
+        assert_eq!(UART_BAUD, 31_250);
+        assert_eq!(UART_BAUD * 16 * UART_DIVISOR, UART_CLOCK_HZ);
     }
 
     #[test]
