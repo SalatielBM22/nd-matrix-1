@@ -205,17 +205,17 @@ mod tests {
     }
 
     #[test]
-    fn long_run_rate_is_exactly_31250_over_10_bits() {
+    fn delivered_bytes_follow_the_cumulative_credit_at_every_tick() {
         let mut p = UartPacer::default();
-        p.push(&vec![0x55; 25_000]);
-        // 192 ticks carry exactly 25 bytes (192 * 31250 = 25 * 240000); 800 times that is 20,000
-        // bytes, so a baud off by one in 31,250 would change the count
-        let mut n = 0;
-        for _ in 0..153_600 {
-            n += u32::from(p.step().is_some());
+        p.push(&vec![0x55; 40_000]);
+        // literals on purpose (31,250 credit per tick, 240,000 per byte): after t busy ticks
+        // exactly floor(t * 31250 / 240000) bytes are out, so a different baud shows at some tick
+        let mut n: u64 = 0;
+        for t in 1..=240_000u64 {
+            n += u64::from(p.step().is_some());
+            assert_eq!(n, t * 31_250 / 240_000, "tick {t}");
         }
-        assert_eq!(n, 20_000);
-        assert_eq!(p.pending(), 5000);
+        assert_eq!(n, 31_250);
     }
 
     #[test]

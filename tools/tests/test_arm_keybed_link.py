@@ -7,8 +7,6 @@ import struct
 import arm_keybed_link as kl
 import pytest
 
-pytest.importorskip("capstone")
-
 
 NUL = bytes(1)
 
@@ -39,6 +37,7 @@ UART_INIT = words(
 
 
 def test_register_stores_give_the_divisor_and_the_frame() -> None:
+    pytest.importorskip("capstone")
     s = kl.uart_register_stores(image(kl.UART2_INIT, UART_INIT))
     assert (s[kl.DLL], s[kl.DLH], s[kl.FCR], s[kl.LCR]) == (0xC8, 1, 7, 3)
     assert 4 not in s
@@ -47,10 +46,17 @@ def test_register_stores_give_the_divisor_and_the_frame() -> None:
 
 
 def test_a_literal_pool_constant_is_followed() -> None:
+    pytest.importorskip("capstone")
     # ldr r2,[pc,#0] (literal at +8) ; str r2,[r3,#0x30] ; .word 0xE001
     body = words(0xE59F2000, 0xE5832030, 0xE001)
     s = kl.uart_register_stores(image(kl.UART2_INIT, body))
     assert s[0x30] == 0xE001
+
+
+def test_baud_follows_from_the_divisor_and_the_clock() -> None:
+    stores = {kl.DLL: 0xC8, kl.DLH: 1}
+    assert kl.baud(stores) == 31250.0
+    assert kl.baud(stores, clock_hz=2 * kl.UART_CLOCK_HZ) == 62500.0
 
 
 def test_frame_bits_for_other_line_controls() -> None:
@@ -60,6 +66,7 @@ def test_frame_bits_for_other_line_controls() -> None:
 
 
 def test_note_on_case_finds_slot_and_release_velocity() -> None:
+    pytest.importorskip("capstone")
     # ldr r0,[r5] ; cmp r4,#0 ; ldr r3,[r0] ; ldrb r2,[r5,#0x18] ; bne +0 ;
     # ldr r4,[r3,#4] ; mov r3,#0x40 ; blx r4
     body = words(
