@@ -1,6 +1,7 @@
 //! Tests of `lle_engine_run`: arguments, replay files, the report lines and the DSP-only run.
 use super::*;
 use nord_core::lle_io::LleEvent;
+use nord_lle::keybed::InputMode;
 use nord_lle::tick_budget::TickBudget;
 
 fn v(a: &[&str]) -> Vec<String> {
@@ -60,6 +61,18 @@ fn a_directory_with_no_images_runs_dsp_only_and_reports_everything_missing() {
     assert!(t.contains("determinism over 2 runs: IDENTICAL"), "{t}");
     assert!(t.contains("missing"), "{t}");
     assert!(run(&v(&["--dir", "/no/such/dir"])).is_err());
+}
+
+#[test]
+fn input_mode_defaults_to_the_old_path_and_rejects_unknown_values() {
+    assert_eq!(
+        parse(&v(&["--dir", "d"])).unwrap().input,
+        InputMode::Instant
+    );
+    let a = parse(&v(&["--dir", "d", "--input-mode", "paced"])).unwrap();
+    assert_eq!(a.input, InputMode::Paced);
+    assert!(parse(&v(&["--dir", "d", "--input-mode", "fast"])).is_err());
+    assert!(parse(&v(&["--dir", "d", "--input-mode"])).is_err());
 }
 
 #[test]

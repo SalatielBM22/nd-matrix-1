@@ -17,15 +17,63 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  CARGO_INCREMENTAL: '0'
+  CARGO_TERM_COLOR: always
+  # Line tables keep panic backtraces readable; full debuginfo made the ~100 test binaries slow to
+  # compile, link and load (docs/research/ci-speed.md). CI only: local builds keep full debuginfo.
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+
 jobs:
+  # Decides which jobs a change needs (D272). Pushes to main and v* tags always run everything;
+  # a pull request that only touches docs or beans skips the Rust jobs. Nothing is required by
+  # branch protection today; `ci-result` below is the one check to require if that changes.
+  changes:
+    name: Which jobs does this change need?
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      rust: ${{ steps.classify.outputs.rust }}
+      bundle_os: ${{ steps.classify.outputs.bundle_os }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Classify the changed paths
+        id: classify
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        # `shell: bash` runs with -e and pipefail. The script writes to a file first and the
+        # outputs are appended only after it succeeded, so a crash fails this job (and so
+        # `ci-result`) instead of leaving empty outputs. The Rust jobs also test `!= 'false'`:
+        # a missing output runs them.
+        shell: bash
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then
+            python3 tools/ci_changes.py "$BASE" "$HEAD" > "$RUNNER_TEMP/changes.out"
+            cat "$RUNNER_TEMP/changes.out" | tee -a "$GITHUB_OUTPUT"
+          else
+            echo "rust=true" | tee -a "$GITHUB_OUTPUT"
+            echo 'bundle_os=["ubuntu-24.04","windows-latest","macos-latest"]' | tee -a "$GITHUB_OUTPUT"
+          fi
+
   rust:
     name: Rust DSP & CBIN Core (${{ matrix.os }})
+    needs: changes
+    if: needs.changes.outputs.rust != 'false'
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: ${{ matrix.timeout }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-latest, macos-latest]
+        include:
+          - { os: ubuntu-24.04, timeout: 20 }
+          - { os: windows-latest, timeout: 30 } # safety margin only; the speed-ups are the fix
+          - { os: macos-latest, timeout: 20 }
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -35,23 +83,15 @@ jobs:
         with:
           components: rustfmt, clippy
 
+      # Only main writes the cache: a pull request restores main's cache and saves nothing, so
+      # PR runs stop evicting main's entries (10 GB limit) and skip the save step.
       - name: Rust cache
         uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
-      - name: Install Linux system dependencies (ALSA, JACK, X11/GL)
-        if: runner.os == 'Linux'
-        run: |
-          sudo rm -f /etc/resolv.conf
-          printf "nameserver 1.1.1.1\nnameserver 8.8.8.8\n" | sudo tee /etc/resolv.conf
-          for i in 1 2 3 4 5; do
-            echo "Attempt $i: Updating apt and installing dependencies..."
-            if sudo apt-get update -o Acquire::Retries=5 -o Acquire::http::Timeout=20 && \
-               sudo apt-get install -y --no-install-recommends -o Acquire::Retries=5 libasound2-dev libudev-dev libjack-jackd2-dev libgl-dev libx11-dev libx11-xcb-dev libxcursor-dev libxrandr-dev libxi-dev libxext-dev libxfixes-dev libxrender-dev libxinerama-dev pkg-config; then
-              echo "Dependencies installed successfully."
-              break
-            fi
-            sleep 5
-          done
+      - name: Install Linux system dependencies
+        uses: ./.github/actions/linux-deps
 
       - name: cargo fmt
         run: cargo fmt --all -- --check
@@ -61,6 +101,35 @@ jobs:
 
       - name: cargo test
         run: cargo test --workspace --all-targets --all-features
+
+  # The CLAP/VST3 bundle is its own job so it can never eat the test job's timeout and runs in
+  # parallel with it. Pull requests bundle on Ubuntu; Windows and macOS only when a path that
+  # can change the bundling changed (tools/ci_changes.py). main and v* tags bundle on all three.
+  bundle:
+    name: Bundle CLAP & VST3 (${{ matrix.os }})
+    needs: changes
+    if: needs.changes.outputs.rust != 'false'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(needs.changes.outputs.bundle_os) }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: bundle
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Install Linux system dependencies
+        uses: ./.github/actions/linux-deps
 
       - name: Bundle CLAP & VST3 plugins
         run: cargo xtask bundle nord-plugin
@@ -159,3 +228,22 @@ jobs:
 
       - name: Every commit has Signed-off-by (merge commits exempt)
         run: python3 tools/check_dco.py "${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}"
+
+  # One check that is green when every job that ran passed (skipped jobs count as passed), for
+  # branch protection if it is ever enabled: a docs-only pull request skips the Rust jobs and
+  # must not stay blocked on a check that never reported.
+  ci-result:
+    name: CI result
+    if: always()
+    needs: [changes, rust, bundle, python, licenses, third-party-notices, dco]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Fail when a job failed or was cancelled
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: |
+          echo "A required job did not succeed: ${{ join(needs.*.result, ', ') }}"
+          exit 1
+
+      - name: All jobs that ran passed
+        run: echo "ok (${{ join(needs.*.result, ', ') }})"

@@ -8,6 +8,7 @@ pub mod csv_cols;
 pub mod fx_cases;
 pub mod fx_defaults_cmp;
 pub mod fx_parity;
+pub mod keybed_link;
 pub mod leslie_probe;
 pub mod native_events;
 pub mod piano_pedal_level;
