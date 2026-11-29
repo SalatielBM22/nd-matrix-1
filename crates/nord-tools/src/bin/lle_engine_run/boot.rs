@@ -184,4 +184,48 @@ mod tests {
         };
         assert!(o.messages().is_err());
     }
+
+    fn fixture_arm() -> Arm0 {
+        Arm0::from_booted(nord_lle::sound_bind::synthetic_machine(), 0)
+    }
+
+    #[test]
+    fn prepare_without_a_library_does_nothing() {
+        let mut arm = fixture_arm();
+        assert_eq!(BootOpts::default().prepare(&mut arm), Ok(None));
+        assert!(arm.machine.library.is_none());
+    }
+
+    #[test]
+    fn prepare_reads_the_file_serves_it_and_reports_the_bind() {
+        let dir = std::env::temp_dir().join(format!("a52_lib_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("synthetic.npno");
+        let mut raw = vec![0u8; 0x60];
+        raw[0x2C..0x30].copy_from_slice(b"CNSP");
+        std::fs::write(&f, &raw).unwrap();
+        let o = BootOpts {
+            library: Some(f),
+            library_entry: Some(3),
+            ..BootOpts::default()
+        };
+        let mut arm = fixture_arm();
+        let line = o.prepare(&mut arm).unwrap().expect("a report line");
+        assert!(line.contains("entry 3"), "{line}");
+        assert!(line.contains("[core+4] = 0x00000003"), "{line}");
+        assert!(!line.contains("NOT bound"), "{line}");
+        let lib = arm.machine.library.as_ref().unwrap();
+        assert_eq!((lib.lookups, lib.reads, lib.served), (1, 1, 2));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn prepare_names_a_missing_library_file() {
+        let o = BootOpts {
+            library: Some("no/such/file.npno".into()),
+            ..BootOpts::default()
+        };
+        let e = o.prepare(&mut fixture_arm()).unwrap_err();
+        assert!(e.contains("no/such/file.npno"), "{e}");
+    }
 }

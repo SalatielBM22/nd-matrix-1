@@ -152,6 +152,40 @@ mod tests {
     }
 
     #[test]
+    fn library_hooks_serve_through_run_hook_and_return_to_the_caller() {
+        use crate::machine::library::Library;
+        let mut m = m();
+        m.bus.mem.map(0x9000_0000, 0x1_0000);
+        m.cpu.r[13] = 0x9000_8000;
+        m.write32(0x9000_8000, 4); // stack word: length of the read
+        let mut lib = Library::default();
+        lib.files.insert(2, vec![9, 8, 7, 6, 5]);
+        m.set_library(lib);
+        m.add_hook(0xC000_0100, Hook::LibraryRead);
+        m.add_hook(0xC000_0200, Hook::LibraryLookup);
+        // read(storage, entry 2, offset 1, buf, len 4 on the stack), called from 0xC000_0040
+        m.cpu.r[..4].copy_from_slice(&[0x9000_0010, 2, 1, 0x9000_0100]);
+        m.cpu.r[14] = 0xC000_0040;
+        assert!(m.run_hook(0xC000_0100));
+        assert_eq!((m.cpu.r[0], m.cpu.r[15]), (0, 0xC000_0040));
+        assert_eq!(
+            (0..4)
+                .map(|i| m.bus.mem.read8(0x9000_0100 + i))
+                .collect::<Vec<_>>(),
+            vec![8, 7, 6, 5]
+        );
+        // lookup of an entry that is not served returns 1
+        m.cpu.r[..3].copy_from_slice(&[0x9000_0010, 3, 0x9000_0200]);
+        assert!(m.run_hook(0xC000_0200));
+        assert_eq!(m.cpu.r[0], 1);
+        let lib = m.library.as_ref().unwrap();
+        assert_eq!(
+            (lib.reads, lib.lookups, lib.served, lib.missed),
+            (1, 1, 1, 1)
+        );
+    }
+
+    #[test]
     fn count_hook_records_entries_and_last_args_and_runs_on() {
         let mut m = m();
         m.add_hook(0xC000_0000, Hook::Count);

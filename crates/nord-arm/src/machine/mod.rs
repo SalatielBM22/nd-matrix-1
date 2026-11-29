@@ -76,9 +76,9 @@ pub struct Machine {
     pub null_calls: Vec<(u32, u32)>,
     /// Every null call, also those past `NULL_CALL_CAP`.
     pub null_call_count: u64,
-    /// `Hook::Count` entries: `pc -> (calls, r0..r3 of the last call)`.
     /// Served sound library (`library.rs`), consulted by `Hook::LibraryRead` / `LibraryLookup`.
     pub library: Option<library::Library>,
+    /// `Hook::Count` entries: `pc -> (calls, r0..r3 of the last call)`.
     pub hit_counts: std::collections::BTreeMap<u32, (u64, [u32; 4])>,
     /// `WFI` instructions executed (both run paths: the rest of the budget is skipped).
     pub wfi: u64,

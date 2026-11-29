@@ -20,6 +20,10 @@ use std::path::PathBuf;
 
 /// Sound manager objects (volume 0 and 1) and their vtable word.
 const MANAGERS: [u32; 2] = [0x90BF_53D0, 0x90BF_53E0];
+/// Functions of the sound chain counted by `Hook::Count` (entry addresses, OS v1.66,
+/// `piano-sound-load.md` and `keydown-paths.md`; names are this note's labels). EMPIRICAL: the
+/// addresses come from those disassemblies; the probe's controls (note-on handler, key object)
+/// and the positive run with a served library show the hooks fire.
 const WATCH: [(u32, &str); 14] = [
     (0xC00B_64D8, "piano voice allocation"),
     (0xC006_CCBC, "serial send to the DSP (polls a GPIO bit)"),

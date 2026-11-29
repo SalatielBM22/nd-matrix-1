@@ -14,10 +14,13 @@
 use super::Machine;
 use std::collections::BTreeMap;
 
-/// Device header the loader reads before the file body, and the piano type word inside it.
-/// EMPIRICAL (`piano-sound-load.md` s1): the loader accepted the layout; the real device header
-/// beyond name and type word is not known (ASSUMED zero).
+/// Size of the device header the loader reads before the file body.
+/// EMPIRICAL: `piano-sound-load.md` s1 (Python `LibraryStub`); the loader accepted a file with
+/// this layout and `bind_library` shows load status 0 (`a52-library-bind.md` s1, `arm_sound_probe
+/// --npno`); no firmware-free check.
 pub const DEVICE_HEADER: usize = 0xB0;
+/// Offset of the type word in the device header and its piano value (`'onpn'` little-endian).
+/// EMPIRICAL: same source and check as [`DEVICE_HEADER`].
 pub const TYPE_OFFSET: usize = 0xA4;
 pub const PIANO_TYPE_WORD: u32 = 0x6E70_6E6F;
 /// The backup file carries `CNSP` at `0x2C`; the loader reads it at [`DEVICE_HEADER`].
@@ -58,7 +61,8 @@ pub struct Library {
 }
 
 /// Bytes of a library file as the loader reads them: the device header (`name`, type word) then
-/// the backup bytes from their `CNSP` marker.
+/// the backup bytes from their `CNSP` marker. ASSUMED: every other header byte is zero (the real
+/// device header is not known; the loader accepted this); a real directory dump would confirm it.
 pub fn device_image(npno: &[u8], name: &str) -> Vec<u8> {
     let mut head = vec![0u8; DEVICE_HEADER];
     let raw = name.as_bytes();
