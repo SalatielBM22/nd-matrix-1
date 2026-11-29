@@ -84,6 +84,8 @@ pub(in crate::core) fn perturbations() -> Vec<Perturbation> {
         }),
         ("irq_scheduled", |c| c.irq.scheduled.push((5, 1))),
         ("irq_wake_at", |c| c.irq.wake_at ^= 1),
+        ("irq_hold_until", |c| c.irq.hold_until ^= 1),
+        ("irq_entry_stall", |c| c.irq.entry_stall ^= 1),
         ("timer", |c| c.timer.tcount ^= 1),
         ("banks", |c| c.banks.m[0] ^= 1),
         ("skipped", |c| c.skipped += 1),

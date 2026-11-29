@@ -72,6 +72,7 @@ Canonical documentation for the **ND Matrix 1** project (interoperability, resea
 | [research/sharc-loops.md](research/sharc-loops.md) | Arithmetic loops and the probe harness |
 | [research/sharc-stacks.md](research/sharc-stacks.md) | PC, loop and status stacks |
 | [research/sharc-sequencer.md](research/sharc-sequencer.md) | Sequencer, interrupts, timer, system registers |
+| [research/sharc-irq-entry.md](research/sharc-irq-entry.md) | Interrupt entry latency, run-on instructions and `RTI` cost on the simulator |
 | [research/sharc-leftovers.md](research/sharc-leftovers.md) | `DO UNTIL`, stack instructions, jump modifiers, Type 25 |
 | [research/sharc-sy1sy2-smp.md](research/sharc-sy1sy2-smp.md) | SY1SY2 and SMP images: boot kernel and start-up |
 | [research/sharc-seq/README.md](research/sharc-seq/README.md) | Headless `TpsdkServer` runner (`sim_run.py`, `sim_batch.py`) and probe generators |
