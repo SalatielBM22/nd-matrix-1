@@ -240,7 +240,8 @@ def chain(pllm: int = EXPECTED_PLLM, plld: int = 2) -> Chain:
     """Frame rate, 22.222 MHz half master and the 2148x PLL numbers they imply."""
     frame_rate = ARM_MASTER_HZ / 1024
     half = frame_rate * HALF_MASTER_RATIO
-    fin = half  # INDIV = 0 with CLKIN = half, or INDIV = 1 with CLKIN = ARM_MASTER_HZ
+    # INDIV = 0 (VERIFIED: def21489.h PMCTL bits, kernel's last write), so fINPUT = CLKIN = half
+    fin = half
     cclk = cclk_hz(fin, pllm, plld)
     ideal = CCLK_MAX_HZ / 9216
     return Chain(
