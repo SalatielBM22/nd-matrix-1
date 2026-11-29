@@ -12,7 +12,7 @@ Tags follow `.agents/rules/provenance-in-code.md`. No audio, video, firmware or 
 |---|---|
 | Workflow | `tools/hw_compare.py` cuts a clip out of the demo video, renders the same notes with `ns4 render-patch` (fast) and `lle_engine_run` (exact), resamples the LLE host buffer 43,402.34375 Hz to 48 kHz, cuts all three to the scored window and scores fast and LLE against the clip with `audio_compare`. 30 unit tests, synthetic signals only |
 | Fast engine against hardware | scored on 4 segments, level-free spectral shape error 2.1 to 9.8 dB (section 5) |
-| **LLE against hardware** | **cannot be scored: the LLE engine renders digital silence** for every segment (host buffer 0 of N frames non-zero, every node input and output 0.0, `lle_engine_run` stage telemetry). This is the known gap of [lle-engine-run](lle-engine-run.md) (no key-flag / weight word reaches the tone chips after a NoteOn), reproduced here on the real OS v1.66 images; `audio_compare` reports `gap_test_silent` |
+| **LLE against hardware** | **cannot be scored: the LLE engine renders digital silence** for every segment (host buffer 0 of N frames non-zero, every node input and output 0.0, `lle_engine_run` stage telemetry). This is the known gap of [lle-engine-run](lle-engine-run.md), reproduced here on the real OS v1.66 images; `audio_compare` reports `gap_test_silent` |
 | Lossy codec | libopus at 32 kbit/s moves the shape score by at most 0.93 dB and the level by 0.11 dB on all four clips (section 3), so the codec is not what limits the comparison. What limits it: unknown gain, unknown notes and velocities, controls we cannot see |
 | Decision | none changed. No fast-vs-LLE ranking exists until the LLE engine produces audio |
 
@@ -51,7 +51,9 @@ Per segment of `hw_compare_segments.json` the tool does:
 1. **Clip.** `ffmpeg -ss at_s -t duration_s -vn -ac 2 -ar 48000 -c:a pcm_f32le` (audio only, fast seek).
 2. **Notes.** Notes (`midi`, `onset_s`, `offset_s`, optional `velocity`) and optional sustain-pedal points are written as the `ns4 render-patch --events` document; the same notes become `--note-on TICK:NOTE:VEL` and `--note-off TICK:NOTE` for `lle_engine_run` (`tick = round(t * 24000)`, ASSUMED: tick 0 is clip time 0). The binary has no pedal option, so the pedal reaches the fast engine only.
 3. **Fast render.** `ns4 render-patch "<program>" --backup <bank> --events ev.json --velocity 100 --wav fast.wav` (default flags; a segment may add `flags`).
-4. **LLE render.** `lle_engine_run --dir target/lle_img --runs 1 --ticks ceil(duration * 24000) ... --wav lle_raw.wav`, then a numpy windowed-sinc resample (32 taps, Kaiser beta 8, ASSUMED adequate; scipy is not a project dependency) by the exact ratio 48000 / 43402.34375 (= 12288/11111, `LLE_FRAME_RATE_HZ`) to 48 kHz. The binary writes the truncated integer rate (43402) into the WAV header, so the tool resamples from the exact constant. Slower than real time (minutes per clip), cached in `lle.wav`.
+4. **LLE render.** `lle_engine_run --dir target/lle_img --runs 1 --ticks ceil(duration * 24000) ... --wav lle_raw.wav`, then a numpy windowed-sinc resample (32 taps, Kaiser beta 8, ASSUMED adequate; scipy is not a project dependency) by the exact ratio 48000 / 43402.34375 (= 12288/11111, `LLE_FRAME_RATE_HZ`) to 48 kHz. The binary writes the truncated integer rate (43402) into the WAV header, so the tool resamples from the exact constant. Slower than real time (minutes per clip).
+
+**Cached files.** Exactly two outputs are reused when they exist: `hw.wav` (`extract_clip`) and `lle.wav` (`render_lle`; `lle_raw.wav` and `lle.log` are only written by the run that makes it). Neither reuse compares the spec, notes, program or binaries with what produced the file. After changing a segment (`at_s`, `duration_s`, `notes`), the program or the LLE binary or images, delete the segment's directory under `--workdir` (or the stale file) before the next run; otherwise the score uses the old audio. The fast render, the window cuts and the scores are always recomputed.
 5. **Score.** Clip and render are cut to `window_s` (same length by construction; `--search-lag 480` = 10 ms) and passed to `audio_compare`; the JSON report is reduced to the columns below.
 
 ### Metrics that survive a lossy clip of unknown level
@@ -145,12 +147,12 @@ With that recording `audio_compare` can use the full metric set (null depth and 
 ## 8. Implications
 
 - The fast engine can be ranked against hardware with the level-free shape and tilt scores; the first values (2.1 to 9.8 dB) say the lead and the pad filters (brighter) are the largest candidates, piano the smallest.
-- No exact-vs-fast statement is possible until the LLE engine makes sound. The blocking item is unchanged: the ARM-side key-flag and weight writer ([lle-engine-run](lle-engine-run.md), [pno-full-pass](pno-full-pass.md)); until then `hw_compare.py` returns `gap_test_silent` for every LLE row, and that is the guard that stops a silent render from being mistaken for a match.
+- No exact-vs-fast statement is possible until the LLE engine makes sound. The earlier explanation (a missing ARM-side key-flag and weight writer) is stale: `keybed-link.md` (PR #738, not yet on `main`) finds UART2 is a MIDI input, a note-on adds no ARM-to-DSP message, and the piano key handler stops because the sound object is never bound while the sample load is stubbed (see also [lle-engine-run](lle-engine-run.md), [pno-full-pass](pno-full-pass.md)); until then `hw_compare.py` returns `gap_test_silent` for every LLE row, and that is the guard that stops a silent render from being mistaken for a match.
 - The golden-audio digest tests (cloud session) and this workflow are complementary: digests catch change, this workflow measures distance to the keyboard.
 
 ## 9. Follow-ups
 
-1. Make the LLE engine audible (ARM key-flag writer), then re-run `hw_compare.py`; no code change is needed.
+1. Make the LLE engine audible (bind the sound object / load the sample path, see `keybed-link.md` on PR #738), then re-run `hw_compare.py`; no code change is needed.
 2. Build an EEPROM image with the segment's program recalled (`tools/arm_program_load.build_image`) and let the helper copy it to `arm/eeprom.bin`.
 3. Add `--pedal` to `lle_engine_run` (the piano clip needs CC64).
 4. Record section 7, add its segments to `hw_compare_segments.json`.
