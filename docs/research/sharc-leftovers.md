@@ -76,7 +76,7 @@ The dispatcher walks records through `I0` (`r0 = DM(I0, M1)`, `FEXT` of the opco
 |---|---|---|
 | Type 13a, 20a, 25, jump/return modifier bit positions and text | VERIFIED | ADI `elfdump` of `easm21k` output (table in section 1), golden tests |
 | 48-bit Type 11a modifier bits (DB 26, LR 24) | VERIFIED | ADI; `0a3e 0400 0000` occurs in FX and PNO (byte-range offsets `0x33a8` and `0x370f` from `0x120200`, formerly the one `different` row of `adi_compare.py`) |
-| Arithmetic loop evaluation point | EMPIRICAL | PRM 4-53 example reproduced; first pass, SIMD, branches in the body ASSUMED |
+| Arithmetic loop evaluation point | VERIFIED | `sharc-loops.md`: first pass, SIMD and a jump at body index `1..n-3` match the simulator; a jump first or last in the body is a known difference (pinned) |
 | PC stack ordering, `LADDR` termination code `0x0F` for counter loops | ASSUMED | PRM 4-75, no data (code `0x0F` carried over from the sequencer work) |
 | `JUMP (CI)` clears exactly the in-service state and pops the status stack | ASSUMED | PRM 4-36 text |
 | `RFRAME` register transfers | ASSUMED | PRM Table 9-2 is garbled in the PDF |
@@ -91,6 +91,6 @@ The dispatcher walks records through `I0` (`r0 = DM(I0, M1)`, `FEXT` of the opco
 
 - Model the DMA receive of the boot kernel (`DM(0x1080)` and the `0x30024` control register) to run the block stream through the oracle instead of loading the flat image.
 - Find the writer of the SMP record buffer and the count words `DM(0x92416)`, `DM(0x92419)`, and drive the dispatcher with real records.
-- Measure the arithmetic loop evaluation point on the CCES simulator (CCES licence is active) for first-pass, SIMD and in-body branch cases, and promote ASSUMED to VERIFIED.
+- Done 2026-11-29: loop evaluation point measured for first pass, SIMD and jumps in the body (`sharc-loops.md`). Left: a jump first or last in the loop body (126 pinned cases), conditional/backward jumps and calls in the body.
 - `CB7I/CB15I` with `L = 0`, extended-precision and long-word broadcast loads, `EMUIDLE`, `IICDI`, the extra interrupt cycle of PRM 4-43 (still listed in `sharc-sequencer.md`).
 - `T10a` (jump with dual move) is still raw text in the decoder (2 rows in FX Core1).
