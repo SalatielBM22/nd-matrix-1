@@ -198,7 +198,11 @@ mod tests_pattern_tie;
 #[cfg(test)]
 mod tests_perf;
 #[cfg(test)]
+mod tests_resonance;
+#[cfg(test)]
 mod tests_sample_pitch;
+#[cfg(test)]
+mod tests_sample_velocity;
 #[cfg(test)]
 mod tests_strip;
 #[cfg(test)]

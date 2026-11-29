@@ -17,7 +17,10 @@ One Rust object, `LleEngine`, that boots ARM0 from the user's OS update, lets th
 | `input` | `LleEvent` to ARM MIDI bytes / panel |
 | `load` | directory layout, preset per image, default audio routes |
 | `engine` | `LleEngine<A: ArmHost>`: composition, `step`, `render`, `digest`, `LleInput` / `LleTelemetry` |
+| `tick_budget` | `TickBudget`, `tick_insns`, `LEGACY_TICK_INSNS`, `HARDWARE_TICK_INSNS`: the ARM instructions per tick, derived from the firmware clocks |
+| `digest_parts` | `LleEngine::digest_parts` (host, ARM, counters, per core), `delivery_digest`, `content_digest`, `delivery_passes` of the message log; `digest()` itself is unchanged. The log (`record_messages`; `lle_engine_run --delivery` or `--dump-msgs`) holds at most `DEFAULT_MSG_LOG_CAP` entries (2^20, 24 MiB); later messages are counted in `msg_log_dropped` and the tool prints `TRUNCATED` |
 | `tiers`, `arm_tier`, `node`, `tier_chips`, `engine_tiers`, `telemetry` | the fast execution tiers behind `EngineTiers` and their timing (section Tiers) |
+| `golden` | the golden render harness: per-chip digests, pin file, tier and bus equivalence matrix (section Golden render) |
 
 Reused unchanged: `AudioBus` / `BusNode` / `CoreNode` / `SyNode` / presets (`crates/nord-sharc/src/runner/`), `Machine` (`crates/nord-arm`), `lle_io` rings and traits (`crates/nord-core`). Added to `nord-sharc`: `BusNode::post` (queue one ARM message for the node's next pass), `AudioBus::{post, every, node_ns, node_levels}` (per-node wall time and input/output `Level` = peak, RMS, first non-zero tick).
 
@@ -25,7 +28,7 @@ Reused unchanged: `AudioBus` / `BusNode` / `CoreNode` / `SyNode` / presets (`cra
 
 The **ARM timer tick** (24 kHz, 41.67 us, D130) is the master clock. One `LleEngine::step` is one tick, in this fixed order:
 
-1. `ArmHost::tick`: ARM0 runs `TICK_INSNS` (200,000, ASSUMED) with idle skipping, then the timer interrupt.
+1. `ArmHost::tick`: ARM0 runs `Arm0::tick_insns` instructions with idle skipping, then the timer interrupt. The budget is a `TickBudget` ([`tick_budget.rs`](../../crates/nord-lle/src/tick_budget.rs), D268, `lle_engine_run --tick-budget`; `--delivery` prints the delivery digests): `Legacy` 200,000 per tick (default, ASSUMED: 4.8 G instructions per second, 10.5 x the ceiling), `Hardware` 19,000 (456 MHz / 24 kHz at CPI 1, the ceiling; the clock is a firmware constant, OQ47). Idle and key handling need a median 4.7 k per tick, so the budget is a cap there and changes nothing; the program load is one 6.5 M instruction stretch that the budget cuts into 33 (legacy) or 384 (ceiling) ticks, which moves the last decile of its messages to a later pass (2.4 x at the ceiling) and changes the digest of five of seven cores ([arm-tick-budget](../research/arm-tick-budget.md) s4).
 2. Messages completed in that tick are drained, each routed and `post`ed to its node.
 3. `clock.tick()` returns the DSP passes owed: `floor(t * 1,388,875 / 1,536,000)` cumulative (0.9042 per tick, integer, `tools/arm_dsp_link.py`). Each is one `AudioBus::run_tick` (one pass period = 2 frames at `FRAME_RATE` 43,402.34375 Hz; FX cores every 2nd tick).
 
@@ -47,7 +50,7 @@ The host buffer is at the **DSP frame rate**, not 48 kHz; resampling is not impl
 | anything else, or no node owns it | counted (`router.counted`) |
 | a bad SMP descriptor (`rec11` outside the directory) | counted `stats.bad_descriptors`, skipped, no fault |
 
-Nodes are registered by `(comm, core)`; a missing image just leaves its messages counted. Driven in the run so far: PNO core 1 and 2, ORG core 2, SMP, FX 1, FX 2 (six nodes, `SLOTS`). **SY is loaded but idle** (no message addressed to comm 3). **ORG core 1 is not loaded** (under the `org` preset it does not return to the poll loop, 2,000,000 steps at pass 0) and its 912 messages are counted without a chip. Basis: of the 8 DSP cores (PNO 1 and 2, ORG 1 and 2, SY, SMP, FX 1 and 2), 7 are loaded, the ARM addresses 7 (not SY), 6 are driven, SY is idle, ORG core 1 is not loaded. Claiming "all six DSP cores driven" is wrong.
+Nodes are registered by `(comm, core)`; a missing image just leaves its messages counted. Driven in the run: PNO core 1 and 2, **ORG core 1** (own preset `org1`, mailbox `DM(0xB00E1)`, poll loop `0x125DF3`, Core1 gates), ORG core 2, SY, SMP, FX 1, FX 2 (eight nodes, `SLOTS`). **SY is addressed only by the ARM boot** (290 path 1 words): the boot's DSP traffic goes to the real EMIFA ports, which `Arm0` does not capture, so the engine takes it from a recorded log (`load::parse_boot_log`, `BootLogArm`, `docs/research/lle4-live-audio.md`); after the boot no program or key makes the ARM address SY. With the boot stream every message has a chip (`counted` 0). Claiming "all DSP cores produce audio" is wrong: only PNO core 1 (organ) and FX 1 do, see the research note.
 
 ## DSP to ARM return path (`ns4-nds8`)
 
@@ -95,16 +98,50 @@ A native tier without its feature is refused (`EngineTiers::check`, `LleEngine::
 | `switching_tiers_mid_run_in_every_order_...` | forward and reverse tier walks, a return to the baseline, a jump |
 | `code_written_into_a_dsp_code_page_...` | a changed, an identical and a restored code write between ticks (`translations`, `maintain_calls` seen); the patch changes the run |
 | `an_arm_write_into_its_own_code_page_...`, `switching_the_arm_tier_around_...` | ARM `str` into the page its loops run from, with a timer handler each tick, `hot` 0 and 3, switches around the write |
+| `a_key_through_arm_dsp_and_the_fx_chain_gives_a_deterministic_non_silent_host_buffer` (`tests/live_audio.rs`) | real images, boot stream, volume event and a key: PNO core 1 and FX Core1 sound only after the key, host peak above 1e-3, two runs give equal digest and bit-identical buffers, a no-key control run is silent; skips with a message unless `NS4_LLE_DIR` is complete ([lle4-live-audio](../research/lle4-live-audio.md)) |
 | `the_program_exercises_flags_and_mr` | the fixture is not blind: MR is written, AZ takes both values, `IF EQ JUMP` goes both ways |
 | `every_tier_combination_stays_in_lockstep_...`, `a_switching_walk_and_dsp_code_writes_...` | a baseline and a tiered engine side by side, every DSP core compared with `Core::state_mismatch` after every tick: flags, MR, STKY, USTAT, float extensions and the interrupt latches, which `digest()` does not hash |
 | `the_digest_does_not_hash_flags_but_...` | a flipped AZ and a changed MR leave the digest equal and are found by `state_mismatch` |
 | `the_default_path_is_byte_identical_...` | plain `CoreNode`s (no wrapper) reproduce `GOLDEN`, four pinned checkpoint digests of the FakeArm DSP world (EMPIRICAL, a regression pin), and equal the `TierNode` path |
 | `real_arm_messages_into_tiered_dsp_nodes_...`, `switching_both_sides_...` | a real `Arm0` whose timer handler sends one DSP message per tick through the ORG port, into tiered nodes: both matrices crossed, switches on both sides, ARM traces entered |
-| `the_real_boot_is_identical_across_tiers_...` | the first ticks of the real boot, every combination; skips with a message unless `NS4_LLE_DIR` names the images of `load.rs` (`NS4_LLE_TICKS`, default 400) |
+| `the_real_boot_is_identical_across_tiers_...` | the first ticks of the real boot, every combination; skips with a message unless `NS4_LLE_DIR` names the images of `load/mod.rs` (`NS4_LLE_TICKS`, default 400) |
 
 Mutation checks, run by hand: flipping a register after arming made the three DSP comparison tests fail; adding 1 to MRB after arming (state the digest does not hash) passed every digest test and failed the two lockstep tests; dropping `inject_irq` from the tier tick made the two ARM tests fail.
 
-**Not shown.** No real firmware ran in the session that wrote this: the real-boot test skipped. No speed figure here is a measurement; the telemetry exists so the gates can take them. Open (TECH_DEBT TD-26): fold `tier_chips` into `load.rs`, give the SY and SMP body a `Send` bound; SY and SMP nodes on the uop engine.
+**Not shown.** No real firmware ran in the session that wrote this: the real-boot test skipped. No speed figure here is a measurement; the telemetry exists so the gates can take them. Open (TECH_DEBT TD-26): fold `tier_chips` into `load/mod.rs`, give the SY and SMP body a `Send` bound; SY and SMP nodes on the uop engine.
+
+## Golden render and equivalence (`ns4-lle10`)
+
+Contract: the exact render (ARM0 + SHARC emulation, baseline tiers, single-thread `AudioBus`) is the reference; the speed tiers, the threaded bus and the live bridge must never change a sample. `crates/nord-lle/src/golden/` checks it; the method, the commands and when a pin may change are in [golden-audio](../research/golden-audio.md).
+
+| Piece | Role |
+|---|---|
+| `Tap` / `Replay` | `BusNode` wrappers: digest a node's output (FNV-1a over sample bits, finite count, peak, first non-zero frame) and record the ARM messages it accepted; `Replay` posts a recorded stream before the pass that saw it, so any bus runs the same input |
+| `scenario` | `idle`, `pno-key`, `org-key`, `fx-chain` run today; `sy-key`, `smp-key` are listed as pending until SY and SMP are driven (PR 728) |
+| `pin` | `.reference/golden/lle-golden.txt` (git-ignored, `NS4_LLE_GOLDEN` overrides): per scenario `images` (FNV of the loaded bytes), `state` (`LleEngine::digest()`), one digest per chip and `host` |
+| `matrix` | engine on every ARM tier x SHARC tier, the message stream replayed on `AudioBus` and on `ThreadedBus` with 1..=N threads; every combination of `EngineTiers::all()` is listed, a row the build cannot run as `SKIPPED (reason)`, never dropped; a SHARC tier that ran no uop step, or an ARM tier whose host reports 0 superblock entries, fails (equality would be vacuous); a host ARM without tiers (`EchoArm`, `sb_enters` is `None`) cannot be checked and the row note says so |
+| `synth`, `fw` | `World`s: synthetic chips behind a scripted ARM (everywhere), and the firmware images of `load.rs` (`NS4_LLE_DIR`; set but unusable fails, unset is a visible skip, `NS4_LLE_GOLDEN_REQUIRE=1` makes every skip a failure) |
+| `cli`, `lle_golden` | `--write`, `--check`, `--matrix`, `--synthetic` (`--synthetic --write` needs `--pins FILE`, never the default pin file) |
+
+**Evidence** (`golden/harness_tests.rs`, `matrix.rs`, `run.rs`, `fw_tests.rs`, `crates/nord-plugin/tests/lle_offline_live.rs`):
+
+| Test | Shows |
+|---|---|
+| `a_key_drives_the_synthetic_chips_and_idle_stays_silent` | the synthetic world sounds under a key, is silent without one, digests are finite |
+| `the_same_run_twice_gives_the_same_pin` | the harness itself is deterministic |
+| `every_tier_and_every_bus_equals_the_reference_for_every_scenario` | all four runnable scenarios: every engine tier row and the `AudioBus` / `ThreadedBus` 1..4 thread replays equal per chip, host and state; the uop engine took over 50 % of the steps. **The ARM tier rows are not evidence here**: `EchoArm` has no tiers (mutating `add_reg` in `nord-arm` leaves every `nord-lle` test green); ARM-tier equality is shown only on real firmware |
+| `native_rows_are_listed_as_skipped_unless_their_feature_is_on` | the 8 non-reference tier rows are always listed; native rows say which cargo feature they need |
+| `a_replay_that_differs_is_a_mismatch_not_a_pass`, `a_tier_that_never_ran_is_not_counted_as_equal`, `an_arm_tier_that_never_entered_a_superblock_is_not_counted_as_equal`, `replays_reproduce_..._tampered_stream` | the matrix fails on a different graph, a vacuous SHARC or ARM tier and a truncated message stream (negative controls) |
+| `every_arm_tier_enters_superblocks_and_equals_the_baseline_here` (`arm_world_tests.rs`) | a real `Arm0` host reports superblock entries, so the ARM guard has a positive case; it does not exercise ARM arithmetic |
+| `write_then_check_...`, `synthetic_write_refuses_the_default_pin_file_...` (`cli.rs`) | pin written, matched, absent for another length, mismatch reported; synthetic digests cannot overwrite the real pin file |
+| `the_pinned_digests_match_...`, `every_tier_and_bus_equals_the_baseline_...` (`fw_tests.rs`) | with `NS4_LLE_DIR`: fails on a pin mismatch; without it prints `SKIPPED: NS4_LLE_DIR is not set` (visible without `--nocapture`; a failure under `NS4_LLE_GOLDEN_REQUIRE=1`); a set but unusable directory fails (`a_named_but_unusable_image_directory_fails_instead_of_skipping`). Engine tier rows run for `fx-chain` only (`tier_arm_tests` already compares every tier on the real boot); the other scenarios run the bus replays |
+| `the_live_bridge_and_the_offline_engine_produce_identical_samples` (plugin) | host MIDI through `LleBridge` (offset, ring, drain) gives the same host buffer, engine digest and per-chip accepted ARM messages and output digests (a `Tap` on every chip) as the same events applied offline; finite, not silent. The ARM is the scripted `EchoArm` |
+| `without_the_forwarded_events_the_live_run_differs` | negative control of the line above |
+| `the_ring_and_drain_path_allocates_nothing_...`, `the_counter_sees_an_allocation` (plugin) | counting allocator armed around `forward_host_event` + `drain_stamped` into a preallocated sink: 0 calls; the positive control shows the counter counts. `scan_params` and `end_block` are not exercised there (no bound parameters, no attached backend); the real `process()` is counted in `nord-plugin/tests/lle_bridge.rs` |
+
+**Real firmware** (OS v1.66 images, run once by hand, 2026-11-28, `lle_golden --dir ... --ticks 400 --matrix`): 5 loaded chips (FX 1 and 2, PNO core 1 and 2, ORG core 2; SY and SMP images are not loader streams for `ns4_dsp_ldr.py`, so those slots are absent); ARM messages accepted `pno1=6972 pno2=912 fx1=1844 fx2=1905`; every tier row and every bus row equal (a one-line mutation of the superblock `add_reg` made the `sb` rows `DIFFERS` and the replays stay `equal`, so the ARM rows do see the ARM tier); **every chip stream and the host buffer are silent** (peak 0), so the pins fix engine and DSP state, not audio, until the engine produces sound ([lle-engine-run](../research/lle-engine-run.md)). Counts and the commands are in [golden-audio](../research/golden-audio.md).
+
+**Not shown.** The threaded bus is not wired into `LleEngine` (section Threaded audio bus): its equality is shown by replaying the recorded ARM stream on `ThreadedBus`, not by running the engine on it. The live bridge test drives a synthetic engine on the engine side of the bridge (`take_engine_ends`): `LleEngine` is not `Send`, so no engine is attached as a backend and the audio callback does not run it. The engine allocates while it runs (documented above); the allocation checks cover `forward_host_event` and `drain_stamped` (this test file, with a positive control) and the real `process()` with an attached backend (`crates/nord-plugin/tests/lle_bridge.rs`), not the engine. Engine-side core writes (the SMP page refill through `core_mut`) are not replayed on the buses: a follow-up for `smp-key`. The threaded replays use interpreter nodes only. Host sample offsets are not applied inside a block yet (`LleInput::handle_event_at` falls back to `handle_event`): live and offline agree because both apply a block's events at its start.
 
 ## Precision
 
@@ -116,12 +153,13 @@ Mutation checks, run by hand: flipping a register after arming made the three DS
 * pass count from integer arithmetic; maps are `BTreeMap`;
 * DSP and ARM state are pure functions of images and event stream (`Machine::state_hash`, bit-exact SHARC core);
 * `digest()` = FNV-1a over host buffers, ARM state hash, routing counters **and the state of every DSP core** (`engine::core_digest` over each node's `core_mut()`: PC, step counter, register files, MODE1/2 and the data window `DM 0x90000..0x100000` (read with `dm_peek`); ASSUMED: nothing the passes write lives outside it, PM, L2 and SDRAM are not hashed); wall times (`Stats`, `node_ns`) are excluded. Test: `real_nodes_are_deterministic_and_the_digest_sees_dsp_state` runs real `CoreNode`s twice on a synthetic program and compares the full digest;
+* the ARM budget per tick is part of the input: two budgets give two digests (`digest_parts` says which part moved: ARM state and the cores that received messages in other passes, not the silent host buffer). A comparison between budgets uses `delivery_digest` / `content_digest`;
 * until a chip produces output the determinism result is "ARM state + DSP state + counters equal; audio all zero". It does not show that audio is reproducible;
 * an error from ARM or a node is sticky: `step` keeps returning it, nothing runs on.
 
 ## Stubs and limits
 
-Not real time; allocates while running (`Vec` in the bus and message queues); panel key map, OLED/LED, live-chip return layers, Fast precision, 48 kHz resampling, SY `epchain`, program-store wiring: not done. Default audio wiring (all tone chips into FX1, FX1 into FX2, FX2 to host) is ASSUMED.
+Not real time; allocates while running (`Vec` in the bus and message queues); panel key map, OLED/LED, live-chip return layers, Fast precision, 48 kHz resampling, SY `epchain`, program-store wiring: not done. Default audio wiring (all tone chips into FX1, FX1 into FX2, FX1 and FX2 to host) is ASSUMED; FX2 stays silent in every run (output pointer is the DMA view `0x0A0B00C8`, stage chain is the null stub). FX1 outputs exact zero until a volume event writes `DM(0xB6518)` (`load::master_volume_message`).
 
 ## Threaded audio bus (`runner/threaded_bus/`)
 
@@ -161,7 +199,7 @@ Evidence and numbers: [sharc-lle-realtime](../research/sharc-lle-realtime.md), s
 
 ## Image layout
 
-See `crates/nord-lle/src/load.rs`: `DIR/arm/{bank0_CODE.bin,bank0_SRAM.bin,eeprom.bin}`, `DIR/<PNO|ORG|SY|SMP|FX>/core<N>_sram.bin`. Images are read at run time and never committed (D20, D128).
+See `crates/nord-lle/src/load/mod.rs`: `DIR/arm/{bank0_CODE.bin,bank0_SRAM.bin,eeprom.bin}`, `DIR/<PNO|ORG|SY|SMP|FX>/core<N>_sram.bin`. Images are read at run time and never committed (D20, D128).
 
 ## Acceptance (`ns4-lle5`)
 
@@ -169,5 +207,5 @@ See `crates/nord-lle/src/load.rs`: `DIR/arm/{bank0_CODE.bin,bank0_SRAM.bin,eepro
 |---|---|
 | unified `LleEngine`: ARM0, 5 DSP images, return path, SMP refill | composed and run end to end on local images; return path partial (two layers), refill tested synthetically only |
 | pre-allocated, no alloc/lock/IO in `process_block()` | **not met**: offline engine, no `process_block` |
-| CLI render smoke test | `lle_engine_run`: boots, renders, per-stage peak/RMS; ARM + DSP state deterministic; **output all zero** in every run so far ([lle-engine-run](../research/lle-engine-run.md)); a fault exits non-zero |
+| CLI render smoke test | `lle_engine_run`: boots, renders, per-stage peak/RMS; ARM + DSP state deterministic; output all zero without the boot stream and the volume event ([lle-engine-run](../research/lle-engine-run.md)); with them an organ key gives a non-silent, deterministic host buffer ([lle4-live-audio](../research/lle4-live-audio.md), firmware-gated test `crates/nord-lle/tests/live_audio.rs`); a fault exits non-zero |
 | synthetic tests: lockstep scheduling, zero-alloc rendering | scheduling, routing, return, refill, determinism, fault: yes; zero-alloc: no |

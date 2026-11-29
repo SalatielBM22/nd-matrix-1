@@ -86,9 +86,11 @@ const VACUOUS_ONE_IN: u64 = 50;
 const SMALL_SWEEP: u64 = 2;
 
 /// Cases flagged `heavy` (a start state in which the fast handlers bail by design) must run a fast
-/// uop in at least this many in one hundred. EMPIRICAL: 93 to 100 percent measured at 400 cases per
-/// sweep (the lowest, the arithmetic-exception interrupts, 93); the old bound was 50.
-const HEAVY_PERCENT: u64 = 80;
+/// uop in at least this many in one hundred. EMPIRICAL: 64 to 72 percent measured at 400 cases per
+/// sweep, seeds 0, 1, 2 (255, 275 and 288 of 400, the arithmetic-exception interrupts: a fused
+/// move+compute block has the `Arith` guard class and does not start while those are enabled); the
+/// bound before the fused moves was 50.
+const HEAVY_PERCENT: u64 = 55;
 
 /// The vacuity verdict of a sweep: what is wrong with `vacuous` non-heavy cases that ran nothing
 /// among `cases`, and `heavy_run` of `heavy` heavy cases that ran something. Empty when fine.
@@ -265,7 +267,7 @@ mod tests {
         assert!(vacuity(30, 0, 0, 0).is_empty());
         // heavy cases: half is no longer enough
         let e = vacuity(60, 0, 60, 30);
-        assert!(e.len() == 1 && e[0].contains("80 percent"), "{e:?}");
+        assert!(e.len() == 1 && e[0].contains("55 percent"), "{e:?}");
         assert_eq!(vacuity(60, 3, 60, 10).len(), 2, "both complaints at once");
     }
 

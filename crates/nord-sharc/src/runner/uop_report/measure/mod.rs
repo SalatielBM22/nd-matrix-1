@@ -20,7 +20,7 @@ pub use synthetic::{
 };
 
 use super::{BlockHistogram, Replay, UopReport, Window};
-use crate::core::Shadow;
+use crate::core::{Shadow, UopProfile};
 use crate::runner::pass_sched::{Engine, PassJob};
 use crate::runner::uop_pass::{lean_pass_uop_entries, lean_pass_uop_shadowed_entries};
 
@@ -43,6 +43,8 @@ pub struct Measured {
     /// peripheral models) and so were not compared (also `report.replay.skipped`): a run with
     /// `skipped > 0` has not shown exactness.
     pub skipped: u32,
+    /// The dispatch profile of the measured passes, when it was asked for ([`measure_profiled`]).
+    pub profile: Option<UopProfile>,
 }
 
 /// Runs `warmup + passes` passes of `job` on this thread. The engine counters are zeroed when the
@@ -59,6 +61,19 @@ pub fn measure(
     warmup: u32,
     passes: u32,
 ) -> Result<Measured, String> {
+    measure_profiled(job, label, warmup, passes, false)
+}
+
+/// [`measure`] that also profiles the dispatches of the measured passes when `profile` is set
+/// (`Core::uop_profile_begin`: the handler table is wrapped from the first measured pass, so the
+/// counters of the report are those of the same passes). The profile is [`Measured::profile`].
+pub fn measure_profiled(
+    job: &mut PassJob,
+    label: &str,
+    warmup: u32,
+    passes: u32,
+    profile: bool,
+) -> Result<Measured, String> {
     if passes == 0 {
         return Err("no measured passes (--passes 0)".into());
     }
@@ -70,6 +85,9 @@ pub fn measure(
         let counted = p >= u64::from(warmup);
         if p == u64::from(warmup) {
             job.core.uop_reset_stats();
+            if profile {
+                job.core.uop_profile_begin();
+            }
         }
         if let Err(e) = job.before_pass(p as u32, &mut next_msg) {
             all_idle = false;
@@ -103,6 +121,7 @@ pub fn measure(
             steps += n;
         }
     }
+    let profile = job.core.uop_profile_end();
     let profiled = matches!(
         job.engine,
         Engine::Uop | Engine::UopChecked | Engine::UopNative
@@ -120,6 +139,7 @@ pub fn measure(
         msg_error,
         checked,
         skipped,
+        profile,
     })
 }
 
@@ -185,6 +205,29 @@ mod tests {
         let m = measure(&mut j, "w0", 0, 4).unwrap();
         assert_eq!(m.report.stats.passes, 4);
         assert_eq!(m.steps, 4 * SYNTH_PASS_STEPS);
+    }
+
+    #[test]
+    fn a_profiled_measurement_counts_the_dispatches_of_the_measured_passes_only() {
+        let plain = measure(&mut job(Engine::Uop), "p", 3, 5).unwrap();
+        assert_eq!(plain.profile, None, "no profile unless asked for");
+        let m = measure_profiled(&mut job(Engine::Uop), "p", 3, 5, true).unwrap();
+        let p = m.profile.expect("the profile");
+        let total: u64 = p.dispatch.iter().map(|d| d.1).sum();
+        assert_eq!(
+            total, m.report.stats.uops,
+            "every uop of the measured passes, none before"
+        );
+        assert_eq!(
+            m.report, plain.report,
+            "the profile does not change a counter"
+        );
+        assert!(!p.lines(5, 3).is_empty());
+        // the table is the real one again afterwards: nothing is counted by a later run
+        let mut j = job(Engine::Uop);
+        measure_profiled(&mut j, "p", 1, 1, true).unwrap();
+        assert!(j.core.uop_profile_begin());
+        assert_eq!(j.core.uop_profile_end().unwrap().dispatch, vec![]);
     }
 
     #[test]

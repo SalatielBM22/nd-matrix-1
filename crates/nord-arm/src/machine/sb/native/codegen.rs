@@ -90,6 +90,24 @@ pub fn build_function(
     build_function_with(sb, call_conv, ptr, lower_uop)
 }
 
+/// What the lowering of one trace achieved, for the backend's decision to keep it native.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Lowered {
+    /// Index of the first uop that stayed on the interpreter (the trace leaves there with
+    /// `exit_generic`), or `None` when the whole trace is native.
+    pub unsupported: Option<usize>,
+    /// Instructions the native code retires before that exit (all of them when `unsupported`
+    /// is `None`).
+    pub retired: u16,
+}
+
+impl Lowered {
+    /// Native code would do nothing but leave at once: the T2 executor is strictly better.
+    pub fn is_pointless(&self) -> bool {
+        self.unsupported.is_some() && self.retired == 0
+    }
+}
+
 /// [`build_function`] with another lowerer (the stand-ins of the tests of the walk).
 pub fn build_function_with(
     sb: &Sb,
@@ -97,6 +115,16 @@ pub fn build_function_with(
     ptr: cranelift_codegen::ir::Type,
     lower: LowerFn,
 ) -> Option<Function> {
+    build_function_report(sb, call_conv, ptr, lower).map(|(f, _)| f)
+}
+
+/// [`build_function_with`] and the [`Lowered`] report of the walk.
+pub fn build_function_report(
+    sb: &Sb,
+    call_conv: CallConv,
+    ptr: cranelift_codegen::ir::Type,
+    lower: LowerFn,
+) -> Option<(Function, Lowered)> {
     let mut func = Function::with_name_signature(
         UserFuncName::user(0, sb.entry),
         trace_signature(call_conv, ptr),
@@ -104,11 +132,19 @@ pub fn build_function_with(
     let mut fctx = FunctionBuilderContext::new();
     let mut cx = NCtx::new(&mut func, &mut fctx, sb);
     cx.set_lowerer(lower);
-    lower_range_or_exit(&mut cx, 0, sb.uops.len());
+    let unsupported = lower_range(&mut cx, 0, sb.uops.len()).err();
+    if let Some(i) = unsupported {
+        let pc = cx.uops()[i].pc;
+        cx.exit_generic(pc);
+    }
+    let report = Lowered {
+        unsupported,
+        retired: cx.retired,
+    };
     let terminated = cx.is_terminated();
     if terminated {
         cx.finish();
-        Some(func)
+        Some((func, report))
     } else {
         None
     }
@@ -236,6 +272,34 @@ mod tests {
         verify(&func);
         let text = func.display().to_string();
         assert!(text.contains("4104"), "r15 = 0x1008: {text}");
+    }
+
+    #[test]
+    fn the_report_names_the_first_unsupported_uop_and_what_retired_before_it() {
+        use super::super::emit::testing::toy_lower;
+        let add = |pc| {
+            let mut u = Uop::new(k::ADD_IMM, pc);
+            (u.rd, u.rn, u.imm) = (1, 1, 1);
+            u
+        };
+        let report = |uops: Vec<Uop>| {
+            build_function_report(&sb(uops), CallConv::SystemV, types::I64, toy_lower)
+                .unwrap()
+                .1
+        };
+        let whole = report(vec![add(0x1000), Uop::exit(0, 0x1004)]);
+        assert_eq!((whole.unsupported, whole.retired), (None, 1));
+        assert!(!whole.is_pointless());
+        let late = report(vec![
+            add(0x1000),
+            Uop::new(k::LDR_IMM, 0x1004),
+            Uop::exit(0, 0x1008),
+        ]);
+        assert_eq!((late.unsupported, late.retired), (Some(1), 1));
+        assert!(!late.is_pointless(), "one instruction ran natively");
+        let first = report(vec![Uop::new(k::LDR_IMM, 0x1000), Uop::exit(0, 0x1004)]);
+        assert_eq!((first.unsupported, first.retired), (Some(0), 0));
+        assert!(first.is_pointless());
     }
 
     #[test]

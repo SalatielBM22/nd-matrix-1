@@ -25,6 +25,7 @@ pub mod types;
 pub mod verify;
 
 pub use config::{UopBuildReport, UopConfig, UopError, UopStats};
+pub use exec::profile::UopProfile;
 pub(crate) use hot::UopHot;
 pub(crate) use run::UopRun;
 pub use types::{Block, Exit, Footprint, GuardClass, Handler, Link, Uop, UopCtx, UopKind, NONE};

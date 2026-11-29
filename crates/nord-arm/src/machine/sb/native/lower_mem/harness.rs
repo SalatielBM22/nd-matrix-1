@@ -55,8 +55,16 @@ pub(crate) const fn page_addr(i: u32) -> u32 {
 
 /// A deterministic copy of the world: the content of every mapped page comes from `seed`.
 pub(crate) fn world(seed: u32) -> Mem {
-    let mut m = Mem::new();
     let mut rng = Rng::new(u64::from(seed) | 0x100);
+    world_from(&mut |_| rng.next())
+}
+
+/// The world with the word at guest address `a` of every mapped page given by `word(a)`, in
+/// page-major, ascending order (so a stateful `word` sees a fixed order): the same memory as an
+/// interpreter on a `LogBus` whose `peek32` is `word`, which is how the native suites compare
+/// the access log and the memory with the interpreter.
+pub(crate) fn world_from(word: &mut dyn FnMut(u32) -> u32) -> Mem {
+    let mut m = Mem::new();
     for page in [
         RAM0,
         RAM1,
@@ -68,7 +76,9 @@ pub(crate) fn world(seed: u32) -> Mem {
         PAGES + 1,
     ] {
         for w in 0..1024 {
-            m.write32(page_addr(page) + 4 * w, rng.next());
+            let a = page_addr(page) + 4 * w;
+            let v = word(a);
+            m.write32(a, v);
         }
     }
     m.add_flag(page_addr(HOOKED_R), page_addr(HOOKED_R) + 0xFFF, HOOK_R);

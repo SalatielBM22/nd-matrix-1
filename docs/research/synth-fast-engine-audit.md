@@ -201,7 +201,7 @@ Path: `cbin/synth_osc.rs:36` maps (category, wave) to a legacy waveform; `synth_
 | FM-H ratio `FM_RATIOS[wave % 16]` (28/20), FM-I (10/7) | PLACEHOLDER | `synth_params.rs:82-84`, `synth/dsp.rs:6`, `synth/mod.rs:585-590` | untagged | `synth_params.rs:356` | FM-H and FM-I identical; group A..E ignored; ratio table is not the firmware list; feedback 0.25 for odd waves and sub 0.35 invented |
 | FM firmware stages (`fw_fm/`) | UNREACHABLE | `fw_fm/mod.rs:10-13` | VERIFIED stages 1240/1240, 1040/1040; wiring open | `tests_fw_fm_golden.rs` | nothing in `render.rs` calls it |
 | SAMPLES zone choice (215/119) | APPROX | `synth_sample.rs:138-153`, `voice_alloc.rs:100` | untagged | `synth_sample.rs:183` | first zone covering the key; nearest root otherwise |
-| SAMPLES velocity layers (215/119, all with >= 2 layers) | **IGNORED** | `synth_sample.rs:104-135` (velocity not copied), `zone_for_note` | untagged | none | the decoder has `vel_low` / `vel_high` (`cbin/sample.rs:21`); every factory multisample uses partial ranges (section 3) |
+| SAMPLES velocity layers (215/119, all with >= 2 layers) | APPROX (G01 fixed: hard edge on the file's velocity ranges) | `synth_sample.rs` `zone_for`, `LoadedSynthSample::vel_low` / `vel_high`, `synth/voice_alloc.rs:101` | ranges VERIFIED data, hard edge ASSUMED | `synth/tests_sample_velocity.rs`, `synth_sample.rs` tests | ARM selection rule, cross-fade between layers and `SmpDynamic` untraced |
 | SAMPLES loop (160/97), release, zone tune | APPROX / IGNORED | `sample_osc.rs:61-110` | untagged, "unverified" in [synth-sample-kernel-rule](synth-sample-kernel-rule.md) s4 | `sample_osc.rs:252` (synthetic) | loop end = stroke end; crossfade only for synthetic zones; no release sample code |
 | SAMPLES kernel by key (215/119) | EXACT | `sinc/key_rule.rs:35-41`, `render.rs:467-476` | VERIFIED rule; "key = MIDI key" ASSUMED | `sinc/key_rule.rs:71` | the firmware key includes Octave Shift, the code passes `v.note` (code reading) |
 | SAMPLES 12-tap kernels | EXACT | `sample_osc.rs:30-35` | VERIFIED 5.9e-8 | `sample_osc.rs:182` | values only |
@@ -237,7 +237,7 @@ Path: `cbin/synth_osc.rs:36` maps (category, wave) to a legacy waveform; `synth_
 | Filter off (137/86) | EXACT bypass, thinly tested | `render.rs:595-597` | untagged | `tests_envelope.rs:61` (legacy chain) | 135 of these are SAMPLES layers |
 | Cutoff knob (table, morph) | APPROX in Hz | table `cbin/presets.rs:160`, path `render.rs:524-570`, `strip_map.rs:62-93` | table VERIFIED, display-Hz to word map ASSUMED | `tests_strip.rs:53` | oracle voice law (exp, 12 knobs/oct, display = 1.971 fc) only in opt-in `fw_filter_law` |
 | Cutoff morph Wheel (94/54), A.T. (3/3) | EXACT at the ARM word | `engine/mix.rs:23-45`, `synth_morph.rs:76` | VERIFIED ARM run, DSP Hz interpolation ASSUMED | `tests_firmware_morph.rs:54,71` | |
-| Resonance knob (high >= 0.5: 76/58) | APPROX: position law EXACT, input scaled by 0.95 | `cbin/synth_preset.rs:455`, `render.rs:581-585`, `fw_filter_law.rs:48-57` | position VERIFIED (128/128), `0.95` not covered | `fw_filter_law.rs:109` feeds `knob/127`, bypassing the decode | knob 127 reaches table position 121.6 (firmware 127.999), knob 64 reaches 61.3 (64.5); damping about 0.07 against 0.011 |
+| Resonance knob (high >= 0.5: 76/58) | EXACT position law, stored-knob link ASSUMED (G06 fixed: the `0.95` decode scale is removed) | `cbin/synth_preset.rs:455`, `render.rs:581-585`, `fw_filter_law.rs:48-57` | position law VERIFIED (128/128, knob injected into an idle harness); stored field equals that knob ASSUMED (no recalled program traced) | `cbin/synth_preset.rs` test `a_recalled_resonance_knob_reaches_the_firmware_table_position`, `fw_filter_law.rs:109` | before the fix knob 127 reached table position 121.6 and knob 64 reached 61.3; now 127.999 and 64.5 |
 | Drive 0.33 / 0.67 / 1.0 (78, 21, 12 layers) | IGNORED (strip chain) | `synth_params.rs:100`, used only in the legacy ZDF branch `render.rs:605,640` | untagged | none | firmware drive byte does not move the stage record ([synth-env-oracle-trace](synth-env-oracle-trace.md) s84); its DSP effect was never traced |
 | KB track 0..3 (249, 136, 170, 26 layers) | EXACT law, weakly pinned | `render.rs:524-529` | VERIFIED run (strip word 38, note 60) | `tests_envelope.rs:109` (legacy, inequality) | uses the raw key, not the octave-shifted one |
 | Filter env amount (non-zero, 405 layers) | APPROX | `render.rs:531-537`, `synth/mod.rs:246` | EMPIRICAL (one clip, +/-1 octave) | none pins the default depth | oracle law 127 semitones (10.58 oct) is opt-in: clips score worse ([default-flip-audit](default-flip-audit.md) s1) |
@@ -264,10 +264,10 @@ Path: `cbin/synth_osc.rs:36` maps (category, wave) to a legacy waveform; `synth_
 | LFO Master Clock (13/10) | IGNORED | decoded `synth_preset.rs:397`, `synth_params.rs:132-150` never reads it | untagged | `tests_perf.rs:280` (manual API) | spec s5 "lockable to Master Clock" holds only through the manual API |
 | LFO rate / amount morph | EXACT sums | `synth_morph.rs:92-98,221-222` | VERIFIED sum, geometric Hz ASSUMED | `synth_morph.rs` tests | decode comments "engine has no slot" are stale |
 | Vibrato ON (13/11), DLY (46/38) | APPROX | `render.rs:304-312`, `synth_preset.rs:141-175` | structure EMPIRICAL; delay list VERIFIED | `tests_osc_lfo.rs:31` | depth 92 cents at 10 from one amount (46 c at 5.0) |
-| Vibrato WHL (33/22), A.T. (17/10) | **PLACEHOLDER** | `render.rs:313-315` reads `vibrato_ctrl`; only writer `engine/pedal_assign.rs:242` | untagged | `foot_switch.rs:120` (pedal only) | mod wheel (`midi_dispatch.rs:109`) and aftertouch reach the morph matrix only, so depth stays 0 |
+| Vibrato WHL (33/22), A.T. (17/10) | APPROX (wired, G18 fixed) | `render.rs:313-315` reads `vibrato_ctrl`; writers `engine/vibrato_ctrl.rs` (wheel, aftertouch) and `engine/pedal_assign.rs:242` (pedal) | ASSUMED depth linear in `v / 127` | `engine/vibrato_ctrl.rs` tests, `foot_switch.rs:120` (pedal) | before the fix the mod wheel and aftertouch reached the morph matrix only, so depth stayed 0 |
 | Vibrato rate | APPROX | `synth_preset.rs:530` | ASSUMED | none | firmware 61 steps, within 0.1 Hz |
 | Level morph Wheel (39/23), A.T. (2/2) | EXACT | `engine/mix.rs:20,83-96` | VERIFIED ARM run | `mix.rs:173` | |
-| Osc Ctrl, resonance morph | EXACT sum, ASSUMED scale | `synth_morph.rs:106-112,216-221` | ASSUMED (`0.95`) | `synth_morph.rs:310` | inherits the resonance scale |
+| Osc Ctrl, resonance morph | EXACT sum; resonance scale now the knob (G06) | `synth_morph.rs:106-112,216-221` | position law VERIFIED, stored field equals the knob and the morph unit ASSUMED | `synth_morph.rs:310` | shares the decode scale |
 
 ### 4.6 Voice, arpeggiator, routing, FX
 
@@ -302,7 +302,7 @@ Programs and layers are from the bank (predicates in `crates/nord-tools/src/synt
 |---|---|---|---|---|---|---|
 | 1 | G19 | Synth SUSTPED program bit ignored: CC64 never holds synth notes | 288 | 577 | 3 | 864 |
 | 2 | G07 | Cutoff unit, per-wave row and per-type factors are fitted, not firmware | 233 | 444 | 3 | 699 |
-| 3 | G01 | SAMPLES velocity layers ignored (first zone covering the key always plays) | 119 | 215 | 5 | 595 |
+| 3 | G01 | SAMPLES velocity layers ignored (first zone covering the key always plays) (**fixed**, see section 10) | 119 | 215 | 5 | 595 |
 | 4 | G08 | Envelope rate tables are the stale sweep (up to 2.5x off) | 289 | 581 | 2 | 578 |
 | 5 | G10 | Filter envelope depth: 8 octaves model against the 127 semitone firmware law | 190 | 345 | 3 | 570 |
 | 6 | G31 | Per-layer FX chain: engine reverb FDN and Mod 2 / amp stand-ins by default | 265 | 524 | 2 | 530 |
@@ -317,11 +317,11 @@ Programs and layers are from the bank (predicates in `crates/nord-tools/src/synt
 | 15 | G26 | SAMPLES loops: loop points and crossfade unverified, no release samples | 97 | 160 | 2 | 194 |
 | 16 | G24 | Mono, legato and voice priority semantics unverified | 60 | 86 | 3 | 180 |
 | 17 | G12 | LFO to Osc Ctrl does not reach stage, SHAPE, SUPER or SAMPLES oscillators | 44 | 55 | 4 | 176 |
-| 18 | G06 | Resonance knob scaled by 0.95: peak Q several times too low at high settings | 56 | 74 | 3 | 168 |
+| 18 | G06 | Resonance knob scaled by 0.95: peak Q several times too low at high settings (**fixed**, see section 10) | 56 | 74 | 3 | 168 |
 | 19 | G03 | Unison level 3 to 6 dB low on the VA and WAVE paths | 36 | 45 | 4 | 144 |
 | 20 | G04 | Unison ignored on SAMPLES and FM layers | 33 | 46 | 4 | 132 |
 | 21 | G16 | FM ratio, feedback and sub oscillator are placeholders | 25 | 38 | 5 | 125 |
-| 22 | G18 | Vibrato WHL and A.T. are not wired to the controllers | 31 | 50 | 4 | 124 |
+| 22 | G18 | Vibrato WHL and A.T. are not wired to the controllers (**fixed**, see section 10) | 31 | 50 | 4 | 124 |
 | 23 | G23 | Glide law and scale are assumed | 37 | 52 | 3 | 111 |
 | 24 | G13 | Osc envelope to Osc Ctrl does not reach ANALOG or SAMPLES oscillators | 27 | 30 | 4 | 108 |
 | 25 | G11 | LFO to cutoff depth about 3x too shallow (0.8 factor) | 26 | 34 | 4 | 104 |
@@ -398,7 +398,7 @@ Beans (parent `ns4-lle1`): G19 `ns4-zyx9`, G07 `ns4-dowg`, G01 `ns4-5m4r`, G08 `
 | Gap | What | Programs / layers | Audibility | Note |
 |---|---|---|---|---|
 | G16 | FM ratio, feedback and sub oscillator are placeholders | 25 / 38 | 5 | Wrong kind of sound. Needs the firmware partial table (`bank0_CODE@0x2D82A8`) and the FM voice wiring; the verified stages `fw_fm/` exist and are unreachable. |
-| G18 | Vibrato WHL and A.T. are not wired to the controllers | 31 / 50 | 4 | One writer is missing: route the mod wheel and aftertouch to `vibrato_ctrl` (no hardware fact needed beyond the depth scale). |
+| G18 | Vibrato WHL and A.T. are not wired to the controllers | 31 / 50 | 4 | **Fixed** (section 10): `engine/vibrato_ctrl.rs` routes the mod wheel and aftertouch to `vibrato_ctrl`. Open: the depth scale (linear, ASSUMED). |
 | G23 | Glide law and scale are assumed | 37 / 52 | 3 | Glide generator not found (strip word 55 only). |
 | G13 | Osc envelope to Osc Ctrl does not reach ANALOG or SAMPLES oscillators | 27 / 30 | 4 | Osc envelope target Osc Ctrl is dead on ANALOG and SAMPLES; same fix family as G12. |
 | G11 | LFO to cutoff depth about 3x too shallow (0.8 factor) | 26 / 34 | 4 | Hardware needs at least +1.8 / -2.7 octave at Mod Amt 4.4 against about +/-0.6; opt-in oracle law exists (`--synth-fw-env-law`). |
@@ -430,3 +430,11 @@ Beans (parent `ns4-lle1`): G19 `ns4-zyx9`, G07 `ns4-dowg`, G01 `ns4-5m4r`, G08 `
 - Open questions touched: OQ7 (scales), OQ22 (SAMPLES, P block), OQ39 (arpeggiator clock), OQ43 (Gate); none is answered by this audit.
 
 Data: derived counts only; regenerate with `cargo run --release -p nord-tools --bin synth_usage -- <backup.ns4b> --md --out target/synth-usage.md`.
+
+## 10. Fixes since this audit
+
+| Gap | Status | Evidence | Remaining |
+|---|---|---|---|
+| G18 | Fixed: `Stage4Engine::sync_vibrato_controllers` (`engine/vibrato_ctrl.rs`) copies the mod wheel (`VibMode WHL`) or channel aftertouch (`A.T.`) to `vibrato_ctrl` once per frame; the pedal mode keeps its writer | `engine/vibrato_ctrl.rs` tests: wheel at 0 renders bit-identical to vibrato off, wheel 127 and aftertouch 127 bend the pitch, the wheel does not drive `A.T.`, ON mode ignores the wheel | depth is linear in `v / 127` (ASSUMED); a recording of the wheel at 0, 64, 127 on one `WHL` program would confirm the map and whether the firmware weight `v / 128` applies (`morph.rs:42`) |
+| G06 | Fixed: `cbin/synth_preset.rs` decodes the stored knob as `knob / 127` (was `x 0.95`), `pack`, `synth_morph.rs` (base, write, inverse) and `synth_usage/facts.rs` use the same scale | `cbin/synth_preset.rs` tests `resonance_decodes_as_the_knob_over_127_and_packs_back` (bit identical round trip for 6 knobs) and `a_recalled_resonance_knob_reaches_the_firmware_table_position` (position `128 knob / 127`; 120 / 121.6 before); `synth/tests_resonance.rs` (finite output at resonance 1.0 on all five filter types); `synth_morph.rs` tests | the filter at position 127 has a far higher and narrower peak than at 121.6 (LP24, cutoff 1 kHz: 124 against 17 at 1 kHz, passband at 100 Hz 0.03 against 0.12, impulse response magnitudes); the Q the hardware produces at the top of the knob is not captured, so a recording at knob 100 and 127 on one LP24 patch is still needed; the D223 clip fits used the old scale and were not re-scored (OQ46) |
+| G01 | Fixed (approximate; `SmpDynamic`, 18 layers non-zero, is not decoded and does not alter the choice): `SynthSampleSound::zone_for(note, velocity)` selects the layer whose velocity range covers the key velocity; `LoadedSynthSample` now carries `vel_low` / `vel_high` from the `.nsmp4` map | `synth_sample.rs` tests (layer edge 64 / 65, velocity gap, nearest root with a velocity match), `synth/tests_sample_velocity.rs` (voice zone index, level step across the edge), `sample_osc.rs` (ranges carried by `from_nsmp4_bytes`); each fails with the velocity test removed | firmware rule for the hard edge versus a cross-fade, the velocity curve before the test, and `SmpDynamic` need the ARM0 note-on at velocities 20, 64, 110 of section 6; no per-layer level match was applied (strokes carry their own gain) |

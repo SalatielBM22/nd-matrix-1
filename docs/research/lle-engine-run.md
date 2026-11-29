@@ -17,7 +17,7 @@ lle_engine_run --dir IMG_B3 --ticks 12000 --runs 1 --note-on 6000:60:100 --note-
 
 | Item | Result | Tag |
 |---|---|---|
-| ARM0 boot | 232,822,686 virtual instructions to the main loop, 1.3 to 2.7 s wall | EMPIRICAL (busy host) |
+| ARM0 boot | 232,822,686 virtual instructions to the main loop (legacy poll breaker; 232,622,687 per-address since D270), 1.3 to 2.7 s wall | EMPIRICAL (busy host) |
 | DSP boots | all seven loaded cores boot under their presets in 0.15 to 0.31 s | EMPIRICAL |
 | Faults | none in 4,000 ticks (3,616 passes, factory EEPROM, 2 runs) and in 12,000 ticks (10,850 passes, B3 EEPROM, 1 run); the old defaults faulted ORG core 2 at pass 19 (`DM(0x3E021)`), fixed by the `epdma` model for the tone chips | EMPIRICAL (run) |
 | Cores | **driven:** PNO core 1, PNO core 2, ORG core 2, SMP, FX 1, FX 2. **SY loaded, idle** (no message addressed to comm 3). **ORG core 1 not loaded:** under the `org` preset it does not return to the poll loop (2,000,000 steps at pass 0); its 912 messages are counted without a chip. The first version of this note and of the PR said "six DSP cores" and dropped 1,824 messages (ORG core 1 and PNO core 2, 912 each); loading PNO core 2 leaves 912 | EMPIRICAL (run) |
@@ -51,7 +51,7 @@ Findings:
 
 * The ARM-side writer of the key-flag and weight words for the Vox / B3 path is an open item of [pno-full-pass](pno-full-pass.md). The engine does not reproduce it; either the ARM stream needs an input it does not get (panel or keybed scan, which `Arm0` does not model: UART2 MIDI is the only input), or the sender lives in a part of the firmware not reached in 0.5 s of virtual time.
 * A recall that reaches the tone chips (program change through the ARM menu or MIDI program change) instead of an EEPROM-stored program; not tried.
-* The ARM tick budget `TICK_INSNS` (200,000, ASSUMED) sets how much ARM work happens per DSP pass; if the sender is timing sensitive this matters. Not varied.
+* The ARM tick budget `TICK_INSNS` (200,000, ASSUMED) sets how much ARM work happens per DSP pass; if the sender is timing sensitive this matters. Varied since (2026-11-28, v1.68 images, [arm-tick-budget](arm-tick-budget.md) s4): 5 budgets from 200,000 to 8,333 per tick change when the last decile of the program load messages reaches the passes (2.4x to 4.5x later) and five of seven core digests, not the silent host buffer.
 
 No audio claim is made. A non-silent deterministic render does not exist yet.
 

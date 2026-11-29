@@ -51,7 +51,8 @@ fn program() -> Vec<u32> {
     w
 }
 
-fn machine() -> Machine {
+/// The machine the tests above run; the golden harness reuses it as a firmware-free real ARM0.
+pub(crate) fn machine() -> Machine {
     let mut m = Machine::new();
     for (i, w) in program().iter().enumerate() {
         m.bus.mem.write32(ARM_CODE + 4 * i as u32, *w);

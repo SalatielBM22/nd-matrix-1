@@ -1,7 +1,7 @@
 //! The poll breaker: what a device-window read returns when no register model owns the word
 //! (audit row A03). `PollMode::Legacy` is the old global heuristic (a word read more than
-//! [`POLL_LIMIT`] times by one pc is forced through [`POLL_VALUES`]); `PollMode::Census` only
-//! counts. The census records every device-window read per `(word, pc)` with the value memory
+//! [`POLL_LIMIT`] times by one pc is forced through [`POLL_VALUES`]); `PollMode::PerAddress` (the
+//! default) forces only the boot-only words of [`ALLOW`]. The census records every device-window read per `(word, pc)` with the value memory
 //! held, and every forced value, as addresses and counts only (D20, D128).
 
 use std::collections::{BTreeMap, HashMap};
@@ -57,14 +57,24 @@ pub struct AllowEntry {
 /// ([`Machine::prepare_system`](super::Machine::prepare_system)): `NS4_POLL_BREAKER=legacy`.
 pub const MODE_ENV: &str = "NS4_POLL_BREAKER";
 
-/// The mode the environment asks for, `None` when [`MODE_ENV`] is unset or not `legacy` /
-/// `per-address`.
-pub fn mode_from_env() -> Option<PollMode> {
-    match std::env::var(MODE_ENV).ok()?.as_str() {
+/// The mode a [`MODE_ENV`] value names (case does not matter), `None` for any other text.
+pub fn parse_mode(v: &str) -> Option<PollMode> {
+    match v.to_ascii_lowercase().as_str() {
         "legacy" => Some(PollMode::Legacy),
         "per-address" => Some(PollMode::PerAddress),
         _ => None,
     }
+}
+
+/// The mode the environment asks for, `None` when [`MODE_ENV`] is unset. An unknown value is
+/// reported on stderr and ignored, so a typo does not silently keep the default.
+pub fn mode_from_env() -> Option<PollMode> {
+    let v = std::env::var(MODE_ENV).ok()?;
+    let m = parse_mode(&v);
+    if m.is_none() {
+        eprintln!("{MODE_ENV}={v:?} is not `legacy` or `per-address`; keeping the default");
+    }
+    m
 }
 
 /// Census of one `(word, pc)` read site.
@@ -192,6 +202,14 @@ impl PollBreaker {
         }
     }
 
+    /// One line for logs: forced reads per allow-list entry and the reads left alone.
+    pub fn summary(&self) -> String {
+        format!(
+            "poll breaker {:?}: forced {:?}, would-be fires left alone {}",
+            self.mode, self.entry_fires, self.unlisted_waits
+        )
+    }
+
     /// Distinct `(pc, word)` sites that crossed the poll limit.
     pub fn sites(&self) -> usize {
         self.counts.values().filter(|n| **n > POLL_LIMIT).count()
@@ -203,7 +221,12 @@ impl PollBreaker {
     }
 }
 
-/// The allow-list of [`PollMode::PerAddress`]: every word the breaker may still force.
+/// ASSUMED: the allow-list of [`PollMode::PerAddress`], every word the breaker may still force.
+/// Each entry is a word the firmware leaves a wait loop on only for the rotation (leave-one-out
+/// run, `arm-poll-census` with `NS4_ALLOW`); the wait conditions were read from the firmware with
+/// a disassembler outside the repository, so no test here can check them. A model of the real
+/// device (PRU, the `0x01D04000` block, the GPIO pin) or the TRM and schematic would confirm and
+/// replace each entry (OQ49).
 ///
 /// Every entry is boot only: the census (`docs/research/arm-poll-census.md`) shows no word of it
 /// is forced after the boot reaches the main loop, in 1,900 ticks of load, idle and key events.
@@ -321,16 +344,26 @@ mod tests {
     }
 
     #[test]
-    fn the_environment_selects_the_mode_only_for_known_values() {
-        // the variable is process wide: one test sets and clears it
-        std::env::set_var(MODE_ENV, "legacy");
-        assert_eq!(mode_from_env(), Some(PollMode::Legacy));
-        std::env::set_var(MODE_ENV, "per-address");
-        assert_eq!(mode_from_env(), Some(PollMode::PerAddress));
-        std::env::set_var(MODE_ENV, "nonsense");
-        assert_eq!(mode_from_env(), None);
-        std::env::remove_var(MODE_ENV);
-        assert_eq!(mode_from_env(), None);
+    fn mode_names_are_parsed_without_case_and_unknown_ones_are_refused() {
+        assert_eq!(parse_mode("legacy"), Some(PollMode::Legacy));
+        assert_eq!(parse_mode("Legacy"), Some(PollMode::Legacy));
+        assert_eq!(parse_mode("per-address"), Some(PollMode::PerAddress));
+        assert_eq!(parse_mode("nonsense"), None);
+        assert_eq!(parse_mode(""), None);
+    }
+
+    #[test]
+    fn every_allow_list_entry_is_boot_only_and_has_a_reason() {
+        for e in ALLOW {
+            assert_eq!(e.when, When::Boot, "{:#x}", e.lo);
+            assert!(e.lo < e.hi && !e.reason.is_empty());
+        }
+        // the default breaker carries the list and one counter per entry
+        let p = PollBreaker::default();
+        assert_eq!(
+            (p.allow.len(), p.entry_fires.len()),
+            (ALLOW.len(), ALLOW.len())
+        );
     }
 
     #[test]

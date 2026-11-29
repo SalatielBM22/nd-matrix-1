@@ -1,6 +1,6 @@
 # ARM0 runtime (`crates/nord-arm`)
 
-Status: v0.3 (2026-11-28), bean `ns4-lle2`, decisions [D245](../DECISIONS.md), [D250](../DECISIONS.md), [D254](../DECISIONS.md). Measurements: [arm0-rust-runtime](../research/arm0-rust-runtime.md).
+Status: v0.4 (2026-11-28), beans `ns4-lle2`, `ns4-lla1`, decisions [D245](../DECISIONS.md), [D250](../DECISIONS.md), [D254](../DECISIONS.md), [D268](../DECISIONS.md). Measurements: [arm0-rust-runtime](../research/arm0-rust-runtime.md).
 
 Native Rust ARM926EJ-S (ARMv5TE) interpreter that boots the user's OS v1.66 or v1.68 ARM0 image with the hardware the Python harness stubbed. Opt-in crate (no dependencies, not linked by the audio engine). Firmware bytes are never committed: the tests use synthetic in-memory code.
 
@@ -25,6 +25,7 @@ Native Rust ARM926EJ-S (ARMv5TE) interpreter that boots the user's OS v1.66 or v
 | `machine/fastrun.rs` | `CodeCache` (decoded pages), `run_cached` (block loop), `step_cached`, `drop_stale_code`. |
 | `machine/probe.rs` | `SysBus::probe_read/probe_write/probe_watch`: record whether a probe touched anything impure. |
 | `machine/{runstats,producer}.rs` | Run-loop counters; decoupled ARM0 producer thread, bounded queue, deterministic and real-time consumers. |
+| `machine/regtrace.rs` | `RegTrace`: distinct `(address, pc, value)` stores to watched register windows, off unless `SysBus::watch_registers` is called (`arm-tick-census`). |
 | `machine/{metrics,paced,micro}.rs` | Benchmark support: percentiles, backlog and queue simulation, message digest; `paced.rs` is the older wall-clock-paced producer/consumer (kept, overlaps `producer.rs`); dispatch micro-benchmark. |
 | `machine/{producer,consumer}.rs` | Decoupled producer thread (queue, back-pressure, script and live input, fault reporting) and its deterministic and real-time consumers. |
 
@@ -44,7 +45,16 @@ Firmware addresses (flow control, comm table, `operator new`, stubbed functions,
 
 ## Time model
 
-One tick = 1 ms virtual = 200,000 instructions (ASSUMED) followed by one timer IRQ. Interrupts are not CPU exceptions: the AINTC handler `IRQ_TABLE[irq]` is called with all registers and the CPSR preserved (sp lowered by `0x800`, lr = `SENTINEL`), as in the Python harness. The low 64 KB is zeroed between ticks and null calls return 0.
+The machine has no fixed tick: `run_tick_idle(budget)` runs `budget` guest instructions, then one timer IRQ. Two framings are in use and the unit is part of the number:
+
+| Framing | Budget | Meaning | Used by |
+|---|---|---|---|
+| per 1 ms | 200,000 (ASSUMED), 300,000, 456,000 | 200 M, 300 M, 456 M instructions per second, one IRQ per 1 ms (hardware has 24) | `arm-lle-bench`, `arm-tail-bench`, `arm-rt-bench`, `lle-gates`; `arm-sb-bench` divides it by 24 per 24 kHz tick |
+| per 24 kHz tick (41.67 us) | `nord_lle::tick_budget`: `Legacy` 200,000 (default, ASSUMED, 4.8 G instructions/s), `Hardware` 19,000 (456 MHz / 24 kHz at CPI 1, ceiling) | one IRQ per tick, as the hardware | `LleEngine` (`Arm0::tick_insns`, `lle_engine_run --tick-budget`) |
+
+The hardware ceiling is `CPU_HZ / TIMER_HZ / CPI` = 19,000 / CPI; the core clock is a firmware constant (456 MHz, with 228 MHz for the SPI divider), not a measurement: the update was not seen programming PLL0 ([arm-tick-budget](../research/arm-tick-budget.md), D268, OQ47). Measured with `arm-tick-census`: idle and key handling need a median 4.7 k instructions per tick, the program load is one 6.5 M instruction stretch (33 ticks at 200,000, 384 at 19,000). `machine/regtrace.rs` (`SysBus::watch_registers`) is an opt-in store census of register windows for that tool (no effect on the guest).
+
+Interrupts are not CPU exceptions: the AINTC handler `IRQ_TABLE[irq]` is called with all registers and the CPSR preserved (sp lowered by `0x800`, lr = `SENTINEL`), as in the Python harness. The low 64 KB is zeroed between ticks and null calls return 0.
 
 ## Idle skipping (exact)
 
@@ -94,10 +104,10 @@ Capped: `null_calls` (4096, `null_call_count` counts all), `Mem::auto_mapped` (4
 | Mean below 1.0 ms/tick on real boot + load + keys | done: 0.09 to 0.13 ms (tail follow-up 2 table) (0.20 to 0.34 before the predecode cache) |
 | Every tick below 1.0 ms | NOT met at any of the four budgets (7 interleaved runs, host load 76 to 84 %): 150 k: 41 [7 .. 46] ticks of 1,900 over 1 ms, max 1.80 [1.30 .. 2.07] ms, backlog 5.4 [0.3 .. 7.3] ms; 200 k: 37 [10 .. 38], max 2.20, backlog 16.6; 300 k: 26, 2.81, 27.3; 456 k: 20, 3.86, 32.8. Cause: every over-budget tick executes the whole budget (one non-idle stretch of about 6.5 M instructions), so the tick cost is budget / rate and the criterion needs a rate of at least 150, 200, 300, 456 M insns/s against 185 to 198 M at best. Unticked ([D254](../DECISIONS.md)) |
 | Message latency through a decoupled queue | done on the real image with a producer thread ([D254](../DECISIONS.md), `arm-rt-bench`): queue 25, 42, 57, 69 ticks at 150 k, 200 k, 300 k, 456 k gives 0 to 2 underruns of 1,900 ticks per run in 5 cold-start real-time runs each (one tick per deadline; 11 in 38,000 ticks over 20 runs; with a 50 ms prefill 0 in 5 runs at 200 k); a 1-tick queue underran 0.05 to 2.7 % (up to 27 ms late). The first version (consumer took every ready tick, hidden 50 ms prefill) reported 0 underruns; that claim is withdrawn Live MIDI is applied up to the queue length late while it is full |
-| Instruction budget per ms | bounded, not measured: <= clock x IPC (300 k to 456 k); 200 k stays ASSUMED; sensitivity measured at 100 k, 200 k, 300 k, 456 k |
+| Instruction budget per ms | bounded, not measured: <= clock x IPC (300 k to 456 k); 200 k stays ASSUMED; sensitivity measured at 100 k, 200 k, 300 k, 456 k. Per 24 kHz tick: ceiling 19,000 (firmware clock 456 MHz, CPI 1, D268); the firmware needs a median 4.7 k per tick outside the load stretch (EMPIRICAL, `arm-tick-census`); CPI and the board PLL0 open (OQ47) |
 | Synthetic tests only | done |
 
-## Device-window reads and the poll breaker (D269, audit row A03)
+## Device-window reads and the poll breaker (D270, audit row A03)
 
 A read of a word in `0x01C00000..0x01F00000`, `0x60000000..0x6A000000` or `0xB0000000..0xB0010000` is answered in this order (`SysBus::on_read`): board model (panel, I2C, UART2, `regs.rs`), then, only for a word no model owns, the breaker. In `PollMode::PerAddress` the breaker forces the rotation `POLL_VALUES` after `POLL_LIMIT` = 40 reads by one pc **only** for the five boot-only words of `poll::ALLOW` (PRU1 data RAM `0x01C32010` and `0x01C320A8`, `0x01D0401C`, `0x01D040C0`, GPIO bank 1 `IN_DATA` `0x01E26048`), each with its reason; all other words return what memory holds. `PollBreaker::boot_done` is set when `boot_system` / `boot_to_main_loop` reach the main loop and ends every boot entry. `PollMode::Legacy` is the old rule on every word and keeps the old answers (no `regs.rs` model): `NS4_POLL_BREAKER=legacy` in `prepare_system`, or `bus.poll = PollBreaker::with_mode(PollMode::Legacy)`.
 

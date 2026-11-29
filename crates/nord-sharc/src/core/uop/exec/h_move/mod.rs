@@ -8,8 +8,10 @@
 //! `dm_read` / `dm_write` with the core materialized at the uop boundary, and the handler then
 //! re-checks the deadline and the self-modified-code flag (`Mem::finish`: `Jump` to the next
 //! instruction when `irq.due` moved, `Smc` after a store into translated code). An instruction
-//! that can fault after mutating state, a conditional move, a long-word access, a move with a
-//! compute and any access to a system register stay `Interp` uops (rule 3 of design 4.5).
+//! that can fault after mutating state, a conditional move with a compute, a conditional register
+//! move, a long-word access, a move with a compute the compute families do not take and any access
+//! to a system register stay `Interp` uops (rule 3 of design 4.5). A move with a compute is a fused
+//! uop (`fused.rs`) and a conditional transfer a conditional one (`cond.rs`).
 //!
 //! # Exactness
 //!
@@ -55,12 +57,20 @@
 //!
 //! The decode-cache invalidation of a store into cached code is outlined (`mem::note_code_write`,
 //! cold): inlined it added about 65 instructions to every store handler (`store_post_r` 296).
+mod cond;
 mod dual;
+mod fused;
 mod imm;
 pub(crate) mod layout;
 mod regs;
 mod xfer;
 
+#[cfg(test)]
+mod diff_cond;
+#[cfg(test)]
+mod diff_fused;
+#[cfg(test)]
+mod gen;
 #[cfg(test)]
 mod probe;
 #[cfg(test)]
@@ -72,11 +82,15 @@ mod tests_misc;
 #[cfg(test)]
 mod tests_xfer;
 
+pub(crate) use fused::publish;
+
 use super::super::types::Handler;
 
 /// Fills the move range of `t`.
 pub(crate) fn register(t: &mut [Handler]) {
     xfer::register(t);
+    fused::register(t);
+    cond::register(t);
     imm::register(t);
     regs::register(t);
     dual::register(t);
@@ -98,8 +112,8 @@ mod tests {
             .collect();
         assert_eq!(
             changed.len(),
-            26 + 3 + 1 + 3 + 2 + 1,
-            "every reachable kind of layout.rs"
+            26 + 3 + 1 + 3 + 2 + 1 + 16 + 2 + 16,
+            "every reachable kind of layout.rs, the fused and the conditional ones"
         );
         assert!(changed.iter().all(|i| range.contains(i)));
         // the engine's own table gets them too, next to the other families

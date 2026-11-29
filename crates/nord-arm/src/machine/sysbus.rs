@@ -4,8 +4,9 @@
 
 use super::grouper::{Grouper, Message};
 use super::i2c::{I2cBus, I2C_BASE, I2C_END};
-use super::panel::{KeyMatrix, CS2_BASE, CS2_END, PANEL_STATUS};
+use super::panel::{KeyMatrix, CS2_BASE, CS2_END};
 use super::poll::{PollBreaker, PollMode};
+use super::regtrace::RegTrace;
 use super::uart::Uart2;
 use crate::cpu::Bus;
 use crate::mem::{Mem, HOOK_R, HOOK_W};
@@ -58,6 +59,8 @@ pub struct SysBus {
     pub panel: Option<KeyMatrix>,
     pub i2c: Option<I2cBus>,
     pub uart2: Option<Uart2>,
+    /// Optional census of stores to chosen register windows (`regtrace.rs`, measurement only).
+    pub trace: Option<RegTrace>,
     /// Idle-probe mode: loads and stores report side effects to `impure` (`probe.rs`).
     pub probing: bool,
     pub impure: bool,
@@ -86,6 +89,7 @@ impl SysBus {
             panel: None,
             i2c: None,
             uart2: None,
+            trace: None,
             probing: false,
             impure: false,
         }
@@ -144,48 +148,21 @@ impl SysBus {
         }
     }
 
-    /// Board models that overwrite the polled word (they run after the poll breaker and win).
-    /// True when a model answered this read.
-    fn board_read(&mut self, addr: u32) -> bool {
-        let base = addr & !3;
-        let mut owned = false;
-        if let Some(k) = &self.panel {
-            if (CS2_BASE..CS2_END).contains(&addr) && PANEL_STATUS.contains(&base) {
-                let b = k.block(self.pc, base);
-                self.mem.write32(base, u32::from_le_bytes(b));
-                owned = true;
-            }
+    /// Starts the store census of `windows` (`[lo, hi)` pairs): the pages get the store hook, the
+    /// guest-visible behaviour does not change (`regtrace.rs`).
+    pub fn watch_registers(&mut self, windows: &[(u32, u32)]) {
+        let t = self.trace.get_or_insert_with(RegTrace::default);
+        for (lo, hi) in windows {
+            t.windows.push((*lo, *hi));
+            self.mem.add_flag(*lo, *hi - 1, HOOK_W);
         }
-        if let Some(bus) = &mut self.i2c {
-            if (I2C_BASE..I2C_END).contains(&addr) {
-                if let Some(v) = bus.read(base - I2C_BASE) {
-                    self.mem.write32(base, v);
-                    owned = true;
-                }
-            }
-        }
-        if let Some(u) = &mut self.uart2 {
-            if let Some(v) = u.read(addr) {
-                self.mem.write32(base, v);
-                owned = true;
-            }
-        }
-        // register models that need no state (PSC module state, PHY clock good); the legacy
-        // mode keeps the old answers so its message stream stays reproducible
-        if self.poll.mode == PollMode::PerAddress && self.mem.is_mapped(base) {
-            let held = self.mem.read32(base);
-            let mem = &mut self.mem;
-            let peek = |a: u32| if mem.is_mapped(a) { mem.read32(a) } else { 0 };
-            if let Some(v) = super::regs::read(base, held, peek) {
-                self.mem.write32(base, v);
-                owned = true;
-            }
-        }
-        owned
     }
 
     #[cold]
     fn on_write(&mut self, addr: u32, value: u32) {
+        if let Some(t) = &mut self.trace {
+            t.record(addr, self.pc, value);
+        }
         if (PORT2_BASE..PORT_END).contains(&addr) {
             if let Some(m) = self.grouper.push(addr & !0xF, value, self.pc) {
                 if self.messages.len() < MESSAGE_CAP {

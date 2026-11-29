@@ -29,8 +29,12 @@ const HIGH_PAGE: u32 = 0xFFFF_0000;
 pub const TIMER_IRQ: u32 = 22;
 /// ASSUMED: base of the bump allocator heap (`tools/arm_emu.py`); unused address space.
 const HEAP_BASE: u32 = 0x9000_0000;
-/// ASSUMED: 200,000 ARM instructions per 1 ms virtual tick (`tools/arm_steady.py`); see
-/// `docs/research/arm0-rust-runtime.md`.
+/// ASSUMED: instructions per chunk of the boot loop and of `run_chunked` (`tools/arm_steady.py`
+/// `INSNS_PER_TICK`, the "1 ms" harness figure), with one timer interrupt served per chunk while
+/// the boot waits. It is a boot-loop granularity, not the engine tick: the engine's per-tick budget
+/// is `nord_lle::tick_budget` (24 kHz tick, 19,000 instructions at the ceiling, D268), and boot
+/// messages land before DSP pass 0, so no engine timing depends on this value
+/// (`docs/research/arm-tick-budget.md`).
 pub const CHUNK: u64 = 200_000;
 
 impl Machine {
