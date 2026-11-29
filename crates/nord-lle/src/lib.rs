@@ -6,6 +6,7 @@
 //! * [`route`]: ARM message to chip/core routing.
 //! * [`smp_refill`]: SMP `.npno` page refill (descriptor detection, flash placement).
 //! * [`input`]: neutral live events to ARM0 input traffic (`nord_core::lle_io`).
+//! * [`keybed`]: opt-in serial pacing of the MIDI bytes (`InputMode`, audit row A02).
 //! * [`engine`]: [`engine::LleEngine`] composing all of it with the audio bus.
 //! * [`golden`]: the golden render harness (per-chip digests, tier and bus equivalence).
 //! * [`load`]: images from a user-provided directory at run time.
@@ -22,6 +23,7 @@ pub mod engine;
 mod engine_tiers;
 pub mod golden;
 pub mod input;
+pub mod keybed;
 pub mod load;
 pub mod node;
 pub mod route;

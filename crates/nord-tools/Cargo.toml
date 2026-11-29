@@ -64,5 +64,9 @@ name = "arm-sb-prof"
 path = "src/bin/arm_sb_prof.rs"
 
 [[bin]]
+name = "arm-keybed-link"
+path = "src/bin/arm_keybed_link.rs"
+
+[[bin]]
 name = "arm-poll-census"
 path = "src/bin/arm_poll_census.rs"

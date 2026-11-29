@@ -370,7 +370,7 @@ Stop rule: rounds 2 to 4 gave 4.8, 3.1 and 2.1 percent on `alu_move`, so that co
 | Counter workloads (`alu_move`, `flow`) and their mix | ASSUMED: synthetic, move heavy, small values so nothing bails; not the ORG Core2 pass |
 | Instruction counts (callgrind `Ir`) | EMPIRICAL: valgrind 3.22 on x86-64, release build, difference of two runs with different pass counts divided by the difference |
 
-### 12.7 Open risk: a run that leaves no exit index (OQ52)
+### 12.7 Open risk: a run that leaves no exit index (OQ53)
 
 Every exit of a generated function stores `ctx.exit_idx` and `ctx.done` before it returns (`block_exit.rs`), and `enter` reads them. One macOS CI run (head `b36860b`, run 46221899043) saw a non-zero code with `exit_idx` still `NONE` in the exit sweep; the rerun passed. A function that returns without its stores did not run as emitted, so the core may already be modified by uops that ran and no exact way on exists: falling back to Tier 1 or the interpreter from there would continue from an unknown state and could diverge silently. `enter` therefore stops (`bad_exit`, a `panic!`) instead of guessing, and the message carries the evidence below. Not a fix: the cause is open.
 

@@ -13,7 +13,8 @@ pub const CS2_BASE: u32 = 0x6000_0000;
 pub const CS2_END: u32 = CS2_BASE + 0x1000;
 pub const STROBE_ADDRESS: u32 = 0x6000_0015;
 pub const PANEL_STATUS: [u32; 2] = [0x6000_0010, 0x6000_0020];
-/// ASSUMED: a present key-matrix port reads `0x80` inside the detection routine.
+/// ASSUMED: a present key-matrix port reads `0x80` inside the detection routine. This models the
+/// panel boards (98 button bits, 5 encoders), not the keybed (`docs/research/keybed-link.md` F8).
 pub const PRESENT: u8 = 0x80;
 
 /// Key matrix: `(strobe, port, bit)` triples held low.

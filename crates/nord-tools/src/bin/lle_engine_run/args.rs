@@ -2,6 +2,7 @@
 
 use super::tiers;
 use nord_core::lle_io::LleEvent;
+use nord_lle::keybed::InputMode;
 use nord_lle::tick_budget::TickBudget;
 use std::path::PathBuf;
 
@@ -17,6 +18,7 @@ pub struct Args {
     pub tier: tiers::TierOpts,
     pub budget: Option<TickBudget>,
     pub delivery: bool,
+    pub input: InputMode,
 }
 
 fn parse_event(kind: &str, v: &str) -> Result<(u64, LleEvent), String> {
@@ -62,6 +64,7 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
         tier: tiers::TierOpts::default(),
         budget: None,
         delivery: false,
+        input: InputMode::default(),
     };
     let mut it = args.iter();
     while let Some(k) = it.next() {
@@ -77,6 +80,11 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
             "--dump-msgs" => a.dump_msgs = Some(val()?.into()),
             "--tick-budget" => a.budget = Some(val()?.parse()?),
             "--delivery" => a.delivery = true,
+            "--input-mode" => {
+                let v = val()?;
+                a.input = InputMode::parse(&v)
+                    .ok_or(format!("--input-mode {v:?}: expected instant or paced"))?;
+            }
             _ => {
                 if !a.tier.flag(k, &mut val)? {
                     return Err(format!("unknown argument {k:?}"));
