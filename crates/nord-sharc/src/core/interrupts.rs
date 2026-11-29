@@ -33,6 +33,8 @@ pub const IVT_BASE: u32 = 0x12_0000;
 const ENTRY_STALL: u64 = 4;
 
 /// Interrupts that push the status stack: `TMZHI`, `IRQ2I`, `IRQ1I`, `IRQ0I`, `TMZLI` (PRM 4-14).
+/// VERIFIED: these are exactly the `INT_IRQ` entries of ADI's vector table (the others execute
+/// `PUSH STS` in the vector), `tools/check_cces_vectors.py`.
 const PUSHES_STATUS: [u8; 5] = [4, 8, 9, 10, 32];
 
 /// An interrupt whose service routine is running.
