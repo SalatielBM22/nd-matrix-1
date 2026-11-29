@@ -3,6 +3,7 @@
 //! Replaces `tools/arm_emu.py` + `tools/arm_steady.py` (`ArmEmu`, `run_until`, `call_preserving`,
 //! `inject_irq`) with zero Python callbacks: every hook is a native enum arm.
 
+mod board;
 pub mod boot;
 pub mod consumer;
 pub mod dsp_return;
@@ -16,8 +17,11 @@ pub mod metrics;
 pub mod micro;
 pub mod paced;
 pub mod panel;
+pub mod poll;
 mod probe;
 pub mod producer;
+pub mod regs;
+pub mod regtrace;
 mod runstats;
 pub mod sb;
 pub mod sysbus;

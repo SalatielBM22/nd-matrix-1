@@ -65,6 +65,10 @@ pub struct Stats {
     pub bad_descriptors: u64,
 }
 
+/// Default cap of [`LleEngine::msg_log`]: 2^20 entries of 24 bytes = 24 MiB, so a long run cannot
+/// grow the log without bound.
+pub const DEFAULT_MSG_LOG_CAP: usize = 1 << 20;
+
 /// One message as the node received it, for replays (`lle_sharc_bus --msg`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LoggedMsg {
@@ -87,8 +91,13 @@ pub struct LleEngine<A: ArmHost> {
     buf: Vec<Message>,
     fault: Option<String>,
     requested: Precision,
-    /// Every message posted to a node, when [`LleEngine::record_messages`] was called.
+    /// Every message posted to a node, when [`LleEngine::record_messages`] was called, up to
+    /// [`LleEngine::msg_log_cap`] entries.
     pub msg_log: Option<Vec<LoggedMsg>>,
+    /// Most entries `msg_log` keeps; later messages are counted in `msg_log_dropped` only.
+    pub msg_log_cap: usize,
+    /// Messages posted after `msg_log` reached its cap (0 = the log is complete).
+    pub msg_log_dropped: u64,
     /// The tiers last set (`engine_tiers.rs`; the baseline until [`LleEngine::set_tiers`]).
     pub(crate) tiers: EngineTiers,
     /// One handle per chip when the chips are tier-capable (`tier_chips`), else empty.
@@ -128,6 +137,8 @@ impl<A: ArmHost> LleEngine<A> {
             fault: None,
             requested: precision,
             msg_log: None,
+            msg_log_cap: DEFAULT_MSG_LOG_CAP,
+            msg_log_dropped: 0,
             tiers: EngineTiers::default(),
             handles: Vec::new(),
             arm_series: Series::default(),
@@ -144,7 +155,8 @@ impl<A: ArmHost> LleEngine<A> {
         self.requested
     }
 
-    /// Starts keeping every routed message in [`LleEngine::msg_log`].
+    /// Starts keeping the routed messages in [`LleEngine::msg_log`], at most
+    /// [`DEFAULT_MSG_LOG_CAP`] of them (`msg_log_dropped` counts the rest).
     pub fn record_messages(&mut self) {
         self.msg_log.get_or_insert_with(Vec::new);
     }
@@ -230,14 +242,18 @@ impl<A: ArmHost> LleEngine<A> {
         if let Action::Post { node, word, value } = self.router.route(m) {
             self.bus.post(node, word, value);
             if let Some(log) = &mut self.msg_log {
-                let every = u64::from(self.bus.every(node).max(1));
-                let pass = self.clock.passes.div_ceil(every);
-                log.push(LoggedMsg {
-                    node,
-                    pass,
-                    word,
-                    value,
-                });
+                if log.len() < self.msg_log_cap {
+                    let every = u64::from(self.bus.every(node).max(1));
+                    let pass = self.clock.passes.div_ceil(every);
+                    log.push(LoggedMsg {
+                        node,
+                        pass,
+                        word,
+                        value,
+                    });
+                } else {
+                    self.msg_log_dropped += 1;
+                }
             }
             let hit = match &mut self.refill {
                 Some((n, r)) if *n == node && m.comm == SMP_COMM => r.observe(word, value),

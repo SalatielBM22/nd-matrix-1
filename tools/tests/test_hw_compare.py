@@ -358,3 +358,23 @@ def test_run_segment_scores_the_codec_floor(tmp_path, monkeypatch):
     )  # fmt: skip
     row = hc.run_segment(args, SEG)
     assert row["codec_128k"]["status"] == "compared" and "fast" not in row
+
+
+def tone_db(freq, rate_in, rate_out):
+    t = np.arange(rate_in) / rate_in
+    y = core.resample_to(np.sin(2 * np.pi * freq * t), rate_in, rate_out)
+    assert abs(len(y) - rate_out) <= 1
+    return 20 * np.log10(np.abs(y[200:-200]).max())
+
+
+def test_resample_passband_is_flat_in_both_directions():
+    for freq in (1000.0, 10000.0):
+        assert abs(tone_db(freq, 96000, 32000)) < 0.05  # downsample branch (cutoff below 1)
+    for freq in (1000.0, 10000.0, 18000.0):
+        assert abs(tone_db(freq, 43402, 48000)) < 0.05  # upsample branch
+
+
+def test_resample_downsample_removes_a_tone_above_the_new_nyquist():
+    # 20 kHz and 30 kHz would alias to 12 kHz and 2 kHz at 32 kHz; measured -84 and -99 dB
+    assert tone_db(20000.0, 96000, 32000) < -60.0
+    assert tone_db(30000.0, 96000, 32000) < -60.0

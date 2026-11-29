@@ -1,7 +1,7 @@
 ---
 # ns4-lla3
 title: 'ARM environment: faked device reads, peripheral layouts, stubs'
-status: todo
+status: in-progress
 type: task
 priority: high
 created_at: 2026-11-28T19:41:19Z
@@ -18,8 +18,8 @@ The ARM harness answers peripheral reads by rotation: a word in `0x01C00000..0x0
 No `ASSUMED` tag is left on a constant the LLE output depends on where firmware, a public datasheet, a local recording or a hardware measurement can settle it, so the LLE output matches the real keyboard (epic `ns4-lle1`, audit [`docs/research/lle-assumptions-audit.md`](../docs/research/lle-assumptions-audit.md)).
 
 ## Acceptance Criteria
-- [ ] Census `(pc, register, value)` of every device read during boot, program load and 10 s of play (`SysBus::poll_sites`, `device_reads`), kept as addresses and counts only (D20, D128)
-- [ ] Each register is named from the TI TRM; those whose value is used as data get a model; the message stream digest is compared before and after and every difference explained
+- [x] Census `(pc, register, value)` of every device read during boot, program load and 10 s of play (`SysBus::poll_sites`, `device_reads`), kept as addresses and counts only (D20, D128): `arm-poll-census`, [arm-poll-census](../docs/research/arm-poll-census.md) (boot, the 800-tick program-memory read-back, idle, key1, key8; 1,900 ticks = 1.9 s of play, not 10 s; a `.ns4p` load is not in the Rust phases)
+- [ ] Each register is named from the TI TRM (partly: the TRM was not used, names come from the AM1808 map from memory); those whose value is used as data get a model; the message stream digest is compared before and after and every difference explained: the 19 forced words are named by the AM1808 memory map from memory (the TRM is not in the repository, tags stay `ASSUMED`, OQ51), 5 get a model (`machine/regs.rs`), 5 stay boot-only breaker words, 9 are dropped; 192 of 15,311 FX words differ (D270). The rest of the device reads of the run (`device_reads` words the breaker never forced) are not named yet
 - [ ] Every stub is listed with its real behaviour and whether any run reached the path it replaces
 - [ ] Peripheral layout tags (`sysbus.rs:13,16`, `i2c.rs`, `cpu/arm.rs:5`, `cpu/mod.rs:59`, `mem.rs:8`, `tools/arm_i2c.py`, `arm_boot.py`, `arm_flash_model.py`) are retagged from a firmware access census against the TRM
 - [ ] Boot and layout constants (`boot.rs:13-34`, `layout.rs:12`) are retagged EMPIRICAL with the `arm-lle-bench` boot command as the check
@@ -29,3 +29,7 @@ No `ASSUMED` tag is left on a constant the LLE output depends on where firmware,
 
 ## Out of Scope
 New device models the census does not call for. The keybed link (`ns4-lla2`). Time budget per tick (`ns4-lla1`).
+
+## Summary of Changes (A03 part, 2026-11-28)
+
+`PollMode::PerAddress` default with a boot-only allow-list and per-entry counters (`machine/poll.rs`), five stateless register models (`machine/regs.rs`), `NS4_POLL_BREAKER=legacy` for the old rule, `arm-poll-census` (exit 1 on a forced read after the boot), [arm-poll-census](../docs/research/arm-poll-census.md), D270 (proposed), OQ51, spec section in `arm0-runtime.md`. Rows A18 (layout tags) and A19 (boot constants), the stub list and the remaining boxes are open.

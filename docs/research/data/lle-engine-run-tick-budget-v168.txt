@@ -1,0 +1,82 @@
+# lle_engine_run --delivery, OS v1.68 images (arm formatted EEPROM, FX, PNO, ORG, SY, SMP), 4000 ticks, note-on 1500:60:100, note-off 3000:60, one run per budget
+# counters and digests only; the wall times of the tool output are left out on purpose
+
+== --tick-budget legacy
+ARM0 booted (232422542 virtual insns), 200000 instructions per tick
+passes 3616, ARM messages 15335, midi events 2, panel 0, unmodelled 0
+routed {(0, 1): 1844, (0, 2): 1905, (1, 1): 7334, (1, 2): 912, (2, 2): 912, (4, 0): 1516}; skipped 0, counted (no chip) 912, L2 forwarded 0 dropped 0, bad SMP descriptors 0
+host: 7232 frames, nonzero 0, peak 0.000000, rms 0.000000 (DSP frame rate 43402.34375 Hz, not resampled)
+digest 8996d3306232e0a3
+digest parts: host 60872a6bae954d25 arm c69722ef27e9dc1d counters 101e30e59e7902c6
+digest node pno1 bc981f7b50c1687a
+digest node pno2 de22966233619866
+digest node org2 410bb6e334b93a87
+digest node sy 9eeb4d451b0d6ae8
+digest node smp 6cdc781c4675d065
+digest node fx1 49b9458859dde249
+digest node fx2 712f56e93f53adf9
+delivery: 14423 messages, pass-and-order digest 6b0ceed4f36a38ce, content digest 17337c72dfbacc49, delivery pass first/p10/p50/p90/last Some([2, 45, 132, 211, 3504])
+
+== --tick-budget hardware
+ARM0 booted (232422542 virtual insns), 19000 instructions per tick
+passes 3616, ARM messages 15332, midi events 2, panel 0, unmodelled 0
+routed {(0, 1): 1844, (0, 2): 1905, (1, 1): 7331, (1, 2): 912, (2, 2): 912, (4, 0): 1516}; skipped 0, counted (no chip) 912, L2 forwarded 0 dropped 0, bad SMP descriptors 0
+host: 7232 frames, nonzero 0, peak 0.000000, rms 0.000000 (DSP frame rate 43402.34375 Hz, not resampled)
+digest 4a916217ccb9be6e
+digest parts: host 60872a6bae954d25 arm c554ff03c8a3aab5 counters a84ad5e548b5587b
+digest node pno1 6b87db10675df882
+digest node pno2 aa216a772aba84ef
+digest node org2 0e7282241cf5a00c
+digest node sy 9eeb4d451b0d6ae8
+digest node smp ad8318bbfab7322b
+digest node fx1 49b9458859dde249
+digest node fx2 21a3429f4e99e489
+delivery: 14420 messages, pass-and-order digest fc441e3d600a1ffe, content digest 5663d2e86a14954f, delivery pass first/p10/p50/p90/last Some([3, 47, 150, 507, 3421])
+
+== --tick-budget 15625
+ARM0 booted (232422542 virtual insns), 15625 instructions per tick
+passes 3616, ARM messages 15332, midi events 2, panel 0, unmodelled 0
+routed {(0, 1): 1844, (0, 2): 1905, (1, 1): 7331, (1, 2): 912, (2, 2): 912, (4, 0): 1516}; skipped 0, counted (no chip) 912, L2 forwarded 0 dropped 0, bad SMP descriptors 0
+host: 7232 frames, nonzero 0, peak 0.000000, rms 0.000000 (DSP frame rate 43402.34375 Hz, not resampled)
+digest 0230f96ea9b61b48
+digest parts: host 60872a6bae954d25 arm 4d6ac1ba4b20d7bb counters a84ad5e548b5587b
+digest node pno1 f8b4c6687d9f530e
+digest node pno2 3abe8e88171c43ea
+digest node org2 e9f15b3846cfd973
+digest node sy 9eeb4d451b0d6ae8
+digest node smp ad8318bbfab7322b
+digest node fx1 49b9458859dde249
+digest node fx2 89376c92b2f28d1d
+delivery: 14420 messages, pass-and-order digest 16ebf20958a33a04, content digest 5663d2e86a14954f, delivery pass first/p10/p50/p90/last Some([4, 47, 155, 578, 3494])
+
+== --tick-budget 12500
+ARM0 booted (232422542 virtual insns), 12500 instructions per tick
+passes 3616, ARM messages 15332, midi events 2, panel 0, unmodelled 0
+routed {(0, 1): 1844, (0, 2): 1905, (1, 1): 7331, (1, 2): 912, (2, 2): 912, (4, 0): 1516}; skipped 0, counted (no chip) 912, L2 forwarded 0 dropped 0, bad SMP descriptors 0
+host: 7232 frames, nonzero 0, peak 0.000000, rms 0.000000 (DSP frame rate 43402.34375 Hz, not resampled)
+digest 8851da3fde6e710c
+digest parts: host 60872a6bae954d25 arm a612b58215778ccc counters a84ad5e548b5587b
+digest node pno1 cdbaebb298f57ebe
+digest node pno2 72cc4d521f4b116f
+digest node org2 01e49602b647798c
+digest node sy 9eeb4d451b0d6ae8
+digest node smp 4fc97357ec83c3f2
+digest node fx1 49b9458859dde249
+digest node fx2 429c8d8a435d87b3
+delivery: 14420 messages, pass-and-order digest 2ce88e6f1da4fc07, content digest 5663d2e86a14954f, delivery pass first/p10/p50/p90/last Some([5, 49, 162, 679, 3595])
+
+== --tick-budget 8333
+ARM0 booted (232422542 virtual insns), 8333 instructions per tick
+passes 3616, ARM messages 15326, midi events 2, panel 0, unmodelled 0
+routed {(0, 1): 1844, (0, 2): 1905, (1, 1): 7325, (1, 2): 912, (2, 2): 912, (4, 0): 1516}; skipped 0, counted (no chip) 912, L2 forwarded 0 dropped 0, bad SMP descriptors 0
+host: 7232 frames, nonzero 0, peak 0.000000, rms 0.000000 (DSP frame rate 43402.34375 Hz, not resampled)
+digest 490a53a6be1220ff
+digest parts: host 60872a6bae954d25 arm 382dbdccb8161af8 counters f11a13e6ab497719
+digest node pno1 1c8b9b8ad661cb28
+digest node pno2 3258213607418815
+digest node org2 5794e81efac7708e
+digest node sy 9eeb4d451b0d6ae8
+digest node smp 3429681998b87c43
+digest node fx1 49b9458859dde249
+digest node fx2 3ac52b4855cdfba3
+delivery: 14414 messages, pass-and-order digest 9306525244ea2027, content digest 916db7d119d6e36b, delivery pass first/p10/p50/p90/last Some([8, 55, 187, 940, 3408])

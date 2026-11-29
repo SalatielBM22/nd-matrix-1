@@ -32,6 +32,10 @@ name = "arm-lle-bench"
 path = "src/bin/arm_lle_bench.rs"
 
 [[bin]]
+name = "arm-tick-census"
+path = "src/bin/arm_tick_census.rs"
+
+[[bin]]
 name = "kernel-bench"
 path = "src/bin/kernel_bench.rs"
 
@@ -58,3 +62,7 @@ path = "src/bin/uop_report.rs"
 [[bin]]
 name = "arm-sb-prof"
 path = "src/bin/arm_sb_prof.rs"
+
+[[bin]]
+name = "arm-poll-census"
+path = "src/bin/arm_poll_census.rs"

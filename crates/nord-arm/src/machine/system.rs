@@ -25,6 +25,9 @@ impl Machine {
     /// `prepare(display_stubs=False)` + board models: the display objects run for real.
     pub fn prepare_system(&mut self, code: &[u8], sram: &[u8]) -> Result<(), Stop> {
         self.load_firmware(code, sram);
+        if let Some(mode) = super::poll::mode_from_env() {
+            self.bus.poll.mode = mode;
+        }
         self.install_boot_stubs();
         // the panel link needs the display routines unstubbed (arm_boot_full.install_ui_stubs)
         self.hooks.remove(&self.layout.event_insert);
@@ -60,6 +63,7 @@ impl Machine {
             }
         };
         self.stop_pc = None;
+        self.bus.poll.boot_done |= matches!(stop, Stop::StopPc);
         (self.cpu.insns - start, irqs, stop)
     }
 
