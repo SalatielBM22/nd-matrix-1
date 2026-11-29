@@ -11,7 +11,7 @@ Question: what does the link between the keybed and the main CPU look like, whic
 1. **UART2 is a MIDI-rate UART with a full MIDI parser; no keybed route was found.** The firmware sets UART2 up with divisor 456 and 8N1 (baud 31250 only if the 228 MHz clock holds, ASSUMED A1) and the only consumer of its ring is a complete MIDI parser (running status, real-time bytes, sysex, channel messages). There is exactly one receive UART on this board; the UART1 branch of the same driver is not set up.
 2. **No code path was found that reads the keybed.** The scan of the panel window (`0x60000010/20`) is the 98-bit button matrix and the five encoders; the second ISR group (`0x800013F8`, `0x80001500`) unpacks the board strap byte `0x62004005` and GPIO bank 1 bits 5 and 6 into option flags. No keybed route was found on UART2 or in the panel scan (absence of a route in the image, not proof). The service manual of the original Nord Stage says the keybeds connect through two 20-pole ribbon cables straight to the main board, with a calibration memory card on the keybed; the Stage 4 firmware has the matching "Keyboard Error: Not Calibrated / Invalid Calibration / Storage Rd, Wr Failure" popups. Which peripheral the ribbons end in, and the code that turns contact timings into velocity, are **not identified**.
 3. **The 126 / 907 (Python) against 42 (Rust) message difference is not a keybed-link effect.** In this session's run a MIDI note-on, note-off, sustain, sostenuto, soft and aftertouch produce **no** ARM-to-DSP message in either input mode; only CC 11 does (12 words). The piano key handler stops at `[core + 4] == 0` ([keydown-paths](keydown-paths.md) s4: the sound object is never bound while the sample load is stubbed), so no velocity word exists to compare. The Python captures probably ran with organ and synth zones enabled (`arm_zones.enable_sections`), which the Rust boot does not do (ASSUMED cause of the difference; not re-run).
-4. **Pacing the bytes at the MIDI baud rate (divisor VERIFIED, baud ASSUMED) changes only timing.** Same 15,323 messages, same words in the same order (digest `0x2725342a5dcaa13c`), arrival 0 to 20 ticks later; the architectural state hash differs, as it must.
+4. **Pacing the bytes at the MIDI baud rate (divisor VERIFIED, baud ASSUMED) changes only timing.** Same 15,323 messages, same words in the same order (digest `0xfaa751c475e4df30`), arrival 0 to 20 ticks later; the architectural state hash differs, as it must.
 
 ## 2. VERIFIED facts (with the check)
 
@@ -46,13 +46,15 @@ Check command for every row marked `tool`: `python -I tools/arm_keybed_link.py t
 
 | Run | Messages | From tick 800 | Digest (order, no ticks) | `RBR` reads | Instructions |
 |---|---|---|---|---|---|
-| no input | 15,311 | 15 (five idle bursts of 3 words, ticks 852, 1104, 1356, 1608, 1860) | `0x33eae0cb165850e2` | | |
-| `instant` | 15,323 | 27 | `0x2725342a5dcaa13c` | 32 of 32 | 614,418,428 |
-| `paced` | 15,323 | 27 | `0x2725342a5dcaa13c` | 32 of 32 | 614,418,919 |
+| no input | 15,311 | 15 (five idle bursts of 3 words, ticks 852, 1104, 1356, 1608, 1860) | `0xe44e1f37eff5b7f6` | | |
+| `instant` | 15,323 | 27 | `0xfaa751c475e4df30` | 32 of 32 | 614,213,215 |
+| `paced` | 15,323 | 27 | `0xfaa751c475e4df30` | 32 of 32 | 614,213,530 |
+
+Figures are for the per-address poll default of D270 (`arm-keybed-link` after PR 737). Before it, with the legacy poll breaker, the same run gave no input `0x33eae0cb165850e2`, both timings `0x2725342a5dcaa13c`, 614,418,428 / 614,418,919 instructions and `RBR` reads 33 of 32 (the driver's dummy read, counted from the boot); the structure (12 words at CC 11, equal words in both timings, tick shift 0 to 20) was the same ([arm-poll-census](arm-poll-census.md)).
 
 - Input adds exactly **12 messages**, all at the CC 11 (tick 1,450): `instant` at tick 1,454, `paced` at tick 1,474 (the last byte of the 3-byte message arrives at tick 1,473). Words: path 2 comm 1 `0x28384630` / `0x28384670` and path 2 comm 0 `0x28B05D30..0x28B05FB0` pairs, values `0x00193200` and `0x3F480000`.
 - Note on / off, pedals 64, 66, 67 (value 127, 64, 0) and aftertouch add **no** message in either mode.
-- `instant` against `paced`: counts equal, words and order equal, tick shift `(0, 20)` (the load phase shifts 0, the CC 11 burst 20). The state hash differs (`0xc14a32db6678b26d` against `0x83489e5402530b38`), as the interrupts arrive at other instants.
+- `instant` against `paced`: counts equal, words and order equal, tick shift `(0, 20)` (the load phase shifts 0, the CC 11 burst 20). The state hash differs (`0x9f2842cb9a1a93ae` against `0xada815a81262ed44`), as the interrupts arrive at other instants.
 
 So the ARM-to-DSP velocity word and the pedal words **do not differ** between the modes **in this setup**; the setup cannot show a velocity word at all (s1 item 3). Re-run when the piano sound binds ([piano-sound-load](piano-sound-load.md)) or with the zones enabled.
 

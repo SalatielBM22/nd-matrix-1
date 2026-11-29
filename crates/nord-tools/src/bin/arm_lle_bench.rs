@@ -405,6 +405,7 @@ fn main() {
         m.bus.grouper.pending_words(),
         m.dsp_return.as_ref().map_or(0, |r| r.reads)
     );
+    println!("{}", m.bus.poll.summary());
     if std::env::var("NO_FULL").is_err() {
         let (frows, h_full) = phases(&mut full, scale, None);
         for ((r, f), (a, b)) in rows.iter().zip(&frows).zip(h_idle.iter().zip(&h_full)) {

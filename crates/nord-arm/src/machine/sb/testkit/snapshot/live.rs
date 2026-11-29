@@ -9,6 +9,7 @@
 use super::{snapshot, snapshot_run, CpuSnap};
 use crate::cpu::{Bus, Fault};
 use crate::machine::grouper::Message;
+use crate::machine::poll::{PollBreaker, PollMode};
 use crate::machine::sb::testkit::state::attach_boards;
 use crate::machine::sysbus::{GPIO_BASE, PORT1_BASE, TICK_ADDRESS};
 use crate::machine::{Machine, Stop};
@@ -35,6 +36,8 @@ type Poke = fn(&mut Machine);
 /// non-zero `bus.pc` so a device access is attributed to an instruction.
 fn base() -> Machine {
     let mut m = Machine::new();
+    // the cases name the effects of the old heuristic (`poll_hits`, `poll_sites`)
+    m.bus.poll = PollBreaker::with_mode(PollMode::Legacy);
     attach_boards(&mut m.bus);
     for page in PAGES {
         m.bus.mem.map(page, 0x1000);

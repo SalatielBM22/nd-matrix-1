@@ -17,7 +17,7 @@ lle_engine_run --dir IMG_B3 --ticks 12000 --runs 1 --note-on 6000:60:100 --note-
 
 | Item | Result | Tag |
 |---|---|---|
-| ARM0 boot | 232,822,686 virtual instructions to the main loop, 1.3 to 2.7 s wall | EMPIRICAL (busy host) |
+| ARM0 boot | 232,822,686 virtual instructions to the main loop (legacy poll breaker; 232,622,687 per-address since D270), 1.3 to 2.7 s wall | EMPIRICAL (busy host) |
 | DSP boots | all seven loaded cores boot under their presets in 0.15 to 0.31 s | EMPIRICAL |
 | Faults | none in 4,000 ticks (3,616 passes, factory EEPROM, 2 runs) and in 12,000 ticks (10,850 passes, B3 EEPROM, 1 run); the old defaults faulted ORG core 2 at pass 19 (`DM(0x3E021)`), fixed by the `epdma` model for the tone chips | EMPIRICAL (run) |
 | Cores | **driven:** PNO core 1, PNO core 2, ORG core 2, SMP, FX 1, FX 2. **SY loaded, idle** (no message addressed to comm 3). **ORG core 1 not loaded:** under the `org` preset it does not return to the poll loop (2,000,000 steps at pass 0); its 912 messages are counted without a chip. The first version of this note and of the PR said "six DSP cores" and dropped 1,824 messages (ORG core 1 and PNO core 2, 912 each); loading PNO core 2 leaves 912 | EMPIRICAL (run) |
