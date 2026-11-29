@@ -16,6 +16,7 @@ impl Stage4Engine {
         self.pedals.triple.tick();
         self.tick_organ_trigger();
         self.sync_synth_clock();
+        self.sync_vibrato_controllers();
 
         // Opt-in firmware weights `v / 128` (D159); the default keeps `v / 127`.
         let ctrl = if self.firmware_morph {

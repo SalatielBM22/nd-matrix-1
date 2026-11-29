@@ -5,8 +5,8 @@
 //! OWNER: W2-MOVE. Same recipe as `tests_xfer`: lower with `MoveFamily`, run the table handlers,
 //! compare with `Core::step` through `exact_diff`, and assert the sweep reached what it names.
 use super::layout::{
-    load_imm_kind, BITREV_IMM, CLASS_OTHER, CLASS_R, CLASS_S, DUAL, IMM_STORE, MODIFY, MODIFY_IMM,
-    REG_MOVE, REG_SWAP,
+    load_imm_kind, BITREV_IMM, CLASS_OTHER, CLASS_R, CLASS_S, DUAL, FUSED_XFER_BASE, IMM_STORE,
+    MODIFY, MODIFY_IMM, REG_MOVE, REG_SWAP,
 };
 use super::support::{loop_end_here, rand_insn, run};
 use crate::core::uop::types::Exit;
@@ -76,7 +76,9 @@ fn sweep(kinds: &[Kind], base: u64, n: u64, fin: bool, tweak: &dyn Fn(&mut Core,
             continue;
         }
         s.taken += 1;
-        s.kinds.extend(r.uops.iter().map(|u| u.h));
+        // the plain kinds: the fused and the conditional twins have their own tests (`diff_*`)
+        s.kinds
+            .extend(r.uops.iter().map(|u| u.h).filter(|h| *h < FUSED_XFER_BASE));
         match r.exit {
             Some(Exit::Ok) => s.ok += 1,
             Some(Exit::Slow) => s.slow += 1,

@@ -31,7 +31,7 @@ No `ASSUMED` tag is left on a constant the LLE output depends on where firmware,
 
 - Premise corrected: UART2 is the 31250 baud MIDI input with a full MIDI parser (`0xC008D448`), not the keybed link; one UART is set up on the board; the panel scan and the strap ISR are not the keybed ([keybed-link](../docs/research/keybed-link.md) F1 to F9). The keybed peripheral and the velocity source are not found, so the first, second and third criteria are not met; the 126 / 907 against 42 message gap is not a link effect (note-on adds no message in either input timing; the piano sound is unbound).
 - `tools/arm_keybed_link.py` (+ tests) reproduces the UART2 set-up, the note-on-zero release velocity `0x40` and the keyboard strings. `nord_lle::keybed` (`InputMode::{Instant, Paced}`, `PacedHost`, `UartPacer`), `lle_engine_run --input-mode`, `arm-keybed-link` compare the two timings by counters: same 15,323 messages, words and order.
-- D269 (proposed), OQ46 (hardware capture list), audit row A02, `lle-io.md`, `lle-engine-run.md` updated.
+- D269 (proposed), OQ47 (hardware capture list), audit row A02, `lle-io.md`, `lle-engine-run.md` updated.
 - Next: bind a piano sound or enable the zones and re-run `arm-keybed-link` for the velocity and pedal words; decode the reader of the keybed calibration storage.
 
 ## Out of Scope

@@ -1,9 +1,9 @@
 ---
 # ns4-80z4
 title: 'Synth audit G06: Resonance knob scaled by 0.95: peak Q several times too low at high settings'
-status: todo
+status: completed
 type: task
-priority: low
+priority: normal
 created_at: 2026-11-28T20:30:00Z
 updated_at: 2026-11-28T20:30:00Z
 parent: ns4-lle1
@@ -20,14 +20,14 @@ Why this audibility: Maximum resonance Q is several times too low on 56 programs
 Make the fast synth engine sound like the firmware on the factory programs that use this parameter, with the LLE (ARM0 + SHARC) as the reference once SY1SY2 and SMP are driven offline (epic `ns4-lle1`).
 
 ## Acceptance Criteria
-- [ ] Spec or firmware fact found and recorded in `docs/research/` with Checked, Sources, Question, Implications, Follow-ups: Whether the stored value is the knob (then drop 0.95) or something else; can be settled from the ARM word of a recalled program (`tools/arm_*`).
-- [ ] LLE trace taken (or recorded as not needed): None needed.
-- [ ] Hardware recording compared (or recorded as not available): Peak height at knob 100 and 127 on one LP24 patch (optional confirmation).
-- [ ] Engine change with a unit test that fails without it and provenance tags (VERIFIED / EMPIRICAL / ASSUMED) on every new constant: Remove or justify the 0.95 factor; add a test through the decode path; revisit the morph inverse (`synth_morph.rs:218`).
-- [ ] `docs/specs/synth-engine.md` and the audit table updated in the same commit; `python tools/check_tests.py` and the checks of `AGENTS.md` pass
+- [x] Spec or firmware fact found and recorded in `docs/research/` with Checked, Sources, Question, Implications, Follow-ups: Whether the stored value is the knob (then drop 0.95) or something else; can be settled from the ARM word of a recalled program (`tools/arm_*`).
+- [x] LLE trace taken (or recorded as not needed): None needed.
+- [x] Hardware recording compared (or recorded as not available): not available; recorded in OQ46: Peak height at knob 100 and 127 on one LP24 patch (optional confirmation).
+- [x] Engine change with a unit test that fails without it and provenance tags (VERIFIED / EMPIRICAL / ASSUMED) on every new constant: Remove or justify the 0.95 factor; add a test through the decode path; revisit the morph inverse (`synth_morph.rs:218`).
+- [x] `docs/specs/synth-engine.md` and the audit table updated in the same commit; `python tools/check_tests.py` and the checks of `AGENTS.md` pass
 
 ## Out of Scope
 Any other gap of the audit; flipping a default without owner approval and a hardware or oracle comparison; committing firmware bytes, bank data or recordings (D20, D128).
 
 ## Summary of Changes
-None yet: audit entry only. Related: `docs/research/synth-resonance-law.md`, `ns4-rs14`.
+The decode, `pack`, the resonance morph (base, write, inverse) and the usage tool drop the `0.95` scale, so a recalled knob reaches the firmware position `128 knob / 127`. Tests: `cbin/synth_preset.rs` (decode, round trip, table position), `synth/tests_resonance.rs` (finite at 1.0). Spec s4.6 and the audit (section 10) updated. Hardware confirmation of the audible Q stays open (recording at knob 100 and 127). Related: `docs/research/synth-resonance-law.md`, `ns4-rs14`.

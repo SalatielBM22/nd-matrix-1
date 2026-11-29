@@ -140,7 +140,7 @@ fn filter_facts(l: &SynthLayerDecoded, out: &mut Vec<Fact>) {
     push(
         out,
         "filter.resonance",
-        bucket(l.filter_resonance / 0.95, &[0.05, 0.25, 0.5, 0.75]),
+        bucket(l.filter_resonance, &[0.05, 0.25, 0.5, 0.75]),
     );
     push(
         out,
@@ -317,6 +317,20 @@ mod tests {
         };
         let f = layer_facts(&hard_left, &FxDecoded::default());
         assert_eq!(value(&f, "layer.pan"), Some("<0.01"));
+    }
+
+    #[test]
+    fn resonance_buckets_use_the_unscaled_knob() {
+        // G06: the decode no longer carries the 0.95 cap, so the bucket reads the field as is
+        // (0.74 used to be divided by 0.95 and land in the top bucket).
+        let layer = |r: f32| SynthLayerDecoded {
+            filter_resonance: r,
+            ..SynthLayerDecoded::default()
+        };
+        let f = layer_facts(&layer(0.74), &FxDecoded::default());
+        assert_eq!(value(&f, "filter.resonance"), Some("0.5..0.75"));
+        let f = layer_facts(&layer(1.0), &FxDecoded::default());
+        assert_eq!(value(&f, "filter.resonance"), Some(">=0.75"));
     }
 
     #[test]
