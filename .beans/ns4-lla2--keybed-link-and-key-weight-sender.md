@@ -1,7 +1,7 @@
 ---
 # ns4-lla2
 title: 'Keybed link and key/weight sender'
-status: todo
+status: in-progress
 type: task
 priority: high
 created_at: 2026-11-28T19:41:19Z
@@ -18,14 +18,21 @@ The engine renders silence: after a NoteOn on UART2 PNO core 1 gets 42 housekeep
 No `ASSUMED` tag is left on a constant the LLE output depends on where firmware, a public datasheet, a local recording or a hardware measurement can settle it, so the LLE output matches the real keyboard (epic `ns4-lle1`, audit [`docs/research/lle-assumptions-audit.md`](../docs/research/lle-assumptions-audit.md)).
 
 ## Acceptance Criteria
-- [ ] The keybed consumer (ring consumer `0xC01CE7D8`, UART2 ISR `0x80000434` in OS v1.66), its packet format and the sender of the key flag and weight words are identified; addresses and formats (no firmware bytes) are written to `docs/research/`
+- [ ] (premise corrected, see Summary) The keybed consumer (ring consumer `0xC01CE7D8`, UART2 ISR `0x80000434` in OS v1.66), its packet format and the sender of the key flag and weight words are identified; addresses and formats (no firmware bytes) are written to `docs/research/`
 - [ ] `Arm0` accepts key events through that path; a NoteOn gives the same DSP word set as the 126 and 907 message captures for 1 and 8 keys (unit tests on synthetic fixtures plus a documented command on the real image)
 - [ ] The Vox weight map, weight and level words of `pno_full_pass.py` are replaced by what the ARM sends, or kept with the measured difference
-- [ ] `uart.rs`, `panel.rs`, `arm_keys.py` status and polarity tags are changed with the TI UART table and the ISR's own reads as the check
-- [ ] `lle_engine_run` with a NoteOn shows non-zero PNO core 1 output, or the next blocker is named in `lle-engine-run.md`
-- [ ] Optional: logic analyzer capture of the keybed UART for packet timing and velocity encoding, or listed open
-- [ ] Every tag touched is changed in the doc comment next to the item and mirrored in its spec in the same PR (`.agents/rules/provenance-in-code.md`); what stays unresolved moves to `docs/OPEN-QUESTIONS.md`
+- [x] `uart.rs`, `panel.rs`, `arm_keys.py` status and polarity tags are changed with the TI UART table and the ISR's own reads as the check
+- [x] `lle_engine_run` with a NoteOn shows non-zero PNO core 1 output, or the next blocker is named in `lle-engine-run.md` (blocker named: unbound piano sound `[core+4]==0`, inherited from `keydown-paths.md` s4 and ASSUMED, not re-verified here)
+- [x] Optional: logic analyzer capture of the keybed UART for packet timing and velocity encoding, or listed open
+- [x] Every tag touched is changed in the doc comment next to the item and mirrored in its spec in the same PR (`.agents/rules/provenance-in-code.md`); what stays unresolved moves to `docs/OPEN-QUESTIONS.md`
 - [ ] The row is removed from the audit note, or its target tag is recorded there
+
+## Summary of Changes (2026-11-28, PR for D271)
+
+- Premise corrected: UART2 is the 31250 baud MIDI input with a full MIDI parser (`0xC008D448`), not the keybed link; one UART is set up on the board; the panel scan and the strap ISR are not the keybed ([keybed-link](../docs/research/keybed-link.md) F1 to F9). The keybed peripheral and the velocity source are not found, so the first, second and third criteria are not met; the 126 / 907 against 42 message gap is not a link effect (note-on adds no message in either input timing; the piano sound is unbound).
+- `tools/arm_keybed_link.py` (+ tests) reproduces the UART2 set-up, the note-on-zero release velocity `0x40` and the keyboard strings. `nord_lle::keybed` (`InputMode::{Instant, Paced}`, `PacedHost`, `UartPacer`), `lle_engine_run --input-mode`, `arm-keybed-link` compare the two timings by counters: same 15,323 messages, words and order.
+- D271 (proposed), OQ52 (hardware capture list), audit row A02, `lle-io.md`, `lle-engine-run.md` updated.
+- Next: bind a piano sound or enable the zones and re-run `arm-keybed-link` for the velocity and pedal words; decode the reader of the keybed calibration storage.
 
 ## Out of Scope
 Audio equality with a hardware clip. Velocity curves. OLED and LED telemetry. Panel key map (`ns4-lle6`).

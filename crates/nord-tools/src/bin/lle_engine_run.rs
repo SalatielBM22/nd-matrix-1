@@ -8,7 +8,7 @@
 //!                [--npno FILE] [--no-arm] [--wav OUT] [--dump-msgs DIR]
 //!                [--arm-tier baseline|sb|sb-native] [--sharc-tier interp|uop|uop-native]
 //!                [--warmup N] [--telemetry FILE] [--check-baseline]
-//!                [--tick-budget legacy|hardware|N] [--delivery]
+//!                [--tick-budget legacy|hardware|N] [--delivery] [--input-mode instant|paced]
 //!                [--cc TICK:CONTROLLER:VALUE]... [--boot-log FILE] [--volume 0..127]
 //!   DIR      image directory, layout in `nord_lle::load` (arm/, PNO/, ORG/, SY/, SMP/, FX/)
 //!   --ticks  ARM timer ticks to run after the boot (24,000 = 1 s of virtual time), default 2400
@@ -19,6 +19,8 @@
 //!            `--features nord-lle/sb-native` / `nord-lle/uop-native`, else the run is refused)
 //!   --warmup  ticks excluded from the timing percentiles (counters and state are not reset)
 //!   --telemetry  writes the tier report (ARM tick and SHARC pass p50/p99/max, uop step split) as JSON
+//!   --input-mode  `instant` (default, today's behaviour) queues each MIDI message at once; `paced`
+//!            delivers one byte per 7.68 ticks (`docs/research/keybed-link.md`)
 //!   --check-baseline  one more run on the baseline tiers; digest and host buffer must be identical
 //!   --tick-budget  ARM instructions per 24 kHz tick: legacy (200,000, default), hardware (19,000,
 //!            456 MHz / 24 kHz at CPI 1) or a count (`nord_lle::tick_budget`, D268)
@@ -32,6 +34,7 @@ use args::{parse, Args};
 use nord_core::lle_io::{link, LleInput};
 use nord_lle::arm::{Arm0, ArmHost, FakeArm};
 use nord_lle::engine::{LleEngine, Precision};
+use nord_lle::keybed::{InputMode, PacedHost};
 use nord_lle::load::{build_chips, default_routes, read_dir};
 use nord_lle::telemetry::LleTierTelemetry;
 use nord_lle::tier_chips::build_tiered_chips;
@@ -107,7 +110,11 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
                 arm.boot_insns,
                 arm.tick_insns
             );
-            a.boot.wrap(arm)?
+            let host: Box<dyn ArmHost> = match a.input {
+                InputMode::Instant => Box::new(arm),
+                mode => Box::new(PacedHost::new(arm, mode)),
+            };
+            a.boot.wrap(host)?
         }
         (None, false) => return Err(
             "ARM images missing (arm/bank0_CODE.bin, bank0_SRAM.bin); use --no-arm for DSP only"

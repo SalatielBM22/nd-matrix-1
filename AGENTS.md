@@ -95,6 +95,8 @@ python tools/check_tests.py
 python tools/check_fw_derived.py
 ```
 
+CI (`.github/workflows/ci.yml`) runs the same checks. A pull request that changes only Markdown under `docs/` (except the two files Rust tests read) or at the root skips the Rust jobs (`tools/ci_changes.py`, D272); `main` and tags always run everything. If branch protection is enabled, require only the `CI result` check. Measurements: [docs/research/ci-speed.md](docs/research/ci-speed.md).
+
 ## Landing the Plane (Session Completion)
 
 **When ending a work session**, you MUST complete ALL steps below. Work is NOT complete until `git push` succeeds:
