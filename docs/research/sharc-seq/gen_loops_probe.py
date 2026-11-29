@@ -1,6 +1,6 @@
 """Arithmetic-loop probe (DO ... UNTIL cond and counter loops) for the ADSP-21489 simulator.
 
-usage: python gen_loops_probe.py <outdir> [loops|entry|branch|simd]  -> <outdir>/loops.asm, loops.c, loops.json
+usage: python gen_loops_probe.py <outdir> [loops|entry|branch|simd|trace]  -> <outdir>/loops.asm, loops.c, loops.json
 Every case runs one loop whose body decrements R0 once per pass (at body index p, the other body
 instructions are NOPs); the final R0 gives the number of passes the loop executed. One word of
 output per case (the final R0), then the done flag 0xD0E5.
@@ -74,11 +74,22 @@ def cases_simd():
     return out
 
 
+def cases_trace():
+    """Which body instructions execute: every instruction other than the counter (last index) and
+    the jump is `modify(i<j>, m5)`, which sets no flags, and I0..I5 are stored after the loop."""
+    out = []
+    for cond in ('ne', 'lt', 'eq'):
+        for n in range(2, 7):
+            for q in [-1] + list(range(n - 1)):
+                out.append(dict(kind='until', cond=cond, n=n, p=n - 1, k=4, q=q, trace=True))
+    return out
+
+
 def body(c, i):
     lab = 'lp_%d' % i
     lines = []
     for j in range(c['n']):
-        ins = 'r0 = r0 - 1;' if j == c['p'] else 'nop;'
+        ins = 'r0 = r0 - 1;' if j == c['p'] else ('modify(i%d, m5);' % j if c.get('trace') else 'nop;')
         if j == c.get('q', -1):
             ins = 'jump %s_t;' % lab
         if j == c.get('q', -2) + 1:
@@ -88,14 +99,16 @@ def body(c, i):
 
 
 def main(outdir, variant='loops'):
-    cs = dict(loops=cases, entry=cases_entry, branch=cases_branch, simd=cases_simd)[variant]()
-    stores = dict(loops=2, entry=6, branch=2, simd=4)[variant]
+    cs = dict(loops=cases, entry=cases_entry, branch=cases_branch, simd=cases_simd, trace=cases_trace)[variant]()
+    stores = dict(loops=2, entry=6, branch=2, simd=4, trace=8)[variant]
     asm = ['/* arithmetic-loop probe for ADSP-21489 (see ../sharc-sequencer.md) */', '#include <asm_sprt.h>',
            '.extern _out;', '.section/pm seg_pmco;', '.global _probe;', '.global _probe_exit;', '_probe:',
            '    leaf_entry;', '    i2 = r4;', '    m5 = 1;']
     for i, c in enumerate(cs):
         lab, lines = body(c, i)
         asm.append('    r0 = %d;' % c['k'])
+        if variant == 'trace':
+            asm += ['    i%d = 0;' % j for j in range(6)]
         if variant == 'simd':
             asm += ['    s0 = %d;' % (c['k'] + c['d']), '    bit set mode1 0x200000;', '    nop;', '    nop;']
         if c['kind'] == 'until':
@@ -103,6 +116,10 @@ def main(outdir, variant='loops'):
         else:
             asm.append('    lcntr = %d, do %s until lce;' % (c['k'], lab))
         asm += ['    ' + l for l in lines]
+        if variant == 'trace':
+            asm += ['    dm(_out + %d) = r0;' % (stores * i), '    dm(_out + %d) = r0;' % (stores * i + 1)]
+            asm += ['    dm(_out + %d) = i%d;' % (stores * i + 2 + j, j) for j in range(6)]
+            continue
         if variant == 'simd':
             asm += ['    bit clr mode1 0x200000;', '    nop;', '    nop;', '    nop;']
             asm += ['    dm(_out + %d) = r0;' % (stores * i), '    dm(_out + %d) = s0;' % (stores * i + 1)]
