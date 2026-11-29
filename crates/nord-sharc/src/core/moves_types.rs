@@ -141,7 +141,7 @@ impl Core {
                 let mi = bits(w, 29, 27) as usize + bank;
                 let dst = src ^ bits(w, 26, 24) as usize;
                 self.run_move_compute(d, with_compute)?;
-                self.i[dst] = self.modified_always(src, self.m[mi]);
+                self.i[dst] = self.modify_to(src, dst, self.m[mi]);
             }
             Kind::T4a | Kind::T4b if d.cond_ok || self.simd() && d.cond_y => {
                 let ii = bits(w, 43, 41) as usize + Self::dag_bank(bits(w, 40, 40));

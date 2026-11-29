@@ -30,10 +30,12 @@ impl Core {
             // no condition field in this type: bits 37..33 are data, so run on both elements
             // VERIFIED (census diff, 340 cases): a multiplier-plus-ALU compute in this form leaves
             // MN, MV, MU, MI (ASTAT bits 6..9) and the sticky bits MOS..MIS (STKY 6..9) as they
-            // were; a multiplier-only compute updates them as usual
+            // were; a multiplier-only compute updates them as usual. VERIFIED on the ADSP-21571
+            // simulator (`plus_census_cases.txt`, about 218 cases of 38 shapes): SHARC+ updates
+            // them like the multiplier-only form, so nothing is restored there
             let keep = (self.sys.astat_extra, self.sys.stky);
             self.on_each_pe(d, true, true, |core| core.exec_compute_op(cop))?;
-            if bits(op.compute_raw, 22, 22) == 1 {
+            if bits(op.compute_raw, 22, 22) == 1 && !self.sharc_plus {
                 const MULT: u32 = 0xF << 6;
                 for y in 0..2 {
                     let e = &mut self.sys.astat_extra[y];
@@ -71,6 +73,23 @@ mod tests {
         assert_eq!(c.mr[0] >> 32, 0x2000_0000, "MRF += 0.5 * 0.5");
         assert_eq!((c.r[0], c.r[4]), (7, 9));
         assert_eq!((c.i[6], c.i[10], c.pc), (0x9_0101, 0x9_0302, 3));
+    }
+
+    /// SHARC+ keeps the multiplier flags of a multiplier+ALU compute in the dual-memory form
+    /// (21489 restores them): `2cc0 921b c004` carries the fixed multiplier-only form, here the
+    /// multiplier-and-ALU word is built by setting compute bit 22.
+    #[test]
+    fn sharc_plus_does_not_restore_the_multiplier_flags() {
+        // `f12=f2*f4, f8=f8+f12, r1=dm(i4,m2), r5=pm(i10,m10)`, ADI `2882 92d8 c880`
+        for (plus, mn) in [(false, 0u32), (true, 1)] {
+            let mut c = core_at_zero(&[0x2882, 0x92d8, 0xc880]);
+            c.sharc_plus = plus;
+            c.mode1 = 0x1_0000;
+            (c.i[4], c.m[2], c.i[10], c.m[10]) = (0x9_0100, 1, 0x9_0300, 1);
+            (c.r[2], c.r[4]) = (0x8000_0000 | 0x3F80_0000, 0x3F80_0000); // -1.0 * 1.0
+            assert!(c.step().is_ok());
+            assert_eq!(c.sys.astat_extra[0] >> 6 & 1, mn, "MN, plus = {plus}");
+        }
     }
 
     /// ADI: `2c40 9211 4000` is `MRF=0, r0=dm(i6,m1), r4=pm(i10,m10)`.

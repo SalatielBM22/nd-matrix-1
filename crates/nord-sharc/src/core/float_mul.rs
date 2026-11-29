@@ -61,6 +61,21 @@ pub fn mul(a: u64, b: u64, mode: Mode) -> Out {
     }
 }
 
+/// `Fx * Fy` on the ADSP-2157x (SHARC+).
+///
+/// VERIFIED (ADSP-21571 simulator, `plus_nan_cases.txt`: 13 x 13 special-value pairs, scalar and
+/// SIMD, 344 cases): when both operands are NaN the result is the all-ones NaN, negative when
+/// either operand is negative (x positive, y negative gives `FFFFFFFF`; the 21489 rule of [`mul`]
+/// takes the sign of x). One NaN operand and every other case equal [`mul`].
+pub fn mul_plus(a: u64, b: u64, mode: Mode) -> Out {
+    let o = mul(a, b, mode);
+    let (x, y) = (unpack(a, mode.r32), unpack(b, mode.r32));
+    if x.class == Class::Nan && y.class == Class::Nan && (x.neg || y.neg) {
+        return invalid(true);
+    }
+    o
+}
+
 fn x_inf() -> Un {
     Un {
         neg: false,
@@ -98,6 +113,17 @@ mod tests {
             !o.az && !o.an && !o.ai,
             "the ALU flags are not the multiplier's"
         );
+    }
+
+    #[test]
+    fn plus_both_nan_takes_a_negative_sign_from_either() {
+        let neg_nan = u64::from(0xFFFF_FFFFu32) << 8;
+        let pos_nan = u64::from(0x7FFF_FFFFu32) << 8;
+        assert_eq!(mul_plus(pos_nan, neg_nan, M).v >> 8, 0xFFFF_FFFF);
+        assert_eq!(mul_plus(neg_nan, pos_nan, M).v >> 8, 0xFFFF_FFFF);
+        assert_eq!(mul_plus(pos_nan, pos_nan, M).v >> 8, 0x7FFF_FFFF);
+        assert_eq!(mul_plus(f(2.0), pos_nan, M).v >> 8, 0x7FFF_FFFF);
+        assert_eq!(mul_plus(f(2.0), f(3.0), M).v, mul(f(2.0), f(3.0), M).v);
     }
 
     #[test]

@@ -100,8 +100,36 @@ def usable(item):
     m = BIG_OFFSET.search(text)
     if m and 0x8000 < int(m.group(1), 16) < 0xFFFF8000:
         return False
+    if out_of_table(text):
+        return False
     b = re.match(r'bit(set|clr|tgl|xor|tst)mode1(0x[0-9a-f]+)', t)
     return not (b and int(b.group(2), 16) & BANK_BITS)
+
+
+IDX_OFFSET = re.compile(r'(?:dm|pm)\((0x[0-9a-f]+),\s*i\d+\)', re.I)
+TABLE_REACH = (-0x100, 0xBF)   # index registers start at scr + 0x100 .. + 0x13F in a 0x200-word table
+
+
+def out_of_table(text):
+    """`DM(imm, Ii)` whose address would leave the 512-word scratch table: the simulator returns the
+    C runtime's `EEEEEEEE` fill there and the model 0, a probe artefact (ADSP-21571 census, 12 cases of
+    `r6 = dm(0x183, i7)` and `dm(0x204, i7)`, confirmed with the index moved into the table)."""
+    m = IDX_OFFSET.search(text)
+    if not m:
+        return False
+    v = int(m.group(1), 16)
+    v = v - (1 << 32) if v >= 1 << 31 else v
+    return not TABLE_REACH[0] <= v <= TABLE_REACH[1]
+
+
+MR_TEXT = re.compile(r'\bmr[012]?[fb]?\b', re.I)
+
+
+def mr_twin_artefact(text, k):
+    """A SIMD case that reads or accumulates MR: the loader writes only PEx's MR registers, so PEy's MR
+    holds what the previous case left (13 cases of the ADSP-21571 census, `FFFFFFFE` in S0 for
+    `r0 = mr0f`; with `MRF = 0` run in SIMD first, 12 of 12 cases equal the model)."""
+    return bool(MR_TEXT.search(text)) and MODES[k % len(MODES)] & 0x200000 != 0
 
 
 def redirect_abs(parcels, name, scr_addr, rnd):
@@ -209,10 +237,13 @@ def report(meta, sim_path, model_path, n_state, path):
     sim = open(sim_path).read().split('\n')
     mod = open(model_path).read().split('\n')
     groups = collections.defaultdict(list)
-    bad = 0
+    bad = artefacts = 0
     for i, (text, name, k) in enumerate(meta):
         a, b = sim[i], mod[i]
         if a == b or (a.startswith('HALT') and b.startswith('FAULT')):   # both refuse the instruction
+            continue
+        if mr_twin_artefact(text, k):
+            artefacts += 1
             continue
         bad += 1
         x, y = a.split(), b.split()

@@ -57,12 +57,58 @@ impl Core {
         }
     }
 
+    /// SHARC+ with `L = 0` on `I7`/`I15`: records the sticky overflow of a circular-buffer step.
+    ///
+    /// VERIFIED (ADSP-21571 simulator, `plus_cb_cases.txt`: 298 `MODIFY` cases over I3, I6, I7, I11,
+    /// I15 with `L` 0 and 16, steps -32 .. 32, plus `dm(Ii, M1)` with CBUFEN): the buffer
+    /// `[B, B + L)` is empty, and a step of zero or more that ends at or above `B + L`, or a negative
+    /// step that ends below `B`, sets CB7S / CB15S. The ADSP-21489 simulator sets nothing here (its
+    /// census agreed with the model, `L = 0` there is a plain linear index).
+    /// ASSUMED: the interrupt `CB7I` / `CB15I` is not latched for this case (not probed).
+    #[inline]
+    pub(super) fn note_cb_length_zero(&self, ii: usize, old: u32, delta: u32, base: u32) {
+        let new = i64::from(old.wrapping_add(delta));
+        let over = if (delta as i32) >= 0 {
+            new >= i64::from(base)
+        } else {
+            new < i64::from(base)
+        };
+        if over && (ii == 7 || ii == 15) {
+            self.cb_wrap
+                .set(self.cb_wrap.get() | if ii == 7 { 4 } else { 8 });
+        }
+    }
+
+    /// `Id = MODIFY(Is, delta)` on SHARC+: the overflow flag belongs to the destination `Id`, not
+    /// to `Is` (VERIFIED, ADSP-21571 simulator, `plus_cb_cases.txt`: `i7 = modify(i6, m4)` sets CB7S,
+    /// the firmware forms `i4 = modify(i7, m4)` and `i5 = modify(i7, m5)` do not), while the test
+    /// uses the buffer registers of `Is`. Returns the new index.
+    pub(super) fn modify_to(&mut self, src: usize, dst: usize, delta: u32) -> u32 {
+        let saved = self.cb_wrap.get();
+        let next = self.modified_always(src, delta);
+        if self.sharc_plus && src != dst {
+            self.cb_wrap.set(saved);
+            if self.l[src] == 0 {
+                self.note_cb_length_zero(dst, self.i[src], delta, self.b[src]);
+            } else {
+                self.note_cb_wrap(dst, self.i[src].wrapping_add(delta), next);
+            }
+        }
+        next
+    }
+
     /// Latches the overflow interrupts and sticky bits of the wraps seen by the last instruction.
+    /// On SHARC+ the sticky bit is set in both STKYx and STKYy (VERIFIED, same cases).
     pub(super) fn latch_cb_overflow(&mut self) {
         let wraps = self.cb_wrap.replace(0);
         for (bit, sticky, vector) in [(1, CB7S, CB7I), (2, CB15S, CB15I)] {
-            if wraps & bit != 0 {
+            if wraps & (bit | bit << 2) != 0 {
                 self.sys.stky[0] |= sticky;
+                if self.sharc_plus {
+                    self.sys.stky[1] |= sticky;
+                }
+            }
+            if wraps & bit != 0 {
                 self.raise_interrupt(vector);
             }
         }
@@ -73,6 +119,24 @@ impl Core {
 mod tests {
     use super::super::support::core_at_zero;
     use super::*;
+
+    /// SHARC+ (ADSP-21571 simulator): `i7 = modify(i7, 4)` with `L7 = 0` sets CB7S in STKYx and
+    /// STKYy; a negative step above `B7` and the 21489 model set nothing.
+    #[test]
+    fn sharc_plus_modify_with_empty_buffer_sets_cb7s_in_both_stky() {
+        for (plus, hi, imm, want) in [
+            (false, 0u16, 4u16, 0),
+            (true, 0, 4, CB7S),
+            (true, 0xFFFF, 0xFFFC, 0),
+        ] {
+            let mut c = core_at_zero(&[0x1607, hi, imm]);
+            c.sharc_plus = plus;
+            c.i[7] = 0x9_0100;
+            assert_eq!(c.step(), Ok(()));
+            assert_eq!(c.sys.stky[0] & CB7S, want, "x, plus = {plus} imm {imm:#x}");
+            assert_eq!(c.sys.stky[1] & CB7S, want, "y, plus = {plus} imm {imm:#x}");
+        }
+    }
 
     /// `R0 = DM(Ii, M1)` / `PM(Ii, M9)`, Type 3a (`507e 8000 0000` is `DM(I0, M1) = R0` in the
     /// firmware, ADI): post-modify bit 44, index 43..41, modify 40..38, G bit 32, write bit 31.
