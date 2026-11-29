@@ -14,6 +14,10 @@
 //! of the SY and SMP slots (only the PNO, ORG Core2 names are documented in
 //! `docs/research/org-system-run.md`).
 
+mod boot_log;
+
+pub use boot_log::{master_volume_message, parse_boot_log, BootLogArm};
+
 use crate::engine::ChipNode;
 use nord_sharc::runner::audio_bus::{Dest, Route};
 use nord_sharc::runner::live_presets::{boot_core, preset_named};
@@ -22,12 +26,12 @@ use nord_sharc::runner::pass_sched::Engine;
 use nord_sharc::runner::periph_run::PeriphOpts;
 use std::path::Path;
 
-/// ORG core 1 is NOT a slot: under the `org` preset it does not return to the poll loop (2,000,000
-/// steps at pass 0, run 2026-11-27), its start-up differs and is unknown.
-/// `(comm, core, chip directory, file, preset, node name)` of every DSP slot.
-pub const SLOTS: [(u8, u8, &str, &str, &str, &str); 7] = [
+/// `(comm, core, chip directory, file, preset, node name)` of every DSP slot. ORG core 1 runs under
+/// its own preset `org1` (`live_presets::org1_preset`): under `org` it never returns to a poll loop.
+pub const SLOTS: [(u8, u8, &str, &str, &str, &str); 8] = [
     (1, 1, "PNO", "core1_sram.bin", "pno", "pno1"),
     (1, 2, "PNO", "core2_sram.bin", "org", "pno2"),
+    (2, 1, "ORG", "core1_sram.bin", "org1", "org1"),
     (2, 2, "ORG", "core2_sram.bin", "org", "org2"),
     (3, 0, "SY", "core1_sram.bin", "sy", "sy"),
     (4, 0, "SMP", "core1_sram.bin", "smp", "smp"),
@@ -98,7 +102,7 @@ pub fn read_dir(dir: &Path) -> Result<Images, String> {
 /// none needed (not checked against a live run).
 pub fn periph_for(preset: &str) -> PeriphOpts {
     PeriphOpts {
-        epdma: matches!(preset, "pno" | "org"),
+        epdma: matches!(preset, "pno" | "org" | "org1"),
         epchain: preset == "smp",
         ..PeriphOpts::default()
     }
@@ -124,12 +128,21 @@ pub fn build_chips(images: &Images) -> Result<Vec<ChipNode>, String> {
         .collect()
 }
 
-/// ASSUMED default audio wiring (nothing in the repository fixes it, `lle_system.rs`): every
-/// source chip (`pno1 org2 sy smp`) into `fx1`, `fx1` into `fx2`, `fx2` to the host. Without both
-/// FX cores the sources go straight to the host.
+/// Default audio wiring: every source chip (`pno1 pno2 org1 org2 sy smp`) into `fx1`, `fx1` into
+/// `fx2`, **`fx1` and `fx2` both to the host**. Without both FX cores the sources go straight to
+/// the host.
+///
+/// ASSUMED: which tone chip feeds which FX input and that Core1 feeds Core2 (nothing in the
+/// repository fixes the board topology). EMPIRICAL (`docs/research/lle4-live-audio.md`, run
+/// 2026-11-28): with the ARM boot stream and a volume event, FX Core1 passes the organ signal
+/// (peak 0.1358 in, 0.0206 out, the 0.1866 input-stage gain of `piano-receiver-scale.md` while
+/// the master fade-in is still running) while FX Core2 stays silent (its stage chain is the null
+/// stub and its output pointer is the DMA view `0x0A0B00C8`). With the old wiring (`fx2` only
+/// to the host) the host could therefore never be audible, so `fx1` is tapped too; if FX Core2
+/// later carries signal its output adds on the host, which is ASSUMED to be right.
 pub fn default_routes(chips: &[ChipNode]) -> Vec<Route> {
     let at = |n: &str| chips.iter().position(|c| c.name == n);
-    let sources: Vec<usize> = ["pno1", "pno2", "org2", "sy", "smp"]
+    let sources: Vec<usize> = ["pno1", "pno2", "org1", "org2", "sy", "smp"]
         .iter()
         .filter_map(|n| at(n))
         .collect();
@@ -138,7 +151,11 @@ pub fn default_routes(chips: &[ChipNode]) -> Vec<Route> {
         (Some(f1), Some(f2)) => sources
             .iter()
             .map(|&s| route(s, Dest::Node(f1), 1.0))
-            .chain([route(f1, Dest::Node(f2), 1.0), route(f2, Dest::Host, 1.0)])
+            .chain([
+                route(f1, Dest::Node(f2), 1.0),
+                route(f1, Dest::Host, 1.0),
+                route(f2, Dest::Host, 1.0),
+            ])
             .collect(),
         _ => sources.iter().map(|&s| route(s, Dest::Host, 1.0)).collect(),
     }
@@ -181,15 +198,15 @@ mod tests {
         assert_eq!(SLOTS[im.chips[0].0].5, "pno1");
         assert_eq!(
             im.missing.len(),
-            8,
-            "2 ARM files and 6 other chip files: {:?}",
+            9,
+            "2 ARM files and 7 other chip files: {:?}",
             im.missing
         );
     }
 
     #[test]
     fn tone_chips_get_the_epdma_model_and_smp_the_chain() {
-        assert!(periph_for("org").epdma && periph_for("pno").epdma);
+        assert!(periph_for("org").epdma && periph_for("pno").epdma && periph_for("org1").epdma);
         assert!(periph_for("smp").epchain && !periph_for("smp").epdma);
         assert_eq!(periph_for("fx1"), PeriphOpts::default());
     }
@@ -198,9 +215,14 @@ mod tests {
     fn default_routes_chain_through_both_fx_cores_or_go_to_the_host() {
         let all: Vec<ChipNode> = ["pno1", "org2", "fx1", "fx2"].map(chip).into();
         let r = default_routes(&all);
-        assert_eq!(r.len(), 4);
+        assert_eq!(
+            r.len(),
+            5,
+            "2 sources into fx1, fx1 to fx2, fx1 and fx2 to the host"
+        );
         assert_eq!((r[2].from, r[2].to), (2, Dest::Node(3)));
-        assert_eq!((r[3].from, r[3].to), (3, Dest::Host));
+        assert_eq!((r[3].from, r[3].to), (2, Dest::Host));
+        assert_eq!((r[4].from, r[4].to), (3, Dest::Host));
         let no_fx: Vec<ChipNode> = ["pno1", "sy"].map(chip).into();
         let r = default_routes(&no_fx);
         assert!(r.iter().all(|x| x.to == Dest::Host) && r.len() == 2);
