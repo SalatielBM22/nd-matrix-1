@@ -130,3 +130,15 @@ def test_main_prints_key_value_lines(tmp_path, monkeypatch, capsys):
     lines = capsys.readouterr().out.splitlines()
     assert lines == ["rust=false", 'bundle_os=["ubuntu-24.04"]']
     assert cc.main(["ci_changes.py"]) == 2
+
+
+def test_a_failing_git_diff_raises_so_the_ci_step_fails_closed(monkeypatch):
+    def boom(*args, **kwargs):
+        raise subprocess.CalledProcessError(128, "git")
+
+    monkeypatch.setattr(cc.subprocess, "run", boom)
+    try:
+        cc.main(["ci_changes.py", "no-such-base", "no-such-head"])
+    except subprocess.CalledProcessError:
+        return
+    raise AssertionError("a failed git diff must not look like an empty, docs-only change")
