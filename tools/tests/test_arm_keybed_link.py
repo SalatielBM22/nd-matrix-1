@@ -7,7 +7,6 @@ import struct
 import arm_keybed_link as kl
 import pytest
 
-
 NUL = bytes(1)
 
 
