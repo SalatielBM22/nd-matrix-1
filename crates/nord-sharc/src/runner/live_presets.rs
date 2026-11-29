@@ -27,7 +27,11 @@ pub struct Preset {
 }
 
 /// VERIFIED: the `--pno` preset of `sharc-sys` (`pno-full-pass.md`): entry `0x121007`, poll loop
-/// `0x121091`, mailbox `0xB00E1`, board gates.
+/// `0x121091`, mailbox `0xB00E1`, board gates. Gate words named against CCES 2.12.1
+/// `ADSP_21571.h` in `docs/research/dsp-boot-gate-registers.md`: `0x3108D008` = `CGU0_STAT` 5
+/// (`PLLEN | PLOCK`, the value the firmware compares with), `0x3108C06C` = `RCU0_MSG` `0x400`
+/// (`C2IDLE`), `0x3108C00C` = `RCU0_CRSTAT` 4 (`CR2`); `0x28AC0380` is no register of the
+/// header (ASSUMED, source unknown).
 pub fn pno_preset() -> Preset {
     Preset {
         entry: 0x12_1007,
@@ -79,7 +83,9 @@ pub fn org_preset() -> Preset {
 /// `org1_preset_returns_to_its_poll_loop_on_a_real_image` (20 of 20 passes idle, 4,265 steps,
 /// recorded in `docs/research/lle4-live-audio.md`).
 /// Under [`org_preset`] this core never returns to a poll loop: it spins on the Core1 gate word
-/// `DM(0x3108C06C)` (732,904 reads in 2,000,000 steps) because that gate is missing there.
+/// `DM(0x3108C06C)` (732,904 reads in 2,000,000 steps) because that gate is missing there. VERIFIED
+/// (`docs/research/dsp-boot-gate-registers.md`): that word is `RCU0_MSG` and the tested bit is 10,
+/// `C2IDLE`, which Core 2 raises on the real chip when its start-up is done.
 /// EMPIRICAL: a pass is started through the mailbox like Core2; `--irq 15:1` (the P4I receive
 /// interrupt of Core1) runs 4,276 steps and is also idle, the difference is the interrupt
 /// service, not a different pass.
