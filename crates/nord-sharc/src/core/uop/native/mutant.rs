@@ -20,6 +20,8 @@
 //! | `SimdTwinWindowLoose` | the PEy word at `addr + 1` is not checked against the SRAM window (its pointer is clamped into the image so the mutant itself stays memory safe) |
 //! | `SimdStoreTwinUnchecked` | the PEy store at `addr + 1` skips the watch, code and `RF_SMC` guards |
 //! | `StoreSkipsNwRange` | a store ignores the decode-cache extent `sram_code_nw_lo..=hi` |
+//! | `StoreNwRangeLoOpen` | the decode-cache extent leaves out `sram_code_nw_lo` itself |
+//! | `StoreNwRangeHiOpen` | the decode-cache extent leaves out `sram_code_nw_hi` itself |
 //! | `StoreSkipsPageBit` | a store ignores the marked-code-page bitmap |
 //! | `StoreSkipsSmcFlag` | a store ignores `RF_SMC` already set |
 //! | `LeIgnoresAlusat` | the LE condition ignores `MODE1.ALUSAT` |
@@ -45,6 +47,8 @@ pub enum NMutant {
     SimdTwinWindowLoose,
     SimdStoreTwinUnchecked,
     StoreSkipsNwRange,
+    StoreNwRangeLoOpen,
+    StoreNwRangeHiOpen,
     StoreSkipsPageBit,
     StoreSkipsSmcFlag,
     LeIgnoresAlusat,
@@ -57,7 +61,7 @@ pub enum NMutant {
 
 impl NMutant {
     /// Every class.
-    pub const ALL: [NMutant; 21] = [
+    pub const ALL: [NMutant; 23] = [
         NMutant::AluCarry,
         NMutant::AluKeepsAf,
         NMutant::AluNoFxClear,
@@ -71,6 +75,8 @@ impl NMutant {
         NMutant::SimdTwinWindowLoose,
         NMutant::SimdStoreTwinUnchecked,
         NMutant::StoreSkipsNwRange,
+        NMutant::StoreNwRangeLoOpen,
+        NMutant::StoreNwRangeHiOpen,
         NMutant::StoreSkipsPageBit,
         NMutant::StoreSkipsSmcFlag,
         NMutant::LeIgnoresAlusat,
@@ -125,7 +131,7 @@ mod tests {
     fn the_class_list_has_no_duplicates() {
         let mut v = NMutant::ALL.to_vec();
         v.dedup();
-        assert_eq!(v.len(), 21);
+        assert_eq!(v.len(), 23);
         for (i, a) in NMutant::ALL.iter().enumerate() {
             assert!(NMutant::ALL[i + 1..].iter().all(|b| a != b));
         }

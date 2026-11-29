@@ -181,8 +181,16 @@ pub(super) fn store_plain(env: &mut Env<'_, '_>, addr: Value) -> Value {
         // outside the extent of the decode cache: `addr < nw_lo || addr > nw_hi`
         if !on(NMutant::StoreSkipsNwRange) {
             let (lo, hi) = (env.ld32(core, CORE_NW_LO), env.ld32(core, CORE_NW_HI));
-            let below = env.cmp(IntCC::UnsignedLessThan, addr, lo);
-            let above = env.cmp(IntCC::UnsignedGreaterThan, addr, hi);
+            // both ends are inside the extent (`wr_fast`: `addr >= lo && addr <= hi`)
+            let (lt, le) = (IntCC::UnsignedLessThan, IntCC::UnsignedLessThanOrEqual);
+            let (gt, ge) = (
+                IntCC::UnsignedGreaterThan,
+                IntCC::UnsignedGreaterThanOrEqual,
+            );
+            let below_cc = [lt, le][usize::from(on(NMutant::StoreNwRangeLoOpen))];
+            let above_cc = [gt, ge][usize::from(on(NMutant::StoreNwRangeHiOpen))];
+            let below = env.cmp(below_cc, addr, lo);
+            let above = env.cmp(above_cc, addr, hi);
             let outside = env.fb.ins().bor(below, above);
             ok = env.fb.ins().band(ok, outside);
         }

@@ -4,6 +4,7 @@
 //! states against `exec::mem::wr_plain`; the constants whose originals are private to the handler
 //! or DAG module are compared through their effect.
 use super::inline_move::store_plain;
+use super::mutant::{self, NMutant};
 use super::probe::Probe;
 use crate::core::uop::run::RF_SMC;
 use crate::core::uop::verify::gen::{Rng, CODE_PC};
@@ -58,6 +59,51 @@ fn the_store_guard_equals_the_interpreter_side_check_for_every_code_page() {
         let want =
             wr_plain(&c, addr) && !(addr >= lo && addr <= hi) && c.uop_run.flags & RF_SMC == 0;
         assert_eq!(probe.call(&mut c, addr) != 0, want, "addr {addr:#x}");
+    }
+}
+
+/// The store guard at and around both ends of the decode extent `sram_code_nw_lo..=hi`, with no
+/// page marked, no watch and `RF_SMC` clear: only the extent decides. `Err` names the first
+/// address the guard got wrong. The random check above never lands on an end.
+fn extent_ends(m: Option<NMutant>) -> Result<(), String> {
+    let build = || {
+        Probe::new(|env, addr| {
+            let ok = store_plain(env, addr);
+            env.b2i(ok)
+        })
+    };
+    let probe = match m {
+        Some(m) => mutant::with(m, build),
+        None => build(),
+    };
+    let (lo, hi) = (0x9_3000, 0x9_3010);
+    let mut c = Core::new(&[]);
+    (c.sram_code_nw_lo, c.sram_code_nw_hi) = (lo, hi);
+    for (addr, plain) in [
+        (lo - 1, true),
+        (lo, false),
+        (lo + 1, false),
+        (hi - 1, false),
+        (hi, false),
+        (hi + 1, true),
+    ] {
+        let got = probe.call(&mut c, addr) != 0;
+        if got != plain {
+            return Err(format!("addr {addr:#x} in {lo:#x}..={hi:#x}: plain {got}"));
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn the_decode_extent_holds_both_of_its_ends() {
+    extent_ends(None).unwrap();
+}
+
+#[test]
+fn an_extent_that_leaves_out_either_end_is_caught() {
+    for m in [NMutant::StoreNwRangeLoOpen, NMutant::StoreNwRangeHiOpen] {
+        assert!(extent_ends(Some(m)).is_err(), "{m:?} was not caught");
     }
 }
 
