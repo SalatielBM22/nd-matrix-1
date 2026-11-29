@@ -373,6 +373,7 @@ mod tests {
         let sound = Arc::new(SynthSampleSound::from_nsmp4_bytes(&data).expect("load nsmp4"));
         assert_eq!(sound.name, "CleanRoom Violin");
         assert_eq!(sound.zones.len(), 1);
+        assert_eq!((sound.zones[0].vel_low, sound.zones[0].vel_high), (1, 127));
         assert_eq!(sound.zones[0].loop_start, Some(4));
         assert_eq!(sound.zones[0].loop_end, Some(8));
         assert!(sound.zones[0].pcm_right.is_some());

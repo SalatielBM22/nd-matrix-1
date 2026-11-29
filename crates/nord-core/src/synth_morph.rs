@@ -109,7 +109,7 @@ impl SynthMorphSet {
         // preset decode is not checked against the firmware words of a morphed Osc Ctrl. A wheel
         // run on a program with an Osc Ctrl morph would confirm it.
         s.osc_ctrl.base = (dec.detune / 10.0).clamp(0.0, 1.0);
-        s.resonance.base = (dec.filter_resonance / 0.95).clamp(0.0, 1.0);
+        s.resonance.base = dec.filter_resonance.clamp(0.0, 1.0);
         s.lfo_rate.base = dec.raw.map_or(0.0, |r| f32::from(r.lfo_rate_idx) / 127.0);
         s.lfo_amount.base = dec.lfo_amount.clamp(0.0, 1.0);
         s.env_amount.base = dec.filter_env_amount.clamp(0.0, 1.0);
@@ -217,10 +217,11 @@ fn field(synth: &SynthLayer, k: usize) -> f32 {
 fn write_field(synth: &mut SynthLayer, k: usize, norm: f32, pulse_base: f32) {
     match k {
         0 => crate::synth_params::set_osc_ctrl(synth, norm, pulse_base),
-        // ASSUMED: `0.95` is the decode scale of `filter_resonance` (`cbin/synth_preset.rs`);
-        // the DSP word of a morphed resonance was not captured. A knob sweep of the resonance
-        // id through the SY words would confirm the scale.
-        1 => synth.resonance = norm * 0.95,
+        // VERIFIED: position law `128 knob / 127` (`synth::fw_filter_law`, idle-harness knob).
+        // ASSUMED: the stored 7-bit field equals that knob (the decode of
+        // `cbin/synth_preset.rs`) and a morphed resonance adds in knob units like the base; no
+        // recalled program or morphed DSP word was captured.
+        1 => synth.resonance = norm,
         2 => synth.lfo_rate_hz = lfo_norm_to_hz(norm),
         3 => synth.lfo_amount = norm,
         4 => synth.filter_env_amount = norm,
@@ -234,7 +235,7 @@ fn field_to_norm(k: usize, value: f32) -> f32 {
     match k {
         0 | 3 | 4 => value.clamp(0.0, 1.0),
         5 => ((value.clamp(-1.0, 1.0) + 1.0) * 0.5).clamp(0.0, 1.0),
-        1 => (value / 0.95).clamp(0.0, 1.0),
+        1 => value.clamp(0.0, 1.0),
         _ => {
             // LFO rate: bisection on the monotonic table interpolation.
             let (mut lo, mut hi) = (0.0_f32, 1.0_f32);
@@ -307,13 +308,14 @@ mod tests {
 
     #[test]
     fn resonance_maps_to_the_decoded_scale() {
+        // the decode (`knob / 127`) and the morph write share one scale: full morph = 1.0
         let mut synth = SynthLayer::new(48_000.0);
         let mut s = SynthMorphSet {
             resonance: set(0.0, 1.0),
             ..SynthMorphSet::default()
         };
         s.apply(&wheel_full(), &mut synth);
-        assert!((synth.resonance - 0.95).abs() < 1e-6);
+        assert!((synth.resonance - 1.0).abs() < 1e-6);
     }
 
     #[test]
@@ -345,14 +347,14 @@ mod tests {
         assert!((synth.filter_env_amount - 0.25).abs() < 1e-6);
         // the player turns the knobs
         synth.filter_env_amount = 0.6;
-        synth.resonance = 0.9 * 0.95;
+        synth.resonance = 0.9;
         synth.lfo_rate_hz = lfo_norm_to_hz(0.5);
         s.apply(&MorphControllers::default(), &mut synth);
         assert!(
             (synth.filter_env_amount - 0.6).abs() < 1e-6,
             "stays at the edit"
         );
-        assert!((synth.resonance - 0.9 * 0.95).abs() < 1e-5);
+        assert!((synth.resonance - 0.9).abs() < 1e-5);
         assert!((s.env_amount.base - 0.6).abs() < 1e-6);
         assert!((s.lfo_rate.base - 0.5).abs() < 1e-3);
         // the wheel adds its depth on top of the new base

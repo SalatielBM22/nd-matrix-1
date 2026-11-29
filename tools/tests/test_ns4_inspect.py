@@ -280,3 +280,23 @@ def test_decode_hardware_bitfields_and_fx():
     assert prog_dec["piano_bytes"] == 147
     assert prog_dec["synth_bytes"] == 493
     assert decode_cbin_payload("ns4t", bytes(fx_buf))["fx"]["reverb"]["type"] == "Hall"
+
+
+def _set_bits(buf: bytearray, bit_pos: int, width: int, value: int) -> None:
+    for i in range(width):
+        bit = (value >> (width - 1 - i)) & 1
+        idx = bit_pos + i
+        if bit:
+            buf[idx // 8] |= 1 << (7 - idx % 8)
+
+
+@pytest.mark.parametrize("knob", [0, 64, 127])
+def test_synth_resonance_decodes_as_the_knob_over_127(knob):
+    # Mirrors the Rust decode (cbin/synth_preset.rs, audit G06): knob / 127, no 0.95 cap.
+    layer_base, sound_base = 248, 1472
+    buf = bytearray(493)
+    _set_bits(buf, sound_base + 252, 7, knob)
+    layer = ns4_inspect._decode_synth_layer(
+        ns4_inspect.BitReader(bytes(buf)), layer_base, sound_base, True, 1.0, 0.0
+    )
+    assert layer["filter_resonance"] == round(knob / 127.0, 3)
