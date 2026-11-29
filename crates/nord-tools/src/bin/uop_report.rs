@@ -26,6 +26,11 @@
 //! `warmup + passes` interpreter passes on a second boot of the same core: no data page, so G2
 //! `smc` can be 0; code the probe never ran stays in the interpreter).
 //!
+//! `--profile` (rows per table: `--profile-rows N`, default 24) wraps the handler table for the
+//! measured passes and prints, on stderr, the dispatches by handler, the exits per handler, the
+//! instructions the `INTERP` uops ran, the most frequent handler pairs and the block-run lengths
+//! (`core::uop::exec::profile`). Counts only; the JSON is the same as without it.
+//!
 //! `--engine uop-checked` replays every pass on the interpreter and fails (exit 2) on a difference.
 //! A core with peripheral models cannot be replayed; such passes are not compared and are counted
 //! apart (`"replay"` in the JSON), because a run that compared nothing has shown nothing.
@@ -60,9 +65,11 @@ fn render(outcome: Result<Run, String>) -> Output {
             measured,
             note,
             histogram,
+            profile,
         }) => {
             let mut stderr = vec![note];
             stderr.extend(histogram);
+            stderr.extend(profile);
             if let Some(e) = &measured.msg_error {
                 stderr.push(format!("message not delivered: {e}"));
             }
@@ -120,6 +127,32 @@ mod tests {
             "the histogram is on stderr: {:?}",
             o.stderr
         );
+    }
+
+    #[test]
+    fn profile_prints_the_dispatch_tables_on_stderr_and_leaves_the_report_alone() {
+        let plain = render(outcome(&["--passes", "3"]));
+        let o = render(outcome(&[
+            "--passes",
+            "3",
+            "--profile",
+            "--profile-rows",
+            "2",
+        ]));
+        assert_eq!(
+            (o.code, &o.stdout),
+            (0, &plain.stdout),
+            "the JSON is the same"
+        );
+        let text = o.stderr.join("\n");
+        for want in [
+            "profile: ",
+            "dispatches by handler",
+            "adjacent handler pairs",
+        ] {
+            assert!(text.contains(want), "{want}: {text}");
+        }
+        assert!(!plain.stderr.join("\n").contains("profile: "));
     }
 
     #[test]

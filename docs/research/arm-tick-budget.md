@@ -38,7 +38,7 @@ Tags follow `.agents/rules/provenance-in-code.md`. Every count below is a counte
 
 Static check (`arm-tick-census scan`, [clock scan](data/arm-tick-clock-scan-v168.txt)): the PLL0 base literal occurs twice in bank 0 and once in bank 1; all three users were read: the `RSTYPE` read and two software-reset routines (reset-reason words into `0x8001FFF4`, the key `0x5A69` into `RSCTRL`, then `SWRST` cleared and a spin). Bank 1 is a second image with the same board support code and the same two clock integers.
 
-**What this settles and what it does not.** The tick is 24 kHz by firmware (VERIFIED). The firmware states 456 MHz and 228 MHz, never 300 or 375, which is the best evidence the update holds; the repository's earlier "300 MHz" and "375 / 456 MHz" came from notes, not from the image. The boot loader (outside the update) decides the real PLL0. The AM1705 data sheet grade, the SPI1 clock on a scope or the loader's PLL0 writes would settle it (OQ46).
+**What this settles and what it does not.** The tick is 24 kHz by firmware (VERIFIED). The firmware states 456 MHz and 228 MHz, never 300 or 375, which is the best evidence the update holds; the repository's earlier "300 MHz" and "375 / 456 MHz" came from notes, not from the image. The boot loader (outside the update) decides the real PLL0. The AM1705 data sheet grade, the SPI1 clock on a scope or the loader's PLL0 writes would settle it (OQ47).
 
 **CPI.** ARM926EJ-S is a single-issue in-order five-stage core (ARM TRM, recalled, ASSUMED), so one instruction per cycle is the ceiling. Where it really sits depends on the caches (the harness stubs the MMU enable, so the firmware's cache set-up is not exercised) and on device access times; the repository's "IPC 0.5 to 0.8" ([arm0-rust-runtime](arm0-rust-runtime.md)) is itself ASSUMED. A cycle model of the busy stretches was **not built**: its inputs (cache size and state, wait states of the external memory and of the peripheral bus) are all unknown, so it would give a number with the same ASSUMED label as the ceiling. The ladder below is the sensitivity instead.
 
@@ -72,7 +72,7 @@ Budget 200,000 (the engine today) and 19,000 (ceiling), instructions per tick; m
 
 - **Idle and keys fit.** 4.7 k per tick against a 19 k ceiling; even at 8,333 the median tick is 56 % of the budget, and only 3 to 5 of 600 key ticks and 5 of 900 idle ticks are bound (the periodic list entries). Key events produce **no DSP message** here beyond the periodic ones (6 to 12 per phase in every phase, key or not): the keybed and key word path is A02, not this row.
 - **The load stretch is the only place the budget decides timing.** It is non-idle work cut into ticks: 33 ticks (1.4 ms of engine time) at 200,000, 384 (16 ms) at the ceiling, 886 (37 ms of ticks) at 8,333.
-- **The timer handler is small (about 340 instructions) but not always.** In the load phase single ticks have handlers of 97 k to 98 k instructions (the context 3 ring drain), 5 ticks of the ceiling. On hardware a handler of that length would swallow timer interrupts; the engine counts exactly one tick per handler call. Open (OQ47).
+- **The timer handler is small (about 340 instructions) but not always.** In the load phase single ticks have handlers of 97 k to 98 k instructions (the context 3 ring drain), 5 ticks of the ceiling. On hardware a handler of that length would swallow timer interrupts; the engine counts exactly one tick per handler call. Open (OQ48).
 - **The budget is not an exact twin of the hardware's.** The engine runs the handler after the budget, so a tick costs `budget + handler`; the hardware's tick includes it. At the ceiling that is 333 of 19,000 (1.8 %).
 
 ## 4. What the budget changes in the engine
@@ -122,12 +122,12 @@ D268 (proposed) adds `TickBudget` (`legacy` 200,000, `hardware` 19,000, any coun
 - The audit's headline A01 is half right: 200,000 per 41.67 us is 10.5 x the ceiling, but only the program load notices; idle and key handling need 4.7 k.
 - Any claim about ARM to DSP message timing in the load burst is a function of the budget (2.4 x to 4.5 x for the last decile); until the CPI is known, quote it as a range, not a number.
 - The ARM fits the real-time budget with room at the ceiling in idle and on keys; the 6.5 M stretch needs 384 ticks (16 ms) at the ceiling, about 33 ms at CPI 2.3 (6.5 M x 2.3 / 456 MHz), the 8,333 run spans 37 ms of ticks.
-- The engine's tick model has a second term the hardware lacks: a handler of up to 98 k instructions in one tick (OQ47).
+- The engine's tick model has a second term the hardware lacks: a handler of up to 98 k instructions in one tick (OQ48).
 
 ## Follow-ups
 
-1. OQ46: the board's PLL0 (boot loader dump, SPI1 clock on a scope, or the AM1705 grade) and the CPI of the load stretch.
-2. OQ47: what the 98 k instruction handlers are and what the hardware does with the timer interrupts that fall inside them.
+1. OQ47: the board's PLL0 (boot loader dump, SPI1 clock on a scope, or the AM1705 grade) and the CPI of the load stretch.
+2. OQ48: what the 98 k instruction handlers are and what the hardware does with the timer interrupts that fall inside them.
 3. A stored program in the EEPROM (the load stretch of a real program, not the start-up one) once the Store can be driven on v1.68.
 4. Accept D268 and flip `DEFAULT_TICK_BUDGET`, rebaseline `lle-engine-run.md`, the gate baselines and `lle-gates`.
 5. The consumer of the `456,000,000` word (`0xC027AA30`) was not traced.

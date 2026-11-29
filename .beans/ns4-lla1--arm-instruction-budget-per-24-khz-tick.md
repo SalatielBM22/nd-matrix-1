@@ -22,10 +22,10 @@ No `ASSUMED` tag is left on a constant the LLE output depends on where firmware,
 - [x] `docs/specs/arm0-runtime.md` (per 1 ms) and `docs/specs/lle-engine.md` (per 24 kHz tick) agree on the unit (both name the two framings, D268)
 - [x] Cycle model: skipped, with the reason (cache state and wait states unknown, so it would carry the same ASSUMED label); a CPI ladder replaces it (`docs/research/arm-tick-budget.md` s2)
 - [ ] The default budget is decided and recorded in `docs/DECISIONS.md`: D268 is **proposed** (selectable, default stays legacy); acceptance and the flip of `DEFAULT_TICK_BUDGET` are the owner's
-- [x] A hardware measurement is listed in `docs/OPEN-QUESTIONS.md` with what it needs (OQ46: PLL0 and CPI; OQ47: the long handlers)
+- [x] A hardware measurement is listed in `docs/OPEN-QUESTIONS.md` with what it needs (OQ47: PLL0 and CPI; OQ48: the long handlers)
 - [x] Tags at `arm.rs`, `boot.rs` (`CHUNK`), `arm_steady.py` follow the result
 - [x] Every tag touched is changed in the doc comment next to the item and mirrored in its spec in the same PR (`.agents/rules/provenance-in-code.md`); what stays unresolved moves to `docs/OPEN-QUESTIONS.md`
-- [x] The row is kept in the audit note with its result and the target tag recorded (clock and CPI stay open until OQ46)
+- [x] The row is kept in the audit note with its result and the target tag recorded (clock and CPI stay open until OQ47)
 
 ## Out of Scope
 Changing HLE engines. Queue sizing of the real-time producer (`consumer.rs:90`). Speed work on the ARM tiers.
@@ -37,4 +37,4 @@ Changing HLE engines. Queue sizing of the real-time producer (`consumer.rs:90`).
 - `LleEngine::digest_parts`, `delivery_digest`, `content_digest`, `delivery_passes`: which part of the digest a budget moves.
 - Result: idle and keys need a median 4.7 k per tick; the 6.5 M instruction load stretch is the only place the budget decides timing (last decile of its messages 2.4 x to 4.5 x later); host audio (silent) is unchanged, 5 of 7 core digests change.
 - Required `lle-gates` changes (PR 706, not edited) are listed in the research note s5.
-- Open: D268 acceptance and the default flip, OQ46 (PLL0 and CPI), OQ47 (handlers of up to 98 k instructions).
+- Open: D268 acceptance and the default flip, OQ47 (PLL0 and CPI), OQ48 (handlers of up to 98 k instructions).

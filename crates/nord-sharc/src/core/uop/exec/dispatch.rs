@@ -56,7 +56,15 @@ pub(super) unsafe fn run(
             .get(usize::from(u.h))
             .copied()
             .unwrap_or(bail_handler as Handler);
-        let mut e = Exit::from_u32(handler(ctx, up)).unwrap_or(Exit::Slow);
+        let r = handler(ctx, up);
+        // the common case first, with no `Exit` conversion: the uop ran, nothing is owed after it
+        if r == Exit::Ok as u32 && u.flags & (UF_FIN | UF_CB) == 0 {
+            (*ctx).done += s;
+            checked |= (*ctx).room < need;
+            i += 1;
+            continue;
+        }
+        let mut e = Exit::from_u32(r).unwrap_or(Exit::Slow);
         if matches!(e, Exit::Fault | Exit::Guard | Exit::Slow) {
             return leave(cp, ctx, e, i, u.pc);
         }
