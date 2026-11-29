@@ -252,10 +252,7 @@ mod tests {
         ] {
             let (r, out) = go(args);
             let err = r.unwrap_err();
-            assert!(
-                err.contains("needs --pins FILE other than"),
-                "{err}"
-            );
+            assert!(err.contains("needs --pins FILE other than"), "{err}");
             assert!(out.is_empty(), "nothing ran: {out}");
         }
         assert_eq!(
