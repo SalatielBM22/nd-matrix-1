@@ -9,18 +9,54 @@
 use crate::arm::ArmTierStats;
 use crate::tiers::{EngineTiers, SharcTier};
 use nord_sharc::core::UopStats;
+use std::sync::atomic::{AtomicU64, Ordering};
 
-/// Samples kept per series; beyond it the count, total and max still grow but the percentiles
-/// describe the first `SERIES_CAP` samples (`Summary::truncated`). 4 M samples = 16 MB.
-pub const SERIES_CAP: usize = 1 << 22;
-
-/// Nanosecond samples of one repeated event (an ARM tick, a SHARC pass).
-#[derive(Clone, Debug, Default)]
+/// Nanosecond samples of one repeated event (an ARM tick, a SHARC pass) in a fixed log histogram:
+/// 16 buckets per power of two, so a sample above 15 ns lands in a bucket at most 6.25 % wide and
+/// the reported p50 / p99 are bucket upper bounds, at most 6.25 % above the sample (exact below
+/// 32 ns). `max` and the total are exact. Recording is a few relaxed atomic adds: no lock, no
+/// allocation after `new`, so it is safe on the pass path and shareable between threads.
+#[derive(Debug)]
 pub struct Series {
-    samples: Vec<u32>,
-    count: u64,
-    total: u64,
-    max: u64,
+    buckets: Box<[AtomicU64]>,
+    count: AtomicU64,
+    total: AtomicU64,
+    max: AtomicU64,
+}
+
+/// Buckets of a [`Series`]: 16 exact ones (0..=15) and 16 per octave from 2^4 to 2^63.
+const BUCKETS: usize = 16 + 60 * 16;
+
+/// Bucket of `ns`.
+fn bucket_of(ns: u64) -> usize {
+    if ns < 16 {
+        return ns as usize;
+    }
+    let octave = 63 - ns.leading_zeros() as usize;
+    let shift = octave - 4;
+    16 + shift * 16 + ((ns >> shift) & 15) as usize
+}
+
+/// Largest value that falls in bucket `i`.
+fn bucket_top(i: usize) -> u64 {
+    if i < 16 {
+        return i as u64;
+    }
+    let shift = (i - 16) / 16;
+    let sub = ((i - 16) % 16) as u64;
+    let lo = (16 + sub) << shift;
+    lo + ((1u64 << shift) - 1)
+}
+
+impl Default for Series {
+    fn default() -> Self {
+        Self {
+            buckets: (0..BUCKETS).map(|_| AtomicU64::new(0)).collect(),
+            count: AtomicU64::new(0),
+            total: AtomicU64::new(0),
+            max: AtomicU64::new(0),
+        }
+    }
 }
 
 /// Distribution of a [`Series`], nanoseconds.
@@ -28,41 +64,58 @@ pub struct Series {
 pub struct Summary {
     /// Events seen.
     pub n: u64,
+    /// Bucket upper bounds, at most 6.25 % above the sample (see [`Series`]).
     pub p50: u64,
     pub p99: u64,
+    /// Exact.
     pub max: u64,
-    /// Sum over all events.
+    /// Sum over all events (exact).
     pub total: u64,
-    /// More events than [`SERIES_CAP`]: p50 and p99 cover the first `SERIES_CAP` only.
-    pub truncated: bool,
 }
 
 impl Series {
     /// Records one event of `ns` nanoseconds.
-    pub fn record(&mut self, ns: u64) {
-        self.count += 1;
-        self.total += ns;
-        self.max = self.max.max(ns);
-        if self.samples.len() < SERIES_CAP {
-            self.samples.push(u32::try_from(ns).unwrap_or(u32::MAX));
+    pub fn record(&self, ns: u64) {
+        self.buckets[bucket_of(ns)].fetch_add(1, Ordering::Relaxed);
+        self.count.fetch_add(1, Ordering::Relaxed);
+        self.total.fetch_add(ns, Ordering::Relaxed);
+        self.max.fetch_max(ns, Ordering::Relaxed);
+    }
+
+    /// Forgets every sample.
+    pub fn reset(&self) {
+        for b in self.buckets.iter() {
+            b.store(0, Ordering::Relaxed);
+        }
+        for c in [&self.count, &self.total, &self.max] {
+            c.store(0, Ordering::Relaxed);
         }
     }
 
-    /// p50, p99 and max (nearest rank on the sorted samples, as `pass_sched::summarize`).
+    /// p50, p99 and max (nearest rank over the buckets, as `pass_sched::summarize`).
     pub fn summary(&self) -> Summary {
-        let mut s = self.samples.clone();
-        s.sort_unstable();
+        let n = self.count.load(Ordering::Relaxed);
+        let max = self.max.load(Ordering::Relaxed);
         let at = |q: f64| {
-            s.get(((s.len().max(1) - 1) as f64 * q).round() as usize)
-                .map_or(0, |v| u64::from(*v))
+            if n == 0 {
+                return 0;
+            }
+            let rank = ((n - 1) as f64 * q).round() as u64;
+            let mut seen = 0;
+            for (i, b) in self.buckets.iter().enumerate() {
+                seen += b.load(Ordering::Relaxed);
+                if seen > rank {
+                    return bucket_top(i).min(max);
+                }
+            }
+            max
         };
         Summary {
-            n: self.count,
+            n,
             p50: at(0.5),
             p99: at(0.99),
-            max: self.max,
-            total: self.total,
-            truncated: self.count > self.samples.len() as u64,
+            max,
+            total: self.total.load(Ordering::Relaxed),
         }
     }
 }
@@ -98,6 +151,34 @@ impl StepSplit {
         }
     }
 
+    /// The fields in declaration order, for storage in atomics.
+    pub fn to_array(&self) -> [u64; 8] {
+        [
+            self.passes,
+            self.steps_uop,
+            self.steps_interp_uop,
+            self.steps_core_step,
+            self.steps_native,
+            self.translations,
+            self.smc,
+            self.maintain_calls,
+        ]
+    }
+
+    /// Inverse of [`StepSplit::to_array`].
+    pub fn from_array(a: [u64; 8]) -> Self {
+        Self {
+            passes: a[0],
+            steps_uop: a[1],
+            steps_interp_uop: a[2],
+            steps_core_step: a[3],
+            steps_native: a[4],
+            translations: a[5],
+            smc: a[6],
+            maintain_calls: a[7],
+        }
+    }
+
     /// Field-wise sum.
     pub fn plus(&self, o: &Self) -> Self {
         Self {
@@ -122,6 +203,9 @@ pub struct NodeTierReport {
     /// The tier the node really runs: SY and SMP are `Interp` whatever was asked (their pass is
     /// `SyModel::pass`, which has no uop path).
     pub effective: SharcTier,
+    /// Native blocks really ran (`uop.steps_native > 0`). False on a `Native` node means it ran
+    /// tier 1: the native tier degrades there (stub, or a host that cannot run native code).
+    pub native_active: bool,
     /// Per-pass wall time (message delivery, input write, pass, output read).
     pub pass: Summary,
     /// Uop counters, zero while the node never ran armed.
@@ -169,33 +253,103 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_series_reports_nearest_rank_percentiles_max_and_total() {
-        let mut s = Series::default();
+    fn small_samples_are_exact_and_larger_ones_are_within_one_sixteenth() {
+        for ns in 0..64u64 {
+            let (lo, hi) = (bucket_top(bucket_of(ns)), bucket_of(ns));
+            assert!(lo >= ns && hi < BUCKETS);
+            assert!(ns >= 32 || lo == ns, "{ns} is exact below 32: {lo}");
+        }
+        for ns in [
+            100u64,
+            999,
+            12_345,
+            1_000_000,
+            3_333_333_333,
+            u64::MAX / 3,
+            u64::MAX,
+        ] {
+            let top = bucket_top(bucket_of(ns));
+            assert!(
+                top >= ns && (top - ns) as f64 <= ns as f64 / 16.0,
+                "{ns} -> {top}"
+            );
+        }
+        assert_eq!(bucket_of(u64::MAX), BUCKETS - 1);
+        // buckets are in order and do not overlap
+        assert!((1..BUCKETS).all(|i| bucket_top(i) > bucket_top(i - 1)));
+    }
+
+    #[test]
+    fn a_series_reports_percentiles_max_and_total_without_allocating_per_sample() {
+        let s = Series::default();
         assert_eq!(s.summary(), Summary::default());
         for ns in (1..=100u64).rev() {
             s.record(ns);
         }
         let m = s.summary();
+        assert_eq!((m.n, m.max, m.total), (100, 100, 5050));
+        assert!((51..=54).contains(&m.p50), "{m:?}");
+        assert!((99..=100).contains(&m.p99), "{m:?}");
+        s.reset();
+        assert_eq!(s.summary(), Summary::default());
+        s.record(7);
         assert_eq!(
-            (m.n, m.p50, m.p99, m.max, m.total),
-            (100, 51, 99, 100, 5050)
+            s.summary(),
+            Summary {
+                n: 1,
+                p50: 7,
+                p99: 7,
+                max: 7,
+                total: 7
+            }
         );
-        assert!(!m.truncated);
     }
 
     #[test]
-    fn a_sample_over_u32_is_clamped_in_the_percentiles_but_not_in_max_and_total() {
-        let mut s = Series::default();
+    fn concurrent_recording_keeps_every_sample_in_n_total_and_the_buckets() {
+        const THREADS: u64 = 8;
+        const PER: u64 = 5_000;
+        let s = std::sync::Arc::new(Series::default());
+        let handles: Vec<_> = (0..THREADS)
+            .map(|t| {
+                let s = s.clone();
+                std::thread::spawn(move || {
+                    for k in 0..PER {
+                        // values spread over many buckets, one thread each strides differently
+                        s.record(1 + (k * (t + 3)) % 100_000);
+                    }
+                })
+            })
+            .collect();
+        for h in handles {
+            h.join().unwrap();
+        }
+        let want_total: u64 = (0..THREADS)
+            .map(|t| (0..PER).map(|k| 1 + (k * (t + 3)) % 100_000).sum::<u64>())
+            .sum();
+        let want_max = (0..THREADS)
+            .flat_map(|t| (0..PER).map(move |k| 1 + (k * (t + 3)) % 100_000))
+            .max()
+            .unwrap();
+        let m = s.summary();
+        assert_eq!((m.n, m.total, m.max), (THREADS * PER, want_total, want_max));
+        let in_buckets: u64 = s.buckets.iter().map(|b| b.load(Ordering::Relaxed)).sum();
+        assert_eq!(
+            in_buckets,
+            THREADS * PER,
+            "every sample is in exactly one bucket"
+        );
+        assert!(m.p50 <= m.p99 && m.p99 <= m.max);
+    }
+
+    #[test]
+    fn a_huge_sample_keeps_exact_max_and_total_and_a_percentile_clamped_to_max() {
+        let s = Series::default();
         s.record(u64::from(u32::MAX) + 10);
         let m = s.summary();
-        assert_eq!(
-            (m.p50, m.max, m.total),
-            (
-                u64::from(u32::MAX),
-                u64::from(u32::MAX) + 10,
-                u64::from(u32::MAX) + 10
-            )
-        );
+        assert_eq!(m.max, u64::from(u32::MAX) + 10);
+        assert_eq!(m.total, m.max);
+        assert!(m.p50 <= m.max && m.p50 as f64 >= m.max as f64 * (15.0 / 16.0));
     }
 
     #[test]
@@ -212,6 +366,7 @@ mod tests {
             (a.passes, a.steps_uop, a.steps_core_step, a.smc),
             (2, 90, 10, 1)
         );
+        assert_eq!(StepSplit::from_array(a.to_array()), a);
         let b = a.plus(&a);
         assert_eq!(
             (b.passes, b.steps_uop, b.steps_core_step, b.smc),
@@ -225,6 +380,7 @@ mod tests {
             name: "n".into(),
             requested: SharcTier::Uop,
             effective: eff,
+            native_active: false,
             pass: Summary::default(),
             uop: StepSplit {
                 steps_uop: u,
