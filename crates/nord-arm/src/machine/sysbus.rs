@@ -5,6 +5,7 @@
 use super::grouper::{Grouper, Message};
 use super::i2c::{I2cBus, I2C_BASE, I2C_END};
 use super::panel::{KeyMatrix, CS2_BASE, CS2_END, PANEL_STATUS};
+use super::regtrace::RegTrace;
 use super::uart::Uart2;
 use crate::cpu::Bus;
 use crate::mem::{Mem, HOOK_R, HOOK_W};
@@ -69,6 +70,8 @@ pub struct SysBus {
     pub panel: Option<KeyMatrix>,
     pub i2c: Option<I2cBus>,
     pub uart2: Option<Uart2>,
+    /// Optional census of stores to chosen register windows (`regtrace.rs`, measurement only).
+    pub trace: Option<RegTrace>,
     /// Idle-probe mode: loads and stores report side effects to `impure` (`probe.rs`).
     pub probing: bool,
     pub impure: bool,
@@ -97,6 +100,7 @@ impl SysBus {
             panel: None,
             i2c: None,
             uart2: None,
+            trace: None,
             probing: false,
             impure: false,
         }
@@ -163,8 +167,21 @@ impl SysBus {
         }
     }
 
+    /// Starts the store census of `windows` (`[lo, hi)` pairs): the pages get the store hook, the
+    /// guest-visible behaviour does not change (`regtrace.rs`).
+    pub fn watch_registers(&mut self, windows: &[(u32, u32)]) {
+        let t = self.trace.get_or_insert_with(RegTrace::default);
+        for (lo, hi) in windows {
+            t.windows.push((*lo, *hi));
+            self.mem.add_flag(*lo, *hi - 1, HOOK_W);
+        }
+    }
+
     #[cold]
     fn on_write(&mut self, addr: u32, value: u32) {
+        if let Some(t) = &mut self.trace {
+            t.record(addr, self.pc, value);
+        }
         if (PORT2_BASE..PORT_END).contains(&addr) {
             if let Some(m) = self.grouper.push(addr & !0xF, value, self.pc) {
                 if self.messages.len() < MESSAGE_CAP {
