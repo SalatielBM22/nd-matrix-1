@@ -73,6 +73,8 @@ pub struct BlockInfo {
     /// Runs of the block that reached its end (one add on the hot path of `enter`; the counters
     /// of those runs are `full_runs` times the static totals of the block).
     pub full_runs: Cell<u64>,
+    /// Length and FNV-1a of the emitted machine code (see `jit::Defined::image`).
+    pub image: (u32, u64),
 }
 
 impl BlockInfo {
@@ -269,6 +271,7 @@ mod tests {
             inline_prefix: vec![0, 0, inline].into(),
             helper_prefix: vec![0, 0, helpers].into(),
             full_runs: Cell::new(0),
+            image: (0, 0),
         }
     }
 

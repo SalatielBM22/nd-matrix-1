@@ -369,3 +369,17 @@ Stop rule: rounds 2 to 4 gave 4.8, 3.1 and 2.1 percent on `alu_move`, so that co
 | Cranelift flags (`speed`, no PIC), table size 4,096, the 64-bit and little-endian restriction | ASSUMED (same flags as `core/jit.rs`; 4,096 leaves room over ORG Core2's ~1,000 blocks) |
 | Counter workloads (`alu_move`, `flow`) and their mix | ASSUMED: synthetic, move heavy, small values so nothing bails; not the ORG Core2 pass |
 | Instruction counts (callgrind `Ir`) | EMPIRICAL: valgrind 3.22 on x86-64, release build, difference of two runs with different pass counts divided by the difference |
+
+### 12.7 Open risk: a run that leaves no exit index (OQ52)
+
+Every exit of a generated function stores `ctx.exit_idx` and `ctx.done` before it returns (`block_exit.rs`), and `enter` reads them. One macOS CI run (head `b36860b`, run 46221899043) saw a non-zero code with `exit_idx` still `NONE` in the exit sweep; the rerun passed. A function that returns without its stores did not run as emitted, so the core may already be modified by uops that ran and no exact way on exists: falling back to Tier 1 or the interpreter from there would continue from an unknown state and could diverge silently. `enter` therefore stops (`bad_exit`, a `panic!`) instead of guessing, and the message carries the evidence below. Not a fix: the cause is open.
+
+| Fact | Source |
+|---|---|
+| All returns store the index first | `block_exit.rs` (`exit_const`, `exit_dyn`), the only `return_` of block functions; `diff_exits.rs` places every exit |
+| macOS passed on heads `584ceb1`, `6460cfa`, `88bfc0c`, `6c050f1` and `535e7ed` and failed once on `b36860b` (Linux and Windows never failed this test) | PR #723 CI history |
+| `cranelift-jit` 0.116.1 clears the instruction cache per allocation (`clear_cache`), but `pipeline_flush_mt` is a no-op on arm64 outside Linux (`wasmtime-jit-icache-coherence` 29.0.1, `libc.rs`) | crate source |
+| `JITModule::free_memory` returns the pages to the global allocator, which reuses them: the failing test builds the most modules in a row (about 500 `rig` calls, each freed) | `jit.rs` (`Drop`), `diff_exits.rs` |
+| Hypotheses, none shown: a stale instruction stream on reused pages; an arm64 lowering fault; both would need arm64 to separate | `bad_exit` message: `equals` or `DIFFERS` from the emitted bytes |
+
+Fail-closed state today: the failure cannot go unnoticed (a panic, not a wrong result), and nothing outside the feature depends on it. If arm64 shows the stale-stream cause, the candidates are to never reuse code pages inside a process (quarantine the freed modules) or to flush explicitly before the first run.

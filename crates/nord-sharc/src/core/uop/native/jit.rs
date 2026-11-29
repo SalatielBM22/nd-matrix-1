@@ -66,6 +66,17 @@ pub(crate) static FREED: std::sync::atomic::AtomicUsize = std::sync::atomic::Ato
 pub(crate) struct Defined {
     pub id: FuncId,
     pub built: Built,
+    /// Length and FNV-1a of the machine code Cranelift emitted for the function. `enter` compares
+    /// it with the bytes at the entry address when a run exits without a valid index, which tells
+    /// a stale instruction stream (memory is right, the run was wrong) from corrupted memory.
+    pub image: (u32, u64),
+}
+
+/// FNV-1a 64 of `bytes`.
+pub(crate) fn fnv1a(bytes: &[u8]) -> u64 {
+    bytes.iter().fold(0xcbf2_9ce4_8422_2325, |h, &b| {
+        (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
+    })
 }
 
 impl NativeModule {
@@ -138,10 +149,14 @@ impl NativeModule {
                 eprintln!("native-disasm {name}:\n{v}");
             }
         }
+        let image = ctx
+            .compiled_code()
+            .map(|c| c.code_buffer())
+            .map_or((0, 0), |b| (b.len() as u32, fnv1a(b)));
         module.clear_context(&mut ctx);
         r.map_err(|e| format!("{e:?}"))?;
         self.pending = true;
-        Ok(Defined { id, built })
+        Ok(Defined { id, built, image })
     }
 
     /// Makes every defined function executable.
@@ -193,6 +208,33 @@ mod tests {
         assert_ne!(m.address(&a), 0);
         assert_ne!(m.address(&a), m.address(&b));
         assert_eq!((m.functions(), a.built.modes.len()), (2, 1));
+    }
+
+    #[test]
+    fn the_emitted_image_hash_matches_the_bytes_in_executable_memory() {
+        let mut m = NativeModule::new().expect("module");
+        let h: Vec<Handler> = crate::core::uop::hot::UopHot::handler_table().into_vec();
+        let uops = [Uop::new(UopKind::NOP, 1, 0x12_0000, 0, 0)];
+        let d = BlockDesc {
+            uops: &uops,
+            cum: &[0],
+            need: 1,
+            fin: &[(0x12_0001, false)],
+            handlers: &h,
+            cfg: EmitCfg::default(),
+        };
+        let a = m.define(&d).expect("defined");
+        m.finalize().expect("finalized");
+        let (len, fnv) = a.image;
+        assert!(len > 0);
+        // SAFETY: `address` is the finalized function of `len` bytes, readable.
+        let mem = unsafe { std::slice::from_raw_parts(m.address(&a) as *const u8, len as usize) };
+        assert_eq!(
+            fnv1a(mem),
+            fnv,
+            "no relocations: the memory is the emitted buffer"
+        );
+        assert_eq!(fnv1a(b"a"), 0xaf63_dc4c_8601_ec8c, "FNV-1a 64 of \"a\"");
     }
 
     #[test]

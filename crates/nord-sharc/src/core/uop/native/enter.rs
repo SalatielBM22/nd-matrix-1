@@ -14,8 +14,9 @@
 //! * the handler returned [`DEOPT`](super::block::DEOPT): the rest of the block runs in the
 //!   checked loop from the next uop, because a handler lowered the room.
 use super::block::DEOPT;
-use super::cache::Counters;
+use super::cache::{BlockInfo, Counters};
 use super::ctx::NativeCtx;
+use super::jit::fnv1a;
 use crate::core::uop::exec::{self, exit};
 use crate::core::uop::hot::UopHot;
 use crate::core::uop::types::{Exit, Uop, UopCtx};
@@ -68,12 +69,11 @@ pub(crate) fn enter(core: &mut Core, hot: &UopHot, id: u32, room: u32) -> (Exit,
     let (idx, done) = (nc.ctx.exit_idx, nc.ctx.done);
     let n = uops.len();
     // every exit of the generated code stores its index first; a code with no index (or one past
-    // the block) means the function did not run as emitted, and the core cannot be materialized
-    assert!(
-        (idx as usize) <= n,
-        "native block pc {:#x} returned code {code} with exit index {idx:#x} (block of {n} uops, done {done})",
-        block.pc
-    );
+    // the block) means the function did not run as emitted, and the state of the core is unknown
+    // (uops may have run), so there is no exact way on: stop loudly, with the evidence
+    if (idx as usize) > n {
+        bad_exit(block.pc, info, entry, code, (idx, done, n));
+    }
     let c = table.counters();
     if code == 0 {
         // the common exit: one add; the block's static totals are applied by `stats()`
@@ -127,6 +127,26 @@ pub(crate) fn enter(core: &mut Core, hot: &UopHot, id: u32, room: u32) -> (Exit,
     }
 }
 
+/// Reports a run that left no valid exit index and panics. Compares the machine code now in
+/// memory with the bytes Cranelift emitted: equal means the memory is right and the processor
+/// ran something else (a stale instruction stream), different means the memory was overwritten.
+#[cold]
+#[inline(never)]
+fn bad_exit(pc: u32, info: &BlockInfo, entry: usize, code: u32, at: (u32, u32, usize)) -> ! {
+    let (idx, done, n) = at;
+    let (len, want) = info.image;
+    // SAFETY: `entry` is the finalized function of `len` bytes owned by the live module.
+    let got = unsafe { std::slice::from_raw_parts(entry as *const u8, len as usize) };
+    let same = fnv1a(got) == want;
+    panic!(
+        "native block pc {pc:#x} returned code {code} with exit index {idx:#x} (block of {n} \
+         uops, done {done}); entry {entry:#x}, image {len} bytes, memory {} the emitted code, \
+         thread {:?}",
+        if same { "equals" } else { "DIFFERS from" },
+        std::thread::current().id()
+    );
+}
+
 /// Runs the block in Tier 1: the checked loop when `checked`, else the dispatch loop.
 fn tier1(core: &mut Core, hot: &UopHot, id: u32, room: u32, checked: bool) -> (Exit, u32, u32) {
     // SAFETY: as `exec::run_block`: `hot` is the table the block was built for.
@@ -151,5 +171,49 @@ mod tests {
         let hot = UopHot::new();
         assert_eq!(enter(&mut c, &hot, 0, 8), (Exit::Slow, 0, 0));
         assert_eq!((c.pc, c.steps), (pc, steps));
+    }
+
+    /// The panic message of a run without an exit index.
+    fn bad_exit_message(image: &[u8], recorded: &[u8]) -> String {
+        let info = BlockInfo {
+            pc: 0x12_0000,
+            len: 1,
+            code_hash: 0,
+            inline_prefix: vec![0, 0].into(),
+            helper_prefix: vec![0, 0].into(),
+            full_runs: Default::default(),
+            image: (recorded.len() as u32, fnv1a(recorded)),
+        };
+        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            bad_exit(
+                0x12_0000,
+                &info,
+                image.as_ptr() as usize,
+                3,
+                (u32::MAX, 0, 1),
+            )
+        }));
+        let e = r.expect_err("a run without an index must stop");
+        e.downcast_ref::<String>()
+            .cloned()
+            .expect("a formatted message")
+    }
+
+    #[test]
+    fn a_run_without_an_exit_index_stops_and_says_whether_the_code_memory_is_intact() {
+        let code = [0xd5, 0x03, 0x20, 0x1f, 0xc0, 0x03, 0x5f, 0xd6];
+        let same = bad_exit_message(&code, &code);
+        assert!(
+            same.contains("pc 0x120000") && same.contains("code 3"),
+            "{same}"
+        );
+        assert!(
+            same.contains("0xffffffff") && same.contains("equals the emitted"),
+            "{same}"
+        );
+        let mut hit = code;
+        hit[0] ^= 1;
+        let diff = bad_exit_message(&hit, &code);
+        assert!(diff.contains("DIFFERS from the emitted"), "{diff}");
     }
 }

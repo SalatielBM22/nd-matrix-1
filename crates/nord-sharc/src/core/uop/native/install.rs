@@ -177,6 +177,7 @@ impl Core {
                 inline_prefix: inl.into(),
                 helper_prefix: hel.into(),
                 full_runs: Default::default(),
+                image: def.image,
             };
             match table.install_block(addr, info) {
                 Some(slot) => {
