@@ -1,9 +1,12 @@
 //! Firmware-gated golden tests. Without `NS4_LLE_DIR` each prints `SKIPPED: ...` and returns (D20,
-//! D128: the images are local only). With it:
+//! D128: the images are local only). The line goes straight to the stderr handle, so it shows
+//! without `--nocapture`; with `NS4_LLE_GOLDEN_REQUIRE=1` every skip is a failure instead (a
+//! golden test that ran nothing proves nothing). `NS4_LLE_DIR` set but unusable always fails: the
+//! owner asked for the real images and did not get them. With the images:
 //!
 //! * `the_pinned_digests_match...` compares every runnable scenario with the pin file and FAILS on
-//!   a mismatch. A missing pin file or entry is a skip with the command to make it, unless
-//!   `NS4_LLE_GOLDEN_REQUIRE=1` (then it fails: a golden test with nothing pinned proves nothing);
+//!   a mismatch. A missing pin file or entry is a skip with the command to make it, a failure
+//!   under `NS4_LLE_GOLDEN_REQUIRE=1`;
 //! * `every_tier_and_bus_equals...` needs no pin: it demands that every combination equals the
 //!   baseline run of the same process, and prints which combinations ran and which were skipped.
 //!
@@ -17,6 +20,23 @@ use super::pin::{default_path, diff, key, Pins};
 use super::run::run_engine;
 use super::scenario::SCENARIOS;
 use crate::tiers::EngineTiers;
+use std::io::Write as _;
+use std::path::PathBuf;
+
+/// `NS4_LLE_GOLDEN_REQUIRE=1`: a skip is a failure.
+fn require() -> bool {
+    std::env::var_os("NS4_LLE_GOLDEN_REQUIRE").is_some_and(|v| v == "1")
+}
+
+/// Reports a skip where a run without `--nocapture` still shows it (`eprintln!` is captured, a
+/// write to the stderr handle is not), or fails under [`require`].
+fn skip(why: &str) {
+    assert!(
+        !require(),
+        "NS4_LLE_GOLDEN_REQUIRE=1 but the test would be skipped: {why}"
+    );
+    let _ = writeln!(std::io::stderr(), "SKIPPED: {why}");
+}
 
 fn env_num(name: &str, default: u64) -> u64 {
     std::env::var(name)
@@ -26,18 +46,19 @@ fn env_num(name: &str, default: u64) -> u64 {
 }
 
 fn world() -> Option<FirmwareWorld> {
-    let Some(dir) = dir_from_env() else {
-        eprintln!(
-            "SKIPPED: NS4_LLE_DIR is not set (no firmware images), golden digests not checked"
-        );
+    world_from(dir_from_env())
+}
+
+/// `None` (a skip) only when no directory is named; a named directory that cannot be opened is a
+/// failure, not a skip.
+fn world_from(dir: Option<PathBuf>) -> Option<FirmwareWorld> {
+    let Some(dir) = dir else {
+        skip("NS4_LLE_DIR is not set (no firmware images), golden digests not checked");
         return None;
     };
     match FirmwareWorld::open(&dir) {
         Ok(w) => Some(w),
-        Err(e) => {
-            eprintln!("SKIPPED: {e}");
-            None
-        }
+        Err(e) => panic!("NS4_LLE_DIR is set but unusable: {e}"),
     }
 }
 
@@ -46,20 +67,16 @@ fn the_pinned_digests_match_the_baseline_engine_when_the_images_are_present() {
     let Some(w) = world() else { return };
     let ticks = env_num("NS4_LLE_TICKS", DEFAULT_TICKS);
     let path = default_path();
-    let require = std::env::var_os("NS4_LLE_GOLDEN_REQUIRE").is_some_and(|v| v == "1");
+    let require = require();
     let pins = match Pins::load(&path) {
         Ok(Some(p)) => p,
-        Ok(None) if !require => {
-            eprintln!(
-                "SKIPPED: no pin file at {}; make it with: cargo run --release -p nord-tools --bin lle_golden -- --dir $NS4_LLE_DIR --ticks {ticks} --write",
+        Ok(None) => {
+            skip(&format!(
+                "no pin file at {}; make it with: cargo run --release -p nord-tools --bin lle_golden -- --dir $NS4_LLE_DIR --ticks {ticks} --write",
                 path.display()
-            );
+            ));
             return;
         }
-        Ok(None) => panic!(
-            "NS4_LLE_GOLDEN_REQUIRE=1 and no pin file at {}",
-            path.display()
-        ),
         Err(e) => panic!("{e}"),
     };
     let mut bad = Vec::new();
@@ -79,10 +96,10 @@ fn the_pinned_digests_match_the_baseline_engine_when_the_images_are_present() {
                     .map(|d| format!("{}: {d}", sc.name)),
             ),
             None if require => bad.push(format!("{}: no pin for {} ticks", sc.name, ticks)),
-            None => eprintln!(
-                "SKIPPED {}: no pin for {ticks} ticks (run lle_golden --write)",
+            None => skip(&format!(
+                "{}: no pin for {ticks} ticks (run lle_golden --write)",
                 sc.name
-            ),
+            )),
         }
     }
     assert!(
@@ -113,10 +130,25 @@ fn every_tier_and_bus_equals_the_baseline_when_the_images_are_present() {
 }
 
 #[test]
-fn the_skip_message_is_what_a_machine_without_images_sees() {
-    // Documents the contract: with the variable unset `world()` is `None` and nothing runs.
-    if std::env::var_os("NS4_LLE_DIR").is_none() {
-        assert!(world().is_none());
+fn a_named_but_unusable_image_directory_fails_instead_of_skipping() {
+    let nowhere = std::env::temp_dir().join("nord_lle_no_such_image_dir");
+    let r = std::panic::catch_unwind(|| world_from(Some(nowhere)));
+    let msg = *r
+        .err()
+        .expect("an unusable directory must panic")
+        .downcast::<String>()
+        .unwrap();
+    assert!(msg.contains("NS4_LLE_DIR is set but unusable"), "{msg}");
+}
+
+#[test]
+fn no_directory_named_is_a_visible_skip_and_a_failure_when_required() {
+    // `world_from(None)` is what a machine without images sees: no world and a SKIPPED line,
+    // or a failure under NS4_LLE_GOLDEN_REQUIRE=1 (the contract, not the environment, is tested)
+    if require() {
+        assert!(std::panic::catch_unwind(|| world_from(None)).is_err());
+    } else {
+        assert!(world_from(None).is_none());
     }
     assert_eq!(env_num("NS4_LLE_DOES_NOT_EXIST", 7), 7);
 }

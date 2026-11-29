@@ -4,7 +4,8 @@
 //! lle_golden (--dir DIR | --synthetic) [--scenario NAME]... [--ticks N] [--threads N]
 //!            [--pins FILE] (--check | --write | --matrix)
 //!   --check   (default) run the baseline engine, demand finite output and equality with the pins
-//!   --write   run the baseline engine and (re)write the pins of the scenarios named
+//!   --write   run the baseline engine and (re)write the pins of the scenarios named; with
+//!             `--synthetic` it needs `--pins FILE` (never the default file of the real pins)
 //!   --matrix  run every tier and bus combination and demand identical digests (no pins needed)
 //! ```
 //! Exit status: `Ok(true)` all good, `Ok(false)` a check failed (text says which), `Err` usage.
@@ -41,6 +42,8 @@ struct Args {
     ticks: u64,
     threads: usize,
     pins: PathBuf,
+    /// `--pins` was given.
+    pins_given: bool,
     mode: Mode,
 }
 
@@ -52,6 +55,7 @@ fn parse(args: &[String]) -> Result<Args, String> {
         ticks: DEFAULT_TICKS,
         threads: DEFAULT_THREADS,
         pins: default_path(),
+        pins_given: false,
         mode: Mode::Check,
     };
     let mut it = args.iter();
@@ -67,7 +71,10 @@ fn parse(args: &[String]) -> Result<Args, String> {
             }
             "--ticks" => a.ticks = val()?.parse().map_err(|e| format!("--ticks: {e}"))?,
             "--threads" => a.threads = val()?.parse().map_err(|e| format!("--threads: {e}"))?,
-            "--pins" => a.pins = val()?.into(),
+            "--pins" => {
+                a.pins = val()?.into();
+                a.pins_given = true;
+            }
             "--check" => a.mode = Mode::Check,
             "--write" => a.mode = Mode::Write,
             "--matrix" => a.mode = Mode::Matrix,
@@ -82,6 +89,14 @@ fn parse(args: &[String]) -> Result<Args, String> {
     }
     if a.ticks == 0 || a.threads == 0 {
         return Err("--ticks and --threads must be at least 1".into());
+    }
+    // The synthetic pins use the same `name@ticks` keys as the real ones: written to the default
+    // file they would silently replace the pins made from the firmware images.
+    if a.synthetic && a.mode == Mode::Write && (!a.pins_given || a.pins == default_path()) {
+        return Err(format!(
+            "--synthetic --write needs --pins FILE other than {}: synthetic digests share the keys of the real-firmware pins and would replace them",
+            default_path().display()
+        ));
     }
     if a.scenarios.is_empty() {
         a.scenarios = SCENARIOS.iter().collect();
@@ -218,6 +233,40 @@ mod tests {
         let _ = std::fs::remove_file(&pins);
         assert_eq!(r, Ok(false), "{out}");
         assert!(out.contains("MISMATCH"), "{out}");
+    }
+
+    #[test]
+    fn synthetic_write_refuses_the_default_pin_file_and_leaves_it_alone() {
+        let default = default_path();
+        let before = std::fs::read(&default).ok();
+        for args in [
+            &["--synthetic", "--write"][..],
+            &[
+                "--synthetic",
+                "--write",
+                "--pins",
+                default.to_str().unwrap(),
+            ],
+        ] {
+            let (r, out) = go(args);
+            let err = r.unwrap_err();
+            assert!(
+                err.contains("--synthetic --write needs --pins FILE"),
+                "{err}"
+            );
+            assert!(out.is_empty(), "nothing ran: {out}");
+        }
+        assert_eq!(
+            std::fs::read(&default).ok(),
+            before,
+            "the real pins are untouched"
+        );
+        // an explicit other file is fine
+        let other = tmp("other_pins.txt");
+        let args = ["--synthetic", "--write", "--pins", &other];
+        let (r, _) = go(&[&args[..], &["--scenario", "idle", "--ticks", "30"]].concat());
+        let _ = std::fs::remove_file(&other);
+        assert_eq!(r, Ok(true));
     }
 
     #[test]

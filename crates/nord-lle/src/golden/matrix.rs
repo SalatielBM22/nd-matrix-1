@@ -8,6 +8,10 @@
 //! | `engine arm=.. sharc=..` | ARM0 tier (baseline, sb, sb-native) and SHARC tier (interp, uop, uop-native) |
 //! | `replay bus=audio-bus` | the recorded ARM message stream on a plain `AudioBus` |
 //! | `replay bus=threaded threads=n` | the same stream on `ThreadedBus`, 1..=N threads |
+//!
+//! The ARM rows prove ARM-tier equality only where the host ARM reports tier statistics (`Arm0`).
+//! The scripted `EchoArm` of the synthetic world has none: the row then exercises the SHARC tier
+//! only, and its note says "host ARM has no tiers" (see `docs/research/golden-audio.md` s. 5).
 
 use super::pin::{diff, ScenarioPin};
 use super::run::{replay, run_engine, BusKind, Outcome};
@@ -134,44 +138,41 @@ pub fn run_matrix(world: &dyn World, sc: &Scenario, ticks: u64, max_threads: usi
         }
     };
     let mut rows = Vec::new();
-    let arms = [ArmTier::Baseline, ArmTier::Superblock, ArmTier::Native];
-    let sharcs = [SharcTier::Interp, SharcTier::Uop, SharcTier::Native];
-    for arm in arms {
-        for sharc in sharcs {
-            let t = EngineTiers { arm, sharc };
-            if t == EngineTiers::BASELINE {
-                continue;
-            }
-            let mut note = String::new();
-            let result = match t.check() {
-                Err(why) => RowResult::Skipped(why),
-                Ok(()) => match run_engine(world, sc, ticks, t) {
-                    Err(e) => RowResult::Failed(e),
-                    Ok(o) => {
-                        note = format!(
-                            "uop steps {:.0}%, sb entries {}",
-                            o.uop_share * 100.0,
-                            o.sb_enters.map_or("n/a".into(), |n| n.to_string())
-                        );
-                        if t.arm == ArmTier::Native {
-                            let on = o
-                                .native_active
-                                .map_or("n/a", |a| if a { "yes" } else { "no" });
-                            note += &format!(", native code active {on}");
-                        }
-                        match unexercised(t, &o) {
-                            Some(why) => RowResult::Failed(why),
-                            None => verdict(&reference.pin, &o.pin),
-                        }
+    // every combination of the grid, so a tier this build lacks is listed as skipped with the
+    // feature it needs, never dropped; `check` says which ones this build can run
+    for t in EngineTiers::all().into_iter().skip(1) {
+        let mut note = String::new();
+        let result = match t.check() {
+            Err(why) => RowResult::Skipped(why),
+            Ok(()) => match run_engine(world, sc, ticks, t) {
+                Err(e) => RowResult::Failed(e),
+                Ok(o) => {
+                    note = format!(
+                        "uop steps {:.0}%, sb entries {}",
+                        o.uop_share * 100.0,
+                        o.sb_enters.map_or("n/a".into(), |n| n.to_string())
+                    );
+                    if t.arm != ArmTier::Baseline && o.sb_enters.is_none() {
+                        note += " (host ARM has no tiers: only the SHARC side is exercised)";
                     }
-                },
-            };
-            rows.push(Row {
-                label: engine_label(t),
-                result,
-                note,
-            });
-        }
+                    if t.arm == ArmTier::Native {
+                        let on = o
+                            .native_active
+                            .map_or("n/a", |a| if a { "yes" } else { "no" });
+                        note += &format!(", native code active {on}");
+                    }
+                    match unexercised(t, &o) {
+                        Some(why) => RowResult::Failed(why),
+                        None => verdict(&reference.pin, &o.pin),
+                    }
+                }
+            },
+        };
+        rows.push(Row {
+            label: engine_label(t),
+            result,
+            note,
+        });
     }
     let n_nodes = reference.names.len().max(1);
     let mut kinds = vec![BusKind::Single];
@@ -208,10 +209,18 @@ fn verdict(want: &ScenarioPin, got: &ScenarioPin) -> RowResult {
     }
 }
 
-/// A SHARC tier that was asked for but ran no uop step proves nothing by being equal.
+/// A tier that was asked for but did nothing proves nothing by being equal: no uop step on the
+/// SHARC side, or a host ARM that reports tier statistics (`sb_enters` is `Some`) and entered no
+/// superblock. A host ARM without tiers (`None`, the scripted `EchoArm`) cannot be checked this
+/// way; the row note says so, and ARM-tier equality then needs a real `Arm0`.
 fn unexercised(t: EngineTiers, o: &Outcome) -> Option<String> {
-    (t.sharc != SharcTier::Interp && o.uop_share <= 0.0)
-        .then(|| format!("{t}: no SHARC step ran on the uop engine, equality would be vacuous"))
+    if t.sharc != SharcTier::Interp && o.uop_share <= 0.0 {
+        return Some(format!(
+            "{t}: no SHARC step ran on the uop engine, equality would be vacuous"
+        ));
+    }
+    (t.arm != ArmTier::Baseline && o.sb_enters == Some(0))
+        .then(|| format!("{t}: ARM0 entered no superblock, equality would be vacuous"))
 }
 
 #[cfg(test)]
@@ -238,6 +247,48 @@ mod tests {
         assert_eq!(unexercised(EngineTiers::BASELINE, &o), None);
         let ran = run_engine(&SynthWorld, find("pno-key").unwrap(), 80, uop).unwrap();
         assert_eq!(unexercised(uop, &ran), None);
+    }
+
+    #[test]
+    fn an_arm_tier_that_entered_no_superblock_is_not_counted_as_equal() {
+        let base = run_engine(
+            &SynthWorld,
+            find("pno-key").unwrap(),
+            40,
+            EngineTiers::BASELINE,
+        )
+        .unwrap();
+        let sb = EngineTiers {
+            arm: ArmTier::Superblock,
+            ..EngineTiers::BASELINE
+        };
+        let with = |sb_enters| Outcome {
+            sb_enters,
+            ..base.clone()
+        };
+        assert!(unexercised(sb, &with(Some(0)))
+            .unwrap()
+            .contains("no superblock"));
+        assert_eq!(unexercised(sb, &with(Some(3))), None, "it ran");
+        assert_eq!(
+            unexercised(sb, &with(None)),
+            None,
+            "no tiers to count (EchoArm)"
+        );
+        // the baseline ARM is not asked to enter anything
+        assert_eq!(unexercised(EngineTiers::BASELINE, &with(Some(0))), None);
+    }
+
+    #[test]
+    fn the_report_says_when_the_arm_tier_could_not_be_exercised() {
+        let rep = run_matrix(&SynthWorld, find("pno-key").unwrap(), 60, 1);
+        let sb = rep
+            .rows
+            .iter()
+            .find(|r| r.label == "engine arm=sb sharc=interp")
+            .unwrap();
+        assert_eq!(sb.result, RowResult::Equal);
+        assert!(sb.note.contains("host ARM has no tiers"), "{}", sb.note);
     }
 
     #[test]

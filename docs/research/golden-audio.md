@@ -1,7 +1,7 @@
 # Golden audio: the fast and live paths equal the exact render
 
 - **Checked:** 2026-11-28
-- **Sources:** `crates/nord-lle/src/golden/` (harness), `crates/nord-lle/src/{engine,engine_tiers,tiers,tier_tests}.rs` (engine, tiers, existing synthetic tier tests), `crates/nord-sharc/src/runner/{audio_bus,threaded_bus/}` (buses), `crates/nord-plugin/src/lle_bridge/` and `tests/lle_bridge.rs` (live bridge, counting allocator), [lle-engine spec](../specs/lle-engine.md), [threaded-bus](threaded-bus.md), [lle-engine-run](lle-engine-run.md); local OS v1.66 update unpacked into git-ignored `.reference/` and `target/fw_unpacked/` (never committed, D20, D128).
+- **Sources:** `crates/nord-lle/src/golden/` (harness), `crates/nord-lle/src/{engine,engine_tiers,tiers,tier_tests,tier_cross_tests,tier_lockstep_tests,tier_arm_tests}.rs` (engine, tiers, the synthetic tier tests, the real `Arm0` into tiered nodes, the lockstep state compare, and `tier_arm_tests::the_real_boot_is_identical_across_tiers_when_the_images_are_present`, the real-boot tier test of PR 721), `crates/nord-sharc/src/runner/{audio_bus,threaded_bus/}` (buses), `crates/nord-plugin/src/lle_bridge/`, `tests/lle_bridge.rs` (live bridge, the counting allocator around `process()`) and `tests/lle_offline_live.rs`, [lle-engine spec](../specs/lle-engine.md), [threaded-bus](threaded-bus.md), [lle-engine-run](lle-engine-run.md); local OS v1.66 update unpacked into git-ignored `.reference/` and `target/fw_unpacked/` (never committed, D20, D128).
 - **Question:** how do we show, with a command that runs on every machine and one that runs where firmware exists, that no speed tier, bus or live path changes a sample of the exact render?
 
 ## 1. Method
@@ -11,9 +11,9 @@ The reference is the engine on the baseline tiers (interpreter on both sides, si
 | Check | How | Needs firmware |
 |---|---|---|
 | Pin | digests of each scenario equal the pin file | yes (pin made from the same images) |
-| Tiers | engine rerun on every ARM tier x SHARC tier the build offers, digests equal the baseline run of the same process | no pin; firmware for the real run |
+| Tiers | engine rerun on every ARM tier x SHARC tier of `EngineTiers::all()` (rows the build lacks are listed `SKIPPED`), digests equal the baseline run of the same process. The SHARC side is exercised on the synthetic world; **the ARM side only on real firmware** (section 5) | no pin; firmware for the ARM tiers |
 | Buses | the ARM messages each chip accepted are recorded (`Tap::post`), then replayed from inside each node's pass (`Replay`) on `AudioBus` and on `ThreadedBus` with 1..=N threads | same |
-| Live | host MIDI through `LleBridge` (ring, offsets, drain) and the same events applied offline give identical host buffers and engine digests | no (synthetic engine) |
+| Live | host MIDI through `LleBridge` (ring, offsets, drain) and the same events applied offline give identical host buffers, engine digests and, per chip (a `Tap` on each), identical accepted ARM message streams and output digests | no (synthetic engine, scripted ARM) |
 
 Scenarios (`golden/scenario.rs`): `idle`, `pno-key`, `org-key`, `fx-chain` run today; `sy-key`, `smp-key` print `PENDING` until SY and SMP are driven (PR 728). A scenario fixes the loaded chips and the notes; which chip sounds is the firmware's decision, so each stream is labelled `silent` or `driven` next to its digest.
 
@@ -34,7 +34,7 @@ cargo test --release -p nord-lle golden::fw_tests -- --nocapture       # same ch
 # native tiers: add --features nord-lle/sb-native,nord-lle/uop-native to the cargo run / test
 ```
 
-Pin file: `.reference/golden/lle-golden.txt` (git-ignored; `NS4_LLE_GOLDEN` overrides). Test knobs: `NS4_LLE_TICKS` (default 400), `NS4_LLE_THREADS` (default 4), `NS4_LLE_GOLDEN_REQUIRE=1` (a missing pin fails instead of skipping). Without `NS4_LLE_DIR` the firmware tests print `SKIPPED: NS4_LLE_DIR is not set (no firmware images), golden digests not checked`.
+Pin file: `.reference/golden/lle-golden.txt` (git-ignored; `NS4_LLE_GOLDEN` overrides). Test knobs: `NS4_LLE_TICKS` (default 400), `NS4_LLE_THREADS` (default 4), `NS4_LLE_GOLDEN_REQUIRE=1` (every skip fails: no `NS4_LLE_DIR`, no pin file, no pin for a scenario). Without `NS4_LLE_DIR` the firmware tests print `SKIPPED: NS4_LLE_DIR is not set (no firmware images), golden digests not checked` straight to stderr, so the line shows without `--nocapture`. `NS4_LLE_DIR` set but unusable (missing files, no DSP image) fails. `lle_golden --synthetic --write` needs `--pins FILE` and refuses the default pin file: the synthetic digests use the same `name@ticks` keys as the real ones.
 
 Making the images (v1.66, run 2026-11-28; the `.exe` offset and fingerprint are in [os-update-input](os-update-input.md)): unzip the update into its own empty directory, cut the 4,037,080 byte container at `0x79CB30` (fnv1a64 `5fd75f195e3671be`, reproduced), `ns4 inspect <container> --verify --unpack target/fw_unpacked` (all six segment checksums OK), `python tools/ns4_dsp_images.py target/fw_unpacked/bank0_CODE.bin --out DIR/img`, `python tools/ns4_dsp_ldr.py DIR/img/dsp_image_N_NAME.bin --sram DIR/NAME` for FX, PNO, ORG; copy `bank0_CODE.bin`, `bank0_SRAM.bin` into `DIR/arm/`. `ns4_dsp_ldr.py` rejects the SY1SY2 and SMP images ("not a loader stream"), so those two slots stay empty.
 
@@ -50,7 +50,7 @@ Making the images (v1.66, run 2026-11-28; the `.exe` offset and fingerprint are 
 
 ## 4. Results
 
-**Synthetic world** (committed tests, any machine): all four runnable scenarios, 160 ticks: every tier row and the `AudioBus` and 1, 2, 3 and 4 thread `ThreadedBus` replays equal per chip, host and state; native rows listed as `SKIPPED` without their feature and `equal` with `--features nord-lle/sb-native,nord-lle/uop-native`; negative controls fail as they should (a different graph, a truncated message stream, a tier that never ran). The host side of the bridge allocates 0 times over 40 blocks of events (`forward_host_event`, `scan_params`, `end_block`, `drain_stamped`); live and offline host buffers are bit-identical and not silent.
+**Synthetic world** (committed tests, any machine): all four runnable scenarios, 160 ticks: every tier row and the `AudioBus` and 1, 2, 3 and 4 thread `ThreadedBus` replays equal per chip, host and state; native rows listed as `SKIPPED` without their feature and `equal` with `--features nord-lle/sb-native,nord-lle/uop-native`; negative controls fail as they should (a different graph, a truncated message stream, a SHARC tier that ran no uop step, an ARM tier whose host reports 0 superblock entries). Live and offline host buffers, engine digests and per-chip ARM post streams and output digests are bit-identical and not silent; without the forwarded events all three differ. The ARM there is the scripted `EchoArm`, so the post streams show the bridge delivered the same events at the same ticks, not what the firmware ARM does with them. The allocation check of the host side of the bridge is `nord-plugin/tests/lle_bridge.rs` (`process()` with bound parameters and an attached backend); this change makes no allocation claim of its own.
 
 **Real firmware, v1.66 images, `--ticks 400`, release build, run once by hand 2026-11-28:**
 
@@ -66,6 +66,14 @@ Uop steps 98 % of the SHARC steps on the uop rows, 0 % on the interpreter rows; 
 
 **Tests against the real pin:** with `NS4_LLE_DIR` set the pin test passed (4 scenarios, 16 s release); after changing one frame count in the pin file it failed naming `org2: pinned ... frames=723 / got ... frames=722`; with the variable unset the three firmware tests print `SKIPPED: NS4_LLE_DIR is not set ...` and pass.
 
+## 5. What the ARM tiers do and do not show (mutation check, 2026-11-28)
+
+The synthetic world drives the chips with `EchoArm`, a scripted ARM with no tiers: `set_tier` does nothing and the matrix prints `sb entries n/a` (row note: "host ARM has no tiers"). `unexercised` therefore fails an ARM tier row only when the host reports tier statistics and `sb_enters == Some(0)`; with `None` it cannot tell, and the note says so. A test world with a real `Arm0` (`golden/arm_world_tests.rs`, the timer-handler program of `tier_cross_tests`) enters superblocks (the guard sees `Some(n > 0)`) but does not exercise ARM arithmetic: the handler is taken by the interpreter.
+
+Mutation, `.wrapping_add(1)` in `add_reg` of `nord-arm/src/machine/sb/exec_alu/special.rs` (and `add_imm`, same file), `cargo test -p nord-lle --all-features`: **all tests pass, golden and `tier_cross_tests` included**. So on a machine without firmware nothing in `nord-lle` shows that an ARM tier is exact; `nord-arm`'s own suites do (`exec_alu`). ARM-tier equality in the golden harness is evidence only with `NS4_LLE_DIR` (the matrix on real v1.66 images, 44,259 superblock entries on `pno-key`) and in `tier_arm_tests`' real-boot test. The SHARC tiers and the buses are different: mutating the uop store fails six golden tests, mutating `Replay::run_pass` fails five (reviewer's runs). The threaded replays use interpreter nodes only (uop with threads 1..N is not run).
+
+`tier_arm_tests::the_real_boot_is_identical_across_tiers_when_the_images_are_present` and `golden::fw_tests::every_tier_and_bus_equals_the_baseline_when_the_images_are_present` both run every tier combination on the real boot, so with images two multi-minute tests overlap on the `idle` scenario. They are kept apart on purpose: the first compares `drive` traces at four points of the run and the tier report, the second compares per-chip stream digests for four scenarios and the bus replays. Run one of them with `cargo test --release -p nord-lle <name>` when time matters.
+
 ## Implications
 
 - A tier, bus or live change that moves one sample, one message or one core register shows up as a differing row, with the digest line of the chip that moved first.
@@ -74,8 +82,11 @@ Uop steps 98 % of the SHARC steps on the uop rows, 0 % on the interpreter rows; 
 
 ## Follow-ups
 
-- Turn on `sy-key` and `smp-key` when PR 728 drives SY and SMP; their images need a loader the current `ns4_dsp_ldr.py` lacks (or the layout of `load.rs` fixed for them).
-- Rebase order: PR 722 (threaded bus FIFO fix) and PR 721 (lockstep, golden and crossed tier tests; touches `lib.rs`, `tier_fixtures.rs`, `telemetry.rs`) can merge first; this change only turns `tier_fixtures` into a public module and adds `golden`, so the conflict is the two `mod` lines in `lib.rs`. PR 731 (`audio_compare`) compares two renders by ear-level metrics (envelope, spectrum); this work compares bit digests. When 731 merges, `lle_golden` can write the WAVs of a failing row for it; nothing is duplicated.
+- Turn on `sy-key` and `smp-key` (PR 728 has merged, `PassJob.isr` is on main, but the scenarios are not wired to it here); their images need a loader the current `ns4_dsp_ldr.py` lacks (or the layout of `load.rs` fixed for them).
+- PR 721 (lockstep, golden and crossed tier tests) and PR 722 (threaded bus FIFO fix) are merged; this change turns `tier_fixtures` into a public module and adds `golden`. PR 731 (`audio_compare`, merged) compares two renders by ear-level metrics (envelope, spectrum); this work compares bit digests. `lle_golden` can write the WAVs of a failing row for it; nothing is duplicated.
 - Longer runs (`--ticks`) until a chip speaks, then re-pin and read the `driven` labels.
 - In-block sample offsets: when the engine applies `handle_event_at` offsets, extend the live test with offsets that cross a tick boundary.
 - A threaded bus inside `LleEngine` would let the engine rows run on it directly.
+- Engine-side core writes are not replayed: the SMP page refill writes into a core through `BusNode::core_mut` (`LleEngine` refill hook), which `Replay` does not record. Add it when `smp-key` lands (record the writes next to the posts and replay them before the same pass), otherwise `smp-key` on the buses is not the engine's run.
+- ARM-tier evidence without firmware: give the synthetic world an ARM program whose message words depend on superblock-executed arithmetic (the handler of `tier_cross_tests` is interpreted), then re-run the `add_reg` mutation; today only real firmware shows it.
+- The uop tier together with `ThreadedBus` threads 1..N (the replays use interpreter nodes).

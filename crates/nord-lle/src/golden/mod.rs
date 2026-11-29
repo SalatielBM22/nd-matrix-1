@@ -27,6 +27,8 @@ pub mod tap;
 pub mod world;
 
 #[cfg(test)]
+mod arm_world_tests;
+#[cfg(test)]
 mod fw_tests;
 #[cfg(test)]
 mod harness_tests;
