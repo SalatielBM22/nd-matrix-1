@@ -46,7 +46,23 @@ MIDI (`events.json` below for the fast engine, the same ticks as `--note-on`/`--
 
 Exact ticks: notes at 4800/14400, 19200/28800, 33600/43200, chord 52800/67200, pedal `--cc 76800:64:127` and `--cc 105600:64:0`, note 62 at 79200/84000.
 
-Fast: `ns4 render-patch "Program/Bank A/Stereo Wah Clav.ns4p" --backup <ns4b> --events events.json --wav fast.wav`. Exact: `lle_engine_run --dir IMG --ticks 108000 --note-on ... --cc 76800:64:127 ... --npno clavinet_d6.npno --wav lle_raw.wav` with `IMG` built as in [lle4-live-audio](lle4-live-audio.md) s5 and the EEPROM from `tools/arm_program_load.build_image(eeprom, program, name)`; the Clavinet `.npno` is bound to the SMP chip. All files stay under git-ignored `target/a52/`.
+IMG recipe (all local, nothing committed; paths under git-ignored `.reference/` and `target/`). The DSP and ARM images follow [lle4-live-audio](lle4-live-audio.md) s5 with `target/a52/img` in place of `.reference/img`; the EEPROM carries the program:
+
+```bash
+python tools/ns4_dsp_images.py target/fw_unpacked/bank0_CODE.bin --out target/a52/dsp
+for p in "0_FX FX" "1_PNO PNO" "2_ORG ORG"; do set -- $p; python tools/ns4_dsp_ldr.py target/a52/dsp/dsp_image_$1.bin --sram target/a52/img/$2; done
+python tools/ns4_dsp_raw.py target/a52/dsp/dsp_image_3_SY1SY2.bin --sram target/a52/img/SY/core1_sram.bin
+python tools/ns4_dsp_raw.py target/a52/dsp/dsp_image_4_SMP.bin --sram target/a52/img/SMP/core1_sram.bin
+mkdir -p target/a52/img/arm && cp target/fw_unpacked/bank0_{CODE,SRAM}.bin target/a52/img/arm/
+# program EEPROM: store a patch into the booted state, then put the .ns4p into the image
+uv run --with unicorn --with capstone python tools/arm_screens.py boot target/fw_unpacked/bank0_CODE.bin target/fw_unpacked/bank0_SRAM.bin --out target/oled/state.bin
+uv run --with unicorn --with capstone python tools/arm_store.py store target/fw_unpacked/bank0_CODE.bin target/fw_unpacked/bank0_SRAM.bin --state target/oled/state.bin --name "Studio Grand" --out target/oled/eeprom.bin
+python -c "import sys; sys.path.insert(0,'tools'); import arm_program_load as a, pathlib as P; P.Path('target/a52/img/arm/eeprom.bin').write_bytes(a.build_image(P.Path('target/oled/eeprom.bin').read_bytes(), P.Path('target/a52/stereo_wah_clav.ns4p').read_bytes(), 'Stereo Wah Clav'))"
+```
+
+`stereo_wah_clav.ns4p` comes out of the factory backup with `ns4 backup <ns4b> --list ns4p` (find the entry) and `ns4 backup <ns4b> --extract <entry> target/a52/stereo_wah_clav.ns4p`. The factory-EEPROM control uses `target/oled/eeprom.bin` as `arm/eeprom.bin` instead. The boot stream for `lle_engine_run --boot-log` is `target/bulk/boot_log.jsonl` (`tools/arm_bulk_tables.py capture`, lle4-live-audio s5).
+
+Fast: `ns4 render-patch "Program/Bank A/Stereo Wah Clav.ns4p" --backup <ns4b> --events events.json --wav fast.wav`. Exact: `lle_engine_run --dir IMG --ticks 108000 --note-on ... --cc 76800:64:127 ... --npno clavinet_d6.npno --wav lle_raw.wav` with `IMG` built by the recipe below; the Clavinet `.npno` is bound to the SMP chip. All files stay under git-ignored `target/a52/`.
 
 ## 3. Bisect of the exact chain (counters only)
 
@@ -60,10 +76,11 @@ Fast: `ns4 render-patch "Program/Bank A/Stereo Wah Clav.ns4p" --backup <ns4b> --
 | Library file read `0xC0094EA0` | calls | 18 | 18 |
 | Library directory lookup `0xC0096264` | calls | 16 | 16 |
 | Pool reset and volume scan `0xC00BA74C` / `0xC00BA1F8` | calls | 1 / 2 | 1 / 2 |
+| Loader dispatch `0xC00C0444` (manager, op) | calls | **0** | 0 |
 | Load one file `0xC00BA99C` | calls | **0** | 0 |
 | Core select `0xC00AAA58`, binder `0xC00A3988` | calls | **0**, 0 | 0, 0 |
 | `[core+4]`, `[core+8]` | words | 0, 0 | 0, 0 |
-| Note-on 60 at tick 1000: MIDI note-on handler `0xC0085630` (control) | calls | 1 (args note `0x3C`, velocity `0x64`) | 1 |
+| Note-on 60 at tick 1500: MIDI note-on handler `0xC0085630` (control) | calls | 1 (args note `0x3C`, velocity `0x64`) | 1 |
 | same: key object slot 3 `0xC00BC7AC` (control) | calls | 1 | 1 |
 | same: key path DSP post `0xC00B6948`, piano voice start `0xC00A9274` | calls | **0**, 0 | 0, 0 |
 | ARM to DSP messages in 3,000 ticks (comm 0, 1, 2, 4) | count | 3,797 / 8,105 / 1,824 / 1,516 | 3,749 / 8,234 / 1,824 / 1,516 |
@@ -107,7 +124,7 @@ The `B3 Old Forest` row reproduces [lle4-live-audio](lle4-live-audio.md) s3 to t
 ## 6. What this does not show
 
 - The boot stream comes from the Python harness (`Studio Grand` EEPROM), not from `Arm0`; it is assumed program independent ([lle4-live-audio](lle4-live-audio.md) s4). The A:52 run with it is silent for the other reason (unbound sound), so this does not touch the result.
-- The 18 reads and 16 lookups were counted, not decoded: what they asked for (which volume, which file names) is open (OQ49).
+- The 18 reads and 16 lookups were counted, not decoded, and **their return values are not captured in this PR** (`Hook::Count` records entry arguments only). What they asked for (which volume, which file names) and what they returned is open (OQ49); the follow-up PR #746 captures the return values of a served library.
 - A bound sound is not shown to be enough: the Python harness gets 58 messages after a bound note-on ([piano-sound-load](piano-sound-load.md) s3), none of them proved to be the key-flag and weight words PNO core 1 needs. OQ50.
 - Pedal: the exact run sends CC 64 (UART2), but the key path is never reached, so the pedal is not exercised either.
 - One 4.5 s run per engine. No determinism check across runs here (the engine's own digest equality is in [lle-engine-run](lle-engine-run.md)).
