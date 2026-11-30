@@ -87,8 +87,9 @@ impl Core {
         if is_cu0 {
             // AF (ASTAT bit 10) = the last ALU operation was floating-point.
             // VERIFIED: set by float ALU ops (`simd_measured.rs`, ASTAT after FADD/FSUB/FAVG and the
-            // float dual forms) and untouched by the multiplier. ASSUMED (PRM): a fixed-point ALU
-            // op clears it; every probe case started from ASTAT = 0.
+            // float dual forms) and untouched by the multiplier. VERIFIED (`core_measured.rs`, AF preset to 1
+            // before each op): a fixed-point ALU op (14 forms) clears it; a multiply, a shift and a
+            // NOP leave it.
             let af = u32::from(is_float_alu) << 10;
             self.sys.astat_extra[0] = self.sys.astat_extra[0] & !(1 << 10) | af;
         }
@@ -183,6 +184,6 @@ mod tests {
         assert!(c.compute((0x30 << 12) | (1 << 20) | (3 << 8) | (1 << 4) | 2)); // F3 = F1 * F2
         assert_eq!(c.astat(0) >> 10 & 1, 1, "the multiplier leaves AF alone");
         assert!(c.compute((0x01 << 12) | (3 << 8) | (1 << 4) | 2)); // R3 = R1 + R2
-        assert_eq!(c.astat(0) >> 10 & 1, 0, "fixed ALU clears AF (ASSUMED)");
+        assert_eq!(c.astat(0) >> 10 & 1, 0, "fixed ALU clears AF (VERIFIED)");
     }
 }

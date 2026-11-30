@@ -25,4 +25,5 @@ SIMD: `gen_simd_probe.py`, `simd_fixture.txt`, `simd_measured.txt`, `simd_names.
 
 Census diff (every firmware instruction against the simulator): `gen_census_probe.py`, `sim_batch.py`, `census_diff.py`, `census_regress.py`, fixtures `census_*.txt`; results `../sharc-census-diff.md`, check `crates/nord-sharc/src/core/census_regress.rs`.
 
+Core probe (ASTAT.AF, core timer latency): `gen_core_probe.py`, `core_fixture.txt`, `core_measured.txt`, `core_names.json`; results `../sharc-core-probes.md`, check `crates/nord-sharc/src/core/core_measured.rs`.
 Interrupt entry: `gen_irq_entry_probe.py [A3 B12 ...]`, `irqentry_fixture.txt` (built with `dxe2fixture.py --nw --nwcopy`), `irqentry_measured.txt`, `irqentry_names.json`; findings `../sharc-irq-entry.md`, check `crates/nord-sharc/src/core/irq_entry_measured.rs`. The vector table of the C runtime is at normal-word `0x8C000` (vector n at `+4n`).
