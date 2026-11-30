@@ -151,7 +151,7 @@ pub(super) fn effect(v: &View<'_>, op: u8, a: u32) -> Eff {
             plain(n, i64::from(rx as i32).clamp(-lim, lim) as u32)
         }
     };
-    // a fixed ALU operation clears AF (ASSUMED by `alu.rs`, every simulator probe started from
+    // a fixed ALU operation clears AF (VERIFIED by `core_measured.rs`; the earlier probes started from
     // ASTAT = 0; the interpreter does it for every opcode of the unit)
     e.astat_clear |= AF;
     e
