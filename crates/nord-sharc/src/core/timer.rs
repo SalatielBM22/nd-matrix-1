@@ -2,8 +2,9 @@
 //!
 //! The clock counts cycles as executed instructions plus the cycles the core spent without
 //! executing (interrupt entry latency, `IDLE`): one cycle per instruction, i.e. no branch penalty, cache
-//! miss, memory conflict or pipeline stall. MEASURED TO DIFFER from the simulator for branches, one-instruction
-//! loops and `PM` reads (`cycle_measured.rs`, `docs/research/sharc-cycle-costs.md`, bean `ns4-f8ya`).
+//! miss, memory conflict or pipeline stall. VERIFIED: this differs from the ADSP-21489 simulator for branches, one-instruction
+//! loops and `PM` reads, checked by `cycle_measured.rs::model_cycle_counts_differ_from_the_21489_simulator_exactly_where_pinned`
+//! (EMUCLK deltas from `docs/research/sharc-seq/cycle_measured.txt`, exact counts; `docs/research/sharc-cycle-costs.md`, bean `ns4-f8ya`).
 //! `EMUCLK` reads this clock.
 //!
 //! Timer (PRM chapter 5): while `TIMEN` is set `TCOUNT` decrements every cycle; when it
