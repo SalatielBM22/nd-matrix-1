@@ -6,6 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [D274](#d274-the-sy1sy2-fifo-index-word-carries-the-0x80000-isr-bias-by-default) | 2026-11-30 | The SY1SY2 FIFO index word carries the 0x80000 ISR bias by default | proposed |
 | [D272](#d272-ci-runs-dependencies-at-opt-level-2-with-line-tables-only-debuginfo-docs-only-prs-skip-the-rust-jobs-and-the-plugin-bundle-is-its-own-job) | 2026-11-29 | CI runs dependencies at opt-level 2 with line-tables-only debuginfo, docs-only PRs skip the Rust jobs, and the plugin bundle is its own job | proposed |
 | [D271](#d271-uart2-is-a-midi-rate-uart-with-a-full-midi-parser-and-no-keybed-route-was-found-the-lle-input-gets-an-opt-in-paced-mode-and-keeps-the-instant-path-as-default) | 2026-11-28 | UART2 is a MIDI-rate UART with a full MIDI parser and no keybed route was found; the LLE input gets an opt-in paced mode and keeps the instant path as default | proposed |
 | [D268](#d268-the-engines-arm-tick-budget-is-derived-in-one-module-and-selectable-the-legacy-200000-stays-the-default-until-a-cpi-is-accepted) | 2026-11-28 | The engine's ARM tick budget is derived in one module and selectable; the legacy 200,000 stays the default until a CPI is accepted | proposed |
@@ -2882,6 +2883,17 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** The only report we have for #629 is the host's dialog. A panic hook cannot see an access violation, and after the DLL is unloaded no code of ours runs, so a report from this crate could not have diagnosed it. Catching it would need a process-wide structured exception handler inside a host we do not own, which also sees other plugins' crashes: rejected on privacy and safety grounds. No other user-reported crash is on record as a panic, so the benefit of a panic report is unmeasured.
 - **Alternatives:** (a) panic hook now (cheap, but no reported case and it would not have helped #629); (b) vectored exception handler writing module and offset (the only thing that would have named the address, rejected above); (c) automatic upload (rejected: nothing leaves the machine without an explicit opt-in, and no service exists).
 - **Impact:** None in code. Revisit when a user reports a panic, or when a crash is reproduced that a local file would have explained.
+
+### D274. The SY1SY2 FIFO index word carries the 0x80000 ISR bias by default
+
+- **Status:** proposed 2026-11-30, owner to confirm (draft PR; split out of PR #772, bean `ns4-qpol`).
+- **Decided by:** open: the owner. D211 (2026-11-21) rejected this flip until the SY census is rerun and D224 (2026-11-22) kept "the SY model default stays unbiased" after that rerun came out negative for the pitch window; this proposal would supersede those two clauses.
+- **Context:** `DM(0x2400)` is `IDP_DMA_I0`, based on the `0x80000` internal-memory offset (ADSP-214xx HRM section 3, Table 3-2 note). The SY1SY2 start-up sets `R3 = 0x80000` (2 of 2 snapshots of `sharc-live --sy --probe 0x1c062c`; 256 of 256 in [smp-interrupt-rate](research/smp-interrupt-rate.md) s4), which the FIFO consumer adds to the index word. `SyModel::new` stores the plain address, so the consumer sees 64 new pairs in every interrupt (probe run, two FIFO pairs: 9,482 consumer steps per pass against 8,471 with the bias). D199 fixed the SMP chip; D211 added `--index-bias` for SY1SY2 as opt-in.
+- **Decision:** (1) `SyModel::new` defaults to `index_bias = 0x80000` like `SyModel::smp`; `--index-bias 0` restores the plain address. (2) `sharc-ref msg` writes the biased index (one constant, `live_smp::INDEX_BIAS`).
+- **Why:** D136 makes firmware-verified paths the default, and the chip does add `R3`; the plain value only hid the difference behind a flag. The ARM stream does not depend on the model (D224), so no message is lost or applied twice.
+- **Alternatives:** keep it opt-in (D211, D224: nothing breaks and every earlier SY census number keeps its meaning, but the default model replays the ring).
+- **Open before accepting:** the owner's OK (D136 asks for it where no hardware clip exists); the SY and SMP key scenarios of the golden harness once PR 728 lands, to confirm no digest moves; a note on which earlier "SY census" numbers counted consumer steps and so change.
+- **Impact:** `live_sy.rs`, `live_sy_tests.rs`, `bin/sharc_ref/isr.rs`. The `idle` golden digests do not exercise the FIFO.
 
 ### D272. CI runs dependencies at opt-level 2 with line-tables-only debuginfo, docs-only PRs skip the Rust jobs, and the plugin bundle is its own job
 

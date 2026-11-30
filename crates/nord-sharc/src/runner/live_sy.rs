@@ -164,7 +164,7 @@ impl SyModel {
             probe_hits: Vec::new(),
             snaps: Vec::new(),
             fifo_base: FIFO_BASE,
-            index_bias: 0,
+            index_bias: live_smp::INDEX_BIAS,
             cap_addr: FIFO_CAP,
             smp: false,
             pace: 0,
@@ -191,8 +191,11 @@ impl SyModel {
         }
     }
 
-    /// Sets the offset the ISR adds to `DM(0x2400)` (`--index-bias`, opt-in for the SY1SY2 chip,
-    /// D206: its init sets `R3 = 0x80000` like the SMP image, the model stored the plain address).
+    /// Sets the offset the ISR adds to `DM(0x2400)` (`--index-bias`; `0` restores the plain address
+    /// the SY model stored until the SRU decode, `sharc-sru-model.md` s5).
+    /// VERIFIED: the SY1SY2 start-up sets `R3 = 0x80000` (2 of 2 snapshots of `sharc-live --sy --probe 0x1c062c`,
+    /// 256 of 256 in `smp-interrupt-rate.md` s4) and `IDP_DMA_I0` is based on the `0x80000`
+    /// internal-memory offset (ADSP-214xx HRM section 3, Table 3-2 note; `sharc-sru-model.md` s5).
     pub fn with_index_bias(mut self, bias: u32) -> Self {
         self.index_bias = bias;
         self
@@ -382,7 +385,10 @@ mod tests {
     #[test]
     fn the_smp_model_has_its_own_fifo_bias_and_cap_word_the_sy_model_none() {
         let sy = SyModel::new(2);
-        assert_eq!((sy.index_bias, sy.cap_addr), (0, FIFO_CAP));
+        assert_eq!(
+            (sy.index_bias, sy.cap_addr),
+            (live_smp::INDEX_BIAS, FIFO_CAP)
+        );
         let smp = SyModel::smp(2);
         assert_eq!(smp.index_bias, live_smp::INDEX_BIAS);
         assert_eq!(smp.cap_addr, live_smp::FIFO_CAP);
@@ -390,12 +396,9 @@ mod tests {
     }
 
     #[test]
-    fn the_index_bias_is_settable_on_the_sy_model_and_defaults_off() {
-        assert_eq!(SyModel::new(2).index_bias, 0);
-        assert_eq!(
-            SyModel::new(2).with_index_bias(0x8_0000).index_bias,
-            live_smp::INDEX_BIAS
-        );
+    fn the_index_bias_is_one_verified_offset_on_both_chips_and_zero_restores_the_plain_index() {
+        assert_eq!(SyModel::new(2).index_bias, live_smp::INDEX_BIAS);
+        assert_eq!(SyModel::new(2).with_index_bias(0).index_bias, 0);
         let smp = SyModel::smp(2).with_index_bias(0);
         assert_eq!((smp.index_bias, smp.cap_addr), (0, live_smp::FIFO_CAP));
     }
