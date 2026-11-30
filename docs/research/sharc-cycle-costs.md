@@ -23,8 +23,6 @@ Question: does the model's cycle count (1 cycle per instruction plus interrupt s
 | `PM` data read | 2 | 1 | +1 (instruction fetch conflict) |
 | `DM` + `PM` dual read | 3 | 1 | +2 |
 
-The second pass of every case equals the first: no first-run or cache effect here (no instruction cache involved in these short runs).
-
 ## Implications
 
 * The model's core clock (`EMUCLK`, `TCOUNT`, timer interrupts, the pass scheduler) counts instructions, so code with many branches runs faster in model cycles than on the simulator. The reference for audio parity is cycle budget per pass (`TPERIOD`-style stopwatch in the FX start-up, ISR spacing): the effect scales with the branch density of the firmware.
