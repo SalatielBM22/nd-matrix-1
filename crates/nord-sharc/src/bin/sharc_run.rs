@@ -1,4 +1,4 @@
-//! `sharc-run IMAGE ENTRY MAX_STEPS [--dev ADDR=VALUE]... [--poke STEP:ADDR=VALUE]... [--irq N@STEP]... [--flag N=LEVEL]... [--set REG=VALUE]... [--dump ADDR:COUNT]... [--watch ADDR] [--regs] [--lenient] [--skips] [--isa] [--enter STEP:PC]... [--trace N] [--sc57x CORE] [--l2 ADDR:FILE]... [--spi2-rx W,W]... [--sec-raise ID]... [--spi-boot IMAGE[:OFFSET]]`
+//! `sharc-run IMAGE ENTRY MAX_STEPS [--dev ADDR=VALUE]... [--poke STEP:ADDR=VALUE]... [--irq N@STEP]... [--flag N=LEVEL]... [--set REG=VALUE]... [--dump ADDR:COUNT]... [--watch ADDR] [--regs] [--lenient] [--skips] [--isa] [--enter STEP:PC]... [--trace N] [--sc57x CORE] [--l2 ADDR:FILE]... [--spi2-rx W,W]... [--sec-raise ID]... [--spi-boot IMAGE[:OFFSET]] [--census] [--sru] [--sru-csv FILE]`
 //! runs a flat SRAM image from a short-word entry address, optionally scripting device registers,
 //! writing data words at a given step (a host command) and printing the last N pcs.
 //!
@@ -6,6 +6,7 @@
 //! early, the faulting instruction in the listing format of `sharc-disasm`. Use the images written
 //! by `python tools/ns4_dsp_ldr.py IMG --sram DIR` and the section entry value (for example
 //! `0x1211E3` for the FX image).
+use nord_sharc::core::periph::sru_replay::{csv as sru_csv_text, report as sru_report, Start};
 use nord_sharc::core::{vector_by_name, Core, Fault};
 use nord_sharc::visa::{classify, classify_isa, decode_text, Insn};
 use std::process::ExitCode;
@@ -103,6 +104,9 @@ fn run(args: &[String]) -> Result<String, String> {
     let mut watch = u32::MAX;
     let mut show_regs = false;
     let mut histogram = false;
+    let mut census = false;
+    let mut sru = false;
+    let mut sru_csv: Option<String> = None;
     let mut trace = 0usize;
     let mut lenient = false;
     let mut isa = false;
@@ -203,6 +207,12 @@ fn run(args: &[String]) -> Result<String, String> {
                 ));
             }
             "--skips" => histogram = true,
+            "--census" => census = true,
+            "--sru" => sru = true,
+            "--sru-csv" => {
+                sru_csv = Some(it.next().ok_or("--sru-csv needs FILE")?.clone());
+                sru = true;
+            }
             "--regs" => show_regs = true,
             "--watch" => {
                 watch = parse_number(it.next().ok_or("--watch needs ADDR")?).ok_or("bad --watch")?
@@ -238,7 +248,7 @@ fn run(args: &[String]) -> Result<String, String> {
     }
     let [image, entry, max_steps] = positional.as_slice() else {
         return Err(
-            "usage: sharc-run IMAGE ENTRY MAX_STEPS [--dev A=V]... [--poke STEP:ADDR=VALUE]... [--irq N@STEP]... [--flag N=LEVEL]... [--set REG=VALUE]... [--dump ADDR:COUNT]... [--watch ADDR] [--regs] [--lenient] [--skips] [--isa] [--enter STEP:PC]... [--trace N] [--sc57x CORE] [--l2 ADDR:FILE]... [--spi2-rx W,W]... [--sec-raise ID]... [--spi-boot IMAGE[:OFFSET]]".to_string(),
+            "usage: sharc-run IMAGE ENTRY MAX_STEPS [--dev A=V]... [--poke STEP:ADDR=VALUE]... [--irq N@STEP]... [--flag N=LEVEL]... [--set REG=VALUE]... [--dump ADDR:COUNT]... [--watch ADDR] [--regs] [--lenient] [--skips] [--isa] [--enter STEP:PC]... [--trace N] [--sc57x CORE] [--l2 ADDR:FILE]... [--spi2-rx W,W]... [--sec-raise ID]... [--spi-boot IMAGE[:OFFSET]] [--census] [--sru] [--sru-csv FILE]".to_string(),
         );
     };
     let data = std::fs::read(image).map_err(|e| format!("{image}: {e}"))?;
@@ -274,6 +284,13 @@ fn run(args: &[String]) -> Result<String, String> {
         core.enable_spi_boot(words.iter().map(|w| u32::from_le_bytes(*w)).collect());
     }
     core.lenient = lenient;
+    if sru {
+        // the registers hold their hardware reset routing before the firmware's read-modify-writes
+        core.seed_sru_reset();
+    }
+    if census || sru {
+        core.enable_access_log();
+    }
     core.fast_float = fast_float;
     core.watch = watch;
     core.pc = entry;
@@ -368,6 +385,20 @@ fn run(args: &[String]) -> Result<String, String> {
     }
     if show_regs {
         out.push_str(&register_dump(&core));
+    }
+    if sru {
+        if let Some(l) = core.access_log() {
+            out.push_str(&sru_report(l.sru_writes(), Start::Reset));
+            if let Some(path) = &sru_csv {
+                std::fs::write(path, sru_csv_text(l.sru_writes()))
+                    .map_err(|e| format!("{path}: {e}"))?;
+            }
+        }
+    }
+    if census {
+        if let Some(l) = core.access_log() {
+            out.push_str(&l.table());
+        }
     }
     if histogram {
         out.push_str(&skip_histogram(&core));
@@ -582,6 +613,38 @@ mod tests {
         assert!(text.contains("steps 1 pc 0x8c001"), "{text}");
         assert!(text.contains("unimplemented at 0x8c001: 10a"), "{text}");
         std::fs::remove_file(isa_path).ok();
+    }
+
+    #[test]
+    fn census_and_sru_options_print_their_reports_and_write_the_csv() {
+        let path = std::env::temp_dir().join("nord_sharc_run_sru_test.bin");
+        std::fs::write(&path, vec![0u8; 0x24_0000 + 16]).unwrap();
+        let p = path.to_string_lossy().to_string();
+        let csv = std::env::temp_dir().join("nord_sharc_run_sru_test.csv");
+        let csv_s = csv.to_string_lossy().to_string();
+        let a = |extra: &[&str]| {
+            let mut v = vec![p.clone(), "0x120000".into(), "1".into()];
+            v.extend(extra.iter().map(|s| s.to_string()));
+            v
+        };
+        let text = run(&a(&["--census", "--sru"])).unwrap();
+        assert!(
+            text.contains("sru: 0 writes to 0 registers, start value hardware reset"),
+            "{text}"
+        );
+        assert!(
+            text.contains("last pc  register"),
+            "the census header names the column: {text}"
+        );
+        assert!(!run(&a(&[])).unwrap().contains("sru:"), "off by default");
+        run(&a(&["--sru-csv", &csv_s])).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(&csv).unwrap(),
+            "seq,pc,register,address,value\n"
+        );
+        assert!(run(&a(&["--sru-csv"])).is_err());
+        std::fs::remove_file(path).ok();
+        std::fs::remove_file(csv).ok();
     }
 
     #[test]

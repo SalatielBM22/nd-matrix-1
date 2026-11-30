@@ -13,7 +13,7 @@
 //!
 //! Provenance (`docs/research/sy-smp-audio.md` section 2): the FIFO pair format and the read
 //! pointer reset to `0x93046` are VERIFIED from the SY1SY2 listing `0x1C0638..0x1C064B`; the write
-//! index `DM(0x2400)` stands in for the external-port DMA that the ARM drives (ASSUMED: the
+//! index `DM(0x2400)` is the IDP DMA index register of the DAI, written here by the harness (ASSUMED: the
 //! channel is not modelled, the harness writes the index itself).
 use crate::exec::Runner;
 use crate::script::{parse_addr, parse_number, parse_value, Cmd};
@@ -28,6 +28,9 @@ pub const FIFO_BASE: u32 = 0x93046;
 pub const FIFO_RESET_VECTOR: u8 = 13;
 /// DMA write index register of the FIFO (an IOP address, read by the ISR as `DM(0x2400)`).
 pub const FIFO_INDEX: u32 = 0x2400;
+/// VERIFIED: the ISR adds `R3 = 0x80000` to the index word (`R3` at the consumer, SY1SY2 and SMP,
+/// `docs/research/sru-routing.md` s5), so the word holds the write address minus this offset.
+pub const FIFO_INDEX_BIAS: u32 = 0x8_0000;
 
 /// Parses `irq` and `msg`; `None` when `cmd` is not one of them.
 pub fn parse(cmd: &str, pos: &[String], opts: &Opts) -> Option<Result<Cmd, String>> {
@@ -185,7 +188,10 @@ impl Runner {
         self.core
             .dm_write(at, word0)
             .and_then(|()| self.core.dm_write(at + 1, value))
-            .and_then(|()| self.core.dm_write(FIFO_INDEX, at + 2))
+            .and_then(|()| {
+                self.core
+                    .dm_write(FIFO_INDEX, (at + 2).wrapping_sub(FIFO_INDEX_BIAS))
+            })
             .map_err(|a| format!("bad FIFO address 0x{a:x}"))?;
         self.fifo_wr = at + 2;
         Ok(())
@@ -292,7 +298,10 @@ mod tests {
         assert_eq!(r.core.dm_read(FIFO_BASE).unwrap(), 0x92414);
         assert_eq!(r.core.dm_read(FIFO_BASE + 1).unwrap(), 0x1c07cd);
         assert_eq!(r.core.dm_read(FIFO_BASE + 2).unwrap(), 0x2000_1234);
-        assert_eq!(r.core.dm_read(FIFO_INDEX).unwrap(), FIFO_BASE + 4);
+        assert_eq!(
+            r.core.dm_read(FIFO_INDEX).unwrap(),
+            FIFO_BASE + 4 - FIFO_INDEX_BIAS
+        );
     }
 
     #[test]

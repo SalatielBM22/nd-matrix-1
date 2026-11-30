@@ -4,6 +4,9 @@
 //! (`docs/research/dsp-peripherals-audio.md` section 2). Pure bookkeeping, no model behaviour.
 use std::collections::BTreeMap;
 
+/// Most SRU writes one log keeps (the images write a few dozen).
+const SRU_HISTORY_MAX: usize = 4096;
+
 /// Reads, writes and last values of one address.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Access {
@@ -23,6 +26,8 @@ pub struct AccessLog {
     map: BTreeMap<u32, Access>,
     /// Counts at the last [`AccessLog::mark`], to report the accesses of one pass.
     marked: BTreeMap<u32, (u64, u64)>,
+    /// Every write to an SRU/SRU2 register in order: `(address, value, pc)` (see `sru_writes`).
+    sru_writes: Vec<(u32, u32, u32)>,
 }
 
 impl AccessLog {
@@ -39,6 +44,9 @@ impl AccessLog {
         let a = self.map.entry(addr).or_default();
         a.writes += 1;
         a.last_write = Some(value);
+        if super::sru::reg_at(addr).is_some() && self.sru_writes.len() < SRU_HISTORY_MAX {
+            self.sru_writes.push((addr, value, pc));
+        }
         a.last_pc = pc;
     }
 
@@ -68,19 +76,26 @@ impl AccessLog {
         self.map.iter().map(|(k, a)| (*k, a))
     }
 
+    /// Every write to an SRU or SRU2 register in order: `(address, value, pc)`.
+    pub fn sru_writes(&self) -> &[(u32, u32, u32)] {
+        &self.sru_writes
+    }
+
     /// Text table of every address: counts, last values and last pc.
     pub fn table(&self) -> String {
-        let mut out =
-            String::from("address      reads    writes  last write  last read   last pc\n");
+        let mut out = String::from(
+            "address      reads    writes  last write  last read   last pc  register\n",
+        );
         for (addr, a) in self.entries() {
             let hex = |v: Option<u32>| v.map_or("-".to_string(), |v| format!("0x{v:08x}"));
             out.push_str(&format!(
-                "0x{addr:08x} {:8} {:9}  {:>10}  {:>10}  0x{:06x}\n",
+                "0x{addr:08x} {:8} {:9}  {:>10}  {:>10}  0x{:06x}  {}\n",
                 a.reads,
                 a.writes,
                 hex(a.last_write),
                 hex(a.last_read),
-                a.last_pc
+                a.last_pc,
+                super::sru::label(addr).unwrap_or("")
             ));
         }
         out
@@ -106,5 +121,11 @@ mod tests {
         assert_eq!(l.since_mark(), vec![(0x3E021, 1, 0)]);
         let t = l.table();
         assert!(t.contains("0x0003e021") && t.contains("0x00000008"), "{t}");
+        assert!(!t.contains("SRU"), "other addresses carry no register name");
+        l.write(0x2431, 1, 2);
+        assert!(
+            l.table().contains("SRU_CLK1"),
+            "SRU registers carry their name"
+        );
     }
 }
