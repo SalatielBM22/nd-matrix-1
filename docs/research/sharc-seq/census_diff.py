@@ -23,6 +23,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, '..', '..', '..', 'tools'))
 import gen_census_probe as gen  # noqa: E402
+import resume  # noqa: E402
 
 SCR_WORDS = 512
 SPECIAL = [0, 1, 0xFFFFFFFF, 0x7FFFFFFF, 0x80000000, 0x3F800000, 0xBF800000, 0x7F800000, 0xFF800000,
@@ -147,23 +148,53 @@ def run(cmd, outfile=None):
         sys.exit('failed: %s' % ' '.join(cmd))
 
 
-def run_sim(dxe, cases, out, jobs, target='21489'):
-    """Runs sim_batch.py on `jobs` shards of the case file in parallel (one simulator per process)."""
+def split_shards(cases, jobs):
+    """Splits the case file into `jobs` shard texts (each repeats the header line)."""
     lines = open(cases).read().split(chr(10))
     head, body = lines[0], [l for l in lines[1:] if l]
-    size = -(-len(body) // jobs)
-    shards = [body[k:k + size] for k in range(0, len(body), size)]
-    procs = []
-    for k, sh in enumerate(shards):
+    size = max(1, -(-len(body) // jobs))
+    return [(head + chr(10) + chr(10).join(body[k:k + size]) + chr(10), len(body[k:k + size]))
+            for k in range(0, len(body), size)]
+
+
+def run_sim(dxe, cases, out, jobs, target='21489', resume_run=False, retries=2):
+    """Runs sim_batch.py on `jobs` shards of the case file in parallel (one simulator per process).
+
+    One line per case reaches each shard output as soon as the case finishes. With `resume_run` a
+    shard keeps the lines it already has (when its cases are unchanged) and a finished shard is not
+    started again. A shard whose simulator crashed is restarted with `--resume` up to `retries`
+    times; if shards are still short after that, the run stops without writing `out`, and the same
+    command with `--resume` continues where each shard stopped."""
+    shards = split_shards(cases, jobs)
+    todo = []
+    for k, (text, n) in enumerate(shards):
         c, o = '%s.%d' % (cases, k), '%s.%d' % (out, k)
-        open(c, 'w').write(head + chr(10) + chr(10).join(sh) + chr(10))
-        cmd = [sys.executable, os.path.join(HERE, 'sim_batch.py'), dxe, c, '--output', o, '--target', target]
-        procs.append((subprocess.Popen(cmd, stdout=subprocess.DEVNULL), o))
+        keep = resume_run and resume.same_cases(c, text)
+        if not keep:
+            resume.discard(o)
+            open(c, 'w').write(text)
+        todo.append((k, c, o, n))
+    first = True
+    for _ in range(retries + 1):
+        todo = [t for t in todo if not resume.shard_complete(t[2], t[3])]
+        if not todo:
+            break
+        procs = []
+        for k, c, o, n in todo:
+            cmd = [sys.executable, os.path.join(HERE, 'sim_batch.py'), dxe, c, '--output', o, '--target', target]
+            if resume_run or not first:   # a first, fresh run overwrites; every later start continues
+                cmd.append('--resume')
+            procs.append(subprocess.Popen(cmd, stdout=subprocess.DEVNULL))
+        for p in procs:
+            p.wait()
+        first = False
+    todo = [t for t in todo if not resume.shard_complete(t[2], t[3])]
+    if todo:
+        sys.exit('shards incomplete (%s); rerun the same command with --resume'
+                 % ', '.join('%s %d/%d' % (o, resume.complete_lines(o), n) for _, _, o, n in todo))
     with open(out, 'w') as f:
-        for p, o in procs:
-            if p.wait():
-                sys.exit('shard failed: ' + o)
-            f.write(open(o).read())
+        for k in range(len(shards)):
+            f.write(open('%s.%d' % (out, k)).read())
 
 
 def report(meta, sim_path, model_path, n_state, path):
@@ -206,6 +237,9 @@ def main():
     ap.add_argument('--reuse-sim', action='store_true', help='keep sim.txt, rerun only the model and the report')
     ap.add_argument('--target', default='21489', choices=['21489', '21571'], help='simulator the cases run on')
     ap.add_argument('--jobs', type=int, default=1, help='parallel simulator processes')
+    ap.add_argument('--resume', action='store_true',
+                    help='continue an interrupted simulator run in --work (same --jobs/--seed/--states/--sample)')
+    ap.add_argument('--retries', type=int, default=2, help='restarts of a crashed simulator shard before giving up')
     a = ap.parse_args()
     os.makedirs(a.work, exist_ok=True)
     items = sorted((it for it in load_instructions(a.images).items() if usable(it)), key=lambda it: it[0])
@@ -217,10 +251,8 @@ def main():
     print('%d instructions, %d cases' % (len(items), len(meta)))
     if a.reuse_sim:   # sim.txt from an earlier run with the same --seed/--states/--sample
         pass
-    elif a.jobs > 1:
-        run_sim(a.dxe, cases, simo, a.jobs, a.target)
     else:
-        run([sys.executable, os.path.join(HERE, 'sim_batch.py'), a.dxe, cases, '--output', simo, '--target', a.target])
+        run_sim(a.dxe, cases, simo, a.jobs, a.target, a.resume, a.retries)
     run(['cargo', 'run', '-q', '-p', 'nord-sharc', '--bin', 'sharc_census_run', '--', a.fixture, cases], modo)
     bad = report(meta, simo, modo, gen.N_STATE, os.path.join(a.work, 'report.txt'))
     print('%d differing cases, see %s' % (bad, os.path.join(a.work, 'report.txt')))

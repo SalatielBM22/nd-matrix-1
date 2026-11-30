@@ -53,6 +53,6 @@ Result: no compute word of any image is unmodelled any more. Every remaining sto
 
 ## Follow-ups
 
-1. Measure `SSIR/SUIR/USIR/UUIR` and the `SHP/SHF/FTA/FTB/FTC/FR` transfers on the CCES simulator (`FMTS` of `gen_fixed_probe.py`).
+1. `SSIR/SUIR/USIR/UUIR` are done (PR #61, see Implications). Still open: the `SHP/SHF/FTA/FTB/FTC/FR` transfers on the CCES simulator (`FMTS` of `docs/research/sharc-fixed/gen_fixed_probe.py`); no firmware image uses them, so low priority.
 2. Provide ARM-side tables (FX Core2 `0xC02C2` handler pointers, PNO Core1 module table) so the passes run past the null calls, via `sharc-org --msg` as in `dsp-rx-protocol.md`.
 3. Verify the `0x120300` unpack output against the Python model of the byte layout.

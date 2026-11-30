@@ -105,6 +105,9 @@ python gen_census_probe.py OUT && cc21k -proc ADSP-21489 -si-revision any -g -O0
 python dxe2fixture.py OUT/cens.dxe census_fixture.txt --code 124300 1245D0 --data B2000 B2001 --entry 124300 --exit 1245CE --out B206C 107 \
   --sym _slot 124462 --sym _st B2001 --sym _res B206C --sym _scr B20D7 --sym _done B2000   # addresses from elfsyms
 python census_diff.py IMG OUT/cens.dxe census_fixture.txt --work WORK --jobs 16
+# interrupted (crash, reboot)? same command plus --resume keeps every finished case line and
+# continues each shard; a crashed shard is also restarted by itself (--retries, default 2)
+python census_diff.py IMG OUT/cens.dxe census_fixture.txt --work WORK --jobs 16 --resume
 python census_freq.py IMG --list      # occurrences per shape (counts and addresses)
 python census_probe.py OUT/cens.dxe census_fixture.txt --work W2 --parcels-file LIST --states 6 --keep NAME
 python census_regress.py IMG OUT/cens.dxe census_fixture.txt --work WORK     # rebuilds census_cases/measured

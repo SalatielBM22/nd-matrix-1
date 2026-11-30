@@ -7,7 +7,9 @@
 //! CFG bits VERIFIED from `BITP_DMA_CFG_*`: EN 0, WNR 1, PSIZE 4, MSIZE 8, FLOW 12 (1 auto, 4 list,
 //! 5 array), TWAIT 15, NDSIZE 16, INT 20, TRIG 22, TWOD 26.
 //!
-//! Descriptor layout ASSUMED, consistent with every ring in the ORG loader data (`sharc-chip-identity.md`
+//! Descriptor layout ASSUMED (the header only gives the register order `DSCPTR_NXT, ADDRSTART, CFG, XCNT,
+//! XMOD, YCNT, YMOD` at `+0x00..+0x18`, which the descriptor words follow; the in-memory format is not in
+//! the header), consistent with every ring in the ORG loader data (`sharc-chip-identity.md`
 //! section 5): in list mode a descriptor is `[next, ADDRSTART, CFG, XCNT, XMOD, YCNT, YMOD]`
 //! truncated to `1 + NDSIZE` words, in array mode the `NDSIZE` words without `next`. At the end of
 //! a row of a 2D unit the address moves by YMOD from the last element instead of by XMOD.

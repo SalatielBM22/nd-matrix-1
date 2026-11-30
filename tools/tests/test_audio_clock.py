@@ -170,3 +170,25 @@ def test_main_prints_each_report_and_fails_on_a_missing_hit(tmp_path, capsys):
     assert a.main(["chain"]) == 0
     out = capsys.readouterr().out
     assert "9216.0000 cycles per frame" in out and "+10.00 ppm" in out
+
+
+def test_the_tool_and_the_rust_clock_module_agree_on_the_shared_constants():
+    """`tools/audio_clock.py` and `crates/nord-sharc/src/audio_clock.rs` keep one copy each of the
+    PLL numbers; this fails when only one side changes."""
+    import re
+
+    path = os.path.join(
+        os.path.dirname(__file__), "..", "..", "crates", "nord-sharc", "src", "audio_clock.rs"
+    )
+    with open(path, encoding="utf-8") as f:
+        src = f.read()
+
+    def const(name: str) -> float:
+        m = re.search(rf"pub const {name}: (?:u32|f64) = ([0-9_.e]+);", src)
+        assert m, name
+        return float(m.group(1).replace("_", ""))
+
+    assert const("PLL2148X_PLLM") == a.EXPECTED_PLLM
+    assert const("PLL2148X_VCO_MAX_HZ") == a.VCO_MAX_HZ
+    assert const("PLL2148X_CCLK_MAX_HZ") == a.CCLK_MAX_HZ
+    assert const("PLL2148X_PLLD") == a.EXPECTED_PLLD

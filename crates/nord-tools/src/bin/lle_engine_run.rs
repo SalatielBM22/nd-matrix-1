@@ -9,6 +9,7 @@
 //!                [--arm-tier baseline|sb|sb-native] [--sharc-tier interp|uop|uop-native]
 //!                [--warmup N] [--telemetry FILE] [--check-baseline]
 //!                [--tick-budget legacy|hardware|N] [--delivery] [--input-mode instant|paced]
+//!                [--cc TICK:CONTROLLER:VALUE]... [--boot-log FILE] [--volume 0..127]
 //!   DIR      image directory, layout in `nord_lle::load` (arm/, PNO/, ORG/, SY/, SMP/, FX/)
 //!   --ticks  ARM timer ticks to run after the boot (24,000 = 1 s of virtual time), default 2400
 //!   --runs   how many times to run the whole thing for the determinism check (default 2)
@@ -25,6 +26,8 @@
 //!            456 MHz / 24 kHz at CPI 1) or a count (`nord_lle::tick_budget`, D268)
 //!   --delivery  keeps the message log and prints the pass-and-order and content digests and the
 //!            delivery passes (the log grows with the run, so it is off by default)
+//!   --boot-log / --volume  replay the recorded boot DSP stream and inject a master volume
+//!            event (`boot.rs`); without them every program renders digital silence
 //!   a fault in any run exits non-zero; data bytes (note, velocity) must be 0..=127
 //! ```
 use args::{parse, Args};
@@ -44,6 +47,8 @@ use std::time::Instant;
 
 #[path = "lle_engine_run/args.rs"]
 mod args;
+#[path = "lle_engine_run/boot.rs"]
+mod boot;
 #[path = "lle_engine_run/digests.rs"]
 mod digests;
 #[path = "lle_engine_run/report.rs"]
@@ -105,10 +110,11 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
                 arm.boot_insns,
                 arm.tick_insns
             );
-            match a.input {
+            let host: Box<dyn ArmHost> = match a.input {
                 InputMode::Instant => Box::new(arm),
                 mode => Box::new(PacedHost::new(arm, mode)),
-            }
+            };
+            a.boot.wrap(host)?
         }
         (None, false) => return Err(
             "ARM images missing (arm/bank0_CODE.bin, bank0_SRAM.bin); use --no-arm for DSP only"
