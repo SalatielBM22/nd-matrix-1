@@ -86,8 +86,8 @@ impl Core {
         let e = t.expiries_by(now - t.base_cycle);
         if e > t.seen {
             self.timer.seen = e;
-            self.raise_interrupt(4);
-            self.raise_interrupt(32);
+            self.raise_from_timer(4);
+            self.raise_from_timer(32);
         }
     }
 

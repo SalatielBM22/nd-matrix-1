@@ -107,6 +107,8 @@ pub const FIELDS: &[&str] = &[
     "irq_serviced",
     "irq_scheduled",
     "irq_wake_at",
+    "irq_hold_until",
+    "irq_entry_stall",
     "timer",
     "banks",
     "skipped",
@@ -233,6 +235,8 @@ pub fn exact_diff(a: &Core, b: &Core) -> Option<ExactDiff> {
     same_debug!("irq_serviced", a.irq.serviced, b.irq.serviced);
     same!("irq_scheduled", &a.irq.scheduled, &b.irq.scheduled);
     same!("irq_wake_at", a.irq.wake_at, b.irq.wake_at);
+    same!("irq_hold_until", a.irq.hold_until, b.irq.hold_until);
+    same!("irq_entry_stall", a.irq.entry_stall, b.irq.entry_stall);
     same!("timer", timer_of(a), timer_of(b));
     same!("banks", banks_of(a), banks_of(b));
     same!(

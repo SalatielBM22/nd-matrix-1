@@ -72,7 +72,7 @@ No section executes `IDLE`: the hypothesis "the FX Core2 idle loop waits for IDL
 | Type 19a field layout | VERIFIED | `1600 0000 0028` = `i0 = modify(i0, 0x28)` (ADI) and the existing decoder; `BITREV` bit 39 per the decoder text |
 | `IDLE` = parcel `0x0081`/`0x0091` | VERIFIED | ADI prints both as `idle` |
 | Timer enable/disable latency (2/1 cycles), period = TPERIOD + 1 | ASSUMED | PRM Figure 5-2 and text, no hardware measurement |
-| Interrupt entry stall 4 cycles (+1 from IDLE), 1 cycle per instruction | ASSUMED | PRM 4-30; no cache or stall model |
+| Interrupt entry: software latch 2 instructions then 4 idle cycles, timer 1 instruction then 5, `RTI` +3 (+1 after a status-stack interrupt), +1 from IDLE; 1 cycle per instruction | VERIFIED (software, timer, `RTI`); ASSUMED (other sources, IDLE) | [sharc-irq-entry.md](sharc-irq-entry.md); no cache model |
 | `EMUCLK2` = upper half of the clock, `FADDR`/`DADDR` = pc | ASSUMED | name only |
 | LADDR termination code `0x0F` for `LCE`, PC stack drop on overflow | ASSUMED | no data |
 | `PX` low word for `PX`/`PX1` | ASSUMED | PRM calls PX 48-bit/64-bit |
