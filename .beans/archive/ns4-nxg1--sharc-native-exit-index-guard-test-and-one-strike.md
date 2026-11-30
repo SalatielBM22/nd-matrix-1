@@ -1,7 +1,7 @@
 ---
 # ns4-nxg1
 title: 'SHARC native tier: test the exit-index guard, one-strike poison, wiring gate'
-status: in-progress
+status: completed
 type: task
 created_at: 2026-11-30T18:30:00Z
 updated_at: 2026-11-30T18:30:00Z
@@ -19,7 +19,7 @@ Run the SHARC cores bit-exact in real time (`ns4-lle1`): the native tier may ent
 - [x] One strike: the first bad exit poisons the table, every later entry of that engine runs Tier 1 and equals `exec::run_block`; the flag survives `reset_stats` and `tombstone`
 - [x] Spec 12.7 says fail-loud, documents the one-strike rule and states the gate for enabling the feature and the tier (the feature is wired behind `uop-native`; install is not called yet), with the four cause candidates
 - [x] OQ53 states the gate: N consecutive green macOS runs (N at least 10) AND an arm64 loop of 30 or more passes, and the cause candidates
-- [ ] CI green on the PR head (Rust 1.100.0, three operating systems)
+- [x] CI green on the PR head (`17370bda`: Rust 1.100.0 on macOS, Windows and Ubuntu, cargo-about, copyleft, DCO, CodeQL)
 
 ## Out of Scope
 Finding the root cause of the macOS failures (needs an arm64 host: icache invalidation after writing code, W^X toggling, slot reuse after `drop_block`, an arm64 lowering fault), the wiring itself (`drive/`, `runner/`), slot reclaim (`ns4-hpcb`).
@@ -28,4 +28,5 @@ Finding the root cause of the macOS failures (needs an arm64 host: icache invali
 - `native/enter.rs`: `enter` checks `NativeTable::is_poisoned` first (Tier 1, counted as declined), poisons the table before `bad_exit` panics; three tests with stub block functions (`leaves_the_index_unset`, `stores_an_index_past_the_block`).
 - `native/cache.rs`: `NativeTable::poison` / `is_poisoned` (a `Cell<bool>`), one test.
 - `docs/specs/sharc-uop.md` 12.7, `docs/OPEN-QUESTIONS.md` OQ53.
+- Review round: gate restated against what is wired (the tier is opt-in behind `uop-native`; nothing outside `native/` calls `uop_native_install` yet), cause candidates added to OQ53 and 12.7, test imports grouped.
 - Mutation check: with the guard replaced by `if false && ...`, the three new tests fail; restored, all pass.
