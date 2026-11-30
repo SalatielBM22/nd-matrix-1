@@ -97,6 +97,8 @@ pub(in crate::core) fn nested_rows() -> Vec<Row> {
         "IrqState"."stall" => "irq_stall": |c| c.irq.stall ^= 1;
         "IrqState"."due" => "irq_due": |c| c.irq.due ^= 1;
         "IrqState"."wake_at" => "irq_wake_at": |c| c.irq.wake_at ^= 1;
+        "IrqState"."hold_until" => "irq_hold_until": |c| c.irq.hold_until ^= 1;
+        "IrqState"."entry_stall" => "irq_entry_stall": |c| c.irq.entry_stall ^= 1;
         "IrqState"."taken" => "irq_taken": |c| c.irq.taken ^= 1;
         "Serviced"."vector" => "irq_serviced": |c| c.irq.serviced[0].vector ^= 1;
         "Serviced"."status_pushed" => "irq_serviced": |c| c.irq.serviced[0].status_pushed ^= true;

@@ -43,7 +43,7 @@ pub struct CoreSnap {
     loops: Vec<LoopFrame>,
     pending: Option<Pending>,
     irq_words: [u32; 6],
-    irq_wide: [u64; 4],
+    irq_wide: [u64; 6],
     irq_serviced: Vec<Serviced>,
     irq_scheduled: Vec<(u64, u8)>,
     timer: (u32, u32, bool, u64, u32, u64),
@@ -91,7 +91,14 @@ impl CoreSnap {
                 c.irq.window_lo,
                 c.irq.window_len,
             ],
-            irq_wide: [c.irq.stall, c.irq.due, c.irq.taken, c.irq.wake_at],
+            irq_wide: [
+                c.irq.stall,
+                c.irq.due,
+                c.irq.taken,
+                c.irq.wake_at,
+                c.irq.hold_until,
+                c.irq.entry_stall,
+            ],
             irq_serviced: c.irq.serviced.clone(),
             irq_scheduled: c.irq.scheduled.clone(),
             timer: (
@@ -153,6 +160,7 @@ impl CoreSnap {
         (c.irq.ivt_base, c.irq.window_lo, c.irq.window_len) = (w[3], w[4], w[5]);
         let v = &self.irq_wide;
         (c.irq.stall, c.irq.due, c.irq.taken, c.irq.wake_at) = (v[0], v[1], v[2], v[3]);
+        (c.irq.hold_until, c.irq.entry_stall) = (v[4], v[5]);
         c.irq.serviced.clone_from(&self.irq_serviced);
         c.irq.scheduled.clone_from(&self.irq_scheduled);
         let t = &mut c.timer;
