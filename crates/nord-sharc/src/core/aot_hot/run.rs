@@ -75,6 +75,10 @@ impl Core {
     /// [`Core::run`] with the block hook: identical results, but an enabled block runs as one
     /// call whenever the pc reaches its start with room for all of its steps.
     pub fn run_aot(&mut self, max_steps: u64) -> Option<Fault> {
+        // SHARC+ rules live in the interpreter only (docs/research/sharc-plus-census.md, ns4-nide)
+        if self.sharc_plus {
+            return self.run(max_steps);
+        }
         let limit = self.steps + max_steps;
         while self.steps < limit {
             if self.aot_try(limit) {
@@ -94,6 +98,21 @@ impl Core {
 #[cfg(test)]
 mod tests {
     use super::super::support::{nop_block, simd_core};
+
+    #[test]
+    fn a_sharc_plus_core_never_enters_a_block() {
+        for (plus, calls) in [(false, 1), (true, 0)] {
+            let mut a = simd_core();
+            a.sharc_plus = plus;
+            a.aot_install(vec![nop_block(a.pc, 2)]);
+            assert_eq!(a.run_aot(2), None);
+            assert_eq!(
+                (a.steps, a.aot_hot_stats().calls),
+                (2, calls),
+                "plus = {plus}"
+            );
+        }
+    }
 
     #[test]
     fn hook_enters_by_bitmap_counts_steps_and_matches_the_interpreter() {

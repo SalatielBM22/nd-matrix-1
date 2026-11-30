@@ -47,11 +47,11 @@ pub(super) fn shift_imm_params(w: u64) -> Option<(u64, usize, usize, u32)> {
 /// [`shift_imm_params`] for a SHARC+ core when `plus` is set.
 ///
 /// VERIFIED (ADSP-21571 simulator, group `shiftA` of `plus_probe_gen2.py`, replayed from
-/// `plus_probe_cases.txt` as a sample: 220 of 704 cases, `plus_probe_select.py`; LSHIFT and ASHIFT, 16
-/// high nibbles x 11 low bytes x 2 states): the count is the signed low byte when bit 7 is set (`0x1FF` is -1) and
-/// when the high nibble is clear; a positive low byte with a high nibble set (`0x100`, `0x201`
-/// ...) gives a count of 32 or more, so the result is 0 (ASHIFT left, same). The 21489 rule
-/// (signed low byte always, `BY 256` shifts by 0) stays for `plus = false`.
+/// `plus_probe_cases.txt` as a sample: 220 of 704 cases, `plus_probe_select.py`; LSHIFT and ASHIFT,
+/// 16 high nibbles x 11 low bytes x 2 states): the count is the signed low byte when bit 7 is set
+/// (`0x1FF` is -1) and when the high nibble is clear; a positive low byte with a high nibble set
+/// (`0x100`, `0x201` ...) gives a count of 32 or more, so the result is 0 (ASHIFT left, same). The
+/// 21489 rule (signed low byte always, `BY 256` shifts by 0) stays for `plus = false`.
 pub(super) fn shift_imm_params_for(w: u64, plus: bool) -> Option<(u64, usize, usize, u32)> {
     let data = ((bits(w, 30, 27) << 8) | bits(w, 15, 8)) as u32;
     let (n, x) = (bits(w, 7, 4) as usize, bits(w, 3, 0) as usize);
@@ -75,10 +75,11 @@ impl Core {
     /// Opcode `0x02`: `[IF cond] Rn = <shifter op> Rx BY <immediate>`. The 12-bit immediate is the
     /// signed shift amount, the bit position, or `len6:bit6` packed exactly like the register form.
     pub(super) fn exec_shift_imm(&mut self, d: &Decoded) -> Result<(), Fault> {
-        // VERIFIED (ADSP-21571 simulator, group `shiftB` of `plus_probe_gen2.py`, 320 cases, LSHIFT and
-        // FEXT with word bits 26..22 = 0 .. 31; the replay keeps 40 of them: 0, 1, 22, 23): a plain `0x02` shift-immediate word with bit 22
-        // set writes no register and leaves SZ, SV, SS alone on SHARC+ (the firmware's `IF EQ R0 =
-        // FEXT R12 BY 0:4` is such a word). The 21489 model executes it. Bits 26..23 do not matter.
+        // VERIFIED (ADSP-21571 simulator, group `shiftB` of `plus_probe_gen2.py`, 320 cases, LSHIFT
+        // and FEXT with word bits 26..22 = 0 .. 31; the replay keeps 40 of them: 0, 1, 22, 23): a
+        // plain `0x02` shift-immediate word with bit 22 set writes no register and leaves SZ, SV,
+        // SS alone on SHARC+ (the firmware's `IF EQ R0 = FEXT R12 BY 0:4` is such a word). The
+        // 21489 model executes it. Bits 26..23 do not matter.
         if self.sharc_plus && d.kind() == crate::visa::Kind::T6n && bits(d.w, 22, 22) == 1 {
             return Ok(());
         }
@@ -140,8 +141,8 @@ mod unit;
 
 #[cfg(test)]
 mod tests {
-    /// SHARC+ (ADSP-21571 simulator): `r0 = lshift r12 by 0x100` gives 0 (21489: shifts by 0), and a
-    /// shift-immediate word with bit 22 set does nothing.
+    /// SHARC+ (ADSP-21571 simulator): `r0 = lshift r12 by 0x100` gives 0 (21489: shifts by 0), and
+    /// a shift-immediate word with bit 22 set does nothing.
     #[test]
     fn sharc_plus_shift_immediate_counts_and_bit_22() {
         use super::super::support::core_at_zero;

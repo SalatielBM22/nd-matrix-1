@@ -37,7 +37,8 @@ impl Core {
                     (true, 0xC4) => rx & !(1 << bit),
                     (true, _) => rx ^ (1 << bit),
                 };
-                self.set_shifter_flags(r == 0, !bit_ok, false); // VERIFIED: SV for a position outside 0..31
+                // VERIFIED: SV for a position outside 0..31
+                self.set_shifter_flags(r == 0, !bit_ok, false);
                 r
             }
             0xCC => {
