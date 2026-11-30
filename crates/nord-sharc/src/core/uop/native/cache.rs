@@ -125,6 +125,8 @@ pub struct NativeTable {
     used: usize,
     pub(super) module: Option<NativeModule>,
     counters: Counters,
+    /// Set by the first run that left no valid exit index; from then on every entry runs Tier 1.
+    poisoned: Cell<bool>,
 }
 
 impl Default for NativeTable {
@@ -142,7 +144,19 @@ impl NativeTable {
             used: 0,
             module: None,
             counters: Counters::default(),
+            poisoned: Cell::new(false),
         }
+    }
+
+    /// Stops native entries for the life of the table: a generated function returned without a
+    /// valid exit index (spec section 12.7), so no block of this engine is trusted again.
+    pub(super) fn poison(&self) {
+        self.poisoned.set(true);
+    }
+
+    /// Whether [`NativeTable::poison`] was called.
+    pub fn is_poisoned(&self) -> bool {
+        self.poisoned.get()
     }
 
     /// Slots in the table.
@@ -249,6 +263,17 @@ impl NativeTable {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_poisoned_table_stays_poisoned_through_resets_and_tombstones() {
+        let mut t = NativeTable::new();
+        let s = t.install_block(0x1000, info(2, 1, 1)).unwrap();
+        assert!(!t.is_poisoned());
+        t.poison();
+        t.reset_stats();
+        t.tombstone(s);
+        assert!(t.is_poisoned());
+    }
 
     #[test]
     fn install_get_and_tombstone_reuse_slots_without_growing() {
