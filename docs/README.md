@@ -74,6 +74,7 @@ Canonical documentation for the **ND Matrix 1** project (interoperability, resea
 | [research/sharc-loops.md](research/sharc-loops.md) | Arithmetic loops and the probe harness |
 | [research/sharc-cycle-costs.md](research/sharc-cycle-costs.md) | Branch, loop and memory cycle costs: simulator against the model |
 | [research/sharc-stall-probes.md](research/sharc-stall-probes.md) | Stall-category cycle probes on the 21489 and 21571; 21489 and 21573 simulator inventory |
+| [research/sharc-archdef-check.md](research/sharc-archdef-check.md) | Memory map, register codes and IOP addresses against the CCES ArchDef |
 | [research/sharc-interrupt-vectors.md](research/sharc-interrupt-vectors.md) | Interrupt vector table and IRPTL bits against the CCES sources |
 | [research/adi-lib-vs-firmware.md](research/adi-lib-vs-firmware.md) | ADI library assembly is not in the DSP images |
 | [research/sharc-stacks.md](research/sharc-stacks.md) | PC, loop and status stacks |
