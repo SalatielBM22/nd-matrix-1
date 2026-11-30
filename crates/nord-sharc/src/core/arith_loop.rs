@@ -20,8 +20,10 @@
 //! instructions, every flag-setting position) and `entry_measured.txt` (conditions true at loop
 //! entry), see `docs/research/sharc-loops.md`. SIMD loops are VERIFIED too (`simd_loops_measured.txt`). A jump or
 //! call inside the body is VERIFIED except as the first or last body instruction, where the model
-//! differs from the simulator (`loops_measured.rs`, bean `ns4-cafu`, no firmware use). Not covered:
-//! conditions other than the ALU flags.
+//! differs from the simulator (`loops_measured.rs`, bean `ns4-cafu`, no firmware use). AV, AC and
+//! their `NOT` forms are VERIFIED on both simulators (`loopcost_measured.rs`); FLAGn_IN (pin default),
+//! the 21489 `SF` and an arithmetic outer loop around an inner loop differ from the simulator and are
+//! pinned there (`docs/research/sharc-loops.md`, bean `ns4-gowd`, no firmware use).
 use super::exec::Decoded;
 use super::{sign_extend, Core, Fault, LoopFrame};
 use crate::visa::bits;

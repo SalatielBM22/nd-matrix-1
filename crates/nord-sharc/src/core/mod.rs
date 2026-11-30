@@ -94,6 +94,8 @@ mod irq_entry_measured;
 mod jit_diff;
 mod longword;
 #[cfg(test)]
+mod loopcost_measured;
+#[cfg(test)]
 mod loops_measured;
 mod memory;
 mod moves;
