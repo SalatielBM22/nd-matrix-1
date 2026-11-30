@@ -13,7 +13,8 @@
 //!
 //! Peripheral register behaviour that was derived from CCES headers and image code is tagged
 //! VERIFIED in the submodules; everything about timing and side effects is ASSUMED until measured
-//! on the CCES simulator (probe list in `sharc-chip-identity.md` section 6).
+//! on silicon or an ARM-side trace: the CCES 2157x simulator has no peripheral model (every system MMR
+//! read prints `Unimplemented MMR Read` and returns 0, `sharc-chip-identity.md` section 6 results).
 pub mod access_log;
 pub mod dma;
 pub mod epchain;

@@ -18,8 +18,10 @@
 //! point and the extra passes are VERIFIED on the CCES ADSP-21489 simulator by
 //! `loops_measured.rs` (1 072 cases: conditions `eq ne lt ge gt le` and `LCE`, bodies of 1 to 6
 //! instructions, every flag-setting position) and `entry_measured.txt` (conditions true at loop
-//! entry), see `docs/research/sharc-loops.md`. Not covered: SIMD loops, branches inside the
-//! body, conditions other than the ALU flags.
+//! entry), see `docs/research/sharc-loops.md`. SIMD loops are VERIFIED too (`simd_loops_measured.txt`). A jump or
+//! call inside the body is VERIFIED except as the first or last body instruction, where the model
+//! differs from the simulator (`loops_measured.rs`, bean `ns4-cafu`, no firmware use). Not covered:
+//! conditions other than the ALU flags.
 use super::exec::Decoded;
 use super::{sign_extend, Core, Fault, LoopFrame};
 use crate::visa::bits;
