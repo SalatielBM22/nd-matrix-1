@@ -49,11 +49,7 @@ fn a_batch_is_capped_by_the_isr_pair_limit_and_resets_the_fifo() {
     // two pairs behind the base, the index after them, three still queued, one reset
     let w: Vec<u32> = (0..5).map(|k| c.dm_read(FIFO_BASE + k).unwrap()).collect();
     assert_eq!(&w[..4], &[0x9_5000, 0x100, 0x9_5001, 0x101]);
-    assert_eq!(
-        c.dm_read(FIFO_INDEX),
-        Ok(FIFO_BASE + 4 - live_smp::INDEX_BIAS),
-        "the ISR adds R3 = 0x80000: the index word holds the write address minus it"
-    );
+    assert_eq!(c.dm_read(FIFO_INDEX), Ok(FIFO_BASE + 4));
     assert_eq!((m.queued(), m.stats.resets, m.stats.pairs), (3, 1, 2));
     assert_eq!(c.interrupts_taken(), 1);
     m.feed_fifo(&mut c).unwrap();

@@ -15,7 +15,7 @@ Tags follow `.agents/rules/provenance-in-code.md`. Values, counts and names only
 | Is the decode itself right? | The table is generated from the CCES XML and cross-checked against the `SRU()` macro header (register, shift, group and code of 1,004 signals, 0 disagreements) and, for all 41 registers, against the HRM register listing (address and reset value, 41 of 41) | VERIFIED (`python tools/sru_table.py`, HRM compare, s3) |
 | What is wired? | SPORT0 to SPORT3 of SY1SY2 are clocked from `DAI_PB03` and framed from `DAI_PB07`, with data on pins 1 to 12 (s4). SMP uses SPORT0 only, on a different pin set (s4). **IDP channel 0 is the 8 bit parallel port (PDAP)**: clock on pin 11, hold on pin 12, data on pins 13 to 20, packing 8 to 32 bit (s5) | VERIFIED decode; board meaning ASSUMED |
 | Does it fit the audio-clock note? | **Yes, and it closes the open item.** No PCG, ASRC (SRC), S/PDIF (DIT, DIR) or DAI interrupt register is written by either image, only the SRU, the SPORT, the IDP and the PLL. The bit clock and frame sync of SPORT0 to 3 arrive on pins: the board supplies them ([audio-clock](audio-clock.md) s4, "not decoded") | VERIFIED (negative, `--census`) |
-| Wrong assumption in the model | **Yes, one.** The SY1SY2 chip model wrote the plain write address into `DM(0x2400)`, the first IDP DMA index register. The firmware adds `R3 = 0x80000` to it, as on SMP, so the index must hold the address minus `0x80000`. Fixed, with tests (s5) | VERIFIED |
+| Wrong assumption in the model | **Yes, one, not changed here.** The SY1SY2 chip model writes the plain write address into `DM(0x2400)`, the first IDP DMA index register. The firmware adds `R3 = 0x80000` to it, as on SMP, so a faithful index holds the address minus `0x80000`. The default stays plain (D211, D224 keep `--index-bias 0x80000` opt-in); making the bias the default is a separate proposal for the owner (s5) | VERIFIED |
 | Sample rate | Still nothing in the images sets it; unchanged ([audio-clock](audio-clock.md) s1) | VERIFIED (negative) |
 
 ### Where this note differs from sharc-sru-routes (#771)
@@ -29,7 +29,7 @@ Tags follow `.agents/rules/provenance-in-code.md`. Values, counts and names only
 | `SRU2_PIN0`, `SRU2_PBEN0` | `0x00000540`, `0x00000280`, listed as `DPI_PB02_I <- SPI_MISO_O` and `DPI_PBEN02_I <- SPI_MISO_PBEN_O` as if the firmware chose them | the registers are rewritten with their **reset values** `0x18017556`, `0x0D00C28B` (both writes change no field): the SPI pins are reset routing, and `0x540`, `0x280` are only what the macro leaves when it reads 0 |
 | Write order, old and new route per write | final value and write count | every write with pc, old and new route; 4 (SY1SY2) and 2 (SMP) writes change nothing |
 | IDP channel 0 | clock and hold routed, "bit meanings not decoded" | `IDP_PP_CTL = 0x800FF000`: PDAP enabled, packing 8 to 32 bit, pins 13 to 20 unmasked, so IDP channel 0 is the 8 bit parallel port (s6) |
-| Model | "no SRU assumption, no Rust change" | one wrong assumption, the SY1SY2 FIFO index word (s5), fixed with tests |
+| Model | "no SRU assumption, no Rust change" | one wrong assumption, the SY1SY2 FIFO index word (s5), measured and left opt-in (flip proposed separately) |
 
 What #771 has and this note does not: the tool that runs on arbitrary `--watch` logs and the XML/header **name** comparison of inputs (239 inputs, XML-only inputs `DIT_EXT_SYNC`, `PDAP_DATA`). The two checks overlap on the code tables; the generator here also checks register, shift and group of every input and the HRM reset values.
 
@@ -99,19 +99,19 @@ The census of both start-ups lists no access to `PCG_*` (`0x24C0..0x24CB`), `SRC
 |---|---|---|---|
 | `DM(0x2400)` is `IDP_DMA_I0`, the index register of IDP DMA channel 0 (`def21489.h`), an 18 bit register based on the internal memory offset `0x80000` (HRM chapter 3, Table 3-2 note) | called "the external-port DMA write index" in comments and docs | named for what it is; the ring is filled by IDP DMA channel 0 in **ping-pong mode**, fed by the PDAP (`IDP_CTL1` = `0x10101`: channel 0 enable, DMA enable and ping-pong bits; `IDP_PP_CTL` = `0x800FF000`; `DM(0x2408)`, `DM(0x2418)` the two index words, `DM(0x2428)` the ping-pong count `0x140` = 320, `DM(0x2410)` the modify 1) | VERIFIED (register names and values); role in the product ASSUMED |
 | `R3` in the FIFO consumer | `R3 = 0x80000` (SMP model, D199) | the SY1SY2 start-up sets `R3 = 0x80000` too (2 of 2 snapshots here, 256 of 256 in [smp-interrupt-rate](smp-interrupt-rate.md) s4) | VERIFIED |
-| `SyModel::new` (SY1SY2) wrote the plain address into `DM(0x2400)` | `index_bias 0`, opt-in `--index-bias 0x80000` (D211) | **default `0x80000`**, `--index-bias 0` restores the old stored value; `sharc-ref msg` writes the biased value as well | VERIFIED (run below) |
+| `SyModel::new` (SY1SY2) wrote the plain address into `DM(0x2400)` | `index_bias 0`, opt-in `--index-bias 0x80000` (D211) | **unchanged** (D211, D224 keep the default plain); the run below measures the difference, and flipping the default is a separate proposal | VERIFIED (run below) |
 | Booting an SY1SY2 or SMP chip | the SRU registers read 0 | the SRU and SRU2 registers hold their **reset values** (`boot_core` for the `sy` and `smp` presets, both chips; ORG and PNO are ADSP-2157x and are not seeded) | VERIFIED (HRM listing, 41 of 41) |
 
 Run, `sharc-live --sy` with two FIFO pairs and `--probe 0x1c062c` (the entry of the pair consumer):
 
 | Index word | Consumer steps per pass | First snapshot `R0` (pairs) | Second snapshot `I0` |
 |---|---:|---|---|
-| plain address (old default) | 9,482 | `0x40` = capped at 64: the whole ring is replayed | `0x930C6`, 64 pairs on |
-| address minus `0x80000` (new default) | 8,471 | `2` pairs, then `0` | `0x9304A`, 2 pairs on |
+| plain address (default) | 9,482 | `0x40` = capped at 64: the whole ring is replayed | `0x930C6`, 64 pairs on |
+| address minus `0x80000` (`--index-bias 0x80000`) | 8,471 | `2` pairs, then `0` | `0x9304A`, 2 pairs on |
 
-The plain address makes the ISR see 64 new pairs in every interrupt (the cap word `DM(0x92180) = 0x40`), the stale replay of D199 on the other chip. This does not change the ARM stream ([sy-fifo-bias-census-rerun](sy-fifo-bias-census-rerun.md): 300 messages in both runs, no write to the pitch window): it changes what the DSP model does with the pairs, so every earlier "SY census" number that counted consumer steps ran on the replaying model (the earlier notes said so; this note makes the correct model the default).
+The plain address makes the ISR see 64 new pairs in every interrupt (the cap word `DM(0x92180) = 0x40`), the stale replay of D199 on the other chip. This does not change the ARM stream ([sy-fifo-bias-census-rerun](sy-fifo-bias-census-rerun.md): 300 messages in both runs, no write to the pitch window): it changes what the DSP model does with the pairs, so every earlier "SY census" number that counted consumer steps ran on the replaying model (the earlier notes said so). Whether the faithful model becomes the default is left to a separate proposal, because D211 and D224 decided to keep the default plain.
 
-What was **not** changed: the SMP default (already biased), the ORG, PNO and FX chips, `--index-bias` (still settable), the pass model, the FIFO cap words.
+What was **not** changed: the SY1SY2 default (plain, opt-in `--index-bias 0x80000`), the SMP default (already biased), the ORG, PNO and FX chips, the pass model, the FIFO cap words.
 
 ### Effect on the pinned digests
 
@@ -146,4 +146,4 @@ This agrees with [audio-clock](audio-clock.md) s4: 20 slots of 32 bits is 640 bi
 1. Read the board for which converter is on DAI pins 1 to 12 of each chip ([hardware-and-dac-analysis](hardware-and-dac-analysis.md)); the decode gives the pin list to look for.
 2. Give the `sy` preset the IDP DMA model (`IDP_DMA_I0A`, `I0B`, `PC0`, the ping-pong count `0x140`, `IDP_PP_CTL`) instead of the harness writing the index; the register names and values are now known. Open question for it: whether the hardware raises the FIFO reset vector per half (the model assumes one reset per batch).
 3. Decode the DPI writes of the ORG and PNO side (ADSP-2157x: the DAI is the SRU of that family, a different register file), not covered here.
-4. Run the SY and SMP key scenarios of the golden harness once PR 728 lands, to confirm no digest moves with the biased default.
+4. Run the SY and SMP key scenarios of the golden harness once PR 728 lands, to confirm no digest moves, and again if the bias becomes the SY1SY2 default.
