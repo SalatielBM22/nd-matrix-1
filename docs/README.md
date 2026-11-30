@@ -71,11 +71,8 @@ Canonical documentation for the **ND Matrix 1** project (interoperability, resea
 | [research/sharc-type2c.md](research/sharc-type2c.md) | Type 2c short multiply and the exhaustive compute sweep |
 | [research/sharc-bitfifo.md](research/sharc-bitfifo.md) | Shifter bit FIFO (`BITDEP`, `BITEXT`, `BFFWRP`) |
 | [research/sharc-loops.md](research/sharc-loops.md) | Arithmetic loops and the probe harness |
-<<<<<<< HEAD
 | [research/sharc-archdef-check.md](research/sharc-archdef-check.md) | Memory map, register codes and IOP addresses against the CCES ArchDef |
-=======
 | [research/adi-lib-vs-firmware.md](research/adi-lib-vs-firmware.md) | ADI library assembly is not in the DSP images |
->>>>>>> origin/main
 | [research/sharc-stacks.md](research/sharc-stacks.md) | PC, loop and status stacks |
 | [research/sharc-sequencer.md](research/sharc-sequencer.md) | Sequencer, interrupts, timer, system registers |
 | [research/sharc-leftovers.md](research/sharc-leftovers.md) | `DO UNTIL`, stack instructions, jump modifiers, Type 25 |
