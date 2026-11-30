@@ -63,8 +63,8 @@ pub fn mul(a: u64, b: u64, mode: Mode) -> Out {
 
 /// `Fx * Fy` on the ADSP-2157x (SHARC+).
 ///
-/// VERIFIED (ADSP-21571 simulator, `plus_nan_cases.txt`: 13 x 13 special-value pairs, scalar and
-/// SIMD, 344 cases): when both operands are NaN the result is the all-ones NaN, negative when
+/// VERIFIED (ADSP-21571 simulator, group `nan` of `plus_probe_gen1.py`, replayed from `plus_probe_cases.txt`:
+/// 13 x 13 special-value pairs, scalar and SIMD, 344 cases): when both operands are NaN the result is the all-ones NaN, negative when
 /// either operand is negative (x positive, y negative gives `FFFFFFFF`; the 21489 rule of [`mul`]
 /// takes the sign of x). One NaN operand and every other case equal [`mul`].
 pub fn mul_plus(a: u64, b: u64, mode: Mode) -> Out {

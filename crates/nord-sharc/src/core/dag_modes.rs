@@ -59,11 +59,17 @@ impl Core {
 
     /// SHARC+ with `L = 0` on `I7`/`I15`: records the sticky overflow of a circular-buffer step.
     ///
-    /// VERIFIED (ADSP-21571 simulator, `plus_cb_cases.txt`: 298 `MODIFY` cases over I3, I6, I7, I11,
-    /// I15 with `L` 0 and 16, steps -32 .. 32, plus `dm(Ii, M1)` with CBUFEN): the buffer
-    /// `[B, B + L)` is empty, and a step of zero or more that ends at or above `B + L`, or a negative
-    /// step that ends below `B`, sets CB7S / CB15S. The ADSP-21489 simulator sets nothing here (its
-    /// census agreed with the model, `L = 0` there is a plain linear index).
+    /// VERIFIED (ADSP-21571 simulator, group `mod` of `plus_probe_gen1.py`, 298 `MODIFY` cases over I3,
+    /// I6, I7, I11, I15 with `L` 0 and 16, steps -32 .. 32, plus group `modmem`, `dm(Ii, M1)` with
+    /// CBUFEN; replayed from `plus_probe_cases.txt` by `census_regress.rs`): the buffer `[B, B + L)`
+    /// is empty, and a step of zero or more that ends above `B + L`, or a negative step that ends
+    /// below `B`, sets CB7S / CB15S. The ADSP-21489 simulator sets nothing here (its census agreed
+    /// with the model, `L = 0` there is a plain linear index).
+    /// ASSUMED: the two equality cases, the end landing exactly on `B + L = B` (`new == B` counts as
+    /// over for a step of zero or more and as inside for a negative step): no probe lands on it
+    /// (`plus_probe_gen1.py` has `L = 0` with `B` 0 or `I - 16`, steps of 0, +-1, +-4, +-32).
+    /// Pinned by `length_zero_boundary_cases_follow_the_model_rule`; a probe with `B = I + step`
+    /// on the CCES simulator would settle it.
     /// ASSUMED: the interrupt `CB7I` / `CB15I` is not latched for this case (not probed).
     #[inline]
     pub(super) fn note_cb_length_zero(&self, ii: usize, old: u32, delta: u32, base: u32) {
@@ -80,9 +86,13 @@ impl Core {
     }
 
     /// `Id = MODIFY(Is, delta)` on SHARC+: the overflow flag belongs to the destination `Id`, not
-    /// to `Is` (VERIFIED, ADSP-21571 simulator, `plus_cb_cases.txt`: `i7 = modify(i6, m4)` sets CB7S,
+    /// to `Is` (VERIFIED for the register form, ADSP-21571 simulator, group `mod` of
+    /// `plus_probe_gen1.py`, replayed from `plus_probe_cases.txt`: `i7 = modify(i6, m4)` sets CB7S,
     /// the firmware forms `i4 = modify(i7, m4)` and `i5 = modify(i7, m5)` do not), while the test
     /// uses the buffer registers of `Is`. Returns the new index.
+    /// ASSUMED for the immediate form (Type 19, `exec_modify_imm`, which shares this function): the
+    /// probe has `src == dst` only there; the same DAG path computes both forms. Pinned by
+    /// `immediate_modify_to_another_register_flags_the_destination`.
     pub(super) fn modify_to(&mut self, src: usize, dst: usize, delta: u32) -> u32 {
         let saved = self.cb_wrap.get();
         let next = self.modified_always(src, delta);
@@ -135,6 +145,50 @@ mod tests {
             assert_eq!(c.step(), Ok(()));
             assert_eq!(c.sys.stky[0] & CB7S, want, "x, plus = {plus} imm {imm:#x}");
             assert_eq!(c.sys.stky[1] & CB7S, want, "y, plus = {plus} imm {imm:#x}");
+        }
+    }
+
+    /// Boundary of the empty buffer `[B, B + 0)` (ASSUMED equality rule, see `note_cb_length_zero`).
+    #[test]
+    fn length_zero_boundary_cases_follow_the_model_rule() {
+        let c = core_at_zero(&[0x0001]);
+        // (old, delta, base, over): B = 0x100
+        for (old, delta, over) in [
+            (0xF0u32, 0x10u32, true),               // step >= 0, new == B
+            (0xF0, 0x0F, false),                    // step >= 0, new == B - 1
+            (0xF0, 0x11, true),                     // step >= 0, new == B + 1
+            (0x110, 0x10u32.wrapping_neg(), false), // step < 0, new == B
+            (0x110, 0x11u32.wrapping_neg(), true),  // step < 0, new == B - 1
+            (0x110, 0x0Fu32.wrapping_neg(), false), // step < 0, new == B + 1
+        ] {
+            for (ii, bit) in [(7, 4), (15, 8)] {
+                c.cb_wrap.set(0);
+                c.note_cb_length_zero(ii, old, delta, 0x100);
+                assert_eq!(
+                    c.cb_wrap.get(),
+                    if over { bit } else { 0 },
+                    "I{ii} old {old:#x} delta {delta:#x}"
+                );
+            }
+            c.cb_wrap.set(0);
+            c.note_cb_length_zero(6, old, delta, 0x100);
+            assert_eq!(c.cb_wrap.get(), 0, "only I7 and I15 report");
+        }
+    }
+
+    /// Type 19 `Id = MODIFY(Is, imm)` with `Id != Is` on SHARC+ (ASSUMED, see `modify_to`): the
+    /// overflow belongs to `Id`; `i4 = modify(i7, 4)` sets nothing, `i7 = modify(i3, 4)` sets CB7S.
+    #[test]
+    fn immediate_modify_to_another_register_flags_the_destination() {
+        // top word 0x1600 | (dst ^ src) << 3 | src, then the 32-bit immediate
+        for (top, src, dst, want) in [(0x161Fu16, 7, 4, 0), (0x1623, 3, 7, CB7S)] {
+            let mut c = core_at_zero(&[top, 0, 4]);
+            c.sharc_plus = true;
+            (c.i[src], c.l[src], c.b[src]) = (0x9_0100, 0, 0);
+            assert_eq!(c.step(), Ok(()));
+            assert_eq!(c.i[dst], 0x9_0104, "i{dst} = modify(i{src}, 4)");
+            assert_eq!(c.sys.stky[0] & CB7S, want, "x, i{dst} = modify(i{src})");
+            assert_eq!(c.sys.stky[1] & CB7S, want, "y, i{dst} = modify(i{src})");
         }
     }
 

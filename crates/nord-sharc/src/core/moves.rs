@@ -60,8 +60,8 @@ impl Core {
             let (u0, u1) = (ureg, partner); // the named register takes the lower address
             let a = addr & !1;
             if !write && self.sharc_plus && (0x76..=0x79).contains(&ureg) {
-                // VERIFIED (ADSP-21571 simulator, `plus_lw_cases.txt`, 64 cases of ASTATx/y and
-                // STKYx/y, LW and plain, SIMD and not): on SHARC+ the system register takes the word at
+                // VERIFIED (ADSP-21571 simulator, group `lw` of `plus_probe_gen1.py`, replayed from
+                // `plus_probe_cases.txt`: 64 cases of ASTATx/y and STKYx/y, LW and plain, SIMD and not): on SHARC+ the system register takes the word at
                 // `addr & !1` and, in SIMD mode, its x/y twin takes the next word (21489: both
                 // words go to the named register).
                 let v = self.dm_read(a).map_err(bad)?;
