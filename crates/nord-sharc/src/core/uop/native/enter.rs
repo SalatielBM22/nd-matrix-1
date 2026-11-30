@@ -6,7 +6,11 @@
 //! gives it a [`NativeCtx`], and then does what `dispatch::run` does at an exit: materialize `pc`
 //! and `steps` at the uop boundary (`exit::materialize`, the pc of each exit as in `exec/exit.rs`).
 //!
-//! Three cases never run the generated code and use Tier 1 instead, all exact:
+//! A run that leaves no valid exit index poisons the table (one strike, spec 12.7) and panics;
+//! a caller that survives the panic gets Tier 1 for every later entry.
+//!
+//! These cases use Tier 1 instead of (all of) the generated code, all exact:
+//! * the table is poisoned: the dispatch loop runs every block;
 //! * `room < block.steps` (the event deadline falls inside the block): the Tier 1 checked loop,
 //!   which stops in front of the first uop that does not fit;
 //! * the slot's identity (`pc`, `len`, `code_hash`) does not match the block, or the slot is
@@ -31,6 +35,11 @@ pub(crate) fn enter(core: &mut Core, hot: &UopHot, id: u32, room: u32) -> (Exit,
     let Some(table) = hot.native.as_deref() else {
         return tier1(core, hot, id, room, false);
     };
+    if table.is_poisoned() {
+        // one strike: a block of this engine once ran without a valid exit index (spec 12.7)
+        Counters::add(&table.counters().declined, 1);
+        return tier1(core, hot, id, room, false);
+    }
     let Some(block) = hot.blocks.get(id as usize) else {
         return (Exit::Slow, 0, 0);
     };
@@ -72,6 +81,7 @@ pub(crate) fn enter(core: &mut Core, hot: &UopHot, id: u32, room: u32) -> (Exit,
     // the block) means the function did not run as emitted, and the state of the core is unknown
     // (uops may have run), so there is no exact way on: stop loudly, with the evidence
     if (idx as usize) > n {
+        table.poison();
         bad_exit(block.pc, info, entry, code, (idx, done, n));
     }
     let c = table.counters();
@@ -162,7 +172,11 @@ fn tier1(core: &mut Core, hot: &UopHot, id: u32, room: u32, checked: bool) -> (E
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::core::support::core_with;
+    use crate::core::support::{core_with, CODE};
+    use crate::core::uop::lower::builder::BlockBuilder;
+    use crate::core::uop::native::cache::NativeTable;
+    use crate::core::uop::types::{GuardClass, UopKind};
+    use std::panic::{catch_unwind, AssertUnwindSafe};
 
     #[test]
     fn a_block_id_that_does_not_exist_asks_for_the_interpreter_and_changes_nothing() {
@@ -215,5 +229,94 @@ mod tests {
         hit[0] ^= 1;
         let diff = bad_exit_message(&hit, &code);
         assert!(diff.contains("DIFFERS from the emitted"), "{diff}");
+    }
+
+    /// A "block function" that returns `Fault` and never stores an exit index.
+    unsafe extern "C" fn leaves_the_index_unset(_: *mut NativeCtx, _: *const Uop) -> u32 {
+        3
+    }
+
+    /// A "block function" that stores an exit index far past the block.
+    unsafe extern "C" fn stores_an_index_past_the_block(nc: *mut NativeCtx, _: *const Uop) -> u32 {
+        (*nc).ctx.exit_idx = 99;
+        3
+    }
+
+    /// A block of three NOPs whose slot holds `stub` instead of generated code.
+    fn rig(stub: usize) -> (UopHot, Core) {
+        let mut hot = UopHot::new();
+        let mut b = BlockBuilder::new(CODE, false, false);
+        for k in 0..3 {
+            b.push(Uop::new(UopKind::NOP, 1, CODE + k, 0, 0));
+            b.set_end(CODE + k + 1);
+        }
+        let (block, uops) = b.finish(GuardClass::Plain);
+        let info = BlockInfo {
+            pc: block.pc,
+            len: block.len,
+            code_hash: block.code_hash,
+            inline_prefix: vec![0; 4].into(),
+            helper_prefix: vec![0; 4].into(),
+            full_runs: Default::default(),
+            image: (0, 0),
+        };
+        hot.install(vec![block], uops);
+        let mut table = NativeTable::new();
+        hot.blocks[0].native = table.install_block(stub, info).expect("slot");
+        hot.native = Some(Box::new(table));
+        let mut c = core_with(&[0x0001; 5]);
+        c.steps = 1000;
+        c.irq.due = u64::MAX;
+        (hot, c)
+    }
+
+    fn panic_text(r: std::thread::Result<(Exit, u32, u32)>) -> String {
+        let e = r.expect_err("a run without a valid exit index must panic");
+        e.downcast_ref::<String>()
+            .cloned()
+            .expect("a formatted message")
+    }
+
+    /// Fails with the guard `if (idx as usize) > n` mutated to `if false && ...`: the run then
+    /// returns a result built from a missing index instead of stopping.
+    #[test]
+    fn a_function_that_leaves_the_exit_index_unset_stops_enter() {
+        let (hot, mut c) = rig(leaves_the_index_unset as BlockFn as usize);
+        let msg = panic_text(catch_unwind(AssertUnwindSafe(|| {
+            enter(&mut c, &hot, 0, 100)
+        })));
+        assert!(
+            msg.contains("returned code 3 with exit index 0xffffffff"),
+            "{msg}"
+        );
+        assert!(msg.contains("block of 3 uops"), "{msg}");
+    }
+
+    #[test]
+    fn an_exit_index_past_the_block_stops_enter() {
+        let (hot, mut c) = rig(stores_an_index_past_the_block as BlockFn as usize);
+        let msg = panic_text(catch_unwind(AssertUnwindSafe(|| {
+            enter(&mut c, &hot, 0, 100)
+        })));
+        assert!(msg.contains("exit index 0x63"), "{msg}");
+    }
+
+    #[test]
+    fn after_one_bad_exit_every_entry_runs_tier_1_and_equals_the_dispatch_loop() {
+        let (hot, mut c) = rig(leaves_the_index_unset as BlockFn as usize);
+        let table = hot.native.as_deref().expect("table");
+        assert!(!table.is_poisoned());
+        let _ = catch_unwind(AssertUnwindSafe(|| enter(&mut c, &hot, 0, 100)));
+        assert!(table.is_poisoned());
+        // the stub is never called again: the block runs in the dispatch loop
+        let (mut a, mut b) = (core_with(&[0x0001; 5]), core_with(&[0x0001; 5]));
+        (a.steps, b.steps) = (1000, 1000);
+        (a.irq.due, b.irq.due) = (u64::MAX, u64::MAX);
+        let native = enter(&mut a, &hot, 0, 100);
+        // SAFETY: `hot` is the table of the block, no other reference to `b` is alive.
+        let tier1 = unsafe { exec::run_block(&mut b, &hot, 0, 0, 100) };
+        assert_eq!((native, a.pc, a.steps), (tier1, b.pc, b.steps));
+        assert_eq!(native, (Exit::Ok, 3, 3));
+        assert_eq!(table.stats().declined, 1);
     }
 }

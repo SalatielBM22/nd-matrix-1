@@ -2188,6 +2188,10 @@ impl Core {
     /// Runs up to `max_steps` instructions using the Level-2 Cranelift JIT for eligible basic
     /// blocks and counter loops, falling back to [`Core::step`] for everything else.
     pub fn run_jit(&mut self, max_steps: u64) -> Option<Fault> {
+        // SHARC+ rules live in the interpreter only (docs/research/sharc-plus-census.md, ns4-nide)
+        if self.sharc_plus {
+            return self.run(max_steps);
+        }
         let limit = self.steps + max_steps;
         while self.steps < limit {
             let safe_steps = (limit - self.steps).min(self.irq.due.saturating_sub(self.steps));
@@ -2246,6 +2250,9 @@ impl Core {
 
     /// Measurement-only variant of [`Core::run_jit`] that populates `prof`.
     pub fn run_jit_profiled(&mut self, max_steps: u64, prof: &mut JitProfile) -> Option<Fault> {
+        if self.sharc_plus {
+            return self.run(max_steps);
+        }
         prof.run_jit_calls += 1;
         let inv_before = self.jit.as_ref().map_or(0, |j| j.invalidate_calls);
         let ev_before = self.jit.as_ref().map_or(0, |j| j.blocks_evicted);
@@ -2540,6 +2547,24 @@ impl Core {
 #[cfg(test)]
 mod tests {
     use super::super::support::core_with;
+
+    /// SHARC+ cores run on the interpreter: the JIT has the 21489 rules only.
+    #[test]
+    fn a_sharc_plus_core_does_not_compile_blocks() {
+        let mut program = vec![0x0d00u16, 0x0000, 3 + 3 + 3];
+        program.extend_from_slice(&[0x013e, 0x0000, 0x1312, 0x0001, 0x0001, 0x0001]);
+        for (plus, compiled) in [(false, true), (true, false)] {
+            let mut c = core_with(&program);
+            (c.sharc_plus, c.r[0]) = (plus, 25);
+            let mut prof = super::JitProfile::default();
+            assert_eq!(c.run_jit_profiled(40, &mut prof), None);
+            assert_eq!(prof.cache_misses_compiled > 0, compiled, "plus = {plus}");
+            let mut d = core_with(&program);
+            (d.sharc_plus, d.r[0]) = (plus, 25);
+            assert_eq!(d.run_jit(40), None);
+            assert_eq!(d.steps, c.steps);
+        }
+    }
 
     #[test]
     fn jit_matches_interpreter_on_do_loop_with_fixed_and_float_ops() {
