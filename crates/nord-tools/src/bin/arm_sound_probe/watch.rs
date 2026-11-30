@@ -3,13 +3,14 @@
 //! lines printed after a note-on (OQ50, `docs/research/a52-library-bind.md`).
 
 use nord_arm::machine::grouper::Message;
+use nord_arm::machine::{Hook, Machine};
 
 /// Functions of the sound chain counted by `Hook::Count` (entry addresses, OS v1.66,
 /// `piano-sound-load.md` s1 to s4, `tools/arm_keydown.py` and `keydown-paths.md`; names are this
 /// note's labels). EMPIRICAL: the addresses come from those disassemblies and runs; the probe's
 /// controls (note-on handler, key object) and the positive run with a served library show the hooks
 /// fire. The last seven are the note-on path the Python flow reports in s3/s4.
-pub const WATCH: [(u32, &str); 21] = [
+pub const WATCH: [(u32, &str); 26] = [
     (0xC00B_64D8, "piano voice allocation"),
     (0xC006_CCBC, "serial send to the DSP (polls a GPIO bit)"),
     (
@@ -43,6 +44,14 @@ pub const WATCH: [(u32, &str); 21] = [
         "copy of the information block (flag [P+0x5F0E])",
     ),
     (0xC00B_8998, "write of the class kind byte"),
+    (0xC00B_B4D4, "select caller: object update callback"),
+    (
+        0xC00B_B610,
+        "select caller: object update callback (variant)",
+    ),
+    (0xC011_FDF8, "select caller: program-layer application"),
+    (0xC009_642C, "firmware directory lookup return (r0=result)"),
+    (0xC009_5004, "firmware file read return (r0=result)"),
 ];
 
 /// Offsets in a pool sound object `P` (`piano-sound-load.md` s3/s4, EMPIRICAL): the kind word the
@@ -78,6 +87,37 @@ pub fn message_line(dt: u64, m: &Message) -> String {
         "  +{dt:>4} ticks comm {} path {} {:#010x} {:#010x} (pc {:#010x})",
         m.comm, m.path, m.word1, m.word2, m.pc
     )
+}
+
+/// Return sites in [`WATCH`] hooked with `Hook::Capture` (r0 at the epilogue) instead of
+/// `Hook::Count`: the firmware directory lookup `0xC009642C` and file read `0xC0095004`.
+/// ASSUMED single epilogues (not checked statically): a function with several exits would be
+/// undercounted, so the return count is compared with the entry count in the report.
+pub const CAPTURE_PCS: [u32; 2] = [0xC009_642C, 0xC009_5004];
+
+/// The hook for a `WATCH` address.
+pub fn hook_for(pc: u32) -> Hook {
+    if CAPTURE_PCS.contains(&pc) {
+        Hook::Capture
+    } else {
+        Hook::Count
+    }
+}
+
+/// One report line for the watch address `pc`.
+pub fn hit_line(m: &Machine, pc: u32, name: &str) -> String {
+    if CAPTURE_PCS.contains(&pc) {
+        let rows = m.return_captures.get(&pc).map_or(&[][..], Vec::as_slice);
+        let values: std::collections::BTreeSet<u32> = rows.iter().map(|r| r[0]).collect();
+        return format!(
+            "{pc:#010x} {name}: {} returns, distinct r0 {values:x?}",
+            rows.len()
+        );
+    }
+    match m.hit_counts.get(&pc) {
+        Some((n, r)) => format!("{pc:#010x} {name}: {n} calls, last args {r:x?}"),
+        None => format!("{pc:#010x} {name}: 0 calls"),
+    }
 }
 
 #[cfg(test)]
@@ -126,5 +166,28 @@ mod tests {
         let l = message_line(3, &m);
         assert!(l.contains("comm 4 path 1 0x90000000 0x03992772"), "{l}");
         assert!(l.contains("+   3 ticks"), "{l}");
+    }
+
+    #[test]
+    fn return_sites_capture_and_the_rest_count() {
+        assert!(matches!(hook_for(0xC009_642C), Hook::Capture));
+        assert!(matches!(hook_for(0xC009_5004), Hook::Capture));
+        assert!(matches!(hook_for(0xC00B_64D8), Hook::Count));
+        for pc in CAPTURE_PCS {
+            assert!(WATCH.iter().any(|w| w.0 == pc), "{pc:#x}");
+        }
+    }
+
+    #[test]
+    fn hit_lines_show_counts_and_the_distinct_return_values() {
+        let mut m = Machine::new();
+        assert!(hit_line(&m, 0xC00B_64D8, "alloc").ends_with("0 calls"));
+        m.hit_counts.insert(0xC00B_64D8, (3, [1, 2, 3, 4]));
+        assert!(hit_line(&m, 0xC00B_64D8, "alloc").contains("3 calls"));
+        m.return_captures
+            .insert(0xC009_642C, vec![[0, 0, 0, 0], [0, 1, 0, 0], [1, 0, 0, 0]]);
+        let l = hit_line(&m, 0xC009_642C, "lookup");
+        assert!(l.contains("3 returns, distinct r0 {0, 1}"), "{l}");
+        assert!(hit_line(&m, 0xC009_5004, "read").contains("0 returns"));
     }
 }

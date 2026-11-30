@@ -16,13 +16,12 @@
 mod second;
 #[path = "arm_sound_probe/watch.rs"]
 mod watch;
-use nord_arm::machine::Hook;
 use nord_arm::machine::Machine;
 use nord_lle::arm::{Arm0, ArmHost};
 use nord_lle::load::read_dir;
 use nord_lle::sound_bind::{bind_library, CORE_FROM_MANAGER, HEAP, MANAGER_VTABLE};
 use std::path::PathBuf;
-use watch::{message_line, object_info, WATCH};
+use watch::{hit_line, hook_for, message_line, object_info, WATCH};
 
 /// Sound manager objects (volume 0 and 1) and their vtable word.
 const MANAGERS: [u32; 2] = [0x90BF_53D0, 0x90BF_53E0];
@@ -158,7 +157,8 @@ fn arg(args: &[String], k: &str) -> Option<String> {
         .cloned()
 }
 
-/// `Arm0::boot` with a `Hook::Count` on every `WATCH` entry installed before the boot runs.
+/// `Arm0::boot` with a `Hook::Count` at entry, call-site, and return PCs in `WATCH`. Return-site
+/// counters record the firmware storage routines' actual `r0` result while executing normally.
 fn boot_counting(code: &[u8], sram: &[u8], eeprom: Option<&[u8]>) -> Result<Arm0, String> {
     use nord_arm::machine::idle::IdleStats;
     use nord_arm::machine::Stop;
@@ -170,7 +170,7 @@ fn boot_counting(code: &[u8], sram: &[u8], eeprom: Option<&[u8]>) -> Result<Arm0
         i2c.load_image(e);
     }
     for (a, _) in WATCH {
-        m.add_hook(a, Hook::Count);
+        m.add_hook(a, hook_for(a));
     }
     let mut idle = IdleStats::default();
     let (n, _, stop) = m.boot_system(BOOT_BUDGET, &mut idle);
@@ -183,10 +183,7 @@ fn boot_counting(code: &[u8], sram: &[u8], eeprom: Option<&[u8]>) -> Result<Arm0
 fn print_hits(m: &Machine) {
     println!("  watched calls (count, r0..r3 of the last call):");
     for (a, name) in WATCH {
-        match m.hit_counts.get(&a) {
-            Some((n, r)) => println!("    {a:#010x} {name}: {n} calls, last args {r:x?}"),
-            None => println!("    {a:#010x} {name}: 0 calls"),
-        }
+        println!("    {}", hit_line(m, a, name));
     }
 }
 
