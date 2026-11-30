@@ -1,8 +1,10 @@
 //! Core clock and the core timer (`TCOUNT`, `TPERIOD`, `MODE2.TIMEN`) of [`Core`].
 //!
 //! The clock counts cycles as executed instructions plus the cycles the core spent without
-//! executing (interrupt entry latency, `IDLE`): ASSUMED one cycle per instruction, i.e. no cache
-//! misses, memory conflicts or pipeline stalls. `EMUCLK` reads this clock.
+//! executing (interrupt entry latency, `IDLE`): one cycle per instruction, i.e. no branch penalty, cache
+//! miss, memory conflict or pipeline stall. MEASURED TO DIFFER from the simulator for branches, one-instruction
+//! loops and `PM` reads (`cycle_measured.rs`, `docs/research/sharc-cycle-costs.md`, bean `ns4-f8ya`).
+//! `EMUCLK` reads this clock.
 //!
 //! Timer (PRM chapter 5): while `TIMEN` is set `TCOUNT` decrements every cycle; when it
 //! decrements to zero the timer latches `TMZHI` and `TMZLI`, and on the next cycle `TCOUNT` is
