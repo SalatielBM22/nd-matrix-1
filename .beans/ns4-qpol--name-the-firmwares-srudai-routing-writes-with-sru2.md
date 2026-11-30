@@ -1,7 +1,7 @@
 ---
 # ns4-qpol
 title: Name the firmware's SRU/DAI routing writes with sru21489.h and the SRU XML
-status: todo
+status: completed
 type: task
 priority: normal
 created_at: 2026-11-29T06:13:52Z
@@ -14,10 +14,13 @@ parent: ns4-4f1r
 **Higher Goal**: verify the model against CCES sources and published figures, not only simulator runs.
 
 **Acceptance Criteria**
-- [ ] list of SRU register writes of the SY1SY2 and SMP images (counts and values only, no firmware bytes, D128) decoded to signal names
-- [ ] AccessLog or the device store labels them; any wrong assumption in the model is fixed with a test
-- [ ] docs/research note
+- [x] list of SRU register writes of the SY1SY2 and SMP images (counts and values only, no firmware bytes, D128) decoded to signal names
+- [x] AccessLog or the device store labels them; any wrong assumption in the model is fixed with a test (labels come from `tools/check_cces_sru.py` over `sharc-run --watch` logs; the model has no SRU assumption, so no Rust change)
+- [x] docs/research note
 
 **Out of Scope**: firmware bytes or disassembly in the repository
 
-**Summary of Changes**: (fill in on completion)
+**Summary of Changes**
+- `tools/check_cces_sru.py` (+ `tools/tests/test_check_cces_sru.py`, 16 synthetic tests): parses `sru21489.h`, `def21489.h` and `ADSP-21489-sru.xml`, cross-checks the group code tables (239 inputs, 9 groups, 0 code conflicts), and decodes `sharc-run --watch` write logs into named routes.
+- `docs/research/sharc-sru-routes.md`: decoded routes of SY1SY2 and SMP. SPORT clock and sync are DAI pin inputs (pins 3/7 on SY1SY2, 5/9 on SMP), no PCG, FLAG12 from DPI pin 13.
+- OQ45 (b) and `audio-clock.md` point to the decode; no model change needed (no SRU model exists).
