@@ -41,6 +41,17 @@ fn immediate_to_register_op(op6: u64) -> Option<u64> {
 /// Register-form `(opcode, Rn, Rx, Ry value)` of the `0x02` shift-immediate word `w` (see
 /// [`Core::exec_shift_imm`]); `None` for an operation code that is not modelled.
 pub(super) fn shift_imm_params(w: u64) -> Option<(u64, usize, usize, u32)> {
+    shift_imm_params_for(w, false)
+}
+
+/// [`shift_imm_params`] for a SHARC+ core when `plus` is set.
+///
+/// VERIFIED (ADSP-21571 simulator, `plus_shift_cases.txt`, LSHIFT and ASHIFT, 16 high nibbles x 11
+/// low bytes x 2 states): the count is the signed low byte when bit 7 is set (`0x1FF` is -1) and
+/// when the high nibble is clear; a positive low byte with a high nibble set (`0x100`, `0x201`
+/// ...) gives a count of 32 or more, so the result is 0 (ASHIFT left, same). The 21489 rule
+/// (signed low byte always, `BY 256` shifts by 0) stays for `plus = false`.
+pub(super) fn shift_imm_params_for(w: u64, plus: bool) -> Option<(u64, usize, usize, u32)> {
     let data = ((bits(w, 30, 27) << 8) | bits(w, 15, 8)) as u32;
     let (n, x) = (bits(w, 7, 4) as usize, bits(w, 3, 0) as usize);
     let op = immediate_to_register_op(bits(w, 21, 16))?;
@@ -48,7 +59,11 @@ pub(super) fn shift_imm_params(w: u64) -> Option<(u64, usize, usize, u32)> {
         // VERIFIED (CCES 2.12.1 ADSP-21489 simulator, `census_probe.py` on 75 shift-immediate
         // shapes x 3 states, `census_extra_cases.txt`): LSHIFT, ASHIFT, ROT and their OR forms take
         // an 8-bit signed count; bits 11..8 of the immediate are ignored (`BY 256` shifts by 0).
-        sign_extend(data & 0xFF, 8)
+        if plus && data > 0x7F && data & 0x80 == 0 {
+            0x100 // high bits set with a positive low byte: a count of 32 or more (result 0)
+        } else {
+            sign_extend(data & 0xFF, 8)
+        }
     } else {
         data
     };
@@ -59,7 +74,14 @@ impl Core {
     /// Opcode `0x02`: `[IF cond] Rn = <shifter op> Rx BY <immediate>`. The 12-bit immediate is the
     /// signed shift amount, the bit position, or `len6:bit6` packed exactly like the register form.
     pub(super) fn exec_shift_imm(&mut self, d: &Decoded) -> Result<(), Fault> {
-        let Some((op, n, x, ry)) = shift_imm_params(d.w) else {
+        // VERIFIED (ADSP-21571 simulator, `plus_shift_cases.txt`: 160 cases, LSHIFT and FEXT with
+        // word bits 26..22 = 00001, 00011 ... 11111): a plain `0x02` shift-immediate word with bit 22
+        // set writes no register and leaves SZ, SV, SS alone on SHARC+ (the firmware's `IF EQ R0 =
+        // FEXT R12 BY 0:4` is such a word). The 21489 model executes it. Bits 26..23 do not matter.
+        if self.sharc_plus && d.kind() == crate::visa::Kind::T6n && bits(d.w, 22, 22) == 1 {
+            return Ok(());
+        }
+        let Some((op, n, x, ry)) = shift_imm_params_for(d.w, self.sharc_plus) else {
             return self.unmodelled(d.pc, &d.insn);
         };
         self.on_each_pe(d, d.cond_ok, d.cond_y, |core| {
@@ -215,6 +237,34 @@ impl Core {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// SHARC+ (ADSP-21571 simulator): `r0 = lshift r12 by 0x100` gives 0 (21489: shifts by 0), and a
+    /// shift-immediate word with bit 22 set does nothing.
+    #[test]
+    fn sharc_plus_shift_immediate_counts_and_bit_22() {
+        use super::super::support::core_at_zero;
+        for (plus, want) in [(false, 1), (true, 0)] {
+            let mut c = core_at_zero(&[0x023E, 0x0800, 0x000C]);
+            (c.sharc_plus, c.r[12], c.r[0]) = (plus, 1, 9);
+            assert_eq!(c.step(), Ok(()));
+            assert_eq!(c.r[0], want, "plus = {plus}");
+        }
+        let mut c = core_at_zero(&[0x023E, 0x0040, 0x000C]);
+        (c.sharc_plus, c.r[12], c.r[0]) = (true, 7, 5);
+        assert_eq!(c.step(), Ok(()));
+        assert_eq!(c.r[0], 5, "bit 22: no write");
+        let mut c = core_at_zero(&[0x023E, 0x0040, 0x000C]);
+        (c.r[12], c.r[0]) = (7, 5);
+        assert_eq!(c.step(), Ok(()));
+        assert_eq!(c.r[0], 7, "the 21489 model still executes it");
+        for (data, want) in [(0xFF_u32, 0x4), (0x1FF, 0x4), (0x201, 0)] {
+            let (hi, lo) = ((data >> 8) as u16, (data & 0xFF) as u16);
+            let mut c = core_at_zero(&[0x023E, hi << 11, lo << 8 | 0xC]);
+            (c.sharc_plus, c.r[12]) = (true, 8);
+            assert_eq!(c.step(), Ok(()));
+            assert_eq!(c.r[0], want, "data {data:#x}");
+        }
+    }
 
     /// ADI: `8b7e 3011 4650` is `r5=fdep r0 by 0x6:0x19, r0=dm(i5,m5)`: the shift reads the old R0
     /// and the load then replaces it; I5 is post-modified by M5.

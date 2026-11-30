@@ -53,6 +53,8 @@ impl Core {
         let next = Self::dag_next(self.i[ii], delta, l, b);
         if circular && l != 0 {
             self.note_cb_wrap(ii, self.i[ii].wrapping_add(delta), next);
+        } else if circular && self.sharc_plus {
+            self.note_cb_length_zero(ii, self.i[ii], delta, b);
         }
         next
     }
@@ -106,7 +108,7 @@ impl Core {
         self.i[dst] = if bits(w, 39, 39) == 1 {
             self.i[src].wrapping_add(data).reverse_bits()
         } else {
-            self.modified_always(src, data)
+            self.modify_to(src, dst, data)
         };
     }
 }

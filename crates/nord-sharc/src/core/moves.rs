@@ -59,6 +59,19 @@ impl Core {
             };
             let (u0, u1) = (ureg, partner); // the named register takes the lower address
             let a = addr & !1;
+            if !write && self.sharc_plus && (0x76..=0x79).contains(&ureg) {
+                // VERIFIED (ADSP-21571 simulator, `plus_lw_cases.txt`, 64 cases of ASTATx/y and
+                // STKYx/y, LW and plain, SIMD and not): on SHARC+ the system register takes the word at
+                // `addr & !1` and, in SIMD mode, its x/y twin takes the next word (21489: both
+                // words go to the named register).
+                let v = self.dm_read(a).map_err(bad)?;
+                self.write_ureg(ureg, v);
+                if self.simd() {
+                    let v = self.dm_read(a.wrapping_add(1)).map_err(bad)?;
+                    self.write_ureg(ureg ^ 1, v);
+                }
+                return Ok(());
+            }
             if write {
                 let (v0, v1) = (self.read_ureg(u0), self.read_ureg(u1));
                 self.dm_write(a, v0).map_err(bad)?;
@@ -102,6 +115,11 @@ impl Core {
             if self.simd() && data && y_ok {
                 let v = self.dm_read(addr.wrapping_add(1)).map_err(bad)?;
                 self.write_ureg(twin, v);
+            }
+            if self.simd() && self.sharc_plus && (0x76..=0x79).contains(&ureg) && y_ok {
+                // VERIFIED (ADSP-21571 simulator, same cases): ASTAT/STKY have an x/y twin on SHARC+
+                let v = self.dm_read(addr.wrapping_add(1)).map_err(bad)?;
+                self.write_ureg(ureg ^ 1, v);
             }
         }
         Ok(())
@@ -180,6 +198,28 @@ impl Core {
 #[cfg(test)]
 mod tests {
     use super::super::support::core_at_zero;
+
+    /// SHARC+ (ADSP-21571 simulator): `stkyx = dm(a) (LW)` loads the word at `a` (21489: the second
+    /// word ends in the register) and, in SIMD mode, the next word goes to STKYy.
+    #[test]
+    fn sharc_plus_long_word_load_of_a_system_register() {
+        for (plus, simd, x, y) in [
+            (false, false, 0x40, 0),
+            (true, false, 0x20, 0),
+            (true, true, 0x20, 0x40),
+        ] {
+            let mut c = core_at_zero(&[0x10F8, 0x0009, 0x0100]);
+            c.sharc_plus = plus;
+            if simd {
+                c.mode1 = 1 << 21;
+            }
+            c.dm_write(0x9_0100, 0x20).unwrap();
+            c.dm_write(0x9_0101, 0x40).unwrap();
+            assert_eq!(c.step(), Ok(()));
+            assert_eq!(c.sys.stky[0] & 0x3E7, x, "STKYx plus {plus} simd {simd}");
+            assert_eq!(c.sys.stky[1] & 0x3E7, y, "STKYy plus {plus} simd {simd}");
+        }
+    }
 
     #[test]
     fn type_3c_loads_and_stores_with_post_modify() {

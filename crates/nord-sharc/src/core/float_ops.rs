@@ -74,7 +74,12 @@ impl Core {
     /// `Fn = Fx * Fy` (multiplier opcode `0x30`).
     pub(super) fn float_mul(&mut self, n: usize, x: usize, y: usize) {
         let mode = Mode::from_mode1(self.mode1);
-        let o = float::mul(self.f40(x), self.f40(y), mode);
+        let (a, b) = (self.f40(x), self.f40(y));
+        let o = if self.sharc_plus {
+            super::float_mul::mul_plus(a, b, mode)
+        } else {
+            float::mul(a, b, mode)
+        };
         self.mul_result(n, o);
     }
 

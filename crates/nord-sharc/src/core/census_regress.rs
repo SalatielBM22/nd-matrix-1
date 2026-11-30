@@ -16,8 +16,13 @@ const N_STATE: usize = 107;
 
 /// Replays `cases` on the model and compares with the simulator output `measured`.
 fn check(cases: &str, measured: &str) {
+    check_with(FIXTURE, cases, measured);
+}
+
+/// [`check`] with the probe fixture of the target (`census21_fixture.txt` for the ADSP-21571).
+fn check_with(fixture: &str, cases: &str, measured: &str) {
     let scr = scratch_of(cases);
-    let got = run_cases(FIXTURE, cases).unwrap();
+    let got = run_cases(fixture, cases).unwrap();
     let want: Vec<&str> = measured.lines().collect();
     let got: Vec<String> = got.lines().map(|l| compact(l, &scr, N_STATE)).collect();
     assert_eq!(got.len(), want.len(), "one output line per case");
@@ -80,6 +85,36 @@ fn sharc_plus_system_register_masks_match_the_21571_simulator() {
     assert_eq!(got.len(), want.len());
     let bad = (0..got.len()).filter(|&i| got[i] != want[i]).count();
     assert_eq!(bad, 0, "{bad} of {} cases differ", got.len());
+}
+
+const PLUS_CENSUS_CASES: &str =
+    include_str!("../../../../docs/research/sharc-seq/plus_census_cases.txt");
+const PLUS_CENSUS_MEASURED: &str =
+    include_str!("../../../../docs/research/sharc-seq/plus_census_measured.txt");
+
+/// VERIFIED on the ADSP-21571 cycle-accurate simulator: the 295 cases of the full census
+/// (49,722 cases, `docs/research/sharc-plus-census.md`) on which the model with the SHARC+ masks
+/// differed and that are not probe artefacts: the dual-memory multiplier+ALU flags (about 218 cases),
+/// NaN products, `MODIFY` of I7, `STKYx = DM(a) (LW)`, the conditional `FEXT`/`LSHIFT` words.
+/// (The 25 left out are the two harness artefacts, see `census_diff.out_of_table`.)
+#[test]
+fn the_sharc_plus_census_differences_are_closed() {
+    check_with(PLUS_FIXTURE, PLUS_CENSUS_CASES, PLUS_CENSUS_MEASURED);
+}
+
+const PLUS_PROBE_CASES: &str =
+    include_str!("../../../../docs/research/sharc-seq/plus_probe_cases.txt");
+const PLUS_PROBE_MEASURED: &str =
+    include_str!("../../../../docs/research/sharc-seq/plus_probe_measured.txt");
+
+/// VERIFIED on the ADSP-21571 simulator (719 probe cases, 2,000-case probe runs of 2026-11-29):
+/// NaN products of 13 x 13 special values, `MODIFY` and `DM(Ii, M1)` with CBUFEN over I3, I6, I7,
+/// I11, I15 with L = 0 and 16, ASTAT/STKY long-word and plain loads in scalar and SIMD mode,
+/// 12-bit shift counts, word bit 22 of the shift immediate, FEXT/FDEP length and position sweeps,
+/// the SIMD MR twin after `MRF = 0`, `DM(imm, I7)` inside the table.
+#[test]
+fn the_sharc_plus_probe_cases_match_the_simulator() {
+    check_with(PLUS_FIXTURE, PLUS_PROBE_CASES, PLUS_PROBE_MEASURED);
 }
 
 const MR2_CASES: &str = include_str!("../../../../docs/research/sharc-seq/census_mr2_cases.txt");
