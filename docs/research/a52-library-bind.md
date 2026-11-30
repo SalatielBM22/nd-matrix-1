@@ -1,0 +1,61 @@
+# Serving the sound library to the Rust ARM: the piano sound binds, the render is still silent
+
+- **Checked:** 2026-11-29 (branch on top of PR #742, OS v1.66)
+- **Sources (local, never committed):** the inputs of [a52-end-to-end](a52-end-to-end.md) plus `Piano/Clavinet/Clavinet D6  6.1.npno` from the factory backup. Code: `nord-arm` `machine/library.rs`, `Hook::LibraryRead/LibraryLookup/GpioReady/StatusReady`, `nord_lle::sound_bind`, `arm_sound_probe --npno`, `lle_engine_run --library`. Background: [piano-sound-load](piano-sound-load.md), [a52-end-to-end](a52-end-to-end.md).
+- **Question:** If the ARM is given the library file the way the Python harness gives it, does the piano sound bind, does a note reach the voice, and does A:52 become audible in the exact LLE?
+
+## 1. Answer
+
+| Step | Result | Tag |
+|---|---|---|
+| Serve the file (native `LibraryStub`), load op 1 for entry 1 | status 0; pool: 1 loaded (id 1), 119 unloaded | EMPIRICAL (`arm_sound_probe`) |
+| `select(core, 1, 0)` `0xC00AAA58` | returns 0; binder `0xC00A3988` called once; `[core+4]` = `0x9090FB10` (**bound**) | EMPIRICAL |
+| Note 60 at tick 1000, DSP serial link modelled ready | key path DSP post `0xC00B6948` 2 calls (0 without the note), voice allocation `0xC00B64D8` 1, piano voice start `0xC00A9274` 1; comm 4 (SMP) messages 1,524 to 1,589 in 4,000 ticks | EMPIRICAL |
+| Same without the two "ready" models | the ARM sits in the DSP serial-send GPIO poll `0xC006CD60` (19 sends, each waits for its 4,800-count timeout): voice start never runs in 12,000 ticks | EMPIRICAL |
+| A:52 in the exact LLE (`--boot-log --volume --library --npno`), 108,000 ticks, 567.7 s wall | host 0 of 195,312 frames non-zero; pno1 in and out 0.0; SMP got a descriptor (`descriptors 1, placed 1, rec11 Some(28271)`) and 87 more messages (1,635 against 1,548), its output first differs from 0 at tick 4,345 (before the first note at 4,800, peak prints 0.000000, so not the note); FX1 in the same | EMPIRICAL |
+
+So **serving the library alone is not enough, but it is the right first step**: it binds the sound (what #738 and #736 saw as `[core+4]==0`) and makes the note reach voice start. The render stays silent, and the next break is behind the bind.
+
+## 2. What was added
+
+- `machine/library.rs`: `Library` (files by entry, kind word), `device_image`, the two hooks and a call log with return values. Serving the library globally during the boot did not bind (the pool stayed empty): the boot's lookups arrive with storage `0x901CD960` and entry 1 (`arm_sound_probe` prints the last arguments of both functions: `[901cd960, 1, ..]`), and what that storage is was not decoded. ASSUMED: it is another consumer, not the sound volume; what would confirm it is the storage object's volume field or the caller of those lookups. So the library is installed after the boot and the load op is called on a manager (what the Python flow does).
+- `nord_lle::sound_bind::bind_library(machine, npno, entry, kind)`: installs the library, the two "ready" models, calls `0xC00C0444(manager, 1, entry)` and `0xC00AAA58(core, entry, 0)`. The **caller** triggers load and select; this is not what the firmware does on its own.
+- `lle_engine_run --library FILE [--library-entry N]`, `arm_sound_probe --npno FILE` (renamed from `a52_chain`: it is program independent).
+- The DSP-ready models (`GpioReady` replaces the polled bit by the expected level, `StatusReady` sets the voice-allocation status word) are ASSUMED: the real DSP answers at once. They are the Python `install_dsp_ready`, as hooks.
+
+## 3. What triggers select on a recall (OQ49)
+
+Not found. In the Rust boot with the recalled program `A:52` and the library served at boot-time scan, `0xC00AAA58` was not called either (counter, [a52-end-to-end](a52-end-to-end.md) s3); it is called only because `bind_library` calls it. The firmware's own callers of `0xC00AAA58` are not decoded (`piano-sound-load.md` s2). Two candidates, untested: the program recall posts a request that a task (not run in the harness) services, or the select belongs to the front-panel/sound-menu path (`tools/arm_program_touch.py:124` also calls it by hand).
+
+## 4. The next break (OQ50): the note-on path against the Python flow
+
+Measured with `arm_sound_probe --dir IMG --ticks 4000 --note-on 1500:60:100 --npno clavinet_d6.npno --msgs-after-note 90` (logs `target/a52/probe_note_a.log` for the A:52 EEPROM and `probe_note_fac.log` for the factory EEPROM; local only). Counters and messages, EMPIRICAL:
+
+| Item | Rust boot, library bound by `bind_library` | Python flow (`piano-sound-load.md` s3/s4, 40 ticks, kind 4) |
+|---|---|---|
+| Bound object `[P+0x6424]` / byte `[P+0x5EA2]` / info flag `[P+0x5F0E]` | 4 / 4 / 0 (kind branch `0xC00BCB14` reached once) | kind 4 / flag 0, same branch |
+| Level method `0xC00A1EB4` (class row `0xC02A1D20`), other class `0xC00A1D5C` | 1, 0 | 2 (`x 2` for kinds 4, 7, 0xF, 0x10), never |
+| Key path: slot 3 `0xC00BC7AC`, key event `0xC00BC8AC`, voice frame `0xC00AD5CC`, voice start `0xC00A9274` | 1, 1, 1, 1 | 1, 2, 2, 2 |
+| Key path DSP post `0xC00B6948` (last args) | 2 calls, `[0,0,0,0]` | not listed |
+| Messages caused by the note | 67 within 4 ticks (all on tick +1), **all comm 4 (SMP) path 1**; none to a PNO, ORG or SY chip | 58, SMP path 1 |
+| First words | `0x90000000/0x03992772`, `0xA0000000/0`, groups of four at `0x92856`, `0x9288C`, `0x928C2`, `0x928F8` (stride `0x36`) with floats 1.0, 0, 0, 0.9793; then `0x925A6`, `0x92617`, `0x9252E..0x92530`, `0x92526` | same shapes; groups at `0x93936...` |
+| Same with the factory EEPROM (no program) | same counts; 64 of the 67 messages identical, the other 3 differ in a float word (`0x3E93088C` against `0x3E800000` at `0x9252A`, `0x3E6411F0` against `0x3E800000` at `0x9252D` and `0x9284B`: program dependent) | |
+
+Findings:
+
+1. **There is no PNO key word to find on this path.** The piano note in both flows is sent to the SMP chip only. The "key-flag and weight words of PNO core 1" of [pno-full-pass](pno-full-pass.md) are the organ voice engine's weight sender `0xC0224468`; it is not part of the sample piano path. My earlier expectation (PNO core 1 must receive key words) was wrong for a Clavinet program, and the PNO chips staying at exactly 0.0 is expected here. Whether `White Grand XL` (piano B, not bound here) uses PNO is open.
+2. **The note-on path matches the Python flow in kind and branch** (same kind test, same flag, same message shapes). It differs in three measured ways: the key event, voice frame, voice start and level method run once instead of twice; the voice records sit at `0x92856` instead of `0x93936` (`0x10E0` lower); 67 instead of 58 messages (the Python table is from a differently settled state and the default program). Neither the counts nor the address depend on the EEPROM program (factory and A:52 give the same). Not decided: whether the second run in Python is the second layer (`[core+8]` is 0 here, only layer 0 is bound), or a second note event of the harness.
+3. **The silence is therefore further down: the SMP chip.** It gets the voice descriptor and the 67 messages and its output first differs from 0 at tick 4,345, before the first note (section 1), so the SMP output is not the note. The two things to check next are the SMP voice start words (does the chip consume the `0x92856` record, which stroke stream it reads) and layer 1 (bind a second entry with `select(core, id, 1)`).
+
+## Implications
+
+- The "library empty" blocker of the A:52 note is closed in the sense that matters for the exact path: a served library binds; the remaining silence is further down.
+- Before any real-unit claim: the "ready" models and the caller-driven select are harness choices, not firmware behaviour.
+
+## Follow-ups
+
+Beans: ns4-a701 (SMP, item 1), ns4-c3lg (OQ49, item 2), ns4-z0mb (A:52 scoring, item 3), ns4-o9kr (B3 Old Forest null test).
+
+1. Follow the SMP chip after the note: does it consume the `0x92856` voice record and which stream does it read; bind a second entry on layer 1 (`select(core, id, 1)`) and check whether the second key event, voice frame and voice start appear (OQ50).
+2. Decode the callers of `0xC00AAA58` (OQ49) so that a program recall binds without the harness.
+3. Re-render A:52 once SMP carries the note, and score with `tools/wav_stats.py` and `audio_compare`.

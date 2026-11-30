@@ -30,6 +30,17 @@ pub enum Hook {
     /// call) in `Machine::hit_counts`, then runs the instruction normally. For probes that ask
     /// "is this function ever called" without changing behaviour.
     Count,
+    /// Served sound library: the file read `0xC0094EA0` (see `library.rs`).
+    LibraryRead,
+    /// Served sound library: the directory lookup `0xC0096264`.
+    LibraryLookup,
+    /// DSP serial link always ready: at the GPIO poll of `0xC006CCBC` (`pc 0xC006CD60`) the loaded
+    /// bit is replaced by the expected level (`r3 = (r1 & 1) << (r12 & 31)`), then the instruction
+    /// runs. ASSUMED: the real DSP answers at once (`tools/arm_piano_load.install_dsp_ready`).
+    GpioReady,
+    /// Voice allocation status word ready: `[sp + 0x14] = 1` at `pc 0xC00B658C`, then the
+    /// instruction runs (`arm_piano_load.STATUS_POLL_PC`). ASSUMED as above.
+    StatusReady,
 }
 
 impl Machine {
@@ -78,6 +89,17 @@ impl Machine {
                 self.cpu.r[5] = 0;
                 return false;
             }
+            Hook::LibraryRead => self.library_read(),
+            Hook::LibraryLookup => self.library_lookup(),
+            Hook::GpioReady => {
+                self.cpu.r[3] = (self.cpu.r[1] & 1) << (self.cpu.r[12] & 31);
+                return false;
+            }
+            Hook::StatusReady => {
+                let a = self.cpu.r[13].wrapping_add(0x14);
+                self.write32(a, 1);
+                return false;
+            }
             Hook::Count => {
                 let args = [self.cpu.r[0], self.cpu.r[1], self.cpu.r[2], self.cpu.r[3]];
                 let e = self.hit_counts.entry(pc).or_insert((0, args));
@@ -88,7 +110,7 @@ impl Machine {
         true
     }
 
-    fn stub_return(&mut self, r0: u32) {
+    pub(super) fn stub_return(&mut self, r0: u32) {
         self.cpu.r[0] = r0;
         self.return_to_lr();
     }
@@ -111,6 +133,56 @@ mod tests {
         let mut m = Machine::new();
         m.cpu.r[15] = 0xC000_0000;
         m
+    }
+
+    #[test]
+    fn ready_hooks_set_the_expected_level_and_the_status_word_and_run_on() {
+        let mut m = m();
+        m.bus.mem.map(0x9000_0000, 0x1000);
+        m.cpu.r[13] = 0x9000_0800;
+        m.add_hook(0xC000_0000, Hook::GpioReady);
+        m.cpu.r[1] = 1;
+        m.cpu.r[12] = 5;
+        m.cpu.r[3] = 0xFFFF;
+        assert!(!m.run_hook(0xC000_0000));
+        assert_eq!(m.cpu.r[3], 1 << 5);
+        m.add_hook(0xC000_0004, Hook::StatusReady);
+        assert!(!m.run_hook(0xC000_0004));
+        assert_eq!(m.read32(0x9000_0814), 1);
+    }
+
+    #[test]
+    fn library_hooks_serve_through_run_hook_and_return_to_the_caller() {
+        use crate::machine::library::Library;
+        let mut m = m();
+        m.bus.mem.map(0x9000_0000, 0x1_0000);
+        m.cpu.r[13] = 0x9000_8000;
+        m.write32(0x9000_8000, 4); // stack word: length of the read
+        let mut lib = Library::default();
+        lib.files.insert(2, vec![9, 8, 7, 6, 5]);
+        m.set_library(lib);
+        m.add_hook(0xC000_0100, Hook::LibraryRead);
+        m.add_hook(0xC000_0200, Hook::LibraryLookup);
+        // read(storage, entry 2, offset 1, buf, len 4 on the stack), called from 0xC000_0040
+        m.cpu.r[..4].copy_from_slice(&[0x9000_0010, 2, 1, 0x9000_0100]);
+        m.cpu.r[14] = 0xC000_0040;
+        assert!(m.run_hook(0xC000_0100));
+        assert_eq!((m.cpu.r[0], m.cpu.r[15]), (0, 0xC000_0040));
+        assert_eq!(
+            (0..4)
+                .map(|i| m.bus.mem.read8(0x9000_0100 + i))
+                .collect::<Vec<_>>(),
+            vec![8, 7, 6, 5]
+        );
+        // lookup of an entry that is not served returns 1
+        m.cpu.r[..3].copy_from_slice(&[0x9000_0010, 3, 0x9000_0200]);
+        assert!(m.run_hook(0xC000_0200));
+        assert_eq!(m.cpu.r[0], 1);
+        let lib = m.library.as_ref().unwrap();
+        assert_eq!(
+            (lib.reads, lib.lookups, lib.served, lib.missed),
+            (1, 1, 1, 1)
+        );
     }
 
     #[test]
