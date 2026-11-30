@@ -9,6 +9,9 @@ use super::Bus;
 use std::collections::{HashMap, VecDeque};
 
 pub const SEC_VECTOR: u8 = 15;
+/// VERIFIED: `ADI_TRU0_BASE` and `REG_TRU0_SSR0` of CCES 2.12.1 `ADSP_21571.h`; the slave select registers
+/// are consecutive words (`SSRn` at `+4n`). Channel bases, TRU master/slave ids and SEC ids below are
+/// checked against the header in `docs/research/periph-header-check.md`.
 const TRU_BASE: u32 = 0x3108_A000;
 const LP1_BASE: u32 = 0x30FF_E100;
 
