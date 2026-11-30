@@ -15,10 +15,9 @@ parent: ns4-4f1r
 
 **Acceptance Criteria**
 - [x] census run on the 21571 simulator, result dump committed (`docs/research/sharc-seq/census21_report.txt`, all 49,722 cases)
-- [x] differences versus the 21489 model listed and recorded (320 of 49,722, 88 shapes, 7 groups; not fixed: brief says no model code, see docs/research/sharc-plus-census.md)
+- [x] differences versus the 21489 model listed and recorded (320 of 49,722, 88 shapes, 7 groups; not fixed: no model code in that session, see docs/research/sharc-plus-census.md)
 - [x] docs/research/sharc-census-diff.md follow-up updated
 
 **Out of Scope**: 21489 census (done); firmware use of SHARC+ images beyond the census
 
-**Summary of Changes**: Ran the full census on the ADSP-21571 simulator (14 shards, about 18 min after the 140 s start-up, no HALT). With the SHARC+ masks the model differs on 320 of 49,722 cases (88 shapes): multiplier+ALU+dual-memory flags (219), NaN float multiply result (32), I7 modify sets STKY bit 17 (31), SIMD MR read twin (13), probe-memory artefact (12), conditional shifter immediates (7), STKYx LW (6). Findings: docs/research/sharc-plus-census.md; census_diff.py --plus-model. Follow-up fixes need census_probe.py --target 21571 per group.
-
+**Summary of Changes**: Ran the full census on the ADSP-21571 simulator (14 shards, about 18 min after the 140 s start-up, no HALT). With the SHARC+ masks the model differs on 320 of 49,722 cases (88 shapes): multiplier+ALU+dual-memory flags (219), NaN float multiply result (32), I7 modify sets STKY bit 17 (31), SIMD MR read twin (13), probe-memory artefact (12), conditional shifter immediates (7), STKYx LW (6). Findings: docs/research/sharc-plus-census.md; `census_diff.py --plus-model`. Fixes need `census_probe.py --target 21571` per group.
