@@ -6,11 +6,14 @@
 //!
 //! ```text
 //! arm_sound_probe --dir DIR [--ticks N] [--note-on TICK:NOTE:VEL] [--msgs-after-note N]
+//!                 [--second-npno FILE [--second-entry N] [--second-select-arg N]]
 //! ```
 //!
 //! Addresses are OS v1.66 heap objects found by `docs/research/piano-sound-load.md` (a settled
 //! Python harness boot). ASSUMED to be the same in the Rust boot; the manager vtable word is read
 //! first so a mismatch shows as `vtable` differing from `0xC02B06D0`.
+#[path = "arm_sound_probe/second.rs"]
+mod second;
 #[path = "arm_sound_probe/watch.rs"]
 mod watch;
 use nord_arm::machine::Hook;
@@ -257,6 +260,12 @@ fn run(args: &[String]) -> Result<(), String> {
             "after load and select",
             &read_state(&mut |a| arm.machine.read32(a), mgrs, &objs),
         );
+    }
+    if let Some((path, entry, select_arg)) = second::parse(args)? {
+        println!("{}", second::bind(&mut arm, &path, entry, select_arg)?);
+        let objs = find_objects(&mut |a| arm.machine.read32(a));
+        let st = read_state(&mut |a| arm.machine.read32(a), mgrs, &objs);
+        print_state("after second select", &st);
     }
     let msg_cap: usize = arg(args, "--msgs-after-note").map_or(Ok(0), |v| {
         v.parse().map_err(|e| format!("--msgs-after-note: {e}"))
