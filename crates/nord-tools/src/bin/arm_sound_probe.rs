@@ -5,45 +5,24 @@
 //! No DSP chip runs, no audio is produced, nothing is written.
 //!
 //! ```text
-//! arm_sound_probe --dir DIR [--ticks N] [--note-on TICK:NOTE:VEL]
+//! arm_sound_probe --dir DIR [--ticks N] [--note-on TICK:NOTE:VEL] [--msgs-after-note N]
 //! ```
 //!
 //! Addresses are OS v1.66 heap objects found by `docs/research/piano-sound-load.md` (a settled
 //! Python harness boot). ASSUMED to be the same in the Rust boot; the manager vtable word is read
 //! first so a mismatch shows as `vtable` differing from `0xC02B06D0`.
+#[path = "arm_sound_probe/watch.rs"]
+mod watch;
 use nord_arm::machine::Hook;
 use nord_arm::machine::Machine;
 use nord_lle::arm::{Arm0, ArmHost};
 use nord_lle::load::read_dir;
+use nord_lle::sound_bind::{bind_library, CORE_FROM_MANAGER, HEAP, MANAGER_VTABLE};
 use std::path::PathBuf;
+use watch::{message_line, object_info, WATCH};
 
 /// Sound manager objects (volume 0 and 1) and their vtable word.
 const MANAGERS: [u32; 2] = [0x90BF_53D0, 0x90BF_53E0];
-/// The core object sits `CORE_FROM_MANAGER` above manager 0 (Python harness: `0x90BF5400` vs `0x90BF53D0`).
-const CORE_FROM_MANAGER: u32 = 0x30;
-const MANAGER_VTABLE: u32 = 0xC02B_06D0;
-/// Functions of the sound chain counted by `Hook::Count` (entry addresses, OS v1.66,
-/// `piano-sound-load.md` and `keydown-paths.md`; names are this note's labels).
-const WATCH: [(u32, &str); 12] = [
-    (
-        0xC008_5630,
-        "MIDI note-on handler (control: the note arrives)",
-    ),
-    (
-        0xC00B_C7AC,
-        "key object slot 3 (control: key object reached)",
-    ),
-    (0xC00C_0444, "loader dispatch(manager, op, ..)"),
-    (0xC009_4EA0, "library file read"),
-    (0xC009_6264, "library directory lookup"),
-    (0xC00B_A74C, "loader op 4 (reset pool, scan volumes)"),
-    (0xC00B_A1F8, "volume scan"),
-    (0xC00B_A99C, "loader op 1 (load one file)"),
-    (0xC00A_AA58, "core select(core, id, arg)"),
-    (0xC00A_3988, "binder (stores [core+4])"),
-    (0xC00B_6948, "key path DSP post (note on)"),
-    (0xC00A_9274, "piano voice start"),
-];
 
 /// `[core + 4 + 4 * layer]` is the bound sound object (core = manager 0 + `CORE_FROM_MANAGER`).
 /// Pool object layout: id word and layer/state byte offsets, object stride.
@@ -118,8 +97,6 @@ fn scan(
     (hits, total)
 }
 
-/// ARM heap window scanned for the vtable words (`piano-sound-load.md`: objects live at `0x90...`).
-const HEAP: std::ops::Range<u32> = 0x9000_0000..0x9100_0000;
 /// Vtable word of one pool sound object.
 const SOUND_VTABLE: u32 = 0xC02A_E808;
 
@@ -210,6 +187,33 @@ fn print_hits(m: &Machine) {
     }
 }
 
+/// `--npno FILE [--entry N] [--kind K]`: the library file (read at run time, D20: never committed),
+/// its entry id (default 1) and directory kind (default 0).
+fn library(args: &[String]) -> Result<Option<(Vec<u8>, u32, u32)>, String> {
+    let Some(p) = arg(args, "--npno") else {
+        return Ok(None);
+    };
+    let num = |k: &str, d: u32| -> Result<u32, String> {
+        arg(args, k).map_or(Ok(d), |v| v.parse().map_err(|e| format!("{k}: {e}")))
+    };
+    let raw = std::fs::read(&p).map_err(|e| format!("{p}: {e}"))?;
+    Ok(Some((raw, num("--entry", 1)?, num("--kind", 0)?)))
+}
+
+fn print_library(m: &Machine) {
+    let Some(l) = &m.library else { return };
+    println!(
+        "  served library: {} reads, {} lookups, {} served, {} not found; first calls (fn, r0..r3, stack0 -> ret):",
+        l.reads, l.lookups, l.served, l.missed
+    );
+    for c in l.calls.iter().take(12) {
+        println!(
+            "    {:?} {:x?} {:x} -> {}",
+            c.which, c.args, c.stack0, c.ret
+        );
+    }
+}
+
 fn run(args: &[String]) -> Result<(), String> {
     let dir = PathBuf::from(
         arg(args, "--dir")
@@ -245,7 +249,19 @@ fn run(args: &[String]) -> Result<(), String> {
         &read_state(&mut |a| arm.machine.read32(a), mgrs, &objs),
     );
     print_scan(&mut |a| arm.machine.read32(a));
-    let (mut counts, mut buf) = ([0u64; 8], Vec::new());
+    if let Some((raw, entry, kind)) = library(args)? {
+        let r = bind_library(&mut arm.machine, &raw, entry, kind)?;
+        println!("bind_library entry {entry}: {r:x?}");
+        let objs = find_objects(&mut |a| arm.machine.read32(a));
+        print_state(
+            "after load and select",
+            &read_state(&mut |a| arm.machine.read32(a), mgrs, &objs),
+        );
+    }
+    let msg_cap: usize = arg(args, "--msgs-after-note").map_or(Ok(0), |v| {
+        v.parse().map_err(|e| format!("--msgs-after-note: {e}"))
+    })?;
+    let (mut counts, mut buf, mut after) = ([0u64; 8], Vec::new(), Vec::new());
     for t in 0..ticks {
         if let Some(n) = note.as_ref().filter(|n| n[0] == t) {
             arm.midi(&[0x90, n[1] as u8, n[2] as u8]);
@@ -254,6 +270,10 @@ fn run(args: &[String]) -> Result<(), String> {
         buf.clear();
         arm.take_messages(&mut buf);
         count_by_comm(&buf, &mut counts);
+        if let Some(n0) = note.as_ref().map(|n| n[0]).filter(|n0| t >= *n0) {
+            let room = msg_cap.saturating_sub(after.len());
+            after.extend(buf.iter().take(room).map(|m| message_line(t - n0, m)));
+        }
     }
     print_state(
         &format!("after {ticks} ticks"),
@@ -261,6 +281,28 @@ fn run(args: &[String]) -> Result<(), String> {
     );
     print_scan(&mut |a| arm.machine.read32(a));
     print_hits(&arm.machine);
+    print_library(&arm.machine);
+    let bound = arm
+        .machine
+        .read32(mgrs[0].wrapping_add(CORE_FROM_MANAGER) + 4);
+    if bound != 0 {
+        let i = object_info(&mut |a| arm.machine.read32(a), bound);
+        println!("bound object {bound:#010x}: {i:x?}");
+    }
+    if !after.is_empty() {
+        println!(
+            "first {} ARM to DSP messages from the note-on:",
+            after.len()
+        );
+        for l in &after {
+            println!("{l}");
+        }
+    }
+    println!(
+        "ARM pc at the end: {:#010x}, lr {:#010x}",
+        arm.machine.cpu.pc(),
+        arm.machine.cpu.r[14]
+    );
     println!("ARM to DSP messages per comm 0..7 (path 1 and 2): {counts:?}");
     Ok(())
 }

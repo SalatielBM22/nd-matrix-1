@@ -10,6 +10,7 @@
 //!                [--warmup N] [--telemetry FILE] [--check-baseline]
 //!                [--tick-budget legacy|hardware|N] [--delivery] [--input-mode instant|paced]
 //!                [--cc TICK:CONTROLLER:VALUE]... [--boot-log FILE] [--volume 0..127]
+//!                [--library FILE.npno [--library-entry N]]
 //!   DIR      image directory, layout in `nord_lle::load` (arm/, PNO/, ORG/, SY/, SMP/, FX/)
 //!   --ticks  ARM timer ticks to run after the boot (24,000 = 1 s of virtual time), default 2400
 //!   --runs   how many times to run the whole thing for the determinism check (default 2)
@@ -110,6 +111,9 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
                 arm.boot_insns,
                 arm.tick_insns
             );
+            if let Some(line) = a.boot.prepare(&mut arm)? {
+                let _ = writeln!(out, "{line}");
+            }
             let host: Box<dyn ArmHost> = match a.input {
                 InputMode::Instant => Box::new(arm),
                 mode => Box::new(PacedHost::new(arm, mode)),
