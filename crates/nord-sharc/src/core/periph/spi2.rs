@@ -6,6 +6,11 @@
 //! `CTL = 0x6510` (slave, 32-bit, MISO on, flow control on TX), `RXCTL = 0x10`, `TXCTL = 0x110`,
 //! `RWC = RWCR = 1`, `TWC = TWCR = 3` and `TFIFO = 0xCAFEBABE` twice.
 //!
+//! CTL `0x6510` decodes with the header's `BITP_SPI_CTL_*`/`ENUM_SPI_CTL_*` as: slave (`MSTR` 0, disabled
+//! until `0x6511`), `SIZE32`, `EMISO`, `CPHA`, flow control enabled on the TX buffer (`FCEN`, `FCCH` = TX);
+//! `RXCTL = 0x10` is `RDR` not-empty with `REN` off; `STAT.RFE` is bit 22 (VERIFIED,
+//! `docs/research/periph-header-check.md`).
+//!
 //! ASSUMED: the ARM master side is a word queue, words are delivered to RX DMA only while
 //! `CTL.EN` is set, `TFIFO` writes go out before any DMA transmit words, `STAT` reports only
 //! the receive-FIFO-empty flag. None of this is measured.
