@@ -1,0 +1,282 @@
+320 of 49722 cases differ, 88 instruction shapes
+
+r6=dm(#,i7)  (12 cases)
+    r6=dm(0x183,i7) [state 0]: r6 sim=EEEEEEEE model=00000000
+    r6=dm(0x183,i7) [state 1]: r6 sim=EEEEEEEE model=00000000; s6 sim=EEEEEEEE model=00000000
+    r6=dm(0x183,i7) [state 2]: r6 sim=EEEEEEEE model=00000000
+i7=modify (i7,#)  (9 cases)
+    i7=modify (i7,0x4) [state 1]: stky sim=054A0321 model=05480321
+    i7=modify (i7,0x4) [state 2]: stky sim=054203C7 model=054003C7
+    i7=modify (i7,0x4) [state 4]: stkyy sim=05460360 model=05440360
+stkyx=dm(#) (LW)  (6 cases)
+    stkyx=dm(0xc1204) (LW) [state 0]: stky sim=055A01E4 model=055A03A6
+    stkyx=dm(0xc1204) (LW) [state 1]: stky sim=054A02A1 model=05540060; stkyy sim=05440060 model=054000C5
+    stkyx=dm(0xc1204) (LW) [state 2]: stky sim=05540301 model=05520000
+f9=f1*f5, f11=f9-f13, r4=dm(i1,m4), r13=pm(i8,m12)  (6 cases)
+    f9=f1*f5, f11=f9-f13, r4=dm(i1,m4), r13=pm(i8,m12) [state 0]: astat sim=40043C40 model=40043C00
+    f9=f1*f5, f11=f9-f13, r4=dm(i1,m4), r13=pm(i8,m12) [state 1]: astat sim=BD041404 model=BD041604; astaty sim=B8000400 model=B8000600
+    f9=f1*f5, f11=f9-f13, r4=dm(i1,m4), r13=pm(i8,m12) [state 2]: astat sim=95003444 model=95003784
+f8=f0*f4, f10=f8-f12, r5=dm(i1,m4), r12=pm(i8,m12)  (6 cases)
+    f8=f0*f4, f10=f8-f12, r5=dm(i1,m4), r12=pm(i8,m12) [state 0]: astat sim=CB043500 model=CB043400
+    f8=f0*f4, f10=f8-f12, r5=dm(i1,m4), r12=pm(i8,m12) [state 1]: astat sim=E2003E04 model=E2003D04
+    f8=f0*f4, f10=f8-f12, r5=dm(i1,m4), r12=pm(i8,m12) [state 2]: astat sim=19041460 model=190417A0
+f8=f0*f4, f1=f8+f12, r5=dm(i1,m4), r13=pm(i8,m14)  (6 cases)
+    f8=f0*f4, f1=f8+f12, r5=dm(i1,m4), r13=pm(i8,m14) [state 0]: astat sim=EB003440 model=EB003680
+    f8=f0*f4, f1=f8+f12, r5=dm(i1,m4), r13=pm(i8,m14) [state 1]: astat sim=EE041560 model=EE041460; astaty sim=5E000E00 model=5E000DC0; stky sim=054E0367 model=054E0267
+    f8=f0*f4, f1=f8+f12, r5=dm(i1,m4), r13=pm(i8,m14) [state 2]: astat sim=48001620 model=480015A0
+f8=f0*f4, f10=f8-f12, r5=dm(i1,m5), pm(i8,m11)=r11  (6 cases)
+    f8=f0*f4, f10=f8-f12, r5=dm(i1,m5), pm(i8,m11)=r11 [state 0]: astat sim=5B002C40 model=5B002E40
+    f8=f0*f4, f10=f8-f12, r5=dm(i1,m5), pm(i8,m11)=r11 [state 1]: astat sim=5B003C20 model=5B003C60; astaty sim=ED043E04 model=ED043E84
+    f8=f0*f4, f10=f8-f12, r5=dm(i1,m5), pm(i8,m11)=r11 [state 2]: astat sim=D0040600 model=D0040680
+f2=f2*f4, f4=f8+f14, r8=dm(i2,m2), r0=pm(i8,m10)  (6 cases)
+    f2=f2*f4, f4=f8+f14, r8=dm(i2,m2), r0=pm(i8,m10) [state 0]: astat sim=B7000C41 model=B7000D01
+    f2=f2*f4, f4=f8+f14, r8=dm(i2,m2), r0=pm(i8,m10) [state 1]: astat sim=C0040400 model=C00407C0; astaty sim=C7041400 model=C7041700
+    f2=f2*f4, f4=f8+f14, r8=dm(i2,m2), r0=pm(i8,m10) [state 2]: astat sim=1F042C00 model=1F042F80
+f3=f3*f5, f5=f9+f14, r9=dm(i2,m6), r1=pm(i8,m10)  (6 cases)
+    f3=f3*f5, f5=f9+f14, r9=dm(i2,m6), r1=pm(i8,m10) [state 0]: astat sim=64002420 model=640026A0
+    f3=f3*f5, f5=f9+f14, r9=dm(i2,m6), r1=pm(i8,m10) [state 1]: astat sim=27000C20 model=27000DA0; astaty sim=19042440 model=19042780
+    f3=f3*f5, f5=f9+f14, r9=dm(i2,m6), r1=pm(i8,m10) [state 2]: astat sim=29000404 model=290004C4
+f8=f0*f4, f2=f8+f12, r1=dm(i3,m2), r5=pm(i10,m11)  (6 cases)
+    f8=f0*f4, f2=f8+f12, r1=dm(i3,m2), r5=pm(i10,m11) [state 0]: astat sim=1D041460 model=1D0414A0
+    f8=f0*f4, f2=f8+f12, r1=dm(i3,m2), r5=pm(i10,m11) [state 1]: astat sim=FA042C44 model=FA042FC4; astaty sim=03041C40 model=03041D00
+    f8=f0*f4, f2=f8+f12, r1=dm(i3,m2), r5=pm(i10,m11) [state 2]: astat sim=39001C44 model=39001E44
+f12=f2*f4, f8=f8+f12, r1=dm(i4,m2), r5=pm(i10,m10)  (6 cases)
+    f12=f2*f4, f8=f8+f12, r1=dm(i4,m2), r5=pm(i10,m10) [state 0]: astat sim=20000404 model=20000484
+    f12=f2*f4, f8=f8+f12, r1=dm(i4,m2), r5=pm(i10,m10) [state 1]: astat sim=B4041620 model=B4041660; astaty sim=A2003C04 model=A2003CC4; stky sim=05520367 model=05520167
+    f12=f2*f4, f8=f8+f12, r1=dm(i4,m2), r5=pm(i10,m10) [state 2]: astat sim=42040C44 model=42040D44
+f13=f2*f6, f9=f9+f13, r1=dm(i4,m2), r5=pm(i10,m10)  (6 cases)
+    f13=f2*f6, f9=f9+f13, r1=dm(i4,m2), r5=pm(i10,m10) [state 0]: astat sim=E5041C00 model=E5041D00
+    f13=f2*f6, f9=f9+f13, r1=dm(i4,m2), r5=pm(i10,m10) [state 1]: astat sim=45000600 model=45000640; astaty sim=FC000C20 model=FC000FA0
+    f13=f2*f6, f9=f9+f13, r1=dm(i4,m2), r5=pm(i10,m10) [state 2]: astat sim=9D041E00 model=9D041F00; stky sim=054603A6 model=054601A6
+f12=f2*f4, f11=f8-f13, r1=dm(i4,m2), r5=pm(i10,m10)  (6 cases)
+    f12=f2*f4, f11=f8-f13, r1=dm(i4,m2), r5=pm(i10,m10) [state 0]: astat sim=88000C20 model=88000E20
+    f12=f2*f4, f11=f8-f13, r1=dm(i4,m2), r5=pm(i10,m10) [state 1]: astat sim=D6000C04 model=D6000FC4; astaty sim=4D042C80 model=4D042D00; stkyy sim=05460380 model=05460300
+    f12=f2*f4, f11=f8-f13, r1=dm(i4,m2), r5=pm(i10,m10) [state 2]: astat sim=FD043C04 model=FD043FC4
+f12=f2*f5, f8=f8+f12, r1=dm(i4,m2), r6=pm(i10,m10)  (6 cases)
+    f12=f2*f5, f8=f8+f12, r1=dm(i4,m2), r6=pm(i10,m10) [state 0]: astat sim=0D040D00 model=0D040FC0
+    f12=f2*f5, f8=f8+f12, r1=dm(i4,m2), r6=pm(i10,m10) [state 1]: astat sim=26042C00 model=26042E80; astaty sim=2E002444 model=2E002484
+    f12=f2*f5, f8=f8+f12, r1=dm(i4,m2), r6=pm(i10,m10) [state 2]: astat sim=AF003E04 model=AF003FC4; stky sim=05480286 model=05480086
+f12=f2*f5, f9=f8-f13, r1=dm(i4,m2), r6=pm(i10,m10)  (6 cases)
+    f12=f2*f5, f9=f8-f13, r1=dm(i4,m2), r6=pm(i10,m10) [state 0]: stky sim=054803E0 model=054801E0
+    f12=f2*f5, f9=f8-f13, r1=dm(i4,m2), r6=pm(i10,m10) [state 1]: astat sim=D5003460 model=D5003560; astaty sim=1B000C04 model=1B000DC4
+    f12=f2*f5, f9=f8-f13, r1=dm(i4,m2), r6=pm(i10,m10) [state 2]: astat sim=14002C40 model=14002DC0
+f12=f2*f5, f10=f8-f13, r1=dm(i4,m2), r6=pm(i10,m10)  (6 cases)
+    f12=f2*f5, f10=f8-f13, r1=dm(i4,m2), r6=pm(i10,m10) [state 0]: astat sim=91041444 model=91041684
+    f12=f2*f5, f10=f8-f13, r1=dm(i4,m2), r6=pm(i10,m10) [state 1]: astat sim=25003404 model=25003644; astaty sim=DA040484 model=DA0406C4
+    f12=f2*f5, f10=f8-f13, r1=dm(i4,m2), r6=pm(i10,m10) [state 2]: astat sim=AF000C60 model=AF000FE0
+f13=f1*f5, f11=f11+f13, r2=dm(i4,m2), r4=pm(i10,m10)  (6 cases)
+    f13=f1*f5, f11=f11+f13, r2=dm(i4,m2), r4=pm(i10,m10) [state 0]: astat sim=D8043444 model=D80435C4
+    f13=f1*f5, f11=f11+f13, r2=dm(i4,m2), r4=pm(i10,m10) [state 1]: astat sim=09003460 model=090036A0; astaty sim=F8001C20 model=F8001E20
+    f13=f1*f5, f11=f11+f13, r2=dm(i4,m2), r4=pm(i10,m10) [state 2]: astat sim=C1041C40 model=C1041E80
+f13=f1*f6, f9=f9+f13, r2=dm(i4,m2), r5=pm(i10,m10)  (6 cases)
+    f13=f1*f6, f9=f9+f13, r2=dm(i4,m2), r5=pm(i10,m10) [state 0]: astat sim=10043500 model=10043480
+    f13=f1*f6, f9=f9+f13, r2=dm(i4,m2), r5=pm(i10,m10) [state 1]: astat sim=8A042C60 model=8A042C20; astaty sim=F5042E20 model=F5042CE0; stkyy sim=054002A1 model=054000A1
+    f13=f1*f6, f9=f9+f13, r2=dm(i4,m2), r5=pm(i10,m10) [state 2]: astat sim=65042C04 model=65042DC4
+f12=f1*f5, f9=f8-f13, r2=dm(i4,m2), r6=pm(i10,m10)  (6 cases)
+    f12=f1*f5, f9=f8-f13, r2=dm(i4,m2), r6=pm(i10,m10) [state 0]: astat sim=63001620 model=630017A0
+    f12=f1*f5, f9=f8-f13, r2=dm(i4,m2), r6=pm(i10,m10) [state 1]: astat sim=F4043404 model=F4043444; astaty sim=70041440 model=70041480
+    f12=f1*f5, f9=f8-f13, r2=dm(i4,m2), r6=pm(i10,m10) [state 2]: astat sim=B2001544 model=B2001704
+f12=f2*f5, f10=f10+f12, r3=dm(i4,m2), r4=pm(i11,m10)  (6 cases)
+    f12=f2*f5, f10=f10+f12, r3=dm(i4,m2), r4=pm(i11,m10) [state 0]: astat sim=A2042C20 model=A2042D60
+    f12=f2*f5, f10=f10+f12, r3=dm(i4,m2), r4=pm(i11,m10) [state 1]: astat sim=0B000C20 model=0B000F60; astaty sim=52041C44 model=52041E04
+    f12=f2*f5, f10=f10+f12, r3=dm(i4,m2), r4=pm(i11,m10) [state 2]: astat sim=25000C04 model=25000D84
+f13=f1*f6, f9=f9+f13, r0=dm(i6,m2), r4=pm(i12,m10)  (6 cases)
+    f13=f1*f6, f9=f9+f13, r0=dm(i6,m2), r4=pm(i12,m10) [state 0]: astat sim=9E002C00 model=9E002E40
+    f13=f1*f6, f9=f9+f13, r0=dm(i6,m2), r4=pm(i12,m10) [state 1]: astat sim=7F041E20 model=7F041EA0; astaty sim=63003D60 model=63003F60; stky sim=05520326 model=05520126; stkyy sim=054601A2 model=054600A2
+    f13=f1*f6, f9=f9+f13, r0=dm(i6,m2), r4=pm(i12,m10) [state 2]: astat sim=00043C00 model=00043D40
+f12=f0*f4, f8=f8+f12, r1=dm(i6,m2), r6=pm(i12,m10)  (6 cases)
+    f12=f0*f4, f8=f8+f12, r1=dm(i6,m2), r6=pm(i12,m10) [state 0]: astat sim=AD040420 model=AD0407A0
+    f12=f0*f4, f8=f8+f12, r1=dm(i6,m2), r6=pm(i12,m10) [state 1]: astat sim=04001E04 model=04001DC4; astaty sim=6B043C44 model=6B043D44
+    f12=f0*f4, f8=f8+f12, r1=dm(i6,m2), r6=pm(i12,m10) [state 2]: astat sim=91043E04 model=91043D04; stky sim=05460261 model=05460061
+f12=f0*f4, f9=f8-f13, r1=dm(i6,m2), r6=pm(i12,m10)  (6 cases)
+    f12=f0*f4, f9=f8-f13, r1=dm(i6,m2), r6=pm(i12,m10) [state 0]: astat sim=71043404 model=71043484
+    f12=f0*f4, f9=f8-f13, r1=dm(i6,m2), r6=pm(i12,m10) [state 1]: astaty sim=88043C40 model=88043EC0; stky sim=055A0185 model=055A0105
+    f12=f0*f4, f9=f8-f13, r1=dm(i6,m2), r6=pm(i12,m10) [state 2]: astat sim=7A042C04 model=7A042CC4
+f12=f3*f5, f9=f8-f13, r1=dm(i7,m2), r6=pm(i9,m9)  (6 cases)
+    f12=f3*f5, f9=f8-f13, r1=dm(i7,m2), r6=pm(i9,m9) [state 0]: astat sim=93040440 model=93040500
+    f12=f3*f5, f9=f8-f13, r1=dm(i7,m2), r6=pm(i9,m9) [state 1]: astat sim=3C041C40 model=3C041E00; astaty sim=22003404 model=22003684
+    f12=f3*f5, f9=f8-f13, r1=dm(i7,m2), r6=pm(i9,m9) [state 2]: astat sim=36000440 model=36000740
+f13=f2*f7, f9=f9+f13, r1=dm(i7,m2), r6=pm(i10,m10)  (6 cases)
+    f13=f2*f7, f9=f9+f13, r1=dm(i7,m2), r6=pm(i10,m10) [state 0]: astat sim=55040C60 model=55040D20
+    f13=f2*f7, f9=f9+f13, r1=dm(i7,m2), r6=pm(i10,m10) [state 1]: astat sim=9D043440 model=9D0437C0; astaty sim=A6003C44 model=A6003F44
+    f13=f2*f7, f9=f9+f13, r1=dm(i7,m2), r6=pm(i10,m10) [state 2]: astat sim=70040440 model=70040740
+f12=f1*f6, f8=f8+f12, r2=dm(i7,m2), r7=pm(i10,m10)  (6 cases)
+    f12=f1*f6, f8=f8+f12, r2=dm(i7,m2), r7=pm(i10,m10) [state 0]: astat sim=CF040440 model=CF0405C0
+    f12=f1*f6, f8=f8+f12, r2=dm(i7,m2), r7=pm(i10,m10) [state 1]: astat sim=38000C20 model=38000CE0; astaty sim=BB003C40 model=BB003CC0
+    f12=f1*f6, f8=f8+f12, r2=dm(i7,m2), r7=pm(i10,m10) [state 2]: astat sim=D4002600 model=D4002640
+f13=f1*f6, f9=f9+f13, r3=dm(i7,m2), r5=pm(i9,m9)  (6 cases)
+    f13=f1*f6, f9=f9+f13, r3=dm(i7,m2), r5=pm(i9,m9) [state 0]: astat sim=07040420 model=070405E0
+    f13=f1*f6, f9=f9+f13, r3=dm(i7,m2), r5=pm(i9,m9) [state 1]: astat sim=55001D44 model=55001D84; astaty sim=A9043444 model=A9043584; stky sim=05580182 model=05580082
+    f13=f1*f6, f9=f9+f13, r3=dm(i7,m2), r5=pm(i9,m9) [state 2]: astat sim=F1003460 model=F10037E0
+f9=f1*f5, f11=f9+f15, r5=dm(i7,m2), r3=pm(i8,m10)  (6 cases)
+    f9=f1*f5, f11=f9+f15, r5=dm(i7,m2), r3=pm(i8,m10) [state 0]: astat sim=32000480 model=320005C0; stky sim=055801E0 model=05580160
+    f9=f1*f5, f11=f9+f15, r5=dm(i7,m2), r3=pm(i8,m10) [state 1]: r9 sim=FFFFFFFF model=7FFFFFFF; astaty sim=E4002C40 model=E4002D80
+    f9=f1*f5, f11=f9+f15, r5=dm(i7,m2), r3=pm(i8,m10) [state 2]: astat sim=E8001440 model=E80014C0
+f12=f2*f4, f9=f8+f13, dm(i0,m2)=r2, r3=pm(i12,m10)  (6 cases)
+    f12=f2*f4, f9=f8+f13, dm(i0,m2)=r2, r3=pm(i12,m10) [state 0]: astat sim=65001500 model=65001640
+    f12=f2*f4, f9=f8+f13, dm(i0,m2)=r2, r3=pm(i12,m10) [state 1]: astat sim=D1003444 model=D1003744; stkyy sim=054203A4 model=054201A4
+    f12=f2*f4, f9=f8+f13, dm(i0,m2)=r2, r3=pm(i12,m10) [state 2]: astat sim=F5001600 model=F5001500
+r13=r2*r7 (ssfr), r9=r9+r13, dm(i1,m2)=r1, r15=pm(i12,m10)  (6 cases)
+    r13=r2*r7 (ssfr), r9=r9+r13, dm(i1,m2)=r1, r15=pm(i12,m10) [state 0]: astat sim=50043840 model=50043B00
+    r13=r2*r7 (ssfr), r9=r9+r13, dm(i1,m2)=r1, r15=pm(i12,m10) [state 1]: astat sim=FD000040 model=FD000280; astaty sim=62043800 model=620438C0
+    r13=r2*r7 (ssfr), r9=r9+r13, dm(i1,m2)=r1, r15=pm(i12,m10) [state 2]: astat sim=E300084A model=E3000B8A
+r11=r0*r4(ssfr), r10=r8+r15, r14=r8-r15, dm(i7,m5)=r11, pm(i8,m10)=r4  (6 cases)
+    r11=r0*r4(ssfr), r10=r8+r15, r14=r8-r15, dm(i7,m5)=r11, pm(i8,m10)=r4 [state 0]: astat sim=A0041048 model=A0041148
+    r11=r0*r4(ssfr), r10=r8+r15, r14=r8-r15, dm(i7,m5)=r11, pm(i8,m10)=r4 [state 1]: astat sim=7E04200C model=7E0420CC; astaty sim=C100084C model=C1000A4C
+    r11=r0*r4(ssfr), r10=r8+r15, r14=r8-r15, dm(i7,m5)=r11, pm(i8,m10)=r4 [state 2]: astat sim=C300180C model=C3001B8C
+f15=f3*f4, f10=f10+f15, dm(i7,m6)=r7, r7=pm(i10,m10)  (6 cases)
+    f15=f3*f4, f10=f10+f15, dm(i7,m6)=r7, r7=pm(i10,m10) [state 0]: astat sim=9C000C44 model=9C000E84
+    f15=f3*f4, f10=f10+f15, dm(i7,m6)=r7, r7=pm(i10,m10) [state 1]: astat sim=2C000C44 model=2C000D84; astaty sim=65040C04 model=65040D84
+    f15=f3*f4, f10=f10+f15, dm(i7,m6)=r7, r7=pm(i10,m10) [state 2]: astat sim=C2001404 model=C20016C4
+i7=modify(i7,m3)  (5 cases)
+    i7=modify(i7,m3) [state 0]: stkyy sim=05460121 model=05440121
+    i7=modify(i7,m3) [state 2]: stkyy sim=05460225 model=05440225
+    i7=modify(i7,m3) [state 3]: stkyy sim=05460083 model=05440083
+f9=f1*f5, f0=f9+f13, r4=dm(i1,m4), r12=pm(i8,m14)  (5 cases)
+    f9=f1*f5, f0=f9+f13, r4=dm(i1,m4), r12=pm(i8,m14) [state 0]: astat sim=28041604 model=28041644; stky sim=055C02A7 model=055C00A7
+    f9=f1*f5, f0=f9+f13, r4=dm(i1,m4), r12=pm(i8,m14) [state 1]: astat sim=52003C40 model=52003F80; astaty sim=45041E20 model=45041C60; stkyy sim=05420260 model=05420060
+    f9=f1*f5, f0=f9+f13, r4=dm(i1,m4), r12=pm(i8,m14) [state 2]: astat sim=B1000C04 model=B1000F04
+f9=f1*f5, f11=f9-f13, r4=dm(i1,m5), pm(i8,m11)=r10  (5 cases)
+    f9=f1*f5, f11=f9-f13, r4=dm(i1,m5), pm(i8,m11)=r10 [state 0]: astat sim=9E040C00 model=9E040F80
+    f9=f1*f5, f11=f9-f13, r4=dm(i1,m5), pm(i8,m11)=r10 [state 1]: astat sim=FC040404 model=FC040444; astaty sim=3B040444 model=3B0406C4
+    f9=f1*f5, f11=f9-f13, r4=dm(i1,m5), pm(i8,m11)=r10 [state 2]: astat sim=040024C4 model=040026C4; stky sim=055203A3 model=05520323
+f13=f1*f6, f10=f10+f13, r2=dm(i4,m2), r5=pm(i10,m10)  (5 cases)
+    f13=f1*f6, f10=f10+f13, r2=dm(i4,m2), r5=pm(i10,m10) [state 0]: astat sim=21043E00 model=21043CC0; stky sim=05560381 model=05560181
+    f13=f1*f6, f10=f10+f13, r2=dm(i4,m2), r5=pm(i10,m10) [state 1]: astat sim=63040444 model=63040544; astaty sim=32003C04 model=32003D84
+    f13=f1*f6, f10=f10+f13, r2=dm(i4,m2), r5=pm(i10,m10) [state 2]: astat sim=C0000C40 model=C0000E80
+f12=f1*f5, f8=f8+f12, r2=dm(i4,m2), r6=pm(i10,m10)  (5 cases)
+    f12=f1*f5, f8=f8+f12, r2=dm(i4,m2), r6=pm(i10,m10) [state 0]: astat sim=01002C00 model=01002D40
+    f12=f1*f5, f8=f8+f12, r2=dm(i4,m2), r6=pm(i10,m10) [state 1]: astat sim=DB000C04 model=DB000F04; astaty sim=8B041444 model=8B0417C4
+    f12=f1*f5, f8=f8+f12, r2=dm(i4,m2), r6=pm(i10,m10) [state 3]: astat sim=97042E00 model=97042C80; astaty sim=EE003C20 model=EE003E20; stky sim=055003A1 model=055001A1
+f13=f3*f4, f11=f11+f13, r2=dm(i4,m2), r5=pm(i11,m10)  (5 cases)
+    f13=f3*f4, f11=f11+f13, r2=dm(i4,m2), r5=pm(i11,m10) [state 1]: astat sim=4B003420 model=4B0034A0
+    f13=f3*f4, f11=f11+f13, r2=dm(i4,m2), r5=pm(i11,m10) [state 2]: astat sim=41002444 model=41002544
+    f13=f3*f4, f11=f11+f13, r2=dm(i4,m2), r5=pm(i11,m10) [state 3]: astat sim=1B001C40 model=1B001F00; astaty sim=06042444 model=06042644
+f12=f3*f5, f8=f8+f12, r1=dm(i7,m2), r6=pm(i9,m9)  (5 cases)
+    f12=f3*f5, f8=f8+f12, r1=dm(i7,m2), r6=pm(i9,m9) [state 0]: astat sim=52042480 model=52042680; stky sim=055401C0 model=05540140
+    f12=f3*f5, f8=f8+f12, r1=dm(i7,m2), r6=pm(i9,m9) [state 1]: astat sim=3E002C04 model=3E002CC4; astaty sim=9A043440 model=9A043700
+    f12=f3*f5, f8=f8+f12, r1=dm(i7,m2), r6=pm(i9,m9) [state 3]: astat sim=CA042460 model=CA042620; astaty sim=7B043420 model=7B0434E0
+f8=f0*f4, f10=f8+f14, r4=dm(i7,m2), r2=pm(i8,m10)  (5 cases)
+    f8=f0*f4, f10=f8+f14, r4=dm(i7,m2), r2=pm(i8,m10) [state 0]: astat sim=F0042404 model=F0042704
+    f8=f0*f4, f10=f8+f14, r4=dm(i7,m2), r2=pm(i8,m10) [state 1]: astat sim=34003C04 model=34003CC4; astaty sim=ED043544 model=ED043484; stkyy sim=05440107 model=05440007
+    f8=f0*f4, f10=f8+f14, r4=dm(i7,m2), r2=pm(i8,m10) [state 2]: astat sim=47042C04 model=47042D04
+r12=r2*r6 (ssfr), r8=r8+r12, dm(i1,m2)=r0, r4=pm(i10,m10)  (5 cases)
+    r12=r2*r6 (ssfr), r8=r8+r12, dm(i1,m2)=r0, r4=pm(i10,m10) [state 0]: astat sim=60001844 model=600018C4
+    r12=r2*r6 (ssfr), r8=r8+r12, dm(i1,m2)=r0, r4=pm(i10,m10) [state 1]: astat sim=43042046 model=430423C6; astaty sim=96003006 model=96003286
+    r12=r2*r6 (ssfr), r8=r8+r12, dm(i1,m2)=r0, r4=pm(i10,m10) [state 3]: astat sim=E8040840 model=E8040AC0; astaty sim=2B040802 model=2B0409C2
+f13=f1*f4, f8=f8+f13, dm(i7,m2)=r6, r6=pm(i10,m10)  (5 cases)
+    f13=f1*f4, f8=f8+f13, dm(i7,m2)=r6, r6=pm(i10,m10) [state 0]: astat sim=5A003604 model=5A003404
+    f13=f1*f4, f8=f8+f13, dm(i7,m2)=r6, r6=pm(i10,m10) [state 1]: astat sim=16001460 model=160017A0; astaty sim=00000C40 model=00000F80
+    f13=f1*f4, f8=f8+f13, dm(i7,m2)=r6, r6=pm(i10,m10) [state 3]: astat sim=EE002500 model=EE002600; astaty sim=70043D40 model=70043D00; stky sim=05520147 model=05520047; stkyy sim=05460366 model=05460266
+if eq r0=fext r12 by 0:#  (4 cases)
+    if eq r0=fext r12 by 0:0x4 [state 0]: r0 sim=C7A34888 model=00000001; astat sim=76040CE1 model=760404E1
+    if eq r0=fext r12 by 0:0x4 [state 2]: r0 sim=BF800000 model=0000000F
+    if eq r0=fext r12 by 0:0x4 [state 3]: r0 sim=86D95E32 model=00000009; astat sim=2D04341B model=2D04041B
+f11=f10+f14, i7=modify(i7,m3)  (4 cases)
+    f11=f10+f14, i7=modify(i7,m3) [state 2]: stkyy sim=05420004 model=05400004
+    f11=f10+f14, i7=modify(i7,m3) [state 3]: stky sim=05460284 model=05440284
+    f11=f10+f14, i7=modify(i7,m3) [state 4]: stkyy sim=054201C0 model=054001C0
+i7=modify(i7,m5)  (4 cases)
+    i7=modify(i7,m5) [state 1]: stky sim=055601C5 model=055401C5
+    i7=modify(i7,m5) [state 2]: stky sim=055601A1 model=055401A1; stkyy sim=05460042 model=05440042
+    i7=modify(i7,m5) [state 3]: stky sim=05420140 model=05400140
+if eq r0=lshift r12 by #  (3 cases)
+    if eq r0=lshift r12 by 0x100 [state 0]: r0 sim=00000000 model=0000FFFF; astat sim=F9001F6B model=F900076B
+    if eq r0=lshift r12 by 0x100 [state 2]: r0 sim=00000000 model=3D60D995; astat sim=81041C39 model=81040439
+    if eq r0=lshift r12 by 0x100 [state 5]: r0 sim=00000000 model=086DE53C; astat sim=1A001AE9 model=1A0002E9
+f1=f7*f1, i7=modify(i6,m4)  (3 cases)
+    f1=f7*f1, i7=modify(i6,m4) [state 0]: stky sim=054E01A0 model=054C01A0
+    f1=f7*f1, i7=modify(i6,m4) [state 1]: stky sim=055E0340 model=055C0340; stkyy sim=054201A0 model=054001A0
+    f1=f7*f1, i7=modify(i6,m4) [state 4]: stkyy sim=054200E7 model=054000E7
+i7=modify(i6,m4)  (3 cases)
+    i7=modify(i6,m4) [state 2]: stky sim=054E0267 model=054C0267; stkyy sim=05460246 model=05440246
+    i7=modify(i6,m4) [state 3]: stky sim=055202E4 model=055002E4; stkyy sim=05420264 model=05400264
+    i7=modify(i6,m4) [state 5]: stkyy sim=054601C7 model=054401C7
+f10=f5*f10  (2 cases)
+    f10=f5*f10 [state 2]: r10 sim=FFFFFFFF model=7FFFFFFF
+    f10=f5*f10 [state 2]: r10 sim=FFFFFFFF model=7FFFFFFF
+r4=MRF+r1*r3(ssf)  (2 cases)
+    r4=MRF+r1*r3(ssf) [state 1]: s4 sim=2BF2470B model=2BF2460B
+    r4=MRF+r1*r3(ssf) [state 3]: s4 sim=55C7A9E9 model=55C7A8E9
+r0=mr0f  (2 cases)
+    r0=mr0f [state 1]: s0 sim=FFFFFFFE model=00000000
+    r0=mr0f [state 3]: s0 sim=FFFFFFFE model=00000000
+r1=mr1f  (2 cases)
+    r1=mr1f [state 1]: s1 sim=000000FF model=00000000
+    r1=mr1f [state 3]: s1 sim=000000FF model=00000000
+f13=f8+f9, i7=modify(i6,m4)  (2 cases)
+    f13=f8+f9, i7=modify(i6,m4) [state 0]: stkyy sim=05460346 model=05440346
+    f13=f8+f9, i7=modify(i6,m4) [state 5]: stky sim=055E0346 model=055C0346
+r0=mr0f, r8=dm(i6,m2)  (2 cases)
+    r0=mr0f, r8=dm(i6,m2) [state 1]: s0 sim=00000001 model=00000000
+    r0=mr0f, r8=dm(i6,m2) [state 3]: s0 sim=00000001 model=00000000
+r1=mr1f, dm(i7,m2)=r8  (2 cases)
+    r1=mr1f, dm(i7,m2)=r8 [state 1]: s1 sim=3FFFFFFF model=00000000
+    r1=mr1f, dm(i7,m2)=r8 [state 3]: s1 sim=3FFFFFFF model=00000000
+r3=mr1f, r5=dm(#,i0)  (2 cases)
+    r3=mr1f, r5=dm(0xffffffe6,i0) [state 1]: s3 sim=91FE3490 model=00000000
+    r3=mr1f, r5=dm(0xffffffe6,i0) [state 3]: s3 sim=91FE3490 model=00000000
+f11=f11*f8  (1 cases)
+    f11=f11*f8 [state 0]: r11 sim=FFFFFFFF model=7FFFFFFF
+f2=f0*f4, f12=f9+f12  (1 cases)
+    f2=f0*f4, f12=f9+f12 [state 0]: r2 sim=FFFFFFFF model=7FFFFFFF
+f1=f11*f0  (1 cases)
+    f1=f11*f0 [state 4]: r1 sim=FFFFFFFF model=7FFFFFFF
+f2=f13*f0  (1 cases)
+    f2=f13*f0 [state 2]: r2 sim=FFFFFFFF model=7FFFFFFF
+f4=f10*f4  (1 cases)
+    f4=f10*f4 [state 0]: r4 sim=FFFFFFFF model=7FFFFFFF
+f7=f10*f7  (1 cases)
+    f7=f10*f7 [state 0]: r7 sim=FFFFFFFF model=7FFFFFFF
+f10=f11*f7  (1 cases)
+    f10=f11*f7 [state 2]: r10 sim=FFFFFFFF model=7FFFFFFF
+f11=f0*f11  (1 cases)
+    f11=f0*f11 [state 1]: s11 sim=FFFFFFFF model=7FFFFFFF
+f14=f2*f4  (1 cases)
+    f14=f2*f4 [state 1]: s14 sim=FFFFFFFF model=7FFFFFFF
+MRF=MRF+r1*r2(ssf)  (1 cases)
+    MRF=MRF+r1*r2(ssf) [state 3]: astaty sim=76003023 model=76003163
+f10=f1*f6, f1=f8+f12  (1 cases)
+    f10=f1*f6, f1=f8+f12 [state 4]: r10 sim=FFFFFFFF model=7FFFFFFF
+f13=f3*f7, f3=float f9 by f14  (1 cases)
+    f13=f3*f7, f3=float f9 by f14 [state 5]: r13 sim=FFFFFFFF model=7FFFFFFF
+i7=modify(i7,m4)  (1 cases)
+    i7=modify(i7,m4) [state 2]: stky sim=054E0046 model=054C0046; stkyy sim=05460260 model=05440260
+f6=f6*f12, r8=dm(m5,i6)  (1 cases)
+    f6=f6*f12, r8=dm(m5,i6) [state 1]: s6 sim=FFFFFFFF model=7FFFFFFF
+f2=f2*f8, dm(i2,m2)=r0  (1 cases)
+    f2=f2*f8, dm(i2,m2)=r0 [state 1]: r2 sim=FFFFFFFF model=7FFFFFFF
+f12=f0*f4, dm(i6,m4)=r2  (1 cases)
+    f12=f0*f4, dm(i6,m4)=r2 [state 1]: r12 sim=FFFFFFFF model=7FFFFFFF
+f12=f0*f4, f8=f8+f12, r0=dm(i7,m2)  (1 cases)
+    f12=f0*f4, f8=f8+f12, r0=dm(i7,m2) [state 2]: r12 sim=FFFFFFFF model=7FFFFFFF
+f3=f3*f4, f8=f8-f12, dm(#,i0)=r9  (1 cases)
+    f3=f3*f4, f8=f8-f12, dm(0xffffffe8,i0)=r9 [state 0]: r3 sim=FFFFFFFF model=7FFFFFFF
+f14=f2*f6, r7=dm(#,i1)  (1 cases)
+    f14=f2*f6, r7=dm(0x10,i1) [state 2]: r14 sim=FFFFFFFF model=7FFFFFFF
+f10=f2*f4, f1=min(f9,f12), r3=dm(#,i1)  (1 cases)
+    f10=f2*f4, f1=min(f9,f12), r3=dm(0xffffffe6,i1) [state 3]: r10 sim=FFFFFFFF model=7FFFFFFF
+f12=f1*f4, r4=dm(#,i1)  (1 cases)
+    f12=f1*f4, r4=dm(0xffffffea,i1) [state 0]: r12 sim=FFFFFFFF model=7FFFFFFF
+f8=f8*f7, r7=dm(#,i1)  (1 cases)
+    f8=f8*f7, r7=dm(0xffffffed,i1) [state 2]: r8 sim=FFFFFFFF model=7FFFFFFF
+f2=f0*f5, f0=f8+f12, r4=dm(#,i1)  (1 cases)
+    f2=f0*f5, f0=f8+f12, r4=dm(0xfffffff2,i1) [state 1]: r2 sim=FFFFFFFF model=7FFFFFFF
+f2=f0*f1, r9=dm(#,i1)  (1 cases)
+    f2=f0*f1, r9=dm(0xfffffff6,i1) [state 1]: r2 sim=FFFFFFFF model=7FFFFFFF
+f8=f8*f9, r9=dm(#,i2)  (1 cases)
+    f8=f8*f9, r9=dm(0xffffffec,i2) [state 1]: s8 sim=FFFFFFFF model=7FFFFFFF
+f4=f4*f3, r0=dm(#,i3)  (1 cases)
+    f4=f4*f3, r0=dm(0x6,i3) [state 0]: r4 sim=FFFFFFFF model=7FFFFFFF
+f13=f3*f6, r11=dm(#,i3)  (1 cases)
+    f13=f3*f6, r11=dm(0x6,i3) [state 2]: r13 sim=FFFFFFFF model=7FFFFFFF
+f8=f0*f4, f4=f8+f13, r13=dm(#,i3)  (1 cases)
+    f8=f0*f4, f4=f8+f13, r13=dm(0xfffffffb,i3) [state 4]: r8 sim=FFFFFFFF model=7FFFFFFF
+f2=f0*f2, r3=dm(#,i3)  (1 cases)
+    f2=f0*f2, r3=dm(0xfffffffe,i3) [state 4]: r2 sim=FFFFFFFF model=7FFFFFFF
+f9=f1*f5, r12=dm(#,i4)  (1 cases)
+    f9=f1*f5, r12=dm(0xffffffe8,i4) [state 3]: s9 sim=FFFFFFFF model=7FFFFFFF
+f12=f0*f5, f0=f8+f12, m5=r2  (1 cases)
+    f12=f0*f5, f0=f8+f12, m5=r2 [state 4]: r12 sim=FFFFFFFF model=7FFFFFFF
+f12=f1*f5, s2=r11  (1 cases)
+    f12=f1*f5, s2=r11 [state 4]: r12 sim=FFFFFFFF model=7FFFFFFF

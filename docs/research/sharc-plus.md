@@ -22,4 +22,4 @@ The stack-status bits (21..=26 read `0x0540_0000` on an empty stack) are the sam
 The 21489 masks apply to SY1SY2 and SMP (ADSP-2148x); FX, PNO and ORG are SHARC+ and use the second column.
 
 ## Follow-ups
-Re-run the census (`census_diff.py --target 21571`), the P1 to P8 peripheral probes and the timing probes on this target.
+The census ran on this target on 2026-11-29 ([sharc-plus-census](sharc-plus-census.md)). Still open: the P1 to P8 peripheral probes and the timing probes on this target.
