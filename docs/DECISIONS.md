@@ -6,6 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [D273](#d273-the-sy-and-smp-chips-boot-with-the-sru-reset-values-and-the-sru-table-comes-from-cces-the-sy1sy2-fifo-bias-stays-opt-in) | 2026-11-30 | The SY and SMP chips boot with the SRU reset values and the SRU table comes from CCES; the SY1SY2 FIFO bias stays opt-in | proposed |
 | [D272](#d272-ci-runs-dependencies-at-opt-level-2-with-line-tables-only-debuginfo-docs-only-prs-skip-the-rust-jobs-and-the-plugin-bundle-is-its-own-job) | 2026-11-29 | CI runs dependencies at opt-level 2 with line-tables-only debuginfo, docs-only PRs skip the Rust jobs, and the plugin bundle is its own job | proposed |
 | [D271](#d271-uart2-is-a-midi-rate-uart-with-a-full-midi-parser-and-no-keybed-route-was-found-the-lle-input-gets-an-opt-in-paced-mode-and-keeps-the-instant-path-as-default) | 2026-11-28 | UART2 is a MIDI-rate UART with a full MIDI parser and no keybed route was found; the LLE input gets an opt-in paced mode and keeps the instant path as default | proposed |
 | [D268](#d268-the-engines-arm-tick-budget-is-derived-in-one-module-and-selectable-the-legacy-200000-stays-the-default-until-a-cpi-is-accepted) | 2026-11-28 | The engine's ARM tick budget is derived in one module and selectable; the legacy 200,000 stays the default until a CPI is accepted | proposed |
@@ -2882,6 +2883,16 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** The only report we have for #629 is the host's dialog. A panic hook cannot see an access violation, and after the DLL is unloaded no code of ours runs, so a report from this crate could not have diagnosed it. Catching it would need a process-wide structured exception handler inside a host we do not own, which also sees other plugins' crashes: rejected on privacy and safety grounds. No other user-reported crash is on record as a panic, so the benefit of a panic report is unmeasured.
 - **Alternatives:** (a) panic hook now (cheap, but no reported case and it would not have helped #629); (b) vectored exception handler writing module and offset (the only thing that would have named the address, rejected above); (c) automatic upload (rejected: nothing leaves the machine without an explicit opt-in, and no service exists).
 - **Impact:** None in code. Revisit when a user reports a panic, or when a crash is reproduced that a local file would have explained.
+
+### D273. The SY and SMP chips boot with the SRU reset values and the SRU table comes from CCES; the SY1SY2 FIFO bias stays opt-in
+
+- **Status:** proposed 2026-11-30 (bean `ns4-qpol`).
+- **Decided by:** agent; owner to confirm.
+- **Context:** [sharc-sru-routes](research/sharc-sru-routes.md) (PR #771) names the SRU routes and finds no model assumption. Replaying the same writes from the hardware reset values ([sharc-sru-model](research/sharc-sru-model.md)) shows `DM(0x2400)` is `IDP_DMA_I0` and that the SY1SY2 start-up sets `R3 = 0x80000`, which its FIFO consumer adds to the index (2 of 2 snapshots, 256 of 256 in D211). D199 fixed the SMP chip and D211 added `--index-bias` for SY1SY2 as opt-in; D211 and D224 keep the SY default plain, so the consumer replays the ring unless the flag is given.
+- **Decision:** (1) The SY1SY2 FIFO bias stays opt-in (`--index-bias 0x80000`, D211, D224); making it the default is proposed separately for the owner. (2) The `sy` and `smp` presets seed the 41 SRU/SRU2 registers with their hardware reset values before the census attaches (`Core::seed_sru_reset`; ORG, PNO and FX are ADSP-2157x and are not seeded). (3) `sharc-run --census` labels SRU registers and adds `--sru` (replay) and `--sru-csv` (values only); `tools/sru_table.py` generates `core/periph/sru_table.rs` from CCES and fails on any XML/header/HRM disagreement.
+- **Why:** The SRU registers hold their reset routing before the firmware's read-modify-writes, so a replay must start there; the table is generated from CCES and cross-checked against the macro header and the HRM, so it cannot drift. The index finding is recorded in the research note (probe run: 9,482 against 8,471 consumer steps per pass for two pairs) without changing a default.
+- **Alternatives:** flip the SY default here (moved to a separate proposal: D211 and D224 decided to keep it plain, and D136 asks for one PR per flip); seed every chip (rejected: the same addresses are other registers on ADSP-2157x).
+- **Impact:** `live_presets.rs`, `bin/sharc_run.rs`, `core/periph/{sru,sru_replay,sru_table,access_log}.rs`, `tools/sru_table.py` and tests. No default changes. Closes [smp-page-refill](research/smp-page-refill.md) follow-up 4 only in part: the replay of the plain-index model is measured, the default is unchanged.
 
 ### D272. CI runs dependencies at opt-level 2 with line-tables-only debuginfo, docs-only PRs skip the Rust jobs, and the plugin bundle is its own job
 

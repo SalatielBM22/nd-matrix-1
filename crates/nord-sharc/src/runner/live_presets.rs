@@ -188,6 +188,11 @@ pub fn preset_named(name: &str) -> Option<Preset> {
 /// Boots `data` with `preset` (peripheral models attached first, as `sharc-sys` does).
 pub fn boot_core(data: &[u8], preset: &Preset, periph: &PeriphOpts) -> Result<Core, String> {
     let mut core = Core::new(data);
+    // ADSP-2148x: the SRU registers start at their hardware reset routing (VERIFIED: `docs/research/sharc-sru-model.md` s4).
+    // Seeded before `attach`, so a census does not count it as firmware writes.
+    if preset.sy {
+        core.seed_sru_reset();
+    }
     periph.attach(&mut core);
     core.pc = preset.entry;
     if preset.flag1 {
@@ -295,6 +300,36 @@ mod tests {
             irq: None,
         };
         assert_ne!(run_pass(&mut c, &cfg).end, PassEnd::Idle);
+    }
+
+    #[test]
+    fn the_sy_and_smp_presets_boot_with_the_sru_reset_routing_and_the_census_does_not_count_it() {
+        let image = vec![0u8; 0x24_0000 + 16];
+        let census = PeriphOpts {
+            census: true,
+            ..PeriphOpts::default()
+        };
+        let mut sy_core = boot_core(&image, &sy_preset(), &census).unwrap();
+        assert_eq!(
+            sy_core.dm_read(0x2430),
+            Ok(0x2526_30C2),
+            "SRU_CLK0 reset value"
+        );
+        assert_eq!(
+            sy_core.dm_read(0x1C00),
+            Ok(0x0002_1462),
+            "SRU2_INPUT0 reset value"
+        );
+        assert!(sy_core.access_log().unwrap().sru_writes().is_empty());
+        let mut smp_core = boot_core(&image, &smp_preset(), &PeriphOpts::default()).unwrap();
+        assert_eq!(
+            smp_core.dm_read(0x2478),
+            Ok(0x0E24_82CA),
+            "SRU_PBEN0 reset value"
+        );
+        // the ORG and PNO chips are ADSP-2157x: the same addresses are not SRU registers there
+        let mut org = boot_core(&image, &org_preset(), &PeriphOpts::default()).unwrap();
+        assert_eq!(org.dm_read(0x2430), Ok(0));
     }
 
     #[test]
