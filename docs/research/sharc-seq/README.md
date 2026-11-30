@@ -17,6 +17,8 @@ It needs CCES 2.12.1 with an active licence (never touched) and re-runs itself u
 `py -3.6-32`. `--out`/`--exit` take a symbol or address (defaults `_out`, `___lib_prog_term`). Build the `.dxe` as in
 `../sharc-loops.md`: `cc21k -proc ADSP-21489 -si-revision any -g -O0 -o x.dxe x.asm x.c`.
 
+Loop cycle cost, nested loops and conditions: `gen_loopcost_probe.py <dir> loops|nest|cond|lcenot|sfnot [--plus] [--only S --tag T]`, `loopcost_*` (21489) and `loopcost21_*` (21571) fixtures, measured dumps and `loopcost_*_names.json`; findings `../sharc-loops.md`, check `crates/nord-sharc/src/core/loopcost_measured.rs`. On the 21571 `Run(wait)` has no timeout: kill a hanging probe from outside.
+
 Loop variants: `gen_loops_probe.py <dir> loops|entry|branch|simd` (`branch_*`, `simd_loops_*`; findings `../sharc-loops.md`).
 
 Stack probe: `gen_stack_probe.py`, `stack_fixture.txt`, `stack_measured.txt`, `stack_names.json`; findings `../sharc-stacks.md`, check `stack_measured.rs`.
