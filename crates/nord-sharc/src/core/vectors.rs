@@ -5,6 +5,9 @@
 pub const VECTOR_COUNT: usize = 42;
 
 /// Mnemonics of the vectors in priority order (Table B-2); index 7 is reserved.
+/// VERIFIED: order and numbering equal the 42 four-word entries of ADI's ADSP-214xx vector table
+/// (`SHARC/lib/src/crt_src/int_vector_code_214xx.asm`, CCES 2.12.1), checked by
+/// `python tools/check_cces_vectors.py`.
 const NAMES: [&str; VECTOR_COUNT] = [
     "EMUI", "RSTI", "IICDI", "SOVFI", "TMZHI", "SPERRI", "BKPI", "RSV7", "IRQ2I", "IRQ1I", "IRQ0I",
     "P0I", "P1I", "P2I", "P3I", "P4I", "P5I", "P6I", "P7I", "P8I", "P9I", "P10I", "P11I", "P12I",

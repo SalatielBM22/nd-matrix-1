@@ -5,6 +5,7 @@
 //! (the instruction where the C wrapper's `leaf_exit` starts), the output array and an optional
 //! fill word for it. The code is exactly what ran on the CCES ADSP-21489 simulator, so any
 //! instruction the model does not know shows up here as a fault.
+use super::isa::ISA_BASE;
 use super::Core;
 
 /// A parsed fixture.
@@ -17,6 +18,8 @@ pub struct Fixture {
     /// Parcels as the core stores them (little-endian halves).
     code: Vec<(u32, Vec<u8>)>,
     dm: Vec<(u32, u32)>,
+    /// 48-bit ISA words (`nw ADDR hex` lines, 6 bytes per word as stored): the vector table.
+    nw: Vec<(u32, [u8; 6])>,
     /// Named addresses (`sym NAME ADDR` lines), e.g. the census probe's `_slot`.
     pub syms: Vec<(String, u32)>,
 }
@@ -32,6 +35,7 @@ impl Fixture {
             fill: 0,
             code: Vec::new(),
             dm: Vec::new(),
+            nw: Vec::new(),
             syms: Vec::new(),
         };
         for line in text.lines().filter(|l| !l.starts_with('#')) {
@@ -51,6 +55,13 @@ impl Fixture {
                         .collect();
                     f.code.push((hex(a), b));
                 }
+                ["nw", a, bytes] if bytes.len() == 12 => {
+                    let mut w = [0u8; 6];
+                    for (i, b) in w.iter_mut().enumerate() {
+                        *b = u8::from_str_radix(&bytes[2 * i..2 * i + 2], 16).unwrap_or(0);
+                    }
+                    f.nw.push((hex(a), w));
+                }
                 ["dm", a, w] => f.dm.push((hex(a), hex(w))),
                 ["sym", n, a] => f.syms.push(((*n).to_string(), hex(a))),
                 _ => {}
@@ -64,8 +75,22 @@ impl Fixture {
         self.syms.iter().find(|(n, _)| n == name).map(|(_, a)| *a)
     }
 
+    /// Loads the ISA words (if any) as the core's ISA image, which also switches it to ISA mode.
+    fn load_nw(&self, c: &mut Core) {
+        let Some(top) = self.nw.iter().map(|(a, _)| *a).max() else {
+            return;
+        };
+        let mut image = vec![0u8; 6 * (top - ISA_BASE + 1) as usize];
+        for (a, w) in &self.nw {
+            let o = 6 * (a - ISA_BASE) as usize;
+            image[o..o + 6].copy_from_slice(w);
+        }
+        c.load_isa(&image);
+    }
+
     /// Writes the fixture's code and data into `c` without running it.
     pub fn load(&self, c: &mut Core) -> Result<(), String> {
+        self.load_nw(c);
         for (a, bytes) in &self.code {
             let o = *a as usize * 2;
             c.sram[o..o + bytes.len()].copy_from_slice(bytes);
@@ -79,6 +104,7 @@ impl Fixture {
     /// Loads the fixture into `c`, runs from `entry` to `exit` (at most `max_steps`
     /// instructions) and returns the output array.
     pub fn run(&self, c: &mut Core, max_steps: usize) -> Result<Vec<u32>, String> {
+        self.load_nw(c);
         for (a, bytes) in &self.code {
             let o = *a as usize * 2;
             c.sram[o..o + bytes.len()].copy_from_slice(bytes);
@@ -129,5 +155,24 @@ mod tests {
         let mut c = Core::new(&[]);
         assert_eq!(f.run(&mut c, 10), Ok(vec![5, 5]));
         assert_eq!(measured("0x00000001\n0xFFFFFFFF\n"), vec![1, u32::MAX]);
+    }
+
+    #[test]
+    fn nw_lines_become_the_isa_vector_table() {
+        let f = Fixture::parse(
+            "entry 124300
+exit 124300
+out b2000 1
+nw 8c001 0b3e00000000
+",
+        );
+        let mut c = Core::new(&[]);
+        f.load(&mut c).unwrap();
+        assert_eq!(
+            c.isa_word(ISA_BASE + 1),
+            Some(0x3e0b),
+            "least significant byte first"
+        );
+        assert_eq!(c.isa_word(ISA_BASE), Some(0), "words before it are zero");
     }
 }

@@ -15,7 +15,7 @@ parent: ns4-4f1r
 
 **Acceptance Criteria**
 - [x] census run on the 21571 simulator, result dump committed (`docs/research/sharc-seq/census21_report.txt`, all 49,722 cases)
-- [x] differences versus the 21489 model listed and recorded (320 of 49,722, 88 shapes, 7 groups; not fixed: brief says no model code, see docs/research/sharc-plus-census.md)
+- [x] differences versus the 21489 model listed and recorded (320 of 49,722, 88 shapes, 7 groups; not fixed: no model code in that session, see docs/research/sharc-plus-census.md)
 - [x] docs/research/sharc-census-diff.md follow-up updated
 
 **Out of Scope**: 21489 census (done); firmware use of SHARC+ images beyond the census

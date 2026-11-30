@@ -61,6 +61,7 @@ Canonical documentation for the **ND Matrix 1** project (interoperability, resea
 |---|---|
 | [research/dsp-image-hunt.md](research/dsp-image-hunt.md) | Finding and cutting the five DSP images, instruction census, loader streams |
 | [research/sharc-chip-identity.md](research/sharc-chip-identity.md) | FX / PNO / ORG on ADSP-2157x, SY1SY2 / SMP on ADSP-2148x; probes P1..P8 |
+| [research/dsp-boot-gate-registers.md](research/dsp-boot-gate-registers.md) | DSP boot wait loops: `CGU0_STAT`, `RCU0_MSG`, `RCU0_CRSTAT` bits named against the CCES headers |
 | [research/periph-header-check.md](research/periph-header-check.md) | SPI2, DMA, TRU and SEC constants of the DSP peripheral model checked against the CCES headers |
 | [research/sharc-plus.md](research/sharc-plus.md) | SHARC+ differences measured on the ADSP-21571 simulator |
 | [research/sharc-census-diff.md](research/sharc-census-diff.md) | Every firmware instruction, model against simulator |
@@ -71,9 +72,11 @@ Canonical documentation for the **ND Matrix 1** project (interoperability, resea
 | [research/sharc-type2c.md](research/sharc-type2c.md) | Type 2c short multiply and the exhaustive compute sweep |
 | [research/sharc-bitfifo.md](research/sharc-bitfifo.md) | Shifter bit FIFO (`BITDEP`, `BITEXT`, `BFFWRP`) |
 | [research/sharc-loops.md](research/sharc-loops.md) | Arithmetic loops and the probe harness |
+| [research/sharc-interrupt-vectors.md](research/sharc-interrupt-vectors.md) | Interrupt vector table and IRPTL bits against the CCES sources |
 | [research/adi-lib-vs-firmware.md](research/adi-lib-vs-firmware.md) | ADI library assembly is not in the DSP images |
 | [research/sharc-stacks.md](research/sharc-stacks.md) | PC, loop and status stacks |
 | [research/sharc-sequencer.md](research/sharc-sequencer.md) | Sequencer, interrupts, timer, system registers |
+| [research/sharc-irq-entry.md](research/sharc-irq-entry.md) | Interrupt entry latency, run-on instructions and `RTI` cost on the simulator |
 | [research/sharc-leftovers.md](research/sharc-leftovers.md) | `DO UNTIL`, stack instructions, jump modifiers, Type 25 |
 | [research/sharc-sy1sy2-smp.md](research/sharc-sy1sy2-smp.md) | SY1SY2 and SMP images: boot kernel and start-up |
 | [research/sharc-seq/README.md](research/sharc-seq/README.md) | Headless `TpsdkServer` runner (`sim_run.py`, `sim_batch.py`) and probe generators |
