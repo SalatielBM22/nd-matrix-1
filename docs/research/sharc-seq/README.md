@@ -22,3 +22,5 @@ Stack probe: `gen_stack_probe.py`, `stack_fixture.txt`, `stack_measured.txt`, `s
 SIMD: `gen_simd_probe.py`, `simd_fixture.txt`, `simd_measured.txt`, `simd_names.json`; results in `../sharc-simd.md`, check in `crates/nord-sharc/src/core/simd_measured.rs`.
 
 Census diff (every firmware instruction against the simulator): `gen_census_probe.py`, `sim_batch.py`, `census_diff.py`, `census_regress.py`, fixtures `census_*.txt`; results `../sharc-census-diff.md`, check `crates/nord-sharc/src/core/census_regress.rs`.
+
+Cycle costs and stall categories: `gen_cycle_probe.py [--plus]`, `cycle_*` (21489) and `cycle21_*` (21571) fixtures, measured files and names; results `../sharc-stall-probes.md`, check `crates/nord-sharc/src/core/cycle_measured.rs`. Build: `python gen_cycle_probe.py OUT [--plus] && cc21k -proc ADSP-21489|ADSP-21571 -si-revision any -g -O0 -o OUT/cycle.dxe OUT/cycle.asm OUT/cycle.c`; run: `sim_run.py OUT/cycle.dxe --count 107 --exit _probe_exit` (21571: load once, `Run(wait)` to `_probe_exit`, read `_out` as memory type 5; stall causes: `EnablePipeline` at the probe entry, `StepAsm(0, 1)`, `GetPipelineSamples`).

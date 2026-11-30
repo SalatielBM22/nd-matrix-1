@@ -34,3 +34,5 @@ The second pass of every case equals the first: no first-run or cache effect her
 ## Follow-ups
 
 * Probe the other stalls: more `PM`/`DM` block conflicts, `SDRAM`/external accesses, IOP register accesses, multi-cycle moves, `IDLE`, the instruction cache, and the same table on the 21571 simulator.
+
+Update 2026-11-30: the remaining stall categories, the 21571 table (cold and warm) and the second-pass warm costs are in [sharc-stall-probes](sharc-stall-probes.md); the replay is `KNOWN_21489` / `KNOWN_21571` in `cycle_measured.rs` (the 21571 `jump next`, `call/rts` and loop costs are larger than the 21489 ones above).
