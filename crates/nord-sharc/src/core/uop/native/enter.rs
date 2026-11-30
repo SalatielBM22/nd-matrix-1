@@ -172,6 +172,11 @@ fn tier1(core: &mut Core, hot: &UopHot, id: u32, room: u32, checked: bool) -> (E
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::core::support::{core_with, CODE};
+    use crate::core::uop::lower::builder::BlockBuilder;
+    use crate::core::uop::native::cache::NativeTable;
+    use crate::core::uop::types::{GuardClass, UopKind};
+    use std::panic::{catch_unwind, AssertUnwindSafe};
 
     #[test]
     fn a_block_id_that_does_not_exist_asks_for_the_interpreter_and_changes_nothing() {
@@ -225,12 +230,6 @@ mod tests {
         let diff = bad_exit_message(&hit, &code);
         assert!(diff.contains("DIFFERS from the emitted"), "{diff}");
     }
-
-    use crate::core::support::{core_with, CODE};
-    use crate::core::uop::lower::builder::BlockBuilder;
-    use crate::core::uop::native::cache::NativeTable;
-    use crate::core::uop::types::{GuardClass, UopKind};
-    use std::panic::{catch_unwind, AssertUnwindSafe};
 
     /// A "block function" that returns `Fault` and never stores an exit index.
     unsafe extern "C" fn leaves_the_index_unset(_: *mut NativeCtx, _: *const Uop) -> u32 {

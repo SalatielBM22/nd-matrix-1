@@ -1,7 +1,7 @@
 ---
 # ns4-nxg1
 title: 'SHARC native tier: test the exit-index guard, one-strike poison, wiring gate'
-status: completed
+status: in-progress
 type: task
 created_at: 2026-11-30T18:30:00Z
 updated_at: 2026-11-30T18:30:00Z
@@ -17,8 +17,8 @@ Run the SHARC cores bit-exact in real time (`ns4-lle1`): the native tier may ent
 ## Acceptance Criteria
 - [x] A test runs `enter` on a block whose function leaves the exit index unset and asserts the panic message; a second one for an index past the block; both fail with the guard disabled
 - [x] One strike: the first bad exit poisons the table, every later entry of that engine runs Tier 1 and equals `exec::run_block`; the flag survives `reset_stats` and `tombstone`
-- [x] Spec 12.7 says fail-loud, documents the one-strike rule and states the gate before wiring
-- [x] OQ53 states the gate: N consecutive green macOS runs (N at least 10) AND an arm64 loop of 30 or more passes
+- [x] Spec 12.7 says fail-loud, documents the one-strike rule and states the gate for enabling the feature and the tier (the feature is wired behind `uop-native`; install is not called yet), with the four cause candidates
+- [x] OQ53 states the gate: N consecutive green macOS runs (N at least 10) AND an arm64 loop of 30 or more passes, and the cause candidates
 - [ ] CI green on the PR head (Rust 1.100.0, three operating systems)
 
 ## Out of Scope
