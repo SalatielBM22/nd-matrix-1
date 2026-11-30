@@ -20,6 +20,7 @@ pub use boot_log::{master_volume_message, parse_boot_log, BootLogArm};
 
 use crate::engine::ChipNode;
 use nord_sharc::runner::audio_bus::{Dest, Route};
+use nord_sharc::runner::audio_bus_node::SMP_FX_PORT;
 use nord_sharc::runner::live_presets::{boot_core, preset_named};
 use nord_sharc::runner::lle_system::wrap_node;
 use nord_sharc::runner::pass_sched::Engine;
@@ -132,8 +133,11 @@ pub fn build_chips(images: &Images) -> Result<Vec<ChipNode>, String> {
 /// `fx2`, **`fx1` and `fx2` both to the host**. Without both FX cores the sources go straight to
 /// the host.
 ///
-/// ASSUMED: which tone chip feeds which FX input and that Core1 feeds Core2 (nothing in the
-/// repository fixes the board topology). EMPIRICAL (`docs/research/lle4-live-audio.md`, run
+/// ASSUMED: SMP enters FX1 through its own SPORT3B port ([`SMP_FX_PORT`]) while PNO/ORG use the 2D
+/// input blocks, as `piano-receiver-scale.md` s1 describes the firmware's receive code; the
+/// topology is not measured, and it applies to every program. ASSUMED: which tone chip
+/// feeds which FX input and that Core1 feeds Core2 (nothing in the repository fixes the board
+/// topology). EMPIRICAL (`docs/research/lle4-live-audio.md`, run
 /// 2026-11-28): with the ARM boot stream and a volume event, FX Core1 passes the organ signal
 /// (peak 0.1358 in, 0.0206 out, the 0.1866 input-stage gain of `piano-receiver-scale.md` while
 /// the master fade-in is still running) while FX Core2 stays silent (its stage chain is the null
@@ -142,7 +146,11 @@ pub fn build_chips(images: &Images) -> Result<Vec<ChipNode>, String> {
 /// later carries signal its output adds on the host, which is ASSUMED to be right.
 pub fn default_routes(chips: &[ChipNode]) -> Vec<Route> {
     let at = |n: &str| chips.iter().position(|c| c.name == n);
-    let sources: Vec<usize> = ["pno1", "pno2", "org1", "org2", "sy", "smp"]
+    let all_sources: Vec<usize> = ["pno1", "pno2", "org1", "org2", "sy", "smp"]
+        .iter()
+        .filter_map(|n| at(n))
+        .collect();
+    let sources: Vec<usize> = ["pno1", "pno2", "org1", "org2", "sy"]
         .iter()
         .filter_map(|n| at(n))
         .collect();
@@ -151,13 +159,26 @@ pub fn default_routes(chips: &[ChipNode]) -> Vec<Route> {
         (Some(f1), Some(f2)) => sources
             .iter()
             .map(|&s| route(s, Dest::Node(f1), 1.0))
+            .chain(at("smp").map(|smp| {
+                route(
+                    smp,
+                    Dest::NodePort {
+                        node: f1,
+                        port: SMP_FX_PORT,
+                    },
+                    1.0,
+                )
+            }))
             .chain([
                 route(f1, Dest::Node(f2), 1.0),
                 route(f1, Dest::Host, 1.0),
                 route(f2, Dest::Host, 1.0),
             ])
             .collect(),
-        _ => sources.iter().map(|&s| route(s, Dest::Host, 1.0)).collect(),
+        _ => all_sources
+            .iter()
+            .map(|&s| route(s, Dest::Host, 1.0))
+            .collect(),
     }
 }
 
@@ -223,9 +244,19 @@ mod tests {
         assert_eq!((r[2].from, r[2].to), (2, Dest::Node(3)));
         assert_eq!((r[3].from, r[3].to), (2, Dest::Host));
         assert_eq!((r[4].from, r[4].to), (3, Dest::Host));
-        let no_fx: Vec<ChipNode> = ["pno1", "sy"].map(chip).into();
+        let with_smp: Vec<ChipNode> = ["smp", "fx1", "fx2"].map(chip).into();
+        let r = default_routes(&with_smp);
+        assert_eq!(
+            r[0].to,
+            Dest::NodePort {
+                node: 1,
+                port: SMP_FX_PORT
+            }
+        );
+        assert_eq!(r[1].to, Dest::Node(2));
+        let no_fx: Vec<ChipNode> = ["pno1", "sy", "smp"].map(chip).into();
         let r = default_routes(&no_fx);
-        assert!(r.iter().all(|x| x.to == Dest::Host) && r.len() == 2);
+        assert!(r.iter().all(|x| x.to == Dest::Host) && r.len() == 3);
         assert!(default_routes(&[]).is_empty());
     }
 }

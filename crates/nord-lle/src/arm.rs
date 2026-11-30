@@ -2,6 +2,7 @@
 //! machine ([`Arm0`]) or a scripted fake (unit tests, no firmware).
 
 use crate::arm_tier;
+use crate::sound_bind::PianoLayer;
 use crate::tick_budget::TickBudget;
 use crate::tiers::ArmTier;
 use nord_arm::machine::idle::IdleStats;
@@ -51,6 +52,17 @@ pub trait ArmHost {
     fn take_messages(&mut self, out: &mut Vec<Message>);
     /// Queues raw MIDI bytes on the ARM UART.
     fn midi(&mut self, bytes: &[u8]);
+    /// Serves and selects a piano sound after firmware setup has completed.
+    fn bind_piano(
+        &mut self,
+        _npno: &[u8],
+        _entry: u32,
+        _layer: PianoLayer,
+        _select_arg: u32,
+        _dsp_ready: bool,
+    ) -> Result<String, String> {
+        Err("this ARM host cannot bind piano sounds".into())
+    }
     /// Applies a panel edit; `false` when it is not modelled.
     fn panel(&mut self, _e: PanelEvent) -> bool {
         false
@@ -91,6 +103,16 @@ impl<T: ArmHost + ?Sized> ArmHost for Box<T> {
     }
     fn midi(&mut self, bytes: &[u8]) {
         (**self).midi(bytes);
+    }
+    fn bind_piano(
+        &mut self,
+        npno: &[u8],
+        entry: u32,
+        layer: PianoLayer,
+        select_arg: u32,
+        dsp_ready: bool,
+    ) -> Result<String, String> {
+        (**self).bind_piano(npno, entry, layer, select_arg, dsp_ready)
     }
     fn panel(&mut self, e: PanelEvent) -> bool {
         (**self).panel(e)
@@ -173,6 +195,31 @@ impl Arm0 {
 }
 
 impl ArmHost for Arm0 {
+    fn bind_piano(
+        &mut self,
+        npno: &[u8],
+        entry: u32,
+        layer: PianoLayer,
+        select_arg: u32,
+        dsp_ready: bool,
+    ) -> Result<String, String> {
+        let r = crate::sound_bind::bind_library_for_layer(
+            &mut self.machine,
+            npno,
+            entry,
+            0,
+            layer,
+            select_arg,
+            dsp_ready,
+        )?;
+        Ok(format!(
+            "load status {}, select returns {:#x}, [core+4] = {:#010x}{}",
+            r.load_status,
+            r.select_result,
+            r.bound,
+            if r.bound == 0 { " (NOT bound)" } else { "" }
+        ))
+    }
     fn tick(&mut self) -> Result<(), String> {
         let stop = match self.tier {
             ArmTier::Baseline => self.machine.run_tick_idle(self.tick_insns, &mut self.idle),
@@ -254,54 +301,7 @@ impl Arm0 {
     }
 }
 
-/// Scripted ARM for tests: emits the listed messages on the listed ticks.
-#[derive(Default)]
-pub struct FakeArm {
-    /// `(tick index, message)`, tick 0 is the first call of [`ArmHost::tick`].
-    pub script: Vec<(u64, Message)>,
-    pub ticks: u64,
-    pub midi_seen: Vec<Vec<u8>>,
-    pub pending: Vec<Message>,
-    /// Tick at which `tick` fails (fault injection).
-    pub fail_at: Option<u64>,
-    /// The tier last set. The double has no tiers: it accepts every one and behaves the same, so
-    /// one test matrix runs with and without a real machine.
-    pub tier: ArmTier,
-}
-
-impl ArmHost for FakeArm {
-    fn tick(&mut self) -> Result<(), String> {
-        if self.fail_at == Some(self.ticks) {
-            return Err(format!("fake ARM fault at tick {}", self.ticks));
-        }
-        let t = self.ticks;
-        self.pending
-            .extend(self.script.iter().filter(|(k, _)| *k == t).map(|(_, m)| *m));
-        self.ticks += 1;
-        Ok(())
-    }
-
-    fn take_messages(&mut self, out: &mut Vec<Message>) {
-        out.append(&mut self.pending);
-    }
-
-    fn midi(&mut self, bytes: &[u8]) {
-        self.midi_seen.push(bytes.to_vec());
-    }
-
-    fn insns(&self) -> u64 {
-        self.ticks
-    }
-
-    fn set_tier(&mut self, tier: ArmTier) -> Result<(), String> {
-        self.tier = tier;
-        Ok(())
-    }
-
-    fn tier(&self) -> ArmTier {
-        self.tier
-    }
-}
+pub use crate::fake_arm::FakeArm;
 
 #[cfg(test)]
 mod tests {
@@ -320,30 +320,6 @@ mod tests {
         let mut out = Vec::new();
         b.take_messages(&mut out);
         assert!(out.is_empty());
-    }
-
-    #[test]
-    fn fake_arm_emits_scripted_messages_on_their_tick() {
-        let m = Message {
-            path: 1,
-            comm: 3,
-            word1: 5,
-            word2: 6,
-            pc: 0,
-        };
-        let mut a = FakeArm {
-            script: vec![(1, m)],
-            ..Default::default()
-        };
-        let mut out = Vec::new();
-        a.tick().unwrap();
-        a.take_messages(&mut out);
-        assert!(out.is_empty());
-        a.tick().unwrap();
-        a.take_messages(&mut out);
-        assert_eq!(out, vec![m]);
-        a.fail_at = Some(2);
-        assert!(a.tick().is_err());
     }
 
     #[test]

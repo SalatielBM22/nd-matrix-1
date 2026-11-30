@@ -21,7 +21,10 @@ use nord_lle::arm::{Arm0, ArmHost};
 use nord_lle::load::read_dir;
 use nord_lle::sound_bind::{bind_library, CORE_FROM_MANAGER, HEAP, MANAGER_VTABLE};
 use std::path::PathBuf;
-use watch::{hit_line, hook_for, message_line, object_info, WATCH};
+use watch::{
+    hit_line, hook_for, install_smp_store_capture, message_line, object_info, smp_store_lines,
+    WATCH,
+};
 
 /// Sound manager objects (volume 0 and 1) and their vtable word.
 const MANAGERS: [u32; 2] = [0x90BF_53D0, 0x90BF_53E0];
@@ -264,6 +267,7 @@ fn run(args: &[String]) -> Result<(), String> {
         let st = read_state(&mut |a| arm.machine.read32(a), mgrs, &objs);
         print_state("after second select", &st);
     }
+    install_smp_store_capture(&mut arm.machine);
     let msg_cap: usize = arg(args, "--msgs-after-note").map_or(Ok(0), |v| {
         v.parse().map_err(|e| format!("--msgs-after-note: {e}"))
     })?;
@@ -287,6 +291,9 @@ fn run(args: &[String]) -> Result<(), String> {
     );
     print_scan(&mut |a| arm.machine.read32(a));
     print_hits(&arm.machine);
+    for line in smp_store_lines(&arm.machine) {
+        println!("  {line}");
+    }
     print_library(&arm.machine);
     let bound = arm
         .machine

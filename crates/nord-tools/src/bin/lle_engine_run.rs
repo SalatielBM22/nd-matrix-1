@@ -10,9 +10,10 @@
 //!                [--warmup N] [--telemetry FILE] [--check-baseline]
 //!                [--tick-budget legacy|hardware|N] [--delivery] [--input-mode instant|paced]
 //!                [--cc TICK:CONTROLLER:VALUE]... [--boot-log FILE] [--volume 0..127]
-//!                [--library FILE.npno [--library-entry N]]
+//!                [--library FILE.npno [--library-entry N]] [--library-bind-after TICK] [--library-layer A|B]
 //!                [--library-second FILE.npno [--library-entry-second N]]
 //!                [--no-dsp-ready] [--trace-smp-voice]
+//!                [--dsp-message TICK:PATH:COMM:WORD:VALUE]...
 //!   DIR      image directory, layout in `nord_lle::load` (arm/, PNO/, ORG/, SY/, SMP/, FX/)
 //!   --ticks  ARM timer ticks to run after the boot (24,000 = 1 s of virtual time), default 2400
 //!   --runs   how many times to run the whole thing for the determinism check (default 2)
@@ -48,6 +49,7 @@ use nord_lle::tiers::{EngineTiers, SharcTier};
 use nord_sharc::audio_clock::FRAME_RATE_HZ;
 use nord_sharc::runner::audio::wav_bytes;
 use report::{level, ms, stage, write_msgs};
+use scheduled::ScheduledMessagesArm;
 use std::fmt::Write as _;
 use std::time::Instant;
 
@@ -59,6 +61,8 @@ mod boot;
 mod digests;
 #[path = "lle_engine_run/report.rs"]
 mod report;
+#[path = "lle_engine_run/scheduled.rs"]
+mod scheduled;
 #[path = "lle_engine_run/smp_trace.rs"]
 mod smp_trace;
 #[path = "lle_engine_run/tiers.rs"]
@@ -118,9 +122,6 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
                 arm.boot_insns,
                 arm.tick_insns
             );
-            if let Some(line) = a.boot.prepare(&mut arm)? {
-                let _ = writeln!(out, "{line}");
-            }
             let host: Box<dyn ArmHost> = match a.input {
                 InputMode::Instant => Box::new(arm),
                 mode => Box::new(PacedHost::new(arm, mode)),
@@ -133,7 +134,13 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
         ),
         (_, true) => Box::new(FakeArm::default()),
     };
+    let arm: Box<dyn ArmHost> = if a.dsp_messages.is_empty() {
+        arm
+    } else {
+        Box::new(ScheduledMessagesArm::new(arm, a.dsp_messages.clone()))
+    };
     let mut e = LleEngine::new(arm, chips, routes, Precision::Exact)?;
+    let library_bindings = a.boot.prepare()?;
     if let Some(h) = handles {
         e.attach_handles(h)?;
     }
@@ -162,7 +169,14 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
     let mut next = 0;
     let t = Instant::now();
     let mut fault = None;
+    let mut libraries_bound = false;
     for tick in 0..a.ticks {
+        if !libraries_bound && !library_bindings.is_empty() && tick >= a.boot.bind_after() {
+            for line in boot::bind_all(&mut e.arm, &library_bindings, !a.boot.no_dsp_ready, tick)? {
+                let _ = writeln!(out, "{line}");
+            }
+            libraries_bound = true;
+        }
         while next < a.events.len() && a.events[next].0 <= tick {
             if !host.events.push(a.events[next].1) {
                 return Err(format!(

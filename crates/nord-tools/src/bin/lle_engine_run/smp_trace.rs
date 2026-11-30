@@ -14,10 +14,14 @@ use std::fmt::Write as _;
 const WINDOW: u32 = 0x92856;
 /// Words watched from [`WINDOW`].
 const WINDOW_LEN: u32 = 0x200;
+/// First DM word of the snapshot records: the window start minus 14, so that field index 32 of a
+/// 54-word record lines up with `WINDOW` (EMPIRICAL: the earlier PR #768 reading of the step
+/// fields at `-32/-31`; one A:52 run).
+const RECORD_BASE: u32 = 0x92848;
 /// Record stride in DM words (EMPIRICAL, see the module note).
 const STRIDE: u32 = 0x36;
 /// The four snapshot records fit in the watched window.
-const _: () = assert!(3 * STRIDE + 8 <= WINDOW_LEN);
+const _: () = assert!(RECORD_BASE + 3 * STRIDE + 54 <= WINDOW + WINDOW_LEN);
 /// Hits kept per direction; the core stops recording there.
 const WATCH_LIMIT: usize = 4096;
 
@@ -95,19 +99,20 @@ pub fn report<A: ArmHost>(e: &mut LleEngine<A>, i: usize, out: &mut String) {
     );
     let records: Vec<String> = (0..4)
         .map(|n| {
-            let base = WINDOW + n * STRIDE;
-            let words: Vec<String> = (0..8)
-                .map(|k| {
+            let base = RECORD_BASE + n * STRIDE;
+            let fields: Vec<String> = (0..STRIDE)
+                .filter_map(|k| {
                     core.dm_peek(base + k)
-                        .map_or_else(|| "-".to_string(), |v| format!("{v:08x}"))
+                        .filter(|v| *v != 0)
+                        .map(|v| format!("{}={v:08x}", k as i32 - 32))
                 })
                 .collect();
-            format!("{base:#x} [{}]", words.join(" "))
+            format!("{base:#x} nonzero fields [{}]", fields.join(" "))
         })
         .collect();
     let _ = writeln!(
         out,
-        "SMP voice-record snapshots (8 DM words): [{}]",
+        "SMP voice-record snapshots (nonzero fields of 54-word records): [{}]",
         records.join("; ")
     );
     if let Some(chain) = core.epchain() {

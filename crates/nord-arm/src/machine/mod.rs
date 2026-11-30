@@ -51,6 +51,8 @@ pub const HOOK_SPIN: u32 = 64;
 pub const NULL_CALL_CAP: usize = 4096;
 /// Maximum captured register rows per `Hook::Capture` address.
 pub const RETURN_CAPTURE_CAP: usize = 4096;
+/// Maximum captured caller-register rows per `Hook::CaptureCall` address.
+pub const CALL_CAPTURE_CAP: usize = 8192;
 
 /// Why [`Machine::run`] returned.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -84,6 +86,8 @@ pub struct Machine {
     pub hit_counts: std::collections::BTreeMap<u32, (u64, [u32; 4])>,
     /// Bounded r0..r3 samples at addresses hooked with `Hook::Capture`.
     pub return_captures: std::collections::BTreeMap<u32, Vec<[u32; 4]>>,
+    /// Bounded `(r0, r1, r2, lr)` samples at addresses hooked with `Hook::CaptureCall`.
+    pub call_captures: std::collections::BTreeMap<u32, Vec<[u32; 4]>>,
     /// `WFI` instructions executed (both run paths: the rest of the budget is skipped).
     pub wfi: u64,
     /// Interrupts injected while the CPSR I bit was set (`inject_irq` ignores the mask, as the
@@ -129,6 +133,7 @@ impl Machine {
             library: None,
             hit_counts: Default::default(),
             return_captures: Default::default(),
+            call_captures: Default::default(),
             wfi: 0,
             irq_while_masked: 0,
             null_guard: false,

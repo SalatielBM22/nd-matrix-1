@@ -14,6 +14,9 @@ use super::pass_sched::PassJob;
 use super::periph_run::OUT_POINTERS;
 use crate::core::Core;
 
+/// Bus port that feeds the SMP serial receive frames of FX Core1.
+pub const SMP_FX_PORT: u32 = 1;
+
 /// Where the frames a pass produced are read.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum OutTap {
@@ -75,6 +78,24 @@ pub fn write_frames(core: &mut Core, base: u32, frames: &[Frame]) {
     }
 }
 
+/// Writes four stereo bus frames into the two 10-word FX SPORT receive blocks.
+///
+/// ASSUMED: the FX1 receive block addresses `DM(0xC0234)` / `DM(0xC023E)` and the 10-word block
+/// width are taken from `piano-receiver-scale.md` s1; no test here reads the firmware listing, so
+/// this is a document cross-reference, not a verification (it would become VERIFIED with a test
+/// that reads them from the local image). ASSUMED as well: chronological bus frames occupy the
+/// first four sample slots; the hardware DMA slot order has not been captured. Confirm with a
+/// hardware trace.
+pub fn write_smp_tdm_frames(core: &mut Core, base: u32, frames: &[Frame]) {
+    for (frame, samples) in frames.iter().take(4).enumerate() {
+        let block = (frame / 2) as u32 * 10;
+        let offset = (frame % 2) as u32 * 2;
+        let address = base + block + offset;
+        let _ = core.dm_write(address, samples[0].to_bits());
+        let _ = core.dm_write(address + 1, samples[1].to_bits());
+    }
+}
+
 /// One core on the bus.
 pub struct CoreNode {
     pub job: PassJob,
@@ -116,12 +137,25 @@ impl BusNode for CoreNode {
     }
 
     fn run_pass(&mut self, input: &[Frame]) -> Result<Vec<Frame>, String> {
+        self.run_pass_with_ports(input, &[])
+    }
+
+    fn run_pass_with_ports(
+        &mut self,
+        input: &[Frame],
+        ports: &[(u32, &[Frame])],
+    ) -> Result<Vec<Frame>, String> {
         let p = self.pass;
         self.job
             .before_pass(p, &mut self.next_msg)
             .map_err(|e| format!("{}: {e}", self.job.name))?;
         if let Some((base, _)) = self.input {
             write_frames(&mut self.job.core, base, input);
+        }
+        for (port, frames) in ports {
+            if *port == SMP_FX_PORT {
+                write_smp_tdm_frames(&mut self.job.core, 0xC_0234, frames);
+            }
         }
         let (steps, idle) = self.job.run_pass();
         if !idle {
@@ -214,6 +248,57 @@ mod tests {
         write_frames(&mut c, 0xB_0302, &[[7.0, 8.0], [9.0, 10.0]]);
         let lane = OutTap::Lane { set: 1, pair: 1 };
         assert_eq!(lane.read(&mut c), vec![[7.0, 8.0], [9.0, 10.0]]);
+    }
+
+    #[test]
+    fn smp_frames_are_packed_into_two_ten_word_sport_frames() {
+        let mut c = clearing_core();
+        let frames = [[1.0, 2.0], [3.0, 4.0], [5.0, 6.0], [7.0, 8.0]];
+        write_smp_tdm_frames(&mut c, 0xC_0234, &frames);
+        let mut at = |word| c.dm_read(word).unwrap();
+        assert_eq!(
+            (0..20).map(|i| at(0xC_0234 + i)).collect::<Vec<_>>(),
+            vec![
+                1.0f32.to_bits(),
+                2.0f32.to_bits(),
+                3.0f32.to_bits(),
+                4.0f32.to_bits(),
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                5.0f32.to_bits(),
+                6.0f32.to_bits(),
+                7.0f32.to_bits(),
+                8.0f32.to_bits(),
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+            ]
+        );
+    }
+
+    #[test]
+    fn core_node_writes_the_smp_port_before_its_dsp_pass() {
+        let mut n = CoreNode::new(
+            job("fx", 0xB_00E1),
+            None,
+            OutTap::Lane { set: 0, pair: 0 },
+            1,
+        );
+        let frames = [[0.1, -0.1], [0.2, -0.2], [0.3, -0.3], [0.4, -0.4]];
+        n.run_pass_with_ports(&[], &[(SMP_FX_PORT, &frames)])
+            .unwrap();
+        let core = n.core_mut().unwrap();
+        assert_eq!(core.dm_read(0xC_0234), Ok(0.1f32.to_bits()));
+        assert_eq!(core.dm_read(0xC_0237), Ok((-0.2f32).to_bits()));
+        assert_eq!(core.dm_read(0xC_023E), Ok(0.3f32.to_bits()));
+        assert_eq!(core.dm_read(0xC_0241), Ok((-0.4f32).to_bits()));
     }
 
     /// Source core (frames pre-written in its pass buffer) -> FX-like sink core with an input

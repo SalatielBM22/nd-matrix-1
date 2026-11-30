@@ -36,6 +36,29 @@ pub const CORE_FROM_MANAGER: u32 = 0x30;
 pub const HEAP: std::ops::Range<u32> = 0x9000_0000..0x9100_0000;
 /// Instruction budget of one call (the Python harness uses 20 million).
 pub const CALL_BUDGET: u64 = 20_000_000;
+/// Firmware piano object selected for a library bind.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum PianoLayer {
+    /// First piano layer in the recalled program.
+    #[default]
+    A,
+    /// Second piano layer in the recalled program.
+    B,
+}
+
+/// EMPIRICAL: ARM piano core objects are separated by `0x176C0`; layer A uses core 0 and layer B
+/// uses core 2 (`tools/arm_piano_bind.py::LAYER_CORE`, D230; confirmed by the Simple Tune layer-B
+/// run). This maps a piano-layer bind to its actual firmware core object.
+const PIANO_CORE_STRIDE: u32 = 0x176C0;
+
+impl PianoLayer {
+    fn core_offset(self) -> u32 {
+        match self {
+            Self::A => 0,
+            Self::B => 2 * PIANO_CORE_STRIDE,
+        }
+    }
+}
 
 /// What [`bind_library`] saw.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -89,6 +112,19 @@ pub fn bind_library_with_options(
     select_arg: u32,
     dsp_ready: bool,
 ) -> Result<BindReport, String> {
+    bind_library_for_layer(m, npno, entry, kind, PianoLayer::A, select_arg, dsp_ready)
+}
+
+/// Serves and binds a sound to the requested piano layer's core object.
+pub fn bind_library_for_layer(
+    m: &mut Machine,
+    npno: &[u8],
+    entry: u32,
+    kind: u32,
+    layer: PianoLayer,
+    select_arg: u32,
+    dsp_ready: bool,
+) -> Result<BindReport, String> {
     let manager = *find_managers(m, 1)
         .first()
         .ok_or("no sound manager object found in the heap window")?;
@@ -105,7 +141,9 @@ pub fn bind_library_with_options(
     if stop != nord_arm::machine::Stop::Until {
         return Err(format!("loader did not return: {stop:?}"));
     }
-    let core = manager.wrapping_add(CORE_FROM_MANAGER);
+    let core = manager
+        .wrapping_add(CORE_FROM_MANAGER)
+        .wrapping_add(layer.core_offset());
     let (select_result, stop) = m.call_preserving(SELECT, &[core, entry, select_arg], CALL_BUDGET);
     if stop != nord_arm::machine::Stop::Until {
         return Err(format!("select did not return: {stop:?}"));
@@ -258,5 +296,15 @@ mod tests {
         let (status, _) = m.call_preserving(LOADER, &[0x9000_0100, 1, 5], CALL_BUDGET);
         assert_eq!(status, 1);
         assert_eq!(m.library.as_ref().unwrap().missed, 1);
+    }
+
+    #[test]
+    fn layer_b_selects_the_second_piano_core_object() {
+        let mut m = synthetic_machine();
+        let mut npno = vec![0u8; 0x60];
+        npno[0x2C..0x30].copy_from_slice(b"CNSP");
+        let r = bind_library_for_layer(&mut m, &npno, 7, 0, PianoLayer::B, 0, true).unwrap();
+        assert_eq!(r.core, 0x9000_0130 + 2 * PIANO_CORE_STRIDE);
+        assert_eq!(r.bound, 7);
     }
 }
