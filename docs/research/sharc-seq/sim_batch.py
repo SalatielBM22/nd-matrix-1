@@ -15,6 +15,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import resume  # noqa: E402
 import sim_run  # noqa: E402
 
 SLOT_PARCELS = 10
@@ -62,6 +63,8 @@ def main():
     ap.add_argument('--target', choices=['21489', '21571'], default='21489',
                     help='simulator: ADSP-21489 (functional) or ADSP-21571 (SHARC+, cycle-accurate)')
     ap.add_argument('--case-timeout', type=float, default=60.0, help='21571: seconds before a case is halted')
+    ap.add_argument('--resume', action='store_true',
+                    help='keep the lines already in --output (one per finished case), skip those cases, append the rest')
     ap.add_argument('--no-reexec', action='store_true')
     a = ap.parse_args()
     if not sim_run.is_py36_32() and not a.no_reexec:
@@ -73,6 +76,12 @@ def main():
     syms = sim_run.elf_symbols(dxe)
     slot, st, res, scr_a, exit_a, done = (syms[n] for n in ('_slot', '_st', '_res', '_scr', '_probe_exit', '_done'))
     scr, setup, cases = read_cases(a.cases)
+    skip = resume.resume_point(a.output) if a.resume else 0
+    if skip >= len(cases) > 0:   # nothing left: do not pay the simulator start-up
+        print('%d cases already done in %s' % (len(cases), a.output))
+        return
+    if skip:
+        print('resuming at case %d of %d' % (skip, len(cases)), file=sys.stderr, flush=True)
     sys.path.insert(0, sim_run.unpack_wheel())
     os.environ['PATH'] = os.path.join(sim_run.cces_home(), 'System') + os.pathsep + os.environ['PATH']
     os.environ.setdefault('CCES_HOME', sim_run.cces_home())
@@ -81,7 +90,7 @@ def main():
     dm_id = sim_run.DM_MEMORY_ID if a.target == '21489' else 5          # 21571: "L1 32-bit (NW) Block 0" (any block reaches the whole space)
     pm_id = PM_SHORT_WORD_ID if a.target == '21489' else 17             # 21571: "L1 16-bit (SW) Block 0"
     T.Connect(*target)
-    out = open(a.output, 'w')
+    out = open(a.output, 'a' if a.resume else 'w')
     t0 = time.time()
     try:
         buf_res = bytearray(4 * a.n_state)
@@ -96,7 +105,8 @@ def main():
             T.RemoveAllBreakpoints(0)
             T.SetBreakpointAtAddress(0, exit_a)
             T.Run(0, True)
-        for k, (parcels, state, chunks) in enumerate(cases):
+        for k in range(skip, len(cases)):
+            parcels, state, chunks = cases[k]
             print('case %d (%.0fs)' % (k, time.time() - t0), file=sys.stderr, flush=True)
             if a.target != '21571':
                 T.LoadProgram(0, dxe, False)   # fresh memory and registers: Reset is slow and leaves no program
@@ -124,6 +134,7 @@ def main():
                     dog.cancel()
                 if fired:   # no PC write on SHARC+: reload and run the start-up again
                     out.write('HALT timeout' + chr(10))
+                    out.flush()
                     T.LoadProgram(0, dxe, False)
                     T.RemoveAllBreakpoints(0)
                     T.SetBreakpointAtAddress(0, exit_a)
@@ -146,6 +157,7 @@ def main():
                 T.GetMemory(0, dm_id, scr_a, SCR_WORDS, 1, buf_scr)
             except RuntimeError as e:   # the simulator stopped on the instruction (bad access, ...)
                 out.write('HALT %s\n' % str(e).split(':')[-1].strip().replace(' ', '_'))
+                out.flush()
                 continue
             ws = struct.unpack('>%dI' % a.n_state, bytes(buf_res)) + struct.unpack('>%dI' % SCR_WORDS, bytes(buf_scr))
             for addr, n in setup['watch']:
