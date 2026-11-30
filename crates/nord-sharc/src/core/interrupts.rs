@@ -10,9 +10,16 @@
 //! `ivt_base + 12 * vector` (four 48-bit ISA words per vector). The vector slot is executed in
 //! ISA parcel order (least significant parcel first) through the fetch window below.
 //!
+//! Entry timing (VERIFIED on the simulator, `docs/research/sharc-irq-entry.md`): a software write of
+//! `IRPTL`/`LIRPTL` lets two more instructions complete and then costs 4 idle cycles; a timer
+//! expiry lets one instruction complete and costs 5; the `RTI` that ends the vector costs 3 more
+//! cycles (4 after a status-stack interrupt). Other sources (peripherals, stack and circular
+//! buffer events) keep the software figures, ASSUMED.
+//!
 //! Not modelled: the one-instruction delay of a higher-priority interrupt that arrives right
-//! after a lower one (PRM 4-43), the cycle-exact pipeline stalls that postpone interrupts
-//! (PRM 4-39) and the `JUMP (CI)` self-nesting form.
+//! after a lower one (PRM 4-43), the other pipeline stalls that postpone interrupts (PRM 4-39),
+//! the `IDLE` wake-up (the simulator takes 6 or 7 cycles from the expiry, depending on state not
+//! identified) and the `JUMP (CI)` self-nesting form.
 use super::vectors::{slot, Slot, VECTOR_COUNT};
 use super::Core;
 
@@ -28,9 +35,30 @@ pub(super) const VECTOR_PARCELS: u32 = 12;
 /// Short-word address of the internal vector table. VERIFIED: in all six firmware images the
 /// reset vector (vector 1) at `0x12000C` jumps to the section entry value.
 pub const IVT_BASE: u32 = 0x12_0000;
-/// Cycles from recognising an interrupt to fetching its first vector instruction.
-/// ASSUMED from PRM 4-30 ("four instruction cycles" to branch, five from IDLE).
+/// Cycles without an instruction between the last instruction that ran before an interrupt that
+/// software latched (a write of `IRPTL`/`LIRPTL`) and the first instruction of its vector.
+/// VERIFIED on the CCES 2.12.1 ADSP-21489 simulator (`irq_entry_measured.rs`, probe
+/// `gen_irq_entry_probe.py`): `TCOUNT` read just before a `BIT SET IRPTL` and in the first vector
+/// instruction is 8 cycles apart whatever instructions follow the write, with two of them executed
+/// before the vector, so 8 - 1 (the write) - 2 - 1 = 4 idle cycles; the PRM 4-30 figure of "four
+/// instruction cycles" agrees.
 const ENTRY_STALL: u64 = 4;
+/// Instructions that still complete after a software write of `IRPTL`/`LIRPTL` latched a new
+/// interrupt (the probe's R5 counter reads `min(K, 2)` in the vector). VERIFIED, same probe.
+const SOFT_RUN_ON: u64 = 2;
+/// [`ENTRY_STALL`] of an interrupt latched by the core timer. VERIFIED, same probe: after `TCOUNT`
+/// reads 0 at cycle E one more instruction (cycle E) completes and the vector starts at E + 6.
+const TIMER_ENTRY_STALL: u64 = 5;
+/// Instructions that still complete after the timer expiry latches `TMZHI`/`TMZLI`. VERIFIED.
+const TIMER_RUN_ON: u64 = 1;
+/// Cycles an `RTI` costs besides its own: the instruction after the vector's `RTI` runs 3 cycles
+/// late. VERIFIED, same probe (`TCOUNT` read after the return, 3 cycles more than the model's old
+/// zero-penalty return, in all 16 cases).
+const RETURN_STALL: u64 = 3;
+/// One more cycle when the return restores the status stack (`TMZHI`, `IRQ2-0`, `TMZLI`).
+/// VERIFIED, same probe: after the `TMZHI` vector the next instruction runs 4 cycles late, after
+/// the `SFT0I` vector 3. Only `TMZHI` was measured; the other four are assumed to behave alike.
+const STATUS_POP_STALL: u64 = 1;
 
 /// Interrupts that push the status stack: `TMZHI`, `IRQ2I`, `IRQ1I`, `IRQ0I`, `TMZLI` (PRM 4-14).
 const PUSHES_STATUS: [u8; 5] = [4, 8, 9, 10, 32];
@@ -62,6 +90,10 @@ pub(super) struct IrqState {
     pub due: u64,
     pub(super) wake_at: u64,
     pub taken: u64,
+    /// Step count before which a latched interrupt is not taken yet (the run-on instructions).
+    pub(super) hold_until: u64,
+    /// Idle cycles of the next entry (set by the source of the latest latch).
+    pub(super) entry_stall: u64,
 }
 
 impl IrqState {
@@ -78,6 +110,8 @@ impl IrqState {
             stall: 0,
             due: 0,
             wake_at: u64::MAX,
+            hold_until: 0,
+            entry_stall: ENTRY_STALL,
             taken: 0,
         }
     }
@@ -203,7 +237,8 @@ impl Core {
             pc
         };
         self.pc = vector_pc;
-        self.irq.stall += ENTRY_STALL + u64::from(self.irq.idle);
+        self.irq.stall += self.irq.entry_stall + u64::from(self.irq.idle);
+        self.irq.entry_stall = ENTRY_STALL;
         self.irq.idle = false;
         self.irq.taken += 1;
     }
@@ -212,8 +247,10 @@ impl Core {
     /// interrupt and restores the status stack if it was pushed on entry.
     pub(super) fn return_from_interrupt(&mut self) {
         if let Some(s) = self.irq.serviced.pop() {
+            self.irq.stall += RETURN_STALL;
             if s.status_pushed {
                 self.pop_status();
+                self.irq.stall += STATUS_POP_STALL;
             }
             self.poke_irq();
         }
@@ -272,14 +309,36 @@ impl Core {
     /// stays clear.
     pub(super) fn write_irptl(&mut self, v: u32) {
         let held = self.imaskp_value();
+        let old = self.irq.irptl;
         self.irq.irptl = v & !0b11 & !held;
+        self.run_on_after_write(self.irq.irptl & !old);
         self.poke_irq();
+    }
+
+    /// A write that latches a new interrupt lets [`SOFT_RUN_ON`] more instructions complete
+    /// before the interrupt is taken (the write itself is the instruction being executed).
+    fn run_on_after_write(&mut self, newly_latched: u32) {
+        if newly_latched != 0 {
+            self.irq.hold_until = self.steps + 1 + SOFT_RUN_ON;
+            self.irq.entry_stall = ENTRY_STALL;
+        }
+    }
+
+    /// The core timer latches `vector` at an instruction boundary: [`TIMER_RUN_ON`] more
+    /// instructions complete and the entry takes [`TIMER_ENTRY_STALL`] idle cycles.
+    pub(super) fn raise_from_timer(&mut self, vector: u8) {
+        if self.raise_interrupt(vector) {
+            self.irq.hold_until = self.steps + TIMER_RUN_ON;
+            self.irq.entry_stall = TIMER_ENTRY_STALL;
+        }
     }
 
     /// Software write of LIRPTL (latch and mask bits only).
     pub(super) fn write_lirptl(&mut self, v: u32) {
         let held = self.lirptl_value() >> 20 & 0x3FF;
+        let old = self.irq.lirptl;
         self.irq.lirptl = v & 0xF_FFFF & !held;
+        self.run_on_after_write(self.irq.lirptl & !old & 0x3FF);
         self.poke_irq();
     }
 
@@ -296,8 +355,11 @@ impl Core {
             self.raise_interrupt(v);
         }
         let mut retry = false;
+        let mut holding = false;
         if let Some(v) = self.pending_vector() {
-            if self.pending.is_none() {
+            if self.steps < self.irq.hold_until && !self.irq.idle {
+                holding = true; // the run-on instructions of a freshly latched interrupt
+            } else if self.pending.is_none() {
                 self.take_interrupt(v);
                 retry = true;
             } else {
@@ -313,6 +375,9 @@ impl Core {
         self.irq.wake_at = wake;
         let at_cycle = if retry || self.irq.idle { 0 } else { wake };
         self.irq.due = at_cycle.saturating_sub(self.irq.stall);
+        if holding {
+            self.irq.due = self.irq.due.min(self.irq.hold_until);
+        }
         if !self.irq.idle {
             return false;
         }

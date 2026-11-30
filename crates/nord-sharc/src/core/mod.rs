@@ -86,6 +86,7 @@ mod reg_moves;
 pub use jit::{JitProfile, PassTraceReport};
 #[cfg(test)]
 mod cycle_measured;
+mod irq_entry_measured;
 #[cfg(all(test, feature = "jit"))]
 mod jit_diff;
 mod longword;

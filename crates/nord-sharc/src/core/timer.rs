@@ -8,17 +8,20 @@
 //!
 //! Timer (PRM chapter 5): while `TIMEN` is set `TCOUNT` decrements every cycle; when it
 //! decrements to zero the timer latches `TMZHI` and `TMZLI`, and on the next cycle `TCOUNT` is
-//! reloaded from `TPERIOD`, so the interrupts are `TPERIOD + 1` cycles apart. Enabling takes two
-//! cycles and disabling one (Figure 5-2). The count is computed lazily from the cycle clock, so a
+//! reloaded from `TPERIOD`, so the interrupts are `TPERIOD + 1` cycles apart. Enabling takes one
+//! cycle and disabling two more decrements (`core_measured.rs`). The count is computed lazily from the cycle clock, so a
 //! running timer costs nothing per instruction.
 use super::Core;
 
 /// MODE2 bit 5: core timer enable (PRM Table A-2; the firmware sets `0x20` after loading TCOUNT).
 pub(super) const TIMEN: u32 = 1 << 5;
-/// Cycles between setting `TIMEN` and the first decrement. ASSUMED from PRM Figure 5-2.
-const START_LATENCY: u64 = 2;
-/// Cycles between clearing `TIMEN` and the count stopping. ASSUMED from PRM Figure 5-2.
-const STOP_LATENCY: u64 = 1;
+/// Cycles between setting `TIMEN` and the first decrement. VERIFIED on the CCES ADSP-21489
+/// simulator (`core_measured.rs`, `TCOUNT` read after 0 to 6 NOPs: 1 000 - k).
+const START_LATENCY: u64 = 1;
+/// Cycles between clearing `TIMEN` and the count stopping. VERIFIED on the same simulator
+/// probe (the count falls 4 below the value read just before a `BIT CLR MODE2`, whatever the
+/// delay before the next read).
+const STOP_LATENCY: u64 = 2;
 
 /// Core timer registers and the lazily evaluated count.
 #[derive(Default)]
@@ -85,8 +88,8 @@ impl Core {
         let e = t.expiries_by(now - t.base_cycle);
         if e > t.seen {
             self.timer.seen = e;
-            self.raise_interrupt(4);
-            self.raise_interrupt(32);
+            self.raise_from_timer(4);
+            self.raise_from_timer(32);
         }
     }
 
@@ -187,7 +190,7 @@ mod tests {
     fn tcount_decrements_once_per_cycle_after_the_start_latency() {
         let mut c = timer_core(100, 1000);
         assert_eq!(c.read_ureg(0x6F), 100, "not running yet inside the latency");
-        tick(&mut c, 2);
+        tick(&mut c, 1);
         assert_eq!(c.read_ureg(0x6F), 100);
         tick(&mut c, 10);
         assert_eq!(c.read_ureg(0x6F), 90);
@@ -196,7 +199,7 @@ mod tests {
     #[test]
     fn expiry_latches_both_timer_interrupts_and_reloads_from_tperiod() {
         let mut c = timer_core(5, 9);
-        tick(&mut c, 2 + 4);
+        tick(&mut c, 1 + 4);
         assert_eq!(
             c.read_ureg(0x7A) & (1 << 4 | 1 << 22),
             0,
@@ -223,11 +226,11 @@ mod tests {
     fn firmware_style_stopwatch_runs_with_the_maximum_period() {
         // FX start-up: TPERIOD = 0xFFFFFFFF, TCOUNT = 0x2400, TIMEN set
         let mut c = timer_core(0x2400, 0xFFFF_FFFF);
-        tick(&mut c, 2 + 0x2400);
+        tick(&mut c, 1 + 0x2400);
         assert_eq!(c.read_ureg(0x6F), 0);
         tick(&mut c, 1);
         assert_eq!(c.read_ureg(0x6F), 0xFFFF_FFFF);
-        assert_eq!(c.timer_next_event(), 2 + 0x2400 + 0x1_0000_0000);
+        assert_eq!(c.timer_next_event(), 1 + 0x2400 + 0x1_0000_0000);
     }
 
     #[test]
@@ -238,10 +241,7 @@ mod tests {
         let frozen = c.read_ureg(0x6F);
         tick(&mut c, 50);
         assert_eq!(c.read_ureg(0x6F), frozen);
-        assert!(
-            (988..=990).contains(&frozen),
-            "stops one cycle late: {frozen}"
-        );
+        assert_eq!(frozen, 987, "two decrements after the disable");
         c.write_ureg(0x6F, 7);
         assert_eq!(c.read_ureg(0x6F), 7);
     }
