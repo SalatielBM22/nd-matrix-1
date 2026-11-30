@@ -94,7 +94,7 @@ Write each as a Core1 assembly or C program run on the 21571 (or SC573) simulato
 | P5 | Same with a 2D unit `X = 2`, `XMOD = 0xA0`, `Y = 3`, `YMOD = -0x9C` and a destination pre-filled with a pattern | End-of-row address rule (`YMOD` from the last element) |
 | P6 | Peek-port analogue: RX unit writing a word into the `ADDRSTART` slot of a TX descriptor, trigger through `TRU0_SSR[n]`, TX unit with `TWAIT`; run two requests | Descriptor fetch before or after the trigger (reply from request N or N-1), `TWAIT` release, TRU `SSR` indexing by slave id (`sc57x.rs`) |
 | P7 | `SPI2_CTL = 0x6510`, then `0x6511`; `SPI2_RXCTL`, `SPI2_TXCTL`, `SPI2_STAT` after each; write `SPI2_TFIFO` twice | Which `STAT` bits an idle slave shows, whether `TFIFO` writes need `TXCTL.TEN` (`spi2.rs`; the simulator may not model an external master, in which case P7 only checks the register bits) |
-| P8 | Read `RCU0_MSG` (`0x3108C06C`), `RCU0_CRSTAT` (`0x3108C00C`), `CGU0_STAT` (`0x3108D004`) at reset | Reset values the harness scripts with `--dev` (not modelled) |
+| P8 | Read `RCU0_MSG` (`0x3108C06C`), `RCU0_CRSTAT` (`0x3108C00C`), `CGU0_STAT` (`0x3108D008`; `0x3108D004` is `CGU0_PLLCTL`, see [dsp-boot-gate-registers](dsp-boot-gate-registers.md)) at reset | Reset values the harness scripts with `--dev` (not modelled) |
 
 ### Results on the ADSP-21571 cycle-accurate simulator (checked 2026-11-13, CCES 2.12.1)
 Run through the TpsdkServer debug API (`docs/research/sharc-seq/probe_p1_l2.py`, run with the 32-bit Python 3.6 of `sim_run.py`; no program needed).
