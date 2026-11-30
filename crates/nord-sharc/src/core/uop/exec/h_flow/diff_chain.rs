@@ -271,7 +271,7 @@ fn a_loop_count_read_from_a_register_that_sees_the_pc_or_the_steps_is_the_interp
         (0x63, 10, u64::from(CODE) + 5),      // PC
         (0x69, 10, 10 + 5),                   // EMUCLK: the cycle clock, low word
         (0x6A, (1 << 32) - 2, 1),             // EMUCLK2: carries into the high word in the block
-        (0x6F, 10, 1000 - 3),                 // TCOUNT: running since the cycle 12, read at 15
+        (0x6F, 10, 1000 - 4),                 // TCOUNT: running since the cycle 11, read at 15
     ];
     for (ureg, entry, want) in cases {
         let rig = count_from_register_after(ureg, lead, entry);

@@ -159,6 +159,11 @@ fn irptl_is_software_writable_except_emui_and_rsti() {
     // a software interrupt through the latch register
     let mut c = core_with_isr(38, 0x100); // SFT0I
     c.write_ureg(0x7A, 1 << 28);
+    for _ in 0..3 {
+        // (this write is not an instruction, so it does not count as the first of the three)
+        assert_eq!(c.step(), Ok(()), "instructions run on after the write");
+        assert_ne!(c.pc, 0x100);
+    }
     assert_eq!(c.step(), Ok(()));
     assert_eq!(c.pc, 0x100);
 }

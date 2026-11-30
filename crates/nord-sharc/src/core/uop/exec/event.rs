@@ -191,6 +191,10 @@ mod tests {
         // interrupt, as the interpreter's does
         assert!(!got.uop_try(50));
         assert_eq!(got.uop_stats().guard_fail[GuardFail::Steps as usize], 1);
+        // two more instructions complete after the write, then the next step takes the interrupt
+        // (`SOFT_RUN_ON`, measured on the simulator)
+        assert_eq!((want.run(2), got.run_uop(2)), (None, None));
+        assert_eq!(got.interrupts_taken(), 0);
         assert_eq!((want.step(), got.step()), (Ok(()), Ok(())));
         assert_eq!(exact_diff(&want, &got), None);
         assert_eq!(got.interrupts_taken(), 1);
