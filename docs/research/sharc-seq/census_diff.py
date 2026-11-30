@@ -197,6 +197,13 @@ def run_sim(dxe, cases, out, jobs, target='21489', resume_run=False, retries=2):
             f.write(open('%s.%d' % (out, k)).read())
 
 
+def plus_cases(cases, out):
+    """Copy of the case file with a leading `plus` line: the model then runs as a SHARC+ core."""
+    with open(out, 'w') as f:
+        f.write('plus' + chr(10) + open(cases).read())
+    return out
+
+
 def report(meta, sim_path, model_path, n_state, path):
     names = layout()
     sim = open(sim_path).read().split('\n')
@@ -237,6 +244,8 @@ def main():
     ap.add_argument('--reuse-sim', action='store_true', help='keep sim.txt, rerun only the model and the report')
     ap.add_argument('--target', default='21489', choices=['21489', '21571'], help='simulator the cases run on')
     ap.add_argument('--jobs', type=int, default=1, help='parallel simulator processes')
+    ap.add_argument('--plus-model', action='store_true',
+                    help='run the model as a SHARC+ core (a `plus` line before the cases); default with --target 21571')
     ap.add_argument('--resume', action='store_true',
                     help='continue an interrupted simulator run in --work (same --jobs/--seed/--states/--sample)')
     ap.add_argument('--retries', type=int, default=2, help='restarts of a crashed simulator shard before giving up')
@@ -253,7 +262,8 @@ def main():
         pass
     else:
         run_sim(a.dxe, cases, simo, a.jobs, a.target, a.resume, a.retries)
-    run(['cargo', 'run', '-q', '-p', 'nord-sharc', '--bin', 'sharc_census_run', '--', a.fixture, cases], modo)
+    mcases = plus_cases(cases, os.path.join(a.work, 'cases_plus.txt')) if a.plus_model or a.target == '21571' else cases
+    run(['cargo', 'run', '-q', '-p', 'nord-sharc', '--bin', 'sharc_census_run', '--', a.fixture, mcases], modo)
     bad = report(meta, simo, modo, gen.N_STATE, os.path.join(a.work, 'report.txt'))
     print('%d differing cases, see %s' % (bad, os.path.join(a.work, 'report.txt')))
 
