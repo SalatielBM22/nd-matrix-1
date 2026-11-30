@@ -75,6 +75,7 @@ Canonical documentation for the **ND Matrix 1** project (interoperability, resea
 | [research/sharc-cycle-costs.md](research/sharc-cycle-costs.md) | Branch, loop and memory cycle costs: simulator against the model |
 | [research/sharc-stall-probes.md](research/sharc-stall-probes.md) | Stall-category cycle probes on the 21489 and 21571; 21489 and 21573 simulator inventory |
 | [research/sharc-sru-routes.md](research/sharc-sru-routes.md) | SRU/DAI/DPI routing writes of SY1SY2 and SMP decoded to named routes with the CCES 21489 tables |
+| [research/sharc-sru-model.md](research/sharc-sru-model.md) | SRU register replay from the hardware reset values, the generated table, and the SY1SY2 FIFO index fix (D273) |
 | [research/sharc-core-probes.md](research/sharc-core-probes.md) | ASTAT.AF and core timer latency on the simulator |
 | [research/sharc-archdef-check.md](research/sharc-archdef-check.md) | Memory map, register codes and IOP addresses against the CCES ArchDef |
 | [research/sharc-interrupt-vectors.md](research/sharc-interrupt-vectors.md) | Interrupt vector table and IRPTL bits against the CCES sources |

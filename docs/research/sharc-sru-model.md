@@ -1,7 +1,7 @@
-# Research: the SRU/DAI routing writes of the SY1SY2 and SMP images, decoded to named routes
+# SRU/DAI model fixes found by the register replay (complements sharc-sru-routes)
 
 - **Checked:** 2026-11-30
-- **Bean:** `ns4-qpol` (epic `ns4-4f1r`).
+- **Bean:** `ns4-qpol` (epic `ns4-4f1r`). **Read first:** [sharc-sru-routes](sharc-sru-routes.md) (PR #771) names the routes from `sharc-run --watch` logs with `tools/check_cces_sru.py`. This note adds what that list could not show: a generated table inside `nord-sharc`, a replay seeded with the hardware reset values, census labels, and **one wrong assumption in the model**, which #771 reports as absent ("the model has no SRU assumption"). The fix is in s5.
 - **Sources (local, never committed):** CCES 2.12.1 `System/SourceGenerators/SRU/ADSP-21489-sru.xml`, `SHARC/include/sru21489.h` and `def21489.h`; the ADSP-214xx Hardware Reference rev 1.1 (`.reference/sharc/`, text via `pdftotext`); the SY1SY2 and SMP images of OS v1.66 and v1.68 (`tools/ns4_dsp_images.py`, flat images from `tools/ns4_dsp_raw.py --sram`, see [sharc-sy1sy2-smp](sharc-sy1sy2-smp.md) s6); `sharc-run IMAGE ENTRY N --flag 12=1 --sru --census` and `sharc-live`. Code: `crates/nord-sharc/src/core/periph/{sru,sru_replay,sru_table}.rs`, `tools/sru_table.py`.
 - **Question:** What do the firmware's writes to the DAI/DPI signal-routing registers connect, and does the SHARC model assume anything about that block that the writes contradict?
 
@@ -17,6 +17,21 @@ Tags follow `.agents/rules/provenance-in-code.md`. Values, counts and names only
 | Does it fit the audio-clock note? | **Yes, and it closes the open item.** No PCG, ASRC (SRC), S/PDIF (DIT, DIR) or DAI interrupt register is written by either image, only the SRU, the SPORT, the IDP and the PLL. The bit clock and frame sync of SPORT0 to 3 arrive on pins: the board supplies them ([audio-clock](audio-clock.md) s4, "not decoded") | VERIFIED (negative, `--census`) |
 | Wrong assumption in the model | **Yes, one.** The SY1SY2 chip model wrote the plain write address into `DM(0x2400)`, the first IDP DMA index register. The firmware adds `R3 = 0x80000` to it, as on SMP, so the index must hold the address minus `0x80000`. Fixed, with tests (s5) | VERIFIED |
 | Sample rate | Still nothing in the images sets it; unchanged ([audio-clock](audio-clock.md) s1) | VERIFIED (negative) |
+
+### Where this note differs from sharc-sru-routes (#771)
+
+[sharc-sru-routes](sharc-sru-routes.md) decodes the **final value** of each register read from a core whose SRU registers start at **0**, and leaves a field of 0 unlisted "because code 0 is the reset routing". On the chip the registers start at their reset values (41 of 41 equal to the HRM listing) and the `SRU()` macro keeps every field it does not set, so both the values and the zero fields differ. Compared on the same writes, SY1SY2:
+
+| Item | #771 (zero start) | This note (reset-seeded replay) |
+|---|---|---|
+| `SRU_CLK0` final value | `0x00010842` | `0x25210842`; SPORT4 and SPORT5 clock keep their reset pin 19, not listed by #771 |
+| `SRU_DAT1` | only `SPORT3_DB_I <- DAI_PB10_O` | also `SPORT3_DA_I`: the firmware **writes** it, from the reset pin 11 to pin 1 (`DAI_PB01_O`, field 0). #771 reads that field as untouched and lists it as an open question (its follow-up 2); the answer is that channel A is routed to pin 1 |
+| `SRU2_PIN0`, `SRU2_PBEN0` | `0x00000540`, `0x00000280`, listed as `DPI_PB02_I <- SPI_MISO_O` and `DPI_PBEN02_I <- SPI_MISO_PBEN_O` as if the firmware chose them | the registers are rewritten with their **reset values** `0x18017556`, `0x0D00C28B` (both writes change no field): the SPI pins are reset routing, and `0x540`, `0x280` are only what the macro leaves when it reads 0 |
+| Write order, old and new route per write | final value and write count | every write with pc, old and new route; 4 (SY1SY2) and 2 (SMP) writes change nothing |
+| IDP channel 0 | clock and hold routed, "bit meanings not decoded" | `IDP_PP_CTL = 0x800FF000`: PDAP enabled, packing 8 to 32 bit, pins 13 to 20 unmasked, so IDP channel 0 is the 8 bit parallel port (s6) |
+| Model | "no SRU assumption, no Rust change" | one wrong assumption, the SY1SY2 FIFO index word (s5), fixed with tests |
+
+What #771 has and this note does not: the tool that runs on arbitrary `--watch` logs and the XML/header **name** comparison of inputs (239 inputs, XML-only inputs `DIT_EXT_SYNC`, `PDAP_DATA`). The two checks overlap on the code tables; the generator here also checks register, shift and group of every input and the HRM reset values.
 
 ## 2. Method
 

@@ -192,10 +192,10 @@ impl SyModel {
     }
 
     /// Sets the offset the ISR adds to `DM(0x2400)` (`--index-bias`; `0` restores the plain address
-    /// the SY model stored until the SRU decode, `sru-routing.md` s5).
+    /// the SY model stored until the SRU decode, `sharc-sru-model.md` s5).
     /// VERIFIED: the SY1SY2 start-up sets `R3 = 0x80000` (2 of 2 snapshots of `sharc-live --sy --probe 0x1c062c`,
     /// 256 of 256 in `smp-interrupt-rate.md` s4) and `IDP_DMA_I0` is based on the `0x80000`
-    /// internal-memory offset (ADSP-214xx HRM section 3, Table 3-2 note; `sru-routing.md` s5).
+    /// internal-memory offset (ADSP-214xx HRM section 3, Table 3-2 note; `sharc-sru-model.md` s5).
     pub fn with_index_bias(mut self, bias: u32) -> Self {
         self.index_bias = bias;
         self

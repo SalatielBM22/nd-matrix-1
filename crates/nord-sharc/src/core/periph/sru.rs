@@ -10,7 +10,7 @@
 //! with `def21489.h` and the macro header `sru21489.h`: VERIFIED (the generator fails on any
 //! disagreement of register, shift, group or code). What a routing means for the board (which pin
 //! carries which converter) is not in these files and stays with the research note
-//! (`docs/research/sru-routing.md`).
+//! (`docs/research/sharc-sru-model.md`).
 use super::sru_table::{REGS, SOURCES};
 use crate::core::Core;
 

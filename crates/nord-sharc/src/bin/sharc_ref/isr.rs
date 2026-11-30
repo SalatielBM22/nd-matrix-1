@@ -29,7 +29,7 @@ pub const FIFO_RESET_VECTOR: u8 = 13;
 /// DMA write index register of the FIFO (an IOP address, read by the ISR as `DM(0x2400)`).
 pub const FIFO_INDEX: u32 = 0x2400;
 /// VERIFIED: the ISR adds `R3 = 0x80000` to the index word (`R3` at the consumer, SY1SY2 and SMP,
-/// `docs/research/sru-routing.md` s5), so the word holds the write address minus this offset.
+/// `docs/research/sharc-sru-model.md` s5), so the word holds the write address minus this offset.
 pub const FIFO_INDEX_BIAS: u32 = 0x8_0000;
 
 /// Parses `irq` and `msg`; `None` when `cmd` is not one of them.

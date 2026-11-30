@@ -188,7 +188,7 @@ pub fn preset_named(name: &str) -> Option<Preset> {
 /// Boots `data` with `preset` (peripheral models attached first, as `sharc-sys` does).
 pub fn boot_core(data: &[u8], preset: &Preset, periph: &PeriphOpts) -> Result<Core, String> {
     let mut core = Core::new(data);
-    // ADSP-2148x: the SRU registers start at their hardware reset routing (VERIFIED: `docs/research/sru-routing.md` s4).
+    // ADSP-2148x: the SRU registers start at their hardware reset routing (VERIFIED: `docs/research/sharc-sru-model.md` s4).
     // Seeded before `attach`, so a census does not count it as firmware writes.
     if preset.sy {
         core.seed_sru_reset();

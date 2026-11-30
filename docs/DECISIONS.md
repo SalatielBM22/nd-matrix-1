@@ -6,6 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [D273](#d273-the-sy1sy2-fifo-index-word-carries-the-0x80000-isr-bias-by-default-sy-and-smp-boot-with-the-sru-reset-values) | 2026-11-30 | The SY1SY2 FIFO index word carries the 0x80000 ISR bias by default; SY and SMP boot with the SRU reset values | proposed |
 | [D272](#d272-ci-runs-dependencies-at-opt-level-2-with-line-tables-only-debuginfo-docs-only-prs-skip-the-rust-jobs-and-the-plugin-bundle-is-its-own-job) | 2026-11-29 | CI runs dependencies at opt-level 2 with line-tables-only debuginfo, docs-only PRs skip the Rust jobs, and the plugin bundle is its own job | proposed |
 | [D271](#d271-uart2-is-a-midi-rate-uart-with-a-full-midi-parser-and-no-keybed-route-was-found-the-lle-input-gets-an-opt-in-paced-mode-and-keeps-the-instant-path-as-default) | 2026-11-28 | UART2 is a MIDI-rate UART with a full MIDI parser and no keybed route was found; the LLE input gets an opt-in paced mode and keeps the instant path as default | proposed |
 | [D268](#d268-the-engines-arm-tick-budget-is-derived-in-one-module-and-selectable-the-legacy-200000-stays-the-default-until-a-cpi-is-accepted) | 2026-11-28 | The engine's ARM tick budget is derived in one module and selectable; the legacy 200,000 stays the default until a CPI is accepted | proposed |
@@ -2882,6 +2883,16 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** The only report we have for #629 is the host's dialog. A panic hook cannot see an access violation, and after the DLL is unloaded no code of ours runs, so a report from this crate could not have diagnosed it. Catching it would need a process-wide structured exception handler inside a host we do not own, which also sees other plugins' crashes: rejected on privacy and safety grounds. No other user-reported crash is on record as a panic, so the benefit of a panic report is unmeasured.
 - **Alternatives:** (a) panic hook now (cheap, but no reported case and it would not have helped #629); (b) vectored exception handler writing module and offset (the only thing that would have named the address, rejected above); (c) automatic upload (rejected: nothing leaves the machine without an explicit opt-in, and no service exists).
 - **Impact:** None in code. Revisit when a user reports a panic, or when a crash is reproduced that a local file would have explained.
+
+### D273. The SY1SY2 FIFO index word carries the 0x80000 ISR bias by default; SY and SMP boot with the SRU reset values
+
+- **Status:** proposed 2026-11-30 (bean `ns4-qpol`).
+- **Decided by:** agent; owner to confirm.
+- **Context:** [sharc-sru-routes](research/sharc-sru-routes.md) (PR #771) names the SRU routes and finds no model assumption. Replaying the same writes from the hardware reset values ([sharc-sru-model](research/sharc-sru-model.md)) shows `DM(0x2400)` is `IDP_DMA_I0` and that the SY1SY2 start-up sets `R3 = 0x80000`, which its FIFO consumer adds to the index (2 of 2 snapshots, 256 of 256 in D211). D199 fixed the SMP chip and D211 added `--index-bias` for SY1SY2 as opt-in; the SY default still stored the plain address, so the consumer replayed the ring.
+- **Decision:** (1) `SyModel::new` (SY1SY2) defaults to `index_bias = 0x80000` like `SyModel::smp`; `--index-bias 0` restores the plain address. (2) `sharc-ref msg` writes the biased index. (3) The `sy` and `smp` presets seed the 41 SRU/SRU2 registers with their hardware reset values before the census attaches (`Core::seed_sru_reset`; ORG, PNO and FX are ADSP-2157x and are not seeded). (4) `sharc-run --census` labels SRU registers and adds `--sru` (replay) and `--sru-csv` (values only); `tools/sru_table.py` generates `core/periph/sru_table.rs` from CCES and fails on any XML/header/HRM disagreement.
+- **Why:** The consumer reads the index plus `R3`; with the plain address it saw 64 new pairs in every interrupt (probe run: 9,482 against 8,471 consumer steps per pass for two pairs). Fixing it makes the model equal the SMP one and the firmware, with no change to the ARM stream (D224).
+- **Alternatives:** keep it opt-in (rejected: the plain value is wrong for the chip, the flag only hid it); seed every chip (rejected: the same addresses are other registers on ADSP-2157x).
+- **Impact:** `live_sy.rs`, `live_presets.rs`, `bin/sharc_ref/isr.rs`, `bin/sharc_run.rs`, `core/periph/{sru,sru_replay,sru_table,access_log}.rs`, `tools/sru_table.py` and tests. The `idle` golden digests of all chips, 400 ticks, are byte identical before and after. The SY and SMP key scenarios are pending upstream (PR 728), so not compared. Closes [smp-page-refill](research/smp-page-refill.md) follow-up 4.
 
 ### D272. CI runs dependencies at opt-level 2 with line-tables-only debuginfo, docs-only PRs skip the Rust jobs, and the plugin bundle is its own job
 
