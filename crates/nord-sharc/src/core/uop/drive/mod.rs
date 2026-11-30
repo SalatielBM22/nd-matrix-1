@@ -118,6 +118,10 @@ impl Core {
     /// [`Core::run`] with the block hook: identical results, but a translated block runs as one
     /// call whenever the pc reaches a uop boundary with room for it.
     pub fn run_uop(&mut self, max_steps: u64) -> Option<Fault> {
+        // SHARC+ rules live in the interpreter only (docs/research/sharc-plus-census.md, ns4-nide)
+        if self.sharc_plus {
+            return self.run(max_steps);
+        }
         let limit = self.steps + max_steps;
         while self.steps < limit {
             if self.uop_try(limit) {
@@ -141,6 +145,20 @@ mod tests {
     use crate::core::uop::drive::fixture::{arm_interp, nop_core};
     use crate::core::uop::run::CodePages;
     use crate::core::uop::types::NONE;
+
+    #[test]
+    fn a_sharc_plus_core_never_runs_a_translated_block() {
+        for (plus, ran) in [(false, true), (true, false)] {
+            let mut c = core_with(&[0x0001; 8]);
+            c.sharc_plus = plus;
+            c.enable_uop(UopConfig::default(), &[(CODE, CODE + 8)])
+                .unwrap();
+            c.irq.due = u64::MAX;
+            assert_eq!(c.run_uop(4), None);
+            assert_eq!(c.steps, 4);
+            assert_eq!(c.uop_stats().blocks_run != 0, ran, "plus = {plus}");
+        }
+    }
 
     #[test]
     fn enable_validates_ranges_and_the_native_request_before_changing_anything() {

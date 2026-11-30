@@ -47,11 +47,12 @@ impl Core {
         let bad = |address| Fault::BadAddress { pc: d.pc, address };
         if Self::lw_flag(d.kind(), d.w) {
             // VERIFIED (census diff, scalar mode, 126 firmware forms): a long-word access moves the
-            // register pair `Un, Un+1` (n even; an odd register selects its pair) to or from the two
-            // words at `addr & !1`. ASSUMED in SIMD mode (the simulator also changes S0 there: open).
-            // ASTATx/y and STKYx/y have no pair: VERIFIED (ADSP-21489 simulator, `census_extra_cases.txt`,
-            // `STKYx = DM(a) (LW)` 6 cases and the 0x76..0x79 sweep): both words load the named
-            // register in turn, so it ends with the word at `addr + 1` and its partner is untouched.
+            // register pair `Un, Un+1` (n even; an odd register selects its pair) to or from the
+            // two words at `addr & !1`. ASSUMED in SIMD mode (the simulator also changes S0 there:
+            // open). ASTATx/y and STKYx/y have no pair: VERIFIED (ADSP-21489 simulator,
+            // `census_extra_cases.txt`, `STKYx = DM(a) (LW)` 6 cases and the 0x76..0x79 sweep):
+            // both words load the named register in turn, so it ends with the word at `addr + 1`
+            // and its partner is untouched.
             let partner = if (0x76..=0x79).contains(&ureg) {
                 ureg
             } else {
@@ -60,10 +61,11 @@ impl Core {
             let (u0, u1) = (ureg, partner); // the named register takes the lower address
             let a = addr & !1;
             if !write && self.sharc_plus && (0x76..=0x79).contains(&ureg) {
-                // VERIFIED (ADSP-21571 simulator, `plus_lw_cases.txt`, 64 cases of ASTATx/y and
-                // STKYx/y, LW and plain, SIMD and not): on SHARC+ the system register takes the word at
-                // `addr & !1` and, in SIMD mode, its x/y twin takes the next word (21489: both
-                // words go to the named register).
+                // VERIFIED (ADSP-21571 simulator, group `lw` of `plus_probe_gen1.py`, replayed from
+                // `plus_probe_cases.txt`: 64 cases of ASTATx/y and STKYx/y, LW and plain, SIMD and
+                // not): on SHARC+ the system register takes the word at `addr & !1` and, in SIMD
+                // mode, its x/y twin takes the next word (21489: both words go to the named
+                // register).
                 let v = self.dm_read(a).map_err(bad)?;
                 self.write_ureg(ureg, v);
                 if self.simd() {
@@ -105,9 +107,9 @@ impl Core {
                     .map_err(bad)?;
             }
         } else {
-            // VERIFIED (ADSP-21489 simulator, `census_extra_cases.txt`, `IF cc M12 = DM(I0, M0)` over
-            // 10 conditions x SIMD states): a register that is not a data register has no PEy twin,
-            // so in SIMD mode the load happens when either element's condition holds
+            // VERIFIED (ADSP-21489 simulator, `census_extra_cases.txt`, `IF cc M12 = DM(I0, M0)`
+            // over 10 conditions x SIMD states): a register that is not a data register has no PEy
+            // twin, so in SIMD mode the load happens when either element's condition holds
             if x_ok || (self.simd() && !data && y_ok) {
                 let v = self.dm_read(addr).map_err(bad)?;
                 self.write_ureg(ureg, v);
@@ -117,7 +119,8 @@ impl Core {
                 self.write_ureg(twin, v);
             }
             if self.simd() && self.sharc_plus && (0x76..=0x79).contains(&ureg) && y_ok {
-                // VERIFIED (ADSP-21571 simulator, same cases): ASTAT/STKY have an x/y twin on SHARC+
+                // VERIFIED (ADSP-21571 simulator, same cases): ASTAT/STKY have an x/y twin on
+                // SHARC+
                 let v = self.dm_read(addr.wrapping_add(1)).map_err(bad)?;
                 self.write_ureg(ureg ^ 1, v);
             }
