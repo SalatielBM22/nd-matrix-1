@@ -28,6 +28,7 @@ pub mod load;
 pub mod node;
 pub mod route;
 pub mod smp_refill;
+pub mod sound_bind;
 pub mod telemetry;
 pub mod tick_budget;
 pub mod tier_chips;

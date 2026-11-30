@@ -132,12 +132,12 @@ The `B3 Old Forest` row reproduces [lle4-live-audio](lle4-live-audio.md) s3 to t
 ## Implications
 
 - No fast-versus-exact WAV comparison exists until the sound library is served to the ARM. A piano or Clav program in the exact LLE needs (a) the recorded boot stream and a volume event (now `--boot-log` / `--volume`), (b) a library the firmware's loader accepts so the pool objects load, (c) a select of the sound for the recalled program, (d) whatever sends the key words after (c).
-- Step (b) is a self-contained piece of work (not yet shown sufficient): a native equivalent of the Python `LibraryStub` as `Hook` variants over the two functions `0xC0094EA0` and `0xC0096264`, serving the factory `.npno` files from the local backup. It stays out of the product here (D20: no sound data in the repository; the file is read at run time).
+- Step (b) is a native equivalent of the Python `LibraryStub` as `Hook` variants over the two functions `0xC0094EA0` and `0xC0096264`, serving a `.npno` read at run time (D20: no sound data in the repository). It is not part of this PR; it landed in the follow-up draft PR #746 ([a52-library-bind](a52-library-bind.md): the sound binds and a note reaches voice start, still silent).
 - The organ path already works end to end with these flags, so an organ program is the first candidate for a real fast-versus-exact null test (`B3 Old Forest`: 7,230 non-zero frames), independent of the piano library.
 
 ## Follow-ups
 
-1. Native library stub for `Arm0` (OQ49), then re-run `arm_sound_probe` and look for `[core+4]` != 0 and the key path calls.
+1. Native library stub for `Arm0` (OQ49): done in #746 ([a52-library-bind](a52-library-bind.md)); `[core+4]` != 0 and the key path is entered, the render is still silent (OQ50).
 2. Re-run this render when (1) lands; the commands above need no change; add the audio_compare numbers to section 5.
 3. `B3 Old Forest` fast-versus-exact comparison now (audible exact render exists), with the 43.4 kHz to 48 kHz resampling.
 4. Merge `--boot-log` into the default `lle_engine_run` path once `nord-arm` captures the real EMIFA ports (D265 follow-up), so no flag is needed.
