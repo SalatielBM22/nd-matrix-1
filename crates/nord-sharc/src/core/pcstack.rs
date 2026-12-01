@@ -13,7 +13,7 @@
 //! loop` `1740`, `push sts` `1720`, `pop sts` `1710`, `push pcstk` `1708`, `pop pcstk` `1704`,
 //! `flush cache` `1702`); the order of loop and PC stack entries is ASSUMED from PRM 4-75/4-76.
 use super::exec::Decoded;
-use super::stacks::PCSTK_EMPTY;
+use super::stacks::{PCSTK_EMPTY, PCSTK_EMPTY_PLUS};
 use super::{Core, LoopFrame};
 use crate::visa::{bits, classify};
 
@@ -44,11 +44,16 @@ impl Core {
             .is_some_and(|f| !f.detached && f.cs_depth >= self.call_stack.len())
     }
 
-    /// PCSTK: the top entry of the PC stack, `0x3FFFFFF` while it is empty.
+    /// PCSTK: the top entry of the PC stack, `0xFFFFFF` while it is empty (`0x7FFFFFFF` on SHARC+).
     pub(super) fn pcstk(&self) -> u32 {
+        let empty = if self.sharc_plus {
+            PCSTK_EMPTY_PLUS
+        } else {
+            PCSTK_EMPTY
+        };
         match self.loops.last() {
             Some(f) if self.loop_on_top() => f.start,
-            _ => self.call_stack.last().copied().unwrap_or(PCSTK_EMPTY),
+            _ => self.call_stack.last().copied().unwrap_or(empty),
         }
     }
 
