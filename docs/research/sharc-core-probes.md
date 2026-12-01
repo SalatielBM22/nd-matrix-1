@@ -27,4 +27,4 @@ The `TCOUNT` read after the stop is the same for J = 0..4 and equals the read 4 
 ## Follow-ups
 
 * Interrupt entry latency (`ENTRY_STALL = 4`, ASSUMED from PRM 4-30) is not measured: it needs a software-raised interrupt on the simulator.
-* Not probed: `MODE1.SRCU` result-register swap (ignored by the multiplier model), PC stack overflow behaviour, `FADDR`/`DADDR` reads.
+* `MODE1.SRCU` swap, PC stack overflow, `FADDR`/`DADDR` and the SIMD STKY pairing were probed later: [sharc-core-facts-probes](sharc-core-facts-probes.md).

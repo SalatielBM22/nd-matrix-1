@@ -10,8 +10,8 @@ impl Core {
     /// instruction's compute runs: all halves of one instruction read the old registers.
     pub(super) fn capture(&self, ureg: u8) -> (u32, u32) {
         // VERIFIED (census diff): in SIMD mode a store of any other universal register also writes
-        // its PEy complement to `addr + 1`; for ASTAT and STKY that is ASTATy/STKYy (ASSUMED, the
-        // census only saw M0 stores), for the rest the same value (M0 stores).
+        // its PEy complement to `addr + 1`; for ASTAT and STKY that is ASTATy/STKYy (the census only saw M0
+        // stores; the register-move form is VERIFIED by `corefacts_measured.rs`), for the rest the same value (M0 stores).
         let y = match ureg {
             0..=15 => self.s[ureg as usize],
             0x50..=0x5F => self.r[usize::from(ureg & 15)],

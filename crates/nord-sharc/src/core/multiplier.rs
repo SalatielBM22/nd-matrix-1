@@ -61,7 +61,12 @@ impl Core {
     /// as the fractional `R` formats (round half to even at bit 32), so `Rn` (MR0) reads zero.
     /// Not measured on the simulator; no firmware image uses them (`sharc-run --skips`).
     ///
-    /// ASSUMED: the active result register is always MRF (the MODE1 SRCU swap is ignored).
+    /// VERIFIED (ADSP-21489 and ADSP-21571 simulators, `corefacts_measured.rs` rows `srcu.*`,
+    /// `docs/research/sharc-core-facts-probes.md`): with `MODE1.SRCU` set the names `MRF` and
+    /// `MRB` address the other physical file, for multiplier results and reads alike. The model
+    /// exchanges the two files when the bit toggles (`banks.rs`), so the multiplier always uses
+    /// `mr[0]`. Known divergence: the simulators apply the exchange one instruction after the
+    /// toggle (the next instruction still sees the old naming); the model applies it at once.
     pub(super) fn fixed_mult(&mut self, op: u64, n: usize, x: usize, y: usize) -> bool {
         let cls = op >> 6;
         if cls == 0 {
