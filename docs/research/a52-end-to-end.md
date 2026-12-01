@@ -121,6 +121,16 @@ The `B3 Old Forest` row reproduces [lle4-live-audio](lle4-live-audio.md) s3 to t
 | L/R correlation | -0.03 (the stereo wah decorrelates the channels) |
 | Exactly-zero frames | 4.45 % (the lead-in before the first note) |
 
+### Matched full-run fast versus exact attempt (silent exact side)
+
+The full 4.5 s fast render was scored with `tools/wav_stats.py`. The exact harness received the same note and pedal sequence as section 2 and ran all 108,000 ticks (`--note-on` / `--note-off` / `--cc` as in section 2, `--boot-log`, `--volume 127`, `--library` and `--npno` with the Clavinet D6 file; the library binds at tick 0, before the run). EMPIRICAL for these two renders, one run each. Fast metrics reproduce the table above: 216,000 frames at 48 kHz, peak -13.092 / -14.762 dBFS, RMS -31.176 / -31.165 dBFS, centroid 635.6-1,389.5 Hz, L/R correlation -0.0285.
+
+The exact WAV holds 195,312 stereo frames at a 43,402 Hz header rate (4.500069 s) and every sample is zero. Peak and RMS sit at the tool's -180 dBFS floor, centroid and correlation are undefined, and all bands are at the -300 dB floor. The SMP output first differs from 0 at tick 4,345 (before the first note). The fast program also references Piano B White Grand XL while this exact run bound only Piano A Clavinet D6, so the two sides are not layer-complete.
+
+For `audio_compare` the exact WAV was resampled with `tools.hw_compare_core.resample_to` (32-tap Kaiser-windowed sinc, beta 8; ASSUMED filter choice) to 48 kHz from the frame clock 43,402.34375 Hz (ratio 12,288 / 11,111). The resampled file has 216,001 frames and the comparator trims the extra frame. It exits with `pass: false`, verdict `silence_gap`, correlation 0, lag 0 and a capped best gain of -120 dB. The reported peak and RMS differences (102.092 dB and 85.694 dB) are floor and cap artifacts of the silent reference, not timbre or shape-error scores. Before resampling, `wav_stats` reports a rate mismatch.
+
+**Cause of the silence (corrected).** This section does not claim that the silence comes from a stale EEPROM or an early bind. The `img` EEPROM used here is byte-identical to one rebuilt with `arm_program_load.build_image(factory_eeprom, stereo_wah_clav.ns4p, "Stereo Wah Clav")` (sha1 `5f6ab75dc3...`, checked in the review of the earlier PR #763), so the program was recalled. Re-measured on a later code base, binding at tick 0 or at tick 900 gives the same silent SMP output without extra input, and writing the six SMP post-stage gate words gives an audible first note (diagnosis PR #782, `a52-library-bind.md` s6). This run is that "bind at tick 0, no gate write" configuration. OQ50 stays open and no fidelity score can come from a silent reference.
+
 ## 6. What this does not show
 
 - The boot stream comes from the Python harness (`Studio Grand` EEPROM), not from `Arm0`; it is assumed program independent ([lle4-live-audio](lle4-live-audio.md) s4). The A:52 run with it is silent for the other reason (unbound sound), so this does not touch the result.
