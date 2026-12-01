@@ -28,6 +28,7 @@ import zipfile
 CCES_DEFAULT = r'C:\Analog Devices\CrossCore Embedded Studio 2.12.1'
 TARGET = ('ADSP-214xx Family Simulator', 'ADSP-214xx Simulator', 'ADSP-21489')
 TARGET_PLUS = ('ChipFactory Simulator', 'ADSP-21571 Cycle-Accurate-Sim', 'ADSP-21571')   # SHARC+, ~140 s C-runtime start-up
+TARGET_21573 = ('ChipFactory Simulator', 'ADSP-21573 Functional-Sim', 'ADSP-21573')   # SHARC+ sibling, functional model with peripherals, ~2 s start-up
 DM_MEMORY_ID = 1  # "Data(DM) Memory", 32-bit words (checked against GetMemoryTypes)
 
 
@@ -87,13 +88,13 @@ def resolve(spec, syms):
         sys.exit('unknown symbol or address: %s' % spec)
 
 
-def run_probe(dxe, out_addr, exit_addr, count, timeout, plus=False):
+def run_probe(dxe, out_addr, exit_addr, count, timeout, plus=False, f573=False, mem_id=None):
     """Runs the program to the exit breakpoint and returns `count` DM words from `out_addr`."""
     sys.path.insert(0, unpack_wheel())
     os.environ['PATH'] = os.path.join(cces_home(), 'System') + os.pathsep + os.environ['PATH']
     os.environ.setdefault('CCES_HOME', cces_home())
     import TpsdkServer.TpsdkServer as T
-    T.Connect(*(TARGET_PLUS if plus else TARGET))
+    T.Connect(*(TARGET_21573 if f573 else TARGET_PLUS if plus else TARGET))
     try:
         T.LoadProgram(0, dxe, False)
         T.SetBreakpointAtAddress(0, exit_addr)
@@ -108,7 +109,7 @@ def run_probe(dxe, out_addr, exit_addr, count, timeout, plus=False):
                 sys.exit('timeout after %ss (probe did not reach 0x%X)' % (timeout, exit_addr))
             time.sleep(0.01)
         buf = bytearray(4 * count)
-        T.GetMemory(0, 5 if plus else DM_MEMORY_ID, out_addr, count, 1, buf)
+        T.GetMemory(0, mem_id if mem_id is not None else 5 if (plus or f573) else DM_MEMORY_ID, out_addr, count, 1, buf)
     finally:
         T.Disconnect()
     return struct.unpack('>%dI' % count, bytes(buf))
@@ -122,7 +123,8 @@ def main():
     ap.add_argument('--exit', default='___lib_prog_term', help='symbol or address to stop at')
     ap.add_argument('--output', help='write here instead of stdout')
     ap.add_argument('--timeout', type=float, default=120.0)
-    ap.add_argument('--target', choices=['21489', '21571'], default='21489')
+    ap.add_argument('--target', choices=['21489', '21571', '21573'], default='21489')
+    ap.add_argument('--mem-id', type=int, help='memory type id of the output array (default 1; 5 on the 21571)')
     ap.add_argument('--no-reexec', action='store_true', help=argparse.SUPPRESS)
     a = ap.parse_args()
     if not is_py36_32() and not a.no_reexec:
@@ -133,7 +135,7 @@ def main():
         sys.exit(subprocess.call([py, os.path.abspath(__file__), '--no-reexec'] + sys.argv[1:]))
     dxe = os.path.abspath(a.dxe)
     syms = elf_symbols(dxe)
-    words = run_probe(dxe, resolve(a.out, syms), resolve(a.exit, syms), a.count, a.timeout, a.target == '21571')
+    words = run_probe(dxe, resolve(a.out, syms), resolve(a.exit, syms), a.count, a.timeout, a.target == '21571', a.target == '21573', a.mem_id)
     text = ''.join('0x%08X\n' % w for w in words)
     if a.output:
         open(a.output, 'w').write(text)
