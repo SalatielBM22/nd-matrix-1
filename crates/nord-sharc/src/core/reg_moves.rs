@@ -48,7 +48,8 @@ impl Core {
         let (comp, comp_ext) = match src >> 4 {
             0 => (self.s[n], self.ext_slot(0x50 | src)),
             5 => (self.r[n], self.ext_slot(src & 15)),
-            // ASSUMED for STKY (ASTAT measured): the complement is STKYy
+            // VERIFIED for STKY (ADSP-21489 and ADSP-21571 simulators, `corefacts_measured.rs` rows
+            // `stky.*`): the complement is STKYy
             7 if src == 0x76 || src == 0x78 => (self.read_ureg(src + 1), None),
             _ => (self.read_ureg(src), None),
         };
@@ -64,8 +65,8 @@ impl Core {
     ///
     /// VERIFIED (`simd_measured.rs`, census diff): `Rn = Rm` also copies `Sm` to `Sn`, `Sn = Rm`
     /// also copies `Sm` to `Rn` (every data register has an opposite-element twin), `Rn = ASTAT`
-    /// loads `Sn` with ASTATy and `ASTAT = Rn` loads ASTATy from `Sn`. ASSUMED: STKY likewise
-    /// pairs with STKYy, and a source that is no data register is broadcast (`Sn = Rn`, as for the
+    /// loads `Sn` with ASTATy and `ASTAT = Rn` loads ASTATy from `Sn`. STKY likewise pairs with
+    /// STKYy (VERIFIED, `corefacts_measured.rs`). ASSUMED: a source that is no data register is broadcast (`Sn = Rn`, as for the
     /// immediate loads).
     #[cfg(test)]
     pub(super) fn apply_move(&mut self, dst: u8, src: u8, cap: &MoveSrc) {

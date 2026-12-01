@@ -13,4 +13,4 @@ updated_at: 2026-12-01T13:17:00Z
 
 ## Summary of Changes
 
-Derived total 1.0 against fitted 1.98; Horizon A:16 gap 2.31 to 0.99 at `--synth-super-lp24 2.2547`; single clip, default stays (note s5, D275).
+Derived total 1.0 against fitted 1.98; Horizon A:16 gap 2.31 to 0.99 at `--synth-super-lp24 2.2547`; single clip, default stays (note s5, D276).

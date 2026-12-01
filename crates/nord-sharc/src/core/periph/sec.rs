@@ -21,6 +21,8 @@ pub const SIZE: u32 = 0x1000;
 pub const END: u32 = 0x0C;
 /// Offset of `SEC_CSID1`; core 2 is `CSID1 + 0x40`.
 pub const CSID1: u32 = 0x45C;
+/// Offset of `SEC_SCTL0`; source `n` is at `SCTL0 + 8 n` (`SCTL69 = 0xA28`, VERIFIED against the CCES header).
+const SCTL0: u32 = 0x800;
 /// Distance between the core interfaces of core 1 and core 2.
 pub const CORE_STRIDE: u32 = 0x40;
 
@@ -54,13 +56,33 @@ impl Sec {
         edge
     }
 
+    /// Priority of source `id` (`SEC0_SCTLn` bits 15:8; 0 until the firmware writes the register).
+    fn priority(&self, id: u32) -> u32 {
+        (self.regs.get(&(SCTL0 + 8 * id)).copied().unwrap_or(0) >> 8) & 0xFF
+    }
+
+    /// Removes and returns the pending source `CSID` hands out next: the highest priority, the
+    /// lowest id among equals.
+    ///
+    /// EMPIRICAL (ADSP-21573 functional simulator, a sibling chip, not the 21571 silicon;
+    /// `docs/research/sharc-periph-probes-21573.md`, `periph_measured.txt` `p2.two.*`): with sources 70
+    /// (priority 0) and 71 (priority 1) pending, `CSID1` returns 71 first, then 70.
+    fn take_pending(&mut self, core: usize) -> Option<u32> {
+        let id = self.pending[core]
+            .iter()
+            .copied()
+            .max_by_key(|&id| (self.priority(id), std::cmp::Reverse(id)))?;
+        self.pending[core].remove(&id);
+        Some(id)
+    }
+
     /// Register read.
     pub fn read(&mut self, addr: u32) -> u32 {
         let off = addr - BASE;
         for core in 0..2 {
             if off == CSID1 + CORE_STRIDE * core as u32 {
                 if self.active[core].is_none() {
-                    self.active[core] = self.pending[core].pop_first();
+                    self.active[core] = self.take_pending(core);
                 }
                 self.asserted[core] = false;
                 return self.active[core].unwrap_or(0);
@@ -107,6 +129,18 @@ mod tests {
         assert_eq!(s.read(0x3108_945C), 90);
         s.write(0x3108_900C, 90);
         assert_eq!(s.read(0x3108_945C), 0, "nothing pending reads 0");
+    }
+
+    #[test]
+    fn csid_hands_out_the_higher_priority_source_first() {
+        let mut s = Sec::default();
+        s.write(0x3108_9A30, 0x0100_0005); // SCTL70: priority 0
+        s.write(0x3108_9A38, 0x0100_0105); // SCTL71: priority 1
+        s.raise(0, 71);
+        s.raise(0, 70);
+        assert_eq!(s.read(0x3108_945C), 71, "priority 1 beats the lower id");
+        s.write(0x3108_900C, 71);
+        assert_eq!(s.read(0x3108_945C), 70);
     }
 
     #[test]

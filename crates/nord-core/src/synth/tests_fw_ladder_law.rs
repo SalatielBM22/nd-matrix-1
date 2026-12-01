@@ -1,4 +1,4 @@
-//! Layer level checks of the opt-in `fw_ladder_law` (D275, `fw_ladder_law.rs`).
+//! Layer level checks of the opt-in `fw_ladder_law` (D276, `fw_ladder_law.rs`).
 
 use super::p_table::PWave;
 use super::*;

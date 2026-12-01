@@ -411,7 +411,7 @@ pub struct FirmwareOptions {
     /// of the stage coefficient, `127 / 12` octaves at full amount; oracle composition, D200 / D207).
     pub synth_fw_env_law: bool,
     /// `--synth-ladder-law`: `SynthLayer::fw_ladder_law` (Ladder24 stage at the firmware cutoff
-    /// position, type factor 1.0, D275). Strip chain only.
+    /// position, type factor 1.0, D276). Strip chain only.
     pub synth_ladder_law: bool,
     /// `--synth-fw-adr-law`: `SynthLayer::fw_adr_law` (amp attack scaled by the key velocity, decay
     /// record sustain 0.5, oracle envelope law, D210). Strip chain only.

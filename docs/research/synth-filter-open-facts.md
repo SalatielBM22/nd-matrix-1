@@ -98,7 +98,7 @@ The derived total fits one clip well (consistent with D116's three-clip finding 
 
 ## Implications
 
-- The 0.8 Ladder24 factor is explained as a missing position law, not a stage property; `--synth-ladder-law` is the derived replacement and stays opt-in (D275).
+- The 0.8 Ladder24 factor is explained as a missing position law, not a stage property; `--synth-ladder-law` is the derived replacement and stays opt-in (D276).
 - The unit is 1.000 at `2F` on the base rows; `--synth-fw-filter` keeps 1.015 because it was scored with it.
 - The SUPER LP24 4.4 is about 2x the derived total; 2.2547 fits A:16 but one clip does not flip a default.
 - The running LFO scale is the only item of the five that could not be measured.

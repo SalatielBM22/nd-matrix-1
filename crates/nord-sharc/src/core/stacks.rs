@@ -8,6 +8,11 @@ const LOOP_STACK_DEPTH: usize = 6;
 /// Value of PCSTK while the PC stack is empty. VERIFIED on the simulator (`stack_measured.rs`):
 /// 24 bits of ones (the PRM text suggests 26).
 pub(super) const PCSTK_EMPTY: u32 = 0xFF_FFFF;
+/// Value of PCSTK while the PC stack is empty on SHARC+. VERIFIED: ADSP-21571 cycle-accurate
+/// simulator, `docs/research/sharc-seq/corefacts_ovf2_measured.txt` (`pop30..pop33`, popping a
+/// 30-entry stack four times past empty), checked by `stacks::tests::sharc_plus_*`; the 21489
+/// value is [`PCSTK_EMPTY`].
+pub(super) const PCSTK_EMPTY_PLUS: u32 = 0x7FFF_FFFF;
 
 /// STKY read-only sticky stack bits: status stack overflow (23) and loop stack overflow (25).
 pub(super) const SSOV: u32 = 1 << 23;
@@ -27,11 +32,15 @@ impl Core {
     }
 
     /// Pushes a return address on the PC stack. At 29 of 30 entries `SOVFI` is latched; a push
-    /// onto a full stack is lost and PCSTKP reads 31 (ASSUMED: the PRM gives no data on what an
-    /// overflowing push keeps).
+    /// onto a full stack is lost.
+    ///
+    /// VERIFIED on SHARC+ (ADSP-21571 simulator, `corefacts_ovf_measured.txt`, `ovf2`): 33
+    /// nested CALLs keep the first 30 return addresses, `PCSTKP` stays 30 and STKY shows only
+    /// PCFL (no overflow bit). ASSUMED on the ADSP-21489 (its simulator halts with "PC stack has
+    /// overflowed" on the 31st entry, so nothing can be measured): `PCSTKP` reads 31.
     pub(super) fn push_return(&mut self, addr: u32) {
         if self.pc_depth() >= PC_STACK_DEPTH {
-            self.sys.pc_overflow = true;
+            self.sys.pc_overflow = !self.sharc_plus;
             self.raise_interrupt(3);
             return;
         }
@@ -111,6 +120,35 @@ mod tests {
         c.push_return(30);
         assert_eq!(c.read_ureg(0x65), 31, "overflowed");
         assert_eq!(c.return_addresses().len(), 30);
+    }
+
+    #[test]
+    fn sharc_plus_pc_stack_overflow_keeps_thirty_entries_and_pcstkp_30() {
+        let mut c = Core::new(&[]);
+        c.sharc_plus = true;
+        for k in 0..33 {
+            c.push_return(0x100 + k);
+        }
+        assert_eq!(
+            c.read_ureg(0x65),
+            30,
+            "PCSTKP stays 30 (ADSP-21571 simulator)"
+        );
+        assert_eq!(c.return_addresses().len(), 30);
+        assert_eq!(
+            c.read_ureg(0x64),
+            0x100 + 29,
+            "the first 30 pushes are kept"
+        );
+        assert_ne!(c.read_ureg(0x78) & PCFL, 0, "full");
+    }
+
+    #[test]
+    fn sharc_plus_empty_pcstk_reads_7fffffff() {
+        let mut c = Core::new(&[]);
+        assert_eq!(c.read_ureg(0x64), PCSTK_EMPTY);
+        c.sharc_plus = true;
+        assert_eq!(c.read_ureg(0x64), PCSTK_EMPTY_PLUS);
     }
 
     #[test]

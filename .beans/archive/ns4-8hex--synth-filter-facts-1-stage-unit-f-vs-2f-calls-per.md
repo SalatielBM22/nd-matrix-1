@@ -13,4 +13,4 @@ updated_at: 2026-12-01T13:16:59Z
 
 ## Summary of Changes
 
-Stage entries re-counted with a voice word: 16 calls per pass for all six; base rows give unit 1.000 at 2F (test `oracle_base_rows_give_the_unit_one_at_two_f`). See `docs/research/synth-filter-open-facts.md` s2, D275.
+Stage entries re-counted with a voice word: 16 calls per pass for all six; base rows give unit 1.000 at 2F (test `oracle_base_rows_give_the_unit_one_at_two_f`). See `docs/research/synth-filter-open-facts.md` s2, D276.

@@ -557,7 +557,7 @@ impl SynthLayer {
                 FwFilterType::from_model(self.filter_model)
             };
             // Opt-in `--synth-ladder-law`: the Ladder stage reads the firmware cutoff position and the
-            // type factor of the Ladder24 model is dropped (D275).
+            // type factor of the Ladder24 model is dropped (D276).
             let ladder_law =
                 strip.is_some() && self.fw_ladder_law && fw_kind == FwFilterType::Ladder;
             let fw_co =

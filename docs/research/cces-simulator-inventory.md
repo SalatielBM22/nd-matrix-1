@@ -21,7 +21,7 @@ Source: module list of the `TpsdkServer` process before and after `Connect`, plu
 
 ## ADSP-21573 functional simulator
 
-Source: one interactive `TpsdkServer` run on 2026-11-30 (owner's machine only); the P2, P4 and P8 programs and the register dumps were not committed, so these results are **not reproducible from the repo**. The module list and register groups come from `chipfactory.xml` and the target's group listing.
+Source: one interactive `TpsdkServer` run on 2026-11-30 (owner's machine only); now superseded by the committed, reproducible probe `docs/research/sharc-seq/periph_probe.py` (P1 to P6 and P8, [sharc-periph-probes-21573](sharc-periph-probes-21573.md)). The module list and register groups come from `chipfactory.xml` and the target's group listing.
 
 Target `('ChipFactory Simulator', 'ADSP-21573 Functional-Sim', 'ADSP-21573')` connects and runs core programs headless (`cc21k -proc ADSP-21573`, label `probe.`, **2 s start-up**, no 140 s C-runtime wait). It loads `sharcxi-iss-core-lib`, `-l1c`, `-shbtb`, `-l2ctl`, `-l3ctl`, `-memory`, `-dbg` and `soc-fs-{cdu,cgu,dde,ddr3,ddrphy,dpm,rcu2_3_2,sec,smc,smpu,spu,timer,tru,twi,wdt}-lib`. Register groups (42): CDU0, CGU0, CGU1, CMMR (`SYSCTL`), DMA8, DMA9, DMA18, DMA19, DMA39, DMA40, DMA43, DMA44 (MDMA and peripheral channels), DMC0, DPM0, RCU0, SEC0, SMC0, SMPU0, 2, 3, 9, SPU0, TIMER0, TRU0, TWI0..2, WDOG0 and the core groups. **No SPORT, SPI, UART, PADS or DAI group.** `FEATURE_PIPELINE` and trace are false (functional model, no stall causes); `EMUCLK` is a core counter.
 
@@ -35,8 +35,8 @@ Probes of [sharc-chip-identity](sharc-chip-identity.md) that this target can run
 | P2 SEC | **yes** | `SEC0_GCTL = 1`, `CCTL1 = 1`, `SCTL69 = 0x01000005` (CTG 1, SEN, IEN), `RAISE = 69`: `CSTAT1 = 0x200` (ACTV), `CPND1 = 0x45` (SID 69, prio 0), `CSID1 = 0x45` on **both** reads (a read does not clear it), `SSTAT69 = 0x200` (ACT), `IRPTL = 0x8000`; after `SEC0_END = 69`: `CSTAT1 = 0` but `CSID1` still reads `0x45`. Functional model, not silicon: the model's `CSID` is "latched". |
 | P3 END | yes | as above |
 | P4 MDMA descriptor/register mode | **yes** | register-mode copy DMA8 (source) to DMA9 (dest), 8 bytes, `XMOD 4`, `CFG 0x221`/`0x223`: destination words `0xA5A5A5A5`, `0x5A5A5A5A` arrived within 16 nops; `DMA8_STAT`/`DMA9_STAT` read `0x6000` (idle, no IRQDONE with `CFG.INT = 0`) |
-| P5 2D | yes (not run) | needs the same program with `TWOD` |
-| P6 peek-port / TRU | yes (not run) | `TRU0_*` group exists; `TWAIT` not run |
+| P5 2D | yes | run 2026-12-01, [sharc-periph-probes-21573](sharc-periph-probes-21573.md): words 0, 40, 1, 41, 2, 42 (`YMOD` from the last element) |
+| P6 peek-port / TRU | yes | run 2026-12-01: a `TWAIT` unit is released by `TRU0_MTR` and by a `TRIG` source ([sharc-periph-probes-21573](sharc-periph-probes-21573.md)) |
 | P7 SPI2 | **no** | no SPI module in any 2157x chip definition |
 | P8 reset values | **yes** | values above (the 21571 returned "Unimplemented MMR") |
 | Timer | partly | `TIMER0_RUN` reads back 1; `TMR0_CNT` read 1 after 12 nops, so the counter does not run per core cycle |

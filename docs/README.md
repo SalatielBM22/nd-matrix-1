@@ -62,6 +62,8 @@ Canonical documentation for the **ND Matrix 1** project (interoperability, resea
 | [research/dsp-image-hunt.md](research/dsp-image-hunt.md) | Finding and cutting the five DSP images, instruction census, loader streams |
 | [research/sharc-chip-identity.md](research/sharc-chip-identity.md) | FX / PNO / ORG on ADSP-2157x, SY1SY2 / SMP on ADSP-2148x; probes P1..P8 |
 | [research/dsp-boot-gate-registers.md](research/dsp-boot-gate-registers.md) | DSP boot wait loops: `CGU0_STAT`, `RCU0_MSG`, `RCU0_CRSTAT` bits named against the CCES headers |
+| [research/cces-startup-boot-check.md](research/cces-startup-boot-check.md) | ADI loader kernels and start-up code against the firmware boot kernel and vector tables (`tools/check_cces_boot.py`) |
+| [research/cces-block-header-check.md](research/cces-block-header-check.md) | CGU, RCU, TRU, LP1, SPORT-DMA and L2 constants of the model checked against the CCES headers by `tools/check_cces_blocks.py` |
 | [research/periph-header-check.md](research/periph-header-check.md) | SPI2, DMA, TRU and SEC constants of the DSP peripheral model checked against the CCES headers |
 | [research/sharc-plus.md](research/sharc-plus.md) | SHARC+ differences measured on the ADSP-21571 simulator |
 | [research/sharc-census-diff.md](research/sharc-census-diff.md) | Every firmware instruction, model against simulator |
@@ -73,6 +75,7 @@ Canonical documentation for the **ND Matrix 1** project (interoperability, resea
 | [research/sharc-bitfifo.md](research/sharc-bitfifo.md) | Shifter bit FIFO (`BITDEP`, `BITEXT`, `BFFWRP`) |
 | [research/sharc-loops.md](research/sharc-loops.md) | Arithmetic loops and the probe harness |
 | [research/sharc-cycle-costs.md](research/sharc-cycle-costs.md) | Branch, loop and memory cycle costs: simulator against the model |
+| [research/cces-cycle-model-check.md](research/cces-cycle-model-check.md) | ADI's documented libdsp cycle counts against the 2.12.1 simulator and the model |
 | [research/sharc-stall-probes.md](research/sharc-stall-probes.md) | Stall-category cycle probes on the 21489 and 21571; 21489 and 21573 simulator inventory |
 | [research/sharc-sru-routes.md](research/sharc-sru-routes.md) | SRU/DAI/DPI routing writes of SY1SY2 and SMP decoded to named routes with the CCES 21489 tables |
 | [research/sharc-sru-model.md](research/sharc-sru-model.md) | SRU register replay from the hardware reset values, the generated table, and the SY1SY2 FIFO index fix (D273) |

@@ -13,4 +13,4 @@ updated_at: 2026-12-01T13:17:00Z
 
 ## Summary of Changes
 
-ARM word to ramp position to pole table is VERIFIED (`docs/research/data/synth-ladder-law.csv`, `tools/synth_ladder_law.py`); opt-in `--synth-ladder-law` (`synth/fw_ladder_law.rs`); 12-clip mean 2.393 to 2.353, no default flips (D275).
+ARM word to ramp position to pole table is VERIFIED (`docs/research/data/synth-ladder-law.csv`, `tools/synth_ladder_law.py`); opt-in `--synth-ladder-law` (`synth/fw_ladder_law.rs`); 12-clip mean 2.393 to 2.353, no default flips (D276).

@@ -20,7 +20,7 @@
 //!   the file's filter type through an identity table (VERIFIED, 18 of 18 layers,
 //!   `docs/research/synth-filter-links.md` s1).
 //!
-//! **Unit (D275, `docs/research/synth-filter-open-facts.md` s2):** the stage rate is `2 F` and the
+//! **Unit (D276, `docs/research/synth-filter-open-facts.md` s2):** the stage rate is `2 F` and the
 //! panel cutoff is the corner at that rate to **0.003 %** on the oracle base rows
 //! ([`UNIT_2F_BASE`] = 1.0, knobs 0..=114, 440.00 Hz at knob 60). The 1.971 of
 //! [`DISPLAY_OVER_NATURAL`] was measured with a synthetic voice word that adds 25 cent
@@ -44,7 +44,7 @@ pub const UNIT_F: f32 = 1.0 / DISPLAY_OVER_NATURAL;
 /// the 4-samples-per-call and 16-calls-per-pass counts and the pass = 2 frames envelope timing;
 /// a direct capture of the hardware corner would confirm it.
 pub const UNIT_2F: f32 = 2.0 / DISPLAY_OVER_NATURAL;
-/// VERIFIED (D275): panel cutoff over the stage corner `2 F atan(R) / pi` of the oracle base rows
+/// VERIFIED (D276): panel cutoff over the stage corner `2 F atan(R) / pi` of the oracle base rows
 /// (`docs/research/data/synth-cutoff-env-oracle.csv`, kind `base`, knobs 0..=114): 1.0 within 0.003 %.
 /// `--synth-filter-law 1.0` is the derived unit; `UNIT_2F` carries a 25 cent offset of the old probe.
 pub const UNIT_2F_BASE: f32 = 1.0;
@@ -99,7 +99,7 @@ mod tests {
         assert!(top.fr > 0.99);
     }
 
-    /// VERIFIED (D275): at the stage rate `2 F` the oracle base `R` of knobs 0..=114 is the panel
+    /// VERIFIED (D276): at the stage rate `2 F` the oracle base `R` of knobs 0..=114 is the panel
     /// cutoff `13.75 * 2^(knob / 12)` to 0.003 %: the unit of the corner is 1.0, not `UNIT_2F`.
     #[test]
     fn oracle_base_rows_give_the_unit_one_at_two_f() {
