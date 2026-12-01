@@ -161,6 +161,11 @@ impl Machine {
         self.bus.mem.add_flag(addr, addr, HOOK_X);
     }
 
+    /// True when a hook is registered at `addr`.
+    pub fn has_hook(&self, addr: u32) -> bool {
+        self.hooks.contains_key(&addr)
+    }
+
     /// Turn on the null-call guard: map and zero page 0..`LOW_MEMORY`, fetches there return 0.
     pub fn guard_null_calls(&mut self) {
         self.bus.mem.map(0, LOW_MEMORY);

@@ -3,6 +3,8 @@
 //! lines printed after a note-on (OQ50, `docs/research/a52-library-bind.md`).
 
 use nord_arm::machine::grouper::Message;
+use nord_arm::machine::{Hook, Machine};
+use nord_lle::arm::Arm0;
 
 /// Functions of the sound chain counted by `Hook::Count` (entry addresses, OS v1.66,
 /// `piano-sound-load.md` s1 to s4, `tools/arm_keydown.py` and `keydown-paths.md`; names are this
@@ -78,6 +80,38 @@ pub fn message_line(dt: u64, m: &Message) -> String {
         "  +{dt:>4} ticks comm {} path {} {:#010x} {:#010x} (pc {:#010x})",
         m.comm, m.path, m.word1, m.word2, m.pc
     )
+}
+
+/// `Arm0::boot` with a `Hook::Count` on every `WATCH` entry installed before the boot runs.
+pub fn boot_counting(code: &[u8], sram: &[u8], eeprom: Option<&[u8]>) -> Result<Arm0, String> {
+    use nord_arm::machine::idle::IdleStats;
+    use nord_arm::machine::Stop;
+    use nord_lle::arm::BOOT_BUDGET;
+    let mut m = Machine::new();
+    m.prepare_system(code, sram)
+        .map_err(|s| format!("init array stopped: {}", m.stop_reason(s)))?;
+    if let (Some(e), Some(i2c)) = (eeprom, m.bus.i2c.as_mut()) {
+        i2c.load_image(e);
+    }
+    for (a, _) in WATCH {
+        m.add_hook(a, Hook::Count);
+    }
+    let mut idle = IdleStats::default();
+    let (n, _, stop) = m.boot_system(BOOT_BUDGET, &mut idle);
+    if stop != Stop::Until && stop != Stop::StopPc {
+        return Err(format!("boot ended with {stop:?} at pc {:#x}", m.cpu.pc()));
+    }
+    Ok(Arm0::from_booted(m, n))
+}
+
+pub fn print_hits(m: &Machine) {
+    println!("  watched calls (count, r0..r3 of the last call):");
+    for (a, name) in WATCH {
+        match m.hit_counts.get(&a) {
+            Some((n, r)) => println!("    {a:#010x} {name}: {n} calls, last args {r:x?}"),
+            None => println!("    {a:#010x} {name}: 0 calls"),
+        }
+    }
 }
 
 #[cfg(test)]

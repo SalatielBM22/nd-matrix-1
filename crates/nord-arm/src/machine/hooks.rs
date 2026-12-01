@@ -199,6 +199,15 @@ mod tests {
     }
 
     #[test]
+    fn has_hook_reports_registered_addresses_only() {
+        let mut m = m();
+        assert!(!m.has_hook(0xC000_0000));
+        m.add_hook(0xC000_0000, Hook::Count);
+        assert!(m.has_hook(0xC000_0000));
+        assert!(!m.has_hook(0xC000_0004));
+    }
+
+    #[test]
     fn return_stub_replaces_function_and_sets_r0() {
         let mut m = m();
         // bl 0xC0000010 ; mov r2,#9 ; ... stub at 0xC0000010

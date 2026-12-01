@@ -19,6 +19,7 @@ pub struct Args {
     pub boot: boot::BootOpts,
     pub budget: Option<TickBudget>,
     pub delivery: bool,
+    pub trace_smp_voice: bool,
     pub input: InputMode,
 }
 
@@ -74,6 +75,7 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
         boot: boot::BootOpts::default(),
         budget: None,
         delivery: false,
+        trace_smp_voice: false,
         input: InputMode::default(),
     };
     let mut it = args.iter();
@@ -90,6 +92,7 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
             "--dump-msgs" => a.dump_msgs = Some(val()?.into()),
             "--tick-budget" => a.budget = Some(val()?.parse()?),
             "--delivery" => a.delivery = true,
+            "--trace-smp-voice" => a.trace_smp_voice = true,
             "--input-mode" => {
                 let v = val()?;
                 a.input = InputMode::parse(&v)
@@ -159,5 +162,11 @@ mod tests {
                 velocity: 0
             }
         ));
+    }
+
+    #[test]
+    fn smp_voice_trace_flag_is_accepted() {
+        let a = parse(&["--dir".into(), "images".into(), "--trace-smp-voice".into()]).unwrap();
+        assert!(a.trace_smp_voice);
     }
 }
