@@ -1,4 +1,4 @@
-//! Layer level checks of the opt-in `fw_ladder_law` (D276, `fw_ladder_law.rs`).
+//! Layer level checks of the `fw_ladder_law` (default since D276) (D276, `fw_ladder_law.rs`).
 
 use super::p_table::PWave;
 use super::*;
@@ -26,8 +26,8 @@ fn render(s: &mut SynthLayer, frames: usize) -> Vec<f32> {
 }
 
 #[test]
-fn law_is_off_by_default() {
-    assert!(!SynthLayer::new(48_000.0).fw_ladder_law);
+fn law_is_on_by_default() {
+    assert!(SynthLayer::new(48_000.0).fw_ladder_law);
 }
 
 #[test]

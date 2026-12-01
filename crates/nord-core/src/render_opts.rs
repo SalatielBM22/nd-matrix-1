@@ -514,7 +514,7 @@ impl Default for FirmwareOptions {
             synth_unison_weights: false,
             synth_filter_gain: false,
             synth_fw_env_law: false,
-            synth_ladder_law: false,
+            synth_ladder_law: true,
             synth_fw_adr_law: false,
             synth_settled_rates: false,
             synth_osc_env_morph: false,
@@ -617,7 +617,7 @@ impl FirmwareOptions {
             synth_unison_weights: false,
             synth_filter_gain: false,
             synth_fw_env_law: false,
-            synth_ladder_law: false,
+            synth_ladder_law: true,
             synth_fw_adr_law: false,
             synth_settled_rates: false,
             synth_osc_env_morph: false,
@@ -767,6 +767,9 @@ impl FirmwareOptions {
         o.synth_unison_weights |= has("--synth-unison-weights");
         o.synth_fw_env_law |= has("--synth-fw-env-law");
         o.synth_ladder_law |= has("--synth-ladder-law");
+        if has("--no-synth-ladder-law") || has("--legacy-synth-ladder-law") {
+            o.synth_ladder_law = false;
+        }
         o.synth_fw_adr_law |= has("--synth-fw-adr-law");
         o.synth_settled_rates |= has("--synth-settled-rates");
         o.synth_osc_env_morph |= has("--synth-osc-env-morph");
@@ -794,6 +797,11 @@ impl FirmwareOptions {
             // (`docs/research/synth-filter-links.md`). An explicit `--synth-filter-law` wins.
             o.synth_filter_law_milli
                 .get_or_insert(SYNTH_FW_FILTER_UNIT_MILLI);
+            // D276: the shortcut was scored (D121, 3.36 against 2.18) with the pole-matching ladder
+            // path and the unit 1.0147, so it keeps that path; `--synth-ladder-law` joins it.
+            if !has("--synth-ladder-law") {
+                o.synth_ladder_law = false;
+            }
         }
         if let Some(v) = value("--synth-super-lp24") {
             let u: f32 = v
@@ -1356,8 +1364,8 @@ impl FirmwareOptions {
         if self.synth_fw_env_law {
             parts.push("fw-env-law".into());
         }
-        if self.synth_ladder_law {
-            parts.push("ladder-law".into());
+        if !self.synth_ladder_law {
+            parts.push("no-ladder-law".into());
         }
         if self.synth_fw_adr_law {
             parts.push("fw-adr-law".into());
@@ -1868,14 +1876,30 @@ mod tests {
     }
 
     #[test]
-    fn synth_ladder_law_flag_parses_applies_and_is_off_by_default() {
+    fn synth_ladder_law_is_the_default_and_the_flags_opt_out() {
+        // D276 (accepted 2026-12-01): on by default, `--no-synth-ladder-law` / `--legacy-...` turn it off.
         let d = FirmwareOptions::from_args(&[]).unwrap();
-        assert!(!d.synth_ladder_law && !d.summary().contains("ladder-law"));
+        assert!(d.synth_ladder_law && !d.summary().contains("no-ladder-law"));
+        assert!(FirmwareOptions::default().synth_ladder_law);
+        assert!(FirmwareOptions::firmware_all().synth_ladder_law);
+        assert!(!FirmwareOptions::legacy_all().synth_ladder_law);
+        for flag in ["--no-synth-ladder-law", "--legacy-synth-ladder-law"] {
+            let o = FirmwareOptions::from_args(&[flag.into()]).unwrap();
+            assert!(
+                !o.synth_ladder_law && o.summary().contains("no-ladder-law"),
+                "{flag}"
+            );
+        }
+        // the old opt-in spelling stays accepted and is a no-op on the default
         let o = FirmwareOptions::from_args(&["--synth-ladder-law".into()]).unwrap();
-        assert!(o.synth_ladder_law && o.summary().contains("ladder-law"));
+        assert!(o.synth_ladder_law);
         let mut e = Stage4Engine::new(48_000.0);
-        assert!(!e.synth_a.fw_ladder_law);
-        o.apply_to(&mut e);
+        assert!(e.synth_a.fw_ladder_law);
+        FirmwareOptions::from_args(&["--no-synth-ladder-law".into()])
+            .unwrap()
+            .apply_to(&mut e);
+        assert!(!e.synth_a.fw_ladder_law && !e.synth_b.fw_ladder_law && !e.synth_c.fw_ladder_law);
+        d.apply_to(&mut e);
         assert!(e.synth_a.fw_ladder_law && e.synth_b.fw_ladder_law && e.synth_c.fw_ladder_law);
     }
 
@@ -1982,6 +2006,12 @@ mod tests {
         let mut e = Stage4Engine::new(48_000.0);
         o.apply_to(&mut e);
         assert_eq!(e.synth_b.fw_filter_law, Some(1.015));
+        // D276: the shortcut keeps the pole-matching ladder path it was scored with, the law joins by flag
+        assert!(!o.synth_ladder_law && o.summary().contains("no-ladder-law"));
+        let both =
+            FirmwareOptions::from_args(&["--synth-fw-filter".into(), "--synth-ladder-law".into()])
+                .unwrap();
+        assert!(both.synth_ladder_law);
         // an explicit unit wins, the default stays off
         let o2 = FirmwareOptions::from_args(&[
             "--synth-fw-filter".into(),

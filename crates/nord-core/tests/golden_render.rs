@@ -32,16 +32,16 @@ const GOLDEN: [(&str, usize, f64, f64, &str); 5] = [
     (
         "engine",
         480000,
-        1.000000,
-        0.214985,
-        "631feec6d2a405a61f5703f6fd3a54e0720092688d7bf145849d6251c6a7fdb0",
+        0.976085,
+        0.211421,
+        "5a6a6b28fe7e048ace0ef531557c3bd25b5e09cb3e556bf42fcbcf3a3fbea375",
     ),
     (
         "synth",
         768000,
-        0.424988,
-        0.140422,
-        "808bbc1bd59145ab5a1748e1949c0c8ee7a318128707d764bd967e52de8b1bb6",
+        0.377474,
+        0.134956,
+        "2dd22ba455d37f06c38dd2cbf6ce7906dec53e6c91fc4e0c63bb8145ef7047d4",
     ),
     (
         "organ",
@@ -67,7 +67,7 @@ const GOLDEN: [(&str, usize, f64, f64, &str); 5] = [
 ];
 
 /// Whole-file SHA-256 of `render_hash` (the five segments joined).
-const WHOLE: &str = "eb5f8f499d8987bbced2d6b1ee3ad30200202792821421e0b28e2feaea29bbcc";
+const WHOLE: &str = "a422192f0679acc2ed4575b689f3a3c5c9bdab02dea91dc827842544a6240e4c";
 
 /// Peak and RMS of little-endian f32 samples; `None` when one is not finite.
 fn stats(bytes: &[u8]) -> Option<(f64, f64)> {
