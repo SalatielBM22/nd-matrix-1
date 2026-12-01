@@ -2,7 +2,7 @@
 //! `NS4_LLE_DIR` (D20, D128: nothing is embedded, nothing is committed). Without the variable
 //! every firmware-gated test says so and returns.
 
-use super::scenario::Scenario;
+use super::scenario::{Scenario, SCENARIOS};
 use super::world::{fingerprint, Built, World};
 use crate::arm::{Arm0, ArmHost};
 use crate::load::{
@@ -39,6 +39,8 @@ pub struct FirmwareWorld {
     /// messages (290 of them to SY) to ports the Rust `Arm0` installs only after the boot, so
     /// without this stream no chip is addressed by them (D265, `lle4-live-audio.md`).
     boot_log: Option<Vec<u8>>,
+    /// `DIR/arm/<file>` of every scenario that names an EEPROM and has the file.
+    eeproms: Vec<(&'static str, Vec<u8>)>,
 }
 
 impl FirmwareWorld {
@@ -56,7 +58,29 @@ impl FirmwareWorld {
             dir: dir.into(),
             images,
             boot_log: std::fs::read(dir.join(BOOT_LOG_FILE)).ok(),
+            eeproms: SCENARIOS
+                .iter()
+                .filter_map(|s| s.eeprom)
+                .filter_map(|f| Some((f, std::fs::read(dir.join("arm").join(f)).ok()?)))
+                .collect(),
         })
+    }
+
+    /// The EEPROM `sc` boots with: its own file when it names one and the directory has it, else
+    /// the directory's default (`arm/eeprom.bin`).
+    fn eeprom_for(&self, sc: &Scenario) -> Option<(&str, &[u8])> {
+        let own = sc
+            .eeprom
+            .and_then(|f| self.eeproms.iter().find(|(n, _)| *n == f));
+        match own {
+            Some((n, b)) => Some((n, b)),
+            None => self
+                .images
+                .arm
+                .as_ref()
+                .and_then(|a| a.eeprom.as_deref())
+                .map(|b| ("arm/eeprom.bin", b)),
+        }
     }
 
     /// The boot messages of `DIR/boot_log.jsonl` (empty without the file).
@@ -100,8 +124,10 @@ impl World for FirmwareWorld {
         let arm = self.images.arm.as_ref();
         let mut parts: Vec<&[u8]> = vec![];
         if let Some(a) = arm {
-            parts.extend([&a.code[..], &a.sram[..], a.eeprom.as_deref().unwrap_or(&[])]);
+            parts.extend([&a.code[..], &a.sram[..]]);
         }
+        let (ee_name, ee) = self.eeprom_for(sc).unwrap_or(("", &[]));
+        parts.extend([ee_name.as_bytes(), ee]);
         // a pin made with the boot stream is not comparable with one made without it
         parts.push(b"boot_log");
         parts.push(self.boot_log.as_deref().unwrap_or(&[]));
@@ -113,7 +139,7 @@ impl World for FirmwareWorld {
 
     fn build(&self, sc: &Scenario) -> Result<Built, String> {
         let a = self.images.arm.as_ref().ok_or("no ARM images")?;
-        let arm = Arm0::boot(&a.code, &a.sram, a.eeprom.as_deref())?;
+        let arm = Arm0::boot(&a.code, &a.sram, self.eeprom_for(sc).map(|(_, b)| b))?;
         let chips: TieredChips = build_tiered_chips(&self.subset(sc), SharcTier::Interp)?;
         let routes = default_routes(&chips.chips);
         let boot = self.boot_messages();
@@ -212,6 +238,30 @@ mod tests {
             with.fingerprint(sc),
             "a pin made with the boot stream must not match one made without it"
         );
+    }
+
+    #[test]
+    fn a_scenario_eeprom_replaces_the_default_for_that_scenario_only() {
+        use crate::golden::scenario::{find, SAMPLE_EEPROM};
+        let dir = fake_dir("eeprom");
+        std::fs::write(dir.join("arm").join("eeprom.bin"), [9u8; 4]).unwrap();
+        let before = FirmwareWorld::open(&dir).unwrap();
+        std::fs::write(dir.join("arm").join(SAMPLE_EEPROM), [7u8; 4]).unwrap();
+        let after = FirmwareWorld::open(&dir).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        let (sy, idle) = (find("sy-key").unwrap(), find("idle").unwrap());
+        assert_eq!(
+            before.eeprom_for(sy),
+            Some(("arm/eeprom.bin", &[9u8; 4][..]))
+        );
+        assert_eq!(after.eeprom_for(sy), Some((SAMPLE_EEPROM, &[7u8; 4][..])));
+        assert_eq!(
+            after.eeprom_for(idle),
+            before.eeprom_for(idle),
+            "idle keeps the default"
+        );
+        assert_ne!(before.fingerprint(sy), after.fingerprint(sy));
+        assert_eq!(before.fingerprint(idle), after.fingerprint(idle));
     }
 
     #[test]

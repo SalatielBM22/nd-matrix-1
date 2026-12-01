@@ -18,51 +18,65 @@ pub struct Scenario {
     pub notes: &'static [u8],
     /// `Some(why)` when the engine cannot drive this scenario yet: it is listed, not run.
     pub pending: Option<&'static str>,
+    /// File under `DIR/arm/` with the ARM EEPROM image (the stored program) this scenario boots
+    /// with, made by `tools/make_program_eeprom.py`. `None`, or a file the directory lacks, boots
+    /// the directory's own `arm/eeprom.bin`; the file name and bytes enter the fingerprint.
+    pub eeprom: Option<&'static str>,
 }
+
+/// A program that recalls a SAMPLE layer, so the ARM addresses SY and SMP (OS v1.66 boot and
+/// "Acoustic Guitar" recall: SY 300 and SMP 1,540 messages, `arm_dsp_live`, 2026-11-30).
+pub const SAMPLE_EEPROM: &str = "eeprom-sample.bin";
 
 const FX: [&str; 2] = ["fx1", "fx2"];
 
 /// Every scenario, in report order.
 ///
 /// ASSUMED: the chip subsets follow the default routing of `load::default_routes` (sources into
-/// `fx1`, `fx2`, host). `sy-key` and `smp-key` become runnable when SY and SMP are driven by ISR
-/// jobs (PR 728); until then they are listed as pending so the report never omits them quietly.
+/// `fx1`, `fx2`, host). `sy-key` and `smp-key` run since PR 728 (ISR jobs) and the boot stream of
+/// `fw.rs`; a scenario that cannot run yet is listed as pending, never omitted quietly.
 pub const SCENARIOS: [Scenario; 6] = [
     Scenario {
         name: "idle",
         chips: &[],
         notes: &[],
         pending: None,
+        eeprom: None,
     },
     Scenario {
         name: "pno-key",
         chips: &["pno1", "pno2", FX[0], FX[1]],
         notes: &[60],
         pending: None,
+        eeprom: None,
     },
     Scenario {
         name: "org-key",
         chips: &["org2", FX[0], FX[1]],
         notes: &[60],
         pending: None,
+        eeprom: None,
     },
     Scenario {
         name: "fx-chain",
         chips: &[],
         notes: &[48, 60, 67],
         pending: None,
+        eeprom: None,
     },
     Scenario {
         name: "sy-key",
         chips: &["sy", FX[0], FX[1]],
         notes: &[60],
-        pending: Some("SY1SY2 is not driven by ISR jobs yet (PR 728)"),
+        pending: None,
+        eeprom: Some(SAMPLE_EEPROM),
     },
     Scenario {
         name: "smp-key",
         chips: &["smp", FX[0], FX[1]],
         notes: &[60],
-        pending: Some("SMP is not driven by ISR jobs yet (PR 728)"),
+        pending: None,
+        eeprom: Some(SAMPLE_EEPROM),
     },
 ];
 
@@ -120,13 +134,20 @@ mod tests {
             );
             assert_eq!(find(s.name), Some(s));
         }
-        for n in ["idle", "pno-key", "org-key", "fx-chain"] {
+        for n in [
+            "idle", "pno-key", "org-key", "fx-chain", "sy-key", "smp-key",
+        ] {
             assert!(find(n).unwrap().pending.is_none(), "{n} runs today");
         }
-        for n in ["sy-key", "smp-key"] {
-            assert!(find(n).unwrap().pending.unwrap().contains("728"), "{n}");
-        }
         assert!(find("nope").is_none());
+    }
+
+    #[test]
+    fn only_the_sample_scenarios_name_an_eeprom() {
+        for s in &SCENARIOS {
+            let sample = s.name == "sy-key" || s.name == "smp-key";
+            assert_eq!(s.eeprom, sample.then_some(SAMPLE_EEPROM), "{}", s.name);
+        }
     }
 
     #[test]
