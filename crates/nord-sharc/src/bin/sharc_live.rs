@@ -26,8 +26,9 @@ struct Parsed {
     preset: &'static str,
     /// Audio frames per pass of the SY chip (`--isrs N`, default 2, D153).
     isrs: u32,
-    /// ARM pacing of the SY/SMP FIFO, pairs per audio interrupt (`--fifo-pace N`, 0 = off, D200).
-    pace: usize,
+    /// ARM pacing of the SY/SMP FIFO, pairs per audio interrupt (`--fifo-pace N`, D200). `None`
+    /// keeps the model default (1, D275); `Some(0)` is the opt-out (whole backlog per interrupt).
+    pace: Option<usize>,
     /// Offset the ISR adds to the FIFO index word (`--index-bias ADDR`; the SMP default is
     /// `0x80000`, the SY1SY2 default 0, D206).
     index_bias: Option<u32>,
@@ -42,7 +43,7 @@ fn parse(args: &[String]) -> Result<Parsed, String> {
         window: None,
         preset: "pno",
         isrs: 2,
-        pace: 0,
+        pace: None,
         index_bias: None,
     };
     let mut it = args.iter();
@@ -66,11 +67,12 @@ fn parse(args: &[String]) -> Result<Parsed, String> {
                 }
             }
             "--fifo-pace" => {
-                p.pace = it
-                    .next()
-                    .and_then(|v| v.parse().ok())
-                    .filter(|n| *n <= 64)
-                    .ok_or("--fifo-pace needs 0..64")?;
+                p.pace = Some(
+                    it.next()
+                        .and_then(|v| v.parse().ok())
+                        .filter(|n| *n <= 64)
+                        .ok_or("--fifo-pace needs 0..64")?,
+                );
             }
             "--index-bias" => {
                 p.index_bias = Some(
@@ -127,7 +129,9 @@ fn serve(args: &[String]) -> Result<(), String> {
     };
     let mut live = Live::new(core, cfg, p.ping_pong, a.lane, a.probes);
     let paced = |mut m: SyModel| {
-        m.pace = a.pace;
+        if let Some(n) = a.pace {
+            m.pace = n;
+        }
         match a.index_bias {
             Some(bias) => m.with_index_bias(bias),
             None => m,
@@ -219,8 +223,11 @@ mod tests {
         assert_eq!(parse(&args(&["sy.bin", "--sy"])).unwrap().isrs, 2);
         assert_eq!(parse(&args(&["smp.bin", "--smp"])).unwrap().preset, "smp");
         let paced = parse(&args(&["smp.bin", "--smp", "--fifo-pace", "1"])).unwrap();
-        assert_eq!(paced.pace, 1);
-        assert_eq!(parse(&args(&["smp.bin", "--smp"])).unwrap().pace, 0);
+        assert_eq!(paced.pace, Some(1));
+        // D275: no flag keeps the model default (1); `--fifo-pace 0` is the explicit opt-out
+        assert_eq!(parse(&args(&["smp.bin", "--smp"])).unwrap().pace, None);
+        let off = parse(&args(&["sy.bin", "--sy", "--fifo-pace", "0"])).unwrap();
+        assert_eq!(off.pace, Some(0));
         assert!(parse(&args(&["smp.bin", "--fifo-pace", "65"])).is_err());
         let biased = parse(&args(&["sy.bin", "--sy", "--index-bias", "0x80000"])).unwrap();
         assert_eq!(biased.index_bias, Some(0x8_0000));

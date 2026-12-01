@@ -110,7 +110,9 @@ pub fn wrap_node(
             SyModel::smp(SY_ISRS)
         } else {
             SyModel::new(SY_ISRS)
-        };
+        }
+        // D275: the boot log commands arrive in groups that need one interrupt
+        .unpaced();
         return Ok(Box::new(SyNode::new(name, core, model, msgs, 1)));
     }
     let job = PassJob::from_preset(name, core, preset, msgs, engine);
