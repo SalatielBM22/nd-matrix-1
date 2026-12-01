@@ -113,3 +113,20 @@ The 21489 simulator (`simzpls.dll`) and the ADSP-21573 functional simulator inve
 2. Rerun the probes on the 21571 with the 'warm' run of every case in a loop (the second `RTI` and `Jump Loop Abort` rows are unstable), and with real BTB-aliasing layouts.
 3. Run P5, P6 and a timer probe (`TIMER0_TMR0` PWM, counting) on the 21573.
 4. Binary disassembly was not needed: every cost was explained by the probes and the string labels.
+
+## Do the simulators expose stall counters through TpsdkServer? (checked 2026-12-01)
+
+Question: can the per-category stall counters of `sharcxi-cas-lib.dll` (25 names, `cces-simulator-inventory.md`) be read through the `TpsdkServer` module that `sim_run.py` and `sim_batch.py` use? Probed with throwaway scripts (not committed, no new driver): `dir()` of the module, `IsFeatureSupported`, then the calls it names, on all three targets.
+
+| Target | `FEATURE_PIPELINE` | `STATISTICAL_PROFILING` | `LINEAR_PROFILING` | `TRACE` | `PGO` |
+|---|---|---|---|---|---|
+| ADSP-21489 simulator | no | yes | yes | yes | yes |
+| ADSP-21571 cycle-accurate | **yes** | no | no | no | no |
+| ADSP-21573 functional | no | no | yes | no | no |
+
+* **No counter, statistics or stall register call exists.** `GetRegisterGroups` shows no stall counter (earlier finding in `sharc-stall-probes`), and no function in the module name one (`dir(T)` filtered for stall, stat, counter, perf, profil, pipeline, event, cause).
+* **21571 pipeline interface**: `GetPipelineEvents(0)` returns 6 event kinds: `Stall` (24 causes), `NOP`, `Abort`, `Fetch Delay`, `Bubble`, `Multi-Cycle` (one "Unknown Cause" each). The 24 `Stall` causes by name: Mode, Conditional Branch, DAG Load, Jump Loop Abort, Compute Forward, SREG Change, MUL Input, Float MUL Fixed, IOP Write, IOP Read, LR, PC Stack Pop, ASTAT, FLAG, SLSI Call Wait, SLSI Wait, DPFP, SYS REG Read, RTI, Jump Inside Loop, Cond Store Load, BTB, External Memory, plus one placeholder ("Event cause description is not available"). That is the 25th name of the DLL. `GetPipelineStages(0)` returns 11 stages (F1..F4, D1, D2, M1..M4, E2). The only data path is per-cycle `GetPipelineSamples` while single-stepping, which is what the stall probes already used; a per-category count is the sum of those samples, not a simulator counter.
+* **21489 profiling** (`EnableProfiling(0, True)`, `GetProfilingMemoryInfo(0)`): enabling works, but `GetProfilingMemoryInfo` returns an empty tuple before any samples. Samples arrive only through `SetProfilingObserver` with an `IProfilingObserver` subclass; installing one and running the program ended the 32-bit Python 3.6 process silently (no traceback, exit 127; output is lost unless `-u`). Its `ProfilingMetricInfo` carries only Name / FullName / Description, and the 21489 has no pipeline model, so no stall category would be in it. Not pursued further (it needs a callback driver).
+* 21573: pipeline calls fail with "Failed to read number of events".
+
+Outcome: the stall categories exist only as per-cycle events on the 21571; there is no counter to read and nothing new to compare with the stall rules of `crates/nord-sharc/src/core/` beyond #770's per-case causes. The Rust model is unchanged.
