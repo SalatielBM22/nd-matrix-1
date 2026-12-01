@@ -1,10 +1,11 @@
 ---
 # ns4-o9kr
 title: 'B3 Old Forest: fast engine against exact LLE null test'
-status: todo
+status: completed
 type: task
+priority: normal
 created_at: 2026-11-29T06:04:02Z
-updated_at: 2026-11-29T06:04:02Z
+updated_at: 2026-11-29T13:39:55Z
 parent: ns4-lle1
 blocked_by:
     - ns4-gqyu
@@ -20,9 +21,9 @@ The first real fast-versus-exact error numbers, without waiting for the piano br
 
 ## Acceptance Criteria
 
-- [ ] Same MIDI rendered by `ns4 render-patch` and `lle_engine_run`, resampled to one rate
-- [ ] `wav_stats` / `audio_compare` numbers recorded in a research note
-- [ ] Differences named and tagged
+- [x] Same MIDI rendered by `ns4 render-patch` and `lle_engine_run`, resampled to one rate
+- [x] `wav_stats` / `audio_compare` numbers and the reproducing commands recorded in `docs/research/lle4-live-audio.md` section 6
+- [x] Differences named and tagged EMPIRICAL / ASSUMED
 
 ## Out of Scope
 
@@ -30,4 +31,4 @@ The first real fast-versus-exact error numbers, without waiting for the piano br
 
 ## Summary of Changes
 
-(fill in when done)
+Recorded a matched 60/100 note (tick 2,000-5,000) comparison. After resampling the exact LLE WAV to 48 kHz, audio_compare reports a 23.654 dB RMS gap, -2.655 dB null depth, 31.293 dB mean absolute band difference, and a failed T60 check. The exact output is mono and much quieter, with no measurable decay tail in this render window; causes remain open.
