@@ -132,3 +132,60 @@ fn sharc_plus_pc_stack_overflow_matches_the_21571_simulator() {
     assert_eq!(kept, pops[..30].to_vec(), "the first 30 pushes are kept");
     assert_eq!(pops[30], 0x7FFF_FFFF, "empty PCSTK on SHARC+");
 }
+
+/// ADSP-21571 simulator, `gen_corefacts_probe.py ovf6 --plus`: `PUSH PCSTK` to 29, 30, 31 and 32
+/// entries with `SOVFI` masked; IRPTL, STKY and PCSTKP after each step (3 words per step).
+const OVF6_21571: &str =
+    include_str!("../../../../docs/research/sharc-seq/corefacts_ovf6_measured.txt");
+
+/// `SOVFI` is latched when the SHARC+ PC stack becomes full (30 entries), not at 29, and stays
+/// latched through the lost pushes 31 and 32; STKY and PCSTKP equal the simulator at every step.
+/// The simulator latches IRPTL bit 7, the model vector 3 (bit 3): both are compared as set/clear.
+#[test]
+fn sharc_plus_sovfi_latches_when_the_pc_stack_becomes_full() {
+    let w = measured(OVF6_21571);
+    let mut c = Core::new(&[]);
+    c.sharc_plus = true;
+    let mut pushed = 0;
+    for (step, target) in [(1, 29), (2, 30), (4, 31), (5, 32)] {
+        while pushed < target {
+            c.push_return(0x200 + pushed);
+            pushed += 1;
+        }
+        let (irptl, stky, pcstkp) = (w[3 * step], w[3 * step + 1], w[3 * step + 2]);
+        assert_eq!(
+            c.read_ureg(0x7A) & 8 != 0,
+            irptl != 0,
+            "latch after {target} pushes"
+        );
+        assert_eq!(c.read_ureg(0x78), stky, "STKY after {target} pushes");
+        assert_eq!(c.read_ureg(0x65), pcstkp, "PCSTKP after {target} pushes");
+    }
+}
+
+/// ADSP-21571 simulator, `ovf3 --plus`: 34 nested CALLs with `SOVFI` masked, then 35 RTS, each
+/// `retN` logging N. The first RTS after the deepest call returns to `ret28` (the entry that was
+/// the 30th stored), so the four lost return addresses are skipped and the chain unwinds to the
+/// caller.
+const OVF3_21571: &str =
+    include_str!("../../../../docs/research/sharc-seq/corefacts_ovf3_measured.txt");
+
+#[test]
+fn sharc_plus_rts_after_an_overflow_returns_to_the_thirtieth_stored_address() {
+    let w = measured(OVF3_21571);
+    let log = &w[35..35 + 35];
+    assert_eq!(
+        log[0], 34,
+        "the deepest level falls through into its own ret34"
+    );
+    let rest: Vec<u32> = (0..=28).rev().collect();
+    assert_eq!(
+        &log[1..30],
+        &rest[..],
+        "then ret28 .. ret0: ret29 .. ret33 never run"
+    );
+    assert!(
+        log[30..].iter().all(|&v| v == 0),
+        "the rest of the log is untouched"
+    );
+}
