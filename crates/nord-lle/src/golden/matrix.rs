@@ -158,6 +158,11 @@ pub fn run_matrix_rows(
         let mut note = String::new();
         let result = match t.check() {
             Err(why) => RowResult::Skipped(why),
+            Ok(()) if t.sharc != SharcTier::Interp && uop_free(&reference.names) => {
+                RowResult::Skipped(format!(
+                    "{t}: every loaded chip is SY or SMP, which run `SyModel::pass` and have no uop path"
+                ))
+            }
             Ok(()) => match run_engine(world, sc, ticks, t) {
                 Err(e) => RowResult::Failed(e),
                 Ok(o) => {
@@ -223,6 +228,18 @@ fn verdict(want: &ScenarioPin, got: &ScenarioPin) -> RowResult {
     }
 }
 
+/// Chips that run `SyModel::pass` (`SyNode`): the uop engine never steps them.
+const NO_UOP_NODES: [&str; 2] = ["sy", "smp"];
+
+/// `true` when every node of the run is a chip without a uop path, so a uop tier row could only
+/// ever be vacuous. A scenario that also loads FX or a tone chip keeps its uop rows.
+fn uop_free(names: &[String]) -> bool {
+    !names.is_empty()
+        && names
+            .iter()
+            .all(|n| NO_UOP_NODES.contains(&n.as_str()) || n == "host")
+}
+
 /// A SHARC tier that was asked for but ran no uop step proves nothing by being equal.
 ///
 /// The same holds for ARM0: a host that has tiers (`sb_enters` is `Some`) and never entered a
@@ -243,6 +260,20 @@ mod tests {
     use super::*;
     use crate::golden::scenario::find;
     use crate::golden::synth::SynthWorld;
+
+    #[test]
+    fn a_run_of_only_sy_and_smp_has_no_uop_rows_to_fail() {
+        let v = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert!(uop_free(&v(&["sy", "host"])));
+        assert!(uop_free(&v(&["smp", "host"])));
+        assert!(uop_free(&v(&["sy", "smp"])));
+        assert!(
+            !uop_free(&v(&["sy", "fx1", "fx2", "host"])),
+            "FX has a uop path"
+        );
+        assert!(!uop_free(&v(&["pno1", "host"])));
+        assert!(!uop_free(&[]), "an empty run is not a skip");
+    }
 
     #[test]
     fn a_tier_that_never_ran_is_not_counted_as_equal() {
