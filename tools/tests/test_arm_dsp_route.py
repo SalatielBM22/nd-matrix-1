@@ -109,6 +109,13 @@ def test_sy_chip_spec_takes_path_1_and_the_sy_flag() -> None:
     paced = ["--fifo-pace", "1", "--index-bias", "0x80000"]
     assert r.parse_chip_spec("SY:0=sy=i=epchain+paced").flags() == ["--sy", "--epchain", *paced]
     assert r.parse_chip_spec("SY:0=sy=i=paced").flags() == ["--sy", *paced]
+    # pace without the bias (sy-fifo-pace-census): the token adds only `--fifo-pace 1`
+    assert r.parse_chip_spec("SY:0=sy=i=epchain+paceonly").flags() == [
+        "--sy",
+        "--epchain",
+        "--fifo-pace",
+        "1",
+    ]
 
 
 def test_smp_chip_spec_takes_path_1_and_the_smp_flag():
@@ -120,6 +127,10 @@ def test_smp_chip_spec_takes_path_1_and_the_smp_flag():
         1,
         ["--smp", "--fifo-pace", "1"],
     )
+
+
+def test_smp_unpaced_token_drops_the_pace():
+    assert r.parse_chip_spec("SMP:0=smp=i=unpaced").flags() == ["--smp"]
 
 
 @pytest.mark.parametrize(
