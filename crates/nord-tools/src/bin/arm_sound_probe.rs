@@ -21,7 +21,7 @@ use nord_lle::arm::{Arm0, ArmHost};
 use nord_lle::load::read_dir;
 use nord_lle::sound_bind::{bind_library, CORE_FROM_MANAGER, HEAP, MANAGER_VTABLE};
 use std::path::PathBuf;
-use watch::{hit_line, hook_for, message_line, object_info, WATCH};
+use watch::{boot_counting, message_line, object_info, print_hits};
 
 /// Sound manager objects (volume 0 and 1) and their vtable word.
 const MANAGERS: [u32; 2] = [0x90BF_53D0, 0x90BF_53E0];
@@ -164,36 +164,6 @@ fn arg(args: &[String], k: &str) -> Option<String> {
         .position(|a| a == k)
         .and_then(|i| args.get(i + 1))
         .cloned()
-}
-
-/// `Arm0::boot` with a `Hook::Count` at entry, call-site, and return PCs in `WATCH`. Return-site
-/// counters record the firmware storage routines' actual `r0` result while executing normally.
-fn boot_counting(code: &[u8], sram: &[u8], eeprom: Option<&[u8]>) -> Result<Arm0, String> {
-    use nord_arm::machine::idle::IdleStats;
-    use nord_arm::machine::Stop;
-    use nord_lle::arm::BOOT_BUDGET;
-    let mut m = Machine::new();
-    m.prepare_system(code, sram)
-        .map_err(|s| format!("init array stopped: {}", m.stop_reason(s)))?;
-    if let (Some(e), Some(i2c)) = (eeprom, m.bus.i2c.as_mut()) {
-        i2c.load_image(e);
-    }
-    for (a, _) in WATCH {
-        m.add_hook(a, hook_for(a));
-    }
-    let mut idle = IdleStats::default();
-    let (n, _, stop) = m.boot_system(BOOT_BUDGET, &mut idle);
-    if stop != Stop::Until && stop != Stop::StopPc {
-        return Err(format!("boot ended with {stop:?} at pc {:#x}", m.cpu.pc()));
-    }
-    Ok(Arm0::from_booted(m, n))
-}
-
-fn print_hits(m: &Machine) {
-    println!("  watched calls (count, r0..r3 of the last call):");
-    for (a, name) in WATCH {
-        println!("    {}", hit_line(m, a, name));
-    }
 }
 
 /// `--npno FILE [--entry N] [--kind K]`: the library file (read at run time, D20: never committed),
