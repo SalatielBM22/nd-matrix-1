@@ -49,6 +49,10 @@ pub const LOW_MEMORY: u32 = 0x1_0000;
 pub const HOOK_SPIN: u32 = 64;
 /// Entries kept in `null_calls`; later ones only increment `null_call_count`.
 pub const NULL_CALL_CAP: usize = 4096;
+/// Maximum captured register rows per `Hook::Capture` address. ASSUMED: a memory bound chosen so a
+/// probe run stays small, not measured; rows past it are dropped. Confirm by a run whose capture
+/// count stays below it (`hooks.rs` test `capture_hook_stops_recording_at_the_cap` checks the cut-off).
+pub const RETURN_CAPTURE_CAP: usize = 4096;
 
 /// Why [`Machine::run`] returned.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -80,6 +84,8 @@ pub struct Machine {
     pub library: Option<library::Library>,
     /// `Hook::Count` entries: `pc -> (calls, r0..r3 of the last call)`.
     pub hit_counts: std::collections::BTreeMap<u32, (u64, [u32; 4])>,
+    /// Bounded r0..r3 samples at addresses hooked with `Hook::Capture`.
+    pub return_captures: std::collections::BTreeMap<u32, Vec<[u32; 4]>>,
     /// `WFI` instructions executed (both run paths: the rest of the budget is skipped).
     pub wfi: u64,
     /// Interrupts injected while the CPSR I bit was set (`inject_irq` ignores the mask, as the
@@ -124,6 +130,7 @@ impl Machine {
             null_call_count: 0,
             library: None,
             hit_counts: Default::default(),
+            return_captures: Default::default(),
             wfi: 0,
             irq_while_masked: 0,
             null_guard: false,

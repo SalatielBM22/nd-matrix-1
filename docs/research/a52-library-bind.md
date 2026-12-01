@@ -25,7 +25,25 @@ So **serving the library alone is not enough, but it is the right first step**: 
 
 ## 3. What triggers select on a recall (OQ49)
 
-Not found. In the Rust boot with the recalled program `A:52` and the library served at boot-time scan, `0xC00AAA58` was not called either (counter, [a52-end-to-end](a52-end-to-end.md) s3); it is called only because `bind_library` calls it. The firmware's own callers of `0xC00AAA58` are not decoded (`piano-sound-load.md` s2). Two candidates, untested: the program recall posts a request that a task (not run in the harness) services, or the select belongs to the front-panel/sound-menu path (`tools/arm_program_touch.py:124` also calls it by hand).
+Not found. The select is not triggered in the current boot path, and the firmware's own storage lookups are not decoded.
+
+**Callers (EMPIRICAL, reproduced).** A scan of `bank0_CODE.bin` (base `0xC0000000`) for `BL` immediates to `0xC00AAA58` finds three direct callers; indirect calls (virtual methods, function pointers) are not covered by such a scan. The loader dispatch `0xC00C0444` has no direct `BL` caller, and the binder `0xC00A3988` has one (`0xC00AAE20`, inside the select).
+
+| Call site | Role (static, not decoded in full) | Calls in the A:52 boot |
+|---|---|---:|
+| `0xC00BB4D4` | object-update callback traversal | 0 |
+| `0xC00BB610` | second object-update callback traversal | 0 |
+| `0xC011FDF8` | per-layer program-application loop, consumes the select return | 0 |
+
+`arm_sound_probe --dir A52_IMG --ticks 6000 --note-on 4800:60:100` (A:52 EEPROM, no served library, release build of this branch) installs `Hook::Count` at all three sites, the select entry `0xC00AAA58`, the binder and the loader dispatch: all five show 0 calls. The EEPROM program alone does not reach these callers in this harness; which event or state does is open.
+
+**Return values of the firmware's own storage routines (EMPIRICAL, reproduced).** `Hook::Capture` records r0 at the epilogues `0xC009642C` (directory lookup `0xC0096264`) and `0xC0095004` (file read `0xC0094EA0`) while the code runs normally. Same command: 16 lookup returns and 18 read returns, **every r0 = 0**; the entry counters read 16 and 18, so no exit was missed in this run (whether each function has a single epilogue is not checked statically). The final calls carry storage `0x901CD960`, entry 1.
+
+**What r0 = 0 means is not known.** The stub convention of the served library is `0 = served, 1 = no such entry` (`machine/library.rs` header, EMPIRICAL from the Python `LibraryStub`). By that convention 0 may mean "found", so the boot's own 16 lookups and 18 reads may have succeeded on storage that holds no sound entries, or the sound volume is simply not what they scan. The earlier statements "returns nothing" and "scans no usable sound entries" are withdrawn: the capture shows the value, not its meaning. The pool still holds 120 unloaded ids, the loader dispatch, select and binder have 0 calls, and `[core+4]` and `[core+8]` stay 0.
+
+**Storage medium: ASSUMED.** That the factory piano files sit in mainboard Flash and are uploaded over USB is **ASSUMED** for the Nord Stage 4. The only local source, `.reference/785351857-Nord-Stage-Service-Manual-v1-1.pdf`, is the service manual of the original Nord Stage (five DSPs, BootPROM U6, OS v1.x to v2.16), not the Stage 4; OQ52 records that no Stage 4 service manual is available. Its Flash circuits U27-U34 and its USB upload description therefore do not establish the Stage 4's storage. The firmware does contain a FAT-like cluster-chain reader (static reading, not verified here).
+
+**Missing input (stated as the open question, not a conclusion):** what the boot's storage object `0x901CD960` is, what lookup and read return for the sound volume, and which event enters the select callers. The local factory `.ns4b` is a backup container, not an image of the runtime storage.
 
 ## 4. The next break (OQ50): the note-on path against the Python flow
 
