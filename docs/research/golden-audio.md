@@ -88,7 +88,7 @@ Mutation, `.wrapping_add(1)` in `add_reg` of `nord-arm/src/machine/sb/exec_alu/s
 
 ## Follow-ups
 
-- ~~Turn on `sy-key` and `smp-key`~~ done (see **SY and SMP scenarios**). Open: they stay silent (`silent` hash `7d2d3c8684678c25` at 2,500 ticks), because the SY voice needs `--fifo-pace 1` ([sy-fifo-bias-census-rerun](sy-fifo-bias-census-rerun.md)); the `state` pin is what can disagree.
+- ~~Turn on `sy-key` and `smp-key`~~ done (see **SY and SMP scenarios**). Open: they stay silent (`silent` hash `7d2d3c8684678c25` at 2,500 ticks), and D275 (pace 1 by default, 2026-12-01) did not change that: the golden nodes replay the boot log and stay unpaced because its command groups need one interrupt, so the pace is not why the golden is silent ([sy-fifo-pace-census](sy-fifo-pace-census.md) s5, [sy-fifo-bias-census-rerun](sy-fifo-bias-census-rerun.md)); the `state` pin is what can disagree.
 - PR 721 (lockstep, golden and crossed tier tests) and PR 722 (threaded bus FIFO fix) are merged; this change turns `tier_fixtures` into a public module and adds `golden`. PR 731 (`audio_compare`, merged) compares two renders by ear-level metrics (envelope, spectrum); this work compares bit digests. `lle_golden` can write the WAVs of a failing row for it; nothing is duplicated.
 - Longer runs (`--ticks`) until a chip speaks, then re-pin and read the `driven` labels.
 - In-block sample offsets: when the engine applies `handle_event_at` offsets, extend the live test with offsets that cross a tick boundary.

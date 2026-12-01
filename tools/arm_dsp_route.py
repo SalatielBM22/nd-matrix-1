@@ -53,16 +53,20 @@ class ChipSpec:
     def flags(self) -> list[str]:
         """`sharc-live` flags of this chip."""
         if self.preset == "smp":  # same pass model as SY, SMP FIFO and ring tap (D185)
-            # one ARM pair per interrupt (D200); the `unpaced` token drops it for the census
-            # of docs/research/sy-fifo-pace-census.md
-            pace = [] if "unpaced" in self.window.split("+") else ["--fifo-pace", "1"]
+            # one ARM pair per interrupt is the `sharc-live` default (D200, D275); the `unpaced`
+            # token passes `--fifo-pace 0` (census of docs/research/sy-fifo-pace-census.md)
+            pace = ["--fifo-pace", "0"] if "unpaced" in self.window.split("+") else []
             return ["--smp", *pace]
         if self.preset == "sy":  # interrupt driven pass, no epdma, no level window (D153)
-            # `epchain`, `paced` (pace and bias), `paceonly` (pace without the bias), joined by `+`
+            # `epchain`, `unpaced` (`--fifo-pace 0`, the opt-out of D275), `paced` (explicit pace
+            # and bias), `paceonly` (explicit pace without the bias), joined by `+`. With no pace
+            # token `sharc-live` uses its default pace of 1 (D275) and bias 0x80000 (D274).
             tokens = self.window.split("+")
             paced = ["--fifo-pace", "1", "--index-bias", "0x80000"] if "paced" in tokens else []
             if "paceonly" in tokens:
                 paced = ["--fifo-pace", "1"]
+            if "unpaced" in tokens:
+                paced = ["--fifo-pace", "0"]
             return ["--sy", *(["--epchain"] if "epchain" in tokens else []), *paced]
         out = [f"--{self.preset}", "--epdma"]
         if self.window:

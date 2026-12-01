@@ -164,7 +164,9 @@ impl World for FirmwareWorld {
                         SyModel::smp(SY_ISRS)
                     } else {
                         SyModel::new(SY_ISRS)
-                    };
+                    }
+                    // D275: the boot log commands arrive in groups that need one interrupt
+                    .unpaced();
                     return Ok(Box::new(SyNode::new(name, core, model, vec![], 1))
                         as Box<dyn BusNode + Send>);
                 }

@@ -125,12 +125,18 @@ def test_smp_chip_spec_takes_path_1_and_the_smp_flag():
         4,
         0,
         1,
-        ["--smp", "--fifo-pace", "1"],
+        ["--smp"],  # D275: `sharc-live` paces one pair per interrupt by default
     )
 
 
-def test_smp_unpaced_token_drops_the_pace():
-    assert r.parse_chip_spec("SMP:0=smp=i=unpaced").flags() == ["--smp"]
+def test_unpaced_tokens_pass_the_explicit_opt_out():
+    assert r.parse_chip_spec("SMP:0=smp=i=unpaced").flags() == ["--smp", "--fifo-pace", "0"]
+    assert r.parse_chip_spec("SY:0=sy=i=epchain+unpaced").flags() == [
+        "--sy",
+        "--epchain",
+        "--fifo-pace",
+        "0",
+    ]
 
 
 @pytest.mark.parametrize(

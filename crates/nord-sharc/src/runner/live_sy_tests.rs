@@ -42,6 +42,7 @@ fn a_batch_is_capped_by_the_isr_pair_limit_and_resets_the_fifo() {
     let mut c = core_with_rti_vectors();
     c.dm_write(FIFO_CAP, 2).unwrap();
     let mut m = SyModel::new(1);
+    m.pace = 0; // the unpaced opt-out: the whole backlog up to the ISR cap
     for k in 0..5 {
         m.send(0x9_5000 + k, 0x100 + k);
     }
@@ -58,6 +59,40 @@ fn a_batch_is_capped_by_the_isr_pair_limit_and_resets_the_fifo() {
     assert_eq!(c.interrupts_taken(), 1);
     m.feed_fifo(&mut c).unwrap();
     assert_eq!((m.queued(), m.stats.pairs), (1, 4));
+}
+
+#[test]
+fn both_chips_pace_one_pair_per_interrupt_by_default_and_zero_opts_out() {
+    // D275: SY and SMP default to pace 1 (the whole backlog only with an explicit 0).
+    assert_eq!(DEFAULT_PACE, 1);
+    assert_eq!(SyModel::new(2).pace, DEFAULT_PACE);
+    assert_eq!(SyModel::smp(2).pace, DEFAULT_PACE);
+    let mut c = core_with_rti_vectors();
+    c.dm_write(FIFO_CAP, 8).unwrap();
+    let mut m = SyModel::new(1);
+    for k in 0..3 {
+        m.send(0x9_5000 + k, 0x100 + k);
+    }
+    m.feed_fifo(&mut c).unwrap();
+    assert_eq!((m.queued(), m.stats.pairs), (2, 1), "default: one pair");
+    let mut open = SyModel::new(1);
+    open.pace = 0;
+    for k in 0..3 {
+        open.send(0x9_5000 + k, 0x100 + k);
+    }
+    open.feed_fifo(&mut c).unwrap();
+    assert_eq!(
+        (open.queued(), open.stats.pairs),
+        (0, 3),
+        "pace 0: the whole backlog"
+    );
+}
+
+#[test]
+fn the_unpaced_builder_is_the_opt_out_the_boot_log_nodes_use() {
+    assert_eq!(SyModel::new(1).unpaced().pace, 0);
+    assert_eq!(SyModel::smp(1).unpaced().pace, 0);
+    assert_eq!(SyModel::new(1).with_pace(3).pace, 3);
 }
 
 #[test]
@@ -176,6 +211,7 @@ fn the_smp_model_uses_its_own_fifo_never_stages_and_taps_the_ring() {
     c.dm_write(live_smp::RING_HALVES[1] + 11, 0.25f32.to_bits())
         .unwrap();
     let mut m = SyModel::smp(1);
+    m.pace = 0; // both messages in one interrupt (the default pace 1 would take one)
     m.send(STATE_WORD, STATE_PREPARE); // an SY state word is a plain store on the SMP
     m.send(0x9_3936, 0x3F80_0000);
     assert_eq!(m.staged_voices(), 0);
@@ -245,6 +281,7 @@ fn the_smp_batch_is_capped_by_its_own_word_not_the_sy_one() {
     c.dm_write(FIFO_CAP, 1).unwrap(); // the SY1SY2 cap word must not limit the SMP
     c.dm_write(live_smp::FIFO_CAP, 3).unwrap();
     let mut m = SyModel::smp(1);
+    m.pace = 0; // the cap word alone limits the batch
     for k in 0..5 {
         m.send(0x9_5000 + k, k);
     }

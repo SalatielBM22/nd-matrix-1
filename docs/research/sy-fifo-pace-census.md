@@ -17,7 +17,7 @@ Tags follow `.agents/rules/provenance-in-code.md`. Numbers only: no firmware, sa
 | SMP, 3 piano programs, `--fifo-pace 1` against none | **the unpaced tap is not silent, it is wrong**: kind `audio` in 6 of 6 runs, but on 2 of 3 programs the level is +8.1 and +7.5 dB too high and the pitch is 26 % and 17 % low (`fundamental_cycles` 0.00446 and 0.00503 against 0.00602 and 0.00605 paced); on the third the pitch is equal and the level 1.2 dB lower | EMPIRICAL (one run each); the mechanism is D205 |
 | Golden `sy-key` and `smp-key` (PRs #783, #784) | the golden SY and SMP run **unpaced** (`pace` 0); with a local pace of 1 they **stay silent** (same hash `7d2d3c8684678c25`), so the pace is **not** why the golden is silent | EMPIRICAL (one run, local patch, never committed) |
 
-Recommendation: see Implications. The proposal is decision D275.
+Recommendation: see Implications. The proposal is decision D275, accepted by the owner 2026-12-01 and implemented (`SyModel` default pace 1; the boot-log replaying nodes opt out, see D275 "Implemented").
 
 ## 2. Census, SY chip (key 60, velocity 100, 4,000 key ticks)
 
