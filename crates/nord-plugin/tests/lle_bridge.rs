@@ -238,8 +238,11 @@ fn render_hash(
 /// Float output differs between platforms (libm, FMA), so the recorded value is only checked on
 /// Linux x86_64 (macOS CI printed another hash for the same script); every platform compares the
 /// bridge variants against a baseline rendered in the same process instead.
+/// D276 (2026-12-01): the default synth filter is now the Ladder24 cutoff law, so the recorded value
+/// moved from `0x7fbc_edea_a591_9a1c` (law off, same script) to the Linux CI value below; the Windows
+/// hash changes with the law too (`--no-synth-ladder-law` equivalent gives the old render).
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
-const GOLDEN_HASH: u64 = 0x7fbc_edea_a591_9a1c;
+const GOLDEN_HASH: u64 = 0xd3f9_7960_025f_8b40;
 
 /// Hash of the script with the bridge off, rendered here (the path without the bridge).
 fn baseline_hash() -> u64 {
