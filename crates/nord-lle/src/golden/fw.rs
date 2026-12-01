@@ -4,8 +4,10 @@
 
 use super::scenario::Scenario;
 use super::world::{fingerprint, Built, World};
-use crate::arm::Arm0;
-use crate::load::{default_routes, periph_for, read_dir, Images, SLOTS};
+use crate::arm::{Arm0, ArmHost};
+use crate::load::{
+    default_routes, parse_boot_log, periph_for, read_dir, BootLogArm, Images, SLOTS,
+};
 use crate::tier_chips::{build_tiered_chips, TieredChips};
 use crate::tiers::SharcTier;
 use nord_sharc::runner::audio_bus::BusNode;
@@ -25,10 +27,18 @@ pub fn dir_from_env() -> Option<PathBuf> {
     std::env::var_os(DIR_ENV).map(PathBuf::from)
 }
 
+/// The recorded ARM boot stream inside the image directory (`tools/arm_bulk_tables.py capture
+/// --out DIR`), the same file `lle_engine_run --boot-log` reads.
+pub const BOOT_LOG_FILE: &str = "boot_log.jsonl";
+
 /// Images read once; every run boots a fresh copy.
 pub struct FirmwareWorld {
     dir: PathBuf,
     images: Images,
+    /// Raw bytes of `DIR/boot_log.jsonl`, if the directory has one. The real boot writes its DSP
+    /// messages (290 of them to SY) to ports the Rust `Arm0` installs only after the boot, so
+    /// without this stream no chip is addressed by them (D265, `lle4-live-audio.md`).
+    boot_log: Option<Vec<u8>>,
 }
 
 impl FirmwareWorld {
@@ -45,7 +55,16 @@ impl FirmwareWorld {
         Ok(Self {
             dir: dir.into(),
             images,
+            boot_log: std::fs::read(dir.join(BOOT_LOG_FILE)).ok(),
         })
+    }
+
+    /// The boot messages of `DIR/boot_log.jsonl` (empty without the file).
+    pub fn boot_messages(&self) -> Vec<nord_arm::machine::system::Message> {
+        self.boot_log
+            .as_deref()
+            .map(|b| parse_boot_log(&String::from_utf8_lossy(b)))
+            .unwrap_or_default()
     }
 
     /// The slots of `sc` that have an image: `(slot index, bytes)`.
@@ -83,6 +102,9 @@ impl World for FirmwareWorld {
         if let Some(a) = arm {
             parts.extend([&a.code[..], &a.sram[..], a.eeprom.as_deref().unwrap_or(&[])]);
         }
+        // a pin made with the boot stream is not comparable with one made without it
+        parts.push(b"boot_log");
+        parts.push(self.boot_log.as_deref().unwrap_or(&[]));
         for (i, b) in self.chips(sc) {
             parts.extend([SLOTS[i].5.as_bytes(), &b[..]]);
         }
@@ -94,11 +116,13 @@ impl World for FirmwareWorld {
         let arm = Arm0::boot(&a.code, &a.sram, a.eeprom.as_deref())?;
         let chips: TieredChips = build_tiered_chips(&self.subset(sc), SharcTier::Interp)?;
         let routes = default_routes(&chips.chips);
-        Ok(Built {
-            arm: Box::new(arm),
-            chips,
-            routes,
-        })
+        let boot = self.boot_messages();
+        let arm: Box<dyn ArmHost> = if boot.is_empty() {
+            Box::new(arm)
+        } else {
+            Box::new(BootLogArm::new(arm, boot))
+        };
+        Ok(Built { arm, chips, routes })
     }
 
     fn send_nodes(&self, sc: &Scenario) -> Result<Vec<Box<dyn BusNode + Send>>, String> {
@@ -148,6 +172,46 @@ mod tests {
             "{e}"
         );
         assert!(FirmwareWorld::open(Path::new("/definitely/not/here")).is_err());
+    }
+
+    /// A directory with placeholder files: `open` reads bytes and parses nothing.
+    fn fake_dir(tag: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("nord_lle_fw_{tag}_{}", std::process::id()));
+        for (sub, file) in [
+            ("arm", "bank0_CODE.bin"),
+            ("arm", "bank0_SRAM.bin"),
+            ("PNO", "core1_sram.bin"),
+        ] {
+            std::fs::create_dir_all(dir.join(sub)).unwrap();
+            std::fs::write(dir.join(sub).join(file), [1u8, 2, 3]).unwrap();
+        }
+        dir
+    }
+
+    #[test]
+    fn a_boot_log_in_the_directory_is_read_and_changes_the_fingerprint() {
+        use crate::golden::scenario::find;
+        let dir = fake_dir("bootlog");
+        let sc = find("idle").unwrap();
+        let without = FirmwareWorld::open(&dir).unwrap();
+        assert!(without.boot_messages().is_empty());
+        std::fs::write(
+            dir.join(BOOT_LOG_FILE),
+            "{\"phase\": \"boot\", \"comm\": 3, \"path\": 1, \"w1\": \"0x92406\", \"w2\": \"0x2a\"}
+             {\"phase\": \"settle 1\", \"comm\": 3, \"path\": 1, \"w1\": \"0x1\", \"w2\": \"0x2\"}
+",
+        )
+        .unwrap();
+        let with = FirmwareWorld::open(&dir).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        let m = with.boot_messages();
+        assert_eq!(m.len(), 1, "only the boot phase is replayed");
+        assert_eq!((m[0].comm, m[0].word1, m[0].word2), (3, 0x92406, 0x2a));
+        assert_ne!(
+            without.fingerprint(sc),
+            with.fingerprint(sc),
+            "a pin made with the boot stream must not match one made without it"
+        );
     }
 
     #[test]
