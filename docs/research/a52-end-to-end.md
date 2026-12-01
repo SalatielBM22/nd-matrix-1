@@ -6,6 +6,8 @@
 
 ## 1. Answer
 
+> **Superseded in part by [a52-library-bind](a52-library-bind.md) section 6.** The exact-silent results of sections 1 and 4 and of the matched attempt below are the configuration "bind at tick 0, no SMP post-stage write". Writing the six SMP post-stage words makes the first note audible and the bind timing does not matter, so the causes named for the silence in this document (unbound sound, library, EEPROM) are not what keeps the exact side silent; the measurements stay.
+
 | Item | Result | Tag |
 |---|---|---|
 | Fast engine | audible: peak -13.1 / -14.8 dBFS (L/R), RMS -31.2 dBFS, 4.5 s, 216,000 frames at 48 kHz | EMPIRICAL (run) |
@@ -88,7 +90,7 @@ Fast: `ns4 render-patch "Program/Bank A/Stereo Wah Clav.ns4p" --backup <ns4b> --
 Reading:
 
 1. The pool probe walks the 120 objects found by the vtable scan (an earlier version followed the Python harness pointer chain, whose second hop is 0 in the Rust boot). The recalled program changes the message stream (comm 0 and 1 differ), so the EEPROM program is read. Whether the firmware decodes it into the right sections is not checked here (the Python harness does it in `tools/arm_program_load.py`).
-2. The firmware runs its library scan (pool reset, two volume scans, 16 lookups, 18 reads) and ends with zero `op 1` loads and zero loaded pool objects. What the lookups and reads returned was **not captured** (`Hook::Count` records entry arguments only); that the storage "returns nothing" is ASSUMED. The Python harness serves the files through `LibraryStub` ([piano-sound-load](piano-sound-load.md) s1); the Rust harness here serves none, so this is a harness omission first, and whether `Arm0` itself mishandles a served library is untested.
+2. The firmware runs its library scan (pool reset, two volume scans, 16 lookups, 18 reads) and ends with zero `op 1` loads and zero loaded pool objects. The firmware's return registers are now captured at the lookup and read epilogues: every one of the 16 lookup and 18 read returns has r0 = 0, whose meaning is unknown (the served-library stub uses 0 for "served"; [a52-library-bind](a52-library-bind.md) s3). The Python harness serves the files through `LibraryStub` ([piano-sound-load](piano-sound-load.md) s1); the Rust harness here serves none, so this is a harness omission first, and whether `Arm0` itself mishandles a served library is untested.
 3. `[core+4]` stays 0 and the key path DSP post is not entered. The step "empty pool, therefore select is never called" is ASSUMED: the Python flow calls `select_sound` itself (`tools/arm_program_touch.py:124`) and [piano-sound-load](piano-sound-load.md) s2 does not decode the firmware's own callers of `0xC00AAA58`, so 0 calls would be expected with or without a library. What is measured: nothing loads, nothing selects, nothing binds. What triggers the select on a program recall is OQ49.
    Positive control: the same probe sees the note arrive (`0xC0085630`, note 60, velocity 100) and, for the piano program, the key object (`0xC00BC7AC`); the organ program `B3 Old Forest` reaches the first only (0 calls at `0xC00BC7AC`), as the piano and organ key paths differ. The unit tests also cover a pool with loaded objects and a bound `[core+4]` on synthetic memory.
 4. The same counters for the factory EEPROM are identical, so this is not specific to A:52; every piano program is affected.
@@ -108,6 +110,8 @@ The `B3 Old Forest` row reproduces [lle4-live-audio](lle4-live-audio.md) s3 to t
 
 ## 5. Fast engine numbers (for the day a comparison exists)
 
+> **Superseded in part by [a52-library-bind](a52-library-bind.md) section 6.** The exact-silent results of sections 1 and 4 and of the matched attempt below are the configuration "bind at tick 0, no SMP post-stage write". Writing the six SMP post-stage words makes the first note audible and the bind timing does not matter, so the causes named for the silence in this document (unbound sound, library, EEPROM) are not what keeps the exact side silent; the measurements stay.
+
 `python tools/wav_stats.py fast.wav` (EMPIRICAL, one render):
 
 | Metric | Value |
@@ -121,10 +125,20 @@ The `B3 Old Forest` row reproduces [lle4-live-audio](lle4-live-audio.md) s3 to t
 | L/R correlation | -0.03 (the stereo wah decorrelates the channels) |
 | Exactly-zero frames | 4.45 % (the lead-in before the first note) |
 
+### Matched full-run fast versus exact attempt (silent exact side)
+
+The full 4.5 s fast render was scored with `tools/wav_stats.py`. The exact harness received the same note and pedal sequence as section 2 and ran all 108,000 ticks (`--note-on` / `--note-off` / `--cc` as in section 2, `--boot-log`, `--volume 127`, `--library` and `--npno` with the Clavinet D6 file; the library binds at tick 0, before the run). EMPIRICAL for these two renders, one run each. Fast metrics reproduce the table above: 216,000 frames at 48 kHz, peak -13.092 / -14.762 dBFS, RMS -31.176 / -31.165 dBFS, centroid 635.6-1,389.5 Hz, L/R correlation -0.0285.
+
+The exact WAV holds 195,312 stereo frames at a 43,402 Hz header rate (4.500069 s) and every sample is zero. Peak and RMS sit at the tool's -180 dBFS floor, centroid and correlation are undefined, and all bands are at the -300 dB floor. The SMP output first differs from 0 at tick 4,345 (before the first note). The fast program also references Piano B White Grand XL while this exact run bound only Piano A Clavinet D6, so the two sides are not layer-complete.
+
+For `audio_compare` the exact WAV was resampled with `tools.hw_compare_core.resample_to` (32-tap Kaiser-windowed sinc, beta 8; ASSUMED filter choice) to 48 kHz from the frame clock 43,402.34375 Hz (ratio 12,288 / 11,111). The resampled file has 216,001 frames and the comparator trims the extra frame. It exits with `pass: false`, verdict `silence_gap`, correlation 0, lag 0 and a capped best gain of -120 dB. The reported peak and RMS differences (102.092 dB and 85.694 dB) are floor and cap artifacts of the silent reference, not timbre or shape-error scores. Before resampling, `wav_stats` reports a rate mismatch.
+
+**Cause of the silence (corrected).** This section does not claim that the silence comes from a stale EEPROM or an early bind. The `img` EEPROM used here is byte-identical to one rebuilt with `arm_program_load.build_image(factory_eeprom, stereo_wah_clav.ns4p, "Stereo Wah Clav")` (sha1 `5f6ab75dc3...`, checked in the review of the earlier PR #763), so the program was recalled. Re-measured on a later code base, binding at tick 0 or at tick 900 gives the same silent SMP output without extra input, and writing the six SMP post-stage gate words gives an audible first note (diagnosis PR #782, `a52-library-bind.md` s6). This run is that "bind at tick 0, no gate write" configuration. OQ50 stays open and no fidelity score can come from a silent reference.
+
 ## 6. What this does not show
 
 - The boot stream comes from the Python harness (`Studio Grand` EEPROM), not from `Arm0`; it is assumed program independent ([lle4-live-audio](lle4-live-audio.md) s4). The A:52 run with it is silent for the other reason (unbound sound), so this does not touch the result.
-- The 18 reads and 16 lookups were counted, not decoded, and **their return values are not captured in this PR** (`Hook::Count` records entry arguments only). What they asked for (which volume, which file names) and what they returned is open (OQ49); the follow-up PR #746 captures the return values of a served library.
+- The 18 reads and 16 lookups were counted, not decoded, and their return values were not captured here. A follow-up captures them (all r0 = 0, meaning unknown, [a52-library-bind](a52-library-bind.md) s3); what they asked for (which volume, which file names) is open (OQ49).
 - A bound sound is not shown to be enough: the Python harness gets 58 messages after a bound note-on ([piano-sound-load](piano-sound-load.md) s3), none of them proved to be the key-flag and weight words PNO core 1 needs. OQ50.
 - Pedal: the exact run sends CC 64 (UART2), but the key path is never reached, so the pedal is not exercised either.
 - One 4.5 s run per engine. No determinism check across runs here (the engine's own digest equality is in [lle-engine-run](lle-engine-run.md)).

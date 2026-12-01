@@ -90,6 +90,45 @@ NS4_LLE_DIR=$PWD/.reference/img cargo test --release -p nord-lle --test live_aud
 
 Without `NS4_LLE_DIR` (or with an incomplete directory) the test prints `SKIPPED` and passes.
 
+## 6. B3 Old Forest fast versus exact comparison
+
+One note was rendered through both engines: MIDI 60, velocity 100, on at 2,000 LLE ticks (0.083333 s) and off at 5,000 ticks (0.208333 s). The fast renderer ran the same event in `target/b3-events.json`; its output duration was 1.208333 s. The exact engine ran 28,800 ticks (1.200 s) using the B3 Old Forest EEPROM, the recorded boot stream, and injected master volume 127. Both WAVs are local under `target/` and are not committed.
+
+`wav_stats` (EMPIRICAL, one render per engine):
+
+| Metric | Fast, 48 kHz | Exact, 43,402 Hz header |
+|---|---:|---:|
+| Frames / duration | 58,000 / 1.208333 s | 52,084 / 1.200037 s |
+| Peak | -6.998 / -5.982 dBFS L/R | -36.499 dBFS both |
+| RMS | -27.942 / -26.827 dBFS L/R | -51.155 dBFS both |
+| Centroid range | 381-1,386 Hz | 498 Hz |
+| Band means (50-200 / 200-800 / 800-3,200 / 3,200-8,000 / 8,000-16,000 Hz) | +15.467 / +2.353 / +2.633 / -15.479 / -45.469 dB | -7.641 / -20.864 / -45.357 / -57.187 / -69.669 dB |
+| L/R correlation | 0.9253 | 1.0000 |
+| Zero-frame share | 6.92% | 24.62% |
+
+The exact WAV was resampled with `tools.hw_compare_core.resample_to` to 48 kHz (32-tap Kaiser-windowed sinc, beta 8; ASSUMED filter choice, with the verified 43,402.34375 Hz frame clock). It becomes 57,601 frames. `audio_compare` compares 57,601 frames, trims 399 frames from the fast tail, and reports 8.3 ms duration difference. It finds lag -66 frames (-1.375 ms), correlation 0.6763, RMS difference -23.654 dB (exact quieter), peak difference -29.901 dB, best gain +20.257 dB, null depth -2.655 dB, mean absolute band difference 31.293 dB and worst band difference 58.497 dB at 2,519.84 Hz. Attack estimates are 1.771 ms fast and 9.229 ms exact; only the fast side has a measurable T60 (0.615 s), while the exact tail is absent from the measured window. Comparator verdict: fail, worst check `t60_diff_pct_only_in_reference`.
+
+This is a valid non-silent comparison but not a close null. Differences are EMPIRICAL: exact output is mono and 23.7 dB lower in RMS, has a 1.4 ms alignment offset, has no measured decay tail, and has a substantially different spectrum. The test does not identify causes. The exact trace shows the organ lane on `pno1` and FX1, with FX2 silent; expected host path wiring and injected volume remain ASSUMED as in section 4. The resampler and inferred onset alignment are also ASSUMED. One run per engine; determinism and hardware parity are not claimed.
+
+Reproduce (local files only, nothing committed; `target/b3-events.json` holds the note-on 60/100 at 2,000 ticks and note-off at 5,000 ticks for the fast renderer):
+
+```bash
+ns4 render-patch "Program/Bank A/B3 Old Forest.ns4p" --backup ".reference/Nord Stage 4 Factory Restore RevK v1.66.ns4b" --events target/b3-events.json --wav target/b3-fast.wav
+cargo run --release -p nord-tools --bin lle_engine_run -- --dir .reference/img --ticks 28800 --note-on 2000:60:100 --note-off 5000:60 --boot-log --volume 127 --wav target/b3-exact.wav
+python tools/wav_stats.py target/b3-fast.wav target/b3-exact.wav
+```
+
+Measured (EMPIRICAL, one run each): fast 58,000 frames, peak -6.998 / -5.982 dBFS L/R, L/R correlation 0.9253. Exact 52,084 frames, 39,263 non-zero, peak 0.014963. `audio_compare` lag -66 frames, correlation 0.6763, RMS difference -23.654 dB, null depth -2.655 dB, worst band 58.497 dB at 2,520 Hz, verdict FAIL `t60_only_in_reference`. The 50-200 Hz band mean drifts between runs (-6.94 dB in one, -7.641 dB in the table above).
+
+Which sections each side renders (isolation of organ-only versus full patch):
+
+| Side | Sections |
+|---|---|
+| Exact | the organ lane only: ARM recalls the program, the trace shows `pno1` and FX1 carrying the organ; SMP, SY1SY2 and the other cores stay silent (section 4) |
+| Fast | the full program as `ns4 render-patch` plays it: `ProgramSoundRefs` also list piano A, piano B and synth A, so those layers can contribute to the fast WAV |
+
+So the 23.7 dB gap is not an organ-only comparison until the fast side is rendered with the piano and synth sections off. That render has not been run (follow-up). The exact side is also a 1.2 s render with the FX master fade-in still running and an injected volume (ASSUMED, section 4), which alone can lower its level.
+
 ## Implications
 
 * The engine can now play an organ key through the real ARM boot, the real PNO core 1 and the real FX Core1 to a host buffer, deterministically. It is the first non-silent LLE render; null tests against the HLE organ become possible for this path.

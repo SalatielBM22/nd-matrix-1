@@ -8,7 +8,7 @@
 //! program recall, which is open (OQ49): the **caller** triggers the load and the select, not the
 //! recalled program. File data is read by the caller at run time (D20), never embedded.
 
-use nord_arm::machine::library::{device_image, Library};
+use nord_arm::machine::library::device_image;
 use nord_arm::machine::{Hook, Machine};
 
 /// File read and directory lookup of the sound library, the manager load method (`op 1` loads one
@@ -36,6 +36,29 @@ pub const CORE_FROM_MANAGER: u32 = 0x30;
 pub const HEAP: std::ops::Range<u32> = 0x9000_0000..0x9100_0000;
 /// Instruction budget of one call (the Python harness uses 20 million).
 pub const CALL_BUDGET: u64 = 20_000_000;
+/// Firmware piano object selected for a library bind.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum PianoLayer {
+    /// First piano layer in the recalled program.
+    #[default]
+    A,
+    /// Second piano layer in the recalled program.
+    B,
+}
+
+/// EMPIRICAL: ARM piano core objects are separated by `0x176C0`; layer A uses core 0 and layer B
+/// uses core 2 (`tools/arm_piano_bind.py::LAYER_CORE`, D230; confirmed by the Simple Tune layer-B
+/// run). This maps a piano-layer bind to its actual firmware core object.
+const PIANO_CORE_STRIDE: u32 = 0x176C0;
+
+impl PianoLayer {
+    fn core_offset(self) -> u32 {
+        match self {
+            Self::A => 0,
+            Self::B => 2 * PIANO_CORE_STRIDE,
+        }
+    }
+}
 
 /// What [`bind_library`] saw.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -64,24 +87,64 @@ pub fn bind_library(
     entry: u32,
     kind: u32,
 ) -> Result<BindReport, String> {
+    bind_library_with_options(m, npno, entry, kind, 0, true)
+}
+
+/// Serves and selects an entry with the firmware method's third argument. This argument is passed
+/// to the binder; the loaded object's state chooses its layer. Existing entries and call records
+/// are retained for a second select in the same machine.
+pub fn bind_library_with_arg(
+    m: &mut Machine,
+    npno: &[u8],
+    entry: u32,
+    kind: u32,
+    select_arg: u32,
+) -> Result<BindReport, String> {
+    bind_library_with_options(m, npno, entry, kind, select_arg, true)
+}
+
+/// Serves and selects an entry, optionally omitting the harness's assumed DSP-ready hooks.
+pub fn bind_library_with_options(
+    m: &mut Machine,
+    npno: &[u8],
+    entry: u32,
+    kind: u32,
+    select_arg: u32,
+    dsp_ready: bool,
+) -> Result<BindReport, String> {
+    bind_library_for_layer(m, npno, entry, kind, PianoLayer::A, select_arg, dsp_ready)
+}
+
+/// Serves and binds a sound to the requested piano layer's core object.
+pub fn bind_library_for_layer(
+    m: &mut Machine,
+    npno: &[u8],
+    entry: u32,
+    kind: u32,
+    layer: PianoLayer,
+    select_arg: u32,
+    dsp_ready: bool,
+) -> Result<BindReport, String> {
     let manager = *find_managers(m, 1)
         .first()
         .ok_or("no sound manager object found in the heap window")?;
-    let mut lib = Library {
-        kind,
-        ..Library::default()
-    };
+    let mut lib = m.library.take().unwrap_or_default();
+    lib.kind = kind;
     lib.files.insert(entry, device_image(npno, "Library.npno"));
     m.install_library_hooks(FILE_READ, DIR_LOOKUP);
     m.set_library(lib);
-    m.add_hook(GPIO_POLL_PC, Hook::GpioReady);
-    m.add_hook(STATUS_POLL_PC, Hook::StatusReady);
+    if dsp_ready {
+        m.add_hook(GPIO_POLL_PC, Hook::GpioReady);
+        m.add_hook(STATUS_POLL_PC, Hook::StatusReady);
+    }
     let (load_status, stop) = m.call_preserving(LOADER, &[manager, 1, entry], CALL_BUDGET);
     if stop != nord_arm::machine::Stop::Until {
         return Err(format!("loader did not return: {stop:?}"));
     }
-    let core = manager.wrapping_add(CORE_FROM_MANAGER);
-    let (select_result, stop) = m.call_preserving(SELECT, &[core, entry, 0], CALL_BUDGET);
+    let core = manager
+        .wrapping_add(CORE_FROM_MANAGER)
+        .wrapping_add(layer.core_offset());
+    let (select_result, stop) = m.call_preserving(SELECT, &[core, entry, select_arg], CALL_BUDGET);
     if stop != nord_arm::machine::Stop::Until {
         return Err(format!("select did not return: {stop:?}"));
     }
@@ -133,8 +196,8 @@ pub fn synthetic_machine() -> Machine {
     for (i, w) in code.iter().enumerate() {
         m.write32(LOADER + 4 * i as u32, *w);
     }
-    // select(core, entry, 0): [core+4] = entry; return 0
-    for (i, w) in [0xE580_1004u32, 0xE3A0_0000, 0xE1A0_F00E]
+    // select(core, entry, arg): [core+4] = entry; [core+8] = arg; return 0
+    for (i, w) in [0xE580_1004u32, 0xE580_2008, 0xE3A0_0000, 0xE1A0_F00E]
         .iter()
         .enumerate()
     {
@@ -147,6 +210,7 @@ pub fn synthetic_machine() -> Machine {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use nord_arm::machine::library::Library;
     use nord_arm::machine::library::{LibFn, DEVICE_HEADER};
 
     #[test]
@@ -194,6 +258,37 @@ mod tests {
     }
 
     #[test]
+    fn a_second_select_keeps_the_loaded_entry_and_uses_the_method_argument() {
+        let mut m = synthetic_machine();
+        let mut first = vec![0u8; 0x60];
+        first[0x2C..0x30].copy_from_slice(b"CNSP");
+        let first_report = bind_library(&mut m, &first, 3, 0).unwrap();
+        assert_eq!(first_report.bound, 3);
+
+        let mut second = vec![0u8; 0x60];
+        second[0x2C..0x30].copy_from_slice(b"CNSP");
+        let second_report = bind_library_with_arg(&mut m, &second, 4, 0, 1).unwrap();
+        assert_eq!(second_report.bound, 4);
+        assert_eq!(m.read32(second_report.core + 4), 4);
+        // the fixture select stores its third argument at [core+8]: r2 reached the method
+        assert_eq!(m.read32(second_report.core + 8), 1);
+        assert_eq!(m.library.as_ref().unwrap().files.len(), 2);
+    }
+
+    #[test]
+    fn the_default_bind_passes_select_argument_zero_and_options_can_skip_the_ready_hooks() {
+        let mut m = synthetic_machine();
+        let mut npno = vec![0u8; 0x60];
+        npno[0x2C..0x30].copy_from_slice(b"CNSP");
+        let r = bind_library(&mut m, &npno, 3, 0).unwrap();
+        assert_eq!(m.read32(r.core + 8), 0);
+        let mut m = synthetic_machine();
+        let r = bind_library_with_options(&mut m, &npno, 3, 0, 7, false).unwrap();
+        assert_eq!(m.read32(r.core + 8), 7);
+        assert!(!m.has_hook(GPIO_POLL_PC) && !m.has_hook(STATUS_POLL_PC));
+    }
+
+    #[test]
     fn the_fixture_loader_returns_one_for_an_entry_the_library_does_not_hold() {
         let mut m = synthetic_machine();
         m.install_library_hooks(FILE_READ, DIR_LOOKUP);
@@ -201,5 +296,15 @@ mod tests {
         let (status, _) = m.call_preserving(LOADER, &[0x9000_0100, 1, 5], CALL_BUDGET);
         assert_eq!(status, 1);
         assert_eq!(m.library.as_ref().unwrap().missed, 1);
+    }
+
+    #[test]
+    fn layer_b_selects_the_second_piano_core_object() {
+        let mut m = synthetic_machine();
+        let mut npno = vec![0u8; 0x60];
+        npno[0x2C..0x30].copy_from_slice(b"CNSP");
+        let r = bind_library_for_layer(&mut m, &npno, 7, 0, PianoLayer::B, 0, true).unwrap();
+        assert_eq!(r.core, 0x9000_0130 + 2 * PIANO_CORE_STRIDE);
+        assert_eq!(r.bound, 7);
     }
 }

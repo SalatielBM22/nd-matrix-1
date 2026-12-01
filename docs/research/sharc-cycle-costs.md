@@ -34,3 +34,15 @@ Question: does the model's cycle count (1 cycle per instruction plus interrupt s
 * Probe the other stalls: more `PM`/`DM` block conflicts, `SDRAM`/external accesses, IOP register accesses, multi-cycle moves, `IDLE`, the instruction cache, and the same table on the 21571 simulator.
 
 Update 2026-11-30: the remaining stall categories, the 21571 table (cold and warm) and the second-pass warm costs are in [sharc-stall-probes](sharc-stall-probes.md); the replay is `KNOWN_21489` / `KNOWN_21571` in `cycle_measured.rs` (the 21571 `jump next`, `call/rts` and loop costs are larger than the 21489 ones above).
+
+Update 2026-12-01: ADI's documented routine counts, the 2.12.1 simulator and the model side by side for seven libdsp routines (vector add and multiply, dot product, FIR, biquad, 64-point FFT) are in [cces-cycle-model-check](cces-cycle-model-check.md). The simulator's warm counts match the printed figures within 4 cycles (0.3 %) except the FFT (1.6 %); the model is 0.5 to 7.7 % below the simulator on them.
+
+| Routine (N = 100) | ADI header | Simulator warm | Model |
+|---|---|---|---|
+| `vecsaddf` pm/pm | 137 | 136 | 129 |
+| `vecvmltf` | 140 | 140 | 132 |
+| `firf` 16 taps | 1228 | 1232 | 1175 |
+| `cfft` 64 | 1158 | 1139 | 1112 |
+| `vecdotf` | none | 143 | 132 |
+| `vecsmltf` no-simd | 226 | 226 | 221 |
+| `biquad` 2 sections no-simd | 1546 | 1550 | 1543 |

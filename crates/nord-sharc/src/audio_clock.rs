@@ -137,9 +137,10 @@ pub const CCLK_2148X_HZ: f64 = pll2148x_cclk_hz(MASTER_HALF_HZ, PLL2148X_PLLM, P
 /// `CGU0_CTL.MSEL` of the ADSP-2157x chips (FX, PNO, ORG; both cores).
 ///
 /// VERIFIED: the `BIT SET USTAT1 0x1400; DM(0x3108D000) = USTAT1` pair in all six core images of
-/// OS v1.66 and v1.68 (`python tools/audio_clock.py cgu`); field `CTL[14:8]` with `DF = 0`
-/// (ASSUMED layout, `docs/research/dsp-frame-rate.md` section 4). `CSEL = 1` (so `CCLK = VCO`)
-/// is from the same note, not re-derived.
+/// OS v1.66 and v1.68 (`python tools/audio_clock.py cgu`); field `CTL[14:8]` with `DF = 0` is
+/// VERIFIED against `BITP_CGU_CTL_MSEL` and `BITM_CGU_CTL_MSEL` (`0x7F00`) of CCES 2.12.1
+/// `ADSP_21571.h` by `python tools/check_cces_blocks.py` (`docs/research/cces-block-header-check.md`).
+/// `CSEL = 1` (so `CCLK = VCO`) is from `docs/research/audio-clock.md`, not re-derived.
 pub const CGU_MSEL_2157X: u32 = 20;
 
 /// ADSP-2157x core clock if its `CLKIN` is [`MASTER_HALF_HZ`] (444.44 MHz, 10,240 cycles per frame).

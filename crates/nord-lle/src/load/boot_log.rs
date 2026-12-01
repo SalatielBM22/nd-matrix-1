@@ -2,7 +2,8 @@
 //! `docs/research/lle4-live-audio.md`): the log parser, the host wrapper that plays it on the first
 //! tick and the volume event that unmutes FX Core1.
 
-use crate::arm::ArmHost;
+use crate::arm::{ArmHost, ArmTierStats};
+use crate::tiers::ArmTier;
 use nord_arm::machine::system::Message;
 use nord_core::lle_io::PanelEvent;
 
@@ -87,6 +88,17 @@ impl<A: ArmHost> BootLogArm<A> {
 }
 
 impl<A: ArmHost> ArmHost for BootLogArm<A> {
+    fn bind_piano(
+        &mut self,
+        npno: &[u8],
+        entry: u32,
+        layer: crate::sound_bind::PianoLayer,
+        select_arg: u32,
+        dsp_ready: bool,
+    ) -> Result<String, String> {
+        self.inner
+            .bind_piano(npno, entry, layer, select_arg, dsp_ready)
+    }
     fn tick(&mut self) -> Result<(), String> {
         self.inner.tick()
     }
@@ -105,6 +117,15 @@ impl<A: ArmHost> ArmHost for BootLogArm<A> {
     }
     fn insns(&self) -> u64 {
         self.inner.insns()
+    }
+    fn set_tier(&mut self, tier: ArmTier) -> Result<(), String> {
+        self.inner.set_tier(tier)
+    }
+    fn tier(&self) -> ArmTier {
+        self.inner.tier()
+    }
+    fn tier_stats(&self) -> Option<ArmTierStats> {
+        self.inner.tier_stats()
     }
 }
 
@@ -249,5 +270,17 @@ mod tests {
             pressed: true
         }));
         assert_eq!((a.insns(), a.state_hash()), (1, 0));
+    }
+
+    /// The golden matrix switches the ARM tier of the host it built; a wrapper that dropped
+    /// `set_tier` would make every non-baseline row fail with "no tier".
+    #[test]
+    fn the_wrapper_passes_the_tier_through_to_the_inner_host() {
+        use crate::arm::FakeArm;
+        let mut a = BootLogArm::new(FakeArm::default(), vec![]);
+        a.set_tier(ArmTier::Superblock).unwrap();
+        assert_eq!(a.tier(), ArmTier::Superblock);
+        assert_eq!(a.inner.tier, ArmTier::Superblock);
+        assert!(a.tier_stats().is_none(), "the double has no counters");
     }
 }

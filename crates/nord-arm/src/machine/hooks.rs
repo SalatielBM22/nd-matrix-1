@@ -30,6 +30,12 @@ pub enum Hook {
     /// call) in `Machine::hit_counts`, then runs the instruction normally. For probes that ask
     /// "is this function ever called" without changing behaviour.
     Count,
+    /// Capture r0..r3 at a return site and run the instruction normally. Intended for bounded
+    /// probes that need actual firmware return values rather than an entry-only call count.
+    Capture,
+    /// Capture r0..r2 and lr at a function entry, then run the instruction normally. For bounded
+    /// dynamic caller tracing where a store wrapper's input arguments identify the operation.
+    CaptureCall,
     /// Served sound library: the file read `0xC0094EA0` (see `library.rs`).
     LibraryRead,
     /// Served sound library: the directory lookup `0xC0096264`.
@@ -104,6 +110,20 @@ impl Machine {
                 let args = [self.cpu.r[0], self.cpu.r[1], self.cpu.r[2], self.cpu.r[3]];
                 let e = self.hit_counts.entry(pc).or_insert((0, args));
                 *e = (e.0 + 1, args);
+                return false;
+            }
+            Hook::Capture => {
+                let rows = self.return_captures.entry(pc).or_default();
+                if rows.len() < super::RETURN_CAPTURE_CAP {
+                    rows.push([self.cpu.r[0], self.cpu.r[1], self.cpu.r[2], self.cpu.r[3]]);
+                }
+                return false;
+            }
+            Hook::CaptureCall => {
+                let rows = self.call_captures.entry(pc).or_default();
+                if rows.len() < super::CALL_CAPTURE_CAP {
+                    rows.push([self.cpu.r[0], self.cpu.r[1], self.cpu.r[2], self.cpu.r[14]]);
+                }
                 return false;
             }
         }
@@ -196,6 +216,51 @@ mod tests {
         assert!(!m.run_hook(0xC000_0000));
         assert_eq!(m.hit_counts[&0xC000_0000], (2, [8, 9, 0, 0]));
         assert!(!m.run_hook(0xC000_0004));
+    }
+
+    #[test]
+    fn has_hook_reports_registered_addresses_only() {
+        let mut m = m();
+        assert!(!m.has_hook(0xC000_0000));
+        m.add_hook(0xC000_0000, Hook::Count);
+        assert!(m.has_hook(0xC000_0000));
+        assert!(!m.has_hook(0xC000_0004));
+    }
+
+    #[test]
+    fn capture_hook_records_return_registers_and_runs_on() {
+        let mut m = m();
+        m.add_hook(0xC000_0000, Hook::Capture);
+        m.cpu.r[..4].copy_from_slice(&[0, 0x7c, 7, 0x1234]);
+        assert!(!m.run_hook(0xC000_0000));
+        assert_eq!(m.return_captures[&0xC000_0000], vec![[0, 0x7c, 7, 0x1234]]);
+        assert!(!m.run_hook(0xC000_0004));
+    }
+
+    #[test]
+    fn capture_hook_stops_recording_at_the_cap() {
+        let mut m = m();
+        m.add_hook(0xC000_0000, Hook::Capture);
+        for _ in 0..super::super::RETURN_CAPTURE_CAP + 5 {
+            assert!(!m.run_hook(0xC000_0000));
+        }
+        assert_eq!(
+            m.return_captures[&0xC000_0000].len(),
+            super::super::RETURN_CAPTURE_CAP
+        );
+    }
+
+    #[test]
+    fn capture_call_hook_records_lr_and_the_entry_arguments_and_runs_on() {
+        let mut m = m();
+        m.add_hook(0xC000_0000, Hook::CaptureCall);
+        m.cpu.r[..4].copy_from_slice(&[4, 0x9403e, 0, 0xDEAD]);
+        m.cpu.r[14] = 0xC001_2348;
+        assert!(!m.run_hook(0xC000_0000));
+        assert_eq!(
+            m.call_captures[&0xC000_0000],
+            vec![[4, 0x9403e, 0, 0xC001_2348]]
+        );
     }
 
     #[test]

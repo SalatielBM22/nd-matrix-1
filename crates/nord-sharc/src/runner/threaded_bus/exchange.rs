@@ -30,13 +30,26 @@ pub fn panic_text(payload: &(dyn Any + Send)) -> String {
 /// Step 3 for one node: the entries of `tick` into its FIFO.
 pub(super) fn route_in(plan: &Plan, slot: &mut NodeSlot, tick: u64) -> Result<(), Stop> {
     slot.acc.clear();
+    for (_, frames) in &mut slot.port_inputs {
+        frames.clear();
+    }
     for k in 0..slot.inputs.len() {
         let e = input_edge(plan, slot, k);
         let edge = &plan.edges[e];
         if !tick.is_multiple_of(plan.every[edge.from]) {
             continue;
         }
-        edge.ring.pop_add(tick, &mut slot.acc).map_err(|err| {
+        let target = match edge.to {
+            crate::runner::audio_bus::Dest::Node(_) => &mut slot.acc,
+            crate::runner::audio_bus::Dest::NodePort { port, .. } => slot
+                .port_inputs
+                .iter_mut()
+                .find(|(id, _)| *id == port)
+                .map(|(_, frames)| frames)
+                .expect("port input was built from the route list"),
+            crate::runner::audio_bus::Dest::Host => unreachable!("host route is not a node input"),
+        };
+        edge.ring.pop_add(tick, target).map_err(|err| {
             let what = match err {
                 PopErr::Empty => "no entry published".to_string(),
                 PopErr::Tick { found } => format!("entry of tick {found}"),
@@ -61,6 +74,19 @@ pub(super) fn route_in(plan: &Plan, slot: &mut NodeSlot, tick: u64) -> Result<()
             ),
         ));
     }
+    for (port, frames) in &slot.port_inputs {
+        if !slot
+            .port_fifos
+            .get_mut(port)
+            .expect("port FIFO was built from the route list")
+            .push_slice(frames)
+        {
+            return Err(Stop::Fail(
+                slot.index,
+                format!("input FIFO of node {} port {port} overflows", slot.index),
+            ));
+        }
+    }
     Ok(())
 }
 
@@ -84,7 +110,30 @@ pub(super) fn run_pass(
             }
         }
     }
-    let ran = catch_unwind(AssertUnwindSafe(|| slot.node.run_pass(&slot.input)));
+    for (port, frames) in &mut slot.port_inputs {
+        frames.clear();
+        let fifo = slot
+            .port_fifos
+            .get_mut(port)
+            .expect("port FIFO was built from the route list");
+        while frames.len() < slot.in_frames {
+            match fifo.pop() {
+                Some(f) => frames.push(f),
+                None => {
+                    frames.push([0.0; 2]);
+                    slot.underruns += 1;
+                }
+            }
+        }
+    }
+    let ports: Vec<_> = slot
+        .port_inputs
+        .iter()
+        .map(|(port, frames)| (*port, frames.as_slice()))
+        .collect();
+    let ran = catch_unwind(AssertUnwindSafe(|| {
+        slot.node.run_pass_with_ports(&slot.input, &ports)
+    }));
     let out = match ran {
         Ok(Ok(out)) => out,
         Ok(Err(e)) => {
@@ -103,6 +152,9 @@ pub(super) fn run_pass(
         }
     };
     slot.levels.input.add(&slot.input, tick);
+    for (_, frames) in &slot.port_inputs {
+        slot.levels.input.add(frames, tick);
+    }
     slot.levels.output.add(&out, tick);
     let ns = t0.elapsed().as_nanos() as u64;
     slot.ns += ns;

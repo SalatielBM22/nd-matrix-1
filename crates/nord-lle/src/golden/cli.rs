@@ -101,6 +101,15 @@ fn parse(args: &[String]) -> Result<Args, String> {
     Ok(a)
 }
 
+/// Prints the pending line of `sc` and returns `true` when the scenario cannot run yet.
+fn announce_pending(sc: &Scenario, out: &mut String) -> bool {
+    let Some(why) = sc.pending else {
+        return false;
+    };
+    let _ = writeln!(out, "{}: PENDING, not run ({why})", sc.name);
+    true
+}
+
 /// Runs the tool; `out` receives what it prints.
 pub fn run(args: &[String], out: &mut String) -> Result<bool, String> {
     let a = parse(args)?;
@@ -118,8 +127,7 @@ pub fn run(args: &[String], out: &mut String) -> Result<bool, String> {
     let mut ok = true;
     let mut wrote = false;
     for sc in &a.scenarios {
-        if let Some(why) = sc.pending {
-            let _ = writeln!(out, "{}: PENDING, not run ({why})", sc.name);
+        if announce_pending(sc, out) {
             continue;
         }
         if a.mode == Mode::Matrix {
@@ -286,13 +294,30 @@ mod tests {
             "pno-key @ 100",
             "org-key @ 100",
             "fx-chain @ 100",
+            "sy-key @ 100",
+            "smp-key @ 100",
             "replay bus=threaded threads=3",
         ] {
             assert!(out.contains(want), "{want}\n{out}");
         }
         assert!(
-            out.contains("sy-key: PENDING") && out.contains("smp-key: PENDING"),
-            "{out}"
+            !out.contains("PENDING"),
+            "every scenario runs now
+{out}"
+        );
+    }
+
+    #[test]
+    fn a_pending_scenario_is_listed_and_not_run() {
+        let mut s = *find("idle").unwrap();
+        let mut out = String::new();
+        assert!(!announce_pending(&s, &mut out) && out.is_empty());
+        s.pending = Some("waits for X");
+        assert!(announce_pending(&s, &mut out));
+        assert_eq!(
+            out,
+            "idle: PENDING, not run (waits for X)
+"
         );
     }
 

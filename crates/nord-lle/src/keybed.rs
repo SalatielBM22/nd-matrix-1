@@ -115,6 +115,17 @@ impl<A: ArmHost> PacedHost<A> {
 }
 
 impl<A: ArmHost> ArmHost for PacedHost<A> {
+    fn bind_piano(
+        &mut self,
+        npno: &[u8],
+        entry: u32,
+        layer: crate::sound_bind::PianoLayer,
+        select_arg: u32,
+        dsp_ready: bool,
+    ) -> Result<String, String> {
+        self.inner
+            .bind_piano(npno, entry, layer, select_arg, dsp_ready)
+    }
     fn tick(&mut self) -> Result<(), String> {
         if let Some(b) = self.pacer.step() {
             self.inner.midi(&[b]);

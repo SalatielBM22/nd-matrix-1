@@ -166,7 +166,11 @@ impl Core {
         let n = (code & 15) as usize;
         if (code >> 4) & 7 == 6 {
             return match n {
-                0 | 1 | 3 => self.pc, // FADDR/DADDR: ASSUMED equal to the pc (no pipeline model)
+                // FADDR/DADDR: ASSUMED equal to the pc (no pipeline model). Measured: this is wrong on both
+                // simulators (DADDR is the address two instructions ahead in straight-line code, FADDR a
+                // fixed fetch distance beyond; `docs/research/sharc-core-facts-probes.md`), the exact
+                // function of the fetch pipeline is not modelled, so the value is left as the pc.
+                0 | 1 | 3 => self.pc,
                 4 => self.pcstk(),
                 5 if self.sys.pc_overflow => 31,
                 5 => self.pc_depth() as u32,

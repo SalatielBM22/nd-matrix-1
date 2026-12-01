@@ -1,6 +1,8 @@
 //! L2 SRAM of the ADSP-2157x: 1 MiB of byte-addressed memory at `0x2000_0000`.
 //!
-//! VERIFIED: `SHARC/ldf/ADSP-SC573.ldf` (CCES 2.12.1) maps `0x20000000..0x200FFFFF` as L2 and the
+//! VERIFIED: `SHARC/ldf/ADSP-21571.ldf` (CCES 2.12.1, the `mem_L2*` segments are contiguous from
+//! `0x20000000` to `0x200FFFFF`, checked by `python tools/check_cces_blocks.py`; the SC573 file
+//! has the same map) maps L2 as 1 MiB and the
 //! ORG, PNO and FX loader streams place their DMA descriptor rings at `0x20004000` and their
 //! L2 data above `0x20080000` (`python tools/ns4_dsp_ldr.py IMAGE --blocks`).
 //! The backing store is allocated on first use so cores that never touch L2 pay nothing.

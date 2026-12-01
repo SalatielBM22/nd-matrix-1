@@ -10,7 +10,10 @@
 //!                [--warmup N] [--telemetry FILE] [--check-baseline]
 //!                [--tick-budget legacy|hardware|N] [--delivery] [--input-mode instant|paced]
 //!                [--cc TICK:CONTROLLER:VALUE]... [--boot-log FILE] [--volume 0..127]
-//!                [--library FILE.npno [--library-entry N]]
+//!                [--library FILE.npno [--library-entry N]] [--library-bind-after TICK] [--library-layer A|B]
+//!                [--library-second FILE.npno [--library-entry-second N]]
+//!                [--no-dsp-ready] [--trace-smp-voice]
+//!                [--dsp-message TICK:PATH:COMM:WORD:VALUE]...
 //!   DIR      image directory, layout in `nord_lle::load` (arm/, PNO/, ORG/, SY/, SMP/, FX/)
 //!   --ticks  ARM timer ticks to run after the boot (24,000 = 1 s of virtual time), default 2400
 //!   --runs   how many times to run the whole thing for the determinism check (default 2)
@@ -27,6 +30,9 @@
 //!            456 MHz / 24 kHz at CPI 1) or a count (`nord_lle::tick_budget`, D268)
 //!   --delivery  keeps the message log and prints the pass-and-order and content digests and the
 //!            delivery passes (the log grows with the run, so it is off by default)
+//!   --library-second  loads a second entry through `select(core, id, 1)`; --no-dsp-ready omits the
+//!            harness's ASSUMED GPIO/status ready hooks; --trace-smp-voice watches the SMP voice
+//!            records (`smp_trace.rs`, OQ50)
 //!   --boot-log / --volume  replay the recorded boot DSP stream and inject a master volume
 //!            event (`boot.rs`); without them every program renders digital silence
 //!   a fault in any run exits non-zero; data bytes (note, velocity) must be 0..=127
@@ -43,6 +49,7 @@ use nord_lle::tiers::{EngineTiers, SharcTier};
 use nord_sharc::audio_clock::FRAME_RATE_HZ;
 use nord_sharc::runner::audio::wav_bytes;
 use report::{level, ms, stage, write_msgs};
+use scheduled::ScheduledMessagesArm;
 use std::fmt::Write as _;
 use std::time::Instant;
 
@@ -54,6 +61,10 @@ mod boot;
 mod digests;
 #[path = "lle_engine_run/report.rs"]
 mod report;
+#[path = "lle_engine_run/scheduled.rs"]
+mod scheduled;
+#[path = "lle_engine_run/smp_trace.rs"]
+mod smp_trace;
 #[path = "lle_engine_run/tiers.rs"]
 mod tiers;
 
@@ -111,9 +122,6 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
                 arm.boot_insns,
                 arm.tick_insns
             );
-            if let Some(line) = a.boot.prepare(&mut arm)? {
-                let _ = writeln!(out, "{line}");
-            }
             let host: Box<dyn ArmHost> = match a.input {
                 InputMode::Instant => Box::new(arm),
                 mode => Box::new(PacedHost::new(arm, mode)),
@@ -126,7 +134,13 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
         ),
         (_, true) => Box::new(FakeArm::default()),
     };
+    let arm: Box<dyn ArmHost> = if a.dsp_messages.is_empty() {
+        arm
+    } else {
+        Box::new(ScheduledMessagesArm::new(arm, a.dsp_messages.clone()))
+    };
     let mut e = LleEngine::new(arm, chips, routes, Precision::Exact)?;
+    let library_bindings = a.boot.prepare()?;
     if let Some(h) = handles {
         e.attach_handles(h)?;
     }
@@ -143,6 +157,11 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
         }
         e.bind_smp(std::fs::read(p).map_err(|x| format!("{}: {x}", p.display()))?)?;
     }
+    let smp_trace_node = if a.trace_smp_voice {
+        Some(smp_trace::arm(&mut e)?)
+    } else {
+        None
+    };
     if a.dump_msgs.is_some() || a.delivery {
         e.record_messages();
     }
@@ -150,7 +169,14 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
     let mut next = 0;
     let t = Instant::now();
     let mut fault = None;
+    let mut libraries_bound = false;
     for tick in 0..a.ticks {
+        if !libraries_bound && !library_bindings.is_empty() && tick >= a.boot.bind_after() {
+            for line in boot::bind_all(&mut e.arm, &library_bindings, !a.boot.no_dsp_ready, tick)? {
+                let _ = writeln!(out, "{line}");
+            }
+            libraries_bound = true;
+        }
         while next < a.events.len() && a.events[next].0 <= tick {
             if !host.events.push(a.events[next].1) {
                 return Err(format!(
@@ -214,6 +240,9 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
             "SMP refill: descriptors {}, law ok {}, placed {}, rec11 {:?}",
             sr.descriptors, sr.law_ok, sr.placed, sr.rec11
         );
+    }
+    if let Some(i) = smp_trace_node {
+        smp_trace::report(&mut e, i, &mut out);
     }
     let (peak, rms, nz) = level(&e.host().left, &e.host().right);
     let _ = writeln!(out, "host: {} frames, nonzero {nz}, peak {peak:.6}, rms {rms:.6} (DSP frame rate {FRAME_RATE_HZ} Hz, not resampled)", e.host().left.len());

@@ -105,6 +105,8 @@ Run through the TpsdkServer debug API (`docs/research/sharc-seq/probe_p1_l2.py`,
 | P2..P7 (SEC, MDMA, SPI2/TRU) | Not measurable: the simulator has no peripheral model. Every access to the system MMR window (`0x3108C06C`, `0x3108C00C`, `0x3108D004`, `0x31046200`) prints `Unimplemented MMR Read from ...` and returns 0 (RCU0_MSG shows `0x000C0000`, the register-definition value, not behaviour). | model behaviour stays **ASSUMED**; needs silicon or the ARM-side trace |
 | P8 reset values | The same unimplemented-MMR reads: `0` for `RCU0_CRSTAT`, `CGU0_STAT`; `0x000C0000` for `RCU0_MSG` (definition default, not a measured reset). | `--dev` scripted values stay as they are |
 
+**Update 2026-12-01:** the ADSP-21573 functional simulator does model SEC, MDMA, TRU and the reset values, so P1 to P6 and P8 now run reproducibly (`docs/research/sharc-seq/periph_probe.py`, [sharc-periph-probes-21573](sharc-periph-probes-21573.md)); P7 (SPI2) still cannot be measured.
+
 Consequence for follow-up 1: probes P2..P7 cannot promote the SEC/DMA/SPI2 models; only L2 (P1) is settled. A core-executed confirmation (a program writing `SEC0_RAISE` and reading `SEC0_CSID1`) would only re-confirm the "Unimplemented MMR" behaviour and was not run.
 
 ## Implications

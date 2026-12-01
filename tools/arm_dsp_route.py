@@ -53,10 +53,16 @@ class ChipSpec:
     def flags(self) -> list[str]:
         """`sharc-live` flags of this chip."""
         if self.preset == "smp":  # same pass model as SY, SMP FIFO and ring tap (D185)
-            return ["--smp", "--fifo-pace", "1"]  # one ARM pair per interrupt (D200)
+            # one ARM pair per interrupt (D200); the `unpaced` token drops it for the census
+            # of docs/research/sy-fifo-pace-census.md
+            pace = [] if "unpaced" in self.window.split("+") else ["--fifo-pace", "1"]
+            return ["--smp", *pace]
         if self.preset == "sy":  # interrupt driven pass, no epdma, no level window (D153)
-            tokens = self.window.split("+")  # `epchain`, `paced` or `epchain+paced`
+            # `epchain`, `paced` (pace and bias), `paceonly` (pace without the bias), joined by `+`
+            tokens = self.window.split("+")
             paced = ["--fifo-pace", "1", "--index-bias", "0x80000"] if "paced" in tokens else []
+            if "paceonly" in tokens:
+                paced = ["--fifo-pace", "1"]
             return ["--sy", *(["--epchain"] if "epchain" in tokens else []), *paced]
         out = [f"--{self.preset}", "--epdma"]
         if self.window:
