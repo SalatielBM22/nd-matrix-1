@@ -144,6 +144,15 @@ fn print_state(tag: &str, s: &SoundState) {
     );
 }
 
+/// Prints the sound-object state of the booted `arm` under `tag`.
+fn show_state(arm: &mut Arm0, tag: &str, mgrs: [u32; 2]) {
+    let objs = find_objects(&mut |a| arm.machine.read32(a));
+    print_state(
+        tag,
+        &read_state(&mut |a| arm.machine.read32(a), mgrs, &objs),
+    );
+}
+
 fn count_by_comm(msgs: &[nord_arm::machine::grouper::Message], counts: &mut [u64; 8]) {
     for m in msgs {
         counts[usize::from(m.comm).min(7)] += 1;
@@ -252,17 +261,11 @@ fn run(args: &[String]) -> Result<(), String> {
     if let Some((raw, entry, kind)) = library(args)? {
         let r = bind_library(&mut arm.machine, &raw, entry, kind)?;
         println!("bind_library entry {entry}: {r:x?}");
-        let objs = find_objects(&mut |a| arm.machine.read32(a));
-        print_state(
-            "after load and select",
-            &read_state(&mut |a| arm.machine.read32(a), mgrs, &objs),
-        );
+        show_state(&mut arm, "after load and select", mgrs);
     }
     if let Some((path, entry, select_arg)) = second::parse(args)? {
         println!("{}", second::bind(&mut arm, &path, entry, select_arg)?);
-        let objs = find_objects(&mut |a| arm.machine.read32(a));
-        let st = read_state(&mut |a| arm.machine.read32(a), mgrs, &objs);
-        print_state("after second select", &st);
+        show_state(&mut arm, "after second select", mgrs);
     }
     let msg_cap: usize = arg(args, "--msgs-after-note").map_or(Ok(0), |v| {
         v.parse().map_err(|e| format!("--msgs-after-note: {e}"))
