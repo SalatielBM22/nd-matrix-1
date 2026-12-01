@@ -10,6 +10,14 @@ use nord_lle::load::{master_volume_message, parse_boot_log, BootLogArm};
 use nord_lle::sound_bind::PianoLayer;
 use std::path::PathBuf;
 
+/// Parses the numeric value of `flag`.
+fn parse_num<T: std::str::FromStr>(flag: &str, v: &str) -> Result<T, String>
+where
+    T::Err: std::fmt::Display,
+{
+    v.parse().map_err(|e| format!("{flag}: {e}"))
+}
+
 #[derive(Debug)]
 pub struct PianoBinding {
     pub bytes: Vec<u8>,
@@ -46,19 +54,11 @@ impl BootOpts {
             "--boot-log" => self.log = Some(value()?.into()),
             "--library" => self.library = Some(value()?.into()),
             "--library-entry" => {
-                self.library_entry = Some(
-                    value()?
-                        .parse()
-                        .map_err(|e| format!("--library-entry: {e}"))?,
-                );
+                self.library_entry = Some(parse_num("--library-entry", &value()?)?)
             }
             "--library-second" => self.library_second = Some(value()?.into()),
             "--library-bind-after" => {
-                self.library_bind_after = Some(
-                    value()?
-                        .parse()
-                        .map_err(|e| format!("--library-bind-after: {e}"))?,
-                );
+                self.library_bind_after = Some(parse_num("--library-bind-after", &value()?)?)
             }
             "--library-layer" => {
                 self.library_layer = match value()?.to_ascii_uppercase().as_str() {
@@ -68,11 +68,7 @@ impl BootOpts {
                 }
             }
             "--library-entry-second" => {
-                self.library_entry_second = Some(
-                    value()?
-                        .parse()
-                        .map_err(|e| format!("--library-entry-second: {e}"))?,
-                );
+                self.library_entry_second = Some(parse_num("--library-entry-second", &value()?)?)
             }
             "--no-dsp-ready" => self.no_dsp_ready = true,
             "--volume" => {
@@ -128,10 +124,9 @@ impl BootOpts {
         }];
         if let Some(path) = &self.library_second {
             let raw = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
-            let entry = self.library_entry_second.unwrap_or(2);
             requests.push(PianoBinding {
                 bytes: raw,
-                entry,
+                entry: self.library_entry_second.unwrap_or(2),
                 layer: self.library_layer,
                 select_arg: 1,
             });
@@ -156,7 +151,7 @@ impl BootOpts {
 }
 
 /// Serves and selects every request on `arm` at ARM tick `tick` (after the firmware's setup, the
-/// library bind of a52-library-bind s8); one report line per request. `dsp_ready` installs the
+/// library bind of a52-library-bind s6); one report line per request. `dsp_ready` installs the
 /// harness's ASSUMED GPIO/status ready hooks.
 pub fn bind_all(
     arm: &mut dyn ArmHost,

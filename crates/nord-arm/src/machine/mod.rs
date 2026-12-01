@@ -49,9 +49,13 @@ pub const LOW_MEMORY: u32 = 0x1_0000;
 pub const HOOK_SPIN: u32 = 64;
 /// Entries kept in `null_calls`; later ones only increment `null_call_count`.
 pub const NULL_CALL_CAP: usize = 4096;
-/// Maximum captured register rows per `Hook::Capture` address.
+/// Maximum captured register rows per `Hook::Capture` address. ASSUMED: a memory bound chosen so a
+/// probe run stays small, not measured; rows past it are dropped. Confirm by a run whose capture
+/// count stays below it (`hooks.rs` test `capture_hook_stops_recording_at_the_cap` checks the cut-off).
 pub const RETURN_CAPTURE_CAP: usize = 4096;
-/// Maximum captured caller-register rows per `Hook::CaptureCall` address.
+/// Maximum captured caller-register rows per `Hook::CaptureCall` address. ASSUMED: a memory bound
+/// chosen so a probe run stays small, not measured; rows past it are dropped. Confirm by a run whose
+/// capture count stays below it (the 8,192 is twice the return cap by choice, not by evidence).
 pub const CALL_CAPTURE_CAP: usize = 8192;
 
 /// Why [`Machine::run`] returned.
