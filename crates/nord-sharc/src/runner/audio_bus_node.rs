@@ -17,6 +17,13 @@ use crate::core::Core;
 /// Bus port that feeds the SMP serial receive frames of FX Core1.
 pub const SMP_FX_PORT: u32 = 1;
 
+/// First word of the FX1 SPORT receive block that `SMP_FX_PORT` frames are written to.
+///
+/// ASSUMED: `DM(0xC0234)` is taken from `piano-receiver-scale.md` s1; no test reads the firmware
+/// listing, so it is a document cross-reference. It would become VERIFIED with a test that reads
+/// the receive-block address from the local image; a wrong value leaves the SMP input silent.
+pub const FX1_SMP_RECEIVE_BASE: u32 = 0xC_0234;
+
 /// Where the frames a pass produced are read.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum OutTap {
@@ -154,7 +161,7 @@ impl BusNode for CoreNode {
         }
         for (port, frames) in ports {
             if *port == SMP_FX_PORT {
-                write_smp_tdm_frames(&mut self.job.core, 0xC_0234, frames);
+                write_smp_tdm_frames(&mut self.job.core, FX1_SMP_RECEIVE_BASE, frames);
             }
         }
         let (steps, idle) = self.job.run_pass();

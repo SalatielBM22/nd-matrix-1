@@ -39,6 +39,7 @@ pub fn smp_gate_store_calls(machine: &Machine) -> BTreeMap<(u32, u32, u32), usiz
     }
     calls
 }
+use nord_lle::arm::Arm0;
 
 /// Functions of the sound chain counted by `Hook::Count` (entry addresses, OS v1.66,
 /// `piano-sound-load.md` s1 to s4, `tools/arm_keydown.py` and `keydown-paths.md`; names are this
@@ -188,6 +189,36 @@ pub fn smp_store_lines(m: &Machine) -> Vec<String> {
         ));
     }
     lines
+}
+
+/// `Arm0::boot` with a `Hook::Count` at entry, call-site, and return PCs in `WATCH`. Return-site
+/// counters record the firmware storage routines' actual `r0` result while executing normally.
+pub fn boot_counting(code: &[u8], sram: &[u8], eeprom: Option<&[u8]>) -> Result<Arm0, String> {
+    use nord_arm::machine::idle::IdleStats;
+    use nord_arm::machine::Stop;
+    use nord_lle::arm::BOOT_BUDGET;
+    let mut m = Machine::new();
+    m.prepare_system(code, sram)
+        .map_err(|s| format!("init array stopped: {}", m.stop_reason(s)))?;
+    if let (Some(e), Some(i2c)) = (eeprom, m.bus.i2c.as_mut()) {
+        i2c.load_image(e);
+    }
+    for (a, _) in WATCH {
+        m.add_hook(a, hook_for(a));
+    }
+    let mut idle = IdleStats::default();
+    let (n, _, stop) = m.boot_system(BOOT_BUDGET, &mut idle);
+    if stop != Stop::Until && stop != Stop::StopPc {
+        return Err(format!("boot ended with {stop:?} at pc {:#x}", m.cpu.pc()));
+    }
+    Ok(Arm0::from_booted(m, n))
+}
+
+pub fn print_hits(m: &Machine) {
+    println!("  watched calls (count, r0..r3 of the last call):");
+    for (a, name) in WATCH {
+        println!("    {}", hit_line(m, a, name));
+    }
 }
 
 #[cfg(test)]
