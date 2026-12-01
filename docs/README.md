@@ -75,6 +75,7 @@ Canonical documentation for the **ND Matrix 1** project (interoperability, resea
 | [research/sharc-bitfifo.md](research/sharc-bitfifo.md) | Shifter bit FIFO (`BITDEP`, `BITEXT`, `BFFWRP`) |
 | [research/sharc-loops.md](research/sharc-loops.md) | Arithmetic loops and the probe harness |
 | [research/sharc-cycle-costs.md](research/sharc-cycle-costs.md) | Branch, loop and memory cycle costs: simulator against the model |
+| [research/cces-cycle-model-check.md](research/cces-cycle-model-check.md) | ADI's documented libdsp cycle counts against the 2.12.1 simulator and the model |
 | [research/sharc-stall-probes.md](research/sharc-stall-probes.md) | Stall-category cycle probes on the 21489 and 21571; 21489 and 21573 simulator inventory |
 | [research/sharc-sru-routes.md](research/sharc-sru-routes.md) | SRU/DAI/DPI routing writes of SY1SY2 and SMP decoded to named routes with the CCES 21489 tables |
 | [research/sharc-sru-model.md](research/sharc-sru-model.md) | SRU register replay from the hardware reset values, the generated table, and the SY1SY2 FIFO index fix (D273) |

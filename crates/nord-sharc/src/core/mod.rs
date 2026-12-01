@@ -94,6 +94,8 @@ mod cycle_measured;
 mod irq_entry_measured;
 #[cfg(all(test, feature = "jit"))]
 mod jit_diff;
+#[cfg(test)]
+mod libdsp_cycles_measured;
 mod longword;
 #[cfg(test)]
 mod loopcost_measured;
