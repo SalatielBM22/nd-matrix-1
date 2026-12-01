@@ -26,4 +26,4 @@ No difference found; the tags in `vectors.rs` and `interrupts.rs` are now VERIFI
 ## Follow-ups
 
 * `ENTRY_STALL = 4` (cycles from recognising an interrupt to the first vector instruction) stays ASSUMED. The CCES C runtime installs these vectors, so a simulator probe would run ADI's dispatcher too; the fixture would then have to include that library code. Not built.
-* `SHARC/lib/src/crt_src/214xx_hdr.asm` (start-up) and `libcc_src` could be compared with the boot behaviour of the model; not done.
+* `SHARC/lib/src/crt_src/214xx_hdr.asm` (start-up) was compared with the firmware: no window of it occurs in the five images, see [cces-startup-boot-check](cces-startup-boot-check.md) (`libcc_src` run-time files were checked in [adi-lib-vs-firmware](adi-lib-vs-firmware.md)).
