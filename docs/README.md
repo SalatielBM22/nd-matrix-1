@@ -62,6 +62,7 @@ Canonical documentation for the **ND Matrix 1** project (interoperability, resea
 | [research/dsp-image-hunt.md](research/dsp-image-hunt.md) | Finding and cutting the five DSP images, instruction census, loader streams |
 | [research/sharc-chip-identity.md](research/sharc-chip-identity.md) | FX / PNO / ORG on ADSP-2157x, SY1SY2 / SMP on ADSP-2148x; probes P1..P8 |
 | [research/dsp-boot-gate-registers.md](research/dsp-boot-gate-registers.md) | DSP boot wait loops: `CGU0_STAT`, `RCU0_MSG`, `RCU0_CRSTAT` bits named against the CCES headers |
+| [research/cces-startup-boot-check.md](research/cces-startup-boot-check.md) | ADI loader kernels and start-up code against the firmware boot kernel and vector tables (`tools/check_cces_boot.py`) |
 | [research/periph-header-check.md](research/periph-header-check.md) | SPI2, DMA, TRU and SEC constants of the DSP peripheral model checked against the CCES headers |
 | [research/sharc-plus.md](research/sharc-plus.md) | SHARC+ differences measured on the ADSP-21571 simulator |
 | [research/sharc-census-diff.md](research/sharc-census-diff.md) | Every firmware instruction, model against simulator |
