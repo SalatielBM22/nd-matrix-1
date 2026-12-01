@@ -27,6 +27,10 @@ pub const AUDIO_VECTOR: u8 = 17;
 pub const FIFO_BASE: u32 = 0x9_3046;
 /// DMA write index of the FIFO (`DM(0x2400)`, read by the ISR at `0x1C0638`).
 pub const FIFO_INDEX: u32 = 0x2400;
+/// Default ARM pacing: pairs per audio interrupt for the SY and SMP chips (D275).
+/// EMPIRICAL: SY census 10 of 10 voice paced against 6 of 10 unpaced, SMP bit exact (D205);
+/// `docs/research/sy-fifo-pace-census.md`. The real ARM pair rate on the SY path is ASSUMED 1.
+pub const DEFAULT_PACE: usize = 1;
 /// Maximum pairs the ISR takes per interrupt (`DM(0x92180)`, set by the start-up code).
 pub const FIFO_CAP: u32 = 0x9_2180;
 /// Voice records: word 0 of voice 0 (VERIFIED `sharc-ref` `script.rs`: the state word is `+0x14`), stride.
@@ -79,7 +83,7 @@ pub struct SyModel {
     cap_addr: u32,
     smp: bool,
     /// ARM pacing: at most this many queued pairs enter the FIFO per audio interrupt (`--fifo-pace`,
-    /// D200; 0 = the whole queue up to the ISR cap, the earlier behaviour).
+    /// D200; default [`DEFAULT_PACE`] (D275); 0 = the whole queue up to the ISR cap, the opt-out).
     pub pace: usize,
     /// SMP ring tap: read the half the pointer does NOT hold on entry (`H 1`, OQ41 ring half test).
     pub other_half: bool,
@@ -167,7 +171,7 @@ impl SyModel {
             index_bias: live_smp::INDEX_BIAS,
             cap_addr: FIFO_CAP,
             smp: false,
-            pace: 0,
+            pace: DEFAULT_PACE,
             other_half: false,
             bus_tap: None,
             bus_file: None,
@@ -189,6 +193,22 @@ impl SyModel {
             other_half: false,
             ..Self::new(isrs_per_pass)
         }
+    }
+
+    /// Sets the pairs per audio interrupt (`--fifo-pace`; `0` = the whole queue up to the ISR cap).
+    pub fn with_pace(mut self, pace: usize) -> Self {
+        self.pace = pace;
+        self
+    }
+
+    /// Delivers every queued pair up to the ISR cap per interrupt (pace 0, the D275 opt-out). The
+    /// engine and golden node builders use it for the recorded boot log: its command groups (for
+    /// example `DM(0x92518) = 1`, command pairs `0x08000000..`, `DM(0x92518) = 0`, SMP) must arrive in
+    /// one interrupt, and delivered one pair at a time the audio ISR does not finish
+    /// (`interrupt 17 not finished in 2000000 steps`, pc `0x1c086d` SY, `0x1c0f7f` SMP; EMPIRICAL,
+    /// `lle_golden` idle at tick 0, 2026-12-01).
+    pub fn unpaced(self) -> Self {
+        self.with_pace(0)
     }
 
     /// Sets the offset the ISR adds to `DM(0x2400)` (`--index-bias`; `0` restores the plain address

@@ -98,7 +98,8 @@ impl IsrDrive {
                 SyModel::smp(SY_ISRS)
             } else {
                 SyModel::new(SY_ISRS)
-            },
+            }
+            .unpaced(), // D275: recorded ARM streams arrive in groups
             stats: IsrStats::default(),
         }
     }
