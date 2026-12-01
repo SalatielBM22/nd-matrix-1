@@ -6,6 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [D275](#d275-the-synth-stage-unit-is-1000-at-2f-and-the-ladder24-cutoff-law-is-the-linear-ramp-position-opt-in---synth-ladder-law-no-default-moves) | 2026-12-01 | The synth stage unit is 1.000 at 2F; the Ladder24 cutoff is the firmware ramp position, opt-in `--synth-ladder-law`; no default moves |
 | [D273](#d273-the-sy-and-smp-chips-boot-with-the-sru-reset-values-and-the-sru-table-comes-from-cces-the-sy1sy2-fifo-bias-stays-opt-in) | 2026-11-30 | The SY and SMP chips boot with the SRU reset values and the SRU table comes from CCES; the SY1SY2 FIFO bias stays opt-in | proposed |
 | [D272](#d272-ci-runs-dependencies-at-opt-level-2-with-line-tables-only-debuginfo-docs-only-prs-skip-the-rust-jobs-and-the-plugin-bundle-is-its-own-job) | 2026-11-29 | CI runs dependencies at opt-level 2 with line-tables-only debuginfo, docs-only PRs skip the Rust jobs, and the plugin bundle is its own job | proposed |
 | [D271](#d271-uart2-is-a-midi-rate-uart-with-a-full-midi-parser-and-no-keybed-route-was-found-the-lle-input-gets-an-opt-in-paced-mode-and-keeps-the-instant-path-as-default) | 2026-11-28 | UART2 is a MIDI-rate UART with a full MIDI parser and no keybed route was found; the LLE input gets an opt-in paced mode and keeps the instant path as default | proposed |
@@ -2883,6 +2884,16 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** The only report we have for #629 is the host's dialog. A panic hook cannot see an access violation, and after the DLL is unloaded no code of ours runs, so a report from this crate could not have diagnosed it. Catching it would need a process-wide structured exception handler inside a host we do not own, which also sees other plugins' crashes: rejected on privacy and safety grounds. No other user-reported crash is on record as a panic, so the benefit of a panic report is unmeasured.
 - **Alternatives:** (a) panic hook now (cheap, but no reported case and it would not have helped #629); (b) vectored exception handler writing module and offset (the only thing that would have named the address, rejected above); (c) automatic upload (rejected: nothing leaves the machine without an explicit opt-in, and no service exists).
 - **Impact:** None in code. Revisit when a user reports a panic, or when a crash is reproduced that a local file would have explained.
+
+### D275. The synth stage unit is 1.000 at 2F and the Ladder24 cutoff law is the linear ramp position (opt-in `--synth-ladder-law`); no default moves
+
+- **Status:** proposed 2026-12-01 (beans `ns4-8hex`, `ns4-jfr9`, `ns4-9bvp`, `ns4-nx7n`, `ns4-uons`).
+- **Decided by:** agent; owner to confirm.
+- **Context:** OQ22 listed five facts the fitted synth filter factors absorb: stage calls per frame, LFO scale, strip words under modulation, the Ladder24 position word, and the SUPER LP24 4.4. [synth-filter-open-facts](research/synth-filter-open-facts.md) measures them on the real ORG core 2 image and the live A:27 stream.
+- **Decision:** (1) The stage runs at `2F`: 16 calls per pass with a voice word, and display over `2F atan(R) / pi` is 1.000 on the 20 oracle base rows (the 1.0147 of D121 carried a +25 cent probe offset; `--synth-fw-filter` keeps it, it was scored with it). (2) `W28` equals the pass smoother of `128 knob / 127` under envelope, key and LFO depth; the running LFO scale is not measurable in the harness and stays open. (3) The Ladder24 stage takes the linear ramp `R = 0.36083 + 0.0079301 (knob - 52)` as its position; opt-in `--synth-ladder-law` feeds it that position with type factor 1.0. (4) The SUPER LP24 derived total is 1.0 against the fitted 1.98. No default changes (D22).
+- **Why:** The ramp position and the coefficient rows are firmware facts (VERIFIED, table CSV), so the 0.8 is not a stage property. On 12 Part A clips the law moves only the three Ladder24 clips and the same-build mean goes 2.393 to 2.353 (`synth_leaky` 1.93 to 1.28, `synth_phat3` 2.28 to 2.46), so it is not a flip.
+- **Alternatives:** flip the Ladder law now (rejected: `synth_phat3` gets worse, D22); change `--synth-fw-filter` to unit 1.0 (rejected: re-scoring needed, no benefit for the default); lower the SUPER factor to 2.2547 (rejected: one clip).
+- **Impact:** `synth/fw_ladder_law.rs`, `synth/render.rs`, `render_opts.rs`, `tools/synth_ladder_law.py`, data CSV, spec `synth-engine.md` s4.6. Closes OQ22 items 1, 3, 4, 5 (derivation); item 2 (running LFO scale) stays open.
 
 ### D273. The SY and SMP chips boot with the SRU reset values and the SRU table comes from CCES; the SY1SY2 FIFO bias stays opt-in
 

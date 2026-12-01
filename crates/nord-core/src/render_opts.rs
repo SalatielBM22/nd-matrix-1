@@ -410,6 +410,9 @@ pub struct FirmwareOptions {
     /// `--synth-fw-env-law`: `SynthLayer::fw_env_law` (filter envelope and cutoff LFO in semitones
     /// of the stage coefficient, `127 / 12` octaves at full amount; oracle composition, D200 / D207).
     pub synth_fw_env_law: bool,
+    /// `--synth-ladder-law`: `SynthLayer::fw_ladder_law` (Ladder24 stage at the firmware cutoff
+    /// position, type factor 1.0, D275). Strip chain only.
+    pub synth_ladder_law: bool,
     /// `--synth-fw-adr-law`: `SynthLayer::fw_adr_law` (amp attack scaled by the key velocity, decay
     /// record sustain 0.5, oracle envelope law, D210). Strip chain only.
     pub synth_fw_adr_law: bool,
@@ -511,6 +514,7 @@ impl Default for FirmwareOptions {
             synth_unison_weights: false,
             synth_filter_gain: false,
             synth_fw_env_law: false,
+            synth_ladder_law: false,
             synth_fw_adr_law: false,
             synth_settled_rates: false,
             synth_osc_env_morph: false,
@@ -547,6 +551,7 @@ impl FirmwareOptions {
             synth_unison_weights: false,
             synth_filter_gain: false,
             synth_fw_env_law: false,
+            synth_ladder_law: false,
             synth_fw_adr_law: false,
             synth_settled_rates: false,
             synth_osc_env_morph: false,
@@ -612,6 +617,7 @@ impl FirmwareOptions {
             synth_unison_weights: false,
             synth_filter_gain: false,
             synth_fw_env_law: false,
+            synth_ladder_law: false,
             synth_fw_adr_law: false,
             synth_settled_rates: false,
             synth_osc_env_morph: false,
@@ -760,6 +766,7 @@ impl FirmwareOptions {
         o.synth_stage3 |= has("--synth-stage3");
         o.synth_unison_weights |= has("--synth-unison-weights");
         o.synth_fw_env_law |= has("--synth-fw-env-law");
+        o.synth_ladder_law |= has("--synth-ladder-law");
         o.synth_fw_adr_law |= has("--synth-fw-adr-law");
         o.synth_settled_rates |= has("--synth-settled-rates");
         o.synth_osc_env_morph |= has("--synth-osc-env-morph");
@@ -1159,6 +1166,9 @@ impl FirmwareOptions {
         engine.synth_a.fw_env_law = self.synth_fw_env_law;
         engine.synth_b.fw_env_law = self.synth_fw_env_law;
         engine.synth_c.fw_env_law = self.synth_fw_env_law;
+        engine.synth_a.fw_ladder_law = self.synth_ladder_law;
+        engine.synth_b.fw_ladder_law = self.synth_ladder_law;
+        engine.synth_c.fw_ladder_law = self.synth_ladder_law;
         engine.synth_a.fw_adr_law = self.synth_fw_adr_law;
         engine.synth_b.fw_adr_law = self.synth_fw_adr_law;
         engine.synth_c.fw_adr_law = self.synth_fw_adr_law;
@@ -1345,6 +1355,9 @@ impl FirmwareOptions {
         }
         if self.synth_fw_env_law {
             parts.push("fw-env-law".into());
+        }
+        if self.synth_ladder_law {
+            parts.push("ladder-law".into());
         }
         if self.synth_fw_adr_law {
             parts.push("fw-adr-law".into());
@@ -1852,6 +1865,18 @@ mod tests {
         assert_eq!(e.synth_b.unison_gain, 1.414);
         assert!(FirmwareOptions::from_args(&["--synth-unison-gain".into(), "x".into()]).is_err());
         assert!(FirmwareOptions::from_args(&["--synth-unison-gain".into(), "99".into()]).is_err());
+    }
+
+    #[test]
+    fn synth_ladder_law_flag_parses_applies_and_is_off_by_default() {
+        let d = FirmwareOptions::from_args(&[]).unwrap();
+        assert!(!d.synth_ladder_law && !d.summary().contains("ladder-law"));
+        let o = FirmwareOptions::from_args(&["--synth-ladder-law".into()]).unwrap();
+        assert!(o.synth_ladder_law && o.summary().contains("ladder-law"));
+        let mut e = Stage4Engine::new(48_000.0);
+        assert!(!e.synth_a.fw_ladder_law);
+        o.apply_to(&mut e);
+        assert!(e.synth_a.fw_ladder_law && e.synth_b.fw_ladder_law && e.synth_c.fw_ladder_law);
     }
 
     #[test]

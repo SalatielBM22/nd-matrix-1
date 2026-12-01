@@ -20,10 +20,13 @@
 //!   the file's filter type through an identity table (VERIFIED, 18 of 18 layers,
 //!   `docs/research/synth-filter-links.md` s1).
 //!
-//! What stays ASSUMED is the unit: the display shows `1.971 x` the natural frequency
-//! `F atan(R) / pi` ([`DISPLAY_OVER_NATURAL`]). The stage entry runs 4 samples per call and 16
-//! calls per pass (VERIFIED, `tools/synth_filter_links.py calls`), so the stage rate is `2 F` when
-//! a pass is two frames ([`UNIT_2F`], `docs/research/synth-filter-links.md` s3).
+//! **Unit (D275, `docs/research/synth-filter-open-facts.md` s2):** the stage rate is `2 F` and the
+//! panel cutoff is the corner at that rate to **0.003 %** on the oracle base rows
+//! ([`UNIT_2F_BASE`] = 1.0, knobs 0..=114, 440.00 Hz at knob 60). The 1.971 of
+//! [`DISPLAY_OVER_NATURAL`] was measured with a synthetic voice word that adds 25 cent
+//! (`2 / 1.971 = 1.0147`, [`UNIT_2F`]); both are kept because the shortcut flag
+//! `--synth-fw-filter` (D121) is defined on them. The stage entry runs 4 samples per call and 16
+//! calls per pass (VERIFIED, `tools/synth_filter_links.py calls`).
 
 /// VERIFIED: the settled table position is `128 w` above the centre (`w = knob / 127 - 0.5`),
 /// i.e. `128 knob / 127` (`tools/synth_filter_links.py res`, passes up to 6000, error < 0.01).
@@ -41,6 +44,10 @@ pub const UNIT_F: f32 = 1.0 / DISPLAY_OVER_NATURAL;
 /// the 4-samples-per-call and 16-calls-per-pass counts and the pass = 2 frames envelope timing;
 /// a direct capture of the hardware corner would confirm it.
 pub const UNIT_2F: f32 = 2.0 / DISPLAY_OVER_NATURAL;
+/// VERIFIED (D275): panel cutoff over the stage corner `2 F atan(R) / pi` of the oracle base rows
+/// (`docs/research/data/synth-cutoff-env-oracle.csv`, kind `base`, knobs 0..=114): 1.0 within 0.003 %.
+/// `--synth-filter-law 1.0` is the derived unit; `UNIT_2F` carries a 25 cent offset of the old probe.
+pub const UNIT_2F_BASE: f32 = 1.0;
 
 /// Table position (`0..=127.999`) of the firmware resonance word for a panel resonance `0..=1`
 /// (`knob / 127`), the settled value of the pass smoother.
@@ -90,6 +97,34 @@ mod tests {
         let top = TablePos::from_resonance(resonance_for_table(1.0));
         assert_eq!(top.idx, 127);
         assert!(top.fr > 0.99);
+    }
+
+    /// VERIFIED (D275): at the stage rate `2 F` the oracle base `R` of knobs 0..=114 is the panel
+    /// cutoff `13.75 * 2^(knob / 12)` to 0.003 %: the unit of the corner is 1.0, not `UNIT_2F`.
+    #[test]
+    fn oracle_base_rows_give_the_unit_one_at_two_f() {
+        const CSV: &str =
+            include_str!("../../../../docs/research/data/synth-cutoff-env-oracle.csv");
+        let mut n = 0;
+        for line in CSV.lines().skip(1).filter(|l| l.starts_with("base,")) {
+            let f: Vec<&str> = line.split(',').collect();
+            let (knob, r): (f32, f32) = (f[1].parse().unwrap(), f[4].parse().unwrap());
+            if knob > 114.0 {
+                continue; // above the panel table the knob clips (`R` up to 1.7)
+            }
+            let corner = crate::synth::fw_hz_of_r(r);
+            let panel = crate::synth::fw_cutoff_hz_of_knob(knob);
+            assert!(
+                (corner / panel / UNIT_2F_BASE - 1.0).abs() < 5e-5,
+                "knob {knob}: {corner} vs {panel}"
+            );
+            n += 1;
+        }
+        assert_eq!(n, 20);
+        assert!(
+            (UNIT_2F / UNIT_2F_BASE - 1.0147).abs() < 1e-3,
+            "the old probe unit is 25 cent sharp"
+        );
     }
 
     #[test]
