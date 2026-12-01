@@ -6,6 +6,8 @@
 
 ## 1. Answer
 
+> **Superseded in part by [a52-library-bind](a52-library-bind.md) section 6.** The exact-silent results of sections 1 and 4 and of the matched attempt below are the configuration "bind at tick 0, no SMP post-stage write". Writing the six SMP post-stage words makes the first note audible and the bind timing does not matter, so the causes named for the silence in this document (unbound sound, library, EEPROM) are not what keeps the exact side silent; the measurements stay.
+
 | Item | Result | Tag |
 |---|---|---|
 | Fast engine | audible: peak -13.1 / -14.8 dBFS (L/R), RMS -31.2 dBFS, 4.5 s, 216,000 frames at 48 kHz | EMPIRICAL (run) |
@@ -107,6 +109,8 @@ Reading:
 The `B3 Old Forest` row reproduces [lle4-live-audio](lle4-live-audio.md) s3 to the printed digits (0.099016, 0.014963, first non-zero tick 1,809). The `B3 Chords n Solo` row reproduces its documented "FX1 outputs nothing without an enabled effect" (pno1 peak 0.069128 there for 6,000 ticks). So the harness is the one that produced the existing audible organ render, and A:52 is silent where it works. The 108,000-tick runs took 619.5 s and 619.9 s (137.7x slower than real time, 4.5 s virtual, DSP bus 97 % of it).
 
 ## 5. Fast engine numbers (for the day a comparison exists)
+
+> **Superseded in part by [a52-library-bind](a52-library-bind.md) section 6.** The exact-silent results of sections 1 and 4 and of the matched attempt below are the configuration "bind at tick 0, no SMP post-stage write". Writing the six SMP post-stage words makes the first note audible and the bind timing does not matter, so the causes named for the silence in this document (unbound sound, library, EEPROM) are not what keeps the exact side silent; the measurements stay.
 
 `python tools/wav_stats.py fast.wav` (EMPIRICAL, one render):
 

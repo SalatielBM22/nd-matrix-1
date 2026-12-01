@@ -21,9 +21,9 @@ A non-silent exact render of a piano program, so fast-versus-exact can be scored
 ## Acceptance Criteria
 
 - [x] Trace what the SMP chip does with the voice record at `0x92856` (reads, stream, output) after the note-on (`--trace-smp-voice`, s5; capped sample)
-- [ ] Bind a second entry on layer 1 (`select(core, id, 1)`) and say whether the second key event / voice frame / voice start appear (tooling added; result ASSUMED until reproduced)
+- [x] Bind a second entry (`select(core, id, 1)`) and say whether the second key event / voice frame / voice start appear (no: counts stay at 1, `[core+8]` stays 0; a52-library-bind s6)
 - [ ] Re-run with the timer latency constants of PR #752 (START 1, STOP 2) and say whether SMP output changes (not reproduced)
-- [ ] Say whether the assumed DSP-ready hooks (`GpioReady`, `StatusReady`) change the SMP result (`--no-dsp-ready` added; result not reproduced)
+- [x] Say whether the assumed DSP-ready hooks (`GpioReady`, `StatusReady`) change the SMP result (without them no descriptor is placed; with them the silence is unchanged; a52-library-bind s6)
 - [x] Result recorded in `docs/research/a52-library-bind.md`, OQ50 updated (stays open)
 
 ## Out of Scope
@@ -33,4 +33,4 @@ A non-silent exact render of a piano program, so fast-versus-exact can be scored
 
 ## Summary of Changes
 
-Added `--trace-smp-voice`, `--library-second`, `--no-dsp-ready` and `arm_sound_probe --second-npno`, with tests. Re-measured the SMP trace with and without the note: the note populates the descriptor and drives 2,688 sample-word reads, the 27 polling reads are not note-attributed, host output stays zero. Three earlier claims are ASSUMED until reproduced. OQ50 stays open, so this bean stays in progress.
+Added `--trace-smp-voice`, `--library-second`, `--no-dsp-ready` and `arm_sound_probe --second-npno`, with tests. Re-measured the SMP trace with and without the note: the note populates the descriptor and drives 2,688 sample-word reads, the 27 polling reads are not note-attributed, host output stays zero. Three earlier claims are ASSUMED until reproduced. Diagnosis PR: four-config re-measure, the gate-word write alone gives the first note (a52-library-bind s6); the PR #752 constants are still not reproduced. OQ50 stays open, so this bean stays in progress.

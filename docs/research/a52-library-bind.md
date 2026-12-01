@@ -6,6 +6,8 @@
 
 ## 1. Answer
 
+> **Superseded in part by [section 6](#6-diagnosis-the-smp-output-stays-zero-until-its-post-stage-words-are-10-oq50-d235).** The silence reported here is the configuration "bind at tick 0, no SMP post-stage write" (config A of section 6). Section 6 shows that writing the SMP post-stage words alone makes the first note audible and that bind timing does not matter, so the readings below that locate the break in the library, the bind or the chip's decode are not supported. The measured values stay as measurements.
+
 | Step | Result | Tag |
 |---|---|---|
 | Serve the file (native `LibraryStub`), load op 1 for entry 1 | status 0; pool: 1 loaded (id 1), 119 unloaded | EMPIRICAL (`arm_sound_probe`) |
@@ -35,7 +37,7 @@ Not found. The select is not triggered in the current boot path, and the firmwar
 | `0xC00BB610` | second object-update callback traversal | 0 |
 | `0xC011FDF8` | per-layer program-application loop, consumes the select return | 0 |
 
-`arm_sound_probe --dir A52_IMG --ticks 6000 --note-on 4800:60:100` (A:52 EEPROM, no served library, release build of this branch) installs `Hook::Count` at all three sites, the select entry `0xC00AAA58`, the binder and the loader dispatch: all five show 0 calls. The EEPROM program alone does not reach these callers in this harness; which event or state does is open.
+`arm_sound_probe --dir target/a52/img --ticks 6000 --note-on 4800:60:100` (A:52 EEPROM, no served library, release build of this branch) installs `Hook::Count` at all three sites, the select entry `0xC00AAA58`, the binder and the loader dispatch: all five show 0 calls. The EEPROM program alone does not reach these callers in this harness; which event or state does is open.
 
 **Return values of the firmware's own storage routines (EMPIRICAL, reproduced).** `Hook::Capture` records r0 at the epilogues `0xC009642C` (directory lookup `0xC0096264`) and `0xC0095004` (file read `0xC0094EA0`) while the code runs normally. Same command: 16 lookup returns and 18 read returns, **every r0 = 0**; the entry counters read 16 and 18, so no exit was missed in this run (whether each function has a single epilogue is not checked statically). The final calls carry storage `0x901CD960`, entry 1.
 
@@ -46,6 +48,8 @@ Not found. The select is not triggered in the current boot path, and the firmwar
 **Missing input (stated as the open question, not a conclusion):** what the boot's storage object `0x901CD960` is, what lookup and read return for the sound volume, and which event enters the select callers. The local factory `.ns4b` is a backup container, not an image of the runtime storage.
 
 ## 4. The next break (OQ50): the note-on path against the Python flow
+
+> **Superseded in part by [section 6](#6-diagnosis-the-smp-output-stays-zero-until-its-post-stage-words-are-10-oq50-d235).** The silence reported here is the configuration "bind at tick 0, no SMP post-stage write" (config A of section 6). Section 6 shows that writing the SMP post-stage words alone makes the first note audible and that bind timing does not matter, so the readings below that locate the break in the library, the bind or the chip's decode are not supported. The measured values stay as measurements.
 
 Measured with `arm_sound_probe --dir IMG --ticks 4000 --note-on 1500:60:100 --npno clavinet_d6.npno --msgs-after-note 90` (logs `target/a52/probe_note_a.log` for the A:52 EEPROM and `probe_note_fac.log` for the factory EEPROM; local only). Counters and messages, EMPIRICAL:
 
@@ -67,12 +71,14 @@ Findings:
 
 ## 5. OQ50 follow-up: SMP voice record, second select, ready hooks
 
+> **Superseded in part by [section 6](#6-diagnosis-the-smp-output-stays-zero-until-its-post-stage-words-are-10-oq50-d235).** The silence reported here is the configuration "bind at tick 0, no SMP post-stage write" (config A of section 6). Section 6 shows that writing the SMP post-stage words alone makes the first note audible and that bind timing does not matter, so the readings below that locate the break in the library, the bind or the chip's decode are not supported. The measured values stay as measurements.
+
 Tooling added with this section: `lle_engine_run --trace-smp-voice` (watches the SMP DM window `0x92856`, 0x200 words, capped at 4,096 hits per direction), `--library-second FILE [--library-entry-second N]` (second `select(core, id, 1)`), `--no-dsp-ready` (omits the harness `GpioReady` / `StatusReady` hooks, ASSUMED responses), and `arm_sound_probe --second-npno`. A unit test now proves the select argument reaches the method (the fixture select stores r2 at `[core+8]`); that says nothing about what the firmware does with it.
 
 **Trace, with and without the note** (EMPIRICAL, re-measured for this document; A:52 EEPROM image, `clavinet_d6.npno` bound and served to the SMP, `--boot-log` + `--volume 127`, 6,000 ticks, one run each; the only difference is `--note-on 4800:60:100`):
 
 ```bash
-lle_engine_run --dir A52_IMG --ticks 6000 --runs 1 --boot-log target/bulk/boot_log.jsonl --volume 127 \
+lle_engine_run --dir target/a52/img --ticks 6000 --runs 1 --boot-log target/bulk/boot_log.jsonl --volume 127 \
   --library clavinet_d6.npno --npno clavinet_d6.npno --trace-smp-voice [--note-on 4800:60:100]
 ```
 
@@ -87,15 +93,36 @@ lle_engine_run --dir A52_IMG --ticks 6000 --runs 1 --boot-log target/bulk/boot_l
 
 Reading: the 27 reads at PC `0x1c06b6` are **not** note-attributed (the SMP polls its voice records every pass, with or without a key). The note does change the record contents and makes the chip read sample words and emit EP words, so the chip consumes the note's descriptor and sample data while the host output stays zero in this window. The trace is a capped sample: counts above 4,096 are not claimed. The note was sent 1,200 ticks before the end of the run, so a longer run could differ.
 
-**Not re-measured (ASSUMED until a command reproduces them).** These came from the earlier PR #761 text and have no recorded second `.npno`, patch or command:
-
-- a second `select(core, id, 1)` replaces `[core+4]` with `0x90915fe0`, leaves `[core+8]` at 0, and gives no second key event / voice frame / voice start (counts stay at 1);
-- the PR #752 timer constants (START 1, STOP 2) leave the node digest, SMP digest and the first output difference at tick 4,345 unchanged;
-- without `GpioReady` / `StatusReady` no descriptor is placed, and with them voice and sample reads run.
-
-`--library-second` and `--no-dsp-ready` are the commands that would settle the first and third; the second needs the #752 constants applied locally.
+**Claims first made without a command.** A second `select(core, id, 1)`, the PR #752 timer constants and the removal of the ready hooks are measured in section 6 (commands there), except the PR #752 constants, which stay ASSUMED (no patch is recorded).
 
 The OQ50 cause stays open: descriptors and sample words reach the SMP, the host stays silent in this window, and the firmware-valid way to bind a second layer is unknown.
+
+## 6. Diagnosis: the SMP output stays zero until its post-stage words are 1.0 (OQ50, D235)
+
+Re-measured for this document with the code of this PR (EMPIRICAL, one run per row; A:52 `img` EEPROM, whose sha1 `5f6ab75dc3...` equals an EEPROM rebuilt with `arm_program_load.build_image(factory_eeprom, stereo_wah_clav.ns4p, "Stereo Wah Clav")`, so the recalled program is the right one; Clavinet D6 bound as layer A; 7,000 ticks; note 60 on at tick 4,800, off at 6,500; `--boot-log` and `--volume 127`). `target/a52/img` is the A:52 image directory built by the IMG recipe in [a52-end-to-end](a52-end-to-end.md) section 2 (all local, git-ignored); `target/bulk/boot_log.jsonl` is the boot stream of `python tools/arm_bulk_tables.py capture` ([arm-bulk-tables](arm-bulk-tables.md)); `clavinet_d6.npno` is the Clavinet D6 file from the local factory bank, read at run time (D20). Gate write = the six words `0x9403E`, `0x94040`, `0x94042`, `0x94044`, `0x94046`, `0x94048` set to `1.0` at tick 4,000 with `--dsp-message 4000:1:4:WORD:0x3f800000`.
+
+```bash
+lle_engine_run --dir target/a52/img --ticks 7000 --runs 1 --note-on 4800:60:100 --note-off 6500:60 \
+  --boot-log target/bulk/boot_log.jsonl --volume 127 --library clavinet_d6.npno --npno clavinet_d6.npno \
+  --library-bind-after {0|900} [six --dsp-message words]
+```
+
+| Config | Bind tick | Gate write | SMP out peak | FX1 out peak | Non-zero host frames |
+|---|---:|---|---:|---:|---:|
+| A | 0 | no | 0 | 0 | 343 (peak below 5e-7, prints 0.000000) |
+| B | 900 | no | 0 | 0 | 3,178 (peak below 5e-7) |
+| C | 900 | yes | 0.094947 | 0.094610 | 3,895 (host peak 0.094610) |
+| D | 0 | yes | 0.094947 | 0.094610 | 3,895 (identical to C) |
+
+SMP refill is `descriptors 1, placed 1, rec11 28271` in all four rows, so the descriptor and page placement already happen with the bind at tick 0. Reading: **the gate-word write alone gives audible output; the bind timing makes no audible difference** (A against B differ only in sub-5e-7 residue). The earlier narrative "stale EEPROM, early bind" is withdrawn: the EEPROM was already correct and the bind timing is irrelevant. With `--no-dsp-ready` on config C the refill places no descriptor and everything stays zero (0 of 12,660 host frames, `SMP refill: descriptors 0`), so the harness's ASSUMED ready hooks are needed to reach this state; they do not by themselves explain the silence.
+
+**What closes the words.** `arm_sound_probe --dir target/a52/img --ticks 6000 --note-on 1000:60:100` captures the ARM's own writes: the generic DSP store helper `0xC001FFE4` writes `0.0` to `0x9403E`, `0x94042`, `0x94046` and `0x9404A`, called from `0xC00ABBF8`, `0xC00ABC08`, `0xC00ABC18` and `0xC00ABBE8`, inside the dispatcher `0xC00ABA1C` that `0xC00A03F4` calls; four dispatch objects with states `0x18`, `0x15`, `0x12`, `0x0F` (EMPIRICAL, reproduced). This is state-transition work. Calling these words "post-stage gates" is the name of [D235](../DECISIONS.md), whose open item is "which words close the post stage gate"; the exact-engine writes above are an answer for this harness and no more. [arm-organ-messages](arm-organ-messages.md) (line 257) shows that the program-edit ids `Edt_Pno_kPosStatus`, `kBank`, `kEntry`, `kVariation`, `kPedalNoise` and `kEq` also write `1.0` to `0x9403E` and `0x94046` whatever their value, so those words carry program-edit state and not only a startup reset. What a `0` means in the firmware (a disabled layer, a pending edit) is ASSUMED unknown. [OQ41](../OPEN-QUESTIONS.md) asks about the piano chain tap of the live Python path; this result is consistent with a silent SMP there but is not shown to be the same mechanism.
+
+**Second select and the layer argument (reproduced).** `arm_sound_probe --npno clavinet_d6.npno --second-npno clavinet_d6.npno --second-entry 2` and `lle_engine_run --library-second` (same file as entry 2): `select(core, 2, 1)` returns 0 and replaces `[core+4]` with `0x90915fe0`; `[core+8]` stays 0; the key event, voice frame, voice start and allocation counters stay at 1 each. The argument is not a layer number in this firmware path. With the gate write the second select leaves the result of config C unchanged. The PR #752 timer constants were not re-run: ASSUMED unchanged.
+
+**Partial render after the gate write (not a score; ASSUMED, not reproduced here).** The review of the earlier PR #768 reported that in a 108,000-tick run with the gate write only the first note produced a descriptor and sound, and that against the fast WAV (resampled with `tools.hw_compare_core.resample_to`) `audio_compare` gave lag -722 frames, RMS difference -18.0 dB and verdict FAIL. No command in this repository reproduces those three numbers, so they carry no weight here; they would become EMPIRICAL with a recorded 108,000-tick run and its `audio_compare` output. Only Piano A is bound; A:52 also uses White Grand XL (layer B). The bean `ns4-z0mb` criterion stays unticked: no full-patch score exists.
+
+**Not claimed.** The gate write through `--dsp-message` is a diagnostic intervention, not firmware behaviour. Why only the first key creates a descriptor is open. The SPORT3B route and frame slot order are ASSUMED (see [lle-engine](../specs/lle-engine.md)). Programs other than A:52 were not run.
 
 ## Implications
 
@@ -106,6 +133,6 @@ The OQ50 cause stays open: descriptors and sample words reach the SMP, the host 
 
 Beans: ns4-a701 (SMP, item 1), ns4-c3lg (OQ49, item 2), ns4-z0mb (A:52 scoring, item 3), ns4-o9kr (B3 Old Forest null test).
 
-1. Continue OQ50: why the consumed descriptors and sample words give no host output (section 5), and the firmware-valid second-layer bind; re-run the three unreproduced claims of section 5 with the new flags.
+1. Continue OQ50: reproduce the gate words through normal firmware messages (not `--dsp-message`), find why only the first key creates a descriptor, and the firmware-valid second-layer bind (section 6).
 2. Decode the callers of `0xC00AAA58` (OQ49) so that a program recall binds without the harness.
-3. Re-render A:52 once SMP carries the note, and score with `tools/wav_stats.py` and `audio_compare`.
+3. Re-render A:52 with both piano layers and every note audible, then score with `tools/wav_stats.py` and `audio_compare`.
