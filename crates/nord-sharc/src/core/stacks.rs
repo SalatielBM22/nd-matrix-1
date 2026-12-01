@@ -31,9 +31,17 @@ impl Core {
         self.call_stack.len() + self.loops.iter().filter(|f| !f.detached).count()
     }
 
-    /// Pushes a return address on the PC stack. At 29 of 30 entries `SOVFI` is latched; a push
-    /// onto a full stack is lost.
+    /// Pushes a return address on the PC stack. `SOVFI` is latched when the stack holds 29 of
+    /// 30 entries (ASSUMED, ADSP-21489) or, on SHARC+, when it becomes full at 30; a push onto
+    /// a full stack is lost and raises `SOVFI` again.
     ///
+    /// VERIFIED on SHARC+ (ADSP-21571 simulator, `corefacts_ovf6_measured.txt`, checked by
+    /// `corefacts_measured::sharc_plus_sovfi_latches_when_the_pc_stack_becomes_full`): `IRPTL`
+    /// stays clear with 29 entries, shows the latch with 30 (`PCFL` set together with it) and
+    /// the latch cannot be cleared while the stack is full, so the lost pushes 31 to 33 add
+    /// nothing observable. With `SOVFI` unmasked the simulator takes it (`corefacts_ovf5`: the
+    /// handler of the C runtime ran once). The latch is `IRPTL` bit 7 there, the model keeps its
+    /// 214xx vector number 3 (follow-up in `docs/research/sharc-core-facts-probes.md`).
     /// VERIFIED on SHARC+ (ADSP-21571 simulator, `corefacts_ovf_measured.txt`, `ovf2`): 33
     /// nested CALLs keep the first 30 return addresses, `PCSTKP` stays 30 and STKY shows only
     /// PCFL (no overflow bit). ASSUMED on the ADSP-21489 (its simulator halts with "PC stack has
@@ -45,7 +53,12 @@ impl Core {
             return;
         }
         self.call_stack.push(addr);
-        if self.pc_depth() >= PC_STACK_DEPTH - 1 {
+        let latch_depth = if self.sharc_plus {
+            PC_STACK_DEPTH
+        } else {
+            PC_STACK_DEPTH - 1
+        };
+        if self.pc_depth() >= latch_depth {
             self.raise_interrupt(3);
         }
     }
@@ -141,6 +154,18 @@ mod tests {
             "the first 30 pushes are kept"
         );
         assert_ne!(c.read_ureg(0x78) & PCFL, 0, "full");
+    }
+
+    #[test]
+    fn sharc_plus_latches_sovfi_at_thirty_entries_not_twenty_nine() {
+        let mut c = Core::new(&[]);
+        c.sharc_plus = true;
+        for k in 0..29 {
+            c.push_return(k);
+        }
+        assert_eq!(c.read_ureg(0x7A) & 8, 0, "29 of 30: no latch on SHARC+");
+        c.push_return(29);
+        assert_eq!(c.read_ureg(0x7A) & 8, 8, "30 of 30 latches SOVFI");
     }
 
     #[test]

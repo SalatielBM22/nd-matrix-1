@@ -21,6 +21,20 @@ Question: do the four model assumptions of bean `ns4-1m9v` hold: (1) `MODE1.SRCU
 | 3 | `FADDR`, `DADDR` read in straight-line and delay-slot code | `DADDR` = address of the instruction two ahead of the reader (straight line; the delayed-branch row reads the jump target); `FADDR` = reader + 11 short words in straight line (not an instruction boundary), +7 in a delay slot; `PC` read = own address (model right) | `DADDR` 5 instructions ahead, `FADDR` reader + 24 / + 21 short words (depends on the code); `PC` own address | all three read the pc | **open**: values are a function of the fetch pipeline, not modelled; model unchanged (ASSUMED stays, comment now says it is wrong) |
 | 4 | SIMD `stky = r3` writes STKYx from `r3` and STKYy from `s3`; `r5 = stky` loads `r5` = STKYx and `s5` = STKYy; `s6 = stky` loads `s6` = STKYx and `r6` = STKYy | all 7 STKY words as modelled | identical words | ASSUMED | VERIFIED on both |
 
+## SOVFI on an overflowing CALL (21571, measured 2026-12-01)
+
+Modes `ovf3` to `ovf6` of `gen_corefacts_probe.py` (`--plus`), dumps `corefacts_ovf3..6_measured.txt` and `*_names.json`. `SOVFI` is masked by default (`IMASK` 0x18).
+
+| Probe | Result |
+|---|---|
+| `ovf3`: 34 nested CALLs, IRPTL/STKY/PCSTKP/IMASK at every level from 27 | `IRPTL` 0 up to 29 entries; from the 30th entry (`PCSTKP` 30, `PCFL` set) `IRPTL` = `0x80` and stays. SOVFI is bit 7 here, not bit 3. The 31st to 34th entries change nothing visible. |
+| `ovf3`: unwind with 35 RTS | The deepest level falls through into `ret34`; its RTS returns to `ret28` (the 30th stored address), then `ret27` .. `ret0`: the four lost addresses are skipped, flow ends at the caller. No fault. |
+| `ovf4`: 17 `push sts` | `IRPTL` = `0x80`, `STKY` SSOV set: the status stack overflow uses the same bit. `bit clr irptl 0x80` / `0xFFFFFFFF` / `irptl = 0` do not clear it while the status stack is overflowed. |
+| `ovf6`: `PUSH PCSTK` 29, 30, 31, 32, clears, pops | 29: `IRPTL` 0. 30: `0x80`. `bit clr irptl 0x80` while full: stays `0x80`; 31st and 32nd push: `0x80`. After popping to empty, the clear works (0); refilling to 30 latches again; pop one and clear works; the 31st push after refill latches. So the latch follows "stack full" and cannot be cleared while full: an overflowing push adds nothing observable. |
+| `ovf5`: C runtime handler through `adi_int_InstallHandler(ADI_CID_SOVFI)`, SOVFI unmasked | The handler ran once, at the 30th entry (`isr_count` 1 at the end); the interrupt entry then disturbs the PC stack (`PCSTKP` reads 0 afterwards) so the rest of that run is not a clean overflow measurement. |
+
+Answer to the open item of bean `ns4-1m9v`: **yes**, the 21571 raises SOVFI (and takes it when unmasked), but when the stack becomes **full** (30 entries), not at 29, and the overflowing push itself adds no separate latch. `push_return` keeps `raise_interrupt(3)` on the overflowing push (the latch is level-held while full) and now latches at 30 on SHARC+ (29 stays on the 21489, ASSUMED). The 21489 simulator halts at the 31st entry, so it cannot be probed. Checks: `corefacts_measured::sharc_plus_sovfi_latches_when_the_pc_stack_becomes_full`, `sharc_plus_rts_after_an_overflow_returns_to_the_thirtieth_stored_address`, `stacks::tests::sharc_plus_latches_sovfi_at_thirty_entries_not_twenty_nine`. Note: the probe's clears (`bit clr irptl`) in `ovf3` are no-ops while the stack is full.
+
 ## Implications
 
 * (1) No behaviour change for firmware that separates the toggle from the multiplier by a NOP or any instruction that is not an MR access (every image checked uses `MODE1` bit sets that way: not audited per site). The one-instruction latency is the same on both simulators and probably also applies to the register file swap bits (`SRRFH/L`, not probed here). The interpreter, uop, JIT and AOT engines all apply `MODE1` writes at once (`banks.rs::set_mode1`); a deferred application needs one hook in each, so it is left as a follow-up. `corefacts_measured.rs` pins the divergence (two tests: all other words match, and the listed rows still differ).
@@ -32,4 +46,4 @@ Question: do the four model assumptions of bean `ns4-1m9v` hold: (1) `MODE1.SRCU
 
 * One-instruction `MODE1.SRCU` (and register-file swap) effect latency in all four engines, with a probe for `SRRFH/L` and `BIT SET MODE1 PEYEN` neighbours first (OQ37).
 * `FADDR`/`DADDR`: model the fetch pipeline only if firmware reads them (`sharc-run --skips` shows no firmware use so far); otherwise leave.
-* Whether an overflowing `CALL` on the 21571 raises `SOVFI` and what `RTS` does after an overflow (not probed).
+* The SHARC+ (215xx) interrupt vector numbering: the model uses the 214xx table (SOVFI = vector 3), the 21571 latches SOVFI in `IRPTL` bit 7 (`ADI_CID_SOVFI` IID 7 in `interrupt.h`). Only matters if a SHARC+ interrupt model is built.

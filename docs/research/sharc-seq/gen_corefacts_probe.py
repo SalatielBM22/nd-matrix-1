@@ -1,6 +1,6 @@
 """Core facts probe (ns4-1m9v): MODE1.SRCU swap, FADDR/DADDR/PC reads, SIMD STKYy pairing, PC stack overflow.
 
-usage: python gen_corefacts_probe.py <outdir> facts|ovf   -> <outdir>/<mode>.asm, <mode>.c, <mode>.json
+usage: python gen_corefacts_probe.py <outdir> facts|ovf|ovf2|ovf3|ovf4|ovf5|ovf6   -> <outdir>/<mode>.asm, <mode>.c, <mode>.json
 Build: cc21k -proc ADSP-21489|ADSP-21571 -si-revision any -g -O0 -o x.dxe x.asm x.c
 Run:   python sim_run.py x.dxe --count N --exit _probe_exit [--target 21571]
 """
@@ -190,5 +190,172 @@ def ovf2():
     g.finish(sys.argv[1], 'ovf2')
 
 
+def ovf3():
+    """SOVFI latch and RTS flow around a PC stack overflow (bean ns4-1m9v follow-up).
+
+    34 nested CALLs (`chain0` .. `chain34`; the stack holds 30). At every level from 27 up the
+    probe stores IRPTL, STKY, PCSTKP and IMASK, then clears the SOVFI latch (`bit clr irptl 0xFFFF`)
+    so the next level shows a fresh latch (every bit below 16: SOVFI turned out to be bit 7 of IRPTL on the SHARC+ simulator, see ovf4). Then 35 `RTS` unwind the chain: each `retN` appends N to
+    a log, so the log shows where the lost return addresses send the program.
+    """
+    g = Gen()
+    depth = 34
+    first = 27
+    g.emit('jump start;')
+    for i in range(depth + 1):
+        g.label('chain%d' % i)
+        if i >= first:
+            g.emit('r0 = irptl;')
+            g.store('r0', 'ovf3.l%d.irptl' % i)
+            g.emit('r0 = stky;')
+            g.store('r0', 'ovf3.l%d.stky' % i)
+            g.emit('r0 = pcstkp;')
+            g.store('r0', 'ovf3.l%d.pcstkp' % i)
+            g.emit('r0 = imask;')
+            g.store('r0', 'ovf3.l%d.imask' % i)
+            g.emit('bit clr irptl 0xFFFF;')
+        if i < depth:
+            g.emit('call chain%d;' % (i + 1))
+        g.label('ret%d' % i)
+        g.emit('r0 = %d;' % i, 'dm(i4, m5) = r0;')
+        g.emit('rts;')
+    g.label('start')
+    g.emit('m5 = 1;', 'i4 = _out + %d;' % (4 * (depth + 1 - first) + 3), 'call chain0;')
+    g.label('done')
+    g.emit('r0 = pcstkp;')
+    g.store('r0', 'ovf3.after.pcstkp')
+    g.emit('r0 = irptl;')
+    g.store('r0', 'ovf3.after.irptl')
+    g.emit('r0 = stky;')
+    g.store('r0', 'ovf3.after.stky')
+    g.names += ['ovf3.log%d' % k for k in range(depth + 1)]
+    g.finish(sys.argv[1], 'ovf3')
+
+
+def ovf4():
+    """Which IRPTL bit does SOVFI latch, and how is it cleared? Baseline reads, status stack
+    overflow (17 `push sts`), then three ways to clear the latch (`bit clr irptl 0x80`,
+    `irptl = 0`, `bit clr irptl 0xFFFFFFFF`), each followed by a read. Every read stores IRPTL
+    and STKY. (A SOVFI latch could not be cleared by `bit clr irptl`: see the result file.)"""
+    g = Gen()
+
+    def rd(tag):
+        g.emit('r0 = irptl;')
+        g.store('r0', 'ovf4.%s.irptl' % tag)
+        g.emit('r0 = stky;')
+        g.store('r0', 'ovf4.%s.stky' % tag)
+
+    rd('base0')
+    g.emit(*['nop;'] * 40)
+    rd('base1')
+    g.emit(*['push sts;'] * 17)
+    rd('sts17')
+    g.emit('bit clr irptl 0x80;', 'nop;', 'nop;')
+    rd('clr_bit80')
+    g.emit('bit clr irptl 0xFFFFFFFF;', 'nop;', 'nop;')
+    rd('clr_bitall')
+    g.emit('r0 = 0;', 'irptl = r0;', 'nop;', 'nop;')
+    rd('clr_write0')
+    g.emit(*['pop sts;'] * 17)
+    g.finish(sys.argv[1], 'ovf4')
+
+
+ISR_C = """#include <stdint.h>
+#include <stdbool.h>
+#include <services/int/adi_int.h>
+#define NOUT %d
+extern void probe(unsigned *out);
+unsigned out[NOUT];
+volatile unsigned done;
+volatile unsigned isr_count;
+static void h(uint32_t iid, void *arg) { isr_count++; }
+int main(void) { adi_int_InstallHandler(ADI_CID_SOVFI, h, 0, true); probe(out); done = 0xD0E5; return 0; }
+"""
+
+
+def ovf5():
+    """SOVFI handler count (installed through the C runtime's `interrupt()`, SOVFI unmasked).
+    `chainK` stores `_isr_count` (the handler increments it) and PCSTKP after four NOPs, so the
+    latch has time to be taken. 34 nested CALLs, then the 35 RTS unwind logs which `retN` ran."""
+    g = Gen()
+    depth = 34
+    g.asm.insert(3, '.extern isr_count.;')   # the C file's variable (SHARC+ C symbols end in a dot)
+    g.emit('jump start;')
+    for i in range(depth + 1):
+        g.label('chain%d' % i)
+        g.emit('nop;', 'nop;', 'nop;', 'nop;')
+        g.emit('r0 = dm(isr_count.);')
+        g.store('r0', 'ovf5.l%d.isr' % i)
+        g.emit('r0 = pcstkp;')
+        g.store('r0', 'ovf5.l%d.pcstkp' % i)
+        g.emit('r0 = irptl;')
+        g.store('r0', 'ovf5.l%d.irptl' % i)
+        if i < depth:
+            g.emit('call chain%d;' % (i + 1))
+        g.label('ret%d' % i)
+        g.emit('r0 = %d;' % i, 'dm(i4, m5) = r0;')
+        g.emit('rts;')
+    g.label('start')
+    g.emit('m5 = 1;', 'i4 = _out + %d;' % (3 * (depth + 1) + 3), 'call chain0;')
+    g.label('done')
+    g.emit('nop;', 'nop;', 'nop;', 'nop;')
+    g.emit('r0 = dm(isr_count.);')
+    g.store('r0', 'ovf5.after.isr')
+    g.emit('r0 = pcstkp;')
+    g.store('r0', 'ovf5.after.pcstkp')
+    g.emit('r0 = stky;')
+    g.store('r0', 'ovf5.after.stky')
+    g.names += ['ovf5.log%d' % k for k in range(depth + 1)]
+    g.finish(sys.argv[1], 'ovf5')
+    open(os.path.join(sys.argv[1], 'ovf5.c'), 'w').write(ISR_C % (len(g.names) + 1))
+
+
+def ovf6():
+    """Does a PC stack overflow (31st push) latch SOVFI again? `PUSH PCSTK` with SOVFI masked;
+    after each step IRPTL, STKY and PCSTKP are stored. The latch is cleared with `bit clr irptl 0x80`
+    (works only while the stack is not full: ovf4 shows it does not clear while the status stack
+    is overflowed, so clearing happens after popping)."""
+    g = Gen()
+
+    def rd(tag):
+        g.emit('nop;', 'nop;', 'nop;', 'nop;')
+        for reg, nme in (('irptl', 'irptl'), ('stky', 'stky'), ('pcstkp', 'pcstkp')):
+            g.emit('r0 = %s;' % reg)
+            g.store('r0', 'ovf6.%s.%s' % (tag, nme))
+
+    def clear():
+        g.emit('bit clr irptl 0x80;')
+
+    rd('base')
+    g.emit(*['push pcstk;'] * 29)
+    rd('push29')
+    g.emit('push pcstk;')
+    rd('push30')
+    clear()
+    rd('push30_clr')            # cleared while full?
+    g.emit('push pcstk;')
+    rd('push31')                # first overflowing push after the clear
+    g.emit('push pcstk;')
+    rd('push32')
+    g.emit(*['pop pcstk;'] * 40)   # empties (extra pops past empty)
+    rd('popped')
+    clear()
+    rd('popped_clr')            # cleared while empty?
+    g.emit(*['push pcstk;'] * 30)
+    rd('refill30')              # re-latches on becoming full again?
+    clear()
+    g.emit('pop pcstk;')
+    clear()
+    rd('pop1_clr')
+    g.emit('push pcstk;')
+    rd('refill30b')
+    g.emit('pop pcstk;')
+    clear()
+    g.emit('push pcstk;', 'push pcstk;')   # 31st push
+    rd('over31_after_pop_clr')
+    g.emit(*['pop pcstk;'] * 40)
+    g.finish(sys.argv[1], 'ovf6')
+
+
 if __name__ == '__main__':
-    {'facts': facts, 'ovf': ovf, 'ovf2': ovf2}[sys.argv[2]]()
+    {'facts': facts, 'ovf': ovf, 'ovf2': ovf2, 'ovf3': ovf3, 'ovf4': ovf4, 'ovf5': ovf5, 'ovf6': ovf6}[sys.argv[2]]()
