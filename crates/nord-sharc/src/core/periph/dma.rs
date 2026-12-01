@@ -336,6 +336,10 @@ mod tests {
     }
 
     /// 2D unit from the ORG audio lists: X 2 words stride 0xA0, Y 3 rows, YMOD -0x9C.
+    ///
+    /// EMPIRICAL (ADSP-21573 functional simulator, a sibling chip: `periph_measured.txt` `p5.dst*` and
+    /// `p5b.dst*`): an MDMA copy with these X/Y/XMOD/YMOD touches words 0, 40, 1, 41, 2, 42, and with
+    /// XMOD 4, YMOD 0x1C words 0, 1, 8, 9, 16, 17: the row end moves by YMOD from the last element.
     #[test]
     fn two_dimensional_addressing() {
         let mut ram = Ram::default();
