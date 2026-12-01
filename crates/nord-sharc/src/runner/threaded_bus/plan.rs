@@ -4,6 +4,7 @@ use super::config::Config;
 use super::fifo::FrameFifo;
 use super::ring::FrameRing;
 use crate::runner::audio_bus::{BusNode, Dest, Frame, NodeLevels, Route};
+use std::collections::BTreeMap;
 
 /// One route of the bus with its ring.
 pub struct Edge {
@@ -59,6 +60,9 @@ pub struct NodeSlot {
     pub acc: Vec<Frame>,
     /// Scratch: the input of one pass (capacity `in_frames`).
     pub input: Vec<Frame>,
+    /// Port FIFOs and per-pass input buffers for separately routed node inputs.
+    pub port_fifos: BTreeMap<u32, FrameFifo>,
+    pub port_inputs: Vec<(u32, Vec<Frame>)>,
     /// Inbound routes into this node, in route order (indices into `Plan::edges`).
     pub inputs: Vec<usize>,
     /// Outbound routes of this node, in route order.
@@ -91,7 +95,7 @@ pub fn build(
         if r.from >= n {
             return Err(bad(r.from));
         }
-        if let Dest::Node(t) = r.to {
+        if let Some(t) = r.to.node() {
             if t >= n {
                 return Err(bad(t));
             }
@@ -117,7 +121,7 @@ pub fn build(
         .collect();
     let mut deps = vec![Vec::new(); groups.len()];
     for e in &edges {
-        if let Dest::Node(t) = e.to {
+        if let Some(t) = e.to.node() {
             let (p, c) = (owner[e.from], owner[t]);
             if p != c && !deps[c].contains(&p) {
                 deps[c].push(p);
@@ -128,20 +132,36 @@ pub fn build(
     let slots = nodes
         .into_iter()
         .enumerate()
-        .map(|(i, node)| NodeSlot {
-            index: i,
-            in_frames: node.in_frames(),
-            fifo: FrameFifo::new(cfg.fifo_frames),
-            acc: Vec::with_capacity(cfg.slot_frames),
-            input: Vec::with_capacity(node.in_frames()),
-            inputs: (0..edges.len())
-                .filter(|&e| edges[e].to == Dest::Node(i))
-                .collect(),
-            outputs: (0..edges.len()).filter(|&e| edges[e].from == i).collect(),
-            underruns: 0,
-            levels: NodeLevels::default(),
-            ns: 0,
-            node,
+        .map(|(i, node)| {
+            let port_fifos: BTreeMap<_, _> = edges
+                .iter()
+                .filter_map(|edge| match edge.to {
+                    Dest::NodePort { node, port } if node == i => Some((port, ())),
+                    _ => None,
+                })
+                .map(|(port, ())| (port, FrameFifo::new(cfg.fifo_frames)))
+                .collect();
+            let port_inputs = port_fifos
+                .keys()
+                .map(|&port| (port, Vec::with_capacity(node.in_frames())))
+                .collect();
+            NodeSlot {
+                index: i,
+                in_frames: node.in_frames(),
+                fifo: FrameFifo::new(cfg.fifo_frames),
+                acc: Vec::with_capacity(cfg.slot_frames),
+                input: Vec::with_capacity(node.in_frames()),
+                port_fifos,
+                port_inputs,
+                inputs: (0..edges.len())
+                    .filter(|&e| edges[e].to.node() == Some(i))
+                    .collect(),
+                outputs: (0..edges.len()).filter(|&e| edges[e].from == i).collect(),
+                underruns: 0,
+                levels: NodeLevels::default(),
+                ns: 0,
+                node,
+            }
         })
         .collect();
     let host_edges = (0..edges.len())
@@ -190,6 +210,8 @@ pub(super) mod fixtures {
             fifo: FrameFifo::new(16),
             acc: Vec::with_capacity(4),
             input: Vec::with_capacity(4),
+            port_fifos: BTreeMap::new(),
+            port_inputs: Vec::new(),
             inputs,
             outputs,
             underruns: 0,

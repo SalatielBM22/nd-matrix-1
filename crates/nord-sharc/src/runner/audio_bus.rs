@@ -38,6 +38,14 @@ pub trait BusNode {
     }
     /// Runs one pass with `input` (exactly `in_frames()` frames) and returns the frames produced.
     fn run_pass(&mut self, input: &[Frame]) -> Result<Vec<Frame>, String>;
+    /// Runs a pass with additional, separately routed frame ports. The default node ignores ports.
+    fn run_pass_with_ports(
+        &mut self,
+        input: &[Frame],
+        _ports: &[(u32, &[Frame])],
+    ) -> Result<Vec<Frame>, String> {
+        self.run_pass(input)
+    }
     /// Queues one ARM message (`word1` = DM word or FIFO address, `word2` = value) for delivery
     /// before the node's next pass (the live path of `ns4-lle5`). `false` when the node takes none.
     fn post(&mut self, _word1: u32, _word2: u32) -> bool {
@@ -50,6 +58,8 @@ pub trait BusNode {
 pub enum Dest {
     /// Input FIFO of node `n`.
     Node(usize),
+    /// Auxiliary frame port `port` of node `node`, kept separate from its main input.
+    NodePort { node: usize, port: u32 },
     /// The host stereo buffer.
     Host,
 }
@@ -74,6 +84,7 @@ pub struct AudioBus {
     nodes: Vec<Box<dyn BusNode>>,
     routes: Vec<Route>,
     fifos: Vec<VecDeque<Frame>>,
+    port_fifos: Vec<std::collections::BTreeMap<u32, VecDeque<Frame>>>,
     /// The system output so far.
     pub host: Stereo,
     /// Ticks run so far.
@@ -141,14 +152,21 @@ impl AudioBus {
             if r.from >= n {
                 return Err(bad(r.from));
             }
-            if let Dest::Node(t) = r.to {
+            if let Some(t) = r.to.node() {
                 if t >= n {
                     return Err(bad(t));
                 }
             }
         }
+        let mut port_fifos = vec![std::collections::BTreeMap::new(); n];
+        for route in &routes {
+            if let Dest::NodePort { node, port } = route.to {
+                port_fifos[node].entry(port).or_default();
+            }
+        }
         Ok(Self {
             fifos: vec![VecDeque::new(); n],
+            port_fifos,
             underruns: vec![0; n],
             node_ns: vec![0; n],
             node_levels: vec![NodeLevels::default(); n],
@@ -197,16 +215,41 @@ impl AudioBus {
                     }
                 }
             }
+            let mut port_frames = Vec::with_capacity(self.port_fifos[i].len());
+            let mut port_underruns = 0;
+            for (&port, fifo) in &mut self.port_fifos[i] {
+                let mut frames = Vec::with_capacity(need);
+                while frames.len() < need {
+                    if let Some(frame) = fifo.pop_front() {
+                        frames.push(frame);
+                    } else {
+                        frames.push([0.0; 2]);
+                        port_underruns += 1;
+                    }
+                }
+                port_frames.push((port, frames));
+            }
+            self.underruns[i] += port_underruns;
+            let port_slices: Vec<_> = port_frames
+                .iter()
+                .map(|(port, frames)| (*port, frames.as_slice()))
+                .collect();
             let t0 = std::time::Instant::now();
             let out = node
-                .run_pass(&input)
+                .run_pass_with_ports(&input, &port_slices)
                 .map_err(|e| format!("tick {} node {i}: {e}", self.tick))?;
             self.node_ns[i] += t0.elapsed().as_nanos() as u64;
             self.node_levels[i].input.add(&input, self.tick);
+            for (_, frames) in &port_frames {
+                self.node_levels[i].input.add(frames, self.tick);
+            }
             self.node_levels[i].output.add(&out, self.tick);
             produced[i] = Some(out);
         }
         let mut to_node: Vec<Vec<Frame>> = vec![Vec::new(); self.nodes.len()];
+        let mut to_ports: Vec<std::collections::BTreeMap<u32, Vec<Frame>>> = (0..self.nodes.len())
+            .map(|_| std::collections::BTreeMap::new())
+            .collect();
         let mut to_host: Vec<Frame> = Vec::new();
         for r in &self.routes {
             let Some(out) = &produced[r.from] else {
@@ -214,6 +257,7 @@ impl AudioBus {
             };
             let acc = match r.to {
                 Dest::Node(t) => &mut to_node[t],
+                Dest::NodePort { node, port } => to_ports[node].entry(port).or_default(),
                 Dest::Host => &mut to_host,
             };
             if acc.len() < out.len() {
@@ -226,6 +270,11 @@ impl AudioBus {
         }
         for (fifo, frames) in self.fifos.iter_mut().zip(to_node) {
             fifo.extend(frames);
+        }
+        for (ports, arrived) in self.port_fifos.iter_mut().zip(to_ports) {
+            for (port, frames) in arrived {
+                ports.entry(port).or_default().extend(frames);
+            }
         }
         for f in to_host {
             self.host.left.push(f[0]);
@@ -246,149 +295,28 @@ impl AudioBus {
     }
 }
 
+impl Dest {
+    /// Node index when this destination feeds a bus node.
+    pub fn node(self) -> Option<usize> {
+        match self {
+            Self::Node(node) | Self::NodePort { node, .. } => Some(node),
+            Self::Host => None,
+        }
+    }
+}
+
 #[cfg(test)]
-pub(crate) mod tests {
-    use super::*;
+#[path = "audio_bus/tests.rs"]
+pub(crate) mod tests;
 
-    /// Source that emits `frames` frames of a counter (left = n, right = -n) per pass.
-    pub struct Counter {
-        pub n: f32,
-        pub frames: usize,
-        pub every: u32,
-    }
-
-    impl BusNode for Counter {
-        fn in_frames(&self) -> usize {
-            0
-        }
-        fn every(&self) -> u32 {
-            self.every
-        }
-        fn run_pass(&mut self, _: &[Frame]) -> Result<Vec<Frame>, String> {
-            Ok((0..self.frames)
-                .map(|_| {
-                    self.n += 1.0;
-                    [self.n, -self.n]
-                })
-                .collect())
-        }
-    }
-
-    /// Consumer that doubles its input.
-    pub struct Doubler {
-        pub frames: usize,
-        pub every: u32,
-    }
-
-    impl BusNode for Doubler {
-        fn in_frames(&self) -> usize {
-            self.frames
-        }
-        fn every(&self) -> u32 {
-            self.every
-        }
-        fn run_pass(&mut self, input: &[Frame]) -> Result<Vec<Frame>, String> {
-            Ok(input.iter().map(|f| [2.0 * f[0], 2.0 * f[1]]).collect())
-        }
-    }
-
-    fn counter(frames: usize, every: u32) -> Box<dyn BusNode> {
-        Box::new(Counter {
-            n: 0.0,
-            frames,
-            every,
-        })
-    }
-
-    fn route(from: usize, to: Dest, gain: f32) -> Route {
-        Route { from, to, gain }
-    }
+#[cfg(test)]
+mod api_tests {
+    use super::Dest;
 
     #[test]
-    fn a_hop_costs_one_tick_and_the_first_pass_underruns() {
-        let nodes: Vec<Box<dyn BusNode>> = vec![
-            counter(2, 1),
-            Box::new(Doubler {
-                frames: 2,
-                every: 1,
-            }),
-        ];
-        let routes = vec![route(0, Dest::Node(1), 1.0), route(1, Dest::Host, 1.0)];
-        let mut bus = AudioBus::new(nodes, routes).unwrap();
-        bus.run(3).unwrap();
-        // tick 0: Doubler sees zeros (underrun of 2 frames); ticks 1, 2 see the counter frames
-        assert_eq!(bus.underruns, vec![0, 2]);
-        assert_eq!(bus.host.left, vec![0.0, 0.0, 2.0, 4.0, 6.0, 8.0]);
-        assert_eq!(bus.host.right, vec![0.0, 0.0, -2.0, -4.0, -6.0, -8.0]);
-    }
-
-    #[test]
-    fn routes_add_with_their_gains_and_a_slow_consumer_drains_its_fifo() {
-        let nodes: Vec<Box<dyn BusNode>> = vec![
-            counter(2, 1),
-            counter(2, 1),
-            Box::new(Doubler {
-                frames: 4,
-                every: 2,
-            }),
-        ];
-        let routes = vec![
-            route(0, Dest::Node(2), 1.0),
-            route(1, Dest::Node(2), 0.5),
-            route(2, Dest::Host, 1.0),
-        ];
-        let mut bus = AudioBus::new(nodes, routes).unwrap();
-        bus.push_input(2, &[[1.0, 1.0]; 4]); // start-up fill: no underrun on tick 0
-        bus.run(4).unwrap();
-        assert_eq!(bus.underruns[2], 0);
-        // tick 0: input = fill (x2 = 2.0); tick 2 input = 4 frames of (a + 0.5 b) from ticks 0, 1:
-        // tick 0 frames 1,2 (a) + 0.5 * (1,2) (b) = 1.5, 3.0; tick 1 frames 3,4 -> 4.5, 6.0
-        assert_eq!(bus.host.left, vec![2.0, 2.0, 2.0, 2.0, 3.0, 6.0, 9.0, 12.0]);
-        assert_eq!(
-            bus.queued(2),
-            4,
-            "ticks 2 and 3 refilled it for the pass of tick 4"
-        );
-    }
-
-    #[test]
-    fn bad_routes_and_failing_nodes_are_reported() {
-        let n = |k: usize| (0..k).map(|_| counter(1, 1)).collect::<Vec<_>>();
-        assert!(AudioBus::new(n(1), vec![route(1, Dest::Host, 1.0)]).is_err());
-        assert!(AudioBus::new(n(1), vec![route(0, Dest::Node(3), 1.0)]).is_err());
-        struct Bad;
-        impl BusNode for Bad {
-            fn in_frames(&self) -> usize {
-                0
-            }
-            fn run_pass(&mut self, _: &[Frame]) -> Result<Vec<Frame>, String> {
-                Err("stuck".into())
-            }
-        }
-        let mut bus = AudioBus::new(vec![Box::new(Bad)], vec![]).unwrap();
-        let e = bus.run_tick().unwrap_err();
-        assert!(e.contains("tick 0 node 0: stuck"), "{e}");
-    }
-
-    #[test]
-    fn nodes_without_a_message_path_refuse_posts_and_the_bus_times_the_nodes() {
-        let mut bus = AudioBus::new(vec![counter(1, 1)], vec![]).unwrap();
-        assert!(!bus.post(0, 1, 2), "a test double takes no ARM message");
-        assert!(!bus.post(7, 1, 2), "no such node");
-        bus.run(3).unwrap();
-        assert_eq!(bus.node_ns.len(), 1);
-        let l = bus.node_levels[0];
-        assert!(
-            l.output.peak > 0.0 && l.output.rms() > 0.0,
-            "the counter source is not silent"
-        );
-        assert_eq!((l.output.first_nonzero_tick, l.input.samples), (Some(0), 0));
-        let mut z = Level::default();
-        z.add(&[[0.0, f32::NAN], [f32::INFINITY, 0.0]], 4);
-        assert_eq!((z.peak, z.samples, z.first_nonzero_tick), (0.0, 2, None));
-        assert_eq!(
-            z.non_finite, 2,
-            "NaN and inf are counted, not read as silence"
-        );
+    fn destination_node_identifies_main_and_auxiliary_routes() {
+        assert_eq!(Dest::Node(2).node(), Some(2));
+        assert_eq!(Dest::NodePort { node: 3, port: 1 }.node(), Some(3));
+        assert_eq!(Dest::Host.node(), None);
     }
 }

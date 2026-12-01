@@ -1,6 +1,7 @@
 //! Arguments of `lle_engine_run`.
 
 use super::{boot, tiers};
+use nord_arm::machine::system::Message;
 use nord_core::lle_io::LleEvent;
 use nord_lle::keybed::InputMode;
 use nord_lle::tick_budget::TickBudget;
@@ -11,6 +12,7 @@ pub struct Args {
     pub ticks: u64,
     pub runs: u32,
     pub events: Vec<(u64, LleEvent)>,
+    pub dsp_messages: Vec<(u64, Message)>,
     pub npno: Option<PathBuf>,
     pub no_arm: bool,
     pub wav: Option<String>,
@@ -61,12 +63,43 @@ fn parse_event(kind: &str, v: &str) -> Result<(u64, LleEvent), String> {
     }
 }
 
+fn parse_dsp_message(v: &str) -> Result<(u64, Message), String> {
+    let f: Vec<&str> = v.split(':').collect();
+    let bad = || format!("bad --dsp-message {v:?} (want TICK:PATH:COMM:WORD:VALUE)");
+    if f.len() != 5 {
+        return Err(bad());
+    }
+    let number = |s: &str| -> Result<u32, String> {
+        if let Some(hex) = s.strip_prefix("0x").or_else(|| s.strip_prefix("0X")) {
+            u32::from_str_radix(hex, 16).map_err(|_| bad())
+        } else {
+            s.parse().map_err(|_| bad())
+        }
+    };
+    let tick = f[0].parse::<u64>().map_err(|_| bad())?;
+    let path = u8::try_from(number(f[1])?).map_err(|_| bad())?;
+    let comm = u8::try_from(number(f[2])?).map_err(|_| bad())?;
+    let word1 = number(f[3])?;
+    let word2 = number(f[4])?;
+    Ok((
+        tick,
+        Message {
+            path,
+            comm,
+            word1,
+            word2,
+            pc: 0,
+        },
+    ))
+}
+
 pub fn parse(args: &[String]) -> Result<Args, String> {
     let mut a = Args {
         dir: PathBuf::new(),
         ticks: 2400,
         runs: 2,
         events: Vec::new(),
+        dsp_messages: Vec::new(),
         npno: None,
         no_arm: false,
         wav: None,
@@ -86,6 +119,7 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
             "--ticks" => a.ticks = val()?.parse().map_err(|e| format!("--ticks: {e}"))?,
             "--runs" => a.runs = val()?.parse().map_err(|e| format!("--runs: {e}"))?,
             "--note-on" | "--note-off" | "--cc" => a.events.push(parse_event(k, &val()?)?),
+            "--dsp-message" => a.dsp_messages.push(parse_dsp_message(&val()?)?),
             "--npno" => a.npno = Some(val()?.into()),
             "--no-arm" => a.no_arm = true,
             "--wav" => a.wav = Some(val()?),
@@ -113,6 +147,7 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
     }
     a.tier.check()?;
     a.events.sort_by_key(|e| e.0);
+    a.dsp_messages.sort_by_key(|e| e.0);
     Ok(a)
 }
 
@@ -162,6 +197,37 @@ mod tests {
                 velocity: 0
             }
         ));
+    }
+
+    #[test]
+    fn dsp_message_parses_decimal_ticks_and_hex_words() {
+        let a = parse(&[
+            "--dir".into(),
+            "images".into(),
+            "--dsp-message".into(),
+            "1000:1:4:0x9403e:0x3f800000".into(),
+        ])
+        .unwrap();
+        assert_eq!(
+            a.dsp_messages,
+            vec![(
+                1000,
+                Message {
+                    path: 1,
+                    comm: 4,
+                    word1: 0x9403e,
+                    word2: 0x3f800000,
+                    pc: 0,
+                }
+            )]
+        );
+        assert!(parse(&[
+            "--dir".into(),
+            "images".into(),
+            "--dsp-message".into(),
+            "x:1:4:0:0".into(),
+        ])
+        .is_err());
     }
 
     #[test]
