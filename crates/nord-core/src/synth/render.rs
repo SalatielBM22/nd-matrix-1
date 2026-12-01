@@ -551,11 +551,15 @@ impl SynthLayer {
             let fw_kind = if strip.is_some() && self.fw_stage3 && self.filter_raw3 {
                 // opt-in `--synth-stage3`: raw `kFltType` 3 runs the modelled stage `0x1257B2`
                 FwFilterType::Stage3
-            } else if strip.is_some() && self.strip_stages {
+            } else if strip.is_some() && (self.strip_stages || self.fw_ladder_law) {
                 FwFilterType::from_model_stages(self.filter_model)
             } else {
                 FwFilterType::from_model(self.filter_model)
             };
+            // Opt-in `--synth-ladder-law`: the Ladder stage reads the firmware cutoff position and the
+            // type factor of the Ladder24 model is dropped (D276).
+            let ladder_law =
+                strip.is_some() && self.fw_ladder_law && fw_kind == FwFilterType::Ladder;
             let fw_co =
                 (strip.is_some() || self.filter_engine == FilterEngine::Firmware).then(|| {
                     let fc = if strip.is_some() {
@@ -570,7 +574,11 @@ impl SynthLayer {
                                         self.filter_model,
                                         self.super_lp24_scale
                                             .unwrap_or(super::p_type::SUPER_LP24_TYPE_SCALE),
-                                    )
+                                    ) / if ladder_law {
+                                        super::p_type::type_cutoff_scale(self.filter_model)
+                                    } else {
+                                        1.0
+                                    }
                                 } else {
                                     p_block.map_or(1.0, |p| p.cutoff_scale)
                                 },
@@ -584,7 +592,16 @@ impl SynthLayer {
                         } else {
                             self.resonance
                         };
-                    v.fw_memo.get(fw_kind, fc, res, self.sample_rate)
+                    if ladder_law {
+                        // Position of the firmware ramp; the memo keys on Hz and would hide it.
+                        FwCoefs::new_strip(
+                            fw_kind,
+                            super::fw_ladder_law::ladder_position_of_hz(fc),
+                            TablePos::from_resonance(res),
+                        )
+                    } else {
+                        v.fw_memo.get(fw_kind, fc, res, self.sample_rate)
+                    }
                 });
 
             let type_gain = if self.filter_on && self.filter_type_gain {
