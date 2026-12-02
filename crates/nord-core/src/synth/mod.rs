@@ -360,7 +360,7 @@ pub struct SynthLayer {
     /// 127 / 12 * level)` instead of `2^(amount * 8 * level)`, and `2^(128 lfo_amount lfo / 12)`
     /// instead of `1 + 0.8 lfo_amount lfo` on the Hz cutoff. Strip chain only.
     pub fw_env_law: bool,
-    /// Opt-in (default off, `--synth-ladder-law`): Ladder24 layers run the modelled stage `0x12549D`
+    /// Default on since D276 (`--no-synth-ladder-law` turns it off): Ladder24 layers run the modelled stage `0x12549D`
     /// at the firmware cutoff position (the linear ramp of the panel knob, [`fw_ladder_law`]) with
     /// the type factor 1.0 instead of the pole matching `from_r` and the fitted 0.8. Strip chain only.
     pub fw_ladder_law: bool,
@@ -582,7 +582,7 @@ impl SynthLayer {
             unison_fw_weights: false,
             filter_type_gain: false,
             fw_env_law: false,
-            fw_ladder_law: false,
+            fw_ladder_law: true,
             fw_adr_law: false,
             settled_rates: false,
             fw_stage3: false,

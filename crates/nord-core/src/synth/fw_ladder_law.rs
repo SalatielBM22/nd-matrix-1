@@ -1,4 +1,4 @@
-//! Firmware cutoff law of the Ladder24 stage `0x12549D` (opt-in `SynthLayer::fw_ladder_law`).
+//! Firmware cutoff law of the Ladder24 stage `0x12549D` (`SynthLayer::fw_ladder_law`, default on since D276).
 //!
 //! The ladder takes no tangent coefficient: its cutoff position is the strip table value `R` read
 //! as a float `0..1` ([`super::LadderCoefs::from_strip_r`]), and for a ladder layer the pass maps

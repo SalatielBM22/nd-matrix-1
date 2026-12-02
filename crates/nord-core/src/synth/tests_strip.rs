@@ -51,17 +51,26 @@ fn strip_chain_plays_and_releases_to_silence() {
 
 #[test]
 fn strip_cutoff_follows_the_panel_value() {
-    let mut dark = layer(SynthChain::FirmwareStrip);
-    dark.cutoff_hz = 300.0;
-    let mut bright = layer(SynthChain::FirmwareStrip);
-    bright.cutoff_hz = 6_000.0;
-    let mut h = [0.0f32; 2];
-    for (i, s) in [&mut dark, &mut bright].into_iter().enumerate() {
-        s.note_on(45, 100);
-        let _ = render_n(s, 2_000);
-        h[i] = high_share(&render_n(s, 1_024), 2_000.0);
+    // The default model is Ladder24: the D276 law (default) and the pole-matching path (law off).
+    for (law, min_ratio) in [(false, 5.0), (true, 2.0)] {
+        let mut dark = layer(SynthChain::FirmwareStrip);
+        dark.cutoff_hz = 300.0;
+        let mut bright = layer(SynthChain::FirmwareStrip);
+        bright.cutoff_hz = 6_000.0;
+        let mut h = [0.0f32; 2];
+        for (i, s) in [&mut dark, &mut bright].into_iter().enumerate() {
+            s.fw_ladder_law = law;
+            s.note_on(45, 100);
+            let _ = render_n(s, 2_000);
+            h[i] = high_share(&render_n(s, 1_024), 2_000.0);
+        }
+        assert!(
+            h[1] > min_ratio * h[0],
+            "law {law}: bright {} vs dark {}",
+            h[1],
+            h[0]
+        );
     }
-    assert!(h[1] > 5.0 * h[0], "bright {} vs dark {}", h[1], h[0]);
 }
 
 #[test]
@@ -228,6 +237,7 @@ fn ladder24_runs_the_firmware_ladder_stage_only_with_the_strip_chain_and_the_opt
         let mut s = layer(chain);
         s.filter_model = FilterModel::Ladder24;
         s.strip_stages = on;
+        s.fw_ladder_law = false; // D276 default on would run the stage regardless of `strip_stages`
         s.note_on(57, 100);
         render_n(&mut s, 2_400)
     };

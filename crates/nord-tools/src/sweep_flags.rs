@@ -1,5 +1,5 @@
 //! Flags and controller messages of `program_sweep` (D166): `--legacy-arp`, `--legacy-morph`,
-//! `--arp-fw-gate`, `--legacy-fx-rate` (D180), `--legacy-synth-resonance` (D223), and the Mod Wheel / Control Pedal / aftertouch values sent before the notes.
+//! `--arp-fw-gate`, `--legacy-fx-rate` (D180), `--legacy-synth-resonance` (D223), `--no-synth-ladder-law` (D276), and the Mod Wheel / Control Pedal / aftertouch values sent before the notes.
 
 use nord_core::midi::MidiEvent;
 use nord_core::render::TimedEvent;
@@ -59,6 +59,10 @@ pub fn apply_legacy_flags(o: &mut FirmwareOptions, args: &[String]) {
     if has("--legacy-synth-resonance") {
         o.synth_fw_resonance = false;
     }
+    // D276: the Ladder24 cutoff law is the default in both modes; the opt-out turns it off in both.
+    if has("--no-synth-ladder-law") || has("--legacy-synth-ladder-law") {
+        o.synth_ladder_law = false;
+    }
     // D173: the default FX ports are PARITY; the firmware mode (every port on) is left alone.
     if has("--legacy-fx-ports") && o.fx == nord_core::fx::FirmwareFx::DEFAULT {
         o.fx = nord_core::fx::FirmwareFx::PRE_PARITY;
@@ -104,6 +108,16 @@ mod tests {
             assert!(o.synth_fw_resonance);
             apply_legacy_flags(&mut o, &args(&["--legacy-synth-resonance"]));
             assert!(!o.synth_fw_resonance);
+        }
+    }
+
+    #[test]
+    fn no_synth_ladder_law_turns_the_d276_default_off_in_both_modes() {
+        for mut o in [FirmwareOptions::default(), FirmwareOptions::firmware_all()] {
+            apply_legacy_flags(&mut o, &args(&[]));
+            assert!(o.synth_ladder_law);
+            apply_legacy_flags(&mut o, &args(&["--no-synth-ladder-law"]));
+            assert!(!o.synth_ladder_law);
         }
     }
 
