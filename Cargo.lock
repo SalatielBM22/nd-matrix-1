@@ -2582,6 +2582,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "nd-manager"
+version = "0.1.8"
+dependencies = [
+ "eframe",
+ "egui",
+ "nord-core",
+ "rfd",
+ "wayland-sys",
+]
+
+[[package]]
 name = "ndk"
 version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

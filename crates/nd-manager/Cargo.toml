@@ -1,0 +1,31 @@
+[package]
+name = "nd-manager"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+authors.workspace = true
+description = "Offline sound library manager: organize .ns4b backups and .ns4pbundle bundles without the instrument"
+
+[lib]
+name = "nd_manager"
+path = "src/lib.rs"
+
+[[bin]]
+name = "gerenciador-nd"
+path = "src/main.rs"
+required-features = ["app"]
+
+[features]
+default = ["app"]
+app = ["dep:eframe", "dep:rfd", "dep:wayland-sys"]
+
+[target.'cfg(target_os = "linux")'.dependencies]
+wayland-sys = { version = "0.31", features = ["dlopen"], optional = true }
+
+[dependencies]
+nord-core = { path = "../nord-core" }
+egui = "0.31"
+eframe = { optional = true, version = "0.31", default-features = false, features = ["default_fonts", "glow", "x11", "wayland"] }
+rfd = { version = "0.15", optional = true }

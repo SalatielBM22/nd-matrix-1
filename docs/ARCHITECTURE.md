@@ -94,6 +94,7 @@ nord-stage-4-emulator/
 │   ├── nord-tools/             # Evaluation harness binaries (publish = false): render_hash, program_sweep, ag_synth, synth_strip_e2e, organ_ref, farfisa_ref, sinc_ref, smp_voice_ref, sample_dump (D57)
 │   ├── nord-gui/               # Standalone egui app (Phase 6)
 │   ├── nord-plugin/            # nih-plug CLAP / VST3 / Standalone wrapper
+│   ├── nd-manager/             # Offline library manager "Gerenciador ND" (specs/library-manager.md)
 │   └── xtask/                  # Bundling tasks (nih_plug_xtask)
 ├── tools/
 │   ├── check_tests.py          # CI ratchet ensuring every source file has unit tests
