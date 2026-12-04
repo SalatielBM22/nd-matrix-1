@@ -31,10 +31,29 @@ Question: does the CCES 2.12.1 simulator reproduce the cycle counts ADI prints i
 
 * The simulator can be used as the cycle reference: its counts agree with ADI's own for routines that ADI documents.
 * For `ns4-f8ya`: a fixed table of per-instruction extra costs (PM read +1, dual read +2, loop of 1 +1, branches 4 / 2) is the lever for the remaining gap on DSP kernels; that it would close it is untested. The 1 cycle per instruction model is within 8 % of the simulator on kernels of this kind, so the pass-time error from straight vector code is small next to the branch-heavy firmware code measured in [sharc-cycle-costs](sharc-cycle-costs.md).
-* Not changed: the model's timing (design decision, bean `ns4-f8ya`). The pinned numbers in `libdsp_cycles_measured.rs` change with it.
+* Default model timing unchanged (design decision, bean `ns4-f8ya`); an opt-in cost table exists since 2026-12-04, see below. The pinned numbers in `libdsp_cycles_measured.rs` change with the default.
 
 ## Follow-ups
 
 * Hardware figures: nothing here confirms silicon timing. Only a probe on the keyboard hardware could.
 * A `memcpy`-style copy and the `iir` / `fir` (non-`f`) routines have no documented count in the headers; add them if the cost table is built.
 * Attribute the model's deficit per instruction (trace the model's PC against the simulator's pipeline samples) before building a cost table.
+
+## Update 2026-12-04: the opt-in cost table against these routines (bean `ns4-f8ya`)
+
+The model with `Core::cycle_costs` on (`cycle_costs.rs`, [sharc-cycle-costs](sharc-cycle-costs.md) section "steady-state costs"), same fixture, warm pass:
+
+| Routine | Simulator warm | Model | Model + costs | Gap before | Gap after |
+|---|---|---|---|---|---|
+| `vecsaddf` | 136 | 129 | 131 | -5.1 % | -3.7 % |
+| `vecvmltf` | 140 | 132 | 134 | -5.7 % | -4.3 % |
+| `firf` | 1232 | 1175 | 1177 | -4.6 % | -4.5 % |
+| `cfft` | 1139 | 1112 | 1114 | -2.4 % | -2.2 % |
+| `vecdotf` | 143 | 132 | 134 | -7.7 % | -6.3 % |
+| `vecsmltf` | 226 | 221 | 223 | -2.2 % | -1.3 % |
+| `biquad` | 1550 | 1543 | 1545 | -0.5 % | -0.3 % |
+
+* The "PM read +1, dual read +2" lever proposed above **does not close the gap and is wrong as stated**: those extras are a memory-block conflict (`DM` and `PM` in one block); libdsp keeps them in two blocks, so charging them per instruction overshot `firf` by 752 cycles and `biquad` by 1,002. Only the branch costs (call, return, jump) reach these routines, +2 cycles each.
+* Charging the `LCNTR` +1 cells of [sharc-loops](sharc-loops.md) gives `firf` 1228 (-0.3 %) and `cfft` 1134 (-0.4 %) but `biquad` 1646 (+6.2 %): the loop-entry +1 depends on the context of the loop. Not charged.
+* The unexplained remainder (`firf` 55 cycles, `vecdotf` 9, `vecvmltf` 6, `vecsaddf` 5, `cfft` 25) sits at the loop entries of the kernels; attribution needs the simulator's per-cycle trace of these routines (the 21489 simulator has no pipeline interface, `sharc-stall-probes.md`), or the probe variants listed in the follow-ups of the cost note.
+* How to rebuild the fixture: `cc21k -proc ADSP-21489 -si-revision any -O -g -c t_simd.c` (and `-no-simd -c t_nosimd.c`), link with `main.c t_entry.s`, then `dxe2fixture.py libdsp_cycles.dxe .reference/libdsp_cycles_fixture.txt --code 124300 125a83 --data b2000 c02c4 --entry 12446a --exit 12448f --out b2322 14` (addresses of this build: `_probe_entry` 0x12446a, `_probe_exit` 0x12448f, `_out` 0xb2322).

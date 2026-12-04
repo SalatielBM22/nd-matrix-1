@@ -11,6 +11,7 @@ impl Core {
     /// Branch mechanics shared by the jump, call and `CJUMP` forms: a delayed branch is
     /// scheduled for after its two delay slots, an immediate one returns the target.
     pub(super) fn take_branch(&mut self, target: u32, call: bool, delayed: bool, next: u32) -> u32 {
+        self.charge_branch(call, false, delayed, target);
         if delayed {
             self.pending = Some(Pending {
                 slots: DELAY_SLOTS + 1,
@@ -94,6 +95,7 @@ impl Core {
                 if rti {
                     self.return_from_interrupt();
                 }
+                self.charge_branch(false, true, delayed, ret);
                 if delayed {
                     self.pending = Some(Pending {
                         slots: DELAY_SLOTS + 1,
@@ -117,6 +119,7 @@ impl Core {
                 if count == 0 {
                     return Err(self.fault(d.pc, &d.insn));
                 }
+                self.charge_loop_entry(Some(count), next, end);
                 self.push_loop(LoopFrame {
                     start: next,
                     end,

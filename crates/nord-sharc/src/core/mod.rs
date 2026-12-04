@@ -89,6 +89,9 @@ mod core_measured;
 #[cfg(test)]
 mod corefacts_measured;
 #[cfg(test)]
+mod cost_steady_measured;
+mod cycle_costs;
+#[cfg(test)]
 mod cycle_measured;
 #[cfg(test)]
 mod irq_entry_measured;
@@ -179,6 +182,8 @@ pub struct Core {
     /// SHARC+ core (ADSP-2157x): the system-register write masks differ from the ADSP-2148x
     /// (`sysregs.rs`). Set by `enable_sc57x` and by a `plus` line in census cases.
     pub sharc_plus: bool,
+    /// Opt-in extra cycles for taken branches and dual-bus accesses (`cycle_costs.rs`); interpreter only.
+    pub cycle_costs: bool,
     /// Number of skipped unmodelled compute operations and the pc of the first one.
     pub skipped: u64,
     pub first_skipped: Option<u32>,
