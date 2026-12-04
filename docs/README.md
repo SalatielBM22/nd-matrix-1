@@ -81,6 +81,7 @@ Canonical documentation for the **ND Matrix 1** project (interoperability, resea
 | [research/sharc-sru-model.md](research/sharc-sru-model.md) | SRU register replay from the hardware reset values, the generated table, and the SY1SY2 FIFO index fix (D273) |
 | [research/sharc-core-probes.md](research/sharc-core-probes.md) | ASTAT.AF and core timer latency on the simulator |
 | [research/sharc-archdef-check.md](research/sharc-archdef-check.md) | Memory map, register codes and IOP addresses against the CCES ArchDef |
+| [research/cces-archdef-check.md](research/cces-archdef-check.md) | ADSP-2157x memory map, SHARC+ status bits, system addresses and SRU fields against the CCES ArchDef |
 | [research/sharc-interrupt-vectors.md](research/sharc-interrupt-vectors.md) | Interrupt vector table and IRPTL bits against the CCES sources |
 | [research/adi-lib-vs-firmware.md](research/adi-lib-vs-firmware.md) | ADI library assembly is not in the DSP images |
 | [research/sharc-stacks.md](research/sharc-stacks.md) | PC, loop and status stacks |

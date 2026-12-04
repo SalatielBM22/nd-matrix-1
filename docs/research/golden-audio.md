@@ -80,6 +80,47 @@ Mutation, `.wrapping_add(1)` in `add_reg` of `nord-arm/src/machine/sb/exec_alu/s
 
 `tier_arm_tests::the_real_boot_is_identical_across_tiers_when_the_images_are_present` and `golden::fw_tests::every_tier_and_bus_equals_the_baseline_when_the_images_are_present` both run every tier combination on the real boot, so with images they overlap on the real boot. The golden test therefore runs the engine tier rows for `fx-chain` only (`run_matrix_rows`) and the bus replays for every scenario; the first test keeps its `drive` traces at four points of the run and the tier report.
 
+## 6. Why every stream was silent, and what changed (2026-12-04)
+
+- **Checked:** 2026-12-04. **Sources:** `crates/nord-lle/src/golden/{fw,scenario}.rs`, [lle4-live-audio](lle4-live-audio.md), local v1.66 images (`C:/tmp/lledir3` plus FX and ORG from `ns4_dsp_ldr.py`), "B3 Old Forest" stored with `tools/make_program_eeprom.py`.
+- **Question:** the key reaches the ARM and the chips run; where does the golden's signal go to zero?
+
+Two inputs of the working path (`tests/live_audio.rs`) were missing from the golden world, each enough for silence alone:
+
+| Missing input | Effect | Evidence (6,000 ticks, `pno-key`, v1.66, one run) |
+|---|---|---|
+| **Volume event.** `Arm0` models no panel, so FX Core1's master word `DM(0xB6518)` stays 0 and FX outputs exact zero for any input | FX1 and host zero even when PNO core 1 sounds | organ program, no event: `pno1` driven (peak `3dcae3d5` = 0.1, first tick 1,360), `fx1` and `host` peak 0. With the event: `fx1` = `host` peak `3c75490c` = 0.0150 (first tick 1,364), the value of [lle4-live-audio](lle4-live-audio.md) s3 |
+| **A program that sounds.** The directory's `arm/eeprom.bin` recalls a piano; a piano needs the SMP chip and the piano library the ARM cannot read (no FAT/NAND model) | every tone chip zero | factory EEPROM, event sent: all streams peak 0 |
+
+So the chain "MIDI note, ARM layer, DSP messages, PNO core 1, FX1, host" is alive. The note reaches the ARM (the PNO core 1 stream changes at tick 1,360 only with an organ program), and `fx2` stays silent as before (open, [lle4-live-audio](lle4-live-audio.md)). Silence of the golden was a harness input gap, not a model gap, for `pno-key` and `fx-chain`.
+
+Change: `FirmwareWorld::arm_messages` appends `master_volume_message(127)` to the boot stream (level ASSUMED, the real one is a panel setting; the `images` fingerprint carries `volume127`, so old pins say "another firmware, regenerate"). `pno-key` and `fx-chain` boot with `DIR/arm/eeprom-organ.bin` when present (B3 Old Forest; without it they fall back to `arm/eeprom.bin` and stay silent, as before).
+
+Result (6,000 ticks, `lle_golden`, local images with FX): `pno-key` `pno1` driven 0.1, `fx1` and `host` driven 0.0150, `fx2` and `pno2` silent; `fx-chain` `pno1` driven (peak `3e3d0009`), `fx1` and `host` driven (`3ce22c83`). `org-key` stays silent: B3 Old Forest sounds on PNO core 1, which that scenario does not load, and ORG core 2 is not driven by it. `sy-key` and `smp-key` stay silent with the sample EEPROM: [lle4-live-audio](lle4-live-audio.md) s1 says the ARM starts no SY or SMP voice because the sample library is read through FAT/NAND, which `Arm0` does not model; the paced `arm_dsp_route.py` run (lane peak 0.054) uses the Python harness's own storage. Next smallest step for SY and SMP: trace what the ARM's sample-voice start waits on (the library scan) in the golden world; not done here.
+
+`--matrix` at 2,500 ticks on `pno-key` and `fx-chain` (organ EEPROM, volume event): every `arm=sb` and `sharc=uop` row and the `AudioBus` and 1 to 4 thread replays equal, no `DIFFERS` (one run each; native rows `SKIPPED`).
+
+The first non-zero frame is at tick 1,360, so pins shorter than about 1,400 ticks (the default 400) still read `silent`: use `--ticks 2500` or more to hear it.
+
+## 7. Why `sy-key` and `smp-key` stay silent (2026-12-04)
+
+- **Checked:** 2026-12-04, local v1.66 images (`C:/tmp/lledir3`), `eeprom-sample.bin` ("Acoustic Guitar"), base PR 797 plus `main` of the same day. **Sources:** `tools/arm_dsp_capture.py` `bind_samples`, `tools/arm_sample_probe.py`, [sy-fifo-pace-census](sy-fifo-pace-census.md) s5, `crates/nord-lle/tests/sample_layer_gate.rs`, `lle_golden` (new `posts=` line per chip).
+- **Question:** following one note from the ARM to the SY and SMP output, where does the golden signal stop?
+
+Trace (2,500 ticks, note on at tick 312, off at 1,562; one run, EMPIRICAL):
+
+| Step | `sy-key` result |
+|---|---|
+| Messages the SY accepts | `sy posts=290 after-pass-2=0 last-pass=0`: only the boot log. The ARM sends comm 3 nothing before or after the note, with the factory or the sample EEPROM |
+| ARM synth layer 0 (`[0xC05B028C]`) | flag byte `[obj+0x4BC]` = 1 (SAMPLE, set by the recall) from the boot to tick 2,000, enable word 0, sample slot list present, **`[slot list]` = 0 at every sampled tick (boot, 100, 311, 400, 2,000)**; layers 1 to 4 unflagged |
+| Everything downstream | SY lane, FX input and host peak 0 (`7d2d3c8684678c25`): nothing was posted, so nothing can sound |
+
+The first missing step is therefore on the ARM side, before the FIFO: the recall sets the sample flag and the sample id but never loads a sample (no storage model in `Arm0`), so the synth voice event `0xC01EC690 -> 0xC01E72C4` ends before any SY message. The Python path audible at lane peak about 0.054 runs `bind_samples` first (the real loader `0xC01D710C` on a served `.nsmp4`, then `0xC01E5978` per flagged layer, ASSUMED sample id 1); the golden never does. This is the finding of `arm_sample_probe.py` reproduced on the Rust boot. It also explains why D275 (pace 1) and the SY model could not move the golden: the SY model never gets a voice to pace. The group-aware pace stays a separate question; it can matter only after a sample is bound, and is not needed to explain the silence.
+
+`smp-key`: `smp posts=1540 after-pass-2=1516 last-pass=399`, all the program-load tables, nothing the sample layer needs. A SAMPLE program is voiced by the SY, not the SMP (the SMP is the piano chip), so `smp-key` loads the wrong program as well as no library. Inferred, not run here: it needs a piano program and a bound `.npno` (`ArmHost::bind_piano`, [piano-sound-load](piano-sound-load.md), OQ49), which the golden world never calls.
+
+Not changed: no harness fix is made. Binding a sample is a model addition (ARM storage), not a wiring gap, and needs a local `.nsmp4` from the factory backup at run time (D20). Smallest next step, in order: (1) a Rust `bind_samples` beside `sound_bind.rs` reading `DIR/arm/sample.nsmp4`, run after the recall and before the note; (2) re-run `sy-key` and read the `posts=` line: if the SY now gets about 306 messages the voice start is alive and the remaining question is OQ22 (`e`) and the pace, tested then; (3) for `smp-key` a piano program plus `bind_piano`. The new `posts=` line in `lle_golden` and `sample_layer_gate` give the before and after numbers.
+
 ## Implications
 
 - A tier, bus or live change that moves one sample, one message or one core register shows up as a differing row, with the digest line of the chip that moved first.
@@ -88,7 +129,7 @@ Mutation, `.wrapping_add(1)` in `add_reg` of `nord-arm/src/machine/sb/exec_alu/s
 
 ## Follow-ups
 
-- ~~Turn on `sy-key` and `smp-key`~~ done (see **SY and SMP scenarios**). Open: they stay silent (`silent` hash `7d2d3c8684678c25` at 2,500 ticks), and D275 (pace 1 by default, 2026-12-01) did not change that: the golden nodes replay the boot log and stay unpaced because its command groups need one interrupt, so the pace is not why the golden is silent ([sy-fifo-pace-census](sy-fifo-pace-census.md) s5, [sy-fifo-bias-census-rerun](sy-fifo-bias-census-rerun.md)); the `state` pin is what can disagree.
+- ~~Turn on `sy-key` and `smp-key`~~ done (see **SY and SMP scenarios**). Open, cause found in s7 (no sample bound, the ARM sends the SY nothing after the boot): they stay silent (`silent` hash `7d2d3c8684678c25` at 2,500 ticks), and D275 (pace 1 by default, 2026-12-01) did not change that: the golden nodes replay the boot log and stay unpaced because its command groups need one interrupt, so the pace is not why the golden is silent ([sy-fifo-pace-census](sy-fifo-pace-census.md) s5, [sy-fifo-bias-census-rerun](sy-fifo-bias-census-rerun.md)); the `state` pin is what can disagree.
 - PR 721 (lockstep, golden and crossed tier tests) and PR 722 (threaded bus FIFO fix) are merged; this change turns `tier_fixtures` into a public module and adds `golden`. PR 731 (`audio_compare`, merged) compares two renders by ear-level metrics (envelope, spectrum); this work compares bit digests. `lle_golden` can write the WAVs of a failing row for it; nothing is duplicated.
 - Longer runs (`--ticks`) until a chip speaks, then re-pin and read the `driven` labels.
 - In-block sample offsets: when the engine applies `handle_event_at` offsets, extend the live test with offsets that cross a tick boundary.

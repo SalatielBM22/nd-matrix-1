@@ -14,6 +14,10 @@ pub(super) const PCSTK_EMPTY: u32 = 0xFF_FFFF;
 /// value is [`PCSTK_EMPTY`].
 pub(super) const PCSTK_EMPTY_PLUS: u32 = 0x7FFF_FFFF;
 
+/// VERIFIED: bit positions of the STKYx stack bits below equal the `ADSP-214xx-core.xml` and
+/// `ADSP-215xx-core.xml` fields `PCFL` 21, `PCEM` 22, `SSOV` 23, `SSEM` 24, `LSOV` 25, `LSEM` 26
+/// (`python tools/check_cces_archdef_plus.py`, 0 differences).
+///
 /// STKY read-only sticky stack bits: status stack overflow (23) and loop stack overflow (25).
 pub(super) const SSOV: u32 = 1 << 23;
 pub(super) const LSOV: u32 = 1 << 25;
