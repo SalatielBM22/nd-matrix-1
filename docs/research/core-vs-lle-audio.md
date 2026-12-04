@@ -80,7 +80,7 @@ Tone source of the core, `pno-key`, level gap (RMS held part) and shape: `all`/`
 | 1 | **Level**: LLE host is far quieter | -24 dB held RMS (lane -7.9, chain -16.4 flat) | Lane: the core's organ level `K = 2.8` (+8.9 dB over piano, EMPIRICAL OQ24, D106, D113; [audio-remaining](audio-remaining.md) row 3) and the lane scale of the PNO output are not the firmware's. Chain (measured, flat gain 0.151): FX Core1 input stage 0.1866 ([piano-receiver-scale](piano-receiver-scale.md)) plus the master fade-in and the ASSUMED volume 127; the real panel volume and the DAC stage after the host are not modelled in either engine. The two renders are therefore not on the same absolute scale yet | Core lane before FX (no `render-patch` flag gives it); measure the hardware level of the same program |
 | 2 | **No release tail in the LLE**: -105 to -111 dB (digital silence) in the block after the key-off block; the core keeps -9.5 to -11 dB (Spring reverb 0.622, `all`) | tail absent | FX Core2 is silent in the engine ([lle4-live-audio](lle4-live-audio.md): stage chain is the null stub `0x1249D2`, output pointer `DM(0xC03D7)` reads 0); the reverb runs on FX Core2 or its output is lost | Open item of lle4-live-audio; an FX1-only reverb in the core (`--firmware-reverb` off) is not the same test |
 | 3 | **Brightness**: LLE has almost nothing above 2 kHz (high band -55 to -60 dB, air -39 dB, tilt -6.2 to -6.5 dB/oct, partials above the 10th below -100 dB re the 16' line) | large; **in the lane**, FX1 is flat | Core adds key click, percussion edge, the vibrato/chorus (C1) sidebands and a non-linear drive; the LLE carries pure wheel lines only. Could also be a missing firmware stage (percussion, vibrato) in the LLE lane or a different wheel waveform (core wheels carry harmonics, [organ-weights](organ-weights.md)) | Run the LLE with the program's percussion and vibrato off and the core likewise; compare |
-| 4 | **Partial balance** (table above) | up to 20 dB per line | The core's partial weights (`B3Wheels` or the default tone source) differ from the firmware's drawbar law, which in the LLE follows the nominal 3 dB per step only roughly (8' -9.6 against nominal -6; 4' -22.8 against -12 shows percussion or a footage dependent weight). Row 9 of audio-remaining ([organ-presence-rerun](organ-presence-rerun.md)) already prefers `B3Wheels` for Old Forest on presence against the video, and this measurement does not confirm it: `b3wheels` is farther from the LLE here | Add the drawbar sweep (one drawbar at a time) to both engines |
+| 4 | **Partial balance** (table above) | up to 20 dB per line | The core's partial weights (`B3Wheels` or the default tone source) differ from the firmware's drawbar law, which in the LLE follows the nominal 3 dB per step only roughly (8' -9.6 against nominal -6; 4' -22.8 against -12 shows percussion or a footage dependent weight). Row 9 of audio-remaining ([organ-presence-rerun](organ-presence-rerun.md)) already prefers `B3Wheels` for Old Forest on presence against the video, and this measurement does not confirm it: `b3wheels` is farther from the LLE here | Done in section 7: the LLE follows a smooth law, the core scatters by up to 15 dB |
 | 5 | Onset, envelope during the held part | none measurable: key-to-sound 0 ms on both (2 ms resolution), envelope correlation 0.92 to 0.97 | none needed | Finer onset: 0.2 ms frames |
 | 6 | Waveform null | -1 to -3 dB (no match) | Expected: wheel phases are free-running in the core and unknown in the LLE; the null test only means something when the spectra agree first | Read rows 3 and 4 first |
 | 7 | Chord (`fx-chain`) | same gaps as the single note (-23.9 dB held, high -55 dB); the 48/60/67 lines add one group | none new | Not repeated per line |
@@ -100,8 +100,50 @@ No difference above is a clear bug of the harness or the core on this evidence: 
 |---|---|---|
 | "B3 Chords n Solo" | organ | Has no effect enabled: the FX1 stage is the null stub and the host is silent (lle4-live-audio s3). Useful as the test that tells FX-gap from lane-gap once FX Core1 passes it, not before |
 | One organ program per model (Vox, Farfisa, Pipe) with an effect on | organ | Same PNO core 1 path should work; each tests a different core model (the core has four organ engines, the LLE one lane). Needs the EEPROM made with `tools/make_program_eeprom.py`; not run here |
-| A drawbar sweep (one bar 8, rest 0) | organ | Separates the weight law (row 4) from the percussion and vibrato (row 3) |
+| A drawbar sweep (one bar 8, rest 0) | organ | Done, section 7 |
 | First piano and synth | piano, synth | Blocked: piano needs the SMP chip and sample library through FAT/NAND; the synth and sample lanes wait on the `sy-voice-trace` finding. Add them to `SCENARIOS` when a voice starts |
+
+## 7. Drawbar sweep (2026-12-04, follow-up)
+
+- **Question:** with one drawbar at a time (that bar 8, the other eight 0, percussion off), which partial level law does each engine follow, and where does the core leave the firmware lane?
+- **Programs:** `ns4 store-program oldforest.ns4p dbK.ns4p --drawbars <one 8> --percussion off` (new flags, `crates/nord-core/src/store_organ_edit.rs`, tests there); EEPROM per program with `tools/make_program_eeprom.py`; one directory per program (junctions to the images, own `arm/eeprom-organ.bin`). Everything else is the case of section 1 (note 60, velocity 100, 12,000 ticks, volume 127).
+- **Commands:**
+
+```bash
+for k in 0 1 2 3 4 5 6 7 8; do   # bar k at 8: 16', 5 1/3', 8', 4', 2 2/3', 2', 1 3/5', 1 1/3', 1'
+  d=$(python -c "print(','.join('8' if i==$k else '0' for i in range(9)))")
+  $NS store-program oldforest.ns4p db$k.ns4p --drawbars $d --percussion off
+  python tools/make_program_eeprom.py C:/tmp/lledir5/arm/eeprom.bin db$k.ns4p sweep/eeprom-db$k.bin
+  $NS render-patch db$k.ns4p --note 60 --velocity 100 --frames 24000 --hold 12000      --firmware-all --firmware-routing --wav sweep/core$k.wav
+done
+# lle_golden --dir <dir with that EEPROM as arm/eeprom-organ.bin> --scenario pno-key --ticks 12000 --wav sweep/wav$k
+python tools/drawbar_sweep_compare.py C:/tmp/core_vs_lle/sweep
+```
+
+Level of the bar's own line (strongest bin within 3 % of its frequency, held part from onset + 60 ms, 200 ms long; Hann scalloping up to 1.4 dB). The LLE lane is `pno1` (before FX); the host is the lane minus 16.4 dB for every bar (`lle host` column of the tool, same differences):
+
+| Bar | Core `all` dBFS | re 16' | Core `b3wheels` dBFS | re 16' | LLE lane dBFS | re 16' |
+|---|---|---|---|---|---|---|
+| 16' | -14.2 | 0 | -23.4 | 0 | -24.0 | 0 |
+| 5 1/3' | -30.5 | -16.3 | -42.5 | -19.1 | -27.4 | -3.4 |
+| 8' | -24.8 | -10.6 | -36.7 | -13.3 | -27.6 | -3.6 |
+| 4' | -29.2 | -15.0 | -42.1 | -18.7 | -29.4 | -5.4 |
+| 2 2/3' | -35.6 | -21.4 | -50.4 | -26.9 | -30.7 | -6.7 |
+| 2' | -26.6 | -12.4 | -43.3 | -19.8 | -31.6 | -7.6 |
+| 1 3/5' | -28.6 | -14.4 | -37.6 | -14.2 | -38.8 | -14.8 |
+| 1 1/3' | -25.1 | -10.9 | -39.5 | -16.1 | -34.6 | -10.6 |
+| 1' | -18.2 | -4.0 | -40.2 | -16.8 | -37.7 | -13.7 |
+
+Mean absolute gap to the LLE lane over the eight other bars (dB re 16'): core `all` 7.4, core default 7.6, core `b3wheels` 10.0.
+
+Reading:
+
+- **The LLE follows one smooth law**: -3.4, -3.6, -5.4, -6.7, -7.6 dB for the five lowest bars, then -14.8 (1 3/5'), -10.6 (1 1/3'), -13.7 (1'): a monotone fall with footage plus the high wheels' taper, as the ARM weight tables give (`organ-weights.md`, `arm_organ_weights.py`). Every bar is a clean single line of its own pitch.
+- **The core does not**: its bars scatter between -4 and -21 dB re the 16' (5 1/3' is 13 dB below the LLE's, 2 2/3' 15 dB, the 1' 10 dB above). The core `all` 16' line is 9.8 dB above the LLE's (-14.2 against -24.0); with `b3wheels` it is 0.6 dB from it (-23.4), so the lane level of the 16' bar agrees with `b3wheels` while the other bars do not. The 9.8 dB is close to the organ-versus-piano level `K = 2.8` (+8.9 dB, EMPIRICAL OQ24, D106, D113): hypothesis only, one bar.
+- So the large level gap of section 3 is mostly the core's 16' bar being too loud relative to the firmware lane (and every bar being on a different curve), not a broadband scale. Old Forest holds 16' at 8, which is the bar the core overweights.
+- Hypothesis for the scatter: the core's default and `firmware` tone sources use partial weights fitted by ear (`organ-presence-gap.md`, EMPIRICAL) instead of the per-wheel weights the ARM computes (`organ-weights.md`); `b3wheels` uses wheel waveforms but a different per-bar scale. Check: feed the VERIFIED `DRAWBAR_7BIT` scale and the per-key taper into the core's B3 path and rerun this sweep.
+
+Not claimed: one note (60), velocity 100, percussion and vibrato scanner off/on as in the program (vibrato C1 stays on in both), one run each; bars are measured one at a time, so interaction (key foldback, wheel crosstalk) is not covered.
 
 ## Implications
 
@@ -112,6 +154,7 @@ No difference above is a clear bug of the harness or the core on this evidence: 
 
 - [x] Write the chip streams (`pno1`, `fx1`) as WAVs from `lle_golden --wav` to split lane and chain level (row 1): done, FX1 is a flat -16.4 dB, the lane carries the brightness gap.
 - [ ] Solve FX Core2 in the LLE (row 2) before using the tail as a reference.
-- [ ] Drawbar sweep and percussion/vibrato-off runs on both engines (rows 3 and 4).
+- [x] Drawbar sweep on both engines (section 7). [ ] Percussion and vibrato-off runs; a sweep at another note (foldback).
+- [ ] Core B3 path with the VERIFIED `DRAWBAR_7BIT` scale and per-key taper; rerun section 7.
 - [ ] Add organ programs per model; add piano and synth when the LLE voices them.
 - [ ] Finer onset resolution; hardware level of the same program.

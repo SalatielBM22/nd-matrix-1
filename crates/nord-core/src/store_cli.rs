@@ -12,7 +12,7 @@ const SAMPLE_RATE: f32 = 48_000.0;
 
 /// Usage of `ns4 store-program`.
 pub const STORE_USAGE: &str =
-    "usage: ns4 store-program <base.ns4p> <out.ns4p> [--tempo BPM] [--bank N] [--loc N] [--layer A|B|C] [--cutoff HZ] [--resonance 0-1] [--reverb-mix 0-1]";
+    "usage: ns4 store-program <base.ns4p> <out.ns4p> [--tempo BPM] [--bank N] [--loc N] [--layer A|B|C] [--cutoff HZ] [--resonance 0-1] [--reverb-mix 0-1] [--drawbars d1,...,d9] [--percussion on|off]";
 /// Usage of `ns4 export-live`.
 pub const LIVE_USAGE: &str =
     "usage: ns4 export-live <out-dir> <slot1.ns4p|-> ... <slot8.ns4p|-> (writes live-N.ns4l; '-' leaves a slot empty)";
@@ -87,6 +87,7 @@ pub fn store_program(args: &[String]) -> Result<String, String> {
         engine.master_clock.bpm = t.parse::<f32>().map_err(|e| format!("--tempo: {e}"))?;
     }
     apply_sound_edits(&mut engine, args)?;
+    crate::store_organ_edit::apply_organ_edits(&mut engine, args)?;
     let mut out = engine.export_program(&prog);
     if let Some(b) = flag(args, "--bank")? {
         out.bank_index = b.parse().map_err(|e| format!("--bank: {e}"))?;

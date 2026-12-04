@@ -38,6 +38,7 @@ mod render_opts_tick;
 mod render_opts_wave;
 pub mod sinc;
 pub mod store_cli;
+pub mod store_organ_edit;
 pub mod sweep;
 pub mod synth;
 pub mod synth_morph;
