@@ -17,6 +17,6 @@ blocked_by:
 - [x] lle_golden idle/pno-key/org-key/fx-chain keep the pins from main; --matrix equal
 - [x] PNO core1/core2: identical steps, pc, cycles, DM hash with and without the flag
 - [ ] ORG and FX images checked (not available locally)
-- [ ] Speed of the LLE chips measured: on a SHARC+ core JIT, AOT and uop all fall back to the interpreter (ns4-nide)
+- [x] Speed measured with `lle_sharc_bench` (PNO core 1 and 2, 300 passes, busy machine): see the PR; on a SHARC+ core JIT, AOT and uop fall back to the interpreter (ns4-nide)
 **Out of Scope** New golden scenarios with sound (golden audio is silent).
 **Summary of Changes** runner/periph_run.rs, nord-lle load/mod.rs, tests/sharc_plus_chips.rs, docs.
