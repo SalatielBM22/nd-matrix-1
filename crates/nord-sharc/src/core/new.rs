@@ -22,6 +22,7 @@ impl Core {
             lenient: false,
             fast_float: false,
             sharc_plus: false,
+            cycle_costs: false,
             skipped: 0,
             first_skipped: None,
             skipped_pcs: Vec::new(),

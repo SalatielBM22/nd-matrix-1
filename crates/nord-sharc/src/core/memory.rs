@@ -2,7 +2,15 @@
 use super::sdram::Sdram;
 use super::{Core, IOP_WORDS, SRAM_BYTES};
 
-/// Normal-word addresses backed by the flat SRAM image (blocks 1 to 3 of the ADSP-21489).
+/// Normal-word addresses backed by the flat SRAM image: the part of the four L1 blocks above the
+/// instruction store at `0x80000`.
+///
+/// VERIFIED: the range lies inside the 32-bit L1 views of `ADSP-21489-memory.xml`
+/// (`0x80000..0xFFFFF`) and contains the four populated normal-word blocks of the ADSP-21571
+/// (`0x90000..0x97FFF`, `0xB0000..0xB7FFF`, `0xC0000..0xC3FFF`, `0xE0000..0xE3FFF` in
+/// `ADSP-21571-memory.xml`), checked by `tools/check_cces_archdef.py` and
+/// `tools/check_cces_archdef_plus.py`. ASSUMED: the image is flat, so an access to the gaps
+/// between the 21571 blocks (96K of the 448K words are populated) is stored instead of faulting.
 pub(super) const SRAM_WORDS: std::ops::Range<u32> = 0x9_0000..0x10_0000;
 
 /// Short-word (16-bit) data addresses backed by the flat SRAM image: a data access in this range

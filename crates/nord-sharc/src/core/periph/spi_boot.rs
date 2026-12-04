@@ -25,6 +25,9 @@ pub const IMSPI: u32 = 0x1081;
 pub const CSPI: u32 = 0x1082;
 pub const CPSPI: u32 = 0x1083;
 pub const SPIDMAC: u32 = 0x1084;
+/// VERIFIED: the five addresses above and the `SPIDMAC` bits below (`SPIDEN` 0, `SPIRCV` 1,
+/// `INTEN` 2, `SPIDMAS` 15) equal `ADSP-2148x-extended.xml`, and `SPIHI_VECTOR` is the
+/// `IRPTL_P1I` bit of `ADSP-214xx-core.xml` (`python tools/check_cces_archdef_plus.py`).
 /// Interrupt vector number of SPIHI (`P1I`).
 pub const SPIHI_VECTOR: u8 = 12;
 const DEN: u32 = 1;

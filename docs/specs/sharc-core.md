@@ -13,7 +13,7 @@ Run a routine of the FX, PNO, ORG, SY1SY2 or SMP image on test vectors and compa
 | Per-core SRAM image | `tools/ns4_dsp_ldr.py --sram` (flat image indexed by `address & 0x7FFFFF`, byte `2 * short_word_address`); mapping VERIFIED, `dsp-image-hunt.md` 5.18 |
 | Entry value | section header of the loader stream (short-word address) |
 | Instruction encoding | SHARC Processor Programming Reference rev 2.4, chapters 9 to 12 (`.reference/`, not committed); decoder in `tools/sharc_visa.py` |
-| Memory map | ADSP-21489 datasheet Table 5 (internal blocks, short, normal and 48-bit aliasing) |
+| Memory map | ADSP-21489 datasheet Table 5 (internal blocks, short, normal and 48-bit aliasing); CCES 2.12.1 ArchDef `ADSP-21489-memory.xml` and `ADSP-21571-memory.xml` (VERIFIED against the model, [cces-archdef-check](../research/cces-archdef-check.md)) |
 
 ## 3. State to model
 
@@ -52,7 +52,7 @@ Instruction decoding for all used forms is a prerequisite. `tools/sharc_visa.py`
 - Long-word accesses: `Rn = DM(..) (LW)` / `DM(..) = Rn (LW)` move the register pair `Rn, Rn+1` (VERIFIED against ADI elfdump, `core/longword.rs`); the SY1SY2 frame clear and 64-bit voice masks depend on it. SIMD + LW and Type 4 forms are not modelled (`docs/research/sy-smp-audio.md` section 6).
 - Interrupt-driven scenarios: `sharc-ref` raises vectors through the interrupt controller (`irq`) and feeds the SY/SMP command FIFO (`msg`), so the audio ISR runs with the firmware's own register banks (`docs/research/sy-smp-audio.md`).
 - ISA mode: with an ISA image loaded, a `pc` below `0x100000` is an ISA word address, above it VISA short words; interrupt vectors come from the ISA table at `0x8C000 + 4 * vector`; the data window `0x100000..0x1FFFFF` is 16-bit short words of the same memory.
-- External memory: delay and reverb lines live in the window `0x0800_0000..0x0804_0000` (normal-word addresses; loader byte address `0x2000_0000 + 4 * (w - 0x0800_0000)`, VERIFIED on the FX Core1/Core2 zero blocks), modelled as a dense 1 MiB word store (`core/sdram.rs`, always on, counters `sdram_reads` / `sdram_writes`, [sharc-sdram-window](../research/sharc-sdram-window.md)). The physical part and latency are not modelled (ASSUMED plain memory).
+- External memory: delay and reverb lines live in the window `0x0800_0000..0x0804_0000` (normal-word addresses; loader byte address `0x2000_0000 + 4 * (w - 0x0800_0000)`, VERIFIED on the FX Core1/Core2 zero blocks), modelled as a dense 1 MiB word store (`core/sdram.rs`, always on, counters `sdram_reads` / `sdram_writes`, [sharc-sdram-window](../research/sharc-sdram-window.md)). The window is the 32-bit view of the ADSP-2157x L2 RAM (VERIFIED: `ADSP-21571-memory.xml` lists `L2 RAM 32-bit (NW)` `0x08000000..0x0803FFFF` and `L2 RAM 8-bit (BW)` `0x20000000..0x200FFFFF`, [cces-archdef-check](../research/cces-archdef-check.md)); latency is not modelled (ASSUMED plain memory).
 - Provenance: the oracle is only as good as the decoding; every newly decoded field needs a test that fails without it.
 
 ## 7. Minimal system run (D119, proposed, opt-in)
@@ -103,7 +103,7 @@ Evidence, timing table and limits: [org-system-run](../research/org-system-run.m
 | Item | Value |
 |---|---|
 | FX hand-over | `FxDrive::before_pass` presents the Core1 counter (Core2) and the ping selector before every pass; `PassJob::before_pass` is the one pre-pass step (ping-pong, messages, FX drive, input refresh) of `run_ticks` and `CoreNode`. Presets `fx1`, `fx2` in `live_presets.rs`. FX Core1/Core2 run 316 passes idle at 3 370 / 3 220 steps (VERIFIED, [sharc-audio-bus](../research/sharc-audio-bus.md)) |
-| Delay window | `core/sdram.rs`: dense `0x0800_0000..0x0804_0000`, `loader = 0x2000_0000 + 4 * (w - 0x0800_0000)` VERIFIED on the FX zero blocks, plain memory ASSUMED ([sharc-sdram-window](../research/sharc-sdram-window.md)) |
+| Delay window | `core/sdram.rs`: dense `0x0800_0000..0x0804_0000`, `loader = 0x2000_0000 + 4 * (w - 0x0800_0000)` VERIFIED on the FX zero blocks and as the L2 NW/BW alias in the ArchDef, plain memory ASSUMED ([sharc-sdram-window](../research/sharc-sdram-window.md)) |
 | Bus | `runner/audio_bus.rs`: `BusNode` (frames in per pass, `every` ticks, frames out), `Route {from, to: Node\|Host, gain}`, per-node input FIFO, one tick per hop, short input zero padded and counted, routes into one input add. Nodes: `CoreNode` (ORG/PNO lane, FX block in / master words out), `SyNode` (SY1SY2/SMP `SyModel`), `lle_system.rs` builds them from `NAME=IMAGE,PRESET[,MSGFILE]` |
 | Runner | `lle_sharc_bus --node ... --route FROM>TO[:GAIN] --in-wav NODE:FILE --ticks N --wav OUT` (nord-tools), one thread, deterministic |
 | Exactness | FX Core1 behind the bus equals `sharc-fxlive --core 1` byte for byte (17 000 passes, `identity` stage, `cmp` of the WAVs) |
@@ -123,3 +123,20 @@ Evidence, timing table and limits: [org-system-run](../research/org-system-run.m
 | Core timer | `TCOUNT = 0x2400 = 9,216` per pass, `TPERIOD = 0xFFFFFFFF` | VERIFIED value, role ASSUMED |
 
 Consumers: `runner/system.rs` (`FRAME_RATE`, `FRAMES_PER_PASS`, `pass_period_s`), `runner/uop_report/model.rs` (`BUDGET_CYCLES`), `lle_sharc_bench`, `lle_sharc_bus`, `lle_engine_run`, `sharc-sys`, `sharc-fxlive`, `nord-tools` `leslie_probe`, `core/jit_diff.rs` benchmarks; `nord-lle/src/clock.rs` keeps its integer ratio with a test that ties it to the module.
+
+## 12. Cycle costs (D278, `ns4-f8ya`, opt-in)
+
+The core clock (`Core::cycles()`, `EMUCLK`, `TCOUNT`, the interrupt clock) counts one cycle per executed instruction plus interrupt and `IDLE` cycles (`timer.rs`). The CCES simulators count more: [sharc-cycle-costs](../research/sharc-cycle-costs.md), [sharc-stall-probes](../research/sharc-stall-probes.md), [sharc-loops](../research/sharc-loops.md).
+
+`Core::cycle_costs` (default `false`, `core/cycle_costs.rs`) adds extra cycles in `Core::step` (the interpreter) through `irq.stall`, and lowers `irq.due` by the same amount so interrupt deadlines stay on the same cycle:
+
+| Class | ADSP-2148x | ADSP-2157x warm | Tag |
+|---|---|---|---|
+| taken `JUMP` | +3, delayed +1, +0 to an address in the running loop | +2, delayed +0 | VERIFIED (simulators); in-loop rule ASSUMED beyond its probe |
+| `CALL` | +3, delayed +1 | +6, delayed +5 | 2148x VERIFIED; 2157x sum with `RTS` VERIFIED, split ASSUMED |
+| `RTS`, `RTI` | +3, delayed +1 | +9, delayed +6 | as `CALL` |
+| `DM` + `PM` in one instruction, same block (`addr >> 16`) | +1 | +1 | VERIFIED; block size ASSUMED |
+| `LCNTR` entry | 1 pass: +4 (body 1), +3 (body 2, 3); 2 to 3 passes, body 1: +4 | +11 if passes x body < 12 | VERIFIED in probe context |
+| `DO UNTIL` entry | +2 | +10 | VERIFIED in probe context |
+
+The JIT and AOT tiers do not charge these costs; a core with the flag set must run in the interpreter, and every default-tier result (golden digests, lockstep tests) is unchanged while it is off. Replays: `cycle_measured.rs` (`COSTED_21489`, `COSTED_21571` list what still differs), `cost_steady_measured.rs`, `libdsp_cycles_measured.rs`. Gap on the seven libdsp routines: 0.5 to 7.7 % below the simulator without the costs, 0.3 to 6.3 % with them.

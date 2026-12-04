@@ -111,6 +111,9 @@ fn announce_pending(sc: &Scenario, out: &mut String) -> bool {
 }
 
 /// Runs the tool; `out` receives what it prints.
+/// Posts after this DSP pass count as "after the boot log" in the per-chip message line.
+const LATE_PASS: u64 = 2;
+
 pub fn run(args: &[String], out: &mut String) -> Result<bool, String> {
     let a = parse(args)?;
     let world: Box<dyn World> = match &a.dir {
@@ -141,6 +144,17 @@ pub fn run(args: &[String], out: &mut String) -> Result<bool, String> {
         for (n, d) in o.pin.streams.iter() {
             let kind = if d.silent() { "silent" } else { "driven" };
             let _ = writeln!(out, "{}@{} {n:<5} {kind} {}", sc.name, a.ticks, d.text());
+        }
+        for (n, posts) in o.names.iter().zip(&o.posts) {
+            let late = posts.iter().filter(|p| p.pass > LATE_PASS).count();
+            let last = posts.last().map_or(0, |p| p.pass);
+            let _ = writeln!(
+                out,
+                "{}@{} {n:<5} posts={} after-pass-{LATE_PASS}={late} last-pass={last}",
+                sc.name,
+                a.ticks,
+                posts.len()
+            );
         }
         if !bad.is_empty() {
             let names: Vec<_> = bad.iter().map(|b| b.0.as_str()).collect();
@@ -274,6 +288,29 @@ mod tests {
         let (r, _) = go(&[&args[..], &["--scenario", "idle", "--ticks", "30"]].concat());
         let _ = std::fs::remove_file(&other);
         assert_eq!(r, Ok(true));
+    }
+
+    #[test]
+    fn every_chip_gets_a_message_count_line_after_its_digest() {
+        let (r, out) = go(&[
+            "--synthetic",
+            "--scenario",
+            "sy-key",
+            "--ticks",
+            "60",
+            "--pins",
+            &tmp("none2.txt"),
+        ]);
+        assert_eq!(r, Ok(false), "no pin, so the run is not ok: {out}");
+        let line = out
+            .lines()
+            .find(|l| l.contains(" posts="))
+            .unwrap_or_else(|| panic!("{out}"));
+        assert!(line.starts_with("sy-key@60 "), "{line}");
+        assert!(
+            line.contains("after-pass-2=") && line.contains("last-pass="),
+            "{line}"
+        );
     }
 
     #[test]

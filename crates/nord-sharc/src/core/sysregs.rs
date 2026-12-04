@@ -6,6 +6,13 @@
 //! is `R5 = EMUCLK` in ADI's listing, `BIT SET MODE2 0x20` after loading `TCOUNT` starts the
 //! timer, `IMASK` is code `0x7B`). Stack depths are PRM 4-12, 4-37 and 6-86: PC stack 30, status
 //! stack 15, loop stack 6.
+//!
+//! The ArchDef XML (`ADSP-214xx-core.xml`, `ADSP-215xx-core.xml`, CCES 2.12.1) confirms the codes
+//! and the bit positions used here (`tools/check_cces_archdef.py`, `tools/check_cces_archdef_plus.py`,
+//! `docs/research/cces-archdef-check.md`). ASSUMED (the XML lists fields, not what a write keeps):
+//! MODE1 and MODE2 store every written bit also on SHARC+, although the XML drops `CSEL` (bits 18:17)
+//! and adds `SELPE`..`SPERREN` (bits 31:27) and `SNEN`/`SLOWLOOP`; PCSTK reads a plain address,
+//! although the SHARC+ XML gives it `ISCALL` (bit 24) and `ISINT` (bit 25).
 use super::interrupts::{IRPTEN, NESTM};
 use super::stacks::{LSEM, LSOV, PCEM, PCFL, PC_STACK_DEPTH, SSEM, SSOV, STATUS_STACK_DEPTH};
 use super::timer::TIMEN;
@@ -416,5 +423,52 @@ mod tests {
         c.write_ureg(0x79, 0xFFFF_FFFF);
         assert_eq!(c.read_ureg(0x78), 0x1E_03E7 | 0x0540_0000);
         assert_eq!(c.read_ureg(0x79), 0x06_03E7 | 0x0540_0000);
+    }
+
+    /// The system register codes of `read_sys`/`write_sys` reach the state their names stand for.
+    ///
+    /// VERIFIED: the names behind codes `0x60..=0x7F` (`visa::ureg_name`) equal the `index` of
+    /// every `REG_TYPE_UNIV` entry of `ADSP-214xx-core.xml`, checked by
+    /// `python tools/check_cces_archdef.py` (125 registers, 0 differences). This test ties the
+    /// dispatch of the model to those names, not to literal codes.
+    #[test]
+    fn system_register_codes_follow_the_archdef_names() {
+        let code = |name: &str| {
+            (0x60u8..=0x7F)
+                .find(|&c| crate::visa::ureg_name(c) == name)
+                .unwrap_or_else(|| panic!("no code is named {name}"))
+        };
+        let mut c = Core::new(&[]);
+        for (i, name) in ["USTAT1", "USTAT2", "USTAT3", "USTAT4"].iter().enumerate() {
+            c.write_ureg(code(name), 0x1111 * (i as u32 + 1));
+            assert_eq!(c.ustat[i], 0x1111 * (i as u32 + 1), "{name}");
+        }
+        c.write_ureg(code("MMASK"), 0x00AB_0000);
+        assert_eq!(c.mmask, 0x00AB_0000, "MMASK");
+        c.write_ureg(code("MODE2"), 0x0000_0007);
+        assert_eq!(c.mode2, 7, "MODE2 (IRQ0E..IRQ2E, no TIMEN)");
+        c.write_ureg(code("IMASK"), 0x0000_0F00);
+        assert_eq!(c.imask, 0x0000_0F00, "IMASK");
+        c.write_ureg(code("MODE1"), 1 << 21);
+        assert_eq!(c.mode1, 1 << 21, "MODE1 (PEYEN)");
+        assert_eq!(c.read_ureg(code("ASTATx")), c.astat(0), "ASTATx");
+        assert_eq!(c.read_ureg(code("ASTATy")), c.astat(1), "ASTATy");
+        c.write_ureg(code("STKYx"), 1 << 5);
+        c.write_ureg(code("STKYy"), 1 << 6);
+        assert_eq!(
+            c.sys.stky,
+            [1 << 5, 1 << 6],
+            "STKYx and STKYy are distinct registers"
+        );
+        assert_eq!(c.read_ureg(code("PCSTKP")), c.pc_depth() as u32, "PCSTKP");
+        assert_eq!(c.read_ureg(code("EMUCLK")), c.cycles() as u32, "EMUCLK");
+        assert_eq!(c.read_ureg(code("PC")), c.pc, "PC");
+        c.write_ureg(code("TPERIOD"), 0x1234);
+        assert_eq!(c.read_ureg(code("TPERIOD")), 0x1234, "TPERIOD");
+        assert_eq!(
+            code("CURLCNTR") + 1,
+            code("LCNTR"),
+            "CURLCNTR and LCNTR are adjacent codes, both read the loop counter"
+        );
     }
 }

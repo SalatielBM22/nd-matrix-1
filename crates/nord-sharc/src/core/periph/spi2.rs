@@ -13,7 +13,9 @@
 //!
 //! ASSUMED: the ARM master side is a word queue, words are delivered to RX DMA only while
 //! `CTL.EN` is set, `TFIFO` writes go out before any DMA transmit words, `STAT` reports only
-//! the receive-FIFO-empty flag. None of this is measured.
+//! the receive-FIFO-empty flag. None of this is measured. The ADSP-21573 functional simulator has no
+//! SPI model (its SPI2 window reads a constant 1 and ignores writes, `docs/research/sharc-periph-probes-21573.md` P7),
+//! so it cannot confirm or refute these rules.
 use super::dma::Port;
 use std::collections::VecDeque;
 

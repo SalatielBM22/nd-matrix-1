@@ -1,0 +1,89 @@
+# group<TAB>shape key of the 88 differing shapes (ADI text, hex immediates as #), from the report of the 2026-11-29 ADSP-21571 census run
+1	f12=f0*f4, f8=f8+f12, r1=dm(i6,m2), r6=pm(i12,m10)
+1	f12=f0*f4, f9=f8-f13, r1=dm(i6,m2), r6=pm(i12,m10)
+1	f12=f1*f5, f8=f8+f12, r2=dm(i4,m2), r6=pm(i10,m10)
+1	f12=f1*f5, f9=f8-f13, r2=dm(i4,m2), r6=pm(i10,m10)
+1	f12=f1*f6, f8=f8+f12, r2=dm(i7,m2), r7=pm(i10,m10)
+1	f12=f2*f4, f11=f8-f13, r1=dm(i4,m2), r5=pm(i10,m10)
+1	f12=f2*f4, f8=f8+f12, r1=dm(i4,m2), r5=pm(i10,m10)
+1	f12=f2*f4, f9=f8+f13, dm(i0,m2)=r2, r3=pm(i12,m10)
+1	f12=f2*f5, f10=f10+f12, r3=dm(i4,m2), r4=pm(i11,m10)
+1	f12=f2*f5, f10=f8-f13, r1=dm(i4,m2), r6=pm(i10,m10)
+1	f12=f2*f5, f8=f8+f12, r1=dm(i4,m2), r6=pm(i10,m10)
+1	f12=f2*f5, f9=f8-f13, r1=dm(i4,m2), r6=pm(i10,m10)
+1	f12=f3*f5, f8=f8+f12, r1=dm(i7,m2), r6=pm(i9,m9)
+1	f12=f3*f5, f9=f8-f13, r1=dm(i7,m2), r6=pm(i9,m9)
+1	f13=f1*f4, f8=f8+f13, dm(i7,m2)=r6, r6=pm(i10,m10)
+1	f13=f1*f5, f11=f11+f13, r2=dm(i4,m2), r4=pm(i10,m10)
+1	f13=f1*f6, f10=f10+f13, r2=dm(i4,m2), r5=pm(i10,m10)
+1	f13=f1*f6, f9=f9+f13, r0=dm(i6,m2), r4=pm(i12,m10)
+1	f13=f1*f6, f9=f9+f13, r2=dm(i4,m2), r5=pm(i10,m10)
+1	f13=f1*f6, f9=f9+f13, r3=dm(i7,m2), r5=pm(i9,m9)
+1	f13=f2*f6, f9=f9+f13, r1=dm(i4,m2), r5=pm(i10,m10)
+1	f13=f2*f7, f9=f9+f13, r1=dm(i7,m2), r6=pm(i10,m10)
+1	f13=f3*f4, f11=f11+f13, r2=dm(i4,m2), r5=pm(i11,m10)
+1	f15=f3*f4, f10=f10+f15, dm(i7,m6)=r7, r7=pm(i10,m10)
+1	f2=f2*f4, f4=f8+f14, r8=dm(i2,m2), r0=pm(i8,m10)
+1	f3=f3*f5, f5=f9+f14, r9=dm(i2,m6), r1=pm(i8,m10)
+1	f8=f0*f4, f10=f8+f14, r4=dm(i7,m2), r2=pm(i8,m10)
+1	f8=f0*f4, f10=f8-f12, r5=dm(i1,m4), r12=pm(i8,m12)
+1	f8=f0*f4, f10=f8-f12, r5=dm(i1,m5), pm(i8,m11)=r11
+1	f8=f0*f4, f1=f8+f12, r5=dm(i1,m4), r13=pm(i8,m14)
+1	f8=f0*f4, f2=f8+f12, r1=dm(i3,m2), r5=pm(i10,m11)
+1	f9=f1*f5, f0=f9+f13, r4=dm(i1,m4), r12=pm(i8,m14)
+1	f9=f1*f5, f11=f9+f15, r5=dm(i7,m2), r3=pm(i8,m10)
+1	f9=f1*f5, f11=f9-f13, r4=dm(i1,m4), r13=pm(i8,m12)
+1	f9=f1*f5, f11=f9-f13, r4=dm(i1,m5), pm(i8,m11)=r10
+1	r11=r0*r4(ssfr), r10=r8+r15, r14=r8-r15, dm(i7,m5)=r11, pm(i8,m10)=r4
+1	r12=r2*r6 (ssfr), r8=r8+r12, dm(i1,m2)=r0, r4=pm(i10,m10)
+1	r13=r2*r7 (ssfr), r9=r9+r13, dm(i1,m2)=r1, r15=pm(i12,m10)
+2	f10=f1*f6, f1=f8+f12
+2	f10=f11*f7
+2	f10=f2*f4, f1=min(f9,f12), r3=dm(#,i1)
+2	f10=f5*f10
+2	f11=f0*f11
+2	f11=f11*f8
+2	f12=f0*f4, dm(i6,m4)=r2
+2	f12=f0*f4, f8=f8+f12, r0=dm(i7,m2)
+2	f12=f0*f5, f0=f8+f12, m5=r2
+2	f12=f1*f4, r4=dm(#,i1)
+2	f12=f1*f5, s2=r11
+2	f13=f3*f6, r11=dm(#,i3)
+2	f13=f3*f7, f3=float f9 by f14
+2	f14=f2*f4
+2	f14=f2*f6, r7=dm(#,i1)
+2	f1=f11*f0
+2	f2=f0*f1, r9=dm(#,i1)
+2	f2=f0*f2, r3=dm(#,i3)
+2	f2=f0*f4, f12=f9+f12
+2	f2=f0*f5, f0=f8+f12, r4=dm(#,i1)
+2	f2=f13*f0
+2	f2=f2*f8, dm(i2,m2)=r0
+2	f3=f3*f4, f8=f8-f12, dm(#,i0)=r9
+2	f4=f10*f4
+2	f4=f4*f3, r0=dm(#,i3)
+2	f6=f6*f12, r8=dm(m5,i6)
+2	f7=f10*f7
+2	f8=f0*f4, f4=f8+f13, r13=dm(#,i3)
+2	f8=f8*f7, r7=dm(#,i1)
+2	f8=f8*f9, r9=dm(#,i2)
+2	f9=f1*f5, r12=dm(#,i4)
+3	f11=f10+f14, i7=modify(i7,m3)
+3	f13=f8+f9, i7=modify(i6,m4)
+3	f1=f7*f1, i7=modify(i6,m4)
+3	i7=modify (i7,#)
+3	i7=modify(i6,m4)
+3	i7=modify(i7,m3)
+3	i7=modify(i7,m4)
+3	i7=modify(i7,m5)
+4	MRF=MRF+r1*r2(ssf)
+4	r0=mr0f
+4	r0=mr0f, r8=dm(i6,m2)
+4	r1=mr1f
+4	r1=mr1f, dm(i7,m2)=r8
+4	r3=mr1f, r5=dm(#,i0)
+4	r4=MRF+r1*r3(ssf)
+5	r6=dm(#,i7)
+6	if eq r0=fext r12 by 0:#
+6	if eq r0=lshift r12 by #
+7	stkyx=dm(#) (LW)

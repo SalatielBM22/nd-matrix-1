@@ -44,6 +44,10 @@ impl Core {
 
     #[inline(never)]
     fn uop_enter(&mut self, limit: u64) -> bool {
+        // the translated blocks do not charge the opt-in cycle costs (`cycle_costs.rs`)
+        if self.cycle_costs {
+            return false;
+        }
         let Some(mut hot) = self.uop.take() else {
             return false;
         };

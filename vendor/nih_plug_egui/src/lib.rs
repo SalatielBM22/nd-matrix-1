@@ -22,6 +22,8 @@ pub use egui_baseview::egui;
 
 mod close_plan;
 mod editor;
+#[cfg(windows)]
+mod module_pin;
 pub mod resizable_window;
 pub mod widgets;
 

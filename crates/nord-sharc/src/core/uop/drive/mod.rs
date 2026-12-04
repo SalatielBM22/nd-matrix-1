@@ -119,7 +119,7 @@ impl Core {
     /// call whenever the pc reaches a uop boundary with room for it.
     pub fn run_uop(&mut self, max_steps: u64) -> Option<Fault> {
         // SHARC+ rules live in the interpreter only (docs/research/sharc-plus-census.md, ns4-nide)
-        if self.sharc_plus {
+        if self.sharc_plus || self.cycle_costs {
             return self.run(max_steps);
         }
         let limit = self.steps + max_steps;

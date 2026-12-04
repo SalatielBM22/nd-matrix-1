@@ -2189,7 +2189,7 @@ impl Core {
     /// blocks and counter loops, falling back to [`Core::step`] for everything else.
     pub fn run_jit(&mut self, max_steps: u64) -> Option<Fault> {
         // SHARC+ rules live in the interpreter only (docs/research/sharc-plus-census.md, ns4-nide)
-        if self.sharc_plus {
+        if self.sharc_plus || self.cycle_costs {
             return self.run(max_steps);
         }
         let limit = self.steps + max_steps;
@@ -2250,7 +2250,7 @@ impl Core {
 
     /// Measurement-only variant of [`Core::run_jit`] that populates `prof`.
     pub fn run_jit_profiled(&mut self, max_steps: u64, prof: &mut JitProfile) -> Option<Fault> {
-        if self.sharc_plus {
+        if self.sharc_plus || self.cycle_costs {
             return self.run(max_steps);
         }
         prof.run_jit_calls += 1;
