@@ -138,7 +138,7 @@ So the 23.7 dB gap is not an organ-only comparison until the fast side is render
 ## Follow-ups
 
 1. `nord-arm`: opt-in capture of the five real port words during the boot (`REAL_PORTS` above), then drop the recorded log; check that the message count equals 80,815.
-2. FX Core2: serve the DMA-view pointer `0x0A0B00C8` (read the local `DM(0xB00C8)`), find what installs its stage chain, then re-check the FX1 to FX2 and host wiring.
+2. FX stage chain (both cores): the ARM never installs it in the engine ([lle-fx-stage-install](lle-fx-stage-install.md)); find the event that starts its pump first. FX Core2: serve the DMA-view pointer `0x0A0B00C8` (read the local `DM(0xB00C8)`), find what installs its stage chain, then re-check the FX1 to FX2 and host wiring.
 3. SY and SMP voices: needs the ARM storage model (factory library scan, [piano-sound-load](piano-sound-load.md)) so that a sample or piano program starts a voice; then bind the `.npno` (`LleEngine::bind_smp`) and, for SY, the flash `epchain` model.
 4. A panel or knob event for the master volume instead of the injected message.
 5. PNO core 2 / ORG audio: find which program makes them sound (the synth path ends in the channel record, not in lane `2:0`, [arm-dsp-live-link-synth](arm-dsp-live-link-synth.md)).

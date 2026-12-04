@@ -163,6 +163,9 @@ pub fn run(args: &[String], out: &mut String) -> Result<bool, String> {
                 if o.pin.streams.get(n).is_some_and(|d| !d.silent()) {
                     let f = write_chip_wav(dir, sc.name, a.ticks, n, fr)?;
                     let _ = writeln!(out, "{}@{} {n} wav: {}", sc.name, a.ticks, f.display());
+                }
+                // a silent chip still lists what the ARM sent it (why it is silent)
+                if !posts.is_empty() {
                     let f = write_chip_posts(dir, sc.name, a.ticks, n, posts)?;
                     let _ = writeln!(out, "{}@{} {n} posts: {}", sc.name, a.ticks, f.display());
                 }
