@@ -161,6 +161,23 @@ Reading:
 
 Not claimed: one note (60), velocity 100, percussion and vibrato scanner off/on as in the program (vibrato C1 stays on in both), one run each; bars are measured one at a time, so interaction (key foldback, wheel crosstalk) is not covered.
 
+## 8. Footage weights above the 4' (2026-12-04, follow-up)
+
+`lle_golden --notes 36,48,60,72,84` (new flag, replaces the note script of the scenario) over the nine drawbar programs of section 7, key-down `W` at `DM 0x951F1 + (wheel - 36)`, pass 1360, wheel = key + footage offset:
+
+| Footage | W key 60 | W key 72 | W key 84 | re 4' column (60 / 72 / 84) | Used |
+|---|---|---|---|---|---|
+| 4' (reference) | 0.03222 | 0.03197 | 0.02398 | 1 | 1 |
+| 2 2/3' | 0.03052 | 0.03294 | 0.02301 | 0.95 / 1.03 / 0.96 | 0.979 |
+| 2' | 0.03197 | 0.03149 | 0.02011 | 0.99 / 0.98 / 0.84 | 0.939 |
+| 1 3/5' | 0.01647 | 0.01575 | 0.01211 | 0.51 / 0.49 / 0.51 | 0.503 |
+| 1 1/3' | 0.02640 | 0.02471 | wheel 115, no write | 0.82 / 0.77 | 0.796 |
+| 1' | 0.02955 | 0.02640 | wheel 120, no write | 0.92 / 0.83 | 0.872 |
+
+The 1 3/5' weight is half the 4' weight (-6 dB) at all three keys: that is the 5.7 dB of section 7. The first four footages match `KEY_W` at key 60 (0.03173, 0.03658, 0.03294, 0.03222). Keys 36 and 48 wrote only 1e-5..5e-5 at pass 1384 (no usable weight; unexplained, likely a lower zone or a late partial write).
+
+Core: `b3_keys::upper_footage_ratio` multiplies the 4' column for footages 4..8 (EMPIRICAL, three keys, spread up to 0.16 for 2' at key 84). Test `without_the_scanner_the_b3_bars_follow_the_lle_lane_within_one_db` now covers all nine bars (failed first: bar 6 core -8.2 dB, LLE -14.8 dB) and passes within 1 dB. Default render hash is unaffected (the `B3Wheels` source is opt-in, D22).
+
 ## Implications
 
 - The comparison is repeatable: one command per engine and one for the tool. The first numbers say the engines are far apart in level (-24 dB), tail (none in the LLE) and brightness, and agree in which partials sound and when.
@@ -174,7 +191,7 @@ Not claimed: one note (60), velocity 100, percussion and vibrato scanner off/on 
 - [x] Core `DRAWBAR_7BIT` check: the scale is already in the core and tested; not the cause (section 7).
 - [x] Localised the bar gap: weights match, the cause was the program's FX and vibrato in the core (section 7).
 - [ ] Run the program's amp, Mod2 and reverb in the LLE (FX stage chain is null-stubbed) before comparing host buffers; until then compare the lane (`pno1`) with the core rendered with `--vibrato off --organ-fx off`.
-- [ ] Footage weights for 2 2/3' and up (capture with drawbars `888888888`): 1 3/5' is 5.7 dB off.
+- [x] Footage weights for 2 2/3' and up: captured per footage at notes 60, 72, 84, applied as `upper_footage_ratio` (section 8). [ ] Keys below 60 gave no usable weight; the ratio is a mean of three keys, not a table.
 - [ ] Percussion off on both engines for the high band.
 - [ ] Add organ programs per model; add piano and synth when the LLE voices them.
 - [ ] Finer onset resolution; hardware level of the same program.

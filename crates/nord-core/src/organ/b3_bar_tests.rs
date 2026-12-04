@@ -49,12 +49,11 @@ fn bar_db(k: usize, scanner: ScannerMode) -> f64 {
 
 /// Level of each bar re the 16' bar of the LLE lane (`pno1`) for the same key and one bar at a
 /// time, from the drawbar sweep of `docs/research/core-vs-lle-audio.md` section 7 (note 60,
-/// volume 127; the 1 3/5', 1 1/3' and 1' bars at -14.8, -10.6 and -13.7 dB are not matched here,
-/// the core reuses the 4' footage weight for them, ASSUMED in `b3_keys::footage_column`).
+/// volume 127).
 ///
 /// EMPIRICAL: one `lle_golden` run per program, `tools/drawbar_sweep_compare.py`, Hann
 /// scalloping up to 1.4 dB.
-const LLE_BAR_DB: [f64; 6] = [0.0, -3.4, -3.6, -5.4, -6.7, -7.6];
+const LLE_BAR_DB: [f64; 9] = [0.0, -3.4, -3.6, -5.4, -6.7, -7.6, -14.8, -10.6, -13.7];
 
 #[test]
 fn without_the_scanner_the_b3_bars_follow_the_lle_lane_within_one_db() {

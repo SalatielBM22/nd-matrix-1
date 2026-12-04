@@ -47,6 +47,8 @@ struct Args {
     ticks: u64,
     threads: usize,
     pins: PathBuf,
+    /// `--notes a,b,c`: replaces the note script of every scenario run.
+    notes: Option<Vec<u8>>,
     /// Directory for the host WAVs (`--wav`).
     wav: Option<PathBuf>,
     /// `--pins` was given.
@@ -64,6 +66,7 @@ fn parse(args: &[String]) -> Result<Args, String> {
         pins: default_path(),
         pins_given: false,
         wav: None,
+        notes: None,
         mode: Mode::Check,
     };
     let mut it = args.iter();
@@ -83,6 +86,10 @@ fn parse(args: &[String]) -> Result<Args, String> {
                 a.pins = val()?.into();
                 a.pins_given = true;
             }
+            "--notes" => {
+                let n: Result<Vec<u8>, _> = val()?.split(',').map(|t| t.trim().parse()).collect();
+                a.notes = Some(n.map_err(|e| format!("--notes: {e}"))?);
+            }
             "--wav" => a.wav = Some(val()?.into()),
             "--check" => a.mode = Mode::Check,
             "--write" => a.mode = Mode::Write,
@@ -94,7 +101,7 @@ fn parse(args: &[String]) -> Result<Args, String> {
         a.dir = dir_from_env();
     }
     if a.dir.is_none() && !a.synthetic {
-        return Err("usage: lle_golden (--dir DIR | --synthetic) [--scenario NAME]... [--ticks N] [--threads N] [--pins FILE] [--wav DIR] [--check | --write | --matrix]".into());
+        return Err("usage: lle_golden (--dir DIR | --synthetic) [--scenario NAME]... [--ticks N] [--threads N] [--pins FILE] [--wav DIR] [--notes N,N] [--check | --write | --matrix]".into());
     }
     if a.synthetic && a.mode != Mode::Matrix && (!a.pins_given || a.pins == default_path()) {
         // the synthetic world writes `name@ticks` keys like the firmware: on the default pin file
@@ -135,7 +142,9 @@ pub fn run(args: &[String], out: &mut String) -> Result<bool, String> {
     };
     let mut ok = true;
     let mut wrote = false;
-    for sc in &a.scenarios {
+    for base in &a.scenarios {
+        let owned = a.notes.as_deref().map(|n| base.with_notes(n));
+        let sc = owned.as_ref().unwrap_or(base);
         if announce_pending(sc, out) {
             continue;
         }
