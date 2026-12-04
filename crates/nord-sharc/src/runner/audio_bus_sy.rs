@@ -51,6 +51,11 @@ impl BusNode for SyNode {
         Some(&mut self.core)
     }
 
+    fn set_pcm_feeds(&mut self, feeds: Vec<crate::runner::pcm_feed::PcmFeed>) -> bool {
+        self.model.pcm_feeds = feeds;
+        true
+    }
+
     fn run_pass(&mut self, _: &[Frame]) -> Result<Vec<Frame>, String> {
         while self.next_msg < self.msgs.len() && self.msgs[self.next_msg].pass <= self.pass {
             let m = self.msgs[self.next_msg];

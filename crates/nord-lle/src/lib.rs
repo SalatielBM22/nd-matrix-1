@@ -30,6 +30,7 @@ pub mod node;
 pub mod route;
 pub mod sample_bind;
 pub mod sample_bind_at;
+pub mod sample_pcm;
 pub mod smp_refill;
 pub mod sound_bind;
 pub mod telemetry;

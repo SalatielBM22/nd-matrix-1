@@ -10,6 +10,7 @@ use crate::load::{
     Images, SLOTS,
 };
 use crate::sample_bind_at::BindAtArm;
+use crate::sample_pcm::ring_pcm;
 use crate::tier_chips::{build_tiered_chips, TieredChips};
 use crate::tiers::SharcTier;
 use nord_sharc::runner::audio_bus::BusNode;
@@ -19,6 +20,7 @@ use nord_sharc::runner::live_presets::{boot_core, preset_named};
 use nord_sharc::runner::live_sy::SyModel;
 use nord_sharc::runner::lle_system::{tone_tap, FX_EVERY, FX_FRAMES, SY_ISRS};
 use nord_sharc::runner::pass_sched::{Engine, PassJob};
+use nord_sharc::runner::pcm_feed::PcmFeed;
 use std::path::{Path, PathBuf};
 
 /// Environment variable naming the image directory.
@@ -37,6 +39,12 @@ pub const BOOT_LOG_FILE: &str = "boot_log.jsonl";
 /// binds after its load and idle phases) and before the note (tick 312 of a 2,500 tick run).
 /// EMPIRICAL: binds at tick 0, 100, 200 and 300 give the same `sy posts=307 after-pass-2=17` and
 /// the same silent digests (`golden-audio.md` s9); a bind after the note (400) gives 290.
+/// The note `sy-key` plays and the tail coefficients the ARM sends for it in `rec + 0x20 / 0x21`
+/// (`0x3f128f5c`, `0xbedae148`: the two words of the Python message log of the same program,
+/// EMPIRICAL, and of this run's SY posts).
+pub const NOTE: u8 = 60;
+const RING_C0: f32 = f32::from_bits(0x3f12_8f5c);
+const RING_C1: f32 = f32::from_bits(0xbeda_e148);
 pub const SAMPLE_BIND_TICK: u64 = 200;
 /// Bind tick and PREPARE hold as bytes, for the fingerprint of a scenario with a sample.
 const STAND_IN_TIMES: [u8; 16] = {
@@ -201,7 +209,14 @@ impl World for FirmwareWorld {
     fn build(&self, sc: &Scenario) -> Result<Built, String> {
         let a = self.images.arm.as_ref().ok_or("no ARM images")?;
         let arm = Arm0::boot(&a.code, &a.sram, self.eeprom_for(sc).map(|(_, b)| b))?;
-        let chips: TieredChips = build_tiered_chips(&self.subset(sc), SharcTier::Interp)?;
+        let mut chips: TieredChips = build_tiered_chips(&self.subset(sc), SharcTier::Interp)?;
+        if let Some(sample) = self.sample_for(sc) {
+            // the ring a voice reads: the decoded stroke of the played note (SY1SY2 only)
+            let pcm = ring_pcm(sample, NOTE, 100, RING_C0, RING_C1)?;
+            for c in chips.chips.iter_mut().filter(|c| c.name == "sy") {
+                c.node.set_pcm_feeds(vec![PcmFeed::new(0, pcm.clone())]);
+            }
+        }
         let routes = default_routes(&chips.chips);
         let arm: Box<dyn ArmHost> = match self.sample_for(sc) {
             // the ARM has no sample library: bind one at the chosen tick (`SAMPLE_BIND_TICK`)
@@ -232,6 +247,14 @@ impl World for FirmwareWorld {
                     }
                     // D275: the boot log commands arrive in groups that need one interrupt
                     .unpaced();
+                    let mut model = model;
+                    if !p.smp {
+                        if let Some(sample) = self.sample_for(sc) {
+                            // the ring a voice reads: the decoded stroke of the played note
+                            let pcm = ring_pcm(sample, NOTE, 100, RING_C0, RING_C1)?;
+                            model.pcm_feeds.push(PcmFeed::new(0, pcm));
+                        }
+                    }
                     return Ok(Box::new(SyNode::new(name, core, model, vec![], 1))
                         as Box<dyn BusNode + Send>);
                 }

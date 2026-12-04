@@ -178,7 +178,7 @@ fn sy_key_is_driven_once_the_sample_is_bound_and_the_stand_ins_run() {
 }
 
 #[test]
-fn sy_key_oscillates_once_the_pitch_entry_is_written() {
+fn sy_key_plays_note_60_once_the_sample_stream_is_fed() {
     use nord_core::lle_io::LleInput;
     use nord_lle::engine::{LleEngine, Precision};
     use nord_lle::golden::fw::{dir_from_env, FirmwareWorld};
@@ -188,11 +188,11 @@ fn sy_key_oscillates_once_the_pitch_entry_is_written() {
     use nord_lle::tier_chips::TieredChips;
     use nord_lle::tiers::EngineTiers;
     let Some(dir) = dir_from_env() else {
-        eprintln!("SKIPPED: NS4_LLE_DIR not set, oscillation not checked");
+        eprintln!("SKIPPED: NS4_LLE_DIR not set, pitch not checked");
         return;
     };
     let Ok(w) = FirmwareWorld::open(&dir) else {
-        eprintln!("SKIPPED: firmware world not complete, oscillation not checked");
+        eprintln!("SKIPPED: firmware world not complete, pitch not checked");
         return;
     };
     let sc = find("sy-key").unwrap();
@@ -202,8 +202,8 @@ fn sy_key_oscillates_once_the_pitch_entry_is_written() {
     let mut e = LleEngine::new(arm, chips, routes, Precision::Exact).expect("engine");
     e.attach_handles(handles).expect("handles");
     e.set_tiers(EngineTiers::BASELINE).expect("tiers");
-    let mut events = w.events(sc, 4000).into_iter().peekable();
-    for t in 0..4000u64 {
+    let mut events = w.events(sc, 9000).into_iter().peekable();
+    for t in 0..9000u64 {
         while let Some((_, ev)) = events.next_if(|(at, _)| *at <= t) {
             e.handle_event(ev);
         }
@@ -211,14 +211,24 @@ fn sy_key_oscillates_once_the_pitch_entry_is_written() {
     }
     let l = &e.host().left;
     let on = l.iter().position(|x| x.abs() > 1e-4).expect("a sound");
-    let seg = &l[on..];
-    let mean = seg.iter().map(|x| f64::from(*x)).sum::<f64>() / seg.len() as f64;
-    let crossings = seg
-        .windows(2)
-        .filter(|p| f64::from(p[0]) <= mean && f64::from(p[1]) > mean)
-        .count();
+    let seg = &l[on + 500..on + 500 + 4096];
+    let sr = 43_402.343_75f64;
+    // DFT magnitude by Goertzel-free direct sum, 2 Hz steps
+    let mag = |f: f64| {
+        let (mut re, mut im) = (0f64, 0f64);
+        for (k, x) in seg.iter().enumerate() {
+            let a = 2.0 * std::f64::consts::PI * f * k as f64 / sr;
+            re += f64::from(*x) * a.cos();
+            im += f64::from(*x) * a.sin();
+        }
+        (re * re + im * im).sqrt()
+    };
+    let best = (40..1500)
+        .map(|k| mag(f64::from(k) * 2.0))
+        .fold(0f64, f64::max);
+    let at_60 = (258..=265).map(|f| mag(f64::from(f))).fold(0f64, f64::max);
     assert!(
-        crossings > 100,
-        "a DC level has no crossings, a voice at its pitch has hundreds: {crossings}"
+        at_60 > 0.5 * best,
+        "the fundamental of note 60 (261.6 Hz) is a main component: {at_60} of {best}"
     );
 }

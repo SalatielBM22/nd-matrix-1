@@ -222,6 +222,19 @@ The peak is the same for every hold of 3 or more, the onset moves with the hold.
 
 **OQ22 now:** the entry (writer) is a modelled stand-in and the rate is right; what is missing for a real tone at note 60 is the sample stream the voice reads (`sample-stream-audio.md`, `dsp-flash-dma-model.md`). The writer of `e` stays open on the hardware side.
 
+## 13. Decoded sample PCM fed into the voice ring: `sy-key` plays note 60 plus a strong 1.3 kHz component (2026-12-04)
+
+- **Checked:** 2026-12-04, `sy-key`, 2,500 ticks (golden) and 9,000 ticks (gate test). **Sources:** `crates/nord-sharc/src/runner/pcm_feed.rs`, `crates/nord-lle/src/sample_pcm.rs`, [sample-stream-audio](sample-stream-audio.md) (D150, D154), `tests/sample_layer_gate.rs`.
+- **Question:** with the pitch entry modelled (s12), does a real sample stream turn the 16 sample loop into the note?
+
+**Stand-in (ASSUMED, as D150): the PCM feed.** The synthetic staging header (D111) makes the unpacker produce a 16 sample junk loop. The feed bypasses the unpacker: each refill writes the decoded PCM of the bound sample (`arm/sample.nsmp4`, root key 60 zone) into the 128 frame ring ahead of the read position (`DM(rec+0x2B) >> 25`), scaled 2^-6, through the 1 pole tail (`y = -c1 x + c0 y`, `c0`/`c1` = `rec+0x20/0x21`), and adds the unpacker credit (`rec+0x10`). `SyNode`, `TierNode` and `BusNode::set_pcm_feeds` carry it so the engine and the replays run the same feed (an earlier wiring in `send_nodes` alone had no effect on `LleEngine`).
+
+**Results (`sy-key` 2,500 ticks):** `sy posts=314`, host and `sy` `driven` `5e3317cbcd5a9fc1`, peak `3f124f9d`, first frame 586; `--matrix` equal (`arm=sb sharc=interp` 67,585 entries, `AudioBus` and 1-thread `ThreadedBus` replays).
+
+**Spectrum (EMPIRICAL, DFT, 4,096 frames at 43,402.34 Hz):** the output now has a component at 258 to 262 Hz (note 60 is 261.6 Hz) and its octave near 524 Hz; the 16 sample 2,192 Hz tone is gone. A second, equally strong component sits near 1,300 Hz. Its cause is **not established**: accordion harmonics, the tail filter or the feed are all open. Gate test `sy_key_plays_note_60_once_the_sample_stream_is_fed` asserts only that 258 to 265 Hz carries more than half of the strongest bin from 80 Hz to 3 kHz.
+
+**OQ22 now:** with the entry (s12) and the sample stream (this section) modelled the golden sounds like a note 60 sample voice. Still modelled, not real: the entry `e` (hardware writer open), the PCM feed instead of the unpacker, the 12 tick PREPARE hold. Open: the 1.3 kHz component, the level against the Python render, `smp-key`.
+
 ## Implications
 
 - A tier, bus or live change that moves one sample, one message or one core register shows up as a differing row, with the digest line of the chip that moved first.
