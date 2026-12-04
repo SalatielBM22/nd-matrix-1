@@ -47,6 +47,7 @@ impl Core {
             term: Some(bits(d.w, 37, 33) as u8),
             ..LoopFrame::default()
         });
+        self.charge_loop_entry(None, next, end);
         self.refresh_check();
         // VERIFIED (simulator, `loops_measured.txt`, `entry_measured.txt`): the termination
         // condition is sampled after the instructions at body index `(N - 4) mod N` of every
@@ -71,7 +72,7 @@ impl Core {
     }
 
     /// Number of instructions of the body `start..=end`.
-    fn body_len(&self, start: u32, end: u32) -> usize {
+    pub(super) fn body_len(&self, start: u32, end: u32) -> usize {
         let (mut pc, mut n) = (start, 0usize);
         while pc <= end && n < WALK_LIMIT {
             pc = pc.wrapping_add(self.fetch(pc).insn.len.max(1) as u32);

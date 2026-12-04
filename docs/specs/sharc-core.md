@@ -123,3 +123,20 @@ Evidence, timing table and limits: [org-system-run](../research/org-system-run.m
 | Core timer | `TCOUNT = 0x2400 = 9,216` per pass, `TPERIOD = 0xFFFFFFFF` | VERIFIED value, role ASSUMED |
 
 Consumers: `runner/system.rs` (`FRAME_RATE`, `FRAMES_PER_PASS`, `pass_period_s`), `runner/uop_report/model.rs` (`BUDGET_CYCLES`), `lle_sharc_bench`, `lle_sharc_bus`, `lle_engine_run`, `sharc-sys`, `sharc-fxlive`, `nord-tools` `leslie_probe`, `core/jit_diff.rs` benchmarks; `nord-lle/src/clock.rs` keeps its integer ratio with a test that ties it to the module.
+
+## 12. Cycle costs (D278, `ns4-f8ya`, opt-in)
+
+The core clock (`Core::cycles()`, `EMUCLK`, `TCOUNT`, the interrupt clock) counts one cycle per executed instruction plus interrupt and `IDLE` cycles (`timer.rs`). The CCES simulators count more: [sharc-cycle-costs](../research/sharc-cycle-costs.md), [sharc-stall-probes](../research/sharc-stall-probes.md), [sharc-loops](../research/sharc-loops.md).
+
+`Core::cycle_costs` (default `false`, `core/cycle_costs.rs`) adds extra cycles in `Core::step` (the interpreter) through `irq.stall`, and lowers `irq.due` by the same amount so interrupt deadlines stay on the same cycle:
+
+| Class | ADSP-2148x | ADSP-2157x warm | Tag |
+|---|---|---|---|
+| taken `JUMP` | +3, delayed +1, +0 to an address in the running loop | +2, delayed +0 | VERIFIED (simulators); in-loop rule ASSUMED beyond its probe |
+| `CALL` | +3, delayed +1 | +6, delayed +5 | 2148x VERIFIED; 2157x sum with `RTS` VERIFIED, split ASSUMED |
+| `RTS`, `RTI` | +3, delayed +1 | +9, delayed +6 | as `CALL` |
+| `DM` + `PM` in one instruction, same block (`addr >> 16`) | +1 | +1 | VERIFIED; block size ASSUMED |
+| `LCNTR` entry | 1 pass: +4 (body 1), +3 (body 2, 3); 2 to 3 passes, body 1: +4 | +11 if passes x body < 12 | VERIFIED in probe context |
+| `DO UNTIL` entry | +2 | +10 | VERIFIED in probe context |
+
+The JIT and AOT tiers do not charge these costs; a core with the flag set must run in the interpreter, and every default-tier result (golden digests, lockstep tests) is unchanged while it is off. Replays: `cycle_measured.rs` (`COSTED_21489`, `COSTED_21571` list what still differs), `cost_steady_measured.rs`, `libdsp_cycles_measured.rs`. Gap on the seven libdsp routines: 0.5 to 7.7 % below the simulator without the costs, 0.3 to 6.3 % with them.

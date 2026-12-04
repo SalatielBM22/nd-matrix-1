@@ -27,6 +27,10 @@ impl Core {
 
     #[inline(never)]
     fn aot_enter(&mut self, limit: u64) -> bool {
+        // the blocks do not charge the opt-in cycle costs (`cycle_costs.rs`): the interpreter does
+        if self.cycle_costs {
+            return false;
+        }
         let Some(h) = self.aot_hot.as_deref() else {
             return false;
         };
@@ -76,7 +80,7 @@ impl Core {
     /// call whenever the pc reaches its start with room for all of its steps.
     pub fn run_aot(&mut self, max_steps: u64) -> Option<Fault> {
         // SHARC+ rules live in the interpreter only (docs/research/sharc-plus-census.md, ns4-nide)
-        if self.sharc_plus {
+        if self.sharc_plus || self.cycle_costs {
             return self.run(max_steps);
         }
         let limit = self.steps + max_steps;

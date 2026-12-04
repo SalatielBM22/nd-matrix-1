@@ -6,6 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [D278](#d278-the-sharc-model-gets-opt-in-cycle-costs-for-branches-loop-entries-and-same-block-dual-reads-the-default-clock-stays-one-cycle-per-instruction) | 2026-12-04 | The SHARC model gets opt-in cycle costs for branches, loop entries and same-block dual reads; the default clock stays one cycle per instruction | proposed |
 | [D277](#d277-the-plugin-pins-its-dll-and-opengl32dll-on-the-first-editor-open-so-a-host-unload-cannot-leave-a-window-on-unmapped-code-issue-629) | 2026-12-01 | The plugin pins its DLL and `opengl32.dll` on the first editor open, so a host unload cannot leave a window on unmapped code (issue #629) | proposed |
 | [D276](#d276-the-synth-stage-unit-is-1000-at-2f-and-the-ladder24-cutoff-law-is-the-linear-ramp-position-default-on---no-synth-ladder-law-opts-out) | 2026-12-01 | The synth stage unit is 1.000 at 2F; the Ladder24 cutoff is the firmware ramp position, default on (`--no-synth-ladder-law` opts out), accepted by the owner |
 | [D275](#d275-the-sy-and-smp-chips-pace-the-arm-message-pairs-by-default---fifo-pace-1-proposed-the-golden-silence-has-another-cause) | 2026-12-01 | The SY and SMP chips pace the ARM message pairs by default (`--fifo-pace 1`); accepted, the golden silence has another cause | accepted |
@@ -2888,6 +2889,15 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Alternatives:** (a) panic hook now (cheap, but no reported case and it would not have helped #629); (b) vectored exception handler writing module and offset (the only thing that would have named the address, rejected above); (c) automatic upload (rejected: nothing leaves the machine without an explicit opt-in, and no service exists).
 - **Impact:** None in code. Revisit when a user reports a panic, or when a crash is reproduced that a local file would have explained.
 
+### D278. The SHARC model gets opt-in cycle costs for branches, loop entries and same-block dual reads; the default clock stays one cycle per instruction
+
+- **Status:** proposed 2026-12-04 (bean `ns4-f8ya`, draft PR); the default stays as it is until the owner decides.
+- **Decided by:** open: the owner (timing defaults are the owner's call).
+- **Context:** the model counts one cycle per instruction; the CCES 2.12.1 simulators count more ([sharc-cycle-costs](research/sharc-cycle-costs.md)). The libdsp check ([cces-cycle-model-check](research/cces-cycle-model-check.md)) put the model 0.5 to 7.7 % below the simulator on seven routines and proposed a per-instruction table "PM read +1, dual read +2, loop of 1 +1, branches 4 / 2". A steady-state loop probe on both simulators showed that the dual-read and `PM`-read extras are a memory-block conflict (same block only), not a per-instruction cost.
+- **Decision:** (1) `Core::cycle_costs` (default off, interpreter only) charges the table in [spec 12](specs/sharc-core.md): taken jump / call / return, `LCNTR` and `DO UNTIL` entry, `DM` + `PM` in one block. (2) JIT and AOT do not charge it; a core with the flag set runs in the interpreter. (3) No tier and no pass scheduler sets the flag.
+- **Why:** the evidence is clear for those classes (pinned replays on both simulators) and unclear for the rest (context dependent loop entry, cold branch target buffer, IOP and L2 costs), and a default change moves ISR spacing and every golden digest.
+- **Alternatives:** charge every class in all three tiers (a speed cost not measured, and the unclear classes would be tuned to one routine); leave the model alone (loses the measured table).
+- **Impact:** `core/cycle_costs.rs`, hooks in `branch.rs`, `arith_loop.rs`, `dualmove.rs`; `lle_golden` digests are unchanged (flag off). Gap on the libdsp routines 0.3 to 6.3 % below the simulator with the costs on; most of the deficit is unexplained (follow-ups in the cost note). The 21571 numbers are simulator counts, not silicon.
 ### D277. The plugin pins its DLL and `opengl32.dll` on the first editor open, so a host unload cannot leave a window on unmapped code (issue #629)
 
 - **Status:** proposed 2026-12-01 (bean `ns4-9mry`)
