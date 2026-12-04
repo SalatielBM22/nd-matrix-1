@@ -148,7 +148,7 @@ fn the_voice_update_reaches_go_once_time_runs_inside_the_interrupt() {
 }
 
 #[test]
-fn sy_key_sounds_once_the_sample_is_bound_and_the_stand_ins_run() {
+fn sy_key_is_driven_once_the_sample_is_bound_and_the_stand_ins_run() {
     use nord_lle::golden::fw::{dir_from_env, FirmwareWorld};
     use nord_lle::golden::run::run_engine;
     use nord_lle::golden::scenario::find;
@@ -166,7 +166,7 @@ fn sy_key_sounds_once_the_sample_is_bound_and_the_stand_ins_run() {
     let sy = &o.pin.streams["sy"];
     assert!(
         sy.peak > 0.0 && sy.first_nonzero.is_some(),
-        "sy-key is driven: peak {} first {:?}",
+        "sy-key is driven (a DC level, not a tone, golden-audio s11): peak {} first {:?}",
         sy.peak,
         sy.first_nonzero
     );

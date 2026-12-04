@@ -167,7 +167,7 @@ Next smallest step: bind the sample after the idle phase (tick about 400, as the
 
 So the blocker is ARM side and later than the release wait: the voice object state `[voice + 0x30]` that the dispatch needs is not reached. What sets it is not known here (the Python runs reached GO with the same ARM code and a live chip, so something the chip, or the harness around it, provides after PREPARE differs: candidates are an SY reply read other than `0x9219A` and `0x92196`, a timer or interrupt event the Python harness injects, or the SPI1 stand-in RAM of D143). Next smallest step: in the Python run that reaches GO (`arm_dsp_live.py --poll-advance 64 --return-path`, Acoustic Guitar, `--ns4b`), log `[voice + 0x30]` and every `0xC0066E64` / `0xC00119A4` read and interrupt injection between PREPARE and GO, and compare with the Rust run; add the first difference.
 
-## 10. Python against Rust: a clock inside the interrupt and a PREPARE gap get the ARM to GO and `sy-key` sounds (2026-12-04)
+## 10. Python against Rust: a clock inside the interrupt and a PREPARE gap get the ARM to GO and `sy-key` is `driven` (DC only, see s11) (2026-12-04)
 
 - **Checked:** 2026-12-04, same images and sample as s8. **Sources:** `tools/arm_dsp_live.py --poll-advance 64 --return-path` (Acoustic Guitar, `--ns4b`) traced with a wrapper outside the repo, Rust probes with `Hook::Count` (not committed), listings of `0xC01E2690..0xC01E3200`, `0xC0011B60..0xC0011D0C`, [sample-voice-gate](sample-voice-gate.md).
 - **Question:** why does the ARM never reach `GO 0x1C084C` in Rust, and what does the SY do once it does?
@@ -190,7 +190,24 @@ So the blocker is ARM side and later than the release wait: the voice object sta
 
 The peak is the same for every hold of 3 or more, the onset moves with the hold. **`--matrix`, `sy-key`, 2,500 ticks:** host and `sy` `driven` `558156a76494eca1`, `arm=sb sharc=interp` equal (65,566 superblock entries), `AudioBus` and 1-thread `ThreadedBus` replays equal; the `uop` rows are skipped (the SY and SMP run `SyModel::pass`, no uop path). Digests are local pins only.
 
-**Still open.** The hold stands in for the DSPs running during the ARM's wait: the principled fix lets the engine run SY passes while the interrupt waits (the interrupt would have to yield to the bus, not only count time). Nothing here proves the 12 tick hold or the counts per read against the hardware; what sounds is the SY voice state machine on the Python message log, not a verified level. The peak `3d5cf1fe` (0.054) is the first measurement of that voice in the golden, to be compared with the Python render of the same program before it is called level-correct. `smp-key` still needs a piano program and `bind_piano`.
+**Still open.** The hold stands in for the DSPs running during the ARM's wait: the principled fix lets the engine run SY passes while the interrupt waits (the interrupt would have to yield to the bus, not only count time). Nothing here proves the 12 tick hold or the counts per read against the hardware; what runs is the SY voice state machine on the Python message log; its output is a DC level (s11). The peak `3d5cf1fe` (0.054) is a DC level, see s11. `smp-key` still needs a piano program and `bind_piano`.
+
+## 11. What `driven` means here: a DC level, and the pitch entry `e` is never written (2026-12-04)
+
+- **Checked:** 2026-12-04, `sy-key` at 2,500 ticks, bind at 200, note 60 at tick 312, clock and hold of s10. **Sources:** a probe test (not committed) that stepped the engine and read the SY core (`Core::dm_read`, `Core::watch` on `DM(0x93500..0x935A0)`), the host stereo buffer. **Question (peer, PR 804):** after GO, is `DM(0x9354A + index)` written, by whom, and does the rendered note have the pitch of key 60?
+
+| Tick | `DM(0x92414)` voice 0 | `DM(0x9242D)` | `DM(0x9354A..0x9357F)` | Window words that are non-zero |
+|---|---|---|---|---|
+| 305, 311 (before the note) | `0x1C07B0` idle | 0 | all 0 | `0x93580`, `0x9358E..0x9359F`: list links and `0x28`, `1` constants |
+| 313 (PREPARE sent, held) | `0x1C07B0` | 0 | all 0 | same 17 words |
+| 316, 320 (PREPARE seen) | `0x1C083C` release | 0 | all 0 | same |
+| 325 to 2,499 (GO seen) | `0x1C0851` playing | 0 | all 0 | same |
+
+- **(1, 2) VERIFIED by the probe above:** the pitch entries stay 0 for the whole run, the step word `DM(0x9242D)` stays 0, and the data watch on `DM(0x93500..0x935A0)` logged 0 writes. The 17 non-zero words are the same before the note, so they are the SY image defaults, not stores of this run. Nothing, neither the SY code, the ARM messages, a hook nor a DMA, writes `e`. The stand-ins (`irq_tick_step`, `with_prepare_hold`) only move time and message delivery; none injects a value into the SY.
+- **(3) What `driven` is:** the host and `sy` buffers hold a constant `-0.0539417` from frame about 836 to the end (min `-0.05394172`, max 0, 4,520 frames, first non-zero frame 586, ramping from `-2.5e-4`); zero rising zero crossings. It is the voice's DC level with no oscillation, which fits `e` = 0: the step is `ratio(e) * 0.05 / word` ([sy-pitch-entry-writer](sy-pitch-entry-writer.md)), so a zero entry gives a stopped oscillator. The earlier label "sounds" in s10 and the PR text was wrong: `driven` only says the peak is above 0 and the first non-zero frame exists.
+- **(4) Pitch of note 60:** not measurable: there is no fundamental (DC). The note-60 comparison has to wait for `e`.
+
+**OQ22 (the writer of `e`) is narrowed, not answered.** New in this PR: the ARM now takes a sample voice from PREPARE to GO and the SY reaches the playing state `0x1C0851` with the same 23 messages as Python, so the missing pitch entry is not an ARM message gap before GO (EMPIRICAL, run above). The writer is still one of the paths listed in OQ22: a DSP-side transfer (SPI flash or external-port DMA, the AMI banks) the engine does not run, or a later ARM message the Python run also lacks. The Python run itself has the same open question ([sy-pitch-entry-writer](sy-pitch-entry-writer.md)), so the next step is not a Rust fix but the flash directory model of D176/D196. `peak 3d5cf1fe` is the DC level, not a level to compare with the Python render.
 
 ## Implications
 
