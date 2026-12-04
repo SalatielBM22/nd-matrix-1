@@ -186,11 +186,11 @@ Core: `b3_keys::upper_footage_ratio` multiplies the 4' column for footages 4..8 
 ## Follow-ups
 
 - [x] Write the chip streams (`pno1`, `fx1`) as WAVs from `lle_golden --wav` to split lane and chain level (row 1): done, FX1 is a flat -16.4 dB, the lane carries the brightness gap.
-- [ ] Solve FX Core2 in the LLE (row 2) before using the tail as a reference.
+- [ ] Solve FX Core2 in the LLE (row 2) before using the tail as a reference. Diagnosed 2026-12-04 ([lle-fx-stage-install](lle-fx-stage-install.md)): the ARM never writes a stage record (0 of 2,765 posts to Core2, 1 of 3,506 to Core1, the master volume), its install pump is idle and the event that starts it is not sent by recall, a program change or a key; not fixed.
 - [x] Drawbar sweep on both engines (section 7). [ ] Percussion and vibrato-off runs; a sweep at another note (foldback).
 - [x] Core `DRAWBAR_7BIT` check: the scale is already in the core and tested; not the cause (section 7).
 - [x] Localised the bar gap: weights match, the cause was the program's FX and vibrato in the core (section 7).
-- [ ] Run the program's amp, Mod2 and reverb in the LLE (FX stage chain is null-stubbed) before comparing host buffers; until then compare the lane (`pno1`) with the core rendered with `--vibrato off --organ-fx off`.
+- [ ] Run the program's amp, Mod2 and reverb in the LLE (FX stage chain is null-stubbed: no ARM stage install is triggered, [lle-fx-stage-install](lle-fx-stage-install.md)) before comparing host buffers; until then compare the lane (`pno1`) with the core rendered with `--vibrato off --organ-fx off`.
 - [x] Footage weights for 2 2/3' and up: captured per footage at notes 60, 72, 84, applied as `upper_footage_ratio` (section 8). [ ] Keys below 60 gave no usable weight; the ratio is a mean of three keys, not a table.
 - [ ] Percussion off on both engines for the high band.
 - [ ] Add organ programs per model; add piano and synth when the LLE voices them.

@@ -52,15 +52,19 @@ pub fn write_chip_wav(
 }
 
 /// Text of the ARM messages a chip accepted: `pass dm_addr word2_hex value` per line, with
-/// `dm_addr` = (`word1` - 0x2800_0000) / 4 for the core 1 data window (other `word1` values are
-/// printed as `word1=0x...`). Read with a spreadsheet or `tools/compare_core_lle.py` friends.
+/// `dm_addr` the DM word index the engine posted (`word1` below `0x100000`), or
+/// (`word1` - 0x2800_0000) / 4 for a system byte address of the core 1 window (other `word1`
+/// values are printed as `word1=0x...`). Read with a spreadsheet or `tools/compare_core_lle.py` friends.
 pub fn posts_text(posts: &[Post]) -> String {
     let mut s = String::from(
         "pass dm_addr word2 value
 ",
     );
     for p in posts {
+        // `Tap::post` records DM word indices (the engine has already resolved the byte address);
+        // a system byte address of the core 1 window is still read as before
         let a = match p.word1.checked_sub(0x2800_0000) {
+            _ if p.word1 < 0x0010_0000 => format!("0x{:X}", p.word1),
             Some(d) if d % 4 == 0 && d < 0x0100_0000 => format!("0x{:X}", d / 4),
             _ => format!("word1=0x{:08X}", p.word1),
         };
@@ -126,6 +130,20 @@ mod tests {
         let l: Vec<_> = t.lines().collect();
         assert_eq!(l[1], "3 0x95122 3F000000 5e-1");
         assert!(l[2].starts_with("4 word1=0x12345678 00000000"));
+    }
+
+    #[test]
+    fn node_posts_carry_data_words_and_are_listed_by_word() {
+        // `Tap::post` records what the engine posts to a node: the DM word index, not a byte address
+        let t = posts_text(&[Post {
+            pass: 63,
+            word1: 0xC1AB9,
+            word2: 0x0012_4D68,
+        }]);
+        assert_eq!(
+            t.lines().nth(1).unwrap(),
+            "63 0xC1AB9 00124D68 1.680807e-39"
+        );
     }
 
     #[test]
