@@ -233,6 +233,8 @@ The peak is the same for every hold of 3 or more, the onset moves with the hold.
 
 **Spectrum (EMPIRICAL, DFT, 4,096 frames at 43,402.34 Hz):** the output now has a component at 258 to 262 Hz (note 60 is 261.6 Hz) and its octave near 524 Hz; the 16 sample 2,192 Hz tone is gone. A second, equally strong component sits near 1,300 Hz. **Cause (EMPIRICAL, temporary probe on `ring_pcm` with no tail, 4,096 frames at 35,054 Hz from frames 2,000 and 8,000):** the decoded Carina Accordion 1 stroke itself peaks at 1,306 to 1,308 Hz, the 5th harmonic of 261.6 Hz (5 x 261.6 = 1,308); the voice plays the zone at its native rate, so it is the sample's content, not the feed or the tail. Gate test `sy_key_plays_note_60_once_the_sample_stream_is_fed` asserts only that 258 to 265 Hz carries more than half of the strongest bin from 80 Hz to 3 kHz.
 
+**PREPARE hold sweep (EMPIRICAL, `sy-key` 2,500 ticks, `PREPARE_HOLD_TICKS` temporarily 3 / 6 / 12 / 30):** first frame 570 / 576 / 586 / 620, peak `3f124f9d` at 3, 6 and 12 (`3f0fa2ea` at 30), hashes differ. The hold moves the onset and the exact digest, not the pitch or the level, so it is a timing stand-in; the pin must be written with the committed 12.
+
 **OQ22 now:** with the entry (s12) and the sample stream (this section) modelled the golden sounds like a note 60 sample voice. Still modelled, not real: the entry `e` (hardware writer open), the PCM feed instead of the unpacker, the 12 tick PREPARE hold. Open: the level against the Python render, `smp-key`.
 
 ## Implications
