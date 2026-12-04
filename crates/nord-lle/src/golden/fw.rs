@@ -9,7 +9,7 @@ use crate::load::{
     default_routes, master_volume_message, parse_boot_log, periph_for, read_dir, BootLogArm,
     Images, SLOTS,
 };
-use crate::sample_bind::bind_samples;
+use crate::sample_bind_at::BindAtArm;
 use crate::tier_chips::{build_tiered_chips, TieredChips};
 use crate::tiers::SharcTier;
 use nord_sharc::runner::audio_bus::BusNode;
@@ -32,6 +32,12 @@ pub fn dir_from_env() -> Option<PathBuf> {
 /// The recorded ARM boot stream inside the image directory (`tools/arm_bulk_tables.py capture
 /// --out DIR`), the same file `lle_engine_run --boot-log` reads.
 pub const BOOT_LOG_FILE: &str = "boot_log.jsonl";
+
+/// ARM tick at which the stand-in sample is bound: after the program load (the Python harness
+/// binds after its load and idle phases) and before the note (tick 312 of a 2,500 tick run).
+/// EMPIRICAL: binds at tick 0, 100, 200 and 300 give the same `sy posts=307 after-pass-2=17` and
+/// the same silent digests (`golden-audio.md` s9); a bind after the note (400) gives 290.
+pub const SAMPLE_BIND_TICK: u64 = 200;
 
 /// MIDI-style level (0..=127) of the volume event the golden harness sends.
 pub const MASTER_VOLUME: u8 = 127;
@@ -179,14 +185,17 @@ impl World for FirmwareWorld {
 
     fn build(&self, sc: &Scenario) -> Result<Built, String> {
         let a = self.images.arm.as_ref().ok_or("no ARM images")?;
-        let mut arm = Arm0::boot(&a.code, &a.sram, self.eeprom_for(sc).map(|(_, b)| b))?;
-        if let Some(sample) = self.sample_for(sc) {
-            // after the recall (the boot), before any note: the ARM has no sample library
-            bind_samples(&mut arm.machine, sample).map_err(|e| format!("sample bind: {e}"))?;
-        }
+        let arm = Arm0::boot(&a.code, &a.sram, self.eeprom_for(sc).map(|(_, b)| b))?;
         let chips: TieredChips = build_tiered_chips(&self.subset(sc), SharcTier::Interp)?;
         let routes = default_routes(&chips.chips);
-        let arm: Box<dyn ArmHost> = Box::new(BootLogArm::new(arm, self.arm_messages()));
+        let arm: Box<dyn ArmHost> = match self.sample_for(sc) {
+            // the ARM has no sample library: bind one at the chosen tick (`SAMPLE_BIND_TICK`)
+            Some(sample) => {
+                let arm = BindAtArm::new(arm, sample.to_vec(), SAMPLE_BIND_TICK);
+                Box::new(BootLogArm::new(arm, self.arm_messages()))
+            }
+            None => Box::new(BootLogArm::new(arm, self.arm_messages())),
+        };
         Ok(Built { arm, chips, routes })
     }
 

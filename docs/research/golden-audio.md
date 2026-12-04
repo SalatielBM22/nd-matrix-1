@@ -150,6 +150,23 @@ Checked and ruled out in the same run (local probes, not committed):
 
 Next smallest step: bind the sample after the idle phase (tick about 400, as the Python harness) instead of at the end of the boot, then add the SPI1 poll advance; read `sy posts=` and the voice state after each.
 
+## 9. Bind time, release poll and flash: the ARM still sends no GO (2026-12-04)
+
+- **Checked:** 2026-12-04, same images and sample as s8. **Sources:** `sample_bind_at.rs` (`BindAtArm`), `crates/nord-arm/src/machine/dsp_return.rs`, [sy-live-chip](sy-live-chip.md) s1 and s2, listing of `0xC01E2690..0xC01E3200` (capstone, local `bank0_CODE.bin`).
+- **Question:** which of bind time, SPI1 poll advance (D143) and the flash stand-in gets `GO 0x1C084C`, `DM(0x9354A..)` or a non-zero SY lane?
+
+| Step | Change | `sy posts=` | GO / pitch / lane |
+|---|---|---|---|
+| 1. Bind time | `BindAtArm` binds at tick 0, 100, 200, 300 (before the note at 312) or 400 (after it) | 307 / 17 for 0 to 300; 290 / 0 for 400 (no voice, the layer was empty at the note) | none |
+| 2. Poll advance | see below | 307 / 17, same 17 messages | none |
+| 3. Flash stand-in | not run: it feeds the SY, and the ARM never reaches its GO store | | |
+
+**Step 2 finding.** After the PREPARE state (`0x1C07CD`) the ARM polls SY `DM(0x9219A)` (the release mask) inside tick 313, the tick that sends it: 42,418 reads of `0x9219A` before it gives up (`pc 0xC01E26FC`: `tst cache, mask; beq` keeps polling while the bit is clear). `DspReturn` answered that word with a constant 0. The real SY sets bit `k` when voice `k` reaches the release state `0x1C083C`, which it does in the same pass (s8: `0x1C07B0` to `0x1C083C`), but the ARM polls before the engine delivers the tick's messages, so a live read cannot see it (the same ordering problem as [sy-live-chip](sy-live-chip.md) s1, `--poll-advance 64` there). The Rust return source has no live layer, so `DspReturn` now models the bit: PREPARE sets it, GO, reset or idle clear it (`sy_release`, ASSUMED, test `a_prepared_voice_raises_its_release_bit_until_go_reset_or_idle`). Effect: the wait passes at the first read (5 reads in tick 313 instead of 42,418), `0xC01E270C` and `0xC01E28E0` are hit once.
+
+**Where the ARM stops.** With the wait passing, hit counters (probe, not committed) show the ARM continues through `0xC01E28E0`, `0xC01E2A84`, `0xC01E28FC` and `0xC01E29A4` (the per-voice table call at `[voice + 0x30]`), then leaves the function. The two stores of `0x1C084C` (literal `0xC01E31C4`, loaded at `0xC01E2C2C` and `0xC01E2F54`, inside the dispatch on `[voice + 0x30]` at `0xC01E2AE8`) are never executed, and the dispatch entry `0xC01E2AD4` is never hit. No SY message follows the 17 and the note off sends none. Result at 2,500 and 6,000 ticks: `sy` and host `silent` (`7d2d3c8684678c25`, `355633b0983d6065`), pitch entries and `DM(0x9242D)` 0.
+
+So the blocker is ARM side and later than the release wait: the voice object state `[voice + 0x30]` that the dispatch needs is not reached. What sets it is not known here (the Python runs reached GO with the same ARM code and a live chip, so something the chip, or the harness around it, provides after PREPARE differs: candidates are an SY reply read other than `0x9219A` and `0x92196`, a timer or interrupt event the Python harness injects, or the SPI1 stand-in RAM of D143). Next smallest step: in the Python run that reaches GO (`arm_dsp_live.py --poll-advance 64 --return-path`, Acoustic Guitar, `--ns4b`), log `[voice + 0x30]` and every `0xC0066E64` / `0xC00119A4` read and interrupt injection between PREPARE and GO, and compare with the Rust run; add the first difference.
+
 ## Implications
 
 - A tier, bus or live change that moves one sample, one message or one core register shows up as a differing row, with the digest line of the chip that moved first.
@@ -158,7 +175,7 @@ Next smallest step: bind the sample after the idle phase (tick about 400, as the
 
 ## Follow-ups
 
-- ~~Turn on `sy-key` and `smp-key`~~ done (see **SY and SMP scenarios**). Open, cause found in s7 (no sample bound, the ARM sends the SY nothing after the boot) and the first step fixed in s8 (a bound sample gives the SY 307 messages and a PREPARE state, still `silent`; next: bind time, SPI1 poll advance, flash): they stay silent (`silent` hash `7d2d3c8684678c25` at 2,500 ticks), and D275 (pace 1 by default, 2026-12-01) did not change that: the golden nodes replay the boot log and stay unpaced because its command groups need one interrupt, so the pace is not why the golden is silent ([sy-fifo-pace-census](sy-fifo-pace-census.md) s5, [sy-fifo-bias-census-rerun](sy-fifo-bias-census-rerun.md)); the `state` pin is what can disagree.
+- ~~Turn on `sy-key` and `smp-key`~~ done (see **SY and SMP scenarios**). Open, cause found in s7 (no sample bound, the ARM sends the SY nothing after the boot) and the first step fixed in s8 (a bound sample gives the SY 307 messages and a PREPARE state, still `silent`; s9: bind time and the release poll are not the cause, the ARM never reaches its GO store): they stay silent (`silent` hash `7d2d3c8684678c25` at 2,500 ticks), and D275 (pace 1 by default, 2026-12-01) did not change that: the golden nodes replay the boot log and stay unpaced because its command groups need one interrupt, so the pace is not why the golden is silent ([sy-fifo-pace-census](sy-fifo-pace-census.md) s5, [sy-fifo-bias-census-rerun](sy-fifo-bias-census-rerun.md)); the `state` pin is what can disagree.
 - PR 721 (lockstep, golden and crossed tier tests) and PR 722 (threaded bus FIFO fix) are merged; this change turns `tier_fixtures` into a public module and adds `golden`. PR 731 (`audio_compare`, merged) compares two renders by ear-level metrics (envelope, spectrum); this work compares bit digests. `lle_golden` can write the WAVs of a failing row for it; nothing is duplicated.
 - Longer runs (`--ticks`) until a chip speaks, then re-pin and read the `driven` labels.
 - In-block sample offsets: when the engine applies `handle_event_at` offsets, extend the live test with offsets that cross a tick boundary.
