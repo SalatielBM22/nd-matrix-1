@@ -30,6 +30,8 @@ export NS4_LLE_DIR=.reference/lle166
 cargo run --release -p nord-tools --bin lle_golden -- --dir $NS4_LLE_DIR --ticks 400 --write    # (re)pin
 cargo run --release -p nord-tools --bin lle_golden -- --dir $NS4_LLE_DIR --ticks 400 --check    # compare
 cargo run --release -p nord-tools --bin lle_golden -- --dir $NS4_LLE_DIR --ticks 400 --matrix   # tiers, buses
+# host buffer of each scenario run as a 32-bit float stereo WAV (with --check or --write); see core-vs-lle-audio.md
+cargo run --release -p nord-tools --bin lle_golden -- --dir $NS4_LLE_DIR --scenario pno-key --ticks 12000 --check --wav C:/tmp/core_vs_lle
 cargo test --release -p nord-lle golden::fw_tests -- --nocapture       # same checks as tests
 # native tiers: add --features nord-lle/sb-native,nord-lle/uop-native to the cargo run / test
 ```

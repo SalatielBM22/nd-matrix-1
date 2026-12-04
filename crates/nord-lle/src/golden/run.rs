@@ -25,6 +25,8 @@ pub struct Outcome {
     pub posts: Vec<Vec<Post>>,
     /// Bus ticks (DSP passes) the engine ran.
     pub bus_ticks: u64,
+    /// The host stereo buffer of the run (DSP frame rate), for `lle_golden --wav`.
+    pub host: nord_sharc::runner::audio_bus::Stereo,
     /// Share of SHARC steps that ran on the uop engine (0 on the interpreter); a measurement of
     /// what the tier really did, deterministic but not part of the pin.
     pub uop_share: f64,
@@ -80,7 +82,7 @@ pub fn run_engine(
         .zip(caps.iter().map(|c| c.out))
         .collect();
     let report = e.tier_report();
-    let host = e.host();
+    let host = e.host().clone();
     streams.insert(
         "host".into(),
         StreamDigest::of_stereo(&host.left, &host.right),
@@ -94,6 +96,7 @@ pub fn run_engine(
         names,
         posts: caps.into_iter().map(|c| c.posts).collect(),
         bus_ticks: e.bus.tick,
+        host,
         uop_share: report.uop_step_share(),
         sb_enters: report.arm.as_ref().map(|a| a.enters),
         native_active: report.arm.as_ref().map(|a| a.native_active),
