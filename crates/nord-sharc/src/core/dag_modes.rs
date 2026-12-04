@@ -16,6 +16,7 @@
 //! Provenance: MODE1 bit numbers and semantics are PRM text (Table A-1); not measured on
 //! hardware (ASSUMED for the exact trigger on a wrap with `L = 0`, the PRM says the interrupt
 //! then occurs at every change of `I7` after it crossed `B7`: not modelled).
+use super::vectors::Event;
 use super::Core;
 
 /// MODE1 bit 22 (`BDCST9`) and bit 23 (`BDCST1`).
@@ -24,9 +25,6 @@ const MODE1_BDCST1: u32 = 1 << 23;
 /// STKYx bits `CB7S` and `CB15S`.
 const CB7S: u32 = 1 << 17;
 const CB15S: u32 = 1 << 18;
-/// Interrupt vector numbers of `CB7I` and `CB15I` (Table B-2).
-const CB7I: u8 = 30;
-const CB15I: u8 = 31;
 
 impl Core {
     /// Whether loads through index register `ii` are broadcast.
@@ -111,7 +109,7 @@ impl Core {
     /// On SHARC+ the sticky bit is set in both STKYx and STKYy (VERIFIED, same cases).
     pub(super) fn latch_cb_overflow(&mut self) {
         let wraps = self.cb_wrap.replace(0);
-        for (bit, sticky, vector) in [(1, CB7S, CB7I), (2, CB15S, CB15I)] {
+        for (bit, sticky, vector) in [(1, CB7S, Event::Cb7i), (2, CB15S, Event::Cb15i)] {
             if wraps & (bit | bit << 2) != 0 {
                 self.sys.stky[0] |= sticky;
                 if self.sharc_plus {
@@ -119,7 +117,7 @@ impl Core {
                 }
             }
             if wraps & bit != 0 {
-                self.raise_interrupt(vector);
+                self.raise_event(vector);
             }
         }
     }

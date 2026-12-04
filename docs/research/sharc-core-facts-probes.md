@@ -6,7 +6,7 @@ Question: do the four model assumptions of bean `ns4-1m9v` hold: (1) `MODE1.SRCU
 
 ## Method
 
-* `gen_corefacts_probe.py <dir> facts|ovf|ovf2 [--plus]` writes `<mode>.asm`, `.c`, `.json` (names). Build `cc21k -proc ADSP-21489|ADSP-21571 -si-revision any -g -O0`, run `sim_run.py x.dxe --count N --exit _probe_exit [--out 0xB2000] [--target 21571]`. On the 21489 build the asm defines `_out` while the C runtime also has a symbol `_out`, so pass `--out 0xB2000` (the first one in `elfsyms`).
+* `gen_corefacts_probe.py <dir> facts|ovf|ovf2|...|vec [--plus]` writes `<mode>.asm`, `.c`, `.json` (names). Build `cc21k -proc ADSP-21489|ADSP-21571 -si-revision any -g -O0`, run `sim_run.py x.dxe --count N --exit _probe_exit [--out 0xB2000] [--target 21571]`. On the 21489 build the asm defines `_out` while the C runtime also has a symbol `_out`, so pass `--out 0xB2000` (the first one in `elfsyms`).
 * `facts` (101 words): SRCU rows, FADDR/DADDR/PC reads, STKY pairing. `ovf` (36 words): 33 `PUSH PCSTK`. `ovf2` (71 words): 33 nested `CALL`s, then 34 `r0 = pcstk; pop pcstk`.
 * The 21489 `facts` run (0.1 s) is replayed on the Rust `Core` by `corefacts_measured.rs`; the 21571 `facts` run (`corefacts21_measured.txt`) gives the same SRCU and STKY words as the 21489.
 
@@ -46,4 +46,4 @@ Answer to the open item of bean `ns4-1m9v`: **yes**, the 21571 raises SOVFI (and
 
 * One-instruction `MODE1.SRCU` (and register-file swap) effect latency in all four engines, with a probe for `SRRFH/L` and `BIT SET MODE1 PEYEN` neighbours first (OQ37).
 * `FADDR`/`DADDR`: model the fetch pipeline only if firmware reads them (`sharc-run --skips` shows no firmware use so far); otherwise leave.
-* The SHARC+ (215xx) interrupt vector numbering: the model uses the 214xx table (SOVFI = vector 3), the 21571 latches SOVFI in `IRPTL` bit 7 (`ADI_CID_SOVFI` IID 7 in `interrupt.h`). Only matters if a SHARC+ interrupt model is built.
+* Done (bean `ns4-zjtq`): SHARC+ cores now use the 2157x vector numbering (`VectorMap::Sharc215`, [sharc-interrupt-vectors.md](sharc-interrupt-vectors.md)). `SOVFI` is vector 7 = `IRPTL` bit 7 on a `sharc_plus` core (VERIFIED: `corefacts_measured::sharc_plus_sovfi_latches_when_the_pc_stack_becomes_full` now compares `IRPTL` bit for bit with the simulator dump, `0x80`). The 214xx cores keep vector 3. Mode `vec` then measured the latch bit of the timer (11, 22), `CB7I`/`CB15I` (5, 21) and the four arithmetic exceptions (23..26) and that every `IRPTL` bit 2..31 can be latched by software: all equal the 2157x map, `corefacts_vec_measured.rs`.

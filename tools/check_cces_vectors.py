@@ -21,6 +21,8 @@ ROOT = Path(__file__).resolve().parent.parent
 CORE = ROOT / "crates" / "nord-sharc" / "src" / "core"
 VECTOR_TABLE = "SHARC/lib/src/crt_src/int_vector_code_214xx.asm"
 HEADER = "SHARC/include/def21489.h"
+TABLE_215 = "SHARC/lib/src/crt_src/int_vector_code_SC5XX.asm"
+IRQ_H_215 = "SHARC/include/interrupt.h"
 
 
 def parse_vector_table(text: str) -> list[tuple[int, str, bool]]:
@@ -123,6 +125,53 @@ def check(table_text: str, header_text: str, vectors_rs: str, interrupts_rs: str
     return bad
 
 
+def parse_215_table(text: str) -> dict[int, str]:
+    """Vector number (the `// 0xNN` offset / 4) -> name of the ADSP-2157x table entries.
+
+    Entries that exist only for other SC5xx parts (`#if __ADSP2156x__` ...) are taken as the
+    plain `__ADSP215xx__` build sees them: the `RESERVED_INTERRUPT` branch.
+    """
+    out = {}
+    for line in text.splitlines():
+        m = re.match(r"\s*(INT|INT_SEC|INT_JUMP)\((\w+)[,)].*?//\s*0x([0-9a-fA-F]+)", line)
+        if m:
+            out[int(m.group(3), 16) // 4] = m.group(2)
+    return out
+
+
+def parse_215_ids(text: str) -> dict[str, int]:
+    """Name -> vector (id byte 3) of the `__ADSP215xx__` block of `ADI_CID_*` defines."""
+    block = text.split("#elif defined(__ADSP215xx__)", 1)[1].split("#else", 1)[0]
+    return {
+        m.group(1): int(m.group(2), 16)
+        for m in re.finditer(r"#define\s+ADI_CID_(\w+)\s+0x([0-9A-Fa-f]{2})[0-9A-Fa-f]{6}", block)
+    }
+
+
+def rust_names_215(src: str) -> list[str]:
+    body = re.search(r"const NAMES_215: \[&str; VECTOR_COUNT_215\] = \[(.*?)\];", src, re.S).group(
+        1
+    )
+    return re.findall(r'"(\w*)"', body)
+
+
+def check_215(table_text: str, header_text: str, vectors_rs: str) -> list[str]:
+    """Differences between the 2157x model names and the vendor table and ids."""
+    bad = []
+    names = rust_names_215(vectors_rs)
+    table = parse_215_table(table_text)
+    ids = parse_215_ids(header_text)
+    for num, name in table.items():
+        if name not in ids:
+            continue  # entry of another SC5xx part (2156x FIR/IIR, 2159x IIR0-3)
+        if num != ids[name]:
+            bad.append(f"{name}: table slot {num}, id {ids[name]}")
+    for name, num in ids.items():
+        if num >= len(names) or names[num] != name:
+            bad.append(f"{name}: id {num}, model {names[num] if num < len(names) else '?'}")
+    return bad
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--cces", default=os.environ.get("NS4_CCES", DEFAULT_CCES))
@@ -138,6 +187,13 @@ def main(argv=None) -> int:
     interrupts = (CORE / "interrupts.rs").read_text(encoding="utf-8")
     bad = check(table, header, vectors, interrupts)
     n = len(parse_vector_table(table))
+    try:
+        t215 = (base / TABLE_215).read_text(errors="replace")
+        h215 = (base / IRQ_H_215).read_text(errors="replace")
+        bad += [f"2157x {b}" for b in check_215(t215, h215, vectors)]
+        n += len(set(parse_215_table(t215).values()) & set(parse_215_ids(h215)))
+    except OSError as e:
+        print(f"2157x sources not readable: {e}", file=sys.stderr)
     for b in bad:
         print("DIFF", b)
     print(

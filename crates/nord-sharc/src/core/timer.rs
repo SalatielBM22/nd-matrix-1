@@ -12,6 +12,7 @@
 //! reloaded from `TPERIOD`, so the interrupts are `TPERIOD + 1` cycles apart. Enabling takes one
 //! cycle and disabling two more decrements (`core_measured.rs`). The count is computed lazily from the cycle clock, so a
 //! running timer costs nothing per instruction.
+use super::vectors::Event;
 use super::Core;
 
 /// MODE2 bit 5: core timer enable (PRM Table A-2; the firmware sets `0x20` after loading TCOUNT).
@@ -89,8 +90,9 @@ impl Core {
         let e = t.expiries_by(now - t.base_cycle);
         if e > t.seen {
             self.timer.seen = e;
-            self.raise_from_timer(4);
-            self.raise_from_timer(32);
+            let m = self.vector_map();
+            self.raise_from_timer(m.event(Event::Tmzhi));
+            self.raise_from_timer(m.event(Event::Tmzli));
         }
     }
 

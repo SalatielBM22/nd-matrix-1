@@ -53,7 +53,7 @@ impl Core {
     pub(super) fn push_return(&mut self, addr: u32) {
         if self.pc_depth() >= PC_STACK_DEPTH {
             self.sys.pc_overflow = !self.sharc_plus;
-            self.raise_interrupt(3);
+            self.raise_event(super::vectors::Event::Sovfi);
             return;
         }
         self.call_stack.push(addr);
@@ -63,7 +63,7 @@ impl Core {
             PC_STACK_DEPTH - 1
         };
         if self.pc_depth() >= latch_depth {
-            self.raise_interrupt(3);
+            self.raise_event(super::vectors::Event::Sovfi);
         }
     }
 
@@ -74,7 +74,7 @@ impl Core {
         self.loops.push(frame);
         if self.loops.len() > LOOP_STACK_DEPTH {
             self.sys.stky[0] |= LSOV;
-            self.raise_interrupt(3);
+            self.raise_event(super::vectors::Event::Sovfi);
         }
     }
 
@@ -82,7 +82,7 @@ impl Core {
     pub(super) fn push_status(&mut self) {
         if self.sys.status.len() >= STATUS_STACK_DEPTH {
             self.sys.stky[0] |= SSOV;
-            self.raise_interrupt(3);
+            self.raise_event(super::vectors::Event::Sovfi);
             return;
         }
         let entry = [self.astat(0), self.astat(1), self.mode1];
@@ -167,9 +167,22 @@ mod tests {
         for k in 0..29 {
             c.push_return(k);
         }
-        assert_eq!(c.read_ureg(0x7A) & 8, 0, "29 of 30: no latch on SHARC+");
+        assert_eq!(c.read_ureg(0x7A), 0, "29 of 30: no latch on SHARC+");
         c.push_return(29);
-        assert_eq!(c.read_ureg(0x7A) & 8, 8, "30 of 30 latches SOVFI");
+        assert_eq!(
+            c.read_ureg(0x7A),
+            1 << 7,
+            "30 of 30 latches SOVFI = IRPTL bit 7"
+        );
+    }
+
+    #[test]
+    fn the_214xx_core_still_latches_sovfi_as_irptl_bit_3() {
+        let mut c = Core::new(&[]);
+        for k in 0..29 {
+            c.push_return(k);
+        }
+        assert_eq!(c.read_ureg(0x7A), 1 << 3);
     }
 
     #[test]
