@@ -6,6 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [D278](#d278-the-sharc-model-gets-opt-in-cycle-costs-for-branches-loop-entries-and-same-block-dual-reads-the-default-clock-stays-one-cycle-per-instruction) | 2026-12-04 | The SHARC model gets opt-in cycle costs for branches, loop entries and same-block dual reads; the default clock stays one cycle per instruction | proposed |
 | [D277](#d277-the-plugin-pins-its-dll-and-opengl32dll-on-the-first-editor-open-so-a-host-unload-cannot-leave-a-window-on-unmapped-code-issue-629) | 2026-12-01 | The plugin pins its DLL and `opengl32.dll` on the first editor open, so a host unload cannot leave a window on unmapped code (issue #629) | proposed |
 | [D276](#d276-the-synth-stage-unit-is-1000-at-2f-and-the-ladder24-cutoff-law-is-the-linear-ramp-position-default-on---no-synth-ladder-law-opts-out) | 2026-12-01 | The synth stage unit is 1.000 at 2F; the Ladder24 cutoff is the firmware ramp position, default on (`--no-synth-ladder-law` opts out), accepted by the owner |
 | [D275](#d275-the-sy-and-smp-chips-pace-the-arm-message-pairs-by-default---fifo-pace-1-proposed-the-golden-silence-has-another-cause) | 2026-12-01 | The SY and SMP chips pace the ARM message pairs by default (`--fifo-pace 1`); accepted, the golden silence has another cause | accepted |
