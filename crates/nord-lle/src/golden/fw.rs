@@ -207,7 +207,8 @@ impl World for FirmwareWorld {
             // the ARM has no sample library: bind one at the chosen tick (`SAMPLE_BIND_TICK`)
             Some(sample) => {
                 let arm = BindAtArm::new(arm, sample.to_vec(), SAMPLE_BIND_TICK)
-                    .with_prepare_hold(PREPARE_HOLD_TICKS);
+                    .with_prepare_hold(PREPARE_HOLD_TICKS)
+                    .with_pitch_entry();
                 Box::new(BootLogArm::new(arm, self.arm_messages()))
             }
             None => Box::new(BootLogArm::new(arm, self.arm_messages())),

@@ -176,3 +176,49 @@ fn sy_key_is_driven_once_the_sample_is_bound_and_the_stand_ins_run() {
         "the host carries the SY"
     );
 }
+
+#[test]
+fn sy_key_oscillates_once_the_pitch_entry_is_written() {
+    use nord_core::lle_io::LleInput;
+    use nord_lle::engine::{LleEngine, Precision};
+    use nord_lle::golden::fw::{dir_from_env, FirmwareWorld};
+    use nord_lle::golden::run::tap_chips;
+    use nord_lle::golden::scenario::find;
+    use nord_lle::golden::world::{Built, World};
+    use nord_lle::tier_chips::TieredChips;
+    use nord_lle::tiers::EngineTiers;
+    let Some(dir) = dir_from_env() else {
+        eprintln!("SKIPPED: NS4_LLE_DIR not set, oscillation not checked");
+        return;
+    };
+    let Ok(w) = FirmwareWorld::open(&dir) else {
+        eprintln!("SKIPPED: firmware world not complete, oscillation not checked");
+        return;
+    };
+    let sc = find("sy-key").unwrap();
+    let Built { arm, chips, routes } = w.build(sc).expect("build");
+    let TieredChips { chips, handles } = chips;
+    let (chips, _taps) = tap_chips(chips);
+    let mut e = LleEngine::new(arm, chips, routes, Precision::Exact).expect("engine");
+    e.attach_handles(handles).expect("handles");
+    e.set_tiers(EngineTiers::BASELINE).expect("tiers");
+    let mut events = w.events(sc, 4000).into_iter().peekable();
+    for t in 0..4000u64 {
+        while let Some((_, ev)) = events.next_if(|(at, _)| *at <= t) {
+            e.handle_event(ev);
+        }
+        e.step().expect("step");
+    }
+    let l = &e.host().left;
+    let on = l.iter().position(|x| x.abs() > 1e-4).expect("a sound");
+    let seg = &l[on..];
+    let mean = seg.iter().map(|x| f64::from(*x)).sum::<f64>() / seg.len() as f64;
+    let crossings = seg
+        .windows(2)
+        .filter(|p| f64::from(p[0]) <= mean && f64::from(p[1]) > mean)
+        .count();
+    assert!(
+        crossings > 100,
+        "a DC level has no crossings, a voice at its pitch has hundreds: {crossings}"
+    );
+}

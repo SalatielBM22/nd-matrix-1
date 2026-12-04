@@ -209,6 +209,19 @@ The peak is the same for every hold of 3 or more, the onset moves with the hold.
 
 **OQ22 (the writer of `e`) is narrowed, not answered.** New in this PR: the ARM now takes a sample voice from PREPARE to GO and the SY reaches the playing state `0x1C0851` with the same 23 messages as Python, so the missing pitch entry is not an ARM message gap before GO (EMPIRICAL, run above). The writer is still one of the paths listed in OQ22: a DSP-side transfer (SPI flash or external-port DMA, the AMI banks) the engine does not run, or a later ARM message the Python run also lacks. The Python run itself has the same open question ([sy-pitch-entry-writer](sy-pitch-entry-writer.md)), so the next step is not a Rust fix but the flash directory model of D176/D196. `peak 3d5cf1fe` is the DC level, not a level to compare with the Python render.
 
+## 12. A modelled pitch entry makes the voice oscillate at the right rate, the sample data is still missing (2026-12-04)
+
+- **Checked:** 2026-12-04, `sy-key`, 2,500 to 6,000 ticks, bind at 200, note 60 at tick 312. **Sources:** probe tests (not committed), `nord_core::sinc::step_join` (`table_entry_for_key`, `unpack_ratio`), [sy-pitch-entry-writer](sy-pitch-entry-writer.md) s2.
+- **Question:** if `e` is supplied, does the SY voice play at the pitch of note 60, and is the writer then still the open gap?
+
+**Stand-in (ASSUMED): `BindAtArm::with_pitch_entry`.** Just before the GO state message of voice 0 it sends the SY a path 1 write `DM(0x9354A) = table_entry_for_key(key)` (slot 0, lane x low half, the slot the ARM's own pair block word selects, s11 and the pitch note s2), with `key` from the last note on. For key 60 that is `0x316` (ratio 0.2411). It is the entry the D65 model needs, not a value read from firmware: **the writer of `e` is still not found.** Tests: `the_pitch_entry_is_written_just_before_the_go_of_voice_zero`, `sy_key_oscillates_once_the_pitch_entry_is_written`.
+
+**Results (`sy-key` 2,500 ticks):** `sy posts=314 after-pass-2=24`, host and `sy` `driven` `02a3810ffbe602fd`, peak `3fadf27f` (1.357), first frame 586; `--matrix` equal (`arm=sb sharc=interp` 67,585 entries, `AudioBus` and 1-thread `ThreadedBus` replays). The output now oscillates (min -1.36, max 0.57) instead of holding -0.0539.
+
+**Pitch (EMPIRICAL, DFT of 4,000 frames at 43,402.34 Hz):** the strongest component is 2,192 Hz at key 60, 1,096 Hz when the entry is made for key 48 and 4,384 Hz for key 72 (checked with a temporary key offset, removed): the voice rate follows `e` exactly one octave per 12 semitones. The step is native: the ARM zone word `0x921A6 = 0x3c748500` equals `zone_word(60, 35054)`, `ratio(0x316) * 0.05 / word = 0.8077 = 35054 / 43402`, so the sample is read at its own rate. 2,192 Hz = 35054 / 16.0: **the voice plays a loop of 16 source samples**, not the accordion note. The fundamental of note 60 (261.6 Hz) is therefore not reached, and not because of the pitch: the sample data the SY reads is not the stream of the program (the ring refill from real sample data, D153, and the AMI banks are not modelled; the ring holds whatever the image default and the refill stand-in give).
+
+**OQ22 now:** the entry (writer) is a modelled stand-in and the rate is right; what is missing for a real tone at note 60 is the sample stream the voice reads (`sample-stream-audio.md`, `dsp-flash-dma-model.md`). The writer of `e` stays open on the hardware side.
+
 ## Implications
 
 - A tier, bus or live change that moves one sample, one message or one core register shows up as a differing row, with the digest line of the chip that moved first.
