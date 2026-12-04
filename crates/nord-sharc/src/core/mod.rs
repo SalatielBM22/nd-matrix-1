@@ -89,6 +89,8 @@ mod core_measured;
 #[cfg(test)]
 mod corefacts_measured;
 #[cfg(test)]
+mod corefacts_vec_measured;
+#[cfg(test)]
 mod cycle_measured;
 #[cfg(test)]
 mod irq_entry_measured;

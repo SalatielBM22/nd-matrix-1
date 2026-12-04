@@ -56,7 +56,9 @@ pub enum Event {
 /// (`""` = reserved). VERIFIED: names and ids = the `ADI_CID_*` list of the `__ADSP215xx__` block
 /// of CCES 2.12.1 `SHARC/include/interrupt.h` (id byte 3 = vector), and the `0x04 * n` offsets of
 /// `SHARC/lib/src/crt_src/int_vector_code_SC5XX.asm`; `python tools/check_cces_vectors.py`.
-/// SOVFI = 7 is also MEASURED on the ADSP-21571 simulator (`corefacts_ovf3..6`, IRPTL = 0x80).
+/// MEASURED on the ADSP-21571 simulator: SOVFI = 7 (`corefacts_ovf3..6`, IRPTL = 0x80) and the
+/// `IRPTL` bit of TMZHI 11, TMZLI 22, CB7I 5, CB15I 21, FIXI 23, FLTOI 24, FLTUI 25, FLTII 26, plus
+/// software latching of every bit 2..=31 (`corefacts_vec_measured.rs`, max err 0 bits).
 const NAMES_215: [&str; VECTOR_COUNT_215] = [
     "EMUI", "RSTI", "", "PARI", "ILOPI", "CB7I", "IICDI", "SOVFI", "ILADI", "", "", "TMZHI",
     "BKPI", "", "", "SECI", "", "", "", "", "RINSEQI", "CB15I", "TMZLI", "FIXI", "FLTOI", "FLTUI",
