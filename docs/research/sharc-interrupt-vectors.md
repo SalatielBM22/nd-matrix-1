@@ -27,3 +27,24 @@ No difference found; the tags in `vectors.rs` and `interrupts.rs` are now VERIFI
 
 * `ENTRY_STALL = 4` (cycles from recognising an interrupt to the first vector instruction) stays ASSUMED. The CCES C runtime installs these vectors, so a simulator probe would run ADI's dispatcher too; the fixture would then have to include that library code. Not built.
 * `SHARC/lib/src/crt_src/214xx_hdr.asm` (start-up) was compared with the firmware: no window of it occurs in the five images, see [cces-startup-boot-check](cces-startup-boot-check.md) (`libcc_src` run-time files were checked in [adi-lib-vs-firmware](adi-lib-vs-firmware.md)).
+
+## ADSP-2157x (SHARC+) table, checked 2026-12-04
+
+Sources: CCES 2.12.1 `SHARC/include/interrupt.h` (`__ADSP215xx__` block: `ADI_CID_*` ids, id byte 3 = vector) and `SHARC/lib/src/crt_src/int_vector_code_SC5XX.asm` (entry `n` at offset `4 * n`). `python tools/check_cces_vectors.py` compares both with `NAMES_215` of `vectors.rs` (21 named vectors, 0 differences). Numbers and names only; no vendor text is stored (D20).
+
+| Property | ADSP-214xx (21489 cores: SY1SY2, SMP) | ADSP-2157x (FX, PNO, ORG cores) |
+|---|---|---|
+| Vectors | 42, `IRPTL` + `LIRPTL` | 32 (`0x80` words), `IRPTL` only |
+| Vector = `IRPTL` bit = table slot | no (`P6I`..`P13I`, `P17I`, `P18I` live in `LIRPTL`) | yes |
+| `PARI` 3, `ILOPI` 4, `CB7I` 5, `IICDI` 6, `SOVFI` 7, `ILADI` 8 | `IICDI` 2, `SOVFI` 3, `CB7I` 30 | as listed |
+| `TMZHI` | 4 | 11 |
+| `BKPI` | 6 | 12 |
+| Peripherals | `P0I`..`P18I` (11, 12..) | one vector `SECI` 15 (system event controller) |
+| `RINSEQI` 20, `CB15I` 21, `TMZLI` 22, `FIXI` 23, `FLTOI` 24, `FLTUI` 25, `FLTII` 26, `EMULI` 27, `SFT0I`..`SFT3I` 28..31 | `CB15I` 31, `TMZLI` 32, `FIXI`..`FLTII` 33..36, `SFT0I`..`SFT3I` 38..41 | as listed |
+
+* MEASURED on the 21571 simulator: `SOVFI` = `IRPTL` bit 7 (`0x80`), `corefacts_ovf3..6`. The other entries are read from the vendor sources, not measured (ASSUMED for behaviour, VERIFIED for the numbering as published by ADI).
+* `SECI` is vector 15, the number `P4I` has in the 214xx table, so the SEC model (`SEC_VECTOR`), the PNO/ORG/FX ISR job on vector 15 and `sharc-run --irq 15` need no change. The audio ISR on vector 17 (`P6I`) and the FIFO reset on 13 belong to SY1SY2/SMP (21489) and stay on the 214xx map.
+* The six images' vector table holds 32 vectors of 12 parcels (`0x12017F`, `interrupts.rs::VECTOR_PARCELS`): that is the 2157x table size (the 214xx table has 42), so the earlier note that the table follows `int_vector_code_214xx.asm` only holds for the ADI dispatcher sequences, not for the vector count.
+* Status-stack push in hardware on the 2157x: `TMZHI`, `TMZLI` ASSUMED (no `INT_IRQ` form in the SC5XX table to compare).
+* Where the map applies: `Core::vector_map()` is `Sharc215` when `Core::sharc_plus` is set (`enable_sc57x`, census `plus`). The LLE engine builds its FX/PNO/ORG cores without `sharc_plus` today, so it still runs the 214xx numbering (digests unchanged, `docs/research/sharc-core-facts-probes.md`); making the LLE cores SHARC+ is a separate change with its own golden comparison (JIT/AOT are off on SHARC+ cores).
+* Not done: simulator probes of entries other than `SOVFI` (`CB7I`, `FIXI`, timer ...).

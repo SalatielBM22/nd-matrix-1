@@ -46,4 +46,4 @@ Answer to the open item of bean `ns4-1m9v`: **yes**, the 21571 raises SOVFI (and
 
 * One-instruction `MODE1.SRCU` (and register-file swap) effect latency in all four engines, with a probe for `SRRFH/L` and `BIT SET MODE1 PEYEN` neighbours first (OQ37).
 * `FADDR`/`DADDR`: model the fetch pipeline only if firmware reads them (`sharc-run --skips` shows no firmware use so far); otherwise leave.
-* The SHARC+ (215xx) interrupt vector numbering: the model uses the 214xx table (SOVFI = vector 3), the 21571 latches SOVFI in `IRPTL` bit 7 (`ADI_CID_SOVFI` IID 7 in `interrupt.h`). Only matters if a SHARC+ interrupt model is built.
+* Done (bean `ns4-zjtq`): SHARC+ cores now use the 2157x vector numbering (`VectorMap::Sharc215`, [sharc-interrupt-vectors.md](sharc-interrupt-vectors.md)). `SOVFI` is vector 7 = `IRPTL` bit 7 on a `sharc_plus` core (VERIFIED: `corefacts_measured::sharc_plus_sovfi_latches_when_the_pc_stack_becomes_full` now compares `IRPTL` bit for bit with the simulator dump, `0x80`). The 214xx cores keep vector 3.

@@ -140,7 +140,7 @@ const OVF6_21571: &str =
 
 /// `SOVFI` is latched when the SHARC+ PC stack becomes full (30 entries), not at 29, and stays
 /// latched through the lost pushes 31 and 32; STKY and PCSTKP equal the simulator at every step.
-/// The simulator latches IRPTL bit 7, the model vector 3 (bit 3): both are compared as set/clear.
+/// `IRPTL` equals the simulator's value bit for bit (bit 7 = SOVFI, 2157x numbering).
 #[test]
 fn sharc_plus_sovfi_latches_when_the_pc_stack_becomes_full() {
     let w = measured(OVF6_21571);
@@ -153,11 +153,7 @@ fn sharc_plus_sovfi_latches_when_the_pc_stack_becomes_full() {
             pushed += 1;
         }
         let (irptl, stky, pcstkp) = (w[3 * step], w[3 * step + 1], w[3 * step + 2]);
-        assert_eq!(
-            c.read_ureg(0x7A) & 8 != 0,
-            irptl != 0,
-            "latch after {target} pushes"
-        );
+        assert_eq!(c.read_ureg(0x7A), irptl, "IRPTL after {target} pushes");
         assert_eq!(c.read_ureg(0x78), stky, "STKY after {target} pushes");
         assert_eq!(c.read_ureg(0x65), pcstkp, "PCSTKP after {target} pushes");
     }

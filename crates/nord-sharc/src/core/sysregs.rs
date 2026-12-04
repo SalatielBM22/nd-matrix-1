@@ -9,6 +9,7 @@
 use super::interrupts::{IRPTEN, NESTM};
 use super::stacks::{LSEM, LSOV, PCEM, PCFL, PC_STACK_DEPTH, SSEM, SSOV, STATUS_STACK_DEPTH};
 use super::timer::TIMEN;
+use super::vectors::Event;
 use super::{Core, Flags};
 
 /// Reset value of MMASK: only `PEYEN` is set (PRM A-44), so SIMD is switched off in the service
@@ -32,11 +33,11 @@ const ASTAT_EXTRA_PLUS: u32 = 0x1F << 6 | 0xFF00_0000;
 const STKY_WRITABLE_PLUS: [u32; 2] = [0x3E7 | 0x1E_0000, 0x3E7 | 0x6_0000];
 /// Sticky arithmetic bits and the interrupt they latch: fixed overflow, float overflow, float
 /// underflow, float invalid (PRM Table 4-57, vectors 33-36).
-const EXCEPTIONS: [(u32, u8); 4] = [
-    (1 << 2 | 1 << 6, 33),
-    (1 << 1 | 1 << 7, 34),
-    (1 << 0 | 1 << 8, 35),
-    (1 << 5 | 1 << 9, 36),
+const EXCEPTIONS: [(u32, Event); 4] = [
+    (1 << 2 | 1 << 6, Event::Fixi),
+    (1 << 1 | 1 << 7, Event::Fltoi),
+    (1 << 0 | 1 << 8, Event::Fltui),
+    (1 << 5 | 1 << 9, Event::Fltii),
 ];
 
 /// State of the system registers that has no other home.
@@ -145,7 +146,7 @@ impl Core {
         self.sys.stky[slot] |= sticky & self.stky_writable(mask_of);
         for (mask, vector) in EXCEPTIONS {
             if sticky & mask != 0 {
-                self.raise_interrupt(vector);
+                self.raise_event(vector);
             }
         }
     }
