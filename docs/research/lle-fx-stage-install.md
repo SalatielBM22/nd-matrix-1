@@ -18,13 +18,26 @@ Tags follow `.agents/rules/provenance-in-code.md`.
 
 So the "null stub" is the image's initial content and the ARM code that replaces it is **never triggered by recall**: the same finding as [fx-mod1-pass-calls](fx-mod1-pass-calls.md) s1 (Python harness) and OQ42 (Leslie), now reproduced on the real `Arm0` path of the engine, with the pump decoded.
 
-## 2. Why this is not fixed here
+## 2. Second round: the install path works when both inputs are given (2026-12-04)
+
+The pumps are not one object: `0xC022D96C (list)` walks a list of pump objects (`0x9116E3B0` at run time: pumps at `0x9116E250` 4 tasks, `0x9116E400` 2, `0x91172910` 26, `0x91176DB0` 26) and calls `0xC021EEA0 (pump, phase)` on each. Per-task flag bit 0 is set on three tasks of pump `0x91172910` (12, 22, 24) after the recall; bits 1 (request) and the state `[task+0x14]` are not. Three measurements (`Arm0`, 3,000 to 4,000 ticks, `call_preserving` for the injected calls):
+
+| Experiment | Result | Tag |
+|---|---|---|
+| Call the handler `0xC0113758 (this = 0x9110D9E0, src, event 0x6B)` after the recall | returns normally and sets the task at `[this+0xA8]` (`0x91110610`) to state 4, enabled byte 1, flags `0xC`. That task is **in none of the four pumps**, so nothing follows (`0xC021EEA0` is not entered again) | VERIFIED |
+| The pump callback `0xC022D96C` is entered only early (6 calls, 56 pump runs in the first 4,000 ticks, all before tick 2,600) | after the boot nothing schedules it: forcing task state alone changes nothing | VERIFIED (hit counts unchanged after tick 2,600) |
+| Force task 12 of pump `0x91172910` to state 4 with flag bit 2 set at tick 2,600, then call `0xC022D96C (0x9116E3B0)` four times | the writers are entered (`0xC021DC14` 1, `0xC021DA80` 1) and the engine posts **`DM 0xB63EE` = 0 then `0x12356A`** to FX Core1: a routine pointer into stage 0 of the chain. First stage-window writes of the ARM seen in this project | VERIFIED (run); the forced values are a probe, not firmware behaviour |
+| Run the pump callback every 50 ticks from tick 700 without forcing a task | 0 stage writes | VERIFIED |
+
+So the install path itself runs in `Arm0` and reaches the DSP; what is missing is (a) the **request** (a task of a pump list in state 4 with flag bit 1 set: the recall sets only flag bit 0) and (b) a **schedule** that calls the pump again after the boot. On hardware both come from the UI and the task scheduler: the pump callback sits in a scheduler object created by `0xC0227D60` (callbacks stored at `[obj+0x30]` and `[obj+0x3C]`), whose caller after the boot is not found.
+
+## 3. Why this is not fixed here
 
 The smallest ARM-faithful change is to deliver the trigger the firmware waits for (the event `0x6B` path, or whatever posts it on hardware), so the pump installs the stages through its own writers. Not found: the senders are not reached by any recall, program change or key in the engine, and which panel or edit event reaches them is open (the encoder and key events of `tools/arm_events.py` enter the UI task, `Arm0` models no panel).
 
 The alternative, writing stage records from the host (`fn`, input pointer, state pointer, link, gain; [fx-oracle-live](fx-oracle-live.md) s2), is not a faithful LLE: the one-routine installs of that note (reverb type 0, CHOR) **do not** reproduce the native models, the reverb response grows to 1e38 after 1.1 s, and the amp drive routine needs the PNO lane. Installing Old Forest's amp 50, SpinBass and Spring that way would give a host buffer that is not the firmware's, so it is not done.
 
-## 3. Harness change in this PR
+## 4. Harness change in this PR
 
 `lle_golden --wav DIR` writes `<scenario>_<ticks>_<chip>_posts.txt` for **every chip with posts**, silent ones included (it was only the chips that sounded, so `fx2` had none), and lists the DM word of each post as `0x<word>` (it printed `word1=0x...` for every real line because it expected a byte address; the engine posts DM word indices). Tests: `golden::wav::tests::node_posts_carry_data_words_and_are_listed_by_word` (failed first), the existing byte-address test still passes.
 
@@ -35,7 +48,7 @@ The alternative, writing stage records from the host (`fn`, input pointer, state
 
 ## Follow-ups
 
-1. Find the sender of event `0x6B` on the real firmware path (call tree from the nine `mov #0x6b` sites; which UI or program-recall step reaches `0xC0159ADC`, `0xC0108B5C`, `0xC01A5610`, `0xC01AB514`), then inject that event into `Arm0` from the golden world (opt-in) and count the stage writes.
+1. Find (a) what sets the request (state 4, flag bit 1) on the tasks of the pump lists at program recall on hardware (the `0x6B` handler sets one task outside the lists; its senders, nine `mov #0x6b` sites, are not reached) and (b) who calls the scheduler object's callback `0xC022D96C` after the boot. Then deliver both from the golden world (opt-in) and count the stage writes of all 35 rows on both cores.
 2. If the stage writes appear, re-run `lle_golden --wav`, check that `fx1` / `fx2` leave the flat 0.151, add the host-level numbers to [core-vs-lle-audio](core-vs-lle-audio.md), and check that Core2 stays silent or not with its output pointer.
 3. A permanent `Hook::Count` census tool (`lle_engine_run --count-pc`) would replace the scratch probe used here.
 
