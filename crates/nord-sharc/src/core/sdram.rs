@@ -10,10 +10,13 @@
 //!   addresses `0x0800_4000 + 0x5000 k` (Core1) and `0x0802_0000 + 0x5000 k` (Core2)
 //!   (`fx-reverb-leslie.md` s11): `0x0800_4000` maps to `0x2001_0000`, `0x0802_0000` to
 //!   `0x2008_0000`. Checked by the unit tests below against those constants.
-//! - ASSUMED: the physical device (the chip's L2 or an SDRAM bank) is not identified; the model
-//!   is plain read/write memory, as the sparse store was, with no latency and no refresh.
-//! - ASSUMED: the window is 1 MiB, the size of the SC57x L2; no firmware access beyond the five
-//!   lines of a core was seen.
+//! - VERIFIED: the window is the normal-word view of the ADSP-2157x L2 RAM. `ADSP-21571-memory.xml`
+//!   (CCES 2.12.1 ArchDef) lists `L2 RAM 32-bit (NW)` at `0x08000000..0x0803FFFF` (`0x40000` words)
+//!   next to `L2 RAM 8-bit (BW)` at `0x20000000..0x200FFFFF` (1 MiB), so the loader mapping above is
+//!   the NW/BW alias of one memory. Checked by `python tools/check_cces_archdef_plus.py`
+//!   (`BASE`, `WORDS`, `LOADER_BASE`, 0 differences; `docs/research/cces-archdef-check.md`).
+//! - ASSUMED: the model is plain read/write memory with no latency, as the sparse store was; the
+//!   ArchDef gives no timing.
 //!
 //! The words are allocated on first write so cores that never touch the window pay nothing.
 
