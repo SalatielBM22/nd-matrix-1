@@ -23,6 +23,10 @@ pub struct PeriphOpts {
     pub ring_dma: bool,
     /// `--epchain`: external-port DMA channel 0 with chain loading (SY1SY2 image, D141).
     pub epchain: bool,
+    /// Runs the core as a SHARC+ (ADSP-2157x: FX, PNO and ORG images): `Core::sharc_plus`, so the
+    /// 2157x vector numbering, PC stack and register behaviour apply and the JIT/AOT stay off.
+    /// VERIFIED chip: `docs/research/sharc-chip-identity.md`.
+    pub sharc_plus: bool,
 }
 
 impl PeriphOpts {
@@ -46,7 +50,12 @@ impl PeriphOpts {
 
     /// Whether any model or census is on.
     pub fn any(&self) -> bool {
-        self.epdma || self.census || self.ring_dma || self.epchain || self.sec_id.is_some()
+        self.epdma
+            || self.census
+            || self.ring_dma
+            || self.epchain
+            || self.sharc_plus
+            || self.sec_id.is_some()
     }
 
     /// Pass-start status for `irq`: the SEC source id when `--sec-id` is given.
@@ -56,6 +65,9 @@ impl PeriphOpts {
 
     /// Switches the selected models on (call before the boot so the start-up writes are seen).
     pub fn attach(&self, core: &mut Core) {
+        if self.sharc_plus {
+            core.sharc_plus = true;
+        }
         if self.epdma {
             core.enable_epdma();
         }

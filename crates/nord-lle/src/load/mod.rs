@@ -105,6 +105,8 @@ pub fn periph_for(preset: &str) -> PeriphOpts {
     PeriphOpts {
         epdma: matches!(preset, "pno" | "org" | "org1"),
         epchain: preset == "smp",
+        // FX, PNO and ORG run on an ADSP-2157x (SHARC+); SY1SY2 and SMP on an ADSP-21489
+        sharc_plus: !matches!(preset, "sy" | "smp"),
         ..PeriphOpts::default()
     }
 }
@@ -229,7 +231,21 @@ mod tests {
     fn tone_chips_get_the_epdma_model_and_smp_the_chain() {
         assert!(periph_for("org").epdma && periph_for("pno").epdma && periph_for("org1").epdma);
         assert!(periph_for("smp").epchain && !periph_for("smp").epdma);
-        assert_eq!(periph_for("fx1"), PeriphOpts::default());
+        assert_eq!(
+            periph_for("fx1"),
+            PeriphOpts {
+                sharc_plus: true,
+                ..PeriphOpts::default()
+            }
+        );
+    }
+
+    #[test]
+    fn fx_pno_and_org_run_as_sharc_plus_and_sy_and_smp_do_not() {
+        for p in ["fx1", "fx2", "pno", "pno1", "org", "org1"] {
+            assert!(periph_for(p).sharc_plus, "{p}");
+        }
+        assert!(!periph_for("sy").sharc_plus && !periph_for("smp").sharc_plus);
     }
 
     #[test]
