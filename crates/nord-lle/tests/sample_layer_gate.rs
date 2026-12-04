@@ -114,7 +114,7 @@ fn a_bound_sample_fills_the_slot_and_the_note_reaches_the_sy() {
 const GO: u32 = 0x1C_084C;
 
 #[test]
-fn the_voice_update_reaches_go_once_the_spi_words_are_stood_in() {
+fn the_voice_update_reaches_go_once_time_runs_inside_the_interrupt() {
     let Some((code, sram, eeprom)) = images() else {
         eprintln!("SKIPPED: NS4_LLE_DIR or arm/eeprom-sample.bin missing, GO not checked");
         return;

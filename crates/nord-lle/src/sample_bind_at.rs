@@ -3,11 +3,10 @@
 //! settled and the ARM has already sent its program-load messages).
 
 use crate::arm::{Arm0, ArmHost, ArmTierStats};
-use crate::sample_bind::{bind_samples, SPI_CYCLE, SPI_WORD_READ};
+use crate::sample_bind::bind_samples;
 use crate::sound_bind::PianoLayer;
 use crate::tiers::ArmTier;
 use nord_arm::machine::system::Message;
-use nord_arm::machine::Hook;
 use nord_core::lle_io::PanelEvent;
 
 /// Runs `inner`, calling [`bind_samples`] once before tick number `at` (0 = before the first).
@@ -28,6 +27,9 @@ pub struct BindAtArm {
 /// SY comm number and the voice PREPARE state word (`DspReturn`, `docs/research/sy-live-chip.md`).
 const SY_COMM: u8 = 3;
 const PREPARE: u32 = 0x1C_07CD;
+/// Tick word counts per read inside an interrupt (`Machine::irq_tick_step`). ASSUMED: the real
+/// timer counts inside the handler; 1, 4, 64 and 1000 give the same run (`golden-audio.md` s10).
+pub const IRQ_TICK_STEP: u64 = 1;
 
 impl BindAtArm {
     pub fn new(inner: Arm0, sample: Vec<u8>, at: u64) -> Self {
@@ -45,9 +47,9 @@ impl BindAtArm {
     }
 
     /// Delays every message sent after a voice PREPARE by `ticks` ticks. ASSUMED stand-in: the
-    /// firmware waits about 1,000 timer counts between PREPARE and GO, and the real SY runs about
-    /// ten passes in that time (Python: pass 814 to 824), but the Rust ARM does the whole wait
-    /// inside one interrupt where time stands still, so the SY sees PREPARE and GO in one pass.
+    /// real SY runs about ten passes between PREPARE and GO (Python: pass 814 to 824), but the
+    /// Rust ARM does that wait inside one interrupt, so the SY sees both in one pass. The wait
+    /// itself now ends on the timer (`IRQ_TICK_STEP`); what is missing is the DSPs running meanwhile.
     pub fn with_prepare_hold(mut self, ticks: u64) -> Self {
         self.hold = ticks;
         self
@@ -66,9 +68,7 @@ impl ArmHost for BindAtArm {
             if let Err(e) = bind_samples(&mut self.inner.machine, &self.sample) {
                 self.error = Some(format!("sample bind at tick {}: {e}", self.ticks));
             }
-            self.inner
-                .machine
-                .add_hook(SPI_WORD_READ, Hook::SpiWordRead(&SPI_CYCLE));
+            self.inner.machine.irq_tick_step = IRQ_TICK_STEP;
         }
         if let Some(e) = &self.error {
             return Err(e.clone());

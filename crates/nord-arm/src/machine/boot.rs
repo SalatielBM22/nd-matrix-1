@@ -174,7 +174,19 @@ impl Machine {
         }
         let handler = self.bus.read32(self.layout.irq_table + 4 * irq);
         if handler != 0 {
+            let saved = self.bus.tick_step;
+            if saved == 0 && self.irq_tick_step != 0 {
+                // continue from the word the firmware holds, then count per read
+                let a = super::sysbus::TICK_ADDRESS;
+                self.bus.tick_t =
+                    u64::from(self.bus.mem.read32(a)) | u64::from(self.bus.mem.read32(a + 4)) << 32;
+                self.bus.tick_step = self.irq_tick_step;
+            }
             self.call_preserving(handler, &[], 2_000_000);
+            if saved == 0 && self.irq_tick_step != 0 {
+                // the counter keeps what the handler saw: the main line reads it afterwards
+                self.bus.tick_step = 0;
+            }
         }
         handler
     }
@@ -213,6 +225,38 @@ mod tests {
         assert_eq!(m.hooks[&Layout::V166.flow_control], Hook::Return(1));
         assert_eq!(m.hooks[&Layout::V166.spi_transfer], Hook::SpiTransfer);
         assert_eq!(m.heap_top, HEAP_BASE);
+    }
+
+    #[test]
+    fn the_tick_word_counts_inside_an_interrupt_only_when_asked() {
+        let run = |step: u64| {
+            let mut m = Machine::new();
+            let words = [
+                0xE59F_1008u32,
+                0xE591_0000,
+                0xE591_2000,
+                0xE12F_FF1E,
+                0x8000_1DC0,
+            ];
+            for (i, w) in words.iter().enumerate() {
+                m.bus.mem.write32(0xC000_0000 + 4 * i as u32, *w);
+            }
+            m.bus
+                .mem
+                .write32(m.layout.irq_table + 4 * TIMER_IRQ, 0xC000_0000);
+            m.bus.mem.write32(0x8000_1DC0, 100);
+            m.bus.tick_step = 0;
+            m.irq_tick_step = step;
+            m.inject_irq(TIMER_IRQ);
+            (m.bus.tick_t, m.bus.tick_step)
+        };
+        assert_eq!(run(0).1, 0);
+        assert_eq!(run(0).0, 0, "frozen: the word is never advanced");
+        assert_eq!(
+            run(5),
+            (110, 0),
+            "two reads of 5 from the held 100, then frozen again"
+        );
     }
 
     #[test]

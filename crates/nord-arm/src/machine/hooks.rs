@@ -17,11 +17,6 @@ pub enum Hook {
     /// SPI master transfer: the fifth argument (`[sp]`) receives 0, returns 0
     /// (`arm_boot_full.install_ui_stubs`).
     SpiTransfer,
-    /// SPI word read `(ctx, chan, cmd, out)`: `*out` = the next word of the cycle, returns 0. Stand-in
-    /// for a device the emulator does not model: the cycle is what the Python harness's RAM
-    /// stand-in of the SPI registers returns, so the firmware's wait loops on the word exit
-    /// (`docs/research/golden-audio.md` s10).
-    SpiWordRead(&'static [u32]),
     /// Make the instruction a no-op (`pc += 4`), e.g. the MMU-enable `mcr`.
     SkipInsn,
     /// Set `r5 = 0` and execute the instruction normally (`SPI_COUNT_CHECK`).
@@ -86,17 +81,6 @@ impl Machine {
                 if out != 0 {
                     self.bus.write32(out, 0);
                 }
-                self.stub_return(0);
-            }
-            Hook::SpiWordRead(cycle) => {
-                let out = self.cpu.r[3];
-                if out != 0 && !cycle.is_empty() {
-                    self.bus.write32(
-                        out,
-                        cycle[(self.spi_word_reads % cycle.len() as u64) as usize],
-                    );
-                }
-                self.spi_word_reads += 1;
                 self.stub_return(0);
             }
             Hook::SkipInsn => self.cpu.r[15] = pc.wrapping_add(4),
@@ -316,28 +300,6 @@ mod tests {
         m.cpu.r[15] = 0xC000_0100;
         let (n, stop) = m.run(1_000, 0, None);
         assert_eq!((n, stop), (0, Stop::HookLoop(0xC000_0100)));
-    }
-
-    #[test]
-    fn spi_word_read_writes_its_value_to_the_out_pointer_and_returns_zero() {
-        let mut m = m();
-        m.add_hook(0xC000_0100, Hook::SpiWordRead(&[7, 0x10001]));
-        m.cpu.r[0] = 9;
-        m.cpu.r[3] = 0x9000_0200;
-        m.cpu.r[14] = 0xC000_0300;
-        m.bus.mem.write32(0x9000_0200, 0xDEAD_BEEF);
-        assert!(m.run_hook(0xC000_0100));
-        assert_eq!(m.bus.mem.read32(0x9000_0200), 7);
-        assert_eq!((m.reg(0), m.cpu.r[15]), (0, 0xC000_0300));
-        m.cpu.r[15] = 0xC000_0100;
-        assert!(m.run_hook(0xC000_0100));
-        assert_eq!(
-            m.bus.mem.read32(0x9000_0200),
-            0x10001,
-            "the next word of the cycle"
-        );
-        m.cpu.r[3] = 0; // no out pointer: nothing is written
-        assert!(m.run_hook(0xC000_0100));
     }
 
     #[test]
