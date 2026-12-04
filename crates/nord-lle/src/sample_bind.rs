@@ -29,6 +29,22 @@ pub const LAYERS: u32 = 5;
 pub const SAMPLE_MANAGER: u32 = 0xC055_D9B0;
 pub const SAMPLE_LOADER: u32 = 0xC01D_710C;
 pub const SAMPLE_BIND: u32 = 0xC01E_5978;
+/// SPI word read `(ctx, chan, cmd, out)` used by the voice update's wait loops (`0xC01E2974`,
+/// `0xC01E3114`) and the words it returns in turn. ASSUMED: v1.66 only. The Python harness serves
+/// the SPI registers from RAM and the loops see this cycle (`sample-voice-gate.md`); the Rust
+/// device window returns 0, so the second loop (exit at 4 or 6) never ends while time stands still
+/// inside the interrupt (`docs/research/golden-audio.md` s10).
+pub const SPI_WORD_READ: u32 = 0xC001_1B60;
+pub const SPI_CYCLE: [u32; 8] = [
+    0,
+    3,
+    1,
+    0x3F,
+    0x10001,
+    0x8000_0000,
+    0x0F0F_0F0F,
+    0xFFFF_FFFF,
+];
 /// Library entry and pool id of the stand-in sample. ASSUMED: the hash-to-file map is unknown;
 /// a program's real sample id would confirm it.
 pub const SAMPLE_ID: u32 = 1;

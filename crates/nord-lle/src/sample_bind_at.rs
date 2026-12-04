@@ -3,10 +3,11 @@
 //! settled and the ARM has already sent its program-load messages).
 
 use crate::arm::{Arm0, ArmHost, ArmTierStats};
-use crate::sample_bind::bind_samples;
+use crate::sample_bind::{bind_samples, SPI_CYCLE, SPI_WORD_READ};
 use crate::sound_bind::PianoLayer;
 use crate::tiers::ArmTier;
 use nord_arm::machine::system::Message;
+use nord_arm::machine::Hook;
 use nord_core::lle_io::PanelEvent;
 
 /// Runs `inner`, calling [`bind_samples`] once before tick number `at` (0 = before the first).
@@ -18,7 +19,15 @@ pub struct BindAtArm {
     done: bool,
     /// The bind's error, kept so the engine run fails with it.
     error: Option<String>,
+    /// Ticks the messages that follow a voice PREPARE wait before the SY sees them (0 = none).
+    hold: u64,
+    held: Vec<Message>,
+    release_at: Option<u64>,
 }
+
+/// SY comm number and the voice PREPARE state word (`DspReturn`, `docs/research/sy-live-chip.md`).
+const SY_COMM: u8 = 3;
+const PREPARE: u32 = 0x1C_07CD;
 
 impl BindAtArm {
     pub fn new(inner: Arm0, sample: Vec<u8>, at: u64) -> Self {
@@ -29,7 +38,19 @@ impl BindAtArm {
             ticks: 0,
             done: false,
             error: None,
+            hold: 0,
+            held: Vec::new(),
+            release_at: None,
         }
+    }
+
+    /// Delays every message sent after a voice PREPARE by `ticks` ticks. ASSUMED stand-in: the
+    /// firmware waits about 1,000 timer counts between PREPARE and GO, and the real SY runs about
+    /// ten passes in that time (Python: pass 814 to 824), but the Rust ARM does the whole wait
+    /// inside one interrupt where time stands still, so the SY sees PREPARE and GO in one pass.
+    pub fn with_prepare_hold(mut self, ticks: u64) -> Self {
+        self.hold = ticks;
+        self
     }
 
     /// `true` once the bind ran (successfully or not).
@@ -45,6 +66,9 @@ impl ArmHost for BindAtArm {
             if let Err(e) = bind_samples(&mut self.inner.machine, &self.sample) {
                 self.error = Some(format!("sample bind at tick {}: {e}", self.ticks));
             }
+            self.inner
+                .machine
+                .add_hook(SPI_WORD_READ, Hook::SpiWordRead(&SPI_CYCLE));
         }
         if let Some(e) = &self.error {
             return Err(e.clone());
@@ -53,7 +77,26 @@ impl ArmHost for BindAtArm {
         self.inner.tick()
     }
     fn take_messages(&mut self, out: &mut Vec<Message>) {
-        self.inner.take_messages(out);
+        if self.hold == 0 {
+            self.inner.take_messages(out);
+            return;
+        }
+        if self.release_at.is_some_and(|at| self.ticks >= at) {
+            out.append(&mut self.held);
+            self.release_at = None;
+        }
+        let mut fresh = Vec::new();
+        self.inner.take_messages(&mut fresh);
+        for m in fresh {
+            if self.release_at.is_some() {
+                self.held.push(m);
+                continue;
+            }
+            out.push(m);
+            if m.comm == SY_COMM && m.word2 == PREPARE {
+                self.release_at = Some(self.ticks + self.hold);
+            }
+        }
     }
     fn midi(&mut self, bytes: &[u8]) {
         self.inner.midi(bytes);
@@ -112,6 +155,53 @@ mod tests {
         a.tick().unwrap();
         assert!(a.bound());
         a.tick().unwrap();
+    }
+
+    fn msg(word2: u32) -> Message {
+        Message {
+            path: 1,
+            comm: SY_COMM,
+            word1: 0x92414,
+            word2,
+            pc: 0,
+        }
+    }
+
+    #[test]
+    fn messages_after_a_prepare_wait_for_the_hold() {
+        let mut a = BindAtArm::new(arm(), vec![0; 64], 1000).with_prepare_hold(3);
+        a.inner
+            .machine
+            .bus
+            .messages
+            .extend([msg(1), msg(PREPARE), msg(2), msg(3)]);
+        let mut out = Vec::new();
+        a.take_messages(&mut out);
+        let words: Vec<u32> = out.iter().map(|m| m.word2).collect();
+        assert_eq!(
+            words,
+            [1, PREPARE],
+            "the PREPARE goes out, what follows waits"
+        );
+        for _ in 0..2 {
+            a.tick().unwrap();
+        }
+        out.clear();
+        a.take_messages(&mut out);
+        assert!(out.is_empty(), "two ticks later it still waits");
+        a.tick().unwrap();
+        a.take_messages(&mut out);
+        let words: Vec<u32> = out.iter().map(|m| m.word2).collect();
+        assert_eq!(words, [2, 3], "released in order after three ticks");
+    }
+
+    #[test]
+    fn without_a_hold_messages_pass_through() {
+        let mut a = BindAtArm::new(arm(), vec![0; 64], 1000);
+        a.inner.machine.bus.messages.extend([msg(PREPARE), msg(2)]);
+        let mut out = Vec::new();
+        a.take_messages(&mut out);
+        assert_eq!(out.len(), 2);
     }
 
     #[test]

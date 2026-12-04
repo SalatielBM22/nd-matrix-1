@@ -167,6 +167,31 @@ Next smallest step: bind the sample after the idle phase (tick about 400, as the
 
 So the blocker is ARM side and later than the release wait: the voice object state `[voice + 0x30]` that the dispatch needs is not reached. What sets it is not known here (the Python runs reached GO with the same ARM code and a live chip, so something the chip, or the harness around it, provides after PREPARE differs: candidates are an SY reply read other than `0x9219A` and `0x92196`, a timer or interrupt event the Python harness injects, or the SPI1 stand-in RAM of D143). Next smallest step: in the Python run that reaches GO (`arm_dsp_live.py --poll-advance 64 --return-path`, Acoustic Guitar, `--ns4b`), log `[voice + 0x30]` and every `0xC0066E64` / `0xC00119A4` read and interrupt injection between PREPARE and GO, and compare with the Rust run; add the first difference.
 
+## 10. Python against Rust: two stand-ins get the ARM to GO and `sy-key` sounds (2026-12-04)
+
+- **Checked:** 2026-12-04, same images and sample as s8. **Sources:** `tools/arm_dsp_live.py --poll-advance 64 --return-path` (Acoustic Guitar, `--ns4b`) traced with a wrapper outside the repo, Rust probes with `Hook::Count` (not committed), listings of `0xC01E2690..0xC01E3200`, `0xC0011B60..0xC0011D0C`, [sample-voice-gate](sample-voice-gate.md).
+- **Question:** why does the ARM never reach `GO 0x1C084C` in Rust, and what does the SY do once it does?
+
+**Finding 1: the voice update runs inside the timer interrupt, where time stands still.** After the note (tick 312) tick 313 retires 2,200,000 instructions instead of about 200,000: the extra 2,000,000 are the cap of `call_preserving` for the injected timer interrupt (`Machine::inject_irq`), which runs `0xC01E24F0` (hit count 1, entered from the interrupt, not from the main loop that sits in the idle loop `0xC00A03D8..0xC00A0484`). Inside it the wait loops read the tick word `0x80001DC0`, which is frozen while the real timer is on (`tick_step` 0: only the interrupt counts), so a deadline never passes. The only exits left are the SPI words: the first loop (`0xC01E29A4`, threshold `status * 15 * 16`) and the second (`0xC01E3114`, exit when `[sp + 0x108] >= 4 or 6`) both read `0xC0011B60`, the SPI word read `(ctx, chan, cmd, out)` (two 16 bit RX reads composed into `*out`). In Rust the SPI window returns 0, so the second loop spins 1,948 to 6,472 times until the cap discards all of it (`call_preserving` restores the registers): no GO store, no message. In Python the SPI registers are plain RAM, so the loops see the test pattern cycle `0, 3, 1, 0x3F, 0x10001, 0x80000000, 0x0F0F0F0F, 0xFFFFFFFF` (D143) and exit.
+
+**Stand-in 1 (ASSUMED): `Hook::SpiWordRead(&SPI_CYCLE)` on `0xC0011B60` (v1.66), installed by `BindAtArm` at the bind.** It writes the next word of that cycle to `*out` and returns 0. A constant `0x10001` was tried first and fails (the first loop's threshold `0x10001 * 240` never passes with time frozen), so the cycle matters. Tests: `spi_word_read_writes_its_value_to_the_out_pointer_and_returns_zero`, `the_voice_update_reaches_go_once_the_spi_words_are_stood_in` (the ARM sends 23 SY messages after the note, the last `DM(0x92414) = 0x1C084C`; they equal the 23 of the Python log word for word).
+
+**Finding 2: PREPARE and GO reach the SY in one pass.** Python spaces them 10 SY passes apart (pass 814 to 824) because the ARM really waits about `0x3C0 + 0x78` timer counts; the Rust ARM does that wait inside one interrupt, so the engine delivers PREPARE, the six words and GO before the same SY pass. With GO in the same pass the voice stays `silent` (`7d2d3c8684678c25`, `posts=313 after-pass-2=23 last-pass=283`).
+
+**Stand-in 2 (ASSUMED): `BindAtArm::with_prepare_hold(12)`.** The messages sent after a voice PREPARE (`word2 == 0x1C07CD`, comm 3) wait 12 ticks before the SY sees them (`PREPARE_HOLD_TICKS`, in the fingerprint with the bind tick). Test: `messages_after_a_prepare_wait_for_the_hold`, and `sy_key_sounds_once_the_sample_is_bound_and_the_stand_ins_run` (needs `NS4_LLE_DIR`).
+
+| Hold (ticks) | `sy` lane at 2,500 ticks | peak | first non-zero frame | last SY pass |
+|---|---|---|---|---|
+| 1 | `silent` `7d2d3c8684678c25` | 0 | none | 283 |
+| 3 | `driven` `b135c09711ced221` | `3d5cf1fe` | 570 | 285 |
+| 6 | `driven` `111f02b5401beeb1` | `3d5cf1fe` | 576 | 288 |
+| 12 (used) | `driven` `558156a76494eca1` | `3d5cf1fe` | 586 | 293 |
+| 30 | `driven` `1525ea08d8700091` | `3d5cf1fe` | 620 | 310 |
+
+The peak is the same for every hold of 3 or more, the onset moves with the hold. **`--matrix`, `sy-key`, 2,500 ticks:** host and `sy` `driven` `558156a76494eca1`, `arm=sb sharc=interp` equal (65,566 superblock entries), `AudioBus` and 1-thread `ThreadedBus` replays equal; the `uop` rows are skipped (the SY and SMP run `SyModel::pass`, no uop path). Digests are local pins only.
+
+**Still open.** Both stand-ins replace time that the Rust ARM does not give a wait inside an interrupt: the principled fix is a clock that advances while the interrupt runs (and lets the DSPs run) rather than a message hold and a register cycle, and it would also remove the 2,000,000 instruction cap hit. Nothing here proves the SPI cycle or the 12 tick hold against the hardware; what sounds is the SY voice state machine on the Python message log, not a verified level. The peak `3d5cf1fe` (0.054) is the first measurement of that voice in the golden, to be compared with the Python render of the same program before it is called level-correct. `smp-key` still needs a piano program and `bind_piano`.
+
 ## Implications
 
 - A tier, bus or live change that moves one sample, one message or one core register shows up as a differing row, with the digest line of the chip that moved first.
@@ -175,7 +200,7 @@ So the blocker is ARM side and later than the release wait: the voice object sta
 
 ## Follow-ups
 
-- ~~Turn on `sy-key` and `smp-key`~~ done (see **SY and SMP scenarios**). Open, cause found in s7 (no sample bound, the ARM sends the SY nothing after the boot) and the first step fixed in s8 (a bound sample gives the SY 307 messages and a PREPARE state, still `silent`; s9: bind time and the release poll are not the cause, the ARM never reaches its GO store): they stay silent (`silent` hash `7d2d3c8684678c25` at 2,500 ticks), and D275 (pace 1 by default, 2026-12-01) did not change that: the golden nodes replay the boot log and stay unpaced because its command groups need one interrupt, so the pace is not why the golden is silent ([sy-fifo-pace-census](sy-fifo-pace-census.md) s5, [sy-fifo-bias-census-rerun](sy-fifo-bias-census-rerun.md)); the `state` pin is what can disagree.
+- ~~Turn on `sy-key` and `smp-key`~~ done (see **SY and SMP scenarios**). Open, cause found in s7 (no sample bound, the ARM sends the SY nothing after the boot) and the first step fixed in s8 (a bound sample gives the SY 307 messages and a PREPARE state, still `silent`; s9: bind time and the release poll are not the cause, the ARM never reaches its GO store; s10: an SPI word stand-in and a PREPARE hold make `sy-key` `driven`, `smp-key` still silent): they stay silent (`silent` hash `7d2d3c8684678c25` at 2,500 ticks), and D275 (pace 1 by default, 2026-12-01) did not change that: the golden nodes replay the boot log and stay unpaced because its command groups need one interrupt, so the pace is not why the golden is silent ([sy-fifo-pace-census](sy-fifo-pace-census.md) s5, [sy-fifo-bias-census-rerun](sy-fifo-bias-census-rerun.md)); the `state` pin is what can disagree.
 - PR 721 (lockstep, golden and crossed tier tests) and PR 722 (threaded bus FIFO fix) are merged; this change turns `tier_fixtures` into a public module and adds `golden`. PR 731 (`audio_compare`, merged) compares two renders by ear-level metrics (envelope, spectrum); this work compares bit digests. `lle_golden` can write the WAVs of a failing row for it; nothing is duplicated.
 - Longer runs (`--ticks`) until a chip speaks, then re-pin and read the `driven` labels.
 - In-block sample offsets: when the engine applies `handle_event_at` offsets, extend the live test with offsets that cross a tick boundary.

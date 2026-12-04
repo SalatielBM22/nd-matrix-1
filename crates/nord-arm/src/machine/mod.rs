@@ -94,6 +94,8 @@ pub struct Machine {
     pub call_captures: std::collections::BTreeMap<u32, Vec<[u32; 4]>>,
     /// `WFI` instructions executed (both run paths: the rest of the budget is skipped).
     pub wfi: u64,
+    /// Reads answered by `Hook::SpiWordRead` (position in its cycle).
+    pub spi_word_reads: u64,
     /// Interrupts injected while the CPSR I bit was set (`inject_irq` ignores the mask, as the
     /// Python harness does).
     pub irq_while_masked: u64,
@@ -139,6 +141,7 @@ impl Machine {
             return_captures: Default::default(),
             call_captures: Default::default(),
             wfi: 0,
+            spi_word_reads: 0,
             irq_while_masked: 0,
             null_guard: false,
             stop_pc: None,

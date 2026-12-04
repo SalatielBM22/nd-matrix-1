@@ -6,6 +6,7 @@
 
 use nord_lle::arm::{Arm0, ArmHost};
 use nord_lle::sample_bind::bind_samples;
+use nord_lle::sample_bind_at::BindAtArm;
 
 /// Per-layer synth object table, slot list pointer, status word and SY comm number.
 /// EMPIRICAL: `tools/arm_sample_probe.py` (`SYNTH_LAYER_TABLE`, `SLOT_LIST_OFFSET`,
@@ -105,5 +106,73 @@ fn a_bound_sample_fills_the_slot_and_the_note_reaches_the_sy() {
     assert!(
         sy > 0,
         "a bound sample lets the voice event send the SY messages"
+    );
+}
+
+/// The SY state message that starts a voice (`DM(0x92414 + 0x38k)` = `0x1C084C`, GO), as the
+/// Python harness sends it six messages after PREPARE (`tools/arm_dsp_live.py --poll-advance`).
+const GO: u32 = 0x1C_084C;
+
+#[test]
+fn the_voice_update_reaches_go_once_the_spi_words_are_stood_in() {
+    let Some((code, sram, eeprom)) = images() else {
+        eprintln!("SKIPPED: NS4_LLE_DIR or arm/eeprom-sample.bin missing, GO not checked");
+        return;
+    };
+    let dir = std::env::var("NS4_LLE_DIR").unwrap();
+    let Ok(sample) = std::fs::read(format!("{dir}/arm/sample.nsmp4")) else {
+        eprintln!("SKIPPED: arm/sample.nsmp4 missing, GO not checked");
+        return;
+    };
+    let arm = Arm0::boot(&code, &sram, Some(&eeprom)).expect("boot");
+    let mut a = BindAtArm::new(arm, sample, 200);
+    let (mut sy, mut go) = (0usize, 0usize);
+    let mut out = Vec::new();
+    for t in 0..2500u32 {
+        if t == 312 {
+            a.midi(&[0x90, 60, 100]);
+        }
+        a.tick().expect("tick");
+        out.clear();
+        a.take_messages(&mut out);
+        sy += out.iter().filter(|m| m.comm == SY_COMM).count();
+        go += out
+            .iter()
+            .filter(|m| m.comm == SY_COMM && m.word2 == GO)
+            .count();
+    }
+    assert!(
+        sy > 0 && go > 0,
+        "the ARM sends GO: {go} of {sy} SY messages"
+    );
+}
+
+#[test]
+fn sy_key_sounds_once_the_sample_is_bound_and_the_stand_ins_run() {
+    use nord_lle::golden::fw::{dir_from_env, FirmwareWorld};
+    use nord_lle::golden::run::run_engine;
+    use nord_lle::golden::scenario::find;
+    use nord_lle::tiers::EngineTiers;
+    let Some(dir) = dir_from_env() else {
+        eprintln!("SKIPPED: NS4_LLE_DIR not set, sy-key audio not checked");
+        return;
+    };
+    let Ok(w) = FirmwareWorld::open(&dir) else {
+        eprintln!("SKIPPED: firmware world not complete, sy-key audio not checked");
+        return;
+    };
+    let sc = find("sy-key").unwrap();
+    let o = run_engine(&w, sc, 2500, EngineTiers::BASELINE).expect("run");
+    let sy = &o.pin.streams["sy"];
+    assert!(
+        sy.peak > 0.0 && sy.first_nonzero.is_some(),
+        "sy-key is driven: peak {} first {:?}",
+        sy.peak,
+        sy.first_nonzero
+    );
+    assert_eq!(sy.non_finite, 0);
+    assert_eq!(
+        o.pin.streams["host"].hash, sy.hash,
+        "the host carries the SY"
     );
 }

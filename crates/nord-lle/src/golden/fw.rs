@@ -38,6 +38,19 @@ pub const BOOT_LOG_FILE: &str = "boot_log.jsonl";
 /// EMPIRICAL: binds at tick 0, 100, 200 and 300 give the same `sy posts=307 after-pass-2=17` and
 /// the same silent digests (`golden-audio.md` s9); a bind after the note (400) gives 290.
 pub const SAMPLE_BIND_TICK: u64 = 200;
+/// Bind tick and PREPARE hold as bytes, for the fingerprint of a scenario with a sample.
+const STAND_IN_TIMES: [u8; 16] = {
+    let (a, b) = (
+        SAMPLE_BIND_TICK.to_le_bytes(),
+        PREPARE_HOLD_TICKS.to_le_bytes(),
+    );
+    [
+        a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], b[0], b[1], b[2], b[3], b[4], b[5], b[6],
+        b[7],
+    ]
+};
+/// Ticks the messages after a voice PREPARE wait (`BindAtArm::with_prepare_hold`).
+pub const PREPARE_HOLD_TICKS: u64 = 12;
 
 /// MIDI-style level (0..=127) of the volume event the golden harness sends.
 pub const MASTER_VOLUME: u8 = 127;
@@ -174,6 +187,8 @@ impl World for FirmwareWorld {
         if let Some(b) = self.sample_for(sc) {
             // a pin made with a sample bound is not comparable with one made without it
             parts.extend([&b"sample"[..], b]);
+            // the stand-ins around the bind change the run as much as the bytes do
+            parts.push(&STAND_IN_TIMES);
         }
         parts.push(b"boot_log");
         parts.push(self.boot_log.as_deref().unwrap_or(&[]));
@@ -191,7 +206,8 @@ impl World for FirmwareWorld {
         let arm: Box<dyn ArmHost> = match self.sample_for(sc) {
             // the ARM has no sample library: bind one at the chosen tick (`SAMPLE_BIND_TICK`)
             Some(sample) => {
-                let arm = BindAtArm::new(arm, sample.to_vec(), SAMPLE_BIND_TICK);
+                let arm = BindAtArm::new(arm, sample.to_vec(), SAMPLE_BIND_TICK)
+                    .with_prepare_hold(PREPARE_HOLD_TICKS);
                 Box::new(BootLogArm::new(arm, self.arm_messages()))
             }
             None => Box::new(BootLogArm::new(arm, self.arm_messages())),
