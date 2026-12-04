@@ -37,7 +37,7 @@ Probes of [sharc-chip-identity](sharc-chip-identity.md) that this target can run
 | P4 MDMA descriptor/register mode | **yes** | register-mode copy DMA8 (source) to DMA9 (dest), 8 bytes, `XMOD 4`, `CFG 0x221`/`0x223`: destination words `0xA5A5A5A5`, `0x5A5A5A5A` arrived within 16 nops; `DMA8_STAT`/`DMA9_STAT` read `0x6000` (idle, no IRQDONE with `CFG.INT = 0`) |
 | P5 2D | yes | run 2026-12-01, [sharc-periph-probes-21573](sharc-periph-probes-21573.md): words 0, 40, 1, 41, 2, 42 (`YMOD` from the last element) |
 | P6 peek-port / TRU | yes | run 2026-12-01: a `TWAIT` unit is released by `TRU0_MTR` and by a `TRIG` source ([sharc-periph-probes-21573](sharc-periph-probes-21573.md)) |
-| P7 SPI2 | **no** | no SPI module in any 2157x chip definition |
+| P7 SPI2 | yes | run 2026-12-04: no SPI module, the window reads a constant 1 and ignores writes ([sharc-periph-probes-21573](sharc-periph-probes-21573.md)); no oracle value |
 | P8 reset values | **yes** | values above (the 21571 returned "Unimplemented MMR") |
 | Timer | partly | `TIMER0_RUN` reads back 1; `TMR0_CNT` read 1 after 12 nops, so the counter does not run per core cycle |
 | SPORT, DAI audio DMA, UART | no | no model |

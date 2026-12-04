@@ -2,7 +2,9 @@
 //!
 //! VERIFIED: `SHARC/ldf/ADSP-21571.ldf` (CCES 2.12.1, the `mem_L2*` segments are contiguous from
 //! `0x20000000` to `0x200FFFFF`, checked by `python tools/check_cces_blocks.py`; the SC573 file
-//! has the same map) maps L2 as 1 MiB and the
+//! has the same map) maps L2 as 1 MiB; `System/ArchDef/ADSP-21571-memory.xml` lists
+//! `L2 RAM 8-bit (BW)` at the same `0x20000000..0x200FFFFF` (`python tools/check_cces_archdef_plus.py`,
+//! 0 differences). The
 //! ORG, PNO and FX loader streams place their DMA descriptor rings at `0x20004000` and their
 //! L2 data above `0x20080000` (`python tools/ns4_dsp_ldr.py IMAGE --blocks`).
 //! The backing store is allocated on first use so cores that never touch L2 pay nothing.

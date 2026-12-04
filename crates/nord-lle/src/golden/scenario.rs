@@ -28,6 +28,12 @@ pub struct Scenario {
 /// "Acoustic Guitar" recall: SY 300 and SMP 1,540 messages, `arm_dsp_live`, 2026-11-30).
 pub const SAMPLE_EEPROM: &str = "eeprom-sample.bin";
 
+/// A program with an organ and an effect ("B3 Old Forest"): the organ sounds on PNO core 1 and
+/// FX Core1 passes it (`lle4-live-audio.md` s3, peak 0.0150 at the host). The factory EEPROM
+/// recalls a piano, which needs the SMP chip and the piano library the ARM cannot read, so no
+/// chip sounds with it.
+pub const ORGAN_EEPROM: &str = "eeprom-organ.bin";
+
 const FX: [&str; 2] = ["fx1", "fx2"];
 
 /// Every scenario, in report order.
@@ -48,7 +54,7 @@ pub const SCENARIOS: [Scenario; 6] = [
         chips: &["pno1", "pno2", FX[0], FX[1]],
         notes: &[60],
         pending: None,
-        eeprom: None,
+        eeprom: Some(ORGAN_EEPROM),
     },
     Scenario {
         name: "org-key",
@@ -62,7 +68,7 @@ pub const SCENARIOS: [Scenario; 6] = [
         chips: &[],
         notes: &[48, 60, 67],
         pending: None,
-        eeprom: None,
+        eeprom: Some(ORGAN_EEPROM),
     },
     Scenario {
         name: "sy-key",
@@ -143,10 +149,15 @@ mod tests {
     }
 
     #[test]
-    fn only_the_sample_scenarios_name_an_eeprom() {
+    fn the_program_of_each_scenario_is_named_by_what_can_sound() {
         for s in &SCENARIOS {
-            let sample = s.name == "sy-key" || s.name == "smp-key";
-            assert_eq!(s.eeprom, sample.then_some(SAMPLE_EEPROM), "{}", s.name);
+            let want = match s.name {
+                "sy-key" | "smp-key" => Some(SAMPLE_EEPROM),
+                // the factory EEPROM recalls a piano: no chip sounds without the piano library
+                "pno-key" | "fx-chain" => Some(ORGAN_EEPROM),
+                _ => None,
+            };
+            assert_eq!(s.eeprom, want, "{}", s.name);
         }
     }
 

@@ -6,6 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [D277](#d277-the-plugin-pins-its-dll-and-opengl32dll-on-the-first-editor-open-so-a-host-unload-cannot-leave-a-window-on-unmapped-code-issue-629) | 2026-12-01 | The plugin pins its DLL and `opengl32.dll` on the first editor open, so a host unload cannot leave a window on unmapped code (issue #629) | proposed |
 | [D276](#d276-the-synth-stage-unit-is-1000-at-2f-and-the-ladder24-cutoff-law-is-the-linear-ramp-position-default-on---no-synth-ladder-law-opts-out) | 2026-12-01 | The synth stage unit is 1.000 at 2F; the Ladder24 cutoff is the firmware ramp position, default on (`--no-synth-ladder-law` opts out), accepted by the owner |
 | [D275](#d275-the-sy-and-smp-chips-pace-the-arm-message-pairs-by-default---fifo-pace-1-proposed-the-golden-silence-has-another-cause) | 2026-12-01 | The SY and SMP chips pace the ARM message pairs by default (`--fifo-pace 1`); accepted, the golden silence has another cause | accepted |
 | [D274](#d274-the-sy1sy2-fifo-index-word-carries-the-0x80000-isr-bias-by-default) | 2026-11-30 | The SY1SY2 FIFO index word carries the 0x80000 ISR bias by default | proposed |
@@ -2887,7 +2888,7 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Alternatives:** (a) panic hook now (cheap, but no reported case and it would not have helped #629); (b) vectored exception handler writing module and offset (the only thing that would have named the address, rejected above); (c) automatic upload (rejected: nothing leaves the machine without an explicit opt-in, and no service exists).
 - **Impact:** None in code. Revisit when a user reports a panic, or when a crash is reproduced that a local file would have explained.
 
-### D277. The SHARC model gets opt-in cycle costs for branches, loop entries and same-block dual reads; the default clock stays one cycle per instruction
+### D278. The SHARC model gets opt-in cycle costs for branches, loop entries and same-block dual reads; the default clock stays one cycle per instruction
 
 - **Status:** proposed 2026-12-04 (bean `ns4-f8ya`, draft PR); the default stays as it is until the owner decides.
 - **Decided by:** open: the owner (timing defaults are the owner's call).
@@ -2896,6 +2897,14 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** the evidence is clear for those classes (pinned replays on both simulators) and unclear for the rest (context dependent loop entry, cold branch target buffer, IOP and L2 costs), and a default change moves ISR spacing and every golden digest.
 - **Alternatives:** charge every class in all three tiers (a speed cost not measured, and the unclear classes would be tuned to one routine); leave the model alone (loses the measured table).
 - **Impact:** `core/cycle_costs.rs`, hooks in `branch.rs`, `arith_loop.rs`, `dualmove.rs`; `lle_golden` digests are unchanged (flag off). Gap on the libdsp routines 0.3 to 6.3 % below the simulator with the costs on; most of the deficit is unexplained (follow-ups in the cost note). The 21571 numbers are simulator counts, not silicon.
+### D277. The plugin pins its DLL and `opengl32.dll` on the first editor open, so a host unload cannot leave a window on unmapped code (issue #629)
+
+- **Status:** proposed 2026-12-01 (bean `ns4-9mry`)
+- **Context:** After PRs #647 and #698 destroy the editor window synchronously, 0.1.8 still crashes VSTHost 1.7 on closing the plugin; Renoise does not crash. The host's report (issue #629, 2026-12-01) has RDX = 0x1C (`WM_ACTIVATEAPP`, the message argument of the x64 window procedure call), R8 = 0 (deactivate), RIP in no loaded module, and the call comes from MFC's `_AfxActivationWndProc`. MFC's CBT hook installs that procedure only on windows created without `WS_CHILD` on its thread. The editor window is `WS_CHILD`, so the window that received the message is a top-level window created on the host's GUI thread by code our DLL brought in: the OpenGL driver that `opengl32.dll` loads when baseview creates the WGL context, or this DLL. It was still alive when that code was unmapped. Renoise draws its own UI with OpenGL, so the driver stays loaded there, which fits the difference. Not reproduced here (VSTHost is not installed); which module owned the window is not measured.
+- **Decision:** On Windows, `EguiEditor::spawn` pins the module that contains it and `opengl32.dll` with `GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_PIN)` once the window and GL context exist (`vendor/nih_plug_egui/src/module_pin.rs`).
+- **Why:** Pinning covers both candidate owners without knowing which one it is, and it cannot fail on a host thread quirk the way the window-level fixes can. Pinning the plugin DLL also keeps its static imports, the GL stack among them, mapped.
+- **Alternatives:** (a) find and destroy the leftover window (needs the crash reproduced and may be a driver window we do not own); (b) unload the WGL driver ourselves (not possible: `opengl32.dll` frees its ICD only when it unloads); (c) pin at DLL load instead of editor open (also pins hosts that never open the editor, which do not crash).
+- **Impact:** After the first editor open the plugin DLL stays loaded until the host process exits: Rust statics live on across instances, and a rebuilt `.vst3` needs a host restart. The user who reported #629 is asked to confirm on the next release; if VSTHost still crashes, the window is not ours or the GL driver's and needs a reproduction.
 
 ### D276. The synth stage unit is 1.000 at 2F and the Ladder24 cutoff law is the linear ramp position, default on (`--no-synth-ladder-law` opts out)
 

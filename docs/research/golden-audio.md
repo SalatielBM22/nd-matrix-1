@@ -80,6 +80,28 @@ Mutation, `.wrapping_add(1)` in `add_reg` of `nord-arm/src/machine/sb/exec_alu/s
 
 `tier_arm_tests::the_real_boot_is_identical_across_tiers_when_the_images_are_present` and `golden::fw_tests::every_tier_and_bus_equals_the_baseline_when_the_images_are_present` both run every tier combination on the real boot, so with images they overlap on the real boot. The golden test therefore runs the engine tier rows for `fx-chain` only (`run_matrix_rows`) and the bus replays for every scenario; the first test keeps its `drive` traces at four points of the run and the tier report.
 
+## 6. Why every stream was silent, and what changed (2026-12-04)
+
+- **Checked:** 2026-12-04. **Sources:** `crates/nord-lle/src/golden/{fw,scenario}.rs`, [lle4-live-audio](lle4-live-audio.md), local v1.66 images (`C:/tmp/lledir3` plus FX and ORG from `ns4_dsp_ldr.py`), "B3 Old Forest" stored with `tools/make_program_eeprom.py`.
+- **Question:** the key reaches the ARM and the chips run; where does the golden's signal go to zero?
+
+Two inputs of the working path (`tests/live_audio.rs`) were missing from the golden world, each enough for silence alone:
+
+| Missing input | Effect | Evidence (6,000 ticks, `pno-key`, v1.66, one run) |
+|---|---|---|
+| **Volume event.** `Arm0` models no panel, so FX Core1's master word `DM(0xB6518)` stays 0 and FX outputs exact zero for any input | FX1 and host zero even when PNO core 1 sounds | organ program, no event: `pno1` driven (peak `3dcae3d5` = 0.1, first tick 1,360), `fx1` and `host` peak 0. With the event: `fx1` = `host` peak `3c75490c` = 0.0150 (first tick 1,364), the value of [lle4-live-audio](lle4-live-audio.md) s3 |
+| **A program that sounds.** The directory's `arm/eeprom.bin` recalls a piano; a piano needs the SMP chip and the piano library the ARM cannot read (no FAT/NAND model) | every tone chip zero | factory EEPROM, event sent: all streams peak 0 |
+
+So the chain "MIDI note, ARM layer, DSP messages, PNO core 1, FX1, host" is alive. The note reaches the ARM (the PNO core 1 stream changes at tick 1,360 only with an organ program), and `fx2` stays silent as before (open, [lle4-live-audio](lle4-live-audio.md)). Silence of the golden was a harness input gap, not a model gap, for `pno-key` and `fx-chain`.
+
+Change: `FirmwareWorld::arm_messages` appends `master_volume_message(127)` to the boot stream (level ASSUMED, the real one is a panel setting; the `images` fingerprint carries `volume127`, so old pins say "another firmware, regenerate"). `pno-key` and `fx-chain` boot with `DIR/arm/eeprom-organ.bin` when present (B3 Old Forest; without it they fall back to `arm/eeprom.bin` and stay silent, as before).
+
+Result (6,000 ticks, `lle_golden`, local images with FX): `pno-key` `pno1` driven 0.1, `fx1` and `host` driven 0.0150, `fx2` and `pno2` silent; `fx-chain` `pno1` driven (peak `3e3d0009`), `fx1` and `host` driven (`3ce22c83`). `org-key` stays silent: B3 Old Forest sounds on PNO core 1, which that scenario does not load, and ORG core 2 is not driven by it. `sy-key` and `smp-key` stay silent with the sample EEPROM: [lle4-live-audio](lle4-live-audio.md) s1 says the ARM starts no SY or SMP voice because the sample library is read through FAT/NAND, which `Arm0` does not model; the paced `arm_dsp_route.py` run (lane peak 0.054) uses the Python harness's own storage. Next smallest step for SY and SMP: trace what the ARM's sample-voice start waits on (the library scan) in the golden world; not done here.
+
+`--matrix` at 2,500 ticks on `pno-key` and `fx-chain` (organ EEPROM, volume event): every `arm=sb` and `sharc=uop` row and the `AudioBus` and 1 to 4 thread replays equal, no `DIFFERS` (one run each; native rows `SKIPPED`).
+
+The first non-zero frame is at tick 1,360, so pins shorter than about 1,400 ticks (the default 400) still read `silent`: use `--ticks 2500` or more to hear it.
+
 ## Implications
 
 - A tier, bus or live change that moves one sample, one message or one core register shows up as a differing row, with the digest line of the chip that moved first.

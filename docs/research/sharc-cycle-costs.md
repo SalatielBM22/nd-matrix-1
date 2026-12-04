@@ -81,7 +81,7 @@ Reading:
 
 ### The model's cost table
 
-Opt-in, `Core::cycle_costs` (`cycle_costs.rs`, D277), interpreter only. Extra cycles over the 1 the model counts:
+Opt-in, `Core::cycle_costs` (`cycle_costs.rs`, D278), interpreter only. Extra cycles over the 1 the model counts:
 
 | Class | 21489 | 21571 warm | Tag |
 |---|---|---|---|
@@ -113,4 +113,4 @@ The costs close only 2 cycles per routine (the call and return branches of the s
 * Isolate the loop-entry +1 context effect: the same `LCNTR` loop after an `EMUCLK` read, after an ALU instruction and after a dual read, in a nest, on the 21489.
 * Isolate the call, return and jump costs inside loops on the 21489 (4.72 against 13) and the flag stall before a conditional jump.
 * Measure the block size of the dual-read conflict (addresses 0xb2011 against 0xb4000, 0xb8000, 0xbc000) before relying on the 64 K-word boundary.
-* Have the JIT and AOT tiers charge the same table (a speed measurement, and the lockstep tests, D277 impact); the interpreter is the only tier that charges today.
+* Have the JIT and AOT tiers charge the same table (a speed measurement, and the lockstep tests, D278 impact); the interpreter is the only tier that charges today.
