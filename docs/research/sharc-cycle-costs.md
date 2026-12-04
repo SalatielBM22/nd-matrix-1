@@ -108,9 +108,23 @@ Result on the seven libdsp routines (warm, N = 100, cycles; [cces-cycle-model-ch
 
 The costs close only 2 cycles per routine (the call and return branches of the stub and the routine's own call and return); **most of the deficit stays unexplained**: `firf` 55 cycles (1 per outer pass of 49), `vecdotf` 9, `vecvmltf` 6, `vecsaddf` 5. The `LCNTR` +1 cells would explain `firf` but not `biquad`, so the cause is a context effect of the loop entry that the single-loop probe does not isolate.
 
+## Context probes (2026-12-04, ADSP-21489)
+
+`gen_ctx_probe.py` (groups `ent`, `br`, `blk`, `nest`), dumps `ctx_*_{fixture,measured,names}`, checks `ctx_costs_measured.rs`. Warm pass, extra = simulator minus the costs-off model.
+
+| Question | Result |
+|---|---|
+| Loop-entry +1 context effect | +1 per entry in **every** probed context (after ALU, DM read, DAG load, nops; followed by anything; ALU or DM body; n = 2, 3, 4). Two back-to-back loops +2; an inner loop re-entered by k outer passes +k. So the +1 is not context dependent for these shapes; why `biquad` overshoots with it stays open. |
+| Branches inside loops | loop control alone +4; loop call/rts +6 (only +2 over the control); delayed call/rts +11; forward jump +2, delayed +7. Straight code: call/rts +9, jump +3, delayed jump +1. In-loop costs are not the straight-line ones. |
+| Flag stall | A taken conditional jump right after a flag setter pays +1 more than with a nop gap (comp 4 against 3; multiply 5); a gap of 1 or 2 nops costs the same. Not-taken after `add`: +1. Conditional compute and DM read after `comp`: +0. |
+| Dual-read block size | The conflict holds for every PM offset probed (0x10 to 0xA000 words from the DM scratch), so the block is at least 0xA000 words; the model's 64 K-word block is consistent, the boundary is not found. |
+
+None of these changed the cost table: the table stays as D278 pinned it, and `cycle_costs` remains opt-in. The 21571 context runs did not finish (no measured dump), so the SHARC+ column is not checked.
+
 ## Follow-ups (2026-12-04)
 
-* Isolate the loop-entry +1 context effect: the same `LCNTR` loop after an `EMUCLK` read, after an ALU instruction and after a dual read, in a nest, on the 21489.
-* Isolate the call, return and jump costs inside loops on the 21489 (4.72 against 13) and the flag stall before a conditional jump.
-* Measure the block size of the dual-read conflict (addresses 0xb2011 against 0xb4000, 0xb8000, 0xbc000) before relying on the 64 K-word boundary.
-* Have the JIT and AOT tiers charge the same table (a speed measurement, and the lockstep tests, D278 impact); the interpreter is the only tier that charges today.
+* Model the loop-entry +1 per entry and the flag stall, then re-run libdsp (the +1 closes `firf` and overshoots `biquad`).
+* Fix the in-loop call, return and jump costs (loop call/rts +6 against 9 straight).
+* Find the dual-read block boundary (PM addresses beyond 0xA000 words from the DM scratch).
+* Run the 21571 context probes (`--plus`, one 140 s start-up).
+* Tier support: JIT, uop and AOT fall back to the interpreter when `cycle_costs` is on (guards in `jit.rs`, `aot_hot/run.rs`, `uop/drive`); native charging in those tiers is not done.

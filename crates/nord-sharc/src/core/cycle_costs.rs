@@ -168,6 +168,45 @@ mod tests {
         }
     }
 
+    /// `LCNTR = R0` loop over three instructions, once through (`R0` = 1): the 21489 table charges
+    /// +3 at the entry. Every tier entry point must count the same cycles as the interpreter.
+    fn once_through_core(costs: bool) -> super::super::Core {
+        let mut program = vec![0x0d00u16, 0x0000, 3 + 3 + 3];
+        program.extend_from_slice(&[0x013e, 0x0000, 0x1312].repeat(3));
+        let mut c = core_at_zero(&program);
+        c.r[0] = 1;
+        c.cycle_costs = costs;
+        c
+    }
+
+    #[test]
+    fn every_tier_entry_counts_the_interpreter_cycles_when_the_costs_are_on() {
+        let mut reference = once_through_core(true);
+        assert_eq!(reference.run(4), None);
+        assert_eq!(reference.cycles(), 4 + 3, "interpreter: +3 loop entry");
+        let mut off = once_through_core(false);
+        assert_eq!(off.run(4), None);
+        assert_eq!(off.cycles(), 4);
+
+        #[cfg(feature = "jit")]
+        {
+            let mut j = once_through_core(true);
+            assert_eq!(j.run_jit(4), None);
+            assert_eq!(j.cycles(), reference.cycles(), "run_jit");
+            let mut jp = once_through_core(true);
+            let mut prof = super::super::JitProfile::default();
+            assert_eq!(jp.run_jit_profiled(4, &mut prof), None);
+            assert_eq!(jp.cycles(), reference.cycles(), "run_jit_profiled");
+            assert_eq!(prof.cache_misses_compiled, 0, "no block compiled");
+        }
+        let mut a = once_through_core(true);
+        assert_eq!(a.run_aot(4), None);
+        assert_eq!(a.cycles(), reference.cycles(), "run_aot");
+        let mut u = once_through_core(true);
+        assert_eq!(u.run_uop(4), None);
+        assert_eq!(u.cycles(), reference.cycles(), "run_uop");
+    }
+
     #[test]
     fn the_costs_are_off_by_default() {
         let c = core_at_zero(&[0x0001]);

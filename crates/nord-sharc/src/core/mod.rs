@@ -90,6 +90,8 @@ mod core_measured;
 mod corefacts_measured;
 #[cfg(test)]
 mod cost_steady_measured;
+#[cfg(test)]
+mod ctx_costs_measured;
 mod cycle_costs;
 #[cfg(test)]
 mod cycle_measured;

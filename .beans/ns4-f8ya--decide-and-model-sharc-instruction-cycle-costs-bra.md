@@ -23,3 +23,8 @@ updated_at: 2026-12-04T12:00:00Z
 **Out of Scope**: peripheral timing (needs hardware).
 
 **Summary of Changes (draft PR, 2026-12-04)**: `gen_cost_probe.py` + dumps (steady-state loop costs, both simulators); `core/cycle_costs.rs` (opt-in `Core::cycle_costs`: taken jump / call / return, `LCNTR` and `DO UNTIL` entry, same-block `DM`+`PM`, interpreter only) with replays in `cycle_measured.rs`, `cost_steady_measured.rs`, `libdsp_cycles_measured.rs`; D278; research notes and spec section 12. libdsp gap 0.5 to 7.7 % -> 0.3 to 6.3 % below the simulator; most of the deficit is still unexplained (loop-entry context). Golden digests unchanged (flag off). Open: JIT/AOT charging, loop-entry +1 context, cold-pass costs, IOP/L2, flag stall.
+
+## Follow-up results (2026-12-04)
+
+- JIT, uop and AOT tiers fall back to the interpreter when `cycle_costs` is on (guard test `every_tier_entry_counts_the_interpreter_cycles_when_the_costs_are_on`).
+- Context probes on the 21489 (`ctx_costs_measured.rs`): loop entry +1 in every context, flag stall +1, in-loop branch costs differ from straight code, dual-read block at least 0xA000 words. Cost table unchanged. 21571 context runs did not finish. See `docs/research/sharc-cycle-costs.md`.
