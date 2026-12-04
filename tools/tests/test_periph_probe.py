@@ -39,11 +39,10 @@ def test_addresses_are_the_21573_system_mmrs(tmp_path):
         assert a in asm, a
 
 
-def test_every_probe_group_is_present_and_spi2_is_not_run():
+def test_every_probe_group_is_present_including_p7_spi2():
     names = gp.build().names
-    for prefix in ("p1.", "p2.", "p3.", "p4a.", "p4b.", "p5.", "p5b.", "p6.", "p8."):
+    for prefix in ("p1.", "p2.", "p3.", "p4a.", "p4b.", "p5.", "p5b.", "p6.", "p7.", "p8."):
         assert any(n.startswith(prefix) for n in names), prefix
-    assert not any(n.startswith("p7.") for n in names), "P7 has no model on this target"
 
 
 def test_driver_runs_sim_run_on_the_21573_target():
@@ -64,4 +63,7 @@ def test_committed_dump_matches_the_generator_and_ends_with_the_marker():
     assert len(words) == len(names) + 1 and int(words[-1], 16) == 0xD0E5
     got = dict(pp.named(names, words))
     assert got["p6.SSR87_readback"] == 48
+    # P7: the sibling simulator has no SPI model; SPI2 offsets read a constant 1 and ignore writes
+    assert got["p7.reset.spi2.CTL"] == got["p7.init.spi2.CTL"] == got["p7.rwc_readback_5a"] == 1
+    assert got["p7.reset.spi1.CTL"] == got["p7.ctl.spi1_readback"] == 0
     assert got["p5b.dst8"] == 0x2008, "row 2 of the 2D unit starts at last element + YMOD"

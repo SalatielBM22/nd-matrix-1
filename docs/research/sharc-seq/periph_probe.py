@@ -5,7 +5,7 @@ usage: python periph_probe.py [--outdir DIR] [--save]
 Generates `periph.asm`/`periph.c` (`gen_periph_probe.py`), builds them with `cc21k -proc ADSP-21573`,
 runs them headless through `sim_run.py --target 21573` (about 2 s) and prints every probe word as
 `name = value`. `--save` also writes `periph_measured.txt` and `periph_names.json` next to this file.
-P7 (SPI2) has no model on this target and is not run. Needs CCES 2.12.1 with an active licence
+P7 (SPI2) has no model on this target; it reads back a constant 1 (see the research note). Needs CCES 2.12.1 with an active licence
 (`CCES_HOME`), cc21k on PATH or under `CCES_HOME`, and the 32-bit Python 3.6 that `sim_run.py` finds.
 """
 import argparse

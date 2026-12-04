@@ -12,7 +12,7 @@ of the CCES 2.12.1 ADSP-21573 header (read for confirmation only, nothing copied
   P4  MDMA0 (DMA8 source, DMA9 destination) register-mode copy, STAT / ADDR_CUR / XCNT_CUR / CFG, INT variant
   P5  the same with TWOD (X = 2, XMOD = 0xA0, Y = 3, YMOD = -0x9C) into a pre-filled destination
   P6  TRU: SSR read-back, TWAIT destination released by TRU0_MTR, and by the source's TRIG
-  P7  SPI2: no model on this target (nothing is run)
+  P7  SPI2 (0x31044000), SPI0/SPI1 as controls: reset values, the ORG Core1 init write/read-back, CTL.EN, TFIFO, STAT
   P8  reset values of RCU0, CGU0, DMA8, SEC0, TRU0
 """
 import json
@@ -22,6 +22,9 @@ import sys
 SEC = 0x31089000
 TRU = 0x3108A000
 RCU = 0x3108C000
+SPI2, SPI1, SPI0 = 0x31044000, 0x31043000, 0x31042000
+SPI_REGS = [('CTL', 0x04), ('RXCTL', 0x08), ('TXCTL', 0x0C), ('CLK', 0x10), ('DLY', 0x14), ('SLVSEL', 0x18),
+            ('RWC', 0x1C), ('RWCR', 0x20), ('TWC', 0x24), ('TWCR', 0x28), ('IMSK', 0x30), ('STAT', 0x40)]
 CGU = 0x3108D000
 D8 = 0x310A7000
 D9 = 0x310A7080
@@ -231,7 +234,40 @@ def build():
     g.rd(L2_DST, 'p6.trig.dst0')
     g.rd(D9 + 0x30, 'p6.trig.STAT')
     g.rd(D8 + 0x30, 'p6.trig.src_STAT')
+    p7(g)
     return g
+
+
+def p7(g):
+    """P7: SPI2 reset values, the ORG Core1 init sequence (read back), CTL.EN, TFIFO writes, STAT; SPI0 and SPI1 reset as controls."""
+    for tag, base in (('spi2', SPI2), ('spi1', SPI1), ('spi0', SPI0)):
+        for n, off in SPI_REGS:
+            g.rd(base + off, 'p7.reset.%s.%s' % (tag, n))
+    for off, val in ((0x04, 0x6510), (0x08, 0x10), (0x0C, 0x110), (0x1C, 1), (0x20, 1), (0x24, 3), (0x28, 3)):
+        g.wr(SPI2 + off, val)
+    for n, off in SPI_REGS:
+        g.rd(SPI2 + off, 'p7.init.spi2.%s' % n)
+    g.wr(SPI2 + 0x04, 0x6511)
+    g.nops(8)
+    g.rd(SPI2 + 0x04, 'p7.en.CTL')
+    g.rd(SPI2 + 0x40, 'p7.en.STAT')
+    g.wr(SPI2 + 0x58, 0xCAFEBABE)
+    g.wr(SPI2 + 0x58, 0xCAFEBABE)
+    g.nops(16)
+    g.rd(SPI2 + 0x40, 'p7.tfifo.STAT')
+    g.rd(SPI2 + 0x58, 'p7.tfifo.TFIFO_read')
+    g.rd(SPI2 + 0x50, 'p7.rfifo.RFIFO_read')
+    g.wr(SPI2 + 0x40, 0xFFFFFFFF)
+    g.nops(8)
+    g.rd(SPI2 + 0x40, 'p7.w1c.STAT')
+    g.wr(SPI1 + 0x04, 0x6510)
+    g.rd(SPI1 + 0x04, 'p7.ctl.spi1_readback')
+    for off in (0x00, 0x2C, 0x60, 0x7C, 0xFC):   # unlisted offsets inside the 0x100 window
+        g.rd(SPI2 + off, 'p7.window.spi2_0x%X' % off)
+    g.wr(SPI2 + 0x1C, 0x5A5A5A5A)
+    g.rd(SPI2 + 0x1C, 'p7.rwc_readback_5a')
+    g.wr(SPI2 + 0x100, 0x0BADBEEF)
+    g.rd(SPI2 + 0x100, 'p7.above.spi2_0x100')
 
 
 def main(outdir):
