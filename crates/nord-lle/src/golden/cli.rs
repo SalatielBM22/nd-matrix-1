@@ -7,8 +7,9 @@
 //!   --write   run the baseline engine and (re)write the pins of the scenarios named; with
 //!             `--synthetic` it needs `--pins FILE` (never the default file of the real pins)
 //!   --wav DIR with --check or --write: also write the host buffer of each scenario run to
-//!             `DIR/<scenario>_<ticks>.wav` (32-bit float stereo at the DSP frame rate, rounded
-//!             to 43,402 Hz in the header; the exact rate is 43,402.34375 Hz)
+//!             `DIR/<scenario>_<ticks>.wav` and every chip that sounded to
+//!             `DIR/<scenario>_<ticks>_<chip>.wav` (32-bit float stereo at the DSP frame rate,
+//!             rounded to 43,402 Hz in the header; the exact rate is 43,402.34375 Hz)
 //!   --matrix  run every tier and bus combination and demand identical digests (no pins needed)
 //! ```
 //! Exit status: `Ok(true)` all good, `Ok(false)` a check failed (text says which), `Err` usage.
@@ -19,7 +20,7 @@ use super::pin::{default_path, diff, key, Pins};
 use super::run::run_engine;
 use super::scenario::{find, Scenario, SCENARIOS};
 use super::synth::SynthWorld;
-use super::wav::write_host_wav;
+use super::wav::{write_chip_wav, write_host_wav};
 use super::world::World;
 use crate::tiers::EngineTiers;
 use std::fmt::Write as _;
@@ -148,6 +149,13 @@ pub fn run(args: &[String], out: &mut String) -> Result<bool, String> {
         if let Some(dir) = &a.wav {
             let f = write_host_wav(dir, sc.name, a.ticks, &o.host)?;
             let _ = writeln!(out, "{}@{} host wav: {}", sc.name, a.ticks, f.display());
+            // chips that sounded: the stage between lane and host is visible in these files
+            for (n, fr) in o.names.iter().zip(&o.frames) {
+                if o.pin.streams.get(n).is_some_and(|d| !d.silent()) {
+                    let f = write_chip_wav(dir, sc.name, a.ticks, n, fr)?;
+                    let _ = writeln!(out, "{}@{} {n} wav: {}", sc.name, a.ticks, f.display());
+                }
+            }
         }
         let bad: Vec<_> = o.pin.streams.iter().filter(|(_, d)| !d.finite()).collect();
         for (n, d) in o.pin.streams.iter() {

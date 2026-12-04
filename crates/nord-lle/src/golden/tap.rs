@@ -34,6 +34,9 @@ pub struct Capture {
     pub passes: u64,
     /// Messages the node accepted, in arrival order.
     pub posts: Vec<Post>,
+    /// The frames the node produced; kept only after [`Shared::record`] (audio for WAV files).
+    pub frames: Vec<Frame>,
+    record: bool,
 }
 
 /// A capture shared between a [`Tap`] and the harness that reads it.
@@ -44,6 +47,11 @@ impl Shared {
     /// A poisoned lock (a node panicked) still holds the data it had.
     pub fn lock(&self) -> MutexGuard<'_, Capture> {
         self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Keeps the output frames from now on (off by default: digests need none).
+    pub fn record(&self) {
+        self.lock().record = true;
     }
 
     /// A copy of the capture so far.
@@ -89,6 +97,9 @@ impl<N: BusNode + ?Sized> BusNode for Tap<N> {
         let out = self.inner.run_pass(input)?;
         let mut c = self.cap.lock();
         c.out.add(&out);
+        if c.record {
+            c.frames.extend_from_slice(&out);
+        }
         c.passes += 1;
         Ok(out)
     }
