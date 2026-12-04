@@ -1,7 +1,9 @@
 //! The host buffer of a golden run as a WAV file (`lle_golden --wav`), for listening and for
 //! `tools/compare_core_lle.py`. Derived data: never committed (D20, D128).
 
+use super::tap::Post;
 use nord_sharc::runner::audio_bus::{Frame, Stereo};
+use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 /// Host sample rate written to the WAV header: the DSP frame rate (43,402.34375 Hz, see
@@ -49,6 +51,44 @@ pub fn write_chip_wav(
     )
 }
 
+/// Text of the ARM messages a chip accepted: `pass dm_addr word2_hex value` per line, with
+/// `dm_addr` = (`word1` - 0x2800_0000) / 4 for the core 1 data window (other `word1` values are
+/// printed as `word1=0x...`). Read with a spreadsheet or `tools/compare_core_lle.py` friends.
+pub fn posts_text(posts: &[Post]) -> String {
+    let mut s = String::from(
+        "pass dm_addr word2 value
+",
+    );
+    for p in posts {
+        let a = match p.word1.checked_sub(0x2800_0000) {
+            Some(d) if d % 4 == 0 && d < 0x0100_0000 => format!("0x{:X}", d / 4),
+            _ => format!("word1=0x{:08X}", p.word1),
+        };
+        let _ = writeln!(
+            s,
+            "{} {a} {:08X} {:e}",
+            p.pass,
+            p.word2,
+            f32::from_bits(p.word2)
+        );
+    }
+    s
+}
+
+/// Writes [`posts_text`] as `DIR/<name>_<ticks>_<chip>_posts.txt`; returns the path.
+pub fn write_chip_posts(
+    dir: &Path,
+    name: &str,
+    ticks: u64,
+    chip: &str,
+    posts: &[Post],
+) -> Result<PathBuf, String> {
+    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let f = dir.join(format!("{name}_{ticks}_{chip}_posts.txt"));
+    std::fs::write(&f, posts_text(posts)).map_err(|e| format!("{}: {e}", f.display()))?;
+    Ok(f)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -67,6 +107,25 @@ mod tests {
         assert_eq!(b.len(), 44 + 2 * 2 * 4);
         assert_eq!(&b[44..48], &0.5f32.to_le_bytes());
         assert_eq!(&b[48..52], &0.25f32.to_le_bytes());
+    }
+
+    #[test]
+    fn posts_are_listed_with_the_data_word_address_and_the_float_value() {
+        let t = posts_text(&[
+            Post {
+                pass: 3,
+                word1: 0x2800_0000 + 4 * 0x95122,
+                word2: 0.5f32.to_bits(),
+            },
+            Post {
+                pass: 4,
+                word1: 0x1234_5678,
+                word2: 0,
+            },
+        ]);
+        let l: Vec<_> = t.lines().collect();
+        assert_eq!(l[1], "3 0x95122 3F000000 5e-1");
+        assert!(l[2].starts_with("4 word1=0x12345678 00000000"));
     }
 
     #[test]

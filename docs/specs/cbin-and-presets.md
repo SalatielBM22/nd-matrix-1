@@ -368,7 +368,7 @@ Organ chains A and B load from one block: an edit of either is stored (A first).
 | Unedited STORE byte round trip + one cutoff and one reverb edit | same, per program | 384 programs, 0 problems (224 changed before the program bit merge) |
 | Random decoder payloads (synthetic, in memory) | `cargo test -p nord-core synth_params_export program_fx_export` | 1500 Synth presets, 6000 FX blocks round trip |
 
-`ns4 store-program <base> <out> [--layer A|B|C] [--cutoff HZ] [--resonance 0-1] [--reverb-mix 0-1] [--drawbars d1,...,d9] [--percussion on|off]` applies such edits to the engine before the export (`--drawbars` and `--percussion` edit Organ layer A, positions 0 to 8: used for the drawbar sweep of [core-vs-lle-audio](../research/core-vs-lle-audio.md)). `ASSUMED`: hardware accepts a backup whose edited fields moved onto the nearest table index (cutoff, ADR times, delay time are quantised by the packer); needs a Stage 4.
+`ns4 store-program <base> <out> [--layer A|B|C] [--cutoff HZ] [--resonance 0-1] [--reverb-mix 0-1] [--drawbars d1,...,d9] [--percussion on|off] [--vibrato on|off] [--organ-fx off]` applies such edits to the engine before the export (`--drawbars`, `--percussion` and `--vibrato` edit Organ layer A, positions 0 to 8; `--organ-fx off` disables all Organ effect blocks: used for the drawbar sweep of [core-vs-lle-audio](../research/core-vs-lle-audio.md)). `ASSUMED`: hardware accepts a backup whose edited fields moved onto the nearest table index (cutoff, ADR times, delay time are quantised by the packer); needs a Stage 4.
 
 ### 5.8 Collapsed raw values: what the bits are (`cbin/synth_raw.rs`, `cbin/piano_preset.rs`, `cbin/organ_preset.rs`, `preset_bits.rs`)
 

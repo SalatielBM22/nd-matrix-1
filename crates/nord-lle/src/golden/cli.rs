@@ -20,7 +20,7 @@ use super::pin::{default_path, diff, key, Pins};
 use super::run::run_engine;
 use super::scenario::{find, Scenario, SCENARIOS};
 use super::synth::SynthWorld;
-use super::wav::{write_chip_wav, write_host_wav};
+use super::wav::{write_chip_posts, write_chip_wav, write_host_wav};
 use super::world::World;
 use crate::tiers::EngineTiers;
 use std::fmt::Write as _;
@@ -150,10 +150,12 @@ pub fn run(args: &[String], out: &mut String) -> Result<bool, String> {
             let f = write_host_wav(dir, sc.name, a.ticks, &o.host)?;
             let _ = writeln!(out, "{}@{} host wav: {}", sc.name, a.ticks, f.display());
             // chips that sounded: the stage between lane and host is visible in these files
-            for (n, fr) in o.names.iter().zip(&o.frames) {
+            for ((n, fr), posts) in o.names.iter().zip(&o.frames).zip(&o.posts) {
                 if o.pin.streams.get(n).is_some_and(|d| !d.silent()) {
                     let f = write_chip_wav(dir, sc.name, a.ticks, n, fr)?;
                     let _ = writeln!(out, "{}@{} {n} wav: {}", sc.name, a.ticks, f.display());
+                    let f = write_chip_posts(dir, sc.name, a.ticks, n, posts)?;
+                    let _ = writeln!(out, "{}@{} {n} posts: {}", sc.name, a.ticks, f.display());
                 }
             }
         }

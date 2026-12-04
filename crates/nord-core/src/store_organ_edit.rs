@@ -1,9 +1,11 @@
 //! Organ edit of `ns4 store-program`: `--drawbars 8,0,0,0,0,0,0,0,0` sets the nine drawbars of
 //! Organ layer A (16', 5 1/3', 8', 4', 2 2/3', 2', 1 3/5', 1 1/3', 1'; positions 0 to 8); `--percussion on|off`
-//! sets Organ layer A's percussion. Used to
+//! sets Organ layer A's percussion, `--vibrato on|off` its vibrato flag and `--organ-fx off` disables
+//! every Organ effect block (amp/EQ, compressor, delay, Mod1, Mod2, reverb). Used to
 //! make one-drawbar programs for the core-versus-LLE drawbar sweep
 //! (`docs/research/core-vs-lle-audio.md`).
 
+use crate::cbin::ProgramDecoded;
 use crate::engine::Stage4Engine;
 
 /// Parses nine comma separated drawbar positions, each 0 to 8.
@@ -41,6 +43,33 @@ pub fn apply_organ_edits(engine: &mut Stage4Engine, args: &[String]) -> Result<(
     Ok(())
 }
 
+/// Applies `--vibrato on|off` (if given) to the stored program: Organ layer A's vibrato/chorus
+/// flag (the engine export does not carry it, so it is edited on the decoded program).
+pub fn apply_program_organ_edits(prog: &mut ProgramDecoded, args: &[String]) -> Result<(), String> {
+    if let Some(i) = args.iter().position(|a| a == "--vibrato") {
+        match args.get(i + 1).map(String::as_str) {
+            Some("off") => prog.organ.vibrato_on = false,
+            Some("on") => prog.organ.vibrato_on = true,
+            other => return Err(format!("--vibrato: expected on or off, got {other:?}")),
+        }
+    }
+    if let Some(i) = args.iter().position(|a| a == "--organ-fx") {
+        match args.get(i + 1).map(String::as_str) {
+            Some("off") => {
+                let fx = &mut prog.organ.fx;
+                fx.mod1_enabled = false;
+                fx.mod2_enabled = false;
+                fx.amp_enabled = false;
+                fx.comp_enabled = false;
+                fx.delay_enabled = false;
+                fx.reverb_enabled = false;
+            }
+            other => return Err(format!("--organ-fx: expected off, got {other:?}")),
+        }
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -54,6 +83,26 @@ mod tests {
         for bad in ["8,0", "9,0,0,0,0,0,0,0,0", "a,0,0,0,0,0,0,0,0", ""] {
             assert!(parse_drawbars(bad).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn vibrato_is_edited_on_the_decoded_program() {
+        let mut p = ProgramDecoded::default();
+        p.organ.vibrato_on = true;
+        let off: Vec<String> = ["--vibrato", "off"].map(String::from).into();
+        apply_program_organ_edits(&mut p, &off).unwrap();
+        assert!(!p.organ.vibrato_on);
+        assert!(apply_program_organ_edits(&mut p, &off[..1]).is_err());
+        assert!(apply_program_organ_edits(&mut p, &["--vibrato".into(), "x".into()]).is_err());
+        let on: Vec<String> = ["--vibrato", "on"].map(String::from).into();
+        apply_program_organ_edits(&mut p, &on).unwrap();
+        assert!(p.organ.vibrato_on);
+        p.organ.fx.reverb_enabled = true;
+        p.organ.fx.amp_enabled = true;
+        let fx: Vec<String> = ["--organ-fx", "off"].map(String::from).into();
+        apply_program_organ_edits(&mut p, &fx).unwrap();
+        assert!(!p.organ.fx.reverb_enabled && !p.organ.fx.amp_enabled);
+        assert!(apply_program_organ_edits(&mut p, &fx[..1]).is_err());
     }
 
     #[test]
