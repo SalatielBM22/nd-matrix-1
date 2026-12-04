@@ -1,0 +1,22 @@
+---
+# ns4-vtfq
+title: LLE runs FX, PNO and ORG cores as SHARC+
+status: in-progress
+type: task
+priority: normal
+created_at: 2026-12-04T18:53:16Z
+updated_at: 2026-12-04T19:17:02Z
+blocked_by:
+    - ns4-nide
+---
+
+**Context** The LLE booted every chip as a plain core; FX/PNO/ORG run on an ADSP-2157x.
+**Higher Goal** Faithful chip model in the LLE (2157x vectors, PC stack, registers).
+**Acceptance Criteria**
+- [x] PeriphOpts.sharc_plus, set by periph_for for fx1 fx2 pno org org1; sy and smp unchanged
+- [x] lle_golden idle/pno-key/org-key/fx-chain keep the pins from main; --matrix equal
+- [x] PNO core1/core2: identical steps, pc, cycles, DM hash with and without the flag
+- [ ] ORG and FX images checked (not available locally)
+- [ ] Speed of the LLE chips measured: on a SHARC+ core JIT, AOT and uop all fall back to the interpreter (ns4-nide)
+**Out of Scope** New golden scenarios with sound (golden audio is silent).
+**Summary of Changes** runner/periph_run.rs, nord-lle load/mod.rs, tests/sharc_plus_chips.rs, docs.
