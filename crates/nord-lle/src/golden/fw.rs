@@ -6,7 +6,8 @@ use super::scenario::{Scenario, SCENARIOS};
 use super::world::{fingerprint, Built, World};
 use crate::arm::{Arm0, ArmHost};
 use crate::load::{
-    default_routes, parse_boot_log, periph_for, read_dir, BootLogArm, Images, SLOTS,
+    default_routes, master_volume_message, parse_boot_log, periph_for, read_dir, BootLogArm,
+    Images, SLOTS,
 };
 use crate::tier_chips::{build_tiered_chips, TieredChips};
 use crate::tiers::SharcTier;
@@ -30,6 +31,9 @@ pub fn dir_from_env() -> Option<PathBuf> {
 /// The recorded ARM boot stream inside the image directory (`tools/arm_bulk_tables.py capture
 /// --out DIR`), the same file `lle_engine_run --boot-log` reads.
 pub const BOOT_LOG_FILE: &str = "boot_log.jsonl";
+
+/// MIDI-style level (0..=127) of the volume event the golden harness sends.
+pub const MASTER_VOLUME: u8 = 127;
 
 /// Images read once; every run boots a fresh copy.
 pub struct FirmwareWorld {
@@ -91,6 +95,19 @@ impl FirmwareWorld {
             .unwrap_or_default()
     }
 
+    /// What the ARM host hands to the engine on the first tick: the boot stream, then the volume
+    /// event. The firmware writes the FX Core1 master level word `DM(0xB6518)` only on a volume
+    /// event (muted until then, FX output is exact zero for any input), and `Arm0` models no
+    /// panel, so the harness sends the ARM's own message, as `tests/live_audio.rs` does.
+    ///
+    /// ASSUMED: full volume (127); the real level is a panel setting. VERIFIED: the word and the
+    /// squared taper (`master_volume_message`, `lle4-live-audio.md` s1).
+    pub fn arm_messages(&self) -> Vec<nord_arm::machine::system::Message> {
+        let mut m = self.boot_messages();
+        m.push(master_volume_message(MASTER_VOLUME));
+        m
+    }
+
     /// The slots of `sc` that have an image: `(slot index, bytes)`.
     fn chips(&self, sc: &Scenario) -> Vec<(usize, &Vec<u8>)> {
         let wanted = |i: &usize| sc.loads(SLOTS[*i].5);
@@ -129,6 +146,7 @@ impl World for FirmwareWorld {
         let (ee_name, ee) = self.eeprom_for(sc).unwrap_or(("", &[]));
         parts.extend([ee_name.as_bytes(), ee]);
         // a pin made with the boot stream is not comparable with one made without it
+        parts.push(b"volume127");
         parts.push(b"boot_log");
         parts.push(self.boot_log.as_deref().unwrap_or(&[]));
         for (i, b) in self.chips(sc) {
@@ -142,12 +160,7 @@ impl World for FirmwareWorld {
         let arm = Arm0::boot(&a.code, &a.sram, self.eeprom_for(sc).map(|(_, b)| b))?;
         let chips: TieredChips = build_tiered_chips(&self.subset(sc), SharcTier::Interp)?;
         let routes = default_routes(&chips.chips);
-        let boot = self.boot_messages();
-        let arm: Box<dyn ArmHost> = if boot.is_empty() {
-            Box::new(arm)
-        } else {
-            Box::new(BootLogArm::new(arm, boot))
-        };
+        let arm: Box<dyn ArmHost> = Box::new(BootLogArm::new(arm, self.arm_messages()));
         Ok(Built { arm, chips, routes })
     }
 
@@ -239,6 +252,21 @@ mod tests {
             without.fingerprint(sc),
             with.fingerprint(sc),
             "a pin made with the boot stream must not match one made without it"
+        );
+    }
+
+    #[test]
+    fn the_arm_messages_end_with_the_volume_event_even_without_a_boot_log() {
+        let dir = fake_dir("volume");
+        let w = FirmwareWorld::open(&dir).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(w.boot_messages().is_empty());
+        let m = w.arm_messages();
+        assert_eq!(m.len(), 1, "no boot log: only the volume event");
+        let want = master_volume_message(MASTER_VOLUME);
+        assert_eq!(
+            (m[0].comm, m[0].word1, m[0].word2),
+            (want.comm, want.word1, want.word2)
         );
     }
 
