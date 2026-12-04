@@ -89,17 +89,36 @@ pub(super) const KEY_W: [[f32; 4]; 24] = [
 ];
 
 /// Column of [`KEY_W`] for footage `j` (0 = 16', 1 = 5 1/3', 2 = 8', 3 = 4', ...): the higher
-/// footages (2 2/3' and up) reuse the 4' column.
+/// footages (2 2/3' and up) use the 4' column scaled by [`upper_footage_ratio`].
 ///
-/// ASSUMED: the taper bytes of the other five footages were not in the capture (the default
-/// program has only these four items); the 4' column is the nearest captured footage. Confirm with
-/// a key-down capture at drawbars `888888888`.
+/// ASSUMED: the taper bytes of the other five footages were not in the factory-default capture;
+/// the 4' column is the nearest captured footage, and the per-footage ratio below is measured.
 pub(super) const fn footage_column(j: usize) -> usize {
     match j {
         0 => 0,
         1 => 1,
         2 => 2,
         _ => 3,
+    }
+}
+
+/// Weight of footage `j` re the 4' column, for 2 2/3', 2', 1 3/5', 1 1/3' and 1' (`j` 4..=8); 1.0
+/// for the four captured footages.
+///
+/// EMPIRICAL: key-down weights `DM 0x951F1 + (wheel - 36)` of the LLE ARM at pass 1357+, note 60,
+/// 72 and 84, one drawbar at 8 per run (`lle_golden --notes 36,48,60,72,84`, programs of the
+/// drawbar sweep, `docs/research/core-vs-lle-audio.md` s7), divided by the 4' weight of the same
+/// key. Mean of the keys that sounded (spread 0.84..1.03 for 2 2/3' and 2', 0.49..0.51 for
+/// 1 3/5', 0.77..0.82 for 1 1/3', 0.83..0.92 for 1'); key 84 of 1 1/3' and 1' is above the
+/// wheel range. Keys below 60 gave no usable weight (3e-5 at pass 1384).
+pub(super) const fn upper_footage_ratio(j: usize) -> f32 {
+    match j {
+        4 => 0.979,
+        5 => 0.939,
+        6 => 0.503,
+        7 => 0.796,
+        8 => 0.872,
+        _ => 1.0,
     }
 }
 
@@ -201,5 +220,7 @@ mod tests {
         assert_eq!(fold_wheel(100), 88);
         assert_eq!(footage_column(0), 0);
         assert_eq!(footage_column(8), 3);
+        assert_eq!(upper_footage_ratio(3), 1.0);
+        assert!(upper_footage_ratio(6) < 0.51 && upper_footage_ratio(6) > 0.49);
     }
 }

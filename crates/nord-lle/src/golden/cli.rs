@@ -6,6 +6,10 @@
 //!   --check   (default) run the baseline engine, demand finite output and equality with the pins
 //!   --write   run the baseline engine and (re)write the pins of the scenarios named; with
 //!             `--synthetic` it needs `--pins FILE` (never the default file of the real pins)
+//!   --wav DIR with --check or --write: also write the host buffer of each scenario run to
+//!             `DIR/<scenario>_<ticks>.wav` and every chip that sounded to
+//!             `DIR/<scenario>_<ticks>_<chip>.wav` (32-bit float stereo at the DSP frame rate,
+//!             rounded to 43,402 Hz in the header; the exact rate is 43,402.34375 Hz)
 //!   --matrix  run every tier and bus combination and demand identical digests (no pins needed)
 //! ```
 //! Exit status: `Ok(true)` all good, `Ok(false)` a check failed (text says which), `Err` usage.
@@ -16,6 +20,7 @@ use super::pin::{default_path, diff, key, Pins};
 use super::run::run_engine;
 use super::scenario::{find, Scenario, SCENARIOS};
 use super::synth::SynthWorld;
+use super::wav::{write_chip_posts, write_chip_wav, write_host_wav};
 use super::world::World;
 use crate::tiers::EngineTiers;
 use std::fmt::Write as _;
@@ -42,6 +47,10 @@ struct Args {
     ticks: u64,
     threads: usize,
     pins: PathBuf,
+    /// `--notes a,b,c`: replaces the note script of every scenario run.
+    notes: Option<Vec<u8>>,
+    /// Directory for the host WAVs (`--wav`).
+    wav: Option<PathBuf>,
     /// `--pins` was given.
     pins_given: bool,
     mode: Mode,
@@ -56,6 +65,8 @@ fn parse(args: &[String]) -> Result<Args, String> {
         threads: DEFAULT_THREADS,
         pins: default_path(),
         pins_given: false,
+        wav: None,
+        notes: None,
         mode: Mode::Check,
     };
     let mut it = args.iter();
@@ -75,6 +86,11 @@ fn parse(args: &[String]) -> Result<Args, String> {
                 a.pins = val()?.into();
                 a.pins_given = true;
             }
+            "--notes" => {
+                let n: Result<Vec<u8>, _> = val()?.split(',').map(|t| t.trim().parse()).collect();
+                a.notes = Some(n.map_err(|e| format!("--notes: {e}"))?);
+            }
+            "--wav" => a.wav = Some(val()?.into()),
             "--check" => a.mode = Mode::Check,
             "--write" => a.mode = Mode::Write,
             "--matrix" => a.mode = Mode::Matrix,
@@ -85,7 +101,7 @@ fn parse(args: &[String]) -> Result<Args, String> {
         a.dir = dir_from_env();
     }
     if a.dir.is_none() && !a.synthetic {
-        return Err("usage: lle_golden (--dir DIR | --synthetic) [--scenario NAME]... [--ticks N] [--threads N] [--pins FILE] [--check | --write | --matrix]".into());
+        return Err("usage: lle_golden (--dir DIR | --synthetic) [--scenario NAME]... [--ticks N] [--threads N] [--pins FILE] [--wav DIR] [--notes N,N] [--check | --write | --matrix]".into());
     }
     if a.synthetic && a.mode != Mode::Matrix && (!a.pins_given || a.pins == default_path()) {
         // the synthetic world writes `name@ticks` keys like the firmware: on the default pin file
@@ -129,7 +145,9 @@ pub fn run(args: &[String], out: &mut String) -> Result<bool, String> {
     };
     let mut ok = true;
     let mut wrote = false;
-    for sc in &a.scenarios {
+    for base in &a.scenarios {
+        let owned = a.notes.as_deref().map(|n| base.with_notes(n));
+        let sc = owned.as_ref().unwrap_or(base);
         if announce_pending(sc, out) {
             continue;
         }
@@ -140,6 +158,19 @@ pub fn run(args: &[String], out: &mut String) -> Result<bool, String> {
             continue;
         }
         let o = run_engine(world.as_ref(), sc, a.ticks, EngineTiers::BASELINE)?;
+        if let Some(dir) = &a.wav {
+            let f = write_host_wav(dir, sc.name, a.ticks, &o.host)?;
+            let _ = writeln!(out, "{}@{} host wav: {}", sc.name, a.ticks, f.display());
+            // chips that sounded: the stage between lane and host is visible in these files
+            for ((n, fr), posts) in o.names.iter().zip(&o.frames).zip(&o.posts) {
+                if o.pin.streams.get(n).is_some_and(|d| !d.silent()) {
+                    let f = write_chip_wav(dir, sc.name, a.ticks, n, fr)?;
+                    let _ = writeln!(out, "{}@{} {n} wav: {}", sc.name, a.ticks, f.display());
+                    let f = write_chip_posts(dir, sc.name, a.ticks, n, posts)?;
+                    let _ = writeln!(out, "{}@{} {n} posts: {}", sc.name, a.ticks, f.display());
+                }
+            }
+        }
         let bad: Vec<_> = o.pin.streams.iter().filter(|(_, d)| !d.finite()).collect();
         for (n, d) in o.pin.streams.iter() {
             let kind = if d.silent() { "silent" } else { "driven" };
@@ -257,6 +288,38 @@ mod tests {
         let _ = std::fs::remove_file(&pins);
         assert_eq!(r, Ok(false), "{out}");
         assert!(out.contains("MISMATCH"), "{out}");
+    }
+
+    #[test]
+    fn wav_writes_the_host_buffer_as_float_stereo() {
+        let dir = std::env::temp_dir().join(format!("nord_lle_wav_{}", std::process::id()));
+        let pins = tmp("wavpins.txt");
+        let d = dir.display().to_string();
+        let (r, out) = go(&[
+            "--synthetic",
+            "--pins",
+            &pins,
+            "--scenario",
+            "pno-key",
+            "--ticks",
+            "120",
+            "--write",
+            "--wav",
+            &d,
+        ]);
+        let _ = std::fs::remove_file(&pins);
+        assert_eq!(r, Ok(true), "{out}");
+        assert!(out.contains("host wav:"), "{out}");
+        let b = std::fs::read(dir.join("pno-key_120.wav")).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(&b[..4], b"RIFF");
+        assert_eq!(u16::from_le_bytes([b[20], b[21]]), 3, "float format");
+        assert_eq!(u16::from_le_bytes([b[22], b[23]]), 2, "stereo");
+        assert_eq!(
+            u32::from_le_bytes([b[24], b[25], b[26], b[27]]),
+            super::super::wav::WAV_RATE
+        );
+        assert!(b.len() > 44, "frames were written");
     }
 
     #[test]
