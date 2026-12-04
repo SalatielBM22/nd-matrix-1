@@ -28,6 +28,7 @@ pub mod keybed;
 pub mod load;
 pub mod node;
 pub mod route;
+pub mod sample_bind;
 pub mod smp_refill;
 pub mod sound_bind;
 pub mod telemetry;

@@ -9,6 +9,7 @@ use crate::load::{
     default_routes, master_volume_message, parse_boot_log, periph_for, read_dir, BootLogArm,
     Images, SLOTS,
 };
+use crate::sample_bind::bind_samples;
 use crate::tier_chips::{build_tiered_chips, TieredChips};
 use crate::tiers::SharcTier;
 use nord_sharc::runner::audio_bus::BusNode;
@@ -45,6 +46,8 @@ pub struct FirmwareWorld {
     boot_log: Option<Vec<u8>>,
     /// `DIR/arm/<file>` of every scenario that names an EEPROM and has the file.
     eeproms: Vec<(&'static str, Vec<u8>)>,
+    /// `DIR/arm/<file>` of every scenario that names a sample and has the file.
+    samples: Vec<(&'static str, Vec<u8>)>,
 }
 
 impl FirmwareWorld {
@@ -67,6 +70,11 @@ impl FirmwareWorld {
                 .filter_map(|s| s.eeprom)
                 .filter_map(|f| Some((f, std::fs::read(dir.join("arm").join(f)).ok()?)))
                 .collect(),
+            samples: SCENARIOS
+                .iter()
+                .filter_map(|s| s.sample)
+                .filter_map(|f| Some((f, std::fs::read(dir.join("arm").join(f)).ok()?)))
+                .collect(),
         })
     }
 
@@ -85,6 +93,16 @@ impl FirmwareWorld {
                 .and_then(|a| a.eeprom.as_deref())
                 .map(|b| ("arm/eeprom.bin", b)),
         }
+    }
+
+    /// The sample `sc` binds after the boot: its own file when it names one and the directory has
+    /// it. `None` runs unbound (the SAMPLE layer stays empty, `golden-audio.md` s7).
+    fn sample_for(&self, sc: &Scenario) -> Option<&[u8]> {
+        let f = sc.sample?;
+        self.samples
+            .iter()
+            .find(|(n, _)| *n == f)
+            .map(|(_, b)| &b[..])
     }
 
     /// The boot messages of `DIR/boot_log.jsonl` (empty without the file).
@@ -147,6 +165,10 @@ impl World for FirmwareWorld {
         parts.extend([ee_name.as_bytes(), ee]);
         // a pin made with the boot stream is not comparable with one made without it
         parts.push(b"volume127");
+        if let Some(b) = self.sample_for(sc) {
+            // a pin made with a sample bound is not comparable with one made without it
+            parts.extend([&b"sample"[..], b]);
+        }
         parts.push(b"boot_log");
         parts.push(self.boot_log.as_deref().unwrap_or(&[]));
         for (i, b) in self.chips(sc) {
@@ -157,7 +179,11 @@ impl World for FirmwareWorld {
 
     fn build(&self, sc: &Scenario) -> Result<Built, String> {
         let a = self.images.arm.as_ref().ok_or("no ARM images")?;
-        let arm = Arm0::boot(&a.code, &a.sram, self.eeprom_for(sc).map(|(_, b)| b))?;
+        let mut arm = Arm0::boot(&a.code, &a.sram, self.eeprom_for(sc).map(|(_, b)| b))?;
+        if let Some(sample) = self.sample_for(sc) {
+            // after the recall (the boot), before any note: the ARM has no sample library
+            bind_samples(&mut arm.machine, sample).map_err(|e| format!("sample bind: {e}"))?;
+        }
         let chips: TieredChips = build_tiered_chips(&self.subset(sc), SharcTier::Interp)?;
         let routes = default_routes(&chips.chips);
         let arm: Box<dyn ArmHost> = Box::new(BootLogArm::new(arm, self.arm_messages()));
@@ -292,6 +318,29 @@ mod tests {
         );
         assert_ne!(before.fingerprint(sy), after.fingerprint(sy));
         assert_eq!(before.fingerprint(idle), after.fingerprint(idle));
+    }
+
+    #[test]
+    fn a_scenario_sample_enters_the_fingerprint_of_that_scenario_only() {
+        use crate::golden::scenario::{find, SAMPLE_FILE};
+        let dir = fake_dir("sample");
+        let before = FirmwareWorld::open(&dir).unwrap();
+        std::fs::write(dir.join("arm").join(SAMPLE_FILE), [5u8; 8]).unwrap();
+        let after = FirmwareWorld::open(&dir).unwrap();
+        std::fs::write(dir.join("arm").join(SAMPLE_FILE), [6u8; 8]).unwrap();
+        let other = FirmwareWorld::open(&dir).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        let (sy, smp) = (find("sy-key").unwrap(), find("smp-key").unwrap());
+        assert_eq!(before.sample_for(sy), None);
+        assert_eq!(after.sample_for(sy), Some(&[5u8; 8][..]));
+        assert_eq!(after.sample_for(smp), None, "only sy-key binds a sample");
+        assert_ne!(before.fingerprint(sy), after.fingerprint(sy));
+        assert_ne!(
+            after.fingerprint(sy),
+            other.fingerprint(sy),
+            "the bytes count"
+        );
+        assert_eq!(before.fingerprint(smp), after.fingerprint(smp));
     }
 
     #[test]

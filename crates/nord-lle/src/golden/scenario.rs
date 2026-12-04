@@ -22,7 +22,15 @@ pub struct Scenario {
     /// with, made by `tools/make_program_eeprom.py`. `None`, or a file the directory lacks, boots
     /// the directory's own `arm/eeprom.bin`; the file name and bytes enter the fingerprint.
     pub eeprom: Option<&'static str>,
+    /// File under `DIR/arm/` with one `.nsmp4` bound to the SAMPLE-flagged synth layers after the
+    /// boot (`sample_bind::bind_samples`). Without it the ARM never starts a sample voice and the
+    /// SY stays silent (`golden-audio.md` s7); a directory without the file runs unbound.
+    pub sample: Option<&'static str>,
 }
+
+/// The stand-in sample the SAMPLE scenarios bind (any `.nsmp4` of the factory backup, extracted
+/// by hand into `DIR/arm/`; never committed, D20).
+pub const SAMPLE_FILE: &str = "sample.nsmp4";
 
 /// A program that recalls a SAMPLE layer, so the ARM addresses SY and SMP (OS v1.66 boot and
 /// "Acoustic Guitar" recall: SY 300 and SMP 1,540 messages, `arm_dsp_live`, 2026-11-30).
@@ -48,6 +56,7 @@ pub const SCENARIOS: [Scenario; 6] = [
         notes: &[],
         pending: None,
         eeprom: None,
+        sample: None,
     },
     Scenario {
         name: "pno-key",
@@ -55,6 +64,7 @@ pub const SCENARIOS: [Scenario; 6] = [
         notes: &[60],
         pending: None,
         eeprom: Some(ORGAN_EEPROM),
+        sample: None,
     },
     Scenario {
         name: "org-key",
@@ -62,6 +72,7 @@ pub const SCENARIOS: [Scenario; 6] = [
         notes: &[60],
         pending: None,
         eeprom: None,
+        sample: None,
     },
     Scenario {
         name: "fx-chain",
@@ -69,6 +80,7 @@ pub const SCENARIOS: [Scenario; 6] = [
         notes: &[48, 60, 67],
         pending: None,
         eeprom: Some(ORGAN_EEPROM),
+        sample: None,
     },
     Scenario {
         name: "sy-key",
@@ -76,6 +88,7 @@ pub const SCENARIOS: [Scenario; 6] = [
         notes: &[60],
         pending: None,
         eeprom: Some(SAMPLE_EEPROM),
+        sample: Some(SAMPLE_FILE),
     },
     Scenario {
         name: "smp-key",
@@ -83,6 +96,7 @@ pub const SCENARIOS: [Scenario; 6] = [
         notes: &[60],
         pending: None,
         eeprom: Some(SAMPLE_EEPROM),
+        sample: None,
     },
 ];
 
@@ -158,6 +172,14 @@ mod tests {
                 _ => None,
             };
             assert_eq!(s.eeprom, want, "{}", s.name);
+        }
+    }
+
+    #[test]
+    fn only_sy_key_binds_a_sample() {
+        for s in &SCENARIOS {
+            let want = (s.name == "sy-key").then_some(SAMPLE_FILE);
+            assert_eq!(s.sample, want, "{}", s.name);
         }
     }
 

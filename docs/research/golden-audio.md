@@ -121,6 +121,35 @@ The first missing step is therefore on the ARM side, before the FIFO: the recall
 
 Not changed: no harness fix is made. Binding a sample is a model addition (ARM storage), not a wiring gap, and needs a local `.nsmp4` from the factory backup at run time (D20). Smallest next step, in order: (1) a Rust `bind_samples` beside `sound_bind.rs` reading `DIR/arm/sample.nsmp4`, run after the recall and before the note; (2) re-run `sy-key` and read the `posts=` line: if the SY now gets about 306 messages the voice start is alive and the remaining question is OQ22 (`e`) and the pace, tested then; (3) for `smp-key` a piano program plus `bind_piano`. The new `posts=` line in `lle_golden` and `sample_layer_gate` give the before and after numbers.
 
+## 8. A bound sample starts the SY voice, but the SY stays silent (2026-12-04)
+
+- **Checked:** 2026-12-04, local v1.66 images (`C:/tmp/lledir3`), `arm/eeprom-sample.bin` ("Acoustic Guitar"), `arm/sample.nsmp4` = member `Samp Lib/Accordion_Harm/Carina Accordion 1_PS 4.1.nsmp4` of the factory backup (1,098,416 bytes, extracted by hand, never committed). **Sources:** `crates/nord-lle/src/sample_bind.rs`, `golden/fw.rs`, `tests/sample_layer_gate.rs`, `tools/arm_sample_probe.py`.
+- **Question:** does binding one sample, as the Python harness does, make the golden `sy-key` sound (the next step of s7)?
+
+Change: `sample_bind::bind_samples` serves the `.nsmp4` as library entry 1 (`Library::sample_descriptor`: the lookup repeats the file length at `out + 4`), writes the one directory entry, runs the firmware's sample loader `0xC01D710C` (returns 0, "Sample is ok") and the slot binder `0xC01E5978` for each SAMPLE-flagged layer. The golden world runs it after the boot and before any note for `sy-key` when `DIR/arm/sample.nsmp4` exists (`Scenario::sample`); the `images` fingerprint carries the sample bytes (a directory without the file runs unbound as before).
+
+Result (2,500 ticks, one run, EMPIRICAL):
+
+| Step | Before (s7) | With the bind |
+|---|---|---|
+| Layer 0 `[[obj+0x4C0]]` | 0 | `1` (pool object), loader status 0 |
+| `sy posts=` | 290, after pass 2: 0 | **307**, after pass 2: **17**, all at pass 283 (the note on is at tick 312) |
+| SY voice 0 state `DM(0x92414)` | `0x1C07B0` (idle) for the whole run | `0x1C07B0` to `0x1C083C` at the note on, then unchanged to tick 2,400 (the note off at 1,562 sends nothing) |
+| pitch entries `DM(0x9354A..)`, step word `DM(0x9242D)` | 0 | 0 |
+| SY lane, host peak | 0, `silent` `7d2d3c8684678c25` | 0, `silent` `7d2d3c8684678c25` |
+
+The 17 messages are the voice setup: state `RESET 0x1C0794` twice, voice parameters `DM(0x92416, 0x92420, 0x92421, 0x9240A..0x9240F, 0x92413)`, state `PREPARE 0x1C07CD`, then `0x92433`, `0x9243B`, `0x921A6`, `0x92432`. The step 1 finding of s7 is therefore fixed (the ARM now starts a SAMPLE voice, 306 to 307 SY messages as in the paced census), and the next missing step is after the PREPARE state: the ARM sends no `GO 0x1C084C` and nothing else for the SY, so the voice never plays and `e` (OQ22) is still never written.
+
+Checked and ruled out in the same run (local probes, not committed):
+
+- **Pace and groups:** all 17 messages arrive in one bus pass and the unpaced SY takes them in one interrupt; the state moves `0x1C07B0` to `0x1C083C`, so the SY processed the PREPARE group. A group-aware pace is not the cause.
+- **Return path:** the ARM's SPI reads of the SY (`DspReturn`, shadow plus idle mask only; the live layer of `arm_dsp_return.py` is not ported) stop at tick 330 (42,418 reads, constant to tick 2,000). Copying the SY's voice records `DM(0x92400..)` and `DM(0x92180..0x921BF)` into the return shadow every tick changed nothing (same message counts, same state): so the missing live layer is not what holds the ARM.
+- **Candidates left** (from [sy-fifo-pace-census](sy-fifo-pace-census.md) s5, none tried): the SPI1 poll feed of `arm_dsp_live --poll-advance 64` (D143: lets the ARM's voice gate run; the Python bind happens after the load and idle phases, 400 ticks later in a settled state), the stand-in sample in the SY flash (`--ns4b`, `epchain`), and the bind time (here at the end of the boot, there after the idle phase).
+
+`--matrix` (`sy-key`, 2,500 ticks, one run): `arm=sb sharc=interp` equal (65,054 superblock entries), the `AudioBus` and `ThreadedBus` (1 thread, the only threaded row this run printed) replays equal, `uop` rows `SKIPPED` (SY has no uop path); the bound sample does not touch tier or bus determinism. `smp-key` is unchanged (needs a piano program and `bind_piano`).
+
+Next smallest step: bind the sample after the idle phase (tick about 400, as the Python harness) instead of at the end of the boot, then add the SPI1 poll advance; read `sy posts=` and the voice state after each.
+
 ## Implications
 
 - A tier, bus or live change that moves one sample, one message or one core register shows up as a differing row, with the digest line of the chip that moved first.
@@ -129,7 +158,7 @@ Not changed: no harness fix is made. Binding a sample is a model addition (ARM s
 
 ## Follow-ups
 
-- ~~Turn on `sy-key` and `smp-key`~~ done (see **SY and SMP scenarios**). Open, cause found in s7 (no sample bound, the ARM sends the SY nothing after the boot): they stay silent (`silent` hash `7d2d3c8684678c25` at 2,500 ticks), and D275 (pace 1 by default, 2026-12-01) did not change that: the golden nodes replay the boot log and stay unpaced because its command groups need one interrupt, so the pace is not why the golden is silent ([sy-fifo-pace-census](sy-fifo-pace-census.md) s5, [sy-fifo-bias-census-rerun](sy-fifo-bias-census-rerun.md)); the `state` pin is what can disagree.
+- ~~Turn on `sy-key` and `smp-key`~~ done (see **SY and SMP scenarios**). Open, cause found in s7 (no sample bound, the ARM sends the SY nothing after the boot) and the first step fixed in s8 (a bound sample gives the SY 307 messages and a PREPARE state, still `silent`; next: bind time, SPI1 poll advance, flash): they stay silent (`silent` hash `7d2d3c8684678c25` at 2,500 ticks), and D275 (pace 1 by default, 2026-12-01) did not change that: the golden nodes replay the boot log and stay unpaced because its command groups need one interrupt, so the pace is not why the golden is silent ([sy-fifo-pace-census](sy-fifo-pace-census.md) s5, [sy-fifo-bias-census-rerun](sy-fifo-bias-census-rerun.md)); the `state` pin is what can disagree.
 - PR 721 (lockstep, golden and crossed tier tests) and PR 722 (threaded bus FIFO fix) are merged; this change turns `tier_fixtures` into a public module and adds `golden`. PR 731 (`audio_compare`, merged) compares two renders by ear-level metrics (envelope, spectrum); this work compares bit digests. `lle_golden` can write the WAVs of a failing row for it; nothing is duplicated.
 - Longer runs (`--ticks`) until a chip speaks, then re-pin and read the `driven` labels.
 - In-block sample offsets: when the engine applies `handle_event_at` offsets, extend the live test with offsets that cross a tick boundary.

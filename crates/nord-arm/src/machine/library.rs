@@ -53,6 +53,10 @@ pub struct Library {
     /// Directory kind word (`out + 0xC`): 0 loads the header block and the 38 stroke records, 2
     /// only the header block (`piano-sound-load.md` s1).
     pub kind: u32,
+    /// Sample descriptor: the word at `out + 4` is the file length too (the sample loader subtracts
+    /// `0xC + 0x68` from it; the piano loader ignores it). EMPIRICAL: `tools/arm_sample_probe.py`
+    /// `sample_descriptor`, the real loader returned 0 ("Sample is ok") with it.
+    pub sample_descriptor: bool,
     pub calls: Vec<LibCall>,
     pub reads: u64,
     pub lookups: u64,
@@ -144,7 +148,9 @@ impl Machine {
                 let mut d = Vec::with_capacity(24);
                 d.extend_from_slice(&(volume as u16).to_le_bytes());
                 d.extend_from_slice(&(args[1] as u16).to_le_bytes());
-                for w in [0, 0, lib.kind, data.len() as u32, 0] {
+                let len = data.len() as u32;
+                let at4 = if lib.sample_descriptor { len } else { 0 };
+                for w in [at4, 0, lib.kind, len, 0] {
                     d.extend_from_slice(&w.to_le_bytes());
                 }
                 self.bus.mem.write_bytes(args[2], &d);
@@ -236,6 +242,16 @@ mod tests {
         assert_eq!(m.cpu.r[0], 0);
         assert_eq!(m.read32(0x9000_0200), 3 | (1 << 16));
         assert_eq!(m.read32(0x9000_0200 + 0xC), 0);
+        assert_eq!(m.read32(0x9000_0200 + 0x10), 10);
+    }
+
+    #[test]
+    fn a_sample_descriptor_repeats_the_length_at_offset_four() {
+        let mut m = machine_with(&[(1, &[0; 10])]);
+        m.library.as_mut().unwrap().sample_descriptor = true;
+        m.cpu.r[..3].copy_from_slice(&[0x9000_0010, 1, 0x9000_0200]);
+        m.library_lookup();
+        assert_eq!(m.read32(0x9000_0200 + 4), 10);
         assert_eq!(m.read32(0x9000_0200 + 0x10), 10);
     }
 
