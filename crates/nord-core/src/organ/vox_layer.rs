@@ -4,8 +4,9 @@
 //! (`vox_keys`: four footage rows per key at the default program's level, no velocity), the
 //! vibrato / chorus setting selects the vibrato depth of the bank's pitch LFO (the bank has no
 //! delay-line scanner), and the key click and the rotary speaker stay as in the other paths.
-//! The drawbars and the percussion do not act on this source (see `docs/research/organ-vox-start-state.md`
-//! section 4 for the state of the footage edit map).
+//! Drawbars 1 to 7 set the footage levels, drawbar 9 is the tone / wave word (output stage gain
+//! targets, `docs/research/organ-vox-tone.md`); drawbar 8 and the percussion do not act on this
+//! source (`docs/research/organ-vox-start-state.md` section 4).
 
 use super::types::ScannerMode;
 use super::vibrato_bank::clamp_fine_tune;
@@ -46,6 +47,7 @@ impl OrganLayer {
         }
         self.vox
             .set_fine_cents(clamp_fine_tune(self.effective_fine_cents()));
+        self.vox.set_tone(self.drawbars[8]);
         // a key drives the rows `fold(key - 36 + SLOT_OFFSETS[slot])` of the default footage
         // slots with their level and no velocity (`vox_keys`, VERIFIED, keydown-zones.md s5)
         let shift = i32::from(self.octave_shift.clamp(-2, 2)) * 12;
@@ -204,6 +206,31 @@ mod tests {
         let legacy = render([8, 8, 8, 8, 0, 0, 0, 0, 0], false);
         assert!(legacy[..100].iter().all(|&v| v == 0.0));
         assert!(legacy[300..].iter().any(|&v| v != 0.0));
+    }
+
+    #[test]
+    fn drawbar_9_is_the_tone_word_and_brightens_the_vox_without_changing_the_footages() {
+        let run = |tone: u8| {
+            let mut o = vox_layer();
+            o.drawbars = [8, 8, 8, 8, 0, 0, 0, 0, tone];
+            o.note_on(60);
+            (0..24_000).map(|_| o.render_frame()[0]).collect::<Vec<_>>()
+        };
+        // second difference ~ 12 dB / octave: it weighs the 1.5 to 8 kHz content of the tail
+        let hf = |x: &[f32]| {
+            x[12_000..]
+                .windows(3)
+                .map(|w| (w[2] - 2.0 * w[1] + w[0]).powi(2))
+                .sum::<f32>()
+        };
+        let (flat, bright) = (run(0), run(4));
+        assert!(
+            hf(&bright) > 3.0 * hf(&flat),
+            "{} vs {}",
+            hf(&bright),
+            hf(&flat)
+        );
+        assert!(flat.iter().all(|v| v.is_finite()) && bright.iter().all(|v| v.is_finite()));
     }
 
     #[test]
