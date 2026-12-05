@@ -6,7 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
-| [D286](#d286-the-b3-processor-0x121e2b-runs-bit-exact-on-the-firmware-machine-the-leslie-ring-gap-is-not-in-it) | 2026-12-05 | The B3 processor `0x121E2B` runs bit exact on the firmware machine; the Leslie ring gap is not in it | proposed |
+| [D287](#d287-the-b3-key-stage-on-the-firmware-processor-0x121e2b-is-opt-in---b3-processor-on-its-dry-lines-equal-the-oracle-the-clip-score-does-not-move) | 2026-12-05 | The B3 key stage on the firmware processor `0x121E2B` is opt-in (`--b3-processor on`); its dry lines equal the oracle, the clip score does not move | proposed |\n| [D286](#d286-the-b3-processor-0x121e2b-runs-bit-exact-on-the-firmware-machine-the-leslie-ring-gap-is-not-in-it) | 2026-12-05 | The B3 processor `0x121E2B` runs bit exact on the firmware machine; the Leslie ring gap is not in it | proposed |
 | [D283](#d283-the-live-engine-sy-and-smp-chips-burst-the-boot-log-then-pace-1-legacy-unpaced-opts-out) | 2026-12-05 | The live engine SY and SMP chips burst the boot log, then pace 1; `--legacy-unpaced` opts out | accepted |
 | [D282](#d282-a-re-strike-under-the-damper-pedal-keeps-the-held-instance-ringing-by-default---legacy-piano-pedal-restrike-opts-out-flips-d263) | 2026-12-05 | A re-strike under the damper pedal keeps the held instance ringing by default; `--legacy-piano-pedal-restrike` opts out (flips D263) | accepted |
 | [D281](#d281-the-piano-layer-level-law-v--127-squared-is-the-default-the-real-layer-sender-was-run-end-to-end) | 2026-12-05 | The piano layer level law `(v / 127)^2` is the default; the real layer sender was run end to end | accepted |
@@ -2894,6 +2894,16 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** The only report we have for #629 is the host's dialog. A panic hook cannot see an access violation, and after the DLL is unloaded no code of ours runs, so a report from this crate could not have diagnosed it. Catching it would need a process-wide structured exception handler inside a host we do not own, which also sees other plugins' crashes: rejected on privacy and safety grounds. No other user-reported crash is on record as a panic, so the benefit of a panic report is unmeasured.
 - **Alternatives:** (a) panic hook now (cheap, but no reported case and it would not have helped #629); (b) vectored exception handler writing module and offset (the only thing that would have named the address, rejected above); (c) automatic upload (rejected: nothing leaves the machine without an explicit opt-in, and no service exists).
 - **Impact:** None in code. Revisit when a user reports a panic, or when a crash is reproduced that a local file would have explained.
+
+### D287. The B3 key stage on the firmware processor `0x121E2B` is opt-in (`--b3-processor on`); its dry lines equal the oracle, the clip score does not move
+
+- **Status:** proposed 2026-12-05
+- **Decided by:** task brief of the coordinating session (ROADMAP organ B3, [audio-remaining](research/audio-remaining.md) item 9); the repo owner reviews; no default flip.
+- **Context:** D286 made `0x121E2B` bit exact; the engine still played the B3 tail table. A stage needs the key-down words of the real ARM per key and per drawbar footage.
+- **Decision:** (1) `OrganLayer::set_b3_processor` / `--b3-processor on|off` builds `B3BassStage::new_b3` on `B3` layers with `B3Wheels` (not Bass mode), replacing the B3 tail, from the user's update file (D128; without it the layer plays the stage off model). (2) The key tables are derived data ([b3-fw-keys.csv](research/data/b3-fw-keys.csv), 85 keys by 9 footages plus the percussion window, [b3-voice-slots.csv](research/data/b3-voice-slots.csv)); the drawbar level scales the increments by the firmware law. (3) Validation by lines, not bit equality: within 0.1 dB of the oracle on seven cases ([b3-stage-lines.csv](research/data/b3-stage-lines.csv)); the per-press voice slot jitter is not decoded. (4) Defaults, `render_hash` and the Bass and Farfisa stages are unchanged.
+- **Why:** the dry processor is the oracle's, so the opt-in stage is as faithful as the key words; the clip score is unchanged (7.57 tail, 7.56 stage), so there is no basis to flip the default.
+- **Alternatives:** wiring by fitted table (the tail, kept as default); waiting for bit equality (the lines already match and slot order does not change the line spectrum).
+- **Impact:** `crates/nord-core/src/organ/{b3_fw_keys,b3_fw_stage,b3_bass_stage,b3_bass_voice}.rs`, `render_opts.rs`, GUI switch, tools `organ_b3_fw_keys.py`, [b3-stage-fw](research/b3-stage-fw.md), [emu_vs_hw_b3_stage.json](research/data/emu_vs_hw_b3_stage.json).
 
 ### D286. The B3 processor `0x121E2B` runs bit exact on the firmware machine; the Leslie ring gap is not in it
 

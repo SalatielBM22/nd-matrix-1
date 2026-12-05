@@ -175,6 +175,9 @@ fn organ_row(ui: &mut egui::Ui, o: &mut FirmwareOptions) {
             let mut bass = next.b3_bass_processor == Some(true);
             checkbox(ui, &info::B3_BASS, &mut bass);
             next.b3_bass_processor = bass.then_some(true);
+            let mut b3p = next.b3_processor == Some(true);
+            checkbox(ui, &info::B3_PROC, &mut b3p);
+            next.b3_processor = b3p.then_some(true);
             let mut far = next.farfisa_processor == Some(true);
             checkbox(ui, &info::FARFISA, &mut far);
             next.farfisa_processor = far.then_some(true);

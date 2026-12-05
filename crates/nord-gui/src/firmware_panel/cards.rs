@@ -220,6 +220,10 @@ fn organ_card(ui: &mut Ui, o: &mut FirmwareOptions) {
                 toggle(ui, &info::B3_BASS, &mut bass);
                 o.b3_bass_processor = bass.then_some(true);
 
+                let mut b3p = o.b3_processor == Some(true);
+                toggle(ui, &info::B3_PROC, &mut b3p);
+                o.b3_processor = b3p.then_some(true);
+
                 let mut far = o.farfisa_processor == Some(true);
                 toggle(ui, &info::FARFISA, &mut far);
                 o.farfisa_processor = far.then_some(true);

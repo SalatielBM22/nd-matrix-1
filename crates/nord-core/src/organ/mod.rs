@@ -13,6 +13,10 @@ mod b3_bass_stage;
 mod b3_bass_stage_tests;
 mod b3_bass_state;
 mod b3_bass_voice;
+mod b3_fw_keys;
+mod b3_fw_stage;
+#[cfg(test)]
+mod b3_fw_stage_tests;
 mod b3_keys;
 mod b3_tail;
 mod b3_weights;
@@ -233,6 +237,9 @@ pub struct OrganLayer {
     /// Opt-in B3 Bass processor stage (`set_b3_bass_processor`, `b3_bass_stage.rs`).
     b3_bass_processor: bool,
     b3_bass: Option<Box<b3_bass_stage::B3BassStage>>,
+    /// Opt-in B3 processor stage (`set_b3_processor`, `b3_fw_stage.rs`).
+    b3_fw_processor: bool,
+    b3_fw: Option<Box<b3_bass_stage::B3BassStage>>,
     lane_mixer: LaneMixer,
     weight_state: WeightState,
     tonewheel_phases: [f32; NUM_TONEWHEELS],
@@ -333,6 +340,8 @@ impl OrganLayer {
             farfisa_processor: false,
             b3_bass_processor: false,
             b3_bass: None,
+            b3_fw_processor: false,
+            b3_fw: None,
             lane_mixer: LaneMixer::new(sample_rate),
             weight_state: WeightState::new(sample_rate, [8, 8, 8, 0, 0, 0, 0, 0, 0]),
             tonewheel_phases: [0.0; NUM_TONEWHEELS],
@@ -409,6 +418,7 @@ impl OrganLayer {
             self.note_gains[idx] = gain.clamp(0.0, 1.0);
             self.b3_weights.mark();
             self.b3_bass_key(idx, true);
+            self.b3_fw_key(idx, true);
             self.farfisa_key(idx, true, gain.clamp(0.0, 1.0));
             let drawbars = *self.active_drawbars();
             self.weight_state.key_down(
@@ -436,6 +446,7 @@ impl OrganLayer {
             self.held_notes[idx] = false;
             self.b3_weights.mark();
             self.b3_bass_key(idx, false);
+            self.b3_fw_key(idx, false);
             self.farfisa_key(idx, false, 0.0);
             self.weight_state.key_up(idx as u8);
             self.active_key_count = self.active_key_count.saturating_sub(1);
@@ -477,7 +488,8 @@ impl OrganLayer {
             || (self.firmware_weights() && self.weight_state.active())
             || (self.b3_weights_active() && self.b3_weights.active())
             || self.farfisa_keys_sounding()
-            || self.b3_bass_sounding();
+            || self.b3_bass_sounding()
+            || self.b3_fw_sounding();
         let idle = !busy && self.click_env < 1e-6 && self.click_bp_state[0].abs() < 1e-6;
         let (tw_buses, lanes) = self.render_tonewheel_lanes_sharing(inv_fs, shared, !idle);
         if idle {

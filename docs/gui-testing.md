@@ -199,6 +199,7 @@ Mod 1 / Mod 2 controls send only the edit they own (`bay_effects/mod_touch.rs`):
 | `--b3-tail on\|off` (Organ: B3 tail) | B3 processor-tail response (`docs/research/b3-vox-video-gap.md`) | EMPIRICAL |
 | `--rotary-drive engine\|unity\|scaled` (Organ: Rotary drive) | `tanh(g x)`, `tanh(g x)/g`, or drive/10 (`docs/research/b3-rotary.md`) | EMPIRICAL |
 | `--b3-bass-processor on\|off` (Organ: B3 Bass processor) | B3 Bass key stage (generator weights, window words, line gain of `0x122296`); replaces the B3 tail | MIXED |
+| `--b3-processor on\|off` (Organ: B3 processor) | B3 key stage on the firmware processor `0x121E2B` (generator weights, window words per footage); replaces the B3 tail | MIXED |
 | `--farfisa-processor on\|off` (Organ: Farfisa processor) | Key-down weights and line gain of the Farfisa processor `0x122B85` (Farfisa wheels source; partial) | ASSUMED |
 | `--leslie firmware\|engine` (Organ: Leslie) | Firmware Leslie processor instead of the engine rotary (`docs/research/fx-leslie.md`) | MIXED (routine VERIFIED, ring EMPIRICAL) |
 | `--leslie-ring firmware\|advance\|frozen` (Organ: Ring) | History ring pointers of the firmware Leslie: advance (default), booted pass routine, first oracle state | EMPIRICAL |

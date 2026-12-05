@@ -67,7 +67,7 @@ def cmd_capture(a: argparse.Namespace) -> int:  # pragma: no cover - needs the A
     emu, _ = aec.settled_emulator(a.code, a.sram, a.cache)
     mp.ensure_scratch(emu)
     store = next(s for s in aec.first_store_per_layer(aec.find_stores(emu)) if s.kind == "organ")
-    mp.install_model(emu, store, 5)
+    mp.install_model(emu, store, a.model)
     msgs = [m.to_dict() for m in emu.messages]
     rec = emu.read32(ob.RECORD_TABLE)
     for k, v in enumerate(int(c) for c in a.drawbars):
@@ -108,6 +108,7 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--drawbars", default="888888888")
     c.add_argument("--first", type=int, default=24)
     c.add_argument("--last", type=int, default=108)
+    c.add_argument("--model", type=int, default=5)
     c.add_argument("--cache", type=Path)
     return cmd_capture(ap.parse_args(argv))
 
