@@ -18,8 +18,15 @@ const READN_MAX: u32 = 4;
 /// ASSUMED: SY idle voice mask DM words (`tools/arm_dsp_return.py`, from the oracle run); confirm
 /// by reading DM `0x92196` from a SY oracle run with all voices idle.
 const IDLE_MASK: u32 = 0x92196;
-/// ASSUMED: SY release mask DM words, answered 0 (same source and check as `IDLE_MASK`).
+/// ASSUMED: SY release mask DM words (same source and check as `IDLE_MASK`); the release state
+/// `0x1C083C` sets bit `k` (`docs/research/sy-live-chip.md` s2, `dsp-to-arm-return.md`).
 const RELEASE_MASK: u32 = 0x9219A;
+/// Voice state word the ARM sends to prepare a voice. EMPIRICAL: with a bound sample the live SY
+/// moves a voice from this state to `0x1C083C` in the same pass (`golden-audio.md` s8, voice 0
+/// `0x1C07B0` to `0x1C083C`), and the ARM then polls the release bit.
+const PREPARE_STATE: u32 = 0x1C07CD;
+/// Voice state words that leave the release state (go, reset, idle).
+const LEAVE_RELEASE_STATES: [u32; 3] = [0x1C084C, 0x1C0794, 0x1C07B0];
 /// ASSUMED: SY voice count (`tools/arm_dsp_return.py`).
 const VOICES: u32 = 56;
 /// ASSUMED: DM address of the SY voice-state word of voice 0 (`tools/arm_dsp_return.py`).
@@ -36,6 +43,11 @@ const BUSY_STATES: [u32; 2] = [0x1C07CD, 0x1C084C];
 pub struct DspReturn {
     pub shadow: HashMap<(u32, u32, u32), u32>,
     pub sy_idle: u64,
+    /// Voices the model holds in the release state: set by a PREPARE message, cleared by go,
+    /// reset or idle. ASSUMED stand-in for the live chip layer of `arm_dsp_return.py` (the ARM
+    /// polls the bit inside the tick that sends PREPARE, before the DSP runs, so a live read
+    /// cannot see it, `sy-live-chip.md` s1); the real SY needs about one pass for it.
+    pub sy_release: u64,
     pub reads: u64,
     seen: usize,
 }
@@ -45,6 +57,7 @@ impl Default for DspReturn {
         Self {
             shadow: HashMap::new(),
             sy_idle: (1u64 << VOICES) - 1,
+            sy_release: 0,
             reads: 0,
             seen: 0,
         }
@@ -78,6 +91,11 @@ impl DspReturn {
                 } else if BUSY_STATES.contains(&m.word2) {
                     self.sy_idle &= !bit;
                 }
+                if m.word2 == PREPARE_STATE {
+                    self.sy_release |= bit;
+                } else if LEAVE_RELEASE_STATES.contains(&m.word2) {
+                    self.sy_release &= !bit;
+                }
             }
         }
     }
@@ -99,7 +117,7 @@ impl DspReturn {
         if (IDLE_MASK..IDLE_MASK + 2).contains(&dm) {
             Some((self.sy_idle >> (32 * (dm - IDLE_MASK))) as u32)
         } else if (RELEASE_MASK..RELEASE_MASK + 2).contains(&dm) {
-            Some(0)
+            Some((self.sy_release >> (32 * (dm - RELEASE_MASK))) as u32)
         } else {
             None
         }
@@ -212,6 +230,29 @@ mod tests {
         assert_eq!(mask, [0xFFFF_FFFD, 0x00FF_FFFF]);
         r.sync(&log); // same log again: nothing is observed twice
         assert_eq!(r.shadow.len(), 2);
+    }
+
+    #[test]
+    fn a_prepared_voice_raises_its_release_bit_until_go_reset_or_idle() {
+        let mut r = DspReturn::default();
+        let state = |k: u32, w: u32| msg(1, 3, STATE_BASE + STATE_STRIDE * k, w);
+        let mut mask = [0u32; 2];
+        r.read(SY_CHIP, RELEASE_MASK, &mut mask);
+        assert_eq!(mask, [0, 0], "nothing prepared: no voice in release");
+        r.observe(&state(0, 0x1C07CD));
+        r.observe(&state(33, 0x1C07CD));
+        r.read(SY_CHIP, RELEASE_MASK, &mut mask);
+        assert_eq!(
+            mask,
+            [1, 1 << 1],
+            "voices 0 and 33 (word 1 bit 1) reached release"
+        );
+        r.observe(&state(0, 0x1C084C));
+        r.read(SY_CHIP, RELEASE_MASK, &mut mask);
+        assert_eq!(mask, [0, 1 << 1], "go leaves the release state");
+        r.observe(&state(33, 0x1C0794));
+        r.read(SY_CHIP, RELEASE_MASK, &mut mask);
+        assert_eq!(mask, [0, 0], "reset clears");
     }
 
     #[test]

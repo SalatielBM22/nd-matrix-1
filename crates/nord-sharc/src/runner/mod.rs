@@ -28,6 +28,7 @@ pub mod lle_system;
 pub mod msg;
 pub mod pass;
 pub mod pass_sched;
+pub mod pcm_feed;
 pub mod periph_run;
 pub mod ring_trace;
 pub mod rt_sched;

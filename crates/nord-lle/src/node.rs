@@ -196,6 +196,13 @@ impl BusNode for TierNode {
         }
     }
 
+    fn set_pcm_feeds(&mut self, feeds: Vec<nord_sharc::runner::pcm_feed::PcmFeed>) -> bool {
+        match &mut self.body {
+            Body::Pass(n) => n.set_pcm_feeds(feeds),
+            Body::Other(n) => n.set_pcm_feeds(feeds),
+        }
+    }
+
     fn run_pass(&mut self, input: &[Frame]) -> Result<Vec<Frame>, String> {
         self.sync()?;
         let t = Instant::now();

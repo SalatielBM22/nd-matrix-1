@@ -36,6 +36,11 @@ pub trait BusNode {
     fn core_mut(&mut self) -> Option<&mut crate::core::Core> {
         None
     }
+    /// Gives an SY node decoded PCM feeds for its source rings (`pcm_feed.rs`); `false` when the
+    /// node is not an SY.
+    fn set_pcm_feeds(&mut self, _feeds: Vec<crate::runner::pcm_feed::PcmFeed>) -> bool {
+        false
+    }
     /// Runs one pass with `input` (exactly `in_frames()` frames) and returns the frames produced.
     fn run_pass(&mut self, input: &[Frame]) -> Result<Vec<Frame>, String>;
     /// Runs a pass with additional, separately routed frame ports. The default node ignores ports.

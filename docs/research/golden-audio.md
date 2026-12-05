@@ -125,6 +125,122 @@ The first missing step is therefore on the ARM side, before the FIFO: the recall
 
 Not changed: no harness fix is made. Binding a sample is a model addition (ARM storage), not a wiring gap, and needs a local `.nsmp4` from the factory backup at run time (D20). Smallest next step, in order: (1) a Rust `bind_samples` beside `sound_bind.rs` reading `DIR/arm/sample.nsmp4`, run after the recall and before the note; (2) re-run `sy-key` and read the `posts=` line: if the SY now gets about 306 messages the voice start is alive and the remaining question is OQ22 (`e`) and the pace, tested then; (3) for `smp-key` a piano program plus `bind_piano`. The new `posts=` line in `lle_golden` and `sample_layer_gate` give the before and after numbers.
 
+## 8. A bound sample starts the SY voice, but the SY stays silent (2026-12-04)
+
+- **Checked:** 2026-12-04, local v1.66 images (`C:/tmp/lledir3`), `arm/eeprom-sample.bin` ("Acoustic Guitar"), `arm/sample.nsmp4` = member `Samp Lib/Accordion_Harm/Carina Accordion 1_PS 4.1.nsmp4` of the factory backup (1,098,416 bytes, extracted by hand, never committed). **Sources:** `crates/nord-lle/src/sample_bind.rs`, `golden/fw.rs`, `tests/sample_layer_gate.rs`, `tools/arm_sample_probe.py`.
+- **Question:** does binding one sample, as the Python harness does, make the golden `sy-key` sound (the next step of s7)?
+
+Change: `sample_bind::bind_samples` serves the `.nsmp4` as library entry 1 (`Library::sample_descriptor`: the lookup repeats the file length at `out + 4`), writes the one directory entry, runs the firmware's sample loader `0xC01D710C` (returns 0, "Sample is ok") and the slot binder `0xC01E5978` for each SAMPLE-flagged layer. The golden world runs it after the boot and before any note for `sy-key` when `DIR/arm/sample.nsmp4` exists (`Scenario::sample`); the `images` fingerprint carries the sample bytes (a directory without the file runs unbound as before).
+
+Result (2,500 ticks, one run, EMPIRICAL):
+
+| Step | Before (s7) | With the bind |
+|---|---|---|
+| Layer 0 `[[obj+0x4C0]]` | 0 | `1` (pool object), loader status 0 |
+| `sy posts=` | 290, after pass 2: 0 | **307**, after pass 2: **17**, all at pass 283 (the note on is at tick 312) |
+| SY voice 0 state `DM(0x92414)` | `0x1C07B0` (idle) for the whole run | `0x1C07B0` to `0x1C083C` at the note on, then unchanged to tick 2,400 (the note off at 1,562 sends nothing) |
+| pitch entries `DM(0x9354A..)`, step word `DM(0x9242D)` | 0 | 0 |
+| SY lane, host peak | 0, `silent` `7d2d3c8684678c25` | 0, `silent` `7d2d3c8684678c25` |
+
+The 17 messages are the voice setup: state `RESET 0x1C0794` twice, voice parameters `DM(0x92416, 0x92420, 0x92421, 0x9240A..0x9240F, 0x92413)`, state `PREPARE 0x1C07CD`, then `0x92433`, `0x9243B`, `0x921A6`, `0x92432`. The step 1 finding of s7 is therefore fixed (the ARM now starts a SAMPLE voice, 306 to 307 SY messages as in the paced census), and the next missing step is after the PREPARE state: the ARM sends no `GO 0x1C084C` and nothing else for the SY, so the voice never plays and `e` (OQ22) is still never written.
+
+Checked and ruled out in the same run (local probes, not committed):
+
+- **Pace and groups:** all 17 messages arrive in one bus pass and the unpaced SY takes them in one interrupt; the state moves `0x1C07B0` to `0x1C083C`, so the SY processed the PREPARE group. A group-aware pace is not the cause.
+- **Return path:** the ARM's SPI reads of the SY (`DspReturn`, shadow plus idle mask only; the live layer of `arm_dsp_return.py` is not ported) stop at tick 330 (42,418 reads, constant to tick 2,000). Copying the SY's voice records `DM(0x92400..)` and `DM(0x92180..0x921BF)` into the return shadow every tick changed nothing (same message counts, same state): so the missing live layer is not what holds the ARM.
+- **Candidates left** (from [sy-fifo-pace-census](sy-fifo-pace-census.md) s5, none tried): the SPI1 poll feed of `arm_dsp_live --poll-advance 64` (D143: lets the ARM's voice gate run; the Python bind happens after the load and idle phases, 400 ticks later in a settled state), the stand-in sample in the SY flash (`--ns4b`, `epchain`), and the bind time (here at the end of the boot, there after the idle phase).
+
+`--matrix` (`sy-key`, 2,500 ticks, one run): `arm=sb sharc=interp` equal (65,054 superblock entries), the `AudioBus` and `ThreadedBus` (1 thread, the only threaded row this run printed) replays equal, `uop` rows `SKIPPED` (SY has no uop path); the bound sample does not touch tier or bus determinism. `smp-key` is unchanged (needs a piano program and `bind_piano`).
+
+Next smallest step: bind the sample after the idle phase (tick about 400, as the Python harness) instead of at the end of the boot, then add the SPI1 poll advance; read `sy posts=` and the voice state after each.
+
+## 9. Bind time, release poll and flash: the ARM still sends no GO (2026-12-04)
+
+- **Checked:** 2026-12-04, same images and sample as s8. **Sources:** `sample_bind_at.rs` (`BindAtArm`), `crates/nord-arm/src/machine/dsp_return.rs`, [sy-live-chip](sy-live-chip.md) s1 and s2, listing of `0xC01E2690..0xC01E3200` (capstone, local `bank0_CODE.bin`).
+- **Question:** which of bind time, SPI1 poll advance (D143) and the flash stand-in gets `GO 0x1C084C`, `DM(0x9354A..)` or a non-zero SY lane?
+
+| Step | Change | `sy posts=` | GO / pitch / lane |
+|---|---|---|---|
+| 1. Bind time | `BindAtArm` binds at tick 0, 100, 200, 300 (before the note at 312) or 400 (after it) | 307 / 17 for 0 to 300; 290 / 0 for 400 (no voice, the layer was empty at the note) | none |
+| 2. Poll advance | see below | 307 / 17, same 17 messages | none |
+| 3. Flash stand-in | not run: it feeds the SY, and the ARM never reaches its GO store | | |
+
+**Step 2 finding.** After the PREPARE state (`0x1C07CD`) the ARM polls SY `DM(0x9219A)` (the release mask) inside tick 313, the tick that sends it: 42,418 reads of `0x9219A` before it gives up (`pc 0xC01E26FC`: `tst cache, mask; beq` keeps polling while the bit is clear). `DspReturn` answered that word with a constant 0. The real SY sets bit `k` when voice `k` reaches the release state `0x1C083C`, which it does in the same pass (s8: `0x1C07B0` to `0x1C083C`), but the ARM polls before the engine delivers the tick's messages, so a live read cannot see it (the same ordering problem as [sy-live-chip](sy-live-chip.md) s1, `--poll-advance 64` there). The Rust return source has no live layer, so `DspReturn` now models the bit: PREPARE sets it, GO, reset or idle clear it (`sy_release`, ASSUMED, test `a_prepared_voice_raises_its_release_bit_until_go_reset_or_idle`). Effect: the wait passes at the first read (5 reads in tick 313 instead of 42,418), `0xC01E270C` and `0xC01E28E0` are hit once.
+
+**Where the ARM stops.** With the wait passing, hit counters (probe, not committed) show the ARM continues through `0xC01E28E0`, `0xC01E2A84`, `0xC01E28FC` and `0xC01E29A4` (the per-voice table call at `[voice + 0x30]`), then leaves the function. The two stores of `0x1C084C` (literal `0xC01E31C4`, loaded at `0xC01E2C2C` and `0xC01E2F54`, inside the dispatch on `[voice + 0x30]` at `0xC01E2AE8`) are never executed, and the dispatch entry `0xC01E2AD4` is never hit. No SY message follows the 17 and the note off sends none. Result at 2,500 and 6,000 ticks: `sy` and host `silent` (`7d2d3c8684678c25`, `355633b0983d6065`), pitch entries and `DM(0x9242D)` 0.
+
+So the blocker is ARM side and later than the release wait: the voice object state `[voice + 0x30]` that the dispatch needs is not reached. What sets it is not known here (the Python runs reached GO with the same ARM code and a live chip, so something the chip, or the harness around it, provides after PREPARE differs: candidates are an SY reply read other than `0x9219A` and `0x92196`, a timer or interrupt event the Python harness injects, or the SPI1 stand-in RAM of D143). Next smallest step: in the Python run that reaches GO (`arm_dsp_live.py --poll-advance 64 --return-path`, Acoustic Guitar, `--ns4b`), log `[voice + 0x30]` and every `0xC0066E64` / `0xC00119A4` read and interrupt injection between PREPARE and GO, and compare with the Rust run; add the first difference.
+
+## 10. Python against Rust: a clock inside the interrupt and a PREPARE gap get the ARM to GO and `sy-key` is `driven` (DC only, see s11) (2026-12-04)
+
+- **Checked:** 2026-12-04, same images and sample as s8. **Sources:** `tools/arm_dsp_live.py --poll-advance 64 --return-path` (Acoustic Guitar, `--ns4b`) traced with a wrapper outside the repo, Rust probes with `Hook::Count` (not committed), listings of `0xC01E2690..0xC01E3200`, `0xC0011B60..0xC0011D0C`, [sample-voice-gate](sample-voice-gate.md).
+- **Question:** why does the ARM never reach `GO 0x1C084C` in Rust, and what does the SY do once it does?
+
+**Finding 1: the voice update runs inside the timer interrupt, where time stands still.** After the note (tick 312) tick 313 retires 2,200,000 instructions instead of about 200,000: the extra 2,000,000 are the cap of `call_preserving` for the injected timer interrupt (`Machine::inject_irq`), which runs `0xC01E24F0` (hit count 1, entered from the interrupt, not from the main loop that sits in the idle loop `0xC00A03D8..0xC00A0484`). Inside it the wait loops read the tick word `0x80001DC0`, which is frozen while the real timer is on (`tick_step` 0: only the interrupt counts), so a deadline never passes. The only exits left are the SPI words: the first loop (`0xC01E29A4`, threshold `status * 15 * 16`) and the second (`0xC01E3114`, exit when `[sp + 0x108] >= 4 or 6`) both read `0xC0011B60`, the SPI word read `(ctx, chan, cmd, out)` (two 16 bit RX reads composed into `*out`). In Rust the SPI window returns 0, so the second loop spins 1,948 to 6,472 times until the cap discards all of it (`call_preserving` restores the registers): no GO store, no message. In Python the SPI registers are plain RAM, so the loops see the test pattern cycle `0, 3, 1, 0x3F, 0x10001, 0x80000000, 0x0F0F0F0F, 0xFFFFFFFF` (D143) and exit.
+
+**Fix 1 (ASSUMED step): the tick word counts inside an interrupt.** `Machine::irq_tick_step` (default 0, frozen as before) makes `inject_irq` run the handler with the tick word advancing that many counts per read, continuing from the value the firmware holds, then freezes it again. `BindAtArm` sets it to `IRQ_TICK_STEP = 1` at the bind. The deadlines now pass, the loops leave by their timeout path and the ARM sends the same 23 SY messages as Python, ending in GO `0x1C084C`: identical run (hash `558156a76494eca1`) for steps 1, 4, 64 and 1000, and identical to the first version of this section, which stood in the SPI word read `0xC0011B60` with Python's RAM cycle instead (that hook, `Hook::SpiWordRead`, is removed). Tests: `the_tick_word_counts_inside_an_interrupt_only_when_asked`, `the_voice_update_reaches_go_once_time_runs_inside_the_interrupt`.
+
+**Finding 2: PREPARE and GO reach the SY in one pass.** Python spaces them 10 SY passes apart (pass 814 to 824) while the ARM waits `0x3C0 + 0x78` timer counts; the Rust ARM now waits them out, but inside one interrupt where no DSP runs, so the engine delivers PREPARE, the six words and GO before the same SY pass. With GO in the same pass the voice stays `silent` (`7d2d3c8684678c25`, `posts=313 after-pass-2=23 last-pass=283`).
+
+**Stand-in (ASSUMED): `BindAtArm::with_prepare_hold(12)`.** Still needed with the clock (hold 0 stays `silent`, `7d2d3c8684678c25`). The messages sent after a voice PREPARE (`word2 == 0x1C07CD`, comm 3) wait 12 ticks before the SY sees them (`PREPARE_HOLD_TICKS`, in the fingerprint with the bind tick). Test: `messages_after_a_prepare_wait_for_the_hold`, and `sy_key_sounds_once_the_sample_is_bound_and_the_stand_ins_run` (needs `NS4_LLE_DIR`).
+
+| Hold (ticks) | `sy` lane at 2,500 ticks | peak | first non-zero frame | last SY pass |
+|---|---|---|---|---|
+| 1 | `silent` `7d2d3c8684678c25` | 0 | none | 283 |
+| 3 | `driven` `b135c09711ced221` | `3d5cf1fe` | 570 | 285 |
+| 6 | `driven` `111f02b5401beeb1` | `3d5cf1fe` | 576 | 288 |
+| 12 (used) | `driven` `558156a76494eca1` | `3d5cf1fe` | 586 | 293 |
+| 30 | `driven` `1525ea08d8700091` | `3d5cf1fe` | 620 | 310 |
+
+The peak is the same for every hold of 3 or more, the onset moves with the hold. **`--matrix`, `sy-key`, 2,500 ticks:** host and `sy` `driven` `558156a76494eca1`, `arm=sb sharc=interp` equal (65,566 superblock entries), `AudioBus` and 1-thread `ThreadedBus` replays equal; the `uop` rows are skipped (the SY and SMP run `SyModel::pass`, no uop path). Digests are local pins only.
+
+**Still open.** The hold stands in for the DSPs running during the ARM's wait: the principled fix lets the engine run SY passes while the interrupt waits (the interrupt would have to yield to the bus, not only count time). Nothing here proves the 12 tick hold or the counts per read against the hardware; what runs is the SY voice state machine on the Python message log; its output is a DC level (s11). The peak `3d5cf1fe` (0.054) is a DC level, see s11. `smp-key` still needs a piano program and `bind_piano`.
+
+## 11. What `driven` means here: a DC level, and the pitch entry `e` is never written (2026-12-04)
+
+- **Checked:** 2026-12-04, `sy-key` at 2,500 ticks, bind at 200, note 60 at tick 312, clock and hold of s10. **Sources:** a probe test (not committed) that stepped the engine and read the SY core (`Core::dm_read`, `Core::watch` on `DM(0x93500..0x935A0)`), the host stereo buffer. **Question (peer, PR 804):** after GO, is `DM(0x9354A + index)` written, by whom, and does the rendered note have the pitch of key 60?
+
+| Tick | `DM(0x92414)` voice 0 | `DM(0x9242D)` | `DM(0x9354A..0x9357F)` | Window words that are non-zero |
+|---|---|---|---|---|
+| 305, 311 (before the note) | `0x1C07B0` idle | 0 | all 0 | `0x93580`, `0x9358E..0x9359F`: list links and `0x28`, `1` constants |
+| 313 (PREPARE sent, held) | `0x1C07B0` | 0 | all 0 | same 17 words |
+| 316, 320 (PREPARE seen) | `0x1C083C` release | 0 | all 0 | same |
+| 325 to 2,499 (GO seen) | `0x1C0851` playing | 0 | all 0 | same |
+
+- **(1, 2) VERIFIED by the probe above:** the pitch entries stay 0 for the whole run, the step word `DM(0x9242D)` stays 0, and the data watch on `DM(0x93500..0x935A0)` logged 0 writes. The 17 non-zero words are the same before the note, so they are the SY image defaults, not stores of this run. Nothing, neither the SY code, the ARM messages, a hook nor a DMA, writes `e`. The stand-ins (`irq_tick_step`, `with_prepare_hold`) only move time and message delivery; none injects a value into the SY.
+- **(3) What `driven` is:** the host and `sy` buffers hold a constant `-0.0539417` from frame about 836 to the end (min `-0.05394172`, max 0, 4,520 frames, first non-zero frame 586, ramping from `-2.5e-4`); zero rising zero crossings. It is the voice's DC level with no oscillation, which fits `e` = 0: the step is `ratio(e) * 0.05 / word` ([sy-pitch-entry-writer](sy-pitch-entry-writer.md)), so a zero entry gives a stopped oscillator. The earlier label "sounds" in s10 and the PR text was wrong: `driven` only says the peak is above 0 and the first non-zero frame exists.
+- **(4) Pitch of note 60:** not measurable: there is no fundamental (DC). The note-60 comparison has to wait for `e`.
+
+**OQ22 (the writer of `e`) is narrowed, not answered.** New in this PR: the ARM now takes a sample voice from PREPARE to GO and the SY reaches the playing state `0x1C0851` with the same 23 messages as Python, so the missing pitch entry is not an ARM message gap before GO (EMPIRICAL, run above). The writer is still one of the paths listed in OQ22: a DSP-side transfer (SPI flash or external-port DMA, the AMI banks) the engine does not run, or a later ARM message the Python run also lacks. The Python run itself has the same open question ([sy-pitch-entry-writer](sy-pitch-entry-writer.md)), so the next step is not a Rust fix but the flash directory model of D176/D196. `peak 3d5cf1fe` is the DC level, not a level to compare with the Python render.
+
+## 12. A modelled pitch entry makes the voice oscillate at the right rate, the sample data is still missing (2026-12-04)
+
+- **Checked:** 2026-12-04, `sy-key`, 2,500 to 6,000 ticks, bind at 200, note 60 at tick 312. **Sources:** probe tests (not committed), `nord_core::sinc::step_join` (`table_entry_for_key`, `unpack_ratio`), [sy-pitch-entry-writer](sy-pitch-entry-writer.md) s2.
+- **Question:** if `e` is supplied, does the SY voice play at the pitch of note 60, and is the writer then still the open gap?
+
+**Stand-in (ASSUMED): `BindAtArm::with_pitch_entry`.** Just before the GO state message of voice 0 it sends the SY a path 1 write `DM(0x9354A) = table_entry_for_key(key)` (slot 0, lane x low half, the slot the ARM's own pair block word selects, s11 and the pitch note s2), with `key` from the last note on. For key 60 that is `0x316` (ratio 0.2411). It is the entry the D65 model needs, not a value read from firmware: **the writer of `e` is still not found.** Tests: `the_pitch_entry_is_written_just_before_the_go_of_voice_zero`, `sy_key_oscillates_once_the_pitch_entry_is_written`.
+
+**Results (`sy-key` 2,500 ticks):** `sy posts=314 after-pass-2=24`, host and `sy` `driven` `02a3810ffbe602fd`, peak `3fadf27f` (1.357), first frame 586; `--matrix` equal (`arm=sb sharc=interp` 67,585 entries, `AudioBus` and 1-thread `ThreadedBus` replays). The output now oscillates (min -1.36, max 0.57) instead of holding -0.0539.
+
+**Pitch (EMPIRICAL, DFT of 4,000 frames at 43,402.34 Hz):** the strongest component is 2,192 Hz at key 60, 1,096 Hz when the entry is made for key 48 and 4,384 Hz for key 72 (checked with a temporary key offset, removed): the voice rate follows `e` exactly one octave per 12 semitones. The step is native: the ARM zone word `0x921A6 = 0x3c748500` equals `zone_word(60, 35054)`, `ratio(0x316) * 0.05 / word = 0.8077 = 35054 / 43402`, so the sample is read at its own rate. 2,192 Hz = 35054 / 16.0: **the voice plays a loop of 16 source samples**, not the accordion note. The fundamental of note 60 (261.6 Hz) is therefore not reached, and not because of the pitch: the sample data the SY reads is not the stream of the program (the ring refill from real sample data, D153, and the AMI banks are not modelled; the ring holds whatever the image default and the refill stand-in give).
+
+**OQ22 now:** the entry (writer) is a modelled stand-in and the rate is right; what is missing for a real tone at note 60 is the sample stream the voice reads (`sample-stream-audio.md`, `dsp-flash-dma-model.md`). The writer of `e` stays open on the hardware side.
+
+## 13. Decoded sample PCM fed into the voice ring: `sy-key` plays note 60 plus a strong 1.3 kHz is the sample's 5th harmonic (2026-12-04)
+
+- **Checked:** 2026-12-04, `sy-key`, 2,500 ticks (golden) and 9,000 ticks (gate test). **Sources:** `crates/nord-sharc/src/runner/pcm_feed.rs`, `crates/nord-lle/src/sample_pcm.rs`, [sample-stream-audio](sample-stream-audio.md) (D150, D154), `tests/sample_layer_gate.rs`.
+- **Question:** with the pitch entry modelled (s12), does a real sample stream turn the 16 sample loop into the note?
+
+**Stand-in (ASSUMED, as D150): the PCM feed.** The synthetic staging header (D111) makes the unpacker produce a 16 sample junk loop. The feed bypasses the unpacker: each refill writes the decoded PCM of the bound sample (`arm/sample.nsmp4`, root key 60 zone) into the 128 frame ring ahead of the read position (`DM(rec+0x2B) >> 25`), scaled 2^-6, through the 1 pole tail (`y = -c1 x + c0 y`, `c0`/`c1` = `rec+0x20/0x21`), and adds the unpacker credit (`rec+0x10`). `SyNode`, `TierNode` and `BusNode::set_pcm_feeds` carry it so the engine and the replays run the same feed (an earlier wiring in `send_nodes` alone had no effect on `LleEngine`).
+
+**Results (`sy-key` 2,500 ticks):** `sy posts=314`, host and `sy` `driven` `5e3317cbcd5a9fc1`, peak `3f124f9d`, first frame 586; `--matrix` equal (`arm=sb sharc=interp` 67,585 entries, `AudioBus` and 1-thread `ThreadedBus` replays).
+
+**Spectrum (EMPIRICAL, DFT, 4,096 frames at 43,402.34 Hz):** the output now has a component at 258 to 262 Hz (note 60 is 261.6 Hz) and its octave near 524 Hz; the 16 sample 2,192 Hz tone is gone. A second, equally strong component sits near 1,300 Hz. **Cause (EMPIRICAL, temporary probe on `ring_pcm` with no tail, 4,096 frames at 35,054 Hz from frames 2,000 and 8,000):** the decoded Carina Accordion 1 stroke itself peaks at 1,306 to 1,308 Hz, the 5th harmonic of 261.6 Hz (5 x 261.6 = 1,308); the voice plays the zone at its native rate, so it is the sample's content, not the feed or the tail. Gate test `sy_key_plays_note_60_once_the_sample_stream_is_fed` asserts only that 258 to 265 Hz carries more than half of the strongest bin from 80 Hz to 3 kHz.
+
+**PREPARE hold sweep (EMPIRICAL, `sy-key` 2,500 ticks, `PREPARE_HOLD_TICKS` temporarily 3 / 6 / 12 / 30):** first frame 570 / 576 / 586 / 620, peak `3f124f9d` at 3, 6 and 12 (`3f0fa2ea` at 30), hashes differ. The hold moves the onset and the exact digest, not the pitch or the level, so it is a timing stand-in; the pin must be written with the committed 12.
+
+**OQ22 now:** with the entry (s12) and the sample stream (this section) modelled the golden sounds like a note 60 sample voice. Still modelled, not real: the entry `e` (hardware writer open), the PCM feed instead of the unpacker, the 12 tick PREPARE hold. Open: the level against the oracle (the Python runs in `C:/tmp/pyrun` carry no sample PCM and report no lane peak, so there is no level to compare; it needs a `sharc-ref` run of this program through `tools/sample_stream_audio.py`, which needs the factory backup and `unicorn`), `smp-key`.
+
 ## Implications
 
 - A tier, bus or live change that moves one sample, one message or one core register shows up as a differing row, with the digest line of the chip that moved first.
@@ -133,7 +249,7 @@ Not changed: no harness fix is made. Binding a sample is a model addition (ARM s
 
 ## Follow-ups
 
-- ~~Turn on `sy-key` and `smp-key`~~ done (see **SY and SMP scenarios**). Open, cause found in s7 (no sample bound, the ARM sends the SY nothing after the boot): they stay silent (`silent` hash `7d2d3c8684678c25` at 2,500 ticks), and D275 (pace 1 by default, 2026-12-01) did not change that: the golden nodes replay the boot log and stay unpaced because its command groups need one interrupt, so the pace is not why the golden is silent ([sy-fifo-pace-census](sy-fifo-pace-census.md) s5, [sy-fifo-bias-census-rerun](sy-fifo-bias-census-rerun.md)); the `state` pin is what can disagree.
+- ~~Turn on `sy-key` and `smp-key`~~ done (see **SY and SMP scenarios**). Open, cause found in s7 (no sample bound, the ARM sends the SY nothing after the boot) and the first step fixed in s8 (a bound sample gives the SY 307 messages and a PREPARE state, still `silent`; s9: bind time and the release poll are not the cause, the ARM never reaches its GO store; s10: an SPI word stand-in and a PREPARE hold make `sy-key` `driven`, `smp-key` still silent): they stay silent (`silent` hash `7d2d3c8684678c25` at 2,500 ticks), and D275 (pace 1 by default, 2026-12-01) did not change that: the golden nodes replay the boot log and stay unpaced because its command groups need one interrupt, so the pace is not why the golden is silent ([sy-fifo-pace-census](sy-fifo-pace-census.md) s5, [sy-fifo-bias-census-rerun](sy-fifo-bias-census-rerun.md)); the `state` pin is what can disagree.
 - PR 721 (lockstep, golden and crossed tier tests) and PR 722 (threaded bus FIFO fix) are merged; this change turns `tier_fixtures` into a public module and adds `golden`. PR 731 (`audio_compare`, merged) compares two renders by ear-level metrics (envelope, spectrum); this work compares bit digests. `lle_golden` can write the WAVs of a failing row for it; nothing is duplicated.
 - Longer runs (`--ticks`) until a chip speaks, then re-pin and read the `driven` labels.
 - In-block sample offsets: when the engine applies `handle_event_at` offsets, extend the live test with offsets that cross a tick boundary.

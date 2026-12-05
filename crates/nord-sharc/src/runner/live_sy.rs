@@ -95,6 +95,8 @@ pub struct SyModel {
     pub bus_file: Option<std::fs::File>,
     queue: VecDeque<(u32, u32)>,
     staged: [bool; VOICES as usize],
+    /// Decoded PCM feeds of the source rings (the unpacker bypassed, `pcm_feed.rs`).
+    pub pcm_feeds: Vec<super::pcm_feed::PcmFeed>,
     pub stats: SyStats,
     frames: Vec<[u32; 2]>,
     error: Option<String>,
@@ -177,6 +179,7 @@ impl SyModel {
             bus_file: None,
             queue: VecDeque::new(),
             staged: [false; VOICES as usize],
+            pcm_feeds: Vec::new(),
             stats: SyStats::default(),
             frames: Vec::new(),
             error: None,
@@ -299,6 +302,9 @@ impl SyModel {
                     .map_err(|a| format!("refill: bad address {a:#x}"))?;
             }
             self.stats.refills += 1;
+        }
+        for f in &mut self.pcm_feeds {
+            f.apply(core)?;
         }
         Ok(())
     }
