@@ -6,13 +6,14 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [D290](#d290-the-vox-organ-side-level-is-the-real-firmware-lane-the-k-gap-is-downstream-no-default-flips) | 2026-12-05 | The Vox organ-side level is the real firmware lane; the `K` gap is downstream; no default flips | accepted |
+| [D289](#d289-the-b3-percussion-gain-is-the-firmware-dry-gain-07-opt-in-the-block-ratios-are-not-wired) | 2026-12-05 | The B3 percussion gain is the firmware dry gain 0.7, opt-in; the block ratios are not wired | proposed |
 | [D288](#d288-the-b3-key-stage-on-the-firmware-processor-0x121e2b-is-opt-in---b3-processor-on-its-dry-lines-equal-the-oracle-the-clip-score-does-not-move) | 2026-12-05 | The B3 key stage on the firmware processor `0x121E2B` is opt-in (`--b3-processor on`); its dry lines equal the oracle, the clip score does not move | proposed |\n| [D286](#d286-the-b3-processor-0x121e2b-runs-bit-exact-on-the-firmware-machine-the-leslie-ring-gap-is-not-in-it) | 2026-12-05 | The B3 processor `0x121E2B` runs bit exact on the firmware machine; the Leslie ring gap is not in it | proposed |
 | [D287](#d287-the-other-core-window-0x0a200000-is-an-opt-in-link-between-chips-nothing-changes-by-default) | 2026-12-05 | The other-core window `0x0A200000` is an opt-in link between chips (`NS4_LLE_CORE_ALIAS`); nothing changes by default | accepted |
-| [D285](#d285-the-vox-tone-word-drawbar-9-sets-the-output-stage-gain-targets-in-the-opt-in-vox-path-no-default-flips) | 2026-12-05 | The Vox tone word (drawbar 9) sets the output stage gain targets in the opt-in Vox path; no default flips | accepted |
-| [D290](#d290-the-vox-organ-side-level-is-the-real-firmware-lane-the-k-gap-is-downstream-no-default-flips) | 2026-12-05 | The Vox organ-side level is the real firmware lane; the `K` gap is downstream; no default flips | accepted |
 | [D286](#d286-the-b3-processor-0x121e2b-runs-bit-exact-on-the-firmware-machine-the-leslie-ring-gap-is-not-in-it) | 2026-12-05 | The B3 processor `0x121E2B` runs bit exact on the firmware machine; the Leslie ring gap is not in it | proposed |
-| [D283](#d283-the-live-engine-sy-and-smp-chips-burst-the-boot-log-then-pace-1-legacy-unpaced-opts-out) | 2026-12-05 | The live engine SY and SMP chips burst the boot log, then pace 1; `--legacy-unpaced` opts out | accepted |
+| [D285](#d285-the-vox-tone-word-drawbar-9-sets-the-output-stage-gain-targets-in-the-opt-in-vox-path-no-default-flips) | 2026-12-05 | The Vox tone word (drawbar 9) sets the output stage gain targets in the opt-in Vox path; no default flips | accepted |
 | [D284](#d284-the-real-b3-percussion-words-are-committed-as-data-only-the-native-percussion-constants-stay-assumed) | 2026-12-05 | The real B3 percussion words are committed as data only; the native percussion constants stay `ASSUMED` | accepted |
+| [D283](#d283-the-live-engine-sy-and-smp-chips-burst-the-boot-log-then-pace-1-legacy-unpaced-opts-out) | 2026-12-05 | The live engine SY and SMP chips burst the boot log, then pace 1; `--legacy-unpaced` opts out | accepted |
 | [D282](#d282-a-re-strike-under-the-damper-pedal-keeps-the-held-instance-ringing-by-default---legacy-piano-pedal-restrike-opts-out-flips-d263) | 2026-12-05 | A re-strike under the damper pedal keeps the held instance ringing by default; `--legacy-piano-pedal-restrike` opts out (flips D263) | accepted |
 | [D281](#d281-the-piano-layer-level-law-v--127-squared-is-the-default-the-real-layer-sender-was-run-end-to-end) | 2026-12-05 | The piano layer level law `(v / 127)^2` is the default; the real layer sender was run end to end | accepted |
 | [D280](#d280-firmware-piano-bus-stays-opt-in-the-verified-smp-stroke-to-dac-path-is-348-db-above-its-scale) | 2026-12-05 | `--firmware-piano-bus` stays opt-in: the verified SMP stroke to DAC path is 3.48 dB above its scale | accepted |
@@ -2937,6 +2938,16 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** the words are exact, their effect on the output is not; wiring them would swap one `ASSUMED` model for another.
 - **Alternatives:** wire an opt-in flag now (rejected: no oracle yet to choose the decay time); change the native constants to the ratios (rejected: same).
 - **Impact:** `crates/nord-core/src/organ/b3_perc_fw.rs`, `tools/arm_organ_perc.py`, [organ-engine](specs/organ-engine.md) 3.1.10, OQ19.
+### D289. The B3 percussion gain is the firmware dry gain 0.7, opt-in; the block ratios are not wired
+
+- **Status:** proposed 2026-12-05
+- **Decided by:** task brief of the coordinating session; the default flip needs the repo owner
+- **Context:** The oracle render of [organ-percussion-oracle](research/organ-percussion-oracle.md) shows that the B3 processor `0x121E2B` ignores the percussion block, key weight and carrier; enabling the percussion scales its output by exactly 0.700000 (`DM 0xB44C0`), for Normal and Soft, constant while enabled. The native model dips 0.708 for Normal only while the envelope sounds.
+- **Decision:** `--b3-percussion-gain on` (`OrganLayer::set_percussion_fw_gain`, `organ/percussion_fw_gain.rs`) applies 0.7 while the percussion is enabled on B3 layers; the default keeps the legacy dip. Native decay times and gains stay `ASSUMED` (the roles of `0xB44B8..0xB44BE` and the 3rd harmonic item are not confirmed).
+- **Why:** it is the one percussion effect the firmware processor verifiably has; the other ratios have no consumer in the replayed chain.
+- **Alternatives:** wire the 6.0x pole step and the soft / fast levels (rejected: no oracle effect, would swap one `ASSUMED` law for another); flip the default now (rejected: no hardware clip, owner decision).
+- **Impact:** `organ/{percussion_fw_gain,drawbar_sum,b3_weights}.rs`, `render_opts.rs`, `organ/b3_bass_fw/perc_oracle.rs`, [organ-engine](specs/organ-engine.md) 3.1.10, OQ19, ROADMAP.
+
 ### D290. The Vox organ-side level is the real firmware lane; the `K` gap is downstream; no default flips
 
 - **Status:** accepted 2026-12-05 (no default changes; `ModelDefault` on `Vox` stays `Legacy`)
