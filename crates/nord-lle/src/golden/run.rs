@@ -89,9 +89,27 @@ pub fn run_engine(
         }
         None => Vec::new(),
     };
+    let pokes = super::dm_dump::pokes_from_env()?;
+    let poke_at: Vec<usize> = {
+        let names = e.node_names();
+        pokes
+            .iter()
+            .map(|p| {
+                names
+                    .iter()
+                    .position(|n| *n == p.name)
+                    .ok_or_else(|| format!("NS4_LLE_DM_POKE: no chip {:?} in {names:?}", p.name))
+            })
+            .collect::<Result<_, _>>()?
+    };
     for t in 0..ticks {
         while let Some((_, ev)) = events.next_if(|(at, _)| *at <= t) {
             e.handle_event(ev);
+        }
+        for (p, &at) in pokes.iter().zip(&poke_at).filter(|(p, _)| p.tick == t) {
+            if let Some(c) = e.bus.nodes_mut()[at].core_mut() {
+                let _ = c.dm_write(p.addr, p.value);
+            }
         }
         e.step()
             .map_err(|f| format!("{} at tick {t}: {f}", sc.name))?;

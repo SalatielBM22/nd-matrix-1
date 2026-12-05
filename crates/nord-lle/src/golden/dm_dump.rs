@@ -47,6 +47,47 @@ pub fn line(r: &Range, words: &[u32]) -> String {
     format!("dm {} {:#x}: {}", r.name, r.base, body.join(" "))
 }
 
+/// One `NS4_LLE_DM_POKE` item: write `value` to `DM(addr)` of chip `name` before tick `tick`.
+///
+/// `NS4_LLE_DM_POKE=name:ADDR:VALUE:TICK,...` (hex ADDR and VALUE, decimal TICK). An experiment
+/// aid for "what if this word were set" questions on a run (round 35 of
+/// `docs/research/lle-fx-stage-install.md`); unset, nothing happens.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Poke {
+    pub name: String,
+    pub addr: u32,
+    pub value: u32,
+    pub tick: u64,
+}
+
+/// Parses the `NS4_LLE_DM_POKE` text; a malformed item is an error naming it.
+pub fn parse_pokes(spec: &str) -> Result<Vec<Poke>, String> {
+    let hex = |s: &str| u32::from_str_radix(s.trim_start_matches("0x"), 16);
+    spec.split(',')
+        .filter(|s| !s.is_empty())
+        .map(|item| {
+            let bad = |e: String| format!("NS4_LLE_DM_POKE item {item:?}: {e}");
+            let p: Vec<&str> = item.split(':').collect();
+            let [name, addr, value, tick] = p[..] else {
+                return Err(bad("want name:ADDR:VALUE:TICK".into()));
+            };
+            Ok(Poke {
+                name: name.into(),
+                addr: hex(addr).map_err(|e| bad(e.to_string()))?,
+                value: hex(value).map_err(|e| bad(e.to_string()))?,
+                tick: tick
+                    .parse()
+                    .map_err(|e: std::num::ParseIntError| bad(e.to_string()))?,
+            })
+        })
+        .collect()
+}
+
+/// The pokes requested by the environment (none when unset).
+pub fn pokes_from_env() -> Result<Vec<Poke>, String> {
+    std::env::var("NS4_LLE_DM_POKE").map_or(Ok(vec![]), |s| parse_pokes(&s))
+}
+
 /// Opt-in per tick trace: `NS4_LLE_DM_TRACE=name:BASE:LEN,...` and `NS4_LLE_DM_TRACE_FILE=PATH`.
 ///
 /// Appends one `tick name BASE: words` line per range after every tick (read only; unset, nothing
@@ -127,6 +168,25 @@ mod tests {
 1 dm x 0x10: 00000003 00000004
 "
         );
+    }
+
+    #[test]
+    fn pokes_parse_and_bad_items_are_errors() {
+        let p = parse_pokes("fx1:c2893:3f800000:100,fx1:0xC2894:1:7").unwrap();
+        assert_eq!(
+            p[0],
+            Poke {
+                name: "fx1".into(),
+                addr: 0xC2893,
+                value: 0x3F80_0000,
+                tick: 100
+            }
+        );
+        assert_eq!((p[1].addr, p[1].value, p[1].tick), (0xC2894, 1, 7));
+        assert!(parse_pokes("fx1:c2893:3f800000").is_err());
+        assert!(parse_pokes("fx1:zz:1:1").is_err());
+        assert!(parse_pokes("fx1:1:1:x").is_err());
+        assert!(parse_pokes("").unwrap().is_empty());
     }
 
     #[test]
