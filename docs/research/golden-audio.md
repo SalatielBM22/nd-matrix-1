@@ -235,7 +235,7 @@ The peak is the same for every hold of 3 or more, the onset moves with the hold.
 
 **PREPARE hold sweep (EMPIRICAL, `sy-key` 2,500 ticks, `PREPARE_HOLD_TICKS` temporarily 3 / 6 / 12 / 30):** first frame 570 / 576 / 586 / 620, peak `3f124f9d` at 3, 6 and 12 (`3f0fa2ea` at 30), hashes differ. The hold moves the onset and the exact digest, not the pitch or the level, so it is a timing stand-in; the pin must be written with the committed 12.
 
-**OQ22 now:** with the entry (s12) and the sample stream (this section) modelled the golden sounds like a note 60 sample voice. Still modelled, not real: the entry `e` (hardware writer open), the PCM feed instead of the unpacker, the 12 tick PREPARE hold. Open: the level against the Python render, `smp-key`.
+**OQ22 now:** with the entry (s12) and the sample stream (this section) modelled the golden sounds like a note 60 sample voice. Still modelled, not real: the entry `e` (hardware writer open), the PCM feed instead of the unpacker, the 12 tick PREPARE hold. Open: the level against the oracle (the Python runs in `C:/tmp/pyrun` carry no sample PCM and report no lane peak, so there is no level to compare; it needs a `sharc-ref` run of this program through `tools/sample_stream_audio.py`, which needs the factory backup and `unicorn`), `smp-key`.
 
 ## Implications
 
