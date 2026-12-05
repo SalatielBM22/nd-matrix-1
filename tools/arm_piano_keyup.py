@@ -13,7 +13,9 @@ ramp from the voice block) and ramp writes. Times are in timer ticks of 41.67 us
 
 Scenarios (`SCENARIOS`): plain, a (key-up under the pedal, then lift), a2 (pedal pressed after
 the strike), c (lift first, key-up after), d (re-strike under the pedal), half (CC64 = 64; `--cc`
-replaces the value), b (lift long after the key-up), again / again_pedal (a second note after a key-up; needs `--skip-spin`).
+replaces the value), b (lift long after the key-up), again / again_pedal (a second note after a
+key-up). Pass `--skip-spin` for every scenario that has a key-up followed by more steps (s4 of
+`docs/research/piano-pedal-keyup.md`: without it the MIDI consumer dies after the first key-up).
 Findings: `docs/research/piano-pedal-keyup.md`. Only derived numbers are printed (no file bytes).
 """
 
@@ -192,8 +194,9 @@ PUMP_GUARD = 0x8000C004
 
 
 def spin_units(counter: int, target: int) -> int:
-    """Counter units the wait still needs at `counter` for `target` (0 when it has passed)."""
-    return max(target - counter, 0) + (1 if counter <= target else 0)
+    """Counter units the wait loop still needs: it exits when `counter >= target` (`bhi` loops while
+    the target is above the counter), so `max(target - counter, 0)`."""
+    return max(target - counter, 0)
 
 
 def install_spin_skip(emu, log: list[int]) -> None:  # noqa: ANN001  # pragma: no cover - rig
@@ -204,7 +207,7 @@ def install_spin_skip(emu, log: list[int]) -> None:  # noqa: ANN001  # pragma: n
         target = (emu.reg(5) << 32) | emu.reg(4)
         addr = emu.reg(1)
         counter = emu.read32(addr) | (emu.read32(addr + 4) << 32)
-        if counter <= target:
+        if counter < target:
             log.append(spin_units(counter, target))
             uc.mem_write(addr, struct.pack("<II", target & 0xFFFFFFFF, target >> 32))
 

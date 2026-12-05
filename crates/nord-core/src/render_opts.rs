@@ -334,9 +334,11 @@ pub struct FirmwareOptions {
     /// the soft pedal strikes the velocity 15 lower with a measured level residual, VERIFIED by
     /// the ARM run; `--legacy-piano-soft-pedal` and `--legacy-all` keep the flat 0.76 scale.
     pub piano_soft_pedal: bool,
-    /// `--firmware-piano-pedal-restrike`: `PianoLayer::firmware_pedal_restrike` (a note struck
-    /// again under the pedal leaves the held earlier instance ringing and the pedal lift plays one
-    /// key-up per note; hold word VERIFIED by the ARM run, key-up count ASSUMED; opt-in, D263).
+    /// `--firmware-piano-pedal-restrike` / `--legacy-piano-pedal-restrike`:
+    /// `PianoLayer::firmware_pedal_restrike` (a note struck again under the pedal leaves the held
+    /// earlier instance ringing and the pedal lift plays one key-up per note; hold word, release
+    /// of both pairs at the lift and the single key-up start VERIFIED by the ARM run; on by
+    /// default since D282, `--legacy-piano-pedal-restrike` and `--legacy-all` damp the old one).
     pub piano_pedal_restrike: bool,
     /// `--firmware-piano-timbre`: `PianoLayer::firmware_timbre_gain` (the Soft / Mid / Bright timbre as
     /// the per-note gain of the firmware ROM tables, VERIFIED by the ARM run; opt-in, D22).
@@ -501,7 +503,7 @@ impl Default for FirmwareOptions {
             piano_pedal_voices: true,
             pedal_cc64: true,
             piano_soft_pedal: true,
-            piano_pedal_restrike: false,
+            piano_pedal_restrike: true,
             piano_timbre_gain: false,
             piano_chain_scale: false,
             piano_layer_law: true,
@@ -609,7 +611,7 @@ impl FirmwareOptions {
             piano_pedal_voices: true,
             pedal_cc64: true,
             piano_soft_pedal: true,
-            piano_pedal_restrike: false,
+            piano_pedal_restrike: true,
             piano_timbre_gain: false,
             piano_chain_scale: false,
             piano_layer_law: true,
@@ -744,6 +746,9 @@ impl FirmwareOptions {
             o.piano_soft_pedal = false;
         }
         o.piano_pedal_restrike |= has("--firmware-piano-pedal-restrike");
+        if has("--legacy-piano-pedal-restrike") {
+            o.piano_pedal_restrike = false;
+        }
         o.piano_timbre_gain |= has("--firmware-piano-timbre");
         o.piano_chain_scale |= has("--firmware-piano-chain");
         o.piano_layer_law |= has("--firmware-piano-layer-law");
@@ -1341,8 +1346,8 @@ impl FirmwareOptions {
         if !self.piano_soft_pedal {
             parts.push("legacy-piano-soft-pedal".into());
         }
-        if self.piano_pedal_restrike {
-            parts.push("piano-pedal-restrike".into());
+        if !self.piano_pedal_restrike {
+            parts.push("legacy-piano-pedal-restrike".into());
         }
         if self.piano_timbre_gain {
             parts.push("piano-timbre".into());
@@ -1626,21 +1631,29 @@ mod tests {
             "the legacy flags win over the firmware flags"
         );
         assert!(
-            !o.piano_pedal_restrike,
-            "the pedal re-strike hold is opt-in (D263)"
+            o.piano_pedal_restrike && !o.summary().contains("legacy-piano-pedal-restrike"),
+            "the pedal re-strike hold is the default since D282"
         );
         assert!(
-            !e.piano_a.firmware_pedal_restrike
-                && !FirmwareOptions::firmware_all().piano_pedal_restrike
+            e.piano_a.firmware_pedal_restrike
+                && FirmwareOptions::firmware_all().piano_pedal_restrike
+                && !FirmwareOptions::legacy_all().piano_pedal_restrike
         );
         let restrike =
-            FirmwareOptions::from_args(&args(&["--firmware-piano-pedal-restrike"])).unwrap();
+            FirmwareOptions::from_args(&args(&["--legacy-piano-pedal-restrike"])).unwrap();
         assert!(
-            restrike.piano_pedal_restrike && restrike.summary().contains("piano-pedal-restrike")
+            !restrike.piano_pedal_restrike
+                && restrike.summary().contains("legacy-piano-pedal-restrike")
         );
+        let wins = FirmwareOptions::from_args(&args(&[
+            "--firmware-piano-pedal-restrike",
+            "--legacy-piano-pedal-restrike",
+        ]))
+        .unwrap();
+        assert!(!wins.piano_pedal_restrike, "the legacy flag wins");
         let mut e = Stage4Engine::new(48_000.0);
         restrike.apply_to(&mut e);
-        assert!(e.piano_a.firmware_pedal_restrike && e.piano_b.firmware_pedal_restrike);
+        assert!(!e.piano_a.firmware_pedal_restrike && !e.piano_b.firmware_pedal_restrike);
         assert!(!o.piano_timbre_gain, "the firmware timbre gain is opt-in");
         let timbre = FirmwareOptions::from_args(&args(&["--firmware-piano-timbre"])).unwrap();
         assert!(timbre.piano_timbre_gain && timbre.summary().contains("piano-timbre"));
