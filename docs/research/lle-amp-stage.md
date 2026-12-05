@@ -156,3 +156,22 @@ On the mono mix, B3 lane to host is -9.4 dB RMS and Vox -14.6 dB (master `0.1866
 27. **Other layers.** In the `pno-key` runs only PNO core 1 is driven (`pno2`, `fx2` silent; ORG, SY and SMP are not booted in this scenario). Whether the native Vox J3 render includes layers that the LLE run lacks (a second organ voice, Leslie, SY or SMP layers) is not decided here.
 
 Follow-ups: decode which TDM list feeds FX core 2 and its stage rows; read the program's layer set (ARM edit parameters of Vox J3) and the native render's configuration; then re-measure B3/Vox on one window and channel convention shared with `compare_core_lle.py`.
+
+## Round 47 addendum 9: one window and channel convention; native against LLE redone; layers
+
+Checked 2026-12-05. Sources: `ns4 render-patch` on the factory entries `Program/Bank A/Vintage Vox J3.ns4p` and `B3 Old Forest.ns4p` (note 60, velocity 100, `--frames 24000 --hold 12000`), `ns4 inspect --json` of both, the LLE runs of addenda 6 to 8 (`pno1:pno2`, `pno2:c0000:fx1:2`, `FX_INSTALL=1000,25`, 12,000 ticks), `C:/tmp/alias/held.py` (scratch), [organ-vox-level](organ-vox-level.md). Question: which window and channel to use for every number, the native against LLE rows under it, and which layers the native has that the LLE run lacks.
+
+**Convention (from now on, also written into `tools/compare_core_lle.py`):** mono mix of the channels; RMS over the held window 0.0875 to 0.2375 s after the note-on (native) or after the first sound (LLE, first sound at 0.0625 s); peak over the whole file; LLE host words `x` are quoted as `x` and in DAC terms (`x` + 6.02 dB). Earlier whole-file figures (addenda 5 to 8) include 62 ms of silence before the key and the release (3 dB less RMS) and were partly left-channel only: they are superseded by this table. EMPIRICAL.
+
+| | lane (PNO1) held RMS | LLE host `x` held RMS | LLE host, DAC terms | native default render | native `--firmware-all --firmware-routing` | gap, DAC vs native `all` |
+|---|---|---|---|---|---|---|
+| B3 Old Forest | -20.5 | -29.8 | **-23.8** | -17.6 | **-16.7** | 7.1 dB |
+| Vintage Vox J3 | -33.5 | -48.0 | **-42.0** | -21.1 | **-21.1** | 20.9 dB |
+
+(Peaks over the file: native B3 -9.8 / -8.5, native Vox -4.8 / -4.4; LLE host `x` -24.1 and -37.5.) The Vox lane (-33.5) equals the native chain lane of organ-vox-level (-33.45), so the lane is right; lane to host is -14.5 dB (the master 0.1866 alone), lane to DAC -8.5 dB.
+
+**What the native level means.** The native Vox render at default flags is `+10.5` dB above the hardware clips (organ-vox-level s3, `organ_vox` confirmed notes), and its `chain` variant is 6.0 dB below them. So the native Vox reference of -21.1 is itself uncertain by about 10 dB and a third of the Vox gap is the native overshoot, not the LLE: against a clip-calibrated native (-21.1 - 10.5 = -31.6) the Vox LLE is about 10 dB short, the B3 row does not have a clip calibration at hand. `--tone-source vox` with the same flags gives -41.4 held, 20 dB lower, i.e. the default tone source of `render-patch` for this program is not the Vox bank of the calibration.
+
+**Layers.** `ns4 inspect --json`: Vox J3 has `section_enable_i = 4`, `section_enable_ii = 0`, organ model Vox, layer A only (`layer_b_enabled` false), rotary off, vibrato off, percussion off, split off; its piano A and synth A layers read `enabled true` in the decode with piano `White Grand XL 6.3`, but a copy with both set to `false` renders the same -21.1 held (converted through `ns4 convert --to-ns4p`, 3 renders), so the native Vox J3 is the organ alone and the LLE run lacks no layer (EMPIRICAL; an edited copy that is silent for B3 shows that the JSON round trip does not preserve every B3 field, so the same test on B3 is not conclusive). B3 Old Forest has `section_enable_i = 5`, `section_enable_ii = 2`, split on (zone 1 only, note 60 inside), **organ layers A and B both enabled with layer B an octave up**, piano A and synth A flagged enabled; the LLE `pno-key` run drives only PNO core 1 (`pno2`, `fx2` silent, ORG/SY/SMP not booted), so whether its lane contains layer B and whether the piano or synth layer sounds in the native B3 render is open (the B3 7.1 dB gap may include a layer B).
+
+Follow-ups: render the native B3 organ layers separately (a non-lossy edit path, or `store-program` flags) and compare layer B against the lane; decide the hardware reference level for the native (clip calibration) before quoting a Vox gap.
