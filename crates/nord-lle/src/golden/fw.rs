@@ -9,6 +9,7 @@ use crate::load::{
     default_routes, master_volume_message, parse_boot_log, periph_for, read_dir, BootLogArm,
     Images, SLOTS,
 };
+use crate::piano_bind_at::PianoBindAtArm;
 use crate::sample_bind_at::BindAtArm;
 use crate::sample_pcm::ring_pcm;
 use crate::tier_chips::{build_tiered_chips, TieredChips};
@@ -46,6 +47,8 @@ pub const NOTE: u8 = 60;
 const RING_C0: f32 = f32::from_bits(0x3f12_8f5c);
 const RING_C1: f32 = f32::from_bits(0xbeda_e148);
 pub const SAMPLE_BIND_TICK: u64 = 200;
+/// Piano bind tick as bytes, for the fingerprint of a scenario with a piano.
+const PIANO_TICK_BYTES: [u8; 8] = PIANO_BIND_TICK.to_le_bytes();
 /// Bind tick and PREPARE hold as bytes, for the fingerprint of a scenario with a sample.
 const STAND_IN_TIMES: [u8; 16] = {
     let (a, b) = (
@@ -59,6 +62,11 @@ const STAND_IN_TIMES: [u8; 16] = {
 };
 /// Ticks the messages after a voice PREPARE wait (`BindAtArm::with_prepare_hold`).
 pub const PREPARE_HOLD_TICKS: u64 = 12;
+
+/// ARM tick at which the stand-in piano is served and selected (`PianoBindAtArm`): after the
+/// program load and before the note (tick 312 of a 2,500 tick run). ASSUMED: the same tick as the
+/// sample bind; `lle_engine_run` binds at 900 by default. `golden-audio.md` s15 records the sweep.
+pub const PIANO_BIND_TICK: u64 = 200;
 
 /// MIDI-style level (0..=127) of the volume event the golden harness sends.
 pub const MASTER_VOLUME: u8 = 127;
@@ -75,6 +83,8 @@ pub struct FirmwareWorld {
     eeproms: Vec<(&'static str, Vec<u8>)>,
     /// `DIR/arm/<file>` of every scenario that names a sample and has the file.
     samples: Vec<(&'static str, Vec<u8>)>,
+    /// `DIR/arm/<file>` of every scenario that names a piano and has the file.
+    pianos: Vec<(&'static str, Vec<u8>)>,
 }
 
 impl FirmwareWorld {
@@ -102,6 +112,11 @@ impl FirmwareWorld {
                 .filter_map(|s| s.sample)
                 .filter_map(|f| Some((f, std::fs::read(dir.join("arm").join(f)).ok()?)))
                 .collect(),
+            pianos: SCENARIOS
+                .iter()
+                .filter_map(|s| s.piano)
+                .filter_map(|f| Some((f, std::fs::read(dir.join("arm").join(f)).ok()?)))
+                .collect(),
         })
     }
 
@@ -127,6 +142,16 @@ impl FirmwareWorld {
     fn sample_for(&self, sc: &Scenario) -> Option<&[u8]> {
         let f = sc.sample?;
         self.samples
+            .iter()
+            .find(|(n, _)| *n == f)
+            .map(|(_, b)| &b[..])
+    }
+
+    /// The piano `sc` binds after the boot: its own file when it names one and the directory has
+    /// it. `None` runs unbound (the SMP gets no piano voice, `golden-audio.md` s7).
+    fn piano_for(&self, sc: &Scenario) -> Option<&[u8]> {
+        let f = sc.piano?;
+        self.pianos
             .iter()
             .find(|(n, _)| *n == f)
             .map(|(_, b)| &b[..])
@@ -198,6 +223,10 @@ impl World for FirmwareWorld {
             // the stand-ins around the bind change the run as much as the bytes do
             parts.push(&STAND_IN_TIMES);
         }
+        if let Some(b) = self.piano_for(sc) {
+            // a pin made with a piano bound is not comparable with one made without it
+            parts.extend([&b"piano"[..], b, &PIANO_TICK_BYTES]);
+        }
         parts.push(b"boot_log");
         parts.push(self.boot_log.as_deref().unwrap_or(&[]));
         for (i, b) in self.chips(sc) {
@@ -226,9 +255,20 @@ impl World for FirmwareWorld {
                     .with_pitch_entry();
                 Box::new(BootLogArm::new(arm, self.arm_messages()))
             }
-            None => Box::new(BootLogArm::new(arm, self.arm_messages())),
+            None => match self.piano_for(sc) {
+                // the ARM has no sound library either: serve and select a piano at the chosen tick
+                Some(npno) => {
+                    let arm = PianoBindAtArm::new(Box::new(arm), npno.to_vec(), PIANO_BIND_TICK);
+                    Box::new(BootLogArm::new(arm, self.arm_messages()))
+                }
+                None => Box::new(BootLogArm::new(arm, self.arm_messages())),
+            },
         };
         Ok(Built { arm, chips, routes })
+    }
+
+    fn smp_flash(&self, sc: &Scenario) -> Option<Vec<u8>> {
+        self.piano_for(sc).map(<[u8]>::to_vec)
     }
 
     fn send_nodes(&self, sc: &Scenario) -> Result<Vec<Box<dyn BusNode + Send>>, String> {
@@ -390,6 +430,29 @@ mod tests {
             "the bytes count"
         );
         assert_eq!(before.fingerprint(smp), after.fingerprint(smp));
+    }
+
+    #[test]
+    fn a_scenario_piano_enters_the_fingerprint_of_that_scenario_only() {
+        use crate::golden::scenario::{find, PIANO_FILE};
+        let dir = fake_dir("piano");
+        let before = FirmwareWorld::open(&dir).unwrap();
+        std::fs::write(dir.join("arm").join(PIANO_FILE), [5u8; 8]).unwrap();
+        let after = FirmwareWorld::open(&dir).unwrap();
+        std::fs::write(dir.join("arm").join(PIANO_FILE), [6u8; 8]).unwrap();
+        let other = FirmwareWorld::open(&dir).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        let (smp, sy) = (find("smp-key").unwrap(), find("sy-key").unwrap());
+        assert_eq!(before.piano_for(smp), None);
+        assert_eq!(after.piano_for(smp), Some(&[5u8; 8][..]));
+        assert_eq!(after.piano_for(sy), None, "only smp-key binds a piano");
+        assert_ne!(before.fingerprint(smp), after.fingerprint(smp));
+        assert_ne!(
+            after.fingerprint(smp),
+            other.fingerprint(smp),
+            "the bytes count"
+        );
+        assert_eq!(before.fingerprint(sy), after.fingerprint(sy));
     }
 
     #[test]

@@ -10,10 +10,16 @@
 //! `CoreNode::post` stamps it). [`Replay`] posts it right before that pass, which delivers it at
 //! the same point whichever bus runs the node and however its threads interleave: the replay
 //! needs no cross-thread coordination.
+//!
+//! The engine also writes into the SMP core outside the message stream: the page refill places the
+//! bound `.npno` when a stroke descriptor appears (`LleEngine::bind_smp`). [`Replay::with_flash`]
+//! runs the same watcher over the replayed posts, so the same placements happen at the same posts.
 
 use super::digest::StreamDigest;
+use crate::smp_refill::{bind_flash, SmpRefill};
 use nord_sharc::core::Core;
 use nord_sharc::runner::audio_bus::{BusNode, Frame};
+use nord_sharc::runner::live_flash;
 use std::sync::{Arc, Mutex, MutexGuard};
 
 /// One ARM message a node accepted.
@@ -121,6 +127,8 @@ pub struct Replay<N: BusNode + ?Sized> {
     posts: Vec<Post>,
     next: usize,
     pass: u64,
+    /// The SMP page refill: the watcher of the bound `.npno`, run on every replayed post.
+    refill: Option<SmpRefill>,
 }
 
 impl<N: BusNode + ?Sized> Replay<N> {
@@ -131,6 +139,34 @@ impl<N: BusNode + ?Sized> Replay<N> {
             posts,
             next: 0,
             pass: 0,
+            refill: None,
+        }
+    }
+
+    /// Serves `npno` as the flash of the node's core and places strokes as the engine does.
+    pub fn with_flash(mut self, npno: Vec<u8>) -> Result<Self, String> {
+        let watcher = SmpRefill::new(&npno)?;
+        let core = self
+            .inner
+            .core_mut()
+            .ok_or("the node has no core for a flash")?;
+        bind_flash(core, npno);
+        self.refill = Some(watcher);
+        Ok(self)
+    }
+
+    /// The engine's step for one SMP message: the watcher offers a directory index, the core
+    /// places it; a bad descriptor is counted by the engine and skipped here alike.
+    fn refill_on(&mut self, word: u32, value: u32) {
+        let Some(rec11) = self.refill.as_mut().and_then(|r| r.observe(word, value)) else {
+            return;
+        };
+        let placed = self
+            .inner
+            .core_mut()
+            .is_some_and(|c| live_flash::place(c, rec11).is_ok());
+        if let (true, Some(r)) = (placed, self.refill.as_mut()) {
+            r.confirm_placed(rec11);
         }
     }
 }
@@ -150,7 +186,9 @@ impl<N: BusNode + ?Sized> BusNode for Replay<N> {
 
     fn run_pass(&mut self, input: &[Frame]) -> Result<Vec<Frame>, String> {
         while let Some(p) = self.posts.get(self.next).filter(|p| p.pass <= self.pass) {
-            self.inner.post(p.word1, p.word2);
+            let (w1, w2) = (p.word1, p.word2);
+            self.inner.post(w1, w2);
+            self.refill_on(w1, w2);
             self.next += 1;
         }
         self.pass += 1;
@@ -243,5 +281,64 @@ mod tests {
         let mut again = bus(Box::new(Replay::new(Box::new(Acc(0)), posts)));
         again.run(5).unwrap();
         assert_eq!(again.host, live.host);
+    }
+
+    /// A node that owns a core and produces nothing.
+    struct Cored(Option<Core>);
+    impl BusNode for Cored {
+        fn in_frames(&self) -> usize {
+            0
+        }
+        fn core_mut(&mut self) -> Option<&mut Core> {
+            self.0.as_mut()
+        }
+        fn run_pass(&mut self, _: &[Frame]) -> Result<Vec<Frame>, String> {
+            Ok(vec![])
+        }
+    }
+
+    /// The engine places the bound `.npno` when a stroke descriptor appears
+    /// (`engine_tests::a_bound_npno_is_placed_when_the_smp_descriptor_appears`); the replay of the
+    /// same posts must place it too, at the same pass, or an SMP scenario would replay silent.
+    #[test]
+    fn a_replay_with_a_flash_places_the_file_at_the_descriptor() {
+        use crate::smp_refill::{CHANNELS_AT, CNSP_BASE, NSTROKES_AT, STROKE_SIZE, STROKE_TABLE};
+        use nord_sharc::core::periph::smpflash::SmpFlash;
+        let mut npno = vec![0u8; STROKE_TABLE + STROKE_SIZE];
+        npno[CHANNELS_AT..CHANNELS_AT + 2].copy_from_slice(&2u16.to_be_bytes());
+        npno[NSTROKES_AT..NSTROKES_AT + 2].copy_from_slice(&1u16.to_be_bytes());
+        npno[STROKE_TABLE + 8..STROKE_TABLE + 12]
+            .copy_from_slice(&(2044u32 * 7 - 148 - CNSP_BASE).to_be_bytes());
+        npno[STROKE_TABLE + 0x0E..STROKE_TABLE + 0x12].copy_from_slice(&4321u32.to_be_bytes());
+        let base = 0x9_3000;
+        let post = |pass, word1, word2| Post { pass, word1, word2 };
+        let posts = vec![
+            post(0, base, 5),
+            post(0, base + 1, 7),
+            post(1, base + 2, 4321),
+        ];
+        let node = || Box::new(Cored(Some(Core::new(&vec![0u8; 0x24_0000]))));
+        let mut r = Replay::<dyn BusNode>::new(node(), posts.clone())
+            .with_flash(npno.clone())
+            .unwrap();
+        r.run_pass(&[]).unwrap();
+        assert_eq!(
+            r.refill.as_ref().unwrap().placed,
+            0,
+            "descriptor not complete yet"
+        );
+        r.run_pass(&[]).unwrap();
+        assert_eq!(r.refill.as_ref().unwrap().placed, 1);
+        let core = r.core_mut().unwrap();
+        let flash = core.epchain().unwrap().flash.as_ref().unwrap();
+        assert_eq!(flash.base(), SmpFlash::base_for(5));
+        // without a flash nothing is placed, and a node without a core refuses one
+        let mut plain = Replay::<dyn BusNode>::new(node(), posts.clone());
+        plain.run_pass(&[]).unwrap();
+        plain.run_pass(&[]).unwrap();
+        assert!(plain.refill.is_none());
+        assert!(Replay::<dyn BusNode>::new(Box::new(Cored(None)), posts)
+            .with_flash(npno)
+            .is_err());
     }
 }

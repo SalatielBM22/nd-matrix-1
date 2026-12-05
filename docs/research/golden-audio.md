@@ -241,6 +241,28 @@ The peak is the same for every hold of 3 or more, the onset moves with the hold.
 
 **OQ22 now:** with the entry (s12) and the sample stream (this section) modelled the golden sounds like a note 60 sample voice. Still modelled, not real: the entry `e` (hardware writer open), the PCM feed instead of the unpacker, the 12 tick PREPARE hold. Open: the level against the oracle (the Python runs in `C:/tmp/pyrun` carry no sample PCM and report no lane peak, so there is no level to compare; it needs a `sharc-ref` run of this program through `tools/sample_stream_audio.py`, which needs the factory backup and `unicorn`), `smp-key`.
 
+## 15. `smp-key` binds a piano and the SMP chip speaks: a note 60 attack, then silence (2026-12-04)
+
+- **Checked:** 2026-12-04, local v1.66 images (`C:/tmp/lledir3`), base `main` at PR 804. **Sources:** `crates/nord-lle/src/{piano_bind_at,sound_bind,smp_refill}.rs`, `golden/{fw,run,tap,scenario}.rs`, [piano-sound-load](piano-sound-load.md), [smp-page-refill](smp-page-refill.md), s7 above.
+- **Question:** does `smp-key` drive the SMP chip once the ARM has a piano program and a bound `.npno`?
+
+Setup (never committed, D20): `DIR/arm/eeprom-piano.bin` from `tools/make_program_eeprom.py` ("Astoria Grand", `Program/Bank A/Astoria Grand.ns4p`, on `target/oled/eeprom.bin`) and `DIR/arm/piano.npno` = `Piano/Grand/Astoria Grand Lrg 6.1.npno` of the factory backup, whole (148,862,328 bytes: the loader reads the header tables, the SMP flash feed reads the audio pages). `Scenario.piano` names the file; `PianoBindAtArm` calls `ArmHost::bind_piano(npno, entry 1, layer A, arg 0, dsp_ready)` before ARM tick 200 (same tick as the sample bind, ASSUMED; the note is at 312), and `World::smp_flash` gives the same bytes to `LleEngine::bind_smp`. The fingerprint holds the file, the bind tick and a `piano` tag.
+
+Result (2,500 ticks, `lle_golden --scenario smp-key`, EMPIRICAL):
+
+| | before (s7) | piano bound, no flash | piano bound and flash |
+|---|---|---|---|
+| `smp posts=` | 1,540 (after-pass-2 1,516, last pass 399) | 2,101 (2,077, last pass 1,459) | same |
+| `smp` / `host` | silent `7d2d3c8684678c25` | silent `7d2d3c8684678c25` | **driven** `ec6d227ca2cef7b1`, peak `3ed24f02` (0.41), first frame 574, 4,520 frames, no non-finite |
+
+The 561 new posts are the piano key path of `piano-sound-load` s3: the link frame `0x90000000 / 0x03992772`, `0xA0000000 / 0`, then groups of four records (`3F800000, 0, 0, 3F7AB576` = 1.0, 0, 0, 0.9793) at pass 283 (note on, tick 312), and the same groups with `3F7FBB6E` (0.9990) at pass 1,415 to 1,459 (note off, tick 1,562). So the first missing step of s7 (no piano object, ARM sends the SMP no voice) is closed by the bind; the second is the flash: without `bind_smp` the voice has no pages and the stream is exact zero, with it the chip outputs audio.
+
+What it sounds like: the host buffer is silent to frame 574, peaks 0.407 in frames 500 to 1,000, 0.033 in the next 500 and is zero afterwards, although the key is held to tick 1,562. A 4,096 frame DFT of the burst has no line near 261.6 Hz (broad, strongest near 2.7 kHz at the wav's 43.4 kHz rate): an attack transient, not a held piano note. Cause not proven here. Candidates: the golden SMP node is `unpaced` (D275, needed for the boot log groups) while the SMP tap needs `--fifo-pace 1` for a live history ([smp-voice-pitch](smp-voice-pitch.md), D205); the page refill places the file once per descriptor and the voice may need later pages ([smp-page-refill](smp-page-refill.md) s4); the DSP-ready hooks of `bind_library` are ASSUMED. A run with the pace set to 1 after the boot is the next test.
+
+`--matrix` (2,500 ticks): `arm=sb sharc=interp` equal (64,602 superblock entries), `uop` rows `SKIPPED` (SMP has no uop path), `AudioBus` and `ThreadedBus` (1 thread) replays equal, and three runs give the same digest. The replays were `DIFFERS` (silent) until `Replay::with_flash` ran the same `SmpRefill` watcher over the replayed posts: the refill writes into the core outside the message stream, and the rows only equal the engine when those writes happen at the same posts (test `a_replay_with_a_flash_places_the_file_at_the_descriptor`). This closes the follow-up "engine-side core writes are not replayed" for the SMP refill (the only engine-side core writer).
+
+**OQ49 now:** the bind is still the harness's stand-in (the caller triggers load and select), not a firmware event; the golden shows a bound piano produces the key path posts and, with the flash, audio. What event makes the firmware itself bind on a recall stays open.
+
 ## Implications
 
 - A tier, bus or live change that moves one sample, one message or one core register shows up as a differing row, with the digest line of the chip that moved first.
@@ -254,6 +276,7 @@ The peak is the same for every hold of 3 or more, the onset moves with the hold.
 - Longer runs (`--ticks`) until a chip speaks, then re-pin and read the `driven` labels.
 - In-block sample offsets: when the engine applies `handle_event_at` offsets, extend the live test with offsets that cross a tick boundary.
 - A threaded bus inside `LleEngine` would let the engine rows run on it directly.
-- Engine-side core writes are not replayed: the SMP page refill writes into a core through `BusNode::core_mut` (`LleEngine` refill hook), which `Replay` does not record. Add it when `smp-key` lands (record the writes next to the posts and replay them before the same pass), otherwise `smp-key` on the buses is not the engine's run.
+- ~~Engine-side core writes are not replayed~~ done for the SMP page refill (s15: `Replay::with_flash` runs the same watcher over the replayed posts). Any other engine-side core writer would need the same.
+- `smp-key` sustain (s15): the golden plays a 25 ms attack then silence while the key is held. Try `pace 1` after the boot groups, check later refills and the ASSUMED DSP-ready hooks, then compare the pitch with note 60.
 - ARM-tier evidence without firmware: give the synthetic world an ARM program whose message words depend on superblock-executed arithmetic (the handler of `tier_cross_tests` is interpreted), then re-run the `add_reg` mutation; today only real firmware shows it.
 - The uop tier together with `ThreadedBus` threads 1..N (the replays use interpreter nodes).

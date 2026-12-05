@@ -27,6 +27,7 @@ pub mod input;
 pub mod keybed;
 pub mod load;
 pub mod node;
+pub mod piano_bind_at;
 pub mod route;
 pub mod sample_bind;
 pub mod sample_bind_at;
