@@ -28,6 +28,98 @@ pub fn vector_by_name(name: &str) -> Option<u8> {
     (n < VECTOR_COUNT as u32).then_some(n as u8)
 }
 
+/// Vector numbering of a core: the ADSP-214xx table (SHARC cores of the SY1SY2 and SMP images,
+/// ADSP-21489) or the ADSP-2157x SHARC+ table (FX, PNO and ORG images), chosen by
+/// `Core::sharc_plus`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VectorMap {
+    Sharc214,
+    Sharc215,
+}
+
+/// Interrupts that core logic raises by meaning, not by number (stack and circular-buffer
+/// overflow, core timer, arithmetic exceptions); [`VectorMap::event`] gives the vector.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Event {
+    Sovfi,
+    Cb7i,
+    Cb15i,
+    Tmzhi,
+    Tmzli,
+    Fixi,
+    Fltoi,
+    Fltui,
+    Fltii,
+}
+
+/// Mnemonics of the ADSP-2157x vectors; the vector number is the `IRPTL` bit and the table slot
+/// (`""` = reserved). VERIFIED: names and ids = the `ADI_CID_*` list of the `__ADSP215xx__` block
+/// of CCES 2.12.1 `SHARC/include/interrupt.h` (id byte 3 = vector), and the `0x04 * n` offsets of
+/// `SHARC/lib/src/crt_src/int_vector_code_SC5XX.asm`; `python tools/check_cces_vectors.py`.
+/// MEASURED on the ADSP-21571 simulator: SOVFI = 7 (`corefacts_ovf3..6`, IRPTL = 0x80) and the
+/// `IRPTL` bit of TMZHI 11, TMZLI 22, CB7I 5, CB15I 21, FIXI 23, FLTOI 24, FLTUI 25, FLTII 26, plus
+/// software latching of every bit 2..=31 (`corefacts_vec_measured.rs`, max err 0 bits).
+const NAMES_215: [&str; VECTOR_COUNT_215] = [
+    "EMUI", "RSTI", "", "PARI", "ILOPI", "CB7I", "IICDI", "SOVFI", "ILADI", "", "", "TMZHI",
+    "BKPI", "", "", "SECI", "", "", "", "", "RINSEQI", "CB15I", "TMZLI", "FIXI", "FLTOI", "FLTUI",
+    "FLTII", "EMULI", "SFT0I", "SFT1I", "SFT2I", "SFT3I",
+];
+/// Number of ADSP-2157x vectors.
+pub const VECTOR_COUNT_215: usize = 32;
+
+impl VectorMap {
+    /// Number of vectors of this table.
+    pub fn count(self) -> usize {
+        match self {
+            VectorMap::Sharc214 => VECTOR_COUNT,
+            VectorMap::Sharc215 => VECTOR_COUNT_215,
+        }
+    }
+
+    /// Vector of an event. 214xx: PRM Table B-2. 2157x: `ADI_CID_*` ids (see [`NAMES_215`]).
+    pub fn event(self, e: Event) -> u8 {
+        let n = match self {
+            VectorMap::Sharc214 => [3, 30, 31, 4, 32, 33, 34, 35, 36],
+            VectorMap::Sharc215 => [7, 5, 21, 11, 22, 23, 24, 25, 26],
+        };
+        n[e as usize]
+    }
+
+    /// Where the latch of `v` lives. 2157x has no `LIRPTL`: vector = `IRPTL` bit (VERIFIED, ids).
+    pub(super) fn slot(self, v: u8) -> Slot {
+        match self {
+            VectorMap::Sharc214 => slot(v),
+            VectorMap::Sharc215 => Slot::Irptl(v as u32),
+        }
+    }
+
+    /// Vectors whose entry pushes the status stack in hardware. 214xx: VERIFIED. 2157x: ASSUMED
+    /// to be the two core-timer vectors (the IRQ pins are gone); the vendor table has no
+    /// `INT_IRQ` form to compare with.
+    pub(super) fn pushes_status(self, v: u8) -> bool {
+        match self {
+            VectorMap::Sharc214 => super::interrupts::PUSHES_STATUS.contains(&v),
+            VectorMap::Sharc215 => [11, 22].contains(&v),
+        }
+    }
+
+    /// Vector number of a mnemonic or a number below [`VectorMap::count`].
+    pub fn by_name(self, name: &str) -> Option<u8> {
+        if self == VectorMap::Sharc214 {
+            return vector_by_name(name);
+        }
+        let upper = name.to_ascii_uppercase();
+        if let Some(i) = NAMES_215.iter().position(|n| !n.is_empty() && *n == upper) {
+            return Some(i as u8);
+        }
+        let n = match upper.strip_prefix("0X") {
+            Some(hex) => u32::from_str_radix(hex, 16).ok()?,
+            None => upper.parse().ok()?,
+        };
+        (n < VECTOR_COUNT_215 as u32).then_some(n as u8)
+    }
+}
+
 /// Where the latch bit of a vector lives: a bit of IRPTL, or a bit pair of LIRPTL (latch bit `j`,
 /// mask bit `10 + j`, mask pointer `20 + j`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -66,5 +158,26 @@ mod tests {
         assert_eq!(vector_by_name("0x29"), Some(41));
         assert_eq!(vector_by_name("42"), None);
         assert_eq!(vector_by_name("nope"), None);
+    }
+
+    #[test]
+    fn the_2157x_map_uses_the_irptl_bit_as_vector() {
+        let m = VectorMap::Sharc215;
+        assert_eq!(m.count(), 32);
+        assert_eq!(m.event(Event::Sovfi), 7);
+        assert_eq!(m.slot(7), Slot::Irptl(7));
+        assert_eq!(m.slot(31), Slot::Irptl(31));
+        assert_eq!(m.by_name("seci"), Some(15));
+        assert_eq!(m.by_name("SFT3I"), Some(31));
+        assert_eq!(m.by_name("32"), None);
+        assert_eq!(m.by_name("P4I"), None);
+        for (v, n) in NAMES_215.iter().enumerate() {
+            if !n.is_empty() {
+                assert_eq!(m.by_name(n), Some(v as u8));
+            }
+        }
+        assert_eq!(VectorMap::Sharc214.event(Event::Sovfi), 3);
+        assert_eq!(VectorMap::Sharc214.event(Event::Fltii), 36);
+        assert!(m.pushes_status(11) && !m.pushes_status(4));
     }
 }

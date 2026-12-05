@@ -49,7 +49,7 @@ const CORE: &[(&str, Cover)] = &[
     ("pc", Field("pc")), ("r", Field("r")), ("s", Field("s")), ("i", Field("i")),
     ("m", Field("m")), ("l", Field("l")), ("b", Field("b")), ("mode1", Field("mode1")),
     ("mode2", Field("mode2")), ("ustat", Field("ustat")), ("mr", Field("mr")),
-    ("lenient", Skip(CONFIG)), ("fast_float", Skip(CONFIG)), ("sharc_plus", Skip(CONFIG)),
+    ("lenient", Skip(CONFIG)), ("fast_float", Skip(CONFIG)), ("sharc_plus", Skip(CONFIG)), ("cycle_costs", Skip(CONFIG)),
     ("skipped", Field("skipped")), ("first_skipped", Field("skipped")),
     ("skipped_pcs", Skip(DIAG)), ("watch", Skip(DIAG)), ("watch_len", Skip(DIAG)),
     ("watch_hits", Skip(DIAG)), ("watch_addrs", Skip(DIAG)), ("watch_limit", Skip(DIAG)),

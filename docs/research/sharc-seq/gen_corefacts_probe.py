@@ -1,6 +1,6 @@
 """Core facts probe (ns4-1m9v): MODE1.SRCU swap, FADDR/DADDR/PC reads, SIMD STKYy pairing, PC stack overflow.
 
-usage: python gen_corefacts_probe.py <outdir> facts|ovf|ovf2|ovf3|ovf4|ovf5|ovf6   -> <outdir>/<mode>.asm, <mode>.c, <mode>.json
+usage: python gen_corefacts_probe.py <outdir> facts|ovf|ovf2|ovf3|ovf4|ovf5|ovf6|vec   -> <outdir>/<mode>.asm, <mode>.c, <mode>.json
 Build: cc21k -proc ADSP-21489|ADSP-21571 -si-revision any -g -O0 -o x.dxe x.asm x.c
 Run:   python sim_run.py x.dxe --count N --exit _probe_exit [--target 21571]
 """
@@ -357,5 +357,62 @@ def ovf6():
     g.finish(sys.argv[1], 'ovf6')
 
 
+def vec():
+    """Which IRPTL bit does each interrupt source latch? (`--plus`, ns4-zjtq). Interrupts are off
+    (MODE1.IRPTEN cleared, IMASK 0) so nothing is taken. Steps: (1) software `bit set irptl` of
+    every bit 2..31 (bits 0 and 1, EMUI and RSTI, are left alone); (2) the core timer expiring
+    (TMZHI, TMZLI); (3) a wrap of circular buffer I7 and I15 (CB7I, CB15I); (4) fixed overflow,
+    float overflow, float underflow and float invalid (FIXI, FLTOI, FLTUI, FLTII). After each step
+    IRPTL and STKY are stored, then both are cleared."""
+    g = Gen()
+    g.asm.insert(3, '.var cbuf7[4];')
+    g.asm.insert(3, '.var cbuf15[4];')
+
+    def rd(tag):
+        g.emit('nop;', 'nop;', 'nop;', 'nop;', 'nop;', 'nop;')
+        g.emit('r0 = irptl;')
+        g.store('r0', 'vec.%s.irptl' % tag)
+        g.emit('r0 = stky;')
+        g.store('r0', 'vec.%s.stky' % tag)
+
+    def clear():
+        g.emit('r0 = 0;', 'stky = r0;', 'bit clr irptl 0xFFFFFFFC;', 'nop;', 'nop;')
+
+    g.emit('bit clr mode1 0x1000;', 'r0 = 0;', 'imask = r0;', 'nop;', 'nop;')
+    clear()
+    rd('base')
+    for b in range(2, 32):
+        g.emit('bit set irptl 0x%X;' % (1 << b))
+        rd('sw%d' % b)
+        clear()
+    # core timer
+    g.emit('r0 = 8;', 'tperiod = r0;', 'tcount = r0;', 'bit set mode2 0x20;')
+    g.emit(*['nop;'] * 24)
+    g.emit('bit clr mode2 0x20;')
+    rd('timer')
+    clear()
+    # circular buffers
+    g.emit('bit set mode1 0x1000000;')
+    for n, ireg, breg, lreg, mreg, buf in ((7, 'i7', 'b7', 'l7', 'm7', 'cbuf7'), (15, 'i15', 'b15', 'l15', 'm15', 'cbuf15')):
+        g.emit('%s = %s;' % (breg, buf), '%s = %s;' % (ireg, buf), '%s = 4;' % lreg, '%s = 1;' % mreg)
+        g.emit('modify(%s, %s);' % (ireg, mreg))
+        rd('cb%d_inside' % n)
+        clear()
+        g.emit('%s = 5;' % mreg, 'modify(%s, %s);' % (ireg, mreg))
+        rd('cb%d_wrap' % n)
+        clear()
+    # arithmetic exceptions
+    for tag, pre, op in (
+        ('fixi', 'r0 = 0x7FFFFFFF;', 'r1 = r0 + r0;'),
+        ('fltoi', 'r0 = 0x7F000000;', 'f1 = f0 + f0;'),
+        ('fltui_mul', 'r0 = 0x00800000;', 'f1 = f0 * f0;'),
+        ('fltii', 'r0 = 0x7FFFFFFF;', 'f1 = f0 + f0;'),
+    ):
+        g.emit(pre, op)
+        rd(tag)
+        clear()
+    g.finish(sys.argv[1], 'vec')
+
+
 if __name__ == '__main__':
-    {'facts': facts, 'ovf': ovf, 'ovf2': ovf2, 'ovf3': ovf3, 'ovf4': ovf4, 'ovf5': ovf5, 'ovf6': ovf6}[sys.argv[2]]()
+    {'facts': facts, 'ovf': ovf, 'ovf2': ovf2, 'ovf3': ovf3, 'ovf4': ovf4, 'ovf5': ovf5, 'ovf6': ovf6, 'vec': vec}[sys.argv[2]]()

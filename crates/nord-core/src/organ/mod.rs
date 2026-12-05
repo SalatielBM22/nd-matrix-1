@@ -60,6 +60,8 @@ mod weights;
 mod wheel_cache;
 
 #[cfg(test)]
+mod b3_bar_tests;
+#[cfg(test)]
 mod b3_source_tests;
 #[cfg(test)]
 mod bank_golden;

@@ -83,3 +83,34 @@ def test_rust_helpers_read_the_model_constants():
 )
 def test_the_real_model_agrees_with_the_cces_sources():
     assert c.main([]) == 0
+
+
+TABLE_215 = """
+RESERVED_INTERRUPT          // 0x08  reserved
+INT_JUMP(PARI,_x)           // 0x0c  L1 parity error
+INT(SOVFI)                  // 0x1c  overflow
+INT_SEC(SECI)               // 0x3c  SEC
+INT(FIRI)                   // 0x34  other part
+"""
+IDS_215 = """
+#elif defined(__ADSP215xx__)
+#define ADI_CID_PARI    0x03000000
+#define ADI_CID_SOVFI   0x07000004
+#define ADI_CID_SECI    0x0F000008
+#else
+"""
+NAMES_215 = (
+    'const NAMES_215: [&str; VECTOR_COUNT_215] = ["", "", "", "PARI", "", "", "", "SOVFI",'
+    ' "", "", "", "", "", "", "", "SECI"];'
+)
+
+
+def test_the_2157x_table_ids_and_model_names_agree():
+    assert c.parse_215_table(TABLE_215)[7] == "SOVFI"
+    assert c.parse_215_ids(IDS_215) == {"PARI": 3, "SOVFI": 7, "SECI": 15}
+    assert c.check_215(TABLE_215, IDS_215, NAMES_215) == []
+
+
+def test_a_2157x_model_name_in_the_wrong_slot_is_reported():
+    bad = c.check_215(TABLE_215, IDS_215, NAMES_215.replace('"SOVFI"', '"XXXX"'))
+    assert any("SOVFI" in b for b in bad)

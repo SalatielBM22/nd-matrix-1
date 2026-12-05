@@ -89,6 +89,13 @@ mod core_measured;
 #[cfg(test)]
 mod corefacts_measured;
 #[cfg(test)]
+mod corefacts_vec_measured;
+#[cfg(test)]
+mod cost_steady_measured;
+#[cfg(test)]
+mod ctx_costs_measured;
+mod cycle_costs;
+#[cfg(test)]
 mod cycle_measured;
 #[cfg(test)]
 mod irq_entry_measured;
@@ -142,7 +149,7 @@ pub use uop::{
     shadow_run_with, ExactDiff, Exit, Shadow, UopBuildReport, UopConfig, UopError, UopProfile,
     UopStats,
 };
-pub use vectors::{vector_by_name, VECTOR_COUNT};
+pub use vectors::{vector_by_name, Event, VectorMap, VECTOR_COUNT, VECTOR_COUNT_215};
 
 /// Bytes of the flat SRAM image: index = `address & 0x7FFFFF` (loader address), byte `2 * short`.
 pub const SRAM_BYTES: usize = 0x40_0000;
@@ -179,6 +186,8 @@ pub struct Core {
     /// SHARC+ core (ADSP-2157x): the system-register write masks differ from the ADSP-2148x
     /// (`sysregs.rs`). Set by `enable_sc57x` and by a `plus` line in census cases.
     pub sharc_plus: bool,
+    /// Opt-in extra cycles for taken branches and dual-bus accesses (`cycle_costs.rs`); interpreter only.
+    pub cycle_costs: bool,
     /// Number of skipped unmodelled compute operations and the pc of the first one.
     pub skipped: u64,
     pub first_skipped: Option<u32>,

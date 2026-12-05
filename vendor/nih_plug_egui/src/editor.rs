@@ -141,6 +141,13 @@ where
             },
         );
 
+        // NOTE (nd matrix 1): issue #629. The window and its GL context exist now (baseview creates
+        // both inside `open_parented` on this thread), so pin this DLL and `opengl32.dll`: the host
+        // may unload the plugin while a top-level window of the GL driver or of this DLL is still
+        // alive, and the next message to it would run unmapped code. See `module_pin.rs`.
+        #[cfg(windows)]
+        crate::module_pin::pin_plugin_modules();
+
         self.egui_state.open.store(true, Ordering::Release);
         Box::new(EguiEditorHandle {
             egui_state: self.egui_state.clone(),

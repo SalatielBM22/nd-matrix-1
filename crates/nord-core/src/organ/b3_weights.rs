@@ -7,7 +7,9 @@
 //! tables `A` and `W` are the captured key-down values ([`super::b3_keys`]); neither depends on
 //! velocity, so held keys have no velocity gain on this path. Real-time safe: fixed arrays.
 
-use super::b3_keys::{fold_wheel, footage_column, key_footage_weights, WHEEL_GAIN};
+use super::b3_keys::{
+    fold_wheel, footage_column, key_footage_weights, upper_footage_ratio, WHEEL_GAIN,
+};
 use super::drawbar::{drawbar_gain_law, DrawbarLaw, DRAWBAR_OFFSETS};
 use super::types::NUM_TONEWHEELS;
 use super::{OrganLayer, OrganModel, ToneWheelSource};
@@ -85,8 +87,10 @@ impl B3Weights {
                     continue;
                 }
                 let wheel = fold_wheel(key - 24 + off);
-                t[wheel] +=
-                    WHEEL_GAIN[wheel - 12] * w[footage_column(j)] * drawbar_gain_law(level, law);
+                t[wheel] += WHEEL_GAIN[wheel - 12]
+                    * w[footage_column(j)]
+                    * upper_footage_ratio(j)
+                    * drawbar_gain_law(level, law);
             }
         }
         t

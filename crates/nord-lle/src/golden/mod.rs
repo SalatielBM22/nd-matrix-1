@@ -24,6 +24,7 @@ pub mod run;
 pub mod scenario;
 pub mod synth;
 pub mod tap;
+pub mod wav;
 pub mod world;
 
 #[cfg(test)]

@@ -24,6 +24,7 @@ impl Core {
             self.dag_out(pmi, self.i[pmi]),
         );
         let (dm_next, pm_next) = (self.modified(dmi, dmm), self.modified(pmi, pmm));
+        self.charge_dual_access(dm_addr, pm_addr);
         let dm_captured = self.capture(dm_reg);
         let pm_captured = self.capture(pm_reg);
         if let Some(cop) = op.compute {

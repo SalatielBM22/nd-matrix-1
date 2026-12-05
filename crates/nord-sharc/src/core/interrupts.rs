@@ -20,7 +20,12 @@
 //! after a lower one (PRM 4-43), the other pipeline stalls that postpone interrupts (PRM 4-39),
 //! the `IDLE` wake-up (the simulator takes 6 or 7 cycles from the expiry, depending on state not
 //! identified) and the `JUMP (CI)` self-nesting form.
-use super::vectors::{slot, Slot, VECTOR_COUNT};
+/// Interrupts of the ADSP-214xx table that push the status stack: `TMZHI`, `IRQ2I`, `IRQ1I`, `IRQ0I`,
+/// `TMZLI` (PRM 4-14). VERIFIED: these are exactly the `INT_IRQ` entries of ADI's vector table (the
+/// others execute `PUSH STS` in the vector), `tools/check_cces_vectors.py`.
+pub(super) const PUSHES_STATUS: [u8; 5] = [4, 8, 9, 10, 32];
+
+use super::vectors::{Event, Slot, VectorMap, VECTOR_COUNT};
 use super::Core;
 
 /// MODE1 bit 11: nesting of interrupts enabled.
@@ -59,11 +64,6 @@ const RETURN_STALL: u64 = 3;
 /// VERIFIED, same probe: after the `TMZHI` vector the next instruction runs 4 cycles late, after
 /// the `SFT0I` vector 3. Only `TMZHI` was measured; the other four are assumed to behave alike.
 const STATUS_POP_STALL: u64 = 1;
-
-/// Interrupts that push the status stack: `TMZHI`, `IRQ2I`, `IRQ1I`, `IRQ0I`, `TMZLI` (PRM 4-14).
-/// VERIFIED: these are exactly the `INT_IRQ` entries of ADI's vector table (the others execute
-/// `PUSH STS` in the vector), `tools/check_cces_vectors.py`.
-const PUSHES_STATUS: [u8; 5] = [4, 8, 9, 10, 32];
 
 /// An interrupt whose service routine is running.
 #[derive(Clone, Copy, Debug)]
@@ -126,8 +126,23 @@ impl Core {
         self.irq.due = 0;
     }
 
+    /// Vector numbering of this core: the 2157x table on a SHARC+ core, else the 214xx table.
+    #[inline]
+    pub fn vector_map(&self) -> VectorMap {
+        if self.sharc_plus {
+            VectorMap::Sharc215
+        } else {
+            VectorMap::Sharc214
+        }
+    }
+
+    /// Raises the interrupt `e` means on this core (`SOVFI`, `CB7I`, timer, arithmetic).
+    pub(super) fn raise_event(&mut self, e: Event) -> bool {
+        self.raise_interrupt(self.vector_map().event(e))
+    }
+
     fn latched(&self, v: u8) -> bool {
-        match slot(v) {
+        match self.vector_map().slot(v) {
             Slot::Irptl(b) => self.irq.irptl >> b & 1 == 1,
             Slot::Lirptl(j) => self.irq.lirptl >> j & 1 == 1,
         }
@@ -136,18 +151,22 @@ impl Core {
     /// Whether a float or fixed-point exception interrupt (`FIXI`/`FLTOI`/`FLTUI`/`FLTII`,
     /// vectors 33-36) is enabled, so that a compute operation could make the core take it.
     pub(super) fn arith_irq_enabled(&self) -> bool {
-        self.mode1 & IRPTEN != 0 && (33..=36).any(|v| self.unmasked(v))
+        let m = self.vector_map();
+        self.mode1 & IRPTEN != 0
+            && [Event::Fixi, Event::Fltoi, Event::Fltui, Event::Fltii]
+                .iter()
+                .any(|&e| self.unmasked(m.event(e)))
     }
 
     fn unmasked(&self, v: u8) -> bool {
-        match slot(v) {
+        match self.vector_map().slot(v) {
             Slot::Irptl(b) => v <= 1 || self.imask >> b & 1 == 1,
             Slot::Lirptl(j) => self.irq.lirptl >> (10 + j) & 1 == 1,
         }
     }
 
     fn set_latch(&mut self, v: u8, on: bool) {
-        let (reg, bit) = match slot(v) {
+        let (reg, bit) = match self.vector_map().slot(v) {
             Slot::Irptl(b) => (&mut self.irq.irptl, b),
             Slot::Lirptl(j) => (&mut self.irq.lirptl, j),
         };
@@ -158,7 +177,9 @@ impl Core {
     /// vector is invalid or is in service (the sequencer clears the latch of the running ISR
     /// every cycle, PRM 4-35).
     pub fn raise_interrupt(&mut self, vector: u8) -> bool {
-        if vector as usize >= VECTOR_COUNT || self.irq.serviced.iter().any(|s| s.vector == vector) {
+        if vector as usize >= self.vector_map().count()
+            || self.irq.serviced.iter().any(|s| s.vector == vector)
+        {
             return false;
         }
         self.set_latch(vector, true);
@@ -205,7 +226,7 @@ impl Core {
     pub(super) fn pending_vector(&self) -> Option<u8> {
         let enabled = self.mode1 & IRPTEN != 0;
         let active = self.servicing();
-        (0..VECTOR_COUNT as u8).find(|&v| {
+        (0..self.vector_map().count() as u8).find(|&v| {
             if !self.latched(v) {
                 return false;
             }
@@ -221,7 +242,7 @@ impl Core {
     fn take_interrupt(&mut self, v: u8) {
         self.set_latch(v, false);
         self.push_return(self.pc);
-        let status_pushed = PUSHES_STATUS.contains(&v);
+        let status_pushed = self.vector_map().pushes_status(v);
         if status_pushed {
             self.push_status();
         }
@@ -287,10 +308,11 @@ impl Core {
 
     /// Value of IMASKP: the in-service interrupts in IRPTL bit positions.
     pub(super) fn imaskp_value(&self) -> u32 {
+        let m = self.vector_map();
         self.irq
             .serviced
             .iter()
-            .fold(0, |acc, s| match slot(s.vector) {
+            .fold(0, |acc, s| match m.slot(s.vector) {
                 Slot::Irptl(b) => acc | 1 << b,
                 Slot::Lirptl(_) => acc,
             })
@@ -298,12 +320,15 @@ impl Core {
 
     /// Value of LIRPTL: latch and mask bits plus the in-service mask pointers (bits 20-29).
     pub(super) fn lirptl_value(&self) -> u32 {
+        let m = self.vector_map();
         self.irq
             .serviced
             .iter()
-            .fold(self.irq.lirptl & 0xF_FFFF, |acc, s| match slot(s.vector) {
-                Slot::Lirptl(j) => acc | 1 << (20 + j),
-                Slot::Irptl(_) => acc,
+            .fold(self.irq.lirptl & 0xF_FFFF, |acc, s| {
+                match m.slot(s.vector) {
+                    Slot::Lirptl(j) => acc | 1 << (20 + j),
+                    Slot::Irptl(_) => acc,
+                }
             })
     }
 
@@ -406,5 +431,63 @@ mod tests {
         c.schedule_interrupt(20, 4);
         assert_eq!(c.irq.scheduled, vec![(20, 4), (50, 3)]);
         assert!(c.can_wake());
+    }
+
+    /// Latches `e` on a core of the given kind, unmasks it and lets the controller take it.
+    fn dispatch(plus: bool, e: Event) -> (Core, u8) {
+        let mut c = Core::new(&[]);
+        c.sharc_plus = plus;
+        let v = c.vector_map().event(e);
+        c.mode1 |= IRPTEN;
+        let Slot::Irptl(bit) = c.vector_map().slot(v) else {
+            panic!("{e:?} is an IRPTL vector")
+        };
+        c.imask |= 1 << bit;
+        assert!(c.raise_event(e));
+        c.sequencer_event();
+        (c, v)
+    }
+
+    #[test]
+    fn a_sharc_plus_core_vectors_events_by_the_2157x_numbers() {
+        for (e, v) in [
+            (Event::Sovfi, 7),
+            (Event::Cb7i, 5),
+            (Event::Cb15i, 21),
+            (Event::Tmzhi, 11),
+            (Event::Tmzli, 22),
+            (Event::Fixi, 23),
+            (Event::Fltii, 26),
+        ] {
+            let (c, got) = dispatch(true, e);
+            assert_eq!(got, v);
+            assert_eq!(c.servicing(), Some(v), "{e:?}");
+            assert_eq!(c.pc, IVT_BASE + VECTOR_PARCELS * v as u32, "{e:?}");
+            assert_eq!(c.irq.irptl, 0, "latch cleared on entry");
+        }
+    }
+
+    #[test]
+    fn a_214xx_core_keeps_its_vector_numbers() {
+        for (e, v) in [
+            (Event::Sovfi, 3),
+            (Event::Cb7i, 30),
+            (Event::Tmzli, 32),
+            (Event::Fltii, 36),
+        ] {
+            let (c, got) = dispatch(false, e);
+            assert_eq!(got, v);
+            assert_eq!(c.pc, IVT_BASE + VECTOR_PARCELS * v as u32, "{e:?}");
+        }
+    }
+
+    #[test]
+    fn a_sharc_plus_core_has_32_vectors_and_the_sec_vector_is_15() {
+        let mut c = Core::new(&[]);
+        c.sharc_plus = true;
+        assert!(c.raise_interrupt(15));
+        assert_eq!(c.irq.irptl, 1 << 15);
+        assert!(!c.raise_interrupt(32), "no vector 32 on the 2157x");
+        assert_eq!(c.irq.lirptl, 0, "no LIRPTL latches");
     }
 }

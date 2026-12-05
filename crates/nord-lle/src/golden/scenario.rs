@@ -42,6 +42,17 @@ pub const SAMPLE_EEPROM: &str = "eeprom-sample.bin";
 /// chip sounds with it.
 pub const ORGAN_EEPROM: &str = "eeprom-organ.bin";
 
+impl Scenario {
+    /// This scenario with another note script (`lle_golden --notes`). The slice is leaked: a CLI
+    /// run builds a handful of these and exits.
+    pub fn with_notes(&self, notes: &[u8]) -> Scenario {
+        Scenario {
+            notes: Box::leak(notes.to_vec().into_boxed_slice()),
+            ..*self
+        }
+    }
+}
+
 const FX: [&str; 2] = ["fx1", "fx2"];
 
 /// Every scenario, in report order.
@@ -143,6 +154,16 @@ impl Scenario {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn with_notes_replaces_only_the_note_script() {
+        let b = SCENARIOS[1].with_notes(&[48, 72]);
+        assert_eq!(b.notes, &[48, 72]);
+        assert_eq!(
+            (b.name, b.chips, b.eeprom),
+            (SCENARIOS[1].name, SCENARIOS[1].chips, SCENARIOS[1].eeprom)
+        );
+    }
 
     #[test]
     fn names_are_unique_and_the_requested_scenarios_exist() {

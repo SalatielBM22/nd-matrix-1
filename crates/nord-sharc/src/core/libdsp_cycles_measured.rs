@@ -10,7 +10,8 @@
 //! The model fixture holds ADI machine code, so it is never committed (D20, D128): the model
 //! column is checked only when `.reference/libdsp_cycles_fixture.txt` (or `NS4_LIBDSP_FIXTURE`)
 //! exists, built as described in `docs/research/cces-cycle-model-check.md`. The model counts one
-//! cycle per instruction (`timer.rs`), so it runs 0.5 to 7.7 % below the simulator on these routines.
+//! cycle per instruction (`timer.rs`), so it runs 0.5 to 7.7 % below the simulator on these routines;
+//! with the opt-in cycle costs (`cycle_costs.rs`, bean `ns4-f8ya`) it runs 0.3 to 6.3 % below.
 use super::probe_fixture::Fixture;
 use super::Core;
 
@@ -21,6 +22,8 @@ struct Row {
     sim_cold: u32,
     sim_warm: u32,
     model: u32,
+    /// The model with the opt-in cycle costs (`cycle_costs.rs`).
+    model_costed: u32,
 }
 
 /// VERIFIED: sim columns = `sim_run.py libdsp_cycles.dxe --count 14` on CCES 2.12.1 (ADSP-21489
@@ -33,6 +36,7 @@ const LIBDSP: [Row; 7] = [
         sim_cold: 143,
         sim_warm: 136,
         model: 129,
+        model_costed: 131,
     },
     Row {
         name: "vecvmltf pm,pm->dm (SIMD)",
@@ -40,6 +44,7 @@ const LIBDSP: [Row; 7] = [
         sim_cold: 148,
         sim_warm: 140,
         model: 132,
+        model_costed: 134,
     },
     Row {
         name: "firf 100 samples 16 taps",
@@ -47,6 +52,7 @@ const LIBDSP: [Row; 7] = [
         sim_cold: 1253,
         sim_warm: 1232,
         model: 1175,
+        model_costed: 1177,
     },
     Row {
         name: "cfft 64 points (SIMD)",
@@ -54,6 +60,7 @@ const LIBDSP: [Row; 7] = [
         sim_cold: 1152,
         sim_warm: 1139,
         model: 1112,
+        model_costed: 1114,
     },
     Row {
         name: "vecdotf 100 (SIMD)",
@@ -61,6 +68,7 @@ const LIBDSP: [Row; 7] = [
         sim_cold: 143,
         sim_warm: 143,
         model: 132,
+        model_costed: 134,
     },
     Row {
         name: "vecsmltf pm (no-simd)",
@@ -68,6 +76,7 @@ const LIBDSP: [Row; 7] = [
         sim_cold: 226,
         sim_warm: 226,
         model: 221,
+        model_costed: 223,
     },
     Row {
         name: "biquad 100 samples 2 sections (no-simd)",
@@ -75,6 +84,7 @@ const LIBDSP: [Row; 7] = [
         sim_cold: 1567,
         sim_warm: 1550,
         model: 1543,
+        model_costed: 1545,
     },
 ];
 
@@ -104,9 +114,15 @@ fn fixture_path() -> std::path::PathBuf {
 /// Runs the local fixture in the model: the 14 `EMUCLK` words (pass 1, pass 2 per routine), or
 /// `None` when the fixture is not on this machine.
 fn model_words() -> Option<Vec<u32>> {
+    model_words_with(false)
+}
+
+/// As [`model_words`], with the opt-in cycle costs (`cycle_costs.rs`) on or off.
+fn model_words_with(costs: bool) -> Option<Vec<u32>> {
     let text = std::fs::read_to_string(fixture_path()).ok()?;
     let f = Fixture::parse(&text);
     let mut c = Core::new(&[]);
+    c.cycle_costs = costs;
     Some(
         f.run(&mut c, 2_000_000)
             .unwrap_or_else(|e| panic!("model did not finish the libdsp probe: {e}")),
@@ -179,5 +195,39 @@ fn the_model_reproduces_its_pinned_counts_when_the_local_fixture_exists() {
     for (i, r) in LIBDSP.iter().enumerate() {
         assert_eq!(words[2 * i], r.model, "{} pass 1", r.name);
         assert_eq!(words[2 * i + 1], r.model, "{} pass 2", r.name);
+    }
+}
+
+#[test]
+fn the_costed_model_is_at_least_as_close_to_the_simulator_on_every_routine() {
+    let closer = LIBDSP
+        .iter()
+        .filter(|r| r.sim_warm.abs_diff(r.model_costed) <= r.sim_warm.abs_diff(r.model))
+        .count();
+    assert_eq!(closer, LIBDSP.len());
+    // never above the simulator on these routines, and every one within 7 %
+    for r in &LIBDSP {
+        assert!(
+            r.model < r.model_costed && r.model_costed <= r.sim_warm,
+            "{}",
+            r.name
+        );
+        assert!(
+            r.sim_warm - r.model_costed <= r.sim_warm * 7 / 100,
+            "{}",
+            r.name
+        );
+    }
+}
+
+#[test]
+fn the_costed_model_reproduces_its_pinned_counts_when_the_local_fixture_exists() {
+    let Some(words) = model_words_with(true) else {
+        eprintln!("libdsp fixture not present, skipped");
+        return;
+    };
+    for (i, r) in LIBDSP.iter().enumerate() {
+        assert_eq!(words[2 * i], r.model_costed, "{} pass 1", r.name);
+        assert_eq!(words[2 * i + 1], r.model_costed, "{} pass 2", r.name);
     }
 }
