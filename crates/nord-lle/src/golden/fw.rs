@@ -265,6 +265,14 @@ pub fn smp_pace_from_env() -> Option<(u64, usize)> {
     parse_smp_pace(&std::env::var("NS4_LLE_SMP_PACE").ok()?)
 }
 
+/// `NS4_LLE_FX_AMP=C1,C2` (needs `NS4_LLE_FX_INSTALL`): the amp type of the five amp units of FX
+/// core 1 and core 2 (`fx_install_at::apply_unit_types`). Unset or malformed: the unit defaults.
+pub fn fx_amp_from_env() -> Option<(u32, u32)> {
+    let v = std::env::var("NS4_LLE_FX_AMP").ok()?;
+    let (a, b) = v.split_once(',')?;
+    Some((a.trim().parse().ok()?, b.trim().parse().ok()?))
+}
+
 impl FirmwareWorld {
     /// [`World::build`] with the ASSUMED pitch entry stand-in (`BindAtArm::with_pitch_entry`) on
     /// or off. Off is the run that shows what the firmware writes into `e` by itself
@@ -330,10 +338,13 @@ impl FirmwareWorld {
                 None => match fx_install_from_env() {
                     // opt-in: the firmware's FX stage pump gets its write slots and runs
                     // (`fx_install_at`, `docs/research/lle-fx-stage-install.md`)
-                    Some((at, every)) => Box::new(BootLogArm::new(
-                        FxInstallAt::new(arm, at, every),
-                        self.arm_messages(),
-                    )),
+                    Some((at, every)) => {
+                        let mut fx = FxInstallAt::new(arm, at, every);
+                        if let Some((c1, c2)) = fx_amp_from_env() {
+                            fx = fx.with_amp_types(c1, c2);
+                        }
+                        Box::new(BootLogArm::new(fx, self.arm_messages()))
+                    }
                     None => Box::new(BootLogArm::new(arm, self.arm_messages())),
                 },
             },
@@ -383,6 +394,11 @@ impl World for FirmwareWorld {
         if let Some(b) = &fx_bytes {
             // a pin made with the FX stage install is not comparable with one made without it
             parts.push(b"fx install");
+            parts.push(b);
+        }
+        let amp_bytes = fx_amp_from_env().map(|(a, b)| [a.to_le_bytes(), b.to_le_bytes()].concat());
+        if let Some(b) = &amp_bytes {
+            parts.push(b"fx amp");
             parts.push(b);
         }
         parts.push(b"boot_log");
