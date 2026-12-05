@@ -267,7 +267,7 @@ The ticks below mean the model exists and is tested. Which parts match the firmw
 - [x] Vox oracle criterion: image start phases, 36-sine bank, instant weights; three chords within 0.34 dB on every line ([organ-vox-start-state](research/organ-vox-start-state.md))
 - [x] Vox key-down timeline (replaces the click, crest 16.1 dB), drawbar value law and slot wiring, boot gain word ([organ-vox-click](research/organ-vox-click.md))
 - [x] Vox tone / wave word (drawbar 9) sets the output stage gain targets `DM(0x95FC6/7)`: presence -6.3 to +0.8 dB and brilliance -9.2 to +3.1 dB on the clip, opt-in ([organ-vox-tone](research/organ-vox-tone.md), D285, `ns4-58cz`)
-- [x] Vox level: the organ side equals the real firmware lane (bank x swell x 1.6 x 1.3, within 0.05 dB); the `K` gap is downstream ([organ-vox-level](research/organ-vox-level.md), D289)
+- [x] Vox level: the organ side equals the real firmware lane (bank x swell x 1.6 x 1.3, within 0.05 dB); the `K` gap is downstream ([organ-vox-level](research/organ-vox-level.md), D290)
 - [ ] Vox default: organ output level stage (RMS +4.9 dB with the tone word, `K` no longer centres B3 / Vox / Pipe) and the owner's OK to flip (`ns4-58cz`)
 - [x] B3 / Vox presence-gap diagnosis: per-clip bands, stage ablations, tonal-peakiness and note-register tools (`tools/organ_gap.py`); no firmware stage found, no default flipped ([organ-presence-gap](research/organ-presence-gap.md))
 - [x] B3 presence gap re-run on the merged note stream: `B3Wheels` still 8 to 10 dB under Legacy at 1.5 to 8 kHz on B3 Chords, ahead on Old Forest; stays opt-in, flip criterion proposed ([organ-presence-rerun](research/organ-presence-rerun.md), D225)

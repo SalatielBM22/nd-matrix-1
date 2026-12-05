@@ -9,7 +9,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 | [D288](#d288-the-b3-key-stage-on-the-firmware-processor-0x121e2b-is-opt-in---b3-processor-on-its-dry-lines-equal-the-oracle-the-clip-score-does-not-move) | 2026-12-05 | The B3 key stage on the firmware processor `0x121E2B` is opt-in (`--b3-processor on`); its dry lines equal the oracle, the clip score does not move | proposed |\n| [D286](#d286-the-b3-processor-0x121e2b-runs-bit-exact-on-the-firmware-machine-the-leslie-ring-gap-is-not-in-it) | 2026-12-05 | The B3 processor `0x121E2B` runs bit exact on the firmware machine; the Leslie ring gap is not in it | proposed |
 | [D287](#d287-the-other-core-window-0x0a200000-is-an-opt-in-link-between-chips-nothing-changes-by-default) | 2026-12-05 | The other-core window `0x0A200000` is an opt-in link between chips (`NS4_LLE_CORE_ALIAS`); nothing changes by default | accepted |
 | [D285](#d285-the-vox-tone-word-drawbar-9-sets-the-output-stage-gain-targets-in-the-opt-in-vox-path-no-default-flips) | 2026-12-05 | The Vox tone word (drawbar 9) sets the output stage gain targets in the opt-in Vox path; no default flips | accepted |
-| [D289](#d289-the-vox-organ-side-level-is-the-real-firmware-lane-the-k-gap-is-downstream-no-default-flips) | 2026-12-05 | The Vox organ-side level is the real firmware lane; the `K` gap is downstream; no default flips | accepted |
+| [D290](#d290-the-vox-organ-side-level-is-the-real-firmware-lane-the-k-gap-is-downstream-no-default-flips) | 2026-12-05 | The Vox organ-side level is the real firmware lane; the `K` gap is downstream; no default flips | accepted |
 | [D286](#d286-the-b3-processor-0x121e2b-runs-bit-exact-on-the-firmware-machine-the-leslie-ring-gap-is-not-in-it) | 2026-12-05 | The B3 processor `0x121E2B` runs bit exact on the firmware machine; the Leslie ring gap is not in it | proposed |
 | [D283](#d283-the-live-engine-sy-and-smp-chips-burst-the-boot-log-then-pace-1-legacy-unpaced-opts-out) | 2026-12-05 | The live engine SY and SMP chips burst the boot log, then pace 1; `--legacy-unpaced` opts out | accepted |
 | [D284](#d284-the-real-b3-percussion-words-are-committed-as-data-only-the-native-percussion-constants-stay-assumed) | 2026-12-05 | The real B3 percussion words are committed as data only; the native percussion constants stay `ASSUMED` | accepted |
@@ -2937,7 +2937,7 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** the words are exact, their effect on the output is not; wiring them would swap one `ASSUMED` model for another.
 - **Alternatives:** wire an opt-in flag now (rejected: no oracle yet to choose the decay time); change the native constants to the ratios (rejected: same).
 - **Impact:** `crates/nord-core/src/organ/b3_perc_fw.rs`, `tools/arm_organ_perc.py`, [organ-engine](specs/organ-engine.md) 3.1.10, OQ19.
-### D289. The Vox organ-side level is the real firmware lane; the `K` gap is downstream; no default flips
+### D290. The Vox organ-side level is the real firmware lane; the `K` gap is downstream; no default flips
 
 - **Status:** accepted 2026-12-05 (no default changes; `ModelDefault` on `Vox` stays `Legacy`)
 - **Decided by:** task brief of the repo owner (roadmap bean `ns4-58cz`, follow-up to D285): find what the firmware does for the Vox level, not a fit
