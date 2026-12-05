@@ -10,9 +10,10 @@ spectral shape (gain removed), harmonic profile, envelope and release shape, and
         --lle-off 0.3125 --f0 261.6256 [--json out.json]
 
 Times are seconds of the file. A file's note-on defaults to 0. Mono mix of the two channels.
-Shared convention for every level quoted in the LLE notes (lle-amp-stage.md addendum 9): mono mix, RMS over the
-held window 0.0875 to 0.2375 s after the note-on or first sound, and LLE host words `x` also stated in DAC
-terms (`x` plus 6.02 dB, because the DAC word is `fix(clip(2 x))`).
+Shared convention for every level quoted in the LLE notes (lle-amp-stage.md addendum 9):
+mono mix, RMS over the held window 0.0875 to 0.2375 s after the note-on or first sound,
+and LLE host words `x` also stated in DAC terms (`x` plus 6.02 dB, because the DAC word is
+`fix(clip(2 x))`).
 Both signals are cut to the window that starts 10 ms before the later onset and ends with the
 shorter file, so a different pre-roll (the LLE ARM needs about 25 ms from key to sound) does not
 count as a difference. Resampling is band-limited (FFT); both signals are compared at 48 kHz.
