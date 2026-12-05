@@ -101,6 +101,38 @@ pub fn fill_pools(m: &mut Machine, lists: &[u32], next: &mut u32, filled: &mut [
     added
 }
 
+/// Vtable of the FX unit objects (12: five amp units per FX core, two PNO units).
+/// VERIFIED (boot probe: `[unit] = 0xC04437D8`, index at `+4`, type at `+8`, pending type `+0x40`).
+pub const UNIT_VTABLE: u32 = 0xC044_37D8;
+/// The unit commit `0xC0223708 (unit)`: when pending `[unit + 0x40]` differs from `[unit + 8]` it
+/// stores it and calls the type apply `0xC021D064 (unit, type)`, which posts the amp biquads and
+/// routine pointers. VERIFIED (disassembly + probe: types 0..=9 post 34 words per unit).
+const UNIT_COMMIT: u32 = 0xC022_3708;
+/// Heap window scanned for the unit objects.
+const UNIT_SCAN: std::ops::Range<u32> = 0x9100_0000..0x9140_0000;
+
+/// Sets the pending type of every FX unit object `i` to `types(i)` (`Some`) and runs the commit.
+/// The recall of the harness never runs the unit setter (the units keep the constructor default,
+/// core 1 amps 6, core 2 amps 0), so this is the host doing what the recall would. Unit index `0..=4` =
+/// amp of FX core 1, `5..=9` core 2 (VERIFIED, probe: the posts land in `k1` / `k2`). Returns the
+/// number of units committed.
+pub fn apply_unit_types(m: &mut Machine, types: impl Fn(u32) -> Option<u32>) -> usize {
+    let mut done = 0;
+    let mut a = UNIT_SCAN.start;
+    while a < UNIT_SCAN.end {
+        if m.read32(a) == UNIT_VTABLE {
+            let idx = m.read32(a + 4);
+            if let Some(t) = (idx < 12).then(|| types(idx)).flatten() {
+                m.write32(a + 0x40, t);
+                m.call_preserving(UNIT_COMMIT, &[a], PUMP_BUDGET);
+                done += 1;
+            }
+        }
+        a += 4;
+    }
+    done
+}
+
 /// The distinct pumps of `lists` (vtable-checked).
 pub fn pumps(m: &mut Machine, lists: &[u32]) -> Vec<u32> {
     let mut out = vec![];
@@ -125,6 +157,10 @@ pub struct FxInstallAt {
     ticks: u64,
     next_slot: u32,
     filled: [u32; 3],
+    /// Amp types to apply to the units of FX core 1 and core 2 at the first install tick.
+    amp: Option<[u32; 2]>,
+    /// Units committed (telemetry).
+    pub units_applied: usize,
     /// Slots added so far and pump calls made (telemetry).
     pub slots_added: usize,
     pub pump_calls: usize,
@@ -134,6 +170,13 @@ pub struct FxInstallAt {
 }
 
 impl FxInstallAt {
+    /// Also sets the amp type of the five amp units of FX core 1 and of core 2 at the first install
+    /// tick ([`apply_unit_types`]).
+    pub fn with_amp_types(mut self, core1: u32, core2: u32) -> Self {
+        self.amp = Some([core1, core2]);
+        self
+    }
+
     pub fn new(inner: Arm0, at: u64, every: u64) -> Self {
         Self {
             inner,
@@ -142,6 +185,8 @@ impl FxInstallAt {
             ticks: 0,
             next_slot: SLOT_BASE,
             filled: [0; 3],
+            amp: None,
+            units_applied: 0,
             slots_added: 0,
             pump_calls: 0,
             dropped: 0,
@@ -156,6 +201,13 @@ impl ArmHost for FxInstallAt {
             // what the ARM sent before the install pass stays as it is
             self.inner.take_messages(&mut self.held);
             let m = &mut self.inner.machine;
+            if let (Some([c1, c2]), true) = (self.amp, self.ticks == self.at) {
+                self.units_applied = apply_unit_types(m, |i| match i {
+                    0..=4 => Some(c1),
+                    5..=9 => Some(c2),
+                    _ => None,
+                });
+            }
             self.slots_added += fill_pools(m, &PUMP_LISTS, &mut self.next_slot, &mut self.filled);
             for p in pumps(m, &PUMP_LISTS) {
                 m.call_preserving(PUMP_FN, &[p, 1], PUMP_BUDGET);
@@ -274,6 +326,25 @@ mod tests {
             assert_eq!(m.read32(slot), KIND_PNO1 + j);
         }
         assert_eq!(filled, [0, 0, 1]);
+    }
+
+    #[test]
+    fn unit_types_go_to_the_pending_word_of_the_units_the_closure_selects() {
+        let mut m = Machine::new();
+        let (u0, u7, other) = (0x9100_1000, 0x9100_2000, 0x9100_3000);
+        for (u, idx) in [(u0, 0), (u7, 7), (other, 3)] {
+            m.write32(u, if u == other { 0x1234 } else { UNIT_VTABLE });
+            m.write32(u + 4, idx);
+        }
+        let n = apply_unit_types(&mut m, |i| match i {
+            0..=4 => Some(3),
+            5..=9 => Some(1),
+            _ => None,
+        });
+        assert_eq!(n, 2, "the object without the unit vtable is skipped");
+        assert_eq!(m.read32(u0 + 0x40), 3, "core 1 amp unit");
+        assert_eq!(m.read32(u7 + 0x40), 1, "core 2 amp unit");
+        assert_eq!(m.read32(other + 0x40), 0);
     }
 
     #[test]
