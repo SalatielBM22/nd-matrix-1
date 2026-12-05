@@ -135,3 +135,24 @@ Findings:
 23. **B3 lane RMS (the row asked for).** PNO core 1 output over the last three quarters of 12,000 ticks: B3 peak -15.2, RMS **-24.2** dBFS; Vox peak -23.7, RMS -35.0. Host WAV RMS -29.7 (B3) and -43.7 (Vox), i.e. in DAC terms (+6.02) -23.7 and -37.7: lane to DAC is +0.5 dB on B3 and -2.7 dB on Vox, against the master `2 x 0.1866` = -8.6 dB for a unity path. B3 native final RMS is -19.5, so B3 also needs about +4.7 dB beyond a lane-equal path; Vox needs +17.5 dB (native final -20.2 against -37.7).
 
 Open: what feeds FX core 2 on hardware (its input `DM(0xC0180)` is also a transmit source in the lists `0x28300600 / 0x28B00600 / 0x28300650 / 0x28B00650`, which FX image receives them is not decoded), then an opt-in route FX2 to FX1 `+0x8C` once FX2 runs; the SPORT and DAI routing of the `0xC0430` list.
+
+## Round 47 addendum 8: FX2 writes zeros into FX1 once routed; channel correction of the lane numbers
+
+Checked 2026-12-05. Sources: `NS4_LLE_CORE_ALIAS=pno1:pno2,fx2:fx1:0A000000` (the existing link with base `0x0A000000` = Core 1's `DM(w)` as seen from Core 2), `NS4_LLE_DM_DUMP` of `fx1:c0248`, `fx1:b00c8`, `fx2:c0180`, `fx2:a0b00c8`, FX loader lists (addendum 7), 12,000 ticks `pno-key`, route + install, B3 `C:/tmp/lledir5` and Vox `C:/tmp/voxrun`. Question: what feeds FX2 and what it adds to `+0x8C`, and which term the native total has beyond the lane.
+
+Findings:
+24. **FX2 writes into FX1 once the window is linked, and writes zeros.** `fx2:fx1:0A000000` forwards the FX2 stores at `0x0A0B00C8..` into FX1's `DM(0xB00C8)`; both FX1's `0xB00C8..` / `0xC0248..` and the FX2 output block stay all zero in B3 and Vox, and the host hashes do not move (B3 `1bb50d7b350d2242`). FX2's input block `DM(0xC0180)` holds the (small) frames the default `fx1 -> fx2` route puts there (B3 first word `0xBA03B687`), so FX2 computes zero from a nonzero input: its stage chain is the inert stub (rounds 19 to 23), not the transfer. The link is an opt-in data item (no code or default route changes); [lle-engine](../specs/lle-engine.md) names it.
+25. **What feeds FX2 on hardware is not decoded.** In the loader lists Core 2's own `0xC0180` (12 words) and Core 1's `0xC0180` (8 words) are *transmit* sources (`0x28B00600`, `0x28300600`, CFG `0x44225`), not receive targets; the receive lists of Core 2 are the SMP frames (`0x28B008D0/F8`), `0x28B009C0` and `0x28B00A60` (21 words), `0x28AC03C0` and `0x28AC0460`. So the LLE's `fx1 -> fx2` route writes a block that no loader list receives; the real source of FX2's input and what it computes remain open (needs the SPORT/DAI slot order of the TDM lists).
+26. **Correction of the lane and host rows (channels).** Addendum 6 and 7 levels were taken on the left channel. Over the last three quarters of 12,000 ticks (peak / RMS dBFS, EMPIRICAL):
+
+| signal | L | R | mono mix (the comparison tool's `to_mono`) |
+|---|---|---|---|
+| B3 lane (PNO1 output) | -15.2 / -24.2 | -14.5 / -22.4 | -14.9 / -23.3 |
+| Vox lane | -23.7 / -35.0 | -18.6 / -30.9 | -23.1 / -36.1 |
+| B3 host (x) | -24.4 / -33.5 | -23.8 / -31.8 | -24.1 / -32.7 |
+| Vox host (x) | -38.0 / -49.5 | -33.0 / -45.5 | -37.5 / -50.7 |
+
+On the mono mix, B3 lane to host is -9.4 dB RMS and Vox -14.6 dB (master `0.1866` = -14.6 dB), i.e. **Vox is a unity path** and B3 has 5.2 dB more; in DAC terms (+6.02) the Vox host is -44.7 and the B3 host -26.7 RMS. Against the native mono finals (-19.5, -20.2) the LLE is 7.2 dB (B3) and 24.5 dB (Vox) short in RMS, and the Vox lane (-36.1) is 2.7 dB under the native lane (-33.4, vox-level-fw). The Vox host figure of addendum 6 (-41.8) was a different window and channel; the table above supersedes it. The window and the unit of the native renders are not recorded here, so the absolute gap carries a few dB.
+27. **Other layers.** In the `pno-key` runs only PNO core 1 is driven (`pno2`, `fx2` silent; ORG, SY and SMP are not booted in this scenario). Whether the native Vox J3 render includes layers that the LLE run lacks (a second organ voice, Leslie, SY or SMP layers) is not decided here.
+
+Follow-ups: decode which TDM list feeds FX core 2 and its stage rows; read the program's layer set (ARM edit parameters of Vox J3) and the native render's configuration; then re-measure B3/Vox on one window and channel convention shared with `compare_core_lle.py`.
