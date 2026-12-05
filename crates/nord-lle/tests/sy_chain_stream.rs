@@ -4,7 +4,7 @@
 
 use nord_core::lle_io::LleInput;
 use nord_lle::engine::{LleEngine, Precision};
-use nord_lle::golden::fw::{dir_from_env, FirmwareWorld};
+use nord_lle::golden::fw::{chain_image, dir_from_env, FirmwareWorld};
 use nord_lle::golden::scenario::find;
 use nord_lle::golden::world::World;
 use nord_lle::sample_pcm::stream_words;
@@ -32,7 +32,7 @@ fn the_chain_reads_the_stream_in_order_and_fills_the_staging_buffer() {
         eprintln!("SKIPPED: no sample.nsmp4");
         return;
     };
-    let words = stream_words(&sample, 60, 100).expect("stream");
+    let words = chain_image(&stream_words(&sample, 60, 100).expect("stream"));
     let built = w.build_chain_stream(sc).expect("build");
     let TieredChips { chips, handles } = built.chips;
     let mut e = LleEngine::new(built.arm, chips, built.routes, Precision::Exact).expect("engine");
@@ -75,7 +75,7 @@ fn the_chain_reads_the_stream_in_order_and_fills_the_staging_buffer() {
     }
     // only the one word X read per slot finds no device: every stream word is mapped
     assert_eq!(ep.unmapped_reads, ep.tcbs / 3, "X reads only");
-    // at tick 330 every 8 word slot of the buffer holds an aligned 8 word run of the stream (the
+    // at tick 330 every 8 word slot of the buffer holds an aligned 8 word run of the image (the
     // slots are refilled one by one, so they come from different chains), none a synthetic fill
     for (k, slot) in staged.chunks(8).enumerate() {
         let hit = words.as_chunks::<8>().0.iter().position(|c| c[..] == *slot);
@@ -83,7 +83,7 @@ fn the_chain_reads_the_stream_in_order_and_fills_the_staging_buffer() {
     }
     assert_eq!(
         staged[..8],
-        words[128..136],
-        "slot 0 holds the start of the second block"
+        words[..8],
+        "slot 0 still holds the image start: the unpacker has consumed 3 chunks by tick 330"
     );
 }

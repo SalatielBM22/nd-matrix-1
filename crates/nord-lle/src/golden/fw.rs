@@ -51,6 +51,22 @@ pub const NOTE: u8 = 60;
 /// page). EMPIRICAL: the ARM's own messages, `tests/sy_bank_pages.rs` (they sit within 16 words of
 /// the stroke's packed stream in the file image).
 pub const CHAIN_STREAM_START: u32 = 12 * nord_sharc::core::periph::epchain::PAGE_DATA + 0x2C60;
+
+/// The external image for `AudioBus::set_chain_stream` (`SyNode`): the
+/// [`CHAIN_BLOCK_OFFSET`] words before the first block header (zeros, ASSUMED: the SY never reads
+/// them as data, its pointer starts behind them) followed by the packed stream, from the ARM's
+/// start word [`CHAIN_STREAM_START`] on.
+pub fn chain_image(stream: &[u32]) -> Vec<u32> {
+    let mut v = vec![0; CHAIN_BLOCK_OFFSET as usize];
+    v.extend_from_slice(stream);
+    v
+}
+/// Words the SY's read pointer starts into the first staging slot: `DM(0x92413)` = 7 from the ARM
+/// note-on messages, and `rec + 0x1C = DM(rec + 0x2F) + DM(rec + 0x13)` at `pc 0x1C07D6` (`0x93FFE`).
+/// The first block header is therefore the word **after** `CHAIN_STREAM_START + 7`, not the start
+/// word itself. VERIFIED: with the stream at the start word the ring is not the decoded stroke; at
+/// `+ 7` it equals it to 3e-11 for 100 chunks (`tests/sy_unpacker.rs`, `golden-audio.md` s20).
+pub const CHAIN_BLOCK_OFFSET: u32 = 7;
 const RING_C0: f32 = f32::from_bits(0x3f12_8f5c);
 const RING_C1: f32 = f32::from_bits(0xbeda_e148);
 pub const SAMPLE_BIND_TICK: u64 = 200;
@@ -254,7 +270,8 @@ impl FirmwareWorld {
             let words = stream_words(sample, NOTE, 100)?;
             for c in chips.chips.iter_mut().filter(|c| c.name == "sy") {
                 if chain_stream {
-                    c.node.set_chain_stream(CHAIN_STREAM_START, &words);
+                    c.node
+                        .set_chain_stream(CHAIN_STREAM_START, &chain_image(&words));
                 } else {
                     c.node.set_pcm_feeds(vec![PcmFeed::new(0, pcm.clone())]);
                 }
@@ -380,6 +397,14 @@ impl World for FirmwareWorld {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_chain_image_puts_the_first_block_where_the_read_pointer_starts() {
+        let img = chain_image(&[0xB8_0027, 1, 2]);
+        assert_eq!(img.len(), CHAIN_BLOCK_OFFSET as usize + 3);
+        assert!(img[..CHAIN_BLOCK_OFFSET as usize].iter().all(|&w| w == 0));
+        assert_eq!(img[CHAIN_BLOCK_OFFSET as usize], 0xB8_0027);
+    }
 
     #[test]
     fn a_directory_without_images_is_refused_with_a_reason() {
