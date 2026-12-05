@@ -128,6 +128,20 @@ impl B3BassStage {
         );
     }
 
+    /// New drawbar levels of the B3 key tables; held keys are replayed into the machine at once
+    /// (a drawbar move or the first render after a key-down must reach the DM words).
+    pub(super) fn set_b3_drawbars(&mut self, d: &[u8; 9]) {
+        if self.b3.as_mut().is_some_and(|b| b.set_drawbars(d)) {
+            self.push_state();
+        }
+    }
+
+    /// The firmware machine (tests).
+    #[cfg(test)]
+    pub(super) fn machine(&self) -> &Machine {
+        &self.machine
+    }
+
     /// Key-down of `note` at the transposed `key`.
     pub(super) fn note_on(&mut self, note: usize, key: i32) {
         if !(MIN_KEY..=MAX_KEY).contains(&key) || self.keys[note] >= 0 {

@@ -87,3 +87,57 @@ fn every_oracle_line_of_the_seven_cases_matches_within_a_tenth_of_a_db() {
         }
     }
 }
+
+/// Line amplitude of the layer render of `key` at 8 ft level 8 (`drawbars`), tail or stage.
+fn layer_line(image: &BassImage, key: u8, drawbars: [u8; 9], hz: f64, stage: bool) -> f32 {
+    let mut o = super::OrganLayer::new(48_000.0);
+    o.model = super::OrganModel::B3;
+    o.tonewheel_source = super::ToneWheelSource::B3Wheels;
+    o.rotary_enabled = false;
+    o.drawbars = drawbars;
+    if stage {
+        o.set_b3_processor_with(true, Some(image));
+    } else {
+        o.set_b3_tail(true);
+    }
+    o.note_on(key);
+    let x: Vec<f32> = (0..10_200)
+        .map(|_| o.render_frame()[0])
+        .skip(2000)
+        .collect();
+    let n = x.len();
+    let c = (hz * n as f64 / 48_000.0).round() as i64;
+    let w: f64 = (0..n).map(|i| hann(i, n)).sum();
+    (c - 1..=c + 1)
+        .map(|k| {
+            let (mut re, mut im) = (0.0f64, 0.0f64);
+            for (i, v) in x.iter().enumerate() {
+                let a = std::f64::consts::TAU * k as f64 * i as f64 / n as f64;
+                re += f64::from(*v) * hann(i, n) * a.cos();
+                im -= f64::from(*v) * hann(i, n) * a.sin();
+            }
+            2.0 * re.hypot(im) / w
+        })
+        .fold(0.0, f64::max) as f32
+}
+
+/// The stage plays the oracle level, the legacy tail path is hotter by about 4.9 dB; the layer
+/// output of the stage carries [`super::b3_fw_stage::STAGE_FIT`] to keep the fitted `K` valid.
+#[test]
+fn the_layer_stage_sits_at_the_tail_level_within_one_db() {
+    let Some(image) = real_image() else { return };
+    for (key, drawbars, hz) in [
+        (60u8, [8u8, 0, 0, 0, 0, 0, 0, 0, 0], 130.8),
+        (60, [0, 0, 8, 0, 0, 0, 0, 0, 0], 261.6),
+        (36, [0, 0, 8, 0, 0, 0, 0, 0, 0], 65.4),
+        (84, [0, 0, 8, 0, 0, 0, 0, 0, 0], 1046.5),
+    ] {
+        let tail = layer_line(&image, key, drawbars, hz, false);
+        let stage = layer_line(&image, key, drawbars, hz, true);
+        let db = 20.0 * (stage / tail).log10();
+        assert!(
+            db.abs() < 1.0,
+            "key {key} {hz} Hz: stage {stage:.5} tail {tail:.5} {db:.2} dB"
+        );
+    }
+}
