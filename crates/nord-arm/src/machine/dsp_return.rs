@@ -31,12 +31,28 @@ const IDLE_STATES: [u32; 2] = [0x1C07B0, 0x1C0794];
 /// ASSUMED: voice-state words meaning busy (`tools/arm_dsp_return.py`).
 const BUSY_STATES: [u32; 2] = [0x1C07CD, 0x1C084C];
 
+/// One read the ARM made (kept only while [`DspReturn::log_cap`] is non-zero).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ReadRec {
+    /// Comm index, `u32::MAX` when the transfer routine's object matched no chip.
+    pub chip: u32,
+    pub address: u32,
+    pub count: u32,
+    /// True when every word came from a message the ARM sent (or the SY masks); false = answered 0.
+    pub known: bool,
+    /// Caller of the read routine (`lr`).
+    pub lr: u32,
+}
+
 /// Return source state.
 #[derive(Clone, Debug)]
 pub struct DspReturn {
     pub shadow: HashMap<(u32, u32, u32), u32>,
     pub sy_idle: u64,
     pub reads: u64,
+    /// Most reads to record in [`DspReturn::log`] (0 = off, the default; measurement only).
+    pub log_cap: usize,
+    pub log: Vec<ReadRec>,
     seen: usize,
 }
 
@@ -46,6 +62,8 @@ impl Default for DspReturn {
             shadow: HashMap::new(),
             sy_idle: (1u64 << VOICES) - 1,
             reads: 0,
+            log_cap: 0,
+            log: Vec::new(),
             seen: 0,
         }
     }
@@ -157,6 +175,16 @@ impl Machine {
         };
         let ok = pc != readn
             || (chip < 5 && count > 0 && count <= READN_MAX && src.knows(chip, address));
+        if src.log.len() < src.log_cap {
+            let known = (0..count.min(4)).all(|k| src.knows(chip, address.wrapping_add(4 * k)));
+            src.log.push(ReadRec {
+                chip,
+                address,
+                count,
+                known,
+                lr: r[14],
+            });
+        }
         if ok {
             let mut words = [0u32; 4];
             let words = &mut words[..count.min(4) as usize];
@@ -212,6 +240,37 @@ mod tests {
         assert_eq!(mask, [0xFFFF_FFFD, 0x00FF_FFFF]);
         r.sync(&log); // same log again: nothing is observed twice
         assert_eq!(r.shadow.len(), 2);
+    }
+
+    #[test]
+    fn the_read_log_is_off_by_default_and_records_unknown_reads_when_on() {
+        let mut m = Machine::new();
+        m.install_dsp_return();
+        let run = |m: &mut Machine| {
+            m.cpu.r = [0; 16];
+            m.cpu.r[1] = 1;
+            m.cpu.r[2] = 0x2800_0040;
+            m.cpu.r[3] = 0x2000;
+            m.cpu.r[14] = 0xC000_0100;
+            m.cpu.r[15] = Machine::new().layout.spi_read4;
+            m.run(1, 0xC000_0100, None);
+        };
+        run(&mut m);
+        assert!(m.dsp_return.as_ref().unwrap().log.is_empty());
+        m.dsp_return.as_mut().unwrap().log_cap = 8;
+        run(&mut m);
+        let log = &m.dsp_return.as_ref().unwrap().log;
+        assert_eq!(log.len(), 1);
+        assert_eq!(
+            (
+                log[0].chip,
+                log[0].address,
+                log[0].count,
+                log[0].known,
+                log[0].lr
+            ),
+            (1, 0x2800_0040, 4, false, 0xC000_0100)
+        );
     }
 
     #[test]
