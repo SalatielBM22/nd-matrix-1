@@ -150,8 +150,19 @@ pub fn pumps(m: &mut Machine, lists: &[u32]) -> Vec<u32> {
 
 /// Runs `inner`; from tick `at` on, every `every` ticks it refills the empty slot pools and runs
 /// the pump install pass of every pump.
-pub struct FxInstallAt {
-    inner: Arm0,
+/// An ARM host whose [`Machine`] the install can reach (`Arm0` and the hosts that wrap it).
+pub trait HasMachine {
+    fn machine_mut(&mut self) -> &mut Machine;
+}
+
+impl HasMachine for Arm0 {
+    fn machine_mut(&mut self) -> &mut Machine {
+        &mut self.machine
+    }
+}
+
+pub struct FxInstallAt<H: ArmHost + HasMachine = Arm0> {
+    inner: H,
     at: u64,
     every: u64,
     ticks: u64,
@@ -169,7 +180,7 @@ pub struct FxInstallAt {
     held: Vec<Message>,
 }
 
-impl FxInstallAt {
+impl<H: ArmHost + HasMachine> FxInstallAt<H> {
     /// Also sets the amp type of the five amp units of FX core 1 and of core 2 at the first install
     /// tick ([`apply_unit_types`]).
     pub fn with_amp_types(mut self, core1: u32, core2: u32) -> Self {
@@ -177,7 +188,7 @@ impl FxInstallAt {
         self
     }
 
-    pub fn new(inner: Arm0, at: u64, every: u64) -> Self {
+    pub fn new(inner: H, at: u64, every: u64) -> Self {
         Self {
             inner,
             at,
@@ -195,12 +206,12 @@ impl FxInstallAt {
     }
 }
 
-impl ArmHost for FxInstallAt {
+impl<H: ArmHost + HasMachine> ArmHost for FxInstallAt<H> {
     fn tick(&mut self) -> Result<(), String> {
         if self.ticks >= self.at && (self.ticks - self.at).is_multiple_of(self.every) {
             // what the ARM sent before the install pass stays as it is
             self.inner.take_messages(&mut self.held);
-            let m = &mut self.inner.machine;
+            let m = self.inner.machine_mut();
             if let (Some([c1, c2]), true) = (self.amp, self.ticks == self.at) {
                 self.units_applied = apply_unit_types(m, |i| match i {
                     0..=4 => Some(c1),
@@ -345,6 +356,13 @@ mod tests {
         assert_eq!(m.read32(u0 + 0x40), 3, "core 1 amp unit");
         assert_eq!(m.read32(u7 + 0x40), 1, "core 2 amp unit");
         assert_eq!(m.read32(other + 0x40), 0);
+    }
+
+    #[test]
+    fn the_install_host_wraps_arm0_and_the_sample_bind_host() {
+        fn wraps<H: ArmHost + HasMachine>() {}
+        wraps::<Arm0>();
+        wraps::<crate::sample_bind_at::BindAtArm>();
     }
 
     #[test]
