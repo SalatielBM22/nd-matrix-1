@@ -217,6 +217,13 @@ impl BusNode for TierNode {
         }
     }
 
+    fn set_pace_after(&mut self, calls: u64, pace: usize) -> bool {
+        match &mut self.body {
+            Body::Pass(n) => n.set_pace_after(calls, pace),
+            Body::Other(n) => n.set_pace_after(calls, pace),
+        }
+    }
+
     fn run_pass(&mut self, input: &[Frame]) -> Result<Vec<Frame>, String> {
         self.sync()?;
         let t = Instant::now();

@@ -76,6 +76,12 @@ impl BusNode for SyNode {
         true
     }
 
+    fn set_pace_after(&mut self, calls: u64, pace: usize) -> bool {
+        self.model =
+            std::mem::replace(&mut self.model, SyModel::new(1)).with_pace_after(calls, pace);
+        true
+    }
+
     fn run_pass(&mut self, _: &[Frame]) -> Result<Vec<Frame>, String> {
         while self.next_msg < self.msgs.len() && self.msgs[self.next_msg].pass <= self.pass {
             let m = self.msgs[self.next_msg];
@@ -170,6 +176,20 @@ mod tests {
         let tap = BusTap::parse(0x9_404E, Some("f")).unwrap().unwrap();
         assert!(n.set_bus_tap(tap));
         assert_eq!(n.run_pass(&[]).unwrap()[0], [0.25, 0.5]);
+    }
+
+    #[test]
+    fn a_node_takes_a_pace_after_it_was_built() {
+        let mut n = SyNode::new(
+            "smp",
+            core_with_rti_vectors(),
+            SyModel::smp(2).unpaced(),
+            vec![],
+            1,
+        );
+        assert_eq!(n.model.effective_pace(), 0);
+        assert!(n.set_pace_after(0, 1));
+        assert_eq!(n.model.effective_pace(), 1);
     }
 
     #[test]

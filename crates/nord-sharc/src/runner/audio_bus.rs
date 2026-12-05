@@ -54,6 +54,11 @@ pub trait BusNode {
     fn set_bus_tap(&mut self, _tap: crate::runner::live_bus::BusTap) -> bool {
         false
     }
+    /// Paces an SY or SMP node's ARM pairs after its `calls`-th FIFO feed (`SyModel::with_pace_after`);
+    /// `false` when the node is neither.
+    fn set_pace_after(&mut self, _calls: u64, _pace: usize) -> bool {
+        false
+    }
     /// Runs one pass with `input` (exactly `in_frames()` frames) and returns the frames produced.
     fn run_pass(&mut self, input: &[Frame]) -> Result<Vec<Frame>, String>;
     /// Runs a pass with additional, separately routed frame ports. The default node ignores ports.
