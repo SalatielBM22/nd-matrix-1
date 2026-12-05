@@ -31,6 +31,26 @@ pub const FIFO_INDEX: u32 = 0x2400;
 /// EMPIRICAL: SY census 10 of 10 voice paced against 6 of 10 unpaced, SMP bit exact (D205);
 /// `docs/research/sy-fifo-pace-census.md`. The real ARM pair rate on the SY path is ASSUMED 1.
 pub const DEFAULT_PACE: usize = 1;
+/// FIFO feeds the live (engine) path delivers in bursts before it switches to [`DEFAULT_PACE`]:
+/// the boot command groups need one interrupt (D275), the notes after them need pace 1 (D205).
+/// EMPIRICAL (D282): SMP note 60 at 260.9 Hz (261.6 Hz target, -4.6 cents) with a switch at feed
+/// 200, 271.2 Hz at feed 100 (too early), `golden-audio.md` s24; the boot log ends before feed ~200.
+pub const BOOT_LOG_FEEDS: u64 = 200;
+/// Environment variable that restores the pre D282 live path (burst delivery for the whole run).
+pub const LEGACY_UNPACED_ENV: &str = "NS4_LLE_LEGACY_UNPACED";
+
+static LEGACY_UNPACED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// `--legacy-unpaced` (also `NS4_LLE_LEGACY_UNPACED=1`): the live path keeps the burst delivery.
+pub fn set_legacy_unpaced(on: bool) {
+    LEGACY_UNPACED.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Whether the live path runs the pre D282 burst delivery (flag or environment variable).
+pub fn legacy_unpaced() -> bool {
+    LEGACY_UNPACED.load(std::sync::atomic::Ordering::Relaxed)
+        || std::env::var(LEGACY_UNPACED_ENV).is_ok_and(|v| !v.is_empty() && v != "0")
+}
 /// Maximum pairs the ISR takes per interrupt (`DM(0x92180)`, set by the start-up code).
 pub const FIFO_CAP: u32 = 0x9_2180;
 /// Voice records: word 0 of voice 0 (VERIFIED `sharc-ref` `script.rs`: the state word is `+0x14`), stride.
@@ -89,7 +109,7 @@ pub struct SyModel {
     /// pairs enter per interrupt. The boot log groups need the burst, a key's pairs need the pace.
     pace_after: Option<(u64, usize)>,
     /// FIFO feeds so far (one per audio interrupt that ran the feed), for `pace_after`.
-    feeds: u64,
+    pub(crate) feeds: u64,
     /// SMP ring tap: read the half the pointer does NOT hold on entry (`H 1`, OQ41 ring half test).
     pub other_half: bool,
     /// Bus tap (`B ADDR`, D235): when set, the tapped frame is this DM bus pair instead of the
@@ -223,6 +243,22 @@ impl SyModel {
     /// `lle_golden` idle at tick 0, 2026-12-01).
     pub fn unpaced(self) -> Self {
         self.with_pace(0)
+    }
+
+    /// The model of a live (engine) SY or SMP node, D282: burst delivery while the boot commands
+    /// arrive, pace [`DEFAULT_PACE`] from the [`BOOT_LOG_FEEDS`]-th feed on. [`legacy_unpaced`]
+    /// keeps the burst for the whole run. Recorded replay nodes use [`Self::unpaced`] directly.
+    pub fn live(self) -> Self {
+        self.live_with(legacy_unpaced())
+    }
+
+    /// [`Self::live`] with the legacy choice given (the testable form).
+    pub fn live_with(self, legacy: bool) -> Self {
+        if legacy {
+            self.unpaced()
+        } else {
+            self.unpaced().with_pace_after(BOOT_LOG_FEEDS, DEFAULT_PACE)
+        }
     }
 
     /// Burst delivery until the `calls`-th FIFO feed, then at most `pace` pairs per interrupt
@@ -447,6 +483,34 @@ mod tests {
         assert_eq!(smp.index_bias, live_smp::INDEX_BIAS);
         assert_eq!(smp.cap_addr, live_smp::FIFO_CAP);
         assert_eq!(smp.fifo_base, live_smp::FIFO_BASE);
+    }
+
+    #[test]
+    fn the_live_model_bursts_the_boot_then_paces_and_the_legacy_choice_never_paces() {
+        for smp in [false, true] {
+            let mk = || {
+                if smp {
+                    SyModel::smp(2)
+                } else {
+                    SyModel::new(2)
+                }
+            };
+            let mut m = mk().live_with(false);
+            assert_eq!(m.effective_pace(), 0, "boot commands arrive in bursts");
+            m.feeds = BOOT_LOG_FEEDS;
+            assert_eq!(
+                m.effective_pace(),
+                DEFAULT_PACE,
+                "paced after the boot log (D282)"
+            );
+            let mut old = mk().live_with(true);
+            old.feeds = 10 * BOOT_LOG_FEEDS;
+            assert_eq!(
+                old.effective_pace(),
+                0,
+                "--legacy-unpaced keeps the runaway burst"
+            );
+        }
     }
 
     #[test]

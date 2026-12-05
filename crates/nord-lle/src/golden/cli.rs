@@ -98,6 +98,7 @@ fn parse(args: &[String]) -> Result<Args, String> {
             "--check" => a.mode = Mode::Check,
             "--write" => a.mode = Mode::Write,
             "--matrix" => a.mode = Mode::Matrix,
+            "--legacy-unpaced" => nord_sharc::runner::live_sy::set_legacy_unpaced(true),
             _ => return Err(format!("unknown argument {k:?}")),
         }
     }
@@ -105,7 +106,7 @@ fn parse(args: &[String]) -> Result<Args, String> {
         a.dir = dir_from_env();
     }
     if a.dir.is_none() && !a.synthetic {
-        return Err("usage: lle_golden (--dir DIR | --synthetic) [--scenario NAME]... [--ticks N] [--threads N] [--pins FILE] [--wav DIR] [--notes N,N] [--sustain] [--check | --write | --matrix]".into());
+        return Err("usage: lle_golden (--dir DIR | --synthetic) [--scenario NAME]... [--ticks N] [--threads N] [--pins FILE] [--wav DIR] [--notes N,N] [--sustain] [--legacy-unpaced] [--check | --write | --matrix]".into());
     }
     if a.synthetic && a.mode != Mode::Matrix && (!a.pins_given || a.pins == default_path()) {
         // the synthetic world writes `name@ticks` keys like the firmware: on the default pin file

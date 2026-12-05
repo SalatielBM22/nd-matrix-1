@@ -519,9 +519,20 @@ New, opt-in (default off, no default flipped): `Arm0::panel` plays `PanelEvent::
 
 **Answer.** The UI route is open on the Rust side now and shows that a dial turn on its own does not start a piano: the firmware's select needs the library list that only a mounted file system provides, so the gate question stays tied to the FFS image (s23). Nothing here opens the gate without the tap or the edit.
 
-**Engine path (report, not changed).** `lle_system::wrap_node` (used by the engine's `load_system`) and `pass_sched/isr.rs` build the SY and SMP models `.unpaced()` (D275), so a live engine run with a piano gets the same burst delivery and the runaway decode of s24; only the golden has the opt-in `NS4_LLE_SMP_PACE`. A default flip (burst until the boot log ends, then `DEFAULT_PACE`) needs the owner's OK.
+**Engine path (report; changed by s26 and D282).** `lle_system::wrap_node` (used by the engine's `load_system`) and `pass_sched/isr.rs` build the SY and SMP models `.unpaced()` (D275), so a live engine run with a piano gets the same burst delivery and the runaway decode of s24; only the golden has the opt-in `NS4_LLE_SMP_PACE`. A default flip (burst until the boot log ends, then `DEFAULT_PACE`) needs the owner's OK.
 
 **Next:** the file system mount (s23 next steps) so a library list exists, then a PIANO SELECT turn with the panel injection and a check of `0xC00AAA58` and the gate words.
+
+## 26. The pace is the default of the live engine path (D282, 2026-12-05)
+
+- **Checked:** 2026-12-05, local v1.66 images, `lle_golden --scenario smp-key|sy-key --ticks 2500 --matrix`, WAV analysis with an FFT and an autocorrelation of frames 1600 to 2600. **Sources:** s24 above, D275, D205, D282. **Question:** with the owner's OK, does burst-then-pace 1 as the default give the note without the env var?
+
+| Run | hash | first frame | pitch |
+|---|---|---|---|
+| default (D282) | `61da69857fea12c9` | 850 | 260.9 Hz (-4.6 cents from 261.6), autocorrelation lag 165, r = 0.77 |
+| `--legacy-unpaced` | `2090e28e5c7ed8a2` | 574 | runaway, r = 0.08 |
+
+`sy-key`: default `1cbf4b5a5e3614b9`, legacy `5e3317cbcd5a9fc1`, same peak. The matrix is `equal` for the engine against the audio-bus and threaded replays in both modes (the replay nodes take the same switch). Gates, level and envelope are still open (s24, s25).
 
 ## Implications
 
