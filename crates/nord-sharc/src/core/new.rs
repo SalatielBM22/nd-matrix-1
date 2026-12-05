@@ -50,6 +50,8 @@ impl Core {
             sram: mem,
             iop: vec![0u32; IOP_WORDS].into_boxed_slice(),
             device: DeviceMap::default(),
+            window: None,
+            window_log: Vec::new(),
             sdram: Default::default(),
             sdram_reads: 0,
             sdram_writes: 0,
