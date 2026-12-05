@@ -30,3 +30,15 @@ New opt-in aid `NS4_LLE_PC_TRACE=name:LOPC:HIPC:LIMIT[:DMBASE:DMCOUNT]` with `NS
 - Trace the output of `0x124AF2` (`I2` / `I4` targets) and the buffer that the mixer reads; compare with and without an amp-type change.
 - Run the same trace for `0x124CD0` on Vox.
 - Find a program (bank directory) whose organ layer is bound to the ORG comm and rescan `+0x82` / `+0x8C`.
+
+## Addendum: the output side of `0x124AF2` (B3)
+
+Traces at the entry (`0x124AF2`) and at the `RTS` (`0x124CCF`, listing `0x24999E`) with `DM 0xB62BE` (8 words), 6,000 ticks, 1,000 entries with audio.
+
+| # | Finding | Status |
+|---|---|---|
+| 5 | The routine writes its result **in place**: the last instructions (`0x249974..0x24999A`, listing) mix the section outputs and store `DM(0..6, I0) = R0..R3`, so `DM 0xB62BE..` holds the stage output when it returns; `I2` / `I4` (`context + 0x41 / +0x49`) are the biquad state of the sections. | VERIFIED (listing and trace) |
+| 6 | Settled, the stage is transparent: the output to input ratio of the 995 entries with audio above 1e-3 has median 0.976 (-0.2 dB, range 0.0086 to 0.989). The low ratios are the first entries after the note starts (0.03, a ramp up of the state or of the wet coefficient). | EMPIRICAL |
+| 7 | Only the first of the three entries per pass sees audio (`I1 = 0xB243A`); the entries with `I1 = 0xB2574` and `0xB26AE` read zeros, so their input slots are empty: the chain that fills the other two input buffers does not run or has nothing to carry. | EMPIRICAL |
+
+Reading: the amp stage does act on the lane (unity gain after the ramp) and leaves the result in `0xB62BE..`; that the host hash does not move with the amp type means either the types leave the unity response unchanged on this input, or what the mixer reads is not this buffer. The next trace is the readers of `0xB62BE` after the stage (a data read watch is not yet exposed to `lle_golden`).
