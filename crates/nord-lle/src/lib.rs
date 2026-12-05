@@ -38,6 +38,7 @@ pub mod sample_bind_at;
 pub mod sample_pcm;
 pub mod smp_refill;
 pub mod sound_bind;
+pub mod strip_tx;
 pub mod telemetry;
 pub mod tick_budget;
 pub mod tier_chips;

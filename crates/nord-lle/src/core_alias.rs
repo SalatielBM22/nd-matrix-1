@@ -86,7 +86,7 @@ impl<A: ArmHost> LleEngine<A> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::arm::FakeArm;
 
@@ -100,7 +100,7 @@ mod tests {
     }
 
     /// Two idle real cores `a` and `b` (the program of the `engine_core_tests` helper).
-    fn two_chips() -> LleEngine<FakeArm> {
+    pub(crate) fn two_chips() -> LleEngine<FakeArm> {
         use crate::engine::{ChipNode, Precision};
         use nord_sharc::core::Core;
         use nord_sharc::runner::audio_bus::{Dest, Route};

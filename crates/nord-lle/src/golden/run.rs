@@ -123,6 +123,9 @@ pub fn run_engine(
     if let Ok(spec) = std::env::var("NS4_LLE_CORE_ALIAS") {
         e.set_core_alias(&crate::core_alias::parse(&spec)?)?;
     }
+    if let Ok(spec) = std::env::var("NS4_LLE_STRIP_TX") {
+        e.set_strip_tx(&crate::strip_tx::parse(&spec)?)?;
+    }
     let pokes = super::dm_dump::pokes_from_env()?;
     let poke_at: Vec<usize> = {
         let names = e.node_names();
