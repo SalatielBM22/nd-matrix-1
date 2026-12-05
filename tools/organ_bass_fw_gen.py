@@ -120,9 +120,16 @@ def delta_lines(delta: list[tuple[int, int]], code: bytes) -> list[str]:
     return lines
 
 
+PROCS = {
+    "bass": "0x122296:0x12261d:I0=0xc00ea,I1=0xb472c",
+    "b3": "0x121e2b:0x122293:I0=0xc00ea,I1=0xb472c",
+}
+
+
 def chain_args(a: argparse.Namespace) -> argparse.Namespace:
     a.gen = "0x121bbe:0x121e28:I0=0xc00f2,I1=0xb52c7"
-    a.proc = "0x122296:0x12261d:I0=0xc00ea,I1=0xb472c"
+    # VERIFIED: the B3 processor shares the Bass presets (`I0` stream, `I1` record), research s21
+    a.proc = PROCS[getattr(a, "proc_model", "bass")]
     return a
 
 
@@ -228,6 +235,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--script2")
     ap.add_argument("--code", default="target/fw_unpacked/bank0_CODE.bin")
     ap.add_argument("--calls", type=int, default=64)
+    ap.add_argument("--proc-model", choices=tuple(PROCS), default="bass")
     ap.add_argument("--exe", default="sharc-chain")
     a = ap.parse_args(argv)
     cmds = {"image": cmd_image, "convert": cmd_convert, "golden": cmd_golden, "delta": cmd_delta}

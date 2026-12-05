@@ -51,6 +51,8 @@ pub(in crate::organ) mod alu_op {
     pub const AND: i32 = 15;
     pub const ADDI: i32 = 16;
     pub const MULT: i32 = 17;
+    /// `clip Fx by Fy` (float: `Fx` when `|Fx| <= |Fy|`, else `|Fy|` with the sign of `Fx`).
+    pub const FCLIP: i32 = 18;
 }
 
 #[cfg(test)]

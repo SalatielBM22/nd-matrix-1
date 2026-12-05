@@ -194,6 +194,16 @@ pub(super) fn abs(f: u64) -> u64 {
     }
 }
 
+/// `clip Fx by Fy`: `Fx` when `|Fx| <= |Fy|` (40 bit magnitudes), else `|Fy|` with the sign of `Fx`.
+pub(super) fn fclip(x: u64, y: u64) -> u64 {
+    const SIGN: u64 = 1 << 39;
+    if x & !SIGN <= y & !SIGN {
+        x
+    } else {
+        (y & !SIGN) | (x & SIGN)
+    }
+}
+
 /// Left shift by `s` (right when negative); off scale gives 0 or the sign fill.
 pub(super) fn shift(v: u32, s: i32, arith: bool) -> u32 {
     if s >= 0 {

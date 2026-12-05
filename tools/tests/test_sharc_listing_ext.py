@@ -86,3 +86,23 @@ def test_replay_helpers() -> None:
     assert machine.r[1] == 1 << 8 and machine.s[0] == 16 << 8 and machine.i[0] == 32
     rp.preset(machine, {"i0": 7})
     assert machine.i[0] == 7
+
+
+def test_gt_condition_and_the_float_clip_of_the_b3_processor() -> None:
+    one, two, three = (vm.f32_bits_of(v) << 8 for v in (1.0, 2.0, 3.0))
+    neg3 = three | (1 << 39)
+
+    def setup(m: ext.GenVm) -> None:
+        m.r[1], m.r[2], m.r[4], m.r[3] = neg3, two, 7 << 8, 99 << 8
+        m.s[1], m.s[2], m.s[4], m.s[3] = one, two, 7 << 8, 99 << 8
+
+    # `clip f1 by f2` limits -3.0 to -2.0 (PEy: 1.0 passes) and sets AN from the result; the gt move
+    # then runs only on the PE whose AN and AZ are both clear (PEy)
+    m = run(
+        "00000000  0000  f5=clip f1 by f2\n00000003  0000  f0=pass f5\n00000006  0000  if gt r4=r3",
+        setup,
+    )
+    assert m.r[5] == two | (1 << 39) and m.s[5] == one
+    assert (m.r[4] >> 8, m.s[4] >> 8) == (7, 99)
+    assert ext.PE_COND["gt"](False, False) and not ext.PE_COND["gt"](True, False)
+    assert ext.PE_COND["lt"](True, False) and not ext.PE_COND["lt"](True, True)
