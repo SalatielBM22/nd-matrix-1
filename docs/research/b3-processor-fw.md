@@ -36,6 +36,21 @@ python tools/organ_bass_fw_gen.py delta target/PNO/core1_sram.bin full0.script b
 python tools/organ_bass_fw_gen.py golden target/PNO/core1_sram.bin b3_m0.script b3-fw-chord-golden.csv --calls 48 --proc-model b3
 ```
 
+## 4. B3 key-down against the Bass key-down for the same chord (2026-12-05, scoping of the B3 stage)
+
+Both deltas are the DM words the ARM writes for key-down 60 64 67 ([b3-fw-chord-delta.csv](data/b3-fw-chord-delta.csv), drawbars `888000000`; [bass-fw-chord-delta.csv](data/bass-fw-chord-delta.csv)), compared by address window (`M` lines, 131 and 209 words):
+
+| Window | B3 words | Bass words | Same address | Same value |
+|---|---|---|---|---|
+| generator weights `0x95122..0x951F0` | 22 | 22 | 22 | **22** |
+| window 1 `0x951F1..0x95240` | 8 | 22 | 8 | **8** |
+| window 2 `0x95241..0x952FF` | 3 | 3 | 3 | **3** |
+| per-key section words `0x954E0..0x955FF` | 60 | 100 | 60 | 20 |
+| voice records `0xB4000..0xB43FF` | 36 | 60 | 36 | 33 |
+| `G` words `0xB44C0..0xB4500` | 2 | 2 | 2 | 1 |
+
+VERIFIED (run, `docs/research/data` files). Reading (ASSUMED): the generator weight rule `T[note][n]` of [organ-farfisa-bass](organ-farfisa-bass.md) s12 is shared with the B3 (identical for the chord); the B3 writes only the window words of the active drawbar footages (a subset of the Bass words, same values); the section words, voice records and `G` differ and need their own rule. So the B3 stage is the Bass stage with window tables per drawbar footage and percussion item, plus the section, voice and `G` rules, validated against oracle chords of several drawbar settings. Not started: the ARM captures per key and drawbar setting (about 90 s each) and the rules; PR 837 (percussion words) has not landed. The Leslie chain install (D171, D172, D190) was not attacked further: section 2 stands.
+
 ## Implications
 
 - The B3 processor is bit exact in the firmware machine; the generator is shared with the Bass, so a B3 stage needs only the key-down state of the B3 items.

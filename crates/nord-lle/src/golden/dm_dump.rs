@@ -88,6 +88,50 @@ pub fn pokes_from_env() -> Result<Vec<Poke>, String> {
     std::env::var("NS4_LLE_DM_POKE").map_or(Ok(vec![]), |s| parse_pokes(&s))
 }
 
+/// One `NS4_LLE_DM_COPY` item: after every tick copy `len` words from `DM(from_addr)` of chip
+/// `from` to `DM(to_addr)` of chip `to`.
+///
+/// `NS4_LLE_DM_COPY=from:ADDR:to:ADDR:LEN,...` (hex addresses, decimal LEN). An experiment aid for
+/// the inter-core data memory window, which the cores do not model (round 43 of
+/// `docs/research/lle-fx-stage-install.md`); unset, nothing happens.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Copy {
+    pub from: String,
+    pub from_addr: u32,
+    pub to: String,
+    pub to_addr: u32,
+    pub len: u32,
+}
+
+/// Parses the `NS4_LLE_DM_COPY` text; a malformed item is an error naming it.
+pub fn parse_copies(spec: &str) -> Result<Vec<Copy>, String> {
+    let hex = |s: &str| u32::from_str_radix(s.trim_start_matches("0x"), 16);
+    spec.split(',')
+        .filter(|s| !s.is_empty())
+        .map(|item| {
+            let bad = |e: String| format!("NS4_LLE_DM_COPY item {item:?}: {e}");
+            let p: Vec<&str> = item.split(':').collect();
+            let [from, fa, to, ta, len] = p[..] else {
+                return Err(bad("want from:ADDR:to:ADDR:LEN".into()));
+            };
+            Ok(Copy {
+                from: from.into(),
+                from_addr: hex(fa).map_err(|e| bad(e.to_string()))?,
+                to: to.into(),
+                to_addr: hex(ta).map_err(|e| bad(e.to_string()))?,
+                len: len
+                    .parse()
+                    .map_err(|e: std::num::ParseIntError| bad(e.to_string()))?,
+            })
+        })
+        .collect()
+}
+
+/// The copies requested by the environment (none when unset).
+pub fn copies_from_env() -> Result<Vec<Copy>, String> {
+    std::env::var("NS4_LLE_DM_COPY").map_or(Ok(vec![]), |s| parse_copies(&s))
+}
+
 /// Opt-in per tick trace: `NS4_LLE_DM_TRACE=name:BASE:LEN,...` and `NS4_LLE_DM_TRACE_FILE=PATH`.
 ///
 /// Appends one `tick name BASE: words` line per range after every tick (read only; unset, nothing
@@ -187,6 +231,26 @@ mod tests {
         assert!(parse_pokes("fx1:zz:1:1").is_err());
         assert!(parse_pokes("fx1:1:1:x").is_err());
         assert!(parse_pokes("").unwrap().is_empty());
+    }
+
+    #[test]
+    fn copies_parse_and_bad_items_are_errors() {
+        let c = parse_copies("pno1:a2c0000:pno2:c0000:512,a:1:b:2:3").unwrap();
+        assert_eq!(
+            c[0],
+            Copy {
+                from: "pno1".into(),
+                from_addr: 0xA2C_0000,
+                to: "pno2".into(),
+                to_addr: 0xC_0000,
+                len: 512
+            }
+        );
+        assert_eq!(c.len(), 2);
+        assert!(parse_copies("a:1:b:2").is_err());
+        assert!(parse_copies("a:x:b:2:3").is_err());
+        assert!(parse_copies("a:1:b:2:z").is_err());
+        assert!(parse_copies("").unwrap().is_empty());
     }
 
     #[test]
