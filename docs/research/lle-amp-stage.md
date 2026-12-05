@@ -102,3 +102,115 @@ Findings:
 16. Experiment (not a model): poking the six target words `0xC28D1/D2`, `0xC28E0/E1`, `0xC28EF/F0` to 1.0 at tick 1500 on Vox lifts the host peak from -33.0 to -28.0 dBFS (hash `c30a167aeb84a67a`, +5 dB); B3 is unchanged (`1bb50d7b350d2242`). Native Vox peak is -6.1 dBFS, so 22 dB remain.
 
 Follow-ups: what writes the unit targets on hardware (an ARM post or a ramp slot like the send gain; nothing in the strip scan touches `0xC28D0..`), what fills `0xC0458..0xC0468`, then candidates (a) lane scale and (b) host edge.
+
+## Round 47 addendum 6: who sets the unit gates, what fills the buses, and the host edge in DAC terms
+
+Checked 2026-12-05. Sources: [lle-fx-stage-install](lle-fx-stage-install.md) rounds 35 to 38 (ARM probes), `NS4_LLE_DM_DUMP` and `NS4_LLE_DM_RWATCH` on `fx1:c0458:24` (route + `NS4_LLE_FX_INSTALL=1000,25`, 6,000 ticks), [piano-bus-scale-end-to-end](piano-bus-scale-end-to-end.md) s1 (DAC word), the 12,000-tick host levels of addendum 1 to 5. Question: writers of the unit targets `0xC28D0..`, what fills `0xC0458..`, and how the host tap maps to the DAC word.
+
+Findings:
+17. **Writers of the unit targets: an ARM post, not a ramp slot.** The ten words (`0xC2893/94`, `0xC28A2/A3`, `0xC28D1/D2`, `0xC28E0/E1`, `0xC28EF/F0`) are posted by the store wrapper `0xC022E2D0` from the layer-matrix vector, `1.0` when `Edt_Com_kEffectsRvbGlobal == 1` (B3) and `-0.05` otherwise (Vox); nothing else writes them (round 36 to 38, VERIFIED by store census). So Vox's closed gates are what the firmware sends on hardware too; the addendum 5 poke is a probe, not a missing write. The audio of a per-program-reverb program must therefore reach FX core 1 by the ungated strip words `+0x68..` or another route (round 41).
+18. **What fills `0xC0458..`.** Only bus 0 carries signal: `0xC0458..0xC045F` holds the 4 stereo frames of the lane (B3 and Vox, both nonzero) and `0xC0460..0xC046F` are zero in both programs. 120 reads per 8,000 ticks at the gate stage (`0x122782`, `0x122785`, `0x1227B1`, `0x1227B3`) and 42 per chain element. The harness lane lands in bus 0 only; the other two buses and the `0xC0470/78` pair stay empty.
+19. **Host edge in DAC terms.** The golden WAV holds the FX core 1 master words `x` (sign applied, float, full scale 1.0 = `x`). The DAC word is `fix(clip(2 x, 0.999))`, so in the native renders' unit (DAC fraction) the host reads **+6.02 dB** higher than the WAV (VERIFIED, piano-receiver-scale s1; `0.1866` already inside `x`). Applied to the 12,000-tick `pno-key` levels (route + install, EMPIRICAL):
+
+| | host WAV peak / RMS | DAC terms | native | gap |
+|---|---|---|---|---|
+| B3 Old Forest | -23.8 / -32.9 | -17.8 / -26.9 | -7.5 / -19.5 | 10.3 / 7.4 dB |
+| Vox | -33.0 / -47.8 | -27.0 / -41.8 | -6.1 / -20.2 | 20.9 / 21.6 dB |
+| Vox, gates poked open | -28.0 / n.m. | -22.0 / n.m. | -6.1 / -20.2 | 15.9 dB (peak) |
+
+So the host edge accounts for 6 dB of the earlier 14 to 16 dB B3 gap; 7 to 10 dB remain on B3 and about 21 dB on Vox. Lane to DAC in the LLE is +2.3 dB peak on B3 (lane -20.1 to DAC -17.8) and -2.8 dB on Vox (lane -24.2 to -27.0); the native lane to final is +13 dB RMS on Vox (lane -33.4 to -20.2, `vox-level-fw`). The lane scale itself matches the native one for Vox (native bank x swell reads -33.35 against the LLE lane -33.5 held RMS), so the missing level is downstream of the lane: a gain of about 21 dB RMS between the lane and the DAC on Vox that the LLE path does not apply. B3's lane RMS was not measured here.
+
+Reading: candidate (b) is settled to 6 dB and the sign (`out_sign`), (a) is not the cause on Vox. What is left is a chain gain on hardware that the engine does not run: either the real second FX stage (FX core 2 is silent in the LLE, host = FX core 1 output, same hash) or inputs on the other strip words (the 12 Vox words `+0x68..+0x6B`, `+0x8C..+0x93` of the sensitivity scan: only `+0x68` is fed). EMPIRICAL, one boot per program.
+
+Follow-ups: (1) feed `+0x8C..+0x93` (the other Vox-sensitive words) from the PNO core 1 organ words and re-measure; (2) measure B3's lane RMS to close its 7.4 dB; (3) check whether FX core 2 adds gain on hardware before the DAC (its output pointer `DM(0xC03D7)` reads 0 in the LLE).
+
+## Round 47 addendum 7: the host is FX core 1; FX core 2 enters it at strip `+0x8C`
+
+Checked 2026-12-05. Sources: FX loader L2 `C:/tmp/lledir5/FX/core1_l2.bin` (descriptor lists at `0x20004000..0x20004348`, parsed word by word), `NS4_LLE_DM_DUMP` of `fx1:c0450`, `fx2:c03d0`, FX1 listing `0x2425A6..0x242694` (buffer set select), [fx-dsp-map](fx-dsp-map.md) s2 (FX2 output pointer), `NS4_LLE_FX_DUP`, 12,000 ticks `pno-key`, route + `NS4_LLE_FX_INSTALL=1000,25`. Question: is the real host output FX2 or FX1+FX2, and what feeds the strip words `+0x8C..+0x93`.
+
+Findings:
+20. **FX1 owns the output buffer.** The FX1 pass stores the 8 DAC words (`fix(clip(2x))`, addendum 6) through `I0 = DM(0xC0454)`, which the buffer set select (`0x2425A6..0x2425F0`) sets to `0xC0430` (ping set, `DM(0xC0450) == 0x28300830`) or `0xC0440`. The loader list at `0x20004000` is exactly that pair: `{ADDRSTART 0x283010C0 (Core 1 DM 0xC0430), CFG 0x44225, XCNT 16, XMOD 4}` and `{0x28301100 (DM 0xC0440), same}`, ring of two. `CFG ...5` against `...3` of the receive lists (`0x44223`, the PNO 2D lists `0x04064223`) reads as transmit against receive (the WNR bit; ASSUMED from the pattern, not decoded against the DMA register file). No list in the FX image transmits from Core 2's output pointer, so FX1's pair is the only DAC-like buffer (EMPIRICAL: the SPORT to DAC mapping of those descriptors is not decoded, A04).
+21. **FX2's output goes into FX1.** `DM(0xC03D7)` of FX core 2 is `0x0A0B00C8` (ping) or `0x0A0C0248` (pong) in the run (`DM(0xC03D0..) = 01234567 cafebabe 0 28300830 000c0180 000c0270 000c0230 0a0b00c8`, dumped). Word address `0x0A0B00C8` = byte `0x282C0320` = **Core 1's `DM(0xB00C8)`**, and `0x0A0C0248` = Core 1's `DM(0xC0248)`. With FX1's receive set `0xB003C` / `0xC01BC` (ping/pong, listing `0x2425AC..0x2425E4`) these are strip `+0x8C` in both sets (`0xB003C + 0x8C = 0xB00C8`, `0xC01BC + 0x8C = 0xC0248`). So FX core 2 writes its 4 stereo frames (8 words) straight into FX1's strip `+0x8C..+0x93`, the words that the sensitivity scan finds in both programs (addendum 1 to 4). **The host is FX core 1's output alone, and it contains FX2.** The LLE's `fx1 -> fx2` and `fx2 -> host` routes are the wrong way round for this path: FX2 should feed FX1's `+0x8C` and only FX1 reaches the host (the host hash already equals FX1's in every run).
+22. **Duplicating the lane at `+0x8C` is small.** `NS4_LLE_FX_DUP=0x68,0x8c` (the lane frames also at `+0x8C`; a probe, FX2 not modelled): B3 host peak -23.8 to -20.7 dBFS (+3.1 dB), Vox -33.0 to -32.5 (+0.5 dB). A unity copy cannot close 21 dB, so FX2 would have to add gain on hardware (EMPIRICAL; FX2's own chain is inert in the LLE).
+23. **B3 lane RMS (the row asked for).** PNO core 1 output over the last three quarters of 12,000 ticks: B3 peak -15.2, RMS **-24.2** dBFS; Vox peak -23.7, RMS -35.0. Host WAV RMS -29.7 (B3) and -43.7 (Vox), i.e. in DAC terms (+6.02) -23.7 and -37.7: lane to DAC is +0.5 dB on B3 and -2.7 dB on Vox, against the master `2 x 0.1866` = -8.6 dB for a unity path. B3 native final RMS is -19.5, so B3 also needs about +4.7 dB beyond a lane-equal path; Vox needs +17.5 dB (native final -20.2 against -37.7).
+
+Open: what feeds FX core 2 on hardware (its input `DM(0xC0180)` is also a transmit source in the lists `0x28300600 / 0x28B00600 / 0x28300650 / 0x28B00650`, which FX image receives them is not decoded), then an opt-in route FX2 to FX1 `+0x8C` once FX2 runs; the SPORT and DAI routing of the `0xC0430` list.
+
+## Round 47 addendum 8: FX2 writes zeros into FX1 once routed; channel correction of the lane numbers
+
+Checked 2026-12-05. Sources: `NS4_LLE_CORE_ALIAS=pno1:pno2,fx2:fx1:0A000000` (the existing link with base `0x0A000000` = Core 1's `DM(w)` as seen from Core 2), `NS4_LLE_DM_DUMP` of `fx1:c0248`, `fx1:b00c8`, `fx2:c0180`, `fx2:a0b00c8`, FX loader lists (addendum 7), 12,000 ticks `pno-key`, route + install, B3 `C:/tmp/lledir5` and Vox `C:/tmp/voxrun`. Question: what feeds FX2 and what it adds to `+0x8C`, and which term the native total has beyond the lane.
+
+Findings:
+24. **FX2 writes into FX1 once the window is linked, and writes zeros.** `fx2:fx1:0A000000` forwards the FX2 stores at `0x0A0B00C8..` into FX1's `DM(0xB00C8)`; both FX1's `0xB00C8..` / `0xC0248..` and the FX2 output block stay all zero in B3 and Vox, and the host hashes do not move (B3 `1bb50d7b350d2242`). FX2's input block `DM(0xC0180)` holds the (small) frames the default `fx1 -> fx2` route puts there (B3 first word `0xBA03B687`), so FX2 computes zero from a nonzero input: its stage chain is the inert stub (rounds 19 to 23), not the transfer. The link is an opt-in data item (no code or default route changes); [lle-engine](../specs/lle-engine.md) names it.
+25. **What feeds FX2 on hardware is not decoded.** In the loader lists Core 2's own `0xC0180` (12 words) and Core 1's `0xC0180` (8 words) are *transmit* sources (`0x28B00600`, `0x28300600`, CFG `0x44225`), not receive targets; the receive lists of Core 2 are the SMP frames (`0x28B008D0/F8`), `0x28B009C0` and `0x28B00A60` (21 words), `0x28AC03C0` and `0x28AC0460`. So the LLE's `fx1 -> fx2` route writes a block that no loader list receives; the real source of FX2's input and what it computes remain open (needs the SPORT/DAI slot order of the TDM lists).
+26. **Correction of the lane and host rows (channels).** Addendum 6 and 7 levels were taken on the left channel. Over the last three quarters of 12,000 ticks (peak / RMS dBFS, EMPIRICAL):
+
+| signal | L | R | mono mix (the comparison tool's `to_mono`) |
+|---|---|---|---|
+| B3 lane (PNO1 output) | -15.2 / -24.2 | -14.5 / -22.4 | -14.9 / -23.3 |
+| Vox lane | -23.7 / -35.0 | -18.6 / -30.9 | -23.1 / -36.1 |
+| B3 host (x) | -24.4 / -33.5 | -23.8 / -31.8 | -24.1 / -32.7 |
+| Vox host (x) | -38.0 / -49.5 | -33.0 / -45.5 | -37.5 / -50.7 |
+
+On the mono mix, B3 lane to host is -9.4 dB RMS and Vox -14.6 dB (master `0.1866` = -14.6 dB), i.e. **Vox is a unity path** and B3 has 5.2 dB more; in DAC terms (+6.02) the Vox host is -44.7 and the B3 host -26.7 RMS. Against the native mono finals (-19.5, -20.2) the LLE is 7.2 dB (B3) and 24.5 dB (Vox) short in RMS, and the Vox lane (-36.1) is 2.7 dB under the native lane (-33.4, vox-level-fw). The Vox host figure of addendum 6 (-41.8) was a different window and channel; the table above supersedes it. The window and the unit of the native renders are not recorded here, so the absolute gap carries a few dB.
+27. **Other layers.** In the `pno-key` runs only PNO core 1 is driven (`pno2`, `fx2` silent; ORG, SY and SMP are not booted in this scenario). Whether the native Vox J3 render includes layers that the LLE run lacks (a second organ voice, Leslie, SY or SMP layers) is not decided here.
+
+Follow-ups: decode which TDM list feeds FX core 2 and its stage rows; read the program's layer set (ARM edit parameters of Vox J3) and the native render's configuration; then re-measure B3/Vox on one window and channel convention shared with `compare_core_lle.py`.
+
+## Round 47 addendum 9: one window and channel convention; native against LLE redone; layers
+
+Checked 2026-12-05. Sources: `ns4 render-patch` on the factory entries `Program/Bank A/Vintage Vox J3.ns4p` and `B3 Old Forest.ns4p` (note 60, velocity 100, `--frames 24000 --hold 12000`), `ns4 inspect --json` of both, the LLE runs of addenda 6 to 8 (`pno1:pno2`, `pno2:c0000:fx1:2`, `FX_INSTALL=1000,25`, 12,000 ticks), `C:/tmp/alias/held.py` (scratch), [organ-vox-level](organ-vox-level.md). Question: which window and channel to use for every number, the native against LLE rows under it, and which layers the native has that the LLE run lacks.
+
+**Convention (from now on, also written into `tools/compare_core_lle.py`):** mono mix of the channels; RMS over the held window 0.0875 to 0.2375 s after the note-on (native) or after the first sound (LLE, first sound at 0.0625 s); peak over the whole file; LLE host words `x` are quoted as `x` and in DAC terms (`x` + 6.02 dB). Earlier whole-file figures (addenda 5 to 8) include 62 ms of silence before the key and the release (3 dB less RMS) and were partly left-channel only: they are superseded by this table. EMPIRICAL.
+
+| | lane (PNO1) held RMS | LLE host `x` held RMS | LLE host, DAC terms | native default render | native `--firmware-all --firmware-routing` | gap, DAC vs native `all` |
+|---|---|---|---|---|---|---|
+| B3 Old Forest | -20.5 | -29.8 | **-23.8** | -17.6 | **-16.7** | 7.1 dB |
+| Vintage Vox J3 | -33.5 | -48.0 | **-42.0** | -21.1 | **-21.1** | 20.9 dB |
+
+(Peaks over the file: native B3 -9.8 / -8.5, native Vox -4.8 / -4.4; LLE host `x` -24.1 and -37.5.) The Vox lane (-33.5) equals the native chain lane of organ-vox-level (-33.45), so the lane is right; lane to host is -14.5 dB (the master 0.1866 alone), lane to DAC -8.5 dB.
+
+**What the native level means.** The native Vox render at default flags is `+10.5` dB above the hardware clips (organ-vox-level s3, `organ_vox` confirmed notes), and its `chain` variant is 6.0 dB below them. So the native Vox reference of -21.1 is itself uncertain by about 10 dB and a third of the Vox gap is the native overshoot, not the LLE: against a clip-calibrated native (-21.1 - 10.5 = -31.6) the Vox LLE is about 10 dB short, the B3 row does not have a clip calibration at hand. `--tone-source vox` with the same flags gives -41.4 held, 20 dB lower, i.e. the default tone source of `render-patch` for this program is not the Vox bank of the calibration.
+
+**Layers.** `ns4 inspect --json`: Vox J3 has `section_enable_i = 4`, `section_enable_ii = 0`, organ model Vox, layer A only (`layer_b_enabled` false), rotary off, vibrato off, percussion off, split off; its piano A and synth A layers read `enabled true` in the decode with piano `White Grand XL 6.3`, but a copy with both set to `false` renders the same -21.1 held (converted through `ns4 convert --to-ns4p`, 3 renders), so the native Vox J3 is the organ alone and the LLE run lacks no layer (EMPIRICAL; an edited copy that is silent for B3 shows that the JSON round trip does not preserve every B3 field, so the same test on B3 is not conclusive). B3 Old Forest has `section_enable_i = 5`, `section_enable_ii = 2`, split on (zone 1 only, note 60 inside), **organ layers A and B both enabled with layer B an octave up**, piano A and synth A flagged enabled; the LLE `pno-key` run drives only PNO core 1 (`pno2`, `fx2` silent, ORG/SY/SMP not booted), so whether its lane contains layer B and whether the piano or synth layer sounds in the native B3 render is open (the B3 7.1 dB gap may include a layer B).
+
+Follow-ups: render the native B3 organ layers separately (a non-lossy edit path, or `store-program` flags) and compare layer B against the lane; decide the hardware reference level for the native (clip calibration) before quoting a Vox gap.
+
+## Round 47 addendum 10: native B3 layers by lossless edit; LLE against the hardware clips
+
+Checked 2026-12-05. Sources: `ns4 backup --extract` of `Program/Bank A/B3 Old Forest.ns4p`, one-byte patches of that file (below), `ns4 render-patch` (note 60, velocity 100, `--firmware-all --firmware-routing`), `tools/emu_vs_hw.py` clip offsets from [organ-vox-level](organ-vox-level.md) s3 (YouTube clips of the demo video, `docs/research/data/emu_vs_hw_segments.json`), the held-window convention of addendum 9. Question: does the native B3 render contain layer B (or piano or synth), and how far is the LLE from the hardware clips.
+
+Findings:
+28. **The JSON round trip is lossy, a byte patch is not.** `ns4 inspect --json` then `ns4 convert --to-ns4p` zeroes `kb_zone` entries (6, 5, 5, 5, 5 to 0), `location_index`, the name and the three `synth_sustain` flags (88 of 868 bytes differ), so the converted B3 file renders silent at note 60. Instead the flag byte was found by converting an edited and an unedited JSON and diffing the two outputs (one data byte plus the 4-byte checksum, bytes 24 to 27), then copying only those bytes into the original extracted file; the render does not verify the checksum. Bytes: organ layer A enable at file offset 94 bit 5 (`0x67` to `0x47`), layer B at offset 94 bit 6 (`0x67` to `0x27`), piano A at 229, synth A at 376. EMPIRICAL (the A-off patch silences the render, which proves the offset).
+29. **Native B3 Old Forest at note 60 is organ layer A only.** Patches that disable organ layer B, piano A or synth A leave the render bit for bit at RMS `0.1061` (identical to the unedited file); disabling organ layer A gives `0.0000`. So layer B (an octave up) and the piano and synth layers flagged enabled in the decode do not sound for this note in the native render (the split zone or section mask routes them away), and the LLE lacks no native layer for B3 either, native B3 and Vox J3 are both organ A alone.
+30. **LLE against the hardware clips** (held window, mono, DAC terms; the clip offsets are native-minus-clip RMS over the clip segments, so the clip-equivalent level of the native render is the native held RMS minus that offset; EMPIRICAL, YouTube audio, dense notes against one note, and the B3 clip plays `B3 Chords n Solo`, not Old Forest):
+
+| | native render used | native held RMS | clip offset | clip-equivalent | LLE host (DAC) | LLE minus clip |
+|---|---|---|---|---|---|---|
+| B3 | `--tone-source b3wheels --firmware-routing` (the variant of the clip row) | -26.5 | +0.9 | -27.4 | -23.8 | **+3.6 dB** |
+| Vox J3 | default | -21.1 | +10.5 | -31.6 | -42.0 | **-10.4 dB** |
+
+Reading: against the hardware clips B3 is not short (3.6 dB over, within the spread of the clips, about 2 dB per velocity and the program mismatch), and Vox is about 10 dB short. The 7.1 dB B3 gap of addendum 9 was against a native default tone source that is itself 10 dB over the clips. So the remaining level problem is Vox only: the lane matches the native chain lane (-33.5 against -33.45), lane to host is the master alone (-14.5 dB), and 10 dB is still missing between the lane and the DAC on Vox (an FX2 or chain term the LLE does not run, or the second Vox unit stage whose gates the program closes, addendum 5). A single-note hardware recording has been requested but is not available; the existing clips are the only hardware reference for now.
+
+Follow-ups: for Vox decide whether the 10 dB is in the lane (clip `chain` variant is 6 dB under the clips, so the lane may be 6 dB low before FX) or downstream: compare `chain` lane (-37.8 held, organ-vox-level s2) with the clip-equivalent (-31.6).
+
+## Round 47 addendum 11: the Vox 10 dB split into contributions
+
+Checked 2026-12-05. Sources: `docs/research/data/piano_events__zksT69H30c.json` sliced to the Vox clip (`at_s` 2360, 11 s; `tools/midi_events.py`), `ns4 render-patch --events` and single notes (default flags, Vintage Vox J3), `lle_golden --scenario fx-chain` on `C:/tmp/voxrun`, [organ-vox-level](organ-vox-level.md) s2 and s3, [piano-receiver-scale](piano-receiver-scale.md) s5.1. Held-window convention of addendum 9. Question: how much of the Vox LLE-vs-clip gap (-10.4 dB, addendum 10) is the clip's notes, the master volume, or the native `chain` gap.
+
+Findings:
+31. **Clip notes and velocity: no contribution.** The clip segment has 59 transcribed events, 35 to 59 velocity (median 44), keys 39 to 69, mean polyphony 1.68 and at most 6. A native single note at velocity 44, 100 and 127 renders the same held RMS (-21.1 dBFS, three renders): the organ level does not depend on velocity, so the harness velocity 100 is not a difference (native; the LLE `pno-key` velocity is fixed at 100 and was not varied). The native replay of the segment reads -17.7 whole-file RMS against -21.1 held for one note, +3.4 dB of density; that density is inside the clip offset of addendum 10 (native replay minus clip, +10.5), so it cancels in the clip-equivalent single-note level (-31.6) and adds nothing to the gap. EMPIRICAL.
+32. **LLE chords add more than the native ones.** Three keys (48, 60, 67, `fx-chain`): LLE lane -26.0 held against -33.5 for one key (+7.5 dB), LLE host `x` -40.6 against -48.0 (+7.4 dB); native Vox -15.6 against -21.1 (+5.5 dB). So a chord closes nothing for the LLE: for several keys the LLE would gain about 1.9 dB more than the native, in the direction of a smaller gap by at most about 1 dB for the clip's mean polyphony (EMPIRICAL, three keys only).
+33. **Master volume cannot add level.** `DM(0xB6518) = (volume / 127)^2 * TABLE[knob]` with `TABLE[127] = 1.0`: the value 1.0 the LLE uses is the maximum, a lower panel volume only reduces. Contribution 0 dB upward (VERIFIED, piano-receiver-scale s5.1; the start-up event itself stays ASSUMED).
+34. **Swell word: +4.15 dB.** The LLE lane carries the boot swell word `0.6199 = (100 / 127)^2` (expression pedal 100, organ-vox-level s2). With the pedal at 127 the word is 1.0, +4.15 dB. This reproduces the native `chain` variant, which uses a neutral swell: -42.0 + 4.15 = -37.85 dBFS held against the recorded `chain` -37.84. So the LLE and the native `chain` are the same level once the pedal is the same (EMPIRICAL, one program).
+35. **The native `chain` gap exists in the native too.** `chain` is 6.0 dB (confirmed notes) and 6.8 dB (Transkun stream) under the clip. Of the LLE's -10.4 dB: 4.15 dB is the swell word of finding 34 and 6.2 dB is the same residual the native `chain` has (the clip at -31.6 against `chain` at -37.84), i.e. a term between the verified lane/DAC path and the recording that neither engine produces: the program's FX (Twin amp, Mod 2, reverb), the performer's pedal and volume, or the recording gain (organ-vox-level calls the fit `K`). It is not specific to the LLE.
+
+| contribution | dB |
+|---|---|
+| clip notes, velocity, polyphony | 0 (cancels; LLE chords at most 1 dB the other way) |
+| master volume word | 0 (1.0 is the cap) |
+| swell word (pedal 100 against 127) | +4.15 |
+| residual shared with the native `chain` | +6.2 |
+| total of the Vox gap | 10.4 (= 4.15 + 6.2 + 0.05 rounding) |
+
+Follow-ups: whether the clip's expression pedal is at 127 (the transcribed events carry a pedal list `pedal` in the stream) would settle the 4.15 dB; the 6.2 dB needs the FX of the real program (the gated Vox unit stage, addendum 5, and FX2, addendum 7) or a single-note recording.
