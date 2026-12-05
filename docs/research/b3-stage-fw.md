@@ -22,7 +22,7 @@ The processor replaces the 34 point tail table by the real stage and keeps the s
 
 ## 3. Limits
 
-- Percussion: window 2 is always written like the ARM does at key-down; the percussion on / off settings and the percussion words of PR 837 (D282) are not wired.
+- Percussion: window 2 is always written like the ARM does at key-down; the percussion on / off settings and the percussion words of D284 (`organ/b3_perc_fw.rs`, data only, effect not wired there either) are not wired here.
 - Per-press voice slot jitter (above); lines are exact, samples are not.
 - The B3 stage is for `OrganModel::B3` layers with `ToneWheelSource::B3Wheels`, not Bass mode, and it replaces the tail.
 - Real time cost: same machine as the Bass stage (D192).
@@ -39,5 +39,5 @@ Re-checked with this change: `tools/msg_script_scan.py` over the boot L2 script 
 ## Follow-ups
 
 1. Decode the per-press slot jitter to reach bit equality.
-2. Wire the percussion words of PR 837 once merged.
+2. Wire the percussion words of D284 (b3_perc_fw.rs).
 3. L2 boot code execution for the Leslie install (section 4).
