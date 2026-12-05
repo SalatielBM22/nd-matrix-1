@@ -133,6 +133,7 @@ pub(crate) mod support;
 mod sysregs;
 mod timer;
 mod types;
+mod window;
 // W0 skeleton: stubs are wired by their work packages (docs/specs/sharc-uop.md); the allow goes
 // away when the last stub is wired (W3-DOC).
 #[allow(dead_code, unused_imports)]
@@ -236,6 +237,9 @@ pub struct Core {
     iop: Box<[u32]>,
     /// Sparse store for addresses outside the SRAM and IOP windows (peripherals, external bus).
     device: DeviceMap,
+    /// Other-core window whose writes are logged ([`window`]); `None` = off.
+    window: Option<std::ops::Range<u32>>,
+    window_log: Vec<(u32, u32)>,
     /// Dense external delay-line window `0x0800_0000..` ([`sdram`]).
     sdram: sdram::Sdram,
     /// Reads and writes that went to the SDRAM window (diagnostic counters).

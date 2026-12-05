@@ -6,6 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [D287](#d287-the-other-core-window-0x0a200000-is-an-opt-in-link-between-chips-nothing-changes-by-default) | 2026-12-05 | The other-core window `0x0A200000` is an opt-in link between chips (`NS4_LLE_CORE_ALIAS`); nothing changes by default | accepted |
 | [D286](#d286-the-b3-processor-0x121e2b-runs-bit-exact-on-the-firmware-machine-the-leslie-ring-gap-is-not-in-it) | 2026-12-05 | The B3 processor `0x121E2B` runs bit exact on the firmware machine; the Leslie ring gap is not in it | proposed |
 | [D283](#d283-the-live-engine-sy-and-smp-chips-burst-the-boot-log-then-pace-1-legacy-unpaced-opts-out) | 2026-12-05 | The live engine SY and SMP chips burst the boot log, then pace 1; `--legacy-unpaced` opts out | accepted |
 | [D282](#d282-a-re-strike-under-the-damper-pedal-keeps-the-held-instance-ringing-by-default---legacy-piano-pedal-restrike-opts-out-flips-d263) | 2026-12-05 | A re-strike under the damper pedal keeps the held instance ringing by default; `--legacy-piano-pedal-restrike` opts out (flips D263) | accepted |
@@ -2894,6 +2895,15 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** The only report we have for #629 is the host's dialog. A panic hook cannot see an access violation, and after the DLL is unloaded no code of ours runs, so a report from this crate could not have diagnosed it. Catching it would need a process-wide structured exception handler inside a host we do not own, which also sees other plugins' crashes: rejected on privacy and safety grounds. No other user-reported crash is on record as a panic, so the benefit of a panic report is unmeasured.
 - **Alternatives:** (a) panic hook now (cheap, but no reported case and it would not have helped #629); (b) vectored exception handler writing module and offset (the only thing that would have named the address, rejected above); (c) automatic upload (rejected: nothing leaves the machine without an explicit opt-in, and no service exists).
 - **Impact:** None in code. Revisit when a user reports a panic, or when a crash is reproduced that a local file would have explained.
+
+### D287. The other-core window `0x0A200000` is an opt-in link between chips; nothing changes by default
+
+- **Status:** accepted. **Decided by:** the peer session `Crosscore embedded studio future use` (task: model the `0x28xxxxxx` core aliases as opt-in, default only if firmware exact and golden matrix equal).
+- **Context:** PNO core 1 writes its output into the other core's data memory (`DM(0xB0159)` = `0x0A2C00C8`, byte `0x28B00320` = core 2 `DM 0xC00C8`); the model keeps a private memory per chip, so the write stayed in the sparse device store and the transmit buffers `DM 0xB0000 / 0xC0000` of core 2, which the transmit descriptors read, stayed zero (rounds 42, 43 of [lle-fx-stage-install](research/lle-fx-stage-install.md)).
+- **Decision:** `Core::set_window_log` logs device-store writes in `0x0A200000..0x0A300000` (`core/window.rs`); `LleEngine::set_core_alias` (`core_alias.rs`, env `NS4_LLE_CORE_ALIAS=from:to[:BASE],...` in `lle_golden`) writes each logged word into `DM(addr - base)` of the other chip after every ARM tick. Off by default, so no digest changes.
+- **Why:** the one change that makes the real transmit buffer words (`DM 0xB0000 / 0xC0000` words 24 to 27 = the organ output of PNO core 1) appear without a poke; opt-in because the timing is per tick, reads are not mirrored and the base is VERIFIED for one core pair only.
+- **Alternatives:** (a) a shared memory object between chips: exact but a core change that touches every pass runner; (b) the `NS4_LLE_DM_COPY` experiment aid: a test tool, not a model; (c) default on: rejected, the golden digests would change with no firmware-exact timing.
+- **Impact:** `crates/nord-sharc/src/core/window.rs`, `crates/nord-lle/src/core_alias.rs`, `engine.rs`, `golden/run.rs`, [lle-engine](specs/lle-engine.md), ROADMAP (core aliases, partly). Follow-up: the transmit DMA into the strip, per-pass timing.
 
 ### D286. The B3 processor `0x121E2B` runs bit exact on the firmware machine; the Leslie ring gap is not in it
 

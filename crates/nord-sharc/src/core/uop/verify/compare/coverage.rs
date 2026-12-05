@@ -59,7 +59,7 @@ const CORE: &[(&str, Cover)] = &[
     ("flags", Nested("Flags")), ("flags_y", Nested("Flags")), ("mr_y", Field("mr_y")),
     ("fx", Nested("ExtFile")), ("fx_y", Nested("ExtFile")), ("steps", Field("steps")),
     ("site_hits", Skip(DIAG)), ("sram", Field("sram")), ("iop", Field("iop")),
-    ("device", Field("device")), ("sdram", Field("sdram")), ("sdram_reads", Field("sdram_io")),
+    ("device", Field("device")), ("window", Skip(CONFIG)), ("window_log", Skip(DIAG)), ("sdram", Field("sdram")), ("sdram_reads", Field("sdram_io")),
     ("sdram_writes", Field("sdram_io")), ("preset", Skip("scripted device reads, set by the host")),
     ("device_reads", Field("device_io")), ("device_writes", Field("device_io")),
     ("call_stack", Field("call_stack")), ("loops", Nested("LoopFrame")),

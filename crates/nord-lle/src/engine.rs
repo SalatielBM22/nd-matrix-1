@@ -104,6 +104,8 @@ pub struct LleEngine<A: ArmHost> {
     pub(crate) handles: Vec<NodeHandle>,
     /// Wall time of every ARM tick (`ArmHost::tick` and the message drain).
     pub(crate) arm_series: Series,
+    /// Core-alias links (from node, to node, window base), `core_alias.rs`; empty = off.
+    pub(crate) core_alias: Vec<(usize, usize, u32)>,
 }
 
 impl<A: ArmHost> LleEngine<A> {
@@ -142,6 +144,7 @@ impl<A: ArmHost> LleEngine<A> {
             tiers: EngineTiers::default(),
             handles: Vec::new(),
             arm_series: Series::default(),
+            core_alias: Vec::new(),
         })
     }
 
@@ -233,6 +236,7 @@ impl<A: ArmHost> LleEngine<A> {
             self.bus.run_tick()?;
             self.stats.passes += 1;
         }
+        self.forward_core_alias();
         self.stats.dsp_ns += t.elapsed().as_nanos() as u64;
         self.stats.ticks += 1;
         Ok(())

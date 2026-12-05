@@ -120,6 +120,9 @@ pub fn run_engine(
         }
         None => Vec::new(),
     };
+    if let Ok(spec) = std::env::var("NS4_LLE_CORE_ALIAS") {
+        e.set_core_alias(&crate::core_alias::parse(&spec)?)?;
+    }
     let pokes = super::dm_dump::pokes_from_env()?;
     let poke_at: Vec<usize> = {
         let names = e.node_names();
@@ -133,6 +136,20 @@ pub fn run_engine(
             })
             .collect::<Result<_, _>>()?
     };
+    let copies = super::dm_dump::copies_from_env()?;
+    let copy_at: Vec<(usize, usize)> = {
+        let names = e.node_names();
+        let find = |n: &str| {
+            names
+                .iter()
+                .position(|x| x == n)
+                .ok_or_else(|| format!("NS4_LLE_DM_COPY: no chip {n:?} in {names:?}"))
+        };
+        copies
+            .iter()
+            .map(|c| Ok((find(&c.from)?, find(&c.to)?)))
+            .collect::<Result<_, String>>()?
+    };
     for t in 0..ticks {
         while let Some((_, ev)) = events.next_if(|(at, _)| *at <= t) {
             e.handle_event(ev);
@@ -144,6 +161,19 @@ pub fn run_engine(
         }
         e.step()
             .map_err(|f| format!("{} at tick {t}: {f}", sc.name))?;
+        for (c, &(from, to)) in copies.iter().zip(&copy_at) {
+            let words: Vec<u32> = match e.bus.nodes_mut()[from].core_mut() {
+                Some(core) => (0..c.len)
+                    .map(|k| core.dm_read(c.from_addr + k).unwrap_or(0))
+                    .collect(),
+                None => continue,
+            };
+            if let Some(core) = e.bus.nodes_mut()[to].core_mut() {
+                for (k, w) in words.iter().enumerate() {
+                    let _ = core.dm_write(c.to_addr + k as u32, *w);
+                }
+            }
+        }
         if let Some(tr) = trace.as_mut() {
             for (r, &at) in tr.ranges.iter().zip(&trace_at) {
                 if let Some(c) = e.bus.nodes_mut()[at].core_mut() {

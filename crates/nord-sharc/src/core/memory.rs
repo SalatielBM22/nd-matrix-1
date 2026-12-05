@@ -118,6 +118,7 @@ impl Core {
             return Ok(());
         }
         self.device_writes += 1;
+        self.log_window_write(addr, value);
         self.device.insert(addr, value);
         Ok(())
     }

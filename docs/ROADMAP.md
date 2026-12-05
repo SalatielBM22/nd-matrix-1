@@ -223,7 +223,7 @@ The ticks below mean the model exists and is tested. Which parts match the firmw
 - [x] Routine-level diff: PNO bank `0x122620` and mix stage `0x12268F` bit-exact against the ADSP-21571 simulator ([sharc-routine-diff](research/sharc-routine-diff.md); audio chain in [organ-oracle-audio](research/organ-oracle-audio.md))
 - [x] Binaries: `sharc-run`, `sharc-org`, `sharc-bank`, `sharc-organ`, `sharc-chain`, `sharc-pass`, `sharc-fx`, `sharc-ref`, `sharc-census-run`, `sharc-disasm` ([ARCHITECTURE](ARCHITECTURE.md) s4)
 - [ ] Simulator probes P1..P8 (L2 size, SEC0 `CSID`/`END`, memory DMA, 2D DMA, peek-port descriptor timing, SPI2 status, reset values; [sharc-chip-identity](research/sharc-chip-identity.md) s7): promote or correct the ASSUMED peripheral behaviours
-- [ ] Model the `0x28xxxxxx` core aliases, SPORT/DAI audio DMA and wire `--sc57x` into `sharc-org`
+- [ ] Model the `0x28xxxxxx` core aliases (done opt-in for the other-core data window, `NS4_LLE_CORE_ALIAS`, D287; reads and per-pass timing open), SPORT/DAI audio DMA and wire `--sc57x` into `sharc-org`
 - [x] Census follow-ups (D156): per-site execution counts in PNO, ORG, FX runs (`NS4_SITE_HITS`), old against new model bit-identical, MR2F read-back resolved, JIT and AOT checked against the interpreter, `moves`, `mod`, `shifter`, `float_ops` split under 400 lines
 - [ ] SHARC+ instruction census on the ADSP-21571 simulator (about 4 h, `census21_fixture.txt`; the 21489 census is closed except 2 MR2F cases)
 - [ ] Oracle speed: long passes (`sharc-pass`, census diff on the 21571 target, about 140 s start-up per run) need profiling and a faster step loop before the oracle can sit in CI
