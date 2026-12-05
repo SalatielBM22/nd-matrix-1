@@ -30,5 +30,8 @@ Added `crates/nord-core/src/lle_io/` (SPSC ring, seqlock, events, translation, t
 
 Plugin bridge: `crates/nord-plugin/src/lle_bridge/` (`LleBridge`, `Stamped` ring items with the host sample offset, `FakeBackend`), `LleInput::handle_event_at`, hooks in `NdMatrix1Plugin::{initialize, process}`, `tests/lle_bridge.rs`. PR #683 (unified LLE engine) is merged; attaching it through `LleBridge::attach_backend` and flipping `LleBackend::probe` is the next step. Review follow-ups: `bind_params` keeps an `Arc`, the drain loop is shared (`lle_io::drain_with`), the offset limitation on the engine-thread path is documented. Still open: real firmware panel ids, the block marker for the engine-thread path, real firmware panel ids, drawing OLED / LEDs and the status line in the editor, Windows and macOS host runs.
 
+## Pedal wiring note (2026-12-05)
+The firmware acts on CC 64 only for the exact values 0, 64 and 127 ([pedals-firmware](../docs/research/pedals-firmware.md) s3): the live path must reduce a continuous sustain depth to those three before it reaches `input::apply`. CC 66 / 67 are binary at 64.
+
 ## Out of Scope
 Default backend switch (`ns4-lle7`).

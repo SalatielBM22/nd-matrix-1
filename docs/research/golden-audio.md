@@ -34,6 +34,7 @@ cargo run --release -p nord-tools --bin lle_golden -- --dir $NS4_LLE_DIR --ticks
 cargo run --release -p nord-tools --bin lle_golden -- --dir $NS4_LLE_DIR --scenario pno-key --ticks 12000 --check --wav C:/tmp/core_vs_lle
 # ARM posts of every chip (silent ones too) go to DIR/<scenario>_<ticks>_<chip>_posts.txt with --wav
 # another note script (more keys per run; the pins differ, so write to a scratch --dir): add --notes 36,48,60,72,84
+# sustain pedal (CC 64 = 127 before the notes, 0 after them; opt-in, the default pins have none): add --sustain with --matrix or a scratch --pins file ([pedals-firmware](pedals-firmware.md) s8)
 cargo test --release -p nord-lle golden::fw_tests -- --nocapture       # same checks as tests
 # native tiers: add --features nord-lle/sb-native,nord-lle/uop-native to the cargo run / test
 ```
@@ -349,7 +350,7 @@ What it sounds like with the ring tap: the host buffer is silent to frame 574, p
 
 **Answer.** The mechanics the SY needs are present and correct: its own chain asks for the stream in order and the staging buffer holds the real words. The unpacker's output is still not the decoded stroke, so the D112 desync is **not** a delivery artifact (not the synthetic fill, not the word order, not the slot refill order). The PCM feed (D150, s13) therefore stays the default, and this path is opt-in (`build_chain_stream`, no golden scenario uses it).
 
-**Open (the cause of the desync):** the unpacker state, not the data: the scan pointer `DM(0x95C69)`, the pointer table `DM(0x95C7C..)` and the header decode of the first block (`0x00B80027`: `ns` 0x27, selector 0, 2 bit packing) against `decode_nsmp_stk_payload`; `rec+0x10` credit and `rec+0x2B` phase seen at tick 326 (`0x60` credit, ring frame 0). Not run: the Python oracle `stream` mode against this exact staging image, an unpacker trace of block 1.
+**Open (the cause of the desync; answered in s20: the image was 7 words early):** the unpacker state, not the data: the scan pointer `DM(0x95C69)`, the pointer table `DM(0x95C7C..)` and the header decode of the first block (`0x00B80027`: `ns` 0x27, selector 0, 2 bit packing) against `decode_nsmp_stk_payload`; `rec+0x10` credit and `rec+0x2B` phase seen at tick 326 (`0x60` credit, ring frame 0). Not run: the Python oracle `stream` mode against this exact staging image, an unpacker trace of block 1.
 
 ## 19. Where banks 2 and 3 and `DM(0xB2000..)` come from: pages of a file image, a page table nobody writes (2026-12-04)
 
@@ -371,6 +372,49 @@ What it sounds like with the ring tap: the host buffer is silent to frame 574, p
 **Modelled now (ASSUMED, opt-in `build_chain_stream`):** `SyNode::set_chain_stream(logical_start, words)` lays the stream in pages (`epchain::load_pages`, `PAGE_DATA` / `PAGE_HEADER` / `PAGE_STRIDE`) at the ARM's start word (`CHAIN_STREAM_START`) and writes an identity page table (`DM(0xB2000 + p) = p * 0x4000`). With it the chain no longer wraps to physical page 0 at the page end (test: page 13 starts at `table[13] + 0x20`, and the page crossing is mapped). The unpacker still does not decode the note (s18).
 
 **What would have to be modelled for the real thing:** (a) the flash device behind banks 1 to 3 with its latch, command and CFI behaviour (the boot probe writes `0xF0` / `0x98`), (b) the ARM flash file system running on it (SPI block download and master transfer are stubs today), so its directory, page headers and page table writes happen by themselves, (c) the unpacker state of s18. (a) and (b) need a flash image of the sample library, local only (D20, D128); this repository can build one at run time from the bound `.nsmp4` (as above) but not ship it. Open: who writes the page table, the 14 word start gap, the 0x20 word page header content, `DM(0xB2028)` (read once per pass at `pc 0x1C0B33`, always 0, not traced).
+
+## 20. The D112 desync is the image alignment: the SY's read pointer starts 7 words into the first slot, and then it decodes the note (2026-12-04)
+
+- **Checked:** 2026-12-04, `sy-key`, `build_chain_stream` (s18), store watches on the SY record `0x92400`, local images (`NS4_LLE_DIR`). **Sources:** SY1SY2 listing `0x1C07CD..0x1C07E8` (voice start), `0x1C11AC..0x1C1300` (scheduler, header decode), `crates/nord-lle/tests/sy_unpacker.rs`, `crates/nord-core/src/cbin/sample.rs` (`decode_nsmp_stk_payload`), [sy-pitch-entry-writer](sy-pitch-entry-writer.md) s7, s8. **Question:** why does the unpacker not decode the stream its own chain delivers (s18), and is it our model or firmware?
+
+| Fact | Result | Tag |
+|---|---|---|
+| First divergence | At the first unpack call (tick 315) the staging buffer holds stream words 0..127 in order (the chain is right), but the unpacker reads its first header from `0x93FFE`, **buffer word 7**, which is mid residual data of block 1. It decodes `0x605B544F` as a header (13 bit residuals, long length) and plays noise at 1e-3 | VERIFIED (probe: store watch on `rec + 0x1C`, snapshot of the buffer before the first call) |
+| Where 7 comes from | `pc 0x1C07D6`: `DM(rec + 0x1C) = DM(rec + 0x2F) + DM(rec + 0x13)` = `0x93FF7 + 7`. `DM(0x92413) = 7` is an ARM note-on message word (s19, [sy-pitch-entry-writer](sy-pitch-entry-writer.md) s7 `rec + 0x13 = 7`). So the ARM names a start word (page, position, 8 word aligned: `0x2C60`) **and** the offset of the first header inside the first 8 word slot | VERIFIED (`the_read_pointer_starts_seven_words_into_the_first_slot`) |
+| Fix | The image puts the stream at `CHAIN_STREAM_START + CHAIN_BLOCK_OFFSET` (7 zero words before it, `fw::chain_image`). Then the ring `DM(0xC0000 + 2 f)` equals `ring_pcm` (decoded stroke through the tail 1-pole, `c0 = 0x3F128F5C`, `c1 = 0xBEDAE148`): max error 1.5e-11 for the first 39 frames, 2.9e-11 at 135, 9.3e-10 at 3,207 frames (100 chunks, 2,447 ticks, temporary probe); the test asserts < 1e-8 for 24 chunks (775 frames) | VERIFIED (`the_unpacker_decodes_the_chain_stream_to_the_note`; negative control `the_stream_at_the_bare_start_word_is_not_decoded`: error > 1e-4 at chunk 1) |
+| Block length (D112 "cause open") | Not a problem: the first block has `ns` = 39 and the first unpack call writes **39** frames (`DM(0x92426)` = `0xC004E`), every later call 32; blocks of 64 take two calls. The ring is `32 n + 7` frames after n calls. The earlier "desync at the 9 bit block" was the same misalignment (the real stream, `.nsmp4` words as read) | VERIFIED (ring write pointer per call, then equality with the reference decoder) |
+| Host audio | with the aligned image the chain fed run equals the PCM feed run (`build_with(sc, true)`): first frame 586, same top five bins (1,436 / 288 / 576 / 1,144 / 2,012 Hz at 4 Hz steps), relative difference of the 261.6 Hz bin 1.4e-8, peak 0.5715 | EMPIRICAL (temporary probe, DFT 3,834 frames) |
+| Consumption speed | decoded correctly the SY eats about 11 words per 32 frames: the chain reaches page 13 only after about 8,000 ticks, 8 times later than with the desynced run (`sy_bank_pages.rs` keeps the bare start word layout to reach it in 9,000 ticks) | VERIFIED (`sy_bank_pages.rs`) |
+
+**Answer.** The cause is in our image, not in firmware and not in the unpacker state: the scan pointer, pointer table, credit and phase words are fine (the unpacker ran the whole stream to 3,207 frames without a trap). The packed stream must start at the word the ARM names **plus** `DM(0x92413)` (7). What was wrong in s18 was the layout assumption "the stream starts where the SY first asks"; the SY asks for the 8 word aligned slot and starts reading 7 words in. The start at stream word 14 (trap `0x1C12DD`) is the same fact seen from the other side: the pointer then lands 21 words into the stream, not on a header.
+
+**Open (for the flash and FFS model, not this model):** the ARM's start `S` = file word 207,584 for the first packed word at file word 207,570, and the SY needs its first header at `S + 7` = 207,591, i.e. 21 words (84 bytes) later than the `.nsmp4` file index. So the logical flash word of the file's word `w` is `w + 21` relative to the ARM's start arithmetic with the bind stand-in's directory start 0. ASSUMED: the FFS entry of a file carries an 84 byte header ahead of the file data (the stand-in's directory start 0 then points at that header). The flash session has to give this value; it is the 14 word gap of s19 explained to the extent that the 7 word pointer offset plus the 21 word header are both needed. The writer of `e` stays open (OQ22).
+
+**Consequence.** The chain fed stream now reproduces the PCM feed run (D150). It stays opt-in: the PCM feed is the golden default until the flash device supplies the stream by itself; switching the default would change no audio (the table above) but removes the stand-in the other scenarios compare against.
+
+## 21. A flash device behind the AMI windows: the ARM's own FFS init runs and uploads the page tables itself (2026-12-04)
+
+- **Checked:** 2026-12-04, Rust ARM boot with `FlashDevice` behind chips 3 (SY) and 4 (SMP), real device-port stores captured (`Bus::capture_real_ports`), no `sample_bind.rs` stand-in. **Sources:** `crates/nord-arm/src/machine/flash_dev.rs`, `dsp_return.rs`, `crates/nord-lle/tests/sy_flash_ffs.rs`, ARM listing `0xC0023588` (flash probe), `0xC0098600` (CFI driver), `0xC0247F50` (init fail), [sy-flash-bus-hunt](sy-flash-bus-hunt.md), s19. **Question (peer, OQ22):** with a flash behind the three windows, does the ARM's FFS write `DM(0xB2000 + page)` and the (page, position) pairs itself?
+
+| Fact | Result | Tag |
+|---|---|---|
+| Device ports | the Rust boot dropped the real port stores (`0x6200_000C` SY, `0x6200_0010` SMP, `0x6200_401C/4014/4018`), so the flash conversation never reached the DSP model; opt-in `capture_real_ports` turns them into messages. Messages are grouped on a 2^18 cap, flash bus stores of chips with a device are consumed and dropped (`DspReturn::compact`) | VERIFIED (unit test `real_port_stores_become_messages_only_when_the_capture_is_on`) |
+| Command set | the boot writes `0xF0`, `0x98`, `0xAA`, `0x55`, `0x90` and nothing else (no erase, no program) on both chips | VERIFIED (test `the_driver_only_uses_reset_query_and_autoselect_commands_and_scans_block_headers`) |
+| Autoselect and CFI | the probe `0xC0023588` accepts manufacturer `0x01`, device `0x7E` and family byte `0x22` (offset `0xE`) with `1` at offset `0xF`; any other family selects the unsupported class and prints "Sample Flash Error / Init fail" (`0xC0247F50`). CFI words are read at index `(i & 15) \| (lane << 4) \| ((i & !15) << shift)` with shift 2 (SY) and 3 (SMP) | VERIFIED by run for the accepted combination; the real chip's ids ASSUMED (first accepted set) |
+| Geometry | the driver sizes both chips from the CFI table; the FFS then scans the first two words of every erase block (stride `0x8000` words SY, `0x10000` SMP) | VERIFIED (test) |
+| Boot | reaches the main loop `0xC00A0248` at 407,825,677 instructions; the init fail is not hit; the ARM reads the flash through the SPI readN `0xC0066E64` only, **0** uses of the DSP read service `0x1C08DB` (`served` = 0) | VERIFIED (test) |
+| SY page table | the ARM sends `DM(0xB2000 + p) = p * 0x4000` for p = 0..8191 from pc `0xC01D0DA8` (store wrapper over the generic table upload `0xC0050338`) | VERIFIED (test) |
+| SMP directory | `DM(0xB237B + k) = 0x80 + k * 0x10000` for k = 0..8079, then entry 8080 is `0x3F200080` and the run continues linear; 8192 stores from pc `0xC02242B4`. The `SmpFlash` model's linear `65408 * i` does not match | VERIFIED (test); meaning of the jump ASSUMED (second region) |
+| Pairs `DM(0x9240A..0x9240F)` | **not sent**: with erased flash the FFS mounts no file, so no sample is selected | VERIFIED (test) |
+
+**Answer.**
+1. **Who writes the page table:** the ARM, by port messages from its flash file system init (`0xC01D0DA8`), not the SY read service and not the SY itself. The values on an erased flash are the identity table with stride `0x4000`, so the stand-in of s19 (`PAGE_STRIDE`) is **VERIFIED** for that case. This closes the "nobody writes it" half of OQ22.
+2. **The pairs and the directory:** not reached. The FFS finds no files in an erased flash, so nothing selects a sample and no (page, position) pair is sent. What stops it is the **image**, not a device or a stub: block headers, file directory and the checksum layer (`0xC0097B04`) of the FFS format are undecoded, so a run-time image built from the bound `.nsmp4` cannot yet be made mountable. How far it got: flash detection, CFI sizing, block header scan, both table uploads.
+3. **`spi_download_block` `0xC0240548`** is a DSP boot kernel handshake, not flash; it stays stubbed and is not on this path.
+4. **Header content (ASSUMED, chosen):** pages are `0x3FE0` data words behind a `0x20` word header; the model's array is erased (`0xFFFF`) apart from words set by a loader. Nothing reads the header content yet.
+5. **`e`:** unchanged, still the stand-in; no path found here writes it.
+
+**Open:** the FFS block header and directory format (decode `0xC0097B04` and the block scan), a mountable image built at run time from the `.nsmp4` (local only, D20, D128), then the (page, position) pairs and a read through the SY with real page headers.
 
 ## Implications
 

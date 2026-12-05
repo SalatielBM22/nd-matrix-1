@@ -37,7 +37,14 @@ fn the_chain_follows_the_arm_page_and_position_words_through_the_page_table() {
         return;
     };
     let sc = find("sy-key").unwrap();
-    let built = w.build_chain_stream(sc).expect("build");
+    let mut built = w.build_chain_stream(sc).expect("build");
+    // The stream at the bare start word (the pre-s20 layout): the unpacker then desyncs and eats
+    // words fast, so the chain reaches page 13 and its loop within these 9,000 ticks. With the
+    // aligned image (`chain_image`, which decodes the note) the walk is about 8 times slower.
+    let words = stream_words(&sample, 60, 100).expect("stream");
+    for c in built.chips.chips.iter_mut().filter(|c| c.name == "sy") {
+        c.node.set_chain_stream(CHAIN_STREAM_START, &words);
+    }
     let TieredChips { chips, handles } = built.chips;
     let mut e = LleEngine::new(built.arm, chips, built.routes, Precision::Exact).expect("engine");
     e.attach_handles(handles).expect("handles");
