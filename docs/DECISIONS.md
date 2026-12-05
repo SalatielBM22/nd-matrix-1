@@ -6,7 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
-| [D282](#d282-the-live-engine-sy-and-smp-chips-burst-the-boot-log-then-pace-1-legacy-unpaced-opts-out) | 2026-12-05 | The live engine SY and SMP chips burst the boot log, then pace 1; `--legacy-unpaced` opts out | accepted |
+| [D283](#d283-the-live-engine-sy-and-smp-chips-burst-the-boot-log-then-pace-1-legacy-unpaced-opts-out) | 2026-12-05 | The live engine SY and SMP chips burst the boot log, then pace 1; `--legacy-unpaced` opts out | accepted |
 | [D281](#d281-the-piano-layer-level-law-v--127-squared-is-the-default-the-real-layer-sender-was-run-end-to-end) | 2026-12-05 | The piano layer level law `(v / 127)^2` is the default; the real layer sender was run end to end | accepted |
 | [D280](#d280-firmware-piano-bus-stays-opt-in-the-verified-smp-stroke-to-dac-path-is-348-db-above-its-scale) | 2026-12-05 | `--firmware-piano-bus` stays opt-in: the verified SMP stroke to DAC path is 3.48 dB above its scale | accepted |
 | [D279](#d279-cc64-and-the-soft-pedal-of-the-native-engine-follow-the-firmware-by-default---legacy-pedal-cc64-and---legacy-piano-soft-pedal-opt-out) | 2026-12-05 | CC64 and the soft pedal of the native engine follow the firmware by default; `--legacy-pedal-cc64` and `--legacy-piano-soft-pedal` opt out | accepted |
@@ -2893,7 +2893,7 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Alternatives:** (a) panic hook now (cheap, but no reported case and it would not have helped #629); (b) vectored exception handler writing module and offset (the only thing that would have named the address, rejected above); (c) automatic upload (rejected: nothing leaves the machine without an explicit opt-in, and no service exists).
 - **Impact:** None in code. Revisit when a user reports a panic, or when a crash is reproduced that a local file would have explained.
 
-### D282. The live engine SY and SMP chips burst the boot log, then pace 1; `--legacy-unpaced` opts out
+### D283. The live engine SY and SMP chips burst the boot log, then pace 1; `--legacy-unpaced` opts out
 
 - **Status:** accepted 2026-12-05.
 - **Decided by:** owner (2026-12-05, via the parent session: "the owner OK'd the flip"; D136 and D22 ask for the owner's explicit OK to flip a default).

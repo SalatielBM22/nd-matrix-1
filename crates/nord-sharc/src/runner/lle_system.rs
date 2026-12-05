@@ -98,7 +98,7 @@ pub fn build_node(
 }
 
 /// The SY or SMP model of a bus node. D275: a replay (recorded messages) arrives in groups that
-/// need one interrupt, so it bursts; the live engine bursts the boot, then paces (D282).
+/// need one interrupt, so it bursts; the live engine bursts the boot, then paces (D283).
 pub fn node_model(smp: bool, replay: bool) -> SyModel {
     let m = if smp {
         SyModel::smp(SY_ISRS)

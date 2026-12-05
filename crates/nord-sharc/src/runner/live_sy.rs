@@ -33,10 +33,10 @@ pub const FIFO_INDEX: u32 = 0x2400;
 pub const DEFAULT_PACE: usize = 1;
 /// FIFO feeds the live (engine) path delivers in bursts before it switches to [`DEFAULT_PACE`]:
 /// the boot command groups need one interrupt (D275), the notes after them need pace 1 (D205).
-/// EMPIRICAL (D282): SMP note 60 at 260.9 Hz (261.6 Hz target, -4.6 cents) with a switch at feed
+/// EMPIRICAL (D283): SMP note 60 at 260.9 Hz (261.6 Hz target, -4.6 cents) with a switch at feed
 /// 200, 271.2 Hz at feed 100 (too early), `golden-audio.md` s24; the boot log ends before feed ~200.
 pub const BOOT_LOG_FEEDS: u64 = 200;
-/// Environment variable that restores the pre D282 live path (burst delivery for the whole run).
+/// Environment variable that restores the pre D283 live path (burst delivery for the whole run).
 pub const LEGACY_UNPACED_ENV: &str = "NS4_LLE_LEGACY_UNPACED";
 
 static LEGACY_UNPACED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -46,7 +46,7 @@ pub fn set_legacy_unpaced(on: bool) {
     LEGACY_UNPACED.store(on, std::sync::atomic::Ordering::Relaxed);
 }
 
-/// Whether the live path runs the pre D282 burst delivery (flag or environment variable).
+/// Whether the live path runs the pre D283 burst delivery (flag or environment variable).
 pub fn legacy_unpaced() -> bool {
     LEGACY_UNPACED.load(std::sync::atomic::Ordering::Relaxed)
         || std::env::var(LEGACY_UNPACED_ENV).is_ok_and(|v| !v.is_empty() && v != "0")
@@ -245,7 +245,7 @@ impl SyModel {
         self.with_pace(0)
     }
 
-    /// The model of a live (engine) SY or SMP node, D282: burst delivery while the boot commands
+    /// The model of a live (engine) SY or SMP node, D283: burst delivery while the boot commands
     /// arrive, pace [`DEFAULT_PACE`] from the [`BOOT_LOG_FEEDS`]-th feed on. [`legacy_unpaced`]
     /// keeps the burst for the whole run. Recorded replay nodes use [`Self::unpaced`] directly.
     pub fn live(self) -> Self {
@@ -501,7 +501,7 @@ mod tests {
             assert_eq!(
                 m.effective_pace(),
                 DEFAULT_PACE,
-                "paced after the boot log (D282)"
+                "paced after the boot log (D283)"
             );
             let mut old = mk().live_with(true);
             old.feeds = 10 * BOOT_LOG_FEEDS;

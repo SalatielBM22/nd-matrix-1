@@ -266,7 +266,7 @@ pub fn smp_pace_from_env() -> Option<(u64, usize)> {
     parse_smp_pace(&std::env::var("NS4_LLE_SMP_PACE").ok()?)
 }
 
-/// Whether the SY and SMP chips run the D282 default (burst through the boot log, then pace 1):
+/// Whether the SY and SMP chips run the D283 default (burst through the boot log, then pace 1):
 /// true unless `--legacy-unpaced` or `NS4_LLE_LEGACY_UNPACED` asks for the burst.
 fn p_default_paced() -> bool {
     !nord_sharc::runner::live_sy::legacy_unpaced()
@@ -431,8 +431,8 @@ impl World for FirmwareWorld {
             parts.push(b"smp bus tap 9404E int");
         }
         if p_default_paced() {
-            // the live path paces after the boot log (D282): another run than the burst one
-            parts.push(b"sy smp pace default d282");
+            // the live path paces after the boot log (D283): another run than the burst one
+            parts.push(b"sy smp pace default d283");
         }
         let pace_bytes = self
             .piano_for(sc)
@@ -491,7 +491,7 @@ impl World for FirmwareWorld {
                     } else {
                         SyModel::new(SY_ISRS)
                     }
-                    // D275 and D282: the boot log commands arrive in groups that need one interrupt
+                    // D275 and D283: the boot log commands arrive in groups that need one interrupt
                     // (burst), the notes after it at pace 1: the replay follows the engine node
                     .live();
                     let mut model = model;
