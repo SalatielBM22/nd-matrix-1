@@ -22,6 +22,11 @@ const TABLE_ENTRIES: usize = 8192;
 const SMP_LINEAR: usize = 8080;
 
 fn boot() -> Option<Machine> {
+    boot_with(|_| {})
+}
+
+/// [`boot`] with `setup` run on the SY flash device before the ARM starts.
+fn boot_with(setup: impl FnOnce(&mut FlashDevice)) -> Option<Machine> {
     let dir = std::env::var("NS4_LLE_DIR").ok()?;
     let rd = |f: &str| std::fs::read(format!("{dir}/arm/{f}")).ok();
     let mut m = Machine::new();
@@ -31,7 +36,9 @@ fn boot() -> Option<Machine> {
     m.bus.capture_real_ports();
     m.install_dsp_return();
     let r = m.dsp_return.as_mut()?;
-    r.attach_flash(3, FlashDevice::sy());
+    let mut sy = FlashDevice::sy();
+    setup(&mut sy);
+    r.attach_flash(3, sy);
     r.attach_flash(4, FlashDevice::smp());
     m.add_hook(0xC006_CD60, Hook::GpioReady);
     m.add_hook(INIT_FAIL, Hook::Count);
@@ -117,4 +124,63 @@ fn the_driver_only_uses_reset_query_and_autoselect_commands_and_scans_block_head
             .take(64)
             .all(|p| p[1] % stride == 0 || p[1] == p[0] + 1));
     }
+}
+
+#[test]
+fn the_block_scan_reads_words_0_and_1_then_word_0x40_of_8188_of_the_8192_blocks_of_0x8000_words() {
+    let Some(m) = boot() else {
+        eprintln!("SKIPPED: NS4_LLE_DIR not set or incomplete");
+        return;
+    };
+    let reads = &m.dsp_return.as_ref().unwrap().flash[&3].array_reads;
+    // pass 1: two halfwords per block, in flash word order over 8192 blocks (0x8000 words each)
+    let pass1: Vec<u32> = (0..8192u32)
+        .flat_map(|b| [b * 0x8000, b * 0x8000 + 1])
+        .collect();
+    assert_eq!(&reads[..2 * 8192], &pass1[..]);
+    // pass 2: word 0x40 of blocks 0..8188 (the last four blocks are not read)
+    let pass2: Vec<u32> = (0..8188u32).map(|b| b * 0x8000 + 0x40).collect();
+    assert_eq!(&reads[2 * 8192..], &pass2[..]);
+}
+
+/// Headers `(h0, h1)` of blocks (0x8000 words each) written into an erased SY flash.
+fn with_headers(blocks: &'static [(u32, u32, u32)]) -> Machine {
+    boot_with(|d| {
+        for &(b, h0, h1) in blocks {
+            d.array.insert(b * 0x8000, h0);
+            d.array.insert(b * 0x8000 + 1, h1);
+        }
+    })
+    .expect("boot")
+}
+
+fn sy_table(m: &Machine) -> Vec<u32> {
+    let mut t = vec![u32::MAX; TABLE_ENTRIES];
+    for x in &m.bus.messages {
+        if x.comm == 3 && (SY_TABLE..SY_TABLE + TABLE_ENTRIES as u32).contains(&x.word1) {
+            t[(x.word1 - SY_TABLE) as usize] = x.word2;
+        }
+    }
+    t
+}
+
+#[test]
+fn the_uploaded_page_table_is_the_block_order_sorted_by_the_header_key() {
+    if std::env::var("NS4_LLE_DIR").is_err() {
+        eprintln!("SKIPPED: NS4_LLE_DIR not set");
+        return;
+    }
+    // key = h0 << 16 | h1, ascending; entry k = (k-th block in key order) * 0x4000 (VERIFIED by run)
+    let ident = |t: &[u32]| t.iter().enumerate().all(|(k, v)| *v == 0x4000 * k as u32);
+    let m = with_headers(&[]);
+    assert!(ident(&sy_table(&m)));
+    // one live block 1: it sorts before the free blocks, entry 0 names block 1, entry 1 block 0
+    let t = sy_table(&with_headers(&[(1, 4, 1)]));
+    assert_eq!((t[0], t[1], t[2]), (0x4000, 0, 0x8000));
+    // two live blocks: the lower key (h1 1 beats 2) comes first
+    let t = sy_table(&with_headers(&[(1, 4, 2), (2, 4, 1)]));
+    assert_eq!((t[0], t[1], t[2], t[3]), (0x8000, 0x4000, 0, 0xC000));
+    // live blocks in ascending key order along the flash change nothing
+    let t = sy_table(&with_headers(&[(0, 4, 1), (1, 4, 2), (2, 4, 3)]));
+    assert!(ident(&t));
 }
