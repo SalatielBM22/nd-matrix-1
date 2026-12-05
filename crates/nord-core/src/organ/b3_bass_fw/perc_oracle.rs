@@ -14,8 +14,6 @@ const WORDS: &str =
     include_str!("../../../../../docs/research/data/organ-percussion-oracle-words.csv");
 const B3_INSTALL_DELTA: &str =
     include_str!("../../../../../docs/research/data/b3-fw-install-delta.csv");
-/// VERIFIED (D266): two frames per call at 43,156 Hz.
-pub(super) const FRAME_RATE: f64 = 43_156.0;
 
 fn parse(s: &str) -> u32 {
     u32::from_str_radix(s.trim_start_matches("0x"), 16).unwrap()
