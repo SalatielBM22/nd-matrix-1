@@ -74,12 +74,44 @@ pub fn run_engine(
             .map_err(|f| format!("{}: smp flash: {f}", sc.name))?;
     }
     let mut events = world.events(sc, ticks).into_iter().peekable();
+    let mut trace = super::dm_dump::Trace::from_env()?;
+    let trace_at: Vec<usize> = match &trace {
+        Some(tr) => {
+            let names = e.node_names();
+            tr.ranges
+                .iter()
+                .map(|r| {
+                    names.iter().position(|n| *n == r.name).ok_or_else(|| {
+                        format!("NS4_LLE_DM_TRACE: no chip {:?} in {names:?}", r.name)
+                    })
+                })
+                .collect::<Result<_, _>>()?
+        }
+        None => Vec::new(),
+    };
     for t in 0..ticks {
         while let Some((_, ev)) = events.next_if(|(at, _)| *at <= t) {
             e.handle_event(ev);
         }
         e.step()
             .map_err(|f| format!("{} at tick {t}: {f}", sc.name))?;
+        if let Some(tr) = trace.as_mut() {
+            for (r, &at) in tr.ranges.iter().zip(&trace_at) {
+                if let Some(c) = e.bus.nodes_mut()[at].core_mut() {
+                    let w: Vec<u32> = (0..r.len)
+                        .map(|k| c.dm_read(r.base + k).unwrap_or(0))
+                        .collect();
+                    tr.out.push_str(&format!(
+                        "{t} {}
+",
+                        super::dm_dump::line(r, &w)
+                    ));
+                }
+            }
+        }
+    }
+    if let Some(tr) = &trace {
+        tr.finish()?;
     }
     let names = e.node_names().to_vec();
     for r in super::dm_dump::from_env()? {

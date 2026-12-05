@@ -47,6 +47,47 @@ pub fn line(r: &Range, words: &[u32]) -> String {
     format!("dm {} {:#x}: {}", r.name, r.base, body.join(" "))
 }
 
+/// Opt-in per tick trace: `NS4_LLE_DM_TRACE=name:BASE:LEN,...` and `NS4_LLE_DM_TRACE_FILE=PATH`.
+///
+/// Appends one `tick name BASE: words` line per range after every tick (read only; unset, nothing
+/// happens and no file is written). Used to follow the FX input buses `DM 0xC0458 / 0xC0460 /
+/// 0xC0468` over time (round 32 of `docs/research/lle-fx-stage-install.md`).
+pub struct Trace {
+    pub ranges: Vec<Range>,
+    pub out: String,
+    pub path: std::path::PathBuf,
+}
+
+impl Trace {
+    /// The trace requested by the environment, if any.
+    pub fn from_env() -> Result<Option<Self>, String> {
+        let Ok(spec) = std::env::var("NS4_LLE_DM_TRACE") else {
+            return Ok(None);
+        };
+        let path = std::env::var_os("NS4_LLE_DM_TRACE_FILE")
+            .ok_or("NS4_LLE_DM_TRACE needs NS4_LLE_DM_TRACE_FILE=PATH")?;
+        Ok(Some(Self {
+            ranges: parse(&spec)?,
+            out: String::new(),
+            path: path.into(),
+        }))
+    }
+
+    /// Adds the line of `tick` for range `r` read as `words`.
+    pub fn push(&mut self, tick: u64, r: &Range, words: &[u32]) {
+        self.out.push_str(&format!(
+            "{tick} {}
+",
+            line(r, words)
+        ));
+    }
+
+    /// Writes the collected lines to the file.
+    pub fn finish(&self) -> Result<(), String> {
+        std::fs::write(&self.path, &self.out).map_err(|e| format!("{}: {e}", self.path.display()))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -60,6 +101,32 @@ mod tests {
         assert!(parse("org1:c0000").is_err());
         assert!(parse("org1:zz:4").is_err());
         assert!(parse("").unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_trace_collects_one_line_per_push_and_writes_them() {
+        let path = std::env::temp_dir().join("ns4_dm_trace_test.txt");
+        let mut t = Trace {
+            ranges: parse("x:10:2").unwrap(),
+            out: String::new(),
+            path: path.clone(),
+        };
+        let r = Range {
+            name: "x".into(),
+            base: 0x10,
+            len: 2,
+        };
+        t.push(0, &r, &[1, 2]);
+        t.push(1, &r, &[3, 4]);
+        t.finish().unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(
+            text,
+            "0 dm x 0x10: 00000001 00000002
+1 dm x 0x10: 00000003 00000004
+"
+        );
     }
 
     #[test]
