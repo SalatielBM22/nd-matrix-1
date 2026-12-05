@@ -118,3 +118,20 @@ fn the_driver_only_uses_reset_query_and_autoselect_commands_and_scans_block_head
             .all(|p| p[1] % stride == 0 || p[1] == p[0] + 1));
     }
 }
+
+#[test]
+fn the_block_scan_reads_words_0_and_1_then_word_0x40_of_8188_of_the_8192_blocks_of_0x8000_words() {
+    let Some(m) = boot() else {
+        eprintln!("SKIPPED: NS4_LLE_DIR not set or incomplete");
+        return;
+    };
+    let reads = &m.dsp_return.as_ref().unwrap().flash[&3].array_reads;
+    // pass 1: two halfwords per block, in flash word order over 8192 blocks (0x8000 words each)
+    let pass1: Vec<u32> = (0..8192u32)
+        .flat_map(|b| [b * 0x8000, b * 0x8000 + 1])
+        .collect();
+    assert_eq!(&reads[..2 * 8192], &pass1[..]);
+    // pass 2: word 0x40 of blocks 0..8188 (the last four blocks are not read)
+    let pass2: Vec<u32> = (0..8188u32).map(|b| b * 0x8000 + 0x40).collect();
+    assert_eq!(&reads[2 * 8192..], &pass2[..]);
+}
