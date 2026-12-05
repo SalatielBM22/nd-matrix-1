@@ -251,6 +251,14 @@ pub const B3_BASS: SwitchInfo = sw(
     Mixed,
     "B3 Bass key stage (generator weights, window words, measured line gain of 0x122296); needs B3 wheels on a B3 Bass layer, replaces the B3 tail.",
 );
+/// B3 processor (`--b3-processor`).
+pub const B3_PROC: SwitchInfo = sw(
+    "Organ",
+    "--b3-processor",
+    "B3 processor",
+    Mixed,
+    "B3 key stage on the firmware processor 0x121E2B (generator weights, window words per footage); needs B3 wheels on a B3 layer, replaces the B3 tail.",
+);
 /// Firmware Leslie (`--leslie`).
 pub const LESLIE: SwitchInfo = sw(
     "Organ",
@@ -408,11 +416,12 @@ pub const IDLE_SKIP: SwitchInfo = sw(
 );
 
 /// All switches in bar order.
-pub const ALL: [SwitchInfo; 42] = [
+pub const ALL: [SwitchInfo; 43] = [
     TONE,
     B3_TAIL,
     FARFISA,
     B3_BASS,
+    B3_PROC,
     ROTARY,
     ORGAN_LEVEL,
     LESLIE,

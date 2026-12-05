@@ -14,6 +14,8 @@
 //! matches, the values do not).
 
 const CSV: &str = include_str!("../../../../docs/research/data/bass-voice-slots.csv");
+/// The same table captured on model 0 (B3, drawbars `888000000`), `tools/organ_bass_voice.py`.
+const CSV_B3: &str = include_str!("../../../../docs/research/data/b3-voice-slots.csv");
 /// Slots filled by the first five presses.
 pub(super) const SLOTS: usize = 5;
 /// Words per record: `A` 20, `B` 4, `C` 12.
@@ -39,8 +41,17 @@ pub(super) fn word_addr(slot: usize, i: usize) -> u32 {
 impl VoiceTable {
     /// Parses the derived table (setup time only).
     pub(super) fn new() -> Self {
+        Self::parse(CSV)
+    }
+
+    /// The table of the B3 model (model 0).
+    pub(super) fn new_b3() -> Self {
+        Self::parse(CSV_B3)
+    }
+
+    fn parse(csv: &str) -> Self {
         let mut rows: Vec<Option<[u32; WORDS]>> = vec![None; 85];
-        for line in CSV.lines().skip(1) {
+        for line in csv.lines().skip(1) {
             let Some((key, words)) = line.split_once(',') else {
                 continue;
             };
