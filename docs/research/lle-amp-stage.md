@@ -91,3 +91,14 @@ Reading:
 - The unit stage `0xC2882` carries as much level as the accumulator on B3: it is the program's FX return and is the term to name on Vox.
 
 Follow-ups: what feeds `0xC2882` on B3 (readers of its sources, unit list `PM 0x94606`) and why Vox's list leaves it silent; OQ20 for the master constant.
+
+## Round 47 addendum 5: the second unit stage is gated per unit; Vox's gates are closed
+
+Checked 2026-12-05. Sources: `NS4_LLE_PC_TRACE=fx1:122785:122785:9000:c28d0:64` (listing `0x244F0A`, the `MAX(F10,F14)` gate, with the unit contexts dumped), `NS4_LLE_DM_POKE`, 5,000 and 12,000 ticks, route + `NS4_LLE_FX_INSTALL=1000,25`. Question: what feeds `0xC2882` on B3 and why is it silent on Vox.
+
+Findings:
+14. The unit list `PM 0x94606` holds three contexts (`I3 = 0xC28F0`, `0xC28FF`, `0xC290E`, 15 words apart; the loop runs `LCNTR = 3`). Sources `DM(-32,I3)` = `0xC0458`, `0xC0460`, `0xC0468` on both programs.
+15. Each unit has a gate: `gate = state*coef + target*(1-coef)` (`DM(-29)` state, `DM(-27)` coef 0.995 = `0x3F7EB851`, `DM(-31)` target), then `MAX(gate, 0)`. B3: target `1.0` for all three, gate 1.0 (open). Vox: target `0xBD4CCCCD` = -0.05 (`DM(-31)` and `DM(-30)`), state 0, gate 0 (closed). So `0xC2882` is silent on Vox because the units are gated off, not because their sources are empty.
+16. Experiment (not a model): poking the six target words `0xC28D1/D2`, `0xC28E0/E1`, `0xC28EF/F0` to 1.0 at tick 1500 on Vox lifts the host peak from -33.0 to -28.0 dBFS (hash `c30a167aeb84a67a`, +5 dB); B3 is unchanged (`1bb50d7b350d2242`). Native Vox peak is -6.1 dBFS, so 22 dB remain.
+
+Follow-ups: what writes the unit targets on hardware (an ARM post or a ramp slot like the send gain; nothing in the strip scan touches `0xC28D0..`), what fills `0xC0458..0xC0468`, then candidates (a) lane scale and (b) host edge.
