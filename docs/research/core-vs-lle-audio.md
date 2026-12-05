@@ -1,7 +1,7 @@
 # Core versus LLE audio: the first measured comparison (B3 Old Forest)
 
-- **Checked:** 2026-12-04
-- **Sources:** `tools/compare_core_lle.py` (new, `tools/tests/test_compare_core_lle.py`), `lle_golden --wav` (new, `crates/nord-lle/src/golden/cli.rs`), [golden-audio](golden-audio.md) s6 (why the streams were silent, PR 797), [lle4-live-audio](lle4-live-audio.md) s3 (per-bus levels), [audio-remaining](audio-remaining.md) rows 3 and 9, local OS v1.66 images (`C:/tmp/lledir5`: ARM, PNO, ORG, SY, SMP, FX, `arm/eeprom-organ.bin` = "B3 Old Forest" made by `tools/make_program_eeprom.py`, `arm/boot_log.jsonl`), factory bank `Nord Stage 4 Factory Restore RevK v1.66.ns4b` (entry `Program/Bank A/B3 Old Forest.ns4p`). No vendor bytes, programs or WAVs are committed (D20, D128); the WAVs are in `C:/tmp/core_vs_lle/`.
+- **Checked:** 2026-12-05 (sections 1 to 8: 2026-12-04)
+- **Sources:** `tools/percussion_compare.py` (section 9), `tools/compare_core_lle.py` (new, `tools/tests/test_compare_core_lle.py`), `lle_golden --wav` (new, `crates/nord-lle/src/golden/cli.rs`), [golden-audio](golden-audio.md) s6 (why the streams were silent, PR 797), [lle4-live-audio](lle4-live-audio.md) s3 (per-bus levels), [audio-remaining](audio-remaining.md) rows 3 and 9, local OS v1.66 images (`C:/tmp/lledir5`: ARM, PNO, ORG, SY, SMP, FX, `arm/eeprom-organ.bin` = "B3 Old Forest" made by `tools/make_program_eeprom.py`, `arm/boot_log.jsonl`), factory bank `Nord Stage 4 Factory Restore RevK v1.66.ns4b` (entry `Program/Bank A/B3 Old Forest.ns4p`). No vendor bytes, programs or WAVs are committed (D20, D128); the WAVs are in `C:/tmp/core_vs_lle/`.
 - **Question:** the native core (`ns4 render-patch`) and the LLE engine (real ARM + SHARC images) get the same program, note and velocity. How far apart are the two host buffers in level, onset, spectrum, envelope and tail, and what is the first hypothesis for each gap?
 
 ## 1. Case and why
@@ -178,6 +178,49 @@ The 1 3/5' weight is half the 4' weight (-6 dB) at all three keys: that is the 5
 
 Core: `b3_keys::upper_footage_ratio` multiplies the 4' column for footages 4..8 (EMPIRICAL, three keys, spread up to 0.16 for 2' at key 84). Test `without_the_scanner_the_b3_bars_follow_the_lle_lane_within_one_db` now covers all nine bars (failed first: bar 6 core -8.2 dB, LLE -14.8 dB) and passes within 1 dB. Default render hash is unaffected (the `B3Wheels` source is opt-in, D22).
 
+## 9. Lane per program and percussion on versus off (2026-12-05, follow-up)
+
+- **Question:** with the route of PR 843/847 in place, how do the PNO core 1 lane of the LLE and the native core compare per program (B3 Old Forest, Vintage Vox J3), and what does the percussion switch do on each engine?
+- **Why the lane:** it is independent of the FX gap (the chain stages are still inert, [lle-strip-tx](lle-strip-tx.md)); the core is rendered with `--vibrato off --organ-fx off` so no amp, Mod2, reverb or vibrato scanner is on its side either. Note 60, velocity 100, volume 127 (ASSUMED), 12,000 ticks.
+- **Programs:** `store-program` copies of the factory entries: `b3_on` / `b3_off` (Old Forest, `--percussion on|off`), `voxj3` (`ns4 backup <ns4b> --extract "Program/Bank A/Vintage Vox J3.ns4p"`), each with `_lane` copies (`--vibrato off --organ-fx off`) for the core.
+- **Commands:**
+
+```bash
+NS4_LLE_CORE_ALIAS=pno1:pno2 NS4_LLE_STRIP_TX=pno2:c0000:fx1:2 lle_golden --dir <dir_X>   --scenario pno-key --ticks 12000 --pins <scratch> --write --wav <wav_X>      # lane = pno-key_12000_pno1.wav
+ns4 render-patch X_lane.ns4p --note 60 --velocity 100 --frames 24000 --hold 12000   --firmware-all --firmware-routing [--tone-source b3wheels|vox] --wav core_X.wav
+python tools/compare_core_lle.py core_X.wav <wav_X>/pno-key_12000_pno1.wav --core-off 0.25   --lle-on 0.0625 --lle-off 0.3125 --f0 130.8128
+python tools/percussion_compare.py --core core_on.wav core_off.wav --lle lle_on.wav lle_off.wav --f0 130.8128
+```
+
+A golden directory needs `boot_log.jsonl` next to `arm/` (copy it from the base directory): without it the B3 programs run silent on every chip (found the hard way, no error is printed).
+
+### Lane level and spectrum (LLE lane minus core, dB; held part, 0.26 s before key-off)
+
+| Program, core tone source | Held RMS | Shape (gain removed) | Lines (16', 8', 5 1/3') | Reading |
+|---|---|---|---|---|
+| B3 (percussion on), default `all` | -5.2 | mean abs 10.3 dB, tilt -6.0 dB/oct | -1.9, -4.9, -4.5 | mid -18 dB, high -36 dB: the default source has much more upper energy than the lane (harmonics 4 to 10 are 11 to 41 dB higher in the core) |
+| B3 (percussion on), `b3wheels` | +5.4 | mean abs 14.0 dB, tilt -7.6 dB/oct | +6.5, +6.7, +6.5 | a constant +6.5 dB on every drawbar line (16', 8', 5 1/3', 1 3/5' at +6.4); high band -10.9 dB and air -24 dB in the lane |
+| B3 (percussion off), `b3wheels` | +5.8 | mean abs 14.8 dB, tilt -7.8 dB/oct | +6.5, +6.7, +6.5 | the 4' line is +5.9 as well: the offset is one gain |
+| Vox J3, default `all` | -15.8 | mean abs 4.7 dB | -12.4, -17.5, -20.5 | lane 16 dB under the default source |
+| Vox J3, `vox` | +6.2 | **mean abs 0.8 dB, tilt 0.0** | +6.4, +6.6, +6.6 | every band and every line +6.2 to +6.9 dB; null residual -10.5 dB re core |
+
+Reading: (1) the opt-in sources `b3wheels` and `vox` have the lane's line structure; what is left is one constant gain, +6.5 dB (B3) and +6.2 dB (Vox), the same sign and size on both. The cause is not found (the LLE volume event 127 is ASSUMED, `b3wheels` is 6.5 dB under the lane in section 7 as well). (2) The default `all` source of the core is the farthest from the lane in shape on B3 (bright) and in level on Vox. Neither is evidence for a default change (D22, D136). (3) The B3 high band of the lane is 11 to 28 dB under `b3wheels` (2 to 8 kHz): not explained (key click and scanner are off in the render, the lane has no tail of the high wheels).
+
+### Percussion on minus off (dB, lane and core, bands and the 8', 4', 2 2/3', 2' lines)
+
+| Engine | Window after onset | h2 (8') | h4 (4') | h6 (2 2/3') | h8 (2') | mid band |
+|---|---|---|---|---|---|---|
+| core `all` | 0 to 60 ms | 0.0 | **+13.6** | 0.0 | +13.1 | +2.5 |
+| | 140 to 220 ms | 0.0 | +11.8 | 0.0 | +11.3 | +1.9 |
+| core `b3wheels` | 0 to 60 ms | 0.0 | **+14.1** | 0.0 | +8.7 | +2.6 |
+| | 140 to 220 ms | 0.0 | +12.2 | 0.0 | +12.2 | +2.2 |
+| LLE lane | 0 to 60 ms | 0.0 | **-2.0** | 0.0 | -0.3 | -0.1 |
+| | 140 to 220 ms | 0.0 | -2.0 | 0.0 | -2.0 | -0.1 |
+
+EMPIRICAL (one run each, deterministic; `tools/percussion_compare.py`, windows of 60, 80 and 80 ms after the onset). **The LLE lane adds no percussion partial**: the 4' and 2' lines go down by 2.0 dB, which is the 0.794 step (-2.0 dB) of the drawbar words of the wheels shared with the percussion item ([organ-percussion-path](organ-percussion-path.md): `0x3EBDA560` to `0x3E96C750`, VERIFIED on the ARM). The DSP stage of this lane does not sound the percussion block, in line with the B3 processor `0x121E2B` ignoring it (PR 846). The core does the opposite: it adds +12 to +14 dB at the 4' and 2' lines, decaying by only 2 dB in 200 ms, and never applies the -2.0 dB step to the shared lines. So the percussion level of the core (gains `0.12 / 0.06`, `tau` 0.18 / 0.55 s) has no lane reference; it stays ASSUMED, and the -2.0 dB step is a VERIFIED firmware effect the core lacks (not changed here, D22).
+
+Not claimed: one note and velocity; the hardware may add the percussion in a stage after this lane (the host is still FX-less); the constant +6.2 / +6.5 dB gain is not explained; the Vox lane is compared on the `vox` source only at note 60.
+
 ## Implications
 
 - The comparison is repeatable: one command per engine and one for the tool. The first numbers say the engines are far apart in level (-24 dB), tail (none in the LLE) and brightness, and agree in which partials sound and when.
@@ -194,6 +237,8 @@ Core: `b3_keys::upper_footage_ratio` multiplies the 4' column for footages 4..8 
 - [x] Localised the bar gap: weights match, the cause was the program's FX and vibrato in the core (section 7).
 - [ ] Run the program's amp, Mod2 and reverb in the LLE (FX stage chain is null-stubbed: no ARM stage install is triggered, [lle-fx-stage-install](lle-fx-stage-install.md)) before comparing host buffers; until then compare the lane (`pno1`) with the core rendered with `--vibrato off --organ-fx off`.
 - [x] Footage weights for 2 2/3' and up: captured per footage at notes 60, 72, 84, applied as `upper_footage_ratio` (section 8). [ ] Keys below 60 gave no usable weight; the ratio is a mean of three keys, not a table.
-- [ ] Percussion on versus off on both engines for the high band (not started). Plan: `store-program --percussion on|off` on Old Forest (soft percussion), one LLE directory per program as in section 7, `lle_golden --notes 60`, compare the percussion harmonic line over time (level and decay) on lane versus core `b3wheels` with `--vibrato off --organ-fx off`; the legacy percussion gain `0.12 / 0.08` on the 4' weight is ASSUMED (`organ-engine.md`).
+- [x] Percussion on versus off on both engines (section 9): the lane adds no partial, only the -2.0 dB step of the shared drawbar words; the core adds +12 to +14 dB and lacks the step.
+- [ ] Explain the constant +6.2 dB (Vox) / +6.5 dB (B3) gain of the lane over the opt-in core sources, and the lane's 11 to 28 dB lower high band on B3 (section 9).
+- [ ] Percussion in the lane needs a stage that sounds the block (not the B3 processor `0x121E2B`); until then the core's percussion level has no reference except hardware.
 - [ ] Add organ programs per model; add piano and synth when the LLE voices them.
 - [ ] Finer onset resolution; hardware level of the same program.
