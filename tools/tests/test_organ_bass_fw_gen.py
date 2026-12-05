@@ -76,3 +76,11 @@ def test_build_delta_keeps_registers_and_writes_only_what_the_loader_lacks() -> 
     assert lines[1:] == ["R,i0,c00f2", "M,11,7"]
     assert keep == [(0x10, 2)]
     assert n == 1
+
+
+def test_the_b3_processor_shares_the_bass_presets_and_chain_args_selects_it() -> None:
+    import argparse
+
+    a = gen.chain_args(argparse.Namespace(proc_model="b3"))
+    assert a.proc == "0x121e2b:0x122293:I0=0xc00ea,I1=0xb472c"
+    assert gen.chain_args(argparse.Namespace()).proc.startswith("0x122296:")

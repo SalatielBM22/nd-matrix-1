@@ -111,6 +111,9 @@ pub(super) fn alu_row(dst: i32, src: &str) -> Option<Row> {
     if let Some(row) = field_row(dst, e) {
         return Some(row);
     }
+    if let Some((x, y)) = by_regs(e, "clip ", float_reg) {
+        return alu(alu_op::FCLIP, x, y);
+    }
     for (head, op) in [
         ("ashift ", alu_op::ASHIFT),
         ("lshift ", alu_op::LSHIFT),
@@ -178,6 +181,11 @@ mod tests {
         assert_eq!(
             row("clip r1 by r2"),
             [kind::ALU, 3, alu_op::CLIP, 1, 2, 0, 0, 0]
+        );
+        assert_eq!(
+            row("clip f4 by f3"),
+            [kind::ALU, 3, alu_op::FCLIP, 4, 3, 0, 0, 0],
+            "the float clip is a different operation from the fixed one"
         );
         assert!(
             alu_row(3, "r1 * r2").is_none(),

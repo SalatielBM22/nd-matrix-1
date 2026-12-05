@@ -48,6 +48,18 @@ pub(super) const OUT_BASE: u32 = 0xC_00EA;
 pub(super) const GEN_PRESET: (u32, u32) = (0xC_00F2, 0xB_52C7);
 pub(super) const PROC_PRESET: (u32, u32) = (0xC_00EA, 0xB_472C);
 
+/// The 40 DM words by which the model 0 (B3) install state differs from the model 5 image the
+/// loader builds (the dry gain `0xB44C0 = 1.0`, the lattice gains `0xC2C40..`, the slot pointer
+/// `0xC01E6`, ...): our own capture of the ARM, class D, `tools/organ_bass_fw_gen.py delta` (research
+/// s21).
+///
+/// VERIFIED: with it loaded after the Bass image, the 48 call oracle golden of the B3 chord passes
+/// (`b3_processor_is_bit_exact_against_the_oracle_golden`); without it the output is silent (the
+/// dry gain word `0xB44C0` is 0 in the Bass image).
+#[cfg(test)]
+const B3_INSTALL_DELTA: &str =
+    include_str!("../../../../../docs/research/data/b3-fw-install-delta.csv");
+
 /// Register file, DM and the multiplier state of the two PEs.
 #[derive(Debug, Clone)]
 pub(super) struct Machine {
@@ -145,7 +157,7 @@ impl Machine {
                     };
                     continue;
                 }
-                self.exec(body, row[2] != 0, pd);
+                self.exec(body, row[2], pd);
             } else {
                 for _ in 0..row[1] {
                     self.run_with(body, start + p + 1, pd);
@@ -312,6 +324,45 @@ mod tests {
             seen += 1;
         }
         assert_eq!(seen, 48);
+    }
+
+    /// Machine in the state of the oracle B3 chord `60 64 67` (Bass image + B3 key-down delta,
+    /// B3 processor `0x121E2B`).
+    fn b3_chord_machine(image: &BassImage) -> Machine {
+        let mut m = Machine::new();
+        m.load_image(&image.csv);
+        m.load_image(B3_INSTALL_DELTA);
+        m.load_image(include_str!(
+            "../../../../../docs/research/data/b3-fw-chord-delta.csv"
+        ));
+        m.set_programs(Some(&image.gen), &image.b3);
+        m
+    }
+
+    #[test]
+    fn b3_processor_is_bit_exact_against_the_oracle_golden() {
+        // Needs the user's OS update file (`NS4_WAVE_TABLES`); skipped with a note without it.
+        let Some(image) = real_image() else { return };
+        // `b3-fw-chord-golden.csv`: output words of 48 calls of `sharc-chain` (generator
+        // `0x121BBE` + B3 processor `0x121E2B`, boot + model 0 install + key-down 60 64 67,
+        // drawbars 888000000). VERIFIED: every word equal (research s21).
+        let golden = include_str!("../../../../../docs/research/data/b3-fw-chord-golden.csv");
+        let mut m = b3_chord_machine(&image);
+        let mut seen = 0;
+        let mut loud = 0;
+        for line in golden.lines().filter(|l| !l.starts_with('#')) {
+            let f: Vec<&str> = line.split(',').collect();
+            let want = [
+                u32::from_str_radix(f[1], 16).unwrap(),
+                u32::from_str_radix(f[2], 16).unwrap(),
+            ];
+            let got = m.step();
+            assert_eq!([got[0].to_bits(), got[1].to_bits()], want, "call {}", f[0]);
+            loud += usize::from(got[0].abs() > 1e-6);
+            seen += 1;
+        }
+        assert_eq!(seen, 48);
+        assert!(loud > 40, "the golden is a sounding chord, not silence");
     }
 
     #[test]
