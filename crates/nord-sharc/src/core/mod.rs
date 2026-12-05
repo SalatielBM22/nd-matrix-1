@@ -51,6 +51,8 @@ pub mod census;
 #[cfg(test)]
 mod census_engines;
 #[cfg(test)]
+mod census_plus_engines;
+#[cfg(test)]
 mod census_regress;
 #[cfg(test)]
 mod compute_adi;

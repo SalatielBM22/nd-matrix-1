@@ -1,7 +1,7 @@
 ---
 # ns4-pdky
 title: 'Piano: key-up and release placement under the sustain pedal (OQ20 residual)'
-status: in-progress
+status: completed
 type: task
 priority: normal
 created_at: 2026-11-28T15:00:00Z
@@ -18,7 +18,7 @@ The release of a note struck or held under the sustain pedal matches the firmwar
 - [x] Firmware behaviour for cases (a) to (d) recorded with a reproducible command and derived numbers (`tools/arm_piano_keyup.py`, `docs/research/piano-pedal-keyup.md`)
 - [x] Engine matches where the firmware is observable: plain and lift-first key-up, hold under the pedal already match (no change); re-strike under the pedal opt-in `--firmware-piano-pedal-restrike` with unit tests (D263)
 - [x] Spec, decision entry, OQ20 and ROADMAP updated; all AGENTS.md checks pass; draft PR opened, not merged
-- [ ] Pedal-lift key-up and release (cases (a), (b)) observed on the firmware. 2026-12-05: the block is not an SMP allocation reply and not a time-out (the MIDI consumer is never scheduled again after a completed key-up, ring tail fixed for 20,000 idle ticks; a lift runs stage 1 only, also for sostenuto); the waiting task is unidentified. Next: find it, then decode `0xC00AD4DC` stage 2 and the timer job `0xC003EDE8` ([pedals-firmware](../docs/research/pedals-firmware.md) s6)
+- [x] Pedal-lift key-up and release (cases (a), (b)) observed on the firmware (2026-12-05, `--skip-spin`, [piano-pedal-keyup](../docs/research/piano-pedal-keyup.md) s3b; the block was the 48-unit key-up wait inside the timer interrupt pump). Superseded text: 2026-12-05: the block is not an SMP allocation reply and not a time-out (the MIDI consumer is never scheduled again after a completed key-up, ring tail fixed for 20,000 idle ticks; a lift runs stage 1 only, also for sostenuto); the waiting task is unidentified. Next: find it, then decode `0xC00AD4DC` stage 2 and the timer job `0xC003EDE8` ([pedals-firmware](../docs/research/pedals-firmware.md) s6)
 - [x] Half pedal law on the MIDI path: CC64 acts only on 0 / 64 (half) / 127 (full), every other value is ignored from up and from down ([pedals-firmware](../docs/research/pedals-firmware.md) s3; corrects "65 to 126 up"). The pedal jack path is not observable in the harness (open, OQ52)
 
 ## Progress 2026-12-05
@@ -26,6 +26,9 @@ Sostenuto (CC66) and soft pedal (CC67) observed on the ARM + SMP path and compar
 
 ## Progress 2026-12-05 (D279)
 The CC64 law (0 / 64 / 127 only, 64 = half) and the soft pedal law (velocity - 15 plus the residual) are the native engine defaults, owner approved via the orchestrating session; opt-outs `--legacy-pedal-cc64`, `--legacy-piano-soft-pedal`; tests in `engine/tests_pedals.rs` and `piano/soft_pedal.rs`.
+
+## Progress 2026-12-05 (D282)
+Cause of the harness block found and fixed in `tools/arm_piano_keyup.py --skip-spin`; (a), (b), re-strike, half pedal and second note observed; the re-strike hold is the default (owner OK relayed by the orchestrating session), `--legacy-piano-pedal-restrike` opts out.
 
 ## Out of Scope
 Slew, chain scale and other piano flags; the Velvet clip spectral gap; anything outside pedal-related key-up placement.

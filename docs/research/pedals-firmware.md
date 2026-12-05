@@ -95,7 +95,7 @@ Threshold: 64 and above is down, 63 and below is up (VERIFIED run, `sost_cc*` ru
 - The note-off of a soft note is the plain sequence (no hold).
 - Engine: `soft_pedal_down` multiplies the amplitude of new voices by 0.76 (-2.4 dB), the same for every velocity, and leaves the decay alone. The direction matches; against the engine's -2.4 dB the firmware is between 0.5 dB higher (note 60 velocity 75) and 1.9 dB lower (velocity 90), 0.9 dB lower on average over the 20 values, and it also uses the faster decay of the lower velocity. Not changed (a firmware soft-pedal path would be a new opt-in, follow-up).
 
-## 6. Why the pedal-lift key-up is still not observable (bean `ns4-pdky`)
+## 6. Why the pedal-lift key-up was not observable (bean `ns4-pdky`; resolved, see the end of this section)
 
 Diagnosis of the harness limit named in [piano-pedal-keyup](piano-pedal-keyup.md) s4, run with block-coverage hooks on the same rig (scratch scripts, not committed):
 
@@ -104,7 +104,7 @@ Diagnosis of the harness limit named in [piano-pedal-keyup](piano-pedal-keyup.md
 3. The queue objects the dispatch visited after the note-off (`0x90015210`, `0x900292B0` and a null entry) have head equal to tail, so the block is not a pending message in those queues (a scan of the dispatch sites `0xC00A0268`, `0xC00A0444`, `0xC00A0470` only). The task that waits is not identified. Candidates: a wait on a DSP / SMP acknowledge that the harness never delivers (the stage-2 key-up start is queued from a timer job, `0xC003EDE8`, not decoded), or a semaphore released by an SMP interrupt.
 4. A pedal lift runs stage 1 only (record 93 damp, tau 2.2 ms): no 44 ms release and no key-up start follow, for sustain and for sostenuto, in 1,500 ticks.
 
-Not settled, so the cases (a) and (b) of the key-up note stay "not observable". What to do next is in the follow-ups.
+**Resolved 2026-12-05** ([piano-pedal-keyup](piano-pedal-keyup.md) s3b): the guard byte `0x8000C004` of the deferred-event pump stays set because the wait of `0xC00AD4DC` cannot finish inside the harness's call to the timer handler; with the counter advanced at `0xC00AD56C` (`arm_piano_keyup.py --skip-spin`) the consumer runs and the pedal-lift key-up is observed. The points 1 to 4 above stay as measured.
 
 ## 7. What the harness cannot observe
 

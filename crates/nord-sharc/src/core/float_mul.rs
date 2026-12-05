@@ -77,6 +77,25 @@ pub fn mul_plus(a: u64, b: u64, mode: Mode) -> Out {
     o
 }
 
+/// Whether both operands have an all-ones exponent (NaN or infinity): the only products the
+/// SHARC+ multiplier rules differently from the 21489 ([`mul_plus`]), so the engines test this
+/// before they pay for the exact path.
+#[inline(always)]
+pub fn plus_special(a: u64, b: u64) -> bool {
+    (a & b) >> 8 & 0x7F80_0000 == 0x7F80_0000
+}
+
+/// `o`, the 21489 product of `a * b` from a fast kernel, corrected to the SHARC+ rule of
+/// [`mul_plus`]. Equal to `mul_plus(a, b, mode)` whenever `o == mul(a, b, mode)`.
+#[inline(always)]
+pub fn plus_fix(a: u64, b: u64, mode: Mode, o: Out) -> Out {
+    if plus_special(a, b) {
+        mul_plus(a, b, mode)
+    } else {
+        o
+    }
+}
+
 fn x_inf() -> Un {
     Un {
         neg: false,

@@ -121,7 +121,7 @@ Contract: the exact render (ARM0 + SHARC emulation, baseline tiers, single-threa
 | `pin` | `.reference/golden/lle-golden.txt` (git-ignored, `NS4_LLE_GOLDEN` overrides): per scenario `images` (FNV of the loaded bytes), `state` (`LleEngine::digest()`), one digest per chip and `host` |
 | `matrix` | engine on every ARM tier x SHARC tier, the message stream replayed on `AudioBus` and on `ThreadedBus` with 1..=N threads; every combination of `EngineTiers::all()` is listed, a row the build cannot run as `SKIPPED (reason)`, never dropped; a SHARC tier that ran no uop step, or an ARM tier whose host reports 0 superblock entries, fails (equality would be vacuous); a host ARM without tiers (`EchoArm`, `sb_enters` is `None`) cannot be checked and the row note says so |
 | `synth`, `fw` | `World`s: synthetic chips behind a scripted ARM (everywhere), and the firmware images of `load.rs` (`NS4_LLE_DIR`; set but unusable fails, unset is a visible skip, `NS4_LLE_GOLDEN_REQUIRE=1` makes every skip a failure) |
-| `cli`, `lle_golden` | `--write`, `--check`, `--matrix`, `--synthetic` (`--synthetic --write` needs `--pins FILE`, never the default pin file) |
+| `cli`, `lle_golden` | `--write`, `--check`, `--matrix`, `--synthetic` (`--synthetic --write` needs `--pins FILE`, never the default pin file); `--sharc-tier interp\|uop\|uop-native\|uop-checked` picks the SHARC tier of a `--check` or `--write` run (`uop-checked` replays every pass on the interpreter and panics on a difference: an exactness run, not a speed tier, not in the matrix) and `--times` prints the pass times per node |
 
 **Evidence** (`golden/harness_tests.rs`, `matrix.rs`, `run.rs`, `fw_tests.rs`, `crates/nord-plugin/tests/lle_offline_live.rs`):
 

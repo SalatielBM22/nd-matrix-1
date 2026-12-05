@@ -198,7 +198,9 @@ fn transfer(x: &MemXfer, len: u32) -> Option<(UopKind, u32, u32, bool)> {
         }
         Data::Imm(v) => Some((IMM_STORE, xfer_a(ii, mi, 0, len), v, wraps_interrupt(ii))),
         Data::Modify { dst, src } => {
-            Some((MODIFY, xfer_a(src, dst, mi, len), 0, wraps_interrupt(src)))
+            // a SHARC+ core flags the destination (`Core::modify_to`), so either may latch
+            let cb = wraps_interrupt(src) || wraps_interrupt(dst);
+            Some((MODIFY, xfer_a(src, dst, mi, len), 0, cb))
         }
         _ => None,
     }
@@ -214,7 +216,12 @@ fn modify_imm(w: u64, len: u32) -> Option<(UopKind, u32, u32, bool)> {
     if bits(w, 39, 39) == 1 {
         Some((BITREV_IMM, a, data, false))
     } else {
-        Some((MODIFY_IMM, a, data, wraps_interrupt(src)))
+        Some((
+            MODIFY_IMM,
+            a,
+            data,
+            wraps_interrupt(src) || wraps_interrupt(dst),
+        ))
     }
 }
 

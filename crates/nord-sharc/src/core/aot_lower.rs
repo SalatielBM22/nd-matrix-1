@@ -16,7 +16,7 @@
 //! block; it is never lowered.
 use super::aot_pe::{pe_supports, pe_supports_shift};
 use super::decode_cache::{ComputeOp, DecodedOp, MoveOp};
-use super::shifter::shift_imm_params;
+use super::shifter::{shift_imm_params, shift_imm_plus_differs};
 use super::Core;
 use crate::visa::bits;
 
@@ -147,14 +147,16 @@ impl Core {
                     compute: c.flatten(),
                 }),
             },
-            DecodedOp::ShiftImm if bits(d.w, 37, 33) == 31 => shift_imm_params(d.w)
-                .filter(|p| pe_supports_shift(p.0))
-                .map(|(op, n, x, ry)| LoweredOp::Shift {
-                    op,
-                    n: n as u8,
-                    x: x as u8,
-                    ry,
-                }),
+            DecodedOp::ShiftImm if bits(d.w, 37, 33) == 31 && !shift_imm_plus_differs(d.w) => {
+                shift_imm_params(d.w)
+                    .filter(|p| pe_supports_shift(p.0))
+                    .map(|(op, n, x, ry)| LoweredOp::Shift {
+                        op,
+                        n: n as u8,
+                        x: x as u8,
+                        ry,
+                    })
+            }
             _ => None,
         };
         if let Some(n) = native {

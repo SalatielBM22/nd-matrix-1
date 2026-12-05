@@ -1,7 +1,7 @@
 //! Decode of an instruction into its [`MemXfer`]: the memory forms from the instruction word,
 //! the register forms from the decoded op.
 use super::super::decode_cache::{ComputeOp, DecodedOp, MoveOp};
-use super::super::shifter::shift_imm_params;
+use super::super::shifter::{shift_imm_params, shift_imm_plus_differs};
 use super::super::sign_extend;
 use super::{Addr, Data, MemXfer};
 use crate::visa::{bits, lw_flag, Insn, Kind};
@@ -132,7 +132,7 @@ impl MemXfer {
                 cond: 31,
                 compute,
             }) => Some(none(Data::Mov { src, dst }, compute)),
-            DecodedOp::ShiftImm if bits(w, 37, 33) == 31 => {
+            DecodedOp::ShiftImm if bits(w, 37, 33) == 31 && !shift_imm_plus_differs(w) => {
                 shift_imm_params(w).map(|(op, n, x, ry)| {
                     none(
                         Data::Shift {

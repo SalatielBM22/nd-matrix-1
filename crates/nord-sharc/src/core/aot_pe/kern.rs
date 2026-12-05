@@ -32,7 +32,11 @@ impl Pe<'_> {
                 return o;
             }
         }
-        fast_mul(a, b, self.mode)
+        let o = fast_mul(a, b, self.mode);
+        if self.plus {
+            return super::super::float_mul::plus_fix(a, b, self.mode, o);
+        }
+        o
     }
 
     #[inline(always)]
@@ -75,5 +79,44 @@ mod tests {
         assert_eq!(guarded.k_from_int(3, 0).v, conv.v);
         let approx = Pe::load(&mut c, false).with_kern(Kern::Approx);
         assert_eq!(approx.k_add(ONE, TWO, false).v >> 8, sum.v >> 8);
+    }
+
+    /// A SHARC+ core multiplies a pair of NaNs to the all-ones NaN when either is negative (ns4-nide,
+    /// `float_mul::mul_plus`), on the exact and the guarded tier, like `Core::float_mul`.
+    #[test]
+    fn a_sharc_plus_pe_multiplies_special_pairs_like_the_interpreter() {
+        use crate::core::decode_cache::ComputeOp;
+        let specials = [
+            0x7FC0_0000u32,
+            0xFFC0_0000,
+            0x7F80_0000,
+            0xFF80_0000,
+            0x3F80_0000,
+            0xBF80_0000,
+            0,
+        ];
+        for plus in [false, true] {
+            for kern in [Kern::Exact, Kern::Guarded] {
+                for &x in &specials {
+                    for &y in &specials {
+                        let (mut want, mut got) = (core_with(&[0x0001]), core_with(&[0x0001]));
+                        for c in [&mut want, &mut got] {
+                            c.sharc_plus = plus;
+                            (c.r[1], c.r[2]) = (x, y);
+                        }
+                        want.float_mul(3, 1, 2);
+                        let mut pe = Pe::load(&mut got, false).with_kern(kern);
+                        pe.exec(ComputeOp::FloatMul { n: 3, x: 1, y: 2 });
+                        let st = pe.sticky();
+                        got.aot_pe_end(false, st);
+                        assert_eq!(
+                            want.state_mismatch(&got),
+                            None,
+                            "{x:#x} * {y:#x} plus {plus} {kern:?}"
+                        );
+                    }
+                }
+            }
+        }
     }
 }
