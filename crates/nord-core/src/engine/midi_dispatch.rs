@@ -95,7 +95,7 @@ impl Stage4Engine {
                 controller, value, ..
             } => {
                 if self.aux_kb.listens_on(channel) && controller == cc::SUSTAIN_PEDAL {
-                    self.set_sustain_pedal(PedalSource::Aux, value);
+                    self.set_sustain_cc(PedalSource::Aux, value);
                 }
                 if self.global_midi_channel != Some(channel) {
                     return;
@@ -131,7 +131,7 @@ impl Stage4Engine {
                             self.organ_a.drawbars[idx] = step;
                         }
                     }
-                    cc::SUSTAIN_PEDAL => self.set_sustain_pedal(PedalSource::Global, value),
+                    cc::SUSTAIN_PEDAL => self.set_sustain_cc(PedalSource::Global, value),
                     // CC66 / CC67 stand for the TP-2 Middle / Left pedals; the defaults
                     // (Sostenuto / Una Corda) behave exactly as the direct piano calls did.
                     cc::SOSTENUTO_PEDAL => {

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run the piano layer level chain of the firmware end to end: edit event -> DSP words.
 
-`docs/research/piano-layer-law-chain.md` (D279). The handler `0xC011A7A4` (ids `0xB7`, `0xB8`)
+`docs/research/piano-layer-law-chain.md` (D281). The handler `0xC011A7A4` (ids `0xB7`, `0xB8`)
 stores `(v / 127)^2` and tail-calls the sender `0xC023195C(mixer, layer, slot)`.
 `tools/arm_layer_level.py` stubbed that sender; here the real sender runs on the real
 mixer object of the settled ARM emulator, so the printed words are what the firmware writes to

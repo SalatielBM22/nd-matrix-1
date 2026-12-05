@@ -281,7 +281,7 @@ pub const PIANO_LAYER_LAW: SwitchInfo = sw(
     "--firmware-piano-layer-law",
     "Layer law",
     Verified,
-    "Piano layer fader follows (v / 127)^2 as the firmware sender writes it (default, D279).",
+    "Piano layer fader follows (v / 127)^2 as the firmware sender writes it (default, D281).",
 );
 /// Sample kernel (`--sample-kernel`).
 pub const SAMPLE_KERNEL: SwitchInfo = sw(

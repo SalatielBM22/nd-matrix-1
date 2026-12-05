@@ -33,6 +33,8 @@ pub const AUTOSELECT: [(u32, u32); 4] = [(0, 0x01), (1, 0x7E), (0xE, 0x22), (0xF
 /// First CFI word the ARM reads after `0x98` (EMPIRICAL, boot run).
 /// Commands logged per device. ASSUMED report limit.
 const LOG_CAP: usize = 8192;
+/// Array read log limit (the block header scan alone reads 8192 words). ASSUMED report limit.
+const ARRAY_LOG_CAP: usize = 1 << 17;
 
 /// Device mode set by the last command.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -189,7 +191,7 @@ impl FlashDevice {
                 self.reads[0] += 1;
                 let fa = self.flash_addr(a);
                 self.max_read = self.max_read.max(fa);
-                if self.array_reads.len() < LOG_CAP {
+                if self.array_reads.len() < ARRAY_LOG_CAP {
                     self.array_reads.push(fa);
                 }
                 self.array_word(fa)

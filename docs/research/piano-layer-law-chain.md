@@ -46,7 +46,7 @@ Engine path (`Stage4Engine` at the defaults, held note, RMS of level 64 / 127 ag
 
 ## Implications
 
-- The piano layer fader of the firmware is `(v / 127)^2` at the DSP gain word (a mute below 1e-7), the same law as the synth (D87) and the organ; the engine default is now the same (D279).
+- The piano layer fader of the firmware is `(v / 127)^2` at the DSP gain word (a mute below 1e-7), the same law as the synth (D87) and the organ; the engine default is now the same (D281).
 - The D22 criterion that blocked the flip (D29: "word-to-voice-gain path not traced") is answered: the word is a FX bus gain of the SMP stream, not an SMP record write.
 
 ## Follow-ups

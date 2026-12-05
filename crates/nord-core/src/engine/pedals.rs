@@ -8,6 +8,8 @@ use crate::organ::OrganModel;
 
 /// Sustain pedal "down" threshold (`CC64 >= 64`), the MIDI convention the engine already used.
 const SUSTAIN_DOWN: u8 = 64;
+/// The CC64 value of the half pedal position in the firmware law (VERIFIED, s3 of pedals-firmware).
+const HALF_CC: u8 = 64;
 /// Half-pedal band lower edge as a pedal depth. ASSUMED: dampers start lifting at 20 % travel.
 pub const HALF_PEDAL_MIN: f32 = 0.2;
 /// Lowest Swell gain for B3 models (the swell pedal never reaches zero, manual p.22).
@@ -99,6 +101,8 @@ pub struct PedalState {
     pub(super) sustain: [u8; 2],
     pub(super) bend: [f32; 2],
     pub(super) held: [u128; 7],
+    /// The half position (CC64 = 64) of each source under the firmware law (`set_sustain_cc`).
+    sustain_half_cc: [bool; 2],
     sustain_was_down: bool,
     rotor_pedal_down: bool,
     foot_switch_down: bool,
@@ -124,6 +128,7 @@ impl Default for PedalState {
             sustain: [0; 2],
             bend: [0.0; 2],
             held: [0; 7],
+            sustain_half_cc: [false; 2],
             sustain_was_down: false,
             rotor_pedal_down: false,
             foot_switch_down: false,
@@ -170,6 +175,30 @@ impl Stage4Engine {
         self.morph_controllers.control_pedal = v;
         if self.pedals.control_func == ControlFunc::CtrlSwell {
             self.pedals.swell = v;
+        }
+    }
+
+    /// A CC64 message on the Global or Aux KB channel. With `firmware_cc64` (default, D279) the
+    /// firmware law applies: only the exact values 0 (up), 64 (half) and 127 (full) change the
+    /// pedal, every other value is ignored from up and from down; 64 is the half position (not
+    /// down, slow release). VERIFIED: `docs/research/pedals-firmware.md` s3, ARM run of the
+    /// values 1, 40, 63, 64, 65, 100, 126, 127. Without it the value is the continuous depth.
+    pub fn set_sustain_cc(&mut self, source: PedalSource, value: u8) {
+        if !self.firmware_cc64 {
+            self.pedals.sustain_half_cc[source as usize] = false;
+            self.set_sustain_pedal(source, value);
+            return;
+        }
+        match value {
+            0 | 127 => {
+                self.pedals.sustain_half_cc[source as usize] = false;
+                self.set_sustain_pedal(source, value);
+            }
+            HALF_CC => {
+                self.pedals.sustain_half_cc[source as usize] = true;
+                self.set_sustain_pedal(source, 0);
+            }
+            _ => {}
         }
     }
 
@@ -288,6 +317,14 @@ impl Stage4Engine {
         }
     }
 
+    /// `true` when the firmware half position (CC64 = 64) reaches `layer`.
+    fn layer_sustain_half_cc(&self, layer: LayerId) -> bool {
+        let idx = layer as usize;
+        (self.pedals.sustped[idx] && self.pedals.sustain_half_cc[PedalSource::Global as usize])
+            || (self.aux_kb.is_aux_layer(layer)
+                && self.pedals.sustain_half_cc[PedalSource::Aux as usize])
+    }
+
     /// Effective pitch stick position `-1.0..=1.0` of `layer` (same Aux rule as sustain).
     fn layer_bend_norm(&self, layer: LayerId) -> f32 {
         let idx = layer as usize;
@@ -312,7 +349,9 @@ impl Stage4Engine {
                 self.extern_forward_sustain(i, value);
                 continue;
             }
-            let half = !down && f32::from(value) / 127.0 >= HALF_PEDAL_MIN;
+            let half = !down
+                && (f32::from(value) / 127.0 >= HALF_PEDAL_MIN
+                    || self.layer_sustain_half_cc(layer));
             match layer {
                 LayerId::PianoA | LayerId::PianoB => {
                     let piano = if layer == LayerId::PianoA {
