@@ -243,3 +243,41 @@ Findings:
 | pedal position of the clip performance | 127 | 127 | ASSUMED |
 
 What is left: the Vox 6.2 dB residual (program FX of the real chain, FX core 2 inert in the LLE, the gated unit stage; or the recording), FX core 2's hardware input, and the pedal position of the clip. No default changed in this work; every aid (`NS4_LLE_PC_TRACE`, `NS4_LLE_DM_RWATCH`, `NS4_LLE_CC`, the core alias with base `0x0A000000`) is opt-in.
+
+## Round 47 addendum 13: why FX core 2 is inert, and what it does once fed
+
+Checked 2026-12-05. Sources: `core1_l2.bin` of the FX dump (loader lists), the FX core 2 listing (`0x1211E3` entry, buffer select `0x242540..0x2425A8`, input stage, output stage `0x244E6A..0x244EF4`), the runs below. Question: what feeds FX2 on hardware, why its stage chain is inert, and how much of the B3 +3.6 dB and the Vox 6.2 dB residual it explains.
+
+Why it is inert (VERIFIED by DM dumps, 9,000 ticks, B3):
+
+| Block | Content in the LLE |
+|---|---|
+| FX2 `DM 0xC0180` (written by the default fx1 to fx2 route) | nonzero lane-sized frames |
+| FX2 strip `DM 0xC01BC..` (`+0x68`, `+0x6C`, `+0x70`, ...), `0xC0270`, `0xC01A8`, `0xB0000` | zero |
+
+FX2 does not read `0xC0180` as audio: its input stage reads its own strip through `I3 = DM(0xC02C5)` (`0xC01BC` or `0xB003C`, ping and pong) and uses `0xC0180` only as the base of its `0xC01A8` transmit block. The route fills the wrong block, so the stage reads zeros and the output accumulators `0xC27E2` / `0xC27D2` stay at 0 (its input is "nonzero" only in the block it never reads).
+
+What the loader can feed (VERIFIED, the 36 FX list entries in `core1_l2.bin`; core 2 has no list of its own): receive lists `0x28B008D0` / `0x28B008F8` (sampler frames, FX2 `0xC0234` / `0xC023E` = strip `+0x78` / `+0x82`, 10 words each), `0x28B009C0` (`0xC0270` = `+0xB4`, 21 words), `0x28B00A60` (`0xC0298` = `+0xDC`, 21 words), and the pong set `0x28AC02D0` / `02F8` / `03C0` / `0460`. No receive list lands on strip `+0x68..+0x70`; the 2D piano lists (`0x283006F0` ...) land on core 1 only. The slot order of the serial lanes that would put a lane block on FX2 `+0x68` is not in the loader image. So FX2's hardware input for the organ lane is still unidentified (OPEN); organ-only programs may give FX2 no organ input at all.
+
+Experiment (opt-in, existing switches only, no code change): feed FX2's strip as FX1's is, and forward its window stores into FX1.
+
+```
+NS4_LLE_CORE_ALIAS=pno1:pno2,fx2:fx1:0A000000
+NS4_LLE_STRIP_TX=pno2:c0000:fx1:2,pno2:c0000:fx2:2
+```
+
+Held-window convention (mono, 0.0875 to 0.2375 s after first sound 0.0625 s, DAC = host x + 6.02 dB):
+
+| Run | B3 host x / DAC | Vox host x / DAC |
+|---|---|---|
+| FX2 inert (addendum 12) | -29.8 / -23.8 | -48.0 / -42.0 |
+| FX2 fed with the lane | -17.9 / -11.9 | -32.0 / -26.0 |
+| FX2 output alone | -20.4 | -33.5 |
+| lane | -20.5 | -33.5 |
+| clip-equivalent | -27.4 | -31.6 |
+
+FX2 acts as a pure copy of the lane at lane level (normalised cross-correlation 1.000 B3, 0.998 Vox, lag 5 samples, spectral diff/energy equal to the lane's: no tone change). It carries no gate and no master gain (FX1 applies the smoothed unit gate and about 0.1866).
+
+Result: FX2 fed at unity does not explain the residual, it overshoots. B3 goes from 3.6 dB over the clip to +15.5 dB over; Vox from 10.4 dB under to 5.6 dB over. The missing piece is the gain on the FX2 path (its own gate or send level), which would have to be -15.5 dB for B3 and -5.6 dB for Vox: not one constant, so the feed (which block, what scale) is the open item, not FX2's code. Without a hardware single-note capture or the real strip words, FX2 is not accepted as the explanation of either residual (EMPIRICAL, one lane feed, ASSUMED block 2).
+
+Next: capture or derive FX2's strip words from the loader's serial slot order, or measure FX2's output gain stage on hardware.
