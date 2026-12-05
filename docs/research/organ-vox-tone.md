@@ -55,6 +55,10 @@ D22 criteria for flipping `ModelDefault` on `Vox` to the firmware source:
 
 **What the owner decides:** (a) flip Vox to the firmware source now and accept RMS +4.9 dB, (b) re-centre the organ level `K` first (Vox alone would take about -5 dB, B3 and Pipe need more, so a per-model `K` or the real level stage is needed), or (c) keep it opt-in until the LLE Vox lane (`C:/tmp/voxrun`, lane peak -24.2 dBFS, 2 to 4 / 4 to 8 kHz share -20.5 / -32.6 dB, dry) is compared with the native dry output of tone 4 and confirms the level and shape. Recommendation: (c), then (b); the data above does not justify a flip yet.
 
+## 5. LLE confirmation (reported by the lle-fx-chain session, PR 841, `lle-fx-stage-install.md` rounds 34 to 39)
+
+In the LLE boot of Vintage Vox J3 the ARM posts `DM(0x95FC6/7)` = 0.6668 / 0.2506 at pass 298, the pair this note decodes for tone value 4. EMPIRICAL (report of another session, not re-run here). The lane (dry) is within about 4.6 to 6.2 dB of the native render from 500 Hz to 8 kHz and 9.3 dB above native at 8 to 16 kHz; its peak is -24.2 dBFS against -6.1 native (native has the Twin amp, the LLE has no program FX). The level comparison needs the native dry output, not the amped one.
+
 ## Implications
 
 - `ToneWheelSource::Vox` now reproduces the presence and brilliance of the clip within 3.1 dB; the remaining blocker for a default flip is the level (`K`, RMS +4.9 dB) and the owner's OK (D22).
@@ -62,6 +66,6 @@ D22 criteria for flipping `ModelDefault` on `Vox` to the firmware source:
 
 ## Follow-ups
 
-1. LLE: confirm the two ARM posts to `0x95FC6` / `0x95FC7` for a Vox program with drawbar 9 > 0 (`lle_golden --wav` posts), and measure the lane against the Rust path.
+1. LLE: the two ARM posts are confirmed (s5); measure the dry native output of tone 4 against the lane at equal notes.
 2. Re-centre `K` (or find the real level stage) with the tone word in: the Vox clip needs about +5 dB where B3 needs +11.3 dB.
 3. A second Vox clip with another drawbar 9 value to check the table against hardware (one clip, value 4, is the only evidence).
