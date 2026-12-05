@@ -120,6 +120,9 @@ pub fn run_engine(
         }
         None => Vec::new(),
     };
+    if let Ok(spec) = std::env::var("NS4_LLE_CORE_ALIAS") {
+        e.set_core_alias(&crate::core_alias::parse(&spec)?)?;
+    }
     let pokes = super::dm_dump::pokes_from_env()?;
     let poke_at: Vec<usize> = {
         let names = e.node_names();

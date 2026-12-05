@@ -56,8 +56,7 @@ pub(super) const PROC_PRESET: (u32, u32) = (0xC_00EA, 0xB_472C);
 /// VERIFIED: with it loaded after the Bass image, the 48 call oracle golden of the B3 chord passes
 /// (`b3_processor_is_bit_exact_against_the_oracle_golden`); without it the output is silent (the
 /// dry gain word `0xB44C0` is 0 in the Bass image).
-#[cfg(test)]
-const B3_INSTALL_DELTA: &str =
+pub(in crate::organ) const B3_INSTALL_DELTA: &str =
     include_str!("../../../../../docs/research/data/b3-fw-install-delta.csv");
 
 /// Register file, DM and the multiplier state of the two PEs.

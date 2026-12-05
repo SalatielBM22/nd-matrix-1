@@ -25,6 +25,9 @@ impl OrganLayer {
         if self.b3_bass_active() {
             return [self.sum_b3_bass(), 0.0];
         }
+        if self.b3_fw_active() {
+            return [self.sum_b3_fw(), 0.0];
+        }
         if self.b3_weights_active() {
             return [self.sum_b3_weights(&buses[0]), 0.0];
         }

@@ -16,10 +16,11 @@
 //! recorded states); voice record jitter, the slot reuse, `DM 0xB44CB`, the drawbar and percussion
 //! settings (the tables are the `888888888` key-down) and the `G` resync after a key-up ASSUMED.
 
-use super::b3_bass_fw::{from_env, BassImage, Machine};
+use super::b3_bass_fw::{from_env, BassImage, Machine, B3_INSTALL_DELTA};
 use super::b3_bass_gen::GenWeights;
 use super::b3_bass_state::BassState;
 use super::b3_bass_voice::{word_addr, VoiceTable, SLOTS};
+use super::b3_fw_keys::B3Keys;
 use super::farfisa_wheels::DSP_FRAME_RATE;
 use super::{OrganLayer, OrganModel, ToneWheelSource};
 
@@ -55,6 +56,8 @@ pub(super) struct B3BassStage {
     state: BassState,
     gen: GenWeights,
     voices: VoiceTable,
+    /// B3 key-down state (`Some`: the stage runs the B3 processor `0x121E2B`, not the Bass).
+    pub(super) b3: Option<B3Keys>,
     /// Transposed key registered by `note_on` of each note (`-1` = none).
     keys: [i16; 128],
     /// Key-downs since the last idle period (selects the voice slot).
@@ -81,6 +84,7 @@ impl B3BassStage {
             state: BassState::new(),
             gen: GenWeights::new(),
             voices: VoiceTable::new(),
+            b3: None,
             keys: [-1; 128],
             presses: 0,
             cooldown: 0,
@@ -91,10 +95,24 @@ impl B3BassStage {
         }
     }
 
+    /// The B3 stage: generator `0x121BBE` and processor `0x121E2B` on the Bass image plus the
+    /// model 0 install delta (research `b3-stage-fw.md`).
+    pub(super) fn new_b3(image: &BassImage) -> Self {
+        let mut s = Self::new(image);
+        s.machine.load_image(B3_INSTALL_DELTA);
+        s.machine.set_programs(Some(&image.gen), &image.b3);
+        s.voices = VoiceTable::new_b3();
+        s.b3 = Some(B3Keys::new());
+        s
+    }
+
     /// Writes the held-key state words into the machine DM.
     fn push_state(&mut self) {
         let m = &mut self.machine;
-        let (w1, w2) = self.state.windows();
+        let (w1, w2) = match &self.b3 {
+            Some(b) => b.windows(),
+            None => self.state.windows(),
+        };
         for (k, &v) in w1.iter().enumerate() {
             m.wr_f(W1_ADDR + k as u32, v);
         }
@@ -104,7 +122,10 @@ impl B3BassStage {
         for note in GEN_NOTES {
             m.wr_f(GEN_ADDR + (note - 36) as u32, self.gen.weight(note));
         }
-        m.wr_f(G_ADDR, self.state.g());
+        m.wr_f(
+            G_ADDR,
+            self.b3.as_ref().map_or_else(|| self.state.g(), B3Keys::g),
+        );
     }
 
     /// Key-down of `note` at the transposed `key`.
@@ -117,6 +138,9 @@ impl B3BassStage {
         }
         self.keys[note] = key as i16;
         self.state.key_down(key as u8);
+        if let Some(b) = self.b3.as_mut() {
+            b.key_down(key as u8);
+        }
         self.gen.key_down(key as usize);
         if let Some(words) = self.voices.words(key as usize) {
             let slot = self.presses % SLOTS;
@@ -137,6 +161,9 @@ impl B3BassStage {
         }
         self.keys[note] = -1;
         self.state.key_up(key as u8);
+        if let Some(b) = self.b3.as_mut() {
+            b.key_up(key as u8);
+        }
         self.gen.key_up(key as usize);
         self.push_state();
         if !self.keys.iter().any(|&k| k >= 0) {
