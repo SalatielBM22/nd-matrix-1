@@ -193,3 +193,24 @@ Findings:
 Reading: against the hardware clips B3 is not short (3.6 dB over, within the spread of the clips, about 2 dB per velocity and the program mismatch), and Vox is about 10 dB short. The 7.1 dB B3 gap of addendum 9 was against a native default tone source that is itself 10 dB over the clips. So the remaining level problem is Vox only: the lane matches the native chain lane (-33.5 against -33.45), lane to host is the master alone (-14.5 dB), and 10 dB is still missing between the lane and the DAC on Vox (an FX2 or chain term the LLE does not run, or the second Vox unit stage whose gates the program closes, addendum 5). A single-note hardware recording has been requested but is not available; the existing clips are the only hardware reference for now.
 
 Follow-ups: for Vox decide whether the 10 dB is in the lane (clip `chain` variant is 6 dB under the clips, so the lane may be 6 dB low before FX) or downstream: compare `chain` lane (-37.8 held, organ-vox-level s2) with the clip-equivalent (-31.6).
+
+## Round 47 addendum 11: the Vox 10 dB split into contributions
+
+Checked 2026-12-05. Sources: `docs/research/data/piano_events__zksT69H30c.json` sliced to the Vox clip (`at_s` 2360, 11 s; `tools/midi_events.py`), `ns4 render-patch --events` and single notes (default flags, Vintage Vox J3), `lle_golden --scenario fx-chain` on `C:/tmp/voxrun`, [organ-vox-level](organ-vox-level.md) s2 and s3, [piano-receiver-scale](piano-receiver-scale.md) s5.1. Held-window convention of addendum 9. Question: how much of the Vox LLE-vs-clip gap (-10.4 dB, addendum 10) is the clip's notes, the master volume, or the native `chain` gap.
+
+Findings:
+31. **Clip notes and velocity: no contribution.** The clip segment has 59 transcribed events, 35 to 59 velocity (median 44), keys 39 to 69, mean polyphony 1.68 and at most 6. A native single note at velocity 44, 100 and 127 renders the same held RMS (-21.1 dBFS, three renders): the organ level does not depend on velocity, so the harness velocity 100 is not a difference (native; the LLE `pno-key` velocity is fixed at 100 and was not varied). The native replay of the segment reads -17.7 whole-file RMS against -21.1 held for one note, +3.4 dB of density; that density is inside the clip offset of addendum 10 (native replay minus clip, +10.5), so it cancels in the clip-equivalent single-note level (-31.6) and adds nothing to the gap. EMPIRICAL.
+32. **LLE chords add more than the native ones.** Three keys (48, 60, 67, `fx-chain`): LLE lane -26.0 held against -33.5 for one key (+7.5 dB), LLE host `x` -40.6 against -48.0 (+7.4 dB); native Vox -15.6 against -21.1 (+5.5 dB). So a chord closes nothing for the LLE: for several keys the LLE would gain about 1.9 dB more than the native, in the direction of a smaller gap by at most about 1 dB for the clip's mean polyphony (EMPIRICAL, three keys only).
+33. **Master volume cannot add level.** `DM(0xB6518) = (volume / 127)^2 * TABLE[knob]` with `TABLE[127] = 1.0`: the value 1.0 the LLE uses is the maximum, a lower panel volume only reduces. Contribution 0 dB upward (VERIFIED, piano-receiver-scale s5.1; the start-up event itself stays ASSUMED).
+34. **Swell word: +4.15 dB.** The LLE lane carries the boot swell word `0.6199 = (100 / 127)^2` (expression pedal 100, organ-vox-level s2). With the pedal at 127 the word is 1.0, +4.15 dB. This reproduces the native `chain` variant, which uses a neutral swell: -42.0 + 4.15 = -37.85 dBFS held against the recorded `chain` -37.84. So the LLE and the native `chain` are the same level once the pedal is the same (EMPIRICAL, one program).
+35. **The native `chain` gap exists in the native too.** `chain` is 6.0 dB (confirmed notes) and 6.8 dB (Transkun stream) under the clip. Of the LLE's -10.4 dB: 4.15 dB is the swell word of finding 34 and 6.2 dB is the same residual the native `chain` has (the clip at -31.6 against `chain` at -37.84), i.e. a term between the verified lane/DAC path and the recording that neither engine produces: the program's FX (Twin amp, Mod 2, reverb), the performer's pedal and volume, or the recording gain (organ-vox-level calls the fit `K`). It is not specific to the LLE.
+
+| contribution | dB |
+|---|---|
+| clip notes, velocity, polyphony | 0 (cancels; LLE chords at most 1 dB the other way) |
+| master volume word | 0 (1.0 is the cap) |
+| swell word (pedal 100 against 127) | +4.15 |
+| residual shared with the native `chain` | +6.2 |
+| total of the Vox gap | 10.4 (= 4.15 + 6.2 + 0.05 rounding) |
+
+Follow-ups: whether the clip's expression pedal is at 127 (the transcribed events carry a pedal list `pedal` in the stream) would settle the 4.15 dB; the 6.2 dB needs the FX of the real program (the gated Vox unit stage, addendum 5, and FX2, addendum 7) or a single-note recording.
