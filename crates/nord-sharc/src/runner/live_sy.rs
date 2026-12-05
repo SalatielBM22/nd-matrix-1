@@ -85,6 +85,11 @@ pub struct SyModel {
     /// ARM pacing: at most this many queued pairs enter the FIFO per audio interrupt (`--fifo-pace`,
     /// D200; default [`DEFAULT_PACE`] (D275); 0 = the whole queue up to the ISR cap, the opt-out).
     pub pace: usize,
+    /// `(calls, pace)`: while `pace` is 0 (burst), from the `calls`-th FIFO feed on at most `pace`
+    /// pairs enter per interrupt. The boot log groups need the burst, a key's pairs need the pace.
+    pace_after: Option<(u64, usize)>,
+    /// FIFO feeds so far (one per audio interrupt that ran the feed), for `pace_after`.
+    feeds: u64,
     /// SMP ring tap: read the half the pointer does NOT hold on entry (`H 1`, OQ41 ring half test).
     pub other_half: bool,
     /// Bus tap (`B ADDR`, D235): when set, the tapped frame is this DM bus pair instead of the
@@ -177,6 +182,8 @@ impl SyModel {
             cap_addr: FIFO_CAP,
             smp: false,
             pace: DEFAULT_PACE,
+            pace_after: None,
+            feeds: 0,
             other_half: false,
             bus_tap: None,
             bus_file: None,
@@ -216,6 +223,21 @@ impl SyModel {
     /// `lle_golden` idle at tick 0, 2026-12-01).
     pub fn unpaced(self) -> Self {
         self.with_pace(0)
+    }
+
+    /// Burst delivery until the `calls`-th FIFO feed, then at most `pace` pairs per interrupt
+    /// (only with [`Self::unpaced`] or pace 0; a model with its own pace keeps it).
+    pub fn with_pace_after(mut self, calls: u64, pace: usize) -> Self {
+        self.pace_after = Some((calls, pace));
+        self
+    }
+
+    /// The pairs-per-interrupt limit of the feed now (0 = burst), see [`Self::with_pace_after`].
+    pub fn effective_pace(&self) -> usize {
+        match self.pace_after {
+            Some((at, p)) if self.pace == 0 && self.feeds >= at => p,
+            _ => self.pace,
+        }
     }
 
     /// Sets the offset the ISR adds to `DM(0x2400)` (`--index-bias`; `0` restores the plain address
@@ -270,8 +292,10 @@ impl SyModel {
     pub(crate) fn feed_fifo(&mut self, core: &mut Core) -> Result<u64, String> {
         let cap = core.dm_read(self.cap_addr).unwrap_or(0) as usize;
         let mut n = self.queue.len().min(cap);
-        if self.pace > 0 {
-            n = n.min(self.pace);
+        let pace = self.effective_pace();
+        self.feeds += 1;
+        if pace > 0 {
+            n = n.min(pace);
         }
         if n == 0 {
             return Ok(0);
@@ -423,6 +447,23 @@ mod tests {
         assert_eq!(smp.index_bias, live_smp::INDEX_BIAS);
         assert_eq!(smp.cap_addr, live_smp::FIFO_CAP);
         assert_eq!(smp.fifo_base, live_smp::FIFO_BASE);
+    }
+
+    #[test]
+    fn a_pace_after_switches_a_burst_model_to_paced_delivery_at_the_given_feed() {
+        let mut m = SyModel::smp(2).unpaced().with_pace_after(3, 1);
+        assert_eq!(m.effective_pace(), 0, "burst before the switch");
+        m.feeds = 2;
+        assert_eq!(m.effective_pace(), 0);
+        m.feeds = 3;
+        assert_eq!(m.effective_pace(), 1, "paced from the switch on");
+        let own = SyModel::smp(2).with_pace_after(0, 4);
+        assert_eq!(
+            own.effective_pace(),
+            DEFAULT_PACE,
+            "a paced model keeps its pace"
+        );
+        assert_eq!(SyModel::smp(2).unpaced().effective_pace(), 0);
     }
 
     #[test]
