@@ -41,6 +41,11 @@ pub trait BusNode {
     fn set_pcm_feeds(&mut self, _feeds: Vec<crate::runner::pcm_feed::PcmFeed>) -> bool {
         false
     }
+    /// Makes an SY or SMP node read its output frame from a bus word pair instead of the ring
+    /// (`live_bus::BusTap`); `false` when the node is neither.
+    fn set_bus_tap(&mut self, _tap: crate::runner::live_bus::BusTap) -> bool {
+        false
+    }
     /// Runs one pass with `input` (exactly `in_frames()` frames) and returns the frames produced.
     fn run_pass(&mut self, input: &[Frame]) -> Result<Vec<Frame>, String>;
     /// Runs a pass with additional, separately routed frame ports. The default node ignores ports.
