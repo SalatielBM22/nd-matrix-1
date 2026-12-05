@@ -1,5 +1,5 @@
 {
- "note": "organ_b3 clip (Part A _zksT69H30c at 238 s, 25 s), emulator minus hardware in dB re RMS, merged Transkun stream (96 notes, --events-from transkun --merge-gap 0.3), options --tone-source b3wheels --firmware-routing --b3-tail on --organ-level firmware; 'proc' adds --b3-processor on. Numbers only, no audio. 'proc_fit' = the stage with STAGE_FIT 1.76 (D289).",
+ "note": "organ_b3 clip (Part A _zksT69H30c at 238 s, 25 s), emulator minus hardware in dB re RMS, merged Transkun stream (96 notes, --events-from transkun --merge-gap 0.3), options --tone-source b3wheels --firmware-routing --b3-tail on --organ-level firmware; 'proc' adds --b3-processor on. Numbers only, no audio. 'proc_fit' = the stage with STAGE_FIT 1.76 (D291).",
  "variants": {
   "default": {
    "bands_delta_db": {

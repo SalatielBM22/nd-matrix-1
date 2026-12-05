@@ -6,7 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
-| [D289](#d289-the-b3-stage-carries-an-empirical-gain-of-176-so-the-fitted-output-level-k-stays-valid-the-drawbar-move-reaches-the-machine) | 2026-12-05 | The B3 stage carries an empirical gain of 1.76 so the fitted output level `K` stays valid; the drawbar move reaches the machine | proposed |
+| [D291](#d291-the-b3-stage-carries-an-empirical-gain-of-176-so-the-fitted-output-level-k-stays-valid-the-drawbar-move-reaches-the-machine) | 2026-12-05 | The B3 stage carries an empirical gain of 1.76 so the fitted output level `K` stays valid; the drawbar move reaches the machine | proposed |
 | [D288](#d288-the-b3-key-stage-on-the-firmware-processor-0x121e2b-is-opt-in---b3-processor-on-its-dry-lines-equal-the-oracle-the-clip-score-does-not-move) | 2026-12-05 | The B3 key stage on the firmware processor `0x121E2B` is opt-in (`--b3-processor on`); its dry lines equal the oracle, the clip score does not move | proposed |\n| [D286](#d286-the-b3-processor-0x121e2b-runs-bit-exact-on-the-firmware-machine-the-leslie-ring-gap-is-not-in-it) | 2026-12-05 | The B3 processor `0x121E2B` runs bit exact on the firmware machine; the Leslie ring gap is not in it | proposed |
 | [D287](#d287-the-other-core-window-0x0a200000-is-an-opt-in-link-between-chips-nothing-changes-by-default) | 2026-12-05 | The other-core window `0x0A200000` is an opt-in link between chips (`NS4_LLE_CORE_ALIAS`); nothing changes by default | accepted |
 | [D285](#d285-the-vox-tone-word-drawbar-9-sets-the-output-stage-gain-targets-in-the-opt-in-vox-path-no-default-flips) | 2026-12-05 | The Vox tone word (drawbar 9) sets the output stage gain targets in the opt-in Vox path; no default flips | accepted |
@@ -2900,7 +2900,7 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Alternatives:** (a) panic hook now (cheap, but no reported case and it would not have helped #629); (b) vectored exception handler writing module and offset (the only thing that would have named the address, rejected above); (c) automatic upload (rejected: nothing leaves the machine without an explicit opt-in, and no service exists).
 - **Impact:** None in code. Revisit when a user reports a panic, or when a crash is reproduced that a local file would have explained.
 
-### D289. The B3 stage carries an empirical gain of 1.76 so the fitted output level `K` stays valid; the drawbar move reaches the machine
+### D291. The B3 stage carries an empirical gain of 1.76 so the fitted output level `K` stays valid; the drawbar move reaches the machine
 
 - **Status:** proposed 2026-12-05
 - **Decided by:** task brief of the coordinating session (close the stage RMS gap, no default flip); the repo owner reviews.
