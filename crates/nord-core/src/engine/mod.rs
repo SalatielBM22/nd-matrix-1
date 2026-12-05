@@ -162,6 +162,9 @@ pub struct Stage4Engine {
     pub master_clock: MasterClock,
     /// MIDI channel (0..15) used for global keybed, controller, and program input.
     pub global_midi_channel: Option<u8>,
+    /// CC64 follows the firmware: only the exact values 0, 64 (half) and 127 act (D279, default).
+    /// `false` (`--legacy-pedal-cc64`) takes CC64 as a continuous depth, `>= 64` down.
+    pub firmware_cc64: bool,
     /// Optional direct MIDI channel for each layer; these notes bypass keybed splits.
     pub layer_midi_channels: [Option<u8>; 7],
     /// Aux KB (auxiliary keyboard) configuration.
@@ -264,6 +267,7 @@ impl Stage4Engine {
             master_bus: MasterBus::default(),
             master_clock: MasterClock::default(),
             global_midi_channel: Some(0),
+            firmware_cc64: true,
             layer_midi_channels: [None; 7],
             aux_kb: AuxKb::default(),
             pedals: PedalState::default(),

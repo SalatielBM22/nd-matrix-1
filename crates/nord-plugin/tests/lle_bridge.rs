@@ -241,8 +241,10 @@ fn render_hash(
 /// D276 (2026-12-01): the default synth filter is now the Ladder24 cutoff law, so the recorded value
 /// moved from `0x7fbc_edea_a591_9a1c` (law off, same script) to the Linux CI value below; the Windows
 /// hash changes with the law too (`--no-synth-ladder-law` equivalent gives the old render).
+/// D281 (2026-12-05): the piano layer fader is now `(v / 127)^2`; the default piano level 0.8 plays
+/// at 0.64 (-1.9 dB), so the Linux CI value moved from `0xd3f9_7960_025f_8b40` to the one below.
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
-const GOLDEN_HASH: u64 = 0xd3f9_7960_025f_8b40;
+const GOLDEN_HASH: u64 = 0x4404_4ce6_001d_ec05;
 
 /// Hash of the script with the bridge off, rendered here (the path without the bridge).
 fn baseline_hash() -> u64 {

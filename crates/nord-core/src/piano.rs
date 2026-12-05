@@ -36,9 +36,13 @@ pub mod touch_curve;
 pub mod velocity_curve;
 pub mod velocity_level;
 
+#[cfg(test)]
+mod bus_gap;
 mod extra_voice;
 #[cfg(test)]
 mod interp_switch;
+#[cfg(test)]
+mod layer_chain;
 #[cfg(test)]
 mod loop_tests;
 mod pedal_restrike;
@@ -46,6 +50,7 @@ mod pedal_voices;
 mod sample_loop;
 mod sfz;
 mod slew_voice;
+mod soft_pedal;
 mod tail_fade;
 mod timbre_gain_tables;
 mod touch_layer;
@@ -709,6 +714,13 @@ pub struct PianoLayer {
     /// about 6 dB quieter); the pedal-down key-up record placement stays unmodelled and the
     /// engine's own sustain logic releases the voices.
     pub firmware_pedal_voices: bool,
+    /// The soft pedal (CC67) as the firmware plays it (D279, owner-approved flip): a note struck
+    /// with the pedal down takes the velocity 15 lower plus a measured level residual
+    /// (`soft_pedal`). `false` keeps the flat 0.76 amplitude scale (`--legacy-piano-soft-pedal`).
+    pub firmware_soft_pedal: bool,
+    /// The velocity the key was struck with while the soft pedal law reshapes the note (set by
+    /// `note_on_with_gain`, read by the amplitude scale; 0 outside a note-on).
+    soft_struck_velocity: u8,
     /// A note struck again while the damper pedal still holds an earlier instance of it leaves
     /// that instance ringing until the pedal lifts (the firmware writes the hold word to the old
     /// voices, `piano/pedal_restrike.rs`, `docs/research/piano-pedal-keyup.md` s3), and the lift
@@ -729,8 +741,10 @@ pub struct PianoLayer {
     /// instead of the legacy 0.55; wins over `firmware_bus_scale`. Default `false` (OQ20, D22).
     pub receiver_chain_scale: bool,
     /// Layer level fader follows the firmware law `(v / 127)^2` (handler `0xC011A7A4`, run live
-    /// in `tools/arm_layer_level.py`) instead of the linear engine fader. Default `false`: the
-    /// path from the stored word to the SMP voice gains is not traced (D22).
+    /// in `tools/arm_layer_level.py`) instead of the linear engine fader. Default `true` since
+    /// D281: the real sender `0xC023195C` writes `(v / 127)^2` to the FX gain words of the SMP
+    /// stream (`tools/arm_piano_layer_chain.py`, 40 of 40 runs, `piano/layer_chain.rs`);
+    /// `--legacy-piano-layer-law` restores the linear fader.
     pub firmware_layer_law: bool,
     /// Sample interpolation: hardware-parity SMP kernel (default) or the older cubic.
     pub sample_interp: SampleInterp,
@@ -819,11 +833,13 @@ impl PianoLayer {
             firmware_slew: false,
             firmware_key_up: false,
             firmware_pedal_voices: true,
+            firmware_soft_pedal: true,
+            soft_struck_velocity: 0,
             firmware_pedal_restrike: false,
             firmware_timbre_gain: false,
             firmware_bus_scale: false,
             receiver_chain_scale: false,
-            firmware_layer_law: false,
+            firmware_layer_law: true,
             sample_interp: SampleInterp::default(),
             kernel: SmpKernel::shared(),
             voices: [PianoVoice::default(); MAX_PIANO_VOICES],
@@ -893,6 +909,14 @@ impl PianoLayer {
     }
 
     pub fn note_on_with_gain(&mut self, note: u8, velocity: u8, gain: f32) {
+        // Soft pedal (D279): struck as the velocity 15 lower, with the measured level residual.
+        let struck = velocity;
+        let velocity = if self.soft_pedal_down && self.firmware_soft_pedal {
+            soft_pedal::effective_velocity(velocity)
+        } else {
+            velocity
+        };
+        self.soft_struck_velocity = struck;
         let gain = gain * self.firmware_timbre_factor(note, velocity);
         let effective_note =
             (i32::from(note) + i32::from(self.octave_shift.clamp(-2, 2)) * 12).clamp(0, 127) as u8;
@@ -965,7 +989,7 @@ impl PianoLayer {
         } else {
             compressed_amp
         };
-        let una_corda_scale = if self.soft_pedal_down { 0.76 } else { 1.0 };
+        let una_corda_scale = self.una_corda_scale();
         let amp = (shaped_amp * una_corda_scale).clamp(0.0, 1.0);
 
         let idx = self.allocate_voice_slot(None);
