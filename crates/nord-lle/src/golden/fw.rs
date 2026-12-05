@@ -18,6 +18,7 @@ use crate::tiers::SharcTier;
 use nord_sharc::runner::audio_bus::BusNode;
 use nord_sharc::runner::audio_bus_node::{CoreNode, OutTap};
 use nord_sharc::runner::audio_bus_sy::SyNode;
+use nord_sharc::runner::live_bus::BusTap;
 use nord_sharc::runner::live_presets::{boot_core, preset_named};
 use nord_sharc::runner::live_sy::SyModel;
 use nord_sharc::runner::lle_system::{tone_tap, FX_EVERY, FX_FRAMES, SY_ISRS};
@@ -71,6 +72,18 @@ const STAND_IN_TIMES: [u8; 24] = {
 /// program load and before the note (tick 312 of a 2,500 tick run). ASSUMED: the same tick as the
 /// sample bind; `lle_engine_run` binds at 900 by default; no sweep of the tick was run (`golden-audio.md` s16).
 pub const PIANO_BIND_TICK: u64 = 200;
+
+/// Where the SMP chip of a piano scenario is read: the layer A bus pair `DM(0x9404E)`, integer
+/// words times `2^-29`, in place of the post stage ring. EMPIRICAL: the ring gate closes after
+/// about 600 frames here (and 2,300 in the Python runs) while the voice goes on; the bus pair
+/// holds the note (`smp-bus-tap.md` s1 and s4, checked on Astoria Grand and Gradient Whl: ring and
+/// bus peaks agree while the ring is alive). ASSUMED: this is layer A of "Astoria Grand"; the word
+/// that closes the gate (`DM(0xB2031)`, `0xB2032`) is not identified (OQ41), so this is a stand-in
+/// for a model that keeps the gate open. `golden-audio.md` s16 has the trace.
+pub const SMP_BUS_TAP: BusTap = BusTap {
+    addr: 0x9_404E,
+    float: false,
+};
 
 /// MIDI-style level (0..=127) of the volume event the golden harness sends.
 pub const MASTER_VOLUME: u8 = 127;
@@ -221,6 +234,11 @@ impl FirmwareWorld {
                 c.node.set_pcm_feeds(vec![PcmFeed::new(0, pcm.clone())]);
             }
         }
+        if self.piano_for(sc).is_some() {
+            for c in chips.chips.iter_mut().filter(|c| c.name == "smp") {
+                c.node.set_bus_tap(SMP_BUS_TAP);
+            }
+        }
         let routes = default_routes(&chips.chips);
         let arm: Box<dyn ArmHost> = match self.sample_for(sc) {
             // the ARM has no sample library: bind one at the chosen tick (`SAMPLE_BIND_TICK`)
@@ -269,6 +287,8 @@ impl World for FirmwareWorld {
         if let Some(b) = self.piano_for(sc) {
             // a pin made with a piano bound is not comparable with one made without it
             parts.extend([&b"piano"[..], b, &PIANO_TICK_BYTES]);
+            // the tap changes what the chip outputs as much as the bytes do
+            parts.push(b"smp bus tap 9404E int");
         }
         parts.push(b"boot_log");
         parts.push(self.boot_log.as_deref().unwrap_or(&[]));
@@ -303,6 +323,9 @@ impl World for FirmwareWorld {
                     // D275: the boot log commands arrive in groups that need one interrupt
                     .unpaced();
                     let mut model = model;
+                    if p.smp && self.piano_for(sc).is_some() {
+                        model.bus_tap = Some(SMP_BUS_TAP);
+                    }
                     if !p.smp {
                         if let Some(sample) = self.sample_for(sc) {
                             // the ring a voice reads: the decoded stroke of the played note

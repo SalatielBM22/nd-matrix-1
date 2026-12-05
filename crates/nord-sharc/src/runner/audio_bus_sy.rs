@@ -56,6 +56,11 @@ impl BusNode for SyNode {
         true
     }
 
+    fn set_bus_tap(&mut self, tap: crate::runner::live_bus::BusTap) -> bool {
+        self.model.bus_tap = Some(tap);
+        true
+    }
+
     fn run_pass(&mut self, _: &[Frame]) -> Result<Vec<Frame>, String> {
         while self.next_msg < self.msgs.len() && self.msgs[self.next_msg].pass <= self.pass {
             let m = self.msgs[self.next_msg];
@@ -139,6 +144,17 @@ mod tests {
             "FIFO cap 0: the queue is kept, both messages in"
         );
         assert!(n.core_mut().is_some());
+    }
+
+    #[test]
+    fn a_node_takes_a_bus_tap_after_it_was_built_and_reads_that_pair() {
+        let mut core = core_with_rti_vectors();
+        core.dm_write(0x9_404E, 0.25f32.to_bits()).unwrap();
+        core.dm_write(0x9_404F, 0.5f32.to_bits()).unwrap();
+        let mut n = SyNode::new("smp", core, SyModel::smp(2), vec![], 1);
+        let tap = BusTap::parse(0x9_404E, Some("f")).unwrap().unwrap();
+        assert!(n.set_bus_tap(tap));
+        assert_eq!(n.run_pass(&[]).unwrap()[0], [0.25, 0.5]);
     }
 
     #[test]
