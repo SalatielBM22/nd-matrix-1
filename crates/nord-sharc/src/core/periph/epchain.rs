@@ -34,6 +34,20 @@ const ADDR_MASK: u32 = 0x7_FFFF;
 const CPDR: u32 = 1 << 20;
 /// Normal word DM alias of a TCB IOP address (EMPIRICAL, see the module table).
 pub const TCB_ALIAS: u32 = 0x8_0000;
+/// Data words of one sample flash page: the ISR advances the position by `0x20` per slot call and
+/// moves to the next page at `0x3FE0` (listing `0x1C0C51..0x1C0C55`). VERIFIED: listing, and the
+/// live run where the read address leaves page 12 after `0x3FE0 - 0x2C60` words
+/// (`crates/nord-lle/tests/sy_bank_pages.rs`).
+pub const PAGE_DATA: u32 = 0x3FE0;
+/// Words the ISR skips at the start of every page (`+ 0x20`, listing `0x1C0C4C..0x1C0C4E`). VERIFIED
+/// (same test); that the skipped words are a page header is ASSUMED.
+pub const PAGE_HEADER: u32 = 0x20;
+/// Words from one physical page base to the next in the identity page table of the stand-in
+/// (`PAGE_DATA + PAGE_HEADER`). ASSUMED: the real table `DM(0xB2000 + page)` has no known writer.
+pub const PAGE_STRIDE: u32 = 0x4000;
+/// First word of the SY page table (`i0 = 0xB2000` at `0x1C0C46`, VERIFIED) and its length.
+pub const PAGE_TABLE: u32 = 0xB_2000;
+pub const PAGE_TABLE_LEN: u32 = 0x4000;
 /// Longest chain the model follows. ASSUMED limit, only there to cut loops (the image chain has 204 TCBs).
 pub const MAX_TCBS: usize = 1024;
 /// Largest transfer the model accepts per TCB. ASSUMED limit (the image uses 1 and 8 words).
@@ -94,6 +108,17 @@ impl EpChain {
     pub fn load_words(&mut self, base: u32, words: &[u32]) {
         for (k, &w) in words.iter().enumerate() {
             self.ext.insert(base.wrapping_add(k as u32), w);
+        }
+    }
+
+    /// Loads `words` as the logical flash words from `logical_start` on, laid out in pages of
+    /// [`PAGE_DATA`] words behind a [`PAGE_HEADER`] at the identity page base `page * PAGE_STRIDE`,
+    /// seen from external word address `bank` (`0x0C00_0000`, the bank 3 read window).
+    pub fn load_pages(&mut self, bank: u32, logical_start: u32, words: &[u32]) {
+        for (k, &w) in words.iter().enumerate() {
+            let l = logical_start.wrapping_add(k as u32);
+            let phys = (l / PAGE_DATA) * PAGE_STRIDE + PAGE_HEADER + l % PAGE_DATA;
+            self.ext.insert(bank.wrapping_add(phys), w);
         }
     }
 
@@ -213,6 +238,23 @@ mod tests {
         for (k, v) in words.into_iter().rev().enumerate() {
             m.0.insert(TCB_ALIAS + p - k as u32, v);
         }
+    }
+
+    #[test]
+    fn pages_hold_0x3fe0_words_behind_a_0x20_word_header() {
+        let mut e = EpChain::default();
+        // two words either side of the end of page 1 (logical 2 * 0x3FE0 - 2 ..)
+        e.load_pages(0x0C00_0000, 2 * PAGE_DATA - 2, &[1, 2, 3, 4]);
+        let at = |p: u32, i: u32| 0x0C00_0000 + p * PAGE_STRIDE + PAGE_HEADER + i;
+        assert_eq!(e.read_ext(at(1, PAGE_DATA - 2)), Some(1));
+        assert_eq!(e.read_ext(at(1, PAGE_DATA - 1)), Some(2));
+        assert_eq!(e.read_ext(at(2, 0)), Some(3));
+        assert_eq!(e.read_ext(at(2, 1)), Some(4));
+        assert_eq!(
+            e.read_ext(at(1, PAGE_DATA)),
+            None,
+            "no word in the gap to the next page base"
+        );
     }
 
     #[test]

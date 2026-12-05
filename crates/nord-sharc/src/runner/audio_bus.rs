@@ -41,10 +41,12 @@ pub trait BusNode {
     fn set_pcm_feeds(&mut self, _feeds: Vec<crate::runner::pcm_feed::PcmFeed>) -> bool {
         false
     }
-    /// Gives an SY node an external memory image behind its external-port DMA chain: `words` at
-    /// external word address `base`, the staging refill stand-in off and no PCM feed (the chain
-    /// delivers the packed stream to the unpacker). `false` when the node is not an SY.
-    fn set_chain_stream(&mut self, _base: u32, _words: &[u32]) -> bool {
+    /// Gives an SY node an external memory image behind its external-port DMA chain: `words` as the
+    /// logical sample flash words from `logical_start` on, in pages behind an identity page table
+    /// (`periph::epchain::load_pages`, ASSUMED table), the staging refill stand-in off and no PCM
+    /// feed (the chain delivers the packed stream to the unpacker). `false` when the node is not
+    /// an SY.
+    fn set_chain_stream(&mut self, _logical_start: u32, _words: &[u32]) -> bool {
         false
     }
     /// Makes an SY or SMP node read its output frame from a bus word pair instead of the ring
