@@ -69,6 +69,10 @@ pub fn run_engine(
     let mut e = LleEngine::new(arm, chips, routes, Precision::Exact)?;
     e.attach_handles(handles)?;
     e.set_tiers(tiers)?;
+    if let Some(npno) = world.smp_flash(sc) {
+        e.bind_smp(npno)
+            .map_err(|f| format!("{}: smp flash: {f}", sc.name))?;
+    }
     let mut events = world.events(sc, ticks).into_iter().peekable();
     for t in 0..ticks {
         while let Some((_, ev)) = events.next_if(|(at, _)| *at <= t) {
@@ -147,16 +151,22 @@ pub fn replay(
     }
     let routes = world.build(sc)?.routes;
     let mut taps = Vec::new();
-    let nodes: Vec<Box<dyn BusNode + Send>> = nodes
+    let mut flash = world.smp_flash(sc);
+    let nodes = nodes
         .into_iter()
-        .zip(&out.posts)
-        .map(|(n, posts)| {
-            let r = Replay::<dyn BusNode + Send>::new(n, posts.clone());
+        .zip(out.names.iter().zip(&out.posts))
+        .map(|(n, (name, posts))| {
+            let mut r = Replay::<dyn BusNode + Send>::new(n, posts.clone());
+            if name == "smp" {
+                if let Some(npno) = flash.take() {
+                    r = r.with_flash(npno)?;
+                }
+            }
             let (tap, cap) = Tap::<dyn BusNode + Send>::new(Box::new(r));
             taps.push(cap);
-            Box::new(tap) as Box<dyn BusNode + Send>
+            Ok(Box::new(tap) as Box<dyn BusNode + Send>)
         })
-        .collect();
+        .collect::<Result<Vec<_>, String>>()?;
     let host = match kind {
         BusKind::Single => {
             let plain: Vec<Box<dyn BusNode>> = nodes.into_iter().map(|n| n as _).collect();

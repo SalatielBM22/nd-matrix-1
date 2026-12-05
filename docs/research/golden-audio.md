@@ -295,7 +295,44 @@ The peak is the same for every hold of 3 or more, the onset moves with the hold.
 - **Not shown:** this is the SY code against itself with a different harness around it. It does not show that 79.56 is the hardware gain (the ARM computes it, the Python run never reached it), that the stand-in sample matches a hardware level, or that FX, master and the SY output stage of the real board add nothing. A hardware clip of a SAMPLE program is still missing ([sample-stream-audio](sample-stream-audio.md) blocker 8).
 - **Test:** `sy_key_plays_note_60_once_the_sample_stream_is_fed` now also asserts the host peak is within 0.5 to 0.7 (0.6239 here).
 
-## 17. The chain delivers the real packed stream, the SY unpacker still does not decode it to the note (2026-12-04)
+## 17. `smp-key` binds a piano and the SMP chip speaks: a held note on the bus tap, the ring gate closes after about 600 frames (2026-12-04)
+
+- **Checked:** 2026-12-04, local v1.66 images (`C:/tmp/lledir3`), base `main` at PR 804. **Sources:** `crates/nord-lle/src/{piano_bind_at,sound_bind,smp_refill}.rs`, `golden/{fw,run,tap,scenario}.rs`, [piano-sound-load](piano-sound-load.md), [smp-page-refill](smp-page-refill.md), s7 above.
+- **Question:** does `smp-key` drive the SMP chip once the ARM has a piano program and a bound `.npno`?
+
+Setup (never committed, D20): `DIR/arm/eeprom-piano.bin` from `tools/make_program_eeprom.py` ("Astoria Grand", `Program/Bank A/Astoria Grand.ns4p`, on `target/oled/eeprom.bin`) and `DIR/arm/piano.npno` = `Piano/Grand/Astoria Grand Lrg 6.1.npno` of the factory backup, whole (148,862,328 bytes: the loader reads the header tables, the SMP flash feed reads the audio pages). `Scenario.piano` names the file; `PianoBindAtArm` calls `ArmHost::bind_piano(npno, entry 1, layer A, arg 0, dsp_ready)` before ARM tick 200 (same tick as the sample bind, ASSUMED; the note is at 312), and `World::smp_flash` gives the same bytes to `LleEngine::bind_smp`. The fingerprint holds the file, the bind tick and a `piano` tag.
+
+Result (2,500 ticks, `lle_golden --scenario smp-key`, ring tap, EMPIRICAL; the final digest with the bus tap is below):
+
+| | before (s7) | piano bound, no flash | piano bound and flash |
+|---|---|---|---|
+| `smp posts=` | 1,540 (after-pass-2 1,516, last pass 399) | 2,101 (2,077, last pass 1,459) | same |
+| `smp` / `host` | silent `7d2d3c8684678c25` | silent `7d2d3c8684678c25` | **driven** `ec6d227ca2cef7b1`, peak `3ed24f02` (0.41), first frame 574, 4,520 frames, no non-finite |
+
+The 561 new posts are the piano key path of `piano-sound-load` s3: the link frame `0x90000000 / 0x03992772`, `0xA0000000 / 0`, then groups of four records (`3F800000, 0, 0, 3F7AB576` = 1.0, 0, 0, 0.9793) at pass 283 (note on, tick 312), and the same groups with `3F7FBB6E` (0.9990) at pass 1,415 to 1,459 (note off, tick 1,562). So the first missing step of s7 (no piano object, ARM sends the SMP no voice) is closed by the bind; the second is the flash: without `bind_smp` the voice has no pages and the stream is exact zero, with it the chip outputs audio.
+
+What it sounds like with the ring tap: the host buffer is silent to frame 574, peaks 0.407 in frames 500 to 1,000, 0.033 in the next 500 and is zero afterwards, although the key is held to tick 1,562.
+
+**Where the signal stops (EMPIRICAL, temporary probes of one run, 2,500 ticks, removed again):**
+
+| Step | Evidence | Verdict |
+|---|---|---|
+| Messages after the note | 3 descriptors (strokes 513 and 502 at note on, 162,532 and 153,593 frames, stroke 523 at the release); `refill desc=3 law_ok=3 placed=1 bad=0` (the second file index is the first again) | not the gap |
+| Flash feed | SMP flash `outside=0`; header reads 2, data reads grow by 256 words about every 100 ticks (515 at tick 350, 2,822 at 950, 8,972 at the end) | not the gap: later pages are served |
+| Voice | record counter `0x79` (tick 400) to `0x22a` (tick 700), gain words `3f800000`, `3eebe694` falling to `3eeb2518` slowly; stream ring `DM(0x96000)` 512 of 512 words non-zero and different at ticks 340, 400, 700 and 1,200 | voice and data run on |
+| Pace (D205) | `pace 1` from ISR call 80, 120, 200, 400 and 560 (a temporary env switch in `feed_fifo`; the whole boot needs `unpaced`, pace 1 from the start stops at `interrupt 17 not finished`, pc `0x1c0f4f`): the onset moves (first frame 2,070 to 664), the shape does not (peak 0.02 to 0.04, zero within 600 frames) | not the cause |
+| Ring half | `other_half`: silent | not the cause |
+| Post stage ring `DM(0xB2000..)` | holds 0.35 to 0.4 at tick 400, 0.004 at tick 700 | the ring gate has closed |
+| Bus pair `DM(0x9404E)` | non-zero and swinging at every probe from tick 320 to 880 (for example `f99404b5`, `fd6e8744`) | the voice carries the note |
+
+**First step where the signal stops: the SMP post stage gate**, as in the Python runs ([smp-bus-tap](smp-bus-tap.md) s1 and s4: ring alive 106 to 2,316 frames, then zero, bus holds the note). It is not the pace, the refill, the flash or the data. The word that closes it (`DM(0xB2031)`, `DM(0xB2032)` and the ARM message that sets it) is still unidentified, so a model that keeps it open does not exist yet.
+
+**Stand-in (ASSUMED, `golden/fw.rs::SMP_BUS_TAP`):** a piano scenario reads the SMP chip from the bus pair `DM(0x9404E)` instead of the ring (`BusNode::set_bus_tap`, `BusTap`, integer words times `2^-29`; the replay nodes get the same tap, the fingerprint names it). Result (2,500 ticks): `smp posts=2101 after-pass-2=2077 last-pass=1459`, `smp` and `host` **driven**, hash `2090e28e5c7ed8a2`, peak `3f996b28` (1.20), first frame 574. Peak per 250 frames: 0, 0, 0.409, 0.412, 0.410, 0.409, 0.405, 0.410, 0.407, 0.409, 0.408, then 1.05 to 1.19 after the key up (tick 1,562) and falling to 0.73: a held note, and a release voice about 8.5 dB louder, as [smp-bus-tap](smp-bus-tap.md) s5 measures (+6.9 dB). Pitch is not checked: the strongest lines of a 2,048 frame window are at 0.0156 and 0.0215 cycles per frame, not a clean series of 0.0059 (note 60); the Python notes carry the same open item ([smp-page-refill](smp-page-refill.md) s4). The level is not a parity claim either (one layer's bus, ASSUMED layer A of this program, velocity 100).
+
+`--matrix` (2,500 ticks, with the bus tap): `arm=sb sharc=interp` equal (64,602 superblock entries), `uop` rows `SKIPPED` (SMP has no uop path), `AudioBus` and `ThreadedBus` (1 thread) replays equal, and three runs give the same digest. The replays were `DIFFERS` (silent) until `Replay::with_flash` ran the same `SmpRefill` watcher over the replayed posts: the refill writes into the core outside the message stream, and the rows only equal the engine when those writes happen at the same posts (test `a_replay_with_a_flash_places_the_file_at_the_descriptor`). This closes the follow-up "engine-side core writes are not replayed" for the SMP refill (the only engine-side core writer).
+
+**OQ49 now:** the bind is still the harness's stand-in (the caller triggers load and select), not a firmware event; the golden shows a bound piano produces the key path posts and, with the flash, audio. What event makes the firmware itself bind on a recall stays open.
+## 18. The chain delivers the real packed stream, the SY unpacker still does not decode it to the note (2026-12-04)
 
 - **Checked:** 2026-12-04, `sy-key` at 2,500 ticks, stand-in `e` on (s12), PCM feed and synthetic staging fill **off**. **Sources:** `FirmwareWorld::build_chain_stream`, `BusNode::set_chain_stream` (`SyNode`: epchain model on, image loaded, `SyModel::staging_refill` off, PCM feeds cleared), `sample_pcm::stream_words`, `crates/nord-lle/tests/sy_chain_stream.rs`, [dsp-flash-dma-model](dsp-flash-dma-model.md), [sample-stream-audio](sample-stream-audio.md). **Question:** if the external memory behind bank 3 holds the packed stream of the played note, does the SY's own chain feed its unpacker correctly, and does that replace the PCM feed (D150)?
 
@@ -312,9 +349,9 @@ The peak is the same for every hold of 3 or more, the onset moves with the hold.
 
 **Open (the cause of the desync):** the unpacker state, not the data: the scan pointer `DM(0x95C69)`, the pointer table `DM(0x95C7C..)` and the header decode of the first block (`0x00B80027`: `ns` 0x27, selector 0, 2 bit packing) against `decode_nsmp_stk_payload`; `rec+0x10` credit and `rec+0x2B` phase seen at tick 326 (`0x60` credit, ring frame 0). Not run: the Python oracle `stream` mode against this exact staging image, an unpacker trace of block 1.
 
-## 18. Where banks 2 and 3 and `DM(0xB2000..)` come from: pages of a file image, a page table nobody writes (2026-12-04)
+## 19. Where banks 2 and 3 and `DM(0xB2000..)` come from: pages of a file image, a page table nobody writes (2026-12-04)
 
-- **Checked:** 2026-12-04, `sy-key` at 9,000 ticks, `build_chain_stream` (s17), message log, load and store watches on the SY core. **Sources:** SY1SY2 listing `0x1C0BF9..0x1C0CA7` (chain builder) and `0x1C08DB..0x1C09A8` (ARM claimed read service), `crates/nord-lle/tests/sy_bank_pages.rs`, [sy-flash-bus-hunt](sy-flash-bus-hunt.md), [dsp-flash-dma-model](dsp-flash-dma-model.md), [arm-dsp-capture](arm-dsp-capture.md). **Question (peer, OQ22):** which flash, AMI or DMA read supplies the bank 2 / 3 content and the `DM(0xB2000..)` directory, what loads them, and what would have to be modelled to give `e` for real?
+- **Checked:** 2026-12-04, `sy-key` at 9,000 ticks, `build_chain_stream` (s18), message log, load and store watches on the SY core. **Sources:** SY1SY2 listing `0x1C0BF9..0x1C0CA7` (chain builder) and `0x1C08DB..0x1C09A8` (ARM claimed read service), `crates/nord-lle/tests/sy_bank_pages.rs`, [sy-flash-bus-hunt](sy-flash-bus-hunt.md), [dsp-flash-dma-model](dsp-flash-dma-model.md), [arm-dsp-capture](arm-dsp-capture.md). **Question (peer, OQ22):** which flash, AMI or DMA read supplies the bank 2 / 3 content and the `DM(0xB2000..)` directory, what loads them, and what would have to be modelled to give `e` for real?
 
 | Fact | Result | Tag |
 |---|---|---|
@@ -325,13 +362,13 @@ The peak is the same for every hold of 3 or more, the onset moves with the hold.
 | The flash read service `0x1C08DB` | the ARM claims the bus (`DM(0x93DF6)`), writes an address to `DM(0xB6000)` and a count to `DM(0xB6001)`; the DSP DMAs flash words (same latch / window pair) into the staging buffer `0x93FF7`, which the ARM reads back over the SPI return path (D147). This is how the ARM sees the flash directory and page headers; it never runs in the harness | VERIFIED (listing); role of the readback ASSUMED |
 
 **Answer.**
-1. **Content of bank 3:** the sample library files, stored in order in a parallel flash behind the three AMI windows, in pages of 0x3FE0 data words with a 0x20 word header (the header content is not read by the SY; ASSUMED the ARM's flash file system uses it for the page chain). Sources on hardware: the library install (the ARM writes the flash through the DSP with the bus routines of s15's D176 note, `0xC004AD04` family). The harness has no such flash, so every bank 3 read is unmapped unless a model supplies it (s17).
+1. **Content of bank 3:** the sample library files, stored in order in a parallel flash behind the three AMI windows, in pages of 0x3FE0 data words with a 0x20 word header (the header content is not read by the SY; ASSUMED the ARM's flash file system uses it for the page chain). Sources on hardware: the library install (the ARM writes the flash through the DSP with the bus routines of s15's D176 note, `0xC004AD04` family). The harness has no such flash, so every bank 3 read is unmapped unless a model supplies it (s18).
 2. **The page table:** the SY reads it and no SY code, DMA or ARM message writes it in any run; its size matches the ARM descriptor of the flash block download. The likely writer is the ARM's flash file system after it reads the page headers through the read service (the stubbed `0xC0240548` / "FFS Flash", "SampLib" boot path of D176 s4), but that is **not shown**: no ARM store, literal or message names `0xB2000 + page`. With the table at 0 every page aliases to physical page 0, so a sample longer than one page (this one crosses at 4,992 words) reads page 0 again.
 3. **`e`:** none of these paths delivers it. The packed stream carries block headers and residuals only (D112), the page table and the directory are addresses, the chain's destinations are the staging ring and `0x935D3`. So the answer to "what to model to fill `e` for real" is: nothing found so far; a flash model supplies the **sample data and the page table** (the content `e` is then still the stand-in).
 
-**Modelled now (ASSUMED, opt-in `build_chain_stream`):** `SyNode::set_chain_stream(logical_start, words)` lays the stream in pages (`epchain::load_pages`, `PAGE_DATA` / `PAGE_HEADER` / `PAGE_STRIDE`) at the ARM's start word (`CHAIN_STREAM_START`) and writes an identity page table (`DM(0xB2000 + p) = p * 0x4000`). With it the chain no longer wraps to physical page 0 at the page end (test: page 13 starts at `table[13] + 0x20`, and the page crossing is mapped). The unpacker still does not decode the note (s17).
+**Modelled now (ASSUMED, opt-in `build_chain_stream`):** `SyNode::set_chain_stream(logical_start, words)` lays the stream in pages (`epchain::load_pages`, `PAGE_DATA` / `PAGE_HEADER` / `PAGE_STRIDE`) at the ARM's start word (`CHAIN_STREAM_START`) and writes an identity page table (`DM(0xB2000 + p) = p * 0x4000`). With it the chain no longer wraps to physical page 0 at the page end (test: page 13 starts at `table[13] + 0x20`, and the page crossing is mapped). The unpacker still does not decode the note (s18).
 
-**What would have to be modelled for the real thing:** (a) the flash device behind banks 1 to 3 with its latch, command and CFI behaviour (the boot probe writes `0xF0` / `0x98`), (b) the ARM flash file system running on it (SPI block download and master transfer are stubs today), so its directory, page headers and page table writes happen by themselves, (c) the unpacker state of s17. (a) and (b) need a flash image of the sample library, local only (D20, D128); this repository can build one at run time from the bound `.nsmp4` (as above) but not ship it. Open: who writes the page table, the 14 word start gap, the 0x20 word page header content, `DM(0xB2028)` (read once per pass at `pc 0x1C0B33`, always 0, not traced).
+**What would have to be modelled for the real thing:** (a) the flash device behind banks 1 to 3 with its latch, command and CFI behaviour (the boot probe writes `0xF0` / `0x98`), (b) the ARM flash file system running on it (SPI block download and master transfer are stubs today), so its directory, page headers and page table writes happen by themselves, (c) the unpacker state of s18. (a) and (b) need a flash image of the sample library, local only (D20, D128); this repository can build one at run time from the bound `.nsmp4` (as above) but not ship it. Open: who writes the page table, the 14 word start gap, the 0x20 word page header content, `DM(0xB2028)` (read once per pass at `pc 0x1C0B33`, always 0, not traced).
 
 ## Implications
 
@@ -346,6 +383,7 @@ The peak is the same for every hold of 3 or more, the onset moves with the hold.
 - Longer runs (`--ticks`) until a chip speaks, then re-pin and read the `driven` labels.
 - In-block sample offsets: when the engine applies `handle_event_at` offsets, extend the live test with offsets that cross a tick boundary.
 - A threaded bus inside `LleEngine` would let the engine rows run on it directly.
-- Engine-side core writes are not replayed: the SMP page refill writes into a core through `BusNode::core_mut` (`LleEngine` refill hook), which `Replay` does not record. Add it when `smp-key` lands (record the writes next to the posts and replay them before the same pass), otherwise `smp-key` on the buses is not the engine's run.
+- ~~Engine-side core writes are not replayed~~ done for the SMP page refill (s17: `Replay::with_flash` runs the same watcher over the replayed posts). Any other engine-side core writer would need the same.
+- `smp-key` (s17): find the word that closes the SMP post stage gate (`DM(0xB2031)`, `DM(0xB2032)`, OQ41) and replace the bus tap stand-in; check the pitch against note 60.
 - ARM-tier evidence without firmware: give the synthetic world an ARM program whose message words depend on superblock-executed arithmetic (the handler of `tier_cross_tests` is interpreted), then re-run the `add_reg` mutation; today only real firmware shows it.
 - The uop tier together with `ThreadedBus` threads 1..N (the replays use interpreter nodes).

@@ -1,6 +1,6 @@
 //! The SY's external-port DMA chain delivers the packed stream of the played note to the staging
 //! buffer, with the synthetic staging fill and the PCM feed off (`docs/research/golden-audio.md`
-//! s16). Needs the local images (`NS4_LLE_DIR`); prints `SKIPPED` without them.
+//! s18). Needs the local images (`NS4_LLE_DIR`); prints `SKIPPED` without them.
 
 use nord_core::lle_io::LleInput;
 use nord_lle::engine::{LleEngine, Precision};

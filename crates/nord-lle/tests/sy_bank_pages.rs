@@ -1,6 +1,6 @@
 //! Where the SY's bank 3 reads come from: the ARM sends (page, position) pairs, the chain builder
 //! at `0x1C0C2D..0x1C0C70` turns them into `off = DM(0xB2000 + page) + position + 0x20`, pages are
-//! `0x3FE0` data words long (`docs/research/golden-audio.md` s18). Needs the local images
+//! `0x3FE0` data words long (`docs/research/golden-audio.md` s19). Needs the local images
 //! (`NS4_LLE_DIR`); prints `SKIPPED` without them.
 
 use nord_core::cbin::sample::parse_nsmp_chunks;
