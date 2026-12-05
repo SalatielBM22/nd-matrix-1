@@ -144,11 +144,13 @@ impl B3Keys {
     }
 
     /// New drawbar levels `0..=8`; the held keys are replayed when they changed.
-    pub(super) fn set_drawbars(&mut self, d: &[u8; FOOTAGES]) {
-        if *d != self.drawbars {
+    pub(super) fn set_drawbars(&mut self, d: &[u8; FOOTAGES]) -> bool {
+        let changed = *d != self.drawbars;
+        if changed {
             self.drawbars = *d;
             self.rebuild();
         }
+        changed
     }
 
     /// `G` (`DM 0xB44C9`).

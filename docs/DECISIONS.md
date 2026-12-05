@@ -6,6 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [D291](#d291-the-b3-stage-carries-an-empirical-gain-of-176-so-the-fitted-output-level-k-stays-valid-the-drawbar-move-reaches-the-machine) | 2026-12-05 | The B3 stage carries an empirical gain of 1.76 so the fitted output level `K` stays valid; the drawbar move reaches the machine | proposed |
 | [D290](#d290-the-vox-organ-side-level-is-the-real-firmware-lane-the-k-gap-is-downstream-no-default-flips) | 2026-12-05 | The Vox organ-side level is the real firmware lane; the `K` gap is downstream; no default flips | accepted |
 | [D289](#d289-the-b3-percussion-gain-is-the-firmware-dry-gain-07-opt-in-the-block-ratios-are-not-wired) | 2026-12-05 | The B3 percussion gain is the firmware dry gain 0.7, opt-in; the block ratios are not wired | proposed |
 | [D288](#d288-the-b3-key-stage-on-the-firmware-processor-0x121e2b-is-opt-in---b3-processor-on-its-dry-lines-equal-the-oracle-the-clip-score-does-not-move) | 2026-12-05 | The B3 key stage on the firmware processor `0x121E2B` is opt-in (`--b3-processor on`); its dry lines equal the oracle, the clip score does not move | proposed |\n| [D286](#d286-the-b3-processor-0x121e2b-runs-bit-exact-on-the-firmware-machine-the-leslie-ring-gap-is-not-in-it) | 2026-12-05 | The B3 processor `0x121E2B` runs bit exact on the firmware machine; the Leslie ring gap is not in it | proposed |
@@ -2900,6 +2901,16 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** The only report we have for #629 is the host's dialog. A panic hook cannot see an access violation, and after the DLL is unloaded no code of ours runs, so a report from this crate could not have diagnosed it. Catching it would need a process-wide structured exception handler inside a host we do not own, which also sees other plugins' crashes: rejected on privacy and safety grounds. No other user-reported crash is on record as a panic, so the benefit of a panic report is unmeasured.
 - **Alternatives:** (a) panic hook now (cheap, but no reported case and it would not have helped #629); (b) vectored exception handler writing module and offset (the only thing that would have named the address, rejected above); (c) automatic upload (rejected: nothing leaves the machine without an explicit opt-in, and no service exists).
 - **Impact:** None in code. Revisit when a user reports a panic, or when a crash is reproduced that a local file would have explained.
+
+### D291. The B3 stage carries an empirical gain of 1.76 so the fitted output level `K` stays valid; the drawbar move reaches the machine
+
+- **Status:** proposed 2026-12-05
+- **Decided by:** task brief of the coordinating session (close the stage RMS gap, no default flip); the repo owner reviews.
+- **Context:** D288's stage plays the oracle level; the legacy tail path is 1.76 times (+4.9 dB) hotter on single keys, and `K` was fitted with the tail, so the `organ_b3` clip read -7.6 dB (tail -0.7 dB).
+- **Decision:** (1) `STAGE_FIT = 1.76` multiplies the layer output of the stage (`b3_fw_stage.rs`, EMPIRICAL from four line ratios, test `the_layer_stage_sits_at_the_tail_level_within_one_db`); the stage itself (`B3BassStage`, the lines test) stays oracle exact. (2) `B3BassStage::set_b3_drawbars` replays held keys into the machine on a drawbar change (a bug of D288). (3) The L2 block of the ARM boot is a waveform table, not code ([b3-stage-fw](research/b3-stage-fw.md) s5): the Leslie install is not in it.
+- **Why:** the hardware level is the only anchor; refitting `K` per source would move Pipe and Vox. The clip RMS gap becomes -2.8 dB; the score does not improve (9.04 against 7.57, darker spectrum), so no default flip.
+- **Alternatives:** refit `K` for the stage (rejected: one constant per source, would move the tail path); no gain (the clip stays 7.6 dB under).
+- **Impact:** `organ/b3_fw_stage.rs`, `b3_bass_stage.rs`, `b3_fw_keys.rs`, tests, [b3-stage-fw](research/b3-stage-fw.md), [emu_vs_hw_b3_stage.json](research/data/emu_vs_hw_b3_stage.json).
 
 ### D288. The B3 key stage on the firmware processor `0x121E2B` is opt-in (`--b3-processor on`); its dry lines equal the oracle, the clip score does not move
 
