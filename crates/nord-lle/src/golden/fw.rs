@@ -250,6 +250,21 @@ pub fn fx_install_from_env() -> Option<(u64, u64)> {
     Some((a.trim().parse().ok()?, e.trim().parse().ok()?))
 }
 
+/// Parses `AT,N` of `NS4_LLE_SMP_PACE`: burst delivery of the SMP's ARM pairs until its `AT`-th
+/// FIFO feed, then `N` pairs per audio interrupt.
+pub fn parse_smp_pace(v: &str) -> Option<(u64, usize)> {
+    let (a, n) = v.split_once(',')?;
+    Some((a.trim().parse().ok()?, n.trim().parse().ok()?))
+}
+
+/// `NS4_LLE_SMP_PACE=AT,N` (opt-in, off by default) paces the SMP chip of a piano scenario after
+/// the boot log: the burst delivery of D275 turns a key's start history into a runaway decode
+/// (`docs/research/smp-voice-pitch.md` s2, D205), the pace restores the note (s24 of
+/// `golden-audio.md`). Unset or malformed: off.
+pub fn smp_pace_from_env() -> Option<(u64, usize)> {
+    parse_smp_pace(&std::env::var("NS4_LLE_SMP_PACE").ok()?)
+}
+
 /// `NS4_LLE_FX_AMP=C1,C2` (needs `NS4_LLE_FX_INSTALL`): the amp type of the five amp units of FX
 /// core 1 and core 2 (`fx_install_at::apply_unit_types`). Unset or malformed: the unit defaults.
 pub fn fx_amp_from_env() -> Option<(u32, u32)> {
@@ -298,6 +313,9 @@ impl FirmwareWorld {
         if self.piano_for(sc).is_some() {
             for c in chips.chips.iter_mut().filter(|c| c.name == "smp") {
                 c.node.set_bus_tap(SMP_BUS_TAP);
+                if let Some((at, n)) = smp_pace_from_env() {
+                    c.node.set_pace_after(at, n);
+                }
             }
         }
         let routes = default_routes(&chips.chips);
@@ -362,6 +380,15 @@ impl World for FirmwareWorld {
             // the tap changes what the chip outputs as much as the bytes do
             parts.push(b"smp bus tap 9404E int");
         }
+        let pace_bytes = self
+            .piano_for(sc)
+            .and(smp_pace_from_env())
+            .map(|(a, n)| [a.to_le_bytes(), (n as u64).to_le_bytes()].concat());
+        if let Some(b) = &pace_bytes {
+            // a paced SMP is another run than the burst one
+            parts.push(b"smp pace after");
+            parts.push(b);
+        }
         let fx_bytes =
             fx_install_from_env().map(|(a, e)| [a.to_le_bytes(), e.to_le_bytes()].concat());
         if let Some(b) = &fx_bytes {
@@ -409,6 +436,9 @@ impl World for FirmwareWorld {
                     let mut model = model;
                     if p.smp && self.piano_for(sc).is_some() {
                         model.bus_tap = Some(SMP_BUS_TAP);
+                        if let Some((at, n)) = smp_pace_from_env() {
+                            model = model.with_pace_after(at, n);
+                        }
                     }
                     if !p.smp {
                         if let Some(sample) = self.sample_for(sc) {

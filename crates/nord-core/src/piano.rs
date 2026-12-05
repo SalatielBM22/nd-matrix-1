@@ -42,6 +42,8 @@ mod extra_voice;
 #[cfg(test)]
 mod interp_switch;
 #[cfg(test)]
+mod layer_chain;
+#[cfg(test)]
 mod loop_tests;
 mod pedal_restrike;
 mod pedal_voices;
@@ -739,8 +741,10 @@ pub struct PianoLayer {
     /// instead of the legacy 0.55; wins over `firmware_bus_scale`. Default `false` (OQ20, D22).
     pub receiver_chain_scale: bool,
     /// Layer level fader follows the firmware law `(v / 127)^2` (handler `0xC011A7A4`, run live
-    /// in `tools/arm_layer_level.py`) instead of the linear engine fader. Default `false`: the
-    /// path from the stored word to the SMP voice gains is not traced (D22).
+    /// in `tools/arm_layer_level.py`) instead of the linear engine fader. Default `true` since
+    /// D281: the real sender `0xC023195C` writes `(v / 127)^2` to the FX gain words of the SMP
+    /// stream (`tools/arm_piano_layer_chain.py`, 40 of 40 runs, `piano/layer_chain.rs`);
+    /// `--legacy-piano-layer-law` restores the linear fader.
     pub firmware_layer_law: bool,
     /// Sample interpolation: hardware-parity SMP kernel (default) or the older cubic.
     pub sample_interp: SampleInterp,
@@ -835,7 +839,7 @@ impl PianoLayer {
             firmware_timbre_gain: false,
             firmware_bus_scale: false,
             receiver_chain_scale: false,
-            firmware_layer_law: false,
+            firmware_layer_law: true,
             sample_interp: SampleInterp::default(),
             kernel: SmpKernel::shared(),
             voices: [PianoVoice::default(); MAX_PIANO_VOICES],

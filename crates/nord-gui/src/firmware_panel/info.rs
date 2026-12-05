@@ -275,13 +275,13 @@ pub const LESLIE_GAIN: SwitchInfo = sw(
     Assumed,
     "Gain after the firmware Leslie in dB (-24..+24, default 0). Needs Leslie = Firmware.",
 );
-/// Piano layer fader law (`--firmware-piano-layer-law`).
+/// Piano layer fader law (`--firmware-piano-layer-law`, default; `--legacy-piano-layer-law` opts out).
 pub const PIANO_LAYER_LAW: SwitchInfo = sw(
     "Piano",
     "--firmware-piano-layer-law",
     "Layer law",
-    Assumed,
-    "Piano layer fader follows (v / 127)^2 instead of the engine curve (opt-in).",
+    Verified,
+    "Piano layer fader follows (v / 127)^2 as the firmware sender writes it (default, D281).",
 );
 /// Sample kernel (`--sample-kernel`).
 pub const SAMPLE_KERNEL: SwitchInfo = sw(
