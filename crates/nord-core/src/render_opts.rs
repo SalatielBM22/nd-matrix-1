@@ -312,7 +312,7 @@ pub struct FirmwareOptions {
     /// b3wheels` on a B3 Bass layer.
     pub b3_bass_processor: Option<bool>,
     /// `--b3-percussion-gain on|off` (`None` = off): the firmware percussion dry gain 0.7 (`DM
-    /// 0xB44C0`, D287) instead of the legacy Normal-only 0.708 dip.
+    /// 0xB44C0`, D288) instead of the legacy Normal-only 0.708 dip.
     pub b3_percussion_gain: Option<bool>,
     /// The `FirmwareFx` ports of every FX chain (engine default: only `amp`). `--firmware-fx` sets
     /// every port, `--firmware-reverb` the `reverb` port (Spring and, types 2..11, the multi-tap

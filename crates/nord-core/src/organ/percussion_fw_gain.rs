@@ -1,6 +1,6 @@
 //! Opt-in firmware dry gain of the B3 percussion (`--b3-percussion-gain on`).
 //!
-//! Research: `docs/research/organ-percussion-oracle.md`, D287. The real ARM writes `DM 0xB44C0 = 0.7`
+//! Research: `docs/research/organ-percussion-oracle.md`, D288. The real ARM writes `DM 0xB44C0 = 0.7`
 //! (`0x3F333332`) when `kB3PercEnable` is on and `1.0` when it is off, for Normal and Soft, Slow and
 //! Fast alike, and nothing ever changes it back while the percussion stays enabled. The B3
 //! processor `0x121E2B` on the firmware machine scales its whole output by that word: with the same
