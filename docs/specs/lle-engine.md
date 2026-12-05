@@ -127,6 +127,7 @@ Contract: the exact render (ARM0 + SHARC emulation, baseline tiers, single-threa
 
 | Test | Shows |
 |---|---|
+| `an_empty_pool_gets_one_free_slot_and_a_filled_one_is_left_alone`, `an_object_that_is_not_a_pump_is_not_touched` (`fx_install_at.rs`) | the opt-in `FxInstallAt` host (`NS4_LLE_FX_INSTALL=AT,EVERY`, default off, D22 / D136) gives each empty write-slot pool of the FX stage pumps one free slot and runs the pump install pass, so the firmware writes its own stage records; a non-pump object is left alone. With it FX core 1 faults on an unimplemented instruction at its first installed stage (pc `0x123536`, [lle-fx-stage-install](../research/lle-fx-stage-install.md) s2 round 12), so it is a diagnostic, not a working FX chain |
 | `a_key_drives_the_synthetic_chips_and_idle_stays_silent` | the synthetic world sounds under a key, is silent without one, digests are finite |
 | `the_same_run_twice_gives_the_same_pin` | the harness itself is deterministic |
 | `every_tier_and_every_bus_equals_the_reference_for_every_scenario` | all four runnable scenarios: every engine tier row and the `AudioBus` / `ThreadedBus` 1..4 thread replays equal per chip, host and state; the uop engine took over 50 % of the steps. **The ARM tier rows are not evidence here**: `EchoArm` has no tiers (mutating `add_reg` in `nord-arm` leaves every `nord-lle` test green); ARM-tier equality is shown only on real firmware |

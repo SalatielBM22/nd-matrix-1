@@ -22,6 +22,7 @@ pub mod digest_parts;
 pub mod engine;
 mod engine_tiers;
 pub mod fake_arm;
+pub mod fx_install_at;
 pub mod golden;
 pub mod input;
 pub mod irq_delay;
