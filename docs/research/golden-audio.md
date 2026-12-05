@@ -34,6 +34,7 @@ cargo run --release -p nord-tools --bin lle_golden -- --dir $NS4_LLE_DIR --ticks
 cargo run --release -p nord-tools --bin lle_golden -- --dir $NS4_LLE_DIR --scenario pno-key --ticks 12000 --check --wav C:/tmp/core_vs_lle
 # ARM posts of every chip (silent ones too) go to DIR/<scenario>_<ticks>_<chip>_posts.txt with --wav
 # another note script (more keys per run; the pins differ, so write to a scratch --dir): add --notes 36,48,60,72,84
+# a new golden directory needs boot_log.jsonl next to arm/ (copy it): without it the B3 programs run silent on every chip, no error
 # sustain pedal (CC 64 = 127 before the notes, 0 after them; opt-in, the default pins have none): add --sustain with --matrix or a scratch --pins file ([pedals-firmware](pedals-firmware.md) s8)
 cargo test --release -p nord-lle golden::fw_tests -- --nocapture       # same checks as tests
 # native tiers: add --features nord-lle/sb-native,nord-lle/uop-native to the cargo run / test

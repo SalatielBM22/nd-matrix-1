@@ -10,6 +10,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 | [D288](#d288-the-b3-key-stage-on-the-firmware-processor-0x121e2b-is-opt-in---b3-processor-on-its-dry-lines-equal-the-oracle-the-clip-score-does-not-move) | 2026-12-05 | The B3 key stage on the firmware processor `0x121E2B` is opt-in (`--b3-processor on`); its dry lines equal the oracle, the clip score does not move | proposed |\n| [D286](#d286-the-b3-processor-0x121e2b-runs-bit-exact-on-the-firmware-machine-the-leslie-ring-gap-is-not-in-it) | 2026-12-05 | The B3 processor `0x121E2B` runs bit exact on the firmware machine; the Leslie ring gap is not in it | proposed |
 | [D287](#d287-the-other-core-window-0x0a200000-is-an-opt-in-link-between-chips-nothing-changes-by-default) | 2026-12-05 | The other-core window `0x0A200000` is an opt-in link between chips (`NS4_LLE_CORE_ALIAS`); nothing changes by default | accepted |
 | [D285](#d285-the-vox-tone-word-drawbar-9-sets-the-output-stage-gain-targets-in-the-opt-in-vox-path-no-default-flips) | 2026-12-05 | The Vox tone word (drawbar 9) sets the output stage gain targets in the opt-in Vox path; no default flips | accepted |
+| [D290](#d290-the-vox-organ-side-level-is-the-real-firmware-lane-the-k-gap-is-downstream-no-default-flips) | 2026-12-05 | The Vox organ-side level is the real firmware lane; the `K` gap is downstream; no default flips | accepted |
 | [D286](#d286-the-b3-processor-0x121e2b-runs-bit-exact-on-the-firmware-machine-the-leslie-ring-gap-is-not-in-it) | 2026-12-05 | The B3 processor `0x121E2B` runs bit exact on the firmware machine; the Leslie ring gap is not in it | proposed |
 | [D283](#d283-the-live-engine-sy-and-smp-chips-burst-the-boot-log-then-pace-1-legacy-unpaced-opts-out) | 2026-12-05 | The live engine SY and SMP chips burst the boot log, then pace 1; `--legacy-unpaced` opts out | accepted |
 | [D284](#d284-the-real-b3-percussion-words-are-committed-as-data-only-the-native-percussion-constants-stay-assumed) | 2026-12-05 | The real B3 percussion words are committed as data only; the native percussion constants stay `ASSUMED` | accepted |
@@ -2947,6 +2948,15 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** the words are exact, their effect on the output is not; wiring them would swap one `ASSUMED` model for another.
 - **Alternatives:** wire an opt-in flag now (rejected: no oracle yet to choose the decay time); change the native constants to the ratios (rejected: same).
 - **Impact:** `crates/nord-core/src/organ/b3_perc_fw.rs`, `tools/arm_organ_perc.py`, [organ-engine](specs/organ-engine.md) 3.1.10, OQ19.
+### D290. The Vox organ-side level is the real firmware lane; the `K` gap is downstream; no default flips
+
+- **Status:** accepted 2026-12-05 (no default changes; `ModelDefault` on `Vox` stays `Legacy`)
+- **Decided by:** task brief of the repo owner (roadmap bean `ns4-58cz`, follow-up to D285): find what the firmware does for the Vox level, not a fit
+- **Context:** after D285 the Vox path read RMS +4.9 dB over the clip with `K = 2.8`, and `K` was an EMPIRICAL fit of three clips (OQ24).
+- **Decision:** (1) The Vox level model is bank x swell word x 1.6 x 1.3, VERIFIED against the real firmware lane of PNO core 1 (LLE run, note 60, velocity 100, held window 0.0875 to 0.2375 s: native within 0.05 dB of the lane -33.45 dBFS; the whole-file RMS of the same lane is -36.60 dBFS), locked by a unit test. (2) No organ output stage is added or changed: the gap to the clip lies after the lane (FX chain of the program, host / DAC scale, pedal, recording). (3) `K` stays EMPIRICAL and shared; the evidence for a flip is the table in [organ-vox-level](research/organ-vox-level.md) s3: `Chain` -6.0 / -6.8 dB, `K = 2.8` +4.9 / +3.9 dB, a Vox `K = 1.7` would read +0.6 / -0.4 dB.
+- **Why:** the per-engine `K` spread (Vox 1.6 to 1.8, B3 3.9, Pipe 2.4) is what a downstream or per-program term looks like; fitting `K = 1.7` for Vox would hide it on one clip.
+- **Alternatives:** (a) a Vox-specific `K = 1.7` now: smallest error, EMPIRICAL, needs the owner's OK (D22). (b) `Chain` for Vox: no fit, 6 to 7 dB quiet. (c) Wait for the LLE FX chain to run the program's amp / reverb and measure lane to host.
+- **Impact:** `crates/nord-core/src/organ/vox_layer.rs` (test only), [organ-vox-level](research/organ-vox-level.md), OQ24, ROADMAP 7b.3.
 
 ### D286. The B3 processor `0x121E2B` runs bit exact on the firmware machine; the Leslie ring gap is not in it
 
