@@ -367,6 +367,10 @@ All three are opt-in; defaults reproduce the previous render bit for bit (`rende
 
 Not modelled: the live Percussion and Vibrato On/Off buttons in Drawbar Live mode (one stored value per layer), and the manual's "percussion only for the B3 model" (the engine applies percussion on every model since before this change; gating it would alter existing renders, see `docs/OPEN-QUESTIONS.md` candidates). B3 Bass mode (`b3_bass_mode`) uses the legacy drawbar sum; poly percussion and Live drawbars act on it and are covered by tests (`poly_with_b3_bass_and_every_model_stays_finite`, `live_mode_works_for_b3_bass_and_firmware_weights`). Sources: manual p.20-21 only; no web sources used.
 
+### 3.1.10 Percussion words of the real ARM (`b3_perc_fw.rs`, data only)
+
+Research: [organ-percussion-path](../research/organ-percussion-path.md), D284. With `kB3PercEnable` on the key-down adds one percussion item: weight `DM 0x95241 + (n - 24)` (keys 24..102, table `KEY_WEIGHT_BITS`, VERIFIED, 88 keys), ring partial `0xB3300 + fold(n - 24)`, carrier `DM 0xB44CB = 2 x weight`; key-up resets them; no velocity. Speed and level change the block `DM 0xB44B6..0xB44EB` (`perc_block`): fast x 1.45 level and a 6.0x pole step, soft x 0.2305 level. The 3rd-harmonic edit sets a flag the periodic record update `0xC00BE348` reads (about 230 ticks later); then the weight sits at `DM 0x95241 + (n - 24) + 7` (keys 21..95, `THIRD_WEIGHT_BITS`). Not wired: the native percussion keeps its `ASSUMED` constants until an oracle render fixes the roles of the words.
+
 ### 3.4 Key Click & Crosstalk
 
 - **Key Click:** On note-on and note-off, a short $2.5\text{ ms}$ bandpass-filtered impulse burst ($f_c \approx 1.8\text{ kHz}$) simulates physical palladium contact bounce.
