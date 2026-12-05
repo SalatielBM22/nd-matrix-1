@@ -44,6 +44,20 @@ pub(super) fn shift_imm_params(w: u64) -> Option<(u64, usize, usize, u32)> {
     shift_imm_params_for(w, false)
 }
 
+/// Whether the shift-immediate word `w` means something else on a SHARC+ core than on the 21489:
+/// the word has bit 22 set (SHARC+ does nothing), or its operation is a count shift (`LSHIFT`,
+/// `ASHIFT`, `ROT` and their OR forms) whose 12-bit immediate has a high nibble and a positive low
+/// byte (SHARC+ shifts by 32 or more). The JIT, AOT and uop lowerings keep such a word as an
+/// interpreter step, so one translated block is right for both kinds of core. The rule is the one
+/// of [`Core::exec_shift_imm`] and [`shift_imm_params_for`], checked on every case of the SHARC+
+/// census by `census_plus_engines.rs`.
+pub(super) fn shift_imm_plus_differs(w: u64) -> bool {
+    if bits(w, 22, 22) == 1 {
+        return true;
+    }
+    shift_imm_params_for(w, true) != shift_imm_params_for(w, false)
+}
+
 /// [`shift_imm_params`] for a SHARC+ core when `plus` is set.
 ///
 /// VERIFIED (ADSP-21571 simulator, group `shiftA` of `plus_probe_gen2.py`, replayed from

@@ -11,6 +11,11 @@
 //!             `DIR/<scenario>_<ticks>_<chip>.wav` (32-bit float stereo at the DSP frame rate,
 //!             rounded to 43,402 Hz in the header; the exact rate is 43,402.34375 Hz)
 //!   --matrix  run every tier and bus combination and demand identical digests (no pins needed)
+//!   --sharc-tier interp|uop|uop-native|uop-checked  with --check or --write: the SHARC tier of the
+//!             run (default interp). The pins are the interpreter's, so a tier that differs fails
+//!             the check; `uop-checked` also replays every pass on the interpreter and panics at
+//!             the first pass that differs (an exactness run: it allocates, it is slow)
+//!   --times   with --check or --write: per node, the mean and median wall time of its passes
 //! ```
 //! Exit status: `Ok(true)` all good, `Ok(false)` a check failed (text says which), `Err` usage.
 
@@ -22,7 +27,7 @@ use super::scenario::{find, Scenario, SCENARIOS};
 use super::synth::SynthWorld;
 use super::wav::{write_chip_posts, write_chip_wav, write_host_wav};
 use super::world::World;
-use crate::tiers::EngineTiers;
+use crate::tiers::{EngineTiers, SharcTier};
 use std::fmt::Write as _;
 use std::path::PathBuf;
 
@@ -55,6 +60,13 @@ struct Args {
     wav: Option<PathBuf>,
     /// `--pins` was given.
     pins_given: bool,
+    /// `--sharc-tier NAME` (`interp`, `uop`, `uop-native`, `uop-checked`): the SHARC tier of the
+    /// `--check` and `--write` runs. The pins are those of the interpreter, so a tier that
+    /// differs shows as a mismatch; `uop-checked` also panics at the first pass that differs.
+    sharc: SharcTier,
+    /// `--times`: one line per node with the wall time of its passes in this run (timings are
+    /// not deterministic; read ratios of two runs on a quiet machine, never absolutes).
+    times: bool,
     mode: Mode,
 }
 
@@ -67,6 +79,8 @@ fn parse(args: &[String]) -> Result<Args, String> {
         threads: DEFAULT_THREADS,
         pins: default_path(),
         pins_given: false,
+        sharc: SharcTier::Interp,
+        times: false,
         wav: None,
         notes: None,
         sustain: false,
@@ -94,10 +108,13 @@ fn parse(args: &[String]) -> Result<Args, String> {
                 a.notes = Some(n.map_err(|e| format!("--notes: {e}"))?);
             }
             "--sustain" => a.sustain = true,
+            "--sharc-tier" => a.sharc = val()?.parse()?,
+            "--times" => a.times = true,
             "--wav" => a.wav = Some(val()?.into()),
             "--check" => a.mode = Mode::Check,
             "--write" => a.mode = Mode::Write,
             "--matrix" => a.mode = Mode::Matrix,
+            "--legacy-unpaced" => nord_sharc::runner::live_sy::set_legacy_unpaced(true),
             _ => return Err(format!("unknown argument {k:?}")),
         }
     }
@@ -105,7 +122,7 @@ fn parse(args: &[String]) -> Result<Args, String> {
         a.dir = dir_from_env();
     }
     if a.dir.is_none() && !a.synthetic {
-        return Err("usage: lle_golden (--dir DIR | --synthetic) [--scenario NAME]... [--ticks N] [--threads N] [--pins FILE] [--wav DIR] [--notes N,N] [--sustain] [--check | --write | --matrix]".into());
+        return Err("usage: lle_golden (--dir DIR | --synthetic) [--scenario NAME]... [--ticks N] [--threads N] [--pins FILE] [--wav DIR] [--notes N,N] [--sharc-tier T] [--times] [--sustain] [--legacy-unpaced] [--check | --write | --matrix]".into());
     }
     if a.synthetic && a.mode != Mode::Matrix && (!a.pins_given || a.pins == default_path()) {
         // the synthetic world writes `name@ticks` keys like the firmware: on the default pin file
@@ -164,7 +181,11 @@ pub fn run(args: &[String], out: &mut String) -> Result<bool, String> {
             out.push_str(&rep.render());
             continue;
         }
-        let o = run_engine(world.as_ref(), sc, a.ticks, EngineTiers::BASELINE)?;
+        let tiers = EngineTiers {
+            sharc: a.sharc,
+            ..EngineTiers::BASELINE
+        };
+        let o = run_engine(world.as_ref(), sc, a.ticks, tiers)?;
         if let Some(dir) = &a.wav {
             let f = write_host_wav(dir, sc.name, a.ticks, &o.host)?;
             let _ = writeln!(out, "{}@{} host wav: {}", sc.name, a.ticks, f.display());
@@ -179,6 +200,34 @@ pub fn run(args: &[String], out: &mut String) -> Result<bool, String> {
                     let f = write_chip_posts(dir, sc.name, a.ticks, n, posts)?;
                     let _ = writeln!(out, "{}@{} {n} posts: {}", sc.name, a.ticks, f.display());
                 }
+            }
+        }
+        if a.sharc != SharcTier::Interp {
+            for r in &o.node_runs {
+                let _ = writeln!(
+                    out,
+                    "{}@{} {:<5} ran on {}: {} uop steps, {} single steps",
+                    sc.name,
+                    a.ticks,
+                    r.name,
+                    r.tier.name(),
+                    r.uop_steps,
+                    r.single_steps
+                );
+            }
+        }
+        if a.times {
+            for r in &o.node_runs {
+                let _ = writeln!(
+                    out,
+                    "{}@{} {:<5} {} passes: mean {:.1} us, p50 {:.1} us (wall, this run)",
+                    sc.name,
+                    a.ticks,
+                    r.name,
+                    r.passes,
+                    r.mean_ns as f64 / 1e3,
+                    r.p50_ns as f64 / 1e3
+                );
             }
         }
         let bad: Vec<_> = o.pin.streams.iter().filter(|(_, d)| !d.finite()).collect();
@@ -252,6 +301,31 @@ mod tests {
             .join(format!("nord_lle_cli_{}_{name}", std::process::id()))
             .display()
             .to_string()
+    }
+
+    #[test]
+    fn a_sharc_tier_runs_against_the_interpreters_pins() {
+        let pins = tmp("tier_pins.txt");
+        let base = [
+            "--synthetic",
+            "--pins",
+            &pins,
+            "--scenario",
+            "pno-key",
+            "--ticks",
+            "120",
+        ];
+        let with = |m: &[&'static str]| [&base[..], m].concat();
+        let (r, out) = go(&with(&["--write"]));
+        assert_eq!(r, Ok(true), "{out}");
+        for tier in ["uop", "uop-checked"] {
+            let (r, out) = go(&with(&["--check", "--sharc-tier", tier]));
+            assert_eq!(r, Ok(true), "{tier}: {out}");
+            assert!(out.contains("matches the pin"), "{tier}: {out}");
+        }
+        let (r, _) = go(&with(&["--check", "--sharc-tier", "bogus"]));
+        assert!(r.unwrap_err().contains("unknown SHARC tier"));
+        let _ = std::fs::remove_file(&pins);
     }
 
     #[test]

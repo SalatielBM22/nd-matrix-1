@@ -9,7 +9,7 @@ use super::world::{Built, World};
 use crate::engine::{ChipNode, LleEngine, Precision};
 use crate::telemetry::LleTierTelemetry;
 use crate::tier_chips::TieredChips;
-use crate::tiers::EngineTiers;
+use crate::tiers::{EngineTiers, SharcTier};
 use nord_core::lle_io::LleInput;
 use nord_sharc::runner::audio_bus::{AudioBus, BusNode};
 use nord_sharc::runner::threaded_bus::{Config, Placement, ThreadedBus};
@@ -32,10 +32,41 @@ pub struct Outcome {
     /// Share of SHARC steps that ran on the uop engine (0 on the interpreter); a measurement of
     /// what the tier really did, deterministic but not part of the pin.
     pub uop_share: f64,
+    /// What each node ran, in bus order (deterministic counts, wall times of this run; not part
+    /// of the pin).
+    pub node_runs: Vec<NodeRun>,
     /// Superblock entries of ARM0 (`None` for a host without tiers).
     pub sb_enters: Option<u64>,
     /// Native ARM code really installed (`Native` requested, feature on, host can run it).
     pub native_active: Option<bool>,
+}
+
+/// What one DSP node did in a run.
+#[derive(Clone, Debug)]
+pub struct NodeRun {
+    pub name: String,
+    /// The tier the node really ran (SY and SMP stay on the interpreter).
+    pub tier: SharcTier,
+    /// Steps run as uop blocks, and steps run one by one with `Core::step`.
+    pub uop_steps: u64,
+    pub single_steps: u64,
+    /// Passes timed, and their mean and median wall time in ns (message delivery, pass, output).
+    pub passes: u64,
+    pub mean_ns: u64,
+    pub p50_ns: u64,
+}
+
+/// Equal when the deterministic part is: the wall times of two runs never are.
+impl PartialEq for NodeRun {
+    fn eq(&self, o: &Self) -> bool {
+        (
+            &self.name,
+            self.tier,
+            self.uop_steps,
+            self.single_steps,
+            self.passes,
+        ) == (&o.name, o.tier, o.uop_steps, o.single_steps, o.passes)
+    }
 }
 
 /// Puts a [`Tap`] on every chip; the [`Shared`] captures come back in chip order.
@@ -74,14 +105,76 @@ pub fn run_engine(
             .map_err(|f| format!("{}: smp flash: {f}", sc.name))?;
     }
     let mut events = world.events(sc, ticks).into_iter().peekable();
+    let mut trace = super::dm_dump::Trace::from_env()?;
+    let trace_at: Vec<usize> = match &trace {
+        Some(tr) => {
+            let names = e.node_names();
+            tr.ranges
+                .iter()
+                .map(|r| {
+                    names.iter().position(|n| *n == r.name).ok_or_else(|| {
+                        format!("NS4_LLE_DM_TRACE: no chip {:?} in {names:?}", r.name)
+                    })
+                })
+                .collect::<Result<_, _>>()?
+        }
+        None => Vec::new(),
+    };
+    let pokes = super::dm_dump::pokes_from_env()?;
+    let poke_at: Vec<usize> = {
+        let names = e.node_names();
+        pokes
+            .iter()
+            .map(|p| {
+                names
+                    .iter()
+                    .position(|n| *n == p.name)
+                    .ok_or_else(|| format!("NS4_LLE_DM_POKE: no chip {:?} in {names:?}", p.name))
+            })
+            .collect::<Result<_, _>>()?
+    };
     for t in 0..ticks {
         while let Some((_, ev)) = events.next_if(|(at, _)| *at <= t) {
             e.handle_event(ev);
         }
+        for (p, &at) in pokes.iter().zip(&poke_at).filter(|(p, _)| p.tick == t) {
+            if let Some(c) = e.bus.nodes_mut()[at].core_mut() {
+                let _ = c.dm_write(p.addr, p.value);
+            }
+        }
         e.step()
             .map_err(|f| format!("{} at tick {t}: {f}", sc.name))?;
+        if let Some(tr) = trace.as_mut() {
+            for (r, &at) in tr.ranges.iter().zip(&trace_at) {
+                if let Some(c) = e.bus.nodes_mut()[at].core_mut() {
+                    let w: Vec<u32> = (0..r.len)
+                        .map(|k| c.dm_read(r.base + k).unwrap_or(0))
+                        .collect();
+                    tr.out.push_str(&format!(
+                        "{t} {}
+",
+                        super::dm_dump::line(r, &w)
+                    ));
+                }
+            }
+        }
+    }
+    if let Some(tr) = &trace {
+        tr.finish()?;
     }
     let names = e.node_names().to_vec();
+    for r in super::dm_dump::from_env()? {
+        let at = names
+            .iter()
+            .position(|n| *n == r.name)
+            .ok_or_else(|| format!("NS4_LLE_DM_DUMP: no chip {:?} in {names:?}", r.name))?;
+        if let Some(c) = e.bus.nodes_mut()[at].core_mut() {
+            let w: Vec<u32> = (0..r.len)
+                .map(|k| c.dm_read(r.base + k).unwrap_or(0))
+                .collect();
+            eprintln!("{}", super::dm_dump::line(&r, &w));
+        }
+    }
     let mut caps: Vec<_> = taps.iter().map(Shared::snapshot).collect();
     let frames = caps
         .iter_mut()
@@ -110,6 +203,19 @@ pub fn run_engine(
         host,
         frames,
         uop_share: report.uop_step_share(),
+        node_runs: report
+            .nodes
+            .iter()
+            .map(|n| NodeRun {
+                name: n.name.clone(),
+                tier: n.effective,
+                uop_steps: n.uop.steps_uop,
+                single_steps: n.uop.steps_core_step,
+                passes: n.pass.n,
+                mean_ns: n.pass.total.checked_div(n.pass.n).unwrap_or(0),
+                p50_ns: n.pass.p50,
+            })
+            .collect(),
         sb_enters: report.arm.as_ref().map(|a| a.enters),
         native_active: report.arm.as_ref().map(|a| a.native_active),
     })

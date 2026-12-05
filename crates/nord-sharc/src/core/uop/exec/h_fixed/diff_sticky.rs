@@ -47,7 +47,9 @@ fn the_bail_share_on_the_census_programs_is_measured_and_small() {
     let programs: Vec<Vec<u16>> = pool.iter().map(|p| p.to_vec()).collect();
     let s = measure(&programs);
     eprintln!("fixed uop bail share on the census sweep: {s:?}");
-    assert!(s.cases >= 400, "{s:?}");
+    // 372 cases since ns4-nide: the shift-immediate words whose count or bit 22 mean something
+    // else on SHARC+ (`shift_imm_plus_differs`) stay interpreter steps, so the sweep skips them
+    assert!(s.cases >= 350, "{s:?}");
     assert!(s.bails > 0, "the sweep reaches the exception cases: {s:?}");
     // MEASURED (this test, 2026-11-28): 3 of 480 cases bail (0.6%), 1 of them on bits STKY
     // already held. The documented numbers of the module doc of `h_fixed`.

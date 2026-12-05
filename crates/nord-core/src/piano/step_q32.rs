@@ -124,4 +124,21 @@ mod tests {
         let fifth = step_ratio(step_frac_q32(table, -700));
         assert!((fifth - 2f64.powf(-7.0 / 12.0)).abs() < 1e-6, "{fifth}");
     }
+
+    /// The engine's pitch ratio (`2^(semitones / 12)` in `f32`, `piano/extra_voice.rs`) against the
+    /// firmware step at whole cents: the only differences are the ARM's whole-cent rounding and the
+    /// Q24 table, so the wiring of the table into `PianoLayer` would move no note by an audible
+    /// amount. EMPIRICAL: measured maximum 0.0015 cent over 0 to -4800 cents (four octaves).
+    #[test]
+    fn engine_ratio_equals_the_firmware_step_within_two_millicents() {
+        let table = cents_table();
+        let mut worst = 0.0f64;
+        for cents in -4800..=0 {
+            let engine = f64::from(2.0f32.powf(cents as f32 / 100.0 / 12.0));
+            let firmware =
+                step_ratio(step_frac_q32(table, cents)) / (0xFFFF_FF00u32 as f64 / 4_294_967_296.0);
+            worst = worst.max((1200.0 * (engine / firmware).log2()).abs());
+        }
+        assert!(worst < 2e-3, "worst difference {worst} cents");
+    }
 }

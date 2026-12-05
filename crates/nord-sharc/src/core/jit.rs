@@ -2188,8 +2188,8 @@ impl Core {
     /// Runs up to `max_steps` instructions using the Level-2 Cranelift JIT for eligible basic
     /// blocks and counter loops, falling back to [`Core::step`] for everything else.
     pub fn run_jit(&mut self, max_steps: u64) -> Option<Fault> {
-        // SHARC+ rules live in the interpreter only (docs/research/sharc-plus-census.md, ns4-nide)
-        if self.sharc_plus || self.cycle_costs {
+        // the cycle-cost model lives in the interpreter only
+        if self.cycle_costs {
             return self.run(max_steps);
         }
         let limit = self.steps + max_steps;
@@ -2250,7 +2250,7 @@ impl Core {
 
     /// Measurement-only variant of [`Core::run_jit`] that populates `prof`.
     pub fn run_jit_profiled(&mut self, max_steps: u64, prof: &mut JitProfile) -> Option<Fault> {
-        if self.sharc_plus || self.cycle_costs {
+        if self.cycle_costs {
             return self.run(max_steps);
         }
         prof.run_jit_calls += 1;
@@ -2548,12 +2548,13 @@ impl Core {
 mod tests {
     use super::super::support::core_with;
 
-    /// SHARC+ cores run on the interpreter: the JIT has the 21489 rules only.
+    /// SHARC+ cores compile blocks like the 21489 ones (ns4-nide): the rules of the two cores
+    /// differ in the instructions the blocks lower through the interpreter's own code.
     #[test]
-    fn a_sharc_plus_core_does_not_compile_blocks() {
+    fn a_sharc_plus_core_compiles_blocks() {
         let mut program = vec![0x0d00u16, 0x0000, 3 + 3 + 3];
         program.extend_from_slice(&[0x013e, 0x0000, 0x1312, 0x0001, 0x0001, 0x0001]);
-        for (plus, compiled) in [(false, true), (true, false)] {
+        for (plus, compiled) in [(false, true), (true, true)] {
             let mut c = core_with(&program);
             (c.sharc_plus, c.r[0]) = (plus, 25);
             let mut prof = super::JitProfile::default();
