@@ -6,6 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [D280](#d280-firmware-piano-bus-stays-opt-in-the-verified-smp-stroke-to-dac-path-is-348-db-above-its-scale) | 2026-12-05 | `--firmware-piano-bus` stays opt-in: the verified SMP stroke to DAC path is 3.48 dB above its scale | accepted |
 | [D278](#d278-the-sharc-model-gets-opt-in-cycle-costs-for-branches-loop-entries-and-same-block-dual-reads-the-default-clock-stays-one-cycle-per-instruction) | 2026-12-04 | The SHARC model gets opt-in cycle costs for branches, loop entries and same-block dual reads; the default clock stays one cycle per instruction | proposed |
 | [D277](#d277-the-plugin-pins-its-dll-and-opengl32dll-on-the-first-editor-open-so-a-host-unload-cannot-leave-a-window-on-unmapped-code-issue-629) | 2026-12-01 | The plugin pins its DLL and `opengl32.dll` on the first editor open, so a host unload cannot leave a window on unmapped code (issue #629) | proposed |
 | [D276](#d276-the-synth-stage-unit-is-1000-at-2f-and-the-ladder24-cutoff-law-is-the-linear-ramp-position-default-on---no-synth-ladder-law-opts-out) | 2026-12-01 | The synth stage unit is 1.000 at 2F; the Ladder24 cutoff is the firmware ramp position, default on (`--no-synth-ladder-law` opts out), accepted by the owner |
@@ -2888,6 +2889,16 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** The only report we have for #629 is the host's dialog. A panic hook cannot see an access violation, and after the DLL is unloaded no code of ours runs, so a report from this crate could not have diagnosed it. Catching it would need a process-wide structured exception handler inside a host we do not own, which also sees other plugins' crashes: rejected on privacy and safety grounds. No other user-reported crash is on record as a panic, so the benefit of a panic report is unmeasured.
 - **Alternatives:** (a) panic hook now (cheap, but no reported case and it would not have helped #629); (b) vectored exception handler writing module and offset (the only thing that would have named the address, rejected above); (c) automatic upload (rejected: nothing leaves the machine without an explicit opt-in, and no service exists).
 - **Impact:** None in code. Revisit when a user reports a panic, or when a crash is reproduced that a local file would have explained.
+
+### D280. `--firmware-piano-bus` stays opt-in: the verified SMP stroke to DAC path is 3.48 dB above its scale
+
+- **Status:** accepted 2026-12-05 (no default change)
+- **Decided by:** agent, on the owner's instruction to flip only if the end-to-end level matched within a stated tolerance (1 dB); the evidence says it does not, so the owner-approved flip was not made
+- **Context:** `firmware_bus_scale` (0.5 instead of the legacy 0.55, 0.83 dB) reads the SMP bus word as a fraction of `2^31`, an ASSUMED receiver convention (OQ20). The owner asked for the end-to-end level from an SMP stroke to the DAC word on the firmware against the native core, and a flip if it matched.
+- **Decision:** (1) Record the end-to-end path: `0.7464 (y / 8192) g` of `2^31` per stroke sample (SMP bus `(y << 17) g >> 31`, ring `2^-29`, FX output `2 * 0.1866`), from the three VERIFIED stage runs. (2) Pin the gaps in `piano/bus_gap.rs`: legacy 0.55 is -2.65 dB, `firmware_bus_scale` 0.5 is -3.48 dB, `receiver_chain_scale` 0.7464 is 0.00 dB, constant over six stroke samples and gains. (3) Do **not** flip `firmware_bus_scale`; do not touch `--firmware-piano-chain` or `--piano-slew-fw` (D72, D79).
+- **Why:** The bus flag stops at the bus word and omits the receiver gain `1.4928` (3.48 dB). Flipping it would move the default 0.83 dB further from the verified path, which fails the 1 dB tolerance and the D22 test. The scale that does match the firmware path is the chain flag, whose default question is the clip disagreement (D72, D79), outside this change.
+- **Alternatives:** Flip the bus flag anyway (0.83 dB quieter, no evidence for it); flip the chain flag (needs the clip decision, not asked here); one co-simulated SMP + FX run (open, owned by the LLE sessions).
+- **Impact:** `piano/bus_gap.rs` (tests only), [piano-bus-scale-end-to-end](research/piano-bus-scale-end-to-end.md), [piano-engine](specs/piano-engine.md), OQ20, ROADMAP, `firmware-flag-audit`. No default, golden or render_hash change.
 
 ### D278. The SHARC model gets opt-in cycle costs for branches, loop entries and same-block dual reads; the default clock stays one cycle per instruction
 
