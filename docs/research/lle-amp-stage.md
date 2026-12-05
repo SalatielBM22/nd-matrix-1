@@ -66,3 +66,28 @@ Traces at `0x1225B3` (listing `0x244B66`) and `0x122566` (`0x244ACC`), the two u
 | 13 | Poking `DM 0xB62D2 = +0.01` (`NS4_LLE_DM_POKE=fx1:b62d2:3c23d70a:1500`) opens the slot (`x` reaches 0.5, `R10 = 0.51`, `R15 = 1.0` from the 1,130th mixer entry on), and **the host hash is unchanged** (`1bb50d7b350d2242`, -23.8 / -32.9 dBFS, same bands as without). So with the chain return fully open the host still does not change: the mixer destination `0xB62AA` (also the send source, read by the chain elements at `0x12186B..`) does not reach the host, or what the chain does to it cancels. | EMPIRICAL |
 
 Reading: the zero return weight of addendum 2 is real but not the cause of the gap: opening it changes nothing at the host. The bus that the gate stage reads (`0xC0470` / `0xC0478`, read at `0x121746`, `0x121779`, `0x122651`) is the next place: find the writers of `0xC0470..0xC047F` and compare with `0xB62AA`.
+
+## Addendum 4: term-by-term accounting of the FX core 1 output (B3 and Vox)
+
+Listing `0x244FC0..0x2450FE` (pc `0x1227E0..`): the host output block `DM 0xC04D8..0xC04DF` is `-(DM 0xC2882 + DM 0xC2872 + DM 0xC04C0)` per word pair (and `DM 0xC04E0` is `+(0xC288A + 0xC287A + 0xC04C8)`), then each word times the smoothed master gain and `CLIP`ped (`0x2450CE..0x245110`). Terms, with the producers (VERIFIED, listing): `0xC2872` is the accumulator `0xC2862` (gated buses plus the ungated `+0x68 / +0x6C` inputs, round 41) through a four-section biquad cascade (`PM 0x945F2`, state `0xC28B0`); `0xC287A` the same for `0xC286A`; `0xC2882` / `0xC288A` the output of a second unit stage (unit list `PM 0x94606`, listing `0x244EBA..0x244FBA`); `0xC04C0` / `0xC04C8` copies of strip words `+0xB4..` (the 20-word copy at `0x244BF8`). The master gain is `state * DM(0xB6519) * DM(0xB651A)`, with `DM(0xB6518) = 1.0` (volume event), `DM(0xB6519) = 1.0` and `DM(0xB651A) = 0.1866` (DSP image constant, not an ARM post; `state` ramps to 1.0 within about 3,000 ticks).
+
+Levels (dBFS, taken from the 8-word blocks after each tick from tick 3,000, `NS4_LLE_FX_INSTALL=1000,25`, route on, 8,000 ticks; the words that carry the signal are the L words, the other block words are 0):
+
+| Term | B3 rms / peak | Vox rms / peak |
+|---|---|---|
+| accumulator `0xC2862` | -27.1 / -14.8 | -35.6 / -18.8 |
+| filtered `0xC2872` | -24.1 / -14.7 | -32.6 / -18.6 |
+| unit stage `0xC2882` | -25.8 / -16.2 | 0 (silent) |
+| strip copy `0xC04C0` | 0 | 0 |
+| output `0xC04D8` | -33.5 / -24.1 | -47.2 / -33.2 |
+| output + 14.6 dB (master constant removed) | -18.9 / -9.5 | -32.6 / -18.6 |
+| native render (rms / peak) | -19.5 / -7.5 | -20.2 / -6.1 |
+
+EMPIRICAL (one boot per program; native values are the two-channel `core_vs_lle` renders, so the comparison is within a few dB).
+
+Reading:
+- **B3:** the LLE sum before the master constant is within about 1 dB RMS of the native render (-18.9 against -19.5). The 13 to 16 dB host gap is therefore the master constant `0.1866` (-14.6 dB): the chain's output multiply, measured in the oracle path (`fx-oracle-live.md`, `brightness-downstream-oracle.md`) and open as OQ20 (how the engine's per-layer scales map onto it). It is not a missing signal term on B3.
+- **Vox:** the filtered accumulator is 12 dB below native even without the master constant (-32.6 against -20.2) and the second unit stage `0xC2882` is silent, while B3 has it at -25.8: a term is missing on Vox (the unit list of Vox does not run `0x124AF2`, addendum 1, finding 3).
+- The unit stage `0xC2882` carries as much level as the accumulator on B3: it is the program's FX return and is the term to name on Vox.
+
+Follow-ups: what feeds `0xC2882` on B3 (readers of its sources, unit list `PM 0x94606`) and why Vox's list leaves it silent; OQ20 for the master constant.
