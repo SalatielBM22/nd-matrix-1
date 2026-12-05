@@ -89,6 +89,7 @@ const FIELDS: &[(&str, Poke)] = &[
             word1: 1,
             word2: 2,
             pc: 3,
+            age: 0,
         })
     }),
     ("auto_mapped", |m| m.bus.mem.auto_mapped.push(0x1000)),

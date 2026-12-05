@@ -89,6 +89,7 @@ fn parse_dsp_message(v: &str) -> Result<(u64, Message), String> {
             word1,
             word2,
             pc: 0,
+            age: 0,
         },
     ))
 }
@@ -218,6 +219,7 @@ mod tests {
                     word1: 0x9403e,
                     word2: 0x3f800000,
                     pc: 0,
+                    age: 0,
                 }
             )]
         );

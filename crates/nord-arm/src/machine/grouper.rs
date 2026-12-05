@@ -14,6 +14,9 @@ pub struct Message {
     pub word1: u32,
     pub word2: u32,
     pub pc: u32,
+    /// Timer ticks the store came after the entry of the interrupt that ran it (0 outside an
+    /// interrupt or with a frozen tick word): the time the ARM spent waiting before it sent this.
+    pub age: u32,
 }
 
 const SLOTS: usize = 2 * COMM_COUNT as usize;
@@ -59,6 +62,7 @@ impl Grouper {
             word1: w[0].0,
             word2: w[need - 1].0,
             pc: w[need - 1].1,
+            age: 0,
         })
     }
 

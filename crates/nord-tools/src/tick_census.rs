@@ -276,6 +276,7 @@ mod tests {
             word1: w,
             word2: 0,
             pc: 3,
+            age: 0,
         }
     }
 

@@ -370,6 +370,7 @@ mod tests {
             word1: 0,
             word2: 0,
             pc: 0,
+            age: 0,
         };
         count_by_comm(&[msg(1), msg(1), msg(9)], &mut c);
         assert_eq!((c[1], c[7]), (2, 1));

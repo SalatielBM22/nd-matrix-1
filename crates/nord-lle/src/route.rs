@@ -178,6 +178,7 @@ mod tests {
             word1,
             word2,
             pc: 0,
+            age: 0,
         }
     }
 

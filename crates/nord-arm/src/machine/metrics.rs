@@ -161,6 +161,7 @@ mod tests {
             word1: 3,
             word2: 4,
             pc: 5,
+            age: 0,
         };
         let b = Message { pc: 6, ..a };
         assert_ne!(digest_messages(&[a]), digest_messages(&[b]));
