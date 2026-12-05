@@ -1,0 +1,206 @@
+//! [`FxInstallAt`]: an opt-in [`ArmHost`] that gives the firmware's FX stage pump the free write
+//! slots it waits for, and runs the pump lists, so the firmware itself writes the FX stage chain.
+//!
+//! Why (`docs/research/lle-fx-stage-install.md` s2 rounds 11 to 12): after a program recall the
+//! recall flags ten FX stage tasks (`[task + 0x18]` bit 0, state 0) but the pump
+//! (`0xC021EEA0 (pump, phase)`) skips each of them at `0xC021F408`: the pool of write slots of the
+//! task's DSP channel (`[[pump + 0xC8] + ...]`, count at `container + 0x14`, items from
+//! `container + 0x18`, byte `item + 0x12` nonzero = free) is empty in `Arm0` and nothing refills it.
+//! With one free slot per channel the pump runs the task through its own writers
+//! (`0xC021D928` / `0xC021DA80` / `0xC021DC14`) and sets state 4. What creates the slots on hardware
+//! is not found: this host does it, and calls the pumps, which on hardware run from the UI task
+//! when an event wakes them. Default off (D22 / D136); the stage values are the firmware's.
+
+use crate::arm::{Arm0, ArmHost, ArmTierStats};
+use crate::tiers::ArmTier;
+use nord_arm::machine::system::Message;
+use nord_arm::machine::Machine;
+use nord_core::lle_io::PanelEvent;
+
+/// VERIFIED (run, v1.66 boot, `lle-fx-stage-install.md`): the three pump list objects, each
+/// `{count, pump...}` from `list + 4` (14 pumps in all). Heap addresses of this boot; the pump
+/// vtable check below refuses anything else.
+pub const PUMP_LISTS: [u32; 3] = [0x9118_BB90, 0x9118_7810, 0x9116_E3B0];
+/// VERIFIED (run): vtable of a pump object.
+pub const PUMP_VTABLE: u32 = 0xC044_3C84;
+/// VERIFIED (disassembly of `0xC021EEA0`): the pump function `(pump, phase)`; phase 1 runs the
+/// install pass (`0xC021F318` to `0xC021F728`).
+pub const PUMP_FN: u32 = 0xC021_EEA0;
+/// ASSUMED: guest address of the slot objects this host creates (above the firmware heap, which
+/// the scan of `0x9000_0000..0x9200_0000` fills only in part); 64 bytes each.
+pub const SLOT_BASE: u32 = 0x9300_0000;
+const SLOT_SIZE: u32 = 0x40;
+/// Instruction budget of one pump call.
+const PUMP_BUDGET: u64 = 20_000_000;
+
+/// Gives every empty slot pool of the pumps in `lists` one free slot; returns how many it added.
+/// A pump whose vtable is not [`PUMP_VTABLE`] is left alone. `next` is the next free slot address.
+pub fn fill_pools(m: &mut Machine, lists: &[u32], next: &mut u32) -> usize {
+    let mut added = 0;
+    for &l in lists {
+        let n = m.read32(l);
+        for k in 0..=n.min(32) {
+            let pump = m.read32(l + 4 + 4 * k);
+            if pump == 0 || m.read32(pump) != PUMP_VTABLE {
+                continue;
+            }
+            let v = m.read32(pump + 0xC8);
+            let cnt = m.read32(v).min(16);
+            let overflow = m.read32(v + 0x10);
+            let conts = (0..cnt).map(|q| m.read32(v + 4 * q + 4)).chain([overflow]);
+            for cont in conts.collect::<Vec<_>>() {
+                if cont == 0 || m.read32(cont + 0x14) != 0 {
+                    continue;
+                }
+                for w in 0..SLOT_SIZE / 4 {
+                    m.write32(*next + 4 * w, 0);
+                }
+                m.write32(*next + 0x10, 0x0001_0000); // byte +0x12 = 1: free
+                m.write32(cont + 0x18, *next);
+                m.write32(cont + 0x14, 1);
+                *next += SLOT_SIZE;
+                added += 1;
+            }
+        }
+    }
+    added
+}
+
+/// The distinct pumps of `lists` (vtable-checked).
+pub fn pumps(m: &mut Machine, lists: &[u32]) -> Vec<u32> {
+    let mut out = vec![];
+    for &l in lists {
+        let n = m.read32(l);
+        for k in 0..=n.min(32) {
+            let p = m.read32(l + 4 + 4 * k);
+            if p != 0 && m.read32(p) == PUMP_VTABLE && !out.contains(&p) {
+                out.push(p);
+            }
+        }
+    }
+    out
+}
+
+/// Runs `inner`; from tick `at` on, every `every` ticks it refills the empty slot pools and runs
+/// the pump install pass of every pump.
+pub struct FxInstallAt {
+    inner: Arm0,
+    at: u64,
+    every: u64,
+    ticks: u64,
+    next_slot: u32,
+    /// Slots added so far and pump calls made (telemetry).
+    pub slots_added: usize,
+    pub pump_calls: usize,
+    /// Messages the pump calls made for chips other than the FX (comm != 0), dropped.
+    pub dropped: usize,
+    held: Vec<Message>,
+}
+
+impl FxInstallAt {
+    pub fn new(inner: Arm0, at: u64, every: u64) -> Self {
+        Self {
+            inner,
+            at,
+            every: every.max(1),
+            ticks: 0,
+            next_slot: SLOT_BASE,
+            slots_added: 0,
+            pump_calls: 0,
+            dropped: 0,
+            held: Vec::new(),
+        }
+    }
+}
+
+impl ArmHost for FxInstallAt {
+    fn tick(&mut self) -> Result<(), String> {
+        if self.ticks >= self.at && (self.ticks - self.at).is_multiple_of(self.every) {
+            // what the ARM sent before the install pass stays as it is
+            self.inner.take_messages(&mut self.held);
+            let m = &mut self.inner.machine;
+            self.slots_added += fill_pools(m, &PUMP_LISTS, &mut self.next_slot);
+            for p in pumps(m, &PUMP_LISTS) {
+                m.call_preserving(PUMP_FN, &[p, 1], PUMP_BUDGET);
+                self.pump_calls += 1;
+            }
+            // the stages of the other chips (piano, organ, synth) are not what this run measures
+            let mut made = Vec::new();
+            self.inner.take_messages(&mut made);
+            self.dropped += made.iter().filter(|m| m.comm != 0).count();
+            self.held.extend(made.into_iter().filter(|m| m.comm == 0));
+        }
+        self.ticks += 1;
+        self.inner.tick()
+    }
+    fn take_messages(&mut self, out: &mut Vec<Message>) {
+        out.append(&mut self.held);
+        self.inner.take_messages(out);
+    }
+    fn midi(&mut self, bytes: &[u8]) {
+        self.inner.midi(bytes);
+    }
+    fn panel(&mut self, e: PanelEvent) -> bool {
+        self.inner.panel(e)
+    }
+    fn state_hash(&self) -> u64 {
+        self.inner.state_hash()
+    }
+    fn insns(&self) -> u64 {
+        self.inner.insns()
+    }
+    fn set_tier(&mut self, tier: ArmTier) -> Result<(), String> {
+        self.inner.set_tier(tier)
+    }
+    fn tier(&self) -> ArmTier {
+        self.inner.tier()
+    }
+    fn tier_stats(&self) -> Option<ArmTierStats> {
+        self.inner.tier_stats()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A list with one pump whose single channel container is empty.
+    fn world(m: &mut Machine, vtable: u32) -> (u32, u32) {
+        let (list, pump, vec, cont) = (0x9100_0000, 0x9100_0100, 0x9100_0200, 0x9100_0300);
+        m.write32(list, 0); // count 0 = one pump (indices 0..=count)
+        m.write32(list + 4, pump);
+        m.write32(pump, vtable);
+        m.write32(pump + 0xC8, vec);
+        m.write32(vec, 1);
+        m.write32(vec + 4, cont);
+        (list, cont)
+    }
+
+    #[test]
+    fn an_empty_pool_gets_one_free_slot_and_a_filled_one_is_left_alone() {
+        let mut m = Machine::new();
+        let (list, cont) = world(&mut m, PUMP_VTABLE);
+        let mut next = SLOT_BASE;
+        assert_eq!(fill_pools(&mut m, &[list], &mut next), 1);
+        assert_eq!(m.read32(cont + 0x14), 1);
+        let slot = m.read32(cont + 0x18);
+        assert_eq!(slot, SLOT_BASE);
+        assert_eq!(
+            m.read32(slot + 0x10) >> 16 & 0xFF,
+            1,
+            "byte +0x12 is the free flag"
+        );
+        assert_eq!(next, SLOT_BASE + SLOT_SIZE);
+        assert_eq!(fill_pools(&mut m, &[list], &mut next), 0, "no second slot");
+    }
+
+    #[test]
+    fn an_object_that_is_not_a_pump_is_not_touched() {
+        let mut m = Machine::new();
+        let (list, cont) = world(&mut m, 0x1234_5678);
+        let mut next = SLOT_BASE;
+        assert_eq!(fill_pools(&mut m, &[list], &mut next), 0);
+        assert_eq!(m.read32(cont + 0x14), 0);
+        assert!(pumps(&mut m, &[list]).is_empty());
+    }
+}

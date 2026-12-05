@@ -5,6 +5,7 @@
 use super::scenario::{Scenario, SCENARIOS};
 use super::world::{fingerprint, Built, World};
 use crate::arm::{Arm0, ArmHost};
+use crate::fx_install_at::FxInstallAt;
 use crate::irq_delay::AGE_PER_TICK;
 use crate::load::{
     default_routes, master_volume_message, parse_boot_log, periph_for, read_dir, BootLogArm,
@@ -240,6 +241,15 @@ impl FirmwareWorld {
     }
 }
 
+/// `NS4_LLE_FX_INSTALL=AT,EVERY` turns on [`FxInstallAt`] for the scenarios without a bound sound
+/// (organ: `pno-key`, `fx-chain`): from engine tick `AT` on, every `EVERY` ticks. Unset or
+/// malformed: off (D22 / D136).
+pub fn fx_install_from_env() -> Option<(u64, u64)> {
+    let v = std::env::var("NS4_LLE_FX_INSTALL").ok()?;
+    let (a, e) = v.split_once(',')?;
+    Some((a.trim().parse().ok()?, e.trim().parse().ok()?))
+}
+
 impl FirmwareWorld {
     /// [`World::build`] with the ASSUMED pitch entry stand-in (`BindAtArm::with_pitch_entry`) on
     /// or off. Off is the run that shows what the firmware writes into `e` by itself
@@ -299,7 +309,15 @@ impl FirmwareWorld {
                     let arm = PianoBindAtArm::new(Box::new(arm), npno.to_vec(), PIANO_BIND_TICK);
                     Box::new(BootLogArm::new(arm, self.arm_messages()))
                 }
-                None => Box::new(BootLogArm::new(arm, self.arm_messages())),
+                None => match fx_install_from_env() {
+                    // opt-in: the firmware's FX stage pump gets its write slots and runs
+                    // (`fx_install_at`, `docs/research/lle-fx-stage-install.md`)
+                    Some((at, every)) => Box::new(BootLogArm::new(
+                        FxInstallAt::new(arm, at, every),
+                        self.arm_messages(),
+                    )),
+                    None => Box::new(BootLogArm::new(arm, self.arm_messages())),
+                },
             },
         };
         Ok(Built { arm, chips, routes })
@@ -332,6 +350,13 @@ impl World for FirmwareWorld {
             parts.extend([&b"piano"[..], b, &PIANO_TICK_BYTES]);
             // the tap changes what the chip outputs as much as the bytes do
             parts.push(b"smp bus tap 9404E int");
+        }
+        let fx_bytes =
+            fx_install_from_env().map(|(a, e)| [a.to_le_bytes(), e.to_le_bytes()].concat());
+        if let Some(b) = &fx_bytes {
+            // a pin made with the FX stage install is not comparable with one made without it
+            parts.push(b"fx install");
+            parts.push(b);
         }
         parts.push(b"boot_log");
         parts.push(self.boot_log.as_deref().unwrap_or(&[]));
