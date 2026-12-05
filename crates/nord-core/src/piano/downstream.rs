@@ -39,8 +39,10 @@ pub const SYNTHETIC_VOICE_SCALE: f32 = 0.2;
 /// VERIFIED (run): the layer level handler `0xC011A7A4` (ids `0xB7`, `0xB8`), executed in the
 /// ARM harness (`tools/arm_layer_level.py`, `docs/research/piano-bus-convention.md` s3) stores
 /// `(v / 127)^2` for `v` = 0, 1, 2, 10, 32, 63, 64, 100, 126, 127 (relative error below 1e-6)
-/// and the mute sentinel `-0.05` for 0. Whether the stored word reaches the SMP voice gains
-/// unchanged is not traced, so the squared law is opt-in (`PianoLayer::firmware_layer_law`).
+/// and the mute sentinel `-0.05` for 0. The real sender `0xC023195C` then writes the same word
+/// (times the scale cell 1.0 with Reverb GLOBAL off) to the FX gain words of the SMP stream
+/// (`tools/arm_piano_layer_chain.py`, 40 of 40 runs, `piano/layer_chain.rs`), so the squared law
+/// is the default since D281 (`PianoLayer::firmware_layer_law`, `--legacy-piano-layer-law`).
 #[inline]
 pub fn layer_gain(level: f32, firmware_law: bool) -> f32 {
     if firmware_law {

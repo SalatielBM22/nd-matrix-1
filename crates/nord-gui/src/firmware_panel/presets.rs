@@ -115,6 +115,8 @@ mod tests {
         assert!(!c.synth_velocity_fw && !c.piano_touch);
         // D262: the pedal-down firmware voice list is a default flip too (issue #679).
         assert!(!c.piano_pedal_voices && firmware().piano_pedal_voices);
+        // D281: the verified piano layer level law is a default flip too.
+        assert!(!c.piano_layer_law && firmware().piano_layer_law);
         // D279: the CC64 law and the soft pedal law are default flips too.
         assert!(!c.pedal_cc64 && !c.piano_soft_pedal);
         assert!(firmware().pedal_cc64 && firmware().piano_soft_pedal);
