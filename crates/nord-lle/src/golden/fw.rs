@@ -11,7 +11,7 @@ use crate::load::{
     Images, SLOTS,
 };
 use crate::sample_bind_at::{BindAtArm, IRQ_TICK_STEP};
-use crate::sample_pcm::ring_pcm;
+use crate::sample_pcm::{ring_pcm, stream_words};
 use crate::tier_chips::{build_tiered_chips, TieredChips};
 use crate::tiers::SharcTier;
 use nord_sharc::runner::audio_bus::BusNode;
@@ -44,6 +44,10 @@ pub const BOOT_LOG_FILE: &str = "boot_log.jsonl";
 /// (`0x3f128f5c`, `0xbedae148`: the two words of the Python message log of the same program,
 /// EMPIRICAL, and of this run's SY posts).
 pub const NOTE: u8 = 60;
+/// External word address the live SY's first staging read asks for in the golden `sy-key` run
+/// (`0x0C00_0000 + 0x2C80`, the first B transfer of chain `0x1139E5`). EMPIRICAL: read from the
+/// chain log of that run (`tests/sy_chain_stream.rs`); the ISR forms it as table + record + 0x20.
+pub const CHAIN_STREAM_BASE: u32 = 0x0C00_2C80;
 const RING_C0: f32 = f32::from_bits(0x3f12_8f5c);
 const RING_C1: f32 = f32::from_bits(0xbeda_e148);
 pub const SAMPLE_BIND_TICK: u64 = 200;
@@ -186,14 +190,35 @@ impl FirmwareWorld {
     /// or off. Off is the run that shows what the firmware writes into `e` by itself
     /// (`docs/research/golden-audio.md` s15).
     pub fn build_with(&self, sc: &Scenario, pitch_entry: bool) -> Result<Built, String> {
+        self.build_opts(sc, pitch_entry, false)
+    }
+
+    /// [`Self::build_with`] with the stream path: the SY gets no PCM feed and no synthetic staging
+    /// fill, and its external-port DMA chain reads the packed stream of the played note from an
+    /// external image at [`CHAIN_STREAM_BASE`] (`docs/research/golden-audio.md` s16).
+    pub fn build_chain_stream(&self, sc: &Scenario) -> Result<Built, String> {
+        self.build_opts(sc, true, true)
+    }
+
+    fn build_opts(
+        &self,
+        sc: &Scenario,
+        pitch_entry: bool,
+        chain_stream: bool,
+    ) -> Result<Built, String> {
         let a = self.images.arm.as_ref().ok_or("no ARM images")?;
         let arm = Arm0::boot(&a.code, &a.sram, self.eeprom_for(sc).map(|(_, b)| b))?;
         let mut chips: TieredChips = build_tiered_chips(&self.subset(sc), SharcTier::Interp)?;
         if let Some(sample) = self.sample_for(sc) {
             // the ring a voice reads: the decoded stroke of the played note (SY1SY2 only)
             let pcm = ring_pcm(sample, NOTE, 100, RING_C0, RING_C1)?;
+            let words = stream_words(sample, NOTE, 100)?;
             for c in chips.chips.iter_mut().filter(|c| c.name == "sy") {
-                c.node.set_pcm_feeds(vec![PcmFeed::new(0, pcm.clone())]);
+                if chain_stream {
+                    c.node.set_chain_stream(CHAIN_STREAM_BASE, &words);
+                } else {
+                    c.node.set_pcm_feeds(vec![PcmFeed::new(0, pcm.clone())]);
+                }
             }
         }
         let routes = default_routes(&chips.chips);

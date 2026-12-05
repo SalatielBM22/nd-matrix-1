@@ -56,6 +56,16 @@ impl BusNode for SyNode {
         true
     }
 
+    fn set_chain_stream(&mut self, base: u32, words: &[u32]) -> bool {
+        self.core.enable_epchain();
+        if let Some(ep) = self.core.epchain() {
+            ep.load_words(base, words);
+        }
+        self.model.staging_refill = false;
+        self.model.pcm_feeds.clear();
+        true
+    }
+
     fn run_pass(&mut self, _: &[Frame]) -> Result<Vec<Frame>, String> {
         while self.next_msg < self.msgs.len() && self.msgs[self.next_msg].pass <= self.pass {
             let m = self.msgs[self.next_msg];
@@ -146,5 +156,19 @@ mod tests {
         let mut n = SyNode::new("sy", core_with_rti_vectors(), SyModel::new(2), vec![], 1);
         assert!(n.post(0x92196, 3));
         assert_eq!(n.model.queued(), 1);
+    }
+
+    #[test]
+    fn a_chain_stream_loads_the_image_and_switches_the_stand_ins_off() {
+        let mut n = SyNode::new("sy", core_with_rti_vectors(), SyModel::new(1), vec![], 1);
+        n.model.pcm_feeds = vec![super::super::pcm_feed::PcmFeed::new(0, vec![0.5; 4])];
+        assert!(n.model.staging_refill, "the synthetic fill is the default");
+        assert!(n.set_chain_stream(0x0C00_2C80, &[7, 8, 9]));
+        assert!(!n.model.staging_refill && n.model.pcm_feeds.is_empty());
+        let ep = n.core.epchain().expect("chain model on");
+        assert_eq!(
+            [0, 1, 2].map(|k| ep.read_ext(0x0C00_2C80 + k)),
+            [Some(7), Some(8), Some(9)]
+        );
     }
 }

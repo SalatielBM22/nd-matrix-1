@@ -275,6 +275,23 @@ The peak is the same for every hold of 3 or more, the onset moves with the hold.
 
 **What a writer would need, and what stays open.** (1) The `DM(0xB2000..)` offset table is 0 and nothing fills it (the ARM sends 0 messages that name it; D176): the chain offset `0x2C80` is the ISR's `off` = table 0 + record word + `0x20`, so a real run has directory data in that table, which is the flash directory lead. (2) The external memory behind banks 2 and 3 (an `epchain` image) would let the live run deliver real sample words instead of the PCM feed. Neither is built; with the chain model on and an empty external memory the run is unchanged (`e` = 0, DC). No candidate writer was found by this run, so OQ22 stays open on the hardware side, with the live-run evidence recorded here. Not run: a longer note list (one note only), key 60 only, the `smp-key` SMP chip, a load watch of the B staging words against the PCM feed.
 
+## 16. The chain delivers the real packed stream, the SY unpacker still does not decode it to the note (2026-12-04)
+
+- **Checked:** 2026-12-04, `sy-key` at 2,500 ticks, stand-in `e` on (s12), PCM feed and synthetic staging fill **off**. **Sources:** `FirmwareWorld::build_chain_stream`, `BusNode::set_chain_stream` (`SyNode`: epchain model on, image loaded, `SyModel::staging_refill` off, PCM feeds cleared), `sample_pcm::stream_words`, `crates/nord-lle/tests/sy_chain_stream.rs`, [dsp-flash-dma-model](dsp-flash-dma-model.md), [sample-stream-audio](sample-stream-audio.md). **Question:** if the external memory behind bank 3 holds the packed stream of the played note, does the SY's own chain feed its unpacker correctly, and does that replace the PCM feed (D150)?
+
+**Image (ASSUMED layout, data only, built at run time from the bound `.nsmp4`, nothing committed):** the ` stk` payload of the stroke for key 60 after its 0x44 byte header and zero padding, as big endian words (8,026 words for Carina Accordion 1), at external word address `0x0C00_2C80`. The address is the first B read of the live chain (s15: `off` = `0x2C80`; the ISR forms `off` from the table `DM(0xB2000..)` = 0, a record word and 0x20), so the stream starts where the SY first asks. A byte swapped image gives large low frequency garbage, so big endian is right.
+
+| Measure | Result | Tag |
+|---|---|---|
+| Delivery order | the B transfers read `0x0C002C80 + 8 n` for n = 0, 1, 2, ... without a gap (168 in 2,500 ticks, 39 chains) into staging slot `n mod 16` (`0x93FF7 + 8 slot`); the only unmapped reads are the one X word per slot | VERIFIED (`the_chain_reads_the_stream_in_order_and_fills_the_staging_buffer`) |
+| Staging content | at tick 330 each 8 word slot is an aligned run of the stream and slot 0 is stream words 128..136: the SY has already consumed block 1 and the chain refills slot by slot as the unpacker advances | VERIFIED (same test) |
+| Run | voice 0 reaches `0x1C0851`, no trap, first frame 586, host min/max -0.21 / 0.23 | EMPIRICAL (temporary probe) |
+| Spectrum (DFT 4,096 frames from frame 686) | broad, strongest bins 980 / 982 / 978 Hz at a third of the bin height the PCM feed run has at 261 Hz; **no 261.6 Hz component**. The ring words at tick 326 to 340 are about 1e-3 (`0x3a77..`) where the decoded stroke starts at 1e-6 (ring from `ring_pcm`) and do not move for 15 ticks | EMPIRICAL (temporary probe) |
+
+**Answer.** The mechanics the SY needs are present and correct: its own chain asks for the stream in order and the staging buffer holds the real words. The unpacker's output is still not the decoded stroke, so the D112 desync is **not** a delivery artifact (not the synthetic fill, not the word order, not the slot refill order). The PCM feed (D150, s13) therefore stays the default, and this path is opt-in (`build_chain_stream`, no golden scenario uses it).
+
+**Open (the cause of the desync):** the unpacker state, not the data: the scan pointer `DM(0x95C69)`, the pointer table `DM(0x95C7C..)` and the header decode of the first block (`0x00B80027`: `ns` 0x27, selector 0, 2 bit packing) against `decode_nsmp_stk_payload`; `rec+0x10` credit and `rec+0x2B` phase seen at tick 326 (`0x60` credit, ring frame 0). Not run: the Python oracle `stream` mode against this exact staging image, an unpacker trace of block 1.
+
 ## Implications
 
 - A tier, bus or live change that moves one sample, one message or one core register shows up as a differing row, with the digest line of the chip that moved first.
