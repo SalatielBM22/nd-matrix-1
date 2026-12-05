@@ -6,6 +6,7 @@
 //! (`ns4-lle5`) installs this source as is, and a live read needs a synchronous call into a DSP
 //! node that its tick order (ARM first, DSP after) cannot give (`docs/specs/lle-engine.md`).
 
+use super::flash_dev::{FlashDevice, BANK1, BANK2, BANK_WORDS};
 use super::grouper::Message;
 use super::Machine;
 use std::collections::HashMap;
@@ -49,8 +50,23 @@ pub struct DspReturn {
     /// cannot see it, `sy-live-chip.md` s1); the real SY needs about one pass for it.
     pub sy_release: u64,
     pub reads: u64,
+    /// Sample flash per chip (comm index), opt-in ([`DspReturn::attach_flash`]).
+    pub flash: HashMap<u32, FlashDevice>,
+    /// Words the emulated flash read service staged, per chip (see [`DspReturn::serve`]).
+    pub served: u64,
     seen: usize,
 }
+
+/// DM words of the DSP flash read service (SY listing `0x1C08DB`): claim, address, count, staging.
+/// VERIFIED (listing, `docs/research/sy-flash-bus-hunt.md` s1).
+pub const SVC_CLAIM: u32 = 0x93DF6;
+pub const SVC_ADDR: u32 = 0xB6000;
+pub const SVC_COUNT: u32 = 0xB6001;
+pub const SVC_STAGING: u32 = 0x93FF7;
+/// Largest count one service request stages. ASSUMED limit (the staging ring is 128 words).
+pub const SVC_MAX: u32 = 128;
+/// Words one flash window read may ask for. ASSUMED limit.
+const FLASH_READ_MAX: u32 = 64;
 
 impl Default for DspReturn {
     fn default() -> Self {
@@ -59,6 +75,8 @@ impl Default for DspReturn {
             sy_idle: (1u64 << VOICES) - 1,
             sy_release: 0,
             reads: 0,
+            flash: HashMap::new(),
+            served: 0,
             seen: 0,
         }
     }
@@ -76,13 +94,48 @@ pub fn resolve(chip: u32, address: u32) -> (u32, u32) {
 }
 
 impl DspReturn {
+    /// Puts a flash device behind chip `chip` (3 = SY, 4 = SMP): its bank 1 window reads and the
+    /// read service answer from it.
+    pub fn attach_flash(&mut self, chip: u32, dev: FlashDevice) {
+        self.flash.insert(chip, dev);
+    }
+
+    /// The DSP read service (`0x1C08DB`) as the ARM sees it: a count written to
+    /// [`SVC_COUNT`] while the bus is claimed stages that many flash words from the address in
+    /// [`SVC_ADDR`] at [`SVC_STAGING`] and clears the count. ASSUMED: it completes at once (the
+    /// DSP needs its next audio pass, `docs/research/golden-audio.md` s20).
+    fn serve(&mut self, chip: u32) {
+        let at = |s: &Self, dm: u32| s.shadow.get(&(chip, 0, dm)).copied().unwrap_or(0);
+        let (claim, addr, n) = (at(self, SVC_CLAIM), at(self, SVC_ADDR), at(self, SVC_COUNT));
+        if claim == 0 || n == 0 || n > SVC_MAX {
+            return;
+        }
+        let Some(dev) = self.flash.get(&chip) else {
+            return;
+        };
+        let words: Vec<u32> = (0..n)
+            .map(|k| dev.array_word(addr.wrapping_add(k)))
+            .collect();
+        for (k, w) in words.into_iter().enumerate() {
+            self.shadow.insert((chip, 0, SVC_STAGING + k as u32), w);
+        }
+        self.shadow.insert((chip, 0, SVC_COUNT), 0);
+        self.served += u64::from(n);
+    }
+
     pub fn observe(&mut self, m: &Message) {
         let chip = m.comm as u32;
+        if let Some(dev) = self.flash.get_mut(&chip) {
+            dev.message(m.word1, m.word2);
+        }
         if m.path == 2 {
             let (core, dm) = resolve(chip, m.word1);
             self.shadow.insert((chip, core, dm), m.word2);
         } else {
             self.shadow.insert((chip, 0, m.word1), m.word2);
+            if m.word1 == SVC_COUNT {
+                self.serve(chip);
+            }
             let off = m.word1.wrapping_sub(STATE_BASE);
             if chip == SY_CHIP && off.is_multiple_of(STATE_STRIDE) && off / STATE_STRIDE < VOICES {
                 let bit = 1u64 << (off / STATE_STRIDE);
@@ -106,6 +159,27 @@ impl DspReturn {
             self.observe(m);
         }
         self.seen = log.len();
+    }
+
+    /// Drops the flash bus traffic (bank 1 / bank 2 stores) of chips with a flash from `log`
+    /// once it holds more than `keep` messages, after the device has seen it. A boot that scans
+    /// the flash sends one latch and one command per block, which would fill the bus message cap
+    /// and hide later commands from the device. Returns the messages dropped. ASSUMED harmless
+    /// for a boot-only probe: the flash is modelled here, so the DSP need not replay them.
+    pub fn compact(&mut self, log: &mut Vec<Message>, keep: usize) -> usize {
+        self.sync(log);
+        if log.len() <= keep || self.flash.is_empty() {
+            return 0;
+        }
+        let before = log.len();
+        log.retain(|m| {
+            let a = m.word1 & 0x0FFF_FFFF;
+            let bus = (BANK1..BANK1 + BANK_WORDS).contains(&a)
+                || (BANK2..BANK2 + BANK_WORDS).contains(&a);
+            !(bus && m.path != 2 && self.flash.contains_key(&(m.comm as u32)))
+        });
+        self.seen = log.len();
+        before - log.len()
     }
 
     /// Called when the machine drains its port log.
@@ -161,7 +235,7 @@ impl Machine {
     /// Run the read routine at `pc` in place of the firmware code.
     pub(crate) fn dsp_read(&mut self, pc: u32) {
         let mut src = self.dsp_return.take().expect("installed");
-        src.sync(&self.bus.messages);
+        src.compact(&mut self.bus.messages, super::sysbus::MESSAGE_CAP / 2);
         let r = self.cpu.r;
         let (read4, readn) = (self.layout.spi_read4, self.layout.spi_transfer);
         let (chip, address, count, dst) = if pc == readn {
@@ -173,12 +247,31 @@ impl Machine {
         } else {
             (r[1], r[2], if pc == read4 { 4 } else { 2 }, r[3])
         };
+        let window = pc == readn
+            && count > 0
+            && count <= FLASH_READ_MAX
+            && FlashDevice::in_window(address)
+            && src.flash.contains_key(&chip);
+        let max = if src.flash.contains_key(&chip) {
+            FLASH_READ_MAX
+        } else {
+            READN_MAX
+        };
         let ok = pc != readn
-            || (chip < 5 && count > 0 && count <= READN_MAX && src.knows(chip, address));
+            || window
+            || (chip < 5 && count > 0 && count <= max && src.knows(chip, address));
         if ok {
-            let mut words = [0u32; 4];
-            let words = &mut words[..count.min(4) as usize];
-            src.read(chip, address, words);
+            let mut words = [0u32; FLASH_READ_MAX as usize];
+            let words = &mut words[..count.min(FLASH_READ_MAX) as usize];
+            if window {
+                let dev = src.flash.get_mut(&chip).expect("checked");
+                *dev.callers.entry(r[14]).or_insert(0) += 1;
+                for (k, w) in words.iter_mut().enumerate() {
+                    *w = dev.read(address.wrapping_add(k as u32));
+                }
+            } else {
+                src.read(chip, address, words);
+            }
             for (k, w) in words.iter().enumerate() {
                 self.bus.mem.write32(dst.wrapping_add(4 * k as u32), *w);
             }
@@ -254,6 +347,94 @@ mod tests {
         r.observe(&state(33, 0x1C0794));
         r.read(SY_CHIP, RELEASE_MASK, &mut mask);
         assert_eq!(mask, [0, 0], "reset clears");
+    }
+
+    #[test]
+    fn flash_commands_reach_the_device_and_the_read_service_stages_its_words() {
+        let mut r = DspReturn::default();
+        r.attach_flash(SY_CHIP, FlashDevice::sy());
+        r.flash
+            .get_mut(&SY_CHIP)
+            .unwrap()
+            .array
+            .insert((3 << 24) | 5, 0xAB);
+        r.flash
+            .get_mut(&SY_CHIP)
+            .unwrap()
+            .array
+            .insert((3 << 24) | 6, 0xCD);
+        // a count without the bus claim stages nothing
+        r.observe(&msg(1, 3, SVC_ADDR, (3 << 24) | 5));
+        r.observe(&msg(1, 3, SVC_COUNT, 2));
+        assert_eq!(r.served, 0);
+        r.observe(&msg(1, 3, SVC_CLAIM, 1));
+        r.observe(&msg(1, 3, SVC_COUNT, 2));
+        let mut w = [0u32; 3];
+        r.read(SY_CHIP, SVC_STAGING, &mut w);
+        assert_eq!((w, r.served), ([0xAB, 0xCD, 0], 2));
+        let mut c = [9u32; 1];
+        r.read(SY_CHIP, SVC_COUNT, &mut c);
+        assert_eq!(
+            c,
+            [0],
+            "the DSP clears the count when it has served the request"
+        );
+        // bank 2 / bank 1 stores reach the device of the chip they are addressed to only
+        r.observe(&msg(1, 3, 0x0800_0000, 0x8001));
+        r.observe(&msg(1, 4, 0x0800_0000, 0x8002));
+        assert_eq!(r.flash[&SY_CHIP].latch, 1);
+    }
+
+    #[test]
+    fn compact_drops_only_flash_bus_stores_of_chips_with_a_device() {
+        let mut r = DspReturn::default();
+        r.attach_flash(SY_CHIP, FlashDevice::sy());
+        let mut log = vec![
+            msg(1, 3, 0x0400_0000, 0xF0),
+            msg(1, 3, 0x0800_0010, 0x8000),
+            msg(1, 3, 0x9_3DF6, 1),
+            msg(1, 4, 0x0400_0000, 0xF0),
+        ];
+        assert_eq!(
+            r.compact(&mut log, 10),
+            0,
+            "below the keep size nothing goes"
+        );
+        assert_eq!(r.compact(&mut log, 1), 2);
+        assert_eq!(log.len(), 2);
+        assert_eq!(r.flash[&SY_CHIP].log.len(), 2, "the device saw them first");
+        assert_eq!(r.compact(&mut log, 1), 0, "and nothing is observed twice");
+    }
+
+    #[test]
+    fn a_window_read_is_answered_by_the_device_and_counted_by_caller() {
+        let mut m = Machine::new();
+        m.install_dsp_return();
+        let mut dev = FlashDevice::sy();
+        dev.array.insert(3, 0x77);
+        m.dsp_return.as_mut().unwrap().attach_flash(3, dev);
+        m.bus.mem.map(0x9000_0000, 0x1000);
+        m.bus.mem.map(0xC000_0000, 0x1000);
+        m.cpu.r = [0; 16];
+        m.cpu.r[0] = 0x9000_0100;
+        m.bus
+            .mem
+            .write32(m.layout.comm_table + 4 + 4 * 3, 0x9000_0100);
+        m.cpu.r[2] = 0x0400_0000 + 2;
+        m.cpu.r[3] = 3;
+        m.cpu.r[13] = 0x9000_0800;
+        m.bus.mem.write32(0x9000_0800, 0x9000_0900);
+        m.cpu.r[14] = 0xC000_0100;
+        m.cpu.r[15] = m.layout.spi_transfer;
+        m.run(1, 0xC000_0100, None);
+        let got: Vec<u32> = (0..3)
+            .map(|k| m.bus.mem.read32(0x9000_0900 + 4 * k))
+            .collect();
+        assert_eq!(got, [0xFFFF, 0x77, 0xFFFF], "erased, programmed, erased");
+        assert_eq!(
+            m.dsp_return.as_ref().unwrap().flash[&3].callers[&0xC000_0100],
+            1
+        );
     }
 
     #[test]

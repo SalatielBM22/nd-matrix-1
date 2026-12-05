@@ -392,6 +392,30 @@ What it sounds like with the ring tap: the host buffer is silent to frame 574, p
 
 **Consequence.** The chain fed stream now reproduces the PCM feed run (D150). It stays opt-in: the PCM feed is the golden default until the flash device supplies the stream by itself; switching the default would change no audio (the table above) but removes the stand-in the other scenarios compare against.
 
+## 21. A flash device behind the AMI windows: the ARM's own FFS init runs and uploads the page tables itself (2026-12-04)
+
+- **Checked:** 2026-12-04, Rust ARM boot with `FlashDevice` behind chips 3 (SY) and 4 (SMP), real device-port stores captured (`Bus::capture_real_ports`), no `sample_bind.rs` stand-in. **Sources:** `crates/nord-arm/src/machine/flash_dev.rs`, `dsp_return.rs`, `crates/nord-lle/tests/sy_flash_ffs.rs`, ARM listing `0xC0023588` (flash probe), `0xC0098600` (CFI driver), `0xC0247F50` (init fail), [sy-flash-bus-hunt](sy-flash-bus-hunt.md), s19. **Question (peer, OQ22):** with a flash behind the three windows, does the ARM's FFS write `DM(0xB2000 + page)` and the (page, position) pairs itself?
+
+| Fact | Result | Tag |
+|---|---|---|
+| Device ports | the Rust boot dropped the real port stores (`0x6200_000C` SY, `0x6200_0010` SMP, `0x6200_401C/4014/4018`), so the flash conversation never reached the DSP model; opt-in `capture_real_ports` turns them into messages. Messages are grouped on a 2^18 cap, flash bus stores of chips with a device are consumed and dropped (`DspReturn::compact`) | VERIFIED (unit test `real_port_stores_become_messages_only_when_the_capture_is_on`) |
+| Command set | the boot writes `0xF0`, `0x98`, `0xAA`, `0x55`, `0x90` and nothing else (no erase, no program) on both chips | VERIFIED (test `the_driver_only_uses_reset_query_and_autoselect_commands_and_scans_block_headers`) |
+| Autoselect and CFI | the probe `0xC0023588` accepts manufacturer `0x01`, device `0x7E` and family byte `0x22` (offset `0xE`) with `1` at offset `0xF`; any other family selects the unsupported class and prints "Sample Flash Error / Init fail" (`0xC0247F50`). CFI words are read at index `(i & 15) \| (lane << 4) \| ((i & !15) << shift)` with shift 2 (SY) and 3 (SMP) | VERIFIED by run for the accepted combination; the real chip's ids ASSUMED (first accepted set) |
+| Geometry | the driver sizes both chips from the CFI table; the FFS then scans the first two words of every erase block (stride `0x8000` words SY, `0x10000` SMP) | VERIFIED (test) |
+| Boot | reaches the main loop `0xC00A0248` at 407,825,677 instructions; the init fail is not hit; the ARM reads the flash through the SPI readN `0xC0066E64` only, **0** uses of the DSP read service `0x1C08DB` (`served` = 0) | VERIFIED (test) |
+| SY page table | the ARM sends `DM(0xB2000 + p) = p * 0x4000` for p = 0..8191 from pc `0xC01D0DA8` (store wrapper over the generic table upload `0xC0050338`) | VERIFIED (test) |
+| SMP directory | `DM(0xB237B + k) = 0x80 + k * 0x10000` for k = 0..8079, then entry 8080 is `0x3F200080` and the run continues linear; 8192 stores from pc `0xC02242B4`. The `SmpFlash` model's linear `65408 * i` does not match | VERIFIED (test); meaning of the jump ASSUMED (second region) |
+| Pairs `DM(0x9240A..0x9240F)` | **not sent**: with erased flash the FFS mounts no file, so no sample is selected | VERIFIED (test) |
+
+**Answer.**
+1. **Who writes the page table:** the ARM, by port messages from its flash file system init (`0xC01D0DA8`), not the SY read service and not the SY itself. The values on an erased flash are the identity table with stride `0x4000`, so the stand-in of s19 (`PAGE_STRIDE`) is **VERIFIED** for that case. This closes the "nobody writes it" half of OQ22.
+2. **The pairs and the directory:** not reached. The FFS finds no files in an erased flash, so nothing selects a sample and no (page, position) pair is sent. What stops it is the **image**, not a device or a stub: block headers, file directory and the checksum layer (`0xC0097B04`) of the FFS format are undecoded, so a run-time image built from the bound `.nsmp4` cannot yet be made mountable. How far it got: flash detection, CFI sizing, block header scan, both table uploads.
+3. **`spi_download_block` `0xC0240548`** is a DSP boot kernel handshake, not flash; it stays stubbed and is not on this path.
+4. **Header content (ASSUMED, chosen):** pages are `0x3FE0` data words behind a `0x20` word header; the model's array is erased (`0xFFFF`) apart from words set by a loader. Nothing reads the header content yet.
+5. **`e`:** unchanged, still the stand-in; no path found here writes it.
+
+**Open:** the FFS block header and directory format (decode `0xC0097B04` and the block scan), a mountable image built at run time from the `.nsmp4` (local only, D20, D128), then the (page, position) pairs and a read through the SY with real page headers.
+
 ## Implications
 
 - A tier, bus or live change that moves one sample, one message or one core register shows up as a differing row, with the digest line of the chip that moved first.

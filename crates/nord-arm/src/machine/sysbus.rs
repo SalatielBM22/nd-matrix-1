@@ -24,6 +24,18 @@ pub const PORT2_BASE: u32 = 0xA001_0000;
 pub const PORT1_BASE: u32 = 0xA001_1000;
 pub const COMM_COUNT: u32 = 5;
 const PORT_END: u32 = PORT1_BASE + 0x10 * COMM_COUNT;
+/// The DSP ports the firmware's own device objects write (the boot objects of `0xC024C284`, not
+/// the harness fake ports): `(address, path, comm)`. VERIFIED: `tools/arm_bulk_tables.REAL_PORTS`
+/// (the Python boot capture groups the same stores into the 290 SY / 24 SMP boot messages).
+pub const REAL_PORTS: [(u32, u8, u32); 5] = [
+    (0x6200_401C, 2, 0),
+    (0x6200_4014, 2, 1),
+    (0x6200_4018, 2, 2),
+    (0x6200_000C, 1, 3),
+    (0x6200_0010, 1, 4),
+];
+/// Pages the real port capture flags (`tools/arm_bulk_tables.REAL_WINDOW`).
+pub const REAL_WINDOW: (u32, u32) = (0x6200_0000, 0x6200_4100);
 /// ASSUMED: AM1705 peripheral windows polled by firmware wait loops (`tools/arm_xref.py`).
 pub const DEVICE_WINDOWS: [(u32, u32); 3] = [
     (0x01C0_0000, 0x01F0_0000),
@@ -55,6 +67,8 @@ pub struct SysBus {
     /// Completed ARM to DSP messages since the last drain.
     pub messages: Vec<Message>,
     pub dropped_messages: u64,
+    /// See [`SysBus::capture_real_ports`].
+    pub real_ports: bool,
     /// Reads that reached a device window (profiling).
     pub device_reads: u64,
     /// Optional board models; `None` leaves the page to the poll breaker.
@@ -88,6 +102,7 @@ impl SysBus {
             grouper: Grouper::default(),
             messages: Vec::new(),
             dropped_messages: 0,
+            real_ports: false,
             device_reads: 0,
             panel: None,
             i2c: None,
@@ -173,8 +188,22 @@ impl SysBus {
         if let Some(t) = &mut self.trace {
             t.record(addr, self.pc, value);
         }
-        if (PORT2_BASE..PORT_END).contains(&addr) {
-            if let Some(mut m) = self.grouper.push(addr & !0xF, value, self.pc) {
+        let port = if self.real_ports {
+            REAL_PORTS
+                .iter()
+                .find(|(a, ..)| *a == addr)
+                .map(|(_, path, comm)| {
+                    let base = if *path == 2 { PORT2_BASE } else { PORT1_BASE };
+                    base + 0x10 * comm
+                })
+        } else {
+            None
+        };
+        if port.is_some() || (PORT2_BASE..PORT_END).contains(&addr) {
+            if let Some(mut m) = self
+                .grouper
+                .push(port.unwrap_or(addr & !0xF), value, self.pc)
+            {
                 m.age = self.irq_age();
                 if self.messages.len() < MESSAGE_CAP {
                     self.messages.push(m);
@@ -207,11 +236,20 @@ impl SysBus {
         }
     }
 
+    /// Also group the stores to the real DSP port registers ([`REAL_PORTS`]) into messages, as
+    /// the fake ports are. Off by default: the engine replays the boot log instead, so turning it
+    /// on for a boot adds messages the default boot does not have (opt-in, a flash probe).
+    pub fn capture_real_ports(&mut self) {
+        self.real_ports = true;
+        self.mem.add_flag(REAL_WINDOW.0, REAL_WINDOW.1 - 1, HOOK_W);
+    }
+
     /// True when a read (`write` false) or write of `addr` would run a device model right now.
     /// The tick is only a device while `tick_step` is non-zero.
     pub fn has_side_effect(&self, addr: u32, write: bool) -> bool {
         if write {
-            (PORT2_BASE..PORT_END).contains(&addr)
+            (self.real_ports && REAL_PORTS.iter().any(|(a, ..)| *a == addr))
+                || (PORT2_BASE..PORT_END).contains(&addr)
                 || (I2C_BASE..I2C_END).contains(&addr)
                 || (CS2_BASE..CS2_END).contains(&addr)
                 || (GPIO_BASE + 0x10..GPIO_BASE + 0x100).contains(&addr)
@@ -379,6 +417,40 @@ mod tests {
                 pc: 0xC000_0200,
                 age: 0
             }]
+        );
+    }
+
+    #[test]
+    fn real_port_stores_become_messages_only_when_the_capture_is_on() {
+        let mut b = bus();
+        b.mem.map(PORT2_BASE, 0x2000);
+        b.pc = 0xC004_AE28;
+        // the boot's device objects write the real SY port (`0x6200_000C`, path 1, comm 3)
+        b.write32(0x6200_000C, 0x0400_0145);
+        b.write32(0x6200_000C, 0x98);
+        assert!(
+            b.messages.is_empty(),
+            "off by default: the engine replays the boot log"
+        );
+        assert!(!b.has_side_effect(0x6200_000C, true));
+        b.capture_real_ports();
+        assert!(b.has_side_effect(0x6200_000C, true) && !b.has_side_effect(0x6200_0014, true));
+        b.write32(0x6200_000C, 0x0400_0145);
+        b.write32(0x6200_000C, 0x98);
+        // the SMP port is comm 4, the PNO path 2 port needs its pad word first
+        b.write32(0x6200_0010, 0x0800_0000);
+        b.write32(0x6200_0010, 0x8000);
+        let got: Vec<(u8, u8, u32, u32, u32)> = b
+            .messages
+            .iter()
+            .map(|m| (m.path, m.comm, m.word1, m.word2, m.pc))
+            .collect();
+        assert_eq!(
+            got,
+            vec![
+                (1, 3, 0x0400_0145, 0x98, 0xC004_AE28),
+                (1, 4, 0x0800_0000, 0x8000, 0xC004_AE28)
+            ]
         );
     }
 

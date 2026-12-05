@@ -154,9 +154,21 @@ impl Arm0 {
     /// is the 256 KB I2C image (program store), blank when `None`. Installs the DSP return
     /// layers and the real timer (the `arm-lle-bench` sequence).
     pub fn boot(code: &[u8], sram: &[u8], eeprom: Option<&[u8]>) -> Result<Self, String> {
+        Self::boot_with(code, sram, eeprom, |_| {})
+    }
+
+    /// [`Arm0::boot`] with `setup` run on the machine after the system is prepared and before the
+    /// boot runs (attach a device the boot code probes, e.g. the sample flash).
+    pub fn boot_with(
+        code: &[u8],
+        sram: &[u8],
+        eeprom: Option<&[u8]>,
+        setup: impl FnOnce(&mut Machine),
+    ) -> Result<Self, String> {
         let mut m = Machine::new();
         m.prepare_system(code, sram)
             .map_err(|s| format!("ARM0 init array stopped: {}", m.stop_reason(s)))?;
+        setup(&mut m);
         if let (Some(e), Some(i2c)) = (eeprom, m.bus.i2c.as_mut()) {
             i2c.load_image(e);
         }
@@ -179,7 +191,10 @@ impl Arm0 {
     /// Wraps a machine that already booted (also used by tests on tiny programs).
     pub fn from_booted(mut m: Machine, boot_insns: u64) -> Self {
         m.install_dsp_ports();
-        m.install_dsp_return();
+        if m.dsp_return.is_none() {
+            // a `boot_with` setup may have installed it (with a flash) before the boot ran
+            m.install_dsp_return();
+        }
         m.enable_real_timer();
         Self {
             machine: m,

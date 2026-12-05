@@ -106,3 +106,7 @@ Addresses and routines to locate (all in `bank0_CODE` unless stated), with the r
 ## Update 2026-11-21 (D196)
 
 The candidate in section 1 (row 'Can that service write') is closed by [sy-flash-service-hunt](sy-flash-service-hunt.md): the image seeds `DM(0xB650F) = 0x93FF7`, so the service writes the staging buffer, not the window; the `0x9354A` poke of this note's run is not firmware behaviour.
+
+## Update 2026-12-04 (golden-audio s21)
+
+A `FlashDevice` behind the AMI windows (`crates/nord-arm/src/machine/flash_dev.rs`) lets the ARM's FFS init run on the Rust boot: it sizes both chips from CFI, scans the block headers and uploads the SY page table `DM(0xB2000 + p) = p * 0x4000` and the SMP directory itself. The read service is not used. See [golden-audio](golden-audio.md) s20.
