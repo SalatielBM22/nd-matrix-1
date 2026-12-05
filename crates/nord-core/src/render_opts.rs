@@ -336,7 +336,9 @@ pub struct FirmwareOptions {
     /// `--firmware-piano-chain`: `PianoLayer::receiver_chain_scale` (verified FX path 0.7464 per
     /// `y / 8192`; opt-in, engine unit = DAC fraction ASSUMED).
     pub piano_chain_scale: bool,
-    /// `--firmware-piano-layer-law`: the piano layer fader follows `(v / 127)^2` (opt-in).
+    /// `--firmware-piano-layer-law` / `--legacy-piano-layer-law`: the piano layer fader follows
+    /// `(v / 127)^2` (VERIFIED end to end on the ARM sender, default since D279; the legacy flag
+    /// and `--legacy-all` restore the linear fader).
     pub piano_layer_law: bool,
     /// `--fx-defaults firmware`: every FX chain starts from the ARM `Edt_*` default words
     /// (`LayerFxChain::apply_firmware_defaults`, D101; opt-in, no hardware init-patch clip).
@@ -492,7 +494,7 @@ impl Default for FirmwareOptions {
             piano_pedal_restrike: false,
             piano_timbre_gain: false,
             piano_chain_scale: false,
-            piano_layer_law: false,
+            piano_layer_law: true,
             fx_defaults: false,
             fx_rate_match: true,
             fx_idle_skip: false,
@@ -561,6 +563,7 @@ impl FirmwareOptions {
             piano_touch: false,
             piano_pedal_voices: false,
             piano_pedal_restrike: false,
+            piano_layer_law: false,
             fx_rate_match: false,
             synth_layer_law: false,
             measured_tick: false,
@@ -595,7 +598,7 @@ impl FirmwareOptions {
             piano_pedal_restrike: false,
             piano_timbre_gain: false,
             piano_chain_scale: false,
-            piano_layer_law: false,
+            piano_layer_law: true,
             fx_defaults: false,
             fx_rate_match: true,
             fx_idle_skip: false,
@@ -722,6 +725,9 @@ impl FirmwareOptions {
         o.piano_timbre_gain |= has("--firmware-piano-timbre");
         o.piano_chain_scale |= has("--firmware-piano-chain");
         o.piano_layer_law |= has("--firmware-piano-layer-law");
+        if has("--legacy-piano-layer-law") {
+            o.piano_layer_law = false;
+        }
         o.fx_defaults |= has("--fx-defaults-firmware");
         o.fx_rate_match |= has("--fx-rate-match");
         if has("--legacy-fx-rate") {
@@ -1310,8 +1316,8 @@ impl FirmwareOptions {
         if self.piano_chain_scale {
             parts.push("piano-chain".into());
         }
-        if self.piano_layer_law {
-            parts.push("piano-layer-law".into());
+        if !self.piano_layer_law {
+            parts.push("legacy-piano-layer-law".into());
         }
         if self.fx_defaults {
             parts.push("fx-defaults".into());
@@ -1583,9 +1589,20 @@ mod tests {
         assert!(e.piano_a.receiver_chain_scale && e.piano_b.receiver_chain_scale);
         FirmwareOptions::default().apply_exact(&mut e);
         assert!(!e.piano_a.receiver_chain_scale);
-        assert!(!o.piano_layer_law, "the layer law is opt-in");
-        let law = FirmwareOptions::from_args(&args(&["--firmware-piano-layer-law"])).unwrap();
-        assert!(law.piano_layer_law && law.summary().contains("piano-layer-law"));
+        assert!(
+            o.piano_layer_law,
+            "the verified layer law is the default (D279)"
+        );
+        assert!(!FirmwareOptions::legacy_all().piano_layer_law);
+        assert!(FirmwareOptions::firmware_all().piano_layer_law);
+        let legacy = FirmwareOptions::from_args(&args(&["--legacy-piano-layer-law"])).unwrap();
+        assert!(!legacy.piano_layer_law && legacy.summary().contains("legacy-piano-layer-law"));
+        let both = ["--firmware-piano-layer-law", "--legacy-piano-layer-law"];
+        let wins = FirmwareOptions::from_args(&args(&both)).unwrap();
+        assert!(!wins.piano_layer_law, "the legacy flag wins");
+        assert!(!FirmwareOptions::default()
+            .summary()
+            .contains("piano-layer-law"));
         assert!(
             o.synth_layer_law,
             "the verified synth layer law is the default"
@@ -1683,6 +1700,7 @@ mod tests {
             "legacy-synth-velocity",
             "legacy-piano-touch",
             "legacy-piano-pedal-voices",
+            "legacy-piano-layer-law",
             "legacy-morph",
             "legacy-arp",
         ] {

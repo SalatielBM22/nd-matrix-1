@@ -113,6 +113,8 @@ mod tests {
         assert!(!c.synth_velocity_fw && !c.piano_touch);
         // D262: the pedal-down firmware voice list is a default flip too (issue #679).
         assert!(!c.piano_pedal_voices && firmware().piano_pedal_voices);
+        // D279: the verified piano layer level law is a default flip too.
+        assert!(!c.piano_layer_law && firmware().piano_layer_law);
         assert!(!c.arp_firmware && !c.arp_firmware_gate && !c.firmware_morph);
         // D223: the firmware resonance position is a default flip too.
         assert!(!c.synth_fw_resonance && firmware().synth_fw_resonance);

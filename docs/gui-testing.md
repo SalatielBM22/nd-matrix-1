@@ -220,7 +220,7 @@ Mod 1 / Mod 2 controls send only the edit they own (`bay_effects/mod_touch.rs`):
 | `--firmware-piano-level` / `--legacy-piano-level` (Piano: Level) | Firmware velocity level law for `.npno` (default on); legacy is the touch curve (`piano-engine.md`) | VERIFIED |
 | `--piano-slew-fw` (Piano: SMP gain slew) | `.npno` voices use the firmware slew: hold gain 0.21875 x level with a 2 to 5 s decay, 44 ms release, no extra voice (opt-in; the rate table is EMPIRICAL) | MIXED |
 | `--firmware-piano-chain` (Piano: FX path scale) | Sample path scaled 0.7464, the verified FX receiver path (engine unit = DAC fraction ASSUMED; Velvet Grand clip +10 to +12 dB over) | MIXED |
-| `--firmware-piano-layer-law` (Piano: Layer law) | Piano layer fader follows `(v / 127)^2` | ASSUMED |
+| `--firmware-piano-layer-law` (Piano: Layer law, default since D279; `--legacy-piano-layer-law` opts out) | Piano layer fader follows `(v / 127)^2` | VERIFIED |
 | `--firmware-piano-touch` / `--legacy-piano-touch` (Piano: Touch curves) | KB TOUCH plays the firmware velocity curves (ids 10 / 11 / 13, VERIFIED by ARM run); the Touch bits of every factory program equal the firmware recall (D165); on by default since D165 (owner approval), no Heavy or Light hardware clip, sounds without a level model scale the Medium response (ASSUMED); `--legacy-piano-touch` plays Medium | MIXED |
 | `--firmware-piano-bus` (Piano: SMP bus scale) | Sample path scaled 0.5 instead of 0.55 (Q31 receiver convention) | ASSUMED |
 | `--firmware-piano-chain` (Piano: FX path scale) | Sample path scaled 0.7464, the verified FX receiver path (engine unit = DAC fraction ASSUMED; Velvet Grand clip +10 to +12 dB over) | MIXED |
