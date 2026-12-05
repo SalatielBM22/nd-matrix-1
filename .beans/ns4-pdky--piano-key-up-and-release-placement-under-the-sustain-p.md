@@ -18,8 +18,11 @@ The release of a note struck or held under the sustain pedal matches the firmwar
 - [x] Firmware behaviour for cases (a) to (d) recorded with a reproducible command and derived numbers (`tools/arm_piano_keyup.py`, `docs/research/piano-pedal-keyup.md`)
 - [x] Engine matches where the firmware is observable: plain and lift-first key-up, hold under the pedal already match (no change); re-strike under the pedal opt-in `--firmware-piano-pedal-restrike` with unit tests (D263)
 - [x] Spec, decision entry, OQ20 and ROADMAP updated; all AGENTS.md checks pass; draft PR opened, not merged
-- [ ] Pedal-lift key-up and release (cases (a), (b)) observed on the firmware: needs the harness to answer the SMP allocation reply so a second note-on starts after a key-up; then decode `0xC00AD4DC` and the timer job `0xC003EDE8`
-- [ ] Half pedal law (CC64 64 half, 127 full, 65 to 126 up in the harness) mapped to the pedal jack path
+- [ ] Pedal-lift key-up and release (cases (a), (b)) observed on the firmware. 2026-12-05: the block is not an SMP allocation reply and not a time-out (the MIDI consumer is never scheduled again after a completed key-up, ring tail fixed for 20,000 idle ticks; a lift runs stage 1 only, also for sostenuto); the waiting task is unidentified. Next: find it, then decode `0xC00AD4DC` stage 2 and the timer job `0xC003EDE8` ([pedals-firmware](../docs/research/pedals-firmware.md) s6)
+- [x] Half pedal law on the MIDI path: CC64 acts only on 0 / 64 (half) / 127 (full), every other value is ignored from up and from down ([pedals-firmware](../docs/research/pedals-firmware.md) s3; corrects "65 to 126 up"). The pedal jack path is not observable in the harness (open, OQ52)
+
+## Progress 2026-12-05
+Sostenuto (CC66) and soft pedal (CC67) observed on the ARM + SMP path and compared with the engine (sostenuto matches; soft pedal differs in size and decay word, reported, not changed). New `tools/arm_pedal_probe.py`.
 
 ## Out of Scope
 Slew, chain scale and other piano flags; the Velvet clip spectral gap; anything outside pedal-related key-up placement.
