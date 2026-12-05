@@ -8,6 +8,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 |---|---|---|---|
 | [D287](#d287-the-b3-percussion-gain-is-the-firmware-dry-gain-07-opt-in-the-block-ratios-are-not-wired) | 2026-12-05 | The B3 percussion gain is the firmware dry gain 0.7, opt-in; the block ratios are not wired | proposed |
 | [D286](#d286-the-b3-processor-0x121e2b-runs-bit-exact-on-the-firmware-machine-the-leslie-ring-gap-is-not-in-it) | 2026-12-05 | The B3 processor `0x121E2B` runs bit exact on the firmware machine; the Leslie ring gap is not in it | proposed |
+| [D285](#d285-the-vox-tone-word-drawbar-9-sets-the-output-stage-gain-targets-in-the-opt-in-vox-path-no-default-flips) | 2026-12-05 | The Vox tone word (drawbar 9) sets the output stage gain targets in the opt-in Vox path; no default flips | accepted |
 | [D283](#d283-the-live-engine-sy-and-smp-chips-burst-the-boot-log-then-pace-1-legacy-unpaced-opts-out) | 2026-12-05 | The live engine SY and SMP chips burst the boot log, then pace 1; `--legacy-unpaced` opts out | accepted |
 | [D284](#d284-the-real-b3-percussion-words-are-committed-as-data-only-the-native-percussion-constants-stay-assumed) | 2026-12-05 | The real B3 percussion words are committed as data only; the native percussion constants stay `ASSUMED` | accepted |
 | [D282](#d282-a-re-strike-under-the-damper-pedal-keeps-the-held-instance-ringing-by-default---legacy-piano-pedal-restrike-opts-out-flips-d263) | 2026-12-05 | A re-strike under the damper pedal keeps the held instance ringing by default; `--legacy-piano-pedal-restrike` opts out (flips D263) | accepted |
@@ -2897,6 +2898,15 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Alternatives:** (a) panic hook now (cheap, but no reported case and it would not have helped #629); (b) vectored exception handler writing module and offset (the only thing that would have named the address, rejected above); (c) automatic upload (rejected: nothing leaves the machine without an explicit opt-in, and no service exists).
 - **Impact:** None in code. Revisit when a user reports a panic, or when a crash is reproduced that a local file would have explained.
 
+### D285. The Vox tone word (drawbar 9) sets the output stage gain targets in the opt-in Vox path; no default flips
+
+- **Status:** accepted 2026-12-05 (opt-in source only; `ModelDefault` on `Vox` stays `Legacy`)
+- **Decided by:** task brief of the repo owner (roadmap bean `ns4-58cz`, "Vox default"): close the gap with firmware evidence, ship opt-in, report the evidence for the default decision (D22)
+- **Context:** `ToneWheelSource::Vox` matched the oracle on every line (0.16 dB), but the clip comparison left presence -7.5 dB and brilliance -9.7 dB re RMS with the Twin amp on, and [organ-presence-gap](research/organ-presence-gap.md) found no organ-side stage to port. The Rust output stage kept the install gain targets `G + 0 = 1`, `G + 1 = 0` for every program.
+- **Decision:** (1) `VoxOutput::set_tone(v)` selects `TONE_TARGETS[v]`, the nine `(G + 0, G + 1)` pairs the ARM setter `0xC0228E00` id 8 sends for the drawbar 9 value (VERIFIED from the listing, `tools/arm_vox_tone.py`); the gains glide at the firmware step. (2) `OrganLayer::render_vox_frame` passes `drawbars[8]`. (3) Value 0 is the old state, so default programs, goldens and `render_hash` do not move. (4) No default is flipped and `K` of the organ level is not touched.
+- **Why:** the 1.5 to 8 kHz energy of the hardware Vox comes from mixing the DC-blocked, unfiltered section output `out_1` into the output next to the low-passed `out_3`; the program (drawbars `8 8 8 4 2 2 0 3 4`) carries tone 4. With it the clip comparison reads presence +0.8 dB and brilliance +3.1 dB (was -6.3 / -9.2 on the same build), see [organ-vox-tone](research/organ-vox-tone.md).
+- **Alternatives:** (a) A presence shelf or peak on the organ output: fitted on one clip, hides a verified firmware parameter, rejected. (b) Flip `Vox` to the default now: the RMS reads +4.9 dB and mid -3.0 dB, `K` does not centre the three clips any more, and the flip needs the owner's OK (D22). (c) Wait for the LLE run of the ARM write: the listing already gives the values; the LLE confirmation stays a follow-up.
+- **Impact:** `crates/nord-core/src/organ/{vox_output.rs,vox_source.rs,vox_layer.rs}`, `tools/arm_vox_tone.py`, `tools/tests/test_arm_vox_tone.py`, [organ-vox-tone](research/organ-vox-tone.md), `docs/specs/organ-engine.md` s3.1.7, ROADMAP 7b.3, OQ17.
 ### D284. The real B3 percussion words are committed as data only; the native percussion constants stay `ASSUMED`
 
 - **Status:** accepted 2026-12-05
