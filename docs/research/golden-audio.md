@@ -275,6 +275,26 @@ The peak is the same for every hold of 3 or more, the onset moves with the hold.
 
 **What a writer would need, and what stays open.** (1) The `DM(0xB2000..)` offset table is 0 and nothing fills it (the ARM sends 0 messages that name it; D176): the chain offset `0x2C80` is the ISR's `off` = table 0 + record word + `0x20`, so a real run has directory data in that table, which is the flash directory lead. (2) The external memory behind banks 2 and 3 (an `epchain` image) would let the live run deliver real sample words instead of the PCM feed. Neither is built; with the chain model on and an empty external memory the run is unchanged (`e` = 0, DC). No candidate writer was found by this run, so OQ22 stays open on the hardware side, with the live-run evidence recorded here. Not run: a longer note list (one note only), key 60 only, the `smp-key` SMP chip, a load watch of the B staging words against the PCM feed.
 
+## 16. Level check against `sharc-ref`: pitch, spectrum and level agree sample for sample once the oracle gets the same messages (2026-12-04)
+
+- **Checked:** 2026-12-04, `sy-key` at 2,500 and 6,000 ticks (host buffer 4,520 and 10,850 frames), v1.66 images, `arm/sample.nsmp4` = Carina Accordion 1 (stand-in, not a hardware level). **Sources:** `tools/arm_dsp_capture.py one` (Acoustic Guitar program, default sample member Carina Accordion 1), `tools/sample_stream_scn.py` (`build_pcm_scenario`), `sharc-ref` pcm run of 65,000 frames, `smp_stream stream` (stroke 11, mono, 21,992 frames at 35,054 Hz), `audio_compare`, a scratch probe test that dumps the host buffer and the SY posts (not committed). **Question:** is the audible `sy-key` output right in level, pitch, onset and length?
+- **Reference:** the oracle PCM run of the same sample and key 60 (D150): the SY1SY2 image with the decoded stroke in the ring (x 2^-6, tail `c0` 0.5725, `c1` -0.4275, the words of `RING_C0` / `RING_C1`) and the ARM messages of voice 0.
+
+| Metric (LLE host, 6,000 ticks, against oracle) | Oracle as in `sample_stream_audio.py` (5 voice 0 messages) | Oracle with the 5 extra words the Rust ARM sends |
+|---|---|---|
+| peak | 0.0078 (LLE +38.0 dB) | 0.6239, equal (+0.00 dB) |
+| rms | LLE +37.9 dB | LLE -0.10 dB (-17.62 against -17.52 dBFS; the LLE window starts late) |
+| spectrum, 28 octave bands | mean abs 38.00 dB | mean abs 0.06 dB, worst -0.41 dB |
+| f0 (autocorrelation) | 261.46 Hz in both | 261.46 Hz in both (note 60 = 261.63 Hz, -1.1 cents of the oracle's own rate) |
+| centroid | 2,697 against 2,691 Hz | 2,691.498 against 2,691.498 Hz |
+| sample equality at the best shift | n/a | shift 1,382 frames, relative rms error 6.2e-8 (-144 dB), max abs diff 8.4e-8 |
+
+- **The 38 dB is a gain word, not a model error.** The Rust ARM sends, between PREPARE and GO, `DM(0x921AC) = 0x429F1F00` = 79.5605 (+38.01 dB; 79.56 / 64 = 1.243 net on the 2^-6 ring), plus `0x9219E = 0x4000000`, `0x921B2 = 0`, `0x92434 = 0x92435 = 1.0` (s10, 23 messages). `voice0_messages` keeps only voice record addresses, so the oracle never receives them (and the Python capture window holds none of them: the harness stops at PREPARE, s9). Adding the five words to the oracle scenario (and the entry poke at `DM(0x9354A)` like the LLE) closes the gap to the last bit. So the LLE ARM, route and host buffer add no gain and no filtering of their own: SY output equals the SY code fed the same messages and the same ring. The old oracle-versus-native gap of 19.7 to 22.8 dB ([sample-stream-audio](sample-stream-audio.md) s2) contains this missing word (inferred, not rerun there).
+- **Onset:** the LLE host buffer has 1,382 silent frames before the voice (32 ms) while the oracle starts at GO; the voice then ramps identically. The delay is the message ages of s14 (PREPARE to GO 134 counts / `AGE_PER_TICK` 12), EMPIRICAL, not a hardware latency. `AGE_PER_TICK` 6 / 24 / 48 moves the first frame and the digest, the peak stays `3f124f9d` at 24 and 48 and `3f0fa2ea` at 6 (s14).
+- **Length:** not checked against the end of the sample: 6,000 ticks hold 10,850 of the 27,200 SY frames of the stroke (loop at 21,590 source frames); the overlap matches. The release after the note off (tick 1,562) is not exercised by the comparison window.
+- **Not shown:** this is the SY code against itself with a different harness around it. It does not show that 79.56 is the hardware gain (the ARM computes it, the Python run never reached it), that the stand-in sample matches a hardware level, or that FX, master and the SY output stage of the real board add nothing. A hardware clip of a SAMPLE program is still missing ([sample-stream-audio](sample-stream-audio.md) blocker 8).
+- **Test:** `sy_key_plays_note_60_once_the_sample_stream_is_fed` now also asserts the host peak is within 0.5 to 0.7 (0.6239 here).
+
 ## Implications
 
 - A tier, bus or live change that moves one sample, one message or one core register shows up as a differing row, with the digest line of the chip that moved first.

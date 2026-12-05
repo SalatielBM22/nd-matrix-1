@@ -211,6 +211,12 @@ fn sy_key_plays_note_60_once_the_sample_stream_is_fed() {
     }
     let l = &e.host().left;
     let on = l.iter().position(|x| x.abs() > 1e-4).expect("a sound");
+    // level: the oracle given the same ARM messages peaks at 0.6239 (golden-audio s15)
+    let peak = l.iter().fold(0f32, |m, x| m.max(x.abs()));
+    assert!(
+        (0.5..0.7).contains(&peak),
+        "host peak {peak} is the SY level of the oracle (0.6239)"
+    );
     let seg = &l[on + 500..on + 500 + 4096];
     let sr = 43_402.343_75f64;
     // DFT magnitude by Goertzel-free direct sum, 2 Hz steps
