@@ -234,23 +234,28 @@ mod tests {
     }
 
     /// RMS in dBFS of a held C4 (drawbars `8 8 8 4 2 2 0 3 4`, no rotary, no key click) over
-    /// 0.1 to 0.24 s at 48 kHz, with the level law `law`.
+    /// 0.0875 to 0.2375 s after the note-on at 48 kHz, with the level law `law`. This is the
+    /// window of [`LLE_LANE_RMS_DB`] (0.0875 to 0.2375 s after the first sound).
     fn held_rms_db(law: crate::organ::OutputLevel) -> f64 {
         let mut o = vox_layer();
         o.output_level = law;
         o.drawbars = [8, 8, 8, 4, 2, 2, 0, 3, 4];
         o.note_on(60);
-        let x: Vec<f32> = (0..11_520).map(|_| o.render_frame()[0]).collect();
-        let w = &x[4_800..];
+        let x: Vec<f32> = (0..11_400).map(|_| o.render_frame()[0]).collect();
+        let w = &x[4_200..];
         let ms = w.iter().map(|&v| f64::from(v).powi(2)).sum::<f64>() / w.len() as f64;
         10.0 * ms.log10()
     }
 
-    /// VERIFIED (run): the real firmware lane of PNO core 1 for this program and key. `lle_golden
-    /// --scenario pno-key` on the Vintage Vox J3 EEPROM (real ARM and SHARC images, note 60,
-    /// velocity 100), `pno-key_12000_pno1.wav`, left channel, 0.0875 to 0.2375 s after the first
-    /// sound: RMS -33.5 dBFS (`docs/research/organ-vox-level.md` s2).
-    const LLE_LANE_RMS_DB: f64 = -33.5;
+    /// VERIFIED (run): the real firmware lane of PNO core 1. Scenario: `lle_golden --dir <dir>
+    /// --scenario pno-key --ticks 12000 --wav <out>` with no `NS4_LLE_*` route variable, the
+    /// Vintage Vox J3 EEPROM (`tools/make_program_eeprom.py`), real ARM and SHARC images; the
+    /// golden plays note 60 velocity 100, on at tick 1500, off at 7500 (24,000 ticks = 1 s), first
+    /// sound at 0.0625 s. File `pno-key_12000_pno1.wav` (43,402 Hz, L = R), RMS over 0.0875 to
+    /// 0.2375 s after the first sound (0.15 to 0.3 s of the file): -33.45 dBFS; the same file read
+    /// over 0.0 to 0.5 s (silent pre-roll and release included) is -36.60 dBFS, peak -24.25 dBFS
+    /// (`docs/research/organ-vox-level.md` s2). The lane is not committed (derived, local run).
+    const LLE_LANE_RMS_DB: f64 = -33.45;
 
     #[test]
     fn the_vox_bank_times_the_arm_chain_words_and_boot_swell_is_the_real_firmware_lane() {
@@ -264,7 +269,7 @@ mod tests {
             .log10();
         let native = held_rms_db(crate::organ::OutputLevel::Legacy) + words_db;
         assert!(
-            (native - LLE_LANE_RMS_DB).abs() < 0.3,
+            (native - LLE_LANE_RMS_DB).abs() < 0.05,
             "{native} vs {LLE_LANE_RMS_DB}"
         );
         // the verified chain adds the FX output path 0.3732 and drops the pedal 100
