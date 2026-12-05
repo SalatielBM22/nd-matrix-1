@@ -214,3 +214,32 @@ Findings:
 | total of the Vox gap | 10.4 (= 4.15 + 6.2 + 0.05 rounding) |
 
 Follow-ups: whether the clip's expression pedal is at 127 (the transcribed events carry a pedal list `pedal` in the stream) would settle the 4.15 dB; the 6.2 dB needs the FX of the real program (the gated Vox unit stage, addendum 5, and FX2, addendum 7) or a single-note recording.
+
+## Round 47 addendum 12: the swell pedal through the ARM, and the final status of the level work
+
+Checked 2026-12-05. Sources: new opt-in `NS4_LLE_CC=CC:VALUE:TICK,...` (`golden/cc_inject.rs`, 2 tests; channel 0 control changes into the event script, through the ARM MIDI path like a note), `lle_golden --scenario pno-key --ticks 12000` on `C:/tmp/voxrun` and `C:/tmp/lledir5`, route + install, controller at tick 800 (before the note at 1,500), held-window convention of addendum 9. Question: what the real pedal words do to the lane, and where the level work stands.
+
+Findings:
+36. **CC 4 is the swell pedal in the firmware and moves the lane exactly as the swell law says.** Vox lane held RMS (dBFS): no CC -33.45; `4:127` **-29.30** (+4.15 dB); `4:64` **-41.20** (-7.75 dB). The swell word law `520 v^2 / 2^23` gives 0.6199 (v = 100), 1.0 (v = 127, the sender's special case), 0.2539 (v = 64): +4.15 dB and -7.75 dB, matching to 0.01 dB. The host `x` follows the lane (-48.04, -43.88, -55.79). The ARM posts differ by a handful of words (pno1 32,861 against 32,841). VERIFIED (run through the firmware).
+37. **CC 11 does nothing for the organ lane** (127, 64 and a two-step trace leave lane and host unchanged: -33.45 / -48.04 on Vox, -20.45 / -29.81 on B3), so CC 11 is not the swell in this program (ASSUMED name "control pedal" in `lle_io::Pedal::Control` is not the swell). **CC 7 (volume) at 64** lowers the lane to -45.98 (-12.5 dB, `(64 / 127)^2` is -11.9 dB), so the master volume reaches the organ lane too.
+38. **So the 4.15 dB of addendum 11 is the pedal position, not a missing stage:** with the pedal at 127 the LLE Vox host (DAC) reads -42.0 + 4.15 = **-37.85** against the clip-equivalent -31.6, 6.3 dB short; the pedal position of the clip performance itself is not in the stream (its `pedal` list is the sustain pedal, 127 / 0 toggles) and stays ASSUMED (127).
+
+**Final status of the level work (held window, mono, DAC terms; EMPIRICAL unless stated):**
+
+| Step | B3 Old Forest | Vox J3 | Tag |
+|---|---|---|---|
+| LLE lane (PNO1 held RMS) | -20.5 | -33.5 (= native chain lane -33.45) | VERIFIED (run, organ-vox-level test) |
+| lane to host `x` (master 0.1866, route + install) | -9.3 | -14.5 (unity otherwise) | VERIFIED |
+| host `x` to DAC word (`fix(clip(2 x))`) | +6.02 | +6.02 | VERIFIED (listing and run) |
+| LLE host in DAC terms | -23.8 | -42.0 | EMPIRICAL |
+| native render, default | -17.6 (`all`: -16.7) | -21.1 | EMPIRICAL |
+| native minus clip (emu_vs_hw offset) | +0.9 (`b3wheels` + routing; clip plays Chords n Solo) | +10.5 | EMPIRICAL (YouTube clips, dense notes) |
+| clip-equivalent single note | -27.4 | -31.6 | EMPIRICAL |
+| **LLE minus clip** | **+3.6** | **-10.4** | EMPIRICAL |
+| of which swell word (pedal 100 against 127) | 0 (B3 path same word, not separated) | 4.15 (CC 4 = 127 on the ARM path) | VERIFIED |
+| of which residual shared with the native `chain` (6.0 under the clips) | not measured | 6.2 | EMPIRICAL |
+| clip notes, velocity, polyphony, master volume cap | 0 | 0 | EMPIRICAL / VERIFIED |
+| missing layers in the LLE run | none (organ A only) | none (organ A only) | EMPIRICAL |
+| pedal position of the clip performance | 127 | 127 | ASSUMED |
+
+What is left: the Vox 6.2 dB residual (program FX of the real chain, FX core 2 inert in the LLE, the gated unit stage; or the recording), FX core 2's hardware input, and the pedal position of the clip. No default changed in this work; every aid (`NS4_LLE_PC_TRACE`, `NS4_LLE_DM_RWATCH`, `NS4_LLE_CC`, the core alias with base `0x0A000000`) is opt-in.

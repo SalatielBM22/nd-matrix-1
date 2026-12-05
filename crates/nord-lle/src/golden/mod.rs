@@ -15,6 +15,7 @@
 //! tier never legitimately changes a digest; see `docs/research/golden-audio.md` for when a pin
 //! may be regenerated.
 
+pub mod cc_inject;
 pub mod cli;
 pub mod digest;
 pub mod dm_dump;

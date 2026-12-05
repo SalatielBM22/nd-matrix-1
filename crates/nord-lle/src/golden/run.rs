@@ -104,7 +104,10 @@ pub fn run_engine(
         e.bind_smp(npno)
             .map_err(|f| format!("{}: smp flash: {f}", sc.name))?;
     }
-    let mut events = world.events(sc, ticks).into_iter().peekable();
+    let mut events =
+        super::cc_inject::merge(world.events(sc, ticks), &super::cc_inject::from_env()?)
+            .into_iter()
+            .peekable();
     let mut trace = super::dm_dump::Trace::from_env()?;
     let trace_at: Vec<usize> = match &trace {
         Some(tr) => {
