@@ -18,6 +18,7 @@
 pub mod arm;
 pub mod arm_tier;
 pub mod clock;
+pub mod core_alias;
 pub mod digest_parts;
 pub mod engine;
 mod engine_tiers;
