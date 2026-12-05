@@ -123,6 +123,15 @@ pub fn apply_b3_bass_processor(engine: &mut Stage4Engine, on: Option<bool>) {
     }
 }
 
+/// Switches the B3 firmware processor stage of both organ layers (`None` leaves the engine
+/// untouched).
+pub fn apply_b3_processor(engine: &mut Stage4Engine, on: Option<bool>) {
+    if let Some(on) = on {
+        engine.organ_a.set_b3_processor(on);
+        engine.organ_b.set_b3_processor(on);
+    }
+}
+
 /// Selects the amp path of every layer (`Some(true)` firmware drive stage and cabinet, the
 /// default; `Some(false)` the engine drive and RBJ cabinet; `None` leaves the engine untouched).
 pub fn apply_amp_path(engine: &mut Stage4Engine, firmware: Option<bool>) {
@@ -303,6 +312,10 @@ pub struct FirmwareOptions {
     /// window words and measured line gain of the processor `0x122296`); needs `--tone-source
     /// b3wheels` on a B3 Bass layer.
     pub b3_bass_processor: Option<bool>,
+    /// `--b3-processor on|off` (`None` = off): the B3 key stage on the firmware processor
+    /// `0x121E2B` (generator `0x121BBE`, key tables per footage); needs `--tone-source b3wheels`
+    /// on a B3 layer. It replaces the B3 tail like `--b3-bass-processor` does for Bass.
+    pub b3_processor: Option<bool>,
     /// The `FirmwareFx` ports of every FX chain (engine default: only `amp`). `--firmware-fx` sets
     /// every port, `--firmware-reverb` the `reverb` port (Spring and, types 2..11, the multi-tap
     /// routines), `--firmware-fx-ports a,b` the listed ones; `amp` is overridden by `amp_path`.
@@ -494,6 +507,7 @@ impl Default for FirmwareOptions {
             b3_tail: None,
             farfisa_processor: None,
             b3_bass_processor: None,
+            b3_processor: None,
             fx: FirmwareFx::DEFAULT,
             piano_firmware_level: true,
             piano_bus_scale: false,
@@ -602,6 +616,7 @@ impl FirmwareOptions {
             b3_tail: None,
             farfisa_processor: None,
             b3_bass_processor: None,
+            b3_processor: None,
             fx: FirmwareFx::ALL,
             piano_firmware_level: true,
             piano_bus_scale: false,
@@ -700,6 +715,12 @@ impl FirmwareOptions {
             if o.b3_bass_processor == Some(true) {
                 // a named but unusable OS update file is an error, as for the WAVE tables; an unset
                 // variable is not (the stage is not built and the layer plays the stage-off model)
+                crate::organ::b3_bass_firmware_status()?;
+            }
+        }
+        if let Some(v) = value("--b3-processor") {
+            o.b3_processor = Some(parse_on_off("--b3-processor", v)?);
+            if o.b3_processor == Some(true) {
                 crate::organ::b3_bass_firmware_status()?;
             }
         }
@@ -1005,6 +1026,7 @@ impl FirmwareOptions {
         apply_b3_tail(engine, self.b3_tail);
         apply_farfisa_processor(engine, self.farfisa_processor);
         apply_b3_bass_processor(engine, self.b3_bass_processor);
+        apply_b3_processor(engine, self.b3_processor);
         apply_leslie_firmware_ring(
             engine,
             self.leslie_firmware,
@@ -1099,11 +1121,16 @@ impl FirmwareOptions {
         self.set_rotary(engine);
         let bass = self.b3_bass_processor == Some(true);
         // without an OS update file the stage is not built and nothing replaces the tail (D128)
-        let bass_stage = bass && matches!(crate::organ::b3_bass_firmware_status(), Ok(true));
-        apply_b3_tail(engine, Some(!bass_stage && self.b3_tail.unwrap_or(true)));
+        let b3 = self.b3_processor == Some(true);
+        // the status reads the update file: ask only when a stage is switched on (audio thread)
+        let stage = (bass || b3) && matches!(crate::organ::b3_bass_firmware_status(), Ok(true));
+        apply_b3_tail(engine, Some(!stage && self.b3_tail.unwrap_or(true)));
         for organ in [&mut engine.organ_a, &mut engine.organ_b] {
             if organ.b3_bass_processor_on() != bass {
                 organ.set_b3_bass_processor(bass);
+            }
+            if organ.b3_processor_on() != b3 {
+                organ.set_b3_processor(b3);
             }
         }
         self.set_measured_laws(engine);
@@ -1276,6 +1303,18 @@ impl FirmwareOptions {
             let fallback = b && !matches!(crate::organ::b3_bass_firmware_status(), Ok(true));
             parts.push(format!(
                 "b3-bass-processor={}{}",
+                if b { "on" } else { "off" },
+                if fallback {
+                    " (no OS update file: stage off)"
+                } else {
+                    ""
+                }
+            ));
+        }
+        if let Some(b) = self.b3_processor {
+            let fallback = b && !matches!(crate::organ::b3_bass_firmware_status(), Ok(true));
+            parts.push(format!(
+                "b3-processor={}{}",
                 if b { "on" } else { "off" },
                 if fallback {
                     " (no OS update file: stage off)"
@@ -2195,6 +2234,7 @@ mod tests {
             b3_tail: Some(false),
             farfisa_processor: None,
             b3_bass_processor: None,
+            b3_processor: None,
             ..FirmwareOptions::firmware_all()
         };
         on.apply_exact(&mut e);
@@ -2327,6 +2367,7 @@ mod tests {
             b3_tail: Some(false),
             farfisa_processor: None,
             b3_bass_processor: None,
+            b3_processor: None,
             ..Default::default()
         };
         let mut e = Stage4Engine::new(48_000.0);
@@ -2360,6 +2401,21 @@ mod tests {
         assert!(FirmwareOptions::legacy_all()
             .summary()
             .contains("legacy-piano"));
+    }
+
+    #[test]
+    fn b3_processor_switch_parses_applies_and_describes() {
+        let o = FirmwareOptions::from_args(&args(&["--b3-processor", "on"])).unwrap();
+        assert_eq!(o.b3_processor, Some(true));
+        assert!(o.summary().contains("b3-processor=on"));
+        let mut e = Stage4Engine::new(48_000.0);
+        apply_b3_processor(&mut e, Some(true));
+        assert!(e.organ_a.b3_processor_on() && e.organ_b.b3_processor_on());
+        apply_b3_processor(&mut e, None);
+        assert!(e.organ_a.b3_processor_on(), "None leaves it untouched");
+        apply_b3_processor(&mut e, Some(false));
+        assert!(!e.organ_a.b3_processor_on() && !e.organ_b.b3_processor_on());
+        assert!(FirmwareOptions::from_args(&args(&["--b3-processor", "maybe"])).is_err());
     }
 
     #[test]

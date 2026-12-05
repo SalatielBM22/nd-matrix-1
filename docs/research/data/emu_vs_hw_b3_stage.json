@@ -1,0 +1,31 @@
+{
+ "note": "organ_b3 clip (Part A _zksT69H30c at 238 s, 25 s), emulator minus hardware in dB re RMS, merged Transkun stream (96 notes, --events-from transkun --merge-gap 0.3), options --tone-source b3wheels --firmware-routing --b3-tail on --organ-level firmware; 'proc' adds --b3-processor on. Numbers only, no audio.",
+ "variants": {
+  "default": {
+   "bands_delta_db": {
+    "sub_20_120": 12.89,
+    "low_120_400": 0.05,
+    "mid_400_1500": 3.22,
+    "presence_1500_3000": -12.17,
+    "brilliance_3000_8000": -9.53,
+    "air_8000_20000": 16.41
+   },
+   "centroid_delta_hz": -82.6,
+   "rms_delta_db": -0.67,
+   "score": 7.57
+  },
+  "proc": {
+   "bands_delta_db": {
+    "sub_20_120": 13.88,
+    "low_120_400": 0.15,
+    "mid_400_1500": 2.64,
+    "presence_1500_3000": -13.57,
+    "brilliance_3000_8000": -7.57,
+    "air_8000_20000": 23.56
+   },
+   "centroid_delta_hz": -109.2,
+   "rms_delta_db": -7.59,
+   "score": 7.56
+  }
+ }
+}

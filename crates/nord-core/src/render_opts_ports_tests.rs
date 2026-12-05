@@ -176,6 +176,28 @@ fn apply_exact_switches_the_b3_bass_processor_on_and_off() {
 }
 
 #[test]
+fn apply_to_and_apply_exact_switch_the_b3_processor_on_and_off() {
+    let mut e = Stage4Engine::new(48_000.0);
+    let on = FirmwareOptions {
+        b3_processor: Some(true),
+        ..Default::default()
+    };
+    on.apply_to(&mut e);
+    assert!(e.organ_a.b3_processor_on() && e.organ_b.b3_processor_on());
+    FirmwareOptions::default().apply_exact(&mut e);
+    assert!(!e.organ_a.b3_processor_on() && !e.organ_b.b3_processor_on());
+    on.apply_exact(&mut e);
+    assert!(
+        e.organ_a.b3_processor_on(),
+        "apply_exact switches it on too"
+    );
+    assert!(
+        !e.organ_a.b3_bass_processor_on(),
+        "the Bass stage stays off"
+    );
+}
+
+#[test]
 fn fx_defaults_flag_is_opt_in_and_sets_the_firmware_words() {
     assert!(
         !FirmwareOptions::default().fx_defaults,
