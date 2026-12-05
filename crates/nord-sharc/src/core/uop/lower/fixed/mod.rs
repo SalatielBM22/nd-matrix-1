@@ -17,7 +17,7 @@ pub mod valid;
 use super::builder::BlockBuilder;
 use super::{Family, LowerCtx};
 use crate::core::decode_cache::{CachedInsn, ComputeOp, DecodedOp};
-use crate::core::shifter::shift_imm_params;
+use crate::core::shifter::{shift_imm_params, shift_imm_plus_differs};
 use crate::core::uop::exec::h_fixed::kinds::{imm_b, imm_data, word};
 use crate::core::uop::types::{Uop, UopKind, UF_SIMD};
 use crate::visa::bits;
@@ -67,6 +67,9 @@ fn compute(op: ComputeOp) -> Option<(UopKind, u32)> {
 
 /// `[IF cond] Rn = <shifter op> Rx BY <imm12>` (`T6n`) without the bit FIFO forms.
 fn shift_imm(c: &CachedInsn) -> Option<(UopKind, u32, u32)> {
+    if shift_imm_plus_differs(c.w) {
+        return None;
+    }
     let (op, n, x, _) = shift_imm_params(c.w)?;
     let op = u8::try_from(op).ok().filter(|&o| shift_modelled(o))?;
     Some((

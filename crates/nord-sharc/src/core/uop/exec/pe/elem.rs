@@ -35,12 +35,15 @@ pub(in crate::core) struct Elem<'a> {
     astat: &'a mut u32,
     sticky: u32,
     mode: Mode,
+    /// `Core::sharc_plus`: the multiplier follows the SHARC+ rule for NaN operands.
+    plus: bool,
 }
 
 /// Borrows PEx and PEy of `core` together, both with the float mode of MODE1.
 #[inline(always)]
 pub(in crate::core) fn elems(core: &mut Core) -> (Elem<'_>, Elem<'_>) {
     let mode = Mode::from_mode1(core.mode1);
+    let plus = core.sharc_plus;
     let [ax, ay] = &mut core.sys.astat_extra;
     (
         Elem {
@@ -51,6 +54,7 @@ pub(in crate::core) fn elems(core: &mut Core) -> (Elem<'_>, Elem<'_>) {
             astat: ax,
             sticky: 0,
             mode,
+            plus,
         },
         Elem {
             r: &mut core.s,
@@ -60,6 +64,7 @@ pub(in crate::core) fn elems(core: &mut Core) -> (Elem<'_>, Elem<'_>) {
             astat: ay,
             sticky: 0,
             mode,
+            plus,
         },
     )
 }
@@ -69,6 +74,12 @@ impl Elem<'_> {
     #[inline(always)]
     pub fn mode(&self) -> Mode {
         self.mode
+    }
+
+    /// Whether the element belongs to a SHARC+ core.
+    #[inline(always)]
+    pub fn plus(&self) -> bool {
+        self.plus
     }
 
     /// The 40-bit float in register `n` (the extension counts while its tag matches).

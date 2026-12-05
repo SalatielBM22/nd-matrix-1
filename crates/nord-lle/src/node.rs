@@ -30,6 +30,7 @@ fn code(t: SharcTier) -> u8 {
         SharcTier::Interp => 0,
         SharcTier::Uop => 1,
         SharcTier::Native => 2,
+        SharcTier::UopChecked => 3,
     }
 }
 
@@ -37,6 +38,7 @@ fn decode(c: u8) -> SharcTier {
     match c {
         1 => SharcTier::Uop,
         2 => SharcTier::Native,
+        3 => SharcTier::UopChecked,
         _ => SharcTier::Interp,
     }
 }
@@ -163,6 +165,7 @@ impl TierNode {
             SharcTier::Interp => None,
             SharcTier::Uop => Some(Engine::Uop),
             SharcTier::Native => Some(Engine::UopNative),
+            SharcTier::UopChecked => Some(Engine::UopChecked),
         };
         if let Some(e) = engine {
             arm_for(&mut job.core, e, 0, job.cfg.idle_pc, None)

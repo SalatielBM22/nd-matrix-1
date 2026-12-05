@@ -39,6 +39,10 @@ pub enum SharcTier {
     Uop,
     /// The uop engine armed with the native config (feature `uop-native`).
     Native,
+    /// The uop engine with every pass replayed on the interpreter and compared; a difference
+    /// panics (`Engine::UopChecked`). Allocates: an exactness run, not a speed tier, so it is
+    /// not in [`EngineTiers::all`] and the matrix never runs it.
+    UopChecked,
 }
 
 /// The tiers of one engine.
@@ -106,6 +110,7 @@ impl SharcTier {
             Self::Interp => "interp",
             Self::Uop => "uop",
             Self::Native => "uop-native",
+            Self::UopChecked => "uop-checked",
         }
     }
 }
@@ -129,8 +134,9 @@ impl FromStr for SharcTier {
             "interp" => Ok(Self::Interp),
             "uop" => Ok(Self::Uop),
             "uop-native" => Ok(Self::Native),
+            "uop-checked" => Ok(Self::UopChecked),
             _ => Err(format!(
-                "unknown SHARC tier {s:?} (interp, uop, uop-native)"
+                "unknown SHARC tier {s:?} (interp, uop, uop-native, uop-checked)"
             )),
         }
     }

@@ -9,7 +9,7 @@
 //! * the immediate store reads the address and the update before it writes, stores the value at
 //!   `addr` and, in SIMD mode, at `addr + 1`, and updates the index last (post-modify, circular
 //!   when enabled);
-//! * the modifies always honour `L` and `B` (`modified_always`), and `BITREV` adds and reverses
+//! * the modifies always honour `L` and `B` (`modify_to`, which is `modified_always` plus the SHARC+ flag of the destination), and `BITREV` adds and reverses
 //!   all 32 bits. The destination may differ from the source, which is why they are not a
 //!   transfer.
 use super::super::mem::Mem;
@@ -97,7 +97,7 @@ unsafe extern "C" fn modify(ctx: *mut UopCtx, u: *const Uop) -> u32 {
     let core = &mut *(*ctx).core;
     let a = (*u).a;
     let (src, dst, mi) = (a_ii(a), a_mi(a), (a >> 8 & 15) as usize);
-    core.i[dst] = core.modified_always(src, core.m[mi]);
+    core.i[dst] = core.modify_to(src, dst, core.m[mi]);
     OK
 }
 
@@ -106,7 +106,7 @@ unsafe extern "C" fn modify_imm(ctx: *mut UopCtx, u: *const Uop) -> u32 {
     let core = &mut *(*ctx).core;
     let (a, data) = ((*u).a, (*u).b);
     let (src, dst) = (a_ii(a), a_mi(a));
-    core.i[dst] = core.modified_always(src, data);
+    core.i[dst] = core.modify_to(src, dst, data);
     OK
 }
 
@@ -148,5 +148,33 @@ mod tests {
             [0x320, 0x321, 0x322, 0x324, 0x325, 0x326, 0x327],
             "three register classes, the store and the three modifies"
         );
+    }
+
+    /// `I7 = MODIFY(I3, imm)` on a SHARC+ core flags I7 (the destination), like the interpreter
+    /// (`Core::modify_to`, ns4-nide); a 21489 core flags nothing.
+    #[test]
+    fn a_modify_into_i7_flags_the_destination_on_a_sharc_plus_core() {
+        use crate::core::support::{core_with, CODE};
+        use crate::core::uop::config::UopConfig;
+        for plus in [false, true] {
+            let program = [0x1623u16, 0, 4, 1, 1, 1];
+            let (mut want, mut got) = (core_with(&program), core_with(&program));
+            for c in [&mut want, &mut got] {
+                c.sharc_plus = plus;
+                c.i[3] = 0x9_0100;
+            }
+            got.enable_uop(UopConfig::default(), &[(CODE, CODE + 6)])
+                .unwrap();
+            got.irq.due = u64::MAX;
+            assert_eq!(want.run(2), None);
+            assert_eq!(got.run_uop(2), None);
+            assert_ne!(got.uop_stats().blocks_run, 0, "a block ran");
+            assert_eq!(want.state_mismatch(&got), None, "plus {plus}");
+            assert_eq!(
+                want.sys.stky[0] >> 17 & 1,
+                u32::from(plus),
+                "CB7S, plus {plus}"
+            );
+        }
     }
 }
