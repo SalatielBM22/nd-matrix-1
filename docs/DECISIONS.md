@@ -6,7 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
-| [D283](#d283-the-b3-processor-0x121e2b-runs-bit-exact-on-the-firmware-machine-the-leslie-ring-gap-is-not-in-it) | 2026-12-05 | The B3 processor `0x121E2B` runs bit exact on the firmware machine; the Leslie ring gap is not in it | proposed |
+| [D286](#d286-the-b3-processor-0x121e2b-runs-bit-exact-on-the-firmware-machine-the-leslie-ring-gap-is-not-in-it) | 2026-12-05 | The B3 processor `0x121E2B` runs bit exact on the firmware machine; the Leslie ring gap is not in it | proposed |
 | [D282](#d282-a-re-strike-under-the-damper-pedal-keeps-the-held-instance-ringing-by-default---legacy-piano-pedal-restrike-opts-out-flips-d263) | 2026-12-05 | A re-strike under the damper pedal keeps the held instance ringing by default; `--legacy-piano-pedal-restrike` opts out (flips D263) | accepted |
 | [D281](#d281-the-piano-layer-level-law-v--127-squared-is-the-default-the-real-layer-sender-was-run-end-to-end) | 2026-12-05 | The piano layer level law `(v / 127)^2` is the default; the real layer sender was run end to end | accepted |
 | [D280](#d280-firmware-piano-bus-stays-opt-in-the-verified-smp-stroke-to-dac-path-is-348-db-above-its-scale) | 2026-12-05 | `--firmware-piano-bus` stays opt-in: the verified SMP stroke to DAC path is 3.48 dB above its scale | accepted |
@@ -2894,10 +2894,10 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Alternatives:** (a) panic hook now (cheap, but no reported case and it would not have helped #629); (b) vectored exception handler writing module and offset (the only thing that would have named the address, rejected above); (c) automatic upload (rejected: nothing leaves the machine without an explicit opt-in, and no service exists).
 - **Impact:** None in code. Revisit when a user reports a panic, or when a crash is reproduced that a local file would have explained.
 
-### D283. The B3 processor `0x121E2B` runs bit exact on the firmware machine; the Leslie ring gap is not in it
+### D286. The B3 processor `0x121E2B` runs bit exact on the firmware machine; the Leslie ring gap is not in it
 
 - **Status:** proposed 2026-12-05
-- **Decided by:** task brief of the coordinating session (ROADMAP organ B3, [audio-remaining](research/audio-remaining.md) item 9); the repo owner reviews. Renumber on merge if D283 is taken by a sibling session.
+- **Decided by:** task brief of the coordinating session (ROADMAP organ B3, [audio-remaining](research/audio-remaining.md) item 9); the repo owner reviews. Renumber on merge if D286 is taken by a sibling session.
 - **Context:** The Bass processor `0x122296` (D71) and the Farfisa processor `0x122B85` (D74) run bit exact from rows decoded out of the user's update file; the B3 processor `0x121E2B` was only a measured amplitude table (`b3_tail.rs`). Its listing uses two forms the machine lacked: `if gt` and the float `clip`.
 - **Decision:** (1) The row decoder maps `if gt` to condition code 2 (code 1 stays `lt`) and `clip Fx by Fy` to `alu_op::FCLIP`; the executor and `tools/sharc_listing_ext.py` implement both; a conditional ALU item compiles to `COND_ALU` only for `lt`, every other condition keeps the reference path. (2) `BassImage` also decodes the 1,118 rows of `0x121E2B..0x122293` (`image.b3`); the generator `0x121BBE` is shared. (3) The B3 start state is the Bass image plus 40 words ([b3-fw-install-delta.csv](research/data/b3-fw-install-delta.csv), class D, our ARM capture) and the key-down words of the chord ([b3-fw-chord-delta.csv](research/data/b3-fw-chord-delta.csv), 131 words); the golden is 48 calls of `sharc-chain` output ([b3-fw-chord-golden.csv](research/data/b3-fw-chord-golden.csv)). (4) No engine stage is wired and nothing changes by default: the B3 stage (key tables per drawbar and percussion item) is the follow-up. (5) The Leslie ring gap is recorded as not inside the processor: it writes the pass stream and its own state only, never `0xB0078..`, `0xC2E06` or the Leslie rings.
 - **Why:** bit exactness over the same machine as the Bass and Farfisa gives a processor model without a fitted tail; the golden test fails without the new forms (decode error) and without the install delta (silent output).
