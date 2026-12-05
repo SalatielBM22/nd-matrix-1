@@ -6,7 +6,7 @@
 use super::drawbar::{drawbar_gain_law, foldback_tonewheel, DRAWBAR_OFFSETS};
 use super::types::NUM_TONEWHEELS;
 use super::weights::UNIT_WEIGHT;
-use super::{OrganLayer, OrganModel};
+use super::OrganLayer;
 
 impl OrganLayer {
     /// Sums drawbars and percussion of all held keys. `buses[lane]` are the tonewheel buses of
@@ -29,15 +29,7 @@ impl OrganLayer {
             return [self.sum_b3_weights(&buses[0]), 0.0];
         }
         let oct_semis = i32::from(self.octave_shift.clamp(-2, 2)) * 12;
-        let db_bus_scale = if self.model == OrganModel::B3
-            && self.percussion_enabled
-            && !self.percussion_soft
-            && self.percussion_env > 1e-4
-        {
-            0.708
-        } else {
-            1.0
-        };
+        let db_bus_scale = self.percussion_dip();
 
         let firmware = self.firmware_weights();
         let bus_gain = self.level_law().bus_gain();

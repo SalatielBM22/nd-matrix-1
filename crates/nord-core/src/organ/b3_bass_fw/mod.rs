@@ -18,6 +18,7 @@ mod f40;
 mod fast;
 mod fastexec;
 mod image;
+mod perc_oracle;
 mod plan;
 #[cfg(test)]
 mod probe;
