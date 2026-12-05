@@ -27,6 +27,12 @@ pub trait World {
     /// The same chips (same order as `build`) as `Send` nodes for `AudioBus` / `ThreadedBus`, or
     /// why this world cannot supply them.
     fn send_nodes(&self, sc: &Scenario) -> Result<Vec<Box<dyn BusNode + Send>>, String>;
+    /// The `.npno` served to the SMP chip as its flash (`LleEngine::bind_smp`, the page refill), if
+    /// the scenario binds a piano. The engine run only: `Replay` does not record the refill's core
+    /// writes (`golden-audio.md` s17).
+    fn smp_flash(&self, _sc: &Scenario) -> Option<Vec<u8>> {
+        None
+    }
     /// Input of the run; the default is the scenario's own note script.
     fn events(&self, sc: &Scenario, ticks: u64) -> Vec<(u64, LleEvent)> {
         sc.events(ticks)

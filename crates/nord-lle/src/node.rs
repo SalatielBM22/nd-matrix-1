@@ -210,6 +210,13 @@ impl BusNode for TierNode {
         }
     }
 
+    fn set_bus_tap(&mut self, tap: nord_sharc::runner::live_bus::BusTap) -> bool {
+        match &mut self.body {
+            Body::Pass(n) => n.set_bus_tap(tap),
+            Body::Other(n) => n.set_bus_tap(tap),
+        }
+    }
+
     fn run_pass(&mut self, input: &[Frame]) -> Result<Vec<Frame>, String> {
         self.sync()?;
         let t = Instant::now();

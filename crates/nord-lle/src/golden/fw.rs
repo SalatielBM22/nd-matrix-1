@@ -10,6 +10,7 @@ use crate::load::{
     default_routes, master_volume_message, parse_boot_log, periph_for, read_dir, BootLogArm,
     Images, SLOTS,
 };
+use crate::piano_bind_at::PianoBindAtArm;
 use crate::sample_bind_at::{BindAtArm, IRQ_TICK_STEP};
 use crate::sample_pcm::{ring_pcm, stream_words};
 use crate::tier_chips::{build_tiered_chips, TieredChips};
@@ -17,6 +18,7 @@ use crate::tiers::SharcTier;
 use nord_sharc::runner::audio_bus::BusNode;
 use nord_sharc::runner::audio_bus_node::{CoreNode, OutTap};
 use nord_sharc::runner::audio_bus_sy::SyNode;
+use nord_sharc::runner::live_bus::BusTap;
 use nord_sharc::runner::live_presets::{boot_core, preset_named};
 use nord_sharc::runner::live_sy::SyModel;
 use nord_sharc::runner::lle_system::{tone_tap, FX_EVERY, FX_FRAMES, SY_ISRS};
@@ -51,6 +53,8 @@ pub const CHAIN_STREAM_BASE: u32 = 0x0C00_2C80;
 const RING_C0: f32 = f32::from_bits(0x3f12_8f5c);
 const RING_C1: f32 = f32::from_bits(0xbeda_e148);
 pub const SAMPLE_BIND_TICK: u64 = 200;
+/// Piano bind tick as bytes, for the fingerprint of a scenario with a piano.
+const PIANO_TICK_BYTES: [u8; 8] = PIANO_BIND_TICK.to_le_bytes();
 /// Bind tick, interrupt tick step and tick word counts per engine tick as bytes, for the
 /// fingerprint of a scenario with a sample.
 const STAND_IN_TIMES: [u8; 24] = {
@@ -68,6 +72,23 @@ const STAND_IN_TIMES: [u8; 24] = {
     out
 };
 
+/// ARM tick at which the stand-in piano is served and selected (`PianoBindAtArm`): after the
+/// program load and before the note (tick 312 of a 2,500 tick run). ASSUMED: the same tick as the
+/// sample bind; `lle_engine_run` binds at 900 by default; no sweep of the tick was run (`golden-audio.md` s17).
+pub const PIANO_BIND_TICK: u64 = 200;
+
+/// Where the SMP chip of a piano scenario is read: the layer A bus pair `DM(0x9404E)`, integer
+/// words times `2^-29`, in place of the post stage ring. EMPIRICAL: the ring gate closes after
+/// about 600 frames here (and 2,300 in the Python runs) while the voice goes on; the bus pair
+/// holds the note (`smp-bus-tap.md` s1 and s4, checked on Astoria Grand and Gradient Whl: ring and
+/// bus peaks agree while the ring is alive). ASSUMED: this is layer A of "Astoria Grand"; the word
+/// that closes the gate (`DM(0xB2031)`, `0xB2032`) is not identified (OQ41), so this is a stand-in
+/// for a model that keeps the gate open. `golden-audio.md` s17 has the trace.
+pub const SMP_BUS_TAP: BusTap = BusTap {
+    addr: 0x9_404E,
+    float: false,
+};
+
 /// MIDI-style level (0..=127) of the volume event the golden harness sends.
 pub const MASTER_VOLUME: u8 = 127;
 
@@ -83,6 +104,8 @@ pub struct FirmwareWorld {
     eeproms: Vec<(&'static str, Vec<u8>)>,
     /// `DIR/arm/<file>` of every scenario that names a sample and has the file.
     samples: Vec<(&'static str, Vec<u8>)>,
+    /// `DIR/arm/<file>` of every scenario that names a piano and has the file.
+    pianos: Vec<(&'static str, Vec<u8>)>,
 }
 
 impl FirmwareWorld {
@@ -110,6 +133,11 @@ impl FirmwareWorld {
                 .filter_map(|s| s.sample)
                 .filter_map(|f| Some((f, std::fs::read(dir.join("arm").join(f)).ok()?)))
                 .collect(),
+            pianos: SCENARIOS
+                .iter()
+                .filter_map(|s| s.piano)
+                .filter_map(|f| Some((f, std::fs::read(dir.join("arm").join(f)).ok()?)))
+                .collect(),
         })
     }
 
@@ -135,6 +163,16 @@ impl FirmwareWorld {
     fn sample_for(&self, sc: &Scenario) -> Option<&[u8]> {
         let f = sc.sample?;
         self.samples
+            .iter()
+            .find(|(n, _)| *n == f)
+            .map(|(_, b)| &b[..])
+    }
+
+    /// The piano `sc` binds after the boot: its own file when it names one and the directory has
+    /// it. `None` runs unbound (the SMP gets no piano voice, `golden-audio.md` s7).
+    fn piano_for(&self, sc: &Scenario) -> Option<&[u8]> {
+        let f = sc.piano?;
+        self.pianos
             .iter()
             .find(|(n, _)| *n == f)
             .map(|(_, b)| &b[..])
@@ -195,7 +233,7 @@ impl FirmwareWorld {
 
     /// [`Self::build_with`] with the stream path: the SY gets no PCM feed and no synthetic staging
     /// fill, and its external-port DMA chain reads the packed stream of the played note from an
-    /// external image at [`CHAIN_STREAM_BASE`] (`docs/research/golden-audio.md` s16).
+    /// external image at [`CHAIN_STREAM_BASE`] (`docs/research/golden-audio.md` s18).
     pub fn build_chain_stream(&self, sc: &Scenario) -> Result<Built, String> {
         self.build_opts(sc, true, true)
     }
@@ -221,6 +259,11 @@ impl FirmwareWorld {
                 }
             }
         }
+        if self.piano_for(sc).is_some() {
+            for c in chips.chips.iter_mut().filter(|c| c.name == "smp") {
+                c.node.set_bus_tap(SMP_BUS_TAP);
+            }
+        }
         let routes = default_routes(&chips.chips);
         let arm: Box<dyn ArmHost> = match self.sample_for(sc) {
             // the ARM has no sample library: bind one at the chosen tick (`SAMPLE_BIND_TICK`)
@@ -232,7 +275,14 @@ impl FirmwareWorld {
                 }
                 Box::new(BootLogArm::new(arm, self.arm_messages()))
             }
-            None => Box::new(BootLogArm::new(arm, self.arm_messages())),
+            None => match self.piano_for(sc) {
+                // the ARM has no sound library either: serve and select a piano at the chosen tick
+                Some(npno) => {
+                    let arm = PianoBindAtArm::new(Box::new(arm), npno.to_vec(), PIANO_BIND_TICK);
+                    Box::new(BootLogArm::new(arm, self.arm_messages()))
+                }
+                None => Box::new(BootLogArm::new(arm, self.arm_messages())),
+            },
         };
         Ok(Built { arm, chips, routes })
     }
@@ -259,6 +309,12 @@ impl World for FirmwareWorld {
             // the stand-ins around the bind change the run as much as the bytes do
             parts.push(&STAND_IN_TIMES);
         }
+        if let Some(b) = self.piano_for(sc) {
+            // a pin made with a piano bound is not comparable with one made without it
+            parts.extend([&b"piano"[..], b, &PIANO_TICK_BYTES]);
+            // the tap changes what the chip outputs as much as the bytes do
+            parts.push(b"smp bus tap 9404E int");
+        }
         parts.push(b"boot_log");
         parts.push(self.boot_log.as_deref().unwrap_or(&[]));
         for (i, b) in self.chips(sc) {
@@ -269,6 +325,10 @@ impl World for FirmwareWorld {
 
     fn build(&self, sc: &Scenario) -> Result<Built, String> {
         self.build_with(sc, true)
+    }
+
+    fn smp_flash(&self, sc: &Scenario) -> Option<Vec<u8>> {
+        self.piano_for(sc).map(<[u8]>::to_vec)
     }
 
     fn send_nodes(&self, sc: &Scenario) -> Result<Vec<Box<dyn BusNode + Send>>, String> {
@@ -288,6 +348,9 @@ impl World for FirmwareWorld {
                     // D275: the boot log commands arrive in groups that need one interrupt
                     .unpaced();
                     let mut model = model;
+                    if p.smp && self.piano_for(sc).is_some() {
+                        model.bus_tap = Some(SMP_BUS_TAP);
+                    }
                     if !p.smp {
                         if let Some(sample) = self.sample_for(sc) {
                             // the ring a voice reads: the decoded stroke of the played note
@@ -430,6 +493,29 @@ mod tests {
             "the bytes count"
         );
         assert_eq!(before.fingerprint(smp), after.fingerprint(smp));
+    }
+
+    #[test]
+    fn a_scenario_piano_enters_the_fingerprint_of_that_scenario_only() {
+        use crate::golden::scenario::{find, PIANO_FILE};
+        let dir = fake_dir("piano");
+        let before = FirmwareWorld::open(&dir).unwrap();
+        std::fs::write(dir.join("arm").join(PIANO_FILE), [5u8; 8]).unwrap();
+        let after = FirmwareWorld::open(&dir).unwrap();
+        std::fs::write(dir.join("arm").join(PIANO_FILE), [6u8; 8]).unwrap();
+        let other = FirmwareWorld::open(&dir).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        let (smp, sy) = (find("smp-key").unwrap(), find("sy-key").unwrap());
+        assert_eq!(before.piano_for(smp), None);
+        assert_eq!(after.piano_for(smp), Some(&[5u8; 8][..]));
+        assert_eq!(after.piano_for(sy), None, "only smp-key binds a piano");
+        assert_ne!(before.fingerprint(smp), after.fingerprint(smp));
+        assert_ne!(
+            after.fingerprint(smp),
+            other.fingerprint(smp),
+            "the bytes count"
+        );
+        assert_eq!(before.fingerprint(sy), after.fingerprint(sy));
     }
 
     #[test]
