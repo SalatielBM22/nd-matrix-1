@@ -85,6 +85,27 @@ pub fn write_frames(core: &mut Core, base: u32, frames: &[Frame]) {
     }
 }
 
+/// Extra block offsets the FX input frames are copied to (`NS4_LLE_FX_DUP=0x28,0x50`, hex word
+/// offsets from the input base; unset or malformed items give none).
+///
+/// An experiment aid, default off: the harness writes the summed lane to the first of the three
+/// FX1 input blocks only (`DM 0xC01BC`, `0xC01E4` = +0x28, `0xC020C` = +0x50); this copies the same
+/// frames to the others to see which input a program's gain units pass
+/// (`docs/research/lle-fx-stage-install.md`, round 39).
+pub fn dup_offsets(spec: Option<&str>) -> Vec<u32> {
+    spec.map(|s| {
+        s.split(',')
+            .filter_map(|i| u32::from_str_radix(i.trim().trim_start_matches("0x"), 16).ok())
+            .collect()
+    })
+    .unwrap_or_default()
+}
+
+fn env_dup_offsets() -> &'static [u32] {
+    static DUP: std::sync::OnceLock<Vec<u32>> = std::sync::OnceLock::new();
+    DUP.get_or_init(|| dup_offsets(std::env::var("NS4_LLE_FX_DUP").ok().as_deref()))
+}
+
 /// Writes four stereo bus frames into the two 10-word FX SPORT receive blocks.
 ///
 /// ASSUMED: the FX1 receive block addresses `DM(0xC0234)` / `DM(0xC023E)` and the 10-word block
@@ -158,6 +179,9 @@ impl BusNode for CoreNode {
             .map_err(|e| format!("{}: {e}", self.job.name))?;
         if let Some((base, _)) = self.input {
             write_frames(&mut self.job.core, base, input);
+            for off in env_dup_offsets() {
+                write_frames(&mut self.job.core, base + off, input);
+            }
         }
         for (port, frames) in ports {
             if *port == SMP_FX_PORT {
@@ -188,6 +212,13 @@ impl BusNode for CoreNode {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn dup_offsets_parse_hex_items_and_skip_bad_ones() {
+        assert_eq!(super::dup_offsets(Some("0x28,50")), vec![0x28, 0x50]);
+        assert_eq!(super::dup_offsets(Some("x,0x28,")), vec![0x28]);
+        assert!(super::dup_offsets(None).is_empty());
+    }
+
     use super::super::audio_bus::{AudioBus, Dest, Route};
     use super::super::fx_run::{FxDrive, FX2, PING_VALUE};
     use super::super::pass::tests::clearing_core;

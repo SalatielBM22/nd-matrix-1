@@ -9,6 +9,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 | [D285](#d285-the-vox-tone-word-drawbar-9-sets-the-output-stage-gain-targets-in-the-opt-in-vox-path-no-default-flips) | 2026-12-05 | The Vox tone word (drawbar 9) sets the output stage gain targets in the opt-in Vox path; no default flips | accepted |
 | [D286](#d286-the-b3-processor-0x121e2b-runs-bit-exact-on-the-firmware-machine-the-leslie-ring-gap-is-not-in-it) | 2026-12-05 | The B3 processor `0x121E2B` runs bit exact on the firmware machine; the Leslie ring gap is not in it | proposed |
 | [D283](#d283-the-live-engine-sy-and-smp-chips-burst-the-boot-log-then-pace-1-legacy-unpaced-opts-out) | 2026-12-05 | The live engine SY and SMP chips burst the boot log, then pace 1; `--legacy-unpaced` opts out | accepted |
+| [D284](#d284-the-real-b3-percussion-words-are-committed-as-data-only-the-native-percussion-constants-stay-assumed) | 2026-12-05 | The real B3 percussion words are committed as data only; the native percussion constants stay `ASSUMED` | accepted |
 | [D282](#d282-a-re-strike-under-the-damper-pedal-keeps-the-held-instance-ringing-by-default---legacy-piano-pedal-restrike-opts-out-flips-d263) | 2026-12-05 | A re-strike under the damper pedal keeps the held instance ringing by default; `--legacy-piano-pedal-restrike` opts out (flips D263) | accepted |
 | [D281](#d281-the-piano-layer-level-law-v--127-squared-is-the-default-the-real-layer-sender-was-run-end-to-end) | 2026-12-05 | The piano layer level law `(v / 127)^2` is the default; the real layer sender was run end to end | accepted |
 | [D280](#d280-firmware-piano-bus-stays-opt-in-the-verified-smp-stroke-to-dac-path-is-348-db-above-its-scale) | 2026-12-05 | `--firmware-piano-bus` stays opt-in: the verified SMP stroke to DAC path is 3.48 dB above its scale | accepted |
@@ -2905,6 +2906,15 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** the 1.5 to 8 kHz energy of the hardware Vox comes from mixing the DC-blocked, unfiltered section output `out_1` into the output next to the low-passed `out_3`; the program (drawbars `8 8 8 4 2 2 0 3 4`) carries tone 4. With it the clip comparison reads presence +0.8 dB and brilliance +3.1 dB (was -6.3 / -9.2 on the same build), see [organ-vox-tone](research/organ-vox-tone.md).
 - **Alternatives:** (a) A presence shelf or peak on the organ output: fitted on one clip, hides a verified firmware parameter, rejected. (b) Flip `Vox` to the default now: the RMS reads +4.9 dB and mid -3.0 dB, `K` does not centre the three clips any more, and the flip needs the owner's OK (D22). (c) Wait for the LLE run of the ARM write: the listing already gives the values; the LLE confirmation stays a follow-up.
 - **Impact:** `crates/nord-core/src/organ/{vox_output.rs,vox_source.rs,vox_layer.rs}`, `tools/arm_vox_tone.py`, `tools/tests/test_arm_vox_tone.py`, [organ-vox-tone](research/organ-vox-tone.md), `docs/specs/organ-engine.md` s3.1.7, ROADMAP 7b.3, OQ17.
+### D284. The real B3 percussion words are committed as data only; the native percussion constants stay `ASSUMED`
+
+- **Status:** accepted 2026-12-05
+- **Decided by:** task brief of the repo owner (ROADMAP "Percussion path")
+- **Context:** The real ARM key-down of the organ (`0xC00BF890`) with `kB3PercEnable` on sends a per-key weight, a voice record and `DM 0xB44CB`; speed and level only change the block `DM 0xB44B6..` ([organ-percussion-path](research/organ-percussion-path.md)). The measured ratios (fast pole step 6.0x slow, soft -12.75 dB, fast +3.2 dB) differ from the native `tau` 0.18 / 0.55 s and gains 0.12 / 0.06, but the audible role of the words is not confirmed by an oracle render.
+- **Decision:** `organ/b3_perc_fw.rs` holds the VERIFIED key weight table (79 keys), the carrier, the ring fold and the coefficient block, tested against the CSV; it is not wired. No native constant and no default changes.
+- **Why:** the words are exact, their effect on the output is not; wiring them would swap one `ASSUMED` model for another.
+- **Alternatives:** wire an opt-in flag now (rejected: no oracle yet to choose the decay time); change the native constants to the ratios (rejected: same).
+- **Impact:** `crates/nord-core/src/organ/b3_perc_fw.rs`, `tools/arm_organ_perc.py`, [organ-engine](specs/organ-engine.md) 3.1.10, OQ19.
 ### D286. The B3 processor `0x121E2B` runs bit exact on the firmware machine; the Leslie ring gap is not in it
 
 - **Status:** proposed 2026-12-05
