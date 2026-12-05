@@ -107,6 +107,7 @@ fn decode(prog: &[Line], base: i64) -> Result<Vec<Row>, String> {
         let (body_text, cond) = match text.strip_prefix("if ") {
             Some(r) => match r.split_once(' ') {
                 Some(("lt", rest)) => (rest, 1),
+                Some(("gt", rest)) => (rest, 2),
                 _ => return Err(format!("unsupported condition in {text:?}")),
             },
             None => (text, 0),
@@ -266,8 +267,15 @@ mod tests {
     }
 
     #[test]
+    fn the_gt_condition_is_code_2_and_lt_is_code_1() {
+        let rows = |t: &str| decode(&lines(&[t]), 0).unwrap();
+        assert_eq!(rows("if gt r4 = r3")[0][..3], [kind::INS, 1, 2]);
+        assert_eq!(rows("if lt f4 = f1 - f1")[0][..3], [kind::INS, 1, 1]);
+    }
+
+    #[test]
     fn unsupported_text_and_dangling_loops_are_errors() {
-        assert!(decode(&lines(&["if gt r1 = r2"]), 0).is_err());
+        assert!(decode(&lines(&["if ge r1 = r2"]), 0).is_err());
         assert!(
             decode(
                 &lines(&["do (pc, 2) until lce, lcntr = 2", "nop", "rts"]),

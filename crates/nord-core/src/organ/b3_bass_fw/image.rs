@@ -37,6 +37,13 @@ use std::sync::Arc;
 /// ranges equal the former `prog_gen.rs` and `prog_proc.rs`, 0 differing).
 const GEN: (u32, u32) = (0x12_1BBE, 0x12_1E28);
 const PROC: (u32, u32) = (0x12_2296, 0x12_261D);
+/// B3 processor `0x121E2B..0x122293` (research s21): same generator, record and stream presets as
+/// the Bass processor.
+///
+/// VERIFIED: the bounds are the `ROUTINE_STOP` entry of `tools/organ_b3_pass.py` (`rts (db)` pc);
+/// the decoded rows run bit exact against `sharc-chain` (`tools/organ_replay.py replay`, 200
+/// calls, 0 differing words) and in `b3_processor_is_bit_exact_against_the_oracle_golden`.
+const B3: (u32, u32) = (0x12_1E2B, 0x12_2293);
 /// DM clusters the routines read or write `(base, words)`.
 ///
 /// VERIFIED: the non zero words of the former oracle image merged within 0x40 words
@@ -96,6 +103,8 @@ pub(in crate::organ) struct BassImage {
     pub(in crate::organ) csv: String,
     pub(in crate::organ) gen: Vec<Row>,
     pub(in crate::organ) proc: Vec<Row>,
+    /// The B3 processor `0x121E2B` (the generator is shared).
+    pub(in crate::organ) b3: Vec<Row>,
 }
 
 impl BassImage {
@@ -110,7 +119,8 @@ impl BassImage {
     ) -> Result<Self, String> {
         let gen = routine_rows(sram, GEN.0, GEN.1)?;
         let proc = routine_rows(sram, PROC.0, PROC.1)?;
-        if !super::rows_valid(&gen) || !super::rows_valid(&proc) {
+        let b3 = routine_rows(sram, B3.0, B3.1)?;
+        if !super::rows_valid(&gen) || !super::rows_valid(&proc) || !super::rows_valid(&b3) {
             return Err("the Bass routines do not decode into valid rows".into());
         }
         // The `A` lines are written for v1.66; a later OS holds the same constants at moved
@@ -143,7 +153,7 @@ impl BassImage {
                 ROWS.1
             ));
         }
-        Ok(Self { csv, gen, proc })
+        Ok(Self { csv, gen, proc, b3 })
     }
 
     /// The image of the user's OS update file `path` (`.exe`, `.dmg`, `.zip` or the container).
@@ -322,5 +332,7 @@ pub(in crate::organ) mod tests {
             format!("{:016x}", fp(&bytes(&img.proc))),
             "466edb101536318f"
         );
+        assert_eq!(img.b3.len(), 1118);
+        assert_eq!(format!("{:016x}", fp(&bytes(&img.b3))), "237b7b309a5dc1ba");
     }
 }
