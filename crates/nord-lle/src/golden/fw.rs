@@ -44,10 +44,11 @@ pub const BOOT_LOG_FILE: &str = "boot_log.jsonl";
 /// (`0x3f128f5c`, `0xbedae148`: the two words of the Python message log of the same program,
 /// EMPIRICAL, and of this run's SY posts).
 pub const NOTE: u8 = 60;
-/// External word address the live SY's first staging read asks for in the golden `sy-key` run
-/// (`0x0C00_0000 + 0x2C80`, the first B transfer of chain `0x1139E5`). EMPIRICAL: read from the
-/// chain log of that run (`tests/sy_chain_stream.rs`); the ISR forms it as table + record + 0x20.
-pub const CHAIN_STREAM_BASE: u32 = 0x0C00_2C80;
+/// Logical flash word of the first stream word the ARM names for the golden `sy-key` note: page 12,
+/// position `0x2C60`, the `DM(0x9240A / 0x9240B)` pair of the voice setup (`PAGE_DATA` words per
+/// page). EMPIRICAL: the ARM's own messages, `tests/sy_bank_pages.rs` (they sit within 16 words of
+/// the stroke's packed stream in the file image).
+pub const CHAIN_STREAM_START: u32 = 12 * nord_sharc::core::periph::epchain::PAGE_DATA + 0x2C60;
 const RING_C0: f32 = f32::from_bits(0x3f12_8f5c);
 const RING_C1: f32 = f32::from_bits(0xbeda_e148);
 pub const SAMPLE_BIND_TICK: u64 = 200;
@@ -195,7 +196,7 @@ impl FirmwareWorld {
 
     /// [`Self::build_with`] with the stream path: the SY gets no PCM feed and no synthetic staging
     /// fill, and its external-port DMA chain reads the packed stream of the played note from an
-    /// external image at [`CHAIN_STREAM_BASE`] (`docs/research/golden-audio.md` s16).
+    /// external image from the logical word [`CHAIN_STREAM_START`] on (`docs/research/golden-audio.md` s17, s18).
     pub fn build_chain_stream(&self, sc: &Scenario) -> Result<Built, String> {
         self.build_opts(sc, true, true)
     }
@@ -215,7 +216,7 @@ impl FirmwareWorld {
             let words = stream_words(sample, NOTE, 100)?;
             for c in chips.chips.iter_mut().filter(|c| c.name == "sy") {
                 if chain_stream {
-                    c.node.set_chain_stream(CHAIN_STREAM_BASE, &words);
+                    c.node.set_chain_stream(CHAIN_STREAM_START, &words);
                 } else {
                     c.node.set_pcm_feeds(vec![PcmFeed::new(0, pcm.clone())]);
                 }

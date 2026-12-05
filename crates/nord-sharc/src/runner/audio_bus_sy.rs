@@ -56,10 +56,15 @@ impl BusNode for SyNode {
         true
     }
 
-    fn set_chain_stream(&mut self, base: u32, words: &[u32]) -> bool {
+    fn set_chain_stream(&mut self, logical_start: u32, words: &[u32]) -> bool {
+        use crate::core::periph::epchain::{PAGE_STRIDE, PAGE_TABLE, PAGE_TABLE_LEN};
         self.core.enable_epchain();
         if let Some(ep) = self.core.epchain() {
-            ep.load_words(base, words);
+            ep.load_pages(0x0C00_0000, logical_start, words);
+        }
+        // identity page table: the physical base of logical page `p` is `p * PAGE_STRIDE`
+        for p in 0..PAGE_TABLE_LEN {
+            let _ = self.core.dm_write(PAGE_TABLE + p, p * PAGE_STRIDE);
         }
         self.model.staging_refill = false;
         self.model.pcm_feeds.clear();
@@ -163,12 +168,15 @@ mod tests {
         let mut n = SyNode::new("sy", core_with_rti_vectors(), SyModel::new(1), vec![], 1);
         n.model.pcm_feeds = vec![super::super::pcm_feed::PcmFeed::new(0, vec![0.5; 4])];
         assert!(n.model.staging_refill, "the synthetic fill is the default");
-        assert!(n.set_chain_stream(0x0C00_2C80, &[7, 8, 9]));
+        // logical word 0x3FE0 + 5 is page 1, position 5: base 0x4000 + header 0x20 + 5
+        assert!(n.set_chain_stream(0x3FE0 + 5, &[7, 8, 9]));
         assert!(!n.model.staging_refill && n.model.pcm_feeds.is_empty());
         let ep = n.core.epchain().expect("chain model on");
         assert_eq!(
-            [0, 1, 2].map(|k| ep.read_ext(0x0C00_2C80 + k)),
+            [0, 1, 2].map(|k| ep.read_ext(0x0C00_0000 + 0x4000 + 0x20 + 5 + k)),
             [Some(7), Some(8), Some(9)]
         );
+        // the identity page table the ISR adds to the position
+        assert_eq!(n.core.dm_read(0xB2000 + 12).unwrap(), 12 * 0x4000);
     }
 }

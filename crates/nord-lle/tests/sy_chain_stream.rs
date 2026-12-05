@@ -4,7 +4,7 @@
 
 use nord_core::lle_io::LleInput;
 use nord_lle::engine::{LleEngine, Precision};
-use nord_lle::golden::fw::{dir_from_env, FirmwareWorld, CHAIN_STREAM_BASE};
+use nord_lle::golden::fw::{dir_from_env, FirmwareWorld};
 use nord_lle::golden::scenario::find;
 use nord_lle::golden::world::World;
 use nord_lle::sample_pcm::stream_words;
@@ -14,6 +14,8 @@ use nord_lle::tiers::EngineTiers;
 const TICKS: u64 = 2500;
 const STAGING: u32 = 0x93FF7;
 const PLAYING: u32 = 0x1C0851;
+/// Bank 3 read window, page 12 base (identity table `12 * 0x4000`), header, position `0x2C60`.
+const FIRST_READ: u32 = 0x0C00_0000 + 12 * 0x4000 + 0x20 + 0x2C60;
 
 #[test]
 fn the_chain_reads_the_stream_in_order_and_fills_the_staging_buffer() {
@@ -62,7 +64,7 @@ fn the_chain_reads_the_stream_in_order_and_fills_the_staging_buffer() {
     for (n, t) in b.iter().enumerate() {
         assert_eq!(
             t.ext,
-            CHAIN_STREAM_BASE + 8 * n as u32,
+            FIRST_READ + 8 * n as u32,
             "transfer {n} reads on in order"
         );
         assert_eq!(
