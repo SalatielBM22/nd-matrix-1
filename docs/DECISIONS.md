@@ -6,7 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
-| [D283](#d283-the-vox-tone-word-drawbar-9-sets-the-output-stage-gain-targets-in-the-opt-in-vox-path-no-default-flips) | 2026-12-05 | The Vox tone word (drawbar 9) sets the output stage gain targets in the opt-in Vox path; no default flips | accepted |
+| [D285](#d285-the-vox-tone-word-drawbar-9-sets-the-output-stage-gain-targets-in-the-opt-in-vox-path-no-default-flips) | 2026-12-05 | The Vox tone word (drawbar 9) sets the output stage gain targets in the opt-in Vox path; no default flips | accepted |
 | [D282](#d282-a-re-strike-under-the-damper-pedal-keeps-the-held-instance-ringing-by-default---legacy-piano-pedal-restrike-opts-out-flips-d263) | 2026-12-05 | A re-strike under the damper pedal keeps the held instance ringing by default; `--legacy-piano-pedal-restrike` opts out (flips D263) | accepted |
 | [D281](#d281-the-piano-layer-level-law-v--127-squared-is-the-default-the-real-layer-sender-was-run-end-to-end) | 2026-12-05 | The piano layer level law `(v / 127)^2` is the default; the real layer sender was run end to end | accepted |
 | [D280](#d280-firmware-piano-bus-stays-opt-in-the-verified-smp-stroke-to-dac-path-is-348-db-above-its-scale) | 2026-12-05 | `--firmware-piano-bus` stays opt-in: the verified SMP stroke to DAC path is 3.48 dB above its scale | accepted |
@@ -2894,7 +2894,7 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Alternatives:** (a) panic hook now (cheap, but no reported case and it would not have helped #629); (b) vectored exception handler writing module and offset (the only thing that would have named the address, rejected above); (c) automatic upload (rejected: nothing leaves the machine without an explicit opt-in, and no service exists).
 - **Impact:** None in code. Revisit when a user reports a panic, or when a crash is reproduced that a local file would have explained.
 
-### D283. The Vox tone word (drawbar 9) sets the output stage gain targets in the opt-in Vox path; no default flips
+### D285. The Vox tone word (drawbar 9) sets the output stage gain targets in the opt-in Vox path; no default flips
 
 - **Status:** accepted 2026-12-05 (opt-in source only; `ModelDefault` on `Vox` stays `Legacy`)
 - **Decided by:** task brief of the repo owner (roadmap bean `ns4-58cz`, "Vox default"): close the gap with firmware evidence, ship opt-in, report the evidence for the default decision (D22)

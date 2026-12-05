@@ -23,4 +23,4 @@ Cabinet voicings.
 Vox oracle criterion met (start phases, 36-sine bank, instant weights; docs/research/organ-vox-start-state.md). Video check still fails: mid +4.2 dB, RMS -5.9 dB, crest 29.4 vs 16.1 dB (legacy key click, unknown level L). Remains opt-in.
 
 ## Progress (feat/vox-tone-word)
-Vox tone word (drawbar 9) = output stage gain targets DM(0x95FC6/7), VERIFIED from the ARM listing (tools/arm_vox_tone.py); presence -6.3 to +0.8, brilliance -9.2 to +3.1 dB re RMS on the Vintage Vox J3 clip, opt-in (D283, docs/research/organ-vox-tone.md). Open: level K (RMS +4.9 dB), owner OK for the default flip, LLE confirmation of the ARM write.
+Vox tone word (drawbar 9) = output stage gain targets DM(0x95FC6/7), VERIFIED from the ARM listing (tools/arm_vox_tone.py); presence -6.3 to +0.8, brilliance -9.2 to +3.1 dB re RMS on the Vintage Vox J3 clip, opt-in (D285, docs/research/organ-vox-tone.md). Open: level K (RMS +4.9 dB), owner OK for the default flip, LLE confirmation of the ARM write.
