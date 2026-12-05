@@ -416,6 +416,24 @@ What it sounds like with the ring tap: the host buffer is silent to frame 574, p
 
 **Open:** the FFS block header and directory format (decode `0xC0097B04` and the block scan), a mountable image built at run time from the `.nsmp4` (local only, D20, D128), then the (page, position) pairs and a read through the SY with real page headers.
 
+## 22. What zeroes the SMP post stage gates: a boot settle job of the four piano core objects, at fixed ARM ticks, not the note or the bind (2026-12-05)
+
+- **Checked:** 2026-12-05, `smp-key` (and `idle`, `pno-key`, `sy-key`), local v1.66 images, base `main` at PR 820. **Sources:** ARM listing `0xC00ABA1C` (job dispatcher), `0xC001FFE4` (DSP store helper), `0xC00A0248..0xC00A03F8` (event loop), `0xC0052AA4` (ring pop), [a52-library-bind](a52-library-bind.md) s6, s17 above. Measured with temporary probes (`Hook::CaptureCall` at the entries, a `RegTrace` window on the object), removed again; nothing in the repository changed except this note.
+- **Question:** what moves the ARM piano layer objects to the state that writes `0.0` to `0x9403E`, `0x94042`, `0x94046`, `0x9404A`, so a model can keep the SMP post stage open?
+
+| Fact | Result | Tag |
+|---|---|---|
+| Who writes | the dispatcher `0xC00ABA1C` runs on four job objects `0x90C04470`, `0x90C1BB30`, `0x90C331F0`, `0x90C4A8B0` (stride `0x176C0` = the piano core stride of `sound_bind`). Each runs its layer case: `[obj+0x4C]` 1, 2, 3, 0 gives the helper call with `0.0` for `0x9403E`, `0x94042`, `0x94046`, `0x9404A` (call sites `0xC00ABBF8`, `BC08`, `BC18`, `BBE8`) and sets `[obj+0xC]` 1 then 2 (the constructor `0xC00ABF00` left 3) | EMPIRICAL (one run each, `CaptureCall`, `RegTrace`) |
+| When | `smp-key`: ARM ticks 419, 427, 435, 443 (490 in a 700 tick run with other timing of the same boot). `idle` and `pno-key`: identical 419/427/435/443. `sy-key` (other program): 315, 323, 339, 347. So the time follows the **stored program**, nothing else | EMPIRICAL |
+| What it does not depend on | the note: `--ticks 1600` (note at 200), 2,500 (312), 4,000 (500) all give 419..443; the piano bind: `PIANO_BIND_TICK` 0, 100, 200, 300 and 600 give the same four ticks (bind 600 adds one more run at tick 1,690, not examined); the DSP ready hooks (installed only at the bind) | EMPIRICAL |
+| How it is reached | by the ARM event loop `0xC00A0248`: a pop from a ring of function pointers (`0xC0052AA4`, queue `0x9003DA00`, 256 entries, a fixed periodic schedule of three addresses `0x800002A8`, `0xC009B8A8`, `0xC009B864`; no store to it after the boot), the objects' enable byte `[obj+8]` and `[obj+0x10]` = 0 | EMPIRICAL (partial) |
+
+**Reading.** The zeros are the ARM's own post-recall settle sequence, so the gate is closed by the firmware **before** any note and the piano gets no `1.0` afterwards in this run. On the real unit the same sequence ends with sound, so something re-opens the gates (or the sequence is meant to run before the first key and the opening write comes from an event this run never has). The 1.0 writes known so far are the program edit ids `Edt_Pno_kPosStatus` and friends (always `1.0`, [arm-organ-messages](arm-organ-messages.md)) and the boot log's pass 0 posts. Not shown: what posts the event that makes these four objects run at tick 419 (the dispatcher's own caller chain is the ring pop, whose entries never change), and what sends the `1.0` back. Candidates: a program-edit handler run on a panel event or a program change (a `PanelEvent` was not tried), the sample flash mount of s21 (the FFS finds no files, so the sound-library path that would also load and select the piano is not reached: OQ49 and the zeros may be the same missing step), a DSP reply.
+
+**Decision for the golden:** nothing changes. `SMP_BUS_TAP` stays the only way to hear the held note; no model that keeps the gate open exists.
+
+**Smallest next steps:** (1) after tick 443 inject `Edt_Pno_kPosStatus` through `ArmHost::panel` or the ARM message path and look for `1.0` posts to `0x9403E` and the ring staying open (an ASSUMED stand-in until the firmware path is found); (2) watch `[obj+0x4C]` writers with the store trace started before the boot (the first run only saw writes after tick 0); (3) the s21 flash mount, which may make the ARM load and select the piano itself.
+
 ## Implications
 
 - A tier, bus or live change that moves one sample, one message or one core register shows up as a differing row, with the digest line of the chip that moved first.
