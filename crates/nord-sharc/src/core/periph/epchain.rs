@@ -97,6 +97,11 @@ impl EpChain {
         }
     }
 
+    /// The external word at `addr`, if one was loaded or written.
+    pub fn read_ext(&self, addr: u32) -> Option<u32> {
+        self.ext.get(&addr).copied()
+    }
+
     pub fn contains(addr: u32) -> bool {
         addr == DMAC0 || addr == CPEP0
     }

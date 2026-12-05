@@ -97,6 +97,9 @@ pub struct SyModel {
     staged: [bool; VOICES as usize],
     /// Decoded PCM feeds of the source rings (the unpacker bypassed, `pcm_feed.rs`).
     pub pcm_feeds: Vec<super::pcm_feed::PcmFeed>,
+    /// The synthetic header fill of the staging buffers (D111 `refill`). Off when an external-port
+    /// chain with a loaded image delivers them (`SyNode::bind_chain_stream`).
+    pub staging_refill: bool,
     pub stats: SyStats,
     frames: Vec<[u32; 2]>,
     error: Option<String>,
@@ -180,6 +183,7 @@ impl SyModel {
             queue: VecDeque::new(),
             staged: [false; VOICES as usize],
             pcm_feeds: Vec::new(),
+            staging_refill: true,
             stats: SyStats::default(),
             frames: Vec::new(),
             error: None,
@@ -290,7 +294,7 @@ impl SyModel {
 
     /// Refills the staging buffers of the prepared voices (step 2).
     pub(crate) fn refill(&mut self, core: &mut Core) -> Result<(), String> {
-        for k in (0..VOICES).filter(|k| self.staged[*k as usize]) {
+        for k in (0..VOICES).filter(|k| self.staging_refill && self.staged[*k as usize]) {
             let base = core
                 .dm_read(REC_BASE + REC_STRIDE * k + STAGING_FIELD)
                 .unwrap_or(0);

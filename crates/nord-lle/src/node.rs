@@ -203,6 +203,13 @@ impl BusNode for TierNode {
         }
     }
 
+    fn set_chain_stream(&mut self, base: u32, words: &[u32]) -> bool {
+        match &mut self.body {
+            Body::Pass(n) => n.set_chain_stream(base, words),
+            Body::Other(n) => n.set_chain_stream(base, words),
+        }
+    }
+
     fn set_bus_tap(&mut self, tap: nord_sharc::runner::live_bus::BusTap) -> bool {
         match &mut self.body {
             Body::Pass(n) => n.set_bus_tap(tap),

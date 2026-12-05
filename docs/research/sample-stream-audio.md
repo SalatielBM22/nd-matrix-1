@@ -78,3 +78,5 @@ Blockers to full coverage, in order of reach:
 2. Find the writer of `e` (OQ22) or capture `e` from the ARM for the played key.
 3. Simulate all voices and layers; measure level against a hardware clip.
 4. Explain the 18 no-voice programs and the 51 that voice only at other keys.
+
+Update 2026-12-04 ([golden-audio](golden-audio.md) s18): feeding the packed stream through the SY's own external-port chain gives the same undecoded output, so the desync is in the unpacker state, not in the staging delivery.
