@@ -69,7 +69,7 @@ const STAND_IN_TIMES: [u8; 24] = {
 
 /// ARM tick at which the stand-in piano is served and selected (`PianoBindAtArm`): after the
 /// program load and before the note (tick 312 of a 2,500 tick run). ASSUMED: the same tick as the
-/// sample bind; `lle_engine_run` binds at 900 by default; no sweep of the tick was run (`golden-audio.md` s15).
+/// sample bind; `lle_engine_run` binds at 900 by default; no sweep of the tick was run (`golden-audio.md` s16).
 pub const PIANO_BIND_TICK: u64 = 200;
 
 /// MIDI-style level (0..=127) of the volume event the golden harness sends.
@@ -206,6 +206,45 @@ impl FirmwareWorld {
     }
 }
 
+impl FirmwareWorld {
+    /// [`World::build`] with the ASSUMED pitch entry stand-in (`BindAtArm::with_pitch_entry`) on
+    /// or off. Off is the run that shows what the firmware writes into `e` by itself
+    /// (`docs/research/golden-audio.md` s15).
+    pub fn build_with(&self, sc: &Scenario, pitch_entry: bool) -> Result<Built, String> {
+        let a = self.images.arm.as_ref().ok_or("no ARM images")?;
+        let arm = Arm0::boot(&a.code, &a.sram, self.eeprom_for(sc).map(|(_, b)| b))?;
+        let mut chips: TieredChips = build_tiered_chips(&self.subset(sc), SharcTier::Interp)?;
+        if let Some(sample) = self.sample_for(sc) {
+            // the ring a voice reads: the decoded stroke of the played note (SY1SY2 only)
+            let pcm = ring_pcm(sample, NOTE, 100, RING_C0, RING_C1)?;
+            for c in chips.chips.iter_mut().filter(|c| c.name == "sy") {
+                c.node.set_pcm_feeds(vec![PcmFeed::new(0, pcm.clone())]);
+            }
+        }
+        let routes = default_routes(&chips.chips);
+        let arm: Box<dyn ArmHost> = match self.sample_for(sc) {
+            // the ARM has no sample library: bind one at the chosen tick (`SAMPLE_BIND_TICK`)
+            Some(sample) => {
+                let mut arm =
+                    BindAtArm::new(arm, sample.to_vec(), SAMPLE_BIND_TICK).with_irq_delay();
+                if pitch_entry {
+                    arm = arm.with_pitch_entry();
+                }
+                Box::new(BootLogArm::new(arm, self.arm_messages()))
+            }
+            None => match self.piano_for(sc) {
+                // the ARM has no sound library either: serve and select a piano at the chosen tick
+                Some(npno) => {
+                    let arm = PianoBindAtArm::new(Box::new(arm), npno.to_vec(), PIANO_BIND_TICK);
+                    Box::new(BootLogArm::new(arm, self.arm_messages()))
+                }
+                None => Box::new(BootLogArm::new(arm, self.arm_messages())),
+            },
+        };
+        Ok(Built { arm, chips, routes })
+    }
+}
+
 impl World for FirmwareWorld {
     fn label(&self) -> String {
         self.dir.display().to_string()
@@ -240,35 +279,7 @@ impl World for FirmwareWorld {
     }
 
     fn build(&self, sc: &Scenario) -> Result<Built, String> {
-        let a = self.images.arm.as_ref().ok_or("no ARM images")?;
-        let arm = Arm0::boot(&a.code, &a.sram, self.eeprom_for(sc).map(|(_, b)| b))?;
-        let mut chips: TieredChips = build_tiered_chips(&self.subset(sc), SharcTier::Interp)?;
-        if let Some(sample) = self.sample_for(sc) {
-            // the ring a voice reads: the decoded stroke of the played note (SY1SY2 only)
-            let pcm = ring_pcm(sample, NOTE, 100, RING_C0, RING_C1)?;
-            for c in chips.chips.iter_mut().filter(|c| c.name == "sy") {
-                c.node.set_pcm_feeds(vec![PcmFeed::new(0, pcm.clone())]);
-            }
-        }
-        let routes = default_routes(&chips.chips);
-        let arm: Box<dyn ArmHost> = match self.sample_for(sc) {
-            // the ARM has no sample library: bind one at the chosen tick (`SAMPLE_BIND_TICK`)
-            Some(sample) => {
-                let arm = BindAtArm::new(arm, sample.to_vec(), SAMPLE_BIND_TICK)
-                    .with_irq_delay()
-                    .with_pitch_entry();
-                Box::new(BootLogArm::new(arm, self.arm_messages()))
-            }
-            None => match self.piano_for(sc) {
-                // the ARM has no sound library either: serve and select a piano at the chosen tick
-                Some(npno) => {
-                    let arm = PianoBindAtArm::new(Box::new(arm), npno.to_vec(), PIANO_BIND_TICK);
-                    Box::new(BootLogArm::new(arm, self.arm_messages()))
-                }
-                None => Box::new(BootLogArm::new(arm, self.arm_messages())),
-            },
-        };
-        Ok(Built { arm, chips, routes })
+        self.build_with(sc, true)
     }
 
     fn smp_flash(&self, sc: &Scenario) -> Option<Vec<u8>> {
