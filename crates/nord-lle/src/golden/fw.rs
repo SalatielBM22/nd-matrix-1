@@ -5,7 +5,7 @@
 use super::scenario::{Scenario, SCENARIOS};
 use super::world::{fingerprint, Built, World};
 use crate::arm::{Arm0, ArmHost};
-use crate::fx_install_at::FxInstallAt;
+use crate::fx_install_at::{FxInstallAt, HasMachine};
 use crate::irq_delay::AGE_PER_TICK;
 use crate::load::{
     default_routes, master_volume_message, parse_boot_log, periph_for, read_dir, BootLogArm,
@@ -241,7 +241,7 @@ impl FirmwareWorld {
     }
 }
 
-/// `NS4_LLE_FX_INSTALL=AT,EVERY` turns on [`FxInstallAt`] for the scenarios without a bound sound
+/// (organ `pno-key` / `fx-chain`, piano `smp-key`, sample `sy-key`): from engine tick `AT` on, every `EVERY` ticks. Unset or
 /// (organ: `pno-key`, `fx-chain`): from engine tick `AT` on, every `EVERY` ticks. Unset or
 /// malformed: off (D22 / D136).
 pub fn fx_install_from_env() -> Option<(u64, u64)> {
@@ -256,6 +256,14 @@ pub fn fx_amp_from_env() -> Option<(u32, u32)> {
     let v = std::env::var("NS4_LLE_FX_AMP").ok()?;
     let (a, b) = v.split_once(',')?;
     Some((a.trim().parse().ok()?, b.trim().parse().ok()?))
+}
+
+/// Applies the `NS4_LLE_FX_AMP` types to an install host, when set.
+fn fx_install<H: ArmHost + HasMachine>(fx: FxInstallAt<H>) -> FxInstallAt<H> {
+    match fx_amp_from_env() {
+        Some((c1, c2)) => fx.with_amp_types(c1, c2),
+        None => fx,
+    }
 }
 
 impl FirmwareWorld {
@@ -309,24 +317,31 @@ impl FirmwareWorld {
                 if pitch_entry {
                     arm = arm.with_pitch_entry();
                 }
-                Box::new(BootLogArm::new(arm, self.arm_messages()))
+                match fx_install_from_env() {
+                    Some((at, every)) => Box::new(BootLogArm::new(
+                        fx_install(FxInstallAt::new(arm, at, every)),
+                        self.arm_messages(),
+                    )),
+                    None => Box::new(BootLogArm::new(arm, self.arm_messages())),
+                }
             }
             None => match self.piano_for(sc) {
                 // the ARM has no sound library either: serve and select a piano at the chosen tick
                 Some(npno) => {
-                    let arm = PianoBindAtArm::new(Box::new(arm), npno.to_vec(), PIANO_BIND_TICK);
+                    let arm: Box<dyn ArmHost> = match fx_install_from_env() {
+                        Some((at, every)) => Box::new(fx_install(FxInstallAt::new(arm, at, every))),
+                        None => Box::new(arm),
+                    };
+                    let arm = PianoBindAtArm::new(arm, npno.to_vec(), PIANO_BIND_TICK);
                     Box::new(BootLogArm::new(arm, self.arm_messages()))
                 }
                 None => match fx_install_from_env() {
                     // opt-in: the firmware's FX stage pump gets its write slots and runs
                     // (`fx_install_at`, `docs/research/lle-fx-stage-install.md`)
-                    Some((at, every)) => {
-                        let mut fx = FxInstallAt::new(arm, at, every);
-                        if let Some((c1, c2)) = fx_amp_from_env() {
-                            fx = fx.with_amp_types(c1, c2);
-                        }
-                        Box::new(BootLogArm::new(fx, self.arm_messages()))
-                    }
+                    Some((at, every)) => Box::new(BootLogArm::new(
+                        fx_install(FxInstallAt::new(arm, at, every)),
+                        self.arm_messages(),
+                    )),
                     None => Box::new(BootLogArm::new(arm, self.arm_messages())),
                 },
             },
