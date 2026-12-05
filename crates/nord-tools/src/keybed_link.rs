@@ -130,6 +130,7 @@ mod tests {
             word1: w,
             word2: 0,
             pc: 0,
+            age: 0,
         }
     }
 

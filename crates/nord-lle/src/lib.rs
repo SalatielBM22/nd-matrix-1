@@ -24,6 +24,7 @@ mod engine_tiers;
 pub mod fake_arm;
 pub mod golden;
 pub mod input;
+pub mod irq_delay;
 pub mod keybed;
 pub mod load;
 pub mod node;

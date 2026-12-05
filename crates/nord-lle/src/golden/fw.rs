@@ -5,12 +5,13 @@
 use super::scenario::{Scenario, SCENARIOS};
 use super::world::{fingerprint, Built, World};
 use crate::arm::{Arm0, ArmHost};
+use crate::irq_delay::AGE_PER_TICK;
 use crate::load::{
     default_routes, master_volume_message, parse_boot_log, periph_for, read_dir, BootLogArm,
     Images, SLOTS,
 };
 use crate::piano_bind_at::PianoBindAtArm;
-use crate::sample_bind_at::BindAtArm;
+use crate::sample_bind_at::{BindAtArm, IRQ_TICK_STEP};
 use crate::sample_pcm::ring_pcm;
 use crate::tier_chips::{build_tiered_chips, TieredChips};
 use crate::tiers::SharcTier;
@@ -49,23 +50,26 @@ const RING_C1: f32 = f32::from_bits(0xbeda_e148);
 pub const SAMPLE_BIND_TICK: u64 = 200;
 /// Piano bind tick as bytes, for the fingerprint of a scenario with a piano.
 const PIANO_TICK_BYTES: [u8; 8] = PIANO_BIND_TICK.to_le_bytes();
-/// Bind tick and PREPARE hold as bytes, for the fingerprint of a scenario with a sample.
-const STAND_IN_TIMES: [u8; 16] = {
-    let (a, b) = (
+/// Bind tick, interrupt tick step and tick word counts per engine tick as bytes, for the
+/// fingerprint of a scenario with a sample.
+const STAND_IN_TIMES: [u8; 24] = {
+    let parts = [
         SAMPLE_BIND_TICK.to_le_bytes(),
-        PREPARE_HOLD_TICKS.to_le_bytes(),
-    );
-    [
-        a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], b[0], b[1], b[2], b[3], b[4], b[5], b[6],
-        b[7],
-    ]
+        IRQ_TICK_STEP.to_le_bytes(),
+        (AGE_PER_TICK as u64).to_le_bytes(),
+    ];
+    let mut out = [0u8; 24];
+    let mut i = 0;
+    while i < 24 {
+        out[i] = parts[i / 8][i % 8];
+        i += 1;
+    }
+    out
 };
-/// Ticks the messages after a voice PREPARE wait (`BindAtArm::with_prepare_hold`).
-pub const PREPARE_HOLD_TICKS: u64 = 12;
 
 /// ARM tick at which the stand-in piano is served and selected (`PianoBindAtArm`): after the
 /// program load and before the note (tick 312 of a 2,500 tick run). ASSUMED: the same tick as the
-/// sample bind; `lle_engine_run` binds at 900 by default. `golden-audio.md` s15 records the sweep.
+/// sample bind; `lle_engine_run` binds at 900 by default; no sweep of the tick was run (`golden-audio.md` s15).
 pub const PIANO_BIND_TICK: u64 = 200;
 
 /// MIDI-style level (0..=127) of the volume event the golden harness sends.
@@ -251,7 +255,7 @@ impl World for FirmwareWorld {
             // the ARM has no sample library: bind one at the chosen tick (`SAMPLE_BIND_TICK`)
             Some(sample) => {
                 let arm = BindAtArm::new(arm, sample.to_vec(), SAMPLE_BIND_TICK)
-                    .with_prepare_hold(PREPARE_HOLD_TICKS)
+                    .with_irq_delay()
                     .with_pitch_entry();
                 Box::new(BootLogArm::new(arm, self.arm_messages()))
             }

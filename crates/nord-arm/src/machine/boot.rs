@@ -181,11 +181,13 @@ impl Machine {
                 self.bus.tick_t =
                     u64::from(self.bus.mem.read32(a)) | u64::from(self.bus.mem.read32(a + 4)) << 32;
                 self.bus.tick_step = self.irq_tick_step;
+                self.bus.irq_t0 = Some(self.bus.tick_t);
             }
             self.call_preserving(handler, &[], 2_000_000);
             if saved == 0 && self.irq_tick_step != 0 {
                 // the counter keeps what the handler saw: the main line reads it afterwards
                 self.bus.tick_step = 0;
+                self.bus.irq_t0 = None;
             }
         }
         handler

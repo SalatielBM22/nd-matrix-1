@@ -263,6 +263,7 @@ mod tests {
             word1: 0x9000_0000,
             word2: 0x0399_2772,
             pc: 0xC006_CCBC,
+            age: 0,
         };
         let l = message_line(3, &m);
         assert!(l.contains("comm 4 path 1 0x90000000 0x03992772"), "{l}");

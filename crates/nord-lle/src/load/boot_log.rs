@@ -45,6 +45,7 @@ pub fn parse_boot_log(text: &str) -> Vec<Message> {
                 word1: json_num(l, "w1")?,
                 word2: json_num(l, "w2")?,
                 pc: json_num(l, "pc").unwrap_or(0),
+                age: 0,
             })
         })
         .collect()
@@ -66,6 +67,7 @@ pub fn master_volume_message(v: u8) -> Message {
         word1: 0x2800_0000 + 4 * 0xB_6518,
         word2: (x * x).to_bits(),
         pc: 0xC018_97A4,
+        age: 0,
     }
 }
 
@@ -158,7 +160,8 @@ mod tests {
                 comm: 3,
                 word1: 0x92406,
                 word2: 0x2a,
-                pc: 0xc006_2eac
+                pc: 0xc006_2eac,
+                age: 0
             }
         );
         assert_eq!(
@@ -243,6 +246,7 @@ mod tests {
             word1: w,
             word2: 0,
             pc: 0,
+            age: 0,
         };
         let inner = FakeArm {
             script: vec![(0, mk(4, 9))],
