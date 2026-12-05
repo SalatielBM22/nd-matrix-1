@@ -182,6 +182,8 @@ Core: `b3_keys::upper_footage_ratio` multiplies the 4' column for footages 4..8 
 
 - The comparison is repeatable: one command per engine and one for the tool. The first numbers say the engines are far apart in level (-24 dB), tail (none in the LLE) and brightness, and agree in which partials sound and when.
 - Neither result is evidence yet for flipping a core default (D22, D136).
+- Lane level: with the footage weights of section 8, the opt-in `B3Wheels` source follows the LLE lane within 1 dB for all nine bars of note 60 (one bar at a time, scanner off). That is a statement about the organ lane before FX, one key, one velocity; it does not say the default source is worse by ear (D22).
+- Host level: the LLE host buffer is the lane times a flat 0.151 because the firmware never installs the FX stages in the engine run (PR 808, PR 813). Host-level numbers of the first comparison therefore measure the lane, not the program's amp, Mod2 or reverb, and the core-versus-LLE tail and brightness gaps in section 3 are largely a FX-presence difference, not a model error.
 
 ## Follow-ups
 
@@ -192,6 +194,6 @@ Core: `b3_keys::upper_footage_ratio` multiplies the 4' column for footages 4..8 
 - [x] Localised the bar gap: weights match, the cause was the program's FX and vibrato in the core (section 7).
 - [ ] Run the program's amp, Mod2 and reverb in the LLE (FX stage chain is null-stubbed: no ARM stage install is triggered, [lle-fx-stage-install](lle-fx-stage-install.md)) before comparing host buffers; until then compare the lane (`pno1`) with the core rendered with `--vibrato off --organ-fx off`.
 - [x] Footage weights for 2 2/3' and up: captured per footage at notes 60, 72, 84, applied as `upper_footage_ratio` (section 8). [ ] Keys below 60 gave no usable weight; the ratio is a mean of three keys, not a table.
-- [ ] Percussion off on both engines for the high band.
+- [ ] Percussion on versus off on both engines for the high band (not started). Plan: `store-program --percussion on|off` on Old Forest (soft percussion), one LLE directory per program as in section 7, `lle_golden --notes 60`, compare the percussion harmonic line over time (level and decay) on lane versus core `b3wheels` with `--vibrato off --organ-fx off`; the legacy percussion gain `0.12 / 0.08` on the 4' weight is ASSUMED (`organ-engine.md`).
 - [ ] Add organ programs per model; add piano and synth when the LLE voices them.
 - [ ] Finer onset resolution; hardware level of the same program.
