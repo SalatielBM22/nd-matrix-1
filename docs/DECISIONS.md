@@ -6,6 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [D283](#d283-the-live-engine-sy-and-smp-chips-burst-the-boot-log-then-pace-1-legacy-unpaced-opts-out) | 2026-12-05 | The live engine SY and SMP chips burst the boot log, then pace 1; `--legacy-unpaced` opts out | accepted |
 | [D282](#d282-a-re-strike-under-the-damper-pedal-keeps-the-held-instance-ringing-by-default---legacy-piano-pedal-restrike-opts-out-flips-d263) | 2026-12-05 | A re-strike under the damper pedal keeps the held instance ringing by default; `--legacy-piano-pedal-restrike` opts out (flips D263) | accepted |
 | [D281](#d281-the-piano-layer-level-law-v--127-squared-is-the-default-the-real-layer-sender-was-run-end-to-end) | 2026-12-05 | The piano layer level law `(v / 127)^2` is the default; the real layer sender was run end to end | accepted |
 | [D280](#d280-firmware-piano-bus-stays-opt-in-the-verified-smp-stroke-to-dac-path-is-348-db-above-its-scale) | 2026-12-05 | `--firmware-piano-bus` stays opt-in: the verified SMP stroke to DAC path is 3.48 dB above its scale | accepted |
@@ -2893,6 +2894,15 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Alternatives:** (a) panic hook now (cheap, but no reported case and it would not have helped #629); (b) vectored exception handler writing module and offset (the only thing that would have named the address, rejected above); (c) automatic upload (rejected: nothing leaves the machine without an explicit opt-in, and no service exists).
 - **Impact:** None in code. Revisit when a user reports a panic, or when a crash is reproduced that a local file would have explained.
 
+### D283. The live engine SY and SMP chips burst the boot log, then pace 1; `--legacy-unpaced` opts out
+
+- **Status:** accepted 2026-12-05.
+- **Decided by:** owner (2026-12-05, via the parent session: "the owner OK'd the flip"; D136 and D22 ask for the owner's explicit OK to flip a default).
+- **Context:** D275 made `SyModel` pace 1 by default but kept the node builders of the LLE engine (`lle_system::wrap_node`) and the golden harness on `.unpaced()` so that the recorded boot log arrives in groups ("interrupt 17 not finished" otherwise). Burst delivery wipes the SMP voice start history (D205): the live `smp-key` voice decoded a runaway (wrapped sawtooth, flat 0.41 peak, lines at 12 to 21 kHz, autocorrelation r = 0.08, 2500 ticks, hash `2090e28e5c7ed8a2`). [golden-audio](research/golden-audio.md) s24 found that pace 1 after the boot log restores the note.
+- **Decision:** (1) `SyModel::live()` = burst until the `BOOT_LOG_FEEDS` = 200th FIFO feed, then `DEFAULT_PACE` = 1. `wrap_node` uses it for a node without recorded messages (the live engine, `build_chips`); the golden replay nodes use it too, so the replay still equals the engine. Recorded replays with their own messages (`wrap_node` with `msgs`) and `IsrDrive` stay `unpaced()`. (2) `--legacy-unpaced` of `lle_golden` (or `NS4_LLE_LEGACY_UNPACED=1`) restores burst delivery for the whole run. (3) `NS4_LLE_SMP_PACE=AT,N` still overrides the switch of the SMP chip of a piano scenario.
+- **Why:** it is the same smallest change as D275, applied where D275 measured an exception. The model, the firmware ISR and the ARM message order are untouched; only the number of pairs per interrupt after the boot changes.
+- **Alternatives:** pace from feed 0 (the boot log then fails, D275); a switch at feed 100 (note 271.2 Hz, too early, the boot log is still running); keep the opt-in env var (the default engine voice stays a runaway).
+- **Impact:** `live_sy.rs` (`live`, `live_with`, `BOOT_LOG_FEEDS`, `legacy_unpaced`), `lle_system.rs` (`node_model`), `golden/fw.rs` (replay nodes, fingerprint part), `golden/cli.rs` (`--legacy-unpaced`). Measured 2026-12-05, `lle_golden --scenario smp-key --ticks 2500`, local v1.66 images: default hash `61da69857fea12c9`, first sound frame 850, SMP note 60 at 260.9 Hz (261.6 Hz target, -4.6 cents, autocorrelation lag 165, r = 0.77); `--legacy-unpaced` hash `2090e28e5c7ed8a2` (runaway, r = 0.08). `sy-key` changes hash too (`1cbf4b5a5e3614b9` default, `5e3317cbcd5a9fc1` legacy; peak equal, first frame 592 against 586). The engine matrix stays `equal` for the audio bus and threaded replays in both modes. Local pins (`.reference/golden/`) must be rewritten; the fingerprint carries the default, so old pins fail loudly.
 ### D282. A re-strike under the damper pedal keeps the held instance ringing by default; `--legacy-piano-pedal-restrike` opts out (flips D263)
 
 - **Status:** accepted 2026-12-05
