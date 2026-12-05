@@ -1,7 +1,10 @@
 //! ARM message to chip/core routing (port of `tools/arm_dsp_route.py::Router`).
 //!
-//! The comm index is the download order FX 0, PNO 1, ORG 2, SY 3, SMP 4 (ASSUMED,
-//! `arm-param-messages.md` s3). Path 2 messages (FX, PNO, ORG) carry a system byte address:
+//! The comm index is the download order FX 0, PNO 1, ORG 2, SY 3, SMP 4. EMPIRICAL: of the
+//! non-zero words the ARM boot log sends to comm 0 / 1 / 2, the ones equal to the initial DM word
+//! of the local images are 224 for the FX image (comm 0 core 1), 158 for the PNO core 1 image
+//! (comm 1 core 1), 54 for the organ-type images (comm 1 core 2, comm 2) and 0 for every other
+//! image (`lle-fx-stage-install.md` round 30); `arm-param-messages.md` s3 gives the order. Path 2 messages (FX, PNO, ORG) carry a system byte address:
 //! `0x28000000 + 4 w` for core 1, `0x28800000 + 4 w` for core 2 (`tools/arm_emu.py::Message`);
 //! stores into the L2 window below (`0x20000000..0x28000000`, wavetables of the synth stages,
 //! VERIFIED `synth-stage-models-12.md` s1) are forwarded to core 2 of the same chip as data word
