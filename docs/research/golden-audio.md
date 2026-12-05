@@ -416,6 +416,22 @@ What it sounds like with the ring tap: the host buffer is silent to frame 574, p
 
 **Open:** the FFS block header and directory format (decode `0xC0097B04` and the block scan), a mountable image built at run time from the `.nsmp4` (local only, D20, D128), then the (page, position) pairs and a read through the SY with real page headers.
 
+## 22. What the ARM's flash layer does with the block headers: a sorted block table, not yet a mountable image (2026-12-05)
+
+- **Checked:** 2026-12-05, Rust boot with `FlashDevice` (s21), static listing of `0xC0051094` (block scan), `0xC005083C` / `0xC0050958` (sort and run search), `0xC0097B04` (byte sum over sector reads), `0xC00991F4` / `0xC0097A70` (sector reader layers), a stack walk taken at the first scan read. **Question (peer):** which header bytes make the ARM mount a file, so a run-time image from the `.nsmp4` can feed the SY?
+
+| Fact | Result | Tag |
+|---|---|---|
+| Scan shape | pass 1 reads halfwords at flash words `b * 0x8000` and `+ 1` for b = 0..8191 (blocks of 0x8000 words, in order); pass 2 reads word `b * 0x8000 + 0x40` for b = 0..8187. Nothing else on erased flash | VERIFIED (test `the_block_scan_reads_words_0_and_1_then_word_0x40_of_8188_of_the_8192_blocks_of_0x8000_words`) |
+| Block record | `0xC0051094` stores per block: first halfword `h0` at `[rec + 4]`, second `h1` at `[rec + 2]`, the 32 bit key `h0 << 16 or h1` at `[rec + 0xC]`; a block whose `h0` is `0xFFFF` counts as free (`[obj + 0x18]`), `h0` = 0 as class A (`[obj + 0x10]`), any other `h0` as in use (`[obj + 0x14]`); `h0 = 0xFFFF` with `h1` not `0xFFFF` is treated as a torn header | VERIFIED (listing `0xC0051094..0xC00514FC`); the meaning of the classes ASSUMED (free / obsolete / live) |
+| After the scan | the block records are sorted by the key (insertion sort over `[rec + 0xC]`, `0xC005083C`), then a run search compares `(h0 >> shift) & mask` of neighbours up to a group size `[obj + 0xC]` (`0xC0051504`). So the table the ARM uploads (s21) is a function of the headers; on erased flash all blocks are free and the order is the identity | VERIFIED (listing); group size and shift constants not read |
+| One live block | setting block 0 to `h0 = 1, h1 = 1` changes the reads (block 0 is not read again at `+0x40`, three reads more from `0xC004B634`) and nothing else: same 8192 table stores, no pair | VERIFIED (temporary probe, not kept) |
+| Sector layer | `0xC00991F4` splits a byte range into sectors of `[obj + 0xC]` bytes and calls the device read; `0xC0097B04` is a plain **byte sum** (`r4 += byte`) over sector reads, not a CRC | VERIFIED (listing) |
+
+**Answer.** The ARM's flash layer is a log structured block table (wear levelling style): each 0x8000 word block carries a 4 byte header, blocks are classified and sorted by it, and the page table the SY receives is the sorted order. The identity table of s21 is the all-free case. The header values that make blocks live, their group and sequence fields, and the directory that maps a file to the (page, position) pairs are **not decoded**: the run search constants and the directory reader (callers of `0xC0050958`) were not read, so no mountable image exists yet. The 84 byte start offset of s20 (21 words) is still unexplained by this code (the SY page header is 0x20 words, the block header 2 halfwords).
+
+**Next (concrete):** (1) read the constants of the run search at `0xC0051504` (`[obj + 0xC]`, shift `[obj + 0x24] + 8`, mask at `0xC00515AC`) from a live object dump; (2) take a stack at the first directory read after a live block (the three reads from `0xC004B634`) and decode the directory entry fields from its consumers; (3) only then build the image at run time from the `.nsmp4` and compare the flash fed run with the PCM feed run. The golden default flip, the decision entry and the pins are **not done**: the path is not verified.
+
 ## Implications
 
 - A tier, bus or live change that moves one sample, one message or one core register shows up as a differing row, with the digest line of the chip that moved first.
