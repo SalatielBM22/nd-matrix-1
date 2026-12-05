@@ -65,6 +65,7 @@ mod tests {
             word1: 5,
             word2: 6,
             pc: 0,
+            age: 0,
         };
         let mut a = FakeArm {
             script: vec![(1, m)],

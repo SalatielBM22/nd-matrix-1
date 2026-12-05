@@ -71,6 +71,7 @@ pub(crate) fn msg(path: u8, comm: u8, word1: u32, word2: u32) -> Message {
         word1,
         word2,
         pc: 0,
+        age: 0,
     }
 }
 

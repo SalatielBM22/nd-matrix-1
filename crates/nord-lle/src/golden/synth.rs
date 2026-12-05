@@ -47,6 +47,7 @@ impl EchoArm {
                     word1: base + 4 * (IN_BASE + k),
                     word2: v.to_bits(),
                     pc: 0,
+                    age: 0,
                 });
             }
         }

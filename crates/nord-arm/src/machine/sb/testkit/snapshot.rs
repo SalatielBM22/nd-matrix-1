@@ -186,6 +186,7 @@ mod tests {
             word1: 0,
             word2: 0,
             pc: 0,
+            age: 0,
         };
         let mutations: Vec<(&str, Mutation<Snapshot>)> = vec![
             ("bus_pc", Box::new(|s| s.bus_pc ^= 4)),

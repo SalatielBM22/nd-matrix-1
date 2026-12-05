@@ -241,6 +241,23 @@ The peak is the same for every hold of 3 or more, the onset moves with the hold.
 
 **OQ22 now:** with the entry (s12) and the sample stream (this section) modelled the golden sounds like a note 60 sample voice. Still modelled, not real: the entry `e` (hardware writer open), the PCM feed instead of the unpacker, the 12 tick PREPARE hold. Open: the level against the oracle (the Python runs in `C:/tmp/pyrun` carry no sample PCM and report no lane peak, so there is no level to compare; it needs a `sharc-ref` run of this program through `tools/sample_stream_audio.py`, which needs the factory backup and `unicorn`), `smp-key`.
 
+## 14. The PREPARE hold is replaced by message ages: the SY runs while the ARM waits inside the interrupt (2026-12-04)
+
+- **Checked:** 2026-12-04, `sy-key`, 2,500 ticks, bind at 200, note 60 at tick 312. **Sources:** `crates/nord-arm/src/machine/{grouper,sysbus,boot}.rs` (`Message::age`, `SysBus::irq_t0`), `crates/nord-lle/src/irq_delay.rs`, `crates/nord-lle/src/sample_bind_at.rs`, s10 (Finding 2), `clock.rs` (0.9042 passes per tick).
+- **Question:** can the fixed 12 tick PREPARE hold (s10, s13) be replaced by time the ARM really spent waiting?
+
+**Model.** The ARM does the PREPARE to GO waits inside one injected timer interrupt, where no DSP runs. With `irq_tick_step` 1 the tick word counts per read in there, so every ARM to DSP store knows how long the interrupt had waited. `Machine::inject_irq` sets `SysBus::irq_t0` (the tick word at entry); a completed message gets `Message::age = tick_t - irq_t0` (0 outside such an interrupt). `BindAtArm::with_irq_delay` feeds the messages to a `DelayLine`, which hands each to the SY `age / AGE_PER_TICK` engine ticks after the tick it was sent, never before an earlier message. Between those ticks `LleEngine` runs the SY passes it owes, so the SY sees PREPARE, the six words and GO in the order and with the spacing the ARM's own wait loops produced, instead of one fixed gap. `with_prepare_hold` and `PREPARE_HOLD_TICKS` are removed (no fallback kept). Tests: `a_message_carries_the_ticks_since_the_interrupt_began` (arm), `irq_delay::tests::*`, `messages_sent_late_in_an_interrupt_wait_for_the_time_it_spent`.
+
+**What the ARM sees.** Nothing new: its wait loops read the tick word and the SPI words (s10), never a DSP result, so the DSPs running does not change what the ARM does. The ARM still reaches GO `0x1C084C` with the same 23 SY messages. What changes is only when the DSPs get them.
+
+**Ages (EMPIRICAL, temporary print in `ready`, `irq_tick_step` 1):** the six state words after PREPARE (`0x1C07CD`) all carry age 14, GO (`0x1C084C`) carries 148: the interrupt waited 134 counts in between, as one block (a `0x9219E` / `0x921AC` / `0x921B2` / `0x92434` / `0x92435` group at 148 follows the 14 group).
+
+**Scale `AGE_PER_TICK` = 12 (EMPIRICAL, one gap).** Python spaces PREPARE and GO 10 SY passes (pass 814 to 824) = 11.06 ticks; 134 / 12 = 11.2 ticks = 10.1 passes. It is a fit to that gap, not a hardware clock: `irq_tick_step` is itself ASSUMED, and the delay now scales with it (a step of 4 would wait four times longer), so the s10 claim that steps 1 to 1000 give the same run no longer holds.
+
+**Results (`sy-key` 2,500 ticks):** host and `sy` `driven` `5e3317cbcd5a9fc1`, peak `3f124f9d`, first frame 586, `posts=314`: bit-identical to the 12 tick hold run (the SY consumes its comm words per pass, so the spacing of the middle words inside the gap does not move a pass). `--matrix` equal: `arm=sb sharc=interp` 67,585 entries, `AudioBus` and 1-thread `ThreadedBus` replays. The model is live, not a no-op: with the scale at 6 / 24 / 48 the first frame moves to 608 / 576 / 570 and the hash changes (peak `3f0fa2ea` at 6, `3f124f9d` at 24 and 48), the same onset-only sensitivity as the hold sweep in s13. Digests are local pins only; the fingerprint now covers the bind tick, the tick step and `AGE_PER_TICK`.
+
+**OQ22 now:** the 12 tick hold is gone; what remains modelled is the entry `e` (writer open), the PCM feed, the `irq_tick_step` clock and the fitted `AGE_PER_TICK`. Open: the ARM reading DSP results during a wait (none today), the level against a `sharc-ref` run, `smp-key`.
+
 ## Implications
 
 - A tier, bus or live change that moves one sample, one message or one core register shows up as a differing row, with the digest line of the chip that moved first.

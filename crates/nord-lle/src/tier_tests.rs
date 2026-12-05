@@ -47,6 +47,7 @@ fn script(ticks: u64) -> Vec<(u64, Message)> {
                             v ^ (u32::from(comm) * 0x1000)
                         },
                         pc: 0,
+                        age: 0,
                     },
                 ));
             }

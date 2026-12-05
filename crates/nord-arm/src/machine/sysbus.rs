@@ -44,6 +44,8 @@ pub struct SysBus {
     /// Increment of the 64 bit tick per read; `0` once the real timer interrupt runs.
     pub tick_step: u64,
     pub tick_t: u64,
+    /// `tick_t` when the running interrupt began; `None` outside an interrupt that counts ticks.
+    pub irq_t0: Option<u64>,
     pub gpio_writes: u64,
     /// Breaker and census of the device-window reads no register model owns.
     pub poll: PollBreaker,
@@ -79,6 +81,7 @@ impl SysBus {
             pc: 0,
             tick_step: 5000,
             tick_t: 0,
+            irq_t0: None,
             gpio_writes: 0,
             poll: PollBreaker::default(),
             poll_hits: 0,
@@ -158,13 +161,21 @@ impl SysBus {
         }
     }
 
+    /// Ticks since the running interrupt began (see [`Message::age`]).
+    pub fn irq_age(&self) -> u32 {
+        self.irq_t0.map_or(0, |t0| {
+            self.tick_t.saturating_sub(t0).min(u64::from(u32::MAX)) as u32
+        })
+    }
+
     #[cold]
     fn on_write(&mut self, addr: u32, value: u32) {
         if let Some(t) = &mut self.trace {
             t.record(addr, self.pc, value);
         }
         if (PORT2_BASE..PORT_END).contains(&addr) {
-            if let Some(m) = self.grouper.push(addr & !0xF, value, self.pc) {
+            if let Some(mut m) = self.grouper.push(addr & !0xF, value, self.pc) {
+                m.age = self.irq_age();
                 if self.messages.len() < MESSAGE_CAP {
                     self.messages.push(m);
                 } else {
@@ -365,9 +376,28 @@ mod tests {
                 comm: 3,
                 word1: 0x1234_5678,
                 word2: 0xFF,
-                pc: 0xC000_0200
+                pc: 0xC000_0200,
+                age: 0
             }]
         );
+    }
+
+    #[test]
+    fn a_message_carries_the_ticks_since_the_interrupt_began() {
+        let mut b = bus();
+        b.mem.map(PORT2_BASE, 0x2000);
+        let send = |b: &mut SysBus| {
+            b.write32(PORT1_BASE + 0x30, 1);
+            b.write32(PORT1_BASE + 0x30, 2);
+        };
+        send(&mut b);
+        b.irq_t0 = Some(100);
+        b.tick_t = 134;
+        send(&mut b);
+        b.irq_t0 = None;
+        send(&mut b);
+        let ages: Vec<u32> = b.messages.iter().map(|m| m.age).collect();
+        assert_eq!(ages, [0, 34, 0], "outside an interrupt the age is 0");
     }
 
     #[test]

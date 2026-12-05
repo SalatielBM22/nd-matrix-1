@@ -91,6 +91,7 @@ mod tests {
                 word1: 0x9403e,
                 word2: value,
                 pc: 0,
+                age: 0,
             },
         )
     }
