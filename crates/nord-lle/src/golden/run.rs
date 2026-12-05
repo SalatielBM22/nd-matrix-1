@@ -82,6 +82,18 @@ pub fn run_engine(
             .map_err(|f| format!("{} at tick {t}: {f}", sc.name))?;
     }
     let names = e.node_names().to_vec();
+    for r in super::dm_dump::from_env()? {
+        let at = names
+            .iter()
+            .position(|n| *n == r.name)
+            .ok_or_else(|| format!("NS4_LLE_DM_DUMP: no chip {:?} in {names:?}", r.name))?;
+        if let Some(c) = e.bus.nodes_mut()[at].core_mut() {
+            let w: Vec<u32> = (0..r.len)
+                .map(|k| c.dm_read(r.base + k).unwrap_or(0))
+                .collect();
+            eprintln!("{}", super::dm_dump::line(&r, &w));
+        }
+    }
     let mut caps: Vec<_> = taps.iter().map(Shared::snapshot).collect();
     let frames = caps
         .iter_mut()
