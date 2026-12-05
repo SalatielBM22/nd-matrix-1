@@ -106,6 +106,7 @@ Ranking is ASSUMED (no listening test per row; programs x impact / effort, as in
 | 4 | `--fx-defaults-firmware` | Words VERIFIED from the ARM edit table, no clip to measure the effect | Owner OK, `render_hash` re-baseline; add the init-patch clip (OQ34) as a follow-up | every fresh layer |
 | 5 | `FirmwareFx::delay_time` | VERIFIED, not exercised by any clip | Owner OK; add the Boxxx (A:28) clip the emulator-vs-hardware note asked for | delay users, not counted |
 | 6 | `--firmware-piano-layer-law` | Law VERIFIED, no clip with a fader below 127 | Trace the layer to SMP voice-gain path (D29), then owner OK | not counted |
+| 7a | `--firmware-pedal-cc64`, `--firmware-piano-soft-pedal` (defaults since D279; opt-out `--legacy-pedal-cc64`, `--legacy-piano-soft-pedal`) | VERIFIED on the ARM + SMP harness ([pedals-firmware](pedals-firmware.md)); soft residual measured at note 60 only | A soft-pedal clip at known velocities; the residual per note | the two pedal laws |
 | 7 | `--firmware-piano-pedal-voices` (now the default, D262; opt-out `--legacy-piano-pedal-voices`) | VERIFIED list, 250 programs; Velvet 1.37 to 2.74 accepted in D262 | Understand the Velvet presence and brilliance excess; likely tied to the level/chain work (OQ20) | 250 programs, 276 layers |
 
 Not worth the hour now: `--sample-pitch fw` (four hunts, no writer), `--leslie firmware` (ring DMA), the filter-law family (gap is upstream of the stages, D132), PUMP default (PR #491 is draft and blocked by the Mod 1 rate-to-division law).

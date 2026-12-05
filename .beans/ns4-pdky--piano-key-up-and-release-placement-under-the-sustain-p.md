@@ -24,6 +24,9 @@ The release of a note struck or held under the sustain pedal matches the firmwar
 ## Progress 2026-12-05
 Sostenuto (CC66) and soft pedal (CC67) observed on the ARM + SMP path and compared with the engine (sostenuto matches; soft pedal differs in size and decay word, reported, not changed). New `tools/arm_pedal_probe.py`.
 
+## Progress 2026-12-05 (D279)
+The CC64 law (0 / 64 / 127 only, 64 = half) and the soft pedal law (velocity - 15 plus the residual) are the native engine defaults, owner approved via the orchestrating session; opt-outs `--legacy-pedal-cc64`, `--legacy-piano-soft-pedal`; tests in `engine/tests_pedals.rs` and `piano/soft_pedal.rs`.
+
 ## Out of Scope
 Slew, chain scale and other piano flags; the Velvet clip spectral gap; anything outside pedal-related key-up placement.
 
