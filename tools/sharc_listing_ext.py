@@ -73,10 +73,22 @@ LW_STORE = re.compile(r"(dm|pm)\((.*)\)=(\w+) \(LW\)")
 MRF_SET = re.compile(r"(MRF|MRB)=(r\d+)\*(r\d+) ?\((\w+)\)")
 COMP = re.compile(r"comp\((r\d+),(r\d+)\)")
 # ALU operations that set AZ / AN (float pass / add / sub / abs, fixed add / sub / clip / and)
-FLOAT_ALU = re.compile(r"pass f\d+|f\d+[+-]f\d+|abs f\d+")
+FLOAT_ALU = re.compile(r"pass f\d+|f\d+[+-]f\d+|abs f\d+|clip f\d+ by f\d+")
 ALU_FLAGS = re.compile(
     rf"{FLOAT_ALU.pattern}|r\d+[+-]r\d+|r\d+[+-]\d+|clip r\d+ by r\d+|r\d+ and r\d+"
 )
+
+
+# Per PE conditions of a conditional compute on the ALU flags (AV is clear for the float and
+# integer operations the organ routines use): `lt` AN set and AZ clear, `gt` both clear.
+PE_COND = {
+    "lt": lambda an, az: an and not az,
+    "gt": lambda an, az: not an and not az,
+    "ge": lambda an, az: not an or az,
+    "le": lambda an, az: an or az,
+    "eq": lambda an, az: az,
+    "ne": lambda an, az: not az,
+}
 
 
 class GenVm(vm.Vm):
@@ -136,6 +148,11 @@ class GenVm(vm.Vm):
         if m := re.fullmatch(r"abs (f\d+)", e):
             f = file[int(m[1][1:])]
             return f & ~(1 << 39) if (f >> 31) & 0xFF else 0
+        if m := re.fullmatch(r"clip (f\d+) by (f\d+)", e):
+            # float clip: Fx when |Fx| <= |Fy|, else |Fy| with the sign of Fx (40 bit words)
+            x, y = file[int(m[1][1:])], file[int(m[2][1:])]
+            sign = 1 << 39
+            return x if (x & ~sign) <= (y & ~sign) else (y & ~sign) | (x & sign)
         if m := FIELD.fullmatch(e):
             if m[3]:
                 ry = w(m[3])
@@ -187,18 +204,18 @@ class GenVm(vm.Vm):
         m = re.match(r"if (\w+) (.*)", ins.text)
         keep = None
         if m:
-            if m[1] != "lt":
+            if m[1] not in PE_COND:
                 raise ValueError(f"condition {m[1]!r} in {ins.text!r}")
             keep = (self.r[:], self.s[:])
             ins = vm.Insn(ins.addr, m[2], vm.split_items(m[2]))
         super().step(ins)
         if keep:  # per PE condition: a false PE keeps its registers
             for pe, old in ((0, keep[0]), (1, keep[1])):
-                if not (self.an[pe] and not self.az[pe]):
+                if not PE_COND[m[1]](self.an[pe], self.az[pe]):
                     (self.s if pe else self.r)[:] = old
         ran = [True, True]
         if keep:
-            ran = [bool(self.an[pe] and not self.az[pe]) for pe in (0, 1)]
+            ran = [bool(PE_COND[m[1]](self.an[pe], self.az[pe])) for pe in (0, 1)]
         for p in self._pend:
             if p[0] == "mr":
                 self.mr[p[1]] = p[2]

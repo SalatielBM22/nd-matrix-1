@@ -54,19 +54,40 @@ impl Pending {
 pub(super) const fn sets_flags(op: i32) -> bool {
     matches!(
         op,
-        A::PASS | A::FADD | A::FSUB | A::ABS | A::IADD | A::ISUB | A::CLIP | A::AND | A::ADDI
+        A::PASS
+            | A::FADD
+            | A::FSUB
+            | A::ABS
+            | A::FCLIP
+            | A::IADD
+            | A::ISUB
+            | A::CLIP
+            | A::AND
+            | A::ADDI
     )
 }
 
 /// `(AN, AZ)` of an ALU result `v` (40 bit word): float results are zero when the exponent is 0.
 pub(super) fn alu_flags(op: i32, v: u64) -> (bool, bool) {
-    let float = matches!(op, A::PASS | A::FADD | A::FSUB | A::ABS);
+    let float = matches!(op, A::PASS | A::FADD | A::FSUB | A::ABS | A::FCLIP);
     let zero = if float {
         (v >> 31) & 0xFF == 0
     } else {
         (v >> 8) as u32 == 0
     };
     (v >> 39 == 1, zero)
+}
+
+/// Per PE condition of a conditional compute on the ALU flags (AV is clear for the operations the
+/// organ routines use): code 1 `lt` (AN set, AZ clear), 2 `gt` (both clear).
+///
+/// VERIFIED: `lt` and `gt` against `sharc-chain` in the B3 processor `0x121E2B` (`if gt r4=r3`,
+/// `if lt f4=f1-f1`), 200 calls, 0 differing words (research s21).
+pub(super) const fn cond_ok(cond: i32, an: bool, az: bool) -> bool {
+    match cond {
+        1 => an && !az,
+        _ => !an && !az,
+    }
 }
 
 pub(super) const fn twin(id: usize) -> usize {
@@ -186,6 +207,7 @@ impl Machine {
                 let lim = i64::from(w(y) as i32).abs();
                 (u64::from((i64::from(w(x) as i32)).clamp(-lim, lim) as u32)) << 8
             }
+            A::FCLIP => f40::fclip(reg(x), reg(y)),
             A::AND => u64::from(w(x) & w(y)) << 8,
             A::ADDI => u64::from(w(x).wrapping_add(y as u32)) << 8,
             A::MULT => u64::from(self.mult(pe, row, true).1) << 8,
@@ -205,8 +227,8 @@ impl Machine {
     }
 
     /// Executes the item rows of one instruction.
-    pub(super) fn exec(&mut self, items: &[Row], cond: bool, pd: &mut Pending) {
-        let keep = cond.then_some(self.d);
+    pub(super) fn exec(&mut self, items: &[Row], cond: i32, pd: &mut Pending) {
+        let keep = (cond != 0).then_some(self.d);
         pd.reset();
         for row in items {
             self.item(row, pd);
@@ -226,7 +248,7 @@ impl Machine {
         let mut ran = [true; 2];
         if let Some(old) = keep {
             for (pe, r) in ran.iter_mut().enumerate() {
-                *r = self.an[pe] && !self.az[pe];
+                *r = cond_ok(cond, self.an[pe], self.az[pe]);
                 if !*r {
                     self.d[pe * 16..pe * 16 + 16].copy_from_slice(&old[pe * 16..pe * 16 + 16]);
                 }
@@ -397,6 +419,44 @@ mod tests {
         // `if lt r5 = 99`: PEx (AN set) executes, PEy keeps its old register file
         m.run(&ins(&[[K::MOVE_DI, 5, 99, 0, 0, 0, 0, 0]], true));
         assert_eq!((m.d[5] >> 8, m.d[21] >> 8), (99, 7));
+    }
+
+    #[test]
+    fn a_gt_instruction_runs_where_both_flags_are_clear() {
+        let mut m = Machine::new();
+        m.d[5] = 7 << 8;
+        m.d[21] = 7 << 8;
+        m.an = [false, true];
+        m.az = [false, false];
+        // `if gt r5 = 99` (cond code 2): PEx (AN, AZ clear) executes, PEy (AN set) keeps its file
+        let mut rows = ins(&[[K::MOVE_DI, 5, 99, 0, 0, 0, 0, 0]], false);
+        rows[0][2] = 2;
+        m.run(&rows);
+        assert_eq!((m.d[5] >> 8, m.d[21] >> 8), (99, 7));
+        // the zero flag blocks it too
+        m.d[5] = 7 << 8;
+        m.an = [false, false];
+        m.az = [true, true];
+        m.run(&rows);
+        assert_eq!(m.d[5] >> 8, 7);
+    }
+
+    #[test]
+    fn the_float_clip_limits_the_magnitude_and_keeps_the_sign() {
+        let mut m = Machine::new();
+        let f = |v: f32| u64::from(v.to_bits()) << 8;
+        m.d[1] = f(-3.0);
+        m.d[2] = f(2.0);
+        m.d[17] = f(1.5);
+        m.d[18] = f(2.0);
+        // r3 = clip f1 by f2: -3.0 limited to -2.0; PEy 1.5 inside the limit stays
+        m.run(&ins(&[[K::ALU, 3, A::FCLIP, 1, 2, 0, 0, 0]], false));
+        assert_eq!(f32::from_bits((m.d[3] >> 8) as u32), -2.0);
+        assert_eq!(f32::from_bits((m.d[19] >> 8) as u32), 1.5);
+        assert!(
+            m.an[0] && !m.an[1],
+            "the float clip sets AN from the result"
+        );
     }
 
     #[test]

@@ -73,7 +73,7 @@ fn emit(
                 let items = &rows[p + 1..p + 1 + n];
                 let planned = match (row[2], items) {
                     (0, _) => plan(items),
-                    (_, [item]) if item[0] == K::ALU => {
+                    (1, [item]) if item[0] == K::ALU => {
                         let mut cond = *item;
                         cond[0] = K::COND_ALU;
                         Some(vec![cond])

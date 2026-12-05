@@ -55,7 +55,7 @@ impl Machine {
                 }
                 ctl::REF => {
                     let (s, n) = (row[1] as usize, row[2] as usize);
-                    self.exec(&prog.refs[s..s + n], row[3] != 0, pd);
+                    self.exec(&prog.refs[s..s + n], row[3], pd);
                 }
                 _ => self.run_item(row),
             }
