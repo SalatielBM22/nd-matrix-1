@@ -69,6 +69,12 @@ impl VoxSource {
         self.output.set_sample_rate(fs);
     }
 
+    /// Tone / wave word (drawbar 9, 0..8): selects the output stage gain targets
+    /// ([`super::vox_output::TONE_TARGETS`]).
+    pub fn set_tone(&mut self, v: u8) {
+        self.output.set_tone(v);
+    }
+
     /// Fine Tune in cents (`DM(0xE20E0)`): pitch factor `2^(cents / 1200)`.
     pub fn set_fine_cents(&mut self, cents: f32) {
         if cents != self.fine_cents {
