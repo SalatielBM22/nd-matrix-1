@@ -181,6 +181,38 @@ impl FirmwareWorld {
     }
 }
 
+impl FirmwareWorld {
+    /// [`World::build`] with the ASSUMED pitch entry stand-in (`BindAtArm::with_pitch_entry`) on
+    /// or off. Off is the run that shows what the firmware writes into `e` by itself
+    /// (`docs/research/golden-audio.md` s15).
+    pub fn build_with(&self, sc: &Scenario, pitch_entry: bool) -> Result<Built, String> {
+        let a = self.images.arm.as_ref().ok_or("no ARM images")?;
+        let arm = Arm0::boot(&a.code, &a.sram, self.eeprom_for(sc).map(|(_, b)| b))?;
+        let mut chips: TieredChips = build_tiered_chips(&self.subset(sc), SharcTier::Interp)?;
+        if let Some(sample) = self.sample_for(sc) {
+            // the ring a voice reads: the decoded stroke of the played note (SY1SY2 only)
+            let pcm = ring_pcm(sample, NOTE, 100, RING_C0, RING_C1)?;
+            for c in chips.chips.iter_mut().filter(|c| c.name == "sy") {
+                c.node.set_pcm_feeds(vec![PcmFeed::new(0, pcm.clone())]);
+            }
+        }
+        let routes = default_routes(&chips.chips);
+        let arm: Box<dyn ArmHost> = match self.sample_for(sc) {
+            // the ARM has no sample library: bind one at the chosen tick (`SAMPLE_BIND_TICK`)
+            Some(sample) => {
+                let mut arm =
+                    BindAtArm::new(arm, sample.to_vec(), SAMPLE_BIND_TICK).with_irq_delay();
+                if pitch_entry {
+                    arm = arm.with_pitch_entry();
+                }
+                Box::new(BootLogArm::new(arm, self.arm_messages()))
+            }
+            None => Box::new(BootLogArm::new(arm, self.arm_messages())),
+        };
+        Ok(Built { arm, chips, routes })
+    }
+}
+
 impl World for FirmwareWorld {
     fn label(&self) -> String {
         self.dir.display().to_string()
@@ -211,28 +243,7 @@ impl World for FirmwareWorld {
     }
 
     fn build(&self, sc: &Scenario) -> Result<Built, String> {
-        let a = self.images.arm.as_ref().ok_or("no ARM images")?;
-        let arm = Arm0::boot(&a.code, &a.sram, self.eeprom_for(sc).map(|(_, b)| b))?;
-        let mut chips: TieredChips = build_tiered_chips(&self.subset(sc), SharcTier::Interp)?;
-        if let Some(sample) = self.sample_for(sc) {
-            // the ring a voice reads: the decoded stroke of the played note (SY1SY2 only)
-            let pcm = ring_pcm(sample, NOTE, 100, RING_C0, RING_C1)?;
-            for c in chips.chips.iter_mut().filter(|c| c.name == "sy") {
-                c.node.set_pcm_feeds(vec![PcmFeed::new(0, pcm.clone())]);
-            }
-        }
-        let routes = default_routes(&chips.chips);
-        let arm: Box<dyn ArmHost> = match self.sample_for(sc) {
-            // the ARM has no sample library: bind one at the chosen tick (`SAMPLE_BIND_TICK`)
-            Some(sample) => {
-                let arm = BindAtArm::new(arm, sample.to_vec(), SAMPLE_BIND_TICK)
-                    .with_irq_delay()
-                    .with_pitch_entry();
-                Box::new(BootLogArm::new(arm, self.arm_messages()))
-            }
-            None => Box::new(BootLogArm::new(arm, self.arm_messages())),
-        };
-        Ok(Built { arm, chips, routes })
+        self.build_with(sc, true)
     }
 
     fn send_nodes(&self, sc: &Scenario) -> Result<Vec<Box<dyn BusNode + Send>>, String> {
