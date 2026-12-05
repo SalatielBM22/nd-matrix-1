@@ -27,6 +27,12 @@ pub struct BindAtArm {
     pitch_entry: bool,
 }
 
+impl crate::fx_install_at::HasMachine for BindAtArm {
+    fn machine_mut(&mut self) -> &mut nord_arm::machine::Machine {
+        &mut self.inner.machine
+    }
+}
+
 /// SY comm number and the voice PREPARE state word (tests only) (`DspReturn`, `docs/research/sy-live-chip.md`).
 const SY_COMM: u8 = 3;
 #[cfg(test)]
