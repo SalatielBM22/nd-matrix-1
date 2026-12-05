@@ -1,5 +1,5 @@
 //! The sample flash behind the SY / SMP external bus, seen from the ARM (`docs/research/golden-audio.md`
-//! s20; port and extension of `tools/arm_flash_model.py`).
+//! s21; port and extension of `tools/arm_flash_model.py`).
 //!
 //! The ARM reaches the flash only through the DSP: writes are port messages (bank 2 latch at
 //! `0x0800_0000 + a`, bank 1 command or data at `0x0400_0000 + a`), reads are SPI reads of the

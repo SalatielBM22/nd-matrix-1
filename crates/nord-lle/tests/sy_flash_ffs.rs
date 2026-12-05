@@ -1,4 +1,4 @@
-//! The ARM's own FFS path against a modelled SY/SMP flash (`docs/research/golden-audio.md` s20).
+//! The ARM's own FFS path against a modelled SY/SMP flash (`docs/research/golden-audio.md` s21).
 //! Boots the real firmware with a `FlashDevice` behind chips 3 (SY) and 4 (SMP), the real device
 //! port stores captured, and no `sample_bind` stand-in. Needs the local images (`NS4_LLE_DIR`);
 //! prints `SKIPPED` without them.
