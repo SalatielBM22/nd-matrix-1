@@ -29,7 +29,7 @@ pub trait World {
     fn send_nodes(&self, sc: &Scenario) -> Result<Vec<Box<dyn BusNode + Send>>, String>;
     /// The `.npno` served to the SMP chip as its flash (`LleEngine::bind_smp`, the page refill), if
     /// the scenario binds a piano. The engine run only: `Replay` does not record the refill's core
-    /// writes (`golden-audio.md` s16).
+    /// writes (`golden-audio.md` s17).
     fn smp_flash(&self, _sc: &Scenario) -> Option<Vec<u8>> {
         None
     }

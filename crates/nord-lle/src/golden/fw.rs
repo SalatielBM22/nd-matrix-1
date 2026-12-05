@@ -70,7 +70,7 @@ const STAND_IN_TIMES: [u8; 24] = {
 
 /// ARM tick at which the stand-in piano is served and selected (`PianoBindAtArm`): after the
 /// program load and before the note (tick 312 of a 2,500 tick run). ASSUMED: the same tick as the
-/// sample bind; `lle_engine_run` binds at 900 by default; no sweep of the tick was run (`golden-audio.md` s16).
+/// sample bind; `lle_engine_run` binds at 900 by default; no sweep of the tick was run (`golden-audio.md` s17).
 pub const PIANO_BIND_TICK: u64 = 200;
 
 /// Where the SMP chip of a piano scenario is read: the layer A bus pair `DM(0x9404E)`, integer
@@ -79,7 +79,7 @@ pub const PIANO_BIND_TICK: u64 = 200;
 /// holds the note (`smp-bus-tap.md` s1 and s4, checked on Astoria Grand and Gradient Whl: ring and
 /// bus peaks agree while the ring is alive). ASSUMED: this is layer A of "Astoria Grand"; the word
 /// that closes the gate (`DM(0xB2031)`, `0xB2032`) is not identified (OQ41), so this is a stand-in
-/// for a model that keeps the gate open. `golden-audio.md` s16 has the trace.
+/// for a model that keeps the gate open. `golden-audio.md` s17 has the trace.
 pub const SMP_BUS_TAP: BusTap = BusTap {
     addr: 0x9_404E,
     float: false,
