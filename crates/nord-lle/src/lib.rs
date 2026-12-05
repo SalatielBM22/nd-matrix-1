@@ -29,6 +29,7 @@ pub mod irq_delay;
 pub mod keybed;
 pub mod load;
 pub mod node;
+pub mod panel_seq;
 pub mod piano_bind_at;
 pub mod route;
 pub mod sample_bind;

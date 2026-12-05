@@ -2,6 +2,7 @@
 //! machine ([`Arm0`]) or a scripted fake (unit tests, no firmware).
 
 use crate::arm_tier;
+use crate::panel_seq::PanelSeq;
 use crate::sound_bind::PianoLayer;
 use crate::tick_budget::TickBudget;
 use crate::tiers::ArmTier;
@@ -145,6 +146,8 @@ pub struct Arm0 {
     pub sb: SbState,
     tier: ArmTier,
     native_active: bool,
+    /// Encoder turns waiting to be played into the key matrix (`ArmHost::panel`).
+    panel: PanelSeq,
     /// Counters of the tier periods that ended (a new `SbState` starts at zero).
     banked: ArmTierStats,
 }
@@ -204,6 +207,7 @@ impl Arm0 {
             sb: SbState::default(),
             tier: ArmTier::Baseline,
             native_active: false,
+            panel: PanelSeq::default(),
             banked: ArmTierStats::default(),
         }
     }
@@ -236,6 +240,9 @@ impl ArmHost for Arm0 {
         ))
     }
     fn tick(&mut self) -> Result<(), String> {
+        if let Some(keys) = self.machine.bus.panel.as_mut() {
+            self.panel.advance(keys);
+        }
         let stop = match self.tier {
             ArmTier::Baseline => self.machine.run_tick_idle(self.tick_insns, &mut self.idle),
             ArmTier::Superblock | ArmTier::Native => arm_tier::tick(
@@ -251,6 +258,15 @@ impl ArmHost for Arm0 {
                 "ARM0 stopped: {s:?} at pc {:#x}",
                 self.machine.cpu.pc()
             )),
+        }
+    }
+
+    /// Encoder turns only (PIANO SELECT 7, Program 6, synth dials): played as the Gray sequence
+    /// of the key matrix, one state per `DWELL_TICKS`. Keys and analog controls are not modelled.
+    fn panel(&mut self, e: PanelEvent) -> bool {
+        match e {
+            PanelEvent::Encoder { index, delta } => self.panel.push(index, delta),
+            _ => false,
         }
     }
 
