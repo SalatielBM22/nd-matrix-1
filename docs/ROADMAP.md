@@ -510,6 +510,8 @@ The ticks below mean the model exists and is tested. Which parts match the firmw
 - [x] Keep DCO (no CLA) under $0 legal budget; `ADDITIONAL-PERMISSIONS.md` updated to cover contributors (`ns4-9ngp`)
 - [x] AppImage runtime license notices and LGPL corresponding source (`ns4-sgro`, D242)
 - [ ] AppImage catalog compatibility: Ubuntu 22.04 build, bundled xkbcommon, catalog file name (`ns4-nyqj`, D248; needs a release, then `/retest` on appimage.github.io PR 12432)
+- [x] Offline library manager `nd-manager` (open `.ns4b` / `.ns4pbundle`, organize, save, export; `ns4-ndmg`, [spec](specs/library-manager.md)) and bundles open in the GUI (`ns4-bndl`)
+- [ ] Restore a manager-written backup on the keyboard and confirm the ASSUMED tags (`ns4-ktpw`); split `main.rs` (`ns4-hbu8`); sound folder, memory meters, duplicates (`ns4-3l0e`)
 - [x] Rename `nord-plugin-standalone` to `nd-matrix-1-standalone` and fail releases that ship any `nord-` name (`ns4-b9rn`)
 - [x] Remove in-GUI sponsorship button to keep strictly non-commercial posture (`ns4-s3pn`; README badge and `.github/FUNDING.yml` removed too)
 - [ ] GitHub Support purge of old PR refs and release tag verification (`ns4-vt4r`, owner)

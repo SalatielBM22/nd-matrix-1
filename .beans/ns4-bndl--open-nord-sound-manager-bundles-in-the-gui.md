@@ -1,12 +1,13 @@
 ---
 # ns4-bndl
 title: Open Nord Sound Manager bundles (.ns4pbundle) in the GUI
-status: completed
+status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-03T02:40:00Z
-updated_at: 2026-12-03T03:10:00Z
+updated_at: 2026-12-05T11:45:40Z
 ---
+
 
 ## Context
 Signature sound banks from Nord ship as `.ns4pbundle` files (Stage 4) and as bundles of other instruments (`.ns3fb`, `.np4pbundle`, `.np5pbundle`, `.ne6pbundle`, `.ng2pbundle`, `.nw2pbundle`). The GUI accepted only `.ns4b` in the file dialog filter, drag and drop, the Settings window and the command line, so a bundle could not be opened although the archive reader already reads it (same `ZIP_STORED` PKZIP container).
