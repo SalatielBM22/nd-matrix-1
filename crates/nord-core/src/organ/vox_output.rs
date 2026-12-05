@@ -11,8 +11,11 @@
 //! output:     y = (out_3 g1 + out_1 g2) * 0.090075 * gain
 //! ```
 //!
-//! The coefficients are the image values of the parameter block (the ARM install writes only
-//! `G0 = 1.0`, `G1 = 0`), so at steady state `y = out_3 * 0.090075 * gain`. The sections are
+//! The coefficients are the image values of the parameter block. The gain targets `G0`, `G1` are
+//! written by the ARM: the install writes `1.0` and `0` (so `y = out_3 * 0.090075 * gain`), and the
+//! Vox tone / wave word (drawbar 9, value 0..8) writes the pair of [`TONE_TARGETS`], which mixes the
+//! DC-blocked, unfiltered path `out_1` in against the low-passed `out_3`
+//! (`docs/research/organ-vox-tone.md`). The sections are
 //! defined per firmware frame; they are mapped to the engine rate with the bilinear transform of
 //! their analog equivalent, which is the identity at the firmware frame rate.
 
@@ -25,6 +28,25 @@ const GAIN_STEP: f64 = 0.001;
 /// VERIFIED: gain targets after the ARM install of model 1 (`G + 0 = 1.0`, `G + 1 = 0`,
 /// `docs/research/organ-model-paths.md` section 4).
 const GAIN_TARGETS: [f32; 2] = [1.0, 0.0];
+
+/// VERIFIED: gain targets `(G + 0, G + 1)` the ARM sends for the Vox tone / wave word (drawbar 9,
+/// value `v` = 0..8). Source: the nine cases at `0xC0228E58` of the setter `0xC0228E00` (OS v1.66
+/// `bank0_CODE`, `python tools/arm_vox_tone.py <bank0_CODE.bin>`, test
+/// `tone_value_zero_is_the_install_state_and_the_table_is_the_arm_literal_pool`): `G + 0` is the
+/// 23-bit integer of `r1` over `2^23`, `G + 1` the float literal stored at `[this + 0xDE8]`.
+/// Value 0 equals the install state; the table is exact (bit for bit), the DSP targets of
+/// record 0 are `DM(0x95FC6)` and `DM(0x95FC7)`.
+pub const TONE_TARGETS: [[f32; 2]; 9] = [
+    [1.0, 0.0],
+    [1.0, f32::from_bits(0x3D29_C50B)],
+    [0x55_59EE as f32 / 8_388_608.0, f32::from_bits(0x3DA6_1595)],
+    [0x55_59EE as f32 / 8_388_608.0, f32::from_bits(0x3E2E_19A1)],
+    [0x55_59EE as f32 / 8_388_608.0, f32::from_bits(0x3E80_500D)],
+    [0x39_E775 as f32 / 8_388_608.0, f32::from_bits(0x3E80_500D)],
+    [0x26_85A9 as f32 / 8_388_608.0, f32::from_bits(0x3E80_500D)],
+    [0x1B_9E7B as f32 / 8_388_608.0, f32::from_bits(0x3E80_500D)],
+    [0.0, f32::from_bits(0x3EC0_6DB5)],
+];
 /// The image default of the gain word `DM(G + 0xB)`; the value the ARM boot writes (0.6199) is applied
 /// by `VoxSource` (`OUTPUT_LEVEL`), so this module stays comparable to the golden model.
 const GAIN_WORD: f32 = 1.0;
@@ -92,6 +114,7 @@ fn flush(v: f32) -> f32 {
 pub struct VoxOutput {
     sections: [Section; 3],
     gains: [f32; 2],
+    targets: [f32; 2],
     gain_step: f32,
 }
 
@@ -101,10 +124,17 @@ impl VoxOutput {
         let mut o = Self {
             sections: [Section::default(); 3],
             gains: GAIN_TARGETS,
+            targets: GAIN_TARGETS,
             gain_step: 0.0,
         };
         o.set_sample_rate(fs);
         o
+    }
+
+    /// Selects the gain targets of the tone / wave word `v` (0..8, larger values clamp to 8). The
+    /// gains glide to them at the firmware smoothing rate, as `DM(G + 0 / 1)` do.
+    pub fn set_tone(&mut self, v: u8) {
+        self.targets = TONE_TARGETS[usize::from(v.min(8))];
     }
 
     /// Re-derives the section coefficients and the gain smoothing for `fs` (keeps the states).
@@ -127,7 +157,7 @@ impl VoxOutput {
         let out1 = self.sections[0].process(t);
         let out2 = self.sections[1].process(out1);
         let out3 = self.sections[2].process(out2);
-        for (g, target) in self.gains.iter_mut().zip(GAIN_TARGETS) {
+        for (g, target) in self.gains.iter_mut().zip(self.targets) {
             *g += self.gain_step * (target - *g);
         }
         (out3 * self.gains[0] + out1 * self.gains[1]) * OUTPUT_SCALE * GAIN_WORD
@@ -220,6 +250,83 @@ mod tests {
             let tol = if hz > 8000.0 { 0.35 } else { 0.06 };
             assert!((a / b - 1.0).abs() < tol, "{hz} Hz: {a} vs {b}");
         }
+    }
+
+    #[test]
+    fn tone_value_zero_is_the_install_state_and_the_table_is_the_arm_literal_pool() {
+        // arm_vox_tone.py on bank0_CODE (OS v1.66): G+0 = r1 / 2^23, G+1 = float [this + 0xDE8]
+        assert_eq!(TONE_TARGETS[0], [1.0, 0.0]);
+        assert_eq!(TONE_TARGETS[0], GAIN_TARGETS);
+        let g1_fixed = [
+            0x80_0000u32,
+            0x80_0000,
+            0x55_59EE,
+            0x55_59EE,
+            0x55_59EE,
+            0x39_E775,
+            0x26_85A9,
+            0x1B_9E7B,
+            0,
+        ];
+        let g2_bits = [
+            0u32,
+            0x3D29_C50B,
+            0x3DA6_1595,
+            0x3E2E_19A1,
+            0x3E80_500D,
+            0x3E80_500D,
+            0x3E80_500D,
+            0x3E80_500D,
+            0x3EC0_6DB5,
+        ];
+        for v in 0..9 {
+            assert_eq!(
+                TONE_TARGETS[v][0],
+                g1_fixed[v] as f32 / 8_388_608.0,
+                "G+0 of {v}"
+            );
+            assert_eq!(TONE_TARGETS[v][1].to_bits(), g2_bits[v], "G+1 of {v}");
+        }
+    }
+
+    #[test]
+    fn the_tone_word_lifts_the_presence_band_through_the_dc_blocked_path() {
+        let fw = FIRMWARE_FRAME_RATE_HZ as f32;
+        let level = |tone: u8, hz: f64| {
+            let mut o = VoxOutput::new(fw);
+            o.set_tone(tone);
+            for _ in 0..80_000 {
+                o.process(0.0);
+            }
+            let n = fw as usize;
+            let (mut re, mut im) = (0.0f64, 0.0f64);
+            for i in 0..2 * n {
+                let w = 2.0 * PI * hz * i as f64 / f64::from(fw);
+                let y = f64::from(o.process(w.sin() as f32));
+                if i >= n {
+                    re += y * w.sin();
+                    im += y * w.cos();
+                }
+            }
+            re.hypot(im)
+        };
+        // settled targets: |H| = |g1 H3 + g2 H1|; at 3 kHz the two low-passes leave -20 dB or less
+        let (flat, bright) = (level(0, 3000.0), level(4, 3000.0));
+        assert!(bright > 5.0 * flat, "{bright} vs {flat}");
+        // at 150 Hz the tone word only trades g1 for a little g2: within 3 dB
+        let (lo0, lo4) = (level(0, 150.0), level(4, 150.0));
+        assert!((lo4 / lo0).log10().abs() * 20.0 < 3.0, "{lo4} vs {lo0}");
+        // value 8 drops the filtered path entirely (G+0 = 0)
+        assert!(level(8, 3000.0) > level(4, 3000.0));
+    }
+
+    #[test]
+    fn tone_values_above_eight_clamp_and_gains_glide_instead_of_stepping() {
+        let mut o = VoxOutput::new(48_000.0);
+        o.set_tone(200);
+        assert_eq!(o.targets, TONE_TARGETS[8]);
+        o.process(0.1);
+        assert!(o.gains[0] < 1.0 && o.gains[0] > 0.99, "{}", o.gains[0]);
     }
 
     #[test]
