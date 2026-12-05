@@ -18,7 +18,7 @@
 //! highest thread count of the bus rows (default `cli::DEFAULT_THREADS`).
 
 use super::cli::{DEFAULT_THREADS, DEFAULT_TICKS};
-use super::fw::{dir_from_env, parse_smp_pace, FirmwareWorld, DIR_ENV};
+use super::fw::{dir_from_env, parse_panel, parse_smp_pace, FirmwareWorld, DIR_ENV};
 use super::matrix::run_matrix_rows;
 use super::pin::{default_path, diff, key, Pins};
 use super::run::run_engine;
@@ -48,6 +48,24 @@ fn the_smp_pace_value_is_at_comma_n_and_anything_else_is_off() {
     assert_eq!(parse_smp_pace(" 150 , 4 "), Some((150, 4)));
     assert_eq!(parse_smp_pace("200"), None);
     assert_eq!(parse_smp_pace("a,1"), None);
+}
+
+#[test]
+fn panel_turns_parse_as_tick_id_delta_and_malformed_entries_are_skipped() {
+    use nord_core::lle_io::{LleEvent, PanelEvent};
+    let v = parse_panel("400,6,1; 520,7,-2;x,1,1;9,6");
+    assert_eq!(v.len(), 2);
+    assert_eq!(
+        v[1],
+        (
+            520,
+            LleEvent::Panel(PanelEvent::Encoder {
+                index: 7,
+                delta: -2
+            })
+        )
+    );
+    assert!(parse_panel("").is_empty());
 }
 
 fn env_num(name: &str, default: u64) -> u64 {
