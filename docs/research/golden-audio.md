@@ -475,7 +475,7 @@ What it sounds like with the ring tap: the host buffer is silent to frame 574, p
 
 **Where this leaves the mount.** The block layer is decoded enough to place data: build blocks with ascending keys, a 0x80 byte header, 0xFF80 data bytes each, files laid out one after another. What is missing is the layer above it that turns the logical stream into the library directory (`[device + 0x60]`): its mount code is not reached on any layout tried, so either it needs a header field I did not set (the group bits `h0 >> 2`, a type or version word in header bytes 4..0x80, or a file system superblock in the first data block) or it runs from a later UI task. Next: find the writer of `[directory + 0x14]` (the count) by a store watch while the sample library is opened, read the code around it, then fill that structure's source in the image.
 
-## 23. The SMP pitch was the burst delivery of the ARM pairs (D205): paced after the boot log the voice plays note 60 (2026-12-05)
+## 24. The SMP pitch was the burst delivery of the ARM pairs (D205): paced after the boot log the voice plays note 60 (2026-12-05)
 
 - **Checked:** 2026-12-05, `smp-key`, local v1.66 images, base `main` after PR 822. **Sources:** [smp-voice-pitch](smp-voice-pitch.md) s1 and s2 (D205), [smp-page-refill](smp-page-refill.md) s2, `crates/nord-sharc/src/runner/live_sy.rs` (`feed_fifo`, `unpaced`, D275), `golden/fw.rs`, s17 above. **Questions (peer):** (1) who delivers the start event to the four piano objects and does the firmware's own recall open the gate; (2) why the SMP data has no 261.6 Hz series.
 

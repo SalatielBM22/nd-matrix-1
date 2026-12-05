@@ -259,7 +259,7 @@ pub fn parse_smp_pace(v: &str) -> Option<(u64, usize)> {
 
 /// `NS4_LLE_SMP_PACE=AT,N` (opt-in, off by default) paces the SMP chip of a piano scenario after
 /// the boot log: the burst delivery of D275 turns a key's start history into a runaway decode
-/// (`docs/research/smp-voice-pitch.md` s2, D205), the pace restores the note (s23 of
+/// (`docs/research/smp-voice-pitch.md` s2, D205), the pace restores the note (s24 of
 /// `golden-audio.md`). Unset or malformed: off.
 pub fn smp_pace_from_env() -> Option<(u64, usize)> {
     parse_smp_pace(&std::env::var("NS4_LLE_SMP_PACE").ok()?)
