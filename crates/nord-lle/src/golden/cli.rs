@@ -49,6 +49,8 @@ struct Args {
     pins: PathBuf,
     /// `--notes a,b,c`: replaces the note script of every scenario run.
     notes: Option<Vec<u8>>,
+    /// `--sustain`: CC 64 down before the notes and up after them (opt-in; the pins have none).
+    sustain: bool,
     /// Directory for the host WAVs (`--wav`).
     wav: Option<PathBuf>,
     /// `--pins` was given.
@@ -67,6 +69,7 @@ fn parse(args: &[String]) -> Result<Args, String> {
         pins_given: false,
         wav: None,
         notes: None,
+        sustain: false,
         mode: Mode::Check,
     };
     let mut it = args.iter();
@@ -90,6 +93,7 @@ fn parse(args: &[String]) -> Result<Args, String> {
                 let n: Result<Vec<u8>, _> = val()?.split(',').map(|t| t.trim().parse()).collect();
                 a.notes = Some(n.map_err(|e| format!("--notes: {e}"))?);
             }
+            "--sustain" => a.sustain = true,
             "--wav" => a.wav = Some(val()?.into()),
             "--check" => a.mode = Mode::Check,
             "--write" => a.mode = Mode::Write,
@@ -101,7 +105,7 @@ fn parse(args: &[String]) -> Result<Args, String> {
         a.dir = dir_from_env();
     }
     if a.dir.is_none() && !a.synthetic {
-        return Err("usage: lle_golden (--dir DIR | --synthetic) [--scenario NAME]... [--ticks N] [--threads N] [--pins FILE] [--wav DIR] [--notes N,N] [--check | --write | --matrix]".into());
+        return Err("usage: lle_golden (--dir DIR | --synthetic) [--scenario NAME]... [--ticks N] [--threads N] [--pins FILE] [--wav DIR] [--notes N,N] [--sustain] [--check | --write | --matrix]".into());
     }
     if a.synthetic && a.mode != Mode::Matrix && (!a.pins_given || a.pins == default_path()) {
         // the synthetic world writes `name@ticks` keys like the firmware: on the default pin file
@@ -146,7 +150,10 @@ pub fn run(args: &[String], out: &mut String) -> Result<bool, String> {
     let mut ok = true;
     let mut wrote = false;
     for base in &a.scenarios {
-        let owned = a.notes.as_deref().map(|n| base.with_notes(n));
+        let mut owned = a.notes.as_deref().map(|n| base.with_notes(n));
+        if a.sustain {
+            owned = Some(owned.as_ref().unwrap_or(base).with_sustain());
+        }
         let sc = owned.as_ref().unwrap_or(base);
         if announce_pending(sc, out) {
             continue;
@@ -408,6 +415,27 @@ mod tests {
             "every scenario runs now
 {out}"
         );
+    }
+
+    #[test]
+    fn sustain_is_an_opt_in_flag_that_reaches_the_event_script() {
+        let to = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert!(!parse(&to(&["--synthetic", "--matrix"])).unwrap().sustain);
+        let a = parse(&to(&["--synthetic", "--matrix", "--sustain"])).unwrap();
+        assert!(a.sustain);
+        // the matrix (no pins) runs the pedal script through every replay row
+        let (r, out) = go(&[
+            "--synthetic",
+            "--matrix",
+            "--sustain",
+            "--scenario",
+            "pno-key",
+            "--ticks",
+            "100",
+            "--threads",
+            "2",
+        ]);
+        assert_eq!(r, Ok(true), "{out}");
     }
 
     #[test]

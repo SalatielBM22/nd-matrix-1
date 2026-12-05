@@ -43,7 +43,9 @@ pub const PAGE_DATA: u32 = 0x3FE0;
 /// (same test); that the skipped words are a page header is ASSUMED.
 pub const PAGE_HEADER: u32 = 0x20;
 /// Words from one physical page base to the next in the identity page table of the stand-in
-/// (`PAGE_DATA + PAGE_HEADER`). ASSUMED: the real table `DM(0xB2000 + page)` has no known writer.
+/// (`PAGE_DATA + PAGE_HEADER`). VERIFIED for an erased flash: the ARM's own FFS init uploads
+/// `DM(0xB2000 + p) = p * 0x4000` (pc `0xC01D0DA8`, `crates/nord-lle/tests/sy_flash_ffs.rs`); the
+/// table of a flash holding sample files is ASSUMED to be the same.
 pub const PAGE_STRIDE: u32 = 0x4000;
 /// First word of the SY page table (`i0 = 0xB2000` at `0x1C0C46`, VERIFIED) and its length.
 pub const PAGE_TABLE: u32 = 0xB_2000;

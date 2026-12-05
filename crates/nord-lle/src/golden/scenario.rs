@@ -6,7 +6,7 @@
 //! script. Whether a stream was driven is reported next to its digest (`StreamDigest::silent`),
 //! so a pinned digest of silence is never mistaken for audio.
 
-use nord_core::lle_io::LleEvent;
+use nord_core::lle_io::{LleEvent, Pedal};
 
 /// One golden scenario.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,6 +31,10 @@ pub struct Scenario {
     /// chip as its flash (`LleEngine::bind_smp`, the page refill). Without it the ARM has no piano
     /// object and the SMP gets no voice; a directory without the file runs unbound.
     pub piano: Option<&'static str>,
+    /// Opt-in (`lle_golden --sustain`, [`Scenario::with_sustain`]): the sustain pedal (CC 64) goes
+    /// down before the notes and up after their note-offs. `false` in every pinned scenario, so
+    /// the default pins and fingerprints do not change.
+    pub sustain: bool,
 }
 
 /// The stand-in sample the SAMPLE scenarios bind (any `.nsmp4` of the factory backup, extracted
@@ -83,6 +87,7 @@ pub const SCENARIOS: [Scenario; 6] = [
         eeprom: None,
         sample: None,
         piano: None,
+        sustain: false,
     },
     Scenario {
         name: "pno-key",
@@ -92,6 +97,7 @@ pub const SCENARIOS: [Scenario; 6] = [
         eeprom: Some(ORGAN_EEPROM),
         sample: None,
         piano: None,
+        sustain: false,
     },
     Scenario {
         name: "org-key",
@@ -101,6 +107,7 @@ pub const SCENARIOS: [Scenario; 6] = [
         eeprom: None,
         sample: None,
         piano: None,
+        sustain: false,
     },
     Scenario {
         name: "fx-chain",
@@ -110,6 +117,7 @@ pub const SCENARIOS: [Scenario; 6] = [
         eeprom: Some(ORGAN_EEPROM),
         sample: None,
         piano: None,
+        sustain: false,
     },
     Scenario {
         name: "sy-key",
@@ -119,6 +127,7 @@ pub const SCENARIOS: [Scenario; 6] = [
         eeprom: Some(SAMPLE_EEPROM),
         sample: Some(SAMPLE_FILE),
         piano: None,
+        sustain: false,
     },
     Scenario {
         name: "smp-key",
@@ -128,6 +137,7 @@ pub const SCENARIOS: [Scenario; 6] = [
         eeprom: Some(PIANO_EEPROM),
         sample: None,
         piano: Some(PIANO_FILE),
+        sustain: false,
     },
 ];
 
@@ -142,8 +152,18 @@ impl Scenario {
         self.chips.is_empty() || self.chips.contains(&name)
     }
 
+    /// This scenario with the sustain pedal script (`lle_golden --sustain`).
+    pub fn with_sustain(&self) -> Scenario {
+        Scenario {
+            sustain: true,
+            ..*self
+        }
+    }
+
     /// `(tick, event)` in tick order for a run of `ticks` ticks: note on at `ticks / 8`, off at
-    /// `5 * ticks / 8`, each following note one tick later.
+    /// `5 * ticks / 8`, each following note one tick later. With `sustain` the pedal goes down
+    /// (CC 64 = 127) at `ticks / 16` and up (CC 64 = 0) at `3 * ticks / 4`; the script is empty
+    /// for a scenario without notes (a pedal alone proves nothing).
     pub fn events(&self, ticks: u64) -> Vec<(u64, LleEvent)> {
         let (on, off) = (ticks / 8, 5 * ticks / 8);
         let mut v = Vec::new();
@@ -165,6 +185,18 @@ impl Scenario {
                     velocity: 0,
                 },
             ));
+        }
+        if self.sustain && !self.notes.is_empty() {
+            for (tick, value) in [(ticks / 16, 127), (3 * ticks / 4, 0)] {
+                v.push((
+                    tick,
+                    LleEvent::Pedal {
+                        channel: 0,
+                        pedal: Pedal::Sustain,
+                        value,
+                    },
+                ));
+            }
         }
         v.sort_by_key(|e| e.0);
         v
@@ -262,5 +294,37 @@ mod tests {
             .filter(|x| matches!(x.1, LleEvent::NoteOn { .. }))
             .count();
         assert_eq!(ons, 3);
+    }
+
+    #[test]
+    fn the_sustain_script_is_opt_in_and_brackets_the_notes() {
+        assert!(
+            SCENARIOS.iter().all(|s| !s.sustain),
+            "no pinned scenario sets it"
+        );
+        let base = find("fx-chain").unwrap();
+        assert!(!base
+            .events(800)
+            .iter()
+            .any(|e| matches!(e.1, LleEvent::Pedal { .. })));
+        let e = base.with_sustain().events(800);
+        assert_eq!(e.len(), 8);
+        assert!(e.windows(2).all(|w| w[0].0 <= w[1].0));
+        let pedals: Vec<_> = e
+            .iter()
+            .filter_map(|x| match x.1 {
+                LleEvent::Pedal {
+                    pedal: Pedal::Sustain,
+                    value,
+                    ..
+                } => Some((x.0, value)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(pedals, vec![(50, 127), (600, 0)]);
+        // down before the first note-on (tick 100), up after the last note-off (tick 502)
+        assert!(pedals[0].0 < 100 && pedals[1].0 > 502);
+        // a scenario without notes gets no pedal
+        assert!(find("idle").unwrap().with_sustain().events(800).is_empty());
     }
 }

@@ -15,7 +15,7 @@ Tags follow `.agents/rules/provenance-in-code.md`.
 | (a) key-up before the pedal lift | the note-off writes the **hold** word (`F14 = 1.0, F12 = F11 = 0, F16 = 1.0`) to both note voices and starts no key-up. The lift writes one fast-damp record. Neither the 44 ms release nor a key-up start appeared in 12,000 ticks (0.5 s) | voices held at the note-off, released with one key-up at the lift | hold at the note-off **matches**; the placement at the lift is **not observable** in this harness (s4) |
 | (b) lift with the key already up | same as (a) | same | not observable (s4) |
 | (d) re-strike under the pedal | the second note-on writes the hold word again to the first pair and starts a new pair; the old pair gets no damp | the engine damped the older instance with its soft release | **differs** (VERIFIED message, D263 opt-in `--firmware-piano-pedal-restrike`) |
-| (e) half pedal | CC64 = 64 only; 65 to 126 act as pedal up, 127 as full pedal (s5). At 64 the note-on picks a different record for the first voice and the note-off writes `F16 = 0.999958` (1,104 ms) and `0.999814` (247 ms) to the two voices; no key-up start in 800 ticks | `damper_half` slows the release for CC64 values from 0.2 x 127 up | not comparable, not changed (s5) |
+| (e) half pedal | CC64 = 64 only; 65 to 126 are **ignored** (no state change from up or from down, corrected 2026-12-05, [pedals-firmware](pedals-firmware.md) s3), 127 is the full pedal (s5). At 64 the note-on picks a different record for the first voice and the note-off writes `F16 = 0.999958` (1,104 ms) and `0.999814` (247 ms) to the two voices; no key-up start in 800 ticks | `damper_half` slows the release for CC64 values from 0.2 x 127 up | not comparable, not changed (s5) |
 
 ## 2. Method and reproduction
 
@@ -60,7 +60,7 @@ VERIFIED (messages, reproducible command): every row. The tag does not extend to
 
 1. After a completed key-up the firmware accepts **no further note-on** in this harness: `--scenario again` (note-on, note-off, 2,000 ticks, second note-on at velocity 70) prints no `start` event for the second note in 1,500 ticks. The stage 2 handshake with the SMP is stubbed (`install_dsp_ready`); a record allocation reply is probably missing. Re-strikes can therefore be run only while the first note is pedal-held (case (d)).
 2. After the pedal lift of (a) the same holds (`--scenario again_pedal`: no `start` for the second note in 1,500 ticks after the lift). The lift runs stage 1 (one fast-damp record instead of two) but stage 2 (the 44 ms release of the note voices and the key-up start, which the plain note-off queues from a timer-driven job) never ran (`--scenario a --tail 12000`: only the record 93 write at the lift, 0.5 s long). Either the firmware needs the SMP reply here too, or the lift of a pedal-held note queues it by a path the harness does not feed. This note does **not** claim the firmware releases the held voices without a key-up: a piano never sustains forever, so the missing stage is a harness gap until a run shows otherwise.
-3. CC64 values 65 to 126 act as pedal up in the harness (s5, `--scenario half --cc N`). The real hardware pedal reaches the same logic through the pedal jack, not MIDI; the MIDI path may be quantised to the values 0, 64 and 127.
+3. CC64 values 65 to 126 looked like pedal up in the harness (s5, `--scenario half --cc N`, started from the up state). **Corrected 2026-12-05** ([pedals-firmware](pedals-firmware.md) s3): the firmware acts only on the exact values 0, 64 and 127 and ignores every other value, from the up state and from the full-down state (CC64 = 100 with the pedal down keeps it down). The real hardware pedal reaches the same logic through the pedal jack, not MIDI; the jack mapping is not observable.
 
 ## 5. Half pedal and the CC64 map
 
@@ -75,7 +75,7 @@ Values 40, 63, 65, 90, 100 and 126 (`--scenario half --cc N --tail 100`): the pl
 
 ## Follow-ups
 
-- Make the harness accept a second note-on after a key-up (answer the SMP allocation reply), then repeat (a), (b) and a plain re-strike; the pedal-lift stage 2 is then observable.
+- Make the harness accept a second note-on after a key-up, then repeat (a), (b) and a plain re-strike; the pedal-lift stage 2 is then observable. 2026-12-05 diagnosis ([pedals-firmware](pedals-firmware.md) s6): it is not an SMP allocation reply and not a time-out; the bytes reach the UART ring but the MIDI consumer is never scheduled again (ring tail fixed for 20,000 idle ticks); the waiting task is not identified.
 - Decode `0xC00AD4DC` (the stage 1 writer called from the note-off and from the pedal lift) and the timer job `0xC003EDE8` (stage 2) to learn why the lift does not queue it in the harness.
 - Single-note hardware recording of a note-off under the pedal, to check the 44 ms release and the key-up level against `F15`.
 - Defaults stay (D22): the re-strike hold flips only with a hardware clip and a `render_hash` re-baseline.
