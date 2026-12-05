@@ -45,13 +45,21 @@ pub const KIND_CORE2: u32 = 0x00;
 pub const ROWS_PER_POOL: u32 = 5;
 /// Rows per core.
 const ROWS: u32 = 35;
+/// Slot kinds `0x46..=0x57` post the 18 stage rows of the PNO core 1 chain (channel 2 of the row
+/// table `0xC0547668`, address `0x2830BD28 + ...`, i.e. `DM 0xC2F4A ...`, channel object 1 = comm 1).
+/// VERIFIED (row table read from the booted ARM: kinds `0x46..=0x57` hold channel 2, `ip[2]` = 1;
+/// `lle-fx-stage-install.md` round 18).
+pub const KIND_PNO1: u32 = 0x46;
+const PNO_ROWS: u32 = 18;
+/// The pump list whose pumps write the PNO chain (their routine pointers are PNO core 1 entries).
+pub const PNO_LIST: u32 = 0x9116_E3B0;
 
 /// Gives every empty slot pool of the pumps in `lists` [`ROWS_PER_POOL`] free slots, each the
 /// handle of one stage row: a pump's container `q` is core `q + 1`, and the n-th pool of a core
 /// gets rows `5 n .. 5 n + 4` (ASSUMED: the real assignment of rows to pools is not found). Returns
 /// the number of slots added. A pump whose vtable is not [`PUMP_VTABLE`] is left alone. `next` is
 /// the next free slot address, `filled` the pools filled so far per core.
-pub fn fill_pools(m: &mut Machine, lists: &[u32], next: &mut u32, filled: &mut [u32; 2]) -> usize {
+pub fn fill_pools(m: &mut Machine, lists: &[u32], next: &mut u32, filled: &mut [u32; 3]) -> usize {
     let mut added = 0;
     for &l in lists {
         let n = m.read32(l);
@@ -67,15 +75,20 @@ pub fn fill_pools(m: &mut Machine, lists: &[u32], next: &mut u32, filled: &mut [
                 if cont == 0 || m.read32(cont + 0x14) != 0 {
                     continue;
                 }
-                let core = q as usize;
-                let base = if core == 0 { KIND_CORE1 } else { KIND_CORE2 };
-                let first = (ROWS_PER_POOL * filled[core]) % ROWS;
+                let (core, base, rows) = if l == PNO_LIST {
+                    (2, KIND_PNO1, PNO_ROWS)
+                } else if q == 0 {
+                    (0, KIND_CORE1, ROWS)
+                } else {
+                    (1, KIND_CORE2, ROWS)
+                };
+                let first = (ROWS_PER_POOL * filled[core]) % rows;
                 filled[core] += 1;
                 for j in 0..ROWS_PER_POOL {
                     for w in 0..SLOT_SIZE / 4 {
                         m.write32(*next + 4 * w, 0);
                     }
-                    m.write32(*next, base + (first + j) % ROWS); // kind = stage row
+                    m.write32(*next, base + (first + j) % rows); // kind = stage row
                     m.write32(*next + 0x10, 0x0001_0000); // byte +0x12 = 1: free
                     m.write32(cont + 0x18 + 4 * j, *next);
                     *next += SLOT_SIZE;
@@ -111,11 +124,11 @@ pub struct FxInstallAt {
     every: u64,
     ticks: u64,
     next_slot: u32,
-    filled: [u32; 2],
+    filled: [u32; 3],
     /// Slots added so far and pump calls made (telemetry).
     pub slots_added: usize,
     pub pump_calls: usize,
-    /// Messages the pump calls made for chips other than the FX (comm != 0), dropped.
+    /// Messages the pump calls made for chips other than FX and PNO (comm > 1), dropped.
     pub dropped: usize,
     held: Vec<Message>,
 }
@@ -128,7 +141,7 @@ impl FxInstallAt {
             every: every.max(1),
             ticks: 0,
             next_slot: SLOT_BASE,
-            filled: [0; 2],
+            filled: [0; 3],
             slots_added: 0,
             pump_calls: 0,
             dropped: 0,
@@ -148,11 +161,11 @@ impl ArmHost for FxInstallAt {
                 m.call_preserving(PUMP_FN, &[p, 1], PUMP_BUDGET);
                 self.pump_calls += 1;
             }
-            // the stages of the other chips (piano, organ, synth) are not what this run measures
+            // the stages of the organ and synth chips are not what this run measures
             let mut made = Vec::new();
             self.inner.take_messages(&mut made);
-            self.dropped += made.iter().filter(|m| m.comm != 0).count();
-            self.held.extend(made.into_iter().filter(|m| m.comm == 0));
+            self.dropped += made.iter().filter(|m| m.comm > 1).count();
+            self.held.extend(made.into_iter().filter(|m| m.comm <= 1));
         }
         self.ticks += 1;
         self.inner.tick()
@@ -204,7 +217,7 @@ mod tests {
     fn an_empty_pool_gets_five_row_slots_and_a_filled_one_is_left_alone() {
         let mut m = Machine::new();
         let (list, cont) = world(&mut m, PUMP_VTABLE);
-        let (mut next, mut filled) = (SLOT_BASE, [0; 2]);
+        let (mut next, mut filled) = (SLOT_BASE, [0; 3]);
         assert_eq!(fill_pools(&mut m, &[list], &mut next, &mut filled), 5);
         assert_eq!(m.read32(cont + 0x14), 5);
         for j in 0..5 {
@@ -221,7 +234,7 @@ mod tests {
             );
         }
         assert_eq!(next, SLOT_BASE + 5 * SLOT_SIZE);
-        assert_eq!(filled, [1, 0]);
+        assert_eq!(filled, [1, 0, 0]);
         assert_eq!(
             fill_pools(&mut m, &[list], &mut next, &mut filled),
             0,
@@ -236,18 +249,38 @@ mod tests {
         let (vec, cont2) = (0x9100_0200, 0x9100_0400);
         m.write32(vec, 2);
         m.write32(vec + 8, cont2);
-        let (mut next, mut filled) = (SLOT_BASE, [0; 2]);
+        let (mut next, mut filled) = (SLOT_BASE, [0; 3]);
         fill_pools(&mut m, &[list], &mut next, &mut filled);
         let slot = m.read32(cont2 + 0x18);
         assert_eq!(m.read32(slot), KIND_CORE2);
-        assert_eq!(filled, [1, 1]);
+        assert_eq!(filled, [1, 1, 0]);
+    }
+
+    #[test]
+    fn the_pumps_of_the_pno_list_get_the_rows_of_the_pno_chain() {
+        let mut m = Machine::new();
+        let (list, cont) = (PNO_LIST, 0x9100_0300);
+        let (pump, vec) = (0x9100_0100, 0x9100_0200);
+        m.write32(list, 0);
+        m.write32(list + 4, pump);
+        m.write32(pump, PUMP_VTABLE);
+        m.write32(pump + 0xC8, vec);
+        m.write32(vec, 1);
+        m.write32(vec + 4, cont);
+        let (mut next, mut filled) = (SLOT_BASE, [0; 3]);
+        assert_eq!(fill_pools(&mut m, &[list], &mut next, &mut filled), 5);
+        for j in 0..5 {
+            let slot = m.read32(cont + 0x18 + 4 * j);
+            assert_eq!(m.read32(slot), KIND_PNO1 + j);
+        }
+        assert_eq!(filled, [0, 0, 1]);
     }
 
     #[test]
     fn an_object_that_is_not_a_pump_is_not_touched() {
         let mut m = Machine::new();
         let (list, cont) = world(&mut m, 0x1234_5678);
-        let (mut next, mut filled) = (SLOT_BASE, [0; 2]);
+        let (mut next, mut filled) = (SLOT_BASE, [0; 3]);
         assert_eq!(fill_pools(&mut m, &[list], &mut next, &mut filled), 0);
         assert_eq!(m.read32(cont + 0x14), 0);
         assert!(pumps(&mut m, &[list]).is_empty());
