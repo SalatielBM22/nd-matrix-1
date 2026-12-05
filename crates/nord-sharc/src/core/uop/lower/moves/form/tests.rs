@@ -234,3 +234,17 @@ fn modifies_and_the_dual_move_carry_their_operands() {
     // type 1a with a compute stays Interp (2cc0 921b c004)
     assert!(lower_one(&[0x2cc0, 0x921b, 0xc004], false).is_none());
 }
+
+/// A SHARC+ core flags the destination of `Id = MODIFY(Is, ..)` (`Core::modify_to`), so a modify
+/// into I7 or I15 carries the wrap latch whatever its source is (ns4-nide); one between other
+/// registers does not.
+#[test]
+fn a_modify_latches_the_wrap_when_its_destination_is_i7_or_i15() {
+    let cb = |p: &[u16]| lower_one(p, false).map(|u| u.flags & UF_CB != 0);
+    // type 19a `I7 = MODIFY(I3, 4)`, `I4 = MODIFY(I3, 4)` and `I7 = MODIFY(I7, 4)`
+    assert_eq!(cb(&[0x1623, 0, 4]), Some(true), "into I7");
+    assert_eq!(cb(&[0x1618, 0, 4]), Some(false), "I3 into I3");
+    assert_eq!(cb(&[0x1607, 0, 4]), Some(true), "I7 into I7");
+    // type 7b `i7 = modify(i6, m4)`-like word of the SHARC+ census (`043f a13f`)
+    assert_eq!(cb(&[0x043f, 0xa13f]), Some(true));
+}

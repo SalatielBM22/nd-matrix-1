@@ -1,4 +1,4 @@
-//! Re-strike of a note whose earlier voices the damper pedal still holds (opt-in, D263).
+//! Re-strike of a note whose earlier voices the damper pedal still holds (default since D282).
 //!
 //! Evidence: `docs/research/piano-pedal-keyup.md` s3 (`tools/arm_piano_keyup.py`, scenario `d`).
 //! On the real firmware, CC64 = 127 then note-on, note-off, note-on of the same key: the second
@@ -9,9 +9,13 @@
 //! with its soft release whatever the pedal does; with `firmware_pedal_restrike` it leaves the
 //! pedal-held instances ringing.
 //!
-//! Open (ARM harness limit, same note): the firmware key-up record and the release decay of the
-//! held pair at the pedal lift were not observed, so the key-up count after a re-strike is the
-//! engine's own rule: one key-up sample per note, from the loudest released voice (ASSUMED).
+//! Pedal lift (VERIFIED, `tools/arm_piano_keyup.py --scenario d --skip-spin`): the lift writes the
+//! fast-damp record, then the 44 ms release word (`F16 = 0.998954`) to **both** pairs and starts
+//! **one** key-up voice (`F15 = 1.0`, `d = 3186`) for the note, not one per instance. The engine
+//! plays one key-up sample per note, from the loudest released voice, as that run shows. The 44 ms
+//! release against the engine's own release time is the general key-up rule (D226), not this flag.
+//!
+//! On by default since D282 (owner-approved flip of D263); `--legacy-piano-pedal-restrike` damps.
 
 use super::PianoLayer;
 
@@ -143,12 +147,14 @@ mod tests {
     }
 
     #[test]
-    fn the_flag_is_off_by_default() {
-        assert!(!PianoLayer::new(48_000.0).firmware_pedal_restrike);
+    fn the_flag_is_on_by_default() {
+        // D282: the ARM run shows the hold at the re-strike and the lift releasing both pairs with
+        // one key-up start (docs/research/piano-pedal-keyup.md s3, `--scenario d --skip-spin`).
+        assert!(PianoLayer::new(48_000.0).firmware_pedal_restrike);
     }
 
     #[test]
-    fn default_damps_the_older_instance_of_a_restruck_note() {
+    fn legacy_damps_the_older_instance_of_a_restruck_note() {
         let piano = restruck(false);
         let old: Vec<_> = piano.voices.iter().filter(|v| v.active).collect();
         assert_eq!(old.len(), 2, "old instance plus the new one");
@@ -161,7 +167,7 @@ mod tests {
     }
 
     #[test]
-    fn opt_in_keeps_the_pedal_held_instance_ringing() {
+    fn firmware_keeps_the_pedal_held_instance_ringing() {
         let piano = restruck(true);
         assert_eq!(piano.voices.iter().filter(|v| v.active).count(), 2);
         assert_eq!(
@@ -177,7 +183,7 @@ mod tests {
     }
 
     #[test]
-    fn opt_in_without_the_pedal_still_damps_a_doubled_note_on() {
+    fn firmware_without_the_pedal_still_damps_a_doubled_note_on() {
         let mut piano = layer(true);
         piano.note_on(60, 90);
         piano.note_on(60, 70);
@@ -192,7 +198,7 @@ mod tests {
     }
 
     #[test]
-    fn opt_in_pedal_lift_releases_both_instances_with_one_key_up() {
+    fn firmware_pedal_lift_releases_both_instances_with_one_key_up() {
         let mut piano = restruck(true);
         piano.note_off(60);
         assert_eq!(held(&piano), 2);
@@ -208,7 +214,7 @@ mod tests {
     }
 
     #[test]
-    fn default_pedal_lift_spawns_a_key_up_per_released_voice() {
+    fn legacy_pedal_lift_spawns_a_key_up_per_released_voice() {
         // Legacy list: the first instance was damped at the re-strike, so one voice is held.
         let mut piano = restruck(false);
         piano.note_off(60);
@@ -226,7 +232,7 @@ mod tests {
     }
 
     #[test]
-    fn firmware_path_default_damps_both_voices_of_the_older_instance() {
+    fn firmware_path_legacy_damps_both_voices_of_the_older_instance() {
         let piano = firmware_restruck(false);
         let active: Vec<_> = piano.voices.iter().filter(|v| v.active).collect();
         assert_eq!(active.len(), 4, "two voices per instance");
@@ -235,7 +241,7 @@ mod tests {
     }
 
     #[test]
-    fn firmware_path_opt_in_keeps_main_and_extra_voice_of_the_held_instance() {
+    fn firmware_path_keeps_main_and_extra_voice_of_the_held_instance() {
         let piano = firmware_restruck(true);
         let active: Vec<_> = piano.voices.iter().filter(|v| v.active).collect();
         assert_eq!(active.len(), 4);

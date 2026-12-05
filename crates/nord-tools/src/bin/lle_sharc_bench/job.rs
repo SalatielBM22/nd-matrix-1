@@ -81,7 +81,20 @@ pub fn job(spec: &CoreSpec, engine: Engine, arming: Arming) -> Result<Armed, Str
         Some(f) => parse_msg_text(&std::fs::read_to_string(f).map_err(|e| format!("{f}: {e}"))?)?,
         None => Vec::new(),
     };
-    let boot = || boot_core(&data, &preset, &PeriphOpts::default());
+    // FX, PNO and ORG run on an ADSP-2157x (SHARC+), SY and SMP on an ADSP-21489, like the cores of
+    // `nord_lle::load::periph_for`; `NS4_BENCH_21489` set runs them with the 21489 rules instead,
+    // to read the cost of the SHARC+ rules as a ratio
+    let plus = !(preset.sy || preset.smp) && std::env::var_os("NS4_BENCH_21489").is_none();
+    let boot = || {
+        boot_core(
+            &data,
+            &preset,
+            &PeriphOpts {
+                sharc_plus: plus,
+                ..PeriphOpts::default()
+            },
+        )
+    };
     let mut core = boot()?;
     // the sample chips (`sy`, `smp`) are interrupt driven: their job runs audio interrupts on
     // the interpreter whatever engine was asked for (`PassJob::from_preset`)

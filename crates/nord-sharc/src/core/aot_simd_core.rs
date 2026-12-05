@@ -46,6 +46,10 @@ impl Core {
         let o = match kind {
             Kind::Add => fast_add2(a, b, false, mode),
             Kind::Sub => fast_add2(a, b, true, mode),
+            Kind::Mul if self.sharc_plus => {
+                let o = fast_mul2(a, b, mode);
+                [0, 1].map(|i| super::float_mul::plus_fix(a[i], b[i], mode, o[i]))
+            }
             Kind::Mul => fast_mul2(a, b, mode),
         };
         let mul = kind == Kind::Mul;
@@ -156,8 +160,10 @@ mod tests {
             },
         ];
         let mut r = Rng(0xFEED_FACE_0123_4567);
-        for case in 0..6000 {
+        // the second half runs both cores as SHARC+ (NaN products, `float_mul::mul_plus`)
+        for case in 0..12000 {
             let mut slow = Core::new(&[]);
+            slow.sharc_plus = case >= 6000;
             slow.mode1 = super::super::MODE1_PEYEN | [0, 1 << 15, 1 << 16, 3 << 15][case % 4];
             for k in 0..16 {
                 slow.r[k] = (operand(&mut r) >> 8) as u32;
@@ -168,6 +174,7 @@ mod tests {
                 slow.fx_y.lo[k] = r.next() as u8;
             }
             let mut fast = Core::new(&[]);
+            fast.sharc_plus = slow.sharc_plus;
             (fast.mode1, fast.r, fast.s) = (slow.mode1, slow.r, slow.s);
             (fast.fx.tag, fast.fx.lo) = (slow.fx.tag, slow.fx.lo);
             (fast.fx_y.tag, fast.fx_y.lo) = (slow.fx_y.tag, slow.fx_y.lo);
