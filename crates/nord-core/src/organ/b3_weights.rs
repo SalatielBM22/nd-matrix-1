@@ -175,12 +175,7 @@ impl OrganLayer {
                 sum += self.perc_env_for(note) * gain * a * bus[wheel];
             }
         }
-        let dip = if self.percussion_enabled && !self.percussion_soft && self.percussion_env > 1e-4
-        {
-            0.708
-        } else {
-            1.0
-        };
+        let dip = self.percussion_dip();
         DRY_GAIN * self.level_law().bus_gain() * dip * sum
     }
 }

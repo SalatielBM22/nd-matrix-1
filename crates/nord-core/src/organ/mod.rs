@@ -36,6 +36,7 @@ mod globals;
 mod keyclick;
 mod lane_mix;
 mod output_level;
+mod percussion_fw_gain;
 mod percussion_poly;
 mod preset_live;
 mod rotary;
@@ -238,6 +239,8 @@ pub struct OrganLayer {
     farfisa_keys: Option<Box<farfisa_keys::FarfisaKeys>>,
     /// Opt-in B3 Bass processor stage (`set_b3_bass_processor`, `b3_bass_stage.rs`).
     b3_bass_processor: bool,
+    /// Opt-in firmware percussion dry gain 0.7 (`percussion_fw_gain.rs`, `--b3-percussion-gain`).
+    percussion_fw_gain: bool,
     b3_bass: Option<Box<b3_bass_stage::B3BassStage>>,
     /// Opt-in B3 processor stage (`set_b3_processor`, `b3_fw_stage.rs`).
     b3_fw_processor: bool,
@@ -341,6 +344,7 @@ impl OrganLayer {
             farfisa_keys: None,
             farfisa_processor: false,
             b3_bass_processor: false,
+            percussion_fw_gain: false,
             b3_bass: None,
             b3_fw_processor: false,
             b3_fw: None,
