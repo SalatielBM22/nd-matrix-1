@@ -14,6 +14,8 @@ mod b3_bass_stage_tests;
 mod b3_bass_state;
 mod b3_bass_voice;
 mod b3_keys;
+#[allow(dead_code)] // data only, not wired (research organ-percussion-path)
+mod b3_perc_fw;
 mod b3_tail;
 mod b3_weights;
 mod b3_wheels;
