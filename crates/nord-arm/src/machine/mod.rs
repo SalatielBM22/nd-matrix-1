@@ -8,6 +8,7 @@ pub mod boot;
 pub mod consumer;
 pub mod dsp_return;
 mod fastrun;
+pub mod flash_dev;
 pub mod grouper;
 mod hooks;
 pub mod i2c;
