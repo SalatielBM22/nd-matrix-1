@@ -119,9 +119,9 @@ Not settled, so the cases (a) and (b) of the key-up note stay "not observable". 
 ## Implications
 
 - The LLE input mapping CC 64 / 66 / 67 is verified; CC 11 is the control-pedal DSP words (keybed-link s4). `ns4-llac` second item is settled for the MIDI path; the jack path stays open.
-- The LLE live wiring must quantise the sustain depth to 0, 64 or 127 (the firmware ignores everything else). The native engine's `>= 64` rule treats the half position as a full pedal; the firmware has 64 as half. Both are reported, not changed.
+- The LLE live wiring must quantise the sustain depth to 0, 64 or 127 (the firmware ignores everything else). The native engine's `>= 64` rule treats the half position as a full pedal; the firmware has 64 as half. Flipped by D279 (the native engine now follows the firmware).
 - Sostenuto matches the engine; no change.
-- The soft pedal differs in size (-0.5 to +1.9 dB against the engine, mean +0.9 dB) and in the decay word; a firmware soft-pedal opt-in would need a hardware clip to be judged (D22).
+- The soft pedal differs in size (-0.5 to +1.9 dB against the engine, mean +0.9 dB) and in the decay word; D279 makes the firmware law the default (opt-out `--legacy-piano-soft-pedal`), the residual is measured at note 60 only.
 - OQ20 narrows to the pedal-lift key-up and release only; the half-pedal law is answered for the MIDI path.
 
 ## Follow-ups

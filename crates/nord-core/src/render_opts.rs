@@ -326,6 +326,14 @@ pub struct FirmwareOptions {
     /// firmware voice list, VERIFIED by the ARM run; on by default since D262, issue #679;
     /// `--legacy-piano-pedal-voices` and `--legacy-all` play the damper-stroke path).
     pub piano_pedal_voices: bool,
+    /// `--legacy-pedal-cc64`: `Stage4Engine::firmware_cc64`. On by default since D279 (owner
+    /// approved): CC64 acts only on the exact values 0 (up), 64 (half) and 127 (full), VERIFIED by
+    /// the ARM run; `--legacy-pedal-cc64` and `--legacy-all` take CC64 as a continuous depth.
+    pub pedal_cc64: bool,
+    /// `--legacy-piano-soft-pedal`: `PianoLayer::firmware_soft_pedal`. On by default since D279:
+    /// the soft pedal strikes the velocity 15 lower with a measured level residual, VERIFIED by
+    /// the ARM run; `--legacy-piano-soft-pedal` and `--legacy-all` keep the flat 0.76 scale.
+    pub piano_soft_pedal: bool,
     /// `--firmware-piano-pedal-restrike`: `PianoLayer::firmware_pedal_restrike` (a note struck
     /// again under the pedal leaves the held earlier instance ringing and the pedal lift plays one
     /// key-up per note; hold word VERIFIED by the ARM run, key-up count ASSUMED; opt-in, D263).
@@ -489,6 +497,8 @@ impl Default for FirmwareOptions {
             piano_slew: false,
             piano_key_up: false,
             piano_pedal_voices: true,
+            pedal_cc64: true,
+            piano_soft_pedal: true,
             piano_pedal_restrike: false,
             piano_timbre_gain: false,
             piano_chain_scale: false,
@@ -560,6 +570,8 @@ impl FirmwareOptions {
             piano_firmware_level: false,
             piano_touch: false,
             piano_pedal_voices: false,
+            pedal_cc64: false,
+            piano_soft_pedal: false,
             piano_pedal_restrike: false,
             fx_rate_match: false,
             synth_layer_law: false,
@@ -592,6 +604,8 @@ impl FirmwareOptions {
             piano_slew: false,
             piano_key_up: false,
             piano_pedal_voices: true,
+            pedal_cc64: true,
+            piano_soft_pedal: true,
             piano_pedal_restrike: false,
             piano_timbre_gain: false,
             piano_chain_scale: false,
@@ -717,6 +731,14 @@ impl FirmwareOptions {
         o.piano_pedal_voices |= has("--firmware-piano-pedal-voices");
         if has("--legacy-piano-pedal-voices") {
             o.piano_pedal_voices = false;
+        }
+        o.pedal_cc64 |= has("--firmware-pedal-cc64");
+        if has("--legacy-pedal-cc64") {
+            o.pedal_cc64 = false;
+        }
+        o.piano_soft_pedal |= has("--firmware-piano-soft-pedal");
+        if has("--legacy-piano-soft-pedal") {
+            o.piano_soft_pedal = false;
         }
         o.piano_pedal_restrike |= has("--firmware-piano-pedal-restrike");
         o.piano_timbre_gain |= has("--firmware-piano-timbre");
@@ -942,6 +964,9 @@ impl FirmwareOptions {
         engine.piano_b.firmware_key_up = self.piano_key_up;
         engine.piano_a.firmware_pedal_voices = self.piano_pedal_voices;
         engine.piano_b.firmware_pedal_voices = self.piano_pedal_voices;
+        engine.piano_a.firmware_soft_pedal = self.piano_soft_pedal;
+        engine.piano_b.firmware_soft_pedal = self.piano_soft_pedal;
+        engine.firmware_cc64 = self.pedal_cc64;
         engine.piano_a.firmware_pedal_restrike = self.piano_pedal_restrike;
         engine.piano_b.firmware_pedal_restrike = self.piano_pedal_restrike;
         engine.piano_a.firmware_timbre_gain = self.piano_timbre_gain;
@@ -1033,6 +1058,9 @@ impl FirmwareOptions {
         engine.piano_b.firmware_key_up = self.piano_key_up;
         engine.piano_a.firmware_pedal_voices = self.piano_pedal_voices;
         engine.piano_b.firmware_pedal_voices = self.piano_pedal_voices;
+        engine.piano_a.firmware_soft_pedal = self.piano_soft_pedal;
+        engine.piano_b.firmware_soft_pedal = self.piano_soft_pedal;
+        engine.firmware_cc64 = self.pedal_cc64;
         engine.piano_a.firmware_pedal_restrike = self.piano_pedal_restrike;
         engine.piano_b.firmware_pedal_restrike = self.piano_pedal_restrike;
         engine.piano_a.firmware_timbre_gain = self.piano_timbre_gain;
@@ -1301,6 +1329,12 @@ impl FirmwareOptions {
         if !self.piano_pedal_voices {
             parts.push("legacy-piano-pedal-voices".into());
         }
+        if !self.pedal_cc64 {
+            parts.push("legacy-pedal-cc64".into());
+        }
+        if !self.piano_soft_pedal {
+            parts.push("legacy-piano-soft-pedal".into());
+        }
         if self.piano_pedal_restrike {
             parts.push("piano-pedal-restrike".into());
         }
@@ -1553,6 +1587,38 @@ mod tests {
         ]))
         .unwrap();
         assert!(!wins.piano_pedal_voices, "the legacy flag wins");
+        // D279 (owner approved): the pedal laws of the firmware are the defaults
+        assert!(o.pedal_cc64 && o.piano_soft_pedal && !o.summary().contains("legacy-pedal"));
+        let mut e1 = Stage4Engine::new(48_000.0);
+        o.apply_to(&mut e1);
+        assert!(e1.firmware_cc64 && e1.piano_a.firmware_soft_pedal);
+        assert!(FirmwareOptions::firmware_all().pedal_cc64);
+        assert!(!FirmwareOptions::legacy_all().pedal_cc64);
+        assert!(!FirmwareOptions::legacy_all().piano_soft_pedal);
+        let l = FirmwareOptions::from_args(&args(&[
+            "--legacy-pedal-cc64",
+            "--legacy-piano-soft-pedal",
+        ]))
+        .unwrap();
+        assert!(!l.pedal_cc64 && !l.piano_soft_pedal);
+        assert!(l.summary().contains("legacy-pedal-cc64"));
+        assert!(l.summary().contains("legacy-piano-soft-pedal"));
+        let mut e2 = Stage4Engine::new(48_000.0);
+        l.apply_to(&mut e2);
+        assert!(
+            !e2.firmware_cc64 && !e2.piano_a.firmware_soft_pedal && !e2.piano_b.firmware_soft_pedal
+        );
+        let back = FirmwareOptions::from_args(&args(&[
+            "--legacy-pedal-cc64",
+            "--firmware-pedal-cc64",
+            "--legacy-piano-soft-pedal",
+            "--firmware-piano-soft-pedal",
+        ]))
+        .unwrap();
+        assert!(
+            !back.pedal_cc64 && !back.piano_soft_pedal,
+            "the legacy flags win over the firmware flags"
+        );
         assert!(
             !o.piano_pedal_restrike,
             "the pedal re-strike hold is opt-in (D263)"
@@ -1683,6 +1749,8 @@ mod tests {
             "legacy-synth-velocity",
             "legacy-piano-touch",
             "legacy-piano-pedal-voices",
+            "legacy-pedal-cc64",
+            "legacy-piano-soft-pedal",
             "legacy-morph",
             "legacy-arp",
         ] {

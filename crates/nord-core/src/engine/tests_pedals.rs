@@ -134,7 +134,9 @@ fn restriking_a_held_note_cancels_its_deferred_release() {
 
 #[test]
 fn half_pedal_band_slows_piano_release() {
+    // the continuous depth reading of the legacy path (`--legacy-pedal-cc64`)
     let mut e = Stage4Engine::new(48_000.0);
+    e.firmware_cc64 = false;
     cc_global(&mut e, cc::SUSTAIN_PEDAL, 40);
     assert!(e.piano_a.damper_half && !e.piano_a.damper_pedal_down);
     cc_global(&mut e, cc::SUSTAIN_PEDAL, 10);
@@ -263,4 +265,75 @@ fn rotor_pedal_and_foot_switch_functions() {
     e.pedals.right_pedal = RightPedal::SusRotorToggle;
     cc_global(&mut e, cc::SUSTAIN_PEDAL, 127);
     assert_eq!(e.organ_a.rotary_speed, RotarySpeed::Fast);
+}
+
+/// Piano A state after CC64 messages: `(damper down, half)`.
+fn damper(e: &Stage4Engine) -> (bool, bool) {
+    (e.piano_a.damper_pedal_down, e.piano_a.damper_half)
+}
+
+#[test]
+fn cc64_acts_only_on_the_exact_firmware_values_from_up() {
+    // ARM run, tools/arm_pedal_probe.py --preset sustain-law:N (docs/research/pedals-firmware.md s3)
+    for n in [1u8, 40, 63, 65, 100, 126] {
+        let mut e = Stage4Engine::new(48_000.0);
+        cc_global(&mut e, cc::SUSTAIN_PEDAL, n);
+        assert_eq!(damper(&e), (false, false), "CC64 = {n} from up is ignored");
+    }
+    let mut e = Stage4Engine::new(48_000.0);
+    cc_global(&mut e, cc::SUSTAIN_PEDAL, 64);
+    assert_eq!(
+        damper(&e),
+        (false, true),
+        "64 is the half position, not down"
+    );
+    cc_global(&mut e, cc::SUSTAIN_PEDAL, 127);
+    assert_eq!(damper(&e), (true, false), "127 is the full pedal");
+    cc_global(&mut e, cc::SUSTAIN_PEDAL, 0);
+    assert_eq!(damper(&e), (false, false), "0 is up");
+}
+
+#[test]
+fn cc64_other_values_leave_the_full_and_half_pedal_as_they_are() {
+    for n in [1u8, 40, 63, 65, 100, 126] {
+        let mut e = Stage4Engine::new(48_000.0);
+        cc_global(&mut e, cc::SUSTAIN_PEDAL, 127);
+        cc_global(&mut e, cc::SUSTAIN_PEDAL, n);
+        assert_eq!(damper(&e), (true, false), "CC64 = {n} from full is ignored");
+        cc_global(&mut e, cc::SUSTAIN_PEDAL, 64);
+        assert_eq!(
+            damper(&e),
+            (false, true),
+            "64 leaves the full pedal for half"
+        );
+        cc_global(&mut e, cc::SUSTAIN_PEDAL, n);
+        assert_eq!(damper(&e), (false, true), "CC64 = {n} from half is ignored");
+    }
+}
+
+#[test]
+fn cc64_continuous_depth_returns_with_the_legacy_flag() {
+    let mut e = Stage4Engine::new(48_000.0);
+    e.firmware_cc64 = false;
+    cc_global(&mut e, cc::SUSTAIN_PEDAL, 100);
+    assert_eq!(damper(&e), (true, false), "legacy: 100 is down");
+    cc_global(&mut e, cc::SUSTAIN_PEDAL, 0);
+    cc_global(&mut e, cc::SUSTAIN_PEDAL, 64);
+    assert_eq!(damper(&e), (true, false), "legacy: 64 is down");
+}
+
+#[test]
+fn cc64_half_holds_no_synth_note_and_the_aux_channel_follows_the_same_law() {
+    // half is a slow release of the pianos, not a hold: a synth layer with SUSTPED releases
+    let mut e = Stage4Engine::new(48_000.0);
+    cc_global(&mut e, cc::SUSTAIN_PEDAL, 64);
+    assert_eq!(e.pedals.sustain[PedalSource::Global as usize], 0);
+    e.set_sustain_cc(PedalSource::Aux, 100);
+    assert_eq!(
+        e.pedals.sustain[PedalSource::Aux as usize],
+        0,
+        "Aux 100 ignored"
+    );
+    e.set_sustain_cc(PedalSource::Aux, 127);
+    assert_eq!(e.pedals.sustain[PedalSource::Aux as usize], 127);
 }
