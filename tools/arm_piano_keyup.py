@@ -13,7 +13,9 @@ ramp from the voice block) and ramp writes. Times are in timer ticks of 41.67 us
 
 Scenarios (`SCENARIOS`): plain, a (key-up under the pedal, then lift), a2 (pedal pressed after
 the strike), c (lift first, key-up after), d (re-strike under the pedal), half (CC64 = 64; `--cc`
-replaces the value), again / again_pedal (a second note after a key-up: the harness limit).
+replaces the value), b (lift long after the key-up), again / again_pedal (a second note after a
+key-up). Pass `--skip-spin` for every scenario that has a key-up followed by more steps (s4 of
+`docs/research/piano-pedal-keyup.md`: without it the MIDI consumer dies after the first key-up).
 Findings: `docs/research/piano-pedal-keyup.md`. Only derived numbers are printed (no file bytes).
 """
 
@@ -166,6 +168,8 @@ SCENARIOS: dict[str, list[Step]] = {
     "half": [("cc", 64, 12), ("on", 90, 200), ("off", 0, 800), ("cc", 0, TAIL)],
     # Harness limit (docs/research/piano-pedal-keyup.md s4): a second note-on after a key-up
     # starts no voice, with and without the pedal.
+    # (b): the lift long after the key-up
+    "b": [("cc", 127, 12), ("on", 90, 200), ("off", 0, 400), ("wait", 0, 3000), ("cc", 0, TAIL)],
     "again": [("on", 90, 200), ("off", 0, 2000), ("on", 70, 1500)],
     "again_pedal": [
         ("cc", 127, 12),
@@ -175,6 +179,39 @@ SCENARIOS: dict[str, list[Step]] = {
         ("on", 70, 1500),
     ],
 }
+
+
+# The key-up handler runs inside the deferred-event pump at the tail of the timer interrupt
+# handler and waits there for a 64-bit tick counter (`DM 0x80001DC0`) to pass `now + delta`
+# (delta at most 0x30 units, one unit per timer tick). The harness runs that handler as a
+# call (`arm_steady.inject_irq`), so no nested timer interrupt can advance the counter: the
+# pump is cut off with its guard byte (`0x8000C004`) still set, the wheel of the MIDI consumer
+# is never stepped again and a second note-on is never read (docs/research/pedals-firmware.md
+# s6). VERIFIED (run): advancing the counter to the target inside the wait clears the guard
+# and the consumer follows the ring head.
+SPIN_PC = 0xC00AD56C  # `ldrd r2, r3, [r1]` of the wait loop in the stage-1 writer `0xC00AD4DC`
+PUMP_GUARD = 0x8000C004
+
+
+def spin_units(counter: int, target: int) -> int:
+    """Counter units the wait loop still needs: it exits when `counter >= target` (`bhi` loops while
+    the target is above the counter), so `max(target - counter, 0)`."""
+    return max(target - counter, 0)
+
+
+def install_spin_skip(emu, log: list[int]) -> None:  # noqa: ANN001  # pragma: no cover - rig
+    """Advance the wait counter to its target when the stage-1 writer reaches the wait loop;
+    the skipped units (one timer tick each) are appended to `log`."""
+
+    def hook(uc, _address, _size, _user) -> None:  # noqa: ANN001
+        target = (emu.reg(5) << 32) | emu.reg(4)
+        addr = emu.reg(1)
+        counter = emu.read32(addr) | (emu.read32(addr + 4) << 32)
+        if counter < target:
+            log.append(spin_units(counter, target))
+            uc.mem_write(addr, struct.pack("<II", target & 0xFFFFFFFF, target >> 32))
+
+    emu.uc.hook_add(emu._u.UC_HOOK_CODE, hook, begin=SPIN_PC, end=SPIN_PC)
 
 
 def with_tail(steps: Sequence[Step], tail: int | None) -> list[Step]:
@@ -245,6 +282,12 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - thin CLI
     ap.add_argument("--ns4b", type=Path, required=True)
     ap.add_argument("--npno", required=True)
     ap.add_argument("--note", type=int, default=60)
+    ap.add_argument(
+        "--skip-spin",
+        action="store_true",
+        help="advance the key-up wait counter (see install_spin_skip): the consumer survives "
+        "a key-up and stage 2 follows at the pedal lift; the 48 ticks of the wait are skipped",
+    )
     ap.add_argument("--scenario", action="append", choices=sorted(SCENARIOS), default=[])
     ap.add_argument("--cc", type=int, help="replace the non-zero CC64 values of the scenario")
     ap.add_argument(
@@ -260,6 +303,9 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - thin CLI
         pl.select_sound(rig.emu, 1)
         pl.install_dsp_ready(rig.emu)
         rig.tick(2)
+        skipped: list[int] = []
+        if ns.skip_spin:
+            install_spin_skip(rig.emu, skipped)
         clock = 0
         for i, (kind, value, ticks) in enumerate(
             with_tail(with_cc(SCENARIOS[name], ns.cc), ns.tail)

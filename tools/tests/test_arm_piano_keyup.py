@@ -158,3 +158,16 @@ def test_rows_use_absolute_ticks_and_microseconds():
     assert cols[:7] == ["plain", "1", "off:0", "280", "11667", "release", "80"]
     assert math.isclose(float(cols[7]), 0.998954, rel_tol=1e-6)
     assert len(cols) == len(ku.CSV_HEADER.split(","))
+
+
+def test_spin_units_is_the_distance_to_the_wait_target() -> None:
+    assert ku.spin_units(100, 148) == 48
+    assert ku.spin_units(148, 148) == 0
+    assert ku.spin_units(200, 148) == 0
+    assert ku.SPIN_PC == 0xC00AD56C and ku.PUMP_GUARD == 0x8000C004
+
+
+def test_the_pedal_lift_scenario_waits_long_after_the_key_up() -> None:
+    steps = ku.SCENARIOS["b"]
+    assert [s[0] for s in steps] == ["cc", "on", "off", "wait", "cc"]
+    assert steps[3][2] >= 3000

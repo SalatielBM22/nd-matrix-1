@@ -59,6 +59,8 @@ pub(super) struct Pe<'a> {
     mode: Mode,
     sat: bool,
     kern: Kern,
+    /// `Core::sharc_plus`: the multiplier follows the SHARC+ rule for NaN operands.
+    plus: bool,
 }
 
 /// Whether [`Pe::exec`] implements `op`.
@@ -133,6 +135,7 @@ impl<'a> Pe<'a> {
             mode,
             sat,
             kern: Kern::Exact,
+            plus: core.sharc_plus,
         }
     }
 

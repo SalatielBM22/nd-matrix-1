@@ -9,7 +9,7 @@ use super::world::{Built, World};
 use crate::engine::{ChipNode, LleEngine, Precision};
 use crate::telemetry::LleTierTelemetry;
 use crate::tier_chips::TieredChips;
-use crate::tiers::EngineTiers;
+use crate::tiers::{EngineTiers, SharcTier};
 use nord_core::lle_io::LleInput;
 use nord_sharc::runner::audio_bus::{AudioBus, BusNode};
 use nord_sharc::runner::threaded_bus::{Config, Placement, ThreadedBus};
@@ -32,10 +32,41 @@ pub struct Outcome {
     /// Share of SHARC steps that ran on the uop engine (0 on the interpreter); a measurement of
     /// what the tier really did, deterministic but not part of the pin.
     pub uop_share: f64,
+    /// What each node ran, in bus order (deterministic counts, wall times of this run; not part
+    /// of the pin).
+    pub node_runs: Vec<NodeRun>,
     /// Superblock entries of ARM0 (`None` for a host without tiers).
     pub sb_enters: Option<u64>,
     /// Native ARM code really installed (`Native` requested, feature on, host can run it).
     pub native_active: Option<bool>,
+}
+
+/// What one DSP node did in a run.
+#[derive(Clone, Debug)]
+pub struct NodeRun {
+    pub name: String,
+    /// The tier the node really ran (SY and SMP stay on the interpreter).
+    pub tier: SharcTier,
+    /// Steps run as uop blocks, and steps run one by one with `Core::step`.
+    pub uop_steps: u64,
+    pub single_steps: u64,
+    /// Passes timed, and their mean and median wall time in ns (message delivery, pass, output).
+    pub passes: u64,
+    pub mean_ns: u64,
+    pub p50_ns: u64,
+}
+
+/// Equal when the deterministic part is: the wall times of two runs never are.
+impl PartialEq for NodeRun {
+    fn eq(&self, o: &Self) -> bool {
+        (
+            &self.name,
+            self.tier,
+            self.uop_steps,
+            self.single_steps,
+            self.passes,
+        ) == (&o.name, o.tier, o.uop_steps, o.single_steps, o.passes)
+    }
 }
 
 /// Puts a [`Tap`] on every chip; the [`Shared`] captures come back in chip order.
@@ -172,6 +203,19 @@ pub fn run_engine(
         host,
         frames,
         uop_share: report.uop_step_share(),
+        node_runs: report
+            .nodes
+            .iter()
+            .map(|n| NodeRun {
+                name: n.name.clone(),
+                tier: n.effective,
+                uop_steps: n.uop.steps_uop,
+                single_steps: n.uop.steps_core_step,
+                passes: n.pass.n,
+                mean_ns: n.pass.total.checked_div(n.pass.n).unwrap_or(0),
+                p50_ns: n.pass.p50,
+            })
+            .collect(),
         sb_enters: report.arm.as_ref().map(|a| a.enters),
         native_active: report.arm.as_ref().map(|a| a.native_active),
     })

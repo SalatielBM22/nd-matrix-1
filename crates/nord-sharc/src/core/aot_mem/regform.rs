@@ -33,7 +33,7 @@ impl Core {
                     return Err(unimplemented_at(pc));
                 };
                 self.i[usize::from(dst)] =
-                    self.modified_always(usize::from(src), self.m[usize::from(mi)]);
+                    self.modify_to(usize::from(src), usize::from(dst), self.m[usize::from(mi)]);
             }
             Data::LoadImm { ureg, value } => {
                 self.aot_write_ureg(ureg, value);

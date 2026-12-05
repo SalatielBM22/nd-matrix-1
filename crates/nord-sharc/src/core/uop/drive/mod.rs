@@ -118,8 +118,8 @@ impl Core {
     /// [`Core::run`] with the block hook: identical results, but a translated block runs as one
     /// call whenever the pc reaches a uop boundary with room for it.
     pub fn run_uop(&mut self, max_steps: u64) -> Option<Fault> {
-        // SHARC+ rules live in the interpreter only (docs/research/sharc-plus-census.md, ns4-nide)
-        if self.sharc_plus || self.cycle_costs {
+        // the cycle-cost model lives in the interpreter only
+        if self.cycle_costs {
             return self.run(max_steps);
         }
         let limit = self.steps + max_steps;
@@ -147,8 +147,8 @@ mod tests {
     use crate::core::uop::types::NONE;
 
     #[test]
-    fn a_sharc_plus_core_never_runs_a_translated_block() {
-        for (plus, ran) in [(false, true), (true, false)] {
+    fn a_sharc_plus_core_runs_translated_blocks() {
+        for (plus, ran) in [(false, true), (true, true)] {
             let mut c = core_with(&[0x0001; 8]);
             c.sharc_plus = plus;
             c.enable_uop(UopConfig::default(), &[(CODE, CODE + 8)])
