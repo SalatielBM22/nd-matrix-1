@@ -724,9 +724,10 @@ pub struct PianoLayer {
     /// A note struck again while the damper pedal still holds an earlier instance of it leaves
     /// that instance ringing until the pedal lifts (the firmware writes the hold word to the old
     /// voices, `piano/pedal_restrike.rs`, `docs/research/piano-pedal-keyup.md` s3), and the lift
-    /// plays one key-up sample per note. Default `false` (D22, D263): the engine damps the
-    /// previous instance with its soft release. ASSUMED for the audible result: the hold word on
-    /// the old voices is VERIFIED on the ARM run, the key-up count at the lift is not observable.
+    /// plays one key-up sample per note. Default `true` (D282, owner-approved flip of D263);
+    /// `false` (`--legacy-piano-pedal-restrike`) damps the previous instance with its soft release.
+    /// VERIFIED on the ARM run (`tools/arm_piano_keyup.py --scenario d --skip-spin`): the hold word
+    /// on the old pair, both pairs released with the 44 ms word at the lift, one key-up start.
     pub firmware_pedal_restrike: bool,
     /// Play the Soft / Mid / Bright timbre as the firmware does: a gain per note from the ROM tables of
     /// `kEq` (`piano/timbre_gain.rs`, VERIFIED by the ARM run, `docs/research/piano-timbre-gain.md`)
@@ -835,7 +836,7 @@ impl PianoLayer {
             firmware_pedal_voices: true,
             firmware_soft_pedal: true,
             soft_struck_velocity: 0,
-            firmware_pedal_restrike: false,
+            firmware_pedal_restrike: true,
             firmware_timbre_gain: false,
             firmware_bus_scale: false,
             receiver_chain_scale: false,
