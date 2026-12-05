@@ -67,6 +67,12 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - thin CLI
     ap.add_argument("--csv", type=Path)
     ap.add_argument("--notes", type=int, nargs="*", default=[60])
     ap.add_argument("--ticks", type=int, default=70)
+    ap.add_argument(
+        "--settle",
+        type=int,
+        default=0,
+        help="ticks after the edits (the record update lands at ~230)",
+    )
     ap.add_argument("--settings", type=int, nargs="*", help="indices into SETTINGS (default all)")
     ns = ap.parse_args(argv)
     setup = zc.prepare(ns.image, ns.sram, ns.cache)
@@ -78,6 +84,7 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - thin CLI
     for s in chosen:
         setup.reset()
         sent = apply_perc(setup, s)
+        setup.rig.tick(ns.settle)
         setup.freeze()
         print(f"{setting_name(s)}: edit messages {len(sent)}", flush=True)
         lines += [

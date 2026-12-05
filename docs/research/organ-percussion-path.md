@@ -21,7 +21,7 @@ Method: the zone-enabled rig of `arm_zone_capture` (organ layer A only, model 0 
 | Speed edit (Fast) | `DM 0xB44B8` `0x3F7FFF58` to `0x3F7FFC10`, `0xB44BC` `0xB7C00000` to `0xB8668000`, and `0xB44BE` x 1.4500 exactly. `1 - 0xB44B8` is 1.0e-5 (slow) and 6.0e-5 (fast): **6.00 x** | VERIFIED (run); reading as decay pole ASSUMED |
 | Level edit (Soft) | `DM 0xB44BE` x **0.230537** (-12.75 dB), `DM 0xB44EB` 0 to 1.0 | VERIFIED (run); roles ASSUMED |
 | Enable | `DM 0xB44C0` 1.0 (off) to 0.7 (`0x3F333332`, on), `0xB44BE` = `0x3EB23278` (0.348) for slow normal, plus the key-down percussion item above | VERIFIED (run) |
-| Harmonic (2nd / 3rd) | **No message differs** between harmonic 0 and 1, neither at the edit nor at key-down or key-up (note 36, 60, 84). The handler `0x177` is silent in this harness state, so the 3rd-harmonic partial index is not decoded | VERIFIED (negative, run) |
+| Harmonic (2nd / 3rd) | The edit stores one flag (`0x901EE3F4`, the only RAM word that differs from harmonic 0, 4 MB diff) in the percussion state object; it is read by the record update `0xC00BE348` at `0xC00BE520`, which runs periodically: with a key held, the 2nd harmonic item written at tick 3 is replaced at **tick 233** by the 3rd (`DM 0x95265 = 0`, new item `0x9526C`, `0xB44CB` re-sent). That is why an 8 tick capture saw no difference. After the update has landed (300 ticks) the key-down writes the 3rd harmonic directly: weight `DM 0x95241 + (n - 24) + 7` (a semitone offset +7 = 19 - 12, the 2 2/3' partial over the 4'), keys 21..95 (75 words), ring partial `0xB3300 + fold(n - 24 + 7)`, `0xB44CB = 2 x weight` (keys 96..108 have a carrier but no window word). Table `organ/b3_perc_fw.rs`, [organ-percussion-keys-3rd.csv](data/organ-percussion-keys-3rd.csv) | VERIFIED (run, 88 keys, test `third_table_matches_the_derived_csv`) |
 
 ## 2. Comparison with the native model
 
@@ -41,6 +41,6 @@ None of the native constants is changed here: the signal path from the words to 
 
 ## Follow-ups
 
-1. Render the B3 processor with the percussion block of `perc_block()` against the oracle to confirm the roles of `0xB44B8..0xB44BE` and to fit the decay time; then add an opt-in `--b3-percussion-fw` flag (default flip needs the owner).
-2. Find the 3rd-harmonic path: drive `0x177` with the value cell index of the percussion item (the handler may need the settled UI state) or read the record `[record + 0x2C]` items for the partial index.
+1. Not done in this pass (an oracle render of the B3 processor `0x121E2B` with the percussion block needs the Python SHARC replay of `tools/organ_b3_pass.py` with new key sets and a hardware percussion clip; none exists): render the B3 processor with the percussion block of `perc_block()` against the oracle to confirm the roles of `0xB44B8..0xB44BE` and to fit the decay time; then add an opt-in `--b3-percussion-fw` flag (default flip needs the owner).
+2. Done (2026-12-05): the 3rd-harmonic path, see the Harmonic row. Open: the record update period (230 ticks at 1 tick = 1 ms ASSUMED) and what the update does to a speed / level edit (not re-captured after settling).
 3. Fold of the keys 103..108 (no window word) and a second drawbar setting (the table is for the default program).

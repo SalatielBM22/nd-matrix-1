@@ -82,6 +82,59 @@ pub(super) fn perc_block(enabled: bool, fast: bool, soft: bool) -> Vec<(u32, u32
     out
 }
 
+/// First and last key with a 3rd harmonic window word.
+pub(super) const THIRD_FIRST_KEY: i32 = 21;
+pub(super) const THIRD_LAST_KEY: i32 = 95;
+
+/// IEEE bits of the 3rd harmonic key weight of keys `21..=95`: `DM 0x95241 + (n - 24) + 7`.
+///
+/// VERIFIED: first value written by the real ARM key-down after `kB3PercHarmonic = 1` had settled
+/// (300 ticks, the record update lands at about tick 230), `tools/arm_organ_perc.py --settings 2
+/// --settle 300`, table `docs/research/data/organ-percussion-keys-3rd.csv`, test
+/// `third_table_matches_the_derived_csv`. Keys 96..=108 write no window word.
+pub(super) const THIRD_WEIGHT_BITS: [u32; 75] = [
+    0x3d6e2000, 0x3d6e2000, 0x3d6e2000, 0x3d6e2000, 0x3d6e2000, 0x3d6e2000, 0x3d6e2000, 0x3d6e2000,
+    0x3d6e2000, 0x3d6e2000, 0x3d6e2000, 0x3d6e2000, 0x3d6e2000, 0x3d6e2000, 0x3d6e2000, 0x3d6e2000,
+    0x3d6c2400, 0x3d6c2400, 0x3d6c2400, 0x3d701c00, 0x3d613a00, 0x3d711a00, 0x3d6b2600, 0x3d701c00,
+    0x3d7d0200, 0x3d770e00, 0x3d6d2200, 0x3d4e6000, 0x3d467000, 0x3d467000, 0x3d496a00, 0x3d447400,
+    0x3d3d8200, 0x3d319a00, 0x3d319a00, 0x3d0ce400, 0x3d1ec000, 0x3d15d200, 0x3d28ac00, 0x3d15d200,
+    0x3d1ac800, 0x3d16d000, 0x3d15d200, 0x3d19ca00, 0x3d18cc00, 0x3d1ac800, 0x3d14d400, 0x3d18cc00,
+    0x3d0be600, 0x3d28ac00, 0x3d1bc600, 0x3d1ac800, 0x3d19ca00, 0x3d15d200, 0x3d14d400, 0x3cde4000,
+    0x3cde4000, 0x3cd65000, 0x3cd45400, 0x3cde4000, 0x3ce03c00, 0x3cd84c00, 0x3cdc4400, 0x3ce82c00,
+    0x3cfe0000, 0x3cc67000, 0x3cd65000, 0x3ca4b400, 0x3c9ec000, 0x3caea000, 0x3c98cc00, 0x3c90dc00,
+    0x3ca8ac00, 0x3ca8ac00, 0x3caca400,
+];
+
+/// `DM 0xB44CB` of the 3rd harmonic for keys `21..=108` (2 x weight where a weight exists; from
+/// key 96 the words `0x3d02f800` ...). VERIFIED, same source.
+pub(super) const THIRD_CARRIER_BITS: [u32; 88] = [
+    0x3dee2000, 0x3dee2000, 0x3dee2000, 0x3dee2000, 0x3dee2000, 0x3dee2000, 0x3dee2000, 0x3dee2000,
+    0x3dee2000, 0x3dee2000, 0x3dee2000, 0x3dee2000, 0x3dee2000, 0x3dee2000, 0x3dee2000, 0x3dee2000,
+    0x3dec2400, 0x3dec2400, 0x3dec2400, 0x3df01c00, 0x3de13a00, 0x3df11a00, 0x3deb2600, 0x3df01c00,
+    0x3dfd0200, 0x3df70e00, 0x3ded2200, 0x3dce6000, 0x3dc67000, 0x3dc67000, 0x3dc96a00, 0x3dc47400,
+    0x3dbd8200, 0x3db19a00, 0x3db19a00, 0x3d8ce400, 0x3d9ec000, 0x3d95d200, 0x3da8ac00, 0x3d95d200,
+    0x3d9ac800, 0x3d96d000, 0x3d95d200, 0x3d99ca00, 0x3d98cc00, 0x3d9ac800, 0x3d94d400, 0x3d98cc00,
+    0x3d8be600, 0x3da8ac00, 0x3d9bc600, 0x3d9ac800, 0x3d99ca00, 0x3d95d200, 0x3d94d400, 0x3d5e4000,
+    0x3d5e4000, 0x3d565000, 0x3d545400, 0x3d5e4000, 0x3d603c00, 0x3d584c00, 0x3d5c4400, 0x3d682c00,
+    0x3d7e0000, 0x3d467000, 0x3d565000, 0x3d24b400, 0x3d1ec000, 0x3d2ea000, 0x3d18cc00, 0x3d10dc00,
+    0x3d28ac00, 0x3d28ac00, 0x3d2ca400, 0x3d02f800, 0x3d02f800, 0x3d02f800, 0x3d02f800, 0x3d02f800,
+    0x3d02f800, 0x3d02f800, 0x3d02f800, 0x3d02f800, 0x3d02f800, 0x3d02f800, 0x3d02f800, 0x3d02f800,
+];
+
+/// 3rd harmonic key weight (0.0 outside `21..=95`).
+pub(super) fn perc_third_weight(key: i32) -> f32 {
+    if (THIRD_FIRST_KEY..=THIRD_LAST_KEY).contains(&key) {
+        f32::from_bits(THIRD_WEIGHT_BITS[(key - THIRD_FIRST_KEY) as usize])
+    } else {
+        0.0
+    }
+}
+
+/// `DM 0xB44CB` of the 3rd harmonic key-down (key clamped to `21..=108`).
+pub(super) fn perc_third_carrier(key: i32) -> f32 {
+    f32::from_bits(THIRD_CARRIER_BITS[(key.clamp(THIRD_FIRST_KEY, 108) - THIRD_FIRST_KEY) as usize])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -140,5 +193,34 @@ mod tests {
         assert_eq!(perc_ring_index(21), 9);
         assert_eq!(perc_ring_index(103), 67);
         assert_eq!(perc_carrier(10).to_bits(), perc_carrier(24).to_bits());
+    }
+
+    #[test]
+    fn third_table_matches_the_derived_csv() {
+        let csv = include_str!("../../../../docs/research/data/organ-percussion-keys-3rd.csv");
+        let mut seen = 0;
+        for line in csv.lines().skip(1) {
+            let f: Vec<&str> = line.split(',').collect();
+            let key: i32 = f[0].parse().unwrap();
+            let carrier = u32::from_str_radix(&f[3][2..], 16).unwrap();
+            assert_eq!(
+                perc_third_carrier(key).to_bits(),
+                carrier,
+                "carrier key {key}"
+            );
+            let ring = u32::from_str_radix(&f[4][2..], 16).unwrap();
+            assert_eq!(
+                0xB3300 + perc_ring_index(key + 7) as u32,
+                ring,
+                "ring key {key}"
+            );
+            if !f[2].is_empty() {
+                let bits = u32::from_str_radix(&f[2][2..], 16).unwrap();
+                assert_eq!(perc_third_weight(key).to_bits(), bits, "key {key}");
+                assert_eq!(perc_third_carrier(key), 2.0 * perc_third_weight(key));
+                seen += 1;
+            }
+        }
+        assert_eq!(seen, 75);
     }
 }
