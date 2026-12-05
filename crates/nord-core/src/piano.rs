@@ -36,6 +36,8 @@ pub mod touch_curve;
 pub mod velocity_curve;
 pub mod velocity_level;
 
+#[cfg(test)]
+mod bus_gap;
 mod extra_voice;
 #[cfg(test)]
 mod interp_switch;
