@@ -23,6 +23,7 @@ pub mod matrix;
 pub mod pc_trace;
 pub mod pin;
 pub mod run;
+pub mod rwatch;
 pub mod scenario;
 pub mod synth;
 pub mod tap;

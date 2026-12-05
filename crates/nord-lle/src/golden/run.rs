@@ -120,6 +120,21 @@ pub fn run_engine(
         }
         None => Vec::new(),
     };
+    let rwatch = super::rwatch::from_env()?;
+    let rwatch_at = match &rwatch {
+        Some(w) => {
+            let at = e
+                .node_names()
+                .iter()
+                .position(|n| *n == w.name)
+                .ok_or_else(|| format!("NS4_LLE_DM_RWATCH: no chip {:?}", w.name))?;
+            if let Some(c) = e.bus.nodes_mut()[at].core_mut() {
+                w.apply(c);
+            }
+            at
+        }
+        None => 0,
+    };
     let pc_trace = super::pc_trace::from_env()?;
     let pc_trace_at = match &pc_trace {
         Some(t) => {
@@ -212,6 +227,9 @@ pub fn run_engine(
     }
     if let (Some(t), Some(c)) = (&pc_trace, e.bus.nodes_mut()[pc_trace_at].core_mut()) {
         t.write(c)?;
+    }
+    if let (Some(w), Some(c)) = (&rwatch, e.bus.nodes_mut()[rwatch_at].core_mut()) {
+        w.write(c)?;
     }
     let names = e.node_names().to_vec();
     for r in super::dm_dump::from_env()? {
