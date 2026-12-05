@@ -102,3 +102,24 @@ Findings:
 16. Experiment (not a model): poking the six target words `0xC28D1/D2`, `0xC28E0/E1`, `0xC28EF/F0` to 1.0 at tick 1500 on Vox lifts the host peak from -33.0 to -28.0 dBFS (hash `c30a167aeb84a67a`, +5 dB); B3 is unchanged (`1bb50d7b350d2242`). Native Vox peak is -6.1 dBFS, so 22 dB remain.
 
 Follow-ups: what writes the unit targets on hardware (an ARM post or a ramp slot like the send gain; nothing in the strip scan touches `0xC28D0..`), what fills `0xC0458..0xC0468`, then candidates (a) lane scale and (b) host edge.
+
+## Round 47 addendum 6: who sets the unit gates, what fills the buses, and the host edge in DAC terms
+
+Checked 2026-12-05. Sources: [lle-fx-stage-install](lle-fx-stage-install.md) rounds 35 to 38 (ARM probes), `NS4_LLE_DM_DUMP` and `NS4_LLE_DM_RWATCH` on `fx1:c0458:24` (route + `NS4_LLE_FX_INSTALL=1000,25`, 6,000 ticks), [piano-bus-scale-end-to-end](piano-bus-scale-end-to-end.md) s1 (DAC word), the 12,000-tick host levels of addendum 1 to 5. Question: writers of the unit targets `0xC28D0..`, what fills `0xC0458..`, and how the host tap maps to the DAC word.
+
+Findings:
+17. **Writers of the unit targets: an ARM post, not a ramp slot.** The ten words (`0xC2893/94`, `0xC28A2/A3`, `0xC28D1/D2`, `0xC28E0/E1`, `0xC28EF/F0`) are posted by the store wrapper `0xC022E2D0` from the layer-matrix vector, `1.0` when `Edt_Com_kEffectsRvbGlobal == 1` (B3) and `-0.05` otherwise (Vox); nothing else writes them (round 36 to 38, VERIFIED by store census). So Vox's closed gates are what the firmware sends on hardware too; the addendum 5 poke is a probe, not a missing write. The audio of a per-program-reverb program must therefore reach FX core 1 by the ungated strip words `+0x68..` or another route (round 41).
+18. **What fills `0xC0458..`.** Only bus 0 carries signal: `0xC0458..0xC045F` holds the 4 stereo frames of the lane (B3 and Vox, both nonzero) and `0xC0460..0xC046F` are zero in both programs. 120 reads per 8,000 ticks at the gate stage (`0x122782`, `0x122785`, `0x1227B1`, `0x1227B3`) and 42 per chain element. The harness lane lands in bus 0 only; the other two buses and the `0xC0470/78` pair stay empty.
+19. **Host edge in DAC terms.** The golden WAV holds the FX core 1 master words `x` (sign applied, float, full scale 1.0 = `x`). The DAC word is `fix(clip(2 x, 0.999))`, so in the native renders' unit (DAC fraction) the host reads **+6.02 dB** higher than the WAV (VERIFIED, piano-receiver-scale s1; `0.1866` already inside `x`). Applied to the 12,000-tick `pno-key` levels (route + install, EMPIRICAL):
+
+| | host WAV peak / RMS | DAC terms | native | gap |
+|---|---|---|---|---|
+| B3 Old Forest | -23.8 / -32.9 | -17.8 / -26.9 | -7.5 / -19.5 | 10.3 / 7.4 dB |
+| Vox | -33.0 / -47.8 | -27.0 / -41.8 | -6.1 / -20.2 | 20.9 / 21.6 dB |
+| Vox, gates poked open | -28.0 / n.m. | -22.0 / n.m. | -6.1 / -20.2 | 15.9 dB (peak) |
+
+So the host edge accounts for 6 dB of the earlier 14 to 16 dB B3 gap; 7 to 10 dB remain on B3 and about 21 dB on Vox. Lane to DAC in the LLE is +2.3 dB peak on B3 (lane -20.1 to DAC -17.8) and -2.8 dB on Vox (lane -24.2 to -27.0); the native lane to final is +13 dB RMS on Vox (lane -33.4 to -20.2, `vox-level-fw`). The lane scale itself matches the native one for Vox (native bank x swell reads -33.35 against the LLE lane -33.5 held RMS), so the missing level is downstream of the lane: a gain of about 21 dB RMS between the lane and the DAC on Vox that the LLE path does not apply. B3's lane RMS was not measured here.
+
+Reading: candidate (b) is settled to 6 dB and the sign (`out_sign`), (a) is not the cause on Vox. What is left is a chain gain on hardware that the engine does not run: either the real second FX stage (FX core 2 is silent in the LLE, host = FX core 1 output, same hash) or inputs on the other strip words (the 12 Vox words `+0x68..+0x6B`, `+0x8C..+0x93` of the sensitivity scan: only `+0x68` is fed). EMPIRICAL, one boot per program.
+
+Follow-ups: (1) feed `+0x8C..+0x93` (the other Vox-sensitive words) from the PNO core 1 organ words and re-measure; (2) measure B3's lane RMS to close its 7.4 dB; (3) check whether FX core 2 adds gain on hardware before the DAC (its output pointer `DM(0xC03D7)` reads 0 in the LLE).
