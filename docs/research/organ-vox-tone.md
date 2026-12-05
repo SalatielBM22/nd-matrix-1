@@ -34,6 +34,27 @@ Both variants use `--tone-source vox --organ-level firmware`; only drawbar 9 dif
 - The hardware Vox clip is brighter than the Rust path because its program has tone 4; programs with tone 0 (the 20 slots of the default program) stay as before.
 - Remaining Vox gaps with the tone word on: mid -3.0 and low -4.5 dB (re RMS, so they follow the +4.9 dB RMS rise: the level, not the shape), attack 86 / 66 ms and the T60 of the room.
 
+## 4. Evidence for the default decision (D22), Vintage Vox J3 clip
+
+`tools/emu_vs_hw.py --only organ_vox --confirmed-only`, emulator minus hardware, dB re RMS (RMS column absolute), 8 to 20 kHz not scored. "default" is the Legacy Vox path; the other two use `--tone-source vox --organ-level firmware` and differ only in drawbar 9.
+
+| Variant | sub | low | mid | presence | brilliance | RMS | attack hw / emu ms | score |
+|---|---|---|---|---|---|---|---|---|
+| default (Legacy), before | -4.2 | -4.0 | +1.1 | +0.1 | +1.8 | +10.5 | 86 / 22 | 2.25 |
+| `vox`, tone 0 (install state, before this PR) | +2.8 | +1.2 | +2.5 | -6.3 | -9.2 | -0.1 | 86 / 53 | 4.39 |
+| `vox`, tone 4 (program value, after this PR) | -2.9 | -4.5 | -3.0 | +0.8 | +3.1 | +4.9 | 86 / 66 | 2.84 |
+
+D22 criteria for flipping `ModelDefault` on `Vox` to the firmware source:
+
+| Criterion | Status |
+|---|---|
+| (1) algorithm VERIFIED against the oracle | met: bank 0.16 dB, output stage golden, tone table bit-exact |
+| (2) the program to engine mapping VERIFIED | partly: the drawbar 9 to tone word table and the drawbar 1..7 to level slot map are listings; the identity map from the program's drawbar to the setter value is ASSUMED (no ARM harness run with a Vox edit), the key-down tick length is ASSUMED |
+| (3) re-baseline `render_hash`, list the changed segments | not done (nothing flipped); a flip changes every Vox program render |
+| Video bar (bands near 3 dB, RMS near 3 dB) | presence and brilliance pass (+0.8 / +3.1), mid -3.0 and sub -2.9 sit on the bar, **RMS +4.9 fails**, attack 66 against 86 ms |
+
+**What the owner decides:** (a) flip Vox to the firmware source now and accept RMS +4.9 dB, (b) re-centre the organ level `K` first (Vox alone would take about -5 dB, B3 and Pipe need more, so a per-model `K` or the real level stage is needed), or (c) keep it opt-in until the LLE Vox lane (`C:/tmp/voxrun`, lane peak -24.2 dBFS, 2 to 4 / 4 to 8 kHz share -20.5 / -32.6 dB, dry) is compared with the native dry output of tone 4 and confirms the level and shape. Recommendation: (c), then (b); the data above does not justify a flip yet.
+
 ## Implications
 
 - `ToneWheelSource::Vox` now reproduces the presence and brilliance of the clip within 3.1 dB; the remaining blocker for a default flip is the level (`K`, RMS +4.9 dB) and the owner's OK (D22).
