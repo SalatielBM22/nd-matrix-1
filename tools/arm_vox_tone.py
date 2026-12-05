@@ -42,8 +42,8 @@ def as_float(bits: int) -> float:
 def decode_case(code: bytes, addr: int) -> dict[str, int]:
     """Registers `r1`, `r2`, `r3` after the first three instructions of a tone case.
 
-    Handles `ldr rX, [pc, #imm]` (literal pool) and `mov rX, #imm` (rotated immediate), the only two forms
-    the nine cases use.
+    Handles `ldr rX, [pc, #imm]` (literal pool) and `mov rX, #imm` (rotated immediate), the
+    only two forms the nine cases use.
     """
     regs: dict[str, int] = {}
     for k in range(3):
