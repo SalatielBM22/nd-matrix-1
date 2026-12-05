@@ -95,8 +95,28 @@ Model status for the executed shapes: the interpreter of a `sharc_plus` core mat
 0. Done 2026-11-29: items 2 to 4 below for groups 1 to 7, see the table above.
 1. (done 2026-12-04, bean `ns4-ibvi`) `census_freq.py --plus` over the 88 shapes and `NS4_SITE_HITS` over the sites, see "Which differences can reach firmware". Open from it: FX stage passes and keys on the shared ORG/PNO core 2 block, so the 16 + 5 + 5 unexecuted group-1 sites and the group 3 `L = 0` case are run with a recalled program.
 2. (done) probes and gated fixes. 3. (done) group 5 and 4 excluded in `census_diff.py`. 4. (done) `plus_census_*.txt` and `plus_probe_*.txt` replayed by `census_regress.rs`.
-5. Port the five SHARC+ rules to the JIT, AOT and uop engines on `sharc_plus` cores (bean `ns4-nide`). A guard is in: `run_jit`, `run_jit_profiled`, `run_aot` and `run_uop` run the interpreter when `sharc_plus` is set, one test per engine; the cost is that `sharc_run` SHARC+ cores lose JIT speed until the port. `shifter.rs` split done.
+5. (done 2026-12-05, bean `ns4-nide`) The SHARC+ rules in the JIT, AOT and uop engines, the guard dropped: see "Engines" below.
 6. Probe the open points of the resolution section (CB boundary `new == B` and the immediate `MODIFY` with `Id != Is`, FEXT/FDEP len 0 with position >= 56, ASTAT/STKY stores in SIMD, CB interrupt with `L = 0`) before the CCES trial ends.
+
+## Engines
+Checked 2026-12-05 (bean `ns4-nide`). Question: do the JIT, AOT and uop engines give a `Core::sharc_plus` core the same state as the interpreter? Until now `run_jit`, `run_jit_profiled`, `run_aot` and `run_uop` ran the interpreter on such a core, but the pass loop (`lean_pass_uop`, used by `lle_sharc_bench`, the pass scheduler and the LLE engine tiers) armed uop blocks on it anyway, and since [PR 806](https://github.com/ymatrix1/nord-stage-4-emulator/pull/806) FX, PNO and ORG cores are SHARC+ in the LLE.
+
+Method: the guard is gone (`cycle_costs` keeps its own), and `census_plus_engines.rs` replays the three SHARC+ case files (`plus_cases`, `plus_census_cases`, `plus_probe_cases`: 1,134 cases) on every engine and compares the dumped state with the interpreter's word for word. First run with the guard off: **147 of 1,134 cases differ on the uop engine** (the JIT already agreed: it lowers none of these instructions).
+
+| Rule | uop engine before | Fix | Where |
+|---|---|---|---|
+| NaN products (group 2) | the fast kernel gave `7FFFFFFF` where SHARC+ gives `FFFFFFFF` (47 cases) | `float_mul::plus_fix` after the fast multiply when both operands have an all-ones exponent; one test of the operands, the exact `mul_plus` only for NaN or infinity pairs | uop `Elem::mul`, `mul2`; AOT `aot_fmul`, `Pe::k_mul`, `aot_pair_exec` |
+| Shift immediate, 12-bit count and bit 22 (group 6) | handler shifted by the 8-bit count (88 + 7 cases) | the lowering keeps such a word as an interpreter step, on any core (`shifter::shift_imm_plus_differs`; 0 of the 174 firmware immediates are affected) | uop `shift_imm`, AOT `lower_insn` and `aot_mem::decode` |
+| `Id = MODIFY(Is, ..)` into I7 or I15 (group 3) | the flag went to the source | the handlers call `Core::modify_to` and the uop carries the wrap latch when the source or the destination is I7 or I15 | uop `modify`, `modify_imm`, `lower/moves/form.rs`; AOT `aot_xfer_reg` |
+| Dual-memory flags (group 1), ASTAT/STKY loads (group 7), PC stack overflow and `SOVFI` | already equal: the engines call the interpreter's routines (`exec_dual_move_op`, `take_branch`, `push_return`) | none | pinned by the new tests |
+
+After the fixes all 1,134 cases are equal on the uop engine, the native uop tier and the JIT, the AOT shift lowering equals the interpreter on every natively lowered shift word of the files, and 33 nested `CALL`s followed by 40 `RTS` leave the same state on the interpreter, JIT, uop and AOT paths (30 return addresses, `SOVFI` as `IRPTL` bit 7). Each fix was checked by mutation: with the fix switched off, the named test fails.
+
+Real firmware: `lle_golden --dir DIR --check --sharc-tier uop-checked` (new: every pass of every DSP core replayed on the interpreter, a panic on the first difference) ran `idle`, `pno-key`, `org-key` and `fx-chain` at 400 ticks on the six SHARC+ cores (PNO 1 and 2, ORG 1 and 2, FX 1 and 2, started by the recorded ARM boot log, so PNO core 1 and FX core 1 do run): no difference, and the digests equal the interpreter's pins (`--sharc-tier uop` and `uop-native` too). **That run does not discriminate**: with the three fixes switched off again it passes the same way (the golden scenarios are silent, and the 88 shapes are rare in them), so it shows that the engines do not break the pins, not that the rules are exercised. The proof of the rules is the case files above.
+
+Speed (`lle_sharc_bench`, PNO core 2 and ORG core 2 images, 300 passes, 16 warm-up, three alternating rounds, busy machine: read ratios): interpreter p50 313 to 358 us as SHARC+ and as 21489 (the cost of the rules is inside the noise); uop with `--uop-ranges probe` p50 101 to 110 us on both, about **3x faster than the interpreter**. The bench boots SHARC+ cores for the `pno`, `org` and `fx` presets now (`NS4_BENCH_21489` set boots them as 21489). Not measured: PNO core 1 and FX core 1 in the bench (their start messages come from `tools/lle_core_scripts.py`, not present on this machine).
+
+Found on the way, not changed here: in the LLE tiers (`lle_golden --sharc-tier uop`) the uop tier is **20 to 60 times slower** than the interpreter (`pno2` 18 ms per pass against 0.5 to 0.9 ms) because `node.rs` arms the cores with the default `extent` ranges (the whole non-zero window, data tables included, so stores into them count as self-modifying code); the bench with `--uop-ranges probe` is the fast row above. Same before this change.
 
 ## Reproduce
 ```bash

@@ -22,7 +22,7 @@ use crate::core::uop::kernels::compare::{fcmp, fgreater};
 use crate::core::uop::kernels::convert::{ffix, ffloat, frnd, fscalb};
 use crate::core::uop::kernels::mul::{fmul, fmul2};
 use crate::core::uop::kernels::select::{fselect, fsign};
-use crate::core::uop::kernels::FlagsOut;
+use crate::core::uop::kernels::{FlagsOut, F40};
 use crate::core::Core;
 
 /// Whether [`exec_kernels`] implements `op`: float multiply and the float ALU opcodes
@@ -56,6 +56,15 @@ pub(in crate::core) fn kernels_support(op: ComputeOp) -> bool {
     }
 }
 
+/// The SHARC+ rule of `float_mul::mul_plus` applied to a kernel product `v` with flags `st`.
+#[inline(always)]
+fn plus_fix(a: F40, b: F40, mode: crate::core::float::Mode, v: &mut F40, st: &mut FlagsOut) {
+    if crate::core::float_mul::plus_special(a, b) {
+        let o = crate::core::float_mul::mul_plus(a, b, mode);
+        (*v, *st) = (o.v, FlagsOut::of(&o));
+    }
+}
+
 impl Elem<'_> {
     /// `Fn = Fx + Fy` or `Fx - Fy`.
     #[inline(always)]
@@ -74,7 +83,10 @@ impl Elem<'_> {
     #[inline(always)]
     pub fn mul(&mut self, n: u8, x: u8, y: u8) {
         let (a, b, mode, mut st) = (self.f40(x), self.f40(y), self.mode(), FlagsOut::default());
-        let v = fmul(a, b, mode, &mut st);
+        let mut v = fmul(a, b, mode, &mut st);
+        if self.plus() {
+            plus_fix(a, b, mode, &mut v, &mut st);
+        }
         self.set_f40(n, v);
         self.mul_flags(&st);
     }
@@ -207,7 +219,12 @@ pub(in crate::core) fn mul2(ex: &mut Elem<'_>, ey: &mut Elem<'_>, n: u8, x: u8, 
     let mode = ex.mode();
     let (a, b) = ([ex.f40(x), ey.f40(x)], [ex.f40(y), ey.f40(y)]);
     let mut st = [FlagsOut::default(); 2];
-    let v = fmul2(a, b, mode, &mut st);
+    let mut v = fmul2(a, b, mode, &mut st);
+    if ex.plus() {
+        for i in 0..2 {
+            plus_fix(a[i], b[i], mode, &mut v[i], &mut st[i]);
+        }
+    }
     ex.set_f40(n, v[0]);
     ex.mul_flags(&st[0]);
     ey.set_f40(n, v[1]);

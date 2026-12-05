@@ -42,6 +42,9 @@ pub enum Engine {
     /// The uop engine (`core/uop`, D260) armed on the probe code and run for the steps the
     /// interpreter took. Steps it does not lower fall back to [`Core::step`].
     Uop,
+    /// [`Engine::Uop`] with the native tier and every inline family (feature `uop-native`).
+    #[cfg(feature = "uop-native")]
+    UopNative,
     /// [`Engine::Uop`], and the dumped state must equal the interpreter's (a mismatch is an error).
     UopChecked,
 }
@@ -130,6 +133,25 @@ fn case_run(
             ));
         }
         return Ok((got, n));
+    }
+    #[cfg(feature = "uop-native")]
+    if engine == Engine::UopNative {
+        use super::uop::native::{
+            FAM_CALL, FAM_FIXED, FAM_FLOAT, FAM_FLOW, FAM_MOVE, FAM_REGPROMO,
+        };
+        let n = case_run(Engine::Interp, f, scr, setup, parcels, state, chunks)?.1;
+        let cfg = super::UopConfig {
+            native: true,
+            families: FAM_CALL | FAM_FLOAT | FAM_MOVE | FAM_FLOW | FAM_FIXED | FAM_REGPROMO,
+            ..super::UopConfig::default()
+        };
+        let _ = c.enable_uop(cfg, &[(f.entry, f.exit)]);
+        if let Some(fault) = c.run_uop(n) {
+            return Err(format!("uop native fault {fault:?}"));
+        }
+        if c.pc != f.exit {
+            return Err(format!("uop native stopped at pc {:x}, not the exit", c.pc));
+        }
     }
     if engine == Engine::Uop {
         // the interpreter run of the same case gives the step count; the uop engine then runs

@@ -19,12 +19,13 @@ fn kernel(core: &mut Core) {
 /// Runs `parcels` on the interpreter and through `aot_xfer` on identical random states and
 /// compares everything, in scalar and SIMD mode.
 pub(super) fn same_as_interpreter(parcels: &[u16], what: &str) {
-    for simd in [false, true] {
+    for (simd, plus) in [(false, false), (true, false), (false, true), (true, true)] {
         for seed in 1..24u32 {
             let mut a = core_at_zero(parcels);
             let mut b = core_at_zero(parcels);
             let mut x;
             for c in [&mut a, &mut b] {
+                c.sharc_plus = plus;
                 x = seed.wrapping_mul(0x9E37_79B9) | 1;
                 let mut rnd = || {
                     x ^= x << 13;
@@ -65,7 +66,15 @@ pub(super) fn same_as_interpreter(parcels: &[u16], what: &str) {
             b.aot_xfer(&m, 0, fast).unwrap();
             b.pc = a.pc;
             b.steps = a.steps;
-            assert_eq!(a.state_mismatch(&b), None, "{what} simd {simd} seed {seed}");
+            // what the block tail does after every step (`aot_tail`)
+            if b.cb_wrap.get() != 0 {
+                b.latch_cb_overflow();
+            }
+            assert_eq!(
+                a.state_mismatch(&b),
+                None,
+                "{what} simd {simd} plus {plus} seed {seed}"
+            );
             for k in 0..0x300 {
                 for base in [0x9_1000u32, 0x9_2000] {
                     assert_eq!(
@@ -109,6 +118,8 @@ fn register_forms() -> Vec<(Vec<u16>, &'static str)> {
     vec![
         (vec![0x043e, 0x583f], "T7b modify"),
         (vec![0x043e, 0xe73f], "T7b dst xor"),
+        // `i7 = modify(i6, m4)`-like: the SHARC+ overflow flag belongs to the destination I7
+        (vec![0x043f, 0xa13f], "T7b modify into I7"),
         (vec![0x0f0e, 0x3eb0, 0xf34d], "T17 R14"),
         (vec![0x0f50, 0x000c, 0x0f7c], "T17 S0"),
         (vec![0x0fa1, 0x0001], "T17b M1"),

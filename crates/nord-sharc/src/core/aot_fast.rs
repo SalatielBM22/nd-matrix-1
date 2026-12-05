@@ -128,7 +128,11 @@ impl Core {
     #[inline(always)]
     pub(super) fn aot_fmul(&mut self, n: u8, x: u8, y: u8) {
         let mode = Mode::from_mode1(self.mode1);
-        let o = fast_mul(self.f40(usize::from(x)), self.f40(usize::from(y)), mode);
+        let (a, b) = (self.f40(usize::from(x)), self.f40(usize::from(y)));
+        let mut o = fast_mul(a, b, mode);
+        if self.sharc_plus {
+            o = super::float_mul::plus_fix(a, b, mode, o);
+        }
         self.mul_result(usize::from(n), o);
     }
 
@@ -149,6 +153,37 @@ impl Core {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `aot_fmul` on a SHARC+ core follows `Core::float_mul` (the NaN product rule, ns4-nide).
+    #[test]
+    fn aot_fmul_follows_the_sharc_plus_nan_rule() {
+        use crate::core::support::core_with;
+        let specials = [
+            0x7FC0_0000u32,
+            0xFFC0_0000,
+            0x7F80_0000,
+            0xBF80_0000,
+            0x3F80_0000,
+        ];
+        for plus in [false, true] {
+            for &x in &specials {
+                for &y in &specials {
+                    let (mut want, mut got) = (core_with(&[0x0001]), core_with(&[0x0001]));
+                    for c in [&mut want, &mut got] {
+                        c.sharc_plus = plus;
+                        (c.r[1], c.r[2]) = (x, y);
+                    }
+                    want.float_mul(3, 1, 2);
+                    got.aot_fmul(3, 1, 2);
+                    assert_eq!(
+                        want.state_mismatch(&got),
+                        None,
+                        "{x:#x} * {y:#x} plus {plus}"
+                    );
+                }
+            }
+        }
+    }
 
     /// Deterministic xorshift stream.
     struct Rng(u64);
