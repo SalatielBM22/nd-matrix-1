@@ -50,6 +50,8 @@ pub fn copy_engine(dst: &mut FirmwareOptions, src: &FirmwareOptions, engine: Eng
             dst.piano_bus_scale = src.piano_bus_scale;
             dst.piano_touch = src.piano_touch;
             dst.piano_pedal_voices = src.piano_pedal_voices;
+            dst.piano_soft_pedal = src.piano_soft_pedal;
+            dst.pedal_cc64 = src.pedal_cc64;
             dst.piano_slew = src.piano_slew;
             dst.piano_chain_scale = src.piano_chain_scale;
             dst.piano_layer_law = src.piano_layer_law;
@@ -113,6 +115,9 @@ mod tests {
         assert!(!c.synth_velocity_fw && !c.piano_touch);
         // D262: the pedal-down firmware voice list is a default flip too (issue #679).
         assert!(!c.piano_pedal_voices && firmware().piano_pedal_voices);
+        // D279: the CC64 law and the soft pedal law are default flips too.
+        assert!(!c.pedal_cc64 && !c.piano_soft_pedal);
+        assert!(firmware().pedal_cc64 && firmware().piano_soft_pedal);
         assert!(!c.arp_firmware && !c.arp_firmware_gate && !c.firmware_morph);
         // D223: the firmware resonance position is a default flip too.
         assert!(!c.synth_fw_resonance && firmware().synth_fw_resonance);

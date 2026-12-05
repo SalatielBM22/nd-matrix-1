@@ -49,7 +49,7 @@ impl PianoLayer {
             return false;
         }
         self.damp_previous_instances(note);
-        let una_corda_scale = if self.soft_pedal_down { 0.76 } else { 1.0 };
+        let una_corda_scale = self.una_corda_scale();
         let cents = f32::from(sound.tuning_cents[usize::from(effective_note.min(127))]);
         let last = voices.len() - 1;
         for (position, voice) in voices.iter().enumerate() {
@@ -205,6 +205,7 @@ mod tests {
         plain.note_on(60, 64);
         let mut soft = layer_with(&image, 3, true);
         soft.soft_pedal_down = true;
+        soft.firmware_soft_pedal = false; // the legacy flat scale
         soft.note_on(60, 64);
         let a: Vec<f32> = plain
             .voices
