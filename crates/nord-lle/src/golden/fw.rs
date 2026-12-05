@@ -16,6 +16,7 @@ use crate::sample_bind_at::{BindAtArm, IRQ_TICK_STEP};
 use crate::sample_pcm::{ring_pcm, stream_words};
 use crate::tier_chips::{build_tiered_chips, TieredChips};
 use crate::tiers::SharcTier;
+use nord_core::lle_io::{LleEvent, PanelEvent};
 use nord_sharc::runner::audio_bus::BusNode;
 use nord_sharc::runner::audio_bus_node::{CoreNode, OutTap};
 use nord_sharc::runner::audio_bus_sy::SyNode;
@@ -273,6 +274,27 @@ pub fn fx_amp_from_env() -> Option<(u32, u32)> {
     Some((a.trim().parse().ok()?, b.trim().parse().ok()?))
 }
 
+/// Parses `TICK,ID,DELTA[;TICK,ID,DELTA...]` of `NS4_LLE_PANEL`: encoder turns (`ID` is the
+/// firmware's own: Program 6, PIANO SELECT 7) at engine tick `TICK`. A malformed entry is skipped.
+pub fn parse_panel(v: &str) -> Vec<(u64, LleEvent)> {
+    v.split(';')
+        .filter_map(|e| {
+            let mut it = e.split(',').map(str::trim);
+            let at: u64 = it.next()?.parse().ok()?;
+            let index: u8 = it.next()?.parse().ok()?;
+            let delta: i16 = it.next()?.parse().ok()?;
+            Some((at, LleEvent::Panel(PanelEvent::Encoder { index, delta })))
+        })
+        .collect()
+}
+
+/// `NS4_LLE_PANEL` (opt-in, off by default): panel encoder turns added to the scenario's input,
+/// so the firmware's own UI path (Program dial, PIANO SELECT) runs ([`crate::panel_seq`], s25 of
+/// `golden-audio.md`). Unset: no event.
+pub fn panel_from_env() -> Vec<(u64, LleEvent)> {
+    std::env::var("NS4_LLE_PANEL").map_or_else(|_| Vec::new(), |v| parse_panel(&v))
+}
+
 /// Applies the `NS4_LLE_FX_AMP` types to an install host, when set.
 fn fx_install<H: ArmHost + HasMachine>(fx: FxInstallAt<H>) -> FxInstallAt<H> {
     match fx_amp_from_env() {
@@ -369,6 +391,13 @@ impl FirmwareWorld {
 }
 
 impl World for FirmwareWorld {
+    fn events(&self, sc: &Scenario, ticks: u64) -> Vec<(u64, LleEvent)> {
+        let mut v = sc.events(ticks);
+        v.extend(panel_from_env());
+        v.sort_by_key(|e| e.0);
+        v
+    }
+
     fn label(&self) -> String {
         self.dir.display().to_string()
     }
@@ -403,6 +432,12 @@ impl World for FirmwareWorld {
             // a paced SMP is another run than the burst one
             parts.push(b"smp pace after");
             parts.push(b);
+        }
+        let panel_env = std::env::var("NS4_LLE_PANEL").ok();
+        if let Some(p) = &panel_env {
+            // a run with panel turns is another run than one without
+            parts.push(b"panel");
+            parts.push(p.as_bytes());
         }
         let fx_bytes =
             fx_install_from_env().map(|(a, e)| [a.to_le_bytes(), e.to_le_bytes()].concat());

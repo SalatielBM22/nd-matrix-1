@@ -505,6 +505,24 @@ So the SMP voice plays **note 60 at 261 Hz** (the 2nd harmonic 529.8 Hz is next,
 
 **Next:** (a) `Arm0::panel` for encoder 6 and 7 with the queue entry layout of `tools/arm_events.py` (tag `0xC053F9CC`, ring `0xC05613F4 + [0x8000C000] * 16`, 64 byte entries) and see whether a Program dial turn reaches `0xC011EC2C` with `0x154`; (b) the FFS image (the sy-flash-ffs session owns it, PR 821) so the piano list is not empty; (c) the level and envelope of the paced voice against the Python taps ([smp-voice-pitch](smp-voice-pitch.md) s3: 5.6 to 13.3 dB below native), and the pace in the engine path.
 
+## 25. Panel injection: the Program and PIANO SELECT dials reach the firmware's scan decoder, and nothing else happens without a library list (2026-12-05)
+
+- **Checked:** 2026-12-05, `smp-key` with the opt-in `NS4_LLE_PANEL`, local v1.66 images. **Sources:** `tools/arm_events.py` and `tools/arm_keys.py` (Gray sequence, ids, [arm-oled-render](arm-oled-render.md) s15 and s16), `crates/nord-lle/src/panel_seq.rs`, s24 above, s23 (block table). **Question (peer):** does a Program or PIANO SELECT dial turn make the firmware's own select run, and does the gate then hold without the tap or the edit?
+
+New, opt-in (default off, no default flipped): `Arm0::panel` plays `PanelEvent::Encoder { index, delta }` as the Gray sequence of the key matrix (strobe `0x80`, four states per detent, each held 30 ticks, `panel_seq.rs`); `NS4_LLE_PANEL=TICK,ID,DELTA[;...]` adds such turns to the golden's input (ids 6 Program, 7 PIANO SELECT; the fingerprint names it).
+
+| Fact | Result | Tag |
+|---|---|---|
+| The dial reaches the firmware | `NS4_LLE_PANEL=300,6,1` and `300,7,1`: the scan step decoder `0xC0082A9C` and the limiter `0xC007AEBC` run at ticks 302, 366 and 398 (three steps for one detent, as the Python note s15 says); without the injection they are not called in this window | VERIFIED (run, `CaptureCall`) |
+| What it changes | **nothing observable**: the digest of `smp-key` at 2,500 ticks is `2090e28e5c7ed8a2` with and without the turn, `posts=2101` both, no call of `0xC00AAA58` (select), `0xC011EC2C` (edit store method) or `0xC00B38D8` (start) other than the harness bind at tick 200; the four gate zeros stay at 419 to 443 | VERIFIED (run) |
+| Why | per the Python notes the Program dial with the modifier word cleared edits the selected menu item and PIANO SELECT steps a piano list whose index vector `[view + 0x34]` is empty while no library is loaded. No library list exists in the golden: the flash file system mount (`[device + 0x60]` directory, s23 of this note) is not reached | EMPIRICAL (docs) + VERIFIED (no effect) |
+
+**Answer.** The UI route is open on the Rust side now and shows that a dial turn on its own does not start a piano: the firmware's select needs the library list that only a mounted file system provides, so the gate question stays tied to the FFS image (s23). Nothing here opens the gate without the tap or the edit.
+
+**Engine path (report, not changed).** `lle_system::wrap_node` (used by the engine's `load_system`) and `pass_sched/isr.rs` build the SY and SMP models `.unpaced()` (D275), so a live engine run with a piano gets the same burst delivery and the runaway decode of s24; only the golden has the opt-in `NS4_LLE_SMP_PACE`. A default flip (burst until the boot log ends, then `DEFAULT_PACE`) needs the owner's OK.
+
+**Next:** the file system mount (s23 next steps) so a library list exists, then a PIANO SELECT turn with the panel injection and a check of `0xC00AAA58` and the gate words.
+
 ## Implications
 
 - A tier, bus or live change that moves one sample, one message or one core register shows up as a differing row, with the digest line of the chip that moved first.
