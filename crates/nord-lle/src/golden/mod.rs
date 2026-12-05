@@ -20,6 +20,7 @@ pub mod digest;
 pub mod dm_dump;
 pub mod fw;
 pub mod matrix;
+pub mod pc_trace;
 pub mod pin;
 pub mod run;
 pub mod scenario;

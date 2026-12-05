@@ -120,6 +120,21 @@ pub fn run_engine(
         }
         None => Vec::new(),
     };
+    let pc_trace = super::pc_trace::from_env()?;
+    let pc_trace_at = match &pc_trace {
+        Some(t) => {
+            let at = e
+                .node_names()
+                .iter()
+                .position(|n| *n == t.name)
+                .ok_or_else(|| format!("NS4_LLE_PC_TRACE: no chip {:?}", t.name))?;
+            if let Some(c) = e.bus.nodes_mut()[at].core_mut() {
+                t.apply(c);
+            }
+            at
+        }
+        None => 0,
+    };
     if let Ok(spec) = std::env::var("NS4_LLE_CORE_ALIAS") {
         e.set_core_alias(&crate::core_alias::parse(&spec)?)?;
     }
@@ -194,6 +209,9 @@ pub fn run_engine(
     }
     if let Some(tr) = &trace {
         tr.finish()?;
+    }
+    if let (Some(t), Some(c)) = (&pc_trace, e.bus.nodes_mut()[pc_trace_at].core_mut()) {
+        t.write(c)?;
     }
     let names = e.node_names().to_vec();
     for r in super::dm_dump::from_env()? {
