@@ -51,3 +51,21 @@ Not modelled: the job's result words (`DM(0xB6512..0xB661C)`), buffered program 
 0x25/0x29, and the flash window width: each flash halfword reaches the ARM as a 4-byte slot
 (`00 00 hh ll`), which the sector unpack loop at `0xC004B1A0` expects differently. The `e` writer
 is still unfound; `with_pitch_entry` stays.
+
+## A real `.nsmp4` as flash blocks (follow-up 2)
+
+Checked 2026-12-07. Test: `crates/nord-lle/tests/sy_sample_flash.rs` (needs `arm/sample.nsmp4`,
+local only).
+
+| Finding | Evidence |
+|---|---|
+| The read service stages **two flash halfwords per DM word**, the first in the high half | the DSP advances the flash address by 2 per word (`0x1C093B..0x1C093E`) and the ARM unpack loop `0xC004B1A0` stores each word as 4 bytes, most significant first; before the fix every halfword arrived as `00 00 hh ll` (EMPIRICAL: the halfword order inside a word is not told apart yet) |
+| File bytes are the block bytes after an 0x80 byte header and a 12 byte stream header (`length`, two words), read little endian as words | `0xC0094EA0` maps file offset `o` to `(o + 8 + 4)` into `0xFF80` byte data blocks (`0xC0094F04`) |
+| A 17 block `.nsmp4` (key `(1, 0..16)`, length 1,098,488) boots, the firmware lookup returns 0 with length in word 1 and 17 in word 4, and **the boot itself creates the pool object (key 1) in the sample manager, no hook** | `a_laid_out_sample_is_mounted_by_the_boot_and_known_to_the_sample_manager` |
+| The sample loader `0xC01D710C` then returns 0xA at `0xC01D71C0` (key already in the pool) | same test; a loader run after the boot does not exercise the file read |
+| The boot reads the whole file in 64 word service reads (the checksum job path) | service log (`served`) |
+| A plain `0xC0094EA0` call outside the loader does not claim the bus (`[[dev+0x58]] == 0`), so the DSP read service (gated by `DM(0x93DF6)`) is not served and the staging ring keeps the last words | trace of a direct call; the loader's own call path sets the claim |
+
+Open: the pitch pairs `DM(0x9240A..0x9240F)` still come from the stand-in; the next step is to
+drive a SAMPLE program recall against this flash (slot bind, SY voice event) and read the SY side.
+The writer of `e` is still unfound; `with_pitch_entry` stays.
