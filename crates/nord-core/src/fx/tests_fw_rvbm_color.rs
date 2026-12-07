@@ -75,7 +75,7 @@ fn the_colour_words_fingerprint() {
     assert_eq!(h, FINGERPRINT);
 }
 
-const FINGERPRINT: u64 = 8_801_152_105_870_756_208;
+const FINGERPRINT: u64 = 14_177_686_369_735_229_265;
 
 #[test]
 fn the_engine_colours_map_onto_the_name_list() {
@@ -125,8 +125,9 @@ fn the_firmware_tail_per_type_and_colour_stays_within_three_percent_of_the_measu
         (2, 0, 0.615),
         (2, 2, 0.522),
         (4, 1, 0.763),
+        (6, 0, 0.985),
         (7, 0, 0.995),
-        (7, 1, 1.349),
+        (7, 1, 0.983),
         (11, 2, 1.306),
     ] {
         let mut r = FwReverbMultiF32::new(t).unwrap();

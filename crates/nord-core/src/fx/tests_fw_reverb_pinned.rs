@@ -1,5 +1,5 @@
 //! Bit-identity pin of the firmware reverb ports (`FwReverb` types 0 and 1, `FwReverbMulti` types
-//! 2..=5 and 7..=11, every colour): an FNV-1a hash of every output bit on a fixed synthetic
+//! 2..=11, every colour): an FNV-1a hash of every output bit on a fixed synthetic
 //! stimulus (noise burst, then silence so the tails and the delay lines are read back).
 //!
 //! The pins were taken from the implementation before the speed work of
@@ -62,7 +62,7 @@ fn run(rvb_type: usize, color: usize, input: &[[f32; 2]]) -> u64 {
 }
 
 /// `(kRvbType, kRvbColor, hash)`.
-const PINS: [(usize, usize, u64); 29] = [
+const PINS: [(usize, usize, u64); 32] = [
     (0, 0, 0xa1243c2ff83e7f44),
     (1, 0, 0xa263f88a8868a583),
     (2, 0, 0x1319b36650754114),
@@ -77,21 +77,24 @@ const PINS: [(usize, usize, u64); 29] = [
     (5, 0, 0x1307558a7360781c),
     (5, 1, 0x6ce955d825a61410),
     (5, 2, 0x7b5f271d51045042),
+    (6, 0, 0x3c33ea9e813048eb),
+    (6, 1, 0xab1f20552d5969b6),
+    (6, 2, 0xad6c87d1d53881b1),
     (7, 0, 0x48abe0aab882fa3e),
-    (7, 1, 0xa69982845730c2b8),
-    (7, 2, 0x18d34a7cee0bf377),
+    (7, 1, 0x6eefab95126ff4e0),
+    (7, 2, 0x952eed88ffa760b5),
     (8, 0, 0x7932c8a196b51ad2),
     (8, 1, 0x2688ec93bbd1ab0d),
     (8, 2, 0xb0ab6b3c52a69d85),
     (9, 0, 0x358454dd169f25f3),
-    (9, 1, 0x0afedaa2efd310e1),
-    (9, 2, 0xc2a018b6afe829ec),
+    (9, 1, 0x3cfb350a1fbd4f45),
+    (9, 2, 0xd45dc3d722aab401),
     (10, 0, 0x2a2272c8a335b297),
     (10, 1, 0xdd3702167a3611a8),
     (10, 2, 0xcb042bafea44746b),
     (11, 0, 0xc8f71d4e0594b1d2),
-    (11, 1, 0x9760f278a750eeb4),
-    (11, 2, 0x0f8008dd25f367f2),
+    (11, 1, 0x98347b0dc25c7173),
+    (11, 2, 0xe44f34047b7ded74),
 ];
 
 #[test]

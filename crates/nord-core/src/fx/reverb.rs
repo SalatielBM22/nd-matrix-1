@@ -24,8 +24,8 @@ impl LayerFxChain {
     }
 
     /// The `kRvbType` the multi-tap routine runs for a model and its variation flag, or `None`
-    /// for a model the port does not cover (Spring has its own routine, type 6 has captured words
-    /// but no oracle golden yet). VERIFIED: the firmware value-name list of `kRvbType` (ARM image
+    /// for a model the port does not cover (Spring has its own routine; type 6 runs on the words
+    /// derived from type 7, `docs/research/reverb-leftovers.md`). VERIFIED: the firmware value-name list of `kRvbType` (ARM image
     /// `0xC02CD2BC`, 12 pointers to `Spring, Spring2, Booth, Booth Predelay, Room, Room Predelay,
     /// Stage, Stage Chorale, Hall, Hall Chorale, Cathedral, Cathedral Chorale`) is indexed by the
     /// value, so the model is `type / 2` and the variation flag is `type & 1`
