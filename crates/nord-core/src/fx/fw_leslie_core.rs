@@ -16,6 +16,7 @@ use super::fw_ext40::Fp;
 use super::fw_leslie_data_a as data_a;
 use super::fw_leslie_data_b as data_b;
 use super::fw_leslie_data_c as data_c;
+use super::fw_leslie_pages::PageMap;
 use super::fw_leslie_ring::RingAdvance;
 
 /// A register element: a data word or a float.
@@ -54,7 +55,7 @@ pub(super) const LIMIT: u32 = 0xB2F21;
 pub(super) const SPEED_WORDS: [u32; 3] = [0xB2F25, 0xB2F26, 0xB2FA1];
 /// VERIFIED (ARM capture, `docs/research/organ-preamp-search.md` s10): drive words, all `v / 127`.
 pub(super) const DRIVE_WORDS: [u32; 4] = [0xB2F2D, 0xB2F2E, 0xB2F31, 0xB2F32];
-const MAX_WINDOWS: usize = 24;
+pub(super) const MAX_WINDOWS: usize = 24;
 
 /// `Ii += Mm` honouring `Li` / `Bi` (`core/dag.rs::dag_next`, VERIFIED by the oracle).
 fn dag_next(i: u32, m: u32, l: u32, b: u32) -> u32 {
@@ -85,8 +86,9 @@ pub(super) struct Core<F: Fp> {
     pub(super) an: [bool; 2],
     pub(super) az: [bool; 2],
     pub(super) tf: [bool; 2],
-    win: [(u32, u32, u32); MAX_WINDOWS],
-    nwin: usize,
+    pub(super) win: [(u32, u32, u32); MAX_WINDOWS],
+    /// Page table over the span of the windows (built once, see [`PageMap`]).
+    pub(super) pages: PageMap,
     mem: Box<[u32]>,
     ring: RingAdvance,
     calls: u64,
@@ -120,8 +122,8 @@ impl<F: Fp> Core<F> {
             an: [false; 2],
             az: [false; 2],
             tf: [false; 2],
+            pages: PageMap::new(&win[..n]),
             win,
-            nwin: n,
             mem: vec![0u32; total as usize].into_boxed_slice(),
             ring: RingAdvance::ADVANCE,
             calls: 0,
@@ -170,8 +172,8 @@ impl<F: Fp> Core<F> {
             an: [false; 2],
             az: [false; 2],
             tf: [false; 2],
+            pages: PageMap::new(&win[..windows.len()]),
             win,
-            nwin: windows.len(),
             mem: vec![0u32; total as usize].into_boxed_slice(),
             ring: RingAdvance::FROZEN,
             calls: 0,
@@ -253,9 +255,17 @@ impl<F: Fp> Core<F> {
 
     // --- memory and register access of the generated steps ---------------------------------
     /// Index into `mem` of address `a` and the words left in its window from there on.
+    ///
+    /// Same result as scanning the windows in order (the first window that holds `a` wins);
+    /// the page table only narrows the scan to the windows that overlap the page of `a`.
     #[inline(always)]
-    fn slot(&self, a: u32) -> Option<(usize, u32)> {
-        for &(base, len, off) in &self.win[..self.nwin] {
+    pub(super) fn slot(&self, a: u32) -> Option<(usize, u32)> {
+        let cand = self.pages.candidates(a)?;
+        for &k in cand {
+            if k == PageMap::NONE {
+                break;
+            }
+            let (base, len, off) = self.win[k as usize];
             let d = a.wrapping_sub(base);
             if d < len {
                 return Some(((off + d) as usize, len - d));
