@@ -9,7 +9,7 @@
 
 use super::fast;
 
-pub(super) const M32: u64 = 0xFFFF_FFFF;
+pub(in crate::organ) const M32: u64 = 0xFFFF_FFFF;
 const ALL_ONES: u64 = 0xFF_FFFF_FFFF;
 
 #[derive(PartialEq, Eq, Clone, Copy)]
@@ -74,13 +74,13 @@ fn round_pack(neg: bool, e2: i32, m: u128, sticky: bool) -> u64 {
 
 /// `Fx + Fy` (`sub` = `Fx - Fy`): the 64 bit fast path for normal operands, else the general one.
 #[inline(always)]
-pub(super) fn add(a: u64, b: u64, sub: bool) -> u64 {
+pub(in crate::organ) fn add(a: u64, b: u64, sub: bool) -> u64 {
     fast::add(a, b, sub).unwrap_or_else(|| add_general(a, b, sub))
 }
 
 /// `Fx * Fy`: the 64 bit fast path for normal operands, else the general one.
 #[inline(always)]
-pub(super) fn mul(a: u64, b: u64) -> u64 {
+pub(in crate::organ) fn mul(a: u64, b: u64) -> u64 {
     fast::mul(a, b).unwrap_or_else(|| mul_general(a, b))
 }
 
@@ -148,7 +148,7 @@ pub(super) fn mul_general(a: u64, b: u64) -> u64 {
 
 /// `PASS Fx` (a denormal reads as zero).
 #[inline(always)]
-pub(super) fn pass(a: u64) -> u64 {
+pub(in crate::organ) fn pass(a: u64) -> u64 {
     fast::pass(a)
 }
 
@@ -186,7 +186,7 @@ pub(super) fn float_by_general(x: i32, scale: i32) -> u64 {
 }
 
 /// `abs Fx`.
-pub(super) fn abs(f: u64) -> u64 {
+pub(in crate::organ) fn abs(f: u64) -> u64 {
     if (f >> 31) & 0xFF != 0 {
         f & !(1 << 39)
     } else {

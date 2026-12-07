@@ -14,7 +14,7 @@
 
 mod compile;
 mod exec;
-mod f40;
+pub(in crate::organ) mod f40;
 mod fast;
 mod fastexec;
 mod image;

@@ -12,8 +12,10 @@
 //! Real-time safety: construction allocates the DM image; `step` does not allocate, lock or do I/O.
 
 mod image;
+mod native;
 
 use super::b3_bass_fw::Machine;
+use native::FarfisaNative;
 
 pub use image::firmware_status;
 #[cfg(test)]
@@ -38,48 +40,77 @@ const BIAS: u32 = 0xBC1D_5580;
 #[cfg(test)]
 pub(super) const LATTICE_FLAG: u32 = 0xC_2C2C;
 
-/// The processor machine: DM image, key weights and the ring input.
+/// The processor: the decoded rows on the machine (the oracle) and, when the image has the
+/// layout the equations were derived for, the hand written equations of [`native`], which give
+/// the same bits (the machine is then not updated; it stays the reference of the tests).
 #[derive(Debug, Clone)]
 pub(super) struct FarfisaFw {
     machine: Machine,
+    native: Option<FarfisaNative>,
 }
 
 impl FarfisaFw {
     /// Machine on the model 2 image built from the user's OS update file (setup time only:
-    /// allocates and compiles the rows).
+    /// allocates and compiles the rows); runs the native equations when they apply.
     pub(super) fn new(image: &FarfisaImage) -> Self {
+        let mut fw = Self::interpreter(image);
+        fw.native = FarfisaNative::from_machine(&fw.machine);
+        fw
+    }
+
+    /// The same processor on the interpreter only (the reference of the tests, and the fallback).
+    pub(super) fn interpreter(image: &FarfisaImage) -> Self {
         let mut machine = Machine::new();
         machine.load_image(&image.csv);
         machine.set_programs(None, &image.rows);
-        Self { machine }
+        Self {
+            machine,
+            native: None,
+        }
+    }
+
+    /// Whether the native equations run (else the interpreter does).
+    #[cfg(test)]
+    pub(super) fn is_native(&self) -> bool {
+        self.native.is_some()
+    }
+
+    /// One DM word write to whichever implementation runs.
+    fn write(&mut self, a: u32, w: u32) {
+        match &mut self.native {
+            Some(n) => n.set_word(a, w),
+            None => self.machine.wr(a, w),
+        }
     }
 
     /// Writes the key-down words of `key`: the weight `1/48 * gain` at the three sums (`gain` 0
     /// clears them; the gain is the velocity scale, the processor is linear in the weights).
     pub(super) fn set_key(&mut self, key: u32, gain: f32) {
-        let w = f32::from_bits(KEY_WEIGHT) * gain;
+        let w = (f32::from_bits(KEY_WEIGHT) * gain).to_bits();
         for off in WEIGHT_OFFSETS {
-            self.machine.wr_f(WEIGHT_BASE + key + off, w);
+            self.write(WEIGHT_BASE + key + off, w);
         }
     }
 
     /// Writes (`on`) or clears the three shared bias words.
     pub(super) fn set_bias(&mut self, on: bool) {
         for a in BIAS_WORDS {
-            self.machine.wr(a, if on { BIAS } else { 0 });
+            self.write(a, if on { BIAS } else { 0 });
         }
     }
 
     /// Selects the lattice table (`flag` non zero: second table).
     #[cfg(test)]
     pub(super) fn set_lattice_flag(&mut self, flag: bool) {
-        self.machine
-            .wr_f(LATTICE_FLAG, if flag { 1.0 } else { 0.0 });
+        self.write(LATTICE_FLAG, if flag { 1.0f32.to_bits() } else { 0 });
     }
 
     /// Writes one ring frame (`frame` 0 or 1) of [`RING_LEN`] words.
     pub(super) fn set_ring(&mut self, frame: usize, ring: &[f32; RING_LEN]) {
-        self.machine.wr_f_run(RING[frame], ring);
+        match &mut self.native {
+            Some(n) => n.set_ring(frame, ring),
+            None => self.machine.wr_f_run(RING[frame], ring),
+        }
     }
 
     /// Writes the raw words of both frames (golden tests): 196 words from `DM 0xC2B52`.
@@ -88,10 +119,16 @@ impl FarfisaFw {
         for (k, &w) in words.iter().enumerate() {
             self.machine.wr(RING[0] + k as u32, w);
         }
+        if let Some(n) = &mut self.native {
+            n.set_ring_words(words);
+        }
     }
 
     /// One processor call (two frames): the two output samples of lane PEx.
     pub(super) fn step(&mut self) -> [f32; 2] {
+        if let Some(n) = &mut self.native {
+            return n.step();
+        }
         self.machine.call_main(PRESET);
         [self.machine.rd_f(PRESET.0), self.machine.rd_f(PRESET.0 + 2)]
     }
