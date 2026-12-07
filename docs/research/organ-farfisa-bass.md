@@ -507,6 +507,35 @@ Output equal on every run: `organ_fw_bench` Bass `0xd1d697626e610cb9`, Farfisa `
 
 **Budget.** Not reached. The stage alone is now about 0.50 (Bass) and 0.23 (Farfisa) s of CPU per second of audio, i.e. 1.3 and 0.6 ms per 128 frame block of 2.667 ms; with the engine around it the programs cost 1.65 ms (Bass, 2.1x the 0.8 ms figure) and 0.99 ms (Farfisa, 1.24x) on this host, both inside the 2.667 ms deadline. Bass is 21 us per call against about 17 us for the removed straight line routines (s20), so the compiled interpreter is within about 20 percent of what generated source reached: more interpreter tuning cannot close a 2x gap. What can: (a) a second thread that runs the stage one DSP call ahead behind a lock free queue (breaks the single thread render, so it needs an owner decision on the real time rules); (b) generating native code at run time from the user's file (a JIT; `nord-sharc` has a Cranelift tier behind a feature, `nord-core` has no such dependency; the 40 bit float would need inline integer sequences, the extern call route was the bottleneck there); (c) a closed form of the Farfisa processor (its weight sums are mostly zero).
 
+## 22. Farfisa processor as native equations: bit identical to the interpreter, 2.3 to 2.6 times cheaper per call (2026-12-07)
+
+**Question.** Can `0x122B85` be written as plain Rust equations that reproduce the SHARC 40 bit float rounding, so the stage is exact and fast enough for real time?
+
+**Method.** The routine's structure was traced symbolically (scratch tools, not committed) and written by hand in `organ/farfisa_fw/native/` (`lane.rs` SIMD pair helpers over `f40`, `sums.rs`, `mix.rs`, `chains.rs`, `mod.rs`). The compiled interpreter is the oracle.
+
+| Section | Equations | Bit exact against the oracle |
+|---|---|---|
+| Four weighted sums (376 weights, 188 pairs), sparse | `add(add(od, ev), last)`, sum 3 `add(add(ev, last), od)`; zero weights skipped (exact: chains start at +0, `x + (+-0) = x`) | yes, `section_mix_is_bit_exact` and the whole window compare |
+| Bias, gains, 3 x 2 matrix, two one pole sections, output gain | `mix.rs` | yes, per section test |
+| Ladder A, ladder B, DC pair | `ladders` | yes |
+| Chains 1 and 2, both lattice tables | `chains.rs`, flag = exponent of `0xC2C2C` | yes (goldens of both tables) |
+| Last ladder, output stage | `last_ladder`, `output` | yes |
+
+**Pitfall (RELOAD).** A store keeps the upper 32 bits of a 40 bit register and a load zeroes the extension, so a value stored and reloaded in the same frame is the truncated word, not the register. The first version used the register and was 1 ulp off in frame 0 only (`c2c3f`, `c2cda..dc`); the fix reads `c2c23`, `c2c2f`, `c2c30..33`, `c2c34` back from the window.
+
+**Evidence.** Whole window (`0x640` words), the weights and both output words equal with `assert_eq` after every call: both golden CSVs (24 and 12 calls), 6 seeds x 120 calls with random rings, key on and off, bias, flag flips and a gain change, synthetic parameters, a one frame pass, and five per section tests (`cargo test -p nord-core farfisa` with `NS4_WAVE_TABLES` set: 55 passed). Without the file the 16 `native` tests still run: fingerprints pinned from the oracle on synthetic parameters (no firmware bytes).
+
+**Measurements** (release, same host, base and branch alternating, loaded host so absolute values are about twice s21's):
+
+| | Interpreter | Native |
+|---|---|---|
+| `organ_fw_bench` Farfisa, s of CPU per s of audio | 0.583 to 0.592 | 0.226 to 0.257 |
+| `ns4 bench --scenario organ-farfisa`, ms per block | 1.33 to 1.67 | 0.76 to 0.83 |
+
+Output hashes equal: `organ_fw_bench` `0x022b186501a4479b`, `organ-farfisa` `0x52b43cab6802d9dc`. **Budget:** the 0.8 ms mean is at its limit (met once in three runs), not clearly met on this host; the stage alone is about 2.4x cheaper per call.
+
+**Guard.** `FarfisaNative::from_reader` checks the record layout (`LAYOUT`); on any mismatch the interpreter runs. All sections are exact; none had to be left on the interpreter.
+
 ## Implications
 
 - The Farfisa generator is fully decoded and ported; the Farfisa audio is not reachable until the ARM weights and the filter table are captured (OQ19). The documented structure (four weighted sums, biquads, 8 lattice sections, four gains) gives the model target.
