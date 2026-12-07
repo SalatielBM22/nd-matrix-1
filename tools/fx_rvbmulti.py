@@ -46,7 +46,8 @@ PC = 0x120FDB  # wrapper: three fs/4 biquads, hold, core 0x120D8A, mix (fx-rever
 END = 0x1FFFFF  # never reached: the routine's RTS returns here
 IN_ADDR = chk.IN_ADDR
 DATA = Path(__file__).resolve().parents[1] / "docs/research/data"
-TYPES = (2, 3, 4, 5, 7, 8, 9, 10, 11)  # types with a captured block (0, 1: FwReverb; 6: none)
+TYPES = (2, 3, 4, 5, 6, 7, 8, 9, 10, 11)  # 0, 1: FwReverb; 6: derived words (fx_rvb_type6_words.py)
+TYPE6_WORDS = DATA / "fx-reverb-type6-words-derived.csv"
 KIND = "synth"
 
 
@@ -65,13 +66,20 @@ def amount_words(value: int) -> tuple[int, int]:
 def type_words(rvb_type: int) -> dict[int, int]:
     """The ARM's words of `rvb_type` for the synth kind, moved onto the row under test."""
     out: dict[int, int] = {}
-    with open(DATA / "fx-type-words.csv", newline="") as f:
-        for r in csv.DictReader(f):
-            if (r["slot"], r["type"], r["kinds"]) == ("Rvb", str(rvb_type), KIND):
-                a = int(r["dm_word"], 16)
-                if ROW_REF <= a < ROW_REF + ROW_WORDS:
-                    a += ROW - ROW_REF
-                out[a] = int(r["word"], 16)
+    if rvb_type == 6:  # no ARM capture: type 7 words with the probe's differing words
+        pairs = [(r["dm_word"], r["word"]) for r in csv.DictReader(open(TYPE6_WORDS, newline=""))]
+    else:
+        with open(DATA / "fx-type-words.csv", newline="") as f:
+            pairs = [
+                (r["dm_word"], r["word"])
+                for r in csv.DictReader(f)
+                if (r["slot"], r["type"], r["kinds"]) == ("Rvb", str(rvb_type), KIND)
+            ]
+    for dm, word in pairs:
+        a = int(dm, 16)
+        if ROW_REF <= a < ROW_REF + ROW_WORDS:
+            a += ROW - ROW_REF
+        out[a] = int(word, 16)
     return out
 
 

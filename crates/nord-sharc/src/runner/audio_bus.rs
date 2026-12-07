@@ -49,6 +49,13 @@ pub trait BusNode {
     fn set_chain_stream(&mut self, _logical_start: u32, _words: &[u32]) -> bool {
         false
     }
+    /// Loads `words` into the external-port memory of an SY node at word address `base` (the bank 3
+    /// window, `0x0C00_0000`, plus a physical page offset), leaving its page table to the ARM, and
+    /// switches the staging refill and PCM feeds off (the chain delivers the data). `false` when
+    /// the node is not an SY.
+    fn load_ext(&mut self, _base: u32, _words: &[u32]) -> bool {
+        false
+    }
     /// Makes an SY or SMP node read its output frame from a bus word pair instead of the ring
     /// (`live_bus::BusTap`); `false` when the node is neither.
     fn set_bus_tap(&mut self, _tap: crate::runner::live_bus::BusTap) -> bool {

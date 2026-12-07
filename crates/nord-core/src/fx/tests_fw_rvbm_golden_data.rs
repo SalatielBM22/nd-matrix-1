@@ -14,7 +14,7 @@ pub(super) struct Golden {
     pub first: i64,
 }
 
-pub(super) const GOLDEN: [Golden; 18] = [
+pub(super) const GOLDEN: [Golden; 20] = [
     Golden {
         rvb_type: 2,
         noise: false,
@@ -84,6 +84,24 @@ pub(super) const GOLDEN: [Golden; 18] = [
         amount: 63,
         calls: 3600,
         hash: 0x9a68518438f15460,
+        nonzero: 28800,
+        first: 0,
+    },
+    Golden {
+        rvb_type: 6,
+        noise: false,
+        amount: 127,
+        calls: 3600,
+        hash: 0x186607a335bfe822,
+        nonzero: 14548,
+        first: 1219,
+    },
+    Golden {
+        rvb_type: 6,
+        noise: true,
+        amount: 63,
+        calls: 3600,
+        hash: 0x49fa8aa1964085cd,
         nonzero: 28800,
         first: 0,
     },

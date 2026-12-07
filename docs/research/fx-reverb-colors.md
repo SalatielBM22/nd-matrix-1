@@ -6,6 +6,8 @@
 
 Tags follow `.agents/rules/provenance-in-code.md`.
 
+> **Corrected 2026-12-07 ([reverb-leftovers](reverb-leftovers.md), D297):** the "initial block" of s3 (tap words, type 6) was a harness artefact (line length fields 0, saturated float conversion), the 6 table words of the colour delta of types 7, 9, 11 were taken from it and are replaced, and the "up to 36 %" tail change is 9 %.
+
 ## 1. Short answer
 
 | Question | Result | Tag |
