@@ -66,6 +66,12 @@ local only).
 | The boot reads the whole file in 64 word service reads (the checksum job path) | service log (`served`) |
 | A plain `0xC0094EA0` call outside the loader does not claim the bus (`[[dev+0x58]] == 0`), so the DSP read service (gated by `DM(0x93DF6)`) is not served and the staging ring keeps the last words | trace of a direct call; the loader's own call path sets the claim |
 
-Open: the pitch pairs `DM(0x9240A..0x9240F)` still come from the stand-in; the next step is to
-drive a SAMPLE program recall against this flash (slot bind, SY voice event) and read the SY side.
-The writer of `e` is still unfound; `with_pitch_entry` stays.
+Recall against that flash (`the_flash_route_sends_the_sy_the_same_voice_words_as_the_library_stand_in`):
+the slot binder `0xC01E5978(slot list, 1)` takes the pool object the boot made (no hook), note 60
+then sends the SY **the same 17 DM writes as the stand-in run**, among them the pitch pairs
+`DM(0x9240A..0x9240F)` = `0xC, 0x2C60, 0xD, 0xB40, 0xD, 0xBE0`. So the stand-in's values equal what
+the firmware computes from the real file (VERIFIED, one sample, note 60). Neither run writes
+`DM(0x9354A + index)`: the ARM sends no message to the `e` window on this route either, so the
+writer of `e` is still unfound (tenth negative result for the ARM side); `with_pitch_entry` stays.
+Next: the SY side (does the SY DMA the sample header from the flash pages the ARM mounted into
+`e`?), which needs the SY DSP model to read real flash pages.

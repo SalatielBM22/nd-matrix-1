@@ -5,7 +5,10 @@
 mod sy_flash_common;
 
 use nord_arm::machine::flash_dev::FlashDevice;
+use nord_arm::machine::Hook;
 use nord_arm::machine::Stop;
+use nord_lle::arm::{Arm0, ArmHost};
+use nord_lle::sample_bind::{bind_samples, flagged_layers, LAYER_TABLE, SAMPLE_BIND, SLOT_LIST};
 use nord_lle::sample_bind::{sample_device_image, SAMPLE_ID, SAMPLE_LOADER};
 use sy_flash_common::*;
 
@@ -83,4 +86,86 @@ fn a_laid_out_sample_is_mounted_by_the_boot_and_known_to_the_sample_manager() {
     let (r, stop) = m.call_preserving(SAMPLE_LOADER, &[manager, PAIR, PAIR + 4], 50_000_000);
     assert!(matches!(stop, Stop::Until), "{stop:?}");
     assert_eq!(r, 0xA);
+}
+
+/// SY voice messages (`comm` 3, port 1, DM words from `0x1000`, no flash bus) after the key.
+type SyWord = (u32, u32);
+
+/// Plays note 60 at tick 312 for 2500 ticks and returns the SY DM writes sent after it.
+fn play(a: &mut Arm0) -> Vec<SyWord> {
+    let (mut out, mut got) = (Vec::new(), Vec::new());
+    for t in 0..2500u32 {
+        if t == 312 {
+            a.midi(&[0x90, 60, 100]);
+        }
+        a.tick().expect("tick");
+        out.clear();
+        a.take_messages(&mut out);
+        let voice = |m: &&nord_arm::machine::system::Message| {
+            m.comm == 3
+                && t >= 312
+                && (m.word1 & 0x0FFF_FFFF) >= 0x1000
+                && m.word1 & 0x0F00_0000 == 0
+        };
+        got.extend(out.iter().filter(voice).map(|m| (m.word1, m.word2)));
+    }
+    got
+}
+
+#[test]
+fn the_flash_route_sends_the_sy_the_same_voice_words_as_the_library_stand_in() {
+    // VERIFIED (this test, run): a SAMPLE program recalled against the sample laid out in flash (no
+    // hook; the slot binder gets the pool object the boot created) and the same program against
+    // the library stand-in (`bind_samples`) send the SY the same 17 DM writes after note 60,
+    // among them the pitch pairs `DM(0x9240A..0x9240F)` = `0xC, 0x2C60, 0xD, 0xB40, 0xD, 0xBE0`.
+    // So the stand-in values equal what the firmware computes from the real file; the writer of the
+    // SY pitch entry `e` (`DM(0x9354A + index)`) is still not among these words.
+    let Ok(dir) = std::env::var("NS4_LLE_DIR") else {
+        eprintln!("SKIPPED: NS4_LLE_DIR not set");
+        return;
+    };
+    let rd = |f: &str| std::fs::read(format!("{dir}/arm/{f}")).ok();
+    let (Some(code), Some(sram), Some(ee), Some(sample)) = (
+        rd("bank0_CODE.bin"),
+        rd("bank0_SRAM.bin"),
+        rd("eeprom-sample.bin"),
+        rd("sample.nsmp4"),
+    ) else {
+        eprintln!("SKIPPED: images or arm/sample.nsmp4 missing");
+        return;
+    };
+    let image = sample_device_image(&sample, "Sample");
+    let mut flash = Arm0::boot_with(&code, &sram, Some(&ee), |m| {
+        m.bus.capture_real_ports();
+        m.install_dsp_return();
+        let r = m.dsp_return.as_mut().unwrap();
+        let mut sy = FlashDevice::sy();
+        lay_out(&mut sy, 3, SAMPLE_ID, &image);
+        r.attach_flash(3, sy);
+        r.attach_flash(4, FlashDevice::smp());
+        m.add_hook(0xC006_CD60, Hook::GpioReady);
+    })
+    .expect("boot with flash");
+    let layers = flagged_layers(&mut flash.machine);
+    assert_eq!(layers, vec![0]);
+    let obj = flash.machine.read32(LAYER_TABLE);
+    let list = flash.machine.read32(obj + SLOT_LIST);
+    let (r, stop) = flash
+        .machine
+        .call_preserving(SAMPLE_BIND, &[list, SAMPLE_ID], 20_000_000);
+    assert!((r, stop) == (0, Stop::Until), "{r} {stop:?}");
+    assert_ne!(
+        flash.machine.read32(list),
+        0,
+        "slot 0 holds the pool object"
+    );
+    let real = play(&mut flash);
+
+    let mut standin = Arm0::boot(&code, &sram, Some(&ee)).expect("boot");
+    bind_samples(&mut standin.machine, &sample).expect("bind");
+    let hooked = play(&mut standin);
+
+    assert_eq!(real.len(), 17);
+    assert!(real.contains(&(0x9240A, 0xC)) && real.contains(&(0x9240B, 0x2C60)));
+    assert_eq!(real, hooked);
 }
