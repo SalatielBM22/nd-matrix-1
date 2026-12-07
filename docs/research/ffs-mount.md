@@ -63,7 +63,9 @@ Tests: `crates/nord-lle/tests/ffs_library_list.rs` (real `Arm0`, `eeprom-piano.b
 | Gate | the same turn makes the SMP receive `DM(0x9403E) = 1.0` at tick 422 (four ticks after the scan decoder), which closes the gap of golden-audio s22 (the gates were only ever written 0); the settle writes `0` again at tick 906 (timer expiry) | VERIFIED (run); the later `0` ASSUMED the same settle job |
 | Not reached | load op `0xC00C0444` is not called; no pair `DM(0x9240A..)` reaches the SMP (the synthetic body is not a piano); first SMP output not checked | VERIFIED (test) |
 
-Next: give the synthetic body a structure the select accepts (header block and stroke records, `piano-sound-load.md`) or serve a local `.npno` as an oracle, then look for the pairs and the held note.
+**The body is not the blocker (local oracle, `a_real_npno_header_changes_nothing_...`):** the first 100,000 bytes of a real `.npno` give the same result. The select (`0xC00AAA58(core, 1, 0)`, caller `0xC011FDF8`) walks the manager's pool `[core + 0x14]` and returns at once for a count of 0; only the load op `0xC00C0444` op 1 fills the pool and nothing calls it in 3,000 ticks after the turn. So what is missing is the firmware's trigger of the **load** (a confirm key, a program recall that needs the entry, or a deferred job), not the file. The whole 148 MB file did not mount (no list entry), cause not found (size limit or boot budget).
+
+Next: find the caller of the load op (virtual dispatch, no direct `BL`; try a key/enter event after the turn and a program recall of a piano program, bean `ns4-veju`).
 
 ## 5. Version tolerance
 

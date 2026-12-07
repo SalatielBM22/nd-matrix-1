@@ -14,7 +14,8 @@ ffs-mount.md s4: select is reached and gate A opens, but load 0xC00C0444 is not 
 Firmware-driven piano load in the LLE (OQ49).
 
 **Acceptance Criteria**
-- [ ] Body structure the select accepts (piano-sound-load.md), or a local-only .npno oracle
+- [x] Body is not the blocker (real npno head gives the same result); missing: the firmware trigger of the load op 0xC00C0444 (empty pool [core+0x14])
+- [ ] Find the caller of the load op (confirm key / program recall / deferred job); whole 148 MB npno does not mount (cause open)
 - [ ] Pairs DM(0x9240A..) and first SMP output reported; gate behaviour after 906 ticks explained
 
 **Out of Scope**

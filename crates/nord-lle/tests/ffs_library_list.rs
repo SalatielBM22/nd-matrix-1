@@ -120,3 +120,35 @@ fn three_piano_select_detents_make_the_firmware_select_and_open_the_smp_gate() {
     assert_eq!(calls(&m, SELECT), 0);
     assert!(!without.contains(&(GATE_A, ONE)));
 }
+
+#[test]
+fn a_real_npno_header_changes_nothing_the_select_finds_an_empty_pool() {
+    // VERIFIED (this test, run, local oracle only: `arm/piano.npno` is never committed and the
+    // test returns early without it): the first 100,000 bytes of a real `.npno` give the same
+    // result as the synthetic body (one list entry, one select, gate A opened, no load op, no
+    // pair). The select `0xC00AAA58(manager core, 1, 0)` called from `0xC011FDF8` walks the
+    // manager's pool (`[core + 0x14]`, count word first) which only the load op `0xC00C0444` op 1
+    // fills (listing `0xC00AAA58..0xC00AAA74` returns at once for a count of 0), so the body is not
+    // what stops the pairs. The whole 148 MB file did not mount (no list entry; cause not found).
+    let Ok(dir) = std::env::var("NS4_LLE_DIR") else {
+        return;
+    };
+    let Ok(npno) = std::fs::read(format!("{dir}/arm/piano.npno")) else {
+        eprintln!("SKIPPED: arm/piano.npno missing");
+        return;
+    };
+    let img = device_image(&npno[..100_000.min(npno.len())], "Real Piano.npno");
+    let Some((m, got)) = run(Some(&img), 3, 1500) else {
+        return;
+    };
+    assert_eq!(
+        (calls(&m, LIST_ADD), calls(&m, SELECT), calls(&m, LOADER)),
+        (1, 1, 0)
+    );
+    assert_eq!(
+        m.call_captures[&SELECT][0][3], 0xC011_FDFC,
+        "called from the piano select view"
+    );
+    assert!(got.contains(&(GATE_A, ONE)));
+    assert!(!got.iter().any(|&(w, _)| (0x9240A..0x92410).contains(&w)));
+}
