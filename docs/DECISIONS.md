@@ -6,6 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [D292](#d292-the-vox-firmware-path-tone-word-k-17-is-the-default-organ-source-legacy-vox-opts-out) | 2026-12-06 | The Vox firmware path (tone word, `K = 1.7`) is the default organ source; `--legacy-vox` opts out | accepted |
 | [D291](#d291-the-b3-stage-carries-an-empirical-gain-of-176-so-the-fitted-output-level-k-stays-valid-the-drawbar-move-reaches-the-machine) | 2026-12-05 | The B3 stage carries an empirical gain of 1.76 so the fitted output level `K` stays valid; the drawbar move reaches the machine | proposed |
 | [D290](#d290-the-vox-organ-side-level-is-the-real-firmware-lane-the-k-gap-is-downstream-no-default-flips) | 2026-12-05 | The Vox organ-side level is the real firmware lane; the `K` gap is downstream; no default flips | accepted |
 | [D289](#d289-the-b3-percussion-gain-is-the-firmware-dry-gain-07-opt-in-the-block-ratios-are-not-wired) | 2026-12-05 | The B3 percussion gain is the firmware dry gain 0.7, opt-in; the block ratios are not wired | proposed |
@@ -2958,6 +2959,16 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** it is the one percussion effect the firmware processor verifiably has; the other ratios have no consumer in the replayed chain.
 - **Alternatives:** wire the 6.0x pole step and the soft / fast levels (rejected: no oracle effect, would swap one `ASSUMED` law for another); flip the default now (rejected: no hardware clip, owner decision).
 - **Impact:** `organ/{percussion_fw_gain,drawbar_sum,b3_weights}.rs`, `render_opts.rs`, `organ/b3_bass_fw/perc_oracle.rs`, [organ-engine](specs/organ-engine.md) 3.1.10, OQ19, ROADMAP.
+
+### D292. The Vox firmware path (tone word, `K = 1.7`) is the default organ source; `--legacy-vox` opts out
+
+- **Status:** accepted 2026-12-06
+- **Decided by:** repo owner ("Yes, default", 2026-12-06, relayed by the coordinating session); D22 asks for the owner's explicit OK to flip a default.
+- **Context:** D285 added the Vox tone word (presence +0.8, brilliance +3.1 dB on the `organ_vox` clip) and D290 showed that the Vox organ-side level is the real firmware lane (0.05 dB against the LLE lane), leaving `K` as a downstream recording fit. D22 criteria: algorithm VERIFIED (bank 0.16 dB against the oracle, output stage golden, tone table bit exact), mapping VERIFIED (drawbar 9 to the tone setter, slot map and tone table are listings, the ARM write seen in the LLE), `render_hash` re-baselined and the changed segments listed. Until now `ModelDefault` on `Vox` stayed `Legacy`.
+- **Decision:** (1) `OrganModel::Vox.default_tone_source()` is `ToneWheelSource::Vox`; `ModelDefault` on `Vox` resolves to it. (2) `level_law()` of a Vox layer on the Vox source resolves `ModelDefault` to `OutputLevel::Firmware`, and the Vox `Firmware` gain is `VOX_BUS_GAIN = 1.7` (the shared `ORGAN_BUS_GAIN = 2.8` is unchanged for the other models), tagged EMPIRICAL. (3) Opt-out: `OrganLayer::legacy_vox` / `FirmwareOptions::legacy_vox` / `--legacy-vox` restores the float path and the Legacy level on `ModelDefault`; `--legacy-all` sets it, `--firmware-all` clears it; the GUI Classic preset sets it. An explicit `--tone-source` or `--organ-level` still wins. (4) The ~10 dB gap stays recorded, not closed: the verified chain law (1.6 x 1.3 x 0.3732 = 0.776) reads -6.0 / -6.8 dB under the Vox clips, `K = 1.7` is 6.8 dB over the chain, and the shared `K = 2.8` is 11.1 dB over it (OQ24).
+- **Why:** the Vox lane is reproduced; the remaining error is one downstream constant. `K = 1.7` centres the confirmed-note fit (1.59) and the Transkun-stream fit (1.79) within +0.6 / -0.4 dB, where `K = 2.8` reads +4.9 / +3.9 dB and the chain reads -6.0 / -6.8 dB. The clip still differs in shape: sub -2.9, low -4.5, mid -3.0 dB re RMS and attack 55 to 66 ms against 86 ms.
+- **Alternatives:** (a) `Chain` for Vox: no fit, 6 to 7 dB quiet. (b) Keep `K = 2.8`: 4 to 5 dB hot. (c) Stay opt-in: the owner decided against it. (d) Raise the shared `K`/lower it for all models: rejected, B3 needs 3.9 and Pipe 2.4, one clip cannot move them.
+- **Impact:** `organ/{types,tonewheel,output_level,mod}.rs`, `render_opts.rs` (`legacy_vox`, `--legacy-vox`, summary), `nord-gui` firmware panel presets, [organ-engine](specs/organ-engine.md) s3.1.7 and the level table, [organ-vox-level](research/organ-vox-level.md) s5, OQ17, OQ24, ROADMAP 7b.3. `render_hash` / `golden_render`: the five segments (engine timeline, synth modes, organ, piano, FX sweep) contain no Vox layer, so every hash is unchanged (`cargo test --workspace` green with the pinned values); the changed renders are every Vox-model program (firmware model 1) on Organ A or B, whose output differs by design.
 
 ### D290. The Vox organ-side level is the real firmware lane; the `K` gap is downstream; no default flips
 

@@ -89,6 +89,17 @@ pub fn layer_level_gain(level: f32) -> f32 {
 /// lead, not a derivation.
 pub const ORGAN_BUS_GAIN: f32 = 2.8;
 
+/// Engine gain on the Vox firmware lane (swell and level 1) under [`OutputLevel::Firmware`]:
+/// the `K` of the Vox hardware clip, replacing the shared [`ORGAN_BUS_GAIN`] on that path (D292).
+///
+/// EMPIRICAL: fitted to ONE clip (`tools/emu_vs_hw.py`, segment `organ_vox`, program `tone 4`):
+/// the lane is VERIFIED against the real LLE lane (D290, within 0.05 dB), so `K` is the
+/// downstream recording fit. Per-note fits give 1.59 (confirmed notes) and 1.79 (Transkun
+/// stream); 1.7 centres both within 0.6 dB (`docs/research/organ-vox-level.md`). The shared 2.8
+/// reads +3.9 to +4.9 dB hot on this clip and the verified chain law (`1.6 * 1.3 * 0.3732`)
+/// reads -6.0 to -6.8 dB low, so the hardware clip sits about 10 dB above the chain law (OQ24).
+pub const VOX_BUS_GAIN: f32 = 1.7;
+
 /// `+14.39 dB`: the Legacy drawbar bus `0.08` against the ARM weight unit `0.01526` (`L = 1`),
 /// the factor the Legacy organ paths carry instead of [`ORGAN_BUS_GAIN`] and the level law.
 ///
@@ -149,9 +160,11 @@ impl super::OrganLayer {
         use super::{OrganModel, ToneWheelSource};
         match self.output_level {
             OutputLevel::ModelDefault => {
-                if matches!(self.model, OrganModel::Pipe1 | OrganModel::Pipe2)
-                    && self.effective_tone_source() == ToneWheelSource::Firmware
-                {
+                let pipe = matches!(self.model, OrganModel::Pipe1 | OrganModel::Pipe2)
+                    && self.effective_tone_source() == ToneWheelSource::Firmware;
+                let vox = self.model == OrganModel::Vox
+                    && self.effective_tone_source() == ToneWheelSource::Vox;
+                if pipe || vox {
                     OutputLevel::Firmware
                 } else {
                     OutputLevel::Legacy
@@ -182,7 +195,7 @@ impl OutputLevel {
     pub fn vox_gain(self) -> f32 {
         match self {
             Self::Legacy | Self::ModelDefault => 1.0,
-            Self::Firmware => ORGAN_BUS_GAIN / VOX_BAKED_SWELL,
+            Self::Firmware => VOX_BUS_GAIN / VOX_BAKED_SWELL,
             Self::Chain => organ_chain_bus_gain() / VOX_BAKED_SWELL,
         }
     }
@@ -244,8 +257,8 @@ mod tests {
         assert_eq!(OutputLevel::Firmware.bus_gain(), ORGAN_BUS_GAIN);
         let vox = OutputLevel::Firmware.vox_gain();
         assert!(
-            (vox * VOX_BAKED_SWELL - ORGAN_BUS_GAIN).abs() < 1e-6,
-            "swell word removed"
+            (vox * VOX_BAKED_SWELL - VOX_BUS_GAIN).abs() < 1e-6,
+            "swell word removed, Vox K (D292), not the shared 2.8"
         );
         assert!((OutputLevel::Firmware.layer_gain(0.5) - 0.25).abs() < 1e-7);
     }
@@ -379,5 +392,27 @@ mod tests {
     fn legacy_bus_is_14_4_db_over_the_weight_unit() {
         let db = 20.0 * LEGACY_BUS_OVER_UNIT.log10();
         assert!((db - 14.39).abs() < 0.01, "{db}");
+    }
+
+    #[test]
+    fn vox_default_takes_the_firmware_law_with_its_own_k_and_legacy_vox_opts_out() {
+        use crate::organ::{OrganModel, ToneWheelSource};
+        let mut o = crate::organ::OrganLayer::new(48_000.0);
+        o.model = OrganModel::Vox;
+        assert_eq!(o.effective_tone_source(), ToneWheelSource::Vox);
+        assert_eq!(o.level_law(), OutputLevel::Firmware);
+        // EMPIRICAL K of the Vox clip, not the shared 2.8
+        assert_eq!(VOX_BUS_GAIN, 1.7);
+        assert!((OutputLevel::Firmware.vox_gain() * VOX_BAKED_SWELL - VOX_BUS_GAIN).abs() < 1e-6);
+        o.legacy_vox = true;
+        assert_eq!(o.effective_tone_source(), ToneWheelSource::Legacy);
+        assert_eq!(o.level_law(), OutputLevel::Legacy);
+        // an explicit source or level wins over the model default
+        o.legacy_vox = false;
+        o.output_level = OutputLevel::Legacy;
+        assert_eq!(o.level_law(), OutputLevel::Legacy);
+        o.output_level = OutputLevel::ModelDefault;
+        o.tonewheel_source = ToneWheelSource::Legacy;
+        assert_eq!(o.level_law(), OutputLevel::Legacy);
     }
 }

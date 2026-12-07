@@ -24,3 +24,6 @@ Vox oracle criterion met (start phases, 36-sine bank, instant weights; docs/rese
 
 ## Progress (feat/vox-tone-word)
 Vox tone word (drawbar 9) = output stage gain targets DM(0x95FC6/7), VERIFIED from the ARM listing (tools/arm_vox_tone.py); presence -6.3 to +0.8, brilliance -9.2 to +3.1 dB re RMS on the Vintage Vox J3 clip, opt-in (D285, docs/research/organ-vox-tone.md). Open: level K (RMS +4.9 dB), owner OK for the default flip, LLE confirmation of the ARM write.
+
+## Progress (feat/vox-default-fw)
+Owner OK 2026-12-06 ("Yes, default"): D292 makes the Vox firmware path (tone word, K = 1.7 EMPIRICAL) the default organ source; --legacy-vox opts out. The ~10 dB class gap to the clip stays in OQ24 (chain law -6.0 / -6.8 dB, shared K = 2.8 +11.1 dB over chain).
