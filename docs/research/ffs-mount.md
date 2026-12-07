@@ -65,6 +65,8 @@ Tests: `crates/nord-lle/tests/ffs_library_list.rs` (real `Arm0`, `eeprom-piano.b
 
 **The body is not the blocker (local oracle, `a_real_npno_header_changes_nothing_...`):** the first 100,000 bytes of a real `.npno` give the same result. The select (`0xC00AAA58(core, 1, 0)`, caller `0xC011FDF8`) walks the manager's pool `[core + 0x14]` and returns at once for a count of 0; only the load op `0xC00C0444` op 1 fills the pool and nothing calls it in 3,000 ticks after the turn. So what is missing is the firmware's trigger of the **load** (a confirm key, a program recall that needs the entry, or a deferred job), not the file. The whole 148 MB file did not mount (no list entry), cause not found (size limit or boot budget).
 
+A MIDI program change (`C0 05`, tick 700, after the turn) makes the select run 3 times instead of once and the SMP get 38 messages instead of about 17, and the load op is still not called (probe, not kept as a test). The load body `0xC00BA99C` has one caller, the op dispatcher `0xC00C0444` itself, which only a virtual call reaches.
+
 Next: find the caller of the load op (virtual dispatch, no direct `BL`; try a key/enter event after the turn and a program recall of a piano program, bean `ns4-veju`).
 
 ## 5. Version tolerance
