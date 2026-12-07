@@ -14,7 +14,7 @@ Chain tap census rerun (PR 871, docs/research/chain-tap-census.md, audio-remaini
 Close the census gap causes.
 
 **Acceptance Criteria**
-- [ ] Oo Pad Whl, Hangar Choir, Pillow Fight, Helium Whl, Bell Strings, Glass Pad, Unclocked Pad. Brief: C:/tmp/audio-prompts/census-followups/02-sample-ring-silence.md
+- [ ] Oo Pad Whl, Hangar Choir, Pillow Fight, Helium Whl, Bell Strings, Glass Pad, Unclocked Pad. Brief: docs/research/chain-tap-census-followups.md
 - [ ] Cause per program, opt-in fix or research note, census rerun
 
 **Out of Scope**

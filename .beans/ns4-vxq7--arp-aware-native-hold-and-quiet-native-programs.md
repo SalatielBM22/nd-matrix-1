@@ -14,7 +14,7 @@ Chain tap census rerun (PR 871, docs/research/chain-tap-census.md, audio-remaini
 Close the census gap causes.
 
 **Acceptance Criteria**
-- [ ] 5th Poly Arp silent natively; 18 programs peak below -35 dBFS. Brief: C:/tmp/audio-prompts/census-followups/04-arp-hold-and-quiet-native.md
+- [ ] 5th Poly Arp silent natively; 18 programs peak below -35 dBFS. Brief: docs/research/chain-tap-census-followups.md
 - [ ] Cause per program, opt-in fix or research note, census rerun
 
 **Out of Scope**

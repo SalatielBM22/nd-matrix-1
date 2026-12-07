@@ -14,7 +14,7 @@ Chain tap census rerun (PR 871, docs/research/chain-tap-census.md, audio-remaini
 Close the census gap causes.
 
 **Acceptance Criteria**
-- [ ] Dance Lead, Gravity Whl, Super Org Punch, Scream Lead AT, Shiny Synth Keys. Brief: C:/tmp/audio-prompts/census-followups/03-wavetable-scale.md
+- [ ] Dance Lead, Gravity Whl, Super Org Punch, Scream Lead AT, Shiny Synth Keys. Brief: docs/research/chain-tap-census-followups.md
 - [ ] Cause per program, opt-in fix or research note, census rerun
 
 **Out of Scope**

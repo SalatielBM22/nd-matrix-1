@@ -14,7 +14,7 @@ Chain tap census rerun (PR 871, docs/research/chain-tap-census.md, audio-remaini
 Close the census gap causes.
 
 **Acceptance Criteria**
-- [ ] Causes 1, 3, 6, 7, 10. SY ring reads -19.3 dBFS on 64 of 83 programs; PNO2 window corr 0.08 with native. Brief: C:/tmp/audio-prompts/census-followups/01-host-scale-taps.md
+- [ ] Causes 1, 3, 6, 7, 10. SY ring reads -19.3 dBFS on 64 of 83 programs; PNO2 window corr 0.08 with native. Brief: docs/research/chain-tap-census-followups.md
 - [ ] Cause per program, opt-in fix or research note, census rerun
 
 **Out of Scope**

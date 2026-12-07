@@ -38,6 +38,22 @@ def test_native_levels_held_window_rms_of_a_sine():
     assert abs(n["held_rms_db"] - c.db(0.5 / 2**0.5)) < 0.1
 
 
+def test_held_peak_ignores_a_louder_release():
+    x = tone(0.1)
+    x[int(0.3 * R) :] = tone(0.5)[int(0.3 * R) :]
+    n = c.native_levels(x, R)
+    assert abs(n["peak"] - 0.5) < 1e-3
+    assert abs(n["held_peak_db"] - c.db(0.1)) < 0.2
+
+
+def test_a_measured_silent_smp_tap_is_kept_at_the_floor():
+    rec = chain_rec("e")
+    rec["census"]["smp"] = {"kind": "silent", "peak_dbfs": None}
+    assert c.taps_of(rec)["smp"] < c.SILENT_DB
+    rec["census"]["smp"] = None
+    assert "smp" not in c.taps_of(rec)
+
+
 def test_native_levels_of_silence():
     n = c.native_levels(np.zeros(R // 2), R)
     assert n["onset_s"] is None and n["held_rms_db"] is None and n["peak_db"] < c.SILENT_DB
@@ -74,7 +90,7 @@ def test_flags_silent_clipped_and_missing_tap():
 
 def test_residual_removes_the_median_of_each_kind_and_marks_far_ones():
     rows = [
-        {"tap": "smp", "tap_db": -20.0 + g, "native_peak_db": -20.0, "flags": []}
+        {"tap": "smp", "tap_db": -20.0 + g, "native_held_peak_db": -20.0, "flags": []}
         for g in (0.0, 1.0, 2.0, 12.0)
     ]
     c.add_residuals(rows)
@@ -95,7 +111,7 @@ def test_build_end_to_end_and_main(tmp_path):
     ex = {"Program/Bank A/One.ns4p": {"audible": {"organ": True}, "arp": False}}
     rows = c.build(chain, ex, tmp_path)
     assert len(rows) == 1 and rows[0]["tap"] == "pno1"
-    assert abs(rows[0]["gap_db"] - (c.db(0.25) + 6.0206 - c.db(0.5))) < 0.05
+    assert abs(rows[0]["gap_db"] - (c.db(0.25) + 6.0206 - c.db(0.5))) < 0.2
     cj, ej = tmp_path / "c.jsonl", tmp_path / "e.jsonl"
     cj.write_text(json.dumps(chain[0]) + "\n")
     ej.write_text(json.dumps({"entry": "Program/Bank A/One.ns4p", **ex["Program/Bank A/One.ns4p"]}))

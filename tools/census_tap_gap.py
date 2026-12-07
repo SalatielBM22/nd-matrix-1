@@ -11,9 +11,9 @@ Convention of `tools/compare_core_lle.py` (lle-amp-stage addendum 9): mono mix, 
 held window 0.0875 to 0.2375 s after the first sound, LLE host words `x` also stated in DAC
 terms (`x` plus 6.02 dB). The chain taps are lane words, not the host: a PNO core 1 lane peak, a
 PNO core 2 voice window peak, an SY ring peak, an SMP ring peak. The gap is therefore the
-native held peak against the tap peak in DAC terms, and the ranking removes the median offset
-of each tap kind (the lane scales are known to differ per engine, D106, D113, D189), so a
-program ranks high only when it is far from its own kind.
+native peak over the held window against the tap peak in DAC terms, and the ranking removes
+the median offset of each tap kind (the lane scales are known to differ per engine, D106, D113,
+D189), so a program ranks high only when it is far from its own kind.
 
     python tools/census_tap_gap.py --chain chain.jsonl --expect expect.jsonl \
         --wav-dir wav --csv out.csv [--md out.md]
@@ -66,11 +66,21 @@ def native_levels(mono: np.ndarray, rate: int) -> dict:
     on = onset_s(mono, rate)
     peak = float(np.abs(mono).max()) if len(mono) else 0.0
     if on is None:
-        return {"onset_s": None, "peak": peak, "peak_db": db(peak), "held_rms_db": None}
+        return {
+            "onset_s": None,
+            "peak": peak,
+            "peak_db": db(peak),
+            "held_rms_db": None,
+            "held_peak_db": None,
+        }
     a, b = int((on + HELD_FROM_S) * rate), int((on + HELD_TO_S) * rate)
     seg = mono[a:b]
     rms = float(np.sqrt((seg**2).mean())) if len(seg) else 0.0
-    return {"onset_s": on, "peak": peak, "peak_db": db(peak), "held_rms_db": db(rms)}
+    hp = float(np.abs(seg).max()) if len(seg) else 0.0
+    return {
+        "onset_s": on, "peak": peak, "peak_db": db(peak),
+        "held_rms_db": db(rms), "held_peak_db": db(hp),
+    }  # fmt: skip
 
 
 def taps_of(rec: dict) -> dict[str, float]:
@@ -88,6 +98,8 @@ def taps_of(rec: dict) -> dict[str, float]:
     smp = cen.get("smp") or {}
     if smp.get("peak_dbfs") is not None:
         out["smp"] = float(smp["peak_dbfs"])
+    elif smp.get("kind") == "silent":  # a measured all-zero capture, not an absent tap
+        out["smp"] = db(0.0)
     sy = ((rec.get("audio") or {}).get("sy") or {}).get("peak")
     if sy is not None:
         out["sy"] = db(sy) + DAC_DB
@@ -128,8 +140,10 @@ def add_residuals(rows: list[dict]) -> None:
     """Fills `gap_db` (tap minus native held peak, DAC terms) and `resid_db` (median of the tap
     kind removed) of every row that has both levels and no silence flag."""
     for r in rows:
-        ok = r["tap_db"] is not None and r["native_peak_db"] > SILENT_DB and r["tap_db"] > SILENT_DB
-        r["gap_db"] = r["tap_db"] - r["native_peak_db"] if ok else None
+        hp = r["native_held_peak_db"]
+        ok = r["tap_db"] is not None and hp is not None and hp > SILENT_DB
+        ok = ok and r["tap_db"] > SILENT_DB
+        r["gap_db"] = r["tap_db"] - hp if ok else None
     for kind in {r["tap"] for r in rows if r["gap_db"] is not None}:
         vals = [r["gap_db"] for r in rows if r["tap"] == kind and r["gap_db"] is not None]
         med = statistics.median(vals)
@@ -175,6 +189,7 @@ def build(chain: list[dict], expect: dict[str, dict], wav_dir: Path) -> list[dic
             "tap": name,
             "tap_db": tap_db,
             "native_peak_db": nat["peak_db"],
+            "native_held_peak_db": nat["held_peak_db"],
             "native_held_rms_db": nat["held_rms_db"],
             "native_onset_s": nat["onset_s"],
             "arp": bool(ex.get("arp")),
@@ -189,7 +204,7 @@ def build(chain: list[dict], expect: dict[str, dict], wav_dir: Path) -> list[dic
 
 def md_table(rows: list[dict], top: int) -> str:
     """Markdown table of the first `top` ranked rows."""
-    head = "| # | Program | Engines | Tap | Tap dBFS (DAC) | Native peak dBFS | Gap dB | Resid dB |"
+    head = "| # | Program | Engines | Tap | Tap dBFS (DAC) | Native held peak | Gap dB | Resid dB |"
     L = [head + " Flags |", "|---|---|---|---|---|---|---|---|---|"]
 
     def f(v: float | None) -> str:
@@ -199,7 +214,7 @@ def md_table(rows: list[dict], top: int) -> str:
         name = r["entry"].removeprefix("Program/").removesuffix(".ns4p")
         L.append(
             f"| {i} | {name} | {r['engines']} | {r['tap'] or '-'} | {f(r['tap_db'])} | "
-            f"{f(r['native_peak_db'])} | {f(r['gap_db'])} | {f(r['resid_db'])} | "
+            f"{f(r['native_held_peak_db'])} | {f(r['gap_db'])} | {f(r['resid_db'])} | "
             f"{' '.join(r['flags'])} |"
         )
     return "\n".join(L)
@@ -223,7 +238,8 @@ def main(argv: list[str] | None = None) -> int:
     rows = build(load_jsonl(ns.chain), expect, ns.wav_dir)
     if ns.csv:
         cols = [
-            *("entry", "engines", "tap", "tap_db", "native_peak_db", "native_held_rms_db"),
+            *("entry", "engines", "tap", "tap_db", "native_peak_db", "native_held_peak_db"),
+            "native_held_rms_db",
             *("native_onset_s", "gap_db", "kind_median_db", "resid_db", "arp", "flags"),
         ]
         with ns.csv.open("w", newline="", encoding="utf-8") as fh:
