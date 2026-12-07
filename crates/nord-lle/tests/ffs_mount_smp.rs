@@ -86,7 +86,7 @@ fn the_firmware_reads_the_mounted_smp_file_itself_at_boot() {
     // on the SMP device (callers `0xC0239B78`, `0xC023A0A0`, `0xC00BA294`) and reads its header
     // (`0xC0094EA0`, three more reads), and without the file it only asks the other storage.
     // NOT reached: the sound manager load (`0xC00C0444`), the select (`0xC00AAA58`) and the sample
-    // loader (`0xC01D710C`): no pair is sent to the SMP and no sample is selected (s5 of the note).
+    // loader (`0xC01D710C`): no pair is sent to the SMP and no sample is selected (the turn that reaches select is in s4 of the note, `ffs_library_list.rs`).
     let image = piano_image(0x2000);
     let count = |m: &nord_arm::machine::Machine, pc: u32, dev: u32| {
         m.call_captures

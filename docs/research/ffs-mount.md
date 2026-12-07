@@ -43,14 +43,29 @@ The staged halfword order of the SMP service is **ASSUMED** equal to the SY's (h
 | Boot reaches the main loop with the file | yes | yes |
 | File listed (`[dir + 0x14]`, lookup returns 0, descriptor length and block count) | yes | yes |
 | Firmware's own use of the file at boot | the boot creates one sample pool object (key = id), no hook | the boot's library code looks up entry 1 on the SMP device three times (callers `0xC0239B78`, `0xC023A0A0`, `0xC00BA294`, the last walks the directory records and parses names) and reads its header three times; the other storage is asked 16 / 18 times either way |
-| Sound manager pool / library list non-empty | sample pool: one object | **not shown**: the piano manager list is identical with and without the file (checked on `[mgr + 4]` pool) |
-| Load (`0xC00C0444`), select (`0xC00AAA58`), sample loader (`0xC01D710C`) | not called by the boot | **not called** |
+| Sound manager pool / library list non-empty | sample pool: one object | **yes once the name ends in `.npno`** (s4); a first check of the wrong structure (`[mgr + 4]`) wrongly showed no change |
+| Load (`0xC00C0444`), select (`0xC00AAA58`), sample loader (`0xC01D710C`) | not called by the boot | not called by the boot; select is called after a PIANO SELECT turn (s4) |
 | (page, position) pairs `DM(0x9240A..0x9240F)` to SY / SMP | not sent without a trigger | not sent |
 | First SMP output | not reached | not reached |
 
-**Not verified / not reached:** the piano library list (OQ49), the select trigger, the pairs and any SMP output. The three firmware callers above are the next lead: `0xC00BA25C..0xC00BA448` walks the directory records, looks each id up, reads the file and parses a name (extension split at `.`), so it probably needs a **file name** in the synthetic header (the device header holds the name at `+0`, 0x20 bytes; `device_image` writes it) and a header type word the walk accepts. Whether the synthetic `CNSP` body is enough, and what the walk stores into the list, was not decoded in this session. Nothing here changes a default.
+**Not reached in the boot alone:** select and pairs; see s4 for the turn that reaches select.
 
-## 4. Version tolerance
+## 4. The piano library list and the firmware's own select (follow-up, same day)
+
+Tests: `crates/nord-lle/tests/ffs_library_list.rs` (real `Arm0`, `eeprom-piano.bin`, synthetic file).
+
+| Fact | Result | Tag |
+|---|---|---|
+| The walk | `0xC00BA1F8(list, dev)` runs for both SMP devices at boot: per record `0xC0095C0C` reads the first `[dev + 0x6C] + 0xC` bytes of the file (SMP `0xA4 + 0xC` = the `device_image` header, SY `0x68 + 0xC`), the name is the header string; the list add `0xC00B92E4` runs `strrchr(name, '.')` and compares the extension with `npno` (then `nsp`, `npdl`, `map`, `abc`) | VERIFIED (listing, probes) |
+| What makes an entry | the **name must end in `.npno`**; the type word, the `CNSP` marker and the body are not needed for the entry (the add then reads 0x16 body bytes at `[dev + 0x6C] + 0xC`, compares the first word with `CNSP` and picks a kind) | VERIFIED (test; type word variants `onpn`/`npno` made no difference) |
+| Result | `[list]` (`0x90705900` in v1.66, found from the call argument) goes 0 to 1; a name without the extension or no file adds nothing | VERIFIED (test) |
+| Select trigger | with the entry, a PIANO SELECT turn of **+3** detents (encoder 7, tick 300) calls the firmware's own select `0xC00AAA58` once; -1 or +1 detent and a Program turn do not; without the file +3 does not | VERIFIED (test, probes) |
+| Gate | the same turn makes the SMP receive `DM(0x9403E) = 1.0` at tick 422 (four ticks after the scan decoder), which closes the gap of golden-audio s22 (the gates were only ever written 0); the settle writes `0` again at tick 906 (timer expiry) | VERIFIED (run); the later `0` ASSUMED the same settle job |
+| Not reached | load op `0xC00C0444` is not called; no pair `DM(0x9240A..)` reaches the SMP (the synthetic body is not a piano); first SMP output not checked | VERIFIED (test) |
+
+Next: give the synthetic body a structure the select accepts (header block and stroke records, `piano-sound-load.md`) or serve a local `.npno` as an oracle, then look for the pairs and the held note.
+
+## 5. Version tolerance
 
 `ffs_image::SIGNATURES` / `locate` / `locate_all` find the lookup, the record search and the re-class by their first four instruction words and fail with a message naming the entry point and `docs/research/ffs-mount.md` when a signature is missing or ambiguous (test `the_ffs_entry_points_are_found_by_their_code_signature`: unique in v1.66 at the addresses used). Devices are found by data signature (`find_devices`: block bytes and data bytes at `+0x10 / +0x14`), no fixed heap address. The SMP mailbox addresses (`0xB637B`, `0x96000`, `0x9409F`) are DSP image addresses and need the same check against the 1.68 SMP image (audit of PR 870).
 
@@ -62,6 +77,6 @@ The staged halfword order of the SMP service is **ASSUMED** equal to the SY's (h
 
 ## Follow-ups
 
-1. Decode `0xC00BA25C..0xC00BA448` (directory walk, name parse, `0xC00B92E4` list add) and the `0xC0239B40` / `0xC023A050` callers; try a header with a name and a plausible type word, then look for the piano list `[view + 0x34]` and a PIANO SELECT turn (golden-audio s25).
+1. Done in s4 (walk decoded, list non-empty, select reached by +3 detents). Open: a body the select accepts, the pairs, the held note, and whether the gate `1.0` holds in a golden run.
 2. Check the SMP mailbox addresses and the staged halfword order against v1.68 and a real read (OQ49, OQ22).
 3. Second SMP region (112 blocks, flash base `0x3F200000`): lay out and test the volume 1 manager.
