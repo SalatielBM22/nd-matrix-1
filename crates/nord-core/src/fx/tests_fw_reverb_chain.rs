@@ -50,9 +50,9 @@ fn the_variation_flag_selects_firmware_type_1() {
 
 #[test]
 fn other_models_and_the_default_keep_the_engine_fdn() {
-    // Stage without the variation flag is type 6: no captured block, so the engine FDN stays
-    let mut fdn = chain(on(), ReverbModel::Stage, false, 0.5);
-    let mut base = chain(FirmwareFx::OFF, ReverbModel::Stage, false, 0.5);
+    // Off keeps the engine; Booth with the opt-in runs the port (type 2), the opt-out does not
+    let mut fdn = chain(on(), ReverbModel::Off, false, 0.5);
+    let mut base = chain(FirmwareFx::OFF, ReverbModel::Off, false, 0.5);
     assert_eq!(impulse_tail(&mut fdn, 64), impulse_tail(&mut base, 64));
     assert!(fdn.fw_reverb.is_none() && fdn.fw_reverb_multi.is_none());
     let mut hall_off = chain(FirmwareFx::OFF, ReverbModel::Hall, false, 0.5);
@@ -98,7 +98,11 @@ fn the_other_models_run_the_multi_tap_routine_four_frames_late() {
     ] {
         assert_eq!(LayerFxChain::fw_multi_type(model, var), Some(t));
     }
-    assert_eq!(LayerFxChain::fw_multi_type(ReverbModel::Stage, false), None);
+    // Stage without the variation is type 6 (words derived from type 7, oracle golden)
+    assert_eq!(
+        LayerFxChain::fw_multi_type(ReverbModel::Stage, false),
+        Some(6)
+    );
     assert_eq!(LayerFxChain::fw_multi_type(ReverbModel::Spring, true), None);
 }
 

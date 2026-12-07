@@ -54,7 +54,7 @@ pub type FwReverbMultiF32 = ReverbMulti<f32>;
 
 impl<F: Fp> ReverbMulti<F> {
     /// The `kRvbType` values this port covers (2..=5 and 7..=11).
-    pub const TYPES: [usize; 9] = words::TYPES;
+    pub const TYPES: [usize; 10] = words::TYPES;
 
     /// The reverb of `kRvbType` `rvb_type` at amount 127 (wet only), cleared buffers; `None` for
     /// a type without captured words (0 and 1 are `FwReverb`, 6 has no block).
@@ -233,11 +233,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn covers_the_nine_captured_types_only() {
-        for t in [2, 3, 4, 5, 7, 8, 9, 10, 11] {
+    fn covers_types_2_to_11() {
+        for t in [2, 3, 4, 5, 6, 7, 8, 9, 10, 11] {
             assert!(FwReverbMultiF32::new(t).is_some(), "type {t}");
         }
-        for t in [0, 1, 6, 12] {
+        for t in [0, 1, 12] {
             assert!(FwReverbMultiF32::new(t).is_none(), "type {t}");
         }
     }
@@ -298,7 +298,7 @@ mod tests {
             a.process_block4(&mut noise);
         }
         assert!(a.set_type(9) && a.rvb_type() == 9);
-        assert!(!a.set_type(6), "type 6 has no captured block");
+        assert!(!a.set_type(1), "type 1 is the Spring routine");
         assert_eq!(a.rvb_type(), 9);
         let mut b = FwReverbMultiF32::new(9).unwrap();
         for k in 0..400 {

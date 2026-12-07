@@ -1,12 +1,12 @@
 //! Long-window golden fingerprints of the multi-tap reverb: oracle output of `0x120FDB` over
-//! 30,000 calls (2.76 s at the DSP frame rate), longer than every tail of the nine types.
+//! 30,000 calls (2.76 s at the DSP frame rate), longer than every tail of the ten types.
 //!
 //! Derived numbers of `python tools/fx_rvbmulti.py golden <core2_sram.bin> --calls 30000`, committed
 //! as `docs/research/data/fx-rvbmulti-golden-long.csv`; same columns as `tests_fw_rvbm_golden_data.rs`.
 
 use super::tests_fw_rvbm_golden_data::Golden;
 
-pub(super) const GOLDEN_LONG: [Golden; 18] = [
+pub(super) const GOLDEN_LONG: [Golden; 20] = [
     Golden {
         rvb_type: 2,
         noise: false,
@@ -76,6 +76,24 @@ pub(super) const GOLDEN_LONG: [Golden; 18] = [
         amount: 63,
         calls: 30000,
         hash: 0x013aa5b4f0d8740b,
+        nonzero: 240000,
+        first: 0,
+    },
+    Golden {
+        rvb_type: 6,
+        noise: false,
+        amount: 127,
+        calls: 30000,
+        hash: 0xa6d1d14cb33d49aa,
+        nonzero: 104250,
+        first: 1219,
+    },
+    Golden {
+        rvb_type: 6,
+        noise: true,
+        amount: 63,
+        calls: 30000,
+        hash: 0x942386f13594a1f8,
         nonzero: 240000,
         first: 0,
     },
@@ -172,9 +190,9 @@ pub(super) const GOLDEN_LONG: [Golden; 18] = [
 ];
 
 #[test]
-fn the_long_table_covers_the_nine_types_with_both_signals() {
-    assert_eq!(GOLDEN_LONG.len(), 18);
-    for t in [2, 3, 4, 5, 7, 8, 9, 10, 11] {
+fn the_long_table_covers_the_ten_types_with_both_signals() {
+    assert_eq!(GOLDEN_LONG.len(), 20);
+    for t in [2, 3, 4, 5, 6, 7, 8, 9, 10, 11] {
         assert_eq!(GOLDEN_LONG.iter().filter(|g| g.rvb_type == t).count(), 2);
     }
     assert!(GOLDEN_LONG.iter().all(|g| g.calls == 30_000));
