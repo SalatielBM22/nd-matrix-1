@@ -6,6 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [D298](#d298-the-ffs-block-layer-is-one-format-with-two-geometries-the-smp-has-its-own-read-service-and-checksum-go-word-and-mount-images-are-built-from-synthetic-bytes) | 2026-12-07 | FFS mount: SY and SMP share one block format (two geometries); the SMP flash read service `DM(0xB637B/C)` and checksum go word `DM(0x9409F)` are modelled; mount images are built at run time from synthetic bytes (`ffs_image`) | accepted |
 | [D297](#d297-the-reverb-tap-words-are-computed-by-the-arm-the-harness-block-was-saturated-type-6-is-ported-opt-in-and-the-pair-type-colour-table-words-are-corrected) | 2026-12-07 | Reverb tap words are computed by the ARM (the harness block was saturated, line length fields 0); type 6 ported opt-in with oracle golden; pair type colour table words corrected (tails move at most 9 %, not 36 %) | accepted |
 | [D296](#d296-the-farfisa-processor-runs-as-hand-written-native-equations-that-reproduce-the-sharc-40-bit-rounding-bit-for-bit-inside-the-existing-opt-in-stage-interpreter-fallback-23-to-26-times-cheaper-per-call-block-budget-at-the-limit-defaults-unchanged) | 2026-12-07 | The Farfisa processor runs as hand written native equations, bit identical to the interpreter inside the opt-in stage; at the block budget, defaults unchanged | proposed |
 | [D294](#d294-the-firmware-organ-stages-decode-their-memory-items-at-setup-bass-063-to-057-and-farfisa-034-to-030-s-of-cpu-per-second-of-audio-bit-identical-the-straight-line-figures-of-d198-no-longer-apply-and-the-block-budget-is-still-not-met) | 2026-12-06 | The firmware organ stages decode their memory items at setup; Bass 0.63 to 0.57 and Farfisa 0.34 to 0.30 s of CPU per second of audio, bit identical; the straight line figures of D198 no longer apply and the block budget is still not met | proposed |
@@ -3209,6 +3210,16 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** it makes the whole path from a key to a host buffer testable now without editing `nord-arm`; the log is local derived data (D20, D128) and the test skips without it.
 - **Alternatives:** (a) capture the five real port words in `crates/nord-arm/src/machine/sysbus.rs` (`REAL_PORTS`, same grouper): the right permanent fix, not made here because that crate was outside the task's file list; (b) install the fake ports mid-boot: hangs the boot; (c) embed the boot messages in the repository: forbidden (D20, D128).
 - **Impact:** `crates/nord-lle/src/load/` (`mod.rs`, `boot_log.rs`), `crates/nord-sharc/src/runner/live_presets.rs`, `crates/nord-lle/tests/live_audio.rs`, [lle4-live-audio](research/lle4-live-audio.md). Follow-up: (a), after which `BootLogArm` can go.
+
+### D298. The FFS block layer is one format with two geometries, the SMP has its own read service and checksum go word, and mount images are built from synthetic bytes
+
+- **Status:** accepted 2026-12-07
+- **Decided by:** Claude (agent), on the parent session's task (decode the FFS format and build a mountable image)
+- **Context:** [golden-audio](research/golden-audio.md) s21 and s23 left the FFS format undecoded, and PRs 862 and 864 mounted SY files only, from a vendor `.nsmp4` laid out by test code. The SMP, whose piano library sits behind the same block layer, mounted one block files by accident and re-classed longer ones.
+- **Decision:** (1) `crates/nord-lle/src/ffs_image.rs` builds mountable images at run time (`Geometry` SY and SMP, `header`, `lay_out`, `synthetic_file`) and locates the FFS entry points by code signature, failing loudly on another OS version. (2) `crates/nord-arm/src/machine/flash_service.rs` holds the per-chip mailbox of the DSP flash read service and checksum go word: SY unchanged, SMP `DM(0xB637B)` address, `DM(0xB637C)` count, staging `DM(0x96000..)`, no claim word, go word `DM(0x9409F)`; `DspReturn` serves and clears accordingly. (3) Tests use synthetic bytes; real files stay a local oracle only.
+- **Why:** The SMP listing shows the handler at `0x9BEE` and the job at `0x9D96`; with the mailbox modelled a two block SMP file mounts (no re-class, lookup 0) and the firmware's own library code then reads it at boot. See [ffs-mount](research/ffs-mount.md).
+- **Alternatives:** Keep per-test layout helpers (rejected: duplicated, SY only); model the checksum job result (not needed: the mount accepts an unmodelled job).
+- **Impact:** new opt-in code only (a flash device is attached by tests and tools); no default, golden or pin changes. Follow-up s4 of the note: the piano list entry (name ends in `.npno`) and the firmware select after +3 PIANO SELECT detents; pairs and the held note stay open (OQ49).
 
 ### D297. The reverb tap words are computed by the ARM (the harness block was saturated), type 6 is ported opt-in, and the pair type colour table words are corrected
 
