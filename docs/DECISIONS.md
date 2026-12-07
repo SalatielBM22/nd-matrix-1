@@ -6,6 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [D293](#d293-sy-pitch-entry-hunt-nine-the-file-lookup-is-the-block-table-headers-alone-do-not-mount-a-file-e-still-unfound-with_pitch_entry-stays) | 2026-12-06 | SY pitch entry hunt nine: the file lookup is the block table, headers alone do not mount a file; `e` still unfound, `with_pitch_entry` stays | proposed |
 | [D292](#d292-the-vox-firmware-path-tone-word-k-17-is-the-default-organ-source-legacy-vox-opts-out) | 2026-12-06 | The Vox firmware path (tone word, `K = 1.7`) is the default organ source; `--legacy-vox` opts out | accepted |
 | [D291](#d291-the-b3-stage-carries-an-empirical-gain-of-176-so-the-fitted-output-level-k-stays-valid-the-drawbar-move-reaches-the-machine) | 2026-12-05 | The B3 stage carries an empirical gain of 1.76 so the fitted output level `K` stays valid; the drawbar move reaches the machine | proposed |
 | [D290](#d290-the-vox-organ-side-level-is-the-real-firmware-lane-the-k-gap-is-downstream-no-default-flips) | 2026-12-05 | The Vox organ-side level is the real firmware lane; the `K` gap is downstream; no default flips | accepted |
@@ -2902,6 +2903,16 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** The only report we have for #629 is the host's dialog. A panic hook cannot see an access violation, and after the DLL is unloaded no code of ours runs, so a report from this crate could not have diagnosed it. Catching it would need a process-wide structured exception handler inside a host we do not own, which also sees other plugins' crashes: rejected on privacy and safety grounds. No other user-reported crash is on record as a panic, so the benefit of a panic report is unmeasured.
 - **Alternatives:** (a) panic hook now (cheap, but no reported case and it would not have helped #629); (b) vectored exception handler writing module and offset (the only thing that would have named the address, rejected above); (c) automatic upload (rejected: nothing leaves the machine without an explicit opt-in, and no service exists).
 - **Impact:** None in code. Revisit when a user reports a panic, or when a crash is reproduced that a local file would have explained.
+
+### D293. SY pitch entry hunt nine: the file lookup is the block table, headers alone do not mount a file; `e` still unfound, `with_pitch_entry` stays
+
+- **Status:** proposed 2026-12-06
+- **Decided by:** pending the owner (task from the parent session; evidence [sy-pitch-ffs-route](research/sy-pitch-ffs-route.md))
+- **Context:** Eight hunts found no writer of the SY sample pitch entry `e` (D65, D147, D153, D176, D196, D219, D224); the open routes were the flash file system (a mountable image, the library list) and the SMP gate trigger.
+- **Decision:** (1) Record that the directory behind the file lookup `0xC0096264` is the block table object (lower-bound search over records keyed by the halfword at `+4`, range `[dir + 0x10]` plus `[dir + 0x14]`), that header halfwords reach the ARM byte swapped, and that three live blocks keyed `(id, k)` are scanned, then re-classed by the flash check `0xC0096500` (buffered program commands `0x25` / `0x29`) and not found (return 6). (2) Pin it in `crates/nord-lle/tests/sy_flash_mount.rs`, with a one block layout the lookup does serve (`h1 = 0`, zero 12 byte file header). (3) No writer of `e` found; `BindAtArm::with_pitch_entry` stays the ASSUMED stand-in; no default, golden or `render_hash` changes; the SY chain-stream default flip is not justified by this work.
+- **Why:** The ARM cannot address the window (D219) and the SY flash paths write elsewhere; the image route could only supply real pages, which this run did not reach.
+- **Alternatives:** Build the image by guessing header bytes (rejected: the lookup result is the check and it fails); drop the route (rejected: it still owns the 21 word gap and the library list).
+- **Impact:** new research note and test; [audio-remaining](research/audio-remaining.md) row 2 and OQ22 point to it; no render change.
 
 ### D291. The B3 stage carries an empirical gain of 1.76 so the fitted output level `K` stays valid; the drawbar move reaches the machine
 
