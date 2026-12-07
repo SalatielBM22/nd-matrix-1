@@ -23,6 +23,7 @@ pub mod fw;
 pub mod matrix;
 pub mod pc_trace;
 pub mod pin;
+pub mod router_stats;
 pub mod run;
 pub mod rwatch;
 pub mod scenario;

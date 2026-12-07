@@ -281,3 +281,22 @@ FX2 acts as a pure copy of the lane at lane level (normalised cross-correlation 
 Result: FX2 fed at unity does not explain the residual, it overshoots. B3 goes from 3.6 dB over the clip to +15.5 dB over; Vox from 10.4 dB under to 5.6 dB over. The missing piece is the gain on the FX2 path (its own gate or send level), which would have to be -15.5 dB for B3 and -5.6 dB for Vox: not one constant, so the feed (which block, what scale) is the open item, not FX2's code. Without a hardware single-note capture or the real strip words, FX2 is not accepted as the explanation of either residual (EMPIRICAL, one lane feed, ASSUMED block 2).
 
 Next: capture or derive FX2's strip words from the loader's serial slot order, or measure FX2's output gain stage on hardware.
+
+## Round 47 addendum 14: the ARM tells FX core 2 nothing about the program; the Vox 6.2 dB is not program FX
+
+Checked 2026-12-06. Sources: new opt-in `NS4_LLE_ROUTER_STATS=1` (counts of ARM messages per chip and core), the addendum 13 runs, `ns4 store-program --organ-fx off` plus `ns4 render-patch` on Vintage Vox J3 (`--organ-level chain` and `firmware`, note 60, velocity 100, held window), the Vox program words. Question: what feeds FX core 2 on hardware, what sets the gain on its path, and whether program FX, performer pedal or volume explain the Vox 6.2 dB.
+
+Findings:
+36. **The ARM does address FX core 2, but only at boot.** Messages delivered to FX core 2 in a 12,000 tick `pno-key` run: 2,765 on B3 and 2,765 on Vox (identical), all by pass 106 (`posts` files of addendum 13: last pass 106). FX core 1 receives 5,741 (B3) and 4,390 (Vox) and keeps receiving after pass 200 (2,235 on B3: the program recall). So the recall of the program does not reach FX2 in this stream: its gate and send words stay at their boot values and no serial slot order is needed to explain "no program level on FX2". The FX2 gain on the organ path is not set by the program (EMPIRICAL, two programs).
+37. **What FX2 reads is still unknown.** The loader lists (addendum 13) and the router give no path that fills strip `+0x68` of core 2. With no program message, no list entry and no gain word reaching FX2, the simplest reading is that on an organ-only program FX2 carries no organ lane (OPEN, ASSUMED). A single-note hardware capture with FX2 audible would settle it; none exists.
+38. **Program FX do not close the Vox residual, they move it the wrong way.** Native Vox J3 (Mod 2 type 6, Twin type 289 with drive 1.10 and bass -3 dB, delay mix 0.16, reverb 0.24, rotary off), held RMS, one note:
+
+| render | FX on | `--organ-fx off` | difference |
+|---|---|---|---|
+| `--organ-level chain` | -39.3 | -37.4 | -1.9 dB |
+| `--organ-level firmware` | -28.2 | -26.2 | -2.0 dB |
+
+The native program FX lower the held level by about 2 dB; they cannot add the 6.2 dB. (The recorded chain figure of addendum 11 is -37.84 with swell neutral; this re-render reads 1.5 dB lower on the same flags, EMPIRICAL, same order.) Which of the native FX stages is right in level is not verified; the native amp gain is a model, so a hardware amp gain above the native one would still fit (OPEN).
+39. **Performer terms: nothing left.** Master volume cannot add level (finding 33), the swell word is the 4.15 dB of finding 34, velocity does not change the organ level (finding 31). The 6.2 dB remains the residual shared with the native `chain`.
+
+Result: FX core 2 is not shown to be the explanation (in this stream it is told nothing about the program, and the unity feed tested in addendum 13 overshoots; another feed or gain on the hardware path stays open), program FX do not add level in the native model (the hardware amp and Mod 2 gain stays open), and the performer terms are spent. What remains: the real amp and Mod 2 gain on hardware, the clip's recording gain, or the native-minus-clip offset used to build the clip equivalent. All three need a single-note hardware capture of the amp-on program and of the same program with the amp off, with the same recording settings, and a recording-gain reference independent of the clip (the clip's own gain also needs one) to separate the native-to-clip offset from the clip gain.
