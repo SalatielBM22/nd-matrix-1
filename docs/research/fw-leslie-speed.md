@@ -50,6 +50,19 @@ The budget is **not met**: 0.90 s of CPU per second of audio is 2.4 ms per 128 f
 - **Side result:** f64 registers are 25.6 dB closer to the exact path than the single precision default (-113.5 against -87.9 dB RMS) at 1.5x the cost; not worth a mode.
 - **What would pay:** the Bass route, hand written equations with untyped registers and direct memory (no tags, no lookups, constant addresses), est. 3 to 5x. It is safest written by hand: a typed generator would emit a second, larger set of firmware derived code, and D128 only lets that baseline shrink (`tools/fw-derived-baseline.txt`; the existing `fw_leslie_main_*.rs` are not listed there, so check `tools/check_fw_derived.py` before adding generated code). About 1,900 steps; one section at a time against the generated port as oracle, the same method as D299.
 
+## Probe: one hand written step against the generated one (2026-12-07)
+
+- **Checked:** 2026-12-07. **Sources (local, scratch test, not committed):** the 7-step interpolation block that `fw_leslie_main_a.rs` repeats (`MODIFY I6 += 0x41`, two pair loads, two multiplies, the PE swap, the add, a pair store; 8 blocks per run), copied verbatim from the generated port and run on `Core<f32>`, against the same equations on flat `u32` arrays with constant offsets and the single precision flush of `fw_ext40.rs`. 200,000 runs, best of 5, release, loaded host.
+- **Question:** is the hand written route faster than the generated executor, as the Bass was (D299)?
+
+| Version | ns per step | ns per 7-step block |
+|---|---|---|
+| generated (`Core<f32>`) | 6.39 | 44.7 |
+| hand written, flat memory | 0.50 | 3.5 |
+
+- **Equal bits:** all 64 words of the written window are identical after the run (asserted in the probe). EMPIRICAL for the one block shape; the whole routine is not ported.
+- **Result:** about **13x** on this block. It is the simplest shape in the routine (no flags, no conditional moves, no circular pointers, one lookup free address pattern), so the whole routine will gain less; the 3 to 5x estimate is not contradicted and is probably conservative for the straight arithmetic parts. Not measured: the conditional steps, the circular buffers of the cabinet rows, the 40 bit path.
+- **Implication:** the estimate that was based on the Bass now has a Leslie specific data point; the full port is worth doing section by section if the 0.8 ms budget matters. Not started.
 ## Implications
 
 - The Bass fast mode (D299) does not transfer to the firmware Leslie: its cost is the executor, not the number format. The firmware Leslie stays at about 0.90 s of CPU per second of audio (2.4 ms per 128 frame block) and the 0.8 ms budget stays unmet.
