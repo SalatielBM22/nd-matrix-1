@@ -39,3 +39,18 @@ The budget is **not met**: 0.90 s of CPU per second of audio is 2.4 ms per 128 f
 
 - Typed register generator for the Leslie (above), then re-measure against the 0.8 ms block budget.
 - The earlier 8 minute render of `--leslie-ring firmware --leslie-drive program` came from a binary built with a deliberately broken window lookup (a scratch ablation), not from the Leslie; it is not reproducible on `origin/main`.
+
+## Second attempt: f64 registers (D300, 2026-12-07): no gain, not pursued
+
+- **Checked:** 2026-12-07. **Sources (local):** a scratch `Fp` implementation on plain `f64` (registers `f64`, a store rounds to the 32 bit significand and keeps the stored `f32`, the technique of the Bass fast mode, D299) run through the same generated port, `FwLeslie::process_block` with the deterministic input of `tests_fw_leslie_speed`, 3,000 calls, best of 7, four runs on a loaded host (release). Not committed.
+- **Question:** can the Bass fast mode (hardware f64, rounding only at stores) make the Leslie cheap enough to be a default, with the exact path as an opt-out?
+
+| Path | us per call (four runs) | RMS error against the 40 bit path |
+|---|---|---|
+| 40 bit (`FwLeslieE40`, exact) | 17.3 to 29.5 | 0 |
+| single precision (`FwLeslie`, what `--leslie firmware` runs) | 15.4 to 17.1 | -87.9 dB |
+| plain f64 registers | 24.6 to 27.1 | -113.5 dB |
+
+- **Result:** the f64 registers are not faster. The single precision path already is hardware float, and the 40 bit path already adds in `f64` (`fw_ext40.rs`, the integer path is only taken on a tie or a far add). A call is about 1,900 straight line steps of 5 to 8 ns each (tagged `V` registers, the window and page lookup of every access, flags per instruction); the arithmetic is a small part, so changing its format moves the time by less than the noise. Projected gain of the Bass technique here: below 1.0x (the f64 variant is 1.5x slower than single precision, because every `wd()` of a float rounds). The gate (at least 1.5x) fails and nothing was implemented.
+- **Side result:** f64 registers are 25.6 dB closer to the exact path than the single precision default (-113.5 against -87.9 dB RMS) at 1.5x the cost; not worth a mode.
+- **What would pay:** the Bass route, hand written equations with untyped registers and direct memory (no tags, no lookups, constant addresses), est. 3 to 5x. It must be written by hand: a typed generator would emit more firmware derived code, which D128 forbids (`tools/fw-derived-baseline.txt` may only shrink; the generated `fw_leslie_main_*.rs` are on it). About 1,900 steps; one section at a time against the generated port as oracle, the same method as D299.
