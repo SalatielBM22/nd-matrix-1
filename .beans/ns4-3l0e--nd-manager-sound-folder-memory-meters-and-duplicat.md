@@ -1,6 +1,6 @@
 ---
 # ns4-3l0e
-title: 'nd-manager: sound folder, memory meters and duplicate finder (from kalvinviana/nd-4- PRs 3, 4, 6)'
+title: 'nord-manager: sound folder, memory meters and duplicate finder (from kalvinviana/nd-4- PRs 3, 4, 6)'
 status: todo
 type: task
 created_at: 2026-12-05T11:45:41Z

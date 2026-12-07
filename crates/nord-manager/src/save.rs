@@ -2,6 +2,7 @@
 //! changed programs, plus the pianos and samples they need, are written
 //! (`nord_core::cbin::rewrite_backup_file`, `docs/specs/cbin-and-presets.md` section 5.5).
 
+use crate::error::ManagerError;
 use crate::library::{Library, SoundHashes};
 use crate::plan::Plan;
 use nord_core::cbin::{
@@ -33,8 +34,8 @@ pub struct SaveSummary {
 }
 
 /// Archive edits for `plan` over its base library `libs[plan.base]`.
-pub fn edits(plan: &Plan, libs: &[Library]) -> Result<(Vec<EntryEdit>, SaveSummary), String> {
-    let base = libs.get(plan.base).ok_or("backup base não está aberto")?;
+pub fn edits(plan: &Plan, libs: &[Library]) -> Result<(Vec<EntryEdit>, SaveSummary), ManagerError> {
+    let base = libs.get(plan.base).ok_or(ManagerError::BaseNotOpen)?;
     let index = slot_index(base);
     let mut summary = SaveSummary::default();
     let mut puts = Vec::new();
@@ -55,12 +56,13 @@ pub fn edits(plan: &Plan, libs: &[Library]) -> Result<(Vec<EntryEdit>, SaveSumma
         };
         let src = libs
             .get(slot.lib)
-            .ok_or_else(|| format!("biblioteca de '{}' foi fechada", slot.name))?;
+            .ok_or_else(|| ManagerError::LibraryClosed(slot.name.clone()))?;
         let bytes = src.read(&slot.entry)?;
-        let file = CbinFile::parse(&bytes).map_err(|e| format!("{}: {e}", slot.entry))?;
+        let file =
+            CbinFile::parse(&bytes).map_err(|e| ManagerError::format(slot.entry.as_str(), e))?;
         puts.push(
             ProgramPut::from_file(bank, loc, &slot.name, &file)
-                .map_err(|e| format!("{}: {e}", slot.entry))?,
+                .map_err(|e| ManagerError::format(slot.entry.as_str(), e))?,
         );
         summary.programs += 1;
         if slot.lib != plan.base {
@@ -80,7 +82,7 @@ fn copy_sounds(
     have: &mut HashSet<String>,
     out: &mut Vec<EntryEdit>,
     summary: &mut SaveSummary,
-) -> Result<(), String> {
+) -> Result<(), ManagerError> {
     let h = SoundHashes::of_bytes(program);
     let pianos = h.pianos.iter().map(|&x| {
         (
@@ -147,11 +149,11 @@ fn slot_index(base: &Library) -> SlotIndex {
 }
 
 /// Writes the new backup to `dst` (must differ from the base file).
-pub fn save(plan: &Plan, libs: &[Library], dst: &Path) -> Result<SaveSummary, String> {
-    let base = libs.get(plan.base).ok_or("backup base não está aberto")?;
-    let src = base.path().ok_or("o backup base não é um arquivo")?;
+pub fn save(plan: &Plan, libs: &[Library], dst: &Path) -> Result<SaveSummary, ManagerError> {
+    let base = libs.get(plan.base).ok_or(ManagerError::BaseNotOpen)?;
+    let src = base.path().ok_or(ManagerError::BaseNotAFile)?;
     let (edits, summary) = edits(plan, libs)?;
-    rewrite_backup_file(src, dst, &edits).map_err(|e| format!("{e}"))?;
+    rewrite_backup_file(src, dst, &edits).map_err(|e| ManagerError::io(dst, e))?;
     Ok(summary)
 }
 

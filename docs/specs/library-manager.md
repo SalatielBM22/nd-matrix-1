@@ -1,8 +1,10 @@
-# Library Manager ("Gerenciador ND")
+# Library Manager ("ND Manager", Portuguese name "Gerenciador ND")
 
 Offline sound library manager for Nord Stage 4 backups. It works without the instrument: it
-never talks USB, it only reads and writes archive files. Crate `crates/nd-manager`, binary
-`gerenciador-nd` (Portuguese UI).
+never talks USB, it only reads and writes archive files. Crate `crates/nord-manager`, binary
+`nord-manager`. Code, texts and tests are in English; only the product's Portuguese name is kept as an alias.
+
+Structure: `library` (open archives, list programs and sounds), `plan` (pending bank edits), `save`, `bundle`, `error` (`ManagerError`, one typed error with the file or entry involved), and `ui` (egui window, feature `app`: `mod` state and file opening, `top_bar`, `libraries`, `banks`, `jobs` for the background save / export, `text` for messages). `main.rs` only builds the window. A `.ns4p` that cannot be read or parsed is left out and counted in `Library::skipped_programs`, which the window reports.
 
 ## 1. Inputs
 
@@ -29,7 +31,7 @@ Chosen programs (any library) are written as a `.ns4pbundle`: programs at `A:11,
 
 ## 5. Tests
 
-`cargo test -p nd-manager`: in-memory backup and bundle fixtures (`library.rs` `fixtures`) cover listing and sound resolution, every plan operation, the save edits (sound copy, re-headed slot, valid checksum, rename / clear), a save to disk that reopens with the placed program and its sounds, and the bundle layout and manifest.
+`cargo test -p nord-manager`: in-memory backup and bundle fixtures (`library.rs` `fixtures`) cover listing and sound resolution, every plan operation, the save edits (sound copy, re-headed slot, valid checksum, rename / clear), a save to disk that reopens with the placed program and its sounds, and the bundle layout and manifest.
 
 ## 6. Not done
 

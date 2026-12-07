@@ -8,6 +8,7 @@
 //! and the OS of the factory bank) is accepted by Nord Sound Manager; confirm by dragging an
 //! exported bundle into it.
 
+use crate::error::ManagerError;
 use crate::library::{stem, Library, SoundHashes};
 use crate::save::{dest_path, IMPORTED_PIANO_DIR, IMPORTED_SAMPLE_DIR};
 use crate::{bank_letter, BANKS, PER_BANK};
@@ -32,12 +33,13 @@ pub struct BundleReport {
 }
 
 /// The bundle bytes. Programs take the slots `A:11, A:12, ...` in pick order.
-pub fn build(picks: &[Pick], libs: &[Library]) -> Result<(Vec<u8>, BundleReport), String> {
+pub fn build(picks: &[Pick], libs: &[Library]) -> Result<(Vec<u8>, BundleReport), ManagerError> {
+    let max = usize::from(BANKS * PER_BANK);
     if picks.is_empty() {
-        return Err("nenhum programa escolhido".into());
+        return Err(ManagerError::NothingChosen);
     }
-    if picks.len() > usize::from(BANKS * PER_BANK) {
-        return Err(format!("no máximo {} programas", BANKS * PER_BANK));
+    if picks.len() > max {
+        return Err(ManagerError::TooManyPrograms { max });
     }
     let mut report = BundleReport::default();
     let mut entries: Vec<(String, Vec<u8>)> = Vec::new();
@@ -45,12 +47,15 @@ pub fn build(picks: &[Pick], libs: &[Library]) -> Result<(Vec<u8>, BundleReport)
     let mut taken = std::collections::HashSet::new();
 
     for (i, pick) in picks.iter().enumerate() {
-        let lib = libs.get(pick.lib).ok_or("biblioteca fechada")?;
+        let lib = libs
+            .get(pick.lib)
+            .ok_or_else(|| ManagerError::LibraryClosed(pick.name.clone()))?;
         let bytes = lib.read(&pick.entry)?;
-        let file = CbinFile::parse(&bytes).map_err(|e| format!("{}: {e}", pick.entry))?;
+        let file =
+            CbinFile::parse(&bytes).map_err(|e| ManagerError::format(pick.entry.as_str(), e))?;
         let (bank, loc) = (i as u16 / PER_BANK, i as u16 % PER_BANK);
         let put = ProgramPut::from_file(bank, loc, &pick.name, &file)
-            .map_err(|e| format!("{}: {e}", pick.entry))?;
+            .map_err(|e| ManagerError::format(pick.entry.as_str(), e))?;
         let mut path = format!("Program/Bank {}/{}.ns4p", bank_letter(bank), put.stem);
         let mut n = 2;
         while !taken.insert(path.clone()) {
@@ -91,15 +96,15 @@ pub fn build(picks: &[Pick], libs: &[Library]) -> Result<(Vec<u8>, BundleReport)
         .iter()
         .map(|(n, d)| (n.as_str(), d.as_slice()))
         .collect();
-    let zip = stored_archive(&refs).map_err(|e| format!("{e}"))?;
+    let zip = stored_archive(&refs).map_err(|e| ManagerError::format("bundle", e))?;
     report.bytes = zip.len() as u64;
     Ok((zip, report))
 }
 
 /// Writes the bundle of `picks` to `dst`.
-pub fn export(picks: &[Pick], libs: &[Library], dst: &Path) -> Result<BundleReport, String> {
+pub fn export(picks: &[Pick], libs: &[Library], dst: &Path) -> Result<BundleReport, ManagerError> {
     let (zip, report) = build(picks, libs)?;
-    std::fs::write(dst, zip).map_err(|e| format!("{}: {e}", dst.display()))?;
+    std::fs::write(dst, zip).map_err(|e| ManagerError::io(dst, e))?;
     Ok(report)
 }
 
@@ -181,7 +186,10 @@ mod tests {
 
     #[test]
     fn an_empty_choice_is_an_error_and_names_are_escaped() {
-        assert!(build(&[], &[base()]).is_err());
+        assert_eq!(
+            build(&[], &[base()]).unwrap_err(),
+            ManagerError::NothingChosen
+        );
         assert_eq!(
             manifest_line("Program/Bank A/R&B \"x\".ns4p", &[]),
             "  <file name=\"Program/Bank A/R&amp;B &quot;x&quot;.ns4p\" depCnt=\"0\"/>"

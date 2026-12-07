@@ -1,6 +1,6 @@
 ---
 # ns4-ktpw
-title: 'nd-manager: restore a saved .ns4b on the keyboard via Nord Sound Manager'
+title: 'nord-manager: restore a saved .ns4b on the keyboard via Nord Sound Manager'
 status: todo
 type: task
 created_at: 2026-12-05T11:45:40Z
@@ -9,7 +9,7 @@ parent: ns4-ndmg
 ---
 
 ## Context
-`save` writes a new .ns4b from a plan, but no backup written by nd-manager was restored on hardware. D-level ASSUMEDs in docs/specs/library-manager.md section 3 and 4 (sounds resolved by stem hash not folder; meta.xml accepted by Nord Sound Manager).
+`save` writes a new .ns4b from a plan, but no backup written by nord-manager was restored on hardware. D-level ASSUMEDs in docs/specs/library-manager.md section 3 and 4 (sounds resolved by stem hash not folder; meta.xml accepted by Nord Sound Manager).
 
 ## Higher Goal
 Trust the manager's output on a real Nord Stage 4.

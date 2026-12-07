@@ -20,7 +20,7 @@ A separate app that organizes backups and bundles without the instrument; later 
 - [x] Place from any library, move / swap, rename, clear; pending changes highlighted
 - [x] Save as a new `.ns4b`, copying the pianos / samples a placed program needs
 - [x] Export chosen programs as `.ns4pbundle` with `meta.xml`
-- [x] Portuguese UI; tests for every module; spec `docs/specs/library-manager.md`
+- [x] English code and texts (Portuguese name kept as alias); typed errors; tests for every module; spec `docs/specs/library-manager.md`
 - [ ] Saved backup restored on the keyboard with Nord Sound Manager (`ns4-ktpw`)
 
 ## Out of Scope
@@ -30,4 +30,4 @@ USB transfer; Live slots and preset banks; converting other instruments' program
 From kalvinviana/nd-4- PRs 1 and 2 (author kalvinviana, sign-offs kept). Later fork PRs (sound folder, packs, 3D, single window, settings) are split into follow-ups, see children.
 
 ## Summary of Changes
-New crate `crates/nd-manager` (`library.rs`, `plan.rs`, `save.rs`, `bundle.rs`, `main.rs`), workspace member, spec and index entries, ARCHITECTURE layout line.
+New crate `crates/nord-manager` (`library.rs`, `plan.rs`, `save.rs`, `bundle.rs`, `main.rs`), workspace member, spec and index entries, ARCHITECTURE layout line.

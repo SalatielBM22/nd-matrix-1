@@ -4,6 +4,7 @@
 //! resolved the way the instrument does: by the name hash stored in the program
 //! (`Ns4BackupArchive::resolve_program_sounds`, `docs/specs/cbin-and-presets.md` section 4.1).
 
+use crate::error::ManagerError;
 use nord_core::cbin::{CbinFile, Ns4BackupArchive, ProgramDecoded};
 use std::fs::File;
 use std::io::{BufReader, Read, Seek};
@@ -81,39 +82,45 @@ pub struct Library {
     pub archive: Ns4BackupArchive,
     /// Programs sorted by bank and location, then name.
     pub programs: Vec<ProgramEntry>,
+    /// `.ns4p` entries that could not be read or parsed and are not listed.
+    pub skipped_programs: usize,
     source: Source,
 }
 
 impl Library {
     /// Opens the archive at `path` and reads its program headers.
-    pub fn open(path: &Path) -> Result<Self, String> {
-        let archive = Ns4BackupArchive::open(path).map_err(|e| format!("{e}"))?;
+    pub fn open(path: &Path) -> Result<Self, ManagerError> {
+        let archive = Ns4BackupArchive::open(path)
+            .map_err(|e| ManagerError::format(path.display().to_string(), e))?;
         let label = path
             .file_name()
             .and_then(|s| s.to_str())
-            .unwrap_or("biblioteca")
+            .unwrap_or("library")
             .to_string();
         let mut lib = Self {
             label,
             archive,
             programs: Vec::new(),
+            skipped_programs: 0,
             source: Source::File(path.to_path_buf()),
         };
-        lib.programs = lib.read_programs()?;
+        lib.load_programs()?;
         Ok(lib)
     }
 
     /// A library held in memory (tests).
     #[cfg(test)]
-    pub fn from_bytes(label: &str, bytes: Vec<u8>) -> Result<Self, String> {
-        let archive = Ns4BackupArchive::from_bytes(&bytes).map_err(|e| format!("{e}"))?;
+    pub fn from_bytes(label: &str, bytes: Vec<u8>) -> Result<Self, ManagerError> {
+        let archive =
+            Ns4BackupArchive::from_bytes(&bytes).map_err(|e| ManagerError::format(label, e))?;
         let mut lib = Self {
             label: label.to_string(),
             archive,
             programs: Vec::new(),
+            skipped_programs: 0,
             source: Source::Memory(std::sync::Arc::new(bytes)),
         };
-        lib.programs = lib.read_programs()?;
+        lib.load_programs()?;
         Ok(lib)
     }
 
@@ -128,11 +135,11 @@ impl Library {
 
     fn with_reader<T>(
         &self,
-        f: impl FnOnce(&mut dyn ReadSeek) -> Result<T, String>,
-    ) -> Result<T, String> {
+        f: impl FnOnce(&mut dyn ReadSeek) -> Result<T, ManagerError>,
+    ) -> Result<T, ManagerError> {
         match &self.source {
             Source::File(p) => {
-                let file = File::open(p).map_err(|e| format!("{}: {e}", p.display()))?;
+                let file = File::open(p).map_err(|e| ManagerError::io(p, e))?;
                 f(&mut BufReader::new(file))
             }
             #[cfg(test)]
@@ -141,17 +148,20 @@ impl Library {
     }
 
     /// Bytes of the entry called `name`.
-    pub fn read(&self, name: &str) -> Result<Vec<u8>, String> {
+    pub fn read(&self, name: &str) -> Result<Vec<u8>, ManagerError> {
         let idx = self
             .archive
             .entries()
             .iter()
             .position(|e| e.name == name)
-            .ok_or_else(|| format!("'{name}' não está em {}", self.label))?;
+            .ok_or_else(|| ManagerError::EntryMissing {
+                entry: name.to_string(),
+                library: self.label.clone(),
+            })?;
         self.with_reader(|r| {
             self.archive
                 .read_entry_by_index(&mut ReadSeekRef(r), idx)
-                .map_err(|e| format!("{e}"))
+                .map_err(|e| ManagerError::format(name, e))
         })
     }
 
@@ -195,7 +205,8 @@ impl Library {
         (found, missing)
     }
 
-    fn read_programs(&self) -> Result<Vec<ProgramEntry>, String> {
+    /// Fills `programs` and `skipped_programs` from the archive's `.ns4p` entries.
+    fn load_programs(&mut self) -> Result<(), ManagerError> {
         let entries: Vec<(usize, String)> = self
             .archive
             .entries()
@@ -205,13 +216,16 @@ impl Library {
             .map(|(i, e)| (i, e.name.clone()))
             .collect();
         let mut out = Vec::with_capacity(entries.len());
+        let mut skipped = 0;
         self.with_reader(|r| {
             let mut r = ReadSeekRef(r);
             for (i, name) in entries {
                 let Ok(bytes) = self.archive.read_entry_by_index(&mut r, i) else {
+                    skipped += 1;
                     continue;
                 };
                 let Ok(file) = CbinFile::parse(&bytes) else {
+                    skipped += 1;
                     continue;
                 };
                 let (sounds, missing_sounds) = self.resolve(&SoundHashes::of_bytes(&bytes));
@@ -227,7 +241,9 @@ impl Library {
             Ok(())
         })?;
         out.sort_by(|a, b| (a.bank, a.loc, &a.name).cmp(&(b.bank, b.loc, &b.name)));
-        Ok(out)
+        self.programs = out;
+        self.skipped_programs = skipped;
+        Ok(())
     }
 }
 
