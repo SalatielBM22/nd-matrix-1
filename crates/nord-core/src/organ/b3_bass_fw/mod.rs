@@ -19,6 +19,7 @@ mod fast;
 mod fastexec;
 mod image;
 mod memexec;
+mod native;
 mod perc_oracle;
 mod plan;
 #[cfg(test)]
@@ -80,6 +81,10 @@ pub(super) struct Machine {
     /// Compiled routines (`compile.rs`): the generator (Bass only) and the processor.
     gen: Program,
     main: Program,
+    /// The decoded rows are the ones [`native`] was derived from.
+    native_fit: bool,
+    /// Run the generator and processor as native equations (opt-in, bit identical).
+    native_on: bool,
 }
 
 impl Machine {
@@ -102,6 +107,8 @@ impl Machine {
             tmp: [0; 8],
             gen: Program::default(),
             main: Program::default(),
+            native_fit: false,
+            native_on: false,
         }
     }
 
@@ -191,6 +198,15 @@ impl Machine {
     pub(super) fn set_programs(&mut self, gen: Option<&[Row]>, main: &[Row]) {
         self.gen = gen.map(compile::compile).unwrap_or_default();
         self.main = compile::compile(main);
+        self.native_fit = gen.is_some_and(|g| native::fits(g, main));
+        self.native_on = false;
+    }
+
+    /// Switches the Bass generator and processor to the native equations when the rows are the
+    /// ones they were derived from; returns whether they are on.
+    pub(super) fn enable_native(&mut self) -> bool {
+        self.native_on = self.native_fit;
+        self.native_on
     }
 
     /// One call of the processor with the `preset`.
@@ -211,6 +227,11 @@ impl Machine {
     /// One generator + processor call (two frames) on the compiled programs; returns the two
     /// output samples. Needs [`Self::set_programs`] with both routines.
     pub(super) fn step(&mut self) -> [f32; 2] {
+        if self.native_on && native::ready(self) {
+            native::gen(self);
+            native::proc(self);
+            return [self.rd_f(OUT_BASE), self.rd_f(OUT_BASE + 2)];
+        }
         let gen = std::mem::take(&mut self.gen);
         self.call_compiled(&gen, GEN_PRESET);
         self.gen = gen;
