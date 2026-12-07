@@ -27,7 +27,7 @@ B3 Bass (model 5) table and wiring (ns4-b511 follow-up, organ-farfisa-bass s9).
 - [ ] Drawbar / percussion dependent key tables (capture non-888888888 drawbars and percussion), key-up capture and the `G` resync, a real time path (TD-15)
 - [ ] B3 Bass hardware clip comparison and default decision (the B3 clip plays the B3 model: delta 0.00 dB by construction)
 
-- [ ] Real time (TD-15): compiled in place executor, zero and `float` fast paths, branch free rounding (s18, D192): Bass 1.8 to 0.65, Farfisa 1.35 to 0.45 s CPU per second of audio, bit identical; not within the 0.8 ms block budget with a full program (next: straight line Rust with registers in locals, SIMD over the PEs, a closed form of the Farfisa processor)
+- [ ] Real time (TD-15): compiled in place executor (s18, D192: Bass 1.8 to 0.65, Farfisa 1.35 to 0.45) and memory items decoded at setup (s21, D294: Bass 0.57, Farfisa 0.30 s CPU per second of audio, bit identical; the D198 straight line routines were removed by D128); the Bass program is 1.65 ms and the Farfisa program 0.99 ms per 128 frame block, not within the 0.8 ms budget; what is left needs an owner decision (second thread, run time native code, Farfisa closed form)
 
 ## Out of Scope
 Bit-exact 0x122296 model (still open).
@@ -44,3 +44,5 @@ s15: `tools/sharc_listing_rust.py` decodes the listings into rows, `organ/b3_bas
 Farfisa processor on the firmware machine (jumps and AZ / AN flags, `organ/farfisa_fw/`, `farfisa_keys.rs`, `tools/organ_farfisa_fw.py`), 64 bit float fast path, CPU benchmark example (s16, s17, D74).
 
 s20 (D208): unrolling the generator loops is 2x slower (index registers come from DM pointers), no pass of the 22 and 10 pass loops is a state identity (`b3_bass_fw/probe.rs`), SIMD over the PEs is bounded at about 6 percent; hashes unchanged, 0.8 ms budget still missed for Bass (0.96 to 1.1 ms per block alone). Next: registers in locals, second core, Farfisa closed form.
+
+D294 / s21 (2026-12-06): the straight line figures of s19 / D198 no longer apply (removed by D128); on `main` Bass 0.63 to 0.67, Farfisa 0.34 to 0.35. Plain loads and stores are decoded at setup (`memexec.rs`), four ALU operations are inlined and the Farfisa ring is one slice copy: Bass 0.631 to 0.569, Farfisa 0.338 to 0.298 s CPU per second of audio, `ns4 bench` organ-bass 1.900 to 1.651 ms and organ-farfisa 1.114 to 0.992 ms per block, output hashes unchanged. Float arithmetic is 23 percent of Bass, flags are free, the divider ring 0.006 s; dispatch tweaks and skipping the B3 crosstalk stage measured and dropped. Budget not met.
