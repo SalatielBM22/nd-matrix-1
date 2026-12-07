@@ -8,12 +8,20 @@ use super::fw_ext40::Fp;
 use super::fw_leslie::{FwLeslie, FwLeslieE40, Leslie};
 use super::fw_leslie_ring::RingAdvance;
 
-/// FNV-1a over the output words of `calls` calls on a deterministic sine input.
+/// One input sample from an integer generator scaled by exact power of two steps: no `sin` or
+/// other libm call, so the bits are the same on every platform (a sine input differed between
+/// Windows and Linux / macOS).
+fn input(state: &mut u32) -> f32 {
+    *state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+    ((*state >> 8) as f32 / 16_777_216.0 - 0.5) * 0.4
+}
+
+/// FNV-1a over the output words of `calls` calls on that deterministic input.
 fn fingerprint<F: Fp>(mut l: Leslie<F>, calls: usize) -> u64 {
-    let mut h = 0xcbf2_9ce4_8422_2325u64;
-    for k in 0..calls {
-        let x = 0.2 * (k as f32 * 0.0123).sin();
-        for v in l.process_block([x, 0.7 * x, 0.9 * x, 0.3 * x]) {
+    let (mut h, mut s) = (0xcbf2_9ce4_8422_2325u64, 12345u32);
+    for _ in 0..calls {
+        let io = [input(&mut s), input(&mut s), input(&mut s), input(&mut s)];
+        for v in l.process_block(io) {
             h = (h ^ u64::from(v.to_bits())).wrapping_mul(0x0000_0100_0000_01b3);
         }
     }
@@ -25,9 +33,9 @@ fn the_single_precision_path_keeps_its_output_bits_for_every_ring() {
     // VERIFIED: hashes of the executor with the linear window scan (the commit before the page
     // table), 20,000 calls of 4 words each.
     for (ring, want) in [
-        (RingAdvance::ADVANCE, 0xef54_ebb6_6817_5ad3u64),
-        (RingAdvance::PASS_RESET8, 0x9451_84cc_8c49_a37f),
-        (RingAdvance::FROZEN, 0xdd20_e186_8aad_0844),
+        (RingAdvance::ADVANCE, 0xaa5f_be14_c945_6967u64),
+        (RingAdvance::PASS_RESET8, 0x0dbe_fd3b_e333_9e3b),
+        (RingAdvance::FROZEN, 0x1491_092f_3d7d_1b55),
     ] {
         assert_eq!(
             fingerprint(FwLeslie::with_ring(ring), 20_000),
@@ -41,7 +49,7 @@ fn the_single_precision_path_keeps_its_output_bits_for_every_ring() {
 fn the_40_bit_path_keeps_its_output_bits() {
     assert_eq!(
         fingerprint(FwLeslieE40::new(), 5_000),
-        0xf550_1bad_b6dc_3d7a
+        0x60c6_4050_3cb9_438d
     );
 }
 
