@@ -77,7 +77,8 @@ fn two_blocks(d: &mut FlashDevice) {
     for i in 0..6 {
         d.array.insert(3 * BLOCK_WORDS + 0x3F + i, 0);
     }
-    d.array.insert(3 * BLOCK_WORDS + 0x40, 0x0100);
+    // the file bytes `00 00 01 00` read as the little endian word `0x10000`
+    d.array.insert(3 * BLOCK_WORDS + 0x41, 0x0100);
 }
 
 fn dir_of(m: &mut Machine) -> (u32, u32) {
@@ -124,13 +125,12 @@ fn live_blocks_without_a_file_header_are_re_classed_and_the_lookup_misses() {
 fn a_block_with_h1_zero_and_a_zero_file_header_passes_the_check_and_the_lookup_serves_it() {
     // VERIFIED (this test, run): the first block of a file has `h1 = 0` (the check compares `h1`
     // with a counter that starts at 1, pc `0xC00968D8`), the 12 byte header at the block start
-    // (flash halfwords `0x40 ..`; the first buffer halfword reads 0) holds the length (word 0, block
+    // (flash halfwords `0x40 ..`, two halfwords per staged word, file bytes read little endian) holds the length (word 0, block
     // count `(length + 7 + 4 + 0xFF80) / 0xFF80` must equal the group size) and a second word that
     // is not `0xFFFFFFFF` (`-1` marks an unfinished file, the group is re-classed). With that the
     // re-class is not called, the block counts in the `[dir + 0x14]` class and the lookup returns 0
-    // with a descriptor whose first word is `id << 16`. A two block file (length `0x10000`) boots
-    // into a DSP status poll (`DM(0x9409F ..0xB6510)`, pc `0xC0248980`) the harness does not
-    // answer, which is the next layer (not shown here).
+    // with a descriptor whose first word is `id << 16`. A two block file (length `0x10000`) is
+    // the next test.
     let Some(mut m) = boot_with(one_block_with_a_file_header) else {
         eprintln!("SKIPPED: NS4_LLE_DIR not set or incomplete");
         return;

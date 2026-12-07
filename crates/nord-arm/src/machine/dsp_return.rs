@@ -137,8 +137,15 @@ impl DspReturn {
         let Some(dev) = self.flash.get(&chip) else {
             return;
         };
+        // EMPIRICAL: two flash halfwords per staged word, first in the high half (the DSP
+        // advances the flash address by 2 per word, `0x1C093B..0x1C093E`, and the ARM unpack loop
+        // `0xC004B1A0` stores each word as 4 bytes, most significant first); the order is checked
+        // by the sample loader test, not by a recording.
         let words: Vec<u32> = (0..n)
-            .map(|k| dev.array_word(addr.wrapping_add(k)))
+            .map(|k| {
+                let a = addr.wrapping_add(2 * k);
+                (dev.array_word(a) << 16) | (dev.array_word(a.wrapping_add(1)) & 0xFFFF)
+            })
             .collect();
         for (k, w) in words.into_iter().enumerate() {
             self.shadow.insert((chip, 0, SVC_STAGING + k as u32), w);
@@ -460,7 +467,8 @@ mod tests {
         r.observe(&msg(1, 3, SVC_COUNT, 2));
         let mut w = [0u32; 3];
         r.read(SY_CHIP, SVC_STAGING, &mut w);
-        assert_eq!((w, r.served), ([0xAB, 0xCD, 0], 2));
+        // two halfwords per word, the first in the high half; the second word starts 2 later
+        assert_eq!((w, r.served), ([0x00AB_00CD, 0xFFFF_FFFF, 0], 2));
         let mut c = [9u32; 1];
         r.read(SY_CHIP, SVC_COUNT, &mut c);
         assert_eq!(
