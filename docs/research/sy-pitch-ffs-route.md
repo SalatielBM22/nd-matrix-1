@@ -1,0 +1,37 @@
+# SY pitch entry `e`, ninth hunt: the FFS route and the file lookup (negative, 2026-12-06)
+
+- **Checked:** 2026-12-06
+- **Sources (local, never committed):** OS v1.66 `bank0_CODE.bin` / `bank0_SRAM.bin` and `eeprom-sample.bin` in `NS4_LLE_DIR`, the Rust ARM boot with a `FlashDevice` behind chips 3 and 4 ([golden-audio](golden-audio.md) s21, s23), ARM listings `0xC0096264`, `0xC00507A4`, `0xC0051094`, `0xC0050688`. New test `crates/nord-lle/tests/sy_flash_mount.rs`. Background: [sy-pitch-entry-writer](sy-pitch-entry-writer.md), [dsp-to-arm-return](dsp-to-arm-return.md), D65, D147, D153, D176, D196, D219, D224.
+- **Question:** The task from the audio-remaining row 2: can the FFS (a mountable image, the library list) or the SMP gate trigger produce the writer of the SY sample pitch entry `e`, without repeating the eight earlier hunts?
+
+Tags follow `.agents/rules/provenance-in-code.md`.
+
+## 1. Short answer
+
+| Question | Result | Tag |
+|---|---|---|
+| Writer of `e` found? | **No.** Nothing new reaches `DM(0x9354A + k)`. No default, golden or `render_hash` changes; `with_pitch_entry` stays | VERIFIED (negative) |
+| What is the "directory" `[device + 0x60]` of the file lookup `0xC0096264`? | **The block table object itself, not a separate file system.** The lookup calls `0xC00507A4(out, dir, id)`, a lower-bound binary search over the sorted record pointers `[[dir + 0x2C]]` comparing the halfword at record `+4`, inside the range `[dir + 0x10] .. + [dir + 0x14]`; "not found" (return 6) is `index == [dir + 0x10] + [dir + 0x14]`. The sample bind stand-in (`sample_bind.rs`) writes exactly these two fields and one record | VERIFIED (listing `0xC0096270..0xC00962A4`, `0xC00507A4..0xC0050838`) |
+| Record layout (0x10 bytes) | `+0` u16 block index, `+2` second header halfword (`h1`), `+4` first header halfword (`h0`) the lookup compares, `+6` copy of `h0`, `+8` flag 1, `+0xC` sort key. Counters of the scan `0xC0051338..0xC0051380`: `[dir + 0x10]` counts `[rec + 4] == 0`, `[dir + 0x18]` counts `[rec + 4] == 0xFFFF`, `[dir + 0x14]` the rest | VERIFIED (listing; object dump) |
+| Byte order of the header halfwords | **Swapped.** A flash word `5` reads as `0x0500` in the record, so a header `h0 = 5` is written as `0x0500` into the modelled array. The `FlashDevice` stores no swap (the SPI answer is big endian, the ARM loads it little endian) | VERIFIED (run: `+6 = 0x0500` for array word 5, `+6 = 5` for array word `0x0500`) |
+| Does a run of blocks keyed `(id, k)` give a findable file? | **No, not with headers alone.** After the boot the records of three live blocks read `+4 == 0` (the scan stored `h0 = 5` at pc `0xC00512D8`; the sort's record move `0xC0050688..0xC0050698` and `0xC0097264..0xC0097270` overwrite `+2` and `+4` with 0), the three blocks count in `[dir + 0x10]`, and `0xC0096264(dev, 5, out)` returns 6 | VERIFIED (test `live_blocks_are_scanned_with_the_header_halfwords_byte_swapped_and_the_lookup_still_misses`) |
+| SMP gate trigger / select | **Not run.** [golden-audio](golden-audio.md) s24 and s25 show that the select is reached only from a decoded record (type 12 event) or a library list, and neither exists without a mountable library; this hunt did not get that far | OPEN |
+| What is left for `e` | the same list as D224, now with the first half of the FFS decoded: (1) why the sorted record loses `+4` (the move at `0xC0050688` copies `+6`, `+8`, `+0xC` only), which fixes what a live record must look like; (2) the layer that builds the file entries `{u16 blocks, 0, u16 id}` (0x40 bytes, `sample_bind.rs`) above the block table; (3) only then the (page, position) pairs of a real file and the SY read of real page headers | OPEN |
+
+## 2. Why this does not move `e`
+
+The ARM never writes the window (D219 static census: 313 call sites, none addresses `0x93500..0x935A0`), and the flash and DMA paths the SY owns write only `DM(0x935D3)` and the staging ring (D141, D176, D196). A mountable image would give the ARM real (page, position) pairs and the SY real page headers, which closes the 21 word gap of [golden-audio](golden-audio.md) s20, but no step of that path stores into the window; the hypothesis that `e` rides in a page header word is not excluded and not shown (the real stream decode of D112 has no pitch word). So the image work is worth finishing for its own sake, and `e` stays the stand-in until a run with real pages shows a store or a read of the window.
+
+## 3. Follow-ups
+
+1. Decode the sort's record move `0xC0050688` and the vector element reset `0xC0097264` to learn which fields of a live record survive; then lay out headers that keep `+4`.
+2. Find the builder of the library file entries above the block table (the callers of `0xC0096264` and `0xC0094EA0`) and what it needs from the first data block.
+3. With a file found, run the sample loader `0xC01D710C` without library hooks and compare the pairs with the stand-in (`DM(0x9240A..0x9240F)`); then the SY read of real pages with the `epchain` model and a flash image behind it.
+4. The SMP gate trigger (a type 12 record) stays blocked on the library list.
+
+## Reproduce
+
+```bash
+export NS4_LLE_DIR=<dir with arm/bank0_CODE.bin, bank0_SRAM.bin, eeprom-sample.bin>
+cargo test --release -p nord-lle --test sy_flash_mount
+```

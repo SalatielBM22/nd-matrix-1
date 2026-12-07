@@ -2902,6 +2902,16 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Alternatives:** (a) panic hook now (cheap, but no reported case and it would not have helped #629); (b) vectored exception handler writing module and offset (the only thing that would have named the address, rejected above); (c) automatic upload (rejected: nothing leaves the machine without an explicit opt-in, and no service exists).
 - **Impact:** None in code. Revisit when a user reports a panic, or when a crash is reproduced that a local file would have explained.
 
+### D292. SY pitch entry hunt nine: the file lookup is the block table, headers alone do not mount a file; `e` still unfound, `with_pitch_entry` stays
+
+- **Status:** proposed 2026-12-06
+- **Decided by:** pending the owner (task from the parent session; evidence [sy-pitch-ffs-route](research/sy-pitch-ffs-route.md))
+- **Context:** Eight hunts found no writer of the SY sample pitch entry `e` (D65, D147, D153, D176, D196, D219, D224); the open routes were the flash file system (a mountable image, the library list) and the SMP gate trigger.
+- **Decision:** (1) Record that the directory behind the file lookup `0xC0096264` is the block table object (lower-bound search over records keyed by the halfword at `+4`, range `[dir + 0x10]` plus `[dir + 0x14]`), that header halfwords reach the ARM byte swapped, and that three live blocks keyed `(id, k)` are scanned but not found (return 6). (2) Pin it in `crates/nord-lle/tests/sy_flash_mount.rs`. (3) No writer of `e` found; `BindAtArm::with_pitch_entry` stays the ASSUMED stand-in; no default, golden or `render_hash` changes; the SY chain-stream default flip is not justified by this work.
+- **Why:** The ARM cannot address the window (D219) and the SY flash paths write elsewhere; the image route could only supply real pages, which this run did not reach.
+- **Alternatives:** Build the image by guessing header bytes (rejected: the lookup result is the check and it fails); drop the route (rejected: it still owns the 21 word gap and the library list).
+- **Impact:** new research note and test; [audio-remaining](research/audio-remaining.md) row 2 and OQ22 point to it; no render change.
+
 ### D291. The B3 stage carries an empirical gain of 1.76 so the fitted output level `K` stays valid; the drawbar move reaches the machine
 
 - **Status:** proposed 2026-12-05
