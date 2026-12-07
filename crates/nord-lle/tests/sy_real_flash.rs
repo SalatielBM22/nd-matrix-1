@@ -102,7 +102,9 @@ fn inputs() -> Option<Inputs> {
 struct Run {
     peak: f32,
     error: Option<String>,
-    e_stores: usize,
+    e_store_addrs: Vec<u32>,
+    /// `(pc, value)` of each logged store.
+    e_store_sites: Vec<(u32, u32)>,
     e_before: Vec<u32>,
     e: Vec<u32>,
     step: u32,
@@ -176,7 +178,7 @@ fn run(i: &Inputs, real_arm: bool) -> (Run, Vec<u32>) {
     {
         let c = e.bus.nodes_mut()[sy].core_mut().expect("sy core");
         c.watch = E_WINDOW.0 - 0x4A;
-        c.watch_len = 0xA0;
+        c.watch_len = E_WINDOW.0 + E_WINDOW.1 - c.watch;
         c.watch_limit = 100_000;
     }
     let e_before: Vec<u32> = {
@@ -198,25 +200,21 @@ fn run(i: &Inputs, real_arm: bool) -> (Run, Vec<u32>) {
     }
     let peak = e.host().left.iter().fold(0f32, |a, x| a.max(x.abs()));
     let c = e.bus.nodes_mut()[sy].core_mut().expect("sy core");
+    let e_store_addrs = c.watch_addrs.clone();
+    let e_store_sites: Vec<(u32, u32)> = c.watch_hits.iter().map(|h| (h.1, h.2)).collect();
     let mut dm = |a: u32| c.dm_read(a).unwrap_or(0xDEAD_BEEF);
     let r = Run {
         peak,
         error,
-        e_stores: 0,
+        e_store_addrs,
+        e_store_sites,
         e_before,
         e: (E_WINDOW.0..E_WINDOW.0 + E_WINDOW.1).map(&mut dm).collect(),
         step: dm(STEP_WORD),
         table: (12..14).map(|p| dm(0xB2000 + p)).collect(),
         pairs: (0x9240A..0x92410).map(&mut dm).collect(),
     };
-    let stores = c.watch_hits.len();
-    (
-        Run {
-            e_stores: stores,
-            ..r
-        },
-        flat,
-    )
+    (r, flat)
 }
 
 #[test]
@@ -261,8 +259,9 @@ fn the_sy_on_the_real_flash_and_the_arms_own_page_table_still_has_nobody_writing
     // VERIFIED (this test, run): the real ARM (booted against the flash, slot bound to the pool
     // object the boot made, no hook, no `with_pitch_entry`), the page table the ARM uploads
     // (`DM(0xB2000 + p) = (3 + p) * 0x4000`) and the SY reading the flash blocks as its bank 3
-    // memory run 2500 ticks with note 60: no store reaches `DM(0x93500..0x935A0)`, the 160 words of `e`
-    // end as they began (the SY's own list nodes from its init) and the step word stays 0.
+    // memory run 2500 ticks with note 60: the only stores into `DM(0x93500..0x935EA)` are four zeros of the chain
+    // builder over zeros (`0x1C0C8D`), the 160 words of `e` end as they began (the SY's own list
+    // nodes from its init) and the step word stays 0.
     let Some(i) = inputs() else {
         eprintln!("SKIPPED: images or arm/sample.nsmp4 missing");
         return;
@@ -284,7 +283,18 @@ fn the_sy_on_the_real_flash_and_the_arms_own_page_table_still_has_nobody_writing
         [12, 13, 0xB40, 13, 0xBE0],
         "{p:x?}"
     );
-    assert_eq!(real.e_stores, 0, "{real:?}");
+    // The watch covers the whole window `0x93500..0x935EA`. The only stores are four zeros at
+    // `0x935E2..0x935E5` from the chain builder's TCB loop (`0x1C0C8D`, `dm(i5,m1)=r0`) over words
+    // that already hold 0: the tail of the window is chain scratch, not `e` entries.
+    assert_eq!(
+        real.e_store_addrs,
+        [0x935E2, 0x935E3, 0x935E4, 0x935E5],
+        "{real:?}"
+    );
+    assert!(
+        real.e_store_sites.iter().all(|&s| s == (0x1C0C8D, 0)),
+        "{real:?}"
+    );
     assert_eq!(
         real.e, real.e_before,
         "the SY's own list nodes in the window are unchanged"
