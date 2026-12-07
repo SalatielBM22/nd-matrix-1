@@ -1,7 +1,7 @@
 ---
 # ns4-7d2q
 title: Host-scale taps per engine (SY unsaturated, PNO2 post gain, SMP program level, layer B)
-status: todo
+status: in-progress
 type: task
 created_at: 2026-12-07T19:34:32Z
 updated_at: 2026-12-07T19:34:32Z
@@ -21,4 +21,4 @@ Close the census gap causes.
 Default flips without the owner's OK.
 
 **Summary of Changes**
-Pending.
+First result (docs/research/host-scale-taps.md): the layer level (firmware (v/127)^2 x key zone gain) applied to the PNO core 2, SMP and SY taps does not make any of them host scale (SD 4 to 11 dB, corr 0.0 to 0.5); `tools/census_level_law.py` repeats the test. No new harness tap yet: SY pre-clamp word, FX post-gain bus behind PNO core 2 and the SMP bus tap per layer are the next steps (one session each).

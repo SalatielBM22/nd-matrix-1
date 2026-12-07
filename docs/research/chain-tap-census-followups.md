@@ -3,7 +3,7 @@
 Briefs for the beans of [chain-tap-census](chain-tap-census.md). Evidence: that note and `data/chain-tap-census.csv`. Rules: `AGENTS.md`, new behaviour opt-in, no firmware bytes (D20, D128).
 
 ## Host-scale taps per engine
-Causes 1, 3, 6, 7, 10. Only the PNO core 1 lane is a host word. Add a tap per engine on the same scale (post layer gain, before FX): SY ring unsaturated (64 of 83 SAMPLE programs read exactly -19.3 dBFS), PNO core 2 after the layer gain (today the voice record: corr 0.08 with native on 119 synth programs), SMP with program level, layer B (33 programs). Done = per tap kind a held-window RMS in DAC terms and a median gap under 6 dB spread, census rerun.
+Causes 1, 3, 6, 7, 10. Only the PNO core 1 lane is a host word. Add a tap per engine on the same scale (post layer gain, before FX): SY ring unsaturated (64 of 83 SAMPLE programs read exactly -19.3 dBFS), PNO core 2 after the layer gain (today the voice record: corr 0.08 with native on 119 synth programs), SMP with program level, layer B (33 programs). Done = per tap kind a held-window RMS in DAC terms and a median gap under 6 dB spread, census rerun. First result: [host-scale-taps](host-scale-taps.md) (the layer level alone does not make any tap host scale; next steps there).
 
 ## SAMPLE voice starts, SY ring silent (7 programs)
 Oo Pad Whl, Hangar Choir, Pillow Fight, Helium Whl, Bell Strings, Glass Pad, Unclocked Pad: go 1 to 2, voice0 playing at tick ~903, audio_ticks 0, SY peak 0, while native sounds (-12.9 to -43 dBFS). Find why the ring stays 0 (key range, bound sample, voice gate D143) and whether the firmware sounds them. Done = cause per program, fix opt-in if wiring.
