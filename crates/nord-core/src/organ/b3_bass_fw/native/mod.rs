@@ -22,13 +22,16 @@
 //!
 //! Real-time safety: no allocation, lock or I/O.
 
-mod fastops;
+pub(super) mod fastops;
 mod ops;
 mod osc;
 mod osc_fast;
 mod proc_dot;
+mod proc_dot_fast;
 mod proc_lat;
+mod proc_lat_fast;
 mod proc_out;
+mod proc_out_fast;
 mod scan;
 mod tail;
 #[cfg(test)]
@@ -118,10 +121,17 @@ pub(super) fn proc(m: &mut Machine) {
     let mut r: R = [0; 32];
     ops::set2!(r, 15, 0xFFFF_FFE1);
     for f in 0..2 {
-        proc_dot::part1(m, &mut r, &p, f);
-        proc_lat::part2(m, &mut r, &p);
-        proc_lat::lattice(m, &mut r, &p);
-        proc_out::out(m, &mut r, &p);
+        if m.native_fast {
+            proc_dot_fast::part1_fast(m, &mut r, &p, f);
+            proc_lat_fast::part2_fast(m, &mut r, &p);
+            proc_lat_fast::lattice_fast(m, &mut r, &p);
+            proc_out_fast::out_fast(m, &mut r, &p);
+        } else {
+            proc_dot::part1(m, &mut r, &p, f);
+            proc_lat::part2(m, &mut r, &p);
+            proc_lat::lattice(m, &mut r, &p);
+            proc_out::out(m, &mut r, &p);
+        }
     }
     m.l[6] = 0;
 }

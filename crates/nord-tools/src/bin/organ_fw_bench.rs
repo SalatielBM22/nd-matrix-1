@@ -7,13 +7,14 @@ use std::time::Instant;
 
 use nord_core::organ::{OrganLayer, OrganModel, ToneWheelSource};
 
-fn layer(bass: bool) -> OrganLayer {
+fn layer(bass: bool, exact: bool) -> OrganLayer {
     let mut o = OrganLayer::new(48_000.0);
     o.rotary_enabled = false;
     if bass {
         o.model = OrganModel::B3;
         o.b3_bass_mode = true;
         o.tonewheel_source = ToneWheelSource::B3Wheels;
+        o.set_b3_bass_exact(exact);
         o.set_b3_bass_processor(true);
     } else {
         o.model = OrganModel::Farfisa;
@@ -36,8 +37,8 @@ fn layer(bass: bool) -> OrganLayer {
 }
 
 /// Renders `frames` frames of one stage; returns (peak, FNV hash of every output sample).
-fn render(bass: bool, frames: usize) -> (f32, u64) {
-    let mut o = layer(bass);
+fn render(bass: bool, exact: bool, frames: usize) -> (f32, u64) {
+    let mut o = layer(bass, exact);
     let mut peak = 0.0f32;
     let mut hash = 0xcbf2_9ce4_8422_2325u64;
     for _ in 0..frames {
@@ -52,9 +53,13 @@ fn render(bass: bool, frames: usize) -> (f32, u64) {
 
 fn main() {
     let frames = 4 * 48_000;
-    for (name, bass) in [("b3 bass", true), ("farfisa", false)] {
+    for (name, bass, exact) in [
+        ("b3 bass", true, true),
+        ("b3 bass fast", true, false),
+        ("farfisa", false, true),
+    ] {
         let t = Instant::now();
-        let (peak, hash) = render(bass, frames);
+        let (peak, hash) = render(bass, exact, frames);
         let cpu = t.elapsed().as_secs_f64() / 4.0;
         println!("{name}: {cpu:.3} s CPU per second of audio (peak {peak:.4}, fnv {hash:#018x})");
     }
@@ -67,9 +72,9 @@ mod tests {
     #[test]
     fn both_stages_sound_and_render_deterministically() {
         for bass in [true, false] {
-            let (peak, hash) = render(bass, 2_000);
+            let (peak, hash) = render(bass, true, 2_000);
             assert!(peak > 0.0 && peak.is_finite());
-            assert_eq!(render(bass, 2_000), (peak, hash));
+            assert_eq!(render(bass, true, 2_000), (peak, hash));
         }
     }
 }

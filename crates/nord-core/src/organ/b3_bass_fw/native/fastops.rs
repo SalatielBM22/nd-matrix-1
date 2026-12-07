@@ -36,7 +36,7 @@ pub(super) fn ffloatby(a: u64, b: u64) -> u64 {
 
 /// Stored word -> register value (a denormal reads as zero).
 #[inline(always)]
-fn ld(word: u32) -> u64 {
+pub(super) fn ld(word: u32) -> u64 {
     if word & 0x7F80_0000 == 0 {
         u64::from(word & 0x8000_0000) << 32
     } else {
@@ -72,6 +72,43 @@ pub(super) fn stf2(m: &mut Machine, a: u32, x: u64, y: u64) {
     m.wr(a, st(x));
     m.wr(a.wrapping_add(1), st(y));
 }
+
+#[inline(always)]
+pub(super) fn ffpass(a: u64, _b: u64) -> u64 {
+    a
+}
+
+/// Loads the float word at `a` into both lanes of register `d`.
+#[inline(always)]
+pub(super) fn ldbf(m: &Machine, r: &mut R, d: usize, a: u32) {
+    let v = ld(m.rd(a));
+    r[d] = v;
+    r[16 + d] = v;
+}
+
+/// Float words `a + 1`, `a` into register `d` (PEy) and its twin (PEx).
+#[inline(always)]
+pub(super) fn ldp_swappedf(m: &Machine, r: &mut R, d: usize, a: u32) {
+    r[16 + d] = ld(m.rd(a));
+    r[d] = ld(m.rd(a.wrapping_add(1)));
+}
+
+/// Stores PEy register `s` at `a` and PEx at `a + 1`.
+#[inline(always)]
+pub(super) fn stp_swappedf(m: &mut Machine, r: &R, s: usize, a: u32) {
+    m.wr(a, st(r[16 + s]));
+    m.wr(a.wrapping_add(1), st(r[s]));
+}
+
+/// `r[d]` and its twin from an `f32` bit pattern.
+macro_rules! setf2 {
+    ($r:ident, $d:expr, $bits:expr) => {{
+        let v = $crate::organ::b3_bass_fw::native::fastops::ld($bits);
+        $r[$d] = v;
+        $r[16 + $d] = v;
+    }};
+}
+pub(super) use setf2;
 
 #[cfg(test)]
 mod tests {

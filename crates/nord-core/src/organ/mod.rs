@@ -242,6 +242,8 @@ pub struct OrganLayer {
     farfisa_keys: Option<Box<farfisa_keys::FarfisaKeys>>,
     /// Opt-in B3 Bass processor stage (`set_b3_bass_processor`, `b3_bass_stage.rs`).
     b3_bass_processor: bool,
+    /// Bit identical Bass routines instead of the default fast f64 ones (`set_b3_bass_exact`).
+    b3_bass_exact: bool,
     /// Opt-in firmware percussion dry gain 0.7 (`percussion_fw_gain.rs`, `--b3-percussion-gain`).
     percussion_fw_gain: bool,
     b3_bass: Option<Box<b3_bass_stage::B3BassStage>>,
@@ -348,6 +350,7 @@ impl OrganLayer {
             farfisa_keys: None,
             farfisa_processor: false,
             b3_bass_processor: false,
+            b3_bass_exact: false,
             percussion_fw_gain: false,
             b3_bass: None,
             b3_fw_processor: false,
