@@ -28,6 +28,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 import program_rank
+import smp_bus_levels
 
 # Voice record, 8 words, stride 1 (D175): the lanes are interleaved (even words left, odd words
 # right) and an arp step with pan R sounds on the odd lane only; the old window `0xC1F89:4:2`
@@ -90,6 +91,7 @@ def live_command(
     chips: list[str] | None = None,
     key_ticks: int | None = None,
     log: Path | None = None,
+    bus: int | None = None,
 ) -> list[str]:
     """`arm_dsp_live.py` command line of one run (census, or with the SY return path).
 
@@ -113,6 +115,8 @@ def live_command(
         if log is not None:
             cmd += ["--log", str(log)]
         key_ticks = max(key_ticks or 0, SMP_KEY_TICKS)
+    if bus is not None and "SMP0" in chips:  # layer bus beside the ring tap (D235)
+        cmd += ["--bus-tap", hex(bus), "--bus-side"]
     if key_ticks:
         cmd += ["--key-ticks", str(key_ticks)]
     return [*cmd, "--return-path"] if audio else cmd
@@ -192,11 +196,47 @@ def run_live(
         return extract(json.loads(out.read_text("utf-8")))
 
 
+def piano_layers(expect: dict | None) -> list[str]:
+    """Bus layers (`A`, `B`) of a program that sound at the key: piano layers of scene I with a
+    key zone gain and a stored level above 0 (`tools/program_expect.py` lines)."""
+    layers = (expect or {}).get("layers", {})
+    return [
+        k.upper()
+        for k in ("a", "b")
+        if (v := layers.get(f"piano_{k}")) and v["gain"] > 0 and v["level"] > 0
+    ]
+
+
+def run_bus(
+    ns: argparse.Namespace, program: Path, chips: list[str], layer: str
+) -> dict | None:  # pragma: no cover
+    """One live run with the bus tap of a piano layer; the held-window levels of its bus file."""
+    with tempfile.TemporaryDirectory() as tmp:
+        log = Path(tmp) / "log"
+        cmd = live_command(
+            ns, program, Path(tmp) / "run.json", False, chips, None, log,
+            smp_bus_levels.LAYER_BUS[layer],
+        )  # fmt: skip
+        r = subprocess.run(cmd, capture_output=True, text=True, check=False)  # noqa: S603
+        bus = log / "smp_bus.f32"
+        if r.returncode != 0 or not bus.exists():
+            return None
+        return smp_bus_levels.bus_levels(bus.read_bytes())
+
+
 def record(
-    ns: argparse.Namespace, program: Path, audio: bool, chips: list[str], key_ticks: int | None
+    ns: argparse.Namespace,
+    program: Path,
+    audio: bool,
+    chips: list[str],
+    key_ticks: int | None,
+    layers: list[str] | None = None,
 ) -> dict:  # pragma: no cover
-    """Census record, plus the return-path run for the programs listed in `--audio-for`."""
+    """Census record, plus the return-path run for the programs listed in `--audio-for` and, with
+    `--bus-layers`, one bus tap run per sounding piano layer."""
     rec = {"entry": entry_of(program), "census": run_live(ns, program, False, chips, key_ticks)}
+    if layers and "SMP0" in chips:
+        rec["bus"] = {k: run_bus(ns, program, chips, k) for k in layers}
     rec["audio"] = run_live(ns, program, True, chips, key_ticks) if audio else None
     rec["chips"] = chips
     rec["key_ticks"] = key_ticks
@@ -228,6 +268,9 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - needs the 
     for name in ("fw-dir", "eeprom", "backup", "pno1", "pno2", "sy", "live"):
         ap.add_argument(f"--{name}", type=Path, required=True)
     ap.add_argument("--smp", type=Path, help="SMP image: piano programs also run the SMP chip")
+    ap.add_argument("--bus-layers", action="store_true",
+                    help="with --smp and --expect: one extra run per sounding piano layer with the "
+                    "layer bus tap; record field `bus` (held-window levels)")  # fmt: skip
     ap.add_argument("--audio-for", type=Path, help="file with one backup entry name per line")
     ap.add_argument("--native", type=Path, required=True, help="program_rank lines (engines)")
     ap.add_argument("--expect", type=Path, help="program_expect.py lines (arp: longer hold)")
@@ -260,6 +303,7 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - needs the 
                 entry_of(p) in audio,
                 chips_for(engine_of[entry_of(p)], ns.smp is not None),
                 key_ticks_for(expect.get(entry_of(p))),
+                piano_layers(expect.get(entry_of(p))) if ns.bus_layers else None,
             )
             for p in todo
         ]

@@ -46,9 +46,14 @@ def test_law_table_removes_the_layer_gain():
     ]
     t = ll.law_table(rows, ex)
     assert t["pno2"]["none"]["n"] == 3 and t["pno2"]["none"]["sd"] == 0.0
-    # gaps 16.02 (level 0.5), 22.04 (0.25), 10.0 (1.0): the median is the level 0.5 row
-    assert abs(t["pno2"]["lin"]["median"] - 16.0206) < 1e-3
+    # tap x level lowers the gap: 10 - 6.02 (level 0.5), 10 - 12.04 (0.25), 10.0 (1.0)
+    assert abs(t["pno2"]["lin"]["median"] - (10.0 - 6.0206)) < 1e-3
     assert t["pno2"]["lin"]["sd"] > 0.0
+
+
+def test_smp_ring_takes_layer_a_only():
+    e = layers(piano_a=(1.0, 0.5), piano_b=(1.0, 1.0))
+    assert ll.layer_gain(e, "smp", 2) == 0.25
 
 
 def test_corr():

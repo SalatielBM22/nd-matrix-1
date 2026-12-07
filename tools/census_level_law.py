@@ -10,8 +10,9 @@ three laws and reports, per tap kind, the median gap and its spread:
 * `lin`: the tap times `sum(gain * level)` of the sounding layers of the tap's engine;
 * `sq`: the tap times `sum(gain * level^2)` (the firmware layer word is `(v / 127)^2`, D87).
 
-A tap is host scale when the spread (standard deviation and 5 to 95 % span of the gap) is under
-`SPREAD_DB`. Also counts the SY ring programs that read the saturated constant.
+A tap is host scale when the standard deviation of the gap is under `SPREAD_DB` and the tap
+correlates with the native held level (`MIN_CORR`); the 5 / 95 % points are reported only. Also
+counts the SY ring programs that read the same constant.
 
     python tools/census_level_law.py --chain chain.jsonl --expect expect.jsonl --wav-dir wav
 
@@ -32,8 +33,13 @@ import census_tap_gap as cg
 SPREAD_DB = 6.0
 #: Minimum correlation of tap and native held level (dB values). ASSUMED convention of this tool.
 MIN_CORR = 0.7
-#: Engine name prefix of the layers per tap kind in the `program_expect.py` records.
-LAYERS = {"pno2": "synth", "smp": "piano", "pno1": "organ", "sy": "synth"}
+#: Layers of the program that the tap carries, per tap kind in the `program_expect.py` records.
+LAYERS = {
+    "pno2": ("synth_a", "synth_b", "synth_c"),
+    "smp": ("piano_a",),  # the SMP ring tap is layer A only (D230)
+    "pno1": ("organ_a", "organ_b"),
+    "sy": ("synth_a", "synth_b", "synth_c"),
+}
 LAWS = {"none": None, "lin": 1, "sq": 2}
 
 
@@ -41,11 +47,11 @@ def layer_gain(expect: dict, kind: str, power: int | None) -> float:
     """`sum(gain * level^power)` of the sounding layers of the tap kind (`1.0` for `power` None)."""
     if power is None:
         return 1.0
-    pre = LAYERS[kind]
+    names = LAYERS[kind]
     return sum(
         v["gain"] * v["level"] ** power
         for n, v in expect.get("layers", {}).items()
-        if n.startswith(pre) and v["gain"] > 0 and v["level"] > 0
+        if n in names and v["gain"] > 0 and v["level"] > 0
     )
 
 
@@ -73,7 +79,7 @@ def law_table(rows: list[dict], expect: dict[str, dict]) -> dict[str, dict[str, 
                     continue
                 g = layer_gain(expect.get(r["entry"], {}), kind, power)
                 if g > 0:
-                    vals.append(r["gap_db"] - cg.db(g))
+                    vals.append(r["gap_db"] + cg.db(g))
                     taps.append(r["tap_db"] + cg.db(g))
                     nats.append(r["native_held_peak_db"])
             out[kind][law] = spread(vals, corr(taps, nats))

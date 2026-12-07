@@ -16,13 +16,13 @@ Gap = tap peak in DAC terms (`x + 6.02 dB`) minus the native peak in the held wi
 |---|---|---|---|---|---|---|---|
 | PNO core 1 lane (organ) | none | 26 | +2.1 | 4.9 | -12.2 .. +7.1 | 0.7 | yes (the reference) |
 | PNO core 2 voice window | none | 159 | +16.7 | 10.2 | +3.7 .. +38.3 | 0.2 | no |
-| PNO core 2 voice window | x layer level | 159 | +16.1 | 11.3 | +0.5 .. +40.3 | 0.2 | no |
-| PNO core 2 voice window | x level^2 | 159 | +19.7 | 11.4 | +4.3 .. +41.8 | 0.2 | no |
+| PNO core 2 voice window | x layer level | 159 | +17.6 | 10.7 | +2.0 .. +39.4 | 0.2 | no |
+| PNO core 2 voice window | x level^2 | 159 | +14.2 | 11.3 | -2.9 .. +38.3 | 0.2 | no |
 | SMP ring (layer A) | none | 108 | -3.9 | 4.3 | -11.0 .. +4.3 | 0.4 | no |
-| SMP ring | x level | 108 | -4.2 | 5.1 | -11.5 .. +6.3 | 0.4 | no |
-| SMP ring | x level^2 | 108 | -4.0 | 5.4 | -11.1 .. +9.1 | 0.5 | no |
+| SMP ring | x level (layer A) | 108 | -4.5 | 4.1 | -11.1 .. +2.5 | 0.5 | no |
+| SMP ring | x level^2 (layer A) | 108 | -4.8 | 4.1 | -11.5 .. +1.5 | 0.5 | no |
 | SY ring | none | 83 | +3.7 | 5.7 | -5.6 .. +14.8 | 0.2 | no |
-| SY ring | x level, x level^2 | 83 | +1.4 / +2.8 | 6.2 / 6.6 | -8.2 .. +15.1 | 0.0 | no |
+| SY ring | x level, x level^2 | 83 | +6.5 / +4.0 | 7.1 / 7.0 | -5.0 .. +20.0 | 0.0 | no |
 
 Only programs with a held native window and a sounding tap count. Layers: scene I, key zone gain > 0 and level > 0 (`program_expect.py`).
 
@@ -32,7 +32,7 @@ Only programs with a held native window and a sounding tap count. Layers: scene 
 |---|---|---|---|
 | (a) SY ring | **Not saturation: a stalled voice.** Live run of Hybrid Str Whl (key 60, 1,500 ticks, `--return-path`, 2026-12-07): voice 0 reaches the playing state `0x1C0851` at tick 901 and stays, 1,627 audible ticks, ring peak 0.05394, RMS 0.0430 (a flat level, not a waveform), but the step word `DM(0x9242D)` stays 0 and `source_frames` is 0.0, so the voice re-reads one source frame. 77 of the 98 nonzero SY peaks carry the same 0.053942 | the tap holds a DC value of the stalled voice, the same in every program: no program level, no sample level. A pre-clamp word would read the same DC | the writer of the pitch table entry `e` (OQ22, [sy-pitch-entry-writer](sy-pitch-entry-writer.md): 0 writes found, the ARM fills it on hardware; the `sy-pitch-e` work); until the step word is nonzero no SY tap can be host scale. [sy-live-chip](sy-live-chip.md) s4 recorded the same 0 step word for Choir. Not done |
 | (b) PNO core 2 after the layer gain | the voice window `0xC1F89` is the synth voice record; the layer gain lives in the FX core (rows 17..19, `synth-layer-level-law.md` s3), not in PNO core 2, and the FX unit is not a live chip in the harness. The layer word applied offline (above) does not help: SD 10 to 11 dB, corr 0.2, also for the 48 single layer, no arp programs (SD 10.4) | the 10 dB spread is not the layer level: amp envelope shape, velocity and filter state between the voice record and the output, plus the three synth layers sharing one record | a live FX core 1 chip behind PNO core 2 (`sharc-fxlive` exists; the FX chain is the work of `lle-fx-chain`, PR #808, not touched here) and a tap on its post-gain bus |
-| (c) SMP with the program level | the ring is layer A before the chain and only the first ~2,300 frames (53 ms, `smp-bus-tap.md` s4); the level laws change the median by under 0.5 dB and the SD gets worse (4.3 to 5.4) | the program level is not what separates the programs; the native side has the piano timbre chain and velocity | the SMP bus tap over the whole note (`--bus-tap`; today one run per program and layer) |
+| (c) SMP with the program level | the ring is layer A before the chain and only the first ~2,300 frames (53 ms, `smp-bus-tap.md` s4); with the layer A level law the SD drops a little (4.3 to 4.1) and the correlation rises from 0.4 to 0.5, still under 0.7 | the program level is not what separates the programs; the native side has the piano timbre chain and velocity | the SMP bus tap over the whole note (`--bus-tap`; today one run per program and layer) |
 | (d) layer B and mixed engines | not measured here: layer B needs one run per bus address (`rec[-18]`, `smp-bus-tap.md` s5) and the mixed programs a common post gain bus | | a harness change in `program_rank_chain.py` to run the `B` bus tap per layer; hours of CPU per census (about 3 min per piano program) |
 
 Other beans: the 7 SAMPLE programs with a silent SY ring (`ns4-ciwx`) and the 5 wavetable programs at +14 dBFS (`ns4-8lfz`) are unchanged by this note: no new tap exists to report on them.
