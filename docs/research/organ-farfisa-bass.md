@@ -555,6 +555,8 @@ Checked: 2026-12-07. Sources: the `b3_bass_fw` sources, the OS v1.66 update file
 
 Output hashes equal: `organ_fw_bench` Bass `0xd1d697626e610cb9`, Farfisa `0x022b186501a4479b`; `ns4 bench` `organ-bass` `0xbbf43b14e7fca9f2` (the D208 value `0xd9cddec340656bbf` predates later changes: the baseline binary prints the same new value), `organ-farfisa` `0x52b43cab6802d9dc`, default `0x6475bda3f4b988fb`. **Budget: not met.** The processor gains only 1.2 to 1.6 times (lattice 3.7 us and output stage 3.3 us per call, dominated by the `f40` add and multiply and `float_by`).
 
+**Quiet host.** On a quieter host the native routines alone take 5.1 us (generator, of which the oscillator bank 4.5) and 5.4 us (processor) per call, about 0.6 ms of a 128 frame block; the rest of the 1.68 ms is the scene around the stage. One range check per word pair in loads and stores measured no gain (not kept).
+
 **Guard.** `fits()` compares row fingerprints (v1.66), `ready()` the register constants at every call; otherwise the interpreter runs.
 
 ## Implications
