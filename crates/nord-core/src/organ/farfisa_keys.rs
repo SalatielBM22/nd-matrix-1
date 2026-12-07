@@ -19,7 +19,7 @@
 
 use super::b3_bass_stage::cubic;
 use super::farfisa_fw::{from_env, FarfisaFw, FarfisaImage, RING_LEN};
-use super::farfisa_wheels::{rows_of, FarfisaWheels, DSP_FRAME_RATE, OSCILLATORS, ROWS};
+use super::farfisa_wheels::{FarfisaWheels, DSP_FRAME_RATE, OSCILLATORS, ROWS};
 use super::{OrganLayer, OrganModel, ToneWheelSource};
 
 /// Keys `24..=108` carry key-down words inside their sums (VERIFIED, research s7).
@@ -115,13 +115,10 @@ impl FarfisaKeys {
         }
         for frame in 0..2 {
             self.wheels.advance_rows(&mut self.rows);
-            for (r, row) in self.rows.iter().enumerate() {
-                for (n, &y) in row.iter().enumerate().take(OSCILLATORS) {
-                    if r < rows_of(n) {
-                        self.ring[12 * r + n] = y;
-                    }
-                }
-            }
+            // the ring index `12 r + n` is the flat index of `rows[r][n]`, and the `RING_LEN` words
+            // are exactly the (row, oscillator) pairs the ladders have
+            self.ring
+                .copy_from_slice(&self.rows.as_flattened()[..RING_LEN]);
             self.fw.set_ring(frame, &self.ring);
         }
         self.fw.step()
@@ -233,6 +230,23 @@ impl OrganLayer {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_ring_is_the_flattened_row_table_without_the_missing_ninth_rows() {
+        // `call` copies `rows.as_flattened()[..RING_LEN]` into the ring: the ring index `12 r + n`
+        // of every (row, oscillator) pair a ladder has must be exactly `0..RING_LEN`, and the
+        // pairs a ladder lacks (row 8 of oscillators 2 to 11) lie behind it
+        use super::super::farfisa_wheels::rows_of;
+        let pairs = |present: bool| -> Vec<usize> {
+            (0..ROWS)
+                .flat_map(|r| (0..OSCILLATORS).map(move |n| (r, n)))
+                .filter(|&(r, n)| (r < rows_of(n)) == present)
+                .map(|(r, n)| 12 * r + n)
+                .collect()
+        };
+        assert_eq!(pairs(true), (0..RING_LEN).collect::<Vec<_>>());
+        assert!(pairs(false).iter().all(|&k| k >= RING_LEN));
+    }
 
     #[test]
     fn idle_stage_is_silent_and_a_key_makes_it_active_until_the_ring_down_ends() {
