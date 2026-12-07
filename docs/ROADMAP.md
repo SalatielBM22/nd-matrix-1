@@ -258,6 +258,7 @@ The ticks below mean the model exists and is tested. Which parts match the firmw
 - [x] Model to path map: B3 = generator `0x121BBE` + processor `0x121E2B`, Vox = `0x12272D` + `0x1229B3`, Pipe = `0x122620` + `0x12268F` ([D21](DECISIONS.md#d21-organ-model-to-dsp-path-map), [b3-generator](research/b3-generator.md), [organ-post-stage](research/organ-post-stage.md))
 - [x] B3 pitch ladder (bit exact) and wheel tables as opt-in `ToneWheelSource::B3Wheels` ([organ-engine](specs/organ-engine.md) s3.1.6)
 - [x] Vox chord end to end in the oracle (`sharc-pass`)
+- [x] Vox firmware path (tone word, `K = 1.7` EMPIRICAL) is the default organ source; `--legacy-vox` opts out ([D292](DECISIONS.md#d292-the-vox-firmware-path-tone-word-k-17-is-the-default-organ-source-legacy-vox-opts-out), [organ-vox-level](research/organ-vox-level.md))
 - [x] B3: per-key footage weights and per-wheel amplitudes from the captured key-down, frame rate settled ([organ-keydown-weights](research/organ-keydown-weights.md))
 - [x] Pipe video gap: Pipe2 lines match the oracle to 0.00 dB on three chords in both weight modes (`organ/pipe_lines.rs`); the Space Drama II clip is synth-dominated (`tools/mix_fit.py`), default and `render_hash` unchanged ([pipe-video-gap](research/pipe-video-gap.md))
 - [ ] Pipe-only hardware clip, organ level `L` and the Pipe weight scale (Legacy bus +14.4 dB over the ARM weight unit), wheel steps from the ARM increment words ([pipe-video-gap](research/pipe-video-gap.md) follow-ups)

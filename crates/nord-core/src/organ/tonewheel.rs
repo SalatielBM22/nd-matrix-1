@@ -95,6 +95,12 @@ impl OrganLayer {
 
     /// Tone source in force: [`ToneWheelSource::resolve`] of the layer's source and model.
     pub fn effective_tone_source(&self) -> ToneWheelSource {
+        if self.legacy_vox
+            && self.model == super::OrganModel::Vox
+            && self.tonewheel_source == ToneWheelSource::ModelDefault
+        {
+            return ToneWheelSource::Legacy;
+        }
         self.tonewheel_source.resolve(self.model)
     }
 
@@ -371,7 +377,6 @@ mod tests {
         // B3 (default), Vox, Farfisa (even when Firmware is forced): the float-phase sine path
         for (model, source) in [
             (OrganModel::B3, ToneWheelSource::ModelDefault),
-            (OrganModel::Vox, ToneWheelSource::ModelDefault),
             (OrganModel::Farfisa, ToneWheelSource::Firmware),
             (OrganModel::Pipe1, ToneWheelSource::Legacy),
         ] {
@@ -383,6 +388,11 @@ mod tests {
             assert_eq!(first[10], 0.0); // sin(0): phase is read before it advances
             assert_eq!(o.tone_bank.sample_rate(), 48_000.0, "{model:?}");
         }
+        // Vox keeps the float path only through the D292 opt-out
+        let mut o = OrganLayer::new(48_000.0);
+        o.model = OrganModel::Vox;
+        o.legacy_vox = true;
+        assert_eq!(o.effective_tone_source(), ToneWheelSource::Legacy);
     }
 
     #[test]
