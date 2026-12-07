@@ -30,3 +30,10 @@ def test_windows_cover_the_instance_the_ring_and_the_type_table_only():
 
 def test_committed_csv_regenerates_the_committed_rust_file():
     assert rc.RUST.read_text(encoding="utf-8") == rc.rust_file(rc.read_csv(rc.DATA))
+
+
+def test_table_words_are_rebased_on_the_committed_words():
+    r = rows(7, 0, {0x9438E: 0x6452}) + rows(7, 1, {0x9438E: 0x6420, 0xC1A2D: 7})
+    out = rc.reduce_rows(r, {7: {0x9438E: 0xC0001452}})
+    assert (7, 1, 0x9438E, 0xC0001420) in out
+    assert (7, 1, 0xC1A2D, 7) in out

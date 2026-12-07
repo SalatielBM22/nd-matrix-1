@@ -71,6 +71,19 @@ impl BusNode for SyNode {
         true
     }
 
+    fn load_ext(&mut self, base: u32, words: &[u32]) -> bool {
+        // `enable_epchain` starts a fresh model: switch it on once, later loads add to it
+        if self.core.epchain().is_none() {
+            self.core.enable_epchain();
+        }
+        if let Some(ep) = self.core.epchain() {
+            ep.load_words(base, words);
+        }
+        self.model.staging_refill = false;
+        self.model.pcm_feeds.clear();
+        true
+    }
+
     fn set_bus_tap(&mut self, tap: crate::runner::live_bus::BusTap) -> bool {
         self.model.bus_tap = Some(tap);
         true
@@ -214,5 +227,29 @@ mod tests {
         );
         // the identity page table the ISR adds to the position
         assert_eq!(n.core.dm_read(0xB2000 + 12).unwrap(), 12 * 0x4000);
+    }
+
+    #[test]
+    fn external_words_load_at_their_address_and_the_page_table_is_left_alone() {
+        let mut n = SyNode::new("sy", core_with_rti_vectors(), SyModel::new(1), vec![], 1);
+        n.model.pcm_feeds = vec![super::super::pcm_feed::PcmFeed::new(0, vec![0.5; 4])];
+        n.core.dm_write(0xB2000 + 3, 0x1234).unwrap();
+        assert!(n.load_ext(0x0C00_0000 + 0xC000 + 0x20, &[5, 6]));
+        assert!(
+            n.load_ext(0x0C00_0000 + 0x10000 + 0x20, &[7]),
+            "a second load keeps the first"
+        );
+        assert!(!n.model.staging_refill && n.model.pcm_feeds.is_empty());
+        let ep = n.core.epchain().expect("chain model on");
+        assert_eq!(
+            [0, 1, 2].map(|k| ep.read_ext(0x0C00_0000 + 0xC020 + k)),
+            [Some(5), Some(6), None]
+        );
+        assert_eq!(ep.read_ext(0x0C00_0000 + 0x10020), Some(7));
+        assert_eq!(
+            n.core.dm_read(0xB2000 + 3).unwrap(),
+            0x1234,
+            "no identity table"
+        );
     }
 }

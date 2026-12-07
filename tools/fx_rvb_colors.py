@@ -24,8 +24,8 @@ ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "docs/research/data/fx-reverb-colors.csv"
 RUST = ROOT / "crates/nord-core/src/fx/fw_rvbm_colors.rs"
 FIELDS = "type,color,dm_word,word".split(",")
-#: The types `fw_rvbm_words::TYPES` covers (6 has no trusted tap words, see the research note).
-RUST_TYPES = (2, 3, 4, 5, 7, 8, 9, 10, 11)
+#: The types `fw_rvbm_words::TYPES` covers (6: words derived in `fx_rvb_type6_words.py`).
+RUST_TYPES = (2, 3, 4, 5, 6, 7, 8, 9, 10, 11)
 #: Windows of `fw_rvbm.rs` (instance row, ring with the output filter words, type table): a
 #: delta word outside them belongs to another module and is kept in the CSV only.
 WINDOWS = ((0xC1A28, 0xC1A28 + 108), (0xE0000, 0xE0000 + 0xC60), (0x94370, 0x94370 + 0x90))
@@ -35,11 +35,20 @@ def in_window(addr: int) -> bool:
     return any(lo <= addr < hi for lo, hi in WINDOWS)
 
 
-def reduce_rows(rows: list[dict[str, str]]) -> list[tuple[int, int, int, int]]:
+#: The type table words (`0x94384 ..`): their list pointer words depend on the line length fields
+#: of the reverb record (`fx_rvb_tap_probe.py`), so a probe run holds them in its own form.
+TABLE = (0x94384, 0x943C3)
+
+
+def reduce_rows(
+    rows: list[dict[str, str]], committed: dict[int, dict[int, int]] | None = None
+) -> list[tuple[int, int, int, int]]:
     """`(type, color, address, word)` of every colour word that differs from the type block.
 
     The last message to an address wins (a handler may write a word twice); a colour word absent
-    from the type block counts as different.
+    from the type block counts as different. With `committed` (`{type: {address: word}}`, the
+    committed ARM type words) a changed table word is rebased: the committed word plus the
+    colour's change, so the table keeps the form of the committed words.
     """
     blocks: dict[tuple[int, int], dict[int, int]] = {}
     for r in rows:
@@ -52,7 +61,23 @@ def reduce_rows(rows: list[dict[str, str]]) -> list[tuple[int, int, int, int]]:
         base = blocks.get((t, 0))
         if base is None:
             raise ValueError(f"type {t}: no colour 0 block")
-        out += [(t, c, a, w) for a, w in sorted(words.items()) if base.get(a) != w]
+        for a, w in sorted(words.items()):
+            if base.get(a) == w:
+                continue
+            ref = (committed or {}).get(t, {}).get(a)
+            if ref is not None and TABLE[0] <= a <= TABLE[1] and a in base:
+                w = (ref + w - base[a]) & 0xFFFFFFFF
+            out.append((t, c, a, w))
+    return out
+
+
+def committed_words() -> dict[int, dict[int, int]]:
+    """The committed ARM type words (synth kind) of every type, 6 from its derived file."""
+    import fx_rvb_type6_words as t6
+
+    out = {t: t6.type_rows(t6.DATA / "fx-type-words.csv", t) for t in RUST_TYPES if t != 6}
+    with t6.OUT.open(encoding="utf-8", newline="") as fh:
+        out[6] = {int(r["dm_word"], 16): int(r["word"], 16) for r in csv.DictReader(fh)}
     return out
 
 
@@ -120,6 +145,9 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("--capture", type=Path, nargs="+", help="raw capture CSVs; later files win")
     ap.add_argument("--check", action="store_true")
+    ap.add_argument(
+        "--rebase", action="store_true", help="rebase table words on the committed words"
+    )
     ns = ap.parse_args(argv)
     if ns.capture:
         merged: dict[int, list[dict[str, str]]] = {}
@@ -129,7 +157,8 @@ def main(argv: list[str] | None = None) -> int:
                 for r in csv.DictReader(fh):
                     per_type.setdefault(int(r["type"]), []).append(r)
             merged.update(per_type)
-        write_csv(DATA, reduce_rows([r for t in sorted(merged) for r in merged[t]]))
+        committed = committed_words() if ns.rebase else None
+        write_csv(DATA, reduce_rows([r for t in sorted(merged) for r in merged[t]], committed))
     text = rust_file(read_csv(DATA))
     if ns.check:
         if not RUST.exists() or RUST.read_text(encoding="utf-8") != text:

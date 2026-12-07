@@ -75,3 +75,33 @@ the firmware computes from the real file (VERIFIED, one sample, note 60). Neithe
 writer of `e` is still unfound (tenth negative result for the ARM side); `with_pitch_entry` stays.
 Next: the SY side (does the SY DMA the sample header from the flash pages the ARM mounted into
 `e`?), which needs the SY DSP model to read real flash pages.
+
+## The SY on the flash the ARM mounted (follow-up 3)
+
+Checked 2026-12-07. Tests: `crates/nord-lle/tests/sy_real_flash.rs`. New model hook:
+`BusNode::load_ext` (SY node: words into the external-port memory, page table left to the ARM).
+
+| Finding | Evidence |
+|---|---|
+| Packing two halfwords per word, high first, puts the 8026 words of `stream_words(sample, 60, 100)` at logical word `CHAIN_STREAM_START + 7` of the laid out file with 7 zero words before: the ARM's start word (page 12, position `0x2C60`) needs no shift | `the_flash_pages_hold_the_stand_ins_stream_word_for_word_at_the_arms_start_word` (VERIFIED, replaces the EMPIRICAL order of follow-up 2) |
+| The ARM's own table upload is `DM(0xB2000 + p) = (3 + p) * 0x4000` for the 17 blocks laid out from block 3, so the sorted block table maps file page `p` to its block | test 3 |
+| SY with the flash pages as bank 3 memory and the golden stand-in ARM plays as before (no error, output peak > 0) | test 2 (control) |
+| SY on real flash + real ARM (booted against the flash, pool object bound, no `with_pitch_entry`), 2500 ticks, note 60: **no store changes `DM(0x93500..0x935EA)` (the only stores are four zeros over zeros at `0x935E2..0x935E5`, pc `0x1C0C8D`, the chain builder's TCB loop); the 160 words of `e` end as they began; step word 0; the voice output is silent** | test 3 |
+
+Harness lessons (each cost a wrong first result): `Core::enable_epchain` starts a fresh model, so a
+second call wipes the external memory loaded before (`load_ext` enables it once); the SY model has no
+flash on its bus, so the ARM's flash traffic to it (claim `DM(0x93DF6)`, read service `DM(0xB6000/1)`,
+checksum words `DM(0xB650F..0xB661F)`, descriptor words `DM(0..0xFF)`, bank 1/2 stores) is dropped from
+its message stream, otherwise the SY runs its own read service and spins at `0x1C087F`; mapped words
+past the stroke's last word (real file data) make the unpacker spin at `0x1C12DD` in earlier runs
+that loaded one page at a time, which is not seen once every page is loaded.
+
+Scope of the negative: it holds for this filtered 2500-tick playback run only. `block_words` leaves
+out each physical page header (the first `0x20` words of a page), and the ARM's flash-service and
+checksum messages to the SY are dropped (`NoFlashTraffic`), so a writer that needs those paths was
+not exercised; they are untested, not excluded.
+
+Verdict: **eleventh negative result** for the modelled playback path: with the real file, real page
+table and real ARM the SY gets no `e` from anyone and plays nothing without the stand-in entry. Still
+open: a writer on the unmodelled paths above, the SMP gate trigger (OQ22), or the stand-in being the
+real thing (an `e` computed by the SY from data the ARM sends that the harness does not model).

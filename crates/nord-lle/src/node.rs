@@ -213,6 +213,13 @@ impl BusNode for TierNode {
         }
     }
 
+    fn load_ext(&mut self, base: u32, words: &[u32]) -> bool {
+        match &mut self.body {
+            Body::Pass(n) => n.load_ext(base, words),
+            Body::Other(n) => n.load_ext(base, words),
+        }
+    }
+
     fn set_bus_tap(&mut self, tap: nord_sharc::runner::live_bus::BusTap) -> bool {
         match &mut self.body {
             Body::Pass(n) => n.set_bus_tap(tap),
