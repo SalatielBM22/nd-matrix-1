@@ -21,4 +21,4 @@ Close the census gap causes.
 Default flips without the owner's OK.
 
 **Summary of Changes**
-First result (docs/research/host-scale-taps.md): the layer level (firmware (v/127)^2 x key zone gain) applied to the PNO core 2, SMP and SY taps does not make any of them host scale (SD 4 to 11 dB, corr 0.0 to 0.5); `tools/census_level_law.py` repeats the test. No new harness tap yet: SY pre-clamp word, FX post-gain bus behind PNO core 2 and the SMP bus tap per layer are the next steps (one session each).
+First result (docs/research/host-scale-taps.md): the layer level (firmware (v/127)^2 x key zone gain) applied to the PNO core 2, SMP and SY taps does not make any of them host scale (SD 4 to 11 dB, corr 0.0 to 0.5); `tools/census_level_law.py` repeats the test. No new harness tap yet: SY (not saturated: the voice is stalled, step word 0, blocked on the pitch entry, OQ22), FX post-gain bus behind PNO core 2 and the SMP bus tap per layer are the next steps (one session each).
