@@ -8,7 +8,7 @@ Tags: **EMPIRICAL** (one run per program, key 60 velocity 100, the census inputs
 
 ## 1. Short answer
 
-**No tap became host scale in this session.** The layer level (firmware word `(v / 127)^2`, VERIFIED D87, times the key zone gain) applied to the existing taps does not tighten any of them, so the missing scale is not the layer gain alone. No new live harness run was made; no tap code was added to the harness. What the session adds is the measurement that rules the cheap route out and the tool that repeats it.
+**No tap became host scale in this session.** The layer level (firmware word `(v / 127)^2`, VERIFIED D87, times the key zone gain) applied to the existing taps does not make any of them host scale: PNO core 2 and SY stay at SD 7 to 11 dB and corr 0.0 to 0.2; only the SMP ring improves a little (SD 4.3 to 4.1 dB, corr 0.4 to 0.5, still under 0.7). So the missing scale is not the layer gain alone. The harness gained an opt-in `--bus-layers` run (SMP layer bus taps, `tools/smp_bus_levels.py`); its census has not been run in full.
 
 Gap = tap peak in DAC terms (`x + 6.02 dB`) minus the native peak in the held window 0.0875 to 0.2375 s. "Corr" is the correlation of the tap (law applied) with the native held peak, both in dB. Host scale needs SD < 6 dB **and** corr >= 0.7 (a saturated tap has a small spread and no level).
 
