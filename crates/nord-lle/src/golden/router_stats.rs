@@ -19,6 +19,11 @@ pub fn enabled() -> bool {
     std::env::var("NS4_LLE_ROUTER_STATS").is_ok_and(|v| on(&v))
 }
 
+/// The text to print after a run: `None` when the switch `on` is off.
+pub fn report(on: bool, r: &Router) -> Option<String> {
+    on.then(|| format(r))
+}
+
 /// The counters as text, one line each.
 pub fn format(r: &Router) -> String {
     let name = |c: u8| CHIP_NAMES.get(c as usize).copied().unwrap_or("?");
@@ -30,7 +35,7 @@ pub fn format(r: &Router) -> String {
         s += &format!("delivered {} core {core}: {n}\n", name(comm));
     }
     s += &format!(
-        "skipped {} counted {} l2_forwarded {} (to core 2, not in delivered) l2_dropped {}\n",
+        "skipped {} counted {} l2_forwarded {} (counted in the core 1 seen bucket, delivered to core 2, not in delivered) l2_dropped {}\n",
         r.skipped, r.counted, r.l2_forwarded, r.l2_dropped
     );
     s
@@ -50,6 +55,13 @@ mod tests {
         assert!(t.contains("seen FX bucket core 2 path 2: 7\n"), "{t}");
         assert!(t.contains("delivered PNO core 1: 3\n"), "{t}");
         assert!(t.contains("skipped 1 counted 0 l2_forwarded 0"), "{t}");
+    }
+
+    #[test]
+    fn the_report_exists_only_when_the_switch_is_on() {
+        let r = Router::default();
+        assert_eq!(report(false, &r), None);
+        assert_eq!(report(true, &r), Some(format(&r)));
     }
 
     #[test]
