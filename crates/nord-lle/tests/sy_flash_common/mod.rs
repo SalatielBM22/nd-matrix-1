@@ -2,6 +2,8 @@
 //! block header writer and the directory lookup of the sample manager.
 #![allow(dead_code)]
 
+pub mod lay_out;
+
 use nord_arm::machine::flash_dev::FlashDevice;
 use nord_arm::machine::idle::IdleStats;
 use nord_arm::machine::{Hook, Machine, Stop};
