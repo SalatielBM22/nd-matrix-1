@@ -4,7 +4,7 @@
 //! per `(comm, core)` delivered to a node (`delivered`), plus the skipped, counted and L2
 //! counters of [`crate::route::Router`]. `seen` is the bucket the router classified a message
 //! into, not always the core that received it: an L2 window store (`0x20000000..0x28000000`) is
-//! classified as core 1 and forwarded to core 2 of the same chip, and is counted under
+//! classified as core 1 and forwarded to core 2 of the same chip when the chip has one (else counted under `l2_dropped`), and is counted under
 //! `l2_forwarded`, not under `delivered`. An experiment aid for "does the ARM address this core
 //! at all" questions (`docs/research/lle-amp-stage.md`, addendum 14).
 use crate::route::{Router, CHIP_NAMES};
@@ -35,7 +35,7 @@ pub fn format(r: &Router) -> String {
         s += &format!("delivered {} core {core}: {n}\n", name(comm));
     }
     s += &format!(
-        "skipped {} counted {} l2_forwarded {} (counted in the core 1 seen bucket, delivered to core 2, not in delivered) l2_dropped {}\n",
+        "skipped {} counted {} l2_forwarded {} (counted in the core 1 seen bucket, forwarded to core 2, not in delivered; no core 2 node: l2_dropped) l2_dropped {}\n",
         r.skipped, r.counted, r.l2_forwarded, r.l2_dropped
     );
     s
