@@ -29,7 +29,7 @@ Tags: **EMPIRICAL** (one run, one note, harness numbers).
 
 ## 2. Ranking
 
-Full ranked list: the CSV (hard flags first, then by absolute residual after removing the median of the tap kind). The 20 worst by this ranking are almost all tap-scale artefacts (causes 1 to 4); the rows that carry information are in the cause table.
+Full ranked list: the CSV (hard flags first, then by absolute residual after removing the median of the tap kind). The 20 worst by this ranking are almost all tap-scale artefacts (causes 1, 3 and 6; cause 4 is unresolved); the rows that carry information are in the cause table.
 
 ## 3. Top 10 causes
 
