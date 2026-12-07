@@ -557,6 +557,8 @@ Output hashes equal: `organ_fw_bench` Bass `0xd1d697626e610cb9`, Farfisa `0x022b
 
 **Quiet host.** On a quieter host the native routines alone take 5.1 us (generator, of which the oscillator bank 4.5) and 5.4 us (processor) per call, about 0.6 ms of a 128 frame block; the rest of the 1.68 ms is the scene around the stage. One range check per word pair in loads and stores measured no gain (not kept).
 
+**Fast mode (D299, default when the stage is on).** `native/osc_fast.rs`, `proc_dot_fast.rs`, `proc_lat_fast.rs` and `proc_out_fast.rs` run the oscillator bank and the whole processor with float registers as `f64` (hardware add and multiply); `fastops.rs` rounds to the 32 bit significand and the stored `f32` only at stores. The scanner and the filters stay exact. Oracle chord, 400 calls: 13 of 83,200 oscillator words differ, all by one stored ulp; oscillator 4.55 to 0.53 us per call. Whole stage over 2000 calls: output differs by about -99 dB RMS of the signal (worst sample -89 dB of the peak, at a transient): the lattice and filters amplify the one ulp differences, so the error is far above the 190 dB the word precision alone suggests, still below audibility. `--b3-bass-exact on` keeps the bit identical routines (the hashes above). Measurements (release, loaded host): `organ_fw_bench` Bass 0.39 to 0.58 (exact) and 0.07 to 0.12 (fast) s of CPU per second of audio, fnv `0xcdca7dabbc0e705f`; `ns4 bench` `organ-bass` 1.5 to 2.5 ms and `organ-bass-fast` 0.69 to 1.18 ms per block (hash `0xedca4bf325b4321f`), the budget met in the quietest run.
+
 **Guard.** `fits()` compares row fingerprints (v1.66), `ready()` the register constants at every call; otherwise the interpreter runs.
 
 ## Implications

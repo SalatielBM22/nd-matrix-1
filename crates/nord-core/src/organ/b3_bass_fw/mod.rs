@@ -85,6 +85,8 @@ pub(super) struct Machine {
     native_fit: bool,
     /// Run the generator and processor as native equations (opt-in, bit identical).
     native_on: bool,
+    /// Fast mode of the native generator: not bit identical, see `native::fastops`.
+    native_fast: bool,
 }
 
 impl Machine {
@@ -109,6 +111,7 @@ impl Machine {
             main: Program::default(),
             native_fit: false,
             native_on: false,
+            native_fast: false,
         }
     }
 
@@ -207,6 +210,13 @@ impl Machine {
     pub(super) fn enable_native(&mut self) -> bool {
         self.native_on = self.native_fit;
         self.native_on
+    }
+
+    /// Fast generator mode (f64 oscillator bank, within one stored ulp of the exact one); needs
+    /// the native equations. Opt-in; the flag that reaches it from the options is a follow-up.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub(super) fn set_native_fast(&mut self, on: bool) {
+        self.native_fast = on && self.native_on;
     }
 
     /// One call of the processor with the `preset`.

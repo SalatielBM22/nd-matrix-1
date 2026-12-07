@@ -96,6 +96,11 @@ impl B3BassStage {
         }
     }
 
+    /// Switches the fast (f64) mode of the native Bass routines on or off (D299).
+    pub(super) fn set_fast(&mut self, fast: bool) {
+        self.machine.set_native_fast(fast);
+    }
+
     /// The B3 stage: generator `0x121BBE` and processor `0x121E2B` on the Bass image plus the
     /// model 0 install delta (research `b3-stage-fw.md`).
     pub(super) fn new_b3(image: &BassImage) -> Self {
@@ -254,12 +259,28 @@ impl OrganLayer {
         self.b3_bass_processor = on;
         if on {
             if let (None, Some(image)) = (&self.b3_bass, image) {
-                self.b3_bass = Some(Box::new(B3BassStage::new(image)));
+                let mut stage = B3BassStage::new(image);
+                stage.set_fast(!self.b3_bass_exact);
+                self.b3_bass = Some(Box::new(stage));
             }
             if self.b3_bass.is_some() {
                 self.set_b3_tail(false);
             }
         }
+    }
+
+    /// Chooses the exact (bit identical, slower) native Bass routines instead of the fast f64
+    /// ones, which are the default when the stage is on (`--b3-bass-exact on`, D299).
+    pub fn set_b3_bass_exact(&mut self, exact: bool) {
+        self.b3_bass_exact = exact;
+        if let Some(stage) = self.b3_bass.as_mut() {
+            stage.set_fast(!exact);
+        }
+    }
+
+    /// Whether the exact Bass routines are chosen (`--b3-bass-exact on`).
+    pub fn b3_bass_exact_on(&self) -> bool {
+        self.b3_bass_exact
     }
 
     /// `true` when the firmware Bass stage exists (the OS update file was read); `false` when it
