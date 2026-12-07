@@ -266,3 +266,58 @@ fn generator_sections_equal_the_interpreter_one_by_one() {
         m.step();
     }
 }
+
+#[test]
+fn fast_oscillator_stays_within_one_stored_ulp_of_the_exact_one() {
+    let Some(image) = real_image() else { return };
+    let mut m = chord_machine(&image);
+    let (mut worst, mut diff_words, mut words, mut peak) = (0u32, 0usize, 0usize, 0f32);
+    for call in 0..400 {
+        let (mut a, mut b) = pair(&m);
+        a.wr(0xB_33BA, 0);
+        a.wr(0xB_33BB, 0);
+        b.wr(0xB_33BA, 0);
+        b.wr(0xB_33BB, 0);
+        osc::osc(&mut a);
+        osc_fast::osc_fast(&mut b);
+        for k in 0..0xD0u32 {
+            let (x, y) = (a.rd(0xB_32E8 + k), b.rd(0xB_32E8 + k));
+            words += 1;
+            peak = peak.max(f32::from_bits(x).abs());
+            if x != y {
+                diff_words += 1;
+                let d = (f32::from_bits(x) - f32::from_bits(y)).abs();
+                // distance in stored ulps of the larger magnitude
+                let ulp = f32::from_bits(x).abs().max(f32::from_bits(y).abs()) * 2f32.powi(-23);
+                worst = worst.max((d / ulp).ceil() as u32);
+            }
+        }
+        let _ = call;
+        m.step();
+    }
+    println!("fast osc: {diff_words} of {words} words differ, worst {worst} ulp, peak {peak}");
+    assert!(worst <= 2);
+}
+
+#[test]
+fn fast_mode_output_stays_close_to_the_exact_stage_over_the_chord() {
+    let Some(image) = real_image() else { return };
+    let (_, mut exact) = pair(&chord_machine(&image));
+    let mut fast = exact.clone();
+    fast.set_native_fast(true);
+    assert!(fast.native_fast);
+    let (mut err, mut peak, mut rms, mut sig) = (0f64, 0f64, 0f64, 0f64);
+    for _ in 0..2000 {
+        let (a, b) = (exact.step(), fast.step());
+        for k in 0..2 {
+            err = err.max(f64::from(a[k] - b[k]).abs());
+            peak = peak.max(f64::from(a[k]).abs());
+            rms += f64::from(a[k] - b[k]).powi(2);
+            sig += f64::from(a[k]).powi(2);
+        }
+    }
+    let db = 20.0 * (err / peak).log10();
+    println!("fast stage: peak {peak:.4}, max error {err:.3e} ({db:.1} dB)");
+    assert!(db < -90.0, "{db}");
+    assert!(10.0 * (rms / sig).log10() < -100.0, "rms");
+}

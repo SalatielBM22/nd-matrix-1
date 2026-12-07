@@ -557,6 +557,8 @@ Output hashes equal: `organ_fw_bench` Bass `0xd1d697626e610cb9`, Farfisa `0x022b
 
 **Quiet host.** On a quieter host the native routines alone take 5.1 us (generator, of which the oscillator bank 4.5) and 5.4 us (processor) per call, about 0.6 ms of a 128 frame block; the rest of the 1.68 ms is the scene around the stage. One range check per word pair in loads and stores measured no gain (not kept).
 
+**Fast mode (prototype, opt-in, not bit identical).** `native/osc_fast.rs` runs the oscillator bank with float registers as `f64` (hardware add and multiply) and rounds to the 32 bit significand and the stored `f32` only at stores. Oracle chord, 400 calls: 13 of 83,200 oscillator words differ, all by one stored ulp. Per call (release, same host, min of 15): exact 4.55 to 4.98 us, fast 0.53 to 0.54 us (8.5x). Through the whole stage (exact scanner, filters and processor behind it) the output differs from the exact stage by -106 to -131 dB RMS over 2000 calls (worst sample -96 dB of the peak, at a transient): the lattice and filters amplify the one ulp differences, so the error is about 60 dB above the 190 dB the word precision alone would suggest, still far below audibility. The processor and the rest of the generator are not ported; the options flag that reaches `Machine::set_native_fast` is a follow-up.
+
 **Guard.** `fits()` compares row fingerprints (v1.66), `ready()` the register constants at every call; otherwise the interpreter runs.
 
 ## Implications

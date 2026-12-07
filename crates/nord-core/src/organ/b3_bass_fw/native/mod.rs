@@ -22,8 +22,10 @@
 //!
 //! Real-time safety: no allocation, lock or I/O.
 
+mod fastops;
 mod ops;
 mod osc;
+mod osc_fast;
 mod proc_dot;
 mod proc_lat;
 mod proc_out;
@@ -80,7 +82,11 @@ pub(super) fn ready(m: &Machine) -> bool {
 pub(super) fn gen(m: &mut Machine) {
     m.wr(0xB_33BA, 0);
     m.wr(0xB_33BB, 0);
-    osc::osc(m);
+    if m.native_fast {
+        osc_fast::osc_fast(m);
+    } else {
+        osc::osc(m);
+    }
     let mut r: R = [0; 32];
     scan::scan(m, &mut r);
     tail::fir(m, &mut r);
