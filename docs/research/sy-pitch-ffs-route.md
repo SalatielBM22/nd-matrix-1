@@ -35,3 +35,43 @@ The ARM never writes the window (D219 static census: 313 call sites, none addres
 export NS4_LLE_DIR=<dir with arm/bank0_CODE.bin, bank0_SRAM.bin, eeprom-sample.bin>
 cargo test --release -p nord-lle --test sy_flash_mount
 ```
+
+## Status poll after a two-block mount (follow-up 1)
+
+Checked 2026-12-06. A file with two blocks makes the ARM use the DSP flash read service
+(`DM(0xB6000)` address, `DM(0xB6001)` go, claim `DM(0x93DF6)`) and then start a DSP checksum
+job: `DM(0xB6510) = 1` (ARM pc `0xC02488C4`), polled at pc `0xC0248980`. The SY idle loop
+(`0x1C0869..0x1C08CF`) runs the job at `0x1C09A9` and clears the word at `0x1C09BF`. `DspReturn`
+now clears it at once behind an attached flash, so the boot no longer hangs at its budget.
+Test: `a_two_block_file_boots_once_the_checksum_go_word_is_answered_and_the_lookup_serves_it`
+(`crates/nord-lle/tests/sy_flash_mount.rs`): lookup returns 0, descriptor word 1 = `0x10000`,
+word 4 = 2.
+
+Not modelled: the job's result words (`DM(0xB6512..0xB661C)`), buffered program commands
+0x25/0x29, and the flash window width: each flash halfword reaches the ARM as a 4-byte slot
+(`00 00 hh ll`), which the sector unpack loop at `0xC004B1A0` expects differently. The `e` writer
+is still unfound; `with_pitch_entry` stays.
+
+## A real `.nsmp4` as flash blocks (follow-up 2)
+
+Checked 2026-12-07. Test: `crates/nord-lle/tests/sy_sample_flash.rs` (needs `arm/sample.nsmp4`,
+local only).
+
+| Finding | Evidence |
+|---|---|
+| The read service stages **two flash halfwords per DM word**, the first in the high half | the DSP advances the flash address by 2 per word (`0x1C093B..0x1C093E`) and the ARM unpack loop `0xC004B1A0` stores each word as 4 bytes, most significant first; before the fix every halfword arrived as `00 00 hh ll` (EMPIRICAL: the halfword order inside a word is not told apart yet) |
+| File bytes are the block bytes after an 0x80 byte header and a 12 byte stream header (`length`, two words), read little endian as words | `0xC0094EA0` maps file offset `o` to `(o + 8 + 4)` into `0xFF80` byte data blocks (`0xC0094F04`) |
+| A 17 block `.nsmp4` (key `(1, 0..16)`, length 1,098,488) boots, the firmware lookup returns 0 with length in word 1 and 17 in word 4, and **the boot itself creates the pool object (key 1) in the sample manager, no hook** | `a_laid_out_sample_is_mounted_by_the_boot_and_known_to_the_sample_manager` |
+| The sample loader `0xC01D710C` then returns 0xA at `0xC01D71C0` (key already in the pool) | same test; a loader run after the boot does not exercise the file read |
+| The boot reads the whole file in 64 word service reads (the checksum job path) | service log (`served`) |
+| A plain `0xC0094EA0` call outside the loader does not claim the bus (`[[dev+0x58]] == 0`), so the DSP read service (gated by `DM(0x93DF6)`) is not served and the staging ring keeps the last words | trace of a direct call; the loader's own call path sets the claim |
+
+Recall against that flash (`the_flash_route_sends_the_sy_the_same_voice_words_as_the_library_stand_in`):
+the slot binder `0xC01E5978(slot list, 1)` takes the pool object the boot made (no hook), note 60
+then sends the SY **the same 17 DM writes as the stand-in run**, among them the pitch pairs
+`DM(0x9240A..0x9240F)` = `0xC, 0x2C60, 0xD, 0xB40, 0xD, 0xBE0`. So the stand-in's values equal what
+the firmware computes from the real file (VERIFIED, one sample, note 60). Neither run writes
+`DM(0x9354A + index)`: the ARM sends no message to the `e` window on this route either, so the
+writer of `e` is still unfound (tenth negative result for the ARM side); `with_pitch_entry` stays.
+Next: the SY side (does the SY DMA the sample header from the flash pages the ARM mounted into
+`e`?), which needs the SY DSP model to read real flash pages.
