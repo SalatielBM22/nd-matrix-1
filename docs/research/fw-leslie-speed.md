@@ -35,11 +35,6 @@ Equal bits: `the_single_precision_path_keeps_its_output_bits_for_every_ring`, `t
 
 The budget is **not met**: 0.90 s of CPU per second of audio is 2.4 ms per 128 frame block, three times the 0.8 ms of the whole engine (TD-14). The cost is spread over about 1,400 straight-line steps of about 5 ns (typed `V` register pairs, 835 float operations in two lanes, 475 pair loads, 203 stores); there is no hot loop to cut. The next step is an executor that does not interpret tagged registers: a planner that types every register (word or float) at generation time, resolves the constant addresses (`I1`-relative rows and the fixed windows) to memory offsets, and keeps the registers in plain `f32` / `u32` arrays, the way the B3 Bass stage was made fast (D192, D198, D208). That is a change of `tools/fx_leslie_rust_gen.py` and of the 140 KB of generated code, checked by the same oracle goldens and the fingerprints added here. Not done in this change.
 
-## Follow-ups
-
-- Typed register generator for the Leslie (above), then re-measure against the 0.8 ms block budget.
-- The earlier 8 minute render of `--leslie-ring firmware --leslie-drive program` came from a binary built with a deliberately broken window lookup (a scratch ablation), not from the Leslie; it is not reproducible on `origin/main`.
-
 ## Second attempt: f64 registers (D300, 2026-12-07): no gain, not pursued
 
 - **Checked:** 2026-12-07. **Sources (local):** a scratch `Fp` implementation on plain `f64` (registers `f64`, a store rounds to the 32 bit significand and keeps the stored `f32`, the technique of the Bass fast mode, D299) run through the same generated port, `FwLeslie::process_block` with the deterministic input of `tests_fw_leslie_speed`, 3,000 calls, best of 7, four runs on a loaded host (release). Not committed.
@@ -51,6 +46,17 @@ The budget is **not met**: 0.90 s of CPU per second of audio is 2.4 ms per 128 f
 | single precision (`FwLeslie`, what `--leslie firmware` runs) | 15.4 to 17.1 | -87.9 dB |
 | plain f64 registers | 24.6 to 27.1 | -113.5 dB |
 
-- **Result:** the f64 registers are not faster. The single precision path already is hardware float, and the 40 bit path already adds in `f64` (`fw_ext40.rs`, the integer path is only taken on a tie or a far add). A call is about 1,900 straight line steps of 5 to 8 ns each (tagged `V` registers, the window and page lookup of every access, flags per instruction); the arithmetic is a small part, so changing its format moves the time by less than the noise. Projected gain of the Bass technique here: below 1.0x (the f64 variant is 1.5x slower than single precision, because every `wd()` of a float rounds). The gate (at least 1.5x) fails and nothing was implemented.
+- **Result:** the f64 registers are not faster. The single precision path already is hardware float, and the 40 bit path already adds in `f64` (`fw_ext40.rs`, the integer path is only taken on a tie or a far add). A call is about 1,900 straight line steps of 5 to 8 ns each (tagged `V` registers, the window and page lookup of every access, flags per instruction); single precision and the 40 bit path are within 1.5x of each other although their arithmetic differs a lot, which suggests the arithmetic is a small part of a call (not profiled step by step). The f64 variant measured 7.5 us per call above the top of the single precision range (24.6 to 27.1 against 15.4 to 17.1 us, about 1.5x slower); the rounding of every float that becomes a word is a likely cause, also not profiled. Projected gain of the Bass technique here: below 1.0x. The gate (at least 1.5x) fails and nothing was implemented.
 - **Side result:** f64 registers are 25.6 dB closer to the exact path than the single precision default (-113.5 against -87.9 dB RMS) at 1.5x the cost; not worth a mode.
-- **What would pay:** the Bass route, hand written equations with untyped registers and direct memory (no tags, no lookups, constant addresses), est. 3 to 5x. It must be written by hand: a typed generator would emit more firmware derived code, which D128 forbids (`tools/fw-derived-baseline.txt` may only shrink; the generated `fw_leslie_main_*.rs` are on it). About 1,900 steps; one section at a time against the generated port as oracle, the same method as D299.
+- **What would pay:** the Bass route, hand written equations with untyped registers and direct memory (no tags, no lookups, constant addresses), est. 3 to 5x. It is safest written by hand: a typed generator would emit a second, larger set of firmware derived code, and D128 only lets that baseline shrink (`tools/fw-derived-baseline.txt`; the existing `fw_leslie_main_*.rs` are not listed there, so check `tools/check_fw_derived.py` before adding generated code). About 1,900 steps; one section at a time against the generated port as oracle, the same method as D299.
+
+## Implications
+
+- The Bass fast mode (D299) does not transfer to the firmware Leslie: its cost is the executor, not the number format. The firmware Leslie stays at about 0.90 s of CPU per second of audio (2.4 ms per 128 frame block) and the 0.8 ms budget stays unmet.
+- Single precision stays the `--leslie firmware` path; f64 registers are 25.6 dB closer to the exact path but 1.5x slower, so no mode is added.
+
+## Follow-ups
+
+- Hand written Leslie equations with untyped registers and constant addresses, one section at a time against the generated port (the D299 method), then re-measure against the 0.8 ms block budget. Not started.
+- A typed register generator (the earlier idea) only if `tools/check_fw_derived.py` accepts the generated output (D128).
+- The earlier 8 minute render of `--leslie-ring firmware --leslie-drive program` came from a binary built with a deliberately broken window lookup (a scratch ablation), not from the Leslie; it is not reproducible on `origin/main`.
