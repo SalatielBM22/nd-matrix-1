@@ -1,6 +1,6 @@
 ---
 # ns4-ndmg
-title: Offline library manager (Gerenciador ND)
+title: Offline library manager (ND Manager)
 status: in-progress
 type: feature
 priority: normal
@@ -20,7 +20,7 @@ A separate app that organizes backups and bundles without the instrument; later 
 - [x] Place from any library, move / swap, rename, clear; pending changes highlighted
 - [x] Save as a new `.ns4b`, copying the pianos / samples a placed program needs
 - [x] Export chosen programs as `.ns4pbundle` with `meta.xml`
-- [x] English code and texts (Portuguese name kept as alias); typed errors; tests for every module; spec `docs/specs/library-manager.md`
+- [x] English code and texts; typed errors; tests for every module; spec `docs/specs/library-manager.md`
 - [ ] Saved backup restored on the keyboard with Nord Sound Manager (`ns4-ktpw`)
 
 ## Out of Scope

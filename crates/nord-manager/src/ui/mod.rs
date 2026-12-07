@@ -18,7 +18,7 @@ use jobs::Job;
 use std::path::{Path, PathBuf};
 use text::{count, is_backup, is_openable};
 
-/// Name in the window title (Portuguese: "Gerenciador ND").
+/// Name in the window title.
 pub const DISPLAY_NAME: &str = "ND Manager";
 
 /// Changed slots are drawn in this colour (amber).

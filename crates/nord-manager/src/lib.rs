@@ -1,4 +1,4 @@
-//! Offline sound library manager ("ND Manager"; Portuguese name "Gerenciador ND").
+//! Offline sound library manager ("ND Manager").
 //!
 //! Opens Nord Stage 4 backups (`.ns4b`) and Sound Manager bundles (`.ns4pbundle`) without the
 //! instrument, places programs from any open library into the banks of a base backup (copying

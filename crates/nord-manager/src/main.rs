@@ -1,5 +1,5 @@
-//! `nord-manager`: window of the offline sound library manager (Portuguese name:
-//! "Gerenciador ND"). All the logic lives in the library; see `nord_manager::ui`.
+//! `nord-manager`: window of the offline sound library manager ("ND Manager").
+//! All the logic lives in the library; see `nord_manager::ui`.
 
 #![cfg_attr(not(test), windows_subsystem = "windows")]
 

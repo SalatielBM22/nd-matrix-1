@@ -1,8 +1,8 @@
-# Library Manager ("ND Manager", Portuguese name "Gerenciador ND")
+# Library Manager ("ND Manager")
 
 Offline sound library manager for Nord Stage 4 backups. It works without the instrument: it
 never talks USB, it only reads and writes archive files. Crate `crates/nord-manager`, binary
-`nord-manager`. Code, texts and tests are in English; only the product's Portuguese name is kept as an alias.
+`nord-manager`. Code, texts and tests are in English.
 
 Structure: `library` (open archives, list programs and sounds), `plan` (pending bank edits), `save`, `bundle`, `error` (`ManagerError`, one typed error with the file or entry involved), and `ui` (egui window, feature `app`: `mod` state and file opening, `top_bar`, `libraries`, `banks`, `jobs` for the background save / export, `text` for messages). `main.rs` only builds the window. A `.ns4p` that cannot be read or parsed is left out and counted in `Library::skipped_programs`, which the window reports.
 
