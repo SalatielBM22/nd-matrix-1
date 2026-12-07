@@ -70,6 +70,8 @@ pub struct DspReturn {
     pub flash: HashMap<u32, FlashDevice>,
     /// Words the emulated flash read service staged, per chip (see [`DspReturn::serve`]).
     pub served: u64,
+    /// Checksum jobs the ARM started ([`CKS_GO`]) behind an attached flash.
+    pub cks_jobs: u64,
     seen: usize,
 }
 
@@ -79,6 +81,9 @@ pub const SVC_CLAIM: u32 = 0x93DF6;
 pub const SVC_ADDR: u32 = 0xB6000;
 pub const SVC_COUNT: u32 = 0xB6001;
 pub const SVC_STAGING: u32 = 0x93FF7;
+/// DM word of the DSP checksum job (`0x1C08C8`: a non-zero word calls `0x1C09A9`, which writes 0 back
+/// at `0x1C09BF` before it reads the list at `DM(0xB6511)`). VERIFIED: SY listing `sy2.lst`.
+pub const CKS_GO: u32 = 0xB6510;
 /// Largest count one service request stages. ASSUMED limit (the staging ring is 128 words).
 pub const SVC_MAX: u32 = 128;
 /// Words one flash window read may ask for. ASSUMED limit.
@@ -95,6 +100,7 @@ impl Default for DspReturn {
             log: Vec::new(),
             flash: HashMap::new(),
             served: 0,
+            cks_jobs: 0,
             seen: 0,
         }
     }
@@ -153,6 +159,11 @@ impl DspReturn {
             self.shadow.insert((chip, 0, m.word1), m.word2);
             if m.word1 == SVC_COUNT {
                 self.serve(chip);
+            }
+            if m.word1 == CKS_GO && m.word2 != 0 && self.flash.contains_key(&chip) {
+                // the DSP clears the go word at once (`0x1C09BF`); the job itself is not modelled
+                self.shadow.insert((chip, 0, CKS_GO), 0);
+                self.cks_jobs += 1;
             }
             let off = m.word1.wrapping_sub(STATE_BASE);
             if chip == SY_CHIP && off.is_multiple_of(STATE_STRIDE) && off / STATE_STRIDE < VOICES {
@@ -332,6 +343,25 @@ mod tests {
             pc: 0,
             age: 0,
         }
+    }
+
+    #[test]
+    fn the_checksum_go_word_is_cleared_at_once_behind_a_flash_only() {
+        let mut r = DspReturn::default();
+        let go = msg(1, 3, CKS_GO, 1);
+        r.observe(&go);
+        assert_eq!(
+            r.shadow[&(3, 0, CKS_GO)],
+            1,
+            "no flash: the word stays as sent"
+        );
+        assert_eq!(r.cks_jobs, 0);
+        r.attach_flash(3, FlashDevice::sy());
+        r.observe(&go);
+        assert_eq!(r.shadow[&(3, 0, CKS_GO)], 0, "the DSP writes 0 at 0x1C09BF");
+        assert_eq!(r.cks_jobs, 1);
+        r.observe(&msg(1, 3, CKS_GO, 0));
+        assert_eq!(r.cks_jobs, 1, "a zero word starts no job");
     }
 
     #[test]

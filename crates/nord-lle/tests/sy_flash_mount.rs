@@ -70,6 +70,16 @@ fn one_block_with_a_file_header(d: &mut FlashDevice) {
     }
 }
 
+/// Two blocks keyed `(5, 0)` and `(5, 1)`: word 0 of the file header is the length `0x10000`.
+fn two_blocks(d: &mut FlashDevice) {
+    header(d, 3, FILE_ID, 0);
+    header(d, 4, FILE_ID, 1);
+    for i in 0..6 {
+        d.array.insert(3 * BLOCK_WORDS + 0x3F + i, 0);
+    }
+    d.array.insert(3 * BLOCK_WORDS + 0x40, 0x0100);
+}
+
 fn dir_of(m: &mut Machine) -> (u32, u32) {
     let manager = m.read32(SAMPLE_MANAGER);
     let device = m.read32(manager);
@@ -132,4 +142,30 @@ fn a_block_with_h1_zero_and_a_zero_file_header_passes_the_check_and_the_lookup_s
     assert!(matches!(stop, Stop::Until), "{stop:?}");
     assert_eq!(r, 0, "lookup of id 5");
     assert_eq!(m.read32(OUT), FILE_ID << 16);
+}
+
+#[test]
+fn a_two_block_file_boots_once_the_checksum_go_word_is_answered_and_the_lookup_serves_it() {
+    // VERIFIED (this test, run): the mount of a file with 2 blocks makes the ARM use the DSP flash
+    // read service (`DM(0xB6000)`, `0xB6001`, claim `0x93DF6`), write two (address, count) pairs and
+    // start the DSP checksum job with `DM(0xB6510) = 1` (pc `0xC02488C4`), then poll that word.
+    // The SY clears it at once (`0x1C09BF`, SY listing), which `DspReturn` now does behind a flash;
+    // without it the boot spins at pc `0xC0248980`. The lookup returns 0 with the length `0x10000`
+    // in word 1 of the descriptor and the block count 2 in word 4. The job's result is not modelled
+    // and the ARM does not re-class the blocks.
+    let Some(mut m) = boot_with(two_blocks) else {
+        eprintln!("SKIPPED: NS4_LLE_DIR not set or incomplete");
+        return;
+    };
+    let (device, dir) = dir_of(&mut m);
+    let d = m.dsp_return.as_ref().unwrap();
+    assert_eq!(d.cks_jobs, 1);
+    assert!(d.served > 0, "the read service was used");
+    assert!(!m.call_captures.contains_key(&RETIRE));
+    assert_eq!((m.read32(dir + 0x10), m.read32(dir + 0x14)), (0, 2));
+    let (r, stop) = m.call_preserving(LOOKUP, &[device, FILE_ID, OUT], 50_000_000);
+    assert!(matches!(stop, Stop::Until), "{stop:?}");
+    assert_eq!(r, 0);
+    let desc: Vec<u32> = (0..5).map(|i| m.read32(OUT + 4 * i)).collect();
+    assert_eq!((desc[0], desc[1], desc[4]), (FILE_ID << 16, 0x10000, 2));
 }

@@ -35,3 +35,19 @@ The ARM never writes the window (D219 static census: 313 call sites, none addres
 export NS4_LLE_DIR=<dir with arm/bank0_CODE.bin, bank0_SRAM.bin, eeprom-sample.bin>
 cargo test --release -p nord-lle --test sy_flash_mount
 ```
+
+## Status poll after a two-block mount (follow-up 1)
+
+Checked 2026-12-06. A file with two blocks makes the ARM use the DSP flash read service
+(`DM(0xB6000)` address, `DM(0xB6001)` go, claim `DM(0x93DF6)`) and then start a DSP checksum
+job: `DM(0xB6510) = 1` (ARM pc `0xC02488C4`), polled at pc `0xC0248980`. The SY idle loop
+(`0x1C0869..0x1C08CF`) runs the job at `0x1C09A9` and clears the word at `0x1C09BF`. `DspReturn`
+now clears it at once behind an attached flash, so the boot no longer hangs at its budget.
+Test: `a_two_block_file_boots_once_the_checksum_go_word_is_answered_and_the_lookup_serves_it`
+(`crates/nord-lle/tests/sy_flash_mount.rs`): lookup returns 0, descriptor word 1 = `0x10000`,
+word 4 = 2.
+
+Not modelled: the job's result words (`DM(0xB6512..0xB661C)`), buffered program commands
+0x25/0x29, and the flash window width: each flash halfword reaches the ARM as a 4-byte slot
+(`00 00 hh ll`), which the sector unpack loop at `0xC004B1A0` expects differently. The `e` writer
+is still unfound; `with_pitch_entry` stays.
