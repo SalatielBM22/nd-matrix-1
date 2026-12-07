@@ -79,6 +79,7 @@ impl B3BassStage {
         let mut machine = Machine::new();
         machine.load_image(&image.csv);
         machine.set_programs(Some(&image.gen), &image.proc);
+        machine.enable_native();
         Self {
             machine,
             state: BassState::new(),
