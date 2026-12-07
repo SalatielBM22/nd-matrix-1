@@ -171,18 +171,19 @@ def test_smp_run_gets_a_log_dir_for_the_tap_and_a_long_enough_hold() -> None:
     assert "--log" not in plain and "--key-ticks" not in plain
 
 
-def test_piano_layers_need_zone_gain_and_level() -> None:
+def test_piano_layer_is_the_bound_one() -> None:
     lay = {
         "piano_a": {"gain": 1.0, "level": 0.5},
-        "piano_b": {"gain": 0.0, "level": 0.5},
+        "piano_b": {"gain": 1.0, "level": 0.5},
         "synth_a": {"gain": 1.0, "level": 1.0},
     }
-    assert pc.piano_layers({"layers": lay}) == ["A"]
-    lay["piano_b"]["gain"] = 1.0
-    assert pc.piano_layers({"layers": lay}) == ["A", "B"]
-    lay["piano_a"]["level"] = 0.0
+    assert pc.piano_layers({"layers": lay}) == ["A"]  # the loader binds layer A
+    lay["piano_a"]["gain"] = 0.0
     assert pc.piano_layers({"layers": lay}) == ["B"]
+    lay["piano_b"]["level"] = 0.0
+    assert pc.piano_layers({"layers": lay}) == []
     assert pc.piano_layers(None) == [] and pc.piano_layers({}) == []
+    assert pc.BUS_KEY_TICKS > pc.SMP_KEY_TICKS
 
 
 def test_bus_tap_flags_only_with_the_smp_chip() -> None:

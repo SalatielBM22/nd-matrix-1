@@ -37,6 +37,23 @@ Only programs with a held native window and a sounding tap count. Layers: scene 
 
 Other beans: the 7 SAMPLE programs with a silent SY ring (`ns4-ciwx`) and the 5 wavetable programs at +14 dBFS (`ns4-8lfz`) are unchanged by this note: no new tap exists to report on them.
 
+## 2b. SMP layer bus tap pilot (opt-in `--bus-layers`, 2026-12-07)
+
+New: `program_rank_chain.py --bus-layers` adds one live run per program with the layer bus tap (`--bus-tap ADDR --bus-side`, held 6,500 ticks) and stores `bus` = `tools/smp_bus_levels.py` levels (mono, onset, held window 0.0875 to 0.2375 s). Default census unchanged. Tests: `test_smp_bus_levels.py` (5), `test_program_rank_chain.py` (2 new).
+
+Pilot: 12 piano programs with layer A (7 single layer, 5 two layer), run with 3,000 ticks (5,968 frames, held window cut at 0.137 s); two programs repeated with 6,500 ticks (12,298 frames, full window): RMS within 1 dB of the short run. Gap = tap minus native held level, in the ring scale (no DAC offset) and with the DAC convention (+6.02 dB, `x` to DAC):
+
+| Tap | n | Median gap dB | SD dB | Min .. max |
+|---|---|---|---|---|
+| ring peak (layer A, existing) | 12 | -4.6 | 2.0 | -8.3 .. -1.7 |
+| bus peak (layer A) | 12 | -6.5 | 2.7 | -9.8 .. -0.8 |
+| bus RMS (layer A) | 12 | -6.3 (**-0.3 with +6.02 DAC**) | 2.8 | -10.5 .. -2.3 |
+| bus RMS x level^2 | 12 | -7.7 | 3.7 | -15.9 .. -2.6 |
+
+Reading (EMPIRICAL, n = 12, levels 0.88 to 1.0 in most): the layer A bus is no tighter than the ring and is not improved by the program level (the 12 are near full level, so this is weak evidence for the law); its median offset to the native render is about 6 dB, which the DAC convention (`+6.02 dB`) takes to -0.3 dB. So the SMP bus is plausibly the host word of layer A before the FX; the SD of 2.8 dB is under 6 dB, but 12 programs cannot give a correlation or a verdict. **Layer B: not measurable.** The bus `0x9405A` is silent on all 5 two-layer programs: `arm_piano_bind.active_layer` binds one piano layer (the first enabled), so layer B of an A+B program never plays. `piano_layers` therefore runs only the bound layer (A, else B). A two-layer bind (layer A on core 0 and layer B on core 2, two flashes) is a harness change, not done.
+
+Next: run `--bus-layers` over the 152 layer A programs (about 6 min per program with the census run, 8 workers, about 2 h) and read the spread and correlation with `census_tap_gap`; then the two-layer bind for (d).
+
 ## 3. What this does not claim
 
 The conclusion is about the layer level law only. It does not say a host-scale tap for synth or sample is impossible: the FX input bus is the expected place and was not read. The native side is the checkout default render (not `--firmware-all`). One note, one velocity. The thresholds (SD 6 dB, corr 0.7) are conventions of the tool (ASSUMED).
@@ -44,7 +61,7 @@ The conclusion is about the layer level law only. It does not say a host-scale t
 ## Implications and follow-ups
 
 - Do not spend a census rerun on layer-level taps: the offline test shows they cannot reach host scale.
-- Next real step, one session each: (1) SY: first a nonzero step word (pitch entry `e`, OQ22, sy-pitch-e), then a post-gain tap; a pre-clamp tap alone is moot; (2) run `sharc-fxlive` behind PNO core 2 and read the post-gain bus, or take the layer rows 17..19 of FX core 1 at the hand-over; (3) SMP bus tap for layer A and B in `program_rank_chain.py`.
+- Next real step, one session each (SMP part: section 2b): (1) SY: first a nonzero step word (pitch entry `e`, OQ22, sy-pitch-e), then a post-gain tap; a pre-clamp tap alone is moot; (2) run `sharc-fxlive` behind PNO core 2 and read the post-gain bus, or take the layer rows 17..19 of FX core 1 at the hand-over; (3) SMP bus tap for layer A and B in `program_rank_chain.py`.
 - Bean `ns4-7d2q` stays open with this note as its first result; [OQ24](../OPEN-QUESTIONS.md) is unchanged.
 
 ## Reproduce

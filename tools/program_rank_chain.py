@@ -41,6 +41,10 @@ ARP_KEY_TICKS = 15_000
 # EMPIRICAL (D205, `smp-voice-pitch.md`): the pilot SMP runs hold the key 3,000 ticks; the 1,500
 # tick census hold is the plain default and is kept for the other chips.
 SMP_KEY_TICKS = 3_000
+# EMPIRICAL (bus pilot 2026-12-07): 3,000 ticks give 5,968 bus frames (0.137 s at 43,402 Hz); the
+# held window of the census convention ends 0.2375 s after the onset (10,310 frames), so a bus
+# run holds 6,500 ticks (about 12,900 frames, ASSUMED linear in the ticks).
+BUS_KEY_TICKS = 6_500
 CHAINS = ("PNO1", "PNO2", "ORG2", "SY0")
 SMP_FIELDS = ("kind", "peak_dbfs", "fundamental_cycles", "words")
 SY_FIELDS = ("prepare", "go", "peak", "audio_ticks", "first_audio_tick", "voice0_playing_tick")
@@ -197,14 +201,17 @@ def run_live(
 
 
 def piano_layers(expect: dict | None) -> list[str]:
-    """Bus layers (`A`, `B`) of a program that sound at the key: piano layers of scene I with a
-    key zone gain and a stored level above 0 (`tools/program_expect.py` lines)."""
+    """Bus layer of a program that the harness binds and that sounds at the key: `A` when piano
+    layer A sounds (key zone gain and stored level above 0, `tools/program_expect.py` lines), else
+    `B`. The loader binds one piano layer only (`arm_piano_bind.active_layer`), so layer B of a
+    two layer program is silent on its bus (pilot 2026-12-07, 4 of 4)."""
     layers = (expect or {}).get("layers", {})
-    return [
-        k.upper()
-        for k in ("a", "b")
-        if (v := layers.get(f"piano_{k}")) and v["gain"] > 0 and v["level"] > 0
-    ]
+
+    def sounds(k: str) -> bool:
+        v = layers.get(f"piano_{k}")
+        return bool(v and v["gain"] > 0 and v["level"] > 0)
+
+    return ["A"] if sounds("a") else ["B"] if sounds("b") else []
 
 
 def run_bus(
@@ -214,7 +221,7 @@ def run_bus(
     with tempfile.TemporaryDirectory() as tmp:
         log = Path(tmp) / "log"
         cmd = live_command(
-            ns, program, Path(tmp) / "run.json", False, chips, None, log,
+            ns, program, Path(tmp) / "run.json", False, chips, BUS_KEY_TICKS, log,
             smp_bus_levels.LAYER_BUS[layer],
         )  # fmt: skip
         r = subprocess.run(cmd, capture_output=True, text=True, check=False)  # noqa: S603
