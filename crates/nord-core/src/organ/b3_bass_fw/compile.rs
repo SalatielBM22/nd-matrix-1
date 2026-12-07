@@ -19,6 +19,45 @@ use super::Row;
 /// reaches the specialised arm (`fastexec.rs`). The kinds below are `tables::kind`.
 pub(super) const ALUK: i32 = 32;
 
+/// First op kind of the specialised plain loads (`LOADK + 4 * address mode + shape`, 20 kinds) and
+/// stores (`STOREK + 3 * address mode + shape`, 15 kinds); the handlers are `fastexec::load_k` and
+/// `store_k`.
+pub(super) const LOADK: i32 = 110;
+pub(super) const STOREK: i32 = 130;
+
+/// Replaces a plain load or store by its specialised kind, so the address mode and the register
+/// shape are decided at setup time and not for every item of every call. The row keeps its fields.
+fn specialise(mut r: Row) -> Row {
+    let (reg, mode, flags) = (r[1], r[2], r[5]);
+    if !(0..=4).contains(&mode) {
+        return r;
+    }
+    match r[0] {
+        K::LOAD => {
+            // 3 long word, 1 same word for both elements (`flags & 2`), 0 pair, 2 one register
+            let shape = if flags & 1 != 0 {
+                3
+            } else if reg >= 32 {
+                2
+            } else {
+                i32::from(flags & 2 != 0)
+            };
+            r[0] = LOADK + 4 * mode + shape;
+        }
+        K::STORE => {
+            // 2 long word, 1 one register (`reg >= 32`), 0 register and twin
+            let shape = if flags & 1 != 0 {
+                2
+            } else {
+                i32::from(reg >= 32)
+            };
+            r[0] = STOREK + 3 * mode + shape;
+        }
+        _ => {}
+    }
+    r
+}
+
 /// Control ops of the flat program; every other op is an item row (`tables::kind`).
 pub(super) mod ctl {
     /// `[JUMP, kind, target op]`: kind 1 always, 2 `if ne`, 3 `if eq`.
@@ -85,7 +124,7 @@ fn emit(
                         if r[0] == K::ALU {
                             r[0] = ALUK + r[2];
                         }
-                        r
+                        specialise(r)
                     })),
                     None => {
                         let start = prog.refs.len() as i32;

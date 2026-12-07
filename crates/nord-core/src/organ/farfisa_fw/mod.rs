@@ -79,9 +79,7 @@ impl FarfisaFw {
 
     /// Writes one ring frame (`frame` 0 or 1) of [`RING_LEN`] words.
     pub(super) fn set_ring(&mut self, frame: usize, ring: &[f32; RING_LEN]) {
-        for (k, &v) in ring.iter().enumerate() {
-            self.machine.wr_f(RING[frame] + k as u32, v);
-        }
+        self.machine.wr_f_run(RING[frame], ring);
     }
 
     /// Writes the raw words of both frames (golden tests): 196 words from `DM 0xC2B52`.

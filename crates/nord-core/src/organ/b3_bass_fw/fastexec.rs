@@ -19,6 +19,10 @@ const ALU_ISUB: i32 = ALUK + A::ISUB;
 const ALU_ADDI: i32 = ALUK + A::ADDI;
 const ALU_AND: i32 = ALUK + A::AND;
 const ALU_FLOATBY: i32 = ALUK + A::FLOATBY;
+const ALU_FEXT_R: i32 = ALUK + A::FEXT_R;
+const ALU_FDEP_R: i32 = ALUK + A::FDEP_R;
+const ALU_ABS: i32 = ALUK + A::ABS;
+const ALU_CLIP: i32 = ALUK + A::CLIP;
 const ALU_FEXT_I: i32 = ALUK + A::FEXT_I;
 const ALU_FDEP_I: i32 = ALUK + A::FDEP_I;
 const ALU_ASHIFT: i32 = ALUK + A::ASHIFT;
@@ -65,7 +69,45 @@ impl Machine {
     /// One item row of a compiled program (not a control op).
     #[inline(always)]
     pub(super) fn run_item(&mut self, row: &Row) {
+        // Specialised memory items (`compile::specialise`): `LOADK + 4 * address mode + shape`
+        // and `STOREK + 3 * address mode + shape`, listed in the one match so a single jump table
+        // reaches every item.
         match row[0] {
+            110 => self.load_k::<0, 0>(row),
+            111 => self.load_k::<0, 1>(row),
+            112 => self.load_k::<0, 2>(row),
+            113 => self.load_k::<0, 3>(row),
+            114 => self.load_k::<1, 0>(row),
+            115 => self.load_k::<1, 1>(row),
+            116 => self.load_k::<1, 2>(row),
+            117 => self.load_k::<1, 3>(row),
+            118 => self.load_k::<2, 0>(row),
+            119 => self.load_k::<2, 1>(row),
+            120 => self.load_k::<2, 2>(row),
+            121 => self.load_k::<2, 3>(row),
+            122 => self.load_k::<3, 0>(row),
+            123 => self.load_k::<3, 1>(row),
+            124 => self.load_k::<3, 2>(row),
+            125 => self.load_k::<3, 3>(row),
+            126 => self.load_k::<4, 0>(row),
+            127 => self.load_k::<4, 1>(row),
+            128 => self.load_k::<4, 2>(row),
+            129 => self.load_k::<4, 3>(row),
+            130 => self.store_k::<0, 0>(row),
+            131 => self.store_k::<0, 1>(row),
+            132 => self.store_k::<0, 2>(row),
+            133 => self.store_k::<1, 0>(row),
+            134 => self.store_k::<1, 1>(row),
+            135 => self.store_k::<1, 2>(row),
+            136 => self.store_k::<2, 0>(row),
+            137 => self.store_k::<2, 1>(row),
+            138 => self.store_k::<2, 2>(row),
+            139 => self.store_k::<3, 0>(row),
+            140 => self.store_k::<3, 1>(row),
+            141 => self.store_k::<3, 2>(row),
+            142 => self.store_k::<4, 0>(row),
+            143 => self.store_k::<4, 1>(row),
+            144 => self.store_k::<4, 2>(row),
             ALU_FMUL => self.alu_item::<{ A::FMUL }>(row),
             ALU_FADD => self.alu_item::<{ A::FADD }>(row),
             ALU_FSUB => self.alu_item::<{ A::FSUB }>(row),
@@ -75,6 +117,10 @@ impl Machine {
             ALU_ADDI => self.alu_item::<{ A::ADDI }>(row),
             ALU_AND => self.alu_item::<{ A::AND }>(row),
             ALU_FLOATBY => self.alu_item::<{ A::FLOATBY }>(row),
+            ALU_FEXT_R => self.alu_item::<{ A::FEXT_R }>(row),
+            ALU_FDEP_R => self.alu_item::<{ A::FDEP_R }>(row),
+            ALU_ABS => self.alu_item::<{ A::ABS }>(row),
+            ALU_CLIP => self.alu_item::<{ A::CLIP }>(row),
             ALU_FEXT_I => self.alu_item::<{ A::FEXT_I }>(row),
             ALU_FDEP_I => self.alu_item::<{ A::FDEP_I }>(row),
             ALU_ASHIFT => self.alu_item::<{ A::ASHIFT }>(row),
@@ -323,6 +369,26 @@ impl Machine {
                 f40::float_by(w(x0) as i32, w(y0) as i32),
                 f40::float_by(w(x1) as i32, w(y1) as i32),
             ),
+            A::FEXT_R | A::FDEP_R => {
+                // length and position come from the low 12 bits of the `y` register word
+                let field = |v: u32, ry: u32| {
+                    let (len, pos) = ((ry >> 6) & 63, ry & 63);
+                    if op == A::FEXT_R {
+                        f40::fext(v, len, pos, p != 0)
+                    } else {
+                        f40::fdep(v, len, pos, p != 0)
+                    }
+                };
+                (int(field(w(x0), w(y0))), int(field(w(x1), w(y1))))
+            }
+            A::ABS => (f40::abs(x0), f40::abs(x1)),
+            A::CLIP => {
+                let clip = |v: u32, lim: u32| {
+                    let lim = i64::from(lim as i32).abs();
+                    i64::from(v as i32).clamp(-lim, lim) as u32
+                };
+                (int(clip(w(x0), w(y0))), int(clip(w(x1), w(y1))))
+            }
             A::FEXT_I => (
                 int(f40::fext(w(x0), p as u32, row[4] as u32, q != 0)),
                 int(f40::fext(w(x1), p as u32, row[4] as u32, q != 0)),
@@ -391,6 +457,39 @@ mod tests {
         // skipped with a note without it
         let Some(image) = real_image() else { return };
         assert_executors_agree(&image, 600);
+    }
+
+    #[test]
+    fn the_inlined_field_abs_and_clip_operations_equal_the_reference_executor() {
+        // the operations that used to take the decode-at-run-time path: `fext` / `fdep` with the
+        // length and position in a register, `abs`, `clip`; random register files (the low 12 bits
+        // of the `y` word are the field), both sign-extension settings
+        let mut s = 0x2468_ACE1u32;
+        let mut next = move || {
+            s ^= s << 13;
+            s ^= s >> 17;
+            s ^= s << 5;
+            s
+        };
+        for op in [A::FEXT_R, A::FDEP_R, A::ABS, A::CLIP] {
+            for p in [0, 1] {
+                for _ in 0..200 {
+                    let rows = [
+                        [K::INS, 1, 0, 0, 0, 0, 0, 0],
+                        [K::ALU, 7, op, 2, 3, p, 0, 0],
+                    ];
+                    let (mut a, mut b) = (Machine::new(), Machine::new());
+                    for r in 0..32 {
+                        let v = (u64::from(next()) << 8) | u64::from(next() & 0xFF);
+                        (a.d[r], b.d[r]) = (v, v);
+                    }
+                    a.run(&rows);
+                    b.call_compiled(&compile(&rows), (0, 0));
+                    assert_eq!(a.d, b.d, "op {op} p {p}");
+                    assert_eq!((a.an, a.az), (b.an, b.az), "flags, op {op}");
+                }
+            }
+        }
     }
 
     #[test]

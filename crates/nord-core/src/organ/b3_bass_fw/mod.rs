@@ -18,6 +18,7 @@ mod f40;
 mod fast;
 mod fastexec;
 mod image;
+mod memexec;
 mod perc_oracle;
 mod plan;
 #[cfg(test)]
@@ -129,6 +130,24 @@ impl Machine {
     /// Writes a float word.
     pub(super) fn wr_f(&mut self, a: u32, v: f32) {
         self.wr(a, v.to_bits());
+    }
+
+    /// Writes the float words `v` from `a` on (one range check; words outside the window are
+    /// dropped one by one as with [`Self::wr`]).
+    pub(super) fn wr_f_run(&mut self, a: u32, v: &[f32]) {
+        let at = a.wrapping_sub(DM_BASE) as usize;
+        match self.mem.get_mut(at..at.wrapping_add(v.len())) {
+            Some(dst) => {
+                for (d, s) in dst.iter_mut().zip(v) {
+                    *d = s.to_bits();
+                }
+            }
+            None => {
+                for (k, &s) in v.iter().enumerate() {
+                    self.wr_f(a.wrapping_add(k as u32), s);
+                }
+            }
+        }
     }
 
     /// Runs decoded rows (instructions and loops) on the reference executor.
