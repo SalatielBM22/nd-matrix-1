@@ -234,6 +234,9 @@ pub fn run_engine(
     if let (Some(w), Some(c)) = (&rwatch, e.bus.nodes_mut()[rwatch_at].core_mut()) {
         w.write(c)?;
     }
+    if super::router_stats::enabled() {
+        eprint!("{}", super::router_stats::format(&e.router));
+    }
     let names = e.node_names().to_vec();
     for r in super::dm_dump::from_env()? {
         let at = names
