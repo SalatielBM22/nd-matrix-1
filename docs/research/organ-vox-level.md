@@ -50,6 +50,10 @@ Band rows of the same runs (re RMS, so independent of the level law): Vox confir
 | Attack | emulator 55 to 66 ms against 86 ms (the 3 / 17 / 47 tick timeline with an ASSUMED 1 ms tick) |
 | Shape on the clip | presence / brilliance within 3.1 dB, mid -3.0, low -4.5, sub -2.9 re RMS |
 
+## 5. Decision (D292, 2026-12-06)
+
+The owner chose option (b): the Vox firmware path is the default (`ModelDefault` on `Vox` resolves to `ToneWheelSource::Vox` and the `Firmware` level law) with `VOX_BUS_GAIN = 1.7`, EMPIRICAL. `--legacy-vox` opts out. `render_hash` changes only on Vox programs. The chain-law gap to the clip (6.0 / 6.8 dB; 11.1 dB for the shared `K = 2.8`) stays open in OQ24.
+
 ## Implications
 
 - Do not look for an organ output stage: the Vox lane is reproduced. The `K` of the three clips is a bundle of downstream and recording terms; for Vox the verified chain is 6 to 7 dB low and `K = 2.8` is 4 to 5 dB high.

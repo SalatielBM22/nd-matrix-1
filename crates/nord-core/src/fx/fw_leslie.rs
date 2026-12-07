@@ -20,6 +20,11 @@ pub struct Leslie<F: Fp> {
     core: Core<F>,
     held: Option<[f32; 2]>,
     out: [[f32; 2]; 2],
+    /// The speed and drive words last written, so that the per frame calls of the organ layer
+    /// (which sets both every frame) store a word only when it changes (the routine never
+    /// writes these words: test `redundant_word_writes_change_nothing`).
+    speed: Option<[u32; 3]>,
+    drive: Option<u32>,
 }
 
 /// Single precision path.
@@ -40,6 +45,8 @@ impl<F: Fp> Leslie<F> {
             core: Core::new(),
             held: None,
             out: [[0.0; 2]; 2],
+            speed: None,
+            drive: None,
         }
     }
 
@@ -58,7 +65,10 @@ impl<F: Fp> Leslie<F> {
 
     /// Sets the rotor speed words (`0xB2F25`, `0xB2F26`, `0xB2FA1`).
     pub fn set_speed_words(&mut self, words: [u32; 3]) {
-        self.core.set_speed_words(words);
+        if self.speed != Some(words) {
+            self.core.set_speed_words(words);
+            self.speed = Some(words);
+        }
     }
 
     /// Sets the Leslie drive as the ARM does for `Edt_OrgCom_kEffectsLeslieDrv`: the fraction
@@ -66,8 +76,19 @@ impl<F: Fp> Leslie<F> {
     /// 0 is the boot state; non-zero values add a saturating stage (about +10 dB small signal
     /// and a hard knee at drive 1, `docs/research/organ-preamp-search.md` s8).
     pub fn set_drive(&mut self, fraction: f32) {
-        self.core
-            .set_drive_words(fraction.clamp(0.0, 1.0).to_bits());
+        let word = fraction.clamp(0.0, 1.0).to_bits();
+        if self.drive != Some(word) {
+            self.core.set_drive_words(word);
+            self.drive = Some(word);
+        }
+    }
+
+    /// Test aid: stores the speed and drive words now, as every call did before the change
+    /// detection (the stored copies are left as they are).
+    #[cfg(test)]
+    pub(super) fn force_words(&mut self, speed: [u32; 3], drive: f32) {
+        self.core.set_speed_words(speed);
+        self.core.set_drive_words(drive.clamp(0.0, 1.0).to_bits());
     }
 
     /// One call: frames `[L0, R0, L1, R1]` processed in place by the firmware routine.

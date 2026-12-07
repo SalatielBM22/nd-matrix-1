@@ -364,6 +364,10 @@ pub struct FirmwareOptions {
     /// of both pairs at the lift and the single key-up start VERIFIED by the ARM run; on by
     /// default since D282, `--legacy-piano-pedal-restrike` and `--legacy-all` damp the old one).
     pub piano_pedal_restrike: bool,
+    /// `--legacy-vox`: `OrganLayer::legacy_vox`, the opt-out of the D292 default that renders the
+    /// Vox model with the firmware note bank (tone word, `0x12272D` / `0x1229B3`) at the firmware
+    /// level law (`K = 1.7`, EMPIRICAL). `--legacy-all` sets it, `--firmware-all` clears it.
+    pub legacy_vox: bool,
     /// `--firmware-piano-timbre`: `PianoLayer::firmware_timbre_gain` (the Soft / Mid / Bright timbre as
     /// the per-note gain of the firmware ROM tables, VERIFIED by the ARM run; opt-in, D22).
     pub piano_timbre_gain: bool,
@@ -530,6 +534,7 @@ impl Default for FirmwareOptions {
             pedal_cc64: true,
             piano_soft_pedal: true,
             piano_pedal_restrike: true,
+            legacy_vox: false,
             piano_timbre_gain: false,
             piano_chain_scale: false,
             piano_layer_law: true,
@@ -603,6 +608,7 @@ impl FirmwareOptions {
             pedal_cc64: false,
             piano_soft_pedal: false,
             piano_pedal_restrike: false,
+            legacy_vox: true,
             piano_layer_law: false,
             fx_rate_match: false,
             synth_layer_law: false,
@@ -640,6 +646,7 @@ impl FirmwareOptions {
             pedal_cc64: true,
             piano_soft_pedal: true,
             piano_pedal_restrike: true,
+            legacy_vox: false,
             piano_timbre_gain: false,
             piano_chain_scale: false,
             piano_layer_law: true,
@@ -786,6 +793,7 @@ impl FirmwareOptions {
         if has("--legacy-piano-pedal-restrike") {
             o.piano_pedal_restrike = false;
         }
+        o.legacy_vox |= has("--legacy-vox");
         o.piano_timbre_gain |= has("--firmware-piano-timbre");
         o.piano_chain_scale |= has("--firmware-piano-chain");
         o.piano_layer_law |= has("--firmware-piano-layer-law");
@@ -1017,6 +1025,8 @@ impl FirmwareOptions {
         engine.firmware_cc64 = self.pedal_cc64;
         engine.piano_a.firmware_pedal_restrike = self.piano_pedal_restrike;
         engine.piano_b.firmware_pedal_restrike = self.piano_pedal_restrike;
+        engine.organ_a.legacy_vox = self.legacy_vox;
+        engine.organ_b.legacy_vox = self.legacy_vox;
         engine.piano_a.firmware_timbre_gain = self.piano_timbre_gain;
         engine.piano_b.firmware_timbre_gain = self.piano_timbre_gain;
         engine.piano_a.receiver_chain_scale = self.piano_chain_scale;
@@ -1113,6 +1123,8 @@ impl FirmwareOptions {
         engine.firmware_cc64 = self.pedal_cc64;
         engine.piano_a.firmware_pedal_restrike = self.piano_pedal_restrike;
         engine.piano_b.firmware_pedal_restrike = self.piano_pedal_restrike;
+        engine.organ_a.legacy_vox = self.legacy_vox;
+        engine.organ_b.legacy_vox = self.legacy_vox;
         engine.piano_a.firmware_timbre_gain = self.piano_timbre_gain;
         engine.piano_b.firmware_timbre_gain = self.piano_timbre_gain;
         engine.piano_a.receiver_chain_scale = self.piano_chain_scale;
@@ -1410,6 +1422,9 @@ impl FirmwareOptions {
         }
         if !self.piano_pedal_restrike {
             parts.push("legacy-piano-pedal-restrike".into());
+        }
+        if self.legacy_vox {
+            parts.push("legacy-vox".into());
         }
         if self.piano_timbre_gain {
             parts.push("piano-timbre".into());
@@ -2598,6 +2613,21 @@ mod tests {
         assert_eq!(e.organ_b.tonewheel_source, ToneWheelSource::Vox);
         assert_eq!(e.synth_b.filter_engine, FilterEngine::Firmware);
         assert_eq!(e.fx_chains[6].firmware_fx, FirmwareFx::ALL);
+    }
+
+    #[test]
+    fn legacy_vox_is_the_opt_out_of_the_vox_firmware_default() {
+        let d = FirmwareOptions::default();
+        assert!(!d.legacy_vox && !FirmwareOptions::firmware_all().legacy_vox);
+        assert!(FirmwareOptions::legacy_all().legacy_vox);
+        let o = FirmwareOptions::from_args(&args(&["--legacy-vox"])).unwrap();
+        assert!(o.legacy_vox && o.summary().contains("legacy-vox"));
+        assert!(!d.summary().contains("legacy-vox"));
+        let mut e = Stage4Engine::new(48_000.0);
+        o.apply_to(&mut e);
+        assert!(e.organ_a.legacy_vox && e.organ_b.legacy_vox);
+        d.apply_to(&mut e);
+        assert!(!e.organ_a.legacy_vox && !e.organ_b.legacy_vox);
     }
 }
 

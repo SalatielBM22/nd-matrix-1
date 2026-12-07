@@ -34,9 +34,10 @@ fn farfisa_wheels_applies_to_the_farfisa_model_only() {
         ToneWheelSource::FarfisaWheels
     );
     for m in [B3, Vox] {
+        // Vox falls back to its model default, the firmware bank since D292
         assert_eq!(
             ToneWheelSource::FarfisaWheels.resolve(m),
-            ToneWheelSource::Legacy
+            m.default_tone_source()
         );
     }
     for m in [Pipe1, Pipe2] {

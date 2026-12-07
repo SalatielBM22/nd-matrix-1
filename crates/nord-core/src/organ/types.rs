@@ -99,12 +99,14 @@ impl OrganModel {
     /// VERIFIED (model to routine map, `docs/research/organ-model-paths.md`): only the firmware
     /// models Pipe1 and Pipe2 install the 92-wheel bank (`0x122620`) and its mix stage
     /// (`0x12268F`); B3, Farfisa and B3 Bass install no generator in PNO Core1 and Vox installs
-    /// the 84-oscillator bank `0x12272D`. Their tone source is not located (OPEN-QUESTIONS), so
-    /// they keep the `Legacy` model (ASSUMED).
+    /// the 84-oscillator bank `0x12272D`. Vox takes that bank by default since D292 (opt out with
+    /// `OrganLayer::legacy_vox`); the B3 and Farfisa tone sources are not located
+    /// (OPEN-QUESTIONS), so they keep the `Legacy` model (ASSUMED).
     pub const fn default_tone_source(self) -> ToneWheelSource {
         match self {
             Self::Pipe1 | Self::Pipe2 => ToneWheelSource::Firmware,
-            Self::B3 | Self::Vox | Self::Farfisa => ToneWheelSource::Legacy,
+            Self::Vox => ToneWheelSource::Vox,
+            Self::B3 | Self::Farfisa => ToneWheelSource::Legacy,
         }
     }
 }
@@ -189,7 +191,13 @@ mod tests {
         for (m, v) in fw {
             assert_eq!(m.firmware_value(), v);
         }
-        for m in [B3, Vox, Farfisa] {
+        // D292: the Vox firmware bank is the model default
+        assert_eq!(Vox.default_tone_source(), ToneWheelSource::Vox);
+        assert_eq!(
+            ToneWheelSource::ModelDefault.resolve(Vox),
+            ToneWheelSource::Vox
+        );
+        for m in [B3, Farfisa] {
             assert_eq!(m.default_tone_source(), ToneWheelSource::Legacy);
             assert_eq!(
                 ToneWheelSource::ModelDefault.resolve(m),

@@ -35,6 +35,7 @@ pub fn copy_engine(dst: &mut FirmwareOptions, src: &FirmwareOptions, engine: Eng
     match engine {
         Engine::Organ => {
             dst.tone_source = src.tone_source;
+            dst.legacy_vox = src.legacy_vox;
             dst.b3_tail = src.b3_tail;
             dst.farfisa_processor = src.farfisa_processor;
             dst.b3_bass_processor = src.b3_bass_processor;
@@ -124,6 +125,8 @@ mod tests {
         assert!(firmware().pedal_cc64 && firmware().piano_soft_pedal);
         // D282: the pedal re-strike hold is a default flip too.
         assert!(!c.piano_pedal_restrike && firmware().piano_pedal_restrike);
+        // D292: the Vox firmware source is a default flip too (`legacy_vox` is the opt-out).
+        assert!(c.legacy_vox && !firmware().legacy_vox);
         assert!(!c.arp_firmware && !c.arp_firmware_gate && !c.firmware_morph);
         // D223: the firmware resonance position is a default flip too.
         assert!(!c.synth_fw_resonance && firmware().synth_fw_resonance);

@@ -214,6 +214,9 @@ pub struct OrganLayer {
     /// Output level law of the firmware paths (`Firmware` weights, `B3Wheels`, Vox): `Legacy`
     /// keeps their built-in levels, `Firmware` applies [`ORGAN_BUS_GAIN`] ([`OutputLevel`]).
     pub output_level: OutputLevel,
+    /// Opt-out of the Vox firmware default (D292): the Vox model keeps the pre-D285 `Legacy` float
+    /// path and level while `tonewheel_source` is `ModelDefault`. Default `false`.
+    pub legacy_vox: bool,
     /// Key-click transient on key-down / key-up (default on; off for oracle comparisons).
     pub key_click_enabled: bool,
     /// Global Sound/System menu settings (defaults are exact no-ops).
@@ -325,6 +328,7 @@ impl OrganLayer {
             weight_mode: WeightMode::default(),
             weight_level: 1.0,
             output_level: OutputLevel::default(),
+            legacy_vox: false,
             key_click_enabled: true,
             globals: OrganGlobals::default(),
             bend_cents: 0.0,
