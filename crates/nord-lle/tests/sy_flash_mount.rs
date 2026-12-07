@@ -126,7 +126,7 @@ fn a_block_with_h1_zero_and_a_zero_file_header_passes_the_check_and_the_lookup_s
         return;
     };
     let (device, dir) = dir_of(&mut m);
-    assert!(m.call_captures.get(&RETIRE).is_none(), "no re-class");
+    assert!(!m.call_captures.contains_key(&RETIRE), "no re-class");
     assert_eq!((m.read32(dir + 0x10), m.read32(dir + 0x14)), (0, 1));
     let (r, stop) = m.call_preserving(LOOKUP, &[device, FILE_ID, OUT], 50_000_000);
     assert!(matches!(stop, Stop::Until), "{stop:?}");
