@@ -237,3 +237,36 @@ def test_no_layer_b_member_means_no_passive_feed(tmp_path: Path) -> None:
         chips, backup, {"member": "Piano/a.npno"}, tmp_path / "log"
     )
     assert getattr(feed, "passive_b", None) is None
+
+
+def test_bind_program_piano_both_binds_two_sounds_and_returns_layer_b(
+    tmp_path: Path, monkeypatch
+) -> None:
+    import zipfile
+
+    import arm_piano_bind as pb
+    import arm_piano_load as pl
+
+    backup = tmp_path / "bank.zip"
+    with zipfile.ZipFile(backup, "w") as z:
+        z.writestr("a.npno", b"x")
+    layers = {
+        "layer_a": {"name_hash": 1, "enabled": True},
+        "layer_b": {"name_hash": 2, "enabled": True},
+    }
+    seen: dict = {}
+    monkeypatch.setattr(pb, "program_piano_layers", lambda program: layers)
+    monkeypatch.setattr(pb, "piano_members", lambda names: names)
+    monkeypatch.setattr(pb, "resolve_member", lambda members, h: f"m{h}")
+    monkeypatch.setattr(pl, "read_npno", lambda b, member: member.encode())
+
+    def fake_bind(emu, sounds):  # noqa: ANN001, ANN202
+        seen["sounds"] = sounds
+        ok = {"status": 0, "cores": [0], "bound": 1}
+        return {"layer_a": ok, "layer_b": {"status": 0, "cores": [2], "bound": 1}}
+
+    monkeypatch.setattr(pb, "bind_pianos", fake_bind)
+    out = live.bind_program_piano(object(), backup, b"", both=True)
+    assert seen["sounds"] == {"layer_a": b"m1", "layer_b": b"m2"}
+    assert out["member"] == "m1" and out["member_b"] == "m2"
+    assert out["layer_b"]["cores"] == [2] and out["status"] == 0
