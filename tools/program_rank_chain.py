@@ -28,6 +28,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 import program_rank
+import smp_bus_levels
 
 # Voice record, 8 words, stride 1 (D175): the lanes are interleaved (even words left, odd words
 # right) and an arp step with pan R sounds on the odd lane only; the old window `0xC1F89:4:2`
@@ -40,6 +41,10 @@ ARP_KEY_TICKS = 15_000
 # EMPIRICAL (D205, `smp-voice-pitch.md`): the pilot SMP runs hold the key 3,000 ticks; the 1,500
 # tick census hold is the plain default and is kept for the other chips.
 SMP_KEY_TICKS = 3_000
+# EMPIRICAL (bus pilot 2026-12-07): 3,000 ticks give 5,968 bus frames (0.137 s at 43,402 Hz); the
+# held window of the census convention ends 0.2375 s after the onset (10,310 frames), so a bus
+# run holds 6,500 ticks (about 12,900 frames, ASSUMED linear in the ticks).
+BUS_KEY_TICKS = 6_500
 CHAINS = ("PNO1", "PNO2", "ORG2", "SY0")
 SMP_FIELDS = ("kind", "peak_dbfs", "fundamental_cycles", "words")
 SY_FIELDS = ("prepare", "go", "peak", "audio_ticks", "first_audio_tick", "voice0_playing_tick")
@@ -90,6 +95,7 @@ def live_command(
     chips: list[str] | None = None,
     key_ticks: int | None = None,
     log: Path | None = None,
+    bus: int | None = None,
 ) -> list[str]:
     """`arm_dsp_live.py` command line of one run (census, or with the SY return path).
 
@@ -113,6 +119,8 @@ def live_command(
         if log is not None:
             cmd += ["--log", str(log)]
         key_ticks = max(key_ticks or 0, SMP_KEY_TICKS)
+    if bus is not None and "SMP0" in chips:  # layer bus beside the ring tap (D235)
+        cmd += ["--bus-tap", hex(bus), "--bus-side"]
     if key_ticks:
         cmd += ["--key-ticks", str(key_ticks)]
     return [*cmd, "--return-path"] if audio else cmd
@@ -149,26 +157,38 @@ def read_records(path: Path) -> list[dict]:
     return [json.loads(line) for line in path.read_text("utf-8").splitlines() if line]
 
 
-def is_complete(rec: dict, need_audio: set[str]) -> bool:
-    """Complete: the census ran and, for an `--audio-for` entry, the return-path run too."""
-    return bool(rec.get("census")) and (rec["entry"] not in need_audio or bool(rec.get("audio")))
+def is_complete(
+    rec: dict, need_audio: set[str], need_bus: dict[str, list[str]] | None = None
+) -> bool:
+    """Complete: the census ran and, for an `--audio-for` entry, the return-path run too; with
+    `--bus-layers` (`need_bus`: entry to layers) every requested layer bus has levels."""
+    if not rec.get("census"):
+        return False
+    if rec["entry"] in need_audio and not rec.get("audio"):
+        return False
+    bus = rec.get("bus") or {}
+    return all(bus.get(k) is not None for k in (need_bus or {}).get(rec["entry"], []))
 
 
-def finished(path: Path, need_audio: set[str] | None = None) -> set[str]:
+def finished(
+    path: Path, need_audio: set[str] | None = None, need_bus: dict[str, list[str]] | None = None
+) -> set[str]:
     """Entries with a complete record in the output file (resume).
 
     A failed entry (`census` is `null`, or a missing return-path run of an `--audio-for` entry: the
     harness crashed or timed out) is not finished: a rerun runs it again (D170; the earlier code
     skipped it and kept the failure for good).
     """
-    return {r["entry"] for r in read_records(path) if is_complete(r, need_audio or set())}
+    return {r["entry"] for r in read_records(path) if is_complete(r, need_audio or set(), need_bus)}
 
 
-def drop_failed(path: Path, need_audio: set[str] | None = None) -> int:
+def drop_failed(
+    path: Path, need_audio: set[str] | None = None, need_bus: dict[str, list[str]] | None = None
+) -> int:
     """Rewrites the output file without the incomplete records, so a retry leaves one line per
     entry; returns how many were dropped."""
     records = read_records(path)
-    kept = [r for r in records if is_complete(r, need_audio or set())]
+    kept = [r for r in records if is_complete(r, need_audio or set(), need_bus)]
     if len(kept) != len(records):
         text = "".join(json.dumps(r, sort_keys=True) + chr(10) for r in kept)
         path.write_text(text, encoding="utf-8")
@@ -192,11 +212,48 @@ def run_live(
         return extract(json.loads(out.read_text("utf-8")))
 
 
+def piano_layers(expect: dict | None) -> list[str]:
+    """Bus layer of a program that the harness binds, when it sounds at the key.
+
+    The loader binds the first enabled piano layer (`arm_piano_bind.active_layer`; in the
+    `program_expect.py` lines an enabled layer is a key of `layers`): `A` when `piano_a` is there,
+    else `B`. The bound layer counts only if its key zone gain and stored level are above 0; a
+    silent bound layer is not replaced by the other, which is not bound (layer B of a two layer
+    program is silent on its bus, pilot 2026-12-07, 4 of 4)."""
+    layers = (expect or {}).get("layers", {})
+    bound = "a" if "piano_a" in layers else "b" if "piano_b" in layers else None
+    v = layers.get(f"piano_{bound}") if bound else None
+    return [bound.upper()] if bound and v["gain"] > 0 and v["level"] > 0 else []
+
+
+def run_bus(ns: argparse.Namespace, program: Path, chips: list[str], layer: str) -> dict | None:
+    """One live run with the bus tap of a piano layer; the held-window levels of its bus file."""
+    with tempfile.TemporaryDirectory() as tmp:
+        log = Path(tmp) / "log"
+        cmd = live_command(
+            ns, program, Path(tmp) / "run.json", False, chips, BUS_KEY_TICKS, log,
+            smp_bus_levels.LAYER_BUS[layer],
+        )  # fmt: skip
+        r = subprocess.run(cmd, capture_output=True, text=True, check=False)  # noqa: S603
+        bus = log / "smp_bus.f32"
+        if r.returncode != 0 or not bus.exists():
+            return None
+        return smp_bus_levels.bus_levels(bus.read_bytes())
+
+
 def record(
-    ns: argparse.Namespace, program: Path, audio: bool, chips: list[str], key_ticks: int | None
-) -> dict:  # pragma: no cover
-    """Census record, plus the return-path run for the programs listed in `--audio-for`."""
+    ns: argparse.Namespace,
+    program: Path,
+    audio: bool,
+    chips: list[str],
+    key_ticks: int | None,
+    layers: list[str] | None = None,
+) -> dict:
+    """Census record, plus the return-path run for the programs listed in `--audio-for` and, with
+    `--bus-layers`, one bus tap run per sounding piano layer."""
     rec = {"entry": entry_of(program), "census": run_live(ns, program, False, chips, key_ticks)}
+    if layers and "SMP0" in chips:
+        rec["bus"] = {k: run_bus(ns, program, chips, k) for k in layers}
     rec["audio"] = run_live(ns, program, True, chips, key_ticks) if audio else None
     rec["chips"] = chips
     rec["key_ticks"] = key_ticks
@@ -228,6 +285,9 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - needs the 
     for name in ("fw-dir", "eeprom", "backup", "pno1", "pno2", "sy", "live"):
         ap.add_argument(f"--{name}", type=Path, required=True)
     ap.add_argument("--smp", type=Path, help="SMP image: piano programs also run the SMP chip")
+    ap.add_argument("--bus-layers", action="store_true",
+                    help="with --smp and --expect: one extra run per sounding piano layer with the "
+                    "layer bus tap; record field `bus` (held-window levels)")  # fmt: skip
     ap.add_argument("--audio-for", type=Path, help="file with one backup entry name per line")
     ap.add_argument("--native", type=Path, required=True, help="program_rank lines (engines)")
     ap.add_argument("--expect", type=Path, help="program_expect.py lines (arp: longer hold)")
@@ -240,13 +300,22 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - needs the 
     ns.out.mkdir(parents=True, exist_ok=True)
     target = ns.out / "chain.jsonl"
     audio = audio_entries(ns.audio_for) if ns.audio_for else set()
-    dropped = drop_failed(target, audio)
-    if dropped:
-        print(f"retrying {dropped} failed entries", flush=True)
     engine_of = {r["entry"]: program_rank.engines(r) for r in program_rank.load_jsonl(ns.native)}
     only_entries = audio_entries(ns.entries) if ns.entries else None
     expect = {r["entry"]: r for r in program_rank.load_jsonl(ns.expect)} if ns.expect else {}
-    done = finished(target, audio)
+    need_bus = (
+        {
+            e: piano_layers(expect.get(e))
+            for e, eng in engine_of.items()
+            if "SMP0" in chips_for(eng, ns.smp is not None)
+        }
+        if ns.bus_layers
+        else None
+    )
+    dropped = drop_failed(target, audio, need_bus)
+    if dropped:
+        print(f"retrying {dropped} failed entries", flush=True)
+    done = finished(target, audio, need_bus)
     todo = [
         p for p in programs_of(ns.programs, ns.only, ns.every, ns.limit)
         if entry_of(p) not in done and (only_entries is None or entry_of(p) in only_entries)
@@ -260,6 +329,7 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - needs the 
                 entry_of(p) in audio,
                 chips_for(engine_of[entry_of(p)], ns.smp is not None),
                 key_ticks_for(expect.get(entry_of(p))),
+                piano_layers(expect.get(entry_of(p))) if ns.bus_layers else None,
             )
             for p in todo
         ]

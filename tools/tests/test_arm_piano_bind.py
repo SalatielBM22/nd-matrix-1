@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import faulthandler
 import gc
+import sys
+import types
 
 import arm_piano_bind as pb
 import pytest
@@ -101,3 +103,66 @@ def test_core_of_follows_the_layer_core_stride() -> None:
     assert pb.core_of(mgr, cores, "layer_b") == [cores[2]]
     assert pb.core_of(mgr, cores[:2], "layer_b") == []
     assert pb.CORE_STRIDE == 95_936
+
+
+class FakePl:
+    """Stand-in of `arm_piano_load` for `bind_pianos`: records the calls, no firmware."""
+
+    def __init__(self, managers: list[int]) -> None:
+        self._managers = managers
+        self.loaded: list[int] = []
+        self.selected: list[tuple[int, int]] = []
+        self.images: dict[int, bytes] = {}
+        self.ready = False
+
+    def device_image(self, npno: bytes, name: str) -> bytes:
+        return b"D" + npno
+
+    def LibraryStub(self, images: dict[int, bytes]):  # noqa: N802
+        self.images = images
+        return types.SimpleNamespace(install=lambda emu: None)
+
+    def managers(self, emu) -> list[int]:  # noqa: ANN001
+        return self._managers
+
+    def load_sound(self, emu, manager: int, entry: int) -> int:  # noqa: ANN001
+        self.loaded.append(entry)
+        return 0
+
+    def select_sound(self, emu, entry: int, core: int) -> None:  # noqa: ANN001
+        self.selected.append((entry, core))
+
+    def bound_sound(self, emu, core: int) -> int:  # noqa: ANN001
+        return core + 4
+
+    def install_dsp_ready(self, emu) -> None:  # noqa: ANN001
+        self.ready = True
+
+
+def patch_pl(monkeypatch, fake: FakePl) -> None:  # noqa: ANN001
+    monkeypatch.setitem(sys.modules, "arm_piano_load", fake)
+    monkeypatch.setattr(pb, "pool_of", lambda emu, manager: 0x1234)
+    mgr = fake._managers[0] if fake._managers else 0
+    cores = [pb.core_of_address(mgr, k) for k in (0, 2)]
+    monkeypatch.setattr(pb, "find_cores", lambda emu, pool: cores)
+
+
+def test_bind_pianos_loads_and_selects_each_layer_on_its_core(monkeypatch) -> None:  # noqa: ANN001
+    fake = FakePl([0x1000])
+    patch_pl(monkeypatch, fake)
+    out = pb.bind_pianos(object(), {"layer_a": b"A", "layer_b": b"B"})
+    assert fake.loaded == [1, 2] and fake.images == {1: b"DA", 2: b"DB"}
+    core_a = 0x1000 + pb.CORE0_AFTER_MANAGER
+    core_b = core_a + 2 * pb.CORE_STRIDE
+    assert fake.selected == [(1, core_a), (2, core_b)]
+    assert out["layer_a"]["bound"] == core_a + 4 and out["layer_b"]["bound"] == core_b + 4
+    assert fake.ready
+
+
+def test_bind_pianos_without_a_manager_returns_a_record_per_layer(monkeypatch) -> None:  # noqa: ANN001
+    fake = FakePl([])
+    patch_pl(monkeypatch, fake)
+    out = pb.bind_pianos(object(), {"layer_a": b"A", "layer_b": b"B"})
+    assert set(out) == {"layer_a", "layer_b"}
+    assert all(v["status"] == "no manager" and v["bound"] == 0 for v in out.values())
+    assert fake.loaded == [] and not fake.ready

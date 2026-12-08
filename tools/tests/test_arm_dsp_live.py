@@ -172,3 +172,101 @@ def test_seen_delta_reports_only_the_names_that_grew() -> None:
 def test_driver_re_exports_the_split_out_parts() -> None:
     for name in ("Chips", "Feeder", "phase_delta", "progress", "seen_delta", "snapshot"):
         assert getattr(live, name) is getattr(parts, name)
+
+
+def fake_npno(frames: list[int]) -> bytes:
+    """Smallest `.npno` header the stroke parser reads (2 channels, one stroke per frame count)."""
+    import struct
+
+    b = bytearray(0x756 + 0x76 * len(frames))
+    struct.pack_into(">HH", b, 0x64A, 2, len(frames))
+    for k, f in enumerate(frames):
+        at = 0x756 + 0x76 * k
+        struct.pack_into(">I", b, at + 8, 1022 * 2 * (3 + k) - 148 - 0x2C)
+        struct.pack_into(">I", b, at + 0x0E, f)
+        struct.pack_into(">H", b, at + 0x12, 2)
+    return bytes(b)
+
+
+class FlashLink:
+    def __init__(self) -> None:
+        self.on_send = None
+        self.sent: list[str] = []
+
+    def command(self, text: str) -> str:
+        self.sent.append(text)
+        return "L words=1" if text.startswith("L ") else "B addr=1"
+
+
+def flash_setup(tmp_path: Path, a: bytes, b: bytes):
+    import zipfile
+
+    backup = tmp_path / "b.ns4b"
+    with zipfile.ZipFile(backup, "w") as z:
+        z.writestr("Piano/a.npno", a)
+        z.writestr("Piano/b.npno", b)
+    link = FlashLink()
+    chips = types.SimpleNamespace(items=[(types.SimpleNamespace(chip="SMP"), link)])
+    return backup, chips, link
+
+
+def test_attach_smp_flash_watches_layer_b_without_placing_it(tmp_path: Path) -> None:
+    backup, chips, link = flash_setup(tmp_path, fake_npno([111]), fake_npno([222]))
+    bound = {"member": "Piano/a.npno", "member_b": "Piano/b.npno"}
+    feed, _, _, _ = live.attach_smp_flash(chips, backup, bound, tmp_path / "log")
+    assert feed.passive_b.ambiguous is False
+    stroke_b = feed.passive_b.strokes[0]
+    page = (stroke_b.offset + 148) // (1022 * 2)
+    for addr, val in ((10, 7), (11, page), (12, 222)):  # rec[-11], rec[-10], rec[-9]
+        link.on_send(addr, val)
+    assert len(feed.passive_b.detections) == 1 and not feed.detections
+    assert not any(c == "F 7" for c in link.sent)  # layer B is observed, never placed
+
+
+def test_the_same_file_in_both_layers_is_flagged_ambiguous(tmp_path: Path) -> None:
+    same = fake_npno([111])
+    backup, chips, _ = flash_setup(tmp_path, same, same)
+    bound = {"member": "Piano/a.npno", "member_b": "Piano/b.npno"}
+    feed, _, _, _ = live.attach_smp_flash(chips, backup, bound, tmp_path / "log")
+    assert feed.passive_b.ambiguous is True
+
+
+def test_no_layer_b_member_means_no_passive_feed(tmp_path: Path) -> None:
+    backup, chips, _ = flash_setup(tmp_path, fake_npno([111]), fake_npno([222]))
+    feed, _, _, _ = live.attach_smp_flash(
+        chips, backup, {"member": "Piano/a.npno"}, tmp_path / "log"
+    )
+    assert getattr(feed, "passive_b", None) is None
+
+
+def test_bind_program_piano_both_binds_two_sounds_and_returns_layer_b(
+    tmp_path: Path, monkeypatch
+) -> None:
+    import zipfile
+
+    import arm_piano_bind as pb
+    import arm_piano_load as pl
+
+    backup = tmp_path / "bank.zip"
+    with zipfile.ZipFile(backup, "w") as z:
+        z.writestr("a.npno", b"x")
+    layers = {
+        "layer_a": {"name_hash": 1, "enabled": True},
+        "layer_b": {"name_hash": 2, "enabled": True},
+    }
+    seen: dict = {}
+    monkeypatch.setattr(pb, "program_piano_layers", lambda program: layers)
+    monkeypatch.setattr(pb, "piano_members", lambda names: names)
+    monkeypatch.setattr(pb, "resolve_member", lambda members, h: f"m{h}")
+    monkeypatch.setattr(pl, "read_npno", lambda b, member: member.encode())
+
+    def fake_bind(emu, sounds):  # noqa: ANN001, ANN202
+        seen["sounds"] = sounds
+        ok = {"status": 0, "cores": [0], "bound": 1}
+        return {"layer_a": ok, "layer_b": {"status": 0, "cores": [2], "bound": 1}}
+
+    monkeypatch.setattr(pb, "bind_pianos", fake_bind)
+    out = live.bind_program_piano(object(), backup, b"", both=True)
+    assert seen["sounds"] == {"layer_a": b"m1", "layer_b": b"m2"}
+    assert out["member"] == "m1" and out["member_b"] == "m2"
+    assert out["layer_b"]["cores"] == [2] and out["status"] == 0
