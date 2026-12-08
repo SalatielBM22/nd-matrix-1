@@ -169,3 +169,97 @@ def test_smp_run_gets_a_log_dir_for_the_tap_and_a_long_enough_hold() -> None:
     assert arp[arp.index("--key-ticks") + 1] == str(pc.ARP_KEY_TICKS)
     plain = pc.live_command(a, Path("P"), Path("o"), False, ["PNO1"], None, Path("lg"))
     assert "--log" not in plain and "--key-ticks" not in plain
+
+
+def test_piano_layer_is_the_bound_one() -> None:
+    lay = {
+        "piano_a": {"gain": 1.0, "level": 0.5},
+        "piano_b": {"gain": 1.0, "level": 0.5},
+        "synth_a": {"gain": 1.0, "level": 1.0},
+    }
+    assert pc.piano_layers({"layers": lay}) == ["A"]  # the loader binds layer A
+    lay["piano_a"]["gain"] = 0.0  # silent layer A is bound, B is not: no bus to read
+    assert pc.piano_layers({"layers": lay}) == []
+    del lay["piano_a"]  # only B enabled: B is the bound layer
+    assert pc.piano_layers({"layers": lay}) == ["B"]
+    lay["piano_b"]["level"] = 0.0
+    assert pc.piano_layers({"layers": lay}) == []
+    assert pc.piano_layers(None) == [] and pc.piano_layers({}) == []
+    assert pc.BUS_KEY_TICKS > pc.SMP_KEY_TICKS
+
+
+def test_resume_waits_for_the_requested_bus_levels(tmp_path: Path) -> None:
+    ok = {"entry": "e1", "census": {"x": 1}, "bus": {"A": {"held_rms_db": -20.0}}}
+    failed = {"entry": "e2", "census": {"x": 1}, "bus": {"A": None}}
+    missing = {"entry": "e3", "census": {"x": 1}}
+    plain = {"entry": "e4", "census": {"x": 1}}
+    need = {"e1": ["A"], "e2": ["A"], "e3": ["A"], "e4": []}
+    path = tmp_path / "chain.jsonl"
+    path.write_text("".join(json.dumps(r) + chr(10) for r in (ok, failed, missing, plain)))
+    assert pc.finished(path, set(), need) == {"e1", "e4"}
+    assert pc.finished(path) == {"e1", "e2", "e3", "e4"}  # bus not requested: old rule
+    assert pc.drop_failed(path, set(), need) == 2
+    assert {r["entry"] for r in pc.read_records(path)} == {"e1", "e4"}
+
+
+class Done:
+    def __init__(self, code: int, write: bytes | None) -> None:
+        self.returncode, self.write = code, write
+
+
+def fake_run(code: int, write: bytes | None, seen: list):
+    def run(cmd, **kw):  # noqa: ANN001, ARG001
+        seen.append(cmd)
+        if write is not None:
+            log = Path(cmd[cmd.index("--log") + 1])
+            log.mkdir(parents=True, exist_ok=True)
+            (log / "smp_bus.f32").write_bytes(write)
+        return Done(code, write)
+
+    return run
+
+
+def bus_bytes() -> bytes:
+    import struct
+
+    n = 13_000
+    return b"".join(struct.pack("<ff", 0.1, 0.1) for _ in range(n))
+
+
+def test_run_bus_returns_levels_or_none(monkeypatch) -> None:  # noqa: ANN001
+    n = ns()
+    n.smp = Path("smp")
+    seen: list = []
+    monkeypatch.setattr(pc.subprocess, "run", fake_run(0, bus_bytes(), seen))
+    lv = pc.run_bus(n, Path("P"), ["PNO1", "SMP0"], "A")
+    assert lv is not None and lv["held_rms_db"] is not None
+    cmd = seen[0]
+    assert cmd[cmd.index("--bus-tap") + 1] == hex(pc.smp_bus_levels.LAYER_BUS["A"])
+    assert cmd[cmd.index("--key-ticks") + 1] == str(pc.BUS_KEY_TICKS)
+    monkeypatch.setattr(pc.subprocess, "run", fake_run(1, bus_bytes(), []))
+    assert pc.run_bus(n, Path("P"), ["PNO1", "SMP0"], "A") is None  # nonzero exit
+    monkeypatch.setattr(pc.subprocess, "run", fake_run(0, None, []))
+    assert pc.run_bus(n, Path("P"), ["PNO1", "SMP0"], "A") is None  # no bus file
+
+
+def test_record_stores_bus_only_with_layers_and_the_smp_chip(monkeypatch) -> None:  # noqa: ANN001
+    monkeypatch.setattr(pc, "run_live", lambda *a, **k: {"chips": {}})
+    monkeypatch.setattr(pc, "run_bus", lambda ns_, p, chips, layer: {"layer": layer})
+    prog = Path("Bank A/P.ns4p")
+    with_bus = pc.record(ns(), prog, False, ["PNO1", "SMP0"], None, ["A"])
+    assert with_bus["bus"] == {"A": {"layer": "A"}}
+    assert "bus" not in pc.record(ns(), prog, False, ["PNO1", "SMP0"], None, None)
+    assert "bus" not in pc.record(ns(), prog, False, ["PNO1"], None, ["A"])
+    assert "bus" not in pc.record(ns(), prog, False, ["PNO1", "SMP0"], None, [])
+
+
+def test_bus_tap_flags_only_with_the_smp_chip() -> None:
+    n = ns()
+    n.smp = Path("smp")
+    with_smp = pc.live_command(
+        n, Path("P"), Path("o"), False, ["PNO1", "SMP0"], None, Path("l"), 0x9405A
+    )
+    i = with_smp.index("--bus-tap")
+    assert with_smp[i + 1] == "0x9405a" and "--bus-side" in with_smp
+    without = pc.live_command(n, Path("P"), Path("o"), False, ["PNO1"], None, Path("l"), 0x9405A)
+    assert "--bus-tap" not in without

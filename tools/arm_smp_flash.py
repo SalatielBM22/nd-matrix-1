@@ -118,6 +118,17 @@ class SmpFlashFeed:
         }
 
 
+class NullLink:
+    """Link stand-in of a passive feed: records the commands, sends nothing."""
+
+    def __init__(self) -> None:
+        self.sent: list[str] = []
+
+    def command(self, text: str) -> str:
+        self.sent.append(text)
+        return ""
+
+
 def attach(
     link,  # noqa: ANN001
     npno: bytes,
