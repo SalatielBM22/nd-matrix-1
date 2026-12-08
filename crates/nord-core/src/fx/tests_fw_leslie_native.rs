@@ -1,12 +1,12 @@
-//! The hand written Leslie chunks against the generated port: equal state after every call.
+//! The typed Leslie port against the tagged port: equal state after every call.
 //!
-//! VERIFIED: two machines, one with `native = false` (the generated chunks), one with the native
+//! VERIFIED: two machines, one with `native = false` (the tagged chunks), one with the typed
 //! chunks, run on the same input rows and speed words; every register (with its tag), pointer,
-//! flag and memory word is equal after each call. The generated port is the oracle-checked one
+//! flag and memory word is equal after each call. The tagged port is the oracle-checked one
 //! (`tests_fw_leslie_golden`).
 
 use super::fw_ext40::{Fp, E40};
-use super::fw_leslie_core::Core;
+use super::fw_leslie_core::{Core, V};
 use super::fw_leslie_ring::RingAdvance;
 
 fn rows(n: usize, seed: u32) -> Vec<[f32; 4]> {
@@ -33,6 +33,11 @@ fn same_state_with<F: Fp>(calls: usize, seed: u32, speed: [u32; 3], ring: RingAd
     let mut gen = Core::<F>::new();
     let mut nat = Core::<F>::new();
     gen.native = false;
+    nat.native = true;
+    assert!(
+        Core::<F>::new().native,
+        "the constructor enables the typed port"
+    );
     for c in [&mut gen, &mut nat] {
         c.set_speed_words(speed);
         c.set_ring(ring);
@@ -79,25 +84,37 @@ fn the_native_chunks_keep_the_state_of_the_generated_port_40_bit() {
 
 #[test]
 fn the_direct_address_table_reads_and_writes_the_word_of_the_window_scan() {
-    // overlapping, adjacent and separated windows: the first window that holds an address wins
-    let mut c = Core::<f32>::blank(&[(10, 6), (14, 6), (30, 4), (100, 2)]);
-    for a in 0..140u32 {
-        c.wr(a, 0x1000 + a);
-    }
-    for a in 0..140u32 {
-        let by_scan = c.slot(a).map_or(0, |(s, _)| c.mem[s]);
-        assert_eq!(c.rd(a), by_scan, "word {a}");
-        let pair = c.ld_w(a);
-        assert_eq!(pair, [c.rd(a), c.rd(a + 1)], "pair {a}");
-    }
-    // a pair that straddles two windows (13 / 14 are adjacent, 15 / 16 overlap) and one that
-    // leaves every window store the same words as two single stores
-    for a in [9, 13, 15, 19, 33, 99, 101] {
-        let (mut x, mut y) = (c.clone(), c.clone());
-        x.wr2_w(a, [0xAAAA, 0xBBBB]);
-        y.wr(a, 0xAAAA);
-        y.wr(a + 1, 0xBBBB);
-        assert_eq!(x.mem, y.mem, "store at {a}");
+    // overlapping, adjacent and separated windows: the first window that holds an address wins;
+    // `[(11, 1), (10, 2)]` makes the pair at 10 come from the second window only
+    for win in [
+        vec![(10u32, 6u32), (14, 6), (30, 4), (100, 2)],
+        vec![(11, 1), (10, 2)],
+        vec![(5, 4), (9, 4), (8, 3)],
+    ] {
+        let mut base = Core::<f32>::blank(&win);
+        for (k, w) in base.mem.iter_mut().enumerate() {
+            *w = 0x1000 + k as u32;
+        }
+        for a in 0..140u32 {
+            // reads: the scan slot (`slot` walks the windows, not the table) is the expectation
+            let by_scan = |x: u32| base.slot(x).map_or(0, |(s, _)| base.mem[s]);
+            assert_eq!(base.rd(a), by_scan(a), "{win:?} word {a}");
+            let tagged = base.ld(a).map(|v| v.wd());
+            assert_eq!(base.ld_w(a), tagged, "{win:?} pair load {a}");
+            // writes: exactly the scan slot changes
+            let mut one = base.clone();
+            one.wr(a, 0xDEAD);
+            let mut expect = base.mem.clone();
+            if let Some((s, _)) = base.slot(a) {
+                expect[s] = 0xDEAD;
+            }
+            assert_eq!(one.mem, expect, "{win:?} store {a}");
+            // pair stores equal the tagged store
+            let (mut x, mut y) = (base.clone(), base.clone());
+            x.wr2_w(a, [0xAAAA, 0xBBBB]);
+            y.wr2(a, [V::W(0xAAAA), V::W(0xBBBB)]);
+            assert_eq!(x.mem, y.mem, "{win:?} pair store {a}");
+        }
     }
 }
 

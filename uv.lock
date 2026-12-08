@@ -22,7 +22,7 @@ wheels = [
 
 [[package]]
 name = "nord-stage-4-tools"
-version = "0.1.9"
+version = "0.1.10"
 source = { virtual = "." }
 dependencies = [
     { name = "numpy" },

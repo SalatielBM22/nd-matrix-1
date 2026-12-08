@@ -58,10 +58,10 @@ pub(super) const DRIVE_WORDS: [u32; 4] = [0xB2F2D, 0xB2F2E, 0xB2F31, 0xB2F32];
 pub(super) const MAX_WINDOWS: usize = 24;
 /// Marks a word outside every window in the direct address table.
 const NO_SLOT: u32 = u32::MAX;
-/// Set in a direct table entry whose next address is the next `mem` word.
-const PAIR_BIT: u32 = 1 << 31;
 /// The direct address table is built when the windows span at most this many words.
 const FAST_SPAN: u32 = 1 << 21;
+/// Set in a direct table entry whose window holds the next word address too.
+const PAIR_BIT: u32 = 1 << 31;
 
 /// The direct table of word addresses for the windows `win` (see [`Core::fast`]).
 fn build_fast(win: &[(u32, u32, u32)]) -> (Box<[u32]>, u32) {
@@ -80,15 +80,9 @@ fn build_fast(win: &[(u32, u32, u32)]) -> (Box<[u32]>, u32) {
         for k in 0..len {
             let e = &mut t[(base - lo + k) as usize];
             if *e == NO_SLOT {
-                *e = off + k;
+                // bit 31: the winning window holds the next word too (the `left >= 2` of `slot`)
+                *e = (off + k) | if k + 1 < len { PAIR_BIT } else { 0 };
             }
-        }
-    }
-    // bit 31: the next word address is the next word of `mem` too (a pair is one access)
-    let plain = t.clone();
-    for (e, nxt) in t.iter_mut().zip(plain.iter().skip(1)) {
-        if *e != NO_SLOT && *nxt == (*e).wrapping_add(1) {
-            *e |= PAIR_BIT;
         }
     }
     (t.into_boxed_slice(), lo)
@@ -345,12 +339,12 @@ impl<F: Fp> Core<F> {
         }
     }
 
-    /// `mem` index of the pair at `a` when its two words are neighbours in `mem`.
+    /// `mem` index of the pair at `a` when the window that serves `a` holds both words
+    /// (the `left >= 2` case of [`Core::ld`] and [`Core::wr2`]; otherwise the lanes resolve apart).
     #[inline(always)]
     fn pidx(&self, a: u32) -> Option<usize> {
         if self.fast.is_empty() {
-            let s = self.fidx(a)?;
-            return (self.fidx(a.wrapping_add(1)) == Some(s + 1)).then_some(s);
+            return self.slot(a).and_then(|(s, left)| (left >= 2).then_some(s));
         }
         match self.fast.get(a.wrapping_sub(self.fast_lo) as usize) {
             Some(&i) if i != NO_SLOT && i & PAIR_BIT != 0 => Some((i & !PAIR_BIT) as usize),
