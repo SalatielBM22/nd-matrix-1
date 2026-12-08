@@ -28,7 +28,7 @@ fn mask(len: u32) -> u32 {
 }
 
 /// `FEXT`: `len` bits at `pos`, optionally sign extended (`fx_pe.extract`).
-fn extract(x: u32, pos: u32, len: u32, signed: bool) -> u32 {
+pub(super) fn extract(x: u32, pos: u32, len: u32, signed: bool) -> u32 {
     let mut v = if pos < 32 { x >> pos } else { 0 };
     v &= mask(len);
     if signed && len > 0 && pos + len <= 32 && (v >> (len - 1)) & 1 == 1 {
@@ -42,8 +42,17 @@ pub(super) fn deposit(x: u32, pos: u32, len: u32) -> u32 {
     ((u64::from(x & mask(len))) << pos.min(63)) as u32
 }
 
+/// `Rn = FIX Fx BY scale` on a value: round to nearest even, all ones when out of range.
+pub(super) fn ffix_word(q: f64, sc: i32) -> u32 {
+    if q == 0.0 {
+        0
+    } else {
+        to_int_word((q * 2f64.powi(sc)).round_ties_even())
+    }
+}
+
 /// A float as the signed 32-bit word of a conversion, all ones when out of range.
-fn to_int_word(v: f64) -> u32 {
+pub(super) fn to_int_word(v: f64) -> u32 {
     if (-2_147_483_648.0..2_147_483_648.0).contains(&v) {
         v as i64 as i32 as u32
     } else {

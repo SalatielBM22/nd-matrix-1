@@ -33,9 +33,30 @@ Equal bits: `the_single_precision_path_keeps_its_output_bits_for_every_ring`, `t
 
 ## Blocker that remains
 
-The budget is **not met**: 0.90 s of CPU per second of audio is 2.4 ms per 128 frame block, three times the 0.8 ms of the whole engine (TD-14). The cost is spread over about 1,400 straight-line steps of about 5 ns (typed `V` register pairs, 835 float operations in two lanes, 475 pair loads, 203 stores); there is no hot loop to cut. The next step is an executor that does not interpret tagged registers: a planner that types every register (word or float) at generation time, resolves the constant addresses (`I1`-relative rows and the fixed windows) to memory offsets, and keeps the registers in plain `f32` / `u32` arrays, the way the B3 Bass stage was made fast (D192, D198, D208). That is a change of `tools/fx_leslie_rust_gen.py` and of the 140 KB of generated code, checked by the same oracle goldens and the fingerprints added here. Not done in this change.
+The budget is **not met**: 0.90 s of CPU per second of audio is 2.4 ms per 128 frame block, three times the 0.8 ms of the whole engine (TD-14). The cost is spread over about 1,400 straight-line steps of about 5 ns (typed `V` register pairs, 835 float operations in two lanes, 475 pair loads, 203 stores); there is no hot loop to cut. The next step is an executor that does not interpret tagged registers: a planner that types every register (word or float) at generation time, resolves the constant addresses (`I1`-relative rows and the fixed windows) to memory offsets, and keeps the registers in plain `f32` / `u32` arrays, the way the B3 Bass stage was made fast (D192, D198, D208). That is a change of `tools/fx_leslie_rust_gen.py` and of the 140 KB of generated code, checked by the same oracle goldens and the fingerprints added here. Not done in this change; done in D301 (section below), with the generator in `tools/fx_leslie_typed_gen.py`.
+
+## Typed port and direct address table (D301, 2026-12-07): about 1.9x cheaper per call, same bits
+
+- **Checked:** 2026-12-07. **Sources (local):** `tools/fx_leslie_typed_gen.py` (reads only the model's syntax tree, `tools/fx_model_leslie.py`), `crates/nord-core/src/fx/fw_leslie_typed_*.rs`, a scratch timing of `Core::call` on 3,000 rows (best of 40, release, loaded host), `ns4 render-patch "B3 Chords n Solo" --notes 48,60,64,67,72 --frames 480000 --hold 450000 --firmware-all --firmware-routing --leslie firmware` of `origin/main` against this branch (process CPU time). Numbers only.
+- **Question:** the cost of the port is its executor (the register tags and the window lookup per access), not the number format (the f64 registers of D300 did not help). Does resolving the tags when the code is generated, plus a direct address table, make the port cheaper while every state bit stays the same?
+
+What was done:
+
+1. The register tags (`V::W` word / `V::F` float per lane) are resolved at generation time: a lane is a `u32` local, an `F` local, or a `V` where two kinds join (a conditional move of a word and a float, the entry of the routine). Flags, `I/M/L/B`, the pair stores and the loop counts keep the model's semantics. A loop carries the joined type of the lanes it assigns. The callee (two nested `do` loops) is typed the same way.
+2. A direct table from word address to `mem` index over the span of the windows (5,734 words in 15 windows over 0x4E000 addresses, 1.2 MB, only the touched entries are hot), first window wins, the same words as the window scan; a pair is read or written in one go when its two words are neighbours in `mem`, otherwise as two single accesses. The window scan stays as the fallback for a span over 2 M words.
+
+| Measure | Tagged port (`origin/main`) | Typed port | Status |
+|---|---|---|---|
+| `Core::call`, single precision, one call (2 frames) | 14.4 to 15.0 us | **7.9 to 8.2 us** (1.8 to 1.9x) | EMPIRICAL (best of 40, loaded host) |
+| the direct address table alone (tagged port) | 16.0 us | 14.8 us | EMPIRICAL |
+| State after every call | | every register with its tag, `I/M/L/B`, flags and every memory word equal: 600 + 300 + 400 calls single precision (slow speed words, x3 / x12 speed words, two more rings, drive words), 300 calls on the 40 bit path | VERIFIED (`tests_fw_leslie_native.rs`) |
+| Oracle goldens and fingerprints | pass | pass with the typed port on (the default) | VERIFIED (`tests_fw_leslie_golden`, `tests_fw_leslie_speed`) |
+
+Render numbers (`render-patch` of `B3 Chords n Solo`, five notes, 480,000 frames, `--firmware-all --firmware-routing`, process CPU time, alternating the two binaries): `--leslie firmware` 19.2 and 19.9 s on `origin/main`, 18.8 and 18.9 s on this branch; engine rotary 10.0 s on both. The WAV hashes are identical (`A20A62AF706263FB` for `--leslie firmware` on three runs of the two binaries, `07A1D25102715305` for the engine rotary). EMPIRICAL (loaded host). The render gain is small because the processor is only about a third of the difference between the two runs (240,000 calls of 14.8 us is 3.6 s; the rest is the stereo path and the stages after it that the firmware Leslie turns on); per 128 frame block the processor is now 64 calls of about 8 us, 0.5 ms (derived, was 0.95 ms).
+
+What it does not do: about 5 ns per step remain. The lookups are 20 to 25 % of a call (ablation of the earlier page table work); the rest is the flush of a denormal at every read and every result (the DSP's rule, needed for the same bits) and the memory traffic of the pair loads; not profiled step by step. A one block probe (PR 877, hand written flat arrays, same bits) was 13x on the simplest block, so flat hand written kernels on the hot blocks can still beat the typed port, at the price of their own window checks and tests. The 40 bit path is also typed and bit identical but is not the default and was not timed.
 
 ## Follow-ups
 
-- Typed register generator for the Leslie (above), then re-measure against the 0.8 ms block budget.
+- Flat hand written kernels on the hot blocks (the table interpolation groups of the first chunk, the FIR rows of the callee) if the 0.8 ms block budget still matters after D301; each against the typed port as the oracle.
 - The earlier 8 minute render of `--leslie-ring firmware --leslie-drive program` came from a binary built with a deliberately broken window lookup (a scratch ablation), not from the Leslie; it is not reproducible on `origin/main`.
