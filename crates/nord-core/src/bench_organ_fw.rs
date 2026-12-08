@@ -9,14 +9,16 @@
 use crate::engine::Stage4Engine;
 use crate::organ::{OrganModel, ToneWheelSource};
 
-/// The typical engine with Organ A on the Bass (`bass`) or Farfisa stage.
-pub fn organ_fw_engine(sample_rate: f32, bass: bool) -> Stage4Engine {
+/// The typical engine with Organ A on the Bass (`bass`) or Farfisa stage; `exact` picks the bit
+/// identical Bass routines (the hashes of D294 and D296 belong to them), else the fast f64 ones.
+pub fn organ_fw_engine(sample_rate: f32, bass: bool, exact: bool) -> Stage4Engine {
     let mut e = Stage4Engine::new(sample_rate);
     let o = &mut e.organ_a;
     if bass {
         o.model = OrganModel::B3;
         o.b3_bass_mode = true;
         o.tonewheel_source = ToneWheelSource::B3Wheels;
+        o.set_b3_bass_exact(exact);
         o.set_b3_bass_processor(true);
     } else {
         o.model = OrganModel::Farfisa;
@@ -62,7 +64,7 @@ mod tests {
                 eprintln!("no OS update file: skipping the firmware stage workload (bass {bass})");
                 continue;
             }
-            let r = run_engine(cfg(), organ_fw_engine(48_000.0, bass));
+            let r = run_engine(cfg(), organ_fw_engine(48_000.0, bass, true));
             assert!(r.all_finite && r.peak > 0.0);
             assert_ne!(r.hash, typical.hash, "bass {bass}");
         }

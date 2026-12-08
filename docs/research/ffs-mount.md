@@ -1,0 +1,86 @@
+# FFS mount: a run-time image the ARM mounts, SY and SMP (2026-12-07)
+
+- **Checked:** 2026-12-07, OS v1.66, local images in `C:/tmp/lledir3` (`NS4_LLE_DIR`), base `main` at PR 869.
+- **Sources (local, never committed):** `bank0_CODE.bin`, `bank0_SRAM.bin`, `eeprom-sample.bin`; SMP DSP image `target/DSP/dsp_image_4_SMP.bin` listed with `sharc-disasm`; Rust ARM boot with a `FlashDevice` behind chips 3 and 4. Earlier work: [golden-audio](golden-audio.md) s21, s23, [sy-pitch-ffs-route](sy-pitch-ffs-route.md) (PRs 862, 864, 867). Code: `crates/nord-lle/src/ffs_image.rs`, `crates/nord-arm/src/machine/flash_service.rs`, tests `crates/nord-lle/tests/ffs_mount_smp.rs`, `ffs_mount_sy.rs`.
+- **Question:** decode the FFS on-flash format from the ARM code, build a mountable image at run time from synthetic content, mount it and report how far the chain (file listed, library list, load/select, (page, position) pairs, first SMP output) gets.
+
+Tags follow `.agents/rules/provenance-in-code.md`.
+
+## 1. The format (SY and SMP share one block layer, two geometries)
+
+| Item | SY | SMP | Tag |
+|---|---|---|---|
+| Device object (`[dev + 0x10]` block bytes, `+0x14` data bytes) | `0x10000`, `0xFF80` | `0x20000`, `0x1FF00` | VERIFIED (boot dump; `find_devices` signature scan finds both SMP devices) |
+| Scan stride (flash halfwords per block) | `0x8000` | `0x10000` | VERIFIED (s21, test) |
+| Header halfwords before data | `0x40` | `0x80` | VERIFIED (data at halfword `0x80` read back by the length word, test `ffs_mount_smp`) |
+| Block header | halfword 0 `h0` = file id, halfword 1 `h1` = sequence, byte swapped in the array (`id << 8`) | same | VERIFIED (`sy_flash_mount.rs`, `ffs_mount_smp.rs`) |
+| Blocks of one file | keys `(id, 0..n-1)`, first block `h1 = 0`; the ARM sorts by `h0 << 16 or h1` | same | VERIFIED |
+| Stream | length (u32 LE), two zero words, file bytes; big endian halfwords from the data start of each block; group size `(len + 7 + 4 + data) / data` must equal the block count | same | VERIFIED |
+| Directory | none separate: the file lookup `0xC0096264` is a lower-bound search over the sorted block records (`[dir + 0x2C]` vector, `[dir + 0x10 .. + 0x14]` range) comparing `h0`; `[dir + 0x14]` counts live files' blocks | same | VERIFIED (listing `0xC00507A4`, tests) |
+| Checksum layer `0xC0097B04` | a plain **byte sum** over sector reads, not a CRC; the file's check never compares a stored sum in the mount path (a zero or modelled job result is accepted) | same | VERIFIED (listing; mount passes with the job unmodelled) |
+| Sound library volumes | the sample manager (`0xC055D9B0`) sits on the SY device | volume 0 and volume 1 managers (vtable `0xC02B06D0`) sit on the 8080 and the 112 block SMP devices | VERIFIED (object dump: manager `+8` = device) |
+| File to (page, position) | SY page `k` = the `k`-th block by key, `DM(0xB2000 + k) = block * 0x4000` (the ARM uploads it); SMP directory `DM(0xB237B + k) = 0x80 + k * 0x10000` | | VERIFIED (s21, s23, `sy_real_flash.rs`) |
+
+## 2. What was missing for the SMP: its own read service and checksum go word
+
+The one block SMP file mounted at once (its header read comes back zero and a zero header is a valid one block file, the same accident as the SY). A two block SMP file was re-classed (`+0x10 = 2`, the program commands `0x25 / 0x29`) because the check reads the group header through the **SMP flash read service**, which `DspReturn` did not serve (only the SY mailbox was modelled).
+
+| Fact | Result | Tag |
+|---|---|---|
+| ARM request | a read at byte position `p` for 12 bytes sends `DM(0xB637B) = p / 2` and `DM(0xB637C) = 3` (words); no claim word | VERIFIED (test log: position `0xFC` gives `0x7E`, `3`) |
+| DSP handler | SMP image offset `0x9BEE`: reads `0xB637B`, `0xB637C`, clears the count first (`DM(0xB637C) = M0`), stages at `R7 = 0x96000`; dispatched by `IF NE CALL 0x1C0F9B` on a non-zero count | VERIFIED (listing) |
+| Checksum job | the ARM writes `DM(0x9409F) = 1` (pc `0xC02488C4` path, same code as the SY's `0xB6510`) and polls it; the SMP clears it at `0x9D9C`, list at `DM(0x940A0)`. Without the clear the boot stalls at pc `0xC0248958` | VERIFIED (listing, run) |
+| Fix | `flash_service.rs` holds the mailbox per chip (SY, SMP) and `DspReturn` serves and clears accordingly; unit tests in both files | VERIFIED (tests) |
+| Result | a two block (0x30000 byte) synthetic SMP file mounts: `[dir + 0x14] = 2`, no re-class, lookup returns 0 with length and block count 2; the read at byte `0x100` returns the length word `0x30000`, at `0x1000` the synthetic bytes | VERIFIED (test `a_two_block_smp_file_mounts_...`) |
+
+The staged halfword order of the SMP service is **ASSUMED** equal to the SY's (high half first); the mount does not depend on it (only the length word is read, and `00030000` came out right), the content order would matter for a piano read.
+
+## 3. How far the chain gets
+
+| Step | SY (synthetic sample, `ffs_mount_sy.rs`) | SMP (synthetic piano file, `ffs_mount_smp.rs`) |
+|---|---|---|
+| Image built from synthetic bytes | yes (`ffs_image::lay_out`, `synthetic_file`) | yes |
+| Boot reaches the main loop with the file | yes | yes |
+| File listed (`[dir + 0x14]`, lookup returns 0, descriptor length and block count) | yes | yes |
+| Firmware's own use of the file at boot | the boot creates one sample pool object (key = id), no hook | the boot's library code looks up entry 1 on the SMP device three times (callers `0xC0239B78`, `0xC023A0A0`, `0xC00BA294`, the last walks the directory records and parses names) and reads its header three times; the other storage is asked 16 / 18 times either way |
+| Sound manager pool / library list non-empty | sample pool: one object | **yes once the name ends in `.npno`** (s4); a first check of the wrong structure (`[mgr + 4]`) wrongly showed no change |
+| Load (`0xC00C0444`), select (`0xC00AAA58`), sample loader (`0xC01D710C`) | not called by the boot | not called by the boot; select is called after a PIANO SELECT turn (s4) |
+| (page, position) pairs `DM(0x9240A..0x9240F)` to SY / SMP | not sent without a trigger | not sent |
+| First SMP output | not reached | not reached |
+
+**Not reached in the boot alone:** select and pairs; see s4 for the turn that reaches select.
+
+## 4. The piano library list and the firmware's own select (follow-up, same day)
+
+Tests: `crates/nord-lle/tests/ffs_library_list.rs` (real `Arm0`, `eeprom-piano.bin`, synthetic file).
+
+| Fact | Result | Tag |
+|---|---|---|
+| The walk | `0xC00BA1F8(list, dev)` runs for both SMP devices at boot: per record `0xC0095C0C` reads the first `[dev + 0x6C] + 0xC` bytes of the file (SMP `0xA4 + 0xC` = the `device_image` header, SY `0x68 + 0xC`), the name is the header string; the list add `0xC00B92E4` runs `strrchr(name, '.')` and compares the extension with `npno` (then `nsp`, `npdl`, `map`, `abc`) | VERIFIED (listing, probes) |
+| What makes an entry | the **name must end in `.npno`**; the type word, the `CNSP` marker and the body are not needed for the entry (the add then reads 0x16 body bytes at `[dev + 0x6C] + 0xC`, compares the first word with `CNSP` and picks a kind) | VERIFIED (test; type word variants `onpn`/`npno` made no difference) |
+| Result | `[list]` (`0x90705900` in v1.66, found from the call argument) goes 0 to 1; a name without the extension or no file adds nothing | VERIFIED (test) |
+| Select trigger | with the entry, a PIANO SELECT turn of **+3** detents (encoder 7, tick 300) calls the firmware's own select `0xC00AAA58` once; -1 or +1 detent and a Program turn do not; without the file +3 does not | VERIFIED (test, probes) |
+| Gate | the same turn makes the SMP receive `DM(0x9403E) = 1.0` at tick 422 (four ticks after the scan decoder), which closes the gap of golden-audio s22 (the gates were only ever written 0); the settle writes `0` again at tick 906 (timer expiry) | VERIFIED (run); the later `0` ASSUMED the same settle job |
+| Not reached | load op `0xC00C0444` is not called; no pair `DM(0x9240A..)` reaches the SMP (the synthetic body is not a piano); first SMP output not checked | VERIFIED (test) |
+
+**The body is not the blocker (local oracle, `a_real_npno_header_changes_nothing_...`):** the first 100,000 bytes of a real `.npno` give the same result. The select (`0xC00AAA58(core, 1, 0)`, caller `0xC011FDF8`) walks the manager's pool `[core + 0x14]` and returns at once for a count of 0; only the load op `0xC00C0444` op 1 fills the pool and nothing calls it in 3,000 ticks after the turn. So what is missing is the firmware's trigger of the **load** (a confirm key, a program recall that needs the entry, or a deferred job), not the file. The whole 148 MB file did not mount (no list entry), cause not found (size limit or boot budget).
+
+A MIDI program change (`C0 05`, tick 700, after the turn) makes the select run 3 times instead of once and the SMP get 38 messages instead of about 17, and the load op is still not called (probe, not kept as a test). The load body `0xC00BA99C` has one caller, the op dispatcher `0xC00C0444` itself, which only a virtual call reaches.
+
+Next: find the caller of the load op (virtual dispatch, no direct `BL`; try a key/enter event after the turn and a program recall of a piano program, bean `ns4-veju`).
+
+## 5. Version tolerance
+
+`ffs_image::SIGNATURES` / `locate` / `locate_all` find the lookup, the record search and the re-class by their first four instruction words and fail with a message naming the entry point and `docs/research/ffs-mount.md` when a signature is missing or ambiguous (test `the_ffs_entry_points_are_found_by_their_code_signature`: unique in v1.66 at the addresses used). Devices are found by data signature (`find_devices`: block bytes and data bytes at `+0x10 / +0x14`), no fixed heap address. The SMP mailbox addresses (`0xB637B`, `0x96000`, `0x9409F`) are DSP image addresses and need the same check against the 1.68 SMP image (audit of PR 870).
+
+## Implications
+
+- A mountable file image is now a library function with synthetic content, so mount experiments no longer need a vendor `.nsmp4` or `.npno`.
+- The SY needs nothing more; the SMP needed its own mailbox model, now present.
+- The library list is the remaining step to the select path, not the block layer.
+
+## Follow-ups
+
+1. Done in s4 (walk decoded, list non-empty, select reached by +3 detents). Open: a body the select accepts, the pairs, the held note, and whether the gate `1.0` holds in a golden run.
+2. Check the SMP mailbox addresses and the staged halfword order against v1.68 and a real read (OQ49, OQ22).
+3. Second SMP region (112 blocks, flash base `0x3F200000`): lay out and test the volume 1 manager.

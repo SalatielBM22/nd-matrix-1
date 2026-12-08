@@ -37,7 +37,14 @@ impl Machine {
         self.run_ops(prog, 0, prog.ops.len(), &mut pd);
     }
 
-    fn run_ops(&mut self, prog: &Program, mut p: usize, end: usize, pd: &mut exec::Pending) {
+    /// Runs the compiled rows `p..end`; the native section tests call it on slices.
+    pub(super) fn run_ops(
+        &mut self,
+        prog: &Program,
+        mut p: usize,
+        end: usize,
+        pd: &mut exec::Pending,
+    ) {
         while p < end {
             let row = &prog.ops[p];
             p += 1;

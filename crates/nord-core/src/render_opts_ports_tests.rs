@@ -318,3 +318,22 @@ fn legacy_all_and_the_opt_out_flags_restore_every_default_flip() {
         assert!(s.contains(flag), "{flag} missing from {s}");
     }
 }
+
+#[test]
+fn b3_bass_exact_flag_parses_and_switches_both_organ_layers() {
+    let o = FirmwareOptions::from_args(&["--b3-bass-exact".into(), "on".into()]).unwrap();
+    assert_eq!(o.b3_bass_exact, Some(true));
+    let mut e = Stage4Engine::new(48_000.0);
+    assert!(
+        !e.organ_a.b3_bass_exact_on(),
+        "the fast routines are the default"
+    );
+    o.apply_exact(&mut e);
+    assert!(e.organ_a.b3_bass_exact_on() && e.organ_b.b3_bass_exact_on());
+    FirmwareOptions {
+        b3_bass_exact: Some(false),
+        ..Default::default()
+    }
+    .apply_exact(&mut e);
+    assert!(!e.organ_a.b3_bass_exact_on() && !e.organ_b.b3_bass_exact_on());
+}

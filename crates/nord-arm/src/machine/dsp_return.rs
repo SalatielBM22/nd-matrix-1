@@ -7,6 +7,7 @@
 //! node that its tick order (ARM first, DSP after) cannot give (`docs/specs/lle-engine.md`).
 
 use super::flash_dev::{FlashDevice, BANK1, BANK2, BANK_WORDS};
+use super::flash_service;
 use super::grouper::Message;
 use super::Machine;
 use std::collections::HashMap;
@@ -129,9 +130,13 @@ impl DspReturn {
     /// [`SVC_ADDR`] at [`SVC_STAGING`] and clears the count. ASSUMED: it completes at once (the
     /// DSP needs its next audio pass, `docs/research/golden-audio.md` s20).
     fn serve(&mut self, chip: u32) {
+        let Some(svc) = flash_service::of_chip(chip) else {
+            return;
+        };
         let at = |s: &Self, dm: u32| s.shadow.get(&(chip, 0, dm)).copied().unwrap_or(0);
-        let (claim, addr, n) = (at(self, SVC_CLAIM), at(self, SVC_ADDR), at(self, SVC_COUNT));
-        if claim == 0 || n == 0 || n > SVC_MAX {
+        let (addr, n) = (at(self, svc.addr), at(self, svc.count));
+        let claimed = svc.claim.is_none_or(|c| at(self, c) != 0);
+        if !claimed || n == 0 || n > SVC_MAX {
             return;
         }
         let Some(dev) = self.flash.get(&chip) else {
@@ -148,9 +153,9 @@ impl DspReturn {
             })
             .collect();
         for (k, w) in words.into_iter().enumerate() {
-            self.shadow.insert((chip, 0, SVC_STAGING + k as u32), w);
+            self.shadow.insert((chip, 0, svc.staging + k as u32), w);
         }
-        self.shadow.insert((chip, 0, SVC_COUNT), 0);
+        self.shadow.insert((chip, 0, svc.count), 0);
         self.served += u64::from(n);
     }
 
@@ -164,12 +169,14 @@ impl DspReturn {
             self.shadow.insert((chip, core, dm), m.word2);
         } else {
             self.shadow.insert((chip, 0, m.word1), m.word2);
-            if m.word1 == SVC_COUNT {
+            if flash_service::of_chip(chip).is_some_and(|v| v.count == m.word1) {
                 self.serve(chip);
             }
-            if m.word1 == CKS_GO && m.word2 != 0 && self.flash.contains_key(&chip) {
-                // the DSP clears the go word at once (`0x1C09BF`); the job itself is not modelled
-                self.shadow.insert((chip, 0, CKS_GO), 0);
+            let go = flash_service::of_chip(chip).map(|v| v.cks_go);
+            if go == Some(m.word1) && m.word2 != 0 && self.flash.contains_key(&chip) {
+                // the DSP clears the go word at once (SY `0x1C09BF`, SMP `0x9D9C`); the job
+                // itself is not modelled
+                self.shadow.insert((chip, 0, m.word1), 0);
                 self.cks_jobs += 1;
             }
             let off = m.word1.wrapping_sub(STATE_BASE);
@@ -480,6 +487,20 @@ mod tests {
         r.observe(&msg(1, 3, 0x0800_0000, 0x8001));
         r.observe(&msg(1, 4, 0x0800_0000, 0x8002));
         assert_eq!(r.flash[&SY_CHIP].latch, 1);
+    }
+
+    #[test]
+    fn the_smp_read_service_needs_no_claim_and_stages_at_0x96000() {
+        let mut r = DspReturn::default();
+        r.attach_flash(4, FlashDevice::smp());
+        let dev = r.flash.get_mut(&4).unwrap();
+        dev.array.insert(0x7E, 0x1234);
+        dev.array.insert(0x7F, 0x5678);
+        r.observe(&msg(1, 4, flash_service::SMP.addr, 0x7E));
+        r.observe(&msg(1, 4, flash_service::SMP.count, 1));
+        let mut w = [0u32; 1];
+        r.read(4, flash_service::SMP.staging, &mut w);
+        assert_eq!((w, r.served), ([0x1234_5678], 1));
     }
 
     #[test]

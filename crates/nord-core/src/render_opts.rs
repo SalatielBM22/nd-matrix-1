@@ -131,6 +131,15 @@ pub fn apply_b3_bass_processor(engine: &mut Stage4Engine, on: Option<bool>) {
     }
 }
 
+/// Chooses the exact Bass routines (`Some(true)`) or the fast default (`Some(false)`); `None`
+/// leaves the engine untouched.
+pub fn apply_b3_bass_exact(engine: &mut Stage4Engine, exact: Option<bool>) {
+    if let Some(exact) = exact {
+        engine.organ_a.set_b3_bass_exact(exact);
+        engine.organ_b.set_b3_bass_exact(exact);
+    }
+}
+
 /// Switches the B3 firmware processor stage of both organ layers (`None` leaves the engine
 /// untouched).
 pub fn apply_b3_processor(engine: &mut Stage4Engine, on: Option<bool>) {
@@ -320,6 +329,9 @@ pub struct FirmwareOptions {
     /// window words and measured line gain of the processor `0x122296`); needs `--tone-source
     /// b3wheels` on a B3 Bass layer.
     pub b3_bass_processor: Option<bool>,
+    /// `--b3-bass-exact on|off` (`None` = off): the bit identical native Bass routines instead of
+    /// the default fast f64 ones (about 1e-5 relative RMS apart, D299); only with the stage on.
+    pub b3_bass_exact: Option<bool>,
     /// `--b3-percussion-gain on|off` (`None` = off): the firmware percussion dry gain 0.7 (`DM
     /// 0xB44C0`, D289) instead of the legacy Normal-only 0.708 dip.
     pub b3_percussion_gain: Option<bool>,
@@ -522,6 +534,7 @@ impl Default for FirmwareOptions {
             b3_tail: None,
             farfisa_processor: None,
             b3_bass_processor: None,
+            b3_bass_exact: None,
             b3_percussion_gain: None,
             b3_processor: None,
             fx: FirmwareFx::DEFAULT,
@@ -634,6 +647,7 @@ impl FirmwareOptions {
             b3_tail: None,
             farfisa_processor: None,
             b3_bass_processor: None,
+            b3_bass_exact: None,
             b3_percussion_gain: None,
             b3_processor: None,
             fx: FirmwareFx::ALL,
@@ -740,6 +754,9 @@ impl FirmwareOptions {
                 // variable is not (the stage is not built and the layer plays the stage-off model)
                 crate::organ::b3_bass_firmware_status()?;
             }
+        }
+        if let Some(v) = value("--b3-bass-exact") {
+            o.b3_bass_exact = Some(parse_on_off("--b3-bass-exact", v)?);
         }
         if let Some(v) = value("--b3-processor") {
             o.b3_processor = Some(parse_on_off("--b3-processor", v)?);
@@ -1051,6 +1068,7 @@ impl FirmwareOptions {
         crate::render_opts_fx_rate::apply_fx_idle_skip(engine, self.fx_idle_skip);
         apply_b3_tail(engine, self.b3_tail);
         apply_farfisa_processor(engine, self.farfisa_processor);
+        apply_b3_bass_exact(engine, self.b3_bass_exact);
         apply_b3_bass_processor(engine, self.b3_bass_processor);
         apply_b3_percussion_gain(engine, self.b3_percussion_gain);
         apply_b3_processor(engine, self.b3_processor);
@@ -1154,6 +1172,7 @@ impl FirmwareOptions {
         // the status reads the update file: ask only when a stage is switched on (audio thread)
         let stage = (bass || b3) && matches!(crate::organ::b3_bass_firmware_status(), Ok(true));
         apply_b3_tail(engine, Some(!stage && self.b3_tail.unwrap_or(true)));
+        apply_b3_bass_exact(engine, self.b3_bass_exact);
         for organ in [&mut engine.organ_a, &mut engine.organ_b] {
             if organ.b3_bass_processor_on() != bass {
                 organ.set_b3_bass_processor(bass);
@@ -2272,6 +2291,7 @@ mod tests {
             b3_tail: Some(false),
             farfisa_processor: None,
             b3_bass_processor: None,
+            b3_bass_exact: None,
             b3_percussion_gain: None,
             b3_processor: None,
             ..FirmwareOptions::firmware_all()
@@ -2406,6 +2426,7 @@ mod tests {
             b3_tail: Some(false),
             farfisa_processor: None,
             b3_bass_processor: None,
+            b3_bass_exact: None,
             b3_percussion_gain: None,
             b3_processor: None,
             ..Default::default()
