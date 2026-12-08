@@ -56,9 +56,40 @@ pub(super) const SPEED_WORDS: [u32; 3] = [0xB2F25, 0xB2F26, 0xB2FA1];
 /// VERIFIED (ARM capture, `docs/research/organ-preamp-search.md` s10): drive words, all `v / 127`.
 pub(super) const DRIVE_WORDS: [u32; 4] = [0xB2F2D, 0xB2F2E, 0xB2F31, 0xB2F32];
 pub(super) const MAX_WINDOWS: usize = 24;
+/// Marks a word outside every window in the direct address table.
+const NO_SLOT: u32 = u32::MAX;
+/// The direct address table is built when the windows span at most this many words.
+const FAST_SPAN: u32 = 1 << 21;
+/// Set in a direct table entry whose window holds the next word address too.
+const PAIR_BIT: u32 = 1 << 31;
+
+/// The direct table of word addresses for the windows `win` (see [`Core::fast`]).
+fn build_fast(win: &[(u32, u32, u32)]) -> (Box<[u32]>, u32) {
+    let live = || win.iter().filter(|w| w.1 > 0);
+    let (Some(lo), Some(hi)) = (
+        live().map(|w| w.0).min(),
+        live().map(|w| w.0.saturating_add(w.1)).max(),
+    ) else {
+        return (Box::new([]), 0);
+    };
+    if hi - lo > FAST_SPAN {
+        return (Box::new([]), 0);
+    }
+    let mut t = vec![NO_SLOT; (hi - lo) as usize];
+    for &(base, len, off) in win.iter().filter(|w| w.1 > 0) {
+        for k in 0..len {
+            let e = &mut t[(base - lo + k) as usize];
+            if *e == NO_SLOT {
+                // bit 31: the winning window holds the next word too (the `left >= 2` of `slot`)
+                *e = (off + k) | if k + 1 < len { PAIR_BIT } else { 0 };
+            }
+        }
+    }
+    (t.into_boxed_slice(), lo)
+}
 
 /// `Ii += Mm` honouring `Li` / `Bi` (`core/dag.rs::dag_next`, VERIFIED by the oracle).
-fn dag_next(i: u32, m: u32, l: u32, b: u32) -> u32 {
+pub(super) fn dag_next(i: u32, m: u32, l: u32, b: u32) -> u32 {
     let nxt = i.wrapping_add(m);
     if l == 0 {
         nxt
@@ -89,7 +120,13 @@ pub(super) struct Core<F: Fp> {
     pub(super) win: [(u32, u32, u32); MAX_WINDOWS],
     /// Page table over the span of the windows (built once, see [`PageMap`]).
     pub(super) pages: PageMap,
-    mem: Box<[u32]>,
+    pub(super) mem: Box<[u32]>,
+    /// Word address to `mem` index over the span of the windows (first window wins, [`NO_SLOT`]
+    /// for a word in no window); empty when the span is too wide, then [`Core::slot`] is used.
+    fast: Box<[u32]>,
+    fast_lo: u32,
+    /// Run the hand written chunks (`fw_leslie_native_*.rs`) instead of the generated ones.
+    pub(super) native: bool,
     ring: RingAdvance,
     calls: u64,
     #[cfg(test)]
@@ -113,7 +150,10 @@ impl<F: Fp> Core<F> {
             total += words.len() as u32;
             n += 1;
         }
+        let ff = build_fast(&win[..n]);
         let mut c = Core {
+            fast: ff.0,
+            fast_lo: ff.1,
             rg: [[V::W(0); 2]; 16],
             i: [0; 16],
             m: [0; 16],
@@ -125,6 +165,7 @@ impl<F: Fp> Core<F> {
             pages: PageMap::new(&win[..n]),
             win,
             mem: vec![0u32; total as usize].into_boxed_slice(),
+            native: true,
             ring: RingAdvance::ADVANCE,
             calls: 0,
             #[cfg(test)]
@@ -163,7 +204,10 @@ impl<F: Fp> Core<F> {
             win[k] = (base, len, total);
             total += len;
         }
+        let ff = build_fast(&win[..windows.len()]);
         Core {
+            fast: ff.0,
+            fast_lo: ff.1,
             rg: [[V::W(0); 2]; 16],
             i: [0; 16],
             m: [0; 16],
@@ -175,6 +219,7 @@ impl<F: Fp> Core<F> {
             pages: PageMap::new(&win[..windows.len()]),
             win,
             mem: vec![0u32; total as usize].into_boxed_slice(),
+            native: false,
             ring: RingAdvance::FROZEN,
             calls: 0,
             #[cfg(test)]
@@ -246,6 +291,14 @@ impl<F: Fp> Core<F> {
 
     /// The processor: its generated parts in order.
     fn run_main(&mut self) {
+        if self.native {
+            self.typed_a();
+            self.typed_b();
+            self.typed_c();
+            self.typed_d();
+            self.typed_e();
+            return;
+        }
         self.main_a();
         self.main_b();
         self.main_c();
@@ -274,12 +327,37 @@ impl<F: Fp> Core<F> {
         None
     }
 
+    /// `mem` index of word address `a` through the direct table (the same word as [`Core::slot`]).
+    #[inline(always)]
+    fn fidx(&self, a: u32) -> Option<usize> {
+        if self.fast.is_empty() {
+            return self.slot(a).map(|(s, _)| s);
+        }
+        match self.fast.get(a.wrapping_sub(self.fast_lo) as usize) {
+            Some(&i) if i != NO_SLOT => Some((i & !PAIR_BIT) as usize),
+            _ => None,
+        }
+    }
+
+    /// `mem` index of the pair at `a` when the window that serves `a` holds both words
+    /// (the `left >= 2` case of [`Core::ld`] and [`Core::wr2`]; otherwise the lanes resolve apart).
+    #[inline(always)]
+    fn pidx(&self, a: u32) -> Option<usize> {
+        if self.fast.is_empty() {
+            return self.slot(a).and_then(|(s, left)| (left >= 2).then_some(s));
+        }
+        match self.fast.get(a.wrapping_sub(self.fast_lo) as usize) {
+            Some(&i) if i != NO_SLOT && i & PAIR_BIT != 0 => Some((i & !PAIR_BIT) as usize),
+            _ => None,
+        }
+    }
+
     pub(super) fn rd(&self, a: u32) -> u32 {
-        self.slot(a).map_or(0, |(s, _)| self.mem[s])
+        self.fidx(a).map_or(0, |s| self.mem[s])
     }
 
     pub(super) fn wr(&mut self, a: u32, w: u32) {
-        if let Some((s, _)) = self.slot(a) {
+        if let Some(s) = self.fidx(a) {
             self.mem[s] = w;
         } else {
             #[cfg(test)]
@@ -299,6 +377,30 @@ impl<F: Fp> Core<F> {
             _ => {
                 self.wr(a, p[0].wd());
                 self.wr(a.wrapping_add(1), p[1].wd());
+            }
+        }
+    }
+
+    /// Pair load as words (the typed port): the same words as [`Core::ld`].
+    #[inline(always)]
+    pub(super) fn ld_w(&self, a: u32) -> [u32; 2] {
+        match self.pidx(a) {
+            Some(s) => [self.mem[s], self.mem[s + 1]],
+            None => [self.rd(a), self.rd(a.wrapping_add(1))],
+        }
+    }
+
+    /// Store of a pair of words (the typed port): the same stores as [`Core::wr2`].
+    #[inline(always)]
+    pub(super) fn wr2_w(&mut self, a: u32, p: [u32; 2]) {
+        match self.pidx(a) {
+            Some(s) => {
+                self.mem[s] = p[0];
+                self.mem[s + 1] = p[1];
+            }
+            None => {
+                self.wr(a, p[0]);
+                self.wr(a.wrapping_add(1), p[1]);
             }
         }
     }

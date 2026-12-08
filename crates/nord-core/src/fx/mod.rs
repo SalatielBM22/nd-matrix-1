@@ -49,6 +49,12 @@ mod fw_leslie_main_e;
 mod fw_leslie_ops;
 mod fw_leslie_pages;
 mod fw_leslie_ring;
+mod fw_leslie_typed_a;
+mod fw_leslie_typed_b;
+mod fw_leslie_typed_c;
+mod fw_leslie_typed_callee;
+mod fw_leslie_typed_d;
+mod fw_leslie_typed_e;
 mod fw_live;
 mod fw_lp24;
 mod fw_lp24_tables;
@@ -144,6 +150,8 @@ mod tests_fw_leslie_data;
 mod tests_fw_leslie_golden;
 #[cfg(test)]
 mod tests_fw_leslie_golden_data;
+#[cfg(test)]
+mod tests_fw_leslie_native;
 #[cfg(test)]
 mod tests_fw_leslie_speed;
 #[cfg(test)]
