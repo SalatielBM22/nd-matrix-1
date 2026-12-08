@@ -26,3 +26,5 @@ First result (docs/research/host-scale-taps.md): the layer level (firmware (v/12
 Second result: opt-in `program_rank_chain.py --bus-layers` (SMP layer bus tap, `tools/smp_bus_levels.py`), pilot on 12 programs in docs/research/host-scale-taps.md s2b: layer A bus RMS median gap -0.3 dB in DAC terms, SD 2.8 dB; layer B needs a two-layer bind (the harness binds one piano layer). Full 152-program run not done. NB: a `sharc-live` built before D235 has no `B` command and hangs the harness for 600 s; build from this branch.
 
 Third result: `--piano-bind-b` probe (note s2c): both piano layers bind and both send law-ok descriptors, but both use directory index 28271, and the flash holds one image: layer B bus needs a distinct index per sound plus a multi-image SmpFlash in sharc-live.
+
+Layer B bus: blocked on ns4-veju (FFS mount does not yet reach a firmware-driven piano load); rec11 28271 is the unmounted file system value, not a stub input.
