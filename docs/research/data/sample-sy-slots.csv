@@ -1,0 +1,9 @@
+program,sample_layers,out_word_0x92433,go_default,audio_ticks_default,peak_default,go_slots,audio_ticks_slots,peak_slots
+Oo Pad Whl,B,2,1,0,0.0,1,1625,0.05394
+Hangar Choir,B,2,1,0,0.0,1,1625,0.05394
+Pillow Fight,"B,C",2,2,0,0.0,2,1627,0.10788
+Helium Whl,B,2,2,0,0.0,2,1623,0.07062
+Bell Strings,C,4,1,0,0.0,1,1625,0.05394
+Glass Pad,B,2,2,0,0.0,2,1623,0.07014
+Unclocked Pad,B,none,0,0,0.0,0,0,0.0
+Acoustic Guitar (control),A,0,1,1625,0.05394,1,1625,0.05394

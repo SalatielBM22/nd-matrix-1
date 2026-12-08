@@ -1,4 +1,4 @@
-//! `sharc-live IMAGE [--pno|--org|--sy|--smp] [--epdma] [--epchain] [--isrs N] [--fifo-pace N] [--index-bias ADDR] [--ring-dma] [--probe PC]... [--lane SET:PAIR]
+//! `sharc-live IMAGE [--pno|--org|--sy|--smp] [--epdma] [--epchain] [--isrs N] [--fifo-pace N] [--sy-slots N] [--index-bias ADDR] [--ring-dma] [--probe PC]... [--lane SET:PAIR]
 //! [--window ADDR:COUNT:STRIDE]`: one DSP
 //! chip as a line-protocol server (D138). The ARM harness (`tools/arm_dsp_link.py`) writes the
 //! messages the firmware sends (`M W1 W2`), asks for passes (`P N`) and reads the summary lines;
@@ -32,6 +32,8 @@ struct Parsed {
     /// Offset the ISR adds to the FIFO index word (`--index-bias ADDR`; the SMP default is
     /// `0x80000`, the SY1SY2 default 0, D206).
     index_bias: Option<u32>,
+    /// Stereo pairs the SY frame tap sums (`--sy-slots N`, bean `ns4-ciwx`; default 1 = layer A).
+    sy_slots: u32,
 }
 
 fn parse(args: &[String]) -> Result<Parsed, String> {
@@ -45,6 +47,7 @@ fn parse(args: &[String]) -> Result<Parsed, String> {
         isrs: 2,
         pace: None,
         index_bias: None,
+        sy_slots: 1,
     };
     let mut it = args.iter();
     while let Some(a) = it.next() {
@@ -81,6 +84,13 @@ fn parse(args: &[String]) -> Result<Parsed, String> {
                         .ok_or("--index-bias needs a number")?,
                 );
             }
+            "--sy-slots" => {
+                p.sy_slots = it
+                    .next()
+                    .and_then(|s| parse_number(s))
+                    .filter(|n| (1..=nord_sharc::runner::sy_slots::MAX_SLOTS).contains(n))
+                    .ok_or("--sy-slots needs 1..8")?;
+            }
             "--isrs" => {
                 p.isrs = it
                     .next()
@@ -111,7 +121,7 @@ fn parse(args: &[String]) -> Result<Parsed, String> {
         }
     }
     if p.image.is_empty() {
-        return Err("usage: sharc-live IMAGE [--pno|--org|--sy|--smp] [--epdma] [--epchain] [--isrs N] [--fifo-pace N] [--index-bias ADDR] [--ring-dma] [--probe PC]... [--lane SET:PAIR] [--window ADDR:COUNT:STRIDE]".into());
+        return Err("usage: sharc-live IMAGE [--pno|--org|--sy|--smp] [--epdma] [--epchain] [--isrs N] [--fifo-pace N] [--sy-slots N] [--index-bias ADDR] [--ring-dma] [--probe PC]... [--lane SET:PAIR] [--window ADDR:COUNT:STRIDE]".into());
     }
     Ok(p)
 }
@@ -140,7 +150,9 @@ fn serve(args: &[String]) -> Result<(), String> {
     if p.smp {
         live = live.with_sy(paced(SyModel::smp(a.isrs)));
     } else if p.sy {
-        live = live.with_sy(paced(SyModel::new(a.isrs)));
+        let mut m = SyModel::new(a.isrs);
+        m.sy_slots = a.sy_slots;
+        live = live.with_sy(paced(m));
     }
     if let Some((addr, n, st)) = a.window {
         live = live.with_window(addr, n, st);
@@ -252,5 +264,18 @@ mod tests {
         ] {
             assert!(parse(&args(bad)).is_err(), "{bad:?}");
         }
+    }
+
+    #[test]
+    fn sy_slots_defaults_to_the_layer_a_tap_and_is_range_checked() {
+        assert_eq!(parse(&args(&["x.bin", "--sy"])).unwrap().sy_slots, 1);
+        assert_eq!(
+            parse(&args(&["x.bin", "--sy", "--sy-slots", "3"]))
+                .unwrap()
+                .sy_slots,
+            3
+        );
+        assert!(parse(&args(&["x.bin", "--sy", "--sy-slots", "0"])).is_err());
+        assert!(parse(&args(&["x.bin", "--sy", "--sy-slots", "9"])).is_err());
     }
 }

@@ -232,3 +232,7 @@ See `crates/nord-lle/src/load/mod.rs`: `DIR/arm/{bank0_CODE.bin,bank0_SRAM.bin,e
 ## Flash file system images (D298)
 
 `nord_lle::ffs_image` builds a mountable image at run time for a `FlashDevice` behind the SY or SMP AMI window: `Geometry` (`SY`: stride `0x8000` halfwords, header `0x40`, `0xFF80` data bytes; `SMP`: `0x10000`, `0x80`, `0x1FF00`), `lay_out(device, geometry, first_block, id, bytes)` (blocks keyed `(id, 0..n)`, byte swapped header halfwords, length-prefixed stream), `synthetic_file` (deterministic bytes, no vendor data) and `locate_all` (entry points by code signature, loud failure on another OS version). `nord_arm::machine::flash_service` holds the per-chip read service mailbox and checksum go word (SY `0xB6000/1`, claim `0x93DF6`, staging `0x93FF7`, go `0xB6510`; SMP `0xB637B/C`, staging `0x96000`, go `0x9409F`). Layout and evidence: [ffs-mount](../research/ffs-mount.md). Opt-in: nothing attaches a flash by default.
+
+## SY output frame slots (D301)
+
+A sample voice adds its stereo output to the SY frame (`DM(0x93590)`, default `0x932CA`) at word `DM(rec+0x33)`; the ARM sets it to `2 x` the synth layer index (A 0, B 2, C 4). `SyModel::frame` taps words 0 and 1 (layer A) by default. `SyModel::sy_slots` (`sharc-live --sy-slots N`, 1..8, `runner/sy_slots.rs`) sums N stereo pairs; the default 1 is bit exact with the old tap. `SyNode` on the LLE bus still takes layer A only: a SAMPLE layer on B or C is on no bus (bean `ns4-n14d`). Evidence: [sample-sy-slots](../research/sample-sy-slots.md).
