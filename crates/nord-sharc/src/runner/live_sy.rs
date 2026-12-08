@@ -118,6 +118,9 @@ pub struct SyModel {
     /// Side file of the bus tap (`B ADDR MODE PATH`): the bus frames (f32 little endian L R) go
     /// there and the ring tap goes on, so both are read in the same run.
     pub bus_file: Option<std::fs::File>,
+    /// Stereo pairs the SY frame tap sums (`--sy-slots N`, bean `ns4-ciwx`, `sy_slots.rs`): 1 =
+    /// the default tap of words 0 and 1 (synth layer A), 3 adds layers B and C.
+    pub sy_slots: u32,
     queue: VecDeque<(u32, u32)>,
     staged: [bool; VOICES as usize],
     /// Decoded PCM feeds of the source rings (the unpacker bypassed, `pcm_feed.rs`).
@@ -207,6 +210,7 @@ impl SyModel {
             other_half: false,
             bus_tap: None,
             bus_file: None,
+            sy_slots: 1,
             queue: VecDeque::new(),
             staged: [false; VOICES as usize],
             pcm_feeds: Vec::new(),
@@ -415,10 +419,8 @@ impl SyModel {
         } else {
             FRAME_DEFAULT
         };
-        self.frames.push([
-            core.dm_read(at).unwrap_or(0),
-            core.dm_read(at + 1).unwrap_or(0),
-        ]);
+        self.frames
+            .push(super::sy_slots::tap_pairs(core, at, self.sy_slots));
         Ok(steps)
     }
 

@@ -6,6 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [D301](#d301-the-sy-output-frame-carries-one-stereo-pair-per-synth-layer-words-0-2-4-the-chain-tap-reads-layer-a-only-by-default-and---sy-slots-opts-into-the-sum) | 2026-12-07 | SY frame slots per layer, `--sy-slots` tap | accepted |
 | [D299](#d299-the-firmware-bass-generator-and-processor-run-as-hand-written-native-equations-that-are-bit-identical-to-the-interpreter-inside-the-existing-opt-in-stage-interpreter-fallback-about-19-times-cheaper-per-call-16-times-per-block-the-block-budget-is-still-not-met-defaults-unchanged) | 2026-12-07 | The Bass generator and processor run as native equations, bit identical to the interpreter inside the opt-in stage; 1.6x per block, budget still not met, defaults unchanged | proposed |
 | [D298](#d298-the-ffs-block-layer-is-one-format-with-two-geometries-the-smp-has-its-own-read-service-and-checksum-go-word-and-mount-images-are-built-from-synthetic-bytes) | 2026-12-07 | FFS mount: SY and SMP share one block format (two geometries); the SMP flash read service `DM(0xB637B/C)` and checksum go word `DM(0x9409F)` are modelled; mount images are built at run time from synthetic bytes (`ffs_image`) | accepted |
 | [D297](#d297-the-reverb-tap-words-are-computed-by-the-arm-the-harness-block-was-saturated-type-6-is-ported-opt-in-and-the-pair-type-colour-table-words-are-corrected) | 2026-12-07 | Reverb tap words are computed by the ARM (the harness block was saturated, line length fields 0); type 6 ported opt-in with oracle golden; pair type colour table words corrected (tails move at most 9 %, not 36 %) | accepted |
@@ -2167,6 +2168,16 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Alternatives:** Hand written fused hot loops (rejected: the whole instruction stream is the hot path, a generator covers all of it and cannot drift from the listing); a `build.rs` generator (rejected: the checked in source is reviewable and needs no build step, a test guards freshness); keeping the 400 line file rule for the generated files (rejected: 350 to 630 line generated tables, like `prog_proc.rs`).
 - **Open:** Bass stage alone is about 1.0 to 1.4 ms per block against the 0.8 ms budget of the whole engine (1.3 to 1.7x over); Farfisa with its ring is at the budget. Next: unroll the generator loops, SIMD over the two PEs, exact skipping of unheld voices, a second core (TD-15, s19).
 - **Impact:** `crates/nord-core/src/organ/b3_bass_fw/` (`plan.rs`, `compile.rs`, `fastexec.rs`, `native_gen.rs`, `tables.rs`, `mod.rs`, generated `native_*.rs`), `b3_bass_stage.rs`, `farfisa_fw/mod.rs` (test); TD-15, ROADMAP 7b.3, [organ-engine](specs/organ-engine.md), [organ-farfisa-bass](research/organ-farfisa-bass.md) s19.
+
+### D301. The SY output frame carries one stereo pair per synth layer (words 0, 2, 4); the chain tap reads layer A only by default and `--sy-slots` opts into the sum
+
+- **Status:** accepted 2026-12-07 (number 301 chosen above D300 of PR 877; renumber if another branch takes it)
+- **Decided by:** Claude (agent), on the parent session's task (bean `ns4-ciwx`)
+- **Context:** the chain census ([chain-tap-census](research/chain-tap-census.md) cause 2) found 7 SAMPLE programs whose voice starts but whose SY ring stays 0.
+- **Decision:** (1) The sample voice output word `DM(0x92433)` (`rec+0x33`, the frame offset the SY adds the voice to) is 2 per synth layer: 0 for A, 2 for B, 4 for C; the default tap (words 0 and 1) hears layer A only. (2) `sharc-live --sy-slots N` (chip spec token `slots` in `tools/arm_dsp_route.py`) sums N stereo pairs; default 1 keeps the old tap, so the census and every default are unchanged. (3) `tools/sy_slot_census.py` lists the affected programs.
+- **Why:** [sample-sy-slots](research/sample-sy-slots.md): 6 of the 7 programs reach the ring with the `slots` tap (1,623 to 1,627 audio ticks each) and the control Acoustic Guitar is bit identical; all six have no sample on layer A.
+- **Alternatives:** change the default tap to the sum (rejected: moves the committed census, the sum is not level calibrated); route the layer pairs into the LLE chains now (open: the consumer of words 2 to 5 is not identified, bean `ns4-n14d`).
+- **Impact:** new opt-in flag and tool only; no default, golden or pin changes. Unclocked Pad is a different case (layer B arpeggiator at 16 bpm, no voice within 16,200 ticks).
 
 ### D299. The firmware Bass generator and processor run as hand written native equations that are bit identical to the interpreter inside the existing opt-in stage (interpreter fallback); about 1.9 times cheaper per call, 1.6 times per block, the block budget is still not met, defaults unchanged
 

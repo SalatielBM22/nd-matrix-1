@@ -67,7 +67,10 @@ class ChipSpec:
                 paced = ["--fifo-pace", "1"]
             if "unpaced" in tokens:
                 paced = ["--fifo-pace", "0"]
-            return ["--sy", *(["--epchain"] if "epchain" in tokens else []), *paced]
+            # `slots` (bean ns4-ciwx, `sy_slots.rs`): the tap sums the stereo pairs of synth layers
+            # A, B and C (frame words 0, 2, 4) instead of layer A only
+            slots = ["--sy-slots", "3"] if "slots" in tokens else []
+            return ["--sy", *(["--epchain"] if "epchain" in tokens else []), *paced, *slots]
         out = [f"--{self.preset}", "--epdma"]
         if self.window:
             out += ["--window", self.window]
