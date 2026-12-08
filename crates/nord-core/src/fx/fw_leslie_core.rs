@@ -60,6 +60,8 @@ pub(super) const MAX_WINDOWS: usize = 24;
 const NO_SLOT: u32 = u32::MAX;
 /// The direct address table is built when the windows span at most this many words.
 const FAST_SPAN: u32 = 1 << 21;
+/// Set in a direct table entry whose window holds the next word address too.
+const PAIR_BIT: u32 = 1 << 31;
 
 /// The direct table of word addresses for the windows `win` (see [`Core::fast`]).
 fn build_fast(win: &[(u32, u32, u32)]) -> (Box<[u32]>, u32) {
@@ -78,7 +80,8 @@ fn build_fast(win: &[(u32, u32, u32)]) -> (Box<[u32]>, u32) {
         for k in 0..len {
             let e = &mut t[(base - lo + k) as usize];
             if *e == NO_SLOT {
-                *e = off + k;
+                // bit 31: the winning window holds the next word too (the `left >= 2` of `slot`)
+                *e = (off + k) | if k + 1 < len { PAIR_BIT } else { 0 };
             }
         }
     }
@@ -331,16 +334,22 @@ impl<F: Fp> Core<F> {
             return self.slot(a).map(|(s, _)| s);
         }
         match self.fast.get(a.wrapping_sub(self.fast_lo) as usize) {
-            Some(&i) if i != NO_SLOT => Some(i as usize),
+            Some(&i) if i != NO_SLOT => Some((i & !PAIR_BIT) as usize),
             _ => None,
         }
     }
 
-    /// `mem` index of the pair at `a` when its two words are neighbours in `mem`.
+    /// `mem` index of the pair at `a` when the window that serves `a` holds both words
+    /// (the `left >= 2` case of [`Core::ld`] and [`Core::wr2`]; otherwise the lanes resolve apart).
     #[inline(always)]
     fn pidx(&self, a: u32) -> Option<usize> {
-        let s = self.fidx(a)?;
-        (self.fidx(a.wrapping_add(1)) == Some(s + 1)).then_some(s)
+        if self.fast.is_empty() {
+            return self.slot(a).and_then(|(s, left)| (left >= 2).then_some(s));
+        }
+        match self.fast.get(a.wrapping_sub(self.fast_lo) as usize) {
+            Some(&i) if i != NO_SLOT && i & PAIR_BIT != 0 => Some((i & !PAIR_BIT) as usize),
+            _ => None,
+        }
     }
 
     pub(super) fn rd(&self, a: u32) -> u32 {
