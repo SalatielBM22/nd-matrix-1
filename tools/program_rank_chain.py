@@ -157,26 +157,38 @@ def read_records(path: Path) -> list[dict]:
     return [json.loads(line) for line in path.read_text("utf-8").splitlines() if line]
 
 
-def is_complete(rec: dict, need_audio: set[str]) -> bool:
-    """Complete: the census ran and, for an `--audio-for` entry, the return-path run too."""
-    return bool(rec.get("census")) and (rec["entry"] not in need_audio or bool(rec.get("audio")))
+def is_complete(
+    rec: dict, need_audio: set[str], need_bus: dict[str, list[str]] | None = None
+) -> bool:
+    """Complete: the census ran and, for an `--audio-for` entry, the return-path run too; with
+    `--bus-layers` (`need_bus`: entry to layers) every requested layer bus has levels."""
+    if not rec.get("census"):
+        return False
+    if rec["entry"] in need_audio and not rec.get("audio"):
+        return False
+    bus = rec.get("bus") or {}
+    return all(bus.get(k) is not None for k in (need_bus or {}).get(rec["entry"], []))
 
 
-def finished(path: Path, need_audio: set[str] | None = None) -> set[str]:
+def finished(
+    path: Path, need_audio: set[str] | None = None, need_bus: dict[str, list[str]] | None = None
+) -> set[str]:
     """Entries with a complete record in the output file (resume).
 
     A failed entry (`census` is `null`, or a missing return-path run of an `--audio-for` entry: the
     harness crashed or timed out) is not finished: a rerun runs it again (D170; the earlier code
     skipped it and kept the failure for good).
     """
-    return {r["entry"] for r in read_records(path) if is_complete(r, need_audio or set())}
+    return {r["entry"] for r in read_records(path) if is_complete(r, need_audio or set(), need_bus)}
 
 
-def drop_failed(path: Path, need_audio: set[str] | None = None) -> int:
+def drop_failed(
+    path: Path, need_audio: set[str] | None = None, need_bus: dict[str, list[str]] | None = None
+) -> int:
     """Rewrites the output file without the incomplete records, so a retry leaves one line per
     entry; returns how many were dropped."""
     records = read_records(path)
-    kept = [r for r in records if is_complete(r, need_audio or set())]
+    kept = [r for r in records if is_complete(r, need_audio or set(), need_bus)]
     if len(kept) != len(records):
         text = "".join(json.dumps(r, sort_keys=True) + chr(10) for r in kept)
         path.write_text(text, encoding="utf-8")
@@ -201,22 +213,20 @@ def run_live(
 
 
 def piano_layers(expect: dict | None) -> list[str]:
-    """Bus layer of a program that the harness binds and that sounds at the key: `A` when piano
-    layer A sounds (key zone gain and stored level above 0, `tools/program_expect.py` lines), else
-    `B`. The loader binds one piano layer only (`arm_piano_bind.active_layer`), so layer B of a
-    two layer program is silent on its bus (pilot 2026-12-07, 4 of 4)."""
+    """Bus layer of a program that the harness binds, when it sounds at the key.
+
+    The loader binds the first enabled piano layer (`arm_piano_bind.active_layer`; in the
+    `program_expect.py` lines an enabled layer is a key of `layers`): `A` when `piano_a` is there,
+    else `B`. The bound layer counts only if its key zone gain and stored level are above 0; a
+    silent bound layer is not replaced by the other, which is not bound (layer B of a two layer
+    program is silent on its bus, pilot 2026-12-07, 4 of 4)."""
     layers = (expect or {}).get("layers", {})
-
-    def sounds(k: str) -> bool:
-        v = layers.get(f"piano_{k}")
-        return bool(v and v["gain"] > 0 and v["level"] > 0)
-
-    return ["A"] if sounds("a") else ["B"] if sounds("b") else []
+    bound = "a" if "piano_a" in layers else "b" if "piano_b" in layers else None
+    v = layers.get(f"piano_{bound}") if bound else None
+    return [bound.upper()] if bound and v["gain"] > 0 and v["level"] > 0 else []
 
 
-def run_bus(
-    ns: argparse.Namespace, program: Path, chips: list[str], layer: str
-) -> dict | None:  # pragma: no cover
+def run_bus(ns: argparse.Namespace, program: Path, chips: list[str], layer: str) -> dict | None:
     """One live run with the bus tap of a piano layer; the held-window levels of its bus file."""
     with tempfile.TemporaryDirectory() as tmp:
         log = Path(tmp) / "log"
@@ -238,7 +248,7 @@ def record(
     chips: list[str],
     key_ticks: int | None,
     layers: list[str] | None = None,
-) -> dict:  # pragma: no cover
+) -> dict:
     """Census record, plus the return-path run for the programs listed in `--audio-for` and, with
     `--bus-layers`, one bus tap run per sounding piano layer."""
     rec = {"entry": entry_of(program), "census": run_live(ns, program, False, chips, key_ticks)}
@@ -290,13 +300,22 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - needs the 
     ns.out.mkdir(parents=True, exist_ok=True)
     target = ns.out / "chain.jsonl"
     audio = audio_entries(ns.audio_for) if ns.audio_for else set()
-    dropped = drop_failed(target, audio)
-    if dropped:
-        print(f"retrying {dropped} failed entries", flush=True)
     engine_of = {r["entry"]: program_rank.engines(r) for r in program_rank.load_jsonl(ns.native)}
     only_entries = audio_entries(ns.entries) if ns.entries else None
     expect = {r["entry"]: r for r in program_rank.load_jsonl(ns.expect)} if ns.expect else {}
-    done = finished(target, audio)
+    need_bus = (
+        {
+            e: piano_layers(expect.get(e))
+            for e, eng in engine_of.items()
+            if "SMP0" in chips_for(eng, ns.smp is not None)
+        }
+        if ns.bus_layers
+        else None
+    )
+    dropped = drop_failed(target, audio, need_bus)
+    if dropped:
+        print(f"retrying {dropped} failed entries", flush=True)
+    done = finished(target, audio, need_bus)
     todo = [
         p for p in programs_of(ns.programs, ns.only, ns.every, ns.limit)
         if entry_of(p) not in done and (only_entries is None or entry_of(p) in only_entries)

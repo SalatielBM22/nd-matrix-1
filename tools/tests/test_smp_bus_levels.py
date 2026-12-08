@@ -44,3 +44,10 @@ def test_short_file_has_no_held_window():
 
 def test_layer_bus_addresses():
     assert b.LAYER_BUS == {"A": 0x9404E, "B": 0x9405A}
+
+
+def test_a_capture_that_ends_inside_the_window_has_no_held_level():
+    lv = b.bus_levels(pack(tone(int(0.15 * R), 0.1)))  # 0.15 s: window ends at 0.2375 s
+    assert lv["onset_s"] is not None and lv["held_rms_db"] is None and lv["held_peak_db"] is None
+    full = b.bus_levels(pack(tone(int(0.3 * R), 0.1)))
+    assert full["held_rms_db"] is not None

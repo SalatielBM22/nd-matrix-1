@@ -206,7 +206,8 @@ def bind_program_piano(  # noqa: ANN001  # pragma: no cover
 
     With `both` (`--piano-bind-b`, probe) a program that enables layer A and layer B also binds
     layer B (core 2) in the same run; the result then has the key `layer_b` with its member and
-    the bind status. The flash of the SMP chip still serves layer A only."""
+    the bind status. The flash of the SMP chip still serves layer A only; the descriptors that
+    match the layer B file are reported as `layer_b_candidates` (see `attach_smp_flash`)."""
     import arm_piano_bind as pb
     import arm_piano_load as pl
 
@@ -260,6 +261,9 @@ def attach_smp_flash(  # noqa: ANN201  # pragma: no cover
     if bound.get("member_b"):  # probe: watch the layer B descriptors, place nothing
         npno_b = pl.read_npno(backup, bound["member_b"], 1 << 30)
         passive = sf.SmpFlashFeed(sf.parse_strokes(npno_b), sf.NullLink())
+        # a descriptor is matched by frame count and page, not by layer: when both layers play
+        # the same `.npno` the stroke tables are equal and every layer A descriptor also matches
+        passive.ambiguous = passive.strokes == feed.strokes  # type: ignore[attr-defined]
         feed.passive_b = passive
         first = link.on_send
 
@@ -279,7 +283,10 @@ def smp_flash_report(flash) -> dict:  # noqa: ANN001  # pragma: no cover
     rings = sf.check_rings(link, npno, feed.strokes)
     out = {**feed.summary(), "chip": link.command("E"), "rings": rings}
     if getattr(feed, "passive_b", None) is not None:
-        out["layer_b"] = feed.passive_b.summary()
+        out["layer_b_candidates"] = {  # file matches, not a layer identity
+            **feed.passive_b.summary(),
+            "ambiguous": feed.passive_b.ambiguous,
+        }
     if tap is not None and tap.exists():  # the tap file is flushed per pass (D199)
         data = tap.read_bytes()
         out["tap"] = sf.tap_stats(data) | {"fundamental_cycles": sf.tap_fundamental(data)}

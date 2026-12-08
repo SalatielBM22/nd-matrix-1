@@ -147,6 +147,11 @@ def core0_of(manager: int, candidates: list[int]) -> list[int]:
     return core_of(manager, candidates, "layer_a")
 
 
+def core_of_address(manager: int, core: int) -> int:
+    """Address of core `core` (0 = layer A, 2 = layer B) for the manager `manager`."""
+    return manager + CORE0_AFTER_MANAGER + core * CORE_STRIDE
+
+
 def core_of(manager: int, candidates: list[int], layer: str) -> list[int]:
     """The core object that plays piano `layer` (`LAYER_CORE`): `CORE0_AFTER_MANAGER` after
     manager 0 plus `LAYER_CORE[layer]` strides (empty when it is not a candidate)."""
@@ -154,9 +159,7 @@ def core_of(manager: int, candidates: list[int], layer: str) -> list[int]:
     return [expected] if expected in candidates else []
 
 
-def bind_pianos(  # noqa: ANN001  # pragma: no cover
-    emu, sounds: dict[str, bytes]
-) -> dict:
+def bind_pianos(emu, sounds: dict[str, bytes]) -> dict:  # noqa: ANN001
     """Bind several piano layers at once (opt-in, `--piano-bind-b`): `sounds` maps a layer
     (`layer_a`, `layer_b`) to its `.npno`. Entry `1 + k` serves the k-th layer; each is loaded with
     the real loader and selected on the core of its layer (`LAYER_CORE`). EMPIRICAL status: one
@@ -171,7 +174,9 @@ def bind_pianos(  # noqa: ANN001  # pragma: no cover
     pl.LibraryStub(images).install(emu)
     managers = pl.managers(emu)
     if not managers:
-        return {"status": "no manager"}
+        return {
+            layer: {"status": "no manager", "pool": 0, "cores": [], "bound": 0} for layer in sounds
+        }
     out: dict = {}
     for layer, entry in entries.items():
         status = pl.load_sound(emu, managers[0], entry)

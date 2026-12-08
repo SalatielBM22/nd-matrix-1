@@ -65,8 +65,9 @@ def bus_levels(data: bytes, rate: float = FRAME_RATE) -> dict:
     out = {"frames": len(x), "peak_db": db(peak) if peak > 0 else None}
     if on is None:
         return {**out, "onset_s": None, "held_rms_db": None, "held_peak_db": None}
-    seg = x[int(on + HELD_FROM_S * rate) : int(on + HELD_TO_S * rate)]
-    if not seg:
+    end = int(on + HELD_TO_S * rate)
+    seg = x[int(on + HELD_FROM_S * rate) : end]
+    if len(x) < end or not seg:  # the capture ends before the window does: no held level
         return {**out, "onset_s": on / rate, "held_rms_db": None, "held_peak_db": None}
     return {
         **out,
