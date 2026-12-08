@@ -162,3 +162,15 @@ def test_router_sends_sy_path_1_messages_to_the_sy_chip_only() -> None:
     assert rt.dispatch(2, 3, 2, 0x92414, 1) == "counted"  # SY path 2: nobody owns it
     assert rt.dispatch(1, 4, 0, 0x92414, 1) == "counted"  # SMP path 1
     assert sy.sent == [(0x92414, 0x1C07CD)] and org.sent == []
+
+
+def test_sy_slots_token_taps_the_pairs_of_layers_a_b_and_c() -> None:
+    """Bean ns4-ciwx: `slots` adds `--sy-slots 3`; without it the tap is layer A only."""
+    assert "--sy-slots" not in r.parse_chip_spec("SY:0=sy=i").flags()
+    assert r.parse_chip_spec("SY:0=sy=i=slots").flags() == ["--sy", "--sy-slots", "3"]
+    assert r.parse_chip_spec("SY:0=sy=i=epchain+slots").flags() == [
+        "--sy",
+        "--epchain",
+        "--sy-slots",
+        "3",
+    ]
