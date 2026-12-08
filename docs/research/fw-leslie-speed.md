@@ -61,3 +61,13 @@ What it does not do: about 5 ns per step remain. The lookups are 20 to 25 % of a
 
 - Flat hand written kernels on the hot blocks (the table interpolation groups of the first chunk, the FIR rows of the callee) if the 0.8 ms block budget still matters after D302; each against the typed port as the oracle.
 - The earlier 8 minute render of `--leslie-ring firmware --leslie-drive program` came from a binary built with a deliberately broken window lookup (a scratch ablation), not from the Leslie; it is not reproducible on `origin/main`.
+
+## Flat kernel for the callee FIR loop: not built (2026-12-07)
+
+- **Checked:** 2026-12-07. **Source:** a scratch test counting the pc log of one call of the typed port (`Core::<f32>`, speed words `0x22b00, 0x26000, 0x15d00`, 40 rows). Numbers only.
+- **Question:** is a hand-written flat kernel for the hot callee loop worth building (stop rule: under 1.5x on the Leslie share)?
+- **Result:** one call is 1,886 steps. Only the FIR accumulate loop (pcs `0x12383c`, `0x12383f`) repeats: 62 iterations, 124 steps, **6.6 %** of the call. Every other pc runs once or a few times (nothing else above 8). The rest is 1,760 straight-line steps.
+- **Bound (EMPIRICAL, derived):** an infinitely fast FIR kernel makes a call at most 1.07x faster (about 7.0 us to 6.5 us). That is under the 1.5x stop rule, so no kernel was written.
+- **Block time:** the Leslie processor stays at about 0.5 ms per block (derived, 2 frames per call). The 0.8 ms whole-engine budget is **not met** and this path cannot meet it.
+- **Implications:** the cost is the straight-line steps (about 3.7 ns each: denormal flush, tag stores, `dag_next`). Further gain needs per-step work removed in the generator (for example dropping the denormal flush where an operand is provably normal, or dropping `dag_next` when `l` is 0), not loop kernels.
+- **Follow-ups:** those two generator ideas, each bit-exact against the tagged port.
