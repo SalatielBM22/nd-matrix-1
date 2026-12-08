@@ -32,6 +32,7 @@ pub mod pcm_feed;
 pub mod periph_run;
 pub mod ring_trace;
 pub mod rt_sched;
+pub mod sy_slots;
 pub mod system;
 pub mod system_diff;
 pub mod tap_run;

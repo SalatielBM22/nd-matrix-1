@@ -323,3 +323,17 @@ fn probes_count_executions_and_snapshots_record_registers() {
         m.report()
     );
 }
+
+#[test]
+fn the_sy_frame_tap_reads_layer_a_only_unless_slots_are_asked_for() {
+    let mut c = core_with_rti_vectors();
+    // a voice of synth layer B adds its output at frame words 2 and 3 (ARM word `0x92433` = 2)
+    c.dm_write(FRAME_DEFAULT + 2, 0.5f32.to_bits()).unwrap();
+    c.dm_write(FRAME_DEFAULT + 3, 0.25f32.to_bits()).unwrap();
+    let mut m = SyModel::new(1);
+    assert!(m.pass(&mut c).1);
+    assert_eq!(m.frames()[0], [0, 0], "default tap: words 0 and 1 only");
+    m.sy_slots = 3;
+    assert!(m.pass(&mut c).1);
+    assert_eq!(m.frames()[0], [0.5f32.to_bits(), 0.25f32.to_bits()]);
+}
