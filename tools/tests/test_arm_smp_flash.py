@@ -206,3 +206,16 @@ def test_attach_refuses_a_chip_that_rejects_the_bus_tap(tmp_path) -> None:  # no
             None,
             0x9405A,
         )
+
+
+def test_a_passive_feed_records_a_descriptor_without_a_link():
+    import arm_smp_flash as sf
+
+    stroke = sf.Stroke(0, sf.GRID_ORIGIN + sf.PAGE_BYTES * 2 * 5, 1000, 3, 2)
+    link = sf.NullLink()
+    feed = sf.SmpFlashFeed([stroke], link)
+    feed.observe(0x100, 7)  # rec[-11]
+    feed.observe(0x101, 5)  # rec[-10]
+    det = feed.observe(0x102, 1000)  # rec[-9] = frames
+    assert det is not None and det.law_ok and det.stroke == 0
+    assert link.sent == ["F 7"]
