@@ -270,3 +270,44 @@ def test_bind_program_piano_both_binds_two_sounds_and_returns_layer_b(
     assert seen["sounds"] == {"layer_a": b"m1", "layer_b": b"m2"}
     assert out["member"] == "m1" and out["member_b"] == "m2"
     assert out["layer_b"]["cores"] == [2] and out["status"] == 0
+
+
+def test_capture_tap_sends_c_command_when_log_and_flag_are_set(tmp_path: Path, monkeypatch) -> None:
+    import arm_dsp_link as dl
+
+    sent: list[str] = []
+
+    class FakeLink:
+        def __init__(self) -> None:
+            self.on_send = None
+            self.log: list = []
+
+        def command(self, text: str) -> str:
+            sent.append(text)
+            return "C ok"
+
+        def close(self) -> None:
+            pass
+
+    monkeypatch.setattr(dl.Link, "spawn", classmethod(lambda cls, *a: FakeLink()))
+    monkeypatch.setattr(live, "drive", lambda *a: {"ok": True})
+    log_dir = tmp_path / "log"
+    rc = live.main(
+        [
+            str(tmp_path / "c.bin"),
+            str(tmp_path / "s.bin"),
+            "--eeprom",
+            str(tmp_path / "e.bin"),
+            "--program",
+            str(tmp_path / "p.ns4p"),
+            "--chip",
+            f"PNO:2=org={tmp_path / 'p2.bin'}=0xC1F89:8:1",
+            "--live",
+            "sharc-live",
+            "--log",
+            str(log_dir),
+            "--capture-tap",
+        ]
+    )
+    assert rc == 0
+    assert sent == [f"C {log_dir / 'PNO2_tap.f32'}"]
