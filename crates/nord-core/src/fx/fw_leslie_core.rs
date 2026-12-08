@@ -58,6 +58,8 @@ pub(super) const DRIVE_WORDS: [u32; 4] = [0xB2F2D, 0xB2F2E, 0xB2F31, 0xB2F32];
 pub(super) const MAX_WINDOWS: usize = 24;
 /// Marks a word outside every window in the direct address table.
 const NO_SLOT: u32 = u32::MAX;
+/// Set in a direct table entry whose next address is the next `mem` word.
+const PAIR_BIT: u32 = 1 << 31;
 /// The direct address table is built when the windows span at most this many words.
 const FAST_SPAN: u32 = 1 << 21;
 
@@ -80,6 +82,13 @@ fn build_fast(win: &[(u32, u32, u32)]) -> (Box<[u32]>, u32) {
             if *e == NO_SLOT {
                 *e = off + k;
             }
+        }
+    }
+    // bit 31: the next word address is the next word of `mem` too (a pair is one access)
+    let plain = t.clone();
+    for (e, nxt) in t.iter_mut().zip(plain.iter().skip(1)) {
+        if *e != NO_SLOT && *nxt == (*e).wrapping_add(1) {
+            *e |= PAIR_BIT;
         }
     }
     (t.into_boxed_slice(), lo)
@@ -331,7 +340,7 @@ impl<F: Fp> Core<F> {
             return self.slot(a).map(|(s, _)| s);
         }
         match self.fast.get(a.wrapping_sub(self.fast_lo) as usize) {
-            Some(&i) if i != NO_SLOT => Some(i as usize),
+            Some(&i) if i != NO_SLOT => Some((i & !PAIR_BIT) as usize),
             _ => None,
         }
     }
@@ -339,8 +348,14 @@ impl<F: Fp> Core<F> {
     /// `mem` index of the pair at `a` when its two words are neighbours in `mem`.
     #[inline(always)]
     fn pidx(&self, a: u32) -> Option<usize> {
-        let s = self.fidx(a)?;
-        (self.fidx(a.wrapping_add(1)) == Some(s + 1)).then_some(s)
+        if self.fast.is_empty() {
+            let s = self.fidx(a)?;
+            return (self.fidx(a.wrapping_add(1)) == Some(s + 1)).then_some(s);
+        }
+        match self.fast.get(a.wrapping_sub(self.fast_lo) as usize) {
+            Some(&i) if i != NO_SLOT && i & PAIR_BIT != 0 => Some((i & !PAIR_BIT) as usize),
+            _ => None,
+        }
     }
 
     pub(super) fn rd(&self, a: u32) -> u32 {

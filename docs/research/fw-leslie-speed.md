@@ -49,6 +49,7 @@ What was done:
 |---|---|---|---|
 | `Core::call`, single precision, one call (2 frames) | 14.4 to 15.0 us | **7.9 to 8.2 us** (1.8 to 1.9x) | EMPIRICAL (best of 40, loaded host) |
 | the direct address table alone (tagged port) | 16.0 us | 14.8 us | EMPIRICAL |
+| pair flag in the table entry (one lookup per `ld/wr2` pair, branch `perf/leslie-flat`), per chunk a..e | 1.47, 3.75, 1.72, 1.91, 1.35 us | 1.25, 3.41, 1.51, 1.61, 1.22 us (about 10 to 15 % less; whole call about 7.0 us) | EMPIRICAL (scratch timer, loaded host) |
 | State after every call | | every register with its tag, `I/M/L/B`, flags and every memory word equal: 600 + 300 + 400 calls single precision (slow speed words, x3 / x12 speed words, two more rings, drive words), 300 calls on the 40 bit path | VERIFIED (`tests_fw_leslie_native.rs`) |
 | Oracle goldens and fingerprints | pass | pass with the typed port on (the default) | VERIFIED (`tests_fw_leslie_golden`, `tests_fw_leslie_speed`) |
 
