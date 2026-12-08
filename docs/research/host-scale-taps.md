@@ -54,6 +54,21 @@ Reading (EMPIRICAL, n = 12, levels 0.88 to 1.0 in most): the layer A bus is no t
 
 Next: run `--bus-layers` over the 152 layer A programs (about 6 min per program with the census run, 8 workers, about 2 h) and read the spread and correlation with `census_tap_gap`; then the two-layer bind for (d).
 
+## 2c. Two-layer bind probe (opt-in `--piano-bind-b`, 2026-12-07)
+
+`arm_dsp_live.py --piano-bind-b` binds piano layer B (core 2, entry 2) next to layer A (core 0, entry 1) with the real loader (`arm_piano_bind.bind_pianos`) and watches layer B's stroke descriptors with a passive feed (`NullLink`, nothing placed). Piano Room (Bank B, A = Bambino Upright Med, B = Amber Upright XL), key 60, 3,000 ticks:
+
+| Check | Result | Tag |
+|---|---|---|
+| Both layers bound | status 0 / 0, pool objects on core 0 and core 2 | EMPIRICAL (1 program) |
+| SMP key messages in the key phase | 994 (about 495 with layer A only in the census) | EMPIRICAL |
+| Layer A descriptors | 3, `law_ok` 3 | EMPIRICAL |
+| Layer B descriptors (frame counts of the B file's strokes 586, 577, 593) | 3, `law_ok` 3 | EMPIRICAL |
+| `rec[-11]` (directory index) of A and of B | **both 28271** | EMPIRICAL |
+| Lookup record word 2 set to `1000 * entry` | `rec[-11]` unchanged (28271): not the source | EMPIRICAL (1 run) |
+
+Reading: the ARM side is ready (the firmware starts layer B voices and sends descriptors for the B file). What blocks a layer B bus tap is the flash: `sharc-live` holds one image with one base (`SmpFlash`, `F REC11`), and both layers ask for directory index 28271, so one flash cannot serve two different files. Two changes are needed, neither done: (1) a distinct directory index per sound (where the ARM takes 28271 from is open; it is not word 2 of the stub's lookup record), (2) a multi-image `SmpFlash` (`L` per file, `F REC11 SLOT`) in `crates/nord-sharc`. Until then layer B voices read layer A's file and the layer B bus carries garbage; the census therefore still runs the bound layer only (`piano_layers`).
+
 ## 3. What this does not claim
 
 The conclusion is about the layer level law only. It does not say a host-scale tap for synth or sample is impossible: the FX input bus is the expected place and was not read. The native side is the checkout default render (not `--firmware-all`). One note, one velocity. The thresholds (SD 6 dB, corr 0.7) are conventions of the tool (ASSUMED).

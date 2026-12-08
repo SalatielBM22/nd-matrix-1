@@ -154,6 +154,37 @@ def core_of(manager: int, candidates: list[int], layer: str) -> list[int]:
     return [expected] if expected in candidates else []
 
 
+def bind_pianos(  # noqa: ANN001  # pragma: no cover
+    emu, sounds: dict[str, bytes]
+) -> dict:
+    """Bind several piano layers at once (opt-in, `--piano-bind-b`): `sounds` maps a layer
+    (`layer_a`, `layer_b`) to its `.npno`. Entry `1 + k` serves the k-th layer; each is loaded with
+    the real loader and selected on the core of its layer (`LAYER_CORE`). EMPIRICAL status: one
+    bound layer is verified (D181, D230); two at once is the probe of this function.
+    Returns `{layer: {status, cores, bound}}` plus the pool."""
+    import arm_piano_load as pl
+
+    entries = {layer: 1 + k for k, layer in enumerate(sounds)}
+    images = {
+        entries[layer]: pl.device_image(npno, "Library.npno") for layer, npno in sounds.items()
+    }
+    pl.LibraryStub(images).install(emu)
+    managers = pl.managers(emu)
+    if not managers:
+        return {"status": "no manager"}
+    out: dict = {}
+    for layer, entry in entries.items():
+        status = pl.load_sound(emu, managers[0], entry)
+        pool = pool_of(emu, managers[0])
+        cores = core_of(managers[0], find_cores(emu, pool), layer)
+        out[layer] = {"status": status, "pool": pool, "cores": cores, "bound": 0}
+        if cores:
+            pl.select_sound(emu, entry, core=cores[0])
+            out[layer]["bound"] = pl.bound_sound(emu, cores[0])
+    pl.install_dsp_ready(emu)
+    return out
+
+
 def bind_piano(  # noqa: ANN001  # pragma: no cover
     emu, npno: bytes, entry: int = 1, layer: str = "layer_a"
 ) -> dict:

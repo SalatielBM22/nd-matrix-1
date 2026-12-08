@@ -166,7 +166,9 @@ def drive(ns, chips: Chips, router: rt.Router, source=None, before=None) -> dict
                 session.emu, pl.read_npno(ns.ns4b, cap.SAMPLE_MEMBER, 0x400000)
             )
         if name == "idle" and ns.piano_bind:
-            result["piano_bind"] = bind_program_piano(session.emu, ns.piano_bind, program)
+            result["piano_bind"] = bind_program_piano(
+                session.emu, ns.piano_bind, program, ns.piano_bind_b
+            )
             flash = attach_smp_flash(
                 chips, ns.piano_bind, result["piano_bind"], ns.log, ns.bus_tap, ns.bus_side
             )
@@ -197,19 +199,40 @@ def drive(ns, chips: Chips, router: rt.Router, source=None, before=None) -> dict
     return result
 
 
-def bind_program_piano(emu, backup: Path, program: bytes) -> dict:  # noqa: ANN001  # pragma: no cover
-    """Bind the enabled piano layer A sound of the program (`arm_piano_bind`, OQ41)."""
+def bind_program_piano(  # noqa: ANN001  # pragma: no cover
+    emu, backup: Path, program: bytes, both: bool = False
+) -> dict:
+    """Bind the enabled piano layer A sound of the program (`arm_piano_bind`, OQ41).
+
+    With `both` (`--piano-bind-b`, probe) a program that enables layer A and layer B also binds
+    layer B (core 2) in the same run; the result then has the key `layer_b` with its member and
+    the bind status. The flash of the SMP chip still serves layer A only."""
     import arm_piano_bind as pb
     import arm_piano_load as pl
 
     layers = pb.program_piano_layers(program)
     layer = pb.active_layer(layers)
     with zipfile.ZipFile(backup) as archive:
-        member = pb.resolve_member(pb.piano_members(archive.namelist()), layers[layer]["name_hash"])
+        members = pb.piano_members(archive.namelist())
+        member = pb.resolve_member(members, layers[layer]["name_hash"])
+        other = "layer_b" if layer == "layer_a" else None
+        member_b = (
+            pb.resolve_member(members, layers[other]["name_hash"])
+            if both and other and layers[other]["enabled"]
+            else None
+        )
     if member is None:
         return {"layer": layer, "member": None}
     npno = pl.read_npno(backup, member)
-    return {"layer": layer, "member": member, **pb.bind_piano(emu, npno, layer=layer)}
+    if member_b is None:
+        return {"layer": layer, "member": member, **pb.bind_piano(emu, npno, layer=layer)}
+    sounds = {layer: npno, "layer_b": pl.read_npno(backup, member_b)}
+    bound = pb.bind_pianos(emu, sounds)
+    first = bound[layer]
+    return {
+        "layer": layer, "member": member, "member_b": member_b, "status": first["status"],
+        "cores": first["cores"], "bound": first["bound"], "layer_b": bound["layer_b"],
+    }  # fmt: skip
 
 
 def attach_smp_flash(  # noqa: ANN201  # pragma: no cover
@@ -234,6 +257,17 @@ def attach_smp_flash(  # noqa: ANN201  # pragma: no cover
     feed = sf.attach(
         link, npno, path, tap, bus, path.with_name("smp_bus.f32") if side and log else None
     )
+    if bound.get("member_b"):  # probe: watch the layer B descriptors, place nothing
+        npno_b = pl.read_npno(backup, bound["member_b"], 1 << 30)
+        passive = sf.SmpFlashFeed(sf.parse_strokes(npno_b), sf.NullLink())
+        feed.passive_b = passive
+        first = link.on_send
+
+        def both(address: int, value: int) -> None:
+            first(address, value)
+            passive.observe(address, value)
+
+        link.on_send = both
     return feed, link, npno, tap
 
 
@@ -244,6 +278,8 @@ def smp_flash_report(flash) -> dict:  # noqa: ANN001  # pragma: no cover
     feed, link, npno, tap = flash
     rings = sf.check_rings(link, npno, feed.strokes)
     out = {**feed.summary(), "chip": link.command("E"), "rings": rings}
+    if getattr(feed, "passive_b", None) is not None:
+        out["layer_b"] = feed.passive_b.summary()
     if tap is not None and tap.exists():  # the tap file is flushed per pass (D199)
         data = tap.read_bytes()
         out["tap"] = sf.tap_stats(data) | {"fundamental_cycles": sf.tap_fundamental(data)}
@@ -333,6 +369,9 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - needs the 
                     help="serve the ARM SPI reads from the DSP side (D147)")  # fmt: skip
     ap.add_argument("--images", type=Path, help="dir with PNO ORG core<N>_sram.bin")
     ap.add_argument("--log", type=Path, help="directory for one msg-script per chip")
+    ap.add_argument("--piano-bind-b", action="store_true",
+                    help="with --piano-bind: also bind piano layer B (core 2) when the program "
+                    "enables both layers (probe, the flash serves layer A only)")  # fmt: skip
     ap.add_argument("--bus-side", action="store_true",
                     help="with --bus-tap and --log: write the bus frames to smp_bus.f32 and keep "
                     "the ring tap in smp_tap.f32 (same run)")  # fmt: skip
