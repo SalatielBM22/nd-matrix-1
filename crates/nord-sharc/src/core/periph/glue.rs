@@ -2,6 +2,7 @@
 //! enable, feed and access hooks used by `memory.rs`, `interrupts.rs` and `sharc-run`.
 use super::epchain::EpChain;
 use super::epdma::EpDma;
+use super::fir_accel::FirAccel;
 use super::ringdma::RingDma;
 use super::sc57x::Sc57x;
 use super::smpflash::SmpFlash;
@@ -108,6 +109,16 @@ impl Core {
         self.periph.as_mut()?.ringdma.as_mut()
     }
 
+    /// Switches on the SHARC+ FIR0 accelerator (`DM(0x310C_3000..=0x310C_3070)`).
+    pub fn enable_fir_accel(&mut self) {
+        self.periph.get_or_insert_with(Default::default).fir_accel = Some(FirAccel::default());
+    }
+
+    /// The SHARC+ FIR0 accelerator model, if enabled.
+    pub fn fir_accel(&mut self) -> Option<&mut FirAccel> {
+        self.periph.as_mut()?.fir_accel.as_mut()
+    }
+
     /// Switches on the census of every data access outside SRAM (IOP window and system range).
     pub fn enable_access_log(&mut self) {
         self.periph.get_or_insert_with(Default::default).log = Some(AccessLog::default());
@@ -195,6 +206,9 @@ impl Core {
         if let Some(f) = p.epchain.as_mut().and_then(|e| e.flash.as_mut()) {
             v = f.read(addr).or(v);
         }
+        if let Some(f) = p.fir_accel.as_ref().filter(|_| FirAccel::contains(addr)) {
+            v = Some(f.read(addr));
+        }
         if v.is_some() {
             self.device_reads += 1;
         }
@@ -233,6 +247,9 @@ impl Core {
             .filter(|_| SmpFlash::covers(addr))
         {
             f.write(addr, v)
+        } else if let Some(f) = p.fir_accel.as_mut().filter(|_| FirAccel::contains(addr)) {
+            f.write(addr, v, &mut CoreBus(self));
+            true
         } else if let Some(r) = p.ringdma.as_mut().filter(|_| RingDma::contains(addr)) {
             r.write(v, &mut CoreBus(self));
             true
@@ -509,5 +526,19 @@ mod tests {
             "latch 1 is outside the 2 word image"
         );
         assert_eq!(c.dm_read(0x9_0000), Ok(0), "SRAM is untouched");
+    }
+
+    #[test]
+    fn fir_accel_is_off_by_default_and_executes_when_enabled() {
+        use crate::core::periph::fir_accel::{CHNPTR, CTL1, DMASTAT, DMA_BASE};
+        let mut c = Core::new(&[]);
+        assert!(c.fir_accel().is_none());
+        c.dm_write(CHNPTR, DMA_BASE | 0xE_31F2).unwrap();
+        c.dm_write(CTL1, 0x107).unwrap();
+        assert_eq!(c.dm_read(DMASTAT), Ok(0));
+        c.enable_fir_accel();
+        c.dm_write(CHNPTR, DMA_BASE | 0xE_31F2).unwrap();
+        assert_eq!(c.dm_read(CHNPTR), Ok(DMA_BASE | 0xE_31F2));
+        assert_eq!(c.dm_read(DMASTAT), Ok(0x40));
     }
 }
