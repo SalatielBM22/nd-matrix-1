@@ -154,6 +154,7 @@ pub(in crate::core) fn nested_rows() -> Vec<Row> {
         "Periph"."epdma" => "periph": |c| c.enable_epdma();
         "Periph"."epchain" => "periph": |c| c.enable_epchain();
         "Periph"."ringdma" => "periph": |c| c.enable_ringdma();
+        "Periph"."fir_accel" => "periph": |c| c.enable_fir_accel();
         "Periph"."log" => "periph_log": |c| c.periph.as_mut().unwrap().log = None;
         "Access"."reads" => "periph_log": |c| set_census(c, (BASE.0 + 1, BASE.1, BASE.2, BASE.3, BASE.4));
         "Access"."writes" => "periph_log": |c| set_census(c, (BASE.0, BASE.1 + 1, BASE.2, BASE.3, BASE.4));
