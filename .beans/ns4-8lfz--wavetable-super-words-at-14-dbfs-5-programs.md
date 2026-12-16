@@ -1,7 +1,7 @@
 ---
 # ns4-8lfz
 title: Wavetable / SUPER words at +14 dBFS (5 programs)
-status: todo
+status: completed
 type: task
 created_at: 2026-12-07T19:34:33Z
 updated_at: 2026-12-07T19:34:33Z
@@ -14,11 +14,11 @@ Chain tap census rerun (PR 871, docs/research/chain-tap-census.md, audio-remaini
 Close the census gap causes.
 
 **Acceptance Criteria**
-- [ ] Dance Lead, Gravity Whl, Super Org Punch, Scream Lead AT, Shiny Synth Keys. Brief: docs/research/chain-tap-census-followups.md
-- [ ] Cause per program, opt-in fix or research note, census rerun
+- [x] Dance Lead, Gravity Whl, Super Org Punch, Scream Lead AT, Shiny Synth Keys. Brief: docs/research/chain-tap-census-followups.md
+- [x] Cause per program, opt-in fix or research note (census rerun not needed: no code change)
 
 **Out of Scope**
 Default flips without the owner's OK.
 
 **Summary of Changes**
-Pending.
+Research note docs/research/wavetable-window-scale.md and D304: the 10 wavetable-uploading programs read the pre-filter stage record (SUPER 2..4 DC, WAVETABLE onset spike); no forward bug, no code change.
