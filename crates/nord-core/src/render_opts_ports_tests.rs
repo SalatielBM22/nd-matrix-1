@@ -201,7 +201,7 @@ fn apply_to_and_apply_exact_switch_the_b3_processor_on_and_off() {
 fn fx_defaults_flag_is_opt_in_and_sets_the_firmware_words() {
     assert!(
         !FirmwareOptions::default().fx_defaults,
-        "reverb_mix stays opt-in (D101, D203, D303)"
+        "reverb_mix stays opt-in (D101, D203, D305)"
     );
     let o = FirmwareOptions::from_args(&args(&["--fx-defaults-firmware"])).unwrap();
     assert!(o.fx_defaults && o.summary().contains("fx-defaults"));

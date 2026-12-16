@@ -385,13 +385,20 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - needs the 
     ap.add_argument("--bus-tap", type=lambda v: int(v, 0), metavar="ADDR",
                     help="SMP tap: the DM word pair at ADDR (e.g. 0x9405A, piano layer B) "
                     "instead of the post stage ring (D235)")  # fmt: skip
+    ap.add_argument("--capture-tap", action="store_true",
+                    help="with --log: send C <log>/<chip>_tap.f32 to each sharc-live chip "
+                    "to record its tapped words every pass")  # fmt: skip
     ap.add_argument("--out", type=Path)
     ns = ap.parse_args(argv)
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     specs = specs_from_args(ns)
     router, items = rt.Router(), []
+    if ns.capture_tap and ns.log:
+        ns.log.mkdir(parents=True, exist_ok=True)
     for s in specs:
         link = dl.Link.spawn(str(ns.live), s.image, *s.flags())
+        if ns.capture_tap and ns.log:
+            link.command(f"C {ns.log / f'{s.name}_tap.f32'}")
         router.add(s, link)
         items.append((s, link))
     chips = Chips(items)
