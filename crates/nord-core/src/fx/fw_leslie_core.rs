@@ -257,6 +257,11 @@ impl<F: Fp> Core<F> {
         self.ring = ring;
     }
 
+    /// Calls made so far (the index of the next call).
+    pub(super) fn calls(&self) -> u64 {
+        self.calls
+    }
+
     /// The history ring behaviour in use.
     pub(super) fn ring(&self) -> RingAdvance {
         self.ring
