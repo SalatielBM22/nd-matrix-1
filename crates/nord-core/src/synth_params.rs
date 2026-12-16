@@ -82,7 +82,7 @@ fn apply_oscillator(synth: &mut SynthLayer, dec: &SynthLayerDecoded) {
     synth.fm_ratio = FM_RATIOS[usize::from(dec.wave_id) % FM_RATIOS.len()];
     synth.fm_feedback = if (dec.wave_id & 1) != 0 { 0.25 } else { 0.0 };
     synth.fm_sub_amount = if dec.osc_category > 0 { 0.35 } else { 0.0 };
-    // `fw_fm_voice` (opt-in, D303): `osc_type` is `FmProgram::select`'s `bank` (1 = FM-H, 2 =
+    // `fw_fm_voice` (opt-in, D305): `osc_type` is `FmProgram::select`'s `bank` (1 = FM-H, 2 =
     // FM-I), `osc_category` its `category`; `wave_id` already carries the raw `osc_wave` for `Fm`
     // layers (`map_osc_mode_and_wave`). Built once here (not the audio thread, not per voice,
     // TD-05): `None` outside `Fm` mode or when the selection has no captured table. An edit that
@@ -382,7 +382,7 @@ mod tests {
         assert!((fm.fm_ratio - FM_RATIOS[11]).abs() < 1e-6);
         assert!((fm.fm_feedback - 0.25).abs() < 1e-6);
         assert!((fm.fm_sub_amount - 0.35).abs() < 1e-6);
-        // `osc_type` 0 (this layer's default) is neither FM bank: no captured table (D303).
+        // `osc_type` 0 (this layer's default) is neither FM bank: no captured table (D305).
         assert!(fm.fw_fm_program.is_none());
 
         let p33 = apply(&SynthLayerDecoded {
@@ -402,7 +402,7 @@ mod tests {
     }
 
     #[test]
-    fn fm_h_or_fm_i_builds_the_layer_constant_fw_fm_program_opt_in_d303() {
+    fn fm_h_or_fm_i_builds_the_layer_constant_fw_fm_program_opt_in_d305() {
         let h = apply(&SynthLayerDecoded {
             osc_mode: SynthOscMode::Fm,
             osc_type: 1,

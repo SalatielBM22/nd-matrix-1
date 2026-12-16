@@ -13,7 +13,7 @@
 //! | `arm[12]` | ARM words `DM(0xC1599 ..)` = `P[-257 ..= -246]` of the type | VERIFIED (run) |
 //! | `p0` | `f / F_SY`, `f = 440 2^((midi - 69) / 12)` (0.0060277 at MIDI 60) | VERIFIED (note term `DM(0xC2716) = 0` gives 0.006028, run) |
 //! | `pos` (W) | `semi 2^24` clipped to `+-0x58000000` (`DM(0xC1478)`), `semi = midi - 60` (zero at MIDI 60; the DSP writes `DM(0xC2716) = (midi - 60) 2^24` from the controller word, run) | VERIFIED |
-//! | `x` | `P[-5]` (`DM(I2-5)`, same P-block indexing as `ratio`/`weights`/`gain`); the FM apply never writes it (`data/synth-p-words.csv`) and a fresh LLE boot reads `0`, not `0.2` | ASSUMED, re-examined (D303, see [`X_DEFAULT`]): kept at `0.2` (no reproducible alternative, see the constant's doc) |
+//! | `x` | `P[-5]` (`DM(I2-5)`, same P-block indexing as `ratio`/`weights`/`gain`); the FM apply never writes it (`data/synth-p-words.csv`) and a fresh LLE boot reads `0`, not `0.2` | ASSUMED, re-examined (D305, see [`X_DEFAULT`]): kept at `0.2` (no reproducible alternative, see the constant's doc) |
 //! | band table | `fm_table_for(type, a4, a8)` of the wave (`generator.rs`, bit exact); `FmVoice::select(bank, category, wave)` | VERIFIED (run, 30 of 30 variants) |
 
 use super::generator::{fm_table_for, partial_words};
@@ -22,7 +22,7 @@ use crate::synth::p_words::{words_of_type, PWords};
 
 /// VERIFIED: SY frame rate `44,444,000 / 1024` (ARM literal `0x47298A58`, `organ/lane_mix.rs`).
 pub const F_SY: f64 = 43_402.343_75;
-/// ASSUMED, re-examined (D303, see `docs/research/fm-banks-1-2.md` s9): the earlier note called
+/// ASSUMED, re-examined (D305, see `docs/research/fm-banks-1-2.md` s9): the earlier note called
 /// `DM(I2-5)` an "image constant 0.2". The address is in fact `P[-5]` of the same P-block indexing
 /// as `ratio` / `weights` / `gain` (disassembly `0x2485d2: R4 = DM(-5, I2)`, immediately squared
 /// into the `depth()` term), and the committed P-word sweep (`data/synth-p-words.csv`, every type
@@ -105,7 +105,7 @@ impl FmProgram {
     }
 
     /// This program's static inputs with the position word and pitch term of `midi` (fractional)
-    /// and `depth` in place of the table's `x` (`DM(I2-5)`, see [`X_DEFAULT`]). ASSUMED (D303): no
+    /// and `depth` in place of the table's `x` (`DM(I2-5)`, see [`X_DEFAULT`]). ASSUMED (D305): no
     /// firmware word ties the Osc Ctrl knob (plus its LFO and oscillator-envelope modulation, the
     /// same `fm_amt` the legacy placeholder reads) to `x`, but `x` is a modulation *depth* and Osc
     /// Ctrl is this layer's FM depth control, so leaving it unwired would make the panel's main FM

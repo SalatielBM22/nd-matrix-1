@@ -1,6 +1,6 @@
 ---
 # ns4-u9na
-title: 'FM banks: SynthLayer hookup, x term re-examined (D303)'
+title: 'FM banks: SynthLayer hookup, x term re-examined (D305)'
 status: completed
 type: task
 created_at: 2026-12-07T02:20:39Z
@@ -34,7 +34,7 @@ negative findings where the level question cannot be closed in this PR.
 - [x] `x` (`DM(I2-5)`) is re-examined with real evidence (the committed P-word sweep shows the FM
       apply never writes it; two independent LLE fresh-boot reads of `DM(0xC1695)` both show `0`,
       not `0.2`); the engine's behaviour is only changed if the new evidence actually supports a
-      different, non-regressing default (it does not here, see Decision 3 of D303), so `X_DEFAULT`
+      different, non-regressing default (it does not here, see Decision 3 of D305), so `X_DEFAULT`
       stays `0.2`, now documented honestly as unverified rather than a measured constant.
 - [x] Attempted the LLE-based level comparison (`tools/compare_core_lle.py` convention) with a
       from-scratch synthetic FM-only program; reported the negative result (stayed silent without
@@ -43,7 +43,7 @@ negative findings where the level question cannot be closed in this PR.
       no-alloc test), the `synth_params.rs` wiring, the `render_opts.rs` flag, and one end-to-end
       engine test that a full FM program renders finite, non-silent, distinct audio through the
       opt-in path.
-- [x] Spec (`docs/specs/synth-engine.md` s4.5), decision (D303), audio-remaining row 10,
+- [x] Spec (`docs/specs/synth-engine.md` s4.5), decision (D305), audio-remaining row 10,
       ROADMAP 7b.6, OPEN-QUESTIONS OQ22, `fm-banks-1-2.md` (new s10), emulation-coverage.md and
       firmware-flag-audit.md updated.
 - [x] `cargo fmt`, `cargo clippy` (both default and pinned 1.100.0 toolchains), `cargo test
@@ -70,6 +70,6 @@ negative findings where the level question cannot be closed in this PR.
 - Tests: `fw_fm` unit tests (voice, stream), `synth_params.rs`, `render_opts.rs`,
   `no_alloc_audio_path.rs` (opt-in path is allocation-free after warm-up),
   `engine/tests_program.rs` (full-program end-to-end render, differs from the legacy placeholder).
-- Docs: `docs/specs/synth-engine.md` s4.5, `docs/DECISIONS.md` D303, `docs/research/fm-banks-1-2.md`
+- Docs: `docs/specs/synth-engine.md` s4.5, `docs/DECISIONS.md` D305, `docs/research/fm-banks-1-2.md`
   s10, `docs/research/audio-remaining.md` row 10, `docs/ROADMAP.md` 7b.6, `docs/OPEN-QUESTIONS.md`
   OQ22, `docs/research/emulation-coverage.md`, `docs/research/firmware-flag-audit.md`.

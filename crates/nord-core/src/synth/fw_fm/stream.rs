@@ -10,7 +10,7 @@
 //! `at_the_native_rate_the_stream_reproduces_the_stage_exactly`). EMPIRICAL / ASSUMED at any other
 //! rate: the firmware never resamples this stage (it drives the DSP's own fixed-rate DAC), so
 //! linear interpolation here is a reasonable, unverified stand-in with no hardware or LLE
-//! measurement behind it yet (`docs/research/fm-banks-1-2.md` s9, D303).
+//! measurement behind it yet (`docs/research/fm-banks-1-2.md` s9, D305).
 
 use super::voice::F_SY;
 use super::{fm_stage1, fm_stage2, FmInputs, FmState, FmTable};

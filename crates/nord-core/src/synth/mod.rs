@@ -379,7 +379,7 @@ pub struct SynthLayer {
     /// `0x1247B6` (`fw_wave.rs`, 320 of 320 oracle words) instead of the 64-table placeholder. Every
     /// wave plays the one boot table until the per-wave loader is decoded (OQ22).
     pub wave_bank: bool,
-    /// `Fm` oscillator only, opt-in (default off, `--synth-fw-fm`, D303): the layer plays
+    /// `Fm` oscillator only, opt-in (default off, `--synth-fw-fm`, D305): the layer plays
     /// `fw_fm::FmProgram` / `FmVoiceStream` (the firmware stages `0x124269` / `0x12453F`,
     /// `synth/fw_fm/`) instead of the ASSUMED two-operator phase-modulation placeholder. Not
     /// validated against a hardware or LLE clip yet (`docs/research/fm-banks-1-2.md` s9); every

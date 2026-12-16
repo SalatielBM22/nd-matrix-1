@@ -459,7 +459,7 @@ impl SynthLayer {
                     }
                 }
                 SynthOscMode::Fm => {
-                    // Opt-in (D303): if a program is live, a captured table exists for the
+                    // Opt-in (D305): if a program is live, a captured table exists for the
                     // current (bank, category, wave); fall back to the placeholder otherwise
                     // (no table, or the flag flipped back off) instead of a panic. `sync_type`
                     // rebuilds the stream (fresh phase, no stale table) if an edit changed the
@@ -731,7 +731,7 @@ mod tests {
         }
     }
 
-    /// D303 review: Osc Ctrl (the FM depth knob) must still do something on the firmware voice,
+    /// D305 review: Osc Ctrl (the FM depth knob) must still do something on the firmware voice,
     /// the same `fm_amt` the legacy placeholder reads, via the ASSUMED `x` mapping.
     #[test]
     fn firmware_fm_osc_ctrl_changes_the_audio() {
@@ -748,7 +748,7 @@ mod tests {
         assert_ne!(render(0.0), render(1.0));
     }
 
-    /// D303 review: an edit that replaces the layer's FM program (a different wave, hence a
+    /// D305 review: an edit that replaces the layer's FM program (a different wave, hence a
     /// different strip type) on an already-sounding voice must not panic and must not keep
     /// running the old stage function against the new table.
     #[test]
@@ -766,7 +766,7 @@ mod tests {
         assert!(frames.iter().all(|f| f[0].is_finite() && f[1].is_finite()));
     }
 
-    /// D303 review: the program can also disappear mid-note (the selection no longer has a
+    /// D305 review: the program can also disappear mid-note (the selection no longer has a
     /// captured table); the voice must fall back to the placeholder, not panic.
     #[test]
     fn firmware_fm_program_removed_mid_note_falls_back_without_panicking() {

@@ -483,7 +483,7 @@ pub struct FirmwareOptions {
     pub synth_wave_bank: bool,
     /// `--synth-fw-fm`: `SynthLayer::fw_fm_voice` (`Fm` layers play `fw_fm::FmVoice`, the firmware
     /// stages `0x124269` / `0x12453F`, instead of the ASSUMED phase-modulation placeholder; opt-in,
-    /// D303: level and `x` (`DM(I2-5)`, re-examined but still `X_DEFAULT = 0.2`, see
+    /// D305: level and `x` (`DM(I2-5)`, re-examined but still `X_DEFAULT = 0.2`, see
     /// `fw_fm/voice.rs`) are not validated against a hardware or LLE clip).
     pub synth_fw_fm: bool,
     /// `--sample-kernel key|ratio`: the `SAMPLES` oscillator picks its 12-tap kernel with the
@@ -1329,7 +1329,7 @@ impl FirmwareOptions {
         // P-word caches `FmProgram::select` needs are warmed unconditionally by
         // `Stage4Engine::new`, not here: `apply_decoded_layer` builds `fw_fm_program` for every
         // `Fm`-mode layer regardless of this flag (so a flag flip mid-note has the program ready,
-        // D303), so gating the warm-up on `synth_fw_fm` would miss the flag-off case that still
+        // D305), so gating the warm-up on `synth_fw_fm` would miss the flag-off case that still
         // reaches `FmProgram::select` on the very first `Fm` program load (CodeRabbit, PR #866).
         engine.synth_a.fw_fm_voice = self.synth_fw_fm;
         engine.synth_b.fw_fm_voice = self.synth_fw_fm;

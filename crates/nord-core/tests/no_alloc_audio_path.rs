@@ -201,7 +201,7 @@ fn worst_case_polyphony_with_fx_and_multi_out_never_touches_the_heap() {
     );
 }
 
-/// D303: the opt-in firmware FM voice (`SynthLayer::fw_fm_voice`) builds `fw_fm::FmVoiceStream`
+/// D305: the opt-in firmware FM voice (`SynthLayer::fw_fm_voice`) builds `fw_fm::FmVoiceStream`
 /// once per `note_on` (a stack copy of the voice's phase state, not a heap allocation; the table
 /// is the layer-constant `fw_fm_program`, built once outside the audio thread) and its per-sample
 /// `render_frame` path touches no heap either.

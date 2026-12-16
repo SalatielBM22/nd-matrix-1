@@ -163,7 +163,7 @@ fn apply_program_routes_synth_layer_params_through_synth_params() {
     assert!(!engine.synth_a.mono);
 }
 
-/// D303, end to end: an `Fm` program (organ and piano off, Synth A only) builds
+/// D305, end to end: an `Fm` program (organ and piano off, Synth A only) builds
 /// `SynthLayer::fw_fm_program` through the decoded-layer import; with `fw_fm_voice` on, a held
 /// note renders finite, non-silent, firmware-FM audio that differs from the legacy placeholder
 /// (both engines play the same program otherwise). Opt-in: the default engine never takes this

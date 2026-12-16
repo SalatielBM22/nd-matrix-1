@@ -240,7 +240,7 @@ impl Stage4Engine {
     /// Creates a pre-allocated 7-layer Stage 4 DSP engine at `sample_rate`.
     pub fn new(sample_rate: f32) -> Self {
         // `apply_decoded_layer` builds a layer-constant `FmProgram` for every `Fm`-mode synth
-        // layer regardless of `fw_fm_voice` (D303: the program is kept ready for a flag flip
+        // layer regardless of `fw_fm_voice` (D305: the program is kept ready for a flag flip
         // mid-note), so `FmProgram::select`'s CSV-backed caches (the FM band tables, the P-word
         // and type-map tables shared with the opt-in ANALOG path) must already be warm before the
         // first `apply_program` of this engine, not lazily parsed on first use inside `process()`

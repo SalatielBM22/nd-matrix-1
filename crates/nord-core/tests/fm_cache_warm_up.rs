@@ -8,7 +8,7 @@
 //! regardless of whether `Stage4Engine::new` does its job.
 //!
 //! `synth_params::apply_decoded_layer` builds a layer-constant `FmProgram` for every `Fm`-mode
-//! synth layer regardless of the opt-in `fw_fm_voice` flag (D303: the program is kept ready for a
+//! synth layer regardless of the opt-in `fw_fm_voice` flag (D305: the program is kept ready for a
 //! flag flip mid-note), so the first `Fm` program a host ever loads reaches `FmProgram::select`
 //! through `process()`'s `drain_loads` -> `Loaded::apply` -> `apply_program`, whether or not the
 //! firmware option is enabled (CodeRabbit, PR #866).
@@ -77,7 +77,7 @@ fn the_counter_sees_allocations_and_frees() {
 
 #[test]
 fn the_first_ever_fm_select_after_engine_creation_does_not_allocate() {
-    // Not real-time safe (boxes the layers, D303 warms the FM / P-word caches here too): run
+    // Not real-time safe (boxes the layers, D305 warms the FM / P-word caches here too): run
     // outside the counted region, same as every other engine construction in this suite.
     let _e = Stage4Engine::new(48_000.0);
     let calls = count_allocator_calls(|| {

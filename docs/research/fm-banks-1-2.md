@@ -100,9 +100,9 @@ Everything s6 left open for the voice is now decoded from the ARM and SHARC list
 
 - A hardware clip of a pure FM program (one layer, known notes) to compare level and timbre; the FM layers of the six demo programs need layer isolation first.
 - The DSP note term equation (`R10`, `DM(-30, I5)`, `DM(5, I4)`, `DM(25, I4)`: transposition and tune) and the controller word writer on the ARM side.
-- ~~The wiring to `SynthLayer` and the default decision.~~ Done in s10 (D303): opt-in, default off.
+- ~~The wiring to `SynthLayer` and the default decision.~~ Done in s10 (D305): opt-in, default off.
 
-## 10. The depth source `x`, re-examined, and the `SynthLayer` hookup (added 2026-12-06, D303)
+## 10. The depth source `x`, re-examined, and the `SynthLayer` hookup (added 2026-12-06, D305)
 
 **`x` (`DM(I2-5)`).** s6 called this an "image constant 0.2". Re-examined with two cheap, reproducible checks that need no new ARM capture:
 
@@ -113,7 +113,7 @@ Everything s6 left open for the voice is now decoded from the ARM and SHARC list
 | Fresh-boot `DM(0xC1695)` on the LLE | `0x00000000`, both with the stock default program and with a synthetic FM-only program (`org-key` scenario, `NS4_LLE_DM_DUMP=org2:0xc1695:1`), not `0.2` | VERIFIED (run, `lle_golden`, local images) |
 | Keeping the engine at `0.2` anyway | With `x = 0` and the type 49 ARM word `c` (`depth()`'s additive term) also `0`, every modulation depth collapses to exactly `0` regardless of the table, so the FM Wave knob would stop changing the audio at all — implausible for the panel's main FM control (caught by the existing unit tests `select_builds_the_table_of_the_wave` / `partial_ratio_changes_the_audio`) | ASSUMED (consistency argument, not a new measurement) |
 
-Conclusion: `x` is not the type's own P-word (no FM type writes it) and is not reproducibly `0.2` at boot either; the real source is still open (OQ22). `fw_fm::voice::X_DEFAULT` stays `0.2` (unchanged behaviour, no default flip), now documented as a value the engine has shipped with rather than a verified image constant. This is the standalone default only: on the opt-in `--synth-fw-fm` render path, `render.rs` passes the Osc Ctrl-derived `fm_amt` to `FmProgram::inputs_at`'s `depth` argument every sample, which replaces `x` outright (D303 Decision 5); `X_DEFAULT` itself is reachable only through `inputs_for`'s baseline `FmInputs` (a caller that never calls `inputs_at`).
+Conclusion: `x` is not the type's own P-word (no FM type writes it) and is not reproducibly `0.2` at boot either; the real source is still open (OQ22). `fw_fm::voice::X_DEFAULT` stays `0.2` (unchanged behaviour, no default flip), now documented as a value the engine has shipped with rather than a verified image constant. This is the standalone default only: on the opt-in `--synth-fw-fm` render path, `render.rs` passes the Osc Ctrl-derived `fm_amt` to `FmProgram::inputs_at`'s `depth` argument every sample, which replaces `x` outright (D305 Decision 5); `X_DEFAULT` itself is reachable only through `inputs_for`'s baseline `FmInputs` (a caller that never calls `inputs_at`).
 
 **`SynthLayer` hookup.** `FmProgram` (`fw_fm/voice.rs`) is the layer-constant part of a `(bank, category, wave)` selection (type, P / ARM words, the 361-word table); the decoded-layer import (`synth_params.rs`) builds one per `Fm` layer, not per voice (the table alone is 1,444 B, too large for all 16 polyphonic voices, TD-05). Each voice keeps `fw_fm::FmVoiceStream`: the phase accumulators of `fm_stage1` / `fm_stage2` plus a small ring buffer that linearly resamples the native `F_SY`-rate stage output to the engine's host sample rate (`render.rs` rebuilds the pitch words from `eff_freq` every sample, so octave, pitch cents, glide, vibrato and bend reach the firmware voice the same way they reach the legacy placeholder). New flag `--synth-fw-fm` (`SynthLayer::fw_fm_voice`), opt-in and off by default (D22): every default render and `render_hash` is unchanged.
 
