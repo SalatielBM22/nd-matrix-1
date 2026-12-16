@@ -185,10 +185,18 @@ pub fn apply_leslie_firmware_ring(
 ) {
     if on {
         for organ in [&mut engine.organ_a, &mut engine.organ_b] {
-            organ.leslie_fw = Some(Box::new(crate::fx::FwLeslie::with_ring(ring)));
+            organ.leslie_fw = Some(Box::new(new_leslie(ring)));
             organ.leslie_gain = 10f32.powf(gain_db / 20.0);
         }
     }
+}
+
+/// The firmware Leslie with the 370 tap FIR0 tail when `NS4_LESLIE_TAIL` names a coefficient file
+/// (`tools/fx_leslie_tail.py`, opt-in; without it the cabinet misses its tail, OQ42).
+fn new_leslie(ring: crate::fx::RingAdvance) -> crate::fx::FwLeslie {
+    let mut l = crate::fx::FwLeslie::with_ring(ring);
+    l.set_tail(crate::fx::fw_leslie_tail::TailTaps::from_env());
+    l
 }
 
 /// Parses a `--leslie-ring` value: `firmware | advance | frozen`.
@@ -1209,7 +1217,7 @@ impl FirmwareOptions {
                 continue;
             }
             if organ.leslie_fw.as_ref().map(|l| l.ring()) != Some(self.leslie_ring) {
-                organ.leslie_fw = Some(Box::new(crate::fx::FwLeslie::with_ring(self.leslie_ring)));
+                organ.leslie_fw = Some(Box::new(new_leslie(self.leslie_ring)));
             }
             organ.leslie_gain = 10f32.powf(self.leslie_gain_mdb as f32 / 20_000.0);
             organ.leslie_fw_drive = self.leslie_drive;

@@ -15,12 +15,12 @@
 
 /// Pointer words `c[-10]` of the left and right context and their ring bases (VERIFIED: boot log
 /// words, `tools/fx_leslie_ir.py words`).
-const RINGS: [(u32, u32); 2] = [(0xE3594, 0xE3200), (0xE319C, 0xE2E08)];
+pub(super) const RINGS: [(u32, u32); 2] = [(0xE3594, 0xE3200), (0xE319C, 0xE2E08)];
 /// Second buffer pointer words `c[-8]` and bases `c[-20]` (VERIFIED, same source).
-const SECOND: [(u32, u32); 2] = [(0xE3596, 0xE359E), (0xE319E, 0xE31A6)];
+pub(super) const SECOND: [(u32, u32); 2] = [(0xE3596, 0xE359E), (0xE319E, 0xE31A6)];
 /// Ring length `c[-28]` and second buffer length `c[-19]` (VERIFIED, same source).
-const RING_LEN: u32 = 0x32A;
-const SECOND_LEN: u32 = 0x40;
+pub(super) const RING_LEN: u32 = 0x32A;
+pub(super) const SECOND_LEN: u32 = 0x40;
 
 /// How the history pointers move between calls.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

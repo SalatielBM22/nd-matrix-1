@@ -10,6 +10,7 @@
 use super::fw_ext40::{Fp, E40};
 use super::fw_leslie_core::Core;
 use super::fw_leslie_ring::RingAdvance;
+use super::fw_leslie_tail::{LeslieTail, TailTaps};
 
 /// Slow speed words as the ARM re-sends them (`0xB2F25`, `0xB2F26`, `0xB2FA1`).
 pub const SLOW_SPEED_WORDS: [u32; 3] = [0x22b00, 0x26000, 0x15d00];
@@ -25,6 +26,8 @@ pub struct Leslie<F: Fp> {
     /// writes these words: test `redundant_word_writes_change_nothing`).
     speed: Option<[u32; 3]>,
     drive: Option<u32>,
+    /// The 370 tap FIR0 tail of the cabinet (opt-in, [`Self::set_tail`]).
+    tail: Option<LeslieTail>,
 }
 
 /// Single precision path.
@@ -47,6 +50,7 @@ impl<F: Fp> Leslie<F> {
             out: [[0.0; 2]; 2],
             speed: None,
             drive: None,
+            tail: None,
         }
     }
 
@@ -91,9 +95,29 @@ impl<F: Fp> Leslie<F> {
         self.core.set_drive_words(drive.clamp(0.0, 1.0).to_bits());
     }
 
+    /// Adds (or removes) the 370 tap tail of the cabinet convolution the SHARC+ FIR0 computes in
+    /// the hardware (`fw_leslie_tail.rs`). Needs a ring that advances (not `FROZEN`).
+    pub fn set_tail(&mut self, taps: Option<std::sync::Arc<TailTaps>>) {
+        self.tail = taps.map(LeslieTail::new);
+    }
+
+    /// Whether the FIR0 tail is on.
+    pub fn has_tail(&self) -> bool {
+        self.tail.is_some()
+    }
+
     /// One call: frames `[L0, R0, L1, R1]` processed in place by the firmware routine.
     pub fn process_block(&mut self, io: [f32; 4]) -> [f32; 4] {
-        self.core.call(io)
+        let on = self.core.ring().stride != 0;
+        match self.tail.as_mut() {
+            Some(t) if on => {
+                t.inject(&mut self.core);
+                let o = self.core.call(io);
+                t.capture(&self.core);
+                o
+            }
+            _ => self.core.call(io),
+        }
     }
 
     /// One stereo frame in, one out, with a latency of one frame (the routine takes 2 frames):
@@ -105,7 +129,7 @@ impl<F: Fp> Leslie<F> {
                 self.out[1]
             }
             Some(h) => {
-                let o = self.core.call([h[0], h[1], l, r]);
+                let o = self.process_block([h[0], h[1], l, r]);
                 self.out = [[o[0], o[1]], [o[2], o[3]]];
                 self.out[0]
             }
