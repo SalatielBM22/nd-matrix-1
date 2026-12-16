@@ -151,7 +151,7 @@ Canonical documentation for the **ND Matrix 1** project (interoperability, resea
 
 | Research Note | Focus |
 |---|---|
-| [research/b3-leslie-fir-accel.md](research/b3-leslie-fir-accel.md) | B3 Leslie in live PNO1 chain via SHARC+ FIR0 accelerator (`FirAccel`), ARM install gaps, and 26-organ census (`D<next>`, OQ42) |
+| [research/b3-leslie-fir-accel.md](research/b3-leslie-fir-accel.md) | B3 Leslie in live PNO1 chain via SHARC+ FIR0 accelerator (`FirAccel`), ARM install gaps, and 26-organ census (`D304`, OQ42) |
 | [research/fx-dsp-map.md](research/fx-dsp-map.md) | FX image map and a verified biquad |
 | [research/fx-chain-install.md](research/fx-chain-install.md) | ARM routine directory, stage rows, Amp type switch |
 | [research/fx-type-map.md](research/fx-type-map.md) | Module objects, routine ownership, what a type switch sends |
