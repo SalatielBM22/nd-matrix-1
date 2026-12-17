@@ -231,20 +231,6 @@ Memory Protected"
     }
 
     #[test]
-    fn the_oled_draws_each_message_line_as_its_own_row() {
-        let mut u = ProgramUi::default();
-        u.set_message(
-            "Unable to Paste
-Memory Protected",
-        );
-        let t = crate::panel::bay_program::oled::compose(&u, &Default::default());
-        assert!(t.rows.ends_with(&[
-            "Unable to Paste".to_string(),
-            "Memory Protected".to_string()
-        ]));
-    }
-
-    #[test]
     fn confirm_needs_a_second_press_inside_the_window() {
         let mut u = ProgramUi::default();
         u.now_ms = 100;

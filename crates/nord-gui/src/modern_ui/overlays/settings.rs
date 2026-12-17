@@ -305,20 +305,35 @@ pub fn render_settings_drawer(
                                                                 }
                                                             },
                                                         );
-                                                        row_divider(ui);
-                                                        setting_row(
-                                                            ui,
-                                                            "Legacy 1:1 Hardware Panel View",
-                                                            |ui| {
-                                                                if status_toggle_pill(
-                                                                    ui,
-                                                                    modern.use_classic_panel,
-                                                                ) {
-                                                                    modern.use_classic_panel =
-                                                                        !modern.use_classic_panel;
-                                                                }
-                                                            },
-                                                        );
+                                                    },
+                                                );
+                                                settings_card(
+                                                    ui,
+                                                    "SHORTCUTS & HELP",
+                                                    None,
+                                                    |ui| {
+                                                        for (idx, (keys, desc)) in [
+                                                            ("A S D F G H J K L ; '", "Play white keys (W E T Y U O P black keys)"),
+                                                            ("Z / X  ·  C / V  ·  Space", "Octave down/up · Velocity · Sustain pedal"),
+                                                            ("Ctrl+K  ·  Ctrl+S  ·  Esc", "Preset Browser · Save Preset · Close overlay"),
+                                                            ("Ctrl+ / Ctrl- / Ctrl+0", "Increase / decrease / reset UI scale (100%)"),
+                                                            ("Drag & Drop", "Load .ns4b bank, .ns4p program, .npno/.nsmp4, or OS updater"),
+                                                        ]
+                                                        .into_iter()
+                                                        .enumerate()
+                                                        {
+                                                            if idx > 0 {
+                                                                row_divider(ui);
+                                                            }
+                                                            setting_row(ui, desc, |ui| {
+                                                                ui.label(
+                                                                    egui::RichText::new(keys)
+                                                                        .size(9.5)
+                                                                        .monospace()
+                                                                        .color(ACCENT_PIANO),
+                                                                );
+                                                            });
+                                                        }
                                                     },
                                                 );
                                                 render_panel_menu_items(

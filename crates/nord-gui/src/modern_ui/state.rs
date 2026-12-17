@@ -141,9 +141,7 @@ pub struct UserPresetEntry {
 
 /// Complete state of the Modern VST UI shell (responsive layout, overlays, onboarding, presets).
 pub struct ModernUiState {
-    /// When true, falls back to the legacy 1:1 hardware front panel.
-    pub use_classic_panel: bool,
-    /// UI & font scale multiplier (default 1.08, range 0.85..=1.40).
+    /// UI & font scale multiplier (default 1.0, range 0.85..=1.40).
     pub ui_scale: f32,
     pub layout: LayoutMode,
     pub active_section_tab: SectionTab,
@@ -265,7 +263,6 @@ impl ModernUiState {
     /// file is configured yet (first launch).
     pub fn new(has_firmware_config: bool) -> Self {
         Self {
-            use_classic_panel: false,
             ui_scale: 1.0,
             light_mode: false,
             window_size: None,

@@ -54,18 +54,11 @@ mod tests {
     /// The call sites must use the constants, not re-introduce the old brand-like literals.
     #[test]
     fn call_sites_use_the_constants() {
-        let ui = include_str!("library/ui.rs");
-        assert!(ui.contains("branding::LIBRARY_TITLE"));
-        assert!(!ui.contains("\"Nord Stage 4 Backup & Sample Library\""));
-        let dlg = include_str!("debug_dialog.rs");
-        assert!(dlg.contains("branding::BROWSER_CARD_TITLE"));
-        assert!(dlg.contains("branding::COMPUTER_KB_CARD_DESC"));
-        let panel = include_str!("panel/mod.rs");
-        assert!(panel.contains("branding::CHASSIS_WORDMARK"));
-        assert!(!panel.contains("\"nord stage 4\""));
         let main = include_str!("main.rs");
         assert!(main.contains("branding::PRODUCT_NAME"));
         assert!(!main.contains("\"Nord Stage 4\","));
+        let modern = include_str!("modern_ui/mod.rs");
+        assert!(modern.contains("ND MATRIX 1"));
     }
 
     #[test]

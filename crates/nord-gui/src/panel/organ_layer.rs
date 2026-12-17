@@ -115,6 +115,34 @@ impl Stage4PanelState {
         self.organ_ui.focus_layer = usize::from(self.organ_b_active);
     }
 
+    pub(super) fn set_organ_vib(&mut self, layer: usize, mode: ScannerMode, on: bool) {
+        if layer == 0 {
+            self.scanner_mode = mode;
+            self.scanner_on = on;
+        } else {
+            self.organ_ui.vib_type_b = mode;
+            self.organ_ui.vib_on_b = on;
+        }
+    }
+
+    #[cfg(test)]
+    pub(super) fn organ_vib_of(&self, layer: usize) -> (ScannerMode, bool) {
+        if layer == 0 {
+            (self.scanner_mode, self.scanner_on)
+        } else {
+            (self.organ_ui.vib_type_b, self.organ_ui.vib_on_b)
+        }
+    }
+
+    #[cfg(test)]
+    pub(super) fn organ_octave_of(&self, layer: usize) -> i8 {
+        if layer == 0 {
+            self.organ_octave
+        } else {
+            self.organ_ui.octave_b
+        }
+    }
+
     /// KB ZONE LEDs of the Organ layers from their stored `kKbZone` codes (the first two of the
     /// seven, Organ A, B, ...) under the program's split state.
     pub(super) fn mirror_organ_zones(&mut self, codes: &[u8; 7], active: [bool; 3]) {

@@ -53,14 +53,9 @@ CLASS_A_ROOT_NAMES = ("sram.bin", "sram.asm", "helper.exe")
 # A tracked binary above this size must be in BINARY_ALLOWLIST.
 BINARY_LIMIT = 32 * 1024
 BINARY_SUFFIXES = (".png", ".jpg", ".jpeg", ".gif", ".bin", ".dat", ".wav", ".ogg", ".zip", ".gz")
-# Own work, not firmware: GUI panel art rendered by us (assets/blender, nord-panel),
-# panel proof renders, and GUI screenshots. Reviewed 2026-11-23 against the inventory
-# (class D, "Not firmware"). Provenance of the source photos is inventory follow-up 6.
-BINARY_ALLOWLIST = (
-    "assets/panel/proof/*.png",
-    "crates/nord-gui/assets/baked/*.png",
-    "docs/img/gui/*.png",
-)
+# Own work, not firmware: GUI screenshots. Reviewed 2026-11-23 against the inventory
+# (class D, "Not firmware").
+BINARY_ALLOWLIST = ("docs/img/gui/*.png",)
 
 
 def parse_baseline(text: str) -> dict[str, str]:

@@ -14,8 +14,6 @@ pub struct OsUpdatePanel {
     /// What the running session was started with (`None` = placeholder).
     session: Option<PathBuf>,
     status: Status,
-    /// Engine toggle (HLE default, opt-in LLE).
-    engine: crate::engine_panel::EnginePanel,
     /// The window is open.
     pub open: bool,
     input: String,
@@ -33,14 +31,13 @@ impl OsUpdatePanel {
     /// [`Self::new`] for a binary with a command line: `args` may carry `--engine <hle|lle>`, which
     /// the engine selector shows as an override of this run. The plugin has no such flag and uses
     /// [`Self::new`].
-    pub fn with_args(config: Option<PathBuf>, env: Option<&str>, args: &[String]) -> Self {
+    pub fn with_args(config: Option<PathBuf>, env: Option<&str>, _args: &[String]) -> Self {
         let status = match &config {
             Some(c) => firmware_setting::status(env, c),
             None => firmware_setting::status(env, Path::new("")),
         };
         let session = status.path.as_ref().map(|(p, _)| p.clone());
         Self {
-            engine: crate::engine_panel::EnginePanel::new(config.clone(), args, session.as_deref()),
             config,
             session,
             status,
@@ -138,8 +135,7 @@ impl OsUpdatePanel {
         ui.label("2. Drop the downloaded file onto this window, click Browse, or paste its path:");
         ui.add_space(4.0);
         ui.horizontal(|ui| {
-            let input_w = (ui.available_width() - crate::text_scale::px(196.0))
-                .max(crate::text_scale::px(180.0));
+            let input_w = (ui.available_width() - 196.0).max(180.0);
             let field_h = ui.spacing().interact_size.y;
             let edit = ui.add(
                 egui::TextEdit::singleline(&mut self.input)
@@ -179,7 +175,7 @@ impl OsUpdatePanel {
         }
         ui.separator();
         let os_update = self.status.path.as_ref().map(|(p, _)| p.clone());
-        self.engine.show(ui, os_update.as_deref());
+        let _ = &os_update;
         ui.separator();
         match &self.status.path {
             None => {

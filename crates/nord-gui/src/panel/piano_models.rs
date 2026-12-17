@@ -5,8 +5,9 @@
 //! flat list without types) TYPE only changes the engine type, which still drives the timbre sets.
 
 use super::piano_logic::CATEGORIES;
-use super::prelude::*;
+use super::state::Stage4PanelState;
 use crate::audio::PianoEdit;
+use nord_core::piano::{PianoCategory, PianoTimbre};
 use nord_panel::behaviour::cycle;
 
 /// Models carry a type (the list is parallel to `models`).

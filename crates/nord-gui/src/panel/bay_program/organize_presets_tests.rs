@@ -54,12 +54,7 @@ fn the_page_is_reached_and_the_dial_moves_the_location() {
     assert!(u.on_preset_organize_page() && !u.on_organize_page());
     assert_eq!(u.screen, Screen::Menu(MenuId::Organize));
     goto(&mut u, 2);
-    let t = compose(&u);
-    assert_eq!(t.big, "PRESET ORGANIZE");
-    assert_eq!(t.sub, "2/2 Preset Organize");
-    assert_eq!(t.rows[0], ">1:03  Three");
-    assert_eq!(t.rows[1], " Organ: Choose Swap or Move");
-    assert_eq!(t.soft, ["Swap", "Move", "Ok", "Undo"]);
+    assert_eq!(u.preset_organize_cursor(), 2);
 }
 
 #[test]
@@ -67,7 +62,7 @@ fn swap_picks_source_then_target_and_ok_interchanges() {
     let mut u = ui();
     u.menu_soft(1);
     goto(&mut u, 2);
-    assert_eq!(compose(&u).rows[1], " Organ: Swap 1:01 with 1:03");
+    assert!(u.organize.preset.pending.is_some());
     u.menu_soft(3);
     assert_eq!(msg(&u), "Swapped 1:01 <> 1:03");
     let o = PresetSection::Organ;
@@ -107,7 +102,7 @@ fn shift_dial_steps_the_section_and_keeps_the_pointer_inside_it() {
     u.step_organize_section(1); // no wrap
     assert_eq!(u.organize_section(), PresetSection::Synth);
     goto(&mut u, 70);
-    assert_eq!(compose(&u).rows[0], ">2:07  Lead");
+    assert_eq!(name(&u, PresetSection::Synth, 70).as_deref(), Some("Lead"));
     u.step_organize_section(-1);
     u.step_organize_section(-1);
     assert_eq!(u.organize_section(), PresetSection::Organ);
@@ -181,7 +176,6 @@ fn without_a_backup_the_page_says_so_and_reset_forgets_the_undo() {
     u.open_menu(MenuId::Organize);
     u.menu.step_page(1);
     assert!(!u.library.presets.has_layout());
-    assert_eq!(compose(&u).rows[1], " Organ: No presets: open a .ns4b");
     let mut u = ui();
     u.menu_soft(1);
     goto(&mut u, 1);

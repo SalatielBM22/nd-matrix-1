@@ -46,7 +46,8 @@ pub fn render_modern_ui(
         theme::apply_modern_visuals_mode(ctx, modern.light_mode);
     }
 
-    // Global keyboard shortcuts: Ctrl+K Preset Browser, Ctrl+S Save Preset, Escape closes overlays.
+    // Global keyboard shortcuts: Ctrl+K Preset Browser, Ctrl+S Save Preset,
+    // Ctrl+/Ctrl-/Ctrl+0 UI scale, Escape closes overlays.
     ctx.input(|i| {
         if i.modifiers.command && i.key_pressed(egui::Key::K) {
             modern.browser_open = !modern.browser_open;
@@ -54,6 +55,17 @@ pub fn render_modern_ui(
         if i.modifiers.command && i.key_pressed(egui::Key::S) {
             modern.save_modal_open = true;
             modern.save_name = state.prog_title.clone();
+        }
+        if i.modifiers.command
+            && (i.key_pressed(egui::Key::Plus) || i.key_pressed(egui::Key::Equals))
+        {
+            modern.ui_scale = (modern.ui_scale + 0.08).clamp(0.85, 1.40);
+        }
+        if i.modifiers.command && i.key_pressed(egui::Key::Minus) {
+            modern.ui_scale = (modern.ui_scale - 0.08).clamp(0.85, 1.40);
+        }
+        if i.modifiers.command && i.key_pressed(egui::Key::Num0) {
+            modern.ui_scale = 1.0;
         }
         if i.key_pressed(egui::Key::Escape) {
             modern.browser_open = false;

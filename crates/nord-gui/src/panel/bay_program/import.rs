@@ -11,11 +11,9 @@
 //! stepping the programs of the home screen (the manual's behaviour, p.42), and the list is also
 //! reachable with [`ProgramUi::open_import`].
 
+use super::catalog::display_name;
 use super::model::Screen;
-use super::oled::{name_at, OledText};
-use super::oled_icons::ICON_LIST;
-use super::oled_lists::{entry_text, window_start, LIST_ROWS, SEL_ROW};
-use super::store::{ProgLoc, TOTAL};
+use super::store::ProgLoc;
 use crate::audio::AudioCommand;
 use crate::panel::ui_state::ProgramUi;
 
@@ -81,30 +79,14 @@ impl ProgramUi {
 
     /// Name at `loc` in the library or the backup (empty when nothing is there).
     fn name_of(&self, loc: ProgLoc) -> String {
-        self.library
-            .name_at(loc)
-            .unwrap_or_else(|| name_at(self, loc))
-    }
-}
-
-/// OLED text of the import list.
-pub fn compose(ui: &ProgramUi) -> OledText {
-    let cursor = usize::from(ui.import.cursor.index());
-    let total = usize::from(TOTAL);
-    let (start, sel) = window_start(total, cursor, SEL_ROW);
-    let rows = (start..total.min(start + LIST_ROWS))
-        .map(|i| {
-            let loc = ProgLoc::from_index(i as u16);
-            entry_text(loc, &ui.name_of(loc))
-        })
-        .collect();
-    OledText {
-        bar: Some(String::new()),
-        big: format!("{ICON_LIST}Import into {}", ui.loc.label()),
-        rows,
-        sel: Some(sel),
-        soft: ui.screen.soft_labels(),
-        ..Default::default()
+        if let Some(p) = self.library.get(loc) {
+            return p.name.clone();
+        }
+        self.catalog
+            .programs
+            .get(usize::from(loc.index()))
+            .map(|e| display_name(e))
+            .unwrap_or_default()
     }
 }
 
@@ -152,21 +134,6 @@ mod tests {
         assert_eq!(u.loc.label(), "A:11", "the target stays put");
         u.dial(7, false);
         assert_eq!(u.import.cursor.label(), "A:21", "digits run 1 to 8");
-    }
-
-    #[test]
-    fn the_screen_matches_the_measured_frame() {
-        let mut u = ui_with(&[("A:12", "Two")]);
-        u.open_import();
-        u.dial(1, false);
-        let t = compose(&u);
-        assert_eq!(t.big, format!("{ICON_LIST}Import into A:11"));
-        assert_eq!(t.bar.as_deref(), Some(""));
-        assert_eq!(t.rows[0], "A:11 <empty>");
-        assert_eq!(t.rows[1], "A:12 Two");
-        assert_eq!((t.rows.len(), t.sel), (4, Some(1)));
-        assert_eq!(t.soft, ["Ok", "", "", "Cancel"]);
-        assert!(u.display1_blank());
     }
 
     #[test]

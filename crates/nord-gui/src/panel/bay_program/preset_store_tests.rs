@@ -40,16 +40,14 @@ fn store_then_a_preset_button_picks_the_section_and_confirm_stores_it() {
         .presets
         .mark_loaded(PresetSection::Synth, "Synth Preset/Bank 1/Beta.ns4y");
     u.store_press();
-    assert!(u.preset_store_text().is_none(), "a program store so far");
+    assert!(u.store.preset.is_none(), "a program store so far");
     assert!(u
         .activate("preset_library.synth", Trigger::Primary)
         .is_empty());
     assert_eq!(u.screen, Screen::StoreTo);
     // starts on the loaded preset's cell and name
-    let t = u.preset_store_text().unwrap();
-    assert_eq!(t.big, "STORE PRESET TO");
-    assert_eq!(t.sub, "Synth 1:02");
-    assert_eq!(t.rows, ["Beta", "As: Beta"]);
+    assert_eq!(u.store.preset, Some((PresetKind::Synth, 1)));
+    assert_eq!(u.store.editor.name(), "Beta");
     u.dial(2, false); // 1:04
     u.page(1, false); // next page: 1:12
     u.program_button(3); // position 3 of that page: 1:11

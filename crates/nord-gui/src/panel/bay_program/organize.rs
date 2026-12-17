@@ -12,9 +12,6 @@
 //! can write the new layout.
 
 use super::catalog::display_name;
-use super::oled::OledText;
-use super::oled_icons::ICON_LIST;
-use super::oled_lists::{entry_text, window_start, LIST_ROWS};
 use super::store::{ProgLoc, UserLibrary, UserProgram, TOTAL};
 use crate::audio::AudioCommand;
 use crate::panel::ui_state::ProgramUi;
@@ -237,48 +234,6 @@ fn label(op: OrganizeOp) -> &'static str {
 
 /// OLED text of the Program Organize page: the program list from the cursor, the lit row first.
 ///
-/// VERIFIED layout (ARM frame, research note s9 / s16.5): list icon and `Program` in the bar with
-/// `Organize` right-aligned, four rows `A:12 <name>` (10 px pitch), the selected row lit, soft
-/// buttons `Swap` `Move` `Ok` `Undo`. ASSUMED: the pending Swap / Move is shown by lighting its
-/// soft button (the source is the one the frame never shows), and a message replaces the last row.
-pub fn compose(ui: &ProgramUi) -> OledText {
-    let cursor = ui.organize_cursor();
-    let page = ui.menu.page();
-    let total = usize::from(TOTAL);
-    let (start, sel) = window_start(total, usize::from(cursor.index()), 0);
-    let mut rows: Vec<String> = (start..total.min(start + LIST_ROWS))
-        .map(|i| {
-            let loc = ProgLoc::from_index(i as u16);
-            entry_text(loc, &ui.library.name_at(loc).unwrap_or_default())
-        })
-        .collect();
-    let sub = match &ui.message {
-        Some((msg, _)) => {
-            rows[LIST_ROWS - 1] = msg.clone();
-            msg.clone()
-        }
-        None => format!(
-            "{}/{} {}",
-            ui.menu.page_index() + 1,
-            ui.menu.page_count(),
-            page.title
-        ),
-    };
-    OledText {
-        big: format!("{ICON_LIST}Program"),
-        bar: Some("Organize".into()),
-        sub,
-        rows,
-        sel: Some(sel),
-        soft: ["Swap", "Move", "Ok", "Undo"],
-        soft_on: ui
-            .organize
-            .pending
-            .map(|(op, _)| usize::from(op != OrganizeOp::Swap)),
-        ..Default::default()
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -324,11 +279,7 @@ mod tests {
         assert!(u.on_organize_page() && u.screen == Screen::Menu(MenuId::Organize));
         u.organize_soft(1);
         goto(&mut u, "A:13");
-        assert_eq!(
-            compose(&u).soft_on,
-            Some(0),
-            "the picked Move/Swap button is lit"
-        );
+        assert!(u.organize.pending.is_some());
         u.organize_soft(3);
         assert_eq!(u.message.as_ref().unwrap().0, "Swapped A:11 <> A:13");
         let want = [Some("Three"), Some("Two"), Some("One")];
@@ -436,20 +387,13 @@ mod tests {
             u.library.cells().iter().filter(|c| !c.is_empty()).count(),
             before
         );
-        assert_eq!(compose(&u).soft, ["Swap", "Move", "Ok", "Undo"]);
     }
 
     #[test]
-    fn organize_page_text_shows_location_name_and_page_title() {
+    fn organize_page_steps_away_and_resets() {
         let mut u = ui();
         goto(&mut u, "A:12");
-        let t = compose(&u);
-        assert_eq!(t.bar.as_deref(), Some("Organize"));
-        assert!(t.big.ends_with("Program"));
-        assert_eq!(t.sub, "1/2 Program Organize");
-        assert_eq!((t.rows[0].as_str(), t.sel), ("A:12 Two", Some(0)));
-        goto(&mut u, "H:88");
-        assert!(compose(&u).rows[0].ends_with("<empty>"));
+        assert_eq!(u.organize_cursor().label(), "A:12");
         u.menu.step_page(1);
         assert!(!u.on_organize_page());
         u.organize.reset();

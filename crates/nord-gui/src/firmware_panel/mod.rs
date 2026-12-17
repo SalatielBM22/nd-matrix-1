@@ -15,9 +15,6 @@ use nord_core::render;
 use nord_core::render_opts::FirmwareOptions;
 use std::path::{Path, PathBuf};
 
-pub mod bar;
-pub mod cards;
-pub mod choices;
 pub mod info;
 pub mod live;
 pub mod presets;
@@ -125,31 +122,6 @@ impl FirmwarePanelState {
     pub fn push(&self, audio: &AudioHandle) {
         audio.send_command(AudioCommand::SetFirmwareOptions(self.opts));
     }
-
-    /// Engine-path bar shown above the panel: presets, one group of dropdowns per engine and the
-    /// active set. Changes are sent to the audio thread immediately. Returns true when options
-    /// changed.
-    pub fn show_bar(&mut self, ui: &mut egui::Ui, audio: &AudioHandle) -> bool {
-        let before = self.opts;
-        bar::show(ui, &mut self.opts);
-        let changed = before != self.opts;
-        if changed {
-            self.push(audio);
-        }
-        changed
-    }
-
-    /// Organized per-engine card layout for the Studio Settings dialog (no horizontal scrolling).
-    /// Changes are pushed to the audio thread immediately.
-    pub fn show_organized(&mut self, ui: &mut egui::Ui, audio: &AudioHandle) -> bool {
-        let before = self.opts;
-        cards::show(ui, &mut self.opts);
-        let changed = before != self.opts;
-        if changed {
-            self.push(audio);
-        }
-        changed
-    }
 }
 
 #[cfg(test)]
@@ -159,20 +131,6 @@ mod tests {
 
     fn args(v: &[&str]) -> Vec<String> {
         v.iter().map(|s| s.to_string()).collect()
-    }
-
-    #[test]
-    fn bar_builds_headless_and_dropdown_choices_are_unique() {
-        let (handle, _rx) = AudioHandle::new();
-        let mut panel = FirmwarePanelState::new(FirmwareOptions::firmware_all());
-        let ctx = egui::Context::default();
-        let mut changed = true;
-        let _ = ctx.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
-                changed = panel.show_bar(ui, &handle);
-            });
-        });
-        assert!(!changed, "no input means no change");
     }
 
     #[test]
@@ -283,42 +241,6 @@ mod tests {
             engine.piano_a.firmware_touch && engine.piano_b.firmware_touch,
             "reverting to the defaults turns the Touch curves back on (D165)"
         );
-    }
-
-    #[test]
-    fn bar_shows_every_group_and_status_line_in_a_headless_context() {
-        let (handle, rx) = AudioHandle::new();
-        let mut panel = FirmwarePanelState::new(FirmwareOptions {
-            tone_source: Some(nord_core::organ::ToneWheelSource::B3Wheels),
-            ..FirmwareOptions::default()
-        });
-        let ctx = egui::Context::default();
-        let raw = egui::RawInput {
-            screen_rect: Some(egui::Rect::from_min_size(
-                egui::Pos2::ZERO,
-                egui::vec2(1580.0, 472.0),
-            )),
-            ..Default::default()
-        };
-        let mut changed = true;
-        let mut height = f32::NAN;
-        let mut shapes = 0;
-        for _ in 0..2 {
-            let out = ctx.run(raw.clone(), |ctx| {
-                let r = egui::TopBottomPanel::top("bar").show(ctx, |ui| {
-                    changed = panel.show_bar(ui, &handle);
-                });
-                height = r.response.rect.height();
-            });
-            shapes = out.shapes.len();
-        }
-        assert!(
-            !changed && rx.try_recv().is_err(),
-            "nothing sent without input"
-        );
-        // the bar at the default window size must leave room for the panel below it
-        assert!(height < 140.0, "bar height {height}");
-        assert!(shapes > 0);
     }
 
     #[test]

@@ -3,11 +3,11 @@
 //! Each function changes `Stage4PanelState` / `PianoUi` and pushes the [`PianoEdit`]s the DSP thread
 //! needs; the bay widgets only call these (so they are testable without egui).
 
+#[cfg(test)]
+pub use super::piano_models::{model_step, type_cycle};
 use super::prelude::*;
 use crate::audio::PianoEdit;
 use nord_panel::behaviour::cycle;
-
-pub use super::piano_models::{model_step, position as models_position, type_cycle};
 
 /// Piano types in LED order (manual p.24).
 pub const CATEGORIES: [PianoCategory; 6] = [

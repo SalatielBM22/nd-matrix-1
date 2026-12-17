@@ -4,6 +4,8 @@
 //! retained `Arc` references on the UI thread so the real-time CPAL audio callback never drops
 //! heap allocations when hot-swapping instruments.
 
+#![allow(dead_code)]
+
 mod banks;
 mod export;
 mod init_load;
@@ -16,7 +18,6 @@ mod preset_load;
 mod program;
 #[cfg(test)]
 mod support;
-mod ui;
 
 use crate::panel::bay_program::store::PER_BANK;
 use crate::panel::FwMessage;
