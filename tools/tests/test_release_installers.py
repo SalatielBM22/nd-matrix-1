@@ -39,6 +39,9 @@ def test_stage_windows_inno_layout_and_iss(tmp_path):
     assert r"{commoncf64}\VST3\nd-matrix-1.vst3" in iss
     assert r"{commoncf64}\CLAP" in iss
     assert "VersionInfoVersion=1.2.3" in iss
+    assert "SetupIconFile=" in iss
+    assert r"UninstallDisplayIcon={app}\nd-matrix-1.ico" in iss
+    assert r'IconFilename: "{app}\nd-matrix-1.ico"' in iss
     assert "LicenseFile=" in iss
     assert "AppSupportURL" not in iss
     assert "THIRD_PARTY_LICENSES.html" in iss
@@ -51,6 +54,7 @@ def test_stage_windows_inno_layout_and_iss(tmp_path):
     stage_dir = work_dir / "win-inno-stage"
     assert (stage_dir / "ns4.exe").exists()
     assert (stage_dir / "nd-matrix-1.exe").exists()
+    assert (stage_dir / "nd-matrix-1.ico").read_bytes()[:4] == b"\x00\x00\x01\x00"
     assert (stage_dir / "nd-matrix-1.clap").exists()
     assert (
         stage_dir / "nd-matrix-1.vst3" / "Contents" / "x86_64-win" / "nd-matrix-1.vst3"
@@ -138,10 +142,12 @@ def test_stage_macos_dmg_and_app_bundle(tmp_path):
     assert dmg_path.name == "nd-matrix-1-v1.2.3-macos-arm64.dmg"
     app_dir = dmg_stage / "ND Matrix 1.app"
     assert (app_dir / "Contents" / "MacOS" / "nd-matrix-1").exists()
+    assert (app_dir / "Contents" / "Resources" / "nd-matrix-1.icns").read_bytes()[:4] == b"icns"
     with (app_dir / "Contents" / "Info.plist").open("rb") as handle:
         plist = plistlib.load(handle)
     assert plist["CFBundleIdentifier"] == "org.ndmatrix.nd-matrix-1.app"
     assert plist["CFBundleExecutable"] == "nd-matrix-1"
+    assert plist["CFBundleIconFile"] == "nd-matrix-1"
     assert plist["CFBundleShortVersionString"] == "1.2.3"
     assert (dmg_stage / "nd-matrix-1.vst3" / "Contents" / "MacOS" / "nd-matrix-1").exists()
     assert (dmg_stage / "nd-matrix-1.clap" / "Contents" / "MacOS" / "nd-matrix-1").exists()

@@ -107,40 +107,64 @@ impl AudioDevicesWorker {
     }
 }
 
-/// Compact dropdown + Rescan control for choosing an independent audio output device (#739).
+/// Sleek HTML-matched dropdown + Rescan control for choosing an independent audio output device (#739).
 pub fn show_selector(ui: &mut egui::Ui, id_salt: &str, devices: &AudioDevices) -> Option<String> {
     let v = devices.snapshot();
-    let shown = match (&v.choice, &v.active) {
-        (AudioDeviceChoice::SystemDefault, Some(a)) => format!("System Default ({a})"),
-        (AudioDeviceChoice::SystemDefault, None) => "System Default".to_string(),
-        (AudioDeviceChoice::Named(n), _) => n.clone(),
+    let default_label = match &v.active {
+        Some(a) => format!("System Default ({a})"),
+        None => "System Default".to_string(),
     };
+    let mut labels: Vec<&str> = Vec::with_capacity(v.names.len() + 1);
+    labels.push(&default_label);
+    for n in &v.names {
+        labels.push(n.as_str());
+    }
+    let mut sel_idx: usize = match &v.choice {
+        AudioDeviceChoice::SystemDefault => 0,
+        AudioDeviceChoice::Named(name) => v
+            .names
+            .iter()
+            .position(|n| n == name)
+            .map(|i| i + 1)
+            .unwrap_or(0),
+    };
+    let opts: Vec<(&str, usize)> = labels.iter().enumerate().map(|(i, s)| (*s, i)).collect();
     let mut switched_to = None;
     ui.horizontal(|ui| {
-        egui::ComboBox::from_id_salt(id_salt)
-            .width(210.0)
-            .selected_text(shown)
-            .show_ui(ui, |ui| {
-                if ui
-                    .selectable_label(
-                        matches!(v.choice, AudioDeviceChoice::SystemDefault),
-                        "System Default",
-                    )
-                    .clicked()
-                {
-                    devices.select(AudioDeviceChoice::SystemDefault);
-                    switched_to = Some("System Default".to_string());
-                }
-                for name in &v.names {
-                    let selected = matches!(&v.choice, AudioDeviceChoice::Named(n) if n == name);
-                    if ui.selectable_label(selected, name).clicked() {
-                        devices.select(AudioDeviceChoice::Named(name.clone()));
-                        switched_to = Some(name.clone());
-                    }
-                }
-            });
+        ui.spacing_mut().item_spacing.x = 8.0;
+        let sel_w = (ui.available_width() - 88.0).clamp(180.0, 340.0);
+        if crate::modern_ui::widgets::modern_select(
+            ui,
+            id_salt,
+            &mut sel_idx,
+            &opts,
+            sel_w,
+            crate::modern_ui::theme::ACCENT_PIANO,
+        ) {
+            if sel_idx == 0 {
+                devices.select(AudioDeviceChoice::SystemDefault);
+                switched_to = Some("System Default".to_string());
+            } else if let Some(name) = v.names.get(sel_idx - 1) {
+                devices.select(AudioDeviceChoice::Named(name.clone()));
+                switched_to = Some(name.clone());
+            }
+        }
         if ui
-            .small_button("Rescan")
+            .add_sized(
+                [74.0, 24.0],
+                egui::Button::new(
+                    egui::RichText::new("Rescan")
+                        .size(10.5)
+                        .color(crate::modern_ui::theme::TEXT_PRIMARY),
+                )
+                .fill(crate::modern_ui::theme::BG_SURFACE_2)
+                .stroke(egui::Stroke::new(
+                    1.0_f32,
+                    crate::modern_ui::theme::BORDER_STRONG,
+                ))
+                .corner_radius(egui::CornerRadius::same(5)),
+            )
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
             .on_hover_text("Re-scan connected & virtual audio output devices")
             .clicked()
         {
@@ -150,7 +174,7 @@ pub fn show_selector(ui: &mut egui::Ui, id_salt: &str, devices: &AudioDevices) -
     if !v.status.is_empty() {
         ui.label(
             egui::RichText::new(&v.status)
-                .size(9.0)
+                .size(9.5)
                 .color(egui::Color32::from_rgb(251, 191, 36)),
         );
     }

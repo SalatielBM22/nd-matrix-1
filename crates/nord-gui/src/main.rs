@@ -1,3 +1,5 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 //! Nord Stage 4 Standalone Application Entry Point.
 //!
 //! Launches the interactive 1:1 hardware control surface and spawns the
@@ -18,6 +20,9 @@ struct CliArgs {
     screenshot_target: Option<PathBuf>,
     screenshot_scale: Option<f32>,
     screenshot_section: Option<nord_panel::Section>,
+    screenshot_modern: Option<PathBuf>,
+    screenshot_modern_size: Option<[f32; 2]>,
+    screenshot_modern_overlay: Option<String>,
     initial_program: Option<PathBuf>,
     /// `--program A:14`: panel location to load from `--backup` (no file path).
     initial_slot: Option<String>,
@@ -43,6 +48,20 @@ fn parse_cli_args<I: IntoIterator<Item = String>>(args: I) -> CliArgs {
             parsed.screenshot_scale = iter.next().and_then(|v| v.parse().ok());
         } else if arg == "--screenshot-section" {
             parsed.screenshot_section = iter.next().and_then(|v| screenshot::parse_section(&v));
+        } else if arg == "--screenshot-modern" {
+            if let Some(path) = iter.next() {
+                parsed.screenshot_modern = Some(PathBuf::from(path));
+            }
+        } else if arg == "--screenshot-modern-size" {
+            if let Some(raw) = iter.next() {
+                if let Some((w, h)) = raw.split_once('x') {
+                    if let (Ok(wf), Ok(hf)) = (w.parse::<f32>(), h.parse::<f32>()) {
+                        parsed.screenshot_modern_size = Some([wf, hf]);
+                    }
+                }
+            }
+        } else if arg == "--screenshot-modern-overlay" {
+            parsed.screenshot_modern_overlay = iter.next();
         } else if arg == "--program" || arg == "-p" {
             if let Some(path) = iter.next() {
                 if nord_gui::headless_load::parse_slot(&path).is_some() {
@@ -88,6 +107,7 @@ struct Stage4App {
     audio_handle: nord_gui::audio::AudioHandle,
     active_keys: Arc<[AtomicBool; 128]>,
     screenshot_target: Option<PathBuf>,
+    modern_shot_target: Option<PathBuf>,
     shot: Option<ShotPlan>,
     shot_requested: bool,
     frame_count: u32,
@@ -213,12 +233,23 @@ impl Stage4App {
             ..Default::default()
         };
 
+        if let Some(overlay) = cli.screenshot_modern_overlay.as_deref() {
+            modern.use_classic_panel = false;
+            modern.setup_wizard_open = overlay == "setup";
+            modern.browser_open = overlay == "browser";
+            modern.settings_open = overlay == "settings";
+            modern.save_modal_open = overlay == "save";
+            if overlay == "none" {
+                modern.setup_wizard_open = false;
+            }
+        }
         let mut app = Self {
             state,
             library: BackupLibraryState::new(),
             audio_handle,
             active_keys,
             screenshot_target: None,
+            modern_shot_target: cli.screenshot_modern,
             shot: cli
                 .screenshot_target
                 .map(|t| ShotPlan::new(t, cli.screenshot_section, cli.screenshot_scale)),
@@ -251,26 +282,41 @@ impl Stage4App {
             }
         }
         let explicit = !cli.initial_backups.is_empty();
-        let saved = saved_library();
-        app_log(&format!(
-            "start: saved library {} ({}; {} = {:?})",
-            saved
-                .as_deref()
-                .map_or("none".to_string(), |p| p.display().to_string()),
-            nord_core::user_config::default_config_path().map_or(
-                "no settings file path".to_string(),
-                |c| format!("settings {} exists={}", c.display(), c.is_file())
-            ),
-            nord_core::library_setting::LIBRARY_ENV,
-            std::env::var(nord_core::library_setting::LIBRARY_ENV).ok(),
-        ));
-        for path in startup_backups(cli.initial_backups, saved) {
+        let saved = if app.modern.auto_load_banks || explicit {
+            saved_library().or_else(|| {
+                let p = PathBuf::from(app.modern.bank_path_input.trim().trim_matches('"'));
+                p.is_file().then_some(p)
+            })
+        } else {
+            None
+        };
+        let extra_saved: Vec<PathBuf> = if app.modern.auto_load_banks {
+            app.modern
+                .extra_bank_paths
+                .iter()
+                .map(|s| PathBuf::from(s.trim().trim_matches('"')))
+                .filter(|p| p.is_file())
+                .collect()
+        } else {
+            Vec::new()
+        };
+        for path in startup_backups(cli.initial_backups, saved)
+            .into_iter()
+            .chain(extra_saved)
+        {
             match app.library.add_backup_path(&path) {
-                Ok(_) if explicit => app
-                    .debug_dialog
-                    .open_tab(nord_gui::debug_dialog::DebugTab::Library),
-                Ok(_) => {
-                    println!("[GUI] Opened the saved library: {}", path.display());
+                Ok(report) if explicit => {
+                    if report.primary {
+                        app.modern.bank_path_input = path.display().to_string();
+                    }
+                    app.debug_dialog
+                        .open_tab(nord_gui::debug_dialog::DebugTab::Library);
+                }
+                Ok(report) => {
+                    if report.primary {
+                        app.modern.bank_path_input = path.display().to_string();
+                    }
+                    println!("[GUI] Opened/merged library: {}", path.display());
                     app_log(&format!(
                         "opened library {} ({} programs)",
                         path.display(),
@@ -284,9 +330,29 @@ impl Stage4App {
                 }
             }
         }
-        if let Some(slot) = startup_slot(cli.initial_slot, program_file, app.library.is_open()) {
-            app_log(&format!("startup program {slot}"));
-            app.headless_load = nord_gui::headless_load::HeadlessLoad::new(Some(&slot));
+        let restored_last = if !program_file && cli.initial_slot.is_none() && app.library.is_open()
+        {
+            if let Some(entry) = app.modern.last_program_entry.clone() {
+                if app.library.programs.iter().any(|p| p == &entry) {
+                    app_log(&format!("restored last program {entry}"));
+                    app.library
+                        .load_program_entry(&entry, &mut app.state, &app.audio_handle);
+                    true
+                } else {
+                    false
+                }
+            } else {
+                false
+            }
+        } else {
+            false
+        };
+        if !restored_last {
+            if let Some(slot) = startup_slot(cli.initial_slot, program_file, app.library.is_open())
+            {
+                app_log(&format!("startup program {slot}"));
+                app.headless_load = nord_gui::headless_load::HeadlessLoad::new(Some(&slot));
+            }
         }
         if let Some(path) = cli.initial_piano {
             app.library.request_piano_file(path, false);
@@ -364,7 +430,21 @@ impl eframe::App for Stage4App {
     }
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
-        if self.shot.is_none() {
+        if self.shot.is_none() && self.modern_shot_target.is_none() {
+            let open_banks: Vec<String> = self
+                .library
+                .bank_paths()
+                .into_iter()
+                .map(|b| b.display().to_string())
+                .collect();
+            if let Some(first) = open_banks.first() {
+                self.modern.bank_path_input = first.clone();
+                self.modern.extra_bank_paths = open_banks.into_iter().skip(1).collect();
+            }
+            let bank_trimmed = self.modern.bank_path_input.trim().trim_matches('"');
+            if !bank_trimmed.is_empty() {
+                nord_gui::modern_ui::persist::persist_library_path(Path::new(bank_trimmed));
+            }
             if let Some(prefs_path) = nord_gui::modern_ui::persist::default_prefs_path() {
                 let audio_dev =
                     self.audio_handle
@@ -384,6 +464,30 @@ impl eframe::App for Stage4App {
 
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.frame_count += 1;
+        // Track live window size & position for Issue #767 persistence on close
+        if self.shot.is_none() && self.modern_shot_target.is_none() {
+            let (inner, outer, minimized) = ctx.input(|i| {
+                let vp = i.viewport();
+                (vp.inner_rect, vp.outer_rect, vp.minimized.unwrap_or(false))
+            });
+            if !minimized {
+                if let Some(r) = inner {
+                    if let Some(sz) = nord_gui::modern_ui::persist::sanitize_window_size(Some([
+                        r.width(),
+                        r.height(),
+                    ])) {
+                        self.modern.window_size = Some(sz);
+                    }
+                }
+                if let Some(r) = outer.or(inner) {
+                    if let Some(pos) =
+                        nord_gui::modern_ui::persist::sanitize_window_pos(Some([r.min.x, r.min.y]))
+                    {
+                        self.modern.window_pos = Some(pos);
+                    }
+                }
+            }
+        }
         self.update_text_scale(ctx);
         self.library
             .poll_results(&mut self.state, &self.audio_handle);
@@ -404,8 +508,34 @@ impl eframe::App for Stage4App {
                     .map(|s| s.to_ascii_lowercase());
                 match ext.as_deref() {
                     Some("ns4b") => {
-                        self.library
-                            .open_backup_in_settings(path, &mut self.debug_dialog);
+                        let label = path
+                            .file_stem()
+                            .and_then(|s| s.to_str())
+                            .unwrap_or("bank")
+                            .to_string();
+                        match self.library.add_backup_path(path) {
+                            Ok(report) => {
+                                let all: Vec<String> = self
+                                    .library
+                                    .bank_paths()
+                                    .into_iter()
+                                    .map(|b| b.display().to_string())
+                                    .collect();
+                                if let Some(first) = all.first() {
+                                    self.modern.bank_path_input = first.clone();
+                                    nord_gui::modern_ui::persist::persist_library_path(Path::new(
+                                        first,
+                                    ));
+                                }
+                                self.modern.extra_bank_paths = all.into_iter().skip(1).collect();
+                                let now = ctx.input(|i| i.time);
+                                self.modern.show_toast(report.summary(&label), now);
+                            }
+                            Err(e) => {
+                                let now = ctx.input(|i| i.time);
+                                self.modern.show_toast(format!("Error: {e}"), now);
+                            }
+                        }
                     }
                     Some("npno") => {
                         self.library
@@ -517,6 +647,9 @@ impl eframe::App for Stage4App {
                                             )
                                             .on_hover_cursor(egui::CursorIcon::PointingHand)
                                         };
+                                        if hw_pill(ui, "MODERN UI").clicked() {
+                                            self.modern.use_classic_panel = false;
+                                        }
                                         if hw_pill(ui, "OPEN .NS4B").clicked() {
                                             self.debug_dialog.open_tab(
                                                 nord_gui::debug_dialog::DebugTab::Library,
@@ -730,7 +863,11 @@ impl eframe::App for Stage4App {
                 );
             }
         }
-        // Screenshot capture: F12 (whole window) or the CLI plan (section crop at a fixed zoom).
+        // Screenshot capture: F12 (whole window), --screenshot-modern, or the CLI plan.
+        if self.modern_shot_target.is_some() && !self.shot_requested && self.frame_count >= 6 {
+            self.shot_requested = true;
+            ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(Default::default()));
+        }
         if let Some(plan) = &self.shot {
             // InnerSize is in points at egui's current scale (native x zoom).
             let ppp = ctx.pixels_per_point();
@@ -766,6 +903,26 @@ impl eframe::App for Stage4App {
                         }
                         Err(e) => {
                             eprintln!("Failed to save screenshot: {e}");
+                            std::process::exit(1);
+                        }
+                    }
+                } else if let Some(target) = self.modern_shot_target.take() {
+                    let [w, h] = image.size;
+                    let pixels: Vec<u8> = image
+                        .pixels
+                        .iter()
+                        .flat_map(|c| [c.r(), c.g(), c.b(), c.a()])
+                        .collect();
+                    let ok = image::RgbaImage::from_raw(w as u32, h as u32, pixels)
+                        .ok_or_else(|| "invalid image dimensions".to_string())
+                        .and_then(|rgba| rgba.save(&target).map_err(|e| e.to_string()));
+                    match ok {
+                        Ok(()) => {
+                            println!("Modern screenshot saved to {}", target.display());
+                            std::process::exit(0);
+                        }
+                        Err(e) => {
+                            eprintln!("Failed to save modern screenshot: {e}");
                             std::process::exit(1);
                         }
                     }
@@ -846,12 +1003,31 @@ wrote {}",
     let _engine = nord_core::precision::apply_startup("nd-matrix-1", &argv, engine);
     let cli = parse_cli_args(argv);
 
+    let is_shot = cli.screenshot_target.is_some() || cli.screenshot_modern.is_some();
+    let saved_prefs = (!is_shot)
+        .then(nord_gui::modern_ui::persist::default_prefs_path)
+        .flatten()
+        .and_then(|p| nord_gui::modern_ui::persist::load_from(&p));
+    let init_size = cli
+        .screenshot_modern_size
+        .or_else(|| {
+            saved_prefs
+                .as_ref()
+                .and_then(|p| nord_gui::modern_ui::persist::sanitize_window_size(p.window_size))
+        })
+        .unwrap_or([1360.0, 900.0]);
     let mut viewport = egui::ViewportBuilder::default()
-        .with_inner_size([1360.0, 900.0])
+        .with_inner_size(init_size)
         .with_min_inner_size([720.0, 520.0])
         .with_icon(build_app_icon())
         .with_title(firmware_panel::window_title(&cli.firmware));
-    if cli.screenshot_target.is_some() {
+    if let Some(pos) = saved_prefs
+        .as_ref()
+        .and_then(|p| nord_gui::modern_ui::persist::sanitize_window_pos(p.window_pos))
+    {
+        viewport = viewport.with_position(pos);
+    }
+    if is_shot {
         // Non-intrusive: off-screen, no focus, no taskbar entry, and a hard timeout.
         viewport = viewport
             .with_position([-32000.0, -32000.0])

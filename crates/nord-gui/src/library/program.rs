@@ -11,6 +11,44 @@ use std::io::BufReader;
 use std::path::Path;
 
 impl BackupLibraryState {
+    /// Formats a flat program slot (`bank * 64 + loc`) as `(hardware_label, numeric_code)`,
+    /// e.g. `("A:37", "137")` (Bank A = 1, Page 3, Slot 7).
+    pub fn format_program_slot(flat: u16) -> (String, String) {
+        let bank_idx = (flat / 64) as u8;
+        let loc = flat % 64;
+        let page = (loc / 8) + 1;
+        let slot = (loc % 8) + 1;
+        let bank_char = (b'A' + bank_idx.min(25)) as char;
+        let bank_num = bank_idx + 1;
+        (
+            format!("{bank_char}:{page}{slot}"),
+            format!("{bank_num}{page}{slot}"),
+        )
+    }
+
+    /// Returns `(hardware_label, numeric_code)` such as `("A:37", "137")` for `entry_name`
+    /// when it has a hardware slot in the primary backup.
+    pub fn program_slot_label(&self, entry_name: &str) -> Option<(String, String)> {
+        self.slot_of(entry_name).map(Self::format_program_slot)
+    }
+
+    /// Returns all program entries ordered by hardware slot (`A:11`..`H:88`) first,
+    /// followed by any merged-bank or unslotted programs.
+    pub fn ordered_program_entries(&self) -> Vec<String> {
+        if self.program_slots.is_empty() {
+            return self.programs.clone();
+        }
+        let mut slots = self.program_slots.clone();
+        slots.sort_by_key(|(s, _)| *s);
+        let mut ordered: Vec<String> = slots.into_iter().map(|(_, n)| n).collect();
+        for name in &self.programs {
+            if !ordered.iter().any(|e| e == name) {
+                ordered.push(name.clone());
+            }
+        }
+        ordered
+    }
+
     /// Flat location (bank * 64 + location) of `entry_name` in the primary backup, `None` for an
     /// entry of a merged bank or one without a location.
     fn slot_of(&self, entry_name: &str) -> Option<u16> {

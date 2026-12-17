@@ -20,7 +20,7 @@ impl LayoutMode {
             LayoutMode::Stacked => EffectiveLayout::Stacked,
             LayoutMode::Compact => EffectiveLayout::Compact,
             LayoutMode::Auto => {
-                if width >= 1440.0 {
+                if width >= 1680.0 {
                     EffectiveLayout::Inline
                 } else if width >= 820.0 {
                     EffectiveLayout::Stacked
@@ -143,6 +143,8 @@ pub struct UserPresetEntry {
 pub struct ModernUiState {
     /// When true, falls back to the legacy 1:1 hardware front panel.
     pub use_classic_panel: bool,
+    /// UI & font scale multiplier (default 1.08, range 0.85..=1.40).
+    pub ui_scale: f32,
     pub layout: LayoutMode,
     pub active_section_tab: SectionTab,
     pub synth_sub_tab: SynthSubTab,
@@ -205,6 +207,7 @@ pub struct ModernUiState {
     pub fx_dly_pp: bool,
     pub fx_dly_ana: bool,
     pub fx_amp_var: bool,
+    pub fx_enabled: bool,
     pub fx_comp_on: bool,
     pub fx_comp_fast: bool,
     pub fx_rev_var: bool,
@@ -239,9 +242,22 @@ pub struct ModernUiState {
     pub setup_banner_dismissed: bool,
     pub firmware_path_input: String,
     pub bank_path_input: String,
+    /// Additional `.ns4b` banks / sample packs merged into the catalog (persisted on close).
+    pub extra_bank_paths: Vec<String>,
+    /// Whether saved `.ns4b` banks auto-load on startup (toggled in Settings -> Library).
+    pub auto_load_banks: bool,
+    /// Last loaded archive program entry path (restored on next launch instead of default A:11).
+    pub last_program_entry: Option<String>,
 
     // Transient status toast
     pub toast: Option<(String, f64)>,
+
+    // Theme mode: false = Dark Obsidian (default), true = Studio Light
+    pub light_mode: bool,
+
+    // Persisted window geometry (Issue #767)
+    pub window_size: Option<[f32; 2]>,
+    pub window_pos: Option<[f32; 2]>,
 }
 
 impl ModernUiState {
@@ -250,6 +266,10 @@ impl ModernUiState {
     pub fn new(has_firmware_config: bool) -> Self {
         Self {
             use_classic_panel: false,
+            ui_scale: 1.0,
+            light_mode: false,
+            window_size: None,
+            window_pos: None,
             layout: LayoutMode::Auto,
             active_section_tab: SectionTab::Organ,
             synth_sub_tab: SynthSubTab::OscFilter,
@@ -307,6 +327,7 @@ impl ModernUiState {
             fx_dly_pp: true,
             fx_dly_ana: false,
             fx_amp_var: false,
+            fx_enabled: true,
             fx_comp_on: false,
             fx_comp_fast: false,
             fx_rev_var: false,
@@ -333,6 +354,9 @@ impl ModernUiState {
             setup_banner_dismissed: false,
             firmware_path_input: String::new(),
             bank_path_input: String::new(),
+            extra_bank_paths: Vec::new(),
+            auto_load_banks: true,
+            last_program_entry: None,
             toast: None,
         }
     }
@@ -398,7 +422,7 @@ mod tests {
 
     #[test]
     fn layout_mode_auto_switches_inline_stacked_and_compact() {
-        assert_eq!(LayoutMode::Auto.effective(1600.0), EffectiveLayout::Inline);
+        assert_eq!(LayoutMode::Auto.effective(1720.0), EffectiveLayout::Inline);
         assert_eq!(LayoutMode::Auto.effective(1280.0), EffectiveLayout::Stacked);
         assert_eq!(LayoutMode::Auto.effective(760.0), EffectiveLayout::Compact);
         assert_eq!(LayoutMode::Inline.effective(760.0), EffectiveLayout::Inline);

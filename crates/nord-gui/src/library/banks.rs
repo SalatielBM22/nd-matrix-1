@@ -155,6 +155,25 @@ impl BackupLibraryState {
             .collect()
     }
 
+    /// Removes the bank at `index` (`0` = primary, `1..` = merged extra banks) and rebuilds
+    /// the merged catalog from the remaining open banks.
+    pub fn remove_bank_at(&mut self, index: usize) -> Result<(), String> {
+        let mut remaining: Vec<PathBuf> = self
+            .bank_paths()
+            .into_iter()
+            .map(Path::to_path_buf)
+            .collect();
+        if index >= remaining.len() {
+            return Ok(());
+        }
+        remaining.remove(index);
+        self.close_banks();
+        for p in remaining {
+            self.add_backup_path(&p)?;
+        }
+        Ok(())
+    }
+
     /// Closes every bank and empties the catalog.
     pub fn close_banks(&mut self) {
         for (_, arc) in self.piano_cache.drain() {

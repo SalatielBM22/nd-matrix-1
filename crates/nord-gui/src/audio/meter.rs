@@ -69,6 +69,7 @@ pub struct AudioMeter {
     /// Callbacks that started more than 1.5 periods after the previous one.
     slow_gaps: AtomicU64,
     peak_bits: AtomicU32,
+    live_peak_bits: AtomicU32,
     over_0db: AtomicU64,
     clamped: AtomicU64,
     reset_requested: AtomicBool,
@@ -185,6 +186,7 @@ impl AudioMeter {
                 a.store(0, Relaxed);
             }
             self.peak_bits.store(0, Relaxed);
+            self.live_peak_bits.store(0, Relaxed);
         }
         let hz = u64::from(self.sample_rate.load(Relaxed).max(1));
         let deadline_ns = u64::from(b.frames) * 1_000_000_000 / hz;
@@ -207,7 +209,14 @@ impl AudioMeter {
         self.over_0db.fetch_add(u64::from(b.over_0db), Relaxed);
         self.clamped.fetch_add(u64::from(b.clamped), Relaxed);
         // Non-negative floats order like their bit patterns.
-        self.peak_bits.fetch_max(b.peak.max(0.0).to_bits(), Relaxed);
+        let peak_u32 = b.peak.max(0.0).to_bits();
+        self.peak_bits.fetch_max(peak_u32, Relaxed);
+        self.live_peak_bits.store(peak_u32, Relaxed);
+    }
+
+    /// GUI: instantaneous peak `|sample|` of the most recent audio block (for live VU meters).
+    pub fn live_peak(&self) -> f32 {
+        f32::from_bits(self.live_peak_bits.load(Relaxed))
     }
 
     /// GUI: a consistent-enough copy of the counters.

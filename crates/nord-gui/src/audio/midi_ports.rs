@@ -111,62 +111,85 @@ impl MidiPortsWorker {
     }
 }
 
-/// "MIDI input" control group: port combo box, Rescan button and the status line.
+/// "MIDI input" control group: sleek `modern_select` dropdown, padded Rescan button, and status line.
 pub fn show(ui: &mut egui::Ui, ports: &MidiPorts) {
     let v = ports.snapshot();
+    let first_lbl = match &v.connected {
+        Some(n) if v.choice == MidiChoice::First => format!("First available ({n})"),
+        _ if v.names.is_empty() => "No device".to_string(),
+        _ => "First available".to_string(),
+    };
+    let mut labels: Vec<&str> = Vec::with_capacity(v.names.len() + 2);
+    labels.push(&first_lbl);
+    for n in &v.names {
+        labels.push(n.as_str());
+    }
+    labels.push("Off");
+    let off_idx = labels.len() - 1;
+
+    let mut sel_idx: usize = match &v.choice {
+        MidiChoice::First => 0,
+        MidiChoice::Off => off_idx,
+        MidiChoice::Port(name) => v
+            .names
+            .iter()
+            .position(|n| n == name)
+            .map(|i| i + 1)
+            .unwrap_or(0),
+    };
+    let opts: Vec<(&str, usize)> = labels.iter().enumerate().map(|(i, s)| (*s, i)).collect();
+
     ui.horizontal(|ui| {
-        ui.label("MIDI input");
-        let shown = match (&v.choice, &v.connected) {
-            (MidiChoice::Off, _) => "Off".to_string(),
-            (_, Some(n)) => n.clone(),
-            (MidiChoice::Port(n), None) => format!("{n} (not found)"),
-            (MidiChoice::First, None) => "No device".to_string(),
-        };
-        egui::ComboBox::from_id_salt("ns4_midi_in_port")
-            .selected_text(shown)
-            .width(260.0)
-            .show_ui(ui, |ui| {
-                let mut pick = None;
-                if ui
-                    .selectable_label(v.choice == MidiChoice::First, "First available")
-                    .on_hover_cursor(egui::CursorIcon::PointingHand)
-                    .clicked()
-                {
-                    pick = Some(MidiChoice::First);
-                }
-                for n in &v.names {
-                    if ui
-                        .selectable_label(v.choice == MidiChoice::Port(n.clone()), n)
-                        .on_hover_cursor(egui::CursorIcon::PointingHand)
-                        .clicked()
-                    {
-                        pick = Some(MidiChoice::Port(n.clone()));
-                    }
-                }
-                if ui
-                    .selectable_label(v.choice == MidiChoice::Off, "Off")
-                    .on_hover_cursor(egui::CursorIcon::PointingHand)
-                    .clicked()
-                {
-                    pick = Some(MidiChoice::Off);
-                }
-                if let Some(c) = pick {
-                    ports.select(c);
-                }
-            })
-            .response
-            .on_hover_cursor(egui::CursorIcon::PointingHand);
+        ui.spacing_mut().item_spacing.x = 8.0;
+        let sel_w = (ui.available_width() - 88.0).clamp(180.0, 340.0);
+        if crate::modern_ui::widgets::modern_select(
+            ui,
+            "ns4_midi_in_port",
+            &mut sel_idx,
+            &opts,
+            sel_w,
+            crate::modern_ui::theme::ACCENT_PIANO,
+        ) {
+            let pick = if sel_idx == 0 {
+                MidiChoice::First
+            } else if sel_idx == off_idx {
+                MidiChoice::Off
+            } else if let Some(name) = v.names.get(sel_idx - 1) {
+                MidiChoice::Port(name.clone())
+            } else {
+                MidiChoice::First
+            };
+            ports.select(pick);
+        }
         if ui
-            .button("Rescan")
+            .add_sized(
+                [74.0, 24.0],
+                egui::Button::new(
+                    egui::RichText::new("Rescan")
+                        .size(10.5)
+                        .color(crate::modern_ui::theme::TEXT_PRIMARY),
+                )
+                .fill(crate::modern_ui::theme::BG_SURFACE_2)
+                .stroke(egui::Stroke::new(
+                    1.0_f32,
+                    crate::modern_ui::theme::BORDER_STRONG,
+                ))
+                .corner_radius(egui::CornerRadius::same(5)),
+            )
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
             .on_hover_text("Look for MIDI keyboards plugged in after the start")
             .clicked()
         {
             ports.rescan();
         }
-        if !v.status.is_empty() {
-            ui.weak(&v.status);
-        }
     });
+    if !v.status.is_empty() {
+        ui.label(
+            egui::RichText::new(&v.status)
+                .size(9.5)
+                .color(crate::modern_ui::theme::TEXT_MUTED),
+        );
+    }
 }
 
 #[cfg(test)]

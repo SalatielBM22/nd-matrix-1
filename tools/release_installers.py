@@ -21,6 +21,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from release_bundle_libs import DEFAULT_DOC_ROOT, DEFAULT_LIB_DIRS, bundle_libs
+from release_icons import APP_SVG_ICON, build_icns_bytes, build_ico_bytes
 from release_package import (
     APPIMAGE_RUNTIME_DIR,
     APPIMAGE_RUNTIME_SHA256,
@@ -54,21 +55,6 @@ Exec=nd-matrix-1
 Icon=nd-matrix-1
 Categories=AudioVideo;Audio;Music;Midi;
 Terminal=false
-"""
-
-# Minimal monochrome SVG icon so .desktop and AppImage have a valid icon without external assets.
-APP_SVG_ICON = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-  <rect width="128" height="128" rx="16" fill="#b71c1c"/>
-  <rect x="12" y="18" width="104" height="24" rx="4" fill="#1a1a1a"/>
-  <text x="64" y="35" font-family="sans-serif" font-size="14" font-weight="bold"
-        fill="#f5f5f5" text-anchor="middle">MATRIX 1</text>
-  <rect x="12" y="54" width="104" height="56" rx="4" fill="#f5f5f5"/>
-  <rect x="24" y="54" width="10" height="34" fill="#1a1a1a"/>
-  <rect x="42" y="54" width="10" height="34" fill="#1a1a1a"/>
-  <rect x="70" y="54" width="10" height="34" fill="#1a1a1a"/>
-  <rect x="88" y="54" width="10" height="34" fill="#1a1a1a"/>
-  <rect x="104" y="54" width="10" height="34" fill="#1a1a1a"/>
-</svg>
 """
 
 APPRUN_SCRIPT = """#!/bin/sh
@@ -204,7 +190,8 @@ def render_inno_iss(
         f"InfoBeforeFile={src}\\README.txt",
         f"{license_line}OutputDir={out}",
         f"OutputBaseFilename={output_base_filename}",
-        "UninstallDisplayIcon={app}\\nd-matrix-1.exe",
+        f"SetupIconFile={src}\\nd-matrix-1.ico",
+        "UninstallDisplayIcon={app}\\nd-matrix-1.ico",
         "",
         "[Types]",
         'Name: "full"; Description: "Full installation (GUI, CLI, VST3 & CLAP plugins)"',
@@ -234,6 +221,10 @@ def render_inno_iss(
         "[Files]",
         (
             f'Source: "{src}\\nd-matrix-1.exe"; DestDir: "{{app}}"; '
+            "Components: app; Flags: ignoreversion"
+        ),
+        (
+            f'Source: "{src}\\nd-matrix-1.ico"; DestDir: "{{app}}"; '
             "Components: app; Flags: ignoreversion"
         ),
         (
@@ -273,12 +264,12 @@ def render_inno_iss(
         "[Icons]",
         (
             f'Name: "{{group}}\\{APP_DISPLAY_NAME}"; Filename: "{{app}}\\nd-matrix-1.exe"; '
-            "Components: app"
+            'IconFilename: "{app}\\nd-matrix-1.ico"; Components: app'
         ),
         f'Name: "{{group}}\\Uninstall {APP_DISPLAY_NAME}"; Filename: "{{uninstallexe}}"',
         (
             f'Name: "{{autodesktop}}\\{APP_DISPLAY_NAME}"; Filename: "{{app}}\\nd-matrix-1.exe"; '
-            "Tasks: desktopicon"
+            'IconFilename: "{app}\\nd-matrix-1.ico"; Tasks: desktopicon'
         ),
         "",
         "[Registry]",
@@ -318,6 +309,7 @@ def stage_windows_inno(
     if stage_dir.exists():
         shutil.rmtree(stage_dir)
     _copy_allowlisted(platform, root, target_dir, stage_dir)
+    (stage_dir / "nd-matrix-1.ico").write_bytes(build_ico_bytes())
     out_dir.mkdir(parents=True, exist_ok=True)
     base_name = f"nd-matrix-1-{label}-{platform.name}-setup"
     iss_path = work_dir / f"{base_name}.iss"
@@ -569,6 +561,9 @@ def create_macos_app_bundle(
         shutil.rmtree(dest_app)
     macos_dir = dest_app / "Contents" / "MacOS"
     macos_dir.mkdir(parents=True)
+    resources_dir = dest_app / "Contents" / "Resources"
+    resources_dir.mkdir(parents=True)
+    (resources_dir / "nd-matrix-1.icns").write_bytes(build_icns_bytes())
     bin_dst = macos_dir / "nd-matrix-1"
     shutil.copy2(gui_binary, bin_dst)
     bin_dst.chmod(0o755)
@@ -576,6 +571,7 @@ def create_macos_app_bundle(
         "CFBundleDevelopmentRegion": "en",
         "CFBundleDisplayName": APP_DISPLAY_NAME,
         "CFBundleExecutable": "nd-matrix-1",
+        "CFBundleIconFile": "nd-matrix-1",
         "CFBundleIdentifier": f"{APP_BUNDLE_ID}.app",
         "CFBundleInfoDictionaryVersion": "6.0",
         "CFBundleName": "ND Matrix 1",
