@@ -1,13 +1,12 @@
 //! In-window 10-Section Settings Sidebar (Audio Output #739, MIDI, Firmware/Library, 8 Menus).
 
-use super::paint_backdrop;
-#[cfg(feature = "picker")]
-use super::{pick_bank_file, pick_firmware_file};
+use super::setup::paste_into_input;
+use super::{apply_firmware_path, apply_primary_bank_path, paint_backdrop};
 use crate::audio::{
     audio_devices, midi_ports, AudioCommand, AudioHandle, ProgramEdit, SettingsEdit,
 };
 use crate::library::BackupLibraryState;
-use crate::modern_ui::state::{ModernUiState, SettingsTab};
+use crate::modern_ui::state::{ModernUiState, PickTarget, SettingsTab};
 use crate::modern_ui::theme::{
     self, dim_accent, ACCENT_FX, ACCENT_ORGAN, ACCENT_PIANO, TEXT_MUTED,
 };
@@ -410,6 +409,7 @@ fn render_library_tab(
     bank_ok: bool,
     now: f64,
 ) {
+    let pick_busy = modern.is_file_pick_open();
     let fw_badge = if fw_ok {
         ("Loaded", ACCENT_FX)
     } else {
@@ -418,24 +418,51 @@ fn render_library_tab(
     settings_card(ui, "FIRMWARE / OS UPDATER", Some(fw_badge), |ui| {
         setting_row(ui, "OS Image (.exe / .dmg / .bin)", |ui| {
             #[cfg(feature = "picker")]
-            if action_button(ui, "Select File...").clicked() {
-                if let Some(p) = pick_firmware_file() {
-                    let s = p.display().to_string();
-                    modern.firmware_path_input = s.clone();
-                    os_update.use_file(&s);
-                    modern.show_toast("Firmware file selected", now);
-                }
-            }
-            #[cfg(not(feature = "picker"))]
-            if action_button(ui, "Use Path").clicked() {
-                let p = modern.firmware_path_input.clone();
-                os_update.use_file(&p);
-                modern.show_toast("Updated firmware path", now);
+            if ui
+                .add_enabled(
+                    !pick_busy,
+                    egui::Button::new(
+                        egui::RichText::new(if pick_busy {
+                            "Opening..."
+                        } else {
+                            "Select File..."
+                        })
+                        .size(10.5)
+                        .color(theme::text_primary()),
+                    )
+                    .min_size(Vec2::new(92.0, 26.0))
+                    .fill(theme::bg_surface_2())
+                    .stroke(Stroke::new(1.0_f32, theme::border_strong()))
+                    .corner_radius(CornerRadius::same(5)),
+                )
+                .on_hover_cursor(egui::CursorIcon::PointingHand)
+                .clicked()
+            {
+                modern.start_file_pick(PickTarget::Firmware);
             }
         });
+        let (fw_path_submitted, fw_paste_err) = path_input_row(
+            ui,
+            &mut modern.firmware_path_input,
+            "Paste path or drop OS updater file...",
+            "Load",
+        );
+        if let Some(msg) = fw_paste_err {
+            modern.show_toast(msg, now);
+        }
+        if fw_path_submitted {
+            let p = modern.firmware_path_input.clone();
+            apply_firmware_path(&p, modern, os_update, now);
+        }
         if fw_ok {
             ui.label(
                 egui::RichText::new(os_update.summary())
+                    .size(10.0)
+                    .color(theme::text_secondary()),
+            );
+        } else if let Some(msg) = os_update.message() {
+            ui.label(
+                egui::RichText::new(msg)
                     .size(10.0)
                     .color(theme::text_secondary()),
             );
@@ -470,43 +497,58 @@ fn render_library_tab(
         |ui| {
             setting_row(ui, "Primary Sound Bank", |ui| {
                 #[cfg(feature = "picker")]
-                if action_button(ui, "Select .ns4b...").clicked() {
-                    if let Some(p) = pick_bank_file() {
-                        modern.bank_path_input = p.display().to_string();
-                        match library.open_backup_path(&p) {
-                            Ok(()) => {
-                                modern.extra_bank_paths.clear();
-                                crate::modern_ui::persist::persist_library_path(&p);
-                                modern.show_toast("Sound Bank (.ns4b) loaded & saved!", now);
-                            }
-                            Err(e) => modern.show_toast(format!("Error: {e}"), now),
-                        }
-                    }
-                }
-                #[cfg(not(feature = "picker"))]
-                if action_button(ui, "Load Bank").clicked() {
-                    let p = modern.bank_path_input.trim().trim_matches('"');
-                    match library.open_backup_path(Path::new(p)) {
-                        Ok(()) => {
-                            modern.extra_bank_paths.clear();
-                            crate::modern_ui::persist::persist_library_path(Path::new(p));
-                            modern.show_toast("Sound Bank (.ns4b) loaded & saved!", now);
-                        }
-                        Err(e) => modern.show_toast(format!("Error: {e}"), now),
-                    }
+                if ui
+                    .add_enabled(
+                        !pick_busy,
+                        egui::Button::new(
+                            egui::RichText::new(if pick_busy {
+                                "Opening..."
+                            } else {
+                                "Select .ns4b..."
+                            })
+                            .size(10.5)
+                            .color(theme::text_primary()),
+                        )
+                        .min_size(Vec2::new(92.0, 26.0))
+                        .fill(theme::bg_surface_2())
+                        .stroke(Stroke::new(1.0_f32, theme::border_strong()))
+                        .corner_radius(CornerRadius::same(5)),
+                    )
+                    .on_hover_cursor(egui::CursorIcon::PointingHand)
+                    .clicked()
+                {
+                    modern.start_file_pick(PickTarget::PrimaryBank);
                 }
             });
+            let (bank_path_submitted, bank_paste_err) = path_input_row(
+                ui,
+                &mut modern.bank_path_input,
+                "Paste path or drop .ns4b Sound Bank...",
+                "Load Bank",
+            );
+            if let Some(msg) = bank_paste_err {
+                modern.show_toast(msg, now);
+            }
+            if bank_path_submitted {
+                let p = modern.bank_path_input.clone();
+                apply_primary_bank_path(Path::new(&p), modern, library, now);
+            }
             row_divider(ui);
             setting_row(ui, "Merge Additional Bank / Sample Pack", |ui| {
                 #[cfg(feature = "picker")]
                 if ui
-                    .add_sized(
-                        [142.0, 26.0],
+                    .add_enabled(
+                        !pick_busy,
                         egui::Button::new(
-                            egui::RichText::new("+ Add / Merge .ns4b...")
-                                .size(10.5)
-                                .color(ACCENT_PIANO),
+                            egui::RichText::new(if pick_busy {
+                                "Opening..."
+                            } else {
+                                "+ Add / Merge .ns4b..."
+                            })
+                            .size(10.5)
+                            .color(ACCENT_PIANO),
                         )
+                        .min_size(Vec2::new(142.0, 26.0))
                         .fill(dim_accent(ACCENT_PIANO, 26))
                         .stroke(Stroke::new(1.0_f32, dim_accent(ACCENT_PIANO, 150)))
                         .corner_radius(CornerRadius::same(5)),
@@ -517,31 +559,7 @@ fn render_library_tab(
                     )
                     .clicked()
                 {
-                    if let Some(p) = pick_bank_file() {
-                        let label = p
-                            .file_stem()
-                            .and_then(|s| s.to_str())
-                            .unwrap_or("bank")
-                            .to_string();
-                        match library.add_backup_path(&p) {
-                            Ok(report) => {
-                                let all: Vec<String> = library
-                                    .bank_paths()
-                                    .into_iter()
-                                    .map(|b| b.display().to_string())
-                                    .collect();
-                                if let Some(first) = all.first() {
-                                    modern.bank_path_input = first.clone();
-                                    crate::modern_ui::persist::persist_library_path(Path::new(
-                                        first,
-                                    ));
-                                }
-                                modern.extra_bank_paths = all.into_iter().skip(1).collect();
-                                modern.show_toast(report.summary(&label), now);
-                            }
-                            Err(e) => modern.show_toast(format!("Error: {e}"), now),
-                        }
-                    }
+                    modern.start_file_pick(PickTarget::MergeBank);
                 }
                 #[cfg(not(feature = "picker"))]
                 ui.label(
@@ -865,6 +883,74 @@ fn action_button(ui: &mut Ui, label: &str) -> egui::Response {
         .corner_radius(CornerRadius::same(5)),
     )
     .on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
+fn path_input_row(
+    ui: &mut Ui,
+    value: &mut String,
+    hint: &str,
+    load_label: &str,
+) -> (bool, Option<&'static str>) {
+    let mut submit = false;
+    let mut paste_err = None;
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 6.0;
+        let field_w = (ui.available_width() - 144.0).max(120.0);
+        let edit = ui.add(
+            egui::TextEdit::singleline(value)
+                .hint_text(hint)
+                .margin(egui::Margin::symmetric(8, 5))
+                .desired_width(field_w),
+        );
+        if edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+            submit = true;
+        }
+        let mut do_paste = false;
+        edit.context_menu(|ui| {
+            if ui.button("Paste path").clicked() {
+                do_paste = true;
+                ui.close_menu();
+            }
+        });
+        if ui
+            .add_sized(
+                [54.0, 24.0],
+                egui::Button::new(
+                    egui::RichText::new("Paste")
+                        .size(10.0)
+                        .color(theme::text_primary()),
+                )
+                .fill(theme::bg_surface_2())
+                .stroke(Stroke::new(1.0_f32, theme::border_strong()))
+                .corner_radius(CornerRadius::same(5)),
+            )
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
+            .clicked()
+        {
+            do_paste = true;
+        }
+        if do_paste {
+            paste_err = paste_into_input(value);
+        }
+        if ui
+            .add_sized(
+                [76.0, 24.0],
+                egui::Button::new(
+                    egui::RichText::new(load_label)
+                        .size(10.0)
+                        .color(theme::text_primary()),
+                )
+                .fill(theme::bg_surface_2())
+                .stroke(Stroke::new(1.0_f32, theme::border_strong()))
+                .corner_radius(CornerRadius::same(5)),
+            )
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
+            .clicked()
+        {
+            submit = true;
+        }
+    });
+    (submit, paste_err)
 }
 
 fn status_toggle_pill(ui: &mut Ui, on: bool) -> bool {

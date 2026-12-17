@@ -57,3 +57,28 @@ fn the_library_starts_empty_instead_of_guessing_a_backup_in_the_hosts_folder() {
     assert!(st.library.path_input.is_empty());
     assert!(st.library.archive.is_none());
 }
+
+#[test]
+fn dropping_an_ns4b_onto_the_plugin_editor_opens_the_library() {
+    let path = crate::auto_library::support::two_program_backup("plugin-drop");
+    let (mut st, _rx) = editor();
+    let ctx = egui::Context::default();
+    let egui_state = EguiState::from_size(DEFAULT_SIZE.0, DEFAULT_SIZE.1);
+    let size = egui::vec2(DEFAULT_SIZE.0 as f32, DEFAULT_SIZE.1 as f32);
+    let input = egui::RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)),
+        dropped_files: vec![egui::DroppedFile {
+            path: Some(path.clone()),
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+
+    let _ = ctx.run(input, |ctx| {
+        draw_editor(ctx, &egui_state, &mut st, Recorder::default())
+    });
+
+    assert_eq!(st.library.programs.len(), 2);
+    assert_eq!(st.modern.bank_path_input, path.display().to_string());
+    let _ = std::fs::remove_file(&path);
+}

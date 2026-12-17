@@ -76,6 +76,11 @@ impl OsUpdatePanel {
         matches!(self.status.tables, Some(Ok(_)))
     }
 
+    /// Last user-facing validation or status message from [`Self::use_file`].
+    pub fn message(&self) -> Option<&str> {
+        self.message.as_deref()
+    }
+
     /// One line for the bar.
     pub fn summary(&self) -> String {
         match (&self.status.path, &self.status.tables) {

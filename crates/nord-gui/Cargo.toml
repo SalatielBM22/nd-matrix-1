@@ -43,6 +43,7 @@ eframe = { optional = true, version = "0.31", default-features = false, features
 cpal = { version = "0.15", optional = true }
 midir = { version = "0.10", optional = true }
 rfd = { version = "0.15", optional = true }
+arboard = { version = "3", default-features = false }
 crossbeam-channel = "0.5"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"

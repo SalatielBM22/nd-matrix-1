@@ -93,6 +93,7 @@ impl EditorState {
         // Never block a DAW plugin editor with the first-run modal wizard on open.
         let mut modern = ModernUiState::new(true);
         modern.setup_wizard_open = false;
+        modern.persist_paths = !cfg!(test);
         let lib = plugin_library(library);
         if !lib.path_input.is_empty() {
             modern.bank_path_input = lib.path_input.clone();
@@ -179,6 +180,7 @@ pub fn draw_editor<W: ParamWriter>(
     st.library.poll_results(&mut st.panel, &st.handle);
 
     let was_config_open = st.modern.settings_open || st.modern.setup_wizard_open;
+    let was_fw_loaded = st.os_update.is_loaded();
     render_modern_ui(
         ctx,
         &mut st.panel,
@@ -187,7 +189,9 @@ pub fn draw_editor<W: ParamWriter>(
         &mut st.library,
         &mut st.os_update,
     );
-    if was_config_open && !st.modern.settings_open && !st.modern.setup_wizard_open {
+    if (!was_fw_loaded && st.os_update.is_loaded())
+        || (was_config_open && !st.modern.settings_open && !st.modern.setup_wizard_open)
+    {
         // A newly chosen OS update file is installed once, off-thread (`wave_tables.rs`).
         crate::wave_tables::install_saved_in_background();
     }

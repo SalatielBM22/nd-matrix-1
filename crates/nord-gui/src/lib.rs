@@ -2,6 +2,7 @@
 
 pub mod audio;
 pub mod branding;
+pub mod clipboard;
 pub mod file_picker;
 pub mod firmware_panel;
 pub mod headless_load;

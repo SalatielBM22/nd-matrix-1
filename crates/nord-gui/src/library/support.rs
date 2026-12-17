@@ -1,6 +1,6 @@
 //! Shared test fixtures for the library submodules.
 
-pub(super) fn build_synthetic_zip_stored(files: &[(&str, &[u8])]) -> Vec<u8> {
+pub(crate) fn build_synthetic_zip_stored(files: &[(&str, &[u8])]) -> Vec<u8> {
     let mut out = Vec::new();
     let mut central = Vec::new();
 

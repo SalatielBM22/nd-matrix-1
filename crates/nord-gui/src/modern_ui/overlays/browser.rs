@@ -4,7 +4,7 @@
 use super::paint_backdrop;
 use crate::audio::{AudioCommand, AudioHandle};
 use crate::library::BackupLibraryState;
-use crate::modern_ui::state::{BrowserScope, ModernUiState};
+use crate::modern_ui::state::{BrowserScope, ModernUiState, PickTarget};
 use crate::modern_ui::theme::{
     self, dim_accent, ACCENT_FX, ACCENT_GOLD, ACCENT_ORGAN, ACCENT_PIANO, ACCENT_SYNTH, TEXT_MUTED,
 };
@@ -152,39 +152,23 @@ pub fn render_preset_browser(
                     }
                     #[cfg(feature = "picker")]
                     if ui
-                        .add(
-                            egui::Button::new(egui::RichText::new("Import").size(10.5))
-                                .min_size(Vec2::new(54.0, 24.0)),
+                        .add_enabled(
+                            !modern.is_file_pick_open(),
+                            egui::Button::new(
+                                egui::RichText::new(if modern.is_file_pick_open() {
+                                    "Opening..."
+                                } else {
+                                    "Import"
+                                })
+                                .size(10.5),
+                            )
+                            .min_size(Vec2::new(54.0, 24.0)),
                         )
                         .on_hover_cursor(egui::CursorIcon::PointingHand)
                         .on_hover_text("Merge another .ns4b bank or sample pack into the catalog")
                         .clicked()
                     {
-                        if let Some(p) = super::pick_bank_file() {
-                            let label = p
-                                .file_stem()
-                                .and_then(|s| s.to_str())
-                                .unwrap_or("bank")
-                                .to_string();
-                            match library.add_backup_path(&p) {
-                                Ok(report) => {
-                                    let all: Vec<String> = library
-                                        .bank_paths()
-                                        .into_iter()
-                                        .map(|b| b.display().to_string())
-                                        .collect();
-                                    if let Some(first) = all.first() {
-                                        modern.bank_path_input = first.clone();
-                                        crate::modern_ui::persist::persist_library_path(
-                                            std::path::Path::new(first),
-                                        );
-                                    }
-                                    modern.extra_bank_paths = all.into_iter().skip(1).collect();
-                                    modern.show_toast(report.summary(&label), now);
-                                }
-                                Err(e) => modern.show_toast(format!("Error: {e}"), now),
-                            }
-                        }
+                        modern.start_file_pick(PickTarget::MergeBank);
                     }
                     if ui
                         .add(

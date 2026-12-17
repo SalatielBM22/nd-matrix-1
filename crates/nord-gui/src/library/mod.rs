@@ -19,7 +19,7 @@ mod preset_export;
 mod preset_load;
 mod program;
 #[cfg(test)]
-mod support;
+pub(crate) mod support;
 
 use crate::panel::bay_program::store::PER_BANK;
 use crate::panel::FwMessage;

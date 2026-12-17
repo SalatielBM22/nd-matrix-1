@@ -1,5 +1,6 @@
 //! UI state for the ND Matrix 1 Modern Responsive VST interface.
 
+use crate::file_picker::{PendingPick, PickKind};
 use nord_panel::menus::Value as MenuValue;
 use std::collections::{HashMap, HashSet};
 
@@ -139,6 +140,13 @@ pub struct UserPresetEntry {
     pub synth_res: f32,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PickTarget {
+    Firmware,
+    PrimaryBank,
+    MergeBank,
+}
+
 /// Complete state of the Modern VST UI shell (responsive layout, overlays, onboarding, presets).
 pub struct ModernUiState {
     /// UI & font scale multiplier (default 1.0, range 0.85..=1.40).
@@ -256,6 +264,11 @@ pub struct ModernUiState {
     // Persisted window geometry (Issue #767)
     pub window_size: Option<[f32; 2]>,
     pub window_pos: Option<[f32; 2]>,
+
+    /// Non-blocking native file dialog currently running on a worker thread.
+    pub pending_pick: Option<(PickTarget, PendingPick)>,
+    /// Whether opening a library from Modern UI overlays/drop persists to user `config.json`.
+    pub persist_paths: bool,
 }
 
 impl ModernUiState {
@@ -355,7 +368,28 @@ impl ModernUiState {
             auto_load_banks: true,
             last_program_entry: None,
             toast: None,
+            pending_pick: None,
+            persist_paths: true,
         }
+    }
+
+    /// Starts a native file dialog for `target` on a worker thread unless one is already open.
+    pub fn start_file_pick(&mut self, target: PickTarget) {
+        if self.pending_pick.is_some() {
+            return;
+        }
+        let kind = match target {
+            PickTarget::Firmware => PickKind::OsUpdate,
+            PickTarget::PrimaryBank | PickTarget::MergeBank => PickKind::BackupOrSound,
+        };
+        if let Some(pick) = PendingPick::open(kind) {
+            self.pending_pick = Some((target, pick));
+        }
+    }
+
+    /// True while a worker-thread file dialog is open.
+    pub fn is_file_pick_open(&self) -> bool {
+        self.pending_pick.is_some()
     }
 
     pub fn show_toast(&mut self, msg: impl Into<String>, now_secs: f64) {
@@ -445,5 +479,23 @@ mod tests {
         assert!(!s.dirty);
         assert_eq!(s.user_presets.len(), 1);
         assert_eq!(s.user_presets[0].name, "Warm Split");
+    }
+
+    #[test]
+    fn start_file_pick_keeps_an_active_dialog_without_replacing_it() {
+        let (_hold_tx, hold_rx) = crossbeam_channel::unbounded::<()>();
+        let mut s = ModernUiState::new(true);
+        let first = PendingPick::spawn_with(move || {
+            let _ = hold_rx.recv();
+            None
+        })
+        .expect("worker thread");
+        s.pending_pick = Some((PickTarget::Firmware, first));
+        assert!(s.is_file_pick_open());
+
+        s.start_file_pick(PickTarget::PrimaryBank);
+        let (target, pick) = s.pending_pick.as_ref().expect("still pending");
+        assert_eq!(*target, PickTarget::Firmware);
+        assert_eq!(pick.poll(), crate::file_picker::PickPoll::Pending);
     }
 }

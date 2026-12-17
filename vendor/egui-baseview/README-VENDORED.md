@@ -1,0 +1,8 @@
+# Vendored egui-baseview
+
+Copy of `egui-baseview` from https://github.com/BillyDM/egui-baseview (rev `ec70c3fe6b2f070dcacbc22924431edbe24bd1c0`, MIT, see `LICENSE`), used through `[patch]` in the workspace `Cargo.toml`.
+
+Local changes (issue #919):
+
+1. `src/window.rs`: Handle `baseview::MouseEvent::DragEntered`, `DragMoved`, `DragLeft`, and `DragDropped` for `DropData::Files`, populating `egui_input.hovered_files` / `dropped_files` and returning `EventStatus::AcceptDrop(DropEffect::Copy)` so OLE drag-and-drop works inside DAW plugin windows (Windows/macOS/Linux).
+2. `src/window.rs`: Sync `egui_input.modifiers` from `event.modifiers` on every `Event::Keyboard` (not only standalone modifier key presses, which DAW hosts often intercept) and emit `egui::Event::Paste` on paste shortcuts instead of `Event::Text`.

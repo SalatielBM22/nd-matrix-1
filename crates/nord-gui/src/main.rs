@@ -413,71 +413,8 @@ impl eframe::App for Stage4App {
             self.frame_count = 1; // a screenshot waits for the program to be loaded
         }
 
-        // Handle drag and drop of .ns4p, .npno and .nsmp4 files and of the libraries
-        // (.ns4b, .ns4pbundle and the other Nord bundles: file_picker::LIBRARY_EXTS)
-        let dropped = ctx.input(|i| i.raw.dropped_files.clone());
-        for file in dropped {
-            if let Some(path) = &file.path {
-                let ext = path
-                    .extension()
-                    .and_then(|s| s.to_str())
-                    .map(|s| s.to_ascii_lowercase());
-                match ext.as_deref() {
-                    Some(e) if nord_gui::file_picker::is_library_ext(e) => {
-                        let label = path
-                            .file_stem()
-                            .and_then(|s| s.to_str())
-                            .unwrap_or("bank")
-                            .to_string();
-                        match self.library.add_backup_path(path) {
-                            Ok(report) => {
-                                let all: Vec<String> = self
-                                    .library
-                                    .bank_paths()
-                                    .into_iter()
-                                    .map(|b| b.display().to_string())
-                                    .collect();
-                                if let Some(first) = all.first() {
-                                    self.modern.bank_path_input = first.clone();
-                                    nord_gui::modern_ui::persist::persist_library_path(Path::new(
-                                        first,
-                                    ));
-                                }
-                                self.modern.extra_bank_paths = all.into_iter().skip(1).collect();
-                                let now = ctx.input(|i| i.time);
-                                self.modern.show_toast(report.summary(&label), now);
-                            }
-                            Err(e) => {
-                                let now = ctx.input(|i| i.time);
-                                self.modern.show_toast(format!("Error: {e}"), now);
-                            }
-                        }
-                    }
-                    Some("npno") => {
-                        self.library
-                            .request_piano_file(path.clone(), self.library.piano_slot_b);
-                    }
-                    Some("nsmp4") => {
-                        self.library
-                            .request_sample_file(path.clone(), self.library.synth_layer_idx);
-                    }
-                    Some("ns4p") => {
-                        if let Ok(bytes) = std::fs::read(path) {
-                            let stem = path.file_stem().and_then(|s| s.to_str());
-                            self.load_program_from_bytes(&bytes, stem);
-                        }
-                    }
-                    Some("exe") | Some("dmg") | Some("bin") | Some("zip") => {
-                        let s = path.display().to_string();
-                        self.modern.firmware_path_input = s.clone();
-                        self.os_update.use_file(&s);
-                    }
-                    _ => {}
-                }
-            } else if let Some(bytes) = &file.bytes {
-                self.library.load_dropped_bytes(&file.name, bytes);
-            }
-        }
+        // Dropped files (.ns4b / bundles, .npno, .nsmp4, .ns4p, OS updates) are handled inside
+        // `nord_gui::modern_ui::render_modern_ui` so standalone and plugin behave identically.
 
         // Sync active keys from MIDI input into UI state
         for (i, pressed) in self.state.midi_active_keys.iter_mut().enumerate() {
