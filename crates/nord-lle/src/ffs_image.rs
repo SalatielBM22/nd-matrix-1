@@ -13,6 +13,7 @@
 //! | stream | file length (u32 LE), two zero words, then the file; big endian halfwords from `data_at` of each block | VERIFIED (length and block count `(len + 7 + 4 + data) / data` must equal the group size) |
 //! | checksum | `0xC0097B04` is a byte sum over sector reads, no CRC; the mount only runs the DSP job go word | VERIFIED (listing, `sy_flash_mount.rs`) |
 use nord_arm::machine::flash_dev::FlashDevice;
+use nord_arm::machine::library::{device_image, DEVICE_HEADER};
 
 /// Geometry of one flash block table.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,6 +38,35 @@ pub const SMP: Geometry = Geometry {
     data_at: 0x80,
     data_bytes: 0x1_FF00,
 };
+/// Bytes the SMP read `0xC0094EA0` skips beyond [`DEVICE_HEADER`] when the list add validates a
+/// piano. EMPIRICAL: with `CNSP` at `DEVICE_HEADER` the validator `0xC00B92E4` reads the word
+/// after it (state 3, "Piano is broken"); four zero bytes in front make it read `CNSP`. Check:
+/// `tests/ffs_piano_valid.rs` (slot state 0 with the shift, 3 without); the cause (the real file
+/// head or the read service) is not isolated, so this is not a claim about the real format.
+pub const SMP_BODY_SHIFT: usize = 4;
+/// Piano file version the OS v1.66 validator accepts. VERIFIED: the local factory piano head has
+/// `0x0464` (big endian) at body offsets 4, `0x16` and `0x61C`; a body with only these three
+/// halfwords set (rest zero) gives slot state 0 ("Piano is ok", `tests/ffs_piano_valid.rs`), one
+/// with only offset 4 gives state 1 ("Unsupported version", probe). Written, never read from a file.
+pub const PIANO_VERSION: u16 = 0x0464;
+/// Body offsets (from `CNSP`) holding [`PIANO_VERSION`]. See the constant above for the check.
+const VERSION_AT: [usize; 3] = [4, 0x16, 0x61C];
+
+/// A synthetic piano library file the firmware's own validator accepts: name `name` (must end in
+/// `.npno`), `CNSP`, the version halfwords, zeros to `body_len` (at least `0x700`). Lay it out with
+/// [`lay_out`] on [`SMP`]. The body is not a real piano: the sample tables are empty.
+pub fn piano_file(name: &str, body_len: usize) -> Vec<u8> {
+    let mut body = vec![0u8; 0x2C];
+    body.extend_from_slice(b"CNSP");
+    body.resize(0x2C + body_len.max(0x700), 0);
+    for k in VERSION_AT {
+        body[0x2C + k..0x2C + k + 2].copy_from_slice(&PIANO_VERSION.to_be_bytes());
+    }
+    let mut img = device_image(&body, name);
+    img.splice(DEVICE_HEADER..DEVICE_HEADER, [0u8; SMP_BODY_SHIFT]);
+    img
+}
+
 /// Bytes before the file in the stream: length and two words.
 pub const STREAM_HEAD: usize = 12;
 
@@ -161,6 +191,19 @@ mod tests {
         // first file byte pair is halfword 6 of the stream
         let hw = (u32::from(file[0]) << 8) | u32::from(file[1]);
         assert_eq!(d.array[&(3 * 0x8000 + 0x40 + 6)], hw);
+    }
+
+    #[test]
+    fn the_piano_file_has_name_shifted_cnsp_and_three_version_halfwords() {
+        let img = piano_file("Synth Piano.npno", 0x40);
+        assert_eq!(&img[..16], b"Synth Piano.npno");
+        let body = DEVICE_HEADER + SMP_BODY_SHIFT;
+        assert_eq!(&img[body..body + 4], b"CNSP");
+        for k in VERSION_AT {
+            assert_eq!(&img[body + k..body + k + 2], &[0x04, 0x64]);
+        }
+        assert_eq!(img.len(), body + 0x700, "at least 0x700 body bytes");
+        assert_eq!(piano_file("x", 0x2000).len(), body + 0x2000);
     }
 
     fn image_with(at: usize, sig: &[u32; 4]) -> Vec<u8> {
