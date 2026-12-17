@@ -158,8 +158,10 @@ impl BassImage {
 
     /// The image of the user's OS update file `path` (`.exe`, `.dmg`, `.zip` or the container).
     pub(super) fn from_file(path: &Path) -> Result<Self, String> {
-        let code = dsp_image::bank0_code(path)?;
+        let (code, os_ver) = dsp_image::bank0_code_and_version(path)?;
         let pno = dsp_image::image_of(&code, dsp_image::PNO)
+            .map_err(|e| format!("{}: {e}", path.display()))?;
+        dsp_image::check_pno_support("Bass", os_ver, pno)
             .map_err(|e| format!("{}: {e}", path.display()))?;
         let sram = ldr::core_sram(pno, 0).map_err(|e| format!("{}: {e}", path.display()))?;
         Self::from_parts(&sram, &code, DELTA, true).map_err(|e| format!("{}: {e}", path.display()))

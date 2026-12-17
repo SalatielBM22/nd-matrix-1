@@ -52,8 +52,9 @@ const DELTA: &str = include_str!("../../../../../docs/research/data/farfisa-fw-i
 /// Layout guard: rows of the v1.66 routine and non zero DM words of the image. Another OS
 /// version that moved the routine fails here instead of running a wrong program.
 ///
-/// VERIFIED: 957 rows and 802 words of the v1.66 update file (the PNO image is byte identical in
-/// v1.60 to v1.66, `dsp-image-hunt.md` 5.13); other versions are not measured (ASSUMED to differ).
+/// VERIFIED: 957 rows and 802 words of the v1.66 and v1.68 update files (the PNO image is byte
+/// identical in v1.60 to v1.68, `docs/research/os-version-agnostic-loading.md` s1); other versions
+/// are guarded by `PNO_IMAGE_FNV` before row decoding.
 const ROWS: usize = 957;
 const WORDS: usize = 802;
 
@@ -75,10 +76,9 @@ impl FarfisaImage {
         let (csv, words) = dm_image_text(sram, &[], &KEEP, delta)?;
         if guard && (rows.len() != ROWS || words != WORDS) {
             return Err(format!(
-                "unsupported Nord OS version: the Farfisa routine has {} rows and {} DM words, \
-                 expected {ROWS} and {WORDS} (OS v1.60 to v1.66)",
+                "Farfisa stage: routine has {} rows and {words} DM words, expected {ROWS} and \
+                 {WORDS} (verified: v1.66, v1.68)",
                 rows.len(),
-                words
             ));
         }
         Ok(Self { csv, rows })
@@ -86,8 +86,10 @@ impl FarfisaImage {
 
     /// The image of the user's OS update file `path` (`.exe`, `.dmg`, `.zip` or the container).
     pub(super) fn from_file(path: &Path) -> Result<Self, String> {
-        let code = dsp_image::bank0_code(path)?;
+        let (code, os_ver) = dsp_image::bank0_code_and_version(path)?;
         let pno = dsp_image::image_of(&code, dsp_image::PNO)
+            .map_err(|e| format!("{}: {e}", path.display()))?;
+        dsp_image::check_pno_support("Farfisa", os_ver, pno)
             .map_err(|e| format!("{}: {e}", path.display()))?;
         let sram = ldr::core_sram(pno, 0).map_err(|e| format!("{}: {e}", path.display()))?;
         Self::from_sram(&sram, DELTA, true).map_err(|e| format!("{}: {e}", path.display()))
@@ -178,7 +180,10 @@ pub(super) mod tests {
     fn the_layout_guard_rejects_a_foreign_routine_and_the_unguarded_build_decodes_it() {
         let sram = synthetic_sram();
         let e = FarfisaImage::from_sram(&sram, "", true).unwrap_err();
-        assert!(e.contains("unsupported Nord OS version"), "{e}");
+        assert!(
+            e.contains("Farfisa stage:") && e.contains("verified: v1.66, v1.68"),
+            "{e}"
+        );
         assert!(FarfisaImage::from_sram(&sram, "", false).is_ok());
     }
 

@@ -12,6 +12,9 @@
 pub mod cache;
 pub mod dm_text;
 pub mod ldr;
+pub mod support;
+
+pub use support::{check_pno_support, FwSupport, VERIFIED_OS};
 
 use crate::firmware::FirmwareContainer;
 use std::collections::HashMap;
@@ -130,14 +133,21 @@ pub fn image_of(code: &[u8], index: usize) -> Result<&[u8], String> {
     Ok(&code[off..off + len])
 }
 
-/// `bank0_CODE` of the user's OS update file (`.exe`, `.dmg`, a `.zip` holding one, or the raw
-/// container), read and decompressed at run time.
-pub fn bank0_code(path: &Path) -> Result<Vec<u8>, String> {
+/// `bank0_CODE` and container OS version (`+0x21`) of the user's OS update file.
+pub fn bank0_code_and_version(path: &Path) -> Result<(Vec<u8>, Option<u32>), String> {
     let raw = crate::os_update::read_capped(path)?;
     let container = crate::os_update::extract_firmware_container(&raw)
         .map_err(|why| format!("{}: {why}", path.display()))?;
+    let os_ver = crate::firmware::os_version(&container);
     let fw = FirmwareContainer::parse(&container)?;
-    fw.extract_segment(0, "CODE", &container)
+    let code = fw.extract_segment(0, "CODE", &container)?;
+    Ok((code, os_ver))
+}
+
+/// `bank0_CODE` of the user's OS update file (`.exe`, `.dmg`, a `.zip` holding one, or the raw
+/// container), read and decompressed at run time.
+pub fn bank0_code(path: &Path) -> Result<Vec<u8>, String> {
+    bank0_code_and_version(path).map(|(code, _)| code)
 }
 
 #[cfg(test)]
