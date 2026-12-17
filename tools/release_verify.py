@@ -102,11 +102,13 @@ def read_archive(archive: Path) -> dict[str, bytes]:
 def expected_files(platform: Platform) -> list[str]:
     """Paths (relative to the top folder) that must exist."""
     exe = platform.exe
+    install_script = "install.ps1" if platform.os == "windows" else "install.sh"
     base = [f"{name}{exe}" for name in BINS] + [
         "README.txt",
         "HOST_COMPATIBILITY.md",
         THIRD_PARTY_NOTICES,
         *LEGAL_NOTICES,
+        install_script,
     ]
     vst3 = f"{PLUGIN_STEM}.vst3/{platform.vst3_binary}"
     if platform.os == "macos":

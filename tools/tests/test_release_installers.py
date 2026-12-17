@@ -76,6 +76,9 @@ def test_stage_linux_deb_layout_and_control(tmp_path):
     assert "Package: nd-matrix-1\n" in control
     assert "Version: 1.2.3~rc.1\n" in control
     assert "Architecture: amd64\n" in control
+    preinst = (pkg_root / "DEBIAN" / "preinst").read_text(encoding="utf-8")
+    assert 'rm -f "/usr/lib/clap/nord-plugin.clap"' in preinst
+    assert 'rm -rf "/usr/lib/vst3/nord-plugin.vst3"' in preinst
 
     assert (pkg_root / "usr" / "bin" / "ns4").exists()
     assert (pkg_root / "usr" / "bin" / "nd-matrix-1").exists()
@@ -252,9 +255,18 @@ def test_inno_script_removes_legacy_plugin_bundles(tmp_path):
     iss = iss_path.read_text(encoding="utf-8")
     assert "[InstallDelete]" in iss
     assert (
+        r'Type: filesandordirs; Name: "{commoncf64}\VST3\nd-matrix-1.vst3"; Components: vst3' in iss
+    )
+    assert (
         r'Type: filesandordirs; Name: "{commoncf64}\VST3\nord-plugin.vst3"; Components: vst3' in iss
     )
+    assert r'Type: files; Name: "{commoncf64}\CLAP\nd-matrix-1.clap"; Components: clap' in iss
     assert r'Type: files; Name: "{commoncf64}\CLAP\nord-plugin.clap"; Components: clap' in iss
+    assert "ExecAsOriginalUser('cmd.exe'" in iss
+    assert "CleanUserBundle('VST3', 'nd-matrix-1.vst3', True);" in iss
+    assert "CleanUserBundle('VST3', 'nord-plugin.vst3', True);" in iss
+    assert "CleanUserBundle('CLAP', 'nd-matrix-1.clap', False);" in iss
+    assert "CleanUserBundle('CLAP', 'nord-plugin.clap', False);" in iss
     assert r"{commoncf64}\VST3\nd-matrix-1.vst3" in iss
     assert r"{commoncf64}\CLAP" in iss
     assert "nord-plugin.clap" not in iss.split("[Files]")[1].split("[InstallDelete]")[0]
@@ -265,12 +277,11 @@ def test_appimage_install_plugins_removes_legacy_and_installs_new_names(tmp_path
     appdir, _ = ri.stage_linux_appdir("v1.2.3", tmp_path / "dist", tmp_path / "work", root=root)
     script = (appdir / "AppRun").read_text(encoding="utf-8")
     assert "@NEW@" not in script and "@LEG@" not in script
-    assert 'rm -f "$HOME/.clap/nord-plugin.clap"' in script
-    assert 'rm -rf "$HOME/.vst3/nord-plugin.vst3"' in script
-    assert '"$HOME/.clap/nd-matrix-1.clap"' in script
-    assert 'cp -R "$HERE/usr/lib/vst3/nd-matrix-1.vst3" "$HOME/.vst3/nd-matrix-1.vst3"' in script
-    # The legacy files are removed before the new ones are copied in.
-    assert script.index("nord-plugin.clap") < script.index('cp -f "$HERE/usr/lib/clap')
+    assert 'CLAP_DST="$HOME/.clap/nd-matrix-1.clap"' in script
+    assert 'VST3_DST="$HOME/.vst3/nd-matrix-1.vst3"' in script
+    assert 'rm -rf "$CLAP_BAK" "$HOME/.clap/nord-plugin.clap"' in script
+    assert 'rm -rf "$VST3_BAK" "$HOME/.vst3/nord-plugin.vst3"' in script
+    assert script.index('cp -f "$CLAP_SRC"') < script.index("nord-plugin.clap")
 
 
 def test_apprun_install_plugins_replaces_legacy_files_on_disk(tmp_path):
@@ -305,11 +316,17 @@ def test_deb_ships_only_new_bundle_names(tmp_path):
 def test_macos_pkg_component_preinstall_scripts_remove_legacy_bundles(tmp_path):
     root = _make_tree_with_licenses(tmp_path, MAC)
     paths = ri.stage_macos_pkg_roots("v1.2.3", tmp_path / "dist", tmp_path / "work", root=root)
+    app = (paths["scripts_app"] / "preinstall").read_text(encoding="utf-8")
     vst3 = (paths["scripts_vst3"] / "preinstall").read_text(encoding="utf-8")
     clap = (paths["scripts_clap"] / "preinstall").read_text(encoding="utf-8")
-    assert vst3.startswith("#!/bin/sh\n")
+    assert app.startswith("#!/bin/sh\nset -eu\n")
+    assert 'rm -rf "/Applications/ND Matrix 1.app"' in app
+    assert vst3.startswith("#!/bin/sh\nset -eu\n")
+    assert 'rm -rf "/Library/Audio/Plug-Ins/VST3/nd-matrix-1.vst3"' in vst3
     assert 'rm -rf "/Library/Audio/Plug-Ins/VST3/nord-plugin.vst3"' in vst3
+    assert 'rm -rf "/Library/Audio/Plug-Ins/CLAP/nd-matrix-1.clap"' in clap
     assert 'rm -rf "/Library/Audio/Plug-Ins/CLAP/nord-plugin.clap"' in clap
+    assert (paths["scripts_app"] / "preinstall").stat().st_mode & 0o111
     assert (paths["scripts_vst3"] / "preinstall").stat().st_mode & 0o111
     assert (paths["scripts_clap"] / "preinstall").stat().st_mode & 0o111
     xml = paths["dist_xml"].read_text(encoding="utf-8")
@@ -317,7 +334,7 @@ def test_macos_pkg_component_preinstall_scripts_remove_legacy_bundles(tmp_path):
     assert "nord-plugin" not in xml
 
 
-def test_build_macos_pkg_passes_scripts_to_plugin_components_only(tmp_path, monkeypatch):
+def test_build_macos_pkg_passes_scripts_to_all_components(tmp_path, monkeypatch):
     root = _make_tree_with_licenses(tmp_path, MAC)
     calls = []
     monkeypatch.setattr(ri.subprocess, "run", lambda cmd, **kw: calls.append(cmd))
@@ -326,7 +343,7 @@ def test_build_macos_pkg_passes_scripts_to_plugin_components_only(tmp_path, monk
     builds = {
         c[c.index("--identifier") + 1].rsplit(".", 1)[1]: c for c in calls if c[0] == "pkgbuild"
     }
-    assert "--scripts" not in builds["app"]
+    assert builds["app"][builds["app"].index("--scripts") + 1].endswith("scripts-app")
     assert builds["vst3"][builds["vst3"].index("--scripts") + 1].endswith("scripts-vst3")
     assert builds["clap"][builds["clap"].index("--scripts") + 1].endswith("scripts-clap")
 
@@ -337,7 +354,7 @@ def test_dmg_stage_uses_new_bundle_names_only(tmp_path):
         "v1.2.3", tmp_path / "dist", tmp_path / "work", root=root, create_symlinks=False
     )
     names = {p.name for p in dmg_stage.iterdir()}
-    assert {"nd-matrix-1.vst3", "nd-matrix-1.clap"} <= names
+    assert {"nd-matrix-1.vst3", "nd-matrix-1.clap", "install.sh"} <= names
     assert not {n for n in names if n.startswith("nord-plugin.")}
 
 
