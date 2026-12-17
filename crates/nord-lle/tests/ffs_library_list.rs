@@ -132,7 +132,8 @@ fn a_real_npno_header_changes_nothing_the_select_finds_an_empty_pool() {
     // VERIFIED (this test, run, local oracle only: `arm/piano.npno` is never committed and the
     // test returns early without it): the first 100,000 bytes of a real `.npno` give the same
     // result as the synthetic body (one list entry, one select, gate A opened, no load op, no
-    // pair). The select `0xC00AAA58(manager core, 1, 0)` called from `0xC011FDF8` walks the
+    // pair). CORRECTION (ffs-mount s8): the slot state is 3 "Piano is broken" here, so the select
+    // returns before it does anything; the pool was not empty. The select `0xC00AAA58(manager core, 1, 0)` called from `0xC011FDF8` walks the
     // manager's pool (`[core + 0x14]`, count word first) which only the load op `0xC00C0444` op 1
     // fills (listing `0xC00AAA58..0xC00AAA74` returns at once for a count of 0), so the body is not
     // what stops the pairs. The whole 148 MB file did not mount (no list entry; cause not found).
