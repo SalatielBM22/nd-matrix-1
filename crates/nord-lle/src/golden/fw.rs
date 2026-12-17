@@ -69,8 +69,8 @@ pub fn chain_image(stream: &[u32]) -> Vec<u32> {
 /// word itself. VERIFIED: with the stream at the start word the ring is not the decoded stroke; at
 /// `+ 7` it equals it to 3e-11 for 100 chunks (`tests/sy_unpacker.rs`, `golden-audio.md` s20).
 pub const CHAIN_BLOCK_OFFSET: u32 = 7;
-const RING_C0: f32 = f32::from_bits(0x3f12_8f5c);
-const RING_C1: f32 = f32::from_bits(0xbeda_e148);
+pub const RING_C0: f32 = f32::from_bits(0x3f12_8f5c);
+pub const RING_C1: f32 = f32::from_bits(0xbeda_e148);
 pub const SAMPLE_BIND_TICK: u64 = 200;
 /// Piano bind tick as bytes, for the fingerprint of a scenario with a piano.
 const PIANO_TICK_BYTES: [u8; 8] = PIANO_BIND_TICK.to_le_bytes();

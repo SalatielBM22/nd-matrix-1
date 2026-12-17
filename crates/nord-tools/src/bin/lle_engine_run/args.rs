@@ -1,6 +1,6 @@
 //! Arguments of `lle_engine_run`.
 
-use super::{boot, tiers};
+use super::{boot, sample, tiers};
 use nord_arm::machine::system::Message;
 use nord_core::lle_io::LleEvent;
 use nord_lle::keybed::InputMode;
@@ -19,6 +19,7 @@ pub struct Args {
     pub dump_msgs: Option<PathBuf>,
     pub tier: tiers::TierOpts,
     pub boot: boot::BootOpts,
+    pub sample: sample::SampleOpts,
     pub budget: Option<TickBudget>,
     pub delivery: bool,
     pub trace_smp_voice: bool,
@@ -107,6 +108,7 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
         dump_msgs: None,
         tier: tiers::TierOpts::default(),
         boot: boot::BootOpts::default(),
+        sample: sample::SampleOpts::default(),
         budget: None,
         delivery: false,
         trace_smp_voice: false,
@@ -134,7 +136,10 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
                     .ok_or(format!("--input-mode {v:?}: expected instant or paced"))?;
             }
             _ => {
-                if !a.tier.flag(k, &mut val)? && !a.boot.flag(k, &mut val)? {
+                if !a.tier.flag(k, &mut val)?
+                    && !a.boot.flag(k, &mut val)?
+                    && !a.sample.flag(k, &mut val)?
+                {
                     return Err(format!("unknown argument {k:?}"));
                 }
             }
@@ -145,6 +150,9 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
     }
     if a.no_arm && a.boot.is_set() {
         return Err("--boot-log and --volume need the ARM (drop --no-arm)".into());
+    }
+    if a.no_arm && a.sample.is_set() {
+        return Err("--sample needs the ARM (drop --no-arm)".into());
     }
     a.tier.check()?;
     a.events.sort_by_key(|e| e.0);
@@ -168,6 +176,24 @@ mod tests {
         let v = |s: &[&str]| s.iter().map(|x| x.to_string()).collect::<Vec<_>>();
         assert!(parse(&v(&["--dir", "d", "--no-arm", "--volume", "127"])).is_err());
         assert!(parse(&v(&["--dir", "d", "--volume", "127"])).is_ok());
+    }
+
+    #[test]
+    fn sample_options_are_parsed_and_conflict_with_no_arm() {
+        let v = |s: &[&str]| s.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        let a = parse(&v(&[
+            "--dir",
+            "d",
+            "--sample",
+            "s.nsmp4",
+            "--sample-bind-after",
+            "300",
+        ]))
+        .unwrap();
+        assert_eq!(a.sample.tick(), 300);
+        assert!(a.sample.file.is_some());
+        assert!(parse(&v(&["--dir", "d", "--no-arm", "--sample", "s.nsmp4"])).is_err());
+        assert!(parse(&v(&["--dir", "d"])).unwrap().sample.file.is_none());
     }
 
     #[test]

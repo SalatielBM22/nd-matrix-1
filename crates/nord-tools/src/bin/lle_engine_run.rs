@@ -13,6 +13,7 @@
 //!                [--library FILE.npno [--library-entry N]] [--library-bind-after TICK] [--library-layer A|B]
 //!                [--library-second FILE.npno [--library-entry-second N]]
 //!                [--no-dsp-ready] [--trace-smp-voice]
+//!                [--sample FILE.nsmp4 [--sample-bind-after TICK]]
 //!                [--dsp-message TICK:PATH:COMM:WORD:VALUE]...
 //!   DIR      image directory, layout in `nord_lle::load` (arm/, PNO/, ORG/, SY/, SMP/, FX/)
 //!   --ticks  ARM timer ticks to run after the boot (24,000 = 1 s of virtual time), default 2400
@@ -35,6 +36,8 @@
 //!            records (`smp_trace.rs`, OQ50)
 //!   --boot-log / --volume  replay the recorded boot DSP stream and inject a master volume
 //!            event (`boot.rs`); without them every program renders digital silence
+//!   --sample  binds one `.nsmp4` to every SAMPLE layer (A, B, C) of the recalled program and
+//!            feeds the SY ring with its stroke (`sample.rs`, the golden `sy-key` stand-in)
 //!   a fault in any run exits non-zero; data bytes (note, velocity) must be 0..=127
 //! ```
 use args::{parse, Args};
@@ -43,6 +46,7 @@ use nord_lle::arm::{Arm0, ArmHost, FakeArm};
 use nord_lle::engine::{LleEngine, Precision};
 use nord_lle::keybed::{InputMode, PacedHost};
 use nord_lle::load::{build_chips, default_routes, read_dir};
+use nord_lle::sample_bind_at::BindAtArm;
 use nord_lle::telemetry::LleTierTelemetry;
 use nord_lle::tier_chips::build_tiered_chips;
 use nord_lle::tiers::{EngineTiers, SharcTier};
@@ -61,6 +65,8 @@ mod boot;
 mod digests;
 #[path = "lle_engine_run/report.rs"]
 mod report;
+#[path = "lle_engine_run/sample.rs"]
+mod sample;
 #[path = "lle_engine_run/scheduled.rs"]
 mod scheduled;
 #[path = "lle_engine_run/smp_trace.rs"]
@@ -95,12 +101,16 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
     let t = Instant::now();
     // tier-capable chips only when a SHARC tier or the timing is asked for: the default run
     // builds exactly the chips it always did
-    let (chips, handles) = if tiers.sharc != SharcTier::Interp || a.tier.telemetry.is_some() {
+    let sample = a.sample.read()?;
+    let (mut chips, handles) = if tiers.sharc != SharcTier::Interp || a.tier.telemetry.is_some() {
         let t = build_tiered_chips(&images, tiers.sharc)?;
         (t.chips, Some(t.handles))
     } else {
         (build_chips(&images)?, None)
     };
+    if let Some(smp) = &sample {
+        sample::feed_sy(&mut chips, smp)?;
+    }
     let names: Vec<String> = chips.iter().map(|c| c.name.clone()).collect();
     let _ = writeln!(
         out,
@@ -122,9 +132,18 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
                 arm.boot_insns,
                 arm.tick_insns
             );
-            let host: Box<dyn ArmHost> = match a.input {
-                InputMode::Instant => Box::new(arm),
-                mode => Box::new(PacedHost::new(arm, mode)),
+            let host: Box<dyn ArmHost> = match (&sample, a.input) {
+                (Some(smp), mode) => {
+                    let bound = BindAtArm::new(arm, smp.clone(), a.sample.tick())
+                        .with_irq_delay()
+                        .with_pitch_entry();
+                    match mode {
+                        InputMode::Instant => Box::new(bound),
+                        mode => Box::new(PacedHost::new(bound, mode)),
+                    }
+                }
+                (None, InputMode::Instant) => Box::new(arm),
+                (None, mode) => Box::new(PacedHost::new(arm, mode)),
             };
             a.boot.wrap(host)?
         }
