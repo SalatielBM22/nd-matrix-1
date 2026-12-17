@@ -65,11 +65,11 @@ impl Default for LayerFxParams {
             eq_mid_db: eq_db("EQ Mid"),
             eq_treble_db: eq_db("EQ Treble"),
             comp_enabled: BoolParam::new("Comp On", false),
-            comp_amount: unit("Comp Amount", 0.0),
+            comp_amount: unit("Comp Amount", 0.748031),
             delay_enabled: BoolParam::new("Delay On", false),
             delay_time_ms: FloatParam::new(
                 "Delay Time",
-                375.0,
+                250.0,
                 FloatRange::Skewed {
                     min: 20.0,
                     max: 1500.0,
@@ -77,8 +77,8 @@ impl Default for LayerFxParams {
                 },
             )
             .with_unit(" ms"),
-            delay_feedback: unit("Delay Feedback", 0.35),
-            delay_mix: unit("Delay Mix", 0.25),
+            delay_feedback: unit("Delay Feedback", 0.503937),
+            delay_mix: unit("Delay Mix", 0.503937),
             reverb_mix: unit("Reverb Mix", 0.15),
         }
     }
@@ -162,7 +162,7 @@ mod tests {
         bank.sync_to_engine(&mut e);
         assert_eq!(e.fx_chains[4].delay_mix, 0.9);
         assert_eq!(e.fx_chains[4].eq_bass_db, -6.0);
-        assert_eq!(e.fx_chains[3].delay_mix, 0.25);
+        assert_eq!(e.fx_chains[3].delay_mix, 0.503937);
     }
 
     #[test]

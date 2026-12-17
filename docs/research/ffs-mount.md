@@ -73,6 +73,20 @@ Next: find the caller of the load op (virtual dispatch, no direct `BL`; try a ke
 
 `ffs_image::SIGNATURES` / `locate` / `locate_all` find the lookup, the record search and the re-class by their first four instruction words and fail with a message naming the entry point and `docs/research/ffs-mount.md` when a signature is missing or ambiguous (test `the_ffs_entry_points_are_found_by_their_code_signature`: unique in v1.66 at the addresses used). Devices are found by data signature (`find_devices`: block bytes and data bytes at `+0x10 / +0x14`), no fixed heap address. The SMP mailbox addresses (`0xB637B`, `0x96000`, `0x9409F`) are DSP image addresses and need the same check against the 1.68 SMP image (audit of PR 870).
 
+## 6. Hunt for the load trigger: negative report (2026-12-16, bean ns4-veju)
+
+Local oracle, v1.66, `bank0_CODE.bin` scanned as ARM code from `0xC0000000`.
+
+| Probe | Result | Tag |
+|---|---|---|
+| Static scan for slot 0 virtual calls (`ldr rx,[ry]; ldr rm,[rx]; blx rm`, adjacent) | 292 sites; all hooked with `CaptureCall`, 2,500 ticks after the +3 turn | VERIFIED (throwaway probe, not kept) |
+| Triggers after the turn | MIDI note on 60 (tick 700), note on + off, program change `C0 05`, a panel `Key` (not modelled by `Arm0`, so inert) | VERIFIED |
+| Receivers seen at those sites | 100+ vtables, **none** is the manager vtable `0xC02B06D0`; `0xC00C0444` and `0xC00BA99C` never run | VERIFIED |
+| Name match | the program stores the piano name "Astoria Grand" in `eeprom-piano.bin`; files named `Astoria Grand.npno` and `Astoria Grand Stw O Lrg.npno` give list 1, select 1, load 0, same as `Synth Piano.npno` | VERIFIED (test `naming_the_file_after_...`) |
+| Manager creation | vtable object at `0xC02B06C8` (`0xC02B06D0` is the vptr, slot 0 = `0xC00C0444`); built in `0xC00C0A04` (called once, from `0xC0249C04`), which stores each manager in the library object at `[lib + 0xA8 + 4 i]`, count `[lib + 0xA4]` | VERIFIED (listing) |
+
+Eliminated: a name mismatch, a MIDI note or program change after the select, and every adjacent-pattern slot 0 virtual call site in the image. Open: the caller reads a manager out of `[lib + 0xA8 ..]` and calls slot 0 in a compiler-scheduled sequence the adjacent scan misses, or a deferred job posts it. Next step: a data read watch on `[lib + 0xA8]` (`Hook` is pc-only today), then the readers of that word give the caller. The whole 148 MB `.npno` mount was not retried.
+
 ## Implications
 
 - A mountable file image is now a library function with synthetic content, so mount experiments no longer need a vendor `.nsmp4` or `.npno`.

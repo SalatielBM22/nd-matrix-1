@@ -96,6 +96,20 @@ Checked 2026-11-21. Sources: `amp_all.csv` (ARM harness capture of the type swit
 
 **Result.** The words of `0x125142` are not missing: they are the fixed fs/4 Butterworth ROM table that `fx-dsp-map` already verified, so the "word source not found" of the first note is closed. But the routine is the resampling filter bank around a modulated delay, not the effect. To Rotary is the Leslie chain (nonlinear resonant filter `0x125371`, table LFO `0x1235AA`, cabinet `0x1237F8`, the `0x125103` modulator), the same family D94 / D135 / D171 / D172 / D190 could not run: the element words, state block and ring feed are unknown, a hand-made install gives junk (D172) and the live ARM never installs it (D190). A bank port would add a filter with no stage to feed it and no clip to check it against (no To Rotary recall hardware clip exists). **No port.** The single remaining unlock is the D190 / OQ42 install (what the ARM writes into the chain region on a type 7 recall with the read-back served); when that lands, `0x125142` / `0x125103` port as part of the rotary chain, bank first (oracle-testable now: ROM words, `0x120FDB` style golden).
 
+## 9. 2026-12-16 audit: To Rotary pass-through and PUMP leftovers (negative result)
+
+Checked 2026-12-16. Sources: [leslie-gate](leslie-gate.md) row 1 (D148), [pump-dsp-source](pump-dsp-source.md) s4 and s5 (D152), `crates/nord-core/src/engine/mix.rs` (TO ROTARY bus), `fx/amp_eq.rs`. Question: can To Rotary (2 programs) or the PUMP leftovers be closed with firmware evidence (LLE, decoded routines and words; firmware is the only oracle).
+
+| Item | Finding | Tag |
+|---|---|---|
+| To Rotary at the amp module | ARM recall of type 7 and type 0 writes the same 8 PNO core 1 words (D148); the amp stage adds no filter of its own, which matches the native `ToRotary` arm (no cabinet, no firmware amp stage, `type_for(ToRotary) == None`) | VERIFIED (capture, D148) |
+| Rotary itself for a Piano / Synth layer | firmware path is the Leslie chain; no install, no element words, no clip (D190, s8); the native shared rotary bus is a manual-based stand-in | ASSUMED |
+| Drive / EQ with type 7 | native still applies the engine drive and 3-band EQ when type 7 is enabled; no firmware or LLE word says whether the firmware does | ASSUMED (no evidence) |
+| PUMP | native follows its own law (D152 tests); the counter writer `DM(0xC0230)` is still not found; no ARM message to any DSP carries tempo in the A:25 run (126 BPM), so "beat locked" and "free DSP counter" cannot be told apart from the firmware paths run; next firmware path: ARM capture of the Master Clock counter change | open (OQ36) |
+| Morph slots | the synth morph law is done (D166); the open parts (organ drawbar, delay-rate, Leslie-speed, arp, wheel paths) need captures this task did not have | open |
+
+**Result.** No code change is justified: a "firmware faithful" To Rotary would either change nothing (amp stage already inert) or replace the rotary bus with a model that has no reference. An opt-in would have no firmware reference (no LLE run of any To Rotary program). Left for the Leslie install (OQ42): the LLE run of a type 7 recall once the chain region is served.
+
 ## Implications
 
 - Amp LP24 / HP24 are a state variable pair, not a biquad: the engine's biquad stand-ins differ in damping, clipping and the smoothing law. The port is available as `--firmware-fx-ports lp24`.

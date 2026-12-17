@@ -1,7 +1,7 @@
 ---
 # ns4-veju
 title: 'FFS: give the synthetic piano a body the select accepts, find the pairs and the held note'
-status: todo
+status: in-progress
 type: task
 created_at: 2026-12-07T21:23:49Z
 updated_at: 2026-12-07T21:23:49Z
@@ -22,4 +22,4 @@ Firmware-driven piano load in the LLE (OQ49).
 Default flips.
 
 **Summary of Changes**
-(fill on completion)
+2026-12-16 hunt (negative, ffs-mount.md s6): eliminated name match, note/program-change triggers and 292 adjacent slot 0 call sites. Next: a data read watch on the manager list `[lib+0xA8]`.

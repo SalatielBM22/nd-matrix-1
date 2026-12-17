@@ -201,18 +201,22 @@ fn apply_to_and_apply_exact_switch_the_b3_processor_on_and_off() {
 fn fx_defaults_flag_is_opt_in_and_sets_the_firmware_words() {
     assert!(
         !FirmwareOptions::default().fx_defaults,
-        "D101: off by default"
+        "reverb_mix stays opt-in (D101, D203, D308)"
     );
     let o = FirmwareOptions::from_args(&args(&["--fx-defaults-firmware"])).unwrap();
     assert!(o.fx_defaults && o.summary().contains("fx-defaults"));
     let mut e = Stage4Engine::new(48_000.0);
-    let before = e.fx_chains[0].delay_time_ms;
+    assert_eq!(e.fx_chains[0].delay_time_ms, 250.0);
+    let before_rvb = e.fx_chains[0].reverb_mix;
+    assert!((before_rvb - 0.15).abs() < 1e-6);
     o.apply_to(&mut e);
-    assert_ne!(before, 250.0);
-    assert!(e.fx_chains.iter().all(|c| c.delay_time_ms == 250.0));
+    assert!(e
+        .fx_chains
+        .iter()
+        .all(|c| c.delay_time_ms == 250.0 && (c.reverb_mix - 0.299213).abs() < 1e-5));
     let mut plain = Stage4Engine::new(48_000.0);
     FirmwareOptions::default().apply_to(&mut plain);
-    assert_eq!(plain.fx_chains[0].delay_time_ms, before);
+    assert_eq!(plain.fx_chains[0].reverb_mix, before_rvb);
 }
 
 #[test]
