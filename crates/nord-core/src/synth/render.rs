@@ -19,6 +19,18 @@ impl SynthLayer {
 
         self.update_hold();
 
+        // Opt-in firmware pass smoother of the resonance position (runs while idle, like the strip).
+        let smoothed_pos = match strip {
+            Some(p)
+                if self.fw_res_smooth && (self.fw_resonance || self.fw_filter_law.is_some()) =>
+            {
+                let target = self.resonance.clamp(0.0, 1.0) - 0.5;
+                self.res_smoother.advance(target, 1.0, p.period_frames);
+                self.res_smoother.position()
+            }
+            _ => None,
+        };
+
         // 1. Advance LFO
         let lfo_hz = self.lfo_hz();
         self.lfo_phase = wrap_pos(self.lfo_phase + TAU * lfo_hz * inv_fs, TAU);
@@ -607,7 +619,10 @@ impl SynthLayer {
                     };
                     let res =
                         if strip.is_some() && (self.fw_resonance || self.fw_filter_law.is_some()) {
-                            super::fw_filter_law::resonance_for_table(self.resonance)
+                            match smoothed_pos {
+                                Some(pos) => pos / 127.0,
+                                None => super::fw_filter_law::resonance_for_table(self.resonance),
+                            }
                         } else {
                             self.resonance
                         };

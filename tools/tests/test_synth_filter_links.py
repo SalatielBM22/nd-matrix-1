@@ -77,3 +77,26 @@ def test_write_csv_skips_without_a_path_and_writes_rows(tmp_path) -> None:  # no
     out = tmp_path / "x.csv"
     m.write_csv(str(out), ["a", "b"], [[1, 2], [3, 4]])
     assert out.read_text("utf-8").splitlines() == ["a,b", "1,2", "3,4"]
+
+
+def test_step_model_glides_and_matches_the_recorded_oracle_rows() -> None:
+    import csv
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parents[2] / "docs/research/data/synth-res-step.csv"
+    rows = list(csv.DictReader(path.open(encoding="utf-8")))
+    assert len(rows) == 1800
+    for first, second in m.STEP_CASES:
+        want = [
+            float(r["oracle_pos"])
+            for r in rows
+            if (int(r["first"]), int(r["second"])) == (first, second)
+        ]
+        got = m.step_model(first, second, m.STEP_AT, m.STEP_PASSES)
+        assert max(abs(a - b) for a, b in zip(want, got, strict=True)) < 2.5e-6
+
+
+def test_truncation_rounds_toward_zero_and_keeps_exact_values() -> None:
+    assert m.trunc_f32(0.5) == 0.5
+    for x in (0.1 + 1e-12, -(0.1 + 1e-12)):
+        assert abs(m.trunc_f32(x)) <= abs(x)

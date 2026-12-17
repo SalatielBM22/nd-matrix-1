@@ -39,6 +39,7 @@ mod fw_ladder;
 pub mod fw_ladder_law;
 mod fw_ladder_tables;
 mod fw_misc;
+pub mod fw_res_smoother;
 mod fw_shape;
 mod fw_shape34;
 mod fw_sine3;
@@ -343,6 +344,11 @@ pub struct SynthLayer {
     /// firmware resonance table position of [`fw_filter_law::resonance_position`]; implied by
     /// `fw_filter_law`. VERIFIED against the oracle stage for all 128 knobs (D214).
     pub fw_resonance: bool,
+    /// Strip chain with `fw_resonance`, opt-in (default off, `--synth-res-smooth`): the resonance
+    /// table position follows the firmware pass smoother `w10 <- 0.995 w10 + 0.005 w`
+    /// ([`fw_res_smoother`], VERIFIED against the oracle) instead of stepping with the knob.
+    pub fw_res_smooth: bool,
+    res_smoother: fw_res_smoother::ResonanceSmoother,
     /// Decoded: the raw `kFltType` of the layer is 3 ("LP+HP"), the stage `0x1257B2`.
     pub filter_raw3: bool,
     /// Opt-in (default `1.0`, `--synth-unison-gain`): factor on the per-voice gain of the analog
@@ -550,6 +556,8 @@ impl SynthLayer {
             fw_filter_law: None,
             super_lp24_scale: None,
             fw_resonance: false,
+            fw_res_smooth: false,
+            res_smoother: fw_res_smoother::ResonanceSmoother::default(),
             filter_raw3: false,
             unison_gain: 1.0,
             unison_fw_weights: false,
@@ -589,6 +597,8 @@ impl SynthLayer {
             fw_filter_law: None,
             super_lp24_scale: None,
             fw_resonance: true,
+            fw_res_smooth: false,
+            res_smoother: fw_res_smoother::ResonanceSmoother::default(),
             filter_raw3: false,
             unison_gain: 1.0,
             unison_fw_weights: false,

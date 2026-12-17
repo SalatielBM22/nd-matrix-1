@@ -84,6 +84,61 @@ def res_trace(org: str, image: str, knob: int, passes: int) -> list[float]:
     return [position(rows[(p, 0)][0]) for p in range(passes)]
 
 
+def f32(x: float) -> float:
+    """Rounds `x` to a float32 (the SHARC ALU word)."""
+    return struct.unpack("<f", struct.pack("<f", x))[0]
+
+
+def trunc_f32(x: float) -> float:
+    """Rounds `x` toward zero to a float32 (the SHARC truncating mode, fused product sum)."""
+    f = f32(x)
+    if f != x and abs(f) > abs(x):
+        f = struct.unpack(
+            "<f", struct.pack("<I", struct.unpack("<I", struct.pack("<f", f))[0] - 1)
+        )[0]
+    return f
+
+
+def knob_float(knob: int) -> float:
+    """The target the ARM writes for a resonance knob: `knob / 127 - 0.5`."""
+    return -0.5 + knob / 127.0
+
+
+def step_model(first: int, second: int, at: int, passes: int) -> list[float]:
+    """Float32 model of the pass smoother for a knob step: `W28` position after each pass.
+
+    The word starts at 0 (centre, position 64), the target is `first` before pass `at` and
+    `second` from pass `at`; each pass runs `w10 <- 0.995 w10 + 0.005 target` once. EMPIRICAL form:
+    the sum of products is formed exactly and truncated once to float32 (2e-6 index from the
+    oracle; round to nearest per operation is 3e-4 off)."""
+    w, out = 0.0, []
+    for n in range(passes):
+        t = f32(knob_float(second if n >= at else first))
+        w = trunc_f32(w * f32(SMOOTHER_POLE) + f32(0.005) * t)
+        out.append(POSITION_CENTRE + POSITION_SPAN * w)
+    return out
+
+
+def step_trace(org: str, image: str, first: int, second: int, at: int, passes: int) -> list[int]:
+    """`W28` words after every pass when the knob moves `first -> second` before pass `at`."""
+    msgs = [(0, 3, knob_word(80)), (0, 0x2E9, knob_word(80)), (0, COMMON_RES_WORD, res_word(first))]
+    msgs.append((at, COMMON_RES_WORD, res_word(second)))
+    rows = adr.run_script(
+        org,
+        image,
+        passes,
+        msgs=msgs,
+        pre={adr.CONTROLLER: voice_word(60)},
+        bufs=[f"{W28_ADDRESS:#x}:1"],
+    )
+    return [rows[(p, 0)][0] for p in range(passes)]
+
+
+# VERIFIED (run, `res-step`): the three knob moves recorded in `data/synth-res-step.csv`.
+STEP_CASES = ((20, 110), (110, 20), (64, 127))
+STEP_AT, STEP_PASSES = 100, 600
+
+
 def slot_pokes(stage: int, pass_no: int = 44) -> list[str]:
     """`--msg` arguments that write `stage` into the 16 slot records before pass `pass_no`."""
     out = []
@@ -134,7 +189,7 @@ def write_csv(path: str | None, header: list[str], rows: list[list[object]]) -> 
 
 def main(argv: list[str] | None = None) -> int:  # pragma: no cover - needs the firmware image
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
-    ap.add_argument("what", choices=("res", "calls"))
+    ap.add_argument("what", choices=("res", "res-step", "calls"))
     ap.add_argument("--script", default="flat.script")
     ap.add_argument("--passes", type=int, default=1500)
     ap.add_argument("--csv", help="also write the table as CSV")
@@ -156,6 +211,20 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - needs the 
             )
         head = ["knob", "oracle_n59", "model_n59", f"oracle_n{ns.passes - 1}"]
         write_csv(ns.csv, [*head, f"model_n{ns.passes - 1}", "settled"], rows)
+        return 0
+    if ns.what == "res-step":
+        rows = []
+        for first, second in STEP_CASES:
+            words = step_trace(org, image, first, second, STEP_AT, STEP_PASSES)
+            model = step_model(first, second, STEP_AT, STEP_PASSES)
+            err = max(abs(position(w) - m) for w, m in zip(words, model, strict=True))
+            print(f"{first:4d} -> {second:4d}: max |oracle - model| = {err:.2e} index")
+            rows += [
+                [first, second, n, f"{w:#010x}", f"{position(w):.7f}", f"{m:.7f}"]
+                for n, (w, m) in enumerate(zip(words, model, strict=True))
+            ]
+        head = ["first", "second", "pass", "oracle_word", "oracle_pos", "model_pos"]
+        write_csv(ns.csv, head, rows)
         return 0
     print("stage            steps/pass  calls/pass")
     out: list[list[object]] = []
