@@ -20,6 +20,22 @@ use egui::{Color32, CornerRadius, Stroke, Ui, Vec2};
 use nord_panel::menus::{self as panel_menus, ItemKind, Menu as PanelMenu, Value as MenuValue};
 use std::path::Path;
 
+#[cfg(feature = "picker")]
+fn pick_firmware_file() -> Option<std::path::PathBuf> {
+    rfd::FileDialog::new()
+        .set_title("Select Stage 4 OS Update / Firmware File")
+        .add_filter("OS Updater / Firmware", &["exe", "dmg", "bin", "zip"])
+        .pick_file()
+}
+
+#[cfg(feature = "picker")]
+fn pick_bank_file() -> Option<std::path::PathBuf> {
+    rfd::FileDialog::new()
+        .set_title("Select Sound Bank (.ns4b)")
+        .add_filter("Sound Bank", &["ns4b"])
+        .pick_file()
+}
+
 fn paint_backdrop(ctx: &egui::Context, id: &str, alpha: u8, allow_click_close: bool) -> bool {
     let screen = ctx.screen_rect();
     let mut clicked_outside = false;
@@ -553,8 +569,17 @@ pub fn render_settings_drawer(
                                 ui.add(
                                     egui::TextEdit::singleline(&mut modern.firmware_path_input)
                                         .hint_text("Path to OS updater (.exe / .dmg / .bin)")
-                                        .desired_width(340.0),
+                                        .desired_width(290.0),
                                 );
+                                #[cfg(feature = "picker")]
+                                if ui.button("Browse...").clicked() {
+                                    if let Some(p) = pick_firmware_file() {
+                                        let s = p.display().to_string();
+                                        modern.firmware_path_input = s.clone();
+                                        os_update.use_file(&s);
+                                        modern.show_toast("Firmware file selected", now);
+                                    }
+                                }
                                 if ui.button("Use File").clicked() {
                                     let p = modern.firmware_path_input.clone();
                                     os_update.use_file(&p);
@@ -578,8 +603,20 @@ pub fn render_settings_drawer(
                                 ui.add(
                                     egui::TextEdit::singleline(&mut modern.bank_path_input)
                                         .hint_text("Path to .ns4b sound bank")
-                                        .desired_width(340.0),
+                                        .desired_width(290.0),
                                 );
+                                #[cfg(feature = "picker")]
+                                if ui.button("Browse...").clicked() {
+                                    if let Some(p) = pick_bank_file() {
+                                        modern.bank_path_input = p.display().to_string();
+                                        match library.open_backup_path(&p) {
+                                            Ok(()) => {
+                                                modern.show_toast("Sound Bank (.ns4b) loaded!", now)
+                                            }
+                                            Err(e) => modern.show_toast(format!("Error: {e}"), now),
+                                        }
+                                    }
+                                }
                                 if ui.button("Load Bank").clicked() {
                                     let p = modern.bank_path_input.trim().trim_matches('"');
                                     match library.open_backup_path(Path::new(p)) {
@@ -774,12 +811,13 @@ pub fn render_setup_wizard(
                     ui.add(
                         egui::TextEdit::singleline(&mut modern.firmware_path_input)
                             .hint_text("Paste path or drop OS updater file...")
-                            .desired_width(360.0),
+                            .desired_width(290.0),
                     );
+                    #[cfg(feature = "picker")]
                     if ui
                         .add(
                             egui::Button::new(
-                                egui::RichText::new("Load Firmware")
+                                egui::RichText::new("Select File...")
                                     .strong()
                                     .color(Color32::from_rgb(9, 11, 16)),
                             )
@@ -787,6 +825,14 @@ pub fn render_setup_wizard(
                         )
                         .clicked()
                     {
+                        if let Some(p) = pick_firmware_file() {
+                            let s = p.display().to_string();
+                            modern.firmware_path_input = s.clone();
+                            os_update.use_file(&s);
+                            modern.show_toast("Firmware file checked", now);
+                        }
+                    }
+                    if ui.button("Load").clicked() {
                         let p = modern.firmware_path_input.clone();
                         os_update.use_file(&p);
                         modern.show_toast("Firmware path checked", now);
@@ -816,9 +862,19 @@ pub fn render_setup_wizard(
                     ui.add(
                         egui::TextEdit::singleline(&mut modern.bank_path_input)
                             .hint_text("Paste path or drop .ns4b Sound Bank...")
-                            .desired_width(360.0),
+                            .desired_width(290.0),
                     );
-                    if ui.button("Load .ns4b").clicked() {
+                    #[cfg(feature = "picker")]
+                    if ui.button("Select .ns4b...").clicked() {
+                        if let Some(p) = pick_bank_file() {
+                            modern.bank_path_input = p.display().to_string();
+                            match library.open_backup_path(&p) {
+                                Ok(()) => modern.show_toast("Sound Bank (.ns4b) loaded!", now),
+                                Err(e) => modern.show_toast(format!("Error: {e}"), now),
+                            }
+                        }
+                    }
+                    if ui.button("Load").clicked() {
                         let p = modern.bank_path_input.trim().trim_matches('"');
                         match library.open_backup_path(Path::new(p)) {
                             Ok(()) => modern.show_toast("Sound Bank (.ns4b) loaded!", now),

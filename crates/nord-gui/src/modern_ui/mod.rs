@@ -11,6 +11,7 @@
 pub mod bays;
 pub mod footer;
 pub mod overlays;
+pub mod persist;
 pub mod state;
 pub mod theme;
 pub mod widgets;

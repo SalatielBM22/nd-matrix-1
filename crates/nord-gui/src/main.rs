@@ -181,6 +181,21 @@ impl Stage4App {
             &std::env::args().collect::<Vec<_>>(),
         );
         let mut modern = nord_gui::modern_ui::ModernUiState::new(os_update.is_loaded());
+        if cli.screenshot_target.is_none() {
+            if let Some(prefs_path) = nord_gui::modern_ui::persist::default_prefs_path() {
+                if let Some(prefs) = nord_gui::modern_ui::persist::load_from(&prefs_path) {
+                    let saved_audio = nord_gui::modern_ui::persist::apply(&prefs, &mut modern);
+                    if let Some(devs) = audio_handle.audio_devices() {
+                        if !matches!(
+                            saved_audio,
+                            nord_gui::audio::audio_devices::AudioDeviceChoice::SystemDefault
+                        ) {
+                            devs.select(saved_audio);
+                        }
+                    }
+                }
+            }
+        }
         if cli.screenshot_target.is_some() {
             modern.use_classic_panel = true;
             modern.setup_wizard_open = false;
@@ -349,6 +364,21 @@ impl eframe::App for Stage4App {
     }
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        if self.shot.is_none() {
+            if let Some(prefs_path) = nord_gui::modern_ui::persist::default_prefs_path() {
+                let audio_dev =
+                    self.audio_handle
+                        .audio_devices()
+                        .and_then(|d| match d.snapshot().choice {
+                            nord_gui::audio::audio_devices::AudioDeviceChoice::Named(n) => Some(n),
+                            nord_gui::audio::audio_devices::AudioDeviceChoice::SystemDefault => {
+                                None
+                            }
+                        });
+                let prefs = nord_gui::modern_ui::persist::snapshot(&self.modern, audio_dev);
+                let _ = nord_gui::modern_ui::persist::save_to(&prefs_path, &prefs);
+            }
+        }
         eprintln!("[Audio] {}", self.audio_handle.meter().snapshot().summary());
     }
 
