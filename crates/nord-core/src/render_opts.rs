@@ -984,6 +984,7 @@ impl FirmwareOptions {
         o.fx.mod1_unit_calls |= has("--mod1-unit-calls");
         o.fx.compressor_first |= has("--fx-compressor-first");
         o.fx.mod_fx_laws |= has("--mod-fx-laws");
+        o.fx.pump_clock_law |= has("--pump-clock-law");
         if let Some(v) = value("--amp-path") {
             o.amp_path = Some(parse_amp_path(v)?);
         }
@@ -1607,6 +1608,9 @@ impl FirmwareOptions {
         }
         if self.fx.mod_fx_laws {
             parts.push("mod-fx-laws".into());
+        }
+        if self.fx.pump_clock_law {
+            parts.push("pump-clock-law".into());
         }
         if let Some(a) = self.amp_path {
             parts.push(format!("amp={}", if a { "firmware" } else { "engine" }));
@@ -2723,6 +2727,22 @@ mod tests {
         assert!(e.organ_a.legacy_vox && e.organ_b.legacy_vox);
         d.apply_to(&mut e);
         assert!(!e.organ_a.legacy_vox && !e.organ_b.legacy_vox);
+    }
+
+    #[test]
+    fn pump_clock_law_parses_summarizes_and_applies_to_fx_chains() {
+        let d = FirmwareOptions::default();
+        assert!(!d.fx.pump_clock_law && !FirmwareOptions::firmware_all().fx.pump_clock_law);
+        assert!(!d.summary().contains("pump-clock-law"));
+
+        let o = FirmwareOptions::from_args(&args(&["--pump-clock-law"])).unwrap();
+        assert!(o.fx.pump_clock_law && o.summary().contains("pump-clock-law"));
+
+        let mut e = Stage4Engine::new(48_000.0);
+        d.apply_to(&mut e);
+        assert!(e.fx_chains.iter().all(|c| !c.firmware_fx.pump_clock_law));
+        o.apply_to(&mut e);
+        assert!(e.fx_chains.iter().all(|c| c.firmware_fx.pump_clock_law));
     }
 
     #[test]

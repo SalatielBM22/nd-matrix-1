@@ -53,6 +53,7 @@ impl FirmwareFx {
         self.mod1_unit_calls |= other.mod1_unit_calls;
         self.compressor_first |= other.compressor_first;
         self.mod_fx_laws |= other.mod_fx_laws;
+        self.pump_clock_law |= other.pump_clock_law;
         for n in PORT_NAMES {
             if other.port(n) {
                 if let Some(p) = self.port_mut(n) {

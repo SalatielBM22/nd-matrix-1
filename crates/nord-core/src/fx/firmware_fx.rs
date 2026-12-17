@@ -115,6 +115,12 @@ pub struct FirmwareFx {
     /// RM `c[-32]` 128-entry rate table, and A-WAH `c[-20] = (v / 256)^2` closed form.
     /// Not in `FX_PORT_NAMES`, not in `ALL`, off by default.
     pub mod_fx_laws: bool,
+    /// Opt-in (D316): the PUMP Master Clock word follows the firmware law end to end: the ARM sends
+    /// `R1 = round(bpm * 2^40 / (960 F))` to PNO core 1 `DM(0xB016E)`, the PNO routine adds `R1 / 256` to
+    /// a 32 bit word every pass (two frames, `F / 2`), and nothing resets it (free run since the DSP
+    /// start; the engine stage no longer restarts the word when the sync turns on or off). Only read
+    /// with `pump`. Not in `FX_PORT_NAMES`, not in `ALL`, off by default.
+    pub pump_clock_law: bool,
 }
 
 impl Default for FirmwareFx {
@@ -163,6 +169,7 @@ impl FirmwareFx {
         mod1_unit_calls: false,
         compressor_first: false,
         mod_fx_laws: false,
+        pump_clock_law: false,
     };
 
     /// Every firmware port except the two reverb ports: delay laws and time, compressor, Mod 1,
@@ -195,6 +202,7 @@ impl FirmwareFx {
         mod1_unit_calls: false,
         compressor_first: false,
         mod_fx_laws: false,
+        pump_clock_law: false,
     };
 }
 
