@@ -594,7 +594,12 @@ pub fn render_preset_browser(
             }
             if let Some((section, entry)) = load_section_preset {
                 library.load_preset_entry(section, &entry, None, state, audio);
-                modern.show_toast(format!("Loaded {}", clean_preset_title(&entry)), now);
+                if let Some(err) = &library.error_message {
+                    modern.show_toast(err.clone(), now);
+                } else {
+                    state.program_ui.library.presets.mark_loaded(section, &entry);
+                    modern.show_toast(format!("Loaded {}", clean_preset_title(&entry)), now);
+                }
             }
 
             // 3. Footer Bar (edge-to-edge hairline + optically centered 26px row)
