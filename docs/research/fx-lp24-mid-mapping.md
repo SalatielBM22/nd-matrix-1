@@ -56,7 +56,7 @@ Worst difference over the 54 settings and 12 bands: **0.0018 dB** (LP24 at index
 | Mid count to `kAmpMid` (file, decoder, engine round trip) | ASSUMED | VERIFIED (26 of 26 recalls, 121 of 121 round trip) |
 | Mid Freq to `kAmpMidFreq` index | ASSUMED (and wrong on 12 of 128 indices) | VERIFIED after the fix (26 of 26 recalls, 128 of 128 indices reach the stage) |
 | Response per Mid position, stage against oracle | one golden per scenario | VERIFIED, 54 settings, 0.0018 dB worst |
-| Rate scale (the recurrence runs at the engine rate, the firmware at 43,402.34 Hz) | ASSUMED | ASSUMED (unchanged; the FX rate match of D180 applies through the same path as for the drive stage) |
+| Rate scale (the recurrence is per frame, the firmware frame rate is 43,402.34 Hz) | ASSUMED | VERIFIED (D314): no rate word in the routine, the ARM writes only the index, `F` is the verified frame rate; the stage was missing the FX rate match (corners 1.106 high at 48 kHz), now fixed; `tests_fw_lp24_rate.rs` (chain at 48 kHz = bare stage at `F` within 0.5 dB, fails without the fix) |
 | Hardware clip of an LP24 / HP24 program | none | none |
 
 ## Flip proposal (not made in this PR)
