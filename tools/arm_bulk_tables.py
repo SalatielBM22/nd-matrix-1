@@ -206,6 +206,47 @@ def state_fingerprint(state: dict[StateKey, int], chip: str, core: int) -> tuple
     return len(items), fingerprint(flat) if flat else ""
 
 
+def order_fingerprint(messages: list[ae.Message], chip: str, core: int) -> tuple[int, str]:
+    """`(message count, sha)` of `(dm, value)` pairs of one DSP core in send order."""
+    items = [
+        (m.dm_word, m.word2)
+        for m in messages
+        if m.chip == chip and m.core == core and is_dsp_word(m)
+    ]
+    flat = [x for pair in items for x in pair]
+    return len(items), fingerprint(flat) if flat else ""
+
+
+REFERENCE_JSON = Path(__file__).resolve().parent.parent / "docs/research/data/arm-bulk-tables.json"
+
+
+def verify_boot_traffic(
+    messages: list[ae.Message], reference: dict[str, object] | None = None
+) -> list[str]:
+    """Compare `final_state` (and `order` if present) against `reference`.
+
+    Returns a list of mismatch descriptions; empty means all checked cores match.
+    """
+    ref = json.loads(REFERENCE_JSON.read_text(encoding="utf-8")) if reference is None else reference
+    state = final_state(messages)
+    ref_state: dict[str, dict[str, object]] = ref.get("state", {})  # type: ignore[assignment]
+    ref_order: dict[str, dict[str, object]] = ref.get("order", {})  # type: ignore[assignment]
+    mismatches: list[str] = []
+    for key, want in sorted(ref_state.items()):
+        chip, core_s = key.split("/")
+        core = int(core_s)
+        got = dict(zip(("words", "sha"), state_fingerprint(state, chip, core), strict=True))
+        if got != want:
+            mismatches.append(f"state {key}: got {got}, expected {want}")
+    for key, want in sorted(ref_order.items()):
+        chip, core_s = key.split("/")
+        core = int(core_s)
+        got = dict(zip(("messages", "sha"), order_fingerprint(messages, chip, core), strict=True))
+        if got != want:
+            mismatches.append(f"order {key}: got {got}, expected {want}")
+    return mismatches
+
+
 def summarise(messages: list[PhasedMessage]) -> list[dict[str, object]]:
     """One row per (phase kind, chip, core, path): messages, distinct words, zero values."""
     rows: dict[tuple[str, str, int, int], list[ae.Message]] = {}
@@ -440,10 +481,22 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - thin CLI
     cap.add_argument("sram", type=Path)
     cap.add_argument("--out", type=Path, default=Path("target/bulk"))
     cap.add_argument("--windows", type=int, default=12)
+    cap.add_argument(
+        "--verify-boot",
+        action="store_true",
+        help="gate final DSP state against docs/research/data/arm-bulk-tables.json",
+    )
     ns = ap.parse_args(argv)
     log, _emu = capture_boot(ns.image, ns.sram, ns.windows)
     summary = write_outputs(log, ns.out)
     print(json.dumps({k: summary[k] for k in ("messages", "phases", "state")}, indent=1))
+    if ns.verify_boot:
+        mismatches = verify_boot_traffic([p.message for p in log.messages])
+        if mismatches:
+            print("this OS differs from the embedded Leslie words", file=sys.stderr)
+            for m in mismatches:
+                print(f"  {m}", file=sys.stderr)
+            return 1
     return 0
 
 
