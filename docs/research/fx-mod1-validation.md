@@ -51,10 +51,10 @@ D95 said the ARM writes no ENS amount or rate word: wrong, the generator did not
 ## Follow-ups
 
 1. ~~The hardware reset value of `L4` / `B4`~~ not needed (D114); an ENS hardware clip remains open.
-2. Per-layer-kind words (D90; ENS synth unit writes 2x depth on `c[2..4]`, D303).
-3. The ENS delay words `c[6]`, `c[7]`, `c[10]` (-167.0 frames) are rescaled to the engine rate behind opt-in `--mod-fx-laws` (D303).
+2. Per-layer-kind words (D90; ENS synth unit writes 2x depth on `c[2..4]`, D309).
+3. The ENS delay words `c[6]`, `c[7]`, `c[10]` (-167.0 frames) are rescaled to the engine rate behind opt-in `--mod-fx-laws` (D309).
 
-## 4. Full 0..=127 verification and dense LLE FX stage check (D303, 2026-12-08)
+## 4. Full 0..=127 verification and dense LLE FX stage check (D309, 2026-12-08)
 
 * **Full 0..=127 ARM capture (`RM` 4, 5 and `A-WAH` 6, piano unit):** `Amt` words are linear between the 11 samples to `4.5e-8`. `A-WAH` `c[-20]` is exact `(v / 256)^2` across `v = 2..=127` (44-knot linear interpolation had `9.92e-4` error at `v = 20`, `-28.2 dB` null vs ARM->SHARC LLE at `(5, 52)`). `RM` `c[-32]` (exponential) had `1.34 %` error at `v = 116` (`-17.2 dB` null vs ARM->SHARC LLE at `(116, 64)`).
 * **Dense LLE FX stage (`sharc-fxlive` vs `fx_live_native`, 13-point grid including non-knots):** `RM0/1` `-114.4 dB`, `AWAH0` `-100.1 dB`, `WAH0` `-108.2 dB`. `fx_live_native` (`mod1`) also missed `fx.firmware_fx.pump = true`, so `M1-PUMP0` ran the engine model (`-5.7 dB`); fixed, now `-545.7..-139.9 dB match`.

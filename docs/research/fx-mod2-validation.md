@@ -77,7 +77,7 @@ Only CHOR has one (the scope clip, s4 of [fx-chorus-hw-clip](fx-chorus-hw-clip.m
 2. ENS: ~~the dispatcher's `B4 / L4 / B7 / L7`~~ closed by D114.
 3. A clip with a dry reference for PHAS / FLANG / ENS / SPIN.
 
-## 7. Full 0..=127 ENS/SPIN verification and dense LLE FX stage check (D303, 2026-12-08)
+## 7. Full 0..=127 ENS/SPIN verification and dense LLE FX stage check (D309, 2026-12-08)
 
 * **Full 0..=127 ARM capture (piano unit):**
   * **ENS (`8, 9`):** exact linear laws across all 128 values (`c[-3] = 0.33 + 0.33 v / 128`, `c[2] = c[3] = v / 256`, `c[4] = 0.4 v / 128`, `c[-6] = 12800 + 512 v`); 44-knot error at most `3.2e-7`. No joint words.

@@ -6,7 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
-| [D303](#d303-verify-ens-spin-and-mod-1-laws-across-all-128-values-and-the-lle-fx-stage-add-opt-in---mod-fx-laws) | 2026-12-08 | Verify ENS, SPIN, and Mod 1 across 0..=127 and `sharc-fxlive`; opt-in `--mod-fx-laws` | proposed |
+| [D309](#d309-verify-ens-spin-and-mod-1-laws-across-all-128-values-and-the-lle-fx-stage-add-opt-in---mod-fx-laws) | 2026-12-08 | Verify ENS, SPIN, and Mod 1 across 0..=127 and `sharc-fxlive`; opt-in `--mod-fx-laws` | proposed |
 | [D302](#d302-the-firmware-leslie-runs-as-a-typed-port-generated-from-the-same-model-with-a-direct-address-table-bit-identical-to-the-tagged-port-about-19-times-cheaper-per-call) | 2026-12-07 | The firmware Leslie runs as a typed port generated from the same model, with a direct address table; bit identical to the tagged port, about 1.9 times cheaper per call | proposed |
 | [D301](#d301-the-sy-output-frame-carries-one-stereo-pair-per-synth-layer-words-0-2-4-the-chain-tap-reads-layer-a-only-by-default-and---sy-slots-opts-into-the-sum) | 2026-12-07 | SY frame slots per layer, `--sy-slots` tap | accepted |
 | [D300](#d300-the-bass-fast-mode-does-not-carry-over-to-the-firmware-leslie-f64-registers-are-slower-than-the-single-precision-path-nothing-changes-the-budget-stays-unmet) | 2026-12-07 | The Bass fast mode does not carry over to the Leslie: f64 registers are not faster, nothing changes | accepted |
@@ -2173,7 +2173,7 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Open:** Bass stage alone is about 1.0 to 1.4 ms per block against the 0.8 ms budget of the whole engine (1.3 to 1.7x over); Farfisa with its ring is at the budget. Next: unroll the generator loops, SIMD over the two PEs, exact skipping of unheld voices, a second core (TD-15, s19).
 - **Impact:** `crates/nord-core/src/organ/b3_bass_fw/` (`plan.rs`, `compile.rs`, `fastexec.rs`, `native_gen.rs`, `tables.rs`, `mod.rs`, generated `native_*.rs`), `b3_bass_stage.rs`, `farfisa_fw/mod.rs` (test); TD-15, ROADMAP 7b.3, [organ-engine](specs/organ-engine.md), [organ-farfisa-bass](research/organ-farfisa-bass.md) s19.
 
-### D303. Verify ENS, SPIN, and Mod 1 laws across all 128 values and the LLE FX stage; add opt-in `--mod-fx-laws`
+### D309. Verify ENS, SPIN, and Mod 1 laws across all 128 values and the LLE FX stage; add opt-in `--mod-fx-laws`
 
 - **Status:** proposed 2026-12-08 (bean `ns4-7tpv`)
 - **Decided by:** Gemini (agent), on the `05-mod-fx-ens-spin` task; defaults unchanged pending owner OK.
