@@ -52,15 +52,36 @@ Checked 2026-12-16 on `core1_l2.bin` of `C:/tmp/voxrun/FX` (every descriptor wor
 
 No native change. The native Vox default (D292, `K = 1.7`) is within +0.6 / -0.4 dB of the confirmed-note and Transkun-stream fits of the clips; the LLE side was the incomplete one (the brief of this lane says so too). A native flag that adds 6 dB would fit one clip and hide the cause (D290), so none is added. The default is untouched.
 
+## Vox stage weights and the two remaining candidates (firmware only)
+
+Checked: 2026-12-16. Sources: the same Vox J3 run as run 2 (`CC 4 = 127`, `NS4_LLE_FX_INSTALL=1000,25`, alias `pno1:pno2`, strip transmit, 12,000 ticks) with `NS4_LLE_DM_DUMP` of FX1 `0xC28D0:48`, `0xC2880:32`, `0xC04C0:16`, strip `+0xB4..` of both sets (`0xC0270:40`, `0xB00F0:40`) and a variant with `NS4_LLE_DM_POKE` at tick 1,500; held-window convention of [lle-amp-stage](lle-amp-stage.md) addendum 9. Numbers only (D20, D128).
+
+Premise corrected: the harness does **not** leave the unit stage at a strip default. The ARM boot and recall stream the LLE replays posts the unit weights through the store wrapper (addendum 6, finding 17), so the dump below is the firmware's own value set. The stage pump (`0xC021D928 / DA80 / DC14`, [b3-leslie-pump-install](b3-leslie-pump-install.md)) installs the PNO core 1 chain rows, not the FX core 1 unit contexts, so it does not change them.
+
+| # | Candidate | Real value in the run | Held `x` DAC terms | Contribution | Status |
+|---|---|---|---|---|---|
+| 7 | base (run 2) | gates closed | -37.86 | 0 | VERIFIED (reproduces run 2: host -43.88) |
+| 8 | unit stage `0xC2882`, three unit contexts `0xC28D0 / 0xC28DF / 0xC28EE` | target `0xBD4CCCCD` = -0.05 (words `+1`, `+2`), state 0, coef `0x3F7EB851` = 0.995, weights `0x3F800000` (words `+7`, `+8`), source `0xC0458 / 0xC0460 / 0xC0468` | -37.86 | **0 dB** (`MAX(gate, 0) = 0`: the source is multiplied by a zero gate whatever the stage weights are) | VERIFIED (dump after 12,000 ticks, same as the store census of addendum 6) |
+| 9 | the same ten target words poked to 1.0 at tick 1,500 (a probe the firmware never does) | gates open | -32.71 | +5.15 dB (peak +5.1) | EMPIRICAL (upper bound only; no firmware word opens it) |
+| 10 | strip copy `0xC04C0` (copy of `+0xB4..`) | `0xC04C0..0xC04CF` all zero; strip `+0xB4..+0xDB` all zero in both buffer sets after 12,000 ticks | -37.86 | **0 dB** | VERIFIED (dump) |
+
+- **Unit stage (candidate 1): closed on hardware too.** The target words are ARM posts, `1.0` when `Edt_Com_kEffectsRvbGlobal == 1` and `-0.05` otherwise (Vox), nothing else writes them (addendum 6). The weights the run holds are those posts, so there is no "real weight" left to find: a closed gate contributes 0 dB at any stage weight. If it were open (run 9) it would give +5.15 dB, but only by contradicting the posted target, so it cannot explain the residual either.
+- **Strip copy `0xC04C0` (candidate 2): no producer.** It is a plain copy (no weight) of strip `+0xB4..`, the sampler/extra-input words (receive lists of both cores, loader scan above). The organ-only Vox feeds nothing there, so the copy is zero and the term is 0 dB. It is not a gain either.
+- **LLE against native, firmware only.** The LLE with `CC 4 = 127` reads -37.86 held, the native `chain` variant -37.84 (addendum 11, finding 34): they agree to 0.02 dB. The "10.3 dB residual" is the distance to a non-firmware clip equivalent, so the firmware oracle shows no missing term: every firmware path found for the organ lane (FX1 `+0x68`, `+0x8C` fed by nothing, unit stage gated off, `0xC04C0` zero) is accounted for, and none adds level.
+- **Real stage weights of the PNO chain.** The pump rows for PNO core 1 (`DM 0xC2F4A..`) live on the tone-chip side, ahead of the lane the FX strip receives; they are in the lane already (lane level matches the native bank to 0.15 dB, addendum 6). They are not a separate gain after the lane.
+
+**Conclusion: negative.** Neither remaining candidate explains any of the 10.3 dB: unit stage 0 dB (gates closed by the firmware's own posts; 5.15 dB only as a forced probe), `0xC04C0` 0 dB (no producer). Routes eliminated for the Vox PNO1 residual: FX core 2 (loader lists), unit stage `0xC2882` (gated off), strip copy `0xC04C0` (empty), master gain (volume word at its cap), swell word (+4.15 dB, already counted). No native change, no flag, D292 untouched, no decision number.
+
 ## Implications
 
 - The `+0x8C` slot weighs +5.9 dB for a unity copy (EMPIRICAL probe), but the loader lists show FX2 is not fed the organ lane (VERIFIED), so this is not the Vox residual's explanation. The residual stays unexplained by firmware.
+- Unit stage and `0xC04C0` contribute 0 dB at the firmware's own weights (VERIFIED dump); no firmware path found adds the 10.3 dB.
 - Row 25 stays open; FX core 2 is now excluded as the source by the loader lists.
 - Addendum 13's verdict ("FX2 is not shown to be the explanation") stands only as "FX2's own stages were fed at the wrong summation point".
 
 ## Follow-ups
 
-- Where else a second Vox path could enter FX1: the gated unit stage (target -0.05 for per-program reverb) and the strip words `+0xB4..` copy `0xC04C0`; both need the real stage weights, which the harness leaves at the strip default.
+- Closed here: the gated unit stage and `0xC04C0` (section above). What is left is not firmware: the clip equivalent (recording gain, pedal position) or a hardware capture, which the owner rule excludes.
 - The harness ping/pong lockstep of FX1 and FX2 is moot while FX2 has no organ input.
 
 Reproduce (local images only):
