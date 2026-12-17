@@ -1,13 +1,14 @@
-//! Firmware default FX parameters (`--fx-defaults firmware`, opt-in).
+//! Firmware default FX parameters (`--fx-defaults firmware`, opt-in for `reverb_mix`).
 //!
 //! The ARM edit-parameter table holds one default word per `Edt_*` id (`arm-edit-params.csv`,
 //! the D97 method). `tools/fx_defaults.py` converts them to the emulator's units and writes
 //! `fw_defaults_table.rs`; this file applies the table to a [`LayerFxChain`]. It matters only
 //! for an engine with no program loaded: `apply_fx_chain` overwrites every field on a load.
 //!
-//! VERIFIED (default words): `docs/research/data/fx-defaults.csv`, checked by
-//! `python tools/fx_defaults.py --check`. ASSUMED: that the hardware starts a fresh layer from
-//! these words (no clip of an init patch), so the flag stays off (D22, D101).
+//! VERIFIED (default words and start state): `docs/research/data/fx-defaults.csv`, checked by
+//! `python tools/fx_defaults.py --check`, and `docs/research/fx-defaults-flip.md` (D203, D308).
+//! Seven of the eight words are the default in `LayerFxChain::new` (D308); `reverb_mix` stays
+//! 0.15 by default and is the only field that changes under `--fx-defaults-firmware`.
 
 use super::fw_defaults_table::FW_DEFAULTS;
 use super::LayerFxChain;
@@ -50,13 +51,20 @@ mod tests {
     }
 
     #[test]
-    fn the_firmware_defaults_differ_from_the_engine_defaults() {
+    fn seven_words_match_engine_defaults_and_reverb_mix_stays_opt_in() {
         let base = LayerFxChain::new(48_000.0);
         let mut c = LayerFxChain::new(48_000.0);
         c.apply_firmware_defaults();
-        assert_eq!(c.delay_time_ms, 250.0);
-        assert_ne!(c.delay_time_ms, base.delay_time_ms);
-        assert!((c.comp_amount - 0.748).abs() < 1e-3 && base.comp_amount == 0.0);
+        assert_eq!(base.delay_time_ms, 250.0);
+        assert_eq!(c.delay_time_ms, base.delay_time_ms);
+        assert!((base.comp_amount - 0.748).abs() < 1e-3);
+        assert_eq!(c.comp_amount, base.comp_amount);
+        assert_eq!(c.mod1_amount, base.mod1_amount);
+        assert_eq!(c.mod2_amount, base.mod2_amount);
+        assert_eq!(c.eq_mid_freq_hz, base.eq_mid_freq_hz);
+        assert_eq!(c.delay_mix, base.delay_mix);
+        assert_eq!(c.delay_feedback, base.delay_feedback);
+        assert!((base.reverb_mix - 0.15).abs() < 1e-6);
         assert!((c.reverb_mix - 0.2992).abs() < 1e-3);
     }
 

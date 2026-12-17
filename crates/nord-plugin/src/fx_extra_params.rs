@@ -40,6 +40,12 @@ pub struct LayerFxExtraParams {
     pub delay_fx_variation: BoolParam,
 }
 
+/// Mod amount: no step, so a host write of the normalized default keeps the firmware word
+/// (0.503937 is not on a 0.01 grid; step snapping made it 0.5, review of PR #883).
+fn amount(name: &str, default: f32) -> FloatParam {
+    FloatParam::new(name, default, FloatRange::Linear { min: 0.0, max: 1.0 })
+}
+
 fn unit(name: &str, default: f32) -> FloatParam {
     FloatParam::new(name, default, FloatRange::Linear { min: 0.0, max: 1.0 }).with_step_size(0.01)
 }
@@ -47,11 +53,11 @@ fn unit(name: &str, default: f32) -> FloatParam {
 impl Default for LayerFxExtraParams {
     fn default() -> Self {
         Self {
-            mod1_amount: unit("Mod 1 Amount", 0.4),
-            mod2_amount: unit("Mod 2 Amount", MOD2_AMOUNT_DEFAULT),
+            mod1_amount: amount("Mod 1 Amount", 0.503937),
+            mod2_amount: amount("Mod 2 Amount", MOD2_AMOUNT_DEFAULT),
             eq_mid_freq: FloatParam::new(
                 "EQ Mid Freq",
-                1000.0,
+                999.0,
                 FloatRange::Skewed {
                     min: MID_FREQ_MIN,
                     max: MID_FREQ_MAX,
@@ -112,6 +118,15 @@ mod tests {
     use nord_core::fx::{LayerFxChain, Mod1Type};
 
     #[test]
+    fn mod_amount_default_survives_normalized_round_trip() {
+        let b = LayerFxExtraBank::default();
+        for p in [&b.layers[0].mod1_amount, &b.layers[0].mod2_amount] {
+            let n = p.default_normalized_value();
+            assert_eq!(p.preview_plain(n), p.default_plain_value());
+        }
+    }
+
+    #[test]
     fn defaults_match_engine_defaults() {
         let reference = Stage4Engine::new(48_000.0);
         let mut e = Stage4Engine::new(48_000.0);
@@ -146,7 +161,7 @@ mod tests {
         assert_eq!(e.fx_chains[5].mod1_amount, 0.9);
         assert!(e.fx_chains[5].amp_variation && e.fx_chains[5].delay_analog);
         assert_eq!(e.fx_chains[5].eq_mid_freq_hz, 4000.0);
-        assert_eq!(e.fx_chains[4].mod1_amount, 0.4);
+        assert_eq!(e.fx_chains[4].mod1_amount, 0.503937);
         assert!(!e.fx_chains[4].amp_variation);
     }
 

@@ -128,11 +128,12 @@ mod tests {
     fn piano_group_works_from_either_source() {
         for src in [2, 3] {
             let mut e = Stage4Engine::new(48_000.0);
+            let synth_default = e.fx_chains[4].comp_amount;
             e.fx_chains[src].comp_amount = 0.5;
             e.fx_sharing.piano_group = Some(src);
             e.apply_fx_sharing();
             assert_eq!(e.fx_chains[5 - src].comp_amount, 0.5);
-            assert_eq!(e.fx_chains[4].comp_amount, 0.0);
+            assert_eq!(e.fx_chains[4].comp_amount, synth_default);
         }
     }
 

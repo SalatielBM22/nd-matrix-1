@@ -40,7 +40,7 @@ pub const MOD2_RATE_DEFAULT_HZ: f32 = 0.8;
 ///
 /// ASSUMED: mirrors the shipped host default (`unit("Mod 2 Amount", 0.35)` in `fx_extra_params`),
 /// checked by `program_overrides::tests::default_params_arm_nothing`.
-pub const MOD2_AMOUNT_DEFAULT: f32 = 0.35;
+pub const MOD2_AMOUNT_DEFAULT: f32 = 0.503937;
 
 const TOUCH_BIT: u32 = 1;
 

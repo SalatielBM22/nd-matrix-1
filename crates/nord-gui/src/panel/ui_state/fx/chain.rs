@@ -86,7 +86,7 @@ impl Default for ChainUi {
             mod1_on: false,
             mod1_sel: 0,
             mod1_rate: 4.0,
-            mod1_amount: 0.4,
+            mod1_amount: 0.503937,
             mod1_variation: false,
             mod1_ped: false,
             mod1_ped_pos: 0.5,
@@ -94,7 +94,7 @@ impl Default for ChainUi {
             mod2_on: false,
             mod2_sel: 0,
             mod2_rate: 0.8,
-            mod2_amount: 0.35,
+            mod2_amount: 0.503937,
             mod2_variation: false,
             amp_on: false,
             cabinet: AmpCabinet::Off,
@@ -102,17 +102,17 @@ impl Default for ChainUi {
             drive: 0.0,
             bass: 0.0,
             mid: 0.0,
-            mid_freq: 1000.0,
+            mid_freq: 999.0,
             treble: 0.0,
             res: 0.0,
             comp_on: false,
-            comp_amount: 0.0,
+            comp_amount: 0.748031,
             comp_fast: false,
             delay_on: false,
-            tempo_ms: 375.0,
+            tempo_ms: 250.0,
             mst: 0,
-            feedback: 0.35,
-            delay_mix: 0.25,
+            feedback: 0.503937,
+            delay_mix: 0.503937,
             delay_fx: 0,
             delay_filter: DelayFilterMode::Off,
             ping_pong: false,
@@ -292,7 +292,7 @@ mod tests {
         let mut d = ChainUi::default();
         d.copy_delay_from(&src);
         assert_eq!(d.feedback, 0.7);
-        assert_eq!(d.comp_amount, 0.0);
+        assert_eq!(d.comp_amount, ChainUi::default().comp_amount);
         d.copy_comp_from(&src);
         d.copy_reverb_from(&src);
         assert_eq!((d.comp_amount, d.reverb_mix, d.drive), (0.9, 0.6, 0.0));
