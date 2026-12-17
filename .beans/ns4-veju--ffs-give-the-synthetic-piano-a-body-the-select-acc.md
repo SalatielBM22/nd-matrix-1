@@ -1,7 +1,7 @@
 ---
 # ns4-veju
 title: 'FFS: give the synthetic piano a body the select accepts, find the pairs and the held note'
-status: todo
+status: in-progress
 type: task
 created_at: 2026-12-07T21:23:49Z
 updated_at: 2026-12-07T21:23:49Z
@@ -22,4 +22,6 @@ Firmware-driven piano load in the LLE (OQ49).
 Default flips.
 
 **Summary of Changes**
-(fill on completion)
+2026-12-16 hunt (negative, ffs-mount.md s6): eliminated name match, note/program-change triggers and 292 adjacent slot 0 call sites. Next: a data read watch on the manager list `[lib+0xA8]`.
+
+Second pass (ffs-mount.md s7): opt-in `SysBus::watch_reads`; managers are never read after boot; select entry = list index. Next: log event types delivered at 0xC00CCFB8/0xC00CCFD8 and diff against the observer handlers.

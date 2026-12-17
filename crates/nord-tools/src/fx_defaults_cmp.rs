@@ -262,7 +262,14 @@ mod tests {
             }
             assert!(v.iter().any(|x| x.word == w), "{w}");
         }
-        assert!(v.iter().all(|x| x.values.0 != x.values.1));
+        assert!(v
+            .iter()
+            .filter(|x| x.word == "reverb_mix")
+            .all(|x| x.values.0 != x.values.1));
+        assert!(v
+            .iter()
+            .filter(|x| x.word != "reverb_mix")
+            .all(|x| x.values.0 == x.values.1));
     }
 
     #[test]
@@ -273,8 +280,11 @@ mod tests {
             .unwrap();
         let (engine, fw) = run(&v, "noise", 4096);
         assert!(fw.null_db < -100.0, "{fw:?}");
-        assert!(engine.null_db > fw.null_db + 20.0, "{engine:?}");
-        assert_eq!(verdict(&engine, &fw), "firmware");
+        assert!(
+            (engine.null_db - fw.null_db).abs() < 1e-6,
+            "{engine:?} vs {fw:?}"
+        );
+        assert_eq!(verdict(&engine, &fw), "tie");
     }
 
     #[test]

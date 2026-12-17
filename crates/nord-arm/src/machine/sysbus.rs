@@ -77,6 +77,8 @@ pub struct SysBus {
     pub uart2: Option<Uart2>,
     /// Optional census of stores to chosen register windows (`regtrace.rs`, measurement only).
     pub trace: Option<RegTrace>,
+    /// Optional census of loads from chosen windows, keyed `(address, pc, 0)` (`watch_reads`).
+    pub read_trace: Option<RegTrace>,
     /// Idle-probe mode: loads and stores report side effects to `impure` (`probe.rs`).
     pub probing: bool,
     pub impure: bool,
@@ -108,6 +110,7 @@ impl SysBus {
             i2c: None,
             uart2: None,
             trace: None,
+            read_trace: None,
             probing: false,
             impure: false,
         }
@@ -127,6 +130,9 @@ impl SysBus {
 
     #[cold]
     fn on_read(&mut self, addr: u32) {
+        if let Some(t) = &mut self.read_trace {
+            t.record(addr, self.pc, 0);
+        }
         if (TICK_ADDRESS..TICK_ADDRESS + 8).contains(&addr) && self.tick_step != 0 {
             self.tick_t = self.tick_t.wrapping_add(self.tick_step);
             let t = self.tick_t;
@@ -173,6 +179,16 @@ impl SysBus {
         for (lo, hi) in windows {
             t.windows.push((*lo, *hi));
             self.mem.add_flag(*lo, *hi - 1, HOOK_W);
+        }
+    }
+
+    /// Starts the load census of `windows` (`[lo, hi)` pairs) in RAM or devices: the pages get the
+    /// load hook, the guest-visible behaviour does not change. Read the result in `read_trace`.
+    pub fn watch_reads(&mut self, windows: &[(u32, u32)]) {
+        let t = self.read_trace.get_or_insert_with(RegTrace::default);
+        for (lo, hi) in windows {
+            t.windows.push((*lo, *hi));
+            self.mem.add_flag(*lo, *hi - 1, HOOK_R);
         }
     }
 
@@ -337,6 +353,19 @@ mod tests {
         b.mem.map(0x8000_0000, 0x10_0000);
         b.install_devices();
         b
+    }
+
+    #[test]
+    fn watch_reads_records_the_loading_pc_without_changing_the_value() {
+        let mut b = bus();
+        b.mem.write32(0x8000_0100, 0xDEAD_BEEF);
+        b.watch_reads(&[(0x8000_0100, 0x8000_0104)]);
+        b.pc = 0xC000_1234;
+        assert_eq!(b.read32(0x8000_0100), 0xDEAD_BEEF);
+        assert_eq!(b.read32(0x8000_0200), 0);
+        let t = b.read_trace.as_ref().unwrap();
+        assert_eq!(t.stores.get(&(0x8000_0100, 0xC000_1234, 0)), Some(&1));
+        assert_eq!(t.stores.len(), 1, "outside the window nothing is recorded");
     }
 
     #[test]

@@ -38,3 +38,28 @@ def test_load_fx_keeps_only_fx_rows(tmp_path):
     p = tmp_path / "log.jsonl"
     p.write_text('{"chip": "FX", "core": 1}\n{"chip": "SMP"}\n')
     assert len(fb.load_fx(p)) == 1
+
+
+def test_delay_amounts_are_recovered_from_boot_instances():
+    i1 = 0xC1D0A
+    fx = [
+        row(i1 + 0x24, fb.DLY_CLAMP_HI),
+        row(i1 + 0x25, fb.DLY_CLAMP_LO),
+        row(i1 - 0x1B, w(1.0)),
+        row(i1 + 0x4, w(1.0)),
+        row(i1 - 0x1A, w(64.0 / 127.0)),
+        row(i1 - 0x19, w(64.0 / 127.0)),
+    ]
+    assert fb.delay_amounts(fx) == ({64}, {64})
+
+
+def test_delay_amounts_invert_non_center_mix_and_feedback():
+    i1 = 0xC1D50
+    fx = [
+        row(i1 + 0x24, fb.DLY_CLAMP_HI),
+        row(i1 + 0x25, fb.DLY_CLAMP_LO),
+        row(i1 - 0x1B, w((32.0 / 64.0) ** 2)),
+        row(i1 + 0x4, w(1.0)),
+        row(i1 - 0x1A, w(96.0 / 127.0)),
+    ]
+    assert fb.delay_amounts(fx) == ({32}, {96})

@@ -460,19 +460,21 @@ pub struct LayerFxChain {
 impl LayerFxChain {
     pub fn new(sample_rate: f32) -> Self {
         let fs = sample_rate.max(8000.0);
-        let default_delay_ms = 375.0;
+        // VERIFIED (D101, D203, D308): 7 of 8 firmware chain defaults (64/127, 95/127, 250 ms, 999 Hz);
+        // reverb_mix stays 0.15 until reverb level matches firmware.
+        let default_delay_ms = 250.0;
         Self {
             sample_rate: fs,
             mod1_type: Mod1Type::Off,
             mod1_rate_hz: 4.0,
-            mod1_amount: 0.4,
+            mod1_amount: 0.503937,
             mod1_variation: false,
             mod1_ped: false,
             mod1_ped_pos: 0.5,
             mod1_sync_beats: None,
             mod2_type: Mod2Type::Off,
             mod2_rate_hz: 0.8,
-            mod2_amount: 0.35,
+            mod2_amount: 0.503937,
             mod2_variation: false,
             amp_cabinet: AmpCabinet::Off,
             amp_variation: false,
@@ -481,11 +483,11 @@ impl LayerFxChain {
             drive_amount: 0.0,
             eq_bass_db: 0.0,
             eq_mid_db: 0.0,
-            eq_mid_freq_hz: 1000.0,
+            eq_mid_freq_hz: 999.0,
             eq_mid_freq_index: None,
             eq_treble_db: 0.0,
             comp_enabled: false,
-            comp_amount: 0.0,
+            comp_amount: 0.748031,
             comp_fast: false,
             delay_enabled: false,
             delay_time_ms: default_delay_ms,
@@ -497,8 +499,8 @@ impl LayerFxChain {
             delay_filter: DelayFilterMode::Off,
             delay_fx: DelayFeedbackFx::Off,
             delay_fx_variation: false,
-            delay_feedback: 0.35,
-            delay_mix: 0.25,
+            delay_feedback: 0.503937,
+            delay_mix: 0.503937,
             reverb_model: ReverbModel::Stage,
             reverb_color: ReverbColor::Normal,
             reverb_variation: false,
