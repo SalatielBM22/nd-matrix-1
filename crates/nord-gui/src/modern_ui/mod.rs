@@ -9,6 +9,7 @@
 //! - In-Window Preset Browser, Save Modal, 10-Section Settings Sidebar, and First-Run Setup Wizard
 
 pub mod bays;
+pub mod drop;
 pub mod footer;
 pub mod overlays;
 pub mod persist;
@@ -79,6 +80,9 @@ pub fn render_modern_ui(
 
     let avail_w = ctx.screen_rect().width();
     let eff = modern.layout.effective(avail_w);
+    let now = ctx.input(|i| i.time);
+    overlays::poll_pending_file_pick(ctx, modern, library, os_update, now);
+    drop::handle_dropped_files(ctx, state, modern, audio, library, os_update);
     let fw_ok = os_update.is_loaded();
     let bank_ok = library.archive.is_some();
 

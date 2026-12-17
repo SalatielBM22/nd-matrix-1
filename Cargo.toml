@@ -25,6 +25,10 @@ authors = ["ymatrix1"]
 [patch."https://github.com/davemollen/nih-plug.git"]
 nih_plug_egui = { path = "vendor/nih_plug_egui" }
 
+# egui-baseview with VST3/CLAP drag-and-drop and Ctrl+V modifier sync (see vendor/egui-baseview/README-VENDORED.md).
+[patch."https://github.com/BillyDM/egui-baseview.git"]
+egui-baseview = { path = "vendor/egui-baseview" }
+
 # Build profiles (D259). The DSP and emulator crates run optimized (opt-level 1) in dev and test
 # builds, so the fuzz, render and golden-hash tests finish in a quarter of the time; overflow
 # checks and debug assertions stay on (docs/research/build-bench-speed.md).
