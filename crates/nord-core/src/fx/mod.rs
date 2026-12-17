@@ -168,6 +168,8 @@ mod tests_fw_lp24_golden;
 #[cfg(test)]
 mod tests_fw_lp24_mapping;
 #[cfg(test)]
+mod tests_fw_lp24_rate;
+#[cfg(test)]
 mod tests_fw_lp24_sweep;
 #[cfg(test)]
 mod tests_fw_map;

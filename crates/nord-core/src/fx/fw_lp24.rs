@@ -22,8 +22,11 @@
 //!   the engine fields round trip to those indices exactly (`mid_counts_of_res`, `freq_index`;
 //!   `tests_fw_lp24_mapping.rs`). The response per Mid position equals the oracle's within
 //!   0.01 dB (`tests_fw_lp24_sweep.rs`, `docs/research/data/fx-lp24-mid-sweep.csv`).
-//! * ASSUMED: that the recurrence runs at the engine rate (the firmware's is 43,402.34 Hz, so
-//!   corners are `fs / 43402.34` higher at other rates, as for the other ports; no hardware clip).
+//! * VERIFIED (D314): the rate scale. The routine has no rate word: `x = 16 c[-31]` feeds a per-frame
+//!   recurrence and the ARM writes only the index, so corners are `F`-relative with
+//!   `F = 43,402.34 Hz` (`docs/research/audio-clock.md`). `LayerFxChain::process_fw_lp24` runs the
+//!   stage through the FX rate match; the chain at 48 kHz equals the bare stage at `F` within
+//!   0.5 dB (`tests_fw_lp24_rate.rs`). No hardware clip is needed for this item.
 
 use super::fw_lp24_tables as tab;
 
