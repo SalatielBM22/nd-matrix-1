@@ -48,6 +48,13 @@ pub fn fm_table(ty: u8) -> Option<&'static FmTable> {
     all.get(usize::from(ty.checked_sub(FIRST_TYPE)?))
 }
 
+/// Forces the committed FM table CSV parse (a heap allocation, all five types at once) before the
+/// first rendered sample: `fm_table` otherwise pays for it lazily on first use, which can land
+/// inside the audio thread (CodeRabbit, PR #866; see [`super::prepare_fm`]).
+pub fn prepare_fm_tables() {
+    let _ = fm_table(FIRST_TYPE);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

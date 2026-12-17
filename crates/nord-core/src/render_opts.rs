@@ -489,6 +489,11 @@ pub struct FirmwareOptions {
     /// `--synth-wave-bank`: `SynthLayer::wave_bank` (WAVE layers play the firmware stage `0x1247B6`
     /// on the strip chain; opt-in: every wave plays the one boot table, OQ22).
     pub synth_wave_bank: bool,
+    /// `--synth-fw-fm`: `SynthLayer::fw_fm_voice` (`Fm` layers play `fw_fm::FmVoice`, the firmware
+    /// stages `0x124269` / `0x12453F`, instead of the ASSUMED phase-modulation placeholder; opt-in,
+    /// D305: level and `x` (`DM(I2-5)`, re-examined but still `X_DEFAULT = 0.2`, see
+    /// `fw_fm/voice.rs`) are not validated against a hardware or LLE clip).
+    pub synth_fw_fm: bool,
     /// `--sample-kernel key|ratio`: the `SAMPLES` oscillator picks its 12-tap kernel with the
     /// firmware key rule (`sinc::key_rule`; VERIFIED run and key field, D40) instead of the
     /// ASSUMED ratio rule. On by default; `ratio` (and `--legacy-all`) selects the old rule.
@@ -586,6 +591,7 @@ impl Default for FirmwareOptions {
             synth_osc_env_morph: false,
             synth_knob_laws: true,
             synth_wave_bank: false,
+            synth_fw_fm: false,
             sample_kernel_key: true,
             sample_pitch_fw: false,
             synth_velocity_fw: true,
@@ -699,6 +705,7 @@ impl FirmwareOptions {
             synth_osc_env_morph: false,
             synth_knob_laws: true,
             synth_wave_bank: false,
+            synth_fw_fm: false,
             sample_kernel_key: true,
             sample_pitch_fw: false,
             synth_velocity_fw: true,
@@ -917,6 +924,10 @@ impl FirmwareOptions {
         }
         o.synth_knob_laws |= has("--synth-knob-laws");
         o.synth_wave_bank |= has("--synth-wave-bank");
+        o.synth_fw_fm |= has("--synth-fw-fm");
+        if has("--no-synth-fw-fm") {
+            o.synth_fw_fm = false;
+        }
         // the 46 tables come from the user's own OS image (never committed, D22): by the flag, or by
         // default when `NS4_WAVE_TABLES` names the image (placeholder everywhere else)
         let env_tables = crate::render_opts_wave::default_tables_path(
@@ -1320,6 +1331,17 @@ impl FirmwareOptions {
         if self.synth_wave_bank {
             crate::synth::prepare_wave_bank(); // parse the tables outside the audio thread
         }
+        // Toggling this, like the other opt-in render-path flags above, takes effect on the very
+        // next sample of every voice, sounding or not: `render.rs` builds a voice's firmware
+        // stream lazily and resets it if the program's strip type changed since. The FM and
+        // P-word caches `FmProgram::select` needs are warmed unconditionally by
+        // `Stage4Engine::new`, not here: `apply_decoded_layer` builds `fw_fm_program` for every
+        // `Fm`-mode layer regardless of this flag (so a flag flip mid-note has the program ready,
+        // D305), so gating the warm-up on `synth_fw_fm` would miss the flag-off case that still
+        // reaches `FmProgram::select` on the very first `Fm` program load (CodeRabbit, PR #866).
+        engine.synth_a.fw_fm_voice = self.synth_fw_fm;
+        engine.synth_b.fw_fm_voice = self.synth_fw_fm;
+        engine.synth_c.fw_fm_voice = self.synth_fw_fm;
     }
 
     fn set_measured_laws(&self, engine: &mut Stage4Engine) {
@@ -1539,6 +1561,9 @@ impl FirmwareOptions {
         }
         if self.synth_wave_bank {
             parts.push("wave-bank".into());
+        }
+        if self.synth_fw_fm {
+            parts.push("fw-fm".into());
         }
         if self.leslie_firmware {
             parts.push(format!(
@@ -2012,6 +2037,23 @@ mod tests {
         assert!(!e.synth_a.wave_bank);
         o.apply_to(&mut e);
         assert!(e.synth_a.wave_bank && e.synth_b.wave_bank && e.synth_c.wave_bank);
+    }
+
+    #[test]
+    fn synth_fw_fm_is_opt_in_and_reaches_every_synth_layer() {
+        assert!(!FirmwareOptions::default().synth_fw_fm);
+        assert!(!FirmwareOptions::firmware_all().synth_fw_fm);
+        assert!(!FirmwareOptions::legacy_all().synth_fw_fm);
+        assert!(!FirmwareOptions::default().summary().contains("fw-fm"));
+        let o = FirmwareOptions::from_args(&["--synth-fw-fm".into()]).unwrap();
+        assert!(o.synth_fw_fm && o.summary().contains("fw-fm"));
+        let mut e = Stage4Engine::new(48_000.0);
+        assert!(!e.synth_a.fw_fm_voice);
+        o.apply_to(&mut e);
+        assert!(e.synth_a.fw_fm_voice && e.synth_b.fw_fm_voice && e.synth_c.fw_fm_voice);
+        let off = FirmwareOptions::from_args(&["--synth-fw-fm".into(), "--no-synth-fw-fm".into()])
+            .unwrap();
+        assert!(!off.synth_fw_fm);
     }
 
     #[test]
