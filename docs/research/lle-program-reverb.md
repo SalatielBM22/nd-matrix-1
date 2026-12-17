@@ -1,0 +1,39 @@
+# LLE program reverb: the ARM pump installs the reverb stages once the unit edit is delivered (native comparison not yet possible)
+
+- **Checked:** 2026-12-17
+- **Sources (local, never committed):** OS v1.66 images in `C:/tmp/lledir5` (organ EEPROM "B3 Old Forest"), `lle_golden --scenario pno-key` with `NS4_LLE_FIR_ACCEL=1 NS4_LLE_CORE_ALIAS=pno1:pno2 NS4_LLE_STRIP_TX=pno2:c0000:fx1:2 NS4_LLE_BOOT_POOLS=1 NS4_LLE_FX_INSTALL=2600,50 NS4_LLE_DM_DUMP=fx1:B62C0:608`, committed [fx-type-modules.csv](data/fx-type-modules.csv), [lle-boot-slot-counts](lle-boot-slot-counts.md), [lle-fx-stage-install](lle-fx-stage-install.md) rounds 8, 9, 38 to 41, [reverb-global-cell](reverb-global-cell.md), [reverb-stage-gain](reverb-stage-gain.md).
+- **Question:** does the pool mechanism of D312 also install the program reverb chain of FX core 1 (instead of inert stubs), and can the native reverb then be compared with it (tail, level, mix, GLOBAL on)?
+
+Tags follow `.agents/rules/provenance-in-code.md`.
+
+## 1. Answer in short
+
+| # | Result | Tag |
+|---|---|---|
+| 1 | **Yes, with the unit edit.** With `NS4_LLE_BOOT_POOLS=1` alone the ARM installs only the 5 amp rows (`0x124AF2` x3, `0x124CD0` x2) of FX core 1. Delivering `kRvbType` (`0x1BA`) to the 12 FX unit objects (`0xC00CC4F0 (unit, 0, id, &cell)`, `NS4_LLE_FX_EDIT`, new) makes the **ARM's own pump** install the multi-tap reverb routines: `0x120FDB` x3 and `0x1211C1` x2 (types 2, 3, 11 tried), no fabricated row. Rounds 8 and 9 failed because the pools were empty (the edits set the task flags, the pump had no slot) | VERIFIED (runs below) |
+| 2 | The type selects the routine pair, the enable does not: `kRvbType` 1 (Spring) installs `0x124AF2` / `0x124CD0`, 2, 3, 11 install `0x120FDB` / `0x1211C1`, as [fx-type-modules.csv](data/fx-type-modules.csv) lists per type. `kRvbEnable` alone (`0x1B8` = 1) installs only the type 1 pair; `kRvbType` alone is enough for the multi-tap pair. `kRvbAmt` (`0x1BC`, raw 64 or `64 << 16`) changes no row | VERIFIED (8 runs, `lle_golden`, 4,000 ticks) |
+| 3 | **The chain is five per-bus stages.** Each of the five audio buses `DM 0xC0458 / 60 / 68 / 70 / 78` gets two rows (`+0` pre-stage `0x124CE8`, `+8` the reverb routine) in a group of 2 of the 35 rows (rows 5, 6 of each 7-row pair, `DM 0xB6418 / 0xB6454 / 0xB6490 / 0xB64CC / 0xB6508`). Buses `0xC0458 / 60 / 68` (synth A, B, C rows 7..9 of [reverb-global-cell](reverb-global-cell.md)) take the **4-frame routine `0x120FDB`**, buses `0xC0470 / 78` (piano A, B rows 5, 6) the **2-frame routine `0x1211C1`**. This answers "what is the second routine `0x1211C1`" ([reverb-stage-gain](reverb-stage-gain.md) s4): the piano buses' reverb | VERIFIED (row dump) |
+| 4 | Row words written by the ARM (VERIFIED, `DM 0xB6418` ...): pre-stage `0x124CE8`: `-0.005` (`0xBBA3D70A`), `0.27` (`0x3E8A3D4A`) x2, `0.5`; reverb row: `+0.005` (`0x3BA3D70A`), `0.5` x3. Input pointer = the bus, state pointer per bus (`0xB243A`, `0xB2574`, `0xB26AE`, `0xB27E8`, `0xB2922` for the amp pair; `0xC1AE8 ..` for `0x120FDB`). These are the stage level words `reverb-stage-gain` s3 said the harness never received | VERIFIED (dump), meaning of each word ASSUMED |
+| 5 | **The stage is not audible yet: the type block is saturated.** After the edit the ARM posts the reverb state with the `0x80000000 / 0x7FFFFFFE / 0xFFFFFFFE` words of D297 (`DM 0x94384 ..`): the line lengths `[obj + 0x34]`, `[obj + 0x38]` of the reverb record are still 0. Host level in the note is unchanged (-29.8 against -30.4 dB, 0.1 s windows at 14,000 ticks, -0.6 dB) and the tail after the key goes **silent** (-99.4 dB against -50.5 dB without the stage): the stage replaces the bus by a wet signal that is zero. The ARM does **no DSP read** in the 1,400 ticks after the edit (`DspReturn` log: 0 reads), so the lengths are not a DSP count; the install that sets them is still not run | VERIFIED (run, post dump, read log) |
+| 6 | A 40,000-tick run with the edit stops at tick 22,400 (`pno1: pass 20254 did not return to the poll loop`); the control run of the same length completes. Not diagnosed: the saturated words are the first suspect | VERIFIED (one run), cause open |
+
+## 2. What this means for the follow-ups of #895
+
+| Route | State |
+|---|---|
+| (1) rows 5..9 against 15..19 in `sharc-fxlive`, with the stage records installed | The records now exist from the firmware, not from the host; the rows are in the table of s1.3 and can be fed to `sharc-fxlive` from the dump. The run itself needs the line lengths (s1.5), otherwise the reverb output is the saturated block |
+| (2) GLOBAL on case in `tools/compare_core_lle.py` | Not added: the LLE reverb tail is silent (s1.5), so a level gap would measure the missing lengths, not the reverb |
+| (3) DSoundman taper | Withdrawn in [reverb-global-cell](reverb-global-cell.md) s5 (panel controller) |
+
+The native comparison asked for (tail, level, mix) is therefore **not made**: nothing in the native core changes, defaults untouched (D22, #883 / #884 not touched). The native opt-in tail numbers of D297 (T60 0.52 to 1.35 s) stay the only firmware reference.
+
+## 3. Implications
+
+- `NS4_LLE_BOOT_POOLS=1 NS4_LLE_FX_EDIT=1BA=3` is the first LLE configuration in which the firmware installs a program reverb with no host-written stage row; a pin made with it is a different run (the digest includes the edit text).
+- The open quantity is one thing: who sets `[obj + 0x34]` and `[obj + 0x38]` of the reverb record. D297 wrote `0x5000` and `0x14000` as a probe (ASSUMED); the install that sets them is not among the edits tried.
+
+## 4. Follow-ups
+
+1. Trace the stores to `[reverb record + 0x34 / 0x38]` after the type edit (watch the record found through the unit's module pointers `unit + 0x208 .. 0x250`, [fx-type-map](fx-type-map.md) s3) and find which caller sets them; feed that caller (or the DSP value it reads) and re-run s1.5.
+2. Then compare tail, level and mix against `FirmwareFx::reverb` with `compare_core_lle.py` (GLOBAL off and on: B3 Old Forest has `kEffectsRvbGlobal` = 1, [lle-fx-stage-install](lle-fx-stage-install.md) round 38), and run rows 5..9 against 15..19.
+3. Diagnose the tick 22,400 fault of s1.6.

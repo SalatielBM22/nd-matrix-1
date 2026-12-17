@@ -303,6 +303,7 @@ pub fn panel_from_env() -> Vec<(u64, LleEvent)> {
 
 /// Applies the `NS4_LLE_FX_AMP` types to an install host, when set.
 fn fx_install<H: ArmHost + HasMachine>(fx: FxInstallAt<H>) -> FxInstallAt<H> {
+    let fx = fx.with_edits(crate::fx_unit_edit::from_env());
     match fx_amp_from_env() {
         Some((c1, c2)) => fx.with_amp_types(c1, c2),
         None => fx,
@@ -469,6 +470,12 @@ impl World for FirmwareWorld {
         if let Some(b) = &amp_bytes {
             parts.push(b"fx amp");
             parts.push(b);
+        }
+        let edit_env = std::env::var("NS4_LLE_FX_EDIT").ok();
+        if let Some(e) = &edit_env {
+            // a run with effect edits is another run than one without
+            parts.push(b"fx edit");
+            parts.push(e.as_bytes());
         }
         parts.push(b"boot_log");
         parts.push(self.boot_log.as_deref().unwrap_or(&[]));

@@ -211,6 +211,8 @@ pub struct FxInstallAt<H: ArmHost + HasMachine = Arm0> {
     lists: Vec<u32>,
     /// Amp types to apply to the units of FX core 1 and core 2 at the first install tick.
     amp: Option<[u32; 2]>,
+    /// Effect edits dispatched to the FX units at the first install tick ([`crate::fx_unit_edit`]).
+    edits: Vec<crate::fx_unit_edit::Edit>,
     /// Units committed (telemetry).
     pub units_applied: usize,
     /// Slots added so far and pump calls made (telemetry).
@@ -229,6 +231,12 @@ impl<H: ArmHost + HasMachine> FxInstallAt<H> {
         self
     }
 
+    /// Dispatches `edits` (`NS4_LLE_FX_EDIT`) to the FX units at the first install tick.
+    pub fn with_edits(mut self, edits: Vec<crate::fx_unit_edit::Edit>) -> Self {
+        self.edits = edits;
+        self
+    }
+
     pub fn new(inner: H, at: u64, every: u64) -> Self {
         Self {
             inner,
@@ -239,6 +247,7 @@ impl<H: ArmHost + HasMachine> FxInstallAt<H> {
             filled: [0; 3],
             lists: Vec::new(),
             amp: None,
+            edits: Vec::new(),
             units_applied: 0,
             slots_added: 0,
             pump_calls: 0,
@@ -260,6 +269,9 @@ impl<H: ArmHost + HasMachine> ArmHost for FxInstallAt<H> {
                     5..=9 => Some(c2),
                     _ => None,
                 });
+            }
+            if self.ticks == self.at {
+                crate::fx_unit_edit::apply(m, &self.edits);
             }
             if self.lists.is_empty() {
                 self.lists = find_pump_lists(m);

@@ -26,6 +26,7 @@ mod engine_tiers;
 pub mod fake_arm;
 pub mod ffs_image;
 pub mod fx_install_at;
+pub mod fx_unit_edit;
 pub mod golden;
 pub mod input;
 pub mod irq_delay;
