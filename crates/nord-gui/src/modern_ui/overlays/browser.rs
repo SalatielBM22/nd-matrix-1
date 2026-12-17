@@ -891,7 +891,7 @@ fn build_cat_filters(
                 let sample_cnt = library.piano_types.iter().filter(|&&t| t == cat).count();
                 let preset_cnt = presets
                     .iter()
-                    .filter(|(e, n)| piano_preset_category(e, n) == cat)
+                    .filter(|(e, n)| piano_preset_matches_cat(state, e, n, cat))
                     .count();
                 out.push(CatOption {
                     key: Some(cat.label().to_string()),
@@ -1090,7 +1090,11 @@ fn collect_browser_items(
             if bank_idx == 0 || bank_idx == 2 {
                 for (entry, name) in section_presets_for(state, PresetSection::Piano) {
                     if let Some(sel_cat) = selected_cat {
-                        if piano_preset_category(&entry, &name).label() != sel_cat {
+                        let matches = PianoCategory::ALL
+                            .into_iter()
+                            .find(|c| c.label() == sel_cat)
+                            .is_some_and(|c| piano_preset_matches_cat(state, &entry, &name, c));
+                        if !matches {
                             continue;
                         }
                     }
@@ -1193,6 +1197,19 @@ fn synth_preset_category(entry: &str) -> &str {
     } else {
         sample_category(entry)
     }
+}
+
+fn piano_preset_matches_cat(
+    state: &Stage4PanelState,
+    entry: &str,
+    name: &str,
+    cat: PianoCategory,
+) -> bool {
+    if let Some(user) = state.program_ui.library.presets.user(entry) {
+        let (a, b) = user.state.piano_categories();
+        return a == Some(cat) || b == Some(cat);
+    }
+    piano_preset_category(entry, name) == cat
 }
 
 fn piano_preset_category(entry: &str, name: &str) -> PianoCategory {
@@ -1893,6 +1910,54 @@ mod tests {
         assert!(!matches_organ_category_for_state(
             &state, &entry, "My Patch", "B3"
         ));
+    }
+
+    #[test]
+    fn user_piano_preset_classifies_by_saved_category() {
+        let mut engine = nord_core::engine::Stage4Engine::new(48_000.0);
+        engine.piano_a.category = PianoCategory::Grand;
+        engine.scene.scene_1_mask = 1 << (nord_core::morph::LayerId::PianoA as u8);
+        let mut state = Stage4PanelState::default();
+        let entry = state
+            .program_ui
+            .library
+            .presets
+            .store_user(
+                0,
+                crate::panel::bay_program::preset_user::UserPreset {
+                    name: "My Patch".to_string(),
+                    section: PresetSection::Piano,
+                    state: engine.capture_state(),
+                    base: None,
+                },
+            )
+            .expect("store_user");
+
+        assert!(piano_preset_matches_cat(
+            &state,
+            &entry,
+            "My Patch",
+            PianoCategory::Grand
+        ));
+        assert!(!piano_preset_matches_cat(
+            &state,
+            &entry,
+            "My Patch",
+            PianoCategory::Misc
+        ));
+
+        let cats = build_cat_filters(
+            BrowserScope::Piano,
+            &state,
+            &ModernUiState::new(true),
+            &BackupLibraryState::new(),
+        );
+        let grand_cnt = cats
+            .iter()
+            .find(|c| c.key.as_deref() == Some("Grand"))
+            .unwrap()
+            .count;
+        assert_eq!(grand_cnt, Some(1));
     }
 
     #[test]

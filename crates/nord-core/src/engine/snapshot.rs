@@ -54,6 +54,29 @@ impl ProgramState {
             (a, b)
         }
     }
+
+    /// Active piano categories of this stored state (falls back to layer A when neither layer is
+    /// active).
+    pub fn piano_categories(
+        &self,
+    ) -> (
+        Option<crate::piano::PianoCategory>,
+        Option<crate::piano::PianoCategory>,
+    ) {
+        let a = self
+            .scene
+            .is_layer_active(LayerId::PianoA)
+            .then_some(self.piano_a.category);
+        let b = self
+            .scene
+            .is_layer_active(LayerId::PianoB)
+            .then_some(self.piano_b.category);
+        if a.is_none() && b.is_none() {
+            (Some(self.piano_a.category), None)
+        } else {
+            (a, b)
+        }
+    }
 }
 
 /// Clones `layer` onto the heap with every note released (all 128 note-offs on the copy).
