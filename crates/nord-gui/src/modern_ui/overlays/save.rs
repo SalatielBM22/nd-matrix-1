@@ -31,11 +31,12 @@ pub fn render_save_modal(
         .order(egui::Order::Foreground)
         .show(ctx, |ui| {
             ui.horizontal(|ui| {
-                ui.label(
-                    egui::RichText::new("Save / Create Preset")
-                        .size(12.5)
-                        .strong(),
-                );
+                let heading = if let Some(id) = &modern.save_target_id {
+                    format!("Save / Edit Preset ({id})")
+                } else {
+                    "Save / Create Preset".to_string()
+                };
+                ui.label(egui::RichText::new(heading).size(12.5).strong());
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if close_icon_button(ui).clicked() {
                         open = false;
@@ -132,6 +133,16 @@ pub fn render_save_modal(
                     .desired_rows(2)
                     .desired_width(f32::INFINITY),
             );
+            if modern.save_target_id.is_some() {
+                ui.add_space(4.0);
+                ui.checkbox(
+                    &mut modern.save_overwrite_sound,
+                    "Overwrite saved sound with current panel",
+                )
+                .on_hover_text(
+                    "Uncheck to rename or change bank/category/notes without replacing the preset's saved sound.",
+                );
+            }
             ui.separator();
             ui.horizontal(|ui| {
                 if ui
@@ -152,7 +163,63 @@ pub fn render_save_modal(
                     open = false;
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if gradient_primary_button(ui, "Save as New Preset", 136.0, 26.0).clicked() {
+                    if let Some(target_id) = modern.save_target_id.clone() {
+                        let save_lbl = if modern.save_overwrite_sound {
+                            format!("Overwrite {target_id}")
+                        } else {
+                            format!("Update {target_id}")
+                        };
+                        if gradient_primary_button(ui, &save_lbl, 126.0, 26.0).clicked() {
+                            if modern.save_overwrite_sound {
+                                if let Some(name) = modern.overwrite_user_preset(
+                                    &target_id,
+                                    state.organ_drawbars,
+                                    state.synth_cutoff,
+                                    state.synth_resonance,
+                                ) {
+                                    state.prog_id = target_id.clone();
+                                    state.prog_title = name;
+                                    modern.browser_selected = Some(target_id.clone());
+                                    modern.show_toast(format!("Updated preset {target_id}"), now);
+                                    open = false;
+                                }
+                            } else if let Some(name) = modern.update_user_preset_metadata(&target_id)
+                            {
+                                if state.prog_id == target_id {
+                                    state.prog_title = name;
+                                }
+                                modern.show_toast(format!("Updated preset {target_id}"), now);
+                                open = false;
+                            }
+                        }
+                        if ui
+                            .add_sized(
+                                [96.0, 26.0],
+                                egui::Button::new(
+                                    egui::RichText::new("Save as New")
+                                        .size(10.5)
+                                        .color(theme::text_primary()),
+                                )
+                                .fill(theme::bg_surface_2())
+                                .stroke(Stroke::new(1.0_f32, theme::border_strong()))
+                                .corner_radius(CornerRadius::same(5)),
+                            )
+                            .on_hover_cursor(egui::CursorIcon::PointingHand)
+                            .clicked()
+                        {
+                            let id = modern.save_new_user_preset(
+                                state.organ_drawbars,
+                                state.synth_cutoff,
+                                state.synth_resonance,
+                            );
+                            state.prog_id = id.clone();
+                            state.prog_title = modern.user_presets[0].name.clone();
+                            modern.show_toast(format!("Saved new preset {id}"), now);
+                            open = false;
+                        }
+                    } else if gradient_primary_button(ui, "Save as New Preset", 136.0, 26.0)
+                        .clicked()
+                    {
                         let id = modern.save_new_user_preset(
                             state.organ_drawbars,
                             state.synth_cutoff,
@@ -180,6 +247,10 @@ mod tests {
         let mut state = Stage4PanelState::default();
         let mut modern = ModernUiState::new(true);
         modern.save_modal_open = true;
+        let _ = ctx.run(egui::RawInput::default(), |ctx| {
+            render_save_modal(ctx, &mut state, &mut modern);
+        });
+        modern.save_target_id = Some("U:01".to_string());
         let _ = ctx.run(egui::RawInput::default(), |ctx| {
             render_save_modal(ctx, &mut state, &mut modern);
         });

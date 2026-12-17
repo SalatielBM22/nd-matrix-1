@@ -232,6 +232,8 @@ pub struct ModernUiState {
     pub favorites: HashSet<String>,
 
     pub save_modal_open: bool,
+    pub save_target_id: Option<String>,
+    pub save_overwrite_sound: bool,
     pub save_name: String,
     pub save_bank: String,
     pub save_category: String,
@@ -351,6 +353,8 @@ impl ModernUiState {
             browser_selected: None,
             favorites: HashSet::new(),
             save_modal_open: false,
+            save_target_id: None,
+            save_overwrite_sound: true,
             save_name: String::new(),
             save_bank: "User Library".to_string(),
             save_category: "Split / Layer".to_string(),
@@ -416,6 +420,50 @@ impl ModernUiState {
         self.favorites.contains(key)
     }
 
+    pub fn find_user_preset(&self, id: &str) -> Option<&UserPresetEntry> {
+        self.user_presets.iter().find(|p| p.id == id)
+    }
+
+    /// Opens the Save modal pre-filled for overwriting/editing `target_id` if it is a user preset,
+    /// or saving as a new preset otherwise. `target_is_active` controls whether the modal defaults
+    /// to overwriting the target's sound with the active panel parameters.
+    pub fn open_save_modal_for_current(&mut self, target_id: &str, prog_title: &str) {
+        self.open_save_modal_for_target(target_id, prog_title, true);
+    }
+
+    /// Opens the Save modal for `target_id`, specifying whether `target_id` is the currently
+    /// active program (`target_is_active`). When inactive, sound overwrite defaults to `false`
+    /// so metadata edits preserve the target's saved sound.
+    pub fn open_save_modal_for_target(
+        &mut self,
+        target_id: &str,
+        prog_title: &str,
+        target_is_active: bool,
+    ) {
+        if let Some(up) = self.find_user_preset(target_id).cloned() {
+            self.save_target_id = Some(up.id);
+            self.save_overwrite_sound = target_is_active;
+            self.save_name = up.name;
+            self.save_bank = up.bank;
+            self.save_category = up.category;
+            self.save_notes = up.notes;
+        } else {
+            self.save_target_id = None;
+            self.save_overwrite_sound = true;
+            self.save_name = prog_title.to_string();
+        }
+        self.save_modal_open = true;
+    }
+
+    /// Opens the Save modal in "Save as New Preset" mode.
+    pub fn open_save_modal_new(&mut self, default_name: impl Into<String>) {
+        self.save_target_id = None;
+        self.save_overwrite_sound = true;
+        self.save_name = default_name.into();
+        self.save_notes.clear();
+        self.save_modal_open = true;
+    }
+
     pub fn save_new_user_preset(
         &mut self,
         drawbars: [u8; 9],
@@ -442,8 +490,84 @@ impl ModernUiState {
                 synth_res,
             },
         );
+        self.save_target_id = None;
+        self.save_overwrite_sound = true;
+        self.browser_selected = Some(id.clone());
         self.dirty = false;
         id
+    }
+
+    /// Overwrites an existing user preset (`id`) in-place with the current modal fields and
+    /// sound parameters. Returns the updated preset name if `id` exists.
+    pub fn overwrite_user_preset(
+        &mut self,
+        id: &str,
+        drawbars: [u8; 9],
+        synth_cutoff: f32,
+        synth_res: f32,
+    ) -> Option<String> {
+        let name = if self.save_name.trim().is_empty() {
+            format!("User Patch {}", id)
+        } else {
+            self.save_name.trim().to_string()
+        };
+        let entry = self.user_presets.iter_mut().find(|p| p.id == id)?;
+        entry.name = name.clone();
+        entry.bank = self.save_bank.clone();
+        entry.category = self.save_category.clone();
+        entry.notes = self.save_notes.trim().to_string();
+        entry.drawbars = drawbars;
+        entry.synth_cutoff = synth_cutoff;
+        entry.synth_res = synth_res;
+        self.dirty = false;
+        Some(name)
+    }
+
+    /// Updates only the metadata (name, bank, category, notes) of an existing user preset (`id`),
+    /// preserving its saved sound parameters. Returns the updated preset name if `id` exists.
+    pub fn update_user_preset_metadata(&mut self, id: &str) -> Option<String> {
+        let name = if self.save_name.trim().is_empty() {
+            format!("User Patch {}", id)
+        } else {
+            self.save_name.trim().to_string()
+        };
+        let entry = self.user_presets.iter_mut().find(|p| p.id == id)?;
+        entry.name = name.clone();
+        entry.bank = self.save_bank.clone();
+        entry.category = self.save_category.clone();
+        entry.notes = self.save_notes.trim().to_string();
+        Some(name)
+    }
+
+    /// Overwrites only the sound parameters of an existing user preset (`id`), keeping its
+    /// name, bank, category, and notes intact. Returns the preset name if `id` exists.
+    pub fn overwrite_user_preset_sound(
+        &mut self,
+        id: &str,
+        drawbars: [u8; 9],
+        synth_cutoff: f32,
+        synth_res: f32,
+    ) -> Option<String> {
+        let entry = self.user_presets.iter_mut().find(|p| p.id == id)?;
+        entry.drawbars = drawbars;
+        entry.synth_cutoff = synth_cutoff;
+        entry.synth_res = synth_res;
+        self.dirty = false;
+        Some(entry.name.clone())
+    }
+
+    /// Removes a user preset by `id`, clearing any matching favorite or selection state.
+    pub fn remove_user_preset(&mut self, id: &str) -> Option<UserPresetEntry> {
+        let pos = self.user_presets.iter().position(|p| p.id == id)?;
+        let removed = self.user_presets.remove(pos);
+        self.favorites.remove(id);
+        if self.browser_selected.as_deref() == Some(id) {
+            self.browser_selected = None;
+        }
+        if self.save_target_id.as_deref() == Some(id) {
+            self.save_target_id = None;
+        }
+        Some(removed)
     }
 }
 
@@ -479,6 +603,75 @@ mod tests {
         assert!(!s.dirty);
         assert_eq!(s.user_presets.len(), 1);
         assert_eq!(s.user_presets[0].name, "Warm Split");
+    }
+
+    #[test]
+    fn user_preset_overwrite_edit_and_remove_work() {
+        let mut s = ModernUiState::new(true);
+        s.save_name = "Init Program".into();
+        s.save_bank = "User Library".into();
+        s.save_category = "Split / Layer".into();
+        let id = s.save_new_user_preset([8, 0, 0, 0, 0, 0, 0, 0, 0], 0.5, 0.2);
+        assert_eq!(id, "U:01");
+        s.toggle_favorite(&id);
+        s.browser_selected = Some(id.clone());
+
+        // Open save modal for existing preset pre-fills fields and sets target id
+        s.open_save_modal_for_current(&id, "Init Program");
+        assert_eq!(s.save_target_id.as_deref(), Some("U:01"));
+        assert_eq!(s.save_name, "Init Program");
+
+        // Overwrite in-place updates name, category, notes, and sound params without creating U:02
+        s.save_name = "Gospel B3".into();
+        s.save_category = "B3 Organ".into();
+        s.save_notes = "Leslie fast".into();
+        s.dirty = true;
+        let updated = s.overwrite_user_preset("U:01", [8, 8, 8, 8, 0, 0, 0, 0, 8], 0.85, 0.4);
+        assert_eq!(updated.as_deref(), Some("Gospel B3"));
+        assert!(!s.dirty);
+        assert_eq!(s.user_presets.len(), 1);
+        assert_eq!(s.user_presets[0].id, "U:01");
+        assert_eq!(s.user_presets[0].name, "Gospel B3");
+        assert_eq!(s.user_presets[0].category, "B3 Organ");
+        assert_eq!(s.user_presets[0].notes, "Leslie fast");
+        assert_eq!(s.user_presets[0].drawbars, [8, 8, 8, 8, 0, 0, 0, 0, 8]);
+        assert!((s.user_presets[0].synth_cutoff - 0.85).abs() < 1e-6);
+
+        // Removing clears preset, favorite, browser_selected, and save_target_id
+        let removed = s.remove_user_preset("U:01").expect("removed");
+        assert_eq!(removed.name, "Gospel B3");
+        assert!(s.user_presets.is_empty());
+        assert!(!s.is_favorite("U:01"));
+        assert!(s.browser_selected.is_none());
+        assert!(s.save_target_id.is_none());
+    }
+
+    #[test]
+    fn editing_inactive_user_preset_preserves_saved_sound_and_save_updates_selection() {
+        let mut s = ModernUiState::new(true);
+        s.save_name = "First".into();
+        let id1 = s.save_new_user_preset([8, 8, 0, 0, 0, 0, 0, 0, 0], 0.4, 0.1);
+        assert_eq!(s.browser_selected.as_deref(), Some("U:01"));
+
+        s.save_name = "Second".into();
+        let id2 = s.save_new_user_preset([0, 0, 8, 8, 0, 0, 0, 0, 0], 0.9, 0.7);
+        assert_eq!(id2, "U:02");
+        assert_eq!(s.browser_selected.as_deref(), Some("U:02"));
+
+        // Editing inactive U:01 defaults save_overwrite_sound to false and preserves its sound
+        s.open_save_modal_for_target(&id1, "Second", false);
+        assert_eq!(s.save_target_id.as_deref(), Some("U:01"));
+        assert!(!s.save_overwrite_sound);
+        s.save_name = "First Renamed".into();
+        s.save_notes = "Kept sound".into();
+        assert_eq!(
+            s.update_user_preset_metadata(&id1).as_deref(),
+            Some("First Renamed")
+        );
+        let u1 = s.find_user_preset(&id1).expect("U:01 exists");
+        assert_eq!(u1.name, "First Renamed");
+        assert_eq!(u1.drawbars, [8, 8, 0, 0, 0, 0, 0, 0, 0]);
+        assert!((u1.synth_cutoff - 0.4).abs() < 1e-6);
     }
 
     #[test]

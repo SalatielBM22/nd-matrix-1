@@ -6,7 +6,8 @@ use crate::audio::{AudioCommand, AudioHandle, OrganEdit};
 use crate::library::BackupLibraryState;
 use crate::modern_ui::state::{BrowserScope, ModernUiState, PickTarget};
 use crate::modern_ui::theme::{
-    self, dim_accent, ACCENT_FX, ACCENT_GOLD, ACCENT_ORGAN, ACCENT_PIANO, ACCENT_SYNTH, TEXT_MUTED,
+    self, dim_accent, ACCENT_FX, ACCENT_GOLD, ACCENT_ORGAN, ACCENT_PIANO, ACCENT_SYNTH,
+    ACCENT_WARN, TEXT_MUTED,
 };
 use crate::modern_ui::widgets::{close_icon_button, star_button};
 use crate::panel::Stage4PanelState;
@@ -219,8 +220,7 @@ pub fn render_preset_browser(
                         .clicked()
                     {
                         modern.browser_open = false;
-                        modern.save_modal_open = true;
-                        modern.save_name = "Init Program".to_string();
+                        modern.open_save_modal_new("Init Program");
                     }
                     let fav_fill = if modern.browser_fav_only {
                         dim_accent(ACCENT_GOLD, 36)
@@ -272,6 +272,9 @@ pub fn render_preset_browser(
             let mut load_section_preset: Option<(PresetSection, String, bool)> = None;
             let mut toggle_fav_key: Option<String> = None;
             let mut select_key: Option<String> = None;
+            let mut edit_user_id: Option<String> = None;
+            let mut overwrite_user_id: Option<String> = None;
+            let mut delete_user_id: Option<String> = None;
 
             let body_h = (win_h - 106.0).max(200.0);
             let total_w = win_w - 24.0;
@@ -368,7 +371,7 @@ pub fn render_preset_browser(
                                     let is_fav = modern.favorites.contains(item.fav_key());
                                     let sel =
                                         modern.browser_selected.as_deref() == Some(item.fav_key());
-                                    let (fav_hit, clicked, dbl) = preset_row(
+                                    let (fav_hit, clicked, dbl, row_resp) = preset_row(
                                         ui,
                                         item.badge(),
                                         item.title(),
@@ -376,6 +379,24 @@ pub fn render_preset_browser(
                                         is_fav,
                                         sel,
                                     );
+                                    if let BrowserItem::UserPreset { id, .. } = item {
+                                        let uid = id.clone();
+                                        row_resp.context_menu(|ui| {
+                                            if ui.button("Edit / Overwrite...").clicked() {
+                                                edit_user_id = Some(uid.clone());
+                                                ui.close_menu();
+                                            }
+                                            if ui.button("Overwrite with Current").clicked() {
+                                                overwrite_user_id = Some(uid.clone());
+                                                ui.close_menu();
+                                            }
+                                            ui.separator();
+                                            if ui.button("Delete Preset").clicked() {
+                                                delete_user_id = Some(uid.clone());
+                                                ui.close_menu();
+                                            }
+                                        });
+                                    }
                                     if fav_hit {
                                         toggle_fav_key = Some(item.fav_key().to_string());
                                     }
@@ -523,6 +544,18 @@ pub fn render_preset_browser(
                         inspector_kv(ui, "Piano", pno_name.to_string(), ACCENT_PIANO);
                         inspector_kv(ui, "Synth", syn_name.to_string(), ACCENT_SYNTH);
                         inspector_kv(ui, "Tempo", format!("{:.0} BPM", modern.bpm), theme::text_primary());
+                        let selected_user = modern.find_user_preset(&state.prog_id).cloned();
+                        if let Some(up) = &selected_user {
+                            inspector_kv(ui, "Category", up.category.clone(), theme::text_primary());
+                            if !up.notes.is_empty() {
+                                ui.add_space(4.0);
+                                ui.label(
+                                    egui::RichText::new(&up.notes)
+                                        .size(9.5)
+                                        .color(TEXT_MUTED),
+                                );
+                            }
+                        }
                         ui.add_space(12.0);
                         if ui
                             .add_sized(
@@ -531,9 +564,61 @@ pub fn render_preset_browser(
                             )
                             .clicked()
                         {
-                            modern.save_modal_open = true;
-                            modern.save_name = format!("{} Copy", state.prog_title);
+                            modern.open_save_modal_new(format!("{} Copy", state.prog_title));
                             keep_open = false;
+                        }
+                        if let Some(up) = selected_user {
+                            ui.add_space(6.0);
+                            let confirm_del_id = egui::Id::new("ndm1_browser_confirm_del");
+                            let pending_del: Option<String> =
+                                ctx.data(|d| d.get_temp(confirm_del_id).unwrap_or(None));
+                            let confirming = pending_del.as_deref() == Some(up.id.as_str());
+                            let btn_w = ((ui.available_width() - 6.0) * 0.5).max(60.0);
+                            ui.horizontal(|ui| {
+                                ui.spacing_mut().item_spacing.x = 6.0;
+                                if ui
+                                    .add_sized([btn_w, 26.0], egui::Button::new("Edit / Overwrite"))
+                                    .on_hover_cursor(egui::CursorIcon::PointingHand)
+                                    .clicked()
+                                {
+                                    edit_user_id = Some(up.id.clone());
+                                    ctx.data_mut(|d| {
+                                        d.insert_temp::<Option<String>>(confirm_del_id, None);
+                                    });
+                                }
+                                let del_label = if confirming { "Confirm?" } else { "Delete" };
+                                if ui
+                                    .add_sized(
+                                        [btn_w, 26.0],
+                                        egui::Button::new(
+                                            egui::RichText::new(del_label)
+                                                .size(10.5)
+                                                .color(ACCENT_WARN),
+                                        )
+                                        .fill(dim_accent(
+                                            ACCENT_WARN,
+                                            if confirming { 46 } else { 20 },
+                                        ))
+                                        .stroke(Stroke::new(
+                                            1.0_f32,
+                                            dim_accent(ACCENT_WARN, if confirming { 180 } else { 90 }),
+                                        )),
+                                    )
+                                    .on_hover_cursor(egui::CursorIcon::PointingHand)
+                                    .clicked()
+                                {
+                                    if confirming {
+                                        delete_user_id = Some(up.id.clone());
+                                        ctx.data_mut(|d| {
+                                            d.insert_temp::<Option<String>>(confirm_del_id, None);
+                                        });
+                                    } else {
+                                        ctx.data_mut(|d| {
+                                            d.insert_temp(confirm_del_id, Some(up.id.clone()));
+                                        });
+                                    }
+                                }
+                            });
                         }
                     },
                 );
@@ -541,6 +626,34 @@ pub fn render_preset_browser(
                 });
 
             // Apply interactions
+            if let Some(id) = edit_user_id {
+                modern.open_save_modal_for_target(&id, &state.prog_title, state.prog_id == id);
+                keep_open = false;
+            }
+            if let Some(id) = overwrite_user_id {
+                if let Some(name) = modern.overwrite_user_preset_sound(
+                    &id,
+                    state.organ_drawbars,
+                    state.synth_cutoff,
+                    state.synth_resonance,
+                ) {
+                    state.prog_id = id.clone();
+                    state.prog_title = name.clone();
+                    modern.show_toast(format!("Overwrote {id} · {name}"), now);
+                }
+            }
+            if let Some(id) = delete_user_id {
+                if let Some(removed) = modern.remove_user_preset(&id) {
+                    if state.prog_id == id {
+                        state.prog_id = "NEW".to_string();
+                        modern.dirty = true;
+                    }
+                    modern.show_toast(
+                        format!("Deleted {} · {}", removed.id, removed.name),
+                        now,
+                    );
+                }
+            }
             if let Some(k) = toggle_fav_key {
                 modern.toggle_favorite(&k);
             }
@@ -1472,74 +1585,78 @@ fn preset_row(
     hover_extra: Option<&str>,
     is_fav: bool,
     selected: bool,
-) -> (bool, bool, bool) {
+) -> (bool, bool, bool, egui::Response) {
     let mut fav_clicked = false;
     let mut row_clicked = false;
     let mut row_dbl = false;
-    ui.horizontal(|ui| {
-        if star_button(ui, is_fav).clicked() {
-            fav_clicked = true;
-        }
-        let w = ui.available_width().max(120.0);
-        let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, 24.0), egui::Sense::click());
-        let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
-        let p = ui.painter();
-        let fill = if selected {
-            dim_accent(ACCENT_PIANO, 34)
-        } else if resp.hovered() {
-            theme::bg_surface_2()
-        } else {
-            Color32::TRANSPARENT
-        };
-        if fill != Color32::TRANSPARENT {
-            p.rect_filled(rect, CornerRadius::same(5), fill);
-        }
-        if selected {
-            p.rect_stroke(
-                rect,
-                CornerRadius::same(5),
-                Stroke::new(1.0_f32, dim_accent(ACCENT_PIANO, 120)),
-                egui::StrokeKind::Inside,
+    let row_resp = ui
+        .horizontal(|ui| {
+            if star_button(ui, is_fav).clicked() {
+                fav_clicked = true;
+            }
+            let w = ui.available_width().max(120.0);
+            let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, 24.0), egui::Sense::click());
+            let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
+            let p = ui.painter();
+            let fill = if selected {
+                dim_accent(ACCENT_PIANO, 34)
+            } else if resp.hovered() {
+                theme::bg_surface_2()
+            } else {
+                Color32::TRANSPARENT
+            };
+            if fill != Color32::TRANSPARENT {
+                p.rect_filled(rect, CornerRadius::same(5), fill);
+            }
+            if selected {
+                p.rect_stroke(
+                    rect,
+                    CornerRadius::same(5),
+                    Stroke::new(1.0_f32, dim_accent(ACCENT_PIANO, 120)),
+                    egui::StrokeKind::Inside,
+                );
+            }
+            let b_rect =
+                egui::Rect::from_min_size(rect.min + Vec2::new(4.0, 4.0), Vec2::new(38.0, 16.0));
+            p.rect_filled(b_rect, CornerRadius::same(3), dim_accent(ACCENT_PIANO, 30));
+            p.text(
+                b_rect.center(),
+                egui::Align2::CENTER_CENTER,
+                badge,
+                egui::FontId::monospace(9.5),
+                ACCENT_PIANO,
             );
-        }
-        let b_rect =
-            egui::Rect::from_min_size(rect.min + Vec2::new(4.0, 4.0), Vec2::new(38.0, 16.0));
-        p.rect_filled(b_rect, CornerRadius::same(3), dim_accent(ACCENT_PIANO, 30));
-        p.text(
-            b_rect.center(),
-            egui::Align2::CENTER_CENTER,
-            badge,
-            egui::FontId::monospace(9.5),
-            ACCENT_PIANO,
-        );
-        // Reserve right side for the 4 colored engine indicator dots so text never overlaps them.
-        let dots_left = rect.right() - 40.0;
-        let text_left = b_rect.right() + 8.0;
-        let max_title_w = (dots_left - 6.0 - text_left).max(16.0);
-        let elided = paint_truncated_text(
-            ui,
-            p,
-            egui::Pos2::new(text_left, rect.center().y),
-            max_title_w,
-            title,
-            egui::FontId::proportional(11.0),
-            theme::text_primary(),
-        );
-        // 4 colored engine indicator dots on right (Amber / Sky / Violet / Emerald)
-        let cols = [ACCENT_ORGAN, ACCENT_PIANO, ACCENT_SYNTH, ACCENT_FX];
-        for (i, col) in cols.iter().enumerate() {
-            let cx = rect.right() - 34.0 + (i as f32) * 8.0;
-            p.circle_filled(egui::Pos2::new(cx, rect.center().y), 2.5, *col);
-        }
-        row_clicked = resp.clicked();
-        row_dbl = resp.double_clicked();
-        if let Some(tip) = hover_extra {
-            resp.on_hover_text(tip);
-        } else if elided {
-            resp.on_hover_text(title);
-        }
-    });
-    (fav_clicked, row_clicked, row_dbl)
+            // Reserve right side for the 4 colored engine indicator dots so text never overlaps them.
+            let dots_left = rect.right() - 40.0;
+            let text_left = b_rect.right() + 8.0;
+            let max_title_w = (dots_left - 6.0 - text_left).max(16.0);
+            let elided = paint_truncated_text(
+                ui,
+                p,
+                egui::Pos2::new(text_left, rect.center().y),
+                max_title_w,
+                title,
+                egui::FontId::proportional(11.0),
+                theme::text_primary(),
+            );
+            // 4 colored engine indicator dots on right (Amber / Sky / Violet / Emerald)
+            let cols = [ACCENT_ORGAN, ACCENT_PIANO, ACCENT_SYNTH, ACCENT_FX];
+            for (i, col) in cols.iter().enumerate() {
+                let cx = rect.right() - 34.0 + (i as f32) * 8.0;
+                p.circle_filled(egui::Pos2::new(cx, rect.center().y), 2.5, *col);
+            }
+            row_clicked = resp.clicked();
+            row_dbl = resp.double_clicked();
+            if let Some(tip) = hover_extra {
+                resp.on_hover_text(tip)
+            } else if elided {
+                resp.on_hover_text(title)
+            } else {
+                resp
+            }
+        })
+        .inner;
+    (fav_clicked, row_clicked, row_dbl, row_resp)
 }
 
 fn inspector_kv(ui: &mut Ui, key: &str, val: String, val_color: Color32) {
@@ -1961,5 +2078,10 @@ mod tests {
                 render_preset_browser(ctx, &mut state, &mut modern, &audio, &mut library);
             });
         }
+        modern.browser_scope = BrowserScope::All;
+        modern.browser_selected = Some("U:01".to_string());
+        let _ = ctx.run(egui::RawInput::default(), |ctx| {
+            render_preset_browser(ctx, &mut state, &mut modern, &audio, &mut library);
+        });
     }
 }
