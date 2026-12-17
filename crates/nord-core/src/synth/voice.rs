@@ -53,6 +53,10 @@ pub struct SynthVoice {
     pub sample_step: f64,
     pub sample_lp_state: f32,
     pub sample_lp_state_right: f32,
+    /// `Fm` oscillator, opt-in `fw_fm_voice`: the firmware voice and its resampler
+    /// (`fw_fm::FmVoiceStream`). `None` outside that path, or when the layer's `(bank, category,
+    /// wave)` do not name a captured FM type.
+    pub fw_fm: Option<FmVoiceStream>,
 }
 
 impl Default for SynthVoice {
@@ -94,6 +98,7 @@ impl Default for SynthVoice {
             sample_step: 1.0,
             sample_lp_state: 0.0,
             sample_lp_state_right: 0.0,
+            fw_fm: None,
         }
     }
 }

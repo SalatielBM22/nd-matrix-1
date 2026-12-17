@@ -82,6 +82,16 @@ fn apply_oscillator(synth: &mut SynthLayer, dec: &SynthLayerDecoded) {
     synth.fm_ratio = FM_RATIOS[usize::from(dec.wave_id) % FM_RATIOS.len()];
     synth.fm_feedback = if (dec.wave_id & 1) != 0 { 0.25 } else { 0.0 };
     synth.fm_sub_amount = if dec.osc_category > 0 { 0.35 } else { 0.0 };
+    // `fw_fm_voice` (opt-in, D305): `osc_type` is `FmProgram::select`'s `bank` (1 = FM-H, 2 =
+    // FM-I), `osc_category` its `category`; `wave_id` already carries the raw `osc_wave` for `Fm`
+    // layers (`map_osc_mode_and_wave`). Built once here (not the audio thread, not per voice,
+    // TD-05): `None` outside `Fm` mode or when the selection has no captured table. An edit that
+    // replaces this on an already-sounding voice is safe: `render.rs` re-reads `fw_fm_program`
+    // every sample and resets a voice's stream (`FmVoiceStream::sync_type`) if its strip type no
+    // longer matches, instead of running the old stage function against the new table.
+    synth.fw_fm_program = (dec.osc_mode == SynthOscMode::Fm)
+        .then(|| crate::synth::FmProgram::select(dec.osc_type, dec.osc_category, dec.wave_id))
+        .flatten();
     set_osc_ctrl(synth, ctrl_norm, pulse_base_width(dec));
     synth.wavetable_index = dec.wave_id % (NUM_WAVETABLES as u8);
     synth.pitch_cents = f32::from(dec.pitch_fine_cents) + 100.0 * f32::from(dec.pitch_coarse_semi);
@@ -372,6 +382,8 @@ mod tests {
         assert!((fm.fm_ratio - FM_RATIOS[11]).abs() < 1e-6);
         assert!((fm.fm_feedback - 0.25).abs() < 1e-6);
         assert!((fm.fm_sub_amount - 0.35).abs() < 1e-6);
+        // `osc_type` 0 (this layer's default) is neither FM bank: no captured table (D305).
+        assert!(fm.fw_fm_program.is_none());
 
         let p33 = apply(&SynthLayerDecoded {
             waveform: VaWaveform::Pulse,
@@ -387,5 +399,41 @@ mod tests {
             ..Default::default()
         });
         assert!((p10.pulse_width - 0.10).abs() < 1e-6);
+    }
+
+    #[test]
+    fn fm_h_or_fm_i_builds_the_layer_constant_fw_fm_program_opt_in_d305() {
+        let h = apply(&SynthLayerDecoded {
+            osc_mode: SynthOscMode::Fm,
+            osc_type: 1,
+            osc_category: 0,
+            wave_id: 8,
+            ..Default::default()
+        });
+        assert!(
+            h.fw_fm_program.is_some(),
+            "FM-H wave 8 has a captured table"
+        );
+
+        let i = apply(&SynthLayerDecoded {
+            osc_mode: SynthOscMode::Fm,
+            osc_type: 2,
+            osc_category: 2,
+            wave_id: 12,
+            ..Default::default()
+        });
+        assert!(
+            i.fw_fm_program.is_some(),
+            "FM-I wave 12 has a captured table"
+        );
+
+        // Not an `Fm` layer: no program is built even with valid bank/wave bits lying around.
+        let analog = apply(&SynthLayerDecoded {
+            osc_mode: SynthOscMode::Analog,
+            osc_type: 1,
+            wave_id: 8,
+            ..Default::default()
+        });
+        assert!(analog.fw_fm_program.is_none());
     }
 }

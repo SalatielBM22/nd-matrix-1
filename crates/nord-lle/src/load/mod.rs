@@ -97,6 +97,17 @@ pub fn read_dir(dir: &Path) -> Result<Images, String> {
     })
 }
 
+/// Opt-in env var enabling the SHARC+ FIR0 accelerator on PNO core 1 (`core::periph::fir_accel`).
+pub const FIR_ACCEL_ENV: &str = "NS4_LLE_FIR_ACCEL";
+
+/// Whether an env var string enables an opt-in LLE feature (default off).
+pub fn fir_accel_enabled_value(val: Option<&str>) -> bool {
+    matches!(
+        val.map(str::trim),
+        Some("1" | "true" | "TRUE" | "yes" | "YES" | "on" | "ON")
+    )
+}
+
 /// Peripheral models a preset needs when the ARM drives it (`arm_dsp_live.py` flags: `--epdma` on
 /// the tone chips, which would otherwise fault on `DM(0x3E021)`, `org-system-run.md` s1; the
 /// external-port chain on SMP for the page refill, `smp-page-refill.md`). ASSUMED for FX and SY:
@@ -105,6 +116,8 @@ pub fn periph_for(preset: &str) -> PeriphOpts {
     PeriphOpts {
         epdma: matches!(preset, "pno" | "org" | "org1"),
         epchain: preset == "smp",
+        fir_accel: preset == "pno"
+            && fir_accel_enabled_value(std::env::var(FIR_ACCEL_ENV).ok().as_deref()),
         // FX, PNO and ORG run on an ADSP-2157x (SHARC+); SY1SY2 and SMP on an ADSP-21489
         sharc_plus: !matches!(preset, "sy" | "smp"),
         ..PeriphOpts::default()
@@ -231,6 +244,8 @@ mod tests {
     fn tone_chips_get_the_epdma_model_and_smp_the_chain() {
         assert!(periph_for("org").epdma && periph_for("pno").epdma && periph_for("org1").epdma);
         assert!(periph_for("smp").epchain && !periph_for("smp").epdma);
+        assert!(!fir_accel_enabled_value(None) && !fir_accel_enabled_value(Some("0")));
+        assert!(fir_accel_enabled_value(Some("1")) && fir_accel_enabled_value(Some(" true ")));
         assert_eq!(
             periph_for("fx1"),
             PeriphOpts {

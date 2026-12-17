@@ -148,6 +148,14 @@ pub fn words_of_type(t: usize) -> Option<&'static PWords> {
     tables().by_type.get(t).filter(|w| !w.words.is_empty())
 }
 
+/// Forces the committed P-word and type-map CSV parse (a heap allocation) before the first
+/// rendered sample: every caller of [`words_of_type`] / [`type_of`] (the `Fm` and opt-in ANALOG
+/// `--synth-p verified` paths) otherwise pays for it lazily on first use, which can land inside
+/// the audio thread (CodeRabbit, PR #866; `synth_fw_fm`'s own warm-up is `fw_fm::prepare_fm`).
+pub fn prepare_p_words() {
+    let _ = tables();
+}
+
 /// The words of an ANALOG `(category, wave)` pair.
 pub fn words_for(category: u8, wave: u8) -> Option<&'static PWords> {
     words_of_type(type_of(category, wave)?)

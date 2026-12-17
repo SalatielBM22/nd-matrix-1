@@ -19,6 +19,7 @@ pub mod access_log;
 pub mod dma;
 pub mod epchain;
 pub mod epdma;
+pub mod fir_accel;
 pub mod l2;
 pub mod ringdma;
 pub mod sec;
@@ -36,6 +37,7 @@ pub mod sc57x;
 pub use access_log::AccessLog;
 pub use epchain::EpChain;
 pub use epdma::EpDma;
+pub use fir_accel::FirAccel;
 pub use ringdma::RingDma;
 pub use sc57x::Sc57x;
 pub use spi_boot::SpiBoot;
@@ -60,6 +62,8 @@ pub struct Periph {
     pub log: Option<AccessLog>,
     /// PNO core 1 Leslie history-ring restart (opt-in, `Core::enable_ringdma`, D126).
     pub ringdma: Option<RingDma>,
+    /// SHARC+ FIR0 accelerator (opt-in, `Core::enable_fir_accel`).
+    pub fir_accel: Option<FirAccel>,
 }
 
 #[cfg(test)]
@@ -71,6 +75,6 @@ mod tests {
         let p = Periph::default();
         assert!(p.sc57x.is_none() && p.boot.is_none());
         assert!(p.epdma.is_none() && p.log.is_none() && p.ringdma.is_none());
-        assert!(p.epchain.is_none());
+        assert!(p.epchain.is_none() && p.fir_accel.is_none());
     }
 }

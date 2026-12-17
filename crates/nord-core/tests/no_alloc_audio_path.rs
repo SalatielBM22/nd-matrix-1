@@ -201,6 +201,43 @@ fn worst_case_polyphony_with_fx_and_multi_out_never_touches_the_heap() {
     );
 }
 
+/// D305: the opt-in firmware FM voice (`SynthLayer::fw_fm_voice`) builds `fw_fm::FmVoiceStream`
+/// once per `note_on` (a stack copy of the voice's phase state, not a heap allocation; the table
+/// is the layer-constant `fw_fm_program`, built once outside the audio thread) and its per-sample
+/// `render_frame` path touches no heap either.
+#[test]
+fn the_firmware_fm_voice_never_touches_the_heap() {
+    use nord_core::synth::{FmProgram, SynthLayer, SynthOscMode};
+    let mut s = SynthLayer::new(48_000.0);
+    s.osc_mode = SynthOscMode::Fm;
+    s.fw_fm_voice = true;
+    // Normally built by the decoded-layer import (`synth_params.rs`), not the audio thread.
+    s.fw_fm_program = FmProgram::select(1, 0, 8);
+    assert!(
+        s.fw_fm_program.is_some(),
+        "FM-H wave 8 has a captured table"
+    );
+    // Warm-up (unarmed): `FmProgram::select` lazily parses the committed P-word and FM-table CSVs
+    // into `OnceLock`s the first time any FM type is built; every later `select` reads the cache.
+    s.note_on(60, 100);
+    s.render_frame();
+    s.note_off(60);
+    for _ in 0..50 {
+        s.render_frame();
+    }
+    let calls = count_allocator_calls(|| {
+        s.note_on(60, 100);
+        for _ in 0..2000 {
+            std::hint::black_box(s.render_frame());
+        }
+        s.note_off(60);
+        for _ in 0..2000 {
+            std::hint::black_box(s.render_frame());
+        }
+    });
+    assert_eq!(calls, 0, "firmware FM voice made {calls} allocator calls");
+}
+
 /// D95: the firmware Mod 2 stages (`FirmwareFx::mod2`, ENS and SPIN among them) allocate only
 /// when the type changes; rate and amount changes and steady rendering touch no heap.
 #[test]

@@ -19,8 +19,8 @@
 use crate::core::periph::access_log::Access;
 use crate::core::Core;
 
-/// Whether each model is attached: `sc57x`, `boot`, `epdma`, `epchain`, `ringdma`.
-pub(super) fn models(c: &Core) -> [bool; 5] {
+/// Whether each model is attached: `sc57x`, `boot`, `epdma`, `epchain`, `ringdma`, `fir_accel`.
+pub(super) fn models(c: &Core) -> [bool; 6] {
     match c.periph.as_deref() {
         Some(p) => [
             p.sc57x.is_some(),
@@ -28,8 +28,9 @@ pub(super) fn models(c: &Core) -> [bool; 5] {
             p.epdma.is_some(),
             p.epchain.is_some(),
             p.ringdma.is_some(),
+            p.fir_accel.is_some(),
         ],
-        None => [false; 5],
+        None => [false; 6],
     }
 }
 
@@ -49,29 +50,30 @@ mod tests {
     #[test]
     fn a_core_without_peripherals_shows_no_model_and_no_census() {
         let c = Core::new(&[]);
-        assert_eq!((models(&c), log(&c)), ([false; 5], None));
+        assert_eq!((models(&c), log(&c)), ([false; 6], None));
     }
 
     #[test]
     fn each_model_and_the_census_show_up_in_their_own_slot() {
-        let enable: [fn(&mut Core); 5] = [
+        let enable: [fn(&mut Core); 6] = [
             |c| c.enable_sc57x(0),
             |c| c.enable_spi_boot(Vec::new()),
             Core::enable_epdma,
             Core::enable_epchain,
             Core::enable_ringdma,
+            Core::enable_fir_accel,
         ];
         for (slot, f) in enable.iter().enumerate() {
             let mut c = Core::new(&[]);
             f(&mut c);
-            let mut want = [false; 5];
+            let mut want = [false; 6];
             want[slot] = true;
             assert_eq!(models(&c), want, "slot {slot}");
             assert_eq!(log(&c), None, "a model is not the census");
         }
         let mut c = Core::new(&[]);
         c.enable_access_log();
-        assert_eq!((models(&c), log(&c)), ([false; 5], Some(Vec::new())));
+        assert_eq!((models(&c), log(&c)), ([false; 6], Some(Vec::new())));
     }
 
     #[test]
