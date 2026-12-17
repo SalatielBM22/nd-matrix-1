@@ -198,3 +198,72 @@ fn the_first_duck_falls_on_the_clock_start() {
     let first_low = g.iter().position(|x| *x < 0.5).expect("a duck in 1 s");
     assert!(first_low < 240, "first duck at frame {first_low}");
 }
+
+// ---- opt-in `pump_clock_law` (D316): the PNO word lives in the chain, not in the stage ----
+
+fn law_chain(ty: u8, beats: Option<f32>) -> LayerFxChain {
+    let mut fx = pump(ty, beats, 120.0);
+    fx.firmware_fx.pump_clock_law = true;
+    fx
+}
+
+fn run(fx: &mut LayerFxChain, frames: usize) {
+    for _ in 0..frames {
+        fx.process_frame_with_bpm([1.0, 1.0], 120.0);
+    }
+}
+
+/// Clock word as the stage sees it after `frames` more frames.
+fn word(fx: &mut LayerFxChain) -> f64 {
+    let st = fx.fw_mod1_rest.as_ref().expect("PUMP stage built");
+    f64::from(st.clock_word()) / 4_294_967_296.0
+}
+
+/// 120 BPM, 48 kHz: one beat is 24,000 frames; the word is `beats / 32` of a wrap.
+fn beats_of(w: f64) -> f64 {
+    w * 32.0
+}
+
+#[test]
+fn the_law_clock_does_not_restart_at_a_sync_switch() {
+    let mut fx = law_chain(10, Some(1.0));
+    run(&mut fx, 30_000);
+    fx.mod1_sync_beats = None;
+    run(&mut fx, 1_000);
+    fx.mod1_sync_beats = Some(1.0);
+    run(&mut fx, 8);
+    let b = beats_of(word(&mut fx));
+    assert!((b - 31_008.0 / 24_000.0).abs() < 0.01, "{b} beats");
+    // The default model restarts the word at the switch.
+    let mut d = pump(10, Some(1.0), 120.0);
+    run(&mut d, 30_000);
+    d.mod1_sync_beats = None;
+    run(&mut d, 1_000);
+    d.mod1_sync_beats = Some(1.0);
+    run(&mut d, 8);
+    assert!(beats_of(word(&mut d)) < 0.01);
+}
+
+#[test]
+fn the_law_clock_runs_before_the_first_sync() {
+    let mut fx = law_chain(10, None);
+    run(&mut fx, 12_000);
+    fx.mod1_sync_beats = Some(1.0);
+    run(&mut fx, 8);
+    let b = beats_of(word(&mut fx));
+    assert!((b - 12_008.0 / 24_000.0).abs() < 0.01, "{b} beats");
+}
+
+#[test]
+fn the_law_clock_keeps_running_with_mod1_off_and_across_a_pump_type_change() {
+    let mut fx = law_chain(10, Some(1.0));
+    run(&mut fx, 6_000);
+    fx.mod1_type = Mod1Type::Off;
+    run(&mut fx, 12_000);
+    fx.mod1_type = Mod1Type::Pump;
+    run(&mut fx, 6_000);
+    fx.mod1_type_raw = Some(11); // PUMP 10 -> 11 rebuilds the stage
+    run(&mut fx, 8);
+    let b = beats_of(word(&mut fx));
+    assert!((b - 24_008.0 / 24_000.0).abs() < 0.01, "{b} beats");
+}

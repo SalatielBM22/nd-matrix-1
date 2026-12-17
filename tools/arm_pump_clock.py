@@ -68,7 +68,9 @@ def capture(program: Path, ticks: int) -> None:  # pragma: no cover - needs unic
     session.load_eeproms(apl.build_image(eeprom, program.read_bytes(), "p"))
     kd.install_board_present(session.emu)
     abt.real_port_capture(session.emu)
-    session.boot()
+    pc = session.boot()
+    if pc != ast.MAIN_LOOP:
+        sys.exit(f"boot stopped at {pc:#x}, not the main loop: capture is incomplete")
 
     def show(tag: str) -> None:
         for m in session.emu.messages:
@@ -78,7 +80,9 @@ def capture(program: Path, ticks: int) -> None:  # pragma: no cover - needs unic
     show("boot")
     session.emu.clear_messages()
     for n in range(ticks):
-        ast.run_ticking(session.emu, ast.INSNS_PER_TICK, per_tick=ast.INSNS_PER_TICK)
+        _, err = ast.run_ticking(session.emu, ast.INSNS_PER_TICK, per_tick=ast.INSNS_PER_TICK)
+        if err:
+            sys.exit(f"tick {n} failed: {err}: capture is incomplete")
         show(f"t{n}")
         session.emu.clear_messages()
 
@@ -97,6 +101,8 @@ def live(image: Path, exe: Path, r1_values: list[int]) -> None:  # pragma: no co
     def cmd(line: str) -> str:
         proc.stdin.write(line + "\n")
         proc.stdin.flush()
+        if line.startswith("M "):  # `M` poke has no reply line
+            return ""
         return proc.stdout.readline().strip()
 
     proc.stdout.readline()  # READY

@@ -107,6 +107,7 @@ impl LayerFxChain {
             Some(st) if st.ty() == ty => {
                 st.set_exact_laws(self.firmware_fx.mod_fx_laws);
                 st.set_exact_clock(self.firmware_fx.pump_clock_law);
+                st.set_clock_word(self.pump_clock_word);
                 st.set_clock_period(clock_period);
                 st.set_params(rate, amount);
             }
@@ -122,6 +123,7 @@ impl LayerFxChain {
                 if let Some(st) = slot {
                     st.set_exact_laws(self.firmware_fx.mod_fx_laws);
                     st.set_exact_clock(self.firmware_fx.pump_clock_law);
+                    st.set_clock_word(self.pump_clock_word);
                     st.set_clock_period(clock_period);
                     st.set_params(rate, amount);
                 }

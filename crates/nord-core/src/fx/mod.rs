@@ -409,6 +409,10 @@ pub struct LayerFxChain {
     fw_reverb_multi: Option<Box<FwReverbMulti>>,
     fw_comp_amount: f32,
     clock_bpm: f32,
+    /// Opt-in `FirmwareFx::pump_clock_law`: the PNO clock word, owned by the chain so it runs on
+    /// every processed frame (Mod 1 off, PUMP type change, not yet synced) like the DSP's.
+    pump_clock: fw_pump_clock::FwClock,
+    pump_clock_word: u32,
     /// Opt-in skip of the rack while its layer is silent (`set_idle_skip`), default off.
     idle: idle_skip::IdleSkip,
     dyn1: mod1_dynamic::Mod1Dyn,
@@ -532,6 +536,8 @@ impl LayerFxChain {
             fw_reverb_multi: None,
             fw_comp_amount: 0.0,
             clock_bpm: 120.0,
+            pump_clock: fw_pump_clock::FwClock::default(),
+            pump_clock_word: 0,
             idle: idle_skip::IdleSkip::default(),
             dyn1: mod1_dynamic::Mod1Dyn::new(),
             spin: mod2_spin::SpinState::new(),
@@ -656,6 +662,14 @@ impl LayerFxChain {
 
     /// Processes a single stereo frame `[left, right]` through all 5 layer FX stages at `bpm`.
     pub fn process_frame_with_bpm(&mut self, frame: [f32; 2], bpm: f32) -> [f32; 2] {
+        if self.firmware_fx.pump_clock_law {
+            // The PNO accumulator never stops: it steps on every frame, skipped or bypassed.
+            self.pump_clock_word = self.pump_clock.advance(
+                1.0,
+                f64::from(self.sample_rate),
+                fw_pump_clock::arm_increment(f64::from(bpm)),
+            );
+        }
         if self.idle.skips(frame) {
             return [0.0, 0.0];
         }

@@ -19,9 +19,7 @@ use super::fw_mod1_data as d;
 use super::fw_mod1_dense as dense;
 use super::fw_mod2_data::{Law, SAMPLES};
 use super::fw_mod2_run::{process, Mod2State, Routine};
-use super::fw_pump_clock::{
-    arm_increment, multiplier, ClockWord, FwClock, CLOCK_ADDRESS, CLOCK_WORD,
-};
+use super::fw_pump_clock::{multiplier, ClockWord, CLOCK_ADDRESS, CLOCK_WORD};
 
 /// PUMP position pointer `c[-29]` and phase multiplier `c[-28]` (rewritten by the ARM under MST CLK).
 const PUMP_POINTER: i32 = -29;
@@ -193,13 +191,10 @@ pub(super) struct FwMod1Rest {
     /// Phase multiplier `N` written to `c[-28]` under the clock (`fw_pump_clock`).
     clock_n: u32,
     clock: ClockWord,
-    /// Opt-in `FirmwareFx::pump_clock_law`: the clock word is the PNO accumulator (`FwClock`),
-    /// stepped by the ARM word of `clock_bpm`, and no sync switch restarts it.
+    /// Opt-in `FirmwareFx::pump_clock_law`: the clock word comes from the chain's PNO accumulator
+    /// (`set_clock_word`, it outlives this stage) and no sync switch restarts it.
     exact_clock: bool,
-    fw_clock: FwClock,
-    /// Tempo of the clock division (`60 fs beats / period`), engine sample rate `fs`.
-    clock_bpm: f64,
-    fs: f64,
+    ext_word: u32,
 }
 
 impl FwMod1Rest {
@@ -237,9 +232,7 @@ impl FwMod1Rest {
             clock_n: 1,
             clock: ClockWord::default(),
             exact_clock: false,
-            fw_clock: FwClock::default(),
-            clock_bpm: 0.0,
-            fs: f64::from(fs),
+            ext_word: 0,
         };
         me.set_params(rate, amount);
         Some(me)
@@ -283,10 +276,7 @@ impl FwMod1Rest {
             self.clock.restart();
         }
         self.clock_period = clock.map(|c| c.0);
-        // The tempo is only known while synced; the opt-in clock keeps running at the last one.
-        if let Some((period, beats)) = clock {
-            self.clock_bpm = 60.0 * self.fs * f64::from(beats) / period;
-        }
+
         self.clock_n = clock.map_or(1, |c| multiplier(c.1));
         // Free run that was never synced keeps its boot words untouched.
         if clock.is_some() || was_synced {
@@ -302,6 +292,17 @@ impl FwMod1Rest {
     /// Enables or disables the firmware clock word law (`FirmwareFx::pump_clock_law`).
     pub(super) fn set_exact_clock(&mut self, on: bool) {
         self.exact_clock = on;
+    }
+
+    /// The clock word in the routine context, as the last call left it (tests).
+    #[cfg(test)]
+    pub(super) fn clock_word(&self) -> u32 {
+        self.st.ctx[index(CLOCK_WORD)]
+    }
+
+    /// The chain's current PNO clock word (read at the next call under `exact_clock`).
+    pub(super) fn set_clock_word(&mut self, word: u32) {
+        self.ext_word = word;
     }
 
     /// Enables or disables the exact 128-value `RM` and `A-WAH` rate laws (`FirmwareFx::mod_fx_laws`).
@@ -351,14 +352,7 @@ impl FwMod1Rest {
             self.pos = 0;
             let routine = spec(self.ty).map_or(Routine::Rm, |s| s.routine);
             if self.exact_clock {
-                // The PNO word free runs at the last known tempo, synced or not.
-                if self.clock_bpm > 0.0 {
-                    self.st.ctx[index(CLOCK_WORD)] = self.fw_clock.advance(
-                        self.frames as f64,
-                        self.fs,
-                        arm_increment(self.clock_bpm),
-                    );
-                }
+                self.st.ctx[index(CLOCK_WORD)] = self.ext_word;
             } else if let Some(period) = self.clock_period {
                 // The clock word wraps every `N` divisions; one call is two frames.
                 self.st.ctx[index(CLOCK_WORD)] = self
