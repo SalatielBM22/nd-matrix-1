@@ -31,6 +31,11 @@ fn piano(name: &str) -> Vec<u8> {
 /// Boots the real ARM with `image` as SMP file 1 (if any), optionally turns PIANO SELECT by
 /// `detents` at tick 300 and runs `ticks`. Returns the machine and the SMP messages after the turn.
 fn run(image: Option<&[u8]>, detents: i32, ticks: u32) -> Option<(Machine, Vec<(u32, u32)>)> {
+    run_files(image.as_slice(), detents, ticks)
+}
+
+/// [`run`] with several SMP files, ids `1..=n` in order.
+fn run_files(images: &[&[u8]], detents: i32, ticks: u32) -> Option<(Machine, Vec<(u32, u32)>)> {
     let dir = std::env::var("NS4_LLE_DIR").ok()?;
     let rd = |f: &str| std::fs::read(format!("{dir}/arm/{f}")).ok();
     let (code, sram, ee) = (
@@ -44,8 +49,9 @@ fn run(image: Option<&[u8]>, detents: i32, ticks: u32) -> Option<(Machine, Vec<(
         let r = m.dsp_return.as_mut().unwrap();
         r.attach_flash(3, FlashDevice::sy());
         let mut smp = FlashDevice::smp();
-        if let Some(img) = image {
-            lay_out(&mut smp, SMP, 0, 1, img);
+        let mut first = 0;
+        for (id, img) in (1..).zip(images) {
+            first += lay_out(&mut smp, SMP, first, id, img);
         }
         r.attach_flash(4, smp);
         m.add_hook(0xC006_CD60, Hook::GpioReady);
@@ -170,4 +176,21 @@ fn naming_the_file_after_the_programs_piano_does_not_make_the_firmware_load_it()
             "{name}"
         );
     }
+}
+
+#[test]
+fn the_selected_entry_is_the_list_index_and_the_load_op_stays_uncalled() {
+    // VERIFIED (this test, run; local oracle only): with four library files (ids 1..4) the PIANO
+    // SELECT turn passes the entry to the firmware's select as `r1`: +3 detents select entries 1
+    // then 3 (one select per step of the turn). The load op `0xC00C0444` is not called for any
+    // of them, so a one entry list was not what withheld the load (docs/research/ffs-mount.md s7).
+    let files: Vec<Vec<u8>> = (1..=4).map(|i| piano(&format!("Piano {i}.npno"))).collect();
+    let refs: Vec<&[u8]> = files.iter().map(Vec::as_slice).collect();
+    let Some((m, _)) = run_files(&refs, 3, 1000) else {
+        eprintln!("SKIPPED: NS4_LLE_DIR or eeprom-piano.bin missing");
+        return;
+    };
+    let entries: Vec<u32> = m.call_captures[&SELECT].iter().map(|c| c[1]).collect();
+    assert_eq!(entries, [1, 3]);
+    assert_eq!(calls(&m, LOADER), 0);
 }
