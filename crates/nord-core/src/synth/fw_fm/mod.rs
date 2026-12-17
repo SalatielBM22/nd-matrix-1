@@ -20,16 +20,30 @@ pub mod generator;
 mod golden;
 mod stage1;
 mod stage2;
+pub mod stream;
 pub mod table;
 pub mod voice;
 
 pub use generator::{fm_table_for, partial_words};
 pub use stage1::fm_stage1;
 pub use stage2::fm_stage2;
+pub use stream::FmVoiceStream;
 pub use table::{fm_table, FmTable, TABLE_WORDS};
-pub use voice::FmVoice;
+pub use voice::{FmProgram, FmVoice};
 
 use super::fw_sine_warps::sine_poly;
+
+/// Forces every CSV-backed cache `FmProgram::select` / `FmVoice::select` reach (the committed FM
+/// band tables and the P-word / type-map tables shared with the opt-in ANALOG path) to parse
+/// before the first rendered sample. Call this once outside the audio thread when `--synth-fw-fm`
+/// is enabled (`render_opts.rs`, same convention as `prepare_wave_bank` / `fw_super2::prepare`):
+/// otherwise the very first `Fm` layer load to reach `FmProgram::select` (`synth_params.rs`,
+/// itself reachable from `process()`'s `drain_loads`) allocates on the audio thread (CodeRabbit,
+/// PR #866).
+pub fn prepare_fm() {
+    table::prepare_fm_tables();
+    super::p_words::prepare_p_words();
+}
 
 /// VERIFIED (interpreter equal): the table base the ARM stores at `DM(0xC15A8)` is `0xE0926`; the
 /// curve index `sext7(W >> 25)` is added to it.
