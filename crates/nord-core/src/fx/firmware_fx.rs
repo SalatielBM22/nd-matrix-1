@@ -110,6 +110,11 @@ pub struct FirmwareFx {
     /// (`docs/research/treble-excess-by-engine.md`). ASSUMED position. Only read with
     /// `compressor`. Not in `FX_PORT_NAMES`, not in `ALL`.
     pub compressor_first: bool,
+    /// Opt-in: verified Mod 1/2 law refinements across all 128 values and engine sample rates:
+    /// SPIN `c[-17] = 0x21d2b` floor + phase/ramp scaling, ENS `c[6], c[7], c[10]` delay scaling,
+    /// RM `c[-32]` 128-entry rate table, and A-WAH `c[-20] = (v / 256)^2` closed form.
+    /// Not in `FX_PORT_NAMES`, not in `ALL`, off by default.
+    pub mod_fx_laws: bool,
 }
 
 impl Default for FirmwareFx {
@@ -157,6 +162,7 @@ impl FirmwareFx {
         compressor_row: false,
         mod1_unit_calls: false,
         compressor_first: false,
+        mod_fx_laws: false,
     };
 
     /// Every firmware port except the two reverb ports: delay laws and time, compressor, Mod 1,
@@ -188,6 +194,7 @@ impl FirmwareFx {
         compressor_row: true,
         mod1_unit_calls: false,
         compressor_first: false,
+        mod_fx_laws: false,
     };
 }
 

@@ -112,3 +112,27 @@ fn rate_and_amount_change_the_output() {
         );
     }
 }
+
+#[test]
+fn rm_and_awah_exact_laws_match_arm_between_knots() {
+    let f_dsp = crate::organ::FIRMWARE_FRAME_RATE_HZ as f32;
+    let mut rm = FwMod1Rest::new(4, 116, 64, f_dsp).unwrap();
+    // 44-knot linear interpolation between 112 and 120 is 1.34% off at v=116.
+    assert_ne!(rm.st.ctx[index(-32)], 0x889_8d00);
+    rm.set_exact_laws(true);
+    rm.set_params(116, 64);
+    assert_eq!(rm.st.ctx[index(-32)], 0x889_8d00, "exact ARM word at v=116");
+    // All 44 dense knots in RM_RATE_128 match fw_mod1_dense::RATES[0] (verified at every knot).
+    let knots_dense = dense::dense(4, -32).unwrap();
+    for (k, &v) in super::super::fw_mod2_dense::KNOTS.iter().enumerate() {
+        rm.set_params(v, 64);
+        assert_eq!(rm.st.ctx[index(-32)], knots_dense[k], "RM knot v={v}");
+    }
+
+    let mut awah = FwMod1Rest::new(6, 20, 64, f_dsp).unwrap();
+    awah.set_exact_laws(true);
+    awah.set_params(20, 64);
+    let got = f32::from_bits(awah.st.ctx[index(-20)]);
+    let want = (20.0_f32 / 256.0).powi(2);
+    assert!((got - want).abs() < 1e-7, "A-WAH v=20: {got} vs {want}");
+}

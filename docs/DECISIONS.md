@@ -6,6 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [D311](#d311-verify-ens-spin-and-mod-1-laws-across-all-128-values-and-the-lle-fx-stage-add-opt-in---mod-fx-laws) | 2026-12-08 | Verify ENS, SPIN, and Mod 1 across 0..=127 and `sharc-fxlive`; opt-in `--mod-fx-laws` | proposed |
 | [D310](#d310-sy-frame-words-2-to-5-travel-over-sport0a-to-fx-core-1-layer-buses-dm0xc0460-and-0xc0468-via-opt-in-lle-port-routes-defaults-unchanged) | 2026-12-08 | SY frame words 2..5 consumer (SPORT0A -> FX1 `0xC0460/0xC0468`) and opt-in `NS4_LLE_SY_LAYERS` port routing | proposed |
 | [D308](#d308-delay-start-state-verified-in-the-lle-7-of-8-fx-chain-defaults-flipped-to-firmware-reverb_mix-stays-015-opt-in) | 2026-12-08 | Delay start state verified in the LLE; 7 of 8 FX chain defaults flipped, `reverb_mix` stays 0.15 | accepted |
 | [D312](#d312-the-lle-serves-the-dsp-boot-images-stage-pool-counts-to-the-arm-opt-in-ns4_lle_boot_pools-so-fxinstallat-is-no-longer-required-to-install-the-pno-chain) | 2026-12-16 | The LLE serves the DSP boot images' stage pool counts to the ARM (opt-in `NS4_LLE_BOOT_POOLS`), so `FxInstallAt` is no longer required |
@@ -2181,6 +2182,17 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Alternatives:** Hand written fused hot loops (rejected: the whole instruction stream is the hot path, a generator covers all of it and cannot drift from the listing); a `build.rs` generator (rejected: the checked in source is reviewable and needs no build step, a test guards freshness); keeping the 400 line file rule for the generated files (rejected: 350 to 630 line generated tables, like `prog_proc.rs`).
 - **Open:** Bass stage alone is about 1.0 to 1.4 ms per block against the 0.8 ms budget of the whole engine (1.3 to 1.7x over); Farfisa with its ring is at the budget. Next: unroll the generator loops, SIMD over the two PEs, exact skipping of unheld voices, a second core (TD-15, s19).
 - **Impact:** `crates/nord-core/src/organ/b3_bass_fw/` (`plan.rs`, `compile.rs`, `fastexec.rs`, `native_gen.rs`, `tables.rs`, `mod.rs`, generated `native_*.rs`), `b3_bass_stage.rs`, `farfisa_fw/mod.rs` (test); TD-15, ROADMAP 7b.3, [organ-engine](specs/organ-engine.md), [organ-farfisa-bass](research/organ-farfisa-bass.md) s19.
+
+### D311. Verify ENS, SPIN, and Mod 1 laws across all 128 values and the LLE FX stage; add opt-in `--mod-fx-laws`
+
+- **Status:** proposed 2026-12-08 (bean `ns4-7tpv`)
+- **Decided by:** Gemini (agent), on the `05-mod-fx-ens-spin` task; defaults unchanged pending owner OK.
+- **Context:** `audio-remaining` row 6 noted that ENS/SPIN amount/rate laws and Mod 1 knots still rested on 44-knot / 11-sample evidence without full 0..=127 ARM or dense LLE FX stage verification.
+- **Decision:** Captured all 128 values (`0..=127`) on the piano unit for ENS (8, 9), SPIN (10, 11), and Mod 1 RM/A-WAH (4..=6), compared organ/piano/synth unit kinds for ENS/SPIN, and ran `sharc-fxlive` vs `fx_live_native` over a 13-point dense grid (including non-knots) with both port words and ARM-captured words. Fixed `fx_live_native` (`pump: true` for `mod1`) so `M1-PUMP0` matches `sharc-fxlive` (`-545.7..-139.9 dB`). Added opt-in `FirmwareFx::mod_fx_laws` (`--mod-fx-laws`, off in `DEFAULT`/`ALL`/`PARITY`/`OFF`) for: (1) SPIN `c[-17] = 0x21d2b` floor + `c[-17], c[-16], c[-15], c[-12]` phase/ramp scaling by `F / fs`; (2) ENS `c[6], c[7], c[10]` delay scaling by `fs / F`; (3) RM `c[-32]` 128-entry ARM table; (4) A-WAH `c[-20] = (v / 256)^2`.
+- **Why:** Over 0..=127: ENS laws are exact linear (`3.2e-7` error; synth unit writes 2x depth on `c[2..4]`); SPIN `WORDS_10/11` had a stale `c[-17] = 0xaa2e6` snapshot clamping `rate < 64` to 64 (`-21.1 dB` null vs ARM->LLE at `(36, 64)`) and omitted phase scaling; RM 44-knot linear interpolation had 1.34 % error at `v = 116` (`-17.2 dB` null vs ARM->LLE); A-WAH `c[-20]` is exact `(v / 256)^2` (`9.92e-4` error on 44 knots at `v = 20`, `-28.2 dB` null).
+- **Alternatives:** Flip `DEFAULT` immediately (rejected: `_common.md` requires owner OK for default flips).
+- **Impact:** `crates/nord-core/src/fx/` (`firmware_fx.rs`, `firmware_fx_ports.rs`, `fw_mod2_law_stage.rs`, `fw_mod1_rest.rs`, `modulation.rs`), `render_opts.rs`, `crates/nord-tools/src/bin/fx_live_native.rs`, `docs/specs/effects-and-routing.md`, `docs/research/fx-mod1-validation.md`, `docs/research/fx-mod2-validation.md`, `docs/research/audio-remaining.md`.
+
 
 ### D310. SY frame words 2 to 5 travel over SPORT0A to FX Core 1 layer buses `DM(0xC0460)` and `0xC0468` via opt-in LLE port routes, defaults unchanged
 
