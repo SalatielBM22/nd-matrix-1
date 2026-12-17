@@ -74,6 +74,11 @@ impl OsUpdatePanel {
         });
     }
 
+    /// True when a firmware / OS update file is configured and readable.
+    pub fn is_loaded(&self) -> bool {
+        matches!(self.status.tables, Some(Ok(_)))
+    }
+
     /// One line for the bar.
     pub fn summary(&self) -> String {
         match (&self.status.path, &self.status.tables) {

@@ -1,5 +1,8 @@
 //! CPAL audio output stream and MIDIR MIDI input listener.
 
+use super::audio_devices::{
+    audio_devices, pick_device_index, AudioDeviceChoice, AudioDeviceCtl, AudioDevicesWorker,
+};
 use super::buffer::{buffer_frames_from_args, clamp_buffer, stream_config, with_buffer_fallback};
 use super::callback::AudioCallback;
 use super::control::ControlLink;
@@ -20,6 +23,8 @@ pub fn start_audio_and_midi(active_keys: Arc<[AtomicBool; 128]>) -> AudioHandle 
     let (mut handle, rx) = AudioHandle::standalone();
     let (ports, ports_worker) = midi_ports();
     handle.set_midi_ports(ports);
+    let (devices, devices_worker) = audio_devices();
+    handle.set_audio_devices(devices);
 
     // 1. Spawn Audio Output Thread
     let audio_rx = rx;
@@ -31,7 +36,16 @@ pub fn start_audio_and_midi(active_keys: Arc<[AtomicBool; 128]>) -> AudioHandle 
     let buffer = buffer_frames_from_args(&argv);
     let boost = !argv.iter().any(|a| a == "--no-thread-boost");
     std::thread::spawn(move || {
-        run_cpal_audio(audio_rx, control, to_audio, telemetry, meter, buffer, boost);
+        run_cpal_audio(
+            audio_rx,
+            control,
+            to_audio,
+            telemetry,
+            meter,
+            buffer,
+            boost,
+            devices_worker,
+        );
     });
 
     // 2. Spawn MIDI In Listener
@@ -44,6 +58,7 @@ pub fn start_audio_and_midi(active_keys: Arc<[AtomicBool; 128]>) -> AudioHandle 
     handle
 }
 
+#[allow(clippy::too_many_arguments)]
 fn run_cpal_audio(
     rx: Receiver<AudioCommand>,
     control: Option<Arc<ControlLink>>,
@@ -52,21 +67,103 @@ fn run_cpal_audio(
     meter: Arc<AudioMeter>,
     buffer_frames: Option<u32>,
     boost: bool,
+    worker: AudioDevicesWorker,
+) {
+    let mut choice = AudioDeviceChoice::SystemDefault;
+    let mut active_stream: Option<(String, cpal::Stream)> = None;
+    refresh_audio_output(
+        &rx,
+        &control,
+        &to_audio,
+        &telemetry,
+        &meter,
+        buffer_frames,
+        boost,
+        &worker,
+        &choice,
+        &mut active_stream,
+    );
+    while let Ok(ctl) = worker.rx.recv() {
+        if let AudioDeviceCtl::Select(c) = ctl {
+            choice = c;
+        }
+        refresh_audio_output(
+            &rx,
+            &control,
+            &to_audio,
+            &telemetry,
+            &meter,
+            buffer_frames,
+            boost,
+            &worker,
+            &choice,
+            &mut active_stream,
+        );
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn refresh_audio_output(
+    rx: &Receiver<AudioCommand>,
+    control: &Option<Arc<ControlLink>>,
+    to_audio: &Sender<AudioCommand>,
+    telemetry: &Arc<TelemetryCell>,
+    meter: &Arc<AudioMeter>,
+    buffer_frames: Option<u32>,
+    boost: bool,
+    worker: &AudioDevicesWorker,
+    choice: &AudioDeviceChoice,
+    active_stream: &mut Option<(String, cpal::Stream)>,
 ) {
     let bin = super::garbage::spawn_reaper();
     let host = cpal::default_host();
-    let device = match host.default_output_device() {
-        Some(d) => d,
-        None => {
-            eprintln!("[Audio] No default audio output device found.");
-            return;
-        }
+    let devices_vec: Vec<cpal::Device> = host
+        .output_devices()
+        .map(|it| it.collect())
+        .unwrap_or_default();
+    let names: Vec<String> = devices_vec
+        .iter()
+        .map(|d| d.name().unwrap_or_else(|_| "Unnamed Output".to_string()))
+        .collect();
+
+    let picked: Option<(String, cpal::Device)> = match choice {
+        AudioDeviceChoice::SystemDefault => host.default_output_device().map(|d| {
+            let n = d.name().unwrap_or_else(|_| "Default Output".to_string());
+            (n, d)
+        }),
+        AudioDeviceChoice::Named(_) => pick_device_index(&names, choice).and_then(|i| {
+            devices_vec
+                .into_iter()
+                .nth(i)
+                .map(|d| (names[i].clone(), d))
+        }),
     };
+
+    let Some((target_name, device)) = picked else {
+        *active_stream = None;
+        let msg = "No matching audio output device found.".to_string();
+        eprintln!("[Audio] {msg}");
+        worker.publish(names, choice.clone(), None, msg);
+        return;
+    };
+
+    if active_stream
+        .as_ref()
+        .is_some_and(|(cur, _)| cur == &target_name)
+    {
+        worker.publish(names, choice.clone(), Some(target_name), String::new());
+        return;
+    }
+
+    // Drop the old stream before opening the newly selected device.
+    *active_stream = None;
 
     let config = match device.default_output_config() {
         Ok(c) => c,
         Err(e) => {
-            eprintln!("[Audio] Failed to get default output config: {}", e);
+            let msg = format!("Failed to get output config for '{target_name}': {e}");
+            eprintln!("[Audio] {msg}");
+            worker.publish(names, choice.clone(), None, msg);
             return;
         }
     };
@@ -75,7 +172,7 @@ fn run_cpal_audio(
     let channels = config.channels() as usize;
     meter.set_sample_rate(sample_rate as u32);
     eprintln!(
-        "[Audio] {} Hz, {channels} ch, {:?}, device buffer {}",
+        "[Audio] '{target_name}': {} Hz, {channels} ch, {:?}, device buffer {}",
         sample_rate as u32,
         config.sample_format(),
         match buffer_frames {
@@ -86,26 +183,15 @@ fn run_cpal_audio(
 
     let supported = *config.buffer_size();
     let requested = buffer_frames.map(|n| clamp_buffer(n, &supported));
-    if requested != buffer_frames {
-        eprintln!(
-            "[Audio] --audio-buffer {} is outside the device range {:?}, using {:?}",
-            buffer_frames.unwrap_or(0),
-            supported,
-            requested
-        );
-    }
     let sample_format = config.sample_format();
     let base_config: cpal::StreamConfig = config.into();
-    // The callback owns the engine, so every attempt builds its own (a rejected size drops it).
     let build = |frames: Option<u32>| -> Result<cpal::Stream, String> {
         let mut engine = standalone_engine(sample_rate);
-        // From here on the control thread keeps a shadow of this engine and runs every allocating
-        // program edit itself (TD-12); the callback below only swaps prepared state in.
-        engine.attach_telemetry(Arc::clone(&telemetry));
-        if let Some(link) = &control {
+        engine.attach_telemetry(Arc::clone(telemetry));
+        if let Some(link) = control {
             link.attach(sample_rate, to_audio.clone());
         }
-        let mut cb = AudioCallback::new(engine, rx.clone(), channels, Arc::clone(&meter))
+        let mut cb = AudioCallback::new(engine, rx.clone(), channels, Arc::clone(meter))
             .with_thread_boost(boost)
             .with_garbage(bin.clone());
         let err_fn = |err| eprintln!("[Audio] Stream error: {}", err);
@@ -134,12 +220,21 @@ fn run_cpal_audio(
 
     match with_buffer_fallback(requested, build) {
         Ok(s) => match s.play() {
-            Ok(()) => loop {
-                std::thread::park();
-            },
-            Err(e) => eprintln!("[Audio] Playback failed: {}", e),
+            Ok(()) => {
+                *active_stream = Some((target_name.clone(), s));
+                worker.publish(names, choice.clone(), Some(target_name), String::new());
+            }
+            Err(e) => {
+                let msg = format!("Playback failed on '{target_name}': {e}");
+                eprintln!("[Audio] {msg}");
+                worker.publish(names, choice.clone(), None, msg);
+            }
         },
-        Err(e) => eprintln!("[Audio] Could not open the output stream: {e}"),
+        Err(e) => {
+            let msg = format!("Could not open '{target_name}': {e}");
+            eprintln!("[Audio] {msg}");
+            worker.publish(names, choice.clone(), None, msg);
+        }
     }
 }
 

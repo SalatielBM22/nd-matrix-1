@@ -4,6 +4,7 @@
 //! helpers), `callback` (the metered output callback body), `meter` (lock-free underrun meter), `apply` (command dispatch on the DSP thread), `io` (CPAL output + MIDIR input).
 
 mod apply;
+pub mod audio_devices;
 #[cfg(feature = "app")]
 mod buffer;
 mod callback;

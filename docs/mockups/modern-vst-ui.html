@@ -1,0 +1,2891 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ND Matrix 1 — Modern Responsive VST UI Mockup</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2338bdf8'/%3E%3Cstop offset='55%25' stop-color='%23a855f7'/%3E%3Cstop offset='100%25' stop-color='%23f59e0b'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Inter,Segoe UI,Arial,sans-serif' font-weight='800' font-size='28' letter-spacing='-1' fill='%23090b10'%3EM1%3C/text%3E%3C/svg%3E" />
+<style>
+  :root {
+    --bg-app: #090b10;
+    --bg-chassis: #10131a;
+    --bg-surface: #161a24;
+    --bg-surface-2: #1c2230;
+    --bg-surface-3: #252d3f;
+    --bg-inset: #0b0e14;
+    --border-subtle: #232a3a;
+    --border-strong: #323c52;
+
+    --text-primary: #edf2f7;
+    --text-secondary: #94a3b8;
+    --text-muted: #64748b;
+
+    --accent-organ: #f59e0b;
+    --accent-organ-dim: rgba(245, 158, 11, 0.16);
+    --accent-piano: #38bdf8;
+    --accent-piano-dim: rgba(56, 189, 248, 0.16);
+    --accent-synth: #a855f7;
+    --accent-synth-dim: rgba(168, 85, 247, 0.16);
+    --accent-fx: #10b981;
+    --accent-fx-dim: rgba(16, 185, 129, 0.16);
+    --accent-morph: #22d3ee;
+    --accent-warn: #fb7185;
+
+    --radius-xs: 4px;
+    --radius-sm: 6px;
+    --radius-md: 9px;
+    --radius-lg: 12px;
+
+    --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace;
+  }
+
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg-app);
+    color: var(--text-primary);
+    color-scheme: dark;
+    font-family: var(--font-sans);
+    font-size: 11px;
+    line-height: 1.25;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Unified Tactile Interaction & Custom Dark Dropdowns */
+  button {
+    font-family: inherit;
+    transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease, box-shadow 0.12s ease, transform 0.08s ease;
+  }
+  button:active:not(:disabled) { transform: translateY(0.5px); }
+  button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.35);
+  }
+  input[type="checkbox"] { accent-color: var(--accent-piano); }
+
+  select.fx-select, select.form-select {
+    appearance: none;
+    -webkit-appearance: none;
+    font-family: var(--font-sans);
+    background-color: var(--bg-inset);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 6px center;
+    background-size: 10px 10px;
+    border: 1px solid var(--border-subtle);
+    color: var(--text-primary);
+    cursor: pointer;
+    transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+  }
+  select.fx-select {
+    font-size: 9px;
+    font-weight: 600;
+    border-radius: 4px;
+    padding: 2px 20px 2px 7px;
+    height: 20px;
+  }
+  select.form-select {
+    font-size: 11px;
+    font-weight: 500;
+    border-radius: var(--radius-sm);
+    padding: 6px 26px 6px 9px;
+    border-color: var(--border-strong);
+  }
+  select.fx-select:hover, select.form-select:hover {
+    background-color: var(--bg-surface-2);
+    border-color: var(--border-strong);
+  }
+  select.fx-select option, select.form-select option {
+    background: #121621;
+    color: var(--text-primary);
+  }
+
+  /* Custom Pro-VST Dropdown Menu (replaces native OS select popups) */
+  .vst-dd { position: relative; display: inline-flex; }
+  .vst-dd.full { width: 100%; }
+  .vst-dd-trigger {
+    display: inline-flex; align-items: center; justify-content: space-between; gap: 6px;
+    background: var(--bg-inset); border: 1px solid var(--border-subtle); color: var(--text-primary);
+    border-radius: 4px; padding: 2px 7px; height: 20px; font-size: 9px; font-weight: 600;
+    cursor: pointer; white-space: nowrap; max-width: 100%;
+  }
+  .vst-dd.full .vst-dd-trigger {
+    width: 100%; height: 28px; padding: 5px 9px; font-size: 11px; font-weight: 500;
+    border-radius: var(--radius-sm); border-color: var(--border-strong);
+  }
+  .vst-dd-trigger:hover, .vst-dd.open .vst-dd-trigger {
+    background: var(--bg-surface-2); border-color: var(--border-strong);
+  }
+  .vst-dd.open .vst-dd-trigger {
+    border-color: var(--accent-piano); box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.18);
+  }
+  .vst-dd-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .vst-dd-caret { width: 9px; height: 9px; flex-shrink: 0; color: var(--text-muted); transition: transform 0.14s ease; }
+  .vst-dd.open .vst-dd-caret { transform: rotate(180deg); color: var(--accent-piano); }
+
+  .vst-dd-menu {
+    position: fixed; z-index: 200; min-width: 120px; max-height: 220px; overflow-y: auto;
+    background: rgba(18, 22, 33, 0.96); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--border-strong); border-radius: 7px; padding: 4px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+    display: none; flex-direction: column; gap: 2px;
+  }
+  .vst-dd-menu.open { display: flex; }
+  .vst-dd-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 5px 8px; border-radius: 4px; border: none; background: transparent;
+    color: var(--text-secondary); font-size: 10.5px; font-weight: 500; cursor: pointer; text-align: left;
+  }
+  .vst-dd-item:hover { background: var(--bg-surface-2); color: var(--text-primary); }
+  .vst-dd-item.selected { background: rgba(56, 189, 248, 0.16); color: #7dd3fc; font-weight: 600; }
+  .vst-dd-check { font-size: 9px; color: var(--accent-piano); opacity: 0; }
+  .vst-dd-item.selected .vst-dd-check { opacity: 1; }
+
+  .vst-shell {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    background: radial-gradient(circle at 50% 0%, #171c28 0%, var(--bg-chassis) 45%, #0c0f15 100%);
+  }
+
+  /* =========================================================
+     1. TOP COMMAND BAR (Compact 40px)
+     ========================================================= */
+  .top-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 12px;
+    background: linear-gradient(180deg, #1b202d 0%, #131722 100%);
+    border-bottom: 1px solid var(--border-subtle);
+    flex-wrap: wrap;
+    z-index: 20;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding-right: 8px;
+    border-right: 1px solid var(--border-subtle);
+  }
+  .brand-mark {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    background: linear-gradient(135deg, #38bdf8 0%, #a855f7 55%, #f59e0b 100%);
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    font-size: 10px;
+    color: #090b10;
+    letter-spacing: -0.04em;
+    box-shadow: 0 2px 8px rgba(168, 85, 247, 0.28);
+  }
+  .brand-text { display: flex; flex-direction: column; }
+  .brand-name { font-weight: 800; font-size: 11px; letter-spacing: 0.08em; }
+  .brand-sub { font-size: 8px; color: var(--text-muted); letter-spacing: 0.1em; text-transform: uppercase; }
+
+  .preset-bar {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    flex: 1 1 250px;
+    max-width: 430px;
+    min-width: 210px;
+  }
+  .icon-btn {
+    height: 26px;
+    min-width: 25px;
+    padding: 0 7px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-surface-2);
+    color: var(--text-secondary);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    font-size: 10px;
+    font-weight: 600;
+    transition: all 0.12s;
+  }
+  .icon-btn:hover { background: var(--bg-surface-3); color: var(--text-primary); border-color: var(--border-strong); }
+  .icon-btn.active { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; border-color: rgba(56, 189, 248, 0.45); }
+  .icon-btn.danger:hover { background: rgba(251, 113, 133, 0.16); color: #fda4af; border-color: rgba(251, 113, 133, 0.4); }
+
+  .preset-pill {
+    flex: 1;
+    height: 26px;
+    padding: 0 8px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-strong);
+    background: var(--bg-inset);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    overflow: hidden;
+    transition: all 0.14s;
+  }
+  .preset-pill:hover, .preset-pill.open {
+    border-color: var(--accent-piano);
+    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.15);
+  }
+  .preset-slot {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    font-weight: 700;
+    color: var(--accent-piano);
+    background: rgba(56, 189, 248, 0.12);
+    padding: 1px 4px;
+    border-radius: 3px;
+    flex-shrink: 0;
+  }
+  .preset-title {
+    font-weight: 600;
+    font-size: 11px;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex: 1;
+    text-align: left;
+  }
+  .preset-cat-tag {
+    font-size: 9px;
+    color: var(--text-muted);
+    background: var(--bg-surface-2);
+    padding: 1px 5px;
+    border-radius: 99px;
+    flex-shrink: 0;
+  }
+
+  .top-group {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding-left: 7px;
+    border-left: 1px solid var(--border-subtle);
+  }
+  .bpm-box {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    background: var(--bg-inset);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    padding: 2px 5px;
+    height: 26px;
+  }
+  .bpm-val {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    min-width: 36px;
+    text-align: center;
+    cursor: ns-resize;
+  }
+
+  .micro-pill {
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 3px;
+    border: 1px solid transparent;
+    background: var(--bg-surface-2);
+    color: var(--text-secondary);
+    font-size: 8.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.12s;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .micro-pill:hover { color: var(--text-primary); background: var(--bg-surface-3); }
+  .micro-pill.active {
+    background: rgba(56, 189, 248, 0.2);
+    color: #7dd3fc;
+    border-color: rgba(56, 189, 248, 0.45);
+  }
+
+  .segmented {
+    display: inline-flex;
+    background: var(--bg-inset);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    padding: 2px;
+    gap: 2px;
+  }
+  .segmented button {
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 9.5px;
+    font-weight: 600;
+    padding: 3px 6px;
+    border-radius: 3px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .segmented button:hover { color: var(--text-primary); }
+  .segmented button.active {
+    background: var(--bg-surface-3);
+    color: var(--text-primary);
+  }
+
+  .viewport-badge {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+
+  .master-out {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+  }
+  .stereo-meter { display: flex; flex-direction: column; gap: 2px; width: 54px; }
+  .meter-track { height: 4px; background: var(--bg-inset); border-radius: 2px; overflow: hidden; border: 1px solid #1e2432; }
+  .meter-fill { height: 100%; width: 14%; background: linear-gradient(90deg, #10b981 0%, #34d399 65%, #f59e0b 85%, #fb7185 100%); transition: width 0.08s ease-out; }
+
+  /* =========================================================
+     2. MORPH, SCENE & LIVE RIBBON (Compact 28px)
+     ========================================================= */
+  .morph-ribbon {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 4px 12px;
+    background: #111520;
+    border-bottom: 1px solid var(--border-subtle);
+    flex-wrap: wrap;
+  }
+  .morph-group, .scene-pills { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .ribbon-label { font-size: 8.5px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: var(--text-muted); }
+
+  .morph-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 7px;
+    border-radius: 99px;
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-surface);
+    color: var(--text-secondary);
+    font-size: 9.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .morph-chip:hover { border-color: var(--accent-morph); color: var(--text-primary); }
+  .morph-chip.assigning {
+    border-color: var(--accent-morph);
+    background: rgba(34, 211, 238, 0.16);
+    color: #67e8f9;
+    box-shadow: 0 0 10px rgba(34, 211, 238, 0.22);
+  }
+  .morph-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--accent-morph); }
+  .morph-mini-bar { width: 22px; height: 3px; background: var(--bg-inset); border-radius: 2px; overflow: hidden; }
+  .morph-mini-bar > span { display: block; height: 100%; background: var(--accent-morph); }
+
+  .live-slots-bar {
+    display: none;
+    align-items: center;
+    gap: 3px;
+  }
+  .live-slots-bar.show { display: inline-flex; }
+  .live-slot {
+    width: 20px;
+    height: 18px;
+    border-radius: 3px;
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-inset);
+    color: var(--text-secondary);
+    font-family: var(--font-mono);
+    font-size: 9px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .live-slot.active { background: rgba(245, 158, 11, 0.22); border-color: var(--accent-organ); color: #fcd34d; }
+
+  .transpose-ctrl {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    background: var(--bg-inset);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-xs);
+    padding: 0 3px;
+    height: 19px;
+  }
+  .transpose-ctrl button { border: none; background: transparent; color: var(--text-secondary); cursor: pointer; font-weight: 700; padding: 0 4px; }
+  .transpose-ctrl button:hover { color: var(--text-primary); }
+  .transpose-ctrl span { font-family: var(--font-mono); font-size: 9.5px; min-width: 26px; text-align: center; }
+
+  /* =========================================================
+     3. RESPONSIVE 4-BAY CONSOLE (Fits ~900px viewport cleanly!)
+     ========================================================= */
+  .mobile-section-tabs { display: none; padding: 6px 12px 0; gap: 5px; }
+  .mobile-section-tabs button {
+    flex: 1; padding: 6px; border-radius: var(--radius-sm); border: 1px solid var(--border-subtle);
+    background: var(--bg-surface); color: var(--text-secondary); font-weight: 700; font-size: 10px; cursor: pointer;
+  }
+  .mobile-section-tabs button.active { color: var(--text-primary); background: var(--bg-surface-2); border-color: var(--border-strong); }
+
+  .rack-grid {
+    flex: 1;
+    display: grid;
+    gap: 7px;
+    padding: 7px 12px;
+    grid-template-columns: minmax(305px, 1.05fr) minmax(275px, 0.90fr) minmax(375px, 1.28fr) minmax(320px, 1.08fr);
+    align-items: stretch;
+  }
+
+  @media (max-width: 1480px) {
+    .vst-shell[data-layout="auto"] .rack-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 820px) {
+    .vst-shell[data-layout="auto"] .rack-grid { grid-template-columns: 1fr; }
+    .vst-shell[data-layout="auto"] .mobile-section-tabs { display: flex; }
+  }
+  .vst-shell[data-layout="inline"] .rack-grid {
+    grid-template-columns: minmax(305px, 1.05fr) minmax(275px, 0.90fr) minmax(375px, 1.28fr) minmax(320px, 1.08fr);
+    overflow-x: auto;
+  }
+  .vst-shell[data-layout="stacked"] .rack-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .vst-shell[data-layout="compact"] .rack-grid { grid-template-columns: 1fr; }
+  .vst-shell[data-layout="compact"] .mobile-section-tabs { display: flex; }
+
+  .module-card {
+    --mod-accent: var(--accent-piano);
+    --mod-accent-dim: var(--accent-piano-dim);
+    background: linear-gradient(180deg, #171c27 0%, #131720 100%);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .module-card[data-section="organ"] { --mod-accent: var(--accent-organ); --mod-accent-dim: var(--accent-organ-dim); }
+  .module-card[data-section="piano"] { --mod-accent: var(--accent-piano); --mod-accent-dim: var(--accent-piano-dim); }
+  .module-card[data-section="synth"] { --mod-accent: var(--accent-synth); --mod-accent-dim: var(--accent-synth-dim); }
+  .module-card[data-section="effects"] { --mod-accent: var(--accent-fx); --mod-accent-dim: var(--accent-fx-dim); }
+  .module-card.bypassed .module-body { opacity: 0.4; filter: saturate(0.35); }
+  .module-card.hidden-tab { display: none; }
+
+  .module-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 8px;
+    background: rgba(255, 255, 255, 0.02);
+    border-bottom: 1px solid var(--border-subtle);
+    border-top: 2px solid var(--mod-accent);
+  }
+
+  .power-btn {
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid var(--border-strong);
+    background: var(--bg-inset);
+    color: var(--text-muted);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: all 0.14s;
+  }
+  .power-btn svg { width: 11px; height: 11px; display: block; }
+  .power-btn.on {
+    border-color: var(--mod-accent);
+    color: var(--mod-accent);
+    background: var(--mod-accent-dim);
+    box-shadow: 0 0 8px var(--mod-accent-dim);
+  }
+
+  .module-title { font-weight: 800; font-size: 10.5px; letter-spacing: 0.09em; text-transform: uppercase; }
+
+  .section-sound-pill {
+    flex: 1;
+    min-width: 0;
+    height: 21px;
+    padding: 0 7px;
+    border-radius: 4px;
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-inset);
+    color: var(--text-primary);
+    font-size: 10.5px;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    cursor: pointer;
+    overflow: hidden;
+  }
+  .section-sound-pill:hover { border-color: var(--mod-accent); }
+  .section-sound-pill span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .hdr-mini-btn {
+    height: 20px;
+    padding: 0 5px;
+    border-radius: 4px;
+    border: 1px solid var(--border-subtle);
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 8.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+  }
+  .hdr-mini-btn:hover { color: var(--text-primary); border-color: var(--border-strong); }
+  .hdr-mini-btn.solo-on { border-color: #fbbf24; color: #fde68a; background: rgba(245,158,11,0.2); }
+  .hdr-mini-btn.fx-on { border-color: var(--accent-fx); color: var(--accent-fx); background: var(--accent-fx-dim); }
+
+  .module-body {
+    flex: 1;
+    display: flex;
+    gap: 8px;
+    padding: 7px 8px;
+    transition: opacity 0.2s, filter 0.2s;
+  }
+
+  /* Layer Strip (Faders + 4 Zones + Octave + Sus/PB/Aux) */
+  .layer-strip {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    padding-right: 8px;
+    border-right: 1px solid var(--border-subtle);
+    flex-shrink: 0;
+  }
+  .layer-faders { display: flex; gap: 5px; flex: 1; align-items: stretch; }
+  .layer-col { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .layer-btn {
+    width: 22px; height: 18px; border-radius: 4px; border: 1px solid var(--border-subtle);
+    background: var(--bg-inset); color: var(--text-muted); font-size: 9.5px; font-weight: 700; cursor: pointer;
+  }
+  .layer-btn.on { border-color: var(--mod-accent); background: var(--mod-accent-dim); color: var(--text-primary); }
+
+  .v-fader-wrap {
+    position: relative;
+    width: 19px;
+    flex: 1;
+    min-height: 76px;
+    background: var(--bg-inset);
+    border: 1px solid var(--border-subtle);
+    border-radius: 4px;
+    cursor: ns-resize;
+    overflow: hidden;
+  }
+  .v-fader-fill {
+    position: absolute; left: 2px; right: 2px; bottom: 2px; border-radius: 2px;
+    background: linear-gradient(180deg, var(--mod-accent) 0%, color-mix(in srgb, var(--mod-accent) 42%, #0b0e14) 100%);
+    opacity: 0.88; pointer-events: none;
+  }
+  .v-fader-cap {
+    position: absolute; left: 2px; right: 2px; height: 7px; border-radius: 2px;
+    background: #e2e8f0; box-shadow: 0 1px 3px rgba(0,0,0,0.8); transform: translateY(50%); pointer-events: none;
+  }
+
+  .zone-pills { display: flex; gap: 2px; }
+  .zone-pill {
+    width: 13px; height: 13px; border-radius: 2px; border: 1px solid var(--border-subtle);
+    background: var(--bg-inset); color: var(--text-muted); font-size: 7.5px; font-weight: 700;
+    display: grid; place-items: center; cursor: pointer;
+  }
+  .zone-pill.on { background: var(--mod-accent); color: #090b10; border-color: var(--mod-accent); }
+
+  .layer-flags { display: flex; gap: 2px; }
+  .flag-pill {
+    padding: 1px 4px; border-radius: 4px; border: 1px solid var(--border-subtle);
+    background: var(--bg-surface-2); color: var(--text-secondary); font-size: 7.5px; font-weight: 700; cursor: pointer;
+  }
+  .flag-pill:hover { color: var(--text-primary); border-color: var(--border-strong); }
+  .flag-pill.active { border-color: var(--mod-accent); color: var(--text-primary); background: var(--mod-accent-dim); }
+
+  .oct-row { display: flex; align-items: center; gap: 2px; }
+  .oct-row button {
+    width: 16px; height: 16px; border-radius: 3px; border: 1px solid var(--border-subtle);
+    background: var(--bg-surface-2); color: var(--text-secondary); cursor: pointer; font-weight: 700; line-height: 1; padding: 0;
+  }
+  .oct-val { font-family: var(--font-mono); font-size: 9px; min-width: 16px; text-align: center; }
+
+  /* Module Content */
+  .module-content { flex: 1; display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+  .sub-panel {
+    background: rgba(11, 14, 20, 0.55);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    padding: 5px 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .sub-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 5px; flex-wrap: wrap; }
+  .sub-title { font-size: 8.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); }
+
+  .chip-row { display: flex; flex-wrap: wrap; gap: 3px; }
+  .chip {
+    padding: 2px 6px;
+    border-radius: 4px;
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-surface-2);
+    color: var(--text-secondary);
+    font-size: 9.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .chip:hover { color: var(--text-primary); border-color: var(--border-strong); }
+  .chip.active { background: var(--mod-accent-dim); color: var(--text-primary); border-color: var(--mod-accent); }
+
+  /* Compact Organ Drawbars */
+  .drawbars-grid { display: grid; grid-template-columns: repeat(9, 1fr); gap: 3px; align-items: end; flex: 1; }
+  .drawbar-col { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .drawbar-num { font-family: var(--font-mono); font-size: 9px; font-weight: 700; color: var(--accent-organ); }
+  .drawbar-track {
+    position: relative; width: 100%; max-width: 22px; height: 82px;
+    background: var(--bg-inset); border: 1px solid var(--border-subtle); border-radius: 4px; cursor: ns-resize; overflow: hidden;
+  }
+  .drawbar-bar {
+    position: absolute; top: 2px; left: 3px; right: 3px; border-radius: 2px;
+    background: linear-gradient(180deg, rgba(245,158,11,0.2) 0%, rgba(245,158,11,0.85) 100%); pointer-events: none;
+  }
+  .drawbar-handle {
+    position: absolute; left: 2px; right: 2px; height: 8px; border-radius: 2px;
+    transform: translateY(-50%); box-shadow: 0 1px 4px rgba(0,0,0,0.8); pointer-events: none;
+  }
+  .drawbar-handle.white { background: #e2e8f0; border: 1px solid #94a3b8; }
+  .drawbar-handle.dark { background: #475569; border: 1px solid #64748b; }
+  .drawbar-foot { font-family: var(--font-mono); font-size: 8.5px; color: var(--text-muted); }
+
+  .rotary-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+  .rotor-viz { display: flex; align-items: center; gap: 5px; }
+  .rotor-spinner {
+    width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--border-strong);
+    border-top-color: var(--accent-organ); animation: spin 1.6s linear infinite;
+  }
+  .rotor-spinner.fast { animation-duration: 0.25s; }
+  .rotor-spinner.stop { animation: none; border-top-color: var(--text-muted); }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Knobs */
+  .knob-row { display: flex; align-items: flex-end; justify-content: space-evenly; gap: 6px; flex-wrap: wrap; width: 100%; margin: auto 0; padding: 2px 0; }
+  .knob-unit { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; cursor: ns-resize; min-width: 38px; }
+  .knob-unit.morph-target svg { filter: drop-shadow(0 0 6px rgba(34, 211, 238, 0.55)); }
+  .knob-svg { display: block; overflow: visible; }
+  .knob-label { font-size: 8px; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.03em; line-height: 1.1; }
+  .knob-val { font-family: var(--font-mono); font-size: 8px; color: var(--text-muted); min-height: 10px; line-height: 1.1; }
+
+  /* Synth Scope + Sub-Tabs */
+  .synth-scope {
+    position: relative; height: 54px;
+    background: radial-gradient(ellipse at center, #131124 0%, #090b10 100%);
+    border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); overflow: hidden;
+  }
+  .synth-scope canvas { width: 100%; height: 100%; display: block; }
+  .scope-overlay {
+    position: absolute; top: 4px; left: 6px; right: 6px;
+    display: flex; justify-content: space-between; pointer-events: none;
+    font-family: var(--font-mono); font-size: 8.5px; color: rgba(237, 242, 247, 0.7);
+  }
+  .synth-tab-pane { display: none; flex-direction: column; gap: 5px; flex: 1; }
+  .synth-tab-pane.active { display: flex; }
+
+  /* Arp 16-Step Pattern Grid */
+  .arp-steps { display: grid; grid-template-columns: repeat(16, 1fr); gap: 2px; margin-top: 2px; }
+  .arp-step {
+    height: 22px; border-radius: 3px; border: 1px solid var(--border-subtle);
+    background: var(--bg-inset); cursor: pointer; position: relative;
+  }
+  .arp-step.on { background: rgba(168, 85, 247, 0.35); border-color: var(--accent-synth); }
+  .arp-step.beat { border-bottom: 2px solid rgba(148,163,184,0.45); }
+
+  /* Effects 6-Card Grid */
+  .fx-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; flex: 1; }
+  .fx-card {
+    background: rgba(11, 14, 20, 0.65); border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm); padding: 6px 8px; display: flex; flex-direction: column; gap: 5px;
+  }
+  .fx-card.off { opacity: 0.5; }
+  .fx-card.on { border-color: rgba(16, 185, 129, 0.35); }
+  .fx-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+  .fx-toggle {
+    display: inline-flex; align-items: center; gap: 4px; background: none; border: none; padding: 0;
+    color: var(--text-primary); font-size: 9px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; cursor: pointer;
+  }
+  .fx-led { width: 6px; height: 6px; border-radius: 50%; background: #334155; }
+  .fx-card.on .fx-led { background: var(--accent-fx); box-shadow: 0 0 6px var(--accent-fx); }
+  .fx-flags { display: flex; gap: 3px; flex-wrap: wrap; }
+  .fx-flag {
+    padding: 2px 5px; border-radius: 4px; border: 1px solid var(--border-subtle);
+    background: var(--bg-surface-2); color: var(--text-secondary); font-size: 8px; font-weight: 700; cursor: pointer;
+  }
+  .fx-flag:hover { color: var(--text-primary); border-color: var(--border-strong); }
+  .fx-flag.active { border-color: var(--accent-fx); color: #6ee7b7; background: rgba(16, 185, 129, 0.16); }
+  .fx-split-body {
+    flex: 1; display: flex; align-items: center; gap: 10px;
+  }
+  .gr-meter-box {
+    flex: 1; display: flex; flex-direction: column; gap: 4px;
+    background: var(--bg-inset); border: 1px solid var(--border-subtle); border-radius: 4px; padding: 5px 7px;
+  }
+  .gr-bar-track {
+    height: 7px; background: #141925; border-radius: 3px; overflow: hidden; display: flex; justify-content: flex-end;
+  }
+  .gr-bar-fill {
+    height: 100%; width: 24%; background: linear-gradient(270deg, #10b981 0%, #34d399 65%, #f59e0b 100%);
+    border-radius: 2px; transition: width 0.15s ease;
+  }
+  .gr-scale {
+    display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 7.5px; color: var(--text-muted);
+  }
+  .rev-rooms {
+    flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px;
+  }
+  .rev-rooms .chip { text-align: center; padding: 2px 3px; font-size: 8.5px; }
+
+  /* =========================================================
+     4. COMPACT PERFORMANCE FOOTER (Fits above the fold!)
+     ========================================================= */
+  .perf-footer {
+    background: linear-gradient(180deg, #131722 0%, #0b0e14 100%);
+    border-top: 1px solid var(--border-subtle);
+    display: flex;
+    flex-direction: column;
+  }
+  .perf-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 3px 12px; border-bottom: 1px solid var(--border-subtle); background: #121620;
+  }
+  .perf-status { display: flex; align-items: center; gap: 10px; font-family: var(--font-mono); font-size: 9.5px; color: var(--text-secondary); }
+  .note-hud { color: var(--accent-piano); font-weight: 600; min-width: 105px; }
+
+  .perf-body {
+    display: flex; align-items: stretch; gap: 10px; padding: 6px 12px; height: 112px;
+    transition: height 0.18s ease, padding 0.18s ease;
+  }
+  .perf-footer.collapsed .perf-body { height: 0; padding-top: 0; padding-bottom: 0; overflow: hidden; }
+
+  .expr-module {
+    width: 214px; flex-shrink: 0; background: var(--bg-surface); border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm); padding: 5px 7px; display: flex; flex-direction: column; gap: 4px;
+  }
+  .expr-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+  .wheels-view { flex: 1; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+  .wheel-col { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .wheel-track {
+    position: relative; width: 100%; flex: 1; background: var(--bg-inset);
+    border: 1px solid var(--border-strong); border-radius: 5px; cursor: ns-resize; overflow: hidden;
+  }
+  .wheel-center-line { position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: rgba(148,163,184,0.35); pointer-events: none; }
+  .wheel-fill { position: absolute; left: 2px; right: 2px; border-radius: 2px; pointer-events: none; }
+  .wheel-thumb {
+    position: absolute; left: 2px; right: 2px; height: 11px; border-radius: 3px;
+    background: linear-gradient(180deg, #e2e8f0 0%, #94a3b8 100%); box-shadow: 0 1px 4px rgba(0,0,0,0.7);
+    transform: translateY(-50%); pointer-events: none;
+  }
+  .wheel-meta { font-family: var(--font-mono); font-size: 8.5px; color: var(--text-secondary); }
+
+  .xy-view { flex: 1; display: none; flex-direction: column; }
+  .xy-pad {
+    position: relative; flex: 1;
+    background:
+      linear-gradient(90deg, transparent 49.5%, rgba(148,163,184,0.2) 50%, transparent 50.5%),
+      linear-gradient(0deg, transparent 49.5%, rgba(148,163,184,0.12) 50%, transparent 50.5%),
+      radial-gradient(circle at 50% 50%, #192133 0%, #0a0d14 100%);
+    border: 1px solid var(--border-strong); border-radius: 5px; cursor: crosshair; overflow: hidden;
+  }
+  .xy-puck {
+    position: absolute; width: 13px; height: 13px; border-radius: 50%;
+    background: radial-gradient(circle, #67e8f9 0%, #06b6d4 70%); border: 2px solid #fff;
+    box-shadow: 0 0 10px rgba(34,211,238,0.8); transform: translate(-50%, -50%); pointer-events: none;
+  }
+  .xy-axis-label { position: absolute; font-size: 7.5px; font-weight: 700; color: var(--text-muted); pointer-events: none; }
+
+  .keybed-wrap { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .zone-rail { position: relative; height: 12px; background: var(--bg-inset); border: 1px solid var(--border-subtle); border-radius: 3px; display: flex; overflow: hidden; }
+  .zone-seg { height: 100%; display: flex; align-items: center; justify-content: center; font-size: 7.5px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: #090b10; }
+  .keybed { position: relative; flex: 1; display: flex; background: #06080c; border: 1px solid var(--border-strong); border-radius: 5px; overflow: hidden; padding: 2px; gap: 1px; }
+  .key-white { position: relative; flex: 1; background: linear-gradient(180deg, #e2e8f0 0%, #f8fafc 85%, #cbd5e1 100%); border-radius: 0 0 3px 3px; cursor: pointer; }
+  .key-white:hover { background: #ffffff; }
+  .key-white.active { background: linear-gradient(180deg, #38bdf8 0%, #7dd3fc 100%); }
+  .key-white .key-c-label { position: absolute; bottom: 2px; left: 50%; transform: translateX(-50%); font-family: var(--font-mono); font-size: 7.5px; color: #64748b; pointer-events: none; }
+  .key-black { position: absolute; top: 2px; height: 58%; background: linear-gradient(180deg, #273043 0%, #0f131c 88%, #1e2636 100%); border: 1px solid #090b10; border-radius: 0 0 3px 3px; z-index: 4; cursor: pointer; }
+  .key-black.active { background: linear-gradient(180deg, #a855f7 0%, #c084fc 100%); }
+
+  /* =========================================================
+     5. IN-WINDOW OVERLAYS (Preset Browser & Settings/Utilities)
+     ========================================================= */
+  .overlay-backdrop {
+    position: fixed; inset: 38px 0 0 0;
+    background: rgba(6, 8, 13, 0.72); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    z-index: 50; display: none; align-items: flex-start; justify-content: center; padding: 12px;
+  }
+  .overlay-backdrop.open { display: flex; }
+
+  .browser-drawer {
+    width: min(1140px, 100%); height: min(580px, calc(100vh - 64px));
+    background: #121621; border: 1px solid var(--border-strong); border-radius: var(--radius-lg);
+    box-shadow: 0 24px 64px rgba(0,0,0,0.75); display: flex; flex-direction: column; overflow: hidden;
+  }
+  .browser-top { display: flex; align-items: center; gap: 8px; padding: 9px 12px; background: #171c29; border-bottom: 1px solid var(--border-subtle); flex-wrap: wrap; }
+  .search-input-wrap { flex: 1 1 200px; position: relative; }
+  .search-input { width: 100%; height: 28px; padding: 0 10px 0 28px; border-radius: var(--radius-sm); border: 1px solid var(--border-strong); background: var(--bg-inset); color: var(--text-primary); font-size: 11px; outline: none; }
+  .search-input:focus { border-color: var(--accent-piano); }
+  .search-icon { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); color: var(--text-muted); }
+
+  .browser-columns { flex: 1; display: grid; grid-template-columns: 175px 175px 1fr 230px; min-height: 0; }
+  @media (max-width: 880px) { .browser-columns { grid-template-columns: 140px 1fr; } .col-tags, .col-inspector { display: none; } }
+  .browser-col { border-right: 1px solid var(--border-subtle); display: flex; flex-direction: column; min-height: 0; }
+  .browser-col:last-child { border-right: none; }
+  .col-head { padding: 7px 10px; font-size: 9.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); border-bottom: 1px solid var(--border-subtle); }
+  .col-list { flex: 1; overflow-y: auto; padding: 5px; display: flex; flex-direction: column; gap: 2px; }
+  .filter-item { display: flex; align-items: center; justify-content: space-between; padding: 5px 8px; border-radius: 4px; border: none; background: transparent; color: var(--text-secondary); font-size: 11px; cursor: pointer; text-align: left; }
+  .filter-item:hover { background: var(--bg-surface-2); color: var(--text-primary); }
+  .filter-item.active { background: rgba(56, 189, 248, 0.16); color: #7dd3fc; font-weight: 600; }
+  .filter-count { font-family: var(--font-mono); font-size: 9.5px; color: var(--text-muted); }
+
+  .preset-row { display: flex; align-items: center; gap: 7px; padding: 6px 8px; border-radius: 5px; cursor: pointer; border: 1px solid transparent; }
+  .preset-row:hover { background: var(--bg-surface-2); }
+  .preset-row.selected { background: rgba(56, 189, 248, 0.14); border-color: rgba(56, 189, 248, 0.4); }
+  .star-btn { border: none; background: none; color: var(--text-muted); cursor: pointer; font-size: 12px; padding: 0 2px; }
+  .star-btn.fav { color: #fbbf24; }
+  .engine-dots { display: flex; gap: 3px; margin-left: auto; }
+  .eng-dot { width: 6px; height: 6px; border-radius: 50%; opacity: 0.2; }
+  .eng-dot.on { opacity: 1; }
+  .eng-dot.org { background: var(--accent-organ); }
+  .eng-dot.pno { background: var(--accent-piano); }
+  .eng-dot.syn { background: var(--accent-synth); }
+  .eng-dot.fx  { background: var(--accent-fx); }
+
+  .inspector-body { padding: 10px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
+  .insp-card { background: var(--bg-inset); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+  .insp-row { display: flex; justify-content: space-between; font-size: 10.5px; }
+  .insp-row span:first-child { color: var(--text-muted); }
+  .insp-row span:last-child { font-weight: 600; }
+  .browser-foot { display: flex; align-items: center; justify-content: space-between; padding: 7px 12px; background: #171c29; border-top: 1px solid var(--border-subtle); font-size: 10.5px; color: var(--text-muted); }
+  .primary-btn { height: 26px; padding: 0 12px; border-radius: var(--radius-sm); border: none; background: linear-gradient(135deg, #38bdf8, #818cf8); color: #090b10; font-weight: 700; font-size: 10.5px; cursor: pointer; }
+
+  /* Settings Sidebar & Guided Setup Wizard */
+  .settings-drawer {
+    width: min(860px, 100%); height: min(560px, calc(100vh - 70px));
+    background: #121621; border: 1px solid var(--border-strong); border-radius: var(--radius-lg);
+    box-shadow: 0 24px 64px rgba(0,0,0,0.75); display: flex; flex-direction: column; overflow: hidden;
+  }
+  .settings-body { flex: 1; display: grid; grid-template-columns: 176px 1fr; min-height: 0; }
+  .settings-nav {
+    border-right: 1px solid var(--border-subtle); background: rgba(9, 11, 16, 0.45);
+    padding: 8px 6px; display: flex; flex-direction: column; gap: 2px; overflow-y: auto;
+  }
+  .settings-nav button {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 6px 9px; border-radius: 5px; border: none; background: transparent;
+    color: var(--text-secondary); font-size: 11px; font-weight: 600; cursor: pointer; text-align: left;
+  }
+  .settings-nav button:hover { background: var(--bg-surface-2); color: var(--text-primary); }
+  .settings-nav button.active { background: rgba(56, 189, 248, 0.16); color: #7dd3fc; }
+  .settings-content { padding: 14px 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+  .settings-pane { display: none; flex-direction: column; gap: 10px; }
+  .settings-pane.active { display: flex; }
+
+  .setup-backdrop-full {
+    inset: 0 !important;
+    background: rgba(6, 8, 13, 0.80);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    align-items: center;
+  }
+  .primary-btn:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+    filter: grayscale(0.5);
+  }
+  .setup-drawer {
+    width: min(680px, 100%); max-height: calc(100vh - 70px);
+    background: #121621; border: 1px solid var(--border-strong); border-radius: var(--radius-lg);
+    box-shadow: 0 24px 64px rgba(0,0,0,0.82); display: flex; flex-direction: column; overflow: hidden;
+  }
+  .setup-body { padding: 16px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
+  .setup-step {
+    background: var(--bg-inset); border: 1px solid var(--border-subtle); border-radius: var(--radius-md);
+    padding: 10px 12px; display: flex; align-items: center; gap: 12px; transition: border-color 0.15s;
+  }
+  .setup-step.done { border-color: rgba(16, 185, 129, 0.45); }
+  .step-num {
+    width: 26px; height: 26px; border-radius: 50%; flex-shrink: 0; display: grid; place-items: center;
+    font-weight: 800; font-size: 11px; background: var(--bg-surface-2); color: var(--text-secondary);
+    border: 1px solid var(--border-strong);
+  }
+  .setup-step.done .step-num { background: rgba(16, 185, 129, 0.2); border-color: var(--accent-fx); color: #6ee7b7; }
+  .step-info { flex: 1; min-width: 0; }
+  .step-title { font-weight: 700; font-size: 11.5px; color: var(--text-primary); }
+  .step-desc { font-size: 10px; color: var(--text-secondary); margin-top: 2px; }
+  .drop-zone {
+    border: 1.5px dashed var(--border-strong); border-radius: var(--radius-sm);
+    padding: 8px 10px; text-align: center; font-size: 10px; color: var(--text-muted);
+    background: rgba(255,255,255,0.015); margin-top: 4px;
+  }
+  .status-pill {
+    font-family: var(--font-mono); font-size: 9px; font-weight: 700; padding: 2px 6px; border-radius: 99px;
+  }
+  .status-pill.ok { background: rgba(16,185,129,0.18); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.4); }
+  .status-pill.warn { background: rgba(245,158,11,0.16); color: #fcd34d; border: 1px solid rgba(245,158,11,0.4); }
+
+  /* First-Run Top Notice Banner (shown if user skips setup before loading bank/firmware) */
+  .setup-banner {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 5px 14px;
+    background: linear-gradient(90deg, rgba(245, 158, 11, 0.14) 0%, rgba(56, 189, 248, 0.10) 100%);
+    border-bottom: 1px solid rgba(245, 158, 11, 0.35);
+    font-size: 10.5px;
+    color: var(--text-primary);
+  }
+  .setup-banner.show { display: flex; }
+
+  /* Inline Empty-State Overlay on Piano until .ns4b Bank is loaded */
+  .module-card { position: relative; }
+  .section-empty-overlay {
+    position: absolute;
+    inset: 31px 0 0 0;
+    background: rgba(11, 14, 20, 0.84);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    z-index: 12;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 16px;
+    gap: 8px;
+  }
+  .section-empty-overlay.show { display: flex; }
+  .empty-icon {
+    width: 34px; height: 34px; border-radius: 9px;
+    background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.4);
+    color: var(--accent-piano); display: grid; place-items: center; font-size: 15px;
+  }
+  .unified-drop {
+    border: 1.5px dashed rgba(56, 189, 248, 0.45);
+    background: rgba(56, 189, 248, 0.05);
+    border-radius: var(--radius-md);
+    padding: 12px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .unified-drop:hover { border-color: var(--accent-piano); background: rgba(56, 189, 248, 0.1); }
+  .save-drawer {
+    width: min(480px, 100%);
+    background: #121621; border: 1px solid var(--border-strong); border-radius: var(--radius-lg);
+    box-shadow: 0 24px 64px rgba(0,0,0,0.8); display: flex; flex-direction: column; overflow: hidden;
+  }
+  .form-body { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .form-field { display: flex; flex-direction: column; gap: 4px; }
+  .form-field label { font-size: 9px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); }
+  .form-input, .form-select, .form-textarea {
+    background: var(--bg-inset); border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+    color: var(--text-primary); font-family: var(--font-sans); font-size: 11px; padding: 6px 8px; outline: none;
+  }
+  .form-input:focus, .form-select:focus, .form-textarea:focus { border-color: var(--accent-piano); }
+  .dirty-dot {
+    width: 6px; height: 6px; border-radius: 50%; background: var(--accent-organ);
+    display: none; flex-shrink: 0; box-shadow: 0 0 6px var(--accent-organ);
+  }
+  .dirty-dot.show { display: inline-block; }
+  .toast {
+    position: fixed; bottom: 18px; right: 18px; z-index: 90;
+    background: #171c29; border: 1px solid var(--accent-fx); color: var(--text-primary);
+    padding: 8px 14px; border-radius: var(--radius-sm); font-size: 11px; font-weight: 600;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.6); opacity: 0; transform: translateY(8px);
+    pointer-events: none; transition: all 0.2s ease;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+  .settings-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; padding: 12px; overflow-y: auto; }
+  .setting-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,0.04); }
+  .setting-row:last-child { border-bottom: none; }
+
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-thumb { background: #2c3549; border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<div class="vst-shell" id="vstShell" data-layout="auto">
+
+  <!-- =======================================================
+       1. TOP COMMAND BAR
+       ======================================================= -->
+  <header class="top-bar">
+    <div class="brand">
+      <div class="brand-mark">M1</div>
+      <div class="brand-text">
+        <span class="brand-name">ND MATRIX 1</span>
+        <span class="brand-sub">Studio Engine</span>
+      </div>
+    </div>
+
+    <!-- Integrated Preset Selector -->
+    <div class="preset-bar">
+      <button class="icon-btn" id="prevPresetBtn" title="Previous Preset">◀</button>
+      <button class="preset-pill" id="openBrowserBtn" title="Open In-Window Preset Browser (Ctrl+K)">
+        <span class="preset-slot" id="hdrSlot">A:14</span>
+        <span class="dirty-dot" id="dirtyDot" title="Unsaved edits"></span>
+        <span class="preset-title" id="hdrName">White Grand &amp; Warm Saw</span>
+        <span class="preset-cat-tag" id="hdrCat">Split / Layer</span>
+        <span style="color:var(--text-muted);font-size:9px;">▾</span>
+      </button>
+      <button class="icon-btn" id="hdrFavBtn" title="Toggle Favorite on Current Preset" style="color:#fbbf24;">★</button>
+      <button class="icon-btn" id="nextPresetBtn" title="Next Preset">▶</button>
+      <button class="icon-btn" id="newPresetBtn" title="Initialize New Blank Preset">+ New</button>
+      <button class="icon-btn" id="savePresetBtn" title="Save / Create Preset (Ctrl+S)">Save</button>
+      <button class="icon-btn" id="undoBtn" title="Undo Last Edit">↶</button>
+    </div>
+
+    <!-- Clock & Sync -->
+    <div class="top-group">
+      <div class="bpm-box" title="Drag up/down to adjust Master Clock BPM">
+        <span class="ribbon-label">CLK</span>
+        <span class="bpm-val" id="bpmVal">120.0</span>
+        <button class="micro-pill" id="tapBtn">Tap</button>
+        <button class="micro-pill active" id="dawSyncBtn">Sync</button>
+        <button class="micro-pill" data-toggle="true" title="Assign Pedal to Master Clock Tap">Ped</button>
+      </div>
+    </div>
+
+    <!-- Responsive Layout Switcher -->
+    <div class="top-group">
+      <div class="segmented" id="layoutSwitcher">
+        <button data-mode="auto" class="active">Auto</button>
+        <button data-mode="inline">Inline</button>
+        <button data-mode="stacked">2×2</button>
+        <button data-mode="compact">Tabs</button>
+      </div>
+      <span class="viewport-badge" id="viewportBadge">1345px · 2×2</span>
+    </div>
+
+    <!-- Master Out & Utilities -->
+    <div class="master-out">
+      <div class="knob-unit" data-knob="masterLevel" data-min="0" data-max="100" data-val="82" data-unit="%" data-color="#e2e8f0" data-size="24" title="Master Output Level"></div>
+      <div class="stereo-meter" title="Stereo Output Meter">
+        <div class="meter-track"><div class="meter-fill" id="meterL"></div></div>
+        <div class="meter-track"><div class="meter-fill" id="meterR"></div></div>
+      </div>
+      <button class="icon-btn" id="openSetupBtn" title="Quick Setup: Load Firmware & Sound Banks (.ns4b)" style="border-color:rgba(245,158,11,0.45);color:#fcd34d;">Setup</button>
+      <button class="icon-btn" id="openSettingsBtn" title="Settings &amp; Menus (Library, Audio, System, Sound, Output, Pedal, MIDI, Aux KB, Extern, Organize)">⚙</button>
+      <button class="icon-btn danger" id="panicBtn" title="All Notes Off (Panic)">!</button>
+    </div>
+  </header>
+
+  <!-- First-Run Persistent Setup Banner (only shown if user dismisses wizard without loading both) -->
+  <div class="setup-banner" id="setupBanner">
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+      <span class="status-pill warn">Setup Needed</span>
+      <span id="setupBannerText"><strong>Organ &amp; Analog Synth</strong> are ready now. Load a <code>.ns4b</code> Sound Bank &amp; Firmware to unlock Piano samples and Factory Programs.</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+      <button class="primary-btn" id="bannerOpenSetupBtn" style="height:22px;padding:0 10px;font-size:10px;">Open Quick Setup</button>
+      <button class="icon-btn" id="bannerDismissBtn" style="height:22px;min-width:22px;padding:0 5px;" title="Dismiss banner">✕</button>
+    </div>
+  </div>
+
+  <!-- =======================================================
+       2. MORPH, SCENE, LIVE & SPLIT RIBBON
+       ======================================================= -->
+  <div class="morph-ribbon">
+    <div class="morph-group">
+      <span class="ribbon-label">Morph</span>
+      <button class="morph-chip" data-morph="wheel">
+        <span class="morph-dot"></span><span>Mod Wheel</span>
+        <span class="morph-mini-bar"><span id="morphBarWheel" style="width:28%"></span></span>
+      </button>
+      <button class="morph-chip" data-morph="at">
+        <span class="morph-dot"></span><span>Aftertouch</span>
+        <span class="morph-mini-bar"><span id="morphBarAt" style="width:0%"></span></span>
+      </button>
+      <button class="morph-chip" data-morph="pedal">
+        <span class="morph-dot"></span><span>Ctrl Pedal</span>
+        <span class="morph-mini-bar"><span id="morphBarPedal" style="width:52%"></span></span>
+      </button>
+      <button class="micro-pill" id="morphClearBtn" title="Clear Morph Assignments">Clear</button>
+      <span id="morphHint" style="font-size:9.5px;color:#67e8f9;display:none;">● Drag highlighted cyan knobs</span>
+    </div>
+
+    <div class="scene-pills">
+      <button class="micro-pill" id="liveModeBtn" title="Toggle Live Mode (8 instant-save slots)">Live</button>
+      <div class="live-slots-bar" id="liveSlotsBar">
+        <button class="live-slot active">1</button><button class="live-slot">2</button>
+        <button class="live-slot">3</button><button class="live-slot">4</button>
+        <button class="live-slot">5</button><button class="live-slot">6</button>
+        <button class="live-slot">7</button><button class="live-slot">8</button>
+      </div>
+      <span class="ribbon-label">Scene</span>
+      <div class="segmented" id="sceneSwitcher">
+        <button class="active" data-scene="1">I</button>
+        <button data-scene="2">II</button>
+      </div>
+      <span class="ribbon-label">Split</span>
+      <button class="micro-pill active" id="splitToggleBtn" title="3 Split Points (4 Zones) + XFade">C3 · C4 · C5</button>
+      <span class="ribbon-label">Transp</span>
+      <div class="transpose-ctrl">
+        <button id="transpDown">−</button>
+        <span id="transpVal">0 st</span>
+        <button id="transpUp">+</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Compact Section Tabs -->
+  <div class="mobile-section-tabs" id="mobileTabs">
+    <button class="active" data-tab="organ" style="border-bottom:2px solid var(--accent-organ)">Organ</button>
+    <button data-tab="piano" style="border-bottom:2px solid var(--accent-piano)">Piano</button>
+    <button data-tab="synth" style="border-bottom:2px solid var(--accent-synth)">Synth</button>
+    <button data-tab="effects" style="border-bottom:2px solid var(--accent-fx)">Effects</button>
+  </div>
+
+  <!-- =======================================================
+       3. RESPONSIVE 4-BAY CONSOLE (100% CONTROL PARITY)
+       ======================================================= -->
+  <main class="rack-grid" id="rackGrid">
+
+    <!-- ==================== ORGAN SECTION ==================== -->
+    <section class="module-card" data-section="organ" id="secOrgan">
+      <div class="module-header">
+        <button class="power-btn on" data-power="organ" title="Toggle Organ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 3v8"/><path d="M17.66 6.34a8 8 0 1 1-11.32 0"/></svg></button>
+        <span class="module-title">Organ</span>
+        <button class="section-sound-pill" data-browse-scope="organ">
+          <span id="organPresetName">B3 Classic 888</span><span style="color:var(--text-muted)">▾</span>
+        </button>
+        <button class="hdr-mini-btn" data-solo="organ" title="Solo Organ">S</button>
+        <button class="hdr-mini-btn" data-fxfocus="organ" title="Route FX Panel to Organ">FX</button>
+      </div>
+
+      <div class="module-body">
+        <div class="layer-strip">
+          <div class="layer-faders">
+            <div class="layer-col">
+              <button class="layer-btn on">A</button>
+              <div class="v-fader-wrap" data-val="78"><div class="v-fader-fill" style="height:78%"></div><div class="v-fader-cap" style="bottom:78%"></div></div>
+            </div>
+            <div class="layer-col">
+              <button class="layer-btn">B</button>
+              <div class="v-fader-wrap" data-val="42"><div class="v-fader-fill" style="height:42%"></div><div class="v-fader-cap" style="bottom:42%"></div></div>
+            </div>
+          </div>
+          <div class="zone-pills" title="4 Keyboard Split Zones">
+            <span class="zone-pill">1</span><span class="zone-pill on">2</span><span class="zone-pill on">3</span><span class="zone-pill on">4</span>
+          </div>
+          <div class="layer-flags" title="Sustain Pedal · Pitch Stick · Aux KB">
+            <button class="flag-pill active" data-toggle="true">Sus</button>
+            <button class="flag-pill" data-toggle="true">PB</button>
+            <button class="flag-pill" data-toggle="true">Aux</button>
+          </div>
+          <div class="oct-row">
+            <button data-oct="organ" data-dir="-1">−</button>
+            <span class="oct-val" id="octOrgan">0</span>
+            <button data-oct="organ" data-dir="1">+</button>
+          </div>
+        </div>
+
+        <div class="module-content">
+          <!-- Model (all 6) + Full Rotary Speaker -->
+          <div class="sub-panel">
+            <div class="sub-panel-head">
+              <span class="sub-title">Model</span>
+              <div class="chip-row" data-radio="organModel">
+                <button class="chip active">B3</button>
+                <button class="chip">B3 Bass</button>
+                <button class="chip">Vox</button>
+                <button class="chip">Farf</button>
+                <button class="chip">Pipe 1</button>
+                <button class="chip">Pipe 2</button>
+              </div>
+            </div>
+            <div class="rotary-row">
+              <div class="rotor-viz">
+                <div class="rotor-spinner" id="rotorSpin"></div>
+                <div class="chip-row" data-radio="rotarySpeed">
+                  <button class="chip active" data-rotary="slow">Slow</button>
+                  <button class="chip" data-rotary="fast">Fast</button>
+                  <button class="chip" data-rotary="stop">Stop</button>
+                </div>
+                <button class="chip active" data-toggle="true" title="Route Organ to Rotary">Org</button>
+                <button class="chip" data-toggle="true" title="Close Mic Placement">Close</button>
+                <button class="chip" data-toggle="true" title="Stop Mode (Brake)">Brake</button>
+              </div>
+              <div class="knob-unit" data-knob="rotaryDrive" data-label="Drive" data-min="0" data-max="100" data-val="34" data-unit="%" data-color="#f59e0b" data-size="26" data-morphable="true"></div>
+            </div>
+          </div>
+
+          <!-- 9 Drawbars + Preset/Live + Sync -->
+          <div class="sub-panel" style="flex:1;">
+            <div class="sub-panel-head">
+              <span class="sub-title">Harmonic Drawbars</span>
+              <div class="chip-row">
+                <div class="chip-row" data-radio="drawbarMode">
+                  <button class="chip active">Preset</button>
+                  <button class="chip">Live</button>
+                </div>
+                <button class="chip" id="organSyncBtn" title="Sync Preset to Live Drawbars">Sync</button>
+              </div>
+            </div>
+            <div class="drawbars-grid" id="drawbarsGrid"></div>
+          </div>
+
+          <!-- Per-Layer Vib/Chorus (A/B) & Percussion (All 5) -->
+          <div class="sub-panel">
+            <div class="sub-panel-head">
+              <span class="sub-title">Vib/Chor</span>
+              <div class="chip-row">
+                <button class="chip active" data-toggle="true" title="Layer A Vib/Chorus On">A</button>
+                <button class="chip" data-toggle="true" title="Layer B Vib/Chorus On">B</button>
+                <div class="chip-row" data-radio="vibMode">
+                  <button class="chip">V1</button><button class="chip">V2</button><button class="chip">V3</button>
+                  <button class="chip">C1</button><button class="chip">C2</button><button class="chip active">C3</button>
+                </div>
+              </div>
+            </div>
+            <div class="sub-panel-head">
+              <span class="sub-title">Percussion</span>
+              <div class="chip-row">
+                <button class="chip active" data-toggle="true">On</button>
+                <button class="chip active" data-toggle="true">3rd</button>
+                <button class="chip active" data-toggle="true">Fast</button>
+                <button class="chip" data-toggle="true">Soft</button>
+                <button class="chip" data-toggle="true">Poly</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PIANO SECTION ==================== -->
+    <section class="module-card" data-section="piano" id="secPiano">
+      <div class="module-header">
+        <button class="power-btn on" data-power="piano" title="Toggle Piano"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 3v8"/><path d="M17.66 6.34a8 8 0 1 1-11.32 0"/></svg></button>
+        <span class="module-title">Piano</span>
+        <button class="section-sound-pill" data-browse-scope="piano">
+          <span id="pianoPresetName">White Grand XL</span><span style="color:var(--text-muted)">▾</span>
+        </button>
+        <button class="hdr-mini-btn" data-solo="piano" title="Solo Piano">S</button>
+        <button class="hdr-mini-btn fx-on" data-fxfocus="piano" title="Route FX Panel to Piano">FX</button>
+      </div>
+
+      <div class="module-body">
+        <!-- Inline Empty State until .ns4b Sound Bank is loaded -->
+        <div class="section-empty-overlay show" id="pianoEmptyOverlay">
+          <div class="empty-icon">♪</div>
+          <div style="font-weight:700;font-size:12px;color:var(--text-primary);">Piano Library Not Loaded</div>
+          <div style="font-size:10.5px;color:var(--text-secondary);max-width:240px;">
+            Load a <code>.ns4b</code> Sound Bank to unlock Grand, Upright &amp; Electric Pianos. Organ &amp; Synth work right away.
+          </div>
+          <div style="display:flex;gap:6px;margin-top:4px;">
+            <button class="primary-btn" id="pianoEmptyLoadBtn">Load .ns4b Bank…</button>
+            <button class="icon-btn" id="pianoEmptySetupBtn">Quick Setup</button>
+          </div>
+        </div>
+        <div class="layer-strip">
+          <div class="layer-faders">
+            <div class="layer-col">
+              <button class="layer-btn on">A</button>
+              <div class="v-fader-wrap" data-val="88"><div class="v-fader-fill" style="height:88%"></div><div class="v-fader-cap" style="bottom:88%"></div></div>
+            </div>
+            <div class="layer-col">
+              <button class="layer-btn">B</button>
+              <div class="v-fader-wrap" data-val="30"><div class="v-fader-fill" style="height:30%"></div><div class="v-fader-cap" style="bottom:30%"></div></div>
+            </div>
+          </div>
+          <div class="zone-pills" title="4 Keyboard Split Zones">
+            <span class="zone-pill on">1</span><span class="zone-pill on">2</span><span class="zone-pill on">3</span><span class="zone-pill on">4</span>
+          </div>
+          <div class="layer-flags" title="Sustain Pedal · Pitch Stick · Aux KB">
+            <button class="flag-pill active" data-toggle="true">Sus</button>
+            <button class="flag-pill" data-toggle="true">PB</button>
+            <button class="flag-pill" data-toggle="true">Aux</button>
+          </div>
+          <div class="oct-row">
+            <button data-oct="piano" data-dir="-1">−</button>
+            <span class="oct-val" id="octPiano">0</span>
+            <button data-oct="piano" data-dir="1">+</button>
+          </div>
+        </div>
+
+        <div class="module-content">
+          <div class="sub-panel">
+            <div class="sub-panel-head">
+              <span class="sub-title">Category</span>
+              <button class="chip" data-browse-scope="piano" title="Single Piano Preset">Single ▾</button>
+            </div>
+            <div class="chip-row" data-radio="pianoCat">
+              <button class="chip active">Grand</button><button class="chip">Upright</button>
+              <button class="chip">Electric</button><button class="chip">Clav/Hps</button>
+              <button class="chip">Digital</button><button class="chip">Layer</button>
+            </div>
+          </div>
+
+          <div class="sub-panel">
+            <span class="sub-title">Acoustics &amp; Resonance</span>
+            <div class="chip-row">
+              <button class="chip active" data-toggle="true">String Res</button>
+              <button class="chip active" data-toggle="true">Soft Release</button>
+              <button class="chip" data-toggle="true">Pedal Noise</button>
+            </div>
+          </div>
+
+          <div class="sub-panel">
+            <div class="sub-panel-head">
+              <span class="sub-title">KB Touch</span>
+              <div class="chip-row" data-radio="kbTouch"><button class="chip">Light</button><button class="chip active">Normal</button><button class="chip">Heavy</button></div>
+            </div>
+            <div class="sub-panel-head">
+              <span class="sub-title">Dyn Comp</span>
+              <div class="chip-row" data-radio="dynComp"><button class="chip">Off</button><button class="chip active">1</button><button class="chip">2</button><button class="chip">3</button></div>
+            </div>
+            <div class="sub-panel-head">
+              <span class="sub-title">Unison</span>
+              <div class="chip-row" data-radio="pianoUni"><button class="chip active">Off</button><button class="chip">1</button><button class="chip">2</button><button class="chip">3</button></div>
+            </div>
+          </div>
+
+          <div class="sub-panel" style="flex:1;justify-content:space-between;">
+            <div>
+              <span class="sub-title">Timbre Voicing</span>
+              <div class="chip-row" style="margin-top:3px;" data-radio="pianoTimbre">
+                <button class="chip active">Neutral</button><button class="chip">Soft</button>
+                <button class="chip">Mid</button><button class="chip">Bright</button>
+                <button class="chip">Dyno 1</button><button class="chip">Dyno 2</button>
+              </div>
+            </div>
+            <div class="knob-row">
+              <div class="knob-unit" data-knob="pianoStrRes" data-label="Res Lvl" data-min="0" data-max="100" data-val="62" data-unit="%" data-color="#38bdf8" data-size="28"></div>
+              <div class="knob-unit" data-knob="pianoDetune" data-label="Detune" data-min="0" data-max="100" data-val="12" data-unit="%" data-color="#38bdf8" data-size="28"></div>
+              <div class="knob-unit" data-knob="pianoKeyOff" data-label="Key-Off" data-min="0" data-max="100" data-val="45" data-unit="%" data-color="#38bdf8" data-size="28"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SYNTH SECTION (3 CLEAN SUB-TABS) ==================== -->
+    <section class="module-card" data-section="synth" id="secSynth">
+      <div class="module-header">
+        <button class="power-btn on" data-power="synth" title="Toggle Synth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 3v8"/><path d="M17.66 6.34a8 8 0 1 1-11.32 0"/></svg></button>
+        <span class="module-title">Synth</span>
+        <button class="section-sound-pill" data-browse-scope="synth">
+          <span id="synthPresetName">Analog Warm Saw</span><span style="color:var(--text-muted)">▾</span>
+        </button>
+        <button class="hdr-mini-btn" data-toggle="true" title="KB Hold (Latch Notes)">Hold</button>
+        <button class="hdr-mini-btn" data-solo="synth" title="Solo Synth">S</button>
+        <button class="hdr-mini-btn" data-fxfocus="synth" title="Route FX Panel to Synth">FX</button>
+      </div>
+
+      <div class="module-body">
+        <div class="layer-strip">
+          <div class="layer-faders">
+            <div class="layer-col">
+              <button class="layer-btn on">A</button>
+              <div class="v-fader-wrap" data-val="72"><div class="v-fader-fill" style="height:72%"></div><div class="v-fader-cap" style="bottom:72%"></div></div>
+            </div>
+            <div class="layer-col">
+              <button class="layer-btn on">B</button>
+              <div class="v-fader-wrap" data-val="54"><div class="v-fader-fill" style="height:54%"></div><div class="v-fader-cap" style="bottom:54%"></div></div>
+            </div>
+            <div class="layer-col">
+              <button class="layer-btn">C</button>
+              <div class="v-fader-wrap" data-val="25"><div class="v-fader-fill" style="height:25%"></div><div class="v-fader-cap" style="bottom:25%"></div></div>
+            </div>
+          </div>
+          <div class="zone-pills" title="4 Keyboard Split Zones">
+            <span class="zone-pill on">1</span><span class="zone-pill on">2</span><span class="zone-pill">3</span><span class="zone-pill">4</span>
+          </div>
+          <div class="layer-flags" title="Sustain Pedal · Pitch Stick · Aux KB">
+            <button class="flag-pill active" data-toggle="true">Sus</button>
+            <button class="flag-pill active" data-toggle="true">PB</button>
+            <button class="flag-pill" data-toggle="true">Aux</button>
+          </div>
+          <div class="oct-row">
+            <button data-oct="synth" data-dir="-1">−</button>
+            <span class="oct-val" id="octSynth">0</span>
+            <button data-oct="synth" data-dir="1">+</button>
+          </div>
+        </div>
+
+        <div class="module-content">
+          <!-- Always-Visible Live Scope + Serum-style Sub-Tab Bar -->
+          <div class="synth-scope">
+            <canvas id="synthCanvas"></canvas>
+            <div class="scope-overlay">
+              <span id="scopeOscText">ANALOG · SAW DETUNE</span>
+              <span id="scopeFltText">LP24 · 2.1 kHz · RES 28%</span>
+            </div>
+          </div>
+
+          <div class="sub-panel-head">
+            <div class="segmented" id="synthSubTabs">
+              <button class="active" data-stab="osc">Osc &amp; Filter</button>
+              <button data-stab="env">Env &amp; LFO</button>
+              <button data-stab="arp">Arp / Gate</button>
+            </div>
+            <div class="chip-row">
+              <button class="chip" id="synthInitBtn" title="Initialize Synth Sound">Init</button>
+            </div>
+          </div>
+
+          <!-- SYNTH TAB 1: OSC & FILTER -->
+          <div class="synth-tab-pane active" data-spane="osc">
+            <div class="sub-panel">
+              <div class="sub-panel-head">
+                <div class="chip-row" data-radio="synthEngine">
+                  <button class="chip active">Analog</button><button class="chip">Wavetbl</button>
+                  <button class="chip">FM</button><button class="chip">Sample</button><button class="chip">Ext</button>
+                </div>
+                <div class="chip-row" data-radio="synthVoice">
+                  <button class="chip active">Poly</button><button class="chip">Mono</button><button class="chip">Legato</button>
+                </div>
+              </div>
+              <div class="knob-row">
+                <div class="knob-unit" data-knob="oscShape" data-label="Ctrl" data-min="0" data-max="100" data-val="48" data-unit="%" data-color="#a855f7" data-size="28" data-morphable="true"></div>
+                <div class="knob-unit" data-knob="oscPitch" data-label="Pitch" data-min="-24" data-max="24" data-val="0" data-unit="st" data-color="#a855f7" data-size="28" data-morphable="true"></div>
+                <div class="knob-unit" data-knob="oscDetune" data-label="Unison" data-min="0" data-max="100" data-val="36" data-unit="%" data-color="#a855f7" data-size="28"></div>
+                <div class="knob-unit" data-knob="oscGlide" data-label="Glide" data-min="0" data-max="100" data-val="8" data-unit="ms" data-color="#a855f7" data-size="28"></div>
+                <div style="display:flex;flex-direction:column;gap:2px;align-items:center;">
+                  <span class="knob-label">Vib / Prio</span>
+                  <select class="fx-select" title="Synth Vibrato"><option>Vib: Off</option><option selected>Vib: Wheel</option><option>Vib: AT</option><option>Vib: Dly1</option><option>Vib: Dly2</option></select>
+                  <select class="fx-select" title="Mono Voice Priority"><option selected>Prio: Last</option><option>Prio: Low</option><option>Prio: High</option></select>
+                </div>
+              </div>
+            </div>
+
+            <div class="sub-panel" style="flex:1;">
+              <div class="sub-panel-head">
+                <span class="sub-title">Filter</span>
+                <div class="chip-row" data-radio="filterType">
+                  <button class="chip">LP12</button><button class="chip active">LP24</button>
+                  <button class="chip">Ladder</button><button class="chip">BP</button><button class="chip">HP</button><button class="chip">Off</button>
+                </div>
+                <div class="chip-row">
+                  <button class="chip active" data-toggle="true" title="Filter Velocity">Vel</button>
+                  <button class="chip" data-toggle="true" title="Filter Group Edit">Grp</button>
+                </div>
+              </div>
+              <div class="knob-row">
+                <div class="knob-unit" data-knob="fltCutoff" data-label="Cutoff" data-min="0" data-max="100" data-val="62" data-unit="%" data-color="#a855f7" data-size="32" data-morphable="true"></div>
+                <div class="knob-unit" data-knob="fltRes" data-label="Res" data-min="0" data-max="100" data-val="28" data-unit="%" data-color="#a855f7" data-size="32" data-morphable="true"></div>
+                <div class="knob-unit" data-knob="fltEnv" data-label="Env Amt" data-min="0" data-max="100" data-val="45" data-unit="%" data-color="#a855f7" data-size="32" data-morphable="true"></div>
+                <div class="knob-unit" data-knob="fltKbTrk" data-label="KB Trk" data-min="0" data-max="100" data-val="50" data-unit="%" data-color="#a855f7" data-size="32"></div>
+                <div class="knob-unit" data-knob="fltDrive" data-label="Drive" data-min="0" data-max="100" data-val="20" data-unit="%" data-color="#a855f7" data-size="32"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SYNTH TAB 2: AMP ENV, MOD ENV & LFO -->
+          <div class="synth-tab-pane" data-spane="env">
+            <div class="sub-panel">
+              <div class="sub-panel-head">
+                <span class="sub-title">Amp Envelope</span>
+                <button class="chip active" data-toggle="true">Vel</button>
+              </div>
+              <div class="knob-row">
+                <div class="knob-unit" data-knob="ampA" data-label="Atk" data-min="0" data-max="100" data-val="12" data-unit="%" data-color="#818cf8" data-size="26"></div>
+                <div class="knob-unit" data-knob="ampD" data-label="Dec" data-min="0" data-max="100" data-val="48" data-unit="%" data-color="#818cf8" data-size="26"></div>
+                <div class="knob-unit" data-knob="ampS" data-label="Sus" data-min="0" data-max="100" data-val="76" data-unit="%" data-color="#818cf8" data-size="26"></div>
+                <div class="knob-unit" data-knob="ampR" data-label="Rel" data-min="0" data-max="100" data-val="42" data-unit="%" data-color="#818cf8" data-size="26"></div>
+              </div>
+            </div>
+            <div class="sub-panel">
+              <div class="sub-panel-head">
+                <span class="sub-title">Mod / Filter Env</span>
+                <div class="chip-row">
+                  <button class="chip" data-toggle="true">Env→Pitch</button>
+                  <button class="chip active" data-toggle="true">Vel</button>
+                </div>
+              </div>
+              <div class="knob-row">
+                <div class="knob-unit" data-knob="modA" data-label="Atk" data-min="0" data-max="100" data-val="8" data-unit="%" data-color="#a855f7" data-size="25"></div>
+                <div class="knob-unit" data-knob="modD" data-label="Dec" data-min="0" data-max="100" data-val="52" data-unit="%" data-color="#a855f7" data-size="25"></div>
+                <div class="knob-unit" data-knob="modS" data-label="Sus" data-min="0" data-max="100" data-val="30" data-unit="%" data-color="#a855f7" data-size="25"></div>
+                <div class="knob-unit" data-knob="modR" data-label="Rel" data-min="0" data-max="100" data-val="35" data-unit="%" data-color="#a855f7" data-size="25"></div>
+                <div class="knob-unit" data-knob="oscEnvAmt" data-label="Osc Amt" data-min="-100" data-max="100" data-val="18" data-unit="%" data-color="#c084fc" data-size="25" data-morphable="true"></div>
+              </div>
+            </div>
+            <div class="sub-panel" style="flex:1;">
+              <div class="sub-panel-head">
+                <span class="sub-title">LFO</span>
+                <select class="fx-select"><option selected>Tri</option><option>Saw</option><option>Inv Saw</option><option>Square</option><option>S&amp;H</option></select>
+                <select class="fx-select"><option selected>Filter</option><option>Osc Pitch</option><option>Osc Ctrl</option><option>Amp</option></select>
+                <button class="chip active" data-toggle="true">Sync</button>
+                <button class="chip" data-toggle="true">Grp</button>
+                <div class="knob-unit" data-knob="lfoRate" data-label="Rate" data-min="0" data-max="100" data-val="42" data-unit="%" data-color="#c084fc" data-size="24" data-morphable="true"></div>
+                <div class="knob-unit" data-knob="lfoAmt" data-label="Amt" data-min="0" data-max="100" data-val="22" data-unit="%" data-color="#c084fc" data-size="24" data-morphable="true"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SYNTH TAB 3: ARPEGGIATOR / GATE -->
+          <div class="synth-tab-pane" data-spane="arp">
+            <div class="sub-panel">
+              <div class="sub-panel-head">
+                <button class="chip active" data-toggle="true">Arp Run</button>
+                <button class="chip active" data-toggle="true">KB Sync</button>
+                <button class="chip active" data-toggle="true">Mst Clk</button>
+                <button class="chip" data-toggle="true">Grp</button>
+                <div class="chip-row" data-radio="arpRange">
+                  <button class="chip">1</button><button class="chip active">2</button><button class="chip">3</button><button class="chip">4 Oct</button>
+                </div>
+              </div>
+              <div class="sub-panel-head">
+                <div class="chip-row" data-radio="arpMode">
+                  <button class="chip active">Up</button><button class="chip">Down</button>
+                  <button class="chip">Up/Dn</button><button class="chip">Rnd</button>
+                  <button class="chip">Played</button><button class="chip">Gate</button>
+                </div>
+                <div class="knob-unit" data-knob="arpRate" data-label="Rate" data-min="0" data-max="100" data-val="60" data-unit="%" data-color="#a855f7" data-size="26" data-morphable="true"></div>
+              </div>
+            </div>
+            <div class="sub-panel" style="flex:1;">
+              <div class="sub-panel-head">
+                <span class="sub-title">Pattern / Gate Grid (16 Steps)</span>
+                <select class="fx-select"><option>Pattern 1</option><option>Pattern 2</option><option>Pattern 3</option><option selected>Custom</option></select>
+              </div>
+              <div class="arp-steps" id="arpSteps"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== EFFECTS SECTION (100% PARITY) ==================== -->
+    <section class="module-card" data-section="effects" id="secEffects">
+      <div class="module-header">
+        <button class="power-btn on" data-power="effects" title="Toggle Effects"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 3v8"/><path d="M17.66 6.34a8 8 0 1 1-11.32 0"/></svg></button>
+        <span class="module-title">Effects</span>
+        <div class="segmented" style="margin-left:auto;" id="fxTargetTabs">
+          <button class="active" data-target="piano">Pno</button>
+          <button data-target="organ">Org</button>
+          <button data-target="synth">Syn</button>
+          <button data-target="global">Glb</button>
+        </div>
+        <button class="hdr-mini-btn" data-toggle="true" title="Group Piano Layers">Grp P</button>
+        <button class="hdr-mini-btn" data-toggle="true" title="Group Synth Layers">Grp S</button>
+      </div>
+
+      <div class="module-body">
+        <div class="fx-grid">
+          <!-- MOD 1 -->
+          <div class="fx-card off">
+            <div class="fx-head">
+              <button class="fx-toggle"><span class="fx-led"></span>Mod 1</button>
+              <select class="fx-select"><option>Tremolo</option><option>Auto-Pan</option><option>Auto-Wah</option><option>Ring Mod</option><option>Pump</option></select>
+            </div>
+            <div class="fx-flags">
+              <button class="fx-flag" data-toggle="true" title="Variation">Var</button>
+              <button class="fx-flag active" data-toggle="true" title="Master Clock Sync">Sync</button>
+            </div>
+            <div class="knob-row">
+              <div class="knob-unit" data-knob="mod1Rate" data-label="Rate" data-min="0" data-max="100" data-val="40" data-unit="%" data-color="#10b981" data-size="26" data-morphable="true"></div>
+              <div class="knob-unit" data-knob="mod1Amt" data-label="Amt" data-min="0" data-max="100" data-val="35" data-unit="%" data-color="#10b981" data-size="26" data-morphable="true"></div>
+            </div>
+          </div>
+
+          <!-- MOD 2 -->
+          <div class="fx-card on">
+            <div class="fx-head">
+              <button class="fx-toggle"><span class="fx-led"></span>Mod 2</button>
+              <select class="fx-select"><option selected>Chorus</option><option>Flanger</option><option>Phaser</option><option>Vibe</option><option>Ensemble</option><option>Spin</option></select>
+            </div>
+            <div class="fx-flags">
+              <button class="fx-flag" data-toggle="true" title="Variation">Var</button>
+            </div>
+            <div class="knob-row">
+              <div class="knob-unit" data-knob="mod2Rate" data-label="Rate" data-min="0" data-max="100" data-val="32" data-unit="%" data-color="#10b981" data-size="26"></div>
+              <div class="knob-unit" data-knob="mod2Amt" data-label="Amt" data-min="0" data-max="100" data-val="44" data-unit="%" data-color="#10b981" data-size="26" data-morphable="true"></div>
+            </div>
+          </div>
+
+          <!-- DELAY -->
+          <div class="fx-card on">
+            <div class="fx-head">
+              <button class="fx-toggle"><span class="fx-led"></span>Delay</button>
+              <select class="fx-select" title="Feedback FX"><option>FB: Clean</option><option>FB: Ens</option><option>FB: Vibe</option><option>FB: Chor</option><option>FB: Flam</option></select>
+            </div>
+            <div class="fx-flags">
+              <button class="fx-flag active" data-toggle="true">PP</button>
+              <button class="fx-flag" data-toggle="true">Ana</button>
+              <button class="fx-flag active" data-toggle="true">Sync</button>
+              <button class="fx-flag" data-toggle="true">Flt</button>
+              <button class="fx-flag" data-toggle="true">Glb</button>
+              <button class="fx-flag" data-toggle="true">Var</button>
+              <button class="fx-flag" id="delayTapBtn" title="Tap Delay Tempo">Tap</button>
+            </div>
+            <div class="knob-row">
+              <div class="knob-unit" data-knob="dlyTime" data-label="Time" data-min="0" data-max="100" data-val="50" data-unit="%" data-color="#10b981" data-size="25" data-morphable="true"></div>
+              <div class="knob-unit" data-knob="dlyFb" data-label="Fdbk" data-min="0" data-max="100" data-val="38" data-unit="%" data-color="#10b981" data-size="25"></div>
+              <div class="knob-unit" data-knob="dlyMix" data-label="Mix" data-min="0" data-max="100" data-val="26" data-unit="%" data-color="#10b981" data-size="25" data-morphable="true"></div>
+            </div>
+          </div>
+
+          <!-- AMP / EQ -->
+          <div class="fx-card on">
+            <div class="fx-head">
+              <button class="fx-toggle"><span class="fx-led"></span>Amp/EQ</button>
+              <select class="fx-select"><option>EQ Only</option><option selected>Twin</option><option>JC Clean</option><option>Small</option></select>
+            </div>
+            <div class="fx-flags">
+              <button class="fx-flag" data-toggle="true">Var</button>
+              <button class="fx-flag" data-toggle="true">Flt</button>
+              <button class="fx-flag" data-toggle="true" title="Filter Resonance">Res</button>
+              <button class="fx-flag" data-toggle="true" title="Send to Rotary">→Rot</button>
+            </div>
+            <div class="knob-row">
+              <div class="knob-unit" data-knob="eqLow" data-label="Low" data-min="-12" data-max="12" data-val="2" data-unit="dB" data-color="#10b981" data-size="22"></div>
+              <div class="knob-unit" data-knob="eqMid" data-label="Mid" data-min="-12" data-max="12" data-val="-1" data-unit="dB" data-color="#10b981" data-size="22"></div>
+              <div class="knob-unit" data-knob="eqMidF" data-label="MidF" data-min="200" data-max="8000" data-val="1200" data-unit="" data-color="#10b981" data-size="22"></div>
+              <div class="knob-unit" data-knob="eqHigh" data-label="High" data-min="-12" data-max="12" data-val="3" data-unit="dB" data-color="#10b981" data-size="22"></div>
+              <div class="knob-unit" data-knob="ampDrive" data-label="Drv" data-min="0" data-max="100" data-val="18" data-unit="%" data-color="#10b981" data-size="22" data-morphable="true"></div>
+            </div>
+          </div>
+
+          <!-- COMP -->
+          <div class="fx-card off">
+            <div class="fx-head">
+              <button class="fx-toggle"><span class="fx-led"></span>Comp</button>
+              <div class="fx-flags">
+                <button class="fx-flag" data-toggle="true">Fast</button>
+                <button class="fx-flag active" data-toggle="true">Glb</button>
+              </div>
+            </div>
+            <div class="fx-split-body">
+              <div class="knob-unit" data-knob="compAmt" data-label="Amount" data-min="0" data-max="100" data-val="30" data-unit="%" data-color="#10b981" data-size="28"></div>
+              <div class="gr-meter-box" title="Compressor Gain Reduction">
+                <div style="display:flex;justify-content:space-between;font-size:8px;color:var(--text-muted);font-weight:700;">
+                  <span>GAIN RED</span><span id="compGrLbl" style="font-family:var(--font-mono);color:#6ee7b7;">-2.4 dB</span>
+                </div>
+                <div class="gr-bar-track"><div class="gr-bar-fill" id="compGrBar" style="width:30%"></div></div>
+                <div class="gr-scale"><span>-12</span><span>-6</span><span>-3</span><span>0 dB</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- REVERB -->
+          <div class="fx-card on">
+            <div class="fx-head">
+              <button class="fx-toggle"><span class="fx-led"></span>Reverb</button>
+              <div class="fx-flags">
+                <button class="fx-flag active" data-toggle="true">Glb</button>
+                <button class="fx-flag" data-toggle="true" title="Chorale / Variation">Chor</button>
+                <button class="fx-flag" data-toggle="true" title="Bright / Dark Tone">Bright</button>
+              </div>
+            </div>
+            <div class="fx-split-body">
+              <div class="knob-unit" data-knob="revAmt" data-label="Mix" data-min="0" data-max="100" data-val="42" data-unit="%" data-color="#10b981" data-size="28" data-morphable="true"></div>
+              <div class="rev-rooms" data-radio="revType" title="Reverb Space">
+                <button class="chip">Spring</button>
+                <button class="chip">Booth</button>
+                <button class="chip">Room</button>
+                <button class="chip active">Stage</button>
+                <button class="chip">Hall</button>
+                <button class="chip">Cath</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- =======================================================
+       4. COMPACT EXPRESSION (PITCH/MOD/XY) & KEYBED FOOTER
+       ======================================================= -->
+  <footer class="perf-footer" id="perfFooter">
+    <div class="perf-bar">
+      <div class="perf-status">
+        <span class="note-hud" id="noteHud">Ready · Click keys</span>
+        <span>Zones: <strong style="color:var(--text-primary)">4 (C3 / C4 / C5)</strong></span>
+        <span>Press <kbd style="background:#1e2636;padding:1px 4px;border-radius:3px;">Ctrl+K</kbd> for Presets</span>
+      </div>
+      <button class="micro-pill" id="toggleKeysBtn">Hide Keys ▾</button>
+    </div>
+
+    <div class="perf-body">
+      <div class="expr-module">
+        <div class="expr-head">
+          <div class="segmented" id="exprModeSwitcher">
+            <button class="active" data-expr="wheels">Wheels</button>
+            <button data-expr="xy">XY Pad</button>
+          </div>
+          <div class="segmented" id="bendRangeSwitcher" title="Pitch Bend Range">
+            <button class="active" data-bend="2">±2</button>
+            <button data-bend="7">±7</button>
+            <button data-bend="12">±12</button>
+          </div>
+        </div>
+
+        <div class="wheels-view" id="wheelsView">
+          <div class="wheel-col">
+            <div class="wheel-track" id="pitchWheel">
+              <div class="wheel-center-line"></div>
+              <div class="wheel-fill" id="pitchFill" style="background:rgba(56,189,248,0.45);top:50%;height:0%;"></div>
+              <div class="wheel-thumb" id="pitchThumb" style="top:50%"></div>
+            </div>
+            <span class="wheel-meta" id="pitchVal">P 0.0</span>
+          </div>
+          <div class="wheel-col">
+            <div class="wheel-track" id="modWheel">
+              <div class="wheel-fill" id="modFill" style="background:rgba(34,211,238,0.45);bottom:2px;height:28%;"></div>
+              <div class="wheel-thumb" id="modThumb" style="top:72%"></div>
+            </div>
+            <span class="wheel-meta" id="modVal">M 28%</span>
+          </div>
+          <div class="wheel-col">
+            <div class="wheel-track" id="atWheel">
+              <div class="wheel-fill" id="atFill" style="background:rgba(168,85,247,0.45);bottom:2px;height:0%;"></div>
+              <div class="wheel-thumb" id="atThumb" style="top:92%"></div>
+            </div>
+            <span class="wheel-meta" id="atVal">AT 0%</span>
+          </div>
+        </div>
+
+        <div class="xy-view" id="xyView">
+          <div class="xy-pad" id="xyPad">
+            <span class="xy-axis-label" style="top:3px;left:5px;">MOD</span>
+            <span class="xy-axis-label" style="bottom:3px;right:5px;">PITCH ±<span id="xyBendLbl">2</span>st</span>
+            <div class="xy-puck" id="xyPuck" style="left:50%;top:72%"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="keybed-wrap">
+        <div class="zone-rail">
+          <div class="zone-seg" style="width:25%;background:#a855f7;">Z1 · Synth</div>
+          <div class="zone-seg" style="width:25%;background:#38bdf8;">Z2 · Piano+Syn</div>
+          <div class="zone-seg" style="width:25%;background:#22d3ee;">Z3 · Piano+Org</div>
+          <div class="zone-seg" style="width:25%;background:#f59e0b;">Z4 · Organ</div>
+        </div>
+        <div class="keybed" id="keybed"></div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- =======================================================
+       5. IN-WINDOW PRESET BROWSER
+       ======================================================= -->
+  <div class="overlay-backdrop" id="browserBackdrop">
+    <div class="browser-drawer" role="dialog" aria-label="Preset Browser">
+      <div class="browser-top">
+        <div class="segmented" id="browserScopeTabs">
+          <button class="active" data-scope="all">All Programs</button>
+          <button data-scope="organ">Organ</button>
+          <button data-scope="piano">Piano</button>
+          <button data-scope="synth">Synth</button>
+        </div>
+        <div class="search-input-wrap">
+          <span class="search-icon">⌕</span>
+          <input type="text" class="search-input" id="presetSearch" placeholder="Search presets, engines, or tags..." />
+        </div>
+        <button class="icon-btn" id="favOnlyBtn">★ Favorites</button>
+        <button class="icon-btn" id="browserNewBtn" title="Create New Init Preset">+ New</button>
+        <button class="icon-btn" id="importPresetBtn" title="Import .ns4p / .ns4b">Import</button>
+        <button class="icon-btn" id="closeBrowserBtn">✕</button>
+      </div>
+
+      <div class="browser-columns">
+        <div class="browser-col"><div class="col-head">Banks</div><div class="col-list" id="bankList"></div></div>
+        <div class="browser-col col-tags"><div class="col-head">Categories</div><div class="col-list" id="catList"></div></div>
+        <div class="browser-col">
+          <div class="col-head" style="display:flex;justify-content:space-between;"><span>Presets</span><span id="presetCountLbl" style="font-family:var(--font-mono)">0</span></div>
+          <div class="col-list" id="presetList"></div>
+        </div>
+        <div class="browser-col col-inspector"><div class="col-head">Inspector</div><div class="inspector-body" id="presetInspector"></div></div>
+      </div>
+
+      <div class="browser-foot">
+        <span>Click to audition · Double-click to load &amp; close · Esc to close</span>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <label style="display:flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" id="keepOpenChk" /> Keep open</label>
+          <button class="primary-btn" id="loadCloseBtn">Load &amp; Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =======================================================
+       6. IN-WINDOW SETTINGS & ALL 10 MENU SECTIONS
+       ======================================================= -->
+  <div class="overlay-backdrop" id="settingsBackdrop">
+    <div class="settings-drawer" role="dialog" aria-label="Settings &amp; Menus">
+      <div class="browser-top" style="justify-content:space-between;">
+        <span style="font-weight:700;font-size:12px;">ND Matrix 1 — Settings &amp; Engine Menus</span>
+        <div style="display:flex;gap:6px;">
+          <button class="icon-btn" id="launchSetupFromSettings" style="color:#fcd34d;border-color:rgba(245,158,11,0.4);">Guided Setup…</button>
+          <button class="icon-btn" id="closeSettingsBtn">✕</button>
+        </div>
+      </div>
+      <div class="settings-body">
+        <nav class="settings-nav" id="settingsNav">
+          <button class="active" data-sp="library"><span>Library &amp; Firmware</span><span class="status-pill warn" id="navLibPill">Setup</span></button>
+          <button data-sp="audio"><span>Audio</span></button>
+          <button data-sp="system"><span>System</span></button>
+          <button data-sp="sound"><span>Sound</span></button>
+          <button data-sp="output"><span>Output Routing</span></button>
+          <button data-sp="pedal"><span>Pedals</span></button>
+          <button data-sp="midi"><span>MIDI</span></button>
+          <button data-sp="auxkb"><span>Aux KB</span></button>
+          <button data-sp="extern"><span>Extern</span></button>
+          <button data-sp="organize"><span>Organize</span></button>
+        </nav>
+
+        <div class="settings-content">
+          <!-- 1. Library & Firmware -->
+          <div class="settings-pane active" data-spane="library">
+            <div class="sub-panel">
+              <div class="sub-panel-head"><span class="sub-title">Firmware / OS Updater</span><span class="status-pill warn" id="fwStatusPill">Not Loaded</span></div>
+              <div class="setting-row"><span>OS Image (.exe / .dmg / .bin)</span><button class="icon-btn" id="loadFwBtn">Select File…</button></div>
+              <div class="drop-zone">Drag &amp; drop OS updater anywhere on the window to extract DSP tables locally</div>
+            </div>
+            <div class="sub-panel">
+              <div class="sub-panel-head"><span class="sub-title">Sound Bank (.ns4b)</span><span class="status-pill warn" id="bankStatusPill">Not Loaded</span></div>
+              <div class="setting-row"><span>Factory / User Backup</span><button class="icon-btn" id="loadBankBtn">Select .ns4b…</button></div>
+              <div class="setting-row"><span>Auto-load last bank on startup</span><button class="micro-pill active" data-toggle="true">On</button></div>
+            </div>
+          </div>
+
+          <!-- 2. Audio (Issue #739: Independent Audio Device Selection) -->
+          <div class="settings-pane" data-spane="audio">
+            <div class="sub-panel">
+              <div class="sub-panel-head">
+                <span class="sub-title">Audio Device (Independent of System Default)</span>
+                <button class="micro-pill" id="rescanAudioBtn" title="Rescan connected &amp; virtual audio devices">↻ Rescan</button>
+              </div>
+              <div class="setting-row">
+                <span>Audio Driver</span>
+                <select class="fx-select" id="audioDriverSel">
+                  <option selected>CoreAudio / WASAPI</option>
+                  <option>ASIO Studio</option>
+                  <option>PipeWire / ALSA</option>
+                </select>
+              </div>
+              <div class="setting-row">
+                <span>Output Device</span>
+                <select class="fx-select" id="audioDeviceSel" style="max-width:260px;">
+                  <option value="System Default">System Default</option>
+                  <option value="Focusrite Scarlett 4i4 (USB)" selected>Focusrite Scarlett 4i4 (USB)</option>
+                  <option value="BlackHole 2ch (Virtual Routing)">BlackHole 2ch (Virtual Routing)</option>
+                  <option value="Loopback Audio (App Routing)">Loopback Audio (App Routing)</option>
+                  <option value="Built-in Speakers">Built-in Speakers</option>
+                  <option value="External Headphones">External Headphones</option>
+                </select>
+              </div>
+              <div class="setting-row">
+                <span>Output Channels</span>
+                <select class="fx-select">
+                  <option selected>Out 1–2 (Stereo Main)</option>
+                  <option>Out 3–4 (Sub / Monitor)</option>
+                  <option>Out 1–4 (Multi-Out)</option>
+                </select>
+              </div>
+              <div class="setting-row">
+                <span>Sample Rate</span>
+                <select class="fx-select"><option>44.1 kHz</option><option selected>48.0 kHz</option><option>88.2 kHz</option><option>96.0 kHz</option></select>
+              </div>
+              <div class="setting-row">
+                <span>Buffer Size</span>
+                <select class="fx-select"><option>64 smp (1.3 ms)</option><option selected>128 smp (2.7 ms)</option><option>256 smp (5.3 ms)</option><option>512 smp (10.7 ms)</option></select>
+              </div>
+              <div class="setting-row">
+                <span>Audio Check</span>
+                <button class="icon-btn" id="testToneBtn">♪ Play Test Tone</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. System -->
+          <div class="settings-pane" data-spane="system">
+            <div class="sub-panel">
+              <span class="sub-title">System Settings</span>
+              <div class="setting-row"><span>Memory Protect</span><button class="micro-pill active" data-toggle="true">On</button></div>
+              <div class="setting-row"><span>Master Fine Tune</span><span style="font-family:var(--font-mono)">440.0 Hz</span></div>
+              <div class="setting-row"><span>Global Transpose</span><span style="font-family:var(--font-mono)">0 st</span></div>
+              <div class="setting-row"><span>Rotary Stop Angle</span><select class="fx-select"><option selected>Front</option><option>Back</option><option>Free</option></select></div>
+              <div class="setting-row"><span>Synth KB Hold Exclude</span><button class="micro-pill" data-toggle="true">Off</button></div>
+            </div>
+          </div>
+
+          <!-- 4. Sound -->
+          <div class="settings-pane" data-spane="sound">
+            <div class="sub-panel">
+              <span class="sub-title">Engine Voicing &amp; Calibration</span>
+              <div class="setting-row"><span>Organ B3 Tonewheel Mode</span><select class="fx-select"><option>Clean</option><option selected>Vintage 1</option><option>Vintage 2</option><option>Vintage 3</option></select></div>
+              <div class="setting-row"><span>Organ Key Click Level</span><select class="fx-select"><option>Low</option><option selected>Normal</option><option>High</option></select></div>
+              <div class="setting-row"><span>Rotary Horn / Bass Balance</span><select class="fx-select"><option>50 / 50</option><option>60 / 40</option><option>40 / 60</option></select></div>
+              <div class="setting-row"><span>Piano String Res Trim</span><select class="fx-select"><option>0 dB</option><option>+2 dB</option><option>-2 dB</option></select></div>
+            </div>
+          </div>
+
+          <!-- 5. Output -->
+          <div class="settings-pane" data-spane="output">
+            <div class="sub-panel">
+              <span class="sub-title">Per-Section Output Routing</span>
+              <div class="setting-row"><span>Organ Output</span><select class="fx-select"><option selected>Main 1 &amp; 2 (Stereo)</option><option>Sub 3 &amp; 4</option><option>Out 3 (Mono)</option></select></div>
+              <div class="setting-row"><span>Piano Output</span><select class="fx-select"><option selected>Main 1 &amp; 2 (Stereo)</option><option>Sub 3 &amp; 4</option></select></div>
+              <div class="setting-row"><span>Synth Output</span><select class="fx-select"><option selected>Main 1 &amp; 2 (Stereo)</option><option>Sub 3 &amp; 4</option></select></div>
+            </div>
+          </div>
+
+          <!-- 6. Pedal -->
+          <div class="settings-pane" data-spane="pedal">
+            <div class="sub-panel">
+              <span class="sub-title">Pedal Configuration</span>
+              <div class="setting-row"><span>Sustain Pedal Type</span><select class="fx-select"><option selected>Triple Pedal 2</option><option>Closed</option><option>Open</option></select></div>
+              <div class="setting-row"><span>Control Pedal Function</span><select class="fx-select"><option selected>Morph + Volume</option><option>Morph Only</option><option>Organ Swell</option></select></div>
+              <div class="setting-row"><span>Panel-Assigned Pedal</span><select class="fx-select"><option selected>Layer Scene II</option><option>Mst Clk Tap</option><option>Rotor Toggle</option></select></div>
+              <div class="setting-row"><span>Organ Swell Pedal</span><select class="fx-select"><option selected>Dedicated Swell</option><option>Control Pedal</option></select></div>
+            </div>
+          </div>
+
+          <!-- 7. MIDI -->
+          <div class="settings-pane" data-spane="midi">
+            <div class="sub-panel">
+              <span class="sub-title">MIDI Configuration</span>
+              <div class="setting-row"><span>MIDI Input Device</span><select class="fx-select"><option selected>All MIDI Inputs</option><option>USB MIDI Controller</option></select></div>
+              <div class="setting-row"><span>Global MIDI Channel</span><select class="fx-select"><option selected>Ch 1</option><option>Omni</option><option>Off</option></select></div>
+              <div class="setting-row"><span>Local Control</span><button class="micro-pill active" data-toggle="true">On</button></div>
+              <div class="setting-row"><span>Program Change Send / Recv</span><select class="fx-select"><option selected>Send &amp; Recv</option><option>Recv Only</option><option>Off</option></select></div>
+              <div class="setting-row"><span>MIDI Learn Mode</span><button class="micro-pill" data-toggle="true">Off</button></div>
+            </div>
+          </div>
+
+          <!-- 8. Aux KB -->
+          <div class="settings-pane" data-spane="auxkb">
+            <div class="sub-panel">
+              <span class="sub-title">Aux Keyboard (Second MIDI Controller)</span>
+              <div class="setting-row"><span>Aux KB MIDI Channel</span><select class="fx-select"><option selected>Ch 2</option><option>Ch 3</option><option>Off</option></select></div>
+              <div class="setting-row"><span>Routed Layers</span><div class="chip-row"><button class="chip">Org A</button><button class="chip active">Org B</button><button class="chip">Pno B</button><button class="chip">Syn C</button></div></div>
+            </div>
+          </div>
+
+          <!-- 9. Extern -->
+          <div class="settings-pane" data-spane="extern">
+            <div class="sub-panel">
+              <span class="sub-title">Extern MIDI Section</span>
+              <div class="setting-row"><span>Extern Channel</span><select class="fx-select"><option selected>Ch 16</option><option>Ch 4</option><option>Off</option></select></div>
+              <div class="setting-row"><span>Send Bank / Program</span><button class="micro-pill active" data-toggle="true">On</button></div>
+              <div class="setting-row"><span>Soft Thru</span><button class="micro-pill" data-toggle="true">Off</button></div>
+            </div>
+          </div>
+
+          <!-- 10. Organize -->
+          <div class="settings-pane" data-spane="organize">
+            <div class="sub-panel">
+              <span class="sub-title">Program &amp; Layer Organize Utilities</span>
+              <div class="chip-row" style="margin-top:4px;">
+                <button class="chip">Store As…</button><button class="chip">Copy Layer</button>
+                <button class="chip">Paste Layer</button><button class="chip">Layer Init</button>
+                <button class="chip">Section Edit</button><button class="chip">Swap Slots</button>
+                <button class="chip">Export Backup (.ns4b)</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =======================================================
+       6b. FIRST-RUN GUIDED SETUP WIZARD (Auto-Opens on First Launch)
+       ======================================================= -->
+  <div class="overlay-backdrop setup-backdrop-full open" id="setupBackdrop">
+    <div class="setup-drawer" role="dialog" aria-label="Quick Setup Assistant">
+      <div class="browser-top" style="justify-content:space-between;">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <div class="brand-mark" style="width:22px;height:22px;font-size:9.5px;">M1</div>
+          <div>
+            <div style="font-weight:700;font-size:12.5px;">Welcome to ND Matrix 1</div>
+            <div style="font-size:9.5px;color:var(--text-muted);">One-time setup · Saved automatically for future launches</div>
+          </div>
+        </div>
+        <button class="icon-btn" id="closeSetupBtn" title="Close" style="display:none;">✕</button>
+      </div>
+      <div class="setup-body">
+        <div class="unified-drop" id="wizAutoDrop" title="Click to simulate dropping both files at once!">
+          <div style="font-weight:700;font-size:11.5px;color:var(--accent-piano);">Drop your Firmware updater or <code>.ns4b</code> Bank anywhere here</div>
+          <div style="font-size:10px;color:var(--text-secondary);margin-top:2px;">ND Matrix 1 auto-detects each file and caches it locally · <em>(Click here to demo loading both)</em></div>
+        </div>
+
+        <div class="setup-step" id="wizStep1">
+          <div class="step-num">1</div>
+          <div class="step-info">
+            <div class="step-title">Load Firmware / OS Updater <span class="status-pill warn" id="wizFwBadge">Required</span></div>
+            <div class="step-desc">Required for Organ, Piano, Synth &amp; Effects DSP tables (<code>.exe</code>, <code>.dmg</code>, or <code>.bin</code>). Extracted locally.</div>
+          </div>
+          <button class="primary-btn" id="wizLoadFwBtn">Select Firmware…</button>
+        </div>
+
+        <div class="setup-step" id="wizStep2">
+          <div class="step-num">2</div>
+          <div class="step-info">
+            <div class="step-title">Load Sound Bank (<code>.ns4b</code>) <span class="status-pill warn" id="wizBankBadge">Recommended</span></div>
+            <div class="step-desc">Unlocks Piano samples, Sample Synth &amp; Factory Programs. Optional if you only want Organ &amp; Analog Synth.</div>
+          </div>
+          <button class="icon-btn" id="wizLoadBankBtn">Select .ns4b…</button>
+        </div>
+
+        <div class="setup-step done" id="wizStep3">
+          <div class="step-num">✓</div>
+          <div class="step-info">
+            <div class="step-title">Audio Output &amp; MIDI <span class="status-pill ok">Independent Device</span></div>
+            <div class="step-desc" style="display:flex;align-items:center;gap:6px;margin-top:4px;flex-wrap:wrap;">
+              <select class="fx-select" id="wizAudioDeviceSel" title="Choose audio output device independently of OS system default">
+                <option value="System Default">System Default</option>
+                <option value="Focusrite Scarlett 4i4 (USB)" selected>Focusrite Scarlett 4i4 (USB)</option>
+                <option value="BlackHole 2ch (Virtual Routing)">BlackHole 2ch (Virtual Routing)</option>
+                <option value="Loopback Audio (App Routing)">Loopback Audio (App Routing)</option>
+                <option value="Built-in Speakers">Built-in Speakers</option>
+              </select>
+              <span>· 48 kHz · All MIDI In</span>
+            </div>
+          </div>
+          <button class="icon-btn" id="wizTestAudioBtn">♪ Test</button>
+        </div>
+      </div>
+      <div class="browser-foot">
+        <button class="icon-btn" id="wizSkipBtn" style="background:transparent;border-color:transparent;color:var(--text-muted);">Explore UI without Audio</button>
+        <button class="primary-btn" id="wizFinishBtn" disabled>Start Playing</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =======================================================
+       7. IN-WINDOW SAVE / CREATE PRESET MODAL
+       ======================================================= -->
+  <div class="overlay-backdrop" id="saveBackdrop">
+    <div class="save-drawer" role="dialog" aria-label="Save Preset">
+      <div class="browser-top" style="justify-content:space-between;">
+        <span style="font-weight:700;font-size:12px;">Save / Create Preset</span>
+        <button class="icon-btn" id="closeSaveBtn">✕</button>
+      </div>
+      <div class="form-body">
+        <div class="form-field">
+          <label for="saveNameInput">Preset Name</label>
+          <input type="text" class="form-input" id="saveNameInput" placeholder="e.g. Velvet Grand &amp; Analog Pad" />
+        </div>
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="saveScopeSel">Save Scope</label>
+            <select class="form-select" id="saveScopeSel">
+              <option value="all">Full Program (All Layers)</option>
+              <option value="organ">Organ Preset Only</option>
+              <option value="piano">Piano Preset Only</option>
+              <option value="synth">Synth Preset Only</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="saveBankSel">Target Bank</label>
+            <select class="form-select" id="saveBankSel">
+              <option value="User Library">User Library</option>
+              <option value="Bank A · Stage">Bank A · Stage</option>
+              <option value="Bank B · Electric">Bank B · Electric</option>
+              <option value="Bank C · Synth">Bank C · Synth</option>
+              <option value="Bank D · Worship">Bank D · Worship</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="saveCatSel">Category</label>
+            <select class="form-select" id="saveCatSel">
+              <option>Split / Layer</option>
+              <option>Acoustic Piano</option>
+              <option>Electric Piano</option>
+              <option>B3 Organ</option>
+              <option>Synth Pad</option>
+              <option>Brass / Lead</option>
+              <option>Bass</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label>Character Tags</label>
+            <div class="chip-row" id="saveTagsRow">
+              <button class="chip" data-toggle="true">Warm</button>
+              <button class="chip" data-toggle="true">Bright</button>
+              <button class="chip" data-toggle="true">Lush</button>
+              <button class="chip" data-toggle="true">Vintage</button>
+            </div>
+          </div>
+        </div>
+        <div class="form-field">
+          <label for="saveNotesInput">Notes</label>
+          <textarea class="form-textarea" id="saveNotesInput" rows="2" placeholder="Optional performance notes, split info, or pedal tips..."></textarea>
+        </div>
+      </div>
+      <div class="browser-foot">
+        <button class="icon-btn" id="overwritePresetBtn">Overwrite Current</button>
+        <div style="display:flex;gap:6px;">
+          <button class="icon-btn" id="cancelSaveBtn">Cancel</button>
+          <button class="primary-btn" id="saveNewPresetBtn">Save as New Preset</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toastEl">Saved preset</div>
+
+</div>
+
+<script>
+(() => {
+  const PRESETS = [
+    { id: 'A:14', name: 'White Grand & Warm Saw', scope: 'all', bank: 'Bank A · Stage', cat: 'Split / Layer', fav: true, bpm: 120,
+      engines: { organ: true, piano: true, synth: true, fx: true },
+      organ: 'B3 Classic 888', piano: 'White Grand XL', synth: 'Analog Warm Saw',
+      drawbars: [8,8,8,0,0,0,0,0,0], cutoff: 62, res: 28, notes: 'Concert grand paired with detuned analog saw pad on lower split.' },
+    { id: 'A:11', name: 'Royal Grand 3D Studio', scope: 'piano', bank: 'Bank A · Stage', cat: 'Acoustic Piano', fav: true, bpm: 96,
+      engines: { organ: false, piano: true, synth: false, fx: true },
+      organ: 'Off', piano: 'Royal Grand 3D', synth: 'Off',
+      drawbars: [0,0,0,0,0,0,0,0,0], cutoff: 74, res: 15, notes: 'Natural studio concert grand with stage ambience and string resonance.' },
+    { id: 'A:13', name: 'Felt Upright Intimate', scope: 'piano', bank: 'Bank A · Stage', cat: 'Acoustic Piano', fav: true, bpm: 78,
+      engines: { organ: false, piano: true, synth: true, fx: true },
+      organ: 'Off', piano: 'Felt Upright XL', synth: 'Airy Texture',
+      drawbars: [0,0,0,0,0,0,0,0,0], cutoff: 42, res: 18, notes: 'Damped cinematic felt upright with gentle pad undertone.' },
+    { id: 'A:22', name: 'Nefertiti Mk1 Suitcase', scope: 'piano', bank: 'Bank B · Electric', cat: 'Electric Piano', fav: true, bpm: 104,
+      engines: { organ: false, piano: true, synth: false, fx: true },
+      organ: 'Off', piano: 'EP6 Nefertiti', synth: 'Off',
+      drawbars: [0,0,0,0,0,0,0,0,0], cutoff: 65, res: 20, notes: 'Classic tine electric piano with Twin amp warmth and stereo chorus.' },
+    { id: 'B:04', name: 'Gospel B3 Full Shout', scope: 'organ', bank: 'Bank B · Electric', cat: 'B3 Organ', fav: true, bpm: 118,
+      engines: { organ: true, piano: false, synth: false, fx: true },
+      organ: 'B3 Full Drawbars', piano: 'Off', synth: 'Off',
+      drawbars: [8,8,8,8,6,8,5,4,8], cutoff: 80, res: 10, notes: 'Aggressive tonewheel registration with fast rotary speaker and tube drive.' },
+    { id: 'B:08', name: 'Jazz Jimmy 888000000', scope: 'organ', bank: 'Bank B · Electric', cat: 'B3 Organ', fav: false, bpm: 132,
+      engines: { organ: true, piano: false, synth: false, fx: true },
+      organ: 'B3 Jazz Perc', piano: 'Off', synth: 'Off',
+      drawbars: [8,8,8,0,0,0,0,0,0], cutoff: 70, res: 10, notes: 'Warm jazz organ with 3rd harmonic fast percussion and C3 chorus.' },
+    { id: 'C:01', name: 'Matrix Supersaw Pad', scope: 'synth', bank: 'Bank C · Synth', cat: 'Synth Pad', fav: true, bpm: 124,
+      engines: { organ: false, piano: false, synth: true, fx: true },
+      organ: 'Off', piano: 'Off', synth: 'Hyper Saw 7-Voice',
+      drawbars: [0,0,0,0,0,0,0,0,0], cutoff: 52, res: 38, notes: 'Wide 7-voice unison saw pad with Mod Wheel filter sweep.' },
+    { id: 'C:16', name: 'Deep Sub Ladder Bass', scope: 'synth', bank: 'Bank C · Synth', cat: 'Bass', fav: false, bpm: 100,
+      engines: { organ: false, piano: false, synth: true, fx: true },
+      organ: 'Off', piano: 'Off', synth: 'Ladder Mono Sub',
+      drawbars: [0,0,0,0,0,0,0,0,0], cutoff: 34, res: 46, notes: 'Punchy monophonic ladder-filter sub bass with slight glide.' },
+    { id: 'D:02', name: 'Worship Grand + Shimmer', scope: 'all', bank: 'Bank D · Worship', cat: 'Split / Layer', fav: true, bpm: 72,
+      engines: { organ: false, piano: true, synth: true, fx: true },
+      organ: 'Off', piano: 'Imperial Grand', synth: 'Shimmer Choir Pad',
+      drawbars: [0,0,0,0,0,0,0,0,0], cutoff: 46, res: 22, notes: 'Cathedral piano layered with Mod-Wheel controlled shimmer pad.' },
+  ];
+
+  const state = {
+    currentPresetId: 'A:14',
+    layout: 'auto',
+    activeMobileTab: 'organ',
+    morphAssignSource: null,
+    transpose: 0,
+    bendRange: 2,
+    pitch: 0,
+    mod: 0.28,
+    aftertouch: 0,
+    drawbars: [8, 8, 8, 0, 0, 0, 0, 0, 0],
+    knobs: {},
+    browser: { open: false, scope: 'all', bank: 'All Banks', cat: 'All', query: '', favOnly: false, selectedId: 'A:14' }
+  };
+
+  /* SVG Knobs */
+  const defsSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  defsSvg.setAttribute('width', '0'); defsSvg.setAttribute('height', '0'); defsSvg.style.position = 'absolute';
+  defsSvg.innerHTML = `<defs><linearGradient id="knobGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#2c3548"/><stop offset="100%" stop-color="#141822"/></linearGradient></defs>`;
+  document.body.appendChild(defsSvg);
+
+  function polar(cx, cy, r, deg) {
+    const rad = (deg - 90) * Math.PI / 180;
+    return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
+  }
+  function arc(cx, cy, r, a1, a2) {
+    const s = polar(cx, cy, r, a2), e = polar(cx, cy, r, a1);
+    return `M ${s.x.toFixed(2)} ${s.y.toFixed(2)} A ${r} ${r} 0 ${a2 - a1 <= 180 ? 0 : 1} 0 ${e.x.toFixed(2)} ${e.y.toFixed(2)}`;
+  }
+
+  function renderKnob(el) {
+    const id = el.dataset.knob;
+    const min = parseFloat(el.dataset.min ?? 0), max = parseFloat(el.dataset.max ?? 100);
+    const val = state.knobs[id] ?? parseFloat(el.dataset.val ?? 50);
+    state.knobs[id] = val;
+    const unit = el.dataset.unit ?? '', color = el.dataset.color ?? '#38bdf8';
+    const size = parseInt(el.dataset.size ?? 28, 10), label = el.dataset.label ?? '';
+    const norm = Math.max(0, Math.min(1, (val - min) / (max - min)));
+    const curA = -135 + norm * 270, cx = size / 2, cy = size / 2, rT = size * 0.42, rB = size * 0.30;
+    const p1 = polar(cx, cy, rB * 0.25, curA), p2 = polar(cx, cy, rB * 0.92, curA);
+    const morphArc = (el.dataset.morphable === 'true' && state.morphAssignSource)
+      ? `<path d="${arc(cx, cy, rT + 2.5, curA, Math.min(135, curA + 55))}" fill="none" stroke="#22d3ee" stroke-width="1.8" stroke-linecap="round"/>` : '';
+    el.innerHTML = `
+      <svg class="knob-svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
+        <path d="${arc(cx, cy, rT, -135, 135)}" fill="none" stroke="#232a3a" stroke-width="2.4" stroke-linecap="round"/>
+        ${norm > 0.005 ? `<path d="${arc(cx, cy, rT, -135, curA)}" fill="none" stroke="${color}" stroke-width="2.4" stroke-linecap="round"/>` : ''}
+        ${morphArc}
+        <circle cx="${cx}" cy="${cy}" r="${rB}" fill="url(#knobGrad)" stroke="#334155" stroke-width="1"/>
+        <line x1="${p1.x.toFixed(1)}" y1="${p1.y.toFixed(1)}" x2="${p2.x.toFixed(1)}" y2="${p2.y.toFixed(1)}" stroke="#f8fafc" stroke-width="1.6" stroke-linecap="round"/>
+      </svg>
+      ${label ? `<span class="knob-label">${label}</span><span class="knob-val">${Math.round(val)}${unit}</span>` : ''}
+    `;
+  }
+
+  document.querySelectorAll('.knob-unit').forEach(el => {
+    const def = parseFloat(el.dataset.val ?? 50);
+    renderKnob(el);
+    el.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      const id = el.dataset.knob, min = parseFloat(el.dataset.min ?? 0), max = parseFloat(el.dataset.max ?? 100);
+      const startY = e.clientY, startVal = state.knobs[id];
+      const onMove = (ev) => {
+        state.knobs[id] = Math.max(min, Math.min(max, startVal + ((startY - ev.clientY) / 110) * (max - min)));
+        renderKnob(el);
+        if (id === 'fltCutoff' || id === 'fltRes' || id === 'oscShape') drawSynthScope();
+        if (id === 'compAmt') {
+          const pct = Math.round(state.knobs[id]);
+          document.getElementById('compGrBar').style.width = `${pct}%`;
+          document.getElementById('compGrLbl').textContent = `-${(pct * 0.12).toFixed(1)} dB`;
+        }
+      };
+      const onUp = () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); };
+      window.addEventListener('pointermove', onMove); window.addEventListener('pointerup', onUp);
+    });
+    el.addEventListener('dblclick', () => { state.knobs[el.dataset.knob] = def; renderKnob(el); drawSynthScope(); });
+  });
+
+  /* Drawbars */
+  const DB_META = [
+    { f: "16'", t: 'dark' }, { f: "5⅓'", t: 'dark' }, { f: "8'", t: 'white' }, { f: "4'", t: 'white' },
+    { f: "2⅔'", t: 'dark' }, { f: "2'", t: 'white' }, { f: "1⅗'", t: 'dark' }, { f: "1⅓'", t: 'dark' }, { f: "1'", t: 'white' }
+  ];
+  function renderDrawbars() {
+    const grid = document.getElementById('drawbarsGrid');
+    grid.innerHTML = '';
+    DB_META.forEach((m, i) => {
+      const v = state.drawbars[i], pct = (v / 8) * 100;
+      const col = document.createElement('div');
+      col.className = 'drawbar-col';
+      col.innerHTML = `<span class="drawbar-num">${v}</span><div class="drawbar-track"><div class="drawbar-bar" style="height:${Math.max(4, pct)}%"></div><div class="drawbar-handle ${m.t}" style="top:${Math.max(8, Math.min(92, pct))}%"></div></div><span class="drawbar-foot">${m.f}</span>`;
+      const trk = col.querySelector('.drawbar-track');
+      const upd = (ev) => {
+        const r = trk.getBoundingClientRect();
+        const nxt = Math.round(Math.max(0, Math.min(1, (ev.clientY - r.top) / r.height)) * 8);
+        if (nxt !== state.drawbars[i]) {
+          state.drawbars[i] = nxt;
+          col.querySelector('.drawbar-num').textContent = nxt;
+          const p = (nxt / 8) * 100;
+          col.querySelector('.drawbar-bar').style.height = `${Math.max(4, p)}%`;
+          col.querySelector('.drawbar-handle').style.top = `${Math.max(8, Math.min(92, p))}%`;
+        }
+      };
+      trk.addEventListener('pointerdown', (e) => {
+        e.preventDefault(); upd(e);
+        const mv = (ev) => upd(ev), up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); };
+        window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
+      });
+      grid.appendChild(col);
+    });
+  }
+
+  /* Vertical Faders */
+  document.querySelectorAll('.v-fader-wrap').forEach(w => {
+    const upd = (ev) => {
+      const r = w.getBoundingClientRect();
+      const pct = Math.round(Math.max(0, Math.min(1, 1 - (ev.clientY - r.top) / r.height)) * 100);
+      w.querySelector('.v-fader-fill').style.height = `${pct}%`;
+      w.querySelector('.v-fader-cap').style.bottom = `${pct}%`;
+    };
+    w.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); upd(e);
+      const mv = (ev) => upd(ev), up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); };
+      window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
+    });
+  });
+
+  /* Arp 16-Step Grid */
+  const arpGrid = document.getElementById('arpSteps');
+  [1,0,1,0, 1,1,0,1, 1,0,1,0, 1,1,1,0].forEach((on, idx) => {
+    const d = document.createElement('div');
+    d.className = `arp-step ${on ? 'on' : ''} ${idx % 4 === 0 ? 'beat' : ''}`;
+    d.onclick = () => d.classList.toggle('on');
+    arpGrid.appendChild(d);
+  });
+
+  /* Synth Sub-Tabs */
+  document.getElementById('synthSubTabs').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    document.querySelectorAll('#synthSubTabs button').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    document.querySelectorAll('.synth-tab-pane').forEach(p => p.classList.toggle('active', p.dataset.spane === b.dataset.stab));
+  });
+
+  /* Synth Scope */
+  function drawSynthScope() {
+    const c = document.getElementById('synthCanvas'); if (!c) return;
+    const r = c.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    c.width = Math.max(80, r.width * dpr); c.height = Math.max(30, r.height * dpr);
+    const ctx = c.getContext('2d'); ctx.scale(dpr, dpr);
+    const w = r.width, h = r.height; ctx.clearRect(0, 0, w, h);
+    const cut = (state.knobs.fltCutoff ?? 62) / 100, res = (state.knobs.fltRes ?? 28) / 100, shp = (state.knobs.oscShape ?? 48) / 100;
+
+    ctx.beginPath(); ctx.strokeStyle = 'rgba(168,85,247,0.35)'; ctx.lineWidth = 1.4;
+    for (let x = 0; x <= w; x++) {
+      const t = (x / w) * Math.PI * 6;
+      const saw = 2 * ((t / (2 * Math.PI)) - Math.floor(0.5 + t / (2 * Math.PI)));
+      const y = h * 0.52 - (saw * (0.4 + shp * 0.6) + Math.sin(t) * (0.6 - shp * 0.4)) * (h * 0.28);
+      if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    const cutX = w * (0.12 + cut * 0.78);
+    ctx.beginPath(); ctx.moveTo(0, h * 0.46);
+    for (let x = 0; x <= w; x++) {
+      const nx = x / cutX;
+      const bump = Math.exp(-Math.pow((nx - 0.98) * 8, 2)) * res * (h * 0.34);
+      const y = nx < 1 ? h * 0.46 - bump : Math.min(h - 2, h * 0.46 - bump + Math.pow(nx - 1, 1.35) * h * 1.1);
+      ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 1.8; ctx.stroke();
+    ctx.lineTo(w, h); ctx.lineTo(0, h); ctx.closePath();
+    const g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, 'rgba(168,85,247,0.28)'); g.addColorStop(1, 'rgba(168,85,247,0.02)');
+    ctx.fillStyle = g; ctx.fill();
+
+    const hz = Math.round(80 * Math.pow(200, cut));
+    document.getElementById('scopeFltText').textContent = `LP24 · ${hz >= 1000 ? (hz/1000).toFixed(1)+' kHz' : hz+' Hz'} · RES ${Math.round(res*100)}%`;
+  }
+
+  /* Expression Wheels & XY Pad */
+  function updateExpr() {
+    const pTop = 50 - state.pitch * 42;
+    document.getElementById('pitchThumb').style.top = `${pTop}%`;
+    const pf = document.getElementById('pitchFill');
+    pf.style.top = state.pitch >= 0 ? `${pTop}%` : '50%';
+    pf.style.height = `${Math.abs(50 - pTop)}%`;
+    document.getElementById('pitchVal').textContent = `P ${state.pitch > 0 ? '+' : ''}${(state.pitch * state.bendRange).toFixed(1)}`;
+
+    const mp = Math.round(state.mod * 100);
+    document.getElementById('modFill').style.height = `${mp}%`;
+    document.getElementById('modThumb').style.top = `${90 - state.mod * 80}%`;
+    document.getElementById('modVal').textContent = `M ${mp}%`;
+    document.getElementById('morphBarWheel').style.width = `${mp}%`;
+
+    const ap = Math.round(state.aftertouch * 100);
+    document.getElementById('atFill').style.height = `${ap}%`;
+    document.getElementById('atThumb').style.top = `${90 - state.aftertouch * 80}%`;
+    document.getElementById('atVal').textContent = `AT ${ap}%`;
+    document.getElementById('morphBarAt').style.width = `${ap}%`;
+
+    document.getElementById('xyPuck').style.left = `${50 + state.pitch * 44}%`;
+    document.getElementById('xyPuck').style.top = `${90 - state.mod * 80}%`;
+    document.getElementById('xyBendLbl').textContent = state.bendRange;
+  }
+  function bindWheel(id, fn, spring) {
+    const el = document.getElementById(id);
+    const calc = (ev) => { const r = el.getBoundingClientRect(); fn(Math.max(0, Math.min(1, 1 - (ev.clientY - r.top) / r.height))); updateExpr(); };
+    el.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); calc(e);
+      const mv = (ev) => calc(ev), up = () => { if (spring) { fn(0.5); updateExpr(); } window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); };
+      window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
+    });
+  }
+  bindWheel('pitchWheel', n => { state.pitch = (n - 0.5) * 2; }, true);
+  bindWheel('modWheel', n => { state.mod = n; }, false);
+  bindWheel('atWheel', n => { state.aftertouch = n; }, true);
+
+  const xyPad = document.getElementById('xyPad');
+  const calcXY = (ev) => {
+    const r = xyPad.getBoundingClientRect();
+    state.pitch = (Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)) - 0.5) * 2;
+    state.mod = Math.max(0, Math.min(1, 1 - (ev.clientY - r.top) / r.height));
+    updateExpr();
+  };
+  xyPad.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); calcXY(e);
+    const mv = (ev) => calcXY(ev), up = () => { state.pitch = 0; updateExpr(); window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); };
+    window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
+  });
+  document.getElementById('exprModeSwitcher').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    document.querySelectorAll('#exprModeSwitcher button').forEach(x => x.classList.remove('active')); b.classList.add('active');
+    const xy = b.dataset.expr === 'xy';
+    document.getElementById('wheelsView').style.display = xy ? 'none' : 'grid';
+    document.getElementById('xyView').style.display = xy ? 'flex' : 'none';
+  });
+  document.getElementById('bendRangeSwitcher').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    document.querySelectorAll('#bendRangeSwitcher button').forEach(x => x.classList.remove('active')); b.classList.add('active');
+    state.bendRange = parseInt(b.dataset.bend, 10); updateExpr();
+  });
+
+  /* Keybed */
+  (function buildKeybed() {
+    const kb = document.getElementById('keybed'), notes = ['C','D','E','F','G','A','B'], blk = [1,1,0,1,1,1,0], total = 29;
+    let wi = 0;
+    for (let o = 2; o < 6; o++) {
+      for (let i = 0; i < 7; i++) {
+        const w = document.createElement('div'); w.className = 'key-white'; w.dataset.note = notes[i] + o;
+        if (notes[i] === 'C') w.innerHTML = `<span class="key-c-label">C${o}</span>`;
+        kb.appendChild(w);
+        if (blk[i]) {
+          const b = document.createElement('div'); b.className = 'key-black'; b.dataset.note = notes[i] + '#' + o;
+          b.style.left = `${((wi + 0.68) / total) * 100}%`; b.style.width = `${(0.64 / total) * 100}%`;
+          kb.appendChild(b);
+        }
+        wi++;
+      }
+    }
+    const c6 = document.createElement('div'); c6.className = 'key-white'; c6.dataset.note = 'C6'; c6.innerHTML = `<span class="key-c-label">C6</span>`; kb.appendChild(c6);
+    let mt;
+    kb.addEventListener('pointerdown', (e) => {
+      const k = e.target.closest('.key-white, .key-black'); if (!k) return;
+      const r = k.getBoundingClientRect(), vel = Math.round(20 + Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)) * 107);
+      k.classList.add('active'); document.getElementById('noteHud').textContent = `${k.dataset.note} · Vel ${vel}`;
+      const lv = Math.min(95, Math.round((vel / 127) * 90 + 6));
+      document.getElementById('meterL').style.width = `${lv}%`; document.getElementById('meterR').style.width = `${Math.max(12, lv - 4)}%`;
+      clearTimeout(mt); mt = setTimeout(() => { document.getElementById('meterL').style.width = '12%'; document.getElementById('meterR').style.width = '10%'; }, 260);
+      const rel = () => { kb.querySelectorAll('.active').forEach(x => x.classList.remove('active')); window.removeEventListener('pointerup', rel); };
+      window.addEventListener('pointerup', rel);
+    });
+  })();
+
+  /* Browser & Settings Overlays */
+  function openBrowser(scope = 'all') {
+    state.browser.open = true; state.browser.scope = scope;
+    document.getElementById('browserBackdrop').classList.add('open');
+    document.getElementById('openBrowserBtn').classList.add('open');
+    document.querySelectorAll('#browserScopeTabs button').forEach(b => b.classList.toggle('active', b.dataset.scope === scope));
+    renderBrowser(); setTimeout(() => document.getElementById('presetSearch').focus(), 30);
+  }
+  function closeBrowser() {
+    state.browser.open = false;
+    document.getElementById('browserBackdrop').classList.remove('open');
+    document.getElementById('openBrowserBtn').classList.remove('open');
+  }
+  function syncHeaderFav(p) {
+    const b = document.getElementById('hdrFavBtn');
+    const isFav = !!(p && p.fav);
+    b.textContent = isFav ? '★' : '☆';
+    b.style.color = isFav ? '#fbbf24' : 'var(--text-muted)';
+  }
+  function applyPreset(p) {
+    state.currentPresetId = p.id; state.browser.selectedId = p.id;
+    document.getElementById('hdrSlot').textContent = p.id;
+    document.getElementById('hdrName').textContent = p.name;
+    document.getElementById('hdrCat').textContent = p.cat;
+    syncHeaderFav(p);
+    document.getElementById('bpmVal').textContent = p.bpm.toFixed(1);
+    document.getElementById('organPresetName').textContent = p.organ;
+    document.getElementById('pianoPresetName').textContent = p.piano;
+    document.getElementById('synthPresetName').textContent = p.synth;
+    ['organ','piano','synth','effects'].forEach(s => {
+      const on = !!p.engines[s === 'effects' ? 'fx' : s];
+      const card = document.querySelector(`.module-card[data-section="${s}"]`);
+      card.classList.toggle('bypassed', !on); card.querySelector('.power-btn').classList.toggle('on', on);
+    });
+    state.drawbars = [...p.drawbars]; renderDrawbars();
+    state.knobs.fltCutoff = p.cutoff; state.knobs.fltRes = p.res;
+    document.querySelectorAll('[data-knob="fltCutoff"],[data-knob="fltRes"]').forEach(renderKnob);
+    drawSynthScope();
+  }
+  function renderBrowser() {
+    const b = state.browser, q = b.query.trim().toLowerCase();
+    const banks = ['All Banks', ...new Set(PRESETS.map(p => p.bank))];
+    const cats = ['All', ...new Set(PRESETS.map(p => p.cat))];
+    document.getElementById('bankList').innerHTML = banks.map(bk => `<button class="filter-item ${b.bank===bk?'active':''}" data-bank="${bk}"><span>${bk}</span><span class="filter-count">${bk==='All Banks'?PRESETS.length:PRESETS.filter(p=>p.bank===bk).length}</span></button>`).join('');
+    document.getElementById('catList').innerHTML = cats.map(c => `<button class="filter-item ${b.cat===c?'active':''}" data-cat="${c}"><span>${c}</span><span class="filter-count">${c==='All'?PRESETS.length:PRESETS.filter(p=>p.cat===c).length}</span></button>`).join('');
+    const list = PRESETS.filter(p => (b.scope==='all'||p.scope===b.scope||p.engines[b.scope]) && (b.bank==='All Banks'||p.bank===b.bank) && (b.cat==='All'||p.cat===b.cat) && (!b.favOnly||p.fav) && (!q||p.name.toLowerCase().includes(q)||p.cat.toLowerCase().includes(q)||p.id.toLowerCase().includes(q)));
+    document.getElementById('presetCountLbl').textContent = `${list.length}`;
+    document.getElementById('presetList').innerHTML = list.map(p => `<div class="preset-row ${p.id===b.selectedId?'selected':''}" data-pid="${p.id}"><button class="star-btn ${p.fav?'fav':''}" data-fav="${p.id}">${p.fav?'★':'☆'}</button><span class="preset-slot">${p.id}</span><span style="font-weight:600;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${p.name}</span><div class="engine-dots"><span class="eng-dot org ${p.engines.organ?'on':''}"></span><span class="eng-dot pno ${p.engines.piano?'on':''}"></span><span class="eng-dot syn ${p.engines.synth?'on':''}"></span><span class="eng-dot fx ${p.engines.fx?'on':''}"></span></div></div>`).join('') || `<div style="padding:18px;color:var(--text-muted);text-align:center;">No matches</div>`;
+    const sel = PRESETS.find(p => p.id === b.selectedId) || list[0] || PRESETS[0];
+    document.getElementById('presetInspector').innerHTML = sel ? `<div><div style="font-family:var(--font-mono);font-size:9.5px;color:var(--accent-piano);">${sel.id} · ${sel.bank}</div><div style="font-size:13px;font-weight:700;margin-top:2px;">${sel.name}</div><div style="font-size:10.5px;color:var(--text-secondary);margin-top:4px;">${sel.notes}</div></div><div class="insp-card"><div class="insp-row"><span>Organ</span><span style="color:var(--accent-organ)">${sel.organ}</span></div><div class="insp-row"><span>Piano</span><span style="color:var(--accent-piano)">${sel.piano}</span></div><div class="insp-row"><span>Synth</span><span style="color:var(--accent-synth)">${sel.synth}</span></div><div class="insp-row"><span>Tempo</span><span>${sel.bpm} BPM</span></div></div><div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:auto;"><button class="icon-btn" data-insp="dup" style="flex:1;">Duplicate</button><button class="icon-btn" data-insp="exp" style="flex:1;">Export .ns4p</button>${sel.user ? '<button class="icon-btn danger" data-insp="del" style="width:100%;">Delete User Preset</button>' : ''}</div>` : '';
+  }
+
+  /* Toast, Dirty State & Preset Creation / Save Workflow */
+  let toastTimer;
+  function showToast(msg) {
+    const t = document.getElementById('toastEl');
+    t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+  }
+  function setDirty(flag) {
+    document.getElementById('dirtyDot').classList.toggle('show', flag);
+  }
+  function captureCurrentState(id, name, scope, bank, cat, notes, user = true) {
+    const isOn = (sec) => document.querySelector(`.module-card[data-section="${sec}"] .power-btn`).classList.contains('on');
+    return {
+      id, name, scope, bank, cat, fav: false, user,
+      bpm: parseFloat(document.getElementById('bpmVal').textContent) || 120,
+      engines: { organ: isOn('organ'), piano: isOn('piano'), synth: isOn('synth'), fx: isOn('effects') },
+      organ: isOn('organ') ? document.getElementById('organPresetName').textContent : 'Off',
+      piano: isOn('piano') ? document.getElementById('pianoPresetName').textContent : 'Off',
+      synth: isOn('synth') ? document.getElementById('synthPresetName').textContent : 'Off',
+      drawbars: [...state.drawbars],
+      cutoff: Math.round(state.knobs.fltCutoff ?? 62),
+      res: Math.round(state.knobs.fltRes ?? 28),
+      notes: notes || 'Custom user preset created in ND Matrix 1.'
+    };
+  }
+  function initNewPreset() {
+    closeBrowser();
+    document.getElementById('hdrSlot').textContent = 'NEW';
+    document.getElementById('hdrName').textContent = 'Init Program';
+    document.getElementById('hdrCat').textContent = 'Init';
+    state.drawbars = [8,0,8,0,0,0,0,0,0]; renderDrawbars();
+    state.knobs.fltCutoff = 75; state.knobs.fltRes = 10;
+    document.querySelectorAll('[data-knob="fltCutoff"],[data-knob="fltRes"]').forEach(renderKnob);
+    drawSynthScope();
+    setDirty(true);
+    showToast('Initialized blank preset — click Save when ready');
+  }
+  function openSaveModal() {
+    const cur = PRESETS.find(p => p.id === state.currentPresetId);
+    document.getElementById('saveNameInput').value = document.getElementById('hdrSlot').textContent === 'NEW' ? 'My Custom Patch' : (cur?.name || 'My Custom Patch');
+    document.getElementById('saveBankSel').value = 'User Library';
+    document.getElementById('saveCatSel').value = cur?.cat || 'Split / Layer';
+    document.getElementById('saveBankSel')._syncCustomDd?.();
+    document.getElementById('saveCatSel')._syncCustomDd?.();
+    document.getElementById('saveNotesInput').value = cur?.notes || '';
+    document.getElementById('saveBackdrop').classList.add('open');
+    setTimeout(() => { const inp = document.getElementById('saveNameInput'); inp.focus(); inp.select(); }, 30);
+  }
+  function closeSaveModal() { document.getElementById('saveBackdrop').classList.remove('open'); }
+
+  let userSeq = 1;
+  document.getElementById('hdrFavBtn').onclick = () => {
+    const p = PRESETS.find(x => x.id === state.currentPresetId);
+    if (!p) return;
+    p.fav = !p.fav;
+    syncHeaderFav(p);
+    if (state.browser.open) renderBrowser();
+    showToast(p.fav ? `Added "${p.name}" to Favorites ★` : `Removed "${p.name}" from Favorites`);
+  };
+  document.getElementById('newPresetBtn').onclick = initNewPreset;
+  document.getElementById('browserNewBtn').onclick = initNewPreset;
+  document.getElementById('savePresetBtn').onclick = openSaveModal;
+  document.getElementById('closeSaveBtn').onclick = closeSaveModal;
+  document.getElementById('cancelSaveBtn').onclick = closeSaveModal;
+  document.getElementById('saveBackdrop').onclick = (e) => { if (e.target.id === 'saveBackdrop') closeSaveModal(); };
+  document.getElementById('saveNewPresetBtn').onclick = () => {
+    const name = document.getElementById('saveNameInput').value.trim() || 'Untitled Preset';
+    const scope = document.getElementById('saveScopeSel').value;
+    const bank = document.getElementById('saveBankSel').value;
+    const cat = document.getElementById('saveCatSel').value;
+    const notes = document.getElementById('saveNotesInput').value.trim();
+    const id = `U:${String(userSeq++).padStart(2, '0')}`;
+    const created = captureCurrentState(id, name, scope, bank, cat, notes, true);
+    PRESETS.unshift(created);
+    applyPreset(created);
+    setDirty(false);
+    closeSaveModal();
+    showToast(`Saved new preset ${id} · ${name}`);
+  };
+  document.getElementById('overwritePresetBtn').onclick = () => {
+    const idx = PRESETS.findIndex(p => p.id === state.currentPresetId);
+    if (idx >= 0) {
+      const name = document.getElementById('saveNameInput').value.trim() || PRESETS[idx].name;
+      PRESETS[idx] = captureCurrentState(PRESETS[idx].id, name, document.getElementById('saveScopeSel').value, PRESETS[idx].bank, document.getElementById('saveCatSel').value, document.getElementById('saveNotesInput').value.trim(), !!PRESETS[idx].user);
+      applyPreset(PRESETS[idx]);
+      setDirty(false);
+      closeSaveModal();
+      showToast(`Updated ${PRESETS[idx].id} · ${name}`);
+    }
+  };
+  document.getElementById('importPresetBtn').onclick = () => showToast('Import .ns4p / .ns4b ready (native file picker in app)');
+  document.getElementById('presetInspector').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-insp]'); if (!btn) return;
+    const cur = PRESETS.find(p => p.id === state.browser.selectedId); if (!cur) return;
+    if (btn.dataset.insp === 'dup') {
+      const id = `U:${String(userSeq++).padStart(2, '0')}`;
+      const copy = { ...cur, id, name: `${cur.name} Copy`, bank: 'User Library', user: true, drawbars: [...cur.drawbars], engines: { ...cur.engines } };
+      PRESETS.unshift(copy); applyPreset(copy); renderBrowser();
+      showToast(`Duplicated to ${id} · ${copy.name}`);
+    } else if (btn.dataset.insp === 'exp') {
+      showToast(`Exported ${cur.id} (${cur.name}.ns4p)`);
+    } else if (btn.dataset.insp === 'del') {
+      const idx = PRESETS.findIndex(p => p.id === cur.id);
+      if (idx >= 0) { PRESETS.splice(idx, 1); applyPreset(PRESETS[0]); renderBrowser(); showToast(`Deleted ${cur.name}`); }
+    }
+  });
+  // Mark dirty on knob/drawbar/fader drag
+  document.getElementById('rackGrid').addEventListener('pointerdown', (e) => {
+    if (e.target.closest('.knob-unit, .drawbar-track, .v-fader-wrap')) setDirty(true);
+  });
+
+  /* Responsive Layout & Event Wiring */
+  function updateViewportBadge() {
+    const w = window.innerWidth, m = state.layout;
+    const eff = m === 'auto' ? (w > 1480 ? 'Inline' : (w > 820 ? '2×2' : 'Tabs')) : (m === 'inline' ? 'Inline' : (m === 'stacked' ? '2×2' : 'Tabs'));
+    document.getElementById('viewportBadge').textContent = `${w}px · ${eff}`;
+    document.querySelectorAll('.module-card').forEach(c => c.classList.toggle('hidden-tab', eff === 'Tabs' && c.dataset.section !== state.activeMobileTab));
+    drawSynthScope();
+  }
+  document.getElementById('layoutSwitcher').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    document.querySelectorAll('#layoutSwitcher button').forEach(x => x.classList.remove('active')); b.classList.add('active');
+    state.layout = b.dataset.mode; document.getElementById('vstShell').dataset.layout = state.layout; updateViewportBadge();
+  });
+  document.getElementById('mobileTabs').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    document.querySelectorAll('#mobileTabs button').forEach(x => x.classList.remove('active')); b.classList.add('active');
+    state.activeMobileTab = b.dataset.tab; updateViewportBadge();
+  });
+
+  document.addEventListener('click', (e) => {
+    const el = e.target.closest('.chip, .micro-pill, .flag-pill, .fx-flag, .hdr-mini-btn');
+    if (el) {
+      if (el.dataset.toggle === 'true') el.classList.toggle('active');
+      else if (el.parentElement?.dataset.radio) {
+        el.parentElement.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+        el.classList.add('active');
+        if (el.dataset.rotary) document.getElementById('rotorSpin').className = 'rotor-spinner ' + (el.dataset.rotary === 'fast' ? 'fast' : el.dataset.rotary === 'stop' ? 'stop' : '');
+      }
+    }
+    const pwr = e.target.closest('.power-btn');
+    if (pwr) { pwr.classList.toggle('on'); pwr.closest('.module-card').classList.toggle('bypassed', !pwr.classList.contains('on')); }
+    const lb = e.target.closest('.layer-btn'); if (lb) lb.classList.toggle('on');
+    const zp = e.target.closest('.zone-pill'); if (zp) zp.classList.toggle('on');
+    const solo = e.target.closest('[data-solo]'); if (solo) solo.classList.toggle('solo-on');
+    const fxt = e.target.closest('.fx-toggle'); if (fxt) { const c = fxt.closest('.fx-card'); c.classList.toggle('on'); c.classList.toggle('off', !c.classList.contains('on')); }
+    const fxf = e.target.closest('[data-fxfocus]');
+    if (fxf) {
+      document.querySelectorAll('[data-fxfocus]').forEach(x => x.classList.remove('fx-on')); fxf.classList.add('fx-on');
+      document.querySelectorAll('#fxTargetTabs button').forEach(x => x.classList.toggle('active', x.dataset.target === fxf.dataset.fxfocus));
+    }
+    const ssp = e.target.closest('[data-browse-scope]'); if (ssp) openBrowser(ssp.dataset.browseScope);
+  });
+
+  document.getElementById('fxTargetTabs').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    document.querySelectorAll('#fxTargetTabs button').forEach(x => x.classList.remove('active')); b.classList.add('active');
+    document.querySelectorAll('[data-fxfocus]').forEach(x => x.classList.toggle('fx-on', x.dataset.fxfocus === b.dataset.target));
+  });
+  document.getElementById('liveModeBtn').onclick = (e) => {
+    e.target.classList.toggle('active'); document.getElementById('liveSlotsBar').classList.toggle('show', e.target.classList.contains('active'));
+  };
+  document.getElementById('liveSlotsBar').addEventListener('click', (e) => {
+    const b = e.target.closest('.live-slot'); if (!b) return;
+    document.querySelectorAll('.live-slot').forEach(x => x.classList.remove('active')); b.classList.add('active');
+  });
+  document.querySelectorAll('.morph-chip').forEach(c => c.addEventListener('click', () => {
+    state.morphAssignSource = state.morphAssignSource === c.dataset.morph ? null : c.dataset.morph;
+    document.querySelectorAll('.morph-chip').forEach(x => x.classList.toggle('assigning', x.dataset.morph === state.morphAssignSource));
+    document.getElementById('morphHint').style.display = state.morphAssignSource ? 'inline' : 'none';
+    document.querySelectorAll('.knob-unit[data-morphable="true"]').forEach(k => { k.classList.toggle('morph-target', !!state.morphAssignSource); renderKnob(k); });
+  }));
+  document.getElementById('morphClearBtn').onclick = () => {
+    state.morphAssignSource = null;
+    document.querySelectorAll('.morph-chip').forEach(x => x.classList.remove('assigning'));
+    document.getElementById('morphHint').style.display = 'none';
+    document.querySelectorAll('.knob-unit[data-morphable="true"]').forEach(k => { k.classList.remove('morph-target'); renderKnob(k); });
+  };
+  document.getElementById('transpDown').onclick = () => { state.transpose = Math.max(-12, state.transpose - 1); document.getElementById('transpVal').textContent = `${state.transpose>0?'+':''}${state.transpose} st`; };
+  document.getElementById('transpUp').onclick = () => { state.transpose = Math.min(12, state.transpose + 1); document.getElementById('transpVal').textContent = `${state.transpose>0?'+':''}${state.transpose} st`; };
+  document.querySelectorAll('[data-oct]').forEach(b => b.addEventListener('click', () => {
+    const el = document.getElementById('oct' + b.dataset.oct[0].toUpperCase() + b.dataset.oct.slice(1));
+    const n = Math.max(-2, Math.min(2, parseInt(el.textContent, 10) + parseInt(b.dataset.dir, 10)));
+    el.textContent = n > 0 ? `+${n}` : `${n}`;
+  }));
+  document.getElementById('toggleKeysBtn').onclick = (e) => {
+    const f = document.getElementById('perfFooter'); f.classList.toggle('collapsed');
+    e.target.textContent = f.classList.contains('collapsed') ? 'Show Keys ▴' : 'Hide Keys ▾';
+  };
+  document.getElementById('openBrowserBtn').onclick = () => state.browser.open ? closeBrowser() : openBrowser('all');
+  document.getElementById('closeBrowserBtn').onclick = closeBrowser;
+  document.getElementById('loadCloseBtn').onclick = closeBrowser;
+  document.getElementById('browserBackdrop').onclick = (e) => { if (e.target.id === 'browserBackdrop') closeBrowser(); };
+  document.getElementById('openSettingsBtn').onclick = () => document.getElementById('settingsBackdrop').classList.add('open');
+  document.getElementById('closeSettingsBtn').onclick = () => document.getElementById('settingsBackdrop').classList.remove('open');
+  document.getElementById('settingsBackdrop').onclick = (e) => { if (e.target.id === 'settingsBackdrop') document.getElementById('settingsBackdrop').classList.remove('open'); };
+  document.getElementById('settingsNav').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    document.querySelectorAll('#settingsNav button').forEach(x => x.classList.remove('active')); b.classList.add('active');
+    document.querySelectorAll('.settings-pane').forEach(p => p.classList.toggle('active', p.dataset.spane === b.dataset.sp));
+  });
+
+  /* Guided First-Run Setup Wizard + Banner + Piano Empty State */
+  let fwLoaded = false, bankLoaded = false;
+  function syncSetupStatus() {
+    const both = fwLoaded && bankLoaded;
+    const topBtn = document.getElementById('openSetupBtn');
+    const navPill = document.getElementById('navLibPill');
+    const banner = document.getElementById('setupBanner');
+    const pianoOv = document.getElementById('pianoEmptyOverlay');
+    pianoOv.classList.toggle('show', !bankLoaded);
+    document.getElementById('wizFinishBtn').disabled = !fwLoaded;
+    document.getElementById('closeSetupBtn').style.display = fwLoaded ? 'inline-flex' : 'none';
+    if (both) {
+      topBtn.textContent = 'Ready ✓'; topBtn.style.borderColor = 'rgba(16,185,129,0.45)'; topBtn.style.color = '#6ee7b7';
+      navPill.textContent = 'OK'; navPill.className = 'status-pill ok';
+      banner.classList.remove('show');
+    } else if (bankLoaded && !fwLoaded) {
+      document.getElementById('setupBannerText').innerHTML = '<strong>Sound Bank loaded!</strong> Load Firmware in Setup to enable DSP engines.';
+    } else if (fwLoaded && !bankLoaded) {
+      document.getElementById('setupBannerText').innerHTML = '<strong>Firmware v1.6x loaded!</strong> Load a <code>.ns4b</code> Sound Bank to unlock Piano &amp; Factory Programs.';
+    }
+  }
+  function mockLoadFirmware() {
+    fwLoaded = true;
+    document.getElementById('wizStep1').classList.add('done');
+    document.getElementById('wizStep1').querySelector('.step-num').textContent = '✓';
+    document.getElementById('wizFwBadge').textContent = 'Loaded v1.6x'; document.getElementById('wizFwBadge').className = 'status-pill ok';
+    document.getElementById('fwStatusPill').textContent = 'Loaded v1.6x'; document.getElementById('fwStatusPill').className = 'status-pill ok';
+    syncSetupStatus(); showToast('Firmware v1.6x extracted & cached locally');
+  }
+  function mockLoadBank() {
+    bankLoaded = true;
+    document.getElementById('wizStep2').classList.add('done');
+    document.getElementById('wizStep2').querySelector('.step-num').textContent = '✓';
+    document.getElementById('wizBankBadge').textContent = '512 Programs'; document.getElementById('wizBankBadge').className = 'status-pill ok';
+    document.getElementById('bankStatusPill').textContent = '512 Programs · 48 Pianos'; document.getElementById('bankStatusPill').className = 'status-pill ok';
+    syncSetupStatus(); showToast('Sound Bank (.ns4b) loaded — Piano & Factory Programs unlocked!');
+  }
+  const openSetup = () => { document.getElementById('settingsBackdrop').classList.remove('open'); document.getElementById('setupBackdrop').classList.add('open'); };
+  const closeSetup = () => {
+    document.getElementById('setupBackdrop').classList.remove('open');
+    if (!(fwLoaded && bankLoaded)) document.getElementById('setupBanner').classList.add('show');
+  };
+  document.getElementById('openSetupBtn').onclick = openSetup;
+  document.getElementById('bannerOpenSetupBtn').onclick = openSetup;
+  document.getElementById('pianoEmptySetupBtn').onclick = openSetup;
+  document.getElementById('pianoEmptyLoadBtn').onclick = mockLoadBank;
+  document.getElementById('bannerDismissBtn').onclick = () => document.getElementById('setupBanner').classList.remove('show');
+  document.getElementById('wizAutoDrop').onclick = () => { mockLoadFirmware(); mockLoadBank(); };
+  document.getElementById('launchSetupFromSettings').onclick = openSetup;
+  document.getElementById('closeSetupBtn').onclick = closeSetup;
+  document.getElementById('wizSkipBtn').onclick = () => { closeSetup(); showToast('Organ & Analog Synth ready — load .ns4b anytime to unlock Piano'); };
+  document.getElementById('wizFinishBtn').onclick = closeSetup;
+  document.getElementById('setupBackdrop').onclick = (e) => { if (e.target.id === 'setupBackdrop' && fwLoaded) closeSetup(); };
+  document.getElementById('wizLoadFwBtn').onclick = mockLoadFirmware;
+  document.getElementById('loadFwBtn').onclick = mockLoadFirmware;
+  document.getElementById('wizLoadBankBtn').onclick = mockLoadBank;
+  document.getElementById('loadBankBtn').onclick = mockLoadBank;
+  const audioDevSel = document.getElementById('audioDeviceSel');
+  const wizAudioDevSel = document.getElementById('wizAudioDeviceSel');
+  const syncAudioDev = (val) => {
+    audioDevSel.value = val; wizAudioDevSel.value = val;
+    if (audioDevSel._syncCustomDd) audioDevSel._syncCustomDd();
+    if (wizAudioDevSel._syncCustomDd) wizAudioDevSel._syncCustomDd();
+    showToast(`Audio output switched to "${val}"`);
+  };
+  audioDevSel.onchange = (e) => syncAudioDev(e.target.value);
+  wizAudioDevSel.onchange = (e) => syncAudioDev(e.target.value);
+  document.getElementById('rescanAudioBtn').onclick = () => showToast('Rescanned audio devices (6 outputs available)');
+  document.getElementById('wizTestAudioBtn').onclick = () => showToast(`♪ Playing 440 Hz test tone on "${audioDevSel.value}"`);
+  document.getElementById('testToneBtn').onclick = () => showToast(`♪ Playing 440 Hz test tone on "${audioDevSel.value}"`);
+  document.getElementById('browserScopeTabs').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; state.browser.scope = b.dataset.scope; document.querySelectorAll('#browserScopeTabs button').forEach(x => x.classList.toggle('active', x===b)); renderBrowser(); };
+  document.getElementById('bankList').onclick = (e) => { const b = e.target.closest('[data-bank]'); if (!b) return; state.browser.bank = b.dataset.bank; renderBrowser(); };
+  document.getElementById('catList').onclick = (e) => { const b = e.target.closest('[data-cat]'); if (!b) return; state.browser.cat = b.dataset.cat; renderBrowser(); };
+  document.getElementById('presetList').onclick = (e) => {
+    const fav = e.target.closest('[data-fav]'); if (fav) { const p = PRESETS.find(x => x.id === fav.dataset.fav); if (p) { p.fav = !p.fav; if (p.id === state.currentPresetId) syncHeaderFav(p); renderBrowser(); } return; }
+    const row = e.target.closest('[data-pid]'); if (!row) return;
+    const p = PRESETS.find(x => x.id === row.dataset.pid); if (p) { applyPreset(p); renderBrowser(); if (!document.getElementById('keepOpenChk').checked && e.detail === 2) closeBrowser(); }
+  };
+  document.getElementById('presetSearch').oninput = (e) => { state.browser.query = e.target.value; renderBrowser(); };
+  document.getElementById('favOnlyBtn').onclick = (e) => { state.browser.favOnly = !state.browser.favOnly; e.target.classList.toggle('active', state.browser.favOnly); renderBrowser(); };
+  document.getElementById('prevPresetBtn').onclick = () => { const i = PRESETS.findIndex(p => p.id === state.currentPresetId); applyPreset(PRESETS[(i - 1 + PRESETS.length) % PRESETS.length]); };
+  document.getElementById('nextPresetBtn').onclick = () => { const i = PRESETS.findIndex(p => p.id === state.currentPresetId); applyPreset(PRESETS[(i + 1) % PRESETS.length]); };
+  window.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); state.browser.open ? closeBrowser() : openBrowser('all'); }
+    else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); openSaveModal(); }
+    else if (e.key === 'Escape') { closeAllDropdowns(); closeBrowser(); closeSaveModal(); closeSetup(); document.getElementById('settingsBackdrop').classList.remove('open'); }
+  });
+  window.addEventListener('resize', updateViewportBadge);
+
+  /* Custom Dark VST Dropdown Upgrader (replaces every native OS <select> popup) */
+  const sharedDdMenu = document.createElement('div');
+  sharedDdMenu.className = 'vst-dd-menu';
+  document.body.appendChild(sharedDdMenu);
+  let activeDd = null;
+
+  function closeAllDropdowns() {
+    sharedDdMenu.classList.remove('open');
+    if (activeDd) { activeDd.wrap.classList.remove('open'); activeDd = null; }
+  }
+
+  function upgradeSelects() {
+    document.querySelectorAll('select.fx-select, select.form-select').forEach(sel => {
+      if (sel.dataset.upgraded) return;
+      sel.dataset.upgraded = '1';
+      const isForm = sel.classList.contains('form-select');
+      const wrap = document.createElement('div');
+      wrap.className = 'vst-dd' + (isForm ? ' full' : '');
+      const trig = document.createElement('button');
+      trig.type = 'button';
+      trig.className = 'vst-dd-trigger';
+      if (sel.title) trig.title = sel.title;
+      trig.innerHTML = `<span class="vst-dd-label"></span><svg class="vst-dd-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>`;
+      const lbl = trig.querySelector('.vst-dd-label');
+      const syncLabel = () => { lbl.textContent = sel.options[sel.selectedIndex]?.textContent || ''; };
+      syncLabel();
+
+      sel.style.display = 'none';
+      sel.parentNode.insertBefore(wrap, sel);
+      wrap.appendChild(trig);
+      wrap.appendChild(sel);
+      sel._syncCustomDd = syncLabel;
+
+      trig.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (activeDd && activeDd.sel === sel) { closeAllDropdowns(); return; }
+        closeAllDropdowns();
+        activeDd = { sel, wrap, syncLabel };
+        wrap.classList.add('open');
+
+        sharedDdMenu.innerHTML = '';
+        [...sel.options].forEach((opt, idx) => {
+          const item = document.createElement('button');
+          item.type = 'button';
+          item.className = 'vst-dd-item' + (idx === sel.selectedIndex ? ' selected' : '');
+          item.innerHTML = `<span>${opt.textContent}</span><span class="vst-dd-check">✓</span>`;
+          item.onclick = (ev) => {
+            ev.stopPropagation();
+            sel.selectedIndex = idx;
+            syncLabel();
+            sel.dispatchEvent(new Event('change', { bubbles: true }));
+            closeAllDropdowns();
+          };
+          sharedDdMenu.appendChild(item);
+        });
+
+        const r = trig.getBoundingClientRect();
+        sharedDdMenu.style.minWidth = `${Math.max(120, r.width)}px`;
+        sharedDdMenu.classList.add('open');
+        const mh = sharedDdMenu.offsetHeight;
+        const top = (r.bottom + 4 + mh > window.innerHeight) ? Math.max(8, r.top - mh - 4) : r.bottom + 4;
+        const left = Math.min(window.innerWidth - sharedDdMenu.offsetWidth - 8, Math.max(8, r.left));
+        sharedDdMenu.style.top = `${top}px`;
+        sharedDdMenu.style.left = `${left}px`;
+      });
+    });
+  }
+  document.addEventListener('click', closeAllDropdowns);
+  window.addEventListener('resize', closeAllDropdowns);
+
+  renderDrawbars(); updateExpr(); updateViewportBadge(); upgradeSelects();
+})();
+</script>
+</body>
+</html>

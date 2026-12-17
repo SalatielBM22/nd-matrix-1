@@ -1,5 +1,6 @@
 //! `AudioHandle`: UI-side sender for audio commands and MIDI events.
 
+use super::audio_devices::AudioDevices;
 use super::control::ControlLink;
 use super::meter::AudioMeter;
 use super::midi_ports::MidiPorts;
@@ -27,6 +28,8 @@ pub struct AudioHandle {
     edits: Arc<AtomicU32>,
     /// MIDI input port list and selection (standalone only).
     midi_ports: Option<MidiPorts>,
+    /// Audio output device list and independent per-app selection (#739, standalone only).
+    audio_devices: Option<AudioDevices>,
 }
 
 impl AudioHandle {
@@ -44,6 +47,7 @@ impl AudioHandle {
                 meter: Arc::new(AudioMeter::default()),
                 edits: Arc::new(AtomicU32::new(0)),
                 midi_ports: None,
+                audio_devices: None,
             },
             rx,
         )
@@ -70,6 +74,16 @@ impl AudioHandle {
     /// The MIDI input port list, when this handle has one.
     pub fn midi_ports(&self) -> Option<&MidiPorts> {
         self.midi_ports.as_ref()
+    }
+
+    /// Attaches the audio output device list (standalone start-up, #739).
+    pub fn set_audio_devices(&mut self, devices: AudioDevices) {
+        self.audio_devices = Some(devices);
+    }
+
+    /// The audio output device list, when this handle has one (#739).
+    pub fn audio_devices(&self) -> Option<&AudioDevices> {
+        self.audio_devices.as_ref()
     }
 
     /// The control link, when this handle has one.
