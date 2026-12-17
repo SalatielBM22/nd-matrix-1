@@ -2413,7 +2413,7 @@ mod tests {
         assert!(FirmwareOptions::firmware_all().firmware_routing);
         assert!(!FirmwareOptions::legacy_all().firmware_routing);
         let o = FirmwareOptions::from_args(&args(&["--firmware-routing"])).unwrap();
-        assert_eq!(o, FirmwareOptions::default());
+        assert_eq!(o, FirmwareOptions::from_args(&[]).unwrap());
         let off = FirmwareOptions::from_args(&args(&["--legacy-routing"])).unwrap();
         assert!(!off.firmware_routing);
         assert_eq!(

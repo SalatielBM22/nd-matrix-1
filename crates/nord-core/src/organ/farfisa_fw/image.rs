@@ -231,4 +231,21 @@ pub(super) mod tests {
         );
         assert_eq!(format!("{:016x}", fp(&rows)), "7645b555ad81bd82");
     }
+
+    #[test]
+    fn matrix_updates_build_identical_farfisa_image_and_rows() {
+        crate::dsp_image::test_matrix::for_each_update(|ver, path| {
+            let img =
+                FarfisaImage::from_file(path).unwrap_or_else(|e| panic!("v1.{}: {e}", ver % 100));
+            assert_eq!(img.rows.len(), ROWS);
+            assert_eq!(img.csv.lines().count(), 113);
+            assert_eq!(
+                format!(
+                    "{:016x}",
+                    crate::firmware_setting::fnv1a64(img.csv.as_bytes())
+                ),
+                "27b741fb95b4fa3d"
+            );
+        });
+    }
 }
