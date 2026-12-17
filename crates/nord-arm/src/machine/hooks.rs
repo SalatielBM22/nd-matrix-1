@@ -36,6 +36,11 @@ pub enum Hook {
     /// Capture r0..r2 and lr at a function entry, then run the instruction normally. For bounded
     /// dynamic caller tracing where a store wrapper's input arguments identify the operation.
     CaptureCall,
+    /// Event-observer call site (`blx` with `r0` = observer, `r1` = event): records
+    /// `(r0, r1, [r1 + 4], lr)` in `Machine::call_captures` (the type word is read at the call, the
+    /// event object is reused afterwards), then runs the instruction normally. Probe only
+    /// (`docs/research/ffs-mount.md` s8).
+    CaptureEvent,
     /// Served sound library: the file read `0xC0094EA0` (see `library.rs`).
     LibraryRead,
     /// Served sound library: the directory lookup `0xC0096264`.
@@ -116,6 +121,15 @@ impl Machine {
                 let rows = self.return_captures.entry(pc).or_default();
                 if rows.len() < super::RETURN_CAPTURE_CAP {
                     rows.push([self.cpu.r[0], self.cpu.r[1], self.cpu.r[2], self.cpu.r[3]]);
+                }
+                return false;
+            }
+            Hook::CaptureEvent => {
+                let (obs, ev, lr) = (self.cpu.r[0], self.cpu.r[1], self.cpu.r[14]);
+                let ty = self.read32(ev.wrapping_add(4));
+                let rows = self.call_captures.entry(pc).or_default();
+                if rows.len() < super::CALL_CAPTURE_CAP {
+                    rows.push([obs, ev, ty, lr]);
                 }
                 return false;
             }
@@ -247,6 +261,21 @@ mod tests {
         assert_eq!(
             m.return_captures[&0xC000_0000].len(),
             super::super::RETURN_CAPTURE_CAP
+        );
+    }
+
+    #[test]
+    fn capture_event_hook_records_observer_event_type_and_lr() {
+        let mut m = m();
+        m.add_hook(0xC000_0000, Hook::CaptureEvent);
+        let ev = 0xC010_0000;
+        m.write32(ev + 4, 0xB);
+        m.cpu.r[..2].copy_from_slice(&[0x1234, ev]);
+        m.cpu.r[14] = 0xC001_2348;
+        assert!(!m.run_hook(0xC000_0000));
+        assert_eq!(
+            m.call_captures[&0xC000_0000],
+            vec![[0x1234, ev, 0xB, 0xC001_2348]]
         );
     }
 
