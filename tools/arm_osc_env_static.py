@@ -50,9 +50,9 @@ def dst_of(program: bytes) -> int:
     return (program[DST_BIT // 8] >> (7 - DST_BIT % 8)) & 1
 
 
-def dsp_address(layer: int) -> int:
-    """ORG core 2 DM address of the osc env amount word of synth layer `layer` (0 = A)."""
-    return WORD_BASE + WORD_STRIDE * layer + WORD_INDEX
+def dsp_address(layer: int, word: int = WORD_INDEX) -> int:
+    """ORG core 2 DM address of common block word `word` (12 = osc env amount) of layer `layer`."""
+    return WORD_BASE + WORD_STRIDE * layer + word
 
 
 def word_steps(word: int) -> float:
@@ -83,6 +83,8 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - needs the 
     ap.add_argument("--program", required=True, help="archive member of the .ns4p")
     ap.add_argument("--dst", type=int, choices=(0, 1), help="force the Env To Pitch bit")
     ap.add_argument("--values", default="-60:60", help="LO:HI integer amount range")
+    ap.add_argument("--param", default="Edt_Syn_kOscEnvAmt", help="registry name to sweep")
+    ap.add_argument("--word", type=int, default=WORD_INDEX, help="common block word to log")
     ap.add_argument("--settle", type=int, default=200, help="ticks after each dispatch")
     ap.add_argument("--csv", type=Path)
     ns = ap.parse_args(argv)
@@ -98,7 +100,7 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - needs the 
     if ns.dst is not None:
         program = patch_dst(program, ns.dst)
     params = Path(__file__).resolve().parent.parent / "docs/research/arm-edit-params.csv"
-    amt = {n: i for i, n in apm.id_names(params).items()}["Edt_Syn_kOscEnvAmt"]
+    amt = {n: i for i, n in apm.id_names(params).items()}[ns.param]
     session = sc.Session(ns.image, ns.sram)
     emu = session.emu
     kd.install_board_present(emu)
@@ -114,7 +116,7 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - needs the 
     if not any(b <= aec.SCRATCH <= e for b, e, _ in emu.uc.mem_regions()):
         emu.uc.mem_map(aec.SCRATCH, 0x1000)
     lo, hi = (int(v) for v in ns.values.split(":"))
-    target = dsp_address(0)
+    target = dsp_address(0, ns.word)
     rows: list[tuple] = []
     for x in range(lo, hi + 1):
         ast.restore(emu, blob)
