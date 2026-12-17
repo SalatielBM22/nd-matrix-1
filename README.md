@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/img/gui/overview.png" alt="ND Matrix 1 front panel: graphite-navy chassis, bone sub-panels, cyan accents, hexagonal knobs" width="900">
+  <img src="docs/img/gui/overview.png" alt="ND Matrix 1 Modern Pro-VST UI: Obsidian studio console with Organ, Piano, Synth, and Effects bays, Morph/Scene/Split ribbon, and 3D keybed" width="900">
 </p>
 
 ---
