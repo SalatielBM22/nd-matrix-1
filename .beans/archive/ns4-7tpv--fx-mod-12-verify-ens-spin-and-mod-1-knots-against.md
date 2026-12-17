@@ -32,4 +32,4 @@ ENS and SPIN go through FwLawStage (D95, D100); Mod 1 RM/A-WAH use 44 knots (fw_
 
 ## Summary of Changes
 
-See D311 (`docs/DECISIONS.md`), `docs/research/fx-mod1-validation.md` s4, `docs/research/fx-mod2-validation.md` s7, and `docs/specs/effects-and-routing.md`. Opt-in `--mod-fx-laws` (`FirmwareFx::mod_fx_laws`) fixes SPIN `c[-17] = 0x21d2b` + phase/ramp scaling, ENS `c[6], c[7], c[10]` delay scaling, RM `c[-32]` 128-entry table, and A-WAH `(v / 256)^2`; `fx_live_native` (`mod1`) sets `pump = true`.
+See D314 (`docs/DECISIONS.md`), `docs/research/fx-mod1-validation.md` s4, `docs/research/fx-mod2-validation.md` s7, and `docs/specs/effects-and-routing.md`. Opt-in `--mod-fx-laws` (`FirmwareFx::mod_fx_laws`) fixes SPIN `c[-17] = 0x21d2b` + phase/ramp scaling, ENS `c[6], c[7], c[10]` delay scaling, RM `c[-32]` 128-entry table, and A-WAH `(v / 256)^2`; `fx_live_native` (`mod1`) sets `pump = true`.
