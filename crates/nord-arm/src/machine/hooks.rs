@@ -41,6 +41,8 @@ pub enum Hook {
     /// event object is reused afterwards), then runs the instruction normally. Probe only
     /// (`docs/research/ffs-mount.md` s8).
     CaptureEvent,
+    /// Pool-count read of the FX pump constructor (`pool_dm.rs`): answered from the DSP boot images.
+    PoolRead,
     /// Served sound library: the file read `0xC0094EA0` (see `library.rs`).
     LibraryRead,
     /// Served sound library: the directory lookup `0xC0096264`.
@@ -100,6 +102,7 @@ impl Machine {
                 self.cpu.r[5] = 0;
                 return false;
             }
+            Hook::PoolRead => return self.pool_read(),
             Hook::LibraryRead => self.library_read(),
             Hook::LibraryLookup => self.library_lookup(),
             Hook::GpioReady => {

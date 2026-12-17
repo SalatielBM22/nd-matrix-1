@@ -6,8 +6,10 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [D311](#d311-verify-ens-spin-and-mod-1-laws-across-all-128-values-and-the-lle-fx-stage-add-opt-in---mod-fx-laws) | 2026-12-08 | Verify ENS, SPIN, and Mod 1 across 0..=127 and `sharc-fxlive`; opt-in `--mod-fx-laws` | proposed |
 | [D310](#d310-sy-frame-words-2-to-5-travel-over-sport0a-to-fx-core-1-layer-buses-dm0xc0460-and-0xc0468-via-opt-in-lle-port-routes-defaults-unchanged) | 2026-12-08 | SY frame words 2..5 consumer (SPORT0A -> FX1 `0xC0460/0xC0468`) and opt-in `NS4_LLE_SY_LAYERS` port routing | proposed |
 | [D308](#d308-delay-start-state-verified-in-the-lle-7-of-8-fx-chain-defaults-flipped-to-firmware-reverb_mix-stays-015-opt-in) | 2026-12-08 | Delay start state verified in the LLE; 7 of 8 FX chain defaults flipped, `reverb_mix` stays 0.15 | accepted |
+| [D312](#d312-the-lle-serves-the-dsp-boot-images-stage-pool-counts-to-the-arm-opt-in-ns4_lle_boot_pools-so-fxinstallat-is-no-longer-required-to-install-the-pno-chain) | 2026-12-16 | The LLE serves the DSP boot images' stage pool counts to the ARM (opt-in `NS4_LLE_BOOT_POOLS`), so `FxInstallAt` is no longer required |
 | [D307](#d307-the-14-dbfs-pno2-window-peaks-are-the-pre-filter-stage-record-of-the-super-24--wavetable-stages-dc-and-onset-spike-not-an-over-unity-output-or-a-forward-bug-proposed) | 2026-12-16 | +14 dBFS `PNO2` window peaks are the pre-filter SUPER 2..4 / WAVETABLE stage record (DC, onset spike), not over unity or a forward bug | proposed |
 | [D304](#d304-sharc-fir0-accelerator-opt-in-firaccel--ns4_lle_fir_accel1-runs-the-370-tap-leslie-cabinet-tail-on-pno-core-1-eliminating-the-8-pass-sawtooth) | 2026-12-11 | SHARC+ FIR0 accelerator opt-in (`FirAccel` / `NS4_LLE_FIR_ACCEL=1`) runs the 370-tap Leslie cabinet tail on PNO core 1, eliminating the 8-pass sawtooth | proposed |
 | [D310](#d310-the-organ-level-k-is-not-a-firmware-word-for-any-measured-engine-the-lle-lane-reproduces-the-verified-chain-vox-06-db-b3-35-db-no-default-change) | 2026-12-16 | The organ level `K` is not a firmware word for any measured engine: the LLE lane reproduces the verified chain (Vox +0.6 dB, B3 -3.5 dB); no default change | accepted |
@@ -2181,6 +2183,17 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Open:** Bass stage alone is about 1.0 to 1.4 ms per block against the 0.8 ms budget of the whole engine (1.3 to 1.7x over); Farfisa with its ring is at the budget. Next: unroll the generator loops, SIMD over the two PEs, exact skipping of unheld voices, a second core (TD-15, s19).
 - **Impact:** `crates/nord-core/src/organ/b3_bass_fw/` (`plan.rs`, `compile.rs`, `fastexec.rs`, `native_gen.rs`, `tables.rs`, `mod.rs`, generated `native_*.rs`), `b3_bass_stage.rs`, `farfisa_fw/mod.rs` (test); TD-15, ROADMAP 7b.3, [organ-engine](specs/organ-engine.md), [organ-farfisa-bass](research/organ-farfisa-bass.md) s19.
 
+### D311. Verify ENS, SPIN, and Mod 1 laws across all 128 values and the LLE FX stage; add opt-in `--mod-fx-laws`
+
+- **Status:** proposed 2026-12-08 (bean `ns4-7tpv`)
+- **Decided by:** Gemini (agent), on the `05-mod-fx-ens-spin` task; defaults unchanged pending owner OK.
+- **Context:** `audio-remaining` row 6 noted that ENS/SPIN amount/rate laws and Mod 1 knots still rested on 44-knot / 11-sample evidence without full 0..=127 ARM or dense LLE FX stage verification.
+- **Decision:** Captured all 128 values (`0..=127`) on the piano unit for ENS (8, 9), SPIN (10, 11), and Mod 1 RM/A-WAH (4..=6), compared organ/piano/synth unit kinds for ENS/SPIN, and ran `sharc-fxlive` vs `fx_live_native` over a 13-point dense grid (including non-knots) with both port words and ARM-captured words. Fixed `fx_live_native` (`pump: true` for `mod1`) so `M1-PUMP0` matches `sharc-fxlive` (`-545.7..-139.9 dB`). Added opt-in `FirmwareFx::mod_fx_laws` (`--mod-fx-laws`, off in `DEFAULT`/`ALL`/`PARITY`/`OFF`) for: (1) SPIN `c[-17] = 0x21d2b` floor + `c[-17], c[-16], c[-15], c[-12]` phase/ramp scaling by `F / fs`; (2) ENS `c[6], c[7], c[10]` delay scaling by `fs / F`; (3) RM `c[-32]` 128-entry ARM table; (4) A-WAH `c[-20] = (v / 256)^2`.
+- **Why:** Over 0..=127: ENS laws are exact linear (`3.2e-7` error; synth unit writes 2x depth on `c[2..4]`); SPIN `WORDS_10/11` had a stale `c[-17] = 0xaa2e6` snapshot clamping `rate < 64` to 64 (`-21.1 dB` null vs ARM->LLE at `(36, 64)`) and omitted phase scaling; RM 44-knot linear interpolation had 1.34 % error at `v = 116` (`-17.2 dB` null vs ARM->LLE); A-WAH `c[-20]` is exact `(v / 256)^2` (`9.92e-4` error on 44 knots at `v = 20`, `-28.2 dB` null).
+- **Alternatives:** Flip `DEFAULT` immediately (rejected: `_common.md` requires owner OK for default flips).
+- **Impact:** `crates/nord-core/src/fx/` (`firmware_fx.rs`, `firmware_fx_ports.rs`, `fw_mod2_law_stage.rs`, `fw_mod1_rest.rs`, `modulation.rs`), `render_opts.rs`, `crates/nord-tools/src/bin/fx_live_native.rs`, `docs/specs/effects-and-routing.md`, `docs/research/fx-mod1-validation.md`, `docs/research/fx-mod2-validation.md`, `docs/research/audio-remaining.md`.
+
+
 ### D310. SY frame words 2 to 5 travel over SPORT0A to FX Core 1 layer buses `DM(0xC0460)` and `0xC0468` via opt-in LLE port routes, defaults unchanged
 
 - **Status:** proposed 2026-12-08 (bean `ns4-n14d`; number 310: D303 to D309 are used on `origin/main`).
@@ -3355,6 +3368,15 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** The slot layout is verified by test and the measured effect goes the right way on average (level closer in 13 of 16 programs, mean -13.23 to -9.10 dB; 2-8 kHz closer in 10 of 16, mean +8.44 to +5.18 dB; 5 programs overshoot to too dark). Committing 740 firmware words would grow the D128 set.
 - **Alternatives:** Commit the words as a table (rejected: D128 ratchet, AGENTS rule 9); edit the generated callee (rejected: generated, verified against the oracle); model the accelerator's 16-frame blocks (not needed for level and band shares, no phase reference).
 - **Impact:** `fx/fw_leslie_tail.rs`, `fw_leslie.rs`, `fw_leslie_core.rs` (`calls`), `fw_leslie_ring.rs` (constants `pub(super)`), `render_opts.rs` (`new_leslie`), `tools/fx_leslie_tail.py`, tests, [organ-engine](specs/organ-engine.md), OQ42. Open: residual +5.2 dB at 2-8 kHz, `K = 2.8` level, boot slot counts, single-note B3 clip.
+
+### D312. The LLE serves the DSP boot images' stage pool counts to the ARM (opt-in `NS4_LLE_BOOT_POOLS`), so `FxInstallAt` is no longer required to install the PNO chain
+- **Status:** accepted
+- **Decided by:** Claude (session ns4 lle boot slot counts), reviewed in the PR
+- **Context:** The FX pump constructor reads `[chain head + 1]` of each DSP chain through `0xC0011B60` and allocates that many free write slots; the harness left every pool empty, the pump skipped every task and the opt-in `FxInstallAt` fabricated slots with an ASSUMED row-to-pool assignment ([b3-leslie-pump-install](research/b3-leslie-pump-install.md) item a).
+- **Decision:** (1) `Hook::PoolRead` at `0xC0228394` answers the read from the DSP boot images (`machine/pool_dm.rs`, `nord-lle::boot_pools`), enabled by `NS4_LLE_BOOT_POOLS=1` for the v1.66 image only. (2) `NS4_LLE_FX_INSTALL` stays as the fallback. (3) No default changes.
+- **Why:** With it the firmware's own pump installs the 18 PNO rows (including `0x1256AD`) with no `FxInstallAt`; `fx1`, `fx2` and `pno2` are unchanged. The chain holds the same rows but placed by the firmware's counts, not the ASSUMED `5 * filled % rows` ([lle-boot-slot-counts](research/lle-boot-slot-counts.md)).
+- **Alternatives:** Keep zeroing the count (needs `FxInstallAt`); serve a hard-coded table (the words are firmware data, D128, and the images already hold them).
+- **Impact:** `nord-arm/machine/pool_dm.rs`, `hooks.rs`, `nord-lle/boot_pools.rs`, `golden/fw.rs`, [lle-engine](specs/lle-engine.md), OQ42. Open: release of a used slot, census re-run.
 
 ### D310. The organ level `K` is not a firmware word for any measured engine: the LLE lane reproduces the verified chain (Vox +0.6 dB, B3 -3.5 dB); no default change
 

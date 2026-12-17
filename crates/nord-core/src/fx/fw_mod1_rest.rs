@@ -153,10 +153,31 @@ pub(super) fn to_word(law: &Law, x: f32) -> u32 {
     }
 }
 
+/// Exact `kFx1RateClkDiv` phase increment `c[-32]` of RM (`kFx1Type` 4, 5) at every `0..=127`
+/// value.
+///
+/// Provenance: `VERIFIED` at all 44 `fw_mod2_dense::KNOTS` against `fw_mod1_dense::RATES[0]`
+/// (test `rm_and_awah_exact_laws_match_arm_between_knots`) and `VERIFIED` across `v = 2..=127`
+/// by ARM harness capture (`tools/fx_mod2_dense.py --slot Fx1` on `bank0_CODE.bin` /
+/// `bank0_SRAM.bin` with `settled.snap`, `0` differing words; `v = 0, 1` from
+/// `fw_mod1_data::RATE_4`, `docs/research/fx-mod1-validation.md` s4).
+#[rustfmt::skip]
+const RM_RATE_128: [u32; 128] = [
+    0x38400, 0x3b700, 0x3ed00, 0x42600, 0x46300, 0x4a300, 0x4e700, 0x52e00, 0x57a00, 0x5ca00, 0x61e00, 0x67800, 0x6d600, 0x73a00, 0x7a400, 0x81300,
+    0x88900, 0x90600, 0x98900, 0xa1500, 0xaa800, 0xb4300, 0xbe800, 0xc9600, 0xd4d00, 0xe1000, 0xedd00, 0xfb600, 0x109b00, 0x118d00, 0x128e00, 0x139d00,
+    0x14bb00, 0x15e900, 0x172900, 0x187b00, 0x19e100, 0x1b5b00, 0x1cea00, 0x1e9000, 0x204e00, 0x222600, 0x241800, 0x262700, 0x285400, 0x2aa100, 0x2d0f00, 0x2fa100,
+    0x325800, 0x353700, 0x384000, 0x3b7500, 0x3ed800, 0x426e00, 0x463700, 0x4a3800, 0x4e7400, 0x52ed00, 0x57a700, 0x5ca700, 0x61ef00, 0x678500, 0x6d6c00, 0x73a900,
+    0x7a4100, 0x813a00, 0x889800, 0x906200, 0x989e00, 0xa15100, 0xaa8400, 0xb43d00, 0xbe8400, 0xc96100, 0xd4dc00, 0xe10000, 0xedd400, 0xfb6300, 0x109b900, 0x118df00,
+    0x128e300, 0x139d100, 0x14bb500, 0x15e9f00, 0x1729d00, 0x187bf00, 0x19e1500, 0x1b5b100, 0x1cea600, 0x1e90700, 0x204ea00, 0x2226300, 0x2418a00, 0x2627800, 0x2854700, 0x2aa1200,
+    0x2d0f600, 0x2fa1200, 0x3258500, 0x3537300, 0x3840000, 0x3b75000, 0x3ed8e00, 0x426e400, 0x4637f00, 0x4a38e00, 0x4e74400, 0x52ed700, 0x57a7f00, 0x5ca7600, 0x61efd00, 0x6785600,
+    0x6d6c700, 0x73a9a00, 0x7a41f00, 0x813a800, 0x8898d00, 0x9062a00, 0x989e300, 0xa151e00, 0xaa84a00, 0xb43d900, 0xbe84800, 0xc961700, 0xd4dce00, 0xe100000, 0xedd4300, 0xfb63b00,
+];
+
 /// Firmware routine of a Mod 1 type plus the 2-frame buffers.
 #[derive(Debug, Clone)]
 pub(super) struct FwMod1Rest {
     ty: u8,
+    exact_laws: bool,
     st: Mod2State,
     phase_scale: f64,
     input: [[f32; 2]; 4],
@@ -196,6 +217,7 @@ impl FwMod1Rest {
         }
         let mut me = Self {
             ty,
+            exact_laws: false,
             st,
             phase_scale: crate::organ::FIRMWARE_FRAME_RATE_HZ / f64::from(fs),
             input: [[0.0; 2]; 4],
@@ -260,16 +282,34 @@ impl FwMod1Rest {
         }
     }
 
+    /// Enables or disables the exact 128-value `RM` and `A-WAH` rate laws (`FirmwareFx::mod_fx_laws`).
+    pub(super) fn set_exact_laws(&mut self, on: bool) {
+        self.exact_laws = on;
+    }
+
     /// Writes the targets of `kFx1RateClkDiv` and `kFx1Amt`.
     pub(super) fn set_params(&mut self, rate: u32, amount: u32) {
         let Some(sp) = spec(self.ty) else { return };
         for (laws, v, is_rate) in [(sp.amt, amount, false), (sp.rate, rate, true)] {
             for law in laws {
                 // The RM phase increment and the A-WAH rate are not linear between the 11 samples:
-                // they have 44 knots (`fw_mod1_dense`, VERIFIED at the knots, D100).
-                let mut x = match is_rate.then(|| dense::dense(self.ty, law.off)).flatten() {
-                    Some(w) => dense::eval(w, law.float, v),
-                    None => eval(law, v),
+                // they have 44 knots (`fw_mod1_dense`, VERIFIED at the knots, D100). With
+                // `exact_laws` (`FirmwareFx::mod_fx_laws`), RM uses the 128-entry ARM table and
+                // A-WAH uses `(v / 256)^2` (VERIFIED at all 0..=127 values).
+                let mut x = if is_rate
+                    && self.exact_laws
+                    && matches!(self.ty, 4 | 5)
+                    && law.off == -32
+                {
+                    RM_RATE_128[v.min(127) as usize] as i32 as f32
+                } else if is_rate && self.exact_laws && matches!(self.ty, 6 | 7) && law.off == -20 {
+                    let s = v.min(127) as f32 / 256.0;
+                    s * s
+                } else {
+                    match is_rate.then(|| dense::dense(self.ty, law.off)).flatten() {
+                        Some(w) => dense::eval(w, law.float, v),
+                        None => eval(law, v),
+                    }
                 };
                 if sp.phase.contains(&law.off) {
                     x = (f64::from(x) * self.phase_scale).round() as f32;

@@ -105,6 +105,7 @@ impl LayerFxChain {
         };
         match &mut self.fw_mod1_rest {
             Some(st) if st.ty() == ty => {
+                st.set_exact_laws(self.firmware_fx.mod_fx_laws);
                 st.set_clock_period(clock_period);
                 st.set_params(rate, amount);
             }
@@ -118,6 +119,7 @@ impl LayerFxChain {
                     (_, None) => *slot = None,
                 }
                 if let Some(st) = slot {
+                    st.set_exact_laws(self.firmware_fx.mod_fx_laws);
                     st.set_clock_period(clock_period);
                     st.set_params(rate, amount);
                 }
@@ -268,11 +270,14 @@ impl LayerFxChain {
         }
         if !(4..=5).contains(&ty) {
             let live = self.fw_mod2_live == Mod2Live::Law;
+            let exact_laws = self.firmware_fx.mod_fx_laws;
             match &mut self.fw_law {
-                Some(st) if live && st.ty() == ty => st.set_params(rate, amount),
+                Some(st) if live && st.ty() == ty && st.exact_laws() == exact_laws => {
+                    st.set_params(rate, amount)
+                }
                 slot => match (
                     slot.as_deref_mut(),
-                    fw_mod2_law_stage::FwLawStage::new(ty, rate, amount, fs),
+                    fw_mod2_law_stage::FwLawStage::new_with_laws(ty, rate, amount, fs, exact_laws),
                 ) {
                     (Some(old), Some(new)) => *old = new,
                     (None, Some(new)) => *slot = Some(Box::new(new)),

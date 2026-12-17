@@ -976,6 +976,7 @@ impl FirmwareOptions {
         }
         o.fx.mod1_unit_calls |= has("--mod1-unit-calls");
         o.fx.compressor_first |= has("--fx-compressor-first");
+        o.fx.mod_fx_laws |= has("--mod-fx-laws");
         if let Some(v) = value("--amp-path") {
             o.amp_path = Some(parse_amp_path(v)?);
         }
@@ -1590,6 +1591,9 @@ impl FirmwareOptions {
         }
         if self.fx.compressor_first {
             parts.push("fx-compressor-first".into());
+        }
+        if self.fx.mod_fx_laws {
+            parts.push("mod-fx-laws".into());
         }
         if let Some(a) = self.amp_path {
             parts.push(format!("amp={}", if a { "firmware" } else { "engine" }));
@@ -2699,6 +2703,28 @@ mod tests {
         assert!(e.organ_a.legacy_vox && e.organ_b.legacy_vox);
         d.apply_to(&mut e);
         assert!(!e.organ_a.legacy_vox && !e.organ_b.legacy_vox);
+    }
+
+    #[test]
+    fn mod_fx_laws_parses_summarizes_and_applies_to_fx_chains() {
+        let d = FirmwareOptions::default();
+        assert!(!d.fx.mod_fx_laws && !FirmwareOptions::firmware_all().fx.mod_fx_laws);
+        assert!(!d.summary().contains("mod-fx-laws"));
+
+        let o = FirmwareOptions::from_args(&args(&["--mod-fx-laws"])).unwrap();
+        assert!(o.fx.mod_fx_laws && o.summary().contains("mod-fx-laws"));
+
+        let combined =
+            FirmwareOptions::from_args(&args(&["--firmware-fx-ports", "parity", "--mod-fx-laws"]))
+                .unwrap();
+        assert!(combined.fx.mod_fx_laws && combined.fx.mod2 && !combined.fx.reverb);
+
+        let mut e = Stage4Engine::new(48_000.0);
+        d.apply_to(&mut e);
+        assert!(e.fx_chains.iter().all(|c| !c.firmware_fx.mod_fx_laws));
+
+        o.apply_to(&mut e);
+        assert!(e.fx_chains.iter().all(|c| c.firmware_fx.mod_fx_laws));
     }
 }
 

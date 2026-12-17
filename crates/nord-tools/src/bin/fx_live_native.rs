@@ -105,6 +105,7 @@ fn render(
             fx.firmware_fx = FirmwareFx::OFF;
             fx.bypass_reverb = true;
             fx.firmware_fx.mod1 = true;
+            fx.firmware_fx.pump = true;
             fx.mod1_type = Mod1Type::Tremolo;
             fx.mod1_type_raw = Some(opt(args, "--ty", 2u8)?);
             fx.mod1_rate_raw = Some(opt(args, "--rate", 64u8)?);

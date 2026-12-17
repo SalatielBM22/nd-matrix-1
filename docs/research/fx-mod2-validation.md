@@ -73,9 +73,17 @@ Only CHOR has one (the scope clip, s4 of [fx-chorus-hw-clip](fx-chorus-hw-clip.m
 
 ## Follow-ups
 
-1. Per-layer-kind words (CHOR 5, VIBE, SPIN 11 on the synth unit; CHOR on the organ unit).
-2. ENS: the dispatcher's `B4 / L4 / B7 / L7` (SHARC trace) or a clip.
-3. A clip with a dry reference for PHAS / FLANG / SPIN.
+1. Per-layer-kind words (CHOR 5, VIBE, SPIN 11 type-switch constants, ENS `c[2..4]` 2x depth on the synth unit).
+2. ENS: ~~the dispatcher's `B4 / L4 / B7 / L7`~~ closed by D114.
+3. An LLE render (firmware oracle) with a dry reference for PHAS / FLANG / ENS / SPIN.
+
+## 7. Full 0..=127 ENS/SPIN verification and dense LLE FX stage check (D311, 2026-12-08)
+
+* **Full 0..=127 ARM capture (piano unit):**
+  * **ENS (`8, 9`):** exact linear laws across all 128 values (`c[-3] = 0.33 + 0.33 v / 128`, `c[2] = c[3] = v / 256`, `c[4] = 0.4 v / 128`, `c[-6] = 12800 + 512 v`); 44-knot error at most `3.2e-7`. No joint words.
+  * **SPIN (`10, 11`):** `Amt` `c[-25], c[-24]` max 44-knot error `1.13e-3` (`v = 36`) and `2.35e-3` (`v = 52`); `Rate` `c[-17] = 0x21d2b` (constant), `c[-16] = 0x23f42 + (v - 1) 0x2217` (`0x13068a` at `v = 0`), `c[-15] = 42` (`-22` at `v = 0`). No joint words.
+* **Organ / piano / synth units (44 knots):** `SPIN` (`10, 11`) `Amt` and `Rate` are identical across all three unit kinds. `ENS` (`8, 9`) `organ == piano`; `synth` writes **2x** the piano/organ modulation depth on `c[2], c[3], c[4]`.
+* **Dense LLE FX stage (`sharc-fxlive` vs `fx_live_native`, 13-point grid including non-knots):** port vs LLE matches to `-77.7 dB` (`ENS0/1`) and `-95.0 dB` (`SPIN0/1`). Comparing ARM-captured words in `sharc-fxlive` against the port revealed that `WORDS_10/11` kept a stale `c[-17] = 0xaa2e6` snapshot (`rate = 64`), clamping slow `SPIN` rates up to 64 (`-21.1 dB` null at `(36, 64)`), and `FwLawStage` omitted `F / fs` scaling for `SPIN` phase/ramp words and `fs / F` scaling for `ENS` `c[6], c[7], c[10]`. All fixed behind opt-in `FirmwareFx::mod_fx_laws` (`--mod-fx-laws`, defaults unchanged).
 
 ## Reproduce
 

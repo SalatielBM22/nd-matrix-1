@@ -102,7 +102,7 @@ Every `pno1`-selected organ program from [chain-tap-census](chain-tap-census.md)
 - **Follow-ups:**
   1. Part B (separate PR): trace FX core 2 input strip and account for the 6.2 dB Vox residual (`audio-remaining.md` row 25).
   2. Separate `fw_leslie*` PR: add the 370-tap `FIR0` tail (`0x96634..0x967A5` / `0x967FE..0x9696F`) to native `FwLeslieE40` so `--leslie firmware` stops missing the cabinet body and level (`-13.23` dB mean gap vs LLE `pno1`).
-  3. Serve real boot-time DSP slot-count reads (`0xC02281BC` at `0xC0546F28`) in `Arm0` instead of `Hook::ZeroR5` at `0xC02281F0` so `FxInstallAt` is no longer needed.
+  3. ~~Serve real boot-time DSP slot-count reads~~ done opt-in by D312 (`NS4_LLE_BOOT_POOLS=1`, [lle-boot-slot-counts](lle-boot-slot-counts.md)); the real read is `0xC0011B60` at `0xC0228394`, not `0xC02281BC`.
   4. Multi-note LLE replay of the Part A `organ_b3` stream (`emu_vs_hw`) and a controlled single-note hardware B3 clip.
 
 ## Reproduce

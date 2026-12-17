@@ -43,7 +43,9 @@ struct Spec {
     delay: &'static [i32],
 }
 
-fn spec(ty: u8) -> Option<Spec> {
+fn spec(ty: u8, exact_laws: bool) -> Option<Spec> {
+    let ens_delay: &[i32] = if exact_laws { &[6, 7, 10] } else { &[] };
+    let spin_phase: &[i32] = if exact_laws { &[-17, -16, -12] } else { &[] };
     let (routine, base, row, words, amt, rate, phase, delay): (_, _, _, _, _, _, &[i32], &[i32]) =
         match ty {
             0 => (
@@ -94,7 +96,7 @@ fn spec(ty: u8) -> Option<Spec> {
                 if ty == 8 { dn::AMT_8 } else { dn::AMT_9 },
                 if ty == 8 { dn::RATE_8 } else { dn::RATE_9 },
                 &[-6],
-                &[],
+                ens_delay,
             ),
             10 | 11 => (
                 Routine::Spin,
@@ -103,7 +105,7 @@ fn spec(ty: u8) -> Option<Spec> {
                 if ty == 10 { d::WORDS_10 } else { d::WORDS_11 },
                 if ty == 10 { dn::AMT_10 } else { dn::AMT_11 },
                 if ty == 10 { dn::RATE_10 } else { dn::RATE_11 },
-                &[],
+                spin_phase,
                 &[],
             ),
             _ => return None,
@@ -168,10 +170,14 @@ fn to_word(law: &DenseLaw, x: f32) -> u32 {
 #[derive(Debug, Clone)]
 pub(super) struct FwLawStage {
     ty: u8,
+    exact_laws: bool,
     st: Mod2State,
     /// `F / fs` for phase increments, `fs / F` for delays.
     phase_scale: f64,
     delay_scale: f64,
+    /// SPIN `c[-15]` acceleration scaled by `(F / fs)^2` and its fractional accumulator.
+    spin_accel_target: f64,
+    spin_accel_accum: f64,
     input: [[f32; 2]; 4],
     output: [[f32; 2]; 4],
     pos: usize,
@@ -183,12 +189,23 @@ impl FwLawStage {
     /// (D114: its two rings sit `0x202` words apart and are read and written by pre-modify,
     /// no tap register is needed). `kFx2Amt` writes `c[-3]`, `c[2]`, `c[3]`, `c[4]` and `kFx2Rate` the phase increment `c[-6]` (44 knots, D100).
     pub(super) fn new(ty: u8, rate: u32, amount: u32, fs: f32) -> Option<Self> {
-        Self::build(ty, rate, amount, fs)
+        Self::build(ty, rate, amount, fs, false)
+    }
+
+    /// Like [`Self::new`], with opt-in `exact_laws` (`FirmwareFx::mod_fx_laws`).
+    pub(super) fn new_with_laws(
+        ty: u8,
+        rate: u32,
+        amount: u32,
+        fs: f32,
+        exact_laws: bool,
+    ) -> Option<Self> {
+        Self::build(ty, rate, amount, fs, exact_laws)
     }
 
     /// [`Self::new`] with the boot register state (the experiment of the validation note).
-    fn build(ty: u8, rate: u32, amount: u32, fs: f32) -> Option<Self> {
-        let sp = spec(ty)?;
+    fn build(ty: u8, rate: u32, amount: u32, fs: f32, exact_laws: bool) -> Option<Self> {
+        let sp = spec(ty, exact_laws)?;
         let ratio = crate::organ::FIRMWARE_FRAME_RATE_HZ / f64::from(fs);
         let mut st = Mod2State::new();
         for &(o, w) in sp.row.iter().filter(|(o, _)| (-0x20..=0x2A).contains(o)) {
@@ -209,18 +226,26 @@ impl FwLawStage {
         // A variation switch from its base type writes only the words that differ (same module,
         // `fx-type-modules.csv`): the words of the base type stay (EMPIRICAL, see the docs).
         if matches!(ty, 3 | 9 | 11) {
-            for &(o, w) in spec(ty - 1).map_or(&[][..], |b| b.words) {
+            for &(o, w) in spec(ty - 1, exact_laws).map_or(&[][..], |b| b.words) {
                 st.ctx[index(o)] = w;
             }
         }
         for &(o, w) in sp.words {
             st.ctx[index(o)] = w;
         }
+        // ARM edit tables write `c[-17] = 0x21d2b` for SPIN (the rotor ramp floor); `WORDS_10/11`
+        // kept the `rate = 64` snapshot `0xaa2e6`, which clamped slow rates to 64.
+        if exact_laws && matches!(ty, 10 | 11) {
+            st.ctx[index(-17)] = 0x21d2b;
+        }
         let mut me = Self {
             ty,
+            exact_laws,
             st,
             phase_scale: ratio,
             delay_scale: 1.0 / ratio,
+            spin_accel_target: 0.0,
+            spin_accel_accum: 0.0,
             input: [[0.0; 2]; 4],
             output: [[0.0; 2]; 4],
             pos: 0,
@@ -233,7 +258,15 @@ impl FwLawStage {
 
     /// The context, rings and routine (live install export).
     pub(super) fn state(&self) -> (Routine, &Mod2State) {
-        (spec(self.ty).map_or(Routine::Ens, |s| s.routine), &self.st)
+        (
+            spec(self.ty, self.exact_laws).map_or(Routine::Ens, |s| s.routine),
+            &self.st,
+        )
+    }
+
+    /// Whether `FirmwareFx::mod_fx_laws` is active on this stage.
+    pub(super) fn exact_laws(&self) -> bool {
+        self.exact_laws
     }
 
     /// The `kFx2Type` this stage was built for.
@@ -273,7 +306,9 @@ impl FwLawStage {
 
     /// Writes the targets of `kFx2Rate` and `kFx2Amt`.
     pub(super) fn set_params(&mut self, rate: u32, amount: u32) {
-        let Some(sp) = spec(self.ty) else { return };
+        let Some(sp) = spec(self.ty, self.exact_laws) else {
+            return;
+        };
         let (rate, amount) = (rate.min(127), amount.min(127));
         let norm = |laws: &[DenseLaw], off: i32| {
             laws.iter()
@@ -315,6 +350,13 @@ impl FwLawStage {
             self.st.ctx[index(-15)] = (-100.0 - swing).to_bits();
         }
         self.scale_words(&sp, true);
+        if self.exact_laws && sp.routine == Routine::Spin {
+            // `c[-15]` is acceleration per 4-frame call, so it scales by `(F / fs)^2` to keep
+            // the physical ramp duration constant across sample rates.
+            let raw_accel = self.st.ctx[index(-15)] as i32;
+            self.spin_accel_target = f64::from(raw_accel) * self.phase_scale * self.phase_scale;
+            self.spin_accel_accum = 0.0;
+        }
     }
 
     /// Pushes one frame and returns the frame of the previous block at the same position.
@@ -325,7 +367,13 @@ impl FwLawStage {
         self.pos += 1;
         if self.pos == 4 {
             self.pos = 0;
-            let routine = spec(self.ty).map_or(Routine::Ens, |s| s.routine);
+            let routine = spec(self.ty, self.exact_laws).map_or(Routine::Ens, |s| s.routine);
+            if self.exact_laws && routine == Routine::Spin {
+                self.spin_accel_accum += self.spin_accel_target;
+                let step = self.spin_accel_accum.trunc() as i32;
+                self.spin_accel_accum -= f64::from(step);
+                self.st.ctx[index(-15)] = step as u32;
+            }
             let mut block: [f32; 8] = std::array::from_fn(|i| self.input[i / 2][i % 2]);
             process(routine, &mut self.st, &mut block);
             for (i, o) in self.output.iter_mut().enumerate() {
@@ -598,6 +646,61 @@ mod tests {
                     "type {ty} c[{off}] r {r} a {a}: {got} {want}"
                 );
             }
+        }
+    }
+
+    #[test]
+    fn spin_exact_laws_fixes_floor_and_scales_phase_words() {
+        let f_dsp = crate::organ::FIRMWARE_FRAME_RATE_HZ as f32;
+        for ty in [10, 11] {
+            let def = FwLawStage::new(ty, 36, 64, f_dsp).unwrap();
+            assert!(!def.exact_laws());
+            assert_eq!(word(&def, -17), 0xaa2e6, "default keeps legacy snapshot");
+
+            let exact = FwLawStage::new_with_laws(ty, 36, 64, f_dsp, true).unwrap();
+            assert!(exact.exact_laws());
+            assert_eq!(word(&exact, -17), 0x21d2b, "ARM rate floor");
+
+            // At double sample rate, speed bounds halve (F/fs) while acceleration scales by (F/fs)^2
+            // so the elapsed ramp time in seconds stays consistent across sample rates.
+            let mut exact_r32 = FwLawStage::new_with_laws(ty, 32, 64, f_dsp, true).unwrap();
+            let mut doubled = FwLawStage::new_with_laws(ty, 32, 64, f_dsp * 2.0, true).unwrap();
+            assert!(
+                (word(&doubled, -16) as f64 / word(&exact_r32, -16) as f64 - 0.5).abs() < 1e-4,
+                "c[-16] scales by F/fs"
+            );
+            assert!(
+                (word(&doubled, -17) as f64 / word(&exact_r32, -17) as f64 - 0.5).abs() < 1e-4,
+                "c[-17] scales by F/fs"
+            );
+            let ramp_time_s = |st: &mut FwLawStage, fs: f64| -> f64 {
+                let target = word(st, -16);
+                let mut frames = 0usize;
+                while word(st, -12) < target && frames < 200_000 {
+                    st.process_frame([0.1, 0.1]);
+                    frames += 1;
+                }
+                assert_eq!(word(st, -12), target, "type {ty} reached target");
+                frames as f64 / fs
+            };
+            let t1 = ramp_time_s(&mut exact_r32, f64::from(f_dsp));
+            let t2 = ramp_time_s(&mut doubled, f64::from(f_dsp) * 2.0);
+            assert!(
+                (t1 - t2).abs() < 2.0e-3,
+                "type {ty} ramp time mismatch: {t1:.4}s vs {t2:.4}s"
+            );
+        }
+    }
+
+    #[test]
+    fn ens_exact_laws_scales_base_delays_with_sample_rate() {
+        let f_dsp = crate::organ::FIRMWARE_FRAME_RATE_HZ as f32;
+        let base = FwLawStage::new_with_laws(8, 64, 64, f_dsp, true).unwrap();
+        let doubled = FwLawStage::new_with_laws(8, 64, 64, f_dsp * 2.0, true).unwrap();
+        for off in [6, 7, 10] {
+            let d0 = f32::from_bits(word(&base, off));
+            let d1 = f32::from_bits(word(&doubled, off));
+            assert!((d1 / d0 - 2.0).abs() < 1e-5, "c[{off}]: {d0} -> {d1}");
         }
     }
 }
