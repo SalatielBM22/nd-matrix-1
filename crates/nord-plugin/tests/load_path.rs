@@ -12,10 +12,8 @@ use nord_core::midi::MidiEvent;
 use nord_core::piano::NpnoSound;
 use nord_core::render_opts::FirmwareOptions;
 use nord_core::synth::SynthSampleSound;
-use nord_gui::debug_dialog::DebugTab;
 use nord_plugin::editor::draw::{draw_editor, EditorState, DEFAULT_SIZE};
 use nord_plugin::editor::index::ParamIndex;
-use nord_plugin::editor::top_bar::BarClick;
 use nord_plugin::editor::write::{ParamWrite, ParamWriter};
 use nord_plugin::loader::LoadJob;
 use nord_plugin::NdMatrix1Plugin;
@@ -300,13 +298,13 @@ fn open_ns4b_then_load_a_program_and_it_sounds() {
     let ctx = egui::Context::default();
     let closed = frame(&ctx, &egui_state, &mut st);
 
-    // The OPEN .NS4B pill opens the Library tab as an embedded window.
-    st.open_for(BarClick::OpenNs4b);
-    assert!(st.debug_dialog.open && st.debug_dialog.tab == DebugTab::Library);
+    // Opening the Modern UI Settings drawer (Library tab) renders inside the editor window.
+    st.modern.settings_open = true;
+    let _ = frame(&ctx, &egui_state, &mut st);
     let open = frame(&ctx, &egui_state, &mut st);
     assert!(
         open > closed,
-        "the Library dialog drew nothing ({open} <= {closed})"
+        "the Library settings drawer drew nothing ({open} <= {closed})"
     );
 
     // A backup with one program, written where a user's file would be.

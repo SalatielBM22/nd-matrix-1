@@ -15,7 +15,6 @@ use super::catalog::display_name;
 use super::model::{PresetKind, Screen};
 use super::name::NameEditor;
 use super::nav::cmd;
-use super::oled::OledText;
 use super::organize_presets::preset_label;
 use super::preset_user::UserPreset;
 use super::store::PendingSnapshot;
@@ -127,23 +126,6 @@ impl ProgramUi {
         presets.store_user(loc, preset);
         self.organize.preset.reset(); // the cells changed under the Undo snapshot
     }
-
-    /// "Store Preset To" screen, while a Preset Library button picked the section.
-    pub fn preset_store_text(&self) -> Option<OledText> {
-        let (kind, loc) = self.store.preset?;
-        let section = kind.section();
-        let existing = self
-            .library
-            .presets
-            .name_at(section, loc)
-            .unwrap_or_else(|| super::nav::EMPTY_NAME.to_string());
-        Some(OledText {
-            big: "STORE PRESET TO".into(),
-            sub: format!("{} {}", kind_word(kind), preset_label(loc)),
-            rows: vec![existing, format!("As: {}", self.store.editor.name())],
-            ..Default::default()
-        })
-    }
 }
 
 #[cfg(test)]
@@ -155,16 +137,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_screen_text_names_the_section_location_and_the_name_to_store() {
-        let mut u = ProgramUi::default();
-        assert!(u.preset_store_text().is_none());
-        u.store.preset = Some((PresetKind::Organ, 64));
-        let t = u.preset_store_text().unwrap();
-        assert_eq!(
-            (t.big.as_str(), t.sub.as_str()),
-            ("STORE PRESET TO", "Organ 2:01")
-        );
-        assert_eq!(t.rows[0], super::super::nav::EMPTY_NAME);
+    fn kind_word_names_every_section() {
+        assert_eq!(kind_word(PresetKind::Organ), "Organ");
         assert_eq!(kind_word(PresetKind::Piano), "Piano");
+        assert_eq!(kind_word(PresetKind::Synth), "Synth");
     }
 }

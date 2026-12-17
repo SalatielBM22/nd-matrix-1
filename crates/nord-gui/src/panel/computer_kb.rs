@@ -9,9 +9,9 @@
 use super::computer_keys::{
     self as map, action, midi_note, KeyAction, DEFAULT_OCTAVE, DEFAULT_VELOCITY, NOTE_KEYS,
 };
-use super::prelude::*;
+use crate::audio::AudioHandle;
 use egui::{Event, Key};
-use nord_core::midi::cc;
+use nord_core::midi::{cc, MidiEvent};
 
 /// State of the computer keyboard (kept in `Stage4PanelState`).
 #[derive(Debug, Clone)]
@@ -188,12 +188,6 @@ pub fn drive(ctx: &egui::Context, state: &mut super::Stage4PanelState, audio: &A
         kb.release_all(&mut out);
     }
     for ev in out {
-        if let MidiEvent::NoteOn { note, .. } = ev {
-            // SET KEY armed: the next key sets the split point, like a mouse press.
-            for c in state.program_ui.key_pressed(note) {
-                audio.send_command(c);
-            }
-        }
         audio.send_keyboard_midi(ev);
     }
 }

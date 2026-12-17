@@ -11,7 +11,6 @@
 //! (`preset_user.rs`). Export backup (`library/export.rs`) writes the new order.
 
 use super::catalog::display_name;
-use super::oled::OledText;
 use crate::audio::AudioCommand;
 use crate::panel::ui_state::ProgramUi;
 use nord_core::cbin::{PresetSection, PRESETS_PER_BANK};
@@ -275,47 +274,6 @@ impl ProgramUi {
             .presets
             .undo_organize(&mut flow.undo[slot(section)], section);
         self.set_message(if done { "Undone" } else { "Nothing to undo" });
-    }
-}
-
-/// OLED text of the Preset Organize page.
-pub fn compose(ui: &ProgramUi) -> OledText {
-    let section = ui.organize_section();
-    let cursor = ui.preset_organize_cursor();
-    let name = ui
-        .library
-        .presets
-        .name_at(section, cursor)
-        .unwrap_or_else(|| "(empty)".to_string());
-    let action = match ui.organize.preset.pending {
-        _ if !ui.library.presets.has_layout() => "No presets: open a .ns4b".to_string(),
-        None => "Choose Swap or Move".to_string(),
-        Some((op, src)) => format!(
-            "{} {} {} {}",
-            op_word(op),
-            preset_label(src),
-            if op == OrganizeOp::Swap { "with" } else { "to" },
-            preset_label(cursor)
-        ),
-    };
-    let page = ui.menu.page();
-    OledText {
-        big: "PRESET ORGANIZE".into(),
-        sub: match &ui.message {
-            Some((msg, _)) => msg.clone(),
-            None => format!(
-                "{}/{} {}",
-                ui.menu.page_index() + 1,
-                ui.menu.page_count(),
-                page.title
-            ),
-        },
-        rows: vec![
-            format!(">{}  {name}", preset_label(cursor)),
-            format!(" {}: {action}", NAMES[slot(section)]),
-        ],
-        soft: ["Swap", "Move", "Ok", "Undo"],
-        ..Default::default()
     }
 }
 

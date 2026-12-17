@@ -1,15 +1,13 @@
-//! The top-bar pills open the Studio Settings dialog inside the editor window, and what its tabs
-//! load reaches the engine through the load queue (D218).
+//! Verifies that the Modern UI overlays (Settings, Preset Browser, Save Modal) render cleanly
+//! inside the DAW plugin editor window and that library starts empty when none is configured.
 
 use super::draw::{draw_editor, EditorState, DEFAULT_SIZE};
 use super::index::ParamIndex;
 use super::notes::note_queue;
 use super::sink::test_support::Recorder;
-use super::top_bar::BarClick;
-use crate::loader::{load_queue, LoadJob, LoadReceiver};
+use crate::loader::{load_queue, LoadReceiver};
 use crate::params::Stage4Params;
 use nih_plug_egui::{egui, EguiState};
-use nord_gui::debug_dialog::DebugTab;
 use std::sync::Arc;
 
 fn editor() -> (EditorState, LoadReceiver) {
@@ -36,68 +34,21 @@ fn frame(ctx: &egui::Context, st: &mut EditorState) -> egui::FullOutput {
 }
 
 #[test]
-fn every_pill_opens_the_tab_the_standalone_bar_opens() {
-    let (mut st, _rx) = editor();
-    assert!(!st.debug_dialog.open);
-    st.open_for(BarClick::OpenNs4b);
-    assert!(st.debug_dialog.open && st.debug_dialog.tab == DebugTab::Library);
-    st.open_for(BarClick::Help);
-    assert!(st.debug_dialog.open && st.debug_dialog.tab == DebugTab::Guide);
-    // DEBUG toggles: it closes an open dialog, and reopens it on the tab last shown.
-    st.open_for(BarClick::Debug);
-    assert!(!st.debug_dialog.open);
-    st.open_for(BarClick::Debug);
-    assert!(st.debug_dialog.open && st.debug_dialog.tab == DebugTab::Guide);
-}
-
-#[test]
-fn the_dialog_is_an_embedded_window_that_fits_inside_the_editor() {
+fn settings_and_browser_overlays_render_inside_the_plugin_editor() {
     let (mut st, _rx) = editor();
     let ctx = egui::Context::default();
-    let closed = frame(&ctx, &mut st).shapes.len();
-    for tab in DebugTab::ALL {
-        st.debug_dialog.open_tab(tab);
-        // Two frames: the window sizes itself on the first.
-        let _ = frame(&ctx, &mut st);
-        let shapes = frame(&ctx, &mut st).shapes.len();
-        assert!(shapes > closed, "{tab:?} drew nothing");
-        let rect = ctx
-            .memory(|m| m.area_rect(egui::Id::new("ns4_shadcn_debug_embedded")))
-            .unwrap_or_else(|| panic!("{tab:?}: no dialog window"));
-        let screen = egui::Rect::from_min_size(
-            egui::Pos2::ZERO,
-            egui::vec2(DEFAULT_SIZE.0 as f32, DEFAULT_SIZE.1 as f32),
-        );
-        assert!(
-            screen.contains_rect(rect),
-            "{tab:?}: {rect:?} sticks out of {screen:?}"
-        );
-    }
-}
+    let base = frame(&ctx, &mut st).shapes.len();
 
-#[test]
-fn closing_the_dialog_removes_it() {
-    let (mut st, _rx) = editor();
-    let ctx = egui::Context::default();
-    let closed = frame(&ctx, &mut st).shapes.len();
-    st.open_for(BarClick::Help);
+    st.modern.settings_open = true;
     let _ = frame(&ctx, &mut st);
-    st.open_for(BarClick::Debug);
-    assert_eq!(frame(&ctx, &mut st).shapes.len(), closed);
-}
+    let with_settings = frame(&ctx, &mut st).shapes.len();
+    assert!(with_settings > base, "Settings drawer drew nothing");
 
-#[test]
-fn a_firmware_option_change_is_queued_for_the_engine() {
-    let (mut st, rx) = editor();
-    let ctx = egui::Context::default();
-    st.firmware.opts.synth_wave_bank = true;
-    st.firmware.push(&st.handle);
+    st.modern.settings_open = false;
+    st.modern.browser_open = true;
     let _ = frame(&ctx, &mut st);
-    match rx.pop() {
-        Some(LoadJob::Firmware(o)) => assert!(o.synth_wave_bank),
-        other => panic!("expected a firmware job, got {other:?}"),
-    }
-    assert!(rx.pop().is_none());
+    let with_browser = frame(&ctx, &mut st).shapes.len();
+    assert!(with_browser > base, "Preset browser drew nothing");
 }
 
 #[test]

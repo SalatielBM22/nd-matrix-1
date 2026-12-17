@@ -29,7 +29,6 @@ fn default_true() -> bool {
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct ModernUiPrefs {
     pub layout: String,
-    pub use_classic_panel: bool,
     #[serde(default = "default_ui_scale")]
     pub ui_scale: f32,
     #[serde(default)]
@@ -132,7 +131,6 @@ pub fn snapshot(modern: &ModernUiState, audio_device: Option<String>) -> ModernU
     };
     ModernUiPrefs {
         layout: layout_to_str(modern.layout).to_string(),
-        use_classic_panel: modern.use_classic_panel,
         ui_scale: modern.ui_scale.clamp(0.85, 1.40),
         light_mode: modern.light_mode,
         window_size: sanitize_window_size(modern.window_size),
@@ -156,7 +154,6 @@ pub fn snapshot(modern: &ModernUiState, audio_device: Option<String>) -> ModernU
 /// Applies loaded preferences into `ModernUiState` and returns the saved `AudioDeviceChoice`.
 pub fn apply(prefs: &ModernUiPrefs, modern: &mut ModernUiState) -> AudioDeviceChoice {
     modern.layout = layout_from_str(&prefs.layout);
-    modern.use_classic_panel = prefs.use_classic_panel;
     if prefs.ui_scale >= 0.85 && prefs.ui_scale <= 1.40 {
         modern.ui_scale = prefs.ui_scale;
     }

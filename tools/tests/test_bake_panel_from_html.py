@@ -79,16 +79,6 @@ def test_prototype_css_has_no_legacy_red_chassis_tokens() -> None:
     assert "border-radius: 999px" not in css
 
 
-def test_baked_plate_is_not_red() -> None:
-    plate = Image.open(baker.DEFAULT_OUT_DIR / "panel_plate_2x.png").convert("RGBA")
-    raw = plate.resize((plate.width // 8, plate.height // 8)).tobytes()
-    px = [tuple(raw[i : i + 4]) for i in range(0, len(raw), 4)]
-    opaque = [p for p in px if p[3] > 200]
-    assert opaque
-    red = sum(1 for p in opaque if _red_dominant(p))
-    assert red / len(opaque) < 0.002
-
-
 def test_red_detector_catches_the_old_chassis() -> None:
     assert _red_dominant((0x8E, 0x1B, 0x1F))
     assert not _red_dominant((0x15, 0x1C, 0x29))

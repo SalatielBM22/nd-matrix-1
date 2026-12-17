@@ -196,7 +196,7 @@ fn solo_pedal_tap_set_key_and_presets_report_or_act() {
     u.store_press();
     u.activate("preset_library.organ", Trigger::Primary);
     assert!(
-        u.preset_store_text().is_some(),
+        u.store.preset.is_some(),
         "a Preset Library button during STORE picks \"Store Preset To\""
     );
 }

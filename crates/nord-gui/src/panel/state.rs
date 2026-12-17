@@ -1,7 +1,9 @@
-//! Interactive front-panel state.
+//! Interactive front-panel state shared between the Modern UI, `.ns4b` library, and DAW plugin.
 
-use super::prelude::*;
-use super::render_stage4_panel;
+use nord_core::fx::{Mod1Type, Mod2Type, ReverbModel};
+use nord_core::organ::{OrganModel, RotarySpeed, ScannerMode};
+use nord_core::piano::{PianoCategory, PianoTimbre, VelocityTouch};
+use nord_core::synth::{FilterModel, SynthOscMode, VaWaveform};
 
 /// Complete Nord Stage 4 interactive front-panel GUI state.
 pub struct Stage4PanelState {
@@ -11,12 +13,6 @@ pub struct Stage4PanelState {
     pub synth_ui: super::ui_state::SynthUi,
     pub fx_ui: super::ui_state::FxUi,
     pub program_ui: super::ui_state::ProgramUi,
-    /// Focus / zoom view (B12).
-    pub view: super::view::ViewState,
-    /// Render the 1:1 offline-baked HTML/CSS panel plate (`panel_plate_2x.png`).
-    pub use_baked_plate: bool,
-    /// Zoom and pan of the baked plate (`baked_zoom.rs`).
-    pub baked_zoom: super::baked_zoom::BakedZoom,
 
     // Master & Controllers (Bay 1)
     pub master_volume: f32,
@@ -123,9 +119,6 @@ impl Default for Stage4PanelState {
             synth_ui: Default::default(),
             fx_ui: Default::default(),
             program_ui: Default::default(),
-            view: Default::default(),
-            use_baked_plate: false,
-            baked_zoom: Default::default(),
             master_volume: 0.85,
             pitch_stick: 0.0,
             mod_wheel: 0.0,
@@ -337,18 +330,6 @@ impl Stage4PanelState {
             } else {
                 0.0
             };
-        }
-    }
-}
-
-impl Stage4PanelState {
-    /// Renders the front panel directly targeting a synchronous engine (e.g. for testing/offline rendering).
-    pub fn ui(&mut self, ui: &mut Ui, engine: &mut Stage4Engine) {
-        let (audio_handle, rx) = AudioHandle::new();
-        render_stage4_panel(ui, self, &audio_handle);
-
-        while let Ok(cmd) = rx.try_recv() {
-            apply_audio_command(cmd, engine, &mut self.master_volume);
         }
     }
 }

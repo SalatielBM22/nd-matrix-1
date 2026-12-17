@@ -1,25 +1,21 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-//! Nord Stage 4 Standalone Application Entry Point.
+//! ND Matrix 1 Standalone Application Entry Point.
 //!
-//! Launches the interactive 1:1 hardware control surface and spawns the
-//! real-time CPAL audio host thread and MIDIR input listener.
+//! Launches the responsive Modern Pro-VST UI and spawns the real-time CPAL
+//! audio host thread and MIDIR input listener.
 
 use eframe::egui;
 use nord_gui::audio::start_audio_and_midi;
 use nord_gui::firmware_panel::{self, FirmwarePanelState, HeadlessRequest};
 use nord_gui::library::BackupLibraryState;
-use nord_gui::panel::{render_stage4_panel, Stage4PanelState};
-use nord_gui::screenshot::{self, ShotPlan};
+use nord_gui::panel::Stage4PanelState;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 #[derive(Debug, Default, PartialEq)]
 struct CliArgs {
-    screenshot_target: Option<PathBuf>,
-    screenshot_scale: Option<f32>,
-    screenshot_section: Option<nord_panel::Section>,
     screenshot_modern: Option<PathBuf>,
     screenshot_modern_size: Option<[f32; 2]>,
     screenshot_modern_overlay: Option<String>,
@@ -40,15 +36,7 @@ fn parse_cli_args<I: IntoIterator<Item = String>>(args: I) -> CliArgs {
     parsed.firmware = nord_core::render_opts::FirmwareOptions::from_args(&args).unwrap_or_default();
     let mut iter = args.into_iter().skip(1);
     while let Some(arg) = iter.next() {
-        if arg == "--screenshot" {
-            if let Some(path) = iter.next() {
-                parsed.screenshot_target = Some(PathBuf::from(path));
-            }
-        } else if arg == "--screenshot-scale" {
-            parsed.screenshot_scale = iter.next().and_then(|v| v.parse().ok());
-        } else if arg == "--screenshot-section" {
-            parsed.screenshot_section = iter.next().and_then(|v| screenshot::parse_section(&v));
-        } else if arg == "--screenshot-modern" {
+        if arg == "--screenshot" || arg == "--screenshot-modern" {
             if let Some(path) = iter.next() {
                 parsed.screenshot_modern = Some(PathBuf::from(path));
             }
@@ -108,18 +96,11 @@ struct Stage4App {
     active_keys: Arc<[AtomicBool; 128]>,
     screenshot_target: Option<PathBuf>,
     modern_shot_target: Option<PathBuf>,
-    shot: Option<ShotPlan>,
     shot_requested: bool,
     frame_count: u32,
     headless_load: nord_gui::headless_load::HeadlessLoad,
     firmware: FirmwarePanelState,
     os_update: nord_gui::os_update_panel::OsUpdatePanel,
-    debug_dialog: nord_gui::debug_dialog::DebugDialogState,
-    /// Text size option (issue #592): shown size, and where it is saved.
-    text_scale: nord_gui::text_scale::TextScale,
-    config_path: Option<PathBuf>,
-    /// Window width the bar needs at the size in force, last sent as the minimum window size.
-    min_width_sent: f32,
     modern: nord_gui::modern_ui::ModernUiState,
 }
 
@@ -187,11 +168,7 @@ fn saved_library() -> Option<PathBuf> {
 
 impl Stage4App {
     fn new(cc: &eframe::CreationContext<'_>, cli: CliArgs) -> Self {
-        if cli.screenshot_target.is_some() {
-            nord_gui::style::setup_nord_visuals(&cc.egui_ctx);
-        } else {
-            nord_gui::modern_ui::apply_modern_visuals(&cc.egui_ctx);
-        }
+        nord_gui::modern_ui::apply_modern_visuals(&cc.egui_ctx);
 
         let active_keys = Arc::new(std::array::from_fn(|_| AtomicBool::new(false)));
         let audio_handle = start_audio_and_midi(Arc::clone(&active_keys));
@@ -201,40 +178,22 @@ impl Stage4App {
             &std::env::args().collect::<Vec<_>>(),
         );
         let mut modern = nord_gui::modern_ui::ModernUiState::new(os_update.is_loaded());
-        if cli.screenshot_target.is_none() {
-            if let Some(prefs_path) = nord_gui::modern_ui::persist::default_prefs_path() {
-                if let Some(prefs) = nord_gui::modern_ui::persist::load_from(&prefs_path) {
-                    let saved_audio = nord_gui::modern_ui::persist::apply(&prefs, &mut modern);
-                    if let Some(devs) = audio_handle.audio_devices() {
-                        if !matches!(
-                            saved_audio,
-                            nord_gui::audio::audio_devices::AudioDeviceChoice::SystemDefault
-                        ) {
-                            devs.select(saved_audio);
-                        }
+        if let Some(prefs_path) = nord_gui::modern_ui::persist::default_prefs_path() {
+            if let Some(prefs) = nord_gui::modern_ui::persist::load_from(&prefs_path) {
+                let saved_audio = nord_gui::modern_ui::persist::apply(&prefs, &mut modern);
+                if let Some(devs) = audio_handle.audio_devices() {
+                    if !matches!(
+                        saved_audio,
+                        nord_gui::audio::audio_devices::AudioDeviceChoice::SystemDefault
+                    ) {
+                        devs.select(saved_audio);
                     }
                 }
             }
         }
-        if cli.screenshot_target.is_some() {
-            modern.use_classic_panel = true;
-            modern.setup_wizard_open = false;
-        }
-
-        let config_path = nord_core::user_config::default_config_path();
-        // A screenshot run always shows the plain 100 % panel, whatever the user saved.
-        let text_scale = if cli.screenshot_target.is_some() {
-            Default::default()
-        } else {
-            nord_gui::text_scale::load(config_path.as_deref())
-        };
-        let state = Stage4PanelState {
-            use_baked_plate: true,
-            ..Default::default()
-        };
+        let state = Stage4PanelState::default();
 
         if let Some(overlay) = cli.screenshot_modern_overlay.as_deref() {
-            modern.use_classic_panel = false;
             modern.setup_wizard_open = overlay == "setup";
             modern.browser_open = overlay == "browser";
             modern.settings_open = overlay == "settings";
@@ -250,9 +209,6 @@ impl Stage4App {
             active_keys,
             screenshot_target: None,
             modern_shot_target: cli.screenshot_modern,
-            shot: cli
-                .screenshot_target
-                .map(|t| ShotPlan::new(t, cli.screenshot_section, cli.screenshot_scale)),
             shot_requested: false,
             frame_count: 0,
             headless_load: nord_gui::headless_load::HeadlessLoad::default(),
@@ -260,17 +216,9 @@ impl Stage4App {
                 cli.firmware,
             )),
             os_update,
-            debug_dialog: nord_gui::debug_dialog::DebugDialogState::default(),
-            text_scale,
-            config_path,
-            min_width_sent: 0.0,
             modern,
         };
-        nord_gui::text_scale::apply(&cc.egui_ctx, text_scale, &mut app.state.baked_zoom);
         app.firmware.push(&app.audio_handle);
-        if let Some(plan) = &app.shot {
-            app.state.view = plan.view();
-        }
 
         let program_file = cli.initial_program.is_some();
         if let Some(path) = cli.initial_program {
@@ -309,8 +257,7 @@ impl Stage4App {
                     if report.primary {
                         app.modern.bank_path_input = path.display().to_string();
                     }
-                    app.debug_dialog
-                        .open_tab(nord_gui::debug_dialog::DebugTab::Library);
+                    app.modern.browser_open = true;
                 }
                 Ok(report) => {
                     if report.primary {
@@ -364,33 +311,6 @@ impl Stage4App {
         app
     }
 
-    /// Keys, then make the context show the chosen text size (and keep the window wide enough for
-    /// the bar at that size).
-    fn update_text_scale(&mut self, ctx: &egui::Context) {
-        if self.shot.is_some() {
-            return;
-        }
-        if nord_gui::text_scale::handle_keys(ctx, &mut self.text_scale) {
-            self.save_text_scale();
-        }
-        nord_gui::text_scale::apply(ctx, self.text_scale, &mut self.state.baked_zoom);
-        let monitor = ctx.input(|i| i.viewport().monitor_size);
-        let min_w = nord_gui::text_scale::min_window_width(monitor.map(|m| m.x));
-        let min_h = nord_gui::text_scale::min_window_height(monitor.map(|m| m.y));
-        if (min_w - self.min_width_sent).abs() > 0.5 {
-            self.min_width_sent = min_w;
-            ctx.send_viewport_cmd(egui::ViewportCommand::MinInnerSize(egui::vec2(
-                min_w, min_h,
-            )));
-        }
-    }
-
-    fn save_text_scale(&self) {
-        if let Err(e) = nord_gui::text_scale::save(self.config_path.as_deref(), self.text_scale) {
-            eprintln!("[GUI] Could not save the text size: {e}");
-        }
-    }
-
     fn load_program_from_bytes(&mut self, bytes: &[u8], title_override: Option<&str>) -> bool {
         let decoded = nord_core::cbin::CbinFile::parse(bytes)
             .and_then(|cbin| nord_core::cbin::ProgramDecoded::from_cbin_file(&cbin));
@@ -422,15 +342,11 @@ impl Stage4App {
 
 impl eframe::App for Stage4App {
     fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
-        if self.state.use_baked_plate && self.shot.is_none() {
-            egui::Rgba::TRANSPARENT.to_array()
-        } else {
-            egui::Rgba::from(nord_gui::style::CHASSIS_BASE).to_array()
-        }
+        egui::Rgba::from(nord_gui::modern_ui::theme::bg_chassis()).to_array()
     }
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
-        if self.shot.is_none() && self.modern_shot_target.is_none() {
+        if self.modern_shot_target.is_none() {
             let open_banks: Vec<String> = self
                 .library
                 .bank_paths()
@@ -465,7 +381,7 @@ impl eframe::App for Stage4App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.frame_count += 1;
         // Track live window size & position for Issue #767 persistence on close
-        if self.shot.is_none() && self.modern_shot_target.is_none() {
+        if self.modern_shot_target.is_none() {
             let (inner, outer, minimized) = ctx.input(|i| {
                 let vp = i.viewport();
                 (vp.inner_rect, vp.outer_rect, vp.minimized.unwrap_or(false))
@@ -488,7 +404,6 @@ impl eframe::App for Stage4App {
                 }
             }
         }
-        self.update_text_scale(ctx);
         self.library
             .poll_results(&mut self.state, &self.audio_handle);
         if self
@@ -569,318 +484,19 @@ impl eframe::App for Stage4App {
         }
 
         self.library.sync_piano_ui(&mut self.state);
-        if self.shot.is_none() && !self.modern.use_classic_panel {
-            nord_gui::modern_ui::render_modern_ui(
-                ctx,
-                &mut self.state,
-                &mut self.modern,
-                &self.audio_handle,
-                &mut self.library,
-                &mut self.os_update,
-            );
-        } else {
-            if self.shot.is_none() {
-                let before = self.firmware.opts;
-                nord_gui::debug_dialog::show_debug_dialog(
-                    ctx,
-                    &mut self.debug_dialog,
-                    &mut self.state,
-                    &mut self.library,
-                    &mut self.firmware,
-                    &mut self.os_update,
-                    &self.audio_handle,
-                );
-                if before != self.firmware.opts {
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Title(
-                        firmware_panel::window_title(&self.firmware.opts),
-                    ));
-                }
-                self.library.handle_keys(ctx);
-                self.library
-                    .render_drawer(ctx, &mut self.state, &self.audio_handle);
-            }
+        nord_gui::modern_ui::render_modern_ui(
+            ctx,
+            &mut self.state,
+            &mut self.modern,
+            &self.audio_handle,
+            &mut self.library,
+            &mut self.os_update,
+        );
 
-            // Transparent floating top bar ABOVE the keyboard, aligned to the keyboard's left/right edges
-            if self.shot.is_none() {
-                let screen = ctx.screen_rect();
-                let plate_rect = ctx
-                    .data(|d| d.get_temp::<egui::Rect>(egui::Id::new("ns4_baked_plate_rect")))
-                    .filter(|r| r.is_positive() && r.width() > 100.0)
-                    .unwrap_or(screen);
-                let left_pad = (plate_rect.left() - screen.left()).max(0.0);
-                let bar_w = plate_rect.width().min(screen.width() - left_pad).max(200.0);
-
-                egui::TopBottomPanel::top("ns4_floating_bar")
-                    .exact_height(nord_gui::text_scale::bar_height())
-                    .show_separator_line(false)
-                    .frame(egui::Frame::NONE.fill(egui::Color32::TRANSPARENT))
-                    .show(ctx, |ui| {
-                        ui.horizontal_centered(|ui| {
-                            ui.spacing_mut().item_spacing.x = 0.0;
-                            if left_pad > 0.0 {
-                                ui.add_space(left_pad);
-                            }
-                            ui.allocate_ui(
-                                egui::vec2(bar_w, nord_gui::text_scale::px(18.0)),
-                                |ui| {
-                                    ui.spacing_mut().item_spacing.x = 5.0;
-                                    ui.spacing_mut().button_padding =
-                                        egui::vec2(7.0, 1.5) * nord_gui::text_scale::factor();
-                                    ui.horizontal(|ui| {
-                                        let hw_pill = |ui: &mut egui::Ui, label: &str| {
-                                            let rt = egui::RichText::new(label)
-                                                .size(nord_gui::text_scale::px(9.0))
-                                                .strong()
-                                                .color(egui::Color32::from_rgb(236, 240, 244));
-                                            ui.add(
-                                                egui::Button::new(rt)
-                                                    .fill(egui::Color32::from_rgba_unmultiplied(
-                                                        20, 22, 26, 200,
-                                                    ))
-                                                    .stroke(egui::Stroke::new(
-                                                        0.8_f32,
-                                                        egui::Color32::from_rgba_unmultiplied(
-                                                            255, 255, 255, 45,
-                                                        ),
-                                                    ))
-                                                    .corner_radius(4.0),
-                                            )
-                                            .on_hover_cursor(egui::CursorIcon::PointingHand)
-                                        };
-                                        if hw_pill(ui, "MODERN UI").clicked() {
-                                            self.modern.use_classic_panel = false;
-                                        }
-                                        if hw_pill(ui, "OPEN .NS4B").clicked() {
-                                            self.debug_dialog.open_tab(
-                                                nord_gui::debug_dialog::DebugTab::Library,
-                                            );
-                                        }
-                                        let dbg_label = if self.debug_dialog.open {
-                                            "HIDE DEBUG"
-                                        } else {
-                                            "DEBUG"
-                                        };
-                                        if hw_pill(ui, dbg_label).clicked() {
-                                            if self.debug_dialog.open {
-                                                self.debug_dialog.open = false;
-                                            } else {
-                                                let tab = self.debug_dialog.tab;
-                                                self.debug_dialog.open_tab(tab);
-                                            }
-                                        }
-                                        if hw_pill(ui, "? HELP").clicked() {
-                                            self.debug_dialog
-                                                .open_tab(nord_gui::debug_dialog::DebugTab::Guide);
-                                        }
-                                        nord_gui::panel::baked_zoom::bar_controls(
-                                            ui,
-                                            &mut self.state.baked_zoom,
-                                        );
-                                        if self.shot.is_none()
-                                            && nord_gui::text_scale::bar_controls(
-                                                ui,
-                                                &mut self.text_scale,
-                                            )
-                                        {
-                                            self.save_text_scale();
-                                        }
-
-                                        // Draggable empty space between left pills and right window icons
-                                        let drag_w = (ui.available_width()
-                                            - nord_gui::text_scale::px(52.0))
-                                        .max(12.0);
-                                        let (_, drag_resp) = ui.allocate_exact_size(
-                                            egui::vec2(drag_w, nord_gui::text_scale::px(16.0)),
-                                            egui::Sense::click_and_drag(),
-                                        );
-                                        if drag_resp.hovered() {
-                                            ctx.set_cursor_icon(egui::CursorIcon::Grab);
-                                        }
-                                        if drag_resp.is_pointer_button_down_on()
-                                            && drag_resp.dragged()
-                                        {
-                                            ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag);
-                                        }
-
-                                        // Vector Minimize button
-                                        let (min_rect, min_resp) = ui.allocate_exact_size(
-                                            egui::vec2(
-                                                nord_gui::text_scale::px(22.0),
-                                                nord_gui::text_scale::px(16.0),
-                                            ),
-                                            egui::Sense::click(),
-                                        );
-                                        let min_resp = min_resp
-                                            .on_hover_cursor(egui::CursorIcon::PointingHand);
-                                        let min_bg = if min_resp.hovered() {
-                                            egui::Color32::from_rgba_unmultiplied(46, 50, 58, 230)
-                                        } else {
-                                            egui::Color32::from_rgba_unmultiplied(20, 22, 26, 200)
-                                        };
-                                        ui.painter().rect_filled(min_rect, 4.0, min_bg);
-                                        ui.painter().rect_stroke(
-                                            min_rect,
-                                            4.0,
-                                            egui::Stroke::new(
-                                                0.8_f32,
-                                                egui::Color32::from_rgba_unmultiplied(
-                                                    255, 255, 255, 45,
-                                                ),
-                                            ),
-                                            egui::StrokeKind::Inside,
-                                        );
-                                        ui.painter().line_segment(
-                                            [
-                                                egui::pos2(
-                                                    min_rect.center().x - 4.5,
-                                                    min_rect.center().y + 1.5,
-                                                ),
-                                                egui::pos2(
-                                                    min_rect.center().x + 4.5,
-                                                    min_rect.center().y + 1.5,
-                                                ),
-                                            ],
-                                            egui::Stroke::new(
-                                                1.5_f32,
-                                                egui::Color32::from_rgb(236, 240, 244),
-                                            ),
-                                        );
-                                        if min_resp.clicked() {
-                                            ctx.send_viewport_cmd(
-                                                egui::ViewportCommand::Minimized(true),
-                                            );
-                                        }
-
-                                        // Vector Close button
-                                        let (cls_rect, cls_resp) = ui.allocate_exact_size(
-                                            egui::vec2(
-                                                nord_gui::text_scale::px(22.0),
-                                                nord_gui::text_scale::px(16.0),
-                                            ),
-                                            egui::Sense::click(),
-                                        );
-                                        let cls_resp = cls_resp
-                                            .on_hover_cursor(egui::CursorIcon::PointingHand);
-                                        let cls_bg = if cls_resp.hovered() {
-                                            egui::Color32::from_rgb(184, 37, 42)
-                                        } else {
-                                            egui::Color32::from_rgba_unmultiplied(20, 22, 26, 200)
-                                        };
-                                        ui.painter().rect_filled(cls_rect, 4.0, cls_bg);
-                                        ui.painter().rect_stroke(
-                                            cls_rect,
-                                            4.0,
-                                            egui::Stroke::new(
-                                                0.8_f32,
-                                                egui::Color32::from_rgba_unmultiplied(
-                                                    255, 255, 255, 45,
-                                                ),
-                                            ),
-                                            egui::StrokeKind::Inside,
-                                        );
-                                        let c = cls_rect.center();
-                                        let d = 3.8;
-                                        let stroke = egui::Stroke::new(
-                                            1.5_f32,
-                                            egui::Color32::from_rgb(236, 240, 244),
-                                        );
-                                        ui.painter().line_segment(
-                                            [c + egui::vec2(-d, -d), c + egui::vec2(d, d)],
-                                            stroke,
-                                        );
-                                        ui.painter().line_segment(
-                                            [c + egui::vec2(d, -d), c + egui::vec2(-d, d)],
-                                            stroke,
-                                        );
-                                        if cls_resp.clicked() {
-                                            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-                                        }
-                                    });
-                                },
-                            );
-                        });
-                    });
-            }
-
-            self.library.sync_piano_ui(&mut self.state);
-            let bg_fill = if self.state.use_baked_plate {
-                egui::Color32::TRANSPARENT
-            } else {
-                nord_gui::style::CHASSIS_BASE
-            };
-            egui::CentralPanel::default()
-                .frame(egui::Frame::NONE.fill(bg_fill))
-                .show(ctx, |ui| {
-                    render_stage4_panel(ui, &mut self.state, &self.audio_handle);
-                });
-
-            // Borderless window resize handles (right edge, bottom edge, bottom-right corner)
-            if self.shot.is_none() {
-                let screen = ctx.screen_rect();
-
-                // Borderless window resize handles (right edge, bottom edge, bottom-right corner)
-                let edge = 8.0;
-                let corner_rect = egui::Rect::from_min_max(
-                    egui::pos2(screen.right() - 14.0, screen.bottom() - 14.0),
-                    screen.right_bottom(),
-                );
-                let right_rect = egui::Rect::from_min_max(
-                    egui::pos2(screen.right() - edge, screen.top() + 18.0),
-                    egui::pos2(screen.right(), screen.bottom() - 14.0),
-                );
-                let bottom_rect = egui::Rect::from_min_max(
-                    egui::pos2(screen.left() + 14.0, screen.bottom() - edge),
-                    egui::pos2(screen.right() - 14.0, screen.bottom()),
-                );
-                let handle_resize =
-                    |r: egui::Rect, icon: egui::CursorIcon, dir: egui::ResizeDirection| {
-                        let (hovered, pressed) = ctx.input(|i| {
-                            let h = i.pointer.hover_pos().is_some_and(|p| r.contains(p));
-                            let p = h && i.pointer.primary_pressed();
-                            (h, p)
-                        });
-                        if hovered {
-                            ctx.set_cursor_icon(icon);
-                        }
-                        if pressed {
-                            ctx.send_viewport_cmd(egui::ViewportCommand::BeginResize(dir));
-                        }
-                    };
-                handle_resize(
-                    corner_rect,
-                    egui::CursorIcon::ResizeNwSe,
-                    egui::ResizeDirection::SouthEast,
-                );
-                handle_resize(
-                    right_rect,
-                    egui::CursorIcon::ResizeHorizontal,
-                    egui::ResizeDirection::East,
-                );
-                handle_resize(
-                    bottom_rect,
-                    egui::CursorIcon::ResizeVertical,
-                    egui::ResizeDirection::South,
-                );
-            }
-        }
-        // Screenshot capture: F12 (whole window), --screenshot-modern, or the CLI plan.
+        // Screenshot capture: F12 (whole window) or --screenshot / --screenshot-modern.
         if self.modern_shot_target.is_some() && !self.shot_requested && self.frame_count >= 6 {
             self.shot_requested = true;
             ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(Default::default()));
-        }
-        if let Some(plan) = &self.shot {
-            // InnerSize is in points at egui's current scale (native x zoom).
-            let ppp = ctx.pixels_per_point();
-            let phys = ctx.input(|i| i.screen_rect().size()) * ctx.pixels_per_point();
-            if !self.shot_requested {
-                ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(
-                    screenshot::inner_size_command(plan, ppp),
-                ));
-                if plan.ready(self.frame_count, phys) {
-                    self.shot_requested = true;
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(Default::default()));
-                }
-            }
         }
         if ctx.input(|i| i.key_pressed(egui::Key::F12)) && self.screenshot_target.is_none() {
             self.screenshot_target = Some(PathBuf::from("screenshot.png"));
@@ -890,23 +506,7 @@ impl eframe::App for Stage4App {
         let events = ctx.input(|i| i.raw.events.clone());
         for event in &events {
             if let egui::Event::Screenshot { image, .. } = event {
-                if let Some(plan) = self.shot.take() {
-                    let ok = match plan.crop(image) {
-                        Some(rgba) => rgba.save(&plan.target).map_err(|e| e.to_string()),
-                        None => Err("empty crop".to_string()),
-                    };
-                    match ok {
-                        Ok(()) => {
-                            println!("Screenshot saved to {}", plan.target.display());
-                            // Clean exit 0 (the normal close path ends with 0xcfffffff on Windows).
-                            std::process::exit(0);
-                        }
-                        Err(e) => {
-                            eprintln!("Failed to save screenshot: {e}");
-                            std::process::exit(1);
-                        }
-                    }
-                } else if let Some(target) = self.modern_shot_target.take() {
+                if let Some(target) = self.modern_shot_target.take() {
                     let [w, h] = image.size;
                     let pixels: Vec<u8> = image
                         .pixels
@@ -1003,7 +603,7 @@ wrote {}",
     let _engine = nord_core::precision::apply_startup("nd-matrix-1", &argv, engine);
     let cli = parse_cli_args(argv);
 
-    let is_shot = cli.screenshot_target.is_some() || cli.screenshot_modern.is_some();
+    let is_shot = cli.screenshot_modern.is_some();
     let saved_prefs = (!is_shot)
         .then(nord_gui::modern_ui::persist::default_prefs_path)
         .flatten()
@@ -1187,17 +787,18 @@ mod tests {
                 "nd-matrix-1",
                 "--screenshot",
                 "o.png",
-                "--screenshot-scale",
-                "2",
-                "--screenshot-section",
-                "synth",
+                "--screenshot-modern-size",
+                "1600x920",
+                "--screenshot-modern-overlay",
+                "settings",
             ]
             .map(String::from),
         );
-        assert_eq!(parsed.screenshot_target, Some(PathBuf::from("o.png")));
-        assert_eq!(parsed.screenshot_scale, Some(2.0));
-        assert_eq!(parsed.screenshot_section, Some(nord_panel::Section::Synth));
-        let bad = parse_cli_args(["x", "--screenshot-section", "nope"].map(String::from));
-        assert_eq!(bad.screenshot_section, None);
+        assert_eq!(parsed.screenshot_modern, Some(PathBuf::from("o.png")));
+        assert_eq!(parsed.screenshot_modern_size, Some([1600.0, 920.0]));
+        assert_eq!(
+            parsed.screenshot_modern_overlay.as_deref(),
+            Some("settings")
+        );
     }
 }
