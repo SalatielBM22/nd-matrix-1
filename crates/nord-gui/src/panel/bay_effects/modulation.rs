@@ -266,11 +266,15 @@ mod tests {
 
     #[test]
     fn views_address_the_fields_of_their_own_unit() {
+        let def = ChainUi::default();
         let mut c = ChainUi::default();
         *view(&mut c, Unit::Mod2).amount = 0.9;
         *view(&mut c, Unit::Mod1).rate = 7.0;
         assert_eq!((c.mod2_amount, c.mod1_rate), (0.9, 7.0));
-        assert_eq!((c.mod1_amount, c.mod2_rate), (0.4, 0.8));
+        assert_eq!(
+            (c.mod1_amount, c.mod2_rate),
+            (def.mod1_amount, def.mod2_rate)
+        );
     }
 
     #[test]

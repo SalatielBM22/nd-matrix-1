@@ -95,8 +95,9 @@ pub use fw_filter::{
     FW_CUTOFF_MAX_FRACTION, FW_CUTOFF_MIN_HZ,
 };
 pub use fw_fm::{
-    fm_stage1, fm_stage2, fm_table, fm_table_for, partial_words as fm_partial_words, FmInputs,
-    FmState, FmTable, FmVoice, TABLE_WORDS as FM_TABLE_WORDS,
+    fm_stage1, fm_stage2, fm_table, fm_table_for, partial_words as fm_partial_words, prepare_fm,
+    voice::midi_of_freq as fm_midi_of_freq, FmInputs, FmProgram, FmState, FmTable, FmVoice,
+    FmVoiceStream, TABLE_WORDS as FM_TABLE_WORDS,
 };
 pub use fw_knob_laws::{
     cutoff_word_for_knob, rate_index_for_knob, rate_word_for_knob, unit_word_for_knob, EnvKnobs,
@@ -378,6 +379,17 @@ pub struct SynthLayer {
     /// `0x1247B6` (`fw_wave.rs`, 320 of 320 oracle words) instead of the 64-table placeholder. Every
     /// wave plays the one boot table until the per-wave loader is decoded (OQ22).
     pub wave_bank: bool,
+    /// `Fm` oscillator only, opt-in (default off, `--synth-fw-fm`, D305): the layer plays
+    /// `fw_fm::FmProgram` / `FmVoiceStream` (the firmware stages `0x124269` / `0x12453F`,
+    /// `synth/fw_fm/`) instead of the ASSUMED two-operator phase-modulation placeholder. Not
+    /// validated against a hardware or LLE clip yet (`docs/research/fm-banks-1-2.md` s9); every
+    /// default render is unchanged.
+    pub fw_fm_voice: bool,
+    /// `Fm` oscillator only: the layer-constant program (`FmVoice::select`'s `(bank, category,
+    /// wave)` resolved to its P / ARM words and band table), built once by the decoded-layer import
+    /// (`synth_params.rs`), not duplicated per voice (TD-05). `None` when the selection has no
+    /// captured table. Read only when `fw_fm_voice` is on.
+    pub fw_fm_program: Option<FmProgram>,
     /// Strip chain only, on by default since D57: the envelope rate indices come straight from the
     /// stored knobs (`strip_knobs`, `fw_knob_laws.rs`: index = knob - 64, VERIFIED run) instead of
     /// the ASSUMED displayed-time search of `strip_map.rs`. Layers without knobs keep the search.
@@ -587,6 +599,8 @@ impl SynthLayer {
             settled_rates: false,
             fw_stage3: false,
             wave_bank: false,
+            fw_fm_voice: false,
+            fw_fm_program: None,
             knob_laws: true,
             strip_knobs: None,
             sample_kernel_by_key: true,

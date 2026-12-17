@@ -13,7 +13,7 @@
 //! | `arm[12]` | ARM words `DM(0xC1599 ..)` = `P[-257 ..= -246]` of the type | VERIFIED (run) |
 //! | `p0` | `f / F_SY`, `f = 440 2^((midi - 69) / 12)` (0.0060277 at MIDI 60) | VERIFIED (note term `DM(0xC2716) = 0` gives 0.006028, run) |
 //! | `pos` (W) | `semi 2^24` clipped to `+-0x58000000` (`DM(0xC1478)`), `semi = midi - 60` (zero at MIDI 60; the DSP writes `DM(0xC2716) = (midi - 60) 2^24` from the controller word, run) | VERIFIED |
-//! | `x` | image constant `0.2` (`DM(I2-5)`) | ASSUMED: modulated by the performance in hardware |
+//! | `x` | `P[-5]` (`DM(I2-5)`, same P-block indexing as `ratio`/`weights`/`gain`); the FM apply never writes it (`data/synth-p-words.csv`) and a fresh LLE boot reads `0`, not `0.2` | ASSUMED, re-examined (D305, see [`X_DEFAULT`]): kept at `0.2` (no reproducible alternative, see the constant's doc) |
 //! | band table | `fm_table_for(type, a4, a8)` of the wave (`generator.rs`, bit exact); `FmVoice::select(bank, category, wave)` | VERIFIED (run, 30 of 30 variants) |
 
 use super::generator::{fm_table_for, partial_words};
@@ -22,7 +22,20 @@ use crate::synth::p_words::{words_of_type, PWords};
 
 /// VERIFIED: SY frame rate `44,444,000 / 1024` (ARM literal `0x47298A58`, `organ/lane_mix.rs`).
 pub const F_SY: f64 = 43_402.343_75;
-/// ASSUMED: modulation depth source `DM(I2-5)`, the value of the loaded image (0.2).
+/// ASSUMED, re-examined (D305, see `docs/research/fm-banks-1-2.md` s9): the earlier note called
+/// `DM(I2-5)` an "image constant 0.2". The address is in fact `P[-5]` of the same P-block indexing
+/// as `ratio` / `weights` / `gain` (disassembly `0x2485d2: R4 = DM(-5, I2)`, immediately squared
+/// into the `depth()` term), and the committed P-word sweep (`data/synth-p-words.csv`, every type
+/// 0..73 x 5 `(a, b)` variants) has **no row at `p_index = -5` for types 49..53**: unlike
+/// `ratio`/`weights`/`gain`, the FM strip apply never sends this word. Two fresh-boot LLE reads of
+/// `DM(0xC1695)` (`NS4_LLE_DM_DUMP=org2:0xc1695:1`, the stock default program and a synthetic
+/// FM-only program) both read `0x00000000`, not `0.2`. Keeping `0.2` here regardless: with `x = 0`
+/// and the type's ARM word `c` (`depth()`'s additive term) also `0`, every modulation depth of
+/// type 49 collapses to exactly `0` regardless of the table, so changing `wave` stops changing the
+/// audio at all (caught by `select_builds_the_table_of_the_wave` /
+/// `partial_ratio_changes_the_audio` below) — implausible for the panel's main FM Wave knob. The
+/// true value is still open; `0.2` is the value this module has shipped with (every default render
+/// and golden unchanged), not a new measurement.
 pub const X_DEFAULT: f32 = 0.2;
 /// VERIFIED (pitch stage listing `0x24C4FC`): one semitone in the position word.
 pub const W_PER_SEMITONE: f64 = 16_777_216.0;
@@ -45,6 +58,13 @@ pub fn pitch_term(midi: f32) -> f32 {
     (f / F_SY) as f32
 }
 
+/// The fractional MIDI note of a frequency (inverse of `440 * 2^((midi - 69) / 12)`), so
+/// `SynthLayer`'s per-sample `eff_freq` (octave shift, pitch cents, glide, vibrato, bend already
+/// folded in) can drive `FmVoice::set_note` every frame instead of once at note-on.
+pub fn midi_of_freq(freq_hz: f32) -> f32 {
+    (69.0 + 12.0 * (f64::from(freq_hz.max(1e-6)) / 440.0).log2()) as f32
+}
+
 /// Static stage inputs of strip type `ty` (49..=53) from its P words; `None` without capture.
 pub fn inputs_for(ty: u8) -> Option<FmInputs> {
     let p: &PWords = words_of_type(usize::from(ty))?;
@@ -62,8 +82,46 @@ pub fn inputs_for(ty: u8) -> Option<FmInputs> {
     })
 }
 
+/// The layer-constant part of an FM voice selection (type, P words, ARM words, band table): the
+/// same for every polyphonic voice of a layer, so `SynthLayer` holds one `FmProgram`, not one per
+/// voice (TD-05: the 361-word table alone is 1,444 B; 16 voices would blow the per-voice budget).
+/// Per-voice state (phase accumulators, the resampler ring) is [`super::FmVoiceStream`].
+#[derive(Debug, Clone, Copy)]
+pub struct FmProgram {
+    pub(crate) ty: u8,
+    pub(crate) inp: FmInputs,
+    pub(crate) table: FmTable,
+}
+
+impl FmProgram {
+    /// The program of an FM oscillator selection, see [`FmVoice::select`].
+    pub fn select(bank: u8, category: u8, wave: u8) -> Option<Self> {
+        let v = FmVoice::select(bank, category, wave)?;
+        Some(Self {
+            ty: v.ty,
+            inp: v.inp,
+            table: v.table,
+        })
+    }
+
+    /// This program's static inputs with the position word and pitch term of `midi` (fractional)
+    /// and `depth` in place of the table's `x` (`DM(I2-5)`, see [`X_DEFAULT`]). ASSUMED (D305): no
+    /// firmware word ties the Osc Ctrl knob (plus its LFO and oscillator-envelope modulation, the
+    /// same `fm_amt` the legacy placeholder reads) to `x`, but `x` is a modulation *depth* and Osc
+    /// Ctrl is this layer's FM depth control, so leaving it unwired would make the panel's main FM
+    /// knob (and LFO / envelope to it) functionless on this path; passing it through is a
+    /// plausible, explicitly unverified stand-in, not a measured mapping.
+    pub fn inputs_at(&self, midi: f32, depth: f32) -> FmInputs {
+        let mut inp = self.inp;
+        inp.pos = [position_word(midi - 60.0); 2];
+        inp.p0 = [pitch_term(midi); 2];
+        inp.x = [depth; 2];
+        inp
+    }
+}
+
 /// One FM voice: type, static words, phase state.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Copy)]
 pub struct FmVoice {
     ty: u8,
     inp: FmInputs,
@@ -114,6 +172,15 @@ impl FmVoice {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn midi_of_freq_is_the_inverse_of_a440_and_survives_the_round_trip() {
+        assert!((midi_of_freq(440.0) - 69.0).abs() < 1e-4);
+        for midi in [21.0f32, 60.0, 72.0, 108.0] {
+            let f = 440.0 * ((midi - 69.0) / 12.0).exp2();
+            assert!((midi_of_freq(f) - midi).abs() < 1e-3, "midi {midi}");
+        }
+    }
 
     #[test]
     fn position_word_is_zero_at_midi_60_and_one_semitone_is_2_pow_24() {

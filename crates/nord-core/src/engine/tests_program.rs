@@ -163,6 +163,72 @@ fn apply_program_routes_synth_layer_params_through_synth_params() {
     assert!(!engine.synth_a.mono);
 }
 
+/// D305, end to end: an `Fm` program (organ and piano off, Synth A only) builds
+/// `SynthLayer::fw_fm_program` through the decoded-layer import; with `fw_fm_voice` on, a held
+/// note renders finite, non-silent, firmware-FM audio that differs from the legacy placeholder
+/// (both engines play the same program otherwise). Opt-in: the default engine never takes this
+/// path (`render_hash` unchanged, D22).
+#[test]
+fn fm_program_renders_through_the_opt_in_firmware_voice_and_differs_from_the_placeholder() {
+    let mut prog = crate::cbin::ProgramDecoded::default();
+    // Section enable and both scene masks explicitly, not only the per-layer flags below: belt
+    // and braces so the "non-silent" and "differs from the placeholder" checks cannot read organ
+    // or piano bleed. `global.scene_2_mask` defaults to all seven layer bits (`ProgramDecoded`,
+    // D22-era `test_7_layer`) and only falls back to `scene_1_mask` when it is zero; leaving it
+    // untouched here would keep organ A and piano A in scene II regardless of the `enabled`
+    // fields below, which `apply_organ_section` / `apply_piano_section` do not read for muting
+    // (CodeRabbit, PR #866).
+    prog.global.section_enable_i = 0b001; // synth only
+    prog.global.scene_1_mask = 1 << 4; // Synth A only
+    prog.global.scene_2_mask = 1 << 4; // Synth A only
+    prog.organ.layer_a_enabled = false;
+    prog.organ.layer_b_enabled = false;
+    prog.piano.layer_a.enabled = false;
+    prog.piano.layer_b.enabled = false;
+    prog.synth.layer_a.osc_mode = crate::synth::SynthOscMode::Fm;
+    prog.synth.layer_a.osc_type = 1; // FM-H
+    prog.synth.layer_a.osc_category = 0; // strip type 49
+    prog.synth.layer_a.wave_id = 8;
+    prog.synth.layer_a.filter_on = false;
+    prog.synth.layer_b.enabled = false;
+    prog.synth.layer_c.enabled = false;
+
+    let render = |fw_fm_voice: bool| {
+        let mut engine = Stage4Engine::new(48_000.0);
+        engine.apply_program(&prog);
+        assert!(
+            engine.synth_a.fw_fm_program.is_some(),
+            "FM-H wave 8 has a captured table"
+        );
+        engine.synth_a.fw_fm_voice = fw_fm_voice;
+        engine.handle_midi(MidiEvent::NoteOn {
+            channel: 0,
+            note: 60,
+            velocity: 110,
+        });
+        let mut left = [0.0f32; 2048];
+        let mut right = [0.0f32; 2048];
+        engine.process_block(&mut left, &mut right);
+        (left, right)
+    };
+
+    let (fw_left, fw_right) = render(true);
+    assert!(
+        fw_left.iter().chain(&fw_right).all(|s| s.is_finite()),
+        "firmware FM voice must stay finite"
+    );
+    assert!(
+        fw_left.iter().any(|s| s.abs() > 0.0),
+        "firmware FM voice must not be silent"
+    );
+
+    let (legacy_left, _legacy_right) = render(false);
+    assert_ne!(
+        fw_left, legacy_left,
+        "the opt-in firmware voice must sound different from the placeholder"
+    );
+}
+
 #[test]
 fn load_synth_nsmp4_and_program_from_backup_helpers() {
     let mut engine = Stage4Engine::new(48_000.0);

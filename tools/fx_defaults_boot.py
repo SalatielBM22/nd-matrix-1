@@ -29,6 +29,9 @@ ROOT = Path(__file__).resolve().parents[1]
 REVERB = ROOT / "docs/research/data/fx-reverb-amt.csv"
 #: compressor instance marker word (attack pair `c[-0x20]`), see `fx_compressor_row.py scan`
 CMP_MARK = "0x3dd10ac8"
+#: delay ratio-clamp words (`c[0x24] = 1.5`, `c[0x25] = 0.25`, `docs/research/fx-contexts.md` s5.1)
+DLY_CLAMP_HI = "0x3fc00000"
+DLY_CLAMP_LO = "0x3e800000"
 
 
 def f32(w: int) -> float:
@@ -55,6 +58,36 @@ def comp_amounts(fx: list[dict]) -> set[int]:
         if off == -0x1B:
             out.add(round(-thr * 127.0 / 36.0))
     return out
+
+
+def delay_amounts(fx: list[dict]) -> tuple[set[int], set[int]]:
+    """`(kDlyMix, kDlyFbkAmt)` sent at boot to delay instances (`c[0x24]=1.5, c[0x25]=0.25`)."""
+    hi = {(r["core"], int(r["dm"], 16) - 0x24) for r in fx if r["w2"] == DLY_CLAMP_HI}
+    lo = {(r["core"], int(r["dm"], 16) - 0x25) for r in fx if r["w2"] == DLY_CLAMP_LO}
+    inst = hi & lo
+    last: dict[tuple[int, int, int], float] = {}
+    for r in fx:
+        a = int(r["dm"], 16)
+        for core, i1 in inst:
+            if r["core"] == core and a - i1 in (-0x1B, -0x1A, -0x19, 0x4):
+                last[(core, i1, a - i1)] = f32(int(r["w2"], 16))
+    mix_vals: set[int] = set()
+    fbk_vals: set[int] = set()
+    for core, i1 in inst:
+        wet = last.get((core, i1, -0x1B))
+        dry = last.get((core, i1, 0x4))
+        if wet is not None and dry is not None:
+            if abs(wet - 1.0) < 1e-6 and abs(dry - 1.0) < 1e-6:
+                mix_vals.add(64)
+            elif wet < 1.0 - 1e-6:
+                mix_vals.add(round(64.0 * wet**0.5))
+            else:
+                mix_vals.add(round(64.0 * (2.0 - dry**0.5)))
+        for off in (-0x1A, -0x19):
+            fbk = last.get((core, i1, off))
+            if fbk is not None:
+                fbk_vals.add(round(fbk * 127.0))
+    return mix_vals, fbk_vals
 
 
 def reverb_amounts(fx: list[dict], table: Path = REVERB) -> set[int]:
@@ -101,6 +134,9 @@ def main(argv: list[str] | None = None) -> int:
     fx = load_fx(args.log)
     print(f"{len(fx)} FX writes")
     print("kCmpAmt sent by the boot:", sorted(comp_amounts(fx)), "(firmware default word 95)")
+    dly_mix, dly_fbk = delay_amounts(fx)
+    print("kDlyMix sent by the boot:", sorted(dly_mix), "(firmware default word 64)")
+    print("kDlyFbkAmt sent by the boot:", sorted(dly_fbk), "(firmware default word 64)")
     print(
         "kRvbAmt wet words in the boot:", sorted(reverb_amounts(fx)), "(firmware default word 38)"
     )
