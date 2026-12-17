@@ -6,7 +6,8 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
-| [D307](#d307-delay-start-state-verified-in-the-lle-7-of-8-fx-chain-defaults-flipped-to-firmware-reverb_mix-stays-015-opt-in) | 2026-12-08 | Delay start state verified in the LLE; 7 of 8 FX chain defaults flipped, `reverb_mix` stays 0.15 | accepted |
+| [D308](#d308-delay-start-state-verified-in-the-lle-7-of-8-fx-chain-defaults-flipped-to-firmware-reverb_mix-stays-015-opt-in) | 2026-12-08 | Delay start state verified in the LLE; 7 of 8 FX chain defaults flipped, `reverb_mix` stays 0.15 | accepted |
+| [D307](#d307-the-14-dbfs-pno2-window-peaks-are-the-pre-filter-stage-record-of-the-super-24--wavetable-stages-dc-and-onset-spike-not-an-over-unity-output-or-a-forward-bug-proposed) | 2026-12-16 | +14 dBFS `PNO2` window peaks are the pre-filter SUPER 2..4 / WAVETABLE stage record (DC, onset spike), not over unity or a forward bug | proposed |
 | [D304](#d304-sharc-fir0-accelerator-opt-in-firaccel--ns4_lle_fir_accel1-runs-the-370-tap-leslie-cabinet-tail-on-pno-core-1-eliminating-the-8-pass-sawtooth) | 2026-12-11 | SHARC+ FIR0 accelerator opt-in (`FirAccel` / `NS4_LLE_FIR_ACCEL=1`) runs the 370-tap Leslie cabinet tail on PNO core 1, eliminating the 8-pass sawtooth | proposed |
 | [D306](#d306-the-native-firmware-leslie-gets-the-370-tap-fir0-tail-opt-in-via-ns4_leslie_tail-the-coefficients-load-from-a-local-file-not-from-git) | 2026-12-16 | The native firmware Leslie gets the 370-tap FIR0 tail opt-in (`NS4_LESLIE_TAIL`); coefficients load from a local file, not from git | proposed |
 | [D303](#d303-the-common-treble-excess-stays-gone-on-current-main-against-the-lle-and-the-firmware-wave-bank-stays-user-opt-in-via-ns4_wave_tables-proposed-d127) | 2026-12-08 | Common treble excess stays gone on `main` vs LLE; firmware WAVE bank stays user-opt-in via `NS4_WAVE_TABLES` (D127 proposed) | proposed |
@@ -3314,15 +3315,24 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Alternatives:** Keep type 6 on the engine FDN (rejected: the words are now known); recover the true line length fields before porting (not done: the committed words already fit, see [reverb-leftovers](research/reverb-leftovers.md) s1); flip the reverb into `FirmwareFx::PARITY` (rejected: owner veto by ear, no hardware tail, D163).
 - **Impact:** `tools/fx_rvb_tap_probe.py`, `tools/fx_rvb_type6_words.py`, `tools/fx_rvb_colors.py` (`--rebase`), `fx_rvbmulti.py`; `fw_rvbm_words.rs`, `fw_rvbm_colors.rs`, golden tables and pins of the reverb tests; no default changes; D91's "36 %" is superseded. [reverb-leftovers](research/reverb-leftovers.md).
 
-### D307. Delay start state verified in the LLE; 7 of 8 FX chain defaults flipped to firmware, `reverb_mix` stays 0.15 opt-in
+### D308. Delay start state verified in the LLE; 7 of 8 FX chain defaults flipped to firmware, `reverb_mix` stays 0.15 opt-in
 
 - **Status:** accepted 2026-12-08
-- **Decided by:** owner ("pode dar flip usando suas recomendacoes", 2026-12-08), on the D203 / D307 evidence.
+- **Decided by:** owner ("pode dar flip usando suas recomendacoes", 2026-12-08), on the D203 / D308 evidence.
 - **Context:** D203 left the delay start state ASSUMED ("no delay words in the boot") and OQ34 open on whether a fresh hardware layer starts from the firmware delay defaults (`250 ms`, mix `0.504`, feedback `0.504`).
 - **Decision:** (1) Extend `tools/fx_defaults_boot.py` (`delay_amounts`, + 2 unit tests) to detect the five Core 1 delay instances (`c[0x24] = 1.5`, `c[0x25] = 0.25`) in `boot_log.jsonl`: all five receive `kDlyMix = 64` (`c[-0x1B] = 1.0`, `c[+0x4] = 1.0`) and `kDlyFbkAmt = 64` (`c[-0x1A/-0x19] = 0.503937`). (2) Verify in the ARM LLE (`settled.snap`) that all 12 FX units start with `kDlyEnable = 0`, `kDlyRateClkDiv = 11008`, `kDlyMix = 64`, `kDlyFbkAmt = 64`, and that editing `kDlyRateClkDiv` on unit 3 (`0xB289A`) sends `c[0x16] = 10850.0` (`floor(43.402339 * 250.0)` = 250.0 ms at 43,402.34 Hz) as the previous tap time. (3) Re-run `fx_defaults_vs_fw` on `origin/main` (`bd4d65a55`): [data/fx-defaults-flip.csv](research/data/fx-defaults-flip.csv) is bit-identical (0 diffs). (4) **Flip 7 of the 8 words in `LayerFxChain::new`** (`crates/nord-core/src/fx/mod.rs`): `mod1_amount` `0.4 -> 0.503937`, `mod2_amount` `0.35 -> 0.503937`, `eq_mid_freq_hz` `1000.0 -> 999.0`, `comp_amount` `0.0 -> 0.748031`, `delay_time_ms` `375.0 -> 250.0`, `delay_mix` `0.25 -> 0.503937`, `delay_feedback` `0.35 -> 0.503937`; regenerate `docs/research/data/fx-defaults.csv`. Keep `reverb_mix` at `0.15` behind `--fx-defaults-firmware`.
 - **Why:** All 7 flipped words now have VERIFIED start state in the ARM+SHARC LLE and boot log, and all ported blocks match the firmware model closer than the engine defaults. Keeping `reverb_mix` at `0.15` avoids widening the known reverb level gap (D91, [treble-excess-by-engine](research/treble-excess-by-engine.md)).
 - **Alternatives:** Flip `reverb_mix` too (rejected: worsens clip scores before a reverb level fix); keep all 8 opt-in (superseded by owner approval).
 - **Impact:** `crates/nord-core/src/fx/mod.rs`, `fx/fw_defaults.rs`, `engine/sharing.rs`, `render_opts_ports_tests.rs`, `crates/nord-tools/src/fx_defaults_cmp.rs`, `tools/fx_defaults_boot.py`, `tools/tests/test_fx_defaults_boot.py`, `docs/research/data/fx-defaults.csv`, [fx-defaults-flip](research/fx-defaults-flip.md), `docs/OPEN-QUESTIONS.md` (OQ34 narrowed), [audio-remaining](research/audio-remaining.md) row 14, `docs/specs/effects-and-routing.md`. `render_hash` unchanged (`apply_fx_chain` overwrites every field on program load).
+### D307. The +14 dBFS `PNO2` window peaks are the pre-filter stage record of the SUPER 2..4 / WAVETABLE stages (DC and onset spike), not an over-unity output or a forward bug (proposed)
+
+- **Status:** proposed 2026-12-16 (research only; renumber on merge if another branch takes D307).
+- **Decided by:** the task of the parent session (bean `ns4-8lfz`, [wavetable-window-scale](research/wavetable-window-scale.md)); owner to confirm.
+- **Context:** the chain census listed 5 programs at +14.2 to +14.9 dBFS on the `PNO2` window `0xC1F89:8:1`.
+- **Decision:** (1) The set is the 10 programs that upload a per-program wavetable (+8.1 to +14.9); all other synth programs are at most +6.0. (2) Live ARM + SHARC runs: Dance Lead (SUPER 2..4) has window mean +1.63 (DC) with AC rms 0.38; Gravity Whl (WAVETABLE) has rms 0.43 and a first-frame spike 2.78; Smooth Lead reads peak 0.449, rms 0.126. (3) `Router.forward_l2` pokes the word unscaled; the window is before filter, layer gain and FX, so it is not a level. No code, default or option changes.
+- **Why:** the three numbers explain the peak without a skipped scale; native whole-render peaks of the 5 are -14.4 to -27.7 dBFS and none clips.
+- **Alternatives:** scale the forward (rejected: no evidence of a missing scale, the poke is verbatim); add a DC-removed tap (deferred, follow-up in the research note).
+- **Impact:** docs only: [wavetable-window-scale](research/wavetable-window-scale.md), bean `ns4-8lfz`.
 
 ### D306. The native firmware Leslie gets the 370-tap FIR0 tail opt-in via `NS4_LESLIE_TAIL`; the coefficients load from a local file, not from git
 
