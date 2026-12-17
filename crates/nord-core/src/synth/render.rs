@@ -444,7 +444,13 @@ impl SynthLayer {
                     if strip.is_some() && self.wave_bank {
                         let tab = super::fw_wave::wave_table(usize::from(self.wavetable_index));
                         let i_sy = eff_freq / super::gain_dezip::SY_FRAME_RATE_HZ;
-                        let y = super::fw_wave::wave_bank_sample(&mut v.stage.wb, tab, dt, i_sy);
+                        let y = super::fw_wave::wave_bank_sample(
+                            &mut v.stage.wb,
+                            tab,
+                            super::fw_wave_words::WaveWords::for_unison(self.unison),
+                            dt,
+                            i_sy,
+                        );
                         (y, None)
                     } else if uni_count > 0 {
                         let mut acc = (0.0f32, 0.0f32);
