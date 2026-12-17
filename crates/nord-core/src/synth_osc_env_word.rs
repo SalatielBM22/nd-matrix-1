@@ -58,9 +58,42 @@ pub fn osc_env_pitch_semitones(steps: f32, level: f32) -> f32 {
     PITCH_WORD_SEMITONES * osc_env_dsp_word(steps, true) * level
 }
 
+/// Float32 the firmware writes to common block word 13 for the Filter Env Amount knob
+/// (`Edt_Syn_kFltEnvAmt`, `0..127`): `knob / 127`, one law for both Env To Pitch settings (the
+/// setter has no destination selector for this parameter, D311).
+///
+/// VERIFIED: 128 of 128 static dispatches of Time Warp Saw (Env To Pitch as recalled, and with the
+/// bit cleared: `morph-fw-flt-env-static.csv, morph-fw-flt-env-static-dst0.csv`) equal the float32 of `knob / 127` within 1 ulp;
+/// checked by `flt_env_word_equals_every_static_row` below
+/// (`tools/arm_osc_env_static.py --param Edt_Syn_kFltEnvAmt --word 13 --values 0:127`).
+pub fn flt_env_dsp_word(knob: f32) -> f32 {
+    (knob / 127.0).clamp(0.0, 1.0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const FLT_ROWS: &str = include_str!("../../../docs/research/data/morph-fw-flt-env-static.csv");
+
+    #[test]
+    fn flt_env_word_equals_every_static_row() {
+        let mut n = 0;
+        for line in FLT_ROWS.lines().skip(1) {
+            let f: Vec<&str> = line.split(',').collect();
+            let knob: f32 = f[2].parse().unwrap();
+            let word = u32::from_str_radix(f[3].trim_start_matches("0x"), 16).unwrap();
+            let got = flt_env_dsp_word(knob).to_bits();
+            assert!(
+                got.abs_diff(word) <= 1,
+                "knob {knob}: {got:#x} vs {word:#x}"
+            );
+            n += 1;
+        }
+        assert_eq!(n, 128);
+        assert_eq!(flt_env_dsp_word(200.0), 1.0);
+        assert_eq!(flt_env_dsp_word(-5.0), 0.0);
+    }
 
     #[test]
     fn osc_ctrl_law_is_linear_and_clamped() {

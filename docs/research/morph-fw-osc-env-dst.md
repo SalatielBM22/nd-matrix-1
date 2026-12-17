@@ -56,4 +56,4 @@ call (proposal in D213, no default changes).
 ## Follow-ups
 
 OQ44 (DSP scale of word 12 under Env To Pitch, native depth law); the same selector for `kFltEnvAmt`
-(word 13) was not checked; audible A/B of the 3 Pitch programs with `--synth-osc-env-morph`.
+(word 13) has no selector: word `knob / 127` on 128 of 128 rows with the Env To Pitch bit set and cleared (D311, [data](data/morph-fw-flt-env-static.csv)); audible A/B of the 3 Pitch programs with `--synth-osc-env-morph`.

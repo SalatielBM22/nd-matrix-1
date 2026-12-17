@@ -34,6 +34,11 @@ def test_dsp_address_is_the_common_block_word_12() -> None:
     assert st.dsp_address(2) == 0xE0334
 
 
+def test_dsp_address_takes_any_common_block_word() -> None:
+    assert st.dsp_address(0, 13) == 0xE02F5
+    assert st.dsp_address(2, 13) == 0xE0335
+
+
 def test_word_steps_reads_a_float32_word_in_steps() -> None:
     word = struct.unpack("<I", struct.pack("<f", -0.575))[0]
     assert st.word_steps(word) == pytest.approx(-34.5, abs=1e-4)
