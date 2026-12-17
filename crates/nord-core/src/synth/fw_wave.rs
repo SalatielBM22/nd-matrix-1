@@ -7,18 +7,16 @@
 //! row, 6-word buffer, 512-phase 8-tap FIR, `a a b b` hold and three-biquad output, with two
 //! oscillators instead of four voices. It reads the table at `DM(0xC15A5)`; the ARM fills that
 //! slot with the selected wave of the 46-record registry in the OS image (table id = wave id).
-//! Only the boot slot (wave id 0, `Second`) is available as derived numbers, so every WAVE layer
-//! plays that table until the per-wave loader transform is decoded (OQ22).
+//! The P words (ratios, weights, gain) come from the LLE per Unison setting (`fw_wave_words.rs`,
+//! VERIFIED). The table selection and content stay open (OQ22): the LLE table of a program is 7 to
+//! 15 times longer than the registry record of the same wave id (`docs/research/wave-lle-p-words.md`).
 
 use super::fw_stages::fade;
 use std::sync::OnceLock;
 
 use super::fw_super2::{band_index, prepare, tables, voice_value, Super24Tables};
+use super::fw_wave_words::WaveWords;
 
-/// ASSUMED (the P block ratios are open, OQ22): both oscillators at the pitch.
-pub const WAVE_RATIOS: [f32; 2] = [1.0, 1.0];
-/// ASSUMED (P block weights open): equal weights summing to one.
-pub const WAVE_WEIGHTS: [f32; 2] = [0.5, 0.5];
 /// VERIFIED (listing `0x248F6C..0x248F7A`): the pitch word is clipped to this before use.
 const PITCH_CLIP: f32 = 0.5;
 
@@ -27,6 +25,8 @@ const PITCH_CLIP: f32 = 0.5;
 pub struct WaveBankState {
     /// Oscillator phases (2^32 = one cycle).
     pub phase: [u32; 2],
+    /// Lane y oscillator phases (the cross weights mix them into lane x).
+    pub phase_y: [u32; 2],
     /// The mixed value held for two output samples.
     pub held: f32,
     /// Second sample of the hold.
@@ -59,19 +59,30 @@ pub fn wave_table(id: usize) -> &'static Super24Tables {
 }
 
 /// One output sample for the render increment `dt` (cycles per sample) and SY increment `i_sy`.
-pub fn wave_bank_sample(st: &mut WaveBankState, t: &Super24Tables, dt: f32, i_sy: f32) -> f32 {
+pub fn wave_bank_sample(
+    st: &mut WaveBankState,
+    t: &Super24Tables,
+    w: &WaveWords,
+    dt: f32,
+    i_sy: f32,
+) -> f32 {
     if !st.second {
         let f = (2.0 * i_sy).min(PITCH_CLIP);
         let idx = band_index(f).min(t.rows.len() / 4 - 1);
         let (offset, count) = (t.rows[4 * idx] as usize, t.rows[4 * idx + 1] as usize);
         let mut sum = 0.0;
-        for ((ph, rho), w) in st.phase.iter_mut().zip(WAVE_RATIOS).zip(WAVE_WEIGHTS) {
-            // two output samples per held value: the phase advances by twice the sample step
+        // two output samples per held value: the phase advances by twice the sample step
+        let adv = |ph: &mut u32, rho: f32| {
             let step = 2.0 * dt * rho;
             *ph = ph.wrapping_add((step.fract() as f64 * 4_294_967_296.0) as u64 as u32);
-            sum += w * voice_value(t, *ph, offset, count);
+            voice_value(t, *ph, offset, count)
+        };
+        for j in 0..2 {
+            let x = adv(&mut st.phase[j], w.ratios[j][0]);
+            let y = adv(&mut st.phase_y[j], w.ratios[j][1]);
+            sum += w.own[j] * x + w.cross[j] * y;
         }
-        st.held = sum * fade(2.0 * i_sy);
+        st.held = sum * w.gain * fade(2.0 * i_sy);
     }
     st.second = !st.second;
     let c = &t.lattice;
@@ -88,13 +99,14 @@ pub fn wave_bank_sample(st: &mut WaveBankState, t: &Super24Tables, dt: f32, i_sy
 
 #[cfg(test)]
 mod tests {
+    use super::super::fw_wave_words::WAVE_WORDS;
     use super::*;
 
     fn run(dt: f32, i_sy: f32, n: usize) -> Vec<f32> {
         prepare_wave_bank();
         let mut st = WaveBankState::default();
         (0..n)
-            .map(|_| wave_bank_sample(&mut st, tables(), dt, i_sy))
+            .map(|_| wave_bank_sample(&mut st, tables(), &WAVE_WORDS[0], dt, i_sy))
             .collect()
     }
 
@@ -135,10 +147,10 @@ mod tests {
         // outputs are `b0 x` and `b0 x + s1` of the same held value
         prepare_wave_bank();
         let mut st = WaveBankState::default();
-        let _ = wave_bank_sample(&mut st, tables(), 0.004, 0.005);
+        let _ = wave_bank_sample(&mut st, tables(), &WAVE_WORDS[0], 0.004, 0.005);
         let held = st.held;
         assert!(st.second);
-        let _ = wave_bank_sample(&mut st, tables(), 0.004, 0.005);
+        let _ = wave_bank_sample(&mut st, tables(), &WAVE_WORDS[0], 0.004, 0.005);
         assert_eq!(st.held.to_bits(), held.to_bits());
         assert!(!st.second);
     }
@@ -148,7 +160,7 @@ mod tests {
         prepare_wave_bank();
         let mut st = WaveBankState::default();
         let dt = 0.01;
-        let _ = wave_bank_sample(&mut st, tables(), dt, 0.005);
+        let _ = wave_bank_sample(&mut st, tables(), &WAVE_WORDS[0], dt, 0.005);
         let want = (2.0 * dt * 4_294_967_296.0) as u32;
         assert!(st.phase[0].abs_diff(want) <= 4_096, "{}", st.phase[0]);
         assert_eq!(st.phase[0], st.phase[1]);

@@ -13,6 +13,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 | [D308](#d308-delay-start-state-verified-in-the-lle-7-of-8-fx-chain-defaults-flipped-to-firmware-reverb_mix-stays-015-opt-in) | 2026-12-08 | Delay start state verified in the LLE; 7 of 8 FX chain defaults flipped, `reverb_mix` stays 0.15 | accepted |
 | [D313](#d313-a-synthetic-piano-file-that-passes-the-firmwares-validator-is-the-lle-piano-select-fixture-the-load-op-is-not-the-gate) | 2026-12-17 | A synthetic piano file that passes the firmware's validator is the LLE piano select fixture; the load op `0xC00C0444` is not the gate | accepted |
 | [D312](#d312-the-lle-serves-the-dsp-boot-images-stage-pool-counts-to-the-arm-opt-in-ns4_lle_boot_pools-so-fxinstallat-is-no-longer-required-to-install-the-pno-chain) | 2026-12-16 | The LLE serves the DSP boot images' stage pool counts to the ARM (opt-in `NS4_LLE_BOOT_POOLS`), so `FxInstallAt` is no longer required |
+| [D319](#d319-the-wavetable-stage-reads-the-lle-p-block-words-per-unison-the-wave-table-is-the-likely-remaining-gap-proposed) | 2026-12-16 | WAVE stage plays the LLE P-block words per Unison (one oscillator, `P[16] = 0.25` at Unison 0); the remaining level and DC gap is the table | proposed |
 | [D307](#d307-the-14-dbfs-pno2-window-peaks-are-the-pre-filter-stage-record-of-the-super-24--wavetable-stages-dc-and-onset-spike-not-an-over-unity-output-or-a-forward-bug-proposed) | 2026-12-16 | +14 dBFS `PNO2` window peaks are the pre-filter SUPER 2..4 / WAVETABLE stage record (DC, onset spike), not over unity or a forward bug | proposed |
 | [D304](#d304-sharc-fir0-accelerator-opt-in-firaccel--ns4_lle_fir_accel1-runs-the-370-tap-leslie-cabinet-tail-on-pno-core-1-eliminating-the-8-pass-sawtooth) | 2026-12-11 | SHARC+ FIR0 accelerator opt-in (`FirAccel` / `NS4_LLE_FIR_ACCEL=1`) runs the 370-tap Leslie cabinet tail on PNO core 1, eliminating the 8-pass sawtooth | proposed |
 | [D315](#d315-the-organ-level-k-is-not-a-firmware-word-for-any-measured-engine-the-lle-lane-reproduces-the-verified-chain-vox-06-db-b3-35-db-no-default-change) | 2026-12-16 | The organ level `K` is not a firmware word for any measured engine: the LLE lane reproduces the verified chain (Vox +0.6 dB, B3 -3.5 dB); no default change | accepted |
@@ -3420,7 +3421,6 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Alternatives:** assume `x / 127` from the settled words of the knob-laws table (rejected: the Osc Env Amount looked the same until the selector was found).
 - **Impact:** `tools/arm_osc_env_static.py` (+ test), `synth_osc_env_word.rs`, data CSVs, [morph-fw-osc-env-dst](research/morph-fw-osc-env-dst.md), [default-flip-audit](research/default-flip-audit.md), [synth-knob-laws](research/synth-knob-laws.md). Default render and `render_hash` unchanged; no flip.
 - **Open (not closed by firmware):** Lyle Lead J3 B and Bounce Clav B give no signal in the oracle voice record (layer enable not decoded); the Osc Ctrl destination native depth stays `ASSUMED`; the audible A/B and the flip are the owner's call.
-<<<<<<< HEAD
 ### D314. The LP24 / HP24 rate scale is decoded: the routine has no rate word, its cutoff word is a per-frame coefficient, so the `lp24` stage runs through the FX rate match at `F = 43,402.34 Hz`
 
 - **Status:** accepted 2026-12-16 (no default flip; `lp24` stays opt-in).
@@ -3474,3 +3474,13 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Alternatives:** Make the exact word the default (a phase change on every PUMP preset with MST CLK, no reference for the native start, rejected); model the whole PNO to FX path (needs the descriptors); leave the assumption (the evidence exists now).
 - **Impact:** `fx/fw_pump_clock.rs`, `fw_mod1_rest.rs`, `fx/firmware_fx.rs`, `render_opts.rs`, `tools/arm_pump_clock.py`, [pump-clock-writer](research/pump-clock-writer.md), OQ36, OQ39, [effects-and-routing](specs/effects-and-routing.md). Default render and `render_hash` unchanged.
 - **Open:** PNO to FX descriptors, runtime tempo edit, second accumulator, `NS4_LLE_BOOT_POOLS=1` run.
+
+### D319. The WAVETABLE stage reads the LLE P-block words per Unison; the wave table is the likely remaining gap (proposed)
+
+- **Status:** proposed 2026-12-16 (D308 to D318 are taken on `main`; renumber if another branch merges first).
+- **Decided by:** task of the parent session; owner to confirm.
+- **Context:** the P block of stage `0x1247B6` (`1, 1` / `0.5, 0.5`) was `ASSUMED` (D303, D307 s2).
+- **Decision:** (1) Read the words from PNO core 2 after the load of the 10 programs of D307 ([wave-lle-p-words](research/wave-lle-p-words.md), `tools/wave_lle_words.py`, evidence inline in tests). (2) `fw_wave_words::WAVE_WORDS` holds the four Unison rows, tagged `VERIFIED`; `wave_bank_sample` mixes both lanes and applies `P[16]`. Unison 0 is one oscillator at weight 1 and `P[16] = 0.25`. (3) The native stage still misses the LLE record (AC rms 0.10..0.33 vs 0.44..1.10, no DC) because the table the ARM uploads is far longer than the registry record of the same wave id (15x for Broken Chip, the one pair measured). No default moves; D127 stays `proposed`.
+- **Why:** the words are read, not fitted; the level gap is a table difference (OQ22), not a word.
+- **Alternatives:** scale the native level to the LLE rms (rejected: hides the table gap).
+- **Impact:** `synth/fw_wave_words.rs`, `fw_wave.rs`, `render.rs`, `tools/wave_lle_words.py`, [synth-engine](specs/synth-engine.md) s4.4, OQ22.
