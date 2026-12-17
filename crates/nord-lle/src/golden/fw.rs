@@ -331,7 +331,16 @@ impl FirmwareWorld {
         chain_stream: bool,
     ) -> Result<Built, String> {
         let a = self.images.arm.as_ref().ok_or("no ARM images")?;
-        let arm = Arm0::boot(&a.code, &a.sram, self.eeprom_for(sc).map(|(_, b)| b))?;
+        let eeprom = self.eeprom_for(sc).map(|(_, b)| b);
+        let arm = if crate::boot_pools::enabled() {
+            // opt-in: the pump constructor reads its pool sizes from the DSP images
+            let dm = crate::boot_pools::pool_dm(&self.images);
+            Arm0::boot_with(&a.code, &a.sram, eeprom, |m| {
+                crate::boot_pools::install(m, dm);
+            })?
+        } else {
+            Arm0::boot(&a.code, &a.sram, eeprom)?
+        };
         let mut chips: TieredChips = build_tiered_chips(&self.subset(sc), SharcTier::Interp)?;
         if let Some(sample) = self.sample_for(sc) {
             // the ring a voice reads: the decoded stroke of the played note (SY1SY2 only)

@@ -3343,3 +3343,12 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** The slot layout is verified by test and the measured effect goes the right way on average (level closer in 13 of 16 programs, mean -13.23 to -9.10 dB; 2-8 kHz closer in 10 of 16, mean +8.44 to +5.18 dB; 5 programs overshoot to too dark). Committing 740 firmware words would grow the D128 set.
 - **Alternatives:** Commit the words as a table (rejected: D128 ratchet, AGENTS rule 9); edit the generated callee (rejected: generated, verified against the oracle); model the accelerator's 16-frame blocks (not needed for level and band shares, no phase reference).
 - **Impact:** `fx/fw_leslie_tail.rs`, `fw_leslie.rs`, `fw_leslie_core.rs` (`calls`), `fw_leslie_ring.rs` (constants `pub(super)`), `render_opts.rs` (`new_leslie`), `tools/fx_leslie_tail.py`, tests, [organ-engine](specs/organ-engine.md), OQ42. Open: residual +5.2 dB at 2-8 kHz, `K = 2.8` level, boot slot counts, single-note B3 clip.
+
+### D309. The LLE serves the DSP boot images' stage pool counts to the ARM (opt-in `NS4_LLE_BOOT_POOLS`), so `FxInstallAt` is no longer required to install the PNO chain
+- **Status:** accepted
+- **Decided by:** Claude (session ns4 lle boot slot counts), reviewed in the PR
+- **Context:** The FX pump constructor reads `[chain head + 1]` of each DSP chain through `0xC0011B60` and allocates that many free write slots; the harness left every pool empty, the pump skipped every task and the opt-in `FxInstallAt` fabricated slots with an ASSUMED row-to-pool assignment ([b3-leslie-pump-install](research/b3-leslie-pump-install.md) item a).
+- **Decision:** (1) `Hook::PoolRead` at `0xC0228394` answers the read from the DSP boot images (`machine/pool_dm.rs`, `nord-lle::boot_pools`), enabled by `NS4_LLE_BOOT_POOLS=1` for the v1.66 image only. (2) `NS4_LLE_FX_INSTALL` stays as the fallback. (3) No default changes.
+- **Why:** With it the firmware's own pump installs the 18 PNO rows (including `0x1256AD`) with no `FxInstallAt`; `fx1`, `fx2` and `pno2` are unchanged. The chain holds the same rows but placed by the firmware's counts, not the ASSUMED `5 * filled % rows` ([lle-boot-slot-counts](research/lle-boot-slot-counts.md)).
+- **Alternatives:** Keep zeroing the count (needs `FxInstallAt`); serve a hard-coded table (the words are firmware data, D128, and the images already hold them).
+- **Impact:** `nord-arm/machine/pool_dm.rs`, `hooks.rs`, `nord-lle/boot_pools.rs`, `golden/fw.rs`, [lle-engine](specs/lle-engine.md), OQ42. Open: release of a used slot, census re-run.
