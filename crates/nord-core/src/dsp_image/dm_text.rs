@@ -19,8 +19,22 @@
 use super::ldr;
 use std::collections::BTreeMap;
 
+/// Polynomial rolling hash base (FNV-1a 64 prime).
+const ROLL_BASE: u64 = 0x0000_0100_0000_01B3;
+
+/// 64-bit polynomial rolling hash over `bytes`: `sum_{j} bytes[j] * ROLL_BASE^(len - 1 - j)`.
+pub fn rolling_hash(bytes: &[u8]) -> u64 {
+    bytes.iter().fold(0u64, |h, &b| {
+        h.wrapping_mul(ROLL_BASE).wrapping_add(u64::from(b))
+    })
+}
+
 fn hex(s: &str, line: &str) -> Result<u32, String> {
     u32::from_str_radix(s.trim(), 16).map_err(|_| format!("bad delta {line:?}"))
+}
+
+fn hex64(s: &str, line: &str) -> Result<u64, String> {
+    u64::from_str_radix(s.trim(), 16).map_err(|_| format!("bad delta {line:?}"))
 }
 
 /// `bank0_CODE` byte offsets `[from, to)` that an OS version holds `delta` bytes later than the
@@ -100,6 +114,92 @@ pub fn dm_image_text(
     dm_image_text_shifted(sram, code, keep, delta, &[])
 }
 
+/// Locate every `(len_bytes, target_hash)` in `code` at any byte alignment via rolling hash.
+/// Returns the first matching byte offset for each entry in `targets`.
+pub fn find_ranges_by_hash(code: &[u8], targets: &[(usize, u64)]) -> Result<Vec<usize>, String> {
+    let mut out = vec![None; targets.len()];
+    let mut by_len: BTreeMap<usize, Vec<(usize, u64)>> = BTreeMap::new();
+    for (idx, &(len, hash)) in targets.iter().enumerate() {
+        if len == 0 {
+            out[idx] = Some(0);
+        } else {
+            by_len.entry(len).or_default().push((idx, hash));
+        }
+    }
+    for (len, items) in by_len {
+        if len > code.len() {
+            return Err(format!(
+                "delta A range ({len} bytes) is longer than bank0_CODE ({} bytes)",
+                code.len()
+            ));
+        }
+        let pow_hi = ROLL_BASE.wrapping_pow((len - 1) as u32);
+        let mut h = rolling_hash(&code[..len]);
+        let mut remaining = items.len();
+        let check = |pos: usize, h: u64, out: &mut [Option<usize>], rem: &mut usize| {
+            for &(idx, want) in &items {
+                if out[idx].is_none() && h == want {
+                    out[idx] = Some(pos);
+                    *rem -= 1;
+                }
+            }
+        };
+        check(0, h, &mut out, &mut remaining);
+        for pos in 0..code.len() - len {
+            if remaining == 0 {
+                break;
+            }
+            h = h
+                .wrapping_sub(u64::from(code[pos]).wrapping_mul(pow_hi))
+                .wrapping_mul(ROLL_BASE)
+                .wrapping_add(u64::from(code[pos + len]));
+            check(pos + 1, h, &mut out, &mut remaining);
+        }
+        if remaining > 0 {
+            let (idx, want) = items
+                .iter()
+                .find(|&&(idx, _)| out[idx].is_none())
+                .copied()
+                .unwrap();
+            return Err(format!(
+                "delta A range #{idx} ({len} bytes, hash {want:016x}) not found in bank0_CODE"
+            ));
+        }
+    }
+    Ok(out.into_iter().map(|o| o.unwrap()).collect())
+}
+
+/// [`dm_image_text`] resolving 5-field `A,addr,count,offset,hash` lines by content hash across
+/// every byte offset (OS-version agnostic, D318). 4-field `A` lines use `offset` as written.
+pub fn dm_image_text_by_hash(
+    sram: &[u8],
+    code: &[u8],
+    keep: &[(u32, u32)],
+    delta: &str,
+) -> Result<(String, usize), String> {
+    let mut hashed_targets = Vec::new();
+    for line in delta
+        .lines()
+        .filter(|l| !l.starts_with('#') && !l.is_empty())
+    {
+        let f: Vec<&str> = line.split(',').collect();
+        if let ["A", _, count, _, hash] = f.as_slice() {
+            let n = hex(count, line)? as usize;
+            let h = hex64(hash, line)?;
+            hashed_targets.push((4 * n, h));
+        }
+    }
+    let resolved = find_ranges_by_hash(code, &hashed_targets)?;
+    let mut resolved_iter = resolved.into_iter();
+    dm_image_text_with(sram, code, keep, delta, |line, _n, offset| {
+        if line.split(',').count() >= 5 {
+            Ok(resolved_iter.next().unwrap())
+        } else {
+            Ok(hex(offset, line)? as usize)
+        }
+    })
+}
+
 /// [`dm_image_text`] with the byte offsets of the `A` lines moved by `shifts` (none: as written).
 pub fn dm_image_text_shifted(
     sram: &[u8],
@@ -107,6 +207,18 @@ pub fn dm_image_text_shifted(
     keep: &[(u32, u32)],
     delta: &str,
     shifts: &[Shift],
+) -> Result<(String, usize), String> {
+    dm_image_text_with(sram, code, keep, delta, |line, n, offset| {
+        Ok(shifted(hex(offset, line)?, 4 * n as u32, shifts)? as usize)
+    })
+}
+
+fn dm_image_text_with(
+    sram: &[u8],
+    code: &[u8],
+    keep: &[(u32, u32)],
+    delta: &str,
+    mut resolve_a: impl FnMut(&str, usize, &str) -> Result<usize, String>,
 ) -> Result<(String, usize), String> {
     let mut words: BTreeMap<u32, u32> = BTreeMap::new();
     for &(base, n) in keep {
@@ -128,14 +240,11 @@ pub fn dm_image_text_shifted(
                     words.insert(a + k as u32, hex(v, line)?);
                 }
             }
-            ["A", addr, count, offset] => {
-                let (a, n, off) = (
-                    hex(addr, line)?,
-                    hex(count, line)? as usize,
-                    shifted(hex(offset, line)?, 4 * hex(count, line)?, shifts)?,
-                );
+            ["A", addr, count, offset] | ["A", addr, count, offset, _] => {
+                let n = hex(count, line)? as usize;
+                let (a, off) = (hex(addr, line)?, resolve_a(line, n, offset)?);
                 let bytes = code
-                    .get(off as usize..off as usize + 4 * n)
+                    .get(off..off + 4 * n)
                     .ok_or_else(|| format!("delta {line:?} reads outside bank0_CODE"))?;
                 for (k, c) in bytes.as_chunks::<4>().0.iter().enumerate() {
                     words.insert(a + k as u32, u32::from_le_bytes(*c));
@@ -307,5 +416,22 @@ mod tests {
         let e = pick_shifts(&tables, |_| Err::<usize, _>("bad".into()), |_| true).unwrap_err();
         assert_eq!(e, "bad");
         assert!(pick_shifts::<usize>(&[], build, |_| true).is_err());
+    }
+
+    #[test]
+    fn rolling_hash_finds_unaligned_a_ranges_and_errors_when_missing() {
+        let mut code = vec![0u8; 64];
+        // place 8 bytes at an unaligned offset 19
+        let payload = [0x11u8, 0x22, 0x33, 0x44, 0xAA, 0xBB, 0xCC, 0xDD];
+        code[19..27].copy_from_slice(&payload);
+        let h = rolling_hash(&payload);
+        assert_eq!(find_ranges_by_hash(&code, &[(8, h)]).unwrap(), vec![19]);
+        let delta = format!("A,c27e0,2,0,{h:016x}\n");
+        let (text, words) = dm_image_text_by_hash(&sram(), &code, &KEEP, &delta).unwrap();
+        assert_eq!(words, 3);
+        assert!(text.contains("M,c27e0,44332211 ddccbbaa"), "{text}");
+
+        let err = find_ranges_by_hash(&code, &[(8, h ^ 1)]).unwrap_err();
+        assert!(err.contains("not found in bank0_CODE"), "{err}");
     }
 }

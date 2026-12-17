@@ -3419,6 +3419,7 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Alternatives:** assume `x / 127` from the settled words of the knob-laws table (rejected: the Osc Env Amount looked the same until the selector was found).
 - **Impact:** `tools/arm_osc_env_static.py` (+ test), `synth_osc_env_word.rs`, data CSVs, [morph-fw-osc-env-dst](research/morph-fw-osc-env-dst.md), [default-flip-audit](research/default-flip-audit.md), [synth-knob-laws](research/synth-knob-laws.md). Default render and `render_hash` unchanged; no flip.
 - **Open (not closed by firmware):** Lyle Lead J3 B and Bounce Clav B give no signal in the oracle voice record (layer enable not decoded); the Osc Ctrl destination native depth stays `ASSUMED`; the audible A/B and the flip are the owner's call.
+<<<<<<< HEAD
 ### D314. The LP24 / HP24 rate scale is decoded: the routine has no rate word, its cutoff word is a per-frame coefficient, so the `lp24` stage runs through the FX rate match at `F = 43,402.34 Hz`
 
 - **Status:** accepted 2026-12-16 (no default flip; `lp24` stays opt-in).
@@ -3452,3 +3453,13 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **State of the flip (reported by this task):** `--synth-fw-resonance` is already the default since D223 (`FirmwareOptions::default().synth_fw_resonance == true`; `--legacy-synth-resonance` and `--legacy-all` restore `127 knob / 127`). The smoother is not part of it.
 - **Open:** the multiply-accumulate rounding behind the 1.9e-6 residual; the pass period on the ear (ASSUMED); the behaviour across a program change (hardware glides from the old value, native snaps on its first frame).
 - **Impact:** `crates/nord-core`: `synth/fw_res_smoother.rs` (+ tests), `synth/{mod,render}.rs`, `render_opts.rs`; `crates/nord-gui` `firmware_panel/presets.rs`; `tools/synth_filter_links.py` + test; `specs/synth-engine.md` s4.6; `ROADMAP`.
+
+### D318. Bass `A` ranges locate `bank0_CODE` constants by content hash instead of `OS_V168`
+
+- **Status:** accepted 2026-12-17
+- **Decided by:** agent (following `ns4-13us` #5 and [os-version-agnostic-loading](research/os-version-agnostic-loading.md) s5)
+- **Context:** `docs/research/data/bass-fw-install-delta.csv` has 53 `A` ranges (including unaligned offset `0x444187`) that previously relied on `dm_text::OS_V168` (`+0x368` / `+0x3A0` per-region shift table), which does not generalise to future OS updates.
+- **Decision:** Store the 64-bit polynomial rolling hash as the 5th field on each `A,addr,count,offset,hash` line and resolve all 53 ranges via `dm_text::dm_image_text_by_hash` / `find_ranges_by_hash` over every byte offset of `bank0_CODE`. Keep `OS_V168` as a cross-check.
+- **Why:** Rodata inside one image moves by multiple different deltas, whereas content hashes over every byte offset locate all 53 ranges (including unaligned ones) in a single version-agnostic pass without storing any firmware bytes (D20, D128).
+- **Alternatives:** Maintaining a per-OS `Shift` table for every new OS release (rejected: breaks on every future OS update).
+- **Impact:** `crates/nord-core/src/dsp_image/dm_text.rs`, `crates/nord-core/src/organ/b3_bass_fw/image.rs`, `docs/research/data/bass-fw-install-delta.csv`.

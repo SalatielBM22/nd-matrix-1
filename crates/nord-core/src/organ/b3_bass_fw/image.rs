@@ -21,7 +21,7 @@
 //! `NS4_WAVE_TABLES` set).
 
 use super::Row;
-use crate::dsp_image::dm_text::{dm_image_text_shifted, pick_shifts, Shift, KNOWN_SHIFTS};
+use crate::dsp_image::dm_text::{dm_image_text_by_hash, dm_image_text_shifted};
 use crate::dsp_image::{self, cache::ImageCache, ldr};
 use crate::organ::sharc_rows::routine_rows;
 use crate::render_opts_wave::WAVE_TABLES_ENV;
@@ -123,22 +123,11 @@ impl BassImage {
         if !super::rows_valid(&gen) || !super::rows_valid(&proc) || !super::rows_valid(&b3) {
             return Err("the Bass routines do not decode into valid rows".into());
         }
-        // The `A` lines are written for v1.66; a later OS holds the same constants at moved
-        // offsets. The image fingerprint decides which offset table is the right one.
-        let tables: &[&[Shift]] = if guard {
-            &KNOWN_SHIFTS
+        let (csv, words) = if guard {
+            dm_image_text_by_hash(sram, code, &KEEP, delta)?
         } else {
-            &KNOWN_SHIFTS[..1]
+            dm_image_text_shifted(sram, code, &KEEP, delta, &[])?
         };
-        let (csv, words) = pick_shifts(
-            tables,
-            |shifts| dm_image_text_shifted(sram, code, &KEEP, delta, shifts),
-            |(csv, words)| {
-                !guard
-                    || (*words == WORDS
-                        && crate::firmware_setting::fnv1a64(csv.as_bytes()) == IMAGE_FNV)
-            },
-        )?;
         if guard
             && ((gen.len(), proc.len()) != ROWS
                 || words != WORDS
