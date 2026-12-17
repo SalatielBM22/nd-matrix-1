@@ -47,3 +47,5 @@ Reading: the second row set is table-resident and linear; whether the dry path i
 1. Run the FX core 1 second row set (rows 5..9, pointers as in s1) in `sharc-fxlive` with 2.5 / 3.25 against 1.0 on rows 15..19, same bus input, and record the output of the global reverb stage and the dry lane (the reverb input scale is the quantity to find). Needs the stage records of the global reverb installed, as in [reverb-stage-gain](reverb-stage-gain.md) follow-up 1.
 2. Add a GLOBAL-on case to `tools/compare_core_lle.py`; if the measured dry level gap is the cell, port it behind an opt-in (new decision number checked against `origin/main` at that time).
 3. ~~DSoundman taper from the ARM~~ withdrawn (s5): a panel-controller fact, not in the host image.
+
+4. (2026-12-17) Follow-up 1 is partly done: the firmware installs the stage records by itself once the type edit is delivered ([lle-program-reverb](lle-program-reverb.md), D313); the run needs the reverb line lengths first.
