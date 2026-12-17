@@ -35,12 +35,15 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import arm_emu as ae
+import arm_layout as al
 
 # VERIFIED (disassembly, docs/research/arm-bulk-tables.md s2): the bulk table sender
 # `(dm_word, src_ptr, count)`: for each source int it forms a float word and stores
 # `(0x28000000 + 4 * (dm_word + i), [pad 0], word)` to the PNO comm port. Two call sites, both in
 # the engine constructor `0xC002187C`.
 BULK_SENDER = 0xC001C6A0
+# 8-word masked window at `BULK_SENDER` (unique in v1.66 and v1.68).
+BULK_SENDER_ANCHOR = (8, 0x4E167E161411A850)
 # VERIFIED (run, docs/research/arm-bulk-tables.md s2): the port object the real boot builds
 # (`[0xC055B150]`) holds the path 2 ports of comm 0..2 at `+0x40 + 4 c`, and the path 1 comm
 # objects `[0xC053F8A4 + 4 (c + 1)]` hold the ports of comm 3, 4 at `+0x10`. Window of the
@@ -280,11 +283,33 @@ def messages_jsonl(messages: list[PhasedMessage]) -> str:
 # -----------------------------------------------------------------------------------------------
 
 
+def find_bulk_sender(code: bytes) -> int:
+    """Locate `BULK_SENDER` in `code` by its 8-word masked anchor."""
+    hits = al.Image(code).find(*BULK_SENDER_ANCHOR)
+    if len(hits) != 1:
+        raise al.LayoutError(f"bulk_sender: expected 1 hit, got {len(hits)}")
+    return al.LOAD_BASE + 4 * hits[0]
+
+
+def stub_names() -> dict[int, str]:
+    """Current stub map using the (possibly rebound) module addresses."""
+    return {
+        DSP_DOWNLOAD: "dsp_image_download",
+        SPI_DOWNLOAD_BLOCK: "spi_download_block",
+        SPI_TRANSFER: "spi_transfer",
+    }
+
+
 def instrument(
-    emu: ae.ArmEmu, log: BootLog, phase: list[str], code_size: int, sram_size: int
+    emu: ae.ArmEmu,
+    log: BootLog,
+    phase: list[str],
+    code_size: int,
+    sram_size: int,
+    bulk_sender: int | None = None,
 ) -> None:  # pragma: no cover - needs the firmware
     """Wrap the stubs and hook the bulk sender and the file read."""
-    for addr, name in STUB_NAMES.items():
+    for addr, name in stub_names().items():
         inner = emu.stubs[addr]
 
         def wrapped(e: ae.ArmEmu, inner=inner, name=name) -> int | None:  # noqa: ANN001
@@ -315,7 +340,8 @@ def instrument(
     def on_file(_uc, _a, _s, _u) -> None:  # noqa: ANN001
         log.file_reads[emu.reg(14)] += 1
 
-    emu.uc.hook_add(emu._u.UC_HOOK_CODE, on_bulk, begin=BULK_SENDER, end=BULK_SENDER)
+    bulk = BULK_SENDER if bulk_sender is None else bulk_sender
+    emu.uc.hook_add(emu._u.UC_HOOK_CODE, on_bulk, begin=bulk, end=bulk)
     emu.uc.hook_add(emu._u.UC_HOOK_CODE, on_file, begin=FILE_READ, end=FILE_READ)
 
 
@@ -338,10 +364,13 @@ def capture_boot(
     import arm_boot_full as bf
     import arm_steady as ast
 
-    code_size, sram_size = code.stat().st_size, sram.stat().st_size
+    code_bytes = code.read_bytes()
+    al.bind(code_bytes, extra={"arm_bulk_tables": sys.modules[__name__]}, strict=True)
+    bulk_sender = find_bulk_sender(code_bytes)
+    code_size, sram_size = len(code_bytes), sram.stat().st_size
     log, phase = BootLog(), ["init"]
     emu = bf.prepare(code, sram)
-    instrument(emu, log, phase, code_size, sram_size)
+    instrument(emu, log, phase, code_size, sram_size, bulk_sender=bulk_sender)
     real_port_capture(emu)
     log.phases.append(("init", len(emu.port_writes)))
     phase[0] = "boot"
