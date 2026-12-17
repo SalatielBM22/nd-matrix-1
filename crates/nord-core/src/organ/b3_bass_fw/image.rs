@@ -337,4 +337,17 @@ pub(in crate::organ) mod tests {
         assert_eq!(img.b3.len(), 1118);
         assert_eq!(format!("{:016x}", fp(&bytes(&img.b3))), "237b7b309a5dc1ba");
     }
+
+    #[test]
+    fn matrix_updates_build_identical_bass_image_and_rows() {
+        crate::dsp_image::test_matrix::for_each_update(|ver, path| {
+            let img =
+                BassImage::from_file(path).unwrap_or_else(|e| panic!("v1.{}: {e}", ver % 100));
+            assert_eq!((img.gen.len(), img.proc.len()), ROWS);
+            assert_eq!(
+                crate::firmware_setting::fnv1a64(img.csv.as_bytes()),
+                IMAGE_FNV
+            );
+        });
+    }
 }

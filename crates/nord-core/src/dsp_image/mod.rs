@@ -13,6 +13,8 @@ pub mod cache;
 pub mod dm_text;
 pub mod ldr;
 pub mod support;
+#[cfg(test)]
+pub(crate) mod test_matrix;
 
 pub use support::{check_pno_support, FwSupport, VERIFIED_OS};
 
