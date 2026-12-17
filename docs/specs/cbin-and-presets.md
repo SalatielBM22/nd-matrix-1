@@ -30,6 +30,34 @@ The bit-level streaming codecs in [`crates/nord-core/src/cbin/bitstream.rs`](../
 - Validate cursor seeks (`set_bit_pos(pos)`) against the total bit length of the payload, returning `CbinError::BitstreamError` if `pos > total_bits`.
 - Guard reads (`read_bits(count)`) and writes (`write_bits(value, count)`) against buffer overruns and enforce the 32-bit word boundary limit (`count <= 32`).
 
+#### 2.3 Sound Manager Bundles (`.ns4pbundle` and other instruments)
+
+Nord Sound Manager ships sound banks as **bundles**: one file holding programs plus the pianos and samples they use. EMPIRICAL (2026-12-03, two bundles from the Nord website, opened with Python `zipfile` and `ns4 backup`): a bundle is the same container as a backup, a PKZIP archive with every entry `ZIP_STORED` (method `0`), no archive comment, and a root `meta.xml`. The manifest root is `<bundle>`, not `<backup>`, and lists each program with the entries it needs:
+
+```xml
+<bundle version="1" product="42" product_version="200" content_version="0" source="-1">
+  <file name="Program/Bank I/Utility Stage.np4p" depCnt="2" dep0="Piano/Electric/EP1 Deep Timbre Lrg 6.0.npno" dep1="Samp Lib/Samp Lib/StudioStrings Leg Vib_KH 3.0.nsmp3"/>
+</bundle>
+```
+
+| Bundle | `product` | Entries | Layout |
+|---|---:|---:|---|
+| `Ondre J Signature EPs Bundle.np4pbundle` (Nord Piano 4) | 42 | 18 | `Program/Bank I/*.np4p`, `Piano/Electric/*.npno`, `Samp Lib/Samp Lib/*.nsmp3`, `meta.xml` |
+| `Parris_Bowens_..._52_MB.nw2pbundle` (Nord Wave 2) | 44 | 40 | `Program/Bank O/*.nw2p` (`depCnt="0"`), `meta.xml` |
+
+| Extension | Instrument | What the GUI lists from it |
+|---|---|---|
+| `.ns4pbundle` | Nord Stage 4 | `.ns4p` programs, `.npno` pianos, `.nsmp4` samples |
+| `.ns3fb` | Nord Stage 3 | `.npno` pianos |
+| `.np4pbundle`, `.np5pbundle` | Nord Piano 4 / 5 | `.npno` pianos |
+| `.ne6pbundle` | Nord Electro 6 | `.npno` pianos |
+| `.ng2pbundle` | Nord Grand 2 | `.npno` pianos |
+| `.nw2pbundle` | Nord Wave 2 | nothing yet (`.nw2p` programs) |
+
+The GUI opens every extension above like a `.ns4b` (`nord-gui/src/file_picker.rs` `LIBRARY_EXTS`: file dialog, drag and drop, Settings window, command line) and lists entries by extension, so the folder names and the `<bundle>` root need no special case; `read_manifest` fails on `<bundle>` and the library shows no version line. A bundle added next to an open backup merges like a second backup (`library/banks.rs`). Tests: `library/bundle_tests.rs`, `file_picker.rs` `nord_bundles_open_as_libraries_and_single_files_do_not`.
+
+ASSUMED: `.ns4pbundle` uses the same `Program/`, `Piano/` and `Samp Lib/` layout with `.ns4p` and `.nsmp4` entries (the Stage 4 bundles at hand are 0.7 to 1.3 GB and were not opened in this check); confirm by opening one in the GUI. Not supported: programs of other instruments (`.np4p`, `.nw2p`, `.ns3f`, ...) and Sample Library 3 (`.nsmp3`) entries, whose formats this project does not decode.
+
 ### Archive Directory Structure (Factory Restore RevK v1.66)
 
 | Directory | Extension | Count | Exact Size (Bytes) | Description |

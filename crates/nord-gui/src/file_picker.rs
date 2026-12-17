@@ -8,8 +8,51 @@
 use crossbeam_channel::{unbounded as channel, Receiver, TryRecvError};
 use std::path::PathBuf;
 
-/// Allowed extensions for the Backup & Sound Library file picker.
-pub const BACKUP_AND_SOUND_EXTS: &[&str] = &["ns4b", "ns4p", "npno", "nsmp4"];
+/// Extensions opened as a sound library (indexed like a `.ns4b`): the Nord Stage 4 backup, the
+/// Nord Sound Manager program bundle (`.ns4pbundle`), and the bundles of other Nord instruments,
+/// whose `.npno` pianos (and any `.ns4p` / `.nsmp4`) are listed. Every one is a `ZIP_STORED`
+/// PKZIP archive with a `meta.xml` manifest (`docs/specs/cbin-and-presets.md` section 2.3).
+/// EMPIRICAL: an `.np4pbundle` and an `.nw2pbundle` from the Nord website open with `ns4 backup`
+/// (18 and 40 entries, all method 0); the `.ns4pbundle` is the same container by the Sound
+/// Manager's own naming, not yet opened here (files over the 400 MB test limit).
+pub const LIBRARY_EXTS: &[&str] = &[
+    "ns4b",
+    "ns4pbundle",
+    "ns3fb",
+    "np4pbundle",
+    "np5pbundle",
+    "ne6pbundle",
+    "ng2pbundle",
+    "nw2pbundle",
+];
+
+/// Allowed extensions for the Backup & Sound Library file picker: the libraries, then the
+/// single program, piano and sample files.
+pub const BACKUP_AND_SOUND_EXTS: &[&str] = &[
+    "ns4b",
+    "ns4pbundle",
+    "ns3fb",
+    "np4pbundle",
+    "np5pbundle",
+    "ne6pbundle",
+    "ng2pbundle",
+    "nw2pbundle",
+    "ns4p",
+    "npno",
+    "nsmp4",
+];
+
+/// `true` when `ext` (without the dot, any case) names a file opened as a sound library.
+pub fn is_library_ext(ext: &str) -> bool {
+    LIBRARY_EXTS.iter().any(|e| e.eq_ignore_ascii_case(ext))
+}
+
+/// `true` when `path` ends in a library extension ([`LIBRARY_EXTS`]).
+pub fn is_library_path(path: &std::path::Path) -> bool {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(is_library_ext)
+}
 
 /// Allowed extensions for the Nord Stage 4 OS Update file picker.
 pub const OS_UPDATE_EXTS: &[&str] = &["zip", "exe", "dmg", "bin"];
@@ -140,6 +183,32 @@ mod tests {
         assert!(OS_UPDATE_EXTS.contains(&"zip"));
         assert!(OS_UPDATE_EXTS.contains(&"exe"));
         assert!(OS_UPDATE_EXTS.contains(&"dmg"));
+    }
+
+    #[test]
+    fn nord_bundles_open_as_libraries_and_single_files_do_not() {
+        for ext in [
+            "ns4b",
+            "NS4B",
+            "ns4pbundle",
+            "Ns4PBundle",
+            "ns3fb",
+            "np4pbundle",
+        ] {
+            assert!(is_library_ext(ext), "{ext}");
+        }
+        for ext in ["ns4p", "npno", "nsmp4", "zip", "exe", ""] {
+            assert!(!is_library_ext(ext), "{ext}");
+        }
+        assert!(is_library_path(std::path::Path::new(
+            "C:/Sons/Filipe_Martins_Signature_Sound_Bank.ns4pbundle"
+        )));
+        assert!(!is_library_path(std::path::Path::new("a.ns4p")));
+        assert!(!is_library_path(std::path::Path::new("ns4pbundle")));
+        // The dialog offers every library type plus the single files.
+        for ext in LIBRARY_EXTS {
+            assert!(BACKUP_AND_SOUND_EXTS.contains(ext), "{ext}");
+        }
     }
 
     #[test]

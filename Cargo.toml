@@ -9,6 +9,7 @@ members = [
     "crates/nord-gui",
     "crates/nord-plugin",
     "crates/nord-panel",
+    "crates/nord-manager",
     "crates/xtask",
 ]
 

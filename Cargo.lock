@@ -2810,6 +2810,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "nord-manager"
+version = "0.1.10"
+dependencies = [
+ "eframe",
+ "nord-core",
+ "rfd",
+ "wayland-sys",
+]
+
+[[package]]
 name = "nord-panel"
 version = "0.1.10"
 
