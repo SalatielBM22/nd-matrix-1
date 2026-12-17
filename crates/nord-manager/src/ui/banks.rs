@@ -91,6 +91,9 @@ impl ManagerApp {
             }
             if ui.button("Clear").clicked() {
                 plan.clear(slot);
+                if self.moving == Some(slot) {
+                    self.moving = None;
+                }
             }
         });
         if self.moving == Some(slot) {

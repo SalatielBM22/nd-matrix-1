@@ -145,6 +145,35 @@ impl Plan {
     pub fn mark_saved(&mut self) {
         self.original = self.slots.clone();
     }
+
+    /// Rebase this plan onto a newly written base library `new_base` produced from `written`.
+    ///
+    /// Slots that still match `written` become clean (pointing into `new_base`); any edits made
+    /// after `written` was snapshotted are preserved and remain dirty.
+    pub fn rebase_on_saved(&mut self, written: &Plan, new_base: &Library) {
+        let fresh = Plan::new(self.base, new_base);
+        let mut next_slots = BTreeMap::new();
+        let mut keys: Vec<SlotId> = self
+            .slots
+            .keys()
+            .chain(written.slots.keys())
+            .chain(fresh.slots.keys())
+            .copied()
+            .collect();
+        keys.sort_unstable();
+        keys.dedup();
+        for k in keys {
+            if self.slots.get(&k) == written.slots.get(&k) {
+                if let Some(s) = fresh.slots.get(&k) {
+                    next_slots.insert(k, s.clone());
+                }
+            } else if let Some(s) = self.slots.get(&k) {
+                next_slots.insert(k, s.clone());
+            }
+        }
+        self.original = fresh.slots;
+        self.slots = next_slots;
+    }
 }
 
 fn valid((bank, loc): SlotId) -> bool {

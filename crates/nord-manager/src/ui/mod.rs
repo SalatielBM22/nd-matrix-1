@@ -69,6 +69,7 @@ impl ManagerApp {
         }
         if self.libs.iter().any(|l| l.path() == Some(path)) {
             self.status = "That file is already open.".into();
+            self.error = None;
             return;
         }
         match Library::open(path) {

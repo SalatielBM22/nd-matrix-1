@@ -45,6 +45,8 @@ pub fn build(picks: &[Pick], libs: &[Library]) -> Result<(Vec<u8>, BundleReport)
     let mut entries: Vec<(String, Vec<u8>)> = Vec::new();
     let mut manifest_lines = Vec::new();
     let mut taken = std::collections::HashSet::new();
+    let mut sound_entries: std::collections::HashMap<String, usize> =
+        std::collections::HashMap::new();
 
     for (i, pick) in picks.iter().enumerate() {
         let lib = libs
@@ -79,8 +81,16 @@ pub fn build(picks: &[Pick], libs: &[Library]) -> Result<(Vec<u8>, BundleReport)
                 continue;
             };
             let dst = dest_path(src, fallback);
-            if taken.insert(dst.clone()) {
-                entries.push((dst.clone(), lib.read(src)?));
+            let data = lib.read(src)?;
+            if let Some(&existing_idx) = sound_entries.get(&dst) {
+                if entries[existing_idx].1 != data {
+                    return Err(ManagerError::SoundPathConflict { path: dst });
+                }
+            } else {
+                taken.insert(dst.clone());
+                let idx = entries.len();
+                entries.push((dst.clone(), data));
+                sound_entries.insert(dst.clone(), idx);
                 report.sounds += 1;
             }
             deps.push(dst);
@@ -101,11 +111,30 @@ pub fn build(picks: &[Pick], libs: &[Library]) -> Result<(Vec<u8>, BundleReport)
     Ok((zip, report))
 }
 
-/// Writes the bundle of `picks` to `dst`.
+/// Writes the bundle of `picks` to `dst` atomically via a temporary sibling file.
 pub fn export(picks: &[Pick], libs: &[Library], dst: &Path) -> Result<BundleReport, ManagerError> {
+    if crate::save::path_is_open(libs, dst) {
+        return Err(ManagerError::DestinationIsOpen(dst.display().to_string()));
+    }
     let (zip, report) = build(picks, libs)?;
-    std::fs::write(dst, zip).map_err(|e| ManagerError::io(dst, e))?;
+    write_atomic(dst, &zip).map_err(|e| ManagerError::io(dst, e))?;
     Ok(report)
+}
+
+fn write_atomic(dst: &Path, data: &[u8]) -> std::io::Result<()> {
+    static COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let seq = COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let file_name = dst.file_name().and_then(|s| s.to_str()).unwrap_or("bundle");
+    let tmp = dst.with_file_name(format!(".{file_name}.tmp-{}-{seq}", std::process::id()));
+    if let Err(e) = std::fs::write(&tmp, data) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(e);
+    }
+    if let Err(e) = std::fs::rename(&tmp, dst) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(e);
+    }
+    Ok(())
 }
 
 /// A pick for program `entry` of `lib` under its own name.
@@ -201,6 +230,43 @@ mod tests {
         let path = std::env::temp_dir().join(format!("ndm-exp-{}.ns4pbundle", std::process::id()));
         let r = export(&[pick(0, "Program/Bank A/Bright.ns4p")], &[base()], &path).unwrap();
         assert_eq!(std::fs::metadata(&path).unwrap().len(), r.bytes);
+        // Exporting over an open library file is refused.
+        let open = Library::open(&path).unwrap();
+        let err = export(&[pick(0, "Program/Bank A/Bright.ns4p")], &[open], &path).unwrap_err();
+        assert!(matches!(err, ManagerError::DestinationIsOpen(_)));
         std::fs::remove_file(&path).ok();
+    }
+
+    #[test]
+    fn conflicting_sound_bytes_at_the_same_path_are_rejected() {
+        use crate::library::fixtures::{archive, program};
+        let p = program(0, 0, None, Some("Pad"));
+        let lib_a = Library::from_bytes(
+            "a.ns4pbundle",
+            archive(&[
+                ("Program/Bank A/One.ns4p", &p),
+                ("Samp Lib/Imported/Pad.nsmp4", b"AAAA"),
+            ]),
+        )
+        .unwrap();
+        let lib_b = Library::from_bytes(
+            "b.ns4pbundle",
+            archive(&[
+                ("Program/Bank A/Two.ns4p", &p),
+                ("Samp Lib/Imported/Pad.nsmp4", b"BBBB"),
+            ]),
+        )
+        .unwrap();
+        let picks = vec![
+            pick(0, "Program/Bank A/One.ns4p"),
+            pick(1, "Program/Bank A/Two.ns4p"),
+        ];
+        let err = build(&picks, &[lib_a, lib_b]).unwrap_err();
+        assert_eq!(
+            err,
+            ManagerError::SoundPathConflict {
+                path: "Samp Lib/Imported/Pad.nsmp4".into()
+            }
+        );
     }
 }

@@ -48,7 +48,9 @@ pub fn edits(plan: &Plan, libs: &[Library]) -> Result<(Vec<EntryEdit>, SaveSumma
         .map(|e| e.name.clone())
         .collect();
 
+    let mut touched_slots = HashSet::new();
     for ((bank, loc), slot) in plan.changes() {
+        touched_slots.insert((bank, loc));
         let Some(slot) = slot else {
             cleared.push((bank, loc));
             summary.cleared += 1;
@@ -66,35 +68,92 @@ pub fn edits(plan: &Plan, libs: &[Library]) -> Result<(Vec<EntryEdit>, SaveSumma
         );
         summary.programs += 1;
         if slot.lib != plan.base {
-            copy_sounds(base, src, &bytes, &mut have, &mut sound_edits, &mut summary)?;
+            copy_sounds(
+                base,
+                plan.base,
+                slot.lib,
+                libs,
+                &bytes,
+                &mut have,
+                &mut sound_edits,
+                &mut summary,
+            )?;
         }
     }
     let mut all = store_edits(&index, &puts, &cleared, &[]);
+    // If the base archive held duplicate `.ns4p` entries on the same header slot, `store_edits`
+    // only removes the first one. Remove any remaining duplicates on touched slots.
+    let mut removed: HashSet<String> = all
+        .iter()
+        .filter_map(|e| match e {
+            EntryEdit::Remove { name } => Some(name.clone()),
+            EntryEdit::Put { .. } => None,
+        })
+        .collect();
+    let put_names: HashSet<String> = all
+        .iter()
+        .filter_map(|e| match e {
+            EntryEdit::Put { name, .. } => Some(name.clone()),
+            EntryEdit::Remove { .. } => None,
+        })
+        .collect();
+    for p in &base.programs {
+        if touched_slots.contains(&(p.bank, p.loc))
+            && !put_names.contains(&p.entry)
+            && removed.insert(p.entry.clone())
+        {
+            all.push(EntryEdit::Remove {
+                name: p.entry.clone(),
+            });
+        }
+    }
     all.extend(sound_edits);
     Ok((all, summary))
 }
 
-/// Adds the pianos / samples of `program` that `base` lacks, read from `src`.
+/// Adds the pianos / samples of `program` that `base` lacks, preferring `libs[src_idx]` and
+/// falling back to any other open library that holds the sound.
+#[allow(clippy::too_many_arguments)]
 fn copy_sounds(
     base: &Library,
-    src: &Library,
+    base_idx: usize,
+    src_idx: usize,
+    libs: &[Library],
     program: &[u8],
     have: &mut HashSet<String>,
     out: &mut Vec<EntryEdit>,
     summary: &mut SaveSummary,
 ) -> Result<(), ManagerError> {
+    let find_piano = |hash: u32| -> Option<(&Library, &str)> {
+        if let Some(e) = libs[src_idx].piano_entry(hash) {
+            return Some((&libs[src_idx], e));
+        }
+        libs.iter()
+            .enumerate()
+            .filter(|&(i, _)| i != src_idx && i != base_idx)
+            .find_map(|(_, l)| l.piano_entry(hash).map(|e| (l, e)))
+    };
+    let find_sample = |hash: u32| -> Option<(&Library, &str)> {
+        if let Some(e) = libs[src_idx].sample_entry(hash) {
+            return Some((&libs[src_idx], e));
+        }
+        libs.iter()
+            .enumerate()
+            .filter(|&(i, _)| i != src_idx && i != base_idx)
+            .find_map(|(_, l)| l.sample_entry(hash).map(|e| (l, e)))
+    };
     let h = SoundHashes::of_bytes(program);
     let pianos = h.pianos.iter().map(|&x| {
         (
             base.piano_entry(x).is_some(),
-            src.piano_entry(x),
+            find_piano(x),
             IMPORTED_PIANO_DIR,
         )
     });
     let samples = h.samples.iter().map(|&x| {
         (
             base.sample_entry(x).is_some(),
-            src.sample_entry(x),
+            find_sample(x),
             IMPORTED_SAMPLE_DIR,
         )
     });
@@ -102,7 +161,7 @@ fn copy_sounds(
         if in_base {
             continue;
         }
-        let Some(entry) = found else {
+        let Some((src_lib, entry)) = found else {
             summary.sounds_missing += 1;
             continue;
         };
@@ -110,11 +169,11 @@ fn copy_sounds(
         if !have.insert(name.clone()) {
             continue; // already copied for another program
         }
-        summary.sound_bytes += src.entry_size(entry);
+        summary.sound_bytes += src_lib.entry_size(entry);
         summary.sounds_added.push(name.clone());
         out.push(EntryEdit::Put {
             name,
-            data: src.read(entry)?,
+            data: src_lib.read(entry)?,
         });
     }
     Ok(())
@@ -148,8 +207,25 @@ fn slot_index(base: &Library) -> SlotIndex {
     }
 }
 
-/// Writes the new backup to `dst` (must differ from the base file).
+/// `true` when `dst` refers to any currently open library file.
+pub(crate) fn path_is_open(libs: &[Library], dst: &Path) -> bool {
+    let dst_canon = std::fs::canonicalize(dst).ok();
+    libs.iter().filter_map(Library::path).any(|p| {
+        if p == dst {
+            return true;
+        }
+        match (&dst_canon, std::fs::canonicalize(p).ok()) {
+            (Some(a), Some(b)) => a == &b,
+            _ => false,
+        }
+    })
+}
+
+/// Writes the new backup to `dst` (must differ from every open source library).
 pub fn save(plan: &Plan, libs: &[Library], dst: &Path) -> Result<SaveSummary, ManagerError> {
+    if path_is_open(libs, dst) {
+        return Err(ManagerError::DestinationIsOpen(dst.display().to_string()));
+    }
     let base = libs.get(plan.base).ok_or(ManagerError::BaseNotOpen)?;
     let src = base.path().ok_or(ManagerError::BaseNotAFile)?;
     let (edits, summary) = edits(plan, libs)?;
@@ -284,5 +360,36 @@ mod tests {
         let mem = vec![base()];
         assert!(save(&Plan::new(0, &mem[0]), &mem, &out).is_err());
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn clearing_a_slot_removes_duplicate_entries_and_resolves_sounds_from_other_libs() {
+        // Base has two entries on A:11.
+        let p0 = program(0, 0, None, None);
+        let dup_base = Library::from_bytes(
+            "dup.ns4b",
+            archive(&[
+                ("Program/Bank A/First.ns4p", &p0),
+                ("Program/Bank A/Second.ns4p", &p0),
+            ]),
+        )
+        .unwrap();
+        // Program in lib 1 needs "Pad Z" which only lives in lib 2 (bundle).
+        let p_need = program(1, 0, None, Some("Pad Z"));
+        let lib1 = Library::from_bytes(
+            "src.ns4pbundle",
+            archive(&[("Program/Bank B/Need.ns4p", &p_need)]),
+        )
+        .unwrap();
+        let libs = vec![dup_base, lib1, bundle()];
+        let mut plan = Plan::new(0, &libs[0]);
+        plan.clear((0, 0));
+        plan.place((1, 0), 1, "Program/Bank B/Need.ns4p", "Need");
+        let (e, s) = edits(&plan, &libs).unwrap();
+        let n = names(&e);
+        assert!(n.contains(&"-Program/Bank A/First.ns4p".to_string()));
+        assert!(n.contains(&"-Program/Bank A/Second.ns4p".to_string()));
+        assert!(n.contains(&"+Samp Lib/Samp Lib/Pad Z.nsmp4".to_string()));
+        assert_eq!(s.sounds_missing, 0);
     }
 }

@@ -24,6 +24,10 @@ pub enum ManagerError {
     NothingChosen,
     /// An export holds more programs than the 8 banks of 64.
     TooManyPrograms { max: usize },
+    /// Two libraries provide different bytes for the same sound archive path.
+    SoundPathConflict { path: String },
+    /// The chosen output file is currently open as a source library.
+    DestinationIsOpen(String),
 }
 
 impl ManagerError {
@@ -60,6 +64,15 @@ impl fmt::Display for ManagerError {
             Self::LibraryClosed(name) => write!(f, "the library of '{name}' was closed"),
             Self::NothingChosen => f.write_str("no program chosen"),
             Self::TooManyPrograms { max } => write!(f, "at most {max} programs"),
+            Self::SoundPathConflict { path } => {
+                write!(f, "two libraries have different sounds at '{path}'")
+            }
+            Self::DestinationIsOpen(path) => {
+                write!(
+                    f,
+                    "'{path}' is open as a source library; choose a different file"
+                )
+            }
         }
     }
 }

@@ -5,30 +5,34 @@ use super::text::{export_message, save_message, suggested_save_name};
 use super::ManagerApp;
 use crate::bundle;
 use crate::error::ManagerError;
+use crate::library::Library;
+use crate::plan::Plan;
 use crate::save;
 use eframe::egui;
 use std::path::Path;
 use std::sync::mpsc::{channel, Receiver};
 use std::time::Duration;
 
-/// What a background job does; decides what a success changes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum JobKind {
-    /// Writes a backup: the pending changes clear only when it succeeds.
-    Save,
-    /// Writes a bundle: the plan is untouched.
-    Export,
+/// Outcome of a completed background job.
+pub(super) enum JobOutcome {
+    /// Backup written and reopened as the new base library alongside the snapshotted plan.
+    Saved {
+        message: String,
+        written_plan: Box<Plan>,
+        new_base: Box<Library>,
+    },
+    /// Bundle exported; the plan is untouched.
+    Exported(String),
 }
 
-/// A running background job and the channel its message comes back on.
+/// A running background job and the channel its outcome comes back on.
 pub(super) struct Job {
-    kind: JobKind,
-    done: Receiver<Result<String, ManagerError>>,
+    done: Receiver<Result<JobOutcome, ManagerError>>,
 }
 
 impl Job {
-    pub(super) fn new(kind: JobKind, done: Receiver<Result<String, ManagerError>>) -> Self {
-        Self { kind, done }
+    pub(super) fn new(done: Receiver<Result<JobOutcome, ManagerError>>) -> Self {
+        Self { done }
     }
 }
 
@@ -48,14 +52,27 @@ impl ManagerApp {
         let Some(dst) = dialog.save_file() else {
             return;
         };
+        if save::path_is_open(&self.libs, &dst) {
+            self.error =
+                Some(ManagerError::DestinationIsOpen(dst.display().to_string()).to_string());
+            return;
+        }
         let libs = self.libs.clone();
         let (tx, rx) = channel();
         std::thread::spawn(move || {
-            let result = save::save(&plan, &libs, &dst).map(|s| save_message(&s, &dst));
+            let result = save::save(&plan, &libs, &dst).and_then(|s| {
+                let new_base = Library::open(&dst)?;
+                Ok(JobOutcome::Saved {
+                    message: save_message(&s, &dst),
+                    written_plan: Box::new(plan),
+                    new_base: Box::new(new_base),
+                })
+            });
             let _ = tx.send(result);
         });
-        self.job = Some(Job::new(JobKind::Save, rx));
+        self.job = Some(Job::new(rx));
         self.status = "Saving the backup... (this can take a few minutes)".into();
+        self.error = None;
     }
 
     /// Asks for a destination and writes the chosen programs as a bundle in the background.
@@ -68,26 +85,46 @@ impl ManagerApp {
         else {
             return;
         };
+        if save::path_is_open(&self.libs, &dst) {
+            self.error =
+                Some(ManagerError::DestinationIsOpen(dst.display().to_string()).to_string());
+            return;
+        }
         let libs = self.libs.clone();
         let (tx, rx) = channel();
         std::thread::spawn(move || {
-            let result = bundle::export(&picks, &libs, &dst).map(|r| export_message(&r, &dst));
+            let result = bundle::export(&picks, &libs, &dst)
+                .map(|r| JobOutcome::Exported(export_message(&r, &dst)));
             let _ = tx.send(result);
         });
-        self.job = Some(Job::new(JobKind::Export, rx));
+        self.job = Some(Job::new(rx));
         self.status = "Exporting the bundle...".into();
+        self.error = None;
     }
 
     /// Applies the result of the running job, if it has finished.
     pub(super) fn poll_job(&mut self, ctx: &egui::Context) {
         let Some(job) = &self.job else { return };
         match job.done.try_recv() {
-            Ok(Ok(message)) => {
-                if job.kind == JobKind::Save {
-                    if let Some(plan) = &mut self.plan {
-                        plan.mark_saved();
+            Ok(Ok(JobOutcome::Saved {
+                message,
+                written_plan,
+                new_base,
+            })) => {
+                let base_idx = written_plan.base;
+                if let Some(slot) = self.libs.get_mut(base_idx) {
+                    *slot = *new_base;
+                }
+                if let Some(plan) = &mut self.plan {
+                    if let Some(base_lib) = self.libs.get(plan.base) {
+                        plan.rebase_on_saved(&written_plan, base_lib);
                     }
                 }
+                self.status = message;
+                self.error = None;
+                self.job = None;
+            }
+            Ok(Ok(JobOutcome::Exported(message))) => {
                 self.status = message;
                 self.error = None;
                 self.job = None;
@@ -111,7 +148,7 @@ impl ManagerApp {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::library::fixtures::base;
+    use crate::library::fixtures::{archive, base, program};
     use crate::plan::Plan;
 
     fn dirty_app() -> ManagerApp {
@@ -124,22 +161,45 @@ mod tests {
     }
 
     #[test]
-    fn a_finished_save_clears_the_pending_changes() {
+    fn a_finished_save_updates_the_base_and_keeps_concurrent_edits_dirty() {
         let mut app = dirty_app();
+        let written_plan = app.plan.clone().unwrap();
+        // Simulate the newly written backup on disk (only Bright at A:12 remains).
+        let p = program(0, 1, None, None);
+        let new_base =
+            Library::from_bytes("out.ns4b", archive(&[("Program/Bank A/Bright.ns4p", &p)]))
+                .unwrap();
+
+        // User edits A:12 while the save is still running in the background.
+        app.plan.as_mut().unwrap().rename((0, 1), "Bright Live");
+
         let (tx, rx) = channel();
-        app.job = Some(Job::new(JobKind::Save, rx));
-        tx.send(Ok("Saved.".to_string())).unwrap();
+        app.job = Some(Job::new(rx));
+        tx.send(Ok(JobOutcome::Saved {
+            message: "Saved.".to_string(),
+            written_plan: Box::new(written_plan),
+            new_base: Box::new(new_base),
+        }))
+        .unwrap();
         app.poll_job(&egui::Context::default());
+
         assert!(app.job.is_none());
         assert_eq!(app.status, "Saved.");
-        assert!(!app.plan.as_ref().unwrap().is_dirty());
+        assert_eq!(app.libs[0].label, "out.ns4b");
+        let plan = app.plan.as_ref().unwrap();
+        // A:11 clear is now baked into the new base (clean), while A:12 rename stays dirty!
+        assert!(plan.get((0, 0)).is_none());
+        assert_eq!(plan.get((0, 1)).unwrap().name, "Bright Live");
+        assert!(plan.is_dirty());
+        assert_eq!(plan.changes().len(), 1);
+        assert_eq!(plan.changes()[0].0, (0, 1));
     }
 
     #[test]
     fn a_failed_save_keeps_the_changes_and_shows_the_error() {
         let mut app = dirty_app();
         let (tx, rx) = channel();
-        app.job = Some(Job::new(JobKind::Save, rx));
+        app.job = Some(Job::new(rx));
         tx.send(Err(ManagerError::BaseNotAFile)).unwrap();
         app.poll_job(&egui::Context::default());
         assert!(app.job.is_none());
@@ -151,8 +211,9 @@ mod tests {
     fn a_finished_export_leaves_the_plan_alone() {
         let mut app = dirty_app();
         let (tx, rx) = channel();
-        app.job = Some(Job::new(JobKind::Export, rx));
-        tx.send(Ok("Bundle saved.".to_string())).unwrap();
+        app.job = Some(Job::new(rx));
+        tx.send(Ok(JobOutcome::Exported("Bundle saved.".to_string())))
+            .unwrap();
         app.poll_job(&egui::Context::default());
         assert!(app.plan.as_ref().unwrap().is_dirty());
     }
@@ -160,8 +221,8 @@ mod tests {
     #[test]
     fn a_running_job_stays_and_a_dead_one_is_reported() {
         let mut app = dirty_app();
-        let (tx, rx) = channel::<Result<String, ManagerError>>();
-        app.job = Some(Job::new(JobKind::Save, rx));
+        let (tx, rx) = channel::<Result<JobOutcome, ManagerError>>();
+        app.job = Some(Job::new(rx));
         app.poll_job(&egui::Context::default());
         assert!(app.job.is_some(), "still running");
         drop(tx);
