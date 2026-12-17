@@ -13,7 +13,7 @@
 | 3 | In the native `B3Wheels` render the band holds a component that does **not** scale with the organ level `K = 2.8`: `--organ-level firmware` lowers the 2-8 kHz share by `7.3` to `8.8` dB (`K` is `+8.94` dB) in nine programs and by `0.0` to `-0.7` dB in the programs whose band is signal. The unscaled part is `-69 dB` RMS, `30 dB` under the signal, its band share is `-6 dB` (the first 10 ms hold the key click at `-31 dB`) | EMPIRICAL (`b3w` against `b3w_k` on `Jazz Split`: `x_K = K s + n`, `n = (K x - x_K) / (K - 1)`) |
 | 4 | So the census compared the native render **without `K`**: the signal sat 9 dB low, the unscaled floor filled the share of the floor programs (`+5` to `+19` dB "too bright") and the tail's `-3` to `-7.5` dB shift (it adds low-frequency energy, level `+4.5` dB, and no 2-8 kHz energy) moved them all by about the same amount. For the programs whose band is signal the share was right before the tail and `-5` to `-8` dB after it. Same tail, different starting point | EMPIRICAL (share shift of the tail: `-3.0` to `-7.5` dB in 13 programs, `-0.0` and `-0.2` in `Old Forest` (rotary off) and `Meditation II`, `+10.7` in `70s Rock`) |
 | 5 | With `K` the mean level gap of `B3Wheels + --leslie firmware + tail` goes from `-9.10` to **`-1.78 dB`** (MAE `2.97`) and the mean 2-8 kHz share error from `+5.18` to `+1.14 dB` (MAE `6.29`). `--organ-level firmware` is the existing wiring: D225's own criterion already includes it, the census just ran without it. **No engine change is needed or made** | EMPIRICAL (16 programs) |
-| 6 | What stays after `K`: in the four signal programs the native 2-8 kHz band is **`7.7` to `9.2` dB below the LLE in absolute terms (`Dual Samba`, `Fast`, is `+2.2`)** (level + share), with the tail (`7.5` to `10.1` without), so it is not the cabinet tail (it adds none above 2 kHz). The low partials are at level; the high drawbar partials (`1'` to `2'`, 2.1 to 1.0 kHz) read about 8 dB weak against the `8'`. Candidate: the high-drawbar weights of the B3Wheels sum or a Leslie horn/drum lane gain. Not isolated | EMPIRICAL (number), ASSUMED (cause) |
+| 6 | What stays after `K`: in the four signal programs the native 2-8 kHz band is `7.7` to `9.2` dB below the LLE in absolute terms (level + share), with and without the tail. **It is the native Leslie stage, not the B3Wheels sum** (section 4): with the rotary off the LLE shares are matched within `-2.1` to `+2.1` dB and the absolute shortfall is `3.6` to `4.5` dB (the level of `K`); the LLE Leslie leaves share and level unchanged (`-0.2` to `+2.4` dB share, `-2.1` to `+0.1` dB level) while native `--leslie firmware` + tail lowers the share by `4.5` to `6.7` dB and raises the level by `0.8` to `2.0` dB | EMPIRICAL (LLE runs with the rotary off, section 4) |
 | 7 | `70s Rock` is a different case: the share error is `-1.2` before the tail, `+9.4` with it and `+20.1` with `K` (it grows with level) and flips to `-14.1` with `--amp-path engine` (`+tail +K`). The cause is the firmware **amp drive stage** (`amp` on, drive `5.98`), not the Leslie; the default engine path has the same excess (`+34.4`) and the default with `--amp-path engine` `+9.5`. `Meditation II` (organ + sample layer) is `+16` to `+20` dB in every variant, including the default: the sample layer, not the organ | EMPIRICAL |
 
 ## 2. The 16 programs against the LLE `pno1` lane
@@ -63,19 +63,32 @@ The `-13.23`, `+8.44`, `-9.10` and `+5.18` rows reproduce the [tail census](b3-l
 
 1. **If `B3Wheels` is flipped, flip it with `K`** (`--organ-level firmware` resolving for `B3Wheels`, as D225's criterion already says) and **with the engine rotary**: `b3w + K` is within `0.13` dB of the tail row on mean level (`-1.65` against `-1.78`, MAE `3.85` against `2.97`) and the best `B3Wheels` row on share without the two outliers (`-2.05`, MAE `2.76` against `+5.10` / `6.02` for `default`).
 2. **Do not make `--leslie firmware` + tail part of that flip.** The tail moves the mean level error by `-0.13` dB against `b3w + K` and gives no share gain (`+1.14` against `+1.18`, MAE `6.29` against `5.38`), costs 71 M MAC/s, and its coefficients are a local boot capture (D128, D306), so a default cannot depend on it.
-3. **The evidence is not unanimous, so the flip stays the owner's call.** `default` is closer on level (MAE `3.34` against `3.85`) and the hardware clip disagrees both ways ([D225](../DECISIONS.md#d225-organ-presence-gap-re-run-on-the-merged-note-stream-b3wheels-stays-opt-in-flip-criterion-proposed): merged B3 Chords `4.04` Legacy against `7.22` for `bw+r+l`, Old Forest the other way; the firmware Leslie scores worse than the engine rotary against the clip, [b3-leslie-native-vs-lle](b3-leslie-native-vs-lle.md) row 4). This table is one note C4 velocity 100 per program against one lane, so it measures spectrum and level at one point, not chords or release.
-4. What would change the call: the 8 dB high-drawbar deficit of finding 6 (it hits exactly the bright registrations a player hears), the amp stage of `70s Rock`, and a second hardware clip of a B3 with high drawbars.
+3. **The evidence is not unanimous, so the flip stays the owner's call.** `default` is closer on level (MAE `3.34` against `3.85`) while `b3w + K` is closer on share. The only oracle used here is the LLE (firmware); recordings of the hardware are not used. This table is one note C4 velocity 100 per program against one lane, so it measures spectrum and level at one point, not chords or release.
+4. What would change the call: the 8 dB high-drawbar deficit of finding 6 (it hits exactly the bright registrations a player hears) and the amp stage of `70s Rock`; both are to be explained from the firmware.
 
-## 4. What stays open
+## 4. LLE-only decomposition: the same programs with the rotary off
+
+Method: the ARM recalls the program from the `.ns4p`; clearing bit `0x80` of byte 103 of the factory file (the rotary flag; `ns4 convert` round-trips are not accepted by the ARM, the LLE then plays the default program) gives the LLE `pno1` lane of the dry organ, same note and window. Native renders use the same patched file (rotary off). Data: [b3-dry-lle.csv](data/b3-dry-lle.csv) (16 programs).
+
+| Program (signal programs) | LLE Leslie minus dry: level / share | native `b3w+K` dry to `+Leslie+tail+K`: level / share |
+|---|---|---|
+| Reggae | `+0.1 / -0.2` | `+0.8 / -4.5` |
+| Praise Split | `-1.2 / +1.5` | `+0.9 / -5.4` |
+| The Gospel II | `-2.1 / +2.4` | `+1.2 / -5.9` |
+| Squabble | `-0.3 / +0.4` | `+2.0 / -6.7` |
+
+Dry (rotary off, 16 programs, native minus LLE): `b3w + K` level `-2.84` dB (MAE `3.91`), 2-8 kHz share `+2.55` (MAE `4.60`), absolute 2-8 kHz `-0.29` dB mean; `default` level `+0.03` (MAE `2.66`), share `+9.68` (MAE `10.12`). In the four signal programs the dry `b3w + K` share error is `-2.1`, `+1.0`, `+2.1`, `-0.5` dB: the drawbar partials and their balance are right; the `3.6` to `4.5` dB absolute shortfall equals the level (`K` is low by about `4` dB for these four, `2.8` is a mean over programs). So the high-drawbar deficit of finding 6 splits into about `4` dB of `K` and about `5` dB of Leslie-stage tilt.
+
+## 5. What stays open
 
 - The origin of the K-independent 2-8 kHz component (finding 3, `-69 dB` RMS, band share `-6 dB`). Not isolated here: the key click (`organ/keyclick.rs`, ASSUMED constants, TD-04) is in the first 10 ms but the component persists at `-62` to `-71 dB` to 0.3 s. After `K` and the tail the absolute 2-8 kHz level of the nine floor programs is `-2.0` dB mean against the LLE (`-6.7` to `+11.0`, `Windhoek B3 II` the high one), so the component is about the size the LLE shows in total there; whether it is the same physical component is ASSUMED.
-- The 8 dB absolute shortfall at 1 to 2.1 kHz partials with high drawbars (finding 6) and the amp drive stage of `70s Rock` (finding 7).
+- The share tilt of the native firmware Leslie + tail (finding 6): the firmware word or lane gain that keeps the LLE Leslie share-neutral is not identified; the amp drive stage of `70s Rock` (finding 7).
 - No 27-program reference: the census reproduces 20 B3 programs, 16 with an LLE `pno1` capture; the 4 on other lanes have none in this setup.
 
 ## Implications and follow-ups
 
 1. The "five dark programs" are a measurement artefact of comparing without `K` plus a real, separate 2-8 kHz signal deficit; the tail is not the cause and needs no change.
-2. Next measurement: the `K`-scaled `B3Wheels` partial table per drawbar against the LLE (the per-band error of `1'` to `2'` for the four signal programs) to decide between drawbar weights and a Leslie horn gain.
+2. Next: find in the firmware what keeps the LLE Leslie output level- and share-neutral against the dry lane (the lane mixer sends and the Leslie element words `E-28..E-25`, [b3-leslie-lane-mixer](b3-leslie-lane-mixer.md)) and why the native stage plus tail tilts `-4.5` to `-6.7` dB; implement that word in the core once it is named. No core change is made here because no firmware word is identified yet.
 3. Re-run [`tools/b3_flip_table.py`](../../tools/b3_flip_table.py) whenever the `B3Wheels` source, the tail or `K` changes; the table is the flip evidence.
 
 ## Reproduce

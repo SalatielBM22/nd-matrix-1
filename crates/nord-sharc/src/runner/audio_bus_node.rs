@@ -16,6 +16,12 @@ use crate::core::Core;
 
 /// Bus port that feeds the SMP serial receive frames of FX Core1.
 pub const SMP_FX_PORT: u32 = 1;
+/// Bus port that feeds synth/layer B frames into FX Core1 (`base + 0x08`, summed into `DM(0xC0460)`,
+/// VERIFIED in `FX/core1_sram.bin` `0x121394..0x121694`).
+pub const LAYER_B_FX_PORT: u32 = 2;
+/// Bus port that feeds synth/layer C frames into FX Core1 (`base + 0x10`, summed into `DM(0xC0468)`,
+/// VERIFIED in `FX/core1_sram.bin` `0x121394..0x121694`).
+pub const LAYER_C_FX_PORT: u32 = 3;
 
 /// First word of the FX1 SPORT receive block that `SMP_FX_PORT` frames are written to.
 ///
@@ -184,8 +190,21 @@ impl BusNode for CoreNode {
             }
         }
         for (port, frames) in ports {
-            if *port == SMP_FX_PORT {
-                write_smp_tdm_frames(&mut self.job.core, FX1_SMP_RECEIVE_BASE, frames);
+            match *port {
+                SMP_FX_PORT => {
+                    write_smp_tdm_frames(&mut self.job.core, FX1_SMP_RECEIVE_BASE, frames);
+                }
+                LAYER_B_FX_PORT => {
+                    if let Some((base, _)) = self.input {
+                        write_frames(&mut self.job.core, base + 0x08, frames);
+                    }
+                }
+                LAYER_C_FX_PORT => {
+                    if let Some((base, _)) = self.input {
+                        write_frames(&mut self.job.core, base + 0x10, frames);
+                    }
+                }
+                _ => {}
             }
         }
         let (steps, idle) = self.job.run_pass();
@@ -421,5 +440,31 @@ mod tests {
         let mut bus = AudioBus::new(vec![Box::new(n)], vec![]).unwrap();
         let e = bus.run_tick().unwrap_err();
         assert!(e.contains("stuck: pass 0 did not return"), "{e}");
+    }
+
+    #[test]
+    fn layer_b_and_c_fx_ports_write_strip_offsets_8_and_16() {
+        let mut n = CoreNode::new(
+            job("fx1", 0xC_02C1),
+            Some((0xC_01BC, 2)),
+            OutTap::Block {
+                base: 0xB_0300,
+                frames: 2,
+                sign: 1.0,
+            },
+            1,
+        );
+        let b = [[0.25, -0.25], [0.5, -0.5]];
+        let c = [[0.75, -0.75], [0.125, -0.125]];
+        n.run_pass_with_ports(
+            &[[0.0, 0.0]; 2],
+            &[(LAYER_B_FX_PORT, &b), (LAYER_C_FX_PORT, &c)],
+        )
+        .unwrap();
+        let core = n.core_mut().unwrap();
+        assert_eq!(core.dm_read(0xC_01BC + 0x08), Ok(0.25f32.to_bits()));
+        assert_eq!(core.dm_read(0xC_01BC + 0x09), Ok((-0.25f32).to_bits()));
+        assert_eq!(core.dm_read(0xC_01BC + 0x10), Ok(0.75f32.to_bits()));
+        assert_eq!(core.dm_read(0xC_01BC + 0x11), Ok((-0.75f32).to_bits()));
     }
 }

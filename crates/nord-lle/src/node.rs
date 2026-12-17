@@ -235,11 +235,19 @@ impl BusNode for TierNode {
     }
 
     fn run_pass(&mut self, input: &[Frame]) -> Result<Vec<Frame>, String> {
+        self.run_pass_with_ports(input, &[])
+    }
+
+    fn run_pass_with_ports(
+        &mut self,
+        input: &[Frame],
+        ports: &[(u32, &[Frame])],
+    ) -> Result<Vec<Frame>, String> {
         self.sync()?;
         let t = Instant::now();
         let out = match &mut self.body {
-            Body::Pass(n) => n.run_pass(input),
-            Body::Other(n) => n.run_pass(input),
+            Body::Pass(n) => n.run_pass_with_ports(input, ports),
+            Body::Other(n) => n.run_pass_with_ports(input, ports),
         };
         let ns = t.elapsed().as_nanos() as u64;
         let split = self.banked.plus(&self.live_split());
@@ -256,6 +264,20 @@ impl BusNode for TierNode {
         match &mut self.body {
             Body::Pass(n) => n.post(word1, word2),
             Body::Other(n) => n.post(word1, word2),
+        }
+    }
+
+    fn port_output(&self, port: u32) -> &[Frame] {
+        match &self.body {
+            Body::Pass(n) => n.port_output(port),
+            Body::Other(n) => n.port_output(port),
+        }
+    }
+
+    fn set_layer_ports(&mut self, on: bool) -> bool {
+        match &mut self.body {
+            Body::Pass(n) => n.set_layer_ports(on),
+            Body::Other(n) => n.set_layer_ports(on),
         }
     }
 }
@@ -349,5 +371,57 @@ mod tests {
             assert_eq!(r.native_active, r.uop.steps_native > 0, "{r:?}");
             assert_eq!(r.requested, SharcTier::Native);
         }
+    }
+
+    #[test]
+    fn other_node_forwards_layer_ports_and_run_pass_with_ports() {
+        type PortLog = Arc<std::sync::Mutex<Vec<(u32, Vec<Frame>)>>>;
+        let saw_ports: PortLog = Arc::new(std::sync::Mutex::new(Vec::new()));
+        struct Ported {
+            layer_ports: bool,
+            port_out: Vec<Frame>,
+            saw_ports: PortLog,
+        }
+        impl BusNode for Ported {
+            fn in_frames(&self) -> usize {
+                0
+            }
+            fn run_pass(&mut self, _: &[Frame]) -> Result<Vec<Frame>, String> {
+                Ok(vec![[0.1, -0.1]])
+            }
+            fn run_pass_with_ports(
+                &mut self,
+                input: &[Frame],
+                ports: &[(u32, &[Frame])],
+            ) -> Result<Vec<Frame>, String> {
+                *self.saw_ports.lock().unwrap() =
+                    ports.iter().map(|(p, f)| (*p, f.to_vec())).collect();
+                self.run_pass(input)
+            }
+            fn port_output(&self, port: u32) -> &[Frame] {
+                if self.layer_ports && port == 7 {
+                    &self.port_out
+                } else {
+                    &[]
+                }
+            }
+            fn set_layer_ports(&mut self, on: bool) -> bool {
+                self.layer_ports = on;
+                true
+            }
+        }
+
+        let (mut n, _) = TierNode::other(Box::new(Ported {
+            layer_ports: false,
+            port_out: vec![[0.5, -0.5]],
+            saw_ports: saw_ports.clone(),
+        }));
+        assert!(n.port_output(7).is_empty());
+        assert!(n.set_layer_ports(true));
+        assert_eq!(n.port_output(7), &[[0.5, -0.5]]);
+        let extra = [[0.25, -0.25]];
+        let out = n.run_pass_with_ports(&[], &[(9, &extra)]).unwrap();
+        assert_eq!(out, vec![[0.1, -0.1]]);
+        assert_eq!(*saw_ports.lock().unwrap(), vec![(9, vec![[0.25, -0.25]])]);
     }
 }

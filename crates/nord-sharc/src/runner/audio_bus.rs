@@ -81,6 +81,14 @@ pub trait BusNode {
     fn post(&mut self, _word1: u32, _word2: u32) -> bool {
         false
     }
+    /// Frames produced on auxiliary output port `port` during the last pass (empty by default).
+    fn port_output(&self, _port: u32) -> &[Frame] {
+        &[]
+    }
+    /// Opts an SY node in or out of recording per-layer output ports (words 2..3 and 4..5).
+    fn set_layer_ports(&mut self, _on: bool) -> bool {
+        false
+    }
 }
 
 /// Where a route delivers.
@@ -102,6 +110,16 @@ pub struct Route {
     pub gain: f32,
 }
 
+/// Auxiliary port-to-destination connection: output port `from_port` of node `from` times `gain`
+/// into `to` (opt-in per-layer routing, bean `ns4-n14d`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PortRoute {
+    pub from: usize,
+    pub from_port: u32,
+    pub to: Dest,
+    pub gain: f32,
+}
+
 /// The host stereo output.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Stereo {
@@ -113,6 +131,7 @@ pub struct Stereo {
 pub struct AudioBus {
     nodes: Vec<Box<dyn BusNode>>,
     routes: Vec<Route>,
+    port_routes: Vec<PortRoute>,
     fifos: Vec<VecDeque<Frame>>,
     port_fifos: Vec<std::collections::BTreeMap<u32, VecDeque<Frame>>>,
     /// The system output so far.
@@ -202,9 +221,29 @@ impl AudioBus {
             node_levels: vec![NodeLevels::default(); n],
             nodes,
             routes,
+            port_routes: Vec::new(),
             host: Stereo::default(),
             tick: 0,
         })
+    }
+
+    /// Adds an opt-in [`PortRoute`] (validates node indices and ensures any target port FIFO).
+    pub fn add_port_route(&mut self, route: PortRoute) -> Result<(), String> {
+        let n = self.nodes.len();
+        let bad = |i: usize| format!("port route {route:?}: node {i} does not exist ({n} nodes)");
+        if route.from >= n {
+            return Err(bad(route.from));
+        }
+        if let Some(t) = route.to.node() {
+            if t >= n {
+                return Err(bad(t));
+            }
+        }
+        if let Dest::NodePort { node, port } = route.to {
+            self.port_fifos[node].entry(port).or_default();
+        }
+        self.port_routes.push(route);
+        Ok(())
     }
 
     /// Frames waiting in the input FIFO of node `n`.
@@ -285,17 +324,15 @@ impl AudioBus {
             let Some(out) = &produced[r.from] else {
                 continue;
             };
-            let acc = match r.to {
-                Dest::Node(t) => &mut to_node[t],
-                Dest::NodePort { node, port } => to_ports[node].entry(port).or_default(),
-                Dest::Host => &mut to_host,
-            };
-            if acc.len() < out.len() {
-                acc.resize(out.len(), [0.0; 2]);
+            accumulate_route(out, r.to, r.gain, &mut to_node, &mut to_ports, &mut to_host);
+        }
+        for r in &self.port_routes {
+            if produced[r.from].is_none() {
+                continue;
             }
-            for (a, f) in acc.iter_mut().zip(out) {
-                a[0] += r.gain * f[0];
-                a[1] += r.gain * f[1];
+            let out = self.nodes[r.from].port_output(r.from_port);
+            if !out.is_empty() {
+                accumulate_route(out, r.to, r.gain, &mut to_node, &mut to_ports, &mut to_host);
             }
         }
         for (fifo, frames) in self.fifos.iter_mut().zip(to_node) {
@@ -322,6 +359,28 @@ impl AudioBus {
     /// The nodes, for inspection after a run.
     pub fn nodes_mut(&mut self) -> &mut [Box<dyn BusNode>] {
         &mut self.nodes
+    }
+}
+
+fn accumulate_route(
+    out: &[Frame],
+    to: Dest,
+    gain: f32,
+    to_node: &mut [Vec<Frame>],
+    to_ports: &mut [std::collections::BTreeMap<u32, Vec<Frame>>],
+    to_host: &mut Vec<Frame>,
+) {
+    let acc = match to {
+        Dest::Node(t) => &mut to_node[t],
+        Dest::NodePort { node, port } => to_ports[node].entry(port).or_default(),
+        Dest::Host => to_host,
+    };
+    if acc.len() < out.len() {
+        acc.resize(out.len(), [0.0; 2]);
+    }
+    for (a, f) in acc.iter_mut().zip(out) {
+        a[0] += gain * f[0];
+        a[1] += gain * f[1];
     }
 }
 

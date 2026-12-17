@@ -14,9 +14,9 @@
 //! runs every second tick. VERIFIED: 4 frames per FX pass (`fx_run.rs`) and 2 frames per tone pass
 //! (`pno-full-pass.md` s1). ASSUMED: which tone chip feeds which FX input and that Core1 feeds
 //! Core2: the routes are the caller's (`A>B[:GAIN]`, `B` = `host`), nothing is wired by default.
-use super::audio_bus::{AudioBus, BusNode, Dest, Route};
-use super::audio_bus_node::{CoreNode, OutTap};
-use super::audio_bus_sy::SyNode;
+use super::audio_bus::{AudioBus, BusNode, Dest, PortRoute, Route};
+use super::audio_bus_node::{CoreNode, OutTap, LAYER_B_FX_PORT, LAYER_C_FX_PORT};
+use super::audio_bus_sy::{SyNode, SY_LAYER_B_PORT, SY_LAYER_C_PORT};
 use super::live_presets::{boot_core, preset_named, Preset};
 use super::live_sy::SyModel;
 use super::msg::{parse_msg_text, Msg};
@@ -156,6 +156,69 @@ pub fn build_bus(
     AudioBus::new(nodes, routes)
 }
 
+/// Opt-in environment flag `NS4_LLE_SY_LAYERS` (`1` / `true` / `on`; default off): routes SY
+/// frame words 2..3 (layer B) and 4..5 (layer C) into FX1's layer B and C inputs.
+pub fn sy_layers_enabled() -> bool {
+    parse_flag(std::env::var("NS4_LLE_SY_LAYERS").ok().as_deref())
+}
+
+fn parse_flag(v: Option<&str>) -> bool {
+    matches!(
+        v.map(str::trim).map(str::to_ascii_lowercase).as_deref(),
+        Some("1" | "true" | "on")
+    )
+}
+
+/// Port routes for SY layer B (words 2..3) and layer C (words 4..5) into an FX core's layer B
+/// (`+0x08` -> `0xC0460`) and layer C (`+0x10` -> `0xC0468`) inputs.
+pub fn sy_layer_routes(sy: usize, fx: usize) -> [PortRoute; 2] {
+    [
+        PortRoute {
+            from: sy,
+            from_port: SY_LAYER_B_PORT,
+            to: Dest::NodePort {
+                node: fx,
+                port: LAYER_B_FX_PORT,
+            },
+            gain: 1.0,
+        },
+        PortRoute {
+            from: sy,
+            from_port: SY_LAYER_C_PORT,
+            to: Dest::NodePort {
+                node: fx,
+                port: LAYER_C_FX_PORT,
+            },
+            gain: 1.0,
+        },
+    ]
+}
+
+/// Opts `sy_name` into per-layer output ports and routes its layer B and C pairs to `fx_name`
+/// on `bus`. Default `build_bus` leaves them unwired.
+pub fn enable_sy_layer_routes(
+    bus: &mut AudioBus,
+    names: &[String],
+    sy_name: &str,
+    fx_name: &str,
+) -> Result<(), String> {
+    let find = |n: &str| {
+        names
+            .iter()
+            .position(|x| x == n)
+            .ok_or_else(|| format!("sy layer routes: no node named {n:?}"))
+    };
+    let sy = find(sy_name)?;
+    let fx = find(fx_name)?;
+    if !bus.nodes_mut()[sy].set_layer_ports(true) {
+        return Err(format!("sy layer routes: {sy_name:?} is not an SY node"));
+    }
+    for r in sy_layer_routes(sy, fx) {
+        bus.add_port_route(r)?;
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
@@ -230,5 +293,84 @@ mod tests {
     fn a_bus_needs_resolvable_routes() {
         let b = build_bus(&names(), vec![], &["org>fx1".to_string()]);
         assert!(b.is_err(), "two names but no nodes");
+    }
+
+    #[test]
+    fn sy_layers_flag_is_opt_in_and_routes_layer_pairs_to_fx_inputs() {
+        assert!(!parse_flag(None) && !parse_flag(Some("0")) && !parse_flag(Some("false")));
+        assert!(parse_flag(Some("1")) && parse_flag(Some("true")) && parse_flag(Some("ON")));
+
+        let mut data = vec![0u8; 0x24_0000 + 2 * 12 * 20];
+        for v in 0..20usize {
+            let at = 0x24_0000 + 2 * 12 * v;
+            for (k, p) in [0x0bbeu16, 1, 1].iter().enumerate() {
+                data[at + 2 * k..at + 2 * k + 2].copy_from_slice(&p.to_le_bytes());
+            }
+        }
+        let mut sy_core = Core::new(&data);
+        sy_core.pc = 0x12_0000 + 3 * 100;
+        sy_core.mode1 |= 1 << 12;
+        sy_core.write_ureg(0x7D, 1 << 10);
+        sy_core.dm_write(0x9_32CA + 2, 0.25f32.to_bits()).unwrap();
+        sy_core
+            .dm_write(0x9_32CA + 3, (-0.25f32).to_bits())
+            .unwrap();
+        sy_core.dm_write(0x9_32CA + 4, 0.5f32.to_bits()).unwrap();
+        sy_core.dm_write(0x9_32CA + 5, (-0.5f32).to_bits()).unwrap();
+
+        let sy_node = SyNode::new("sy", sy_core, SyModel::new(2), vec![], 1);
+        let fx_preset = preset_named("fx1").unwrap();
+        let fx_cfg = fx_preset.fx.unwrap();
+        let mut fx_core =
+            crate::core::support::core_with(&[0x9004, 0x0000, 0x06be, 0x0012, 0x0000]);
+        fx_core.i[0] = 0xC_02C1;
+        let fx_job = PassJob {
+            name: "fx1".into(),
+            core: fx_core,
+            cfg: crate::runner::pass::PassConfig {
+                trigger: 0xC_02C1,
+                idle_pc: 0x12_0002,
+                max_steps: 100,
+                irq: None,
+            },
+            msgs: Vec::new(),
+            msg_base: 0,
+            ping_pong: None,
+            fx: None,
+            isr: None,
+            engine: Engine::Interp,
+        };
+        let fx_node = CoreNode::new(
+            fx_job,
+            Some((fx_cfg.input_base, FX_FRAMES)),
+            OutTap::of_fx(&fx_cfg),
+            FX_EVERY,
+        );
+        let names = vec!["sy".to_string(), "fx1".to_string()];
+        let mut bus = build_bus(
+            &names,
+            vec![Box::new(sy_node), Box::new(fx_node)],
+            &["sy>fx1".to_string()],
+        )
+        .unwrap();
+
+        // Bad node names / non-SY source fail cleanly.
+        assert!(enable_sy_layer_routes(&mut bus, &names, "missing", "fx1").is_err());
+        assert!(enable_sy_layer_routes(&mut bus, &names, "fx1", "fx1").is_err());
+
+        // Opt-in routes SY layer B (words 2..3) to fx1 +0x08 and layer C (words 4..5) to +0x10.
+        enable_sy_layer_routes(&mut bus, &names, "sy", "fx1").unwrap();
+        bus.run(3).unwrap();
+        let fx = bus.nodes_mut()[1].core_mut().unwrap();
+        assert_eq!(fx.dm_read(fx_cfg.input_base + 0x08), Ok(0.25f32.to_bits()));
+        assert_eq!(
+            fx.dm_read(fx_cfg.input_base + 0x09),
+            Ok((-0.25f32).to_bits())
+        );
+        assert_eq!(fx.dm_read(fx_cfg.input_base + 0x10), Ok(0.5f32.to_bits()));
+        assert_eq!(
+            fx.dm_read(fx_cfg.input_base + 0x11),
+            Ok((-0.5f32).to_bits())
+        );
     }
 }

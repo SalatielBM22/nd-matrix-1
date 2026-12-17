@@ -100,7 +100,15 @@ impl<N: BusNode + ?Sized> BusNode for Tap<N> {
     }
 
     fn run_pass(&mut self, input: &[Frame]) -> Result<Vec<Frame>, String> {
-        let out = self.inner.run_pass(input)?;
+        self.run_pass_with_ports(input, &[])
+    }
+
+    fn run_pass_with_ports(
+        &mut self,
+        input: &[Frame],
+        ports: &[(u32, &[Frame])],
+    ) -> Result<Vec<Frame>, String> {
+        let out = self.inner.run_pass_with_ports(input, ports)?;
         let mut c = self.cap.lock();
         c.out.add(&out);
         if c.record {
@@ -118,6 +126,14 @@ impl<N: BusNode + ?Sized> BusNode for Tap<N> {
             c.posts.push(Post { pass, word1, word2 });
         }
         taken
+    }
+
+    fn port_output(&self, port: u32) -> &[Frame] {
+        self.inner.port_output(port)
+    }
+
+    fn set_layer_ports(&mut self, on: bool) -> bool {
+        self.inner.set_layer_ports(on)
     }
 }
 
@@ -185,6 +201,14 @@ impl<N: BusNode + ?Sized> BusNode for Replay<N> {
     }
 
     fn run_pass(&mut self, input: &[Frame]) -> Result<Vec<Frame>, String> {
+        self.run_pass_with_ports(input, &[])
+    }
+
+    fn run_pass_with_ports(
+        &mut self,
+        input: &[Frame],
+        ports: &[(u32, &[Frame])],
+    ) -> Result<Vec<Frame>, String> {
         while let Some(p) = self.posts.get(self.next).filter(|p| p.pass <= self.pass) {
             let (w1, w2) = (p.word1, p.word2);
             self.inner.post(w1, w2);
@@ -192,11 +216,19 @@ impl<N: BusNode + ?Sized> BusNode for Replay<N> {
             self.next += 1;
         }
         self.pass += 1;
-        self.inner.run_pass(input)
+        self.inner.run_pass_with_ports(input, ports)
     }
 
     fn post(&mut self, word1: u32, word2: u32) -> bool {
         self.inner.post(word1, word2)
+    }
+
+    fn port_output(&self, port: u32) -> &[Frame] {
+        self.inner.port_output(port)
+    }
+
+    fn set_layer_ports(&mut self, on: bool) -> bool {
+        self.inner.set_layer_ports(on)
     }
 }
 
@@ -340,5 +372,78 @@ mod tests {
         assert!(Replay::<dyn BusNode>::new(Box::new(Cored(None)), posts)
             .with_flash(npno)
             .is_err());
+    }
+
+    #[test]
+    fn tap_and_replay_forward_layer_ports_and_run_pass_with_ports() {
+        type PortLog = Arc<Mutex<Vec<(u32, Vec<Frame>)>>>;
+        struct Ported {
+            layer_ports: bool,
+            port_out: Vec<Frame>,
+            saw_ports: PortLog,
+        }
+        impl BusNode for Ported {
+            fn in_frames(&self) -> usize {
+                0
+            }
+            fn run_pass(&mut self, _: &[Frame]) -> Result<Vec<Frame>, String> {
+                Ok(vec![[0.2, -0.2]])
+            }
+            fn run_pass_with_ports(
+                &mut self,
+                input: &[Frame],
+                ports: &[(u32, &[Frame])],
+            ) -> Result<Vec<Frame>, String> {
+                *self.saw_ports.lock().unwrap() =
+                    ports.iter().map(|(p, f)| (*p, f.to_vec())).collect();
+                self.run_pass(input)
+            }
+            fn port_output(&self, port: u32) -> &[Frame] {
+                if self.layer_ports && port == 3 {
+                    &self.port_out
+                } else {
+                    &[]
+                }
+            }
+            fn set_layer_ports(&mut self, on: bool) -> bool {
+                self.layer_ports = on;
+                true
+            }
+        }
+
+        let tap_saw = Arc::new(Mutex::new(Vec::new()));
+        let (mut tap, cap) = Tap::<dyn BusNode>::new(Box::new(Ported {
+            layer_ports: false,
+            port_out: vec![[0.4, -0.4]],
+            saw_ports: tap_saw.clone(),
+        }));
+        assert!(tap.port_output(3).is_empty());
+        assert!(tap.set_layer_ports(true));
+        assert_eq!(tap.port_output(3), &[[0.4, -0.4]]);
+        let extra = [[0.75, -0.75]];
+        assert_eq!(
+            tap.run_pass_with_ports(&[], &[(5, &extra)]).unwrap(),
+            vec![[0.2, -0.2]]
+        );
+        assert_eq!(cap.snapshot().passes, 1);
+        assert_eq!(*tap_saw.lock().unwrap(), vec![(5, vec![[0.75, -0.75]])]);
+
+        let rep_saw = Arc::new(Mutex::new(Vec::new()));
+        let mut rep = Replay::<dyn BusNode>::new(
+            Box::new(Ported {
+                layer_ports: false,
+                port_out: vec![[0.6, -0.6]],
+                saw_ports: rep_saw.clone(),
+            }),
+            vec![],
+        );
+        assert!(rep.port_output(3).is_empty());
+        assert!(rep.set_layer_ports(true));
+        assert_eq!(rep.port_output(3), &[[0.6, -0.6]]);
+        assert_eq!(
+            rep.run_pass_with_ports(&[], &[(6, &extra)]).unwrap(),
+            vec![[0.2, -0.2]]
+        );
+        assert_eq!(*rep_saw.lock().unwrap(), vec![(6, vec![[0.75, -0.75]])]);
     }
 }

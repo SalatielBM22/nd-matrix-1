@@ -11,6 +11,11 @@ use super::live_sy::SyModel;
 use super::msg::Msg;
 use crate::core::Core;
 
+/// Auxiliary output port carrying SY frame words 2..3 (synth layer B, `sample-sy-slots.md`).
+pub const SY_LAYER_B_PORT: u32 = 1;
+/// Auxiliary output port carrying SY frame words 4..5 (synth layer C, `sample-sy-slots.md`).
+pub const SY_LAYER_C_PORT: u32 = 2;
+
 /// An SY1SY2 or SMP chip on the bus.
 pub struct SyNode {
     pub name: String,
@@ -21,6 +26,7 @@ pub struct SyNode {
     pub every: u32,
     pub pass: u32,
     next_msg: usize,
+    layer_ports: [Vec<Frame>; 2],
 }
 
 impl SyNode {
@@ -34,6 +40,7 @@ impl SyNode {
             every,
             pass: 0,
             next_msg: 0,
+            layer_ports: [Vec::new(), Vec::new()],
         }
     }
 }
@@ -109,6 +116,17 @@ impl BusNode for SyNode {
             return Err(format!("{}: pass {} failed", self.name, self.pass));
         }
         self.pass += 1;
+        for (slot, dst) in self.layer_ports.iter_mut().enumerate() {
+            dst.clear();
+            if self.model.tap_layers {
+                dst.extend(
+                    self.model
+                        .layer_frames(slot)
+                        .iter()
+                        .map(|f| [f32::from_bits(f[0]), f32::from_bits(f[1])]),
+                );
+            }
+        }
         Ok(self
             .model
             .frames()
@@ -119,6 +137,19 @@ impl BusNode for SyNode {
 
     fn post(&mut self, word1: u32, word2: u32) -> bool {
         self.model.send(word1, word2);
+        true
+    }
+
+    fn port_output(&self, port: u32) -> &[Frame] {
+        match port {
+            SY_LAYER_B_PORT => &self.layer_ports[0],
+            SY_LAYER_C_PORT => &self.layer_ports[1],
+            _ => &[],
+        }
+    }
+
+    fn set_layer_ports(&mut self, on: bool) -> bool {
+        self.model.tap_layers = on;
         true
     }
 }
@@ -251,5 +282,29 @@ mod tests {
             0x1234,
             "no identity table"
         );
+    }
+
+    #[test]
+    fn sy_node_exposes_layer_b_and_c_ports_only_when_opted_in() {
+        let mut core = core_with_rti_vectors();
+        core.dm_write(0x9_32CA, 0.1f32.to_bits()).unwrap();
+        core.dm_write(0x9_32CA + 1, (-0.1f32).to_bits()).unwrap();
+        core.dm_write(0x9_32CA + 2, 0.25f32.to_bits()).unwrap();
+        core.dm_write(0x9_32CA + 3, (-0.25f32).to_bits()).unwrap();
+        core.dm_write(0x9_32CA + 4, 0.5f32.to_bits()).unwrap();
+        core.dm_write(0x9_32CA + 5, (-0.5f32).to_bits()).unwrap();
+        let mut n = SyNode::new("sy", core, SyModel::new(2), vec![], 1);
+        let a = n.run_pass(&[]).unwrap();
+        assert_eq!(a, vec![[0.1, -0.1], [0.1, -0.1]]);
+        assert!(n.port_output(SY_LAYER_B_PORT).is_empty());
+        assert!(n.port_output(SY_LAYER_C_PORT).is_empty());
+        assert!(n.set_layer_ports(true));
+        n.run_pass(&[]).unwrap();
+        assert_eq!(
+            n.port_output(SY_LAYER_B_PORT),
+            &[[0.25, -0.25], [0.25, -0.25]]
+        );
+        assert_eq!(n.port_output(SY_LAYER_C_PORT), &[[0.5, -0.5], [0.5, -0.5]]);
+        assert!(n.port_output(99).is_empty());
     }
 }
