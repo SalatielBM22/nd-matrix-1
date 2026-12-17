@@ -3,9 +3,13 @@
 from __future__ import annotations
 
 import json
+import os
+from pathlib import Path
 
 import arm_bulk_tables as bt
 import arm_emu as ae
+import arm_layout as al
+import pytest
 
 PNO2 = ae.PORT2_BASE + 0x10  # path 2 port of comm 1 (PNO, pad byte 1)
 SMP1 = ae.PORT1_BASE + 0x40  # path 1 port of comm 4 (SMP)
@@ -137,3 +141,44 @@ def test_summarise_counts_l2_and_other_words() -> None:
     assert sum(r["messages"] for r in rows) == 2
     assert sum(r["l2_words"] for r in rows) == 1
     assert sum(r["other_words"] for r in rows) == 1
+
+
+def test_stub_names_follows_rebound_addresses(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(bt, "DSP_DOWNLOAD", 0xC0241FC0)
+    monkeypatch.setattr(bt, "SPI_DOWNLOAD_BLOCK", 0xC02408B0)
+    monkeypatch.setattr(bt, "SPI_TRANSFER", 0xC0066EB0)
+    assert bt.stub_names() == {
+        0xC0241FC0: "dsp_image_download",
+        0xC02408B0: "spi_download_block",
+        0xC0066EB0: "spi_transfer",
+    }
+
+
+def test_find_bulk_sender_refuses_missing_image() -> None:
+    with pytest.raises(al.LayoutError, match="bulk_sender"):
+        bt.find_bulk_sender(b"\x00" * 256)
+
+
+def test_v166_and_v168_boot_equal_final_state_and_boot_order() -> None:
+    envs = ("NS4_ARM_CODE_166", "NS4_ARM_SRAM_166", "NS4_ARM_CODE_168", "NS4_ARM_SRAM_168")
+    paths = [os.environ.get(k) for k in envs]
+    if not all(paths):
+        pytest.skip("NS4_ARM_CODE_166/168 and NS4_ARM_SRAM_166/168 not set")
+    pytest.importorskip("unicorn")
+    c66, s66, c68, s68 = (Path(p) for p in paths)
+    log66, _ = bt.capture_boot(c66, s66, windows=4)
+    log68, _ = bt.capture_boot(c68, s68, windows=4)
+    m66 = [pm.message for pm in log66.messages]
+    m68 = [pm.message for pm in log68.messages]
+    assert bt.final_state(m66) == bt.final_state(m68)
+    boot66 = [
+        (pm.message.chip, pm.message.core, pm.message.path, pm.message.dm_word, pm.message.word2)
+        for pm in log66.messages
+        if pm.phase == "boot" and bt.is_dsp_word(pm.message)
+    ]
+    boot68 = [
+        (pm.message.chip, pm.message.core, pm.message.path, pm.message.dm_word, pm.message.word2)
+        for pm in log68.messages
+        if pm.phase == "boot" and bt.is_dsp_word(pm.message)
+    ]
+    assert boot66 == boot68

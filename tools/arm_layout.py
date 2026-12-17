@@ -76,6 +76,12 @@ BINDINGS: dict[str, dict[str, str]] = {
         "SPI_READN": "spi_transfer",
         "COMM_TABLE": "comm_table",
     },
+    "arm_bulk_tables": {
+        "DSP_DOWNLOAD": "dsp_download",
+        "SPI_DOWNLOAD_BLOCK": "spi_download_block",
+        "SPI_TRANSFER": "spi_transfer",
+        "FILE_READ": "file_read",
+    },
 }
 
 
