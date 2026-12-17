@@ -32,9 +32,27 @@ pub struct ProgramState {
 }
 
 impl ProgramState {
-    /// Organ model of layer A (used for classifying user-stored Organ section presets).
-    pub fn organ_model(&self) -> crate::organ::OrganModel {
-        self.organ_a.model
+    /// Active organ models of this stored state (falls back to layer A when neither layer is
+    /// active).
+    pub fn organ_models(
+        &self,
+    ) -> (
+        Option<crate::organ::OrganModel>,
+        Option<crate::organ::OrganModel>,
+    ) {
+        let a = self
+            .scene
+            .is_layer_active(LayerId::OrganA)
+            .then_some(self.organ_a.model);
+        let b = self
+            .scene
+            .is_layer_active(LayerId::OrganB)
+            .then_some(self.organ_b.model);
+        if a.is_none() && b.is_none() {
+            (Some(self.organ_a.model), None)
+        } else {
+            (a, b)
+        }
     }
 }
 

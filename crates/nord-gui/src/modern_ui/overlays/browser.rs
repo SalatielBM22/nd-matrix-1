@@ -169,12 +169,11 @@ pub fn render_preset_browser(
                                     )
                                     .on_hover_cursor(egui::CursorIcon::PointingHand)
                                     .clicked()
+                                    && modern.browser_scope != sc
                                 {
-                                    if modern.browser_scope != sc {
-                                        modern.browser_scope = sc;
-                                        bank_idx = 0;
-                                        selected_cat = None;
-                                    }
+                                    modern.browser_scope = sc;
+                                    bank_idx = 0;
+                                    selected_cat = None;
                                 }
                             }
                         });
@@ -1229,13 +1228,14 @@ fn matches_organ_category_for_state(
     cat: &str,
 ) -> bool {
     if let Some(user) = state.program_ui.library.presets.user(entry) {
-        let model_cat = match user.state.organ_model() {
+        let (a, b) = user.state.organ_models();
+        let to_cat = |m: OrganModel| match m {
             OrganModel::B3 => "B3",
             OrganModel::Vox => "Vox",
             OrganModel::Farfisa => "Farfisa",
             OrganModel::Pipe1 | OrganModel::Pipe2 => "Pipe",
         };
-        return model_cat == cat;
+        return a.is_some_and(|m| to_cat(m) == cat) || b.is_some_and(|m| to_cat(m) == cat);
     }
     matches_organ_category(entry, name, cat)
 }
@@ -1859,6 +1859,40 @@ mod tests {
             &library,
         );
         assert_eq!(b3_only.len(), 2);
+    }
+
+    #[test]
+    fn user_organ_preset_classifies_by_enabled_layer() {
+        let mut engine = nord_core::engine::Stage4Engine::new(48_000.0);
+        OrganEdit::Model {
+            model: OrganModel::B3,
+            b3_bass: false,
+        }
+        .apply(&mut engine);
+        engine.organ_b.model = OrganModel::Vox;
+        // Disable OrganA, enable OrganB (which holds Vox while inactive OrganA holds B3).
+        engine.scene.scene_1_mask = 1 << (nord_core::morph::LayerId::OrganB as u8);
+        let mut state = Stage4PanelState::default();
+        let entry = state
+            .program_ui
+            .library
+            .presets
+            .store_user(
+                0,
+                crate::panel::bay_program::preset_user::UserPreset {
+                    name: "My Patch".to_string(),
+                    section: PresetSection::Organ,
+                    state: engine.capture_state(),
+                    base: None,
+                },
+            )
+            .expect("store_user");
+        assert!(matches_organ_category_for_state(
+            &state, &entry, "My Patch", "Vox"
+        ));
+        assert!(!matches_organ_category_for_state(
+            &state, &entry, "My Patch", "B3"
+        ));
     }
 
     #[test]
