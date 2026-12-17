@@ -496,9 +496,9 @@ ped_sustped_1|1|0.000000
 ped_sustped_2|1|0.000000
 ped_sustped_3|1|1.000000
 ped_sustped_4|1|1.000000
-ped_sustped_5|1|0.000000
-ped_sustped_6|1|0.000000
-ped_sustped_7|1|0.000000
+ped_sustped_5|1|1.000000
+ped_sustped_6|1|1.000000
+ped_sustped_7|1|1.000000
 ped_swell|cont|1.000000
 ped_swell_func|2|0.000000
 ped_swell_gain|cont|0.000000

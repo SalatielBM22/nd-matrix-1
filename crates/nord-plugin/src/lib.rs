@@ -104,8 +104,7 @@ impl Default for NdMatrix1Plugin {
         let params = Arc::new(Stage4Params::default());
         params.program_hold.bind(&params);
         let telemetry = Arc::new(TelemetryCell::default());
-        let mut engine = Stage4Engine::new(44100.0);
-        engine.attach_telemetry(telemetry.clone());
+        let engine = new_plugin_engine(44100.0, telemetry.clone());
         Self {
             params,
             engine,
@@ -126,12 +125,23 @@ impl Default for NdMatrix1Plugin {
     }
 }
 
+/// Builds a fresh [`Stage4Engine`] configured with the plugin's telemetry cell and hardware-like
+/// Synth `SUSTPED` defaults (`synth_sustain_program = true`, Synth A/B/C seeded on before any
+/// program restore or host sync; #678).
+fn new_plugin_engine(sample_rate: f32, telemetry: Arc<TelemetryCell>) -> Stage4Engine {
+    let mut engine = Stage4Engine::new(sample_rate);
+    engine.attach_telemetry(telemetry);
+    engine.synth_sustain_program = true;
+    engine.pedals.sustped[4..7].fill(true);
+    engine.refresh_pedal_routing();
+    engine
+}
+
 impl NdMatrix1Plugin {
     /// Fresh engine at the current sample rate with everything loaded applied, then the host
     /// parameters synced on top (D169 / D218: only what the host moved replaces the program).
     fn rebuild_engine(&mut self) {
-        self.engine = Stage4Engine::new(self.sample_rate);
-        self.engine.attach_telemetry(self.telemetry.clone());
+        self.engine = new_plugin_engine(self.sample_rate, self.telemetry.clone());
         self.loaded.restore(&mut self.engine);
         self.params.sync_to_engine(&mut self.engine);
     }

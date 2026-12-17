@@ -1257,7 +1257,7 @@ writes synth oscillator P block; `--synth-p verified` opt-in
 - **Decision:** `firmware_panel::live::live_options` sets `synth_sustain_pedal = true` for the windowed app only. Programs then apply their own Synth SUSTPED bit on load. The engine default, the offline render default and `render_hash` are unchanged. Organ stays off (hardware default 0); Shift + Layer A toggles it per layer.
 - **Why:** The live app should play like the hardware where the default is verified (D97); the D22 gate protects offline reference renders, not interactive use.
 - **Alternatives:** Flip the engine default (rejected: D22, changes renders); leave as is and document (rejected: the shipped app sustains nothing on Synth by default).
-- **Impact:** `firmware_panel/live.rs` (tests), `main.rs`, `midi-and-control.md`. Open: the plugin build keeps its own host parameters (`ped_sustped_{n}`, Synth default off).
+- **Impact:** `firmware_panel/live.rs` (tests), `main.rs`, `midi-and-control.md`, `crates/nord-plugin/src/aux_pedal_params.rs` (`ped_sustped_{5,6,7}` default on to match LLE/firmware), `crates/nord-plugin/src/lib.rs` (`new_plugin_engine` sets `synth_sustain_program = true` so loaded programs apply their own `synth_sustain` bits across load and host reset), `crates/nord-plugin/param-ids.snapshot`.
 
 ### D107. The FM table generator, the strip words and the pitch words are decoded; `FmVoice::select` follows the wave edit (opt-in)
 - **Status:** accepted
