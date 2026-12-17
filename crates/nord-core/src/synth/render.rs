@@ -279,6 +279,14 @@ impl SynthLayer {
             } else {
                 osc_env_mod
             };
+            // Osc Ctrl (plus its LFO and oscillator-envelope modulation) as the FM depth `0..1`;
+            // the legacy placeholder's own depth knob, shared with the firmware FM path below.
+            let fm_amt = if self.lfo_dest == LfoDestination::OscCtrl {
+                (self.fm_amount + self.lfo_amount * lfo_val * 0.4 + osc_ctrl_mod * 0.4)
+                    .clamp(0.0, 1.0)
+            } else {
+                (self.fm_amount + osc_ctrl_mod * 0.4).clamp(0.0, 1.0)
+            };
             // EMPIRICAL: +/-12 semitones of pitch at full Env Amt (Env To Pitch); Audible Genius "pitch
             // blip" clip, Env Amt +5.5 shows ~6-7 semitone onset peaks (+6.6 predicted), accuracy
             // limited to ~1 semitone by 5 ms onset detection. ASSUMED: +/-0.5 of Osc Ctrl range.
@@ -451,18 +459,29 @@ impl SynthLayer {
                     }
                 }
                 SynthOscMode::Fm => {
-                    let op3 = (TAU * v.op3_phase).sin();
-                    let fb = fm_fb_amt * 1.8 * v.mod_feedback_state;
-                    let mod_sig = (TAU * v.mod_phase + fb + fm_sub_amt * 3.5 * op3).sin();
-                    v.mod_feedback_state = 0.5 * (v.mod_feedback_state + mod_sig);
-                    let dyn_env = (1.0 - fm_env_amt) + fm_env_amt * v.mod_env;
-                    let fm_amt = if self.lfo_dest == LfoDestination::OscCtrl {
-                        (self.fm_amount + self.lfo_amount * lfo_val * 0.4 + osc_ctrl_mod * 0.4)
-                            .clamp(0.0, 1.0)
-                    } else {
-                        (self.fm_amount + osc_ctrl_mod * 0.4).clamp(0.0, 1.0)
-                    };
-                    ((TAU * t + 4.0 * fm_amt * dyn_env * mod_sig).sin(), None)
+                    // Opt-in (D305): if a program is live, a captured table exists for the
+                    // current (bank, category, wave); fall back to the placeholder otherwise
+                    // (no table, or the flag flipped back off) instead of a panic. `sync_type`
+                    // rebuilds the stream (fresh phase, no stale table) if an edit changed the
+                    // selection's strip type while this voice kept sounding.
+                    match (self.fw_fm_voice, &self.fw_fm_program) {
+                        (true, Some(program)) => {
+                            let stream = v
+                                .fw_fm
+                                .get_or_insert_with(|| FmVoiceStream::new(program.ty));
+                            stream.sync_type(program.ty);
+                            // The firmware voice tracks the full pitch chain (octave, cents,
+                            // glide, vibrato, bend) every sample, same as the legacy placeholder;
+                            // the table and P / ARM words are the layer-constant program (TD-05),
+                            // only the position word, pitch term and depth are rebuilt per sample.
+                            let inp = program.inputs_at(fm_midi_of_freq(eff_freq), fm_amt);
+                            let (l, r) = stream.next_sample(&inp, &program.table, self.sample_rate);
+                            (l, Some(r))
+                        }
+                        _ => Self::render_fm_placeholder(
+                            v, fm_fb_amt, fm_sub_amt, fm_env_amt, fm_amt, t,
+                        ),
+                    }
                 }
                 SynthOscMode::Sample => {
                     if let Some((sound, z_idx)) = sample_sound.zip(v.sample_zone_idx) {
@@ -679,6 +698,25 @@ impl SynthLayer {
         }
         [mix_l, mix_r]
     }
+
+    /// ASSUMED two-operator phase-modulation placeholder for `SynthOscMode::Fm` (no firmware
+    /// stage behind it): used when the opt-in firmware voice (`fw_fm_voice`) is off, or has no
+    /// captured table for the current selection.
+    fn render_fm_placeholder(
+        v: &mut SynthVoice,
+        fm_fb_amt: f32,
+        fm_sub_amt: f32,
+        fm_env_amt: f32,
+        fm_amt: f32,
+        t: f32,
+    ) -> (f32, Option<f32>) {
+        let op3 = (TAU * v.op3_phase).sin();
+        let fb = fm_fb_amt * 1.8 * v.mod_feedback_state;
+        let mod_sig = (TAU * v.mod_phase + fb + fm_sub_amt * 3.5 * op3).sin();
+        v.mod_feedback_state = 0.5 * (v.mod_feedback_state + mod_sig);
+        let dyn_env = (1.0 - fm_env_amt) + fm_env_amt * v.mod_env;
+        ((TAU * t + 4.0 * fm_amt * dyn_env * mod_sig).sin(), None)
+    }
 }
 
 #[cfg(test)]
@@ -691,5 +729,61 @@ mod tests {
         for _ in 0..64 {
             assert_eq!(s.render_frame(), [0.0, 0.0]);
         }
+    }
+
+    /// D305 review: Osc Ctrl (the FM depth knob) must still do something on the firmware voice,
+    /// the same `fm_amt` the legacy placeholder reads, via the ASSUMED `x` mapping.
+    #[test]
+    fn firmware_fm_osc_ctrl_changes_the_audio() {
+        let render = |fm_amount: f32| {
+            let mut s = SynthLayer::new(48_000.0);
+            s.osc_mode = SynthOscMode::Fm;
+            s.fw_fm_voice = true;
+            s.fw_fm_program = FmProgram::select(1, 0, 8);
+            s.filter_on = false;
+            s.fm_amount = fm_amount;
+            s.note_on(60, 100);
+            (0..200).map(|_| s.render_frame()).collect::<Vec<_>>()
+        };
+        assert_ne!(render(0.0), render(1.0));
+    }
+
+    /// D305 review: an edit that replaces the layer's FM program (a different wave, hence a
+    /// different strip type) on an already-sounding voice must not panic and must not keep
+    /// running the old stage function against the new table.
+    #[test]
+    fn firmware_fm_program_change_mid_note_does_not_panic() {
+        let mut s = SynthLayer::new(48_000.0);
+        s.osc_mode = SynthOscMode::Fm;
+        s.fw_fm_voice = true;
+        s.fw_fm_program = FmProgram::select(1, 0, 8); // type 49
+        s.note_on(60, 100);
+        for _ in 0..50 {
+            s.render_frame();
+        }
+        s.fw_fm_program = FmProgram::select(2, 2, 12); // a different strip type
+        let frames: Vec<_> = (0..200).map(|_| s.render_frame()).collect();
+        assert!(frames.iter().all(|f| f[0].is_finite() && f[1].is_finite()));
+    }
+
+    /// D305 review: the program can also disappear mid-note (the selection no longer has a
+    /// captured table); the voice must fall back to the placeholder, not panic.
+    #[test]
+    fn firmware_fm_program_removed_mid_note_falls_back_without_panicking() {
+        let mut s = SynthLayer::new(48_000.0);
+        s.osc_mode = SynthOscMode::Fm;
+        s.fw_fm_voice = true;
+        s.fw_fm_program = FmProgram::select(1, 0, 8);
+        s.note_on(60, 100);
+        for _ in 0..50 {
+            s.render_frame();
+        }
+        s.fw_fm_program = None;
+        let frames: Vec<_> = (0..200).map(|_| s.render_frame()).collect();
+        assert!(frames.iter().all(|f| f[0].is_finite() && f[1].is_finite()));
+        assert!(
+            frames.iter().any(|f| f[0].abs() > 0.0),
+            "placeholder still sounds"
+        );
     }
 }

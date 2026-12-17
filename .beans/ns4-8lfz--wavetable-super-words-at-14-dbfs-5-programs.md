@@ -21,4 +21,4 @@ Close the census gap causes.
 Default flips without the owner's OK.
 
 **Summary of Changes**
-Research note docs/research/wavetable-window-scale.md and D305: the 10 wavetable-uploading programs read the pre-filter stage record (SUPER 2..4 DC, WAVETABLE onset spike); no forward bug, no code change.
+Research note docs/research/wavetable-window-scale.md and D307: the 10 wavetable-uploading programs read the pre-filter stage record (SUPER 2..4 DC, WAVETABLE onset spike); no forward bug, no code change.

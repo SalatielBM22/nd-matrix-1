@@ -97,6 +97,15 @@ impl SynthLayer {
                     .unwrap_or(0)
             });
 
+        // Opt-in `fw_fm_voice`: a fresh phase state and resampler for `self.fw_fm_program` (the
+        // layer-constant table and words, built once by the decoded-layer import, not duplicated
+        // here, TD-05); `render.rs` calls `inputs_at` every sample with the full pitch chain
+        // (octave, cents, glide, vibrato, bend) instead of just this note-on frequency.
+        let fw_fm = (self.osc_mode == SynthOscMode::Fm && self.fw_fm_voice)
+            .then_some(())
+            .and(self.fw_fm_program.as_ref())
+            .map(|p| FmVoiceStream::new(p.ty));
+
         let (sample_zone_idx, sample_step) = if let Some(sound) = &self.sample_sound {
             if let Some(z_idx) = sound.zone_for(note, velocity.clamp(1, 127)) {
                 let zone = &sound.zones[z_idx];
@@ -158,6 +167,7 @@ impl SynthLayer {
             sample_step,
             sample_lp_state: 0.0,
             sample_lp_state_right: 0.0,
+            fw_fm,
         };
     }
 
