@@ -31,8 +31,19 @@ The rows differ, not only the scale. With GLOBAL on the same bus pointers (`0xC0
 - No code, default or spec change. The engine's `(v / 127)^2` fader stays correct for GLOBAL off; with GLOBAL on the firmware dry gain is not reproduced and not claimed.
 - The two open items of the layer level law stay open, now with a defined route.
 
-## 5. Follow-ups
+## 5. Second pass (2026-12-16, firmware run, still negative)
+
+| Route | Result | Tag |
+|---|---|---|
+| DSoundman fader taper from the ARM fader handler | **Not decodable there.** The host ARM has no ADC: the panel scan is 98 key bits plus 10 encoder bits ([firmware-gesture-timings](firmware-gesture-timings.md) s5), so the fader cap to value taper lives in a panel controller outside the v1.66 host image. The first follow-up 3 is withdrawn | VERIFIED (committed census) |
+| Gate stage | FX core 1 `0x244C7A` (listing): `g = MAX(smoothed gate, 0)`, input `DM(0, I4)` and `DM(2, I4)` times `g`, summed into the accumulators `DM 0xC2862` and `0xC286A`. A cell is a plain linear gain on that bus; it adds no reverb input scale | VERIFIED (listing) |
+| Row table at rest | `lle_golden --dir C:/tmp/lledir5 --scenario pno-key --ticks 4000` with `NS4_LLE_DM_DUMP=fx1:c2780:160` (B3, GLOBAL off): rows 0..4 hold 1.14 / 1.14 / 0.25 x3, **rows 5..9 hold 2.5 / 2.5 / 3.25 x3** (pointers `0xC0470 / 78 / 58 / 60 / 68`): the cells already sit in the second row set while the program is GLOBAL off | VERIFIED (run) |
+| GLOBAL-on LLE case | Needs a program with `Edt_Com_kEffectsRvbGlobal` = 1 in the ARM EEPROM image and the global reverb stage records, still inert stubs ([lle-fx-stage-install](lle-fx-stage-install.md) rounds 19 to 23, 40). Not run | not done |
+
+Reading: the second row set is table-resident and linear; whether the dry path is really +8 / +10 dB louder depends on the unmodelled stage downstream of `0xC2862`. No opt-in is justified yet.
+
+## 6. Follow-ups
 
 1. Run the FX core 1 second row set (rows 5..9, pointers as in s1) in `sharc-fxlive` with 2.5 / 3.25 against 1.0 on rows 15..19, same bus input, and record the output of the global reverb stage and the dry lane (the reverb input scale is the quantity to find). Needs the stage records of the global reverb installed, as in [reverb-stage-gain](reverb-stage-gain.md) follow-up 1.
 2. Add a GLOBAL-on case to `tools/compare_core_lle.py`; if the measured dry level gap is the cell, port it behind an opt-in (new decision number checked against `origin/main` at that time).
-3. Firmware-only oracle (user rule: no hardware): the DSoundman fader taper is the OLED-to-word map in the ARM fader handler; decode it from the ARM image, not a sweep.
+3. ~~DSoundman taper from the ARM~~ withdrawn (s5): a panel-controller fact, not in the host image.
