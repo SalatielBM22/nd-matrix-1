@@ -18,12 +18,13 @@ pub mod widgets;
 pub use state::{EffectiveLayout, LayoutMode, ModernUiState, SectionTab};
 pub use theme::{apply_modern_visuals, m1_window_icon};
 
-use crate::audio::{AudioCommand, AudioHandle};
+use crate::audio::{AudioCommand, AudioHandle, ProgramEdit, SplitCfg};
 use crate::library::BackupLibraryState;
 use crate::os_update_panel::OsUpdatePanel;
 use crate::panel::Stage4PanelState;
 use egui::{Color32, CornerRadius, Stroke, Ui, Vec2};
 use nord_core::midi::MidiEvent;
+use nord_core::morph::{CrossfadeWidth, MorphSource};
 use theme::{
     dim_accent, ACCENT_FX, ACCENT_GOLD, ACCENT_MORPH, ACCENT_ORGAN, ACCENT_PIANO, ACCENT_SYNTH,
     ACCENT_WARN, BG_CHASSIS, BG_INSET, BG_SURFACE, BORDER_STRONG, BORDER_SUBTLE, TEXT_MUTED,
@@ -133,7 +134,7 @@ pub fn render_modern_ui(
                 .inner_margin(egui::Margin::symmetric(10, 4)),
         )
         .show(ctx, |ui| {
-            render_morph_ribbon(ui, state, modern);
+            render_morph_ribbon(ui, state, modern, audio);
         });
 
     // 4. Collapsible Performance Footer (Wheels / XY Pad + 4-Zone Keybed)
@@ -313,17 +314,37 @@ fn render_top_bar(
             modern.save_modal_open = true;
             modern.save_name = state.prog_title.clone();
         }
+        if ui
+            .button("Undo")
+            .on_hover_text("Undo last program edit")
+            .clicked()
+        {
+            audio.send_command(AudioCommand::Program(ProgramEdit::Undo));
+            modern.show_toast("Undo", now);
+        }
         ui.separator();
 
         // Master Clock
-        ui.label(
-            egui::RichText::new(format!("CLK {:.0}", modern.bpm))
-                .size(10.0)
-                .monospace()
-                .color(TEXT_PRIMARY),
-        );
+        if ui
+            .add(
+                egui::DragValue::new(&mut modern.bpm)
+                    .range(30.0..=300.0)
+                    .speed(0.5)
+                    .prefix("CLK ")
+                    .fixed_decimals(0),
+            )
+            .changed()
+        {
+            audio.send_command(AudioCommand::Program(ProgramEdit::MasterBpm(modern.bpm)));
+        }
         if chip_button(ui, "Sync", modern.daw_sync, ACCENT_PIANO).clicked() {
             modern.daw_sync = !modern.daw_sync;
+        }
+        if chip_button(ui, "Ped", modern.pedal_tap, ACCENT_PIANO).clicked() {
+            modern.pedal_tap = !modern.pedal_tap;
+            audio.send_command(AudioCommand::Program(ProgramEdit::PedalTap(
+                modern.pedal_tap,
+            )));
         }
         ui.separator();
 
@@ -394,7 +415,12 @@ fn render_top_bar(
     });
 }
 
-fn render_morph_ribbon(ui: &mut Ui, state: &mut Stage4PanelState, modern: &mut ModernUiState) {
+fn render_morph_ribbon(
+    ui: &mut Ui,
+    state: &mut Stage4PanelState,
+    modern: &mut ModernUiState,
+    audio: &AudioHandle,
+) {
     ui.horizontal_wrapped(|ui| {
         ui.label(
             egui::RichText::new("MORPH")
@@ -411,19 +437,28 @@ fn render_morph_ribbon(ui: &mut Ui, state: &mut Stage4PanelState, modern: &mut M
                 state.morph_ctrl_active = modern.morph_assign_source == Some(2);
             }
         }
-        if modern.morph_assign_source.is_some()
-            && chip_button(ui, "Clear", false, ACCENT_WARN).clicked()
-        {
-            modern.morph_assign_source = None;
-            state.morph_wheel_active = false;
-            state.morph_at_active = false;
-            state.morph_ctrl_active = false;
+        if let Some(src_idx) = modern.morph_assign_source {
+            if chip_button(ui, "Clear", false, ACCENT_WARN).clicked() {
+                let src = match src_idx {
+                    0 => MorphSource::ModWheel,
+                    1 => MorphSource::Aftertouch,
+                    _ => MorphSource::ControlPedal,
+                };
+                audio.send_command(AudioCommand::Program(ProgramEdit::ClearMorph(src)));
+                modern.morph_assign_source = None;
+                state.morph_wheel_active = false;
+                state.morph_at_active = false;
+                state.morph_ctrl_active = false;
+            }
         }
 
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             // Transpose
             if ui.small_button("+").clicked() {
-                modern.transpose = (modern.transpose + 1).clamp(-12, 12);
+                modern.transpose = (modern.transpose + 1).clamp(-6, 6);
+                audio.send_command(AudioCommand::Program(ProgramEdit::Transpose(
+                    modern.transpose,
+                )));
             }
             ui.label(
                 egui::RichText::new(format!("{:+} st", modern.transpose))
@@ -432,7 +467,10 @@ fn render_morph_ribbon(ui: &mut Ui, state: &mut Stage4PanelState, modern: &mut M
                     .color(TEXT_PRIMARY),
             );
             if ui.small_button("-").clicked() {
-                modern.transpose = (modern.transpose - 1).clamp(-12, 12);
+                modern.transpose = (modern.transpose - 1).clamp(-6, 6);
+                audio.send_command(AudioCommand::Program(ProgramEdit::Transpose(
+                    modern.transpose,
+                )));
             }
             ui.label(
                 egui::RichText::new("TRANSP")
@@ -444,6 +482,12 @@ fn render_morph_ribbon(ui: &mut Ui, state: &mut Stage4PanelState, modern: &mut M
             // Split
             if chip_button(ui, "C3 · C4 · C5", state.split_active, ACCENT_PIANO).clicked() {
                 state.split_active = !state.split_active;
+                audio.send_command(AudioCommand::Program(ProgramEdit::Split(SplitCfg {
+                    on: state.split_active,
+                    enabled: [true, true, true],
+                    notes: [48, 60, 72],
+                    xfade: [CrossfadeWidth::Off; 3],
+                })));
             }
             ui.label(
                 egui::RichText::new("SPLIT")
@@ -455,9 +499,11 @@ fn render_morph_ribbon(ui: &mut Ui, state: &mut Stage4PanelState, modern: &mut M
             // Scene I / II
             if chip_button(ui, "II", modern.scene_ii, ACCENT_PIANO).clicked() {
                 modern.scene_ii = true;
+                audio.send_command(AudioCommand::Program(ProgramEdit::LayerScene2(true)));
             }
             if chip_button(ui, "I", !modern.scene_ii, ACCENT_PIANO).clicked() {
                 modern.scene_ii = false;
+                audio.send_command(AudioCommand::Program(ProgramEdit::LayerScene2(false)));
             }
             ui.label(
                 egui::RichText::new("SCENE")

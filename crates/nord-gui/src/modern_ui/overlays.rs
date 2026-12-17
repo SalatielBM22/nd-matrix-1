@@ -10,11 +10,14 @@ use super::theme::{
     BORDER_SUBTLE, TEXT_MUTED, TEXT_SECONDARY,
 };
 use super::widgets::{chip_button, m1_badge};
-use crate::audio::{audio_devices, midi_ports, AudioCommand, AudioHandle};
+use crate::audio::{
+    audio_devices, midi_ports, AudioCommand, AudioHandle, ProgramEdit, SettingsEdit,
+};
 use crate::library::BackupLibraryState;
 use crate::os_update_panel::OsUpdatePanel;
 use crate::panel::Stage4PanelState;
 use egui::{Color32, CornerRadius, Stroke, Ui, Vec2};
+use nord_panel::menus::{self as panel_menus, ItemKind, Menu as PanelMenu, Value as MenuValue};
 use std::path::Path;
 
 fn paint_backdrop(ctx: &egui::Context, id: &str, alpha: u8, allow_click_close: bool) -> bool {
@@ -580,7 +583,9 @@ pub fn render_settings_drawer(
                                 if ui.button("Load Bank").clicked() {
                                     let p = modern.bank_path_input.trim().trim_matches('"');
                                     match library.open_backup_path(Path::new(p)) {
-                                        Ok(()) => modern.show_toast("Sound Bank (.ns4b) loaded!", now),
+                                        Ok(()) => {
+                                            modern.show_toast("Sound Bank (.ns4b) loaded!", now)
+                                        }
                                         Err(e) => modern.show_toast(format!("Error: {e}"), now),
                                     }
                                 }
@@ -627,10 +632,12 @@ pub fn render_settings_drawer(
                             } else {
                                 ui.label("Host MIDI active (plugin mode).");
                             }
+                            ui.separator();
+                            render_panel_menu_items(ui, PanelMenu::Midi, modern, audio);
                         }
                         SettingsTab::System => {
                             ui.label(
-                                egui::RichText::new("SYSTEM & UI MODE")
+                                egui::RichText::new("UI MODE")
                                     .size(9.0)
                                     .strong()
                                     .color(TEXT_MUTED),
@@ -639,20 +646,26 @@ pub fn render_settings_drawer(
                                 &mut modern.use_classic_panel,
                                 "Use Legacy 1:1 Hardware Panel View",
                             );
+                            ui.separator();
+                            render_panel_menu_items(ui, PanelMenu::System, modern, audio);
                         }
-                        other => {
-                            ui.label(
-                                egui::RichText::new(format!("{} MENU", other.label().to_uppercase()))
-                                    .size(10.0)
-                                    .strong()
-                                    .color(ACCENT_PIANO),
-                            );
-                            ui.label(
-                                egui::RichText::new(
-                                    "Engine menu parameters are active and synchronized with the real-time DSP thread.",
-                                )
-                                .color(TEXT_SECONDARY),
-                            );
+                        SettingsTab::Sound => {
+                            render_panel_menu_items(ui, PanelMenu::Sound, modern, audio);
+                        }
+                        SettingsTab::Output => {
+                            render_panel_menu_items(ui, PanelMenu::Output, modern, audio);
+                        }
+                        SettingsTab::Pedal => {
+                            render_panel_menu_items(ui, PanelMenu::Pedal, modern, audio);
+                        }
+                        SettingsTab::AuxKb => {
+                            render_panel_menu_items(ui, PanelMenu::AuxKb, modern, audio);
+                        }
+                        SettingsTab::Extern => {
+                            render_panel_menu_items(ui, PanelMenu::Extern, modern, audio);
+                        }
+                        SettingsTab::Organize => {
+                            render_panel_menu_items(ui, PanelMenu::Organize, modern, audio);
                         }
                     }
                 });
@@ -871,6 +884,122 @@ pub fn render_setup_wizard(
             });
         });
     modern.setup_wizard_open = open;
+}
+
+fn render_panel_menu_items(
+    ui: &mut Ui,
+    menu: PanelMenu,
+    modern: &mut ModernUiState,
+    audio: &AudioHandle,
+) {
+    let pages = panel_menus::pages_of(menu);
+    egui::ScrollArea::vertical()
+        .max_height(350.0)
+        .show(ui, |ui| {
+            for page in pages {
+                ui.label(
+                    egui::RichText::new(format!("{} (p.{})", page.title.to_uppercase(), page.page))
+                        .size(8.5)
+                        .strong()
+                        .color(ACCENT_PIANO),
+                );
+                for item in page.items {
+                    let cur = *modern.menu_values.entry(item.id).or_insert(item.default);
+                    let mut next: Option<MenuValue> = None;
+                    ui.horizontal(|ui| {
+                        ui.label(
+                            egui::RichText::new(item.label)
+                                .size(10.0)
+                                .color(TEXT_SECONDARY),
+                        );
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            match item.kind {
+                                ItemKind::Toggle => {
+                                    let on = matches!(cur, MenuValue::Bool(true));
+                                    if chip_button(
+                                        ui,
+                                        if on { "On" } else { "Off" },
+                                        on,
+                                        ACCENT_PIANO,
+                                    )
+                                    .clicked()
+                                    {
+                                        next = Some(MenuValue::Bool(!on));
+                                    }
+                                }
+                                ItemKind::Enum(choices) => {
+                                    let idx = match cur {
+                                        MenuValue::Index(i) => {
+                                            i.min(choices.len().saturating_sub(1))
+                                        }
+                                        _ => 0,
+                                    };
+                                    let shown = choices.get(idx).copied().unwrap_or("");
+                                    egui::ComboBox::from_id_salt(("modern_menu", item.id))
+                                        .width(150.0)
+                                        .selected_text(shown)
+                                        .show_ui(ui, |ui| {
+                                            for (ci, c) in choices.iter().enumerate() {
+                                                if ui.selectable_label(ci == idx, *c).clicked() {
+                                                    next = Some(MenuValue::Index(ci));
+                                                }
+                                            }
+                                        });
+                                }
+                                ItemKind::Int { min, max, step } => {
+                                    let mut v = match cur {
+                                        MenuValue::Int(i) => i,
+                                        _ => min,
+                                    };
+                                    if ui
+                                        .add(
+                                            egui::DragValue::new(&mut v)
+                                                .range(min..=max)
+                                                .speed(step.max(1) as f64),
+                                        )
+                                        .changed()
+                                    {
+                                        next = Some(MenuValue::Int(v));
+                                    }
+                                }
+                                ItemKind::Float { min, max, step } => {
+                                    let mut v = match cur {
+                                        MenuValue::Float(f) => f,
+                                        _ => min,
+                                    };
+                                    if ui
+                                        .add(
+                                            egui::DragValue::new(&mut v)
+                                                .range(min..=max)
+                                                .speed(f64::from(step.max(0.1)))
+                                                .fixed_decimals(1),
+                                        )
+                                        .changed()
+                                    {
+                                        next = Some(MenuValue::Float(v));
+                                    }
+                                }
+                                ItemKind::Action => {
+                                    if ui.small_button("Run").clicked() {
+                                        next = Some(MenuValue::None);
+                                    }
+                                }
+                            }
+                        });
+                    });
+                    if let Some(val) = next {
+                        modern.menu_values.insert(item.id, val);
+                        audio.send_command(AudioCommand::Program(ProgramEdit::Settings(
+                            SettingsEdit {
+                                id: item.id,
+                                value: val,
+                            },
+                        )));
+                    }
+                }
+                ui.add_space(4.0);
+            }
+        });
 }
 
 fn step_card(ui: &mut Ui, _num: &str, done: bool, body: impl FnOnce(&mut Ui)) {

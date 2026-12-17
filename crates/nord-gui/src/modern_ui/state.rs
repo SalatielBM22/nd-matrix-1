@@ -1,6 +1,7 @@
 //! UI state for the ND Matrix 1 Modern Responsive VST interface.
 
-use std::collections::HashSet;
+use nord_panel::menus::Value as MenuValue;
+use std::collections::{HashMap, HashSet};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum LayoutMode {
@@ -160,7 +161,24 @@ pub struct ModernUiState {
     pub daw_sync: bool,
     pub pedal_tap: bool,
 
-    // Synth Arp 16-step pattern grid & extra UI state
+    // Per-section strip state (zones, sustain, pitch stick, aux kb) + Piano/FX/Synth extras
+    pub organ_zones: u8,
+    pub organ_sus: bool,
+    pub organ_pb: bool,
+    pub organ_aux: bool,
+    pub piano_zones: u8,
+    pub piano_sus: bool,
+    pub piano_pb: bool,
+    pub piano_aux: bool,
+    pub piano_soft_rel: bool,
+    pub piano_dyn_comp: u8,
+    pub piano_unison: u8,
+    pub synth_zones: u8,
+    pub synth_sus: bool,
+    pub synth_pb: bool,
+    pub synth_aux: bool,
+
+    // Synth Env / LFO / Arp extras
     pub arp_steps: [bool; 16],
     pub arp_run: bool,
     pub arp_kb_sync: bool,
@@ -168,9 +186,32 @@ pub struct ModernUiState {
     pub arp_range_oct: u8,
     pub arp_mode_idx: usize,
     pub osc_env_amt: f32,
+    pub mod_atk: f32,
+    pub mod_dec: f32,
+    pub mod_rel: f32,
+    pub mod_to_pitch: bool,
+    pub lfo_shape_idx: usize,
+    pub lfo_dest_idx: usize,
+    pub lfo_rate: f32,
+    pub lfo_amt: f32,
+    pub lfo_sync: bool,
     pub synth_kb_hold: bool,
     pub synth_vibrato_idx: usize,
     pub synth_priority_idx: usize,
+
+    // Effects secondary flags
+    pub fx_mod1_var: bool,
+    pub fx_mod2_var: bool,
+    pub fx_dly_pp: bool,
+    pub fx_dly_ana: bool,
+    pub fx_amp_var: bool,
+    pub fx_comp_on: bool,
+    pub fx_comp_fast: bool,
+    pub fx_rev_var: bool,
+    pub fx_rev_bright: bool,
+
+    // Live menu item values for all 8 hardware Settings menus
+    pub menu_values: HashMap<&'static str, MenuValue>,
 
     // In-window overlays
     pub browser_open: bool,
@@ -224,6 +265,21 @@ impl ModernUiState {
             bpm: 120.0,
             daw_sync: true,
             pedal_tap: false,
+            organ_zones: 0b1110,
+            organ_sus: true,
+            organ_pb: false,
+            organ_aux: false,
+            piano_zones: 0b1111,
+            piano_sus: true,
+            piano_pb: false,
+            piano_aux: false,
+            piano_soft_rel: true,
+            piano_dyn_comp: 1,
+            piano_unison: 0,
+            synth_zones: 0b0011,
+            synth_sus: true,
+            synth_pb: true,
+            synth_aux: false,
             arp_steps: [
                 true, false, true, false, true, true, false, true, true, false, true, false, true,
                 true, true, false,
@@ -234,9 +290,28 @@ impl ModernUiState {
             arp_range_oct: 2,
             arp_mode_idx: 0,
             osc_env_amt: 0.18,
+            mod_atk: 0.08,
+            mod_dec: 0.50,
+            mod_rel: 0.35,
+            mod_to_pitch: false,
+            lfo_shape_idx: 0,
+            lfo_dest_idx: 0,
+            lfo_rate: 0.42,
+            lfo_amt: 0.22,
+            lfo_sync: true,
             synth_kb_hold: false,
             synth_vibrato_idx: 1,
             synth_priority_idx: 0,
+            fx_mod1_var: false,
+            fx_mod2_var: false,
+            fx_dly_pp: true,
+            fx_dly_ana: false,
+            fx_amp_var: false,
+            fx_comp_on: false,
+            fx_comp_fast: false,
+            fx_rev_var: false,
+            fx_rev_bright: false,
+            menu_values: HashMap::new(),
             browser_open: false,
             browser_scope: BrowserScope::All,
             browser_query: String::new(),
