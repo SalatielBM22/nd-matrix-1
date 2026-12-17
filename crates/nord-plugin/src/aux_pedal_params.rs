@@ -34,7 +34,7 @@ fn gain(name: &str) -> FloatParam {
 /// Per-layer SUSTPED / PSTICK / bend range.
 #[derive(Params)]
 pub struct PedalLayerParams {
-    /// SUSTPED: the layer follows the sustain pedal (Pianos default On, others Off).
+    /// SUSTPED: the layer follows the sustain pedal (Pianos and Synths default On, Organs Off).
     #[id = "sustped"]
     pub sustped: BoolParam,
     /// PSTICK: the layer follows the pitch stick (every layer; Extern layers forward it).
@@ -113,7 +113,7 @@ impl Default for PedalBank {
             rotor: BoolParam::new("Rotor Pedal", false),
             foot_func: int("Foot Switch Function", 0, 0, 4),
             foot: BoolParam::new("Foot Switch", false),
-            layers: std::array::from_fn(|i| PedalLayerParams::new((2..=3).contains(&i))),
+            layers: std::array::from_fn(|i| PedalLayerParams::new(i >= 2)),
             last_swell: AtomicU32::new(1.0f32.to_bits()),
         }
     }
@@ -241,7 +241,13 @@ mod tests {
     fn defaults_match_engine_defaults() {
         let reference = Stage4Engine::new(44_100.0);
         let e = engine_after(&PedalBank::default(), &AuxKbParams::default());
-        assert_eq!(e.pedals.sustped, reference.pedals.sustped);
+        // Plugin host defaults match hardware/live defaults for SUSTPED: Organ A/B off,
+        // Piano A/B and Synth A/B/C on (#678 / D97).
+        assert_eq!(
+            e.pedals.sustped,
+            [false, false, true, true, true, true, true]
+        );
+        assert_eq!(reference.pedals.sustped[..4], e.pedals.sustped[..4]);
         // The shipped host default (`param-ids.snapshot`, frozen) is PSTICK off on every layer;
         // the engine/standalone default is firmware-like (Synth on). Changing the host default
         // needs a decision on the parameter contract.
@@ -394,5 +400,97 @@ mod tests {
         s.sort();
         s.dedup();
         assert_eq!(s.len(), ids.len());
+    }
+
+    #[test]
+    fn default_plugin_sustped_holds_synth_and_not_organ_on_cc64() {
+        let mut e = engine_after(&PedalBank::default(), &AuxKbParams::default());
+        e.scene.scene_1_mask = 0b0111_0000; // Synth A/B/C active
+        e.handle_midi(MidiEvent::ControlChange {
+            channel: 0,
+            controller: 64,
+            value: 127,
+        });
+        e.handle_midi(MidiEvent::NoteOn {
+            channel: 0,
+            note: 60,
+            velocity: 100,
+        });
+        e.handle_midi(MidiEvent::NoteOff {
+            channel: 0,
+            note: 60,
+            velocity: 0,
+        });
+        assert!(
+            e.synth_a
+                .active_voices()
+                .any(|(_, n, gate, _)| n == 60 && gate),
+            "Synth A must keep gate open while CC64 is down"
+        );
+        assert!(
+            e.synth_b
+                .active_voices()
+                .any(|(_, n, gate, _)| n == 60 && gate),
+            "Synth B must keep gate open while CC64 is down"
+        );
+        assert!(
+            e.synth_c
+                .active_voices()
+                .any(|(_, n, gate, _)| n == 60 && gate),
+            "Synth C must keep gate open while CC64 is down"
+        );
+        e.handle_midi(MidiEvent::ControlChange {
+            channel: 0,
+            controller: 64,
+            value: 0,
+        });
+        assert!(
+            e.synth_a.active_voices().all(|(_, _, gate, _)| !gate),
+            "Synth A must release when CC64 goes up"
+        );
+
+        // Organ SUSTPED defaults off like hardware: after release while CC64 is down, Organ A
+        // decays instead of sustaining like an Organ layer with SUSTPED enabled.
+        let render_organ_tail = |sustped_on: bool| {
+            let mut bank = PedalBank::default();
+            if sustped_on {
+                bank.layers[0].sustped = BoolParam::new("s", true);
+            }
+            let mut organ = engine_after(&bank, &AuxKbParams::default());
+            organ.scene.scene_1_mask = 0b0000_0001; // Organ A only
+            organ.handle_midi(MidiEvent::ControlChange {
+                channel: 0,
+                controller: 64,
+                value: 127,
+            });
+            organ.handle_midi(MidiEvent::NoteOn {
+                channel: 0,
+                note: 60,
+                velocity: 100,
+            });
+            for _ in 0..1024 {
+                organ.render_frame();
+            }
+            organ.handle_midi(MidiEvent::NoteOff {
+                channel: 0,
+                note: 60,
+                velocity: 0,
+            });
+            for _ in 0..44_100 {
+                organ.render_frame();
+            }
+            (0..512)
+                .map(|_| {
+                    let [l, r] = organ.render_frame();
+                    l.abs().max(r.abs())
+                })
+                .fold(0.0f32, f32::max)
+        };
+        let default_organ_peak = render_organ_tail(false);
+        let sustped_organ_peak = render_organ_tail(true);
+        assert!(
+            sustped_organ_peak > 0.01 && default_organ_peak < sustped_organ_peak * 0.05,
+            "Organ A must release immediately without SUSTPED: default={default_organ_peak}, sustped={sustped_organ_peak}"
+        );
     }
 }

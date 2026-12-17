@@ -130,6 +130,9 @@ fn set_param(plugin: &mut NdMatrix1Plugin, id: &str, text: &str) {
             p.layer_fx_selectors.layers[2].mod2_type =
                 EnumParam::new("Type", Mod2Sel::from_index(v));
         }
+        "ped_sustped_5" => {
+            p.pedals.layers[4].sustped = BoolParam::new("SUSTPED", text == "On");
+        }
         other => panic!("fixture id {other} has no setter"),
     }
 }
@@ -299,4 +302,72 @@ fn an_old_session_restores_its_touch_and_mod2_as_before() {
     assert_eq!(fx.mod2_type, nord_core::fx::Mod2Type::Chorus);
     assert!((fx.mod2_rate_hz - 3.0).abs() < 0.05, "{}", fx.mod2_rate_hz);
     assert_eq!(fx.mod2_type_raw, None);
+}
+
+#[test]
+fn a_host_reset_preserves_default_synth_sustped_while_pedals_held() {
+    let mut plugin = activate();
+    plugin.load_program(program());
+    // Loading a program holds the Pedals group; a host reset must not drop Synth SUSTPED back
+    // to the offline engine default of false (#678).
+    plugin.reset();
+    let mut ctx = new_ctx();
+    process(&mut plugin, &mut ctx);
+    assert_eq!(plugin.engine.pedals.sustped[4..7], [true, true, true]);
+
+    // An explicit host edit to ped_sustped_5 must also survive a subsequent reset.
+    set_param(&mut plugin, "ped_sustped_5", "Off");
+    process(&mut plugin, &mut ctx);
+    assert_eq!(plugin.engine.pedals.sustped[4..7], [false, true, true]);
+    plugin.reset();
+    process(&mut plugin, &mut ctx);
+    assert_eq!(plugin.engine.pedals.sustped[4..7], [false, true, true]);
+}
+
+#[test]
+fn program_synth_sustain_bits_apply_on_load_and_survive_reset() {
+    let mut plugin = activate();
+    let mut prog = program();
+    prog.global.synth_sustain = [false, true, false];
+    plugin.load_program(prog);
+    let mut ctx = new_ctx();
+    process(&mut plugin, &mut ctx);
+    assert_eq!(plugin.engine.pedals.sustped[4..7], [false, true, false]);
+
+    // Host reset restores the program's per-layer Synth SUSTPED bits while Pedals is held.
+    plugin.reset();
+    process(&mut plugin, &mut ctx);
+    assert_eq!(plugin.engine.pedals.sustped[4..7], [false, true, false]);
+
+    // An explicit host edit to Pedals takes ownership over the program and survives reset.
+    set_param(&mut plugin, "ped_sustped_5", "Off");
+    process(&mut plugin, &mut ctx);
+    assert_eq!(plugin.engine.pedals.sustped[4..7], [false, true, true]);
+    plugin.reset();
+    process(&mut plugin, &mut ctx);
+    assert_eq!(plugin.engine.pedals.sustped[4..7], [false, true, true]);
+}
+
+#[test]
+fn host_sustped_edit_before_program_load_matches_after_reset() {
+    let mut plugin = activate();
+    let mut ctx = new_ctx();
+    set_param(&mut plugin, "ped_sustped_5", "Off");
+    process(&mut plugin, &mut ctx);
+    assert_eq!(plugin.engine.pedals.sustped[4..7], [false, true, true]);
+
+    // Loading a program ends the host override and applies `prog.global.synth_sustain`
+    // (`synth_sustain_program = true`); reset reproduces the exact same post-load state.
+    plugin.load_program(program());
+    process(&mut plugin, &mut ctx);
+    let after_load = [
+        plugin.engine.pedals.sustped[4],
+        plugin.engine.pedals.sustped[5],
+        plugin.engine.pedals.sustped[6],
+    ];
+    assert_eq!(after_load, [true, true, true]);
+
+    plugin.reset();
+    process(&mut plugin, &mut ctx);
+    assert_eq!(plugin.engine.pedals.sustped[4..7], after_load);
 }
