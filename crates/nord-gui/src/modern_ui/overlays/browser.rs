@@ -170,7 +170,11 @@ pub fn render_preset_browser(
                                     .on_hover_cursor(egui::CursorIcon::PointingHand)
                                     .clicked()
                                 {
-                                    modern.browser_scope = sc;
+                                    if modern.browser_scope != sc {
+                                        modern.browser_scope = sc;
+                                        bank_idx = 0;
+                                        cat_idx = 0;
+                                    }
                                 }
                             }
                         });
@@ -294,7 +298,7 @@ pub fn render_preset_browser(
             let col3_w = (total_w - col1_w - col2_w - col4_w - 64.0).max(160.0);
 
             let bank_filters = build_bank_filters(modern.browser_scope, state, modern, library);
-            let cat_filters = build_cat_filters(modern.browser_scope, state, library);
+            let cat_filters = build_cat_filters(modern.browser_scope, state, modern, library);
             if bank_idx >= bank_filters.len() {
                 bank_idx = 0;
             }
@@ -820,6 +824,7 @@ fn build_bank_filters(
 fn build_cat_filters(
     scope: BrowserScope,
     state: &Stage4PanelState,
+    modern: &ModernUiState,
     library: &BackupLibraryState,
 ) -> Vec<(String, Option<usize>)> {
     match scope {
@@ -828,7 +833,7 @@ fn build_cat_filters(
             .enumerate()
             .map(|(i, c)| {
                 let cnt = if i == 0 {
-                    Some(library.programs.len())
+                    Some(modern.user_presets.len() + library.programs.len())
                 } else {
                     None
                 };
@@ -855,8 +860,12 @@ fn build_cat_filters(
                 Some(library.pianos.len() + presets.len()),
             )];
             for cat in PianoCategory::ALL {
-                let cnt = library.piano_types.iter().filter(|&&t| t == cat).count();
-                out.push((cat.label().to_string(), Some(cnt)));
+                let sample_cnt = library.piano_types.iter().filter(|&&t| t == cat).count();
+                let preset_cnt = presets
+                    .iter()
+                    .filter(|(e, n)| piano_preset_category(e, n) == cat)
+                    .count();
+                out.push((cat.label().to_string(), Some(sample_cnt + preset_cnt)));
             }
             out
         }
@@ -866,6 +875,11 @@ fn build_cat_filters(
             for entry in &library.samples {
                 *counts
                     .entry(sample_category(entry).to_string())
+                    .or_insert(0) += 1;
+            }
+            for (entry, _) in &presets {
+                *counts
+                    .entry(synth_preset_category(entry).to_string())
                     .or_insert(0) += 1;
             }
             let mut out = vec![(
@@ -1027,6 +1041,11 @@ fn collect_browser_items(
             }
             if bank_idx == 0 || bank_idx == 2 {
                 for (entry, name) in section_presets_for(state, PresetSection::Piano) {
+                    if selected_cat != "All"
+                        && piano_preset_category(&entry, &name).label() != selected_cat
+                    {
+                        continue;
+                    }
                     if !query.is_empty()
                         && !name.to_ascii_lowercase().contains(query)
                         && !entry.to_ascii_lowercase().contains(query)
@@ -1069,6 +1088,9 @@ fn collect_browser_items(
             }
             if bank_idx == 0 || bank_idx == 2 {
                 for (entry, name) in section_presets_for(state, PresetSection::Synth) {
+                    if selected_cat != "All" && synth_preset_category(&entry) != selected_cat {
+                        continue;
+                    }
                     if !query.is_empty()
                         && !name.to_ascii_lowercase().contains(query)
                         && !entry.to_ascii_lowercase().contains(query)
@@ -1110,6 +1132,40 @@ fn sample_category(entry: &str) -> &str {
         (Some(first), Some(second), Some(_)) if first.eq_ignore_ascii_case("Samp Lib") => second,
         (Some(first), Some(_), _) => first,
         _ => "Uncategorized",
+    }
+}
+
+fn synth_preset_category(entry: &str) -> &str {
+    if entry.starts_with("Synth Preset/") {
+        "Presets"
+    } else {
+        sample_category(entry)
+    }
+}
+
+fn piano_preset_category(entry: &str, name: &str) -> PianoCategory {
+    if let Some(cat) = PianoCategory::from_entry_path(entry) {
+        return cat;
+    }
+    let low = name.to_ascii_lowercase();
+    if low.contains("grand") || low.contains("steinway") || low.contains("royal") {
+        PianoCategory::Grand
+    } else if low.contains("upright") || low.contains("felt") || low.contains("bambino") {
+        PianoCategory::Upright
+    } else if low.contains("ep")
+        || low.contains("rhodes")
+        || low.contains("wurli")
+        || low.contains("tine")
+        || low.contains("mk1")
+        || low.contains("mk2")
+    {
+        PianoCategory::Electric
+    } else if low.contains("clav") {
+        PianoCategory::Clav
+    } else if low.contains("digital") || low.contains("dx") || low.contains("mks") {
+        PianoCategory::Digital
+    } else {
+        PianoCategory::Misc
     }
 }
 
@@ -1465,7 +1521,15 @@ mod tests {
     }
 
     fn populated_fixture() -> (Stage4PanelState, ModernUiState, BackupLibraryState) {
-        let state = Stage4PanelState::default();
+        let mut state = Stage4PanelState::default();
+        state.program_ui.library.presets.set_factory(
+            PresetSection::Piano,
+            &[(0, "Piano Preset/Bank 1/Rhodes Warm.ns4n".to_string())],
+        );
+        state.program_ui.library.presets.set_factory(
+            PresetSection::Synth,
+            &[(0, "Synth Preset/Bank 1/Lead Saw.ns4y".to_string())],
+        );
         let mut modern = ModernUiState::new(true);
         modern
             .user_presets
@@ -1500,11 +1564,16 @@ mod tests {
     #[test]
     fn synth_scope_shows_only_synth_items_and_synth_categories() {
         let (state, modern, library) = populated_fixture();
-        let cats = build_cat_filters(BrowserScope::Synth, &state, &library);
-        let cat_names: Vec<&str> = cats.iter().map(|(c, _)| c.as_str()).collect();
-        assert_eq!(cat_names, vec!["All", "Strings Ensemble", "Synth"]);
-        assert!(!cat_names.contains(&"Acoustic Piano"));
-        assert!(!cat_names.contains(&"B3 Organ"));
+        let cats = build_cat_filters(BrowserScope::Synth, &state, &modern, &library);
+        assert_eq!(
+            cats,
+            vec![
+                ("All".to_string(), Some(3)),
+                ("Presets".to_string(), Some(1)),
+                ("Strings Ensemble".to_string(), Some(1)),
+                ("Synth".to_string(), Some(1)),
+            ]
+        );
 
         let all_synth = collect_browser_items(
             BrowserScope::Synth,
@@ -1516,10 +1585,15 @@ mod tests {
             &modern,
             &library,
         );
-        assert_eq!(all_synth.len(), 2);
-        assert!(all_synth
-            .iter()
-            .all(|it| matches!(it, BrowserItem::SynthSample { .. })));
+        assert_eq!(all_synth.len(), 3);
+        assert!(all_synth.iter().all(|it| matches!(
+            it,
+            BrowserItem::SynthSample { .. }
+                | BrowserItem::SectionPreset {
+                    section: PresetSection::Synth,
+                    ..
+                }
+        )));
 
         let strings_only = collect_browser_items(
             BrowserScope::Synth,
@@ -1541,13 +1615,19 @@ mod tests {
     #[test]
     fn piano_scope_shows_only_piano_items_and_piano_categories() {
         let (state, modern, library) = populated_fixture();
-        let cats = build_cat_filters(BrowserScope::Piano, &state, &library);
-        let cat_names: Vec<&str> = cats.iter().map(|(c, _)| c.as_str()).collect();
+        let cats = build_cat_filters(BrowserScope::Piano, &state, &modern, &library);
         assert_eq!(
-            cat_names,
-            vec!["All", "Grand", "Upright", "Electric", "Clav", "Digital", "Misc"]
+            cats,
+            vec![
+                ("All".to_string(), Some(3)),
+                ("Grand".to_string(), Some(1)),
+                ("Upright".to_string(), Some(0)),
+                ("Electric".to_string(), Some(2)),
+                ("Clav".to_string(), Some(0)),
+                ("Digital".to_string(), Some(0)),
+                ("Misc".to_string(), Some(0)),
+            ]
         );
-        assert!(!cat_names.contains(&"Synth Pad"));
 
         let all_piano = collect_browser_items(
             BrowserScope::Piano,
@@ -1559,10 +1639,15 @@ mod tests {
             &modern,
             &library,
         );
-        assert_eq!(all_piano.len(), 2);
-        assert!(all_piano
-            .iter()
-            .all(|it| matches!(it, BrowserItem::PianoSample { .. })));
+        assert_eq!(all_piano.len(), 3);
+        assert!(all_piano.iter().all(|it| matches!(
+            it,
+            BrowserItem::PianoSample { .. }
+                | BrowserItem::SectionPreset {
+                    section: PresetSection::Piano,
+                    ..
+                }
+        )));
 
         let grand_only = collect_browser_items(
             BrowserScope::Piano,
@@ -1576,12 +1661,27 @@ mod tests {
         );
         assert_eq!(grand_only.len(), 1);
         assert_eq!(grand_only[0].title(), "White Grand XL 6.3");
+
+        let electric_only = collect_browser_items(
+            BrowserScope::Piano,
+            0,
+            "Electric",
+            "",
+            false,
+            &state,
+            &modern,
+            &library,
+        );
+        assert_eq!(electric_only.len(), 2);
     }
 
     #[test]
     fn organ_scope_shows_only_organ_items_and_organ_categories() {
         let (state, modern, library) = populated_fixture();
-        let cats = build_cat_filters(BrowserScope::Organ, &state, &library);
+        let all_cats = build_cat_filters(BrowserScope::All, &state, &modern, &library);
+        assert_eq!(all_cats[0], ("All".to_string(), Some(3)));
+
+        let cats = build_cat_filters(BrowserScope::Organ, &state, &modern, &library);
         let cat_names: Vec<&str> = cats.iter().map(|(c, _)| c.as_str()).collect();
         assert_eq!(cat_names, vec!["All", "B3", "Vox", "Farfisa", "Pipe"]);
 
