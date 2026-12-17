@@ -152,3 +152,22 @@ fn a_real_npno_header_changes_nothing_the_select_finds_an_empty_pool() {
     assert!(got.contains(&(GATE_A, ONE)));
     assert!(!got.iter().any(|&(w, _)| (0x9240A..0x92410).contains(&w)));
 }
+
+#[test]
+fn naming_the_file_after_the_programs_piano_does_not_make_the_firmware_load_it() {
+    // VERIFIED (this test, run; local oracle only): `eeprom-piano.bin` stores the piano name
+    // "Astoria Grand". A library file with that name (and a suffix form of the real header) is
+    // listed and selected after the +3 turn, but the load op `0xC00C0444` is still not called, so
+    // a name mismatch is not what withholds the load (docs/research/ffs-mount.md s6).
+    for name in ["Astoria Grand.npno", "Astoria Grand Stw O Lrg.npno"] {
+        let Some((m, _)) = run(Some(&piano(name)), 3, 1000) else {
+            eprintln!("SKIPPED: NS4_LLE_DIR or eeprom-piano.bin missing");
+            return;
+        };
+        assert_eq!(
+            (calls(&m, LIST_ADD), calls(&m, SELECT), calls(&m, LOADER)),
+            (1, 1, 0),
+            "{name}"
+        );
+    }
+}
