@@ -98,17 +98,17 @@ Checked 2026-11-21. Sources: `amp_all.csv` (ARM harness capture of the type swit
 
 ## 9. 2026-12-16 audit: To Rotary pass-through and PUMP leftovers (negative result)
 
-Checked 2026-12-16. Sources: [leslie-gate](leslie-gate.md) row 1 (D148), [pump-dsp-source](pump-dsp-source.md) s4 and s5 (D152), `crates/nord-core/src/engine/mix.rs` (TO ROTARY bus), `fx/amp_eq.rs`. Question: can To Rotary (2 programs) or the PUMP leftovers be closed with firmware or LLE evidence in one hour.
+Checked 2026-12-16. Sources: [leslie-gate](leslie-gate.md) row 1 (D148), [pump-dsp-source](pump-dsp-source.md) s4 and s5 (D152), `crates/nord-core/src/engine/mix.rs` (TO ROTARY bus), `fx/amp_eq.rs`. Question: can To Rotary (2 programs) or the PUMP leftovers be closed with firmware evidence (LLE, decoded routines and words; firmware is the only oracle).
 
 | Item | Finding | Tag |
 |---|---|---|
 | To Rotary at the amp module | ARM recall of type 7 and type 0 writes the same 8 PNO core 1 words (D148); the amp stage adds no filter of its own, which matches the native `ToRotary` arm (no cabinet, no firmware amp stage, `type_for(ToRotary) == None`) | VERIFIED (capture, D148) |
 | Rotary itself for a Piano / Synth layer | firmware path is the Leslie chain; no install, no element words, no clip (D190, s8); the native shared rotary bus is a manual-based stand-in | ASSUMED |
 | Drive / EQ with type 7 | native still applies the engine drive and 3-band EQ when type 7 is enabled; no firmware or LLE word says whether the firmware does | ASSUMED (no evidence) |
-| PUMP | native follows its own law (D152 tests); the counter writer `DM(0xC0230)` is still not found; one hardware clip (A:25, 126 BPM) cannot separate "beat locked" from "free DSP counter" | open (OQ36) |
+| PUMP | native follows its own law (D152 tests); the counter writer `DM(0xC0230)` is still not found; no ARM message to any DSP carries tempo in the A:25 run (126 BPM), so "beat locked" and "free DSP counter" cannot be told apart from the firmware paths run; next firmware path: ARM capture of the Master Clock counter change | open (OQ36) |
 | Morph slots | the synth morph law is done (D166); the open parts (organ drawbar, delay-rate, Leslie-speed, arp, wheel paths) need captures this task did not have | open |
 
-**Result.** No code change is justified: a "firmware faithful" To Rotary would either change nothing (amp stage already inert) or replace the rotary bus with a model that has no reference. An opt-in would be unmeasurable (no LLE or hardware reference for any To Rotary program). Left for the Leslie install (OQ42) and a To Rotary hardware clip.
+**Result.** No code change is justified: a "firmware faithful" To Rotary would either change nothing (amp stage already inert) or replace the rotary bus with a model that has no reference. An opt-in would have no firmware reference (no LLE run of any To Rotary program). Left for the Leslie install (OQ42): the LLE run of a type 7 recall once the chain region is served.
 
 ## Implications
 
