@@ -27,8 +27,8 @@ fn generated_anchors_find_the_planted_layout_in_both_versions() {
             assert_eq!(d.get(n), f.layout.get(n), "{n}: {:?}", d.reason(n));
         }
     }
-    // 20 code lines and 4 witnesses for each of the 3 cells
-    assert_eq!(t.0.len(), 20 + 3 * WITNESS_COUNT);
+    // 26 code lines and 4 witnesses for each of the 3 cells
+    assert_eq!(t.0.len(), 26 + 3 * WITNESS_COUNT);
     assert_eq!(Anchors::parse(&t.render()).unwrap(), t);
 }
 
@@ -138,7 +138,7 @@ fn the_init_array_is_found_by_structure_and_refused_when_absent_or_repeated() {
     let none = vec![0u8; 4096];
     assert!(find_init_array(&Image::new(&none)).is_err());
     let mut twice = a.code.clone();
-    let at = 5000 * 4;
+    let at = 7000 * 4;
     let head = twice[at..at + 16].to_vec();
     twice[at + 64..at + 80].copy_from_slice(&head);
     assert!(find_init_array(&Image::new(&twice))

@@ -12,23 +12,17 @@ use nord_arm::machine::library::device_image;
 use nord_arm::machine::{Hook, Machine};
 
 /// File read and directory lookup of the sound library, the manager load method (`op 1` loads one
-/// file) and the core select method, OS v1.66. EMPIRICAL: addresses from `piano-sound-load.md`
-/// s1/s2 (disassembly and the Python run); on the Rust boot `arm_sound_probe --dir IMG --npno F`
-/// prints the loader returning 0 and `[core+4]` set (`a52-library-bind.md` s1). Needs the local
-/// images, so the unit tests use a synthetic machine at the same addresses.
-pub const FILE_READ: u32 = 0xC009_4EA0;
-pub const DIR_LOOKUP: u32 = 0xC009_6264;
-pub const LOADER: u32 = 0xC00C_0444;
-pub const SELECT: u32 = 0xC00A_AA58;
-/// Program counters of the DSP serial-link GPIO poll (in `0xC006CCBC`) and of the voice-allocation
-/// status poll (in `0xC00B64D8`). EMPIRICAL: read off the disassembly (`piano-sound-load.md` s3,
-/// `tools/arm_piano_load.py`); checked by the note reaching voice start only with the two ready
-/// hooks (`arm_sound_probe --npno`, `a52-library-bind.md` s1). The ready *model* those hooks apply
-/// is ASSUMED (`Hook::GpioReady`, `Hook::StatusReady`).
-pub const GPIO_POLL_PC: u32 = 0xC006_CD60;
-pub const STATUS_POLL_PC: u32 = 0xC00B_658C;
-/// Vtable word of the two sound manager objects (volume 0 and 1).
-pub const MANAGER_VTABLE: u32 = 0xC02B_06D0;
+/// file) and the core select method (OS v1.66 reference addresses; runtime code reads `m.layout`).
+pub const FILE_READ: u32 = nord_arm::machine::layout::Layout::V166.file_read;
+pub const DIR_LOOKUP: u32 = nord_arm::machine::layout::Layout::V166.dir_lookup;
+pub const LOADER: u32 = nord_arm::machine::layout::Layout::V166.sound_loader;
+pub const SELECT: u32 = nord_arm::machine::layout::Layout::V166.sound_select;
+/// Program counters of the DSP serial-link GPIO poll and of the voice-allocation status poll
+/// (OS v1.66 reference addresses; runtime code reads `m.layout`).
+pub const GPIO_POLL_PC: u32 = nord_arm::machine::layout::Layout::V166.gpio_poll_pc;
+pub const STATUS_POLL_PC: u32 = nord_arm::machine::layout::Layout::V166.status_poll_pc;
+/// Vtable word of the two sound manager objects (OS v1.66 reference; runtime code reads `m.layout`).
+pub const MANAGER_VTABLE: u32 = nord_arm::machine::layout::Layout::V166.sound_manager_vtable;
 /// The core object sits this far above manager 0. ASSUMED to hold in the Rust boot (the Python
 /// layout; checked by `[core+4]` becoming non-zero after the select).
 pub const CORE_FROM_MANAGER: u32 = 0x30;
@@ -71,10 +65,44 @@ pub struct BindReport {
     pub bound: u32,
 }
 
+struct SoundBindAddrs {
+    file_read: u32,
+    dir_lookup: u32,
+    sound_loader: u32,
+    sound_select: u32,
+    gpio_poll_pc: u32,
+    status_poll_pc: u32,
+    sound_manager_vtable: u32,
+}
+
+fn require_addr(name: &str, v: u32) -> Result<u32, String> {
+    if v == 0 {
+        Err(format!("missing layout address: {name}"))
+    } else {
+        Ok(v)
+    }
+}
+
+fn sound_addrs(layout: &nord_arm::machine::layout::Layout) -> Result<SoundBindAddrs, String> {
+    Ok(SoundBindAddrs {
+        file_read: require_addr("file_read", layout.file_read)?,
+        dir_lookup: require_addr("dir_lookup", layout.dir_lookup)?,
+        sound_loader: require_addr("sound_loader", layout.sound_loader)?,
+        sound_select: require_addr("sound_select", layout.sound_select)?,
+        gpio_poll_pc: require_addr("gpio_poll_pc", layout.gpio_poll_pc)?,
+        status_poll_pc: require_addr("status_poll_pc", layout.status_poll_pc)?,
+        sound_manager_vtable: require_addr("sound_manager_vtable", layout.sound_manager_vtable)?,
+    })
+}
+
 /// Addresses of the sound managers (vtable hits in the heap window), at most `limit`.
 pub fn find_managers(m: &mut Machine, limit: usize) -> Vec<u32> {
+    let vtable = m.layout.sound_manager_vtable;
+    if vtable == 0 {
+        return Vec::new();
+    }
     HEAP.step_by(4)
-        .filter(|a| m.read32(*a) == MANAGER_VTABLE)
+        .filter(|a| m.read32(*a) == vtable)
         .take(limit)
         .collect()
 }
@@ -125,26 +153,30 @@ pub fn bind_library_for_layer(
     select_arg: u32,
     dsp_ready: bool,
 ) -> Result<BindReport, String> {
+    let addrs = sound_addrs(&m.layout)?;
+    let _ = addrs.sound_manager_vtable;
     let manager = *find_managers(m, 1)
         .first()
         .ok_or("no sound manager object found in the heap window")?;
     let mut lib = m.library.take().unwrap_or_default();
     lib.kind = kind;
     lib.files.insert(entry, device_image(npno, "Library.npno"));
-    m.install_library_hooks(FILE_READ, DIR_LOOKUP);
+    m.install_library_hooks(addrs.file_read, addrs.dir_lookup);
     m.set_library(lib);
     if dsp_ready {
-        m.add_hook(GPIO_POLL_PC, Hook::GpioReady);
-        m.add_hook(STATUS_POLL_PC, Hook::StatusReady);
+        m.add_hook(addrs.gpio_poll_pc, Hook::GpioReady);
+        m.add_hook(addrs.status_poll_pc, Hook::StatusReady);
     }
-    let (load_status, stop) = m.call_preserving(LOADER, &[manager, 1, entry], CALL_BUDGET);
+    let (load_status, stop) =
+        m.call_preserving(addrs.sound_loader, &[manager, 1, entry], CALL_BUDGET);
     if stop != nord_arm::machine::Stop::Until {
         return Err(format!("loader did not return: {stop:?}"));
     }
     let core = manager
         .wrapping_add(CORE_FROM_MANAGER)
         .wrapping_add(layer.core_offset());
-    let (select_result, stop) = m.call_preserving(SELECT, &[core, entry, select_arg], CALL_BUDGET);
+    let (select_result, stop) =
+        m.call_preserving(addrs.sound_select, &[core, entry, select_arg], CALL_BUDGET);
     if stop != nord_arm::machine::Stop::Until {
         return Err(format!("select did not return: {stop:?}"));
     }
@@ -157,28 +189,22 @@ pub fn bind_library_for_layer(
     })
 }
 
-/// A machine with the two sound managers' vtable word, the library functions and the loader and
-/// select methods replaced by a few ARM instructions, so `bind_library` runs without firmware.
-/// Test fixture only (the firmware images are local-only, D20).
-///
-/// The loader calls the directory lookup then the file read for `entry`; select stores `entry` at
-/// `[core + 4]`. Manager at `0x9000_0100`, lookup output at `0x9000_0400`, read buffer at
-/// `0x9000_0500`. ASSUMED: the real methods are far larger; this only checks the wiring.
-#[doc(hidden)]
-pub fn synthetic_machine() -> Machine {
+/// Build a synthetic machine whose loader/select/library stubs live at `m.layout.*`.
+pub fn synthetic_machine_with_layout(layout: nord_arm::machine::layout::Layout) -> Machine {
     fn bl(at: u32, to: u32) -> u32 {
         0xEB00_0000 | (to.wrapping_sub(at.wrapping_add(8)) >> 2) & 0x00FF_FFFF
     }
     let mut m = Machine::new();
+    m.layout = layout;
     m.bus.mem.map(HEAP.start, HEAP.end - HEAP.start);
-    m.write32(0x9000_0100, MANAGER_VTABLE);
+    m.write32(0x9000_0100, layout.sound_manager_vtable);
     let code: [u32; 19] = [
         0xE92D_4030, // stmfd sp!,{r4,r5,lr}
         0xE1A0_4000, // mov r4,r0
         0xE1A0_5002, // mov r5,r2
         0xE1A0_1005, // mov r1,r5
         0xE59F_202C, // ldr r2,[pc,#0x2c] -> out
-        bl(LOADER + 20, DIR_LOOKUP),
+        bl(layout.sound_loader + 20, layout.dir_lookup),
         0xE350_0000, // cmp r0,#0
         0x1A00_0007, // bne end
         0xE1A0_0004, // mov r0,r4
@@ -187,24 +213,32 @@ pub fn synthetic_machine() -> Machine {
         0xE59F_3014, // ldr r3,[pc,#0x14] -> buf
         0xE3A0_C010, // mov r12,#16
         0xE52D_C004, // str r12,[sp,#-4]!
-        bl(LOADER + 56, FILE_READ),
+        bl(layout.sound_loader + 56, layout.file_read),
         0xE28D_D004, // add sp,sp,#4
         0xE8BD_8030, // end: ldmfd sp!,{r4,r5,pc}
         0x9000_0400,
         0x9000_0500,
     ];
     for (i, w) in code.iter().enumerate() {
-        m.write32(LOADER + 4 * i as u32, *w);
+        m.write32(layout.sound_loader + 4 * i as u32, *w);
     }
     // select(core, entry, arg): [core+4] = entry; [core+8] = arg; return 0
     for (i, w) in [0xE580_1004u32, 0xE580_2008, 0xE3A0_0000, 0xE1A0_F00E]
         .iter()
         .enumerate()
     {
-        m.write32(SELECT + 4 * i as u32, *w);
+        m.write32(layout.sound_select + 4 * i as u32, *w);
     }
     m.cpu.r[13] = 0x9000_8000;
     m
+}
+
+/// A machine with the two sound managers' vtable word, the library functions and the loader and
+/// select methods replaced by a few ARM instructions, so `bind_library` runs without firmware.
+/// Test fixture only (the firmware images are local-only, D20).
+#[doc(hidden)]
+pub fn synthetic_machine() -> Machine {
+    synthetic_machine_with_layout(nord_arm::machine::layout::Layout::V166)
 }
 
 #[cfg(test)]
@@ -306,5 +340,84 @@ mod tests {
         let r = bind_library_for_layer(&mut m, &npno, 7, 0, PianoLayer::B, 0, true).unwrap();
         assert_eq!(r.core, 0x9000_0130 + 2 * PIANO_CORE_STRIDE);
         assert_eq!(r.bound, 7);
+    }
+
+    #[test]
+    fn missing_layout_anchor_fails_loudly_naming_the_field() {
+        for field in [
+            "file_read",
+            "dir_lookup",
+            "sound_loader",
+            "sound_select",
+            "gpio_poll_pc",
+            "status_poll_pc",
+            "sound_manager_vtable",
+        ] {
+            let mut m = synthetic_machine();
+            assert!(m.layout.set(field, 0));
+            let err = bind_library(&mut m, &[0; 64], 1, 0).unwrap_err();
+            assert!(
+                err.contains(field),
+                "expected missing {field} error, got: {err}"
+            );
+        }
+    }
+
+    #[test]
+    fn bind_library_follows_shifted_layout_addresses() {
+        let mut m = synthetic_machine_with_layout(nord_arm::machine::layout::Layout::V168);
+        let mut npno = vec![0u8; 0x60];
+        npno[0x2C..0x30].copy_from_slice(b"CNSP");
+        let r = bind_library(&mut m, &npno, 9, 0).unwrap();
+        assert_eq!(r.bound, 9);
+        assert!(m.has_hook(nord_arm::machine::layout::Layout::V168.gpio_poll_pc));
+        assert!(m.has_hook(nord_arm::machine::layout::Layout::V168.status_poll_pc));
+    }
+
+    #[test]
+    fn real_images_boot_and_bind_with_discovered_sound_layout() {
+        let cases = [
+            ("NS4_ARM_CODE_166", "NS4_ARM_SRAM_166"),
+            ("NS4_ARM_CODE_168", "NS4_ARM_SRAM_168"),
+        ];
+        for (code_env, sram_env) in cases {
+            let (Ok(code_p), Ok(sram_p)) = (std::env::var(code_env), std::env::var(sram_env))
+            else {
+                eprintln!("SKIPPED: {code_env} / {sram_env} not set");
+                continue;
+            };
+            let (Ok(code), Ok(sram)) = (std::fs::read(&code_p), std::fs::read(&sram_p)) else {
+                eprintln!("SKIPPED: {code_p} or {sram_p} unreadable");
+                continue;
+            };
+            let mut m = Machine::new();
+            m.prepare_system(&code, &sram).expect("prepare_system");
+            let (_, _, stop) = m.boot_system(
+                1_500_000_000,
+                &mut nord_arm::machine::idle::IdleStats::default(),
+            );
+            assert_eq!(stop, nord_arm::machine::Stop::StopPc);
+            assert!(
+                !find_managers(&mut m, 2).is_empty(),
+                "{code_env}: sound manager not found"
+            );
+            let mut npno = vec![0u8; 0x60];
+            npno[0x2C..0x30].copy_from_slice(b"CNSP");
+            let r = bind_library(&mut m, &npno, 1, 0).expect("bind_library");
+            assert_eq!(r.load_status, 0, "{code_env}: load_status");
+            let calls = &m.library.as_ref().expect("library installed").calls;
+            assert!(
+                calls
+                    .iter()
+                    .any(|c| c.which == nord_arm::machine::library::LibFn::Lookup),
+                "{code_env}: dir_lookup was not called"
+            );
+            assert!(
+                calls
+                    .iter()
+                    .any(|c| c.which == nord_arm::machine::library::LibFn::Read),
+                "{code_env}: file_read was not called"
+            );
+        }
     }
 }

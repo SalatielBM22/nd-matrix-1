@@ -21,7 +21,7 @@ use super::Layout;
 /// `INIT_ENTRY`); the word occurs once in v1.66 and in v1.68, at the head of the 4-entry array.
 pub const INIT_ENTRY: u32 = 0xC000_02A4;
 /// Names of the `code` anchors (functions and instructions).
-pub const CODE_NAMES: [&str; 20] = [
+pub const CODE_NAMES: [&str; 26] = [
     "flow_control",
     "operator_new",
     "mmu_enable_mcr",
@@ -42,6 +42,12 @@ pub const CODE_NAMES: [&str; 20] = [
     "wait_start",
     "wait_end",
     "board_attach",
+    "file_read",
+    "dir_lookup",
+    "sound_loader",
+    "sound_select",
+    "gpio_poll_pc",
+    "status_poll_pc",
 ];
 /// Names of the `cell` anchors (data cells loaded through a literal).
 pub const CELL_NAMES: [&str; 3] = ["port_object_ptr", "comm_table", "irq_table"];
@@ -100,7 +106,33 @@ pub fn discover(image: &Image, anchors: &Anchors) -> Discovery {
             }
         }
     }
+    match d.get("sound_loader") {
+        Some(loader) => match find_sound_manager_vtable(image, loader) {
+            Ok(vt) => {
+                d.found.insert("sound_manager_vtable".into(), vt);
+            }
+            Err(e) => d.fail("sound_manager_vtable", e),
+        },
+        None => d.fail("sound_manager_vtable", "sound_loader not found".into()),
+    }
     d
+}
+
+/// The unique word-aligned occurrence of `sound_loader` in `image` (its vtable slot 0).
+pub fn find_sound_manager_vtable(image: &Image, sound_loader: u32) -> Result<u32, String> {
+    let hits: Vec<usize> = (0..image.len())
+        .filter(|&p| image.word(p) == sound_loader)
+        .collect();
+    match hits.as_slice() {
+        [p] => Ok(Image::addr(*p)),
+        [] => Err(format!(
+            "sound_loader {sound_loader:#x} not found in vtable"
+        )),
+        v => Err(format!(
+            "sound_loader {sound_loader:#x} appears {} times in image",
+            v.len()
+        )),
+    }
 }
 
 fn find_code(image: &Image, anchors: &Anchors, name: &str) -> Result<u32, String> {
@@ -280,6 +312,7 @@ mod tests {
             .map(|s| s.to_string())
             .collect();
         all.extend((0..4).map(|i| format!("init_array{i}")));
+        all.push("sound_manager_vtable".into());
         all.sort();
         let mut want: Vec<String> = super::super::FIELD_NAMES
             .iter()

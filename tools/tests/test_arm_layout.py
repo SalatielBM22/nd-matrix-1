@@ -12,7 +12,7 @@ import arm_layout as al
 import numpy as np
 import pytest
 
-WORDS = 6000
+WORDS = 8000
 # Cross-check tables: the addresses found by hand for v1.66 and mapped to v1.68 with
 # `tools/fw_addr_map.py` (the same values as `Layout::V166` / `Layout::V168` in Rust).
 V166 = {
@@ -25,6 +25,9 @@ V166 = {
     "main_loop": 0xC00A0248, "irq_table": 0xC055F674, "spi_read4": 0xC00119A4,
     "spi_read2": 0xC00117E8, "detect_start": 0xC024D648, "detect_end": 0xC024D710,
     "wait_start": 0xC0075D38, "wait_end": 0xC0075D50, "board_attach": 0xC024DB74,
+    "file_read": 0xC0094EA0, "dir_lookup": 0xC0096264, "sound_loader": 0xC00C0444,
+    "sound_select": 0xC00AAA58, "gpio_poll_pc": 0xC006CD60, "status_poll_pc": 0xC00B658C,
+    "sound_manager_vtable": 0xC02B06D0,
 }  # fmt: skip
 V168 = {
     "flow_control": 0xC006CA94, "port_object_ptr": 0xC055B4F0, "comm_table": 0xC053FC44,
@@ -36,6 +39,9 @@ V168 = {
     "main_loop": 0xC00A029C, "irq_table": 0xC055FA14, "spi_read4": 0xC0011A10,
     "spi_read2": 0xC0011854, "detect_start": 0xC024D9B0, "detect_end": 0xC024DA78,
     "wait_start": 0xC0075D8C, "wait_end": 0xC0075DA4, "board_attach": 0xC024DEDC,
+    "file_read": 0xC0094EF4, "dir_lookup": 0xC00962B8, "sound_loader": 0xC00C0498,
+    "sound_select": 0xC00AAAAC, "gpio_poll_pc": 0xC006CDAC, "status_poll_pc": 0xC00B65E0,
+    "sound_manager_vtable": 0xC02B0A38,
 }  # fmt: skip
 
 
@@ -59,14 +65,17 @@ def image(shift: int, bump: int) -> tuple[bytes, dict[str, int], list[al.Anchor]
     for c, name in enumerate(al.CELL_NAMES):
         value = 0xC0500000 + 0x100 * c + 0x10 * bump
         for k in range(4):
-            pos = 3600 + 40 * (c * 4 + k) + shift
+            pos = 5000 + 40 * (c * 4 + k) + shift
             body = filler(16, 5000 + c * 4 + k)
             body[0], body[3] = 0xE59F0004, value
             w[pos : pos + 16] = body
         addrs[name] = value
     init = [al.INIT_ENTRY] + [al.LOAD_BASE + 4 * (p + shift) for p in (1100, 1150, 1200)]
-    w[5000:5004] = init
+    w[7000:7004] = init
     addrs.update({f"init_array{i}": a for i, a in enumerate(init)})
+    vt_pos = 7010 + shift
+    w[vt_pos] = addrs["sound_loader"]
+    addrs["sound_manager_vtable"] = al.LOAD_BASE + 4 * vt_pos
     code = b"".join(x.to_bytes(4, "little") for x in w)
     img = al.Image(code)
     for name in al.CODE_NAMES:
@@ -74,7 +83,7 @@ def image(shift: int, bump: int) -> tuple[bytes, dict[str, int], list[al.Anchor]
         anchors.append(al.Anchor("code", name, 8, img.hash_at(pos, 8)))
     for c, name in enumerate(al.CELL_NAMES):
         for k in range(4):
-            pos = 3600 + 40 * (c * 4 + k) + shift
+            pos = 5000 + 40 * (c * 4 + k) + shift
             anchors.append(al.Anchor("cell", name, 8, img.hash_at(pos, 8)))
     return code, addrs, anchors
 
@@ -134,10 +143,10 @@ def test_a_missing_or_ambiguous_anchor_names_the_field():
 def test_cell_votes_tolerate_one_lost_witness_but_not_a_split():
     code, addrs, anchors = image(0, 1)
     b = bytearray(code)
-    p = 4 * 3600
+    p = 4 * 5000
     b[p + 8 : p + 12] = (0xE1A00000).to_bytes(4, "little")  # witness 0 of cell 0 lost
     assert al.discover(bytes(b), anchors).found["port_object_ptr"] == addrs["port_object_ptr"]
-    q = 4 * (3600 + 40 + 3)
+    q = 4 * (5000 + 40 + 3)
     b[q : q + 4] = (0xC0512340).to_bytes(4, "little")  # witness 1 now loads another cell
     d = al.discover(bytes(b), anchors)
     assert "port_object_ptr" not in d.found and "disagree" in d.why["port_object_ptr"]
@@ -149,7 +158,7 @@ def test_the_init_array_needs_exactly_one_run():
     with pytest.raises(LookupError, match="0 init arrays"):
         al.find_init_array(al.Image(bytes(4096)))
     twice = bytearray(code)
-    twice[20256:20272] = code[20000:20016]
+    twice[28256:28272] = code[28000:28016]
     with pytest.raises(LookupError, match="2 init arrays"):
         al.find_init_array(al.Image(bytes(twice)))
 

@@ -9,7 +9,6 @@ use nord_arm::machine::Stop;
 use nord_lle::ffs_image::{blocks_for, lay_out, locate_all, synthetic_file, SMP};
 use sy_flash_common::*;
 
-const FILE_READ: u32 = 0xC009_4EA0;
 const SMP_BLOCK_BYTES: u32 = 0x2_0000;
 const SMP_DATA_BYTES: u32 = 0x1_FF00;
 
@@ -41,7 +40,8 @@ fn a_one_block_smp_file_is_mounted_and_the_lookup_serves_it() {
         0,
         "the 112 block region is empty"
     );
-    let (r, stop) = m.call_preserving(LOOKUP, &[dev, 1, OUT], 50_000_000);
+    let lookup = m.layout.dir_lookup;
+    let (r, stop) = m.call_preserving(lookup, &[dev, 1, OUT], 50_000_000);
     assert!(matches!(stop, Stop::Until), "{stop:?}");
     assert_eq!(r, 0);
     assert_eq!(m.read32(OUT), 1 << 16);
@@ -70,7 +70,8 @@ fn a_two_block_smp_file_mounts_once_the_smp_service_and_go_word_are_answered() {
     let d = m.dsp_return.as_ref().unwrap();
     assert_eq!(d.cks_jobs, 1);
     assert!(d.served > 0);
-    let (r, stop) = m.call_preserving(LOOKUP, &[dev, 1, OUT], 50_000_000);
+    let lookup = m.layout.dir_lookup;
+    let (r, stop) = m.call_preserving(lookup, &[dev, 1, OUT], 50_000_000);
     assert!(matches!(stop, Stop::Until), "{stop:?}");
     assert_eq!(r, 0);
     let desc: Vec<u32> = (0..5).map(|i| m.read32(OUT + 4 * i)).collect();
@@ -104,10 +105,16 @@ fn the_firmware_reads_the_mounted_smp_file_itself_at_boot() {
     };
     let without = boot_both(|_| {}, |_| {}).expect("boot");
     let dev = find_devices(&mut with, SMP_BLOCK_BYTES, SMP_DATA_BYTES)[0].0;
-    assert!(count(&with, LOOKUP, dev) >= 3, "lookups on the SMP volume");
-    assert!(count(&with, FILE_READ, dev) >= 3, "header reads on it");
-    assert_eq!(count(&without, LOOKUP, dev), 0);
-    for pc in [0xC00C_0444u32, 0xC00A_AA58, 0xC01D_710C] {
+    let lookup = with.layout.dir_lookup;
+    let file_read = with.layout.file_read;
+    assert!(count(&with, lookup, dev) >= 3, "lookups on the SMP volume");
+    assert!(count(&with, file_read, dev) >= 3, "header reads on it");
+    assert_eq!(count(&without, lookup, dev), 0);
+    for pc in [
+        with.layout.sound_loader,
+        with.layout.sound_select,
+        0xC01D_710C,
+    ] {
         assert!(!with.call_captures.contains_key(&pc), "{pc:x} not reached");
     }
 }

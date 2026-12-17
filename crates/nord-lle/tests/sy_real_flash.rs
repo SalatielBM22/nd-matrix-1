@@ -126,7 +126,7 @@ fn run(i: &Inputs, real_arm: bool) -> (Run, Vec<u32>) {
         blocks = lay_out(&mut sy, FIRST_BLOCK, SAMPLE_ID, &image);
         r.attach_flash(3, sy);
         r.attach_flash(4, FlashDevice::smp());
-        m.add_hook(0xC006_CD60, Hook::GpioReady);
+        m.add_hook(m.layout.gpio_poll_pc, Hook::GpioReady);
     })
     .expect("boot with flash");
     assert_eq!(flagged_layers(&mut arm.machine), vec![0]);

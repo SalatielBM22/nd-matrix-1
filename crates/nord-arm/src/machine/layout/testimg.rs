@@ -8,11 +8,12 @@ use super::scan::{fnv1a64, Image};
 use super::Layout;
 
 /// Words per image.
-pub const WORDS: usize = 6000;
+pub const WORDS: usize = 8000;
 /// Witness windows planted per data cell.
 pub const WITNESS_COUNT: usize = 4;
-const CELL_BASE: usize = 3600;
-const INIT_AT: usize = 5000;
+const CELL_BASE: usize = 5000;
+const INIT_AT: usize = 7000;
+const VT_AT: usize = 7010;
 
 /// One image and the layout that was planted in it.
 pub struct Fixture {
@@ -64,6 +65,9 @@ pub fn fixture(shift: usize, bump: u32) -> Fixture {
     for (i, f) in init.into_iter().enumerate() {
         layout.set(&format!("init_array{i}"), f);
     }
+    let vt_pos = VT_AT + shift;
+    w[vt_pos] = layout.sound_loader;
+    layout.sound_manager_vtable = Image::addr(vt_pos);
     let code = bytes(&w);
     layout.image_hash = fnv1a64(&code);
     Fixture { code, layout }

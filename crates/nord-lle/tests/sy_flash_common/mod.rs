@@ -49,14 +49,14 @@ pub fn boot_both(
     let mut smp = FlashDevice::smp();
     smp_setup(&mut smp);
     r.attach_flash(4, smp);
-    m.add_hook(0xC006_CD60, Hook::GpioReady);
+    m.add_hook(m.layout.gpio_poll_pc, Hook::GpioReady);
     m.add_hook(RETIRE, Hook::CaptureCall);
     for pc in [
-        0xC00C_0444u32,
-        0xC00A_AA58,
+        m.layout.sound_loader,
+        m.layout.sound_select,
         0xC01D_710C,
-        0xC009_6264,
-        0xC009_4EA0,
+        m.layout.dir_lookup,
+        m.layout.file_read,
     ] {
         m.add_hook(pc, Hook::CaptureCall);
     }
@@ -68,7 +68,7 @@ pub fn boot_both(
         }
         return None;
     }
-    assert_eq!(m.cpu.pc(), MAIN_LOOP);
+    assert_eq!(m.cpu.pc(), m.layout.main_loop);
     Some(m)
 }
 
