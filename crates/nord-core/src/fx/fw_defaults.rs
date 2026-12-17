@@ -6,8 +6,8 @@
 //! for an engine with no program loaded: `apply_fx_chain` overwrites every field on a load.
 //!
 //! VERIFIED (default words and start state): `docs/research/data/fx-defaults.csv`, checked by
-//! `python tools/fx_defaults.py --check`, and `docs/research/fx-defaults-flip.md` (D203, D305).
-//! Seven of the eight words are the default in `LayerFxChain::new` (D305); `reverb_mix` stays
+//! `python tools/fx_defaults.py --check`, and `docs/research/fx-defaults-flip.md` (D203, D307).
+//! Seven of the eight words are the default in `LayerFxChain::new` (D307); `reverb_mix` stays
 //! 0.15 by default and is the only field that changes under `--fx-defaults-firmware`.
 
 use super::fw_defaults_table::FW_DEFAULTS;

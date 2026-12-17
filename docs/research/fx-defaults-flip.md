@@ -1,6 +1,6 @@
 # FX default words: flip evidence for `--fx-defaults firmware`
 
-- **Checked:** 2026-11-21; delay start state and main-branch re-run 2026-12-08 (D305)
+- **Checked:** 2026-11-21; delay start state and main-branch re-run 2026-12-08 (D307)
 - **Sources (local, never committed):** the ARM boot log `target/bulk/boot_log.jsonl` (6,264 FX writes of the booted ARM, phases boot and settle 1 to 3), the ARM edit table `docs/research/arm-edit-params.csv`, the firmware port of every ported block (oracle checked word for word, [fx-vs-oracle](fx-vs-oracle.md)). New tools: `tools/fx_defaults_boot.py` (boot log), `cargo run --release -p nord-tools --bin fx_defaults_vs_fw` (render). Data: [fx-defaults-flip.csv](data/fx-defaults-flip.csv). Builds on [fx-defaults](fx-defaults.md) (D101), [fx-compressor-row](fx-compressor-row.md) (D187).
 - **Question:** OQ34 / [audio-remaining](audio-remaining.md) row 14: for each of the 8 differing default words, does the firmware default match the firmware better than the engine default, and does the hardware start from it?
 
@@ -38,7 +38,7 @@ Mod 2 type 4: {44: (5, 0), 51: (5, 0), 64: (11, 0)}
 
 `(n, k)`: n amount-dependent words of `fx_live_install` for that amount, k of them written by the boot. The engine defaults (compressor 0, Mod 1 0.40 = 51, Mod 2 0.35 = 44, delay mix 0.25, delay feedback 0.35, reverb 0.15 = 19) are never the values sent; the firmware defaults always are. `kRvbAmt` 127 also appears (another reverb row, not traced). Tags: words sent VERIFIED (boot log); that the boot program starts from the registry default and not from a stored program amount is ASSUMED (the compressor amount equals the default word exactly, which a stored program would not do by chance).
 
-**Delay start state (verified 2026-12-08 in the LLE, D305):**
+**Delay start state (verified 2026-12-08 in the LLE, D307):**
 1. **Boot log (`boot_log.jsonl`):** `tools/fx_defaults_boot.py` detects all five Core 1 delay instances (`I1 = 0xc1d0a, 0xc1d50, 0xc1d96, 0xc1ddc, 0xc1e22`, identified by ratio clamps `c[0x24] = 1.5` and `c[0x25] = 0.25`). Every instance receives `c[-0x1B] = 1.0` (`0x3f800000`) and `c[+0x4] = 1.0` (`0x3f800000`) -> uniquely `kDlyMix = 64` (0.5039), and `c[-0x1A] = c[-0x19] = 0x3f010204` (`0.503937 = 64/127`) -> `kDlyFbkAmt = 64`.
 2. **ARM LLE (`settled.snap`):** All 12 FX units (`0..11`, synth/organ/piano) start with `kDlyEnable = 0`, `kDlyRateClkDiv = 11008` (250.0 ms), `kDlyMix = 64`, `kDlyFbkAmt = 64`. `c[0x15]` is not sent during boot, because the ARM only transmits the tap words on an edit; when `Edt_Effects_kDlyRateClkDiv` is edited on organ unit 3 (`0xB289A`), the ARM sends `c[0x16] = 10850.0` (`0x46298800`, `floor(43.402339 * 250.0)` = 250.0 ms at 43,402.34 Hz) as the previous tap time before writing the new `c[0x15]`. Tag: VERIFIED (boot log + LLE unit cells + `c[0x16]` edit message).
 
@@ -71,7 +71,7 @@ Reading, with the limit stated:
 
 ## Implications
 
-- **Flip status (D305, accepted 2026-12-08):** owner approved the 7-word flip (`LayerFxChain::new` now defaults to `comp_amount = 0.748031`, `mod1_amount = 0.503937`, `mod2_amount = 0.503937`, `delay_time_ms = 250.0`, `delay_mix = 0.503937`, `delay_feedback = 0.503937`, `eq_mid_freq_hz = 999.0`). `reverb_mix` stays at `0.15` behind `--fx-defaults-firmware` until a reverb port or level correction is the default (its larger firmware amount `0.299` widens the known reverb level gap, and [treble-excess-by-engine](treble-excess-by-engine.md) also observed worse clip scores with `--fx-defaults-firmware` while `reverb_mix` is included). `render_hash` is unchanged (`apply_fx_chain` overwrites every field on program load).
+- **Flip status (D307, accepted 2026-12-08):** owner approved the 7-word flip (`LayerFxChain::new` now defaults to `comp_amount = 0.748031`, `mod1_amount = 0.503937`, `mod2_amount = 0.503937`, `delay_time_ms = 250.0`, `delay_mix = 0.503937`, `delay_feedback = 0.503937`, `eq_mid_freq_hz = 999.0`). `reverb_mix` stays at `0.15` behind `--fx-defaults-firmware` until a reverb port or level correction is the default (its larger firmware amount `0.299` widens the known reverb level gap, and [treble-excess-by-engine](treble-excess-by-engine.md) also observed worse clip scores with `--fx-defaults-firmware` while `reverb_mix` is included). `render_hash` is unchanged (`apply_fx_chain` overwrites every field on program load).
 - OQ34 narrowed: all 8 chain default words (including the 3 delay words) are now VERIFIED in the LLE and boot log; only the Mod 1 / Mod 2 rate defaults in Hz per type remain open.
 - `kFx2Type` default 0 (PHAS) is a candidate ninth word, not applied.
 

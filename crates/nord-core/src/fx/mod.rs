@@ -460,7 +460,7 @@ pub struct LayerFxChain {
 impl LayerFxChain {
     pub fn new(sample_rate: f32) -> Self {
         let fs = sample_rate.max(8000.0);
-        // VERIFIED (D101, D203, D305): 7 of 8 firmware chain defaults (64/127, 95/127, 250 ms, 999 Hz);
+        // VERIFIED (D101, D203, D307): 7 of 8 firmware chain defaults (64/127, 95/127, 250 ms, 999 Hz);
         // reverb_mix stays 0.15 until reverb level matches firmware.
         let default_delay_ms = 250.0;
         Self {
