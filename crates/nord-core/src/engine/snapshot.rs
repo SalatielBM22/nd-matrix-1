@@ -31,6 +31,13 @@ pub struct ProgramState {
     pub(super) fx_sharing: FxSharing,
 }
 
+impl ProgramState {
+    /// Organ model of layer A (used for classifying user-stored Organ section presets).
+    pub fn organ_model(&self) -> crate::organ::OrganModel {
+        self.organ_a.model
+    }
+}
+
 /// Clones `layer` onto the heap with every note released (all 128 note-offs on the copy).
 pub(super) fn released<L: Clone>(layer: &L, off: impl Fn(&mut L, u8)) -> Box<L> {
     let mut copy = Box::new(layer.clone());

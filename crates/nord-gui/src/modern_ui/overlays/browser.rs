@@ -85,15 +85,15 @@ pub fn render_preset_browser(
     let now = ctx.input(|i| i.time);
     let mut keep_open = modern.browser_open;
     let bank_sel_id = egui::Id::new("ndm1_browser_bank_idx");
-    let cat_sel_id = egui::Id::new("ndm1_browser_cat_idx");
+    let cat_sel_id = egui::Id::new("ndm1_browser_cat_key");
     let last_scope_id = egui::Id::new("ndm1_browser_last_scope");
     let prev_scope: BrowserScope =
         ctx.data(|d| d.get_temp(last_scope_id).unwrap_or(modern.browser_scope));
     let mut bank_idx: usize = ctx.data(|d| d.get_temp(bank_sel_id).unwrap_or(0));
-    let mut cat_idx: usize = ctx.data(|d| d.get_temp(cat_sel_id).unwrap_or(0));
+    let mut selected_cat: Option<String> = ctx.data(|d| d.get_temp(cat_sel_id).unwrap_or(None));
     if prev_scope != modern.browser_scope {
         bank_idx = 0;
-        cat_idx = 0;
+        selected_cat = None;
     }
 
     let screen = ctx.screen_rect().size();
@@ -173,7 +173,7 @@ pub fn render_preset_browser(
                                     if modern.browser_scope != sc {
                                         modern.browser_scope = sc;
                                         bank_idx = 0;
-                                        cat_idx = 0;
+                                        selected_cat = None;
                                     }
                                 }
                             }
@@ -286,7 +286,7 @@ pub fn render_preset_browser(
             let mut load_sample: Option<String> = None;
             let mut load_user_idx: Option<usize> = None;
             let mut load_organ_model: Option<(OrganModel, bool, &'static str)> = None;
-            let mut load_section_preset: Option<(PresetSection, String)> = None;
+            let mut load_section_preset: Option<(PresetSection, String, bool)> = None;
             let mut toggle_fav_key: Option<String> = None;
             let mut select_key: Option<String> = None;
 
@@ -302,17 +302,16 @@ pub fn render_preset_browser(
             if bank_idx >= bank_filters.len() {
                 bank_idx = 0;
             }
-            if cat_idx >= cat_filters.len() {
-                cat_idx = 0;
+            if selected_cat
+                .as_ref()
+                .is_some_and(|k| !cat_filters.iter().any(|c| c.key.as_ref() == Some(k)))
+            {
+                selected_cat = None;
             }
-            let selected_cat = cat_filters
-                .get(cat_idx)
-                .map(|(lbl, _)| lbl.as_str())
-                .unwrap_or("All");
             let items = collect_browser_items(
                 modern.browser_scope,
                 bank_idx,
-                selected_cat,
+                selected_cat.as_deref(),
                 &query,
                 modern.browser_fav_only,
                 state,
@@ -361,9 +360,9 @@ pub fn render_preset_browser(
                             .auto_shrink([false, false])
                             .max_height(body_h - 24.0)
                             .show(ui, |ui| {
-                                for (i, (c, cnt)) in cat_filters.iter().enumerate() {
-                                    if filter_row(ui, c, *cnt, cat_idx == i) {
-                                        cat_idx = i;
+                                for c in &cat_filters {
+                                    if filter_row(ui, &c.label, c.count, selected_cat == c.key) {
+                                        selected_cat = c.key.clone();
                                     }
                                 }
                             });
@@ -398,12 +397,13 @@ pub fn render_preset_browser(
                                         toggle_fav_key = Some(item.fav_key().to_string());
                                     }
                                     if clicked {
-                                        select_key = Some(item.fav_key().to_string());
                                         match item {
                                             BrowserItem::UserPreset { idx, .. } => {
+                                                select_key = Some(item.fav_key().to_string());
                                                 load_user_idx = Some(*idx);
                                             }
                                             BrowserItem::Program { entry, .. } => {
+                                                select_key = Some(item.fav_key().to_string());
                                                 load_program = Some(entry.clone());
                                             }
                                             BrowserItem::OrganModel {
@@ -412,6 +412,7 @@ pub fn render_preset_browser(
                                                 title,
                                                 ..
                                             } => {
+                                                select_key = Some(item.fav_key().to_string());
                                                 load_organ_model =
                                                     Some((*model, *b3_bass, *title));
                                             }
@@ -419,17 +420,22 @@ pub fn render_preset_browser(
                                                 section, entry, ..
                                             } => {
                                                 load_section_preset =
-                                                    Some((*section, entry.clone()));
+                                                    Some((*section, entry.clone(), dbl));
                                             }
                                             BrowserItem::PianoSample { entry, .. } => {
+                                                select_key = Some(item.fav_key().to_string());
                                                 load_piano = Some(entry.clone());
                                             }
                                             BrowserItem::SynthSample { entry, .. } => {
+                                                select_key = Some(item.fav_key().to_string());
                                                 load_sample = Some(entry.clone());
                                             }
                                         }
                                     }
-                                    if dbl && !modern.browser_keep_open {
+                                    if dbl
+                                        && !modern.browser_keep_open
+                                        && !matches!(item, BrowserItem::SectionPreset { .. })
+                                    {
                                         keep_open = false;
                                     }
                                 }
@@ -592,13 +598,17 @@ pub fn render_preset_browser(
                 modern.dirty = true;
                 modern.show_toast(format!("Selected {title}"), now);
             }
-            if let Some((section, entry)) = load_section_preset {
+            if let Some((section, entry, dbl)) = load_section_preset {
                 library.load_preset_entry(section, &entry, None, state, audio);
                 if let Some(err) = &library.error_message {
                     modern.show_toast(err.clone(), now);
                 } else {
+                    modern.browser_selected = Some(entry.clone());
                     state.program_ui.library.presets.mark_loaded(section, &entry);
                     modern.show_toast(format!("Loaded {}", clean_preset_title(&entry)), now);
+                    if dbl && !modern.browser_keep_open {
+                        keep_open = false;
+                    }
                 }
             }
 
@@ -660,7 +670,7 @@ pub fn render_preset_browser(
 
     ctx.data_mut(|d| {
         d.insert_temp(bank_sel_id, bank_idx);
-        d.insert_temp(cat_sel_id, cat_idx);
+        d.insert_temp(cat_sel_id, selected_cat);
         d.insert_temp(last_scope_id, modern.browser_scope);
     });
     modern.browser_open = keep_open;
@@ -826,51 +836,69 @@ fn build_bank_filters(
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct CatOption {
+    /// `None` = unfiltered ("All"); `Some(name)` = exact category identity.
+    key: Option<String>,
+    label: String,
+    count: Option<usize>,
+}
+
 fn build_cat_filters(
     scope: BrowserScope,
     state: &Stage4PanelState,
     modern: &ModernUiState,
     library: &BackupLibraryState,
-) -> Vec<(String, Option<usize>)> {
+) -> Vec<CatOption> {
     match scope {
         BrowserScope::All => CAT_FILTERS
             .iter()
             .enumerate()
-            .map(|(i, c)| {
-                let cnt = if i == 0 {
-                    Some(modern.user_presets.len() + library.programs.len())
-                } else {
-                    None
-                };
-                ((*c).to_string(), cnt)
+            .map(|(i, c)| CatOption {
+                key: (i > 0).then(|| (*c).to_string()),
+                label: (*c).to_string(),
+                count: (i == 0).then_some(modern.user_presets.len() + library.programs.len()),
             })
             .collect(),
         BrowserScope::Organ => {
             let presets = section_presets_for(state, PresetSection::Organ);
-            let mut out = vec![("All".to_string(), Some(ORGAN_MODELS.len() + presets.len()))];
+            let mut out = vec![CatOption {
+                key: None,
+                label: "All".to_string(),
+                count: Some(ORGAN_MODELS.len() + presets.len()),
+            }];
             for cat in ["B3", "Vox", "Farfisa", "Pipe"] {
                 let model_cnt = ORGAN_MODELS.iter().filter(|m| m.4 == cat).count();
                 let preset_cnt = presets
                     .iter()
-                    .filter(|(e, n)| matches_organ_category(e, n, cat))
+                    .filter(|(e, n)| matches_organ_category_for_state(state, e, n, cat))
                     .count();
-                out.push((cat.to_string(), Some(model_cnt + preset_cnt)));
+                out.push(CatOption {
+                    key: Some(cat.to_string()),
+                    label: cat.to_string(),
+                    count: Some(model_cnt + preset_cnt),
+                });
             }
             out
         }
         BrowserScope::Piano => {
             let presets = section_presets_for(state, PresetSection::Piano);
-            let mut out = vec![(
-                "All".to_string(),
-                Some(library.pianos.len() + presets.len()),
-            )];
+            let mut out = vec![CatOption {
+                key: None,
+                label: "All".to_string(),
+                count: Some(library.pianos.len() + presets.len()),
+            }];
             for cat in PianoCategory::ALL {
                 let sample_cnt = library.piano_types.iter().filter(|&&t| t == cat).count();
                 let preset_cnt = presets
                     .iter()
                     .filter(|(e, n)| piano_preset_category(e, n) == cat)
                     .count();
-                out.push((cat.label().to_string(), Some(sample_cnt + preset_cnt)));
+                out.push(CatOption {
+                    key: Some(cat.label().to_string()),
+                    label: cat.label().to_string(),
+                    count: Some(sample_cnt + preset_cnt),
+                });
             }
             out
         }
@@ -887,12 +915,22 @@ fn build_cat_filters(
                     .entry(synth_preset_category(entry).to_string())
                     .or_insert(0) += 1;
             }
-            let mut out = vec![(
-                "All".to_string(),
-                Some(library.samples.len() + presets.len()),
-            )];
+            let mut out = vec![CatOption {
+                key: None,
+                label: "All".to_string(),
+                count: Some(library.samples.len() + presets.len()),
+            }];
             for (cat, cnt) in counts {
-                out.push((cat, Some(cnt)));
+                let label = if cat == "All" {
+                    "All (Folder)".to_string()
+                } else {
+                    cat.clone()
+                };
+                out.push(CatOption {
+                    key: Some(cat),
+                    label,
+                    count: Some(cnt),
+                });
             }
             out
         }
@@ -903,7 +941,7 @@ fn build_cat_filters(
 fn collect_browser_items(
     scope: BrowserScope,
     bank_idx: usize,
-    selected_cat: &str,
+    selected_cat: Option<&str>,
     query: &str,
     fav_only: bool,
     state: &Stage4PanelState,
@@ -921,8 +959,10 @@ fn collect_browser_items(
                     {
                         continue;
                     }
-                    if selected_cat != "All" && !up.category.eq_ignore_ascii_case(selected_cat) {
-                        continue;
+                    if let Some(cat) = selected_cat {
+                        if !up.category.eq_ignore_ascii_case(cat) {
+                            continue;
+                        }
                     }
                     if fav_only && !modern.favorites.contains(&up.id) {
                         continue;
@@ -948,9 +988,10 @@ fn collect_browser_items(
                         .as_ref()
                         .map(|(hw, _)| hw.as_str())
                         .unwrap_or(fallback_badge);
-                    if selected_cat != "All" && !matches_program_category(clean_title, selected_cat)
-                    {
-                        continue;
+                    if let Some(cat) = selected_cat {
+                        if !matches_program_category(clean_title, cat) {
+                            continue;
+                        }
                     }
                     if !query.is_empty()
                         && !matches_program_query(entry, clean_title, slot_info.as_ref(), query)
@@ -971,8 +1012,10 @@ fn collect_browser_items(
         BrowserScope::Organ => {
             if bank_idx == 0 || bank_idx == 1 {
                 for (key, title, model, b3_bass, cat) in ORGAN_MODELS {
-                    if selected_cat != "All" && selected_cat != cat {
-                        continue;
+                    if let Some(sel_cat) = selected_cat {
+                        if sel_cat != cat {
+                            continue;
+                        }
                     }
                     if !query.is_empty()
                         && !title.to_ascii_lowercase().contains(query)
@@ -993,9 +1036,10 @@ fn collect_browser_items(
             }
             if bank_idx == 0 || bank_idx == 2 {
                 for (entry, name) in section_presets_for(state, PresetSection::Organ) {
-                    if selected_cat != "All" && !matches_organ_category(&entry, &name, selected_cat)
-                    {
-                        continue;
+                    if let Some(sel_cat) = selected_cat {
+                        if !matches_organ_category_for_state(state, &entry, &name, sel_cat) {
+                            continue;
+                        }
                     }
                     if !query.is_empty()
                         && !name.to_ascii_lowercase().contains(query)
@@ -1018,13 +1062,13 @@ fn collect_browser_items(
         BrowserScope::Piano => {
             if bank_idx == 0 || bank_idx == 1 {
                 for (i, entry) in library.pianos.iter().enumerate() {
-                    if selected_cat != "All" {
+                    if let Some(sel_cat) = selected_cat {
                         let cat_label = library
                             .piano_types
                             .get(i)
                             .map(|c| c.label())
                             .unwrap_or("Misc");
-                        if cat_label != selected_cat {
+                        if cat_label != sel_cat {
                             continue;
                         }
                     }
@@ -1046,10 +1090,10 @@ fn collect_browser_items(
             }
             if bank_idx == 0 || bank_idx == 2 {
                 for (entry, name) in section_presets_for(state, PresetSection::Piano) {
-                    if selected_cat != "All"
-                        && piano_preset_category(&entry, &name).label() != selected_cat
-                    {
-                        continue;
+                    if let Some(sel_cat) = selected_cat {
+                        if piano_preset_category(&entry, &name).label() != sel_cat {
+                            continue;
+                        }
                     }
                     if !query.is_empty()
                         && !name.to_ascii_lowercase().contains(query)
@@ -1072,8 +1116,10 @@ fn collect_browser_items(
         BrowserScope::Synth => {
             if bank_idx == 0 || bank_idx == 1 {
                 for entry in &library.samples {
-                    if selected_cat != "All" && sample_category(entry) != selected_cat {
-                        continue;
+                    if let Some(sel_cat) = selected_cat {
+                        if sample_category(entry) != sel_cat {
+                            continue;
+                        }
                     }
                     let title = clean_sample_title(entry, ".nsmp4");
                     if !query.is_empty()
@@ -1093,8 +1139,10 @@ fn collect_browser_items(
             }
             if bank_idx == 0 || bank_idx == 2 {
                 for (entry, name) in section_presets_for(state, PresetSection::Synth) {
-                    if selected_cat != "All" && synth_preset_category(&entry) != selected_cat {
-                        continue;
+                    if let Some(sel_cat) = selected_cat {
+                        if synth_preset_category(&entry) != sel_cat {
+                            continue;
+                        }
                     }
                     if !query.is_empty()
                         && !name.to_ascii_lowercase().contains(query)
@@ -1172,6 +1220,24 @@ fn piano_preset_category(entry: &str, name: &str) -> PianoCategory {
     } else {
         PianoCategory::Misc
     }
+}
+
+fn matches_organ_category_for_state(
+    state: &Stage4PanelState,
+    entry: &str,
+    name: &str,
+    cat: &str,
+) -> bool {
+    if let Some(user) = state.program_ui.library.presets.user(entry) {
+        let model_cat = match user.state.organ_model() {
+            OrganModel::B3 => "B3",
+            OrganModel::Vox => "Vox",
+            OrganModel::Farfisa => "Farfisa",
+            OrganModel::Pipe1 | OrganModel::Pipe2 => "Pipe",
+        };
+        return model_cat == cat;
+    }
+    matches_organ_category(entry, name, cat)
 }
 
 fn matches_organ_category(entry: &str, name: &str, cat: &str) -> bool {
@@ -1573,17 +1639,33 @@ mod tests {
         assert_eq!(
             cats,
             vec![
-                ("All".to_string(), Some(3)),
-                ("Presets".to_string(), Some(1)),
-                ("Strings Ensemble".to_string(), Some(1)),
-                ("Synth".to_string(), Some(1)),
+                CatOption {
+                    key: None,
+                    label: "All".to_string(),
+                    count: Some(3),
+                },
+                CatOption {
+                    key: Some("Presets".to_string()),
+                    label: "Presets".to_string(),
+                    count: Some(1),
+                },
+                CatOption {
+                    key: Some("Strings Ensemble".to_string()),
+                    label: "Strings Ensemble".to_string(),
+                    count: Some(1),
+                },
+                CatOption {
+                    key: Some("Synth".to_string()),
+                    label: "Synth".to_string(),
+                    count: Some(1),
+                },
             ]
         );
 
         let all_synth = collect_browser_items(
             BrowserScope::Synth,
             0,
-            "All",
+            None,
             "",
             false,
             &state,
@@ -1603,7 +1685,7 @@ mod tests {
         let strings_only = collect_browser_items(
             BrowserScope::Synth,
             0,
-            "Strings Ensemble",
+            Some("Strings Ensemble"),
             "",
             false,
             &state,
@@ -1618,26 +1700,80 @@ mod tests {
     }
 
     #[test]
+    fn synth_folder_named_all_is_distinct_from_unfiltered() {
+        let (state, modern, mut library) = populated_fixture();
+        library.samples.push("Samp Lib/All/Foo.nsmp4".to_string());
+        let cats = build_cat_filters(BrowserScope::Synth, &state, &modern, &library);
+        assert!(cats
+            .iter()
+            .any(|c| c.key.is_none() && c.label == "All" && c.count == Some(4)));
+        assert!(cats.iter().any(|c| c.key.as_deref() == Some("All")
+            && c.label == "All (Folder)"
+            && c.count == Some(1)));
+
+        let folder_all = collect_browser_items(
+            BrowserScope::Synth,
+            0,
+            Some("All"),
+            "",
+            false,
+            &state,
+            &modern,
+            &library,
+        );
+        assert_eq!(folder_all.len(), 1);
+        assert_eq!(folder_all[0].title(), "Foo");
+    }
+
+    #[test]
     fn piano_scope_shows_only_piano_items_and_piano_categories() {
         let (state, modern, library) = populated_fixture();
         let cats = build_cat_filters(BrowserScope::Piano, &state, &modern, &library);
         assert_eq!(
             cats,
             vec![
-                ("All".to_string(), Some(3)),
-                ("Grand".to_string(), Some(1)),
-                ("Upright".to_string(), Some(0)),
-                ("Electric".to_string(), Some(2)),
-                ("Clav".to_string(), Some(0)),
-                ("Digital".to_string(), Some(0)),
-                ("Misc".to_string(), Some(0)),
+                CatOption {
+                    key: None,
+                    label: "All".to_string(),
+                    count: Some(3),
+                },
+                CatOption {
+                    key: Some("Grand".to_string()),
+                    label: "Grand".to_string(),
+                    count: Some(1),
+                },
+                CatOption {
+                    key: Some("Upright".to_string()),
+                    label: "Upright".to_string(),
+                    count: Some(0),
+                },
+                CatOption {
+                    key: Some("Electric".to_string()),
+                    label: "Electric".to_string(),
+                    count: Some(2),
+                },
+                CatOption {
+                    key: Some("Clav".to_string()),
+                    label: "Clav".to_string(),
+                    count: Some(0),
+                },
+                CatOption {
+                    key: Some("Digital".to_string()),
+                    label: "Digital".to_string(),
+                    count: Some(0),
+                },
+                CatOption {
+                    key: Some("Misc".to_string()),
+                    label: "Misc".to_string(),
+                    count: Some(0),
+                },
             ]
         );
 
         let all_piano = collect_browser_items(
             BrowserScope::Piano,
             0,
-            "All",
+            None,
             "",
             false,
             &state,
@@ -1657,7 +1793,7 @@ mod tests {
         let grand_only = collect_browser_items(
             BrowserScope::Piano,
             0,
-            "Grand",
+            Some("Grand"),
             "",
             false,
             &state,
@@ -1670,7 +1806,7 @@ mod tests {
         let electric_only = collect_browser_items(
             BrowserScope::Piano,
             0,
-            "Electric",
+            Some("Electric"),
             "",
             false,
             &state,
@@ -1684,16 +1820,23 @@ mod tests {
     fn organ_scope_shows_only_organ_items_and_organ_categories() {
         let (state, modern, library) = populated_fixture();
         let all_cats = build_cat_filters(BrowserScope::All, &state, &modern, &library);
-        assert_eq!(all_cats[0], ("All".to_string(), Some(3)));
+        assert_eq!(
+            all_cats[0],
+            CatOption {
+                key: None,
+                label: "All".to_string(),
+                count: Some(3),
+            }
+        );
 
         let cats = build_cat_filters(BrowserScope::Organ, &state, &modern, &library);
-        let cat_names: Vec<&str> = cats.iter().map(|(c, _)| c.as_str()).collect();
+        let cat_names: Vec<&str> = cats.iter().map(|c| c.label.as_str()).collect();
         assert_eq!(cat_names, vec!["All", "B3", "Vox", "Farfisa", "Pipe"]);
 
         let all_organ = collect_browser_items(
             BrowserScope::Organ,
             0,
-            "All",
+            None,
             "",
             false,
             &state,
@@ -1708,7 +1851,7 @@ mod tests {
         let b3_only = collect_browser_items(
             BrowserScope::Organ,
             0,
-            "B3",
+            Some("B3"),
             "",
             false,
             &state,
