@@ -46,9 +46,7 @@ pub(crate) fn apply_primary_bank_path(
     library: &mut BackupLibraryState,
     now: f64,
 ) {
-    let cleaned = crate::clipboard::clean_pasted_path(&path.display().to_string());
-    let path = Path::new(&cleaned);
-    modern.bank_path_input = cleaned.clone();
+    modern.bank_path_input = path.display().to_string();
     match library.open_backup_path(path) {
         Ok(()) => {
             modern.extra_bank_paths.clear();
@@ -75,18 +73,18 @@ pub(crate) fn apply_merge_bank_path(
         .to_string();
     match library.add_backup_path(path) {
         Ok(report) => {
-            let all: Vec<String> = library
-                .bank_paths()
-                .into_iter()
-                .map(|b| b.display().to_string())
-                .collect();
-            if let Some(first) = all.first() {
-                modern.bank_path_input = first.clone();
+            let paths = library.bank_paths();
+            if let Some(first) = paths.first() {
+                modern.bank_path_input = first.display().to_string();
                 if modern.persist_paths {
-                    crate::modern_ui::persist::persist_library_path(Path::new(first));
+                    crate::modern_ui::persist::persist_library_path(first);
                 }
             }
-            modern.extra_bank_paths = all.into_iter().skip(1).collect();
+            modern.extra_bank_paths = paths
+                .into_iter()
+                .skip(1)
+                .map(|b| b.display().to_string())
+                .collect();
             modern.show_toast(report.summary(&label), now);
         }
         Err(e) => modern.show_toast(format!("Error: {e}"), now),
@@ -182,26 +180,101 @@ mod tests {
     }
 
     #[test]
-    fn poll_pending_file_pick_applies_result_and_clears_slot() {
+    fn poll_pending_file_pick_covers_pending_cancelled_and_all_targets() {
+        use crate::library::support::build_synthetic_zip_stored;
+
         let ctx = egui::Context::default();
         let mut modern = ModernUiState::new(true);
+        modern.persist_paths = false;
         let mut library = BackupLibraryState::new();
         let mut os_update = OsUpdatePanel::new(None, None);
 
+        // 1. Held-open worker stays pending across frames until released, then cancels cleanly.
+        let (release_tx, release_rx) = crossbeam_channel::unbounded::<()>();
+        modern.pending_pick = Some((
+            PickTarget::PrimaryBank,
+            PendingPick::spawn_with(move || {
+                let _ = release_rx.recv();
+                None
+            })
+            .expect("thread"),
+        ));
+        poll_pending_file_pick(&ctx, &mut modern, &mut library, &mut os_update, 1.0);
+        assert!(modern.pending_pick.is_some());
+        assert!(modern.bank_path_input.is_empty());
+
+        release_tx.send(()).unwrap();
+        let start = Instant::now();
+        while modern.pending_pick.is_some() && start.elapsed() < Duration::from_secs(5) {
+            poll_pending_file_pick(&ctx, &mut modern, &mut library, &mut os_update, 1.1);
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        assert!(modern.pending_pick.is_none());
+        assert!(modern.bank_path_input.is_empty());
+        assert!(library.programs.is_empty());
+
+        // 2. PrimaryBank opens the selected archive and clears any extra merged banks.
+        let primary =
+            std::env::temp_dir().join(format!("ndm1-pick-primary-{}.ns4b", std::process::id()));
+        std::fs::write(
+            &primary,
+            build_synthetic_zip_stored(&[("Program/Bank A/11 Primary.ns4p", b"p1")]),
+        )
+        .unwrap();
+        let primary_ret = primary.clone();
+        modern.extra_bank_paths.push("old.ns4b".into());
+        modern.pending_pick = Some((
+            PickTarget::PrimaryBank,
+            PendingPick::spawn_with(move || Some(primary_ret)).expect("thread"),
+        ));
+        let start = Instant::now();
+        while modern.pending_pick.is_some() && start.elapsed() < Duration::from_secs(5) {
+            poll_pending_file_pick(&ctx, &mut modern, &mut library, &mut os_update, 2.0);
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        assert!(modern.pending_pick.is_none());
+        assert_eq!(modern.bank_path_input, primary.display().to_string());
+        assert!(modern.extra_bank_paths.is_empty());
+        assert_eq!(library.programs.len(), 1);
+
+        // 3. MergeBank appends to the open library and updates extra_bank_paths.
+        let merged =
+            std::env::temp_dir().join(format!("ndm1-pick-merge-{}.ns4b", std::process::id()));
+        std::fs::write(
+            &merged,
+            build_synthetic_zip_stored(&[("Program/Bank A/12 Merged.ns4p", b"m1")]),
+        )
+        .unwrap();
+        let merged_ret = merged.clone();
+        modern.pending_pick = Some((
+            PickTarget::MergeBank,
+            PendingPick::spawn_with(move || Some(merged_ret)).expect("thread"),
+        ));
+        let start = Instant::now();
+        while modern.pending_pick.is_some() && start.elapsed() < Duration::from_secs(5) {
+            poll_pending_file_pick(&ctx, &mut modern, &mut library, &mut os_update, 3.0);
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        assert!(modern.pending_pick.is_none());
+        assert_eq!(library.programs.len(), 2);
+        assert_eq!(modern.extra_bank_paths, vec![merged.display().to_string()]);
+
+        // 4. Firmware selection applies path and sets status toast.
         modern.pending_pick = Some((
             PickTarget::Firmware,
             PendingPick::spawn_with(|| Some(PathBuf::from("/missing/NordOS.exe"))).expect("thread"),
         ));
-
         let start = Instant::now();
         while modern.pending_pick.is_some() && start.elapsed() < Duration::from_secs(5) {
-            poll_pending_file_pick(&ctx, &mut modern, &mut library, &mut os_update, 1.0);
+            poll_pending_file_pick(&ctx, &mut modern, &mut library, &mut os_update, 4.0);
             std::thread::sleep(Duration::from_millis(2));
         }
-
         assert!(modern.pending_pick.is_none());
         assert_eq!(modern.firmware_path_input, "/missing/NordOS.exe");
-        assert!(modern.active_toast(1.5).is_some());
+        assert!(modern.active_toast(4.5).is_some());
+
+        let _ = std::fs::remove_file(&primary);
+        let _ = std::fs::remove_file(&merged);
     }
 
     /// Regression guard for #919: Modern UI overlays must never invoke `rfd` dialogs

@@ -530,8 +530,8 @@ fn render_library_tab(
                 modern.show_toast(msg, now);
             }
             if bank_path_submitted {
-                let p = modern.bank_path_input.clone();
-                apply_primary_bank_path(Path::new(&p), modern, library, now);
+                let cleaned = crate::clipboard::clean_pasted_path(&modern.bank_path_input);
+                apply_primary_bank_path(Path::new(&cleaned), modern, library, now);
             }
             row_divider(ui);
             setting_row(ui, "Merge Additional Bank / Sample Pack", |ui| {
