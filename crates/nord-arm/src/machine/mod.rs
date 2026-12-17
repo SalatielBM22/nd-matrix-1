@@ -21,6 +21,7 @@ pub mod micro;
 pub mod paced;
 pub mod panel;
 pub mod poll;
+pub mod pool_dm;
 mod probe;
 pub mod producer;
 pub mod regs;
@@ -106,6 +107,8 @@ pub struct Machine {
     /// Address that stops `run_idle_skip` before executing it (boot to the main loop).
     pub stop_pc: Option<u32>,
     pub dsp_return: Option<dsp_return::DspReturn>,
+    /// Boot DSP words served to the pool-count read (`pool_dm.rs`), opt-in.
+    pub pool_dm: Option<pool_dm::PoolDm>,
     pub heap_top: u32,
     /// Decoded ARM code (see `fastrun.rs`).
     pub code: CodeCache,
@@ -141,6 +144,7 @@ impl Machine {
             null_call_count: 0,
             library: None,
             hit_counts: Default::default(),
+            pool_dm: None,
             return_captures: Default::default(),
             call_captures: Default::default(),
             wfi: 0,
