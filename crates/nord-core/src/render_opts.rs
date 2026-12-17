@@ -458,6 +458,9 @@ pub struct FirmwareOptions {
     /// `SynthLayer::fw_resonance` (the firmware resonance table position only; VERIFIED, D214). On by
     /// default since D223; `--legacy-synth-resonance` and `--legacy-all` turn it off.
     pub synth_fw_resonance: bool,
+    /// `--synth-res-smooth`: `SynthLayer::fw_res_smooth`, the firmware pass smoother of the resonance
+    /// position (VERIFIED against the oracle, D317). Opt-in; needs `synth_fw_resonance`.
+    pub synth_res_smooth: bool,
     /// `--synth-stage3`: `SynthLayer::fw_stage3` (raw filter type 3 runs the stage `0x1257B2`).
     pub synth_stage3: bool,
     /// `--synth-unison-gain <factor>`: `SynthLayer::unison_gain` (opt-in, default 1.0).
@@ -580,6 +583,7 @@ impl Default for FirmwareOptions {
             synth_filter_law_milli: None,
             synth_super_lp24_milli: None,
             synth_fw_resonance: true,
+            synth_res_smooth: false,
             synth_stage3: false,
             synth_unison_gain_milli: None,
             synth_unison_weights: false,
@@ -618,6 +622,7 @@ impl FirmwareOptions {
             synth_filter_law_milli: None,
             synth_super_lp24_milli: None,
             synth_fw_resonance: false,
+            synth_res_smooth: false,
             synth_stage3: false,
             synth_unison_gain_milli: None,
             synth_unison_weights: false,
@@ -694,6 +699,7 @@ impl FirmwareOptions {
             synth_filter_law_milli: None,
             synth_super_lp24_milli: None,
             synth_fw_resonance: true,
+            synth_res_smooth: false,
             synth_stage3: false,
             synth_unison_gain_milli: None,
             synth_unison_weights: false,
@@ -862,6 +868,7 @@ impl FirmwareOptions {
         o.measured_laws |= has("--measured-laws");
         o.synth_stages |= has("--synth-stages");
         o.synth_fw_resonance |= has("--synth-fw-resonance");
+        o.synth_res_smooth |= has("--synth-res-smooth");
         if has("--legacy-synth-resonance") {
             o.synth_fw_resonance = false;
         }
@@ -1295,6 +1302,9 @@ impl FirmwareOptions {
         engine.synth_a.fw_resonance = self.synth_fw_resonance;
         engine.synth_b.fw_resonance = self.synth_fw_resonance;
         engine.synth_c.fw_resonance = self.synth_fw_resonance;
+        engine.synth_a.fw_res_smooth = self.synth_res_smooth;
+        engine.synth_b.fw_res_smooth = self.synth_res_smooth;
+        engine.synth_c.fw_res_smooth = self.synth_res_smooth;
         let uni = self
             .synth_unison_gain_milli
             .map_or(1.0, |m| f32::from(m) / 1000.0);
@@ -1523,6 +1533,9 @@ impl FirmwareOptions {
         }
         if !self.synth_fw_resonance {
             parts.push("legacy-resonance".into());
+        }
+        if self.synth_res_smooth {
+            parts.push("res-smooth".into());
         }
         if self.synth_stage3 {
             parts.push("stage3".into());
@@ -2234,6 +2247,13 @@ mod tests {
         assert_eq!(e.synth_a.fw_filter_law, Some(1.015));
         assert_eq!(e.synth_c.fw_filter_law, Some(1.015));
         assert!(FirmwareOptions::default().synth_fw_resonance);
+        assert!(!FirmwareOptions::default().synth_res_smooth);
+        assert!(!FirmwareOptions::firmware_all().synth_res_smooth);
+        let sm = FirmwareOptions::from_args(&["--synth-res-smooth".into()]).unwrap();
+        assert!(sm.synth_res_smooth && sm.summary().contains("res-smooth"));
+        let mut e = Stage4Engine::new(48_000.0);
+        sm.apply_to(&mut e);
+        assert!(e.synth_a.fw_res_smooth && e.synth_b.fw_res_smooth && e.synth_c.fw_res_smooth);
         assert!(FirmwareOptions::firmware_all().synth_fw_resonance);
         assert!(!FirmwareOptions::legacy_all().synth_fw_resonance);
         let r = FirmwareOptions::from_args(&["--legacy-synth-resonance".into()]).unwrap();

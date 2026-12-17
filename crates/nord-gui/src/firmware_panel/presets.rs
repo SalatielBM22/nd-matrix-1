@@ -66,6 +66,7 @@ pub fn copy_engine(dst: &mut FirmwareOptions, src: &FirmwareOptions, engine: Eng
             dst.synth_knob_laws = src.synth_knob_laws;
             dst.synth_velocity_fw = src.synth_velocity_fw;
             dst.synth_fw_resonance = src.synth_fw_resonance;
+            dst.synth_res_smooth = src.synth_res_smooth;
             dst.synth_ladder_law = src.synth_ladder_law;
             dst.synth_p = src.synth_p;
             dst.filter_engine = src.filter_engine;
