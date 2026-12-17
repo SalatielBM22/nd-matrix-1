@@ -80,10 +80,24 @@ pub struct Layout {
     pub wait_loop: (u32, u32),
     /// Board attach routine.
     pub board_attach: u32,
+    /// Sound library file read (`0xC0094EA0` in v1.66).
+    pub file_read: u32,
+    /// Sound library directory lookup (`0xC0096264` in v1.66).
+    pub dir_lookup: u32,
+    /// Sound manager load op (`0xC00C0444` in v1.66).
+    pub sound_loader: u32,
+    /// Sound core select method (`0xC00AAA58` in v1.66).
+    pub sound_select: u32,
+    /// DSP serial-link GPIO poll PC (`0xC006CD60` in v1.66).
+    pub gpio_poll_pc: u32,
+    /// Voice-allocation status poll PC (`0xC00B658C` in v1.66).
+    pub status_poll_pc: u32,
+    /// Vtable word of the two sound manager objects (`0xC02B06D0` in v1.66).
+    pub sound_manager_vtable: u32,
 }
 
 /// Names of the single-address fields, in struct order; `init_array` is `init_array0..3`.
-pub const FIELD_NAMES: [&str; 27] = [
+pub const FIELD_NAMES: [&str; 34] = [
     "flow_control",
     "port_object_ptr",
     "comm_table",
@@ -111,6 +125,13 @@ pub const FIELD_NAMES: [&str; 27] = [
     "wait_start",
     "wait_end",
     "board_attach",
+    "file_read",
+    "dir_lookup",
+    "sound_loader",
+    "sound_select",
+    "gpio_poll_pc",
+    "status_poll_pc",
+    "sound_manager_vtable",
 ];
 
 impl Layout {
@@ -144,6 +165,13 @@ impl Layout {
             "wait_start" => self.wait_loop.0,
             "wait_end" => self.wait_loop.1,
             "board_attach" => self.board_attach,
+            "file_read" => self.file_read,
+            "dir_lookup" => self.dir_lookup,
+            "sound_loader" => self.sound_loader,
+            "sound_select" => self.sound_select,
+            "gpio_poll_pc" => self.gpio_poll_pc,
+            "status_poll_pc" => self.status_poll_pc,
+            "sound_manager_vtable" => self.sound_manager_vtable,
             _ => return None,
         })
     }
@@ -178,6 +206,13 @@ impl Layout {
             "wait_start" => &mut self.wait_loop.0,
             "wait_end" => &mut self.wait_loop.1,
             "board_attach" => &mut self.board_attach,
+            "file_read" => &mut self.file_read,
+            "dir_lookup" => &mut self.dir_lookup,
+            "sound_loader" => &mut self.sound_loader,
+            "sound_select" => &mut self.sound_select,
+            "gpio_poll_pc" => &mut self.gpio_poll_pc,
+            "status_poll_pc" => &mut self.status_poll_pc,
+            "sound_manager_vtable" => &mut self.sound_manager_vtable,
             _ => return false,
         };
         *slot = v;

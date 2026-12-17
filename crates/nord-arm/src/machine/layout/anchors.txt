@@ -21,6 +21,12 @@ code detect_end 8 009399e6c3bbbd88
 code wait_start 8 a74bbfd4ab68bc75
 code wait_end 8 63b9851b71f06102
 code board_attach 8 545ed5d49c368357
+code file_read 8 1b404ebea29f8b4c
+code dir_lookup 8 362ca222a762f99d
+code sound_loader 8 c3f676a8bb0ad8ad
+code sound_select 8 b90c9ed61231f7e4
+code gpio_poll_pc 64 dff46b9e229862cb
+code status_poll_pc 8 28d3f190ea04cb10
 cell port_object_ptr 8 5b4c8e7747688d1d
 cell port_object_ptr 8 a227736a2a20d771
 cell port_object_ptr 8 04b799c8492ba353

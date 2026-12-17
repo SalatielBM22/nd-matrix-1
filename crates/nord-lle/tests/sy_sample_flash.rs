@@ -118,7 +118,7 @@ fn the_flash_route_sends_the_sy_the_same_voice_words_as_the_library_stand_in() {
         lay_out(&mut sy, 3, SAMPLE_ID, &image);
         r.attach_flash(3, sy);
         r.attach_flash(4, FlashDevice::smp());
-        m.add_hook(0xC006_CD60, Hook::GpioReady);
+        m.add_hook(m.layout.gpio_poll_pc, Hook::GpioReady);
     })
     .expect("boot with flash");
     let layers = flagged_layers(&mut flash.machine);

@@ -40,11 +40,12 @@ ANCHORS_FILE = (
 CODE_NAMES = (
     "flow_control operator_new mmu_enable_mcr dsp_download spi_download_block logger "
     "board_config_query event_insert text_measure spi_transfer spi_count_check app_thunk "
-    "main_loop spi_read4 spi_read2 detect_start detect_end wait_start wait_end board_attach"
+    "main_loop spi_read4 spi_read2 detect_start detect_end wait_start wait_end board_attach "
+    "file_read dir_lookup sound_loader sound_select gpio_poll_pc status_poll_pc"
 ).split()
 CELL_NAMES = ("port_object_ptr", "comm_table", "irq_table")
 INIT_NAMES = tuple(f"init_array{i}" for i in range(4))
-FIELD_NAMES = (*CODE_NAMES, *CELL_NAMES, *INIT_NAMES)
+FIELD_NAMES = (*CODE_NAMES, *CELL_NAMES, *INIT_NAMES, "sound_manager_vtable")
 
 # Harness constants (module -> {constant: field}) that `bind` rewrites. The values written in
 # the modules are the v1.66 reference addresses.
@@ -228,6 +229,15 @@ def discover(code: bytes, anchors: list[Anchor] | None = None) -> Discovery:
             d.found[f"init_array{i}"] = a
     except LookupError as e:
         d.why.update({n: str(e) for n in INIT_NAMES})
+    loader = d.found.get("sound_loader")
+    if loader is None:
+        d.why["sound_manager_vtable"] = "sound_loader not found"
+    else:
+        hits = [int(p) for p in np.nonzero(img.words == np.uint64(loader))[0]]
+        if len(hits) == 1:
+            d.found["sound_manager_vtable"] = LOAD_BASE + 4 * hits[0]
+        else:
+            d.why["sound_manager_vtable"] = f"sound_loader {loader:#x} appears {len(hits)} times"
     return d
 
 

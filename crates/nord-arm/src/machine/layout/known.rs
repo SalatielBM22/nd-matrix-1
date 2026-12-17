@@ -49,6 +49,13 @@ impl Layout {
         detect_range: (0xC024_D648, 0xC024_D710),
         wait_loop: (0xC007_5D38, 0xC007_5D50),
         board_attach: 0xC024_DB74,
+        file_read: 0xC009_4EA0,
+        dir_lookup: 0xC009_6264,
+        sound_loader: 0xC00C_0444,
+        sound_select: 0xC00A_AA58,
+        gpio_poll_pc: 0xC006_CD60,
+        status_poll_pc: 0xC00B_658C,
+        sound_manager_vtable: 0xC02B_06D0,
     };
 
     /// OS v1.68 (EMPIRICAL, see the module doc).
@@ -78,6 +85,13 @@ impl Layout {
         detect_range: (0xC024_D9B0, 0xC024_DA78),
         wait_loop: (0xC007_5D8C, 0xC007_5DA4),
         board_attach: 0xC024_DEDC,
+        file_read: 0xC009_4EF4,
+        dir_lookup: 0xC009_62B8,
+        sound_loader: 0xC00C_0498,
+        sound_select: 0xC00A_AAAC,
+        gpio_poll_pc: 0xC006_CDAC,
+        status_poll_pc: 0xC00B_65E0,
+        sound_manager_vtable: 0xC02B_0A38,
     };
 
     /// Every known layout.

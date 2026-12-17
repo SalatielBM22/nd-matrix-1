@@ -12,7 +12,7 @@
 
 use nord_arm::machine::{Machine, Stop};
 
-use crate::sound_bind::{CALL_BUDGET, DIR_LOOKUP, FILE_READ};
+use crate::sound_bind::CALL_BUDGET;
 
 /// Per-layer synth object table, slot list offset, flag word offset. EMPIRICAL:
 /// `tools/arm_sample_probe.py` `SYNTH_LAYER_TABLE`, `SLOT_LIST_OFFSET`, `STATUS_OFFSET` (Python
@@ -124,7 +124,7 @@ pub fn bind_samples(m: &mut Machine, nsmp: &[u8]) -> Result<SampleBindReport, St
     lib.files.insert(SAMPLE_ID, image);
     lib.kind = 0;
     lib.sample_descriptor = true;
-    m.install_library_hooks(FILE_READ, DIR_LOOKUP);
+    m.install_library_hooks(m.layout.file_read, m.layout.dir_lookup);
     m.set_library(lib);
     // directory entry: u16 blocks, u16 0, u16 id (`0xC00961B0` reads it), vector[0] -> entry list
     let mut entry = [0u8; 0x40];

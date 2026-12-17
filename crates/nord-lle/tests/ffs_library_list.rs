@@ -12,9 +12,6 @@ use nord_lle::ffs_image::{lay_out, synthetic_file, SMP};
 /// List add `(list, device, entry)` (callers: the directory walk `0xC00BA1F8`). VERIFIED: listing
 /// `0xC00B90F8`, which increments `[list]` and copies the name; run below.
 const LIST_ADD: u32 = 0xC00B_90F8;
-/// Piano select (`sound_bind::SELECT`) and the sound manager load op.
-const SELECT: u32 = 0xC00A_AA58;
-const LOADER: u32 = 0xC00C_0444;
 /// SMP piano layer A gate word. VERIFIED: golden-audio s22.
 const GATE_A: u32 = 0x9403E;
 const ONE: u32 = 0x3F80_0000;
@@ -54,8 +51,8 @@ fn run_files(images: &[&[u8]], detents: i32, ticks: u32) -> Option<(Machine, Vec
             first += lay_out(&mut smp, SMP, first, id, img);
         }
         r.attach_flash(4, smp);
-        m.add_hook(0xC006_CD60, Hook::GpioReady);
-        for pc in [LIST_ADD, SELECT, LOADER] {
+        m.add_hook(m.layout.gpio_poll_pc, Hook::GpioReady);
+        for pc in [LIST_ADD, m.layout.sound_select, m.layout.sound_loader] {
             m.add_hook(pc, Hook::CaptureCall);
         }
     })
@@ -118,12 +115,12 @@ fn three_piano_select_detents_make_the_firmware_select_and_open_the_smp_gate() {
         eprintln!("SKIPPED: NS4_LLE_DIR or eeprom-piano.bin missing");
         return;
     };
-    assert_eq!(calls(&m, SELECT), 1);
-    assert_eq!(calls(&m, LOADER), 0);
+    assert_eq!(calls(&m, m.layout.sound_select), 1);
+    assert_eq!(calls(&m, m.layout.sound_loader), 0);
     assert!(with.contains(&(GATE_A, ONE)), "gate A opened");
     assert!(!with.iter().any(|&(w, _)| (0x9240A..0x92410).contains(&w)));
     let (m, without) = run(None, 3, 1000).unwrap();
-    assert_eq!(calls(&m, SELECT), 0);
+    assert_eq!(calls(&m, m.layout.sound_select), 0);
     assert!(!without.contains(&(GATE_A, ONE)));
 }
 
@@ -148,11 +145,15 @@ fn a_real_npno_header_changes_nothing_the_select_finds_an_empty_pool() {
         return;
     };
     assert_eq!(
-        (calls(&m, LIST_ADD), calls(&m, SELECT), calls(&m, LOADER)),
+        (
+            calls(&m, LIST_ADD),
+            calls(&m, m.layout.sound_select),
+            calls(&m, m.layout.sound_loader),
+        ),
         (1, 1, 0)
     );
     assert_eq!(
-        m.call_captures[&SELECT][0][3], 0xC011_FDFC,
+        m.call_captures[&m.layout.sound_select][0][3], 0xC011_FDFC,
         "called from the piano select view"
     );
     assert!(got.contains(&(GATE_A, ONE)));
@@ -171,7 +172,11 @@ fn naming_the_file_after_the_programs_piano_does_not_make_the_firmware_load_it()
             return;
         };
         assert_eq!(
-            (calls(&m, LIST_ADD), calls(&m, SELECT), calls(&m, LOADER)),
+            (
+                calls(&m, LIST_ADD),
+                calls(&m, m.layout.sound_select),
+                calls(&m, m.layout.sound_loader),
+            ),
             (1, 1, 0),
             "{name}"
         );
@@ -190,7 +195,10 @@ fn the_selected_entry_is_the_list_index_and_the_load_op_stays_uncalled() {
         eprintln!("SKIPPED: NS4_LLE_DIR or eeprom-piano.bin missing");
         return;
     };
-    let entries: Vec<u32> = m.call_captures[&SELECT].iter().map(|c| c[1]).collect();
+    let entries: Vec<u32> = m.call_captures[&m.layout.sound_select]
+        .iter()
+        .map(|c| c[1])
+        .collect();
     assert_eq!(entries, [1, 3]);
-    assert_eq!(calls(&m, LOADER), 0);
+    assert_eq!(calls(&m, m.layout.sound_loader), 0);
 }

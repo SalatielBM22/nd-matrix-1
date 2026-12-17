@@ -7,8 +7,6 @@ use nord_arm::machine::flash_dev::FlashDevice;
 use nord_arm::machine::idle::IdleStats;
 use nord_arm::machine::{Hook, Machine, Stop};
 
-const MAIN_LOOP: u32 = 0xC00A_0248;
-/// "Sample Flash Error / Init fail" branch of the FFS init (VERIFIED by listing at `0xC0247F50`).
 const INIT_FAIL: u32 = 0xC024_7F50;
 /// SY page table store wrapper's `str`, SMP directory store wrapper's `str` (VERIFIED: message pcs).
 const SY_STORE_PC: u32 = 0xC01D_0DA8;
@@ -40,11 +38,11 @@ fn boot_with(setup: impl FnOnce(&mut FlashDevice)) -> Option<Machine> {
     setup(&mut sy);
     r.attach_flash(3, sy);
     r.attach_flash(4, FlashDevice::smp());
-    m.add_hook(0xC006_CD60, Hook::GpioReady);
+    m.add_hook(m.layout.gpio_poll_pc, Hook::GpioReady);
     m.add_hook(INIT_FAIL, Hook::Count);
     let (_, _, stop) = m.boot_system(1_500_000_000, &mut IdleStats::default());
     assert!(matches!(stop, Stop::StopPc), "boot stopped at {stop:?}");
-    assert_eq!(m.cpu.pc(), MAIN_LOOP);
+    assert_eq!(m.cpu.pc(), m.layout.main_loop);
     Some(m)
 }
 
