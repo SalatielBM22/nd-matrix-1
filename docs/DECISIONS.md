@@ -6,10 +6,12 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [D310](#d310-sy-frame-words-2-to-5-travel-over-sport0a-to-fx-core-1-layer-buses-dm0xc0460-and-0xc0468-via-opt-in-lle-port-routes-defaults-unchanged) | 2026-12-08 | SY frame words 2..5 consumer (SPORT0A -> FX1 `0xC0460/0xC0468`) and opt-in `NS4_LLE_SY_LAYERS` port routing | proposed |
 | [D308](#d308-delay-start-state-verified-in-the-lle-7-of-8-fx-chain-defaults-flipped-to-firmware-reverb_mix-stays-015-opt-in) | 2026-12-08 | Delay start state verified in the LLE; 7 of 8 FX chain defaults flipped, `reverb_mix` stays 0.15 | accepted |
-| [D310](#d310-the-lle-serves-the-dsp-boot-images-stage-pool-counts-to-the-arm-opt-in-ns4_lle_boot_pools-so-fxinstallat-is-no-longer-required-to-install-the-pno-chain) | 2026-12-16 | The LLE serves the DSP boot images' stage pool counts to the ARM (opt-in `NS4_LLE_BOOT_POOLS`), so `FxInstallAt` is no longer required |
+| [D312](#d312-the-lle-serves-the-dsp-boot-images-stage-pool-counts-to-the-arm-opt-in-ns4_lle_boot_pools-so-fxinstallat-is-no-longer-required-to-install-the-pno-chain) | 2026-12-16 | The LLE serves the DSP boot images' stage pool counts to the ARM (opt-in `NS4_LLE_BOOT_POOLS`), so `FxInstallAt` is no longer required |
 | [D307](#d307-the-14-dbfs-pno2-window-peaks-are-the-pre-filter-stage-record-of-the-super-24--wavetable-stages-dc-and-onset-spike-not-an-over-unity-output-or-a-forward-bug-proposed) | 2026-12-16 | +14 dBFS `PNO2` window peaks are the pre-filter SUPER 2..4 / WAVETABLE stage record (DC, onset spike), not over unity or a forward bug | proposed |
 | [D304](#d304-sharc-fir0-accelerator-opt-in-firaccel--ns4_lle_fir_accel1-runs-the-370-tap-leslie-cabinet-tail-on-pno-core-1-eliminating-the-8-pass-sawtooth) | 2026-12-11 | SHARC+ FIR0 accelerator opt-in (`FirAccel` / `NS4_LLE_FIR_ACCEL=1`) runs the 370-tap Leslie cabinet tail on PNO core 1, eliminating the 8-pass sawtooth | proposed |
+| [D310](#d310-the-organ-level-k-is-not-a-firmware-word-for-any-measured-engine-the-lle-lane-reproduces-the-verified-chain-vox-06-db-b3-35-db-no-default-change) | 2026-12-16 | The organ level `K` is not a firmware word for any measured engine: the LLE lane reproduces the verified chain (Vox +0.6 dB, B3 -3.5 dB); no default change | accepted |
 | [D309](#d309-the-five-dark-b3-programs-of-the-leslie-tail-census-are-a-missing-organ-level-k-in-the-comparison-b3wheels--k-is-the-flip-candidate-the-flip-stays-the-owners-call) | 2026-12-16 | The five dark B3 programs of the tail census come from comparing without `K`; `B3Wheels + K` (engine rotary) is the flip candidate, the flip stays the owner's call | proposed |
 | [D306](#d306-the-native-firmware-leslie-gets-the-370-tap-fir0-tail-opt-in-via-ns4_leslie_tail-the-coefficients-load-from-a-local-file-not-from-git) | 2026-12-16 | The native firmware Leslie gets the 370-tap FIR0 tail opt-in (`NS4_LESLIE_TAIL`); coefficients load from a local file, not from git | proposed |
 | [D303](#d303-the-common-treble-excess-stays-gone-on-current-main-against-the-lle-and-the-firmware-wave-bank-stays-user-opt-in-via-ns4_wave_tables-proposed-d127) | 2026-12-08 | Common treble excess stays gone on `main` vs LLE; firmware WAVE bank stays user-opt-in via `NS4_WAVE_TABLES` (D127 proposed) | proposed |
@@ -2180,6 +2182,15 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Open:** Bass stage alone is about 1.0 to 1.4 ms per block against the 0.8 ms budget of the whole engine (1.3 to 1.7x over); Farfisa with its ring is at the budget. Next: unroll the generator loops, SIMD over the two PEs, exact skipping of unheld voices, a second core (TD-15, s19).
 - **Impact:** `crates/nord-core/src/organ/b3_bass_fw/` (`plan.rs`, `compile.rs`, `fastexec.rs`, `native_gen.rs`, `tables.rs`, `mod.rs`, generated `native_*.rs`), `b3_bass_stage.rs`, `farfisa_fw/mod.rs` (test); TD-15, ROADMAP 7b.3, [organ-engine](specs/organ-engine.md), [organ-farfisa-bass](research/organ-farfisa-bass.md) s19.
 
+### D310. SY frame words 2 to 5 travel over SPORT0A to FX Core 1 layer buses `DM(0xC0460)` and `0xC0468` via opt-in LLE port routes, defaults unchanged
+
+- **Status:** proposed 2026-12-08 (bean `ns4-n14d`; number 310: D303 to D309 are used on `origin/main`).
+- **Decided by:** bean `ns4-n14d` investigation and opt-in LLE bus wiring; no default changes.
+- **Context:** D301 established that SY1SY2 writes sample voices at `rec+0x33` = `0, 2, 4` (layers A, B, C) of the `0xF0`-word frame (`DM(0x93590)` / `0x932CA`), while `SyNode` on the LLE bus tapped words 0 and 1 (layer A) only.
+- **Decision:** (1) On `SY1SY2` (`SY/core1_sram.bin` `0x1C0F68..0x1C1090`), six SPORT TX DMA channels (`DM(0x443)`, `0x447`, `0xC43`, `0xC47`, `0xC4B`, `0xC4F`; ping-pong TCBs `0x93592..0x935C1`) send consecutive 40-word (`0x28`) slices of the output frame; `SPORT0A` (`DM(0x443)`, TCBs `0x935B5`/`0x935B9`) carries words 0..5 (layers A, B, C). (2) On `FX Core 1` (`FX/core1_sram.bin` `0x121394..0x121694`), the input stage sums the three 2D receive blocks (`0xC01BC`, `0xC01E4`, `0xC020C`; `SPORT1A`/`1B`/`2A` in `FX/core1_l2.bin`) at `+0x00/+0x28/+0x50` into `DM(0xC0458)` (layer A), `+0x08/+0x30/+0x58` into `DM(0xC0460)` (layer B), and `+0x10/+0x38/+0x60` into `DM(0xC0468)` (layer C), feeding synth rows 17..19. (`SPORT0B` at `0xC0270`/`0xC0298` is not read by FX1 or FX2.) (3) `SyModel::tap_layers`, `AudioBus::add_port_route` (`PortRoute`), `SyNode` ports `SY_LAYER_B_PORT`/`SY_LAYER_C_PORT`, `CoreNode` ports `LAYER_B_FX_PORT`/`LAYER_C_FX_PORT`, and `lle_system::enable_sy_layer_routes` / `NS4_LLE_SY_LAYERS=1` route words 2..3 and 4..5 into FX1 `+0x08` and `+0x10` opt-in; default routing stays layer A only.
+- **Why:** Keeps all existing LLE digests and default bus behaviour unchanged while providing per-layer routing into FX1's layer B and C chains for SAMPLE programs.
+- **Alternatives:** Sum words 0..5 into layer A's input (rejected: routes layers B and C into layer A's FX chain instead of their own); flip the default route now (rejected: out of scope without owner OK).
+- **Impact:** `crates/nord-sharc/src/runner/{live_sy,audio_bus,audio_bus_sy,audio_bus_node,lle_system}.rs`, `crates/nord-lle/src/engine.rs`, `crates/nord-tools/src/bin/lle_sharc_bus.rs`, [lle-engine](specs/lle-engine.md), [sample-sy-slots](research/sample-sy-slots.md).
 ### D304. SHARC+ FIR0 accelerator opt-in (`FirAccel` / `NS4_LLE_FIR_ACCEL=1`) runs the 370-tap Leslie cabinet tail on PNO core 1, eliminating the 8-pass sawtooth
 
 - **Status:** proposed 2026-12-11 (opt-in only, no default or golden pin changes).
@@ -3346,7 +3357,7 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Alternatives:** Commit the words as a table (rejected: D128 ratchet, AGENTS rule 9); edit the generated callee (rejected: generated, verified against the oracle); model the accelerator's 16-frame blocks (not needed for level and band shares, no phase reference).
 - **Impact:** `fx/fw_leslie_tail.rs`, `fw_leslie.rs`, `fw_leslie_core.rs` (`calls`), `fw_leslie_ring.rs` (constants `pub(super)`), `render_opts.rs` (`new_leslie`), `tools/fx_leslie_tail.py`, tests, [organ-engine](specs/organ-engine.md), OQ42. Open: residual +5.2 dB at 2-8 kHz, `K = 2.8` level, boot slot counts, single-note B3 clip.
 
-### D310. The LLE serves the DSP boot images' stage pool counts to the ARM (opt-in `NS4_LLE_BOOT_POOLS`), so `FxInstallAt` is no longer required to install the PNO chain
+### D312. The LLE serves the DSP boot images' stage pool counts to the ARM (opt-in `NS4_LLE_BOOT_POOLS`), so `FxInstallAt` is no longer required to install the PNO chain
 - **Status:** accepted
 - **Decided by:** Claude (session ns4 lle boot slot counts), reviewed in the PR
 - **Context:** The FX pump constructor reads `[chain head + 1]` of each DSP chain through `0xC0011B60` and allocates that many free write slots; the harness left every pool empty, the pump skipped every task and the opt-in `FxInstallAt` fabricated slots with an ASSUMED row-to-pool assignment ([b3-leslie-pump-install](research/b3-leslie-pump-install.md) item a).
@@ -3354,6 +3365,16 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** With it the firmware's own pump installs the 18 PNO rows (including `0x1256AD`) with no `FxInstallAt`; `fx1`, `fx2` and `pno2` are unchanged. The chain holds the same rows but placed by the firmware's counts, not the ASSUMED `5 * filled % rows` ([lle-boot-slot-counts](research/lle-boot-slot-counts.md)).
 - **Alternatives:** Keep zeroing the count (needs `FxInstallAt`); serve a hard-coded table (the words are firmware data, D128, and the images already hold them).
 - **Impact:** `nord-arm/machine/pool_dm.rs`, `hooks.rs`, `nord-lle/boot_pools.rs`, `golden/fw.rs`, [lle-engine](specs/lle-engine.md), OQ42. Open: release of a used slot, census re-run.
+
+### D310. The organ level `K` is not a firmware word for any measured engine: the LLE lane reproduces the verified chain (Vox +0.6 dB, B3 -3.5 dB); no default change
+
+- **Status:** accepted 2026-12-16 (research only; renumber on merge if another branch takes D310).
+- **Decided by:** the task of the parent session (firmware as the only oracle, owner's rescope of PR 890); no default flips, so no owner approval is needed.
+- **Context:** `K = 2.8` (EMPIRICAL, OQ24, D85, D106, D113, D189) scales the organ against the piano. PR 890 left the per-engine LLE comparison unrun.
+- **Decision:** (1) Measure 26 `pno1` organ programs (B3 16, Vox 7, Farfisa 2, Pipe2 1) with `tools/organ_level_census.py`: native `--organ-level chain` (organ FX off) against the LLE host in DAC terms. After the boot swell word (+4.15 dB) Vox is +0.6 dB (sd 1.6, n = 4) and B3 -3.5 dB (median -4.3, sd 6.0, n = 16); Farfisa is +11 dB (n = 2, its bus ignores the level law); Pipe and B3 Bass have no LLE sample. (2) No firmware word that defines an engine level or `K` was found (lane mixer, send gains, chain words, ARM writes, images). (3) `K` stays EMPIRICAL; no default changes.
+- **Why:** the firmware run produces the chain level without `K` for every engine that sounds, so the +8.9 dB lives in a term the LLE does not run (FX core 2, the gated Vox unit stage, recording) or is a clip fit.
+- **Alternatives:** a per-engine `K` table (rejected: D113, and the LLE shows no per-engine gain); porting the Farfisa chain now (deferred: n = 2).
+- **Impact:** [organ-level-per-engine](research/organ-level-per-engine.md), `docs/research/data/organ-level-census.json`, `tools/organ_level_census.py` with tests; [audio-remaining](research/audio-remaining.md) row 3, OQ24, ROADMAP 7b.6. Supersedes PR 890.
 
 ### D309. The five dark B3 programs of the Leslie tail census are a missing organ level `K` in the comparison; `B3Wheels + K` is the flip candidate, the flip stays the owner's call
 

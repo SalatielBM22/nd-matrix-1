@@ -385,3 +385,140 @@ fn a_bad_smp_descriptor_is_counted_and_skipped_and_the_engine_keeps_running() {
     );
     assert!(e.bind_smp(vec![0u8; 1]).is_err());
 }
+
+#[test]
+fn wrapped_sy_and_fx1_nodes_construct_and_deliver_layer_ports_when_enabled() {
+    use crate::engine::{FX_COMM, SY_COMM};
+    use crate::golden::tap::Tap;
+    use crate::node::TierNode;
+    use nord_sharc::runner::audio_bus_node::{LAYER_B_FX_PORT, LAYER_C_FX_PORT};
+    use nord_sharc::runner::audio_bus_sy::{SY_LAYER_B_PORT, SY_LAYER_C_PORT};
+
+    struct SyStub {
+        enabled: bool,
+        b: Vec<Frame>,
+        c: Vec<Frame>,
+    }
+    impl BusNode for SyStub {
+        fn in_frames(&self) -> usize {
+            0
+        }
+        fn run_pass(&mut self, _: &[Frame]) -> Result<Vec<Frame>, String> {
+            Ok(vec![[0.1, -0.1]; 2])
+        }
+        fn port_output(&self, port: u32) -> &[Frame] {
+            if !self.enabled {
+                return &[];
+            }
+            match port {
+                SY_LAYER_B_PORT => &self.b,
+                SY_LAYER_C_PORT => &self.c,
+                _ => &[],
+            }
+        }
+        fn set_layer_ports(&mut self, on: bool) -> bool {
+            self.enabled = on;
+            true
+        }
+    }
+
+    type PortLog = Rc<RefCell<Vec<(u32, Vec<Frame>)>>>;
+    struct FxStub {
+        saw: PortLog,
+    }
+    impl BusNode for FxStub {
+        fn in_frames(&self) -> usize {
+            4
+        }
+        fn every(&self) -> u32 {
+            2
+        }
+        fn run_pass(&mut self, input: &[Frame]) -> Result<Vec<Frame>, String> {
+            Ok(input.to_vec())
+        }
+        fn run_pass_with_ports(
+            &mut self,
+            input: &[Frame],
+            ports: &[(u32, &[Frame])],
+        ) -> Result<Vec<Frame>, String> {
+            {
+                let mut log = self.saw.borrow_mut();
+                for (port, frames) in ports {
+                    log.push((*port, frames.to_vec()));
+                }
+            }
+            self.run_pass(input)
+        }
+    }
+
+    let wrap = |node: Box<dyn BusNode>| -> Box<dyn BusNode> {
+        let (tiered, _) = TierNode::other(node);
+        let (tapped, _) = Tap::<dyn BusNode>::new(Box::new(tiered));
+        Box::new(tapped)
+    };
+
+    let build = |sy_layers: bool| {
+        let saw = Rc::new(RefCell::new(Vec::new()));
+        let sy = ChipNode {
+            comm: SY_COMM,
+            core: 0,
+            name: "synth".into(),
+            node: wrap(Box::new(SyStub {
+                enabled: false,
+                b: vec![[0.25, -0.25]; 2],
+                c: vec![[0.5, -0.5]; 2],
+            })),
+        };
+        let fx1 = ChipNode {
+            comm: FX_COMM,
+            core: 1,
+            name: "effects".into(),
+            node: wrap(Box::new(FxStub { saw: saw.clone() })),
+        };
+        let routes = vec![
+            Route {
+                from: 0,
+                to: Dest::Node(1),
+                gain: 1.0,
+            },
+            Route {
+                from: 1,
+                to: Dest::Host,
+                gain: 1.0,
+            },
+        ];
+        let mut engine = LleEngine::new_with_sy_layers(
+            FakeArm::default(),
+            vec![sy, fx1],
+            routes,
+            Precision::Exact,
+            sy_layers,
+        )
+        .unwrap();
+        engine.render(8).unwrap();
+        saw
+    };
+
+    assert!(build(false).borrow().is_empty(), "opt-out leaves ports off");
+
+    let off_or_on = build(true);
+    let recorded = off_or_on.borrow();
+    let b_frames: Vec<Frame> = recorded
+        .iter()
+        .filter(|(p, _)| *p == LAYER_B_FX_PORT)
+        .flat_map(|(_, f)| f.iter().copied())
+        .collect();
+    let c_frames: Vec<Frame> = recorded
+        .iter()
+        .filter(|(p, _)| *p == LAYER_C_FX_PORT)
+        .flat_map(|(_, f)| f.iter().copied())
+        .collect();
+    assert!(
+        b_frames.contains(&[0.25, -0.25]),
+        "layer B missing: {b_frames:?}"
+    );
+    assert!(
+        c_frames.contains(&[0.5, -0.5]),
+        "layer C missing: {c_frames:?}"
+    );
+}
