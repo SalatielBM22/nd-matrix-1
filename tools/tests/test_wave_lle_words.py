@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 import sys
 from pathlib import Path
 
@@ -27,3 +28,9 @@ def test_csv_rows_name_the_slot_of_the_layer() -> None:
     assert w.csv_rows("P", "b", "wavetable", 1, {16: 0x3E800000}) == [
         "P,b,2,wavetable,1,16,0x3e800000"
     ]
+
+
+def test_a_program_label_with_a_comma_stays_one_field() -> None:
+    (row,) = w.csv_rows("Lead, Pad", "a", "wavetable", 0, {16: 1})
+    assert next(csv.reader([row]))[0] == "Lead, Pad"
+    assert len(next(csv.reader([row]))) == 7

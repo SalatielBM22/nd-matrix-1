@@ -459,7 +459,7 @@ pub struct FirmwareOptions {
     /// default since D223; `--legacy-synth-resonance` and `--legacy-all` turn it off.
     pub synth_fw_resonance: bool,
     /// `--synth-res-smooth`: `SynthLayer::fw_res_smooth`, the firmware pass smoother of the resonance
-    /// position (VERIFIED against the oracle, D319). Opt-in; needs `synth_fw_resonance`.
+    /// position (VERIFIED against the oracle, D317). Opt-in; needs `synth_fw_resonance`.
     pub synth_res_smooth: bool,
     /// `--synth-stage3`: `SynthLayer::fw_stage3` (raw filter type 3 runs the stage `0x1257B2`).
     pub synth_stage3: bool,

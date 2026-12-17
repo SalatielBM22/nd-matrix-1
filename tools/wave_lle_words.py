@@ -15,6 +15,8 @@ committed as a data file, D128):
 
 from __future__ import annotations
 
+import csv
+import io
 import sys
 from pathlib import Path
 
@@ -43,9 +45,11 @@ def slot_words(stores: dict[int, int], slot: int) -> dict[int, int]:
 
 def csv_rows(program: str, layer: str, osc: str, unison: int, words: dict[int, int]) -> list[str]:
     slot = LAYER_SLOT[layer]
-    return [
-        f"{program},{layer},{slot},{osc},{unison},{i},0x{w:08x}" for i, w in sorted(words.items())
-    ]
+    out = io.StringIO()
+    wr = csv.writer(out, lineterminator="\n")
+    for i, w in sorted(words.items()):
+        wr.writerow([program, layer, slot, osc, unison, i, f"0x{w:08x}"])
+    return out.getvalue().splitlines()
 
 
 def main(argv: list[str]) -> int:
