@@ -75,7 +75,7 @@ Only CHOR has one (the scope clip, s4 of [fx-chorus-hw-clip](fx-chorus-hw-clip.m
 
 1. Per-layer-kind words (CHOR 5, VIBE, SPIN 11 type-switch constants, ENS `c[2..4]` 2x depth on the synth unit).
 2. ENS: ~~the dispatcher's `B4 / L4 / B7 / L7`~~ closed by D114.
-3. A clip with a dry reference for PHAS / FLANG / ENS / SPIN.
+3. An LLE render (firmware oracle) with a dry reference for PHAS / FLANG / ENS / SPIN.
 
 ## 7. Full 0..=127 ENS/SPIN verification and dense LLE FX stage check (D309, 2026-12-08)
 
