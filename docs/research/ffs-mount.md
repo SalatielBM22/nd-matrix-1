@@ -87,6 +87,21 @@ Local oracle, v1.66, `bank0_CODE.bin` scanned as ARM code from `0xC0000000`.
 
 Eliminated: a name mismatch, a MIDI note or program change after the select, and every adjacent-pattern slot 0 virtual call site in the image. Open: the caller reads a manager out of `[lib + 0xA8 ..]` and calls slot 0 in a compiler-scheduled sequence the adjacent scan misses, or a deferred job posts it. Next step: a data read watch on `[lib + 0xA8]` (`Hook` is pc-only today), then the readers of that word give the caller. The whole 148 MB `.npno` mount was not retried.
 
+## 7. Follow-up hunt with a load watch (2026-12-16, bean ns4-veju)
+
+New tool: `SysBus::watch_reads(&[(lo, hi)])` (opt-in, `read_trace`, `(address, pc, 0)` census of loads; pages get `HOOK_R`, guest state unchanged, unit test in `sysbus.rs`). Probe results on v1.66 with the local images (throwaway probe):
+
+| Fact | Result | Tag |
+|---|---|---|
+| Manager objects (vptr `0xC02B06D0`) after the boot | two, `0x90C57CC0` and `0x90C57CD0` in this run; **their first word is never read** (no virtual call on a manager) from the start of the boot to tick 1,500, nor are the two words that hold their pointers (`0x9018C1FC`, `0x901B5AA8`) | VERIFIED (watch set before the boot) |
+| Pool the select walks | `[core + 0x14]`, count word first, entries are sound objects with id at `obj + 0x6420` | VERIFIED (listing `0xC00AAA58`, `0xC00BB428`, `0xC0180CD0`, `0xC02445B0`) |
+| Who walks the pool at boot | `0xC023FF4C` and `0xC02445B0` read the hub pointer `[x + 0x850]` and walk an empty pool (12 reads) | VERIFIED (watch) |
+| Select job | `0xC00BB428` (slot of vtable `0xC02B0750`): decrements `[job + 0x20]`; at 0 it calls `select(core = [job + 0xC], id = [job + 0x18], arg = [job + 0x1C])`; the other select caller `0xC00BB610` is the sibling job `0xC00BB56C` | VERIFIED (listing) |
+| Event observers | the class of vtable `0xC02B0750` handles events (type word `[ev + 4]`): `0xC00BB764` counts type 5 (`[obj + 0x28]`) and type `0xB` (`[obj + 0x20 / 0x24]`); methods `0xC00BB504`, `0xC00BB764`, `0xC00BB890`, `0xC00BC690` run 24, 24, 22 and 4 times after the boot, called from `0xC00CCC2C`, `0xC00CCFDC`, `0xC0010814`, `0xC00C75A4` (observer fan-out near `0xC00CCF90`, vtable `+0x1C`) | VERIFIED (capture) |
+| Select entry argument | the entry passed is the list index: with four files (ids 1..4) a +3 turn selects entries 1 then 3; load op still not called | VERIFIED (test `the_selected_entry_is_the_list_index_...`) |
+
+So no run reaches the load through a manager virtual call: the managers are built and parked until an event the harness never delivers makes an observer fetch them. Next, in order: (1) log the event types `[ev + 4]` delivered at `0xC00CCFB8 / 0xC00CCFD8` during boot, turn and recall and diff them against the types the observers handle; (2) the readers of the core pointer `0x90CB580C` in the program-recall path (`0xC0121E5C`, `0xC011A9xx`); (3) deliver the missing event by hand once identified (OQ49).
+
 ## Implications
 
 - A mountable file image is now a library function with synthetic content, so mount experiments no longer need a vendor `.nsmp4` or `.npno`.
