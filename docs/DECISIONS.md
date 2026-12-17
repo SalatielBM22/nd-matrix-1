@@ -6,6 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [D307](#d307-the-14-dbfs-pno2-window-peaks-are-the-pre-filter-stage-record-of-the-super-24--wavetable-stages-dc-and-onset-spike-not-an-over-unity-output-or-a-forward-bug-proposed) | 2026-12-16 | +14 dBFS `PNO2` window peaks are the pre-filter SUPER 2..4 / WAVETABLE stage record (DC, onset spike), not over unity or a forward bug | proposed |
 | [D304](#d304-sharc-fir0-accelerator-opt-in-firaccel--ns4_lle_fir_accel1-runs-the-370-tap-leslie-cabinet-tail-on-pno-core-1-eliminating-the-8-pass-sawtooth) | 2026-12-11 | SHARC+ FIR0 accelerator opt-in (`FirAccel` / `NS4_LLE_FIR_ACCEL=1`) runs the 370-tap Leslie cabinet tail on PNO core 1, eliminating the 8-pass sawtooth | proposed |
 | [D306](#d306-the-native-firmware-leslie-gets-the-370-tap-fir0-tail-opt-in-via-ns4_leslie_tail-the-coefficients-load-from-a-local-file-not-from-git) | 2026-12-16 | The native firmware Leslie gets the 370-tap FIR0 tail opt-in (`NS4_LESLIE_TAIL`); coefficients load from a local file, not from git | proposed |
 | [D303](#d303-the-common-treble-excess-stays-gone-on-current-main-against-the-lle-and-the-firmware-wave-bank-stays-user-opt-in-via-ns4_wave_tables-proposed-d127) | 2026-12-08 | Common treble excess stays gone on `main` vs LLE; firmware WAVE bank stays user-opt-in via `NS4_WAVE_TABLES` (D127 proposed) | proposed |
@@ -3312,6 +3313,16 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** The probe reproduces the committed taps for all nine types and the oracle runs type 6 with the same code, so the port is as verified as the others. The corrected colour table removes a bug that overwrote the tap table of three types on Dark and Bright and inflated the colour tail change from 9 % to 36 %.
 - **Alternatives:** Keep type 6 on the engine FDN (rejected: the words are now known); recover the true line length fields before porting (not done: the committed words already fit, see [reverb-leftovers](research/reverb-leftovers.md) s1); flip the reverb into `FirmwareFx::PARITY` (rejected: owner veto by ear, no hardware tail, D163).
 - **Impact:** `tools/fx_rvb_tap_probe.py`, `tools/fx_rvb_type6_words.py`, `tools/fx_rvb_colors.py` (`--rebase`), `fx_rvbmulti.py`; `fw_rvbm_words.rs`, `fw_rvbm_colors.rs`, golden tables and pins of the reverb tests; no default changes; D91's "36 %" is superseded. [reverb-leftovers](research/reverb-leftovers.md).
+
+### D307. The +14 dBFS `PNO2` window peaks are the pre-filter stage record of the SUPER 2..4 / WAVETABLE stages (DC and onset spike), not an over-unity output or a forward bug (proposed)
+
+- **Status:** proposed 2026-12-16 (research only; renumber on merge if another branch takes D307).
+- **Decided by:** the task of the parent session (bean `ns4-8lfz`, [wavetable-window-scale](research/wavetable-window-scale.md)); owner to confirm.
+- **Context:** the chain census listed 5 programs at +14.2 to +14.9 dBFS on the `PNO2` window `0xC1F89:8:1`.
+- **Decision:** (1) The set is the 10 programs that upload a per-program wavetable (+8.1 to +14.9); all other synth programs are at most +6.0. (2) Live ARM + SHARC runs: Dance Lead (SUPER 2..4) has window mean +1.63 (DC) with AC rms 0.38; Gravity Whl (WAVETABLE) has rms 0.43 and a first-frame spike 2.78; Smooth Lead reads peak 0.449, rms 0.126. (3) `Router.forward_l2` pokes the word unscaled; the window is before filter, layer gain and FX, so it is not a level. No code, default or option changes.
+- **Why:** the three numbers explain the peak without a skipped scale; native whole-render peaks of the 5 are -14.4 to -27.7 dBFS and none clips.
+- **Alternatives:** scale the forward (rejected: no evidence of a missing scale, the poke is verbatim); add a DC-removed tap (deferred, follow-up in the research note).
+- **Impact:** docs only: [wavetable-window-scale](research/wavetable-window-scale.md), bean `ns4-8lfz`.
 
 ### D306. The native firmware Leslie gets the 370-tap FIR0 tail opt-in via `NS4_LESLIE_TAIL`; the coefficients load from a local file, not from git
 
