@@ -54,8 +54,7 @@ pub fn render_modern_ui(
             modern.browser_open = !modern.browser_open;
         }
         if i.modifiers.command && i.key_pressed(egui::Key::S) {
-            modern.save_modal_open = true;
-            modern.save_name = state.prog_title.clone();
+            modern.open_save_modal_for_current(&state.prog_id, &state.prog_title);
         }
         if i.modifiers.command
             && (i.key_pressed(egui::Key::Plus) || i.key_pressed(egui::Key::Equals))
@@ -533,6 +532,7 @@ fn render_top_bar(
         {
             state.prog_id = "NEW".to_string();
             state.prog_title = "Init Program".to_string();
+            modern.browser_selected = None;
             modern.dirty = true;
             modern.show_toast("Initialized blank preset", now);
         }
@@ -543,8 +543,7 @@ fn render_top_bar(
             )
             .clicked()
         {
-            modern.save_modal_open = true;
-            modern.save_name = state.prog_title.clone();
+            modern.open_save_modal_for_current(&state.prog_id, &state.prog_title);
         }
         if undo_icon_button(ui)
             .on_hover_text("Undo last program edit")
@@ -1222,7 +1221,8 @@ fn step_program(
         if let Some((hw, _)) = library.program_slot_label(&entry) {
             state.prog_id = hw;
         }
-        modern.last_program_entry = Some(entry);
+        modern.last_program_entry = Some(entry.clone());
+        modern.browser_selected = Some(entry);
         modern.dirty = false;
         modern.show_toast(
             format!("Loaded {} · {}", state.prog_id, state.prog_title),
