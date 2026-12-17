@@ -18,6 +18,7 @@ Reproduced the addendum 12 and 13 runs, then added one variant: the lane copied 
 | 2 | `CC 4 = 127` | -43.88 | -37.86 | -6.3 | VERIFIED (swell law, +4.15 dB) |
 | 3 | `CC 4 = 127` + FX2 fed with the lane (addendum 13 route) | -27.81 | -21.79 | +9.8 | EMPIRICAL |
 | 4 | `CC 4 = 127` + lane copied to `+0x8C` of FX1 | -37.93 | **-31.91** | **-0.3** | EMPIRICAL |
+| 4b | `CC 4 = 127` + FX2 fed with the lane, **FX2's real output** copied from `DM(0xB00C8)` to FX1's read set `0xC0248` (`NS4_LLE_DM_COPY=fx1:b00c8:fx1:c0248:8`, alias `fx2:fx1:0A000000`, `STRIP_TX` also to `fx2`); FX1 alone | -38.01 | **-31.99** | -0.4 | EMPIRICAL (firmware only: equals run 4 within 0.1 dB) |
 | 5 | B3 base | -29.81 | -23.79 | +3.6 | EMPIRICAL |
 | 6 | B3 + lane copied to `+0x8C` | -26.02 | -20.00 | +7.4 | EMPIRICAL |
 
@@ -26,6 +27,10 @@ Reproduced the addendum 12 and 13 runs, then added one variant: the lane copied 
 3. **Vox with the second copy lands 0.3 dB from the clip equivalent.** FX1 mixes `+0x8C` at the same weight as `+0x68`: two coherent copies give +6.0 dB (run 2 to run 4: -37.86 to -31.91). With the swell word at its boot value (pedal 100) the same variant reads -36.06, 4.5 dB under; the 4.15 dB swell term and the pedal position of the clip (ASSUMED 127) are unchanged and stay the larger uncertainty.
 4. **B3 does not want the copy.** B3 already carries a second copy in the LLE: lane to host is -9.3 dB where the master alone is -14.6 (+5.3 dB, the gated unit stage `0xC2882`, gates open because `Edt_Com_kEffectsRvbGlobal == 1`, addenda 4 to 6). Adding `+0x8C` makes it +7.4 dB over the clip (run 6). Vox has the unit gates closed (target -0.05, per-program reverb) and no second copy. This is the structure: **two lane copies reach the output in both programs; B3's second copy is the global reverb unit stage, Vox's would have to be the FX core 2 return.** The B3 second copy is likely an artefact of the unit stage running with its stage weights at the strip default ([lle-strip-tx](lle-strip-tx.md) Implications, [lle-fx-stage-install](lle-fx-stage-install.md) round 23: the stages are stubs), so its level is not evidence of a unity second copy on hardware.
 5. **What fills the FX2 strip is still not identified.** No loader receive list lands on FX2 strip `+0x68` (addendum 13); the ARM sends FX2 2,765 boot messages and no program word (addendum 14, reproduced: the `fx2` posts file stops at pass 106 in run 1). The only measurable statement is the consequence in finding 3.
+
+## Firmware-only reading (owner rule: the LLE is the only oracle, clips are not evidence)
+
+Run 4b is the firmware-only result: FX2 fed with the lane at unity (its measured behaviour, addendum 13) and its own stores routed into the strip slot FX1 reads puts FX1's output +5.87 dB above FX1 without it (-43.88 to -38.01 held `x`), through FX1's master gain. Run 4 (plain lane copy) agrees to 0.1 dB. The clip columns above are context only. What the firmware does not give is the feed: nothing in the loader lists or the ARM traffic puts the lane into FX2's strip, so the premise of run 4b is ASSUMED and the native core gets no flag (a native "FX2 return" would replicate a path whose input no firmware word shows).
 
 ## Native core
 
