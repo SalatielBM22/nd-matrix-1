@@ -98,3 +98,55 @@ fn free_run_that_was_never_synced_keeps_its_boot_words() {
     assert_eq!(st.st.ctx[index(PUMP_POINTER)], CTX_I1 - 31);
     assert_eq!(st.st.ctx[index(PUMP_MULTIPLIER)], 1);
 }
+
+fn run_frames(st: &mut FwMod1Rest, frames: usize) {
+    for _ in 0..frames {
+        st.process_frame([1.0, 1.0]);
+    }
+}
+
+#[test]
+fn the_firmware_clock_law_does_not_restart_the_word_at_a_sync_switch() {
+    // The PNO accumulator is never reset (D316): re-syncing after 1,000 frames of free run finds
+    // the word far from 0. The default model restarts it at the switch (ASSUMED duck on the beat).
+    let word_after_resync = |exact: bool| {
+        let mut st = FwMod1Rest::new(10, 73, 127, 48_000.0).unwrap();
+        st.set_exact_clock(exact);
+        st.set_clock_period(Some((22_857.142_857, 1.0)));
+        run_frames(&mut st, 30_000);
+        st.set_clock_period(None);
+        run_frames(&mut st, 1_000);
+        st.set_clock_period(Some((22_857.142_857, 1.0)));
+        run_frames(&mut st, 2); // the next call writes the word
+        st.st.ctx[index(CLOCK_WORD)]
+    };
+    assert_eq!(
+        word_after_resync(false),
+        0,
+        "default: restarts at the switch"
+    );
+    let w = f64::from(word_after_resync(true)) / 4_294_967_296.0;
+    // 31,000 frames at 126 BPM, 48 kHz = 1.356 beats of 32.
+    assert!((w - 31_000.0 / 22_857.142_857 / 32.0).abs() < 1.0e-3, "{w}");
+}
+
+#[test]
+fn the_firmware_clock_law_wraps_once_per_32_beats() {
+    let mut st = FwMod1Rest::new(10, 73, 127, 48_000.0).unwrap();
+    st.set_exact_clock(true);
+    st.set_clock_period(Some((22_857.142_857, 1.0)));
+    let (mut last, mut wraps) = (0_u32, 0);
+    // 33 beats: exactly one wrap, near beat 32 (the word restarts below its last value).
+    let mut wrap_at = 0.0;
+    for i in 0..(22_857.142_857 * 33.0) as usize {
+        st.process_frame([1.0, 1.0]);
+        let w = st.st.ctx[index(CLOCK_WORD)];
+        if w < last {
+            wraps += 1;
+            wrap_at = i as f64 / 22_857.142_857;
+        }
+        last = w;
+    }
+    assert_eq!(wraps, 1);
+    assert!((wrap_at - 32.0).abs() < 0.02, "{wrap_at} beats");
+}

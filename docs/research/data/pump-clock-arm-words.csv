@@ -1,0 +1,6 @@
+bpm,arm_word_dm_0xB016E,source
+30,0x000C1468,ARM harness boot with A:25 tempo patched to 30 (pc 0xC023D7B4 store to PNO core 1)
+90,0x00243D39,ARM harness boot with A:25 tempo patched to 90
+120,0x003051A1,ARM harness boot with the default program (target/bulk/boot_log.jsonl)
+126,0x0032BC1C,ARM harness boot with A:25 (126 BPM)
+200,0x0050880D,ARM harness boot with A:25 tempo patched to 200

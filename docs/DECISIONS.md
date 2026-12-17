@@ -7,6 +7,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 | # | Date | Decision | Status |
 |---|---|---|---|
 | [D314](#d314-verify-ens-spin-and-mod-1-laws-across-all-128-values-and-the-lle-fx-stage-add-opt-in---mod-fx-laws) | 2026-12-08 | Verify ENS, SPIN, and Mod 1 across 0..=127 and `sharc-fxlive`; opt-in `--mod-fx-laws` | proposed |
+| [D316](#d316-the-pump-master-clock-word-is-a-pno-core-1-accumulator-fed-by-one-arm-tempo-word-span-32-beats-never-reset-opt-in---pump-clock-law) | 2026-12-17 | PUMP Master Clock word = PNO core 1 accumulator + one ARM tempo word; opt-in `--pump-clock-law` | accepted |
 | [D310](#d310-sy-frame-words-2-to-5-travel-over-sport0a-to-fx-core-1-layer-buses-dm0xc0460-and-0xc0468-via-opt-in-lle-port-routes-defaults-unchanged) | 2026-12-08 | SY frame words 2..5 consumer (SPORT0A -> FX1 `0xC0460/0xC0468`) and opt-in `NS4_LLE_SY_LAYERS` port routing | proposed |
 | [D314](#d314-the-lp24--hp24-rate-scale-is-decoded-the-routine-has-no-rate-word-its-cutoff-word-is-a-per-frame-coefficient-so-the-lp24-stage-runs-through-the-fx-rate-match-at-f--4340234-hz) | 2026-12-16 | LP24 / HP24 rate scale decoded: no rate word, per-frame coefficient; `lp24` runs through the FX rate match at F | accepted |
 | [D308](#d308-delay-start-state-verified-in-the-lle-7-of-8-fx-chain-defaults-flipped-to-firmware-reverb_mix-stays-015-opt-in) | 2026-12-08 | Delay start state verified in the LLE; 7 of 8 FX chain defaults flipped, `reverb_mix` stays 0.15 | accepted |
@@ -3463,3 +3464,13 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** Rodata inside one image moves by multiple different deltas, whereas content hashes over every byte offset locate all 53 ranges (including unaligned ones) in a single version-agnostic pass without storing any firmware bytes (D20, D128).
 - **Alternatives:** Maintaining a per-OS `Shift` table for every new OS release (rejected: breaks on every future OS update).
 - **Impact:** `crates/nord-core/src/dsp_image/dm_text.rs`, `crates/nord-core/src/organ/b3_bass_fw/image.rs`, `docs/research/data/bass-fw-install-delta.csv`.
+
+### D316. The PUMP Master Clock word is a PNO core 1 accumulator fed by one ARM tempo word (span 32 beats, never reset); opt-in `--pump-clock-law`
+- **Status:** accepted
+- **Decided by:** Claude (session pump-clock writer hunt), reviewed in the PR
+- **Context:** OQ36: who writes the clock word the firmware PUMP reads under MST CLK (`DM(0xC0230)` copied to `DM(0xC0C70)`), with which span and zero point. D152 found no ARM message in a 1.25 s window and no SMP store; the native `fw_pump_clock.rs` assumed 32 beats and a zero at the sync switch.
+- **Decision:** (1) Record the writer: the ARM position reader `0xC023DE74` reads PNO core 1 `DM(0xB0164)` (`>> 8`); the PNO routine at pc `0x242368` adds `R1 >> 8` per pass (`R1 = DM(0xB016E)`, `R2 = DM(0xB0170) = 0x800000`, floor, no carry); the ARM store `0xC023D7B4` sends `R1 = round(bpm * 2^40 / (960 F))` once per program load (5 of 5 tempos exact; LLE steps checked at 12 `R1` values). (2) Span VERIFIED: 32 beats per wrap at every tempo; no ARM write resets the word. (3) Add `FirmwareFx::pump_clock_law` (`--pump-clock-law`, off in every preset): the exact word (`FwClock`), not restarted at the sync switch. (4) The PNO to FX transfer into `DM(0xC0230)` stays undecoded (EMPIRICAL by rate: 2.10 Hz at 126 BPM against 2.098 Hz).
+- **Why:** The word is firmware data produced by static images and one tempo store, so the law can be tested against the LLE routine and the ARM harness with no hardware clip. The zero point differs from the default model (never restarted), which is a phase offset only; hence opt-in, no flip.
+- **Alternatives:** Make the exact word the default (a phase change on every PUMP preset with MST CLK, no reference for the native start, rejected); model the whole PNO to FX path (needs the descriptors); leave the assumption (the evidence exists now).
+- **Impact:** `fx/fw_pump_clock.rs`, `fw_mod1_rest.rs`, `fx/firmware_fx.rs`, `render_opts.rs`, `tools/arm_pump_clock.py`, [pump-clock-writer](research/pump-clock-writer.md), OQ36, OQ39, [effects-and-routing](specs/effects-and-routing.md). Default render and `render_hash` unchanged.
+- **Open:** PNO to FX descriptors, runtime tempo edit, second accumulator, `NS4_LLE_BOOT_POOLS=1` run.

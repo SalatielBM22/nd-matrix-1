@@ -4,6 +4,8 @@
 - **Sources (local, never committed):** FX DSP image `target/DSP/dsp_image_0_FX.bin` (flat SRAM and L2 by `tools/ns4_dsp_ldr.py --sram`, VISA listing by `tools/adi_dis.py`, byte = 2 pc), SMP image `dsp_image_4_SMP.bin` (`tools/ns4_dsp_raw.py --sram`, listing `0x1C0300..0x1C1590`), PNO and ORG L2 descriptor words, an all-chip watch of the ARM harness (same method as `tools/arm_tick_probe.py fxwatch`, every chip instead of FX only) on A:25 `Sidechain Whl II` for 30,000 timer ticks after an 800 tick settle, `sharc-live`. Builds on [fx-mod-types](fx-mod-types.md) s7.2, [piano-receiver-scale](piano-receiver-scale.md), [dsp-rx-protocol](dsp-rx-protocol.md), [arm-tick-timers](arm-tick-timers.md). Numbers and addresses only.
 - **Question:** who writes `DM(0xC0230)` (the word FX core 1 copies to `DM(0xC0C70)`, read by the PUMP routine `0x122D2C` through `c[-29]`), from which tempo state and at what rate; can the span and zero point of the duck be derived from the firmware instead of from the 2.10 Hz target?
 
+> **Update 2026-12-17 (D316):** the producer is found, see [pump-clock-writer](pump-clock-writer.md): PNO core 1 accumulator `DM(0xB0164)` fed by the ARM tempo word `DM(0xB016E)`; the ARM sends it at program load (the window of this note started after the load), span 32 beats, never reset. The rows below that say "not found" are the state of D152.
+
 ## 1. Short answer
 
 | Question | Result | Tag |
