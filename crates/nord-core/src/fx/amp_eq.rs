@@ -51,7 +51,12 @@ impl LayerFxChain {
             slot => *slot = Some(fw_lp24::FwLp24::new(mode, freq, mid)),
         }
         if let Some(st) = &mut self.fw_lp24 {
-            [*l, *r] = st.process_frame([*l, *r]);
+            // The routine has no rate word: its cutoff word is a per-frame coefficient, so the stage
+            // must run once per DSP frame at `F` like the drive stage (D314, rate scale).
+            [*l, *r] = match &mut self.fw_rate_match {
+                Some(rm) => rm.process_frame([*l, *r], |f| st.process_frame(f)),
+                None => st.process_frame([*l, *r]),
+            };
         }
         true
     }
