@@ -1,4 +1,4 @@
-# Vox residual and FX core 2: a second lane copy at strip `+0x8C` closes 6.0 of the 6.2 dB (mechanism ASSUMED)
+# Vox residual and FX core 2: FX2's strip is never fed the organ lane (negative); a `+0x8C` copy would weigh +5.9 dB
 
 Checked: 2026-12-16.
 
@@ -32,21 +32,36 @@ Reproduced the addendum 12 and 13 runs, then added one variant: the lane copied 
 
 Run 4b is the firmware-only result: FX2 fed with the lane at unity (its measured behaviour, addendum 13) and its own stores routed into the strip slot FX1 reads puts FX1's output +5.87 dB above FX1 without it (-43.88 to -38.01 held `x`), through FX1's master gain. Run 4 (plain lane copy) agrees to 0.1 dB. The clip columns above are context only. What the firmware does not give is the feed: nothing in the loader lists or the ARM traffic puts the lane into FX2's strip, so the premise of run 4b is ASSUMED and the native core gets no flag (a native "FX2 return" would replicate a path whose input no firmware word shows).
 
+## Loader evidence: FX2's strip is not fed with the organ lane (firmware only)
+
+Checked 2026-12-16 on `core1_l2.bin` of `C:/tmp/voxrun/FX` (every descriptor word whose address lies in the FX1/FX2 strip windows; table below is word counts and addresses only). Core 1 words `DM(0xC0000 + o)` map to byte `0x28300000 + 4o`, `DM(0xB0000 + o)` to `0x282C0000 + 4o`; core 2 uses `0x28B00000` and `0x28AC0000`. VERIFIED by the descriptor scan (36 entries):
+
+| list | core 1 | core 2 |
+|---|---|---|
+| strip 2D receive (`CFG 0x4064223`, 3 blocks of 0x28 words from `DM(0xC01BC)` / `DM(0xB003C)`) | `0x283006F0 / 0x28300790 / 0x28300830` and the `0x282C....` set | **none** |
+| sampler frames, `+0x78` / `+0x82` (`0x...08D0`, `0x...08F8`, 10 words) | yes | yes |
+| `+0xB4`, `+0xDC` (`0x...09C0`, `0x...0A60`, 21 words) | yes | yes |
+| transmit blocks (`CFG 0x44225`) | yes | yes |
+
+- No receive list of core 2 covers its strip `+0x00..+0x77`, so FX2's `+0x68` (`DM(0xC0224)` / `DM(0xB00A4)`) is never written by a DMA. The organ lane reaches FX1 `+0x68` through the third 2D block, which FX2 does not have.
+- Nothing else writes it: with `NS4_LLE_CORE_ALIAS=fx1:fx2` (every FX1 store into the window) FX2's strip `0xC01BC..` and `0xC0224..` stay all zero over 12,000 ticks; the ARM sends FX2 no word after pass 106 (reproduced); FX2's input pointer `DM(0xC02C5)` is the local `0xC01BC` (`DM(0xC02C4..)` = `0xC0180`, `0xC01BC`, identical to FX1's).
+- Reading: FX2 carries the sampler and extra inputs (`+0x78..`), not the organ lane. On an organ-only program it computes zeros (addendum 13's "inert") and returns nothing at `+0x8C`. Run 4b above put a lane into FX2 that the firmware never does; it measures what a fed FX2 would do, not what the real chain does.
+- **Conclusion (firmware): FX core 2 does not explain the Vox residual.** The strip-copy runs stay as a probe of the `+0x8C` weight (+5.9 dB for a unity copy), and the Vox gap to the (non-firmware) clip equivalent is not closed by any firmware path found. NEGATIVE; no native flag, no default change.
+
 ## Native core
 
 No native change. The native Vox default (D292, `K = 1.7`) is within +0.6 / -0.4 dB of the confirmed-note and Transkun-stream fits of the clips; the LLE side was the incomplete one (the brief of this lane says so too). A native flag that adds 6 dB would fit one clip and hide the cause (D290), so none is added. The default is untouched.
 
 ## Implications
 
-- The Vox residual is no longer unexplained: 6.0 of the 6.2 dB are one more unity copy of the lane at FX1 strip `+0x8C`, which is where FX core 2 writes. Status of the mechanism: ASSUMED (strip slot VERIFIED, FX2 input and the reason Vox needs it, not B3, are not; B3 and Vox use two different second paths in the LLE).
-- Row 25 of audio-remaining changes from "residual unknown" to "second copy at `+0x8C`, mechanism ASSUMED"; the remaining 0.2 dB and the clip pedal (ASSUMED 127) cannot be separated without a recording.
+- The `+0x8C` slot weighs +5.9 dB for a unity copy (EMPIRICAL probe), but the loader lists show FX2 is not fed the organ lane (VERIFIED), so this is not the Vox residual's explanation. The residual stays unexplained by firmware.
+- Row 25 stays open; FX core 2 is now excluded as the source by the loader lists.
 - Addendum 13's verdict ("FX2 is not shown to be the explanation") stands only as "FX2's own stages were fed at the wrong summation point".
 
 ## Follow-ups
 
-- Make FX2's store reach FX1's read set in the harness (lockstep of the two cores' ping and pong select), then rerun with the real FX2 output instead of the lane copy; this is the test that would turn finding 3 from EMPIRICAL to VERIFIED.
-- Decode which serial list or core 2 DMA gives FX2 its `+0x68` words, and why B3 (global reverb) does not need FX2.
-- A single-note Vox recording with the pedal noted still settles the pedal and the last 0.2 dB.
+- Where else a second Vox path could enter FX1: the gated unit stage (target -0.05 for per-program reverb) and the strip words `+0xB4..` copy `0xC04C0`; both need the real stage weights, which the harness leaves at the strip default.
+- The harness ping/pong lockstep of FX1 and FX2 is moot while FX2 has no organ input.
 
 Reproduce (local images only):
 
