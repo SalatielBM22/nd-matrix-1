@@ -182,3 +182,49 @@ def test_v166_and_v168_boot_equal_final_state_and_boot_order() -> None:
         if pm.phase == "boot" and bt.is_dsp_word(pm.message)
     ]
     assert boot66 == boot68
+
+
+def test_order_fingerprint_distinguishes_reordered_writes_with_same_final_state() -> None:
+    a = [
+        pm.message
+        for pm in bt.phase_messages(
+            pno_writes(5, 1) + pno_writes(5, 2) + pno_writes(5, 1), [("b", 9)]
+        )
+    ]
+    b = [
+        pm.message
+        for pm in bt.phase_messages(
+            pno_writes(5, 2) + pno_writes(5, 1) + pno_writes(5, 1), [("b", 9)]
+        )
+    ]
+    assert bt.final_state(a) == bt.final_state(b)
+    assert bt.order_fingerprint(a, "PNO", 1) != bt.order_fingerprint(b, "PNO", 1)
+
+
+def test_verify_boot_traffic_gates_state_and_order() -> None:
+    msgs = [pm.message for pm in bt.phase_messages(pno_writes(5, 1) + pno_writes(6, 2), [("b", 6)])]
+    st = bt.final_state(msgs)
+    w, s_sha = bt.state_fingerprint(st, "PNO", 1)
+    n, o_sha = bt.order_fingerprint(msgs, "PNO", 1)
+    ref = {
+        "state": {"PNO/1": {"words": w, "sha": s_sha}},
+        "order": {"PNO/1": {"messages": n, "sha": o_sha}},
+    }
+    assert bt.verify_boot_traffic(msgs, ref) == []
+
+    bad = [pm.message for pm in bt.phase_messages(pno_writes(6, 2) + pno_writes(5, 1), [("b", 6)])]
+    mismatches = bt.verify_boot_traffic(bad, ref)
+    assert len(mismatches) == 1 and "order PNO/1" in mismatches[0]
+
+
+def test_optional_boot_traffic_gate_on_real_images() -> None:
+    if os.environ.get("NS4_BOOT_GATE") != "1":
+        pytest.skip("optional boot traffic gate off by default (set NS4_BOOT_GATE=1)")
+    envs = ("NS4_ARM_CODE_166", "NS4_ARM_SRAM_166")
+    paths = [os.environ.get(k) for k in envs]
+    if not all(paths):
+        pytest.skip("NS4_ARM_CODE_166 / NS4_ARM_SRAM_166 not set")
+    pytest.importorskip("unicorn")
+    log, _ = bt.capture_boot(Path(paths[0]), Path(paths[1]), windows=12)
+    mismatches = bt.verify_boot_traffic([p.message for p in log.messages])
+    assert mismatches == [], f"this OS differs from the embedded Leslie words: {mismatches}"
