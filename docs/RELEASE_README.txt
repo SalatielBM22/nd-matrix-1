@@ -54,7 +54,16 @@ A checksum detects a damaged download; it is not a signature.
 Install the plugin
 ------------------
 
-Copy the plugin into one of these folders, then rescan plugins in your DAW.
+Run the included installer script to install or upgrade (it removes any
+previous nd-matrix-1 or legacy nord-plugin CLAP/VST3 files before copying
+the new files so stale files from older versions do not linger):
+
+  Windows (PowerShell):  powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
+                         (append -Scope System as Admin; org policy may override)
+  macOS / Linux:         ./install.sh               (or --system with sudo)
+
+Or copy the plugin manually into one of these folders (delete any previous
+nd-matrix-1.* / nord-plugin.* first), then rescan plugins in your DAW.
 
 Windows (x86_64)
   CLAP, all users:   C:\Program Files\Common Files\CLAP\nd-matrix-1.clap

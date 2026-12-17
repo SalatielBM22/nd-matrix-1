@@ -196,6 +196,8 @@ def collect(
     for lic in sorted(root.glob("LICENSE*")):
         if lic.is_file():
             items.append((lic, lic.name))
+    install_script = "install.ps1" if platform.os == "windows" else "install.sh"
+    items.append((need(root / "tools" / "install" / install_script), install_script))
     return items
 
 
@@ -216,9 +218,10 @@ def write_sha256(archive: Path) -> Path:
 
 
 def _is_executable(rel: str) -> bool:
-    """Programs and plugin modules get mode 0755 in tarballs."""
+    """Programs, install scripts and plugin modules get mode 0755 in tarballs."""
     return (
         rel in BINS
+        or rel == "install.sh"
         or rel.endswith(".so")
         or "/MacOS/" in rel
         or rel == f"{PLUGIN_STEM}.clap"  # Linux CLAP is a single shared object

@@ -26,6 +26,9 @@ def make_tree(tmp_path, platform):
     (root / rp.THIRD_PARTY_NOTICES).write_text(NOTICES_OK, encoding="utf-8")
     for name in rp.LEGAL_NOTICES:
         (root / name).write_text(f"{name} text", encoding="utf-8")
+    (root / "tools" / "install").mkdir(parents=True)
+    (root / "tools" / "install" / "install.ps1").write_text("# ps1\n")
+    (root / "tools" / "install" / "install.sh").write_text("#!/usr/bin/env sh\n")
     (root / "Cargo.toml").write_text(
         '[workspace]\nmembers = []\n\n[workspace.package]\nversion = "1.2.3"\n'
     )
@@ -91,8 +94,15 @@ def test_collect_excludes_stray_files(tmp_path):
     root = make_tree(tmp_path, LIN)
     names = {rel for _, rel in rp.collect(LIN, root)}
     assert "ns4" in names and "nd-matrix-1.clap" in names
+    assert "install.sh" in names and "install.ps1" not in names
     assert "nd-matrix-1.vst3/Contents/x86_64-linux/nd-matrix-1.so" in names
     assert not any("stray" in n or "fw.bin" in n or ".reference" in n for n in names)
+
+
+def test_collect_windows_includes_install_ps1(tmp_path):
+    root = make_tree(tmp_path, WIN)
+    names = {rel for _, rel in rp.collect(WIN, root)}
+    assert "install.ps1" in names and "install.sh" not in names
 
 
 def test_collect_missing_output_raises(tmp_path):

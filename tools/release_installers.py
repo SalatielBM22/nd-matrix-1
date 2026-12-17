@@ -74,15 +74,43 @@ case "${1:-}" in
     exec "$HERE/usr/bin/@STANDALONE@" "$@"
     ;;
   --install-plugins)
+    CLAP_SRC="$HERE/usr/lib/clap/@NEW@.clap"
+    VST3_SRC="$HERE/usr/lib/vst3/@NEW@.vst3"
+    [ -e "$CLAP_SRC" ] && [ -e "$VST3_SRC" ]
     mkdir -p "$HOME/.clap" "$HOME/.vst3"
-    # Remove the pre-rename bundles so hosts do not list two copies.
-    rm -f "$HOME/.clap/@LEG@.clap"
-    rm -rf "$HOME/.vst3/@LEG@.vst3"
-    cp -f "$HERE/usr/lib/clap/@NEW@.clap" "$HOME/.clap/@NEW@.clap"
-    rm -rf "$HOME/.vst3/@NEW@.vst3"
-    cp -R "$HERE/usr/lib/vst3/@NEW@.vst3" "$HOME/.vst3/@NEW@.vst3"
-    echo "Installed CLAP to $HOME/.clap/@NEW@.clap"
-    echo "Installed VST3 to $HOME/.vst3/@NEW@.vst3"
+
+    CLAP_DST="$HOME/.clap/@NEW@.clap"
+    CLAP_STG="$HOME/.clap/.@NEW@.clap.staging.$$"
+    CLAP_BAK="$HOME/.clap/.@NEW@.clap.bak.$$"
+    rm -rf "$CLAP_STG" "$CLAP_BAK"
+    cp -f "$CLAP_SRC" "$CLAP_STG"
+    if [ -e "$CLAP_DST" ] || [ -L "$CLAP_DST" ]; then
+      mv "$CLAP_DST" "$CLAP_BAK"
+    fi
+    if ! mv "$CLAP_STG" "$CLAP_DST"; then
+      [ -e "$CLAP_BAK" ] && mv "$CLAP_BAK" "$CLAP_DST" || true
+      rm -rf "$CLAP_STG"
+      exit 1
+    fi
+    rm -rf "$CLAP_BAK" "$HOME/.clap/@LEG@.clap"
+
+    VST3_DST="$HOME/.vst3/@NEW@.vst3"
+    VST3_STG="$HOME/.vst3/.@NEW@.vst3.staging.$$"
+    VST3_BAK="$HOME/.vst3/.@NEW@.vst3.bak.$$"
+    rm -rf "$VST3_STG" "$VST3_BAK"
+    cp -R "$VST3_SRC" "$VST3_STG"
+    if [ -e "$VST3_DST" ] || [ -L "$VST3_DST" ]; then
+      mv "$VST3_DST" "$VST3_BAK"
+    fi
+    if ! mv "$VST3_STG" "$VST3_DST"; then
+      [ -e "$VST3_BAK" ] && mv "$VST3_BAK" "$VST3_DST" || true
+      rm -rf "$VST3_STG"
+      exit 1
+    fi
+    rm -rf "$VST3_BAK" "$HOME/.vst3/@LEG@.vst3"
+
+    echo "Installed CLAP to $CLAP_DST"
+    echo "Installed VST3 to $VST3_DST"
     exit 0
     ;;
 esac
@@ -115,12 +143,36 @@ def render_apprun() -> str:
 
 
 def render_macos_preinstall(kind: str, install_dir: str) -> str:
-    """`pkgbuild --scripts` preinstall that deletes the legacy `kind` (`clap`/`vst3`) bundle."""
+    """`pkgbuild --scripts` preinstall deleting current and legacy `kind` bundles."""
     return (
         "#!/bin/sh\n"
-        "# Remove the pre-rename bundle so hosts do not list two copies.\n"
+        "set -eu\n"
+        "# Remove previous and pre-rename bundles so stale files do not linger.\n"
+        f'rm -rf "{install_dir}/{PLUGIN_STEM}.{kind}"\n'
         f'rm -rf "{install_dir}/{LEGACY_PLUGIN_STEM}.{kind}"\n'
         "exit 0\n"
+    )
+
+
+def render_macos_app_preinstall() -> str:
+    """`pkgbuild --scripts` preinstall deleting any previous `.app` bundle."""
+    return (
+        "#!/bin/sh\n"
+        "set -eu\n"
+        "# Remove previous .app bundle so stale files inside Contents/ do not linger.\n"
+        f'rm -rf "/Applications/{APP_BUNDLE_NAME}"\n'
+        "exit 0\n"
+    )
+
+
+def render_deb_preinst() -> str:
+    """`DEBIAN/preinst` removing untracked pre-rename plugin bundles on install/upgrade."""
+    return (
+        "#!/bin/sh\n"
+        "set -e\n"
+        "# Remove pre-rename bundles not owned by the nd-matrix-1 package.\n"
+        f'rm -f "/usr/lib/clap/{LEGACY_PLUGIN_STEM}.clap"\n'
+        f'rm -rf "/usr/lib/vst3/{LEGACY_PLUGIN_STEM}.vst3"\n'
     )
 
 
@@ -255,9 +307,14 @@ def render_inno_iss(
         "",
         "[InstallDelete]",
         (
+            f'Type: filesandordirs; Name: "{{commoncf64}}\\VST3\\{PLUGIN_STEM}.vst3"; '
+            "Components: vst3"
+        ),
+        (
             f'Type: filesandordirs; Name: "{{commoncf64}}\\VST3\\{LEGACY_PLUGIN_STEM}.vst3"; '
             "Components: vst3"
         ),
+        (f'Type: files; Name: "{{commoncf64}}\\CLAP\\{PLUGIN_STEM}.clap"; Components: clap'),
         (f'Type: files; Name: "{{commoncf64}}\\CLAP\\{LEGACY_PLUGIN_STEM}.clap"; Components: clap'),
         f'Type: files; Name: "{{app}}\\{LEGACY_STANDALONE_BIN}.exe"; Components: app',
         "",
@@ -290,6 +347,36 @@ def render_inno_iss(
         "    exit;",
         "  end;",
         "  Result := Pos(';' + UpperCase(Param) + ';', ';' + UpperCase(OrigPath) + ';') = 0;",
+        "end;",
+        "",
+        "procedure CleanUserBundle(const Subdir, Name: string; IsDir: Boolean);",
+        "var",
+        "  Target, Cmd: string;",
+        "  ResultCode: Integer;",
+        "begin",
+        "  Target := '%LOCALAPPDATA%\\Programs\\Common\\' + Subdir + '\\' + Name;",
+        "  if IsDir then",
+        "    Cmd := '/c if exist \"' + Target + '\" rmdir /s /q \"' + Target + '\"'",
+        "  else",
+        "    Cmd := '/c if exist \"' + Target + '\" del /f /q \"' + Target + '\"';",
+        "  ExecAsOriginalUser('cmd.exe', Cmd, '', SW_HIDE, ewWaitUntilTerminated, ResultCode);",
+        "end;",
+        "",
+        "procedure CurStepChanged(CurStep: TSetupStep);",
+        "begin",
+        "  if CurStep = ssPostInstall then",
+        "  begin",
+        "    if WizardIsComponentSelected('vst3') then",
+        "    begin",
+        f"      CleanUserBundle('VST3', '{PLUGIN_STEM}.vst3', True);",
+        f"      CleanUserBundle('VST3', '{LEGACY_PLUGIN_STEM}.vst3', True);",
+        "    end;",
+        "    if WizardIsComponentSelected('clap') then",
+        "    begin",
+        f"      CleanUserBundle('CLAP', '{PLUGIN_STEM}.clap', False);",
+        f"      CleanUserBundle('CLAP', '{LEGACY_PLUGIN_STEM}.clap', False);",
+        "    end;",
+        "  end;",
         "end;",
         "",
     ]
@@ -417,10 +504,14 @@ def stage_linux_deb(
     for doc in DOC_FILES:
         shutil.copy2(raw_stage / doc, doc_dir / doc)
     for lic in raw_stage.glob("LICENSE*"):
-        shutil.copy2(lic, doc_dir / lic.name)
+        if lic.is_file():
+            shutil.copy2(lic, doc_dir / lic.name)
 
     control = pkg_root / "DEBIAN" / "control"
     control.write_text(render_deb_control(label), encoding="utf-8", newline="\n")
+    preinst = pkg_root / "DEBIAN" / "preinst"
+    preinst.write_text(render_deb_preinst(), encoding="utf-8", newline="\n")
+    preinst.chmod(0o755)
 
     out_dir.mkdir(parents=True, exist_ok=True)
     deb_path = out_dir / f"nd-matrix-1_{debian_version(label)}_amd64.deb"
@@ -488,7 +579,8 @@ def stage_linux_appdir(
     for doc in DOC_FILES:
         shutil.copy2(raw_stage / doc, doc_dir / doc)
     for lic in raw_stage.glob("LICENSE*"):
-        shutil.copy2(lic, doc_dir / lic.name)
+        if lic.is_file():
+            shutil.copy2(lic, doc_dir / lic.name)
     # Notices of the runtime that appimagetool prepends (musl, LGPL libfuse, ...; D242).
     shutil.copytree(raw_stage / APPIMAGE_RUNTIME_DIR, doc_dir / "appimage-runtime")
 
@@ -617,7 +709,11 @@ def stage_macos_dmg(
     for doc in DOC_FILES:
         shutil.copy2(raw_stage / doc, dmg_stage / doc)
     for lic in raw_stage.glob("LICENSE*"):
-        shutil.copy2(lic, dmg_stage / lic.name)
+        if lic.is_file():
+            shutil.copy2(lic, dmg_stage / lic.name)
+    install_sh = dmg_stage / "install.sh"
+    shutil.copy2(raw_stage / "install.sh", install_sh)
+    install_sh.chmod(0o755)
 
     if create_symlinks:
         (dmg_stage / "Applications").symlink_to("/Applications")
@@ -695,7 +791,8 @@ def stage_macos_pkg_roots(
     for doc in DOC_FILES:
         shutil.copy2(raw_stage / doc, doc_dir / doc)
     for lic in raw_stage.glob("LICENSE*"):
-        shutil.copy2(lic, doc_dir / lic.name)
+        if lic.is_file():
+            shutil.copy2(lic, doc_dir / lic.name)
 
     vst3_root = pkg_work / "root-vst3"
     (vst3_root / "Library" / "Audio" / "Plug-Ins" / "VST3").mkdir(parents=True)
@@ -710,6 +807,11 @@ def stage_macos_pkg_roots(
         raw_stage / f"{PLUGIN_STEM}.clap",
         clap_root / "Library" / "Audio" / "Plug-Ins" / "CLAP" / f"{PLUGIN_STEM}.clap",
     )
+
+    app_script = pkg_work / "scripts-app" / "preinstall"
+    app_script.parent.mkdir(parents=True)
+    app_script.write_text(render_macos_app_preinstall(), encoding="utf-8", newline="\n")
+    app_script.chmod(0o755)
 
     for kind, key, folder in (("vst3", "vst3_root", "VST3"), ("clap", "clap_root", "CLAP")):
         script = pkg_work / f"scripts-{kind}" / "preinstall"
@@ -739,6 +841,7 @@ def stage_macos_pkg_roots(
         "app_root": app_root,
         "vst3_root": vst3_root,
         "clap_root": clap_root,
+        "scripts_app": pkg_work / "scripts-app",
         "scripts_vst3": pkg_work / "scripts-vst3",
         "scripts_clap": pkg_work / "scripts-clap",
         "resources": resources,
@@ -785,7 +888,7 @@ def build_macos_pkg(
     ver = numeric_version(label)
     pkg_work = paths["pkg_work"]
     for name, root_key, id_suffix, scripts_key in (
-        ("app.pkg", "app_root", "app", None),
+        ("app.pkg", "app_root", "app", "scripts_app"),
         ("vst3.pkg", "vst3_root", "vst3", "scripts_vst3"),
         ("clap.pkg", "clap_root", "clap", "scripts_clap"),
     ):
