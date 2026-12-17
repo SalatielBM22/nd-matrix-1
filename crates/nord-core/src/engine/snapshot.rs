@@ -31,6 +31,54 @@ pub struct ProgramState {
     pub(super) fx_sharing: FxSharing,
 }
 
+impl ProgramState {
+    /// Active organ models of this stored state (falls back to layer A when neither layer is
+    /// active).
+    pub fn organ_models(
+        &self,
+    ) -> (
+        Option<crate::organ::OrganModel>,
+        Option<crate::organ::OrganModel>,
+    ) {
+        let a = self
+            .scene
+            .is_layer_active(LayerId::OrganA)
+            .then_some(self.organ_a.model);
+        let b = self
+            .scene
+            .is_layer_active(LayerId::OrganB)
+            .then_some(self.organ_b.model);
+        if a.is_none() && b.is_none() {
+            (Some(self.organ_a.model), None)
+        } else {
+            (a, b)
+        }
+    }
+
+    /// Active piano categories of this stored state (falls back to layer A when neither layer is
+    /// active).
+    pub fn piano_categories(
+        &self,
+    ) -> (
+        Option<crate::piano::PianoCategory>,
+        Option<crate::piano::PianoCategory>,
+    ) {
+        let a = self
+            .scene
+            .is_layer_active(LayerId::PianoA)
+            .then_some(self.piano_a.category);
+        let b = self
+            .scene
+            .is_layer_active(LayerId::PianoB)
+            .then_some(self.piano_b.category);
+        if a.is_none() && b.is_none() {
+            (Some(self.piano_a.category), None)
+        } else {
+            (a, b)
+        }
+    }
+}
+
 /// Clones `layer` onto the heap with every note released (all 128 note-offs on the copy).
 pub(super) fn released<L: Clone>(layer: &L, off: impl Fn(&mut L, u8)) -> Box<L> {
     let mut copy = Box::new(layer.clone());

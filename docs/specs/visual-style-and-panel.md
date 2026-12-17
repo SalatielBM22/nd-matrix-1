@@ -433,3 +433,20 @@ Our product name is **ND Matrix 1**. "Nord", "Nord Stage 4" and "Clavia" appear 
 Unchanged on purpose: crate and binary names (`nord-*`), host parameter IDs and CLAP/VST3 ids (saved DAW projects), data matches such as `prog.name == "Nord Stage 4 Program"` (written by the hardware), hardware text mirrored on the OLED (`Nord Sample Library 4`), pedal model names, and official download links. Pinned by tests in `crates/nord-gui/src/branding.rs` and `file_picker.rs`.
 
 "Nord OS update" and "Nord OS update file" stay as labels because they name the vendor's firmware file the user must supply (nominative use), not our product.
+
+---
+
+## 11. Modern Preset Browser Scopes & Filtering (`crates/nord-gui/src/modern_ui/overlays/browser.rs`)
+
+The 4-column Preset Browser (`BANKS | CATEGORIES | PRESETS | INSPECTOR`) isolates each top-bar scope so selecting an instrument tab or clicking a section pill displays only items, banks, and categories belonging to that scope:
+
+| Scope | `BANKS` column | `CATEGORIES` column | `PRESETS` column | Selection / Audition behavior |
+|---|---|---|---|---|
+| `All Programs` (`BrowserScope::All`) | `All Banks`, `User Library`, `Bank A`..`Bank H` | `All` (includes user presets + archive programs), `Split / Layer`, `Acoustic Piano`, `Electric Piano`, `B3 Organ`, `Synth Pad`, `Bass` | `modern.user_presets` + `library.programs` (`.ns4p`) | Loads user preset or `.ns4p` program and updates `last_program_entry` |
+| `Organ` (`BrowserScope::Organ`) | `All Organ`, `Built-in Models`, `Backup Presets` (when `.ns4o` exist) | `All`, `B3`, `Vox`, `Farfisa`, `Pipe` | Built-in `OrganModel` entries + `PresetSection::Organ` (`.ns4o`) presets | Sets `OrganEdit::Model` for built-in models or calls `load_preset_entry` |
+| `Piano` (`BrowserScope::Piano`) | `All Piano`, `Piano Samples`, `Backup Presets` (when `.ns4n` exist) | `All` + `PianoCategory::ALL` (`Grand`, `Upright`, `Electric`, `Clav`, `Digital`, `Misc`) | `library.pianos` (`.npno`) + `PresetSection::Piano` (`.ns4n`) presets | Requests `.npno` load or calls `load_preset_entry` |
+| `Synth` (`BrowserScope::Synth`) | `All Synth`, `Sample Library`, `Backup Presets` (when `.ns4y` exist) | `All` + sorted sample folder categories (`Samp Lib/<cat>/...`, `Presets` for `.ns4y`) | `library.samples` (`.nsmp4`) + `PresetSection::Synth` (`.ns4y`) presets | Requests `.nsmp4` load or calls `load_preset_entry` |
+
+- **Filter identity & reset:** Category selection is tracked by category identity (`Option<String>`, where `None` is the unfiltered `All` option and `Some(name)` is a specific category) rather than positional index, so importing additional packs does not shift the active filter. Switching `browser_scope` (either via the header buttons or externally from a section pill) resets both bank and category filters to `All`.
+- **Section preset load outcome:** Loading a `.ns4o`/`.ns4n`/`.ns4y` preset updates `browser_selected`, calls `PresetLibrary::mark_loaded` (so `STORE` uses the newly loaded preset as its base), and closes on double-click (unless `Keep open` is enabled) only when `load_preset_entry` succeeds (`library.error_message.is_none()`). On failure, the browser stays open, preserves the prior selection, and shows the error toast.
+- **Row text truncation:** `filter_row` and `preset_row` clip and ellipsize (`…`) long labels before the right-aligned count or the 4 colored engine indicator dots, exposing the full label or archive path on hover.
