@@ -17,8 +17,11 @@
 //! Prints per node the passes and the frames short at the input, and the host peak / rms.
 use nord_sharc::audio_clock::FRAME_RATE_HZ;
 use nord_sharc::runner::audio::wav_bytes;
+use nord_sharc::runner::audio_bus::AudioBus;
 use nord_sharc::runner::fx_run::read_wav;
-use nord_sharc::runner::lle_system::{build_bus, build_node, NodeSpec};
+use nord_sharc::runner::lle_system::{
+    build_bus, build_node, enable_sy_layer_routes, sy_layers_enabled, NodeSpec,
+};
 use nord_sharc::runner::pass_sched::Engine;
 use std::fmt::Write as _;
 
@@ -73,6 +76,25 @@ fn level(l: &[f32], r: &[f32]) -> (f32, f64) {
     (peak, (ss / v.len().max(1) as f64).sqrt())
 }
 
+fn apply_sy_layer_routes(
+    bus: &mut AudioBus,
+    specs: &[NodeSpec],
+    names: &[String],
+    enabled: bool,
+) -> Result<(), String> {
+    if !enabled {
+        return Ok(());
+    }
+    let find = |preset: &str| {
+        specs
+            .iter()
+            .find(|s| s.preset == preset)
+            .map(|s| s.name.as_str())
+            .ok_or_else(|| format!("NS4_LLE_SY_LAYERS=1 needs a node with preset {preset:?}"))
+    };
+    enable_sy_layer_routes(bus, names, find("sy")?, find("fx1")?)
+}
+
 fn run(args: &[String]) -> Result<String, String> {
     let a = parse(args)?;
     let mut nodes = Vec::new();
@@ -86,6 +108,7 @@ fn run(args: &[String]) -> Result<String, String> {
     }
     let names: Vec<String> = a.nodes.iter().map(|s| s.name.clone()).collect();
     let mut bus = build_bus(&names, nodes, &a.routes)?;
+    apply_sy_layer_routes(&mut bus, &a.nodes, &names, sy_layers_enabled())?;
     for (n, f) in &a.in_wavs {
         let i = names
             .iter()
@@ -167,5 +190,122 @@ mod tests {
         assert_eq!(level(&[], &[]), (0.0, 0.0));
         let e = run(&v(&["--node", "o=/nonexistent/x.bin,org"])).unwrap_err();
         assert!(e.contains("x.bin"), "{e}");
+    }
+
+    #[test]
+    fn sy_layer_routing_gate_matches_presets_and_requires_them_when_enabled() {
+        use nord_sharc::runner::audio_bus::{BusNode, Frame};
+        use nord_sharc::runner::audio_bus_node::{LAYER_B_FX_PORT, LAYER_C_FX_PORT};
+        use nord_sharc::runner::audio_bus_sy::{SY_LAYER_B_PORT, SY_LAYER_C_PORT};
+        use std::cell::RefCell;
+        use std::rc::Rc;
+
+        struct SyNodeStub {
+            enabled: bool,
+            b: Vec<Frame>,
+            c: Vec<Frame>,
+        }
+        impl BusNode for SyNodeStub {
+            fn in_frames(&self) -> usize {
+                0
+            }
+            fn run_pass(&mut self, _: &[Frame]) -> Result<Vec<Frame>, String> {
+                Ok(vec![[0.0, 0.0]; 2])
+            }
+            fn port_output(&self, port: u32) -> &[Frame] {
+                if !self.enabled {
+                    return &[];
+                }
+                match port {
+                    SY_LAYER_B_PORT => &self.b,
+                    SY_LAYER_C_PORT => &self.c,
+                    _ => &[],
+                }
+            }
+            fn set_layer_ports(&mut self, on: bool) -> bool {
+                self.enabled = on;
+                true
+            }
+        }
+
+        type PortLog = Rc<RefCell<Vec<(u32, Vec<Frame>)>>>;
+        struct FxNodeStub(PortLog);
+        impl BusNode for FxNodeStub {
+            fn in_frames(&self) -> usize {
+                4
+            }
+            fn every(&self) -> u32 {
+                2
+            }
+            fn run_pass(&mut self, input: &[Frame]) -> Result<Vec<Frame>, String> {
+                Ok(input.to_vec())
+            }
+            fn run_pass_with_ports(
+                &mut self,
+                input: &[Frame],
+                ports: &[(u32, &[Frame])],
+            ) -> Result<Vec<Frame>, String> {
+                {
+                    let mut log = self.0.borrow_mut();
+                    for (p, f) in ports {
+                        log.push((*p, f.to_vec()));
+                    }
+                }
+                self.run_pass(input)
+            }
+        }
+
+        // Disabled gate is a no-op even when neither sy nor fx1 preset exists.
+        let org_specs = vec![NodeSpec::parse("o=o.bin,org").unwrap()];
+        let org_names = vec!["o".to_string()];
+        let mut org_bus = build_bus(
+            &org_names,
+            vec![Box::new(SyNodeStub {
+                enabled: false,
+                b: vec![],
+                c: vec![],
+            })],
+            &[],
+        )
+        .unwrap();
+        assert!(apply_sy_layer_routes(&mut org_bus, &org_specs, &org_names, false).is_ok());
+
+        // Enabled gate errors when a required preset is missing.
+        let err = apply_sy_layer_routes(&mut org_bus, &org_specs, &org_names, true).unwrap_err();
+        assert!(err.contains("preset \"sy\""), "{err}");
+        let sy_only = vec![NodeSpec::parse("synth=sy.bin,sy").unwrap()];
+        let err =
+            apply_sy_layer_routes(&mut org_bus, &sy_only, &["synth".into()], true).unwrap_err();
+        assert!(err.contains("preset \"fx1\""), "{err}");
+
+        // Enabled gate resolves free-form node names via preset and routes layer B/C ports.
+        let specs = vec![
+            NodeSpec::parse("synth=sy.bin,sy").unwrap(),
+            NodeSpec::parse("effects=fx.bin,fx1").unwrap(),
+        ];
+        let names = vec!["synth".to_string(), "effects".to_string()];
+        let saw = Rc::new(RefCell::new(Vec::new()));
+        let mut bus = build_bus(
+            &names,
+            vec![
+                Box::new(SyNodeStub {
+                    enabled: false,
+                    b: vec![[0.25, -0.25]; 2],
+                    c: vec![[0.5, -0.5]; 2],
+                }),
+                Box::new(FxNodeStub(saw.clone())),
+            ],
+            &["synth>effects".to_string()],
+        )
+        .unwrap();
+        apply_sy_layer_routes(&mut bus, &specs, &names, true).unwrap();
+        bus.run(3).unwrap();
+        let recorded = saw.borrow();
+        assert!(recorded
+            .iter()
+            .any(|(p, f)| *p == LAYER_B_FX_PORT && f.contains(&[0.25, -0.25])));
+        assert!(recorded
+            .iter()
+            .any(|(p, f)| *p == LAYER_C_FX_PORT && f.contains(&[0.5, -0.5])));
     }
 }

@@ -23,6 +23,12 @@ use nord_sharc::runner::audio_bus::{AudioBus, BusNode, Route, Stereo};
 use nord_sharc::runner::live_flash;
 use std::time::Instant;
 
+/// Comm index of the FX chip (`FX1` / `FX2`, `load::SLOTS`).
+pub const FX_COMM: u8 = 0;
+
+/// Comm index of the SY1SY2 chip (`load::SLOTS`).
+pub const SY_COMM: u8 = 3;
+
 /// Comm index of the SMP chip.
 ///
 /// ASSUMED: the comm order FX 0, PNO 1, ORG 2, SY 3, SMP 4 follows the image download order and no
@@ -118,6 +124,22 @@ impl<A: ArmHost> LleEngine<A> {
         routes: Vec<Route>,
         precision: Precision,
     ) -> Result<Self, String> {
+        Self::new_with_sy_layers(
+            arm,
+            chips,
+            routes,
+            precision,
+            nord_sharc::runner::lle_system::sy_layers_enabled(),
+        )
+    }
+
+    pub(crate) fn new_with_sy_layers(
+        arm: A,
+        chips: Vec<ChipNode>,
+        routes: Vec<Route>,
+        precision: Precision,
+        sy_layers: bool,
+    ) -> Result<Self, String> {
         let mut router = Router::default();
         let mut names = Vec::new();
         let mut nodes = Vec::new();
@@ -129,9 +151,26 @@ impl<A: ArmHost> LleEngine<A> {
             names.push(c.name);
             nodes.push(c.node);
         }
+        let mut bus = AudioBus::new(nodes, routes)?;
+        if sy_layers {
+            let sy = router
+                .owner(SY_COMM, 0)
+                .or_else(|| names.iter().position(|n| n == "sy"));
+            let fx1 = router
+                .owner(FX_COMM, 1)
+                .or_else(|| names.iter().position(|n| n == "fx1"));
+            if let (Some(sy), Some(fx1)) = (sy, fx1) {
+                nord_sharc::runner::lle_system::enable_sy_layer_routes(
+                    &mut bus,
+                    &names,
+                    &names[sy],
+                    &names[fx1],
+                )?;
+            }
+        }
         Ok(Self {
             arm,
-            bus: AudioBus::new(nodes, routes)?,
+            bus,
             router,
             clock: Clock::default(),
             stats: Stats::default(),

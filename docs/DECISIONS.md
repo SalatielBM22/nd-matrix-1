@@ -6,6 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [D310](#d310-sy-frame-words-2-to-5-travel-over-sport0a-to-fx-core-1-layer-buses-dm0xc0460-and-0xc0468-via-opt-in-lle-port-routes-defaults-unchanged) | 2026-12-08 | SY frame words 2..5 consumer (SPORT0A -> FX1 `0xC0460/0xC0468`) and opt-in `NS4_LLE_SY_LAYERS` port routing | proposed |
 | [D308](#d308-delay-start-state-verified-in-the-lle-7-of-8-fx-chain-defaults-flipped-to-firmware-reverb_mix-stays-015-opt-in) | 2026-12-08 | Delay start state verified in the LLE; 7 of 8 FX chain defaults flipped, `reverb_mix` stays 0.15 | accepted |
 | [D307](#d307-the-14-dbfs-pno2-window-peaks-are-the-pre-filter-stage-record-of-the-super-24--wavetable-stages-dc-and-onset-spike-not-an-over-unity-output-or-a-forward-bug-proposed) | 2026-12-16 | +14 dBFS `PNO2` window peaks are the pre-filter SUPER 2..4 / WAVETABLE stage record (DC, onset spike), not over unity or a forward bug | proposed |
 | [D304](#d304-sharc-fir0-accelerator-opt-in-firaccel--ns4_lle_fir_accel1-runs-the-370-tap-leslie-cabinet-tail-on-pno-core-1-eliminating-the-8-pass-sawtooth) | 2026-12-11 | SHARC+ FIR0 accelerator opt-in (`FirAccel` / `NS4_LLE_FIR_ACCEL=1`) runs the 370-tap Leslie cabinet tail on PNO core 1, eliminating the 8-pass sawtooth | proposed |
@@ -2179,6 +2180,15 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Open:** Bass stage alone is about 1.0 to 1.4 ms per block against the 0.8 ms budget of the whole engine (1.3 to 1.7x over); Farfisa with its ring is at the budget. Next: unroll the generator loops, SIMD over the two PEs, exact skipping of unheld voices, a second core (TD-15, s19).
 - **Impact:** `crates/nord-core/src/organ/b3_bass_fw/` (`plan.rs`, `compile.rs`, `fastexec.rs`, `native_gen.rs`, `tables.rs`, `mod.rs`, generated `native_*.rs`), `b3_bass_stage.rs`, `farfisa_fw/mod.rs` (test); TD-15, ROADMAP 7b.3, [organ-engine](specs/organ-engine.md), [organ-farfisa-bass](research/organ-farfisa-bass.md) s19.
 
+### D310. SY frame words 2 to 5 travel over SPORT0A to FX Core 1 layer buses `DM(0xC0460)` and `0xC0468` via opt-in LLE port routes, defaults unchanged
+
+- **Status:** proposed 2026-12-08 (bean `ns4-n14d`; number 310: D303 to D309 are used on `origin/main`).
+- **Decided by:** bean `ns4-n14d` investigation and opt-in LLE bus wiring; no default changes.
+- **Context:** D301 established that SY1SY2 writes sample voices at `rec+0x33` = `0, 2, 4` (layers A, B, C) of the `0xF0`-word frame (`DM(0x93590)` / `0x932CA`), while `SyNode` on the LLE bus tapped words 0 and 1 (layer A) only.
+- **Decision:** (1) On `SY1SY2` (`SY/core1_sram.bin` `0x1C0F68..0x1C1090`), six SPORT TX DMA channels (`DM(0x443)`, `0x447`, `0xC43`, `0xC47`, `0xC4B`, `0xC4F`; ping-pong TCBs `0x93592..0x935C1`) send consecutive 40-word (`0x28`) slices of the output frame; `SPORT0A` (`DM(0x443)`, TCBs `0x935B5`/`0x935B9`) carries words 0..5 (layers A, B, C). (2) On `FX Core 1` (`FX/core1_sram.bin` `0x121394..0x121694`), the input stage sums the three 2D receive blocks (`0xC01BC`, `0xC01E4`, `0xC020C`; `SPORT1A`/`1B`/`2A` in `FX/core1_l2.bin`) at `+0x00/+0x28/+0x50` into `DM(0xC0458)` (layer A), `+0x08/+0x30/+0x58` into `DM(0xC0460)` (layer B), and `+0x10/+0x38/+0x60` into `DM(0xC0468)` (layer C), feeding synth rows 17..19. (`SPORT0B` at `0xC0270`/`0xC0298` is not read by FX1 or FX2.) (3) `SyModel::tap_layers`, `AudioBus::add_port_route` (`PortRoute`), `SyNode` ports `SY_LAYER_B_PORT`/`SY_LAYER_C_PORT`, `CoreNode` ports `LAYER_B_FX_PORT`/`LAYER_C_FX_PORT`, and `lle_system::enable_sy_layer_routes` / `NS4_LLE_SY_LAYERS=1` route words 2..3 and 4..5 into FX1 `+0x08` and `+0x10` opt-in; default routing stays layer A only.
+- **Why:** Keeps all existing LLE digests and default bus behaviour unchanged while providing per-layer routing into FX1's layer B and C chains for SAMPLE programs.
+- **Alternatives:** Sum words 0..5 into layer A's input (rejected: routes layers B and C into layer A's FX chain instead of their own); flip the default route now (rejected: out of scope without owner OK).
+- **Impact:** `crates/nord-sharc/src/runner/{live_sy,audio_bus,audio_bus_sy,audio_bus_node,lle_system}.rs`, `crates/nord-lle/src/engine.rs`, `crates/nord-tools/src/bin/lle_sharc_bus.rs`, [lle-engine](specs/lle-engine.md), [sample-sy-slots](research/sample-sy-slots.md).
 ### D304. SHARC+ FIR0 accelerator opt-in (`FirAccel` / `NS4_LLE_FIR_ACCEL=1`) runs the 370-tap Leslie cabinet tail on PNO core 1, eliminating the 8-pass sawtooth
 
 - **Status:** proposed 2026-12-11 (opt-in only, no default or golden pin changes).

@@ -180,3 +180,63 @@ fn nodes_without_a_message_path_refuse_posts_and_the_bus_times_the_nodes() {
         "NaN and inf are counted, not read as silence"
     );
 }
+
+struct MultiPortSource {
+    main: Vec<Frame>,
+    aux: Vec<Frame>,
+}
+
+impl BusNode for MultiPortSource {
+    fn in_frames(&self) -> usize {
+        0
+    }
+    fn run_pass(&mut self, _: &[Frame]) -> Result<Vec<Frame>, String> {
+        Ok(self.main.clone())
+    }
+    fn port_output(&self, port: u32) -> &[Frame] {
+        if port == 7 {
+            &self.aux
+        } else {
+            &[]
+        }
+    }
+}
+
+#[test]
+fn port_routes_deliver_auxiliary_source_ports_and_validate_indices() {
+    let src = MultiPortSource {
+        main: vec![[0.1, 0.2]],
+        aux: vec![[0.5, -0.5]],
+    };
+    let mut bus = AudioBus::new(
+        vec![Box::new(src), Box::new(PortAdder { port: 2 })],
+        vec![route(1, Dest::Host, 1.0)],
+    )
+    .unwrap();
+    assert!(bus
+        .add_port_route(PortRoute {
+            from: 9,
+            from_port: 7,
+            to: Dest::Host,
+            gain: 1.0,
+        })
+        .is_err());
+    assert!(bus
+        .add_port_route(PortRoute {
+            from: 0,
+            from_port: 7,
+            to: Dest::Node(9),
+            gain: 1.0,
+        })
+        .is_err());
+    bus.add_port_route(PortRoute {
+        from: 0,
+        from_port: 7,
+        to: Dest::NodePort { node: 1, port: 2 },
+        gain: 0.5,
+    })
+    .unwrap();
+    bus.run(2).unwrap();
+    assert_eq!(bus.host.left, vec![0.0, 0.25]);
+    assert_eq!(bus.host.right, vec![0.0, -0.25]);
+}

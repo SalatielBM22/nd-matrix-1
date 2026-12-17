@@ -121,6 +121,9 @@ pub struct SyModel {
     /// Stereo pairs the SY frame tap sums (`--sy-slots N`, bean `ns4-ciwx`, `sy_slots.rs`): 1 =
     /// the default tap of words 0 and 1 (synth layer A), 3 adds layers B and C.
     pub sy_slots: u32,
+    /// Opt-in per-layer tap (bean `ns4-n14d`): when true, each interrupt also records words 2..3
+    /// (layer B) and words 4..5 (layer C) into `layer_frames`. Default `false`.
+    pub tap_layers: bool,
     queue: VecDeque<(u32, u32)>,
     staged: [bool; VOICES as usize],
     /// Decoded PCM feeds of the source rings (the unpacker bypassed, `pcm_feed.rs`).
@@ -130,6 +133,7 @@ pub struct SyModel {
     pub staging_refill: bool,
     pub stats: SyStats,
     frames: Vec<[u32; 2]>,
+    layer_frames: [Vec<[u32; 2]>; 2],
     error: Option<String>,
 }
 
@@ -211,12 +215,14 @@ impl SyModel {
             bus_tap: None,
             bus_file: None,
             sy_slots: 1,
+            tap_layers: false,
             queue: VecDeque::new(),
             staged: [false; VOICES as usize],
             pcm_feeds: Vec::new(),
             staging_refill: true,
             stats: SyStats::default(),
             frames: Vec::new(),
+            layer_frames: [Vec::new(), Vec::new()],
             error: None,
         }
     }
@@ -421,6 +427,11 @@ impl SyModel {
         };
         self.frames
             .push(super::sy_slots::tap_pairs(core, at, self.sy_slots));
+        if self.tap_layers {
+            let mut word = |a: u32| core.dm_read(a).unwrap_or(0);
+            self.layer_frames[0].push([word(at + 2), word(at + 3)]);
+            self.layer_frames[1].push([word(at + 4), word(at + 5)]);
+        }
         Ok(steps)
     }
 
@@ -429,9 +440,17 @@ impl SyModel {
         &self.frames
     }
 
+    /// Layer B (`layer = 0`, words 2..3) or layer C (`layer = 1`, words 4..5) frames tapped during
+    /// the last pass when `tap_layers` is true; empty otherwise.
+    pub fn layer_frames(&self, layer: usize) -> &[[u32; 2]] {
+        self.layer_frames.get(layer).map_or(&[], Vec::as_slice)
+    }
+
     /// One pass (`isrs_per_pass` frames): `(steps, ok)`; an error is kept for the `P` reply.
     pub fn pass(&mut self, core: &mut Core) -> (u64, bool) {
         self.frames.clear();
+        self.layer_frames[0].clear();
+        self.layer_frames[1].clear();
         let mut steps = 0;
         for _ in 0..self.isrs_per_pass {
             match self.frame(core) {
