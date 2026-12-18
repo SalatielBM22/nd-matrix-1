@@ -6,7 +6,7 @@
 //!
 //! * **Resonance word to table position (VERIFIED, run).** The ARM writes `kFltRes` as the float
 //!   word `w = knob / 127 - 0.5` to the common block word 7 (`docs/research/synth-knob-laws.md`
-//!   s3). The ORG core 2 pass smooths it (`w10 <- 0.995 w10 + 0.005 w` once per pass) and turns it
+//!   s3). The ORG core 2 pass smooths it (`w9 <- 0.995 w9 + 0.005 w` once per pass) and turns it
 //!   into the stage position word `W28 = DM(0xC2926)` with `idx(n) = 64 + 128 w (1 - 0.995^(n+1))`
 //!   at pass `n` (`tools/synth_filter_links.py res`, oracle = model to 0.001). The settled
 //!   position is `128 knob / 127` (clipped at `127.999`): within one table index of the engine default

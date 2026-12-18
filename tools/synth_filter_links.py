@@ -3,7 +3,7 @@
 
 **B, resonance position (`W28 = DM(0xC2926)`).** The ARM writes `kFltRes` as the float word
 `w = knob / 127 - 0.5` into the layer common block word 7 (`DM(0xE02EF)`, layer A). The pass
-smooths it with `w10 <- 0.995 w10 + 0.005 target` once per pass and turns it into the table position
+smooths it with `w9 <- 0.995 w9 + 0.005 target` once per pass and turns it into the table position
 `idx(n) = 64 + 128 w (1 - 0.995^(n + 1))` at pass `n`. The value read after 60 passes
 (`64 + 33.25 w`, `docs/research/synth-filter-type-corners.md`) is the transient `n = 59`
 (`128 (1 - 0.995^60) = 33.25`); the settled position is `128 knob / 127`. `res` prints both.
@@ -22,19 +22,23 @@ from __future__ import annotations
 
 import argparse
 import csv
+import math
 import re
 import struct
 import subprocess
 import sys
+from fractions import Fraction
 
 import synth_adr_oracle as adr
 from synth_cutoff_note_probe import knob_word, voice_word
 
 W28_ADDRESS = 0xC2926
+STRIP_WORD9_ADDRESS = 0xE0009  # strip 0 word 9, the smoothed resonance word
 COMMON_RES_WORD = 0x2E9 + 6  # layer A common word 7
 # VERIFIED (listing 0x1260BC..0x1261CC, docs/research/synth-stage-equations.md s4): the strip word
 # smoother `w <- 0.995 w + 0.005 target`, run once per pass; measured in `res_trace` (error < 0.02).
 SMOOTHER_POLE = 0.995
+SMOOTHER_GAIN = 0.005
 # VERIFIED (run, `res_trace`): the table position of the settled word is `128 w` above the centre.
 POSITION_SPAN, POSITION_CENTRE = 128.0, 64.0
 # VERIFIED (run, `docs/research/synth-filter-links.md` s3): slot records and call counts.
@@ -90,7 +94,7 @@ def f32(x: float) -> float:
 
 
 def trunc_f32(x: float) -> float:
-    """Rounds `x` toward zero to a float32 (the SHARC truncating mode, fused product sum)."""
+    """Rounds `x` toward zero to a float32 (the store of a 40-bit register to a 32-bit DM word)."""
     f = f32(x)
     if f != x and abs(f) > abs(x):
         f = struct.unpack(
@@ -99,28 +103,67 @@ def trunc_f32(x: float) -> float:
     return f
 
 
+def round_bits(x: Fraction, bits: int) -> Fraction:
+    """Rounds `x` to `bits` significant bits, nearest even (the SHARC 40-bit float: 32 bits)."""
+    if x == 0:
+        return x
+    sign, mag = (-1 if x < 0 else 1), abs(x)
+    e = mag.numerator.bit_length() - mag.denominator.bit_length()
+    if Fraction(2) ** e > mag:
+        e -= 1
+    q = mag / Fraction(2) ** (e - bits + 1)
+    n = math.floor(q)
+    if q - n > Fraction(1, 2) or (q - n == Fraction(1, 2) and n % 2):
+        n += 1
+    return sign * n * Fraction(2) ** (e - bits + 1)
+
+
+def smoother_pass(w: float, target: float) -> float:
+    """One pass of the firmware MAC (listing `0x1260BC..`: `F0 = F0 * F12`, `F1 = F1 * F14`,
+    `F0 = F0 + F1`, then `DM = R0`). Registers are 40-bit extended floats (32-bit significand);
+    the store to the 32-bit DM word drops the low byte, i.e. truncates toward zero."""
+    pole, gain = Fraction(f32(SMOOTHER_POLE)), Fraction(f32(SMOOTHER_GAIN))
+    p = round_bits(Fraction(w) * pole, 32)
+    q = round_bits(Fraction(target) * gain, 32)
+    return trunc_f32(float(round_bits(p + q, 32)))
+
+
+def w28_word(w: float) -> int:
+    """`W28 = FIX((w + 0.5) * 0.5 * 2^32)`: the 40-bit sum, then round to nearest even."""
+    v = round_bits(Fraction(w) + Fraction(1, 2), 32) * 2**31
+    n = math.floor(v)
+    if v - n > Fraction(1, 2) or (v - n == Fraction(1, 2) and n % 2):
+        n += 1
+    return n
+
+
 def knob_float(knob: int) -> float:
     """The target the ARM writes for a resonance knob: `knob / 127 - 0.5`."""
     return -0.5 + knob / 127.0
 
 
-def step_model(first: int, second: int, at: int, passes: int) -> list[float]:
-    """Float32 model of the pass smoother for a knob step: `W28` position after each pass.
+def step_model_words(first: int, second: int, at: int, passes: int) -> list[tuple[int, int]]:
+    """`(strip word 9 bits, W28 word)` after each pass of a knob step, from the decoded MAC.
 
-    The word starts at 0 (centre, position 64), the target is `first` before pass `at` and
-    `second` from pass `at`; each pass runs `w10 <- 0.995 w10 + 0.005 target` once. EMPIRICAL form:
-    the sum of products is formed exactly and truncated once to float32 (2e-6 index from the
-    oracle; round to nearest per operation is 3e-4 off)."""
+    The word starts at 0 (position 64), the target is `first` before pass `at` and `second` from
+    pass `at`. VERIFIED: bit-equal to the oracle on all 1800 passes of `STEP_CASES`."""
     w, out = 0.0, []
     for n in range(passes):
         t = f32(knob_float(second if n >= at else first))
-        w = trunc_f32(w * f32(SMOOTHER_POLE) + f32(0.005) * t)
-        out.append(POSITION_CENTRE + POSITION_SPAN * w)
+        w = smoother_pass(w, t)
+        out.append((struct.unpack("<I", struct.pack("<f", w))[0], w28_word(w)))
     return out
 
 
-def step_trace(org: str, image: str, first: int, second: int, at: int, passes: int) -> list[int]:
-    """`W28` words after every pass when the knob moves `first -> second` before pass `at`."""
+def step_model(first: int, second: int, at: int, passes: int) -> list[float]:
+    """`W28` position after each pass of a knob step (`step_model_words`)."""
+    return [position(word) for _, word in step_model_words(first, second, at, passes)]
+
+
+def step_trace(
+    org: str, image: str, first: int, second: int, at: int, passes: int
+) -> list[tuple[int, int]]:
+    """`(strip word 9, W28)` words after every pass when the knob moves `first -> second`."""
     msgs = [(0, 3, knob_word(80)), (0, 0x2E9, knob_word(80)), (0, COMMON_RES_WORD, res_word(first))]
     msgs.append((at, COMMON_RES_WORD, res_word(second)))
     rows = adr.run_script(
@@ -129,9 +172,9 @@ def step_trace(org: str, image: str, first: int, second: int, at: int, passes: i
         passes,
         msgs=msgs,
         pre={adr.CONTROLLER: voice_word(60)},
-        bufs=[f"{W28_ADDRESS:#x}:1"],
+        bufs=[f"{W28_ADDRESS:#x}:1", f"{STRIP_WORD9_ADDRESS:#x}:1"],
     )
-    return [rows[(p, 0)][0] for p in range(passes)]
+    return [(rows[(p, 1)][0], rows[(p, 0)][0]) for p in range(passes)]
 
 
 # VERIFIED (run, `res-step`): the three knob moves recorded in `data/synth-res-step.csv`.
@@ -215,16 +258,17 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - needs the 
     if ns.what == "res-step":
         rows = []
         for first, second in STEP_CASES:
-            words = step_trace(org, image, first, second, STEP_AT, STEP_PASSES)
-            model = step_model(first, second, STEP_AT, STEP_PASSES)
-            err = max(abs(position(w) - m) for w, m in zip(words, model, strict=True))
-            print(f"{first:4d} -> {second:4d}: max |oracle - model| = {err:.2e} index")
+            got = step_trace(org, image, first, second, STEP_AT, STEP_PASSES)
+            want = step_model_words(first, second, STEP_AT, STEP_PASSES)
+            bad = sum(g != m for g, m in zip(got, want, strict=True))
+            print(f"{first:4d} -> {second:4d}: {bad} of {len(got)} passes differ (word 9, W28)")
             rows += [
-                [first, second, n, f"{w:#010x}", f"{position(w):.7f}", f"{m:.7f}"]
-                for n, (w, m) in enumerate(zip(words, model, strict=True))
+                [first, second, n, f"{w:#010x}", f"{position(w):.7f}", f"{position(m[1]):.7f}"]
+                + [f"{w9:#010x}", f"{m[0]:#010x}"]
+                for n, ((w9, w), m) in enumerate(zip(got, want, strict=True))
             ]
         head = ["first", "second", "pass", "oracle_word", "oracle_pos", "model_pos"]
-        write_csv(ns.csv, head, rows)
+        write_csv(ns.csv, [*head, "oracle_w9", "model_w9"], rows)
         return 0
     print("stage            steps/pass  calls/pass")
     out: list[list[object]] = []

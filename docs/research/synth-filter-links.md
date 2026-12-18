@@ -35,7 +35,7 @@ Not verified: that a panel edit of `kFltType` triggers the same `+0x74 -> +0x7C`
 
 ## 2. B: resonance word to table position (VERIFIED oracle)
 
-`kFltRes` writes the float `w = knob / 127 - 0.5` to common word 7 (`DM(0xE02EF)`, layer A). The pass smooths it once per pass, `w10 <- 0.995 w10 + 0.005 w`, so the table position after pass `n` is
+`kFltRes` writes the float `w = knob / 127 - 0.5` to common word 7 (`DM(0xE02EF)`, layer A). The pass smooths it once per pass, `w9 <- 0.995 w9 + 0.005 w` (strip word 9, see [synth-res-mac](synth-res-mac.md)), so the table position after pass `n` is
 
     idx(n) = 64 + 128 w (1 - 0.995^(n + 1))
 

@@ -79,7 +79,7 @@ def test_write_csv_skips_without_a_path_and_writes_rows(tmp_path) -> None:  # no
     assert out.read_text("utf-8").splitlines() == ["a,b", "1,2", "3,4"]
 
 
-def test_step_model_glides_and_matches_the_recorded_oracle_rows() -> None:
+def test_step_model_equals_the_recorded_oracle_words_bit_for_bit() -> None:
     import csv
     from pathlib import Path
 
@@ -88,12 +88,42 @@ def test_step_model_glides_and_matches_the_recorded_oracle_rows() -> None:
     assert len(rows) == 1800
     for first, second in m.STEP_CASES:
         want = [
-            float(r["oracle_pos"])
+            (int(r["oracle_w9"], 16), int(r["oracle_word"], 16))
             for r in rows
             if (int(r["first"]), int(r["second"])) == (first, second)
         ]
-        got = m.step_model(first, second, m.STEP_AT, m.STEP_PASSES)
-        assert max(abs(a - b) for a, b in zip(want, got, strict=True)) < 2.5e-6
+        got = m.step_model_words(first, second, m.STEP_AT, m.STEP_PASSES)
+        assert got == want
+        pos = m.step_model(first, second, m.STEP_AT, m.STEP_PASSES)
+        assert pos == [m.position(w) for _, w in want]
+
+
+def test_float32_round_to_nearest_does_not_reproduce_the_register_form() -> None:
+    t = m.f32(m.knob_float(20))
+    w = 0.0
+    wrong = 0
+    for n in range(50):
+        w = m.f32(m.f32(w * m.f32(m.SMOOTHER_POLE)) + m.f32(t * m.f32(m.SMOOTHER_GAIN)))
+        wrong += struct_bits(w) != m.step_model_words(20, 20, 0, 50)[n][0]
+    assert wrong > 5
+
+
+def struct_bits(x: float) -> int:
+    import struct
+
+    return struct.unpack("<I", struct.pack("<f", x))[0]
+
+
+def test_round_bits_and_w28_word_round_to_nearest_even() -> None:
+    from fractions import Fraction
+
+    assert m.round_bits(Fraction(1) + Fraction(1, 2**32), 32) == 1
+    assert m.round_bits(Fraction(1) + Fraction(3, 2**32), 32) == 1 + Fraction(1, 2**30)
+    assert m.round_bits(Fraction(0), 32) == 0
+    assert m.w28_word(0.0) == 0x40000000
+    # (w + 0.5) * 2^31 for w = 2^-32 is half a word: ties to even keeps 0x40000000
+    assert m.w28_word(2.0**-32) == 0x40000000
+    assert m.w28_word(3 * 2.0**-32) == 0x40000002
 
 
 def test_truncation_rounds_toward_zero_and_keeps_exact_values() -> None:
