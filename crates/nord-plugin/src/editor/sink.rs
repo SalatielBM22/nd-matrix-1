@@ -116,10 +116,16 @@ impl<W: ParamWriter> PanelSink for ParamSink<'_, W> {
         self.scratch.clear();
         let known = map_command(cmd, &mut self.scratch);
         let mut written = 0;
+        let mut done = Vec::new();
         for w in &self.scratch {
             if self.writer.write(w) {
                 written += 1;
+                done.push((w.host_id(), w.plain));
             }
+        }
+        if matches!(cmd, AudioCommand::Fx(e) if !matches!(e, FxEdit::Sharing(_))) {
+            let now = super::sharing_bake::read_sharing(&self.writer);
+            super::sharing_bake::mirror(&mut self.writer, &now, &done);
         }
         if let (Some(before), AudioCommand::Fx(FxEdit::Sharing(after))) = (sharing_before, cmd) {
             super::sharing_bake::bake(&mut self.writer, &before, after);

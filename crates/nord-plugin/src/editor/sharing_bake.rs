@@ -6,6 +6,8 @@
 //! the copies would be lost. The sink therefore writes the source layer's host values into the
 //! other layers' host parameters whenever a mode turns on, changes its source or turns off (the
 //! last one keeps the edits made while it was on).
+//! While a mode is on, [`mirror`] writes every FX edit to the other layers too, so their host values
+//! never go stale and a change of source bakes the effective values.
 //!
 //! Values held by a loaded program (`ParamIndex::shown` is `None`) are not copied: the host does
 //! not own them, and writing them would replace the program's values (D218).
@@ -17,14 +19,6 @@ use std::ops::Range;
 /// Chain indices of the Piano and Synth sections.
 const PIANO: Range<usize> = 2..4;
 const SYNTH: Range<usize> = 4..7;
-
-/// One sharing mode: source before, source after, layers it shares to, families it copies.
-type Mode<'a> = (
-    Option<usize>,
-    Option<usize>,
-    Range<usize>,
-    &'a dyn Fn(&str) -> bool,
-);
 
 /// Families that are never copied: the mode flags themselves and the per-layer rack power.
 fn excluded(family: &str) -> bool {
@@ -63,35 +57,63 @@ fn copy(w: &mut dyn ParamWriter, src: usize, dsts: Range<usize>, keep: &dyn Fn(&
     }
 }
 
+/// Whether `family` is shared by the mode of `unit` (`None`: every family, a GROUP).
+fn keeps(unit: Option<&str>, family: &str) -> bool {
+    unit.is_none_or(|u| family.contains(u))
+}
+
+/// Each mode as (units filter, source, layers it shares to), in the order `bake` walks them.
+fn modes(s: &FxSharing) -> [(Option<&'static str>, Option<usize>, Range<usize>); 5] {
+    [
+        (None, s.piano_group, PIANO),
+        (None, s.synth_group, SYNTH),
+        (Some("delay"), s.delay_global, 0..7),
+        (Some("comp"), s.comp_global, 0..7),
+        (Some("rev"), s.reverb_global, 0..7),
+    ]
+}
+
 /// Writes the copies for every mode that differs between `before` and `after`.
 pub fn bake(w: &mut dyn ParamWriter, before: &FxSharing, after: &FxSharing) {
-    let unit = |name: &'static str| move |f: &str| f.contains(name);
-    let all = |_: &str| true;
-    let modes: [Mode; 5] = [
-        (before.piano_group, after.piano_group, PIANO, &all),
-        (before.synth_group, after.synth_group, SYNTH, &all),
-        (
-            before.delay_global,
-            after.delay_global,
-            0..7,
-            &unit("delay"),
-        ),
-        (before.comp_global, after.comp_global, 0..7, &unit("comp")),
-        (
-            before.reverb_global,
-            after.reverb_global,
-            0..7,
-            &unit("rev"),
-        ),
-    ];
-    for (was, now, dsts, keep) in modes {
+    for ((unit, was, dsts), (_, now, _)) in modes(before).into_iter().zip(modes(after)) {
         if was == now {
             continue;
         }
         if let Some(src) = now.or(was) {
-            copy(w, src, dsts, keep);
+            copy(w, src, dsts, &|f| keeps(unit, f));
         }
     }
+}
+
+/// Keeps the host values of a mode's layers in step while it is on: an FX value written to a
+/// layer the mode covers is written to the others too. The engine shows the source everywhere;
+/// without this the other layers' host values go stale, and a later change of source (or the end
+/// of the mode) would bake those stale values over the effective ones.
+pub fn mirror(w: &mut dyn ParamWriter, sharing: &FxSharing, written: &[(String, f32)]) {
+    for (id, v) in written {
+        let Some((family, n)) = id.rsplit_once('_') else {
+            continue;
+        };
+        let Ok(n) = n.parse::<usize>() else { continue };
+        if excluded(family) || !is_fx_family(family) || n == 0 {
+            continue;
+        }
+        let layer = n - 1;
+        for (unit, src, dsts) in modes(sharing) {
+            if src.is_none() || !dsts.contains(&layer) || !keeps(unit, family) {
+                continue;
+            }
+            for d in dsts.filter(|&d| d != layer) {
+                w.write_id(&format!("{family}_{}", d + 1), *v);
+            }
+        }
+    }
+}
+
+fn is_fx_family(family: &str) -> bool {
+    ["fx_", "fxx_", "fxy_", "fxz_", "fxsel_"]
+        .iter()
+        .any(|p| family.starts_with(p))
 }
 
 #[cfg(test)]
@@ -273,5 +295,68 @@ mod tests {
             assert!(get(flag).is_none(), "{flag} must not be copied");
         }
         assert!(h.written.len() > 20, "only {} writes", h.written.len());
+    }
+
+    #[test]
+    fn an_edit_while_a_mode_is_on_reaches_the_other_layers_so_a_source_change_keeps_it() {
+        // GROUP from layer 5; the owner raises drive on the source (0.4 -> 0.8).
+        let mut h = host();
+        let on = FxSharing {
+            synth_group: Some(4),
+            ..FxSharing::default()
+        };
+        bake(&mut h, &FxSharing::default(), &on);
+        h.values.insert("fx_drive_5".into(), 0.8);
+        mirror(&mut h, &on, &[("fx_drive_5".into(), 0.8)]);
+        assert_eq!(h.values["fx_drive_6"], 0.8);
+        assert_eq!(h.values["fx_drive_7"], 0.8);
+        assert!(
+            !h.values.contains_key("fx_drive_3"),
+            "Piano is another section"
+        );
+        // An edit on layer 6 moves the source to 6: baking from it keeps drive at 0.8.
+        h.values.insert("fx_delay_mix_6".into(), 0.2);
+        mirror(&mut h, &on, &[("fx_delay_mix_6".into(), 0.2)]);
+        let moved = FxSharing {
+            synth_group: Some(5),
+            ..FxSharing::default()
+        };
+        bake(&mut h, &on, &moved);
+        assert_eq!(
+            h.values["fx_drive_5"], 0.8,
+            "stale drive overwrote the edit"
+        );
+        assert_eq!(h.values["fx_delay_mix_5"], 0.2);
+    }
+
+    #[test]
+    fn mirror_ignores_flags_rack_power_and_layers_outside_a_mode() {
+        let mut h = host();
+        let on = FxSharing {
+            delay_global: Some(4),
+            ..FxSharing::default()
+        };
+        mirror(
+            &mut h,
+            &on,
+            &[
+                ("fx_drive_3".into(), 0.5),
+                ("fxx_rack_on_3".into(), 0.0),
+                ("fxy_glob_delay_3".into(), 1.0),
+                ("fx_delay_mix_3".into(), 0.3),
+            ],
+        );
+        let got = ids(&h);
+        assert!(
+            got.iter().all(|i| i.starts_with("fx_delay_mix_")),
+            "{got:?}"
+        );
+        assert_eq!(got.len(), 6);
+        mirror(
+            &mut h,
+            &FxSharing::default(),
+            &[("fx_delay_mix_3".into(), 0.1)],
+        );
+        assert_eq!(h.written.len(), 6, "no mode, no copies");
     }
 }
