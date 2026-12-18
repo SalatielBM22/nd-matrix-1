@@ -223,7 +223,7 @@ mod tests {
         engine.fx_sharing.reverb_global = Some(0);
         let mut master = 0.85;
         apply_audio_command(
-            AudioCommand::LoadProgram(Box::new(nord_core::cbin::ProgramDecoded::default())),
+            AudioCommand::LoadProgram(Box::default()),
             &mut engine,
             &mut master,
         );
