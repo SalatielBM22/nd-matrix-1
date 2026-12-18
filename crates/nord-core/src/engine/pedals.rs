@@ -176,6 +176,31 @@ impl Stage4Engine {
         if self.pedals.control_func == ControlFunc::CtrlSwell {
             self.pedals.swell = v;
         }
+        self.route_wah_pedal();
+    }
+
+    /// Writes the Control Pedal into the position of every Mod 1 Wah in PED mode (`mod1_ped_pos`,
+    /// read by the engine wah and as the rate word of the firmware WAH). Event driven: a later
+    /// edit of the PED POS control wins until the pedal moves again.
+    ///
+    /// ASSUMED: the PED variation follows the Control Pedal (manual p.49 says "pedal"; the
+    /// Control Pedal is the continuous pedal that also drives the Morph, VERIFIED `Fnc_MIDIExpr`
+    /// = CC 11 in `docs/research/morph-fw-vs-native.md`). Confirm with an ARM run of CC 11 on a
+    /// type 9 program that reads the `c[-16]` position word of the WAH stage.
+    pub fn route_wah_pedal(&mut self) {
+        for idx in 0..self.fx_chains.len() {
+            self.route_wah_pedal_chain(idx);
+        }
+    }
+
+    /// [`Self::route_wah_pedal`] for one chain: a preset or program load puts only the chains it
+    /// loaded at the pedal position, so a PED POS set by hand on another chain stays.
+    pub fn route_wah_pedal_chain(&mut self, idx: usize) {
+        let pos = self.morph_controllers.control_pedal.clamp(0.0, 1.0);
+        let fx = &mut self.fx_chains[idx];
+        if fx.mod1_ped && fx.mod1_type == crate::fx::Mod1Type::Wah {
+            fx.mod1_ped_pos = pos;
+        }
     }
 
     /// A CC64 message on the Global or Aux KB channel. With `firmware_cc64` (default, D279) the

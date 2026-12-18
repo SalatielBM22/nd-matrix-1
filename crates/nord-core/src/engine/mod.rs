@@ -85,6 +85,8 @@ mod tests_program;
 mod tests_pump_load;
 #[cfg(test)]
 mod tests_routing;
+#[cfg(test)]
+mod tests_wah_pedal;
 mod undo;
 mod undo_ops;
 mod vibrato_ctrl;

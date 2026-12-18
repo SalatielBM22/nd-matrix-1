@@ -141,6 +141,13 @@ impl LayerFxChain {
             .map(|st| st.process_frame([l, r]))
     }
 
+    /// Parks the firmware Mod 1 stages (A-PAN / TREM and RM / A-WAH / WAH / PUMP) so an edit of
+    /// the raw words switches to the engine models at once.
+    pub(super) fn retire_fw_mod1(&mut self) {
+        self.fw_mod1 = None;
+        self.retire_fw_mod1_rest();
+    }
+
     /// Parks the firmware RM / A-WAH / WAH / PUMP stage without freeing it: the next use of any
     /// type re-initialises the same allocation.
     fn retire_fw_mod1_rest(&mut self) {

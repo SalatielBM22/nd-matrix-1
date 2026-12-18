@@ -164,6 +164,20 @@ Emulator minus hardware, dB; negative = native quieter. The `RMS` column is the 
 
 **Not shown.** One 40 s segment, one transcription (Transkun, a piano transcriber, on a program it labels `other`), YouTube audio; the video does not say which scene was played; the 8 to 20 kHz band is not ranked. The user's report is about the plugin sounding organ-heavy: the native render of the same notes does not, so the cause is more likely in what the plugin plays (scene, velocity, host controls) than in the organ level law, and needs the exact plugin setup (DAW, program shown, scene, notes played) to reproduce.
 
+## 10. Listening opinion of an AI model on A:11 (hypothesis, added 2026-12-18)
+
+**Status: hypothesis, not a measurement.** The Antigravity CLI (`agy`, model `gemini-4-neon-high`) was given five 15 s mono WAVs of A:11 (a hardware excerpt from the video, native default, native `chain` + `--firmware-piano-chain`, native organ only, native piano only) and asked to listen and estimate organ minus piano. It ran read-only with no repository access and wrote no files. The hardware excerpt is YouTube audio. Its words are a language model's, so only the parts it computed from the native WAVs are checkable; nothing here changes the recommendation in s6.
+
+| Claim | Basis stated by the model | Check against the numbers above |
+|---|---|---|
+| Hardware: piano dominant, organ barely audible, pad and hall reverb prominent | Listening | Not checked. Consistent with s8, where the organ is under the piano at note 60 |
+| Hardware organ minus piano about -20 dB (range -18 to -24, medium confidence) | Inferred by comparing the hardware excerpt with the organ-only render; the organ cannot be separated in the hardware mix | Inference only. It sits near the `chain` side, but s9 found default and `chain` within 0.4 dB in total level, so it cannot separate them either |
+| Native default: -8 dB over the clip, organ unmistakable between piano attacks | Level of the organ-only and piano-only renders: -27.8 and -20.0 dBFS | Consistent. The single-note balance in s8 is -12.0 dB; a chord and FX raise it |
+| `chain` + piano chain: -21 dB, close to the hardware balance | Regression of file 3 on files 2 and 4, R² 0.9948, organ -10.7 dB against default | The -10.7 dB is not reconciled with the s8 single-note drop (-34.2 to -59.5, 25 dB). Unexplained; the clip has chords, velocities and FX that the single note does not |
+| Hardware synth pad about 15 to 20 dB stronger near 1.1 to 1.6 kHz and a longer reverb tail | Spectral comparison | Not checked. It is a separate difference from the organ level and is not covered by s9 |
+
+**Reading.** The opinion leans the same way as the follow-up below (a hardware organ clip) but adds no number that settles `K`. It is a reason to ask for an organ-only or piano-only hardware clip of A:11, not a reason to change the default. The pad and reverb gap is worth its own check.
+
 ## 7. Reproduce
 
 ```powershell

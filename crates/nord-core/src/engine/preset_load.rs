@@ -75,6 +75,8 @@ impl Stage4Engine {
         }
         Self::apply_fx_chain(&mut self.fx_chains[0], &org.fx);
         Self::apply_fx_chain(&mut self.fx_chains[1], &org.fx);
+        self.route_wah_pedal_chain(0);
+        self.route_wah_pedal_chain(1);
         self.set_layer_level(0, org.layer_a_level, org.layer_a_level_morph);
         self.set_layer_level(1, org.layer_b_level, org.layer_b_level_morph);
     }
@@ -96,6 +98,7 @@ impl Stage4Engine {
         piano.dyn_comp = dec.dyn_comp.min(3);
         piano.octave_shift = dec.octave.clamp(-2, 2);
         Self::apply_fx_chain(&mut self.fx_chains[idx], fx);
+        self.route_wah_pedal_chain(idx);
         self.set_layer_level(idx, dec.level, dec.level_morph);
     }
 
@@ -116,6 +119,7 @@ impl Stage4Engine {
         self.synth_morph[layer.min(2)] = crate::synth_morph::SynthMorphSet::from_decoded(dec);
         let idx = 4 + layer.min(2);
         Self::apply_fx_chain(&mut self.fx_chains[idx], fx);
+        self.route_wah_pedal_chain(idx);
         self.set_layer_level(idx, dec.level, dec.level_morph);
     }
 

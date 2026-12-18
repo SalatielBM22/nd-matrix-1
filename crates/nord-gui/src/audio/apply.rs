@@ -95,6 +95,7 @@ pub fn apply_audio_command(cmd: AudioCommand, engine: &mut Stage4Engine, master_
                 fx.mod1_type = kind;
                 fx.mod1_rate_hz = rate;
                 fx.mod1_amount = amount;
+                fx.clear_mod1_firmware_words();
             }
         }
         AudioCommand::SetFxMod2 { kind, rate, amount } => {
