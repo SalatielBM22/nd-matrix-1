@@ -86,6 +86,9 @@ pub struct FxUi {
     /// SECTION EDIT is active (manual p.43): a unit edit reaches the section's other chains.
     /// The bay copies `ProgramUi::section_edit_active()` here each frame.
     pub section_edit: bool,
+    /// Mode and rack-power edits the audio queue refused (full); the modern bay re-sends them in
+    /// order before anything newer, so the panel and the engine cannot stay apart.
+    pub pending_edits: Vec<FxEdit>,
     echo: Option<StateEcho>,
 }
 
@@ -109,6 +112,9 @@ impl FxUi {
         self.global_delay = None;
         self.global_comp = None;
         self.global_reverb = None;
+        // A refused mode edit would turn the mode back on after the load.
+        self.pending_edits
+            .retain(|e| !matches!(e, FxEdit::Sharing(_)));
     }
 
     /// GROUP source of the section, if the mode is on.

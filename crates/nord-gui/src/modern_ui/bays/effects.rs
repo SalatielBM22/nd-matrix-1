@@ -15,9 +15,8 @@ use nord_core::fx::{Mod1Type, Mod2Type, ReverbColor, ReverbModel};
 
 /// A tab press: GROUP / GLOBAL mode changes of the tab go to the engine (and the host).
 fn send_tab(state: &mut Stage4PanelState, audio: &AudioHandle, tab: usize) {
-    for e in fx_modes::select_tab(state, tab) {
-        audio.send_command(AudioCommand::Fx(e));
-    }
+    let edits = fx_modes::select_tab(state, tab);
+    fx_modes::send_edits(state, audio, edits);
 }
 
 pub fn render_effects_bay(
@@ -26,6 +25,7 @@ pub fn render_effects_bay(
     modern: &mut ModernUiState,
     audio: &AudioHandle,
 ) {
+    fx_modes::flush(state, audio);
     let morph = modern.morph_assign_source.is_some();
     bay_card(ui, ACCENT_FX, |ui| {
         ui.horizontal(|ui| {
@@ -34,9 +34,8 @@ pub fn render_effects_bay(
                 .on_hover_text("FX on: bypass the racks of this tab (effect state is kept)")
                 .clicked()
             {
-                for e in fx_modes::set_racks(state, rack_on) {
-                    audio.send_command(AudioCommand::Fx(e));
-                }
+                let edits = fx_modes::set_racks(state, rack_on);
+                fx_modes::send_edits(state, audio, edits);
                 modern.dirty = true;
             }
             ui.label(egui::RichText::new("EFFECTS").size(10.5).strong().color(

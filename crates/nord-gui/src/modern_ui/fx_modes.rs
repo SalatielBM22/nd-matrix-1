@@ -15,7 +15,7 @@
 //! ASSUMED: the manual (p.48) describes the gestures, not these tabs; this carries the classic
 //! panel's behaviour onto them. Leaving a tab keeps the copied values (as the classic toggle does).
 
-use crate::audio::{FxEdit, FxFlag};
+use crate::audio::{AudioCommand, AudioHandle, FxEdit, FxFlag};
 use crate::modern_ui::fx_focus::modern_fx_slot;
 use crate::panel::ui_state::fx::{FocusSection, Unit};
 use crate::panel::Stage4PanelState;
@@ -92,11 +92,34 @@ pub fn leave_modes(state: &mut Stage4PanelState) -> Vec<FxEdit> {
     set_mode(state, tab, false)
 }
 
-/// [`leave_modes`] and send its edits.
-pub fn leave_modes_and_send(state: &mut Stage4PanelState, audio: &crate::audio::AudioHandle) {
-    for e in leave_modes(state) {
-        audio.send_command(crate::audio::AudioCommand::Fx(e));
+/// Sends the edits the queue refused earlier, oldest first; stops at the first refusal.
+pub fn flush_with(state: &mut Stage4PanelState, send: &mut dyn FnMut(AudioCommand) -> bool) {
+    let pending = &mut state.fx_ui.pending_edits;
+    let sent = pending
+        .iter()
+        .take_while(|e| send(AudioCommand::Fx((*e).clone())))
+        .count();
+    pending.drain(..sent);
+}
+
+/// Queues `edits` behind any refused ones and sends what the audio queue takes. The UI flags are
+/// already changed, so a refused edit is kept and retried ([`flush`], every frame) instead of lost.
+pub fn send_edits(state: &mut Stage4PanelState, audio: &AudioHandle, edits: Vec<FxEdit>) {
+    state.fx_ui.pending_edits.extend(edits);
+    flush(state, audio);
+}
+
+/// Retries the refused edits ([`flush_with`] on the audio handle).
+pub fn flush(state: &mut Stage4PanelState, audio: &AudioHandle) {
+    if !state.fx_ui.pending_edits.is_empty() {
+        flush_with(state, &mut |c| audio.send_command(c));
     }
+}
+
+/// [`leave_modes`] and send its edits.
+pub fn leave_modes_and_send(state: &mut Stage4PanelState, audio: &AudioHandle) {
+    let edits = leave_modes(state);
+    send_edits(state, audio, edits);
 }
 
 /// A tab was pressed: leaves the mode of the old tab, enters the mode of the new one. Pressing
@@ -185,6 +208,27 @@ mod tests {
         assert_eq!(e.len(), 1);
         assert!(!sharing(&s).any());
         assert!(leave_modes(&mut s).is_empty(), "nothing left to leave");
+    }
+
+    #[test]
+    fn edits_the_queue_refuses_are_kept_and_sent_in_order_later() {
+        let mut s = Stage4PanelState::default();
+        let edits = select_tab(&mut s, TAB_GLB);
+        s.fx_ui.pending_edits.extend(edits);
+        let n = s.fx_ui.pending_edits.len();
+        assert!(n > 0);
+        // A full queue: nothing goes, nothing is lost.
+        flush_with(&mut s, &mut |_| false);
+        assert_eq!(s.fx_ui.pending_edits.len(), n);
+        // The queue takes two, then refuses again.
+        let mut taken = 0;
+        flush_with(&mut s, &mut |_| {
+            taken += 1;
+            taken <= 2
+        });
+        assert_eq!(s.fx_ui.pending_edits.len(), n - 2);
+        flush_with(&mut s, &mut |_| true);
+        assert!(s.fx_ui.pending_edits.is_empty());
     }
 
     #[test]
