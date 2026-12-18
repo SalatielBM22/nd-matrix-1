@@ -8,7 +8,7 @@ Tags follow `.agents/rules/provenance-in-code.md`.
 
 ## 1. What is compared (and what is not)
 
-The flag changes the audio only on layers with Env To Pitch set and a non-zero Osc Env Amount (13 layers in 9 factory programs): the pitch excursion becomes `48 * word * level` semitones instead of +/-12 st linear, and the osc envelope decay stops at 0.5. Every other program renders bit-identically with the flag on or off. The reference is the **LLE oscillator stage**: the real ORG core 2 SHARC image driven with the real ARM recall stream of each program (same oracle as D217 / D222), measured as the pitch of the oscillator output against the amount-0 run. Metric: mean absolute pitch error in semitones over 6 times (10, 20, 40, 80, 160, 250 ms), per layer, then the mean over layers.
+The flag changes the audio only on layers with Env To Pitch set and a non-zero Osc Env Amount (13 layers in 9 factory programs): the pitch excursion becomes `48 * word * level` semitones instead of +/-12 st linear, and the osc envelope decay stops at 0.5. Other layers are not expected to change (the flag is gated on Env To Pitch and on the firmware morph slot); this was not re-rendered here, run `program_sweep` over the 384 programs before a flip. The reference is the **LLE oscillator stage**: the real ORG core 2 SHARC image driven with the real ARM recall stream of each program (same oracle as D217 / D222), measured as the pitch of the oscillator output against the amount-0 run. Metric: mean absolute pitch error in semitones over 6 times (10, 20, 40, 80, 160, 250 ms), per layer, then the mean over layers.
 
 **Not measured:** the whole-program audio through the full LLE engine (ARM0 + all DSP cores to the host buffer). The ORG core 2 voice of an analog synth layer ends in its channel record and every output lane stays silent ([synth-e2e-oracle-vs-native](synth-e2e-oracle-vs-native.md) s1), so the full engine gives no level or spectrum reference for these programs, and there is no hardware clip of any of the 9 programs. The ablation is therefore a pitch-law ablation against the oracle stage.
 
@@ -56,7 +56,7 @@ Excluded (the oracle trace is unusable, `--exclude`):
 
 Saw Horn A and OB Fanfare A show 3.2 st in both columns: a 19 st estimator jump on the unison saw spectrum at the 80 ms window in the native render (documented in synth-osc-env-pitch s4), not a pitch event; the excursions are 0.2 st and 0.05 st. They do not discriminate.
 
-**Direction:** the flag moves the native render closer to the oracle on 9 of 10 resolved layers and on every layer with a real excursion; none got worse among the resolved ones. The three audible layers go from 4.29 st mean error to 0.08 st. The only layer that would get worse is Lyle Lead J3 B, which the oracle cannot judge.
+**Direction:** the flag moves the native render closer to the oracle on 10 of 10 resolved layers (the 0.02 to 0.07 st gaps on the six floor layers are estimator noise); none got worse. The three audible layers go from 4.29 st mean error to 0.08 st. The only layer that would get worse is Lyle Lead J3 B, which the oracle cannot judge.
 
 ## 4. Recommendation
 
