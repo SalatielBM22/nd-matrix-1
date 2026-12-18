@@ -126,5 +126,5 @@ uv run --with numpy python program_level_sweep.py --ns4 C:\tmp\target-a11\releas
 ## Implications and follow-ups
 
 1. Plugin: per-parameter arming for Levels (candidate 1), with a test that moving one level leaves the others at the program's values. Bean `ns4-a11l`.
-2. Confirm in the plugin with the owner's DAW (one move of a level knob after loading A:11). [OQ57](../OPEN-QUESTIONS.md).
+2. Confirm in the plugin with the owner's DAW (one move of a level knob after loading A:11). [OQ58](../OPEN-QUESTIONS.md).
 3. The B3 default shift of D225 changed the organ-minus-piano numbers of [organ-piano-balance](organ-piano-balance.md) (s8 at -12.0 is the pre-D225 path); that note carries a pointer here.

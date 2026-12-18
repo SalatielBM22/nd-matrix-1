@@ -358,3 +358,5 @@ Spec: [midi-and-control.md](midi-and-control.md) (Extern, Aux KB), [control-inve
 An Extern layer renders nothing: `layer_note_on` routes to the Extern queue before any voice allocation, so the Synth DSP never runs for it. Everything above is a field write or a ring-buffer push, so `process_block` stays allocation and lock free.
 
 Not modelled here: the Extern channel and Extern menu settings (already in `engine/settings`), per-program storage of the Extern flag (the loaded program does not set `extern_out.layers[i].enabled`; `ASSUMED` that programs store it, the CBIN field is not located: open item).
+
+Resonance pass smoother (D317, default since D327): the resonance table position follows `w9 <- 0.995 w9 + 0.005 w` per pass (`fw_res_smoother`, VERIFIED against the oracle); `--legacy-synth-res-smooth` restores the stepping position. 17 hardware segments and 384 programs are unchanged with constant knobs ([firmware-laws-parity-audit](../research/firmware-laws-parity-audit.md)).

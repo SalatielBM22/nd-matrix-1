@@ -29,3 +29,7 @@ Filter envelope law default; Ladder24 host rate (PR 944).
 ## Summary of Changes
 
 LFO term default on. Evidence in `docs/research/lfo-law-default-flip.md`, data `lfo_law_flip.json`. New `lfo_law_sweep` tool.
+
+## Follow-up: parity audit (D327)
+
+Every default-off synth law guarded on 17 hardware segments; only `--synth-res-smooth` passes and is now the default (`--legacy-synth-res-smooth`). Envelope law, ADR law, settled rates and `--synth-fw-filter` stay opt-in with the blocking clip named in `docs/research/firmware-laws-parity-audit.md`; OQ57 lists the unverified ones.
