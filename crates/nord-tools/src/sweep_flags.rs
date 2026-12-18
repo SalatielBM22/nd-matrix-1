@@ -59,6 +59,10 @@ pub fn apply_legacy_flags(o: &mut FirmwareOptions, args: &[String]) {
     if has("--legacy-synth-resonance") {
         o.synth_fw_resonance = false;
     }
+    // D322: the firmware Env To Pitch law is the default in both modes; the opt-out turns it off.
+    if has("--legacy-synth-osc-env-morph") {
+        o.synth_osc_env_morph = false;
+    }
     // D276: the Ladder24 cutoff law is the default in both modes; the opt-out turns it off in both.
     if has("--no-synth-ladder-law") || has("--legacy-synth-ladder-law") {
         o.synth_ladder_law = false;
@@ -108,6 +112,16 @@ mod tests {
             assert!(o.synth_fw_resonance);
             apply_legacy_flags(&mut o, &args(&["--legacy-synth-resonance"]));
             assert!(!o.synth_fw_resonance);
+        }
+    }
+
+    #[test]
+    fn legacy_synth_osc_env_morph_turns_the_d321_default_off_in_both_modes() {
+        for mut o in [FirmwareOptions::default(), FirmwareOptions::firmware_all()] {
+            apply_legacy_flags(&mut o, &args(&[]));
+            assert!(o.synth_osc_env_morph);
+            apply_legacy_flags(&mut o, &args(&["--legacy-synth-osc-env-morph"]));
+            assert!(!o.synth_osc_env_morph);
         }
     }
 
