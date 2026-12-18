@@ -79,7 +79,9 @@ pub fn bake(w: &mut dyn ParamWriter, before: &FxSharing, after: &FxSharing) {
         if was == now {
             continue;
         }
-        if let Some(src) = now.or(was) {
+        // The source that was in force: a mode turning on copies the new source, a change of source
+        // or the end of a mode keeps the outgoing one (its host values are the effective ones).
+        if let Some(src) = was.or(now) {
             copy(w, src, dsts, &|f| keeps(unit, f));
         }
     }
@@ -358,5 +360,26 @@ mod tests {
             &[("fx_delay_mix_3".into(), 0.1)],
         );
         assert_eq!(h.written.len(), 6, "no mode, no copies");
+    }
+
+    #[test]
+    fn a_change_of_source_copies_the_outgoing_source_not_the_new_one() {
+        let mut h = host();
+        h.values.insert("fx_drive_6".into(), 0.1); // layer 6 is stale
+        let from = FxSharing {
+            synth_group: Some(4),
+            ..FxSharing::default()
+        };
+        let to = FxSharing {
+            synth_group: Some(5),
+            ..FxSharing::default()
+        };
+        h.values.insert("fx_drive_5".into(), 0.8); // automated while the mode was on
+        bake(&mut h, &from, &to);
+        assert_eq!(h.values["fx_drive_6"], 0.8);
+        assert_eq!(
+            h.values["fx_drive_5"], 0.8,
+            "the stale value overwrote the source"
+        );
     }
 }

@@ -24,7 +24,7 @@ pub struct ParamIndex {
     hold: Option<std::sync::Arc<Stage4Params>>,
     /// Values the editor wrote that the host may not have applied yet (CLAP only queues a
     /// `SetValue` until the next `process`), by id.
-    pending: Mutex<HashMap<String, (f32, Instant)>>,
+    pending: Mutex<HashMap<String, (f32, Instant, Option<f32>)>>,
 }
 
 impl ParamIndex {
@@ -62,15 +62,20 @@ impl ParamIndex {
     /// Records that the editor just wrote `plain` to `id`, so [`Self::shown`] reports it until the
     /// host applies it.
     pub fn note_written(&self, id: &str, plain: f32) {
+        let stored = self.plain(id);
         if let Ok(mut m) = self.pending.lock() {
-            m.insert(id.to_string(), (plain, Instant::now()));
+            m.insert(id.to_string(), (plain, Instant::now(), stored));
         }
     }
 
     fn pending_value(&self, id: &str) -> Option<f32> {
         let mut m = self.pending.lock().ok()?;
-        let (v, at) = *m.get(id)?;
-        if at.elapsed() > PENDING_FOR || self.plain(id).is_some_and(|p| (p - v).abs() < 1e-6) {
+        let (v, at, before) = *m.get(id)?;
+        let now = self.plain(id);
+        // Dropped when it expires, when the host applied it, or when the host moved the value on
+        // since the write (automation superseded it).
+        let moved = matches!((now, before), (Some(n), Some(b)) if (n - b).abs() > 1e-6);
+        if at.elapsed() > PENDING_FOR || moved {
             m.remove(id);
             return None;
         }
@@ -193,5 +198,22 @@ mod tests {
         assert_eq!(i.family_of("mod1_rate").as_deref(), Some("fxsel_mod1_rate"));
         assert_eq!(i.family_of("no_such_thing"), None);
         assert_eq!(i.family_of("no_such_{n}"), None);
+    }
+
+    #[test]
+    fn a_pending_write_is_dropped_once_the_host_moves_the_value_elsewhere() {
+        let mut p = Stage4Params::default();
+        let idx = ParamIndex::new(&p);
+        let before = idx.plain("master_level").unwrap();
+        let (written, automated) = if before > 0.5 { (0.1, 0.3) } else { (0.9, 0.7) };
+        idx.note_written("master_level", written);
+        assert_eq!(idx.shown("master_level"), Some(written), "not applied yet");
+        // The host applies something else (automation): the field now holds another value.
+        p.master_level = nih_plug::prelude::FloatParam::new(
+            "t",
+            automated,
+            nih_plug::prelude::FloatRange::Linear { min: 0.0, max: 1.0 },
+        );
+        assert_eq!(idx.shown("master_level"), Some(automated));
     }
 }

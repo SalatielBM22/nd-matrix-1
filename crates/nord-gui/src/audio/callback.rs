@@ -81,6 +81,8 @@ impl AudioCallback {
         while let Ok(cmd) = self.rx.try_recv() {
             apply_realtime(cmd, &mut self.engine, &mut self.master_vol, &self.bin);
         }
+        // GROUP / GLOBAL copies and the derived reverb routing: `render_frame` has no block start.
+        self.engine.apply_fx_sharing();
         let t1 = Instant::now();
         let mut stats = BlockStats::default();
         let clamped_before = self.engine.master_bus.clamped_frames;
@@ -164,6 +166,20 @@ mod tests {
             AudioCallback::new(standalone_engine(48_000.0), rx, channels, meter),
             tx,
         )
+    }
+
+    #[test]
+    fn a_group_copies_its_source_in_the_standalone_callback() {
+        let (mut cb, tx) = callback(2);
+        cb.engine.fx_chains[4].drive_amount = 0.7;
+        cb.engine.fx_chains[5].drive_amount = 0.1;
+        let mut sh = nord_core::engine::FxSharing::default();
+        sh.synth_group = Some(4);
+        tx.send(AudioCommand::Fx(crate::audio::FxEdit::Sharing(sh)))
+            .unwrap();
+        let mut data = [0.0f32; 256];
+        cb.run(&mut data, render_frame_to_f32);
+        assert_eq!(cb.engine.fx_chains[5].drive_amount, 0.7);
     }
 
     #[test]
