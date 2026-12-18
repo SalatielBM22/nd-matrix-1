@@ -1,5 +1,5 @@
 //! `FirmwareFx::lp24` on `LayerFxChain`: the firmware pair replaces the engine's biquads for the
-//! `LP24` / `HP24` amps, 4 frame latency, on by default since D323 (`--legacy-lp24` keeps the engine path).
+//! `LP24` / `HP24` amps, 4 frame latency, on by default since D325 (`--legacy-lp24` keeps the engine path).
 
 use super::*;
 
@@ -92,7 +92,7 @@ fn the_exact_mid_freq_index_reaches_the_stage() {
     assert_eq!(run(None, 1000.0), run(Some(65), 1000.0));
 }
 
-/// D323: `LayerFxChain::new` already carries the default (the firmware pair); the opt-out
+/// D325: `LayerFxChain::new` already carries the default (the firmware pair); the opt-out
 /// (`lp24 = false`) is the engine path of before the flip, which builds no stage.
 #[test]
 fn a_new_chain_runs_the_firmware_pair_and_the_opt_out_the_engine_biquads() {
@@ -111,7 +111,7 @@ fn a_new_chain_runs_the_firmware_pair_and_the_opt_out_the_engine_biquads() {
     assert_ne!(a, b);
 }
 
-/// D323: the -3 dB corner (steady sine rms) of the firmware pair at 48 kHz, Mid count 0, index 65.
+/// D325: the -3 dB corner (steady sine rms) of the firmware pair at 48 kHz, Mid count 0, index 65.
 /// `rate_match` runs it once per DSP frame at `F`, off once per host frame; `fw = false` is the
 /// engine biquad pair (opt-out).
 fn lp24_corner_hz(fw: bool, rate_match: bool) -> f64 {
@@ -136,7 +136,7 @@ fn lp24_corner_hz(fw: bool, rate_match: bool) -> f64 {
     (lo * hi).sqrt()
 }
 
-/// D323 / D314: the corner of the firmware pair is `F / 48 kHz = 1.106` higher at the host rate
+/// D325 / D314: the corner of the firmware pair is `F / 48 kHz = 1.106` higher at the host rate
 /// without the rate match, and the default (rate matched) sits below the engine pair's corner at
 /// the same knob. VERIFIED (this test): ratio of the two firmware corners within 1.09 .. 1.12.
 /// EMPIRICAL: the engine pair measures 1195 Hz and the firmware pair 772 Hz at index 65 with

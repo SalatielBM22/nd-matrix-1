@@ -1,5 +1,5 @@
 //! Flags and controller messages of `program_sweep` (D166): `--legacy-arp`, `--legacy-morph`,
-//! `--arp-fw-gate`, `--legacy-fx-rate` (D180), `--legacy-lp24` (D323), `--legacy-synth-resonance` (D223), `--no-synth-ladder-law` (D276), and the Mod Wheel / Control Pedal / aftertouch values sent before the notes.
+//! `--arp-fw-gate`, `--legacy-fx-rate` (D180), `--legacy-lp24` (D325), `--legacy-synth-resonance` (D223), `--no-synth-ladder-law` (D276), and the Mod Wheel / Control Pedal / aftertouch values sent before the notes.
 
 use nord_core::midi::MidiEvent;
 use nord_core::render::TimedEvent;
@@ -67,7 +67,7 @@ pub fn apply_legacy_flags(o: &mut FirmwareOptions, args: &[String]) {
     if has("--no-synth-ladder-law") || has("--legacy-synth-ladder-law") {
         o.synth_ladder_law = false;
     }
-    // D323: the firmware LP24 / HP24 pair is the default in both modes; the opt-out turns it off in both.
+    // D325: the firmware LP24 / HP24 pair is the default in both modes; the opt-out turns it off in both.
     if has("--legacy-lp24") {
         o.fx.lp24 = false;
     }
@@ -110,7 +110,7 @@ mod tests {
     }
 
     #[test]
-    fn legacy_lp24_turns_the_d323_default_off_in_both_modes() {
+    fn legacy_lp24_turns_the_d325_default_off_in_both_modes() {
         for mut o in [FirmwareOptions::default(), FirmwareOptions::firmware_all()] {
             assert!(o.fx.lp24);
             apply_legacy_flags(&mut o, &args(&["--legacy-lp24"]));

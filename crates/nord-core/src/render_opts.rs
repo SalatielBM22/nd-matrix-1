@@ -994,7 +994,7 @@ impl FirmwareOptions {
         if has("--legacy-compressor-row") {
             o.fx.compressor_row = false;
         }
-        // D323: the firmware LP24 / HP24 pair is on in the engine default; `--legacy-lp24` restores
+        // D325: the firmware LP24 / HP24 pair is on in the engine default; `--legacy-lp24` restores
         // the engine's biquad pairs.
         if has("--legacy-lp24") {
             o.fx.lp24 = false;
@@ -1059,7 +1059,7 @@ impl FirmwareOptions {
             c.firmware_fx.merge_on(&self.fx);
             // On in the engine default (D187): `--legacy-compressor-row` has to switch it off.
             c.firmware_fx.compressor_row = self.fx.compressor_row;
-            // On in the engine default (D323): `--legacy-lp24` and `--legacy-fx-ports` switch it off.
+            // On in the engine default (D325): `--legacy-lp24` and `--legacy-fx-ports` switch it off.
             c.firmware_fx.lp24 = self.fx.lp24;
             // The parity ports are on in the engine default (D163, D173), so the opt-outs
             // (`--legacy-fx-ports`, `--legacy-mod2`) have to switch them off.

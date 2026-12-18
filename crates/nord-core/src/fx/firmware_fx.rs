@@ -90,7 +90,7 @@ pub struct FirmwareFx {
     pub mod2: bool,
     /// Firmware Amp `LP24` / `HP24` (state variable pair `0x124EFA`, `kAmpMidFreq` / `kAmpMid`
     /// words) in place of the engine's two biquad pairs. On in [`Self::ALL`] and [`Self::PARITY`]
-    /// since D323 (owner approval, 2026-12-18; `--legacy-lp24` and `--legacy-fx-ports` turn it
+    /// since D325 (owner approval, 2026-12-18; `--legacy-lp24` and `--legacy-fx-ports` turn it
     /// off). Not in [`FX_PORT_NAMES`](super::FX_PORT_NAMES): it has its own opt-out. No hardware
     /// clip confirms it (`docs/research/amp-types-789.md`); routine, words and mappings VERIFIED.
     /// Latency 4 frames on an LP24 / HP24 layer.
