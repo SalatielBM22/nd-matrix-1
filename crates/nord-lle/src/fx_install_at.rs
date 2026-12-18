@@ -265,6 +265,7 @@ impl<H: ArmHost + HasMachine> ArmHost for FxInstallAt<H> {
             // what the ARM sent before the install pass stays as it is
             self.inner.take_messages(&mut self.held);
             let m = self.inner.machine_mut();
+            self.watch.arm(m); // first pass, before the amp commit: its calls are captured too
             if let (Some([c1, c2]), true) = (self.amp, self.ticks == self.at) {
                 self.units_applied = apply_unit_types(m, |i| match i {
                     0..=4 => Some(c1),
@@ -273,7 +274,6 @@ impl<H: ArmHost + HasMachine> ArmHost for FxInstallAt<H> {
                 });
             }
             if self.ticks == self.at {
-                crate::arm_wwatch::arm_env(m);
                 crate::fx_unit_edit::apply(m, &self.edits);
             }
             if self.lists.is_empty() {

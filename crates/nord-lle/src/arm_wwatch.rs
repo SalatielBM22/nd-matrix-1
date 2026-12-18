@@ -88,13 +88,19 @@ pub fn report(m: &mut Machine, units: &[u32]) -> String {
 #[derive(Debug, Default)]
 pub struct WatchReport {
     path: Option<std::path::PathBuf>,
+    windows: Vec<(u32, u32)>,
+    calls: Vec<u32>,
+    armed: bool,
     units: Vec<u32>,
 }
 
 impl WatchReport {
     /// `NS4_LLE_ARM_WWATCH_FILE` (none when unset).
     pub fn from_env() -> Self {
-        Self::to(std::env::var_os("NS4_LLE_ARM_WWATCH_FILE").map(Into::into))
+        let mut w = Self::to(std::env::var_os("NS4_LLE_ARM_WWATCH_FILE").map(Into::into));
+        w.windows = from_env();
+        w.calls = calls_from_env();
+        w
     }
 
     /// A report to `path` (none writes nothing).
@@ -102,6 +108,21 @@ impl WatchReport {
         Self {
             path,
             units: Vec::new(),
+            windows: Vec::new(),
+            calls: Vec::new(),
+            armed: false,
+        }
+    }
+
+    /// Arms the store census and the call captures once (the later calls do nothing); a call
+    /// address that already has a hook is refused, with a stderr note.
+    pub fn arm(&mut self, m: &mut Machine) {
+        if std::mem::replace(&mut self.armed, true) {
+            return;
+        }
+        arm(m, &self.windows);
+        for a in hook_calls(m, &self.calls) {
+            eprintln!("NS4_LLE_ARM_CALLS: {a:08x} already has a hook, not captured");
         }
     }
 
@@ -148,15 +169,6 @@ pub fn hook_calls(m: &mut Machine, addrs: &[u32]) -> Vec<u32> {
         }
     }
     refused
-}
-
-/// [`arm`] with the windows and call hooks of the environment; a refused address is named on
-/// stderr.
-pub fn arm_env(m: &mut Machine) {
-    arm(m, &from_env());
-    for a in hook_calls(m, &calls_from_env()) {
-        eprintln!("NS4_LLE_ARM_CALLS: {a:08x} already has a hook, not captured");
-    }
 }
 
 /// The report is written once more when the run ends: the last pump calls and ticks after the
@@ -259,5 +271,23 @@ mod tests {
         let text = std::fs::read_to_string(&path).unwrap();
         let _ = std::fs::remove_file(&path);
         assert!(text.contains("dropped 0"));
+    }
+
+    #[test]
+    fn a_call_hook_is_armed_before_the_amp_types_commit_the_units() {
+        let mut m = Machine::new();
+        m.bus.mem.map(0x9100_0000, 0x1000);
+        m.bus.mem.map(0xC022_3000, 0x1000);
+        m.write32(0xC022_3708, 0xE12F_FF1E); // bx lr: the unit commit returns at once
+        m.write32(0x9100_0000, crate::fx_install_at::UNIT_VTABLE);
+        m.write32(0x9100_0004, 3); // unit index 3: amp of FX core 1
+        let mut fx = crate::fx_install_at::FxInstallAt::new(Bare(m), 0, 50).with_amp_types(7, 0);
+        fx.watch = WatchReport::to(None);
+        fx.watch.calls = vec![0xC022_3708];
+        fx.tick().unwrap();
+        assert_eq!(fx.units_applied, 1, "the commit ran for the unit");
+        let rows = &fx.inner.0.call_captures[&0xC022_3708];
+        assert_eq!(rows.len(), 1, "and the capture saw that call");
+        assert_eq!(rows[0][0], 0x9100_0000);
     }
 }
