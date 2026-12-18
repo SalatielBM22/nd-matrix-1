@@ -136,6 +136,8 @@ impl LayerFxSelectors {
     pub fn apply_to(&self, fx: &mut LayerFxChain, mod2_host_wins: bool) {
         fx.mod1_type = self.mod1_type.value().into();
         fx.mod1_rate_hz = self.mod1_rate_hz.value();
+        // The firmware Mod 1 reads only the raw words: a host value replaces them (#929).
+        fx.clear_mod1_firmware_words();
         if mod2_host_wins {
             fx.mod2_type = self.mod2_type.value().into();
             fx.mod2_rate_hz = self.mod2_rate_hz.value();
@@ -187,6 +189,20 @@ impl LayerFxSelectorBank {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_host_selector_value_replaces_the_loaded_programs_firmware_mod1_words() {
+        let mut fx = LayerFxChain::new(48_000.0);
+        fx.mod1_type_raw = Some(9);
+        fx.mod1_rate_raw = Some(64);
+        let sel = LayerFxSelectors {
+            mod1_type: EnumParam::new("m", Mod1Sel::Wah),
+            ..LayerFxSelectors::default()
+        };
+        sel.apply_to(&mut fx, false);
+        assert_eq!(fx.mod1_type, Mod1Type::Wah);
+        assert_eq!((fx.mod1_type_raw, fx.mod1_rate_raw), (None, None));
+    }
 
     #[test]
     fn defaults_match_engine_defaults() {

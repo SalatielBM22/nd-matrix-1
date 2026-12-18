@@ -86,6 +86,19 @@ impl LayerFxChain {
         self.mod2_rate_raw = None;
     }
 
+    /// Drops the loaded program's raw Mod 1 words (`kFx1Type`, `kFx1RateClkDiv`) so the engine
+    /// Mod 1 (`mod1_type`, `mod1_rate_hz`, `mod1_variation`, `mod1_ped`) runs again. The firmware
+    /// stage (`FirmwareFx::mod1`, the default since D173) reads only the raw words, so an edit of
+    /// type, rate, variation or PED that left them in place was ignored: switching a loaded
+    /// program to WAH or A-WAH kept playing its own Mod 1 (issue #929). Call it from every user
+    /// edit of those controls; the amount and the pedal position are read live. Frees nothing
+    /// (the parked stage is re-initialised in place by the next load).
+    pub fn clear_mod1_firmware_words(&mut self) {
+        self.mod1_type_raw = None;
+        self.mod1_rate_raw = None;
+        self.retire_fw_mod1();
+    }
+
     /// Runs only the Reverb stage on a stereo frame (the shared GLOBAL reverb after the layer mix).
     #[inline]
     pub fn process_reverb_frame(&mut self, frame: [f32; 2]) -> [f32; 2] {

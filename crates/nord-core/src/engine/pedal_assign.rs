@@ -250,7 +250,10 @@ impl Stage4Engine {
                 let t = &mut self.pedals.triple;
                 t.program_step = t.program_step.saturating_sub(1);
             }
-            TripleFunc::Control => self.morph_controllers.control_pedal = norm,
+            TripleFunc::Control => {
+                self.morph_controllers.control_pedal = norm;
+                self.route_wah_pedal();
+            }
             _ => {}
         }
     }

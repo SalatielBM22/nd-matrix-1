@@ -51,7 +51,10 @@ impl FxFloat {
     /// delay feedback uses the engine's own `0..0.95` stability bound.
     pub(super) fn set(self, fx: &mut LayerFxChain, v: f32) {
         match self {
-            Self::Mod1Rate => fx.mod1_rate_hz = v.clamp(0.1, 20.0),
+            Self::Mod1Rate => {
+                fx.mod1_rate_hz = v.clamp(0.1, 20.0);
+                fx.clear_mod1_firmware_words();
+            }
             Self::Mod1Amount => fx.mod1_amount = v.clamp(0.0, 1.0),
             Self::Mod1PedPos => fx.mod1_ped_pos = v.clamp(0.0, 1.0),
             Self::Mod2Rate => {
@@ -109,8 +112,14 @@ impl FxFlag {
 
     pub(super) fn set(self, fx: &mut LayerFxChain, on: bool) {
         match self {
-            Self::Mod1Variation => fx.mod1_variation = on,
-            Self::Mod1Ped => fx.mod1_ped = on,
+            Self::Mod1Variation => {
+                fx.mod1_variation = on;
+                fx.clear_mod1_firmware_words();
+            }
+            Self::Mod1Ped => {
+                fx.mod1_ped = on;
+                fx.clear_mod1_firmware_words();
+            }
             Self::Mod2Variation => {
                 fx.mod2_variation = on;
                 fx.clear_mod2_firmware_words();
