@@ -24,8 +24,31 @@ pub fn modern_fx_slot(fx_focus: usize, piano_b: bool) -> u8 {
     slot.min(FX_SLOTS as u8 - 1)
 }
 
+/// Press of a Piano FX chip: focus the Piano, and a second press steps to Layer B when it is
+/// active (the classic `FxUi::focus_press`). Without an active Layer B the focus stays on A.
+pub fn piano_fx_press(fx_focus: &mut usize, piano_b: &mut bool, b_active: bool) {
+    if *fx_focus == 1 && b_active {
+        *piano_b = !*piano_b;
+    } else {
+        *fx_focus = 1;
+        *piano_b = *piano_b && b_active;
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn piano_chip_steps_between_layers_only_when_b_is_active() {
+        let (mut focus, mut b) = (0, false);
+        super::piano_fx_press(&mut focus, &mut b, true);
+        assert_eq!((focus, b), (1, false));
+        super::piano_fx_press(&mut focus, &mut b, true);
+        assert!(b, "second press steps to Layer B");
+        assert_eq!(super::modern_fx_slot(focus, b), 2);
+        super::piano_fx_press(&mut focus, &mut b, false);
+        assert!(!b, "B inactive: back on A");
+    }
+
     use super::*;
 
     #[test]

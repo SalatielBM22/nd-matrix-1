@@ -240,8 +240,9 @@ fn ui_only_entries_are_still_used_and_really_unmapped() {
         for c in probe_commands() {
             if probe_key(&format!("{c:?}")) == key {
                 let mut out = Vec::new();
+                let known = map_command(&c, &mut out);
                 assert!(
-                    out.is_empty() && !(map_command(&c, &mut out) && !out.is_empty()),
+                    !(known && !out.is_empty()),
                     "{key} now writes a parameter: remove it from UI_ONLY"
                 );
             }
