@@ -173,8 +173,10 @@ mod tests {
         let (mut cb, tx) = callback(2);
         cb.engine.fx_chains[4].drive_amount = 0.7;
         cb.engine.fx_chains[5].drive_amount = 0.1;
-        let mut sh = nord_core::engine::FxSharing::default();
-        sh.synth_group = Some(4);
+        let sh = nord_core::engine::FxSharing {
+            synth_group: Some(4),
+            ..Default::default()
+        };
         tx.send(AudioCommand::Fx(crate::audio::FxEdit::Sharing(sh)))
             .unwrap();
         let mut data = [0.0f32; 256];

@@ -16,6 +16,9 @@ use std::time::{Duration, Instant};
 /// ASSUMED: 250 ms, several host blocks; a host that never applies the write falls back to its value.
 const PENDING_FOR: Duration = Duration::from_millis(250);
 
+/// A value the editor wrote: the value, when, and what the host held then.
+type Pending = (f32, Instant, Option<f32>);
+
 /// Every host parameter of a `Params` tree by id.
 pub struct ParamIndex {
     map: HashMap<String, ParamPtr>,
@@ -24,7 +27,7 @@ pub struct ParamIndex {
     hold: Option<std::sync::Arc<Stage4Params>>,
     /// Values the editor wrote that the host may not have applied yet (CLAP only queues a
     /// `SetValue` until the next `process`), by id.
-    pending: Mutex<HashMap<String, (f32, Instant, Option<f32>)>>,
+    pending: Mutex<HashMap<String, Pending>>,
 }
 
 impl ParamIndex {
