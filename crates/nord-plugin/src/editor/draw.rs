@@ -49,6 +49,10 @@ pub struct EditorState {
     pub library: BackupLibraryState,
     /// The OS update / firmware loader panel (shared with Modern UI Setup & Settings).
     pub os_update: OsUpdatePanel,
+    /// Where the text size (`ModernUiState::ui_scale`) is saved; `None` in tests.
+    pub(super) prefs_path: Option<std::path::PathBuf>,
+    /// The scale last written to (or read from) `prefs_path`.
+    saved_scale: f32,
     /// Whether `apply_modern_visuals` has been applied to the `egui::Context` yet.
     visuals_initialized: bool,
 }
@@ -94,6 +98,18 @@ impl EditorState {
         let mut modern = ModernUiState::new(true);
         modern.setup_wizard_open = false;
         modern.persist_paths = !cfg!(test);
+        // Ctrl+S / Ctrl+K / Ctrl+Plus belong to the DAW, not to the editor window.
+        modern.app_shortcuts = false;
+        let prefs_path = (!cfg!(test))
+            .then(nord_gui::modern_ui::persist::default_prefs_path)
+            .flatten();
+        if let Some(scale) = prefs_path
+            .as_deref()
+            .and_then(nord_gui::modern_ui::persist::stored_ui_scale)
+        {
+            modern.ui_scale = scale;
+        }
+        let saved_scale = modern.ui_scale;
         let lib = plugin_library(library);
         if !lib.path_input.is_empty() {
             modern.bank_path_input = lib.path_input.clone();
@@ -110,6 +126,8 @@ impl EditorState {
             loads,
             library: lib,
             os_update,
+            prefs_path,
+            saved_scale,
             visuals_initialized: false,
         }
     }
@@ -129,9 +147,13 @@ pub(super) fn plugin_library(saved: Option<std::path::PathBuf>) -> BackupLibrary
 }
 
 /// Free responsive window size target for the corner drag handle.
-pub fn resize_target(pointer: Pos2, origin: Pos2, handle: f32) -> (u32, u32) {
-    let w = (pointer.x - origin.x + 0.5 * handle).max(MIN_WIDTH);
-    let h = (pointer.y - origin.y + 0.5 * handle).max(MIN_HEIGHT);
+///
+/// `pointer` and `origin` are egui points, which are `zoom` (the Modern UI text size) times
+/// smaller than the host window's logical pixels, and so is `handle`; the result is in window
+/// pixels. Ignoring `zoom` made the window jump to the wrong size on the first drag.
+pub fn resize_target(pointer: Pos2, origin: Pos2, handle: f32, zoom: f32) -> (u32, u32) {
+    let w = ((pointer.x - origin.x + 0.5 * handle) * zoom).max(MIN_WIDTH);
+    let h = ((pointer.y - origin.y + 0.5 * handle) * zoom).max(MIN_HEIGHT);
     (w.round() as u32, h.round() as u32)
 }
 
@@ -146,11 +168,24 @@ fn resize_handle(ctx: &Context, egui_state: &EguiState, avail: Rect) {
             let (_rect, resp) = ui.allocate_exact_size(Vec2::splat(handle), Sense::drag());
             if resp.dragged() {
                 if let Some(p) = resp.interact_pointer_pos() {
-                    egui_state.set_requested_size(resize_target(p, avail.min, handle));
+                    let zoom = ctx.zoom_factor();
+                    egui_state.set_requested_size(resize_target(p, avail.min, handle, zoom));
                 }
             }
             paint_resize_corner(ui, &resp);
         });
+}
+
+/// Saves the text size once it changed and no drag (the settings slider) is in progress, so the
+/// next editor opens at the size the user chose.
+pub(super) fn save_text_size(st: &mut EditorState, ctx: &Context) {
+    if (st.modern.ui_scale - st.saved_scale).abs() < 1e-4 || ctx.input(|i| i.pointer.any_down()) {
+        return;
+    }
+    if let Some(path) = &st.prefs_path {
+        let _ = nord_gui::modern_ui::persist::store_ui_scale(path, st.modern.ui_scale);
+    }
+    st.saved_scale = st.modern.ui_scale;
 }
 
 /// Lights the keybed keys the engine holds, so host MIDI shows on screen.
@@ -196,6 +231,7 @@ pub fn draw_editor<W: ParamWriter>(
         crate::wave_tables::install_saved_in_background();
     }
 
+    save_text_size(st, ctx);
     resize_handle(ctx, egui_state, ctx.screen_rect());
 
     let mut sink = ParamSink::new(writer, &st.notes).with_loads(&st.loads);
@@ -279,13 +315,47 @@ mod tests {
     #[test]
     fn resize_target_clamps_to_minimum_responsive_bounds() {
         assert_eq!(
-            resize_target(Pos2::new(200.0, 200.0), Pos2::ZERO, 18.0),
+            resize_target(Pos2::new(200.0, 200.0), Pos2::ZERO, 18.0, 1.0),
             (MIN_WIDTH as u32, MIN_HEIGHT as u32)
         );
         assert_eq!(
-            resize_target(Pos2::new(1400.0, 900.0), Pos2::ZERO, 18.0),
+            resize_target(Pos2::new(1400.0, 900.0), Pos2::ZERO, 18.0, 1.0),
             (1409, 909)
         );
+    }
+
+    #[test]
+    fn resize_target_converts_zoomed_points_to_window_pixels() {
+        // At 125 % text size the screen is 1280 / 1.25 = 1024 points wide; dragging the handle
+        // to the right edge must keep the 1280 px window, not shrink it to 1033.
+        assert_eq!(
+            resize_target(Pos2::new(1015.0, 656.0), Pos2::ZERO, 18.0, 1.25),
+            (1280, 831)
+        );
+    }
+
+    #[test]
+    fn text_size_reaches_the_egui_context_and_persists() {
+        let dir = std::env::temp_dir().join(format!("ndm1-plugin-scale-{}", std::process::id()));
+        let path = dir.join("modern_ui.json");
+        let (_params, mut st, _rx) = state();
+        st.prefs_path = Some(path.clone());
+        st.modern.ui_scale = 1.24;
+        let ctx = Context::default();
+        let egui_state = EguiState::from_size(DEFAULT_SIZE.0, DEFAULT_SIZE.1);
+        let raw = nih_plug_egui::egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1280.0, 820.0))),
+            ..Default::default()
+        };
+        let _ = ctx.run(raw, |ctx| {
+            draw_editor(ctx, &egui_state, &mut st, Recorder::default());
+        });
+        assert!((ctx.zoom_factor() - 1.24).abs() < 1e-4);
+        assert_eq!(
+            nord_gui::modern_ui::persist::stored_ui_scale(&path),
+            Some(1.24)
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

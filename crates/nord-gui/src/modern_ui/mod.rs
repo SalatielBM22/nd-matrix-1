@@ -13,6 +13,7 @@ pub mod drop;
 pub mod footer;
 pub mod overlays;
 pub mod persist;
+pub mod shortcuts;
 pub mod state;
 pub mod theme;
 pub mod widgets;
@@ -42,40 +43,16 @@ pub fn render_modern_ui(
     library: &mut BackupLibraryState,
     os_update: &mut OsUpdatePanel,
 ) {
-    ctx.set_zoom_factor(modern.ui_scale.clamp(0.85, 1.40));
+    ctx.set_zoom_factor(
+        modern
+            .ui_scale
+            .clamp(shortcuts::SCALE_RANGE.0, shortcuts::SCALE_RANGE.1),
+    );
     if theme::is_light_mode() != modern.light_mode {
         theme::apply_modern_visuals_mode(ctx, modern.light_mode);
     }
 
-    // Global keyboard shortcuts: Ctrl+K Preset Browser, Ctrl+S Save Preset,
-    // Ctrl+/Ctrl-/Ctrl+0 UI scale, Escape closes overlays.
-    ctx.input(|i| {
-        if i.modifiers.command && i.key_pressed(egui::Key::K) {
-            modern.browser_open = !modern.browser_open;
-        }
-        if i.modifiers.command && i.key_pressed(egui::Key::S) {
-            modern.open_save_modal_for_current(&state.prog_id, &state.prog_title);
-        }
-        if i.modifiers.command
-            && (i.key_pressed(egui::Key::Plus) || i.key_pressed(egui::Key::Equals))
-        {
-            modern.ui_scale = (modern.ui_scale + 0.08).clamp(0.85, 1.40);
-        }
-        if i.modifiers.command && i.key_pressed(egui::Key::Minus) {
-            modern.ui_scale = (modern.ui_scale - 0.08).clamp(0.85, 1.40);
-        }
-        if i.modifiers.command && i.key_pressed(egui::Key::Num0) {
-            modern.ui_scale = 1.0;
-        }
-        if i.key_pressed(egui::Key::Escape) {
-            modern.browser_open = false;
-            modern.save_modal_open = false;
-            modern.settings_open = false;
-            if os_update.is_loaded() {
-                modern.setup_wizard_open = false;
-            }
-        }
-    });
+    shortcuts::handle(ctx, state, modern, os_update.is_loaded());
 
     let avail_w = ctx.screen_rect().width();
     let eff = modern.layout.effective(avail_w);
@@ -726,7 +703,8 @@ fn render_top_bar(
                         .on_hover_text("Decrease UI & font size")
                         .clicked()
                     {
-                        modern.ui_scale = (modern.ui_scale - 0.08).clamp(0.85, 1.40);
+                        modern.ui_scale = (modern.ui_scale - shortcuts::SCALE_STEP)
+                            .clamp(shortcuts::SCALE_RANGE.0, shortcuts::SCALE_RANGE.1);
                     }
                     ui.label(
                         egui::RichText::new(format!(
@@ -754,7 +732,8 @@ fn render_top_bar(
                         .on_hover_text("Increase UI & font size")
                         .clicked()
                     {
-                        modern.ui_scale = (modern.ui_scale + 0.08).clamp(0.85, 1.40);
+                        modern.ui_scale = (modern.ui_scale + shortcuts::SCALE_STEP)
+                            .clamp(shortcuts::SCALE_RANGE.0, shortcuts::SCALE_RANGE.1);
                     }
                 });
             });

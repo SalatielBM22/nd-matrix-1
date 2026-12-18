@@ -195,6 +195,22 @@ pub fn apply(prefs: &ModernUiPrefs, modern: &mut ModernUiState) -> AudioDeviceCh
     }
 }
 
+/// The saved UI scale in `path`, when the file exists and holds one in the allowed range.
+///
+/// The plugin editor reads only this field so it never touches favorites or user presets.
+pub fn stored_ui_scale(path: &Path) -> Option<f32> {
+    load_from(path)
+        .map(|p| p.ui_scale)
+        .filter(|s| (0.85..=1.40).contains(s))
+}
+
+/// Writes only the UI scale into `path`, keeping every other saved preference (read-modify-write).
+pub fn store_ui_scale(path: &Path, scale: f32) -> Result<(), String> {
+    let mut prefs = load_from(path).unwrap_or_default();
+    prefs.ui_scale = scale.clamp(0.85, 1.40);
+    save_to(path, &prefs)
+}
+
 /// Loads `ModernUiPrefs` from `path`, returning `None` if absent or unreadable.
 pub fn load_from(path: &Path) -> Option<ModernUiPrefs> {
     let text = std::fs::read_to_string(path).ok()?;
@@ -256,5 +272,23 @@ mod tests {
         assert_eq!(sanitize_window_size(Some([100.0, 100.0])), None);
 
         let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn ui_scale_alone_round_trips_and_keeps_other_prefs() {
+        let dir = std::env::temp_dir().join(format!("ndm1-scale-test-{}", std::process::id()));
+        let path = dir.join("modern_ui.json");
+        assert_eq!(stored_ui_scale(&path), None, "no file, no scale");
+
+        let mut s = ModernUiState::new(true);
+        s.toggle_favorite("A:14");
+        save_to(&path, &snapshot(&s, None)).expect("save prefs");
+        store_ui_scale(&path, 1.16).expect("store scale");
+        assert_eq!(stored_ui_scale(&path), Some(1.16));
+        assert!(load_from(&path).unwrap().favorites.contains(&"A:14".into()));
+
+        store_ui_scale(&path, 9.0).expect("store clamps");
+        assert_eq!(stored_ui_scale(&path), Some(1.40));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

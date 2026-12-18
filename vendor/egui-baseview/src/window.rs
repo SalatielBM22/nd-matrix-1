@@ -275,6 +275,16 @@ where
         )
     }
 
+    /// Logical points per physical pixel, including egui's zoom factor (`Context::set_zoom_factor`).
+    fn points_per_pixel_zoomed(&self) -> f32 {
+        zoomed_points_per_pixel(self.points_per_pixel, self.egui_ctx.zoom_factor())
+    }
+
+    /// A baseview logical position as an egui point position (undoes the zoom factor).
+    fn pointer_pos(&self, x: f64, y: f64) -> egui::Pos2 {
+        pointer_to_points(x, y, self.egui_ctx.zoom_factor())
+    }
+
     /// Update the pressed key modifiers when a mouse event has sent a new set of modifiers.
     fn update_modifiers(&mut self, modifiers: &Modifiers) {
         self.egui_input.modifiers.alt = !(*modifiers & Modifiers::ALT).is_empty();
@@ -290,15 +300,13 @@ where
     U: 'static + Send,
 {
     fn on_frame(&mut self, window: &mut Window) {
+        let screen_rect = calculate_screen_rect(self.physical_size, self.points_per_pixel_zoomed());
         let Some(state) = &mut self.user_state else {
             return;
         };
 
         self.egui_input.time = Some(self.start_time.elapsed().as_secs_f64());
-        self.egui_input.screen_rect = Some(calculate_screen_rect(
-            self.physical_size,
-            self.points_per_pixel,
-        ));
+        self.egui_input.screen_rect = Some(screen_rect);
 
         self.egui_ctx.begin_pass(self.egui_input.take());
 
@@ -351,7 +359,7 @@ where
                 window,
                 self.bg_color,
                 self.physical_size,
-                self.pixels_per_point,
+                full_output.pixels_per_point,
                 &mut self.egui_ctx,
                 &mut full_output,
             );
@@ -416,7 +424,7 @@ where
                 } => {
                     self.update_modifiers(modifiers);
 
-                    let pos = pos2(position.x as f32, position.y as f32);
+                    let pos = self.pointer_pos(position.x, position.y);
                     self.pointer_pos_in_points = Some(pos);
                     self.egui_input.events.push(egui::Event::PointerMoved(pos));
                 }
@@ -462,7 +470,7 @@ where
 
                         baseview::ScrollDelta::Pixels { x, y } => (
                             egui::MouseWheelUnit::Point,
-                            egui::vec2(*x, *y) * self.points_per_pixel,
+                            egui::vec2(*x, *y) * self.points_per_pixel_zoomed(),
                         ),
                     };
 
@@ -495,7 +503,7 @@ where
                     data,
                 } => {
                     self.update_modifiers(modifiers);
-                    let pos = pos2(position.x as f32, position.y as f32);
+                    let pos = self.pointer_pos(position.x, position.y);
                     self.pointer_pos_in_points = Some(pos);
                     self.egui_input.events.push(egui::Event::PointerMoved(pos));
                     if let baseview::DropData::Files(paths) = data {
@@ -516,7 +524,7 @@ where
                     data,
                 } => {
                     self.update_modifiers(modifiers);
-                    let pos = pos2(position.x as f32, position.y as f32);
+                    let pos = self.pointer_pos(position.x, position.y);
                     self.pointer_pos_in_points = Some(pos);
                     self.egui_input.events.push(egui::Event::PointerMoved(pos));
                     self.egui_input.hovered_files.clear();
@@ -591,7 +599,7 @@ where
                     self.physical_size = window_info.physical_size();
 
                     let screen_rect =
-                        calculate_screen_rect(self.physical_size, self.points_per_pixel);
+                        calculate_screen_rect(self.physical_size, self.points_per_pixel_zoomed());
 
                     self.egui_input.screen_rect = Some(screen_rect);
 
@@ -653,6 +661,21 @@ fn is_paste_command(modifiers: egui::Modifiers, keycode: keyboard_types::Code) -
         || (cfg!(target_os = "windows")
             && modifiers.shift
             && keycode == keyboard_types::Code::Insert)
+}
+
+/// Points per physical pixel once egui's zoom factor is applied: `pixels_per_point = native * zoom`.
+///
+/// NOTE (nd matrix 1): upstream ignored the zoom factor, so `set_zoom_factor` rasterised text at
+/// `native * zoom` while layout, hit-testing and tessellation stayed at `native` (text size did
+/// not change and glyphs blurred).
+fn zoomed_points_per_pixel(points_per_pixel: f32, zoom: f32) -> f32 {
+    points_per_pixel / zoom.max(f32::EPSILON)
+}
+
+/// A baseview logical position (window points at the native scale) in egui points.
+fn pointer_to_points(x: f64, y: f64, zoom: f32) -> egui::Pos2 {
+    let z = zoom.max(f32::EPSILON);
+    pos2(x as f32 / z, y as f32 / z)
 }
 
 /// Calculate screen rectangle in logical size.
@@ -730,6 +753,21 @@ fn sync_keyboard_modifiers(
 mod tests {
     use super::*;
     use std::path::PathBuf;
+
+    #[test]
+    fn zoom_scales_screen_rect_and_pointer_consistently() {
+        let size = PhySize::new(1280, 820);
+        let rect = calculate_screen_rect(size, zoomed_points_per_pixel(1.0, 1.25));
+        assert!((rect.width() - 1024.0).abs() < 1e-3);
+        assert!((rect.height() - 656.0).abs() < 1e-3);
+        // The window's bottom-right pixel maps to the screen rect's bottom-right point.
+        let p = pointer_to_points(1280.0, 820.0, 1.25);
+        assert!((p.x - rect.max.x).abs() < 1e-3 && (p.y - rect.max.y).abs() < 1e-3);
+        // Zoom 1 changes nothing; a 2x HiDPI window keeps its logical size.
+        let hidpi = PhySize::new(2560, 1640);
+        let r1 = calculate_screen_rect(hidpi, zoomed_points_per_pixel(0.5, 1.0));
+        assert!((r1.width() - 1280.0).abs() < 1e-3);
+    }
 
     #[test]
     fn drop_helpers_preserve_all_file_paths() {
