@@ -46,6 +46,8 @@ mod plugin_ids;
 pub mod program_hold;
 pub mod program_overrides;
 pub mod program_params;
+#[cfg(test)]
+mod reset_ped_pos_tests;
 pub mod settings_params;
 pub mod shared_sounds;
 pub mod state;
@@ -143,6 +145,9 @@ impl NdMatrix1Plugin {
     fn rebuild_engine(&mut self) {
         self.engine = new_plugin_engine(self.sample_rate, self.telemetry.clone());
         self.loaded.restore(&mut self.engine);
+        self.params
+            .program_overrides
+            .reapply_ped_pos(&mut self.engine);
         self.params.sync_to_engine(&mut self.engine);
     }
 
@@ -494,7 +499,6 @@ mod tests {
         plugin.reset();
         assert_eq!(plugin.engine.sample_rate, 96000.0);
     }
-
     #[test]
     fn test_plugin_process_buffer_zero_alloc() {
         let mut plugin = NdMatrix1Plugin::default();

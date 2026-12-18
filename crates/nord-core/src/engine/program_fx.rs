@@ -31,6 +31,11 @@ impl Stage4Engine {
     pub fn apply_fx_chain(fx: &mut LayerFxChain, dec: &crate::cbin::FxDecoded) {
         fx.mod1_type = dec.mod1_type();
         fx.mod1_rate_hz = 0.1 + dec.mod1_rate.clamp(0.0, 1.0) * 14.9;
+        // PED variation of the Wah (`kFx1Type` 9, the odd one of the pair 8 / 9 "Wah LFO / Pedal",
+        // `docs/specs/cbin-and-presets.md`): the filter position comes from the Control Pedal
+        // (`Stage4Engine::route_wah_pedal`), not from the rate. Before #929 the load left PED off,
+        // so the firmware WAH kept the stored rate word as a fixed position (no wah).
+        fx.mod1_ped = dec.mod1_enabled && dec.mod1_type_raw == 9;
         // 7 bit `kFx1RateClkDiv` value for the opt-in firmware Mod 1 (`FirmwareFx::mod1`).
         fx.mod1_type_raw = Some(dec.mod1_type_raw);
         fx.mod1_rate_raw = Some((dec.mod1_rate.clamp(0.0, 1.0) * 127.0).round() as u8);

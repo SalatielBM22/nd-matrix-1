@@ -131,11 +131,18 @@ impl Default for LayerFxSelectors {
 impl LayerFxSelectors {
     /// Writes host values into one engine FX chain (no allocation; plain field stores).
     ///
+    /// `mod1_host_wins`: write the Mod 1 type and rate and drop the loaded program's firmware
+    /// words (#929); otherwise the program's Mod 1 stays.
+    ///
     /// `mod2_host_wins`: write the Mod 2 type and rate and drop the loaded program's firmware
     /// words. When false the program's Mod 2 (and its raw words, D163) stays (D169).
-    pub fn apply_to(&self, fx: &mut LayerFxChain, mod2_host_wins: bool) {
-        fx.mod1_type = self.mod1_type.value().into();
-        fx.mod1_rate_hz = self.mod1_rate_hz.value();
+    pub fn apply_to(&self, fx: &mut LayerFxChain, mod1_host_wins: bool, mod2_host_wins: bool) {
+        if mod1_host_wins {
+            fx.mod1_type = self.mod1_type.value().into();
+            fx.mod1_rate_hz = self.mod1_rate_hz.value();
+            // The firmware Mod 1 reads only the raw words: a host edit replaces them (#929).
+            fx.clear_mod1_firmware_words();
+        }
         if mod2_host_wins {
             fx.mod2_type = self.mod2_type.value().into();
             fx.mod2_rate_hz = self.mod2_rate_hz.value();
@@ -179,7 +186,7 @@ impl LayerFxSelectorBank {
             .zip(engine.fx_chains.iter_mut())
             .enumerate()
         {
-            p.apply_to(fx, overrides.mod2_overrides(i));
+            p.apply_to(fx, overrides.mod1_overrides(i), overrides.mod2_overrides(i));
         }
     }
 }
@@ -187,6 +194,20 @@ impl LayerFxSelectorBank {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_host_selector_value_replaces_the_loaded_programs_firmware_mod1_words() {
+        let mut fx = LayerFxChain::new(48_000.0);
+        fx.mod1_type_raw = Some(9);
+        fx.mod1_rate_raw = Some(64);
+        let sel = LayerFxSelectors {
+            mod1_type: EnumParam::new("m", Mod1Sel::Wah),
+            ..LayerFxSelectors::default()
+        };
+        sel.apply_to(&mut fx, true, false);
+        assert_eq!(fx.mod1_type, Mod1Type::Wah);
+        assert_eq!((fx.mod1_type_raw, fx.mod1_rate_raw), (None, None));
+    }
 
     #[test]
     fn defaults_match_engine_defaults() {
@@ -198,7 +219,7 @@ mod tests {
             fx.reverb_model = ReverbModel::Cathedral;
             fx.delay_ping_pong = true;
         }
-        LayerFxSelectorBank::default().sync_to_engine(&mut e, &ProgramOverrides::default());
+        LayerFxSelectorBank::default().sync_to_engine(&mut e, &ProgramOverrides::all_armed());
         for (a, b) in e.fx_chains.iter().zip(reference.fx_chains.iter()) {
             assert_eq!(a.mod1_type, b.mod1_type);
             assert_eq!(a.mod1_rate_hz, b.mod1_rate_hz);
@@ -243,6 +264,17 @@ mod tests {
         assert_eq!(e.fx_chains[2].mod2_type_raw, None);
         assert_eq!(e.fx_chains[2].mod2_rate_raw, None);
         assert_eq!(e.fx_chains[3].mod2_type_raw, None);
+    }
+
+    #[test]
+    fn an_untouched_host_keeps_the_mod1_of_a_loaded_program() {
+        let mut e = Stage4Engine::new(48_000.0);
+        e.fx_chains[2].mod1_type = Mod1Type::Wah;
+        e.fx_chains[2].mod1_type_raw = Some(9);
+        e.fx_chains[2].mod1_rate_raw = Some(40);
+        LayerFxSelectorBank::default().sync_to_engine(&mut e, &ProgramOverrides::default());
+        assert_eq!(e.fx_chains[2].mod1_type, Mod1Type::Wah);
+        assert_eq!(e.fx_chains[2].mod1_type_raw, Some(9));
     }
 
     #[test]

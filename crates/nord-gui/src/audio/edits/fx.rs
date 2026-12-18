@@ -82,7 +82,10 @@ impl FxEdit {
                 }
             }
             Self::Flag { slot, param, on } => for_slot(engine, slot, |fx| param.set(fx, on)),
-            Self::Mod1Type { slot, kind } => for_slot(engine, slot, |fx| fx.mod1_type = kind),
+            Self::Mod1Type { slot, kind } => for_slot(engine, slot, |fx| {
+                fx.mod1_type = kind;
+                fx.clear_mod1_firmware_words();
+            }),
             Self::Mod2Type { slot, kind } => for_slot(engine, slot, |fx| {
                 fx.mod2_type = kind;
                 fx.clear_mod2_firmware_words();
@@ -436,6 +439,69 @@ mod tests {
         assert_eq!(other.fx_chains[4].mod2_type_raw, Some(4));
     }
 
+    /// Engine with a program whose Synth A Mod 1 is the firmware tremolo (raw type 2); issue #929.
+    fn loaded_tremolo() -> Stage4Engine {
+        let mut e = engine();
+        let mut prog = nord_core::cbin::ProgramDecoded::default();
+        prog.synth.fx_a.mod1_enabled = true;
+        prog.synth.fx_a.mod1_type_raw = 2;
+        prog.synth.fx_a.mod1_rate = 0.3;
+        prog.synth.fx_a.mod1_amount = 0.8;
+        e.apply_program(&prog);
+        assert_eq!(e.fx_chains[4].mod1_type_raw, Some(2));
+        e
+    }
+
+    #[test]
+    fn mod1_type_rate_variation_and_ped_edits_beat_the_loaded_firmware_words() {
+        use nord_core::fx::Mod1Type;
+        let mut typed = loaded_tremolo();
+        FxEdit::Mod1Type {
+            slot: 3,
+            kind: Mod1Type::Wah,
+        }
+        .apply(&mut typed);
+        assert_eq!(typed.fx_chains[4].mod1_type, Mod1Type::Wah);
+        assert_eq!(typed.fx_chains[4].mod1_type_raw, None, "type edit");
+        assert_eq!(typed.fx_chains[4].mod1_rate_raw, None);
+        let mut rate = loaded_tremolo();
+        FxEdit::Float {
+            slot: 3,
+            param: FxFloat::Mod1Rate,
+            value: 5.0,
+        }
+        .apply(&mut rate);
+        assert_eq!(rate.fx_chains[4].mod1_type_raw, None, "rate edit");
+        for param in [FxFlag::Mod1Variation, FxFlag::Mod1Ped] {
+            let mut e = loaded_tremolo();
+            FxEdit::Flag {
+                slot: 3,
+                param,
+                on: true,
+            }
+            .apply(&mut e);
+            assert_eq!(e.fx_chains[4].mod1_type_raw, None, "{param:?}");
+        }
+        // amount and pedal position are read live and keep the firmware stage
+        for param in [FxFloat::Mod1Amount, FxFloat::Mod1PedPos] {
+            let mut e = loaded_tremolo();
+            FxEdit::Float {
+                slot: 3,
+                param,
+                value: 0.5,
+            }
+            .apply(&mut e);
+            assert_eq!(e.fx_chains[4].mod1_type_raw, Some(2), "{param:?}");
+        }
+        // the other slots keep their words
+        let mut other = loaded_tremolo();
+        FxEdit::Mod1Type {
+            slot: 0,
+            kind: Mod1Type::Wah,
+        }
+        .apply(&mut other);
+        assert_eq!(other.fx_chains[4].mod1_type_raw, Some(2));
+    }
     #[test]
     fn sharing_edit_replaces_the_engine_modes() {
         let mut e = engine();
