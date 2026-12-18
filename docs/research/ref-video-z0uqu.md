@@ -101,6 +101,24 @@ Reading (EMPIRICAL, one clip, so not a cause): the sub gap of 10.6 dB in the fir
 
 Reading: the opinion agrees with the measured direction (kick and synth weak, Dual Gates dark and 14 dB quiet) and adds no number that is not in s3; it is a reason to keep the synth-level hypothesis, not evidence of a cause.
 
+### 4.3 Is the synth signal lost somewhere? Layer A sweeps (2026-12-18, no cause found)
+
+Question from the owner: is there a code defect so that the synth does not arrive? Tests on Boxxx layer A alone (the kick), absolute levels in dBFS (hardware clip: 20 to 120 Hz -20.0 dBFS, total -16.0; `boxxx_layer_a_sweep_confirmed_keys` and `boxxx_layer_a_cutoff_sweep_held_chord` in the results JSON; emulator built from this branch, parameters changed by program edits, nothing in the code touched):
+
+| Variant (layer A only, confirmed keys, arp on) | total dBFS | change |
+|---|---|---|
+| program values (level 0.53, cutoff 35 Hz, env 0.58, res 0.85) | -56.5 | |
+| level 1.0 | -45.4 | +11.1 dB for 5.5 dB more level: the layer gain follows level squared |
+| cutoff 100 Hz | -43.1 | +13.4 dB |
+| cutoff 300 Hz | -67.4 | -10.9 dB (non-monotonic with the line above) |
+| filter env amount 1.0 | -44.2 | +12.3 dB |
+| resonance 0.3 | -63.0 | -6.5 dB |
+| filter off | -58.3 | -1.8 dB |
+
+Sustained held chord, arp and filter envelope off, resonance 0 (so only the cutoff moves): -47.7 dBFS at 35 Hz, -43.8 at 70 Hz, -39.4 at 140 Hz, -36.6 at 300 Hz, -35.4 at 1 kHz and -35.3 at 5 kHz: monotonic, saturating at the open-filter level, so the filter path passes signal. With resonance 0.85 the order flips between 140 Hz (-27.4) and 300 Hz (-46.0), the chord notes against the resonance peak (reading, not checked against the filter model).
+
+Reading (EMPIRICAL, nothing changed): the signal is not lost in a path the sweeps can see; layer A's level reacts to every parameter. Even with the filter open and the notes sustained, one layer reaches -35 dBFS, 19 dB under the hardware **total**; the hardware kick sub band alone is -20 dBFS. What was **not** settled: the layer gain law (squared, s above) against the firmware, the amp envelope (decay 340 ms with no sustain: held keys decay, the arp retriggers), the filter envelope depth (`FILTER_ENV_OCTAVES`) and how the hardware pattern gates the arp. The next step is a firmware or LLE reference for one synth layer; the synth LLE lane is silent (s5), so the first candidate is the native `--synth-oracle` and firmware-law flags per layer against a sustained-note hardware clip with a known gain, which a demo video cannot give (a recording of Boxxx layer A alone, level and filter at known settings, is the clean test).
+
 ## 5. What this does not show
 
 - **Single clips, one performer, one take each.** Scores for Felt Upright moved from 1.55 (Part A) to 4.55 here for the same program; a clip score of 4.5 is not a defect by itself.
