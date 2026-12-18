@@ -6,6 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [D323](#d323-arm-store-and-call-capture-for-the-lle-fx-install-runs-opt-in-ns4_lle_arm_wwatch-ns4_lle_arm_calls-the-program-reverb-records-never-get-their-line-lengths-from-the-unit-edit) | 2026-12-18 | ARM store and call capture for the LLE FX install runs (opt-in); the program reverb records never get their line lengths from the unit edit | accepted |
 | [D314](#d314-verify-ens-spin-and-mod-1-laws-across-all-128-values-and-the-lle-fx-stage-add-opt-in---mod-fx-laws) | 2026-12-08 | Verify ENS, SPIN, and Mod 1 across 0..=127 and `sharc-fxlive`; opt-in `--mod-fx-laws` | proposed |
 | [D316](#d316-the-pump-master-clock-word-is-a-pno-core-1-accumulator-fed-by-one-arm-tempo-word-span-32-beats-never-reset-opt-in---pump-clock-law) | 2026-12-17 | PUMP Master Clock word = PNO core 1 accumulator + one ARM tempo word; opt-in `--pump-clock-law` | accepted |
 | [D310](#d310-sy-frame-words-2-to-5-travel-over-sport0a-to-fx-core-1-layer-buses-dm0xc0460-and-0xc0468-via-opt-in-lle-port-routes-defaults-unchanged) | 2026-12-08 | SY frame words 2..5 consumer (SPORT0A -> FX1 `0xC0460/0xC0468`) and opt-in `NS4_LLE_SY_LAYERS` port routing | proposed |
@@ -18,7 +19,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 | [D322](#d322-the-firmware-env-to-pitch-law---synth-osc-env-morph-is-the-default---legacy-synth-osc-env-morph-opts-out) | 2026-12-18 | `--synth-osc-env-morph` is the default (owner, oracle evidence only); `--legacy-synth-osc-env-morph` restores the +/-12 st line; 9 of 384 programs move, golden unchanged | accepted |
 
 | [D321](#d321-a-loaded-programs-mod-1-follows-a-user-edit-the-ped-wah-follows-the-control-pedal-and-ped-is-set-by-the-program-load) | 2026-12-17 | #929: a Mod 1 edit drops the program's raw Mod 1 words, the PED wah (type 9) is on at load and follows CC 11 | accepted |
-| [D324](#d324-the-effects-rack-has-a-real-bypass-fx-on-and-the-glb-grp-p-grp-s-tabs-are-global-and-group-modes) | 2026-12-18 | Per-layer rack bypass (`LayerFxChain::bypass`, host `fxx_rack_on_*`) and the modern Glb / Grp P / Grp S tabs as GLOBAL / GROUP modes | accepted |
+| [D324](#d324-the-effects-rack-has-a-real-bypass-fx-on-and-the-glb--grp-p--grp-s-tabs-are-global-and-group-modes) | 2026-12-18 | Per-layer rack bypass (`LayerFxChain::bypass`, host `fxx_rack_on_*`) and the modern Glb / Grp P / Grp S tabs as GLOBAL / GROUP modes | accepted |
 
 | [D325](#d325-the-firmware-amp-lp24--hp24-pair-lp24-port-is-the-default---legacy-lp24-opts-out) | 2026-12-18 | The `lp24` FX port (Amp LP24 / HP24 state variable pair) is in `FirmwareFx::ALL` and `PARITY`, so on by default; `--legacy-lp24` opts out; golden `fx` segment re-baselined | accepted |
 | [D307](#d307-the-14-dbfs-pno2-window-peaks-are-the-pre-filter-stage-record-of-the-super-24--wavetable-stages-dc-and-onset-spike-not-an-over-unity-output-or-a-forward-bug-proposed) | 2026-12-16 | +14 dBFS `PNO2` window peaks are the pre-filter SUPER 2..4 / WAVETABLE stage record (DC, onset spike), not over unity or a forward bug | proposed |
@@ -3533,6 +3534,16 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** a bypass that keeps state is what a DAW user expects from a rack power button; the sharing engine and host parameters already existed.
 - **Alternatives:** keep the Delay-off / Reverb-0 hack (rejected: not a bypass); make the tab a one-shot copy (rejected: GROUP / GLOBAL are modes on the hardware); fade-less switch (rejected: clicks).
 - **Impact:** `nord-core` `fx/bypass.rs`, `fx/mod.rs`, `engine/mix.rs`; `nord-gui` `audio/edits/fx*`, `modern_ui/{fx_modes,bays/effects}.rs`; `nord-plugin` `fx_extra_params.rs`, `editor/{map_fx,readback}.rs`; [effects-and-routing](specs/effects-and-routing.md), [daw-plugin](specs/daw-plugin.md), [plugin-editor](plugin-editor.md). Default render unchanged (`render_hash` to be shown in the PR).
+
+### D323. ARM store and call capture for the LLE FX install runs (opt-in `NS4_LLE_ARM_WWATCH`, `NS4_LLE_ARM_CALLS`); the program reverb records never get their line lengths from the unit edit
+
+- **Status:** accepted 2026-12-18 (renumber on merge; D322 is in an open PR)
+- **Decided by:** Claude (agent), on the parent session's task (LLE program reverb and Amp To Rotary)
+- **Context:** D313 left one open quantity: who sets `[obj + 0x34]`, `[obj + 0x38]` of the reverb record, so the LLE reverb stays silent and cannot be compared with the native one.
+- **Decision:** (1) New `nord-lle::arm_wwatch`: `NS4_LLE_ARM_WWATCH=LO-HI,...` arms the `RegTrace` store census, `NS4_LLE_ARM_CALLS=ADDR,...` arms `Hook::CaptureCall` (refused, with a stderr note, where a hook already exists; the report flags a capture that reached the 8192-row cap), both at the first `FxInstallAt` tick, and `NS4_LLE_ARM_WWATCH_FILE` receives the report after every install pass and when the run ends. Default off, no guest state changes. (2) Measured with it ([lle-program-reverb](research/lle-program-reverb.md) s5): the 12 reverb records are the `r0` of `0xC020FECC`; the edit stores `+0x4 .. +0x30` and never `+0x34 / +0x38`. (3) No LLE stage, native or default change; Amp To Rotary not produced (D148 stands).
+- **Why:** A census is the cheapest way to turn "who sets it" into a list of pcs; fabricating the lengths was rejected in D313.
+- **Alternatives:** Poke `0x5000 / 0x14000` and compare (rejected, ASSUMED values); `CaptureCall` of all 40 candidate sites blind (deferred, needs the boot-time census first).
+- **Impact:** `crates/nord-lle/src/arm_wwatch.rs`, a 5-line hook in `fx_install_at.rs`, [lle-program-reverb](research/lle-program-reverb.md), [lle-engine](specs/lle-engine.md). `render_hash` unchanged.
 
 ### D325. The firmware Amp LP24 / HP24 pair (`lp24` port) is the default; `--legacy-lp24` opts out
 
