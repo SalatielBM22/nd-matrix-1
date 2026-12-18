@@ -49,7 +49,7 @@ Determinism: a fresh 300 tick capture of Broken Chip is byte-identical to the 20
 | Broken Chip | 7.9 / 13.4 | 0.8 / 8.8 | yes, yes |
 | 90s Organ | 1.5 / 11.3 | 13.2 / 11.7 | no, no |
 | Dreamy Syn Tines | 0.9 / 11.0 | 15.5 / 14.3 | no, no |
-| Calling Whl | 63.5 / 15.7 | 63.5 / 15.7 | not discriminating (LLE record below the floor) |
+| Calling Whl | 63.5 / 15.7 | 63.5 / 15.7 | not discriminating (native render moves by 0.01 dB rms, see below) |
 | Gravity Whl | 14.2 / 14.2 | 16.9 / 19.0 | no, no |
 | Shiny Synth Keys | 15.5 / 11.5 | 2.5 / 9.9 | yes, yes |
 | 70s CP Strings | 10.8 / 8.5 | 18.2 / 11.0 | no, no |
@@ -77,7 +77,7 @@ Determinism: a fresh 300 tick capture of Broken Chip is byte-identical to the 20
 - Farther on both metrics in both windows: **Gravity Whl, 70s CP Strings**; Dreamy Syn Tines is farther on 2-20k in both and on shape at 112 ms (14.3 against 11.0) and closer on shape at 62 ms (15.2 against 18.8).
 - 90s Organ: 2-20k much worse in both windows (1.5 to 13.2 dB), shape within 0.4 dB at 112 ms.
 - Mean 2-20k: worse in both windows (8.46 to 11.16 dB; 15.07 to 16.44 dB). Mean shape: **changes sign with the window** (11.66 to 12.45 dB at 112 ms, 16.94 to 15.05 dB at 62 ms), so it is inside the noise of a one-note, 60 to 110 ms comparison.
-- Earlier, before D317: D303 measured mean shape 10.9 (placeholder) to 12.5 dB (bank) and mean 2-20k 8.3 to 7.3 dB at 1500 ticks. The D317 words moved the 2-20k mean the other way (now worse); the shape stays about 1 dB worse at the same window.
+- Earlier, before D317: D303 measured mean shape 10.9 (placeholder) to 12.5 dB (bank) and mean 2-20k 8.3 to 7.3 dB, on a different program set (6 sounding programs, Calling Whl excluded and Dance Lead absent) with older code. The sets differ, so this is a loose comparison only: the shape stays about 1 dB worse for the bank, and the 2-20k mean no longer improves.
 
 ## 4. Recommendation
 
@@ -94,7 +94,7 @@ What would change the recommendation: the wave id to table map confirmed against
 ## 5. Implications
 
 - Keep D127 as is (default only when `NS4_WAVE_TABLES` is set, `--no-synth-wave-bank` opts out). D303's decision stands; its "ASSUMED P-block" reason is gone (D317), the table-map reason is open.
-- The window metrics do not discriminate Calling Whl (the LLE record is below the floor in both windows).
+- The window metrics do not discriminate Calling Whl: the LLE record sounds (peak 1.26, AC rms 0.26 at 1500 ticks) but the native render is almost unchanged by the bank (peak 0.2834 in both arms, rms 0.0695 against 0.0696), so the WAVE layer is not what dominates the native render at key 60 and the 63.5 dB share difference comes from other content. At 62 ms the program reads silent in both arms.
 
 ## 6. Follow-ups
 

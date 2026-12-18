@@ -78,3 +78,13 @@ def test_compare_runs_on_a_wav_and_a_pno2_tap(tmp_path: Path) -> None:
     res = wba.compare(wav, tap, "t")
     m = wba.metrics(res)
     assert m is not None and m[1] < 6.0
+
+
+def test_main_rejects_an_unknown_program_name(tmp_path: Path) -> None:
+    import pytest
+
+    with pytest.raises(SystemExit):
+        wba.main(
+            ["--ns4", "x", "--tables", "x", "--programs", str(tmp_path), "--taps", str(tmp_path),
+             "--work", str(tmp_path / "w"), "--only", "No Such Program"]
+        )  # fmt: skip

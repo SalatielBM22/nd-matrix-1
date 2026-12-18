@@ -58,7 +58,9 @@ def render(ns4: str, prog: Path, flags: list[str], wav: Path) -> None:
     """One `ns4 render-patch` at key 60, velocity 100, 24000 frames, held 12000."""
     cmd = [ns4, "render-patch", str(prog), "--note", "60", "--velocity", "100"]
     cmd += ["--frames", "24000", "--hold", "12000", *flags, "--wav", str(wav)]
-    subprocess.run(cmd, check=True, capture_output=True)
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode != 0:
+        raise SystemExit(f"ns4 render-patch failed for {prog}:\n{r.stderr}")
 
 
 def digest(path: Path) -> str:
@@ -86,7 +88,7 @@ def mean(xs: list[float]) -> float:
 def summarize(rows: list[dict]) -> dict:
     """Aggregate over programs the flag changes, that sound in both renders and score differently.
 
-    A program whose two arms score the same (the LLE record is below the floor, Calling Whl) does
+    A program whose two arms score the same (the bank barely moves the render, Calling Whl) does
     not discriminate and is left out.
 
     Each row has `changed`, `placeholder` and `bank` (the `metrics` tuples or None). Direction is
@@ -122,6 +124,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", type=Path)
     ap.add_argument("--only", action="append", default=[], help="program name; repeat")
     ns = ap.parse_args(argv)
+    unknown = set(ns.only) - {n for _, n in PROGRAMS}
+    if unknown:
+        ap.error(f"unknown program(s) in --only: {sorted(unknown)}")
     ns.work.mkdir(parents=True, exist_ok=True)
     rows = []
     print("program | wav same | placeholder: 2-20k, shape | bank: 2-20k, shape")
@@ -130,6 +135,8 @@ def main(argv: list[str] | None = None) -> int:
         tap = ns.taps / tap_dir_name(name) / "PNO2_tap.f32"
         if ns.only and name not in ns.only:
             continue
+        if not tap.exists():
+            ap.error(f"missing capture {tap}")
         wav_p, wav_b = (
             ns.work / f"{tap_dir_name(name)}_ph.wav",
             ns.work / f"{tap_dir_name(name)}_fw.wav",
