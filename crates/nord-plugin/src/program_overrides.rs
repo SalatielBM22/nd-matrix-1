@@ -51,6 +51,9 @@ pub const MOD1_RATE_DEFAULT_HZ: f32 = 4.0;
 /// Default of `fxy_mod1_ped_pos_n` (`LayerFxChain::new`: 0.5), same check.
 pub const MOD1_PED_POS_DEFAULT: f32 = 0.5;
 
+/// "No host PED POS chosen" marker in `pos_chosen` (a NaN pattern, never a knob value).
+const NO_POS: u32 = u32::MAX;
+
 const TOUCH_BIT: u32 = 1;
 
 /// Mod 1 flags sit above the Touch bit and the seven Mod 2 bits.
@@ -100,6 +103,9 @@ pub struct ProgramOverrides {
     /// Last host Mod 1 (type, rate, variation, PED) per layer, and the last PED POS.
     mod1_last: [[AtomicU32; 4]; FX_LAYERS],
     pos_last: [AtomicU32; FX_LAYERS],
+    /// The PED POS the host last moved per layer (bits), `NO_POS` until it moved: reapplied when
+    /// the engine is rebuilt, because the value no longer changes then.
+    pos_chosen: [AtomicU32; FX_LAYERS],
 }
 
 impl Default for ProgramOverrides {
@@ -117,6 +123,7 @@ impl Default for ProgramOverrides {
                 ]
             }),
             pos_last: std::array::from_fn(|_| AtomicU32::new(MOD1_PED_POS_DEFAULT.to_bits())),
+            pos_chosen: std::array::from_fn(|_| AtomicU32::new(NO_POS)),
             mod2_last: std::array::from_fn(|_| {
                 [
                     AtomicU32::new(0),
@@ -181,7 +188,23 @@ impl ProgramOverrides {
     /// `true` once when the host PED POS of `layer` differs from the last value seen: the host
     /// position then replaces the pedal-driven one (event driven, like the pedal itself).
     pub fn ped_pos_moved(&self, layer: usize, pos: f32) -> bool {
-        self.pos_last[layer].swap(pos.to_bits(), Relaxed) != pos.to_bits()
+        let moved = self.pos_last[layer].swap(pos.to_bits(), Relaxed) != pos.to_bits();
+        if moved {
+            self.pos_chosen[layer].store(pos.to_bits(), Relaxed);
+        }
+        moved
+    }
+
+    /// Puts the PED POS the host last moved into a freshly built engine (reset, sample rate
+    /// change): the host value is unchanged then, so `ped_pos_moved` would stay false and the
+    /// knob and the Wah would disagree. A program load clears the choice (`rebaseline`).
+    pub fn reapply_ped_pos(&self, engine: &mut nord_core::engine::Stage4Engine) {
+        for (chosen, fx) in self.pos_chosen.iter().zip(engine.fx_chains.iter_mut()) {
+            let bits = chosen.load(Relaxed);
+            if bits != NO_POS {
+                fx.mod1_ped_pos = f32::from_bits(bits);
+            }
+        }
     }
 
     /// The host Mod 2 values (type, rate, variation) of `layer` replace the program's.
@@ -207,6 +230,7 @@ impl ProgramOverrides {
             for (last, v) in slots.iter().zip(mod1_values(params, layer)) {
                 last.store(v, Relaxed);
             }
+            self.pos_chosen[layer].store(NO_POS, Relaxed);
             self.pos_last[layer].store(
                 params.layer_fx_sharing.layers[layer]
                     .mod1_ped_pos
@@ -252,6 +276,20 @@ mod tests {
         assert!(!o.mod2_overrides(0) && !o.mod2_overrides(6));
     }
 
+    #[test]
+    fn a_program_load_forgets_the_chosen_ped_pos() {
+        let p = Stage4Params::default();
+        let o = ProgramOverrides::default();
+        assert!(o.ped_pos_moved(2, 0.9));
+        let mut e = nord_core::engine::Stage4Engine::new(48_000.0);
+        o.reapply_ped_pos(&mut e);
+        assert_eq!(e.fx_chains[2].mod1_ped_pos, 0.9);
+        assert_eq!(e.fx_chains[3].mod1_ped_pos, 0.5, "only the moved layer");
+        o.rebaseline(&p);
+        let mut fresh = nord_core::engine::Stage4Engine::new(48_000.0);
+        o.reapply_ped_pos(&mut fresh);
+        assert_eq!(fresh.fx_chains[2].mod1_ped_pos, 0.5);
+    }
     #[test]
     fn rebaseline_clears_overrides_and_takes_current_values() {
         let mut p = Stage4Params {
