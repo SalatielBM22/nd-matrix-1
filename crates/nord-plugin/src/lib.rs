@@ -19,6 +19,8 @@ pub mod fx_params;
 pub mod fx_selectors;
 pub mod fx_sharing_params;
 pub mod fx_variation_params;
+#[cfg(test)]
+mod level_rearm_tests;
 pub mod library_host;
 #[cfg(test)]
 mod library_off_tests;

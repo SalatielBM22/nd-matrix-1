@@ -67,16 +67,50 @@ impl Stage4Params {
     }
 
     /// The master compressor and the seven layer levels, scaled by the master level.
+    ///
+    /// Without a loaded program every level is written from the host. After a load only the
+    /// parameters the host moved are written (D328): a moved level replaces its own layer's
+    /// level, a moved master level scales the other layers' stored levels by its change, and
+    /// everything else keeps the program's value.
     pub(crate) fn sync_levels(&self, engine: &mut Stage4Engine) {
-        engine.master_bus.compressor_amount = self.master_compressor.value();
+        use crate::program_hold::{level_layer_bit, LEVEL_COMPRESSOR, LEVEL_MASTER};
         let master_gain = self.master_level.value();
-        engine.layer_levels[0].base = self.organ_a_level.value() * master_gain;
-        engine.layer_levels[1].base = self.organ_b_level.value() * master_gain;
-        engine.layer_levels[2].base = self.piano_a_level.value() * master_gain;
-        engine.layer_levels[3].base = self.piano_b_level.value() * master_gain;
-        engine.layer_levels[4].base = self.synth_a_level.value() * master_gain;
-        engine.layer_levels[5].base = self.synth_b_level.value() * master_gain;
-        engine.layer_levels[6].base = self.synth_c_level.value() * master_gain;
+        let levels = [
+            self.organ_a_level.value(),
+            self.organ_b_level.value(),
+            self.piano_a_level.value(),
+            self.piano_b_level.value(),
+            self.synth_a_level.value(),
+            self.synth_b_level.value(),
+            self.synth_c_level.value(),
+        ];
+        let Some(moved) = self.program_hold.levels_moved() else {
+            engine.master_bus.compressor_amount = self.master_compressor.value();
+            for (slot, level) in engine.layer_levels.iter_mut().zip(levels) {
+                slot.base = level * master_gain;
+            }
+            return;
+        };
+        if moved & LEVEL_COMPRESSOR != 0 {
+            engine.master_bus.compressor_amount = self.master_compressor.value();
+        }
+        let seen = self.program_hold.master_seen(master_gain);
+        let ratio = if seen > 1e-4 {
+            master_gain / seen
+        } else {
+            master_gain
+        };
+        let master_moved = moved & LEVEL_MASTER != 0 && master_gain != seen;
+        for (i, (slot, level)) in engine.layer_levels.iter_mut().zip(levels).enumerate() {
+            if moved & level_layer_bit(i) != 0 {
+                slot.base = level * master_gain;
+            } else if master_moved {
+                slot.base *= ratio;
+            }
+        }
+        if master_moved {
+            self.program_hold.set_master_seen(master_gain);
+        }
     }
 
     /// Organ model, drawbars, percussion and rotary.
