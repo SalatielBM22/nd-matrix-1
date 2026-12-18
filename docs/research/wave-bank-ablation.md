@@ -1,7 +1,7 @@
 # Ablation of the firmware WAVE bank (D127) against the PNO core 2 voice window of the LLE
 
 - **Checked:** 2026-12-17 (base `main` @ `b44122530`, OS v1.66, includes D317 P-block words).
-- **Sources (local, never committed):** `Update Nord Stage 4 OS v1.66.exe` (the `NS4_WAVE_TABLES` image), `target/fw_unpacked/bank0_{CODE,SRAM}.bin`, `target/oled/eeprom.bin`, `target/PNO/core2_sram.bin`, `Nord Stage 4 Factory Restore RevK v1.66.ns4b`, the 10 factory programs under `factory_programs/Program`, `ns4` and `sharc-live` built from this checkout. Tools: `tools/arm_dsp_live.py --capture-tap`, `tools/lle_band_compare.py`, new `tools/wave_bank_ablation.py` (tests: `tools/tests/test_wave_bank_ablation.py`). Background: D127, D303, D317, [treble-and-wavetable-lle](treble-and-wavetable-lle.md), [wave-lle-p-words](wave-lle-p-words.md), [wavetable-window-scale](wavetable-window-scale.md), [firmware-flag-audit](firmware-flag-audit.md) row `synth_wave_bank`. Method and format follow [synth-osc-env-morph-ablation](synth-osc-env-morph-ablation.md) (PR 926).
+- **Sources (local, never committed):** `Update Nord Stage 4 OS v1.66.exe` (the `NS4_WAVE_TABLES` image), `target/fw_unpacked/bank0_{CODE,SRAM}.bin`, `target/oled/eeprom.bin`, `target/PNO/core2_sram.bin`, `Nord Stage 4 Factory Restore RevK v1.66.ns4b`, the 10 factory programs under `factory_programs/Program`, `ns4` and `sharc-live` built from this checkout. Tools: `tools/arm_dsp_live.py --capture-tap`, `tools/lle_band_compare.py`, new `tools/wave_bank_ablation.py` (tests: `tools/tests/test_wave_bank_ablation.py`). Background: D127, D303, D317, [treble-and-wavetable-lle](treble-and-wavetable-lle.md), [wave-lle-p-words](wave-lle-p-words.md), [wavetable-window-scale](wavetable-window-scale.md), [firmware-flag-audit](firmware-flag-audit.md) row `synth_wave_bank`. Method and format follow the `--synth-osc-env-morph` ablation (PR 926, `docs/research/synth-osc-env-morph-ablation.md` once merged).
 - **Question:** against the LLE, is the native render with the firmware WAVE bank (the flip candidate) closer than with the 64-table placeholder (today's default when `NS4_WAVE_TABLES` is unset), per program and in total, and does the evidence support flipping? Nothing was flipped.
 
 Tags follow `.agents/rules/provenance-in-code.md`.
@@ -43,6 +43,8 @@ Determinism: a fresh 300 tick capture of Broken Chip is byte-identical to the 20
 `2-20k` and `shape` in dB, native minus LLE (lower is closer). "bank closer" is per metric.
 
 ### 3.1 Window 1500 ticks (112 ms), the 7 WAVETABLE programs
+
+A program is "not discriminating" when both scores differ by less than 0.1 dB between the arms (`TIE_DB`); it stays out of the mean.
 
 | Program | placeholder 2-20k / shape | bank 2-20k / shape | bank closer (2-20k, shape) |
 |---|---|---|---|

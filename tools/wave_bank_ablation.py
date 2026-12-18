@@ -31,6 +31,9 @@ from wav_stats import read_wav
 # (bank folder, program) of the 10 factory programs whose ARM stream uploads a wavetable to the L2
 # window (docs/research/wavetable-window-scale.md s1); the first 7 have a WAVETABLE layer, the
 # last 3 are SUPER 2..4 (the bank should not reach them; the tool reports whether the render moves).
+# Two arms whose 2-20 kHz and shape scores both differ by less than this (dB) do not discriminate.
+TIE_DB = 0.1
+
 PROGRAMS = (
     ("D", "Broken Chip"),
     ("F", "90s Organ"),
@@ -85,6 +88,11 @@ def mean(xs: list[float]) -> float:
     return sum(xs) / len(xs) if xs else 0.0
 
 
+def is_tie(a: tuple[float, float], b: tuple[float, float]) -> bool:
+    """True when both scores of the two arms are within `TIE_DB` of each other."""
+    return abs(a[0] - b[0]) < TIE_DB and abs(a[1] - b[1]) < TIE_DB
+
+
 def summarize(rows: list[dict]) -> dict:
     """Aggregate over programs the flag changes, that sound in both renders and score differently.
 
@@ -97,7 +105,10 @@ def summarize(rows: list[dict]) -> dict:
     sel = [
         r
         for r in rows
-        if r["changed"] and r["placeholder"] and r["bank"] and r["placeholder"] != r["bank"]
+        if r["changed"]
+        and r["placeholder"]
+        and r["bank"]
+        and not is_tie(r["placeholder"], r["bank"])
     ]
     tr_p = mean([r["placeholder"][0] for r in sel])
     tr_b = mean([r["bank"][0] for r in sel])

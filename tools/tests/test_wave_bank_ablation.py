@@ -88,3 +88,13 @@ def test_main_rejects_an_unknown_program_name(tmp_path: Path) -> None:
             ["--ns4", "x", "--tables", "x", "--programs", str(tmp_path), "--taps", str(tmp_path),
              "--work", str(tmp_path / "w"), "--only", "No Such Program"]
         )  # fmt: skip
+
+
+def test_nearly_equal_scores_are_a_tie_and_leave_the_mean() -> None:
+    rows = [
+        {"changed": True, "placeholder": (63.50, 15.68), "bank": (63.53, 15.70)},
+        {"changed": True, "placeholder": (10.0, 10.0), "bank": (4.0, 8.0)},
+    ]
+    assert wba.is_tie(rows[0]["placeholder"], rows[0]["bank"])
+    assert not wba.is_tie(rows[1]["placeholder"], rows[1]["bank"])
+    assert wba.summarize(rows)["programs"] == 1
