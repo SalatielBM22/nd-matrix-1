@@ -347,18 +347,18 @@ pub fn sync_modern_from_params(
     modern: &mut nord_gui::modern_ui::ModernUiState,
     s: &mut Stage4PanelState,
 ) {
-    if let Some(v) = idx.plain("prog_transpose") {
+    if let Some(v) = idx.shown("prog_transpose") {
         modern.transpose = (v.round() as i32).clamp(-6, 6) as i8;
     }
-    if let Some(v) = idx.plain("layer_scene_ii") {
+    if let Some(v) = idx.shown("layer_scene_ii") {
         modern.scene_ii = v >= 0.5;
     }
-    if let Some(v) = idx.plain("split_enabled") {
+    if let Some(v) = idx.shown("split_enabled") {
         s.split_active = v >= 0.5;
     }
     // Scanner of Organ A: on/off follows the host; the mode follows any non-Off value and is
     // kept across an off/on toggle.
-    if let Some(v) = idx.plain("organx_scanner_1") {
+    if let Some(v) = idx.shown("organx_scanner_1") {
         let mode = crate::organ_params::scanner_from_index(v.round() as i32);
         s.scanner_on = mode != nord_core::organ::ScannerMode::Off;
         if s.scanner_on {
