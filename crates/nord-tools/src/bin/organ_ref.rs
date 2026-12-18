@@ -31,7 +31,7 @@
 //! --out PREFIX        writes PREFIX.wav (float32 stereo) and PREFIX.csv (index,L,R)
 //! ```
 use nord_core::organ::{
-    drawbar_gain_law, DrawbarLaw, OrganLayer, OrganModel, RotarySpeed, ScannerMode,
+    drawbar_gain_law, DrawbarLaw, OrganLayer, OrganModel, OutputLevel, RotarySpeed, ScannerMode,
     ToneWheelSource, WeightMode,
 };
 use std::fmt::Write as _;
@@ -158,6 +158,8 @@ fn render_layer(o: &Opts) -> Vec<[f32; 2]> {
     if o.mode == "b3" {
         organ.model = OrganModel::B3;
         organ.tonewheel_source = ToneWheelSource::B3Wheels;
+        // the oracle comparison is at the generator's own level: D225 puts K on B3Wheels by default
+        organ.output_level = OutputLevel::Legacy;
         organ.key_click_enabled = false;
     }
     organ.drawbars = o.drawbars;

@@ -23,7 +23,7 @@ Implemented in [`crates/nord-core/src/organ/`](../../crates/nord-core/src/organ/
 
 | Model Enum | Panel Name | Synthesis Architecture |
 |---|---|---|
-| `B3` | **B3** | 91 phase-locked spinning tonewheels, harmonic foldback, key click, 2nd/3rd percussion, C1–C3/V1–V3 scanner vibrato |
+| `B3` | **B3** | 91 phase-locked spinning tonewheels, harmonic foldback, key click, 2nd/3rd percussion, C1–C3/V1–V3 scanner vibrato; firmware source `ToneWheelSource::B3Wheels` is the model default since D225 (generator `0x121BBE`, section 3.1.6; `--legacy-b3` restores the float path) |
 | `Vox` | **Vox** | Vox Continental 12-oscillator top-octave divider (`16'`, `8'`, `4'`, `II`, `III`, `IV`, Sine + Reed/Triangle filter waves); firmware source `ToneWheelSource::Vox` is the model default since D292 (84 note oscillators, section 3.1.7; `--legacy-vox` restores the float path) |
 | `Farf` | **Farf** | Farfisa Compact transistor divider with multi-tab bandpass registers and high-boost brilliance |
 | `Pipe1` | **Pipe 1** | Pure liturgical Principal/Flute pipe voicing with subtle wind chiff transient |
@@ -65,7 +65,7 @@ Each octave doubles the number of teeth on the rotating wheel (`2, 4, 8, 16, 32,
 | Model | Default source | Explicit `Firmware` | Explicit `Legacy` |
 |---|---|---|---|
 | Pipe1, Pipe2 | `Firmware` (bank; no B3 pickup calibration or crosstalk) | bank | gear-ratio sine |
-| B3 (and B3 Bass mode) | `Legacy` (tone source not located) | bank, experiment only (attribution disproved) | gear-ratio sine |
+| B3 (and B3 Bass mode) | `B3Wheels` (D225; `--legacy-b3` selects the gear-ratio sine) | bank, experiment only (attribution disproved) | gear-ratio sine |
 | Farfisa | `Legacy` | falls back to `Legacy` (no 92-wheel bank) | gear-ratio sine |
 | Vox | `Vox` (D292) | falls back to `Vox`; `--legacy-vox` selects the gear-ratio sine | 84 note oscillators, section 3.1.7 |
 
@@ -199,7 +199,7 @@ Against the oracle (`python tools/organ_weight_compare.py`, ARM key-down / key-o
 
 ### 3.1.6 B3 generator wheels (`ToneWheelSource::B3Wheels`, `b3_wheels.rs`)
 
-Opt-in tone source of the `B3` model, from the PNO core 1 generator `0x121BBE` ([b3-generator](../research/b3-generator.md), [b3-tone-source](../research/b3-tone-source.md)). One wheel per MIDI note (wheel `w` = note `24 + w`), `u32` phase, per-note table with linear interpolation.
+Default tone source of the `B3` model since D225 (opt out with `--legacy-b3`), from the PNO core 1 generator `0x121BBE` ([b3-generator](../research/b3-generator.md), [b3-tone-source](../research/b3-tone-source.md)). One wheel per MIDI note (wheel `w` = note `24 + w`), `u32` phase, per-note table with linear interpolation.
 
 | Item | Law | Tag |
 |---|---|---|
@@ -215,7 +215,7 @@ Processor tail (`b3_tail.rs`, [organ-b3-tail](../research/organ-b3-tail.md)): th
 
 Oracle chords on the corrected state ([b3-tail-bootstate](../research/b3-tail-bootstate.md) s2): C4 E4 G4 at 8888 and C4 E4 A5 at 8888 every line within 0.54 dB (fundamentals within 0.13 dB); C3 C#4 E6 every line within 0.9 dB except wheel 36 h2 on wheel 48 (-5.55 dB) and wheel 49 (-1.72 dB), the start-phase lines. Superseded earlier state (kept for the record, [organ-b3-tail](../research/organ-b3-tail.md) section 4): C4 E4 G4 at 8888 10 of 13 line frequencies within 1 dB (rms 0.75 dB, max 1.5 dB; before the tail +12.7 to +31.8 dB, of which 8.2 dB was a replay artefact); C4 E4 A5 8 of 13; C3 C#4 E6 6 of 11 (wheel 36 h2 on wheel 48 is a start-phase line, +6.3 dB); a single-footage chord 2 of 2 (rms 0.53 dB). Remaining errors are multi-write `A` words of the 5 1/3' and 4' items, the start phase of coincident lines and the interpolated `W` of key 67. Hardware clip (`organ_b3`): with the weights only RMS gap +14.9 to +3.1 dB, clipping 10.3 % to 0.022 %, score 4.76; with the tail of the earlier state the mid band was 11.9 dB low and the score 8.07; with the corrected tail the mid band is -1.1 dB but RMS is +8.0 dB and the score 5.54 against 4.83 for the default, so the source stays opt-in (D22, [b3-tail-bootstate](../research/b3-tail-bootstate.md) s3).
 
-Not modelled (why it stays opt-in): the phase and transients of the tail, the multi-write `A` words, the key dependence of the taper of the footages 2 2/3' and up (one ratio each), the percussion on the shared wheels (the key-down's fourth write is not a drawbar item in the oracle chord), the scanner line box. The drawbar bus of the legacy path is replaced on this source by the weight sum; key click, scanner and rotary run unchanged on it with a flat pickup (1.0, no `pickup_calibration`). The default render hash is unchanged (`render_hash`: 25baa387b0219c08 before and after).
+Not modelled (open after the D225 flip): the phase and transients of the tail, the multi-write `A` words, the key dependence of the taper of the footages 2 2/3' and up (one ratio each), the percussion on the shared wheels (the key-down's fourth write is not a drawbar item in the oracle chord), the scanner line box. The drawbar bus of the legacy path is replaced on this source by the weight sum; key click, scanner and rotary run unchanged on it with a flat pickup (1.0, no `pickup_calibration`). The B3 default flip (D225, [b3-flip-decision](../research/b3-flip-decision.md)) takes this source with the firmware level law `K = 2.8` (section 3.1.9) and the engine rotary; the firmware Leslie and its tail are not part of it (D128, D306). Tags of the flipped values: generator pitch ladder and wheel tables VERIFIED (above), `K` EMPIRICAL (three clips), `legacy_b3` is the pre-D225 render. `render_hash` re-baselined in the flip PR.
 
 ### 3.1.7 Vox note bank (`ToneWheelSource::Vox`, `vox_bank.rs`, `vox_shaper.rs`, `vox_output.rs`, `vox_source.rs`, `vox_layer.rs`)
 
@@ -331,7 +331,7 @@ K               = 2.8 (+8.9 dB)                                    EMPIRICAL thr
 
 | `OutputLevel` | Behaviour |
 |---|---|
-| `ModelDefault` (default) | `Firmware` for Pipe1 / Pipe2 on the firmware bank (`WeightMode::Firmware` weights, `K`, squared layer level in the engine), `Legacy` for every other source |
+| `ModelDefault` (default) | `Firmware` for Pipe1 / Pipe2 on the firmware bank (`WeightMode::Firmware` weights, `K`, squared layer level in the engine), for Vox on the Vox source (D292) and for B3 on the `B3Wheels` source (D225, `K = 2.8`, squared layer level); `Legacy` for every other source |
 | `Legacy` | the built-in levels: Legacy drawbar bus 0.08 (`LEGACY_BUS_OVER_UNIT` = +14.39 dB over the ARM weight unit), the Vox boot swell word 0.6199, layer level linear |
 | `Firmware` | `K` = 2.8 on the weight mix / `B3Wheels` sum, the Vox word replaced by its own `VOX_BUS_GAIN` = 1.7 (EMPIRICAL, one clip; per-note fits 1.59 and 1.79; reads +0.6 / -0.4 dB against the clip, D292) (the engine pedal is the swell), layer level squared (`Stage4Engine::render_frame`) |
 
@@ -366,7 +366,7 @@ Each key routes 9 contact switches to the 9 drawbar buses (`0..=8` level steps).
 
 ### 3.3.1 POLY percussion, Preset / Drawbar Live, shared vibrato (manual p.20-21, OS v1.6x)
 
-All three are opt-in; defaults reproduce the previous render bit for bit (`render_hash` and the golden tests are unchanged).
+All three are opt-in; defaults reproduce the previous render bit for bit (these three do not move `render_hash`; the B3 default flip of D225 does, section 3.1.6).
 
 | Feature | Engine field / method | Behaviour | Status |
 |---|---|---|---|

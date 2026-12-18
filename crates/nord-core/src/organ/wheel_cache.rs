@@ -98,6 +98,8 @@ mod tests {
     fn a_layer_in_lockstep_gets_the_same_output_from_the_shared_waveforms() {
         let mut a = OrganLayer::new(48_000.0);
         let mut b = OrganLayer::new(48_000.0);
+        a.legacy_b3 = true; // the shared sine waveforms are the Legacy path's (D225 opt-out)
+        b.legacy_b3 = true;
         for n in [48, 60, 64, 72] {
             a.note_on(n);
             b.note_on(n);
@@ -140,6 +142,8 @@ mod tests {
     fn diverged_phases_fall_back_to_the_layers_own_waveforms() {
         let mut a = OrganLayer::new(48_000.0);
         let mut b = OrganLayer::new(48_000.0);
+        a.legacy_b3 = true; // the shared sine waveforms are the Legacy path's (D225 opt-out)
+        b.legacy_b3 = true;
         b.bend_ratio = 1.01;
         b.note_on(60);
         a.note_on(60);

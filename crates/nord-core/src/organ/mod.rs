@@ -217,6 +217,9 @@ pub struct OrganLayer {
     /// Opt-out of the Vox firmware default (D292): the Vox model keeps the pre-D285 `Legacy` float
     /// path and level while `tonewheel_source` is `ModelDefault`. Default `false`.
     pub legacy_vox: bool,
+    /// Opt-out of the B3 firmware default (D225): the B3 model keeps the `Legacy` float path and
+    /// level while `tonewheel_source` is `ModelDefault`. Default `false`.
+    pub legacy_b3: bool,
     /// Key-click transient on key-down / key-up (default on; off for oracle comparisons).
     pub key_click_enabled: bool,
     /// Global Sound/System menu settings (defaults are exact no-ops).
@@ -331,6 +334,7 @@ impl OrganLayer {
             weight_level: 1.0,
             output_level: OutputLevel::default(),
             legacy_vox: false,
+            legacy_b3: false,
             key_click_enabled: true,
             globals: OrganGlobals::default(),
             bend_cents: 0.0,
@@ -652,6 +656,7 @@ mod tests {
     fn drawbar_law_changes_level_of_a_half_open_bar() {
         let render = |law: DrawbarLaw| {
             let mut o = OrganLayer::new(48_000.0);
+            o.legacy_b3 = true; // the Legacy drawbar gains (D225 opt-out)
             o.drawbar_law = law;
             o.drawbars = [0, 0, 4, 0, 0, 0, 0, 0, 0];
             o.percussion_enabled = false;

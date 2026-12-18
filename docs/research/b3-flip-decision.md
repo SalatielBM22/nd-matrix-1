@@ -1,5 +1,7 @@
 # B3Wheels default flip (D225): per-program evidence, why five programs read dark, and a recommendation
 
+**Status 2026-12-17:** the owner approved the flip and it is applied as recommended in section 3 (`B3Wheels` + `K`, engine rotary, no firmware Leslie or tail; opt-out `--legacy-b3`). The table below was measured before the flip; the `default` column of [data/b3-flip-table.csv](data/b3-flip-table.csv) is now the flipped default (equal to `b3w_k`) and `legacy_b3` is the old default (`+0.52` / `+7.63`). The `b3w`, `b3w_les` and `b3w_les_tail` columns are pinned to `K = 1` with `--organ-level legacy`. Recorded in [D225](../DECISIONS.md#d225-organ-presence-gap-re-run-on-the-merged-note-stream-b3wheels-stays-opt-in-flip-criterion-proposed).
+
 - **Checked:** 2026-12-16
 - **Sources (local, never committed):** `C:/tmp/leslie_census/w_NN/wav` (LLE `pno1` captures of the 16 B3 programs, OS v1.66, D304), `ns4 render-patch` of this tree (release), `NS4_LESLIE_TAIL` file from `tools/fx_leslie_tail.py`, [b3-leslie-fir-tail](b3-leslie-fir-tail.md) and its [census](data/b3-leslie-tail-census.csv). Convention of `compare_core_lle.py`: one note C4 velocity 100, mono, held `0.0875..0.2375 s`, LLE DAC = host `x` + 6.02 dB, share = `10 log10(E 2-8 kHz / E 20 Hz..21 kHz)`. Measured with [`tools/b3_flip_table.py`](../../tools/b3_flip_table.py); numbers in [data/b3-flip-table.csv](data/b3-flip-table.csv).
 - **Question:** (1) why `Reggae`, `70s Rock`, `Praise Split`, `The Gospel II` and `Squabble` read too dark against the LLE once the 370-tap tail is on, while the other 11 B3 programs do not; (2) is there a wiring or parameter cause to fix; (3) what does the owner need to decide the `B3Wheels` default flip of D225.
@@ -59,7 +61,7 @@ Programs without a `pno1` LLE lane (rows marked "no LLE") are B3 layers inside o
 
 The `-13.23`, `+8.44`, `-9.10` and `+5.18` rows reproduce the [tail census](b3-leslie-fir-tail.md) to the second decimal.
 
-## 3. Recommendation for the owner (no default is changed here)
+## 3. Recommendation for the owner (applied by the flip, see the status above)
 
 1. **If `B3Wheels` is flipped, flip it with `K`** (`--organ-level firmware` resolving for `B3Wheels`, as D225's criterion already says) and **with the engine rotary**: `b3w + K` is within `0.13` dB of the tail row on mean level (`-1.65` against `-1.78`, MAE `3.85` against `2.97`) and the best `B3Wheels` row on share without the two outliers (`-2.05`, MAE `2.76` against `+5.10` / `6.02` for `default`).
 2. **Do not make `--leslie firmware` + tail part of that flip.** The tail moves the mean level error by `-0.13` dB against `b3w + K` and gives no share gain (`+1.14` against `+1.18`, MAE `6.29` against `5.38`), costs 71 M MAC/s, and its coefficients are a local boot capture (D128, D306), so a default cannot depend on it.
