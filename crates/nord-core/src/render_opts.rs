@@ -486,8 +486,10 @@ pub struct FirmwareOptions {
     /// `--synth-settled-rates`: `SynthLayer::settled_rates` (the settled envelope rate tables on the
     /// default strip chain, D212 / D237). Strip chain only.
     pub synth_settled_rates: bool,
-    /// `--synth-osc-env-morph`: `Stage4Engine::synth_osc_env_morph` (the Osc Env Amount morph of
-    /// the synth layers is played, firmware law, D206; needs the firmware morph, on by default).
+    /// `--synth-osc-env-morph` / `--legacy-synth-osc-env-morph`: `Stage4Engine::synth_osc_env_morph`
+    /// (the Osc Env Amount morph of the synth layers is played and Env To Pitch follows the firmware
+    /// law, D206 / D217; needs the firmware morph; on by default since D322, owner approval
+    /// 2026-12-17 on oracle evidence only; `--legacy-synth-osc-env-morph` and `--legacy-all` turn it off).
     pub synth_osc_env_morph: bool,
     /// `--synth-knob-laws` / `--no-synth-knob-laws`: `SynthLayer::knob_laws` (the strip chain takes
     /// the envelope rate indices straight from the stored knobs, `index = knob - 64`, VERIFIED
@@ -597,7 +599,7 @@ impl Default for FirmwareOptions {
             synth_ladder_law: true,
             synth_fw_adr_law: false,
             synth_settled_rates: false,
-            synth_osc_env_morph: false,
+            synth_osc_env_morph: true,
             synth_knob_laws: true,
             synth_wave_bank: false,
             synth_fw_fm: false,
@@ -715,7 +717,7 @@ impl FirmwareOptions {
             synth_ladder_law: true,
             synth_fw_adr_law: false,
             synth_settled_rates: false,
-            synth_osc_env_morph: false,
+            synth_osc_env_morph: true,
             synth_knob_laws: true,
             synth_wave_bank: false,
             synth_fw_fm: false,
@@ -898,6 +900,9 @@ impl FirmwareOptions {
         o.synth_fw_adr_law |= has("--synth-fw-adr-law");
         o.synth_settled_rates |= has("--synth-settled-rates");
         o.synth_osc_env_morph |= has("--synth-osc-env-morph");
+        if has("--legacy-synth-osc-env-morph") {
+            o.synth_osc_env_morph = false;
+        }
         if let Some(v) = value("--synth-unison-gain") {
             let u: f32 = v
                 .parse()
@@ -989,6 +994,11 @@ impl FirmwareOptions {
         if has("--legacy-compressor-row") {
             o.fx.compressor_row = false;
         }
+        // D325: the firmware LP24 / HP24 pair is on in the engine default; `--legacy-lp24` restores
+        // the engine's biquad pairs.
+        if has("--legacy-lp24") {
+            o.fx.lp24 = false;
+        }
         o.fx.mod1_unit_calls |= has("--mod1-unit-calls");
         o.fx.compressor_first |= has("--fx-compressor-first");
         o.fx.mod_fx_laws |= has("--mod-fx-laws");
@@ -1049,6 +1059,8 @@ impl FirmwareOptions {
             c.firmware_fx.merge_on(&self.fx);
             // On in the engine default (D187): `--legacy-compressor-row` has to switch it off.
             c.firmware_fx.compressor_row = self.fx.compressor_row;
+            // On in the engine default (D325): `--legacy-lp24` and `--legacy-fx-ports` switch it off.
+            c.firmware_fx.lp24 = self.fx.lp24;
             // The parity ports are on in the engine default (D163, D173), so the opt-outs
             // (`--legacy-fx-ports`, `--legacy-mod2`) have to switch them off.
             if self.legacy_pump {
@@ -1574,8 +1586,8 @@ impl FirmwareOptions {
         if self.synth_settled_rates {
             parts.push("settled-rates".into());
         }
-        if self.synth_osc_env_morph {
-            parts.push("osc-env-morph".into());
+        if !self.synth_osc_env_morph {
+            parts.push("legacy-osc-env-morph".into());
         }
         if let Some(m) = self.synth_unison_gain_milli {
             parts.push(format!("synth-unison-gain={:.3}", f32::from(m) / 1000.0));
@@ -1614,6 +1626,14 @@ impl FirmwareOptions {
         }
         if !self.fx.compressor_row && self.fx.compressor && FirmwareFx::DEFAULT.compressor_row {
             parts.push("legacy-compressor-row".into());
+        }
+        if !self.fx.lp24
+            && FirmwareFx::DEFAULT.lp24
+            && !parts
+                .iter()
+                .any(|p| p == "legacy-fx-ports" || p == "legacy-mod2")
+        {
+            parts.push("legacy-lp24".into());
         }
         if self.fx.mod1_unit_calls {
             parts.push("mod1-unit-calls".into());
@@ -2111,17 +2131,21 @@ mod tests {
     }
 
     #[test]
-    fn osc_env_morph_flag_is_opt_in_and_reaches_the_engine() {
+    fn osc_env_morph_flag_is_the_default_and_the_legacy_flag_turns_it_off() {
+        // D322: default on, also in --firmware-all; --legacy-all and the opt-out clear it.
         let d = FirmwareOptions::default();
-        assert!(!d.synth_osc_env_morph && !FirmwareOptions::firmware_all().synth_osc_env_morph);
+        assert!(d.synth_osc_env_morph && FirmwareOptions::firmware_all().synth_osc_env_morph);
+        assert!(!FirmwareOptions::legacy_all().synth_osc_env_morph);
         assert!(!d.summary().contains("osc-env-morph"));
         let o = FirmwareOptions::from_args(&["--synth-osc-env-morph".into()]).unwrap();
-        assert!(o.synth_osc_env_morph && o.summary().contains("osc-env-morph"));
-        let mut e = Stage4Engine::new(48_000.0);
-        o.apply_to(&mut e);
-        assert!(e.synth_osc_env_morph);
+        assert!(o.synth_osc_env_morph, "the old opt-in flag stays accepted");
+        let l = FirmwareOptions::from_args(&["--legacy-synth-osc-env-morph".into()]).unwrap();
+        assert!(!l.synth_osc_env_morph && l.summary().contains("legacy-osc-env-morph"));
         let mut e = Stage4Engine::new(48_000.0);
         d.apply_to(&mut e);
+        assert!(e.synth_osc_env_morph);
+        let mut e = Stage4Engine::new(48_000.0);
+        l.apply_to(&mut e);
         assert!(!e.synth_osc_env_morph);
     }
 

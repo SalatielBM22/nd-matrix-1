@@ -151,8 +151,10 @@ pub struct Stage4Engine {
     /// Controller weights follow the ARM law `v / 128` (full at 127) and the five extra synth
     /// morph targets play (D159). Default on since D166; `--legacy-morph` restores `v / 127`.
     pub firmware_morph: bool,
-    /// Opt-in (default off, `--synth-osc-env-morph`, D206): play the Osc Env Amount morph slot of
-    /// the synth layers (`synth_morph.rs`). Needs `firmware_morph`.
+    /// Default on since D322 (owner approval 2026-12-17, oracle evidence only; `--synth-osc-env-morph`
+    /// D206, `--legacy-synth-osc-env-morph` and `--legacy-all` turn it off): play the Osc Env Amount
+    /// morph slot of the synth layers (`synth_morph.rs`) and the firmware Env To Pitch law
+    /// (`48 word level` semitones; VERIFIED against the ORG core 2 oracle, D217 / D222 / D311, ablation 2026-12-17: no hardware clip). Needs `firmware_morph`.
     pub synth_osc_env_morph: bool,
     pub morph_controllers: MorphControllers,
     pub scene: LayerSceneState,
@@ -268,7 +270,7 @@ impl Stage4Engine {
             synth_cutoff_morph: [MorphParameter::new(0.5); 3],
             synth_morph: [crate::synth_morph::SynthMorphSet::default(); 3],
             firmware_morph: true,
-            synth_osc_env_morph: false,
+            synth_osc_env_morph: true,
             morph_controllers: MorphControllers::default(),
             scene: LayerSceneState::default(),
             split_router: KeybedSplitRouter::default(),

@@ -127,4 +127,25 @@ mod tests {
         l.apply_exact(&mut e);
         assert!(e.fx_chains.iter().all(|c| !c.fx_rate_match()));
     }
+
+    #[test]
+    fn lp24_is_default_on_and_legacy_lp24_opts_out_through_apply_to() {
+        let d = FirmwareOptions::default();
+        assert!(d.fx.lp24 && FirmwareOptions::firmware_all().fx.lp24);
+        assert!(!FirmwareOptions::legacy_all().fx.lp24);
+        assert!(!d.summary().contains("lp24"), "{}", d.summary());
+        let mut e = Stage4Engine::new(48_000.0);
+        d.apply_to(&mut e);
+        assert!(e.fx_chains.iter().all(|c| c.firmware_fx.lp24));
+        let l = FirmwareOptions::from_args(&args(&["--legacy-lp24"])).unwrap();
+        assert!(!l.fx.lp24 && l.fx.eq && l.summary().contains("legacy-lp24"));
+        l.apply_to(&mut e);
+        assert!(e
+            .fx_chains
+            .iter()
+            .all(|c| !c.firmware_fx.lp24 && c.firmware_fx.eq));
+        // `--legacy-fx-ports` restores the engine pair too, and names itself only.
+        let p = FirmwareOptions::from_args(&args(&["--legacy-fx-ports"])).unwrap();
+        assert!(!p.fx.lp24 && !p.summary().contains("legacy-lp24"));
+    }
 }

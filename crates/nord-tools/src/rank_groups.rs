@@ -56,8 +56,9 @@ pub const SUBGROUPS: [(&str, Revert); 6] = [
     ("fx_mod1_unit_calls", |o, d| {
         o.fx.mod1_unit_calls = d.fx.mod1_unit_calls
     }),
-    // Opt-in LP24 / HP24 port (D188): the reference of `program_rank --amp-filters` carries it
-    // (`firmware_options` does not), so a flip switches the firmware stage on for the two filters.
+    // LP24 / HP24 port (D188, default since D325): the all-firmware reference carries it, so a
+    // flip against a `--legacy-lp24` (or older) baseline switches the firmware stage on for the
+    // two filters.
     ("fx_amp_lp24", |o, d| o.fx.lp24 = d.fx.lp24),
 ];
 
@@ -295,6 +296,7 @@ mod tests {
             o.fx,
             FirmwareFx {
                 compressor_row: false,
+                lp24: false, // a subgroup too (D188, D325): the flip from `pre()` leaves it off
                 ..FirmwareFx::PARITY
             }
         );
@@ -401,10 +403,11 @@ mod tests {
 
     #[test]
     fn the_lp24_flip_switches_only_the_filter_pair_on() {
-        let (firmware, base) = (firmware_options(), baseline(false, false, false));
+        // On in the default since D325: the flip is a change against `--legacy-lp24` (or older).
+        let (firmware, base) = (firmware_options(), baseline(false, true, false));
         assert!(
-            firmware.fx.lp24 && !base.fx.lp24,
-            "opt-in, in the reference only"
+            firmware.fx.lp24 && !base.fx.lp24 && baseline(false, false, false).fx.lp24,
+            "on in the default and the reference, off in the legacy baselines"
         );
         let set = parse_sets("fx_amp_lp24").unwrap();
         let o = flipped_set(&firmware, &base, &set[0]);

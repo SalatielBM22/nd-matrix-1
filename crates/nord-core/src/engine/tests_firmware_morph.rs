@@ -124,7 +124,8 @@ fn osc_env_amount_morph_plays_only_with_the_opt_in_flag_and_the_firmware_law() {
         s
     };
     let mut e = Stage4Engine::new(48_000.0);
-    assert!(!e.synth_osc_env_morph, "default off");
+    assert!(e.synth_osc_env_morph, "D322: default on");
+    e.synth_osc_env_morph = false;
     e.synth_morph[0] = set();
     wheel(&mut e, 127);
     assert_eq!(
@@ -143,4 +144,69 @@ fn osc_env_amount_morph_plays_only_with_the_opt_in_flag_and_the_firmware_law() {
     legacy.synth_morph[0] = set();
     wheel(&mut legacy, 127);
     assert_eq!(legacy.synth_a.osc_env_amount, 0.0);
+}
+
+#[test]
+fn live_osc_env_opt_out_equals_a_fresh_opt_out() {
+    // Base 21 steps, wheel +2: wheel 127 plays 23. Turning the slot off live (the flag, or the
+    // firmware morph it needs) puts 21 back, as a fresh engine built with the opt-out keeps 21.
+    let build = || {
+        let mut e = Stage4Engine::new(48_000.0);
+        let mut s = crate::synth_morph::SynthMorphSet::default();
+        s.osc_env_amount.base = (21.0 / 60.0 + 1.0) * 0.5;
+        s.osc_env_amount.delta_wheel = 2.0 / 120.0;
+        e.synth_morph[0] = s;
+        e.synth_a.osc_env_amount = 21.0 / 60.0;
+        e
+    };
+    let mut fresh = build();
+    fresh.synth_osc_env_morph = false;
+    wheel(&mut fresh, 0);
+    assert!((fresh.synth_a.osc_env_amount * 60.0 - 21.0).abs() < 1e-4);
+    for firmware_morph_off in [false, true] {
+        let mut live = build();
+        wheel(&mut live, 127);
+        assert!((live.synth_a.osc_env_amount * 60.0 - 23.0).abs() < 1e-4);
+        if firmware_morph_off {
+            live.firmware_morph = false;
+        } else {
+            live.synth_osc_env_morph = false;
+        }
+        wheel(&mut live, 0);
+        let (l, f) = (live.synth_a.osc_env_amount, fresh.synth_a.osc_env_amount);
+        assert!(
+            (l - f).abs() < 1e-6,
+            "live {l} fresh {f} (firmware_morph_off {firmware_morph_off})"
+        );
+        // a field the morph never wrote stays as it is (no program loaded: 0.0 is kept)
+        let mut never = Stage4Engine::new(48_000.0);
+        never.synth_osc_env_morph = false;
+        wheel(&mut never, 127);
+        assert_eq!(never.synth_a.osc_env_amount, 0.0);
+    }
+}
+
+#[test]
+fn a_live_edit_kept_in_a_snapshot_survives_the_osc_env_opt_out() {
+    // The edit is made after the morph wrote 23 steps and captured before the next render; the
+    // restore forgets `seen`, so the release must tell the edit from the morph's own value.
+    for firmware_morph_off in [false, true] {
+        let mut e = Stage4Engine::new(48_000.0);
+        let mut s = crate::synth_morph::SynthMorphSet::default();
+        s.osc_env_amount.base = (21.0 / 60.0 + 1.0) * 0.5;
+        s.osc_env_amount.delta_wheel = 2.0 / 120.0;
+        e.synth_morph[0] = s;
+        e.synth_a.osc_env_amount = 21.0 / 60.0;
+        wheel(&mut e, 127);
+        e.synth_a.osc_env_amount = 0.1;
+        let snap = e.capture_state();
+        if firmware_morph_off {
+            e.firmware_morph = false;
+        } else {
+            e.synth_osc_env_morph = false;
+        }
+        e.apply_state(snap);
+        e.render_frame();
+        assert_eq!(e.synth_a.osc_env_amount, 0.1, "off {firmware_morph_off}");
+    }
 }
