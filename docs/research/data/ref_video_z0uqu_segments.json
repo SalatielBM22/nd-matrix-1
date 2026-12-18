@@ -566,6 +566,109 @@
      }
     }
    ]
+  },
+  {
+   "id": "zq_a11",
+   "entry": "Program/Bank A/NS4 Palette.ns4p",
+   "engine": "A:11 organ B3 + piano + synth balance (section isolation by edits)",
+   "at_s": 2,
+   "duration_s": 16,
+   "variants": [
+    {
+     "label": "default",
+     "flags": []
+    },
+    {
+     "label": "organ-chain",
+     "flags": [
+      "--organ-level",
+      "chain"
+     ]
+    },
+    {
+     "label": "piano-chain",
+     "flags": [
+      "--firmware-piano-chain"
+     ]
+    },
+    {
+     "label": "chain-both",
+     "flags": [
+      "--organ-level",
+      "chain",
+      "--firmware-piano-chain"
+     ]
+    },
+    {
+     "label": "organ_only",
+     "flags": [],
+     "edits": {
+      "global.section_enable_i": 4
+     }
+    },
+    {
+     "label": "piano_only",
+     "flags": [],
+     "edits": {
+      "global.section_enable_i": 2
+     }
+    },
+    {
+     "label": "synth_only",
+     "flags": [],
+     "edits": {
+      "global.section_enable_i": 1
+     }
+    },
+    {
+     "label": "organ_only_chain",
+     "flags": [
+      "--organ-level",
+      "chain"
+     ],
+     "edits": {
+      "global.section_enable_i": 4
+     }
+    },
+    {
+     "label": "piano_only_pchain",
+     "flags": [
+      "--firmware-piano-chain"
+     ],
+     "edits": {
+      "global.section_enable_i": 2
+     }
+    },
+    {
+     "label": "host_levels",
+     "flags": [],
+     "edits": {
+      "organ.layer_a_level": 0.64,
+      "organ.layer_b_level": 0.0,
+      "piano.layer_a.level": 0.68,
+      "piano.layer_b.level": 0.0,
+      "synth.layer_a.level": 0.6,
+      "synth.layer_b.level": 0.0,
+      "synth.layer_c.level": 0.0
+     }
+    },
+    {
+     "label": "host_levels_chain",
+     "flags": [
+      "--organ-level",
+      "chain"
+     ],
+     "edits": {
+      "organ.layer_a_level": 0.64,
+      "organ.layer_b_level": 0.0,
+      "piano.layer_a.level": 0.68,
+      "piano.layer_b.level": 0.0,
+      "synth.layer_a.level": 0.6,
+      "synth.layer_b.level": 0.0,
+      "synth.layer_c.level": 0.0
+     }
+    }
+   ]
   }
  ],
  "pending_segments": []

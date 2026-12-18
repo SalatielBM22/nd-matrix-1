@@ -575,6 +575,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 
 **Update 2026-11-14 (synth flip).** The synth strip chain, the stage oscillators and the per-wave P table became the default of `SynthLayer::new` and `FirmwareOptions::default()` ([synth-validation](research/synth-validation.md)): over 15 hardware clips (nine Part A programs, six lesson notes) the default has mean score 4.1 against 6.6 for legacy, 9 clips better, 3 equal, 3 worse; the 9 clips never used for a fit gain 3.8 dB of score on average (7 better); no Part A clip is worse than legacy by more than 3 dB in presence or RMS. This is an EMPIRICAL exception to condition 1 (verified end to end): the oscillator P words are fitted, not read from the firmware, and the validation clips are lossy YouTube audio at an assumed velocity. The classic chain stays one switch away (`--legacy-all`, `--synth-chain legacy`, `SynthLayer::legacy`).
+- **Update 2026-12-18 (A:11 organ balance):** the owner's report that the organ of A:11 is louder than the piano in the plugin was checked against the second hardware video ([a11-organ-balance](research/a11-organ-balance.md)). With the program's levels the native organ is 11 to 29 dB under the piano and the hardware clip agrees (organ-minus-piano about -15 dB by a model's estimate, hypothesis), so no default (`--organ-level`, `K`, the B3 law) changes. The cause found is in the plugin: a moved level parameter makes `program_hold` write the host default levels (OQ57).
 
 ### D23. The firmware piano level is the default for `.npno` sounds
 
