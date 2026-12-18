@@ -164,7 +164,10 @@ impl super::OrganLayer {
                     && self.effective_tone_source() == ToneWheelSource::Firmware;
                 let vox = self.model == OrganModel::Vox
                     && self.effective_tone_source() == ToneWheelSource::Vox;
-                if pipe || vox {
+                // D225: the B3 generator carries the shared firmware bus gain `K`
+                let b3 = self.model == OrganModel::B3
+                    && self.effective_tone_source() == ToneWheelSource::B3Wheels;
+                if pipe || vox || b3 {
                     OutputLevel::Firmware
                 } else {
                     OutputLevel::Legacy
@@ -296,6 +299,9 @@ mod tests {
         o.model = OrganModel::B3;
         assert!(!o.firmware_weights(), "B3 keeps its own weight path");
         o.output_level = OutputLevel::ModelDefault;
+        // D225: B3 on the B3Wheels default takes the firmware law, the opt-out the Legacy one
+        assert_eq!(o.level_law(), OutputLevel::Firmware);
+        o.legacy_b3 = true;
         assert_eq!(o.level_law(), OutputLevel::Legacy);
         o.model = OrganModel::Pipe1;
         assert_eq!(o.level_law(), OutputLevel::Firmware);
@@ -338,6 +344,7 @@ mod tests {
             }
             e.layer_levels[0].base = 0.5;
             e.organ_a.output_level = level;
+            e.organ_a.legacy_b3 = true; // the Legacy B3 source, so only the level law differs
             e.organ_a.rotary_enabled = false;
             e.organ_a.key_click_enabled = false;
             e.handle_midi(MidiEvent::NoteOn {

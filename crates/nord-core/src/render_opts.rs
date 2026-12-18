@@ -388,6 +388,10 @@ pub struct FirmwareOptions {
     /// Vox model with the firmware note bank (tone word, `0x12272D` / `0x1229B3`) at the firmware
     /// level law (`K = 1.7`, EMPIRICAL). `--legacy-all` sets it, `--firmware-all` clears it.
     pub legacy_vox: bool,
+    /// `--legacy-b3`: `OrganLayer::legacy_b3`, the opt-out of the D225 default that renders the B3
+    /// model with the `B3Wheels` generator at the firmware level law (`K = 2.8`, EMPIRICAL).
+    /// `--legacy-all` sets it, `--firmware-all` clears it.
+    pub legacy_b3: bool,
     /// `--firmware-piano-timbre`: `PianoLayer::firmware_timbre_gain` (the Soft / Mid / Bright timbre as
     /// the per-note gain of the firmware ROM tables, VERIFIED by the ARM run; opt-in, D22).
     pub piano_timbre_gain: bool,
@@ -566,6 +570,7 @@ impl Default for FirmwareOptions {
             piano_soft_pedal: true,
             piano_pedal_restrike: true,
             legacy_vox: false,
+            legacy_b3: false,
             piano_timbre_gain: false,
             piano_chain_scale: false,
             piano_layer_law: true,
@@ -643,6 +648,7 @@ impl FirmwareOptions {
             piano_soft_pedal: false,
             piano_pedal_restrike: false,
             legacy_vox: true,
+            legacy_b3: true,
             piano_layer_law: false,
             fx_rate_match: false,
             synth_layer_law: false,
@@ -682,6 +688,7 @@ impl FirmwareOptions {
             piano_soft_pedal: true,
             piano_pedal_restrike: true,
             legacy_vox: false,
+            legacy_b3: false,
             piano_timbre_gain: false,
             piano_chain_scale: false,
             piano_layer_law: true,
@@ -834,6 +841,7 @@ impl FirmwareOptions {
             o.piano_pedal_restrike = false;
         }
         o.legacy_vox |= has("--legacy-vox");
+        o.legacy_b3 |= has("--legacy-b3");
         o.piano_timbre_gain |= has("--firmware-piano-timbre");
         o.piano_chain_scale |= has("--firmware-piano-chain");
         o.piano_layer_law |= has("--firmware-piano-layer-law");
@@ -1077,6 +1085,8 @@ impl FirmwareOptions {
         engine.piano_b.firmware_pedal_restrike = self.piano_pedal_restrike;
         engine.organ_a.legacy_vox = self.legacy_vox;
         engine.organ_b.legacy_vox = self.legacy_vox;
+        engine.organ_a.legacy_b3 = self.legacy_b3;
+        engine.organ_b.legacy_b3 = self.legacy_b3;
         engine.piano_a.firmware_timbre_gain = self.piano_timbre_gain;
         engine.piano_b.firmware_timbre_gain = self.piano_timbre_gain;
         engine.piano_a.receiver_chain_scale = self.piano_chain_scale;
@@ -1176,6 +1186,8 @@ impl FirmwareOptions {
         engine.piano_b.firmware_pedal_restrike = self.piano_pedal_restrike;
         engine.organ_a.legacy_vox = self.legacy_vox;
         engine.organ_b.legacy_vox = self.legacy_vox;
+        engine.organ_a.legacy_b3 = self.legacy_b3;
+        engine.organ_b.legacy_b3 = self.legacy_b3;
         engine.piano_a.firmware_timbre_gain = self.piano_timbre_gain;
         engine.piano_b.firmware_timbre_gain = self.piano_timbre_gain;
         engine.piano_a.receiver_chain_scale = self.piano_chain_scale;
@@ -1491,6 +1503,9 @@ impl FirmwareOptions {
         }
         if self.legacy_vox {
             parts.push("legacy-vox".into());
+        }
+        if self.legacy_b3 {
+            parts.push("legacy-b3".into());
         }
         if self.piano_timbre_gain {
             parts.push("piano-timbre".into());
@@ -2736,6 +2751,24 @@ mod tests {
         assert!(e.organ_a.legacy_vox && e.organ_b.legacy_vox);
         d.apply_to(&mut e);
         assert!(!e.organ_a.legacy_vox && !e.organ_b.legacy_vox);
+    }
+
+    #[test]
+    fn legacy_b3_is_the_opt_out_of_the_b3_wheels_default() {
+        let d = FirmwareOptions::default();
+        assert!(!d.legacy_b3 && !FirmwareOptions::firmware_all().legacy_b3);
+        assert!(FirmwareOptions::legacy_all().legacy_b3);
+        let o = FirmwareOptions::from_args(&args(&["--legacy-b3"])).unwrap();
+        assert!(o.legacy_b3 && o.summary().contains("legacy-b3"));
+        assert!(!d.summary().contains("legacy-b3"));
+        let mut e = Stage4Engine::new(48_000.0);
+        o.apply_to(&mut e);
+        assert!(e.organ_a.legacy_b3 && e.organ_b.legacy_b3);
+        assert_eq!(e.organ_a.effective_tone_source(), ToneWheelSource::Legacy);
+        d.apply_to(&mut e);
+        assert!(!e.organ_a.legacy_b3 && !e.organ_b.legacy_b3);
+        // D225: the engine default organ is the B3 generator at the firmware level law
+        assert_eq!(e.organ_a.effective_tone_source(), ToneWheelSource::B3Wheels);
     }
 
     #[test]

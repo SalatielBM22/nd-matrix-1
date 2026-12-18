@@ -71,9 +71,12 @@ impl B3Weights {
         self.dirty || self.remaining > 0
     }
 
-    /// Targets `A * W` of every wheel for the held keys, drawbars and octave shift.
+    /// Targets `A * W` of every wheel for the held keys, drawbars and octave shift. `gains` is
+    /// the per-key layer gain of `note_on_with_gain` (the split crossfade, 1.0 outside it); there
+    /// is no velocity on this path.
     pub(super) fn targets(
         held: &[bool; 128],
+        gains: &[f32; 128],
         drawbars: &[u8; 9],
         octave_shift: i32,
         law: DrawbarLaw,
@@ -82,12 +85,14 @@ impl B3Weights {
         for (note, _) in held.iter().enumerate().filter(|(_, &h)| h) {
             let key = note as i32 + octave_shift;
             let w = key_footage_weights(key);
+            let key_gain = gains[note];
             for (j, (&level, &off)) in drawbars.iter().zip(DRAWBAR_OFFSETS.iter()).enumerate() {
                 if level == 0 {
                     continue;
                 }
                 let wheel = fold_wheel(key - 24 + off);
-                t[wheel] += WHEEL_GAIN[wheel - 12]
+                t[wheel] += key_gain
+                    * WHEEL_GAIN[wheel - 12]
                     * w[footage_column(j)]
                     * upper_footage_ratio(j)
                     * drawbar_gain_law(level, law);
@@ -101,6 +106,7 @@ impl B3Weights {
     pub(super) fn step(
         &mut self,
         held: &[bool; 128],
+        gains: &[f32; 128],
         drawbars: &[u8; 9],
         octave_shift: i32,
         law: DrawbarLaw,
@@ -115,7 +121,7 @@ impl B3Weights {
             self.seen_drawbars = *drawbars;
             self.seen_octave = octave;
             self.seen_law = law;
-            self.target = Self::targets(held, drawbars, octave_shift, law);
+            self.target = Self::targets(held, gains, drawbars, octave_shift, law);
             let n = self.ramp_samples as f32;
             for ((d, &t), &c) in self.delta.iter_mut().zip(&self.target).zip(&self.current) {
                 *d = (t - c) / n;
@@ -157,9 +163,13 @@ impl OrganLayer {
         let shift = i32::from(self.octave_shift.clamp(-2, 2)) * 12;
         self.b3_weights.set_rate(self.sample_rate);
         let drawbars = *self.active_drawbars();
-        let w = *self
-            .b3_weights
-            .step(&self.held_notes, &drawbars, shift, self.drawbar_law);
+        let w = *self.b3_weights.step(
+            &self.held_notes,
+            &self.note_gains,
+            &drawbars,
+            shift,
+            self.drawbar_law,
+        );
         let mut sum: f32 = w.iter().zip(bus.iter()).map(|(w, x)| w * x).sum();
         if self.percussion_env > 1e-4 {
             let off = if self.percussion_third_harmonic {
@@ -172,7 +182,7 @@ impl OrganLayer {
                 let key = note as i32 + shift;
                 let wheel = fold_wheel(key - 24 + off);
                 let a = WHEEL_GAIN[wheel - 12] * key_footage_weights(key)[3];
-                sum += self.perc_env_for(note) * gain * a * bus[wheel];
+                sum += self.note_gains[note] * self.perc_env_for(note) * gain * a * bus[wheel];
             }
         }
         let dip = self.percussion_dip();
@@ -185,6 +195,7 @@ mod tests {
     use super::*;
 
     const D888: [u8; 9] = [8, 8, 8, 0, 0, 0, 0, 0, 0];
+    const ONES: [f32; 128] = [1.0; 128];
 
     fn held(notes: &[usize]) -> [bool; 128] {
         let mut h = [false; 128];
@@ -197,7 +208,7 @@ mod tests {
     #[test]
     fn single_key_weights_are_a_times_w_on_the_footage_wheels() {
         // key 60, 16' 5 1/3' 8': wheels 24 (16'), 43, 36 with the captured A and W (VERIFIED rows)
-        let t = B3Weights::targets(&held(&[60]), &D888, 0, DrawbarLaw::Firmware);
+        let t = B3Weights::targets(&held(&[60]), &ONES, &D888, 0, DrawbarLaw::Firmware);
         let want = |wheel: usize, w: f32| WHEEL_GAIN[wheel - 12] * w;
         assert!((t[24] - want(24, 0.031733)).abs() < 1e-7);
         assert!((t[43] - want(43, 0.036577)).abs() < 1e-7);
@@ -210,19 +221,21 @@ mod tests {
     #[test]
     fn chords_add_on_shared_wheels_and_drawbar_levels_scale_by_the_curve() {
         // C4 5 1/3' (note 67) and G4 8' (note 67) share wheel 43
-        let one = B3Weights::targets(&held(&[60]), &D888, 0, DrawbarLaw::Firmware);
-        let two = B3Weights::targets(&held(&[60, 67]), &D888, 0, DrawbarLaw::Firmware);
-        let g = B3Weights::targets(&held(&[67]), &D888, 0, DrawbarLaw::Firmware);
+        let one = B3Weights::targets(&held(&[60]), &ONES, &D888, 0, DrawbarLaw::Firmware);
+        let two = B3Weights::targets(&held(&[60, 67]), &ONES, &D888, 0, DrawbarLaw::Firmware);
+        let g = B3Weights::targets(&held(&[67]), &ONES, &D888, 0, DrawbarLaw::Firmware);
         assert!((two[43] - one[43] - g[43]).abs() < 1e-7);
         // drawbar 4 of the 8' bar: curve 22 / 127
         let half = B3Weights::targets(
             &held(&[60]),
+            &ONES,
             &[0, 0, 4, 0, 0, 0, 0, 0, 0],
             0,
             DrawbarLaw::Firmware,
         );
         let full = B3Weights::targets(
             &held(&[60]),
+            &ONES,
             &[0, 0, 8, 0, 0, 0, 0, 0, 0],
             0,
             DrawbarLaw::Firmware,
@@ -232,7 +245,7 @@ mod tests {
 
     #[test]
     fn keyboard_ends_fold_footages_onto_wheels_12_to_88() {
-        let t = B3Weights::targets(&held(&[24]), &[8; 9], 0, DrawbarLaw::Firmware);
+        let t = B3Weights::targets(&held(&[24]), &ONES, &[8; 9], 0, DrawbarLaw::Firmware);
         assert!(t[..12].iter().all(|&x| x == 0.0));
         assert!(t[89..].iter().all(|&x| x == 0.0));
         assert!(t[12] > 0.0);
@@ -244,20 +257,50 @@ mod tests {
         let mut b = B3Weights::new(fs);
         let mut h = held(&[60]);
         b.mark();
-        let first = b.step(&h, &D888, 0, DrawbarLaw::Firmware)[36];
-        let tgt = B3Weights::targets(&h, &D888, 0, DrawbarLaw::Firmware)[36];
+        let first = b.step(&h, &ONES, &D888, 0, DrawbarLaw::Firmware)[36];
+        let tgt = B3Weights::targets(&h, &ONES, &D888, 0, DrawbarLaw::Firmware)[36];
         assert!(first > 0.0 && first < tgt / 50.0);
         for _ in 0..200 {
-            b.step(&h, &D888, 0, DrawbarLaw::Firmware);
+            b.step(&h, &ONES, &D888, 0, DrawbarLaw::Firmware);
         }
         assert_eq!(b.current[36], tgt);
         assert!(!b.active());
         h[60] = false;
         b.mark();
         for _ in 0..200 {
-            b.step(&h, &D888, 0, DrawbarLaw::Firmware);
+            b.step(&h, &ONES, &D888, 0, DrawbarLaw::Firmware);
         }
         assert_eq!(b.current, [0.0; NUM_TONEWHEELS]);
         assert!(!b.active());
+    }
+
+    /// D225: the split crossfade gain of `note_on_with_gain` scales the key's weights and its
+    /// percussion partial (the B3Wheels default must not play fading notes at full level).
+    #[test]
+    fn the_key_gain_scales_the_weights_and_is_not_a_velocity() {
+        let mut g = ONES;
+        g[60] = 0.25;
+        let full = B3Weights::targets(&held(&[60]), &ONES, &D888, 0, DrawbarLaw::Firmware);
+        let fade = B3Weights::targets(&held(&[60]), &g, &D888, 0, DrawbarLaw::Firmware);
+        for w in [24, 36, 43] {
+            assert!((fade[w] - 0.25 * full[w]).abs() < 1e-9, "wheel {w}");
+        }
+        let mut o = crate::organ::OrganLayer::new(48_000.0);
+        o.drawbars = [0, 0, 8, 0, 0, 0, 0, 0, 0];
+        o.percussion_enabled = false;
+        o.rotary_enabled = false;
+        o.key_click_enabled = false;
+        let level = |gain: f32| {
+            let mut o = o.clone();
+            o.note_on_with_gain(60, gain);
+            let mut e = 0.0f32;
+            for _ in 0..9600 {
+                let [l, _] = o.render_frame();
+                e += l * l;
+            }
+            e
+        };
+        let ratio = (level(0.25) / level(1.0)).sqrt();
+        assert!((ratio - 0.25).abs() < 0.02, "amplitude ratio {ratio}");
     }
 }

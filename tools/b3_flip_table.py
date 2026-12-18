@@ -28,14 +28,19 @@ from wav_stats import read_wav
 #: VERIFIED against `compare_core_lle.py` (`DAC = x + 6.02 dB`, held window 0.0875..0.2375 s).
 DAC_OFFSET_DB = 6.02
 WINDOW_S = (0.0875, 0.2375)
+#: Since D225 `B3Wheels` takes the firmware level law on `ModelDefault`; the K = 1 variants pin
+#: `--organ-level legacy` so their columns keep their pre-flip meaning.
+NO_K = ["--organ-level", "legacy"]
 LESLIE = ["--tone-source", "b3wheels", "--leslie", "firmware", "--leslie-ring", "advance"]
-#: Variant name -> (ns4 flags, uses NS4_LESLIE_TAIL).
+#: Variant name -> (ns4 flags, uses NS4_LESLIE_TAIL). `default` is the D225 default (B3Wheels + K),
+#: `legacy_b3` the render before the flip.
 VARIANTS: dict[str, tuple[list[str], bool]] = {
     "default": ([], False),
-    "b3w": (["--tone-source", "b3wheels"], False),
+    "legacy_b3": (["--legacy-b3"], False),
+    "b3w": (["--tone-source", "b3wheels", *NO_K], False),
     "b3w_k": (["--tone-source", "b3wheels", "--organ-level", "firmware"], False),
-    "b3w_les": (LESLIE, False),
-    "b3w_les_tail": (LESLIE, True),
+    "b3w_les": ([*LESLIE, *NO_K], False),
+    "b3w_les_tail": ([*LESLIE, *NO_K], True),
     "b3w_les_k": ([*LESLIE, "--organ-level", "firmware"], False),
     "b3w_les_tail_k": ([*LESLIE, "--organ-level", "firmware"], True),
 }

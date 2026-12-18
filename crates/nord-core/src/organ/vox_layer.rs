@@ -104,8 +104,8 @@ mod tests {
         o.model = OrganModel::B3;
         assert!(!o.vox_active());
         assert_eq!(OrganLayer::new(48_000.0).effective_tone_source(), {
-            // the default model keeps its legacy source
-            ToneWheelSource::Legacy
+            // the default model (B3) takes the B3 generator since D225
+            ToneWheelSource::B3Wheels
         });
     }
 

@@ -115,6 +115,7 @@ mod tests {
     #[test]
     fn lanes_are_summed_independently() {
         let mut o = OrganLayer::new(48_000.0);
+        o.legacy_b3 = true; // the Legacy drawbar gains (D225 opt-out)
         o.percussion_enabled = false;
         o.drawbars = [0, 0, 8, 0, 0, 0, 0, 0, 0];
         o.note_on(69); // wheel 45 at 8'

@@ -274,6 +274,10 @@ pub struct ModernUiState {
     pub pending_pick: Option<(PickTarget, PendingPick)>,
     /// Whether opening a library from Modern UI overlays/drop persists to user `config.json`.
     pub persist_paths: bool,
+    /// Whether Ctrl+K / Ctrl+S / Ctrl+Plus / Ctrl+Minus / Ctrl+0 act on this window. `false` in a
+    /// DAW plugin editor: those chords belong to the host (Ctrl+S saves the project) and used to
+    /// pop the Save modal or the Preset Browser over the UI.
+    pub app_shortcuts: bool,
 }
 
 impl ModernUiState {
@@ -378,6 +382,7 @@ impl ModernUiState {
             toast: None,
             pending_pick: None,
             persist_paths: true,
+            app_shortcuts: true,
         }
     }
 

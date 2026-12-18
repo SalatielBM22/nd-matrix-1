@@ -153,12 +153,17 @@ fn play_chord(plugin: &NdMatrix1Plugin) {
 }
 
 fn energy(blocks: usize, plugin: &mut NdMatrix1Plugin) -> f32 {
-    (0..blocks)
-        .map(|_| {
-            let (l, r, _) = process(plugin);
-            l.iter().chain(&r).map(|s| s.abs()).sum::<f32>()
-        })
-        .sum()
+    rendered(blocks, plugin).iter().map(|s| s.abs()).sum()
+}
+
+/// The left and right samples of `blocks` blocks, in order.
+fn rendered(blocks: usize, plugin: &mut NdMatrix1Plugin) -> Vec<f32> {
+    let mut out = Vec::new();
+    for _ in 0..blocks {
+        let (l, r, _) = process(plugin);
+        out.extend(l.iter().chain(&r));
+    }
+    out
 }
 
 /// A program that differs from the plugin defaults in what the block sync writes: other
@@ -242,7 +247,7 @@ fn a_loaded_program_survives_the_block_sync_and_a_host_reset() {
 fn a_loaded_program_sounds_like_the_program_not_like_the_defaults() {
     let mut plain = activate();
     play_chord(&plain);
-    let default_energy = energy(24, &mut plain);
+    let default_out = rendered(24, &mut plain);
 
     let mut loaded = activate();
     assert!(loaded
@@ -250,12 +255,21 @@ fn a_loaded_program_sounds_like_the_program_not_like_the_defaults() {
         .push(LoadJob::Program(Box::new(program())))
         .is_ok());
     play_chord(&loaded);
-    let program_energy = energy(24, &mut loaded);
+    let program_out = rendered(24, &mut loaded);
 
+    let default_energy: f32 = default_out.iter().map(|s| s.abs()).sum();
+    let program_energy: f32 = program_out.iter().map(|s| s.abs()).sum();
     assert!(program_energy > 0.0, "the loaded program is silent");
+    // Compare the samples, not only their sum: since D225 (B3 generator at the firmware level)
+    // the summed energy of this program and of the defaults can coincide within 2 %.
+    let diff: f32 = default_out
+        .iter()
+        .zip(&program_out)
+        .map(|(a, b)| (a - b).abs())
+        .sum();
     assert!(
-        (program_energy - default_energy).abs() > 0.05 * default_energy,
-        "program {program_energy} sounds like the defaults {default_energy}"
+        diff > 0.05 * default_energy,
+        "program {program_energy} sounds like the defaults {default_energy} (difference {diff})"
     );
     // After the blocks the state is still the program's (drawbars, level, scene), not the host's.
     assert_eq!(loaded.engine.organ_a.drawbars, [0, 0, 8, 8, 0, 0, 3, 0, 0]);
