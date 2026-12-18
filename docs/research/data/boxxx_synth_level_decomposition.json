@@ -1,41 +1,244 @@
 {
-  "note": "Boxxx (A:28) synth layer A only (layers B, C and the piano off), program edits applied to the v1.66 backup file, ns4 render-patch of this branch at 48 kHz, velocity 100. Levels in dBFS of the render. Reproduce: docs/research/boxxx-synth-level-decomposition.md s6.",
-  "hardware_kick_clip_365s_30s": {
-    "kick_period_s": 0.535,
-    "kick_peak_envelope_dbfs_below_150hz_10ms_rms": [-7.4, -10.7],
-    "kick_spectrum_peak_hz": 40.7,
-    "decay_db_after_peak_0_50_100_200_ms": [-8.1, -21.0, -30.0, -37.5],
-    "band_dbfs_20_40_40_60_60_80_80_120_hz": [-34.6, -31.1, -43.9, -42.4]
+ "note": "Boxxx (A:28) synth layer A only (layers B, C and the piano off), program edits applied to the v1.66 backup file, ns4 render-patch of this branch at 48 kHz, velocity 100. Levels in dBFS of the render. Reproduce: docs/research/boxxx-synth-level-decomposition.md s6.",
+ "hardware_kick_clip_365s_30s": {
+  "kick_period_s": 0.535,
+  "kick_peak_envelope_dbfs_below_150hz_10ms_rms": [
+   -7.4,
+   -10.7
+  ],
+  "kick_spectrum_peak_hz": 40.7,
+  "decay_db_after_peak_0_50_100_200_ms": [
+   -8.1,
+   -21.0,
+   -30.0,
+   -37.5
+  ],
+  "band_dbfs_20_40_40_60_60_80_80_120_hz": [
+   -34.6,
+   -31.1,
+   -43.9,
+   -42.4
+  ]
+ },
+ "held_chord_43_55_67_arp_on_10s_layer_a_only": {
+  "default": {
+   "total": -61.7,
+   "low_20_120": -62.4
   },
-  "held_chord_43_55_67_arp_on_10s_layer_a_only": {
-    "default": {"total": -61.7, "low_20_120": -62.4},
-    "synth_chain_legacy": {"total": -31.1, "low_20_120": -30.9},
-    "legacy_all": {"total": -26.0, "low_20_120": -25.7},
-    "synth_fw_filter": {"total": -46.9, "low_20_120": -46.6},
-    "synth_oracle": {"total": -61.7, "low_20_120": -62.4},
-    "synth_fw_resonance": {"total": -61.7, "low_20_120": -62.4},
-    "synth_fw_env_law": {"total": -44.5, "low_20_120": -44.9},
-    "synth_fw_adr_law": {"total": -40.2, "low_20_120": -39.7},
-    "firmware_all": {"total": -61.3, "low_20_120": -61.9},
-    "synth_p_oracle": {"total": -61.7, "low_20_120": -62.4},
-    "synth_p_off": {"total": -53.8, "low_20_120": -54.5},
-    "no_synth_ladder_law": {"total": -60.0, "low_20_120": -60.0},
-    "no_synth_stages": {"total": -47.2, "low_20_120": -47.6},
-    "synth_settled_rates": {"total": -62.4, "low_20_120": -63.3},
-    "fw_adr_law_plus_fw_filter": {"total": -41.0, "low_20_120": -64.0}
+  "synth_chain_legacy": {
+   "total": -31.1,
+   "low_20_120": -30.9
   },
-  "single_hit_note_43_arp_off_rms_dbfs_windows_0_50_50_150_150_400_400_800_ms": {
-    "default": {"windows": [-48.1, -55.9, -75.5, -115.5], "peak_hz": 20, "peak": 0.0071},
-    "no_stages_p_off": {"windows": [-34.6, -46.3, -68.6, -116.5], "peak_hz": 20, "peak": 0.0645},
-    "no_stages_p_off_no_ladder_law": {"windows": [-18.3, -26.5, -53.7, -116.7], "peak_hz": 33, "peak": 0.2211},
-    "synth_chain_legacy": {"windows": [-21.8, -25.5, -38.2, -54.5], "peak_hz": 33, "peak": 0.1492},
-    "legacy_all": {"windows": [-17.1, -19.7, -32.4, -52.3], "peak_hz": 33, "peak": 0.2643},
-    "default_resonance_0_5_0_7_1_0_first_window": [-52.3, -49.9, -45.9],
-    "default_filter_env_amount_0": {"windows": [-65.4, -68.5, -83.3, -115.6]},
-    "default_filter_env_amount_1": {"windows": [-35.6, -45.1, -68.6, -110.1]}
+  "legacy_all": {
+   "total": -26.0,
+   "low_20_120": -25.7
   },
-  "unfiltered_saw_level_1_single_note_60": {
-    "default": {"rms": -36.2, "peak": 0.0626},
-    "synth_chain_legacy": {"rms": -11.7, "peak": 0.4230}
+  "synth_fw_filter": {
+   "total": -46.9,
+   "low_20_120": -46.6
+  },
+  "synth_oracle": {
+   "total": -61.7,
+   "low_20_120": -62.4
+  },
+  "synth_fw_resonance": {
+   "total": -61.7,
+   "low_20_120": -62.4
+  },
+  "synth_fw_env_law": {
+   "total": -44.5,
+   "low_20_120": -44.9
+  },
+  "synth_fw_adr_law": {
+   "total": -40.2,
+   "low_20_120": -39.7
+  },
+  "firmware_all": {
+   "total": -61.3,
+   "low_20_120": -61.9
+  },
+  "synth_p_oracle": {
+   "total": -61.7,
+   "low_20_120": -62.4
+  },
+  "synth_p_off": {
+   "total": -53.8,
+   "low_20_120": -54.5
+  },
+  "no_synth_ladder_law": {
+   "total": -60.0,
+   "low_20_120": -60.0
+  },
+  "no_synth_stages": {
+   "total": -47.2,
+   "low_20_120": -47.6
+  },
+  "synth_settled_rates": {
+   "total": -62.4,
+   "low_20_120": -63.3
+  },
+  "fw_adr_law_plus_fw_filter": {
+   "total": -41.0,
+   "low_20_120": -64.0
   }
+ },
+ "single_hit_note_43_arp_off_rms_dbfs_windows_0_50_50_150_150_400_400_800_ms": {
+  "default": {
+   "windows": [
+    -48.1,
+    -55.9,
+    -75.5,
+    -115.5
+   ],
+   "peak_hz": 20,
+   "peak": 0.0071
+  },
+  "no_stages_p_off": {
+   "windows": [
+    -34.6,
+    -46.3,
+    -68.6,
+    -116.5
+   ],
+   "peak_hz": 20,
+   "peak": 0.0645
+  },
+  "no_stages_p_off_no_ladder_law": {
+   "windows": [
+    -18.3,
+    -26.5,
+    -53.7,
+    -116.7
+   ],
+   "peak_hz": 33,
+   "peak": 0.2211
+  },
+  "synth_chain_legacy": {
+   "windows": [
+    -21.8,
+    -25.5,
+    -38.2,
+    -54.5
+   ],
+   "peak_hz": 33,
+   "peak": 0.1492
+  },
+  "legacy_all": {
+   "windows": [
+    -17.1,
+    -19.7,
+    -32.4,
+    -52.3
+   ],
+   "peak_hz": 33,
+   "peak": 0.2643
+  },
+  "default_resonance_0_5_0_7_1_0_first_window": [
+   -52.3,
+   -49.9,
+   -45.9
+  ],
+  "default_filter_env_amount_0": {
+   "windows": [
+    -65.4,
+    -68.5,
+    -83.3,
+    -115.6
+   ]
+  },
+  "default_filter_env_amount_1": {
+   "windows": [
+    -35.6,
+    -45.1,
+    -68.6,
+    -110.1
+   ]
+  }
+ },
+ "unfiltered_saw_level_1_single_note_60": {
+  "default": {
+   "rms": -36.2,
+   "peak": 0.0626
+  },
+  "synth_chain_legacy": {
+   "rms": -11.7,
+   "peak": 0.423
+  }
+ },
+ "host_rate_defect": {
+  "tone_784hz_ladder24_800hz_48k_vs_96k_db": {
+   "law_default": -14.7,
+   "law_with_ladder_rate": "< 1.5 (test)",
+   "pole_matching_control": "< 1.5 (test)"
+  },
+  "tests": "synth/tests_fw_ladder_law.rs",
+  "pole_hz_of_position_vs_panel_knob_16": {
+   "panel_hz": 34.6,
+   "pole_hz": 32.7
+  }
+ },
+ "boxxx_layer_a_held_note43_arp_on_8s_kick_peak_dbfs_below_150hz": {
+  "hardware": {
+   "peak": -7.8,
+   "spec_peak_hz": 40.7,
+   "period_s": 0.535
+  },
+  "default": {
+   "peak": -45.7,
+   "spec_peak_hz": 24.0
+  },
+  "ladder_rate": {
+   "peak": -30.2,
+   "spec_peak_hz": 36.0
+  },
+  "ladder_rate_no_stages_p_off": {
+   "peak": -22.6,
+   "spec_peak_hz": 36.0
+  },
+  "legacy_all": {
+   "peak": -14.2,
+   "spec_peak_hz": 32.0
+  },
+  "period_s_all": 0.536
+ },
+ "part_a_ladder_clips_score_and_rms_delta": {
+  "synth_phat3": {
+   "default": 2.46,
+   "ladder_rate": 2.36
+  },
+  "synth_80s": {
+   "default": 1.26,
+   "ladder_rate": 1.22,
+   "rms_db": [
+    -22.3,
+    -7.4
+   ]
+  },
+  "synth_leaky": {
+   "default": 1.28,
+   "ladder_rate": 2.21,
+   "rms_db": [
+    -12.8,
+    -3.0
+   ]
+  }
+ },
+ "boxxx_whole_clip": {
+  "default": {
+   "score": 5.43,
+   "rms_db": -15.7
+  },
+  "ladder_rate": {
+   "score": 5.34,
+   "rms_db": -15.5
+  }
+ },
+ "boxxx_synth_only_confirmed_keys_rms_db_vs_hardware": {
+  "synth_only": -30.5,
+  "rate": -26.2,
+  "rate_nostages": -24.9,
+  "rate_p_off": -25.4,
+  "rate_both_off": -21.6,
+  "rate_p_oracle": -27.3
+ }
 }
