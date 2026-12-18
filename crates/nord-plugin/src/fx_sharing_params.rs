@@ -162,8 +162,12 @@ impl LayerFxSharingBank {
             if overrides.mod2_overrides(i) {
                 fx.mod2_variation = p.mod2_variation.value();
             }
-            fx.mod1_ped = p.mod1_ped.value();
-            fx.mod1_ped_pos = p.mod1_ped_pos.value();
+            // A program PED wah is driven by the Control Pedal (D321): the host flag only turns
+            // PED on, and the host position applies only while the host flag is on.
+            if p.mod1_ped.value() {
+                fx.mod1_ped = true;
+                fx.mod1_ped_pos = p.mod1_ped_pos.value();
+            }
             fx.delay_sync_beats = p.delay_beats.value().beats();
         }
         let l = &self.layers;

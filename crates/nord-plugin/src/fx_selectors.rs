@@ -136,8 +136,10 @@ impl LayerFxSelectors {
     pub fn apply_to(&self, fx: &mut LayerFxChain, mod2_host_wins: bool) {
         fx.mod1_type = self.mod1_type.value().into();
         fx.mod1_rate_hz = self.mod1_rate_hz.value();
-        // The firmware Mod 1 reads only the raw words: a host value replaces them (#929).
-        fx.clear_mod1_firmware_words();
+        // The firmware Mod 1 reads only the raw words: a host Mod 1 type replaces them (#929).
+        if fx.mod1_type != Mod1Type::Off {
+            fx.clear_mod1_firmware_words();
+        }
         if mod2_host_wins {
             fx.mod2_type = self.mod2_type.value().into();
             fx.mod2_rate_hz = self.mod2_rate_hz.value();
