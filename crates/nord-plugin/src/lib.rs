@@ -46,6 +46,8 @@ mod plugin_ids;
 pub mod program_hold;
 pub mod program_overrides;
 pub mod program_params;
+#[cfg(test)]
+mod reset_ped_pos_tests;
 pub mod settings_params;
 pub mod shared_sounds;
 pub mod state;
@@ -496,20 +498,6 @@ mod tests {
         plugin.sample_rate = 96000.0;
         plugin.reset();
         assert_eq!(plugin.engine.sample_rate, 96000.0);
-    }
-
-    #[test]
-    fn a_host_reset_keeps_the_ped_pos_the_user_chose() {
-        // Issue #929 review: `ped_pos_moved` is event driven, so the rebuilt engine of a reset
-        // saw an unchanged host value and kept the default position under the chosen knob.
-        let mut plugin = NdMatrix1Plugin::default();
-        let p = Arc::get_mut(&mut plugin.params).expect("no editor holds the params");
-        p.layer_fx_sharing.layers[2].mod1_ped_pos =
-            FloatParam::new("p", 0.9, FloatRange::Linear { min: 0.0, max: 1.0 });
-        plugin.params.sync_to_engine(&mut plugin.engine);
-        assert_eq!(plugin.engine.fx_chains[2].mod1_ped_pos, 0.9);
-        plugin.reset();
-        assert_eq!(plugin.engine.fx_chains[2].mod1_ped_pos, 0.9);
     }
     #[test]
     fn test_plugin_process_buffer_zero_alloc() {
