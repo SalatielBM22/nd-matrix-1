@@ -201,7 +201,7 @@ impl HasMachine for Arm0 {
 }
 
 pub struct FxInstallAt<H: ArmHost + HasMachine = Arm0> {
-    inner: H,
+    pub(crate) inner: H,
     at: u64,
     every: u64,
     ticks: u64,
@@ -213,6 +213,7 @@ pub struct FxInstallAt<H: ArmHost + HasMachine = Arm0> {
     amp: Option<[u32; 2]>,
     /// Effect edits dispatched to the FX units at the first install tick ([`crate::fx_unit_edit`]).
     edits: Vec<crate::fx_unit_edit::Edit>,
+    pub watch: crate::arm_wwatch::WatchReport,
     /// Units committed (telemetry).
     pub units_applied: usize,
     /// Slots added so far and pump calls made (telemetry).
@@ -248,6 +249,7 @@ impl<H: ArmHost + HasMachine> FxInstallAt<H> {
             lists: Vec::new(),
             amp: None,
             edits: Vec::new(),
+            watch: crate::arm_wwatch::WatchReport::from_env(),
             units_applied: 0,
             slots_added: 0,
             pump_calls: 0,
@@ -263,6 +265,7 @@ impl<H: ArmHost + HasMachine> ArmHost for FxInstallAt<H> {
             // what the ARM sent before the install pass stays as it is
             self.inner.take_messages(&mut self.held);
             let m = self.inner.machine_mut();
+            self.watch.arm(m); // first pass, before the amp commit: its calls are captured too
             if let (Some([c1, c2]), true) = (self.amp, self.ticks == self.at) {
                 self.units_applied = apply_unit_types(m, |i| match i {
                     0..=4 => Some(c1),
@@ -288,6 +291,7 @@ impl<H: ArmHost + HasMachine> ArmHost for FxInstallAt<H> {
             self.inner.take_messages(&mut made);
             self.dropped += made.iter().filter(|m| m.comm > 1).count();
             self.held.extend(made.into_iter().filter(|m| m.comm <= 1));
+            self.watch.write(self.inner.machine_mut());
         }
         self.ticks += 1;
         self.inner.tick()
