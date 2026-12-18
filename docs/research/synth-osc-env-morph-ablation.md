@@ -23,11 +23,12 @@ uv run python tools/ns4_dsp_ldr.py target/DSP/dsp_image_2_ORG.bin --sram $S/org
 uv run --with unicorn python tools/synth_osc_env_pitch.py trace --sharc-sys $T/sharc-sys.exe \
   --image $S/org/core2_sram.bin --programs $S/progs --captures $S/caps \
   --native $T/synth_e2e_native.exe --root . --scratch $S/work --out $S/trace.csv   # 4 min 53 s
-uv run python tools/synth_osc_env_ablation.py docs/research/data/synth-osc-env-pitch-traces.csv \
+git show HEAD:docs/research/data/synth-osc-env-pitch-traces.csv | cmp - "$S/trace.csv"   # exit 0, no output
+uv run python tools/synth_osc_env_ablation.py "$S/trace.csv" \
   --exclude "Cinema Rise:A" --exclude "Circus Box:A" --exclude "Lyle Lead J3:B" --exclude "Bounce Clav:B"
 ```
 
-The fresh `trace.csv` is **byte-identical** to the committed `synth-osc-env-pitch-traces.csv` of 2026-11-22 (`diff` empty, 78 rows): the oracle and both native renders are deterministic and nothing since D222 changed them. The table below is `tools/synth_osc_env_ablation.py` (tests: `tools/tests/test_synth_osc_env_ablation.py`) on that file. "on" = `native_fw_st` (flag on), "off" = `native_lin_st` (default).
+The fresh `trace.csv` is **byte-identical** to the committed blob `synth-osc-env-pitch-traces.csv` of 2026-11-22 (the `cmp` line above, run on 2026-12-17, exit 0, 78 rows; a Windows checkout with CRLF differs only in line endings): the oracle and both native renders are deterministic and nothing since D222 changed them. The table below is `tools/synth_osc_env_ablation.py` (tests: `tools/tests/test_synth_osc_env_ablation.py`) on that file. "on" = `native_fw_st` (flag on), "off" = `native_lin_st` (default).
 
 ## 3. Result: mean absolute pitch error against the oracle, semitones
 

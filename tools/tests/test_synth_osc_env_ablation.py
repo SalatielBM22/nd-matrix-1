@@ -3,6 +3,8 @@
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import synth_osc_env_ablation as ab  # noqa: E402
 
@@ -46,3 +48,9 @@ def test_exclude_drops_layer(tmp_path, capsys):
     assert ab.main([str(p), "--exclude", "X:A"]) == 0
     out = capsys.readouterr().out
     assert "X | A" not in out and "Y | B" in out
+
+
+def test_exclude_without_colon_is_rejected(tmp_path):
+    p = write(tmp_path, "X,A,10,10.0,10.0,9.0,4.0\n")
+    with pytest.raises(SystemExit):
+        ab.main([str(p), "--exclude", "X"])

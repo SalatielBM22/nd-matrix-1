@@ -71,6 +71,8 @@ def main(argv: list[str] | None = None) -> int:
         help="drop a layer whose oracle trace is unusable (estimator failure, silent voice)",
     )
     ns = ap.parse_args(argv)
+    if any(":" not in x for x in ns.exclude):
+        ap.error("--exclude takes PROGRAM:LAYER")
     skip = {tuple(x.rsplit(":", 1)) for x in ns.exclude}
     layers = [x for x in per_layer(load(ns.csv)) if (x["program"], x["layer"]) not in skip]
     print("program | layer | peak oracle st | err on | err off | on - off")
