@@ -101,7 +101,8 @@ impl OrganLayer {
         {
             return ToneWheelSource::Legacy;
         }
-        if self.legacy_b3
+        // B3 Bass mode is not part of the D225 flip (no LLE evidence for it): it keeps Legacy.
+        if (self.legacy_b3 || self.b3_bass_mode)
             && self.model == super::OrganModel::B3
             && self.tonewheel_source == ToneWheelSource::ModelDefault
         {

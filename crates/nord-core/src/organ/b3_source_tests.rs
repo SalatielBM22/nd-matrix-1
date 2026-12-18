@@ -48,6 +48,17 @@ fn b3_wheels_applies_to_the_b3_model_only() {
     );
 }
 
+/// D225: B3 Bass mode is outside the flip and keeps the Legacy source and level.
+#[test]
+fn b3_bass_mode_keeps_the_legacy_default() {
+    let mut o = OrganLayer::new(FS);
+    o.b3_bass_mode = true;
+    assert_eq!(o.effective_tone_source(), ToneWheelSource::Legacy);
+    assert_eq!(o.level_law(), OutputLevel::Legacy);
+    o.tonewheel_source = ToneWheelSource::B3Wheels; // explicit still wins
+    assert_eq!(o.effective_tone_source(), ToneWheelSource::B3Wheels);
+}
+
 /// D225: a default B3 layer plays the B3 generator at the firmware level law (`K`), and
 /// `legacy_b3` restores the float path at the Legacy level. Fails on the pre-flip default
 /// (`Legacy` source, `Legacy` law).

@@ -142,7 +142,8 @@ pub enum ToneWheelSource {
     Vox,
     /// B3 generator `0x121BBE` of PNO core 1: the firmware pitch ladder (12 oscillators, octave
     /// doubling, `ssfr` rounding; VERIFIED to 2.5e-11 against the oracle) and the measured wheel
-    /// tables, one wheel per note. Opt-in: the per-key weights and per-note amplitudes of the
+    /// tables, one wheel per note. Default of the `B3` model since D225 (not in B3 Bass mode;
+    /// `legacy_b3` opts out). The per-key weights and per-note amplitudes of the
     /// firmware are not modelled yet (`docs/research/b3-generator.md`). Applies to `B3` only; the
     /// other models fall back to `Legacy`.
     B3Wheels,
