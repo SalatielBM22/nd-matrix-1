@@ -14,7 +14,7 @@ Tags per `.agents/rules/provenance-in-code.md`. No default and no engine code ch
 | 2 | **The earlier note had -12.0 dB (organ -34.2) for the same program** ([organ-piano-balance](organ-piano-balance.md) s8). That was the legacy B3 path; the B3 Wheels default (D225, merged since) squares the layer level like the firmware does (0.299 gives -21 dB instead of -10.5 dB, and the rest of the B3 path changed), so the organ dropped 14.2 dB. The same binary with `--legacy-b3` gives -34.2 (the old number) and with the default -48.4, so the shift is the default change, not this run | EMPIRICAL (one binary, flag on and off) |
 | 3 | **The plugin does not always play the program's levels.** `Stage4Params::sync_to_engine` writes the whole Levels group from the host parameters as soon as one level parameter differs from its value at the program load (`program_hold`, D218; `observe` arms the group, `sync_levels` then writes `organ_a_level 0.8`, `organ_b 0`, `piano_a 0.85`, `piano_b 0`, `synth_a 0.75`, `synth_b`, `synth_c` 0, each times `master_level 0.8`). For A:11 that is organ 0.299 to **0.64**, piano A 0.992 to **0.68**, piano B 0.425 to **0**: the organ rises 13.2 dB (squared law, 0.64 against 0.299) and the piano falls 7.5 dB (-22.2 to -29.7 dBFS at note 60, velocity 100: the level law plus the lost piano B), so the balance moves **+20.6 dB** (-26.1 to -5.5) | VERIFIED (defaults in `params.rs`, `core_sync.rs::sync_levels`, group list in `program_hold/group.rs`; the render below applies the same numbers by program edit, the plugin binary itself was not run) |
 | 4 | **With those host levels the organ is louder than the piano at soft playing and near it at normal velocity:** note 60 organ minus piano **+9.0 dB at velocity 20, +2.8 at 40, -1.5 at 64, -3.4 at 80, -5.5 at 100, -9.0 at 127** (default); chord +9.2, +2.9, -1.3, -3.3, -5.4, -8.2. The organ ignores velocity, the piano does not (s3 of [organ-piano-balance](organ-piano-balance.md)). A host that sends a low fixed velocity (a DAW piano roll default, a controller with a soft curve) therefore gives an organ that sits over the piano | EMPIRICAL (engine render, 6 velocities, 2 note sets) |
-| 5 | **The hardware is at the program levels, not at the host levels.** On the 16 s clip the whole native program is 6.4 dB under the hardware (default) and, with the host levels, **10.3 dB** under; the spectral centroid is -13 Hz off the hardware (program levels) against **-65 Hz** (host levels, darker, organ-like). The hardware clip gives no sign of an organ presence beyond what the program levels already have | EMPIRICAL (one clip, YouTube audio, unknown video gain: the -6.4 dB is of the order of the -8 dB mean of the 13 clips of [ref-video-z0uqu](ref-video-z0uqu.md) s3) |
+| 5 | **The clips cannot measure the hardware organ level, they only exclude the piano loss.** Raising only the organ layer from 0.299 to 0.8 (host value, program piano kept) moves the clip RMS by +0.3 to +1.0 dB on both clips (s2b), because the piano carries the mix. What makes the host-levels variant worse on the second clip (RMS -10.3 against -6.4) is the lost piano level (0.992 to 0.68, piano B off), and on the Part A clip the host variant fits the bands better (score 0.61 against 1.46) but the level worse (-7.4 against -2.2). So the evidence that the hardware has the organ under the piano is the stored program level with the verified squared law (VERIFIED `(v/127)^2`, organ 21 dB down) and the agy estimate (hypothesis, about -15 dB), not the clip RMS | EMPIRICAL (two clips, five organ levels) |
 | 6 | **No change to the organ level law or the default `--organ-level` is warranted.** The law gives the right answer for the program levels (organ 26 dB under the piano, hardware has no loud organ); the fault, as far as this evidence goes, is the plugin replacing the program's Levels group (finding 3). Fix candidates are in s6; none is applied here because the plugin was not run and D218 chose group ownership on purpose | decision, see s6 |
 
 ## 2. A:11 and the clip
@@ -37,7 +37,24 @@ Tags per `.agents/rules/provenance-in-code.md`. No default and no engine code ch
 | **host levels** (organ 0.64, piano A 0.68, B 0, synth A 0.6) | -1.9 | -0.5 | -1.0 | -3.9 | -8.8 | **-65** | **-10.3** |
 | host levels, `chain` | -2.3 | -0.8 | -1.5 | -2.6 | -7.2 | -58 | -11.9 |
 
-Reading: the program levels give a clip whose total is the piano (default -6.4, piano only -6.5, organ only -27.6 against the hardware). The hardware clip carries the piano and no organ the program levels do not already explain. The host levels lose 3.9 dB of piano and raise the organ by 20 dB at the clip, so the match gets worse (RMS -10.3) and the tone gets darker. The hardware organ and piano cannot be separated in the mix (the clip is one stereo YouTube track, mono in the metric): the claim is that the hardware total and tone are explained without an organ above the piano, not a measured hardware organ level. The piano is 2.4 dB under the firmware path (`piano-chain` raises the clip to -4.0, [piano-bus-scale-end-to-end](piano-bus-scale-end-to-end.md)), a separate known gap.
+Reading: the program levels give a clip whose total is the piano (default -6.4, piano only -6.5, organ only -27.6 against the hardware). The hardware clip carries the piano and no organ the program levels do not already explain. The host levels lose 3.9 dB of piano and raise the organ by 20 dB at the clip, so the level match gets worse (RMS -10.3) and the tone gets darker. The hardware organ and piano cannot be separated in the mix (one YouTube track, mono in the metric), and the organ level barely moves the clip RMS (s2b): the clips do not measure the hardware organ level. The piano is 2.4 dB under the firmware path (`piano-chain` raises the clip to -4.0, [piano-bus-scale-end-to-end](piano-bus-scale-end-to-end.md)), a separate known gap.
+
+### 2b. Both hardware clips side by side (current build, D225 default)
+
+Emulator minus hardware. Part A (`_zksT69H30c`, Filipe Martins' performer of the first report, A:11 at 6 to 46 s, 304 Transkun notes, spec [emu_vs_hw_a11_balance.json](data/emu_vs_hw_a11_balance.json)) and the second video (`zq_a11`, 2 to 18 s, 59 notes). `legacy-b3` is the pre-D225 B3 path. Score = mean absolute band delta below 8 kHz (lower is better).
+
+| Variant | Part A RMS | Part A score | Part A pres / brill | Part A centroid Hz | 2nd video RMS | 2nd video score | 2nd centroid Hz |
+|---|---|---|---|---|---|---|---|
+| default | -2.2 | 1.46 | +2.5 / +1.5 | +60 | -6.4 | 2.98 | -13 |
+| `legacy-b3` (old default) | -1.7 | 1.25 | +2.4 / +1.5 | +60 | n/a | | |
+| organ level 0.5 only | -2.1 | | +2.5 / +1.4 | +60 | -6.2 | | -13 |
+| organ level 0.64 only | -1.9 | | +2.3 / +1.3 | +57 | -5.9 | | -17 |
+| organ level 0.8 only (host value) | -1.5 | | +2.0 / +1.0 | +49 | -5.2 | | -25 |
+| piano only | -2.3 | 1.60 | +2.5 / +1.6 | +69 | -6.5 | 2.87 | -5 |
+| organ only | -25.6 | 2.14 | -4.2 / -4.1 | -58 | -27.6 | 3.92 | -84 |
+| host levels (all seven) | -7.4 | 0.61 | +0.4 / +0.5 | +7 | -10.3 | 3.23 | -65 |
+
+Reading: on both clips the whole program is the piano (default vs piano only: 0.1 dB apart), the organ alone sits 23 to 27 dB under the clip, and raising the organ layer to the host value costs nothing in clip fit (it moves RMS by 1 dB and the centroid by 11 to 12 Hz). The Part A clip is slightly darker than ours (centroid +60 Hz means ours is brighter), and more organ moves it the right way (bands nearer zero) while the second clip, whose centroid is already -13 Hz, goes the wrong way. The two performers' passages disagree on direction, so neither is evidence for or against a hardware organ level. The score difference of the host variant is the piano loss, not the organ.
 
 ## 3. Velocity and chord matrix (native, organ minus piano, dB)
 
@@ -53,6 +70,8 @@ Reading: the program levels give a clip whose total is the piano (default -6.4, 
 | host | 60 | `chain` | -2.1 | -8.3 | -12.6 | -14.5 | -16.7 | -20.1 |
 
 The whole program (all sections) at note 60: program levels -35.7 (vel 20) to -17.8 (vel 127) dBFS, host levels -35.4 to -24.3: with the host levels the program no longer follows velocity (the organ is flat at -35.2 dBFS), it reads louder at soft velocity and 6.5 dB quieter at 127. That change of dynamics is what the ear hears as "organ over piano".
+
+**What the plugin sends.** `crates/nord-plugin/src/midi.rs` turns the host's note velocity (0..1) into `round(v * 127)` clamped to 1..127 and passes it to the engine unchanged; with no velocity from the host the plugin tests use 100, the editor keyboard 88 (GUI mouse velocity, [piano-felt-upright-soft](piano-felt-upright-soft.md)). So the rows 64 to 100 of the matrix are the usual cases (a piano-roll default is often 64 to 100; a controller played softly reaches 20 to 40), and the complaint needs the host levels plus a velocity of about 64 or less to reproduce the organ being at or over the piano.
 
 ## 4. What the hardware does there
 
@@ -82,7 +101,7 @@ Fix candidates, in order of size, all in `nord-plugin` and all needing a plugin 
 2. **Show the program's levels in the level parameters after a load** (set the host parameters to the program's values, as the editor does for the panel), so that arming a group writes the same numbers the program had. Loses nothing; needs the parameter set from the audio-safe load queue.
 3. Leave as is and document: the Levels group is the host's once touched.
 
-A hardware recording would not change this: the hardware has no such step.
+A hardware organ-only or piano-only recording would still settle the absolute organ level (the clips cannot), but the report is explained without it: the hardware has no host-level step.
 
 ## 7. What this does not show
 
