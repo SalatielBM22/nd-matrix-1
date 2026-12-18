@@ -84,12 +84,29 @@ Same 365 s, 30 s clip, emulator variants that switch sections and layers off thr
 
 Reading (EMPIRICAL, one clip, so not a cause): the sub gap of 10.6 dB in the first run came mostly from the melody notes; with held notes the sub band relative to the total is within 1.1 dB. What stays is an **absolute level gap of the synth section: 30.6 dB under the hardware clip with the same value for both note sets**, and no firmware flag changes it. That is the size of the known synth gap of [emulator-vs-hardware-audio](emulator-vs-hardware-audio.md) (synth 14.6 dB under the median engine) plus whatever the hardware adds here (the arpeggiated layers at a `Boxxx` layer mix 0.53, 0.66, 0.53 and the program FX). It points at the synth layer level and the program mix, not at a missing sample and not at the 35 Hz filter. The earlier suspicion in s4 (resonant ladder) is therefore **weakened**, not confirmed.
 
+### 4.2 Real keys and an AI listening opinion (added 2026-12-18)
+
+**Real keys.** `video_ref.py notes` at 06:05 for 30 s found 447 audio notes and 87 confirmed by the fingertip detector: left hand MIDI 36 to 47 (mostly 43 and 44), right hand 62 to 84 (mostly 70 to 79), median duration 0.38 s. The agy run below also reports the left hand holding a low key and the right hand tapping. Replay of the confirmed keys (`boxxx_layers_video_confirmed_keys` in the results JSON): `default` RMS -7.3 dB, sub -1.5 dB relative, piano only equals `default` (RMS -7.3), **synth only -30.5 dB**, layer A only -40.4 dB. Three note sources (Transkun melody, held chord, confirmed keys) give synth-only -30.6, -30.6 and -30.5 dB: the synth level gap does not depend on the keys.
+
+**Opinion of a language model (hypothesis, not a measurement).** The Antigravity CLI (`gemini-4-neon-medium`, through the agy MCP, read-only, isolated directory) was given the hardware clips with video and audio (Boxxx 365 s for 20 s, Dual Gates 192 s for 10 s) and 15 s mono WAVs of the emulator, plus the program facts of s4. A first run with the default model and audio only gave the same direction. Its words, with its stated basis; it ran before the instruction to use Python through `uv`, so its sample computations are not reproduced here:
+
+| Claim | Basis stated | Check against s1 to s4.1 |
+|---|---|---|
+| Boxxx: a four-on-the-floor kick at 112 BPM on the hardware (autocorrelation lag 0.535 s, r 0.91), none audible in the emulator | listening and computation | Period matches (0.54 s hardware); "none audible" is consistent with synth only 30.5 dB under the clip |
+| Boxxx: emulator 19.1 dB quieter overall (-37.0 against -17.9 dBFS); synth 11.8 dB under the full emulator mix | computation | Mine: -36.8 against -16.0 dBFS (20.8 dB) on the 30 s clip; the 15 s excerpt differs by 1.7 dB |
+| Boxxx: hardware hat grid matches the emulator's 112 BPM grid; emulator brighter above 4 kHz relative to its own RMS (+5.4 dB) | computation | Not checked; the band table shows brilliance -1.7 dB relative, a different normalisation |
+| Dual Gates: emulator 14.1 dB quieter (-43.2 against -29.1 dBFS), 2 to 4 kHz 26.7 dB darker, 25 to 120 Hz +12.6 dB | computation and listening | Level equals mine exactly; presence -31.5 dB is the same direction |
+| Dual Gates: gate period 0.250 s on both, hardware gate steps sharper (0.120 s) | computation | Mine: autocorrelation 1.5 s against 0.25 s with weak peaks, not a match; open |
+| Video: left hand holds a low key, right hand taps (Boxxx); both hands hold (Dual Gates); no panel change | watching | Consistent with the fingertip detector for Boxxx |
+
+Reading: the opinion agrees with the measured direction (kick and synth weak, Dual Gates dark and 14 dB quiet) and adds no number that is not in s3; it is a reason to keep the synth-level hypothesis, not evidence of a cause.
+
 ## 5. What this does not show
 
 - **Single clips, one performer, one take each.** Scores for Felt Upright moved from 1.55 (Part A) to 4.55 here for the same program; a clip score of 4.5 is not a defect by itself.
 - **Transkun is a piano transcriber.** For the B3, Vox, Boxxx and Dual Gates clips its notes are plausible, not the keys played (arpeggiator passages are held chords). The comparison there is spectral and level evidence, not a replay.
 - **`b3wheels` and `routing` equal `default` to the digit on four B3 clips.** Either the flags do not change this render path in this build or the clip metric cannot see them; not investigated here.
-- **No LLE (firmware) comparison was run.** Every row is hardware clip against the native core (`ns4 render-patch`). `lle_golden` and `compare_core_lle.py` cover single-note organ and piano lanes (`pno-key`, golden directory `C:/tmp/lledir6` exists locally); an arpeggiated synth program such as Boxxx or Dual Gates has no LLE capture here, so whether the missing synth level is also missing in the firmware is open.
+- **LLE (firmware) comparison: tried, no signal.** `lle_golden` (release build of 2026-12-17, golden directory `C:/tmp/lledir6`, `make_program_eeprom.py` with the Boxxx `.ns4p`, 9,000 ticks): `pno-key` (the PNO/organ lane, Boxxx has the organ off) and `sy-key` (the SY synth lane) both end with peak 0 on `fx1`, `fx2` and the host (`sy-key` hash `188b427e07246fa5`). That is the documented state of `sy-key` ([golden-audio](golden-audio.md) s7 and s8: the ARM recall sets the sample flag but no voice reaches the SY), so there is **no LLE number for the synth layers** of Boxxx or Dual Gates and nothing here says whether the firmware has the missing level. Every row of this note is hardware against the native core. The piano lane of the electric piano would need a bound `.npno` (`pno-key` with a piano), not run.
 - **The 8 to 20 kHz band is the YouTube low-pass** and is not scored.
 - **Absolute level**: the video gain is unknown (s3).
 
