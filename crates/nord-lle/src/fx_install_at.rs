@@ -201,7 +201,7 @@ impl HasMachine for Arm0 {
 }
 
 pub struct FxInstallAt<H: ArmHost + HasMachine = Arm0> {
-    inner: H,
+    pub(crate) inner: H,
     at: u64,
     every: u64,
     ticks: u64,
@@ -209,14 +209,11 @@ pub struct FxInstallAt<H: ArmHost + HasMachine = Arm0> {
     filled: [u32; 3],
     /// The pump lists found in the heap at the first install tick.
     lists: Vec<u32>,
-    /// FX units found once for the `NS4_LLE_ARM_WWATCH_FILE` report (the heap scan is 1M loads).
-    units: Vec<u32>,
-    /// `NS4_LLE_ARM_WWATCH_FILE`: the report is rewritten at every install pass and on drop.
-    watch_file: Option<std::path::PathBuf>,
     /// Amp types to apply to the units of FX core 1 and core 2 at the first install tick.
     amp: Option<[u32; 2]>,
     /// Effect edits dispatched to the FX units at the first install tick ([`crate::fx_unit_edit`]).
     edits: Vec<crate::fx_unit_edit::Edit>,
+    pub watch: crate::arm_wwatch::WatchReport,
     /// Units committed (telemetry).
     pub units_applied: usize,
     /// Slots added so far and pump calls made (telemetry).
@@ -250,42 +247,15 @@ impl<H: ArmHost + HasMachine> FxInstallAt<H> {
             next_slot: SLOT_BASE,
             filled: [0; 3],
             lists: Vec::new(),
-            units: Vec::new(),
-            watch_file: std::env::var_os("NS4_LLE_ARM_WWATCH_FILE").map(Into::into),
             amp: None,
             edits: Vec::new(),
+            watch: crate::arm_wwatch::WatchReport::from_env(),
             units_applied: 0,
             slots_added: 0,
             pump_calls: 0,
             dropped: 0,
             held: Vec::new(),
         }
-    }
-}
-
-impl<H: ArmHost + HasMachine> FxInstallAt<H> {
-    /// Sends the `NS4_LLE_ARM_WWATCH` report to `path` (the environment sets it in `new`).
-    pub fn with_watch_file(mut self, path: std::path::PathBuf) -> Self {
-        self.watch_file = Some(path);
-        self
-    }
-
-    /// Rewrites the watch report: after every install pass and when the run ends.
-    fn write_watch_report(&mut self) {
-        let Some(path) = self.watch_file.clone() else {
-            return;
-        };
-        let m = self.inner.machine_mut();
-        if self.units.is_empty() {
-            self.units = crate::fx_unit_edit::find_units(m);
-        }
-        crate::arm_wwatch::write_to(&path, m, &self.units);
-    }
-}
-
-impl<H: ArmHost + HasMachine> Drop for FxInstallAt<H> {
-    fn drop(&mut self) {
-        self.write_watch_report();
     }
 }
 
@@ -321,7 +291,7 @@ impl<H: ArmHost + HasMachine> ArmHost for FxInstallAt<H> {
             self.inner.take_messages(&mut made);
             self.dropped += made.iter().filter(|m| m.comm > 1).count();
             self.held.extend(made.into_iter().filter(|m| m.comm <= 1));
-            self.write_watch_report();
+            self.watch.write(self.inner.machine_mut());
         }
         self.ticks += 1;
         self.inner.tick()
@@ -502,41 +472,5 @@ mod tests {
         );
         assert_eq!(m.read32(cont + 0x14), 0);
         assert!(pumps(&mut m, &[list]).is_empty());
-    }
-
-    /// A host with a bare [`Machine`] whose store census is armed.
-    struct Bare(Machine);
-    impl ArmHost for Bare {
-        fn tick(&mut self) -> Result<(), String> {
-            Ok(())
-        }
-        fn take_messages(&mut self, _: &mut Vec<Message>) {}
-        fn midi(&mut self, _: &[u8]) {}
-        fn state_hash(&self) -> u64 {
-            0
-        }
-        fn insns(&self) -> u64 {
-            0
-        }
-    }
-    impl HasMachine for Bare {
-        fn machine_mut(&mut self) -> &mut Machine {
-            &mut self.0
-        }
-    }
-
-    #[test]
-    fn the_watch_report_is_written_again_when_the_run_ends() {
-        let path = std::env::temp_dir().join(format!("ns4-wwatch-{}.txt", std::process::id()));
-        let _ = std::fs::remove_file(&path);
-        let mut m = Machine::new();
-        crate::arm_wwatch::arm(&mut m, &[(0x9100_0000, 0x9100_0010)]);
-        // `at` far away: no install pass runs, so only the end-of-run write can make the file
-        let fx = FxInstallAt::new(Bare(m), 1_000_000, 50).with_watch_file(path.clone());
-        assert!(!path.exists());
-        drop(fx);
-        let text = std::fs::read_to_string(&path).unwrap();
-        let _ = std::fs::remove_file(&path);
-        assert!(text.contains("dropped 0"));
     }
 }

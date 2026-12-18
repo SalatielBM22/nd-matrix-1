@@ -84,6 +84,39 @@ pub fn report(m: &mut Machine, units: &[u32]) -> String {
     out
 }
 
+/// Where the report goes and the FX units it lists (scanned once: the heap scan is 1M loads).
+#[derive(Debug, Default)]
+pub struct WatchReport {
+    path: Option<std::path::PathBuf>,
+    units: Vec<u32>,
+}
+
+impl WatchReport {
+    /// `NS4_LLE_ARM_WWATCH_FILE` (none when unset).
+    pub fn from_env() -> Self {
+        Self::to(std::env::var_os("NS4_LLE_ARM_WWATCH_FILE").map(Into::into))
+    }
+
+    /// A report to `path` (none writes nothing).
+    pub fn to(path: Option<std::path::PathBuf>) -> Self {
+        Self {
+            path,
+            units: Vec::new(),
+        }
+    }
+
+    /// Rewrites the file (after every install pass and when the run ends); nothing when off.
+    pub fn write(&mut self, m: &mut Machine) {
+        let Some(path) = self.path.clone() else {
+            return;
+        };
+        if self.units.is_empty() {
+            self.units = crate::fx_unit_edit::find_units(m);
+        }
+        write_to(&path, m, &self.units);
+    }
+}
+
 /// Writes [`report`] to `path` (a write error is ignored).
 pub fn write_to(path: &std::path::Path, m: &mut Machine, units: &[u32]) {
     let text = report(m, units);
@@ -123,6 +156,16 @@ pub fn arm_env(m: &mut Machine) {
     arm(m, &from_env());
     for a in hook_calls(m, &calls_from_env()) {
         eprintln!("NS4_LLE_ARM_CALLS: {a:08x} already has a hook, not captured");
+    }
+}
+
+/// The report is written once more when the run ends: the last pump calls and ticks after the
+/// final install pass show up in it.
+impl<H: crate::arm::ArmHost + crate::fx_install_at::HasMachine> Drop
+    for crate::fx_install_at::FxInstallAt<H>
+{
+    fn drop(&mut self) {
+        self.watch.write(self.inner.machine_mut());
     }
 }
 
@@ -178,5 +221,43 @@ mod tests {
         let r = report(&mut m, &[]);
         assert!(r.contains("truncated call c020fecc"));
         assert!(!r.contains("truncated call c020fed0"));
+    }
+
+    use crate::arm::ArmHost;
+    /// A host with a bare [`Machine`] whose store census is armed.
+    struct Bare(Machine);
+    impl ArmHost for Bare {
+        fn tick(&mut self) -> Result<(), String> {
+            Ok(())
+        }
+        fn take_messages(&mut self, _: &mut Vec<nord_arm::machine::system::Message>) {}
+        fn midi(&mut self, _: &[u8]) {}
+        fn state_hash(&self) -> u64 {
+            0
+        }
+        fn insns(&self) -> u64 {
+            0
+        }
+    }
+    impl crate::fx_install_at::HasMachine for Bare {
+        fn machine_mut(&mut self) -> &mut Machine {
+            &mut self.0
+        }
+    }
+
+    #[test]
+    fn the_watch_report_is_written_again_when_the_run_ends() {
+        let path = std::env::temp_dir().join(format!("ns4-wwatch-{}.txt", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let mut m = Machine::new();
+        arm(&mut m, &[(0x9100_0000, 0x9100_0010)]);
+        // `at` far away: no install pass runs, so only the end-of-run write can make the file
+        let mut fx = crate::fx_install_at::FxInstallAt::new(Bare(m), 1_000_000, 50);
+        fx.watch = WatchReport::to(Some(path.clone()));
+        assert!(!path.exists());
+        drop(fx);
+        let text = std::fs::read_to_string(&path).unwrap();
+        let _ = std::fs::remove_file(&path);
+        assert!(text.contains("dropped 0"));
     }
 }
