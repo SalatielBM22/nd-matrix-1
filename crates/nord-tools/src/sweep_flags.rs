@@ -71,6 +71,10 @@ pub fn apply_legacy_flags(o: &mut FirmwareOptions, args: &[String]) {
     if has("--legacy-synth-lfo-law") || has("--no-synth-fw-lfo-law") {
         o.synth_fw_lfo_law = false;
     }
+    // D327: the resonance pass smoother is the default in both modes; the opt-out turns it off in both.
+    if has("--legacy-synth-res-smooth") {
+        o.synth_res_smooth = false;
+    }
     // D173: the default FX ports are PARITY; the firmware mode (every port on) is left alone.
     if has("--legacy-fx-ports") && o.fx == nord_core::fx::FirmwareFx::DEFAULT {
         o.fx = nord_core::fx::FirmwareFx::PRE_PARITY;
