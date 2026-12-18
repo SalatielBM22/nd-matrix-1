@@ -994,6 +994,11 @@ impl FirmwareOptions {
         if has("--legacy-compressor-row") {
             o.fx.compressor_row = false;
         }
+        // D323: the firmware LP24 / HP24 pair is on in the engine default; `--legacy-lp24` restores
+        // the engine's biquad pairs.
+        if has("--legacy-lp24") {
+            o.fx.lp24 = false;
+        }
         o.fx.mod1_unit_calls |= has("--mod1-unit-calls");
         o.fx.compressor_first |= has("--fx-compressor-first");
         o.fx.mod_fx_laws |= has("--mod-fx-laws");
@@ -1054,6 +1059,8 @@ impl FirmwareOptions {
             c.firmware_fx.merge_on(&self.fx);
             // On in the engine default (D187): `--legacy-compressor-row` has to switch it off.
             c.firmware_fx.compressor_row = self.fx.compressor_row;
+            // On in the engine default (D323): `--legacy-lp24` and `--legacy-fx-ports` switch it off.
+            c.firmware_fx.lp24 = self.fx.lp24;
             // The parity ports are on in the engine default (D163, D173), so the opt-outs
             // (`--legacy-fx-ports`, `--legacy-mod2`) have to switch them off.
             if self.legacy_pump {
@@ -1619,6 +1626,14 @@ impl FirmwareOptions {
         }
         if !self.fx.compressor_row && self.fx.compressor && FirmwareFx::DEFAULT.compressor_row {
             parts.push("legacy-compressor-row".into());
+        }
+        if !self.fx.lp24
+            && FirmwareFx::DEFAULT.lp24
+            && !parts
+                .iter()
+                .any(|p| p == "legacy-fx-ports" || p == "legacy-mod2")
+        {
+            parts.push("legacy-lp24".into());
         }
         if self.fx.mod1_unit_calls {
             parts.push("mod1-unit-calls".into());

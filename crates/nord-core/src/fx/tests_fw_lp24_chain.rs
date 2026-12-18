@@ -1,5 +1,5 @@
 //! `FirmwareFx::lp24` on `LayerFxChain`: the firmware pair replaces the engine's biquads for the
-//! `LP24` / `HP24` amps, 4 frame latency, opt-in (the default keeps the engine path).
+//! `LP24` / `HP24` amps, 4 frame latency, on by default since D323 (`--legacy-lp24` keeps the engine path).
 
 use super::*;
 
@@ -33,12 +33,15 @@ fn rms_db(fx: &mut LayerFxChain, cycles: f32) -> f32 {
 }
 
 #[test]
-fn opt_in_off_by_default_and_not_in_all() {
+fn on_by_default_in_all_and_parity_and_off_in_the_legacy_sets() {
     let (d, all) = (
         std::hint::black_box(FirmwareFx::DEFAULT),
         std::hint::black_box(FirmwareFx::ALL),
     );
-    assert!(!d.lp24 && !all.lp24);
+    let bb = std::hint::black_box;
+    assert!(d.lp24 && all.lp24 && bb(FirmwareFx::PARITY).lp24);
+    assert!(!bb(FirmwareFx::PRE_PARITY).lp24 && !bb(FirmwareFx::LEGACY).lp24);
+    assert!(!bb(FirmwareFx::OFF).lp24);
     let mut f = FirmwareFx::OFF;
     f.enable_ports("lp24").unwrap();
     assert!(f.lp24 && f.port("lp24"));
@@ -87,4 +90,65 @@ fn the_exact_mid_freq_index_reaches_the_stage() {
     // No hint (GUI) and a stale hint fall back to the nearest step.
     assert_eq!(run(None, 1000.0), run(Some(10), 1000.0));
     assert_eq!(run(None, 1000.0), run(Some(65), 1000.0));
+}
+
+/// D323: `LayerFxChain::new` already carries the default (the firmware pair); the opt-out
+/// (`lp24 = false`) is the engine path of before the flip, which builds no stage.
+#[test]
+fn a_new_chain_runs_the_firmware_pair_and_the_opt_out_the_engine_biquads() {
+    let mut on = LayerFxChain::new(48_000.0);
+    on.amp_cabinet = AmpCabinet::LpFilter;
+    let mut off = LayerFxChain::new(48_000.0);
+    off.amp_cabinet = AmpCabinet::LpFilter;
+    off.firmware_fx.lp24 = false;
+    let (mut a, mut b) = (Vec::new(), Vec::new());
+    for k in 0..64 {
+        let x = 0.2 * (0.05 * k as f32).sin();
+        a.push(on.process_frame([x, x])[0]);
+        b.push(off.process_frame([x, x])[0]);
+    }
+    assert!(on.fw_lp24.is_some() && off.fw_lp24.is_none());
+    assert_ne!(a, b);
+}
+
+/// D323: the -3 dB corner (steady sine rms) of the firmware pair at 48 kHz, Mid count 0, index 65.
+/// `rate_match` runs it once per DSP frame at `F`, off once per host frame; `fw = false` is the
+/// engine biquad pair (opt-out).
+fn lp24_corner_hz(fw: bool, rate_match: bool) -> f64 {
+    let (mut lo, mut hi) = (100.0f64, 20_000.0f64);
+    for _ in 0..14 {
+        let mid = (lo * hi).sqrt();
+        let mut fx = chain(
+            AmpCabinet::LpFilter,
+            FirmwareFx {
+                lp24: fw,
+                ..FirmwareFx::OFF
+            },
+        );
+        fx.eq_mid_freq_index = Some(65);
+        fx.set_fx_rate_match(rate_match);
+        if f64::from(rms_db(&mut fx, (mid / 48_000.0) as f32)) > -3.0103 {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    (lo * hi).sqrt()
+}
+
+/// D323 / D314: the corner of the firmware pair is `F / 48 kHz = 1.106` higher at the host rate
+/// without the rate match, and the default (rate matched) sits below the engine pair's corner at
+/// the same knob. VERIFIED (this test): ratio of the two firmware corners within 1.09 .. 1.12.
+/// EMPIRICAL: the engine pair measures 1195 Hz and the firmware pair 772 Hz at index 65 with
+/// the rate match (ratio 0.646), recorded in `docs/research/default-flip-audit.md`.
+#[test]
+fn the_lp24_corner_follows_the_rate_scale_and_moves_from_the_engine_pair() {
+    let (matched, unmatched) = (lp24_corner_hz(true, true), lp24_corner_hz(true, false));
+    let r = unmatched / matched;
+    assert!((1.09..1.12).contains(&r), "{matched} {unmatched} {r}");
+    let engine = lp24_corner_hz(false, true);
+    assert!(
+        (engine / matched - 1.0).abs() > 0.05,
+        "the flip changes the corner: {engine} {matched}"
+    );
 }
