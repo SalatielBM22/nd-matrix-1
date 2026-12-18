@@ -1,0 +1,198 @@
+//! Rack power and GROUP / GLOBAL modes of the modern effects bay's tabs.
+//!
+//! The bay has the tabs `Org`, `Pno`, `Syn`, `Glb`, `Grp P`, `Grp S` (`fx_focus` `0..=5`,
+//! [`super::fx_focus`]). The classic panel shares settings with Shift + FX FOCUS (GROUP) and
+//! Shift + On of Delay / Compressor / Reverb (GLOBAL), manual p.48 (`FxUi::toggle_group`,
+//! `FxUi::toggle_global`). A tab is a mode here, so selecting it turns the mode on and
+//! selecting another tab turns it off:
+//!
+//! | Tab | Mode while selected | Source slot |
+//! |---|---|---|
+//! | `Glb` | GLOBAL of Delay, Compressor and Reverb | Organ (slot 0, the tab's edit slot) |
+//! | `Grp P` | Piano GROUP | the Piano layer in focus |
+//! | `Grp S` | Synth GROUP | Synth A (slot 3, the tab's edit slot) |
+//!
+//! ASSUMED: the manual (p.48) describes the gestures, not these tabs; this carries the classic
+//! panel's behaviour onto them. Leaving a tab keeps the copied values (as the classic toggle does).
+
+use crate::audio::{FxEdit, FxFlag};
+use crate::modern_ui::fx_focus::modern_fx_slot;
+use crate::panel::ui_state::fx::{FocusSection, Unit};
+use crate::panel::Stage4PanelState;
+
+/// Tab index of `Glb`, `Grp P`, `Grp S`.
+pub const TAB_GLB: usize = 3;
+pub const TAB_GRP_P: usize = 4;
+pub const TAB_GRP_S: usize = 5;
+
+/// FX slots (`0` Organ, `1..=2` Piano, `3..=5` Synth) whose rack power the tab's button drives.
+pub fn rack_slots(fx_focus: usize, piano_b: bool) -> std::ops::Range<usize> {
+    match fx_focus {
+        TAB_GLB => 0..6,
+        TAB_GRP_P => 1..3,
+        TAB_GRP_S => 3..6,
+        f => {
+            let s = usize::from(modern_fx_slot(f, piano_b));
+            s..s + 1
+        }
+    }
+}
+
+/// `true` when every rack the tab drives is on.
+pub fn racks_on(state: &Stage4PanelState) -> bool {
+    rack_slots(state.fx_focus, state.fx_ui.piano_b).all(|s| state.fx_ui.chains[s].rack_on)
+}
+
+/// Power button of the tab: sets every rack it drives to `on`. Returns the edits to send.
+pub fn set_racks(state: &mut Stage4PanelState, on: bool) -> Vec<FxEdit> {
+    let slots = rack_slots(state.fx_focus, state.fx_ui.piano_b);
+    slots
+        .map(|s| {
+            state.fx_ui.chains[s].rack_on = on;
+            FxEdit::Flag {
+                slot: s as u8,
+                param: FxFlag::RackOn,
+                on,
+            }
+        })
+        .collect()
+}
+
+/// Turns the mode of `tab` on or off. Returns the edits to send.
+fn set_mode(state: &mut Stage4PanelState, tab: usize, on: bool) -> Vec<FxEdit> {
+    let ui = &mut state.fx_ui;
+    let mut out = Vec::new();
+    match tab {
+        TAB_GLB => {
+            for unit in [Unit::Delay, Unit::Comp, Unit::Reverb] {
+                if ui.global_of(unit).is_some() != on {
+                    out.extend(ui.toggle_global(unit, 0));
+                }
+            }
+        }
+        TAB_GRP_P | TAB_GRP_S => {
+            let (section, slot) = if tab == TAB_GRP_P {
+                (FocusSection::Piano, 1 + usize::from(ui.piano_b))
+            } else {
+                (FocusSection::Synth, 3)
+            };
+            if ui.group_of(section).is_some() != on {
+                out.extend(ui.toggle_group(section, slot));
+            }
+        }
+        _ => {}
+    }
+    out
+}
+
+/// A tab was pressed: leaves the mode of the old tab, enters the mode of the new one. Pressing
+/// the tab of the active mode again leaves it for its section's tab (`Glb` to `Org`, `Grp P` to
+/// `Pno`, `Grp S` to `Syn`). Returns the edits to send.
+pub fn select_tab(state: &mut Stage4PanelState, tab: usize) -> Vec<FxEdit> {
+    let old = state.fx_focus;
+    let tab = match (old == tab, tab) {
+        (true, TAB_GLB) => 0,
+        (true, TAB_GRP_P) => 1,
+        (true, TAB_GRP_S) => 2,
+        _ => tab,
+    };
+    let mut out = if old == tab {
+        Vec::new()
+    } else {
+        set_mode(state, old, false)
+    };
+    state.fx_focus = tab;
+    out.extend(set_mode(state, tab, true));
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sharing(state: &Stage4PanelState) -> nord_core::engine::FxSharing {
+        state.fx_ui.sharing()
+    }
+
+    #[test]
+    fn glb_tab_turns_global_on_for_delay_comp_reverb_from_the_organ_and_leaving_turns_it_off() {
+        let mut s = Stage4PanelState::default();
+        let e = select_tab(&mut s, TAB_GLB);
+        assert!(e.iter().all(|x| matches!(x, FxEdit::Sharing(_))));
+        let sh = sharing(&s);
+        assert_eq!(
+            (sh.delay_global, sh.comp_global, sh.reverb_global),
+            (Some(0), Some(0), Some(0))
+        );
+        select_tab(&mut s, 2);
+        let sh = sharing(&s);
+        assert_eq!(
+            (sh.delay_global, sh.comp_global, sh.reverb_global),
+            (None, None, None)
+        );
+    }
+
+    #[test]
+    fn group_tabs_toggle_the_sections_group_mode() {
+        let mut s = Stage4PanelState::default();
+        s.fx_ui.piano_b = true;
+        select_tab(&mut s, TAB_GRP_P);
+        assert_eq!(
+            sharing(&s).piano_group,
+            Some(3),
+            "Piano B (chain 3) in focus is the source"
+        );
+        select_tab(&mut s, TAB_GRP_S);
+        let sh = sharing(&s);
+        assert_eq!(
+            (sh.piano_group, sh.synth_group),
+            (None, Some(4)),
+            "chain of slot 3"
+        );
+        select_tab(&mut s, 0);
+        assert!(!sharing(&s).any());
+    }
+
+    #[test]
+    fn pressing_the_active_mode_tab_again_leaves_it() {
+        let mut s = Stage4PanelState::default();
+        select_tab(&mut s, TAB_GRP_S);
+        select_tab(&mut s, TAB_GRP_S);
+        assert_eq!(s.fx_focus, 2, "back on Syn");
+        assert!(!sharing(&s).any());
+    }
+
+    #[test]
+    fn plain_tabs_change_no_sharing() {
+        let mut s = Stage4PanelState::default();
+        for t in [1, 2, 0] {
+            assert!(select_tab(&mut s, t).is_empty());
+        }
+    }
+
+    #[test]
+    fn power_button_drives_the_racks_of_the_tab() {
+        let mut s = Stage4PanelState {
+            fx_focus: TAB_GRP_S,
+            ..Default::default()
+        };
+        let e = set_racks(&mut s, false);
+        assert_eq!(e.len(), 3);
+        assert!(!racks_on(&s));
+        assert!(s.fx_ui.chains[3..6].iter().all(|c| !c.rack_on));
+        assert!(s.fx_ui.chains[0..3].iter().all(|c| c.rack_on));
+        s.fx_focus = 1;
+        assert!(racks_on(&s), "Piano rack untouched");
+        s.fx_focus = TAB_GLB;
+        assert!(!racks_on(&s), "Glb is on only when all six are");
+    }
+
+    #[test]
+    fn rack_slots_are_valid_chains() {
+        for f in 0..8 {
+            for b in [false, true] {
+                assert!(rack_slots(f, b).all(|s| s < crate::audio::FX_SLOTS));
+            }
+        }
+    }
+}

@@ -60,6 +60,12 @@ fn render(cmds: &[AudioCommand]) -> Vec<[f32; 2]> {
             );
         }
         // Every addressed layer gets its writes, so a leak between layers would be heard.
+        for w in writes.iter().filter(|w| w.family == "fxx_rack_on") {
+            if let Some(n) = w.layer.filter(|n| (1..=7).contains(n)) {
+                params.layer_fx_extra.layers[usize::from(n) - 1].rack_on =
+                    BoolParam::new("t", w.plain >= 0.5);
+            }
+        }
         for w in writes.iter().filter(|w| w.family.starts_with("fx_")) {
             if let Some(n) = w.layer.filter(|n| (1..=7).contains(n)) {
                 apply(&mut params.layer_fx.layers[usize::from(n) - 1], w);
@@ -173,4 +179,58 @@ fn a_delay_on_another_slot_leaves_the_piano_alone_and_piano_a_slot_changes_it() 
         max_diff(&dry, &render(&delay(1))) > 1e-3,
         "Piano A delay is inaudible"
     );
+}
+
+/// The power button of the modern bay: with the rack off the Piano A audio is the dry piano
+/// whatever Delay and Reverb are set to, and with the rack on again the effects are back.
+#[test]
+fn rack_power_bypasses_a_loud_delay_and_reverb_and_back() {
+    use nord_gui::audio::{FxEdit, FxFlag};
+    let loud = [
+        AudioCommand::SetFxDelay {
+            enabled: true,
+            feedback: 0.7,
+            mix: 1.0,
+        },
+        AudioCommand::SetFxReverb {
+            model: nord_core::fx::ReverbModel::Hall,
+            mix: 1.0,
+        },
+    ];
+    let power = |on: bool| {
+        AudioCommand::Fx(FxEdit::Flag {
+            slot: 1,
+            param: FxFlag::RackOn,
+            on,
+        })
+    };
+    let with = |extra: AudioCommand| {
+        let mut v = loud.to_vec();
+        v.push(extra);
+        v
+    };
+    let wet = render(&loud);
+    let off = render(&with(power(false)));
+    let off_only = render(&[power(false)]);
+    let back = render(&with(power(true)));
+    assert!(max_diff(&wet, &off) > 1e-3, "bypass left the effects on");
+    // The first 5 ms still fade (the rack starts wet); compare after the fade.
+    let (off, off_only) = (&off[1_000..], &off_only[1_000..]);
+    assert_eq!(
+        max_diff(off, off_only),
+        0.0,
+        "a bypassed rack still depends on its Delay / Reverb settings"
+    );
+    assert_eq!(
+        max_diff(&wet, &back),
+        0.0,
+        "power on again is not the wet render"
+    );
+    // A rack of another layer (Synth C, host layer 7) leaves the piano alone.
+    let other = AudioCommand::Fx(FxEdit::Flag {
+        slot: 5,
+        param: FxFlag::RackOn,
+        on: false,
+    });
+    assert_eq!(max_diff(&wet, &render(&with(other))), 0.0, "bypass leaked");
 }

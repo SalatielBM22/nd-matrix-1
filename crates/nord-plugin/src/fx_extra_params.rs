@@ -38,6 +38,11 @@ pub struct LayerFxExtraParams {
     /// Delay feedback-effect VARIATION (manual p.51).
     #[id = "delay_fx_variation"]
     pub delay_fx_variation: BoolParam,
+    /// "FX on" of the layer's rack, default on. Off bypasses the whole rack: dry signal, effect
+    /// state kept (`LayerFxChain::bypass`). Not a hardware control: the modern Effects bay's power
+    /// button. Host id `fxx_rack_on_<layer>`.
+    #[id = "rack_on"]
+    pub rack_on: BoolParam,
 }
 
 /// Mod amount: no step, so a host write of the normalized default keeps the firmware word
@@ -69,6 +74,7 @@ impl Default for LayerFxExtraParams {
             amp_variation: BoolParam::new("Amp Variation", false),
             delay_analog: BoolParam::new("Delay Analog", false),
             delay_fx_variation: BoolParam::new("Delay FX Variation", false),
+            rack_on: BoolParam::new("FX On", true),
         }
     }
 }
@@ -108,6 +114,7 @@ impl LayerFxExtraBank {
             fx.amp_variation = p.amp_variation.value();
             fx.delay_analog = p.delay_analog.value();
             fx.delay_fx_variation = p.delay_fx_variation.value();
+            fx.bypass = !p.rack_on.value();
         }
     }
 }
@@ -139,6 +146,7 @@ mod tests {
             assert_eq!(a.amp_variation, b.amp_variation);
             assert_eq!(a.delay_analog, b.delay_analog);
             assert_eq!(a.delay_fx_variation, b.delay_fx_variation);
+            assert_eq!(a.bypass, b.bypass);
         }
     }
 
@@ -198,7 +206,7 @@ mod tests {
             .into_iter()
             .map(|(id, _, _)| id)
             .collect();
-        assert_eq!(ids.len(), FX_LAYERS * 7);
+        assert_eq!(ids.len(), FX_LAYERS * 8);
         let mut s = ids.clone();
         s.sort();
         s.dedup();

@@ -213,10 +213,6 @@ pub struct ModernUiState {
     pub fx_dly_pp: bool,
     pub fx_dly_ana: bool,
     pub fx_amp_var: bool,
-    pub fx_enabled: bool,
-    /// Delay on and Reverb mix as they were when the rack was switched off: bypass writes neutral
-    /// values, and in the plugin the host read-back would otherwise bring those back as "the" values.
-    pub fx_bypass_saved: Option<(bool, f32)>,
     pub fx_comp_on: bool,
     pub fx_comp_fast: bool,
     pub fx_rev_var: bool,
@@ -346,8 +342,6 @@ impl ModernUiState {
             fx_dly_pp: true,
             fx_dly_ana: false,
             fx_amp_var: false,
-            fx_enabled: true,
-            fx_bypass_saved: None,
             fx_comp_on: false,
             fx_comp_fast: false,
             fx_rev_var: false,

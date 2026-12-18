@@ -37,6 +37,14 @@ The menus (SHIFT + Program 1..8 on the OLED) are automatable too. In the host's 
 3. Items with no host parameter (Local Control, MIDI channels, Extern bank / program / CC) stay on the panel only; the list and reasons are in `crates/nord-plugin/src/editor/menu_ui_only.rs` (`UI_ONLY`).
 4. The panel opens with Sustain Pedal Type on SP-2: the engine and host default to it (continuous pedal), unlike the hardware's SP-1.
 
+## Effects bay power and tabs (D324)
+
+The power button of the modern Effects bay writes the host parameter `fxx_rack_on_<layer>` of every rack the selected tab drives (`Org`, `Pno` and `Syn` one layer, `Glb` all six slots, `Grp P` both Piano layers, `Grp S` the three Synth layers) and reads it back. Off bypasses the rack: the layer plays dry, the effect knobs stay editable, switching on resumes the rack as it was (5 ms fades).
+
+The `Glb`, `Grp P` and `Grp S` tabs are modes: selecting one turns on GLOBAL (Delay, Compressor, Reverb, source Organ) or the Piano / Synth GROUP (source: the Piano layer in focus, Synth A) through `fxy_glob_*` / `fxy_group_*`; selecting another tab, or the same tab again, turns it off and keeps the copied values.
+
+Host test: switch a layer's power off with a loud Delay and Reverb (dry), on again (effects return); select `Grp S`, turn a Delay knob, check that Synth B and C follow.
+
 ## Text size (issue #592)
 
 This paragraph describes the older baked-panel editor; for the Modern UI editor see the next section, which supersedes the keys and zoom statements here.

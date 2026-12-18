@@ -57,6 +57,7 @@ fn fx_flag_family(p: FxFlag) -> &'static str {
         FxFlag::DelayPingPong => "fxsel_delay_pp",
         FxFlag::DelayFxVariation => "fxx_delay_fx_variation",
         FxFlag::ReverbVariation => "fxz_rev_var",
+        FxFlag::RackOn => "fxx_rack_on",
     }
 }
 

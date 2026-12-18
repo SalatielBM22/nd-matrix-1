@@ -178,7 +178,10 @@ impl FxUi {
     fn copy_section(&mut self, s: FocusSection, src: usize) {
         let from = self.chains[src].clone();
         for d in section_slots(s).filter(|&d| d != src) {
+            // The rack power is per layer (the engine's GROUP copy leaves `bypass` alone too).
+            let rack_on = self.chains[d].rack_on;
             self.chains[d] = from.clone();
+            self.chains[d].rack_on = rack_on;
         }
     }
 

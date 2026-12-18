@@ -221,6 +221,18 @@ fn sync_fx_focus(idx: &ParamIndex, s: &mut Stage4PanelState) {
     if let Some(v) = f("fxsel_rev_model") {
         s.reverb_model = reverb_model(v.round() as i32);
     }
+    sync_rack_on(idx, s);
+}
+
+/// Rack power (`fxx_rack_on_*`) of the six FX slots: the modern bay's power button and its Glb / Grp tabs
+/// show every slot they drive.
+fn sync_rack_on(idx: &ParamIndex, s: &mut Stage4PanelState) {
+    for (slot, chain) in s.fx_ui.chains.iter_mut().enumerate() {
+        let n = (nord_gui::audio::chain_of_slot(slot) + 1) as u8;
+        if let Some(v) = idx.shown_of("fxx_rack_on", Some(n)) {
+            chain.rack_on = v >= 0.5;
+        }
+    }
 }
 
 fn mod1_type(i: i32) -> Mod1Type {
@@ -327,6 +339,25 @@ mod tests {
         for m in [SynthOscMode::Fm, SynthOscMode::Sample] {
             assert_eq!(osc_mode(osc_mode_index(m) as i32), m);
         }
+    }
+
+    #[test]
+    fn rack_power_of_every_slot_follows_the_host() {
+        let mut p = crate::params::Stage4Params::default();
+        let mut s = Stage4PanelState::default();
+        s.fx_ui.chains.iter_mut().for_each(|c| c.rack_on = false);
+        sync_rack_on(&ParamIndex::new(&p), &mut s);
+        assert!(
+            s.fx_ui.chains.iter().all(|c| c.rack_on),
+            "host default is on"
+        );
+        // Chains 2 and 4 are the slots 1 (Piano A) and 3 (Synth A).
+        for chain in [2, 4] {
+            p.layer_fx_extra.layers[chain].rack_on = nih_plug::prelude::BoolParam::new("t", false);
+        }
+        sync_rack_on(&ParamIndex::new(&p), &mut s);
+        let on: Vec<bool> = s.fx_ui.chains.iter().map(|c| c.rack_on).collect();
+        assert_eq!(on, [true, false, true, false, true, true]);
     }
 
     #[test]

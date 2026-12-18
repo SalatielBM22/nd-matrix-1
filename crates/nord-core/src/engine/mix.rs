@@ -106,7 +106,8 @@ impl Stage4Engine {
             let [rl, rr] = self.rotary_bus.process_external_rotary(rot_in);
             dest[super::output_routing::SRC_ROTARY].add(&mut acc, rl, rr);
         }
-        if self.fx_sharing.reverb_global.is_some() {
+        // The shared reverb belongs to the racks: with every rack bypassed it goes quiet too.
+        if self.fx_sharing.reverb_global.is_some() && !self.fx_chains.iter().all(|f| f.bypass) {
             self.global_reverb.apply_morph(ctrl);
             [acc[0], acc[1]] = self.global_reverb.process_reverb_frame([acc[0], acc[1]]);
         }

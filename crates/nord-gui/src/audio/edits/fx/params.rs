@@ -92,11 +92,14 @@ pub enum FxFlag {
     DelayFxVariation,
     /// Reverb VARIATION of Spring / Booth / Room (manual p.52-53).
     ReverbVariation,
+    /// Rack power ("FX on"): off bypasses the whole chain (`LayerFxChain::bypass`: dry signal,
+    /// effect state kept).
+    RackOn,
 }
 
 impl FxFlag {
     /// Every variant (used by the tests).
-    pub const ALL: [FxFlag; 11] = [
+    pub const ALL: [FxFlag; 12] = [
         FxFlag::Mod1Variation,
         FxFlag::Mod1Ped,
         FxFlag::Mod2Variation,
@@ -108,6 +111,7 @@ impl FxFlag {
         FxFlag::DelayPingPong,
         FxFlag::DelayFxVariation,
         FxFlag::ReverbVariation,
+        FxFlag::RackOn,
     ];
 
     pub(super) fn set(self, fx: &mut LayerFxChain, on: bool) {
@@ -132,6 +136,7 @@ impl FxFlag {
             Self::DelayPingPong => fx.delay_ping_pong = on,
             Self::DelayFxVariation => fx.delay_fx_variation = on,
             Self::ReverbVariation => fx.reverb_variation = on,
+            Self::RackOn => fx.bypass = !on,
         }
     }
 }

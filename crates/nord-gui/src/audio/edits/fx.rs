@@ -220,6 +220,7 @@ mod tests {
                 FxFlag::DelayPingPong => c.delay_ping_pong,
                 FxFlag::DelayFxVariation => c.delay_fx_variation,
                 FxFlag::ReverbVariation => c.reverb_variation,
+                FxFlag::RackOn => !c.bypass,
             };
             assert!(v, "{p:?} not set");
             assert!(!e.fx_chains[2].comp_enabled);
