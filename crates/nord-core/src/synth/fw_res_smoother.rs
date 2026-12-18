@@ -12,11 +12,11 @@
 //! Spec: `docs/specs/synth-engine.md` s4.6. Golden: `docs/research/data/synth-res-step.csv`.
 
 /// VERIFIED: smoother pole, float word `0.995` (`R12 = 0x3F7EB852`, listing `0x24C18A` of the ORG
-/// core 2 SRAM image, `0x1260C6`); the stored strip word 9 of three knob steps (1800 passes) equals
+/// core 2 SRAM image, `0x1260C5`); the stored strip word 9 of three knob steps (1800 passes) equals
 /// the model bit for bit (`tests::native_smoother_equals_the_oracle_step_traces`, golden
 /// `docs/research/data/synth-res-step.csv`, `tools/synth_filter_links.py res-step`), max err 0.
 pub const RES_SMOOTH_POLE: f32 = 0.995;
-/// VERIFIED: smoother input gain, float word `0x3BA3D70A` (`R14`, listing `0x24C190`), `= 0.005f32`;
+/// VERIFIED: smoother input gain, float word `0x3BA3D70A` (`R14`, listing `0x24C190`, address `0x1260C8`), `= 0.005f32`;
 /// same golden, max err 0.
 pub const RES_SMOOTH_GAIN: f32 = 0.005;
 /// VERIFIED: the registers are 40-bit extended floats (32-bit significand, round to nearest even
@@ -28,11 +28,11 @@ const REG_SIGNIFICAND_BITS: u32 = 32;
 /// value (`docs/research/synth-stage-equations.md` s4).
 const W28_SCALE: f64 = 2_147_483_648.0; // 2^31 = 0.5 (LFO) * 2^32 (FIX scale)
 
-/// Resonance smoother state of one layer (the firmware keeps one `w10` per strip; all strips see
+/// Resonance smoother state of one layer (the firmware keeps one `w9` per strip; all strips see
 /// the same target, so one state per layer is equal).
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct ResonanceSmoother {
-    /// `w10`; `None` until the first pass, which snaps to the target (a layer that has been idle
+    /// `w9`; `None` until the first pass, which snaps to the target (a layer that has been idle
     /// for seconds has settled).
     w: Option<f32>,
     /// Engine frames accumulated toward the next pass.
@@ -80,7 +80,7 @@ fn fix_half_even(v: f64) -> f64 {
 }
 
 impl ResonanceSmoother {
-    /// State of the firmware at boot (`w10 = 0`, position 64), the oracle start.
+    /// State of the firmware at boot (`w9 = 0`, position 64), the oracle start.
     pub fn centred() -> Self {
         Self {
             w: Some(0.0),

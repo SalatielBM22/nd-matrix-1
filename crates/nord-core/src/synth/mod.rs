@@ -346,7 +346,7 @@ pub struct SynthLayer {
     /// `fw_filter_law`. VERIFIED against the oracle stage for all 128 knobs (D214).
     pub fw_resonance: bool,
     /// Strip chain with `fw_resonance`, opt-in (default off, `--synth-res-smooth`): the resonance
-    /// table position follows the firmware pass smoother `w10 <- 0.995 w10 + 0.005 w`
+    /// table position follows the firmware pass smoother `w9 <- 0.995 w9 + 0.005 w`
     /// ([`fw_res_smoother`], VERIFIED against the oracle) instead of stepping with the knob.
     pub fw_res_smooth: bool,
     res_smoother: fw_res_smoother::ResonanceSmoother,

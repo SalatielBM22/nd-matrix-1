@@ -3,7 +3,7 @@
 
 **B, resonance position (`W28 = DM(0xC2926)`).** The ARM writes `kFltRes` as the float word
 `w = knob / 127 - 0.5` into the layer common block word 7 (`DM(0xE02EF)`, layer A). The pass
-smooths it with `w10 <- 0.995 w10 + 0.005 target` once per pass and turns it into the table position
+smooths it with `w9 <- 0.995 w9 + 0.005 target` once per pass and turns it into the table position
 `idx(n) = 64 + 128 w (1 - 0.995^(n + 1))` at pass `n`. The value read after 60 passes
 (`64 + 33.25 w`, `docs/research/synth-filter-type-corners.md`) is the transient `n = 59`
 (`128 (1 - 0.995^60) = 33.25`); the settled position is `128 knob / 127`. `res` prints both.
