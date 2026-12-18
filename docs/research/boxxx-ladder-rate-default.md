@@ -42,3 +42,50 @@ Tags per `.agents/rules/provenance-in-code.md`.
 
 - Find the filter envelope law for `synth_leaky` (hardware clip with a held note, or the ARM filter-envelope words of Leaky Stabs II).
 - The recording of section 3.
+
+## 6. Why the stage path loses the kick (follow-up, same day)
+
+Method: `Boxxx.ns4p` of the v1.66 backup, layers B, C off, layer A as stored; single note 43, velocity 100, `--frames 96000`; band RMS (4th order Butterworth, zero phase) of the mono mix in dBFS. Layer A is **PURE wave 6 (category 0), which is white noise in the stage path** (`PWave::Noise`, D83) and a saw in the legacy chain (`waveform: Saw`; the legacy chain ignores the wave id, so its "saw at 98 Hz" is not the same signal). Scripts: `C:/tmp/lr/lym.py`, `bxm.py`, `tb.py` (not committed).
+
+| Render of layer A, note 43 | 20 to 120 Hz | peak | peak Hz |
+|---|---|---|---|
+| default (stages, P row, law at 0.553) | -58.4 | 0.012 | 22 |
+| `--synth-ladder-rate` (exact pole) | -49.6 | 0.028 | 38 |
+| ... plus `--synth-fw-env-law` / `--synth-fw-filter` | -41.8 / -43.8 | 0.053 / 0.047 | 38 / 40 |
+| ... plus `--synth-fw-resonance`, `--firmware-all` | -49.6 / -48.9 | 0.028 / 0.030 | 38 |
+| noise row gain 0.4 to 1.0 / 2.0 (exact pole) | -50.1 / -44.6 | 0.021 / 0.050 | 38 / 49 |
+| `--no-synth-stages --synth-p off --synth-ladder-rate` | -36.4 | 0.103 | 50 |
+| `--no-synth-stages --synth-p off --no-synth-ladder-law` | -25.5 | 0.294 | 37 |
+| `--synth-chain legacy` | -25.9 | 0.275 | 34 |
+
+Same layer with the wave set to the PURE saw (wave 2): default -55.6, exact pole -40.8, `--no-synth-ladder-law` -43.6, stages off with no law -25.5, legacy -25.9. So the waveform identity is not the cause: a stage saw is as quiet as the stage noise.
+
+| Term | Size on the 20 to 120 Hz band | Tag |
+|---|---|---|
+| Ladder law cutoff at 0.553 of the firmware pole (default) against the exact pole | 8.8 dB (noise), 14.8 dB (saw) | EMPIRICAL |
+| Exact pole and law against the old ladder (`--no-synth-ladder-law`) with stages off | 11 dB (-36.4 against -25.5) | EMPIRICAL |
+| Stage oscillator plus P row against the legacy oscillator, old ladder | 18 dB (-43.6 against -25.5, saw) | EMPIRICAL |
+| Stage oscillator plus P row, exact pole | 4.4 dB (-40.8 against -36.4, saw) | EMPIRICAL |
+
+The stage saw is 16.5 dB under the legacy saw before any filter (peak 0.0626 against 0.42, voice 0.25 x stage constant 0.25 x row 0.4), and at a 35 Hz cutoff only the 98 Hz fundamental of note 43 passes, so the whole level difference of the oscillator reaches the band; a program with an open filter hides it because the clip score is a relative spectrum. No constant, DC or high-pass explains it: DC is 0.0001 to 0.0004 in every render and no `fw_sine_hp` is on this path (DC removal is not a term). The 17 clips show the same sign on levels: the stage chain sits 2 to 5 dB under the hardware in RMS on most Part A clips (`lead_smooth` -3.8, `filter_bank` -5.2, `synth_leaky` -7.1; `ladder_rate_default.json`), so a level correction of the oscillator row exists, but it is a per-wave fit that needs the hardware recording of s3 above.
+
+**Noise through a low ladder cannot be the whole kick.** White noise of RMS 0.58 x 0.1 (row 0.4 x 0.25) through a section pole at 35 Hz carries about 0.058 x sqrt(5 Hz / 24 kHz) = 0.8 mRMS before the resonance gain and 0.278 layer gain: about -53 dBFS, which is what the render shows. A hardware kick at -9 dBFS peak needs the loop to self-oscillate and saturate (the firmware model self-oscillates above q 0.67, finding 15 of the decomposition note), and then its level is set by the shaper, not by the oscillator. In the emulator the exact pole rings at peak 0.03 only; whether the hardware loop reaches saturation at resonance 0.85 is the open question, and it is a ladder-stage question, not an oscillator one.
+
+**Synth bus against the piano.** Layer A level 0.528 gives a layer gain of 0.278 (D87, VERIFIED); the same law is applied to the piano, so the bus is not a term (the full-mix numbers of s1 row 12: 20 to 120 Hz -29.4 against -20.0 with the real keys).
+
+### 6.1 One metric for the treble claim
+
+Full mix, 30 s, `zq_boxxx3`, `--confirmed-only` (absolute dBFS | relative to the total):
+
+| Clip | total | 1.5 to 3 kHz | 3 to 8 kHz | 8 to 20 kHz |
+|---|---|---|---|---|
+| hardware | -16.0 | -39.8 / -23.7 | -46.9 / -30.8 | -46.4 / -30.4 |
+| default | -24.6 | -51.2 / -26.6 | -64.0 / -39.4 | -54.6 / -29.9 |
+| stages off, P off, no law | -22.6 | -51.5 / -28.8 | -64.6 / -42.0 | -73.6 / -51.0 |
+| `--legacy-all` | -20.5 | -43.3 / -22.9 | -42.7 / -22.2 | -48.9 / -28.4 |
+
+Both statements are right for different bands. The 1.5 to 8 kHz absolute level does not move between the default and stages off (-51.2 to -51.5 and -64.0 to -64.6; relative -2.2 and -2.6 dB because the total rises 2 dB); the loss is the air band, 19 dB absolute and 21 dB relative (8 to 20 kHz, -54.6 to -73.6), which comes from the stage oscillators. The gap score counts only the five bands below 8 kHz (air is excluded, `SCORE_BANDS`), so the 6.09 against 5.40 comes from the relative bands (sub, low, mid, presence, brilliance) of the stages-off render, not from air. I used absolute and relative band RMS of the same two wavs; use these.
+
+### 6.2 Fix and the guard
+
+No fix is made default. The three terms are: the exact pole (blocked by `synth_leaky`, s1), the stage oscillator row (needs the recording; changing it moves 14 clips whose scores were fitted on it), and whether the hardware ladder saturates at resonance 0.85 (no firmware number). Any one of them as a default fails the D22 bar with the data in hand: the exact pole raises the 17-clip mean (3.485 to 3.525), and the row and shaper terms have no evidence beyond one clip.
