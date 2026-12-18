@@ -243,9 +243,12 @@ fn render_hash(
 /// hash changes with the law too (`--no-synth-ladder-law` equivalent gives the old render).
 /// D281 (2026-12-05): the piano layer fader is now `(v / 127)^2`; the default piano level 0.8 plays
 /// at 0.64 (-1.9 dB), so the Linux CI value moved from `0xd3f9_7960_025f_8b40` to `0x4404_4ce6_001d_ec05`.
-/// #678: plugin Synth `SUSTPED` (`ped_sustped_{5,6,7}`) defaults on, moving the Linux CI value to the one below.
+/// #678: plugin Synth `SUSTPED` (`ped_sustped_{5,6,7}`) defaults on, moving the Linux CI value to `0x1dfd_b487_5eb2_ce8b`.
+/// D225 (2026-12-17): the B3 model plays `B3Wheels` at the firmware level law by default, so the
+/// organ of the default scene changes and the Linux CI value moved to the one below (printed by
+/// the CI job of PR 927, `ubuntu-24.04`, at head 587732c83).
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
-const GOLDEN_HASH: u64 = 0x1dfd_b487_5eb2_ce8b;
+const GOLDEN_HASH: u64 = 0xba1b_5c9f_25c7_d022;
 
 /// Hash of the script with the bridge off, rendered here (the path without the bridge).
 fn baseline_hash() -> u64 {
