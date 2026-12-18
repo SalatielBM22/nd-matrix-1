@@ -168,6 +168,8 @@ mod tests_fw_ladder_law;
 #[cfg(test)]
 mod tests_fw_ladder_strip;
 #[cfg(test)]
+mod tests_fw_lfo_dual_gates;
+#[cfg(test)]
 mod tests_fw_shape_golden;
 #[cfg(test)]
 mod tests_fw_stage3_golden;

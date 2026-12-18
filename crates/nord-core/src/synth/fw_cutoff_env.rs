@@ -69,7 +69,10 @@ pub const FW_LFO_DEPTH_FULL: f32 = 0.5;
 ///
 /// ASSUMED (EMPIRICAL lower bound): the LFO stages `0x12539E` and `0x1253AE` settle at 0.49997
 /// and `0x1253BA` at 0.25 in the oracle with no rate word; no running LFO was traced, so full
-/// scale 0.5 is the largest value seen. Confirm with a clip of an LFO to cutoff program.
+/// scale 0.5 is the largest value seen. D326 adds EMPIRICAL support: on the A:17 Dual Gates hardware
+/// clip (cutoff LFO amount 0.37, filter envelope 0) the clip score is lowest at this scale
+/// (3.62; depth x0.5 11.58, x0.75 6.17, x1.5 5.48, x2 6.72, `docs/research/dual-gates-cutoff-lfo.md`),
+/// one clip, so it stays ASSUMED for other programs.
 pub const FW_LFO_OUTPUT_FULL: f32 = 0.5;
 
 /// `R = tan(pi fc / 2F)` of a cutoff in Hz.

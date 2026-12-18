@@ -132,7 +132,7 @@ Reading (EMPIRICAL, nothing changed): the signal is not lost in a path the sweep
 
 1. The video adds hardware evidence for 12 programs that the Part A video covers only in part: Midnight Upright, Shimmer Upright, B3 Jazz Split, B3 Shade, B3 Old Forest, Boxxx and Dual Gates have a second source, and the whole of Bank A is now mapped to timestamps for further clips.
 2. **Boxxx**: s4.1 shows the synth section 30.6 dB under the clip with no firmware flag changing it. Next: the layer levels and the synth bus level against the hardware (the cross-engine synth gap of [emulator-vs-hardware-audio](emulator-vs-hardware-audio.md)), with the performer's held keys instead of Transkun's. Nothing is changed here (D22).
-3. **Dual Gates**: the top end is missing (3 to 8 kHz 29 dB under) while the level gap is 14 dB, a different symptom from Boxxx; SuperSaw with unison 2 and the pattern gates are the first suspects (ASSUMED).
+3. **Dual Gates**: the top end is missing (3 to 8 kHz 29 dB under) while the level gap is 14 dB, a different symptom from Boxxx. **Cause found (2026-12-18, [dual-gates-cutoff-lfo](dual-gates-cutoff-lfo.md), D326): the default cutoff LFO depth law is about 50 times too small; opt-in `--synth-fw-env-law` takes the clip score from 18.79 to 3.62.** The 14 dB level gap was mostly the Transkun note source (-4.2 dB with the video-confirmed keys).
 4. The B3 attack (22 to 38 ms against 54 to 66 ms on the hardware, four clips) was not compared with the Part A B3 attack rows here ([emulator-vs-hardware-audio](emulator-vs-hardware-audio.md)); check them before treating it as new.
 
 ## 7. Follow-ups
