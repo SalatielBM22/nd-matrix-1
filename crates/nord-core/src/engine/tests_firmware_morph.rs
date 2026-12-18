@@ -124,7 +124,8 @@ fn osc_env_amount_morph_plays_only_with_the_opt_in_flag_and_the_firmware_law() {
         s
     };
     let mut e = Stage4Engine::new(48_000.0);
-    assert!(!e.synth_osc_env_morph, "default off");
+    assert!(e.synth_osc_env_morph, "D322: default on");
+    e.synth_osc_env_morph = false;
     e.synth_morph[0] = set();
     wheel(&mut e, 127);
     assert_eq!(

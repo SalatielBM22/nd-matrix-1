@@ -238,8 +238,8 @@ def native_trace(
     cmd = [exe, str(prog), "--out", str(out), "--layer", str(layer), "--note", "60",
            "--velocity", "100", "--frames", "24000", "--start", "0", "--hold", "20000",
            "--no-filter", "--unity"]  # fmt: skip
-    if fw:
-        cmd.append("--synth-osc-env-morph")
+    flag = "--synth-osc-env-morph" if fw else "--legacy-synth-osc-env-morph"  # D322: default on
+    cmd.append(flag)
     if amount is not None:
         cmd += ["--osc-env-amount", str(amount)]
     subprocess.run(cmd, capture_output=True, text=True, check=True)

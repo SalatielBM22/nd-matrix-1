@@ -482,8 +482,10 @@ pub struct FirmwareOptions {
     /// `--synth-settled-rates`: `SynthLayer::settled_rates` (the settled envelope rate tables on the
     /// default strip chain, D212 / D237). Strip chain only.
     pub synth_settled_rates: bool,
-    /// `--synth-osc-env-morph`: `Stage4Engine::synth_osc_env_morph` (the Osc Env Amount morph of
-    /// the synth layers is played, firmware law, D206; needs the firmware morph, on by default).
+    /// `--synth-osc-env-morph` / `--legacy-synth-osc-env-morph`: `Stage4Engine::synth_osc_env_morph`
+    /// (the Osc Env Amount morph of the synth layers is played and Env To Pitch follows the firmware
+    /// law, D206 / D217; needs the firmware morph; on by default since D322, owner approval
+    /// 2026-12-17 on oracle evidence only; `--legacy-synth-osc-env-morph` and `--legacy-all` turn it off).
     pub synth_osc_env_morph: bool,
     /// `--synth-knob-laws` / `--no-synth-knob-laws`: `SynthLayer::knob_laws` (the strip chain takes
     /// the envelope rate indices straight from the stored knobs, `index = knob - 64`, VERIFIED
@@ -592,7 +594,7 @@ impl Default for FirmwareOptions {
             synth_ladder_law: true,
             synth_fw_adr_law: false,
             synth_settled_rates: false,
-            synth_osc_env_morph: false,
+            synth_osc_env_morph: true,
             synth_knob_laws: true,
             synth_wave_bank: false,
             synth_fw_fm: false,
@@ -708,7 +710,7 @@ impl FirmwareOptions {
             synth_ladder_law: true,
             synth_fw_adr_law: false,
             synth_settled_rates: false,
-            synth_osc_env_morph: false,
+            synth_osc_env_morph: true,
             synth_knob_laws: true,
             synth_wave_bank: false,
             synth_fw_fm: false,
@@ -890,6 +892,9 @@ impl FirmwareOptions {
         o.synth_fw_adr_law |= has("--synth-fw-adr-law");
         o.synth_settled_rates |= has("--synth-settled-rates");
         o.synth_osc_env_morph |= has("--synth-osc-env-morph");
+        if has("--legacy-synth-osc-env-morph") {
+            o.synth_osc_env_morph = false;
+        }
         if let Some(v) = value("--synth-unison-gain") {
             let u: f32 = v
                 .parse()
@@ -1559,8 +1564,8 @@ impl FirmwareOptions {
         if self.synth_settled_rates {
             parts.push("settled-rates".into());
         }
-        if self.synth_osc_env_morph {
-            parts.push("osc-env-morph".into());
+        if !self.synth_osc_env_morph {
+            parts.push("legacy-osc-env-morph".into());
         }
         if let Some(m) = self.synth_unison_gain_milli {
             parts.push(format!("synth-unison-gain={:.3}", f32::from(m) / 1000.0));
@@ -2096,17 +2101,21 @@ mod tests {
     }
 
     #[test]
-    fn osc_env_morph_flag_is_opt_in_and_reaches_the_engine() {
+    fn osc_env_morph_flag_is_the_default_and_the_legacy_flag_turns_it_off() {
+        // D322: default on, also in --firmware-all; --legacy-all and the opt-out clear it.
         let d = FirmwareOptions::default();
-        assert!(!d.synth_osc_env_morph && !FirmwareOptions::firmware_all().synth_osc_env_morph);
+        assert!(d.synth_osc_env_morph && FirmwareOptions::firmware_all().synth_osc_env_morph);
+        assert!(!FirmwareOptions::legacy_all().synth_osc_env_morph);
         assert!(!d.summary().contains("osc-env-morph"));
         let o = FirmwareOptions::from_args(&["--synth-osc-env-morph".into()]).unwrap();
-        assert!(o.synth_osc_env_morph && o.summary().contains("osc-env-morph"));
-        let mut e = Stage4Engine::new(48_000.0);
-        o.apply_to(&mut e);
-        assert!(e.synth_osc_env_morph);
+        assert!(o.synth_osc_env_morph, "the old opt-in flag stays accepted");
+        let l = FirmwareOptions::from_args(&["--legacy-synth-osc-env-morph".into()]).unwrap();
+        assert!(!l.synth_osc_env_morph && l.summary().contains("legacy-osc-env-morph"));
         let mut e = Stage4Engine::new(48_000.0);
         d.apply_to(&mut e);
+        assert!(e.synth_osc_env_morph);
+        let mut e = Stage4Engine::new(48_000.0);
+        l.apply_to(&mut e);
         assert!(!e.synth_osc_env_morph);
     }
 

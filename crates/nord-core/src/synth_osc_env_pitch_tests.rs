@@ -93,7 +93,10 @@ fn fw_pitch_path_is_off_by_default_and_leaves_osc_ctrl_alone() {
 fn engine_sets_the_layer_flag_from_the_morph_option() {
     let mut e = Stage4Engine::new(48_000.0);
     e.render_frame();
-    assert!(!e.synth_a.osc_env_fw_pitch, "default off");
+    assert!(e.synth_a.osc_env_fw_pitch, "D322: default on");
+    e.synth_osc_env_morph = false;
+    e.render_frame();
+    assert!(!e.synth_a.osc_env_fw_pitch, "--legacy-synth-osc-env-morph");
     e.synth_osc_env_morph = true;
     e.render_frame();
     assert!(e.synth_a.osc_env_fw_pitch && e.synth_b.osc_env_fw_pitch && e.synth_c.osc_env_fw_pitch);
@@ -102,5 +105,34 @@ fn engine_sets_the_layer_flag_from_the_morph_option() {
     assert!(
         !e.synth_a.osc_env_fw_pitch,
         "--legacy-morph keeps the old engine"
+    );
+}
+
+/// D322: the default `FirmwareOptions` play the firmware Env To Pitch law (+48 st at full amount,
+/// the ablation's Wooden Queen A path); `--legacy-synth-osc-env-morph` keeps the old +12 st line.
+#[test]
+fn default_options_play_the_firmware_pitch_law_and_the_legacy_flag_the_old_one() {
+    use crate::render_opts::FirmwareOptions;
+    let fw_flag = |args: &[String]| {
+        let mut e = Stage4Engine::new(48_000.0);
+        FirmwareOptions::from_args(args).unwrap().apply_to(&mut e);
+        e.render_frame();
+        e.synth_a.osc_env_fw_pitch
+    };
+    let (fw, legacy) = (
+        fw_flag(&[]),
+        fw_flag(&["--legacy-synth-osc-env-morph".to_string()]),
+    );
+    assert!(fw && !legacy);
+    let base = crossings(0.0, true, fw, 48) as f32;
+    let up = crossings(1.0, true, fw, 48) as f32;
+    assert!(
+        (up / base - 16.0).abs() < 1.6,
+        "default +48 st: up {up} base {base}"
+    );
+    let up_legacy = crossings(1.0, true, legacy, 48) as f32;
+    assert!(
+        (up_legacy / base - 2.0).abs() < 0.2,
+        "legacy +12 st: {up_legacy} / {base}"
     );
 }
