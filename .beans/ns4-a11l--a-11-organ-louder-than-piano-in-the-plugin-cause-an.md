@@ -21,7 +21,7 @@ Find why, and decide with evidence whether the organ level law, `K` or the defau
 - [x] Opinion of agy (`gemini-4-neon-medium`) marked as hypothesis
 - [x] Decision: no change to the law or defaults; cause found in the plugin (Levels group arming), OQ57
 - [x] Research note, data JSON, D22 update, spec limit, test for the new tool
-- [ ] Plugin per-parameter arming for Levels (follow-up, needs the owner's DAW check first)
+- [x] Plugin per-parameter arming for Levels (D328, bean ns4-aswe)
 
 ## Out of Scope
 
