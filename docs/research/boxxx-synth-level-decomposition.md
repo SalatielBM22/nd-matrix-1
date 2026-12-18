@@ -1,0 +1,66 @@
+# Boxxx (A:28) synth level gap: it sits in the default strip-chain oscillator row and the Ladder24 law, not in the layer or bus gain
+
+- **Checked:** 2026-12-18
+- **Sources:** [ref-video-z0uqu](ref-video-z0uqu.md) s4.1 to s4.3 (hardware clip, `z0UQuhlwkWI` 365 s for 30 s, local only); `ns4 render-patch` of this branch (release); `Program/Bank A/Boxxx.ns4p` of the v1.66 backup with program edits (same method as `tools/emu_vs_hw.py` `edits`); code read: `synth/render.rs`, `engine/mix.rs`, `synth/fw_ladder_law.rs`, `synth/p_table.rs`. Numbers only: [data/boxxx_synth_level_decomposition.json](data/boxxx_synth_level_decomposition.json).
+- **Question:** why is the native synth section of Boxxx (and Dual Gates) 20 to 30 dB under the hardware, and is there a code defect in the layer level law, the filter envelope depth, the pattern gate or the amp envelope?
+
+Tags per `.agents/rules/provenance-in-code.md`. No code and no default changed (D22). All render numbers are one program, one render each; the hardware numbers are one lossy clip.
+
+## 1. Short answer
+
+| # | Finding | Tag |
+|---|---|---|
+| 1 | **Not the layer level law, not the bus, not the arp gate.** The layer gain `(v/127)^2` (D87, `synth_layer_law`) is VERIFIED against the ARM and applies to the piano the same way; an unfiltered saw at level 1.0 reads the same on notes 43 and 60 (-36.2 dBFS, filter on or off). The gate pattern and the arp period match (s4.1). | VERIFIED (law), EMPIRICAL (renders) |
+| 2 | **The hardware kick is a real 41 Hz thump.** In the 30 s clip the sub-150 Hz envelope peaks at -7.4 to -10.7 dBFS every 0.535 s, the spectrum of the 270 ms after each peak peaks at 40.7 Hz, and the envelope falls 13 dB in 50 ms and 22 dB in 100 ms. | EMPIRICAL (one clip) |
+| 3 | **The default render of layer A (one note, arp off) peaks at 20 Hz and 0.007 (-43 dBFS), 40 dB under the legacy chain's 33 Hz thump (peak 0.15, first 50 ms RMS -21.8 against -48.1 dBFS).** The thump frequency and shape of the legacy chain are close to the hardware (33 against 41 Hz); the default has no thump. | EMPIRICAL |
+| 4 | **Two default-on pieces carry the whole gap on this program** (first 50 ms RMS, single note, s3): stage oscillators with the per-wave P-table row (`--no-synth-stages --synth-p off`): **+13.5 dB**; the Ladder24 firmware cutoff law (`--no-synth-ladder-law`, D276) on top: **+16.3 dB** and the peak moves 20 to 33 Hz. Together +29.8 dB, which is the size of the 30 dB gap of [ref-video-z0uqu](ref-video-z0uqu.md) s4.1. | EMPIRICAL |
+| 5 | A bare saw at level 1.0 reads -36.2 dBFS (peak 0.0626 = 0.25 x 0.25) in the default chain and -11.7 dBFS (peak 0.42) in the legacy chain: the default saw is 24.5 dB lower before any filter. The P-table saw row is 0.4 and the voice constant is 0.25 (`render.rs`, `p_table.rs`); both were fitted on programs whose filter is open (lead, pad clips), so an oscillator row cannot be right for a fundamental-only program such as a 35 Hz ladder kick. | EMPIRICAL (render), cause ASSUMED |
+| 6 | **Firmware laws that are default off move it a lot but do not make a thump:** `--synth-fw-adr-law` +21.5 dB total, `--synth-fw-env-law` +17.2, `--synth-fw-filter` +14.8 on the 10 s held-chord render. With `--synth-fw-adr-law` the held keys sustain at half level (the ASSUMED decay stop at 0.5), the low band stays at -64 dBFS: the gain is mid band sustain, not the kick. `--synth-oracle`, `--synth-fw-resonance`, `--firmware-all`, `--synth-p oracle`, `--synth-settled-rates` move < 1 dB. | EMPIRICAL |
+| 7 | Layer A parameters react as expected: resonance 0.5 / 0.7 / 0.85 / 1.0 give -52.3 / -49.9 / -48.1 / -45.9 dBFS in the first 50 ms, filter env amount 0 / 0.58 / 1.0 give -65.4 / -48.1 / -35.6. The signal is not lost in a path; it is small at the source. | EMPIRICAL |
+
+## 2. What was read in the code (no defect found)
+
+| Item | Result |
+|---|---|
+| Layer level (`engine/mix.rs`) | `layer_gain(level, synth_layer_law)` = `level^2`, times `program_gain`; Boxxx A is 0.5276 so 0.278. Same code path as the piano (`piano/downstream.rs`). |
+| Voice gain (`synth/render.rs`) | `amp_env x amp_vel x gain x 0.25 x type_gain`; `0.25` is the oracle oscillator stage constant (spec s "Oracle level of the table rows", VERIFIED 0.1 dB). |
+| Amp envelope | decay 340 ms, default chain stale rate tables (`LEGACY_TABLES`), sustain 0 (D237 keeps them for the clip score). With `--synth-fw-adr-law` the sustain is 0.5. |
+| Filter env depth | default `2^(amount x 8 x level)`: 4.7 octaves at 0.5827; the firmware law is 127 x amount semitones (6.2 octaves). `--synth-fw-env-law` adds 17 dB on held notes but no thump. |
+| Arp gate | period matches the hardware (s4.1); layer A has the pattern off. |
+
+## 3. Decomposition (one note 43, arp off, filter env as the program, RMS of the first 50 ms in dBFS, from the JSON)
+
+| Variant | 0-50 ms | 50-150 ms | peak Hz |
+|---|---|---|---|
+| default | -48.1 | -55.9 | 20 |
+| `--no-synth-stages --synth-p off` | -34.6 | -46.3 | 20 |
+| ... and `--no-synth-ladder-law` | -18.3 | -26.5 | 33 |
+| `--synth-chain legacy` | -21.8 | -25.5 | 33 |
+| `--legacy-all` | -17.1 | -19.7 | 33 |
+
+## 4. What this does and does not show
+
+- It locates the gap (oscillator stage and P-table row, Ladder24 cutoff law at a 35 Hz knob, both defaults), it does not say which one is wrong against the hardware. The Ladder24 pole test of `tests_fw_ladder_law.rs` covers knobs 20 to 117 (ratio 0.93 to 1.22); Boxxx sits at knob 16, below the tested range, and there is no firmware or hardware number for a ladder ping at that position. The `--no-synth-ladder-law` result is therefore a question, not a verdict.
+- The default is fitted on programs with open filters. A low resonant ladder program is outside the fit range, which is consistent with Dual Gates (Lp24 131 and 156 Hz) also being quiet and dark; not rendered here.
+- The LLE synth lane is silent ([golden-audio](golden-audio.md) s7, s8), so no firmware level exists for a synth layer; every statement is native against one video clip.
+- The kick spectrum of the clip includes the electric piano; the 41 Hz peak is below the piano's useful range, so it is attributed to the synth (ASSUMED).
+
+## 5. Implications
+
+1. No change of a default or a law is justified: the evidence is a lossy clip and renders of one program (D22). The two candidates are recorded, not applied.
+2. A change only for low-cutoff Ladder24 / resonant programs would need a hardware number for them.
+
+## 6. Follow-ups
+
+- **The recording that settles it:** Boxxx layer A alone (layers B, C and the piano off, arpeggiator off or one key), one key at a time, with the panel level, cutoff and resonance written down, and the same with filter envelope amount 0 (a plain 35 Hz ladder). Level in dBFS from the line out. One or two minutes.
+- Test the Ladder24 law at knobs 0 to 30 against the ARM oracle (extend `tests_fw_ladder_law.rs` and the `synth-ladder-coef-table` check below knob 20): the pole at 35 Hz with resonance 0.85 is the missing number.
+- Render the same decomposition for Dual Gates (A:17).
+
+## 7. Reproduce
+
+```powershell
+ns4 backup "Nord Stage 4 Factory Restore RevK v1.66.ns4b" --extract "Program/Bank A/Boxxx.ns4p" orig.ns4p
+ns4 convert orig.ns4p --to-json orig.json   # edit: global.section_enable_i=1, synth.layer_b/c.enabled=false, synth.layer_a.arp_enabled=false
+ns4 convert edited.json --to-ns4p edited.ns4p
+ns4 render-patch edited.ns4p --wav out.wav --notes 43 --frames 48000 --hold 40000 --velocity 100 [--no-synth-stages --synth-p off] [--no-synth-ladder-law] [--synth-chain legacy]
+```

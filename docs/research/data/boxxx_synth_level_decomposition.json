@@ -1,0 +1,41 @@
+{
+  "note": "Boxxx (A:28) synth layer A only (layers B, C and the piano off), program edits applied to the v1.66 backup file, ns4 render-patch of this branch at 48 kHz, velocity 100. Levels in dBFS of the render. Reproduce: docs/research/boxxx-synth-level-decomposition.md s6.",
+  "hardware_kick_clip_365s_30s": {
+    "kick_period_s": 0.535,
+    "kick_peak_envelope_dbfs_below_150hz_10ms_rms": [-7.4, -10.7],
+    "kick_spectrum_peak_hz": 40.7,
+    "decay_db_after_peak_0_50_100_200_ms": [-8.1, -21.0, -30.0, -37.5],
+    "band_dbfs_20_40_40_60_60_80_80_120_hz": [-34.6, -31.1, -43.9, -42.4]
+  },
+  "held_chord_43_55_67_arp_on_10s_layer_a_only": {
+    "default": {"total": -61.7, "low_20_120": -62.4},
+    "synth_chain_legacy": {"total": -31.1, "low_20_120": -30.9},
+    "legacy_all": {"total": -26.0, "low_20_120": -25.7},
+    "synth_fw_filter": {"total": -46.9, "low_20_120": -46.6},
+    "synth_oracle": {"total": -61.7, "low_20_120": -62.4},
+    "synth_fw_resonance": {"total": -61.7, "low_20_120": -62.4},
+    "synth_fw_env_law": {"total": -44.5, "low_20_120": -44.9},
+    "synth_fw_adr_law": {"total": -40.2, "low_20_120": -39.7},
+    "firmware_all": {"total": -61.3, "low_20_120": -61.9},
+    "synth_p_oracle": {"total": -61.7, "low_20_120": -62.4},
+    "synth_p_off": {"total": -53.8, "low_20_120": -54.5},
+    "no_synth_ladder_law": {"total": -60.0, "low_20_120": -60.0},
+    "no_synth_stages": {"total": -47.2, "low_20_120": -47.6},
+    "synth_settled_rates": {"total": -62.4, "low_20_120": -63.3},
+    "fw_adr_law_plus_fw_filter": {"total": -41.0, "low_20_120": -64.0}
+  },
+  "single_hit_note_43_arp_off_rms_dbfs_windows_0_50_50_150_150_400_400_800_ms": {
+    "default": {"windows": [-48.1, -55.9, -75.5, -115.5], "peak_hz": 20, "peak": 0.0071},
+    "no_stages_p_off": {"windows": [-34.6, -46.3, -68.6, -116.5], "peak_hz": 20, "peak": 0.0645},
+    "no_stages_p_off_no_ladder_law": {"windows": [-18.3, -26.5, -53.7, -116.7], "peak_hz": 33, "peak": 0.2211},
+    "synth_chain_legacy": {"windows": [-21.8, -25.5, -38.2, -54.5], "peak_hz": 33, "peak": 0.1492},
+    "legacy_all": {"windows": [-17.1, -19.7, -32.4, -52.3], "peak_hz": 33, "peak": 0.2643},
+    "default_resonance_0_5_0_7_1_0_first_window": [-52.3, -49.9, -45.9],
+    "default_filter_env_amount_0": {"windows": [-65.4, -68.5, -83.3, -115.6]},
+    "default_filter_env_amount_1": {"windows": [-35.6, -45.1, -68.6, -110.1]}
+  },
+  "unfiltered_saw_level_1_single_note_60": {
+    "default": {"rms": -36.2, "peak": 0.0626},
+    "synth_chain_legacy": {"rms": -11.7, "peak": 0.4230}
+  }
+}
