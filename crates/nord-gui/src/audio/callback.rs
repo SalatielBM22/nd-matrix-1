@@ -124,6 +124,8 @@ pub fn apply_realtime(
         // The spent box / replaced bank is freed by the reaper, not here.
         AudioCommand::LoadProgram(prog) => {
             engine.apply_program(&prog);
+            // A program starts without GROUP / GLOBAL (the panel clears its flags too).
+            engine.fx_sharing = nord_core::engine::FxSharing::default();
             bin.put(Garbage::Program(prog));
         }
         AudioCommand::LoadPianoSound { slot_b, sound } => {

@@ -102,6 +102,15 @@ impl FxUi {
         }
     }
 
+    /// Turns every GROUP / GLOBAL mode off (a program load starts without them).
+    pub fn clear_sharing(&mut self) {
+        self.piano_group = None;
+        self.synth_group = None;
+        self.global_delay = None;
+        self.global_comp = None;
+        self.global_reverb = None;
+    }
+
     /// GROUP source of the section, if the mode is on.
     pub fn group_of(&self, s: FocusSection) -> Option<u8> {
         match s {
