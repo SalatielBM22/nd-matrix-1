@@ -82,7 +82,9 @@ Same 365 s, 30 s clip, emulator variants that switch sections and layers off thr
 | layer C only (7.9 kHz band-pass "hat") | -63.0 / -64.3 | -37.7 / -36.3 | all brilliance and air |
 | `--synth-fw-filter` / `--synth-oracle` / `--firmware-fx` | -8.4 / -0.1, -10.5 / -0.4, -9.5 / -1.1 | -15.5 / -14.4, -15.8 / -14.8, -15.4 / -14.6 | none moves the level; `--firmware-all` equals `--firmware-fx` |
 
-Reading (EMPIRICAL, one clip, so not a cause): the sub gap of 10.6 dB in the first run came mostly from the melody notes; with held notes the sub band relative to the total is within 1.1 dB. What stays is an **absolute level gap of the synth section: 30.6 dB under the hardware clip with the same value for both note sets**, and no firmware flag changes it. That is the size of the known synth gap of [emulator-vs-hardware-audio](emulator-vs-hardware-audio.md) (synth 14.6 dB under the median engine) plus whatever the hardware adds here (the arpeggiated layers at a `Boxxx` layer mix 0.53, 0.66, 0.53 and the program FX). It points at the synth layer level and the program mix, not at a missing sample and not at the 35 Hz filter. The earlier suspicion in s4 (resonant ladder) is therefore **weakened**, not confirmed.
+Reading (EMPIRICAL, one clip, so not a cause): the sub gap of 10.6 dB in the first run came mostly from the melody notes; with held notes the sub band relative to the total is within 1.1 dB. What stays is an **absolute level gap of the synth section: 30.6 dB under the hardware clip with the same value for both note sets**, and no firmware flag changes it in the **full mix** (the flag rows above are full-mix runs: the flag variants do not include the `synth_only` section edit, so they do not show whether a flag changes the synth-only gap; PR 944 measures synth-only flag variants). That is the size of the known synth gap of [emulator-vs-hardware-audio](emulator-vs-hardware-audio.md) (synth 14.6 dB under the median engine) plus whatever the hardware adds here (the arpeggiated layers at a `Boxxx` layer mix 0.53, 0.66, 0.53 and the program FX). It points at the synth layer level and the program mix, not at a missing sample and not at the 35 Hz filter. The earlier suspicion in s4 (resonant ladder) is therefore **weakened**, not confirmed.
+
+**Two RMS measurement families (do not subtract one from the other).** (a) Section 3 and s4.1 report the `emu_vs_hw.py` RMS delta, emulator minus hardware, per clip (Boxxx -15.7 dB, Dual Gates -11.8 dB, Transkun notes). (b) `kick_analysis` in the results JSON comes from a separate script on the `cmp2` renders: absolute dBFS of the whole WAV, hardware 30.0 s and emulator 31.0 s (the render keeps one extra second of tail), so Boxxx is -16.0 against -36.8 dBFS (20.8 dB) and Dual Gates -29.1 against -43.2 dBFS (14.1 dB). The two families use different note streams and trimming; the difference (for Boxxx 5.1 dB) was not isolated, so both are reported and neither replaces the other.
 
 ### 4.2 Real keys and an AI listening opinion (added 2026-12-18)
 
@@ -146,14 +148,34 @@ Reading (EMPIRICAL, nothing changed): the signal is not lost in a path the sweep
 ## 8. Reproduce
 
 ```powershell
-yt-dlp --no-playlist -f bestaudio -o '%(id)s.%(ext)s' --write-info-json URL        # .reference/ref-video-z0uqu/
+# run from the repository root; R is the git-ignored reference folder
+$R = ".reference/ref-video-z0uqu"
+New-Item -ItemType Directory -Force $R | Out-Null
+yt-dlp --no-playlist -f bestaudio -P $R -o '%(id)s.%(ext)s' --write-info-json URL
+# (also fetch the video stream, for example -f bestvideo -o '%(id)s.video.%(ext)s', and mux it, see below)
 cd tools
-python transcribe_clip.py run --media z0UQuhlwkWI.webm --name z0UQuhlwkWI --workdir W `
+python transcribe_clip.py run --media "../$R/z0UQuhlwkWI.webm" --name z0UQuhlwkWI --workdir W `
   --events-out ../docs/research/data/piano_events_z0UQuhlwkWI.json --device cuda        # venv with torch + transkun
-python video_ref.py --json scenes z0UQuhlwkWI.video.mp4 --step 1 > scenes.json
-python emu_vs_hw.py --video z0UQuhlwkWI.mkv --backup "Nord Stage 4 Factory Restore RevK v1.66.ns4b" `
-  --ns4 target/release/ns4.exe --spec ../docs/research/data/ref_video_z0uqu_segments.json --workdir W `
+python video_ref.py --json scenes "../$R/z0UQuhlwkWI.video.mp4" --step 1 > scenes.json
+python emu_vs_hw.py --video "../$R/z0UQuhlwkWI.mkv" `
+  --backup "../.reference/Nord Stage 4 Factory Restore RevK v1.66.ns4b" `
+  --ns4 ../target/release/ns4.exe --spec ../docs/research/data/ref_video_z0uqu_segments.json --workdir W `
   --events-from ../docs/research/data/piano_events_z0UQuhlwkWI.json --out result.json
+```
+
+The Boxxx layer, sweep and cutoff-sweep segments (`zq_boxxx_layers`, `zq_boxxx_sweep`, `zq_boxxx_cutsweep`) use other note sources than the Transkun stream, so run them one at a time with `--only` and their own `--events-from` (the command above passes the Transkun stream to every record):
+
+| Segment | `--events-from` | Source |
+|---|---|---|
+| `zq_boxxx`, the other clips | `piano_events_z0UQuhlwkWI.json` | Transkun |
+| `zq_boxxx_layers` (held chord run), `zq_boxxx_cutsweep` | [events_z0uqu_boxxx_held_chord.json](data/events_z0uqu_boxxx_held_chord.json) | C2, C3, G3 held 365 to 396 s, velocity 90 (synthetic, an arpeggiator test) |
+| `zq_boxxx_layers` (real keys run), `zq_boxxx_sweep` | [events_z0uqu_boxxx_video_confirmed.json](data/events_z0uqu_boxxx_video_confirmed.json) | the 87 notes of `video_ref.py notes` at 06:05 for 30 s that the fingertip detector confirmed, velocity 90 |
+
+```powershell
+python video_ref.py notes "../$R/z0UQuhlwkWI.mkv" --at 06:05 --duration 30 --events-out boxxx_notes.json   # keep the events with confirmed true
+python emu_vs_hw.py --video "../$R/z0UQuhlwkWI.mkv" --backup "../.reference/Nord Stage 4 Factory Restore RevK v1.66.ns4b" `
+  --ns4 ../target/release/ns4.exe --spec ../docs/research/data/ref_video_z0uqu_segments.json --workdir W2 `
+  --only zq_boxxx_layers --events-from ../docs/research/data/events_z0uqu_boxxx_video_confirmed.json --out layers.json
 ```
 
 `z0UQuhlwkWI.mkv` is a stream-copy mux of the video and audio files (`ffmpeg -i video.mp4 -i audio.webm -map 0:v -map 1:a -c copy`).
