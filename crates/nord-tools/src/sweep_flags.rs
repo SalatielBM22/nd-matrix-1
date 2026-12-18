@@ -67,13 +67,14 @@ pub fn apply_legacy_flags(o: &mut FirmwareOptions, args: &[String]) {
     if has("--no-synth-ladder-law") || has("--legacy-synth-ladder-law") {
         o.synth_ladder_law = false;
     }
-    // D325: the firmware LP24 / HP24 pair is the default in both modes; the opt-out turns it off in both.
-    if has("--legacy-lp24") {
-        o.fx.lp24 = false;
-    }
     // D173: the default FX ports are PARITY; the firmware mode (every port on) is left alone.
     if has("--legacy-fx-ports") && o.fx == nord_core::fx::FirmwareFx::DEFAULT {
         o.fx = nord_core::fx::FirmwareFx::PRE_PARITY;
+    }
+    // D325: the firmware LP24 / HP24 pair is the default in both modes; the opt-out turns it off in
+    // both. After `--legacy-fx-ports`, whose `o.fx == DEFAULT` test the opt-out would otherwise fail.
+    if has("--legacy-lp24") {
+        o.fx.lp24 = false;
     }
 }
 
@@ -116,6 +117,10 @@ mod tests {
             apply_legacy_flags(&mut o, &args(&["--legacy-lp24"]));
             assert!(!o.fx.lp24 && o.fx.eq);
         }
+        // Together with `--legacy-fx-ports` both apply (the ports test runs first).
+        let mut o = FirmwareOptions::default();
+        apply_legacy_flags(&mut o, &args(&["--legacy-lp24", "--legacy-fx-ports"]));
+        assert_eq!(o.fx, nord_core::fx::FirmwareFx::PRE_PARITY);
     }
 
     #[test]
