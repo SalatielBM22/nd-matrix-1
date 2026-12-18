@@ -1115,5 +1115,98 @@
    "piano_chain": -10.39583422954373,
    "def_balance": 1.173860603340577
   }
- ]
+ ],
+ "sweep_a11": [
+  {
+   "program": "NS4_Palette",
+   "notes": "60",
+   "velocity": 40,
+   "organ_def": -34.23666222454508,
+   "piano_def": -30.55484549750841,
+   "piano_chain": -27.902666372172675,
+   "def_balance": -3.6818167270366686
+  },
+  {
+   "program": "NS4_Palette",
+   "notes": "60",
+   "velocity": 70,
+   "organ_def": -34.23666222454508,
+   "piano_def": -25.512976217967044,
+   "piano_chain": -22.860799270282417,
+   "def_balance": -8.723686006578035
+  },
+  {
+   "program": "NS4_Palette",
+   "notes": "60",
+   "velocity": 100,
+   "organ_def": -34.23666222454508,
+   "piano_def": -22.233367420448992,
+   "piano_chain": -19.616505988647916,
+   "def_balance": -12.003294804096086
+  },
+  {
+   "program": "NS4_Palette",
+   "notes": "60",
+   "velocity": 127,
+   "organ_def": -34.23666222454508,
+   "piano_def": -18.89029022334068,
+   "piano_chain": -16.325643199865752,
+   "def_balance": -15.346372001204397
+  },
+  {
+   "program": "NS4_Palette",
+   "notes": "48,60,64,67,72",
+   "velocity": 40,
+   "organ_def": -24.832919791427287,
+   "piano_def": -22.810761430910972,
+   "piano_chain": -20.227269721681452,
+   "def_balance": -2.0221583605163147
+  },
+  {
+   "program": "NS4_Palette",
+   "notes": "48,60,64,67,72",
+   "velocity": 70,
+   "organ_def": -24.832919791427287,
+   "piano_def": -17.876902654944868,
+   "piano_chain": -15.265104758203595,
+   "def_balance": -6.956017136482419
+  },
+  {
+   "program": "NS4_Palette",
+   "notes": "48,60,64,67,72",
+   "velocity": 100,
+   "organ_def": -24.832919791427287,
+   "piano_def": -14.626287569595197,
+   "piano_chain": -12.4055959485264,
+   "def_balance": -10.20663222183209
+  },
+  {
+   "program": "NS4_Palette",
+   "notes": "48,60,64,67,72",
+   "velocity": 127,
+   "organ_def": -24.832919791427287,
+   "piano_def": -11.85414309234574,
+   "piano_chain": -10.607985773143687,
+   "def_balance": -12.978776699081546
+  }
+ ],
+ "a11_sections_note60_vel100": {
+  "all(sei 7)": [
+   -21.2,
+   -21.1
+  ],
+  "synth only": [
+   -36.2,
+   -36.2
+  ],
+  "organ+synth": [
+   -32.8,
+   -36.0
+  ],
+  "piano+synth": [
+   -21.0,
+   -21.0
+  ],
+  "columns": "default, --organ-level chain (dBFS)"
+ }
 }

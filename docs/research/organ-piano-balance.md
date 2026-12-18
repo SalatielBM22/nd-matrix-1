@@ -119,6 +119,25 @@ What would give a verdict:
 3. LLE samples for Pipe and the 3 Vox programs that hit the step limit (follow-up 3 of [organ-level-per-engine](organ-level-per-engine.md)), which leaves Pipe and Vox balance unmeasured against the firmware.
 4. A program where organ and piano are really layered with levels set by the sound designer: only three exist (`sei` 7), and one is silent at note 60; a zone-aware run would add Ballad Layer Whl.
 
+## 8. A:11, the program of the hardware validation (added 2026-12-17)
+
+The display label `A:11` is the first location of the library (`location_index` 0; `A:11` .. `A:88` run in octal-like order, so `Pearl Upright` is `A:23`, see [piano-decay-attack](piano-decay-attack.md)). In the factory bank it is **NS4 Palette** (row 6 of the s2 table). Decode (`ns4 inspect --json`): `section_enable_i` 7 (organ, piano and synth on in scene I), `section_enable_ii` 4 (scene II is organ only); organ **B3**, layer A only, drawbars `[0,0,8,8,0,8,0,0,5]`, organ layer level 0.299; piano A **Grand** level 0.992, piano B **Electric** level 0.425; synth A, B and C enabled; no split.
+
+| Measure (note 60, velocity 100, scene I) | Value |
+|---|---|
+| Organ alone / piano alone (A + B), default flags | -34.2 / -22.2 dBFS: **organ -12.0 dB under the piano** |
+| Organ alone with `--organ-level legacy` | same as default (-34.2): balance -12.0 |
+| Organ alone with `--organ-level chain` | -59.5 dBFS: balance **-37.3** against the default piano (-39.9 against the firmware-path piano) |
+| LLE organ lane (neutral swell) / firmware balance | -55.9 dBFS / **-36.3 dB** |
+| Default error vs firmware / chain error | +24.2 / -3.6 dB |
+| Whole program, all sections, default / chain | -21.2 / -21.1 dBFS (the piano carries the program; synth alone -36.2) |
+
+Why the default organ sits 22 dB over the firmware here: the organ layer level 0.299 is applied linearly by the default path (-10.5 dB) and squared by the firmware law (-21.0 dB, `(v / 127)^2` as in [piano-layer-law-chain](piano-layer-law-chain.md)), on top of the `K` lift. Chain follows the squared law.
+
+Velocity and chord, default flags, organ minus piano (dB): single note 60: -3.7 (vel 40), -8.7 (70), -12.0 (100), -15.3 (127); chord 48 60 64 67 72: -2.0, -7.0, -10.2, -13.0.
+
+**What this says about the listener's observation.** For A:11 in scene I the native default organ is *under* the piano at every velocity and chord tested, by 2 to 15 dB, so a louder organ is not reproduced by these renders. The firmware puts it 36 dB under; the default puts it 12 dB under; the clip fits (`K`) are why. Candidates not measured here: the plugin playing scene II (organ only, `section_enable_ii` 4) so no piano sounds, the plugin's own program load or host velocity (a soft host velocity moves the balance up to -2 dB), the pedal or volume (CC 4, the swell word), and Leslie and amp FX of the organ. **No hardware clip of A:11 exists in the repository**; one WAV of A:11 from the video (organ alone and piano alone, or the first bars with the played velocities) would let the same tool compare the three levels directly. Until then A:11 does not support lowering the default organ: the default already has it quieter than the piano.
+
 ## 7. Reproduce
 
 ```powershell
@@ -135,5 +154,7 @@ uv run --with numpy python organ_piano_balance.py --ns4 C:\tmp\target-organk\rel
 ```
 
 `DIR` is a golden directory with the unpacked images (`FX/`, `PNO/`, `ORG/`, `SMP/`, `SY/`, `arm/`), as in [lle-fx-stage-install](lle-fx-stage-install.md); `factory_programs/` holds the extracted `Program/Bank */*.ns4p` of the factory bank. The tool isolates a section by changing only `section_enable_i` (file byte 83, bits 1 to 3: organ 4, piano 2, synth 1; EMPIRICAL, the layout was found by diffing `ns4 convert` outputs and is checked against `ns4 inspect --json` for each program, B3 Old Forest renders: 4 sounds as the organ, 2 as the piano, 1 silent). The checksum bytes are not rewritten; the render does not verify them ([lle-amp-stage](lle-amp-stage.md) addendum 28). The first listing of the 384 programs takes minutes and is cached in `WORK/programs.json`; the 30 measured programs take about 12 minutes with the LLE.
+
+`--sweep NS4_Palette` gives the A:11 velocity rows.
 
 Local files needed: `.reference/Nord Stage 4 Factory Restore RevK v1.66.ns4b` (to extract `factory_programs/`), and for the LLE half a golden directory (`C:/tmp/lledir6` here) built from the OS v1.66 images (`target/fw_unpacked/`). Without the LLE, `--skip-lle` gives the native columns only.
