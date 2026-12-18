@@ -181,12 +181,26 @@ fn key_weights_replace_the_legacy_drawbar_gains_on_the_b3_wheels_path() {
 
 #[test]
 fn b3_keys_have_no_velocity_and_release_to_exact_silence() {
-    let render = |gain: f32| {
-        let mut o = b3_path();
-        o.note_on_with_gain(64, gain);
-        (0..9_600).map(|_| o.render_frame()[0]).collect::<Vec<_>>()
+    // `note_on_with_gain` carries the split crossfade gain, not the velocity (D225: the gain
+    // scales the weights, see `b3_weights` tests); the velocity never reaches the organ layer.
+    use crate::engine::Stage4Engine;
+    use crate::midi::MidiEvent;
+    let render = |velocity: u8| {
+        let mut e = Stage4Engine::new(FS);
+        for l in e.layer_levels.iter_mut() {
+            l.base = 0.0;
+        }
+        e.layer_levels[0].base = 0.5;
+        e.organ_a.rotary_enabled = false;
+        e.organ_a.key_click_enabled = false;
+        e.handle_midi(MidiEvent::NoteOn {
+            channel: 0,
+            note: 64,
+            velocity,
+        });
+        (0..9_600).map(|_| e.render_frame()[0]).collect::<Vec<_>>()
     };
-    assert_eq!(render(0.2), render(1.0)); // VERIFIED negative: keydown-zones.md section 4
+    assert_eq!(render(20), render(110)); // VERIFIED negative: keydown-zones.md section 4
     let mut o = b3_path();
     o.note_on(64);
     for _ in 0..4_800 {

@@ -73,6 +73,9 @@ impl Stage4Engine {
         let organ = |old: &OrganLayer| {
             let mut o = OrganLayer::new(fs);
             o.set_measured_tick(old.measured_tick());
+            // the Classic opt-outs of the D292 and D225 firmware defaults are run options too
+            o.legacy_vox = old.legacy_vox;
+            o.legacy_b3 = old.legacy_b3;
             o
         };
         let synth = |old: &SynthLayer| {
@@ -187,5 +190,19 @@ mod tests {
         e.piano_b.unison = 3;
         e.layer_init(LayerInitTarget::PianoB);
         assert_eq!(e.piano_b.unison, PianoLayer::new(48_000.0).unison);
+    }
+
+    /// The Classic opt-outs (D292, D225) are run options: Organ Layer Init keeps them.
+    #[test]
+    fn organ_layer_init_keeps_the_legacy_opt_outs() {
+        let mut e = Stage4Engine::new(48_000.0);
+        e.organ_a.legacy_b3 = true;
+        e.organ_a.legacy_vox = true;
+        e.layer_init(LayerInitTarget::OrganAb);
+        assert!(e.organ_a.legacy_b3 && e.organ_a.legacy_vox);
+        assert!(
+            !e.organ_b.legacy_b3 && !e.organ_b.legacy_vox,
+            "the other layer keeps its own state"
+        );
     }
 }
