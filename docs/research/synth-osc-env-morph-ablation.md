@@ -24,7 +24,7 @@ uv run --with unicorn python tools/synth_osc_env_pitch.py trace --sharc-sys $T/s
   --image $S/org/core2_sram.bin --programs $S/progs --captures $S/caps \
   --native $T/synth_e2e_native.exe --root . --scratch $S/work --out $S/trace.csv   # 4 min 53 s
 uv run python tools/synth_osc_env_ablation.py docs/research/data/synth-osc-env-pitch-traces.csv \
-  --exclude "Cinema Rise:A" --exclude "Circus Box:A" --exclude "Lyle Lead J3:B"
+  --exclude "Cinema Rise:A" --exclude "Circus Box:A" --exclude "Lyle Lead J3:B" --exclude "Bounce Clav:B"
 ```
 
 The fresh `trace.csv` is **byte-identical** to the committed `synth-osc-env-pitch-traces.csv` of 2026-11-22 (`diff` empty, 78 rows): the oracle and both native renders are deterministic and nothing since D222 changed them. The table below is `tools/synth_osc_env_ablation.py` (tests: `tools/tests/test_synth_osc_env_ablation.py`) on that file. "on" = `native_fw_st` (flag on), "off" = `native_lin_st` (default).
@@ -38,12 +38,11 @@ The fresh `trace.csv` is **byte-identical** to the committed `synth-osc-env-pitc
 | Cinema Rise | C | 2.96 | 0.065 | 0.830 | -0.765 |
 | Saw Horn | A | 0.20 | 3.202 | 3.670 | -0.468 |
 | Bounce Clav | A | 0.08 | 0.018 | 0.065 | -0.047 |
-| Bounce Clav | B | 0.00 | 0.022 | 0.087 | -0.065 |
 | Detuned Fanfare | A | 0.05 | 0.012 | 0.058 | -0.047 |
 | Detuned Fanfare | B | 0.01 | 0.007 | 0.045 | -0.038 |
 | OB Fanfare | A | 0.05 | 3.202 | 3.225 | -0.023 |
 | Trumpet Synth | A | 0.31 | 0.073 | 0.088 | -0.015 |
-| **Mean, 10 resolved layers** | | | **0.677** | **2.010** | **-1.333** |
+| **Mean, 9 resolved layers** | | | **0.750** | **2.223** | **-1.473** |
 | **Mean, 3 audible layers (oracle excursion >= 0.5 st)** | | | **0.079** | **4.286** | **-4.207** |
 
 Excluded (the oracle trace is unusable, `--exclude`):
@@ -52,11 +51,12 @@ Excluded (the oracle trace is unusable, `--exclude`):
 |---|---|---|
 | Cinema Rise A (amount -38) | the windowed estimator fails on the noisy pad (oracle reads +40 st; [synth-osc-env-pitch](synth-osc-env-pitch.md) s4) | held level 1 / 0.5: oracle -15.27 / -7.62 st, flag-on law `48 word level` -15.22 / -7.61 (VERIFIED, layers CSV); flag off is linear -38/60 * 12 = -7.6 st at level 1, 7.7 st away (derived, not rendered) |
 | Circus Box A (amount -11) | estimator reads silence / noise | held level 1 / 0.5: oracle -0.69 / -0.34 st, flag-on -0.69 / -0.35; both modes within 0.7 st of each other, inaudible |
+| Bounce Clav B (amount -4) | silent in the oracle voice record, so its zero `oracle_st` is a missing measurement, not a measured zero (Greptile review of this PR) | held-level law: no signal, 0.06 st at most if it sounded; unverified |
 | Lyle Lead J3 B (amount +21) | silent in the oracle voice record (layer enable not decoded) | native plays 1.74 st with the flag on (`err on` 1.815 against 0.688 off if the hardware layer is silent); whether the layer sounds on hardware is open |
 
 Saw Horn A and OB Fanfare A show 3.2 st in both columns: a 19 st estimator jump on the unison saw spectrum at the 80 ms window in the native render (documented in synth-osc-env-pitch s4), not a pitch event; the excursions are 0.2 st and 0.05 st. They do not discriminate.
 
-**Direction:** the flag moves the native render closer to the oracle on 10 of 10 resolved layers (the 0.02 to 0.07 st gaps on the six floor layers are estimator noise); none got worse. The three audible layers go from 4.29 st mean error to 0.08 st. The only layer that would get worse is Lyle Lead J3 B, which the oracle cannot judge.
+**Direction:** the flag moves the native render closer to the oracle on 9 of 9 resolved layers (the 0.02 to 0.07 st gaps on the five floor layers are estimator noise); none got worse. The three audible layers go from 4.29 st mean error to 0.08 st. The only layer that would get worse is Lyle Lead J3 B, which the oracle cannot judge.
 
 ## 4. Recommendation
 
