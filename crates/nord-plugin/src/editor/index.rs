@@ -9,6 +9,12 @@ use crate::params::Stage4Params;
 use crate::program_hold::group_of;
 use nih_plug::prelude::{ParamPtr, Params};
 use std::collections::HashMap;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
+/// How long a written value shadows the stored one while the host has not applied it.
+/// ASSUMED: 250 ms, several host blocks; a host that never applies the write falls back to its value.
+const PENDING_FOR: Duration = Duration::from_millis(250);
 
 /// Every host parameter of a `Params` tree by id.
 pub struct ParamIndex {
@@ -16,6 +22,9 @@ pub struct ParamIndex {
     /// The params, when the panel must show a loaded program instead of the host values of the
     /// groups it owns (`program_hold.rs`). Also keeps them alive for the pointers above.
     hold: Option<std::sync::Arc<Stage4Params>>,
+    /// Values the editor wrote that the host may not have applied yet (CLAP only queues a
+    /// `SetValue` until the next `process`), by id.
+    pending: Mutex<HashMap<String, (f32, Instant)>>,
 }
 
 impl ParamIndex {
@@ -28,6 +37,7 @@ impl ParamIndex {
                 .map(|(id, ptr, _group)| (id, ptr))
                 .collect(),
             hold: None,
+            pending: Mutex::new(HashMap::new()),
         }
     }
 
@@ -46,7 +56,25 @@ impl ParamIndex {
                 return None;
             }
         }
-        self.plain(id)
+        self.pending_value(id).or_else(|| self.plain(id))
+    }
+
+    /// Records that the editor just wrote `plain` to `id`, so [`Self::shown`] reports it until the
+    /// host applies it.
+    pub fn note_written(&self, id: &str, plain: f32) {
+        if let Ok(mut m) = self.pending.lock() {
+            m.insert(id.to_string(), (plain, Instant::now()));
+        }
+    }
+
+    fn pending_value(&self, id: &str) -> Option<f32> {
+        let mut m = self.pending.lock().ok()?;
+        let (v, at) = *m.get(id)?;
+        if at.elapsed() > PENDING_FOR || self.plain(id).is_some_and(|p| (p - v).abs() < 1e-6) {
+            m.remove(id);
+            return None;
+        }
+        Some(v)
     }
 
     /// [`Self::shown`] of a `family` (+ optional layer) parameter.

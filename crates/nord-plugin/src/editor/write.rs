@@ -100,6 +100,7 @@ impl ParamWriter for GuiParamWriter<'_> {
             self.ctx.raw_set_parameter_normalized(ptr, norm);
             self.ctx.raw_end_set_parameter(ptr);
         }
+        self.index.note_written(id, plain);
         true
     }
 }
@@ -156,6 +157,22 @@ mod tests {
         // master_level is a 0..1 linear float, so plain equals normalized.
         assert!((calls[1].1.unwrap() - 0.25).abs() < 1e-6);
         assert_eq!(calls[2].0, "end");
+    }
+
+    #[test]
+    fn a_written_value_is_shown_until_the_host_applies_it() {
+        let params = Stage4Params::default();
+        let index = ParamIndex::new(&params);
+        let host = MockHost::default();
+        let mut w = GuiParamWriter {
+            ctx: &host,
+            index: &index,
+        };
+        let before = w.current("master_level").unwrap();
+        let target = if before > 0.5 { 0.1 } else { 0.9 };
+        // The mock host never applies the write, like a CLAP host that only queued it.
+        assert!(w.write(&ParamWrite::global("master_level", target)));
+        assert_eq!(w.current("master_level"), Some(target));
     }
 
     #[test]
