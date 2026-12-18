@@ -23,11 +23,24 @@ Tags per `.agents/rules/provenance-in-code.md`. No code and no default changed (
 | # | Finding | Tag |
 |---|---|---|
 | 8 | **The default Ladder24 law path depends on the host sample rate.** `pole_hz_of_position` is written for the stage rate `2F = 86,804.69 Hz` but the ladder is stepped once per host sample with the rows unchanged, so the cutoff is `fs / 2F` of the panel: 0.55 at 48 kHz (a 35 Hz knob plays at 19 Hz, the 20 Hz peak of s3), 0.51 at 44.1 kHz. A 784 Hz sine through an 800 Hz Ladder24 layer is **14.7 dB lower at 48 kHz than at 96 kHz** (`law_without_rate_matching_depends_on_the_host_sample_rate`); the pole-matching control is rate independent. The panel-to-pole law itself is right (knob 16: 34.6 Hz panel, 32.7 Hz pole). | measured (tests), arithmetic VERIFIED |
-| 9 | **Opt-in fix `--synth-ladder-rate`** (`SynthLayer::fw_ladder_rate`, D326): pole of the firmware position matched at the host rate. Boxxx layer A, held note 43, arp on, kick peak under 150 Hz: default -45.7 dBFS and 24 Hz, with the fix **-30.2 dBFS and 36 Hz** (+15.5 dB), with stages and P row off as well -22.6 dBFS, `--legacy-all` -14.2 dBFS and 32 Hz; hardware -7.8 dBFS and 40.7 Hz; period 0.536 s everywhere (hardware 0.535). | EMPIRICAL |
+| 9 | **Opt-in fix `--synth-ladder-rate`** (`SynthLayer::fw_ladder_rate`, D327): pole of the firmware position matched at the host rate. Boxxx layer A, held note 43, arp on, kick peak under 150 Hz: default -45.7 dBFS and 24 Hz, with the fix **-30.2 dBFS and 36 Hz** (+15.5 dB), with stages and P row off as well -22.6 dBFS, `--legacy-all` -14.2 dBFS and 32 Hz; hardware -7.8 dBFS and 40.7 Hz; period 0.536 s everywhere (hardware 0.535). | EMPIRICAL |
 | 10 | **Hardware clips, Ladder24 programs (Part A):** score `synth_phat3` 2.46 to 2.36, `synth_80s` 1.26 to 1.22, `synth_leaky` 1.28 to **2.21**; RMS delta `synth_80s` -22.3 to -7.4, `synth_leaky` -12.8 to -3.0. D276 accepted the law (leaky 1.93 to 1.28) with the 0.55 cutoff in place, so the leaky clip was fitted against the defect. Boxxx whole clip 5.43 to 5.34, synth only -30.5 to -26.2 dB (-21.6 with stage oscillators and P row off). | EMPIRICAL |
 | 11 | **Still open: about 15 to 20 dB.** After the fix and with stages and P row off the Boxxx kick is 14.8 dB under the hardware (-22.6 against -7.8) with a held note at velocity 100; layers B and C and the performer's real notes and velocities are not in that number. The stage oscillator level for a fundamental-only program (7.6 dB, row 0.4 and stage) is the next candidate. | EMPIRICAL |
 
-D22: the default is not changed; `synth_leaky` gets worse, so the flip is the owner's call (D326, proposed).
+D22: the default is not changed; `synth_leaky` gets worse, so the flip is the owner's call (D327, proposed).
+
+### 1.2 Whole clip with the video-confirmed keys, the law range, the guard, Dual Gates (same day)
+
+| # | Finding | Tag |
+|---|---|---|
+| 12 | **Whole 30 s clip, absolute (hardware: total -16.0, 20 to 120 Hz -20.0, 120 to 400 Hz -23.4 dBFS).** default -24.6 / -29.4 / -27.7; `--synth-ladder-rate` -24.6 / -29.2 / -27.7; `--no-synth-ladder-law` -24.6 / -29.3 / -27.7; `--no-synth-stages --synth-p off` -24.6 / -29.2 / -27.7; both off with no law -22.6 / -25.0 / -27.7; `--legacy-all` -20.5 / -26.3 / -24.6. With the real keys the sub gap is 9 dB, not the 25 dB of the Transkun run, and the piano hides the synth: the full-mix numbers barely move. Gap score: default 5.40, rate 5.38, legacy 2.59. | EMPIRICAL |
+| 13 | **Kick peaks (sub-120 Hz envelope, after 10 s, 37 hardware kicks at -9.0 dBFS).** Full mix default -23.2 dBFS, `--legacy-all` -14.2, no stages / P row / law -12.6. Synth only: default has **no** kick above -30 dBFS; rate -29.0 (20 kicks); rate with stages and P row off -23.0 (31 kicks); with the legacy linear layer law as well -24.1 and -17.4. Hardware kicks play through the whole 30 s; the emulator ones start after about 10 s because the first keys are not in the confirmed stream. | EMPIRICAL |
+| 14 | **The law is right at Boxxx's knob.** Pole over panel for knobs 0 to 117 (`pole_over_panel_by_knob` in the JSON): 0.94 at knob 12 to 16, 0.95 at 20, 1.03 at 100; it leaves 0.93 to 1.05 only for knobs 2 to 11 (minimum 0.72 at knob 6, where the ramp reaches 0) and 105 to 117 (1.20 at 117). Knob 16 is fine, so the defect of 8 is the rate, not the law table. Pinned by new test points in `fw_ladder_law.rs`. | VERIFIED (arithmetic on the committed row 2 table) |
+| 15 | **The ladder resonates in the firmware model.** Small-signal shaper slope 6, `kf = row4 q / 4`: the loop self-oscillates for q above 0.67. A sustained note with resonance 1.0 and filter env 0: default RMS -46 to -51 dBFS, with `--synth-ladder-rate` -19 to -28 dBFS at 37 Hz (bounded by the shaper). Boxxx has resonance 0.85, so the thump is a firmware ringing ladder, which the default (pole at 19 Hz) did not excite. | EMPIRICAL (renders), model VERIFIED |
+| 16 | **Regression guard (D22).** Only Ladder24 clips change (`law_changes_only_the_ladder_model`): `synth_phat3` 2.46 to 2.36, `synth_80s` 1.26 to 1.22, `synth_leaky` 1.28 to 2.21. Over the 17 clip set that is +0.046 on the mean score (4.10 to 4.15): **the bar "mean must not get worse" fails, so the fix stays opt-in.** Variants tried on the three clips: `--synth-fw-env-law` (80s 1.08, leaky 2.35), `--synth-fw-filter` (phat3 2.21, 80s 1.61, leaky 2.19), `--synth-settled-rates` (leaky 2.30), dropping the per-wave cutoff row factors (80s 1.58): none brings leaky back, it is brighter by 4 dB at 3 to 8 kHz once the cutoff is right, so its filter envelope depth or SHAPE row needs a re-fit. | EMPIRICAL |
+| 17 | **Dual Gates (A:17), same flags:** `--synth-ladder-rate` is bit identical to default (Lp24 and SuperSaw, no Ladder24); score default 18.79, no stages and P row off 21.38, `--legacy-all` 12.48, `--synth-fw-adr-law` 19.60. Its cause is the cutoff LFO law (session `dual-gates-dark`, PR 946), not the Ladder24 law. | EMPIRICAL |
+
+Remaining Boxxx gap (kick peak, synth only, best variant -17.4 against -9.0 dBFS, with the piano and the first 10 s of keys not in the comparison): 8 dB, of which the stage oscillator and P row are 6 to 7 dB and the layer level law (squared against linear, an open question in the spec) 5.5 dB.
 
 ## 2. What was read in the code (layer law, bus, envelopes: no defect; the filter rate: defect, 1.1)
 
@@ -58,7 +71,7 @@ D22: the default is not changed; `synth_leaky` gets worse, so the flip is the ow
 
 ## 5. Implications
 
-1. The rate defect is real (a rate-dependent tone level is wrong whatever the clips say); the fix is opt-in because `synth_leaky` gets worse (D326, owner to decide). The stage oscillator row stays recorded, not applied (D22).
+1. The rate defect is real (a rate-dependent tone level is wrong whatever the clips say); the fix is opt-in because `synth_leaky` gets worse (D327, owner to decide). The stage oscillator row stays recorded, not applied (D22).
 2. A change only for low-cutoff Ladder24 / resonant programs would need a hardware number for them.
 
 ## 6. Follow-ups

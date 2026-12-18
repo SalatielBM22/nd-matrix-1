@@ -481,7 +481,7 @@ pub struct FirmwareOptions {
     /// position, type factor 1.0, D276). Strip chain only.
     pub synth_ladder_law: bool,
     /// `--synth-ladder-rate`: `SynthLayer::fw_ladder_rate` (the ladder law's pole matched at the host
-    /// rate; opt-in, D326).
+    /// rate; opt-in, D327).
     pub synth_ladder_rate: bool,
     /// `--synth-fw-adr-law`: `SynthLayer::fw_adr_law` (amp attack scaled by the key velocity, decay
     /// record sustain 0.5, oracle envelope law, D210). Strip chain only.
@@ -2195,7 +2195,7 @@ mod tests {
 
     #[test]
     fn synth_ladder_rate_is_opt_in_and_reaches_every_synth_layer() {
-        // D326: the host-rate pole of the Ladder24 law is off by default.
+        // D327: the host-rate pole of the Ladder24 law is off by default.
         let d = FirmwareOptions::default();
         assert!(!d.synth_ladder_rate && !d.summary().contains("ladder-rate"));
         assert!(!FirmwareOptions::firmware_all().synth_ladder_rate);

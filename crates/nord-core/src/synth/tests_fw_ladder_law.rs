@@ -96,7 +96,7 @@ fn rate_gap_db(law: bool, rate: bool) -> f32 {
 
 /// The firmware coefficient rows are written for the stage rate `2F` (86.8 kHz). The law path
 /// steps them once per host sample, so the cutoff is `fs / 2F` of the panel and a fixed tone is
-/// 14.7 dB lower at 48 kHz than at 96 kHz (measured, D326). Pinned so the opt-in fix is visible.
+/// 14.7 dB lower at 48 kHz than at 96 kHz (measured, D327). Pinned so the opt-in fix is visible.
 #[test]
 fn law_without_rate_matching_depends_on_the_host_sample_rate() {
     let db = rate_gap_db(true, false);

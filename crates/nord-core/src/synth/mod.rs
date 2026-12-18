@@ -376,7 +376,7 @@ pub struct SynthLayer {
     /// firmware position (`fw_ladder_law::pole_hz_of_position`, in Hz at the stage rate `2F`) is
     /// re-derived for the host rate like the pole-matching path does. Without it the coefficients
     /// written for 86.8 kHz are stepped once per host sample, so the cutoff is `fs / 2F` of the
-    /// panel (0.55 at 48 kHz) and the level depends on the host rate (D326).
+    /// panel (0.55 at 48 kHz) and the level depends on the host rate (D327).
     pub fw_ladder_rate: bool,
     /// Opt-in (default off, `--synth-fw-adr-law`, D210): the oracle envelope law of `fw_adr_law.rs`:
     /// the amp attack index of a negative word is scaled by `g / 127` (key byte `g`) per voice and
