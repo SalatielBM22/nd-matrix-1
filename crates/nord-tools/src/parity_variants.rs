@@ -1,0 +1,247 @@
+//! The firmware-parity audit's variant table (`docs/research/firmware-parity-audit.md`): every
+//! `render-patch` flag that switches ONE firmware law or flag on while the engine default keeps it
+//! off, written as the CLI argument list so `FirmwareOptions::from_args` is the only parser (a
+//! variant means exactly what the same flags mean in `ns4 render-patch`). Offline tooling.
+//!
+//! The `evidence` column copies the status the repo docs give the underlying law
+//! (`docs/research/firmware-flag-audit.md`, `assumed-constants-audit.md`); it is not measured here.
+
+use nord_core::render_opts::FirmwareOptions;
+
+/// One audited variant: the default render against the default plus these flags.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Variant {
+    /// Stable id used in the JSON and the note.
+    pub id: &'static str,
+    /// Engine family the flag acts on: `organ`, `piano`, `synth`, `fx`, `sample` or `global`.
+    pub scope: &'static str,
+    /// CLI arguments passed to `FirmwareOptions::from_args` on top of the engine default.
+    pub args: &'static [&'static str],
+    /// What the repo docs say about the law behind the flag: `VERIFIED`, `EMPIRICAL`,
+    /// `ASSUMED` or `MIXED` (`MIXED`: some words verified, some roles assumed).
+    pub evidence: &'static str,
+}
+
+/// Flags that exist and are off by default. Aggregates (`firmware_all`) come last.
+pub const VARIANTS: &[Variant] = &[
+    v(
+        "tone_firmware",
+        "organ",
+        &["--tone-source", "firmware"],
+        "MIXED",
+    ),
+    v(
+        "tone_b3wheels",
+        "organ",
+        &["--tone-source", "b3wheels"],
+        "MIXED",
+    ),
+    v("tone_vox", "organ", &["--tone-source", "vox"], "MIXED"),
+    v("b3_tail", "organ", &["--b3-tail", "on"], "MIXED"),
+    v(
+        "b3_percussion_gain",
+        "organ",
+        &["--b3-percussion-gain", "on"],
+        "MIXED",
+    ),
+    v(
+        "farfisa_processor",
+        "organ",
+        &["--farfisa-processor", "on"],
+        "MIXED",
+    ),
+    v(
+        "organ_level_firmware",
+        "organ",
+        &["--organ-level", "firmware"],
+        "EMPIRICAL",
+    ),
+    v(
+        "organ_level_chain",
+        "organ",
+        &["--organ-level", "chain"],
+        "MIXED",
+    ),
+    v(
+        "rotary_scaled",
+        "organ",
+        &["--rotary-drive", "scaled"],
+        "EMPIRICAL",
+    ),
+    v(
+        "rotary_unity",
+        "organ",
+        &["--rotary-drive", "unity"],
+        "EMPIRICAL",
+    ),
+    v(
+        "leslie_firmware",
+        "organ",
+        &["--leslie", "firmware"],
+        "MIXED",
+    ),
+    v(
+        "piano_bus_scale",
+        "piano",
+        &["--firmware-piano-bus"],
+        "ASSUMED",
+    ),
+    v("piano_slew", "piano", &["--piano-slew-fw"], "MIXED"),
+    v("piano_key_up", "piano", &["--piano-keyup-fw"], "MIXED"),
+    v(
+        "piano_timbre_gain",
+        "piano",
+        &["--firmware-piano-timbre"],
+        "MIXED",
+    ),
+    v(
+        "piano_chain_scale",
+        "piano",
+        &["--firmware-piano-chain"],
+        "ASSUMED",
+    ),
+    v(
+        "piano_chain_slew",
+        "piano",
+        &["--firmware-piano-chain", "--piano-slew-fw"],
+        "ASSUMED",
+    ),
+    v(
+        "filter_firmware",
+        "synth",
+        &["--filter-engine", "firmware"],
+        "VERIFIED",
+    ),
+    v(
+        "synth_res_smooth",
+        "synth",
+        &["--synth-res-smooth"],
+        "MIXED",
+    ),
+    v("synth_oracle", "synth", &["--synth-oracle"], "MIXED"),
+    v(
+        "synth_filter_gain",
+        "synth",
+        &["--synth-filter-gain"],
+        "MIXED",
+    ),
+    v("synth_stage3", "synth", &["--synth-stage3"], "VERIFIED"),
+    v(
+        "synth_unison_weights",
+        "synth",
+        &["--synth-unison-weights"],
+        "MIXED",
+    ),
+    v(
+        "synth_fw_env_law",
+        "synth",
+        &["--synth-fw-env-law"],
+        "MIXED",
+    ),
+    v(
+        "synth_fw_adr_law",
+        "synth",
+        &["--synth-fw-adr-law"],
+        "MIXED",
+    ),
+    v(
+        "synth_settled_rates",
+        "synth",
+        &["--synth-settled-rates"],
+        "MIXED",
+    ),
+    v("synth_fw_fm", "synth", &["--synth-fw-fm"], "ASSUMED"),
+    v(
+        "synth_sustain_pedal",
+        "synth",
+        &["--synth-sustain-pedal"],
+        "ASSUMED",
+    ),
+    v("measured_laws", "synth", &["--measured-laws"], "EMPIRICAL"),
+    v(
+        "sample_pitch_fw",
+        "sample",
+        &["--sample-pitch", "fw"],
+        "ASSUMED",
+    ),
+    v(
+        "fx_reverb_mix",
+        "fx",
+        &["--firmware-fx-ports", "reverb-mix"],
+        "MIXED",
+    ),
+    v("fx_reverb", "fx", &["--firmware-reverb"], "VERIFIED"),
+    v("fx_mod1_unit_calls", "fx", &["--mod1-unit-calls"], "MIXED"),
+    v(
+        "fx_compressor_first",
+        "fx",
+        &["--fx-compressor-first"],
+        "ASSUMED",
+    ),
+    v("fx_mod_fx_laws", "fx", &["--mod-fx-laws"], "VERIFIED"),
+    v("fx_pump_clock_law", "fx", &["--pump-clock-law"], "VERIFIED"),
+    v("fx_defaults", "fx", &["--fx-defaults-firmware"], "VERIFIED"),
+    v("fx_idle_skip", "fx", &["--fx-idle-skip"], "ASSUMED"),
+    v("firmware_all", "global", &["--firmware-all"], "MIXED"),
+];
+
+const fn v(
+    id: &'static str,
+    scope: &'static str,
+    args: &'static [&'static str],
+    evidence: &'static str,
+) -> Variant {
+    Variant {
+        id,
+        scope,
+        args,
+        evidence,
+    }
+}
+
+impl Variant {
+    /// The engine options of this variant: the default plus its flags.
+    pub fn options(&self) -> Result<FirmwareOptions, String> {
+        let args: Vec<String> = self.args.iter().map(|s| (*s).to_string()).collect();
+        FirmwareOptions::from_args(&args)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ids_are_unique() {
+        let mut ids: Vec<_> = VARIANTS.iter().map(|v| v.id).collect();
+        ids.sort_unstable();
+        ids.dedup();
+        assert_eq!(ids.len(), VARIANTS.len());
+    }
+
+    #[test]
+    fn every_variant_parses_and_differs_from_the_default() {
+        let base = format!("{:?}", FirmwareOptions::default());
+        for var in VARIANTS {
+            // `--b3-bass-processor` style flags need the user's OS image and are not in the table.
+            let o = var.options().unwrap_or_else(|e| panic!("{}: {e}", var.id));
+            assert_ne!(
+                format!("{o:?}"),
+                base,
+                "{} must change at least one option",
+                var.id
+            );
+        }
+    }
+
+    #[test]
+    fn evidence_tags_are_the_provenance_vocabulary() {
+        for var in VARIANTS {
+            assert!(
+                ["VERIFIED", "EMPIRICAL", "ASSUMED", "MIXED"].contains(&var.evidence),
+                "{}",
+                var.id
+            );
+        }
+    }
+}
