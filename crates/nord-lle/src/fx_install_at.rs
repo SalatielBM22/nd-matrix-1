@@ -271,7 +271,12 @@ impl<H: ArmHost + HasMachine> ArmHost for FxInstallAt<H> {
                 });
             }
             if self.ticks == self.at {
+                crate::arm_wwatch::arm_env(m);
                 crate::fx_unit_edit::apply(m, &self.edits);
+            }
+            if std::env::var_os("NS4_LLE_ARM_WWATCH_FILE").is_some() {
+                let units = crate::fx_unit_edit::find_units(m);
+                crate::arm_wwatch::write(m, &units);
             }
             if self.lists.is_empty() {
                 self.lists = find_pump_lists(m);

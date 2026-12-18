@@ -37,3 +37,19 @@ The native comparison asked for (tail, level, mix) is therefore **not made**: no
 1. Trace the stores to `[reverb record + 0x34 / 0x38]` after the type edit (watch the record found through the unit's module pointers `unit + 0x208 .. 0x250`, [fx-type-map](fx-type-map.md) s3) and find which caller sets them; feed that caller (or the DSP value it reads) and re-run s1.5.
 2. Then compare tail, level and mix against `FirmwareFx::reverb` with `compare_core_lle.py` (GLOBAL off and on: B3 Old Forest has `kEffectsRvbGlobal` = 1, [lle-fx-stage-install](lle-fx-stage-install.md) round 38), and run rows 5..9 against 15..19.
 3. Diagnose the tick 22,400 fault of s1.6.
+
+## 5. Round 2 (2026-12-18): the reverb records are found; the edit never writes the line lengths
+
+- **Checked:** 2026-12-18. **Sources (local):** same images and command as s0 (`C:/tmp/lledir5`, `pno-key`, 4,000 ticks, `NS4_LLE_FX_EDIT=1BA=3`), plus the new opt-in `NS4_LLE_ARM_CALLS=C020FECC` and `NS4_LLE_ARM_WWATCH=LO-HI,...` / `NS4_LLE_ARM_WWATCH_FILE` (`crates/nord-lle/src/arm_wwatch.rs`: `Hook::CaptureCall` and the `RegTrace` store census armed at the first install tick, report rewritten each install pass; no guest state changes).
+- **Question:** which object is "the reverb record" of D297 and does anything after the edit store `[obj + 0x34]` / `[obj + 0x38]`?
+
+| # | Result | Tag |
+|---|---|---|
+| 1 | The unit module records at `unit + 0x208 .. 0x24C` hold ROM descriptor pointers at `+0x34` and unit pointers at `+0x38`, so they are not the reverb record (the two with `+0x34 = 0` at `+0x23C / +0x240` are a different class) | VERIFIED (report `unit` lines) |
+| 2 | `0xC020FECC` is called 12 times in the run with `r0 = r1 =` the record (`0x91174A70`, `0x91178FF0`, `0x911898E0`, `0x9119E3D0`, `0x911B2D20`, `0x911C74E0`, `0x911DBCA0`, `0x9118DD40`, `0x911A27E0`, `0x911B7130`, ...), `lr = 0xC021203C`, `r2 = 0`: the records are the objects of the 12 FX units' reverb module (addresses are deterministic for this image and run) | VERIFIED (capture, one run) |
+| 3 | After the edit the ARM stores `+0x4 .. +0x30` of every record (`0xC0211FA0 .. 0xC02121F0`: `0.4`, `0.0575`, `30.0`, `5.0`, `100.0`, `1.0`, `0.8`, `1.0`, `0.419`, ...) and **no store at `+0x34` or `+0x38`**, in any of the 12 records, in 4,000 ticks (156 stores in the 12 windows of 0x80 bytes) | VERIFIED (census, 1 run) |
+| 4 | So the lengths are not part of the edit dispatch `0xC00CC4F0`; some other firmware path sets them (a `str [rX, #0x34 / #0x38]` scan of `bank0_CODE.bin` finds 40+ sites in `0xC0200000 .. 0xC0240000`, none tied to this class yet). The census starts at the first install tick (2,600), so a boot-time writer is not excluded, but the fields read 0 at that tick | VERIFIED (census), candidates unranked |
+
+The Amp To Rotary half is unchanged and not re-measured: [leslie-gate](leslie-gate.md) (D148) shows amp type 7 sends the same PNO core 1 words as type 0 and never `0x1256AD`, the FX cores' Leslie routine is absent from the static images ([b3-leslie-fx-chip](b3-leslie-fx-chip.md), D135), and the 2 programs of [audio-remaining](audio-remaining.md) row 22 cannot be picked without the factory bank, which is not in `.reference/` of this checkout. No claim beyond those notes.
+
+Follow-ups (replace s4.1): (1) trace the writers of `+0x34 / +0x38` by arming the census from tick 0 (boot) on the 12 records, or `CaptureCall` the 40 candidate sites; (2) once set, re-run s1.5 and compare with `FirmwareFx::reverb`; (3) an Amp To Rotary capture needs a program with amp type 7 from the factory bank.
