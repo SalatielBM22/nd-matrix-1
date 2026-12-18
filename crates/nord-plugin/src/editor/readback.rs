@@ -181,13 +181,15 @@ pub fn sync_panel_from_params(idx: &ParamIndex, s: &mut Stage4PanelState) {
     super::readback_menu::sync_menu_from_params(idx, &mut s.program_ui.menu);
 }
 
-/// Host layer number (`fx_*_{n}`) the panel's FX focus slot addresses.
-pub fn fx_focus_layer(focus: usize) -> u8 {
-    (nord_gui::audio::chain_of_slot(focus.min(nord_gui::audio::FX_SLOTS - 1)) + 1) as u8
+/// Host layer number (`fx_*_{n}`) the modern effects bay's tab addresses (`modern_fx_slot`: its
+/// focus values are not classic slots, and Piano follows the Layer B focus).
+pub fn fx_focus_layer(focus: usize, piano_b: bool) -> u8 {
+    let slot = nord_gui::modern_ui::fx_focus::modern_fx_slot(focus, piano_b);
+    (nord_gui::audio::chain_of_slot(usize::from(slot)) + 1) as u8
 }
 
 fn sync_fx_focus(idx: &ParamIndex, s: &mut Stage4PanelState) {
-    let n = Some(fx_focus_layer(s.fx_focus));
+    let n = Some(fx_focus_layer(s.fx_focus, s.fx_ui.piano_b));
     let f = |family: &str| idx.shown_of(family, n);
     for (slot, family) in [
         (&mut s.eq_drive, "fx_drive"),
@@ -329,9 +331,10 @@ mod tests {
 
     #[test]
     fn fx_focus_uses_the_chain_of_the_slot() {
-        assert_eq!(fx_focus_layer(0), 1);
-        assert_eq!(fx_focus_layer(1), 3);
-        assert_eq!(fx_focus_layer(5), 7);
-        assert_eq!(fx_focus_layer(99), 7);
+        assert_eq!(fx_focus_layer(0, false), 1, "Org");
+        assert_eq!(fx_focus_layer(1, false), 3, "Pno = Piano A");
+        assert_eq!(fx_focus_layer(1, true), 4, "Pno, Layer B");
+        assert_eq!(fx_focus_layer(2, false), 5, "Syn = Synth A, not Piano B");
+        assert_eq!(fx_focus_layer(5, false), 5, "Grp S");
     }
 }

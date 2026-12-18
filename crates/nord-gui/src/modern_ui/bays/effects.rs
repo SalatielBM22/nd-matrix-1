@@ -2,6 +2,7 @@
 
 use super::{bay_card, spaced_knob_row};
 use crate::audio::{AudioCommand, AudioHandle, FxEdit, FxFlag, FxFloat};
+use crate::modern_ui::fx_focus::modern_fx_slot;
 use crate::modern_ui::state::ModernUiState;
 use crate::modern_ui::theme::ACCENT_FX;
 use crate::modern_ui::widgets::{
@@ -24,6 +25,17 @@ pub fn render_effects_bay(
                 .on_hover_text("Toggle Effects Rack on/off (bypass)")
                 .clicked()
             {
+                // Bypass = Delay off + Reverb mix 0 (the units with an on/mix control), on every
+                // chain like the standalone. Remember the real values: the plugin's host read-back
+                // would otherwise return the neutral ones when the rack is switched on again.
+                if modern.fx_enabled {
+                    if let Some((delay_on, reverb_mix)) = modern.fx_bypass_saved.take() {
+                        state.delay_on = delay_on;
+                        state.reverb_mix = reverb_mix;
+                    }
+                } else if modern.fx_bypass_saved.is_none() {
+                    modern.fx_bypass_saved = Some((state.delay_on, state.reverb_mix));
+                }
                 audio.send_command(AudioCommand::SetFxDelay {
                     enabled: modern.fx_enabled && state.delay_on,
                     feedback: state.delay_feedback,
@@ -302,7 +314,7 @@ pub fn render_effects_bay(
             });
             ui.add_space(6.0);
             // Row 2: Delay & Amp/EQ
-            let fx_slot = (state.fx_focus as u8).min(5);
+            let fx_slot = modern_fx_slot(state.fx_focus, state.fx_ui.piano_b);
             ui.horizontal_top(|ui| {
                 ui.spacing_mut().item_spacing.x = gap;
                 fx_card(

@@ -7,6 +7,8 @@
 
 use super::map_area::{map_organ, map_piano};
 use super::map_fx::map_fx;
+use super::map_fx_legacy::map_fx_legacy;
+use super::map_program::map_program;
 use super::map_settings::map_settings;
 use super::map_synth::map_synth;
 use super::write::ParamWrite as W;
@@ -122,6 +124,7 @@ pub fn map_command(cmd: &AudioCommand, out: &mut Vec<W>) -> bool {
         C::Synth(e) => map_synth(e, out),
         C::Fx(e) => map_fx(e, out),
         C::Program(ProgramEdit::Settings(s)) => return map_settings(s, out),
+        C::Program(p) => return map_program(p, out),
         // The on-screen wheel sends `Keyboard`, a hardware/host controller sends `Midi`; both move
         // the host parameter, or the panel readback snaps the wheel back every frame.
         C::Midi(MidiEvent::ControlChange {
@@ -132,6 +135,11 @@ pub fn map_command(cmd: &AudioCommand, out: &mut Vec<W>) -> bool {
         }) if *controller == cc::MOD_WHEEL => {
             out.push(W::global("mod_wheel", f32::from(*value) / 127.0));
         }
+        C::SetFxMod1 { .. }
+        | C::SetFxMod2 { .. }
+        | C::SetFxEq { .. }
+        | C::SetFxDelay { .. }
+        | C::SetFxReverb { .. } => return map_fx_legacy(cmd, out),
         C::SetMasterVolume(v) => out.push(W::global("master_level", *v)),
         C::SetMasterComp(v) => out.push(W::global("master_compressor", *v)),
         C::SetDrawbars(d) => {

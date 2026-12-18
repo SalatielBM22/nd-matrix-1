@@ -11,6 +11,20 @@ use crate::panel::Stage4PanelState;
 use egui::Ui;
 use nord_core::organ::{OrganModel, RotarySpeed, ScannerMode};
 
+/// Scanner edit for the panel state: the chosen mode while the scanner is on (C3 when none was
+/// chosen yet, like the standalone's `SetScannerOn(true)`), `Off` otherwise.
+///
+/// One `OrganEdit` instead of `SetScannerOn` + `SetScannerMode`, so the plugin can map it to the
+/// host's `organx_scanner_1` (the legacy pair has no stateless host mapping).
+fn scanner_command(state: &Stage4PanelState) -> AudioCommand {
+    let mode = match (state.scanner_on, state.scanner_mode) {
+        (false, _) => ScannerMode::Off,
+        (true, ScannerMode::Off) => ScannerMode::C3,
+        (true, m) => m,
+    };
+    AudioCommand::Organ(OrganEdit::Scanner { layer: 0, mode })
+}
+
 const DRAWBAR_META: [(&str, bool); 9] = [
     ("16'", false),
     ("5⅓'", false),
@@ -343,8 +357,7 @@ pub fn render_organ_bay(
                                         {
                                             state.scanner_mode = mode;
                                             state.scanner_on = true;
-                                            audio.send_command(AudioCommand::SetScannerOn(true));
-                                            audio.send_command(AudioCommand::SetScannerMode(mode));
+                                            audio.send_command(scanner_command(state));
                                             modern.dirty = true;
                                         }
                                     }
@@ -357,17 +370,13 @@ pub fn render_organ_bay(
                                     .clicked()
                                     {
                                         state.scanner_on = !state.scanner_on;
-                                        audio.send_command(AudioCommand::SetScannerOn(
-                                            state.scanner_on,
-                                        ));
+                                        audio.send_command(scanner_command(state));
                                     }
                                     if chip_button(ui, "A", state.scanner_on, ACCENT_ORGAN)
                                         .clicked()
                                     {
                                         state.scanner_on = !state.scanner_on;
-                                        audio.send_command(AudioCommand::SetScannerOn(
-                                            state.scanner_on,
-                                        ));
+                                        audio.send_command(scanner_command(state));
                                         modern.dirty = true;
                                     }
                                 },
@@ -455,5 +464,32 @@ mod tests {
                 render_organ_bay(ui, &mut state, &mut modern, &audio);
             });
         });
+    }
+}
+
+#[cfg(test)]
+mod scanner_tests {
+    use super::*;
+
+    fn edit(on: bool, mode: ScannerMode) -> AudioCommand {
+        scanner_command(&Stage4PanelState {
+            scanner_on: on,
+            scanner_mode: mode,
+            ..Default::default()
+        })
+    }
+
+    fn mode_of(c: AudioCommand) -> ScannerMode {
+        match c {
+            AudioCommand::Organ(OrganEdit::Scanner { layer: 0, mode }) => mode,
+            other => panic!("not a layer A scanner edit: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn scanner_command_carries_mode_off_and_the_c3_default() {
+        assert_eq!(mode_of(edit(true, ScannerMode::V2)), ScannerMode::V2);
+        assert_eq!(mode_of(edit(false, ScannerMode::V2)), ScannerMode::Off);
+        assert_eq!(mode_of(edit(true, ScannerMode::Off)), ScannerMode::C3);
     }
 }
