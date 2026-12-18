@@ -206,8 +206,16 @@ pub fn stored_ui_scale(path: &Path) -> Option<f32> {
 
 /// Writes only the UI scale into `path`, keeping every other saved preference (read-modify-write).
 pub fn store_ui_scale(path: &Path, scale: f32) -> Result<(), String> {
-    // A missing file starts from the app defaults (not `Default`, which turns auto-load off).
-    let mut prefs = load_from(path).unwrap_or_else(|| snapshot(&ModernUiState::new(true), None));
+    // Only a missing file starts from the app defaults (not `Default`, which turns auto-load
+    // off). An unreadable or corrupt file is left alone: overwriting it would erase the user's
+    // favorites and presets.
+    let mut prefs = match std::fs::read_to_string(path) {
+        Ok(text) => serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            snapshot(&ModernUiState::new(true), None)
+        }
+        Err(e) => return Err(format!("{}: {e}", path.display())),
+    };
     prefs.ui_scale = scale.clamp(0.85, 1.40);
     save_to(path, &prefs)
 }
@@ -291,6 +299,12 @@ mod tests {
         store_ui_scale(&path, 1.16).expect("store scale");
         assert_eq!(stored_ui_scale(&path), Some(1.16));
         assert!(load_from(&path).unwrap().favorites.contains(&"A:14".into()));
+
+        // A corrupt file is never overwritten.
+        std::fs::write(&path, "{ not json").unwrap();
+        assert!(store_ui_scale(&path, 1.2).is_err());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "{ not json");
+        save_to(&path, &snapshot(&s, None)).unwrap();
 
         store_ui_scale(&path, 9.0).expect("store clamps");
         assert_eq!(stored_ui_scale(&path), Some(1.40));
