@@ -53,6 +53,12 @@ fn unity_amp(layer: &mut SynthLayer) {
     layer.sustain_level = 1.0;
 }
 
+/// The engine plays the firmware Env To Pitch law only with the firmware morph (`mix.rs`,
+/// `synth_osc_env_morph && firmware_morph`); the bare layer follows the same rule.
+fn fw_pitch_of(opts: &FirmwareOptions) -> bool {
+    opts.synth_osc_env_morph && opts.firmware_morph
+}
+
 fn run(args: &[String]) -> Result<(), String> {
     let path = args
         .get(1)
@@ -86,7 +92,7 @@ fn run(args: &[String]) -> Result<(), String> {
         _ => return Err("--layer must be 0, 1 or 2".into()),
     };
     // The engine mix sets this per frame; a bare layer render takes it from the option (D217).
-    layer.osc_env_fw_pitch = opts.synth_osc_env_morph;
+    layer.osc_env_fw_pitch = fw_pitch_of(&opts);
     if let Some(a) = flag(args, "--osc-env-amount") {
         let steps: f32 = a.parse().map_err(|_| "bad --osc-env-amount")?;
         layer.osc_env_amount = (steps / 60.0).clamp(-1.0, 1.0);
@@ -142,6 +148,20 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_bare_layer_follows_the_engine_rule_for_the_firmware_pitch_law() {
+        let on = |a: &[&str]| {
+            let args: Vec<String> = a.iter().map(|s| s.to_string()).collect();
+            super::fw_pitch_of(&super::FirmwareOptions::from_args(&args).unwrap())
+        };
+        assert!(on(&[]));
+        assert!(!on(&["--legacy-synth-osc-env-morph"]));
+        assert!(
+            !on(&["--legacy-morph"]),
+            "no firmware morph, no firmware pitch law"
+        );
+    }
+
     use super::*;
 
     #[test]

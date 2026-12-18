@@ -30,6 +30,10 @@ pub struct SynthMorphSet {
     seen: [Option<f32>; SLOTS],
     /// Slot has been written by the morph, so it is put back to its base when its depths clear.
     written: [bool; SLOTS],
+    /// Field value of each slot right after the morph last wrote it. Unlike `seen` it survives
+    /// `forget_fields`, so a live edit made before a snapshot restore is still told apart from the
+    /// morph's own value when the slot is released.
+    last_written: [Option<f32>; SLOTS],
 }
 
 /// Number of slots of [`SynthMorphSet`].
@@ -50,6 +54,7 @@ impl Default for SynthMorphSet {
             pulse_base: 0.5,
             seen: [None; SLOTS],
             written: [false; SLOTS],
+            last_written: [None; SLOTS],
         }
     }
 }
@@ -182,12 +187,13 @@ impl SynthMorphSet {
         if !self.written[k] {
             return;
         }
-        if self.seen[k].is_some_and(|seen| field(synth, k) != seen) {
+        if self.last_written[k].is_some_and(|last| field(synth, k) != last) {
             self.written[k] = false; // edited live since the write: the edit is the new value
             return;
         }
         write_field(synth, k, self.slot(k).base, self.pulse_base);
         self.written[k] = false;
+        self.last_written[k] = None;
         self.seen[k] = Some(field(synth, k));
     }
 
@@ -209,6 +215,7 @@ impl SynthMorphSet {
             if active(&p) {
                 write_field(synth, k, p.evaluate(ctrl), self.pulse_base);
                 self.written[k] = true;
+                self.last_written[k] = Some(field(synth, k));
             } else if self.written[k] {
                 write_field(synth, k, p.base, self.pulse_base);
                 self.written[k] = false;
