@@ -50,6 +50,7 @@ pub fn render_piano_bay(
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if chip_button(ui, "FX", state.fx_focus == 1, ACCENT_FX).clicked() {
+                    crate::modern_ui::fx_modes::leave_modes_and_send(state, audio);
                     let b_active = state.piano_b_active;
                     piano_fx_press(&mut state.fx_focus, &mut state.fx_ui.piano_b, b_active);
                 }

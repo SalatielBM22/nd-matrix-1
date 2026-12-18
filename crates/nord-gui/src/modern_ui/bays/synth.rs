@@ -53,6 +53,7 @@ pub fn render_synth_bay(
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if chip_button(ui, "FX", state.fx_focus == 2, ACCENT_FX).clicked() {
+                    crate::modern_ui::fx_modes::leave_modes_and_send(state, audio);
                     state.fx_focus = 2;
                 }
                 let synth_solo =

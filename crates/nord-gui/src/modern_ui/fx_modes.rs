@@ -85,6 +85,20 @@ fn set_mode(state: &mut Stage4PanelState, tab: usize, on: bool) -> Vec<FxEdit> {
     out
 }
 
+/// Another control (the Organ / Piano / Synth FX chips) is about to change the focus: leaves the mode
+/// of the current tab, so GROUP / GLOBAL never outlive the tab. Returns the edits to send.
+pub fn leave_modes(state: &mut Stage4PanelState) -> Vec<FxEdit> {
+    let tab = state.fx_focus;
+    set_mode(state, tab, false)
+}
+
+/// [`leave_modes`] and send its edits.
+pub fn leave_modes_and_send(state: &mut Stage4PanelState, audio: &crate::audio::AudioHandle) {
+    for e in leave_modes(state) {
+        audio.send_command(crate::audio::AudioCommand::Fx(e));
+    }
+}
+
 /// A tab was pressed: leaves the mode of the old tab, enters the mode of the new one. Pressing
 /// the tab of the active mode again leaves it for its section's tab (`Glb` to `Org`, `Grp P` to
 /// `Pno`, `Grp S` to `Syn`). Returns the edits to send.
@@ -160,6 +174,17 @@ mod tests {
         select_tab(&mut s, TAB_GRP_S);
         assert_eq!(s.fx_focus, 2, "back on Syn");
         assert!(!sharing(&s).any());
+    }
+
+    #[test]
+    fn leaving_by_another_control_turns_the_mode_off() {
+        let mut s = Stage4PanelState::default();
+        select_tab(&mut s, TAB_GRP_S);
+        assert!(sharing(&s).synth_group.is_some());
+        let e = leave_modes(&mut s);
+        assert_eq!(e.len(), 1);
+        assert!(!sharing(&s).any());
+        assert!(leave_modes(&mut s).is_empty(), "nothing left to leave");
     }
 
     #[test]

@@ -68,6 +68,7 @@ pub fn render_organ_bay(
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if chip_button(ui, "FX", state.fx_focus == 0, ACCENT_FX).clicked() {
+                    crate::modern_ui::fx_modes::leave_modes_and_send(state, audio);
                     state.fx_focus = 0;
                 }
                 let organ_solo = (state.organ_a_active || state.organ_b_active)

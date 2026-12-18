@@ -94,7 +94,10 @@ impl Stage4Engine {
             };
             let gain = level * self.program_gain;
             // TO ROTARY (Piano / Synth layers): the mono sum after the fader feeds the shared rotary.
-            if i >= 2 && self.fx_chains[i].amp_cabinet == AmpCabinet::ToRotary {
+            if i >= 2
+                && !self.fx_chains[i].bypass
+                && self.fx_chains[i].amp_cabinet == AmpCabinet::ToRotary
+            {
                 rot_in += 0.5 * (fx_l + fx_r) * gain;
                 rot_used = true;
                 continue;
