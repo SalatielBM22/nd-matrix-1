@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import organ_piano_balance as b
 import pytest
 
@@ -76,3 +78,55 @@ def test_sweep_row_balance_is_organ_minus_piano():
     row = b.sweep_row("60", 40, -17.0, -29.0, -26.0)
     assert row["def_balance"] == pytest.approx(12.0) and row["velocity"] == 40
     assert b.sweep_row("60", 40, None, -29.0, None)["def_balance"] is None
+
+
+def test_listing_cache_is_rebuilt_when_the_key_changes(tmp_path, monkeypatch):
+    import argparse
+
+    ns4 = tmp_path / "ns4.exe"
+    ns4.write_bytes(b"x")
+    args = argparse.Namespace(ns4=ns4, programs_root=tmp_path)
+    calls = []
+    monkeypatch.setattr(b, "list_programs", lambda *a: calls.append(1) or [{"entry": "e"}])
+    cache = tmp_path / "programs.json"
+    assert b.load_listing(cache, args) == [{"entry": "e"}] and len(calls) == 1
+    assert b.load_listing(cache, args) == [{"entry": "e"}] and len(calls) == 1  # cache hit
+    args.programs_root = tmp_path / "other"
+    b.load_listing(cache, args)
+    assert len(calls) == 2  # another bank root rebuilds
+
+
+def test_measure_writes_section_variants_and_renders_them(tmp_path, monkeypatch):
+    import argparse
+    import json
+
+    src = tmp_path / "Program" / "Bank A" / "P.ns4p"
+    src.parent.mkdir(parents=True)
+    src.write_bytes(prog(0b111))
+    info = {"global": {"section_enable_i": 7}, "organ": {"model": "B3", "model_b": "B3"}}
+    seen = []
+
+    class Done:
+        stdout = json.dumps(info).encode()
+
+    monkeypatch.setattr(b.subprocess, "run", lambda *a, **k: Done())
+
+    def fake_run(cmd, env=None, check=True):
+        if "store-program" in cmd:
+            Path(cmd[3]).write_bytes(Path(cmd[2]).read_bytes())
+        elif "render-patch" in cmd:
+            seen.append((Path(cmd[2]).name, cmd[cmd.index("--wav") + 1]))
+            Path(cmd[cmd.index("--wav") + 1]).write_bytes(b"w")
+
+    monkeypatch.setattr(b, "_run", fake_run)
+    monkeypatch.setattr(b, "held_rms_db", lambda wav: -20.0)
+    args = argparse.Namespace(
+        ns4=Path("ns4"), programs_root=tmp_path, work=tmp_path / "w", skip_lle=True
+    )
+    row = b.measure("Program/Bank A/P.ns4p", args)
+    work = tmp_path / "w" / "P"
+    assert b.section_bits((work / "organ.ns4p").read_bytes()) == b.ORGAN_BIT
+    assert b.section_bits((work / "piano.ns4p").read_bytes()) == b.PIANO_BIT
+    assert b.section_bits((work / "organ_nofx.ns4p").read_bytes()) == b.ORGAN_BIT
+    assert {n for n, _ in seen} == {"organ.ns4p", "organ_nofx.ns4p", "piano.ns4p"}
+    assert row["def"] == 0.0 and row["host_dac"] is None

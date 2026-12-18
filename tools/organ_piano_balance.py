@@ -265,6 +265,27 @@ def sweep(stems: list[str], args: argparse.Namespace) -> list[dict]:
     return rows
 
 
+def cache_key(args: argparse.Namespace) -> dict:
+    """Identity of a program listing: the bank root and the `ns4` build (path, mtime)."""
+    return {
+        "root": str(args.programs_root.resolve()),
+        "ns4": str(args.ns4),
+        "ns4_mtime": args.ns4.stat().st_mtime,
+    }
+
+
+def load_listing(cache: Path, args: argparse.Namespace) -> list[dict]:
+    """The cached program listing when its key matches, else a fresh one (rewritten)."""
+    key = cache_key(args)
+    if cache.exists():
+        cached = json.loads(cache.read_text(encoding="utf-8"))
+        if cached.get("key") == key:
+            return cached["programs"]
+    listing = list_programs(args.ns4, args.programs_root)
+    cache.write_text(json.dumps({"key": key, "programs": listing}), encoding="utf-8")
+    return listing
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("--ns4", type=Path, required=True)
@@ -285,11 +306,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     args.work.mkdir(parents=True, exist_ok=True)
     cache = args.work / "programs.json"  # `ns4 inspect` of all 384 programs takes minutes
-    if cache.exists():
-        listing = json.loads(cache.read_text(encoding="utf-8"))
-    else:
-        listing = list_programs(args.ns4, args.programs_root)
-        cache.write_text(json.dumps(listing), encoding="utf-8")
+    listing = load_listing(cache, args)
     entries = organ_programs(listing)
     rows = []
     for entry in entries:
