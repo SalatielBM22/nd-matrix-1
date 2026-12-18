@@ -120,7 +120,10 @@ fn a_to_rotary_layer_changes_power_without_a_click() {
         let steady_step = max_step(&steady[steady.len() - 3_000..]);
         e.fx_chains[4].bypass = bypass_on;
         let after = block(&mut e);
-        let worst = max_step(&after[..960]);
+        // The last pre-switch frame joins the measured run, so a jump onto `after[0]` counts.
+        let mut seq = steady[steady.len() - 2..].to_vec();
+        seq.extend_from_slice(&after[..960]);
+        let worst = max_step(&seq);
         assert!(
             worst <= steady_step * 2.0 + 1e-3,
             "bypass {bypass_on}: step {worst} vs steady {steady_step}"

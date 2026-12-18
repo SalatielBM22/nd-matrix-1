@@ -64,9 +64,11 @@ fn rebypass_off_brings_the_effect_back() {
 #[test]
 fn switching_is_click_free() {
     let mut fx = loud_rack();
-    run(&mut fx, 0, 9600);
+    run(&mut fx, 0, 9599);
+    // Keep the last frame before the switch: a jump to the first bypassed frame must show too.
+    let mut out = run(&mut fx, 9599, 1);
     fx.bypass = true;
-    let out = run(&mut fx, 9600, 2400);
+    out.extend(run(&mut fx, 9600, 2400));
     let worst = out
         .windows(2)
         .map(|w| (w[1][0] - w[0][0]).abs())
