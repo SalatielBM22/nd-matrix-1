@@ -101,6 +101,12 @@ impl OrganLayer {
         {
             return ToneWheelSource::Legacy;
         }
+        if self.legacy_b3
+            && self.model == super::OrganModel::B3
+            && self.tonewheel_source == ToneWheelSource::ModelDefault
+        {
+            return ToneWheelSource::Legacy;
+        }
         self.tonewheel_source.resolve(self.model)
     }
 
@@ -383,6 +389,7 @@ mod tests {
             let mut o = OrganLayer::new(48_000.0);
             o.model = model;
             o.tonewheel_source = source;
+            o.legacy_b3 = true; // D225: B3 keeps the float path only through the opt-out
             assert_eq!(o.effective_tone_source(), ToneWheelSource::Legacy);
             let first = o.render_tonewheels(1.0 / 48_000.0);
             assert_eq!(first[10], 0.0); // sin(0): phase is read before it advances
@@ -406,6 +413,9 @@ mod tests {
         };
         let auto = ToneWheelSource::ModelDefault;
         let mut b3 = mk(OrganModel::B3, auto);
+        // D225: B3 takes the B3Wheels generator by default, `legacy_b3` restores the float path
+        assert_eq!(b3.effective_tone_source(), ToneWheelSource::B3Wheels);
+        b3.legacy_b3 = true;
         // experiment: forcing the bank on B3 (attribution disproved) is still selectable
         let mut b3_exp = mk(OrganModel::B3, ToneWheelSource::Firmware);
         let mut p1 = mk(OrganModel::Pipe1, auto);

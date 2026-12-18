@@ -43,5 +43,7 @@ def test_summarize_means_and_skips_rows_without_an_lle():
 def test_the_variants_name_the_k_and_tail_switches():
     assert t.VARIANTS["b3w_les_tail_k"][1] is True
     assert "--organ-level" in t.VARIANTS["b3w_les_tail_k"][0]
-    assert "--organ-level" not in t.VARIANTS["b3w_les_tail"][0]
+    assert t.VARIANTS["b3w_les_tail"][0][-2:] == ["--organ-level", "legacy"]
     assert t.VARIANTS["default"] == ([], False)
+    # D225: the pre-flip default is the opt-out, the default itself is B3Wheels + K
+    assert t.VARIANTS["legacy_b3"] == (["--legacy-b3"], False)

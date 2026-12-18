@@ -1,6 +1,6 @@
 //! `ToneWheelSource::B3Wheels` wired into the organ layer (resolution, pitch, Fine Tune, state).
 
-use super::{b3_note_hz, OrganLayer, OrganModel, ToneWheelSource};
+use super::{b3_note_hz, OrganLayer, OrganModel, OutputLevel, ToneWheelSource};
 
 const FS: f32 = 48_000.0;
 
@@ -9,6 +9,8 @@ fn layer(model: OrganModel, source: ToneWheelSource) -> OrganLayer {
     o.model = model;
     o.tonewheel_source = source;
     o.crosstalk_level = 0.0;
+    // the generator's own level (K = 1): D225 applies K to B3Wheels by default, tested below
+    o.output_level = OutputLevel::Legacy;
     o
 }
 
@@ -39,11 +41,53 @@ fn b3_wheels_applies_to_the_b3_model_only() {
             ToneWheelSource::Legacy
         );
     }
-    // the default of the B3 model is untouched (opt-in source)
+    // D225: the B3 generator is the default of the B3 model
     assert_eq!(
         ToneWheelSource::ModelDefault.resolve(B3),
-        ToneWheelSource::Legacy
+        ToneWheelSource::B3Wheels
     );
+}
+
+/// D225: a default B3 layer plays the B3 generator at the firmware level law (`K`), and
+/// `legacy_b3` restores the float path at the Legacy level. Fails on the pre-flip default
+/// (`Legacy` source, `Legacy` law).
+#[test]
+fn the_b3_default_is_the_generator_with_k_and_legacy_b3_opts_out() {
+    use super::output_level::ORGAN_BUS_GAIN;
+    let mut o = OrganLayer::new(FS);
+    assert_eq!(o.model, OrganModel::B3);
+    assert_eq!(o.effective_tone_source(), ToneWheelSource::B3Wheels);
+    assert_eq!(o.level_law(), OutputLevel::Firmware);
+    assert_eq!(o.level_law().bus_gain(), ORGAN_BUS_GAIN);
+    // an explicit level wins: the generator's own level is K = 1
+    o.output_level = OutputLevel::Legacy;
+    assert_eq!(o.level_law().bus_gain(), 1.0);
+    o.output_level = OutputLevel::ModelDefault;
+    // the opt-out is the pre-D225 render
+    o.legacy_b3 = true;
+    assert_eq!(o.effective_tone_source(), ToneWheelSource::Legacy);
+    assert_eq!(o.level_law(), OutputLevel::Legacy);
+    // an explicit source still wins over the opt-out
+    o.tonewheel_source = ToneWheelSource::B3Wheels;
+    assert_eq!(o.effective_tone_source(), ToneWheelSource::B3Wheels);
+    // the default render is K times the explicit Legacy-level render of the same generator
+    let rms = |level: OutputLevel| {
+        let mut o = layer(OrganModel::B3, ToneWheelSource::ModelDefault);
+        o.output_level = level;
+        o.percussion_enabled = false;
+        o.rotary_enabled = false;
+        o.key_click_enabled = false;
+        o.note_on(60);
+        let e: f32 = (0..24_000)
+            .map(|_| {
+                let [l, _] = o.render_frame();
+                l * l
+            })
+            .sum();
+        (e / 24_000.0).sqrt()
+    };
+    let ratio = rms(OutputLevel::ModelDefault) / rms(OutputLevel::Legacy);
+    assert!((ratio / ORGAN_BUS_GAIN - 1.0).abs() < 0.02, "ratio {ratio}");
 }
 
 #[test]

@@ -92,7 +92,7 @@ fn farfisa_source_differs_from_legacy_and_is_deterministic() {
 
 #[test]
 fn other_models_are_unchanged_by_the_new_source() {
-    // selecting it on B3 falls back to Legacy: identical to an explicit Legacy layer
+    // selecting it on B3 falls back to the B3 model default (B3Wheels since D225)
     let render = |source: ToneWheelSource| {
         let mut o = layer(OrganModel::B3, source);
         (0..1000)
@@ -101,6 +101,6 @@ fn other_models_are_unchanged_by_the_new_source() {
     };
     assert_eq!(
         render(ToneWheelSource::FarfisaWheels),
-        render(ToneWheelSource::Legacy)
+        render(ToneWheelSource::B3Wheels)
     );
 }

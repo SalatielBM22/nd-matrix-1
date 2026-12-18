@@ -81,6 +81,7 @@ mod tests {
     fn percussion_energy(poly: bool) -> f32 {
         let run = |perc: bool| {
             let mut o = OrganLayer::new(48_000.0);
+            o.legacy_b3 = true; // the Legacy percussion path (D225 opt-out)
             o.rotary_enabled = false;
             o.key_click_enabled = false;
             o.percussion_enabled = perc;

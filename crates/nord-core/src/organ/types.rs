@@ -100,13 +100,16 @@ impl OrganModel {
     /// models Pipe1 and Pipe2 install the 92-wheel bank (`0x122620`) and its mix stage
     /// (`0x12268F`); B3, Farfisa and B3 Bass install no generator in PNO Core1 and Vox installs
     /// the 84-oscillator bank `0x12272D`. Vox takes that bank by default since D292 (opt out with
-    /// `OrganLayer::legacy_vox`); the B3 and Farfisa tone sources are not located
-    /// (OPEN-QUESTIONS), so they keep the `Legacy` model (ASSUMED).
+    /// `OrganLayer::legacy_vox`). B3 takes the `B3Wheels` generator by default since D225 (opt
+    /// out with `OrganLayer::legacy_b3`; the generator `0x121BBE` is VERIFIED, its host is the
+    /// open item of OPEN-QUESTIONS). The Farfisa tone source is not located, so it keeps the
+    /// `Legacy` model (ASSUMED).
     pub const fn default_tone_source(self) -> ToneWheelSource {
         match self {
             Self::Pipe1 | Self::Pipe2 => ToneWheelSource::Firmware,
             Self::Vox => ToneWheelSource::Vox,
-            Self::B3 | Self::Farfisa => ToneWheelSource::Legacy,
+            Self::B3 => ToneWheelSource::B3Wheels,
+            Self::Farfisa => ToneWheelSource::Legacy,
         }
     }
 }
@@ -197,13 +200,17 @@ mod tests {
             ToneWheelSource::ModelDefault.resolve(Vox),
             ToneWheelSource::Vox
         );
-        for m in [B3, Farfisa] {
-            assert_eq!(m.default_tone_source(), ToneWheelSource::Legacy);
-            assert_eq!(
-                ToneWheelSource::ModelDefault.resolve(m),
-                ToneWheelSource::Legacy
-            );
-        }
+        // D225: the B3 generator is the model default
+        assert_eq!(B3.default_tone_source(), ToneWheelSource::B3Wheels);
+        assert_eq!(
+            ToneWheelSource::ModelDefault.resolve(B3),
+            ToneWheelSource::B3Wheels
+        );
+        assert_eq!(Farfisa.default_tone_source(), ToneWheelSource::Legacy);
+        assert_eq!(
+            ToneWheelSource::ModelDefault.resolve(Farfisa),
+            ToneWheelSource::Legacy
+        );
         for m in [Pipe1, Pipe2] {
             assert_eq!(
                 ToneWheelSource::ModelDefault.resolve(m),
