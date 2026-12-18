@@ -32,6 +32,8 @@ pub(super) fn filter_chain(mode: AmpCabinet, hz: f32, res: f32) -> LayerFxChain 
     fx.amp_cabinet = mode;
     fx.eq_mid_freq_hz = hz;
     fx.eq_filter_res = res;
+    // The engine biquad pairs: the firmware pair is the default since D325 and has its own tests.
+    fx.firmware_fx.lp24 = false;
     fx
 }
 

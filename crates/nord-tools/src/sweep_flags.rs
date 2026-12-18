@@ -1,5 +1,5 @@
 //! Flags and controller messages of `program_sweep` (D166): `--legacy-arp`, `--legacy-morph`,
-//! `--arp-fw-gate`, `--legacy-fx-rate` (D180), `--legacy-synth-resonance` (D223), `--no-synth-ladder-law` (D276), and the Mod Wheel / Control Pedal / aftertouch values sent before the notes.
+//! `--arp-fw-gate`, `--legacy-fx-rate` (D180), `--legacy-lp24` (D325), `--legacy-synth-resonance` (D223), `--no-synth-ladder-law` (D276), and the Mod Wheel / Control Pedal / aftertouch values sent before the notes.
 
 use nord_core::midi::MidiEvent;
 use nord_core::render::TimedEvent;
@@ -71,6 +71,11 @@ pub fn apply_legacy_flags(o: &mut FirmwareOptions, args: &[String]) {
     if has("--legacy-fx-ports") && o.fx == nord_core::fx::FirmwareFx::DEFAULT {
         o.fx = nord_core::fx::FirmwareFx::PRE_PARITY;
     }
+    // D325: the firmware LP24 / HP24 pair is the default in both modes; the opt-out turns it off in
+    // both. After `--legacy-fx-ports`, whose `o.fx == DEFAULT` test the opt-out would otherwise fail.
+    if has("--legacy-lp24") {
+        o.fx.lp24 = false;
+    }
 }
 
 #[cfg(test)]
@@ -103,6 +108,19 @@ mod tests {
         let mut fw = FirmwareOptions::firmware_all();
         apply_legacy_flags(&mut fw, &args(&["--legacy-fx-ports"]));
         assert_eq!(fw.fx, FirmwareFx::ALL);
+    }
+
+    #[test]
+    fn legacy_lp24_turns_the_d325_default_off_in_both_modes() {
+        for mut o in [FirmwareOptions::default(), FirmwareOptions::firmware_all()] {
+            assert!(o.fx.lp24);
+            apply_legacy_flags(&mut o, &args(&["--legacy-lp24"]));
+            assert!(!o.fx.lp24 && o.fx.eq);
+        }
+        // Together with `--legacy-fx-ports` both apply (the ports test runs first).
+        let mut o = FirmwareOptions::default();
+        apply_legacy_flags(&mut o, &args(&["--legacy-lp24", "--legacy-fx-ports"]));
+        assert_eq!(o.fx, nord_core::fx::FirmwareFx::PRE_PARITY);
     }
 
     #[test]
