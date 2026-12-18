@@ -28,6 +28,7 @@ Reading: the LFO off equals default (the default LFO does nothing audible); with
 - **Level.** The "14 dB quieter" of [ref-video-z0uqu](ref-video-z0uqu.md) s3 was measured with Transkun notes (a piano transcriber on an arpeggiated synth). With the video-confirmed keys the default gap is -4.2 dB and the firmware law gives -1.9 dB: most of the level gap was the note source, the rest the closed filter.
 - **Tilt.** All of it is the LFO depth law. No cutoff mapping, unison or SuperSaw voicing change is needed (bypassing the filter overshoots).
 - **Scale of the LFO output.** Scaling the depth (`lfo_amount` x k) under the firmware law: x0.5 score 11.58, x0.75 6.17, x1 **3.62**, x1.5 5.48, x2 6.72 (presence -10.8 .. +4.3 dB). The assumed full scale 0.5 of D207 is the minimum of this scan: EMPIRICAL, one clip, one program.
+- **Owner listening (2026-12-18).** The owner compared the hardware clip, the default render and the `--synth-fw-env-law` render and said the firmware-law render sounds much better (EMPIRICAL, one listener, one clip).
 - **Rhythm.** The attack time is 113 ms on the hardware against 57.6 ms (firmware law) and 133.5 ms (default); the gate edges are still not compared sample for sample. Open.
 
 ## 4. Reach and Boxxx
