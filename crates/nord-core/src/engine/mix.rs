@@ -54,6 +54,11 @@ impl Stage4Engine {
             self.synth_morph[0].apply_with(&ctrl, &mut self.synth_a, osc_env);
             self.synth_morph[1].apply_with(&ctrl, &mut self.synth_b, osc_env);
             self.synth_morph[2].apply_with(&ctrl, &mut self.synth_c, osc_env);
+        } else {
+            // The firmware morph is a prerequisite of the Osc Env Amount slot: put back what it wrote.
+            self.synth_morph[0].release_osc_env(&mut self.synth_a);
+            self.synth_morph[1].release_osc_env(&mut self.synth_b);
+            self.synth_morph[2].release_osc_env(&mut self.synth_c);
         }
 
         let mut raw_layers = [

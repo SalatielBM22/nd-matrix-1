@@ -174,11 +174,29 @@ impl SynthMorphSet {
         self.apply_with(ctrl, synth, false);
     }
 
+    /// Puts the Osc Env Amount base back when the morph wrote the field (the slot was switched off
+    /// by `--legacy-synth-osc-env-morph` or the firmware morph went off); a field the morph never
+    /// wrote, or a live edit since the last write, is left alone.
+    pub fn release_osc_env(&mut self, synth: &mut SynthLayer) {
+        let k = OSC_ENV_SLOT;
+        if !self.written[k] {
+            return;
+        }
+        if self.seen[k].is_some_and(|seen| field(synth, k) != seen) {
+            self.written[k] = false; // edited live since the write: the edit is the new value
+            return;
+        }
+        write_field(synth, k, self.slot(k).base, self.pulse_base);
+        self.written[k] = false;
+        self.seen[k] = Some(field(synth, k));
+    }
+
     /// [`Self::apply`] with the opt-in Osc Env Amount slot (`osc_env`, D206): off leaves
     /// `synth.osc_env_amount` alone, so the default render does not change.
     pub fn apply_with(&mut self, ctrl: &MorphControllers, synth: &mut SynthLayer, osc_env: bool) {
         for k in 0..SLOTS {
             if k == OSC_ENV_SLOT && !osc_env {
+                self.release_osc_env(synth);
                 continue;
             }
             if let Some(seen) = self.seen[k] {
