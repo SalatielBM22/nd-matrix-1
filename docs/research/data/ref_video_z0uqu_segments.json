@@ -301,6 +301,81 @@
      ]
     }
    ]
+  },
+  {
+   "id": "zq_boxxx_layers",
+   "entry": "Program/Bank A/Boxxx.ns4p",
+   "engine": "Boxxx layer isolation (edits) and firmware synth paths",
+   "at_s": 365,
+   "duration_s": 30,
+   "variants": [
+    {
+     "label": "default"
+    },
+    {
+     "label": "piano_only",
+     "edits": {
+      "global.section_enable_i": 2
+     }
+    },
+    {
+     "label": "synth_only",
+     "edits": {
+      "global.section_enable_i": 1
+     }
+    },
+    {
+     "label": "layer_a_only",
+     "edits": {
+      "synth.layer_a.enabled": true,
+      "synth.layer_b.enabled": false,
+      "synth.layer_c.enabled": false,
+      "global.section_enable_i": 1
+     }
+    },
+    {
+     "label": "layer_b_only",
+     "edits": {
+      "synth.layer_a.enabled": false,
+      "synth.layer_b.enabled": true,
+      "synth.layer_c.enabled": false,
+      "global.section_enable_i": 1
+     }
+    },
+    {
+     "label": "layer_c_only",
+     "edits": {
+      "synth.layer_a.enabled": false,
+      "synth.layer_b.enabled": false,
+      "synth.layer_c.enabled": true,
+      "global.section_enable_i": 1
+     }
+    },
+    {
+     "label": "synth-fw-filter",
+     "flags": [
+      "--synth-fw-filter"
+     ]
+    },
+    {
+     "label": "synth-oracle",
+     "flags": [
+      "--synth-oracle"
+     ]
+    },
+    {
+     "label": "fx-ports-all",
+     "flags": [
+      "--firmware-fx"
+     ]
+    },
+    {
+     "label": "firmware-all",
+     "flags": [
+      "--firmware-all"
+     ]
+    }
+   ]
   }
  ],
  "pending_segments": []
