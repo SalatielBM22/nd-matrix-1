@@ -209,6 +209,8 @@ pub struct FxInstallAt<H: ArmHost + HasMachine = Arm0> {
     filled: [u32; 3],
     /// The pump lists found in the heap at the first install tick.
     lists: Vec<u32>,
+    /// FX units found once for the `NS4_LLE_ARM_WWATCH_FILE` report (the heap scan is 1M loads).
+    units: Vec<u32>,
     /// Amp types to apply to the units of FX core 1 and core 2 at the first install tick.
     amp: Option<[u32; 2]>,
     /// Effect edits dispatched to the FX units at the first install tick ([`crate::fx_unit_edit`]).
@@ -246,6 +248,7 @@ impl<H: ArmHost + HasMachine> FxInstallAt<H> {
             next_slot: SLOT_BASE,
             filled: [0; 3],
             lists: Vec::new(),
+            units: Vec::new(),
             amp: None,
             edits: Vec::new(),
             units_applied: 0,
@@ -275,8 +278,10 @@ impl<H: ArmHost + HasMachine> ArmHost for FxInstallAt<H> {
                 crate::fx_unit_edit::apply(m, &self.edits);
             }
             if std::env::var_os("NS4_LLE_ARM_WWATCH_FILE").is_some() {
-                let units = crate::fx_unit_edit::find_units(m);
-                crate::arm_wwatch::write(m, &units);
+                if self.units.is_empty() {
+                    self.units = crate::fx_unit_edit::find_units(m);
+                }
+                crate::arm_wwatch::write(m, &self.units);
             }
             if self.lists.is_empty() {
                 self.lists = find_pump_lists(m);

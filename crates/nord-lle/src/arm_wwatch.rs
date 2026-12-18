@@ -133,5 +133,11 @@ mod tests {
         let r = report(&mut m, &[0x9100_0000]);
         assert!(r.contains("unit 91000000 +208 91000400 [+34] 000000aa [+38] 00000000"));
         assert!(!r.contains("+20c"));
+        m.call_captures.insert(
+            0xC020_FECC,
+            vec![[0x9117_4A70, 0x9117_4A70, 0, 0xC021_203C]],
+        );
+        let r = report(&mut m, &[]);
+        assert!(r.contains("call c020fecc r0 91174a70 r1 91174a70 r2 00000000 lr c021203c"));
     }
 }
