@@ -146,13 +146,18 @@ Reading (EMPIRICAL, nothing changed): the signal is not lost in a path the sweep
 ## 8. Reproduce
 
 ```powershell
-yt-dlp --no-playlist -f bestaudio -o '%(id)s.%(ext)s' --write-info-json URL        # .reference/ref-video-z0uqu/
+# run from the repository root; R is the git-ignored reference folder
+$R = ".reference/ref-video-z0uqu"
+New-Item -ItemType Directory -Force $R | Out-Null
+yt-dlp --no-playlist -f bestaudio -P $R -o '%(id)s.%(ext)s' --write-info-json URL
+# (also fetch the video stream, for example -f bestvideo -o '%(id)s.video.%(ext)s', and mux it, see below)
 cd tools
-python transcribe_clip.py run --media z0UQuhlwkWI.webm --name z0UQuhlwkWI --workdir W `
+python transcribe_clip.py run --media "../$R/z0UQuhlwkWI.webm" --name z0UQuhlwkWI --workdir W `
   --events-out ../docs/research/data/piano_events_z0UQuhlwkWI.json --device cuda        # venv with torch + transkun
-python video_ref.py --json scenes z0UQuhlwkWI.video.mp4 --step 1 > scenes.json
-python emu_vs_hw.py --video z0UQuhlwkWI.mkv --backup "Nord Stage 4 Factory Restore RevK v1.66.ns4b" `
-  --ns4 target/release/ns4.exe --spec ../docs/research/data/ref_video_z0uqu_segments.json --workdir W `
+python video_ref.py --json scenes "../$R/z0UQuhlwkWI.video.mp4" --step 1 > scenes.json
+python emu_vs_hw.py --video "../$R/z0UQuhlwkWI.mkv" `
+  --backup "../.reference/Nord Stage 4 Factory Restore RevK v1.66.ns4b" `
+  --ns4 ../target/release/ns4.exe --spec ../docs/research/data/ref_video_z0uqu_segments.json --workdir W `
   --events-from ../docs/research/data/piano_events_z0UQuhlwkWI.json --out result.json
 ```
 
