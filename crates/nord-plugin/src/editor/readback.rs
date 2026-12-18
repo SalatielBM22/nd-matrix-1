@@ -181,13 +181,15 @@ pub fn sync_panel_from_params(idx: &ParamIndex, s: &mut Stage4PanelState) {
     super::readback_menu::sync_menu_from_params(idx, &mut s.program_ui.menu);
 }
 
-/// Host layer number (`fx_*_{n}`) the panel's FX focus slot addresses.
-pub fn fx_focus_layer(focus: usize) -> u8 {
-    (nord_gui::audio::chain_of_slot(focus.min(nord_gui::audio::FX_SLOTS - 1)) + 1) as u8
+/// Host layer number (`fx_*_{n}`) the modern effects bay's tab addresses (`modern_fx_slot`: its
+/// focus values are not classic slots, and Piano follows the Layer B focus).
+pub fn fx_focus_layer(focus: usize, piano_b: bool) -> u8 {
+    let slot = nord_gui::modern_ui::fx_focus::modern_fx_slot(focus, piano_b);
+    (nord_gui::audio::chain_of_slot(usize::from(slot)) + 1) as u8
 }
 
 fn sync_fx_focus(idx: &ParamIndex, s: &mut Stage4PanelState) {
-    let n = Some(fx_focus_layer(s.fx_focus));
+    let n = Some(fx_focus_layer(s.fx_focus, s.fx_ui.piano_b));
     let f = |family: &str| idx.shown_of(family, n);
     for (slot, family) in [
         (&mut s.eq_drive, "fx_drive"),
@@ -329,9 +331,59 @@ mod tests {
 
     #[test]
     fn fx_focus_uses_the_chain_of_the_slot() {
-        assert_eq!(fx_focus_layer(0), 1);
-        assert_eq!(fx_focus_layer(1), 3);
-        assert_eq!(fx_focus_layer(5), 7);
-        assert_eq!(fx_focus_layer(99), 7);
+        assert_eq!(fx_focus_layer(0, false), 1, "Org");
+        assert_eq!(fx_focus_layer(1, false), 3, "Pno = Piano A");
+        assert_eq!(fx_focus_layer(1, true), 4, "Pno, Layer B");
+        assert_eq!(fx_focus_layer(2, false), 5, "Syn = Synth A, not Piano B");
+        assert_eq!(fx_focus_layer(5, false), 5, "Grp S");
+    }
+}
+
+/// Host values of the controls only the modern GUI keeps (TRANSP, LAYER SCENE, SPLIT): without
+/// this a project load or automation moves the sound but not the chips, and the next click
+/// writes from the stale value (transpose restored to +5 would step to +1).
+pub fn sync_modern_from_params(
+    idx: &ParamIndex,
+    modern: &mut nord_gui::modern_ui::ModernUiState,
+    s: &mut Stage4PanelState,
+) {
+    if let Some(v) = idx.shown("prog_transpose") {
+        modern.transpose = (v.round() as i32).clamp(-6, 6) as i8;
+    }
+    if let Some(v) = idx.shown("layer_scene_ii") {
+        modern.scene_ii = v >= 0.5;
+    }
+    if let Some(v) = idx.shown("split_enabled") {
+        s.split_active = v >= 0.5;
+    }
+    // Scanner of Organ A: on/off follows the host; the mode follows any non-Off value and is
+    // kept across an off/on toggle.
+    if let Some(v) = idx.shown("organx_scanner_1") {
+        let mode = crate::organ_params::scanner_from_index(v.round() as i32);
+        s.scanner_on = mode != nord_core::organ::ScannerMode::Off;
+        if s.scanner_on {
+            s.scanner_mode = mode;
+        }
+    }
+}
+
+#[cfg(test)]
+mod modern_sync_tests {
+    use super::*;
+    use crate::params::Stage4Params;
+
+    #[test]
+    fn modern_only_controls_follow_the_host_defaults() {
+        let p = Stage4Params::default();
+        let idx = ParamIndex::new(&p);
+        let mut modern = nord_gui::modern_ui::ModernUiState::new(true);
+        let mut s = Stage4PanelState::default();
+        modern.transpose = 4;
+        modern.scene_ii = true;
+        s.split_active = true;
+        sync_modern_from_params(&idx, &mut modern, &mut s);
+        assert_eq!(modern.transpose, 0);
+        assert!(!modern.scene_ii);
+        assert!(!s.split_active);
     }
 }

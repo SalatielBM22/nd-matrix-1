@@ -11,6 +11,7 @@
 pub mod bays;
 pub mod drop;
 pub mod footer;
+pub mod fx_focus;
 pub mod overlays;
 pub mod persist;
 pub mod state;

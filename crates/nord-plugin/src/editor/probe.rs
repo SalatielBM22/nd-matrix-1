@@ -12,13 +12,14 @@ use nord_core::fx::{
     AmpCabinet, DelayFeedbackFx, DelayFilterMode, Mod1Type, Mod2Type, ReverbColor, ReverbModel,
 };
 use nord_core::midi::{cc, MidiEvent};
+use nord_core::morph::CrossfadeWidth;
 use nord_core::organ::{OrganModel, RotarySpeed, ScannerMode};
 use nord_core::piano::{PianoCategory, PianoTimbre, VelocityTouch};
 use nord_core::synth::{PatternPan, SynthOscMode};
 use nord_core::synth_types::{ArpMode, LfoDestination, LfoShape, NotePriority, VibratoMode};
 use nord_gui::audio::{
     AudioCommand as C, FxEdit, FxFlag, FxFloat, OrganEdit, PatternParam, PianoEdit, ProgramEdit,
-    SettingsEdit, SynthEdit, SynthParam, SynthTarget,
+    SettingsEdit, SplitCfg, SynthEdit, SynthParam, SynthTarget,
 };
 use nord_panel::menus::{ItemKind, Value};
 use std::collections::BTreeSet;
@@ -210,6 +211,42 @@ pub fn probe_commands() -> Vec<C> {
     for i in 0..7 {
         v.push(C::SetLayerActive(i, true));
     }
+    v.extend([
+        C::SetFxMod1 {
+            kind: Mod1Type::Tremolo,
+            rate: 4.0,
+            amount: 0.5,
+        },
+        C::SetFxMod2 {
+            kind: Mod2Type::Phaser,
+            rate: 1.0,
+            amount: 0.5,
+        },
+        C::SetFxEq {
+            drive: 0.5,
+            bass: 3.0,
+            mid: -2.0,
+            mid_freq: 1000.0,
+            treble: 4.0,
+        },
+        C::SetFxDelay {
+            enabled: true,
+            feedback: 0.4,
+            mix: 0.3,
+        },
+        C::SetFxReverb {
+            model: ReverbModel::Hall,
+            mix: 0.3,
+        },
+        C::Program(ProgramEdit::Transpose(2)),
+        C::Program(ProgramEdit::LayerScene2(true)),
+        C::Program(ProgramEdit::Split(SplitCfg {
+            on: true,
+            enabled: [true; 3],
+            notes: [48, 60, 72],
+            xfade: [CrossfadeWidth::Small; 3],
+        })),
+    ]);
     let slot = 2u8;
     for p in FxFloat::ALL {
         v.push(C::Fx(FxEdit::Float {

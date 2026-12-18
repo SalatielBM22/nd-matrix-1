@@ -26,7 +26,7 @@ Bundles land in `target/bundled/` (`nd-matrix-1.clap`, `nd-matrix-1.vst3`). Copy
 
 ## What the editor automates
 
-See the Editor section of `docs/specs/daw-plugin.md`. Of the 141 inventory controls bound to a host id (274 controls total, after merging main at the Synth/Effects rewire #221), 129 are live, 9 are Shift/Hold functions that share a rectangle with a live control (not separately automatable), and 3 are dimmed (`organ.zone_leds`, `piano.zone_leds`, `program.layer_scene_ii`).
+See the Editor section of `docs/specs/daw-plugin.md`. Of the 141 inventory controls bound to a host id (274 controls total, after merging main at the Synth/Effects rewire #221), 129 are live, 9 are Shift/Hold functions that share a rectangle with a live control (not separately automatable), and 2 are dimmed (`organ.zone_leds`, `piano.zone_leds`; `program.layer_scene_ii` is now mapped from the modern GUI).
 
 ### Menu items
 

@@ -32,11 +32,17 @@ mod library_sync;
 pub mod map;
 mod map_area;
 mod map_fx;
+mod map_fx_legacy;
 mod map_pattern;
+mod map_program;
 mod map_settings;
 mod map_synth;
 pub mod menu_table;
 pub mod menu_ui_only;
+#[cfg(test)]
+mod modern_coverage_tests;
+#[cfg(test)]
+mod modern_render_tests;
 pub mod notes;
 pub mod probe;
 pub mod readback;

@@ -88,7 +88,7 @@
 
 Engine to editor: `process()` publishes one `Telemetry` snapshot per block into `NdMatrix1Plugin::telemetry` (a lock-free `TelemetryCell`, re-attached to every rebuilt engine). The editor's `AudioHandle` reads the same cell, so the panel LEDs and ladders follow the engine, and `draw::light_held_keys` copies `Telemetry::held_notes` into `midi_active_keys`, so keys held by host MIDI (or the on-screen keybed) light on the keybed. Unit tests: `keys_the_engine_holds_light_up_in_the_editor`, `test_editor_keybed_note_reaches_process_output`.
 
-Known limits: `fxx_filter_res` has host range 0..1 while the engine accepts 0..10; the synth GROUP copies, oscillator shape/wavetable/sample/FM selectors, dedicated filter/osc envelopes and pattern steps have no host parameter; `layer_scene_ii` has no panel command mapped; KB zones and Aux KB layer LEDs are engine-only (`engine:` bindings) and dimmed.
+Known limits: `fxx_filter_res` has host range 0..1 while the engine accepts 0..10; the synth GROUP copies, oscillator shape/wavetable/sample/FM selectors, dedicated filter/osc envelopes and pattern steps have no host parameter; KB zones and Aux KB layer LEDs are engine-only (`engine:` bindings) and dimmed.
 
 Status: tested headlessly (frame shape count, sink mapping, coverage, persistence, queue to `process()`). **Not verified in a host**: no DAW was available; see `docs/plugin-editor.md` for the smoke test.
 

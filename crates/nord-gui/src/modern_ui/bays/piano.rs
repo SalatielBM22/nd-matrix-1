@@ -3,6 +3,7 @@
 use super::{bay_card, layer_button, sound_pill_button_reserved, sub_panel, zone_and_flags_strip};
 use crate::audio::{AudioCommand, AudioHandle, PianoEdit};
 use crate::library::BackupLibraryState;
+use crate::modern_ui::fx_focus::piano_fx_press;
 use crate::modern_ui::state::{BrowserScope, ModernUiState, SettingsTab};
 use crate::modern_ui::theme::{
     ACCENT_FX, ACCENT_PIANO, BG_SURFACE_2, BORDER_STRONG, TEXT_MUTED, TEXT_PRIMARY, TEXT_SECONDARY,
@@ -49,7 +50,8 @@ pub fn render_piano_bay(
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if chip_button(ui, "FX", state.fx_focus == 1, ACCENT_FX).clicked() {
-                    state.fx_focus = 1;
+                    let b_active = state.piano_b_active;
+                    piano_fx_press(&mut state.fx_focus, &mut state.fx_ui.piano_b, b_active);
                 }
                 let piano_solo = (state.piano_a_active || state.piano_b_active)
                     && !state.organ_a_active
