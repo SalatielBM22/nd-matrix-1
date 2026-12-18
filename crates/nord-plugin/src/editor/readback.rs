@@ -356,6 +356,15 @@ pub fn sync_modern_from_params(
     if let Some(v) = idx.plain("split_enabled") {
         s.split_active = v >= 0.5;
     }
+    // Scanner of Organ A: on/off follows the host; the mode follows any non-Off value and is
+    // kept across an off/on toggle.
+    if let Some(v) = idx.plain("organx_scanner_1") {
+        let mode = crate::organ_params::scanner_from_index(v.round() as i32);
+        s.scanner_on = mode != nord_core::organ::ScannerMode::Off;
+        if s.scanner_on {
+            s.scanner_mode = mode;
+        }
+    }
 }
 
 #[cfg(test)]

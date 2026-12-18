@@ -28,6 +28,11 @@ const SPLIT_FADES: [&str; 3] = [
 /// each), so the per-point `enabled` flags of `SplitCfg` collapse into `on`.
 fn map_split(cfg: &SplitCfg, out: &mut Vec<W>) {
     out.push(W::global("split_enabled", flag(cfg.on)));
+    // Switching the split off keeps the notes and crossfades the host has; only enabling applies
+    // the chip's fixed points.
+    if !cfg.on {
+        return;
+    }
     for i in 0..3 {
         out.push(W::global(SPLIT_NOTES[i], f32::from(cfg.notes[i])));
         out.push(W::global(SPLIT_FADES[i], crossfade_index(cfg.xfade[i])));
@@ -93,5 +98,25 @@ mod tests {
     #[test]
     fn engine_only_program_edits_are_unmapped() {
         assert_eq!(run(ProgramEdit::Undo), (false, vec![]));
+    }
+}
+
+#[cfg(test)]
+mod split_off_tests {
+    use super::*;
+
+    #[test]
+    fn switching_the_split_off_writes_only_the_switch() {
+        let mut out = Vec::new();
+        map_program(
+            &ProgramEdit::Split(SplitCfg {
+                on: false,
+                enabled: [true; 3],
+                notes: [48, 60, 72],
+                xfade: [CrossfadeWidth::Off; 3],
+            }),
+            &mut out,
+        );
+        assert_eq!(out, vec![W::global("split_enabled", 0.0)]);
     }
 }
