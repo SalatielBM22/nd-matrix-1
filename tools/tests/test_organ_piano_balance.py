@@ -130,3 +130,34 @@ def test_measure_writes_section_variants_and_renders_them(tmp_path, monkeypatch)
     assert b.section_bits((work / "organ_nofx.ns4p").read_bytes()) == b.ORGAN_BIT
     assert {n for n, _ in seen} == {"organ.ns4p", "organ_nofx.ns4p", "piano.ns4p"}
     assert row["def"] == 0.0 and row["host_dac"] is None
+
+
+def test_listing_cache_accepts_an_old_bare_list(tmp_path, monkeypatch):
+    import argparse
+    import json
+
+    ns4 = tmp_path / "ns4.exe"
+    ns4.write_bytes(b"x")
+    args = argparse.Namespace(ns4=ns4, programs_root=tmp_path)
+    cache = tmp_path / "programs.json"
+    cache.write_text(json.dumps([{"entry": "old"}]))  # shape of the first version
+    monkeypatch.setattr(b, "list_programs", lambda *a: [{"entry": "new"}])
+    assert b.load_listing(cache, args) == [{"entry": "new"}]
+    assert json.loads(cache.read_text())["programs"] == [{"entry": "new"}]
+
+
+def test_error_columns_use_the_organ_fx_off_renders():
+    row = b.add_deltas(
+        {
+            "organ_def": -10.0,
+            "organ_def_nofx": -13.0,
+            "organ_chain": -20.0,
+            "organ_chain_nofx": -24.0,
+            "piano_def": -14.0,
+            "piano_chain": -16.0,
+            "host_dac": -30.0 - b.SWELL_BOOT_DB,
+        }
+    )
+    assert row["lle_pchain"] == pytest.approx(-14.0)  # -30 - (-16)
+    assert row["def_err"] == pytest.approx((-13.0 + 14.0) + 14.0)
+    assert row["chain_err"] == pytest.approx((-24.0 + 16.0) + 14.0)

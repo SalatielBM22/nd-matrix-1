@@ -1,4 +1,4 @@
-# Organ against piano level balance: native defaults against the firmware (the default organ is 12.8 dB over the firmware balance, but not organ-heavy at one note)
+# Organ against piano level balance: native defaults against the firmware (the default organ is 12.7 dB over the firmware balance, but not organ-heavy at one note)
 
 - **Checked:** 2026-12-17
 - **Sources (local, never committed):** `tools/organ_piano_balance.py` (this PR) on `main` at `b44122530`; `ns4 render-patch` and `lle_golden --scenario pno-key` built with `cargo +1.100.0` (release); the factory bank programs of `factory_programs/Program/` (extracted from `Nord Stage 4 Factory Restore RevK v1.66.ns4b`); a golden directory with the unpacked images (`C:/tmp/lledir6`: `FX/ PNO/ ORG/ SMP/ SY/ arm/`). Numbers only: [data/organ-piano-balance.json](data/organ-piano-balance.json) (D20). Builds on [organ-level-per-engine](organ-level-per-engine.md), [piano-bus-scale-end-to-end](piano-bus-scale-end-to-end.md), [piano-layer-law-chain](piano-layer-law-chain.md), [lle-amp-stage](lle-amp-stage.md) addenda 9 to 14, D22, D85, D106, D113, D189, D225 (PR 927, in review: the B3 Wheels flip changes the B3 level law, so the B3 numbers here are the `main` B3 path), D292.
@@ -10,8 +10,8 @@ Tags per `.agents/rules/provenance-in-code.md`. Convention of `tools/compare_cor
 
 | # | Finding | Tag |
 |---|---|---|
-| 1 | **Against the firmware the native default has the organ too loud relative to the piano: +12.8 dB mean, +11.6 median (sd 4.5, range +6.4 to +24.2, n = 21 programs, all positive).** Organ = LLE lane in DAC terms with the boot swell word removed; piano = native `--firmware-piano-chain` (the verified SMP-to-DAC arithmetic, see s5). B3 alone: +13.1 mean, +11.9 median (n = 19) | EMPIRICAL (n = 21; B3 19, Vox 1, Farfisa 1) |
-| 2 | **`--organ-level chain` removes it: -2.8 dB mean, -3.8 median (sd 5.0, range -10.6 to +7.9, n = 21)** against the same firmware balance, with the piano on `--firmware-piano-chain`; with the piano on its default (2.4 dB under the firmware path, s2) it reads -0.2 mean, -1.1 median | EMPIRICAL |
+| 1 | **Against the firmware the native default has the organ too loud relative to the piano: +12.7 dB mean, +11.8 median (sd 5.2, range +3.1 to +24.7, n = 21 programs, all positive).** Organ = native with `--organ-fx off` (the LLE lane is taken before the program FX) against the LLE lane in DAC terms with the boot swell word removed; piano = native `--firmware-piano-chain` (the verified SMP-to-DAC arithmetic, see s5). B3 alone: +13.0 mean, +12.1 median (n = 19) | EMPIRICAL (n = 21; B3 19, Vox 1, Farfisa 1) |
+| 2 | **`--organ-level chain` removes it: -3.4 dB mean, -3.4 median (sd 5.7, range -12.5 to +11.7, n = 21)** against the same firmware balance (organ FX off, piano on `--firmware-piano-chain`); with the piano on its default (2.4 dB under the firmware path, s2) it reads -0.9 mean, -0.8 median | EMPIRICAL |
 | 3 | **The native default piano is 2.4 dB under the firmware path** (default minus `--firmware-piano-chain`: -2.4 mean, -2.7 median, sd 0.6, n = 30), a different, known gap ([piano-bus-scale-end-to-end](piano-bus-scale-end-to-end.md) s1: legacy 0.55 against 0.7464, -2.65 dB) | EMPIRICAL (30 of 30 programs; matches the VERIFIED -2.65 dB legacy-to-chain scale gap of the cited note) |
 | 4 | **But at note 60, velocity 100 the native default balance is not organ-heavy: organ minus piano is -2.6 mean, -3.3 median (sd 6.5, n = 27) and the organ is louder than the piano in only 8 of 27 programs.** Both facts hold because the firmware balance puts the organ far under the piano (mean -13.6 dB, n = 21) and the default `K` lifts it by about 11 dB | EMPIRICAL |
 | 5 | **The organ ignores velocity and chord size, the piano does not.** Same file, default flags: B3 Old Forest balance +4.0 dB at velocity 100 and **+11.9 dB at velocity 40**; Windhoek B3 II +11.9 and **+20.3**; a five-note chord at velocity 100 moves both by a similar amount. Soft playing is where the organ gets "much louder" than the piano with the default, the native piano follows velocity; the firmware velocity law was not measured here, so how far the firmware balance moves at soft velocity is open | EMPIRICAL (3 programs, s4) |
@@ -19,31 +19,31 @@ Tags per `.agents/rules/provenance-in-code.md`. Convention of `tools/compare_cor
 
 ## 2. Per program table
 
-Levels in dBFS (held window, mono, note 60, velocity 100). `Organ` and `Piano` are native default flags, the organ section alone and the piano section alone of the same program file (s7 for how). `Native balance` = Organ - Piano. `LLE organ` = the `pno-key` host word in DAC terms, plus the boot swell word `4.154 dB` (the lane carries pedal 100, the native chain law the neutral swell), organ FX off for the native operand of the error columns. `FW balance` = LLE organ - native piano on `--firmware-piano-chain`. `Def error` = Native balance - FW balance; `chain error` = the same with the organ on `--organ-level chain` (`--tone-source` of the engine) and the piano on `--firmware-piano-chain`. `n/a` = no LLE sample (the program hits the per-pass step limit with 18 installed slots, as in [organ-level-per-engine](organ-level-per-engine.md) s1) or the section is silent at note 60.
+Levels in dBFS (held window, mono, note 60, velocity 100). `Organ` and `Piano` are native default flags, the organ section alone and the piano section alone of the same program file (s7 for how). `Native balance` = Organ - Piano. `LLE organ` = the `pno-key` host word in DAC terms, plus the boot swell word `4.154 dB` (the lane carries pedal 100, the native chain law the neutral swell). `Native balance` is the product (program FX on both sides). The two error columns use the organ with `--organ-fx off`, because the LLE lane is taken before the program FX; the piano keeps its program FX (no flag removes them). `FW balance` = LLE organ - native piano on `--firmware-piano-chain`. `Def error` = (default organ FX off - default piano) - FW balance; `chain error` = (`--organ-level chain` organ FX off, `--tone-source` of the engine - piano on `--firmware-piano-chain`) - FW balance. `n/a` = no LLE sample (the program hits the per-pass step limit with 18 installed slots, as in [organ-level-per-engine](organ-level-per-engine.md) s1) or the section is silent at note 60.
 
 | Program | Engine | sei | Organ | Piano | Native balance | LLE organ | FW balance | Def error | Chain error |
 |---|---|---|---|---|---|---|---|---|---|
-| B3 Chords n Solo | B3 | 4 | -22.2 | -22.5 | 0.3 | -33.9 | -14.1 | 14.4 | -3.7 |
-| B3 Jazz Split | B3 | 4 | -21.3 | -20.8 | -0.5 | -29.7 | -8.9 | 8.3 | -4.0 |
-| B3 Old Forest | B3 | 5 | -17.6 | -21.6 | 4.0 | -21.4 | -2.4 | 6.4 | -7.3 |
-| B3 Praise Split | B3 | 4 | -24.7 | -21.1 | -3.6 | -33.6 | -15.2 | 11.6 | -6.7 |
-| B3 Shade | B3 | 4 | -15.2 | -21.1 | 5.9 | -31.7 | -13.3 | 19.2 | 3.4 |
-| NS4 Palette | B3 | 7 | -34.2 | -22.2 | -12.0 | -55.9 | -36.3 | 24.2 | -3.6 |
-| The Gospel II | B3 | 4 | -23.6 | -21.0 | -2.6 | -33.2 | -14.8 | 12.2 | -5.2 |
+| B3 Chords n Solo | B3 | 4 | -22.2 | -22.5 | 0.3 | -33.9 | -14.1 | 14.6 | -3.4 |
+| B3 Jazz Split | B3 | 4 | -21.3 | -20.8 | -0.5 | -29.7 | -8.9 | 8.5 | -3.8 |
+| B3 Old Forest | B3 | 5 | -17.6 | -21.6 | 4.0 | -21.4 | -2.4 | 3.1 | -12.2 |
+| B3 Praise Split | B3 | 4 | -24.7 | -21.1 | -3.6 | -33.6 | -15.2 | 11.8 | -6.4 |
+| B3 Shade | B3 | 4 | -15.2 | -21.1 | 5.9 | -31.7 | -13.3 | 19.5 | 3.6 |
+| NS4 Palette | B3 | 7 | -34.2 | -22.2 | -12.0 | -55.9 | -36.3 | 24.7 | -3.1 |
+| The Gospel II | B3 | 4 | -23.6 | -21.0 | -2.6 | -33.2 | -14.8 | 12.5 | -4.8 |
 | B3 Bassline | B3 | 4 | -22.0 | -21.1 | -0.9 | -35.0 | -16.6 | 15.7 | -1.1 |
-| B3 Dual Samba | B3 | 4 | -22.2 | -21.1 | -1.1 | -30.1 | -11.7 | 10.5 | -5.8 |
-| Solo n Walk B3 | B3 | 4 | -16.1 | -22.8 | 6.7 | -22.4 | -2.3 | 9.0 | -6.8 |
-| B3 70s Rock | B3 | 4 | -21.3 | -22.0 | 0.7 | -28.9 | -9.6 | 10.3 | 7.9 |
-| B3 Reggae | B3 | 4 | -24.7 | -21.1 | -3.6 | -32.4 | -14.0 | 10.4 | -3.8 |
-| Windhoek B3 II | B3 | 4 | -10.8 | -22.7 | 11.9 | -27.2 | -7.1 | 19.0 | 3.2 |
-| B3 Squabble | B3 | 4 | -26.1 | -21.1 | -5.0 | -35.3 | -16.9 | 11.9 | -5.9 |
-| B3 Synth Layer | B3 | 5 | -25.1 | -21.1 | -4.0 | -31.8 | -13.4 | 9.4 | -10.6 |
-| Ready ta Scream | B3 | 4 | -15.3 | -22.7 | 7.4 | -30.0 | -10.0 | 17.4 | 2.7 |
-| Vibra-Spin Whl | B3 | 5 | -30.2 | -21.4 | -8.9 | -44.8 | -26.1 | 17.2 | -6.8 |
-| B3 Meditation II | B3 | 5 | -26.2 | -21.1 | -5.1 | -38.3 | -19.9 | 14.8 | -2.6 |
-| B3 Praise Bass | B3 | 4 | -23.7 | -21.1 | -2.6 | -28.2 | -9.8 | 7.1 | -8.2 |
-| Tiny Transistor | Farfisa | 4 | -16.3 | -22.5 | 6.1 | -24.5 | -4.6 | 10.8 | 7.3 |
-| Vintage Vox J3 | Vox | 4 | -32.6 | -22.8 | -9.8 | -39.0 | -18.9 | 9.1 | -0.3 |
+| B3 Dual Samba | B3 | 4 | -22.2 | -21.1 | -1.1 | -30.1 | -11.7 | 10.8 | -5.4 |
+| Solo n Walk B3 | B3 | 4 | -16.1 | -22.8 | 6.7 | -22.4 | -2.3 | 6.8 | -9.4 |
+| B3 70s Rock | B3 | 4 | -21.3 | -22.0 | 0.7 | -28.9 | -9.6 | 17.8 | 3.5 |
+| B3 Reggae | B3 | 4 | -24.7 | -21.1 | -3.6 | -32.4 | -14.0 | 10.8 | -3.4 |
+| Windhoek B3 II | B3 | 4 | -10.8 | -22.7 | 11.9 | -27.2 | -7.1 | 6.9 | -12.5 |
+| B3 Squabble | B3 | 4 | -26.1 | -21.1 | -5.0 | -35.3 | -16.9 | 12.1 | -5.8 |
+| B3 Synth Layer | B3 | 5 | -25.1 | -21.1 | -4.0 | -31.8 | -13.4 | 9.7 | -10.2 |
+| Ready ta Scream | B3 | 4 | -15.3 | -22.7 | 7.4 | -30.0 | -10.0 | 17.5 | 2.9 |
+| Vibra-Spin Whl | B3 | 5 | -30.2 | -21.4 | -8.9 | -44.8 | -26.1 | 21.6 | -1.8 |
+| B3 Meditation II | B3 | 5 | -26.2 | -21.1 | -5.1 | -38.3 | -19.9 | 15.1 | -2.3 |
+| B3 Praise Bass | B3 | 4 | -23.7 | -21.1 | -2.6 | -28.2 | -9.8 | 7.4 | -7.9 |
+| Tiny Transistor | Farfisa | 4 | -16.3 | -22.5 | 6.1 | -24.5 | -4.6 | 9.8 | 11.7 |
+| Vintage Vox J3 | Vox | 4 | -32.6 | -22.8 | -9.8 | -39.0 | -18.9 | 10.6 | 1.1 |
 | Door Knob | Vox | 4 | -31.7 | -22.5 | -9.3 | n/a | n/a | n/a | n/a |
 | Church Layer 1 | B3 | 7 | -28.9 | -21.7 | -7.2 | n/a | n/a | n/a | n/a |
 | Space Drama II | Pipe2 | 5 | -37.4 | -22.3 | -15.1 | n/a | n/a | n/a | n/a |
@@ -62,15 +62,14 @@ Levels in dBFS (held window, mono, note 60, velocity 100). `Organ` and `Piano` a
 | Native balance, `--organ-level legacy` | -2.2 / -1.9 / 7.0, 27 | -1.0 (20) | -18.3 (2) | +6.1 (1) | -1.0 (2) | -3.4 (2) |
 | Native balance, `--organ-level chain` (piano default) | -15.2 / -15.4 / 9.2, 27 | -15.2 (20) | -16.3 (2) | +5.3 (1) | -18.9 (2) | -21.0 (2) |
 | **Firmware balance (LLE organ - piano chain)** | **-13.6 / -13.4 / 7.6, 21** | -13.8 (19) | -18.9 (1) | -4.6 (1) | none | none |
-| **Default error vs firmware** | **+12.8 / +11.6 / 4.5, 21** | +13.1 (19) | +9.1 (1) | +10.8 (1) | none | none |
-| Chain error vs firmware (piano chain) | -2.8 / -3.8 / 5.0, 21 | -3.4 (19) | -0.3 (1) | +7.3 (1) | none | none |
-| `legacy` error vs firmware | +12.4 / +11.6 / 5.2, 21 | | | | none | none |
+| **Default error vs firmware (organ FX off)** | **+12.7 / +11.8 / 5.2, 21** | +13.0 (19) | +10.6 (1) | +9.8 (1) | none | none |
+| Chain error vs firmware (organ FX off, piano chain) | -3.4 / -3.4 / 5.7, 21 | -4.4 (19) | +1.1 (1) | +11.7 (1) | none | none |
 
-Vox and Farfisa have one LLE sample each: read them as single points. Vox is the engine where `chain` and the firmware agree to 0.3 dB, as in [organ-level-per-engine](organ-level-per-engine.md).
+Vox and Farfisa have one LLE sample each: read them as single points. Vox is the engine where `chain` and the firmware agree to 1.1 dB, as in [organ-level-per-engine](organ-level-per-engine.md).
 
 ## 3. What the LLE judges and what it does not
 
-- **Judges:** the level of the organ lane of the firmware (PNO core 1 lane to the FX host, with the ARM words of the program), in one run per program, at one note. The census ([organ-level-per-engine](organ-level-per-engine.md)) showed the chain level of the firmware lane (Vox +0.6 dB, B3 -3.5 dB) against `--organ-level chain`; this note adds that, against the verified piano path, that balance holds across 19 B3 programs (chain error -3.4 mean, sd 4.6).
+- **Judges:** the level of the organ lane of the firmware (PNO core 1 lane to the FX host, with the ARM words of the program), in one run per program, at one note. The census ([organ-level-per-engine](organ-level-per-engine.md)) showed the chain level of the firmware lane (Vox +0.6 dB, B3 -3.5 dB) against `--organ-level chain`; this note adds that, against the verified piano path, that balance holds across 19 B3 programs (chain error -4.4 mean, sd 4.6).
 - **Does not judge:** hardware clips are louder than the LLE lane through a term the LLE does not produce (FX core 2 inert, the gated Vox unit stage, the recording gain, the real pedal; [lle-amp-stage](lle-amp-stage.md) addendum 14). `K = 2.8` is a fit of the organ clips to the piano clips (D85, D106, D113) and is a hardware-derived lift, so the firmware cannot say whether it is right; it can only say that the firmware lane alone does not contain it. If hardware is 8.9 dB hotter than the lane for the organ and not for the piano, the default balance is near the hardware (the default error would be about 4 dB, order of magnitude), and the listener's observation would then come from the cases of s4 rather than from `K`.
 - **The piano is not an LLE measurement.** `lle_golden` does not voice the piano (no SMP chip or sample library, [core-vs-lle-audio](core-vs-lle-audio.md), scenario table: piano "Blocked"). The firmware-side piano is `--firmware-piano-chain`, the composition `0.7464 u g` of three verified stages ([piano-bus-scale-end-to-end](piano-bus-scale-end-to-end.md) s1, "not one co-simulated run").
 - **One note, one velocity, held-window RMS.** A decaying piano is read at its tail (0.0875 to 0.2375 s), which understates its attack against a sustained organ; the loudness a player hears at the attack is higher for the piano than this RMS. This favours the organ by an amount not measured here.
@@ -94,18 +93,18 @@ The piano moves about 10 dB between velocity 40 and 127 (Old Forest: -29.6 to -1
 ## 5. Why this is a negative for "the default is organ-heavy at one note" and a positive for "the default is far over the firmware"
 
 - At note 60 velocity 100 the default organ is under the piano in 19 of 27 programs (median -3.3 dB), so a "much louder organ" is not the general picture at that velocity.
-- The firmware balance puts the organ 13.6 dB under the piano (median -13.4, n = 21); the default is 12.8 dB over that. Moving the default to `chain` would bring the median to -3.8 dB and put the organ 15 dB under the piano in the product at velocity 100 (the `chain` row above, -15.2 mean).
+- The firmware balance puts the organ 13.6 dB under the piano (median -13.4, n = 21); the default is 12.7 dB over that (organ FX off). Moving the default to `chain` would bring the median to -3.4 dB and put the organ 15 dB under the piano in the product at velocity 100 (the `chain` row above, -15.2 mean).
 - The two readings are not in conflict: the firmware lane without the hardware term is far under the piano; the hardware clips say the organ is louder than that lane. Which of the two the Nord Stage 4 hardware follows at the same preset is the open question the listener's clip can answer.
 
 ## 6. Implications and recommendation
 
 | Option | Effect (organ minus piano, native, note 60 velocity 100, medians) | Against firmware | Against hardware clips (D85, D113) |
 |---|---|---|---|
-| **Keep** (`K`, Vox 1.7) | -3.3 dB | +11.6 over | fits by construction |
-| `chain` default | -15.4 dB (organ level against the default, `chain` minus default: B3 -14.2, Vox -6.8, Farfisa -0.8) | -3.8 (median), sd 5.0 | the clip fits (+8.9 dB) are lost: unverified |
+| **Keep** (`K`, Vox 1.7) | -3.3 dB | +11.8 over | fits by construction |
+| `chain` default | -15.4 dB (organ level against the default, `chain` minus default: B3 -14.2, Vox -6.8, Farfisa -0.8) | -3.4 (median), sd 5.7 | the clip fits (+8.9 dB) are lost: unverified |
 | Middle (`K` lowered by 4.5 dB, half the +8.9 dB) | about -7.8 dB | about +8 over (mean) | not fitted: arithmetic only, not recommended |
 
-**Recommendation: keep the default.** The firmware cannot judge `K` (s3), the single-note balance does not show an organ-heavy default (s4, row 4), and `chain` would drop the organ by 14 dB (B3), 7 dB (Vox) and 1 dB (Farfisa) against a hardware fit that nothing here refutes. The number that decides it: the default is +12.8 dB over the firmware balance, but the hardware clips (the only oracle for `K`) already ask for +8.9 dB of that; if the hardware clips are taken at face value, about 4 dB of the 12.8 dB would remain (an order-of-magnitude argument: the clip fit used the native piano default, not the firmware path, so the two references differ by 2.4 dB). A flip to `chain` needs the hardware clip of the preset. If the clip shows the organ under the piano by the `chain` amount the owner can flip with D22 (`--organ-level chain` exists and is tested); until then the opt-in stands.
+**Recommendation: keep the default.** The firmware cannot judge `K` (s3), the single-note balance does not show an organ-heavy default (s4, row 4), and `chain` would drop the organ by 14 dB (B3), 7 dB (Vox) and 1 dB (Farfisa) against a hardware fit that nothing here refutes. The number that decides it: the default is +12.7 dB over the firmware balance, but the hardware clips (the only oracle for `K`) already ask for +8.9 dB of that; if the hardware clips are taken at face value, about 4 dB of the 12.7 dB would remain (an order-of-magnitude argument: the clip fit used the native piano default, not the firmware path, so the two references differ by 2.4 dB). A flip to `chain` needs the hardware clip of the preset. If the clip shows the organ under the piano by the `chain` amount the owner can flip with D22 (`--organ-level chain` exists and is tested); until then the opt-in stands.
 
 What would give a verdict:
 
@@ -129,7 +128,7 @@ The display label `A:11` is the first location of the library (`location_index` 
 | Organ alone with `--organ-level legacy` | same as default (-34.2): balance -12.0 |
 | Organ alone with `--organ-level chain` | -59.5 dBFS: balance **-37.3** against the default piano (-39.9 against the firmware-path piano) |
 | LLE organ lane (neutral swell) / firmware balance | -55.9 dBFS / **-36.3 dB** |
-| Default error vs firmware / chain error | +24.2 / -3.6 dB |
+| Default error vs firmware / chain error | +24.7 / -3.1 dB |
 | Whole program, all sections, default / chain | -21.2 / -21.1 dBFS (the piano carries the program; synth alone -36.2) |
 
 Why the default organ sits 22 dB over the firmware here: the organ layer level 0.299 is applied linearly by the default path (-10.5 dB) and squared by the firmware law (-21.0 dB, `(v / 127)^2` as in [piano-layer-law-chain](piano-layer-law-chain.md)), on top of the `K` lift. Chain follows the squared law.
@@ -151,7 +150,7 @@ uv run --with numpy --with scipy python emu_vs_hw.py `
   --workdir WORK --events-from transkun --out result.json
 ```
 
-Emulator minus hardware, dB (bands re RMS of the band; RMS row = overall level; negative = native quieter):
+Emulator minus hardware, dB; negative = native quieter. The `RMS` column is the overall level difference. The band columns are **relative to each recording's overall RMS** (`bands_delta_db` of `tools/emu_vs_hw.py` subtracts the whole clip's level first), so they show spectral balance, not absolute band levels; the absolute band difference is the band column plus the `RMS` column (default sub band: -2.2 + -1.7 = -3.9 dB).
 
 | Variant | RMS | sub | low | mid | presence | brilliance | centroid Hz |
 |---|---|---|---|---|---|---|---|
@@ -161,7 +160,7 @@ Emulator minus hardware, dB (bands re RMS of the band; RMS row = overall level; 
 | `--firmware-piano-chain` | +0.5 | -2.7 | -0.1 | 0.0 | +2.3 | +1.6 | +61 |
 | chain + piano chain | +0.2 | -3.1 | -0.1 | -0.1 | +2.4 | +1.6 | +61 |
 
-**Reading.** The whole program is within 1.7 dB of the hardware in level (default) and within about 2.5 dB per band, so against the real Nord the native A:11 is not loud overall and nothing here shows an organ excess. `default` and `chain` differ by only 0.4 dB in total level: in A:11 the organ (layer level 0.299, drawbars `[0,0,8,8,0,8,0,0,5]`) is 12 dB (default) or 37 dB (chain) under the piano, so it barely enters the mix in either. The clip is a mix; it cannot say how loud the organ alone was on the hardware, so a hardware organ level 12 dB higher than ours would raise the clip RMS by about 3 dB, which the -1.7 dB offset cannot exclude but does not suggest.
+**Reading.** The whole program is within 1.7 dB of the hardware in level (default); the spectral balance is within 2.4 dB per band relative to the overall level (sub -2.2 to presence +2.4), which is up to 3.9 dB absolute in the sub band (default; chain: 5.0 dB, sub), so against the real Nord the native A:11 is not loud overall and nothing here shows an organ excess. `default` and `chain` differ by only 0.4 dB in total level: in A:11 the organ (layer level 0.299, drawbars `[0,0,8,8,0,8,0,0,5]`) is 12 dB (default) or 37 dB (chain) under the piano, so it barely enters the mix in either. The clip is a mix; it cannot say how loud the organ alone was on the hardware, so a hardware organ level 12 dB higher than ours would raise the clip RMS by about 3 dB, which the -1.7 dB offset cannot exclude but does not suggest.
 
 **Not shown.** One 40 s segment, one transcription (Transkun, a piano transcriber, on a program it labels `other`), YouTube audio; the video does not say which scene was played; the 8 to 20 kHz band is not ranked. The user's report is about the plugin sounding organ-heavy: the native render of the same notes does not, so the cause is more likely in what the plugin plays (scene, velocity, host controls) than in the organ level law, and needs the exact plugin setup (DAW, program shown, scene, notes played) to reproduce.
 

@@ -20,7 +20,11 @@
    "lle_organ": -33.87605257270484,
    "lle_pchain": -14.053686074004204,
    "def_minus_lle": 11.967692324641003,
-   "chain_minus_lle": -3.4440108930406694
+   "chain_minus_lle": -3.4440108930406694,
+   "def_nofx": 0.5661848266951672,
+   "chain_pchain_nofx": -17.497696967044874,
+   "def_err": 14.619870900699372,
+   "chain_err": -3.4440108930406694
   },
   {
    "entry": "Program/Bank A/B3 Jazz Split.ns4p",
@@ -41,7 +45,11 @@
    "lle_organ": -29.731926641275138,
    "lle_pchain": -8.861330133991398,
    "def_minus_lle": 8.558322981565649,
-   "chain_minus_lle": -3.812130615476754
+   "chain_minus_lle": -3.812130615476754,
+   "def_nofx": -0.38268166378319535,
+   "chain_pchain_nofx": -12.673460749468152,
+   "def_err": 8.478648470208203,
+   "chain_err": -3.812130615476754
   },
   {
    "entry": "Program/Bank A/B3 Old Forest.ns4p",
@@ -62,7 +70,11 @@
    "lle_organ": -21.391876995630057,
    "lle_pchain": -2.4438680337521888,
    "def_minus_lle": 0.45898551542954635,
-   "chain_minus_lle": -12.208229209778438
+   "chain_minus_lle": -12.208229209778438,
+   "def_nofx": 0.6672960308669218,
+   "chain_pchain_nofx": -14.652097243530626,
+   "def_err": 3.1111640646191105,
+   "chain_err": -12.208229209778438
   },
   {
    "entry": "Program/Bank A/B3 Praise Split.ns4p",
@@ -83,7 +95,11 @@
    "lle_organ": -33.58888790300244,
    "lle_pchain": -15.17131086210108,
    "def_minus_lle": 9.134857906443251,
-   "chain_minus_lle": -6.444253036418786
+   "chain_minus_lle": -6.444253036418786,
+   "def_nofx": -3.3842744061305865,
+   "chain_pchain_nofx": -21.615563898519866,
+   "def_err": 11.787036455970494,
+   "chain_err": -6.444253036418786
   },
   {
    "entry": "Program/Bank A/B3 Shade.ns4p",
@@ -104,7 +120,11 @@
    "lle_organ": -31.71977849694283,
    "lle_pchain": -13.302201456041473,
    "def_minus_lle": 16.84563997838657,
-   "chain_minus_lle": 3.601814536096768
+   "chain_minus_lle": 3.601814536096768,
+   "def_nofx": 6.195617071872338,
+   "chain_pchain_nofx": -9.700386919944705,
+   "def_err": 19.49781852791381,
+   "chain_err": 3.601814536096768
   },
   {
    "entry": "Program/Bank A/NS4 Palette.ns4p",
@@ -125,7 +145,11 @@
    "lle_organ": -55.867658696666204,
    "lle_pchain": -36.25115270801829,
    "def_minus_lle": 22.10845508358379,
-   "chain_minus_lle": -3.0938609309060396
+   "chain_minus_lle": -3.0938609309060396,
+   "def_nofx": -11.52583619263342,
+   "chain_pchain_nofx": -39.34501363892433,
+   "def_err": 24.72531651538487,
+   "chain_err": -3.0938609309060396
   },
   {
    "entry": "Program/Bank A/Space Drama II.ns4p",
@@ -146,7 +170,11 @@
    "lle_organ": null,
    "lle_pchain": null,
    "def_minus_lle": null,
-   "chain_minus_lle": null
+   "chain_minus_lle": null,
+   "def_nofx": -10.434219018934272,
+   "chain_pchain_nofx": -24.229459037771292,
+   "def_err": null,
+   "chain_err": null
   },
   {
    "entry": "Program/Bank A/The Gospel II.ns4p",
@@ -167,7 +195,11 @@
    "lle_organ": -33.17146722915066,
    "lle_pchain": -14.841955886546298,
    "def_minus_lle": 9.892665917599622,
-   "chain_minus_lle": -4.829247579505079
+   "chain_minus_lle": -4.829247579505079,
+   "def_nofx": -2.2971114420818495,
+   "chain_pchain_nofx": -19.671203466051377,
+   "def_err": 12.544844444464449,
+   "chain_err": -4.829247579505079
   },
   {
    "entry": "Program/Bank A/Tiny Transistor.ns4p",
@@ -188,7 +220,11 @@
    "lle_organ": -24.469444661514736,
    "lle_pchain": -4.647078162814097,
    "def_minus_lle": 7.179500778735687,
-   "chain_minus_lle": 11.698118608928818
+   "chain_minus_lle": 11.698118608928818,
+   "def_nofx": 5.184601191979958,
+   "chain_pchain_nofx": 7.051040446114721,
+   "def_err": 9.831679354794055,
+   "chain_err": 11.698118608928818
   },
   {
    "entry": "Program/Bank A/Vintage Vox J3.ns4p",
@@ -209,7 +245,11 @@
    "lle_organ": -39.01097509468425,
    "lle_pchain": -18.893486431929183,
    "def_minus_lle": 7.94240014867114,
-   "chain_minus_lle": 1.133519094320171
+   "chain_minus_lle": 1.133519094320171,
+   "def_nofx": -8.298907695786294,
+   "chain_pchain_nofx": -17.759967337609012,
+   "def_err": 10.59457873614289,
+   "chain_err": 1.133519094320171
   },
   {
    "entry": "Program/Bank B/B3 Bassline.ns4p",
@@ -230,7 +270,11 @@
    "lle_organ": -35.003692057725935,
    "lle_pchain": -16.58611501682458,
    "def_minus_lle": 13.041263748819937,
-   "chain_minus_lle": -1.0579341176665338
+   "chain_minus_lle": -1.0579341176665338,
+   "def_nofx": -0.8926727184773995,
+   "chain_pchain_nofx": -17.644049134491112,
+   "def_err": 15.693442298347179,
+   "chain_err": -1.0579341176665338
   },
   {
    "entry": "Program/Bank B/B3 Dual Samba.ns4p",
@@ -251,7 +295,11 @@
    "lle_organ": -30.100681376881234,
    "lle_pchain": -11.683104335979877,
    "def_minus_lle": 8.142223966726448,
-   "chain_minus_lle": -5.382979040109895
+   "chain_minus_lle": -5.382979040109895,
+   "def_nofx": -0.8887018197261867,
+   "chain_pchain_nofx": -17.06608337608977,
+   "def_err": 10.79440251625369,
+   "chain_err": -5.382979040109895
   },
   {
    "entry": "Program/Bank B/Ballad Layer Whl.ns4p",
@@ -272,7 +320,11 @@
    "lle_organ": null,
    "lle_pchain": null,
    "def_minus_lle": null,
-   "chain_minus_lle": null
+   "chain_minus_lle": null,
+   "def_nofx": null,
+   "chain_pchain_nofx": null,
+   "def_err": null,
+   "chain_err": null
   },
   {
    "entry": "Program/Bank B/Cathedral Pipes.ns4p",
@@ -293,7 +345,11 @@
    "lle_organ": null,
    "lle_pchain": null,
    "def_minus_lle": null,
-   "chain_minus_lle": null
+   "chain_minus_lle": null,
+   "def_nofx": -3.543459403174719,
+   "chain_pchain_nofx": -17.338699435873814,
+   "def_err": null,
+   "chain_err": null
   },
   {
    "entry": "Program/Bank B/Solo n Walk B3.ns4p",
@@ -314,7 +370,11 @@
    "lle_organ": -22.441781488658144,
    "lle_pchain": -2.324292825903079,
    "def_minus_lle": 4.189298613709642,
-   "chain_minus_lle": -9.36999249089973
+   "chain_minus_lle": -9.36999249089973,
+   "def_nofx": 4.517184375278312,
+   "chain_pchain_nofx": -11.694285316802809,
+   "def_err": 6.841477201181391,
+   "chain_err": -9.36999249089973
   },
   {
    "entry": "Program/Bank B/Wormhole Organ.ns4p",
@@ -335,7 +395,11 @@
    "lle_organ": null,
    "lle_pchain": null,
    "def_minus_lle": null,
-   "chain_minus_lle": null
+   "chain_minus_lle": null,
+   "def_nofx": null,
+   "chain_pchain_nofx": null,
+   "def_err": null,
+   "chain_err": null
   },
   {
    "entry": "Program/Bank C/B3 70s Rock.ns4p",
@@ -356,7 +420,11 @@
    "lle_organ": -28.90383312806184,
    "lle_pchain": -9.564221041030542,
    "def_minus_lle": 15.143577816264001,
-   "chain_minus_lle": 3.459087642232351
+   "chain_minus_lle": 3.459087642232351,
+   "def_nofx": 8.231535324879468,
+   "chain_pchain_nofx": -6.105133398798191,
+   "def_err": 17.79575636591001,
+   "chain_err": 3.459087642232351
   },
   {
    "entry": "Program/Bank D/B3 Reggae.ns4p",
@@ -377,7 +445,11 @@
    "lle_organ": -32.39034377180633,
    "lle_pchain": -13.972766730904972,
    "def_minus_lle": 8.137973519734238,
-   "chain_minus_lle": -3.4068929047329632
+   "chain_minus_lle": -3.4068929047329632,
+   "def_nofx": -3.182614661643491,
+   "chain_pchain_nofx": -17.379659635637935,
+   "def_err": 10.790152069261481,
+   "chain_err": -3.4068929047329632
   },
   {
    "entry": "Program/Bank D/Door Knob.ns4p",
@@ -398,7 +470,11 @@
    "lle_organ": null,
    "lle_pchain": null,
    "def_minus_lle": null,
-   "chain_minus_lle": null
+   "chain_minus_lle": null,
+   "def_nofx": -9.436599201991406,
+   "chain_pchain_nofx": -18.897658784966843,
+   "def_err": null,
+   "chain_err": null
   },
   {
    "entry": "Program/Bank D/Nox Split.ns4p",
@@ -419,7 +495,11 @@
    "lle_organ": null,
    "lle_pchain": null,
    "def_minus_lle": null,
-   "chain_minus_lle": null
+   "chain_minus_lle": null,
+   "def_nofx": null,
+   "chain_pchain_nofx": null,
+   "def_err": null,
+   "chain_err": null
   },
   {
    "entry": "Program/Bank D/Rehearsal Pipes.ns4p",
@@ -440,7 +520,11 @@
    "lle_organ": null,
    "lle_pchain": null,
    "def_minus_lle": null,
-   "chain_minus_lle": null
+   "chain_minus_lle": null,
+   "def_nofx": -8.21438382448763,
+   "chain_pchain_nofx": -22.00962387147512,
+   "def_err": null,
+   "chain_err": null
   },
   {
    "entry": "Program/Bank D/Windhoek B3 II.ns4p",
@@ -461,7 +545,11 @@
    "lle_organ": -27.152025457088648,
    "lle_pchain": -7.081634811564534,
    "def_minus_lle": 4.271860640040995,
-   "chain_minus_lle": -12.50359935669686
+   "chain_minus_lle": -12.50359935669686,
+   "def_nofx": -0.15759559680087776,
+   "chain_pchain_nofx": -19.585234168261394,
+   "def_err": 6.924039214763656,
+   "chain_err": -12.50359935669686
   },
   {
    "entry": "Program/Bank E/B3 Squabble.ns4p",
@@ -482,7 +570,11 @@
    "lle_organ": -35.30025912011861,
    "lle_pchain": -16.882682079217254,
    "def_minus_lle": 9.434304289385686,
-   "chain_minus_lle": -5.794597247097386
+   "chain_minus_lle": -5.794597247097386,
+   "def_nofx": -4.796199240304325,
+   "chain_pchain_nofx": -22.67727932631464,
+   "def_err": 12.086482838912929,
+   "chain_err": -5.794597247097386
   },
   {
    "entry": "Program/Bank E/B3 Synth Layer.ns4p",
@@ -503,7 +595,11 @@
    "lle_organ": -31.832810760732457,
    "lle_pchain": -13.4152337198311,
    "def_minus_lle": 7.087102417064166,
-   "chain_minus_lle": -10.2059708430576
+   "chain_minus_lle": -10.2059708430576,
+   "def_nofx": -3.6759527532396916,
+   "chain_pchain_nofx": -23.6212045628887,
+   "def_err": 9.739280966591409,
+   "chain_err": -10.2059708430576
   },
   {
    "entry": "Program/Bank E/Church Layer 1.ns4p",
@@ -524,7 +620,11 @@
    "lle_organ": null,
    "lle_pchain": null,
    "def_minus_lle": null,
-   "chain_minus_lle": null
+   "chain_minus_lle": null,
+   "def_nofx": -6.726369716278878,
+   "chain_pchain_nofx": -25.53867337524774,
+   "def_err": null,
+   "chain_err": null
   },
   {
    "entry": "Program/Bank E/Ready ta Scream.ns4p",
@@ -545,7 +645,11 @@
    "lle_organ": -29.984670806104177,
    "lle_pchain": -9.961770456281197,
    "def_minus_lle": 14.890849623508158,
-   "chain_minus_lle": 2.9268145518798647
+   "chain_minus_lle": 2.9268145518798647,
+   "def_nofx": 7.5812577412321165,
+   "chain_pchain_nofx": -7.034955904401333,
+   "def_err": 17.543028197513316,
+   "chain_err": 2.9268145518798647
   },
   {
    "entry": "Program/Bank E/Vibra-Spin Whl.ns4p",
@@ -566,7 +670,11 @@
    "lle_organ": -44.772399852526355,
    "lle_pchain": -26.059700160767232,
    "def_minus_lle": 18.923555143129054,
-   "chain_minus_lle": -1.8454589309943543
+   "chain_minus_lle": -1.8454589309943543,
+   "def_nofx": -4.483966471513224,
+   "chain_pchain_nofx": -27.905159091761586,
+   "def_err": 21.575733689254008,
+   "chain_err": -1.8454589309943543
   },
   {
    "entry": "Program/Bank F/90s Organ.ns4p",
@@ -587,7 +695,11 @@
    "lle_organ": null,
    "lle_pchain": null,
    "def_minus_lle": null,
-   "chain_minus_lle": null
+   "chain_minus_lle": null,
+   "def_nofx": -9.916148603547043,
+   "chain_pchain_nofx": -23.267131446007063,
+   "def_err": null,
+   "chain_err": null
   },
   {
    "entry": "Program/Bank F/B3 Meditation II.ns4p",
@@ -608,7 +720,11 @@
    "lle_organ": -38.309651915430116,
    "lle_pchain": -19.89207487452876,
    "def_minus_lle": 12.446580267779943,
-   "chain_minus_lle": -2.3251666806552507
+   "chain_minus_lle": -2.3251666806552507,
+   "def_nofx": -4.793316057221574,
+   "chain_pchain_nofx": -22.21724155518401,
+   "def_err": 15.098758817307186,
+   "chain_err": -2.3251666806552507
   },
   {
    "entry": "Program/Bank F/B3 Praise Bass.ns4p",
@@ -629,7 +745,11 @@
    "lle_organ": -28.193757885091777,
    "lle_pchain": -9.77618084419042,
    "def_minus_lle": 4.770424078069013,
-   "chain_minus_lle": -7.9378143255586835
+   "chain_minus_lle": -7.9378143255586835,
+   "def_nofx": -2.3535782165941654,
+   "chain_pchain_nofx": -17.713995169749104,
+   "def_err": 7.422602627596255,
+   "chain_err": -7.9378143255586835
   }
  ],
  "all": {
@@ -670,6 +790,30 @@
    "sd": 5.151530450413598
   },
   "chain_minus_lle": {
+   "n": 21,
+   "mean": -3.3734658937684308,
+   "median": -3.4440108930406694,
+   "sd": 5.68165687178729
+  },
+  "def_nofx": {
+   "n": 27,
+   "mean": -2.460774523760961,
+   "median": -3.182614661643491,
+   "sd": 5.39263485979088
+  },
+  "chain_pchain_nofx": {
+   "n": 27,
+   "mean": -18.06629171728521,
+   "median": -17.759967337609012,
+   "sd": 8.217456933048853
+  },
+  "def_err": {
+   "n": 21,
+   "mean": 12.737910203480464,
+   "median": 11.787036455970494,
+   "sd": 5.221879699538834
+  },
+  "chain_err": {
    "n": 21,
    "mean": -3.3734658937684308,
    "median": -3.4440108930406694,
@@ -719,6 +863,30 @@
     "mean": -4.403916919599265,
     "median": -3.812130615476754,
     "sd": 4.646817761495222
+   },
+   "def_nofx": {
+    "n": 20,
+    "mean": -1.089089779280227,
+    "median": -1.5948920802796245,
+    "sd": 4.7587344112789465
+   },
+   "chain_pchain_nofx": {
+    "n": 20,
+    "mean": -18.566918844955612,
+    "median": -17.67902215212011,
+    "sd": 7.434472417370584
+   },
+   "def_err": {
+    "n": 19,
+    "mean": 13.003676641165939,
+    "median": 12.086482838912929,
+    "sd": 5.420460884523007
+   },
+   "chain_err": {
+    "n": 19,
+    "mean": -4.403916919599265,
+    "median": -3.812130615476754,
+    "sd": 4.646817761495222
    }
   },
   "Farfisa": {
@@ -759,6 +927,30 @@
     "sd": 0.0
    },
    "chain_minus_lle": {
+    "n": 1,
+    "mean": 11.698118608928818,
+    "median": 11.698118608928818,
+    "sd": 0.0
+   },
+   "def_nofx": {
+    "n": 1,
+    "mean": 5.184601191979958,
+    "median": 5.184601191979958,
+    "sd": 0.0
+   },
+   "chain_pchain_nofx": {
+    "n": 1,
+    "mean": 7.051040446114721,
+    "median": 7.051040446114721,
+    "sd": 0.0
+   },
+   "def_err": {
+    "n": 1,
+    "mean": 9.831679354794055,
+    "median": 9.831679354794055,
+    "sd": 0.0
+   },
+   "chain_err": {
     "n": 1,
     "mean": 11.698118608928818,
     "median": 11.698118608928818,
@@ -807,6 +999,30 @@
     "mean": null,
     "median": null,
     "sd": null
+   },
+   "def_nofx": {
+    "n": 2,
+    "mean": -9.065266214017337,
+    "median": -9.065266214017337,
+    "sd": 0.8508823895297066
+   },
+   "chain_pchain_nofx": {
+    "n": 2,
+    "mean": -22.638377658741092,
+    "median": -22.638377658741092,
+    "sd": 0.6287537872659712
+   },
+   "def_err": {
+    "n": 0,
+    "mean": null,
+    "median": null,
+    "sd": null
+   },
+   "chain_err": {
+    "n": 0,
+    "mean": null,
+    "median": null,
+    "sd": null
    }
   },
   "Pipe2": {
@@ -851,6 +1067,30 @@
     "mean": null,
     "median": null,
     "sd": null
+   },
+   "def_nofx": {
+    "n": 2,
+    "mean": -6.988839211054495,
+    "median": -6.988839211054495,
+    "sd": 3.4453798078797764
+   },
+   "chain_pchain_nofx": {
+    "n": 2,
+    "mean": -20.784079236822553,
+    "median": -20.784079236822553,
+    "sd": 3.4453798009487393
+   },
+   "def_err": {
+    "n": 0,
+    "mean": null,
+    "median": null,
+    "sd": null
+   },
+   "chain_err": {
+    "n": 0,
+    "mean": null,
+    "median": null,
+    "sd": null
    }
   },
   "Vox": {
@@ -891,6 +1131,30 @@
     "sd": 0.0
    },
    "chain_minus_lle": {
+    "n": 1,
+    "mean": 1.133519094320171,
+    "median": 1.133519094320171,
+    "sd": 0.0
+   },
+   "def_nofx": {
+    "n": 2,
+    "mean": -8.86775344888885,
+    "median": -8.86775344888885,
+    "sd": 0.5688457531025559
+   },
+   "chain_pchain_nofx": {
+    "n": 2,
+    "mean": -18.328813061287928,
+    "median": -18.328813061287928,
+    "sd": 0.5688457236789155
+   },
+   "def_err": {
+    "n": 1,
+    "mean": 10.59457873614289,
+    "median": 10.59457873614289,
+    "sd": 0.0
+   },
+   "chain_err": {
     "n": 1,
     "mean": 1.133519094320171,
     "median": 1.133519094320171,

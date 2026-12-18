@@ -56,6 +56,10 @@ DELTA_COLUMNS = (
     "lle_pchain",  # LLE organ lane (host, DAC terms, swell removed), piano chain
     "def_minus_lle",  # native default organ minus LLE organ lane, no piano involved
     "chain_minus_lle",
+    "def_nofx",  # default organ with the organ FX off, minus piano default
+    "chain_pchain_nofx",  # chain organ with the organ FX off, minus piano chain
+    "def_err",  # def_nofx minus the firmware balance (lle_pchain): like-for-like error
+    "chain_err",  # chain_pchain_nofx minus lle_pchain
 )
 
 
@@ -96,6 +100,12 @@ def add_deltas(row: dict) -> dict:
     lle = row.get("host_dac")
     row["lle_organ"] = None if lle is None else lle + SWELL_BOOT_DB
     row["lle_pchain"] = delta(row["lle_organ"], row.get("piano_chain"))
+    # Error columns: the LLE lane is taken before the program FX, so the organ operand is the
+    # `--organ-fx off` render (the piano keeps its program FX, no flag removes them).
+    row["def_nofx"] = delta(row.get("organ_def_nofx"), row.get("piano_def"))
+    row["chain_pchain_nofx"] = delta(row.get("organ_chain_nofx"), row.get("piano_chain"))
+    row["def_err"] = delta(row["def_nofx"], row["lle_pchain"])
+    row["chain_err"] = delta(row["chain_pchain_nofx"], row["lle_pchain"])
     row["def_minus_lle"] = delta(row.get("organ_def_nofx"), row.get("lle_organ"))
     row["chain_minus_lle"] = delta(row.get("organ_chain_nofx"), row.get("lle_organ"))
     return row
@@ -279,7 +289,8 @@ def load_listing(cache: Path, args: argparse.Namespace) -> list[dict]:
     key = cache_key(args)
     if cache.exists():
         cached = json.loads(cache.read_text(encoding="utf-8"))
-        if cached.get("key") == key:
+        # an older version saved a bare list: that is a cache miss, not a crash
+        if isinstance(cached, dict) and cached.get("key") == key:
             return cached["programs"]
     listing = list_programs(args.ns4, args.programs_root)
     cache.write_text(json.dumps({"key": key, "programs": listing}), encoding="utf-8")
