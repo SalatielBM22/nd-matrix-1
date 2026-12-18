@@ -65,6 +65,22 @@ impl ParamIndex {
         self.map.contains_key(id)
     }
 
+    /// Families (id without the `_<n>` suffix) of the per-layer FX parameters of host layer `n`:
+    /// `fx_*`, `fxx_*`, `fxy_*`, `fxz_*` and `fxsel_*`.
+    pub fn fx_families_of_layer(&self, n: u8) -> Vec<String> {
+        let suffix = format!("_{n}");
+        self.map
+            .keys()
+            .filter_map(|id| id.strip_suffix(suffix.as_str()))
+            .filter(|f| {
+                ["fx_", "fxx_", "fxy_", "fxz_", "fxsel_"]
+                    .iter()
+                    .any(|p| f.starts_with(p))
+            })
+            .map(str::to_string)
+            .collect()
+    }
+
     pub fn len(&self) -> usize {
         self.map.len()
     }

@@ -51,6 +51,21 @@ impl ParamWrite {
 pub trait ParamWriter {
     /// Apply one write; `false` when the id is unknown.
     fn write(&mut self, w: &ParamWrite) -> bool;
+
+    /// The value the panel shows for host parameter `id` (`None`: unknown, or a loaded program owns it).
+    fn current(&self, _id: &str) -> Option<f32> {
+        None
+    }
+
+    /// Families of the FX parameters of host layer `n` (ids `<family>_<n>`), for GROUP / GLOBAL copies.
+    fn layer_families(&self, _n: u8) -> Vec<String> {
+        Vec::new()
+    }
+
+    /// Apply one write by full host id.
+    fn write_id(&mut self, _id: &str, _plain: f32) -> bool {
+        false
+    }
 }
 
 /// Writes through the host's `GuiContext` (GUI thread only).
@@ -61,14 +76,26 @@ pub struct GuiParamWriter<'a> {
 
 impl ParamWriter for GuiParamWriter<'_> {
     fn write(&mut self, w: &ParamWrite) -> bool {
-        let Some(ptr) = self.index.ptr(&w.host_id()) else {
+        self.write_id(&w.host_id(), w.plain)
+    }
+
+    fn current(&self, id: &str) -> Option<f32> {
+        self.index.shown(id)
+    }
+
+    fn layer_families(&self, n: u8) -> Vec<String> {
+        self.index.fx_families_of_layer(n)
+    }
+
+    fn write_id(&mut self, id: &str, plain: f32) -> bool {
+        let Some(ptr) = self.index.ptr(id) else {
             return false;
         };
         // SAFETY: the pointers come from the `Stage4Params` the editor keeps alive via `Arc`,
         // and this is only called from the GUI thread, which is where the host expects
         // parameter edits.
         unsafe {
-            let norm = ptr.preview_normalized(w.plain);
+            let norm = ptr.preview_normalized(plain);
             self.ctx.raw_begin_set_parameter(ptr);
             self.ctx.raw_set_parameter_normalized(ptr, norm);
             self.ctx.raw_end_set_parameter(ptr);

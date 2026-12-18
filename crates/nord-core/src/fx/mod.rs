@@ -669,6 +669,12 @@ impl LayerFxChain {
         self.fw_rate_match.is_some()
     }
 
+    /// Share of the last frame that went through the rack: `1.0` on, `0.0` bypassed, fading in between
+    /// (the 5 ms bypass ramp). The engine uses it to keep a bypassed layer out of the shared reverb.
+    pub fn wet_share(&self) -> f32 {
+        self.bypass_ramp.wet()
+    }
+
     /// Processes a single stereo frame `[left, right]` through all 5 layer FX stages at `bpm`.
     pub fn process_frame_with_bpm(&mut self, frame: [f32; 2], bpm: f32) -> [f32; 2] {
         if self.firmware_fx.pump_clock_law {

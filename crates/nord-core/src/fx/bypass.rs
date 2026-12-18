@@ -24,6 +24,10 @@ impl BypassRamp {
         }
     }
 
+    pub(super) fn wet(&self) -> f32 {
+        self.wet
+    }
+
     /// Moves one frame toward the target and returns the wet share.
     #[inline]
     pub(super) fn advance(&mut self, bypass: bool) -> f32 {

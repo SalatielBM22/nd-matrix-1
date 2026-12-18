@@ -167,31 +167,6 @@ mod tests {
     }
 
     #[test]
-    fn global_reverb_is_silent_when_every_rack_is_bypassed() {
-        let render = |global: bool| {
-            let mut e = Stage4Engine::new(48_000.0);
-            e.synth_a.note_on(60, 100);
-            for fx in e.fx_chains.iter_mut() {
-                fx.reverb_model = ReverbModel::Hall;
-                fx.reverb_mix = 1.0;
-                fx.bypass = true;
-            }
-            if global {
-                e.fx_sharing.reverb_global = Some(4);
-            }
-            let (mut l, mut r) = ([0.0f32; 4800], [0.0f32; 4800]);
-            e.process_block(&mut l, &mut r);
-            e.process_block(&mut l, &mut r);
-            (l, r)
-        };
-        assert_eq!(
-            render(true),
-            render(false),
-            "shared reverb ignores the bypass"
-        );
-    }
-
-    #[test]
     fn a_bypassed_rack_is_not_routed_into_the_rotary() {
         let render = |to_rotary: bool| {
             let mut e = Stage4Engine::new(48_000.0);

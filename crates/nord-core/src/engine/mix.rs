@@ -82,6 +82,9 @@ impl Stage4Engine {
             .output_routing
             .destinations(self.rotary_follow_source());
         let mut acc = [0.0f32; 4];
+        // Share of the layers' output that skips the shared reverb (bypassed racks, GLOBAL Reverb only).
+        let mut dry = [0.0f32; 4];
+        let global_reverb = self.fx_sharing.reverb_global.is_some();
         let mut rot_in = 0.0f32;
         let mut rot_used = false;
 
@@ -107,17 +110,32 @@ impl Stage4Engine {
                 rot_used = true;
                 continue;
             }
-            dest[LAYER_SOURCE[i]].add(&mut acc, fx_l * gain, fx_r * gain);
+            let share = if global_reverb {
+                self.fx_chains[i].wet_share()
+            } else {
+                1.0
+            };
+            if share < 1.0 {
+                // A bypassed rack (or one fading) is dry: only its `share` feeds the shared reverb.
+                let skip = 1.0 - share;
+                dest[LAYER_SOURCE[i]].add(&mut dry, fx_l * gain * skip, fx_r * gain * skip);
+                dest[LAYER_SOURCE[i]].add(&mut acc, fx_l * gain * share, fx_r * gain * share);
+            } else {
+                dest[LAYER_SOURCE[i]].add(&mut acc, fx_l * gain, fx_r * gain);
+            }
         }
         if rot_used {
             self.rotary_bus.mirror_rotary_settings(&self.organ_a);
             let [rl, rr] = self.rotary_bus.process_external_rotary(rot_in);
             dest[super::output_routing::SRC_ROTARY].add(&mut acc, rl, rr);
         }
-        // The shared reverb belongs to the racks: with every rack bypassed it goes quiet too.
-        if self.fx_sharing.reverb_global.is_some() && !self.fx_chains.iter().all(|f| f.bypass) {
+        if global_reverb {
             self.global_reverb.apply_morph(ctrl);
             [acc[0], acc[1]] = self.global_reverb.process_reverb_frame([acc[0], acc[1]]);
+            // The bypassed share of the racks joins after the reverb: it neither feeds nor hears it.
+            for (a, d) in acc.iter_mut().zip(dry) {
+                *a += d;
+            }
         }
 
         let volume = self.pedals.volume_gain();

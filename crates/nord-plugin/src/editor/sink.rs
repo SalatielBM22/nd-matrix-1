@@ -13,7 +13,7 @@ use super::write::{ParamWrite, ParamWriter};
 use crate::loader::{LoadJob, LoadSender};
 use crossbeam_channel::Receiver;
 use nord_core::midi::{cc, MidiEvent};
-use nord_gui::audio::AudioCommand;
+use nord_gui::audio::{AudioCommand, FxEdit};
 
 /// What a sink did with one command.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -106,6 +106,13 @@ impl<W: ParamWriter> PanelSink for ParamSink<'_, W> {
         if let Some(job) = load_job(cmd) {
             return self.queue_load(job);
         }
+        // GROUP / GLOBAL: the modes the host holds before this edit (copies are baked after it).
+        let sharing_before = match cmd {
+            AudioCommand::Fx(FxEdit::Sharing(_)) => {
+                Some(super::sharing_bake::read_sharing(&self.writer))
+            }
+            _ => None,
+        };
         self.scratch.clear();
         let known = map_command(cmd, &mut self.scratch);
         let mut written = 0;
@@ -113,6 +120,9 @@ impl<W: ParamWriter> PanelSink for ParamSink<'_, W> {
             if self.writer.write(w) {
                 written += 1;
             }
+        }
+        if let (Some(before), AudioCommand::Fx(FxEdit::Sharing(after))) = (sharing_before, cmd) {
+            super::sharing_bake::bake(&mut self.writer, &before, after);
         }
         match cmd {
             // The mod wheel is a host parameter; every other MIDI event is played. The on-screen
@@ -324,6 +334,51 @@ mod tests {
         assert_eq!(
             sink.apply(&AudioCommand::SetMasterVolume(0.3)),
             SinkOutcome::Params(0)
+        );
+    }
+
+    /// A writer that holds Synth A's Delay mix and records the copies the sink bakes.
+    #[derive(Default)]
+    struct Baking {
+        copies: Vec<(String, f32)>,
+    }
+
+    impl ParamWriter for Baking {
+        fn write(&mut self, _w: &ParamWrite) -> bool {
+            true
+        }
+        fn current(&self, id: &str) -> Option<f32> {
+            (id == "fx_delay_mix_5").then_some(0.7)
+        }
+        fn layer_families(&self, n: u8) -> Vec<String> {
+            if n == 5 {
+                vec!["fx_delay_mix".into()]
+            } else {
+                Vec::new()
+            }
+        }
+        fn write_id(&mut self, id: &str, plain: f32) -> bool {
+            self.copies.push((id.into(), plain));
+            true
+        }
+    }
+
+    #[test]
+    fn a_sharing_edit_bakes_the_copies_into_the_host_parameters() {
+        use nord_core::engine::FxSharing;
+        let (tx, _rx) = note_queue(8);
+        let mut sink = ParamSink::new(Baking::default(), &tx);
+        let on = FxSharing {
+            synth_group: Some(4),
+            ..FxSharing::default()
+        };
+        sink.apply(&AudioCommand::Fx(FxEdit::Sharing(on)));
+        assert_eq!(
+            sink.writer.copies,
+            [
+                ("fx_delay_mix_6".to_string(), 0.7),
+                ("fx_delay_mix_7".to_string(), 0.7)
+            ]
         );
     }
 }
