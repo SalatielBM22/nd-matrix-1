@@ -483,6 +483,10 @@ pub struct FirmwareOptions {
     /// `--synth-ladder-rate`: `SynthLayer::fw_ladder_rate` (the ladder law's pole matched at the host
     /// rate; opt-in, D327).
     pub synth_ladder_rate: bool,
+    /// `--legacy-synth-ladder-step`: `SynthLayer::fw_ladder_host_rate` off (the pre-D328 path: the
+    /// coefficients written for the 86.8 kHz stage rate are stepped once per host sample, so the
+    /// cutoff depends on the host rate). Default off (rate independent).
+    pub synth_legacy_ladder_step: bool,
     /// `--synth-fw-adr-law`: `SynthLayer::fw_adr_law` (amp attack scaled by the key velocity, decay
     /// record sustain 0.5, oracle envelope law, D210). Strip chain only.
     pub synth_fw_adr_law: bool,
@@ -601,6 +605,7 @@ impl Default for FirmwareOptions {
             synth_fw_env_law: false,
             synth_ladder_law: true,
             synth_ladder_rate: false,
+            synth_legacy_ladder_step: false,
             synth_fw_adr_law: false,
             synth_settled_rates: false,
             synth_osc_env_morph: true,
@@ -641,6 +646,7 @@ impl FirmwareOptions {
             synth_fw_env_law: false,
             synth_ladder_law: false,
             synth_ladder_rate: false,
+            synth_legacy_ladder_step: false,
             synth_fw_adr_law: false,
             synth_settled_rates: false,
             synth_osc_env_morph: false,
@@ -721,6 +727,7 @@ impl FirmwareOptions {
             synth_fw_env_law: false,
             synth_ladder_law: true,
             synth_ladder_rate: false,
+            synth_legacy_ladder_step: false,
             synth_fw_adr_law: false,
             synth_settled_rates: false,
             synth_osc_env_morph: true,
@@ -901,6 +908,7 @@ impl FirmwareOptions {
         o.synth_fw_env_law |= has("--synth-fw-env-law");
         o.synth_ladder_law |= has("--synth-ladder-law");
         o.synth_ladder_rate |= has("--synth-ladder-rate");
+        o.synth_legacy_ladder_step |= has("--legacy-synth-ladder-step");
         if has("--no-synth-ladder-law") || has("--legacy-synth-ladder-law") {
             o.synth_ladder_law = false;
         }
@@ -1356,6 +1364,9 @@ impl FirmwareOptions {
         engine.synth_a.fw_ladder_rate = self.synth_ladder_rate;
         engine.synth_b.fw_ladder_rate = self.synth_ladder_rate;
         engine.synth_c.fw_ladder_rate = self.synth_ladder_rate;
+        engine.synth_a.fw_ladder_host_rate = !self.synth_legacy_ladder_step;
+        engine.synth_b.fw_ladder_host_rate = !self.synth_legacy_ladder_step;
+        engine.synth_c.fw_ladder_host_rate = !self.synth_legacy_ladder_step;
         engine.synth_a.fw_adr_law = self.synth_fw_adr_law;
         engine.synth_b.fw_adr_law = self.synth_fw_adr_law;
         engine.synth_c.fw_adr_law = self.synth_fw_adr_law;
@@ -1592,6 +1603,9 @@ impl FirmwareOptions {
         }
         if self.synth_ladder_rate {
             parts.push("ladder-rate".into());
+        }
+        if self.synth_legacy_ladder_step {
+            parts.push("legacy-ladder-step".into());
         }
         if self.synth_fw_adr_law {
             parts.push("fw-adr-law".into());
@@ -2191,6 +2205,21 @@ mod tests {
         assert_eq!(e.synth_b.unison_gain, 1.414);
         assert!(FirmwareOptions::from_args(&["--synth-unison-gain".into(), "x".into()]).is_err());
         assert!(FirmwareOptions::from_args(&["--synth-unison-gain".into(), "99".into()]).is_err());
+    }
+
+    #[test]
+    fn legacy_ladder_step_is_opt_in_and_reaches_every_synth_layer() {
+        // D328: the host-rate independent ladder is the default, the old stepping is the opt-out.
+        let d = FirmwareOptions::default();
+        assert!(!d.synth_legacy_ladder_step && !d.summary().contains("legacy-ladder-step"));
+        assert!(!FirmwareOptions::firmware_all().synth_legacy_ladder_step);
+        let o = FirmwareOptions::from_args(&["--legacy-synth-ladder-step".into()]).unwrap();
+        assert!(o.synth_legacy_ladder_step && o.summary().contains("legacy-ladder-step"));
+        let mut e = Stage4Engine::new(48_000.0);
+        assert!(e.synth_a.fw_ladder_host_rate);
+        o.apply_to(&mut e);
+        assert!(!e.synth_a.fw_ladder_host_rate && !e.synth_b.fw_ladder_host_rate);
+        assert!(!e.synth_c.fw_ladder_host_rate);
     }
 
     #[test]

@@ -1,0 +1,336 @@
+{
+ "legacy_step": {
+  "lead_smooth": {
+   "score": 0.64,
+   "rms_db": -3.84,
+   "presence_db": -1.43,
+   "brilliance_db": 0.59
+  },
+  "lead_crunch": {
+   "score": 2.45,
+   "rms_db": -1.34,
+   "presence_db": 4.24,
+   "brilliance_db": 2.67
+  },
+  "pad_silk": {
+   "score": 1.69,
+   "rms_db": -3.15,
+   "presence_db": 1.06,
+   "brilliance_db": 1.94
+  },
+  "mega_line": {
+   "score": 2.89,
+   "rms_db": -1.56,
+   "presence_db": -2.97,
+   "brilliance_db": -1.86
+  },
+  "sci_fi_80s": {
+   "score": 1.35,
+   "rms_db": 1.78,
+   "presence_db": 2.05,
+   "brilliance_db": -0.41
+  },
+  "leaky_stabs": {
+   "score": 0.71,
+   "rms_db": -7.11,
+   "presence_db": 0.87,
+   "brilliance_db": -0.59
+  },
+  "filter_bank": {
+   "score": 4.3,
+   "rms_db": -5.15,
+   "presence_db": -6.37,
+   "brilliance_db": -0.29
+  },
+  "phat_3osc": {
+   "score": 2.67,
+   "rms_db": -3.94,
+   "presence_db": 2.88,
+   "brilliance_db": -2.37
+  },
+  "horizon_whl": {
+   "score": 1.43,
+   "rms_db": -2.51,
+   "presence_db": -0.02,
+   "brilliance_db": 1.99
+  },
+  "sweep_12db": {
+   "score": 1.5,
+   "rms_db": 2.98,
+   "presence_db": -1.78,
+   "brilliance_db": -2.31
+  },
+  "sine_pluck": {
+   "score": 7.86,
+   "rms_db": -0.38,
+   "presence_db": -27.16,
+   "brilliance_db": -2.68
+  },
+  "ag_blip_saw": {
+   "score": 5.31,
+   "rms_db": -11.31,
+   "presence_db": 0.02,
+   "brilliance_db": -0.5
+  },
+  "ag_blip_square": {
+   "score": 3.29,
+   "rms_db": -11.2,
+   "presence_db": 0.07,
+   "brilliance_db": 0.24
+  },
+  "ag_zap_saw": {
+   "score": 6.59,
+   "rms_db": -1.56,
+   "presence_db": 1.68,
+   "brilliance_db": -2.9
+  },
+  "ag_supersaw_0": {
+   "score": 6.07,
+   "rms_db": -8.12,
+   "presence_db": 2.81,
+   "brilliance_db": 1.78
+  },
+  "ag_supersaw_3": {
+   "score": 5.56,
+   "rms_db": -3.97,
+   "presence_db": -0.77,
+   "brilliance_db": -0.93
+  },
+  "ag_supersaw_10": {
+   "score": 4.93,
+   "rms_db": -5.3,
+   "presence_db": 0.01,
+   "brilliance_db": -0.01
+  }
+ },
+ "exact_pole": {
+  "lead_smooth": {
+   "score": 0.64,
+   "rms_db": -3.84,
+   "presence_db": -1.43,
+   "brilliance_db": 0.59
+  },
+  "lead_crunch": {
+   "score": 2.45,
+   "rms_db": -1.34,
+   "presence_db": 4.24,
+   "brilliance_db": 2.67
+  },
+  "pad_silk": {
+   "score": 1.69,
+   "rms_db": -3.15,
+   "presence_db": 1.06,
+   "brilliance_db": 1.94
+  },
+  "mega_line": {
+   "score": 2.89,
+   "rms_db": -1.56,
+   "presence_db": -2.97,
+   "brilliance_db": -1.86
+  },
+  "sci_fi_80s": {
+   "score": 1.35,
+   "rms_db": 1.46,
+   "presence_db": 0.84,
+   "brilliance_db": 1.92
+  },
+  "leaky_stabs": {
+   "score": 1.53,
+   "rms_db": -6.68,
+   "presence_db": 2.04,
+   "brilliance_db": 2.62
+  },
+  "filter_bank": {
+   "score": 4.3,
+   "rms_db": -5.15,
+   "presence_db": -6.37,
+   "brilliance_db": -0.29
+  },
+  "phat_3osc": {
+   "score": 2.54,
+   "rms_db": -3.72,
+   "presence_db": 3.53,
+   "brilliance_db": 0.59
+  },
+  "horizon_whl": {
+   "score": 1.43,
+   "rms_db": -2.51,
+   "presence_db": -0.02,
+   "brilliance_db": 1.99
+  },
+  "sweep_12db": {
+   "score": 1.5,
+   "rms_db": 2.98,
+   "presence_db": -1.78,
+   "brilliance_db": -2.31
+  },
+  "sine_pluck": {
+   "score": 7.86,
+   "rms_db": -0.38,
+   "presence_db": -27.16,
+   "brilliance_db": -2.68
+  },
+  "ag_blip_saw": {
+   "score": 5.31,
+   "rms_db": -11.31,
+   "presence_db": 0.02,
+   "brilliance_db": -0.5
+  },
+  "ag_blip_square": {
+   "score": 3.29,
+   "rms_db": -11.2,
+   "presence_db": 0.07,
+   "brilliance_db": 0.24
+  },
+  "ag_zap_saw": {
+   "score": 6.59,
+   "rms_db": -1.56,
+   "presence_db": 1.68,
+   "brilliance_db": -2.9
+  },
+  "ag_supersaw_0": {
+   "score": 6.07,
+   "rms_db": -8.12,
+   "presence_db": 2.81,
+   "brilliance_db": 1.78
+  },
+  "ag_supersaw_3": {
+   "score": 5.56,
+   "rms_db": -3.97,
+   "presence_db": -0.77,
+   "brilliance_db": -0.93
+  },
+  "ag_supersaw_10": {
+   "score": 4.93,
+   "rms_db": -5.3,
+   "presence_db": 0.01,
+   "brilliance_db": -0.01
+  }
+ },
+ "default": {
+  "lead_smooth": {
+   "score": 0.64,
+   "rms_db": -3.84,
+   "presence_db": -1.43,
+   "brilliance_db": 0.59
+  },
+  "lead_crunch": {
+   "score": 2.45,
+   "rms_db": -1.34,
+   "presence_db": 4.24,
+   "brilliance_db": 2.67
+  },
+  "pad_silk": {
+   "score": 1.69,
+   "rms_db": -3.15,
+   "presence_db": 1.06,
+   "brilliance_db": 1.94
+  },
+  "mega_line": {
+   "score": 2.89,
+   "rms_db": -1.56,
+   "presence_db": -2.97,
+   "brilliance_db": -1.86
+  },
+  "sci_fi_80s": {
+   "score": 1.35,
+   "rms_db": 1.78,
+   "presence_db": 2.05,
+   "brilliance_db": -0.41
+  },
+  "leaky_stabs": {
+   "score": 0.71,
+   "rms_db": -7.11,
+   "presence_db": 0.87,
+   "brilliance_db": -0.59
+  },
+  "filter_bank": {
+   "score": 4.3,
+   "rms_db": -5.15,
+   "presence_db": -6.37,
+   "brilliance_db": -0.29
+  },
+  "phat_3osc": {
+   "score": 2.67,
+   "rms_db": -3.94,
+   "presence_db": 2.88,
+   "brilliance_db": -2.37
+  },
+  "horizon_whl": {
+   "score": 1.43,
+   "rms_db": -2.51,
+   "presence_db": -0.02,
+   "brilliance_db": 1.99
+  },
+  "sweep_12db": {
+   "score": 1.5,
+   "rms_db": 2.98,
+   "presence_db": -1.78,
+   "brilliance_db": -2.31
+  },
+  "sine_pluck": {
+   "score": 7.86,
+   "rms_db": -0.38,
+   "presence_db": -27.16,
+   "brilliance_db": -2.68
+  },
+  "ag_blip_saw": {
+   "score": 5.31,
+   "rms_db": -11.31,
+   "presence_db": 0.02,
+   "brilliance_db": -0.5
+  },
+  "ag_blip_square": {
+   "score": 3.29,
+   "rms_db": -11.2,
+   "presence_db": 0.07,
+   "brilliance_db": 0.24
+  },
+  "ag_zap_saw": {
+   "score": 6.59,
+   "rms_db": -1.56,
+   "presence_db": 1.68,
+   "brilliance_db": -2.9
+  },
+  "ag_supersaw_0": {
+   "score": 6.07,
+   "rms_db": -8.12,
+   "presence_db": 2.81,
+   "brilliance_db": 1.78
+  },
+  "ag_supersaw_3": {
+   "score": 5.56,
+   "rms_db": -3.97,
+   "presence_db": -0.77,
+   "brilliance_db": -0.93
+  },
+  "ag_supersaw_10": {
+   "score": 4.93,
+   "rms_db": -5.3,
+   "presence_db": 0.01,
+   "brilliance_db": -0.01
+  }
+ },
+ "rate_table_db_re_48k_sine784_ladder800": {
+  "legacy_step": [
+   -2.29,
+   0.0,
+   14.74
+  ],
+  "default": [
+   0.0,
+   0.0,
+   0.01
+  ],
+  "exact_pole": [
+   0.0,
+   0.0,
+   0.01
+  ],
+  "rates_hz": [
+   44100,
+   48000,
+   96000
+  ]
+ }
+}
