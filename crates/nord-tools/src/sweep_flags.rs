@@ -67,6 +67,10 @@ pub fn apply_legacy_flags(o: &mut FirmwareOptions, args: &[String]) {
     if has("--no-synth-ladder-law") || has("--legacy-synth-ladder-law") {
         o.synth_ladder_law = false;
     }
+    // D326: the firmware cutoff LFO law is the default in both modes; the opt-out turns it off in both.
+    if has("--legacy-synth-lfo-law") || has("--no-synth-fw-lfo-law") {
+        o.synth_fw_lfo_law = false;
+    }
     // D173: the default FX ports are PARITY; the firmware mode (every port on) is left alone.
     if has("--legacy-fx-ports") && o.fx == nord_core::fx::FirmwareFx::DEFAULT {
         o.fx = nord_core::fx::FirmwareFx::PRE_PARITY;
@@ -140,6 +144,16 @@ mod tests {
             assert!(o.synth_osc_env_morph);
             apply_legacy_flags(&mut o, &args(&["--legacy-synth-osc-env-morph"]));
             assert!(!o.synth_osc_env_morph);
+        }
+    }
+
+    #[test]
+    fn legacy_synth_lfo_law_turns_the_d326_default_off_in_both_modes() {
+        for mut o in [FirmwareOptions::default(), FirmwareOptions::firmware_all()] {
+            apply_legacy_flags(&mut o, &args(&[]));
+            assert!(o.synth_fw_lfo_law);
+            apply_legacy_flags(&mut o, &args(&["--legacy-synth-lfo-law"]));
+            assert!(!o.synth_fw_lfo_law);
         }
     }
 

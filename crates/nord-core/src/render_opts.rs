@@ -477,6 +477,9 @@ pub struct FirmwareOptions {
     /// `--synth-fw-env-law`: `SynthLayer::fw_env_law` (filter envelope and cutoff LFO in semitones
     /// of the stage coefficient, `127 / 12` octaves at full amount; oracle composition, D200 / D207).
     pub synth_fw_env_law: bool,
+    /// Default on since D326: `SynthLayer::fw_lfo_law` (cutoff LFO in semitones, `128 amount lfo`).
+    /// `--legacy-synth-lfo-law` and `--legacy-all` turn it off; `--synth-fw-lfo-law` stays accepted.
+    pub synth_fw_lfo_law: bool,
     /// `--synth-ladder-law`: `SynthLayer::fw_ladder_law` (Ladder24 stage at the firmware cutoff
     /// position, type factor 1.0, D276). Strip chain only.
     pub synth_ladder_law: bool,
@@ -596,6 +599,7 @@ impl Default for FirmwareOptions {
             synth_unison_weights: false,
             synth_filter_gain: false,
             synth_fw_env_law: false,
+            synth_fw_lfo_law: true,
             synth_ladder_law: true,
             synth_fw_adr_law: false,
             synth_settled_rates: false,
@@ -635,6 +639,7 @@ impl FirmwareOptions {
             synth_unison_weights: false,
             synth_filter_gain: false,
             synth_fw_env_law: false,
+            synth_fw_lfo_law: false,
             synth_ladder_law: false,
             synth_fw_adr_law: false,
             synth_settled_rates: false,
@@ -714,6 +719,7 @@ impl FirmwareOptions {
             synth_unison_weights: false,
             synth_filter_gain: false,
             synth_fw_env_law: false,
+            synth_fw_lfo_law: true,
             synth_ladder_law: true,
             synth_fw_adr_law: false,
             synth_settled_rates: false,
@@ -893,6 +899,10 @@ impl FirmwareOptions {
         o.synth_stage3 |= has("--synth-stage3");
         o.synth_unison_weights |= has("--synth-unison-weights");
         o.synth_fw_env_law |= has("--synth-fw-env-law");
+        o.synth_fw_lfo_law |= has("--synth-fw-lfo-law");
+        if has("--legacy-synth-lfo-law") || has("--no-synth-fw-lfo-law") {
+            o.synth_fw_lfo_law = false;
+        }
         o.synth_ladder_law |= has("--synth-ladder-law");
         if has("--no-synth-ladder-law") || has("--legacy-synth-ladder-law") {
             o.synth_ladder_law = false;
@@ -1343,6 +1353,9 @@ impl FirmwareOptions {
         engine.synth_a.fw_env_law = self.synth_fw_env_law;
         engine.synth_b.fw_env_law = self.synth_fw_env_law;
         engine.synth_c.fw_env_law = self.synth_fw_env_law;
+        engine.synth_a.fw_lfo_law = self.synth_fw_lfo_law;
+        engine.synth_b.fw_lfo_law = self.synth_fw_lfo_law;
+        engine.synth_c.fw_lfo_law = self.synth_fw_lfo_law;
         engine.synth_a.fw_ladder_law = self.synth_ladder_law;
         engine.synth_b.fw_ladder_law = self.synth_ladder_law;
         engine.synth_c.fw_ladder_law = self.synth_ladder_law;
@@ -1576,6 +1589,9 @@ impl FirmwareOptions {
         }
         if self.synth_fw_env_law {
             parts.push("fw-env-law".into());
+        }
+        if !self.synth_fw_lfo_law {
+            parts.push("legacy-lfo-law".into());
         }
         if !self.synth_ladder_law {
             parts.push("no-ladder-law".into());
@@ -2178,6 +2194,34 @@ mod tests {
         assert_eq!(e.synth_b.unison_gain, 1.414);
         assert!(FirmwareOptions::from_args(&["--synth-unison-gain".into(), "x".into()]).is_err());
         assert!(FirmwareOptions::from_args(&["--synth-unison-gain".into(), "99".into()]).is_err());
+    }
+
+    #[test]
+    fn synth_fw_lfo_law_is_the_default_and_the_flags_opt_out() {
+        // D326: the firmware cutoff LFO law is on by default, the legacy flags and `--legacy-all` turn it off.
+        let d = FirmwareOptions::from_args(&[]).unwrap();
+        assert!(d.synth_fw_lfo_law && !d.summary().contains("legacy-lfo-law"));
+        assert!(FirmwareOptions::firmware_all().synth_fw_lfo_law);
+        assert!(!FirmwareOptions::legacy_all().synth_fw_lfo_law);
+        for flag in ["--legacy-synth-lfo-law", "--no-synth-fw-lfo-law"] {
+            let o = FirmwareOptions::from_args(&[flag.into()]).unwrap();
+            assert!(
+                !o.synth_fw_lfo_law && o.summary().contains("legacy-lfo-law"),
+                "{flag}"
+            );
+            let mut e = Stage4Engine::new(48_000.0);
+            o.apply_to(&mut e);
+            assert!(!e.synth_a.fw_lfo_law && !e.synth_b.fw_lfo_law && !e.synth_c.fw_lfo_law);
+        }
+        let mut e = Stage4Engine::new(48_000.0);
+        d.apply_to(&mut e);
+        assert!(e.synth_a.fw_lfo_law && e.synth_b.fw_lfo_law && e.synth_c.fw_lfo_law);
+        // the old opt-in spelling stays accepted
+        assert!(
+            FirmwareOptions::from_args(&["--synth-fw-lfo-law".into()])
+                .unwrap()
+                .synth_fw_lfo_law
+        );
     }
 
     #[test]
