@@ -59,6 +59,12 @@ pub fn report(m: &mut Machine, units: &[u32]) -> String {
         out += &format!("dropped {}\n", t.dropped);
     }
     for (a, rows) in &m.call_captures {
+        if rows.len() >= nord_arm::machine::CALL_CAPTURE_CAP {
+            out += &format!(
+                "truncated call {a:08x} at {} rows: later callers are not listed\n",
+                rows.len()
+            );
+        }
         for r in rows {
             out += &format!(
                 "call {a:08x} r0 {:08x} r1 {:08x} r2 {:08x} lr {:08x}\n",
@@ -78,13 +84,10 @@ pub fn report(m: &mut Machine, units: &[u32]) -> String {
     out
 }
 
-/// Writes [`report`] to `NS4_LLE_ARM_WWATCH_FILE` when it is set (a write error is ignored: this
-/// is an experiment aid).
-pub fn write(m: &mut Machine, units: &[u32]) {
-    if let Some(path) = std::env::var_os("NS4_LLE_ARM_WWATCH_FILE") {
-        let text = report(m, units);
-        let _ = std::fs::write(path, text);
-    }
+/// Writes [`report`] to `path` (a write error is ignored).
+pub fn write_to(path: &std::path::Path, m: &mut Machine, units: &[u32]) {
+    let text = report(m, units);
+    let _ = std::fs::write(path, text);
 }
 
 /// Entry addresses of `NS4_LLE_ARM_CALLS=ADDR[,ADDR...]` (hex): each gets `Hook::CaptureCall`, the
@@ -99,11 +102,27 @@ pub fn calls_from_env() -> Vec<u32> {
         .unwrap_or_default()
 }
 
-/// [`arm`] with the windows and call hooks of the environment.
+/// Puts `Hook::CaptureCall` on each of `addrs` that has no hook yet and returns the addresses it
+/// refused: a capture there would replace the firmware stand-in (a `DspRead`, a return stub) and
+/// change guest behaviour.
+pub fn hook_calls(m: &mut Machine, addrs: &[u32]) -> Vec<u32> {
+    let mut refused = Vec::new();
+    for &a in addrs {
+        if m.has_hook(a) {
+            refused.push(a);
+        } else {
+            m.add_hook(a, Hook::CaptureCall);
+        }
+    }
+    refused
+}
+
+/// [`arm`] with the windows and call hooks of the environment; a refused address is named on
+/// stderr.
 pub fn arm_env(m: &mut Machine) {
     arm(m, &from_env());
-    for a in calls_from_env() {
-        m.add_hook(a, Hook::CaptureCall);
+    for a in hook_calls(m, &calls_from_env()) {
+        eprintln!("NS4_LLE_ARM_CALLS: {a:08x} already has a hook, not captured");
     }
 }
 
@@ -139,5 +158,25 @@ mod tests {
         );
         let r = report(&mut m, &[]);
         assert!(r.contains("call c020fecc r0 91174a70 r1 91174a70 r2 00000000 lr c021203c"));
+    }
+
+    #[test]
+    fn a_capture_never_replaces_a_hook_that_is_already_there() {
+        let mut m = Machine::new();
+        m.add_hook(0xC000_1000, Hook::DspRead);
+        let refused = hook_calls(&mut m, &[0xC000_1000, 0xC000_2000]);
+        assert_eq!(refused, vec![0xC000_1000]);
+        assert!(m.has_hook(0xC000_2000));
+    }
+
+    #[test]
+    fn a_full_call_capture_is_flagged_in_the_report() {
+        let mut m = Machine::new();
+        let full = vec![[0u32; 4]; nord_arm::machine::CALL_CAPTURE_CAP];
+        m.call_captures.insert(0xC020_FECC, full);
+        m.call_captures.insert(0xC020_FED0, vec![[0; 4]; 3]);
+        let r = report(&mut m, &[]);
+        assert!(r.contains("truncated call c020fecc"));
+        assert!(!r.contains("truncated call c020fed0"));
     }
 }

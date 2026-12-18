@@ -542,7 +542,6 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | Model | Generator | Processor / mix stage | Status |
 |---|---|---|---|
-| [D323](#d323-arm-store-and-call-capture-for-the-lle-fx-install-runs-opt-in-ns4_lle_arm_wwatch-ns4_lle_arm_calls-the-program-reverb-records-never-get-their-line-lengths-from-the-unit-edit) | 2026-12-18 | ARM store and call capture for the LLE FX install runs (opt-in); the program reverb records never get their line lengths from the unit edit | accepted |
 | B3 (0) | `0x121BBE` (slot 1) | `0x121E2B` | VERIFIED (run): nine Hammond drawbar partials, bin ratios 1 : 2.04 : 3.04 ... 16.26 |
 | Vox (1) | `0x12272D` | `0x1229B3` | VERIFIED (run): chord at 12-TET ratios; weights come from the ARM sender `0xC0224468` |
 | Farfisa (2) | `0x122A71` (shared) | `0x122B85` | EMPIRICAL (not replayed) |
@@ -3515,7 +3514,7 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Status:** accepted 2026-12-18 (renumber on merge; D322 is in an open PR)
 - **Decided by:** Claude (agent), on the parent session's task (LLE program reverb and Amp To Rotary)
 - **Context:** D313 left one open quantity: who sets `[obj + 0x34]`, `[obj + 0x38]` of the reverb record, so the LLE reverb stays silent and cannot be compared with the native one.
-- **Decision:** (1) New `nord-lle::arm_wwatch`: `NS4_LLE_ARM_WWATCH=LO-HI,...` arms the `RegTrace` store census, `NS4_LLE_ARM_CALLS=ADDR,...` arms `Hook::CaptureCall`, both at the first `FxInstallAt` tick, and `NS4_LLE_ARM_WWATCH_FILE` receives the report on every install pass. Default off, no guest state changes. (2) Measured with it ([lle-program-reverb](research/lle-program-reverb.md) s5): the 12 reverb records are the `r0` of `0xC020FECC`; the edit stores `+0x4 .. +0x30` and never `+0x34 / +0x38`. (3) No LLE stage, native or default change; Amp To Rotary not produced (D148 stands).
+- **Decision:** (1) New `nord-lle::arm_wwatch`: `NS4_LLE_ARM_WWATCH=LO-HI,...` arms the `RegTrace` store census, `NS4_LLE_ARM_CALLS=ADDR,...` arms `Hook::CaptureCall` (refused, with a stderr note, where a hook already exists; the report flags a capture that reached the 8192-row cap), both at the first `FxInstallAt` tick, and `NS4_LLE_ARM_WWATCH_FILE` receives the report after every install pass and when the run ends. Default off, no guest state changes. (2) Measured with it ([lle-program-reverb](research/lle-program-reverb.md) s5): the 12 reverb records are the `r0` of `0xC020FECC`; the edit stores `+0x4 .. +0x30` and never `+0x34 / +0x38`. (3) No LLE stage, native or default change; Amp To Rotary not produced (D148 stands).
 - **Why:** A census is the cheapest way to turn "who sets it" into a list of pcs; fabricating the lengths was rejected in D313.
 - **Alternatives:** Poke `0x5000 / 0x14000` and compare (rejected, ASSUMED values); `CaptureCall` of all 40 candidate sites blind (deferred, needs the boot-time census first).
 - **Impact:** `crates/nord-lle/src/arm_wwatch.rs`, a 5-line hook in `fx_install_at.rs`, [lle-program-reverb](research/lle-program-reverb.md), [lle-engine](specs/lle-engine.md). `render_hash` unchanged.
