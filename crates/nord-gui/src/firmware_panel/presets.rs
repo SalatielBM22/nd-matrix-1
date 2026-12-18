@@ -69,6 +69,7 @@ pub fn copy_engine(dst: &mut FirmwareOptions, src: &FirmwareOptions, engine: Eng
             dst.synth_fw_resonance = src.synth_fw_resonance;
             dst.synth_res_smooth = src.synth_res_smooth;
             dst.synth_ladder_law = src.synth_ladder_law;
+            dst.synth_osc_env_morph = src.synth_osc_env_morph;
             dst.synth_p = src.synth_p;
             dst.filter_engine = src.filter_engine;
             dst.measured_laws = src.measured_laws;
@@ -137,6 +138,8 @@ mod tests {
         assert!(!c.synth_fw_resonance && firmware().synth_fw_resonance);
         // D276: the Ladder24 cutoff law is a default flip too.
         assert!(!c.synth_ladder_law && firmware().synth_ladder_law);
+        // D322: the firmware Env To Pitch law is a default flip too.
+        assert!(!c.synth_osc_env_morph && firmware().synth_osc_env_morph);
         // D176: the rate-matched amp is on by default and in the Firmware preset, off in Classic.
         assert!(!c.fx_rate_match && firmware().fx_rate_match);
         assert!(FirmwareOptions::default().fx_rate_match);

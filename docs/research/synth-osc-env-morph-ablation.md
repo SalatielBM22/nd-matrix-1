@@ -79,4 +79,4 @@ Why not unconditional:
 
 - Decode layer enable (Lyle Lead J3 B, Bounce Clav B) to settle the one open layer.
 - Full-LLE audio of a synth layer (not available) would give a level and spectrum comparison; until then this is a pitch ablation only.
-- If the owner flips: add the `--legacy-` opt-out, update `docs/ROADMAP.md` line 135, `default-flip-audit.md` row, `synth-engine.md` s313, regenerate the golden `render_hash`, and re-run `program_sweep` over the 384 programs.
+- **Done (D322, 2026-12-18):** the owner flipped on oracle evidence; 9 of 384 programs change and the golden is unchanged. Original list: add the `--legacy-` opt-out, update `docs/ROADMAP.md` line 135, `default-flip-audit.md` row, `synth-engine.md` s313, regenerate the golden `render_hash`, and re-run `program_sweep` over the 384 programs.

@@ -30,6 +30,10 @@ pub struct SynthMorphSet {
     seen: [Option<f32>; SLOTS],
     /// Slot has been written by the morph, so it is put back to its base when its depths clear.
     written: [bool; SLOTS],
+    /// Field value of each slot right after the morph last wrote it. Unlike `seen` it survives
+    /// `forget_fields`, so a live edit made before a snapshot restore is still told apart from the
+    /// morph's own value when the slot is released.
+    last_written: [Option<f32>; SLOTS],
 }
 
 /// Number of slots of [`SynthMorphSet`].
@@ -50,6 +54,7 @@ impl Default for SynthMorphSet {
             pulse_base: 0.5,
             seen: [None; SLOTS],
             written: [false; SLOTS],
+            last_written: [None; SLOTS],
         }
     }
 }
@@ -174,11 +179,30 @@ impl SynthMorphSet {
         self.apply_with(ctrl, synth, false);
     }
 
+    /// Puts the Osc Env Amount base back when the morph wrote the field (the slot was switched off
+    /// by `--legacy-synth-osc-env-morph` or the firmware morph went off); a field the morph never
+    /// wrote, or a live edit since the last write, is left alone.
+    pub fn release_osc_env(&mut self, synth: &mut SynthLayer) {
+        let k = OSC_ENV_SLOT;
+        if !self.written[k] {
+            return;
+        }
+        if self.last_written[k].is_some_and(|last| field(synth, k) != last) {
+            self.written[k] = false; // edited live since the write: the edit is the new value
+            return;
+        }
+        write_field(synth, k, self.slot(k).base, self.pulse_base);
+        self.written[k] = false;
+        self.last_written[k] = None;
+        self.seen[k] = Some(field(synth, k));
+    }
+
     /// [`Self::apply`] with the opt-in Osc Env Amount slot (`osc_env`, D206): off leaves
     /// `synth.osc_env_amount` alone, so the default render does not change.
     pub fn apply_with(&mut self, ctrl: &MorphControllers, synth: &mut SynthLayer, osc_env: bool) {
         for k in 0..SLOTS {
             if k == OSC_ENV_SLOT && !osc_env {
+                self.release_osc_env(synth);
                 continue;
             }
             if let Some(seen) = self.seen[k] {
@@ -191,6 +215,7 @@ impl SynthMorphSet {
             if active(&p) {
                 write_field(synth, k, p.evaluate(ctrl), self.pulse_base);
                 self.written[k] = true;
+                self.last_written[k] = Some(field(synth, k));
             } else if self.written[k] {
                 write_field(synth, k, p.base, self.pulse_base);
                 self.written[k] = false;
