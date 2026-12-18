@@ -95,6 +95,14 @@ impl Default for LayerFxExtraBank {
 }
 
 impl LayerFxExtraBank {
+    /// Rack power of every layer (`fxx_rack_on_*`). Always the host's (`Group::Live`): a loaded program does
+    /// not own it, so it is synced outside the held FX-extra group.
+    pub fn sync_rack_power(&self, engine: &mut Stage4Engine) {
+        for (p, fx) in self.layers.iter().zip(engine.fx_chains.iter_mut()) {
+            fx.bypass = !p.rack_on.value();
+        }
+    }
+
     /// Copy every value into the engine (no allocation; audio-thread safe).
     ///
     /// Mod 2 AMOUNT follows the host only where it overrides the loaded program (D169).
@@ -114,7 +122,6 @@ impl LayerFxExtraBank {
             fx.amp_variation = p.amp_variation.value();
             fx.delay_analog = p.delay_analog.value();
             fx.delay_fx_variation = p.delay_fx_variation.value();
-            fx.bypass = !p.rack_on.value();
         }
     }
 }
@@ -137,7 +144,9 @@ mod tests {
     fn defaults_match_engine_defaults() {
         let reference = Stage4Engine::new(48_000.0);
         let mut e = Stage4Engine::new(48_000.0);
-        LayerFxExtraBank::default().sync_to_engine(&mut e, &ProgramOverrides::all_armed());
+        let bank = LayerFxExtraBank::default();
+        bank.sync_to_engine(&mut e, &ProgramOverrides::all_armed());
+        bank.sync_rack_power(&mut e);
         for (a, b) in e.fx_chains.iter().zip(reference.fx_chains.iter()) {
             assert_eq!(a.mod1_amount, b.mod1_amount);
             assert_eq!(a.mod2_amount, b.mod2_amount);

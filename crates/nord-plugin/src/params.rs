@@ -642,6 +642,8 @@ impl Stage4Params {
 
         // The transport tempo is always the host's.
         engine.master_clock.bpm = self.master_bpm.value();
+        // So is the rack power: a bypass switch, never a part of a loaded program.
+        self.layer_fx_extra.sync_rack_power(engine);
 
         if run(G::Layers) {
             self.sync_layers_and_splits(engine);

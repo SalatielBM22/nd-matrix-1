@@ -72,6 +72,11 @@ pub(super) const ALL: u32 = (1 << (Group::Live as u32 + 1)) - 1;
 pub fn group_of(id: &str) -> Option<Group> {
     let family = id.split('_').next()?;
     let tail = |suffix: &str| id.ends_with(suffix);
+    // Rack power is a bypass switch of the host, not program data: it never joins the FX-extra group
+    // (a rack toggle would release the loaded FX-extra settings of all seven layers).
+    if id.starts_with("fxx_rack_on_") {
+        return Some(Group::Live);
+    }
     Some(match family {
         "master" if id == "master_level" || id == "master_compressor" => Group::Levels,
         // `library_program` picks the program itself: a load must not re-arm anything.
