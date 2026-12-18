@@ -1,0 +1,107 @@
+# Second hardware reference video (Muziekbundel Bank A demo, `z0UQuhlwkWI`): program map, piano and B3 clips against the emulator, Boxxx kick and Dual Gates gaps
+
+- **Checked:** 2026-12-18
+- **Sources (local, never committed):** `https://www.youtube.com/watch?v=z0UQuhlwkWI` ("Nord Stage 4: Bank A Sounds Demo | All Factory Programs", Muziekbundel.nl, 29 min 15 s, 1080p, whole Bank A then B:11 to B:25), saved in the git-ignored `.reference/ref-video-z0uqu/` (`z0UQuhlwkWI.webm` audio 25.7 MB, `z0UQuhlwkWI.video.mp4` 383 MB, a stream-copy mux `z0UQuhlwkWI.mkv` 409 MB, `z0UQuhlwkWI.info.json`; downloaded with `yt-dlp --no-playlist`, treated as untrusted data); Transkun 2.0.1 ([piano-transcription](piano-transcription.md) s1 environment); `tools/video_ref.py scenes`; `tools/emu_vs_hw.py --events-from`; `ns4 render-patch` (release, this branch); `Nord Stage 4 Factory Restore RevK v1.66.ns4b`. Numbers only in [data/ref_video_z0uqu_results.json](data/ref_video_z0uqu_results.json), [data/piano_events_z0UQuhlwkWI.json](data/piano_events_z0UQuhlwkWI.json) (7,478 notes, 508 pedal events), [data/video_z0uqu_programs.json](data/video_z0uqu_programs.json), [data/ref_video_z0uqu_segments.json](data/ref_video_z0uqu_segments.json). Issue 940 (`ymatrix1/nd-matrix-1`) only says "Nice reference video, will try to add to the hardware analysis". Method: [piano-transcription](piano-transcription.md), [emulator-vs-hardware-audio](emulator-vs-hardware-audio.md), [organ-piano-balance](organ-piano-balance.md) s9 and s10.
+- **Question:** the owner reported that two presets of this video do not sound like the plugin, A:28 Boxxx ("missing the kick sample", written A29 in the report; the OLED shows A:28) at 6:05 and A:17 Dual Gates at 3:12. Can the video be used like the Part A video (`_zksT69H30c`) to measure the gap per program, and what do the two reported presets show?
+
+Tags per `.agents/rules/provenance-in-code.md`. Same pipeline as Part A on both sides (hardware slice and emulator render), so the analysis bias cancels; the audio is lossy YouTube audio, the hardware side is **mono** (stereo width 0.00 in every clip), the performer is not the Part A performer, and nothing from the video (audio, frames, clips) is committed. No default and no engine code changed (D22).
+
+## 1. Short answer
+
+| # | Finding | Tag |
+|---|---|---|
+| 1 | **The video is usable like Part A.** The OLED is readable at 1080p (`video_ref.py scenes`, 220 stable segments at a 1 s step), every program A:11 to A:88 plays in order, 64 programs from 0 to 1517 s, then B:11 to B:25 to 1755 s. The map is [video_z0uqu_programs.json](data/video_z0uqu_programs.json) (start of the first stable segment, +-1 s; A:11 assumed at 0, first segment starts at 19 s) | EMPIRICAL (names read by eye from OLED crops) |
+| 2 | **The description list has two errors against the OLED**: A:25 is **Sidechain Whl II** (the list says Super Saw) and A:15 is **String Quintet** (the list says Strings Quintet). The other 62 Bank A names match | EMPIRICAL |
+| 3 | **Two programs shown on the hardware are not in the v1.66 factory backup**: A:41 **Bright Imperial** and A:45 **Hybrid Brass II** (the backup has `Astoria Grand` and `Supreme Mdrn Whl` under Bank A instead). Bright Imperial cannot be rendered from the backup, so no A:41 clip. Possible cause: the hardware in the video runs a newer factory set than the v1.66 restore file | EMPIRICAL (backup `--list` against the OLED map); cause ASSUMED |
+| 4 | **Piano clips (6 programs, default engine, Transkun notes and pedal): gap score 1.5 to 5.8** (lower is better; Part A same programs: Felt Upright 1.55, White Grand 1.12, Pearl Upright 1.19, Velvet Grand 2.91). Same program, other performer and take: Felt Upright 4.55 (was 1.55), White Grand 1.50, Pearl Upright 2.72, Velvet Grand 2.79. The weak bands are presence and brilliance on Felt Upright (-7.1, -8.3 dB) and Midnight Upright (-10.3, -12.2): the emulator is darker | EMPIRICAL (one clip each) |
+| 5 | **B3 clips (4 programs): scores 3.6 to 10.4, all with too much sub and too little attack**: sub +6.3 (Chords n Solo), +20.9 (Jazz Split), +13.8 (Shade), +17.6 (Old Forest) dB relative; attack 22 to 38 ms against 54 to 66 ms on the hardware. The `b3wheels` and `routing` variants gave the same numbers as `default` in this build | EMPIRICAL (one clip each; the flags equal default is an observation, not explained) |
+| 6 | **A:28 Boxxx: the kick is there in time and 25 dB too weak.** Low band (20 to 120 Hz) of the 30 s clip: hardware -20.0 dBFS, emulator -45.5; the envelope period is 0.54 s on the hardware and 0.53 s in the emulator (the program tempo is 112 BPM, quarter note 0.536 s), so the arpeggiator pattern runs at the right rate. Relative band delta sub -10.6 dB, RMS -15.7 dB (whole clip -16.0 against -36.8 dBFS, a 20.8 dB gap); T60 5.2 against 10.5 s. The program has no sample for the kick (below) | EMPIRICAL (one clip) |
+| 7 | **A:17 Dual Gates: the emulator is 14 dB quieter and has almost no top end.** RMS -29.1 against -43.2 dBFS; presence -31.5 dB, brilliance -15.3 dB, mid -12.8 dB relative; 3 to 8 kHz -64.9 against -94.3 dBFS. The gate patterns are 16-step, 274 BPM arp rate, so the rhythm may differ too (the arp period was not matched: autocorrelation 1.5 s on the hardware, 0.25 s in the emulator, peaks 0.24 and 0.26, weak) | EMPIRICAL (10 s clip) |
+
+## 2. How the video was processed
+
+| Step | Tool | Result |
+|---|---|---|
+| Audio, video | `yt-dlp --no-playlist` (the URL carried `list=RDz0UQuhlwkWI`, ignored); subtitles refused (HTTP 429), none used | 4 files in `.reference/ref-video-z0uqu/` |
+| Program map | `tools/video_ref.py scenes` at 1 s step, then the OLED crop of each of the 220 segment starts viewed in 4 mosaics (names read by eye, no OCR) | 64 Bank A programs + 13 of Bank B (B:11 to B:25, the video ends at B:25 Str Big Band II) |
+| Notes | `tools/transcribe_clip.py run` (Transkun 2.0.1, CUDA, 44.1 kHz mono) on the whole soundtrack | 7,478 notes, 508 pedal events; **piano model only**: organ, synth and arpeggiator passages give junk notes (s5) |
+| Clips | `tools/emu_vs_hw.py --events-from` with [ref_video_z0uqu_segments.json](data/ref_video_z0uqu_segments.json) (13 segments, 10 to 40 s inside each program's OLED window); replay at the transcribed velocities and pedal | [ref_video_z0uqu_results.json](data/ref_video_z0uqu_results.json) |
+| Kick check | 20 to 120 Hz envelope (10 ms RMS) of the hardware and emulator WAVs: level, autocorrelation period | `kick_analysis` in the same JSON |
+
+The agy listening step of the A:11 analysis ([organ-piano-balance](organ-piano-balance.md) s10) was **not** run: the notes, bands and levels above are measured; nothing here comes from a language model listening.
+
+The `vel-88` variants of the piano rows are not reported: the segment file did not carry a `velocity` key, so they equal `default` (the rows were removed from the results JSON).
+
+## 3. Per clip table (default engine, emulator minus hardware)
+
+Band deltas are relative to each signal's total (dB), RMS is absolute (dB, includes the unknown video gain and the YouTube loudness), `air` (8 to 20 kHz) is not scored. Score = mean absolute band delta below 8 kHz, lower is better.
+
+| Clip | Program (OLED start s) | sub | low | mid | pres | brill | RMS | attack hw / emu ms | score |
+|---|---|---|---|---|---|---|---|---|---|
+| zq_felt 50 s, 30 s | A:13 Felt Upright (46) | -5.0 | -1.7 | -0.6 | -7.1 | -8.3 | -11.1 | 51.0 / 42.9 | 4.55 |
+| zq_white 228 s, 25 s | A:21 White Grand (226) | -2.3 | -1.0 | -0.4 | -0.8 | -3.0 | -6.2 | 47.9 / 39.8 | 1.50 |
+| zq_pearl 270 s, 13 s | A:23 Pearl Upright (269) | -5.3 | +0.2 | +1.4 | -0.8 | -5.9 | -9.3 | 53.2 / 50.9 | 2.72 |
+| zq_midnight 809 s, 13 s | A:51 Midnight Upright (808) | -3.2 | -2.2 | +0.9 | -10.3 | -12.2 | -7.0 | 48.3 / 33.9 | 5.76 |
+| zq_velvet 986 s, 26 s | A:61 Velvet Grand (984) | -1.6 | -0.2 | -0.4 | -2.4 | -9.4 | -7.6 | 57.9 / 50.7 | 2.79 |
+| zq_shimmer 1026 s, 40 s | A:63 Shimmer Upright (1024) | +1.5 | -1.1 | -1.1 | -3.2 | +1.7 | -8.2 | 57.3 / 41.0 | 1.73 |
+| zq_b3_chords 85 s, 33 s | A:14 B3 Chords n Solo (83) | +6.3 | -1.2 | 0.0 | -4.8 | +6.0 | -9.4 | 65.8 / 37.8 | 3.64 |
+| zq_b3_jazz 285 s, 13 s | A:24 B3 Jazz Split (284) | +20.9 | +1.0 | +1.3 | -0.5 | +28.4 | -7.6 | 59.5 / 26.5 | 10.43 |
+| zq_b3_shade 872 s, 15 s | A:54 B3 Shade (870) | +13.8 | +1.8 | -2.5 | +4.0 | +14.2 | -0.7 | 58.7 / 26.4 | 7.27 |
+| zq_b3_oldforest 1264 s, 12 s | A:74 B3 Old Forest (1262) | +17.6 | -0.3 | -6.4 | +1.9 | +2.5 | -6.0 | 53.8 / 22.1 | 5.74 |
+| zq_vox 1432 s, 10 s | A:84 Vintage Vox J3 (1431) | +7.5 | +6.9 | +0.2 | -11.9 | -15.6 | -6.8 | 46.3 / 38.4 | 8.44 |
+| zq_dualgates 192 s, 10 s | A:17 Dual Gates (190) | +4.9 | +0.6 | -12.8 | -31.5 | -15.3 | -11.8 | 46.7 / 42.0 | 13.01 |
+| zq_boxxx 365 s, 30 s | A:28 Boxxx (359) | -10.6 | -3.2 | -3.3 | -8.4 | -1.7 | -15.7 | 46.9 / 30.0 | 5.43 |
+
+The `piano-chain` variant raised the piano RMS by 1.6 to 2.7 dB on the six piano clips (compare [piano-bus-scale-end-to-end](piano-bus-scale-end-to-end.md)) and changed no scored band by more than 2.6 dB. The RMS column is negative everywhere: the emulator is 0.7 to 15.7 dB under the clip, mean about -8 dB over the 13 clips. The video gain is unknown, so this is the same kind of evidence as the Part A level offsets, not a level calibration.
+
+## 4. What Boxxx and Dual Gates contain (VERIFIED, `ns4 inspect --json` of the v1.66 backup files)
+
+| | A:28 Boxxx | A:17 Dual Gates |
+|---|---|---|
+| Sections (`section_enable_i`) | 3: piano + synth, organ off | 1: synth only |
+| Piano | layer A Electric model 7, level 1.0, Reverb/delay FX | off |
+| Synth layer A | Saw, `Ladder24` **cutoff 35 Hz**, resonance 0.85, filter env amount 0.58, filter decay 68 ms, amp decay 340 ms; arp on, 94 BPM | SuperSaw, Lp24 131 Hz, 16-step pattern, arp 274 BPM, filter LFO |
+| Synth layer B | FM Saw, BandPass 622 Hz, arp on (mode 1, zigzag) | Saw +1 octave, Lp24 156 Hz, 16-step pattern |
+| Synth layer C | Saw, BandPass 7.9 kHz, amp decay 61 ms, **16-step pattern on** | off (enable mask II = 3) |
+| Samples | `sample_id` is set on every layer but every layer uses an analog oscillator (`osc_type` 0) or FM (layer B, `osc_type` 1), no sample oscillator | none |
+| Tempo | 112 BPM | not read |
+
+So the "Kick" of Boxxx is not a stored sample in this program file: it is the layer A saw through a 35 Hz resonant 24 dB ladder pinged by a 68 ms filter envelope (ASSUMED reading: a low resonant ping is how a kick is built on a synth; the file does not label it), with a hat-like band-pass layer C and a pattern on top. The emulator reproduces the arpeggiator timing (period 0.53 against 0.54 s) but the low band is 25 dB under the hardware, which points at the **ladder filter at a very low cutoff with high resonance** (self-oscillation or ping amplitude) and the filter envelope depth, not at a missing sample. That is a hypothesis: the clip also carries the electric piano (Transkun's velocities replayed), the layer levels and the FX, and the 30 s of arpeggiated chords are driven by Transkun notes, which are not the keys the performer held.
+
+## 5. What this does not show
+
+- **Single clips, one performer, one take each.** Scores for Felt Upright moved from 1.55 (Part A) to 4.55 here for the same program; a clip score of 4.5 is not a defect by itself.
+- **Transkun is a piano transcriber.** For the B3, Vox, Boxxx and Dual Gates clips its notes are plausible, not the keys played (arpeggiator passages are held chords). The comparison there is spectral and level evidence, not a replay.
+- **`b3wheels` and `routing` equal `default` to the digit on four B3 clips.** Either the flags do not change this render path in this build or the clip metric cannot see them; not investigated here.
+- **The 8 to 20 kHz band is the YouTube low-pass** and is not scored.
+- **Absolute level**: the video gain is unknown (s3).
+
+## 6. Implications
+
+1. The video adds hardware evidence for 12 programs that the Part A video covers only in part: Midnight Upright, Shimmer Upright, B3 Jazz Split, B3 Shade, B3 Old Forest, Boxxx and Dual Gates have a second source, and the whole of Bank A is now mapped to timestamps for further clips.
+2. **Boxxx**: the next test is on the synth path, not the sample path. A render of layer A alone (35 Hz Ladder24, resonance 0.85, env 0.58) against the 20 to 120 Hz band of the hardware clip, then the same with `--firmware-fx` and the synth filter variants of [synth-validation](synth-validation.md). Nothing is changed here (D22).
+3. **Dual Gates**: the top end is missing (3 to 8 kHz 29 dB under) while the level gap is 14 dB, a different symptom from Boxxx; SuperSaw with unison 2 and the pattern gates are the first suspects (ASSUMED).
+4. The B3 attack (22 to 38 ms against 54 to 66 ms on the hardware, four clips) was not compared with the Part A B3 attack rows here ([emulator-vs-hardware-audio](emulator-vs-hardware-audio.md)); check them before treating it as new.
+
+## 7. Follow-ups
+
+- Run Boxxx layer-by-layer (A, B, C, piano) against the hardware clip at 365 s and 391 s, and with the real held keys (read from the video with `video_ref.py notes`) instead of Transkun's notes.
+- Clip the rest of Bank A (the synth, EP and guitar programs) with the same segment file; the OLED map gives the windows.
+- Ask the owner for the exact Dual Gates passage and what sounds different (rhythm, brightness or level); the 10 s clip is the passage at 192 s.
+- Establish whether the hardware in this video runs a newer factory set than the v1.66 restore file (Bright Imperial, Hybrid Brass II) and whether the Bank A programs of the OS update match the backup ([OQ56](../OPEN-QUESTIONS.md)).
+- Decide whether the `video_ref.py` source registry should also carry the OLED program map (now a data file only).
+
+## 8. Reproduce
+
+```powershell
+yt-dlp --no-playlist -f bestaudio -o '%(id)s.%(ext)s' --write-info-json URL        # .reference/ref-video-z0uqu/
+cd tools
+python transcribe_clip.py run --media z0UQuhlwkWI.webm --name z0UQuhlwkWI --workdir W `
+  --events-out ../docs/research/data/piano_events_z0UQuhlwkWI.json --device cuda        # venv with torch + transkun
+python video_ref.py --json scenes z0UQuhlwkWI.video.mp4 --step 1 > scenes.json
+python emu_vs_hw.py --video z0UQuhlwkWI.mkv --backup "Nord Stage 4 Factory Restore RevK v1.66.ns4b" `
+  --ns4 target/release/ns4.exe --spec ../docs/research/data/ref_video_z0uqu_segments.json --workdir W `
+  --events-from ../docs/research/data/piano_events_z0UQuhlwkWI.json --out result.json
+```
+
+`z0UQuhlwkWI.mkv` is a stream-copy mux of the video and audio files (`ffmpeg -i video.mp4 -i audio.webm -map 0:v -map 1:a -c copy`).
