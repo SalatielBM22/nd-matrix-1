@@ -104,7 +104,7 @@ def test_float32_round_to_nearest_does_not_reproduce_the_register_form() -> None
     wrong = 0
     for n in range(50):
         w = m.f32(m.f32(w * m.f32(m.SMOOTHER_POLE)) + m.f32(t * m.f32(m.SMOOTHER_GAIN)))
-        wrong += struct_bits(w) != struct_bits(m.step_model_words(20, 20, 0, 50)[n][0])
+        wrong += struct_bits(w) != m.step_model_words(20, 20, 0, 50)[n][0]
     assert wrong > 5
 
 
