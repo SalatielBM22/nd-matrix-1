@@ -8,7 +8,7 @@
 //! a band is its share of the Hann periodogram power in dB re the 20 Hz..20 kHz total; the
 //! centroid is the power-weighted mean frequency over the same range.
 
-use crate::band_response::power_spectrum;
+use crate::band_response::power_spectrum_padded;
 
 /// Band edges in Hz: sub, low, mid, presence, brilliance, air (the `video_ref.py` bands).
 pub const BANDS_HZ: [f64; 7] = [20.0, 120.0, 400.0, 1_500.0, 3_000.0, 8_000.0, 20_000.0];
@@ -94,7 +94,7 @@ pub fn measure(left: &[f32], right: &[f32], rate: f64) -> Metrics {
     if n < 2 {
         return m;
     }
-    let p = power_spectrum(&mono);
+    let p = power_spectrum_padded(&mono);
     let bin_hz = rate / (2 * p.len()) as f64;
     let (mut total, mut weighted, mut bands) = (0.0f64, 0.0f64, [0.0f64; 6]);
     for (k, pw) in p.iter().enumerate() {
@@ -209,6 +209,25 @@ mod tests {
         assert!((d.rms_db - 6.02).abs() < 0.1, "{}", d.rms_db);
         assert!((d.centroid_hz - 1_700.0).abs() < 60.0, "{}", d.centroid_hz);
         assert!(d.max_band_db > 30.0);
+    }
+
+    /// A note-off at 2.083 s that switches the tone from 1 kHz to 4 kHz: the centroid must not
+    /// depend on the host rate (the old power-of-two cut dropped the release at 44.1 kHz).
+    #[test]
+    fn centroid_of_a_changing_spectrum_is_the_same_at_every_rate() {
+        let c = |rate: f64| {
+            let n = (ANALYSIS_SECONDS * rate) as usize;
+            let x: Vec<f32> = (0..n)
+                .map(|i| {
+                    let t = i as f64 / rate;
+                    let f = if t < 2.083 { 1_000.0 } else { 4_000.0 };
+                    0.3 * (std::f64::consts::TAU * f * t).sin() as f32
+                })
+                .collect();
+            measure(&x, &x, rate).centroid_hz.unwrap()
+        };
+        let (a, b, d) = (c(44_100.0), c(48_000.0), c(96_000.0));
+        assert!((a - b).abs() < 80.0 && (d - b).abs() < 80.0, "{a} {b} {d}");
     }
 
     #[test]

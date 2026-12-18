@@ -9,9 +9,9 @@ Tags follow `.agents/rules/provenance-in-code.md`. This note changes no default 
 ## 1. Short answer
 
 1. **Seven things matter beyond a few programs.** In order of how many of the 384 factory programs they move by more than 3 dB RMS or 500 Hz centroid: piano level path (`--piano-slew-fw`, 140 programs, about -14.5 dB), synth filter gain and oracle P rows (78 and 67, about +2.6 dB), FX defaults from the ARM table (55), organ level `K` (23 of 44 organ programs, -6.8 dB), the ARM ADR law (21), organ tone banks (17) and FM operators (16). Table in section 3.
-2. **Not a flag, and the largest objective defect: the default render depends on the host sample rate.** At 96 kHz, 24 programs change by more than 3 dB or 500 Hz against the same program at 48 kHz (145 by more than 1 dB or 250 Hz); at 44.1 kHz 5 do (26). Largest: J3 Soul Lead +10.7 dB, Dramatic Opening +9.2 dB, Classic Wah Clav -7.4 dB. Attribution in section 5: 13 of the 24 vanish with the pre-D173 FX ports, 18 with `--legacy-all` (3 others appear under it). The hardware has one rate, so no clip is needed to call this a defect.
+2. **Not a flag, and the largest objective defect: the default render depends on the host sample rate.** At 96 kHz, 24 programs change by more than 3 dB or 500 Hz against the same program at 48 kHz (145 by more than 1 dB or 250 Hz); at 44.1 kHz 1 does (10). Largest: J3 Soul Lead +10.7 dB, Dramatic Opening +9.2 dB, Classic Wah Clav -7.4 dB. Attribution in section 5: 13 of the 24 vanish with the pre-D173 FX ports, 18 with `--legacy-all` (3 others appear under it). The hardware has one rate, so no clip is needed to call this a defect.
 3. **Two big level questions have two hardware-faithful answers that disagree.** The firmware-faithful piano path (`--piano-slew-fw`) is 8.1 dB under the Velvet clip, the default is 8.5 dB over it. The firmware-faithful organ chain (`--organ-level chain`) is 13.4 dB under the B3 clip, the default is 2.8 dB under it, while the LLE lane says the default is 12 to 14 dB hot. The missing term lies between the DSP lane and the clip, so neither flips on evidence (OQ20, OQ24, [organ-level-per-engine](organ-level-per-engine.md)).
-4. **Several flags are dead under the default chain** (zero programs move): `--filter-engine firmware` (the strip chain already runs the firmware filter, `synth/render.rs:601`), `--organ-level firmware`, `--synth-res-smooth`, `--b3-tail on`, `--farfisa-processor on`, `--fx-idle-skip`, `--fx-pump-clock-law` and `--synth-sustain-pedal` in this sweep (the last three need a master clock, a perf scenario or a pedal event the sweep does not send). The GUI/CLI labels of the first four overstate what they do.
+4. **Several flags are dead under the default chain** (zero programs move): `--filter-engine firmware` (the strip chain already runs the firmware filter, `synth/render.rs:601`), `--organ-level firmware`, `--synth-res-smooth`, `--farfisa-processor on`, `--fx-idle-skip`, `--pump-clock-law` and `--synth-sustain-pedal` in this sweep (the last three need a master clock, a perf scenario or a pedal event the sweep does not send). The GUI/CLI labels of the first three may overstate what they do. `--b3-tail on` is not in this list: the organ constructor already starts with the tail on, so `on` compares the default with itself; the audited control is `--b3-tail off` (variant `b3_tail_off`).
 5. **No NaN, no Inf, no panic, no silent program** in 384 programs and 39 flags (about 18,000 renders). The output is clamped at exactly 1.0: nothing is above 0 dBFS, but 9 programs reach full scale on a four-note chord at velocity 100 and 86 on an 11-note chord at velocity 127 (B3 Shade: 9.6 % of the samples). The hardware clips peak at -2.9 to -11.6 dBFS. No firmware master limiter word is known (section 6).
 6. **Already default, nothing left**: synth and piano layer level `(v/127)^2` (D87, D281), arpeggiator walk and gate (D166, D168), morph law (D159, D166), piano Touch curves (D165), synth velocity law (D142), FX parity ports and LP24 amp (D173, D325), Ladder24 law (see section 7). These are in [firmware-flag-audit](firmware-flag-audit.md) s2 and were not re-measured except as part of `--firmware-all`.
 
@@ -36,9 +36,10 @@ Limits: one note set per program; no wheel, aftertouch, pedal or master-clock in
 | 1 | `--piano-slew-fw` (and with `--firmware-piano-chain`: 140 / 12.2) | MIXED | 140 | 148 | 14.5 / 18.7 | Velvet score +0.07, RMS +8.5 dB default, -8.1 dB flagged | Level only (shape unchanged). The hardware sits between: the two-clip conflict of D72. BLOCKED on OQ20 |
 | 2 | `--synth-filter-gain` | MIXED | 78 | 207 | 2.6 / 5.5 | Smooth Lead 0.00, A:25 +0.40 | Oracle P rows for the filter gain; no clip improves |
 | 3 | `--synth-oracle` (coupled P + unison weights) | MIXED | 67 | 142 | 2.7 / 8.0 | Smooth Lead 0.00, A:25 +0.12 | Same family as 2 |
-| 4 | `--fx-defaults-firmware` | VERIFIED | 55 | 341 | 0.8 / 5.0, centroid up to 1.46 kHz | Vox **+1.13**, others 0.0 to +0.14 | Words VERIFIED (D101), no init-patch clip (OQ34); one clip worse |
+| 4 | `--fx-defaults-firmware` | VERIFIED | 55 | 341 | 0.8 / 5.0, centroid up to 1.46 kHz | Vox **+1.13**, others 0.0 to +0.14 | Words VERIFIED (D101), no init-patch clip (OQ34); one clip worse. The sweep loads each program first, so the flag overwrites its saved FX settings with all eight table values: the 55 programs and the Vox +1.13 measure a preset reset, not only the constructor defaults (seven of the eight are already adopted; the remaining difference is the `reverb_mix` default, not measured separately) |
 | 5 | `--organ-level chain` | MIXED | 23 | 32 | 6.8 / 11.0 | B3 **-4.13** (RMS -13.4 dB), Vox +0.05 (RMS -6.0), Pipe +0.26 | The verified chain level; 23 of the 44 organ programs; see 3.2 |
 | 6 | `--synth-fw-adr-law` | MIXED | 21 | 258 | 0.8 / 4.1, centroid up to 3.8 kHz | Smooth Lead +0.11, A:25 -0.07 | ARM ADR law; 258 programs move a little, 21 a lot |
+| 7a | `--b3-tail off` (ablation; the default is on) | MIXED | 9 | 19 | 2.1 / 6.7 | no change on the B3 clip (its tail is already on) | Switches the B3 wheel bank to the version without tail; organ programs only |
 | 7 | `--tone-source firmware` (organ banks) | MIXED | 17 | 27 | 3.4 / 18.3 | B3 -1.00, Vox -0.64 (RMS **+10.5 dB**), Pipe 0.00 | Better shape on B3 and Vox, Vox 10 dB too loud |
 | 8 | `--synth-fw-fm` | ASSUMED | 16 | 23 | 5.6 / 12.4 | no FM clip | 16 of the 25 FM programs; level unvalidated (D305) |
 | 9 | `--tone-source b3wheels` | MIXED | 13 | 16 | 5.5 / 20.9 | B3 0.00, Vox -0.64, Pipe **+1.28** | No B3 gain, Pipe worse |
@@ -65,7 +66,7 @@ Limits: one note set per program; no wheel, aftertouch, pedal or master-clock in
 | `--mod-fx-laws` | 0 | 8 | median 0.15 dB |
 | `--b3-percussion-gain on` | 0 | 5 | median 1.4 dB |
 | `--mod1-unit-calls` | 0 | 4 | 0.18 dB |
-| **Dead under the default chain** (0 moved): `--filter-engine firmware`, `--organ-level firmware`, `--synth-res-smooth`, `--b3-tail on`, `--farfisa-processor on`, `--fx-idle-skip`, `--pump-clock-law`, `--synth-sustain-pedal` | 0 | 0 | see section 1 item 4 for the reasons; `b3_tail`, `farfisa_processor` and `organ_level_firmware` were not traced to a cause here (the first two may need the OS image of `b3_bass_firmware_status`) |
+| **Dead under the default chain** (0 moved): `--filter-engine firmware`, `--organ-level firmware`, `--synth-res-smooth`, `--farfisa-processor on`, `--fx-idle-skip`, `--pump-clock-law`, `--synth-sustain-pedal` | 0 | 0 | see section 1 item 4 for the reasons; `farfisa_processor` and `organ_level_firmware` were not traced to a cause here (`farfisa_processor` may need the OS image of `b3_bass_firmware_status`). `--b3-tail on` equals the default (constructor `b3_tail: true`), so it is not a dead flag; its ablation `--b3-tail off` is variant `b3_tail_off` |
 
 ### 3.2 Reading the two level rows
 
@@ -89,10 +90,10 @@ Two readings. (1) The B3 clip is the only one where a firmware flag buys a large
 
 | Host rate | Programs flagged (>1 dB or >250 Hz) | Over (>3 dB or >500 Hz) | Median \|ΔRMS\| dB | Median \|Δcentroid\| Hz |
 |---|---|---|---|---|
-| 44.1 kHz | 26 of 384 | 5 | 0.17 | 37 |
+| 44.1 kHz | 10 of 384 | 1 (Danceflr Peak MW) | 0.17 | 8 |
 | 96 kHz | 145 of 384 | 24 | 0.58 | 22 |
 
-By family at 96 kHz (flagged): synth 38 of 90, piano+synth 64 of 173, piano 29 of 77, organ+piano+synth 8 of 16, organ 5 of 12, organ+synth 1 of 10, organ+piano 0 of 6. The air band is excluded from no number here: the median band change is 0.2 to 1.6 dB per band at 96 kHz and 0.3 to 2.6 dB at 44.1 kHz, so part of it is the band edges and the 20 kHz analysis limit (resampling, expected); the 24 programs below are not.
+By family at 44.1 kHz (flagged): synth 3, piano+synth 5, piano 2. By family at 96 kHz (flagged): synth 38 of 90, piano+synth 64 of 173, piano 29 of 77, organ+piano+synth 8 of 16, organ 5 of 12, organ+synth 1 of 10, organ+piano 0 of 6. The air band is excluded from no number here: the median band change is 0.2 to 1.6 dB per band at 96 kHz and 0.1 to 0.5 dB at 44.1 kHz, so part of it is the band edges and the 20 kHz analysis limit (resampling, expected); the 24 programs below are not.
 
 **Attribution of the 24 programs over the criterion at 96 kHz** (the same renders with the base changed, `fw_parity_sweep --base-flags`, rate renders only):
 
@@ -104,6 +105,8 @@ By family at 96 kHz (flagged): synth 38 of 90, piano+synth 64 of 173, piano 29 o
 | `--legacy-all` | 6 |
 
 Reading the table by program: the D173 firmware FX ports (delay laws and time, compressor, Mod 1, EQ) carry the rate dependence of 13 programs (Bubbles Mk I, Classic Wah Clav, Stereo Wah Clav, Jazz Guitar II, Arctic Choir Whl, PWM and Noise, Big White Scape, PineScape Synth, Time Warp Saw, Modern Descender, and Cool Vibe, Crackle n Pd Whl, EP Steps, which show another rate dependence under `--legacy-all`). Other defaults (arpeggiator, morph, routing, velocity laws, strip chain) carry 8 more (Mega Line Whl, FM Cloud Whl, Danceflr Peak MW, Dramatic Opening, Statement Syn Bs, Fresh Air Keys, Long EP Ondre J, ZigZag Arp J3; all clear under `--legacy-all`). Three programs stay over under every base (J3 Soul Lead, Silent Upright, Vintage Strings). `fx/firmware_fx.rs` documents that the firmware EQ recurrence runs at the engine rate (the firmware's is 43,402 Hz), so tone-stack frequencies scale with the host rate, and that the Mod 1 LFO runs at the firmware frame rate. Which stage does what per program is not resolved here (follow-up 1, OQ58).
+
+A first run of this audit reported 26 flagged and 5 over programs at 44.1 kHz; that was a measurement defect (the periodogram cut the 44.1 kHz window to 65,536 frames, 1.49 s, dropping the release), fixed by zero padding the full window (`power_spectrum_padded`) and re-measured. 48 and 96 kHz were unaffected (their windows are exact powers of two).
 
 ## 6. Output health
 
@@ -153,7 +156,7 @@ The organ is velocity-insensitive (right for tonewheels and pipes). The piano ra
 3. **Organ level (bean ns4-b1e0):** trace the term between the PNO lane and the clips (FX core 2 input, OQ24); Farfisa ignores the level law.
 4. **Synth P rows and filter gain (bean ns4-85lr):** find or record one hardware clip that separates `--synth-filter-gain` and `--synth-oracle` from the default (rows 2 and 3), or retire them as research aids.
 5. **FX defaults (bean ns4-3o4j):** init-patch clip for `--fx-defaults-firmware` (OQ34); Vox gets +1.13 worse today.
-6. **Dead flags and labels (bean ns4-juei):** make `--filter-engine firmware`, `--organ-level firmware`, `--synth-res-smooth`, `--b3-tail`, `--farfisa-processor` either do something under the default chain or say so in `--help` and the GUI.
+6. **Dead flags and labels (bean ns4-juei):** make `--filter-engine firmware`, `--organ-level firmware`, `--synth-res-smooth`, `--farfisa-processor` either do something under the default chain or say so in `--help` and the GUI.
 7. **Master stage (bean ns4-f9dk):** search the ARM and FX images for a master limiter or soft clip word; if none, decide whether the engine's hard clamp should be a model of the hardware output stage.
 8. Re-run the clip comparison on the six Part A clips whose slices are not local (Farfisa, Felt, White Grand, Pearl, four more synth leads) when the video is available, to add clip evidence for rows 5 to 8.
 9. Extend the sweep with a wheel, aftertouch, sustain pedal and Master Clock input, so the morph, sustain and PUMP paths move (the dead rows of 3.1 are partly a limit of the input).
@@ -163,13 +166,18 @@ The organ is velocity-insensitive (right for tonewheels and pipes). The piano ra
 ```powershell
 $env:CARGO_TARGET_DIR='C:\tmp\target-fwaudit'
 cargo +1.100.0 build --release -p nord-tools --bin fw_parity_sweep
+cargo +1.100.0 build --release -p nord-core --bin ns4
+$t = "$env:CARGO_TARGET_DIR\release"
 $bk = '.reference\Nord Stage 4 Factory Restore RevK v1.66.ns4b'
-target\release\fw_parity_sweep.exe $bk --jobs 24 --every 3 --skip 0 --rates 44100,96000 --velocities 40,127 > s0.jsonl   # skip 1 and 2 for the rest
-target\release\fw_parity_sweep.exe $bk --variants none --notes 36,43,48,52,55,60,64,67,72,76,84 --velocity 127 > stress.jsonl
-target\release\fw_parity_sweep.exe --list-variants > variants.json
+foreach ($k in 0,1,2) { & "$t\fw_parity_sweep.exe" $bk --jobs 24 --every 3 --skip $k --rates 44100,96000 --velocities 40,127 > "s$k.jsonl" }
+Get-Content s0.jsonl, s1.jsonl, s2.jsonl | Set-Content all.jsonl
+& "$t\fw_parity_sweep.exe" $bk --variants none > chord.jsonl
+& "$t\fw_parity_sweep.exe" $bk --variants none --notes 36,43,48,52,55,60,64,67,72,76,84 --velocity 127 > stress.jsonl
+& "$t\fw_parity_sweep.exe" --list-variants > variants.json
 uv run python tools/fw_parity_audit.py hw-spec --variants variants.json --ids organ_b3 organ_vox organ_pipe piano_dry synth_lead super_lp24_sidechain --out spec.json
-uv run python tools/fw_parity_audit.py table all.jsonl --variants variants.json --hw hw-results.json --stress stress.jsonl --out table.json --csv programs.csv
+uv run python tools/emu_vs_hw.py --video <Part A .webm> --backup $bk --ns4 "$t\ns4.exe" --spec spec.json --workdir <dir with <clip>/hw.wav and events.json> --confirmed-only --out hw-results.json
+uv run python tools/fw_parity_audit.py table all.jsonl --variants variants.json --hw hw-results.json --chord chord.jsonl --stress stress.jsonl --out table.json --csv programs.csv
 uv run python tools/fw_parity_audit.py provenance --out provenance.csv
 ```
 
-`emu_vs_hw.py --spec spec.json --workdir <dir with <clip>/hw.wav and events.json> --confirmed-only --out hw-results.json` produces the clip scores.
+`emu_vs_hw.py` needs `--video` and `--backup` to exist even when the hardware slices and note events are cached in the work dir.
