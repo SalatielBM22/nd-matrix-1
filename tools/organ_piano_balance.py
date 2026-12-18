@@ -27,6 +27,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import statistics
 import subprocess
 import sys
@@ -157,6 +158,7 @@ def list_programs(ns4: Path, root: Path) -> list[dict]:
 def lle_lane(prog: Path, work: Path, args: argparse.Namespace) -> float | None:
     """Host level of the LLE for the program's organ (DAC terms), None when it stays silent."""
     outdir = work / "out"
+    shutil.rmtree(outdir, ignore_errors=True)  # a failed run must not read an old WAV
     _run(
         [
             sys.executable,
