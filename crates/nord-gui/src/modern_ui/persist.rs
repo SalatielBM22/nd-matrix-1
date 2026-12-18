@@ -206,7 +206,8 @@ pub fn stored_ui_scale(path: &Path) -> Option<f32> {
 
 /// Writes only the UI scale into `path`, keeping every other saved preference (read-modify-write).
 pub fn store_ui_scale(path: &Path, scale: f32) -> Result<(), String> {
-    let mut prefs = load_from(path).unwrap_or_default();
+    // A missing file starts from the app defaults (not `Default`, which turns auto-load off).
+    let mut prefs = load_from(path).unwrap_or_else(|| snapshot(&ModernUiState::new(true), None));
     prefs.ui_scale = scale.clamp(0.85, 1.40);
     save_to(path, &prefs)
 }
@@ -279,6 +280,10 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("ndm1-scale-test-{}", std::process::id()));
         let path = dir.join("modern_ui.json");
         assert_eq!(stored_ui_scale(&path), None, "no file, no scale");
+        store_ui_scale(&path, 1.08).expect("store without a file");
+        let fresh = load_from(&path).unwrap();
+        assert!(fresh.auto_load_banks && fresh.next_user_seq >= 1);
+        let _ = std::fs::remove_file(&path);
 
         let mut s = ModernUiState::new(true);
         s.toggle_favorite("A:14");

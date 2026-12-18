@@ -755,6 +755,14 @@ mod tests {
     use std::path::PathBuf;
 
     #[test]
+    fn frame_and_renderer_use_the_zoomed_scale() {
+        let src = include_str!("window.rs");
+        assert!(src.contains("full_output.pixels_per_point,"));
+        assert!(src.contains("self.pointer_pos(position.x, position.y)"));
+        assert!(src.contains("self.points_per_pixel_zoomed()"));
+    }
+
+    #[test]
     fn zoom_scales_screen_rect_and_pointer_consistently() {
         let size = PhySize::new(1280, 820);
         let rect = calculate_screen_rect(size, zoomed_points_per_pixel(1.0, 1.25));

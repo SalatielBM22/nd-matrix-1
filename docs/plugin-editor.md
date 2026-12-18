@@ -39,6 +39,8 @@ The menus (SHIFT + Program 1..8 on the OLED) are automatable too. In the host's 
 
 ## Text size (issue #592)
 
+This paragraph describes the older baked-panel editor; for the Modern UI editor see the next section, which supersedes the keys and zoom statements here.
+
 The editor has the same text size option as the standalone app: `Ctrl +` / `Ctrl -` / `Ctrl 0` (some hosts keep these keys for themselves) and the `A-` `NNN%` `A+` pills in the top bar, 100 to 200 %. The size is read from `ns4/config.json` (`text_scale_percent`) when the editor opens and written on every change, so a new instance opens at the last size; it is a per-user setting, not part of the plugin state or a host parameter. It scales the top bar and the Studio Settings window, makes the top bar taller (`size_for_width` adds the scaled height and a minimum width that holds the bar, the aspect lock is unchanged); a new size, or a saved size at open, asks the host for the matching window (same width; the host may refuse)  and magnifies the plate: the `FIT` view shows it at the chosen factor from the left edge, and the usual pan, `+` / `-` and `1`-`5` move around. egui's zoom factor is not used (`egui_baseview` ignores it for layout). Tests: `crates/nord-plugin/src/editor/text_scale_tests.rs`. Not checked in a DAW host.
 
 ### Modern UI editor text size (bean ns4-u1rh)

@@ -183,7 +183,9 @@ pub(super) fn save_text_size(st: &mut EditorState, ctx: &Context) {
         return;
     }
     if let Some(path) = &st.prefs_path {
-        let _ = nord_gui::modern_ui::persist::store_ui_scale(path, st.modern.ui_scale);
+        if nord_gui::modern_ui::persist::store_ui_scale(path, st.modern.ui_scale).is_err() {
+            return; // retry on a later frame
+        }
     }
     st.saved_scale = st.modern.ui_scale;
 }
