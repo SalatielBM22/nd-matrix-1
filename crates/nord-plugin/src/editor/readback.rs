@@ -338,3 +338,43 @@ mod tests {
         assert_eq!(fx_focus_layer(5, false), 5, "Grp S");
     }
 }
+
+/// Host values of the controls only the modern GUI keeps (TRANSP, LAYER SCENE, SPLIT): without
+/// this a project load or automation moves the sound but not the chips, and the next click
+/// writes from the stale value (transpose restored to +5 would step to +1).
+pub fn sync_modern_from_params(
+    idx: &ParamIndex,
+    modern: &mut nord_gui::modern_ui::ModernUiState,
+    s: &mut Stage4PanelState,
+) {
+    if let Some(v) = idx.plain("prog_transpose") {
+        modern.transpose = (v.round() as i32).clamp(-6, 6) as i8;
+    }
+    if let Some(v) = idx.plain("layer_scene_ii") {
+        modern.scene_ii = v >= 0.5;
+    }
+    if let Some(v) = idx.plain("split_enabled") {
+        s.split_active = v >= 0.5;
+    }
+}
+
+#[cfg(test)]
+mod modern_sync_tests {
+    use super::*;
+    use crate::params::Stage4Params;
+
+    #[test]
+    fn modern_only_controls_follow_the_host_defaults() {
+        let p = Stage4Params::default();
+        let idx = ParamIndex::new(&p);
+        let mut modern = nord_gui::modern_ui::ModernUiState::new(true);
+        let mut s = Stage4PanelState::default();
+        modern.transpose = 4;
+        modern.scene_ii = true;
+        s.split_active = true;
+        sync_modern_from_params(&idx, &mut modern, &mut s);
+        assert_eq!(modern.transpose, 0);
+        assert!(!modern.scene_ii);
+        assert!(!s.split_active);
+    }
+}

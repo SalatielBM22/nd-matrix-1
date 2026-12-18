@@ -18,8 +18,6 @@ use nord_gui::audio::AudioCommand;
 const RATE: f32 = 48_000.0;
 /// 0.6 s: longer than the 0.4 s delay, so the first repeat is inside the render.
 const FRAMES: usize = 28_800;
-/// Piano A is the third layer (host layer numbers are 1-based).
-const PIANO_A: u8 = 3;
 
 fn float(plain: f32, min: f32, max: f32) -> FloatParam {
     FloatParam::new("t", plain, FloatRange::Linear { min, max })
@@ -61,8 +59,11 @@ fn render(cmds: &[AudioCommand]) -> Vec<[f32; 2]> {
                 w.host_id()
             );
         }
-        for w in writes.iter().filter(|w| w.layer == Some(PIANO_A)) {
-            apply(&mut params.layer_fx.layers[usize::from(PIANO_A) - 1], w);
+        // Every addressed layer gets its writes, so a leak between layers would be heard.
+        for w in writes.iter().filter(|w| w.family.starts_with("fx_")) {
+            if let Some(n) = w.layer.filter(|n| (1..=7).contains(n)) {
+                apply(&mut params.layer_fx.layers[usize::from(n) - 1], w);
+            }
         }
     }
     let mut engine = Stage4Engine::new(RATE);

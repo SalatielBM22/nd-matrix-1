@@ -123,7 +123,9 @@ pub fn render_effects_bay(
         });
         ui.separator();
 
-        ui.scope(|ui| {
+        // Greyed and not editable while bypassed: an edit then would be lost when the saved
+        // Delay / Reverb values come back on switch-on.
+        ui.add_enabled_ui(modern.fx_enabled, |ui| {
             if !modern.fx_enabled {
                 ui.multiply_opacity(0.42);
             }
