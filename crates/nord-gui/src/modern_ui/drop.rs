@@ -97,8 +97,6 @@ fn load_program_from_bytes(
             }
             let name = prog.name.clone();
             state.apply_program(&prog);
-            // A bypass snapshot belongs to the program it was taken from.
-            modern.fx_bypass_saved = None;
             audio.send_command(AudioCommand::LoadProgram(Box::new(prog)));
             modern.show_toast(format!("Loaded program: {name}"), now);
         }

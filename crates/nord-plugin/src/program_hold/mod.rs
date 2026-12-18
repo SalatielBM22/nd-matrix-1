@@ -269,4 +269,20 @@ mod tests {
         );
         assert!(h.owned_by_program(Group::Firmware), "firmware stays held");
     }
+
+    #[test]
+    fn rack_power_does_not_release_the_program_owned_fx_extra_group() {
+        let p = bound();
+        let h = &p.program_hold;
+        h.hold(Group::PROGRAM);
+        h.observe();
+        assert!(h.owned_by_program(Group::LayerFxExtra));
+        // The host switches a rack off: that is a bypass, not an edit of the program's FX extras.
+        h.set_test_value("fxx_rack_on_3", 0.0);
+        h.observe();
+        assert!(
+            h.owned_by_program(Group::LayerFxExtra),
+            "rack power released the loaded FX-extra settings"
+        );
+    }
 }

@@ -7,6 +7,7 @@ use std::f32::consts::TAU;
 
 mod amp_eq;
 mod biquad;
+mod bypass;
 mod delay;
 mod firmware_fx;
 mod firmware_fx_ports;
@@ -119,6 +120,8 @@ mod tests_amp_golden;
 mod tests_apan_golden;
 #[cfg(test)]
 mod tests_biquad_golden;
+#[cfg(test)]
+mod tests_bypass;
 #[cfg(test)]
 mod tests_cabinet_golden;
 #[cfg(test)]
@@ -356,6 +359,9 @@ pub struct LayerFxChain {
     pub reverb_variation: bool,
     /// Skips this chain's reverb (the engine sets it while Reverb GLOBAL mode is active, manual p.52).
     pub bypass_reverb: bool,
+    /// Rack bypass (`FX on` off): the dry input passes after a 5 ms fade and the effect state is
+    /// left untouched, so switching back resumes the rack as it was. Default `false` (bit-identical).
+    pub bypass: bool,
     pub morph: FxMorphSet,
     /// Firmware stages of the chain (`FirmwareFx::DEFAULT`: amp and Mod 2; the delay, compressor,
     /// reverb, Mod 1 and EQ ports are opt-in). Mod 2 runs only for chains with the raw words.
@@ -415,6 +421,7 @@ pub struct LayerFxChain {
     pump_clock_word: u32,
     /// Opt-in skip of the rack while its layer is silent (`set_idle_skip`), default off.
     idle: idle_skip::IdleSkip,
+    bypass_ramp: bypass::BypassRamp,
     dyn1: mod1_dynamic::Mod1Dyn,
     spin: mod2_spin::SpinState,
     mod1_phase: f32,
@@ -512,6 +519,8 @@ impl LayerFxChain {
             reverb_variation: false,
             reverb_mix: 0.15,
             bypass_reverb: false,
+            bypass: false,
+            bypass_ramp: bypass::BypassRamp::new(sample_rate),
             morph: FxMorphSet::default(),
             firmware_fx: FirmwareFx::DEFAULT,
             delay_rate_raw: None,
@@ -660,6 +669,12 @@ impl LayerFxChain {
         self.fw_rate_match.is_some()
     }
 
+    /// Share of the last frame that went through the rack: `1.0` on, `0.0` bypassed, fading in between
+    /// (the 5 ms bypass ramp). The engine uses it to keep a bypassed layer out of the shared reverb.
+    pub fn wet_share(&self) -> f32 {
+        self.bypass_ramp.wet()
+    }
+
     /// Processes a single stereo frame `[left, right]` through all 5 layer FX stages at `bpm`.
     pub fn process_frame_with_bpm(&mut self, frame: [f32; 2], bpm: f32) -> [f32; 2] {
         if self.firmware_fx.pump_clock_law {
@@ -670,11 +685,21 @@ impl LayerFxChain {
                 fw_pump_clock::arm_increment(f64::from(bpm)),
             );
         }
+        let wet = self.bypass_ramp.advance(self.bypass);
+        if wet == 0.0 {
+            return frame;
+        }
         if self.idle.skips(frame) {
             return [0.0, 0.0];
         }
-        let out = self.process_frame_stages(frame, bpm);
+        let mut out = self.process_frame_stages(frame, bpm);
         self.idle.observe(frame, out);
+        if wet < 1.0 {
+            out = [
+                frame[0] + wet * (out[0] - frame[0]),
+                frame[1] + wet * (out[1] - frame[1]),
+            ];
+        }
         out
     }
 

@@ -271,6 +271,9 @@ impl Stage4PanelState {
         self.synth_waveform = prog.synth.layer_a.waveform;
         self.synth_filter_model = prog.synth.layer_a.filter_model;
 
+        // The focus below moves off a GROUP / GLOBAL tab; the engine ends the modes on load too.
+        self.fx_ui.clear_sharing();
+
         // Global / FX focus on first active primary section
         self.fx_focus = if self.synth_a_active {
             2
@@ -336,6 +339,15 @@ impl Stage4PanelState {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn loading_a_program_ends_group_and_global_with_the_focus_change() {
+        let mut s = Stage4PanelState::default();
+        crate::modern_ui::fx_modes::select_tab(&mut s, crate::modern_ui::fx_modes::TAB_GRP_S);
+        assert!(s.fx_ui.sharing().any());
+        s.apply_program(&nord_core::cbin::ProgramDecoded::default());
+        assert!(!s.fx_ui.sharing().any(), "modes outlived the tab");
+    }
+
     use super::*;
 
     #[test]

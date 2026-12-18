@@ -245,6 +245,13 @@ fxx_mod2_amount_4|cont|0.503937
 fxx_mod2_amount_5|cont|0.503937
 fxx_mod2_amount_6|cont|0.503937
 fxx_mod2_amount_7|cont|0.503937
+fxx_rack_on_1|1|1.000000
+fxx_rack_on_2|1|1.000000
+fxx_rack_on_3|1|1.000000
+fxx_rack_on_4|1|1.000000
+fxx_rack_on_5|1|1.000000
+fxx_rack_on_6|1|1.000000
+fxx_rack_on_7|1|1.000000
 fxy_delay_beats_1|17|0.000000
 fxy_delay_beats_2|17|0.000000
 fxy_delay_beats_3|17|0.000000

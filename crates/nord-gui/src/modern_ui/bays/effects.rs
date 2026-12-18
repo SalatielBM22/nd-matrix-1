@@ -3,6 +3,7 @@
 use super::{bay_card, spaced_knob_row};
 use crate::audio::{AudioCommand, AudioHandle, FxEdit, FxFlag, FxFloat};
 use crate::modern_ui::fx_focus::modern_fx_slot;
+use crate::modern_ui::fx_modes;
 use crate::modern_ui::state::ModernUiState;
 use crate::modern_ui::theme::ACCENT_FX;
 use crate::modern_ui::widgets::{
@@ -12,57 +13,58 @@ use crate::panel::Stage4PanelState;
 use egui::{Ui, Vec2};
 use nord_core::fx::{Mod1Type, Mod2Type, ReverbColor, ReverbModel};
 
+/// A tab press: GROUP / GLOBAL mode changes of the tab go to the engine (and the host).
+fn send_tab(state: &mut Stage4PanelState, audio: &AudioHandle, tab: usize) {
+    let edits = fx_modes::select_tab(state, tab);
+    fx_modes::send_edits(state, audio, edits);
+}
+
 pub fn render_effects_bay(
     ui: &mut Ui,
     state: &mut Stage4PanelState,
     modern: &mut ModernUiState,
     audio: &AudioHandle,
 ) {
+    fx_modes::flush(state, audio);
     let morph = modern.morph_assign_source.is_some();
     bay_card(ui, ACCENT_FX, |ui| {
         ui.horizontal(|ui| {
-            if power_button(ui, &mut modern.fx_enabled, ACCENT_FX)
-                .on_hover_text("Toggle Effects Rack on/off (bypass)")
+            let mut rack_on = fx_modes::racks_on(state);
+            if power_button(ui, &mut rack_on, ACCENT_FX)
+                .on_hover_text("FX on: bypass the racks of this tab (effect state is kept)")
                 .clicked()
             {
-                // Bypass = Delay off + Reverb mix 0 (the units with an on/mix control), on every
-                // chain like the standalone. Remember the real values: the plugin's host read-back
-                // would otherwise return the neutral ones when the rack is switched on again.
-                if modern.fx_enabled {
-                    if let Some((delay_on, reverb_mix)) = modern.fx_bypass_saved.take() {
-                        state.delay_on = delay_on;
-                        state.reverb_mix = reverb_mix;
-                    }
-                } else if modern.fx_bypass_saved.is_none() {
-                    modern.fx_bypass_saved = Some((state.delay_on, state.reverb_mix));
-                }
-                audio.send_command(AudioCommand::SetFxDelay {
-                    enabled: modern.fx_enabled && state.delay_on,
-                    feedback: state.delay_feedback,
-                    mix: state.delay_mix,
-                });
-                audio.send_command(AudioCommand::SetFxReverb {
-                    model: state.reverb_model,
-                    mix: if modern.fx_enabled {
-                        state.reverb_mix
-                    } else {
-                        0.0
-                    },
-                });
+                let edits = fx_modes::set_racks(state, rack_on);
+                fx_modes::send_edits(state, audio, edits);
+                modern.dirty = true;
             }
             ui.label(egui::RichText::new("EFFECTS").size(10.5).strong().color(
-                if modern.fx_enabled {
+                if fx_modes::racks_on(state) {
                     ACCENT_FX
                 } else {
                     crate::modern_ui::theme::TEXT_MUTED
                 },
             ));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if chip_button(ui, "Grp S", state.fx_focus == 5, ACCENT_FX).clicked() {
-                    state.fx_focus = 5;
+                if chip_button(
+                    ui,
+                    "Grp S",
+                    state.fx_focus == fx_modes::TAB_GRP_S,
+                    ACCENT_FX,
+                )
+                .clicked()
+                {
+                    send_tab(state, audio, fx_modes::TAB_GRP_S);
                 }
-                if chip_button(ui, "Grp P", state.fx_focus == 4, ACCENT_FX).clicked() {
-                    state.fx_focus = 4;
+                if chip_button(
+                    ui,
+                    "Grp P",
+                    state.fx_focus == fx_modes::TAB_GRP_P,
+                    ACCENT_FX,
+                )
+                .clicked()
+                {
+                    send_tab(state, audio, fx_modes::TAB_GRP_P);
                 }
                 ui.add_space(4.0);
                 // Exact 132x21 segmented [ Pno | Org | Syn | Glb ] capsule (pixel-matched to Grp P / Grp S height)
@@ -116,7 +118,7 @@ pub fn render_effects_bay(
                         txt,
                     );
                     if resp.clicked() {
-                        state.fx_focus = idx;
+                        send_tab(state, audio, idx);
                     }
                 }
             });
@@ -125,9 +127,9 @@ pub fn render_effects_bay(
 
         // Greyed and not editable while bypassed: an edit then would be lost when the saved
         // Delay / Reverb values come back on switch-on.
-        ui.add_enabled_ui(modern.fx_enabled, |ui| {
-            if !modern.fx_enabled {
-                ui.multiply_opacity(0.42);
+        ui.scope(|ui| {
+            if !fx_modes::racks_on(state) {
+                ui.multiply_opacity(0.6);
             }
             let gap = 8.0_f32;
             let card_w = ((ui.available_width() - gap) * 0.5).max(228.0);

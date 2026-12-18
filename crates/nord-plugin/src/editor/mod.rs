@@ -49,6 +49,7 @@ pub mod readback;
 pub mod readback_menu;
 #[cfg(test)]
 mod section_edit_tests;
+pub mod sharing_bake;
 pub mod sink;
 pub mod write;
 

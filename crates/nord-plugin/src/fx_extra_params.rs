@@ -38,6 +38,11 @@ pub struct LayerFxExtraParams {
     /// Delay feedback-effect VARIATION (manual p.51).
     #[id = "delay_fx_variation"]
     pub delay_fx_variation: BoolParam,
+    /// "FX on" of the layer's rack, default on. Off bypasses the whole rack: dry signal, effect
+    /// state kept (`LayerFxChain::bypass`). Not a hardware control: the modern Effects bay's power
+    /// button. Host id `fxx_rack_on_<layer>`.
+    #[id = "rack_on"]
+    pub rack_on: BoolParam,
 }
 
 /// Mod amount: no step, so a host write of the normalized default keeps the firmware word
@@ -69,6 +74,7 @@ impl Default for LayerFxExtraParams {
             amp_variation: BoolParam::new("Amp Variation", false),
             delay_analog: BoolParam::new("Delay Analog", false),
             delay_fx_variation: BoolParam::new("Delay FX Variation", false),
+            rack_on: BoolParam::new("FX On", true),
         }
     }
 }
@@ -89,6 +95,14 @@ impl Default for LayerFxExtraBank {
 }
 
 impl LayerFxExtraBank {
+    /// Rack power of every layer (`fxx_rack_on_*`). Always the host's (`Group::Live`): a loaded program does
+    /// not own it, so it is synced outside the held FX-extra group.
+    pub fn sync_rack_power(&self, engine: &mut Stage4Engine) {
+        for (p, fx) in self.layers.iter().zip(engine.fx_chains.iter_mut()) {
+            fx.bypass = !p.rack_on.value();
+        }
+    }
+
     /// Copy every value into the engine (no allocation; audio-thread safe).
     ///
     /// Mod 2 AMOUNT follows the host only where it overrides the loaded program (D169).
@@ -130,7 +144,9 @@ mod tests {
     fn defaults_match_engine_defaults() {
         let reference = Stage4Engine::new(48_000.0);
         let mut e = Stage4Engine::new(48_000.0);
-        LayerFxExtraBank::default().sync_to_engine(&mut e, &ProgramOverrides::all_armed());
+        let bank = LayerFxExtraBank::default();
+        bank.sync_to_engine(&mut e, &ProgramOverrides::all_armed());
+        bank.sync_rack_power(&mut e);
         for (a, b) in e.fx_chains.iter().zip(reference.fx_chains.iter()) {
             assert_eq!(a.mod1_amount, b.mod1_amount);
             assert_eq!(a.mod2_amount, b.mod2_amount);
@@ -139,6 +155,7 @@ mod tests {
             assert_eq!(a.amp_variation, b.amp_variation);
             assert_eq!(a.delay_analog, b.delay_analog);
             assert_eq!(a.delay_fx_variation, b.delay_fx_variation);
+            assert_eq!(a.bypass, b.bypass);
         }
     }
 
@@ -198,7 +215,7 @@ mod tests {
             .into_iter()
             .map(|(id, _, _)| id)
             .collect();
-        assert_eq!(ids.len(), FX_LAYERS * 7);
+        assert_eq!(ids.len(), FX_LAYERS * 8);
         let mut s = ids.clone();
         s.sort();
         s.dedup();

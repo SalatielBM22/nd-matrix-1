@@ -168,6 +168,8 @@ pub fn apply_audio_command(cmd: AudioCommand, engine: &mut Stage4Engine, master_
         AudioCommand::SetFirmwareOptions(opts) => opts.apply_exact(engine),
         AudioCommand::LoadProgram(prog) => {
             engine.apply_program(&prog);
+            // A program starts without GROUP / GLOBAL (the panel clears its flags too).
+            engine.fx_sharing = nord_core::engine::FxSharing::default();
         }
         AudioCommand::LoadPianoSound { slot_b, sound } => {
             if slot_b {
@@ -212,6 +214,20 @@ mod tests {
         assert_eq!(peak(AudioCommand::Keyboard(note), false), 0.0);
         assert!(peak(AudioCommand::Keyboard(note), true) > 1e-4);
         assert!(peak(AudioCommand::Midi(note), false) > 1e-4);
+    }
+
+    #[test]
+    fn loading_a_program_ends_group_and_global() {
+        let mut engine = Stage4Engine::new(48_000.0);
+        engine.fx_sharing.synth_group = Some(4);
+        engine.fx_sharing.reverb_global = Some(0);
+        let mut master = 0.85;
+        apply_audio_command(
+            AudioCommand::LoadProgram(Box::default()),
+            &mut engine,
+            &mut master,
+        );
+        assert!(!engine.fx_sharing.any());
     }
 
     #[test]

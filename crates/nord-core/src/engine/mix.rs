@@ -82,6 +82,9 @@ impl Stage4Engine {
             .output_routing
             .destinations(self.rotary_follow_source());
         let mut acc = [0.0f32; 4];
+        // Share of the layers' output that skips the shared reverb (bypassed racks, GLOBAL Reverb only).
+        let mut dry = [0.0f32; 4];
+        let global_reverb = self.fx_sharing.reverb_global.is_some();
         let mut rot_in = 0.0f32;
         let mut rot_used = false;
 
@@ -98,22 +101,41 @@ impl Stage4Engine {
                 _ => crate::piano::downstream::layer_gain(level, self.synth_layer_law),
             };
             let gain = level * self.program_gain;
+            // A rack that is bypassed (or fading, the 5 ms ramp) passes its input dry: only its wet
+            // `share` takes the TO ROTARY route or feeds the shared reverb, the rest joins the mix
+            // at once, so switching the power is a crossfade, not a switch.
+            let share = self.fx_chains[i].wet_share();
+            let skip = 1.0 - share;
             // TO ROTARY (Piano / Synth layers): the mono sum after the fader feeds the shared rotary.
             if i >= 2 && self.fx_chains[i].amp_cabinet == AmpCabinet::ToRotary {
-                rot_in += 0.5 * (fx_l + fx_r) * gain;
+                rot_in += 0.5 * (fx_l + fx_r) * gain * share;
                 rot_used = true;
+                if skip > 0.0 {
+                    let bus = if global_reverb { &mut dry } else { &mut acc };
+                    dest[LAYER_SOURCE[i]].add(bus, fx_l * gain * skip, fx_r * gain * skip);
+                }
                 continue;
             }
-            dest[LAYER_SOURCE[i]].add(&mut acc, fx_l * gain, fx_r * gain);
+            if global_reverb && skip > 0.0 {
+                // Only the wet share feeds the shared reverb; the dry share joins after it.
+                dest[LAYER_SOURCE[i]].add(&mut dry, fx_l * gain * skip, fx_r * gain * skip);
+                dest[LAYER_SOURCE[i]].add(&mut acc, fx_l * gain * share, fx_r * gain * share);
+            } else {
+                dest[LAYER_SOURCE[i]].add(&mut acc, fx_l * gain, fx_r * gain);
+            }
         }
         if rot_used {
             self.rotary_bus.mirror_rotary_settings(&self.organ_a);
             let [rl, rr] = self.rotary_bus.process_external_rotary(rot_in);
             dest[super::output_routing::SRC_ROTARY].add(&mut acc, rl, rr);
         }
-        if self.fx_sharing.reverb_global.is_some() {
+        if global_reverb {
             self.global_reverb.apply_morph(ctrl);
             [acc[0], acc[1]] = self.global_reverb.process_reverb_frame([acc[0], acc[1]]);
+            // The bypassed share of the racks joins after the reverb: it neither feeds nor hears it.
+            for (a, d) in acc.iter_mut().zip(dry) {
+                *a += d;
+            }
         }
 
         let volume = self.pedals.volume_gain();

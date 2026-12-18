@@ -9,6 +9,15 @@ use crate::params::Stage4Params;
 use crate::program_hold::group_of;
 use nih_plug::prelude::{ParamPtr, Params};
 use std::collections::HashMap;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
+/// How long a written value shadows the stored one while the host has not applied it.
+/// ASSUMED: 250 ms, several host blocks; a host that never applies the write falls back to its value.
+const PENDING_FOR: Duration = Duration::from_millis(250);
+
+/// A value the editor wrote: the value, when, and what the host held then.
+type Pending = (f32, Instant, Option<f32>);
 
 /// Every host parameter of a `Params` tree by id.
 pub struct ParamIndex {
@@ -16,6 +25,9 @@ pub struct ParamIndex {
     /// The params, when the panel must show a loaded program instead of the host values of the
     /// groups it owns (`program_hold.rs`). Also keeps them alive for the pointers above.
     hold: Option<std::sync::Arc<Stage4Params>>,
+    /// Values the editor wrote that the host may not have applied yet (CLAP only queues a
+    /// `SetValue` until the next `process`), by id.
+    pending: Mutex<HashMap<String, Pending>>,
 }
 
 impl ParamIndex {
@@ -28,6 +40,7 @@ impl ParamIndex {
                 .map(|(id, ptr, _group)| (id, ptr))
                 .collect(),
             hold: None,
+            pending: Mutex::new(HashMap::new()),
         }
     }
 
@@ -46,7 +59,30 @@ impl ParamIndex {
                 return None;
             }
         }
-        self.plain(id)
+        self.pending_value(id).or_else(|| self.plain(id))
+    }
+
+    /// Records that the editor just wrote `plain` to `id`, so [`Self::shown`] reports it until the
+    /// host applies it.
+    pub fn note_written(&self, id: &str, plain: f32) {
+        let stored = self.plain(id);
+        if let Ok(mut m) = self.pending.lock() {
+            m.insert(id.to_string(), (plain, Instant::now(), stored));
+        }
+    }
+
+    fn pending_value(&self, id: &str) -> Option<f32> {
+        let mut m = self.pending.lock().ok()?;
+        let (v, at, before) = *m.get(id)?;
+        let now = self.plain(id);
+        // Dropped when it expires, when the host applied it, or when the host moved the value on
+        // since the write (automation superseded it).
+        let moved = matches!((now, before), (Some(n), Some(b)) if (n - b).abs() > 1e-6);
+        if at.elapsed() > PENDING_FOR || moved {
+            m.remove(id);
+            return None;
+        }
+        Some(v)
     }
 
     /// [`Self::shown`] of a `family` (+ optional layer) parameter.
@@ -63,6 +99,22 @@ impl ParamIndex {
 
     pub fn contains(&self, id: &str) -> bool {
         self.map.contains_key(id)
+    }
+
+    /// Families (id without the `_<n>` suffix) of the per-layer FX parameters of host layer `n`:
+    /// `fx_*`, `fxx_*`, `fxy_*`, `fxz_*` and `fxsel_*`.
+    pub fn fx_families_of_layer(&self, n: u8) -> Vec<String> {
+        let suffix = format!("_{n}");
+        self.map
+            .keys()
+            .filter_map(|id| id.strip_suffix(suffix.as_str()))
+            .filter(|f| {
+                ["fx_", "fxx_", "fxy_", "fxz_", "fxsel_"]
+                    .iter()
+                    .any(|p| f.starts_with(p))
+            })
+            .map(str::to_string)
+            .collect()
     }
 
     pub fn len(&self) -> usize {
@@ -149,5 +201,22 @@ mod tests {
         assert_eq!(i.family_of("mod1_rate").as_deref(), Some("fxsel_mod1_rate"));
         assert_eq!(i.family_of("no_such_thing"), None);
         assert_eq!(i.family_of("no_such_{n}"), None);
+    }
+
+    #[test]
+    fn a_pending_write_is_dropped_once_the_host_moves_the_value_elsewhere() {
+        let mut p = Stage4Params::default();
+        let idx = ParamIndex::new(&p);
+        let before = idx.plain("master_level").unwrap();
+        let (written, automated) = if before > 0.5 { (0.1, 0.3) } else { (0.9, 0.7) };
+        idx.note_written("master_level", written);
+        assert_eq!(idx.shown("master_level"), Some(written), "not applied yet");
+        // The host applies something else (automation): the field now holds another value.
+        p.master_level = nih_plug::prelude::FloatParam::new(
+            "t",
+            automated,
+            nih_plug::prelude::FloatRange::Linear { min: 0.0, max: 1.0 },
+        );
+        assert_eq!(idx.shown("master_level"), Some(automated));
     }
 }

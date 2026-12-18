@@ -81,6 +81,8 @@ impl AudioCallback {
         while let Ok(cmd) = self.rx.try_recv() {
             apply_realtime(cmd, &mut self.engine, &mut self.master_vol, &self.bin);
         }
+        // GROUP / GLOBAL copies and the derived reverb routing: `render_frame` has no block start.
+        self.engine.apply_fx_sharing();
         let t1 = Instant::now();
         let mut stats = BlockStats::default();
         let clamped_before = self.engine.master_bus.clamped_frames;
@@ -124,6 +126,8 @@ pub fn apply_realtime(
         // The spent box / replaced bank is freed by the reaper, not here.
         AudioCommand::LoadProgram(prog) => {
             engine.apply_program(&prog);
+            // A program starts without GROUP / GLOBAL (the panel clears its flags too).
+            engine.fx_sharing = nord_core::engine::FxSharing::default();
             bin.put(Garbage::Program(prog));
         }
         AudioCommand::LoadPianoSound { slot_b, sound } => {
@@ -162,6 +166,22 @@ mod tests {
             AudioCallback::new(standalone_engine(48_000.0), rx, channels, meter),
             tx,
         )
+    }
+
+    #[test]
+    fn a_group_copies_its_source_in_the_standalone_callback() {
+        let (mut cb, tx) = callback(2);
+        cb.engine.fx_chains[4].drive_amount = 0.7;
+        cb.engine.fx_chains[5].drive_amount = 0.1;
+        let sh = nord_core::engine::FxSharing {
+            synth_group: Some(4),
+            ..Default::default()
+        };
+        tx.send(AudioCommand::Fx(crate::audio::FxEdit::Sharing(sh)))
+            .unwrap();
+        let mut data = [0.0f32; 256];
+        cb.run(&mut data, render_frame_to_f32);
+        assert_eq!(cb.engine.fx_chains[5].drive_amount, 0.7);
     }
 
     #[test]

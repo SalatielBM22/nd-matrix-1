@@ -115,6 +115,8 @@ pub use zone_assign::zone_code;
 #[cfg(test)]
 mod tests_footprint;
 #[cfg(test)]
+mod tests_global_reverb_bypass;
+#[cfg(test)]
 mod tests_sharing;
 #[cfg(test)]
 mod tests_telemetry;

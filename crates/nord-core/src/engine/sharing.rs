@@ -165,4 +165,26 @@ mod tests {
         e.apply_fx_sharing();
         assert!(e.fx_chains.iter().all(|f| !f.bypass_reverb));
     }
+
+    #[test]
+    fn a_bypassed_rack_is_not_routed_into_the_rotary() {
+        let render = |to_rotary: bool| {
+            let mut e = Stage4Engine::new(48_000.0);
+            e.fx_chains[4].bypass = true;
+            if to_rotary {
+                e.fx_chains[4].amp_cabinet = crate::fx::AmpCabinet::ToRotary;
+            }
+            let (mut l, mut r) = ([0.0f32; 4800], [0.0f32; 4800]);
+            e.process_block(&mut l, &mut r); // the 5 ms fade ends before the note
+            e.synth_a.note_on(60, 100);
+            e.process_block(&mut l, &mut r);
+            e.process_block(&mut l, &mut r);
+            (l, r)
+        };
+        assert_eq!(
+            render(true),
+            render(false),
+            "bypassed rack still feeds the rotary"
+        );
+    }
 }

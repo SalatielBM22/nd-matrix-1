@@ -30,6 +30,9 @@ pub enum Tone {
 /// Panel view of one chain.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ChainUi {
+    /// Rack power of the modern Effects bay (host `fxx_rack_on_*`, `FxFlag::RackOn`): off bypasses
+    /// the whole chain. Not the LAYER EFFECTS ON gate below, which scales the units.
+    pub rack_on: bool,
     /// LAYER EFFECTS ON: gates every unit of this chain at once (manual p.48).
     pub all_on: bool,
     pub mod1_on: bool,
@@ -82,6 +85,7 @@ pub struct ChainUi {
 impl Default for ChainUi {
     fn default() -> Self {
         Self {
+            rack_on: true,
             all_on: true,
             mod1_on: false,
             mod1_sel: 0,
