@@ -220,6 +220,70 @@
      ]
     }
    ]
+  },
+  {
+   "id": "zq_dualgates_boxxx_lead",
+   "entry": "Program/Bank A/Dual Gates.ns4p",
+   "engine": "synth, 3 layers, arpeggiator patterns",
+   "at_s": 192,
+   "duration_s": 10,
+   "variants": [
+    {
+     "label": "default",
+     "flags": []
+    },
+    {
+     "label": "no-stages+p-off",
+     "flags": [
+      "--no-synth-stages",
+      "--synth-p",
+      "off"
+     ]
+    },
+    {
+     "label": "no-ladder-law",
+     "flags": [
+      "--no-synth-ladder-law"
+     ]
+    },
+    {
+     "label": "p-off",
+     "flags": [
+      "--synth-p",
+      "off"
+     ]
+    },
+    {
+     "label": "envlaw",
+     "flags": [
+      "--synth-fw-env-law"
+     ]
+    },
+    {
+     "label": "envlaw+no-stages+p-off",
+     "flags": [
+      "--synth-fw-env-law",
+      "--no-synth-stages",
+      "--synth-p",
+      "off"
+     ]
+    },
+    {
+     "label": "envlaw+no-ladder-law",
+     "flags": [
+      "--synth-fw-env-law",
+      "--no-synth-ladder-law"
+     ]
+    },
+    {
+     "label": "envlaw+p-off",
+     "flags": [
+      "--synth-fw-env-law",
+      "--synth-p",
+      "off"
+     ]
+    }
+   ]
   }
  ],
  "pending_segments": []

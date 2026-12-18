@@ -36,7 +36,23 @@ A scan of the 384 factory programs (v1.66) finds 34 programs with a layer on a c
 
 Boxxx (A:28): `--synth-fw-env-law` raises the synth-only level from -30.5 to -25.6 dB and the sub band from -9.2 to +2.9 dB, but the full mix hardly moves (score 5.40 to 4.82, RMS equal). So it explains part of the kick bass, not the 30 dB synth gap of [boxxx-synth-level-decomposition](boxxx-synth-level-decomposition.md) (PR 944, which does not cover Dual Gates).
 
-## 5. Limits
+## 5. The Boxxx lead (stage oscillators, P row, ladder law) does not apply
+
+PR 944 found for Boxxx that the default-on stage oscillator P row (`--no-synth-stages --synth-p off`) and the Ladder24 cutoff law cost about 30 dB on one low-cutoff note. Same flags on the Dual Gates clip (emulator minus hardware, `run_d_boxxx_lead_flags` in the data JSON):
+
+| Variant | mid dB | presence dB | brilliance dB | RMS dB | score |
+|---|---|---|---|---|---|
+| default | -14.5 | -43.9 | -27.0 | -4.2 | 18.79 |
+| `--no-synth-stages --synth-p off` | -29.2 | -46.6 | -26.9 | -19.5 | 21.38 |
+| `--synth-p off` | -32.4 | -42.6 | -24.2 | -8.8 | 22.33 |
+| `--no-synth-ladder-law` | identical to default (Lp24 is not a ladder) | | | | 18.79 |
+| fw-env-law | -3.2 | -6.5 | +5.0 | -1.9 | 3.62 |
+| fw-env-law + `--no-synth-stages --synth-p off` | -2.6 | -10.7 | -17.9 | -8.1 | 7.29 |
+| fw-env-law + `--synth-p off` | -3.9 | -8.5 | -10.7 | -3.2 | 5.35 |
+
+Turning the P row off makes Dual Gates quieter and no brighter, and it worsens the best variant (3.62 to 5.35 or 7.29), so the P row is correct here and is not the cause; the ladder law is not in the signal path. No default is changed, so the validated synth clips (`tools/synth_validate.py`) are unaffected. (`super_lp24_scale` and the type scales were not varied: with the firmware law on, the Lp24 SuperSaw already lands within 6.5 dB.)
+
+## 6. Limits
 
 One 10 s clip of one program, lossy mono video audio, keys from the fingertip detector (25 notes). The firmware law also changes the filter envelope (here amount 0), so the clip supports the LFO term only. `--synth-fw-env-law` stays opt-in (D22); D326 proposes the flip.
 
