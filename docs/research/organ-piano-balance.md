@@ -136,7 +136,34 @@ Why the default organ sits 22 dB over the firmware here: the organ layer level 0
 
 Velocity and chord, default flags, organ minus piano (dB): single note 60: -3.7 (vel 40), -8.7 (70), -12.0 (100), -15.3 (127); chord 48 60 64 67 72: -2.0, -7.0, -10.2, -13.0.
 
-**What this says about the listener's observation.** For A:11 in scene I the native default organ is *under* the piano at every velocity and chord tested, by 2 to 15 dB, so a louder organ is not reproduced by these renders. The firmware puts it 36 dB under; the default puts it 12 dB under; the clip fits (`K`) are why. Candidates not measured here: the plugin playing scene II (organ only, `section_enable_ii` 4) so no piano sounds, the plugin's own program load or host velocity (a soft host velocity moves the balance up to -2 dB), the pedal or volume (CC 4, the swell word), and Leslie and amp FX of the organ. **No hardware clip of A:11 exists in the repository**; one WAV of A:11 from the video (organ alone and piano alone, or the first bars with the played velocities) would let the same tool compare the three levels directly. Until then A:11 does not support lowering the default organ: the default already has it quieter than the piano.
+**What this says about the listener's observation.** For A:11 in scene I the native default organ is *under* the piano at every velocity and chord tested, by 2 to 15 dB, so a louder organ is not reproduced by these renders. The firmware puts it 36 dB under; the default puts it 12 dB under; the clip fits (`K`) are why. Candidates not measured here: the plugin playing scene II (organ only, `section_enable_ii` 4) so no piano sounds, the plugin's own program load or host velocity (a soft host velocity moves the balance up to -2 dB), the pedal or volume (CC 4, the swell word), and Leslie and amp FX of the organ. The hardware clip of A:11 is the video segment of s9. A:11 does not support lowering the default organ: the default already has it quieter than the piano.
+
+## 9. A:11 against the hardware clip of the video (added 2026-12-17)
+
+The repository has the Part A video locally (`.reference/NEW NORD STAGE 4 - PROGRAMAS PRESETS DEMO (PART A) [_zksT69H30c].webm`, Opus 48 kHz) and the validation script `tools/emu_vs_hw.py`, so s8 is checked against hardware audio instead of asking for a WAV. Segment: A:11 at 6 to 46 s (OLED window in [video_part_a_programs.json](data/video_part_a_programs.json)); notes and velocities from the Transkun stream (`--events-from transkun`, 304 notes in the window); the native renders replay the same notes. Spec: [emu_vs_hw_a11_balance.json](data/emu_vs_hw_a11_balance.json); metrics only (no audio): [emu_vs_hw_a11_balance_results.json](data/emu_vs_hw_a11_balance_results.json).
+
+```powershell
+cd tools
+uv run --with numpy --with scipy python emu_vs_hw.py `
+  --video "..\.reference\NEW NORD STAGE 4 - PROGRAMAS PRESETS DEMO (PART A) [_zksT69H30c].webm" `
+  --backup "..\.reference\Nord Stage 4 Factory Restore RevK v1.66.ns4b" `
+  --ns4 C:\tmp\target-organk\release\ns4.exe --spec ..\docs\research\data\emu_vs_hw_a11_balance.json `
+  --workdir WORK --events-from transkun --out result.json
+```
+
+Emulator minus hardware, dB (bands re RMS of the band; RMS row = overall level; negative = native quieter):
+
+| Variant | RMS | sub | low | mid | presence | brilliance | centroid Hz |
+|---|---|---|---|---|---|---|---|
+| default | -1.7 | -2.2 | 0.0 | 0.0 | +2.4 | +1.5 | +60 |
+| `--organ-level legacy` | -1.7 | same as default | | | | | |
+| `--organ-level chain` | -2.1 | -2.9 | +0.1 | -0.1 | +2.6 | +1.5 | +59 |
+| `--firmware-piano-chain` | +0.5 | -2.7 | -0.1 | 0.0 | +2.3 | +1.6 | +61 |
+| chain + piano chain | +0.2 | -3.1 | -0.1 | -0.1 | +2.4 | +1.6 | +61 |
+
+**Reading.** The whole program is within 1.7 dB of the hardware in level (default) and within about 2.5 dB per band, so against the real Nord the native A:11 is not loud overall and nothing here shows an organ excess. `default` and `chain` differ by only 0.4 dB in total level: in A:11 the organ (layer level 0.299, drawbars `[0,0,8,8,0,8,0,0,5]`) is 12 dB (default) or 37 dB (chain) under the piano, so it barely enters the mix in either. The clip is a mix; it cannot say how loud the organ alone was on the hardware, so a hardware organ level 12 dB higher than ours would raise the clip RMS by about 3 dB, which the -1.7 dB offset cannot exclude but does not suggest.
+
+**Not shown.** One 40 s segment, one transcription (Transkun, a piano transcriber, on a program it labels `other`), YouTube audio; the video does not say which scene was played; the 8 to 20 kHz band is not ranked. The user's report is about the plugin sounding organ-heavy: the native render of the same notes does not, so the cause is more likely in what the plugin plays (scene, velocity, host controls) than in the organ level law, and needs the exact plugin setup (DAW, program shown, scene, notes played) to reproduce.
 
 ## 7. Reproduce
 
