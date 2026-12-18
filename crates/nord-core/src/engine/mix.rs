@@ -101,23 +101,23 @@ impl Stage4Engine {
                 _ => crate::piano::downstream::layer_gain(level, self.synth_layer_law),
             };
             let gain = level * self.program_gain;
+            // A rack that is bypassed (or fading, the 5 ms ramp) passes its input dry: only its wet
+            // `share` takes the TO ROTARY route or feeds the shared reverb, the rest joins the mix
+            // at once, so switching the power is a crossfade, not a switch.
+            let share = self.fx_chains[i].wet_share();
+            let skip = 1.0 - share;
             // TO ROTARY (Piano / Synth layers): the mono sum after the fader feeds the shared rotary.
-            if i >= 2
-                && !self.fx_chains[i].bypass
-                && self.fx_chains[i].amp_cabinet == AmpCabinet::ToRotary
-            {
-                rot_in += 0.5 * (fx_l + fx_r) * gain;
+            if i >= 2 && self.fx_chains[i].amp_cabinet == AmpCabinet::ToRotary {
+                rot_in += 0.5 * (fx_l + fx_r) * gain * share;
                 rot_used = true;
+                if skip > 0.0 {
+                    let bus = if global_reverb { &mut dry } else { &mut acc };
+                    dest[LAYER_SOURCE[i]].add(bus, fx_l * gain * skip, fx_r * gain * skip);
+                }
                 continue;
             }
-            let share = if global_reverb {
-                self.fx_chains[i].wet_share()
-            } else {
-                1.0
-            };
-            if share < 1.0 {
-                // A bypassed rack (or one fading) is dry: only its `share` feeds the shared reverb.
-                let skip = 1.0 - share;
+            if global_reverb && skip > 0.0 {
+                // Only the wet share feeds the shared reverb; the dry share joins after it.
                 dest[LAYER_SOURCE[i]].add(&mut dry, fx_l * gain * skip, fx_r * gain * skip);
                 dest[LAYER_SOURCE[i]].add(&mut acc, fx_l * gain * share, fx_r * gain * share);
             } else {

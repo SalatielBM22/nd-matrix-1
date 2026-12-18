@@ -41,7 +41,7 @@ fn apply(p: &mut LayerFxParams, w: &ParamWrite) {
 
 /// Applies `cmds` as the plugin editor does (mapped writes into host parameters) with only
 /// Piano A on, then plays a chord through `sync_to_engine` and returns the stereo output.
-fn render(cmds: &[AudioCommand]) -> Vec<[f32; 2]> {
+fn params_for(cmds: &[AudioCommand]) -> Stage4Params {
     let mut params = Stage4Params {
         organ_a_enabled: BoolParam::new("t", false),
         synth_a_enabled: BoolParam::new("t", false),
@@ -72,8 +72,10 @@ fn render(cmds: &[AudioCommand]) -> Vec<[f32; 2]> {
             }
         }
     }
-    let mut engine = Stage4Engine::new(RATE);
-    params.sync_to_engine(&mut engine);
+    params
+}
+
+fn play_chord(engine: &mut Stage4Engine) {
     for note in [48u8, 60, 64, 67] {
         engine.handle_midi(MidiEvent::NoteOn {
             channel: 0,
@@ -81,6 +83,12 @@ fn render(cmds: &[AudioCommand]) -> Vec<[f32; 2]> {
             velocity: 100,
         });
     }
+}
+
+fn render(cmds: &[AudioCommand]) -> Vec<[f32; 2]> {
+    let mut engine = Stage4Engine::new(RATE);
+    params_for(cmds).sync_to_engine(&mut engine);
+    play_chord(&mut engine);
     (0..FRAMES).map(|_| engine.render_frame()).collect()
 }
 
@@ -233,4 +241,68 @@ fn rack_power_bypasses_a_loud_delay_and_reverb_and_back() {
         on: false,
     });
     assert_eq!(max_diff(&wet, &render(&with(other))), 0.0, "bypass leaked");
+}
+
+/// One engine kept alive: power on, off, on again through the host parameters, as a DAW does.
+/// While off the audio equals a rack that was off all along (no effect state leaks in); after
+/// switching on the Delay and Reverb are back.
+#[test]
+fn rack_power_toggled_on_a_live_engine_goes_dry_and_comes_back() {
+    use nord_gui::audio::{FxEdit, FxFlag};
+    let power = |on: bool| {
+        AudioCommand::Fx(FxEdit::Flag {
+            slot: 1,
+            param: FxFlag::RackOn,
+            on,
+        })
+    };
+    let loud = [
+        AudioCommand::SetFxDelay {
+            enabled: true,
+            feedback: 0.7,
+            mix: 1.0,
+        },
+        AudioCommand::SetFxReverb {
+            model: nord_core::fx::ReverbModel::Hall,
+            mix: 1.0,
+        },
+    ];
+    let with_power = |on: bool| {
+        let mut v = loud.to_vec();
+        v.push(power(on));
+        params_for(&v)
+    };
+    let (on, off) = (with_power(true), with_power(false));
+    let seg = |e: &mut Stage4Engine| (0..FRAMES).map(|_| e.render_frame()).collect::<Vec<_>>();
+
+    // Reference: the rack is off from the start; its second segment is the dry piano.
+    let mut reference = Stage4Engine::new(RATE);
+    off.sync_to_engine(&mut reference);
+    play_chord(&mut reference);
+    seg(&mut reference);
+    let dry = seg(&mut reference);
+    let dry_third = seg(&mut reference);
+
+    let mut live = Stage4Engine::new(RATE);
+    on.sync_to_engine(&mut live);
+    play_chord(&mut live);
+    let wet = seg(&mut live);
+    off.sync_to_engine(&mut live);
+    let bypassed = seg(&mut live);
+    on.sync_to_engine(&mut live);
+    let back = seg(&mut live);
+
+    assert!(
+        max_diff(&wet[1_000..], &dry[1_000..]) > 1e-3,
+        "the effects were never audible"
+    );
+    assert_eq!(
+        max_diff(&bypassed[1_000..], &dry[1_000..]),
+        0.0,
+        "the switched-off rack is not the dry piano"
+    );
+    assert!(
+        max_diff(&back[1_000..], &dry_third[1_000..]) > 1e-3,
+        "the effects did not come back"
+    );
 }

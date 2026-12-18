@@ -97,3 +97,33 @@ fn bypassing_the_last_rack_lets_the_shared_reverb_ring_out() {
         "the shared reverb was cut at once (max diff {diff})"
     );
 }
+
+fn max_step(v: &[f32]) -> f32 {
+    v.chunks(2)
+        .collect::<Vec<_>>()
+        .windows(2)
+        .map(|w| (w[1][0] - w[0][0]).abs())
+        .fold(0.0, f32::max)
+}
+
+/// Switching the power of a TO ROTARY layer crossfades the rotary and the dry path (5 ms) in both
+/// directions instead of switching on the flag.
+#[test]
+fn a_to_rotary_layer_changes_power_without_a_click() {
+    for bypass_on in [true, false] {
+        let mut e = Stage4Engine::new(48_000.0);
+        e.fx_chains[4].amp_cabinet = crate::fx::AmpCabinet::ToRotary;
+        e.fx_chains[4].bypass = !bypass_on;
+        e.synth_a.note_on(60, 100);
+        block(&mut e);
+        let steady = block(&mut e);
+        let steady_step = max_step(&steady[steady.len() - 3_000..]);
+        e.fx_chains[4].bypass = bypass_on;
+        let after = block(&mut e);
+        let worst = max_step(&after[..960]);
+        assert!(
+            worst <= steady_step * 2.0 + 1e-3,
+            "bypass {bypass_on}: step {worst} vs steady {steady_step}"
+        );
+    }
+}

@@ -18,6 +18,14 @@ use std::ops::Range;
 const PIANO: Range<usize> = 2..4;
 const SYNTH: Range<usize> = 4..7;
 
+/// One sharing mode: source before, source after, layers it shares to, families it copies.
+type Mode<'a> = (
+    Option<usize>,
+    Option<usize>,
+    Range<usize>,
+    &'a dyn Fn(&str) -> bool,
+);
+
 /// Families that are never copied: the mode flags themselves and the per-layer rack power.
 fn excluded(family: &str) -> bool {
     family.starts_with("fxy_glob_") || family == "fxy_group" || family == "fxx_rack_on"
@@ -59,12 +67,7 @@ fn copy(w: &mut dyn ParamWriter, src: usize, dsts: Range<usize>, keep: &dyn Fn(&
 pub fn bake(w: &mut dyn ParamWriter, before: &FxSharing, after: &FxSharing) {
     let unit = |name: &'static str| move |f: &str| f.contains(name);
     let all = |_: &str| true;
-    let modes: [(
-        Option<usize>,
-        Option<usize>,
-        Range<usize>,
-        &dyn Fn(&str) -> bool,
-    ); 5] = [
+    let modes: [Mode; 5] = [
         (before.piano_group, after.piano_group, PIANO, &all),
         (before.synth_group, after.synth_group, SYNTH, &all),
         (
