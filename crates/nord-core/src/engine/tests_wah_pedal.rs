@@ -120,3 +120,34 @@ fn the_ctrl_pedal_indicator_follows_cc11_on_the_global_channel_only() {
     });
     assert_eq!(e.telemetry().morph[1], 1.0);
 }
+
+#[test]
+fn the_triple_pedal_control_path_moves_the_ped_wah() {
+    let mut e = Stage4Engine::new(48_000.0);
+    e.apply_program(&program(9));
+    e.pedals
+        .triple
+        .set_func(TripleUnit::Tp2, TriplePedal::Left, TripleFunc::Control);
+    e.triple_pedal(TripleUnit::Tp2, TriplePedal::Left, 127);
+    assert_eq!(wah_chain(&e).mod1_ped_pos, 1.0);
+}
+
+#[test]
+fn a_section_load_leaves_the_ped_position_of_the_other_chains_alone() {
+    let mut e = Stage4Engine::new(48_000.0);
+    e.apply_program(&program(9));
+    wah_chain_mut(&mut e).mod1_ped_pos = 0.9;
+    e.apply_piano_section(&crate::cbin::PianoPresetDecoded::default());
+    assert_eq!(wah_chain(&e).mod1_ped_pos, 0.9);
+}
+
+#[test]
+fn a_single_layer_load_puts_a_new_ped_wah_at_the_pedal_position() {
+    let mut e = Stage4Engine::new(48_000.0);
+    cc11(&mut e, 127);
+    let prog = program(9);
+    let single = prog.synth.clone();
+    let preset = crate::cbin::SectionPreset::Synth(Box::new(single));
+    e.load_section_preset(&preset, Some(crate::morph::LayerId::SynthB));
+    assert_eq!(e.fx_chains[5].mod1_ped_pos, 1.0);
+}

@@ -150,7 +150,8 @@ impl LayerFxSharingBank {
     ///
     /// The engine applies the sharing copies itself at the start of `process_block`.
     ///
-    /// Mod 2 VARIATION follows the host only where it overrides the loaded program (D169).
+    /// Mod 1 and Mod 2 VARIATION and Mod 1 PED follow the host only where it overrides the loaded
+    /// program (D169, D321).
     pub fn sync_to_engine(&self, engine: &mut Stage4Engine, overrides: &ProgramOverrides) {
         for (i, (p, fx)) in self
             .layers
@@ -158,15 +159,21 @@ impl LayerFxSharingBank {
             .zip(engine.fx_chains.iter_mut())
             .enumerate()
         {
-            fx.mod1_variation = p.mod1_variation.value();
             if overrides.mod2_overrides(i) {
                 fx.mod2_variation = p.mod2_variation.value();
             }
-            // A program PED wah is driven by the Control Pedal (D321): the host flag only turns
-            // PED on, and the host position applies only while the host flag is on.
-            if p.mod1_ped.value() {
-                fx.mod1_ped = true;
-                fx.mod1_ped_pos = p.mod1_ped_pos.value();
+            // Mod 1 VARIATION and PED follow the host only where it overrides the loaded program
+            // (like Mod 2). Both switches round-trip; a host edit drops the program's firmware
+            // words, which ignore them (#929). The host PED POS replaces the pedal-driven
+            // position only when it moves (CC 11 and the Triple Pedal write the same field).
+            if overrides.mod1_overrides(i) {
+                fx.mod1_variation = p.mod1_variation.value();
+                fx.mod1_ped = p.mod1_ped.value();
+                fx.clear_mod1_firmware_words();
+            }
+            let pos = p.mod1_ped_pos.value();
+            if overrides.ped_pos_moved(i, pos) {
+                fx.mod1_ped_pos = pos;
             }
             fx.delay_sync_beats = p.delay_beats.value().beats();
         }
@@ -209,6 +216,55 @@ mod tests {
         assert_eq!(e.fx_sharing, FxSharing::default());
     }
 
+    /// Engine whose layer 2 plays a loaded type 9 wah (PED on, raw words).
+    fn loaded_ped_wah() -> Stage4Engine {
+        let mut e = Stage4Engine::new(48_000.0);
+        let fx = &mut e.fx_chains[2];
+        fx.mod1_type = nord_core::fx::Mod1Type::Wah;
+        fx.mod1_ped = true;
+        fx.mod1_type_raw = Some(9);
+        fx.mod1_rate_raw = Some(40);
+        e
+    }
+
+    #[test]
+    fn the_host_ped_switch_round_trips_once_it_overrides_the_program() {
+        let mut bank = LayerFxSharingBank::default();
+        let mut e = loaded_ped_wah();
+        bank.sync_to_engine(&mut e, &ProgramOverrides::all_armed());
+        assert!(!e.fx_chains[2].mod1_ped, "host PED off turns PED off");
+        bank.layers[2].mod1_ped = flag("p");
+        bank.sync_to_engine(&mut e, &ProgramOverrides::all_armed());
+        assert!(e.fx_chains[2].mod1_ped, "host PED on turns PED on");
+    }
+
+    #[test]
+    fn an_untouched_host_keeps_the_ped_wah_of_a_loaded_program() {
+        let mut e = loaded_ped_wah();
+        e.fx_chains[2].mod1_ped_pos = 0.8;
+        LayerFxSharingBank::default().sync_to_engine(&mut e, &ProgramOverrides::default());
+        assert!(e.fx_chains[2].mod1_ped);
+        assert_eq!(e.fx_chains[2].mod1_ped_pos, 0.8);
+        assert_eq!(e.fx_chains[2].mod1_type_raw, Some(9));
+    }
+
+    #[test]
+    fn host_ped_and_variation_edits_drop_the_loaded_mod1_words() {
+        let mut e = loaded_ped_wah();
+        LayerFxSharingBank::default().sync_to_engine(&mut e, &ProgramOverrides::all_armed());
+        assert_eq!(e.fx_chains[2].mod1_type_raw, None);
+        assert_eq!(e.fx_chains[2].mod1_rate_raw, None);
+    }
+
+    #[test]
+    fn moving_a_host_mod1_control_arms_only_its_layer() {
+        let mut p = crate::params::Stage4Params::default();
+        p.layer_fx_sharing.layers[2].mod1_ped = flag("p");
+        let o = ProgramOverrides::default();
+        o.observe(&p);
+        assert!(o.mod1_overrides(2));
+        assert!(!o.mod1_overrides(1) && !o.mod1_overrides(3));
+    }
     #[test]
     fn division_selector_matches_the_beats_table() {
         assert_eq!(SyncDivisionSel::Off.beats(), None);

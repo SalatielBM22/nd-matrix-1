@@ -42,10 +42,38 @@ pub const MOD2_RATE_DEFAULT_HZ: f32 = 0.8;
 /// checked by `program_overrides::tests::default_params_arm_nothing`.
 pub const MOD2_AMOUNT_DEFAULT: f32 = 0.503937;
 
+/// Default of `fxsel_mod1_rate_n` in Hz.
+///
+/// ASSUMED: mirrors `fx_selectors` (`rate("Mod 1 Rate", 4.0, 20.0)`), checked by
+/// `program_overrides::tests::default_params_arm_nothing`.
+pub const MOD1_RATE_DEFAULT_HZ: f32 = 4.0;
+
+/// Default of `fxy_mod1_ped_pos_n` (`LayerFxChain::new`: 0.5), same check.
+pub const MOD1_PED_POS_DEFAULT: f32 = 0.5;
+
 const TOUCH_BIT: u32 = 1;
+
+/// Mod 1 flags sit above the Touch bit and the seven Mod 2 bits.
+fn mod1_bit(layer: usize) -> u32 {
+    1 << (8 + layer)
+}
 
 fn mod2_bit(layer: usize) -> u32 {
     1 << (1 + layer)
+}
+
+/// Tracked per-layer Mod 1 values: type index, rate bits, variation flag, PED flag.
+type Mod1Values = [u32; 4];
+
+fn mod1_values(params: &Stage4Params, layer: usize) -> Mod1Values {
+    let sel = &params.layer_fx_selectors.layers[layer];
+    let sharing = &params.layer_fx_sharing.layers[layer];
+    [
+        sel.mod1_type.value().to_index() as u32,
+        sel.mod1_rate_hz.value().to_bits(),
+        u32::from(sharing.mod1_variation.value()),
+        u32::from(sharing.mod1_ped.value()),
+    ]
 }
 
 /// Tracked per-layer Mod 2 values: type index, rate bits, variation flag, amount bits.
@@ -69,6 +97,9 @@ pub struct ProgramOverrides {
     armed: std::sync::Arc<AtomicU32>,
     touch_last: AtomicU32,
     mod2_last: [[AtomicU32; 4]; FX_LAYERS],
+    /// Last host Mod 1 (type, rate, variation, PED) per layer, and the last PED POS.
+    mod1_last: [[AtomicU32; 4]; FX_LAYERS],
+    pos_last: [AtomicU32; FX_LAYERS],
 }
 
 impl Default for ProgramOverrides {
@@ -77,6 +108,15 @@ impl Default for ProgramOverrides {
         Self {
             armed: Default::default(),
             touch_last: AtomicU32::new(0),
+            mod1_last: std::array::from_fn(|_| {
+                [
+                    AtomicU32::new(0),
+                    AtomicU32::new(MOD1_RATE_DEFAULT_HZ.to_bits()),
+                    AtomicU32::new(0),
+                    AtomicU32::new(0),
+                ]
+            }),
+            pos_last: std::array::from_fn(|_| AtomicU32::new(MOD1_PED_POS_DEFAULT.to_bits())),
             mod2_last: std::array::from_fn(|_| {
                 [
                     AtomicU32::new(0),
@@ -96,6 +136,15 @@ impl ProgramOverrides {
         let touch = params.piano_touch.value() as u32;
         if touch != self.touch_last.swap(touch, Relaxed) {
             self.armed.fetch_or(TOUCH_BIT, Relaxed);
+        }
+        for (layer, slots) in self.mod1_last.iter().enumerate() {
+            let mut moved = false;
+            for (last, v) in slots.iter().zip(mod1_values(params, layer)) {
+                moved |= last.swap(v, Relaxed) != v;
+            }
+            if moved {
+                self.armed.fetch_or(mod1_bit(layer), Relaxed);
+            }
         }
         for (layer, slots) in self.mod2_last.iter().enumerate() {
             let now = mod2_values(params, layer);
@@ -124,6 +173,17 @@ impl ProgramOverrides {
         self.armed.load(Relaxed) & TOUCH_BIT != 0
     }
 
+    /// The host Mod 1 values (type, rate, variation, PED) of `layer` replace the program's (#929).
+    pub fn mod1_overrides(&self, layer: usize) -> bool {
+        self.armed.load(Relaxed) & mod1_bit(layer) != 0
+    }
+
+    /// `true` once when the host PED POS of `layer` differs from the last value seen: the host
+    /// position then replaces the pedal-driven one (event driven, like the pedal itself).
+    pub fn ped_pos_moved(&self, layer: usize, pos: f32) -> bool {
+        self.pos_last[layer].swap(pos.to_bits(), Relaxed) != pos.to_bits()
+    }
+
     /// The host Mod 2 values (type, rate, variation) of `layer` replace the program's.
     pub fn mod2_overrides(&self, layer: usize) -> bool {
         self.armed.load(Relaxed) & mod2_bit(layer) != 0
@@ -143,6 +203,18 @@ impl ProgramOverrides {
         self.armed.store(0, Relaxed);
         self.touch_last
             .store(params.piano_touch.value() as u32, Relaxed);
+        for (layer, slots) in self.mod1_last.iter().enumerate() {
+            for (last, v) in slots.iter().zip(mod1_values(params, layer)) {
+                last.store(v, Relaxed);
+            }
+            self.pos_last[layer].store(
+                params.layer_fx_sharing.layers[layer]
+                    .mod1_ped_pos
+                    .value()
+                    .to_bits(),
+                Relaxed,
+            );
+        }
         for (layer, slots) in self.mod2_last.iter().enumerate() {
             for (last, v) in slots.iter().zip(mod2_values(params, layer)) {
                 last.store(v, Relaxed);

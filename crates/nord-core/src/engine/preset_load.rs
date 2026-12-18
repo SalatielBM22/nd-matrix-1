@@ -75,7 +75,8 @@ impl Stage4Engine {
         }
         Self::apply_fx_chain(&mut self.fx_chains[0], &org.fx);
         Self::apply_fx_chain(&mut self.fx_chains[1], &org.fx);
-        self.route_wah_pedal();
+        self.route_wah_pedal_chain(0);
+        self.route_wah_pedal_chain(1);
         self.set_layer_level(0, org.layer_a_level, org.layer_a_level_morph);
         self.set_layer_level(1, org.layer_b_level, org.layer_b_level_morph);
     }
@@ -97,6 +98,7 @@ impl Stage4Engine {
         piano.dyn_comp = dec.dyn_comp.min(3);
         piano.octave_shift = dec.octave.clamp(-2, 2);
         Self::apply_fx_chain(&mut self.fx_chains[idx], fx);
+        self.route_wah_pedal_chain(idx);
         self.set_layer_level(idx, dec.level, dec.level_morph);
     }
 
@@ -104,7 +106,6 @@ impl Stage4Engine {
     pub fn apply_piano_section(&mut self, pno: &PianoPresetDecoded) {
         self.apply_piano_layer(false, &pno.layer_a, &pno.fx_a);
         self.apply_piano_layer(true, &pno.layer_b, &pno.fx_b);
-        self.route_wah_pedal();
     }
 
     /// One Synth layer `0..3` (A, B, C) from a decoded layer, its effect chain and the level.
@@ -118,6 +119,7 @@ impl Stage4Engine {
         self.synth_morph[layer.min(2)] = crate::synth_morph::SynthMorphSet::from_decoded(dec);
         let idx = 4 + layer.min(2);
         Self::apply_fx_chain(&mut self.fx_chains[idx], fx);
+        self.route_wah_pedal_chain(idx);
         self.set_layer_level(idx, dec.level, dec.level_morph);
     }
 
@@ -126,7 +128,6 @@ impl Stage4Engine {
         self.apply_synth_layer(0, &syn.layer_a, &syn.fx_a);
         self.apply_synth_layer(1, &syn.layer_b, &syn.fx_b);
         self.apply_synth_layer(2, &syn.layer_c, &syn.fx_c);
-        self.route_wah_pedal();
     }
 
     /// Scene masks after a preset load: `on` are the layers of `section_bits` switched on in the

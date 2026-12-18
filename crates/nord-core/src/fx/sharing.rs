@@ -57,6 +57,8 @@ impl LayerFxChain {
         self.mod2_rate_hz = src.mod2_rate_hz;
         self.mod2_amount = src.mod2_amount;
         self.mod2_variation = src.mod2_variation;
+        self.mod1_type_raw = src.mod1_type_raw;
+        self.mod1_rate_raw = src.mod1_rate_raw;
         self.mod2_type_raw = src.mod2_type_raw;
         self.mod2_rate_raw = src.mod2_rate_raw;
         self.amp_cabinet = src.amp_cabinet;
@@ -110,6 +112,21 @@ impl LayerFxChain {
 mod tests {
     use super::*;
 
+    #[test]
+    fn copy_all_settings_copies_the_mod1_firmware_words_too() {
+        // GROUP mode (#929): a member must not keep its own raw Mod 1 words under the source's type.
+        let mut src = LayerFxChain::new(48_000.0);
+        src.mod1_type = Mod1Type::Wah;
+        let mut dst = LayerFxChain::new(48_000.0);
+        dst.mod1_type_raw = Some(2);
+        dst.mod1_rate_raw = Some(50);
+        dst.copy_all_settings_from(&src);
+        assert_eq!((dst.mod1_type_raw, dst.mod1_rate_raw), (None, None));
+        src.mod1_type_raw = Some(9);
+        src.mod1_rate_raw = Some(7);
+        dst.copy_all_settings_from(&src);
+        assert_eq!((dst.mod1_type_raw, dst.mod1_rate_raw), (Some(9), Some(7)));
+    }
     #[test]
     fn copy_all_settings_matches_source_and_keeps_bypass() {
         let mut src = LayerFxChain::new(48_000.0);

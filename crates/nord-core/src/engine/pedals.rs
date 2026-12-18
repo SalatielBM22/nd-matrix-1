@@ -188,11 +188,18 @@ impl Stage4Engine {
     /// = CC 11 in `docs/research/morph-fw-vs-native.md`). Confirm with an ARM run of CC 11 on a
     /// type 9 program that reads the `c[-16]` position word of the WAH stage.
     pub fn route_wah_pedal(&mut self) {
+        for idx in 0..self.fx_chains.len() {
+            self.route_wah_pedal_chain(idx);
+        }
+    }
+
+    /// [`Self::route_wah_pedal`] for one chain: a preset or program load puts only the chains it
+    /// loaded at the pedal position, so a PED POS set by hand on another chain stays.
+    pub fn route_wah_pedal_chain(&mut self, idx: usize) {
         let pos = self.morph_controllers.control_pedal.clamp(0.0, 1.0);
-        for fx in self.fx_chains.iter_mut() {
-            if fx.mod1_ped && fx.mod1_type == crate::fx::Mod1Type::Wah {
-                fx.mod1_ped_pos = pos;
-            }
+        let fx = &mut self.fx_chains[idx];
+        if fx.mod1_ped && fx.mod1_type == crate::fx::Mod1Type::Wah {
+            fx.mod1_ped_pos = pos;
         }
     }
 
