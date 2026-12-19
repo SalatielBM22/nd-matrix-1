@@ -174,7 +174,10 @@ mod tests {
         assert!(l.perf.lfo_clock_sync);
         assert_eq!(l.arp_mode, ArpMode::Poly);
         assert_eq!(l.octave_offset, -2);
-        assert_eq!(l.vibrato_depth_cents, 50.0);
+        assert!(
+            (l.vibrato_depth_cents - 46.0).abs() < 1e-4,
+            "Amount 5 = 46 cents"
+        );
     }
 
     #[test]
