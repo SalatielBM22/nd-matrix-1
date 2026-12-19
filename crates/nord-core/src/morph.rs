@@ -133,7 +133,7 @@ impl LayerSceneState {
     }
 }
 
-/// Crossfade width around a keybed split point (`Off`, `Small` = ±3 st, `Large` = ±6 st).
+/// Crossfade width around a keybed split point (`Off`, `Small` = ±6 st, `Large` = ±12 st).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum CrossfadeWidth {
     Off,
@@ -142,11 +142,17 @@ pub enum CrossfadeWidth {
 }
 
 impl CrossfadeWidth {
+    /// Half width in semitones each side of the split point.
+    ///
+    /// VERIFIED: manual p.40 gives the crossfade settings as plus-minus 6 and plus-minus 12
+    /// semitones; the firmware path maps the same settings to 6 and 12 keys
+    /// (`zone_table::FADE_KEYS`, `engine/routing.rs`), checked by
+    /// `crossfade_half_widths_are_six_and_twelve_semitones`.
     pub const fn half_semitones(self) -> f32 {
         match self {
             Self::Off => 0.0,
-            Self::Small => 3.0,
-            Self::Large => 6.0,
+            Self::Small => 6.0,
+            Self::Large => 12.0,
         }
     }
 }
@@ -241,6 +247,14 @@ impl KeybedSplitRouter {
 mod tests {
     use super::*;
 
+    /// Manual p.40: the crossfade settings are +-6 and +-12 semitones each side of the split point.
+    #[test]
+    fn crossfade_half_widths_are_six_and_twelve_semitones() {
+        assert_eq!(CrossfadeWidth::Off.half_semitones(), 0.0);
+        assert_eq!(CrossfadeWidth::Small.half_semitones(), 6.0);
+        assert_eq!(CrossfadeWidth::Large.half_semitones(), 12.0);
+    }
+
     #[test]
     fn test_morph_parameter_additive_and_clamped() {
         let mut param = MorphParameter::new(0.4);
@@ -306,7 +320,7 @@ mod tests {
         router.splits[0] = SplitPoint {
             enabled: true,
             midi_note: 60,
-            crossfade: CrossfadeWidth::Large, // ±6 semitones
+            crossfade: CrossfadeWidth::Large, // ±12 semitones
         };
         // Layer OrganA on Zone 1 (below 60), PianoA on Zone 2 (above 60)
         router.layer_zone_masks[LayerId::OrganA as usize] = 0b0001;

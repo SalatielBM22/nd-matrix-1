@@ -206,11 +206,7 @@ impl ProgramEdit {
                 }
             }
             Self::Split(cfg) => {
-                for (i, s) in engine.split_router.splits.iter_mut().enumerate() {
-                    s.enabled = cfg.on && cfg.enabled[i];
-                    s.midi_note = cfg.notes[i].min(127);
-                    s.crossfade = cfg.xfade[i];
-                }
+                engine.set_split(cfg.on, cfg.enabled, cfg.notes, cfg.xfade);
             }
             Self::MasterBpm(bpm) => {
                 if bpm.is_finite() {
@@ -362,6 +358,56 @@ mod tests {
         assert_eq!(e.piano_b.category, nord_core::piano::PianoCategory::Clav);
         assert!(e.undo().is_some());
         assert_eq!(e.piano_b.category, before);
+    }
+
+    #[test]
+    fn split_edit_reaches_the_firmware_zone_router() {
+        use nord_core::engine::FirmwareRouting;
+        use nord_core::morph::LayerId;
+        let mut e = engine();
+        e.set_firmware_routing(FirmwareRouting::On);
+        // Organ A in the lower zone (code 0), Organ B in the upper one (code 6), as a split program.
+        e.set_layer_zone_leds(LayerId::OrganA, 0b0011);
+        e.set_layer_zone_leds(LayerId::OrganB, 0b1100);
+        let off = SplitCfg {
+            on: false,
+            enabled: [false, true, false],
+            notes: [48, 65, 84],
+            xfade: [CrossfadeWidth::Off; 3],
+        };
+        ProgramEdit::Split(off).apply(&mut e);
+        assert_eq!(
+            e.program_routing()
+                .zone_gain(LayerId::OrganB, 44, &e.split_router.splits),
+            1.0,
+            "no split: all keys"
+        );
+        ProgramEdit::Split(SplitCfg { on: true, ..off }).apply(&mut e);
+        assert_eq!(e.program_routing().split_active, [false, true, false]);
+        assert_eq!(
+            e.program_routing()
+                .zone_gain(LayerId::OrganA, 44, &e.split_router.splits),
+            1.0
+        );
+        assert_eq!(
+            e.program_routing()
+                .zone_gain(LayerId::OrganB, 44, &e.split_router.splits),
+            0.0,
+            "below the split"
+        );
+        assert_eq!(
+            e.program_routing()
+                .zone_gain(LayerId::OrganB, 70, &e.split_router.splits),
+            1.0
+        );
+        assert_eq!(
+            e.program_routing()
+                .zone_gain(LayerId::OrganA, 70, &e.split_router.splits),
+            0.0,
+            "above the split"
+        );
+        ProgramEdit::Split(off).apply(&mut e);
+        assert_eq!(e.program_routing().split_active, [false; 3]);
     }
 
     #[test]

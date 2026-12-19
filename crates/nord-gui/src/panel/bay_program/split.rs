@@ -5,10 +5,12 @@ use nord_core::morph::CrossfadeWidth;
 
 /// The 11 selectable split positions `C2..C7` in MIDI notes (Nord naming: C4 = 60).
 ///
-/// ASSUMED: the manual gives "11 possible keyboard split positions, ranging from C2 to C7"
-/// (p.39); 11 positions over 60 semitones means a step of 6 (C, F#, C, ...). The engine defaults
+/// VERIFIED: the firmware position table (36, 41, 48, 53, 60, 65, 72, 77, 84, 89, 96:
+/// C, F, C, F, ...) = `zone_table::SPLIT_NOTES` (`tools/arm_zone_map.py --check`, and
+/// `cbin/presets.rs`), checked by `positions_are_the_verified_firmware_table`. The manual (p.39)
+/// gives "11 possible keyboard split positions, ranging from C2 to C7". The engine defaults
 /// 48 / 60 / 72 are all members.
-pub const POSITIONS: [u8; 11] = [36, 42, 48, 54, 60, 66, 72, 78, 84, 90, 96];
+pub const POSITIONS: [u8; 11] = nord_core::engine::zone_table::SPLIT_NOTES;
 
 /// Focused row of the Keyboard Split screen (soft button 1 toggles it).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -26,12 +28,12 @@ pub fn note_name(note: u8) -> String {
     format!("{}{}", N[usize::from(note % 12)], i32::from(note / 12) - 1)
 }
 
-/// Label of a crossfade width as the engine defines it (`half_semitones`).
+/// Label of a crossfade width: semitones each side of the split point (`half_semitones`, manual p.40).
 pub fn xfade_label(x: CrossfadeWidth) -> &'static str {
     match x {
         CrossfadeWidth::Off => "-",
-        CrossfadeWidth::Small => "3",
-        CrossfadeWidth::Large => "6",
+        CrossfadeWidth::Small => "6",
+        CrossfadeWidth::Large => "12",
     }
 }
 
@@ -77,6 +79,26 @@ impl SplitUi {
             enabled: self.enabled,
             notes: self.notes,
             xfade: self.xfade,
+        }
+    }
+
+    /// SPLIT ON/SET pressed (also the Modern UI chip): toggles `on` only, so the notes, point
+    /// flags and crossfades of the program stay as they are. Returns the edit to send.
+    pub fn toggle_on(&mut self) -> SplitCfg {
+        self.on = !self.on;
+        self.cfg()
+    }
+
+    /// Modern UI chip text: the note names of the active points (`C3 · C4`), or `Split`.
+    pub fn chip_label(&self) -> String {
+        let names: Vec<String> = (0..3)
+            .filter(|&i| self.enabled[i])
+            .map(|i| note_name(self.notes[i]))
+            .collect();
+        if names.is_empty() {
+            "Split".to_owned()
+        } else {
+            names.join(" \u{b7} ")
         }
     }
 
@@ -155,7 +177,11 @@ mod tests {
         assert_eq!(note_name(POSITIONS[0]), "C2");
         assert_eq!(note_name(POSITIONS[10]), "C7");
         assert_eq!(note_name(60), "C4");
-        assert!(POSITIONS.windows(2).all(|w| w[1] - w[0] == 6));
+    }
+
+    #[test]
+    fn positions_are_the_verified_firmware_table() {
+        assert_eq!(POSITIONS, nord_core::engine::zone_table::SPLIT_NOTES);
     }
 
     #[test]
@@ -163,7 +189,7 @@ mod tests {
         let mut s = SplitUi::default();
         assert_eq!(s.notes[1], 60);
         s.dial(1);
-        assert_eq!(s.notes[1], 66);
+        assert_eq!(s.notes[1], 65);
         s.dial(-100);
         assert_eq!(s.notes[1], 36);
         s.dial(100);
@@ -192,7 +218,8 @@ mod tests {
         assert_eq!(s.xfade[1], CrossfadeWidth::Small);
         s.dial(5);
         assert_eq!(s.xfade[1], CrossfadeWidth::Large);
-        assert_eq!(xfade_label(s.xfade[1]), "6");
+        assert_eq!(xfade_label(s.xfade[1]), "12");
+        assert_eq!(xfade_label(CrossfadeWidth::Small), "6");
         s.soft(1);
         assert_eq!(s.row, SplitRow::Note);
     }
@@ -205,6 +232,39 @@ mod tests {
         s.set_key(Some(55));
         assert!(!s.set_key_armed);
         assert_eq!(s.notes[1], 55);
+    }
+
+    #[test]
+    fn toggle_on_keeps_notes_flags_and_crossfades() {
+        let mut s = SplitUi::default();
+        s.notes = [41, 65, 89];
+        s.enabled = [true, false, true];
+        s.xfade = [
+            CrossfadeWidth::Large,
+            CrossfadeWidth::Off,
+            CrossfadeWidth::Small,
+        ];
+        let on = s.toggle_on();
+        assert!(on.on && s.on);
+        assert_eq!(
+            (on.notes, on.enabled, on.xfade),
+            (s.notes, s.enabled, s.xfade)
+        );
+        assert_eq!(on.notes, [41, 65, 89]);
+        assert_eq!(on.xfade[0], CrossfadeWidth::Large);
+        assert!(!s.toggle_on().on);
+        assert_eq!(s.notes, [41, 65, 89]);
+    }
+
+    #[test]
+    fn chip_label_names_the_active_points() {
+        let mut s = SplitUi::default();
+        assert_eq!(s.chip_label(), "C4");
+        s.enabled = [true, false, true];
+        s.notes = [48, 60, 72];
+        assert_eq!(s.chip_label(), "C3 \u{b7} C5");
+        s.enabled = [false; 3];
+        assert_eq!(s.chip_label(), "Split");
     }
 
     #[test]

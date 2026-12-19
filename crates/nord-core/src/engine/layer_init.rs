@@ -44,6 +44,9 @@ impl Stage4Engine {
                     scene_2_active: false,
                 };
                 self.split_router = KeybedSplitRouter::default();
+                let fresh = ProgramRouting::default();
+                self.routing.kb_zone = fresh.kb_zone;
+                self.routing.split_active = fresh.split_active;
                 self.set_transpose(0);
                 self.set_program_level_db(0.0);
             }
@@ -112,6 +115,16 @@ impl Stage4Engine {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn init_all_resets_the_zone_routing_with_the_split_router() {
+        let mut e = Stage4Engine::new(48_000.0);
+        e.routing.kb_zone = [0, 6, 1, 2, 3, 4, 5];
+        e.routing.split_active = [true, true, true];
+        e.layer_init(LayerInitTarget::All);
+        assert_eq!(e.routing.kb_zone, ProgramRouting::default().kb_zone);
+        assert_eq!(e.routing.split_active, [false; 3]);
+    }
 
     #[test]
     fn synth_init_resets_only_that_layer_and_is_undoable() {
