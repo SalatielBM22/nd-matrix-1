@@ -106,9 +106,21 @@ pub fn build_engine(
     synths: &SynthCache,
     opts: &FirmwareOptions,
 ) -> Stage4Engine {
+    build_engine_at(FS, prog, refs, pianos, synths, opts)
+}
+
+/// [`build_engine`] at the host sample rate `fs` (the firmware-parity audit's rate check).
+pub fn build_engine_at(
+    fs: f32,
+    prog: &ProgramDecoded,
+    refs: &ProgramSoundRefs,
+    pianos: &PianoCache,
+    synths: &SynthCache,
+    opts: &FirmwareOptions,
+) -> Stage4Engine {
     let mask = prog.global.scene_1_mask | prog.global.scene_2_mask;
     let needed = |on: bool, bit: u8| on || mask == 0 || mask & (1 << bit) != 0;
-    let mut engine = Stage4Engine::new(FS);
+    let mut engine = Stage4Engine::new(fs);
     engine.apply_program(prog);
     if needed(prog.piano.layer_a.enabled, 2) {
         if let Some((s, _)) = piano_of(pianos, &refs.piano_a) {
