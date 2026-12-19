@@ -378,6 +378,12 @@ pub struct SynthLayer {
     /// at the firmware cutoff position (the linear ramp of the panel knob, [`fw_ladder_law`]) with
     /// the type factor 1.0 instead of the pole matching `from_r` and the fitted 0.8. Strip chain only.
     pub fw_ladder_law: bool,
+    /// Opt-in (default off, `--synth-ladder-rate`): with the ladder law, the section pole of the
+    /// firmware position (`fw_ladder_law::pole_hz_of_position`, in Hz at the stage rate `2F`) is
+    /// re-derived for the host rate like the pole-matching path does. Without it the coefficients
+    /// written for 86.8 kHz are stepped once per host sample, so the cutoff is `fs / 2F` of the
+    /// panel (0.55 at 48 kHz) and the level depends on the host rate (D336).
+    pub fw_ladder_rate: bool,
     /// Opt-in (default off, `--synth-fw-adr-law`, D210): the oracle envelope law of `fw_adr_law.rs`:
     /// the amp attack index of a negative word is scaled by `g / 127` (key byte `g`) per voice and
     /// the decay records of both chains stop at the sustain level 0.5. Strip chain only.
@@ -572,6 +578,7 @@ impl SynthLayer {
             fw_env_law: false,
             fw_lfo_law: false,
             fw_ladder_law: false,
+            fw_ladder_rate: false,
             fw_adr_law: false,
             settled_rates: false,
             fw_stage3: false,
@@ -614,6 +621,7 @@ impl SynthLayer {
             fw_env_law: false,
             fw_lfo_law: true,
             fw_ladder_law: true,
+            fw_ladder_rate: false,
             fw_adr_law: false,
             settled_rates: false,
             fw_stage3: false,
