@@ -6,7 +6,7 @@ use super::{Scope, SynthUi};
 #[cfg(test)]
 use crate::audio::PatternParam;
 use crate::audio::SynthParam;
-use nord_core::synth::PATTERN_PRESET_MAX;
+use nord_core::synth::{SampleDynamics, PATTERN_PRESET_MAX};
 
 fn bump(v: u8, steps: i32, max: u8) -> u8 {
     (i32::from(v) + steps).clamp(0, i32::from(max)) as u8
@@ -83,8 +83,12 @@ impl SynthUi {
                 });
             }
             _ if self.layer().sample_mode => {
-                let l = self.layer_mut();
-                l.sample_dyn = bump(l.sample_dyn, steps, 2);
+                let v = bump(self.layer().sample_dyn, steps, 2);
+                self.edit(
+                    Scope::Layer,
+                    SynthParam::SampleDynamics(SampleDynamics::from_index(v)),
+                    |l| l.sample_dyn = v,
+                );
             }
             _ => {}
         }
@@ -216,5 +220,6 @@ mod tests {
         s.layer_mut().sample_mode = true;
         s.turn_dial(2, 1, false);
         assert_eq!(s.layer().sample_dyn, 1);
+        assert!(params(&mut s).contains(&SynthParam::SampleDynamics(SampleDynamics::NoDyn)));
     }
 }

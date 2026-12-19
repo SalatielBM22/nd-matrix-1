@@ -34,6 +34,11 @@ impl SynthLayer {
     }
 
     pub(super) fn trigger_voice(&mut self, note: u8, velocity: u8, gain: f32) {
+        let velocity = if self.osc_mode == SynthOscMode::Sample {
+            self.sample_dyn_velocity(velocity)
+        } else {
+            velocity
+        };
         let vel_norm = f32::from(velocity.clamp(1, 127)) / 127.0;
         let oct = f32::from(self.octave_offset.clamp(-3, 3));
         let freq =
@@ -106,7 +111,7 @@ impl SynthLayer {
             .and(self.fw_fm_program.as_ref())
             .map(|p| FmVoiceStream::new(p.ty));
 
-        let (sample_zone_idx, sample_step) = if let Some(sound) = &self.sample_sound {
+        let (sample_zone_idx, sample_step, sample_start) = if let Some(sound) = &self.sample_sound {
             if let Some(z_idx) = sound.zone_for(note, velocity.clamp(1, 127)) {
                 let zone = &sound.zones[z_idx];
                 let step = if self.sample_pitch_fw {
@@ -122,12 +127,16 @@ impl SynthLayer {
                 };
                 // The layer octave shifts the sounding pitch, not the zone choice: one octave
                 // doubles the step (as `freq` above does for the oscillators).
-                (Some(z_idx), step * f64::from(oct).exp2())
+                (
+                    Some(z_idx),
+                    step * f64::from(oct).exp2(),
+                    self.sample_dyn_start(zone),
+                )
             } else {
-                (None, 1.0)
+                (None, 1.0, 0.0)
             }
         } else {
-            (None, 1.0)
+            (None, 1.0, 0.0)
         };
 
         self.voices[idx] = SynthVoice {
@@ -163,7 +172,7 @@ impl SynthLayer {
             fw_memo: self.voices[idx].fw_memo,
             strip: self.new_strip_voice(super::fw_velocity::key_byte(vel_norm)),
             sample_zone_idx,
-            sample_pos: 0.0,
+            sample_pos: sample_start,
             sample_step,
             sample_lp_state: 0.0,
             sample_lp_state_right: 0.0,

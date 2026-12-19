@@ -15,6 +15,7 @@ pub use crate::synth_types::{
 };
 pub use crate::synth_wavetable::NUM_WAVETABLES;
 use crate::synth_wavetable::{sample_wavetable, wavetable_bank};
+pub use sample_dyn::SampleDynamics;
 
 mod arp;
 mod arp_gate;
@@ -76,6 +77,7 @@ mod pattern_presets;
 mod perf;
 mod render;
 mod render_va;
+mod sample_dyn;
 mod sample_osc;
 pub mod sample_preset;
 mod sound_init;
@@ -435,6 +437,8 @@ pub struct SynthLayer {
     pub wavetable_index: u8,
     pub wavetable_position: f32,
     pub sample_timbre: SampleTimbre,
+    /// SAMPLES Natural / No Dyn / Fast Atk option (`sample_dyn.rs`).
+    pub sample_dynamics: SampleDynamics,
     pub filter_model: FilterModel,
     /// Filter implementation (default `Zdf`; `Firmware` is the Core2 stage family of `fw_filter.rs`).
     pub filter_engine: FilterEngine,
@@ -640,6 +644,7 @@ impl SynthLayer {
             wavetable_index: 0,
             wavetable_position: 0.0,
             sample_timbre: SampleTimbre::Off,
+            sample_dynamics: SampleDynamics::Natural,
             filter_model: FilterModel::Ladder24,
             filter_engine: FilterEngine::Zdf,
             cutoff_hz: 2400.0,

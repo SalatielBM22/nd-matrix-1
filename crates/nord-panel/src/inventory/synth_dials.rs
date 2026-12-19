@@ -174,14 +174,7 @@ pub const DIAL_CELLS: &[DialCell] = &[
     edit("pitch_smp.analog", 1, "FINE", "PitchCents(", None),
     edit("pitch_smp.sample", 0, "PITCH", "PitchCents(", None),
     edit("pitch_smp.sample", 1, "FINE", "PitchCents(", None),
-    DialCell {
-        page: "pitch_smp.sample",
-        dial: 2,
-        label: "SAMPLE OPT",
-        target: DialTarget::Gap(
-            "Natural / No Dyn / Fast Atk need the sample preset data, not in the engine",
-        ),
-    },
+    edit("pitch_smp.sample", 2, "SAMPLE OPT", "SampleDynamics(", None),
     edit("extern", 0, "CC VAL 1", "ExternCc {", None),
     edit("extern", 1, "CC VAL 2", "ExternCc {", None),
     edit("extern", 2, "PROGRAM", "ExternProgram {", None),
@@ -279,19 +272,19 @@ mod tests {
     #[test]
     fn cell_kinds_are_pinned() {
         let n = |f: fn(&DialTarget) -> bool| DIAL_CELLS.iter().filter(|c| f(&c.target)).count();
-        assert_eq!(n(|t| matches!(t, DialTarget::Edit { .. })), 34);
+        assert_eq!(n(|t| matches!(t, DialTarget::Edit { .. })), 35);
         assert_eq!(n(|t| matches!(t, DialTarget::Ui(_))), 10);
-        assert_eq!(n(|t| matches!(t, DialTarget::Gap(_))), 1);
+        assert_eq!(n(|t| matches!(t, DialTarget::Gap(_))), 0);
         assert_eq!(DIAL_CELLS.len(), 45);
     }
 
     #[test]
-    fn only_the_sample_option_dial_is_a_gap() {
+    fn no_dial_is_a_gap_since_the_sample_option_reaches_the_engine() {
         let gaps: Vec<_> = DIAL_CELLS
             .iter()
             .filter(|c| matches!(c.target, DialTarget::Gap(_)))
             .map(|c| (c.page, c.dial))
             .collect();
-        assert_eq!(gaps, [("pitch_smp.sample", 2)]);
+        assert!(gaps.is_empty(), "{gaps:?}");
     }
 }

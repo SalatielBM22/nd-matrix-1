@@ -4,7 +4,7 @@
 use super::layer::SynthLayerUi;
 use super::tables::{self, FILTER_TYPES, VIBRATO_DELAYS};
 use crate::audio::SynthParam;
-use nord_core::synth::{SampleTimbre, SynthOscMode};
+use nord_core::synth::{SampleDynamics, SampleTimbre, SynthOscMode};
 
 impl SynthLayerUi {
     /// Emit the oscillator writes of the current selection (mode, waveform, OSC CTRL, ...).
@@ -33,11 +33,16 @@ impl SynthLayerUi {
                 }));
             }
             SynthOscMode::Wavetable => f(SynthParam::WavetableIndex(self.table_index())),
-            SynthOscMode::Sample => f(SynthParam::SampleTimbre(if self.sample_bright {
-                SampleTimbre::Bright
-            } else {
-                SampleTimbre::Off
-            })),
+            SynthOscMode::Sample => {
+                f(SynthParam::SampleTimbre(if self.sample_bright {
+                    SampleTimbre::Bright
+                } else {
+                    SampleTimbre::Off
+                }));
+                f(SynthParam::SampleDynamics(SampleDynamics::from_index(
+                    self.sample_dyn,
+                )));
+            }
         }
         // A fixed Pulse waveform (Pulse 33 / 10) keeps its duty; OSC CTRL would overwrite it.
         if self.analog_entry().is_none_or(|e| e.pulse.is_none()) {
