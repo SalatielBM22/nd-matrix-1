@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import math
 import statistics
 from pathlib import Path
 from typing import Any
@@ -31,8 +32,11 @@ CLIPS_CSV = DATA / "synth-filter-gain-clips.csv"
 PROGRAMS_CSV = DATA / "firmware-parity-audit-programs.csv"
 SCORE_WORSE = 0.3  # D22 bar of firmware-laws-parity-audit: no clip worse by more than this score
 RMS_WORSE_DB = 3.0  # D22 bar of synth_validate: no clip's |RMS delta| grows by more than this
-MOVED_DB = 0.05  # "moved" of firmware-parity-audit s2
+MOVED_DB = 0.05  # "moved" of firmware-parity-audit s2 (RMS part; tools/fw_parity_audit.py moved())
+MOVED_HZ = 5.0  # "moved" centroid part
 OVER_DB = 3.0  # "over" of firmware-parity-audit s2 (RMS part)
+OVER_HZ = 500.0  # "over" centroid part
+EPS = 1e-9  # absorbs binary-float noise so a change of exactly SCORE_WORSE (0.30) is allowed
 # Clip-CSV variant column prefix -> audit-CSV variant id of the same flag set.
 AUDIT_VARIANT = {"synth-oracle": "synth_oracle", "synth-filter-gain": "synth_filter_gain"}
 
@@ -51,15 +55,21 @@ def clip_variants(rows: list[dict[str, str]]) -> list[str]:
 def clip_verdict(rows: list[dict[str, str]], variant: str) -> dict[str, Any]:
     """D22 bar for ``variant`` against ``default`` over the clip rows."""
     n = len(rows)
+    for r in rows:
+        for col in ("default_score", "default_rms_db", f"{variant}_score", f"{variant}_rms_db"):
+            if not math.isfinite(float(r[col])):
+                raise ValueError(f"clip {r['clip']}: {col} is not finite ({r[col]!r})")
     base = [float(r["default_score"]) for r in rows]
     new = [float(r[f"{variant}_score"]) for r in rows]
     worse_score = [
-        (r["clip"], b, s) for r, b, s in zip(rows, base, new, strict=True) if s - b > SCORE_WORSE
+        (r["clip"], b, s)
+        for r, b, s in zip(rows, base, new, strict=True)
+        if s - b > SCORE_WORSE + EPS
     ]
     worse_rms = [
         (r["clip"], float(r["default_rms_db"]), float(r[f"{variant}_rms_db"]))
         for r in rows
-        if abs(float(r[f"{variant}_rms_db"])) - abs(float(r["default_rms_db"])) > RMS_WORSE_DB
+        if abs(float(r[f"{variant}_rms_db"])) - abs(float(r["default_rms_db"])) > RMS_WORSE_DB + EPS
     ]
     mean_base, mean_new = sum(base) / n, sum(new) / n
     abs_base = sum(abs(float(r["default_rms_db"])) for r in rows) / n
@@ -82,16 +92,18 @@ def program_moves(path: Path, variant_id: str) -> dict[str, dict[str, float]]:
         for r in csv.DictReader(f):
             if r["variant"] != variant_id:
                 continue
-            d = float(r["d_rms_db"])
-            if abs(d) > MOVED_DB:
-                by_family.setdefault(r["family"], []).append(d)
+            d, hz = float(r["d_rms_db"]), float(r["d_centroid_hz"])
+            if abs(d) > MOVED_DB or abs(hz) > MOVED_HZ:
+                by_family.setdefault(r["family"], []).append((d, hz))
+    # Sign split and median use the RMS change; a centroid-only program counts in
+    # "moved" and "over" but in neither "lower" nor "higher" when its RMS change is 0.
     return {
         fam: {
             "moved": len(v),
-            "lower": sum(1 for d in v if d < 0),
-            "higher": sum(1 for d in v if d > 0),
-            "over": sum(1 for d in v if abs(d) > OVER_DB),
-            "median": round(statistics.median(v), 2),
+            "lower": sum(1 for d, _ in v if d < 0),
+            "higher": sum(1 for d, _ in v if d > 0),
+            "over": sum(1 for d, hz in v if abs(d) > OVER_DB or abs(hz) > OVER_HZ),
+            "median": round(statistics.median(d for d, _ in v), 2),
         }
         for fam, v in sorted(by_family.items())
     }

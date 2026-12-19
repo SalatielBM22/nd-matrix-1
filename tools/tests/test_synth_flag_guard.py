@@ -44,6 +44,31 @@ def test_a_mean_score_that_gets_worse_fails_without_any_single_clip_over_the_bar
     assert not v["worse_score"] and not v["pass"]
 
 
+def test_score_bar_allows_exactly_0_30_and_rejects_0_31():
+    ok = g.clip_verdict(clips([("a", 1.0, 0, 1.3, 0), ("b", 2.0, 0, 1.5, 0)]), "v")
+    assert not ok["worse_score"] and ok["pass"]
+    bad = g.clip_verdict(clips([("a", 1.0, 0, 1.31, 0), ("b", 2.0, 0, 1.0, 0)]), "v")
+    assert [c for c, _, _ in bad["worse_score"]] == ["a"] and not bad["pass"]
+
+
+def test_non_finite_clip_values_are_rejected():
+    for bad in ("nan", "inf"):
+        with pytest.raises(ValueError, match="not finite"):
+            g.clip_verdict(clips([("a", 1.0, 0, 1.0, float(bad))]), "v")
+
+
+def test_program_moves_counts_centroid_only_programs_like_the_audit(tmp_path):
+    p = tmp_path / "p.csv"
+    with p.open("w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["entry", "family", "variant", "d_rms_db", "d_centroid_hz", "d_max_band_db"])
+        w.writerow(["a", "synth", "x", 0.0, 6, 0])  # moved by centroid only
+        w.writerow(["b", "synth", "x", 0.0, -600, 0])  # moved and over by centroid only
+        w.writerow(["c", "synth", "x", 0.0, 4, 0])  # not moved
+    m = g.program_moves(p, "x")["synth"]
+    assert m == {"moved": 2, "lower": 0, "higher": 0, "over": 1, "median": 0.0}
+
+
 def test_program_moves_counts_sign_over_and_median_per_family(tmp_path):
     p = tmp_path / "p.csv"
     with p.open("w", newline="") as f:
