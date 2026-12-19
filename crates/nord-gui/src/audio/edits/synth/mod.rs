@@ -41,7 +41,7 @@ pub enum SynthEdit {
     SoundInit(u8),
     /// SUSTPED (Shift+Layer A): all three Synth layers follow the sustain pedal.
     Sustped(bool),
-    /// PSTICK (Shift+Layer B): all three Synth layers follow the pitch stick.
+    /// PSTICK of all three Synth layers at once (Modern UI `PB` switch).
     Pstick(bool),
     /// KB ZONE of Synth layer `0..=2`: the zone LED set (bit `u` = zone `u + 1`).
     Zone { layer: u8, leds: u8 },
@@ -53,9 +53,11 @@ pub enum SynthEdit {
     ExternCc { layer: u8, slot: u8, value: u8 },
     /// PROGRAM dial of an Extern layer: Bank Select then Program Change.
     ExternProgram { layer: u8, program: u8 },
-    /// PSTICK/RNG (Shift+Layer B list, manual p.28): bend range of the three Synth layers in
+    /// PSTICK of one Synth layer `0..=2` (Shift+Layer B, manual p.28: the selected layer).
+    PstickLayer { layer: u8, on: bool },
+    /// PSTICK/RNG (Shift+Layer B list, manual p.28): bend range of Synth layer `0..=2` in
     /// semitones, clamped to `1..=12` by the engine.
-    PstickRange(u8),
+    PstickRange { layer: u8, semitones: u8 },
 }
 
 /// Engine id of Synth layer `0..=2`; out-of-range values map to Synth C.
@@ -120,11 +122,14 @@ impl SynthEdit {
             | Self::AuxKb { .. }
             | Self::ExternCc { .. }
             | Self::ExternProgram { .. } => {}
-            Self::PstickRange(semitones) => {
-                for layer in [LayerId::SynthA, LayerId::SynthB, LayerId::SynthC] {
-                    engine.set_pstick_range(layer, semitones);
-                }
+            Self::PstickLayer { layer, on } if layer < 3 => {
+                engine.pedals.pstick[SYNTH_FIRST_LAYER + usize::from(layer)] = on;
+                engine.refresh_pedal_routing();
             }
+            Self::PstickRange { layer, semitones } if layer < 3 => {
+                engine.set_pstick_range(layer_id(layer), semitones)
+            }
+            Self::PstickLayer { .. } | Self::PstickRange { .. } => {}
             Self::Group { src, group } => {
                 let [a, b, c] = layers(engine);
                 match src {
@@ -161,14 +166,43 @@ mod tests {
     }
 
     #[test]
-    fn pstick_range_sets_and_clamps_the_three_synth_layers_only() {
+    fn pstick_range_sets_and_clamps_one_synth_layer_only() {
         let mut e = Stage4Engine::new(48_000.0);
         SynthEdit::Pstick(true).apply(&mut e);
-        SynthEdit::PstickRange(7).apply(&mut e);
-        assert_eq!(e.pedals.pstick_range[4..7], [7; 3]);
+        SynthEdit::PstickRange {
+            layer: 1,
+            semitones: 7,
+        }
+        .apply(&mut e);
+        assert_eq!(e.pedals.pstick_range[4..7], [2, 7, 2]);
         assert_eq!(e.pedals.pstick_range[..4], [2; 4]);
-        SynthEdit::PstickRange(99).apply(&mut e);
-        assert_eq!(e.pedals.pstick_range[4..7], [12; 3]);
+        SynthEdit::PstickRange {
+            layer: 1,
+            semitones: 99,
+        }
+        .apply(&mut e);
+        assert_eq!(e.pedals.pstick_range[4..7], [2, 12, 2]);
+        SynthEdit::PstickRange {
+            layer: 9,
+            semitones: 5,
+        }
+        .apply(&mut e);
+        assert_eq!(e.pedals.pstick_range[4..7], [2, 12, 2], "no such layer");
+        SynthEdit::PstickRange {
+            layer: 0,
+            semitones: 12,
+        }
+        .apply(&mut e);
+        SynthEdit::PstickRange {
+            layer: 1,
+            semitones: 12,
+        }
+        .apply(&mut e);
+        SynthEdit::PstickRange {
+            layer: 2,
+            semitones: 12,
+        }
+        .apply(&mut e);
         e.handle_midi(nord_core::midi::MidiEvent::PitchBend {
             channel: 0,
             value: 16383,
@@ -251,6 +285,10 @@ mod tests {
         assert!(!e.pedals.pstick[3] && !e.pedals.sustped[1]);
         SynthEdit::Pstick(false).apply(&mut e);
         assert_eq!(e.pedals.pstick[4..7], [false; 3]);
+        SynthEdit::PstickLayer { layer: 1, on: true }.apply(&mut e);
+        assert_eq!(e.pedals.pstick[4..7], [false, true, false]);
+        SynthEdit::PstickLayer { layer: 3, on: true }.apply(&mut e);
+        assert_eq!(e.pedals.pstick[4..7], [false, true, false]);
     }
 
     #[test]

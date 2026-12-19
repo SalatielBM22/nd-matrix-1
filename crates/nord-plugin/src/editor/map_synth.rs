@@ -79,11 +79,18 @@ pub(super) fn map_synth(e: &SynthEdit, out: &mut Vec<W>) {
             }
             return;
         }
-        // PSTICK/RNG: the host `ped_range` bank, same three layers (Synth only).
-        SynthEdit::PstickRange(semitones) => {
-            for n in 5..=7 {
-                out.push(W::layer("ped_range", n, f32::from(semitones)));
-            }
+        // PSTICK of the selected layer only (manual p.28).
+        SynthEdit::PstickLayer { layer, on } => {
+            out.push(W::layer("ped_pstick", 5 + layer.min(2), flag(on)));
+            return;
+        }
+        // PSTICK/RNG: the host `ped_range` bank, the selected Synth layer.
+        SynthEdit::PstickRange { layer, semitones } => {
+            out.push(W::layer(
+                "ped_range",
+                5 + layer.min(2),
+                f32::from(semitones),
+            ));
             return;
         }
         // GROUP copies and SOUND INIT have no host parameter; per-layer values stay independent.
@@ -209,17 +216,19 @@ mod tests {
     }
 
     #[test]
-    fn pstick_range_writes_the_three_synth_ped_range_params() {
+    fn pstick_range_writes_the_selected_synth_ped_range_param() {
         let mut v = Vec::new();
-        map_synth(&SynthEdit::PstickRange(7), &mut v);
-        assert_eq!(
-            v,
-            vec![
-                W::layer("ped_range", 5, 7.0),
-                W::layer("ped_range", 6, 7.0),
-                W::layer("ped_range", 7, 7.0)
-            ]
+        map_synth(
+            &SynthEdit::PstickRange {
+                layer: 1,
+                semitones: 7,
+            },
+            &mut v,
         );
+        assert_eq!(v, vec![W::layer("ped_range", 6, 7.0)]);
+        v.clear();
+        map_synth(&SynthEdit::PstickLayer { layer: 2, on: true }, &mut v);
+        assert_eq!(v, vec![W::layer("ped_pstick", 7, 1.0)]);
     }
 
     #[test]

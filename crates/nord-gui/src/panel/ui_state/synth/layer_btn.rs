@@ -39,8 +39,13 @@ impl SynthUi {
                 LayerAction::None
             }
             Trigger::Shifted => {
-                self.pstick = !self.pstick;
-                self.out.push(SynthEdit::Pstick(self.pstick));
+                // Manual p.28: PSTICK is for the selected layer.
+                let layer = self.focus.min(2);
+                self.pstick[layer] = !self.pstick[layer];
+                self.out.push(SynthEdit::PstickLayer {
+                    layer: layer as u8,
+                    on: self.pstick[layer],
+                });
                 LayerAction::None
             }
             Trigger::Hold if active => LayerAction::Deactivate,
@@ -58,17 +63,31 @@ impl SynthUi {
 }
 
 impl SynthUi {
-    /// PSTICK/RNG list (manual p.28): moves the bend range `steps` semitones (clamped to
-    /// `1..=12`) and queues the edit when it changed. Returns whether it changed.
+    /// PSTICK of the focused layer.
+    pub fn pstick_on(&self) -> bool {
+        self.pstick[self.focus.min(2)]
+    }
+
+    /// PSTICK/RNG bend range of the focused layer in semitones.
+    pub fn pstick_range_now(&self) -> u8 {
+        self.pstick_range[self.focus.min(2)]
+    }
+
+    /// PSTICK/RNG list (manual p.28): moves the focused layer's bend range `steps` semitones
+    /// (clamped to `1..=12`) and queues the edit when it changed. Returns whether it changed.
     pub fn pstick_range_step(&mut self, steps: i32) -> bool {
-        let next = (i32::from(self.pstick_range) + steps)
+        let layer = self.focus.min(2);
+        let next = (i32::from(self.pstick_range[layer]) + steps)
             .clamp(i32::from(PSTICK_MIN_RANGE), i32::from(PSTICK_MAX_RANGE))
             as u8;
-        if next == self.pstick_range {
+        if next == self.pstick_range[layer] {
             return false;
         }
-        self.pstick_range = next;
-        self.out.push(SynthEdit::PstickRange(next));
+        self.pstick_range[layer] = next;
+        self.out.push(SynthEdit::PstickRange {
+            layer: layer as u8,
+            semitones: next,
+        });
         true
     }
 
@@ -88,20 +107,54 @@ mod tests {
     #[test]
     fn range_steps_clamp_and_queue_one_edit_per_change() {
         let mut s = SynthUi::new();
-        assert_eq!(s.pstick_range, 2);
+        assert_eq!(s.pstick_range_now(), 2);
         assert!(s.pstick_range_step(3));
         assert!(!s.pstick_range_step(0));
         assert!(s.pstick_range_step(100));
-        assert_eq!(s.pstick_range, 12);
+        assert_eq!(s.pstick_range_now(), 12);
         assert!(!s.pstick_range_step(1), "already at the top");
         assert!(s.pstick_range_step(-100));
-        assert_eq!(s.pstick_range, 1);
+        assert_eq!(s.pstick_range_now(), 1);
         assert_eq!(
             s.take_edits(),
             vec![
-                SynthEdit::PstickRange(5),
-                SynthEdit::PstickRange(12),
-                SynthEdit::PstickRange(1)
+                SynthEdit::PstickRange {
+                    layer: 0,
+                    semitones: 5
+                },
+                SynthEdit::PstickRange {
+                    layer: 0,
+                    semitones: 12
+                },
+                SynthEdit::PstickRange {
+                    layer: 0,
+                    semitones: 1
+                }
+            ]
+        );
+    }
+
+    #[test]
+    fn pstick_and_range_belong_to_the_selected_layer() {
+        let mut s = SynthUi::new();
+        s.focus_layer(2);
+        s.layer_button(1, Gesture::Tap, true, true);
+        assert_eq!(s.pstick, [true, true, false], "only layer C turned off");
+        assert!(s.pstick_range_step(4));
+        assert_eq!(s.pstick_range, [2, 2, 6]);
+        s.focus_layer(1);
+        assert_eq!(s.pstick_range_now(), 2);
+        assert_eq!(
+            s.take_edits(),
+            vec![
+                SynthEdit::PstickLayer {
+                    layer: 2,
+                    on: false
+                },
+                SynthEdit::PstickRange {
+                    layer: 2,
+                    semitones: 6
+                }
             ]
         );
     }
@@ -111,9 +164,9 @@ mod tests {
         let mut s = SynthUi::new();
         assert!(!s.pstick_range_scroll(10.0));
         assert!(s.pstick_range_scroll(14.0), "24 points make one step");
-        assert_eq!(s.pstick_range, 3);
+        assert_eq!(s.pstick_range_now(), 3);
         assert!(s.pstick_range_scroll(-48.0));
-        assert_eq!(s.pstick_range, 1);
+        assert_eq!(s.pstick_range_now(), 1);
     }
 
     #[test]
@@ -139,10 +192,16 @@ mod tests {
         s.layer_button(0, Gesture::Tap, true, true);
         assert!(s.sustped);
         s.layer_button(1, Gesture::Tap, true, true);
-        assert!(!s.pstick, "starts On, the first Shift+B turns it Off");
+        assert!(!s.pstick_on(), "starts On, the first Shift+B turns it Off");
         assert_eq!(
             s.take_edits(),
-            vec![SynthEdit::Sustped(true), SynthEdit::Pstick(false)]
+            vec![
+                SynthEdit::Sustped(true),
+                SynthEdit::PstickLayer {
+                    layer: 0,
+                    on: false
+                }
+            ]
         );
         s.layer_button(0, Gesture::Tap, true, true);
         assert_eq!(s.take_edits(), vec![SynthEdit::Sustped(false)]);
