@@ -1,5 +1,7 @@
 //! SFZ text parser for `NpnoSound::from_sfz_str`: regions, groups, opcodes (moved out of `piano.rs`).
 
+use super::sfz_cc::{parse_cc_opcode, CcConditions, CcOp};
+
 /// SFZ `loop_mode` (v1 opcode). `one_shot` plays the whole sample ignoring the key-up; the
 /// engine has no such mode, so it behaves like `no_loop` (no loop; the key-up still releases).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -42,6 +44,11 @@ pub(super) struct SfzRegionSpec {
     pub(super) loop_start: Option<usize>,
     pub(super) loop_end: Option<usize>,
     pub(super) loop_mode: Option<LoopMode>,
+    /// `volume`: region trim in dB (the engine applies it as a gain on the decoded sample).
+    pub(super) volume_db: f32,
+    /// `offset`: frames skipped at the start of the sample.
+    pub(super) offset: usize,
+    pub(super) cc: CcConditions,
 }
 
 impl SfzRegionSpec {
@@ -70,6 +77,17 @@ impl SfzRegionSpec {
     }
 }
 
+impl SfzRegionSpec {
+    /// Linear gain of `volume` (dB): `10^(dB/20)`, exactly `1.0` at 0 dB.
+    pub(super) fn gain(&self) -> f32 {
+        if self.volume_db == 0.0 {
+            1.0
+        } else {
+            10f32.powf(self.volume_db / 20.0)
+        }
+    }
+}
+
 impl Default for SfzRegionSpec {
     fn default() -> Self {
         Self {
@@ -85,6 +103,9 @@ impl Default for SfzRegionSpec {
             loop_start: None,
             loop_end: None,
             loop_mode: None,
+            volume_db: 0.0,
+            offset: 0,
+            cc: CcConditions::default(),
         }
     }
 }
@@ -179,81 +200,119 @@ fn apply_sfz_opcode(spec: &mut SfzRegionSpec, key: &str, val: &str) {
         }
         // An unknown value keeps the inherited mode (a typo must not silently end a group's loop).
         "loop_mode" => spec.loop_mode = LoopMode::parse(val).or(spec.loop_mode),
-        _ => {}
+        "volume" => {
+            if let Ok(db) = val.parse::<f32>() {
+                spec.volume_db = db.clamp(-144.0, 24.0);
+            }
+        }
+        "offset" => {
+            if let Ok(v) = val.parse::<usize>() {
+                spec.offset = v;
+            }
+        }
+        _ => {
+            if let Some(op) = parse_cc_opcode(key) {
+                spec.cc.apply(op, val);
+            }
+        }
     }
 }
 
+/// Header level an opcode line belongs to (SFZ inheritance: global, master, group, region).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Level {
+    Global,
+    Master,
+    Group,
+    /// `<curve>`, `<effect>`, `<midi>` and other headers: their opcodes belong to no region.
+    Ignored,
+}
+
+/// Parses `<global>`, `<control>`, `<master>`, `<group>` and `<region>` into flat regions.
+///
+/// Regions gated on a MIDI CC (`locc` / `hicc`) are kept only if the `<control>` defaults
+/// (`set_cc<N>`, else 0) satisfy every window; regions fired by a CC change (`on_locc`) are
+/// dropped (`piano/sfz_cc.rs`).
 pub(super) fn parse_sfz_regions(text: &str) -> Vec<SfzRegionSpec> {
     let mut regions = Vec::new();
     let mut global_spec = SfzRegionSpec::default();
+    let mut master_spec = SfzRegionSpec::default();
     let mut group_spec = SfzRegionSpec::default();
     let mut current: Option<SfzRegionSpec> = None;
-    let mut in_group = false;
-    let mut in_global = false;
+    let mut level = Level::Global;
+    let mut master_seen = false;
+    let mut cc_defaults = [0u8; 128];
 
     for raw_line in text.lines() {
         let line = raw_line.split("//").next().unwrap_or("").trim();
-        if line.is_empty() {
-            continue;
-        }
-        // Scan tags and opcodes on the line
         let mut rest = line;
         while !rest.is_empty() {
             rest = rest.trim_start();
             if rest.starts_with('<') {
                 if let Some(end_tag) = rest.find('>') {
-                    let tag = &rest[..=end_tag];
-                    if tag.eq_ignore_ascii_case("<global>") || tag.eq_ignore_ascii_case("<control>")
-                    {
-                        if let Some(r) = current.take() {
-                            regions.push(r);
+                    let tag = rest[..=end_tag].to_ascii_lowercase();
+                    if let Some(r) = current.take() {
+                        regions.push(r);
+                    }
+                    match tag.as_str() {
+                        "<global>" | "<control>" => {
+                            level = Level::Global;
+                            master_seen = false;
                         }
-                        in_global = true;
-                        in_group = false;
-                    } else if tag.eq_ignore_ascii_case("<group>") {
-                        if let Some(r) = current.take() {
-                            regions.push(r);
+                        "<master>" => {
+                            master_spec = global_spec.clone();
+                            level = Level::Master;
+                            master_seen = true;
                         }
-                        group_spec = global_spec.clone();
-                        in_group = true;
-                        in_global = false;
-                    } else if tag.eq_ignore_ascii_case("<region>") {
-                        if let Some(r) = current.take() {
-                            regions.push(r);
+                        "<group>" => {
+                            group_spec = if master_seen {
+                                &master_spec
+                            } else {
+                                &global_spec
+                            }
+                            .clone();
+                            level = Level::Group;
                         }
-                        current = Some(if in_group {
-                            group_spec.clone()
-                        } else {
-                            global_spec.clone()
-                        });
-                        in_global = false;
+                        "<region>" => {
+                            current = Some(match level {
+                                Level::Group => group_spec.clone(),
+                                Level::Master => master_spec.clone(),
+                                _ => global_spec.clone(),
+                            });
+                        }
+                        _ => level = Level::Ignored,
                     }
                     rest = &rest[end_tag + 1..];
                     continue;
                 }
             }
 
-            if let Some(eq_pos) = rest.find('=') {
-                let key = rest[..eq_pos].trim().to_ascii_lowercase();
-                let after_eq = &rest[eq_pos + 1..];
-                let next_boundary = find_next_sfz_token(after_eq);
-                let val = after_eq[..next_boundary].trim();
-                if let Some(ref mut reg) = current {
-                    apply_sfz_opcode(reg, &key, val);
-                } else if in_group {
-                    apply_sfz_opcode(&mut group_spec, &key, val);
-                } else if in_global {
-                    apply_sfz_opcode(&mut global_spec, &key, val);
+            let Some(eq_pos) = rest.find('=') else { break };
+            let key = rest[..eq_pos].trim().to_ascii_lowercase();
+            let after_eq = &rest[eq_pos + 1..];
+            let next_boundary = find_next_sfz_token(after_eq);
+            let val = after_eq[..next_boundary].trim();
+            if let Some(CcOp::Set(n)) = parse_cc_opcode(&key) {
+                if let Ok(v) = val.parse::<u8>() {
+                    cc_defaults[n as usize] = v.min(127);
                 }
-                rest = &after_eq[next_boundary..];
+            } else if let Some(ref mut reg) = current {
+                apply_sfz_opcode(reg, &key, val);
             } else {
-                break;
+                match level {
+                    Level::Group => apply_sfz_opcode(&mut group_spec, &key, val),
+                    Level::Master => apply_sfz_opcode(&mut master_spec, &key, val),
+                    Level::Global => apply_sfz_opcode(&mut global_spec, &key, val),
+                    Level::Ignored => {}
+                }
             }
+            rest = &after_eq[next_boundary..];
         }
     }
     if let Some(r) = current {
         regions.push(r);
     }
+    regions.retain(|r| r.cc.active(&cc_defaults));
     regions
 }
 

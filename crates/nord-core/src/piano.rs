@@ -10,13 +10,16 @@ use std::f32::consts::TAU;
 use std::path::Path;
 use std::sync::Arc;
 
-/// Stroke cache key of an SFZ load: sample path, root key, loop mode and loop opcodes.
+/// Stroke cache key of an SFZ load: sample path, root key, loop mode, loop opcodes, `offset`
+/// (frames) and `volume` (centi-dB).
 type SfzStrokeKey = (
     String,
     u8,
     Option<sfz::LoopMode>,
     Option<usize>,
     Option<usize>,
+    usize,
+    i32,
 );
 
 pub mod category;
@@ -50,6 +53,9 @@ mod pedal_restrike;
 mod pedal_voices;
 mod sample_loop;
 mod sfz;
+#[cfg(test)]
+mod sfz_bank;
+mod sfz_cc;
 mod slew_voice;
 mod soft_pedal;
 mod tail_fade;
@@ -122,6 +128,11 @@ pub struct LoadedPianoStroke {
     /// `true` when `pcm` holds the integer samples of a CNSP decode (`y / 8192`), so the hardware
     /// integer MAC applies (`SampleInterp::SmpQ31Hw`); `false` for float WAV / SFZ material.
     pub integer_pcm: bool,
+    /// First frame a voice plays (SFZ `offset`): the sample stays shared, the voice starts here.
+    /// `0` for every non-SFZ stroke.
+    pub start_frame: usize,
+    /// Linear gain of the stroke (SFZ `volume`); `1.0` for every non-SFZ stroke.
+    pub gain: f32,
 }
 
 /// Multi-velocity and key-off release zone descriptor for `.npno` and SFZ/WAV multisample instruments.
@@ -189,6 +200,8 @@ impl NpnoSound {
                 loop_end: s.loop_end.map(|x| x as usize),
                 loop_decay: s.loop_decay,
                 integer_pcm: true,
+                start_frame: 0,
+                gain: 1.0,
             });
             meta.push((idx, s.root_key, s.stroke_kind, s.vel_low));
         }
@@ -321,6 +334,8 @@ impl NpnoSound {
             loop_end: None,
             loop_decay: 0,
             integer_pcm: false,
+            start_frame: 0,
+            gain: 1.0,
         };
         let strokes = vec![stroke];
         let stroke_by_key = [Some(0); 128];
@@ -353,6 +368,7 @@ impl NpnoSound {
         let mut strokes: Vec<LoadedPianoStroke> = Vec::new();
         let mut zones: Vec<PianoSampleZone> = Vec::new();
         let mut cache: HashMap<SfzStrokeKey, usize> = HashMap::new();
+        let mut pcm_cache: HashMap<String, (f32, Arc<[f32]>)> = HashMap::new();
         let mut key_map = [60u8; 128];
         let mut tuning_cents = [0i8; 128];
         let mut stroke_by_key = [None; 128];
@@ -372,19 +388,33 @@ impl NpnoSound {
                 reg.loop_mode,
                 reg.loop_start,
                 reg.loop_end,
+                reg.offset,
+                (reg.volume_db * 100.0).round() as i32,
             );
             let stroke_idx = if let Some(&idx) = cache.get(&cache_key) {
                 idx
             } else {
-                let wav_bytes = load_sample(&full_path)?;
-                let (sample_rate, pcm) = audio_decode::parse_audio_mono(&wav_bytes)?;
+                // One decode per file: regions that only differ by `offset` / `volume` (Accurate
+                // Salamander reuses a file for up to three keys) share the sample buffer.
+                let (sample_rate, pcm) = match pcm_cache.get(&full_path) {
+                    Some(hit) => hit.clone(),
+                    None => {
+                        let wav_bytes = load_sample(&full_path)?;
+                        let (rate, pcm) = audio_decode::parse_audio_mono(&wav_bytes)?;
+                        let entry: (f32, Arc<[f32]>) = (rate, pcm.into());
+                        pcm_cache.insert(full_path.clone(), entry.clone());
+                        entry
+                    }
+                };
                 // SFZ loops only for `loop_mode=loop_continuous|loop_sustain` (`sfz.rs`).
                 let points = reg.loop_points(pcm.len());
                 let idx = strokes.len();
                 strokes.push(LoadedPianoStroke {
                     root_key: reg.root_key,
                     sample_rate,
-                    pcm: pcm.into(),
+                    start_frame: reg.offset.min(pcm.len().saturating_sub(1)),
+                    gain: reg.gain(),
+                    pcm,
                     pcm_right: None,
                     loop_start: points.map(|p| p.0),
                     loop_end: points.map(|p| p.1),
@@ -446,7 +476,8 @@ impl NpnoSound {
         Self::from_sfz_str(name, &text, |rel| {
             let normalized = rel.replace('\\', "/");
             let full = base_dir.join(normalized);
-            std::fs::read(&full).map_err(|e| format!("failed to read WAV {}: {e}", full.display()))
+            std::fs::read(&full)
+                .map_err(|e| format!("failed to read sample {}: {e}", full.display()))
         })
     }
 
@@ -963,6 +994,11 @@ impl PianoLayer {
             (None, 0.0, false)
         };
 
+        // SFZ `offset` / `volume`: the voice starts at the stroke's first frame, scaled by its gain.
+        let (start_frame, stroke_gain) = stroke_idx
+            .and_then(|i| self.sound.as_ref()?.strokes.get(i))
+            .map_or((0.0, 1.0), |st| (st.start_frame as f64, st.gain));
+
         // Smoothly damp any previous sustaining instance of the same note rather than hard-cutting
         // mid-wave; pedal-held instances stay under `firmware_pedal_restrike`.
         self.damp_previous_instances(note);
@@ -1007,12 +1043,12 @@ impl PianoLayer {
             freq,
             phase: 0.0,
             phase_detune: 0.0,
-            amp,
+            amp: amp * stroke_gain,
             env: 1.0,
             gain: gain.clamp(0.0, 1.0),
             stroke_idx,
-            sample_pos: 0.0,
-            sample_pos_detune: 0.0,
+            sample_pos: start_frame,
+            sample_pos_detune: start_frame,
             sample_step,
             sample_step_detune: sample_step * detune_ratio,
             extra: false,
@@ -1023,11 +1059,20 @@ impl PianoLayer {
     fn spawn_release_sample(&mut self, note: u8, velocity: u8, amp: f32, gain: f32) {
         let effective_note =
             (i32::from(note) + i32::from(self.octave_shift.clamp(-2, 2)) * 12).clamp(0, 127) as u8;
-        let Some((rel_idx, cents, st_sr, root)) = self.sound.as_ref().and_then(|snd| {
-            let (idx, c) = snd.select_stroke(effective_note, velocity, true)?;
-            let st = snd.strokes.get(idx)?;
-            Some((idx, c, st.sample_rate, st.root_key))
-        }) else {
+        let Some((rel_idx, cents, st_sr, root, rel_start, rel_gain)) =
+            self.sound.as_ref().and_then(|snd| {
+                let (idx, c) = snd.select_stroke(effective_note, velocity, true)?;
+                let st = snd.strokes.get(idx)?;
+                Some((
+                    idx,
+                    c,
+                    st.sample_rate,
+                    st.root_key,
+                    st.start_frame as f64,
+                    st.gain,
+                ))
+            })
+        else {
             return;
         };
 
@@ -1072,12 +1117,12 @@ impl PianoLayer {
             freq: 0.0,
             phase: 0.0,
             phase_detune: 0.0,
-            amp: amp * rel_scale,
+            amp: amp * rel_scale * rel_gain,
             env: 1.0,
             gain,
             stroke_idx: Some(rel_idx),
-            sample_pos: 0.0,
-            sample_pos_detune: 0.0,
+            sample_pos: rel_start,
+            sample_pos_detune: rel_start,
             sample_step: step,
             sample_step_detune: step,
             extra: false,
