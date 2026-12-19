@@ -183,6 +183,9 @@ pub struct ModernUiState {
     pub kb: super::zones::LayerKb,
     /// Synth bay values of layers B and C (layer A lives in the panel state).
     pub synth_view: [super::synth_view::SynthView; 2],
+    /// Organ and Piano bay values of layer B (layer A lives in the panel and Modern UI state).
+    pub organ_view_b: super::layer_views::OrganView,
+    pub piano_view_b: super::layer_views::PianoView,
 
     // Synth Env / LFO / Arp extras
     pub arp_steps: [bool; 16],
@@ -309,6 +312,8 @@ impl ModernUiState {
             synth_pb: true,
             kb: super::zones::LayerKb::default(),
             synth_view: [super::synth_view::SynthView::default(); 2],
+            organ_view_b: super::layer_views::OrganView::default(),
+            piano_view_b: super::layer_views::PianoView::default(),
             arp_steps: [
                 true, false, true, false, true, true, false, true, true, false, true, false, true,
                 true, true, false,

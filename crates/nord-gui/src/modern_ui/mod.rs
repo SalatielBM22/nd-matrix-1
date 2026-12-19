@@ -14,6 +14,7 @@ pub mod footer;
 pub mod fx_focus;
 pub mod fx_modes;
 pub mod layer_ops;
+pub mod layer_views;
 pub mod overlays;
 pub mod persist;
 pub mod shortcuts;

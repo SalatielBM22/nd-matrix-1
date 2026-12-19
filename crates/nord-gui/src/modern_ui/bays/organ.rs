@@ -4,6 +4,7 @@ use super::{
     bay_card, focus_layer_button, sound_pill_button_reserved, sub_panel, zone_and_flags_strip,
 };
 use crate::audio::{AudioCommand, AudioHandle, OrganEdit};
+use crate::modern_ui::layer_views::OrganView;
 use crate::modern_ui::state::{BrowserScope, ModernUiState};
 use crate::modern_ui::theme::{ACCENT_FX, ACCENT_ORGAN, TEXT_MUTED};
 use crate::modern_ui::widgets::{
@@ -19,13 +20,11 @@ use nord_core::organ::{OrganModel, RotarySpeed, ScannerMode};
 ///
 /// One `OrganEdit` instead of `SetScannerOn` + `SetScannerMode`, so the plugin can map it to the
 /// host's `organx_scanner_1` (the legacy pair has no stateless host mapping).
-fn scanner_command(state: &Stage4PanelState) -> AudioCommand {
-    let mode = match (state.scanner_on, state.scanner_mode) {
-        (false, _) => ScannerMode::Off,
-        (true, ScannerMode::Off) => ScannerMode::C3,
-        (true, m) => m,
-    };
-    AudioCommand::Organ(OrganEdit::Scanner { layer: 0, mode })
+fn scanner_command(layer: usize, view: &OrganView) -> AudioCommand {
+    AudioCommand::Organ(OrganEdit::Scanner {
+        layer: layer as u8,
+        mode: view.scanner_edit_mode(),
+    })
 }
 
 const DRAWBAR_META: [(&str, bool); 9] = [
@@ -47,6 +46,8 @@ pub fn render_organ_bay(
     audio: &AudioHandle,
 ) {
     let morph = modern.morph_assign_source.is_some();
+    let of = modern.kb.focus(Section::Organ);
+    let mut ovs = [OrganView::from_state(state), modern.organ_view_b];
     bay_card(ui, ACCENT_ORGAN, |ui| {
         let mut section_on = state.organ_a_active || state.organ_b_active;
         ui.horizontal(|ui| {
@@ -74,13 +75,9 @@ pub fn render_organ_bay(
                     crate::modern_ui::fx_modes::leave_modes_and_send(state, audio);
                     state.fx_focus = 0;
                 }
-                super::init_chip(
-                    ui,
-                    audio,
-                    Section::Organ,
-                    modern.kb.focus(Section::Organ),
-                    ACCENT_ORGAN,
-                );
+                if super::init_chip(ui, audio, Section::Organ, of, ACCENT_ORGAN) {
+                    ovs = [OrganView::default(); 2];
+                }
                 let organ_solo = (state.organ_a_active || state.organ_b_active)
                     && !state.piano_a_active
                     && !state.piano_b_active
@@ -156,7 +153,7 @@ pub fn render_organ_bay(
                     let (oct_chg, flags_chg) = zone_and_flags_strip(
                         ui,
                         ACCENT_ORGAN,
-                        &mut state.organ_octave,
+                        &mut ovs[of].octave,
                         &mut modern.organ_sus,
                         &mut modern.organ_pb,
                         &mut aux,
@@ -165,8 +162,8 @@ pub fn render_organ_bay(
                     );
                     if oct_chg {
                         audio.send_command(AudioCommand::Organ(OrganEdit::Octave {
-                            layer: 0,
-                            shift: state.organ_octave,
+                            layer: of as u8,
+                            shift: ovs[of].octave,
                         }));
                         modern.dirty = true;
                     }
@@ -333,18 +330,15 @@ pub fn render_organ_bay(
                             ui.spacing_mut().item_spacing.x = gap;
                             let mut changed = false;
                             for (i, (foot, is_w)) in DRAWBAR_META.iter().enumerate() {
-                                if drawbar_slider(
-                                    ui,
-                                    &mut state.organ_drawbars[i],
-                                    foot,
-                                    *is_w,
-                                    58.0,
-                                ) {
+                                if drawbar_slider(ui, &mut ovs[of].drawbars[i], foot, *is_w, 58.0) {
                                     changed = true;
                                 }
                             }
                             if changed {
-                                audio.send_command(AudioCommand::SetDrawbars(state.organ_drawbars));
+                                audio.send_command(AudioCommand::Organ(OrganEdit::Drawbars {
+                                    layer: of as u8,
+                                    bars: ovs[of].drawbars,
+                                }));
                                 modern.dirty = true;
                             }
                         });
@@ -373,33 +367,29 @@ pub fn render_organ_bay(
                                         if chip_button(
                                             ui,
                                             lbl,
-                                            state.scanner_on && state.scanner_mode == mode,
+                                            ovs[of].scanner_on && ovs[of].scanner_mode == mode,
                                             ACCENT_ORGAN,
                                         )
                                         .clicked()
                                         {
-                                            state.scanner_mode = mode;
-                                            state.scanner_on = true;
-                                            audio.send_command(scanner_command(state));
+                                            ovs[of].scanner_mode = mode;
+                                            ovs[of].scanner_on = true;
+                                            audio.send_command(scanner_command(of, &ovs[of]));
                                             modern.dirty = true;
                                         }
                                     }
-                                    if chip_button(
-                                        ui,
-                                        "B",
-                                        state.organ_b_active && state.scanner_on,
-                                        ACCENT_ORGAN,
-                                    )
-                                    .clicked()
-                                    {
-                                        state.scanner_on = !state.scanner_on;
-                                        audio.send_command(scanner_command(state));
-                                    }
-                                    if chip_button(ui, "A", state.scanner_on, ACCENT_ORGAN)
+                                    if chip_button(ui, "B", ovs[1].scanner_on, ACCENT_ORGAN)
                                         .clicked()
                                     {
-                                        state.scanner_on = !state.scanner_on;
-                                        audio.send_command(scanner_command(state));
+                                        ovs[1].scanner_on = !ovs[1].scanner_on;
+                                        audio.send_command(scanner_command(1, &ovs[1]));
+                                        modern.dirty = true;
+                                    }
+                                    if chip_button(ui, "A", ovs[0].scanner_on, ACCENT_ORGAN)
+                                        .clicked()
+                                    {
+                                        ovs[0].scanner_on = !ovs[0].scanner_on;
+                                        audio.send_command(scanner_command(0, &ovs[0]));
                                         modern.dirty = true;
                                     }
                                 },
@@ -430,38 +420,40 @@ pub fn render_organ_bay(
                                             OrganEdit::PercPoly(state.organ_ui.perc_poly),
                                         ));
                                     }
-                                    if chip_button(ui, "Soft", state.perc_soft, ACCENT_ORGAN)
+                                    if chip_button(ui, "Soft", ovs[of].perc_soft, ACCENT_ORGAN)
                                         .clicked()
                                     {
-                                        state.perc_soft = !state.perc_soft;
+                                        ovs[of].perc_soft = !ovs[of].perc_soft;
                                         p_chg = true;
                                     }
-                                    if chip_button(ui, "Fast", state.perc_fast, ACCENT_ORGAN)
+                                    if chip_button(ui, "Fast", ovs[of].perc_fast, ACCENT_ORGAN)
                                         .clicked()
                                     {
-                                        state.perc_fast = !state.perc_fast;
+                                        ovs[of].perc_fast = !ovs[of].perc_fast;
                                         p_chg = true;
                                     }
-                                    if chip_button(ui, "3rd", state.perc_third, ACCENT_ORGAN)
+                                    if chip_button(ui, "3rd", ovs[of].perc_third, ACCENT_ORGAN)
                                         .clicked()
                                     {
-                                        state.perc_third = !state.perc_third;
+                                        ovs[of].perc_third = !ovs[of].perc_third;
                                         p_chg = true;
                                     }
-                                    if chip_button(ui, "On", state.perc_on, ACCENT_ORGAN).clicked()
+                                    if chip_button(ui, "On", ovs[of].perc_on, ACCENT_ORGAN)
+                                        .clicked()
                                     {
-                                        state.perc_on = !state.perc_on;
+                                        ovs[of].perc_on = !ovs[of].perc_on;
                                         p_chg = true;
                                     }
                                 },
                             );
                             if p_chg {
-                                audio.send_command(AudioCommand::SetPercussion {
-                                    enabled: state.perc_on,
-                                    soft: state.perc_soft,
-                                    fast: state.perc_fast,
-                                    third: state.perc_third,
-                                });
+                                audio.send_command(AudioCommand::Organ(OrganEdit::Percussion {
+                                    layer: of as u8,
+                                    on: ovs[of].perc_on,
+                                    soft: ovs[of].perc_soft,
+                                    fast: ovs[of].perc_fast,
+                                    third: ovs[of].perc_third,
+                                }));
                                 modern.dirty = true;
                             }
                         });
@@ -470,6 +462,8 @@ pub fn render_organ_bay(
             });
         });
     });
+    ovs[0].store(state);
+    modern.organ_view_b = ovs[1];
 }
 
 #[cfg(test)]
@@ -495,17 +489,20 @@ mod scanner_tests {
     use super::*;
 
     fn edit(on: bool, mode: ScannerMode) -> AudioCommand {
-        scanner_command(&Stage4PanelState {
-            scanner_on: on,
-            scanner_mode: mode,
-            ..Default::default()
-        })
+        scanner_command(
+            1,
+            &OrganView {
+                scanner_on: on,
+                scanner_mode: mode,
+                ..OrganView::default()
+            },
+        )
     }
 
     fn mode_of(c: AudioCommand) -> ScannerMode {
         match c {
-            AudioCommand::Organ(OrganEdit::Scanner { layer: 0, mode }) => mode,
-            other => panic!("not a layer A scanner edit: {other:?}"),
+            AudioCommand::Organ(OrganEdit::Scanner { layer: 1, mode }) => mode,
+            other => panic!("not a layer B scanner edit: {other:?}"),
         }
     }
 
