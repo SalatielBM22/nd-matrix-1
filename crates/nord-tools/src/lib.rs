@@ -11,6 +11,8 @@ pub mod fx_parity;
 pub mod keybed_link;
 pub mod leslie_probe;
 pub mod native_events;
+pub mod parity_metrics;
+pub mod parity_variants;
 pub mod piano_pedal_level;
 pub mod piano_voice_census;
 pub mod rank_groups;
