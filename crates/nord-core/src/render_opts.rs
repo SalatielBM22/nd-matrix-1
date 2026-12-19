@@ -463,7 +463,8 @@ pub struct FirmwareOptions {
     /// default since D223; `--legacy-synth-resonance` and `--legacy-all` turn it off.
     pub synth_fw_resonance: bool,
     /// `--synth-res-smooth`: `SynthLayer::fw_res_smooth`, the firmware pass smoother of the resonance
-    /// position (VERIFIED against the oracle, D317). Opt-in; needs `synth_fw_resonance`.
+    /// position (VERIFIED against the oracle, D317). Default on since D327 (guard: 17 clip segments identical);
+    /// `--legacy-synth-res-smooth` and `--legacy-all` turn it off; needs `synth_fw_resonance`.
     pub synth_res_smooth: bool,
     /// `--synth-stage3`: `SynthLayer::fw_stage3` (raw filter type 3 runs the stage `0x1257B2`).
     pub synth_stage3: bool,
@@ -477,11 +478,14 @@ pub struct FirmwareOptions {
     /// `--synth-fw-env-law`: `SynthLayer::fw_env_law` (filter envelope and cutoff LFO in semitones
     /// of the stage coefficient, `127 / 12` octaves at full amount; oracle composition, D200 / D207).
     pub synth_fw_env_law: bool,
+    /// Default on since D326: `SynthLayer::fw_lfo_law` (cutoff LFO in semitones, `128 amount lfo`).
+    /// `--legacy-synth-lfo-law` and `--legacy-all` turn it off; `--synth-fw-lfo-law` stays accepted.
+    pub synth_fw_lfo_law: bool,
     /// `--synth-ladder-law`: `SynthLayer::fw_ladder_law` (Ladder24 stage at the firmware cutoff
     /// position, type factor 1.0, D276). Strip chain only.
     pub synth_ladder_law: bool,
     /// `--synth-ladder-rate`: `SynthLayer::fw_ladder_rate` (the ladder law's pole matched at the host
-    /// rate; opt-in, D327).
+    /// rate; opt-in, D336).
     pub synth_ladder_rate: bool,
     /// `--synth-fw-adr-law`: `SynthLayer::fw_adr_law` (amp attack scaled by the key velocity, decay
     /// record sustain 0.5, oracle envelope law, D210). Strip chain only.
@@ -593,12 +597,13 @@ impl Default for FirmwareOptions {
             synth_filter_law_milli: None,
             synth_super_lp24_milli: None,
             synth_fw_resonance: true,
-            synth_res_smooth: false,
+            synth_res_smooth: true,
             synth_stage3: false,
             synth_unison_gain_milli: None,
             synth_unison_weights: false,
             synth_filter_gain: false,
             synth_fw_env_law: false,
+            synth_fw_lfo_law: true,
             synth_ladder_law: true,
             synth_ladder_rate: false,
             synth_fw_adr_law: false,
@@ -639,6 +644,7 @@ impl FirmwareOptions {
             synth_unison_weights: false,
             synth_filter_gain: false,
             synth_fw_env_law: false,
+            synth_fw_lfo_law: false,
             synth_ladder_law: false,
             synth_ladder_rate: false,
             synth_fw_adr_law: false,
@@ -713,12 +719,13 @@ impl FirmwareOptions {
             synth_filter_law_milli: None,
             synth_super_lp24_milli: None,
             synth_fw_resonance: true,
-            synth_res_smooth: false,
+            synth_res_smooth: true,
             synth_stage3: false,
             synth_unison_gain_milli: None,
             synth_unison_weights: false,
             synth_filter_gain: false,
             synth_fw_env_law: false,
+            synth_fw_lfo_law: true,
             synth_ladder_law: true,
             synth_ladder_rate: false,
             synth_fw_adr_law: false,
@@ -885,6 +892,9 @@ impl FirmwareOptions {
         o.synth_stages |= has("--synth-stages");
         o.synth_fw_resonance |= has("--synth-fw-resonance");
         o.synth_res_smooth |= has("--synth-res-smooth");
+        if has("--legacy-synth-res-smooth") {
+            o.synth_res_smooth = false;
+        }
         if has("--legacy-synth-resonance") {
             o.synth_fw_resonance = false;
         }
@@ -899,6 +909,10 @@ impl FirmwareOptions {
         o.synth_stage3 |= has("--synth-stage3");
         o.synth_unison_weights |= has("--synth-unison-weights");
         o.synth_fw_env_law |= has("--synth-fw-env-law");
+        o.synth_fw_lfo_law |= has("--synth-fw-lfo-law");
+        if has("--legacy-synth-lfo-law") || has("--no-synth-fw-lfo-law") {
+            o.synth_fw_lfo_law = false;
+        }
         o.synth_ladder_law |= has("--synth-ladder-law");
         o.synth_ladder_rate |= has("--synth-ladder-rate");
         if has("--no-synth-ladder-law") || has("--legacy-synth-ladder-law") {
@@ -1350,6 +1364,9 @@ impl FirmwareOptions {
         engine.synth_a.fw_env_law = self.synth_fw_env_law;
         engine.synth_b.fw_env_law = self.synth_fw_env_law;
         engine.synth_c.fw_env_law = self.synth_fw_env_law;
+        engine.synth_a.fw_lfo_law = self.synth_fw_lfo_law;
+        engine.synth_b.fw_lfo_law = self.synth_fw_lfo_law;
+        engine.synth_c.fw_lfo_law = self.synth_fw_lfo_law;
         engine.synth_a.fw_ladder_law = self.synth_ladder_law;
         engine.synth_b.fw_ladder_law = self.synth_ladder_law;
         engine.synth_c.fw_ladder_law = self.synth_ladder_law;
@@ -1572,8 +1589,8 @@ impl FirmwareOptions {
         if !self.synth_fw_resonance {
             parts.push("legacy-resonance".into());
         }
-        if self.synth_res_smooth {
-            parts.push("res-smooth".into());
+        if !self.synth_res_smooth {
+            parts.push("legacy-res-smooth".into());
         }
         if self.synth_stage3 {
             parts.push("stage3".into());
@@ -1586,6 +1603,9 @@ impl FirmwareOptions {
         }
         if self.synth_fw_env_law {
             parts.push("fw-env-law".into());
+        }
+        if !self.synth_fw_lfo_law {
+            parts.push("legacy-lfo-law".into());
         }
         if !self.synth_ladder_law {
             parts.push("no-ladder-law".into());
@@ -2194,8 +2214,36 @@ mod tests {
     }
 
     #[test]
+    fn synth_fw_lfo_law_is_the_default_and_the_flags_opt_out() {
+        // D326: the firmware cutoff LFO law is on by default, the legacy flags and `--legacy-all` turn it off.
+        let d = FirmwareOptions::from_args(&[]).unwrap();
+        assert!(d.synth_fw_lfo_law && !d.summary().contains("legacy-lfo-law"));
+        assert!(FirmwareOptions::firmware_all().synth_fw_lfo_law);
+        assert!(!FirmwareOptions::legacy_all().synth_fw_lfo_law);
+        for flag in ["--legacy-synth-lfo-law", "--no-synth-fw-lfo-law"] {
+            let o = FirmwareOptions::from_args(&[flag.into()]).unwrap();
+            assert!(
+                !o.synth_fw_lfo_law && o.summary().contains("legacy-lfo-law"),
+                "{flag}"
+            );
+            let mut e = Stage4Engine::new(48_000.0);
+            o.apply_to(&mut e);
+            assert!(!e.synth_a.fw_lfo_law && !e.synth_b.fw_lfo_law && !e.synth_c.fw_lfo_law);
+        }
+        let mut e = Stage4Engine::new(48_000.0);
+        d.apply_to(&mut e);
+        assert!(e.synth_a.fw_lfo_law && e.synth_b.fw_lfo_law && e.synth_c.fw_lfo_law);
+        // the old opt-in spelling stays accepted
+        assert!(
+            FirmwareOptions::from_args(&["--synth-fw-lfo-law".into()])
+                .unwrap()
+                .synth_fw_lfo_law
+        );
+    }
+
+    #[test]
     fn synth_ladder_rate_is_opt_in_and_reaches_every_synth_layer() {
-        // D327: the host-rate pole of the Ladder24 law is off by default.
+        // D336: the host-rate pole of the Ladder24 law is off by default.
         let d = FirmwareOptions::default();
         assert!(!d.synth_ladder_rate && !d.summary().contains("ladder-rate"));
         assert!(!FirmwareOptions::firmware_all().synth_ladder_rate);
@@ -2317,10 +2365,17 @@ mod tests {
         assert_eq!(e.synth_a.fw_filter_law, Some(1.015));
         assert_eq!(e.synth_c.fw_filter_law, Some(1.015));
         assert!(FirmwareOptions::default().synth_fw_resonance);
-        assert!(!FirmwareOptions::default().synth_res_smooth);
-        assert!(!FirmwareOptions::firmware_all().synth_res_smooth);
+        // D327: the pass smoother is a default flip; `--legacy-synth-res-smooth` opts out
+        assert!(FirmwareOptions::default().synth_res_smooth);
+        assert!(FirmwareOptions::firmware_all().synth_res_smooth);
+        assert!(!FirmwareOptions::legacy_all().synth_res_smooth);
         let sm = FirmwareOptions::from_args(&["--synth-res-smooth".into()]).unwrap();
-        assert!(sm.synth_res_smooth && sm.summary().contains("res-smooth"));
+        assert!(sm.synth_res_smooth && !sm.summary().contains("legacy-res-smooth"));
+        let off = FirmwareOptions::from_args(&["--legacy-synth-res-smooth".into()]).unwrap();
+        assert!(!off.synth_res_smooth && off.summary().contains("legacy-res-smooth"));
+        let mut e0 = Stage4Engine::new(48_000.0);
+        off.apply_to(&mut e0);
+        assert!(!e0.synth_a.fw_res_smooth);
         let mut e = Stage4Engine::new(48_000.0);
         sm.apply_to(&mut e);
         assert!(e.synth_a.fw_res_smooth && e.synth_b.fw_res_smooth && e.synth_c.fw_res_smooth);
