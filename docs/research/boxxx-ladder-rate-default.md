@@ -131,3 +131,14 @@ Method: `tools/arm_dsp_capture.py one` (ARM firmware v1.66 boots with the progra
 **What this unlocks, as a separate decision.** The oracle supports two corrections that move many clips and therefore need their own D22 pass: the noise row 0.4 to 1.0 (this run) and the firmware amp envelope tail (`--synth-fw-adr-law`, oracle level at off 0.49). They are not made default here: the noise row was fitted on `synth_leaky` and the tail changes every held note (D237), and neither explains the hardware kick.
 
 **What settles the kick.** A hardware recording with the panel photographed (cutoff, resonance, level, filter envelope of layer A in the OLED and the knob positions) while the kick plays; or the OLED screen of the same video segment at the moment of the kick. Without it the premise "layer A makes the kick" is contradicted by the firmware oracle.
+
+## 9. What the video shows (frames at 366 to 390 s, `z0UQuhlwkWI`, 1080p, whole panel and both hands)
+
+| Observation | Reading | Tag |
+|---|---|---|
+| Piano section ON (LED lit, electric, soft timbre), organ ON LED dark and its meters dark; synth section ON; OLED `A:28 Boxxx`, `Pure White Noise` (ANALOG, PURE, wave 7 in the 1-based display = wave 6) | section_enable 3 = piano + synth, as stored | EMPIRICAL (frame) |
+| Synth KB HOLD and ARP RUN lit, arpeggiator on, three layer buttons on; LED bars of the layer faders A 8, B 9, C 8 LEDs, static over 4 s | the bars show the stored layer level (A 0.528, B 0.661, C 0.528 match 8, 9, 8 of 10), they are not signal meters; the panel filter knob shown is the selected layer's (high, about 7.9 kHz: layer C), so layer A's knobs are not on screen | EMPIRICAL |
+| Hardware kick (`hw.wav`, 8 kicks after 10 s): per kick the 20 to 150 Hz ring falls **62 to 70 Hz, 48 Hz, 38 to 40 Hz** over 75 ms at -11 to -14 dB (50 ms RMS), then -27 dB at 100 ms, period 0.535 s | a falling resonant sweep (filter envelope closing on a ringing ladder), not a fixed-pitch note | EMPIRICAL |
+| Emulator layer A, note 43, same analysis: legacy ladder 45 to 35 Hz, -14.8 / -17.5 / -24.0 dB; stage ladder with exact pole and firmware envelope law 45 / 37 / 35 Hz, -31.3 / -34.6 / -40.9 dB; with noise row x16 -17.5 / -20.7 | the shape and decay are right in the stage path; it sits 16 dB under the legacy one and about 20 dB under the hardware | EMPIRICAL |
+
+So the video fixes the shape (falling 70 to 40 Hz thump, 75 ms) and the level (-8 dBFS peak in the mix), and does not give layer A's knob positions or an independent level source. The stage path reproduces the shape and misses 16 to 20 dB, the firmware oracle of the stored program gives -30.6 dBFS pre-layer peak (s8): the two disagree by about 30 dB, which no emulator term explains and which is what a recording of layer A alone would resolve.
