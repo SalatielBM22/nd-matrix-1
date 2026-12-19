@@ -49,7 +49,7 @@ fn gains(
 }
 
 fn chain(rate: f64, setup: &Setup, firmware: bool) -> LayerFxChain {
-    let mut fx = LayerFxChain::new(rate as f32);
+    let mut fx = LayerFxChain::new_native(rate as f32);
     fx.firmware_fx = FirmwareFx::OFF;
     fx.bypass_reverb = true;
     setup(&mut fx, firmware);

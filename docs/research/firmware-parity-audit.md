@@ -105,6 +105,8 @@ By family at 96 kHz (flagged): synth 38 of 90, piano+synth 64 of 173, piano 29 o
 
 Reading the table by program: the D173 firmware FX ports (delay laws and time, compressor, Mod 1, EQ) carry the rate dependence of 13 programs (Bubbles Mk I, Classic Wah Clav, Stereo Wah Clav, Jazz Guitar II, Arctic Choir Whl, PWM and Noise, Big White Scape, PineScape Synth, Time Warp Saw, Modern Descender, and Cool Vibe, Crackle n Pd Whl, EP Steps, which show another rate dependence under `--legacy-all`). Other defaults (arpeggiator, morph, routing, velocity laws, strip chain) carry 8 more (Mega Line Whl, FM Cloud Whl, Danceflr Peak MW, Dramatic Opening, Statement Syn Bs, Fresh Air Keys, Long EP Ondre J, ZigZag Arp J3; all clear under `--legacy-all`). Three programs stay over under every base (J3 Soul Lead, Silent Upright, Vintage Strings). `fx/firmware_fx.rs` documents that the firmware EQ recurrence runs at the engine rate (the firmware's is 43,402 Hz), so tone-stack frequencies scale with the host rate, and that the Mod 1 LFO runs at the firmware frame rate. Which stage does what per program is not resolved here (follow-up 1, OQ58).
 
+**Update 2026-12-18 (D329):** resolved by running the FX chain at a canonical 48 kHz behind a converter; the stages are not the answer per flag, the whole chain follows the rate. Census before and after, attribution and the remaining programs: [host-rate-census](host-rate-census.md).
+
 ## 6. Output health
 
 | Test | Programs | NaN / Inf | Panics | Silent | Samples above 1.0 | Programs with samples at 1.0 |

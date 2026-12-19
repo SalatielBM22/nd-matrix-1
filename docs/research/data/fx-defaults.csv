@@ -27,7 +27,7 @@ comp,Edt_Effects_kCmpAmt,95,frac,0.748031,preset,comp_amount,0,differs,
 comp,Edt_Effects_kCmpResponse,0,bool,0,chain,comp_fast,0,match,
 delay,Edt_Effects_kDlyEnable,0,bool,0,chain,delay_enabled,0,match,
 delay,Edt_Effects_kDlyClkEnable,0,bool,0,chain,delay_clock_sync,0,match,
-delay,Edt_Effects_kDlyRateClkDiv,11008,delay_ms,250,chain,delay_time_ms,250,match,
+delay,Edt_Effects_kDlyRateClkDiv,11008,delay_ms,250,chain,delay_time_ms,default_delay_ms,representation,emulator value `default_delay_ms`
 delay,Edt_Effects_kDlyRateClkDiv,11008,frac14,0.671916,preset,delay_rate_norm,0.25,differs,
 delay,Edt_Effects_kDlyMix,64,frac,0.503937,chain,delay_mix,0.503937,match,
 delay,Edt_Effects_kDlyMix,64,frac,0.503937,preset,delay_mix,0,differs,
