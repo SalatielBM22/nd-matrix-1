@@ -145,3 +145,30 @@ def test_octave_conflict_counts_each_unmatched_pair_once():
     a = [ev(60, 1.0), ev(62, 2.0)]
     b = [ev(72, 1.0), ev(50, 2.0)]
     assert cp.consensus({"a": a, "b": b}, tol=0.05)["octave_conflicts"] == 2
+
+
+def speech_notes(n=12):
+    return [{**ev(48, 0.5 * i), "offset_s": 0.5 * i + 0.1, "track": "voice"} for i in range(n)]
+
+
+def test_gate_speech_drops_voice_track_and_flags_speech():
+    held = {**ev(60, 0.0, 5.0), "track": "organ"}
+    kept, rep = cp.gate_speech(speech_notes() + [held], "organ")
+    assert kept == [held] and rep["speech"] and rep["dropped_voice"] == 12
+
+
+def test_gate_speech_drops_short_notes_only_on_organ_clips():
+    short = {**ev(60, 0.0), "offset_s": 0.1}
+    assert cp.gate_speech([short], "organ")[0] == []
+    assert cp.gate_speech([short], "key")[0] == [short]
+    assert cp.gate_speech([short], "organ")[1]["dropped_short"] == 1
+
+
+def test_gate_speech_few_voice_notes_do_not_flag():
+    assert not cp.gate_speech(speech_notes(3), "key")[1]["speech"]
+
+
+def test_build_pack_gates_streams_and_flags_speech():
+    pack = cp.build_pack("ds", program(sec=1, organ=True), [], {"dt": speech_notes()})
+    assert pack["speech"] and pack["sources"] == {"dt": 0}
+    assert any(f.startswith("speech") for f in pack["flags"])

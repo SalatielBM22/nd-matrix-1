@@ -169,6 +169,36 @@ def range_report(scores: dict[str, float], max_spread: float = MAX_SPREAD) -> di
     }
 
 
+MIN_ORGAN_NOTE_S = 0.15  # ASSUMED: speech syllables measured 0.12 s median (Dettato on SuilmCpKeps)
+SPEECH_MIN_NOTES = 10  # ASSUMED: a few stray voice notes are noise, a dozen is a talking clip
+VOICE_TRACKS = ("voice", "vocals", "singing")
+
+
+def gate_speech(
+    events: Sequence[dict[str, Any]], kind: str, min_len: float = MIN_ORGAN_NOTE_S
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Drops speech from a note stream before consensus and replay.
+
+    Notes on a ``VOICE_TRACKS`` track are dropped on every clip type; on organ clips notes shorter
+    than ``min_len`` go too (a sustained organ has no 0.1 s notes). ``speech`` is true when at
+    least ``SPEECH_MIN_NOTES`` voice notes were found. Drums go upstream (``dettato_events``).
+    """
+    kept: list[dict[str, Any]] = []
+    voice = short = 0
+    for e in events:
+        if str(e.get("track", "")).lower() in VOICE_TRACKS:
+            voice += 1
+        elif kind == "organ" and e["offset_s"] - e["onset_s"] < min_len:
+            short += 1
+        else:
+            kept.append(e)
+    return kept, {
+        "dropped_voice": voice,
+        "dropped_short": short,
+        "speech": voice >= SPEECH_MIN_NOTES,
+    }
+
+
 def build_pack(
     clip: str,
     program: dict[str, Any],
@@ -178,8 +208,13 @@ def build_pack(
     """The reference pack of one clip (JSON-serialisable, numbers only)."""
     kind = classify_program(program)
     intervals = key_intervals(confirmed)
+    gated = {n: gate_speech(v, kind) for n, v in streams.items()}
+    streams = {n: g[0] for n, g in gated.items()}
+    speech = any(g[1]["speech"] for g in gated.values())
     cons = consensus(streams)
     flags: list[str] = []
+    if speech:
+        flags.append("speech: voice-track notes dropped, check the clip for talking")
     if kind == "arp":
         flags.append("arp: never score note F1")
         if not confirmed:
@@ -196,6 +231,8 @@ def build_pack(
         "sources": {n: len(v) for n, v in streams.items()},
         "consensus_notes": len(cons["events"]),
         "octave_conflicts": cons["octave_conflicts"],
+        "speech": speech,
+        "gated": {n: g[1] for n, g in gated.items()},
         "flags": flags,
     }
 
