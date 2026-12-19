@@ -246,12 +246,18 @@ mod tests {
         );
         assert!((e.layer_levels[0].base - 0.42).abs() < 1e-5);
 
-        // The host moves a level: the Levels group is written from the host again, the rest holds.
+        // The host moves one level: only that level is the host's again (D328), the program's
+        // other levels hold.
         p.program_hold.set_test_value("synth_a_level", 0.5);
         p.sync_to_engine(&mut e);
         assert!(
-            (e.layer_levels[0].base - 0.64).abs() < 1e-5,
-            "levels: host values again"
+            (e.layer_levels[0].base - 0.42).abs() < 1e-5,
+            "the organ level stays the program's"
+        );
+        let host = p.synth_a_level.value() * p.master_level.value();
+        assert!(
+            (e.layer_levels[4].base - host).abs() < 1e-5,
+            "the moved level"
         );
         assert_eq!(
             e.organ_a.drawbars,

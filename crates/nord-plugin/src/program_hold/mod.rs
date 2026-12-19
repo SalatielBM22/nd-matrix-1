@@ -25,7 +25,9 @@ use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use std::sync::{Arc, OnceLock};
 
 mod group;
-pub use group::{group_of, Group};
+mod levels;
+pub use group::{group_of, level_bit, Group};
+pub use group::{level_layer_bit, LEVEL_COMPRESSOR, LEVEL_LAYERS, LEVEL_MASTER};
 
 /// One tracked host parameter.
 struct Entry {
@@ -33,6 +35,8 @@ struct Entry {
     id: String,
     ptr: ParamPtr,
     group: Group,
+    /// Bit in `moved_levels` for a `Levels` parameter, else 0 (D328).
+    level: u32,
     /// Normalized value (bits) at the last load of its group.
     baseline: AtomicU32,
 }
@@ -50,6 +54,12 @@ pub struct ProgramHold {
     held: AtomicU32,
     /// Held groups whose parameters moved since the load: the host writes them again.
     armed: Arc<AtomicU32>,
+    /// `Levels` parameters (bits of `level_bit`) moved since the load. The group arms as a whole
+    /// (for the project state), but the sync writes only these, so one moved knob leaves the
+    /// program's other levels alone (D328).
+    moved_levels: AtomicU32,
+    /// Master level (plain, bits) the engine levels already carry, for the ratio of a master move.
+    master_seen: AtomicU32,
     table: OnceLock<Box<[Entry]>>,
     /// Host values the tests set: the NIH-plug parameter setters are crate-private.
     #[cfg(test)]
@@ -71,6 +81,7 @@ impl ProgramHold {
                     id: id.clone(),
                     ptr,
                     group,
+                    level: level_bit(&id),
                     // SAFETY: `ptr` was just taken from `params`, which is alive and borrowed.
                     baseline: AtomicU32::new(
                         unsafe { ptr.unmodulated_normalized_value() }.to_bits(),
@@ -116,6 +127,9 @@ impl ProgramHold {
         }
         self.armed.fetch_and(!mask, Relaxed);
         self.held.fetch_or(mask, Relaxed);
+        if mask & Group::Levels.bit() != 0 {
+            self.reset_levels(table);
+        }
     }
 
     /// Arms every held group with a parameter that moved since its load. Call once per block
@@ -126,15 +140,19 @@ impl ProgramHold {
             return;
         };
         let mut armed = self.armed.load(Relaxed);
+        let mut moved_levels = self.moved_levels.load(Relaxed);
         for e in table {
             let bit = e.group.bit();
-            if held & bit == 0 || armed & bit != 0 {
+            // The Levels group keeps tracking each parameter after it armed (D328).
+            if held & bit == 0 || (armed & bit != 0 && e.level == 0) {
                 continue;
             }
             if self.read(e).to_bits() != e.baseline.load(Relaxed) {
                 armed |= bit;
+                moved_levels |= e.level;
             }
         }
+        self.moved_levels.store(moved_levels, Relaxed);
         self.armed.store(armed, Relaxed);
     }
 
@@ -158,19 +176,27 @@ impl ProgramHold {
     /// Arms the held groups in `mask` again: a restored project's edits win over the program the
     /// library just loaded (D264). Call after [`Self::hold`].
     pub fn arm(&self, mask: u32) {
-        self.armed.fetch_or(mask & self.held.load(Relaxed), Relaxed);
+        let mask = mask & self.held.load(Relaxed);
+        self.armed.fetch_or(mask, Relaxed);
+        if mask & Group::Levels.bit() != 0 {
+            self.arm_restored_levels();
+        }
     }
 
     /// Releases the groups in `mask`: the host parameters drive them again from the next sync.
     pub fn release(&self, mask: u32) {
         self.held.fetch_and(!mask, Relaxed);
         self.armed.fetch_and(!mask, Relaxed);
+        if mask & Group::Levels.bit() != 0 {
+            self.moved_levels.store(0, Relaxed);
+        }
     }
 
     /// Releases every group (tests, and the plugin when the program is cleared).
     pub fn release_all(&self) {
         self.held.store(0, Relaxed);
         self.armed.store(0, Relaxed);
+        self.moved_levels.store(0, Relaxed);
     }
 }
 

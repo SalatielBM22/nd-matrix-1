@@ -1,0 +1,391 @@
+{
+ "video": "z0UQuhlwkWI",
+ "note": "Program changes read from the OLED (tools/video_ref.py scenes, 220 stable segments at 1 s step; names read by eye from OLED crops). first_seen_s is the start of the first stable segment of the program (+-1 s); A:11 is assumed to start at 0 (the first stable segment starts at 19 s, A:12). Video ends in B:25 at 1755 s.",
+ "programs": [
+  {
+   "first_seen_s": 0,
+   "program": "A:11",
+   "name": "NS4 Palette"
+  },
+  {
+   "first_seen_s": 19,
+   "program": "A:12",
+   "name": "Bright Vibe Mk I"
+  },
+  {
+   "first_seen_s": 46,
+   "program": "A:13",
+   "name": "Felt Upright"
+  },
+  {
+   "first_seen_s": 83,
+   "program": "A:14",
+   "name": "B3 Chords n Solo"
+  },
+  {
+   "first_seen_s": 120,
+   "program": "A:15",
+   "name": "String Quintet"
+  },
+  {
+   "first_seen_s": 146,
+   "program": "A:16",
+   "name": "Horizon Whl"
+  },
+  {
+   "first_seen_s": 190,
+   "program": "A:17",
+   "name": "Dual Gates"
+  },
+  {
+   "first_seen_s": 202,
+   "program": "A:18",
+   "name": "Shoreline Whl"
+  },
+  {
+   "first_seen_s": 226,
+   "program": "A:21",
+   "name": "White Grand"
+  },
+  {
+   "first_seen_s": 255,
+   "program": "A:22",
+   "name": "Classic Wurly"
+  },
+  {
+   "first_seen_s": 269,
+   "program": "A:23",
+   "name": "Pearl Upright"
+  },
+  {
+   "first_seen_s": 284,
+   "program": "A:24",
+   "name": "B3 Jazz Split"
+  },
+  {
+   "first_seen_s": 299,
+   "program": "A:25",
+   "name": "Sidechain Whl II"
+  },
+  {
+   "first_seen_s": 327,
+   "program": "A:26",
+   "name": "Sine-Saw Plk Whl"
+  },
+  {
+   "first_seen_s": 344,
+   "program": "A:27",
+   "name": "4 Osc Funk Bass"
+  },
+  {
+   "first_seen_s": 359,
+   "program": "A:28",
+   "name": "Boxxx"
+  },
+  {
+   "first_seen_s": 407,
+   "program": "A:31",
+   "name": "The Long Dark Whl"
+  },
+  {
+   "first_seen_s": 447,
+   "program": "A:32",
+   "name": "70s Phase Mk I"
+  },
+  {
+   "first_seen_s": 471,
+   "program": "A:33",
+   "name": "Glowing Amber"
+  },
+  {
+   "first_seen_s": 506,
+   "program": "A:34",
+   "name": "B3 Praise Split"
+  },
+  {
+   "first_seen_s": 525,
+   "program": "A:35",
+   "name": "M Lead Pad Split"
+  },
+  {
+   "first_seen_s": 544,
+   "program": "A:36",
+   "name": "Aeon Pad Whl"
+  },
+  {
+   "first_seen_s": 585,
+   "program": "A:37",
+   "name": "Hybrid Str Whl"
+  },
+  {
+   "first_seen_s": 617,
+   "program": "A:38",
+   "name": "Space Drama II"
+  },
+  {
+   "first_seen_s": 641,
+   "program": "A:41",
+   "name": "Bright Imperial"
+  },
+  {
+   "first_seen_s": 672,
+   "program": "A:42",
+   "name": "Bubbles Mk I"
+  },
+  {
+   "first_seen_s": 684,
+   "program": "A:43",
+   "name": "Grand Pad"
+  },
+  {
+   "first_seen_s": 711,
+   "program": "A:44",
+   "name": "80s Sci-Fi"
+  },
+  {
+   "first_seen_s": 726,
+   "program": "A:45",
+   "name": "Hybrid Brass II"
+  },
+  {
+   "first_seen_s": 741,
+   "program": "A:46",
+   "name": "Leaky Stabs II"
+  },
+  {
+   "first_seen_s": 766,
+   "program": "A:47",
+   "name": "Silver Rush"
+  },
+  {
+   "first_seen_s": 783,
+   "program": "A:48",
+   "name": "Mega Line Whl"
+  },
+  {
+   "first_seen_s": 808,
+   "program": "A:51",
+   "name": "Midnight Upright"
+  },
+  {
+   "first_seen_s": 823,
+   "program": "A:52",
+   "name": "Stereo Wah Clav"
+  },
+  {
+   "first_seen_s": 846,
+   "program": "A:53",
+   "name": "Soft Padding Whl"
+  },
+  {
+   "first_seen_s": 870,
+   "program": "A:54",
+   "name": "B3 Shade"
+  },
+  {
+   "first_seen_s": 888,
+   "program": "A:55",
+   "name": "Texas Nights J3"
+  },
+  {
+   "first_seen_s": 916,
+   "program": "A:56",
+   "name": "Pinky Lead"
+  },
+  {
+   "first_seen_s": 949,
+   "program": "A:57",
+   "name": "12dB Sweep"
+  },
+  {
+   "first_seen_s": 964,
+   "program": "A:58",
+   "name": "Mm-Oh Choir Whl"
+  },
+  {
+   "first_seen_s": 984,
+   "program": "A:61",
+   "name": "Velvet Grand"
+  },
+  {
+   "first_seen_s": 1013,
+   "program": "A:62",
+   "name": "Classic Wah Clav"
+  },
+  {
+   "first_seen_s": 1024,
+   "program": "A:63",
+   "name": "Shimmer Upright"
+  },
+  {
+   "first_seen_s": 1069,
+   "program": "A:64",
+   "name": "Tiny Transistor"
+  },
+  {
+   "first_seen_s": 1085,
+   "program": "A:65",
+   "name": "Momentum Whl"
+  },
+  {
+   "first_seen_s": 1128,
+   "program": "A:66",
+   "name": "Crunch Synth"
+  },
+  {
+   "first_seen_s": 1142,
+   "program": "A:67",
+   "name": "Phat 3 Osc MiniM"
+  },
+  {
+   "first_seen_s": 1155,
+   "program": "A:68",
+   "name": "Acoustic Guitar"
+  },
+  {
+   "first_seen_s": 1188,
+   "program": "A:71",
+   "name": "J3 Open Sky"
+  },
+  {
+   "first_seen_s": 1220,
+   "program": "A:72",
+   "name": "Silverface Mk I"
+  },
+  {
+   "first_seen_s": 1241,
+   "program": "A:73",
+   "name": "Tines Layer"
+  },
+  {
+   "first_seen_s": 1262,
+   "program": "A:74",
+   "name": "B3 Old Forest"
+  },
+  {
+   "first_seen_s": 1277,
+   "program": "A:75",
+   "name": "Filter Bank Ld"
+  },
+  {
+   "first_seen_s": 1293,
+   "program": "A:76",
+   "name": "Silk Pad"
+  },
+  {
+   "first_seen_s": 1308,
+   "program": "A:77",
+   "name": "The Gospel II"
+  },
+  {
+   "first_seen_s": 1331,
+   "program": "A:78",
+   "name": "Jazz Guitar II"
+  },
+  {
+   "first_seen_s": 1367,
+   "program": "A:81",
+   "name": "Believer"
+  },
+  {
+   "first_seen_s": 1388,
+   "program": "A:82",
+   "name": "In Stereo Mk I"
+  },
+  {
+   "first_seen_s": 1415,
+   "program": "A:83",
+   "name": "Digi Keys Pad"
+  },
+  {
+   "first_seen_s": 1431,
+   "program": "A:84",
+   "name": "Vintage Vox J3"
+  },
+  {
+   "first_seen_s": 1443,
+   "program": "A:85",
+   "name": "Intense Score"
+  },
+  {
+   "first_seen_s": 1465,
+   "program": "A:86",
+   "name": "Oo Pad Whl"
+  },
+  {
+   "first_seen_s": 1479,
+   "program": "A:87",
+   "name": "Smooth Lead"
+  },
+  {
+   "first_seen_s": 1493,
+   "program": "A:88",
+   "name": "Spin EP Whl"
+  },
+  {
+   "first_seen_s": 1517,
+   "program": "B:11",
+   "name": "Fan Club Piano"
+  },
+  {
+   "first_seen_s": 1532,
+   "program": "B:12",
+   "name": "Ballad Layer Whl"
+  },
+  {
+   "first_seen_s": 1562,
+   "program": "B:13",
+   "name": "Grand EP Whl"
+  },
+  {
+   "first_seen_s": 1581,
+   "program": "B:14",
+   "name": "Cathedral Pipes"
+  },
+  {
+   "first_seen_s": 1600,
+   "program": "B:15",
+   "name": "Grand Vibra Bs"
+  },
+  {
+   "first_seen_s": 1616,
+   "program": "B:16",
+   "name": "Noir Layer"
+  },
+  {
+   "first_seen_s": 1649,
+   "program": "B:17",
+   "name": "Favorite Video"
+  },
+  {
+   "first_seen_s": 1666,
+   "program": "B:18",
+   "name": "Guitar Concerto"
+  },
+  {
+   "first_seen_s": 1687,
+   "program": "B:21",
+   "name": "Koln Grand"
+  },
+  {
+   "first_seen_s": 1695,
+   "program": "B:22",
+   "name": "Soft Mk I"
+  },
+  {
+   "first_seen_s": 1704,
+   "program": "B:23",
+   "name": "Logical Wurly"
+  },
+  {
+   "first_seen_s": 1716,
+   "program": "B:24",
+   "name": "Solo n Walk B3"
+  },
+  {
+   "first_seen_s": 1721,
+   "program": "B:25",
+   "name": "Str Big Band II"
+  }
+ ]
+}

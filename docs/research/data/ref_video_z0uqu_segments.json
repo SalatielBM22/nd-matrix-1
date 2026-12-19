@@ -1,0 +1,675 @@
+{
+ "video": "z0UQuhlwkWI",
+ "note": "Bank A demo by Muziekbundel.nl (z0UQuhlwkWI). at_s is inside the program's OLED window (video_z0uqu_programs.json). Variants as in emu_vs_hw_segments.json.",
+ "segments": [
+  {
+   "id": "zq_felt",
+   "entry": "Program/Bank A/Felt Upright.ns4p",
+   "engine": "piano",
+   "at_s": 50,
+   "duration_s": 30,
+   "variants": [
+    {
+     "label": "default",
+     "flags": []
+    },
+    {
+     "label": "piano-chain",
+     "flags": [
+      "--firmware-piano-chain"
+     ]
+    },
+    {
+     "label": "vel-88",
+     "flags": []
+    }
+   ]
+  },
+  {
+   "id": "zq_white",
+   "entry": "Program/Bank A/White Grand.ns4p",
+   "engine": "piano",
+   "at_s": 228,
+   "duration_s": 25,
+   "variants": [
+    {
+     "label": "default",
+     "flags": []
+    },
+    {
+     "label": "piano-chain",
+     "flags": [
+      "--firmware-piano-chain"
+     ]
+    },
+    {
+     "label": "vel-88",
+     "flags": []
+    }
+   ]
+  },
+  {
+   "id": "zq_pearl",
+   "entry": "Program/Bank A/Pearl Upright.ns4p",
+   "engine": "piano",
+   "at_s": 270,
+   "duration_s": 13,
+   "variants": [
+    {
+     "label": "default",
+     "flags": []
+    },
+    {
+     "label": "piano-chain",
+     "flags": [
+      "--firmware-piano-chain"
+     ]
+    },
+    {
+     "label": "vel-88",
+     "flags": []
+    }
+   ]
+  },
+  {
+   "id": "zq_midnight",
+   "entry": "Program/Bank A/Midnight Upright.ns4p",
+   "engine": "piano",
+   "at_s": 809,
+   "duration_s": 13,
+   "variants": [
+    {
+     "label": "default",
+     "flags": []
+    },
+    {
+     "label": "piano-chain",
+     "flags": [
+      "--firmware-piano-chain"
+     ]
+    },
+    {
+     "label": "vel-88",
+     "flags": []
+    }
+   ]
+  },
+  {
+   "id": "zq_velvet",
+   "entry": "Program/Bank A/Velvet Grand.ns4p",
+   "engine": "piano",
+   "at_s": 986,
+   "duration_s": 26,
+   "variants": [
+    {
+     "label": "default",
+     "flags": []
+    },
+    {
+     "label": "piano-chain",
+     "flags": [
+      "--firmware-piano-chain"
+     ]
+    },
+    {
+     "label": "vel-88",
+     "flags": []
+    }
+   ]
+  },
+  {
+   "id": "zq_shimmer",
+   "entry": "Program/Bank A/Shimmer Upright.ns4p",
+   "engine": "piano",
+   "at_s": 1026,
+   "duration_s": 40,
+   "variants": [
+    {
+     "label": "default",
+     "flags": []
+    },
+    {
+     "label": "piano-chain",
+     "flags": [
+      "--firmware-piano-chain"
+     ]
+    },
+    {
+     "label": "vel-88",
+     "flags": []
+    }
+   ]
+  },
+  {
+   "id": "zq_b3_chords",
+   "entry": "Program/Bank A/B3 Chords n Solo.ns4p",
+   "engine": "organ B3",
+   "at_s": 85,
+   "duration_s": 33,
+   "variants": [
+    {
+     "label": "default",
+     "flags": []
+    },
+    {
+     "label": "b3wheels",
+     "flags": [
+      "--tone-source",
+      "b3wheels"
+     ]
+    },
+    {
+     "label": "routing",
+     "flags": [
+      "--firmware-routing"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "zq_b3_jazz",
+   "entry": "Program/Bank A/B3 Jazz Split.ns4p",
+   "engine": "organ B3",
+   "at_s": 285,
+   "duration_s": 13,
+   "variants": [
+    {
+     "label": "default",
+     "flags": []
+    },
+    {
+     "label": "b3wheels",
+     "flags": [
+      "--tone-source",
+      "b3wheels"
+     ]
+    },
+    {
+     "label": "routing",
+     "flags": [
+      "--firmware-routing"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "zq_b3_shade",
+   "entry": "Program/Bank A/B3 Shade.ns4p",
+   "engine": "organ B3",
+   "at_s": 872,
+   "duration_s": 15,
+   "variants": [
+    {
+     "label": "default",
+     "flags": []
+    },
+    {
+     "label": "b3wheels",
+     "flags": [
+      "--tone-source",
+      "b3wheels"
+     ]
+    },
+    {
+     "label": "routing",
+     "flags": [
+      "--firmware-routing"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "zq_b3_oldforest",
+   "entry": "Program/Bank A/B3 Old Forest.ns4p",
+   "engine": "organ B3",
+   "at_s": 1264,
+   "duration_s": 12,
+   "variants": [
+    {
+     "label": "default",
+     "flags": []
+    },
+    {
+     "label": "b3wheels",
+     "flags": [
+      "--tone-source",
+      "b3wheels"
+     ]
+    },
+    {
+     "label": "routing",
+     "flags": [
+      "--firmware-routing"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "zq_vox",
+   "entry": "Program/Bank A/Vintage Vox J3.ns4p",
+   "engine": "organ Vox",
+   "at_s": 1432,
+   "duration_s": 10,
+   "variants": [
+    {
+     "label": "default",
+     "flags": []
+    },
+    {
+     "label": "vox",
+     "flags": [
+      "--tone-source",
+      "vox"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "zq_dualgates",
+   "entry": "Program/Bank A/Dual Gates.ns4p",
+   "engine": "synth, 3 layers, arpeggiator patterns",
+   "at_s": 192,
+   "duration_s": 10,
+   "variants": [
+    {
+     "label": "default",
+     "flags": []
+    },
+    {
+     "label": "routing",
+     "flags": [
+      "--firmware-routing"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "zq_boxxx",
+   "entry": "Program/Bank A/Boxxx.ns4p",
+   "engine": "piano (electric) + synth, arpeggiator and pattern (kick, hat)",
+   "at_s": 365,
+   "duration_s": 30,
+   "variants": [
+    {
+     "label": "default",
+     "flags": []
+    },
+    {
+     "label": "routing",
+     "flags": [
+      "--firmware-routing"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "zq_boxxx_layers",
+   "entry": "Program/Bank A/Boxxx.ns4p",
+   "engine": "Boxxx layer isolation (edits) and firmware synth paths",
+   "at_s": 365,
+   "duration_s": 30,
+   "variants": [
+    {
+     "label": "default"
+    },
+    {
+     "label": "piano_only",
+     "edits": {
+      "global.section_enable_i": 2
+     }
+    },
+    {
+     "label": "synth_only",
+     "edits": {
+      "global.section_enable_i": 1
+     }
+    },
+    {
+     "label": "layer_a_only",
+     "edits": {
+      "synth.layer_a.enabled": true,
+      "synth.layer_b.enabled": false,
+      "synth.layer_c.enabled": false,
+      "global.section_enable_i": 1
+     }
+    },
+    {
+     "label": "layer_b_only",
+     "edits": {
+      "synth.layer_a.enabled": false,
+      "synth.layer_b.enabled": true,
+      "synth.layer_c.enabled": false,
+      "global.section_enable_i": 1
+     }
+    },
+    {
+     "label": "layer_c_only",
+     "edits": {
+      "synth.layer_a.enabled": false,
+      "synth.layer_b.enabled": false,
+      "synth.layer_c.enabled": true,
+      "global.section_enable_i": 1
+     }
+    },
+    {
+     "label": "synth-fw-filter",
+     "flags": [
+      "--synth-fw-filter"
+     ]
+    },
+    {
+     "label": "synth-oracle",
+     "flags": [
+      "--synth-oracle"
+     ]
+    },
+    {
+     "label": "fx-ports-all",
+     "flags": [
+      "--firmware-fx"
+     ]
+    },
+    {
+     "label": "firmware-all",
+     "flags": [
+      "--firmware-all"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "zq_boxxx_sweep",
+   "entry": "Program/Bank A/Boxxx.ns4p",
+   "engine": "Boxxx layer A only, parameter sweep (investigation, not a fix)",
+   "at_s": 365,
+   "duration_s": 30,
+   "variants": [
+    {
+     "label": "default"
+    },
+    {
+     "label": "a_base",
+     "edits": {
+      "global.section_enable_i": 1,
+      "synth.layer_b.enabled": false,
+      "synth.layer_c.enabled": false
+     }
+    },
+    {
+     "label": "a_cut100",
+     "edits": {
+      "global.section_enable_i": 1,
+      "synth.layer_b.enabled": false,
+      "synth.layer_c.enabled": false,
+      "synth.layer_a.filter_cutoff_hz": 100.0
+     }
+    },
+    {
+     "label": "a_cut300",
+     "edits": {
+      "global.section_enable_i": 1,
+      "synth.layer_b.enabled": false,
+      "synth.layer_c.enabled": false,
+      "synth.layer_a.filter_cutoff_hz": 300.0
+     }
+    },
+    {
+     "label": "a_env1",
+     "edits": {
+      "global.section_enable_i": 1,
+      "synth.layer_b.enabled": false,
+      "synth.layer_c.enabled": false,
+      "synth.layer_a.filter_env_amount": 1.0
+     }
+    },
+    {
+     "label": "a_res03",
+     "edits": {
+      "global.section_enable_i": 1,
+      "synth.layer_b.enabled": false,
+      "synth.layer_c.enabled": false,
+      "synth.layer_a.filter_resonance": 0.3
+     }
+    },
+    {
+     "label": "a_level1",
+     "edits": {
+      "global.section_enable_i": 1,
+      "synth.layer_b.enabled": false,
+      "synth.layer_c.enabled": false,
+      "synth.layer_a.level": 1.0
+     }
+    },
+    {
+     "label": "a_filter_off",
+     "edits": {
+      "global.section_enable_i": 1,
+      "synth.layer_b.enabled": false,
+      "synth.layer_c.enabled": false,
+      "synth.layer_a.filter_on": false
+     }
+    }
+   ]
+  },
+  {
+   "id": "zq_boxxx_cutsweep",
+   "entry": "Program/Bank A/Boxxx.ns4p",
+   "engine": "Boxxx layer A, arp off, env off, held chord: cutoff sweep (investigation)",
+   "at_s": 365,
+   "duration_s": 10,
+   "variants": [
+    {
+     "label": "default"
+    },
+    {
+     "label": "c35",
+     "edits": {
+      "global.section_enable_i": 1,
+      "synth.layer_b.enabled": false,
+      "synth.layer_c.enabled": false,
+      "synth.layer_a.arp_enabled": false,
+      "synth.layer_a.filter_env_amount": 0.0,
+      "synth.layer_a.filter_resonance": 0.0,
+      "synth.layer_a.filter_cutoff_hz": 35.0,
+      "synth.layer_a.env_decay_ms": 45000.0
+     }
+    },
+    {
+     "label": "c70",
+     "edits": {
+      "global.section_enable_i": 1,
+      "synth.layer_b.enabled": false,
+      "synth.layer_c.enabled": false,
+      "synth.layer_a.arp_enabled": false,
+      "synth.layer_a.filter_env_amount": 0.0,
+      "synth.layer_a.filter_resonance": 0.0,
+      "synth.layer_a.filter_cutoff_hz": 70.0,
+      "synth.layer_a.env_decay_ms": 45000.0
+     }
+    },
+    {
+     "label": "c140",
+     "edits": {
+      "global.section_enable_i": 1,
+      "synth.layer_b.enabled": false,
+      "synth.layer_c.enabled": false,
+      "synth.layer_a.arp_enabled": false,
+      "synth.layer_a.filter_env_amount": 0.0,
+      "synth.layer_a.filter_resonance": 0.0,
+      "synth.layer_a.filter_cutoff_hz": 140.0,
+      "synth.layer_a.env_decay_ms": 45000.0
+     }
+    },
+    {
+     "label": "c300",
+     "edits": {
+      "global.section_enable_i": 1,
+      "synth.layer_b.enabled": false,
+      "synth.layer_c.enabled": false,
+      "synth.layer_a.arp_enabled": false,
+      "synth.layer_a.filter_env_amount": 0.0,
+      "synth.layer_a.filter_resonance": 0.0,
+      "synth.layer_a.filter_cutoff_hz": 300.0,
+      "synth.layer_a.env_decay_ms": 45000.0
+     }
+    },
+    {
+     "label": "c1000",
+     "edits": {
+      "global.section_enable_i": 1,
+      "synth.layer_b.enabled": false,
+      "synth.layer_c.enabled": false,
+      "synth.layer_a.arp_enabled": false,
+      "synth.layer_a.filter_env_amount": 0.0,
+      "synth.layer_a.filter_resonance": 0.0,
+      "synth.layer_a.filter_cutoff_hz": 1000.0,
+      "synth.layer_a.env_decay_ms": 45000.0
+     }
+    },
+    {
+     "label": "c5000",
+     "edits": {
+      "global.section_enable_i": 1,
+      "synth.layer_b.enabled": false,
+      "synth.layer_c.enabled": false,
+      "synth.layer_a.arp_enabled": false,
+      "synth.layer_a.filter_env_amount": 0.0,
+      "synth.layer_a.filter_resonance": 0.0,
+      "synth.layer_a.filter_cutoff_hz": 5000.0,
+      "synth.layer_a.env_decay_ms": 45000.0
+     }
+    },
+    {
+     "label": "c140_res85",
+     "edits": {
+      "global.section_enable_i": 1,
+      "synth.layer_b.enabled": false,
+      "synth.layer_c.enabled": false,
+      "synth.layer_a.arp_enabled": false,
+      "synth.layer_a.filter_env_amount": 0.0,
+      "synth.layer_a.filter_resonance": 0.85,
+      "synth.layer_a.filter_cutoff_hz": 140.0,
+      "synth.layer_a.env_decay_ms": 45000.0
+     }
+    },
+    {
+     "label": "c300_res85",
+     "edits": {
+      "global.section_enable_i": 1,
+      "synth.layer_b.enabled": false,
+      "synth.layer_c.enabled": false,
+      "synth.layer_a.arp_enabled": false,
+      "synth.layer_a.filter_env_amount": 0.0,
+      "synth.layer_a.filter_resonance": 0.85,
+      "synth.layer_a.filter_cutoff_hz": 300.0,
+      "synth.layer_a.env_decay_ms": 45000.0
+     }
+    }
+   ]
+  },
+  {
+   "id": "zq_a11",
+   "entry": "Program/Bank A/NS4 Palette.ns4p",
+   "engine": "A:11 organ B3 + piano + synth balance (section isolation by edits)",
+   "at_s": 2,
+   "duration_s": 16,
+   "variants": [
+    {
+     "label": "default",
+     "flags": []
+    },
+    {
+     "label": "organ-chain",
+     "flags": [
+      "--organ-level",
+      "chain"
+     ]
+    },
+    {
+     "label": "piano-chain",
+     "flags": [
+      "--firmware-piano-chain"
+     ]
+    },
+    {
+     "label": "chain-both",
+     "flags": [
+      "--organ-level",
+      "chain",
+      "--firmware-piano-chain"
+     ]
+    },
+    {
+     "label": "organ_only",
+     "flags": [],
+     "edits": {
+      "global.section_enable_i": 4
+     }
+    },
+    {
+     "label": "piano_only",
+     "flags": [],
+     "edits": {
+      "global.section_enable_i": 2
+     }
+    },
+    {
+     "label": "synth_only",
+     "flags": [],
+     "edits": {
+      "global.section_enable_i": 1
+     }
+    },
+    {
+     "label": "organ_only_chain",
+     "flags": [
+      "--organ-level",
+      "chain"
+     ],
+     "edits": {
+      "global.section_enable_i": 4
+     }
+    },
+    {
+     "label": "piano_only_pchain",
+     "flags": [
+      "--firmware-piano-chain"
+     ],
+     "edits": {
+      "global.section_enable_i": 2
+     }
+    },
+    {
+     "label": "host_levels",
+     "flags": [],
+     "edits": {
+      "organ.layer_a_level": 0.64,
+      "organ.layer_b_level": 0.0,
+      "piano.layer_a.level": 0.68,
+      "piano.layer_b.level": 0.0,
+      "synth.layer_a.level": 0.6,
+      "synth.layer_b.level": 0.0,
+      "synth.layer_c.level": 0.0
+     }
+    },
+    {
+     "label": "host_levels_chain",
+     "flags": [
+      "--organ-level",
+      "chain"
+     ],
+     "edits": {
+      "organ.layer_a_level": 0.64,
+      "organ.layer_b_level": 0.0,
+      "piano.layer_a.level": 0.68,
+      "piano.layer_b.level": 0.0,
+      "synth.layer_a.level": 0.6,
+      "synth.layer_b.level": 0.0,
+      "synth.layer_c.level": 0.0
+     }
+    }
+   ]
+  }
+ ],
+ "pending_segments": []
+}

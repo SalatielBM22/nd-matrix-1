@@ -1,0 +1,191 @@
+{
+ "segments": [
+  {
+   "id": "organ_pipe",
+   "default": 2.31,
+   "adr": 2.47,
+   "settled": 2.31,
+   "fwfilter": 2.6,
+   "resmooth": 2.31,
+   "env": 2.32,
+   "env+adr+settled": 2.48,
+   "all": 2.72
+  },
+  {
+   "id": "synth_lead",
+   "default": 0.64,
+   "adr": 0.75,
+   "settled": 0.65,
+   "fwfilter": 4.17,
+   "resmooth": 0.64,
+   "env": 3.4,
+   "env+adr+settled": 3.65,
+   "all": 1.33
+  },
+  {
+   "id": "synth_crunch",
+   "default": 2.45,
+   "adr": 2.54,
+   "settled": 2.43,
+   "fwfilter": 2.16,
+   "resmooth": 2.45,
+   "env": 2.37,
+   "env+adr+settled": 2.38,
+   "all": 2.53
+  },
+  {
+   "id": "synth_silkpad",
+   "default": 1.69,
+   "adr": 1.82,
+   "settled": 1.77,
+   "fwfilter": 4.71,
+   "resmooth": 1.69,
+   "env": 4.41,
+   "env+adr+settled": 4.6,
+   "all": 7.29
+  },
+  {
+   "id": "synth_filterbank",
+   "default": 3.0,
+   "adr": 3.42,
+   "settled": 3.02,
+   "fwfilter": 2.82,
+   "resmooth": 3.0,
+   "env": 2.37,
+   "env+adr+settled": 3.36,
+   "all": 3.09
+  },
+  {
+   "id": "synth_sineplk",
+   "default": 7.86,
+   "adr": 9.04,
+   "settled": 8.26,
+   "fwfilter": 8.22,
+   "resmooth": 7.86,
+   "env": 7.99,
+   "env+adr+settled": 9.28,
+   "all": 7.36
+  },
+  {
+   "id": "synth_megaline",
+   "default": 2.89,
+   "adr": 2.9,
+   "settled": 2.89,
+   "fwfilter": 6.25,
+   "resmooth": 2.89,
+   "env": 2.89,
+   "env+adr+settled": 2.9,
+   "all": 6.27
+  },
+  {
+   "id": "synth_horizon",
+   "default": 1.43,
+   "adr": 1.4,
+   "settled": 1.5,
+   "fwfilter": 5.33,
+   "resmooth": 1.43,
+   "env": 3.19,
+   "env+adr+settled": 3.18,
+   "all": 1.88
+  },
+  {
+   "id": "super_lp24_horizon",
+   "default": 1.43,
+   "adr": 1.4,
+   "settled": 1.5,
+   "fwfilter": 5.33,
+   "resmooth": 1.43,
+   "env": 3.19,
+   "env+adr+settled": 3.18,
+   "all": 1.88
+  },
+  {
+   "id": "super_lp24_sidechain",
+   "default": 4.92,
+   "adr": 4.85,
+   "settled": 4.92,
+   "fwfilter": 3.44,
+   "resmooth": 4.92,
+   "env": 4.92,
+   "env+adr+settled": 4.85,
+   "all": 3.45
+  },
+  {
+   "id": "super_lp24_oopad",
+   "default": 5.65,
+   "adr": 6.13,
+   "settled": 6.01,
+   "fwfilter": 6.41,
+   "resmooth": 5.65,
+   "env": 4.72,
+   "env+adr+settled": 5.29,
+   "all": 3.37
+  },
+  {
+   "id": "super_lp24_believer",
+   "default": 1.97,
+   "adr": 1.93,
+   "settled": 1.96,
+   "fwfilter": 1.96,
+   "resmooth": 1.97,
+   "env": 1.96,
+   "env+adr+settled": 1.92,
+   "all": 1.93
+  },
+  {
+   "id": "synth_12db",
+   "default": 1.5,
+   "adr": 2.61,
+   "settled": 2.26,
+   "fwfilter": 2.41,
+   "resmooth": 1.5,
+   "env": 1.76,
+   "env+adr+settled": 2.77,
+   "all": 3.43
+  },
+  {
+   "id": "synth_phat3",
+   "default": 2.67,
+   "adr": 2.8,
+   "settled": 2.67,
+   "fwfilter": 2.4,
+   "resmooth": 2.67,
+   "env": 2.67,
+   "env+adr+settled": 2.8,
+   "all": 2.6
+  },
+  {
+   "id": "synth_80s",
+   "default": 1.35,
+   "adr": 1.49,
+   "settled": 1.3,
+   "fwfilter": 1.73,
+   "resmooth": 1.35,
+   "env": 1.31,
+   "env+adr+settled": 1.57,
+   "all": 1.51
+  },
+  {
+   "id": "synth_leaky",
+   "default": 0.69,
+   "adr": 1.64,
+   "settled": 0.7,
+   "fwfilter": 1.55,
+   "resmooth": 0.69,
+   "env": 0.73,
+   "env+adr+settled": 1.77,
+   "all": 2.3
+  },
+  {
+   "id": "pianopad_grand",
+   "default": 1.67,
+   "adr": 1.68,
+   "settled": 1.68,
+   "fwfilter": 1.69,
+   "resmooth": 1.67,
+   "env": 1.7,
+   "env+adr+settled": 1.7,
+   "all": 1.79
+  }
+ ]
+}
