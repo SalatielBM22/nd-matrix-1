@@ -273,6 +273,8 @@ D212 closes the open decay / release part ([synth-env-rates-settled](../research
 
 D237 ([synth-env-pass-period](../research/synth-env-pass-period.md)) closes the pass period: one pass is 2.000 DSP frames (`STRIP_PASS_FRAMES`, VERIFIED on all 128 knobs against the firmware display tables with the settled tables, `tools/synth_pass_period.py`); the stale sweep fits no single period (2.3 median, up to 5.2). `SynthLayer::settled_rates` (`--synth-settled-rates`) puts the settled tables on the default chain without the velocity attack and 0.5 sustain of `fw_adr_law`; the panel time to index inverse (`attack_index_with`, `decay_index_with`) searches the tables in use. The default stays `LEGACY_TABLES`: on the 17 hardware clips the settled tables alone score 2.821 against 2.668 (8 segments worse, `synth_12db` 1.35 to 3.15), because the stale tables were hiding a too dark envelope to cutoff path; flip after that path is fixed.
 
+**D335 guard result.** The oracle envelope law and the oracle white-noise row (`--synth-noise-row-oracle`, gain 1.0 instead of 0.4, EMPIRICAL from the ORG oracle) were run through the D22 guards on 2026-12-18 and both fail (17-clip mean 3.407 default, 3.656 envelope law, 3.461 noise row, 3.718 both; 14 of 384 programs move by more than 3 dB with both): they stay opt-in. Numbers: [boxxx-oracle-corrections](../research/boxxx-oracle-corrections.md).
+
 ## 5. Envelopes, LFO & Arpeggiator
 
 - **Amp Envelope (ADR / ADSR):** Exponential Attack (`ENV_ATTACK_MS_TABLE`: $0.5\text{ ms}..45\text{ s}$), Decay/Sustain (`ENV_DECAY_MS_TABLE`: $3.0\text{ ms}..43\text{ s}$, index `127 = Hold/Inf`), and Release (`ENV_RELEASE_MS_TABLE`: $3.0\text{ ms}..45\text{ s}$) with velocity sensitivity switch.
