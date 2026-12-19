@@ -39,6 +39,8 @@ fn foot_switch(idx: usize) -> FootSwitchFunc {
         2 => FootSwitchFunc::LayerSceneToggle,
         8 => FootSwitchFunc::RotorHold,
         9 => FootSwitchFunc::RotorToggle,
+        // 0 (User Assigned) stays Off until a panel assignment exists for SW A (`ASSUMED`).
+        0 => FootSwitchFunc::Off,
         i => FootSwitchFunc::Triple(foot_switch_b_func(i)),
     }
 }
@@ -144,7 +146,6 @@ mod tests {
         assert_eq!(p.rotor_func, RotorFunc::Hold);
         assert_eq!(p.foot_switch, FootSwitchFunc::RotorToggle);
         for (idx, func) in [
-            (0, TripleFunc::PanelAssigned),
             (3, TripleFunc::Pump),
             (4, TripleFunc::MstClkTap),
             (5, TripleFunc::SynthVibrato),

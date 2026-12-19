@@ -222,7 +222,7 @@ mod tests {
             let e = edit("pedal.6.fs_a", Value::Index(i));
             let plain = mapped(&e)[0].plain as i32;
             let mut p = PedalBank::default();
-            p.foot_func = IntParam::new("f", plain, IntRange::Linear { min: 0, max: 4 });
+            p.foot_func = IntParam::new("f", plain, IntRange::Linear { min: 0, max: 9 });
             let mut host = Stage4Engine::new(48_000.0);
             p.sync_to_engine(&mut host);
             let mut standalone = Stage4Engine::new(48_000.0);

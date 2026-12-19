@@ -110,12 +110,18 @@ mod tests {
     }
 
     #[test]
-    fn an_unsupported_foot_switch_choice_is_not_snapped_back() {
-        let mut menu = MenuUi::default();
-        sync_menu(&host(&[]), &mut menu);
-        menu.set("pedal.6.fs_a", Value::Index(3)); // Pump: written to the host as Off
-        assert_eq!(sync_menu(&host(&[]), &mut menu), 0);
-        assert_eq!(value(&menu, "pedal.6.fs_a"), Value::Index(3));
+    fn every_foot_switch_a_choice_reads_back_unchanged() {
+        // Pump .. Program Down are host values 5..=9 since SW A runs the whole Pedal list.
+        for (choice, plain) in [(3usize, 5.0), (4, 6.0), (5, 7.0), (6, 8.0), (7, 9.0)] {
+            let mut menu = MenuUi::default();
+            menu.set("pedal.6.fs_a", Value::Index(choice));
+            sync_menu(&host(&[("ped_foot_func", plain)]), &mut menu);
+            assert_eq!(
+                value(&menu, "pedal.6.fs_a"),
+                Value::Index(choice),
+                "{choice}"
+            );
+        }
     }
 
     #[test]
