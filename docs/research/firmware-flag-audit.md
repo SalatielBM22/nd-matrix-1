@@ -153,5 +153,5 @@ Statements and sources. "No firmware-validated implementation" = the code runs a
 4. Re-run the four D116 SUPER clips plus the 12-clip set with `--synth-fw-resonance` on the current build.
 5. ~~File-bit recall check of the three synth velocity fields~~ Done (PR #498, D142, `tools/arm_program_synth_velocity.py`, 27 of 27); still open for synth velocity: the performance velocity of the clips, the `V`/`F` multiply in the voice, `kOscEnvVel`.
 6. Add the missing clips named in emulator-vs-hardware-audio (delay, compressor), an init-patch clip (OQ34) and a Heavy and a Light piano clip (D117).
-7. Master limiter: search the ARM and FX images for a master limiter word before calling it absent; record the result here.
+7. ~~Master limiter~~ FX output stages decoded: both are hard clips ([master-stage-clamp](master-stage-clamp.md), D338); PNO, ORG and SMP images still to be searched locally (s5 of that note).
 8. Check `--rotary-drive scaled` against the current default drive unit.
