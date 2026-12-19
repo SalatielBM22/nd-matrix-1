@@ -69,7 +69,7 @@ Limits: one note set per program; no wheel, aftertouch, pedal or master-clock in
 
 ### 3.2 Reading the two level rows
 
-- **Piano (`--piano-slew-fw`, `--firmware-piano-chain`).** The gap score cannot see level (it is a shape score), so the 140-program movement has no clip score. On Velvet the default render is +8.5 dB over the clip, the verified SMP slew path -8.1 dB, chain plus slew -5.4 dB. A hardware level between the two is what the 22 dB disagreement of the Part A and DSoundman clips (D72) allows. Both answers are "verified words, unverified receiver scale".
+- **Piano (`--piano-slew-fw`, `--firmware-piano-chain`).** The gap score cannot see level (it is a shape score), so the 140-program movement has no clip score. On Velvet at a uniform velocity 100 the default render is +8.5 dB over the clip, the verified SMP slew path -8.1 dB, chain plus slew -5.4 dB. **Correction (D329):** that replay velocity was the tool default; at the transcribed velocities and pedal the default is -2.2 dB on Velvet and within 3.4 dB on six clips, the slew path -12.5 to -15.9 dB, so the hardware is not between the two ([piano-level-decomposition](piano-level-decomposition.md)).
 - **Organ (`--organ-level chain`).** B3 default -2.8 dB against the clip, chain -13.4 dB; Vox +0.7 and -6.0 dB. [organ-level-per-engine](organ-level-per-engine.md) found no `K` word and the native default 11.7 to 14.1 dB over the LLE host for B3, Vox and Farfisa. This sweep adds the reach: **23 of the 44 organ programs and 8.8 dB median** are at stake, and nothing outside the organ programs. Farfisa programs ignore the level law altogether (`organ-level-per-engine` finding 3).
 
 ## 4. Hardware-clip gap, default render (this run)
@@ -79,7 +79,7 @@ Limits: one note set per program; no wheel, aftertouch, pedal or master-clock in
 | organ B3 (A:14) | 7.40 | -2.8 | `leslie_firmware` -4.40, `organ_level_chain` -4.13, `firmware_all` -1.02, `tone_firmware` -1.00 | none |
 | organ Vox (A:84) | 2.89 | +0.7 | `tone_firmware`, `tone_b3wheels` -0.64, `firmware_all` -0.35 | `fx_defaults` +1.13, `fx_reverb` +0.35 |
 | organ Pipe (A:38) | 2.19 | +1.4 | none | `tone_b3wheels` +1.28 |
-| piano Velvet (A:61) | 2.02 | +8.5 | none | none |
+| piano Velvet (A:61) | 2.02 | +8.5 (uniform velocity 100; **-2.2 at the played velocities**, [piano-level-decomposition](piano-level-decomposition.md), D329) | none | none |
 | synth Smooth Lead (A:87) | 0.64 | -3.8 | none | `synth_fw_env_law` +2.76, `measured_laws` +1.78 |
 | synth A:25 Sidechain | 4.92 | +0.7 | `fx_compressor_first` -0.14 | `synth_filter_gain` +0.40 |
 
@@ -149,7 +149,7 @@ The organ is velocity-insensitive (right for tonewheels and pipes). The piano ra
 ## Follow-ups
 
 1. **Host-rate dependence (bean ns4-7l7r):** bisect the 24 programs at 96 kHz per default flag and per FX port, fix the stages whose recurrence follows the host rate, re-run `fw_parity_sweep --rates` as a regression check (target: no program over 3 dB or 500 Hz at 44.1, 48, 96 kHz). Re-run after PR #944 merges.
-2. **Piano level truth (bean ns4-gf6r):** settle the receiver scale between the default (+8.5 dB on Velvet) and the SMP path (-8.1 dB) with the LLE and a clip of known level (OQ20).
+2. **Piano level truth (bean ns4-gf6r, answered in part, D329):** the +8.5 dB was the uniform velocity 100 replay; the default is within 3.4 dB of six clips at the played velocities and the SMP path is 10 to 16 dB under all of them, so the hardware is not between the two. Open: the missing 13 dB stage between the SMP gain words and the DAC (OQ20).
 3. **Organ level (bean ns4-b1e0):** trace the term between the PNO lane and the clips (FX core 2 input, OQ24); Farfisa ignores the level law.
 4. **Synth P rows and filter gain (bean ns4-85lr):** find or record one hardware clip that separates `--synth-filter-gain` and `--synth-oracle` from the default (rows 2 and 3), or retire them as research aids.
 5. **FX defaults (bean ns4-3o4j):** init-patch clip for `--fx-defaults-firmware` (OQ34); Vox gets +1.13 worse today.
