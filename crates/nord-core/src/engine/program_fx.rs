@@ -124,11 +124,11 @@ impl Stage4Engine {
         fx.reverb_model = dec.reverb_model();
         fx.reverb_variation = dec.reverb_variation();
         // Reverb Color: 0 none, 1 DARK, 2 BRIGHT (EMPIRICAL, `ns4decode`; the string `Dark` is in the
-        // firmware at 0x2cc938). The variation of Stage/Hall/Cathedral is `Chorale` (VERIFIED names).
+        // firmware at 0x2cc938). The variation of Stage/Hall/Cathedral is CHORALE (VERIFIED names);
+        // it stays in `reverb_variation` so it combines with DARK / BRIGHT (manual p.52-53).
         fx.reverb_color = match dec.reverb_color {
             1 => ReverbColor::Dark,
             2 => ReverbColor::Bright,
-            _ if dec.reverb_variation() && dec.reverb_type4() >= 6 => ReverbColor::Chorale,
             _ => ReverbColor::Normal,
         };
         fx.reverb_mix = if dec.reverb_enabled {

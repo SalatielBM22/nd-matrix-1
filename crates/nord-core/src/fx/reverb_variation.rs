@@ -104,7 +104,7 @@ mod tests {
     }
 
     #[test]
-    fn variation_off_is_repeatable_and_stage_ignores_the_flag() {
+    fn variation_off_is_repeatable() {
         for model in [
             ReverbModel::Booth,
             ReverbModel::Room,
@@ -114,11 +114,42 @@ mod tests {
             let a = impulse_response(&mut reverb(model, false), 6000);
             let b = impulse_response(&mut reverb(model, false), 6000);
             assert_eq!(a, b);
-            // Stage has no VARIATION: the flag changes nothing there at all.
-            if model == ReverbModel::Stage {
-                assert_eq!(a, impulse_response(&mut reverb(model, true), 6000));
-            }
         }
+    }
+
+    #[test]
+    fn stage_hall_cathedral_variation_is_chorale_and_combines_with_bright_and_dark() {
+        for model in [
+            ReverbModel::Stage,
+            ReverbModel::Hall,
+            ReverbModel::Cathedral,
+        ] {
+            let mut plain = reverb(model, false);
+            let mut chorale = reverb(model, true);
+            assert!(!plain.reverb_chorale() && chorale.reverb_chorale());
+            assert_ne!(
+                impulse_response(&mut plain, 6000),
+                impulse_response(&mut chorale, 6000),
+                "the variation modulates the tail"
+            );
+            // BRIGHT and DARK keep working on top of CHORALE (manual p.52-53).
+            let rend = |color: ReverbColor| {
+                let mut r = reverb(model, true);
+                r.firmware_fx.reverb = false; // the engine model: damping per colour
+                r.reverb_color = color;
+                impulse_response(&mut r, 48_000) // past the first feedback pass
+            };
+            assert!(chorale.reverb_chorale());
+            assert_ne!(rend(ReverbColor::Bright), rend(ReverbColor::Dark));
+            assert_ne!(rend(ReverbColor::Normal), rend(ReverbColor::Bright));
+            let mut dark = reverb(model, true);
+            dark.reverb_color = ReverbColor::Dark;
+            assert!(dark.reverb_chorale(), "colour does not switch CHORALE off");
+        }
+        let mut spring = reverb(ReverbModel::Spring, true);
+        assert!(!spring.reverb_chorale());
+        spring.reverb_color = ReverbColor::Chorale;
+        assert!(spring.reverb_chorale(), "legacy Chorale colour still works");
     }
 
     #[test]
