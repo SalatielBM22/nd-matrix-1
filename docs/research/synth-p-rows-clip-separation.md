@@ -43,7 +43,7 @@ Reading: `--synth-oracle` makes pure synth programs quieter (median -3.8 dB) bec
 | `--synth-p coupled` (rows only) | 113 | 93 / 20 | 71 | 58 | -3.26 | -8.92 to +0.98 |
 | `--synth-filter-gain` | 201 | 77 / 124 | 155 | 88 | +0.73 | -7.96 to +5.26 |
 
-All values finite (no NaN, no Inf) in the 351 x 3 renders. The oracle rows alone explain the downward move: the `-7.96 dB` step (= `20 log10 0.4`) is the idle row 1.0 of SHAPE square, `Other` (sine, sub, sync) and FM programs replaced by the 0.4 anchor ([`PTableSpec::oracle`](../../crates/nord-core/src/synth/p_words.rs)). That anchor is the weakest link: the oracle says row 1.0 puts native on the ORG stage (VERIFIED within 0.1 dB, three SHAPE square programs, one sine, two FM), and the 0.4 is carried over from the saw's hardware fit by the equal `P[16] = 0.25` words (EMPIRICAL, no clip of those waves is in the 16). Not measured: silence and peak against 1.0 in this run (`synth_census` reports RMS only); the committed sweep covers them (s1).
+All values finite (no NaN, no Inf) in the 351 x 3 renders. The oracle rows drive the downward move on part of the set: the `-7.96 dB` step (= `20 log10 0.4`) (seen on 3 of the first 108 programs; the count over the 351 was not taken) is the idle row 1.0 of SHAPE square, `Other` (sine, sub, sync) and FM programs replaced by the 0.4 anchor ([`PTableSpec::oracle`](../../crates/nord-core/src/synth/p_words.rs)). That anchor is the weakest link: the oracle says row 1.0 puts native on the ORG stage (VERIFIED within 0.1 dB, three SHAPE square programs, one sine, two FM), and the 0.4 is carried over from the saw's hardware fit by the equal `P[16] = 0.25` words (EMPIRICAL, no clip of those waves is in the 16). Not measured: silence and peak against 1.0 in this run (`synth_census` reports RMS only); the committed sweep covers them (s1).
 
 ## 3. The D22 bar on the committed clips (`python tools/synth_flag_guard.py`)
 
@@ -54,7 +54,7 @@ Bar: mean score not worse than the default, no clip worse by more than 0.3 in sc
 | `--synth-oracle` | 2.640 | **2.77** | `synth_80s` score 1.16 to 1.65; `synth_megaline` RMS -0.90 to -4.42 dB | FAIL |
 | `--synth-filter-gain` | 2.685 | 4.08 | `super_lp24_sidechain` 5.00 to 5.44, `synth_80s` 1.16 to 1.78; `synth_sineplk` +2.99 to +7.48 dB, `super_lp24_oopad` +0.25 to +4.80 dB | FAIL |
 
-`--synth-oracle` is the better of the two: it lowers the mean error on 16 clips, and the clips it hurts (`synth_80s`, `synth_megaline`) are Ladder24 programs. D276 (law) and D336 (rate defect, [boxxx-synth-level-decomposition](boxxx-synth-level-decomposition.md) s1.1) changed exactly that model after the CSV was cut: `synth_80s` went 1.26 to 1.22 and its RMS delta -22.3 to -7.4 dB under the rate fix. So the one clip that blocks `--synth-oracle` was measured against a Ladder24 path that has since moved. The committed numbers cannot say whether it still blocks (ASSUMED stale, not shown). The audit rows (Smooth Lead score 0.00, A:25 +0.40 / +0.12) are on current main and are two clips: neither flag helps either of them.
+`--synth-oracle` is the better of the two: it lowers the mean error on 16 clips, and one of the two clips it hurts, `synth_80s`, is a Ladder24 program (`synth_megaline` is MULTI + SUPER x3 LP12 and has no such explanation). D276 (law) and D336 (rate defect, [boxxx-synth-level-decomposition](boxxx-synth-level-decomposition.md) s1.1) changed exactly that model after the CSV was cut: `synth_80s` went 1.26 to 1.22 and its RMS delta -22.3 to -7.4 dB under the rate fix. So the score blocker was measured against a Ladder24 path that has since moved. The committed numbers cannot say whether it still blocks (ASSUMED stale, not shown). The audit rows (Smooth Lead score 0.00, A:25 +0.40 / +0.12) are on current main and are two clips: neither flag helps either of them.
 
 ## 4. What is missing, and the local commands
 
@@ -63,16 +63,15 @@ Run here, after the cloud network allowed `assets.nordkeyboards.com` (s2.1): the
 1. **Re-run the 16-clip guard on current main for both flags.** Needs the Part A video, the v1.66 factory backup and `target/release/ns4`:
 
    ```bash
-   uv run python tools/emu_vs_hw.py --video <PartA.webm> --backup ".reference/Nord Stage 4 Factory Restore RevK v1.66.ns4b" --ns4 target/release/ns4 --spec docs/research/data/emu_vs_hw_segments.json --workdir <dir> --confirmed-only --variants default,synth-oracle,synth-filter-gain --out hw-synth-rows.json
+   uv run python tools/emu_vs_hw.py --video <PartA.webm> --backup ".reference/Nord Stage 4 Factory Restore RevK v1.66.ns4b" --ns4 target/release/ns4 --spec docs/research/data/emu_vs_hw_segments.json --workdir <dir> --confirmed-only --only synth_lead synth_crunch synth_silkpad synth_filterbank synth_sineplk synth_megaline synth_horizon super_lp24_horizon super_lp24_sidechain super_lp24_oopad super_lp24_believer synth_12db synth_phat3 synth_80s synth_leaky pianopad_grand --out hw-synth-rows.json
    ```
 
-   Replace the two score columns of `data/synth-filter-gain-clips.csv` with the new numbers, run `python tools/synth_flag_guard.py`. If `--synth-oracle` passes (mean not worse, `synth_80s` and `synth_megaline` inside the bar), the flip needs a decision, the usual re-baseline (`render_hash`, listing the programs that move, 56 + 73 of the 384 here) and the owner's OK; if it still fails, retire it in `--help` and the GUI as a research aid.
+   The variants `default`, `synth-oracle` and `synth-filter-gain` are already in the segment spec. Replace the two score columns of `data/synth-filter-gain-clips.csv` with the new numbers, run `python tools/synth_flag_guard.py`. If `--synth-oracle` passes (mean not worse, `synth_80s` and `synth_megaline` inside the bar), the flip needs a decision, the usual re-baseline (`render_hash`, listing the programs that move, 56 + 73 of the 384 here) and the owner's OK; if it still fails, retire it in `--help` and the GUI as a research aid.
 2. **Separate the two factors on one note.** One clip, one key, one panel setting written down: a SAW layer with the filter fully open and the same key with the cutoff closed to about 1 kHz, level in dBFS from the line out (the recording asked for in s6 of the Boxxx note covers a Ladder24 program; this one covers LP24). The emulator side:
 
    ```bash
-   cargo run --release -p nord-core --bin ns4 -- render-patch <program.ns4p> --notes 60 --velocity 100 --seconds 3 -o default.wav
-   cargo run --release -p nord-core --bin ns4 -- render-patch <program.ns4p> --notes 60 --velocity 100 --seconds 3 --synth-oracle -o oracle.wav
-   cargo run --release -p nord-core --bin ns4 -- render-patch <program.ns4p> --notes 60 --velocity 100 --seconds 3 --synth-filter-gain -o gain.wav
+   B=".reference/Nord Stage 4 Factory Restore RevK v1.66.ns4b"
+   for f in "" "--synth-oracle" "--synth-filter-gain"; do cargo run --release -p nord-core --bin ns4 -- render-patch "<entry in the bank>" --backup "$B" --events <one-key.json> --velocity 100 --wav "out$f.wav" $f; done
    ```
 
    Filter open separates the oscillator row from the filter gain; closed separates the filter gain from the row.
@@ -80,7 +79,7 @@ Run here, after the cloud network allowed `assets.nordkeyboards.com` (s2.1): the
 
 ## Implications
 
-1. Neither flag has a clip that separates it from the default; on the committed numbers both fail the D22 bar, `--synth-oracle` on one stale Ladder24 clip each way (`synth_80s`, `synth_megaline`). The bean's first criterion stays open; its alternative (retire as research aids) needs run 1 first, because the blocking clip moved.
+1. Neither flag has a clip that separates it from the default; on the committed numbers both fail the D22 bar, `--synth-oracle` on `synth_80s` (a Ladder24 clip, possibly stale) and `synth_megaline` (RMS, not Ladder24). The bean's first criterion stays open; its alternative (retire as research aids) needs run 1 first, because the blocking clip moved.
 2. The 78 and 67 programs are a deliberate level change (down 3.8 dB median for oracle, up 1.0 dB for the per-type gain), not a rendering defect: no code change is justified.
 3. The counts and the verdict are now reproducible by command and test, so a re-run only replaces the clip CSV columns.
 
