@@ -63,3 +63,10 @@ def test_smoothing_merges_double_peaked_pulses_to_one_period():
     x = clicks(0.5, 8.0) + np.roll(clicks(0.5, 8.0), int(0.03 * SR))
     smooth = cm.onset_envelope(x, SR)
     assert abs(cm.envelope_period(smooth, cm.HOP_S) - 0.5) < 0.02
+
+
+def test_envelope_period_is_none_without_a_pulse():
+    """A slowly varying envelope has no rhythm: not the lowest lag of the search range (0.08 s)."""
+    rng = np.random.default_rng(1)
+    walk = np.abs(np.diff(np.cumsum(rng.normal(0, 1, 1000)), prepend=0))
+    assert cm.envelope_period(np.convolve(walk, np.ones(15) / 15, "same")) is None

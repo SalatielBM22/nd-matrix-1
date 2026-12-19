@@ -60,7 +60,8 @@ def envelope_period(env: np.ndarray, hop_s: float = HOP_S) -> float | None:
     for i, v in enumerate(seg):
         if (
             v >= PEAK_FRACTION * seg.max()
-            and (i == 0 or v >= seg[i - 1])
+            and i > 0  # an edge value is the decay from lag 0, not a pulse
+            and v >= seg[i - 1]
             and (i + 1 == len(seg) or v >= seg[i + 1])
         ):
             return round((lo + i) * hop_s, 4)
