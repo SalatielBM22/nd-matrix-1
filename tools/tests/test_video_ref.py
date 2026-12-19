@@ -66,6 +66,9 @@ def test_extract_video_id_and_timestamps():
     assert video_ref.extract_video_id("https://www.youtube.com/shorts/AbCdEf_1234") == "AbCdEf_1234"
     assert video_ref.extract_video_id("_zksT69H30c") == "_zksT69H30c"
     assert video_ref.extract_video_id("part_a") == "_zksT69H30c"
+    assert video_ref.extract_video_id("bank_a_muziekbundel") == "z0UQuhlwkWI"
+    url = "https://www.youtube.com/watch?v=z0UQuhlwkWI&list=RDz0UQuhlwkWI"
+    assert video_ref.extract_video_id(url) == "z0UQuhlwkWI"
     assert video_ref.extract_video_id("DEMO [_zksT69H30c].webm") == "_zksT69H30c"
     assert video_ref.extract_video_id("not-a-valid-video") is None
 

@@ -1,0 +1,290 @@
+{
+ "video": "z0UQuhlwkWI",
+ "note": "Bank A demo by Muziekbundel.nl (z0UQuhlwkWI). at_s is inside the program's OLED window (video_z0uqu_programs.json). Variants as in emu_vs_hw_segments.json.",
+ "segments": [
+  {
+   "id": "zq_dualgates_flags",
+   "entry": "Program/Bank A/Dual Gates.ns4p",
+   "engine": "synth, 3 layers, arpeggiator patterns",
+   "at_s": 192,
+   "duration_s": 10,
+   "variants": [
+    {
+     "label": "default",
+     "flags": []
+    },
+    {
+     "label": "fw-env-law",
+     "flags": [
+      "--synth-fw-env-law"
+     ]
+    },
+    {
+     "label": "fw-env-law+fw-filter",
+     "flags": [
+      "--synth-fw-env-law",
+      "--synth-fw-filter"
+     ]
+    },
+    {
+     "label": "lfo-off",
+     "flags": [],
+     "edits": {
+      "synth.layer_a.lfo_amount": 0.0,
+      "synth.layer_b.lfo_amount": 0.0
+     }
+    },
+    {
+     "label": "cutoff-20k",
+     "flags": [],
+     "edits": {
+      "synth.layer_a.filter_cutoff_hz": 20000.0,
+      "synth.layer_b.filter_cutoff_hz": 20000.0
+     }
+    },
+    {
+     "label": "cutoff-2k",
+     "flags": [],
+     "edits": {
+      "synth.layer_a.filter_cutoff_hz": 2000.0,
+      "synth.layer_b.filter_cutoff_hz": 2000.0
+     }
+    },
+    {
+     "label": "filter-off",
+     "flags": [],
+     "edits": {
+      "synth.layer_a.filter_on": false,
+      "synth.layer_b.filter_on": false
+     }
+    },
+    {
+     "label": "no-fx",
+     "flags": [],
+     "edits": {
+      "synth.fx_a.delay_enabled": false,
+      "synth.fx_a.reverb_enabled": false,
+      "synth.fx_a.mod1_enabled": false,
+      "synth.fx_a.amp_enabled": false,
+      "synth.fx_b.delay_enabled": false,
+      "synth.fx_b.reverb_enabled": false,
+      "synth.fx_b.mod1_enabled": false,
+      "synth.fx_b.amp_enabled": false,
+      "synth.fx_c.delay_enabled": false,
+      "synth.fx_c.reverb_enabled": false,
+      "synth.fx_c.mod1_enabled": false,
+      "synth.fx_c.amp_enabled": false
+     }
+    },
+    {
+     "label": "oracle",
+     "flags": [
+      "--synth-oracle"
+     ]
+    },
+    {
+     "label": "firmware-fx",
+     "flags": [
+      "--firmware-fx"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "zq_dualgates_lfo_scale",
+   "entry": "Program/Bank A/Dual Gates.ns4p",
+   "engine": "synth, 3 layers, arpeggiator patterns",
+   "at_s": 192,
+   "duration_s": 10,
+   "variants": [
+    {
+     "label": "default",
+     "flags": []
+    },
+    {
+     "label": "env-law",
+     "flags": [
+      "--synth-fw-env-law"
+     ]
+    },
+    {
+     "label": "env-law-lfo-x0.5",
+     "flags": [
+      "--synth-fw-env-law"
+     ],
+     "edits": {
+      "synth.layer_a.lfo_amount": 0.18503937,
+      "synth.layer_b.lfo_amount": 0.157480315
+     }
+    },
+    {
+     "label": "env-law-lfo-x0.75",
+     "flags": [
+      "--synth-fw-env-law"
+     ],
+     "edits": {
+      "synth.layer_a.lfo_amount": 0.277559055,
+      "synth.layer_b.lfo_amount": 0.2362204725
+     }
+    },
+    {
+     "label": "env-law-lfo-x1.5",
+     "flags": [
+      "--synth-fw-env-law"
+     ],
+     "edits": {
+      "synth.layer_a.lfo_amount": 0.55511811,
+      "synth.layer_b.lfo_amount": 0.472440945
+     }
+    },
+    {
+     "label": "env-law-lfo-x2.0",
+     "flags": [
+      "--synth-fw-env-law"
+     ],
+     "edits": {
+      "synth.layer_a.lfo_amount": 0.74015748,
+      "synth.layer_b.lfo_amount": 0.62992126
+     }
+    },
+    {
+     "label": "env-law-no-lfo",
+     "flags": [
+      "--synth-fw-env-law"
+     ],
+     "edits": {
+      "synth.layer_a.lfo_amount": 0.0,
+      "synth.layer_b.lfo_amount": 0.0
+     }
+    },
+    {
+     "label": "env-law-no-fx",
+     "flags": [
+      "--synth-fw-env-law"
+     ],
+     "edits": {
+      "synth.fx_a.delay_enabled": false,
+      "synth.fx_a.reverb_enabled": false,
+      "synth.fx_a.mod1_enabled": false,
+      "synth.fx_a.amp_enabled": false,
+      "synth.fx_b.delay_enabled": false,
+      "synth.fx_b.reverb_enabled": false,
+      "synth.fx_b.mod1_enabled": false,
+      "synth.fx_b.amp_enabled": false,
+      "synth.fx_c.delay_enabled": false,
+      "synth.fx_c.reverb_enabled": false,
+      "synth.fx_c.mod1_enabled": false,
+      "synth.fx_c.amp_enabled": false
+     }
+    },
+    {
+     "label": "env-law+firmware-fx",
+     "flags": [
+      "--synth-fw-env-law",
+      "--firmware-fx"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "zq_boxxx_envlaw",
+   "entry": "Program/Bank A/Boxxx.ns4p",
+   "engine": "Boxxx layer isolation (edits) and firmware synth paths",
+   "at_s": 365,
+   "duration_s": 30,
+   "variants": [
+    {
+     "label": "default",
+     "flags": []
+    },
+    {
+     "label": "synth_only",
+     "flags": [],
+     "edits": {
+      "global.section_enable_i": 1
+     }
+    },
+    {
+     "label": "synth_only_envlaw",
+     "flags": [
+      "--synth-fw-env-law"
+     ],
+     "edits": {
+      "global.section_enable_i": 1
+     }
+    },
+    {
+     "label": "full_envlaw",
+     "flags": [
+      "--synth-fw-env-law"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "zq_dualgates_boxxx_lead",
+   "entry": "Program/Bank A/Dual Gates.ns4p",
+   "engine": "synth, 3 layers, arpeggiator patterns",
+   "at_s": 192,
+   "duration_s": 10,
+   "variants": [
+    {
+     "label": "default",
+     "flags": []
+    },
+    {
+     "label": "no-stages+p-off",
+     "flags": [
+      "--no-synth-stages",
+      "--synth-p",
+      "off"
+     ]
+    },
+    {
+     "label": "no-ladder-law",
+     "flags": [
+      "--no-synth-ladder-law"
+     ]
+    },
+    {
+     "label": "p-off",
+     "flags": [
+      "--synth-p",
+      "off"
+     ]
+    },
+    {
+     "label": "envlaw",
+     "flags": [
+      "--synth-fw-env-law"
+     ]
+    },
+    {
+     "label": "envlaw+no-stages+p-off",
+     "flags": [
+      "--synth-fw-env-law",
+      "--no-synth-stages",
+      "--synth-p",
+      "off"
+     ]
+    },
+    {
+     "label": "envlaw+no-ladder-law",
+     "flags": [
+      "--synth-fw-env-law",
+      "--no-synth-ladder-law"
+     ]
+    },
+    {
+     "label": "envlaw+p-off",
+     "flags": [
+      "--synth-fw-env-law",
+      "--synth-p",
+      "off"
+     ]
+    }
+   ]
+  }
+ ],
+ "pending_segments": []
+}

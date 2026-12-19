@@ -1,4 +1,4 @@
-//! The default organ level does not follow the key velocity, for every engine (D329).
+//! The default organ level does not follow the key velocity, for every engine (D334).
 //!
 //! The firmware organ weights carry no velocity: the key handler `0xC00BF890` receives the curve
 //! value (416 at velocity 100) but no sender uses it, and the ARM messages for velocity 1, 32, 64

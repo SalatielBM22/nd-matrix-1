@@ -372,6 +372,7 @@ fn fw_env_law_composes_the_lfo_in_semitones_only_on_the_cutoff_destination() {
         s.lfo_amount = amount;
         s.lfo_rate_hz = 6.0;
         s.fw_env_law = law;
+        s.fw_lfo_law = false; // D326 made the LFO law the default: compare against the legacy law
         s.note_on(48, 100);
         render_n(&mut s, 9_600)
     };
@@ -383,6 +384,38 @@ fn fw_env_law_composes_the_lfo_in_semitones_only_on_the_cutoff_destination() {
     // no depth: both laws are the static cutoff
     assert_eq!(render(false, cutoff, 0.0), render(true, cutoff, 0.0));
     // other destinations are not touched by the flag
+    let osc = LfoDestination::OscPitch;
+    assert_eq!(render(false, osc, 0.25), render(true, osc, 0.25));
+}
+
+#[test]
+fn fw_lfo_law_is_the_default_and_moves_only_the_cutoff_lfo() {
+    // D326: the LFO term is on in `new`, off in `legacy`; the filter envelope law stays opt-in.
+    assert!(SynthLayer::new(48_000.0).fw_lfo_law);
+    assert!(!SynthLayer::new(48_000.0).fw_env_law);
+    assert!(!SynthLayer::legacy(48_000.0).fw_lfo_law);
+    let render = |lfo_law: bool, dest: LfoDestination, amount: f32| {
+        let mut s = layer(SynthChain::FirmwareStrip);
+        s.cutoff_hz = 131.0;
+        s.lfo_dest = dest;
+        s.lfo_amount = amount;
+        s.lfo_rate_hz = 1.3;
+        s.fw_lfo_law = lfo_law;
+        s.note_on(48, 100);
+        render_n(&mut s, 24_000)
+    };
+    let cutoff = LfoDestination::FilterCutoff;
+    let (old, new) = (render(false, cutoff, 0.37), render(true, cutoff, 0.37));
+    assert!(new.iter().all(|f| f[0].is_finite() && f[1].is_finite()));
+    assert!(new.iter().all(|f| f[0].abs() < 4.0), "no runaway level");
+    assert!(
+        high_share(&new, 1_000.0) > 3.0 * high_share(&old, 1_000.0),
+        "the +-47 semitone sweep opens a 131 Hz cutoff: new {} old {}",
+        high_share(&new, 1_000.0),
+        high_share(&old, 1_000.0)
+    );
+    // no depth and other destinations: identical
+    assert_eq!(render(false, cutoff, 0.0), render(true, cutoff, 0.0));
     let osc = LfoDestination::OscPitch;
     assert_eq!(render(false, osc, 0.25), render(true, osc, 0.25));
 }

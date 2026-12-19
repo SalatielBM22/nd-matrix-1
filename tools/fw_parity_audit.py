@@ -16,7 +16,10 @@ Numbers only; no audio, firmware or sample content is read or written.
 from __future__ import annotations
 
 import argparse
+import csv
+import io
 import json
+import math
 import re
 import statistics
 import subprocess
@@ -67,7 +70,7 @@ def percentile(xs: list[float], q: float) -> float:
     if not xs:
         return 0.0
     s = sorted(xs)
-    return s[min(len(s) - 1, int(q * len(s)))]
+    return s[max(0, min(len(s) - 1, math.ceil(q * len(s)) - 1))]
 
 
 def variant_row(vid: str, programs: list[dict[str, Any]]) -> dict[str, Any]:
@@ -115,6 +118,18 @@ def variant_row(vid: str, programs: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+def render_failures(renders: list[dict[str, Any]]) -> dict[str, int]:
+    """Panics and health counters of renders of one group (rate, velocity, flag).
+
+    A failed render has no deltas and would otherwise only lower a comparison count.
+    """
+    return {
+        "panics": sum(1 for v in renders if "panic" in v),
+        "non_finite_renders": sum(1 for v in renders if v.get("non_finite", 0) > 0),
+        "at_full_scale_renders": sum(1 for v in renders if v.get("at_full_scale", 0) > 0),
+    }
+
+
 def rate_rows(programs: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Per host rate: programs whose default render changes beyond resampling."""
     out = []
@@ -134,6 +149,7 @@ def rate_rows(programs: list[dict[str, Any]]) -> list[dict[str, Any]]:
         out.append(
             {
                 "rate_hz": float(r),
+                **render_failures([p.get("rates", {}).get(r, {}) for p in programs if audible(p)]),
                 "programs": len(rows),
                 "flagged": len(flagged),
                 "median_abs_rms_db": round(
@@ -170,15 +186,17 @@ def velocity_rows(programs: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 for p in members
                 if "d_rms_db" in p.get("velocities", {}).get(v, {})
             ]
-            if ds:
+            renders = [p.get("velocities", {}).get(v, {}) for p in members]
+            if ds or any("panic" in r for r in renders):
                 out.append(
                     {
                         "family": fam,
                         "velocity": int(v),
+                        **render_failures(renders),
                         "programs": len(ds),
-                        "median_d_rms_db": round(statistics.median(ds), 2),
-                        "min_d_rms_db": round(min(ds), 2),
-                        "max_d_rms_db": round(max(ds), 2),
+                        "median_d_rms_db": round(statistics.median(ds), 2) if ds else None,
+                        "min_d_rms_db": round(min(ds), 2) if ds else None,
+                        "max_d_rms_db": round(max(ds), 2) if ds else None,
                     }
                 )
     return out
@@ -189,13 +207,14 @@ def health(programs: list[dict[str, Any]]) -> dict[str, Any]:
     base = [p for p in programs if "panic" not in p["base"]]
     clipped = sorted(base, key=lambda p: -p["base"].get("at_full_scale", 0))
     at_fs = [p for p in base if p["base"].get("at_full_scale", 0) > 0]
+    measured = any("at_full_scale" in p["base"] for p in base)
     return {
         "programs": len(programs),
         "panics": [p["entry"] for p in programs if "panic" in p["base"]],
         "silent": [p["entry"] for p in base if p["base"]["rms_db"] <= SILENT_DB],
         "non_finite": [p["entry"] for p in base if p["base"]["non_finite"] > 0],
         "over_0dbfs_programs": sum(1 for p in base if p["base"]["over_0dbfs"] > 0),
-        "at_full_scale_programs": len(at_fs),
+        "at_full_scale_programs": len(at_fs) if measured else None,
         "at_full_scale_by_family": {
             f: sum(1 for p in at_fs if family(p) == f) for f in sorted({family(p) for p in at_fs})
         },
@@ -286,11 +305,11 @@ def hw_spec(
         if seg["id"] not in ids:
             continue
         eng = seg["engine"].lower()
-        fam = "organ" if "organ" in eng else "piano" if "piano" in eng else "synth"
+        fams = {f for f in ("organ", "piano", "synth") if f in eng} or {"synth"}
         chosen = [
             {"label": v["id"], "flags": list(v["args"])}
             for v in variants
-            if v["scope"] in ("fx", "global") or SCOPE_FAMILY.get(v["scope"]) == fam
+            if v["scope"] in ("fx", "global") or SCOPE_FAMILY.get(v["scope"]) in fams
         ]
         out.append(
             {
@@ -383,9 +402,7 @@ def main(argv: list[str] | None = None) -> int:
             row["hw_clips"] = gaps.get(row["id"], {})
         table["hw_default"] = gaps.get("default", {})
         table["health"] = {
-            "sweep_chord_48_55_64_72_v100": {
-                k: v for k, v in health(programs).items() if k.startswith(("programs", "panics"))
-            },
+            "primary_sweep": health(programs),
             **{
                 name: health(read_lines(Path(path)))
                 for name, path in (
@@ -396,12 +413,21 @@ def main(argv: list[str] | None = None) -> int:
             },
         }
         Path(a.out).write_text(json.dumps(table, indent=1) + "\n", encoding="utf-8")
-        lines = ["entry,family,variant,d_rms_db,d_centroid_hz,d_max_band_db"]
-        lines += [
-            f"{r['entry']},{r['family']},{r['variant']},{r['d_rms_db']},{r['d_centroid_hz']:.0f},{r['d_max_band_db']}"
-            for r in program_rows(programs)
-        ]
-        Path(a.csv).write_text("\n".join(lines) + "\n", encoding="utf-8")
+        buf = io.StringIO()
+        w = csv.writer(buf, lineterminator="\n")
+        w.writerow(["entry", "family", "variant", "d_rms_db", "d_centroid_hz", "d_max_band_db"])
+        for r in program_rows(programs):
+            w.writerow(
+                [
+                    r["entry"],
+                    r["family"],
+                    r["variant"],
+                    r["d_rms_db"],
+                    f"{r['d_centroid_hz']:.0f}",
+                    r["d_max_band_db"],
+                ]
+            )
+        Path(a.csv).write_text(buf.getvalue(), encoding="utf-8")
         return 0
     if a.cmd == "summary":
         text = json.dumps(summarize(read_lines(Path(a.sweep))), indent=1)

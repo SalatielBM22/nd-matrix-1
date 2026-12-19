@@ -1,4 +1,4 @@
-"""Regression guard for an organ level default flip (D22, D329).
+"""Regression guard for an organ level default flip (D22, D334).
 
 Reads `tools/emu_vs_hw.py` result JSONs (one per reference video) and judges a candidate variant
 against the baseline `default` on the organ hardware clips with three rules:

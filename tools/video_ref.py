@@ -43,6 +43,17 @@ BUILTIN_SOURCES: dict[str, dict[str, Any]] = {
             "07:25": "A:21 White Grand",
         },
     },
+    "z0UQuhlwkWI": {
+        "id": "z0UQuhlwkWI",
+        "alias": "bank_a_muziekbundel",
+        "url": "https://www.youtube.com/watch?v=z0UQuhlwkWI",
+        "title": "Nord Stage 4: Bank A Sounds Demo | All Factory Programs",
+        "creator": "Muziekbundel.nl",
+        "bookmarks": {
+            "03:12": "A:17 Dual Gates",
+            "06:05": "A:28 Boxxx",
+        },
+    },
 }
 
 # Panel-relative ROI boxes (x0, y0, x1, y1) inside detected Nord Red top panel [0..1, 0..1].
