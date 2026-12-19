@@ -170,3 +170,22 @@ So after the calibration the default is within 1 to 2 dB in total and sub level 
 ### 10.1 The first program of the video (A:11 NS4 Palette, 4 to 28 s)
 
 The first 1.5 s are the title card (close-up of the reverb panel: ON, type STAGE, dry/wet about 4.5, GLOBAL off: the reverb belongs to the program), the music starts at 0.5 s and no calibration tone or level reference exists. The first program is a good match (piano + synth, `emu_vs_hw.py --events-from`, default engine, one render): score **1.49**, bands sub -4.1, low -0.1, mid +1.6, presence +0.7, brilliance +0.9, **RMS delta -8.5 dB** (hardware -14.5 dBFS). A program that matches in shape is still 8.5 dB under the video, which confirms the global video offset of s10 (-7.6 median over 11 clips, -8.5 here): about 8 dB of every absolute comparison with this video is the recording chain, not the engine.
+
+## 11. Second video (Part A, `_zksT69H30c`, 4K AV1 3840x2160, other performer): Boxxx at 730 to 802 s
+
+The synth panel is readable in the 4K crops (frames at 731 to 798 s, `tools`-free ffmpeg crops, not committed). The audio is the same 20 to 150 Hz analysis as s9 on 730 to 745 s.
+
+| Observation | Value | Tag |
+|---|---|---|
+| Panel, layer A selected (SYNTH A LED, OLED `White Noise`, ANALOG, MISC, wave 1) | Filter FREQ knob low (about 2 of 10), RES/FREQ about 5 to 6, ENV AMT about 6, filter on; **none of the filter knobs moves between 731 and 798 s** except for a hand crossing the OLED at 772 to 778 s (layer-level edit, `Level Synth A`) | EMPIRICAL (frames) |
+| Kick, 28 hits in 730 to 745 s, period 0.54 s (same tempo) | falling ring **65 to 72 Hz, 47 Hz, 37 Hz** over 75 ms, then -39 dB at 100 ms | EMPIRICAL |
+| Kick level (20 to 150 Hz, 10 ms RMS) | median **-16.6 dBFS** at total RMS -21.9 dBFS: kick is **+5.3 dB over the total**; sub band RMS -31.0 | EMPIRICAL |
+
+Conclusions:
+
+1. **The premise of s8 is closed.** The performer does not change layer A's panel: the live-knob hypothesis is rejected. The kick comes from the stored program, as the firmware oracle assumed, so the 22 dB gap between the oracle's layer A and the kick is real emulator-vs-oracle-vs-hardware disagreement, not a performance.
+2. **Same kick in two independent recordings** (other performer, other camera, other loudness chain): the same 65 to 70 Hz, 47, 37 Hz sweep and the same 0.54 s period. The shape in s9 is therefore not an artefact of one take.
+3. **Level independent of the video chain.** Kick over total is +5.3 dB here and +7.0 dB in z0UQu (-9.0 against -16.0), +1.4 dB in the default emulator render (-23.2 against -24.6). The chain-independent kick gap is **4 to 6 dB**, consistent with s10 (6.6 dB) and with the 8 dB video offset being the recording chain.
+4. The firmware kick has a faster decay than the stage render (-39 dB at 100 ms here, -27 dB in z0UQu at the same time, emulator -41 dB at 100 ms): decay is not the issue, level is.
+
+**What remains.** A 4 to 6 dB kick level gap on a stored program that the oracle says is quiet. The two oracle-backed corrections (noise row 1.0, `--synth-fw-adr-law` tail) raise the oracle match to within +3.5 dB and are the next candidates; they still need their own 17-clip guard pass.
