@@ -9,7 +9,7 @@
 //! `fenv_atk`/`fenv_dec`/`fenv_rel` (seconds, displayed values), `detune` (panel 0..10),
 //! `unison` (0..3), `oenv_amt` (-1..1), `oenv_dec` (s), `to_pitch` (0|1), `vib`
 //! (off|on|delay|wheel|aftertouch), `vib_rate` (Hz), `vib_amt` (panel 0..10), `vib_delay` (s),
-//! `vib_ctrl` (0..1), `lfo` (tri|saw|sawdown|square|sh), `lfo_dest` (filter|pitch|ctrl), `lfo_rate` (Hz), `lfo_amt` (panel 0..10), `chain` (legacy|strip), `cat`/`wave` (ANALOG stage), `stages` (0|1), `p` (fitted|table|g,w2,r2,shape,cutoff), `engine` (zdf|firmware), `measured` (0|1), `amp_dec` (s, 45 = hold).
+//! `vib_ctrl` (0..1), `lfo` (tri|saw|sawdown|square|sh), `lfo_dest` (filter|pitch|ctrl), `lfo_rate` (Hz), `lfo_amt` (panel 0..10), `chain` (legacy|strip), `cat`/`wave` (ANALOG stage), `stages` (0|1), `p` (fitted|table|g,w2,r2,shape,cutoff), `engine` (zdf|firmware), `fw_lfo` (0|1), `fw_env` (0|1), `measured` (0|1), `amp_dec` (s, 45 = hold).
 
 use nord_core::synth::{
     FilterEngine, FilterModel, FwStage, LfoDestination, LfoShape, PSpec, PWave, SynthChain,
@@ -97,6 +97,9 @@ fn configure(kv: &HashMap<String, String>) -> SynthLayer {
         s.osc_shape_category = cat == 3;
     }
     s.strip_stages = num(kv, "stages", 0.0) > 0.5;
+    // D326: `fw_lfo=0` plays the legacy cutoff LFO law (default 1); D207 opt-in `fw_env=1` the whole law
+    s.fw_lfo_law = num(kv, "fw_lfo", 1.0) > 0.5;
+    s.fw_env_law = num(kv, "fw_env", 0.0) > 0.5;
     // the lesson scenarios start from unit P (the engine default is the per-wave table)
     s.p_table = None;
     s.p_block = None;

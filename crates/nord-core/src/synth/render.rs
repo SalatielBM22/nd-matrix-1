@@ -62,7 +62,9 @@ impl SynthLayer {
 
         let eff_cutoff = match self.lfo_dest {
             // Opt-in `fw_env_law` (D207): the LFO adds `128 amount lfo` semitones to the index sum.
-            LfoDestination::FilterCutoff if strip.is_some() && self.fw_env_law => {
+            LfoDestination::FilterCutoff
+                if strip.is_some() && (self.fw_env_law || self.fw_lfo_law) =>
+            {
                 super::fw_cutoff_env::fw_lfo_cutoff_hz(self.cutoff_hz, self.lfo_amount, lfo_val)
                     .clamp(14.0, 0.48 * self.sample_rate)
             }
