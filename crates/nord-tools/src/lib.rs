@@ -17,6 +17,7 @@ pub mod rank_groups;
 pub mod rank_metrics;
 pub mod reverb_measure;
 pub mod smp_stream;
+pub mod spectral;
 pub mod sweep_flags;
 pub mod sweep_load;
 pub mod synth_census;
