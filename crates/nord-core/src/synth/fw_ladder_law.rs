@@ -53,7 +53,7 @@ pub fn pole_hz_of_position(p: f32) -> f32 {
     -pole.ln() / (2.0 * std::f32::consts::PI) * FW_STAGE_RATE_HZ
 }
 
-/// Default scale of the section pole of the firmware position (D328): `48000 / 2F = 0.553`.
+/// Default scale of the section pole of the firmware position (D337): `48000 / 2F = 0.553`.
 ///
 /// EMPIRICAL: the D276 law was accepted on the hardware clips (`synth_phat3`, `synth_80s`,
 /// `synth_leaky`) while the coefficients written for the stage rate `2F` ran once per 48 kHz

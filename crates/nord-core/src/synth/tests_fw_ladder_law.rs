@@ -97,7 +97,7 @@ fn rate_gap_db(law: bool, rate: bool, host: bool) -> f32 {
 
 /// The firmware coefficient rows are written for the stage rate `2F` (86.8 kHz). The law path
 /// steps them once per host sample, so the cutoff is `fs / 2F` of the panel and a fixed tone is
-/// 14.7 dB lower at 48 kHz than at 96 kHz (measured, D327). Pinned as the `--legacy-synth-ladder-step` path.
+/// 14.7 dB lower at 48 kHz than at 96 kHz (measured, D336). Pinned as the `--legacy-synth-ladder-step` path.
 #[test]
 fn legacy_ladder_step_depends_on_the_host_sample_rate() {
     let db = rate_gap_db(true, false, false);
@@ -112,7 +112,7 @@ fn rate_matched_law_does_not_depend_on_the_host_sample_rate() {
     assert!(db.abs() < 1.5, "48 kHz vs 96 kHz: {db:.1} dB");
 }
 
-/// D328: the default (host-rate pole at the D276 cutoff) is rate independent too.
+/// D337: the default (host-rate pole at the D276 cutoff) is rate independent too.
 #[test]
 fn default_ladder_law_does_not_depend_on_the_host_sample_rate() {
     assert!(SynthLayer::new(48_000.0).fw_ladder_host_rate);

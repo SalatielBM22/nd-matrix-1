@@ -54,7 +54,8 @@ impl ParamIndex {
     /// panel keeps the program's values there until the host moves the group (D218).
     pub fn shown(&self, id: &str) -> Option<f32> {
         if let Some(params) = &self.hold {
-            let owned = group_of(id).is_some_and(|g| params.program_hold.owned_by_program(g));
+            let owned =
+                group_of(id).is_some_and(|g| params.program_hold.owned_by_program_param(id, g));
             if owned {
                 return None;
             }

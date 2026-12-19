@@ -1,0 +1,609 @@
+{
+ "note": "D326 flip of the cutoff LFO law. Scores: lower is better. 'old_default' = legacy LFO law (before the flip), 'lfo_law' = firmware LFO term only (the new default), 'env_law' = whole --synth-fw-env-law. Numbers only.",
+ "synth_validate": [
+  {
+   "id": "lead_smooth",
+   "role": "fit",
+   "old_default": 0.64,
+   "lfo_law": 0.64,
+   "env_law": 3.4,
+   "old_default_presence_db": -1.43,
+   "lfo_law_presence_db": -1.43,
+   "env_law_presence_db": -2.1
+  },
+  {
+   "id": "lead_crunch",
+   "role": "holdout",
+   "old_default": 2.45,
+   "lfo_law": 2.45,
+   "env_law": 2.37,
+   "old_default_presence_db": 4.24,
+   "lfo_law_presence_db": 4.24,
+   "env_law_presence_db": 4.0
+  },
+  {
+   "id": "pad_silk",
+   "role": "fit",
+   "old_default": 1.69,
+   "lfo_law": 1.69,
+   "env_law": 4.41,
+   "old_default_presence_db": 1.06,
+   "lfo_law_presence_db": 1.06,
+   "env_law_presence_db": 7.32
+  },
+  {
+   "id": "mega_line",
+   "role": "holdout",
+   "old_default": 2.89,
+   "lfo_law": 2.89,
+   "env_law": 2.89,
+   "old_default_presence_db": -2.97,
+   "lfo_law_presence_db": -2.97,
+   "env_law_presence_db": -2.97
+  },
+  {
+   "id": "sci_fi_80s",
+   "role": "fit",
+   "old_default": 1.35,
+   "lfo_law": 1.35,
+   "env_law": 1.31,
+   "old_default_presence_db": 2.05,
+   "lfo_law_presence_db": 2.05,
+   "env_law_presence_db": 1.46
+  },
+  {
+   "id": "leaky_stabs",
+   "role": "holdout",
+   "old_default": 0.71,
+   "lfo_law": 0.69,
+   "env_law": 0.73,
+   "old_default_presence_db": 0.87,
+   "lfo_law_presence_db": 0.84,
+   "env_law_presence_db": 1.22
+  },
+  {
+   "id": "filter_bank",
+   "role": "fit",
+   "old_default": 4.3,
+   "lfo_law": 3.0,
+   "env_law": 2.37,
+   "old_default_presence_db": -6.37,
+   "lfo_law_presence_db": -1.96,
+   "env_law_presence_db": -2.48
+  },
+  {
+   "id": "phat_3osc",
+   "role": "holdout",
+   "old_default": 2.67,
+   "lfo_law": 2.67,
+   "env_law": 2.67,
+   "old_default_presence_db": 2.88,
+   "lfo_law_presence_db": 2.88,
+   "env_law_presence_db": 2.88
+  },
+  {
+   "id": "horizon_whl",
+   "role": "holdout",
+   "old_default": 1.43,
+   "lfo_law": 1.43,
+   "env_law": 3.19,
+   "old_default_presence_db": -0.02,
+   "lfo_law_presence_db": -0.02,
+   "env_law_presence_db": 3.19
+  },
+  {
+   "id": "sweep_12db",
+   "role": "holdout",
+   "old_default": 1.5,
+   "lfo_law": 1.5,
+   "env_law": 1.76,
+   "old_default_presence_db": -1.78,
+   "lfo_law_presence_db": -1.78,
+   "env_law_presence_db": -1.55
+  },
+  {
+   "id": "sine_pluck",
+   "role": "holdout",
+   "old_default": 7.86,
+   "lfo_law": 7.86,
+   "env_law": 7.99,
+   "old_default_presence_db": -27.16,
+   "lfo_law_presence_db": -27.16,
+   "env_law_presence_db": -27.35
+  },
+  {
+   "id": "ag_blip_saw",
+   "role": "fit",
+   "old_default": 5.31,
+   "lfo_law": 5.31,
+   "env_law": 5.31,
+   "old_default_presence_db": 0.02,
+   "lfo_law_presence_db": 0.02,
+   "env_law_presence_db": 0.02
+  },
+  {
+   "id": "ag_blip_square",
+   "role": "fit",
+   "old_default": 3.29,
+   "lfo_law": 3.29,
+   "env_law": 3.29,
+   "old_default_presence_db": 0.07,
+   "lfo_law_presence_db": 0.07,
+   "env_law_presence_db": 0.07
+  },
+  {
+   "id": "ag_zap_saw",
+   "role": "holdout",
+   "old_default": 6.59,
+   "lfo_law": 6.59,
+   "env_law": 6.29,
+   "old_default_presence_db": 1.68,
+   "lfo_law_presence_db": 1.68,
+   "env_law_presence_db": 0.77
+  },
+  {
+   "id": "ag_supersaw_0",
+   "role": "holdout",
+   "old_default": 6.07,
+   "lfo_law": 6.07,
+   "env_law": 6.07,
+   "old_default_presence_db": 2.81,
+   "lfo_law_presence_db": 2.81,
+   "env_law_presence_db": 2.81
+  },
+  {
+   "id": "ag_supersaw_3",
+   "role": "holdout",
+   "old_default": 5.56,
+   "lfo_law": 5.56,
+   "env_law": 5.56,
+   "old_default_presence_db": -0.77,
+   "lfo_law_presence_db": -0.77,
+   "env_law_presence_db": -0.77
+  },
+  {
+   "id": "ag_supersaw_10",
+   "role": "holdout",
+   "old_default": 4.93,
+   "lfo_law": 4.93,
+   "env_law": 4.93,
+   "old_default_presence_db": 0.01,
+   "lfo_law_presence_db": 0.01,
+   "env_law_presence_db": 0.01
+  }
+ ],
+ "emu_vs_hw_segments": [
+  {
+   "id": "organ_pipe",
+   "old_default": 2.19,
+   "lfo_law": 2.31,
+   "env_law": 2.32
+  },
+  {
+   "id": "synth_lead",
+   "old_default": 0.64,
+   "lfo_law": 0.64,
+   "env_law": 3.4
+  },
+  {
+   "id": "synth_crunch",
+   "old_default": 2.45,
+   "lfo_law": 2.45,
+   "env_law": 2.37
+  },
+  {
+   "id": "synth_silkpad",
+   "old_default": 1.69,
+   "lfo_law": 1.69,
+   "env_law": 4.41
+  },
+  {
+   "id": "synth_filterbank",
+   "old_default": 4.3,
+   "lfo_law": 3.0,
+   "env_law": 2.37
+  },
+  {
+   "id": "synth_sineplk",
+   "old_default": 7.86,
+   "lfo_law": 7.86,
+   "env_law": 7.99
+  },
+  {
+   "id": "synth_megaline",
+   "old_default": 2.89,
+   "lfo_law": 2.89,
+   "env_law": 2.89
+  },
+  {
+   "id": "synth_horizon",
+   "old_default": 1.43,
+   "lfo_law": 1.43,
+   "env_law": 3.19
+  },
+  {
+   "id": "super_lp24_horizon",
+   "old_default": 1.43,
+   "lfo_law": 1.43,
+   "env_law": 3.19
+  },
+  {
+   "id": "super_lp24_sidechain",
+   "old_default": 4.92,
+   "lfo_law": 4.92,
+   "env_law": 4.92
+  },
+  {
+   "id": "super_lp24_oopad",
+   "old_default": 5.65,
+   "lfo_law": 5.65,
+   "env_law": 4.72
+  },
+  {
+   "id": "super_lp24_believer",
+   "old_default": 1.97,
+   "lfo_law": 1.97,
+   "env_law": 1.96
+  },
+  {
+   "id": "synth_12db",
+   "old_default": 1.5,
+   "lfo_law": 1.5,
+   "env_law": 1.76
+  },
+  {
+   "id": "synth_phat3",
+   "old_default": 2.67,
+   "lfo_law": 2.67,
+   "env_law": 2.67
+  },
+  {
+   "id": "synth_80s",
+   "old_default": 1.35,
+   "lfo_law": 1.35,
+   "env_law": 1.31
+  },
+  {
+   "id": "synth_leaky",
+   "old_default": 0.71,
+   "lfo_law": 0.69,
+   "env_law": 0.73
+  },
+  {
+   "id": "pianopad_grand",
+   "old_default": 1.67,
+   "lfo_law": 1.67,
+   "env_law": 1.7
+  }
+ ],
+ "dual_gates": {
+  "default": 3.62,
+  "legacy-lfo-law": 18.79,
+  "fw-env-law": 3.62
+ },
+ "program_sweep": {
+  "changed": [
+   {
+    "entry": "Program/Bank A/4 Osc Funk Bass.ns4p",
+    "rms_db": 0.17164059152301794,
+    "c0": 1042.989013671875,
+    "c1": 969.4686279296875,
+    "p0": 0.1444040685892105,
+    "p1": 0.1514407843351364,
+    "cl0": 0,
+    "cl1": 0
+   },
+   {
+    "entry": "Program/Bank A/Dual Gates.ns4p",
+    "rms_db": 2.393463258515666,
+    "c0": 315.0311279296875,
+    "c1": 672.8806762695312,
+    "p0": 0.16839100420475006,
+    "p1": 0.35008737444877625,
+    "cl0": 0,
+    "cl1": 0
+   },
+   {
+    "entry": "Program/Bank A/Filter Bank Ld.ns4p",
+    "rms_db": 0.9071953565553044,
+    "c0": 732.7705078125,
+    "c1": 381.76910400390625,
+    "p0": 0.20284190773963928,
+    "p1": 0.22138965129852295,
+    "cl0": 0,
+    "cl1": 0
+   },
+   {
+    "entry": "Program/Bank A/J3 Open Sky.ns4p",
+    "rms_db": 0.0067939811448617885,
+    "c0": 330.67266845703125,
+    "c1": 324.7238464355469,
+    "p0": 0.7288756966590881,
+    "p1": 0.7289345264434814,
+    "cl0": 0,
+    "cl1": 0
+   },
+   {
+    "entry": "Program/Bank A/Leaky Stabs II.ns4p",
+    "rms_db": -0.0016661877509783097,
+    "c0": 350.7440185546875,
+    "c1": 350.3887634277344,
+    "p0": 0.19899608194828033,
+    "p1": 0.19930490851402283,
+    "cl0": 0,
+    "cl1": 0
+   },
+   {
+    "entry": "Program/Bank A/Space Drama II.ns4p",
+    "rms_db": 0.1124303662891794,
+    "c0": 2078.928955078125,
+    "c1": 1826.8189697265625,
+    "p0": 0.19488570094108582,
+    "p1": 0.19538141787052155,
+    "cl0": 0,
+    "cl1": 0
+   },
+   {
+    "entry": "Program/Bank A/The Long Dark Whl.ns4p",
+    "rms_db": -0.00019109226650762515,
+    "c0": 332.085205078125,
+    "c1": 331.7305603027344,
+    "p0": 0.6182160973548889,
+    "p1": 0.6171789765357971,
+    "cl0": 0,
+    "cl1": 0
+   },
+   {
+    "entry": "Program/Bank B/FM Cloud Whl.ns4p",
+    "rms_db": 0.016429570137422498,
+    "c0": 1131.111572265625,
+    "c1": 1054.8590087890625,
+    "p0": 0.20572467148303986,
+    "p1": 0.20601296424865723,
+    "cl0": 0,
+    "cl1": 0
+   },
+   {
+    "entry": "Program/Bank B/Lush 12db Pad.ns4p",
+    "rms_db": 0.0014462617296890834,
+    "c0": 388.0597839355469,
+    "c1": 384.81817626953125,
+    "p0": 0.10454653948545456,
+    "p1": 0.09957985579967499,
+    "cl0": 0,
+    "cl1": 0
+   },
+   {
+    "entry": "Program/Bank C/Andromeda.ns4p",
+    "rms_db": -0.023238699644430122,
+    "c0": 823.447998046875,
+    "c1": 826.6050415039062,
+    "p0": 0.1640550047159195,
+    "p1": 0.16442400217056274,
+    "cl0": 0,
+    "cl1": 0
+   },
+   {
+    "entry": "Program/Bank C/Crackle n Pd Whl.ns4p",
+    "rms_db": -0.0019305158223078063,
+    "c0": 1116.2530517578125,
+    "c1": 1119.7999267578125,
+    "p0": 0.341452032327652,
+    "p1": 0.34160465002059937,
+    "cl0": 0,
+    "cl1": 0
+   },
+   {
+    "entry": "Program/Bank C/Daft Lead.ns4p",
+    "rms_db": -4.049848020468998,
+    "c0": 729.6324462890625,
+    "c1": 507.57684326171875,
+    "p0": 0.13851015269756317,
+    "p1": 0.10305538773536682,
+    "cl0": 0,
+    "cl1": 0
+   },
+   {
+    "entry": "Program/Bank C/Melody Pearls.ns4p",
+    "rms_db": -0.06832084349632005,
+    "c0": 407.6637268066406,
+    "c1": 414.2494812011719,
+    "p0": 0.2750868797302246,
+    "p1": 0.26774492859840393,
+    "cl0": 0,
+    "cl1": 0
+   },
+   {
+    "entry": "Program/Bank C/Superior Sequel.ns4p",
+    "rms_db": 0.04992644765266937,
+    "c0": 299.6230163574219,
+    "c1": 298.77978515625,
+    "p0": 0.19332371652126312,
+    "p1": 0.19332371652126312,
+    "cl0": 0,
+    "cl1": 0
+   },
+   {
+    "entry": "Program/Bank C/Winter Breeze Db.ns4p",
+    "rms_db": 0.0024159163648631633,
+    "c0": 370.16839599609375,
+    "c1": 370.4166564941406,
+    "p0": 0.2110600769519806,
+    "p1": 0.21104227006435394,
+    "cl0": 0,
+    "cl1": 0
+   },
+   {
+    "entry": "Program/Bank D/Broken Chip.ns4p",
+    "rms_db": -0.18284460623837387,
+    "c0": 1926.1729736328125,
+    "c1": 2038.548095703125,
+    "p0": 0.3760327696800232,
+    "p1": 0.3762795031070709,
+    "cl0": 0,
+    "cl1": 0
+   },
+   {
+    "entry": "Program/Bank D/Dramatic Opening.ns4p",
+    "rms_db": 10.93511241061786,
+    "c0": 133.9224090576172,
+    "c1": 280.9940490722656,
+    "p0": 0.07095657289028168,
+    "p1": 0.19100424647331238,
+    "cl0": 0,
+    "cl1": 0
+   },
+   {
+    "entry": "Program/Bank D/Melody Pad.ns4p",
+    "rms_db": -0.06638038369411846,
+    "c0": 633.834716796875,
+    "c1": 666.2992553710938,
+    "p0": 0.18131478130817413,
+    "p1": 0.1814548820257187,
+    "cl0": 0,
+    "cl1": 0
+   },
+   {
+    "entry": "Program/Bank D/Sweet EP Pad.ns4p",
+    "rms_db": -0.001253965904535163,
+    "c0": 383.0012512207031,
+    "c1": 382.6435241699219,
+    "p0": 0.6526811718940735,
+    "p1": 0.6526110768318176,
+    "cl0": 0,
+    "cl1": 0
+   },
+   {
+    "entry": "Program/Bank E/Pillow Fight.ns4p",
+    "rms_db": -0.07300560342046901,
+    "c0": 301.9589538574219,
+    "c1": 265.30841064453125,
+    "p0": 0.7070894241333008,
+    "p1": 0.6099874973297119,
+    "cl0": 0,
+    "cl1": 0
+   },
+   {
+    "entry": "Program/Bank E/PineScape Synth.ns4p",
+    "rms_db": 0.2719650633082249,
+    "c0": 648.2113037109375,
+    "c1": 736.994873046875,
+    "p0": 0.2166564017534256,
+    "p1": 0.2174498289823532,
+    "cl0": 0,
+    "cl1": 0
+   },
+   {
+    "entry": "Program/Bank F/Analog Creature.ns4p",
+    "rms_db": 0.6032449736899863,
+    "c0": 892.369384765625,
+    "c1": 766.3181762695312,
+    "p0": 0.22187809646129608,
+    "p1": 0.2535373568534851,
+    "cl0": 0,
+    "cl1": 0
+   },
+   {
+    "entry": "Program/Bank F/Cassette Pad AT.ns4p",
+    "rms_db": -0.028475791809454976,
+    "c0": 367.7804260253906,
+    "c1": 364.7042541503906,
+    "p0": 0.2911359965801239,
+    "p1": 0.28236669301986694,
+    "cl0": 0,
+    "cl1": 0
+   },
+   {
+    "entry": "Program/Bank F/Circus Box.ns4p",
+    "rms_db": 0.4202156932176532,
+    "c0": 159.82376098632812,
+    "c1": 164.89039611816406,
+    "p0": 0.510574996471405,
+    "p1": 0.5105743408203125,
+    "cl0": 0,
+    "cl1": 0
+   },
+   {
+    "entry": "Program/Bank F/EP Steps.ns4p",
+    "rms_db": 5.8073545965298644e-05,
+    "c0": 341.7851867675781,
+    "c1": 341.758056640625,
+    "p0": 0.5570486783981323,
+    "p1": 0.5580596923828125,
+    "cl0": 0,
+    "cl1": 0
+   },
+   {
+    "entry": "Program/Bank F/Forever Split.ns4p",
+    "rms_db": 0.01277913920209774,
+    "c0": 1078.5557861328125,
+    "c1": 1077.5010986328125,
+    "p0": 0.17538616061210632,
+    "p1": 0.18135978281497955,
+    "cl0": 0,
+    "cl1": 0
+   },
+   {
+    "entry": "Program/Bank F/Patch Fields.ns4p",
+    "rms_db": 1.0593618098814332,
+    "c0": 363.32476806640625,
+    "c1": 320.42999267578125,
+    "p0": 1.0,
+    "p1": 1.0,
+    "cl0": 23,
+    "cl1": 32
+   },
+   {
+    "entry": "Program/Bank F/Resonant Peaks.ns4p",
+    "rms_db": -0.0777425710677811,
+    "c0": 487.1736145019531,
+    "c1": 713.4234008789062,
+    "p0": 0.0928131490945816,
+    "p1": 0.09921692311763763,
+    "cl0": 0,
+    "cl1": 0
+   },
+   {
+    "entry": "Program/Bank F/ScissorSplit Whl.ns4p",
+    "rms_db": 0.015395583738056667,
+    "c0": 841.0252075195312,
+    "c1": 853.8656005859375,
+    "p0": 0.15832239389419556,
+    "p1": 0.15655706822872162,
+    "cl0": 0,
+    "cl1": 0
+   },
+   {
+    "entry": "Program/Bank F/Strings and Saws.ns4p",
+    "rms_db": 0.7608917130895593,
+    "c0": 401.0106506347656,
+    "c1": 406.6966552734375,
+    "p0": 0.21939946711063385,
+    "p1": 0.30772480368614197,
+    "cl0": 0,
+    "cl1": 0
+   },
+   {
+    "entry": "Program/Bank F/Time Warp Saw.ns4p",
+    "rms_db": 0.9507758880560886,
+    "c0": 217.18040466308594,
+    "c1": 237.3595733642578,
+    "p0": 0.146678626537323,
+    "p1": 0.17794731259346008,
+    "cl0": 0,
+    "cl1": 0
+   },
+   {
+    "entry": "Program/Bank F/Unclocked Pad.ns4p",
+    "rms_db": -4.845329703337096e-05,
+    "c0": 311.2614440917969,
+    "c1": 311.161865234375,
+    "p0": 0.9237608909606934,
+    "p1": 0.9237552285194397,
+    "cl0": 0,
+    "cl1": 0
+   }
+  ],
+  "flags": []
+ }
+}

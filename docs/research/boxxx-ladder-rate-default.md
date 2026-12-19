@@ -2,7 +2,7 @@
 
 - **Checked:** 2026-12-18
 - **Sources:** [boxxx-synth-level-decomposition](boxxx-synth-level-decomposition.md); `tools/synth_validate.py` (17 clips, variant `strip+st+tbl` = the engine default, hardware clips local only) with the new `--extra=<flag>`; `ns4 render-patch` of this branch (release, rustc 1.100.0); the ARM-verified layer level law D87. Numbers only: [data/ladder_rate_default.json](data/ladder_rate_default.json).
-- **Question:** can the host-rate defect of the Ladder24 law (D327) be fixed in the default without worsening the 17-clip guard, why does `synth_leaky` get brighter with the exact pole, and what is left of the Boxxx kick gap?
+- **Question:** can the host-rate defect of the Ladder24 law (D336) be fixed in the default without worsening the 17-clip guard, why does `synth_leaky` get brighter with the exact pole, and what is left of the Boxxx kick gap?
 
 Tags per `.agents/rules/provenance-in-code.md`.
 
@@ -10,7 +10,7 @@ Tags per `.agents/rules/provenance-in-code.md`.
 
 | # | Finding | Tag |
 |---|---|---|
-| 1 | **The exact pole fails the guard.** Mean score over the 17 clips (this run, absolute values differ from D327's 4.10 / 4.15, the delta matches): legacy stepping 3.485, default after this change 3.485, exact pole 3.525. `synth_leaky` 0.71 to 1.53, `synth_phat3` 2.67 to 2.54, `synth_80s` 1.35 to 1.35 (RMS +1.8 to +1.5). The 14 other clips are identical to two decimals. | EMPIRICAL |
+| 1 | **The exact pole fails the guard.** Mean score over the 17 clips (this run, absolute values differ from D336's 4.10 / 4.15, the delta matches): legacy stepping 3.485, default after this change 3.485, exact pole 3.525. `synth_leaky` 0.71 to 1.53, `synth_phat3` 2.67 to 2.54, `synth_80s` 1.35 to 1.35 (RMS +1.8 to +1.5). The 14 other clips are identical to two decimals. | EMPIRICAL |
 | 2 | **`synth_leaky` is not a cutoff error.** With the exact pole its bands are sub -1.4, low -1.2, mid +0.3, presence +2.0, brilliance +2.6 dB (relative bands, emulator minus hardware). Lowering the row cutoff factor (`--synth-filter-law` 0.6 / 0.8 / 1.0): score 1.13 / 1.43 / 1.65, but `synth_80s` 3.58 / 2.30 / 1.70 (brilliance -12.4 dB at 0.6): the clips disagree about the cutoff, so it is not the lever. | EMPIRICAL |
 | 3 | **The noise layer explains a third of it.** Noise row gain 0.4 / 0.2 / 0.1 (`--synth-p table:noise=g/0/1/0.5/1`): score 1.53 / 1.21 / 1.11, brilliance +2.6 / +1.4 / +1.1. The row was fitted at 0.4 on the defective cutoff (D83: "8 dB too loud at the idle 1.0"), but the ARM word for noise equals the saw's (`P[16] = 0.25`, VERIFIED, [synth-p-writer](synth-p-writer.md) s3), so lowering it has no firmware support. | EMPIRICAL (render), cause ASSUMED |
 | 4 | **Nothing flag-shaped closes it.** Exact pole with `--synth-fw-resonance` (no change, resonance 0.04), `--synth-filter-gain` (RMS only), `--synth-fw-env-law` (1.68), `--synth-settled-rates`, `--synth-fw-filter`, `--synth-unison-weights` (1.20, RMS -6.7 to -0.9), noise 0.1 with unison weights (1.08), all stay above the default's 0.71. Sub and low stay at -1.4 / -1.2 in every variant, so the missing term lifts the low end relative to the highs: a filter envelope depth or decay (Leaky Stabs II: Ladder24 2500 Hz, envelope amount 0.74, filter decay 1210 ms, drive 0.33), not a static gain. | EMPIRICAL |
@@ -20,8 +20,8 @@ Tags per `.agents/rules/provenance-in-code.md`.
 ## 2. Change
 
 - Default: `SynthLayer::fw_ladder_host_rate` true, pole scale `COMPAT_POLE_SCALE = 48000 / 2F` (EMPIRICAL, the cutoff D276 was accepted at). Opt-out `--legacy-synth-ladder-step`.
-- Opt-in unchanged in name: `--synth-ladder-rate` = exact firmware pole (scale 1.0). It is the setting that moves Boxxx's kick to 36 Hz (hardware 41 Hz, D327).
-- Decision D328; spec `synth-engine.md`.
+- Opt-in unchanged in name: `--synth-ladder-rate` = exact firmware pole (scale 1.0). It is the setting that moves Boxxx's kick to 36 Hz (hardware 41 Hz, D336).
+- Decision D337; spec `synth-engine.md`.
 
 ## 3. The remaining Boxxx gap (about 8 dB on the kick peak, synth only)
 
@@ -120,7 +120,7 @@ Method: `tools/arm_dsp_capture.py one` (ARM firmware v1.66 boots with the progra
 
 | Finding | Tag |
 |---|---|
-| The oracle oscillator is the noise stage at P[16] = 0.25: peak 0.25, so the native noise row 0.4 times the voice constant 0.25 (peak 0.1) is 8 dB under the firmware at full envelope. D83 fitted 0.4 on `synth_leaky` while the Ladder24 cutoff was 0.553 of the firmware pole (D327); it is not firmware-backed. | VERIFIED (oracle peak), cause of the 0.4 EMPIRICAL |
+| The oracle oscillator is the noise stage at P[16] = 0.25: peak 0.25, so the native noise row 0.4 times the voice constant 0.25 (peak 0.1) is 8 dB under the firmware at full envelope. D83 fitted 0.4 on `synth_leaky` while the Ladder24 cutoff was 0.553 of the firmware pole (D336); it is not firmware-backed. | VERIFIED (oracle peak), cause of the 0.4 EMPIRICAL |
 | The oracle amp envelope reaches the note-off at 0.4886, 0.5 s into a 340 ms decay record: the firmware decay stops at about 0.5, it does not fall to 0. This is the sustain 0.5 that `--synth-fw-adr-law` assumes (D210, ASSUMED); this run supports it (one program, three channels equal). The default (`LEGACY_TABLES`, sustain 0, D237) lets the note die, which is 22 dB of the 36.6 dB oscillator path gap here. | VERIFIED (one program) |
 | With the firmware envelope the native filter out is within 3.6 dB of the oracle (+3.5 to +4.6): the Ladder24 stage and loop are not under-driven on this program. The native filter-out level is no longer the gap. | VERIFIED (oracle), EMPIRICAL (delta) |
 | **The firmware layer A is quiet.** Oracle filter out is -41.6 dBFS RMS and peak 0.03 (-30.6 dBFS) before the layer gain 0.278 (-11 dB), i.e. a peak near -42 dBFS in the mix; ordinary synth programs read -10 to -23 dBFS RMS at this stage (`synth-e2e-oracle-vs-native.csv`). A -9 dBFS kick at 41 Hz cannot come from layer A as stored, under the real ladder, with one key. | VERIFIED (oracle) |

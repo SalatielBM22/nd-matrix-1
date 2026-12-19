@@ -162,11 +162,16 @@ def to_events(parsed: dict[str, Any], source: str, offset_s: float = 0.0) -> dic
     return {"source": source, "events": ev, "pedal": ped}
 
 
-def slice_events(doc: dict[str, Any], start_s: float, duration_s: float) -> dict[str, Any]:
+def slice_events(
+    doc: dict[str, Any], start_s: float, duration_s: float, carry_held: bool = False
+) -> dict[str, Any]:
     """Cuts ``[start_s, start_s + duration_s)`` and re-bases times to 0 (for a segment replay).
 
     Notes starting inside the window are kept (offsets clipped to the window end). The pedal
-    state in force at ``start_s`` is carried as a ``t = 0`` event.
+    state in force at ``start_s`` is carried as a ``t = 0`` event. With ``carry_held`` a note that
+    started before the window and is still held at ``start_s`` is kept too, restarted at ``t = 0``
+    with its transcribed velocity (the hardware slice contains it; the replay then does too).
+    Off by default: the published clip scores were made without it.
     """
     end = start_s + duration_s
     ev = [
@@ -178,6 +183,13 @@ def slice_events(doc: dict[str, Any], start_s: float, duration_s: float) -> dict
         for e in doc["events"]
         if start_s <= e["onset_s"] < end
     ]
+    if carry_held:
+        held = [
+            {**e, "onset_s": 0.0, "offset_s": round(min(e["offset_s"], end) - start_s, 4)}
+            for e in doc["events"]
+            if e["onset_s"] < start_s < e["offset_s"]
+        ]
+        ev = held + ev
     state = 0
     ped: list[dict[str, Any]] = []
     for p in doc.get("pedal", []):

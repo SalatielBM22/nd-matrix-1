@@ -168,6 +168,8 @@ mod tests_fw_ladder_law;
 #[cfg(test)]
 mod tests_fw_ladder_strip;
 #[cfg(test)]
+mod tests_fw_lfo_dual_gates;
+#[cfg(test)]
 mod tests_fw_shape_golden;
 #[cfg(test)]
 mod tests_fw_stage3_golden;
@@ -345,7 +347,7 @@ pub struct SynthLayer {
     /// firmware resonance table position of [`fw_filter_law::resonance_position`]; implied by
     /// `fw_filter_law`. VERIFIED against the oracle stage for all 128 knobs (D214).
     pub fw_resonance: bool,
-    /// Strip chain with `fw_resonance`, opt-in (default off, `--synth-res-smooth`): the resonance
+    /// Strip chain with `fw_resonance`, default on since D327 (`--legacy-synth-res-smooth` turns it off): the resonance
     /// table position follows the firmware pass smoother `w9 <- 0.995 w9 + 0.005 w`
     /// ([`fw_res_smoother`], VERIFIED against the oracle) instead of stepping with the knob.
     pub fw_res_smooth: bool,
@@ -368,6 +370,10 @@ pub struct SynthLayer {
     /// 127 / 12 * level)` instead of `2^(amount * 8 * level)`, and `2^(128 lfo_amount lfo / 12)`
     /// instead of `1 + 0.8 lfo_amount lfo` on the Hz cutoff. Strip chain only.
     pub fw_env_law: bool,
+    /// Default on since D326 (`--legacy-synth-lfo-law` and `SynthLayer::legacy` turn it off): the LFO
+    /// moves the cutoff by `128 lfo_amount lfo` semitones (oracle law, D207) instead of
+    /// `1 + 0.8 lfo_amount lfo` on the Hz cutoff; the filter envelope keeps its own law. Strip chain only.
+    pub fw_lfo_law: bool,
     /// Default on since D276 (`--no-synth-ladder-law` turns it off): Ladder24 layers run the modelled stage `0x12549D`
     /// at the firmware cutoff position (the linear ramp of the panel knob, [`fw_ladder_law`]) with
     /// the type factor 1.0 instead of the pole matching `from_r` and the fitted 0.8. Strip chain only.
@@ -376,9 +382,9 @@ pub struct SynthLayer {
     /// firmware position (`fw_ladder_law::pole_hz_of_position`, in Hz at the stage rate `2F`) is
     /// re-derived for the host rate like the pole-matching path does. Without it the coefficients
     /// written for 86.8 kHz are stepped once per host sample, so the cutoff is `fs / 2F` of the
-    /// panel (0.55 at 48 kHz) and the level depends on the host rate (D327).
+    /// panel (0.55 at 48 kHz) and the level depends on the host rate (D336).
     pub fw_ladder_rate: bool,
-    /// Default on (D328, `--legacy-synth-ladder-step` turns it off): with the ladder law the
+    /// Default on (D337, `--legacy-synth-ladder-step` turns it off): with the ladder law the
     /// section pole is derived for the host rate, scaled by [`fw_ladder_law::COMPAT_POLE_SCALE`]
     /// (the cutoff the D276 clips were fitted at, 48 kHz), so the render does not depend on the
     /// host sample rate. `fw_ladder_rate` replaces the scale by 1.0 (the exact firmware pole).
@@ -575,6 +581,7 @@ impl SynthLayer {
             unison_fw_weights: false,
             filter_type_gain: false,
             fw_env_law: false,
+            fw_lfo_law: false,
             fw_ladder_law: false,
             fw_ladder_rate: false,
             fw_ladder_host_rate: true,
@@ -611,13 +618,14 @@ impl SynthLayer {
             fw_filter_law: None,
             super_lp24_scale: None,
             fw_resonance: true,
-            fw_res_smooth: false,
+            fw_res_smooth: true,
             res_smoother: fw_res_smoother::ResonanceSmoother::default(),
             filter_raw3: false,
             unison_gain: 1.0,
             unison_fw_weights: false,
             filter_type_gain: false,
             fw_env_law: false,
+            fw_lfo_law: true,
             fw_ladder_law: true,
             fw_ladder_rate: false,
             fw_ladder_host_rate: true,

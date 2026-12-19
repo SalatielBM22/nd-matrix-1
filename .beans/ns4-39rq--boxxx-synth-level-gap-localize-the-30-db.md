@@ -12,5 +12,5 @@ updated_at: 2026-12-18T18:40:45Z
 
 ## Update 2026-12-18
 
-- [x] Found a defect: the Ladder24 law path ignores the host sample rate (cutoff `fs / 2F` of the panel, 14.7 dB at 48 vs 96 kHz). Opt-in fix `--synth-ladder-rate` (D327), tests in `tests_fw_ladder_law.rs`, spec s4.1 and decision proposed; default unchanged (D22).
+- [x] Found a defect: the Ladder24 law path ignores the host sample rate (cutoff `fs / 2F` of the panel, 14.7 dB at 48 vs 96 kHz). Opt-in fix `--synth-ladder-rate` (D336), tests in `tests_fw_ladder_law.rs`, spec s4.1 and decision proposed; default unchanged (D22).
 - Open: owner decision on the flip (`synth_leaky` 1.28 to 2.21), the stage oscillator row (7.6 dB), the last 15 dB (layers B and C, real velocities).
