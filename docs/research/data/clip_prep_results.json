@@ -1,0 +1,327 @@
+{
+ "note": "Numbers only. emu_vs_hw gap score (lower is better), default variant, ns4 built from origin/main 8dac58e02 (after PRs 944 and 946), so Transkun scores differ from the earlier trial (Dual Gates 13.01 then, 3.57 now).",
+ "clips": {
+  "zq_boxxx": {
+   "type": "arp",
+   "flags": [
+    "arp: never score note F1",
+    "2 octave conflicts between sources"
+   ],
+   "scores": {
+    "transkun": 5.43,
+    "dettato_keep": 4.81,
+    "dettato_u88": 4.32,
+    "dettato_quantile": 3.54,
+    "consensus": 3.87,
+    "held_keys": 4.95
+   },
+   "range": {
+    "scores": {
+     "transkun": 5.43,
+     "dettato_keep": 4.81,
+     "dettato_u88": 4.32,
+     "dettato_quantile": 3.54,
+     "consensus": 3.87,
+     "held_keys": 4.95
+    },
+    "min": 3.54,
+    "max": 5.43,
+    "spread": 1.89,
+    "best": "dettato_quantile",
+    "unreliable": false
+   },
+   "arp_metrics": {
+    "transkun": {
+     "period_hw": 0.54,
+     "period_emu": 0.08,
+     "phase_lag_s": -0.02,
+     "env_corr": 0.312,
+     "stable_band_deltas": {
+      "sub_20_120": -3.87,
+      "low_120_400": -3.13,
+      "mid_400_1500": 3.1,
+      "presence_1500_3000": 10.5,
+      "brilliance_3000_8000": 10.09,
+      "air_8000_20000": 13.45
+     },
+     "rms_delta_db": -15.7
+    },
+    "dettato_keep": {
+     "period_hw": 0.54,
+     "period_emu": 0.08,
+     "phase_lag_s": 0.0,
+     "env_corr": 0.233,
+     "stable_band_deltas": {
+      "sub_20_120": -3.9,
+      "low_120_400": 9.7,
+      "mid_400_1500": -3.1,
+      "presence_1500_3000": 4.3,
+      "brilliance_3000_8000": -1.71,
+      "air_8000_20000": 2.19
+     },
+     "rms_delta_db": -5.3
+    },
+    "dettato_u88": {
+     "period_hw": 0.54,
+     "period_emu": 0.08,
+     "phase_lag_s": 0.0,
+     "env_corr": 0.231,
+     "stable_band_deltas": {
+      "sub_20_120": -0.21,
+      "low_120_400": -0.87,
+      "mid_400_1500": 0.34,
+      "presence_1500_3000": 8.1,
+      "brilliance_3000_8000": 2.47,
+      "air_8000_20000": 6.35
+     },
+     "rms_delta_db": -7.2
+    },
+    "dettato_quantile": {
+     "period_hw": 0.54,
+     "period_emu": 0.08,
+     "phase_lag_s": 0.0,
+     "env_corr": 0.215,
+     "stable_band_deltas": {
+      "sub_20_120": -0.54,
+      "low_120_400": -4.35,
+      "mid_400_1500": 0.86,
+      "presence_1500_3000": 12.08,
+      "brilliance_3000_8000": 6.48,
+      "air_8000_20000": 10.31
+     },
+     "rms_delta_db": -12.8
+    },
+    "consensus": {
+     "period_hw": 0.54,
+     "period_emu": 0.53,
+     "phase_lag_s": -0.02,
+     "env_corr": 0.302,
+     "stable_band_deltas": {
+      "sub_20_120": -0.07,
+      "low_120_400": 0.9,
+      "mid_400_1500": -0.3,
+      "presence_1500_3000": 2.11,
+      "brilliance_3000_8000": 3.31,
+      "air_8000_20000": 12.07
+     },
+     "rms_delta_db": -11.7
+    },
+    "held_keys": {
+     "period_hw": 0.54,
+     "period_emu": 0.08,
+     "phase_lag_s": 0.13,
+     "env_corr": 0.14,
+     "stable_band_deltas": {
+      "sub_20_120": 1.13,
+      "low_120_400": -2.58,
+      "mid_400_1500": -2.8,
+      "presence_1500_3000": 0.49,
+      "brilliance_3000_8000": 0.47,
+      "air_8000_20000": 7.53
+     },
+     "rms_delta_db": -7.8
+    }
+   },
+   "consensus_notes": 78,
+   "octave_conflicts": 2,
+   "n_confirmed": 87,
+   "n_transkun": 85,
+   "n_dettato": 120
+  },
+  "zq_dualgates": {
+   "type": "arp",
+   "flags": [
+    "arp: never score note F1",
+    "35 octave conflicts between sources"
+   ],
+   "scores": {
+    "transkun": 3.57,
+    "dettato_keep": 4.7,
+    "dettato_u88": 4.7,
+    "dettato_quantile": 4.7,
+    "consensus": 3.04,
+    "held_keys": 3.34
+   },
+   "range": {
+    "scores": {
+     "transkun": 3.57,
+     "dettato_keep": 4.7,
+     "dettato_u88": 4.7,
+     "dettato_quantile": 4.7,
+     "consensus": 3.04,
+     "held_keys": 3.34
+    },
+    "min": 3.04,
+    "max": 4.7,
+    "spread": 1.66,
+    "best": "consensus",
+    "unreliable": false
+   },
+   "arp_metrics": {
+    "transkun": {
+     "period_hw": 0.12,
+     "period_emu": 0.25,
+     "phase_lag_s": 0.0,
+     "env_corr": 0.452,
+     "stable_band_deltas": {
+      "sub_20_120": 7.31,
+      "low_120_400": -2.17,
+      "mid_400_1500": -1.2,
+      "presence_1500_3000": 7.93,
+      "brilliance_3000_8000": 20.06,
+      "air_8000_20000": 1.08
+     },
+     "rms_delta_db": -8.8
+    },
+    "dettato_keep": {
+     "period_hw": 0.12,
+     "period_emu": 0.25,
+     "phase_lag_s": -0.12,
+     "env_corr": 0.462,
+     "stable_band_deltas": {
+      "sub_20_120": 2.17,
+      "low_120_400": -1.39,
+      "mid_400_1500": -0.43,
+      "presence_1500_3000": 4.93,
+      "brilliance_3000_8000": 16.94,
+      "air_8000_20000": 5.08
+     },
+     "rms_delta_db": -2.8
+    },
+    "dettato_u88": {
+     "period_hw": 0.12,
+     "period_emu": 0.25,
+     "phase_lag_s": -0.12,
+     "env_corr": 0.462,
+     "stable_band_deltas": {
+      "sub_20_120": 2.17,
+      "low_120_400": -1.39,
+      "mid_400_1500": -0.43,
+      "presence_1500_3000": 4.93,
+      "brilliance_3000_8000": 16.94,
+      "air_8000_20000": 5.08
+     },
+     "rms_delta_db": -2.8
+    },
+    "dettato_quantile": {
+     "period_hw": 0.12,
+     "period_emu": 0.25,
+     "phase_lag_s": -0.12,
+     "env_corr": 0.462,
+     "stable_band_deltas": {
+      "sub_20_120": 2.17,
+      "low_120_400": -1.39,
+      "mid_400_1500": -0.43,
+      "presence_1500_3000": 4.93,
+      "brilliance_3000_8000": 16.94,
+      "air_8000_20000": 5.08
+     },
+     "rms_delta_db": -2.8
+    },
+    "consensus": {
+     "period_hw": 0.12,
+     "period_emu": 0.25,
+     "phase_lag_s": 0.0,
+     "env_corr": 0.502,
+     "stable_band_deltas": {
+      "sub_20_120": 8.54,
+      "low_120_400": -0.37,
+      "mid_400_1500": -0.7,
+      "presence_1500_3000": 2.59,
+      "brilliance_3000_8000": 12.15,
+      "air_8000_20000": -9.45
+     },
+     "rms_delta_db": -9.7
+    },
+    "held_keys": {
+     "period_hw": 0.12,
+     "period_emu": 0.12,
+     "phase_lag_s": -0.12,
+     "env_corr": 0.41,
+     "stable_band_deltas": {
+      "sub_20_120": 3.39,
+      "low_120_400": 0.38,
+      "mid_400_1500": -1.0,
+      "presence_1500_3000": 3.15,
+      "brilliance_3000_8000": 13.88,
+      "air_8000_20000": -1.28
+     },
+     "rms_delta_db": -1.9
+    }
+   },
+   "consensus_notes": 67,
+   "octave_conflicts": 35,
+   "n_confirmed": 25,
+   "n_transkun": 81,
+   "n_dettato": 157
+  },
+  "zq_vox": {
+   "type": "organ",
+   "flags": [
+    "organ: merge re-triggers (--merge-gap 0.3), report the source range",
+    "35 octave conflicts between sources"
+   ],
+   "scores": {
+    "transkun": 8.44,
+    "dettato_keep": 1.4,
+    "dettato_u88": 1.4,
+    "dettato_quantile": 1.4,
+    "consensus": 11.25
+   },
+   "range": {
+    "scores": {
+     "transkun": 8.44,
+     "dettato_keep": 1.4,
+     "dettato_u88": 1.4,
+     "dettato_quantile": 1.4,
+     "consensus": 11.25
+    },
+    "min": 1.4,
+    "max": 11.25,
+    "spread": 9.85,
+    "best": "dettato_keep",
+    "unreliable": true
+   },
+   "arp_metrics": {},
+   "consensus_notes": 1,
+   "octave_conflicts": 35,
+   "n_confirmed": 19,
+   "n_transkun": 32,
+   "n_dettato": 45
+  },
+  "zq_b3_shade": {
+   "type": "organ",
+   "flags": [
+    "organ: merge re-triggers (--merge-gap 0.3), report the source range",
+    "21 octave conflicts between sources"
+   ],
+   "scores": {
+    "transkun": 7.27,
+    "dettato_keep": 5.01,
+    "dettato_u88": 5.01,
+    "dettato_quantile": 5.01,
+    "consensus": 6.01
+   },
+   "range": {
+    "scores": {
+     "transkun": 7.27,
+     "dettato_keep": 5.01,
+     "dettato_u88": 5.01,
+     "dettato_quantile": 5.01,
+     "consensus": 6.01
+    },
+    "min": 5.01,
+    "max": 7.27,
+    "spread": 2.26,
+    "best": "dettato_keep",
+    "unreliable": false
+   },
+   "arp_metrics": {},
+   "consensus_notes": 18,
+   "octave_conflicts": 21,
+   "n_confirmed": 15,
+   "n_transkun": 90,
+   "n_dettato": 71
+  }
+ }
+}
