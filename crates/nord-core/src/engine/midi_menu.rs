@@ -109,6 +109,9 @@ pub struct ProgramRequest {
     pub bank_msb: u8,
     pub bank_lsb: u8,
     pub program: u8,
+    /// A Bank Select (CC0 or CC32) was received before this Program Change. When `false` the
+    /// host acts in the currently selected Program bank (manual p.57).
+    pub bank_selected: bool,
 }
 
 /// Runtime state behind the menu: bank select, NRPN registers, queued Program Change.
@@ -116,6 +119,7 @@ pub struct ProgramRequest {
 pub(super) struct MidiRuntime {
     bank_msb: u8,
     bank_lsb: u8,
+    bank_selected: bool,
     pending_program: Option<ProgramRequest>,
     nrpn_param: [u8; 2],
     nrpn_data_msb: u8,
@@ -131,6 +135,7 @@ impl Default for MidiRuntime {
         Self {
             bank_msb: 0,
             bank_lsb: 0,
+            bank_selected: false,
             pending_program: None,
             nrpn_param: [0; 2],
             nrpn_data_msb: 0,
@@ -147,6 +152,7 @@ pub(super) fn is_device_cc(controller: u8) -> bool {
         controller,
         cc::MOD_WHEEL
             | cc::ORGAN_SWELL
+            | cc::VOLUME
             | cc::CONTROL_PEDAL
             | cc::SUSTAIN_PEDAL
             | cc::SOSTENUTO_PEDAL
@@ -163,6 +169,7 @@ impl Stage4Engine {
         match controller {
             cc::BANK_SELECT_MSB | cc::BANK_SELECT_LSB => {
                 if m.pc.receives() || m.pc_ext.receives() {
+                    rt.bank_selected = true;
                     if controller == cc::BANK_SELECT_MSB {
                         rt.bank_msb = value;
                     } else {
@@ -213,6 +220,7 @@ impl Stage4Engine {
                 bank_msb: rt.bank_msb,
                 bank_lsb: rt.bank_lsb,
                 program: program & 0x7F,
+                bank_selected: rt.bank_selected,
             });
         }
     }
@@ -302,10 +310,10 @@ mod tests {
 
     #[test]
     fn device_group_matches_the_manual_list() {
-        for c in [1u8, 4, 11, 64, 66, 67] {
+        for c in [1u8, 4, 7, 11, 64, 66, 67] {
             assert!(is_device_cc(c), "{c}");
         }
-        for c in [7u8, 16, 60, 82, 85, 115] {
+        for c in [8u8, 16, 59, 60, 82, 85, 108, 115, 117] {
             assert!(!is_device_cc(c), "{c}");
         }
     }

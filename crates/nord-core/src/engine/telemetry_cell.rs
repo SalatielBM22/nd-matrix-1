@@ -5,6 +5,7 @@
 //! `AtomicU32` words, so there is no data race (and no `unsafe`). A reader that overlaps a write
 //! sees an odd or changed sequence number and retries, so it can never return a torn snapshot.
 
+use super::host_requests::HostRequests;
 use super::telemetry::{Telemetry, WORDS};
 use std::sync::atomic::{fence, AtomicU32, Ordering};
 
@@ -17,6 +18,7 @@ const MAX_ATTEMPTS: usize = 64;
 pub struct TelemetryCell {
     seq: AtomicU32,
     words: [AtomicU32; WORDS],
+    requests: HostRequests,
 }
 
 impl Default for TelemetryCell {
@@ -31,7 +33,13 @@ impl TelemetryCell {
         Self {
             seq: AtomicU32::new(0),
             words: std::array::from_fn(|_| AtomicU32::new(0)),
+            requests: HostRequests::default(),
         }
+    }
+
+    /// Mailbox of requests for the host (Program Change, Program Up / Down).
+    pub fn requests(&self) -> &HostRequests {
+        &self.requests
     }
 
     /// Stores `t` (writer thread only). Wait-free, allocation-free.

@@ -329,6 +329,8 @@ impl Plugin for NdMatrix1Plugin {
 
         // One snapshot per block for the editor (lock-free seqlock write, no allocation).
         self.engine.publish_telemetry();
+        // Program Change in / Program Up / Down presses for the editor (host-owned program list).
+        self.engine.forward_host_requests();
         self.lle.end_block();
 
         ProcessStatus::Normal

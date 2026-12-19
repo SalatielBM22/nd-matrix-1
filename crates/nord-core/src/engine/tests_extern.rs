@@ -72,7 +72,14 @@ fn cc_program_and_send_on_load() {
     e.extern_out.layers[0].cc_numbers = [74, 71];
     e.extern_set_cc_value(0, 1, 99);
     assert_eq!(drain(&mut e), vec![MidiOut::control_change(12, 71, 99)]);
-    e.extern_out.layers[0].bank_msb = 1;
+    e.extern_set_program(0, 7);
+    assert_eq!(
+        drain(&mut e),
+        vec![MidiOut::program_change(12, 7)],
+        "Bank Select is Off by default (manual p.64)"
+    );
+    e.extern_out.layers[0].bank_msb = Some(1);
+    e.extern_out.layers[0].bank_lsb = Some(0);
     e.extern_set_program(0, 7);
     assert_eq!(
         drain(&mut e),
@@ -82,13 +89,23 @@ fn cc_program_and_send_on_load() {
             MidiOut::program_change(12, 7)
         ]
     );
+    e.extern_out.layers[0].bank_msb = None;
+    e.extern_set_program(0, 8);
+    assert_eq!(
+        drain(&mut e),
+        vec![
+            MidiOut::control_change(12, 32, 0),
+            MidiOut::program_change(12, 8)
+        ],
+        "each of MSB and LSB can be Off alone"
+    );
     e.extern_send_on_load();
     assert!(drain(&mut e).is_empty(), "Send On Load is off by default");
     e.extern_out.layers[0].send_on_load = true;
     e.extern_send_on_load();
     let out = drain(&mut e);
-    assert_eq!(out.len(), 3 + 2 + 1);
-    assert_eq!(out[5], MidiOut::control_change(12, 7, 102));
+    assert_eq!(out.len(), 2 + 2 + 1, "LSB, PC, two CC values, volume");
+    assert_eq!(out[4], MidiOut::control_change(12, 7, 102));
 }
 
 #[test]
@@ -190,4 +207,50 @@ fn set_layer_extern_ignores_bad_layers_and_repeats() {
     e.set_layer_extern(1, true);
     assert!(!e.extern_out.layers[0].enabled && e.extern_out.layers[1].enabled);
     assert!(!e.extern_out.layers[2].enabled);
+}
+
+#[test]
+fn loading_a_program_sends_extern_on_load() {
+    let mut e = engine();
+    e.extern_out.layers[0].program = 4;
+    e.apply_program(&crate::cbin::ProgramDecoded::default());
+    assert!(drain(&mut e).is_empty(), "Send On Load is off by default");
+    e.extern_out.layers[0].send_on_load = true;
+    e.apply_program(&crate::cbin::ProgramDecoded::default());
+    let out = drain(&mut e);
+    assert!(
+        out.contains(&MidiOut::program_change(12, 4)),
+        "program load transmits the stored Program Change: {out:?}"
+    );
+}
+
+#[test]
+fn panic_releases_extern_notes_and_forgets_the_sent_pitch() {
+    let mut e = engine();
+    note(&mut e, true, 60);
+    assert_eq!(drain(&mut e), vec![MidiOut::note_on(12, 60, 90)]);
+    e.panic();
+    assert_eq!(drain(&mut e), vec![MidiOut::note_off(12, 60)]);
+    // The pitch was forgotten: a later release sends nothing.
+    note(&mut e, false, 60);
+    assert!(drain(&mut e).is_empty());
+}
+
+#[test]
+fn panic_releases_keyboard_notes_sent_on_the_global_channel() {
+    let mut e = Stage4Engine::new(48_000.0);
+    e.handle_keyboard_midi(MidiEvent::NoteOn {
+        channel: 0,
+        note: 64,
+        velocity: 80,
+    });
+    assert_eq!(drain(&mut e).len(), 1);
+    e.panic();
+    assert_eq!(drain(&mut e), vec![MidiOut::note_off(0, 64)]);
+    e.handle_keyboard_midi(MidiEvent::NoteOff {
+        channel: 0,
+        note: 64,
+        velocity: 0,
+    });
+    assert!(drain(&mut e).is_empty(), "no stale pairing after PANIC");
 }

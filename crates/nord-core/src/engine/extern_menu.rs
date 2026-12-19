@@ -98,7 +98,7 @@ impl Stage4Engine {
                 ExternDevice::ModWheel => MidiOut::control_change(ch, cc::MOD_WHEEL, value),
                 ExternDevice::ControlPedal => MidiOut::control_change(ch, cc::CONTROL_PEDAL, value),
                 ExternDevice::SwellPedal => MidiOut::control_change(ch, cc::ORGAN_SWELL, value),
-                ExternDevice::VolumePedal => MidiOut::control_change(ch, cc::MASTER_LEVEL, value),
+                ExternDevice::VolumePedal => MidiOut::control_change(ch, cc::VOLUME, value),
             });
         }
     }
@@ -188,7 +188,7 @@ mod tests {
         e.extern_out.layers[1].enabled = false;
         e.pedals.swell_func = SwellFunc::Volume;
         cc_in(&mut e, cc::ORGAN_SWELL, 64);
-        assert_eq!(drain(&mut e)[0].bytes(), [0xBC, cc::MASTER_LEVEL, 64]);
+        assert_eq!(drain(&mut e)[0].bytes(), [0xBC, cc::VOLUME, 64]);
         e.extern_menu.devices[0].volume_pedal = false;
         cc_in(&mut e, cc::ORGAN_SWELL, 65);
         assert!(

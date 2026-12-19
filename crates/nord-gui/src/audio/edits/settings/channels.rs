@@ -35,6 +35,11 @@ pub(super) fn extern_target(id: &str) -> Option<(usize, &str)> {
     Some((i, head))
 }
 
+/// A Bank Select menu value: `-1` ("--") is Off, `0..=127` a byte.
+fn bank_byte(v: i32) -> Option<u8> {
+    (v >= 0).then(|| v.min(127) as u8)
+}
+
 /// Handles the `midi.*` and `extern.*` ids. `false` when `e` is not one the engine backs.
 pub(super) fn apply(e: &SettingsEdit, engine: &mut Stage4Engine) -> bool {
     let v = e.int();
@@ -53,9 +58,9 @@ pub(super) fn apply(e: &SettingsEdit, engine: &mut Stage4Engine) -> bool {
             let byte = v.clamp(0, 127) as u8;
             match head {
                 "midi.6.extern" => layer.channel = channel(v).map(|c| c - 1),
-                // "--" (-1) has no engine state, so it stores 0.
-                "extern.3.bank_msb" => layer.bank_msb = byte,
-                "extern.4.bank_lsb" => layer.bank_lsb = byte,
+                // "--" (-1) is Off: no Bank Select is sent (manual p.64).
+                "extern.3.bank_msb" => layer.bank_msb = bank_byte(v),
+                "extern.4.bank_lsb" => layer.bank_lsb = bank_byte(v),
                 "extern.5.program" => layer.program = byte,
                 "extern.6.cc1" => layer.cc_numbers[0] = byte.min(119),
                 "extern.7.cc2" => layer.cc_numbers[1] = byte.min(119),
@@ -103,10 +108,14 @@ mod tests {
         run("extern.13.send_on_load_c", Value::Bool(true), &mut e);
         let l = &e.extern_out.layers;
         assert_eq!(l[1].channel, Some(1));
-        assert_eq!((l[0].bank_msb, l[0].bank_lsb), (0, 7));
+        assert_eq!((l[0].bank_msb, l[0].bank_lsb), (None, Some(7)));
         assert_eq!(l[2].program, 99);
         assert_eq!(l[1].cc_numbers[0], 119, "CC numbers stop at 119");
         assert_eq!(l[0].cc_numbers[1], 64);
         assert!(l[2].send_on_load && !l[0].send_on_load);
+        run("extern.3.bank_msb_a", Value::Int(2), &mut e);
+        assert_eq!(e.extern_out.layers[0].bank_msb, Some(2));
+        run("extern.3.bank_msb_a", Value::Int(-1), &mut e);
+        assert_eq!(e.extern_out.layers[0].bank_msb, None);
     }
 }

@@ -87,6 +87,9 @@ pub struct ProgramUi {
     /// MIDI / EXTERN LED blink end times (ms).
     pub midi_led_until: u32,
     pub extern_led_until: u32,
+    /// Flat location a received Program Change selected: when that program finishes loading the
+    /// Program Change is not sent back out (no echo loop, manual p.57).
+    pub quiet_pc: Option<u16>,
     /// Engine telemetry: nothing to undo (UNDO soft button disabled) / an undone edit to redo.
     pub undo_blocked: bool,
     pub redo_available: bool,
@@ -164,6 +167,7 @@ impl Default for ProgramUi {
             organ_request: None,
             midi_led_until: 0,
             extern_led_until: 0,
+            quiet_pc: None,
             undo_blocked: false,
             redo_available: false,
             undo_op: None,

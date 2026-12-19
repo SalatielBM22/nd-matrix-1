@@ -3,7 +3,7 @@
 //! SW B offers the same ten functions as SW A: User Assigned, Layer Scene Hold, Layer Scene Toggle,
 //! Pump, Mst Clk Tap, Synth Vibrato, Program Up, Program Down, Rotor Hold, Rotor Toggle. They run
 //! through the shared Triple Pedal function table (`pedal_assign.rs`), so each behaves exactly as
-//! on the Left / Middle pedals. SW A keeps its own five-function enum (`FootSwitchFunc`).
+//! on the Left / Middle pedals. SW A keeps its own enum (`FootSwitchFunc`): the four dedicated functions plus `Triple(func)` for the rest, which runs through the same table as SW B.
 //!
 //! Provenance: the ten choices and their order are `VERIFIED` against the manual text (p.60). The
 //! manual says SW B "has no effect when a single pedal is connected"; the engine has no pedal
@@ -127,6 +127,31 @@ mod tests {
         e.foot_switch_b(true);
         e.foot_switch_b(true);
         assert_eq!(e.pedals.pump_value(), 1.0);
+    }
+
+    #[test]
+    fn switch_a_runs_every_function_of_the_pedal_menu() {
+        let mut e = Stage4Engine::new(48_000.0);
+        e.pedals.foot_switch = FootSwitchFunc::Triple(TripleFunc::ProgramUp);
+        e.foot_switch(true);
+        e.foot_switch(false);
+        e.pedals.foot_switch = FootSwitchFunc::Triple(TripleFunc::ProgramDown);
+        e.foot_switch(true);
+        e.foot_switch(false);
+        e.foot_switch(true);
+        e.foot_switch(false);
+        assert_eq!(e.pedals.take_program_step(), -1);
+        // User Assigned resolves through the panel assignment (default Layer Scene hold).
+        e.pedals.foot_switch = FootSwitchFunc::Triple(TripleFunc::PanelAssigned);
+        e.foot_switch(true);
+        assert!(e.scene.scene_2_active);
+        e.foot_switch(false);
+        assert!(!e.scene.scene_2_active);
+        e.pedals.foot_switch = FootSwitchFunc::Triple(TripleFunc::MstClkTap);
+        e.foot_switch(true);
+        e.foot_switch(false);
+        e.foot_switch(true);
+        assert!(e.master_clock.bpm.is_finite());
     }
 
     #[test]

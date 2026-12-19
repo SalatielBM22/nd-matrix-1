@@ -201,7 +201,7 @@ impl ProgramUi {
     }
 
     /// Live Mode: pick slot `n` (1..=8), saving the slot being left.
-    fn live_select(&mut self, n: u8) -> Vec<AudioCommand> {
+    pub(super) fn live_select(&mut self, n: u8) -> Vec<AudioCommand> {
         self.live_armed = false;
         self.live.edited(); // ASSUMED: bays do not report edits yet, so every switch saves
         let mut out = Vec::new();
