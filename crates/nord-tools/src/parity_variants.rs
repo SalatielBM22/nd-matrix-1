@@ -117,7 +117,9 @@ pub const VARIANTS: &[Variant] = &[
     v(
         "synth_res_smooth",
         "synth",
-        &["--synth-res-smooth"],
+        // Main made `--synth-res-smooth` a default after the sweep, so the variant is the
+        // ablation now; the recorded 0-moved result is for the opt-in on the old default.
+        &["--legacy-synth-res-smooth"],
         "MIXED",
     ),
     v("synth_oracle", "synth", &["--synth-oracle"], "MIXED"),
