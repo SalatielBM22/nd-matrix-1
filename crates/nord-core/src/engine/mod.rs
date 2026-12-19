@@ -84,6 +84,8 @@ mod tests_program;
 #[cfg(test)]
 mod tests_pump_load;
 #[cfg(test)]
+mod tests_ring_mod_rate;
+#[cfg(test)]
 mod tests_routing;
 #[cfg(test)]
 mod tests_wah_pedal;

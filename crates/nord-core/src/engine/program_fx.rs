@@ -30,7 +30,7 @@ impl Stage4Engine {
     /// (public for the offline measurement tools, `nord-tools` `fx_engine_vs_fw`).
     pub fn apply_fx_chain(fx: &mut LayerFxChain, dec: &crate::cbin::FxDecoded) {
         fx.mod1_type = dec.mod1_type();
-        fx.mod1_rate_hz = 0.1 + dec.mod1_rate.clamp(0.0, 1.0) * 14.9;
+        fx.mod1_rate_hz = crate::fx::mod1_rate_hz_of_norm(fx.mod1_type, dec.mod1_rate);
         // PED variation of the Wah (`kFx1Type` 9, the odd one of the pair 8 / 9 "Wah LFO / Pedal",
         // `docs/specs/cbin-and-presets.md`): the filter position comes from the Control Pedal
         // (`Stage4Engine::route_wah_pedal`), not from the rate. Before #929 the load left PED off,

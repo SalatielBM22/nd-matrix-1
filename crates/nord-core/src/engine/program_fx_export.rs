@@ -70,12 +70,12 @@ fn invert_mods(fx: &FxParams, dec: &mut FxDecoded) {
             }
         }
     }
-    let rate = 0.1 + dec.mod1_rate.clamp(0.0, 1.0) * 14.9;
+    let rate = crate::fx::mod1_rate_hz_of_norm(fx.mod1_type, dec.mod1_rate);
     keep(
         &mut dec.mod1_rate,
         rate,
         fx.mod1_rate_hz,
-        (fx.mod1_rate_hz - 0.1) / 14.9,
+        crate::fx::mod1_rate_norm_of_hz(fx.mod1_type, fx.mod1_rate_hz),
     );
     if dec.mod1_enabled {
         dec.mod1_amount = fx.mod1_amount;

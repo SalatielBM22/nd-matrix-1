@@ -83,6 +83,8 @@ impl FxEdit {
             }
             Self::Flag { slot, param, on } => for_slot(engine, slot, |fx| param.set(fx, on)),
             Self::Mod1Type { slot, kind } => for_slot(engine, slot, |fx| {
+                fx.mod1_rate_hz =
+                    nord_core::fx::mod1_rate_after_type_change(fx.mod1_type, kind, fx.mod1_rate_hz);
                 fx.mod1_type = kind;
                 fx.clear_mod1_firmware_words();
             }),
@@ -245,6 +247,25 @@ mod tests {
             assert_eq!(e.fx_chains[i].reverb_model, ReverbModel::Hall);
         }
         assert_eq!(e.fx_chains[2].mod1_type, Mod1Type::Off);
+    }
+
+    #[test]
+    fn a_type_change_to_ring_mod_moves_the_rate_into_the_carrier_range() {
+        let mut e = Stage4Engine::new(48_000.0);
+        e.fx_chains[chain_of_slot(4)].mod1_type = Mod1Type::Tremolo;
+        e.fx_chains[chain_of_slot(4)].mod1_rate_hz = 4.0;
+        FxEdit::Mod1Type {
+            slot: 4,
+            kind: Mod1Type::RingMod,
+        }
+        .apply(&mut e);
+        assert!(e.fx_chains[chain_of_slot(4)].mod1_rate_hz >= 20.0);
+        FxEdit::Mod1Type {
+            slot: 4,
+            kind: Mod1Type::Tremolo,
+        }
+        .apply(&mut e);
+        assert!((e.fx_chains[chain_of_slot(4)].mod1_rate_hz - 4.0).abs() < 0.01);
     }
 
     #[test]
