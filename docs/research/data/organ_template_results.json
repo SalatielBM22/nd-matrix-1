@@ -110,5 +110,106 @@
    "f1_50ms_pitchless": 0.807,
    "f1_50ms_pitch_after_plus_12": 0.561
   }
+ },
+ "old_forest_confirmed_keys": {
+  "clip": "zq_b3_oldforest (test split, not used for tuning)",
+  "confirmed_notes": 34,
+  "register": "28 to 48 (27 notes, left hand) and 75 to 83 (7 notes)",
+  "coverage": {
+   "template": {
+    "n_notes": 52,
+    "exact": {
+     "covered": 8,
+     "n_ref": 34,
+     "fraction": 0.235
+    },
+    "pitch_class": {
+     "covered": 14,
+     "n_ref": 34,
+     "fraction": 0.412
+    },
+    "any": {
+     "covered": 29,
+     "n_ref": 34,
+     "fraction": 0.853
+    }
+   },
+   "transkun-12": {
+    "n_notes": 51,
+    "exact": {
+     "covered": 0,
+     "n_ref": 34,
+     "fraction": 0.0
+    },
+    "pitch_class": {
+     "covered": 1,
+     "n_ref": 34,
+     "fraction": 0.029
+    },
+    "any": {
+     "covered": 18,
+     "n_ref": 34,
+     "fraction": 0.529
+    }
+   },
+   "transkun+0": {
+    "n_notes": 51,
+    "exact": {
+     "covered": 0,
+     "n_ref": 34,
+     "fraction": 0.0
+    },
+    "pitch_class": {
+     "covered": 1,
+     "n_ref": 34,
+     "fraction": 0.029
+    },
+    "any": {
+     "covered": 18,
+     "n_ref": 34,
+     "fraction": 0.529
+    }
+   },
+   "transkun+12": {
+    "n_notes": 51,
+    "exact": {
+     "covered": 0,
+     "n_ref": 34,
+     "fraction": 0.0
+    },
+    "pitch_class": {
+     "covered": 1,
+     "n_ref": 34,
+     "fraction": 0.029
+    },
+    "any": {
+     "covered": 18,
+     "n_ref": 34,
+     "fraction": 0.529
+    }
+   },
+   "dettato": {
+    "n_notes": 56,
+    "exact": {
+     "covered": 2,
+     "n_ref": 34,
+     "fraction": 0.059
+    },
+    "pitch_class": {
+     "covered": 7,
+     "n_ref": 34,
+     "fraction": 0.206
+    },
+    "any": {
+     "covered": 28,
+     "n_ref": 34,
+     "fraction": 0.824
+    }
+   }
+  },
+  "fisher_one_sided_exact_p": {
+   "template_vs_dettato": 0.042,
+   "template_vs_transkun": 0.0025
+  }
  }
 }
