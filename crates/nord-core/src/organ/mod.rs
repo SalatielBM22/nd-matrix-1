@@ -81,6 +81,8 @@ mod farfisa_source_tests;
 #[cfg(test)]
 mod leslie_tests;
 #[cfg(test)]
+mod level_velocity_tests;
+#[cfg(test)]
 mod pipe_lines;
 #[cfg(test)]
 mod vox_golden;
