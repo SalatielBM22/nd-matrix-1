@@ -2,8 +2,8 @@
 //! oscillator selection (WAVEFORM dials) and the KB ZONE buttons. Every other control reaches all
 //! three layers through `edit` itself (see `SynthUi::grouped`).
 
-use super::SynthUi;
-use crate::audio::{SynthEdit, SynthTarget};
+use super::{Scope, SynthUi};
+use crate::audio::{SynthEdit, SynthParam, SynthTarget};
 use crate::panel::kb_zone;
 use crate::panel::section_edit::layers_for;
 use std::ops::Range;
@@ -35,6 +35,29 @@ impl SynthUi {
 
     /// KB ZONE step of the focused layer; with SECTION EDIT all Synth layers move to the same zone
     /// (the manual's "set the KB Zone for all Synth Layers at once", p.37).
+    /// Octave shift limit of a layer in octaves (manual p.28: the OCTAVE SHIFT buttons move in
+    /// 12-semitone steps, one octave up or down when the layer spans the whole keyboard, other
+    /// limits for smaller zones).
+    ///
+    /// ASSUMED: the "other limits" of a zone are the engine's `-3..+3` (the range program files
+    /// store, `synth_params.rs`); the manual does not give the zone table. Confirm on hardware.
+    pub fn octave_limit(kb_zone: u8) -> i8 {
+        if kb_zone == 0 {
+            1
+        } else {
+            3
+        }
+    }
+
+    /// OCTAVE SHIFT button: steps the focused layer's octave by `dir`, within its limit.
+    pub(crate) fn step_octave(&mut self, dir: i32) {
+        let lim = i32::from(Self::octave_limit(self.layer().kb_zone));
+        let o = (i32::from(self.layer().octave) + dir).clamp(-lim, lim) as i8;
+        if o != self.layer().octave {
+            self.edit(Scope::Layer, SynthParam::Octave(o), |l| l.octave = o);
+        }
+    }
+
     pub(crate) fn step_zone(&mut self, forward: bool) {
         let z = kb_zone::step(self.layer().kb_zone, forward);
         for i in self.edit_layers() {
@@ -44,6 +67,12 @@ impl SynthUi {
                 leds: kb_zone::leds(z),
             });
         }
+        // A wider zone keeps the octave; a layer back on the whole keyboard is pulled into range.
+        let lim = Self::octave_limit(z);
+        if self.layer().octave.abs() > lim {
+            let o = self.layer().octave.clamp(-lim, lim);
+            self.edit(Scope::Layer, SynthParam::Octave(o), |l| l.octave = o);
+        }
     }
 }
 
@@ -51,6 +80,29 @@ impl SynthUi {
 mod tests {
     use super::*;
     use crate::audio::SynthParam;
+
+    #[test]
+    fn octave_range_is_one_octave_on_the_whole_keyboard_and_wider_in_a_zone() {
+        assert_eq!(SynthUi::octave_limit(0), 1);
+        assert_eq!(SynthUi::octave_limit(1), 3);
+        let mut s = SynthUi::new();
+        for _ in 0..4 {
+            s.step_octave(1);
+        }
+        assert_eq!(s.layer().octave, 1);
+        s.step_zone(true);
+        for _ in 0..4 {
+            s.step_octave(1);
+        }
+        assert_eq!(s.layer().octave, 3, "a zone allows more");
+        s.take_edits();
+        s.step_zone(false);
+        assert_eq!((s.layer().kb_zone, s.layer().octave), (0, 1));
+        assert!(s.take_edits().contains(&SynthEdit::Param(
+            SynthTarget::Layer(0),
+            SynthParam::Octave(1)
+        )));
+    }
 
     #[test]
     fn one_layer_without_section_edit() {

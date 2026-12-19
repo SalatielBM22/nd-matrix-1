@@ -511,7 +511,9 @@ pub struct SynthLayer {
     pub master_tune_cents: f32,
     vib_phase: f32,
     /// Octave offset in octaves (`-3..=3`).
-    /// ASSUMED: range clamp of +/-3 octaves; confirm against the panel Octave Shift range.
+    /// ASSUMED: engine clamp of +/-3 octaves, the widest shift a zone layer reaches. The panel
+    /// button stops at +/-1 on a whole-keyboard layer (manual p.28, `SynthUi::octave_limit`); the
+    /// per-zone limits are not in the manual. Confirm on hardware.
     pub octave_offset: i8,
     last_freq_hz: f32,
 
