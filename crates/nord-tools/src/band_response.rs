@@ -56,6 +56,26 @@ pub fn power_spectrum(x: &[f32]) -> Vec<f64> {
     buf[..n / 2].iter().map(|(r, i)| r * r + i * i).collect()
 }
 
+/// Power spectrum of all of `x`: Hann window over its full length, zero padded to the next power
+/// of two, `n/2` bins. Unlike [`power_spectrum`] it never drops the tail of the signal, so signals
+/// of equal duration at different sample rates cover the same elapsed time.
+pub fn power_spectrum_padded(x: &[f32]) -> Vec<f64> {
+    let len = x.len();
+    let n = len.next_power_of_two().max(2);
+    let mut buf: Vec<(f64, f64)> = (0..n)
+        .map(|i| {
+            if i < len {
+                let w = 0.5 - 0.5 * (std::f64::consts::TAU * i as f64 / len as f64).cos();
+                (f64::from(x[i]) * w, 0.0)
+            } else {
+                (0.0, 0.0)
+            }
+        })
+        .collect();
+    fft(&mut buf);
+    buf[..n / 2].iter().map(|(r, i)| r * r + i * i).collect()
+}
+
 /// Deterministic uniform noise with the given RMS (LCG, same sequence on every platform).
 pub fn noise(n: usize, seed: u32, rms: f32) -> Vec<f32> {
     let mut s = seed.wrapping_mul(2_654_435_761).wrapping_add(12_345);

@@ -27,6 +27,7 @@ Program/Bank A/Astoria Grand.ns4p,piano,piano_chain_slew,-15.05,74,8.43
 Program/Bank A/Astoria Grand.ns4p,piano,piano_key_up,0.53,15,4.19
 Program/Bank A/Astoria Grand.ns4p,piano,piano_slew,-17.7,74,8.43
 Program/Bank A/B3 Old Forest.ns4p,organ+piano+synth,b3_percussion_gain,-1.83,39,3.45
+Program/Bank A/B3 Old Forest.ns4p,organ+piano+synth,b3_tail_off,-2.92,832,9.89
 Program/Bank A/B3 Old Forest.ns4p,organ+piano+synth,firmware_all,2.96,619,15.14
 Program/Bank A/B3 Old Forest.ns4p,organ+piano+synth,fx_defaults,0.74,-50,1.06
 Program/Bank A/B3 Old Forest.ns4p,organ+piano+synth,fx_mod_fx_laws,-0.14,9,0.71
@@ -174,6 +175,7 @@ Program/Bank A/String Quintet.ns4p,piano+synth,fx_reverb,0.39,12,0.19
 Program/Bank A/String Quintet.ns4p,piano+synth,fx_reverb_mix,0.43,3,0.07
 Program/Bank A/String Quintet.ns4p,piano+synth,sample_pitch_fw,0.07,-3,0.18
 Program/Bank A/String Quintet.ns4p,piano+synth,synth_fw_adr_law,-1.13,-0,0.01
+Program/Bank A/The Gospel II.ns4p,organ+synth,b3_tail_off,-3.13,298,12.95
 Program/Bank A/The Gospel II.ns4p,organ+synth,firmware_all,4.64,64,17.5
 Program/Bank A/The Gospel II.ns4p,organ+synth,fx_defaults,-0.15,1,0.26
 Program/Bank A/The Gospel II.ns4p,organ+synth,fx_reverb,0.52,-4,0.72
@@ -192,6 +194,7 @@ Program/Bank A/White Grand.ns4p,piano+synth,piano_chain_scale,2.47,0,0.02
 Program/Bank A/White Grand.ns4p,piano+synth,piano_chain_slew,-14.31,27,2.96
 Program/Bank A/White Grand.ns4p,piano+synth,piano_key_up,0.75,7,1.17
 Program/Bank A/White Grand.ns4p,piano+synth,piano_slew,-16.96,27,2.96
+Program/Bank B/B3 Dual Samba.ns4p,organ+piano,b3_tail_off,0.59,995,11.56
 Program/Bank B/B3 Dual Samba.ns4p,organ+piano,firmware_all,3.65,1118,30.32
 Program/Bank B/B3 Dual Samba.ns4p,organ+piano,fx_defaults,-0.12,0,0.05
 Program/Bank B/B3 Dual Samba.ns4p,organ+piano,fx_reverb,0.57,-8,0.2
@@ -344,6 +347,7 @@ Program/Bank B/Roto EP Ondre J.ns4p,piano,piano_key_up,0.05,5,8.55
 Program/Bank B/Roto EP Ondre J.ns4p,piano,piano_slew,-11.94,116,11.7
 Program/Bank B/Roto EP Ondre J.ns4p,piano,piano_timbre_gain,0.07,-19,5.8
 Program/Bank B/Solo n Walk B3.ns4p,organ,b3_percussion_gain,-0.34,-16,2.15
+Program/Bank B/Solo n Walk B3.ns4p,organ,b3_tail_off,-0.54,-19,6.03
 Program/Bank B/Solo n Walk B3.ns4p,organ,firmware_all,0.75,25,12.72
 Program/Bank B/Solo n Walk B3.ns4p,organ,fx_compressor_first,0.17,3,0.27
 Program/Bank B/Solo n Walk B3.ns4p,organ,fx_defaults,-7.32,14,11.63
@@ -577,6 +581,7 @@ Program/Bank D/Amber Upright.ns4p,piano,piano_chain_scale,2.59,-0,0.01
 Program/Bank D/Amber Upright.ns4p,piano,piano_chain_slew,-14.71,106,10.0
 Program/Bank D/Amber Upright.ns4p,piano,piano_key_up,0.72,25,4.91
 Program/Bank D/Amber Upright.ns4p,piano,piano_slew,-17.36,106,10.0
+Program/Bank D/B3 Reggae.ns4p,organ+piano,b3_tail_off,-6.7,191,16.61
 Program/Bank D/B3 Reggae.ns4p,organ+piano,firmware_all,2.69,14,18.38
 Program/Bank D/B3 Reggae.ns4p,organ+piano,fx_defaults,-0.17,1,0.11
 Program/Bank D/B3 Reggae.ns4p,organ+piano,fx_reverb,0.5,-3,0.47
@@ -736,6 +741,7 @@ Program/Bank D/Vibraphone Whl.ns4p,piano,piano_chain_scale,2.65,0,0.0
 Program/Bank D/Vibraphone Whl.ns4p,piano,piano_chain_slew,-9.91,33,15.39
 Program/Bank D/Vibraphone Whl.ns4p,piano,piano_key_up,0.63,32,15.39
 Program/Bank D/Vibraphone Whl.ns4p,piano,piano_slew,-12.56,33,15.39
+Program/Bank D/Windhoek B3 II.ns4p,organ+synth,b3_tail_off,-1.16,75,4.05
 Program/Bank D/Windhoek B3 II.ns4p,organ+synth,firmware_all,5.52,34,8.04
 Program/Bank D/Windhoek B3 II.ns4p,organ+synth,fx_compressor_first,5.27,0,18.87
 Program/Bank D/Windhoek B3 II.ns4p,organ+synth,fx_defaults,-2.4,91,11.11
@@ -852,6 +858,7 @@ Program/Bank E/Pillow Fight.ns4p,synth,synth_fw_fm,-5.64,-12,29.89
 Program/Bank E/Pillow Fight.ns4p,synth,synth_oracle,-2.21,14,28.95
 Program/Bank E/Pillow Fight.ns4p,synth,synth_settled_rates,-0.12,5,1.1
 Program/Bank E/Pillow Fight.ns4p,synth,synth_stage3,-4.35,11,29.58
+Program/Bank E/Ready ta Scream.ns4p,organ,b3_tail_off,-5.73,97,8.87
 Program/Bank E/Ready ta Scream.ns4p,organ,firmware_all,2.81,23,16.43
 Program/Bank E/Ready ta Scream.ns4p,organ,fx_defaults,-0.32,2,0.11
 Program/Bank E/Ready ta Scream.ns4p,organ,fx_reverb,0.41,-4,0.2
@@ -950,6 +957,7 @@ Program/Bank F/Analog Creature.ns4p,piano+synth,synth_fw_adr_law,-1.32,186,20.37
 Program/Bank F/Analog Creature.ns4p,piano+synth,synth_fw_env_law,0.36,-23,3.51
 Program/Bank F/Analog Creature.ns4p,piano+synth,synth_oracle,-5.37,128,3.54
 Program/Bank F/Analog Creature.ns4p,piano+synth,synth_settled_rates,-0.05,11,2.44
+Program/Bank F/B3 Meditation II.ns4p,organ+synth,b3_tail_off,-0.97,22,5.88
 Program/Bank F/B3 Meditation II.ns4p,organ+synth,firmware_all,1.98,98,5.26
 Program/Bank F/B3 Meditation II.ns4p,organ+synth,fx_defaults,0.36,-1,0.77
 Program/Bank F/B3 Meditation II.ns4p,organ+synth,fx_reverb,0.19,7,0.95
@@ -1141,6 +1149,7 @@ Program/Bank A/Acoustic Guitar.ns4p,piano+synth,fx_defaults,0.93,5,7.28
 Program/Bank A/Acoustic Guitar.ns4p,piano+synth,fx_reverb,0.35,7,0.6
 Program/Bank A/Acoustic Guitar.ns4p,piano+synth,fx_reverb_mix,0.44,1,1.42
 Program/Bank A/Acoustic Guitar.ns4p,piano+synth,synth_fw_adr_law,-0.56,2,0.55
+Program/Bank A/B3 Chords n Solo.ns4p,organ,b3_tail_off,-3.99,135,12.37
 Program/Bank A/B3 Chords n Solo.ns4p,organ,firmware_all,3.65,60,9.26
 Program/Bank A/B3 Chords n Solo.ns4p,organ,fx_defaults,-0.13,2,0.06
 Program/Bank A/B3 Chords n Solo.ns4p,organ,fx_reverb,0.4,-2,0.14
@@ -1150,6 +1159,7 @@ Program/Bank A/B3 Chords n Solo.ns4p,organ,organ_level_chain,-10.99,0,11.05
 Program/Bank A/B3 Chords n Solo.ns4p,organ,rotary_scaled,-4.09,-0,0.13
 Program/Bank A/B3 Chords n Solo.ns4p,organ,rotary_unity,-4.77,0,0.0
 Program/Bank A/B3 Chords n Solo.ns4p,organ,tone_firmware,3.35,65,9.06
+Program/Bank A/B3 Praise Split.ns4p,organ+piano,b3_tail_off,-2.14,505,11.9
 Program/Bank A/B3 Praise Split.ns4p,organ+piano,firmware_all,3.31,219,20.87
 Program/Bank A/B3 Praise Split.ns4p,organ+piano,fx_defaults,-0.15,4,0.19
 Program/Bank A/B3 Praise Split.ns4p,organ+piano,fx_reverb,0.23,-1,0.18
@@ -1513,6 +1523,7 @@ Program/Bank B/Wormhole Organ.ns4p,organ+piano+synth,fx_reverb_mix,-2.68,-12,0.5
 Program/Bank B/Wormhole Organ.ns4p,organ+piano+synth,organ_level_chain,-0.87,35,1.1
 Program/Bank B/Wormhole Organ.ns4p,organ+piano+synth,sample_pitch_fw,0.02,7,2.31
 Program/Bank B/Wormhole Organ.ns4p,organ+piano+synth,tone_b3wheels,4.44,-100,4.43
+Program/Bank C/B3 70s Rock.ns4p,organ,b3_tail_off,-0.93,356,3.41
 Program/Bank C/B3 70s Rock.ns4p,organ,firmware_all,0.29,178,3.84
 Program/Bank C/B3 70s Rock.ns4p,organ,fx_defaults,-0.15,4,0.04
 Program/Bank C/B3 70s Rock.ns4p,organ,fx_reverb,0.47,-8,0.24
@@ -1928,6 +1939,7 @@ Program/Bank E/24 Frames J3.ns4p,organ+piano+synth,piano_chain_slew,-3.12,11,3.8
 Program/Bank E/24 Frames J3.ns4p,organ+piano+synth,piano_slew,-3.6,16,4.26
 Program/Bank E/24 Frames J3.ns4p,organ+piano+synth,synth_filter_gain,1.79,-30,1.9
 Program/Bank E/24 Frames J3.ns4p,organ+piano+synth,synth_fw_adr_law,-0.26,7,0.32
+Program/Bank E/B3 Squabble.ns4p,organ+piano,b3_tail_off,-2.33,965,14.3
 Program/Bank E/B3 Squabble.ns4p,organ+piano,firmware_all,6.25,391,24.61
 Program/Bank E/B3 Squabble.ns4p,organ+piano,fx_defaults,-0.32,10,0.21
 Program/Bank E/B3 Squabble.ns4p,organ+piano,fx_reverb,0.29,-7,0.14
@@ -1950,6 +1962,7 @@ Program/Bank E/Brass and Wind.ns4p,piano+synth,fx_reverb,0.4,-21,0.43
 Program/Bank E/Brass and Wind.ns4p,piano+synth,fx_reverb_mix,0.43,-8,0.26
 Program/Bank E/Brass and Wind.ns4p,piano+synth,sample_pitch_fw,-0.05,-14,0.46
 Program/Bank E/Brass and Wind.ns4p,piano+synth,synth_fw_adr_law,-0.96,0,0.05
+Program/Bank E/Church Layer 1.ns4p,organ+piano+synth,b3_tail_off,-0.57,180,10.15
 Program/Bank E/Church Layer 1.ns4p,organ+piano+synth,firmware_all,2.19,282,12.47
 Program/Bank E/Church Layer 1.ns4p,organ+piano+synth,fx_defaults,-0.25,7,0.17
 Program/Bank E/Church Layer 1.ns4p,organ+piano+synth,fx_reverb,0.41,-9,0.27
@@ -2109,6 +2122,7 @@ Program/Bank E/Topliner.ns4p,piano+synth,synth_filter_gain,0.95,-11,1.3
 Program/Bank E/Topliner.ns4p,piano+synth,synth_fw_adr_law,-0.22,-13,0.55
 Program/Bank E/Topliner.ns4p,piano+synth,synth_fw_env_law,0.45,42,4.19
 Program/Bank E/Topliner.ns4p,piano+synth,synth_oracle,0.28,-7,0.53
+Program/Bank E/Vibra-Spin Whl.ns4p,organ+synth,b3_tail_off,1.33,466,6.63
 Program/Bank E/Vibra-Spin Whl.ns4p,organ+synth,firmware_all,8.88,864,8.49
 Program/Bank E/Vibra-Spin Whl.ns4p,organ+synth,fx_defaults,-0.0,14,0.2
 Program/Bank E/Vibra-Spin Whl.ns4p,organ+synth,fx_mod_fx_laws,-0.0,26,2.65
@@ -2144,6 +2158,7 @@ Program/Bank F/Analog PWM.ns4p,synth,synth_fw_adr_law,-1.22,-11,3.45
 Program/Bank F/Analog PWM.ns4p,synth,synth_fw_env_law,0.29,20,5.58
 Program/Bank F/Analog PWM.ns4p,synth,synth_oracle,-7.96,0,0.0
 Program/Bank F/Analog PWM.ns4p,synth,synth_settled_rates,-0.14,-10,3.23
+Program/Bank F/B3 Praise Bass.ns4p,organ+synth,b3_tail_off,-2.14,54,7.67
 Program/Bank F/B3 Praise Bass.ns4p,organ+synth,firmware_all,2.33,101,12.03
 Program/Bank F/B3 Praise Bass.ns4p,organ+synth,fx_defaults,-0.17,1,0.07
 Program/Bank F/B3 Praise Bass.ns4p,organ+synth,fx_reverb,0.66,-3,0.28
@@ -2336,6 +2351,7 @@ Program/Bank A/Aeon Pad Whl.ns4p,synth,synth_oracle,-5.98,72,1.72
 Program/Bank A/Aeon Pad Whl.ns4p,synth,synth_settled_rates,-0.33,22,0.77
 Program/Bank A/Aeon Pad Whl.ns4p,synth,synth_stage3,-2.06,33,1.44
 Program/Bank A/B3 Jazz Split.ns4p,organ+piano+synth,b3_percussion_gain,-1.48,9,1.49
+Program/Bank A/B3 Jazz Split.ns4p,organ+piano+synth,b3_tail_off,-4.47,124,8.63
 Program/Bank A/B3 Jazz Split.ns4p,organ+piano+synth,firmware_all,2.44,96,12.18
 Program/Bank A/B3 Jazz Split.ns4p,organ+piano+synth,fx_defaults,-0.22,4,0.1
 Program/Bank A/B3 Jazz Split.ns4p,organ+piano+synth,fx_reverb,0.26,0,0.16
@@ -2344,6 +2360,7 @@ Program/Bank A/B3 Jazz Split.ns4p,organ+piano+synth,leslie_firmware,-4.01,5,15.9
 Program/Bank A/B3 Jazz Split.ns4p,organ+piano+synth,organ_level_chain,-11.03,1,11.09
 Program/Bank A/B3 Jazz Split.ns4p,organ+piano+synth,tone_firmware,2.1,95,12.12
 Program/Bank A/B3 Shade.ns4p,organ+piano,b3_percussion_gain,-1.18,15,1.14
+Program/Bank A/B3 Shade.ns4p,organ+piano,b3_tail_off,-2.19,145,6.55
 Program/Bank A/B3 Shade.ns4p,organ+piano,firmware_all,3.97,115,19.12
 Program/Bank A/B3 Shade.ns4p,organ+piano,fx_reverb,0.4,-0,0.56
 Program/Bank A/B3 Shade.ns4p,organ+piano,fx_reverb_mix,0.33,-8,0.37
@@ -2523,6 +2540,7 @@ Program/Bank A/Vintage Vox J3.ns4p,organ,organ_level_chain,-6.7,1,0.14
 Program/Bank A/Vintage Vox J3.ns4p,organ,tone_b3wheels,9.72,-181,5.74
 Program/Bank A/Vintage Vox J3.ns4p,organ,tone_firmware,9.72,-181,5.74
 Program/Bank B/B3 Bassline.ns4p,organ+piano,b3_percussion_gain,-1.41,-64,1.65
+Program/Bank B/B3 Bassline.ns4p,organ+piano,b3_tail_off,-1.47,83,8.26
 Program/Bank B/B3 Bassline.ns4p,organ+piano,firmware_all,3.43,211,14.33
 Program/Bank B/B3 Bassline.ns4p,organ+piano,fx_defaults,-0.27,4,0.17
 Program/Bank B/B3 Bassline.ns4p,organ+piano,fx_reverb,0.53,-4,0.23
@@ -3102,6 +3120,7 @@ Program/Bank E/Affection Whl.ns4p,piano+synth,piano_slew,-6.53,210,7.33
 Program/Bank E/Affection Whl.ns4p,piano+synth,piano_timbre_gain,-0.81,27,0.39
 Program/Bank E/Affection Whl.ns4p,piano+synth,synth_fw_adr_law,0.22,40,0.62
 Program/Bank E/Affection Whl.ns4p,piano+synth,synth_settled_rates,0.06,12,0.18
+Program/Bank E/B3 Synth Layer.ns4p,organ+piano+synth,b3_tail_off,-1.32,115,9.19
 Program/Bank E/B3 Synth Layer.ns4p,organ+piano+synth,firmware_all,5.17,69,13.07
 Program/Bank E/B3 Synth Layer.ns4p,organ+piano+synth,fx_defaults,-0.1,11,0.19
 Program/Bank E/B3 Synth Layer.ns4p,organ+piano+synth,fx_reverb,0.42,0,0.31

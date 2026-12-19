@@ -37,7 +37,9 @@ pub const VARIANTS: &[Variant] = &[
         "MIXED",
     ),
     v("tone_vox", "organ", &["--tone-source", "vox"], "MIXED"),
-    v("b3_tail", "organ", &["--b3-tail", "on"], "MIXED"),
+    // The organ constructor starts with the tail on (`organ/mod.rs`), so `--b3-tail on` is the default
+    // itself; the audited ablation is `off`.
+    v("b3_tail_off", "organ", &["--b3-tail", "off"], "MIXED"),
     v(
         "b3_percussion_gain",
         "organ",
@@ -115,7 +117,9 @@ pub const VARIANTS: &[Variant] = &[
     v(
         "synth_res_smooth",
         "synth",
-        &["--synth-res-smooth"],
+        // Main made `--synth-res-smooth` a default after the sweep, so the variant is the
+        // ablation now; the recorded 0-moved result is for the opt-in on the old default.
+        &["--legacy-synth-res-smooth"],
         "MIXED",
     ),
     v("synth_oracle", "synth", &["--synth-oracle"], "MIXED"),
@@ -202,7 +206,17 @@ const fn v(
 impl Variant {
     /// The engine options of this variant: the default plus its flags.
     pub fn options(&self) -> Result<FirmwareOptions, String> {
-        let args: Vec<String> = self.args.iter().map(|s| (*s).to_string()).collect();
+        self.options_on(&[])
+    }
+
+    /// The options of this variant on top of the base flags `base` (the variant's flags come
+    /// last, so they win), so a delta against that base differs by this flag only.
+    pub fn options_on(&self, base: &[String]) -> Result<FirmwareOptions, String> {
+        let args: Vec<String> = base
+            .iter()
+            .cloned()
+            .chain(self.args.iter().map(|s| (*s).to_string()))
+            .collect();
         FirmwareOptions::from_args(&args)
     }
 }
@@ -232,6 +246,16 @@ mod tests {
                 var.id
             );
         }
+    }
+
+    #[test]
+    fn options_on_keeps_the_base_flags_and_adds_only_the_variant() {
+        let base = vec!["--legacy-fx-rate".to_string()];
+        let var = VARIANTS.iter().find(|v| v.id == "piano_slew").unwrap();
+        let o = var.options_on(&base).unwrap();
+        assert!(!o.fx_rate_match, "the base's legacy FX rate must survive");
+        assert!(o.piano_slew);
+        assert!(var.options().unwrap().fx_rate_match);
     }
 
     #[test]

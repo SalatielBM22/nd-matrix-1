@@ -259,7 +259,7 @@ fn main() -> Result<(), String> {
             Err(p) => json!({ "panic": p }),
         };
         if let Ok(base) = &base {
-            let results = run_parallel(&variants, jobs, |v| match v.options() {
+            let results = run_parallel(&variants, jobs, |v| match v.options_on(&base_args) {
                 Ok(o) => compared_json(base, &case.run(&o, FS, velocity)),
                 Err(e) => json!({ "error": e }),
             });
