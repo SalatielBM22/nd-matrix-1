@@ -36,6 +36,7 @@ pub mod touch_curve;
 pub mod velocity_curve;
 pub mod velocity_level;
 
+mod audio_decode;
 #[cfg(test)]
 mod bus_gap;
 mod extra_voice;
@@ -376,7 +377,7 @@ impl NpnoSound {
                 idx
             } else {
                 let wav_bytes = load_sample(&full_path)?;
-                let (sample_rate, pcm) = parse_wav_mono(&wav_bytes)?;
+                let (sample_rate, pcm) = audio_decode::parse_audio_mono(&wav_bytes)?;
                 // SFZ loops only for `loop_mode=loop_continuous|loop_sustain` (`sfz.rs`).
                 let points = reg.loop_points(pcm.len());
                 let idx = strokes.len();
@@ -433,7 +434,7 @@ impl NpnoSound {
         })
     }
 
-    /// Loads an SFZ file and its referenced WAV multisamples from disk into RAM.
+    /// Loads an SFZ file and its referenced WAV or FLAC multisamples from disk into RAM.
     pub fn from_sfz_path(sfz_path: &Path) -> Result<Self, String> {
         let text = std::fs::read_to_string(sfz_path)
             .map_err(|e| format!("failed to read SFZ {}: {e}", sfz_path.display()))?;
