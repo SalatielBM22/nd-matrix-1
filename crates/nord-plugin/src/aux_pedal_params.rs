@@ -10,7 +10,6 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use nih_plug::prelude::*;
 use nord_core::engine::{
     AuxVelocityCurve, ControlFunc, FootSwitchFunc, RightPedal, RotorFunc, Stage4Engine, SwellFunc,
-    TripleFunc,
 };
 
 /// Number of engine layers (Organ A/B, Piano A/B, Synth A/B/C).
@@ -112,7 +111,7 @@ impl Default for PedalBank {
             right: int("Sustain Pedal Function", 0, 0, 2),
             rotor_func: int("Rotor Pedal Function", 0, 0, 1),
             rotor: BoolParam::new("Rotor Pedal", false),
-            foot_func: int("Foot Switch Function", 0, 0, 9),
+            foot_func: int("Foot Switch Function", 0, 0, 4),
             foot: BoolParam::new("Foot Switch", false),
             layers: std::array::from_fn(|i| PedalLayerParams::new(i >= 2)),
             last_swell: AtomicU32::new(1.0f32.to_bits()),
@@ -184,12 +183,6 @@ impl PedalBank {
             2 => FootSwitchFunc::LayerSceneToggle,
             3 => FootSwitchFunc::RotorHold,
             4 => FootSwitchFunc::RotorToggle,
-            // Appended after the first five so saved sessions keep their meaning.
-            5 => FootSwitchFunc::Triple(TripleFunc::Pump),
-            6 => FootSwitchFunc::Triple(TripleFunc::MstClkTap),
-            7 => FootSwitchFunc::Triple(TripleFunc::SynthVibrato),
-            8 => FootSwitchFunc::Triple(TripleFunc::ProgramUp),
-            9 => FootSwitchFunc::Triple(TripleFunc::ProgramDown),
             _ => FootSwitchFunc::Off,
         };
         p.swell_gain = self.swell_gain.value();

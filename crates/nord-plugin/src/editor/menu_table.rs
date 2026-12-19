@@ -227,8 +227,6 @@ impl Resolved {
                 2 => 2.0,
                 8 => 3.0,
                 9 => 4.0,
-                // Pump .. Program Down: host values 5..=9 (appended, see `aux_pedal_params`).
-                3..=7 => (i + 2) as f32,
                 _ => 0.0,
             },
         }
@@ -251,7 +249,6 @@ impl Resolved {
                 0..=2 => n,
                 3 => 8,
                 4 => 9,
-                5..=9 => n - 2,
                 _ => return None,
             },
         };
