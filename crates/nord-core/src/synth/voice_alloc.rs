@@ -173,6 +173,7 @@ impl SynthLayer {
             strip: self.new_strip_voice(super::fw_velocity::key_byte(vel_norm)),
             sample_zone_idx,
             sample_pos: sample_start,
+            uni_sample_pos: [sample_start; 4],
             sample_step,
             sample_lp_state: 0.0,
             sample_lp_state_right: 0.0,

@@ -213,6 +213,8 @@ mod tests_resonance;
 #[cfg(test)]
 mod tests_sample_pitch;
 #[cfg(test)]
+mod tests_sample_unison;
+#[cfg(test)]
 mod tests_sample_velocity;
 #[cfg(test)]
 mod tests_strip;

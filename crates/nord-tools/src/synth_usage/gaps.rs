@@ -93,8 +93,8 @@ pub const GAPS: &[Gap] = &[
         test: |l| l.is("osc.mode", "Analog") && unison_on(l) && !va_path(l) },
     Gap { id: "G03", title: "Unison level 3 to 6 dB low on the VA and WAVE paths", audibility: 4,
         test: |l| unison_on(l) && va_path(l) },
-    Gap { id: "G04", title: "Unison ignored on SAMPLES and FM layers", audibility: 4,
-        test: |l| unison_on(l) && l.any("osc.mode", &["Sample", "Fm"]) },
+    Gap { id: "G04", title: "Unison ignored on FM layers (SAMPLES unison is rendered)", audibility: 4,
+        test: |l| unison_on(l) && l.is("osc.mode", "Fm") },
     Gap { id: "G05", title: "Filter type LP+HP (raw 3) plays as LP12", audibility: 5,
         test: |l| l.is("filter.on", "on") && l.is("filter.type_raw", "3") },
     Gap { id: "G06", title: "Resonance knob scaled by 0.95: peak Q several times too low at high settings (fixed in the engine, population only)", audibility: 3,
@@ -200,7 +200,9 @@ mod tests {
         ]);
         assert!(va.contains(&"G03") && !va.contains(&"G02"));
         let sample = hits(&[("osc.mode", "Sample"), ("unison", "3")]);
-        assert!(sample.contains(&"G04"));
+        assert!(!sample.contains(&"G04"), "SAMPLES unison is rendered");
+        let fm = hits(&[("osc.mode", "Fm"), ("unison", "3")]);
+        assert!(fm.contains(&"G04"));
         assert!(!hits(&[("osc.mode", "Sample"), ("unison", "0")]).contains(&"G04"));
     }
 
