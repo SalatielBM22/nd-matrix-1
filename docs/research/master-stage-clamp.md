@@ -64,7 +64,7 @@ Commands: `python tools/ns4_dsp_images.py target/fw_unpacked/bank0_CODE.bin --ou
 | Check | Result |
 |---|---|
 | `python tools/fx_input_path.py target/m68/img/FX/core1_sram.bin dac --level 0.5` and `--level 4.0` | both `0x7FDF3B80` = 0.999000 of 2^31 (VERIFIED, v1.68; `0.25` gives `0x40000000`) |
-| Master stage listing `0x2450AA..0x245140` (pc `0x12284C`) | `F9 = g`, `F10 = 4 g`; eight output words `0xC04D8, DA, DC, DE, E0, E2, E4, E6` each `* g`, then `CLIP BY F10`: all four stereo pairs |
+| Master stage listing `0x245098..0x245146` (pc `0x12284C`) | `F9 = g`, `F10 = 4 g`; eight output words `0xC04D8, DA, DC, DE, E0, E2, E4, E6` each `* g`, then `CLIP BY F10`: all four stereo pairs |
 | DAC loop `0x242648` (pc `0x121324`) | `LCNTR = 4`, each pass `F0 = F0 + F0`, `CLIP BY 0.999` (`0x3F7FBE77`), `FIX`: four stereo pairs |
 | Writers of `0xC04D8..0xC04E6` | only the bus sum (`0x244FC0..0x245060`: minus three buffers `0xC2882`, `0xC2872`, `0xC04C0` and the matching E-side set), the master stage and the DAC loop. No envelope, no log or exp gain computer between them |
 | `LOGB` / `SCALB` in the FX image | one `LOGB` at `0x240CC0` (pc `0x120660`), inside the peak-follower of the FX compressor row (`MAX(ABS ...)` chain), the ported Master Compressor, not a stage after the bus sum |

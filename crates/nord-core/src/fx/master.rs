@@ -103,7 +103,12 @@ impl MasterBus {
     /// The constant 1.0 against 0.999 and the position of the trim are ASSUMED (D338).
     #[inline]
     pub fn hard_clip(x: f32) -> f32 {
-        x.clamp(-1.0, 1.0)
+        // The firmware FX input maps NaN and Inf to 0 before the master stage (D39).
+        if x.is_finite() {
+            x.clamp(-1.0, 1.0)
+        } else {
+            0.0
+        }
     }
 
     /// Post-DAC Burr-Brown PCM1791A + NJM4580M stage:
@@ -126,6 +131,8 @@ mod tests {
         assert_eq!(MasterBus::hard_clip(3.0), 1.0);
         assert_eq!(MasterBus::hard_clip(-2.5), -1.0);
         assert_eq!(MasterBus::hard_clip(0.25), 0.25);
+        assert_eq!(MasterBus::hard_clip(f32::NAN), 0.0);
+        assert_eq!(MasterBus::hard_clip(f32::INFINITY), 0.0);
     }
 
     fn drive(bus: &mut MasterBus) -> Vec<[f32; 2]> {
