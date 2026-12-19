@@ -16,13 +16,13 @@ parent: ns4-4qrk
 **Acceptance Criteria**
 - [ ] LLE or firmware run that fixes the receiver scale between the SMP stream and the DAC (not done: the missing +13 dB stage is the follow-up; OQ20 narrowed)
 - [x] Clips reconciled by replay velocity: the +8.5 dB was uniform 100; six clips at played velocities within 3.4 dB
-- [x] Decision recorded in DECISIONS.md (D329), OQ20 narrowed
+- [x] Decision recorded in DECISIONS.md (D331), OQ20 narrowed
 
 **Out of Scope**: pedal and Touch laws (already default).
 
 ## Summary of Changes
 
-- [piano-level-decomposition](../docs/research/piano-level-decomposition.md): stage table, six-clip numbers, guard verdicts; D329 (no default flips, 0 of 384 programs move).
+- [piano-level-decomposition](../docs/research/piano-level-decomposition.md): stage table, six-clip numbers, guard verdicts; D331 (no default flips, 0 of 384 programs move).
 - `tools/piano_level_guard.py` + tests: the D22 guard for piano level flips; `docs/research/data/piano-level-clips.json`.
 - Audit doc, OQ20 and `docs/specs/piano-engine.md` corrected.
 - Follow-up: the +13 dB stage between the SMP gain words and the DAC.

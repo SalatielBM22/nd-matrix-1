@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regression guard for a piano level default flip (D22, D329).
+"""Regression guard for a piano level default flip (D22, D331).
 
 Reads ``tools/emu_vs_hw.py --out`` results of the piano hardware clips (replayed at the transcribed
 velocities, ``--events-from transkun``) and compares one variant with the ``default`` variant:

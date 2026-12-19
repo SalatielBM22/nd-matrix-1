@@ -115,10 +115,50 @@ pub fn group_of(id: &str) -> Option<Group> {
     })
 }
 
+/// Bit of a `Levels` parameter in the per-parameter moved mask (D328): master level, master
+/// compressor, then the seven layer levels in engine order.
+pub const LEVEL_MASTER: u32 = 1;
+pub const LEVEL_COMPRESSOR: u32 = 1 << 1;
+/// Bit of layer level `i` (engine order: organ A/B, piano A/B, synth A/B/C).
+pub const fn level_layer_bit(i: usize) -> u32 {
+    1 << (2 + i)
+}
+pub const LEVEL_LAYERS: u32 = 0x7F << 2;
+
+/// Moved-mask bit of a `Levels` parameter id, `0` for every other id.
+pub fn level_bit(id: &str) -> u32 {
+    match id {
+        "master_level" => LEVEL_MASTER,
+        "master_compressor" => LEVEL_COMPRESSOR,
+        "organ_a_level" => level_layer_bit(0),
+        "organ_b_level" => level_layer_bit(1),
+        "piano_a_level" => level_layer_bit(2),
+        "piano_b_level" => level_layer_bit(3),
+        "synth_a_level" => level_layer_bit(4),
+        "synth_b_level" => level_layer_bit(5),
+        "synth_c_level" => level_layer_bit(6),
+        _ => 0,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::params::Stage4Params;
+
+    #[test]
+    fn level_bits_cover_exactly_the_levels_group() {
+        use nih_plug::prelude::Params;
+        let p = Stage4Params::default();
+        let mut all = 0;
+        for (id, _, _) in p.param_map() {
+            let b = level_bit(&id);
+            assert_eq!(b != 0, group_of(&id) == Some(Group::Levels), "{id}");
+            assert_eq!(all & b, 0, "{id} reuses a bit");
+            all |= b;
+        }
+        assert_eq!(all, LEVEL_MASTER | LEVEL_COMPRESSOR | LEVEL_LAYERS);
+    }
     use nih_plug::prelude::Params;
 
     #[test]

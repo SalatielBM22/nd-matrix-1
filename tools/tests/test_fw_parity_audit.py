@@ -251,3 +251,72 @@ def test_main_table_merges_inventory_and_hardware_gaps(tmp_path):
     assert row["scope"] == "synth" and row["hw_clips"]["c"]["d_score"] == 1.0
     assert "stress_11_notes_v127" in json.loads(out.read_text())["health"]
     assert csv.read_text().splitlines()[1].startswith("p1,piano+synth,flag_a,4.0")
+
+
+def test_percentile_is_nearest_rank_at_integral_ranks():
+    xs = [float(i) for i in range(1, 21)]
+    assert fa.percentile(xs, 0.95) == 19.0
+    assert fa.percentile(xs, 1.0) == 20.0
+    assert fa.percentile(xs, 0.0) == 1.0
+    assert fa.percentile([], 0.5) == 0.0
+
+
+def test_rate_and_velocity_rows_report_panics_and_health_of_failed_renders():
+    ps = [prog("p1", 2.0, 0), prog("p2", 2.0, 0)]
+    ps[0]["rates"]["44100"] = {"panic": "boom"}
+    ps[1]["rates"]["44100"]["non_finite"] = 3
+    ps[0]["velocities"]["40"] = {"panic": "boom"}
+    r = fa.rate_rows(ps)[0]
+    assert (r["panics"], r["non_finite_renders"], r["programs"]) == (1, 1, 1)
+    v = {(x["family"], x["velocity"]): x for x in fa.velocity_rows(ps)}
+    assert v[("piano+synth", 40)]["panics"] == 1
+
+
+def test_velocity_row_survives_when_every_render_panicked():
+    ps = [prog("p1", 2.0, 0)]
+    ps[0]["velocities"]["40"] = {"panic": "boom"}
+    row = [x for x in fa.velocity_rows(ps) if x["velocity"] == 40][0]
+    assert row["panics"] == 1 and row["median_d_rms_db"] is None
+
+
+def test_hw_spec_gives_a_mixed_clip_the_scopes_of_every_family():
+    segs = {
+        "segments": [
+            {
+                "id": "m",
+                "entry": "e",
+                "engine": "organ Pipe2 (+ synth section on)",
+                "at_s": 1,
+                "duration_s": 2,
+                "variants": [],
+            },
+        ]
+    }
+    variants = [
+        {"id": "tone", "scope": "organ", "args": ["--a"]},
+        {"id": "env", "scope": "synth", "args": ["--b"]},
+        {"id": "slew", "scope": "piano", "args": ["--c"]},
+    ]
+    labels = [v["label"] for v in fa.hw_spec(segs, variants, ["m"])["segments"][0]["variants"]]
+    assert labels == ["default", "tone", "env"]
+
+
+def test_table_keeps_the_full_primary_health_and_quotes_csv_fields(tmp_path):
+    p = prog('Program/Bank A/Keys, "Pad".ns4p', 4.0, 0)
+    p["base"]["non_finite"] = 2
+    sweep = tmp_path / "s.jsonl"
+    sweep.write_text(json.dumps(p) + "\n", encoding="utf-8")
+    var = tmp_path / "v.json"
+    var.write_text(json.dumps([{"id": "flag_a", "scope": "synth", "args": [], "evidence": "X"}]))
+    out, csv_path = tmp_path / "t.json", tmp_path / "t.csv"
+    assert (
+        fa.main(
+            ["table", str(sweep), "--variants", str(var), "--out", str(out), "--csv", str(csv_path)]
+        )
+        == 0
+    )
+    assert json.loads(out.read_text())["health"]["primary_sweep"]["non_finite"] == [p["entry"]]
+    import csv as _csv
+
+    rows = list(_csv.reader(csv_path.read_text().splitlines()))
+    assert len(rows[1]) == 6 and rows[1][0] == p["entry"]

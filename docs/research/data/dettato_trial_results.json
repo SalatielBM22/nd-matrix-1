@@ -1,0 +1,389 @@
+{
+ "note": "Numbers only. Dettato 2.0.1 (commit 097b0bd3), CPU, weights revisions in dettato-trial.md. Score = emu_vs_hw gap_score (lower is better).",
+ "boxxx_onset_f1_vs_87_confirmed": {
+  "transkun_tol50ms_pitch": {
+   "tp": 12,
+   "n_ref": 87,
+   "n_est": 85,
+   "precision": 0.141,
+   "recall": 0.138,
+   "f1": 0.14
+  },
+  "dettato_tol50ms_pitch": {
+   "tp": 8,
+   "n_ref": 87,
+   "n_est": 120,
+   "precision": 0.067,
+   "recall": 0.092,
+   "f1": 0.077
+  },
+  "transkun_tol50ms_pitchless": {
+   "tp": 18,
+   "n_ref": 87,
+   "n_est": 85,
+   "precision": 0.212,
+   "recall": 0.207,
+   "f1": 0.209
+  },
+  "dettato_tol50ms_pitchless": {
+   "tp": 20,
+   "n_ref": 87,
+   "n_est": 120,
+   "precision": 0.167,
+   "recall": 0.23,
+   "f1": 0.193
+  },
+  "transkun_tol100ms_pitch": {
+   "tp": 24,
+   "n_ref": 87,
+   "n_est": 85,
+   "precision": 0.282,
+   "recall": 0.276,
+   "f1": 0.279
+  },
+  "dettato_tol100ms_pitch": {
+   "tp": 20,
+   "n_ref": 87,
+   "n_est": 120,
+   "precision": 0.167,
+   "recall": 0.23,
+   "f1": 0.193
+  },
+  "transkun_tol100ms_pitchless": {
+   "tp": 35,
+   "n_ref": 87,
+   "n_est": 85,
+   "precision": 0.412,
+   "recall": 0.402,
+   "f1": 0.407
+  },
+  "dettato_tol100ms_pitchless": {
+   "tp": 36,
+   "n_ref": 87,
+   "n_est": 120,
+   "precision": 0.3,
+   "recall": 0.414,
+   "f1": 0.348
+  }
+ },
+ "boxxx_offset_sweep_50ms": {
+  "transkun_pitch": {
+   "best_f1": 0.221,
+   "offset_s": -0.04
+  },
+  "transkun_pitchless": {
+   "best_f1": 0.372,
+   "offset_s": -0.06
+  },
+  "dettato_pitch": {
+   "best_f1": 0.203,
+   "offset_s": -0.06
+  },
+  "dettato_pitchless": {
+   "best_f1": 0.348,
+   "offset_s": -0.1
+  }
+ },
+ "clips": [
+  {
+   "id": "zq_felt",
+   "engine": "piano",
+   "at_s": 50,
+   "duration_s": 30,
+   "audio_s": 30,
+   "cpu_s": 116,
+   "tracks": {
+    "piano": 94
+   },
+   "notes_transkun": 98,
+   "notes_dettato_pitched": 94,
+   "onset_f1_dettato_vs_transkun_50ms": 0.969,
+   "onset_f1_dettato_vs_transkun_100ms": 0.969,
+   "onset_f1_dettato_vs_transkun_50ms_pitchless": 0.979,
+   "score_transkun_replay_velocities": 4.55,
+   "score_dettato_replay_velocities": 5.22,
+   "score_transkun_vel88": 2.78,
+   "score_dettato_vel88": 3.53
+  },
+  {
+   "id": "zq_white",
+   "engine": "piano",
+   "at_s": 228,
+   "duration_s": 25,
+   "audio_s": 25,
+   "cpu_s": 57,
+   "tracks": {
+    "piano": 50
+   },
+   "notes_transkun": 50,
+   "notes_dettato_pitched": 50,
+   "onset_f1_dettato_vs_transkun_50ms": 1.0,
+   "onset_f1_dettato_vs_transkun_100ms": 1.0,
+   "onset_f1_dettato_vs_transkun_50ms_pitchless": 1.0,
+   "score_transkun_replay_velocities": 1.5,
+   "score_dettato_replay_velocities": 2.14,
+   "score_transkun_vel88": 0.93,
+   "score_dettato_vel88": 0.98
+  },
+  {
+   "id": "zq_pearl",
+   "engine": "piano",
+   "at_s": 270,
+   "duration_s": 13,
+   "audio_s": 13,
+   "cpu_s": 124,
+   "tracks": {
+    "piano": 45
+   },
+   "notes_transkun": 46,
+   "notes_dettato_pitched": 45,
+   "onset_f1_dettato_vs_transkun_50ms": 0.989,
+   "onset_f1_dettato_vs_transkun_100ms": 0.989,
+   "onset_f1_dettato_vs_transkun_50ms_pitchless": 0.989,
+   "score_transkun_replay_velocities": 2.72,
+   "score_dettato_replay_velocities": 2.13,
+   "score_transkun_vel88": 1.98,
+   "score_dettato_vel88": 1.59
+  },
+  {
+   "id": "zq_midnight",
+   "engine": "piano",
+   "at_s": 809,
+   "duration_s": 13,
+   "audio_s": 13,
+   "cpu_s": 36,
+   "tracks": {
+    "piano": 48
+   },
+   "notes_transkun": 47,
+   "notes_dettato_pitched": 48,
+   "onset_f1_dettato_vs_transkun_50ms": 0.989,
+   "onset_f1_dettato_vs_transkun_100ms": 0.989,
+   "onset_f1_dettato_vs_transkun_50ms_pitchless": 0.989,
+   "score_transkun_replay_velocities": 5.76,
+   "score_dettato_replay_velocities": 3.56,
+   "score_transkun_vel88": 3.04,
+   "score_dettato_vel88": 2.9
+  },
+  {
+   "id": "zq_velvet",
+   "engine": "piano",
+   "at_s": 986,
+   "duration_s": 26,
+   "audio_s": 26,
+   "cpu_s": 61,
+   "tracks": {
+    "piano": 80
+   },
+   "notes_transkun": 82,
+   "notes_dettato_pitched": 80,
+   "onset_f1_dettato_vs_transkun_50ms": 0.988,
+   "onset_f1_dettato_vs_transkun_100ms": 0.988,
+   "onset_f1_dettato_vs_transkun_50ms_pitchless": 0.988,
+   "score_transkun_replay_velocities": 2.79,
+   "score_dettato_replay_velocities": 3.58,
+   "score_transkun_vel88": 1.18,
+   "score_dettato_vel88": 1.23
+  },
+  {
+   "id": "zq_shimmer",
+   "engine": "piano",
+   "at_s": 1026,
+   "duration_s": 40,
+   "audio_s": 40,
+   "cpu_s": 84,
+   "tracks": {
+    "piano": 129
+   },
+   "notes_transkun": 118,
+   "notes_dettato_pitched": 129,
+   "onset_f1_dettato_vs_transkun_50ms": 0.947,
+   "onset_f1_dettato_vs_transkun_100ms": 0.947,
+   "onset_f1_dettato_vs_transkun_50ms_pitchless": 0.947,
+   "score_transkun_replay_velocities": 1.73,
+   "score_dettato_replay_velocities": 5.36,
+   "score_transkun_vel88": 2.92,
+   "score_dettato_vel88": 2.74
+  },
+  {
+   "id": "zq_b3_chords",
+   "engine": "organ B3",
+   "at_s": 85,
+   "duration_s": 33,
+   "audio_s": 33,
+   "cpu_s": 86,
+   "tracks": {
+    "organ": 109,
+    "electric piano": 41
+   },
+   "notes_transkun": 393,
+   "notes_dettato_pitched": 150,
+   "onset_f1_dettato_vs_transkun_50ms": 0.151,
+   "onset_f1_dettato_vs_transkun_100ms": 0.166,
+   "onset_f1_dettato_vs_transkun_50ms_pitchless": 0.339,
+   "score_transkun_replay_velocities": 3.64,
+   "score_dettato_replay_velocities": 6.11,
+   "score_transkun_vel88": 3.64,
+   "score_dettato_vel88": 6.11
+  },
+  {
+   "id": "zq_b3_jazz",
+   "engine": "organ B3",
+   "at_s": 285,
+   "duration_s": 13,
+   "audio_s": 13,
+   "cpu_s": 33,
+   "tracks": {
+    "electric piano": 35
+   },
+   "notes_transkun": 60,
+   "notes_dettato_pitched": 35,
+   "onset_f1_dettato_vs_transkun_50ms": 0.358,
+   "onset_f1_dettato_vs_transkun_100ms": 0.379,
+   "onset_f1_dettato_vs_transkun_50ms_pitchless": 0.463,
+   "score_transkun_replay_velocities": 10.43,
+   "score_dettato_replay_velocities": 8.88,
+   "score_transkun_vel88": 10.43,
+   "score_dettato_vel88": 8.88
+  },
+  {
+   "id": "zq_b3_shade",
+   "engine": "organ B3",
+   "at_s": 872,
+   "duration_s": 15,
+   "audio_s": 15,
+   "cpu_s": 36,
+   "tracks": {
+    "organ": 71
+   },
+   "notes_transkun": 90,
+   "notes_dettato_pitched": 71,
+   "onset_f1_dettato_vs_transkun_50ms": 0.224,
+   "onset_f1_dettato_vs_transkun_100ms": 0.224,
+   "onset_f1_dettato_vs_transkun_50ms_pitchless": 0.447,
+   "score_transkun_replay_velocities": 7.27,
+   "score_dettato_replay_velocities": 5.01,
+   "score_transkun_vel88": 7.27,
+   "score_dettato_vel88": 5.01
+  },
+  {
+   "id": "zq_b3_oldforest",
+   "engine": "organ B3",
+   "at_s": 1264,
+   "duration_s": 12,
+   "audio_s": 12,
+   "cpu_s": 29,
+   "tracks": {
+    "synth lead": 56
+   },
+   "notes_transkun": 95,
+   "notes_dettato_pitched": 56,
+   "onset_f1_dettato_vs_transkun_50ms": 0.318,
+   "onset_f1_dettato_vs_transkun_100ms": 0.318,
+   "onset_f1_dettato_vs_transkun_50ms_pitchless": 0.53,
+   "score_transkun_replay_velocities": 5.74,
+   "score_dettato_replay_velocities": 7.41,
+   "score_transkun_vel88": 5.73,
+   "score_dettato_vel88": 7.51
+  },
+  {
+   "id": "zq_vox",
+   "engine": "organ Vox",
+   "at_s": 1432,
+   "duration_s": 10,
+   "audio_s": 10,
+   "cpu_s": 26,
+   "tracks": {
+    "organ": 45
+   },
+   "notes_transkun": 32,
+   "notes_dettato_pitched": 45,
+   "onset_f1_dettato_vs_transkun_50ms": 0.026,
+   "onset_f1_dettato_vs_transkun_100ms": 0.026,
+   "onset_f1_dettato_vs_transkun_50ms_pitchless": 0.805,
+   "score_transkun_replay_velocities": 8.44,
+   "score_dettato_replay_velocities": 1.4,
+   "score_transkun_vel88": 8.44,
+   "score_dettato_vel88": 1.4
+  },
+  {
+   "id": "zq_dualgates",
+   "engine": "synth, 3 layers, arpeggiator patterns",
+   "at_s": 192,
+   "duration_s": 10,
+   "audio_s": 10,
+   "cpu_s": 28,
+   "tracks": {
+    "synth lead": 157
+   },
+   "notes_transkun": 81,
+   "notes_dettato_pitched": 157,
+   "onset_f1_dettato_vs_transkun_50ms": 0.563,
+   "onset_f1_dettato_vs_transkun_100ms": 0.58,
+   "onset_f1_dettato_vs_transkun_50ms_pitchless": 0.622,
+   "score_transkun_replay_velocities": 13.01,
+   "score_dettato_replay_velocities": 15.37,
+   "score_transkun_vel88": 13.01,
+   "score_dettato_vel88": 15.37
+  },
+  {
+   "id": "zq_boxxx",
+   "engine": "piano (electric) + synth, arpeggiator and pattern (kick, hat)",
+   "at_s": 365,
+   "duration_s": 30,
+   "audio_s": 30,
+   "cpu_s": 138,
+   "tracks": {
+    "electric piano": 120,
+    "Drums(drums)": 286
+   },
+   "notes_transkun": 85,
+   "notes_dettato_pitched": 120,
+   "onset_f1_dettato_vs_transkun_50ms": 0.761,
+   "onset_f1_dettato_vs_transkun_100ms": 0.761,
+   "onset_f1_dettato_vs_transkun_50ms_pitchless": 0.771,
+   "score_transkun_replay_velocities": 5.43,
+   "score_dettato_replay_velocities": 4.81,
+   "score_transkun_vel88": 5.4,
+   "score_dettato_vel88": 4.32
+  },
+  {
+   "id": "zq_a11",
+   "engine": "A:11 organ B3 + piano + synth balance (section isolation by edits)",
+   "at_s": 2,
+   "duration_s": 16,
+   "audio_s": 16,
+   "cpu_s": 42,
+   "tracks": {
+    "piano": 57
+   },
+   "notes_transkun": 59,
+   "notes_dettato_pitched": 57,
+   "onset_f1_dettato_vs_transkun_50ms": 0.897,
+   "onset_f1_dettato_vs_transkun_100ms": 0.897,
+   "onset_f1_dettato_vs_transkun_50ms_pitchless": 0.897,
+   "score_transkun_replay_velocities": 2.98,
+   "score_dettato_replay_velocities": 0.8,
+   "score_transkun_vel88": 3.48,
+   "score_dettato_vel88": 2.99
+  }
+ ],
+ "score_aggregate_14_clips": {
+  "score_transkun_replay_velocities": {
+   "mean": 5.43,
+   "median": 4.99
+  },
+  "score_dettato_replay_velocities": {
+   "mean": 5.13,
+   "median": 4.91
+  },
+  "score_transkun_vel88": {
+   "mean": 5.02,
+   "median": 3.56
+  },
+  "score_dettato_vel88": {
+   "mean": 4.61,
+   "median": 3.26
+  }
+ }
+}

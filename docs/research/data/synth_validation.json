@@ -93,6 +93,16 @@
     "stages": "1",
     "p": "table"
    }
+  },
+  {
+   "label": "legacy-lfo",
+   "flags": ["--synth-chain", "strip", "--synth-p", "table", "--legacy-synth-lfo-law"],
+   "ag": {"chain": "strip", "stages": "1", "p": "table", "fw_lfo": "0"}
+  },
+  {
+   "label": "fw-env",
+   "flags": ["--synth-chain", "strip", "--synth-p", "table", "--synth-fw-env-law"],
+   "ag": {"chain": "strip", "stages": "1", "p": "table", "fw_env": "1"}
   }
  ],
  "clips": [

@@ -68,7 +68,7 @@ def committed():
 
 
 def test_committed_clips_default_level_is_within_four_db_at_transcribed_velocities():
-    """VERIFIED (run, D329): the default piano level on six clips at the played velocities."""
+    """VERIFIED (run, D331): the default piano level on six clips at the played velocities."""
     for clip, v in committed().items():
         assert abs(v["default"]["rms_delta_db"]) <= 4.0, clip
 
