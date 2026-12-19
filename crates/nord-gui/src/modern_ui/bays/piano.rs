@@ -57,6 +57,13 @@ pub fn render_piano_bay(
                     let b_active = state.piano_b_active;
                     piano_fx_press(&mut state.fx_focus, &mut state.fx_ui.piano_b, b_active);
                 }
+                super::init_chip(
+                    ui,
+                    audio,
+                    Section::Piano,
+                    modern.kb.focus(Section::Piano),
+                    ACCENT_PIANO,
+                );
                 let piano_solo = (state.piano_a_active || state.piano_b_active)
                     && !state.organ_a_active
                     && !state.organ_b_active
@@ -67,13 +74,7 @@ pub fn render_piano_bay(
                     .on_hover_text("Solo Piano section")
                     .clicked()
                 {
-                    let solo_on = !piano_solo;
-                    state.piano_a_active = true;
-                    state.organ_a_active = !solo_on;
-                    state.synth_a_active = !solo_on;
-                    audio.send_command(AudioCommand::SetLayerActive(0, state.organ_a_active));
-                    audio.send_command(AudioCommand::SetLayerActive(2, state.piano_a_active));
-                    audio.send_command(AudioCommand::SetLayerActive(4, state.synth_a_active));
+                    super::apply_solo(state, audio, Section::Piano);
                 }
             });
         });

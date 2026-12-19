@@ -74,6 +74,13 @@ pub fn render_organ_bay(
                     crate::modern_ui::fx_modes::leave_modes_and_send(state, audio);
                     state.fx_focus = 0;
                 }
+                super::init_chip(
+                    ui,
+                    audio,
+                    Section::Organ,
+                    modern.kb.focus(Section::Organ),
+                    ACCENT_ORGAN,
+                );
                 let organ_solo = (state.organ_a_active || state.organ_b_active)
                     && !state.piano_a_active
                     && !state.piano_b_active
@@ -84,13 +91,7 @@ pub fn render_organ_bay(
                     .on_hover_text("Solo Organ section")
                     .clicked()
                 {
-                    let solo_on = !organ_solo;
-                    state.organ_a_active = true;
-                    state.piano_a_active = !solo_on;
-                    state.synth_a_active = !solo_on;
-                    audio.send_command(AudioCommand::SetLayerActive(0, state.organ_a_active));
-                    audio.send_command(AudioCommand::SetLayerActive(2, state.piano_a_active));
-                    audio.send_command(AudioCommand::SetLayerActive(4, state.synth_a_active));
+                    super::apply_solo(state, audio, Section::Organ);
                 }
             });
         });
