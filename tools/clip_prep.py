@@ -88,12 +88,12 @@ def consensus(
 ) -> dict[str, Any]:
     """Notes (same MIDI number, onset within ``tol``) found by at least ``min_sources`` sources.
 
-    The first source listed supplies the time; the velocity is the median. Pairs with equal
-    onset and pitch class but another octave are counted in ``octave_conflicts`` (not kept).
+    The first source listed supplies the time; the velocity is the median. Unmatched pairs
+    with equal onset and pitch class but another octave are counted in ``octave_conflicts``
+    (not kept).
     """
     names = list(streams)
     kept: list[dict[str, Any]] = []
-    conflicts = 0
     used: dict[str, set[int]] = {n: set() for n in names}
     for i, name in enumerate(names):
         for ai, a in enumerate(streams[name]):
@@ -103,19 +103,56 @@ def consensus(
             used[name].add(ai)
             for other in names[i + 1 :]:
                 for bi, b in enumerate(streams[other]):
-                    if bi in used[other] or abs(b["onset_s"] - a["onset_s"]) > tol:
-                        continue
-                    if b["midi"] == a["midi"]:
-                        used[other].add(bi)
-                        group.append(other)
-                        vels.append(b["velocity"])
-                        break
-                    if (b["midi"] - a["midi"]) % 12 == 0:
-                        conflicts += 1
+                    if bi not in used[other] and b["midi"] == a["midi"]:
+                        if abs(b["onset_s"] - a["onset_s"]) <= tol:
+                            used[other].add(bi)
+                            group.append(other)
+                            vels.append(b["velocity"])
+                            break
             if len(group) >= min_sources:
                 kept.append({**a, "velocity": int(statistics.median(vels)), "sources": group})
     kept.sort(key=lambda e: (e["onset_s"], e["midi"]))
-    return {"events": kept, "octave_conflicts": conflicts}
+    return {"events": kept, "octave_conflicts": _octave_conflicts(streams, kept, tol)}
+
+
+def _octave_conflicts(
+    streams: dict[str, list[dict[str, Any]]], kept: Sequence[dict[str, Any]], tol: float
+) -> int:
+    """Pairs of notes from two sources, both outside every kept note, one pitch class apart octaves.
+
+    A note that matched elsewhere never counts (C4 and C5 sounding together), and each note is
+    paired at most once, so the count does not depend on the order of the sources.
+    """
+    names = list(streams)
+    free = {
+        n: [
+            e
+            for e in streams[n]
+            if not any(
+                n in k["sources"]
+                and k["midi"] == e["midi"]
+                and abs(k["onset_s"] - e["onset_s"]) <= tol
+                for k in kept
+            )
+        ]
+        for n in names
+    }
+    count = 0
+    for i, n1 in enumerate(names):
+        for n2 in names[i + 1 :]:
+            taken: set[int] = set()
+            for a in free[n1]:
+                for bi, b in enumerate(free[n2]):
+                    if (
+                        bi not in taken
+                        and abs(b["onset_s"] - a["onset_s"]) <= tol
+                        and b["midi"] != a["midi"]
+                        and (b["midi"] - a["midi"]) % 12 == 0
+                    ):
+                        taken.add(bi)
+                        count += 1
+                        break
+    return count
 
 
 def range_report(scores: dict[str, float], max_spread: float = MAX_SPREAD) -> dict[str, Any]:

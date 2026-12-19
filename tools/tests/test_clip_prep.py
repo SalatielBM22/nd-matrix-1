@@ -133,3 +133,15 @@ def test_cli_pack_and_report(tmp_path, capsys):
         )
     cp.main(["report", f"a={tmp_path / 'a.json'}", f"b={tmp_path / 'b.json'}"])
     assert json.loads(capsys.readouterr().out.splitlines()[-1])["unreliable"] is True
+
+
+def test_octave_conflict_ignores_notes_that_matched_elsewhere():
+    """C4 and C5 sound together in `a`; `b` has only C5, which matches: no conflict."""
+    out = cp.consensus({"a": [ev(60, 1.0), ev(72, 1.0)], "b": [ev(72, 1.01)]}, tol=0.05)
+    assert [e["midi"] for e in out["events"]] == [72] and out["octave_conflicts"] == 0
+
+
+def test_octave_conflict_counts_each_unmatched_pair_once():
+    a = [ev(60, 1.0), ev(62, 2.0)]
+    b = [ev(72, 1.0), ev(50, 2.0)]
+    assert cp.consensus({"a": a, "b": b}, tol=0.05)["octave_conflicts"] == 2

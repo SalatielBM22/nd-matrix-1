@@ -74,3 +74,40 @@ python tools/clip_prep.py pack --clip zq_boxxx --program-json boxxx.json --confi
 python tools/emu_vs_hw.py --video z0UQuhlwkWI.mkv --backup <backup>.ns4b --ns4 target/release/ns4.exe --spec spec.json --workdir W --events-from dettato:.reference/dettato-trial/out --dettato-velocity quantile --out res.json
 python tools/clip_prep.py report transkun=res_tk.json dettato=res_dt.json
 ```
+
+## 7. Three-way run: Transkun, Dettato, MuScriptor and the pack (14 clips)
+
+Checked 2026-12-19. Added on request: does the pack beat the best single source? Same 14 clips, same engine (ns4 from origin/main 8dac58e02). MuScriptor medium (CC BY-NC weights, local install, drums dropped) has no velocity, so **every source replays at uniform velocity 88**. Gap score, lower is better, one run per clip and source. Numbers: `data/clip_prep_three_way.json`. Pack = `consensus` (a note two of three sources agree on, same pitch, onset within 50 ms) and, on the two arp clips, `held_keys`.
+
+| Clip | Type | Transkun | Dettato | MuScriptor | Consensus | Held keys |
+|---|---|---|---|---|---|---|
+| felt | key | 2.78 | 3.53 | 2.27 | 3.72 | |
+| white | key | 0.93 | 0.98 | 1.00 | 0.90 | |
+| pearl | key | 1.98 | 1.59 | 1.45 | 1.98 | |
+| midnight | key | 3.04 | 2.90 | 3.37 | 3.11 | |
+| velvet | key | 1.18 | 1.23 | 1.50 | 0.98 | |
+| shimmer | key | 2.92 | 2.74 | 3.15 | 2.66 | |
+| a11 | key | 3.48 | 2.99 | 3.59 | 2.89 | |
+| b3_oldforest | key | 5.73 | 7.51 | 8.71 | 5.63 | |
+| b3_chords | organ | 3.64 | 6.11 | 4.46 | 2.40 | |
+| b3_jazz | organ | 10.43 | 8.88 | 6.38 | 8.87 | |
+| b3_shade | organ | 7.27 | 5.01 | 4.67 | 6.30 | |
+| vox | organ | 8.44 | 1.40 | 4.18 | 3.31 | |
+| dualgates | arp | 3.57 | 4.70 | 5.85 | 4.91 | 3.34 |
+| boxxx | arp | 5.40 | 4.32 | 5.33 | 5.15 | 4.91 |
+| **mean / median** | | 4.34 / 3.52 | 3.85 / 3.26 | 3.99 / 3.88 | **3.77 / 3.21** | |
+
+Boxxx onset F1 at 50 ms against the 87 fingertip-confirmed keys (with pitch / pitch ignored): Transkun 0.140 / 0.209, Dettato 0.077 / 0.193, MuScriptor 0.095 / 0.171, consensus 0.143 / 0.198. The held-key stream scores 0.926 only because it is built from those 87 notes (circular, not reported as a result). F1 against pressed keys on an arp clip is a diagnostic here, not a score (the hardware arpeggiator makes the onsets).
+
+Pairwise onset F1 between sources (agreement matrix, per clip) is in the JSON. Examples: Vox Transkun-Dettato 0.026, Dettato-MuScriptor 0.583, MuScriptor-consensus 0.864; the three sources agree best on the simple key clips and worst on the organs.
+
+**Does the pack beat the best single source?**
+
+- **Against a fixed source, a little:** consensus has the lowest mean (3.77) and median (3.21). It scores lower than Transkun on 10 of 14 clips, MuScriptor on 10, Dettato on 7 (a 7-7 split). Its mean edge over Dettato (0.08) rests on one clip (b3_chords, -3.71); without it Dettato is ahead (3.68 against 3.88).
+- **Against the best raw source per clip, no.** That choice is an oracle (mean 3.16). With a 0.25-point margin (ASSUMED, one run per clip) the pack wins on **1 of 14** (b3_chords, -1.24).
+- **Where it does not help:** Vox (3.31 against Dettato 1.40; the three sources disagree on octaves and consensus follows MuScriptor), b3_jazz (8.87 against MuScriptor 6.38) and b3_shade (6.30 against 4.67; consensus keeps 42 of about 70 notes), felt (3.72 against 2.27), Boxxx and Dual Gates (held keys 4.91 and 3.34 against Dettato 4.32 and Transkun 3.57). On simple key clips the three sources agree and the pack changes little (spread 0.07 to 1.3).
+- **Spread flag:** raw spread above 3 flags only Vox (7.04) and b3_jazz (4.05). Clips at 2.3 to 3.0 (Dual Gates, b3_chords, b3_shade, b3_oldforest) are not flagged but move by more than the effects the other PRs measure; a spread threshold relative to the score may fit better (the 3 points are ASSUMED).
+
+Reviewed by Antigravity (gemini, read-only) on the JSON and code; it recomputed the means, medians and win counts above and raised three points, applied in this PR: the octave-conflict count was order dependent and over-counted (now each note is paired once and notes that matched elsewhere never count), `verdict` needed a margin (`WIN_MARGIN`), and the held-key F1 is circular (marked).
+
+Conclusion: the pack gives the steadiest single replay (lowest mean), not the best one per clip. No source wins everywhere (Dettato best on Vox and Boxxx, MuScriptor on felt, b3_jazz and b3_shade, Transkun on b3_chords and b3_oldforest), so the useful output stays the range per clip across sources, with the best source taken only after an A/B on that clip. MuScriptor is CC BY-NC, so it stays a research input.
