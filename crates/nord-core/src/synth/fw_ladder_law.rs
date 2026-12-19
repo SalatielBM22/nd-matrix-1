@@ -81,10 +81,16 @@ mod tests {
 
     /// Section pole over the panel law, knobs 52..=100: the table the research note prints
     /// (0.974 at 52, 1.000 at 80, 1.034 at 100); outside it 0.947 (knob 20) and 1.198 (knob 117).
+    /// Below knob 12 the ramp reaches 0 (knob 6.5) and the pole stalls at 0.72 of the panel (knob 6).
+    /// Knobs 0 to 127 of this ratio: `data/boxxx_synth_level_decomposition.json`, `pole_over_panel_by_knob`.
     #[test]
     fn pole_follows_the_panel_law_within_a_few_percent_in_the_useful_range() {
         for (knob, lo, hi) in [
-            (20.0f32, 0.93, 0.96),
+            (6.0f32, 0.70, 0.75),
+            (12.0, 0.93, 0.95),
+            // Boxxx (A:28) layer A: panel 35 Hz = knob 16
+            (16.0, 0.93, 0.96),
+            (20.0, 0.93, 0.96),
             (52.0, 0.96, 0.99),
             (80.0, 0.99, 1.01),
             (100.0, 1.02, 1.05),

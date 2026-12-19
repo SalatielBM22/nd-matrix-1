@@ -83,6 +83,22 @@ def test_to_events_offset_and_slice():
     assert cut["source"] == "t"
 
 
+def test_slice_events_carries_notes_held_into_the_window_only_on_request():
+    doc = {
+        "events": [
+            {"midi": 50, "velocity": 70, "onset_s": 1.0, "offset_s": 5.0},
+            {"midi": 52, "velocity": 60, "onset_s": 1.0, "offset_s": 1.5},
+            {"midi": 64, "velocity": 80, "onset_s": 3.0, "offset_s": 3.5},
+        ],
+        "pedal": [],
+    }
+    assert [e["midi"] for e in me.slice_events(doc, 2.0, 2.0)["events"]] == [64]
+    cut = me.slice_events(doc, 2.0, 2.0, carry_held=True)
+    assert [e["midi"] for e in cut["events"]] == [50, 64]  # 52 ended before the window
+    held = cut["events"][0]
+    assert held["onset_s"] == 0.0 and held["offset_s"] == 2.0 and held["velocity"] == 70
+
+
 def test_csv_and_cli(tmp_path):
     mid = tmp_path / "a.mid"
     mid.write_bytes(fixture())

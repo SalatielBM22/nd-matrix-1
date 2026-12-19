@@ -121,6 +121,8 @@ Sustained held chord, arp and filter envelope off, resonance 0 (so only the cuto
 
 Reading (EMPIRICAL, nothing changed): the signal is not lost in a path the sweeps can see; layer A's level reacts to every parameter. Even with the filter open and the notes sustained, one layer reaches -35 dBFS, 19 dB under the hardware **total**; the hardware kick sub band alone is -20 dBFS. What was **not** settled: the layer gain law (squared, s above) against the firmware, the amp envelope (decay 340 ms with no sustain: held keys decay, the arp retriggers), the filter envelope depth (`FILTER_ENV_OCTAVES`) and how the hardware pattern gates the arp. The next step is a firmware or LLE reference for one synth layer; the synth LLE lane is silent (s5), so the first candidate is the native `--synth-oracle` and firmware-law flags per layer against a sustained-note hardware clip with a known gain, which a demo video cannot give (a recording of Boxxx layer A alone, level and filter at known settings, is the clean test).
 
+Follow-up of 2026-12-18: [boxxx-synth-level-decomposition](boxxx-synth-level-decomposition.md) localizes the gap (default stage oscillator row and P table +13.5 dB, Ladder24 cutoff law +16.3 dB on one hit, 33 against 20 Hz thump, hardware kick 41 Hz); no code defect found, nothing changed.
+
 ## 5. What this does not show
 
 - **Single clips, one performer, one take each.** Scores for Felt Upright moved from 1.55 (Part A) to 4.55 here for the same program; a clip score of 4.5 is not a defect by itself.
