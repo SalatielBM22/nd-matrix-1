@@ -99,7 +99,9 @@ impl SynthLayerUi {
             tables::VIBRATO_MODES[usize::from(self.vib_mode) % 6].1,
         ));
         f(SynthParam::VibratoRate(self.vib_rate));
-        f(SynthParam::VibratoDepth(self.vib_amount * 10.0));
+        f(SynthParam::VibratoDepth(
+            nord_core::synth_params::vibrato_cents_from_amount(self.vib_amount),
+        ));
         f(SynthParam::VibratoDelay(
             VIBRATO_DELAYS[usize::from(self.vib_delay) % 4],
         ));
