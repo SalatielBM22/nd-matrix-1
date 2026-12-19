@@ -1,0 +1,1201 @@
+{
+ "note": "Numbers only. Uniform velocity 88 for every source (MuScriptor has no velocity). Gap score, lower is better. MuScriptor medium, Dettato 2.0.1, Transkun 2.0.1; ns4 from origin/main 8dac58e02. pack = consensus (>=2 of 3 sources agree, same pitch within 50 ms) and held_keys (arp clips with confirmed keys only).",
+ "aggregate": {
+  "transkun": {
+   "mean": 4.34,
+   "median": 3.52
+  },
+  "dettato": {
+   "mean": 3.85,
+   "median": 3.26
+  },
+  "muscriptor": {
+   "mean": 3.99,
+   "median": 3.88
+  },
+  "consensus": {
+   "mean": 3.77,
+   "median": 3.21
+  },
+  "consensus_lower_than_source_on_clips": {
+   "transkun": 10,
+   "dettato": 7,
+   "muscriptor": 10
+  },
+  "pack_beats_best_raw_per_clip": 1,
+  "unreliable_clips_raw_spread_gt3": [
+   "zq_b3_jazz",
+   "zq_vox"
+  ],
+  "win_margin": 0.25
+ },
+ "clips": {
+  "zq_felt": {
+   "type": "key",
+   "flags": [
+    "4 octave conflicts between sources"
+   ],
+   "n_notes": {
+    "transkun": 98,
+    "dettato": 94,
+    "muscriptor": 96,
+    "consensus": 94
+   },
+   "scores": {
+    "transkun": 2.78,
+    "dettato": 3.53,
+    "muscriptor": 2.27,
+    "consensus": 3.72
+   },
+   "range_raw": {
+    "scores": {
+     "transkun": 2.78,
+     "dettato": 3.53,
+     "muscriptor": 2.27
+    },
+    "min": 2.27,
+    "max": 3.53,
+    "spread": 1.26,
+    "best": "muscriptor",
+    "unreliable": false
+   },
+   "range_all": {
+    "scores": {
+     "transkun": 2.78,
+     "dettato": 3.53,
+     "muscriptor": 2.27,
+     "consensus": 3.72
+    },
+    "min": 2.27,
+    "max": 3.72,
+    "spread": 1.45,
+    "best": "muscriptor",
+    "unreliable": false
+   },
+   "verdict": {
+    "best_raw": "muscriptor",
+    "best_pack": "consensus",
+    "pack_beats_best_raw": false,
+    "delta": 1.45
+   },
+   "agreement": {
+    "transkun": {
+     "transkun": 1.0,
+     "dettato": 0.969,
+     "muscriptor": 0.845,
+     "consensus": 0.969
+    },
+    "dettato": {
+     "transkun": 0.969,
+     "dettato": 1.0,
+     "muscriptor": 0.874,
+     "consensus": 1.0
+    },
+    "muscriptor": {
+     "transkun": 0.845,
+     "dettato": 0.874,
+     "muscriptor": 1.0,
+     "consensus": 0.874
+    },
+    "consensus": {
+     "transkun": 0.969,
+     "dettato": 1.0,
+     "muscriptor": 0.874,
+     "consensus": 1.0
+    }
+   },
+   "octave_conflicts": 0
+  },
+  "zq_white": {
+   "type": "key",
+   "flags": [
+    "4 octave conflicts between sources"
+   ],
+   "n_notes": {
+    "transkun": 50,
+    "dettato": 50,
+    "muscriptor": 51,
+    "consensus": 50
+   },
+   "scores": {
+    "transkun": 0.93,
+    "dettato": 0.98,
+    "muscriptor": 1.0,
+    "consensus": 0.9
+   },
+   "range_raw": {
+    "scores": {
+     "transkun": 0.93,
+     "dettato": 0.98,
+     "muscriptor": 1.0
+    },
+    "min": 0.93,
+    "max": 1.0,
+    "spread": 0.07,
+    "best": "transkun",
+    "unreliable": false
+   },
+   "range_all": {
+    "scores": {
+     "transkun": 0.93,
+     "dettato": 0.98,
+     "muscriptor": 1.0,
+     "consensus": 0.9
+    },
+    "min": 0.9,
+    "max": 1.0,
+    "spread": 0.1,
+    "best": "consensus",
+    "unreliable": false
+   },
+   "verdict": {
+    "best_raw": "transkun",
+    "best_pack": "consensus",
+    "pack_beats_best_raw": false,
+    "delta": -0.03
+   },
+   "agreement": {
+    "transkun": {
+     "transkun": 1.0,
+     "dettato": 1.0,
+     "muscriptor": 0.891,
+     "consensus": 1.0
+    },
+    "dettato": {
+     "transkun": 1.0,
+     "dettato": 1.0,
+     "muscriptor": 0.931,
+     "consensus": 1.0
+    },
+    "muscriptor": {
+     "transkun": 0.891,
+     "dettato": 0.931,
+     "muscriptor": 1.0,
+     "consensus": 0.891
+    },
+    "consensus": {
+     "transkun": 1.0,
+     "dettato": 1.0,
+     "muscriptor": 0.891,
+     "consensus": 1.0
+    }
+   },
+   "octave_conflicts": 0
+  },
+  "zq_pearl": {
+   "type": "key",
+   "flags": [
+    "2 octave conflicts between sources"
+   ],
+   "n_notes": {
+    "transkun": 46,
+    "dettato": 45,
+    "muscriptor": 45,
+    "consensus": 45
+   },
+   "scores": {
+    "transkun": 1.98,
+    "dettato": 1.59,
+    "muscriptor": 1.45,
+    "consensus": 1.98
+   },
+   "range_raw": {
+    "scores": {
+     "transkun": 1.98,
+     "dettato": 1.59,
+     "muscriptor": 1.45
+    },
+    "min": 1.45,
+    "max": 1.98,
+    "spread": 0.53,
+    "best": "muscriptor",
+    "unreliable": false
+   },
+   "range_all": {
+    "scores": {
+     "transkun": 1.98,
+     "dettato": 1.59,
+     "muscriptor": 1.45,
+     "consensus": 1.98
+    },
+    "min": 1.45,
+    "max": 1.98,
+    "spread": 0.53,
+    "best": "muscriptor",
+    "unreliable": false
+   },
+   "verdict": {
+    "best_raw": "muscriptor",
+    "best_pack": "consensus",
+    "pack_beats_best_raw": false,
+    "delta": 0.53
+   },
+   "agreement": {
+    "transkun": {
+     "transkun": 1.0,
+     "dettato": 0.989,
+     "muscriptor": 0.901,
+     "consensus": 0.989
+    },
+    "dettato": {
+     "transkun": 0.989,
+     "dettato": 1.0,
+     "muscriptor": 0.933,
+     "consensus": 1.0
+    },
+    "muscriptor": {
+     "transkun": 0.901,
+     "dettato": 0.933,
+     "muscriptor": 1.0,
+     "consensus": 0.911
+    },
+    "consensus": {
+     "transkun": 0.989,
+     "dettato": 1.0,
+     "muscriptor": 0.911,
+     "consensus": 1.0
+    }
+   },
+   "octave_conflicts": 0
+  },
+  "zq_midnight": {
+   "type": "key",
+   "flags": [
+    "6 octave conflicts between sources"
+   ],
+   "n_notes": {
+    "transkun": 47,
+    "dettato": 48,
+    "muscriptor": 50,
+    "consensus": 47
+   },
+   "scores": {
+    "transkun": 3.04,
+    "dettato": 2.9,
+    "muscriptor": 3.37,
+    "consensus": 3.11
+   },
+   "range_raw": {
+    "scores": {
+     "transkun": 3.04,
+     "dettato": 2.9,
+     "muscriptor": 3.37
+    },
+    "min": 2.9,
+    "max": 3.37,
+    "spread": 0.47,
+    "best": "dettato",
+    "unreliable": false
+   },
+   "range_all": {
+    "scores": {
+     "transkun": 3.04,
+     "dettato": 2.9,
+     "muscriptor": 3.37,
+     "consensus": 3.11
+    },
+    "min": 2.9,
+    "max": 3.37,
+    "spread": 0.47,
+    "best": "dettato",
+    "unreliable": false
+   },
+   "verdict": {
+    "best_raw": "dettato",
+    "best_pack": "consensus",
+    "pack_beats_best_raw": false,
+    "delta": 0.21
+   },
+   "agreement": {
+    "transkun": {
+     "transkun": 1.0,
+     "dettato": 0.989,
+     "muscriptor": 0.825,
+     "consensus": 1.0
+    },
+    "dettato": {
+     "transkun": 0.989,
+     "dettato": 1.0,
+     "muscriptor": 0.857,
+     "consensus": 0.989
+    },
+    "muscriptor": {
+     "transkun": 0.825,
+     "dettato": 0.857,
+     "muscriptor": 1.0,
+     "consensus": 0.825
+    },
+    "consensus": {
+     "transkun": 1.0,
+     "dettato": 0.989,
+     "muscriptor": 0.825,
+     "consensus": 1.0
+    }
+   },
+   "octave_conflicts": 1
+  },
+  "zq_velvet": {
+   "type": "key",
+   "flags": [
+    "2 octave conflicts between sources"
+   ],
+   "n_notes": {
+    "transkun": 82,
+    "dettato": 80,
+    "muscriptor": 79,
+    "consensus": 81
+   },
+   "scores": {
+    "transkun": 1.18,
+    "dettato": 1.23,
+    "muscriptor": 1.5,
+    "consensus": 0.98
+   },
+   "range_raw": {
+    "scores": {
+     "transkun": 1.18,
+     "dettato": 1.23,
+     "muscriptor": 1.5
+    },
+    "min": 1.18,
+    "max": 1.5,
+    "spread": 0.32,
+    "best": "transkun",
+    "unreliable": false
+   },
+   "range_all": {
+    "scores": {
+     "transkun": 1.18,
+     "dettato": 1.23,
+     "muscriptor": 1.5,
+     "consensus": 0.98
+    },
+    "min": 0.98,
+    "max": 1.5,
+    "spread": 0.52,
+    "best": "consensus",
+    "unreliable": false
+   },
+   "verdict": {
+    "best_raw": "transkun",
+    "best_pack": "consensus",
+    "pack_beats_best_raw": false,
+    "delta": -0.2
+   },
+   "agreement": {
+    "transkun": {
+     "transkun": 1.0,
+     "dettato": 0.988,
+     "muscriptor": 0.981,
+     "consensus": 0.994
+    },
+    "dettato": {
+     "transkun": 0.988,
+     "dettato": 1.0,
+     "muscriptor": 0.981,
+     "consensus": 0.994
+    },
+    "muscriptor": {
+     "transkun": 0.981,
+     "dettato": 0.981,
+     "muscriptor": 1.0,
+     "consensus": 0.988
+    },
+    "consensus": {
+     "transkun": 0.994,
+     "dettato": 0.994,
+     "muscriptor": 0.988,
+     "consensus": 1.0
+    }
+   },
+   "octave_conflicts": 0
+  },
+  "zq_shimmer": {
+   "type": "key",
+   "flags": [
+    "7 octave conflicts between sources"
+   ],
+   "n_notes": {
+    "transkun": 118,
+    "dettato": 129,
+    "muscriptor": 130,
+    "consensus": 126
+   },
+   "scores": {
+    "transkun": 2.92,
+    "dettato": 2.74,
+    "muscriptor": 3.15,
+    "consensus": 2.66
+   },
+   "range_raw": {
+    "scores": {
+     "transkun": 2.92,
+     "dettato": 2.74,
+     "muscriptor": 3.15
+    },
+    "min": 2.74,
+    "max": 3.15,
+    "spread": 0.41,
+    "best": "dettato",
+    "unreliable": false
+   },
+   "range_all": {
+    "scores": {
+     "transkun": 2.92,
+     "dettato": 2.74,
+     "muscriptor": 3.15,
+     "consensus": 2.66
+    },
+    "min": 2.66,
+    "max": 3.15,
+    "spread": 0.49,
+    "best": "consensus",
+    "unreliable": false
+   },
+   "verdict": {
+    "best_raw": "dettato",
+    "best_pack": "consensus",
+    "pack_beats_best_raw": false,
+    "delta": -0.08
+   },
+   "agreement": {
+    "transkun": {
+     "transkun": 1.0,
+     "dettato": 0.947,
+     "muscriptor": 0.911,
+     "consensus": 0.967
+    },
+    "dettato": {
+     "transkun": 0.947,
+     "dettato": 1.0,
+     "muscriptor": 0.927,
+     "consensus": 0.98
+    },
+    "muscriptor": {
+     "transkun": 0.911,
+     "dettato": 0.927,
+     "muscriptor": 1.0,
+     "consensus": 0.945
+    },
+    "consensus": {
+     "transkun": 0.967,
+     "dettato": 0.98,
+     "muscriptor": 0.945,
+     "consensus": 1.0
+    }
+   },
+   "octave_conflicts": 0
+  },
+  "zq_b3_chords": {
+   "type": "organ",
+   "flags": [
+    "organ: merge re-triggers (--merge-gap 0.3), report the source range",
+    "86 octave conflicts between sources"
+   ],
+   "n_notes": {
+    "transkun": 393,
+    "dettato": 150,
+    "muscriptor": 214,
+    "consensus": 109
+   },
+   "scores": {
+    "transkun": 3.64,
+    "dettato": 6.11,
+    "muscriptor": 4.46,
+    "consensus": 2.4
+   },
+   "range_raw": {
+    "scores": {
+     "transkun": 3.64,
+     "dettato": 6.11,
+     "muscriptor": 4.46
+    },
+    "min": 3.64,
+    "max": 6.11,
+    "spread": 2.47,
+    "best": "transkun",
+    "unreliable": false
+   },
+   "range_all": {
+    "scores": {
+     "transkun": 3.64,
+     "dettato": 6.11,
+     "muscriptor": 4.46,
+     "consensus": 2.4
+    },
+    "min": 2.4,
+    "max": 6.11,
+    "spread": 3.71,
+    "best": "consensus",
+    "unreliable": true
+   },
+   "verdict": {
+    "best_raw": "transkun",
+    "best_pack": "consensus",
+    "pack_beats_best_raw": true,
+    "delta": -1.24
+   },
+   "agreement": {
+    "transkun": {
+     "transkun": 1.0,
+     "dettato": 0.151,
+     "muscriptor": 0.244,
+     "consensus": 0.327
+    },
+    "dettato": {
+     "transkun": 0.151,
+     "dettato": 1.0,
+     "muscriptor": 0.341,
+     "consensus": 0.525
+    },
+    "muscriptor": {
+     "transkun": 0.244,
+     "dettato": 0.341,
+     "muscriptor": 1.0,
+     "consensus": 0.625
+    },
+    "consensus": {
+     "transkun": 0.327,
+     "dettato": 0.525,
+     "muscriptor": 0.625,
+     "consensus": 1.0
+    }
+   },
+   "octave_conflicts": 34
+  },
+  "zq_b3_jazz": {
+   "type": "organ",
+   "flags": [
+    "organ: merge re-triggers (--merge-gap 0.3), report the source range",
+    "3 octave conflicts between sources"
+   ],
+   "n_notes": {
+    "transkun": 60,
+    "dettato": 35,
+    "muscriptor": 65,
+    "consensus": 40
+   },
+   "scores": {
+    "transkun": 10.43,
+    "dettato": 8.88,
+    "muscriptor": 6.38,
+    "consensus": 8.87
+   },
+   "range_raw": {
+    "scores": {
+     "transkun": 10.43,
+     "dettato": 8.88,
+     "muscriptor": 6.38
+    },
+    "min": 6.38,
+    "max": 10.43,
+    "spread": 4.05,
+    "best": "muscriptor",
+    "unreliable": true
+   },
+   "range_all": {
+    "scores": {
+     "transkun": 10.43,
+     "dettato": 8.88,
+     "muscriptor": 6.38,
+     "consensus": 8.87
+    },
+    "min": 6.38,
+    "max": 10.43,
+    "spread": 4.05,
+    "best": "muscriptor",
+    "unreliable": true
+   },
+   "verdict": {
+    "best_raw": "muscriptor",
+    "best_pack": "consensus",
+    "pack_beats_best_raw": false,
+    "delta": 2.49
+   },
+   "agreement": {
+    "transkun": {
+     "transkun": 1.0,
+     "dettato": 0.358,
+     "muscriptor": 0.432,
+     "consensus": 0.54
+    },
+    "dettato": {
+     "transkun": 0.358,
+     "dettato": 1.0,
+     "muscriptor": 0.6,
+     "consensus": 0.8
+    },
+    "muscriptor": {
+     "transkun": 0.432,
+     "dettato": 0.6,
+     "muscriptor": 1.0,
+     "consensus": 0.762
+    },
+    "consensus": {
+     "transkun": 0.54,
+     "dettato": 0.8,
+     "muscriptor": 0.762,
+     "consensus": 1.0
+    }
+   },
+   "octave_conflicts": 1
+  },
+  "zq_b3_shade": {
+   "type": "organ",
+   "flags": [
+    "organ: merge re-triggers (--merge-gap 0.3), report the source range",
+    "31 octave conflicts between sources"
+   ],
+   "n_notes": {
+    "transkun": 90,
+    "dettato": 71,
+    "muscriptor": 51,
+    "consensus": 42
+   },
+   "scores": {
+    "transkun": 7.27,
+    "dettato": 5.01,
+    "muscriptor": 4.67,
+    "consensus": 6.3
+   },
+   "range_raw": {
+    "scores": {
+     "transkun": 7.27,
+     "dettato": 5.01,
+     "muscriptor": 4.67
+    },
+    "min": 4.67,
+    "max": 7.27,
+    "spread": 2.6,
+    "best": "muscriptor",
+    "unreliable": false
+   },
+   "range_all": {
+    "scores": {
+     "transkun": 7.27,
+     "dettato": 5.01,
+     "muscriptor": 4.67,
+     "consensus": 6.3
+    },
+    "min": 4.67,
+    "max": 7.27,
+    "spread": 2.6,
+    "best": "muscriptor",
+    "unreliable": false
+   },
+   "verdict": {
+    "best_raw": "muscriptor",
+    "best_pack": "consensus",
+    "pack_beats_best_raw": false,
+    "delta": 1.63
+   },
+   "agreement": {
+    "transkun": {
+     "transkun": 1.0,
+     "dettato": 0.224,
+     "muscriptor": 0.44,
+     "consensus": 0.485
+    },
+    "dettato": {
+     "transkun": 0.224,
+     "dettato": 1.0,
+     "muscriptor": 0.443,
+     "consensus": 0.496
+    },
+    "muscriptor": {
+     "transkun": 0.44,
+     "dettato": 0.443,
+     "muscriptor": 1.0,
+     "consensus": 0.882
+    },
+    "consensus": {
+     "transkun": 0.485,
+     "dettato": 0.496,
+     "muscriptor": 0.882,
+     "consensus": 1.0
+    }
+   },
+   "octave_conflicts": 9
+  },
+  "zq_b3_oldforest": {
+   "type": "key",
+   "flags": [
+    "16 octave conflicts between sources"
+   ],
+   "n_notes": {
+    "transkun": 95,
+    "dettato": 56,
+    "muscriptor": 41,
+    "consensus": 37
+   },
+   "scores": {
+    "transkun": 5.73,
+    "dettato": 7.51,
+    "muscriptor": 8.71,
+    "consensus": 5.63
+   },
+   "range_raw": {
+    "scores": {
+     "transkun": 5.73,
+     "dettato": 7.51,
+     "muscriptor": 8.71
+    },
+    "min": 5.73,
+    "max": 8.71,
+    "spread": 2.98,
+    "best": "transkun",
+    "unreliable": false
+   },
+   "range_all": {
+    "scores": {
+     "transkun": 5.73,
+     "dettato": 7.51,
+     "muscriptor": 8.71,
+     "consensus": 5.63
+    },
+    "min": 5.63,
+    "max": 8.71,
+    "spread": 3.08,
+    "best": "consensus",
+    "unreliable": true
+   },
+   "verdict": {
+    "best_raw": "transkun",
+    "best_pack": "consensus",
+    "pack_beats_best_raw": false,
+    "delta": -0.1
+   },
+   "agreement": {
+    "transkun": {
+     "transkun": 1.0,
+     "dettato": 0.318,
+     "muscriptor": 0.324,
+     "consensus": 0.394
+    },
+    "dettato": {
+     "transkun": 0.318,
+     "dettato": 1.0,
+     "muscriptor": 0.639,
+     "consensus": 0.753
+    },
+    "muscriptor": {
+     "transkun": 0.324,
+     "dettato": 0.639,
+     "muscriptor": 1.0,
+     "consensus": 0.846
+    },
+    "consensus": {
+     "transkun": 0.394,
+     "dettato": 0.753,
+     "muscriptor": 0.846,
+     "consensus": 1.0
+    }
+   },
+   "octave_conflicts": 4
+  },
+  "zq_vox": {
+   "type": "organ",
+   "flags": [
+    "organ: merge re-triggers (--merge-gap 0.3), report the source range",
+    "60 octave conflicts between sources"
+   ],
+   "n_notes": {
+    "transkun": 32,
+    "dettato": 45,
+    "muscriptor": 75,
+    "consensus": 57
+   },
+   "scores": {
+    "transkun": 8.44,
+    "dettato": 1.4,
+    "muscriptor": 4.18,
+    "consensus": 3.31
+   },
+   "range_raw": {
+    "scores": {
+     "transkun": 8.44,
+     "dettato": 1.4,
+     "muscriptor": 4.18
+    },
+    "min": 1.4,
+    "max": 8.44,
+    "spread": 7.04,
+    "best": "dettato",
+    "unreliable": true
+   },
+   "range_all": {
+    "scores": {
+     "transkun": 8.44,
+     "dettato": 1.4,
+     "muscriptor": 4.18,
+     "consensus": 3.31
+    },
+    "min": 1.4,
+    "max": 8.44,
+    "spread": 7.04,
+    "best": "dettato",
+    "unreliable": true
+   },
+   "verdict": {
+    "best_raw": "dettato",
+    "best_pack": "consensus",
+    "pack_beats_best_raw": false,
+    "delta": 1.91
+   },
+   "agreement": {
+    "transkun": {
+     "transkun": 1.0,
+     "dettato": 0.026,
+     "muscriptor": 0.43,
+     "consensus": 0.517
+    },
+    "dettato": {
+     "transkun": 0.026,
+     "dettato": 1.0,
+     "muscriptor": 0.583,
+     "consensus": 0.686
+    },
+    "muscriptor": {
+     "transkun": 0.43,
+     "dettato": 0.583,
+     "muscriptor": 1.0,
+     "consensus": 0.864
+    },
+    "consensus": {
+     "transkun": 0.517,
+     "dettato": 0.686,
+     "muscriptor": 0.864,
+     "consensus": 1.0
+    }
+   },
+   "octave_conflicts": 7
+  },
+  "zq_dualgates": {
+   "type": "arp",
+   "flags": [
+    "arp: never score note F1",
+    "75 octave conflicts between sources"
+   ],
+   "n_notes": {
+    "transkun": 81,
+    "dettato": 157,
+    "muscriptor": 169,
+    "consensus": 145
+   },
+   "scores": {
+    "transkun": 3.57,
+    "dettato": 4.7,
+    "muscriptor": 5.85,
+    "consensus": 4.91,
+    "held_keys": 3.34
+   },
+   "range_raw": {
+    "scores": {
+     "transkun": 3.57,
+     "dettato": 4.7,
+     "muscriptor": 5.85
+    },
+    "min": 3.57,
+    "max": 5.85,
+    "spread": 2.28,
+    "best": "transkun",
+    "unreliable": false
+   },
+   "range_all": {
+    "scores": {
+     "transkun": 3.57,
+     "dettato": 4.7,
+     "muscriptor": 5.85,
+     "consensus": 4.91,
+     "held_keys": 3.34
+    },
+    "min": 3.34,
+    "max": 5.85,
+    "spread": 2.51,
+    "best": "held_keys",
+    "unreliable": false
+   },
+   "verdict": {
+    "best_raw": "transkun",
+    "best_pack": "held_keys",
+    "pack_beats_best_raw": false,
+    "delta": -0.23
+   },
+   "agreement": {
+    "transkun": {
+     "transkun": 1.0,
+     "dettato": 0.563,
+     "muscriptor": 0.576,
+     "consensus": 0.646
+    },
+    "dettato": {
+     "transkun": 0.563,
+     "dettato": 1.0,
+     "muscriptor": 0.847,
+     "consensus": 0.921
+    },
+    "muscriptor": {
+     "transkun": 0.576,
+     "dettato": 0.847,
+     "muscriptor": 1.0,
+     "consensus": 0.917
+    },
+    "consensus": {
+     "transkun": 0.646,
+     "dettato": 0.921,
+     "muscriptor": 0.917,
+     "consensus": 1.0
+    }
+   },
+   "octave_conflicts": 4
+  },
+  "zq_boxxx": {
+   "type": "arp",
+   "flags": [
+    "arp: never score note F1",
+    "11 octave conflicts between sources"
+   ],
+   "n_notes": {
+    "transkun": 85,
+    "dettato": 120,
+    "muscriptor": 123,
+    "consensus": 95
+   },
+   "scores": {
+    "transkun": 5.4,
+    "dettato": 4.32,
+    "muscriptor": 5.33,
+    "consensus": 5.15,
+    "held_keys": 4.91
+   },
+   "range_raw": {
+    "scores": {
+     "transkun": 5.4,
+     "dettato": 4.32,
+     "muscriptor": 5.33
+    },
+    "min": 4.32,
+    "max": 5.4,
+    "spread": 1.08,
+    "best": "dettato",
+    "unreliable": false
+   },
+   "range_all": {
+    "scores": {
+     "transkun": 5.4,
+     "dettato": 4.32,
+     "muscriptor": 5.33,
+     "consensus": 5.15,
+     "held_keys": 4.91
+    },
+    "min": 4.32,
+    "max": 5.4,
+    "spread": 1.08,
+    "best": "dettato",
+    "unreliable": false
+   },
+   "verdict": {
+    "best_raw": "dettato",
+    "best_pack": "held_keys",
+    "pack_beats_best_raw": false,
+    "delta": 0.59
+   },
+   "agreement": {
+    "transkun": {
+     "transkun": 1.0,
+     "dettato": 0.761,
+     "muscriptor": 0.721,
+     "consensus": 0.889
+    },
+    "dettato": {
+     "transkun": 0.761,
+     "dettato": 1.0,
+     "muscriptor": 0.708,
+     "consensus": 0.865
+    },
+    "muscriptor": {
+     "transkun": 0.721,
+     "dettato": 0.708,
+     "muscriptor": 1.0,
+     "consensus": 0.826
+    },
+    "consensus": {
+     "transkun": 0.889,
+     "dettato": 0.865,
+     "muscriptor": 0.826,
+     "consensus": 1.0
+    }
+   },
+   "boxxx_f1_vs_87": {
+    "transkun": {
+     "pitch": {
+      "tp": 12,
+      "n_ref": 87,
+      "n_est": 85,
+      "precision": 0.141,
+      "recall": 0.138,
+      "f1": 0.14
+     },
+     "pitchless": {
+      "tp": 18,
+      "n_ref": 87,
+      "n_est": 85,
+      "precision": 0.212,
+      "recall": 0.207,
+      "f1": 0.209
+     }
+    },
+    "dettato": {
+     "pitch": {
+      "tp": 8,
+      "n_ref": 87,
+      "n_est": 120,
+      "precision": 0.067,
+      "recall": 0.092,
+      "f1": 0.077
+     },
+     "pitchless": {
+      "tp": 20,
+      "n_ref": 87,
+      "n_est": 120,
+      "precision": 0.167,
+      "recall": 0.23,
+      "f1": 0.193
+     }
+    },
+    "muscriptor": {
+     "pitch": {
+      "tp": 10,
+      "n_ref": 87,
+      "n_est": 123,
+      "precision": 0.081,
+      "recall": 0.115,
+      "f1": 0.095
+     },
+     "pitchless": {
+      "tp": 18,
+      "n_ref": 87,
+      "n_est": 123,
+      "precision": 0.146,
+      "recall": 0.207,
+      "f1": 0.171
+     }
+    },
+    "consensus": {
+     "pitch": {
+      "tp": 13,
+      "n_ref": 87,
+      "n_est": 95,
+      "precision": 0.137,
+      "recall": 0.149,
+      "f1": 0.143
+     },
+     "pitchless": {
+      "tp": 18,
+      "n_ref": 87,
+      "n_est": 95,
+      "precision": 0.189,
+      "recall": 0.207,
+      "f1": 0.198
+     }
+    },
+    "held_keys": {
+     "pitch": {
+      "tp": 75,
+      "n_ref": 87,
+      "n_est": 75,
+      "precision": 1.0,
+      "recall": 0.862,
+      "f1": 0.926
+     },
+     "pitchless": {
+      "tp": 75,
+      "n_ref": 87,
+      "n_est": 75,
+      "precision": 1.0,
+      "recall": 0.862,
+      "f1": 0.926
+     },
+     "note": "circular: built from the 87 confirmed notes"
+    }
+   },
+   "octave_conflicts": 2
+  },
+  "zq_a11": {
+   "type": "key",
+   "flags": [
+    "10 octave conflicts between sources"
+   ],
+   "n_notes": {
+    "transkun": 59,
+    "dettato": 57,
+    "muscriptor": 54,
+    "consensus": 54
+   },
+   "scores": {
+    "transkun": 3.48,
+    "dettato": 2.99,
+    "muscriptor": 3.59,
+    "consensus": 2.89
+   },
+   "range_raw": {
+    "scores": {
+     "transkun": 3.48,
+     "dettato": 2.99,
+     "muscriptor": 3.59
+    },
+    "min": 2.99,
+    "max": 3.59,
+    "spread": 0.6,
+    "best": "dettato",
+    "unreliable": false
+   },
+   "range_all": {
+    "scores": {
+     "transkun": 3.48,
+     "dettato": 2.99,
+     "muscriptor": 3.59,
+     "consensus": 2.89
+    },
+    "min": 2.89,
+    "max": 3.59,
+    "spread": 0.7,
+    "best": "consensus",
+    "unreliable": false
+   },
+   "verdict": {
+    "best_raw": "dettato",
+    "best_pack": "consensus",
+    "pack_beats_best_raw": false,
+    "delta": -0.1
+   },
+   "agreement": {
+    "transkun": {
+     "transkun": 1.0,
+     "dettato": 0.897,
+     "muscriptor": 0.761,
+     "consensus": 0.92
+    },
+    "dettato": {
+     "transkun": 0.897,
+     "dettato": 1.0,
+     "muscriptor": 0.847,
+     "consensus": 0.973
+    },
+    "muscriptor": {
+     "transkun": 0.761,
+     "dettato": 0.847,
+     "muscriptor": 1.0,
+     "consensus": 0.833
+    },
+    "consensus": {
+     "transkun": 0.92,
+     "dettato": 0.973,
+     "muscriptor": 0.833,
+     "consensus": 1.0
+    }
+   },
+   "octave_conflicts": 0
+  }
+ }
+}

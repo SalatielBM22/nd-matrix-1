@@ -309,11 +309,13 @@ def run_all(args: argparse.Namespace) -> dict[str, Any]:
             continue
         hw_wav, events = prepare_segment(seg, args.video, work, tools, detect=not args.events_from)
         if args.events_from:
-            events = emu_events.segment_events(
-                emu_events.stream_path(args.events_from, spec["video"]),
+            events = emu_events.segment_stream(
+                args.events_from,
+                spec["video"],
                 seg,
                 work / seg["id"] / "events_transcribed.json",
                 args.merge_gap,
+                args.dettato_velocity,
             )
         if args.note_range:
             lo, hi = args.note_range
@@ -403,10 +405,18 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--only", nargs="*", help="Segment ids to run.")
     p.add_argument(
         "--events-from",
-        metavar="transkun|PATH",
+        metavar="transkun|PATH|dettato:DIR",
         help="Replay the transcribed note stream (velocities, sustain pedal) sliced to each "
         "segment instead of the video-detected notes: 'transkun' = "
-        "docs/research/data/piano_events_<video>.json (tools/transcribe_clip.py).",
+        "docs/research/data/piano_events_<video>.json (tools/transcribe_clip.py); "
+        "'dettato:DIR' = DIR/<segment id>.mid (Dettato, tools/dettato_events.py).",
+    )
+    p.add_argument(
+        "--dettato-velocity",
+        default="keep",
+        metavar="keep|uniform:N|quantile",
+        help="With --events-from dettato:DIR: Dettato velocities are flat near 112; 'quantile' "
+        "maps them onto the Transkun velocities of the segment window.",
     )
     p.add_argument(
         "--merge-gap",
