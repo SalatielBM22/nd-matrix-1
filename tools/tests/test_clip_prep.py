@@ -172,3 +172,17 @@ def test_build_pack_gates_streams_and_flags_speech():
     pack = cp.build_pack("ds", program(sec=1, organ=True), [], {"dt": speech_notes()})
     assert pack["speech"] and pack["sources"] == {"dt": 0}
     assert any(f.startswith("speech") for f in pack["flags"])
+
+
+def test_gate_speech_keeps_a_leslie_retriggered_organ_key():
+    """Transkun re-triggers a held B3 key every 0.12 s; the key is one note, not speech."""
+    held = [{**ev(60, 0.2 * i), "offset_s": 0.2 * i + 0.1, "track": "organ"} for i in range(10)]
+    kept, rep = cp.gate_speech(held, "organ")
+    assert len(kept) == 1 and kept[0]["onset_s"] == 0.0 and kept[0]["offset_s"] > 1.5
+    assert rep["dropped_short"] == 0
+
+
+def test_gate_speech_still_drops_isolated_short_organ_blips():
+    blips = [{**ev(48, 3.0 * i), "offset_s": 3.0 * i + 0.1} for i in range(4)]
+    kept, rep = cp.gate_speech(blips, "organ")
+    assert kept == [] and rep["dropped_short"] == 4

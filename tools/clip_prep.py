@@ -26,6 +26,8 @@ import sys
 from pathlib import Path
 from typing import Any, Sequence
 
+import note_offsets
+
 SECTION_SYNTH, SECTION_PIANO, SECTION_ORGAN = (
     1,
     2,
@@ -170,6 +172,7 @@ def range_report(scores: dict[str, float], max_spread: float = MAX_SPREAD) -> di
 
 
 MIN_ORGAN_NOTE_S = 0.15  # ASSUMED: speech syllables measured 0.12 s median (Dettato on SuilmCpKeps)
+RETRIGGER_GAP_S = 0.3  # EMPIRICAL: note_offsets.merge_retriggers, 525 notes to 96 on a B3 clip
 SPEECH_MIN_NOTES = 10  # ASSUMED: a few stray voice notes are noise, a dozen is a talking clip
 VOICE_TRACKS = ("voice", "vocals", "singing")
 
@@ -185,7 +188,15 @@ def gate_speech(
     """
     kept: list[dict[str, Any]] = []
     voice = short = 0
-    for e in events:
+    notes = [dict(e) for e in events]
+    if kind == "organ":
+        # A Leslie makes a transcriber re-trigger a held key in 0.1 s notes (Transkun: 383 of 393
+        # notes of B3 Chords n Solo are under 0.15 s); join them before the length test so the
+        # filter removes isolated blips and not the keys the player held.
+        voiced = [e for e in notes if str(e.get("track", "")).lower() in VOICE_TRACKS]
+        rest = [e for e in notes if e not in voiced]
+        notes = voiced + note_offsets.merge_retriggers(rest, RETRIGGER_GAP_S)
+    for e in notes:
         if str(e.get("track", "")).lower() in VOICE_TRACKS:
             voice += 1
         elif kind == "organ" and e["offset_s"] - e["onset_s"] < min_len:
