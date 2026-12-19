@@ -140,34 +140,40 @@ impl SampleBrowser {
         self.requests.push((layer, entry));
     }
 
-    /// CAT dial: moves to another category and picks its first sample.
-    pub fn turn_cat(&mut self, layer: usize, steps: i32) {
+    /// CAT dial: moves to another category and picks its first sample. Returns `true` when a
+    /// load was queued.
+    pub fn turn_cat(&mut self, layer: usize, steps: i32) -> bool {
         if self.is_empty() || layer >= LAYERS {
-            return;
+            return false;
         }
         let cur = self.locate(layer).map(|(c, _)| c);
         let next = bump(cur.unwrap_or(0), steps, self.cats.len());
         if cur != Some(next) {
             self.pick(layer, next, 0);
+            return true;
         }
+        false
     }
 
     /// SAMPLE dial: moves within the category (the first click on an empty layer picks the first
-    /// sample of the first category).
-    pub fn turn_sample(&mut self, layer: usize, steps: i32) {
+    /// sample of the first category). Returns `true` when a load was queued.
+    pub fn turn_sample(&mut self, layer: usize, steps: i32) -> bool {
         if self.is_empty() || layer >= LAYERS {
-            return;
+            return false;
         }
         match self.locate(layer) {
             Some((c, p)) => {
                 let q = bump(p, steps, self.by_cat[c].len());
                 if q != p {
                     self.pick(layer, c, q);
+                    return true;
                 }
+                false
             }
             None => {
                 let q = bump(0, steps.max(1) - 1, self.by_cat[0].len());
                 self.pick(layer, 0, q);
+                true
             }
         }
     }

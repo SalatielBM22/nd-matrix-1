@@ -22,6 +22,7 @@ mod page;
 mod pattern;
 mod pots;
 mod press;
+mod sample_preset;
 mod samples;
 mod section;
 mod tables;

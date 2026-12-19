@@ -77,6 +77,7 @@ mod perf;
 mod render;
 mod render_va;
 mod sample_osc;
+pub mod sample_preset;
 mod sound_init;
 mod strip_map;
 mod strip_path;
