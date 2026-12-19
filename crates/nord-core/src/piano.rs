@@ -570,6 +570,12 @@ pub fn parse_wav_mono(bytes: &[u8]) -> Result<(f32, Vec<f32>), String> {
             channels = u16::from_le_bytes(chunk[2..4].try_into().unwrap());
             sample_rate = u32::from_le_bytes(chunk[4..8].try_into().unwrap());
             bits_per_sample = u16::from_le_bytes(chunk[14..16].try_into().unwrap());
+            // WAVE_FORMAT_EXTENSIBLE (0xFFFE, written by most DAWs for 24-bit files, Accurate
+            // Salamander V6.2e WAV among them): the real tag is the first two bytes of the
+            // sub-format GUID at offset 24 of the `fmt ` chunk.
+            if format_tag == 0xFFFE && chunk.len() >= 26 {
+                format_tag = u16::from_le_bytes(chunk[24..26].try_into().unwrap());
+            }
         } else if id == b"data" {
             data_slice = Some(chunk);
         }

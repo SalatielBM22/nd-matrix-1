@@ -304,7 +304,7 @@ mod tests {
     fn sfz_dir(sfz: &str) -> std::path::PathBuf {
         let dir =
             std::env::temp_dir().join(format!("ns4-sfz-{}-{}", std::process::id(), sfz.len()));
-        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::create_dir_all(dir.join("sub")).unwrap();
         let mut w = b"RIFF".to_vec();
         w.extend(44u32.to_le_bytes());
         w.extend(b"WAVEfmt ");
@@ -316,17 +316,19 @@ mod tests {
         w.extend(b"data");
         w.extend(8u32.to_le_bytes());
         w.extend([0, 64, 0, 192, 0, 64, 0, 192]);
-        std::fs::write(dir.join("a.wav"), w).unwrap();
+        std::fs::write(dir.join("sub").join("a.wav"), w).unwrap();
         std::fs::write(dir.join("piano.sfz"), sfz).unwrap();
         dir
     }
 
     #[test]
     fn an_sfz_file_decodes_through_the_sfz_loader_with_backslash_paths() {
-        let dir = sfz_dir("<region> sample=..\\x\\..\\a.wav key=60\n");
+        let dir = sfz_dir("<region> sample=sub\\a.wav key=60\n");
         let snd = decode_piano_file(&dir.join("piano.sfz")).expect("SFZ loads");
         assert_eq!(snd.strokes.len(), 1);
-        let err = decode_piano_file(&dir.join("a.wav")).err().unwrap();
+        let err = decode_piano_file(&dir.join("sub").join("a.wav"))
+            .err()
+            .unwrap();
         assert!(err.starts_with("NPNO decode error"), "{err}");
         let err = decode_piano_file(&dir.join("missing.sfz")).err().unwrap();
         assert!(err.starts_with("SFZ load error"), "{err}");

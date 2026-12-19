@@ -53,6 +53,35 @@ fn wav16(samples: &[i16]) -> Vec<u8> {
     w
 }
 
+/// 24-bit mono `WAVE_FORMAT_EXTENSIBLE` file (tag 0xFFFE, PCM sub-format) of the given samples.
+fn wav24_extensible(samples: &[i32]) -> Vec<u8> {
+    let mut w = b"RIFF".to_vec();
+    w.extend((60 + 3 * samples.len() as u32).to_le_bytes());
+    w.extend(b"WAVEfmt ");
+    w.extend(40u32.to_le_bytes());
+    w.extend(0xFFFEu16.to_le_bytes());
+    w.extend([1, 0]);
+    w.extend(48_000u32.to_le_bytes());
+    w.extend((48_000u32 * 3).to_le_bytes());
+    w.extend([3, 0, 24, 0]);
+    w.extend([22, 0, 24, 0, 4, 0, 0, 0]); // cbSize, valid bits, channel mask
+    w.extend([
+        1, 0, 0, 0, 0, 0, 0x10, 0, 0x80, 0, 0, 0xAA, 0, 0x38, 0x9B, 0x71,
+    ]); // PCM GUID
+    w.extend(b"data");
+    w.extend((3 * samples.len() as u32).to_le_bytes());
+    samples.iter().for_each(|s| w.extend(&s.to_le_bytes()[..3]));
+    w
+}
+
+#[test]
+fn extensible_24_bit_wav_decodes_like_plain_pcm() {
+    let (rate, pcm) =
+        super::parse_wav_mono(&wav24_extensible(&[0, 4_194_304, -4_194_304])).unwrap();
+    assert_eq!(rate, 48_000.0);
+    assert_eq!(pcm, vec![0.0, 0.5, -0.5]);
+}
+
 #[test]
 fn volume_and_offset_become_per_stroke_fields_over_one_shared_decode() {
     let sfz = "<region> sample=a.wav key=60 volume=-6.0206 offset=2\n\
@@ -99,7 +128,14 @@ fn real_accurate_salamander_loads_and_plays_every_key() {
     assert!(snd.zones.iter().all(|z| z.vel_low <= z.vel_high));
     // Sampled release is gated on CC20 (default 0), so no release zone loads at the defaults.
     assert!(snd.zones.iter().all(|z| !z.trigger_release));
-    let mib = snd.strokes.iter().map(|s| s.pcm.len() * 4).sum::<usize>() >> 20;
+    let mut seen = std::collections::HashSet::new();
+    let mib = snd
+        .strokes
+        .iter()
+        .filter(|s| seen.insert(s.pcm.as_ptr()))
+        .map(|s| s.pcm.len() * 4)
+        .sum::<usize>()
+        >> 20;
     eprintln!(
         "{} zones, {} strokes, {mib} MiB of f32 PCM",
         snd.zones.len(),
