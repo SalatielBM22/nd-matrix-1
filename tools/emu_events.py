@@ -16,12 +16,14 @@ import json
 from pathlib import Path
 from typing import Any
 
+import dettato_events
 import midi_events
 import note_env
 import note_offsets
 
 STREAM_DIR = Path(__file__).resolve().parents[1] / "docs" / "research" / "data"
 STREAM_NAME = "transkun"
+DETTATO_PREFIX = "dettato:"
 
 
 def stream_path(events_from: str, video: str) -> Path:
@@ -34,17 +36,52 @@ def stream_path(events_from: str, video: str) -> Path:
 def segment_events(stream: Path, seg: dict[str, Any], out: Path, merge_gap: float = 0.0) -> Path:
     """Writes the stream sliced to the segment window (times re-based to 0).
 
+    A segment with ``"carry_held": true`` also replays the notes still held at its start.
     ``merge_gap`` > 0 joins same-key re-triggers closer than that many seconds
     (`note_offsets.merge_retriggers`): a Leslie makes a piano transcriber re-trigger one held
     organ key many times, and the replay then holds a different note set than the player did.
     """
     doc = json.loads(stream.read_text(encoding="utf-8"))
-    cut = midi_events.slice_events(doc, float(seg["at_s"]), float(seg["duration_s"]))
+    cut = midi_events.slice_events(
+        doc, float(seg["at_s"]), float(seg["duration_s"]), bool(seg.get("carry_held", False))
+    )
     cut.pop("program_ranges", None)
     if merge_gap > 0:
         cut["events"] = note_offsets.merge_retriggers(cut["events"], merge_gap)
     out.write_text(json.dumps(cut), encoding="utf-8")
     return out
+
+
+def segment_stream(
+    events_from: str,
+    video: str,
+    seg: dict[str, Any],
+    out: Path,
+    merge_gap: float = 0.0,
+    dettato_velocity: str | None = None,
+) -> Path:
+    """Replay stream of one segment for ``--events-from``.
+
+    ``dettato:DIR`` reads ``DIR/<clip>.mid`` (``tools/dettato_events.py``; ``dettato_velocity``
+    is ``keep``, ``uniform:N`` or ``quantile`` onto the Transkun velocities of the window);
+    anything else is a stream JSON (``transkun`` or a path) sliced to the segment.
+    """
+    if not events_from.startswith(DETTATO_PREFIX):
+        return segment_events(stream_path(events_from, video), seg, out, merge_gap)
+    spec = dettato_velocity or "keep"
+    ref: list[int] = []
+    if spec == "quantile":
+        tk = stream_path(STREAM_NAME, video)
+        if tk.exists():
+            doc = midi_events.slice_events(
+                json.loads(tk.read_text(encoding="utf-8")),
+                float(seg["at_s"]),
+                float(seg["duration_s"]),
+            )
+            ref = [e["velocity"] for e in doc["events"] if "velocity" in e]
+    return dettato_events.segment_events(
+        Path(events_from[len(DETTATO_PREFIX) :]), seg, out, merge_gap, spec, ref
+    )
 
 
 def variant_events(events: Path, var: dict[str, Any], out: Path) -> Path:

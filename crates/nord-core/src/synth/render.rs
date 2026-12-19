@@ -664,7 +664,13 @@ impl SynthLayer {
                         } else {
                             self.resonance
                         };
-                    if ladder_law {
+                    if ladder_law && self.fw_ladder_rate {
+                        // Pole of the firmware position (Hz at the stage rate), matched at the host rate.
+                        let pole = super::fw_ladder_law::pole_hz_of_position(
+                            super::fw_ladder_law::ladder_position_of_hz(fc),
+                        );
+                        v.fw_memo.get(fw_kind, pole, res, self.sample_rate)
+                    } else if ladder_law {
                         // Position of the firmware ramp; the memo keys on Hz and would hide it.
                         FwCoefs::new_strip(
                             fw_kind,

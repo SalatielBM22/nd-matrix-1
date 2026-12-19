@@ -1,0 +1,200 @@
+{
+ "note": "numbers only (D20). emu_vs_hw.py organ clips of two hardware videos, default vs --organ-level chain / legacy, via tools/organ_level_guard.py. video 0 = Part A (_zksT69H30c, video-confirmed notes), video 1 = z0UQuhlwkWI (Transkun notes, piano model on organ audio).",
+ "build": "main at ae0434a73 + level_velocity_tests.rs (no engine change)",
+ "guard": {
+  "chain": {
+   "candidate": "chain",
+   "clips": [
+    {
+     "clip": "organ_b3",
+     "score_base": 7.4,
+     "score_cand": 3.27,
+     "rms_base": -2.75,
+     "rms_cand": -13.43
+    },
+    {
+     "clip": "organ_vox",
+     "score_base": 2.89,
+     "score_cand": 2.94,
+     "rms_base": 0.72,
+     "rms_cand": -6.02
+    },
+    {
+     "clip": "organ_pipe",
+     "score_base": 2.19,
+     "score_cand": 2.45,
+     "rms_base": 1.35,
+     "rms_cand": -3.83
+    },
+    {
+     "clip": "fx_amp",
+     "score_base": 3.23,
+     "score_cand": 3.23,
+     "rms_base": -0.83,
+     "rms_cand": -0.83
+    },
+    {
+     "clip": "fx_reverb",
+     "score_base": 4.47,
+     "score_cand": 3.69,
+     "rms_base": -0.45,
+     "rms_cand": -6.99
+    },
+    {
+     "clip": "zq_b3_chords",
+     "score_base": 3.64,
+     "score_cand": 5.6,
+     "rms_base": -9.45,
+     "rms_cand": -18.92
+    },
+    {
+     "clip": "zq_b3_jazz",
+     "score_base": 10.43,
+     "score_cand": 12.12,
+     "rms_base": -7.56,
+     "rms_cand": -18.13
+    },
+    {
+     "clip": "zq_b3_shade",
+     "score_base": 7.27,
+     "score_cand": 9.99,
+     "rms_base": -0.68,
+     "rms_cand": -10.82
+    },
+    {
+     "clip": "zq_b3_oldforest",
+     "score_base": 5.74,
+     "score_cand": 7.42,
+     "rms_base": -5.99,
+     "rms_cand": -12.59
+    },
+    {
+     "clip": "zq_vox",
+     "score_base": 8.44,
+     "score_cand": 8.47,
+     "rms_base": -6.83,
+     "rms_cand": -13.54
+    }
+   ],
+   "mean_score_base": 5.57,
+   "mean_score_cand": 5.918,
+   "worst_clip_worsening": 2.7200000000000006,
+   "mean_abs_rms_base": 3.661,
+   "mean_abs_rms_cand": 10.51,
+   "score_ok": false,
+   "level_ok": false,
+   "balance": [
+    {
+     "piano_rms_mean": 7.824999999999999,
+     "balance_base": -8.216999999999999,
+     "balance_cand": -14.044999999999998,
+     "balance_ok": false
+    },
+    {
+     "piano_rms_mean": -8.226666666666667,
+     "balance_base": 2.124666666666667,
+     "balance_cand": -6.573333333333334,
+     "balance_ok": false
+    }
+   ],
+   "flip": false
+  },
+  "legacy": {
+   "candidate": "legacy",
+   "clips": [
+    {
+     "clip": "organ_b3",
+     "score_base": 7.4,
+     "score_cand": 4.15,
+     "rms_base": -2.75,
+     "rms_cand": -9.36
+    },
+    {
+     "clip": "organ_vox",
+     "score_base": 2.89,
+     "score_cand": 2.95,
+     "rms_base": 0.72,
+     "rms_cand": -7.96
+    },
+    {
+     "clip": "organ_pipe",
+     "score_base": 2.19,
+     "score_cand": 4.57,
+     "rms_base": 1.35,
+     "rms_cand": 8.16
+    },
+    {
+     "clip": "fx_amp",
+     "score_base": 3.23,
+     "score_cand": 3.23,
+     "rms_base": -0.83,
+     "rms_cand": -0.83
+    },
+    {
+     "clip": "fx_reverb",
+     "score_base": 4.47,
+     "score_cand": 3.59,
+     "rms_base": -0.45,
+     "rms_cand": -6.23
+    },
+    {
+     "clip": "zq_b3_chords",
+     "score_base": 3.64,
+     "score_cand": 4.9,
+     "rms_base": -9.45,
+     "rms_cand": -15.34
+    },
+    {
+     "clip": "zq_b3_jazz",
+     "score_base": 10.43,
+     "score_cand": 11.67,
+     "rms_base": -7.56,
+     "rms_cand": -16.14
+    },
+    {
+     "clip": "zq_b3_shade",
+     "score_base": 7.27,
+     "score_cand": 9.43,
+     "rms_base": -0.68,
+     "rms_cand": -8.95
+    },
+    {
+     "clip": "zq_b3_oldforest",
+     "score_base": 5.74,
+     "score_cand": 7.06,
+     "rms_base": -5.99,
+     "rms_cand": -11.75
+    },
+    {
+     "clip": "zq_vox",
+     "score_base": 8.44,
+     "score_cand": 8.48,
+     "rms_base": -6.83,
+     "rms_cand": -15.49
+    }
+   ],
+   "mean_score_base": 5.57,
+   "mean_score_cand": 6.003,
+   "worst_clip_worsening": 2.3800000000000003,
+   "mean_abs_rms_base": 3.661,
+   "mean_abs_rms_cand": 10.020999999999999,
+   "score_ok": false,
+   "level_ok": false,
+   "balance": [
+    {
+     "piano_rms_mean": 7.824999999999999,
+     "balance_base": -8.216999999999999,
+     "balance_cand": -11.068999999999999,
+     "balance_ok": false
+    },
+    {
+     "piano_rms_mean": -8.226666666666667,
+     "balance_base": 2.124666666666667,
+     "balance_cand": -5.307333333333334,
+     "balance_ok": false
+    }
+   ],
+   "flip": false
+  }
+ }
+}
