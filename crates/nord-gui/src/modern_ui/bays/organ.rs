@@ -1,12 +1,15 @@
 //! Organ engine bay (Amber): 9 harmonic drawbars, model selector, percussion, vibrato, rotary.
 
-use super::{bay_card, layer_button, sound_pill_button_reserved, sub_panel, zone_and_flags_strip};
+use super::{
+    bay_card, focus_layer_button, sound_pill_button_reserved, sub_panel, zone_and_flags_strip,
+};
 use crate::audio::{AudioCommand, AudioHandle, OrganEdit};
 use crate::modern_ui::state::{BrowserScope, ModernUiState};
 use crate::modern_ui::theme::{ACCENT_FX, ACCENT_ORGAN, TEXT_MUTED};
 use crate::modern_ui::widgets::{
     arc_knob, chip_button, drawbar_slider, power_button, vertical_fader,
 };
+use crate::modern_ui::zones::Section;
 use crate::panel::Stage4PanelState;
 use egui::Ui;
 use nord_core::organ::{OrganModel, RotarySpeed, ScannerMode};
@@ -105,7 +108,13 @@ pub fn render_organ_bay(
                         ui.add_space(7.0);
                         ui.spacing_mut().item_spacing.x = 12.0;
                         ui.vertical(|ui| {
-                            if layer_button(ui, "A", state.organ_a_active, ACCENT_ORGAN).clicked() {
+                            let foc = modern.kb.focus(Section::Organ) == 0;
+                            if focus_layer_button(ui, "A", state.organ_a_active, foc, ACCENT_ORGAN)
+                                .clicked()
+                                && modern
+                                    .kb
+                                    .click_layer(Section::Organ, 0, state.organ_a_active)
+                            {
                                 state.organ_a_active = !state.organ_a_active;
                                 audio.send_command(AudioCommand::SetLayerActive(
                                     0,
@@ -119,7 +128,13 @@ pub fn render_organ_bay(
                             }
                         });
                         ui.vertical(|ui| {
-                            if layer_button(ui, "B", state.organ_b_active, ACCENT_ORGAN).clicked() {
+                            let foc = modern.kb.focus(Section::Organ) == 1;
+                            if focus_layer_button(ui, "B", state.organ_b_active, foc, ACCENT_ORGAN)
+                                .clicked()
+                                && modern
+                                    .kb
+                                    .click_layer(Section::Organ, 1, state.organ_b_active)
+                            {
                                 state.organ_b_active = !state.organ_b_active;
                                 audio.send_command(AudioCommand::SetLayerActive(
                                     1,
@@ -134,14 +149,18 @@ pub fn render_organ_bay(
                             }
                         });
                     });
+                    let focus = modern.kb.focus(Section::Organ) as u8;
+                    let mut zones = modern.kb.zones(Section::Organ);
+                    let mut aux = modern.kb.aux(Section::Organ);
                     let (oct_chg, flags_chg) = zone_and_flags_strip(
                         ui,
                         ACCENT_ORGAN,
                         &mut state.organ_octave,
                         &mut modern.organ_sus,
                         &mut modern.organ_pb,
-                        &mut modern.organ_aux,
-                        &mut modern.organ_zones,
+                        &mut aux,
+                        &mut zones,
+                        state.split_active,
                     );
                     if oct_chg {
                         audio.send_command(AudioCommand::Organ(OrganEdit::Octave {
@@ -151,9 +170,11 @@ pub fn render_organ_bay(
                         modern.dirty = true;
                     }
                     if flags_chg {
+                        modern.kb.set_zones(Section::Organ, zones);
+                        modern.kb.set_aux(Section::Organ, aux);
                         audio.send_command(AudioCommand::Organ(OrganEdit::Zone {
-                            layer: 0,
-                            leds: modern.organ_zones,
+                            layer: focus,
+                            leds: zones,
                         }));
                         audio.send_command(AudioCommand::Organ(OrganEdit::Sustped {
                             layer: 0,
@@ -164,8 +185,8 @@ pub fn render_organ_bay(
                             on: modern.organ_pb,
                         }));
                         audio.send_command(AudioCommand::Organ(OrganEdit::AuxKb {
-                            layer: 0,
-                            on: modern.organ_aux,
+                            layer: focus,
+                            on: aux,
                         }));
                         modern.dirty = true;
                     }

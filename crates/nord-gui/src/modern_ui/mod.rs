@@ -19,6 +19,7 @@ pub mod shortcuts;
 pub mod state;
 pub mod theme;
 pub mod widgets;
+pub mod zones;
 
 pub use state::{EffectiveLayout, LayoutMode, ModernUiState, SectionTab};
 pub use theme::{apply_modern_visuals, m1_window_icon};

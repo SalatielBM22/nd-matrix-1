@@ -1,7 +1,7 @@
 //! Synth engine bay (Violet): 3 layers, live scope, Osc & Filter / Env & LFO / Arp & Gate tabs.
 
 use super::{
-    bay_card, layer_button, sound_pill_button_reserved, spaced_knob_row, sub_panel,
+    bay_card, focus_layer_button, sound_pill_button_reserved, spaced_knob_row, sub_panel,
     zone_and_flags_strip,
 };
 use crate::audio::{AudioCommand, AudioHandle, SynthEdit, SynthParam, SynthTarget};
@@ -12,6 +12,7 @@ use crate::modern_ui::theme::{
 use crate::modern_ui::widgets::{
     arc_knob, chip_button, modern_select, power_button, synth_scope, vertical_fader,
 };
+use crate::modern_ui::zones::Section;
 use crate::panel::Stage4PanelState;
 use egui::{CornerRadius, Stroke, Ui};
 use nord_core::synth::{FilterModel, SynthOscMode};
@@ -104,7 +105,10 @@ pub fn render_synth_bay(
                         .enumerate()
                         {
                             ui.vertical(|ui| {
-                                if layer_button(ui, lbl, *act, ACCENT_SYNTH).clicked() {
+                                let foc = modern.kb.focus(Section::Synth) == idx;
+                                if focus_layer_button(ui, lbl, *act, foc, ACCENT_SYNTH).clicked()
+                                    && modern.kb.click_layer(Section::Synth, idx, *act)
+                                {
                                     *act = !*act;
                                     audio.send_command(AudioCommand::SetLayerActive(4 + idx, *act));
                                 }
@@ -120,14 +124,18 @@ pub fn render_synth_bay(
                             });
                         }
                     });
+                    let focus = modern.kb.focus(Section::Synth) as u8;
+                    let mut zones = modern.kb.zones(Section::Synth);
+                    let mut aux = modern.kb.aux(Section::Synth);
                     let (oct_chg, flags_chg) = zone_and_flags_strip(
                         ui,
                         ACCENT_SYNTH,
                         &mut state.synth_octave,
                         &mut modern.synth_sus,
                         &mut modern.synth_pb,
-                        &mut modern.synth_aux,
-                        &mut modern.synth_zones,
+                        &mut aux,
+                        &mut zones,
+                        state.split_active,
                     );
                     if oct_chg {
                         audio.send_command(AudioCommand::Synth(SynthEdit::Param(
@@ -137,17 +145,19 @@ pub fn render_synth_bay(
                         modern.dirty = true;
                     }
                     if flags_chg {
+                        modern.kb.set_zones(Section::Synth, zones);
+                        modern.kb.set_aux(Section::Synth, aux);
                         audio.send_command(AudioCommand::Synth(SynthEdit::Zone {
-                            layer: 0,
-                            leds: modern.synth_zones,
+                            layer: focus,
+                            leds: zones,
                         }));
                         audio.send_command(AudioCommand::Synth(SynthEdit::Sustped(
                             modern.synth_sus,
                         )));
                         audio.send_command(AudioCommand::Synth(SynthEdit::Pstick(modern.synth_pb)));
                         audio.send_command(AudioCommand::Synth(SynthEdit::AuxKb {
-                            layer: 0,
-                            on: modern.synth_aux,
+                            layer: focus,
+                            on: aux,
                         }));
                         modern.dirty = true;
                     }

@@ -193,6 +193,10 @@ Tests: `synth_dials.rs` checks every named edit exists in the audio edit enums (
 
 What stays unsupported on the dials: only the SAMPLE OPT dial (one `Gap` cell, same as the dimmed dial on the display). The right dial's `Bound` tag therefore covers 15 of its 16 page cells; the entry is not marked `Unsupported` because the dimming of that single dial is already drawn per page by `dial_defs`.
 
+### 9b.2 Modern UI zone strip (`modern_ui/zones.rs`)
+
+The Modern UI strips of Organ, Piano and Synth edit the **focused layer**, like the hardware (manual p.27-28, p.39): a layer button click focuses an off or unfocused layer, a click on the focused layer turns it off (the hardware uses a long press), and a bar under the button marks the focus. Zone set and Aux KB flag are kept per layer (`LayerKb`, 7 layers) and `SynthEdit::Zone` / `AuxKb` (and the Organ / Piano twins) carry the focused layer instead of layer 0. A zone click keeps the set one the firmware can store (`zone_code` finds a `kKbZone` code: single zones, 1-2, 2-3, 3-4, 1-3, 2-4, all); any other result selects that single zone, and the last zone of a layer cannot be switched off. The four LEDs are dark while no split is on (`kb_zone::shown`, `VERIFIED` against the demo video). Defaults are all four zones (the engine default). Sustain and pitch-stick flags stay per section as before. Tests: `modern_ui::zones::tests`.
+
 ## 10. Classification of the former `Unsupported` controls (`ns4-lu50`)
 
 After the Organ, Piano, Synth-strip, dial and Effects rewires, 65 controls were still `Unsupported`. Each was decided one by one against the code: does a behaviour exist, does it need a host parameter, or is it missing? Totals now: `Bound` 208, `UiOnly` 66, `Unsupported` 0 (275 controls).

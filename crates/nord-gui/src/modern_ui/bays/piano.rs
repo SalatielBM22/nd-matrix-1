@@ -1,6 +1,8 @@
 //! Piano engine bay (Sky): category, timbre, KBD touch, string/pedal resonance, soft release.
 
-use super::{bay_card, layer_button, sound_pill_button_reserved, sub_panel, zone_and_flags_strip};
+use super::{
+    bay_card, focus_layer_button, sound_pill_button_reserved, sub_panel, zone_and_flags_strip,
+};
 use crate::audio::{AudioCommand, AudioHandle, PianoEdit};
 use crate::library::BackupLibraryState;
 use crate::modern_ui::fx_focus::piano_fx_press;
@@ -11,6 +13,7 @@ use crate::modern_ui::theme::{
 use crate::modern_ui::widgets::{
     chip_button, gradient_primary_button, music_note_badge, power_button, vertical_fader,
 };
+use crate::modern_ui::zones::Section;
 use crate::panel::Stage4PanelState;
 use egui::{CornerRadius, Stroke, Ui};
 use nord_core::piano::{PianoCategory, PianoTimbre, VelocityTouch};
@@ -141,7 +144,13 @@ pub fn render_piano_bay(
                     ui.add_space(7.0);
                     ui.spacing_mut().item_spacing.x = 12.0;
                     ui.vertical(|ui| {
-                        if layer_button(ui, "A", state.piano_a_active, ACCENT_PIANO).clicked() {
+                        let foc = modern.kb.focus(Section::Piano) == 0;
+                        if focus_layer_button(ui, "A", state.piano_a_active, foc, ACCENT_PIANO)
+                            .clicked()
+                            && modern
+                                .kb
+                                .click_layer(Section::Piano, 0, state.piano_a_active)
+                        {
                             state.piano_a_active = !state.piano_a_active;
                             audio.send_command(AudioCommand::SetLayerActive(
                                 2,
@@ -154,7 +163,13 @@ pub fn render_piano_bay(
                         }
                     });
                     ui.vertical(|ui| {
-                        if layer_button(ui, "B", state.piano_b_active, ACCENT_PIANO).clicked() {
+                        let foc = modern.kb.focus(Section::Piano) == 1;
+                        if focus_layer_button(ui, "B", state.piano_b_active, foc, ACCENT_PIANO)
+                            .clicked()
+                            && modern
+                                .kb
+                                .click_layer(Section::Piano, 1, state.piano_b_active)
+                        {
                             state.piano_b_active = !state.piano_b_active;
                             audio.send_command(AudioCommand::SetLayerActive(
                                 3,
@@ -167,14 +182,18 @@ pub fn render_piano_bay(
                         }
                     });
                 });
+                let focus = modern.kb.focus(Section::Piano) as u8;
+                let mut zones = modern.kb.zones(Section::Piano);
+                let mut aux = modern.kb.aux(Section::Piano);
                 let (oct_chg, flags_chg) = zone_and_flags_strip(
                     ui,
                     ACCENT_PIANO,
                     &mut state.piano_octave,
                     &mut modern.piano_sus,
                     &mut modern.piano_pb,
-                    &mut modern.piano_aux,
-                    &mut modern.piano_zones,
+                    &mut aux,
+                    &mut zones,
+                    state.split_active,
                 );
                 if oct_chg {
                     audio.send_command(AudioCommand::Piano(PianoEdit::OctaveShift {
@@ -184,15 +203,17 @@ pub fn render_piano_bay(
                     modern.dirty = true;
                 }
                 if flags_chg {
+                    modern.kb.set_zones(Section::Piano, zones);
+                    modern.kb.set_aux(Section::Piano, aux);
                     audio.send_command(AudioCommand::Piano(PianoEdit::Zone {
-                        layer: 0,
-                        leds: modern.piano_zones,
+                        layer: focus,
+                        leds: zones,
                     }));
                     audio.send_command(AudioCommand::Piano(PianoEdit::Sustped(modern.piano_sus)));
                     audio.send_command(AudioCommand::Piano(PianoEdit::Pstick(modern.piano_pb)));
                     audio.send_command(AudioCommand::Piano(PianoEdit::AuxKb {
-                        layer: 0,
-                        on: modern.piano_aux,
+                        layer: focus,
+                        on: aux,
                     }));
                     modern.dirty = true;
                 }

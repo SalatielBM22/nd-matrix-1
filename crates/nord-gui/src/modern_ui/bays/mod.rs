@@ -60,6 +60,29 @@ pub(super) fn sub_panel(ui: &mut Ui, add_contents: impl FnOnce(&mut Ui)) {
 }
 
 /// Crisp HTML-matched square-ish Layer toggle button (`A`, `B`, `C`) above each vertical fader.
+/// Layer button that also marks the focused layer of its section with a bar under the button.
+pub(super) fn focus_layer_button(
+    ui: &mut Ui,
+    label: &str,
+    active: bool,
+    focused: bool,
+    accent: Color32,
+) -> egui::Response {
+    let resp = layer_button(ui, label, active, accent);
+    if focused {
+        let r = resp.rect;
+        ui.painter().rect_filled(
+            egui::Rect::from_min_max(
+                egui::pos2(r.left() + 3.0, r.bottom() + 1.0),
+                egui::pos2(r.right() - 3.0, r.bottom() + 3.0),
+            ),
+            CornerRadius::same(1),
+            accent,
+        );
+    }
+    resp
+}
+
 pub(super) fn layer_button(
     ui: &mut Ui,
     label: &str,
@@ -158,6 +181,7 @@ pub(super) fn sound_pill_button_reserved(
     resp.clicked()
 }
 
+#[allow(clippy::too_many_arguments)] // one strip, each argument is a distinct control state
 pub(super) fn zone_and_flags_strip(
     ui: &mut Ui,
     accent: Color32,
@@ -166,20 +190,29 @@ pub(super) fn zone_and_flags_strip(
     pstick: &mut bool,
     aux: &mut bool,
     zones: &mut u8,
+    split_on: bool,
 ) -> (bool, bool) {
     let mut oct_changed = false;
     let mut flags_changed = false;
-    // Row 1: 4 pixel-aligned Zone buttons (1 2 3 4)
+    // Row 1: 4 pixel-aligned Zone buttons (1 2 3 4). The zone LEDs are dark without a split
+    // (`kb_zone::shown`, manual p.39) and a click keeps the set one the firmware can store.
+    let lit = crate::panel::kb_zone::shown(crate::panel::kb_zone::lits_of(*zones), split_on);
     ui.allocate_ui_with_layout(
         egui::vec2(66.0, 16.0),
         egui::Layout::left_to_right(egui::Align::Center),
         |ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
             for z in 0..4u8 {
-                let on = (*zones & (1 << z)) != 0;
+                let on = lit[z as usize];
                 let (rect, resp) =
                     ui.allocate_exact_size(egui::vec2(15.0, 16.0), egui::Sense::click());
-                let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
+                let resp = resp
+                    .on_hover_cursor(egui::CursorIcon::PointingHand)
+                    .on_hover_text(if split_on {
+                        "KB Zone of the focused layer"
+                    } else {
+                        "KB Zone of the focused layer (zones apply once a Split is on)"
+                    });
                 let fill = if on { accent } else { super::theme::bg_inset() };
                 let border = if on {
                     accent
@@ -207,7 +240,7 @@ pub(super) fn zone_and_flags_strip(
                     txt,
                 );
                 if resp.clicked() {
-                    *zones ^= 1 << z;
+                    *zones = super::zones::toggle_zone(*zones, z);
                     flags_changed = true;
                 }
             }
