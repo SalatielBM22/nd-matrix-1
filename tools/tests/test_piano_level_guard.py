@@ -90,3 +90,60 @@ def test_committed_clips_keep_slew_and_chain_opt_in():
         assert v["slew"]["rms_delta_db"] <= -10.0, clip
     assert not g.guard(c, "piano-chain")["passes"]
     assert not g.guard(c, "slew")["passes"]
+
+
+def write(tmp_path, name, segs):
+    p = tmp_path / name
+    p.write_text(
+        json.dumps(
+            {
+                "segments": [
+                    {
+                        "id": cid,
+                        "variants": [
+                            {"label": k, "rms_delta_db": v[0], "score": v[1]} for k, v in vs.items()
+                        ],
+                    }
+                    for cid, vs in segs.items()
+                ]
+            }
+        )
+    )
+    return str(p)
+
+
+def test_conflicting_duplicate_measurements_are_rejected(tmp_path):
+    a = write(tmp_path, "a.json", {"c": {"default": (0, 1.0)}})
+    b = write(tmp_path, "b.json", {"c": {"default": (0, 1.5)}})
+    with pytest.raises(ValueError, match="conflicting"):
+        g.load_clips([a, b])
+
+
+def test_identical_duplicate_measurements_are_accepted(tmp_path):
+    a = write(tmp_path, "a.json", {"c": {"default": (0, 1.0)}})
+    b = write(tmp_path, "b.json", {"c": {"default": (0, 1.0)}})
+    assert g.load_clips([a, b])["c"]["default"]["score"] == 1.0
+
+
+def test_a_clip_without_the_candidate_fails_the_guard():
+    c = clips(a={"default": (0, 1.0), "x": (0, 0.5)}, b={"default": (0, 1.0)})
+    v = g.guard(c, "x")
+    assert v["missing"] == ["b"] and not v["checks"]["complete_coverage"] and not v["passes"]
+
+
+def test_a_clip_without_the_baseline_fails_the_guard():
+    c = clips(a={"default": (0, 1.0), "x": (0, 0.5)}, b={"x": (0, 1.0)})
+    assert g.guard(c, "x")["missing"] == ["b"]
+
+
+def test_mean_score_uses_a_tolerance_not_exact_zero():
+    c = clips(a={"default": (0, 1.0), "x": (0, 1.004)})
+    assert g.guard(c, "x")["checks"]["mean_score_not_worse"]
+    c = clips(a={"default": (0, 1.0), "x": (0, 1.02)})
+    assert not g.guard(c, "x")["checks"]["mean_score_not_worse"]
+
+
+def test_chain_on_the_committed_clips_is_complete_and_still_fails():
+    v = g.guard(committed(), "piano-chain")
+    assert v["missing"] == [] and v["mean_d_score"] == pytest.approx(0.013, abs=0.001)
+    assert not v["passes"]

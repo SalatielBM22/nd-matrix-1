@@ -4,7 +4,8 @@
 Reads ``tools/emu_vs_hw.py --out`` results of the piano hardware clips (replayed at the transcribed
 velocities, ``--events-from transkun``) and compares one variant with the ``default`` variant:
 
-* the mean gap score over all clips must not get worse;
+* every clip must carry both variants (a missing row fails the guard);
+* the mean gap score over all clips must not get worse (tolerance 0.005);
 * no clip's gap score may get worse by more than 0.3;
 * the mean absolute RMS error against the clip must not get worse.
 
@@ -24,6 +25,7 @@ from typing import Any
 
 MAX_CLIP_WORSE = 0.3  # a clip's gap score may not rise by more than this
 KEYS = ("rms_delta_db", "score")
+SCORE_TOL = 0.005  # scores are rounded to 0.01; a mean change inside this is no change
 
 
 def load_clips(paths: list[str]) -> dict[str, dict[str, dict[str, float]]]:
@@ -34,15 +36,22 @@ def load_clips(paths: list[str]) -> dict[str, dict[str, dict[str, float]]]:
         for seg in data["segments"]:
             row = clips.setdefault(seg["id"], {})
             for var in seg["variants"]:
-                row[var["label"]] = {k: float(var[k]) for k in KEYS}
+                new = {k: float(var[k]) for k in KEYS}
+                old = row.setdefault(var["label"], new)
+                if old != new:
+                    raise ValueError(
+                        f"conflicting measurements for clip {seg['id']!r} variant "
+                        f"{var['label']!r}: {old} against {new} ({path})"
+                    )
     return clips
 
 
 def guard(
     clips: dict[str, dict[str, dict[str, float]]], candidate: str, baseline: str = "default"
 ) -> dict[str, Any]:
-    """Guard verdict of ``candidate`` against ``baseline`` over the clips that carry both."""
+    """Guard verdict of ``candidate`` against ``baseline``; a clip lacking either row fails it."""
     rows = []
+    missing = []
     for clip, variants in sorted(clips.items()):
         if candidate in variants and baseline in variants:
             b, c = variants[baseline], variants[candidate]
@@ -54,6 +63,8 @@ def guard(
                     "rms_cand": c["rms_delta_db"],
                 }
             )
+        else:
+            missing.append(clip)
     if not rows:
         raise ValueError(f"no clip has both {baseline!r} and {candidate!r}")
     n = len(rows)
@@ -62,13 +73,15 @@ def guard(
     abs_base = sum(abs(r["rms_base"]) for r in rows) / n
     abs_cand = sum(abs(r["rms_cand"]) for r in rows) / n
     checks = {
-        "mean_score_not_worse": mean_d_score <= 0.0,
+        "complete_coverage": not missing,
+        "mean_score_not_worse": mean_d_score <= SCORE_TOL,
         "no_clip_worse_than_0.3": worst <= MAX_CLIP_WORSE,
         "mean_abs_rms_not_worse": abs_cand <= abs_base,
     }
     return {
         "candidate": candidate,
         "clips": rows,
+        "missing": missing,
         "mean_d_score": round(mean_d_score, 3),
         "worst_d_score": worst,
         "mean_abs_rms_base": round(abs_base, 2),
