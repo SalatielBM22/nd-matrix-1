@@ -1,0 +1,21 @@
+{
+ "seed": "ns4-validation-1",
+ "dev": [
+  "zq_a11",
+  "zq_b3_chords",
+  "zq_b3_jazz",
+  "zq_boxxx",
+  "zq_felt",
+  "zq_velvet",
+  "zq_vox",
+  "zq_white"
+ ],
+ "test": [
+  "zq_b3_oldforest",
+  "zq_b3_shade",
+  "zq_dualgates",
+  "zq_midnight",
+  "zq_pearl",
+  "zq_shimmer"
+ ]
+}
