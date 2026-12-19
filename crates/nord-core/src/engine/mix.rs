@@ -156,8 +156,8 @@ impl Stage4Engine {
         [
             main[0] * trim[0],
             main[1] * trim[1],
-            acc[2] * trim[2],
-            acc[3] * trim[3],
+            MasterBus::hard_clip(acc[2]) * trim[2],
+            MasterBus::hard_clip(acc[3]) * trim[3],
         ]
     }
 }
@@ -172,6 +172,25 @@ mod tests {
         for _ in 0..16 {
             assert_eq!(e.render_frame_multi(), [0.0; 4]);
         }
+    }
+
+    #[test]
+    fn sub_outputs_hard_clip_at_full_scale_like_the_main_pair() {
+        let mut e = Stage4Engine::new(44_100.0);
+        e.scene.scene_1_mask = 1 << LayerId::PianoA as u8;
+        e.output_routing.global_out[2] = 1; // Piano A -> 3-4
+        e.program_gain = 1000.0;
+        e.handle_midi(MidiEvent::NoteOn {
+            channel: 0,
+            note: 60,
+            velocity: 127,
+        });
+        let mut peak = 0.0f32;
+        for _ in 0..4096 {
+            let f = e.render_frame_multi();
+            peak = peak.max(f[2].abs()).max(f[3].abs());
+        }
+        assert_eq!(peak, 1.0, "a hot Sub pair stops at full scale, never above");
     }
 
     #[test]

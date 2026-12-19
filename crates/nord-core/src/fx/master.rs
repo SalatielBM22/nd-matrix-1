@@ -94,6 +94,18 @@ impl MasterBus {
         self.reconstruct([l.clamp(-1.0, 1.0), r.clamp(-1.0, 1.0)])
     }
 
+    /// Hard clip of the Sub pairs (outputs 3-4) at plus or minus 1.0, like the Main pair.
+    ///
+    /// VERIFIED: the firmware master stage (FX core 1 `0x12284C`) multiplies and `CLIP`s all eight
+    /// output words `0xC04D8..0xC04E6` (four stereo pairs) and the DAC loop (`0x121321`, `LCNTR = 4`)
+    /// clips all four pairs at 0.999, checked on the v1.68 image by `sharc-disasm` and
+    /// `tools/fx_input_path.py dac --level 4.0` (`0x7FDF3B80`), see `docs/research/master-stage-clamp.md`.
+    /// The constant 1.0 against 0.999 and the position of the trim are ASSUMED (D338).
+    #[inline]
+    pub fn hard_clip(x: f32) -> f32 {
+        x.clamp(-1.0, 1.0)
+    }
+
     /// Post-DAC Burr-Brown PCM1791A + NJM4580M stage:
     /// The hardware PCM1791A features a flat passband within +/-0.002 dB up to 21.8 kHz.
     /// A gentle 0.985 alpha preserves crisp treble (<0.15 dB roll-off at 20 kHz) without in-band damping.
@@ -108,6 +120,13 @@ impl MasterBus {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hard_clip_limits_to_full_scale_and_passes_the_rest() {
+        assert_eq!(MasterBus::hard_clip(3.0), 1.0);
+        assert_eq!(MasterBus::hard_clip(-2.5), -1.0);
+        assert_eq!(MasterBus::hard_clip(0.25), 0.25);
+    }
 
     fn drive(bus: &mut MasterBus) -> Vec<[f32; 2]> {
         (0..64)

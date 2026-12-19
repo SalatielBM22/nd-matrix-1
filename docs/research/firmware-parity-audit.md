@@ -157,7 +157,7 @@ The organ is velocity-insensitive (right for tonewheels and pipes). The piano ra
 4. **Synth P rows and filter gain (bean ns4-85lr):** find or record one hardware clip that separates `--synth-filter-gain` and `--synth-oracle` from the default (rows 2 and 3), or retire them as research aids.
 5. **FX defaults (bean ns4-3o4j):** init-patch clip for `--fx-defaults-firmware` (OQ34); Vox gets +1.13 worse today.
 6. **Dead flags and labels (bean ns4-juei):** make `--filter-engine firmware`, `--organ-level firmware`, `--synth-res-smooth`, `--farfisa-processor` either do something under the default chain or say so in `--help` and the GUI.
-7. **Master stage (bean ns4-f9dk), answered for the FX output ([master-stage-clamp](master-stage-clamp.md), D338): hard clips, no limiter; the rest needs local images.** Original text: search the ARM and FX images for a master limiter or soft clip word; if none, decide whether the engine's hard clamp should be a model of the hardware output stage.
+7. **Master stage (bean ns4-f9dk), answered for the FX output ([master-stage-clamp](master-stage-clamp.md), D338): hard clips on all four pairs, no limiter (s6 checked on v1.68); lane code not decoded.** Original text: search the ARM and FX images for a master limiter or soft clip word; if none, decide whether the engine's hard clamp should be a model of the hardware output stage.
 8. Re-run the clip comparison on the six Part A clips whose slices are not local (Farfisa, Felt, White Grand, Pearl, four more synth leads) when the video is available, to add clip evidence for rows 5 to 8.
 9. Extend the sweep with a wheel, aftertouch, sustain pedal and Master Clock input, so the morph, sustain and PUMP paths move (the dead rows of 3.1 are partly a limit of the input).
 

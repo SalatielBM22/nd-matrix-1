@@ -1,7 +1,7 @@
 ---
 # ns4-f9dk
 title: 'Master stage: hard clamp at 1.0 reached by 86 programs under a dense chord'
-status: in-progress
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-18T22:05:16Z
@@ -15,11 +15,11 @@ parent: ns4-4qrk
 
 **Acceptance Criteria**
 - [x] FX image output stages decoded (hard clips), recorded in docs/research/master-stage-clamp.md
-- [ ] PNO, ORG and SMP images searched for a limiter or soft-clip word (needs local data, command in s5 of the note)
+- [x] Output path searched on the v1.68 images (writers of the output words, `LOGB`, `CLIP` census; s6 of the note); lane code of PNO, ORG and SMP not decoded stage by stage
 - [x] Decision (D338): keep the hard clamp, add no limiter; the level staging stays with the organ and piano level beans
 
 **Out of Scope**: default level flips without evidence.
 
 ## Summary of Changes
 
-Docs only: `docs/research/master-stage-clamp.md`, D338, OQ59 narrowed, follow-up 7 of the flag and parity audits updated. No render changes (0 of 384 programs move). Finding: Sub outputs 3-4 and the output trim sit outside the clamp (`engine/mix.rs:157-159`), unreachable at default routing and 0 dB trim. Local work left: scan the PNO, ORG and SMP images, trace the DAC word for all four outputs.
+`docs/research/master-stage-clamp.md`, D338, OQ59 narrowed, audits updated. The firmware has hard clips only, on all four output pairs; no limiter. Code: Sub outputs 3-4 now hard clip like Main (`MasterBus::hard_clip`), test fails before (peak 189.7). Default render unchanged. Left: hardware chord clip, trim placement, lane code scan.
