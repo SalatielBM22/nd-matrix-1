@@ -188,7 +188,8 @@ fn apply_osc_ctrl(l: &mut SynthLayer, v: f32) {
             VaWaveform::Pulse => l.pulse_width = 0.5 - (0.5 - PULSE_WIDTH_MIN) * v,
             _ => {}
         },
-        SynthOscMode::Wavetable => l.wavetable_position = v,
+        // Manual p.31: OSC CTRL has no effect on the WAVE waveforms.
+        SynthOscMode::Wavetable => {}
         SynthOscMode::Fm => l.fm_amount = v,
         SynthOscMode::Sample => {}
     }
@@ -236,7 +237,10 @@ mod tests {
         assert!((l.pulse_width - 0.05).abs() < 1e-6);
         SynthParam::OscMode(SynthOscMode::Wavetable).apply(&mut l);
         SynthParam::OscCtrl(0.25).apply(&mut l);
-        assert_eq!(l.wavetable_position, 0.25);
+        assert_eq!(
+            l.wavetable_position, 0.0,
+            "manual p.31: OSC CTRL has no effect on the WAVE waveforms"
+        );
         SynthParam::OscMode(SynthOscMode::Fm).apply(&mut l);
         SynthParam::OscCtrl(0.6).apply(&mut l);
         assert_eq!(l.fm_amount, 0.6);

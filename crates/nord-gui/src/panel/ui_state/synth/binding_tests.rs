@@ -136,8 +136,8 @@ fn run_octave_and_osc_ctrl() -> Vec<&'static str> {
     apply(&mut s, &mut e);
     assert_eq!(e.synth_a.octave_offset, -1);
 
-    // WAVETABLE type: OSC CTRL is the wavetable position (the SuperSaw / Pulse / FM maps are in
-    // `SynthParam::apply`'s own tests).
+    // FM type: OSC CTRL is the FM amount (the SuperSaw / Pulse maps are in `SynthParam::apply`'s
+    // own tests). On the WAVE type it has no effect (manual p.31).
     s.layer_mut().wave_type = 3;
     s.resend_osc();
     apply(&mut s, &mut e);
@@ -145,7 +145,15 @@ fn run_octave_and_osc_ctrl() -> Vec<&'static str> {
     s.pots.tr[Knob::OscCtrl.idx()] = PotTracker::new(0.8);
     s.knob_input(Knob::OscCtrl, 0.8);
     apply(&mut s, &mut e);
-    assert_eq!(e.synth_a.wavetable_position, 0.8, "OSC CTRL");
+    assert_eq!(e.synth_a.wavetable_position, 0.0, "WAVE ignores OSC CTRL");
+    s.layer_mut().wave_type = 1;
+    s.resend_osc();
+    apply(&mut s, &mut e);
+    assert_eq!(e.synth_a.osc_mode, SynthOscMode::Fm);
+    s.pots.tr[Knob::OscCtrl.idx()] = PotTracker::new(0.7);
+    s.knob_input(Knob::OscCtrl, 0.7);
+    apply(&mut s, &mut e);
+    assert_eq!(e.synth_a.fm_amount, 0.7, "OSC CTRL");
     vec![
         "synth.arp.run",
         "synth.octave_up",
