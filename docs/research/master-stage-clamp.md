@@ -23,7 +23,7 @@ Both firmware stages are **hard clips** (min / max against a constant). No stage
 | `engine/mix.rs:157` | Main pair is multiplied by the output trim **after** the clamp (trim range plus or minus 12 dB, 0 dB is exactly 1.0) |
 | `engine/mix.rs:159` | Sub outputs 3 and 4 (`acc[2]`, `acc[3]`) skip the master bus and have **no clamp** |
 
-Shape: hard clip, same as the firmware. Constant: 1.0 against 0.999 (0.009 dB, below any measurable effect). So the shape question of OQ59 is answered: the engine model is the firmware's, and a limiter or soft clip would be an invention.
+Shape: hard clip, same as the firmware. Constant: 1.0 against 0.999 (0.009 dB) **if** the engine unit is the DAC fraction; that map is ASSUMED (OQ20, OQ24), so the level of the clip is not verified, only its shape. The shape question of OQ59 is answered: the engine model is the firmware's, and a limiter or soft clip would be an invention.
 
 ## 3. What the audit measured (versioned data, not re-run)
 
@@ -35,7 +35,7 @@ Shape: hard clip, same as the firmware. Constant: 1.0 against 0.999 (0.009 dB, b
 | 11 notes 36..84, velocity 127 | 86 | organ 2, organ+piano 1, organ+piano+synth 5, organ+synth 2, piano 31, piano+synth 34, synth 11 |
 | worst of the 11-note test | B3 Shade 25,134 of 262,144 samples (9.6 %), Synth Clarinet 4,322, Digi Heaven 1,502, Wooden Queen 1,282 | |
 
-The full per-program list is in `health.stress_11_notes_v127` of the JSON (only the worst few are stored). Reproduce locally: the audit sweep command in [firmware-parity-audit](firmware-parity-audit.md) s1.
+The full per-program list is in `health.stress_11_notes_v127` of the JSON (only the worst few are stored). Reproduce locally: `fw_parity_sweep` of [firmware-parity-audit](firmware-parity-audit.md) s1 (`cargo run --release -p nord-tools --bin fw_parity_sweep`, with its `--help` for the chord options).
 
 ## 4. Verdict
 
@@ -52,7 +52,7 @@ The full per-program list is in `health.stress_11_notes_v127` of the JSON (only 
 | Missing measurement | Why it matters | Local command |
 |---|---|---|
 | PNO, ORG and SMP images (not only FX) searched for a gain-reduction or saturation word | closes "no master limiter" for the whole chain | `cargo run --release -p nord-core --bin ns4 -- inspect <container> --verify --unpack target/fw_unpacked`, then `python tools/fw_dsp_scan.py target/fw_unpacked/<image>.bin --window 0x10000` and a search of the SHARC listing (`nord-sharc` disassembler) for `MIN`/`MAX` against a constant and for `LOG2`/`EXP2` pairs near the output words `0xC04D8`, `0xC04E0` |
-| Clip constant on the oracle with the 4-note and 11-note chords | confirms 0.999 against the engine 1.0 on a real dense mix | `python tools/fx_input_path.py FX/core1_sram.bin dac` with output words 0.5 and 4.0 |
+| Clip constant on the oracle with the 4-note and 11-note chords | confirms 0.999 against the engine 1.0 on a real dense mix | `python tools/fx_input_path.py FX/core1_sram.bin dac --level 0.5` and again with `--level 4.0` (both expected `0x7FDF3B80`) |
 | Which outputs the DAC word covers (Sub 3-4) and whether the trim is before or after the clip | decides the Sub and trim gap | trace of the DAC word build for all four output words (`0xC04D8..`, `0xC04E0..`) in `sharc-org` |
 | Hardware clip of a dense chord at a known velocity | only this separates staging from a missing stage | one recording of a held 4-note chord (48 55 64 72, velocity 100) on a program that reaches 1.0 here (B3 Shade, Patch Fields), levels read against a known-gain input |
 | 384-program sweep with the bank (no new peak, no new silence) | D22 guard for any change | `cargo run --release -p nord-tools --bin program_sweep` and `tools/synth_validate.py` |
