@@ -142,3 +142,27 @@ Method: `tools/arm_dsp_capture.py one` (ARM firmware v1.66 boots with the progra
 | Emulator layer A, note 43, same analysis: legacy ladder 45 to 35 Hz, -14.8 / -17.5 / -24.0 dB; stage ladder with exact pole and firmware envelope law 45 / 37 / 35 Hz, -31.3 / -34.6 / -40.9 dB; with noise row x16 -17.5 / -20.7 | the shape and decay are right in the stage path; it sits 16 dB under the legacy one and about 20 dB under the hardware | EMPIRICAL |
 
 So the video fixes the shape (falling 70 to 40 Hz thump, 75 ms) and the level (-8 dBFS peak in the mix), and does not give layer A's knob positions or an independent level source. The stage path reproduces the shape and misses 16 to 20 dB, the firmware oracle of the stored program gives -30.6 dBFS pre-layer peak (s8): the two disagree by about 30 dB, which no emulator term explains and which is what a recording of layer A alone would resolve.
+
+## 10. Level calibration of the video itself (first minute and every other program)
+
+The start of the video holds no panel or level information (title card, then A:11 NS4 Palette; the description lists names only), but its audio has a global gain against the emulator that the Boxxx gap analyses never removed. RMS delta emulator minus hardware of the 13 clips of [ref_video_z0uqu_results.json](data/ref_video_z0uqu_results.json), default engine, absolute dB:
+
+| Group | Clips (dB) | Median |
+|---|---|---|
+| Piano (6) | Felt -11.1, White -6.2, Pearl -9.3, Midnight -7.0, Velvet -7.6, Shimmer -8.2 | **-7.8** |
+| B3 (4) | -9.4, -7.6, -0.7, -6.0 | -6.8 |
+| Vox | -6.8 | |
+| All 11 non-synth clips | | **-7.6** (mean -7.3) |
+| Dual Gates / Boxxx | -11.8 / **-15.7** | |
+
+Programs whose engines match the hardware well (piano and B3 relative scores 1.5 to 3.6) are all 6 to 11 dB under the video, so the video is about **7.6 dB louder than the emulator for the same program** (line level and YouTube loudness processing, or velocity); it is not a Boxxx effect. The earlier Boxxx numbers shift by that amount (hardware level minus 7.6 dB, `zq_boxxx3`, `--confirmed-only`):
+
+| Metric | hardware | hardware calibrated | default | `--legacy-all`-like (stages off, P off, no law) |
+|---|---|---|---|---|
+| total | -16.0 | -23.6 | -24.6 (-1.0) | -22.6 (+1.0) |
+| 20 to 120 Hz | -20.5 | -28.1 | -30.1 (-2.0) | -25.2 (+2.9) |
+| kick median | -9.0 | -16.6 | -23.2 (**-6.6**) | -12.6 (**+4.0**) |
+
+So after the calibration the default is within 1 to 2 dB in total and sub level and **6.6 dB under on the kick**; the stages-off render that the owner liked is 4 dB too loud on the kick (it is louder in total only by 1 dB). The "30 dB under" of the first reports was 7.6 dB of video gain, plus the piano hiding the synth, plus about 7 dB of real kick gap. The firmware oracle comparison of s8 (layer A peak -30.6 dBFS before the layer gain) is also 7.6 dB less far from the video than stated (about 22 dB); it still does not reach the kick, so the stored layer A alone is not enough, but a remaining kick gap of 7 dB is within the range of the real velocities (the render uses a flat 100) and of the arpeggiator retriggers (`--confirmed-only` keeps 87 of 447 events).
+
+**Implication.** Compare absolute levels of this video with a 7.6 dB offset or, better, with the same offset the piano clips show. A global gain is not an emulator change: the Part A video clips show the opposite sign (RMS delta -2 to -5 dB, most synth clips) and are scored on relative bands. The remaining kick gap is 7 dB, not 30, and the stages-off preference is partly a loudness preference.
