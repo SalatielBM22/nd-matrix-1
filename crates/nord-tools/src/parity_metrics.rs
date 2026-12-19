@@ -8,7 +8,7 @@
 //! a band is its share of the Hann periodogram power in dB re the 20 Hz..20 kHz total; the
 //! centroid is the power-weighted mean frequency over the same range.
 
-use crate::band_response::power_spectrum;
+use crate::band_response::fft;
 
 /// Band edges in Hz: sub, low, mid, presence, brilliance, air (the `video_ref.py` bands).
 pub const BANDS_HZ: [f64; 7] = [20.0, 120.0, 400.0, 1_500.0, 3_000.0, 8_000.0, 20_000.0];
@@ -94,7 +94,7 @@ pub fn measure(left: &[f32], right: &[f32], rate: f64) -> Metrics {
     if n < 2 {
         return m;
     }
-    let p = power_spectrum(&mono);
+    let p = padded_power_spectrum(&mono);
     let bin_hz = rate / (2 * p.len()) as f64;
     let (mut total, mut weighted, mut bands) = (0.0f64, 0.0f64, [0.0f64; 6]);
     for (k, pw) in p.iter().enumerate() {
@@ -119,6 +119,27 @@ pub fn measure(left: &[f32], right: &[f32], rate: f64) -> Metrics {
         });
     }
     m
+}
+
+/// Hann periodogram of all of `x`, zero-padded to the next power of two (`n/2` bins). The window
+/// spans the whole analysed duration at every rate: truncating to a power of two would analyse
+/// 1.49 s at 44.1 kHz but 2.73 s at 48 and 96 kHz, so the rates would see different parts of a note.
+fn padded_power_spectrum(x: &[f32]) -> Vec<f64> {
+    let n = x.len();
+    let m = n.next_power_of_two();
+    let mut buf: Vec<(f64, f64)> = vec![(0.0, 0.0); m];
+    for (i, v) in x.iter().enumerate() {
+        let w = 0.5 - 0.5 * (std::f64::consts::TAU * i as f64 / n as f64).cos();
+        buf[i].0 = f64::from(*v) * w;
+    }
+    fft(&mut buf);
+    buf[..m / 2].iter().map(|(r, i)| r * r + i * i).collect()
+}
+
+/// RMS change in dB from `base` to `var`, also when one render is silent (no centroid, so no
+/// [`deltas`]): an audible render that falls silent still reports its level loss.
+pub fn rms_delta_db(base: &Metrics, var: &Metrics) -> f64 {
+    var.rms_db - base.rms_db
 }
 
 /// Change from `base` to `var` that the ranking counts: RMS in dB, centroid in Hz and the largest
@@ -165,6 +186,40 @@ mod tests {
         assert!(m.bands_db[2] > -0.1, "{:?}", m.bands_db);
         assert!((m.centroid_hz.unwrap() - 1_000.0).abs() < 20.0);
         assert_eq!((m.non_finite, m.over_0dbfs), (0, 0));
+    }
+
+    #[test]
+    fn the_spectrum_window_spans_the_whole_duration_at_every_rate() {
+        // A tone that stops at 1.6 s of a 2.73 s analysis: a window cut to a power of two at
+        // 44.1 kHz (1.49 s) would not see the change that the 48 kHz window sees.
+        let render = |rate: f64| {
+            let n = (ANALYSIS_SECONDS * rate) as usize;
+            let stop = (1.6 * rate) as usize;
+            let x: Vec<f32> = (0..n)
+                .map(|i| {
+                    let f = if i < stop { 500.0 } else { 6_000.0 };
+                    0.3 * (std::f64::consts::TAU * f * i as f64 / rate).sin() as f32
+                })
+                .collect();
+            measure(&x, &x, rate)
+        };
+        let (a, b) = (render(48_000.0), render(44_100.0));
+        let (ca, cb) = (a.centroid_hz.unwrap(), b.centroid_hz.unwrap());
+        assert!((ca - cb).abs() < 150.0, "centroid {ca} vs {cb}");
+        assert!(
+            (a.bands_db[4] - b.bands_db[4]).abs() < 1.0,
+            "{:?} {:?}",
+            a.bands_db,
+            b.bands_db
+        );
+    }
+
+    #[test]
+    fn a_silent_comparison_keeps_its_level_loss() {
+        let loud = measure(&vec![0.3f32; 4096], &vec![0.3f32; 4096], 48_000.0);
+        let silent = measure(&vec![0.0f32; 4096], &vec![0.0f32; 4096], 48_000.0);
+        assert!(deltas(&loud, &silent).is_none());
+        assert!(rms_delta_db(&loud, &silent) < -100.0);
     }
 
     #[test]

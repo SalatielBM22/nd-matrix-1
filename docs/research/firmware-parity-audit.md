@@ -166,11 +166,13 @@ The organ is velocity-insensitive (right for tonewheels and pipes). The piano ra
 $env:CARGO_TARGET_DIR='C:\tmp\target-fwaudit'
 cargo +1.100.0 build --release -p nord-tools --bin fw_parity_sweep
 $bk = '.reference\Nord Stage 4 Factory Restore RevK v1.66.ns4b'
-target\release\fw_parity_sweep.exe $bk --jobs 24 --every 3 --skip 0 --rates 44100,96000 --velocities 40,127 > s0.jsonl   # skip 1 and 2 for the rest
-target\release\fw_parity_sweep.exe $bk --variants none --notes 36,43,48,52,55,60,64,67,72,76,84 --velocity 127 > stress.jsonl
-target\release\fw_parity_sweep.exe --list-variants > variants.json
+$sweep = 'C:\tmp\target-fwaudit\release\fw_parity_sweep.exe'
+foreach ($k in 0,1,2) { & $sweep $bk --jobs 24 --every 3 --skip $k --rates 44100,96000 --velocities 40,127 | Set-Content -Encoding utf8 "s$k.jsonl" }   # three shards
+Get-Content -Encoding utf8 s0.jsonl,s1.jsonl,s2.jsonl | Set-Content -Encoding utf8 all.jsonl
+& $sweep $bk --variants none --notes 36,43,48,52,55,60,64,67,72,76,84 --velocity 127 | Set-Content -Encoding utf8 stress.jsonl
+& $sweep --list-variants | Set-Content -Encoding utf8 variants.json
 uv run python tools/fw_parity_audit.py hw-spec --variants variants.json --ids organ_b3 organ_vox organ_pipe piano_dry synth_lead super_lp24_sidechain --out spec.json
-uv run python tools/fw_parity_audit.py table all.jsonl --variants variants.json --hw hw-results.json --stress stress.jsonl --out table.json --csv programs.csv
+uv run python tools/fw_parity_audit.py table all.jsonl --variants variants.json --hw hw-results.json --chord all.jsonl --stress stress.jsonl --out table.json --csv programs.csv
 uv run python tools/fw_parity_audit.py provenance --out provenance.csv
 ```
 

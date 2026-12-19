@@ -16,6 +16,7 @@ Numbers only; no audio, firmware or sample content is read or written.
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import re
 import statistics
@@ -165,10 +166,12 @@ def velocity_rows(programs: list[dict[str, Any]]) -> list[dict[str, Any]]:
     for fam in sorted({family(p) for p in programs}):
         members = [p for p in programs if family(p) == fam and audible(p)]
         for v in sorted({v for p in members for v in p.get("velocities", {})}, key=int):
+            # A silenced render has no spectral delta but keeps its level change.
             ds = [
-                p["velocities"][v]["d_rms_db"]
+                rec.get("d_rms_db", rec.get("d_rms_level_only_db"))
                 for p in members
-                if "d_rms_db" in p.get("velocities", {}).get(v, {})
+                if (rec := p.get("velocities", {}).get(v, {}))
+                and ("d_rms_db" in rec or "d_rms_level_only_db" in rec)
             ]
             if ds:
                 out.append(
@@ -286,11 +289,12 @@ def hw_spec(
         if seg["id"] not in ids:
             continue
         eng = seg["engine"].lower()
-        fam = "organ" if "organ" in eng else "piano" if "piano" in eng else "synth"
+        # Every engine family the clip names (`"organ Pipe2 + synth, reverb"` is organ and synth).
+        fams = {f for f in ("organ", "piano", "synth") if f in eng} or {"synth"}
         chosen = [
             {"label": v["id"], "flags": list(v["args"])}
             for v in variants
-            if v["scope"] in ("fx", "global") or SCOPE_FAMILY.get(v["scope"]) == fam
+            if v["scope"] in ("fx", "global") or SCOPE_FAMILY.get(v["scope"]) in fams
         ]
         out.append(
             {
@@ -396,12 +400,20 @@ def main(argv: list[str] | None = None) -> int:
             },
         }
         Path(a.out).write_text(json.dumps(table, indent=1) + "\n", encoding="utf-8")
-        lines = ["entry,family,variant,d_rms_db,d_centroid_hz,d_max_band_db"]
-        lines += [
-            f"{r['entry']},{r['family']},{r['variant']},{r['d_rms_db']},{r['d_centroid_hz']:.0f},{r['d_max_band_db']}"
-            for r in program_rows(programs)
-        ]
-        Path(a.csv).write_text("\n".join(lines) + "\n", encoding="utf-8")
+        with Path(a.csv).open("w", encoding="utf-8", newline="") as fh:
+            w = csv.writer(fh, lineterminator="\n")
+            w.writerow(["entry", "family", "variant", "d_rms_db", "d_centroid_hz", "d_max_band_db"])
+            for r in program_rows(programs):
+                w.writerow(
+                    [
+                        r["entry"],
+                        r["family"],
+                        r["variant"],
+                        r["d_rms_db"],
+                        f"{r['d_centroid_hz']:.0f}",
+                        r["d_max_band_db"],
+                    ]
+                )
         return 0
     if a.cmd == "summary":
         text = json.dumps(summarize(read_lines(Path(a.sweep))), indent=1)

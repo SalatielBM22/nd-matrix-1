@@ -143,3 +143,35 @@ fn a_48_khz_host_builds_no_converter_and_other_hosts_run_the_chain_at_48_khz() {
     let odd = LayerFxChain::new(768_000.0);
     assert!(odd.canon.is_none() && odd.sample_rate == 768_000.0);
 }
+
+/// Energy-weighted mean time in seconds of the GLOBAL reverb's impulse response over its first
+/// 0.5 s (a timing probe: delays and recirculation at the wrong rate move it by the rate ratio).
+fn global_reverb_mean_time(mut fx: LayerFxChain, fs: f32) -> f64 {
+    fx.reverb_model = ReverbModel::Hall;
+    let (mut e, mut te) = (1e-30f64, 0.0f64);
+    for i in 0..(0.5 * fs) as usize {
+        let x = if i == 0 { fs / 48_000.0 } else { 0.0 };
+        let [l, r] = fx.process_reverb_frame([x, x]);
+        // The dry impulse is excluded: only the reverb tail after 5 ms carries timing.
+        if i < (0.005 * fs) as usize {
+            continue;
+        }
+        let p = f64::from(l * l + r * r);
+        e += p;
+        te += p * i as f64 / f64::from(fs);
+    }
+    te / e
+}
+
+#[test]
+fn the_global_reverb_entry_point_keeps_its_timing_at_every_host_rate() {
+    let t48 = global_reverb_mean_time(LayerFxChain::new(48_000.0), 48_000.0);
+    assert!(t48 > 0.01, "the tail has to spread in time: {t48:.4} s");
+    for fs in [44_100.0f32, 96_000.0] {
+        let t = global_reverb_mean_time(LayerFxChain::new(fs), fs);
+        assert!(
+            (t / t48 - 1.0).abs() < 0.1,
+            "{fs} Hz host: {t:.4} vs {t48:.4} s"
+        );
+    }
+}

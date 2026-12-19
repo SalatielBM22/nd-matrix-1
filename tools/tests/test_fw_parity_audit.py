@@ -251,3 +251,49 @@ def test_main_table_merges_inventory_and_hardware_gaps(tmp_path):
     assert row["scope"] == "synth" and row["hw_clips"]["c"]["d_score"] == 1.0
     assert "stress_11_notes_v127" in json.loads(out.read_text())["health"]
     assert csv.read_text().splitlines()[1].startswith("p1,piano+synth,flag_a,4.0")
+
+
+def test_hw_spec_takes_every_family_of_a_mixed_engine_clip():
+    segs = {
+        "segments": [
+            {
+                "id": "organ_pipe",
+                "entry": "e",
+                "engine": "organ Pipe2 + synth, reverb",
+                "at_s": 1,
+                "duration_s": 2,
+                "variants": [],
+            }
+        ]
+    }
+    variants = [
+        {"id": "tone", "scope": "organ", "args": ["--a"]},
+        {"id": "env", "scope": "synth", "args": ["--b"]},
+        {"id": "slew", "scope": "piano", "args": ["--c"]},
+    ]
+    spec = fa.hw_spec(segs, variants, ["organ_pipe"])
+    assert [v["label"] for v in spec["segments"][0]["variants"]] == ["default", "tone", "env"]
+
+
+def test_csv_quotes_entry_names_with_commas(tmp_path):
+    sweep = tmp_path / "s.jsonl"
+    sweep.write_text(json.dumps(prog("Program/Bank A/Piano, Bright.ns4p", 4.0, 0)) + "\n")
+    var = tmp_path / "v.json"
+    var.write_text(
+        json.dumps([{"id": "flag_a", "scope": "synth", "args": ["--x"], "evidence": "e"}])
+    )
+    out, csv_path = tmp_path / "t.json", tmp_path / "t.csv"
+    args = ["table", str(sweep), "--variants", str(var), "--out", str(out), "--csv", str(csv_path)]
+    assert fa.main(args) == 0
+    import csv as csvmod
+
+    rows = list(csvmod.reader(csv_path.open(encoding="utf-8", newline="")))
+    assert rows[0] == ["entry", "family", "variant", "d_rms_db", "d_centroid_hz", "d_max_band_db"]
+    assert rows[1][0] == "Program/Bank A/Piano, Bright.ns4p" and len(rows[1]) == 6
+
+
+def test_velocity_rows_keep_a_silenced_render_level_loss():
+    p = prog("p", 0.0, 0)
+    p["velocities"] = {"40": {"d_rms_level_only_db": -120.0}}
+    rows = fa.velocity_rows([p])
+    assert rows and rows[0]["min_d_rms_db"] == -120.0

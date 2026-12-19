@@ -17,7 +17,7 @@
 use nord_core::cbin::{CbinFile, Ns4BackupArchive, ProgramDecoded, ProgramSoundRefs};
 use nord_core::render::render_timeline;
 use nord_core::render_opts::FirmwareOptions;
-use nord_tools::parity_metrics::{deltas, measure, Metrics, BAND_NAMES};
+use nord_tools::parity_metrics::{deltas, measure, rms_delta_db, Metrics, BAND_NAMES};
 use nord_tools::parity_variants::{Variant, VARIANTS};
 use nord_tools::sweep_load::{
     build_engine_at, events, flag, load_sounds, panic_message, PianoCache, SynthCache, FS,
@@ -76,6 +76,9 @@ fn compared_json(base: &Metrics, var: &Result<Metrics, String>) -> Value {
                 v["d_centroid_hz"] = json!(d.centroid_hz);
                 v["d_bands_db"] = json!(d.bands_db);
                 v["d_max_band_db"] = json!(d.max_band_db);
+            } else {
+                // One side is silent: no spectral delta, but the level change is still data.
+                v["d_rms_level_only_db"] = json!(rms_delta_db(base, m));
             }
             v
         }
