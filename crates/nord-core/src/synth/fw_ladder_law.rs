@@ -53,9 +53,28 @@ pub fn pole_hz_of_position(p: f32) -> f32 {
     -pole.ln() / (2.0 * std::f32::consts::PI) * FW_STAGE_RATE_HZ
 }
 
+/// Default scale of the section pole of the firmware position (D337): `48000 / 2F = 0.553`.
+///
+/// EMPIRICAL: the D276 law was accepted on the hardware clips (`synth_phat3`, `synth_80s`,
+/// `synth_leaky`) while the coefficients written for the stage rate `2F` ran once per 48 kHz
+/// host sample, which plays every section pole at `48000 / 2F` of the firmware pole. Applying the
+/// same factor to the pole matched at the host rate reproduces the 48 kHz render at every rate
+/// (clip scores equal to 0.01, `docs/research/boxxx-ladder-rate-default.md`). The exact pole
+/// (scale 1.0, `--synth-ladder-rate`) is the firmware value (ARM row 2 table) but brightens
+/// `synth_leaky` by 2 to 3 dB at 1.5 to 8 kHz (a second, unidentified error: ASSUMED).
+pub const COMPAT_POLE_SCALE: f32 = 48_000.0 / FW_STAGE_RATE_HZ;
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn compat_pole_scale_is_the_48k_stage_rate_ratio() {
+        assert!(
+            (COMPAT_POLE_SCALE - 0.5530).abs() < 1e-3,
+            "{COMPAT_POLE_SCALE}"
+        );
+    }
 
     #[test]
     fn knob_of_hz_inverts_the_panel_table() {
