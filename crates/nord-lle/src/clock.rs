@@ -5,17 +5,17 @@
 //! per tick are `1,388,875 / 1,536,000`. The passes owed after `t` ticks are `floor(t * NUM / DEN)`: integer
 //! arithmetic only, so equal inputs give equal pass schedules on every host.
 
-/// Numerator of passes per ARM tick.
+/// Numerator of passes per ARM tick (`F / 2 / 24,000` with `F = 1,388,875 / 32` Hz and 2 frames
+/// per pass, `dsp-frame-rate.md`).
 ///
-/// VERIFIED arithmetic: `PASS_NUM / PASS_DEN == F / 2 / 24,000` with `F = 1,388,875 / 32` Hz and
-/// 2 frames per pass (`dsp-frame-rate.md`), checked by
-/// `the_ratio_is_the_derived_audio_clock_over_the_arm_tick`. ASSUMED hardware: the 24 MHz input
-/// clock behind the 24 kHz tick (`arm-tick-timers.md` s5; `PRD34 = 1,000` is VERIFIED in code,
-/// D130) and the 44.444 MHz board oscillator behind `F` (`nord_sharc::audio_clock`). Confirm by
-/// measuring the ARM tick and DAC word clock on the unit.
+/// ASSUMED: the inputs `MASTER_CLOCK_HZ` (`audio_clock.rs`), `FRAMES_PER_PASS` (`audio_clock.rs`),
+/// and `TIMER_HZ` (`tick_budget.rs`, 24 MHz input clock behind `PRD34 = 1,000`) are themselves
+/// ASSUMED until measured on the unit. The integer arithmetic is cross-checked by
+/// `the_ratio_is_the_derived_audio_clock_over_the_arm_tick` and
+/// `assumption_cross_checks.rs::pass_ratio_matches_exact_master_clock_arithmetic`.
 pub const PASS_NUM: u64 = 1_388_875;
 /// Denominator of passes per ARM tick (`tools/arm_dsp_link.py` `PASS_DEN`); provenance as
-/// [`PASS_NUM`].
+/// [`PASS_NUM`] (ASSUMED).
 pub const PASS_DEN: u64 = 1_536_000;
 
 /// Passes elapsed after `ticks` ARM timer ticks.

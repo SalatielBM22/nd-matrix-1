@@ -31,20 +31,23 @@ const RELEASE_MASK: u32 = 0x9219A;
 const PREPARE_STATE: u32 = 0x1C07CD;
 /// Voice state words that leave the release state (go, reset, idle).
 const LEAVE_RELEASE_STATES: [u32; 3] = [0x1C084C, 0x1C0794, 0x1C07B0];
-/// VERIFIED: equals `nord_sharc::runner::live_sy::VOICES` (56 literals of the ARM record
-/// initialiser); checked by `nord-lle/tests/assumption_cross_checks.rs`.
+/// ASSUMED: SY voice count (`tools/arm_dsp_return.py`). Consistency tested against
+/// `nord_sharc::runner::live_sy::VOICES` (also untagged/no standalone firmware check) by
+/// `nord-lle/tests/assumption_cross_checks.rs`.
 pub const VOICES: u32 = 56;
-/// VERIFIED: equals `nord_sharc::runner::live_sy::STATE_WORD` (`REC_BASE + 0x14`, `sharc-ref`
-/// `script.rs`); checked by `nord-lle/tests/assumption_cross_checks.rs`.
+/// ASSUMED: DM address of the SY voice-state word of voice 0 (`tools/arm_dsp_return.py`).
+/// Consistency tested against `nord_sharc::runner::live_sy::STATE_WORD` by
+/// `nord-lle/tests/assumption_cross_checks.rs`.
 pub const STATE_BASE: u32 = 0x92414;
-/// VERIFIED: equals `nord_sharc::runner::live_sy::REC_STRIDE` (`sharc-ref` `script.rs`); checked
-/// by `nord-lle/tests/assumption_cross_checks.rs`.
+/// ASSUMED: DM stride between voice-state words, `0x38` (`tools/arm_dsp_return.py`). Consistency
+/// tested against `nord_sharc::runner::live_sy::REC_STRIDE` by
+/// `nord-lle/tests/assumption_cross_checks.rs`.
 pub const STATE_STRIDE: u32 = 0x38;
-/// VERIFIED: equals `[live_sy::STATE_IDLE, live_sy::STATE_RESET]` (`sy-smp-audio.md` s3); checked
-/// by `nord-lle/tests/assumption_cross_checks.rs`.
+/// VERIFIED by citation (`sy-smp-audio.md` s3; `live_sy::STATE_IDLE` / `STATE_RESET`), consistency
+/// tested against `live_sy` by `nord-lle/tests/assumption_cross_checks.rs`.
 pub const IDLE_STATES: [u32; 2] = [0x1C07B0, 0x1C0794];
-/// VERIFIED: equals `[live_sy::STATE_PREPARE, live_sy::STATE_GO]` (`sy-smp-audio.md` s3); checked
-/// by `nord-lle/tests/assumption_cross_checks.rs`.
+/// VERIFIED by citation (`sy-smp-audio.md` s3; `live_sy::STATE_PREPARE` / `STATE_GO`), consistency
+/// tested against `live_sy` by `nord-lle/tests/assumption_cross_checks.rs`.
 pub const BUSY_STATES: [u32; 2] = [0x1C07CD, 0x1C084C];
 
 /// One read the ARM made (kept only while [`DspReturn::log_cap`] is non-zero).

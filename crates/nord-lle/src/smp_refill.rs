@@ -15,11 +15,10 @@ use std::collections::BTreeMap;
 pub const CNSP_BASE: u32 = 0x2C;
 /// Stroke table offset, record size, channel count and stroke count offsets in a `.npno`.
 ///
-/// VERIFIED on 38/38 `.npno` files in `Nord Stage 4 Factory Restore RevK v1.66.ns4b`
-/// (20,008/20,008 strokes: `channels` in `{1, 2}`, every offset `CNSP_BASE + u32_be(at + 8)`
-/// strictly monotonic and `< file_size`, 20,008/20,008 aligned to `PAGE_BYTES * channels` from
-/// `GRID_ORIGIN = -148`, 0 errors). Reproducible command recorded in
-/// `docs/research/lle-assumption-audit.md` (unit tests use synthetic [`tests::fake_npno`]).
+/// VERIFIED on 38/38 `.npno` files in `NS4_FACTORY_BACKUP` (`Nord Stage 4 Factory Restore RevK
+/// v1.66.ns4b`) by `uv run python tools/check_npno_strokes.py` (`files=38 max_strokes=2196
+/// total_strokes=20008 grid_aligned=20008 non_monotonic=0 oob=0 bad_ch=0`;
+/// `docs/research/lle-assumption-audit.md`). Unit tests use synthetic [`tests::fake_npno`].
 pub const STROKE_TABLE: usize = 0x756;
 pub const STROKE_SIZE: usize = 0x76;
 pub const CHANNELS_AT: usize = 0x64A;
