@@ -245,7 +245,7 @@ On the hardware SY1SY2 (`SY/core1_sram.bin`, `0x1C0F68..0x1C1090`), six SPORT TX
 
 `lle_system::enable_sy_layer_routes` (and opt-in `NS4_LLE_SY_LAYERS=1`, default off) enables `SyModel::tap_layers` / `SyNode` auxiliary output ports (`SY_LAYER_B_PORT`, `SY_LAYER_C_PORT`) and adds `PortRoute`s on `AudioBus` into `CoreNode` (`LAYER_B_FX_PORT` -> `base + 0x08`, `LAYER_C_FX_PORT` -> `base + 0x10`). Default routing is unchanged (layer A only). Evidence: [sample-sy-slots](../research/sample-sy-slots.md).
 
-## Synth voice path stand-ins (D340)
+## Synth voice path stand-ins (D341)
 
 Opt-in `lle_engine_run` options, off by default, see [lle-synth-voice-path](../research/lle-synth-voice-path.md):
 

@@ -493,6 +493,9 @@ pub struct FirmwareOptions {
     /// `--synth-ladder-rate`: `SynthLayer::fw_ladder_rate` (the ladder law's pole matched at the host
     /// rate; opt-in, D336).
     pub synth_ladder_rate: bool,
+    /// `--synth-osc-pre-filter`: `SynthLayer::fw_osc_pre_filter` (the 0.25 oscillator constant at
+    /// the filter input, as the firmware chain; opt-in, D340).
+    pub synth_osc_pre_filter: bool,
     /// `--synth-fw-adr-law`: `SynthLayer::fw_adr_law` (amp attack scaled by the key velocity, decay
     /// record sustain 0.5, oracle envelope law, D210). Strip chain only.
     pub synth_fw_adr_law: bool,
@@ -616,6 +619,7 @@ impl Default for FirmwareOptions {
             synth_fw_lfo_law: true,
             synth_ladder_law: true,
             synth_ladder_rate: false,
+            synth_osc_pre_filter: false,
             synth_fw_adr_law: false,
             synth_noise_row_oracle: false,
             synth_settled_rates: false,
@@ -658,6 +662,7 @@ impl FirmwareOptions {
             synth_fw_lfo_law: false,
             synth_ladder_law: false,
             synth_ladder_rate: false,
+            synth_osc_pre_filter: false,
             synth_fw_adr_law: false,
             synth_noise_row_oracle: false,
             synth_settled_rates: false,
@@ -740,6 +745,7 @@ impl FirmwareOptions {
             synth_fw_lfo_law: true,
             synth_ladder_law: true,
             synth_ladder_rate: false,
+            synth_osc_pre_filter: false,
             synth_fw_adr_law: false,
             synth_noise_row_oracle: false,
             synth_settled_rates: false,
@@ -928,6 +934,7 @@ impl FirmwareOptions {
         }
         o.synth_ladder_law |= has("--synth-ladder-law");
         o.synth_ladder_rate |= has("--synth-ladder-rate");
+        o.synth_osc_pre_filter |= has("--synth-osc-pre-filter");
         if has("--no-synth-ladder-law") || has("--legacy-synth-ladder-law") {
             o.synth_ladder_law = false;
         }
@@ -1393,6 +1400,9 @@ impl FirmwareOptions {
         engine.synth_a.fw_ladder_rate = self.synth_ladder_rate;
         engine.synth_b.fw_ladder_rate = self.synth_ladder_rate;
         engine.synth_c.fw_ladder_rate = self.synth_ladder_rate;
+        engine.synth_a.fw_osc_pre_filter = self.synth_osc_pre_filter;
+        engine.synth_b.fw_osc_pre_filter = self.synth_osc_pre_filter;
+        engine.synth_c.fw_osc_pre_filter = self.synth_osc_pre_filter;
         engine.synth_a.fw_adr_law = self.synth_fw_adr_law;
         engine.synth_b.fw_adr_law = self.synth_fw_adr_law;
         engine.synth_c.fw_adr_law = self.synth_fw_adr_law;
@@ -1632,6 +1642,9 @@ impl FirmwareOptions {
         }
         if self.synth_ladder_rate {
             parts.push("ladder-rate".into());
+        }
+        if self.synth_osc_pre_filter {
+            parts.push("osc-pre-filter".into());
         }
         if self.synth_fw_adr_law {
             parts.push("fw-adr-law".into());
@@ -2298,6 +2311,24 @@ mod tests {
         assert!(!e.synth_a.fw_ladder_rate);
         o.apply_to(&mut e);
         assert!(e.synth_a.fw_ladder_rate && e.synth_b.fw_ladder_rate && e.synth_c.fw_ladder_rate);
+    }
+
+    #[test]
+    fn synth_osc_pre_filter_is_opt_in_and_reaches_every_synth_layer() {
+        // D340: the 0.25 oscillator constant ahead of the filter is off by default.
+        let d = FirmwareOptions::default();
+        assert!(!d.synth_osc_pre_filter && !d.summary().contains("osc-pre-filter"));
+        assert!(!FirmwareOptions::firmware_all().synth_osc_pre_filter);
+        let o = FirmwareOptions::from_args(&["--synth-osc-pre-filter".into()]).unwrap();
+        assert!(o.synth_osc_pre_filter && o.summary().contains("osc-pre-filter"));
+        let mut e = Stage4Engine::new(48_000.0);
+        assert!(!e.synth_a.fw_osc_pre_filter);
+        o.apply_to(&mut e);
+        assert!(
+            e.synth_a.fw_osc_pre_filter
+                && e.synth_b.fw_osc_pre_filter
+                && e.synth_c.fw_osc_pre_filter
+        );
     }
 
     #[test]

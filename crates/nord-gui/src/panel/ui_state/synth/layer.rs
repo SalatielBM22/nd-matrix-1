@@ -51,7 +51,7 @@ pub struct SynthLayerUi {
     pub pitch_semi: i8,
     pub fine_cents: i8,
     pub sample_bright: bool,
-    /// Natural / No Dyn / Fast Atk (no engine support; kept for the display).
+    /// Natural / No Dyn / Fast Atk (`SampleDynamics`).
     pub sample_dyn: u8,
     pub osc_env: Env,
     pub osc_env_amt: f32,

@@ -7,7 +7,7 @@
 use super::pattern::PatternParam;
 use nord_core::synth::arp_rate::{ARP_MAX_BPM, ARP_MIN_BPM};
 use nord_core::synth::{
-    ClockDivision, FilterModel, SampleTimbre, SynthLayer, SynthOscMode, VaWaveform,
+    ClockDivision, FilterModel, SampleDynamics, SampleTimbre, SynthLayer, SynthOscMode, VaWaveform,
     PATTERN_PRESET_MAX,
 };
 use nord_core::synth_types::{ArpMode, LfoDestination, LfoShape, NotePriority, VibratoMode};
@@ -33,6 +33,8 @@ pub enum SynthParam {
     FmRatio(f32),
     FmSubAmount(f32),
     SampleTimbre(SampleTimbre),
+    /// SAMPLES Natural / No Dyn / Fast Atk (manual p.29).
+    SampleDynamics(SampleDynamics),
     /// Pitch plus fine tune in cents (`-2450..=2450`).
     PitchCents(f32),
     OscEnvAttack(f32),
@@ -99,6 +101,7 @@ impl SynthParam {
             P::FmRatio(r) => l.fm_ratio = r.clamp(0.25, 16.0),
             P::FmSubAmount(a) => l.fm_sub_amount = a.clamp(0.0, 1.0),
             P::SampleTimbre(t) => l.sample_timbre = t,
+            P::SampleDynamics(d) => l.sample_dynamics = d,
             P::PitchCents(c) => l.pitch_cents = c.clamp(-2450.0, 2450.0),
             P::OscEnvAttack(s) => l.osc_env_attack_sec = secs(s),
             P::OscEnvDecay(s) => l.osc_env_decay_sec = secs(s),
@@ -185,7 +188,8 @@ fn apply_osc_ctrl(l: &mut SynthLayer, v: f32) {
             VaWaveform::Pulse => l.pulse_width = 0.5 - (0.5 - PULSE_WIDTH_MIN) * v,
             _ => {}
         },
-        SynthOscMode::Wavetable => l.wavetable_position = v,
+        // Manual p.31: OSC CTRL has no effect on the WAVE waveforms.
+        SynthOscMode::Wavetable => {}
         SynthOscMode::Fm => l.fm_amount = v,
         SynthOscMode::Sample => {}
     }
@@ -208,6 +212,7 @@ mod tests {
         SynthParam::FmRatio(99.0).apply(&mut l);
         SynthParam::FmSubAmount(0.4).apply(&mut l);
         SynthParam::SampleTimbre(SampleTimbre::Bright).apply(&mut l);
+        SynthParam::SampleDynamics(SampleDynamics::FastAtk).apply(&mut l);
         SynthParam::PitchCents(-5000.0).apply(&mut l);
         SynthParam::PulseWidth(0.33).apply(&mut l);
         assert_eq!(l.osc_mode, SynthOscMode::Fm);
@@ -216,6 +221,7 @@ mod tests {
         assert_eq!(l.fm_ratio, 16.0);
         assert_eq!(l.fm_sub_amount, 0.4);
         assert_eq!(l.sample_timbre, SampleTimbre::Bright);
+        assert_eq!(l.sample_dynamics, SampleDynamics::FastAtk);
         assert_eq!(l.pitch_cents, -2450.0);
         assert_eq!(l.pulse_width, 0.33);
     }
@@ -231,7 +237,10 @@ mod tests {
         assert!((l.pulse_width - 0.05).abs() < 1e-6);
         SynthParam::OscMode(SynthOscMode::Wavetable).apply(&mut l);
         SynthParam::OscCtrl(0.25).apply(&mut l);
-        assert_eq!(l.wavetable_position, 0.25);
+        assert_eq!(
+            l.wavetable_position, 0.0,
+            "manual p.31: OSC CTRL has no effect on the WAVE waveforms"
+        );
         SynthParam::OscMode(SynthOscMode::Fm).apply(&mut l);
         SynthParam::OscCtrl(0.6).apply(&mut l);
         assert_eq!(l.fm_amount, 0.6);

@@ -6,7 +6,8 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
-| [D340](#d340-lle-synth-voice-path-opt-in-master-clock-return-feed-and-synth-voice-tap-as-assumed-stand-ins) | 2026-12-20 | LLE synth voice path: opt-in `--master-clock` and `--synth-tap` stand-ins (ASSUMED); Boxxx gets a non-zero host peak | accepted (renumber on merge) |
+| [D340](#d340-the-boxxx-kick-comes-back-with-the-025-oscillator-constant-ahead-of-the-ladder24-filter---synth-osc-pre-filter-fails-d22-and-stays-opt-in) | 2026-12-20 | The Boxxx kick returns when the 0.25 oscillator constant sits ahead of the saturating Ladder24 filter (with `--synth-ladder-rate`); fails D22, opt-in `--synth-osc-pre-filter` | accepted |
+| [D341](#d341-lle-synth-voice-path-opt-in-master-clock-return-feed-and-synth-voice-tap-as-assumed-stand-ins) | 2026-12-20 | LLE synth voice path: opt-in `--master-clock` and `--synth-tap` stand-ins (ASSUMED); Boxxx gets a non-zero host peak | accepted (renumber on merge) |
 | [D323](#d323-arm-store-and-call-capture-for-the-lle-fx-install-runs-opt-in-ns4_lle_arm_wwatch-ns4_lle_arm_calls-the-program-reverb-records-never-get-their-line-lengths-from-the-unit-edit) | 2026-12-18 | ARM store and call capture for the LLE FX install runs (opt-in); the program reverb records never get their line lengths from the unit edit | accepted |
 | [D314](#d314-verify-ens-spin-and-mod-1-laws-across-all-128-values-and-the-lle-fx-stage-add-opt-in---mod-fx-laws) | 2026-12-08 | Verify ENS, SPIN, and Mod 1 across 0..=127 and `sharc-fxlive`; opt-in `--mod-fx-laws` | proposed |
 | [D316](#d316-the-pump-master-clock-word-is-a-pno-core-1-accumulator-fed-by-one-arm-tempo-word-span-32-beats-never-reset-opt-in---pump-clock-law) | 2026-12-17 | PUMP Master Clock word = PNO core 1 accumulator + one ARM tempo word; opt-in `--pump-clock-law` | accepted |
@@ -3613,6 +3614,16 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Alternatives:** flip to `chain` (rejected: fails all three rules, lowers the B3 clips by 8 to 14 dB); lower `K` by a fitted amount (rejected: the same-video balance asks +8.2 dB in one video and -2.1 dB in the other, a spread larger than any move the data supports, and the piano level path is changing in parallel sessions); make the organ follow velocity (rejected: contradicts the firmware run); flip the Farfisa bus onto the level law (rejected: Farfisa II is already -0.8 dB from its clip, the law would drop it 11 dB).
 - **Impact:** none on any render (`render_hash` unchanged, 0 of 384 programs move). `docs/specs/organ-engine.md` s3.1.9, OQ24, bean ns4-b1e0. D22 stays the rule for the later flip: the piano level path (`piano-level-fw`) and host rate (`host-rate-class`) sessions change the piano side of the balance, so the guard should be re-run after they merge (`tools/organ_level_guard.py`, the numbers of this decision are in [organ-level-hw-guard.json](research/data/organ-level-hw-guard.json)).
 
+### D340. The Boxxx kick comes back with the 0.25 oscillator constant ahead of the Ladder24 filter; `--synth-osc-pre-filter` fails D22 and stays opt-in
+
+- **Status:** accepted 2026-12-20 (renumber on merge; D336 and D337 are PRs 944 and 948, D329 is PR 953). No default changes.
+- **Decided by:** Claude, per D22, on the task of issue 940 (A:28 Boxxx missing its kick).
+- **Context:** Dual Gates (PR 946), the host-rate pole (D336), the oracle corrections (D335) did not restore the kick. The hardware kick is a deterministic ring of the saturating Ladder24 loop ([boxxx-kick-osc-pre-filter](research/boxxx-kick-osc-pre-filter.md)).
+- **Decision:** add `SynthLayer::fw_osc_pre_filter` (default off, `--synth-osc-pre-filter`, `FirmwareOptions::synth_osc_pre_filter`, `program_sweep` flag): the oscillator constant `VOICE_OSC_SCALE = 0.25` (`P[16]`) scales the filter input instead of the filter output; amp envelope, velocity and voice gain stay after the filter.
+- **Why:** the oracle shows the 0.25 at the oscillator tap (VERIFIED). A linear filter cannot tell the difference (unit test), a loop whose ring level ignores its input can: 12 dB at the filter output. With `--synth-ladder-rate`, solo layer A fold peak -48.0 to -19.4 dB (hardware about -18.5 after the video offset), full mix kick over total +2.2 to +7.1 dB (hardware +5.2), 4K clip -19.7 against -19.8 dB.
+- **Alternatives:** moving amp envelope, velocity and gain ahead of the filter too (rejected: slower decay than the hardware, not VERIFIED); a larger filter envelope decay, the oracle noise row or envelope law (no effect, ring is saturation limited); flip the default (rejected: D22 fails).
+- **Impact:** D22 fails: 17 clips mean 3.407 to 3.490 (`sci_fi_80s` 1.35 to 1.86, `leaky_stabs` 0.69 to 1.53, `sweep_12db` 1.50 to 1.72, with the D336 flag). 384 programs: 66 move, 19 by more than 1 dB, no NaN, no new 0 dBFS. Default render and `render_hash` unchanged. Spec `synth-engine.md`, bean ns4-8krl, data [boxxx_kick_osc_pre_filter.json](research/data/boxxx_kick_osc_pre_filter.json). Open: oracle filter-out peak 0.03 against a simulated 0.17; the video offset of 7.6 dB is an estimate.
+
 ### D336. The Ladder24 law path ignores the host sample rate; `--synth-ladder-rate` matches the pole (opt-in)
 
 - **Status:** proposed 2026-12-18 (renumber on merge). Opt-in; the default is unchanged until the owner decides.
@@ -3649,9 +3660,9 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Alternatives:** a tanh or look-ahead limiter (rejected: no evidence, changes 86 programs, fails D22); clip at 0.999 (rejected: 0.009 dB, and the engine unit to DAC map is ASSUMED); lower the layer levels (rejected: the level beans own it and the clips do not agree).
 - **Impact:** none on any render (0 of 384 programs move, `render_hash` unchanged). Sub routes sit outside D22's default-render guard (firmware VERIFIED, no opt-out added). Only a Sub route that exceeds full scale changes (test `sub_outputs_hard_clip_at_full_scale_like_the_main_pair`); the default route is Main 1-2. Open: the place of the output trim against the clip, the PNO, ORG and SMP lane code. OQ59 narrows.
 
-### D340. LLE synth voice path: opt-in Master Clock return feed and synth voice tap as ASSUMED stand-ins
+### D341. LLE synth voice path: opt-in Master Clock return feed and synth voice tap as ASSUMED stand-ins
 
-- **Status:** accepted (renumber on merge; D339 is the highest on `origin/main` at 2026-12-20). No default changes.
+- **Status:** accepted (renumber on merge; D340 is the highest on `origin/main` at 2026-12-20). No default changes.
 - **Decided by:** project owner (task given in chat 2026-12-20: trace the silent synth lanes and fix or stand in for the missing step, opt-in, tagged).
 - **Context:** `lle_golden` `pno-key` and `sy-key` are silent for A:28 Boxxx. [lle-synth-voice-path](research/lle-synth-voice-path.md): the arp never sends a key word because the one-word SPI read `0xC0011B60` is not hooked by `DspReturn`, and the synth voice (records `DM(0xC1F89 + 0x36c)`) is never mixed to a lane.
 - **Decision:** add `--master-clock` (hook `0xC0011B60` as `Hook::DspReadWord`, feed PNO core 1 `DM(0xB0164..)` into the return shadow each tick) and `--synth-tap` (add moved voice records to the pno2/org2 frames) to `lle_engine_run`, plus measurement helpers `--probe`, `--arm-peek`, `--arm-count`, `--return-log`. Both stand-ins are tagged ASSUMED and off by default.

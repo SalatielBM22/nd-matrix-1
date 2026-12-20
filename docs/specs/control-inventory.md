@@ -187,7 +187,7 @@ The Synth page selectors, VELOCITY and GROUP shifts, ARP RUN, OSC CTRL and the o
 |---|---|---|
 | `Edit { edits, host }` | the dial emits that `SynthParam` / `SynthEdit` variant (`|` separates alternatives, such as the waveform pick sending `Waveform(`, `FmRatio(` or `WavetableIndex(`); `host` is the host parameter of the same setting when one exists | 33 |
 | `Ui(reason)` | navigation or browsing that the dial does itself (ARP page number, pattern step cursor, sample list browse); no layer edit | 10 |
-| `Gap(reason)` | engine cannot honour it | 1 (`pitch_smp.sample` right dial, SAMPLE OPT: Natural / No Dyn / Fast Atk need the sample preset data) |
+| `Gap(reason)` | engine cannot honour it | 0 (SAMPLE OPT, `pitch_smp.sample` right dial, reaches the engine as `SampleDynamics`, ASSUMED rules) |
 
 Tests: `synth_dials.rs` checks every named edit exists in the audio edit enums (`audio/edits/synth/{param,pattern,mod}.rs`) and the inventory test checks every `host` id in `nord-plugin`; the GUI test `ui_state/synth/dials_table_tests.rs` turns every dial of every page (`SynthPage::dial_key(mode)`), compares the edit it emits with the cell (`Edit` cells emit one of the listed variants, `Ui` and `Gap` cells emit no audio edit) and checks the labels and the gap flag against `dial_defs`. Provenance: page and dial names `VERIFIED` against the manual (p.28-37, p.46-47); the table is the behaviour (the test proves it).
 

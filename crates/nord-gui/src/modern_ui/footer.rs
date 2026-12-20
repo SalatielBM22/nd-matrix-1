@@ -19,6 +19,8 @@ pub fn render_footer(
     audio: &AudioHandle,
 ) {
     handle_pc_keyboard(ui.ctx(), state, modern, audio);
+    // The bend range chips and readouts follow the focused Synth layer (manual p.28).
+    let syn_layer = modern.kb.focus(Section::Synth);
     // Status / Collapse bar
     ui.horizontal(|ui| {
         let note_txt = match state.mouse_held_note {
@@ -160,7 +162,7 @@ pub fn render_footer(
                                     ui.horizontal(|ui| {
                                         ui.spacing_mut().item_spacing.x = 2.0;
                                         for st in [2u8, 7, 12] {
-                                            let active = state.synth_ui.pstick_range == st;
+                                            let active = state.synth_ui.pstick_range[syn_layer] == st;
                                             let fill = if active {
                                                 theme::bg_surface_3()
                                             } else {
@@ -188,7 +190,7 @@ pub fn render_footer(
                                                 .on_hover_cursor(egui::CursorIcon::PointingHand)
                                                 .clicked()
                                             {
-                                                set_pstick_range(state, audio, st);
+                                                set_pstick_range(state, audio, syn_layer, st);
                                             }
                                         }
                                     });
@@ -200,13 +202,13 @@ pub fn render_footer(
                         ExprMode::Wheels => {
                             ui.horizontal(|ui| {
                                 ui.spacing_mut().item_spacing.x = 8.0;
-                                render_pitch_wheel(ui, state, audio);
+                                render_pitch_wheel(ui, state, audio, syn_layer);
                                 render_mod_wheel(ui, state, audio);
                                 render_at_wheel(ui, modern, audio);
                             });
                         }
                         ExprMode::XyPad => {
-                            render_xy_pad(ui, state, audio);
+                            render_xy_pad(ui, state, audio, syn_layer);
                         }
                     }
                 });
@@ -246,11 +248,15 @@ fn handle_pc_keyboard(
     crate::panel::computer_kb::drive(ctx, state, audio);
 }
 
-/// A bend range chip: PSTICK RNG of the Synth layers (manual p.28), kept in the panel state so
-/// the readouts and the chip highlight follow it.
-fn set_pstick_range(state: &mut Stage4PanelState, audio: &AudioHandle, st: u8) {
-    state.synth_ui.pstick_range = st;
-    audio.send_command(AudioCommand::Synth(SynthEdit::PstickRange(st)));
+/// A bend range chip: PSTICK RNG of the focused Synth layer `layer` (manual p.28), kept in the
+/// panel state so the readouts and the chip highlight follow it.
+fn set_pstick_range(state: &mut Stage4PanelState, audio: &AudioHandle, layer: usize, st: u8) {
+    let layer = layer.min(2);
+    state.synth_ui.pstick_range[layer] = st;
+    audio.send_command(AudioCommand::Synth(SynthEdit::PstickRange {
+        layer: layer as u8,
+        semitones: st,
+    }));
 }
 
 fn send_pitch_bend(audio: &AudioHandle, norm_bipolar: f32) {
@@ -290,7 +296,12 @@ fn paint_wheel_ribs(p: &egui::Painter, rect: Rect) {
     }
 }
 
-fn render_pitch_wheel(ui: &mut Ui, state: &mut Stage4PanelState, audio: &AudioHandle) {
+fn render_pitch_wheel(
+    ui: &mut Ui,
+    state: &mut Stage4PanelState,
+    audio: &AudioHandle,
+    syn_layer: usize,
+) {
     ui.allocate_ui_with_layout(
         Vec2::new(62.0, 72.0),
         egui::Layout::top_down(egui::Align::Center),
@@ -339,7 +350,7 @@ fn render_pitch_wheel(ui: &mut Ui, state: &mut Stage4PanelState, audio: &AudioHa
             ui.label(
                 egui::RichText::new(format!(
                     "P {:+.1}",
-                    state.pitch_stick * f32::from(state.synth_ui.pstick_range)
+                    state.pitch_stick * f32::from(state.synth_ui.pstick_range[syn_layer.min(2)])
                 ))
                 .size(8.5)
                 .monospace()
@@ -453,7 +464,7 @@ fn render_at_wheel(ui: &mut Ui, modern: &mut ModernUiState, audio: &AudioHandle)
     );
 }
 
-fn render_xy_pad(ui: &mut Ui, state: &mut Stage4PanelState, audio: &AudioHandle) {
+fn render_xy_pad(ui: &mut Ui, state: &mut Stage4PanelState, audio: &AudioHandle, syn_layer: usize) {
     let (rect, resp) = ui.allocate_exact_size(Vec2::new(192.0, 74.0), Sense::click_and_drag());
     if resp.clicked() || resp.dragged() {
         if let Some(pos) = resp.interact_pointer_pos() {
@@ -508,7 +519,10 @@ fn render_xy_pad(ui: &mut Ui, state: &mut Stage4PanelState, audio: &AudioHandle)
     p.text(
         rect.right_bottom() + Vec2::new(-5.0, -3.0),
         Align2::RIGHT_BOTTOM,
-        format!("PITCH +-{}st", state.synth_ui.pstick_range),
+        format!(
+            "PITCH +-{}st",
+            state.synth_ui.pstick_range[syn_layer.min(2)]
+        ),
         FontId::monospace(8.0),
         TEXT_MUTED,
     );
@@ -900,11 +914,18 @@ mod tests {
     fn a_bend_range_chip_sets_the_synth_pitch_stick_range() {
         let (audio, rx) = AudioHandle::new();
         let mut state = Stage4PanelState::default();
-        set_pstick_range(&mut state, &audio, 7);
-        assert_eq!(state.synth_ui.pstick_range, 7);
+        set_pstick_range(&mut state, &audio, 1, 7);
+        assert_eq!(
+            state.synth_ui.pstick_range,
+            [2, 7, 2],
+            "only layer B changes"
+        );
         assert!(matches!(
             rx.try_recv(),
-            Ok(AudioCommand::Synth(SynthEdit::PstickRange(7)))
+            Ok(AudioCommand::Synth(SynthEdit::PstickRange {
+                layer: 1,
+                semitones: 7
+            }))
         ));
     }
 

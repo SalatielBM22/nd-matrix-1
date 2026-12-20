@@ -19,4 +19,4 @@ updated_at: 2026-12-20T13:54:28Z
 
 **Out of Scope.** A live return layer, the real mix/gain/pan stage, why layer A cutoff/envelope do not shape the voice.
 
-**Summary of Changes.** See D340 and the research note.
+**Summary of Changes.** See D341 and the research note.

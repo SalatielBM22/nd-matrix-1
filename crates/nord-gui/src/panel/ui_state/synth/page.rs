@@ -142,14 +142,9 @@ pub fn dial_defs(page: SynthPage, mode: SynthOscMode) -> [Option<DialDef>; 3] {
         SynthPage::Arp(4) => [d("PAGE"), d("POSITION"), d("ACCENT")],
         SynthPage::Arp(_) => [d("PAGE"), d("POSITION"), d("PAN")],
         SynthPage::Vibrato => [d("RATE"), d("AMOUNT"), d("DLY TIME")],
-        SynthPage::PitchSmp if mode == SynthOscMode::Sample => [
-            d("PITCH"),
-            d("FINE"),
-            dim(
-                "SAMPLE OPT",
-                "Natural / No Dyn / Fast Atk need the sample preset data, not in the engine",
-            ),
-        ],
+        SynthPage::PitchSmp if mode == SynthOscMode::Sample => {
+            [d("PITCH"), d("FINE"), d("SAMPLE OPT")]
+        }
         SynthPage::PitchSmp => [d("PITCH"), d("FINE"), None],
         SynthPage::Extern => [d("CC VAL 1"), d("CC VAL 2"), d("PROGRAM")],
     }
