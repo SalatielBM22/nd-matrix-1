@@ -329,6 +329,15 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
     }
     if let (Some(dir), Some(log)) = (&a.dump_msgs, &e.msg_log) {
         write_msgs(dir, e.node_names(), log)?;
+        if let Some(u) = &e.router.unrouted {
+            let n = report::write_unrouted(dir, u)?;
+            let _ = writeln!(
+                out,
+                "wrote {} unrouted DM writes ({n} files) to {}",
+                u.len(),
+                dir.display()
+            );
+        }
         let _ = writeln!(out, "wrote {} messages to {}", log.len(), dir.display());
         if e.msg_log_dropped > 0 {
             let _ = writeln!(

@@ -254,3 +254,6 @@ Opt-in `lle_engine_run` options, off by default, see [lle-synth-voice-path](../r
 | `--master-clock` | hooks the one-word SPI read `0xC0011B60` (`Hook::DspReadWord`) and feeds PNO core 1 `DM(0xB0164,0xB0166,0xB0168,0xB016A)` into the ARM return shadow each tick, so the arp pattern player runs | ASSUMED (v1.66 literal address, shadow copy instead of a live return) |
 | `--synth-tap` | adds the moved synth channel records `DM(0xC1F89 + 0x36c)`, c = 0..7, to the pno2/org2 output frames (2:1 average, unity gain) | ASSUMED mix |
 | `--probe NODE:ADDR:COUNT`, `--arm-peek`, `--arm-count`, `--return-log N` | read-only measurement | tooling |
+| `--dump-msgs DIR` | also writes `unrouted-CHIP-coreK.msgs` for each `(chip, core)` without a node (D343, `Router::keep_unrouted`) | tooling |
+
+**Layer gain, pan, FX (D343, [lle-synth-layer-gain-path](../research/lle-synth-layer-gain-path.md)).** The tap is before the layer gain: FX core 1 multiplies the pno2 output by `(v/127)^2` (VERIFIED, ratios within 0.1 % of the law). No layer pan exists in the program record; the arp step pan is the lane select inside the voice record. The program cutoff and filter envelope words are not sent to any chip after the EEPROM recall (message dumps byte identical for two cutoffs), so the layer A spectrum is broadband until they arrive. `tools/lle_layer_probe.py` reproduces both checks.
