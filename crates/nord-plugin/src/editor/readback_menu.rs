@@ -22,10 +22,11 @@ fn sync_menu(read: &dyn Fn(&str, Option<u8>) -> Option<f32>, menu: &mut MenuUi) 
         let Some(plain) = read(r.row.family, r.row.layer) else {
             continue;
         };
-        if r.agrees(menu.value(&r.item), plain) {
+        let ext = r.row.ext.and_then(|f| read(f, None)).unwrap_or(0.0);
+        if r.agrees_ext(menu.value(&r.item), plain, ext) {
             continue;
         }
-        if let Some(v) = r.from_plain(plain) {
+        if let Some(v) = r.from_plain_ext(plain, ext) {
             menu.set(r.item.id, v);
             changed += 1;
         }
@@ -50,6 +51,10 @@ mod tests {
             let id = r.row.host_id();
             let v = over.get(&id).copied().or_else(|| idx.plain(&id));
             table.insert(id, v);
+            if let Some(ext) = r.row.ext {
+                let v = over.get(ext).copied().or_else(|| idx.plain(ext));
+                table.insert(ext.to_string(), v);
+            }
         }
         move |family, layer| {
             let id = match layer {
@@ -110,12 +115,20 @@ mod tests {
     }
 
     #[test]
-    fn an_unsupported_foot_switch_choice_is_not_snapped_back() {
+    fn foot_switch_extension_choices_read_back_and_stay_put() {
         let mut menu = MenuUi::default();
         sync_menu(&host(&[]), &mut menu);
-        menu.set("pedal.6.fs_a", Value::Index(3)); // Pump: written to the host as Off
-        assert_eq!(sync_menu(&host(&[]), &mut menu), 0);
+        // Pump: foot_func Off (0), foot_func_ext 1.
+        let h = host(&[("ped_foot_func_ext", 1.0)]);
+        assert_eq!(sync_menu(&h, &mut menu), 1);
         assert_eq!(value(&menu, "pedal.6.fs_a"), Value::Index(3));
+        assert_eq!(sync_menu(&h, &mut menu), 0, "not snapped back");
+        let h = host(&[("ped_foot_func_ext", 5.0)]);
+        sync_menu(&h, &mut menu);
+        assert_eq!(value(&menu, "pedal.6.fs_a"), Value::Index(7));
+        // Back to Off on the host: the menu follows.
+        sync_menu(&host(&[]), &mut menu);
+        assert_eq!(value(&menu, "pedal.6.fs_a"), Value::Index(0));
     }
 
     #[test]
