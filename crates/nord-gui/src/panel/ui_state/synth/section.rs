@@ -59,7 +59,12 @@ impl SynthUi {
         if (dir > 0 && cur >= lim) || (dir < 0 && cur <= -lim) {
             return;
         }
-        let o = (cur + dir).clamp(-lim, lim) as i8;
+        // Inward from beyond the limit is one octave (+3 -> +2 stays out of range, no jump).
+        let o = if cur.abs() > lim {
+            cur + dir
+        } else {
+            (cur + dir).clamp(-lim, lim)
+        } as i8;
         if o != self.layer().octave {
             self.edit(Scope::Layer, SynthParam::Octave(o), |l| l.octave = o);
         }
@@ -76,9 +81,15 @@ impl SynthUi {
         }
         // A wider zone keeps the octave; a layer back on the whole keyboard is pulled into range.
         let lim = Self::octave_limit(z);
-        if self.layer().octave.abs() > lim {
-            let o = self.layer().octave.clamp(-lim, lim);
-            self.edit(Scope::Layer, SynthParam::Octave(o), |l| l.octave = o);
+        for i in self.edit_layers() {
+            let o = self.layers[i].octave.clamp(-lim, lim);
+            if o != self.layers[i].octave {
+                self.layers[i].octave = o;
+                self.out.push(SynthEdit::Param(
+                    SynthTarget::Layer(i as u8),
+                    SynthParam::Octave(o),
+                ));
+            }
         }
     }
 }
@@ -122,6 +133,29 @@ mod tests {
         assert_eq!((s.layer().kb_zone, s.layer().octave), (0, 1));
         assert!(s.take_edits().contains(&SynthEdit::Param(
             SynthTarget::Layer(0),
+            SynthParam::Octave(1)
+        )));
+    }
+
+    #[test]
+    fn stepping_in_from_beyond_the_limit_moves_one_octave_and_section_edit_clamps_all() {
+        let mut s = SynthUi::new();
+        s.layers[0].octave = 3;
+        s.step_octave(-1);
+        assert_eq!(s.layer().octave, 2, "one octave, not a jump to +1");
+        s.layers[0].octave = -3;
+        s.step_octave(1);
+        assert_eq!(s.layer().octave, -2);
+        // SECTION EDIT: a sibling beyond the new limit is pulled in as well.
+        s.section_edit = true;
+        s.layers[0].octave = 0;
+        s.layers[1].octave = 3;
+        s.step_zone(true);
+        s.take_edits();
+        s.step_zone(false);
+        assert_eq!(s.layers[1].octave, 1);
+        assert!(s.take_edits().contains(&SynthEdit::Param(
+            SynthTarget::Layer(1),
             SynthParam::Octave(1)
         )));
     }

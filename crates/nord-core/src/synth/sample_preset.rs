@@ -41,6 +41,8 @@ impl SynthLayer {
     ///
     /// The oscillator, voice, pitch and arpeggiator settings are untouched.
     pub fn apply_sample_preset(&mut self) {
+        // A program's stored strip knobs override the seconds below (`strip_path.rs`).
+        self.strip_knobs = None;
         self.attack_sec = PRESET_AMP_ATTACK_SEC;
         self.decay_sec = PRESET_AMP_DECAY_SEC;
         self.release_sec = PRESET_AMP_RELEASE_SEC;
@@ -82,6 +84,19 @@ mod tests {
         s.lfo_amount = 0.6;
         s.vibrato_rate_hz = 7.0;
         s
+    }
+
+    #[test]
+    fn the_preset_drops_the_strip_knobs_of_a_loaded_program() {
+        let mut s = edited();
+        let k = crate::synth::EnvKnobs {
+            attack: 40,
+            decay: 90,
+            release: 70,
+        };
+        s.strip_knobs = Some(crate::synth::StripKnobs { amp: k, filter: k });
+        s.apply_sample_preset();
+        assert!(s.strip_knobs.is_none(), "the preset envelope must be used");
     }
 
     #[test]

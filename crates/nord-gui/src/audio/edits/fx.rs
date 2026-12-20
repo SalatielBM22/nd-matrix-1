@@ -83,8 +83,11 @@ impl FxEdit {
             }
             Self::Flag { slot, param, on } => for_slot(engine, slot, |fx| param.set(fx, on)),
             Self::Mod1Type { slot, kind } => for_slot(engine, slot, |fx| {
-                fx.mod1_rate_hz =
+                let hz =
                     nord_core::fx::mod1_rate_after_type_change(fx.mod1_type, kind, fx.mod1_rate_hz);
+                // A live rate morph rebuilds the rate from its base on the next frame.
+                fx.morph.mod1_rate.base = nord_core::fx::mod1_rate_norm_of_hz(kind, hz);
+                fx.mod1_rate_hz = hz;
                 fx.mod1_type = kind;
                 fx.clear_mod1_firmware_words();
             }),
@@ -260,6 +263,13 @@ mod tests {
         }
         .apply(&mut e);
         assert!(e.fx_chains[chain_of_slot(4)].mod1_rate_hz >= 20.0);
+        let fx = &e.fx_chains[chain_of_slot(4)];
+        let base = fx.morph.mod1_rate.base;
+        let hz = nord_core::fx::mod1_rate_hz_of_norm(Mod1Type::RingMod, base);
+        assert!(
+            (hz - fx.mod1_rate_hz).abs() < 0.5,
+            "morph base follows: {hz}"
+        );
         FxEdit::Mod1Type {
             slot: 4,
             kind: Mod1Type::Tremolo,

@@ -534,16 +534,22 @@ impl SynthLayer {
                                     acc.1 += r.unwrap_or(l) * uni_voice_gain * gr;
                                 }
                                 v.active &= any_alive;
+                                // Keep the dry head where the copies are, so turning Unison off
+                                // continues the recording instead of resuming a frozen position.
+                                v.sample_pos = v.uni_sample_pos[0];
                                 (acc.0, Some(acc.1))
                             } else {
-                                Self::render_sample_zone_stereo(
+                                let out = Self::render_sample_zone_stereo(
                                     &self.sinc_kernels,
                                     zone,
                                     &mut v.sample_pos,
                                     step,
                                     &mut v.active,
                                     kernel_key,
-                                )
+                                );
+                                // A live Unison switch starts its copies at the current position.
+                                v.uni_sample_pos = [v.sample_pos; 4];
+                                out
                             };
                             let fl = Self::apply_sample_timbre(
                                 self.sample_timbre,

@@ -41,7 +41,30 @@ fn partner_voices_read_the_recording_at_detuned_speeds() {
     assert_eq!(v.uni_sample_pos[2], 0.0, "setting 1 uses two voices");
     let mut off = layer(0);
     render_n(&mut off, 9_600);
-    assert_eq!(off.voices[0].uni_sample_pos, [0.0; 4]);
+    let dry_pos = off.voices[0].sample_pos;
+    assert_eq!(
+        off.voices[0].uni_sample_pos, [dry_pos; 4],
+        "heads follow the dry one"
+    );
+}
+
+#[test]
+fn switching_unison_on_while_a_note_sounds_continues_the_recording() {
+    let mut s = layer(0);
+    render_n(&mut s, 9_600);
+    let at = s.voices[0].sample_pos;
+    s.unison = 3;
+    render_n(&mut s, 64);
+    for k in 0..4 {
+        let p = s.voices[0].uni_sample_pos[k];
+        assert!(
+            p > at && p < at + 200.0,
+            "head {k} restarted at {p}, dry was {at}"
+        );
+    }
+    s.unison = 0;
+    render_n(&mut s, 64);
+    assert!(s.voices[0].sample_pos > at + 32.0, "the dry head moved on");
 }
 
 #[test]

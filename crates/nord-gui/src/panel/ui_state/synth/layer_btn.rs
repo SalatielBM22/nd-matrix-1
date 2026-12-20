@@ -43,12 +43,15 @@ impl SynthUi {
             }
             Trigger::Shifted => {
                 // Manual p.28: PSTICK is for the selected layer.
-                let layer = self.focus.min(2);
-                self.pstick[layer] = !self.pstick[layer];
-                self.out.push(SynthEdit::PstickLayer {
-                    layer: layer as u8,
-                    on: self.pstick[layer],
-                });
+                // SECTION EDIT applies it to every layer, like every other section-wide edit.
+                let on = !self.pstick[self.focus.min(2)];
+                for layer in self.edit_layers() {
+                    self.pstick[layer] = on;
+                    self.out.push(SynthEdit::PstickLayer {
+                        layer: layer as u8,
+                        on,
+                    });
+                }
                 LayerAction::None
             }
             Trigger::Hold if active => LayerAction::Deactivate,
@@ -91,11 +94,13 @@ impl SynthUi {
         if next == self.pstick_range[layer] {
             return false;
         }
-        self.pstick_range[layer] = next;
-        self.out.push(SynthEdit::PstickRange {
-            layer: layer as u8,
-            semitones: next,
-        });
+        for i in self.edit_layers() {
+            self.pstick_range[i] = next;
+            self.out.push(SynthEdit::PstickRange {
+                layer: i as u8,
+                semitones: next,
+            });
+        }
         true
     }
 
@@ -177,6 +182,17 @@ mod tests {
                 }
             ]
         );
+    }
+
+    #[test]
+    fn section_edit_fans_the_pstick_switch_and_range_out_to_every_layer() {
+        let mut s = SynthUi::new();
+        s.section_edit = true;
+        s.layer_button(1, Gesture::Tap, true, true);
+        assert_eq!(s.pstick, [false; 3]);
+        assert!(s.pstick_range_step(1));
+        assert_eq!(s.pstick_range, [3; 3]);
+        assert_eq!(s.take_edits().len(), 6);
     }
 
     #[test]

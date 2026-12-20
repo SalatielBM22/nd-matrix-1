@@ -301,7 +301,8 @@ impl Stage4PanelState {
             self.synth_decay = (prog.synth.layer_a.env_decay_ms / 1000.0).clamp(0.01, 4.0);
             self.synth_release = (prog.synth.layer_a.env_release_ms / 1000.0).clamp(0.01, 4.0);
             self.master_comp = (prog.global.master_compressor / 10.0).clamp(0.0, 1.0);
-            self.mod1_rate = 0.1 + primary_fx.mod1_rate * 14.9;
+            self.mod1_rate =
+                nord_core::fx::mod1_rate_hz_of_norm(primary_fx.mod1_type(), primary_fx.mod1_rate);
             self.mod1_amount = if primary_fx.mod1_enabled {
                 primary_fx.mod1_amount
             } else {
