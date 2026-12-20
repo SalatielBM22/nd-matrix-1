@@ -166,6 +166,8 @@ mod tests_fw_ladder_golden;
 #[cfg(test)]
 mod tests_fw_ladder_law;
 #[cfg(test)]
+mod tests_osc_pre_filter;
+#[cfg(test)]
 mod tests_fw_ladder_strip;
 #[cfg(test)]
 mod tests_fw_lfo_dual_gates;
@@ -384,6 +386,11 @@ pub struct SynthLayer {
     /// written for 86.8 kHz are stepped once per host sample, so the cutoff is `fs / 2F` of the
     /// panel (0.55 at 48 kHz) and the level depends on the host rate (D336).
     pub fw_ladder_rate: bool,
+    /// Opt-in (default off, `--synth-osc-pre-filter`, D340): the oscillator stage constant 0.25
+    /// scales the filter input as in the ORG core 2 chain, instead of the filter output. Identical
+    /// for a linear filter; the Ladder24 loop saturates, so its ring keeps its own level (0.12 to
+    /// 0.2 at the filter output) instead of losing 12 dB (Boxxx kick).
+    pub fw_osc_pre_filter: bool,
     /// Opt-in (default off, `--synth-fw-adr-law`, D210): the oracle envelope law of `fw_adr_law.rs`:
     /// the amp attack index of a negative word is scaled by `g / 127` (key byte `g`) per voice and
     /// the decay records of both chains stop at the sustain level 0.5. Strip chain only.
@@ -579,6 +586,7 @@ impl SynthLayer {
             fw_lfo_law: false,
             fw_ladder_law: false,
             fw_ladder_rate: false,
+            fw_osc_pre_filter: false,
             fw_adr_law: false,
             settled_rates: false,
             fw_stage3: false,
@@ -622,6 +630,7 @@ impl SynthLayer {
             fw_lfo_law: true,
             fw_ladder_law: true,
             fw_ladder_rate: false,
+            fw_osc_pre_filter: false,
             fw_adr_law: false,
             settled_rates: false,
             fw_stage3: false,

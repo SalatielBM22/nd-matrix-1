@@ -4,6 +4,10 @@ use super::*;
 use crate::phase_wrap::wrap_pos;
 use crate::synth_osc_env_word::{osc_env_pitch_semitones, OSC_ENV_FULL_STEPS};
 
+/// VERIFIED: oscillator stage output constant `P[16] = 0.25` (`docs/specs/synth-engine.md`, "Oracle level of
+/// the table rows", oracle tap at the filter input, noise peak 0.25, within 0.1 dB).
+const VOICE_OSC_SCALE: f32 = 0.25;
+
 impl SynthLayer {
     /// Renders a single stereo frame `[left, right]` across all 16 polyphonic voices.
     pub fn render_frame(&mut self) -> [f32; 2] {
@@ -657,20 +661,6 @@ impl SynthLayer {
             } else {
                 1.0
             };
-            let filtered_l = if !self.filter_on {
-                raw_osc_l
-            } else if let Some(co) = &fw_co {
-                v.fw_filter.process(raw_osc_l, co, fw_kind)
-            } else {
-                v.filter.process(
-                    raw_osc_l,
-                    self.filter_model,
-                    voice_cutoff,
-                    self.resonance,
-                    self.filter_drive,
-                    self.sample_rate,
-                )
-            };
             // Strip chain: the ARM key word carries `g(vel)` (ASSUMED linear level, `key_velocity.rs`).
             let vel_level = if strip.is_some() && self.strip_key_velocity {
                 key_velocity_gain(v.velocity)
@@ -689,7 +679,34 @@ impl SynthLayer {
             } else {
                 v.gain
             };
-            let env_gain = v.amp_env * amp_vel * voice_gain * 0.25 * type_gain;
+            // Opt-in `--synth-osc-pre-filter` (D340): the oscillator stage constant 0.25 scales the
+            // filter input, where the ORG core 2 chain has it (oracle tap at the filter input:
+            // noise peak 0.25 = `P[16]`), and not the filter output. Identical for a linear
+            // filter; for the Ladder24 loop the saturated ring (0.12 to 0.2 at the filter output)
+            // no longer shrinks by 12 dB. Envelope, velocity and voice gain stay after the filter.
+            let pre_osc = self.fw_osc_pre_filter && self.filter_on;
+            let (pre_gain, env_gain) = if pre_osc {
+                (VOICE_OSC_SCALE, v.amp_env * amp_vel * voice_gain * type_gain)
+            } else {
+                (1.0, v.amp_env * amp_vel * voice_gain * VOICE_OSC_SCALE * type_gain)
+            };
+            let raw_osc_l = raw_osc_l * pre_gain;
+            let raw_osc_r = raw_osc_r.map(|r| r * pre_gain);
+            let filtered_l = if !self.filter_on {
+                raw_osc_l
+            } else if let Some(co) = &fw_co {
+                v.fw_filter.process(raw_osc_l, co, fw_kind)
+            } else {
+                v.filter.process(
+                    raw_osc_l,
+                    self.filter_model,
+                    voice_cutoff,
+                    self.resonance,
+                    self.filter_drive,
+                    self.sample_rate,
+                )
+            };
+
             let (mut out_l, mut out_r) = (filtered_l * env_gain, filtered_l * env_gain);
             if let Some(osc_r) = raw_osc_r {
                 let filtered_r = if !self.filter_on {

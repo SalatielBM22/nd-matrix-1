@@ -75,6 +75,14 @@ pub fn apply_legacy_flags(o: &mut FirmwareOptions, args: &[String]) {
     if has("--synth-noise-row-oracle") {
         o.synth_noise_row_oracle = true;
     }
+    // D340: the Boxxx kick needs the exact Ladder24 pole and the 0.25 oscillator constant ahead of
+    // the filter; both stay opt-in, switched on in both modes so the sweep can measure them.
+    if has("--synth-ladder-rate") {
+        o.synth_ladder_rate = true;
+    }
+    if has("--synth-osc-pre-filter") {
+        o.synth_osc_pre_filter = true;
+    }
     // D326: the firmware cutoff LFO law is the default in both modes; the opt-out turns it off in both.
     if has("--legacy-synth-lfo-law") || has("--no-synth-fw-lfo-law") {
         o.synth_fw_lfo_law = false;
@@ -111,6 +119,18 @@ mod tests {
         assert!(!o.arp_firmware && o.firmware_morph);
         apply_legacy_flags(&mut o, &args(&["--legacy-morph"]));
         assert!(!o.firmware_morph);
+    }
+
+    #[test]
+    fn kick_flags_are_opt_in_and_switch_the_d340_options_on() {
+        let mut o = FirmwareOptions::default();
+        apply_legacy_flags(&mut o, &args(&[]));
+        assert!(!o.synth_ladder_rate && !o.synth_osc_pre_filter);
+        apply_legacy_flags(
+            &mut o,
+            &args(&["--synth-ladder-rate", "--synth-osc-pre-filter"]),
+        );
+        assert!(o.synth_ladder_rate && o.synth_osc_pre_filter);
     }
 
     #[test]
