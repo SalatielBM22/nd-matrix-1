@@ -80,3 +80,10 @@ def test_scan_pno_descriptors_finds_matching_words() -> None:
     buf = struct.pack("<IIII", 0, 0xB0164, 0, 0xB03F9)
     hits = chk.scan_pno_descriptors(buf, (0xB03F9, 0xB0164, 0xC0230))
     assert hits == [(0xB03F9, 12), (0xB0164, 4)]
+
+
+def test_scan_pno_descriptors_ignores_unaligned_matches() -> None:
+    # Unaligned 0xB0164 at offset 1, followed by an aligned 0xB0164 at offset 8.
+    buf = b"\x00" + struct.pack("<I", 0xB0164) + b"\x00\x00\x00" + struct.pack("<I", 0xB0164)
+    hits = chk.scan_pno_descriptors(buf, (0xB0164,))
+    assert hits == [(0xB0164, 8)]

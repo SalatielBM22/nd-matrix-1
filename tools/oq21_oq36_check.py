@@ -162,8 +162,12 @@ def scan_pno_descriptors(
             idx = data.find(pat, pos)
             if idx == -1:
                 break
-            hits.append((target, idx))
-            pos = idx + 4
+            rem = idx % 4
+            if rem == 0:
+                hits.append((target, idx))
+                pos = idx + 4
+            else:
+                pos = idx + (4 - rem)
     return hits
 
 
