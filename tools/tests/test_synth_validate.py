@@ -144,3 +144,15 @@ def test_verdict_against_another_variant_drops_the_majority_rule():
     v = sv.verdict(res, "kl", "base")
     assert v["passes"] and v["better"] == 1 and v["mean_gain"] == 0.5
     assert "kl (all)" in sv.summary(res, "base") and "base (all)" not in sv.summary(res, "base")
+
+
+def test_run_parser_collects_extra_render_flags():
+    args = sv.build_parser().parse_args(
+        [
+            "run", "--video", "v.webm", "--backup", "b.ns4b", "--workdir", "w",
+            "--extra=--synth-ladder-rate", "--extra=--legacy-synth-ladder-step",
+        ]
+    )  # fmt: skip
+    assert args.extra == ["--synth-ladder-rate", "--legacy-synth-ladder-step"]
+    plain = sv.build_parser().parse_args(["run", "--video", "v", "--backup", "b", "--workdir", "w"])
+    assert plain.extra == []

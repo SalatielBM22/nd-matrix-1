@@ -13,12 +13,16 @@ pub mod drop;
 pub mod footer;
 pub mod fx_focus;
 pub mod fx_modes;
+pub mod layer_ops;
+pub mod layer_views;
 pub mod overlays;
 pub mod persist;
 pub mod shortcuts;
 pub mod state;
+pub mod synth_view;
 pub mod theme;
 pub mod widgets;
+pub mod zones;
 
 pub use state::{EffectiveLayout, LayoutMode, ModernUiState, SectionTab};
 pub use theme::{apply_modern_visuals, m1_window_icon};
@@ -61,6 +65,7 @@ pub fn render_modern_ui(
     let now = ctx.input(|i| i.time);
     overlays::poll_pending_file_pick(ctx, modern, library, os_update, now);
     drop::handle_dropped_files(ctx, state, modern, audio, library, os_update);
+    modern.toast_load_errors(&mut library.load_errors, now);
     let fw_ok = os_update.is_loaded();
     let bank_ok = library.archive.is_some();
 

@@ -277,3 +277,26 @@ fn decayed_slew_looped_voice_is_stolen_first() {
     assert!(layer.voices[1].active, "looped voice still allocated");
     assert_eq!(layer.allocate_voice_slot(None), 1);
 }
+
+/// SFZ `volume` scales the voice and `offset` starts it that many frames into the shared sample.
+#[test]
+fn sfz_volume_scales_and_offset_starts_inside_the_sample() {
+    let (_, plain) = render_sfz_note("", 3000);
+    let (_, quiet) = render_sfz_note("volume=-6.0206", 3000);
+    let ratio = peak(&quiet, 1000, 1200) / peak(&plain, 1000, 1200);
+    assert!(
+        (ratio - 0.5).abs() < 0.01,
+        "-6.02 dB halves the level: {ratio}"
+    );
+
+    let (piano, _) = render_sfz_note("", 3000);
+    assert!(
+        piano.voices.iter().any(|v| v.active),
+        "4096-frame sample still plays at 3000"
+    );
+    let (piano, _) = render_sfz_note("offset=2048", 3000);
+    assert!(
+        piano.voices.iter().all(|v| !v.active),
+        "offset=2048 leaves 2048 frames, which have ended by 3000"
+    );
+}

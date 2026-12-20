@@ -93,6 +93,9 @@ pub struct BackupLibraryState {
     notices: Vec<FwMessage>,
     pub status_message: String,
     pub error_message: Option<String>,
+    /// Load errors not yet shown by the UI. `error_message` is cleared by the next successful
+    /// load of the same poll, so the UI drains this queue to toast every error once.
+    pub load_errors: Vec<String>,
     /// Where Export backup writes (empty: `<name>-edited.ns4b` next to the opened backup).
     pub export_path: String,
     /// `(flat location, entry path)` of every program of the opened backup, from the entry headers.
@@ -151,6 +154,7 @@ impl BackupLibraryState {
             notices: Vec::new(),
             status_message: "No .ns4b backup loaded".to_string(),
             error_message: None,
+            load_errors: Vec::new(),
             export_path: String::new(),
             program_slots: Vec::new(),
             loaded_slot: None,

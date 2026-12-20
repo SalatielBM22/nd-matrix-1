@@ -67,6 +67,14 @@ pub fn apply_legacy_flags(o: &mut FirmwareOptions, args: &[String]) {
     if has("--no-synth-ladder-law") || has("--legacy-synth-ladder-law") {
         o.synth_ladder_law = false;
     }
+    // Opt-in Boxxx corrections (oracle-backed, not default): the oracle envelope law and the
+    // oracle white-noise row, switched on in both modes so the sweep can measure what they move.
+    if has("--synth-fw-adr-law") {
+        o.synth_fw_adr_law = true;
+    }
+    if has("--synth-noise-row-oracle") {
+        o.synth_noise_row_oracle = true;
+    }
     // D326: the firmware cutoff LFO law is the default in both modes; the opt-out turns it off in both.
     if has("--legacy-synth-lfo-law") || has("--no-synth-fw-lfo-law") {
         o.synth_fw_lfo_law = false;
@@ -168,6 +176,18 @@ mod tests {
             assert!(o.synth_ladder_law);
             apply_legacy_flags(&mut o, &args(&["--no-synth-ladder-law"]));
             assert!(!o.synth_ladder_law);
+        }
+    }
+
+    #[test]
+    fn boxxx_correction_flags_are_off_by_default_and_turn_on_in_both_modes() {
+        for mut o in [FirmwareOptions::default(), FirmwareOptions::firmware_all()] {
+            apply_legacy_flags(&mut o, &args(&[]));
+            assert!(!o.synth_fw_adr_law && !o.synth_noise_row_oracle);
+            apply_legacy_flags(&mut o, &args(&["--synth-fw-adr-law"]));
+            assert!(o.synth_fw_adr_law && !o.synth_noise_row_oracle);
+            apply_legacy_flags(&mut o, &args(&["--synth-noise-row-oracle"]));
+            assert!(o.synth_noise_row_oracle);
         }
     }
 

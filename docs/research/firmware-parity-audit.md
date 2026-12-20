@@ -34,8 +34,8 @@ Limits: one note set per program; no wheel, aftertouch, pedal or master-clock in
 | # | Flag (`render-patch`) | Ev | Over | Moved | Median / p95 \|ΔRMS\| dB (moved) | Clips | Reading |
 |---|---|---|---|---|---|---|---|
 | 1 | `--piano-slew-fw` (and with `--firmware-piano-chain`: 140 / 12.2) | MIXED | 140 | 148 | 14.5 / 18.7 | Velvet score +0.07, RMS +8.5 dB default, -8.1 dB flagged | Level only (shape unchanged). The hardware sits between: the two-clip conflict of D72. BLOCKED on OQ20 |
-| 2 | `--synth-filter-gain` | MIXED | 78 | 207 | 2.6 / 5.5 | Smooth Lead 0.00, A:25 +0.40 | Oracle P rows for the filter gain; no clip improves |
-| 3 | `--synth-oracle` (coupled P + unison weights) | MIXED | 67 | 142 | 2.7 / 8.0 | Smooth Lead 0.00, A:25 +0.12 | Same family as 2 |
+| 2 | `--synth-filter-gain` | MIXED | 78 | 207 | 2.6 / 5.5 | Smooth Lead 0.00, A:25 +0.40 | Oracle P rows for the filter gain; no clip improves. Committed clips: fails the D22 bar (4 clips over, [synth-p-rows-clip-separation](synth-p-rows-clip-separation.md) s3) |
+| 3 | `--synth-oracle` (coupled P + unison weights) | MIXED | 67 | 142 | 2.7 / 8.0 | Smooth Lead 0.00, A:25 +0.12 | Same family as 2; fails the bar on `synth_80s` (+0.49) and `synth_megaline` (+3.5 dB), `synth_80s` is a Ladder24 clip measured before D276 / D336, `synth_megaline` is LP12 SUPER (s3 of the same note) |
 | 4 | `--fx-defaults-firmware` | VERIFIED | 55 | 341 | 0.8 / 5.0, centroid up to 1.46 kHz | Vox **+1.13**, others 0.0 to +0.14 | Words VERIFIED (D101), no init-patch clip (OQ34); one clip worse. The sweep loads each program first, so the flag overwrites its saved FX settings with all eight table values: the 55 programs and the Vox +1.13 measure a preset reset, not only the constructor defaults (seven of the eight are already adopted; the remaining difference is the `reverb_mix` default, not measured separately) |
 | 5 | `--organ-level chain` | MIXED | 23 | 32 | 6.8 / 11.0 | B3 **-4.13** (RMS -13.4 dB), Vox +0.05 (RMS -6.0), Pipe +0.26 | The verified chain level; 23 of the 44 organ programs; see 3.2 |
 | 6 | `--synth-fw-adr-law` | MIXED | 21 | 258 | 0.8 / 4.1, centroid up to 3.8 kHz | Smooth Lead +0.11, A:25 -0.07 | ARM ADR law; 258 programs move a little, 21 a lot |
@@ -70,7 +70,7 @@ Limits: one note set per program; no wheel, aftertouch, pedal or master-clock in
 
 ### 3.2 Reading the two level rows
 
-- **Piano (`--piano-slew-fw`, `--firmware-piano-chain`).** The gap score cannot see level (it is a shape score), so the 140-program movement has no clip score. On Velvet the default render is +8.5 dB over the clip, the verified SMP slew path -8.1 dB, chain plus slew -5.4 dB. A hardware level between the two is what the 22 dB disagreement of the Part A and DSoundman clips (D72) allows. Both answers are "verified words, unverified receiver scale".
+- **Piano (`--piano-slew-fw`, `--firmware-piano-chain`).** The gap score cannot see level (it is a shape score), so the 140-program movement has no clip score. On Velvet at a uniform velocity 100 the default render is +8.5 dB over the clip, the verified SMP slew path -8.1 dB, chain plus slew -5.4 dB. **Correction (D331):** that replay velocity was the tool default; at the transcribed velocities and pedal the default is -2.2 dB on Velvet and within 3.4 dB on six clips, the slew path -12.5 to -15.9 dB, so the hardware is not between the two ([piano-level-decomposition](piano-level-decomposition.md)).
 - **Organ (`--organ-level chain`).** B3 default -2.8 dB against the clip, chain -13.4 dB; Vox +0.7 and -6.0 dB. [organ-level-per-engine](organ-level-per-engine.md) found no `K` word and the native default 11.7 to 14.1 dB over the LLE host for B3, Vox and Farfisa. This sweep adds the reach: **23 of the 44 organ programs and 8.8 dB median** are at stake, and nothing outside the organ programs. Farfisa programs ignore the level law altogether (`organ-level-per-engine` finding 3).
 
 ## 4. Hardware-clip gap, default render (this run)
@@ -80,7 +80,7 @@ Limits: one note set per program; no wheel, aftertouch, pedal or master-clock in
 | organ B3 (A:14) | 7.40 | -2.8 | `leslie_firmware` -4.40, `organ_level_chain` -4.13, `firmware_all` -1.02, `tone_firmware` -1.00 | none |
 | organ Vox (A:84) | 2.89 | +0.7 | `tone_firmware`, `tone_b3wheels` -0.64, `firmware_all` -0.35 | `fx_defaults` +1.13, `fx_reverb` +0.35 |
 | organ Pipe (A:38) | 2.19 | +1.4 | none | `tone_b3wheels` +1.28 |
-| piano Velvet (A:61) | 2.02 | +8.5 | none | none |
+| piano Velvet (A:61) | 2.02 | +8.5 (uniform velocity 100; **-2.2 at the played velocities**, [piano-level-decomposition](piano-level-decomposition.md), D331) | none | none |
 | synth Smooth Lead (A:87) | 0.64 | -3.8 | none | `synth_fw_env_law` +2.76, `measured_laws` +1.78 |
 | synth A:25 Sidechain | 4.92 | +0.7 | `fx_compressor_first` -0.14 | `synth_filter_gain` +0.40 |
 
@@ -154,9 +154,9 @@ The organ is velocity-insensitive (right for tonewheels and pipes). The piano ra
 ## Follow-ups
 
 1. **Host-rate dependence (bean ns4-7l7r):** bisect the 24 programs at 96 kHz per default flag and per FX port, fix the stages whose recurrence follows the host rate, re-run `fw_parity_sweep --rates` as a regression check (target: no program over 3 dB or 500 Hz at 44.1, 48, 96 kHz). Re-run after PR #944 merges.
-2. **Piano level truth (bean ns4-gf6r):** settle the receiver scale between the default (+8.5 dB on Velvet) and the SMP path (-8.1 dB) with the LLE and a clip of known level (OQ20).
+2. **Piano level truth (bean ns4-gf6r, answered in part, D331):** the +8.5 dB was the uniform velocity 100 replay; the default is within 3.4 dB of six clips at the played velocities and the SMP path is 10 to 16 dB under all of them, so the hardware is not between the two. Open: the missing 13 dB stage between the SMP gain words and the DAC (OQ20).
 3. **Organ level (bean ns4-b1e0):** trace the term between the PNO lane and the clips (FX core 2 input, OQ24); Farfisa ignores the level law.
-4. **Synth P rows and filter gain (bean ns4-85lr):** find or record one hardware clip that separates `--synth-filter-gain` and `--synth-oracle` from the default (rows 2 and 3), or retire them as research aids.
+4. **Synth P rows and filter gain (bean ns4-85lr):** find or record one hardware clip that separates `--synth-filter-gain` and `--synth-oracle` from the default (rows 2 and 3), or retire them as research aids. Status 2026-12-19: no code defect; the committed 16 clips fail the D22 bar for both; the three local runs that decide are in [synth-p-rows-clip-separation](synth-p-rows-clip-separation.md) s4.
 5. **FX defaults (bean ns4-3o4j):** init-patch clip for `--fx-defaults-firmware` (OQ34); Vox gets +1.13 worse today.
 6. **Dead flags and labels (bean ns4-juei):** make `--filter-engine firmware`, `--organ-level firmware`, `--synth-res-smooth`, `--farfisa-processor` either do something under the default chain or say so in `--help` and the GUI.
 7. **Master stage (bean ns4-f9dk):** search the ARM and FX images for a master limiter or soft clip word; if none, decide whether the engine's hard clamp should be a model of the hardware output stage.

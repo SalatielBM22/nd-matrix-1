@@ -30,7 +30,11 @@ const SINK_ROUTED: [(&str, &str); 6] = [
 ];
 
 /// Commands the modern GUI sends that have no host parameter, and why.
-const UI_ONLY: [(&str, &str); 13] = [
+const UI_ONLY: [(&str, &str); 14] = [
+    (
+        "Program::LayerInit",
+        "Layer Init resets engine state (Init chip of the strips); no host parameter",
+    ),
     (
         "Organ::Zone",
         "KB ZONE is engine-only (`map_area`): no per-layer host parameter",

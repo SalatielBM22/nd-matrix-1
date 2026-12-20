@@ -5,6 +5,7 @@ use super::state::{ExprMode, ModernUiState};
 use super::theme::{
     self, dim_accent, ACCENT_MORPH, ACCENT_ORGAN, ACCENT_PIANO, ACCENT_SYNTH, TEXT_MUTED,
 };
+use super::zones::Section;
 use crate::audio::AudioHandle;
 use crate::panel::Stage4PanelState;
 use egui::{Align2, Color32, CornerRadius, FontId, Pos2, Rect, Sense, Stroke, Ui, Vec2};
@@ -561,9 +562,9 @@ fn render_zone_rail(ui: &mut Ui, state: &Stage4PanelState, modern: &ModernUiStat
     let sw = rect.width() / 4.0;
     for z in 0..4u8 {
         let bit = 1u8 << z;
-        let has_org = org_on && (modern.organ_zones & bit) != 0;
-        let has_pno = pno_on && (modern.piano_zones & bit) != 0;
-        let has_syn = syn_on && (modern.synth_zones & bit) != 0;
+        let has_org = org_on && (modern.kb.section_zones(Section::Organ) & bit) != 0;
+        let has_pno = pno_on && (modern.kb.section_zones(Section::Piano) & bit) != 0;
+        let has_syn = syn_on && (modern.kb.section_zones(Section::Synth) & bit) != 0;
         let mut parts: Vec<&str> = Vec::new();
         if has_pno {
             parts.push("PNO");

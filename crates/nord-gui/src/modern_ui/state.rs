@@ -170,21 +170,22 @@ pub struct ModernUiState {
     pub pedal_tap: bool,
 
     // Per-section strip state (zones, sustain, pitch stick, aux kb) + Piano/FX/Synth extras
-    pub organ_zones: u8,
     pub organ_sus: bool,
     pub organ_pb: bool,
-    pub organ_aux: bool,
-    pub piano_zones: u8,
     pub piano_sus: bool,
     pub piano_pb: bool,
-    pub piano_aux: bool,
     pub piano_soft_rel: bool,
     pub piano_dyn_comp: u8,
     pub piano_unison: u8,
-    pub synth_zones: u8,
     pub synth_sus: bool,
     pub synth_pb: bool,
-    pub synth_aux: bool,
+    /// Zone set, Aux KB flag and focus of every layer (see `zones.rs`).
+    pub kb: super::zones::LayerKb,
+    /// Synth bay values of layers B and C (layer A lives in the panel state).
+    pub synth_view: [super::synth_view::SynthView; 2],
+    /// Organ and Piano bay values of layer B (layer A lives in the panel and Modern UI state).
+    pub organ_view_b: super::layer_views::OrganView,
+    pub piano_view_b: super::layer_views::PianoView,
 
     // Synth Env / LFO / Arp extras
     pub arp_steps: [bool; 16],
@@ -300,21 +301,19 @@ impl ModernUiState {
             bpm: 120.0,
             daw_sync: true,
             pedal_tap: false,
-            organ_zones: 0b1110,
             organ_sus: true,
             organ_pb: false,
-            organ_aux: false,
-            piano_zones: 0b1111,
             piano_sus: true,
             piano_pb: false,
-            piano_aux: false,
             piano_soft_rel: true,
             piano_dyn_comp: 1,
             piano_unison: 0,
-            synth_zones: 0b0011,
             synth_sus: true,
             synth_pb: true,
-            synth_aux: false,
+            kb: super::zones::LayerKb::default(),
+            synth_view: [super::synth_view::SynthView::default(); 2],
+            organ_view_b: super::layer_views::OrganView::default(),
+            piano_view_b: super::layer_views::PianoView::default(),
             arp_steps: [
                 true, false, true, false, true, true, false, true, true, false, true, false, true,
                 true, true, false,
@@ -397,6 +396,20 @@ impl ModernUiState {
     /// True while a worker-thread file dialog is open.
     pub fn is_file_pick_open(&self) -> bool {
         self.pending_pick.is_some()
+    }
+
+    /// Toasts the queued library load errors (asynchronous `.npno` / `.sfz` decode failures) and
+    /// empties the queue; with several, they share one toast (a toast replaces the previous one).
+    pub fn toast_load_errors(&mut self, errors: &mut Vec<String>, now_secs: f64) {
+        if errors.is_empty() {
+            return;
+        }
+        let joined = errors
+            .drain(..)
+            .map(|e| format!("Error: {e}"))
+            .collect::<Vec<_>>()
+            .join(" | ");
+        self.show_toast(joined, now_secs);
     }
 
     pub fn show_toast(&mut self, msg: impl Into<String>, now_secs: f64) {
@@ -577,6 +590,22 @@ impl ModernUiState {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn queued_load_errors_share_one_toast_and_empty_the_queue() {
+        let mut m = ModernUiState::new(false);
+        let mut q = vec!["first".to_string(), "bad sfz".to_string()];
+        m.toast_load_errors(&mut q, 1.0);
+        assert_eq!(
+            m.active_toast(1.5),
+            Some("Error: first | Error: bad sfz"),
+            "two errors in one frame must both show"
+        );
+        assert!(q.is_empty());
+        m.toast = None;
+        m.toast_load_errors(&mut q, 2.0);
+        assert_eq!(m.active_toast(2.1), None, "an empty queue toasts nothing");
+    }
 
     #[test]
     fn layout_mode_auto_switches_inline_stacked_and_compact() {

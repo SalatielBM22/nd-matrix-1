@@ -4,11 +4,17 @@
 use crate::engine::{FirmwareRouting, Stage4Engine};
 use crate::fx::FirmwareFx;
 use crate::organ::{OutputLevel, ToneWheelSource};
-use crate::synth::{FilterEngine, PSpec, PTableSpec, SynthChain};
+use crate::synth::{FilterEngine, PBlock, PSpec, PTableSpec, PWave, SynthChain};
 
 /// ASSUMED: the `2 F` stage unit `2 / 1.971` (`synth::fw_filter_law::UNIT_2F`) in thousandths, the value
 /// `--synth-fw-filter` gives `--synth-filter-law`.
 const SYNTH_FW_FILTER_UNIT_MILLI: u16 = 1015;
+
+/// `--synth-noise-row-oracle`: the white-noise row as `gain/weight2/ratio2/shape/cutoff` in
+/// thousandths. EMPIRICAL (oracle, not hardware): the ORG core 2 oscillator output of Boxxx layer
+/// A is the noise stage times `P[16] = 0.25` with peak 0.25 (`docs/research/boxxx-ladder-rate-default.md`
+/// s8), which the strip chain reproduces at row gain 1.0, not at the D22 fit 0.4.
+const NOISE_ROW_ORACLE_MILLI: [i32; 5] = [1000, 0, 1000, 500, 1000];
 
 /// Parses a `--tone-source` value: `default | legacy | firmware | vox | b3wheels`.
 pub fn parse_tone_source(v: &str) -> Result<ToneWheelSource, String> {
@@ -484,9 +490,16 @@ pub struct FirmwareOptions {
     /// `--synth-ladder-law`: `SynthLayer::fw_ladder_law` (Ladder24 stage at the firmware cutoff
     /// position, type factor 1.0, D276). Strip chain only.
     pub synth_ladder_law: bool,
+    /// `--synth-ladder-rate`: `SynthLayer::fw_ladder_rate` (the ladder law's pole matched at the host
+    /// rate; opt-in, D336).
+    pub synth_ladder_rate: bool,
     /// `--synth-fw-adr-law`: `SynthLayer::fw_adr_law` (amp attack scaled by the key velocity, decay
     /// record sustain 0.5, oracle envelope law, D210). Strip chain only.
     pub synth_fw_adr_law: bool,
+    /// `--synth-noise-row-oracle`: the PURE white-noise row of the per-wave P table takes gain 1.0
+    /// (the oracle oscillator output, `docs/research/boxxx-oracle-corrections.md`) instead of the
+    /// EMPIRICAL 0.4 of D22. Opt-in: it fails the 17-clip guard on `synth_leaky`.
+    pub synth_noise_row_oracle: bool,
     /// `--synth-settled-rates`: `SynthLayer::settled_rates` (the settled envelope rate tables on the
     /// default strip chain, D212 / D237). Strip chain only.
     pub synth_settled_rates: bool,
@@ -602,7 +615,9 @@ impl Default for FirmwareOptions {
             synth_fw_env_law: false,
             synth_fw_lfo_law: true,
             synth_ladder_law: true,
+            synth_ladder_rate: false,
             synth_fw_adr_law: false,
+            synth_noise_row_oracle: false,
             synth_settled_rates: false,
             synth_osc_env_morph: true,
             synth_knob_laws: true,
@@ -642,7 +657,9 @@ impl FirmwareOptions {
             synth_fw_env_law: false,
             synth_fw_lfo_law: false,
             synth_ladder_law: false,
+            synth_ladder_rate: false,
             synth_fw_adr_law: false,
+            synth_noise_row_oracle: false,
             synth_settled_rates: false,
             synth_osc_env_morph: false,
             synth_knob_laws: false,
@@ -722,7 +739,9 @@ impl FirmwareOptions {
             synth_fw_env_law: false,
             synth_fw_lfo_law: true,
             synth_ladder_law: true,
+            synth_ladder_rate: false,
             synth_fw_adr_law: false,
+            synth_noise_row_oracle: false,
             synth_settled_rates: false,
             synth_osc_env_morph: true,
             synth_knob_laws: true,
@@ -908,10 +927,12 @@ impl FirmwareOptions {
             o.synth_fw_lfo_law = false;
         }
         o.synth_ladder_law |= has("--synth-ladder-law");
+        o.synth_ladder_rate |= has("--synth-ladder-rate");
         if has("--no-synth-ladder-law") || has("--legacy-synth-ladder-law") {
             o.synth_ladder_law = false;
         }
         o.synth_fw_adr_law |= has("--synth-fw-adr-law");
+        o.synth_noise_row_oracle |= has("--synth-noise-row-oracle");
         o.synth_settled_rates |= has("--synth-settled-rates");
         o.synth_osc_env_morph |= has("--synth-osc-env-morph");
         if has("--legacy-synth-osc-env-morph") {
@@ -1302,7 +1323,13 @@ impl FirmwareOptions {
     }
 
     fn set_p_block(&self, engine: &mut Stage4Engine) {
-        let table = self.synth_p.and_then(PSpec::table);
+        let table = self.synth_p.and_then(PSpec::table).map(|t| {
+            if self.synth_noise_row_oracle {
+                t.with(PWave::Noise, PBlock::from_milli(NOISE_ROW_ORACLE_MILLI))
+            } else {
+                t
+            }
+        });
         let p = self.synth_p.filter(|_| table.is_none()).map(PSpec::block);
         for s in [
             &mut engine.synth_a,
@@ -1363,6 +1390,9 @@ impl FirmwareOptions {
         engine.synth_a.fw_ladder_law = self.synth_ladder_law;
         engine.synth_b.fw_ladder_law = self.synth_ladder_law;
         engine.synth_c.fw_ladder_law = self.synth_ladder_law;
+        engine.synth_a.fw_ladder_rate = self.synth_ladder_rate;
+        engine.synth_b.fw_ladder_rate = self.synth_ladder_rate;
+        engine.synth_c.fw_ladder_rate = self.synth_ladder_rate;
         engine.synth_a.fw_adr_law = self.synth_fw_adr_law;
         engine.synth_b.fw_adr_law = self.synth_fw_adr_law;
         engine.synth_c.fw_adr_law = self.synth_fw_adr_law;
@@ -1600,8 +1630,14 @@ impl FirmwareOptions {
         if !self.synth_ladder_law {
             parts.push("no-ladder-law".into());
         }
+        if self.synth_ladder_rate {
+            parts.push("ladder-rate".into());
+        }
         if self.synth_fw_adr_law {
             parts.push("fw-adr-law".into());
+        }
+        if self.synth_noise_row_oracle {
+            parts.push("noise-row-oracle".into());
         }
         if self.synth_settled_rates {
             parts.push("settled-rates".into());
@@ -2151,6 +2187,28 @@ mod tests {
     }
 
     #[test]
+    fn noise_row_oracle_flag_is_opt_in_and_reaches_every_synth_layer() {
+        let d = FirmwareOptions::default();
+        assert!(!d.synth_noise_row_oracle && !d.summary().contains("noise-row-oracle"));
+        let o = FirmwareOptions::from_args(&["--synth-noise-row-oracle".into()]).unwrap();
+        assert!(o.synth_noise_row_oracle && o.summary().contains("noise-row-oracle"));
+        let (mut a, mut b) = (Stage4Engine::new(48_000.0), Stage4Engine::new(48_000.0));
+        d.apply_to(&mut a);
+        o.apply_to(&mut b);
+        let row = |e: &Stage4Engine, l: usize| {
+            let s = [&e.synth_a, &e.synth_b, &e.synth_c][l];
+            s.p_table.unwrap().block(PWave::Noise).gain
+        };
+        for l in 0..3 {
+            assert!((row(&a, l) - 0.4).abs() < 1e-6, "D22 row stays the default");
+            assert!(
+                (row(&b, l) - 1.0).abs() < 1e-6,
+                "layer {l} takes the oracle row"
+            );
+        }
+    }
+
+    #[test]
     fn osc_env_morph_flag_is_the_default_and_the_legacy_flag_turns_it_off() {
         // D322: default on, also in --firmware-all; --legacy-all and the opt-out clear it.
         let d = FirmwareOptions::default();
@@ -2226,6 +2284,20 @@ mod tests {
                 .unwrap()
                 .synth_fw_lfo_law
         );
+    }
+
+    #[test]
+    fn synth_ladder_rate_is_opt_in_and_reaches_every_synth_layer() {
+        // D336: the host-rate pole of the Ladder24 law is off by default.
+        let d = FirmwareOptions::default();
+        assert!(!d.synth_ladder_rate && !d.summary().contains("ladder-rate"));
+        assert!(!FirmwareOptions::firmware_all().synth_ladder_rate);
+        let o = FirmwareOptions::from_args(&["--synth-ladder-rate".into()]).unwrap();
+        assert!(o.synth_ladder_rate && o.summary().contains("ladder-rate"));
+        let mut e = Stage4Engine::new(48_000.0);
+        assert!(!e.synth_a.fw_ladder_rate);
+        o.apply_to(&mut e);
+        assert!(e.synth_a.fw_ladder_rate && e.synth_b.fw_ladder_rate && e.synth_c.fw_ladder_rate);
     }
 
     #[test]
