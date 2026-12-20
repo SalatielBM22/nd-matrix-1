@@ -103,6 +103,12 @@ Observed output:
 biquad table: offset=0x2f730c end=0x2f970c size=9216 finite=True
   row -1 minmax: (-2.739971160888672, 28.0)
   row 18 minmax: (0.10000000149011612, 10.0)
+  i=0 A : g1/g0=1.9282 g2/g0=0.5225
+  i=0 B : g1/g0=1.9418 g2/g0=0.5207
+  i=0 A': g1/g0=1.9378 g2/g0=0.5190
+  i=0 B': g1/g0=1.9966 g2/g0=0.5004
+  i=0 C : g1/g0=0.9930 g2/g0=1.0036
+  i=0 C': g1/g0=1.0000 g2/g0=1.0000
   lit 0xc02f730c: 1 hits ['0xc01bf094']
   lit 0xc02f750c: 0 hits []
   lit 0xc02f770c: 0 hits []

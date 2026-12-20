@@ -182,6 +182,10 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - thin CLI
     )
     print(f"  row -1 minmax: {bq['row_prev_minmax']}")
     print(f"  row 18 minmax: {bq['row_next_minmax']}")
+    ratios_0 = bq["ratios"][0]  # type: ignore[index]
+    for name in ROW_NAMES:
+        r1, r2 = ratios_0[name]  # type: ignore[index]
+        print(f"  i=0 {name:2s}: g1/g0={r1:.4f} g2/g0={r2:.4f}")
     for target in DEFAULT_LITERAL_TARGETS:
         refs = [f"{a:#x}" for a in find_literal_refs(c166, target)]
         print(f"  lit {target:#x}: {len(refs)} hits {refs}")
