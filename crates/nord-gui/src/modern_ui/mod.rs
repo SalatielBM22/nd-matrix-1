@@ -61,7 +61,7 @@ pub fn render_modern_ui(
     let now = ctx.input(|i| i.time);
     overlays::poll_pending_file_pick(ctx, modern, library, os_update, now);
     drop::handle_dropped_files(ctx, state, modern, audio, library, os_update);
-    modern.toast_load_error(library.error_message.as_deref(), now);
+    modern.toast_load_errors(&mut library.load_errors, now);
     let fw_ok = os_update.is_loaded();
     let bank_ok = library.archive.is_some();
 
