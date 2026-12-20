@@ -1,7 +1,7 @@
 ---
 # ns4-juei
 title: 'Dead flags under the default chain: say so or make them act'
-status: todo
+status: completed
 type: task
 priority: low
 created_at: 2026-12-18T22:05:15Z
@@ -14,9 +14,13 @@ parent: ns4-4qrk
 **Higher Goal**: flags and GUI labels that do what they say.
 
 **Acceptance Criteria**
-- [ ] Cause per flag recorded (OS image needed, redundant under strip chain, other)
-- [ ] --help and GUI info text say when a flag has no effect
-- [ ] Unit test per flag that its effect is nil or non-nil as documented
-- [ ] --b3-tail help text distinguishes on (default) from off
+- [x] Cause per flag recorded (OS image needed, redundant under strip chain, other)
+- [x] --help and GUI info text say when a flag has no effect
+- [x] Unit test per flag that its effect is nil or non-nil as documented
+- [x] --b3-tail help text distinguishes on (default) from off
 
 **Out of Scope**: changing defaults.
+
+## Summary of Changes
+
+- Causes: `--filter-engine firmware` redundant under the strip chain; `--organ-level firmware` is already the model default for Pipe, Vox and B3 (new test); `--synth-res-smooth` default on since D327 (existing test); `--farfisa-processor on` needs the OS update file (existing fallback test). GUI info texts and the `render-patch` usage line say so; `--b3-tail` text says on is the default and off the ablation (D343).

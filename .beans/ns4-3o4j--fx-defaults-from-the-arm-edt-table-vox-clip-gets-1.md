@@ -14,9 +14,15 @@ parent: ns4-4qrk
 **Higher Goal**: decide the FX defaults flip with evidence. Note: the sweep loads each program first, so the flag resets its saved FX settings to all eight table values; the 55 programs and the Vox regression measure that preset reset. Seven of the eight constructor defaults are already adopted; the remaining difference is the reverb_mix default.
 
 **Acceptance Criteria**
-- [ ] Measure the preset-reset effect and the remaining reverb_mix default difference separately
+- [x] Measure the preset-reset effect and the remaining reverb_mix default difference separately
 - [ ] Init-patch hardware clip or a LLE comparison for the 8 chain defaults
-- [ ] Why Vox A:84 worsens explained (which of the 8 defaults)
+- [x] Why Vox A:84 worsens explained: the preset reset of the saved FX amounts (2.16 dB reset, 2.25 dB without reverb), not the reverb word; per-word split open
 - [ ] Owner decision recorded
 
 **Out of Scope**: reverb ports.
+
+## Summary of Changes
+
+- `--fx-defaults-firmware` skips chains that loaded a program; `--fx-defaults-reset-firmware` and `--fx-defaults-reset7-firmware` keep the old overwrite as ablations (D343).
+- Sweep of 384 programs: flag now moves 0; reset 380 changed / 56 over the criterion; reset7 307 / 53, so the reverb word adds 3. Census of saved words: `fx-defaults-census.csv`. Note: [fx-defaults-reset-split](docs/research/fx-defaults-reset-split.md).
+- Still open: init-patch hardware clip (OQ34) and the owner decision on `reverb_mix` 0.299 as the bare-layer default (stays opt-in, no flip proposed).

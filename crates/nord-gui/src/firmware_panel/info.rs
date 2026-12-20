@@ -81,7 +81,7 @@ pub const B3_TAIL: SwitchInfo = sw(
     "--b3-tail",
     "B3 tail",
     Empirical,
-    "B3 processor-tail frequency response of the B3 wheels source (B3 wheels only).",
+    "B3 processor-tail frequency response of the B3 wheels source (B3 wheels only). The default is on; the audited control is off.",
 );
 /// Rotary drive law (`--rotary-drive`).
 pub const ROTARY: SwitchInfo = sw(
@@ -97,7 +97,7 @@ pub const ORGAN_LEVEL: SwitchInfo = sw(
     "--organ-level",
     "Level",
     Mixed,
-    "Organ output level: model default, legacy bus scale, or firmware swell word (docs/research/organ-output-law.md).",
+    "Organ output level: model default, legacy bus scale, or firmware swell word (docs/research/organ-output-law.md). The model default already is the firmware law for Pipe, Vox and B3 layers, so firmware changes only the other organ models.",
 );
 /// Synth chain (`--synth-chain`).
 pub const CHAIN: SwitchInfo = sw(
@@ -137,7 +137,7 @@ pub const FILTER: SwitchInfo = sw(
     "--filter-engine",
     "Filter",
     Verified,
-    "ZDF engine filter or the firmware filter (checked against the SHARC oracle).",
+    "ZDF engine filter or the firmware filter (checked against the SHARC oracle). No effect under the default firmware strip chain, which already runs the firmware filter.",
 );
 /// Measured laws (`--measured-laws`).
 pub const MEASURED: SwitchInfo = sw(
@@ -241,7 +241,7 @@ pub const FARFISA: SwitchInfo = sw(
     "--farfisa-processor",
     "Farfisa processor",
     Assumed,
-    "Key-down weights and measured line gain of the Farfisa processor 0x122B85 (Farfisa wheels source; partial).",
+    "Key-down weights and measured line gain of the Farfisa processor 0x122B85 (Farfisa wheels source; partial). Needs your OS update file (NS4_WAVE_TABLES); without it the switch has no effect.",
 );
 /// B3 Bass processor (`--b3-bass-processor`).
 pub const B3_BASS: SwitchInfo = sw(

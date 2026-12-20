@@ -29,6 +29,7 @@ impl Stage4Engine {
     /// Applies a decoded program FX block to a layer chain, exactly as a program load does
     /// (public for the offline measurement tools, `nord-tools` `fx_engine_vs_fw`).
     pub fn apply_fx_chain(fx: &mut LayerFxChain, dec: &crate::cbin::FxDecoded) {
+        fx.program_loaded = true;
         fx.mod1_type = dec.mod1_type();
         fx.mod1_rate_hz = crate::fx::mod1_rate_hz_of_norm(fx.mod1_type, dec.mod1_rate);
         // PED variation of the Wah (`kFx1Type` 9, the odd one of the pair 8 / 9 "Wah LFO / Pedal",
