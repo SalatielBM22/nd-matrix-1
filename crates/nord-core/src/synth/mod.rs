@@ -15,6 +15,7 @@ pub use crate::synth_types::{
 };
 pub use crate::synth_wavetable::NUM_WAVETABLES;
 use crate::synth_wavetable::{sample_wavetable, wavetable_bank};
+pub use sample_dyn::SampleDynamics;
 
 mod arp;
 mod arp_gate;
@@ -76,7 +77,9 @@ mod pattern_presets;
 mod perf;
 mod render;
 mod render_va;
+mod sample_dyn;
 mod sample_osc;
+pub mod sample_preset;
 mod sound_init;
 mod strip_map;
 mod strip_path;
@@ -209,6 +212,8 @@ mod tests_perf;
 mod tests_resonance;
 #[cfg(test)]
 mod tests_sample_pitch;
+#[cfg(test)]
+mod tests_sample_unison;
 #[cfg(test)]
 mod tests_sample_velocity;
 #[cfg(test)]
@@ -440,6 +445,8 @@ pub struct SynthLayer {
     pub wavetable_index: u8,
     pub wavetable_position: f32,
     pub sample_timbre: SampleTimbre,
+    /// SAMPLES Natural / No Dyn / Fast Atk option (`sample_dyn.rs`).
+    pub sample_dynamics: SampleDynamics,
     pub filter_model: FilterModel,
     /// Filter implementation (default `Zdf`; `Firmware` is the Core2 stage family of `fw_filter.rs`).
     pub filter_engine: FilterEngine,
@@ -468,8 +475,10 @@ pub struct SynthLayer {
     // Voice mode
     /// Unison setting `0..=3`. EMPIRICAL + firmware-VERIFIED voices: `1` = -2/+2 cents, `2` =
     /// -4/-1.32/+1.33/+4, `3` = -6/-2/+2/+6, no centre voice, each voice mostly in one channel;
-    /// see `synth_tables::UNISON_VOICES`. Applies to Analog and Wavetable modes; FM and Sample
-    /// modes ignore it (Sample unison uses a different detune set, unmodelled).
+    /// see `synth_tables::UNISON_VOICES`. Applies to Analog and Wavetable modes. Gap: FM ignores it
+    /// although the manual (p.32) gives FM Unison; in Sample mode the detuned copy of the same
+    /// recording is an ASSUMED stand-in (the manual, p.35, describes copies of neighbouring
+    /// samples, and the cents are the analog ones).
     pub unison: u8,
     pub mono: bool,
     pub legato: bool,
@@ -510,7 +519,9 @@ pub struct SynthLayer {
     pub master_tune_cents: f32,
     vib_phase: f32,
     /// Octave offset in octaves (`-3..=3`).
-    /// ASSUMED: range clamp of +/-3 octaves; confirm against the panel Octave Shift range.
+    /// ASSUMED: engine clamp of +/-3 octaves, the widest shift a zone layer reaches. The panel
+    /// button stops at +/-1 on a whole-keyboard layer (manual p.28, `SynthUi::octave_limit`); the
+    /// per-zone limits are not in the manual. Confirm on hardware.
     pub octave_offset: i8,
     last_freq_hz: f32,
 
@@ -647,6 +658,7 @@ impl SynthLayer {
             wavetable_index: 0,
             wavetable_position: 0.0,
             sample_timbre: SampleTimbre::Off,
+            sample_dynamics: SampleDynamics::Natural,
             filter_model: FilterModel::Ladder24,
             filter_engine: FilterEngine::Zdf,
             cutoff_hz: 2400.0,

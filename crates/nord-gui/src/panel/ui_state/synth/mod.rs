@@ -22,6 +22,7 @@ mod page;
 mod pattern;
 mod pots;
 mod press;
+mod sample_preset;
 mod samples;
 mod section;
 mod tables;
@@ -75,10 +76,12 @@ pub struct SynthUi {
     pub kb_hold: bool,
     /// SUSTPED of the section (Shift+Layer A): the layers follow the sustain pedal.
     pub sustped: bool,
-    /// PSTICK of the section (Shift+Layer B): the layers follow the pitch stick.
-    pub pstick: bool,
-    /// PSTICK/RNG bend range in semitones (Shift+Layer B, manual p.28), `1..=12`.
-    pub pstick_range: u8,
+    /// PSTICK of each layer (Shift+Layer B, manual p.28: for the selected layer): the layer
+    /// follows the pitch stick. Read the focused layer's value with [`Self::pstick_on`].
+    pub pstick: [bool; 3],
+    /// PSTICK/RNG bend range of each layer in semitones (manual p.28), `1..=12`. Read the focused
+    /// layer's value with [`Self::pstick_range_now`].
+    pub pstick_range: [u8; 3],
     /// Fractional scroll points of the PSTICK/RNG list, kept between frames.
     pub(crate) range_acc: f32,
     /// SECTION EDIT is active (manual p.43): every edit reaches all three layers, like GROUP.
@@ -119,8 +122,8 @@ impl SynthUi {
             solo: false,
             kb_hold: false,
             sustped: false,
-            pstick: true,
-            pstick_range: nord_core::engine::PSTICK_DEFAULT_RANGE,
+            pstick: [true; 3],
+            pstick_range: [nord_core::engine::PSTICK_DEFAULT_RANGE; 3],
             range_acc: 0.0,
             section_edit: false,
             group_filter: Latch::default(),

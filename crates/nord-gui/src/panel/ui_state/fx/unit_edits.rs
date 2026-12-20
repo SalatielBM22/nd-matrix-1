@@ -264,7 +264,7 @@ mod tests {
     }
 
     #[test]
-    fn reverb_variation_is_sent_for_the_left_hand_types_only() {
+    fn reverb_variation_is_sent_for_every_type() {
         let mut c = ChainUi {
             rev_sel: 0, // SPRING
             rev_alt: true,
@@ -273,9 +273,9 @@ mod tests {
         assert!(c
             .edits(Unit::Reverb, 0)
             .contains(&flag(0, FxFlag::ReverbVariation, true)));
-        c.rev_sel = 4; // HALL: CHORALE instead
+        c.rev_sel = 4; // HALL: the variation is CHORALE
         assert!(c
             .edits(Unit::Reverb, 0)
-            .contains(&flag(0, FxFlag::ReverbVariation, false)));
+            .contains(&flag(0, FxFlag::ReverbVariation, true)));
     }
 }
