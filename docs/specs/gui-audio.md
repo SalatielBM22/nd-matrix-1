@@ -17,7 +17,7 @@ The GUI path does not call `begin_block` (extern volume sync, FX / organ sharing
 
 ## Meter
 
-`AudioMeter` is atomics only (no allocation, lock or I/O); the callback is the single writer.
+`AudioMeter` is atomics only (no allocation, lock or I/O); the callback is the single writer. The header level meter reads `live_peak()`, the peak of the last block. The standalone callback writes it through `record`; the plugin writes it from `process()` through `record_peak` (peak of the main outputs, issue #968), and the meter shows 0 when the peak is below 0.002 (no stand-in level while keys are held). Checked: `record_peak_follows_the_last_block_and_keeps_the_session_maximum`, plugin test `test_editor_keybed_note_reaches_process_output` assertion on `meter.live_peak()`. Not checked: the drawn meter in a DAW.
 
 | Field | Meaning |
 |---|---|
