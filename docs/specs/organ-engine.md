@@ -385,6 +385,7 @@ Research: [organ-percussion-path](../research/organ-percussion-path.md), D284. W
 ### 3.4 Key Click & Crosstalk
 
 - **Key Click:** On note-on and note-off, a short $2.5\text{ ms}$ bandpass-filtered impulse burst ($f_c \approx 1.8\text{ kHz}$) simulates physical palladium contact bounce.
+- **Switch (D345):** `--organ-key-click on|off` (`render_opts_organ_click.rs`, default unchanged = on) switches the click of both organ layers for A/B work. Status ASSUMED (TD-04): against the LLE organ lane (the firmware chip before the FX chip) the click is 16.9 to 21.8 dB of a 32 to 41 dB gap in 2 to 8 kHz, against the hardware B3 clip the render without it is darker above 1.5 kHz ([organ-hf-gap](../research/organ-hf-gap.md)).
 - **Tonewheel Crosstalk:** Adjacent pickup coils bleed at $-42\text{ dB}$ (`vintage_level` scalable), adding subtle warm sub-harmonics.
 
 ---

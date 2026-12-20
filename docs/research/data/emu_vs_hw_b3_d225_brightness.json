@@ -1,0 +1,108 @@
+{
+ "video": "_zksT69H30c",
+ "note": "B3 clips: product default (D225 B3Wheels + K) against --legacy-b3 and the K ablations, merged Transkun stream (docs/research/b3-brightness-d225.md).",
+ "segments": [
+  {
+   "id": "organ_b3",
+   "entry": "Program/Bank A/B3 Chords n Solo.ns4p",
+   "engine": "organ B3",
+   "at_s": 238,
+   "duration_s": 25,
+   "variants": [
+    {
+     "label": "default",
+     "flags": []
+    },
+    {
+     "label": "legacy-b3",
+     "flags": [
+      "--legacy-b3"
+     ]
+    },
+    {
+     "label": "default-K1",
+     "flags": [
+      "--organ-level",
+      "legacy"
+     ]
+    },
+    {
+     "label": "legacy-b3-K",
+     "flags": [
+      "--legacy-b3",
+      "--organ-level",
+      "firmware"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fx_reverb",
+   "entry": "Program/Bank A/B3 Old Forest.ns4p",
+   "engine": "organ B3 + Spring reverb 0.62 (kRvbType 0)",
+   "at_s": 2078,
+   "duration_s": 20,
+   "variants": [
+    {
+     "label": "default",
+     "flags": []
+    },
+    {
+     "label": "legacy-b3",
+     "flags": [
+      "--legacy-b3"
+     ]
+    },
+    {
+     "label": "default-K1",
+     "flags": [
+      "--organ-level",
+      "legacy"
+     ]
+    },
+    {
+     "label": "legacy-b3-K",
+     "flags": [
+      "--legacy-b3",
+      "--organ-level",
+      "firmware"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "a11",
+   "entry": "Program/Bank A/NS4 Palette.ns4p",
+   "engine": "organ B3 + piano Grand/Electric + synth",
+   "at_s": 6,
+   "duration_s": 40,
+   "variants": [
+    {
+     "label": "default",
+     "flags": []
+    },
+    {
+     "label": "legacy-b3",
+     "flags": [
+      "--legacy-b3"
+     ]
+    },
+    {
+     "label": "default-K1",
+     "flags": [
+      "--organ-level",
+      "legacy"
+     ]
+    },
+    {
+     "label": "legacy-b3-K",
+     "flags": [
+      "--legacy-b3",
+      "--organ-level",
+      "firmware"
+     ]
+    }
+   ]
+  }
+ ]
+}
