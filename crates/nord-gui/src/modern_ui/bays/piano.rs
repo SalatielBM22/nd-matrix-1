@@ -1,8 +1,6 @@
 //! Piano engine bay (Sky): category, timbre, KBD touch, string/pedal resonance, soft release.
 
-use super::{
-    bay_card, focus_layer_button, sound_pill_button_reserved, sub_panel, zone_and_flags_strip,
-};
+use super::{bay_card, focus_layer_button, header, sub_panel, zone_and_flags_strip};
 use crate::audio::{AudioCommand, AudioHandle, PianoEdit};
 use crate::library::BackupLibraryState;
 use crate::modern_ui::fx_focus::piano_fx_press;
@@ -53,12 +51,9 @@ pub fn render_piano_bay(
             let pname = state
                 .loaded_piano_name
                 .as_deref()
-                .unwrap_or("No Piano Sample Loaded");
-            if sound_pill_button_reserved(ui, pname, ACCENT_PIANO, 60.0) {
-                modern.browser_open = true;
-                modern.browser_scope = BrowserScope::Piano;
-            }
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                .unwrap_or("No Piano Sample Loaded")
+                .to_owned();
+            if header::sound_header(ui, "piano", &pname, ACCENT_PIANO, |ui| {
                 if chip_button(ui, "FX", state.fx_focus == 1, ACCENT_FX).clicked() {
                     crate::modern_ui::fx_modes::leave_modes_and_send(state, audio);
                     let b_active = state.piano_b_active;
@@ -79,7 +74,10 @@ pub fn render_piano_bay(
                 {
                     super::apply_solo(state, audio, Section::Piano);
                 }
-            });
+            }) {
+                modern.browser_open = true;
+                modern.browser_scope = BrowserScope::Piano;
+            }
         });
         ui.separator();
 

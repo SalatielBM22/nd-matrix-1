@@ -1,8 +1,7 @@
 //! Synth engine bay (Violet): 3 layers, live scope, Osc & Filter / Env & LFO / Arp & Gate tabs.
 
 use super::{
-    bay_card, focus_layer_button, sound_pill_button_reserved, spaced_knob_row, sub_panel,
-    zone_and_flags_strip,
+    bay_card, focus_layer_button, header, spaced_knob_row, sub_panel, zone_and_flags_strip,
 };
 use crate::audio::{AudioCommand, AudioHandle, SynthEdit, SynthParam, SynthTarget};
 use crate::modern_ui::state::{BrowserScope, ModernUiState, SynthSubTab};
@@ -54,12 +53,9 @@ pub fn render_synth_bay(
             let sname = state
                 .loaded_sample_name
                 .as_deref()
-                .unwrap_or("Analog Warm Saw");
-            if sound_pill_button_reserved(ui, sname, ACCENT_SYNTH, 102.0) {
-                modern.browser_open = true;
-                modern.browser_scope = BrowserScope::Synth;
-            }
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                .unwrap_or("Analog Warm Saw")
+                .to_owned();
+            if header::sound_header(ui, "synth", &sname, ACCENT_SYNTH, |ui| {
                 if chip_button(ui, "FX", state.fx_focus == 2, ACCENT_FX).clicked() {
                     crate::modern_ui::fx_modes::leave_modes_and_send(state, audio);
                     state.fx_focus = 2;
@@ -86,7 +82,10 @@ pub fn render_synth_bay(
                         SynthParam::KbHold(modern.synth_kb_hold),
                     )));
                 }
-            });
+            }) {
+                modern.browser_open = true;
+                modern.browser_scope = BrowserScope::Synth;
+            }
         });
         ui.separator();
 
