@@ -291,6 +291,8 @@ impl Machine {
     /// `r1` = comm, `r2` = the ARM's DSP address, `r3` = where the one word goes; returns 0.
     pub(crate) fn dsp_read_word(&mut self, pc: u32) {
         let mut src = self.dsp_return.take().expect("installed");
+        // as `dsp_read`: a message posted earlier in this tick must be visible to the read
+        src.compact(&mut self.bus.messages, super::sysbus::MESSAGE_CAP / 2);
         let (chip, address, dst) = (self.cpu.r[1], self.cpu.r[2], self.cpu.r[3]);
         let mut w = [0u32; 1];
         src.read(chip, address, &mut w);
@@ -314,6 +316,9 @@ impl Machine {
 
     /// Run the read routine at `pc` in place of the firmware code.
     pub(crate) fn dsp_read(&mut self, pc: u32) {
+        let args = [self.cpu.r[0], self.cpu.r[1], self.cpu.r[2], self.cpu.r[3]];
+        let e = self.hit_counts.entry(pc).or_insert((0, args));
+        *e = (e.0 + 1, args);
         let mut src = self.dsp_return.take().expect("installed");
         src.compact(&mut self.bus.messages, super::sysbus::MESSAGE_CAP / 2);
         let r = self.cpu.r;
@@ -409,6 +414,33 @@ mod tests {
             m.hit_counts[&0xC000_0000].0, 1,
             "the hook counts its entries"
         );
+    }
+
+    #[test]
+    fn the_word_read_hook_sees_a_message_posted_in_the_same_tick() {
+        let mut m = Machine::new();
+        m.install_dsp_return();
+        assert!(m.install_dsp_word_read(0xC000_0000));
+        m.bus.mem.map(0x9000_0000, 0x1000);
+        // posted by the ARM, not yet observed by the return source
+        m.bus.messages.push(msg(2, 1, 0x282C_0590, 0x0555_0000));
+        m.cpu.r[..4].copy_from_slice(&[0, 1, 0x282C_0590, 0x9000_0100]);
+        m.cpu.r[14] = 0xC000_1235;
+        assert!(m.run_hook(0xC000_0000));
+        assert_eq!(m.read32(0x9000_0100), 0x0555_0000);
+    }
+
+    #[test]
+    fn the_spi_read_hook_counts_its_entries() {
+        let mut m = Machine::new();
+        m.install_dsp_return();
+        m.bus.mem.map(0x9000_0000, 0x1000);
+        let pc = m.layout.spi_read4;
+        m.add_hook(pc, crate::machine::Hook::DspRead);
+        m.cpu.r[..4].copy_from_slice(&[0, 1, 0x282C_0590, 0x9000_0100]);
+        m.cpu.r[14] = 0xC000_1235;
+        assert!(m.run_hook(pc));
+        assert_eq!(m.hit_counts[&pc].0, 1);
     }
 
     #[test]

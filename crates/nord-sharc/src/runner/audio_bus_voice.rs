@@ -26,6 +26,10 @@ pub const VOICE_STRIDE: u32 = 0x36;
 /// Channels of the stage (4 slots, x and y of the SIMD pair). VERIFIED (`org-stage-map` s2).
 pub const VOICE_CHANNELS: usize = 8;
 /// Words read per channel: 4 samples, each an L/R pair.
+/// EMPIRICAL: `docs/research/synth-e2e-oracle-vs-native.md` s4 (4 samples per pass at the stage
+/// rate, each an L/R pair); checked by a dump of the moved records of `noarpA` (12,000 ticks),
+/// where the 8-word windows changed as one unit (`lle-synth-voice-path.md`). The stage code was
+/// not re-disassembled for this constant.
 const WORDS: usize = 8;
 
 /// The tap and its memory of the previous pass.

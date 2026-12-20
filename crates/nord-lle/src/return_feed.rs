@@ -17,6 +17,10 @@ use crate::engine::LleEngine;
 /// ARM comm index of PNO (`comm 1`, VERIFIED `pump-clock-writer.md` s1).
 pub const PNO_COMM: u32 = 1;
 /// PNO core 1 (`core 1` of the `0x28xxxxxx` alias).
+/// EMPIRICAL: `docs/research/pump-clock-writer.md` s1 names PNO core 1 as the writer of the
+/// Master Clock words; checked by `lle_engine_run --master-clock`, where feeding `pno1`'s
+/// `DM(0xB0164..)` makes the arp pattern player run (0 to 3000 calls, `--arm-count 0xC023B3EC`,
+/// `docs/research/lle-synth-voice-path.md`). No byte-exact firmware check.
 pub const PNO_CORE1: u32 = 1;
 /// DM words of the four Master Clock position entries read by `0xC023DE74`.
 /// VERIFIED: table `0xC0549DE8` of the booted image, `docs/research/pump-clock-writer.md` s1 (byte

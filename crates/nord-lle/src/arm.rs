@@ -320,10 +320,13 @@ impl ArmHost for Arm0 {
     }
 
     fn call_count(&mut self, addr: u32, install: bool) -> Option<(u64, [u32; 4])> {
-        // `add_hook` replaces whatever is at `addr`; never displace a functional hook (the
-        // `DspReadWord` stand-in counts its own entries).
-        if install && !self.machine.has_hook(addr) {
-            self.machine.add_hook(addr, nord_arm::machine::Hook::Count);
+        use nord_arm::machine::Hook;
+        // `add_hook` replaces whatever is at `addr`; never displace a functional hook. The DSP
+        // read hooks count their own entries; any other hook cannot be counted (`None`).
+        match self.machine.hook_at(addr) {
+            None if install => self.machine.add_hook(addr, Hook::Count),
+            Some(Hook::Count | Hook::DspRead | Hook::DspReadWord) | None => {}
+            Some(_) => return None,
         }
         Some(
             self.machine
@@ -417,6 +420,12 @@ mod tests {
                 Some(nord_arm::machine::Hook::DspReadWord)
             ),
             "the word-read hook survives --arm-count on its own address"
+        );
+        a.machine
+            .add_hook(0xC000_0200, nord_arm::machine::Hook::SkipInsn);
+        assert!(
+            a.call_count(0xC000_0200, true).is_none(),
+            "a hook that cannot count is reported, not shown as 0 calls"
         );
         a.call_count(0xC000_0100, true);
         assert!(matches!(

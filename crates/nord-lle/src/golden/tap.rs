@@ -387,6 +387,7 @@ mod tests {
         type PortLog = Arc<Mutex<Vec<(u32, Vec<Frame>)>>>;
         struct Ported {
             layer_ports: bool,
+            taps: Arc<Mutex<Vec<bool>>>,
             port_out: Vec<Frame>,
             saw_ports: PortLog,
         }
@@ -417,19 +418,29 @@ mod tests {
                 self.layer_ports = on;
                 true
             }
-            fn set_voice_tap(&mut self, _on: bool) -> bool {
+            fn set_voice_tap(&mut self, on: bool) -> bool {
+                self.taps.lock().unwrap().push(on);
                 true
             }
         }
 
         let tap_saw = Arc::new(Mutex::new(Vec::new()));
+        let taps = Arc::new(Mutex::new(Vec::new()));
         let (mut tap, cap) = Tap::<dyn BusNode>::new(Box::new(Ported {
             layer_ports: false,
+            taps: taps.clone(),
             port_out: vec![[0.4, -0.4]],
             saw_ports: tap_saw.clone(),
         }));
         assert!(tap.port_output(3).is_empty());
-        assert!(tap.set_voice_tap(true), "Tap forwards the voice tap");
+        assert!(tap.set_voice_tap(true));
+        assert!(tap.set_voice_tap(false));
+        assert_eq!(
+            *taps.lock().unwrap(),
+            vec![true, false],
+            "Tap forwards the value"
+        );
+        taps.lock().unwrap().clear();
         assert!(tap.set_layer_ports(true));
         assert_eq!(tap.port_output(3), &[[0.4, -0.4]]);
         let extra = [[0.75, -0.75]];
@@ -444,13 +455,20 @@ mod tests {
         let mut rep = Replay::<dyn BusNode>::new(
             Box::new(Ported {
                 layer_ports: false,
+                taps: taps.clone(),
                 port_out: vec![[0.6, -0.6]],
                 saw_ports: rep_saw.clone(),
             }),
             vec![],
         );
         assert!(rep.port_output(3).is_empty());
-        assert!(rep.set_voice_tap(true), "Replay forwards the voice tap");
+        assert!(rep.set_voice_tap(true));
+        assert!(rep.set_voice_tap(false));
+        assert_eq!(
+            *taps.lock().unwrap(),
+            vec![true, false],
+            "Replay forwards the value"
+        );
         assert!(rep.set_layer_ports(true));
         assert_eq!(rep.port_output(3), &[[0.6, -0.6]]);
         assert_eq!(

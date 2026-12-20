@@ -81,7 +81,7 @@ pub fn count_line(arm: &mut dyn ArmHost, addr: u32, install: bool) -> String {
             "arm-count {addr:#010x}: {n} calls, last r0..r3 {:08x} {:08x} {:08x} {:08x}",
             a[0], a[1], a[2], a[3]
         ),
-        None => format!("arm-count {addr:#010x}: this ARM host has no machine"),
+        None => format!("arm-count {addr:#010x}: not installed (no machine, or a hook that cannot count is already there)"),
     }
 }
 
@@ -177,7 +177,7 @@ mod tests {
 
     #[test]
     fn a_host_without_a_machine_says_so_for_the_call_counter() {
-        assert!(count_line(&mut FakeArm::default(), 0x100, false).contains("no machine"));
+        assert!(count_line(&mut FakeArm::default(), 0x100, false).contains("not installed"));
     }
 
     #[test]
