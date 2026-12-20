@@ -372,6 +372,7 @@ impl NpnoSound {
         let mut zones: Vec<PianoSampleZone> = Vec::new();
         let mut cache: HashMap<SfzStrokeKey, usize> = HashMap::new();
         let mut pcm_cache: HashMap<String, (f32, Arc<[f32]>)> = HashMap::new();
+        let mut total_frames = 0usize;
         let mut key_map = [60u8; 128];
         let mut tuning_cents = [0i8; 128];
         let mut stroke_by_key = [None; 128];
@@ -404,6 +405,13 @@ impl NpnoSound {
                     None => {
                         let wav_bytes = load_sample(&full_path)?;
                         let (rate, pcm) = audio_decode::parse_audio_mono(&wav_bytes)?;
+                        total_frames = total_frames.saturating_add(pcm.len());
+                        if total_frames > audio_decode::MAX_BANK_FRAMES {
+                            return Err(format!(
+                                "SFZ bank decodes to more than {} frames (memory cap)",
+                                audio_decode::MAX_BANK_FRAMES
+                            ));
+                        }
                         let entry: (f32, Arc<[f32]>) = (rate, pcm.into());
                         pcm_cache.insert(full_path.clone(), entry.clone());
                         entry
@@ -478,6 +486,11 @@ impl NpnoSound {
             .unwrap_or("SFZ Piano");
         Self::from_sfz_str(name, &text, |rel| {
             let normalized = rel.replace('\\', "/");
+            // `join` replaces the base for an absolute path, and a UNC path (`\\host\share`)
+            // would make `metadata` contact that host. `..` stays (Salamander needs it).
+            if is_absolute_sample_path(&normalized) {
+                return Err(format!("sample path {rel:?} must be relative"));
+            }
             let full = base_dir.join(normalized);
             // A sample is a regular file of sane size: not a device or FIFO (`/dev/zero` never
             // ends) and not a multi-GiB file that would exhaust memory.
@@ -608,6 +621,12 @@ pub fn parse_wav_mono(bytes: &[u8]) -> Result<(f32, Vec<f32>), String> {
     }
     let frame_bytes = ch * bytes_per_sample;
     let frame_count = data.len() / frame_bytes;
+    if frame_count > audio_decode::MAX_FILE_FRAMES {
+        return Err(format!(
+            "WAV longer than {} frames (decoded size cap)",
+            audio_decode::MAX_FILE_FRAMES
+        ));
+    }
     let mut out = Vec::with_capacity(frame_count);
 
     for frame in 0..frame_count {
@@ -627,7 +646,18 @@ pub fn parse_wav_mono(bytes: &[u8]) -> Result<(f32, Vec<f32>), String> {
                     (raw as f32) / 8_388_608.0
                 }
                 (3, 32) => {
-                    f32::from_le_bytes([data[off], data[off + 1], data[off + 2], data[off + 3]])
+                    let v = f32::from_le_bytes([
+                        data[off],
+                        data[off + 1],
+                        data[off + 2],
+                        data[off + 3],
+                    ]);
+                    // NaN would survive `clamp`; a non-finite sample is silence.
+                    if v.is_finite() {
+                        v
+                    } else {
+                        0.0
+                    }
                 }
                 _ => {
                     return Err(format!(
@@ -641,6 +671,17 @@ pub fn parse_wav_mono(bytes: &[u8]) -> Result<(f32, Vec<f32>), String> {
     }
 
     Ok((sample_rate as f32, out))
+}
+
+/// True for a rooted path (`/x`, `\\x`, UNC after `\`→`/`), a drive prefix (`C:x`) or an OS prefix.
+fn is_absolute_sample_path(p: &str) -> bool {
+    let b = p.as_bytes();
+    p.starts_with('/')
+        || (b.len() >= 2 && b[1] == b':' && b[0].is_ascii_alphabetic())
+        || Path::new(p).has_root()
+        || Path::new(p)
+            .components()
+            .any(|c| matches!(c, std::path::Component::Prefix(_)))
 }
 
 #[derive(Debug, Clone, Copy, Default)]

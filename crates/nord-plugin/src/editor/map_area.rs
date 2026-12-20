@@ -5,7 +5,7 @@
 
 use super::map::{
     flag, organ_model_index, piano_category_index, piano_timbre_index, piano_touch_index,
-    LAYER_ENABLED,
+    DRAWBARS_A, LAYER_ENABLED,
 };
 use super::write::ParamWrite as W;
 use nord_core::organ::{ScannerMode, STOP_ANGLE_COUNT};
@@ -97,9 +97,28 @@ pub(super) fn map_organ(e: &OrganEdit, out: &mut Vec<W>) {
                 ANGLE_NARROW_DEG
             },
         ),
+        // Layer A drawbars and percussion are the host's global `drawbar_*` / `organ_perc_*`
+        // parameters, as for the legacy `SetDrawbars` / `SetPercussion` commands; layer B has no
+        // host parameter and stays engine-only.
+        OrganEdit::Drawbars { layer: 0, bars } => {
+            for (id, v) in DRAWBARS_A.iter().zip(bars) {
+                out.push(W::global(id, f32::from(v)));
+            }
+        }
+        OrganEdit::Percussion {
+            layer: 0,
+            on,
+            soft,
+            fast,
+            third,
+        } => {
+            out.push(W::global("organ_perc_enable", flag(on)));
+            out.push(W::global("organ_perc_soft", flag(soft)));
+            out.push(W::global("organ_perc_fast", flag(fast)));
+            out.push(W::global("organ_perc_third", flag(third)));
+        }
         // SYNC is a momentary trigger (`organz_sync_{n}`) and the zone / aux assignments are
-        // engine-only (`engine:` bindings); none has a writable host value, so they stay dimmed. The
-        // per-layer drawbar and percussion edits (layer B, like the layer A commands) have none either.
+        // engine-only (`engine:` bindings); none has a writable host value, so they stay dimmed.
         OrganEdit::SyncPreset
         | OrganEdit::Zone { .. }
         | OrganEdit::AuxKb { .. }

@@ -60,6 +60,29 @@ pub(super) fn sub_panel(ui: &mut Ui, add_contents: impl FnOnce(&mut Ui)) {
 }
 
 /// Crisp HTML-matched square-ish Layer toggle button (`A`, `B`, `C`) above each vertical fader.
+/// Layer button that also marks the focused layer of its section with a bar under the button.
+pub(super) fn focus_layer_button(
+    ui: &mut Ui,
+    label: &str,
+    active: bool,
+    focused: bool,
+    accent: Color32,
+) -> egui::Response {
+    let resp = layer_button(ui, label, active, accent);
+    if focused {
+        let r = resp.rect;
+        ui.painter().rect_filled(
+            egui::Rect::from_min_max(
+                egui::pos2(r.left() + 3.0, r.bottom() + 1.0),
+                egui::pos2(r.right() - 3.0, r.bottom() + 3.0),
+            ),
+            CornerRadius::same(1),
+            accent,
+        );
+    }
+    resp
+}
+
 pub(super) fn layer_button(
     ui: &mut Ui,
     label: &str,
@@ -158,6 +181,7 @@ pub(super) fn sound_pill_button_reserved(
     resp.clicked()
 }
 
+#[allow(clippy::too_many_arguments)] // one strip, each argument is a distinct control state
 pub(super) fn zone_and_flags_strip(
     ui: &mut Ui,
     accent: Color32,
@@ -166,20 +190,29 @@ pub(super) fn zone_and_flags_strip(
     pstick: &mut bool,
     aux: &mut bool,
     zones: &mut u8,
+    split_on: bool,
 ) -> (bool, bool) {
     let mut oct_changed = false;
     let mut flags_changed = false;
-    // Row 1: 4 pixel-aligned Zone buttons (1 2 3 4)
+    // Row 1: 4 pixel-aligned Zone buttons (1 2 3 4). The zone LEDs are dark without a split
+    // (`kb_zone::shown`, manual p.39) and a click keeps the set one the firmware can store.
+    let lit = crate::panel::kb_zone::shown(crate::panel::kb_zone::lits_of(*zones), split_on);
     ui.allocate_ui_with_layout(
         egui::vec2(66.0, 16.0),
         egui::Layout::left_to_right(egui::Align::Center),
         |ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
             for z in 0..4u8 {
-                let on = (*zones & (1 << z)) != 0;
+                let on = lit[z as usize];
                 let (rect, resp) =
                     ui.allocate_exact_size(egui::vec2(15.0, 16.0), egui::Sense::click());
-                let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
+                let resp = resp
+                    .on_hover_cursor(egui::CursorIcon::PointingHand)
+                    .on_hover_text(if split_on {
+                        "KB Zone of the focused layer"
+                    } else {
+                        "KB Zone of the focused layer (zones apply once a Split is on)"
+                    });
                 let fill = if on { accent } else { super::theme::bg_inset() };
                 let border = if on {
                     accent
@@ -207,7 +240,7 @@ pub(super) fn zone_and_flags_strip(
                     txt,
                 );
                 if resp.clicked() {
-                    *zones ^= 1 << z;
+                    *zones = super::zones::toggle_zone(*zones, z);
                     flags_changed = true;
                 }
             }
@@ -304,6 +337,60 @@ pub(super) fn zone_and_flags_strip(
         },
     );
     (oct_changed, flags_changed)
+}
+
+/// SOLO click on `section`: turns the other sections' layers off (or back on) and tells the engine
+/// every layer's ON state (manual p.18, p.23, p.27).
+pub(super) fn apply_solo(
+    state: &mut crate::panel::Stage4PanelState,
+    audio: &crate::audio::AudioHandle,
+    section: super::zones::Section,
+) {
+    let cur = [
+        state.organ_a_active,
+        state.organ_b_active,
+        state.piano_a_active,
+        state.piano_b_active,
+        state.synth_a_active,
+        state.synth_b_active,
+        state.synth_c_active,
+    ];
+    let on = super::layer_ops::solo_flags(cur, section, !super::layer_ops::is_solo(cur, section));
+    [
+        state.organ_a_active,
+        state.organ_b_active,
+        state.piano_a_active,
+        state.piano_b_active,
+        state.synth_a_active,
+        state.synth_b_active,
+        state.synth_c_active,
+    ] = on;
+    for (i, flag) in on.into_iter().enumerate() {
+        audio.send_command(crate::audio::AudioCommand::SetLayerActive(i, flag));
+    }
+}
+
+/// Reset chip of a section strip: Layer Init of the focused layer (manual p.43, Sound Init).
+pub(super) fn init_chip(
+    ui: &mut Ui,
+    audio: &crate::audio::AudioHandle,
+    section: super::zones::Section,
+    focus: usize,
+    accent: Color32,
+) -> bool {
+    let hint = match section {
+        super::zones::Section::Organ => "Layer Init: reset both Organ layers",
+        _ => "Layer Init: reset the focused layer",
+    };
+    let clicked = super::widgets::chip_button(ui, "Init", false, accent)
+        .on_hover_text(hint)
+        .clicked();
+    if clicked {
+        audio.send_command(crate::audio::AudioCommand::Program(
+            crate::audio::ProgramEdit::LayerInit(super::layer_ops::init_target(section, focus)),
+        ));
+    }
+    clicked
 }
 
 #[cfg(test)]

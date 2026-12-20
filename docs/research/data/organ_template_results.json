@@ -1,0 +1,215 @@
+{
+ "note": "Gap scores (emu_vs_hw, velocity 88, lower is better) of organ clips of z0UQuhlwkWI. template = tools/template_transcribe.py notes; transkun and dettato = stock streams (no merge); transkun_merged_shift = Transkun notes merged at 0.3 s and moved by the semitones in the key. In-domain run: emulator render of B3 Shade with known notes.",
+ "scores": {
+  "template": {
+   "zq_b3_shade": 3.67,
+   "zq_b3_chords": 2.56,
+   "zq_b3_jazz": 4.48,
+   "zq_b3_oldforest": 2.81,
+   "zq_vox": 1.43
+  },
+  "transkun": {
+   "zq_b3_shade": 7.27,
+   "zq_b3_chords": 3.64,
+   "zq_b3_jazz": 10.43,
+   "zq_b3_oldforest": 5.73,
+   "zq_vox": 8.44
+  },
+  "dettato": {
+   "zq_b3_shade": 5.01,
+   "zq_b3_chords": 6.11,
+   "zq_b3_jazz": 8.88,
+   "zq_b3_oldforest": 7.51,
+   "zq_vox": 1.4
+  }
+ },
+ "transkun_merged_shift": {
+  "zq_b3_shade": {
+   "-24": 8.22,
+   "-12": 4.0,
+   "0": 6.35,
+   "12": 7.09
+  },
+  "zq_b3_chords": {
+   "-24": 8.69,
+   "-12": 4.12,
+   "0": 4.56,
+   "12": 3.73
+  },
+  "zq_b3_jazz": {
+   "-24": 10.32,
+   "-12": 5.91,
+   "0": 10.74,
+   "12": 7.2
+  },
+  "zq_b3_oldforest": {
+   "-24": 7.35,
+   "-12": 2.99,
+   "0": 5.77,
+   "12": 1.55
+  },
+  "zq_vox": {
+   "-24": 16.66,
+   "-12": 12.85,
+   "0": 8.61,
+   "12": 4.12
+  }
+ },
+ "paired_bootstrap_template_minus_other": {
+  "without_b3_shade_vs_transkun": {
+   "n": 4,
+   "mean": -4.24,
+   "lo": -6.48,
+   "hi": -2.0,
+   "floor": 2.4,
+   "verdict": "a_better"
+  },
+  "without_b3_shade_vs_dettato": {
+   "n": 4,
+   "mean": -3.155,
+   "lo": -4.55,
+   "hi": -1.078,
+   "floor": 2.4,
+   "verdict": "a_better"
+  },
+  "all_five_vs_transkun": {
+   "n": 5,
+   "mean": -4.112,
+   "lo": -5.98,
+   "hi": -2.32,
+   "floor": 2.4,
+   "verdict": "a_better"
+  },
+  "all_five_vs_dettato": {
+   "n": 5,
+   "mean": -2.792,
+   "lo": -4.35,
+   "hi": -1.13,
+   "floor": 2.4,
+   "verdict": "a_better"
+  }
+ },
+ "in_domain_b3_shade": {
+  "truth_notes": 33,
+  "template": {
+   "rel": 0.3,
+   "min_len_s": 0.12,
+   "notes": 53,
+   "f1_50ms_pitch": 0.698,
+   "precision": 0.566,
+   "recall": 0.909,
+   "best_tuned": {
+    "rel": 0.4,
+    "notes": 49,
+    "f1_50ms_pitch": 0.732
+   }
+  },
+  "transkun": {
+   "notes": 24,
+   "f1_50ms_pitch": 0.0,
+   "f1_50ms_pitchless": 0.807,
+   "f1_50ms_pitch_after_plus_12": 0.561
+  }
+ },
+ "old_forest_confirmed_keys": {
+  "clip": "zq_b3_oldforest (test split, not used for tuning)",
+  "confirmed_notes": 34,
+  "register": "28 to 48 (27 notes, left hand) and 75 to 83 (7 notes)",
+  "coverage": {
+   "template": {
+    "n_notes": 52,
+    "exact": {
+     "covered": 8,
+     "n_ref": 34,
+     "fraction": 0.235
+    },
+    "pitch_class": {
+     "covered": 14,
+     "n_ref": 34,
+     "fraction": 0.412
+    },
+    "any": {
+     "covered": 29,
+     "n_ref": 34,
+     "fraction": 0.853
+    }
+   },
+   "transkun-12": {
+    "n_notes": 51,
+    "exact": {
+     "covered": 0,
+     "n_ref": 34,
+     "fraction": 0.0
+    },
+    "pitch_class": {
+     "covered": 1,
+     "n_ref": 34,
+     "fraction": 0.029
+    },
+    "any": {
+     "covered": 18,
+     "n_ref": 34,
+     "fraction": 0.529
+    }
+   },
+   "transkun+0": {
+    "n_notes": 51,
+    "exact": {
+     "covered": 0,
+     "n_ref": 34,
+     "fraction": 0.0
+    },
+    "pitch_class": {
+     "covered": 1,
+     "n_ref": 34,
+     "fraction": 0.029
+    },
+    "any": {
+     "covered": 18,
+     "n_ref": 34,
+     "fraction": 0.529
+    }
+   },
+   "transkun+12": {
+    "n_notes": 51,
+    "exact": {
+     "covered": 0,
+     "n_ref": 34,
+     "fraction": 0.0
+    },
+    "pitch_class": {
+     "covered": 1,
+     "n_ref": 34,
+     "fraction": 0.029
+    },
+    "any": {
+     "covered": 18,
+     "n_ref": 34,
+     "fraction": 0.529
+    }
+   },
+   "dettato": {
+    "n_notes": 56,
+    "exact": {
+     "covered": 2,
+     "n_ref": 34,
+     "fraction": 0.059
+    },
+    "pitch_class": {
+     "covered": 7,
+     "n_ref": 34,
+     "fraction": 0.206
+    },
+    "any": {
+     "covered": 28,
+     "n_ref": 34,
+     "fraction": 0.824
+    }
+   }
+  },
+  "fisher_one_sided_exact_p": {
+   "template_vs_dettato": 0.042,
+   "template_vs_transkun": 0.0025
+  }
+ }
+}

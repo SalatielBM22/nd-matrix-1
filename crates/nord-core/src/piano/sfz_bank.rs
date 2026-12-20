@@ -170,6 +170,72 @@ fn a_sample_that_is_not_a_regular_file_is_rejected_before_it_is_read() {
     std::fs::remove_dir_all(dir).ok();
 }
 
+#[test]
+fn absolute_drive_and_unc_sample_paths_are_rejected_but_dotdot_is_kept() {
+    let dir = std::env::temp_dir().join(format!("ns4-sfz-abs-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("bank")).unwrap();
+    std::fs::write(dir.join("a.wav"), wav16(&[0, 1000, -1000, 0])).unwrap();
+    for bad in [
+        "/etc/hostname",
+        "\\\\host\\share\\x.wav",
+        "C:\\x.wav",
+        "C:x.wav",
+    ] {
+        std::fs::write(
+            dir.join("bank/p.sfz"),
+            format!("<region> sample={bad} key=60\n"),
+        )
+        .unwrap();
+        let err = NpnoSound::from_sfz_path(&dir.join("bank/p.sfz"))
+            .err()
+            .unwrap();
+        assert!(err.contains("must be relative"), "{bad}: {err}");
+    }
+    std::fs::write(dir.join("bank/p.sfz"), "<region> sample=..\\a.wav key=60\n").unwrap();
+    assert!(NpnoSound::from_sfz_path(&dir.join("bank/p.sfz")).is_ok());
+    std::fs::remove_dir_all(dir).ok();
+}
+
+#[test]
+fn a_nan_sample_in_a_float_wav_decodes_to_silence() {
+    let mut w = b"RIFF".to_vec();
+    w.extend(48u32.to_le_bytes());
+    w.extend(b"WAVEfmt ");
+    w.extend(16u32.to_le_bytes());
+    w.extend([3, 0, 1, 0]);
+    w.extend(48_000u32.to_le_bytes());
+    w.extend(192_000u32.to_le_bytes());
+    w.extend([4, 0, 32, 0]);
+    w.extend(b"data");
+    w.extend(8u32.to_le_bytes());
+    w.extend(f32::NAN.to_le_bytes());
+    w.extend(0.5f32.to_le_bytes());
+    let (_, pcm) = super::parse_wav_mono(&w).unwrap();
+    assert_eq!(pcm, [0.0, 0.5]);
+}
+
+#[test]
+fn a_wav_over_the_decoded_frame_cap_is_rejected_before_allocating() {
+    let mut w = wav16(&[0; 4]);
+    let big = (super::audio_decode::MAX_FILE_FRAMES as u32 + 1) * 2;
+    // The `data` size field claims more than the file holds; the cap reads the real payload, so
+    // build a payload one frame over the cap instead.
+    let _ = big;
+    w.truncate(44);
+    w.extend(vec![0u8; 2 * super::audio_decode::MAX_FILE_FRAMES]);
+    let n = (w.len() - 44) as u32;
+    w[40..44].copy_from_slice(&n.to_le_bytes());
+    assert!(
+        super::parse_wav_mono(&w).is_ok(),
+        "exactly the cap is allowed"
+    );
+    w.extend([0, 0]);
+    let n = (w.len() - 44) as u32;
+    w[40..44].copy_from_slice(&n.to_le_bytes());
+    let err = super::parse_wav_mono(&w).err().unwrap();
+    assert!(err.contains("decoded size cap"), "{err}");
+}
+
 fn salamander_sfz() -> Option<std::path::PathBuf> {
     let dir = std::env::var("NS4_SALAMANDER_SFZ").ok()?;
     Path::new(&dir).is_file().then(|| dir.into())

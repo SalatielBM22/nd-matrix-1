@@ -13,12 +13,16 @@ pub mod drop;
 pub mod footer;
 pub mod fx_focus;
 pub mod fx_modes;
+pub mod layer_ops;
+pub mod layer_views;
 pub mod overlays;
 pub mod persist;
 pub mod shortcuts;
 pub mod state;
+pub mod synth_view;
 pub mod theme;
 pub mod widgets;
+pub mod zones;
 
 pub use state::{EffectiveLayout, LayoutMode, ModernUiState, SectionTab};
 pub use theme::{apply_modern_visuals, m1_window_icon};

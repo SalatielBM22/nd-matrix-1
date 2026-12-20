@@ -5,7 +5,17 @@ use super::parse_wav_mono;
 use std::io::Cursor;
 
 /// Most frames reserved before decoding (16 Mi frames, 64 MiB of f32): about 6 minutes at 48 kHz.
-const MAX_RESERVE_FRAMES: usize = 1 << 24;
+const MAX_RESERVE_FRAMES: usize = MAX_FILE_FRAMES;
+
+/// Most frames one decoded sample file may hold (16 Mi, about 6 minutes at 48 kHz; the longest
+/// Accurate Salamander note is about 30 s). ASSUMED: far above any piano note, below memory-bomb
+/// size; a compressed file can expand thousands of times (constant FLAC subframes), so the cap is on
+/// the decoded size, not the file size.
+pub const MAX_FILE_FRAMES: usize = 1 << 24;
+
+/// Most decoded frames one SFZ bank may hold in total (512 Mi frames, 2 GiB of f32).
+/// ASSUMED: Accurate Salamander measures 316 Mi frames (1209 MiB), so this leaves about 1.7x room.
+pub const MAX_BANK_FRAMES: usize = 1 << 29;
 
 /// Decodes a sample file into `(sample_rate_hz, mono f32 in [-1, 1])`.
 ///
@@ -48,10 +58,18 @@ pub fn parse_flac_mono(bytes: &[u8]) -> Result<(f32, Vec<f32>), String> {
         acc += s.map_err(|e| format!("FLAC decode error: {e}"))? as f32 * scale;
         ch += 1;
         if ch == channels {
+            if out.len() >= MAX_FILE_FRAMES {
+                return Err(format!(
+                    "FLAC longer than {MAX_FILE_FRAMES} frames (decoded size cap)"
+                ));
+            }
             out.push((acc / channels as f32).clamp(-1.0, 1.0));
             acc = 0.0;
             ch = 0;
         }
+    }
+    if out.is_empty() {
+        return Err("FLAC holds no audio frames".to_string());
     }
     Ok((info.sample_rate as f32, out))
 }
@@ -204,5 +222,15 @@ mod tests {
         flac[last] ^= 0xFF; // break the frame CRC
         assert!(parse_flac_mono(&flac).is_err());
         assert!(parse_flac_mono(b"fLaC").is_err());
+    }
+
+    #[test]
+    fn truncated_flac_is_an_error_at_every_cut_point() {
+        let flac = encode_verbatim(&[vec![1, 2, 3, 4]], 16);
+        for cut in 0..flac.len() {
+            // Must never panic; a cut inside the audio frame or header is an error.
+            let r = parse_flac_mono(&flac[..cut]);
+            assert!(r.is_err(), "cut at {cut} of {} decoded", flac.len());
+        }
     }
 }
