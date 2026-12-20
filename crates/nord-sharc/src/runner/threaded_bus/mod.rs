@@ -40,7 +40,7 @@ pub use config::{Config, Placement};
 pub use digest::digest;
 pub use telemetry::{RunTelemetry, ThreadStats};
 
-use super::audio_bus::{BusNode, Frame, NodeLevels, Route, Stereo};
+use super::audio_bus::{BusNode, Frame, NodeLevels, PortRoute, Route, Stereo};
 use plan::{NodeSlot, Plan, Wiring};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -91,12 +91,23 @@ impl ThreadedBus {
         routes: Vec<Route>,
         cfg: Config,
     ) -> Result<Self, String> {
+        Self::new_with_port_routes(nodes, routes, &[], cfg)
+    }
+
+    /// Like [`Self::new`], with additional auxiliary [`PortRoute`]s (reading `from_port` via
+    /// [`BusNode::port_output`]).
+    pub fn new_with_port_routes(
+        nodes: Vec<Box<dyn BusNode + Send>>,
+        routes: Vec<Route>,
+        port_routes: &[PortRoute],
+        cfg: Config,
+    ) -> Result<Self, String> {
         let Wiring {
             slots,
             plan,
             groups,
             host_edges,
-        } = plan::build(nodes, &routes, &cfg)?;
+        } = plan::build_with_port_routes(nodes, &routes, port_routes, &cfg)?;
         Ok(Self {
             slots,
             plan,
