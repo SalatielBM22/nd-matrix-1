@@ -266,6 +266,19 @@ pub fn smp_pace_from_env() -> Option<(u64, usize)> {
     parse_smp_pace(&std::env::var("NS4_LLE_SMP_PACE").ok()?)
 }
 
+/// `NS4_LLE_SMP_NO_BUS_TAP=1` (opt-in, off by default) leaves the SMP chip reading its post stage
+/// ring buffer instead of the `SMP_BUS_TAP` stand-in (`0x9404E`). Used for OQ20 measurement M3.
+pub fn parse_smp_no_bus_tap(v: &str) -> bool {
+    matches!(v.trim(), "1" | "true" | "yes")
+}
+
+/// Whether `NS4_LLE_SMP_NO_BUS_TAP` disables the `SMP_BUS_TAP` stand-in.
+pub fn smp_no_bus_tap_from_env() -> bool {
+    std::env::var("NS4_LLE_SMP_NO_BUS_TAP")
+        .ok()
+        .is_some_and(|v| parse_smp_no_bus_tap(&v))
+}
+
 /// Whether the SY and SMP chips run the D283 default (burst through the boot log, then pace 1):
 /// true unless `--legacy-unpaced` or `NS4_LLE_LEGACY_UNPACED` asks for the burst.
 fn p_default_paced() -> bool {
@@ -357,8 +370,11 @@ impl FirmwareWorld {
             }
         }
         if self.piano_for(sc).is_some() {
+            let use_tap = !smp_no_bus_tap_from_env();
             for c in chips.chips.iter_mut().filter(|c| c.name == "smp") {
-                c.node.set_bus_tap(SMP_BUS_TAP);
+                if use_tap {
+                    c.node.set_bus_tap(SMP_BUS_TAP);
+                }
                 if let Some((at, n)) = smp_pace_from_env() {
                     c.node.set_pace_after(at, n);
                 }
@@ -438,7 +454,11 @@ impl World for FirmwareWorld {
             // a pin made with a piano bound is not comparable with one made without it
             parts.extend([&b"piano"[..], b, &PIANO_TICK_BYTES]);
             // the tap changes what the chip outputs as much as the bytes do
-            parts.push(b"smp bus tap 9404E int");
+            if smp_no_bus_tap_from_env() {
+                parts.push(b"smp no bus tap");
+            } else {
+                parts.push(b"smp bus tap 9404E int");
+            }
         }
         if p_default_paced() {
             // the live path paces after the boot log (D283): another run than the burst one
@@ -512,7 +532,9 @@ impl World for FirmwareWorld {
                     .live();
                     let mut model = model;
                     if p.smp && self.piano_for(sc).is_some() {
-                        model.bus_tap = Some(SMP_BUS_TAP);
+                        if !smp_no_bus_tap_from_env() {
+                            model.bus_tap = Some(SMP_BUS_TAP);
+                        }
                         if let Some((at, n)) = smp_pace_from_env() {
                             model = model.with_pace_after(at, n);
                         }
@@ -699,5 +721,16 @@ mod tests {
             dir_from_env().is_some(),
             std::env::var_os(DIR_ENV).is_some()
         );
+    }
+
+    #[test]
+    fn parse_smp_no_bus_tap_is_strict() {
+        assert!(parse_smp_no_bus_tap("1"));
+        assert!(parse_smp_no_bus_tap("true"));
+        assert!(parse_smp_no_bus_tap("yes"));
+        assert!(parse_smp_no_bus_tap(" 1 "));
+        assert!(!parse_smp_no_bus_tap("0"));
+        assert!(!parse_smp_no_bus_tap(""));
+        assert!(!parse_smp_no_bus_tap("no"));
     }
 }

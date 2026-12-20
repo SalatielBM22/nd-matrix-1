@@ -56,6 +56,8 @@ struct Args {
     notes: Option<Vec<u8>>,
     /// `--sustain`: CC 64 down before the notes and up after them (opt-in; the pins have none).
     sustain: bool,
+    /// `--velocity V`: replaces the note-on velocity (1..=127; default 100).
+    velocity: Option<u8>,
     /// Directory for the host WAVs (`--wav`).
     wav: Option<PathBuf>,
     /// `--pins` was given.
@@ -84,6 +86,7 @@ fn parse(args: &[String]) -> Result<Args, String> {
         wav: None,
         notes: None,
         sustain: false,
+        velocity: None,
         mode: Mode::Check,
     };
     let mut it = args.iter();
@@ -108,6 +111,13 @@ fn parse(args: &[String]) -> Result<Args, String> {
                 a.notes = Some(n.map_err(|e| format!("--notes: {e}"))?);
             }
             "--sustain" => a.sustain = true,
+            "--velocity" => {
+                let v: u8 = val()?.parse().map_err(|e| format!("--velocity: {e}"))?;
+                if !(1..=127).contains(&v) {
+                    return Err("--velocity must be in 1..=127".into());
+                }
+                a.velocity = Some(v);
+            }
             "--sharc-tier" => a.sharc = val()?.parse()?,
             "--times" => a.times = true,
             "--wav" => a.wav = Some(val()?.into()),
@@ -122,7 +132,7 @@ fn parse(args: &[String]) -> Result<Args, String> {
         a.dir = dir_from_env();
     }
     if a.dir.is_none() && !a.synthetic {
-        return Err("usage: lle_golden (--dir DIR | --synthetic) [--scenario NAME]... [--ticks N] [--threads N] [--pins FILE] [--wav DIR] [--notes N,N] [--sharc-tier T] [--times] [--sustain] [--legacy-unpaced] [--check | --write | --matrix]".into());
+        return Err("usage: lle_golden (--dir DIR | --synthetic) [--scenario NAME]... [--ticks N] [--threads N] [--pins FILE] [--wav DIR] [--notes N,N] [--velocity V] [--sharc-tier T] [--times] [--sustain] [--legacy-unpaced] [--check | --write | --matrix]".into());
     }
     if a.synthetic && a.mode != Mode::Matrix && (!a.pins_given || a.pins == default_path()) {
         // the synthetic world writes `name@ticks` keys like the firmware: on the default pin file
@@ -170,6 +180,9 @@ pub fn run(args: &[String], out: &mut String) -> Result<bool, String> {
         let mut owned = a.notes.as_deref().map(|n| base.with_notes(n));
         if a.sustain {
             owned = Some(owned.as_ref().unwrap_or(base).with_sustain());
+        }
+        if let Some(v) = a.velocity {
+            owned = Some(owned.as_ref().unwrap_or(base).with_velocity(v));
         }
         let sc = owned.as_ref().unwrap_or(base);
         if announce_pending(sc, out) {
@@ -536,9 +549,20 @@ mod tests {
             &["--synthetic", "--threads", "x"],
             &["--synthetic", "--write"],
             &["--synthetic", "--check"],
+            &["--synthetic", "--velocity", "0"],
+            &["--synthetic", "--velocity", "128"],
+            &["--synthetic", "--velocity", "x"],
         ] {
             assert!(go(bad).0.is_err(), "{bad:?}");
         }
+        let parsed = parse(&[
+            "--synthetic".into(),
+            "--matrix".into(),
+            "--velocity".into(),
+            "64".into(),
+        ])
+        .unwrap();
+        assert_eq!(parsed.velocity, Some(64));
         if std::env::var_os("NS4_LLE_DIR").is_none() {
             assert!(go(&[]).0.unwrap_err().starts_with("usage"));
         }
