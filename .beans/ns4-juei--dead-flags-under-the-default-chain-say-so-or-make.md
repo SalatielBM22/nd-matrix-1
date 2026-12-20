@@ -23,4 +23,4 @@ parent: ns4-4qrk
 
 ## Summary of Changes
 
-- Causes: `--filter-engine firmware` redundant under the strip chain; `--organ-level firmware` is already the model default for Pipe, Vox and B3 (new test); `--synth-res-smooth` default on since D327 (existing test); `--farfisa-processor on` needs the OS update file (existing fallback test). GUI info texts and the `render-patch` usage line say so; `--b3-tail` text says on is the default and off the ablation (D343).
+- Causes: `--filter-engine firmware` redundant under the strip chain; `--organ-level firmware` is already the model default for Pipe, Vox and B3 (new test); `--synth-res-smooth` default on since D327 (existing test); `--farfisa-processor on` needs the OS update file (existing fallback test). GUI info texts and the `render-patch` usage line say so; `--b3-tail` text says on is the default and off the ablation (D347).

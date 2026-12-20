@@ -23,6 +23,6 @@ parent: ns4-4qrk
 
 ## Summary of Changes
 
-- `--fx-defaults-firmware` skips chains that loaded a program; `--fx-defaults-reset-firmware` and `--fx-defaults-reset7-firmware` keep the old overwrite as ablations (D343).
+- `--fx-defaults-firmware` skips chains that loaded a program; `--fx-defaults-reset-firmware` and `--fx-defaults-reset7-firmware` keep the old overwrite as ablations (D347).
 - Sweep of 384 programs: flag now moves 0; reset 380 changed / 56 over the criterion; reset7 307 / 53, so the reverb word adds 3. Census of saved words: `fx-defaults-census.csv`. Note: [fx-defaults-reset-split](../docs/research/fx-defaults-reset-split.md).
 - Still open: init-patch hardware clip (OQ34) and the owner decision on `reverb_mix` 0.299 as the bare-layer default (stays opt-in, no flip proposed).
