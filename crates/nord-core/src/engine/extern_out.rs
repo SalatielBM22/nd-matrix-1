@@ -6,9 +6,10 @@
 
 use super::*;
 
-/// Capacity of the outgoing MIDI ring buffer. ASSUMED: 256 events per drain interval is ample for
-/// one audio block; overflow drops the newest event and counts it in `MidiOutQueue::dropped`.
-pub const MIDI_OUT_CAPACITY: usize = 256;
+/// Capacity of the outgoing MIDI ring buffer. ASSUMED: 512 events per drain interval. It covers
+/// PANIC releasing every note of the three Extern layers and of the keyboard (4 * 128) in one
+/// call; overflow drops the newest event and counts it in `MidiOutQueue::dropped`.
+pub const MIDI_OUT_CAPACITY: usize = 512;
 const NO_NOTE: u8 = 0xFF;
 const VOLUME_UNSET: u8 = 0xFF;
 
@@ -288,7 +289,10 @@ impl Stage4Engine {
         self.extern_emit(i, |ch| MidiOut::program_change(ch, l.program));
     }
 
-    /// "Send On Load": transmits stored bank/program, CC values and volume for layers with it on.
+    /// "Send On Load": transmits the Extern layers' bank/program, CC values and volume for layers
+    /// with it on. Called by `apply_program` only (a Preset Library section load does not send).
+    /// `ASSUMED`: the values are the engine's current Extern settings; a program's own stored
+    /// Extern block is not decoded yet (`docs/OPEN-QUESTIONS.md`).
     pub fn extern_send_on_load(&mut self) {
         for i in 0..3 {
             let l = self.extern_out.layers[i];

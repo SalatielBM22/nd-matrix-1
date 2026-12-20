@@ -4,15 +4,19 @@
 
 /// MIDI CC numbers of the Nord Stage 4 control surface.
 ///
-/// Provenance, per item (spec `docs/specs/midi-and-control.md` section 3):
-/// - `VERIFIED` (manual OS v1.6x Appendix II, p.68-70, quoted in the task that introduced this
-///   table; no PDF in the repository, so no automated check): `SYNTH_FILTER_CUTOFF` 59,
-///   `SYNTH_FILTER_RESONANCE` 60, `ROTARY_SPEED` 108, `MOD1_AMOUNT` 85, `LAYER_SCENE` 8,
-///   `ORGAN_FOCUS_SCENE_1` 82, `SYNTH_FOCUS_SCENE_1` 115. The Dev group and Bank Select numbers
-///   follow p.57 and p.62.
-/// - `ASSUMED`: `MASTER_COMPRESSOR` 117 (the compressor rows of the PDF text are garbled), the
-///   drawbar block 16..24, and the unused numbers kept from older code (no manual evidence; the
-///   Organ / Piano model and the layer levels are NRPN parameters in the manual, not CCs).
+/// Provenance, per item (spec `docs/specs/midi-and-control.md` section 3). Source: Nord Stage 4
+/// User Manual v1.6X Appendix II, p.68-70 (the PDF is local-only, `.reference/`); the check is the
+/// unit test `appendix_ii_numbers_are_distinct_and_match_the_manual` below, which pins the numbers.
+/// - `VERIFIED` (manual p.68-70, number and name): `SYNTH_FILTER_CUTOFF` 59, `SYNTH_FILTER_RESONANCE`
+///   60, `ROTARY_SPEED` 108, `MOD1_AMOUNT` 85, `LAYER_SCENE` 8, `ORGAN_FOCUS_SCENE_1` 82,
+///   `SYNTH_FOCUS_SCENE_1` 115, `MASTER_COMPRESSOR` 117 (Compressor Amount, p.69), the drawbars
+///   16..24. The Dev group and Bank Select numbers follow p.57 and p.62.
+/// - Layer levels are plain CCs, not NRPN: Organ A 13 / B 14, Piano A 34 / B 63, Synth A 43 /
+///   B 37 / C 39 (`VERIFIED` p.68-70, constants below; not yet wired into the dispatcher). Only
+///   the Organ and Piano models are NRPN (2:16, 2:32-34).
+/// - Legacy numbers of older code (Synth attack / release 71 / 72, Piano timbre 42, string
+///   resonance / pedal noise 44 / 45, Synth osc mode / shape 50 / 51, Organ vibrato / percussion
+///   26..31, Reverb wet 91, Delay mix 94) contradict the manual and were removed.
 pub mod cc {
     pub const BANK_SELECT_MSB: u8 = 0;
     pub const MOD_WHEEL: u8 = 1;
@@ -22,32 +26,24 @@ pub mod cc {
     /// Layer Scene: `0..63` Scene I, `64..127` Scene II.
     pub const LAYER_SCENE: u8 = 8;
     pub const CONTROL_PEDAL: u8 = 11;
+    pub const ORGAN_LAYER_A_LEVEL: u8 = 13;
+    pub const ORGAN_LAYER_B_LEVEL: u8 = 14;
     pub const DRAWBAR_1_16: u8 = 16;
     pub const DRAWBAR_9_1: u8 = 24;
-    pub const ORGAN_VIBRATO_MODE: u8 = 26;
-    pub const ORGAN_VIBRATO_ENABLE: u8 = 27;
-    pub const ORGAN_PERC_ENABLE: u8 = 28;
-    pub const ORGAN_PERC_HARMONIC: u8 = 29;
-    pub const ORGAN_PERC_DECAY: u8 = 30;
-    pub const ORGAN_PERC_VOLUME: u8 = 31;
     pub const BANK_SELECT_LSB: u8 = 32;
-    pub const PIANO_TIMBRE: u8 = 42;
-    pub const PIANO_STRING_RES: u8 = 44;
-    pub const PIANO_PEDAL_NOISE: u8 = 45;
-    pub const SYNTH_OSC_MODE: u8 = 50;
-    pub const SYNTH_OSC_SHAPE: u8 = 51;
+    pub const PIANO_LAYER_A_LEVEL: u8 = 34;
+    pub const SYNTH_LAYER_B_LEVEL: u8 = 37;
+    pub const SYNTH_LAYER_C_LEVEL: u8 = 39;
+    pub const SYNTH_LAYER_A_LEVEL: u8 = 43;
     pub const SYNTH_FILTER_CUTOFF: u8 = 59;
     pub const SYNTH_FILTER_RESONANCE: u8 = 60;
     pub const SUSTAIN_PEDAL: u8 = 64;
     pub const SOSTENUTO_PEDAL: u8 = 66;
+    pub const PIANO_LAYER_B_LEVEL: u8 = 63;
     pub const SOFT_PEDAL: u8 = 67;
-    pub const SYNTH_AMP_ATTACK: u8 = 71;
-    pub const SYNTH_AMP_RELEASE: u8 = 72;
     /// Organ Layers Focus Scene I (no engine focus state yet: received and ignored).
     pub const ORGAN_FOCUS_SCENE_1: u8 = 82;
     pub const MOD1_AMOUNT: u8 = 85;
-    pub const REVERB_WET: u8 = 91;
-    pub const DELAY_MIX: u8 = 94;
     pub const ROTARY_SPEED: u8 = 108;
     /// Synth Layers Focus Scene I (no engine focus state yet: received and ignored).
     pub const SYNTH_FOCUS_SCENE_1: u8 = 115;
@@ -206,7 +202,25 @@ mod tests {
             (82, 115)
         );
         assert_eq!((cc::VOLUME, cc::MASTER_COMPRESSOR), (7, 117));
+        // Layer levels are plain CCs (p.68-70), not NRPN.
+        assert_eq!((cc::ORGAN_LAYER_A_LEVEL, cc::ORGAN_LAYER_B_LEVEL), (13, 14));
+        assert_eq!((cc::PIANO_LAYER_A_LEVEL, cc::PIANO_LAYER_B_LEVEL), (34, 63));
+        assert_eq!(
+            (
+                cc::SYNTH_LAYER_A_LEVEL,
+                cc::SYNTH_LAYER_B_LEVEL,
+                cc::SYNTH_LAYER_C_LEVEL
+            ),
+            (43, 37, 39)
+        );
         let all = [
+            cc::ORGAN_LAYER_A_LEVEL,
+            cc::ORGAN_LAYER_B_LEVEL,
+            cc::PIANO_LAYER_A_LEVEL,
+            cc::PIANO_LAYER_B_LEVEL,
+            cc::SYNTH_LAYER_A_LEVEL,
+            cc::SYNTH_LAYER_B_LEVEL,
+            cc::SYNTH_LAYER_C_LEVEL,
             cc::BANK_SELECT_MSB,
             cc::MOD_WHEEL,
             cc::ORGAN_SWELL,

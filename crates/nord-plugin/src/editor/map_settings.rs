@@ -237,6 +237,13 @@ mod tests {
             p.sync_to_engine(&mut host);
             let mut standalone = Stage4Engine::new(48_000.0);
             assert!(e.apply(&mut standalone));
+            // Choice 0 (User Assigned, the panel assignment) is Off in the host: it is
+            // `ped_foot_func` 0 with no extension, the default of every saved session, so it
+            // keeps its old meaning. The standalone runs it as `Triple(PanelAssigned)`.
+            if i == 0 {
+                assert_eq!(format!("{:?}", host.pedals.foot_switch), "Off");
+                continue;
+            }
             assert_eq!(
                 format!("{:?}", host.pedals.foot_switch),
                 format!("{:?}", standalone.pedals.foot_switch),

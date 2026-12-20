@@ -39,8 +39,6 @@ fn foot_switch(idx: usize) -> FootSwitchFunc {
         2 => FootSwitchFunc::LayerSceneToggle,
         8 => FootSwitchFunc::RotorHold,
         9 => FootSwitchFunc::RotorToggle,
-        // 0 (User Assigned) stays Off until a panel assignment exists for SW A (`ASSUMED`).
-        0 => FootSwitchFunc::Off,
         i => FootSwitchFunc::Triple(foot_switch_b_func(i)),
     }
 }
@@ -155,6 +153,12 @@ mod tests {
             run("pedal.6.fs_a", Value::Index(idx), &mut e);
             assert_eq!(e.pedals.foot_switch, FootSwitchFunc::Triple(func), "{idx}");
         }
+        // Choice 0 (User Assigned) is the panel assignment, like SW B (`ASSUMED`, OQ63).
+        run("pedal.6.fs_a", Value::Index(0), &mut e);
+        assert_eq!(
+            e.pedals.foot_switch,
+            FootSwitchFunc::Triple(TripleFunc::PanelAssigned)
+        );
         run("pedal.6.fs_a", Value::Index(6), &mut e);
         e.foot_switch(true);
         assert_eq!(e.pedals.take_program_step(), 1, "SW A Program Up acts");
