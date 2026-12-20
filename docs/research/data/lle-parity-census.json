@@ -488,13 +488,13 @@
     "lane_default": 7.4,
     "lane_firmware_all": 7.5
    },
-   "shape_mean_abs_db_lane_default": 6.4,
+   "shape_mean_abs_db_lane_default": 5.8,
    "lle_minus_native_bands_db_lane_default": {
-    "sub": -4.5,
-    "low": -3.8,
-    "mid": -6.7,
-    "high": -9.6,
-    "air": 12.5
+    "sub": -0.6,
+    "low": -1.0,
+    "mid": -2.4,
+    "high": -6.7,
+    "air": 16.8
    },
    "chips": {
     "fx1": {

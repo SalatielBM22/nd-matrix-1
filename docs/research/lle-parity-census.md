@@ -23,7 +23,7 @@ Tags follow `.agents/rules/provenance-in-code.md`: **VERIFIED** (reproduced by a
 | LLE | `lle_golden --scenario pno-key` (organ, synth, 12,000 ticks), `smp-key` (piano, 6,000 ticks, `PianoBindAtArm`, SMP bus tap), `sy-key` (sample, 12,000 ticks, `BindAtArm` with the Accordion stand-in sample for every layer, PCM feed). The program is stored in the three scenario EEPROM files by `tools/make_program_eeprom.py`; note 60 velocity 100, on at 1/8 and off at 5/8 of the run (golden script), volume 127 (ASSUMED panel setting) |
 | Config `plain` | golden defaults (the pin configuration) |
 | Config `route` | opt-in stand-ins of the organ notes: `NS4_LLE_FIR_ACCEL=1 NS4_LLE_CORE_ALIAS=pno1:pno2 NS4_LLE_STRIP_TX=pno2:c0000:fx1:2 NS4_LLE_FX_INSTALL=1000,25` ([lle-amp-stage](lle-amp-stage.md), [organ-level-per-engine](organ-level-per-engine.md)) |
-| Native | `ns4 render-patch ENTRY --backup BK --note 60 --velocity 100 --frames 24000 --hold 12000`, as `def` (product defaults) and `all` (`--firmware-all --firmware-routing`) |
+| Native | `ns4 render-patch ENTRY --backup BK --note 60 --velocity 100 --frames 24000 --hold H`, H = the LLE note length (`native_hold_frames`: 12,000 frames for the 12,000-tick lanes, 6,000 for the 6,000-tick piano run, so the native note ends when the LLE note ends), as `def` (product defaults) and `all` (`--firmware-all --firmware-routing`) |
 | Metrics | `compare_core_lle.compare`: held window 0.0875 s after the first sound for up to 0.25 s, mono, 5 bands, 19 third-octave shape bands after gain removal, onset by the 2 ms frame within 30 dB of the peak. "Native minus LLE" is the native render minus the LLE capture; a positive number means the native core is louder |
 | Audible | the chip stream or host buffer peak is above 0 for a held key (`silent` / `driven` label of `lle_golden`) |
 
@@ -43,7 +43,7 @@ Columns: stages that sound (peak above 0 at that chip), then the held-window RMS
 | organ Farfisa | route | same (-23.9) | +4.6 / +5.1 | +15.3 / +15.8 | 6.5 | -15.5 |
 | organ Pipe (Cathedral Pipes) | plain | pno1, fx1, host (-34.1) | +0.7 / -1.6 | +17.1 / +14.8 | 5.9 | -4.4 |
 | organ Pipe | route | same (-27.2) | +0.8 / -1.5 | +10.3 / +8.0 | 5.9 | -4.5 |
-| piano (Astoria Grand) | plain, SMP bus tap | smp, fx1, host (-15.6) | +7.4 / +7.5 | +10.8 / +10.9 | 6.4 | -9.6 |
+| piano (Astoria Grand) | plain, SMP bus tap | smp, fx1, host (-15.6) | +7.4 / +7.5 | +10.8 / +10.9 | 5.8 | -6.7 |
 | synth (Smooth Lead) | plain | **none** (pno2 gets 19,423 posts incl. the key words) | not comparable (native peak -19.0 dBFS) | silent | | |
 | synth (Dance Lead) | plain | none | native peak -21.4 dBFS | silent | | |
 | synth (Boxxx) | plain | none | native peak -15.2 dBFS | silent | | |
@@ -99,7 +99,7 @@ Impact = programs reached times the dB or spectral gap, using the 384-program sw
 | 2 | LLE FX stage install: the ARM event that starts the pump | every program; the host of every lane | host gap +10 to +24 dB for organs, Vox host silent, FX slots not testable | ns4-xic0 |
 | 3 | Sample layers B and C and the program's own sample | 113 SAMPLE programs, 59 with a B or C sample | 2 of 3 sample lanes silent; the A row is a stand-in | ns4-jejc |
 | 4 | Organ lanes: percussion step, B3 high band, Farfisa level law | 44 organ programs | B3 high band -40.5 dB, percussion +12 dB native only, Farfisa +5.2 dB at the lane | ns4-7hud |
-| 5 | Piano lane without the SMP bus tap | 155 piano programs | lane +7.4 dB, host +10.8 dB, 7 to 10 dB high band | ns4-d83b |
+| 5 | Piano lane without the SMP bus tap | 155 piano programs | lane +7.4 dB, host +10.8 dB, 6.7 dB high band | ns4-d83b |
 | 6 | Reverb line lengths and the native reverb against the firmware reverb | 348 programs (flag reach), 12 types | null +17 dB at amount 127, tail silent in the LLE | ns4-vb5h |
 | 7 | Compressor default null regression | programs with the compressor on | -88 dB to -48 dB depth | ns4-aj6l |
 
@@ -148,7 +148,7 @@ $bk = '.reference\Nord Stage 4 Factory Restore RevK v1.66.ns4b'
 # images: a golden directory (FX ORG PNO SMP SY arm boot_log.jsonl, arm/sample.nsmp4, arm/piano.npno)
 uv run python tools/lle_parity_census.py run --work C:\tmp\census --images C:\tmp\lledir6 --backup $bk --bin $t --route
 & "$t\fx_parity_null.exe" > C:\tmp\census\fxnull.csv
-uv run python tools/lle_parity_census.py collect --work C:\tmp\census --out C:\tmp\census\table.json --fx-csv C:\tmp\census\fxnull.csv
+uv run python tools/lle_parity_census.py collect --work C:\tmp\census --out docs\research\data\lle-parity-census.json --fx-csv C:\tmp\census\fxnull.csv --checked 2026-12-20 --base 'main @ 03826a60f'
 ```
 
 `run` takes about 1 minute per lane and config at 12,000 ticks. The synth probe of section 5 is `lle_engine_run --dir DIR --ticks 2500 --runs 1 --note-on 312:60:100 --boot-log DIR/boot_log.jsonl --volume 127` with `DIR/arm/eeprom.bin` holding the program.

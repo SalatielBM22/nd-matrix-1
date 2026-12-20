@@ -1,5 +1,6 @@
 import json
 import struct
+from pathlib import Path
 
 import lle_parity_census as c
 import numpy as np
@@ -104,12 +105,6 @@ def test_the_lane_table_has_unique_ids_and_known_scenarios():
     assert all(lane["entry"].endswith(".ns4p") for lane in c.LANES)
 
 
-def test_a_table_round_trips_through_json(tmp_path):
-    out = tmp_path / "t.json"
-    c.write_table(out, [{"lane": "x", "host_audible": True}])
-    assert json.loads(out.read_text())["lanes"][0]["lane"] == "x"
-
-
 FX_CSV = """family,case,port,engine_null_db,parity_null_db
 comp,amt32-slow,compressor,-12.4,-326.0
 comp,amt127-slow,compressor,-4.1,-47.7
@@ -141,3 +136,63 @@ def test_route_stand_ins_run_only_for_organ_lanes():
     assert c.run_tags(by_id["organ_b3"], False) == ("plain",)
     for lane_id in ("piano", "synth_smooth", "sample_a", "sample_bc"):
         assert c.run_tags(by_id[lane_id], True) == ("plain",)
+
+
+def test_the_native_hold_matches_the_lle_note_length_of_every_lane():
+    # 12,000 ticks: on at 1/8, off at 5/8 -> 0.25 s -> 12,000 frames at 48 kHz
+    assert c.native_hold_frames(12000) == 12000
+    # the piano runs 6,000 ticks -> 0.125 s, so the native note must end there too
+    assert c.native_hold_frames(6000) == 6000
+
+
+def test_the_render_command_holds_the_note_as_long_as_the_lle_run(tmp_path):
+    lane = next(x for x in c.LANES if x["id"] == "piano")
+    cmd = c.native_render_command(Path("ns4"), lane, "BK", tmp_path / "x.wav", [])
+    assert cmd[cmd.index("--hold") + 1] == "6000"
+    assert cmd[cmd.index("--frames") + 1] == "24000"
+
+
+def _raw_row():
+    return {
+        "lane": "x",
+        "engine": "organ B3",
+        "program": "P",
+        "scenario": "pno-key",
+        "ticks": 12000,
+        "tag": "route",
+        "host_audible": True,
+        "last_audible": "host",
+        "chips_audible": ["pno1", "host"],
+        "host_peak_dbfs": -36.44,
+        "native_peak_dbfs": -9.71,
+        "compare_host": {"def": {"held_rms_diff_db": -23.34}},
+        "compare_lane": {
+            "def": {
+                "held_rms_diff_db": -6.84,
+                "shape_mean_abs_db": 14.14,
+                "bands_db_diff": {"high": -40.46},
+            }
+        },
+        "chips": {"fx1": {"state": "driven", "peak_dbfs": -36.44, "first_frame": 2718}},
+    }
+
+
+def test_a_table_row_is_written_in_the_committed_format():
+    row = c.committed_row(_raw_row())
+    assert row["config"] == "route" and "tag" not in row
+    assert row["last_audible_stage"] == "host"
+    assert row["lle_host_peak_dbfs"] == -36.4
+    assert row["native_minus_lle_held_rms_db"]["host_default"] == 23.3
+    assert row["native_minus_lle_held_rms_db"]["lane_firmware_all"] is None
+    assert row["shape_mean_abs_db_lane_default"] == 14.1
+    assert row["lle_minus_native_bands_db_lane_default"] == {"high": -40.5}
+    assert row["chips"]["fx1"]["peak_dbfs"] == -36.4
+
+
+def test_write_table_emits_schema_checked_base_and_note(tmp_path):
+    out = tmp_path / "t.json"
+    c.write_table(out, [_raw_row()], {"mod1": {}}, checked="2026-12-20", base="main @ abc")
+    doc = json.loads(out.read_text())
+    assert doc["schema"] == 1 and doc["checked"] == "2026-12-20" and doc["base"] == "main @ abc"
+    assert "native render minus LLE" in doc["note"]
+    assert doc["lanes"][0]["config"] == "route" and doc["fx_null"] == {"mod1": {}}

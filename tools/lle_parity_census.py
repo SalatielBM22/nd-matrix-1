@@ -130,6 +130,36 @@ def compare_files(
     return out
 
 
+def native_hold_frames(ticks: int, rate: int = 48000) -> int:
+    """Frames the native note is held: the LLE note length (1/8 to 5/8 of the run) at `rate`."""
+    on, off = note_times_s(ticks)
+    return round((off - on) * rate)
+
+
+def native_render_command(
+    ns4: Path, lane: dict, backup: str, out: Path, flags: list[str]
+) -> list[str]:
+    """`ns4 render-patch` for a lane with the note held as long as the LLE run held it."""
+    return [
+        str(ns4 / "ns4"),
+        "render-patch",
+        lane["entry"],
+        "--backup",
+        backup,
+        "--note",
+        "60",
+        "--velocity",
+        "100",
+        "--frames",
+        "24000",
+        "--hold",
+        str(native_hold_frames(lane["ticks"])),
+        *flags,
+        "--wav",
+        str(out),
+    ]
+
+
 def golden_command(binary: str, world: Path, scenario: str, ticks: int, wav_dir: Path) -> list[str]:
     return [
         binary,
@@ -168,12 +198,74 @@ def fx_null_summary(csv_text: str) -> dict[str, dict]:
     return out
 
 
-def write_table(path: Path, lanes: list[dict], fx: dict | None = None) -> None:
+def _r1(x: float | None) -> float | None:
+    return None if x is None else round(x, 1)
+
+
+def committed_row(r: dict) -> dict:
+    """One `collect_lane` row in the format of `docs/research/data/lle-parity-census.json`.
+
+    `native_minus_lle_*` is the native render minus the LLE capture (the negation of the
+    `held_rms_diff_db` of `compare_core_lle`, which is LLE minus native), rounded to 0.1 dB.
+    """
+
+    def gap(side: str, variant: str) -> float | None:
+        cmp = r[side].get(variant)
+        if not cmp or "error" in cmp or "held_rms_diff_db" not in cmp:
+            return None
+        return _r1(-cmp["held_rms_diff_db"])
+
+    lane_def = r["compare_lane"].get("def") or {}
+    bands = lane_def.get("bands_db_diff")
+    return {
+        "lane": r["lane"],
+        "engine": r["engine"],
+        "program": r["program"],
+        "scenario": r["scenario"],
+        "ticks": r["ticks"],
+        "config": r["tag"],
+        "host_audible": r["host_audible"],
+        "last_audible_stage": r["last_audible"],
+        "chips_audible": r["chips_audible"],
+        "lle_host_peak_dbfs": _r1(r["host_peak_dbfs"]),
+        "native_peak_dbfs": _r1(r["native_peak_dbfs"]),
+        "native_minus_lle_held_rms_db": {
+            "host_default": gap("compare_host", "def"),
+            "host_firmware_all": gap("compare_host", "all"),
+            "lane_default": gap("compare_lane", "def"),
+            "lane_firmware_all": gap("compare_lane", "all"),
+        },
+        "shape_mean_abs_db_lane_default": _r1(lane_def.get("shape_mean_abs_db")),
+        "lle_minus_native_bands_db_lane_default": (
+            None if not bands else {k: _r1(v) for k, v in bands.items()}
+        ),
+        "chips": {k: {**v, "peak_dbfs": _r1(v["peak_dbfs"])} for k, v in r["chips"].items()},
+    }
+
+
+TABLE_NOTE = (
+    "Derived numbers only (D20, D128). native_minus_lle = native render minus LLE capture, "
+    "held-window RMS (compare_core_lle convention). Lanes: tools/lle_parity_census.py collect. "
+    "config plain = golden default; route = opt-in stand-ins (FX install pump, core alias, "
+    "strip tx)."
+)
+
+
+def write_table(
+    path: Path, lanes: list[dict], fx: dict | None = None, *, checked: str, base: str
+) -> None:
+    """Write the committed census JSON from raw `collect_lane` rows (`checked` is the run date)."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    doc: dict = {"schema": 1, "lanes": lanes}
+    doc: dict = {
+        "schema": 1,
+        "checked": checked,
+        "base": base,
+        "note": TABLE_NOTE,
+        "lanes": [committed_row(x) for x in lanes],
+    }
     if fx is not None:
         doc["fx_null"] = fx
-    path.write_text(json.dumps(doc, indent=2) + "\n")
+    path.write_text(json.dumps(doc, indent=1) + "\n")
 
 
 def collect_lane(work: Path, lane: dict, tag: str) -> dict | None:
@@ -256,27 +348,8 @@ def run_lane(args: argparse.Namespace, lane: dict, tag: str) -> None:
         subprocess.run(cmd, check=True, stdout=fh, stderr=subprocess.STDOUT, env=env)
     (args.work / "native").mkdir(exist_ok=True)
     for v, flags in (("def", []), ("all", ["--firmware-all", "--firmware-routing"])):
-        subprocess.run(
-            [
-                args.bin / "ns4",
-                "render-patch",
-                lane["entry"],
-                "--backup",
-                args.backup,
-                "--note",
-                "60",
-                "--velocity",
-                "100",
-                "--frames",
-                "24000",
-                "--hold",
-                "12000",
-                *flags,
-                "--wav",
-                str(args.work / "native" / f"{stem(lane['entry'])}_{v}.wav"),
-            ],
-            check=True,
-        )
+        out = args.work / "native" / f"{stem(lane['entry'])}_{v}.wav"
+        subprocess.run(native_render_command(args.bin, lane, args.backup, out, flags), check=True)
 
 
 def run_tags(lane: dict, route: bool) -> tuple[str, ...]:
@@ -300,6 +373,8 @@ def main(argv: list[str] | None = None) -> int:
     c = sub.add_parser("collect")
     c.add_argument("--work", type=Path, required=True)
     c.add_argument("--out", type=Path, required=True)
+    c.add_argument("--checked", required=True, help="run date written to the table (YYYY-MM-DD)")
+    c.add_argument("--base", required=True, help="commit the run was built from, e.g. 'main @ abc'")
     c.add_argument("--fx-csv", type=Path, help="stdout of fx_parity_null, summarised per family")
     ns = ap.parse_args(argv)
     if ns.cmd == "run":
@@ -313,7 +388,7 @@ def main(argv: list[str] | None = None) -> int:
         x for lane in LANES for tag in ("plain", "route") if (x := collect_lane(ns.work, lane, tag))
     ]
     fx = fx_null_summary(ns.fx_csv.read_text()) if ns.fx_csv else None
-    write_table(ns.out, table, fx)
+    write_table(ns.out, table, fx, checked=ns.checked, base=ns.base)
     print(f"{ns.out}: {len(table)} rows")
     return 0
 
