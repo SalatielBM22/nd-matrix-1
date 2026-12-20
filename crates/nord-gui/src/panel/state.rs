@@ -250,6 +250,10 @@ impl Stage4PanelState {
         self.organ_b_level = prog.organ.layer_b_level;
         self.mirror_organ(&prog.organ);
         let split = prog.global.split_enabled;
+        // The Split screen and the Modern UI chip start from the program's own points, so SPLIT ON
+        // changes only the on state.
+        self.program_ui.split.seed(&prog.global);
+        self.split_active = split;
         self.mirror_organ_zones(
             &prog.global.kb_zone,
             prog.global.split_zone_enabled.map(|z| z && split),
@@ -350,6 +354,19 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn loading_a_program_seeds_the_split_screen_from_it() {
+        let mut prog = nord_core::cbin::ProgramDecoded::default();
+        prog.global.split_enabled = true;
+        prog.global.split_zone_enabled = [true, false, false];
+        prog.global.split_points = [41, 65, 89];
+        let mut s = Stage4PanelState::default();
+        s.apply_program(&prog);
+        assert!(s.split_active && s.program_ui.split.on);
+        assert_eq!(s.program_ui.split.notes, [41, 65, 89]);
+        assert_eq!(s.program_ui.split.enabled, [true, false, false]);
+    }
 
     #[test]
     fn default_state_values() {
