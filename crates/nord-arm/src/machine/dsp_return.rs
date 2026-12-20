@@ -275,8 +275,50 @@ impl Machine {
         }
     }
 
+    /// Opt-in: also answer the one-word SPI read at `pc` (`0xC0011B60` in OS v1.66) from
+    /// [`DspReturn`]. Without it that routine reads the raw SPI model, which holds no DSP state:
+    /// the Master Clock position the arpeggiator reads (`pump-clock-writer.md`) never moves.
+    /// VERIFIED (run): `lle_engine_run --arm-count 0xC0011B60` counts 1,000 calls in 4,000 ticks
+    /// with `DspReturn::reads` 0. Needs `install_dsp_return` first (returns `false` otherwise).
+    pub fn install_dsp_word_read(&mut self, pc: u32) -> bool {
+        if self.dsp_return.is_none() {
+            return false;
+        }
+        self.add_hook(pc, super::Hook::DspReadWord);
+        true
+    }
+
+    /// `r1` = comm, `r2` = the ARM's DSP address, `r3` = where the one word goes; returns 0.
+    pub(crate) fn dsp_read_word(&mut self, pc: u32) {
+        let mut src = self.dsp_return.take().expect("installed");
+        // as `dsp_read`: a message posted earlier in this tick must be visible to the read
+        src.compact(&mut self.bus.messages, super::sysbus::MESSAGE_CAP / 2);
+        let (chip, address, dst) = (self.cpu.r[1], self.cpu.r[2], self.cpu.r[3]);
+        let mut w = [0u32; 1];
+        src.read(chip, address, &mut w);
+        if src.log.len() < src.log_cap {
+            src.log.push(ReadRec {
+                chip,
+                address,
+                count: 1,
+                known: src.knows(chip, address),
+                lr: self.cpu.r[14],
+            });
+        }
+        self.dsp_return = Some(src);
+        let args = [self.cpu.r[0], chip, address, dst];
+        let e = self.hit_counts.entry(pc).or_insert((0, args));
+        *e = (e.0 + 1, args);
+        self.bus.mem.write32(dst, w[0]);
+        self.cpu.r[0] = 0;
+        self.return_to_lr();
+    }
+
     /// Run the read routine at `pc` in place of the firmware code.
     pub(crate) fn dsp_read(&mut self, pc: u32) {
+        let args = [self.cpu.r[0], self.cpu.r[1], self.cpu.r[2], self.cpu.r[3]];
+        let e = self.hit_counts.entry(pc).or_insert((0, args));
+        *e = (e.0 + 1, args);
         let mut src = self.dsp_return.take().expect("installed");
         src.compact(&mut self.bus.messages, super::sysbus::MESSAGE_CAP / 2);
         let r = self.cpu.r;
@@ -340,6 +382,66 @@ impl Machine {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_word_read_hook_answers_from_the_shadow_and_returns_to_the_caller() {
+        let mut m = Machine::new();
+        assert!(
+            !m.install_dsp_word_read(0xC000_0000),
+            "no return source yet"
+        );
+        m.install_dsp_return();
+        assert!(m.install_dsp_word_read(0xC000_0000));
+        m.bus.mem.map(0x9000_0000, 0x1000);
+        m.write32(0x9000_0100, 0xFFFF);
+        if let Some(r) = m.dsp_return.as_mut() {
+            r.log_cap = 4;
+            r.shadow.insert((1, 1, 0xB_0164), 0x0123_4500);
+        }
+        // the ARM's view of PNO core 1 DM(0xB0164) is byte address 0x282C0590
+        m.cpu.r[..4].copy_from_slice(&[0x55, 1, 0x282C_0590, 0x9000_0100]);
+        m.cpu.r[14] = 0xC000_1235;
+        m.cpu.r[15] = 0xC000_0000;
+        assert!(m.run_hook(0xC000_0000));
+        assert_eq!(m.read32(0x9000_0100), 0x0123_4500);
+        assert_eq!(
+            (m.cpu.r[0], m.cpu.r[15], m.cpu.thumb),
+            (0, 0xC000_1234, true)
+        );
+        let r = m.dsp_return.as_ref().unwrap();
+        assert_eq!((r.reads, r.log.len(), r.log[0].known), (1, 1, true));
+        assert_eq!(
+            m.hit_counts[&0xC000_0000].0, 1,
+            "the hook counts its entries"
+        );
+    }
+
+    #[test]
+    fn the_word_read_hook_sees_a_message_posted_in_the_same_tick() {
+        let mut m = Machine::new();
+        m.install_dsp_return();
+        assert!(m.install_dsp_word_read(0xC000_0000));
+        m.bus.mem.map(0x9000_0000, 0x1000);
+        // posted by the ARM, not yet observed by the return source
+        m.bus.messages.push(msg(2, 1, 0x282C_0590, 0x0555_0000));
+        m.cpu.r[..4].copy_from_slice(&[0, 1, 0x282C_0590, 0x9000_0100]);
+        m.cpu.r[14] = 0xC000_1235;
+        assert!(m.run_hook(0xC000_0000));
+        assert_eq!(m.read32(0x9000_0100), 0x0555_0000);
+    }
+
+    #[test]
+    fn the_spi_read_hook_counts_its_entries() {
+        let mut m = Machine::new();
+        m.install_dsp_return();
+        m.bus.mem.map(0x9000_0000, 0x1000);
+        let pc = m.layout.spi_read4;
+        m.add_hook(pc, crate::machine::Hook::DspRead);
+        m.cpu.r[..4].copy_from_slice(&[0, 1, 0x282C_0590, 0x9000_0100]);
+        m.cpu.r[14] = 0xC000_1235;
+        assert!(m.run_hook(pc));
+        assert_eq!(m.hit_counts[&pc].0, 1);
+    }
 
     #[test]
     fn resolve_maps_the_alias_to_core_and_word() {

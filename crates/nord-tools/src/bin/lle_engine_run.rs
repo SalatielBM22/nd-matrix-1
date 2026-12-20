@@ -34,6 +34,17 @@
 //!   --library-second  loads a second entry through `select(core, id, 1)`; --no-dsp-ready omits the
 //!            harness's ASSUMED GPIO/status ready hooks; --trace-smp-voice watches the SMP voice
 //!            records (`smp_trace.rs`, OQ50)
+//!   --probe NODE:ADDR:COUNT  samples a DM window of one DSP core after every tick and reports
+//!            its peak (float) and first non-zero tick; repeatable (`dm_probe.rs`)
+//!   --synth-tap  opt-in stand-in for the mix the ARM stream never installs: the synth voice channel
+//!            records `DM(0xC1F89 + 0x36 c)` of pno2 and org2 are added to their output frames
+//!            (`audio_bus_voice.rs`)
+//!   --master-clock  opt-in: copies PNO core 1's Master Clock position `DM(0xB0164..)` into the ARM's
+//!            SPI return after every tick, so a layer arpeggiator with Master Clock sync steps
+//!            (`nord_lle::return_feed`, `docs/research/lle-synth-voice-path.md`)
+//!   --arm-count ADDR  counts calls of the ARM function at ADDR (`Hook::Count`, behaviour unchanged)
+//!   --return-log N  prints the first N DSP-to-ARM SPI reads by (chip, address, caller): a summary
+//!   --arm-peek ADDR[>OFF...][:COUNT]  prints ARM words after the run (pointer chain, `arm_peek.rs`)
 //!   --boot-log / --volume  replay the recorded boot DSP stream and inject a master volume
 //!            event (`boot.rs`); without them every program renders digital silence
 //!   --sample  binds one `.nsmp4` to every SAMPLE layer (A, B, C) of the recalled program and
@@ -59,10 +70,14 @@ use std::time::Instant;
 
 #[path = "lle_engine_run/args.rs"]
 mod args;
+#[path = "lle_engine_run/arm_peek.rs"]
+mod arm_peek;
 #[path = "lle_engine_run/boot.rs"]
 mod boot;
 #[path = "lle_engine_run/digests.rs"]
 mod digests;
+#[path = "lle_engine_run/dm_probe.rs"]
+mod dm_probe;
 #[path = "lle_engine_run/report.rs"]
 mod report;
 #[path = "lle_engine_run/sample.rs"]
@@ -184,6 +199,26 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
     if a.dump_msgs.is_some() || a.delivery {
         e.record_messages();
     }
+    if a.synth_tap {
+        let tone: Vec<&str> = ["pno2", "org2"]
+            .into_iter()
+            .filter(|n| names.iter().any(|x| x == n))
+            .collect();
+        e.set_synth_voice_tap(&tone)?;
+    }
+    if a.master_clock {
+        e.set_return_feed(&[nord_lle::return_feed::Feed::master_clock()])?;
+    }
+    for &c in &a.arm_counts {
+        let _ = arm_peek::count_line(&mut e.arm, c, true);
+    }
+    if a.return_log > 0 {
+        if let Some(r) = e.arm.machine_dbg().and_then(|m| m.dsp_return.as_mut()) {
+            r.log_cap = a.return_log;
+        }
+    }
+    let mut probes = a.probes.clone();
+    let probe_nodes = dm_probe::resolve(&e, &probes)?;
     let (mut host, mut eng) = link(256);
     let mut next = 0;
     let t = Instant::now();
@@ -210,6 +245,7 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
             fault = Some(x);
             break;
         }
+        dm_probe::sample(&mut e, &probe_nodes, &mut probes, tick);
         if tick + 1 == a.tier.warmup {
             e.reset_timing();
         }
@@ -262,6 +298,20 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
     }
     if let Some(i) = smp_trace_node {
         smp_trace::report(&mut e, i, &mut out);
+    }
+    for p in &probes {
+        let _ = writeln!(out, "{}", p.line());
+    }
+    for &c in &a.arm_counts {
+        let _ = writeln!(out, "{}", arm_peek::count_line(&mut e.arm, c, false));
+    }
+    if a.return_log > 0 {
+        if let Some(r) = e.arm.machine_dbg().and_then(|m| m.dsp_return.as_ref()) {
+            out.push_str(&arm_peek::return_log_text(r));
+        }
+    }
+    for p in &a.arm_peeks {
+        let _ = writeln!(out, "{}", p.line(&mut e.arm));
     }
     let (peak, rms, nz) = level(&e.host().left, &e.host().right);
     let _ = writeln!(out, "host: {} frames, nonzero {nz}, peak {peak:.6}, rms {rms:.6} (DSP frame rate {FRAME_RATE_HZ} Hz, not resampled)", e.host().left.len());
