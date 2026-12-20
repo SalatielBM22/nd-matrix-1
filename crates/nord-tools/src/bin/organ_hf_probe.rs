@@ -137,7 +137,7 @@ mod tests {
     #[test]
     fn preroll_settles_the_rack_bypass() {
         // the bypass fade is 240 frames at 48 kHz; the preroll is twice that and is dropped
-        assert!(PREROLL >= 2 * 240);
+        const { assert!(PREROLL >= 2 * 240) };
         assert_eq!(drop_preroll(&vec![0.0; PREROLL + 5]).len(), 5);
         assert!(drop_preroll(&[1.0, 2.0]).is_empty());
         // render level: with the bypass set at setup, the dry output after the preroll equals the
