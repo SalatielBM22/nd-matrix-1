@@ -71,6 +71,17 @@ fn off_arg(args: &[String]) -> Result<Off, String> {
     }
 }
 
+/// Stimulus: note 60, velocity 100, held 12,000 frames, 24,000 frames rendered.
+/// ASSUMED: the census stimulus of `tools/lle_parity_census.py` (note 60, velocity 100, the held
+/// window of `lle_golden --scenario pno-key`, 12,000 ticks), so the WAV compares with the LLE `pno1`
+/// lane of `organ-hf-gap.md`; the check is the `none` row of its table (-40.6 dB high band without
+/// preroll, the census -40.5). A different note or velocity changes the harmonics and the click
+/// energy and invalidates the reported deltas.
+const NOTE: u8 = 60;
+const VELOCITY: u8 = 100;
+const HOLD: usize = 12_000;
+const TOTAL: usize = 24_000;
+
 /// Silent frames rendered before the note-on and dropped from the WAV, so a rack bypass set at
 /// setup has finished its fade (240 frames at 48 kHz, 5 ms, from fully wet) before the note, for
 /// every variant alike (CodeRabbit review of #983).
@@ -104,20 +115,20 @@ fn main() -> Result<(), String> {
             PREROLL,
             MidiEvent::NoteOn {
                 channel: 0,
-                note: 60,
-                velocity: 100,
+                note: NOTE,
+                velocity: VELOCITY,
             },
         ),
         ev(
-            PREROLL + 12_000,
+            PREROLL + HOLD,
             MidiEvent::NoteOff {
                 channel: 0,
-                note: 60,
+                note: NOTE,
                 velocity: 0,
             },
         ),
     ];
-    let (l, r) = render::render_timeline(&mut engine, &events, PREROLL + 24_000);
+    let (l, r) = render::render_timeline(&mut engine, &events, PREROLL + TOTAL);
     let (l, r) = (drop_preroll(&l), drop_preroll(&r));
     fs::write(&args[3], render::encode_wav_f32_stereo(RATE as u32, l, r)).map_err(|e| e.to_string())
 }
