@@ -271,3 +271,28 @@ fn the_firmware_mod2_stages_never_touch_the_heap_in_steady_state() {
         assert!(peak.is_finite() && peak > 0.0, "type {ty} silent");
     }
 }
+
+/// D329: the converter around a layer FX chain at a host rate other than 48 kHz never touches the
+/// heap in steady state (kernel tables are built in `LayerFxChain::new`).
+#[test]
+fn the_canonical_rate_converter_never_touches_the_heap() {
+    use nord_core::fx::{LayerFxChain, Mod2Type, ReverbModel};
+    for fs in [44_100.0f32, 96_000.0] {
+        let mut fx = LayerFxChain::new(fs);
+        fx.mod2_type = Mod2Type::Chorus;
+        fx.delay_enabled = true;
+        fx.reverb_model = ReverbModel::Hall;
+        for i in 0..2_000 {
+            fx.process_frame([(i as f32 * 0.07).sin(), 0.3]);
+        }
+        let mut peak = 0.0f32;
+        let calls = count_allocator_calls(|| {
+            for i in 0..20_000 {
+                let out = fx.process_frame([(i as f32 * 0.07).sin(), 0.3]);
+                peak = peak.max(out[0].abs()).max(out[1].abs());
+            }
+        });
+        assert_eq!(calls, 0, "{fs} Hz host made {calls} allocator calls");
+        assert!(peak.is_finite() && peak > 0.0, "{fs} Hz host silent");
+    }
+}

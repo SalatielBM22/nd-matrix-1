@@ -104,6 +104,18 @@ impl LayerFxChain {
     /// Runs only the Reverb stage on a stereo frame (the shared GLOBAL reverb after the layer mix).
     #[inline]
     pub fn process_reverb_frame(&mut self, frame: [f32; 2]) -> [f32; 2] {
+        // D329: behind the converter of a host that is not at 48 kHz, like `process_frame_with_bpm`.
+        match self.canon.take() {
+            None => self.process_reverb_native(frame),
+            Some(mut c) => {
+                let out = c.process_frame(frame, |f| self.process_reverb_native(f));
+                self.canon = Some(c);
+                out
+            }
+        }
+    }
+
+    fn process_reverb_native(&mut self, frame: [f32; 2]) -> [f32; 2] {
         self.process_reverb(frame[0], frame[1], 1.0 / self.sample_rate)
     }
 }

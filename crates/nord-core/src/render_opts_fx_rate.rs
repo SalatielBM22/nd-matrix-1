@@ -95,12 +95,13 @@ mod tests {
 
     #[test]
     fn unsupported_host_rates_stay_on_the_host_frame_path() {
-        let mut e = Stage4Engine::new(192_000.0);
+        let mut e = Stage4Engine::new(400_000.0);
         assert!(e.fx_chains.iter().all(|c| !c.fx_rate_match()));
         apply_fx_rate_match(&mut e, true);
         assert!(e.fx_chains.iter().all(|c| !c.fx_rate_match()));
+        // A host below the matcher's range runs its chains at 48 kHz behind the converter (D329).
         let e = Stage4Engine::new(22_050.0);
-        assert!(e.fx_chains.iter().all(|c| !c.fx_rate_match()));
+        assert!(e.fx_chains.iter().all(|c| c.fx_rate_match()));
     }
 
     #[test]
