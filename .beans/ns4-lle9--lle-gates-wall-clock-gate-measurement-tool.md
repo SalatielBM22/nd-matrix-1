@@ -30,3 +30,5 @@ G1 (exactness suites), K0 and the ARM G0 counters (`arm-sb-bench`), K4, native A
 
 ## Summary of Changes
 Tool and how-to added in PR #706; see the how-to for the protocol and the exit codes.
+
+- 2026-12-20 real-firmware run (`docs/research/lle-realtime-gates.md`, commit `4366ff9f`): ran `lle_gates` (note: binary target is `lle_gates`, underscore, not `lle-gates`) on `AMD Ryzen 9 5900XT` (16c/32t) with 3 measured rounds per engine/tier. Host was 48–100% loaded, so wall-clock verdicts are INDICATIVE only (quiet-host run still open). Exactness-first check verified: caught ORG Core2 `org-system-load-core2.script` leaving steady state within 16 warm-up passes (`EXACTNESS FAILED`, exit 3, timings withheld). Structural G2/K3 gates ran via `tools/uop_gates.py`. Found two tool defects: bin name mismatch (`lle_gates` vs `lle-gates`) and empty `steady_us` reporting `xinf` on cold `--phase-scale 10` ARM0 runs.
