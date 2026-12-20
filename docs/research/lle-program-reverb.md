@@ -53,3 +53,25 @@ The native comparison asked for (tail, level, mix) is therefore **not made**: no
 The Amp To Rotary half is unchanged and not re-measured: [leslie-gate](leslie-gate.md) (D148) shows amp type 7 sends the same PNO core 1 words as type 0 and never `0x1256AD`, the FX cores' Leslie routine is absent from the static images ([b3-leslie-fx-chip](b3-leslie-fx-chip.md), D135), and the 2 programs of [audio-remaining](audio-remaining.md) row 22 cannot be picked without the factory bank, which is not in `.reference/` of this checkout. No claim beyond those notes.
 
 Follow-ups (replace s4.1): (1) trace the writers of `+0x34 / +0x38` by arming the census from tick 0 (boot) on the 12 records, or `CaptureCall` the 40 candidate sites; (2) once set, re-run s1.5 and compare with `FirmwareFx::reverb`; (3) an Amp To Rotary capture needs a program with amp type 7 from the factory bank.
+
+## 6. Round 3 (2026-12-20): boot-time reverb line lengths served from `PoolDm`
+
+- **Checked:** 2026-12-20. **Sources (local, never committed):** OS v1.66 `bank0_CODE.bin` / v1.68 `bank0_CODE.bin`, `C:/tmp/lledir5` (`FX/core1_sram.bin`, `FX/core2_sram.bin`, `PNO/core1_sram.bin`), `lle_golden --scenario pno-key` with `NS4_LLE_FIR_ACCEL=1 NS4_LLE_CORE_ALIAS=pno1:pno2 NS4_LLE_STRIP_TX=pno2:c0000:fx1:2 NS4_LLE_BOOT_POOLS=1 NS4_LLE_FX_INSTALL=2600,50 NS4_LLE_FX_EDIT=1BA=3 NS4_LLE_DM_DUMP=fx1:94384:18`.
+- **Root cause (VERIFIED, disassembly of v1.66/v1.68 `bank0_CODE.bin`):** the writer of `[obj + 0x34]` and `[obj + 0x38]` is **inline in the FX unit constructor** (`0xC01155EC` in v1.66, `0xC01156EC` in v1.68, delta `+0x100`), entry at `0xC0117328` (v1.68 `0xC0117428`). It does **not** use program reverb type or size; it indexes the 12-row BSS table `0xC0548A78` (stride `0x10`) by registered row `0..11` (fallback `4` when row `== 0xFFFF` at `0xC011633C`), and reads two DSP SRAM words per row:
+  - `[obj + 0x34] = DSP[base + 0x24]` via path-2 `bl 0xC0011B60` at `0xC011738C` (v1.68 `0xC011748C`), or path-1 `bl 0xC0066E64` at `0xC0117630` (v1.68 `0xC0117730`);
+  - `[obj + 0x38] = DSP[base + 0x48] << 1` via path-2 `bl 0xC0011B60` at `0xC0117770` (v1.68 `0xC0117870`), or path-1 `bl 0xC0066E64` at `0xC011745C` (v1.68 `0xC011755C`); shifted left by 1 at `0xC0117488` (v1.68 `0xC0117588`).
+- **SRAM values (VERIFIED):** all 12 rows across `FX/core1_sram.bin` (rows 0..4), `FX/core2_sram.bin` (rows 5..9), and `PNO/core1_sram.bin` (rows 10..11) carry `[base + 0x24] = 0x00000C44` (`3140`) and `[base + 0x48] = 0x00005000` (`<< 1 = 0xA000 = 40960`). `0xA000` matches the exact lower edge of the plateau measured empirically in `tools/fx_rvb_tap_probe.py`.
+- **Change (`crates/nord-lle/src/boot_pools.rs`, opt-in `NS4_LLE_BOOT_POOLS=1`, v1.66 only):** `install()` now also attaches `Hook::PoolRead` at the two path-2 sites (`REVERB_LEN_READ_SITES = [0xC011_738C, 0xC011_7770]`) when each holds a `bl`, reusing `PoolDm` and `Machine::add_hook`. No changes to `crates/nord-arm`, `crates/nord-core`, or defaults.
+- **Measured before / after (`pno-key`, 14,000 ticks, `FX_EDIT=1BA=3`):**
+
+| Metric | Before (`BOOT_POOLS=1`, unhooked) | After (`BOOT_POOLS=1` + reverb sites) | Delta |
+|---|---:|---:|---:|
+| `DM 0x94384..0x9438C` | `80000000 7ffffffe 7ffffffe fffffffe ...` (saturated) | `0000003e ffffffc0 00000090 ffffffaa 000000f2 ...` | non-saturated |
+| `host` hash | `1680e5aa88bf3ef9` (peak `3d7eaf48`) | `672b3f2399615343` (peak `3db4b805`) | changed |
+| `0.20–0.30 s` (note) | `-29.75 dB` RMS / `-24.13 dB` peak | `-28.60 dB` RMS / `-21.42 dB` peak | `+1.15 dB` |
+| `0.30–0.40 s` | `-31.52 dB` RMS / `-24.17 dB` peak | `-29.54 dB` RMS / `-21.09 dB` peak | `+1.98 dB` |
+| `0.40–0.50 s` (tail) | `-96.99 dB` RMS / `-82.61 dB` peak | `-39.59 dB` RMS / `-32.00 dB` peak | `+57.40 dB` |
+| `0.50–0.58 s` (tail) | `-129.97 dB` RMS / `-105.76 dB` peak | `-47.49 dB` RMS / `-36.56 dB` peak | `+82.48 dB` |
+| 40,000-tick run | stopped at tick 22,400 (`pno1: pass 20254`) | completed (72,336 frames, `nonfinite=0`, peak `3db4266a`) | fault gone |
+
+- **Remaining:** compare tail / level / mix against `FirmwareFx::reverb` (GLOBAL off and on); Amp To Rotary stays blocked on a factory-bank program with amp type 7 (D148).

@@ -6,6 +6,7 @@ pub mod band_response;
 pub mod clock_census;
 pub mod csv_cols;
 pub mod fx_cases;
+pub mod fx_defaults_census;
 pub mod fx_defaults_cmp;
 pub mod fx_parity;
 pub mod keybed_link;

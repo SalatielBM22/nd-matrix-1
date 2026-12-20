@@ -217,6 +217,24 @@ mod tests {
     use super::*;
 
     #[test]
+    fn firmware_law_is_the_model_default_for_pipe_vox_and_b3() {
+        // `--organ-level firmware` is dead for these models (bean ns4-juei): the default already is it.
+        use crate::organ::{OrganLayer, OrganModel, ToneWheelSource};
+        for (model, src) in [
+            (OrganModel::Pipe1, ToneWheelSource::Firmware),
+            (OrganModel::Vox, ToneWheelSource::Vox),
+            (OrganModel::B3, ToneWheelSource::B3Wheels),
+        ] {
+            let mut o = OrganLayer::new(48_000.0);
+            o.model = model;
+            o.tonewheel_source = src;
+            assert_eq!(o.level_law(), OutputLevel::Firmware, "{model:?}");
+            o.output_level = OutputLevel::Firmware;
+            assert_eq!(o.level_law(), OutputLevel::Firmware, "{model:?}");
+        }
+    }
+
+    #[test]
     fn swell_word_is_the_boot_word_at_the_default_pedal() {
         // VERIFIED: the boot writes 0x3F1EB100 for Fnc_Swell = 100
         let w = swell_word(SWELL_DEFAULT);
