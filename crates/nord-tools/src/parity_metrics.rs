@@ -121,6 +121,12 @@ pub fn measure(left: &[f32], right: &[f32], rate: f64) -> Metrics {
     m
 }
 
+/// RMS change in dB from `base` to `var`, also when one render is silent (no centroid, so no
+/// [`deltas`]): an audible render that falls silent still reports its level loss.
+pub fn rms_delta_db(base: &Metrics, var: &Metrics) -> f64 {
+    var.rms_db - base.rms_db
+}
+
 /// Change from `base` to `var` that the ranking counts: RMS in dB, centroid in Hz and the largest
 /// absolute band delta in dB (`None` when either render is silent).
 pub fn deltas(base: &Metrics, var: &Metrics) -> Option<Deltas> {
@@ -165,6 +171,14 @@ mod tests {
         assert!(m.bands_db[2] > -0.1, "{:?}", m.bands_db);
         assert!((m.centroid_hz.unwrap() - 1_000.0).abs() < 20.0);
         assert_eq!((m.non_finite, m.over_0dbfs), (0, 0));
+    }
+
+    #[test]
+    fn a_silent_comparison_keeps_its_level_loss() {
+        let loud = measure(&vec![0.3f32; 4096], &vec![0.3f32; 4096], 48_000.0);
+        let silent = measure(&vec![0.0f32; 4096], &vec![0.0f32; 4096], 48_000.0);
+        assert!(deltas(&loud, &silent).is_none());
+        assert!(rms_delta_db(&loud, &silent) < -100.0);
     }
 
     #[test]

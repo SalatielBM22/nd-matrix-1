@@ -8,6 +8,7 @@ use std::f32::consts::TAU;
 mod amp_eq;
 mod biquad;
 mod bypass;
+mod canon_rate;
 mod delay;
 mod firmware_fx;
 mod firmware_fx_ports;
@@ -126,6 +127,8 @@ mod tests_bypass;
 #[cfg(test)]
 mod tests_cabinet_golden;
 #[cfg(test)]
+mod tests_canon_rate;
+#[cfg(test)]
 mod tests_chain;
 #[cfg(test)]
 mod tests_chorus_golden;
@@ -236,6 +239,7 @@ mod tests_rvb_wrap_golden;
 mod types;
 
 pub use biquad::*;
+pub use canon_rate::{CanonRate, CANON_RATE_HZ};
 pub use firmware_fx::FirmwareFx;
 pub use firmware_fx_ports::PORT_NAMES as FX_PORT_NAMES;
 pub use fw_allpass::{ctx as fw_allpass_ctx, FwAllpass};
@@ -303,7 +307,10 @@ fn morph_active(p: &MorphParameter) -> bool {
 /// Dedicated 5-slot stereo FX pipeline instantiated independently inside each of the 7 layers.
 #[derive(Debug, Clone)]
 pub struct LayerFxChain {
+    /// Rate the chain runs at: the host rate, or [`CANON_RATE_HZ`] when `canon` converts (D329).
     pub sample_rate: f32,
+    /// Converter between the host rate and [`CANON_RATE_HZ`]; `None` at 48 kHz or an unsupported host rate.
+    canon: Option<Box<CanonRate>>,
     pub mod1_type: Mod1Type,
     pub mod1_rate_hz: f32,
     pub mod1_amount: f32,
@@ -476,13 +483,31 @@ pub struct LayerFxChain {
 }
 
 impl LayerFxChain {
+    /// A chain for host rate `sample_rate`. Unless the host is at [`CANON_RATE_HZ`] (or outside
+    /// the converter's range) the chain runs at that rate behind a [`CanonRate`] converter, so
+    /// its output does not depend on the host rate (D329).
     pub fn new(sample_rate: f32) -> Self {
-        let fs = sample_rate.max(8000.0);
+        Self::build(sample_rate, true)
+    }
+
+    /// A chain that runs at `sample_rate` itself, without the D329 converter. For harnesses that
+    /// compare the per-frame firmware stages with the oracle at the firmware frame rate.
+    pub fn new_native(sample_rate: f32) -> Self {
+        Self::build(sample_rate, false)
+    }
+
+    fn build(sample_rate: f32, convert: bool) -> Self {
+        let host = sample_rate.max(8000.0);
+        // D329: the chain runs at the canonical rate behind a converter unless the host is there.
+        let canon = (convert && host != CANON_RATE_HZ && CanonRate::supports(host))
+            .then(|| Box::new(CanonRate::new(host)));
+        let fs = if canon.is_some() { CANON_RATE_HZ } else { host };
         // VERIFIED (D101, D203, D308): 7 of 8 firmware chain defaults (64/127, 95/127, 250 ms, 999 Hz);
         // reverb_mix stays 0.15 until reverb level matches firmware.
         let default_delay_ms = 250.0;
         Self {
             sample_rate: fs,
+            canon,
             mod1_type: Mod1Type::Off,
             mod1_rate_hz: 4.0,
             mod1_amount: 0.503937,
@@ -525,7 +550,7 @@ impl LayerFxChain {
             reverb_mix: 0.15,
             bypass_reverb: false,
             bypass: false,
-            bypass_ramp: bypass::BypassRamp::new(sample_rate),
+            bypass_ramp: bypass::BypassRamp::new(fs),
             morph: FxMorphSet::default(),
             firmware_fx: FirmwareFx::DEFAULT,
             delay_rate_raw: None,
@@ -681,7 +706,21 @@ impl LayerFxChain {
     }
 
     /// Processes a single stereo frame `[left, right]` through all 5 layer FX stages at `bpm`.
+    /// Behind the converter of a host that is not at [`CANON_RATE_HZ`] the whole chain runs at
+    /// that rate (D329); a host at it takes the path below unchanged.
     pub fn process_frame_with_bpm(&mut self, frame: [f32; 2], bpm: f32) -> [f32; 2] {
+        match self.canon.take() {
+            None => self.process_native(frame, bpm),
+            Some(mut c) => {
+                let out = c.process_frame(frame, |f| self.process_native(f, bpm));
+                self.canon = Some(c);
+                out
+            }
+        }
+    }
+
+    /// The chain at its own rate (`sample_rate`), one call per frame of that rate.
+    fn process_native(&mut self, frame: [f32; 2], bpm: f32) -> [f32; 2] {
         if self.firmware_fx.pump_clock_law {
             // The PNO accumulator never stops: it steps on every frame, skipped or bypassed.
             self.pump_clock_word = self.pump_clock.advance(

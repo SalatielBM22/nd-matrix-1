@@ -5,7 +5,7 @@ The ARM edit-parameter table (`docs/research/arm-edit-params.csv`, column `defau
 value every `Edt_*` id has before a program sets it. This tool maps the FX ids (Mod 1, Mod 2, Amp
 and EQ, Comp, Delay, Reverb, Leslie) to the emulator's fields, converts the firmware default to
 the emulator unit with the verified laws, and compares it with the default in
-`LayerFxChain::new` (`fx/mod.rs`), `FxDecoded::default` (`cbin/fx_preset.rs`) and the organ
+`LayerFxChain::build` (`fx/mod.rs`), `FxDecoded::default` (`cbin/fx_preset.rs`) and the organ
 (`organ/mod.rs`).
 
     python tools/fx_defaults.py            # write the CSV and the Rust table
@@ -144,9 +144,11 @@ def struct_defaults(path: Path, anchor: str, back: bool = False) -> dict[str, fl
     at = text.index(anchor)
     start = text.rfind("Self {", 0, at) if back else text.index("Self {", at)
     body = text[start : text.index("\n        }\n", start)]
+    # Locals of the constructor preamble: from the enclosing `fn` through the end of the literal.
+    fn_at = max(text.rfind("\n    fn ", 0, start), text.rfind("\n    pub fn ", 0, start), 0)
     lets = {
         m.group(1): float(m.group(2))
-        for m in re.finditer(r"let (\w+) = ([0-9.]+);", text[: text.index(anchor) + 400])
+        for m in re.finditer(r"let (\w+) = ([0-9.]+);", text[fn_at : start + len(body)])
     }
     out: dict[str, float | str] = {}
     for m in re.finditer(r"^\s+(\w+): ([^\n]+?),?\s*(?://.*)?$", body, re.M):
@@ -157,7 +159,7 @@ def struct_defaults(path: Path, anchor: str, back: bool = False) -> dict[str, fl
 
 def emulator_defaults() -> dict[str, dict[str, float | str]]:
     return {
-        "chain": struct_defaults(FX / "mod.rs", "pub fn new(sample_rate: f32)"),
+        "chain": struct_defaults(FX / "mod.rs", "fn build(sample_rate: f32, convert: bool)"),
         "preset": struct_defaults(
             ROOT / "crates/nord-core/src/cbin/fx_preset.rs", "impl Default for FxDecoded"
         ),
