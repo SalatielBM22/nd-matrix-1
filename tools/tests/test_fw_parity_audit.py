@@ -339,3 +339,16 @@ def test_variant_and_rate_rows_keep_a_silenced_render_level_loss():
     rate = fa.rate_rows([p])[0]
     assert (rate["programs"], rate["flagged"]) == (1, 1)
     assert rate["worst"][0]["d_rms_db"] == -90.0
+
+
+def test_missing_centroid_is_unavailable_not_zero():
+    p = prog("p1", 0.0, 0)
+    q = prog("p2", 0.0, 0)
+    p["rates"] = {"96000": {"d_rms_level_only_db": -90.0}}
+    q["rates"] = {"96000": {"d_rms_db": 2.0, "d_centroid_hz": 400.0}}
+    rate = fa.rate_rows([p, q])[0]
+    assert rate["median_abs_centroid_hz"] == 400.0
+    assert {w["entry"]: w["d_centroid_hz"] for w in rate["worst"]} == {"p1": None, "p2": 400.0}
+    assert fa.rate_rows([p])[0]["median_abs_centroid_hz"] is None
+    p["variants"]["flag_a"] = {"d_rms_level_only_db": -90.0}
+    assert fa.variant_row("flag_a", [p])["worst"][0]["d_centroid_hz"] is None

@@ -56,6 +56,11 @@ def rms_delta(var: dict[str, Any]) -> float | None:
     return var.get("d_rms_db", var.get("d_rms_level_only_db"))
 
 
+def centroid_hz(var: dict[str, Any]) -> float | None:
+    """Rounded centroid change in Hz, or None when the render has no spectral comparison."""
+    return round(var["d_centroid_hz"], 0) if "d_centroid_hz" in var else None
+
+
 def moved(var: dict[str, Any]) -> bool:
     """True when the variant render differs audibly from the base at all (0.05 dB or 5 Hz)."""
     return abs(rms_delta(var) or 0.0) > 0.05 or abs(var.get("d_centroid_hz", 0.0)) > 5.0
@@ -121,7 +126,7 @@ def variant_row(vid: str, programs: list[dict[str, Any]]) -> dict[str, Any]:
             {
                 "entry": p["entry"],
                 "d_rms_db": round(rms_delta(v) or 0.0, 2),
-                "d_centroid_hz": round(v.get("d_centroid_hz", 0.0), 0),
+                "d_centroid_hz": centroid_hz(v),
             }
             for p, v in worst[:3]
         ],
@@ -169,15 +174,18 @@ def rate_rows(programs: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 if rows
                 else 0.0,
                 "median_abs_centroid_hz": round(
-                    statistics.median([abs(v.get("d_centroid_hz", 0.0)) for _, v in rows]), 1
+                    statistics.median(
+                        [abs(v["d_centroid_hz"]) for _, v in rows if "d_centroid_hz" in v]
+                    ),
+                    1,
                 )
-                if rows
-                else 0.0,
+                if any("d_centroid_hz" in v for _, v in rows)
+                else None,
                 "worst": [
                     {
                         "entry": p["entry"],
                         "d_rms_db": round(rms_delta(v), 2),
-                        "d_centroid_hz": round(v.get("d_centroid_hz", 0.0), 0),
+                        "d_centroid_hz": centroid_hz(v),
                     }
                     for p, v in flagged[:5]
                 ],
