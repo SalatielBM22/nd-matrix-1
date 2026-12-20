@@ -26,6 +26,12 @@ pub enum PianoEdit {
     Timbre(PianoTimbre),
     /// KB TOUCH, applied to both layers (host `piano_touch` is global).
     Touch(VelocityTouch),
+    /// PIANO SELECT type of one layer (Modern UI focus; host `pianox_type_{n}` override).
+    LayerCategory { layer: u8, category: PianoCategory },
+    /// TIMBRE of one layer (host `pianox_timbre_{n}` override).
+    LayerTimbre { layer: u8, timbre: PianoTimbre },
+    /// KB TOUCH of one layer (host `pianox_touch_{n}` override).
+    LayerTouch { layer: u8, touch: VelocityTouch },
     /// STRING RES, applied to both layers.
     StringRes(bool),
     /// PED NOISE, applied to both layers.
@@ -104,6 +110,9 @@ impl PianoEdit {
                 engine.piano_a.touch = t;
                 engine.piano_b.touch = t;
             }
+            Self::LayerCategory { layer, category } => layer_mut(engine, layer).category = category,
+            Self::LayerTimbre { layer, timbre } => layer_mut(engine, layer).timbre = timbre,
+            Self::LayerTouch { layer, touch } => layer_mut(engine, layer).touch = touch,
             Self::StringRes(on) => {
                 engine.piano_a.string_resonance_enabled = on;
                 engine.piano_b.string_resonance_enabled = on;
@@ -142,6 +151,34 @@ mod tests {
 
     fn eng() -> Stage4Engine {
         Stage4Engine::new(48_000.0)
+    }
+
+    #[test]
+    fn type_timbre_and_touch_target_one_layer() {
+        let mut e = eng();
+        let (cat, tim, tch) = (e.piano_a.category, e.piano_a.timbre, e.piano_a.touch);
+        PianoEdit::LayerCategory {
+            layer: 1,
+            category: PianoCategory::Clav,
+        }
+        .apply(&mut e);
+        PianoEdit::LayerTimbre {
+            layer: 1,
+            timbre: PianoTimbre::Dyno2,
+        }
+        .apply(&mut e);
+        PianoEdit::LayerTouch {
+            layer: 1,
+            touch: VelocityTouch::Heavy,
+        }
+        .apply(&mut e);
+        assert_eq!(e.piano_b.category, PianoCategory::Clav);
+        assert_eq!(e.piano_b.timbre, PianoTimbre::Dyno2);
+        assert_eq!(e.piano_b.touch, VelocityTouch::Heavy);
+        assert_eq!(
+            (e.piano_a.category, e.piano_a.timbre, e.piano_a.touch),
+            (cat, tim, tch)
+        );
     }
 
     #[test]
