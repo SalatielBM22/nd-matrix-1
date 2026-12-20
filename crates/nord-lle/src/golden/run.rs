@@ -322,6 +322,24 @@ pub fn replay(
     out: &Outcome,
     kind: BusKind,
 ) -> Result<BTreeMap<String, StreamDigest>, String> {
+    replay_with_sy_layers(
+        world,
+        sc,
+        out,
+        kind,
+        nord_sharc::runner::lle_system::sy_layers_enabled(),
+    )
+}
+
+/// Like [`replay`], with the opt-in SY layer B/C port routes (`NS4_LLE_SY_LAYERS=1`) passed
+/// explicitly so tests do not mutate process-global environment variables.
+pub(crate) fn replay_with_sy_layers(
+    world: &dyn World,
+    sc: &Scenario,
+    out: &Outcome,
+    kind: BusKind,
+    sy_layers: bool,
+) -> Result<BTreeMap<String, StreamDigest>, String> {
     let nodes = world.send_nodes(sc)?;
     if nodes.len() != out.names.len() {
         return Err(format!(
@@ -333,7 +351,7 @@ pub fn replay(
     let routes = world.build(sc)?.routes;
     let mut taps = Vec::new();
     let mut flash = world.smp_flash(sc);
-    let nodes = nodes
+    let mut nodes = nodes
         .into_iter()
         .zip(out.names.iter().zip(&out.posts))
         .map(|(n, (name, posts))| {
@@ -348,19 +366,45 @@ pub fn replay(
             Ok(Box::new(tap) as Box<dyn BusNode + Send>)
         })
         .collect::<Result<Vec<_>, String>>()?;
+    let sy_fx = if sy_layers {
+        let sy = out.names.iter().position(|n| n == "sy");
+        let fx1 = out.names.iter().position(|n| n == "fx1");
+        sy.zip(fx1)
+    } else {
+        None
+    };
     let host = match kind {
         BusKind::Single => {
             let plain: Vec<Box<dyn BusNode>> = nodes.into_iter().map(|n| n as _).collect();
             let mut b = AudioBus::new(plain, routes)?;
+            if let Some((sy, fx1)) = sy_fx {
+                nord_sharc::runner::lle_system::enable_sy_layer_routes(
+                    &mut b,
+                    &out.names,
+                    &out.names[sy],
+                    &out.names[fx1],
+                )?;
+            }
             b.run(u32::try_from(out.bus_ticks).map_err(|e| e.to_string())?)?;
             b.host.clone()
         }
         BusKind::Threads(n) => {
+            let port_routes = if let Some((sy, fx1)) = sy_fx {
+                if !nodes[sy].set_layer_ports(true) {
+                    return Err(format!(
+                        "sy layer routes: {:?} is not an SY node",
+                        out.names[sy]
+                    ));
+                }
+                nord_sharc::runner::lle_system::sy_layer_routes(sy, fx1).to_vec()
+            } else {
+                Vec::new()
+            };
             let cfg = Config {
                 placement: Placement::Threads(n),
                 ..Config::default()
             };
-            let mut b = ThreadedBus::new(nodes, routes, cfg)?;
+            let mut b = ThreadedBus::new_with_port_routes(nodes, routes, &port_routes, cfg)?;
             b.run(u32::try_from(out.bus_ticks).map_err(|e| e.to_string())?)?;
             b.host.clone()
         }
@@ -428,5 +472,198 @@ mod tests {
         let base = run_engine(&SynthWorld, sc, 80, EngineTiers::BASELINE).unwrap();
         assert_eq!(base.uop_share, 0.0);
         assert_eq!(base.pin, o.pin, "and the pin is the same");
+    }
+
+    #[test]
+    fn replay_routes_sy_layer_b_and_c_to_fx1_when_enabled() {
+        use nord_sharc::runner::audio_bus::{Dest, Frame, Route};
+        use nord_sharc::runner::audio_bus_node::{LAYER_B_FX_PORT, LAYER_C_FX_PORT};
+        use nord_sharc::runner::audio_bus_sy::{SY_LAYER_B_PORT, SY_LAYER_C_PORT};
+
+        struct FakeSy {
+            layer_ports: bool,
+            b: Vec<Frame>,
+            c: Vec<Frame>,
+        }
+        impl BusNode for FakeSy {
+            fn in_frames(&self) -> usize {
+                0
+            }
+            fn run_pass(&mut self, _: &[Frame]) -> Result<Vec<Frame>, String> {
+                if self.layer_ports {
+                    self.b = vec![[0.25, -0.25]];
+                    self.c = vec![[0.5, -0.5]];
+                } else {
+                    self.b.clear();
+                    self.c.clear();
+                }
+                Ok(vec![[0.0, 0.0]])
+            }
+            fn port_output(&self, port: u32) -> &[Frame] {
+                match port {
+                    SY_LAYER_B_PORT => &self.b,
+                    SY_LAYER_C_PORT => &self.c,
+                    _ => &[],
+                }
+            }
+            fn set_layer_ports(&mut self, on: bool) -> bool {
+                self.layer_ports = on;
+                true
+            }
+        }
+        struct FakeFx;
+        impl BusNode for FakeFx {
+            fn in_frames(&self) -> usize {
+                1
+            }
+            fn run_pass(&mut self, input: &[Frame]) -> Result<Vec<Frame>, String> {
+                Ok(input.to_vec())
+            }
+            fn run_pass_with_ports(
+                &mut self,
+                input: &[Frame],
+                ports: &[(u32, &[Frame])],
+            ) -> Result<Vec<Frame>, String> {
+                let mut out = input[0];
+                for &(id, frames) in ports {
+                    let g = match id {
+                        LAYER_B_FX_PORT => 1.0,
+                        LAYER_C_FX_PORT => 2.0,
+                        _ => 0.0,
+                    };
+                    out[0] += g * frames[0][0];
+                    out[1] += g * frames[0][1];
+                }
+                Ok(vec![out])
+            }
+        }
+        struct SilentArm;
+        impl crate::arm::ArmHost for SilentArm {
+            fn tick(&mut self) -> Result<(), String> {
+                Ok(())
+            }
+            fn take_messages(&mut self, _: &mut Vec<nord_arm::machine::system::Message>) {}
+            fn midi(&mut self, _: &[u8]) {}
+        }
+        struct LayerWorld;
+        impl World for LayerWorld {
+            fn label(&self) -> String {
+                "layer-world".into()
+            }
+            fn fingerprint(&self, _: &Scenario) -> u64 {
+                0
+            }
+            fn build(&self, _: &Scenario) -> Result<Built, String> {
+                Ok(Built {
+                    arm: Box::new(SilentArm),
+                    chips: TieredChips {
+                        chips: vec![],
+                        handles: vec![],
+                    },
+                    routes: vec![
+                        Route {
+                            from: 0,
+                            to: Dest::Node(1),
+                            gain: 1.0,
+                        },
+                        Route {
+                            from: 1,
+                            to: Dest::Host,
+                            gain: 1.0,
+                        },
+                    ],
+                })
+            }
+            fn send_nodes(&self, _: &Scenario) -> Result<Vec<Box<dyn BusNode + Send>>, String> {
+                Ok(vec![
+                    Box::new(FakeSy {
+                        layer_ports: false,
+                        b: Vec::new(),
+                        c: Vec::new(),
+                    }),
+                    Box::new(FakeFx),
+                ])
+            }
+        }
+        let sc = find("idle").unwrap();
+        let make_out = |sy_layers: bool| {
+            let chips = vec![
+                ChipNode {
+                    comm: crate::engine::SY_COMM,
+                    core: 0,
+                    name: "sy".into(),
+                    node: Box::new(FakeSy {
+                        layer_ports: false,
+                        b: Vec::new(),
+                        c: Vec::new(),
+                    }),
+                },
+                ChipNode {
+                    comm: crate::engine::FX_COMM,
+                    core: 1,
+                    name: "fx1".into(),
+                    node: Box::new(FakeFx),
+                },
+            ];
+            let (chips, taps) = tap_chips(chips);
+            let routes = LayerWorld.build(sc).unwrap().routes;
+            let mut e = LleEngine::new_with_sy_layers(
+                SilentArm,
+                chips,
+                routes,
+                Precision::Exact,
+                sy_layers,
+            )
+            .unwrap();
+            for _ in 0..8 {
+                e.step().unwrap();
+            }
+            let names = e.node_names().to_vec();
+            let caps: Vec<_> = taps.iter().map(Shared::snapshot).collect();
+            let host = e.host().clone();
+            let mut streams: BTreeMap<String, StreamDigest> = names
+                .iter()
+                .cloned()
+                .zip(caps.iter().map(|c| c.out))
+                .collect();
+            streams.insert(
+                "host".into(),
+                StreamDigest::of_stereo(&host.left, &host.right),
+            );
+            Outcome {
+                pin: ScenarioPin {
+                    images: 0,
+                    state: e.digest(),
+                    streams,
+                },
+                names,
+                posts: caps.into_iter().map(|c| c.posts).collect(),
+                bus_ticks: e.bus.tick,
+                host,
+                frames: Vec::new(),
+                uop_share: 0.0,
+                node_runs: Vec::new(),
+                sb_enters: None,
+                native_active: None,
+            }
+        };
+        let off = make_out(false);
+        let on = make_out(true);
+        assert!(off.pin.streams["host"].silent());
+        assert!(!on.pin.streams["host"].silent());
+        for kind in [BusKind::Single, BusKind::Threads(1), BusKind::Threads(2)] {
+            assert_eq!(
+                replay_with_sy_layers(&LayerWorld, sc, &off, kind, false).unwrap(),
+                off.pin.streams,
+                "off {}",
+                kind.label()
+            );
+            assert_eq!(
+                replay_with_sy_layers(&LayerWorld, sc, &on, kind, true).unwrap(),
+                on.pin.streams,
+                "on {}",
+                kind.label()
+            );
+        }
     }
 }

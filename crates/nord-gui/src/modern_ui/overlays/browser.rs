@@ -692,6 +692,8 @@ pub fn render_preset_browser(
             if let Some((model, b3_bass, title)) = load_organ_model {
                 state.organ_model = model;
                 state.organ_ui.b3_bass = b3_bass;
+                modern.organ_view_b.model = model;
+                modern.organ_view_b.b3_bass = b3_bass;
                 audio.send_command(AudioCommand::Organ(OrganEdit::Model { model, b3_bass }));
                 modern.dirty = true;
                 modern.show_toast(format!("Selected {title}"), now);

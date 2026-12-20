@@ -3,12 +3,14 @@
 use super::config::Config;
 use super::fifo::FrameFifo;
 use super::ring::FrameRing;
-use crate::runner::audio_bus::{BusNode, Dest, Frame, NodeLevels, Route};
+use crate::runner::audio_bus::{BusNode, Dest, Frame, NodeLevels, PortRoute, Route};
 use std::collections::BTreeMap;
 
 /// One route of the bus with its ring.
 pub struct Edge {
     pub from: usize,
+    /// Auxiliary output port read on `from` (`None` reads the node's main pass output).
+    pub from_port: Option<u32>,
     pub to: Dest,
     pub gain: f32,
     pub ring: FrameRing,
@@ -67,6 +69,8 @@ pub struct NodeSlot {
     pub inputs: Vec<usize>,
     /// Outbound routes of this node, in route order.
     pub outputs: Vec<usize>,
+    /// Outbound auxiliary port routes of this node, in route order.
+    pub port_outputs: Vec<usize>,
     pub underruns: u64,
     pub levels: NodeLevels,
     /// Host time spent in this node's passes, nanoseconds (a measurement).
@@ -84,14 +88,36 @@ pub struct Wiring {
 }
 
 /// Checks the routes (the messages of the single-thread bus) and builds the wiring.
+#[cfg(test)]
 pub fn build(
     nodes: Vec<Box<dyn BusNode + Send>>,
     routes: &[Route],
     cfg: &Config,
 ) -> Result<Wiring, String> {
+    build_with_port_routes(nodes, routes, &[], cfg)
+}
+
+/// Checks `routes` and auxiliary `port_routes` and builds the wiring.
+pub fn build_with_port_routes(
+    nodes: Vec<Box<dyn BusNode + Send>>,
+    routes: &[Route],
+    port_routes: &[PortRoute],
+    cfg: &Config,
+) -> Result<Wiring, String> {
     let n = nodes.len();
     for r in routes {
         let bad = |i: usize| format!("route {r:?}: node {i} does not exist ({n} nodes)");
+        if r.from >= n {
+            return Err(bad(r.from));
+        }
+        if let Some(t) = r.to.node() {
+            if t >= n {
+                return Err(bad(t));
+            }
+        }
+    }
+    for r in port_routes {
+        let bad = |i: usize| format!("port route {r:?}: node {i} does not exist ({n} nodes)");
         if r.from >= n {
             return Err(bad(r.from));
         }
@@ -114,10 +140,18 @@ pub fn build(
         .iter()
         .map(|r| Edge {
             from: r.from,
+            from_port: None,
             to: r.to,
             gain: r.gain,
             ring: FrameRing::new(ring_slots, cfg.slot_frames),
         })
+        .chain(port_routes.iter().map(|r| Edge {
+            from: r.from,
+            from_port: Some(r.from_port),
+            to: r.to,
+            gain: r.gain,
+            ring: FrameRing::new(ring_slots, cfg.slot_frames),
+        }))
         .collect();
     let mut deps = vec![Vec::new(); groups.len()];
     for e in &edges {
@@ -156,7 +190,12 @@ pub fn build(
                 inputs: (0..edges.len())
                     .filter(|&e| edges[e].to.node() == Some(i))
                     .collect(),
-                outputs: (0..edges.len()).filter(|&e| edges[e].from == i).collect(),
+                outputs: (0..edges.len())
+                    .filter(|&e| edges[e].from == i && edges[e].from_port.is_none())
+                    .collect(),
+                port_outputs: (0..edges.len())
+                    .filter(|&e| edges[e].from == i && edges[e].from_port.is_some())
+                    .collect(),
                 underruns: 0,
                 levels: NodeLevels::default(),
                 ns: 0,
@@ -192,12 +231,14 @@ pub(super) mod fixtures {
         let edges = vec![
             Edge {
                 from: 0,
+                from_port: None,
                 to: Dest::Node(1),
                 gain: 1.0,
                 ring: FrameRing::new(3, 4),
             },
             Edge {
                 from: 1,
+                from_port: None,
                 to: Dest::Host,
                 gain: 1.0,
                 ring: FrameRing::new(3, 4),
@@ -214,6 +255,7 @@ pub(super) mod fixtures {
             port_inputs: Vec::new(),
             inputs,
             outputs,
+            port_outputs: Vec::new(),
             underruns: 0,
             levels: NodeLevels::default(),
             ns: 0,

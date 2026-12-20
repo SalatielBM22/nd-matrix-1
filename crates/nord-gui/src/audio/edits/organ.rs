@@ -25,6 +25,13 @@ pub enum OrganEdit {
     Octave { layer: u8, shift: i8 },
     /// ORGAN MODEL selector (six LEDs): model plus the B3 Bass flavour, both layers.
     Model { model: OrganModel, b3_bass: bool },
+    /// ORGAN MODEL of one layer only (Modern UI focus; host `organy_model_{n}`, the per-layer
+    /// override of `organ_model`) plus that layer's B3 Bass flavour.
+    LayerModel {
+        layer: u8,
+        model: OrganModel,
+        b3_bass: bool,
+    },
     /// Vibrato/Chorus type of one layer; `Off` when the layer's VIB/CHORUS ON is off.
     Scanner { layer: u8, mode: ScannerMode },
     /// Rotary speed button. With STOP MODE the slow position is the brake (manual p.53), so the
@@ -110,6 +117,15 @@ impl OrganEdit {
                     l.b3_bass_mode = b3_bass;
                 }
             }
+            OrganEdit::LayerModel {
+                layer,
+                model,
+                b3_bass,
+            } => {
+                let l = layer_mut(engine, layer);
+                l.model = model;
+                l.b3_bass_mode = b3_bass;
+            }
             OrganEdit::Scanner { layer, mode } => {
                 layer_mut(engine, layer).scanner_mode = mode;
             }
@@ -194,6 +210,22 @@ mod tests {
         }
         .apply(&mut e);
         assert_eq!(e.organ_a.octave_shift, -2);
+    }
+
+    #[test]
+    fn layer_model_changes_one_layer_only() {
+        let mut e = engine();
+        let before = e.organ_a.model;
+        OrganEdit::LayerModel {
+            layer: 1,
+            model: OrganModel::Vox,
+            b3_bass: true,
+        }
+        .apply(&mut e);
+        assert_eq!(e.organ_b.model, OrganModel::Vox);
+        assert!(e.organ_b.b3_bass_mode);
+        assert_eq!(e.organ_a.model, before);
+        assert!(!e.organ_a.b3_bass_mode);
     }
 
     #[test]

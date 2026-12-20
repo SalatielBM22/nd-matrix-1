@@ -20,6 +20,7 @@ pub mod persist;
 pub mod program_mirror;
 pub mod shortcuts;
 pub mod state;
+pub mod synth_tabs;
 pub mod synth_view;
 pub mod theme;
 pub mod widgets;
