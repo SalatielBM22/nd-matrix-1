@@ -3670,9 +3670,9 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Alternatives:** wait for a live return layer and the real mix stage (not understood yet); patch the arp position in the harness as `tools/arm_arp_events.py` does (not available in the Rust engine).
 - **Impact:** `crates/nord-arm/src/machine/{hooks,dsp_return}.rs`, `crates/nord-lle/src/{arm,engine,return_feed}.rs`, `crates/nord-sharc/src/runner/{audio_bus,audio_bus_node,audio_bus_voice}.rs`, `lle_engine_run`, [lle-engine](specs/lle-engine.md).
 
-### D344. Honor opt-in `NS4_LLE_SY_LAYERS` in `lle_golden` bus replays and firmware fingerprint
+### D350. Honor opt-in `NS4_LLE_SY_LAYERS` in `lle_golden` bus replays and firmware fingerprint
 
-- **Status:** proposed 2026-12-20 (renumber on merge; D341 is the highest on `origin/main`, D342 and D343 are used by open PRs #980 and #982). No default changes.
+- **Status:** proposed 2026-12-20 (renumber on merge; D344 is used by PR #986 and D349 by PR #987). No default changes.
 - **Decided by:** bean `ns4-qers` investigation and fix (opt-in only).
 - **Context:** D310 added `NS4_LLE_SY_LAYERS=1` to route SY frame words 2..5 (layers B and C) into FX1 `+0x08` and `+0x10`. `LleEngine::new` honored the flag, so `lle_golden` `run_engine` drove `fx1` and `host` on layer B/C SAMPLE programs (`e_Glass_Pad`: `peak=3b27ca62`, ~`0.002560`), while `golden/run.rs::replay` built `AudioBus` and `ThreadedBus` without the port routes (every replay row reported `DIFFERS` with silence) and `golden/fw.rs::fingerprint` omitted the flag.
 - **Decision:** (1) Add auxiliary `PortRoute` support (`from_port: Option<u32>` on `Edge`, `port_outputs` on `NodeSlot`, `ThreadedBus::new_with_port_routes`) to `ThreadedBus` using a shared `push_edge` helper; `ThreadedBus::new` delegates with `&[]`. (2) Extract `golden/run.rs::replay_with_sy_layers` (called by `replay` with `sy_layers_enabled()`) to enable SY layer B/C routes on both `AudioBus` (`enable_sy_layer_routes`) and `ThreadedBus` (`set_layer_ports(true)` + `new_with_port_routes`). (3) Extract `golden/fw.rs::fingerprint_with_sy_layers` (called by `World::fingerprint` with `sy_layers_enabled()`) and append `b"sy layers"` when enabled so pins cannot collide with default runs.
