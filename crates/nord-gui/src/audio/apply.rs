@@ -15,6 +15,13 @@ pub fn apply_audio_command(cmd: AudioCommand, engine: &mut Stage4Engine, master_
         AudioCommand::SwapState(s) => s.apply(engine),
         AudioCommand::Midi(ev) => engine.handle_midi(ev),
         AudioCommand::Keyboard(ev) => engine.handle_keyboard_midi(ev),
+        AudioCommand::SendProgramChange {
+            bank_msb,
+            bank_lsb,
+            program,
+        } => {
+            engine.send_program_change(bank_msb, bank_lsb, program);
+        }
         AudioCommand::SetMasterVolume(v) => *master_vol = v.clamp(0.0, 1.0),
         AudioCommand::SetDrawbars(d) => engine.organ_a.drawbars = d,
         AudioCommand::SetOrganModel(m) => {

@@ -36,6 +36,7 @@ pub mod load;
 pub mod node;
 pub mod panel_seq;
 pub mod piano_bind_at;
+pub mod return_feed;
 pub mod route;
 pub mod sample_bind;
 pub mod sample_bind_at;

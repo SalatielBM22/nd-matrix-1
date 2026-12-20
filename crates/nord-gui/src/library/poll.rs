@@ -49,8 +49,27 @@ impl BackupLibraryState {
         }
     }
 
+    /// Applies the Program Change received on the Global channel and the Program Up / Down
+    /// presses of the pedals (`HostRequests`, posted by the audio thread).
+    fn poll_host_requests(&mut self, panel: &mut Stage4PanelState, audio: &AudioHandle) {
+        let cell = audio.telemetry().cell();
+        let mailbox = cell.requests();
+        if let Some(req) = mailbox.take_program() {
+            for cmd in panel.program_ui.apply_program_change(req) {
+                audio.send_command(cmd);
+            }
+        }
+        let step = mailbox.take_step();
+        if step != 0 {
+            for cmd in panel.program_ui.step_program(step) {
+                audio.send_command(cmd);
+            }
+        }
+    }
+
     /// Polls decoded results from background threads and dispatches them to `AudioHandle` and `Stage4PanelState`.
     pub fn poll_results(&mut self, panel: &mut Stage4PanelState, audio: &AudioHandle) {
+        self.poll_host_requests(panel, audio);
         self.sync_program_panel(panel, audio);
         while let Ok(outcome) = self.result_rx.try_recv() {
             self.pending_jobs = self.pending_jobs.saturating_sub(1);
@@ -180,6 +199,27 @@ impl BackupLibraryState {
 mod tests {
     use super::*;
     use crate::panel::FwMessage;
+
+    #[test]
+    fn host_requests_move_the_program_area_and_send_the_commands() {
+        use nord_core::engine::ProgramRequest;
+        let mut lib = BackupLibraryState::new();
+        let (audio, _rx) = AudioHandle::new();
+        let mut panel = Stage4PanelState::default();
+        let cell = audio.telemetry().cell();
+        cell.requests().post_program(ProgramRequest {
+            bank_msb: 0,
+            bank_lsb: 1,
+            program: 4,
+            bank_selected: true,
+        });
+        lib.poll_results(&mut panel, &audio);
+        assert_eq!(panel.program_ui.loc.index(), 128 + 4);
+        cell.requests().post_step(2);
+        cell.requests().post_step(-1);
+        lib.poll_results(&mut panel, &audio);
+        assert_eq!(panel.program_ui.loc.index(), 128 + 5, "net +1 step");
+    }
 
     #[test]
     fn test_program_panel_receives_names_and_its_requests_are_run() {

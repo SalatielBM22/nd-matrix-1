@@ -7,6 +7,7 @@ use super::ids::NO_CLOCK;
 use super::mod_touch::{keep, Touch};
 use crate::panel::param_hint::fmt;
 use crate::panel::prelude::Stage4PanelState;
+use nord_core::fx::{mod1_rate_after_type_change, mod1_rate_range, Mod1Type};
 use crate::panel::ui_state::fx::{next_supported, ChainUi, Unit, MOD1, MOD2, MST_LABELS};
 use nord_panel::behaviour::Trigger;
 
@@ -73,8 +74,17 @@ fn view(c: &mut ChainUi, unit: Unit) -> View<'_> {
     }
 }
 
+/// RATE knob range of the unit: Mod 1 follows the selected type (Ring Mod is a carrier pitch).
+fn rate_range(c: &ChainUi, s: &Spec) -> (f32, f32) {
+    match s.unit {
+        Unit::Mod1 => mod1_rate_range(c.mod1_selected()),
+        _ => s.rate_range,
+    }
+}
+
 fn unit(f: &mut Fx, st: &mut Stage4PanelState, slot: usize, s: &Spec) {
     let mut touch = Touch::default();
+    let rate_range = rate_range(&st.fx_ui.chains[slot], s);
     {
         let mut v = view(&mut st.fx_ui.chains[slot], s.unit);
         let on_rect = f.rect(s.on);
@@ -111,7 +121,17 @@ fn unit(f: &mut Fx, st: &mut Stage4PanelState, slot: usize, s: &Spec) {
         );
         match f.button(s.selector, sel_rect, *v.on, true, &tip) {
             Some(Trigger::Primary) => {
-                *v.sel = (s.next)(*v.sel);
+                let next = (s.next)(*v.sel);
+                if s.unit == Unit::Mod1 {
+                    // The knob keeps its position when the range changes (RM: 20 Hz..2 kHz).
+                    let ty = |i: usize| MOD1[i.min(5)].engine.unwrap_or(Mod1Type::Off);
+                    let r = mod1_rate_after_type_change(ty(*v.sel), ty(next), *v.rate);
+                    if r != *v.rate {
+                        *v.rate = r;
+                        touch.add(Touch::RATE);
+                    }
+                }
+                *v.sel = next;
                 touch.add(Touch::TYPE);
             }
             Some(Trigger::Shifted) => match (&mut v.ped, v.has_ped) {
@@ -170,7 +190,7 @@ fn unit(f: &mut Fx, st: &mut Stage4PanelState, slot: usize, s: &Spec) {
                 f.name(s.rate, MST_LABELS[*mst]);
             }
             _ => {
-                let mut n = to_log(*v.rate, s.rate_range.0, s.rate_range.1);
+                let mut n = to_log(*v.rate, rate_range.0, rate_range.1);
                 let tip = if v.auto_wah {
                     format!(
                         "A-WAH SENS: sensitivity and range of the envelope follower ({:.2})",
@@ -183,7 +203,7 @@ fn unit(f: &mut Fx, st: &mut Stage4PanelState, slot: usize, s: &Spec) {
                     )
                 };
                 if f.knob(s.rate, &mut n, (0.0, 1.0), &tip, None) {
-                    *v.rate = from_log(n, s.rate_range.0, s.rate_range.1);
+                    *v.rate = from_log(n, rate_range.0, rate_range.1);
                     touch.add(Touch::RATE);
                     let text = if v.auto_wah {
                         format!("Sens {:.2}", *v.rate)

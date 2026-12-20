@@ -23,6 +23,20 @@ pub struct Args {
     pub budget: Option<TickBudget>,
     pub delivery: bool,
     pub trace_smp_voice: bool,
+    /// `--probe NODE:ADDR:COUNT`, repeatable (`dm_probe.rs`).
+    pub probes: Vec<super::dm_probe::Probe>,
+    /// `--master-clock`: feeds PNO core 1's Master Clock position to the ARM's SPI reads
+    /// (`nord_lle::return_feed`), so a layer arpeggiator steps.
+    pub master_clock: bool,
+    /// `--synth-tap`: adds the synth voice channel records of `pno2` and `org2` to their output
+    /// (`nord_sharc::runner::audio_bus_voice`).
+    pub synth_tap: bool,
+    /// `--arm-count ADDR`, repeatable: call counters at ARM function entries.
+    pub arm_counts: Vec<u32>,
+    /// `--return-log N`: records the first N DSP-to-ARM SPI reads (`DspReturn::log`).
+    pub return_log: usize,
+    /// `--arm-peek ADDR[>OFF...][:COUNT]`, repeatable (`arm_peek.rs`).
+    pub arm_peeks: Vec<super::arm_peek::Peek>,
     pub input: InputMode,
 }
 
@@ -112,6 +126,12 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
         budget: None,
         delivery: false,
         trace_smp_voice: false,
+        probes: Vec::new(),
+        master_clock: false,
+        synth_tap: false,
+        arm_counts: Vec::new(),
+        return_log: 0,
+        arm_peeks: Vec::new(),
         input: InputMode::default(),
     };
     let mut it = args.iter();
@@ -130,6 +150,14 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
             "--tick-budget" => a.budget = Some(val()?.parse()?),
             "--delivery" => a.delivery = true,
             "--trace-smp-voice" => a.trace_smp_voice = true,
+            "--arm-peek" => a.arm_peeks.push(super::arm_peek::parse(&val()?)?),
+            "--synth-tap" => a.synth_tap = true,
+            "--master-clock" => a.master_clock = true,
+            "--arm-count" => a.arm_counts.push(super::arm_peek::parse(&val()?)?.start),
+            "--return-log" => {
+                a.return_log = val()?.parse().map_err(|e| format!("--return-log: {e}"))?
+            }
+            "--probe" => a.probes.push(super::dm_probe::parse(&val()?)?),
             "--input-mode" => {
                 let v = val()?;
                 a.input = InputMode::parse(&v)
@@ -154,6 +182,9 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
     if a.no_arm && a.sample.is_set() {
         return Err("--sample needs the ARM (drop --no-arm)".into());
     }
+    if a.no_arm && a.master_clock {
+        return Err("--master-clock needs the ARM (drop --no-arm)".into());
+    }
     a.tier.check()?;
     a.events.sort_by_key(|e| e.0);
     a.dsp_messages.sort_by_key(|e| e.0);
@@ -176,6 +207,13 @@ mod tests {
         let v = |s: &[&str]| s.iter().map(|x| x.to_string()).collect::<Vec<_>>();
         assert!(parse(&v(&["--dir", "d", "--no-arm", "--volume", "127"])).is_err());
         assert!(parse(&v(&["--dir", "d", "--volume", "127"])).is_ok());
+    }
+
+    #[test]
+    fn master_clock_conflicts_with_no_arm() {
+        let v = |s: &[&str]| s.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        assert!(parse(&v(&["--dir", "d", "--no-arm", "--master-clock"])).is_err());
+        assert!(parse(&v(&["--dir", "d", "--master-clock"])).is_ok());
     }
 
     #[test]

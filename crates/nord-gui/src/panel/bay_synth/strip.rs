@@ -72,14 +72,14 @@ fn layer_pad(
     if let Some((sid, legend)) = sub {
         sui.mark(sid);
         let why = unsupported_reason(sid);
-        let lit = if i == 0 { sui.sustped } else { sui.pstick };
+        let lit = if i == 0 { sui.sustped } else { sui.pstick_on() };
         let col = match (why.is_some(), lit) {
             (true, _) => legend_dim(),
             (false, true) => LED_AMBER,
             (false, false) => LEGEND,
         };
         let text = if i == 1 && lit {
-            format!("{legend} {}", sui.pstick_range)
+            format!("{legend} {}", sui.pstick_range_now())
         } else {
             legend.to_string()
         };
@@ -100,7 +100,7 @@ fn layer_pad(
                 } else {
                     format!(
                         "pitch stick, bend range {} semitones (Shift+wheel changes it)",
-                        sui.pstick_range
+                        sui.pstick_range_now()
                     )
                 }
             ));

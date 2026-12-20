@@ -105,6 +105,7 @@ mod fw_words;
 mod master;
 mod master_iir;
 mod mod1_dynamic;
+mod mod1_rate;
 mod mod2_spin;
 mod modulation;
 mod reverb;
@@ -261,6 +262,10 @@ pub use fw_rvb_wrap::{mix2 as fw_rvb_mix2, FwRvbWrap};
 pub use fw_rvbm::{FwReverbMulti, FwReverbMultiF32};
 pub use fw_tone_stack::{ctx as fw_tone_stack_ctx, FwToneStack2, FwToneStack4};
 pub use master::MasterBus;
+pub use mod1_rate::{
+    mod1_rate_after_type_change, mod1_rate_hz_of_norm, mod1_rate_norm_of_hz, mod1_rate_range,
+    MOD1_LFO_RATE_RANGE_HZ, RING_MOD_CARRIER_RANGE_HZ,
+};
 pub use tables::*;
 pub use types::*;
 
@@ -626,7 +631,7 @@ impl LayerFxChain {
     pub fn apply_morph(&mut self, ctrl: &MorphControllers) {
         let m = &self.morph;
         if morph_active(&m.mod1_rate) {
-            self.mod1_rate_hz = 0.1 + m.mod1_rate.evaluate(ctrl) * 14.9;
+            self.mod1_rate_hz = mod1_rate_hz_of_norm(self.mod1_type, m.mod1_rate.evaluate(ctrl));
         }
         if morph_active(&m.mod1_amount) {
             self.mod1_amount = m.mod1_amount.evaluate(ctrl);

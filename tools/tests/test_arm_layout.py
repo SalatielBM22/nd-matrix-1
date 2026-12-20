@@ -255,3 +255,64 @@ def test_real_images_give_the_reference_addresses(var, expected):
     if not path or not Path(path).is_file():
         pytest.skip(f"{var} not set")
     assert al.resolve(Path(path).read_bytes()).fields == expected
+
+
+def test_translate_value_rewrites_addresses_inside_plain_containers():
+    t = {0xC000_1000: 0xC000_2000, 0xC000_3000: None}
+    assert al.translate_value(0xC000_1000, t) == 0xC000_2000
+    assert al.translate_value(0xC000_3000, t) == 0xC000_3000  # no equivalent: unchanged
+    assert al.translate_value(True, t) is True
+    assert al.translate_value((0xC000_1000, [0xC000_1000], "x"), t) == (
+        0xC000_2000,
+        [0xC000_2000],
+        "x",
+    )
+    assert al.translate_value({0xC000_1000: {0xC000_1000}}, t) == {0xC000_2000: {0xC000_2000}}
+
+
+def test_translate_modules_changes_once_and_reports_unmapped_names():
+    import types
+
+    t = {0xC000_1000: 0xC000_2000, 0xC000_3000: None}
+    mod = types.ModuleType("arm_fake")
+    mod.HOOK = 0xC000_1000
+    mod.TABLE = {"a": 0xC000_3000}
+    mod.NAME = "x"
+    changed, stale = al.translate_modules({"arm_fake": mod}, t)
+    assert (changed, stale) == (1, ["arm_fake.TABLE"])
+    assert mod.HOOK == 0xC000_2000
+    mod.HOOK = 0xC000_1000  # a second bind must not translate a module twice
+    assert al.translate_modules({"arm_fake": mod}, t) == (0, [])
+    assert mod.HOOK == 0xC000_1000
+
+
+def test_committed_legacy_map_agrees_with_the_hand_checked_v168_layout():
+    t = al.load_legacy_map()
+    assert t[al.V166_FLOW_CONTROL] == 0xC006_CA94  # Layout::V168.flow_control (known.rs)
+    pairs = {
+        0xC055_B150: 0xC055_B4F0,  # port_object_ptr
+        0xC024_1C58: 0xC024_1FC0,  # dsp_download
+        0xC008_0314: 0xC008_0368,  # logger
+        0xC001_B67C: 0xC001_B6EC,  # event_insert
+    }
+    for old, new in pairs.items():
+        assert t[old] == new, hex(old)
+
+
+def test_translate_modules_reaches_default_arguments_of_functions_and_methods():
+    t = {0xC000_1000: 0xC000_2000}
+    mod = types.ModuleType("arm_fake2")
+
+    def fn(base=0xC000_1000, *, other=0xC000_1000, n=5):  # noqa: ANN001
+        return base, other, n
+
+    class Box:
+        def method(self, at=0xC000_1000):  # noqa: ANN001
+            return at
+
+    fn.__module__ = Box.__module__ = Box.method.__module__ = "arm_fake2"
+    mod.fn, mod.Box = fn, Box
+    changed, _ = al.translate_modules({"arm_fake2": mod}, t)
+    assert changed == 3
+    assert fn() == (0xC000_2000, 0xC000_2000, 5)
+    assert Box().method() == 0xC000_2000

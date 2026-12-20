@@ -43,6 +43,18 @@ impl LayerFxChain {
         FwReverbMulti::TYPES.contains(&t).then_some(t)
     }
 
+    /// CHORALE (manual p.52-53) is on: the `Chorale` colour of the host / older callers, or the
+    /// type variation of Stage, Hall and Cathedral (the `.ns4p` stores it as the type bit, apart
+    /// from the colour bits 403-404, so it combines with BRIGHT and DARK).
+    pub(super) fn reverb_chorale(&self) -> bool {
+        self.reverb_color == ReverbColor::Chorale
+            || (self.reverb_variation
+                && matches!(
+                    self.reverb_model,
+                    ReverbModel::Stage | ReverbModel::Hall | ReverbModel::Cathedral
+                ))
+    }
+
     /// The `kRvbColor` value of the engine colour: Normal 0, Dark 1, Bright 2. VERIFIED: the
     /// firmware value-name list after the type names is `Normal, Dark, Bright`
     /// (`docs/research/fx-reverb-names.md`). `Chorale` is the engine's name of the type variation
@@ -107,17 +119,16 @@ impl LayerFxChain {
             ReverbModel::Cathedral => (0.935, 2.65),
         };
         let decay_gain = self.reverb_decay(decay_gain);
+        let chorale = self.reverb_chorale();
+        // BRIGHT / DARK work on every type (manual p.52-53) and keep their own damping with CHORALE.
         let damp = match self.reverb_color {
-            ReverbColor::Normal => 0.42,
             ReverbColor::Bright => 0.68,
             ReverbColor::Dark => 0.20,
             ReverbColor::Chorale => 0.48,
+            ReverbColor::Normal if chorale => 0.48,
+            ReverbColor::Normal => 0.42,
         };
-        let (mod_rate_hz, mod_depth) = if self.reverb_color == ReverbColor::Chorale {
-            (0.75, 8.0)
-        } else {
-            (0.42, 1.5)
-        };
+        let (mod_rate_hz, mod_depth) = if chorale { (0.75, 8.0) } else { (0.42, 1.5) };
         self.reverb_chorale_phase =
             wrap_pos(self.reverb_chorale_phase + TAU * mod_rate_hz * inv_fs, TAU);
         let mod_offset = (self.reverb_chorale_phase.sin() * mod_depth).round() as isize;

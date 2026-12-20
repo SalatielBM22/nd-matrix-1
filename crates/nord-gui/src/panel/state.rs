@@ -109,6 +109,11 @@ pub struct Stage4PanelState {
     /// Engine telemetry of this frame and the MIDI / EXTERN blink timers (see `telemetry.rs`).
     pub telemetry: crate::telemetry::PanelTelemetry,
     pub leds: crate::telemetry::PanelLeds,
+    /// Counts `apply_program` calls; the Modern UI refreshes the values it keeps itself when it
+    /// differs from the number it last saw (`modern_ui/program_mirror.rs`).
+    pub program_seq: u32,
+    /// The program of the last `apply_program`, for the Modern UI mirror.
+    pub loaded_program: Option<Box<nord_core::cbin::ProgramDecoded>>,
 }
 
 impl Default for Stage4PanelState {
@@ -204,6 +209,8 @@ impl Default for Stage4PanelState {
             computer_kb: Default::default(),
             telemetry: Default::default(),
             leds: Default::default(),
+            program_seq: 0,
+            loaded_program: None,
         }
     }
 }
@@ -211,6 +218,8 @@ impl Default for Stage4PanelState {
 impl Stage4PanelState {
     /// Synchronizes the front-panel controls with a loaded Clavia `ProgramDecoded`.
     pub fn apply_program(&mut self, prog: &nord_core::cbin::ProgramDecoded) {
+        self.program_seq = self.program_seq.wrapping_add(1);
+        self.loaded_program = Some(Box::new(prog.clone()));
         if !prog.name.is_empty() {
             self.prog_title = prog.name.clone();
         }
@@ -305,7 +314,8 @@ impl Stage4PanelState {
             self.synth_decay = (prog.synth.layer_a.env_decay_ms / 1000.0).clamp(0.01, 4.0);
             self.synth_release = (prog.synth.layer_a.env_release_ms / 1000.0).clamp(0.01, 4.0);
             self.master_comp = (prog.global.master_compressor / 10.0).clamp(0.0, 1.0);
-            self.mod1_rate = 0.1 + primary_fx.mod1_rate * 14.9;
+            self.mod1_rate =
+                nord_core::fx::mod1_rate_hz_of_norm(primary_fx.mod1_type(), primary_fx.mod1_rate);
             self.mod1_amount = if primary_fx.mod1_enabled {
                 primary_fx.mod1_amount
             } else {

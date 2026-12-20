@@ -17,6 +17,7 @@ pub mod layer_ops;
 pub mod layer_views;
 pub mod overlays;
 pub mod persist;
+pub mod program_mirror;
 pub mod shortcuts;
 pub mod state;
 pub mod synth_view;
@@ -59,6 +60,7 @@ pub fn render_modern_ui(
     }
 
     shortcuts::handle(ctx, state, modern, os_update.is_loaded());
+    modern.sync_program(state);
 
     let avail_w = ctx.screen_rect().width();
     let eff = modern.layout.effective(avail_w);
@@ -568,12 +570,11 @@ fn render_top_bar(
                         )));
                     }
                     for (lbl, active, tip, kind) in [
-                        ("TAP", false, "Tap Tempo", 0u8),
                         (
-                            "SYNC",
-                            modern.daw_sync,
-                            "Sync Master Clock to DAW / Host",
-                            1u8,
+                            "TAP",
+                            false,
+                            "Tap Tempo: tap at least four times (manual p.40)",
+                            0u8,
                         ),
                         ("PED", modern.pedal_tap, "Use Pedal for Tap Tempo", 2u8),
                     ] {
@@ -607,8 +608,7 @@ fn render_top_bar(
                             .clicked()
                         {
                             match kind {
-                                0 => modern.show_toast(format!("Clock {:.1} BPM", modern.bpm), now),
-                                1 => modern.daw_sync = !modern.daw_sync,
+                                0 => tap_tempo(state, modern, audio, now),
                                 _ => {
                                     modern.pedal_tap = !modern.pedal_tap;
                                     audio.send_command(AudioCommand::Program(
@@ -1135,26 +1135,34 @@ fn render_morph_ribbon(
                     .color(TEXT_MUTED),
             );
 
-            // Live 1..8
-            if modern.live_mode {
-                for slot in (0..8u8).rev() {
-                    if chip_button(
-                        ui,
-                        &format!("{}", slot + 1),
-                        modern.live_slot == slot,
-                        ACCENT_ORGAN,
-                    )
-                    .clicked()
-                    {
-                        modern.live_slot = slot;
-                    }
-                }
-            }
-            if chip_button(ui, "LIVE", modern.live_mode, ACCENT_ORGAN).clicked() {
-                modern.live_mode = !modern.live_mode;
-            }
+            // Live Mode (manual p.13, p.44) is driven by the Program bay of the classic panel
+            // (slots live in the user library); the Modern UI has no path to it yet (OQ66).
+            ui.add_enabled_ui(false, |ui| {
+                chip_button(ui, "LIVE", false, ACCENT_ORGAN).on_disabled_hover_text(
+                    "Live Mode is not available in the Modern UI yet (OQ66)",
+                );
+            });
         });
     });
+}
+
+/// TAP on the Master Clock pill: the Program bay's tap tempo (`ClockUi::tap`, manual p.40: at
+/// least four taps), sent as `ProgramEdit::MasterBpm`.
+fn tap_tempo(
+    state: &mut Stage4PanelState,
+    modern: &mut ModernUiState,
+    audio: &AudioHandle,
+    now: f64,
+) {
+    let now_ms = (now * 1000.0) as u32;
+    match state.program_ui.clock.tap(now_ms) {
+        Some(bpm) => {
+            modern.bpm = bpm;
+            audio.send_command(AudioCommand::Program(ProgramEdit::MasterBpm(bpm)));
+            modern.show_toast(format!("Clock {bpm:.1} BPM"), now);
+        }
+        None => modern.show_toast("Tap tempo: keep tapping (4 taps)", now),
+    }
 }
 
 fn next_program_index(current: Option<usize>, len: usize, delta: isize) -> Option<usize> {
@@ -1225,6 +1233,25 @@ mod tests {
         assert_eq!(next_program_index(Some(0), 5, -1), Some(4));
         assert_eq!(next_program_index(Some(4), 5, 1), Some(0));
         assert_eq!(next_program_index(Some(2), 5, 1), Some(3));
+    }
+
+    #[test]
+    fn tap_tempo_sets_the_master_clock_after_four_taps() {
+        let (audio, rx) = AudioHandle::new();
+        let mut state = Stage4PanelState::default();
+        let mut modern = ModernUiState::new(true);
+        for i in 0..3 {
+            tap_tempo(&mut state, &mut modern, &audio, 10.0 + f64::from(i) * 0.5);
+        }
+        assert!(rx.try_recv().is_err(), "no tempo before the fourth tap");
+        tap_tempo(&mut state, &mut modern, &audio, 11.5);
+        assert!((modern.bpm - 120.0).abs() < 0.5, "{}", modern.bpm);
+        match rx.try_recv() {
+            Ok(AudioCommand::Program(ProgramEdit::MasterBpm(bpm))) => {
+                assert!((bpm - 120.0).abs() < 0.5)
+            }
+            _ => panic!("expected MasterBpm"),
+        }
     }
 
     #[test]

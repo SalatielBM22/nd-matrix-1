@@ -6,7 +6,8 @@ use super::{Scope, SynthUi};
 #[cfg(test)]
 use crate::audio::PatternParam;
 use crate::audio::SynthParam;
-use nord_core::synth::PATTERN_PRESET_MAX;
+use nord_core::synth::{SampleDynamics, PATTERN_PRESET_MAX};
+use nord_core::synth_params::vibrato_cents_from_amount;
 
 fn bump(v: u8, steps: i32, max: u8) -> u8 {
     (i32::from(v) + steps).clamp(0, i32::from(max)) as u8
@@ -50,8 +51,10 @@ impl SynthUi {
             }
             1 => {
                 let v = (self.layer().vib_amount + steps as f32 * 0.25).clamp(0.0, 10.0);
-                // ASSUMED: Amount 10 = 100 cents (the host range of `synthm_vib_depth`).
-                self.edit(Scope::Layer, SynthParam::VibratoDepth(v * 10.0), |l| {
+                // EMPIRICAL: Amount 10 = 92 cents, the law of the program load
+                // (`synth_params::vibrato_cents_from_amount`).
+                let cents = vibrato_cents_from_amount(v);
+                self.edit(Scope::Layer, SynthParam::VibratoDepth(cents), |l| {
                     l.vib_amount = v
                 });
             }
@@ -83,8 +86,12 @@ impl SynthUi {
                 });
             }
             _ if self.layer().sample_mode => {
-                let l = self.layer_mut();
-                l.sample_dyn = bump(l.sample_dyn, steps, 2);
+                let v = bump(self.layer().sample_dyn, steps, 2);
+                self.edit(
+                    Scope::Layer,
+                    SynthParam::SampleDynamics(SampleDynamics::from_index(v)),
+                    |l| l.sample_dyn = v,
+                );
             }
             _ => {}
         }
@@ -199,7 +206,15 @@ mod tests {
         s.turn_dial(2, 2, false);
         let p = params(&mut s);
         assert!(p.contains(&SynthParam::VibratoRate(5.5)));
-        assert!(p.contains(&SynthParam::VibratoDepth(10.0)));
+        assert!(
+            p.contains(&SynthParam::VibratoDepth(9.2)),
+            "Amount 1.0 = 9.2 cents"
+        );
+        s.turn_dial(1, 100, false);
+        assert!(
+            params(&mut s).contains(&SynthParam::VibratoDepth(92.0)),
+            "Amount 10 = 92 cents"
+        );
         assert!(p.contains(&SynthParam::VibratoDelay(1.2)));
         s.turn_dial(0, 1000, false);
         assert_eq!(s.layer().vib_rate, 8.0);
@@ -216,5 +231,6 @@ mod tests {
         s.layer_mut().sample_mode = true;
         s.turn_dial(2, 1, false);
         assert_eq!(s.layer().sample_dyn, 1);
+        assert!(params(&mut s).contains(&SynthParam::SampleDynamics(SampleDynamics::NoDyn)));
     }
 }

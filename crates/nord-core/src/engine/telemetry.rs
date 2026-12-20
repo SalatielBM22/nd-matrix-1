@@ -269,6 +269,13 @@ impl Clone for TelemetrySink {
     }
 }
 
+impl TelemetrySink {
+    /// The attached cell, if any.
+    pub(super) fn cell(&self) -> Option<&Arc<TelemetryCell>> {
+        self.0.as_ref()
+    }
+}
+
 impl Stage4Engine {
     /// Builds the current [`Telemetry`]. Pure read, no allocation.
     pub fn telemetry(&self) -> Telemetry {
