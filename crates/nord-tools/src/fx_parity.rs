@@ -52,16 +52,45 @@ pub fn aligned_null_db(a: &[f32], b: &[f32]) -> f64 {
         .fold(f64::INFINITY, f64::min)
 }
 
+/// Frames of the compressor's block: `fw_compressor` measures one peak per 4 stereo frames and
+/// steps the gain per block, so it is not shift invariant for shifts that are not multiples of 4.
+/// VERIFIED: `fw_compressor.rs` module doc (oracle `sharc-fx`, 2,100 scenarios).
+const COMP_BLOCK: usize = 4;
+
+/// Best [`aligned_null_db`] of `y` against the model of `case`, rendered from `x` delayed by 0 to
+/// `COMP_BLOCK - 1` frames for the compressor (only that family is block-phase dependent; every
+/// other stage is shift invariant, so the output shift in [`aligned_null_db`] already covers it).
+///
+/// The PARITY chain puts 2 frames of stage latency ahead of the compressor, so its block grouping
+/// is that of a 2-frame-delayed input. Comparing it with the model on the undelayed input only
+/// nulls to -48 dB (-88 dB with the ASSUMED gain words before D187, whose gentler law hid the
+/// regroup); with the model input delayed to the same phase it nulls to float noise (-329 dB).
+fn model_null_db(case: &Case, x: &[f32], parity: &[f32], search_phase: bool) -> f64 {
+    let phases = if search_phase && case.family == "comp" {
+        COMP_BLOCK
+    } else {
+        1
+    };
+    (0..phases)
+        .map(|k| {
+            let mut xd = vec![0.0f32; k];
+            xd.extend_from_slice(&x[..x.len() - k]);
+            aligned_null_db(parity, &render(&mut chain(case, true), &xd))
+        })
+        .fold(f64::INFINITY, f64::min)
+}
+
 /// Null of the engine path and of the PARITY chain against the firmware model of `case` on the
 /// stimulus `stim` (`n` frames): `(engine_db, parity_db)`.
 pub fn nulls(case: &Case, stim: &str, n: usize) -> (f64, f64) {
     let (x, _) = stimulus(stim, n);
-    let model = render(&mut chain(case, true), &x);
     let engine = render(&mut chain(case, false), &x);
     let parity = render(&mut chain_with(case, FirmwareFx::PARITY), &x);
+    // The engine path has no extra upstream latency, so it is compared on the original input phase:
+    // a phase search there could hide a real engine mismatch. Only PARITY searches.
     (
-        aligned_null_db(&engine, &model),
-        aligned_null_db(&parity, &model),
+        model_null_db(case, &x, &engine, false),
+        model_null_db(case, &x, &parity, true),
     )
 }
 
@@ -106,10 +135,9 @@ mod tests {
         {
             let (engine, parity) = nulls(c, "noise", 4096);
             // Mod 1, Mod 2 and EQ are the same stage with a fixed extra latency; the compressor
-            // follows its (delayed) input through a gain computer, so it nulls to float noise only
-            // (-44 dB or better with the firmware row of D187, whose slope 0.75 and log gain 6
-            // amplify a frame of misalignment; the ASSUMED words gave -70 dB).
-            let limit = if c.family == "comp" { -40.0 } else { -120.0 };
+            // is block-rate (4 frames), so `nulls` pre-delays the model input to the chain's block
+            // phase (D342) and it nulls like the others (-329 dB measured, was -48 dB unaligned).
+            let limit = -120.0;
             assert!(parity < limit, "{}: parity null {parity:.1} dB", c.label);
             if c.label.ends_with("amt64") || c.label.ends_with("amt127") {
                 assert!(engine > -40.0, "{}: engine null {engine:.1} dB", c.label);
@@ -125,6 +153,22 @@ mod tests {
         assert!(e > -20.0 && p < -120.0, "engine {e:.1} parity {p:.1}");
         let (e, p) = nulls(&case("eq", "treble+12"), "notes", 8192);
         assert!(e > -30.0 && p < -120.0, "engine {e:.1} parity {p:.1}");
+    }
+
+    /// A chain whose compressor sees the input one frame late has a different block grouping: the
+    /// phase search finds it (PARITY), the engine comparison does not search and reads it as a mismatch.
+    #[test]
+    fn only_the_parity_comparison_searches_the_block_phase() {
+        let c = cases()
+            .into_iter()
+            .find(|c| c.family == "comp" && c.label == "amt64-slow")
+            .unwrap();
+        let (x, _) = stimulus("noise", 8192);
+        let mut xd = vec![0.0f32];
+        xd.extend_from_slice(&x[..x.len() - 1]);
+        let y = render(&mut chain(&c, true), &xd);
+        assert!(model_null_db(&c, &x, &y, true) < -120.0);
+        assert!(model_null_db(&c, &x, &y, false) > -60.0);
     }
 
     /// D163: the default chain runs the firmware Mod 2, so it nulls against the oracle-checked port
