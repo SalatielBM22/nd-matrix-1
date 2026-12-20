@@ -16,6 +16,8 @@ use super::LayerFxChain;
 impl LayerFxChain {
     /// Sets every chain field of the table to the firmware default, unless a program was loaded
     /// into this chain: a default must not overwrite saved program settings (bean ns4-3o4j).
+    /// The marker is part of `FxParams`, so a clipboard copy of the FX of a loaded layer also marks
+    /// the paste target as loaded (its amounts are a program's amounts).
     pub fn apply_firmware_defaults(&mut self) {
         if !self.program_loaded {
             self.reset_to_firmware_defaults(true);

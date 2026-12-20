@@ -189,13 +189,13 @@ pub const VARIANTS: &[Variant] = &[
         "fx_defaults_reset",
         "fx",
         &["--fx-defaults-reset-firmware"],
-        "VERIFIED",
+        "ASSUMED", // ablation: reproduces the old overwrite of loaded programs (D347)
     ),
     v(
         "fx_defaults_reset7",
         "fx",
         &["--fx-defaults-reset7-firmware"],
-        "VERIFIED",
+        "ASSUMED", // ablation: as above without reverb_mix (D347)
     ),
     v("fx_idle_skip", "fx", &["--fx-idle-skip"], "ASSUMED"),
     v("firmware_all", "global", &["--firmware-all"], "MIXED"),

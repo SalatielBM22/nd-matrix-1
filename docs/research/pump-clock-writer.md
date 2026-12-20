@@ -33,6 +33,9 @@
 | Periodic ARM refresh | none (A:25, 1,500 ticks: only `0xB03FF` / `0xB03FE` of the rotor stage) |
 | `c[-0x15]` counter reset on a counter change (D130) | not the clock source under MST CLK: it feeds the own phase only (D149) |
 | An engine start reset | none found: the accumulator is never written by the ARM |
+| Static PNO descriptor scan ([oq21-oq36-verification](oq21-oq36-verification.md), D344) | `tools/oq21_oq36_check.py`: 0 hits for `0xB03F9`, `0x282C0FE4`, `0x282C0590`, `0xC0230`, `0x283008C0`, `0x28300830`, `0x283008D0` across `core1_l2.bin`, `core2_l2.bin`, `core1_sram.bin`, `core2_sram.bin`; only `0xB0164` appears once at `core1_sram.bin` offset `0x2C0588` (`DM(0xB0162)` pointer) |
+
+**v1.68 ARM bindings (`VERIFIED`, [data/arm-addr-v166-v168.csv](data/arm-addr-v166-v168.csv), D344):** `0xC023D7B4 -> 0xC023DB1C` (`code`, support 16), `0xC023DE74 -> 0xC023E1DC` (`code`, support 8), `0xC0011B60 -> 0xC0011BCC` (`code`, support 8), `0xC0066E64 -> 0xC0066EB0` (`code`, support 8). Tables `0xC0549DE8`, `0xC02B7718`, `0xC02B76F8` are not in the translation table.
 
 ## 4. Native engine
 
