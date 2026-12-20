@@ -95,7 +95,7 @@ impl Machine {
             }
             Hook::SkipInsn => self.cpu.r[15] = pc.wrapping_add(4),
             Hook::DspRead => self.dsp_read(pc),
-            Hook::DspReadWord => self.dsp_read_word(),
+            Hook::DspReadWord => self.dsp_read_word(pc),
             Hook::BoardPresent => {
                 let a = self.cpu.r[0].wrapping_add(super::uart::BOARD_PRESENT_OFFSET);
                 self.bus.mem.write8(a, 1);

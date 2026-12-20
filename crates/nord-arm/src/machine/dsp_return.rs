@@ -289,7 +289,7 @@ impl Machine {
     }
 
     /// `r1` = comm, `r2` = the ARM's DSP address, `r3` = where the one word goes; returns 0.
-    pub(crate) fn dsp_read_word(&mut self) {
+    pub(crate) fn dsp_read_word(&mut self, pc: u32) {
         let mut src = self.dsp_return.take().expect("installed");
         let (chip, address, dst) = (self.cpu.r[1], self.cpu.r[2], self.cpu.r[3]);
         let mut w = [0u32; 1];
@@ -304,6 +304,9 @@ impl Machine {
             });
         }
         self.dsp_return = Some(src);
+        let args = [self.cpu.r[0], chip, address, dst];
+        let e = self.hit_counts.entry(pc).or_insert((0, args));
+        *e = (e.0 + 1, args);
         self.bus.mem.write32(dst, w[0]);
         self.cpu.r[0] = 0;
         self.return_to_lr();
@@ -402,6 +405,10 @@ mod tests {
         );
         let r = m.dsp_return.as_ref().unwrap();
         assert_eq!((r.reads, r.log.len(), r.log[0].known), (1, 1, true));
+        assert_eq!(
+            m.hit_counts[&0xC000_0000].0, 1,
+            "the hook counts its entries"
+        );
     }
 
     #[test]

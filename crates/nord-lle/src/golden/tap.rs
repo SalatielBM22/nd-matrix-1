@@ -135,6 +135,10 @@ impl<N: BusNode + ?Sized> BusNode for Tap<N> {
     fn set_layer_ports(&mut self, on: bool) -> bool {
         self.inner.set_layer_ports(on)
     }
+
+    fn set_voice_tap(&mut self, on: bool) -> bool {
+        self.inner.set_voice_tap(on)
+    }
 }
 
 /// Posts a recorded message stream to a node before the passes that saw them.
@@ -229,6 +233,10 @@ impl<N: BusNode + ?Sized> BusNode for Replay<N> {
 
     fn set_layer_ports(&mut self, on: bool) -> bool {
         self.inner.set_layer_ports(on)
+    }
+
+    fn set_voice_tap(&mut self, on: bool) -> bool {
+        self.inner.set_voice_tap(on)
     }
 }
 
@@ -409,6 +417,9 @@ mod tests {
                 self.layer_ports = on;
                 true
             }
+            fn set_voice_tap(&mut self, _on: bool) -> bool {
+                true
+            }
         }
 
         let tap_saw = Arc::new(Mutex::new(Vec::new()));
@@ -418,6 +429,7 @@ mod tests {
             saw_ports: tap_saw.clone(),
         }));
         assert!(tap.port_output(3).is_empty());
+        assert!(tap.set_voice_tap(true), "Tap forwards the voice tap");
         assert!(tap.set_layer_ports(true));
         assert_eq!(tap.port_output(3), &[[0.4, -0.4]]);
         let extra = [[0.75, -0.75]];
@@ -438,6 +450,7 @@ mod tests {
             vec![],
         );
         assert!(rep.port_output(3).is_empty());
+        assert!(rep.set_voice_tap(true), "Replay forwards the voice tap");
         assert!(rep.set_layer_ports(true));
         assert_eq!(rep.port_output(3), &[[0.6, -0.6]]);
         assert_eq!(

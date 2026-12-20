@@ -320,7 +320,9 @@ impl ArmHost for Arm0 {
     }
 
     fn call_count(&mut self, addr: u32, install: bool) -> Option<(u64, [u32; 4])> {
-        if install {
+        // `add_hook` replaces whatever is at `addr`; never displace a functional hook (the
+        // `DspReadWord` stand-in counts its own entries).
+        if install && !self.machine.has_hook(addr) {
             self.machine.add_hook(addr, nord_arm::machine::Hook::Count);
         }
         Some(
@@ -401,6 +403,27 @@ pub use crate::fake_arm::FakeArm;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_call_counter_never_displaces_a_functional_hook() {
+        let mut m = Machine::new();
+        m.install_dsp_return();
+        assert!(m.install_dsp_word_read(0xC000_0000));
+        let mut a = Arm0::from_booted(m, 0);
+        assert!(a.call_count(0xC000_0000, true).is_some());
+        assert!(
+            matches!(
+                a.machine.hook_at(0xC000_0000),
+                Some(nord_arm::machine::Hook::DspReadWord)
+            ),
+            "the word-read hook survives --arm-count on its own address"
+        );
+        a.call_count(0xC000_0100, true);
+        assert!(matches!(
+            a.machine.hook_at(0xC000_0100),
+            Some(nord_arm::machine::Hook::Count)
+        ));
+    }
 
     #[test]
     fn a_boxed_host_forwards_every_call() {

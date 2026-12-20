@@ -234,6 +234,13 @@ impl BusNode for TierNode {
         }
     }
 
+    fn set_voice_tap(&mut self, on: bool) -> bool {
+        match &mut self.body {
+            Body::Pass(n) => n.set_voice_tap(on),
+            Body::Other(n) => n.set_voice_tap(on),
+        }
+    }
+
     fn run_pass(&mut self, input: &[Frame]) -> Result<Vec<Frame>, String> {
         self.run_pass_with_ports(input, &[])
     }
@@ -379,6 +386,7 @@ mod tests {
         let saw_ports: PortLog = Arc::new(std::sync::Mutex::new(Vec::new()));
         struct Ported {
             layer_ports: bool,
+            voice_tap: bool,
             port_out: Vec<Frame>,
             saw_ports: PortLog,
         }
@@ -409,14 +417,23 @@ mod tests {
                 self.layer_ports = on;
                 true
             }
+            fn set_voice_tap(&mut self, on: bool) -> bool {
+                self.voice_tap = on;
+                true
+            }
         }
 
         let (mut n, _) = TierNode::other(Box::new(Ported {
             layer_ports: false,
+            voice_tap: false,
             port_out: vec![[0.5, -0.5]],
             saw_ports: saw_ports.clone(),
         }));
         assert!(n.port_output(7).is_empty());
+        assert!(
+            n.set_voice_tap(true),
+            "the tier wrapper forwards the voice tap"
+        );
         assert!(n.set_layer_ports(true));
         assert_eq!(n.port_output(7), &[[0.5, -0.5]]);
         let extra = [[0.25, -0.25]];

@@ -19,6 +19,8 @@ pub struct Probe {
     /// Largest `|f32|` seen over all words and ticks (0.0 for non-finite words, counted apart).
     pub peak: f32,
     pub non_finite: u64,
+    /// Words `dm_peek` could not read (SDRAM); never folded into the statistics.
+    pub unreadable: u64,
     pub first_tick: Option<u64>,
     /// Ticks at which at least one word was non-zero.
     pub active_ticks: u64,
@@ -42,12 +44,17 @@ pub fn parse(spec: &str) -> Result<Probe, String> {
             if count == 0 || count > 4096 {
                 return Err(format!("--probe {spec:?}: COUNT is 1..=4096"));
             }
+            let addr = num(addr)?;
+            if addr.checked_add(count - 1).is_none() {
+                return Err(format!("--probe {spec:?}: the window overflows u32"));
+            }
             Ok(Probe {
                 node: node.to_string(),
-                addr: num(addr)?,
+                addr,
                 count,
                 peak: 0.0,
                 non_finite: 0,
+                unreadable: 0,
                 first_tick: None,
                 active_ticks: 0,
                 last: Vec::new(),
@@ -79,6 +86,15 @@ impl Probe {
         self.last = words.to_vec();
     }
 
+    /// Like [`Probe::record`] for a window read with `dm_peek`: words that could not be read
+    /// (`None`, e.g. SDRAM) are counted in `unreadable` and kept out of every statistic, so
+    /// they never show up as measured zeros.
+    pub fn record_peeked(&mut self, tick: u64, peeked: &[Option<u32>]) {
+        let words: Vec<u32> = peeked.iter().flatten().copied().collect();
+        self.unreadable += (peeked.len() - words.len()) as u64;
+        self.record(tick, &words);
+    }
+
     pub fn line(&self) -> String {
         let mut s = format!(
             "probe {}:{:#x}+{}: peak {:.6}, first non-zero tick {}, active ticks {}, non-finite {}",
@@ -90,6 +106,9 @@ impl Probe {
             self.active_ticks,
             self.non_finite
         );
+        if self.unreadable > 0 {
+            let _ = write!(s, ", unreadable words {}", self.unreadable);
+        }
         let n = self.last.len().min(8);
         if n > 0 {
             let _ = write!(s, ", last [");
@@ -123,10 +142,8 @@ pub fn resolve<A: ArmHost>(e: &LleEngine<A>, probes: &[Probe]) -> Result<Vec<usi
 pub fn sample<A: ArmHost>(e: &mut LleEngine<A>, idx: &[usize], probes: &mut [Probe], tick: u64) {
     for (p, &i) in probes.iter_mut().zip(idx) {
         if let Some(core) = e.bus.nodes_mut()[i].core_mut() {
-            let words: Vec<u32> = (0..p.count)
-                .map(|k| core.dm_peek(p.addr + k).unwrap_or(0))
-                .collect();
-            p.record(tick, &words);
+            let peeked: Vec<Option<u32>> = (0..p.count).map(|k| core.dm_peek(p.addr + k)).collect();
+            p.record_peeked(tick, &peeked);
         }
     }
 }
@@ -143,6 +160,24 @@ mod tests {
         for bad in ["pno2:1", ":1:2", "a:b:c", "a:1:0", "a:1:5000", "a:1:2:3"] {
             assert!(parse(bad).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn a_window_that_overflows_u32_is_rejected() {
+        assert!(parse("pno2:0xFFFFFFFF:2").is_err());
+        assert!(parse("pno2:0xFFFFFFFF:1").is_ok());
+    }
+
+    #[test]
+    fn unreadable_words_are_reported_and_not_measured_as_zeros() {
+        let mut p = parse("pno2:0x100:3").unwrap();
+        p.record_peeked(7, &[None, None, None]);
+        assert_eq!((p.unreadable, p.first_tick, p.active_ticks), (3, None, 0));
+        assert!(p.last.is_empty());
+        p.record_peeked(8, &[Some(1.5f32.to_bits()), None, Some(0)]);
+        assert_eq!((p.unreadable, p.peak, p.first_tick), (4, 1.5, Some(8)));
+        assert_eq!(p.last.len(), 2);
+        assert!(p.line().contains("unreadable words 4"), "{}", p.line());
     }
 
     #[test]
