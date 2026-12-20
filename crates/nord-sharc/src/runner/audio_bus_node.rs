@@ -8,6 +8,7 @@
 //! (`fx_run.rs`); that a tone chip's frames land in exactly that block is ASSUMED (the audio DMA
 //! destination was never captured), so the wiring is data of the caller, not hard-coded here.
 use super::audio_bus::{BusNode, Frame};
+use super::audio_bus_voice::VoiceTap;
 use super::fx_run::{FxCore, OutLoc};
 use super::msg::Msg;
 use super::pass_sched::PassJob;
@@ -141,6 +142,8 @@ pub struct CoreNode {
     /// Passes run so far.
     pub pass: u32,
     next_msg: usize,
+    /// The synth voice tap (`audio_bus_voice`), off by default.
+    voice: Option<VoiceTap>,
 }
 
 impl CoreNode {
@@ -153,6 +156,7 @@ impl CoreNode {
             every,
             pass: 0,
             next_msg: 0,
+            voice: None,
         }
     }
 }
@@ -168,6 +172,11 @@ impl BusNode for CoreNode {
 
     fn core_mut(&mut self) -> Option<&mut Core> {
         Some(&mut self.job.core)
+    }
+
+    fn set_voice_tap(&mut self, on: bool) -> bool {
+        self.voice = on.then(VoiceTap::default);
+        true
     }
 
     fn run_pass(&mut self, input: &[Frame]) -> Result<Vec<Frame>, String> {
@@ -215,7 +224,14 @@ impl BusNode for CoreNode {
             ));
         }
         self.pass += 1;
-        Ok(self.out.read(&mut self.job.core))
+        let mut frames = self.out.read(&mut self.job.core);
+        if let Some(t) = &mut self.voice {
+            for (f, v) in frames.iter_mut().zip(t.read(&mut self.job.core)) {
+                f[0] += v[0];
+                f[1] += v[1];
+            }
+        }
+        Ok(frames)
     }
 
     fn post(&mut self, word1: u32, word2: u32) -> bool {
@@ -286,6 +302,40 @@ mod tests {
         assert_eq!(n.job.msgs.len(), 1, "the delivered message was dropped");
         n.run_pass(&[]).unwrap();
         assert_eq!(n.core_mut().unwrap().dm_read(0x101), Ok(8));
+    }
+
+    #[test]
+    fn the_voice_tap_is_off_by_default_and_adds_the_moved_channel_when_on() {
+        use super::super::audio_bus_voice::{VOICE_BASE, VOICE_STRIDE};
+        let mut n = CoreNode::new(
+            job("n", 0xB_00E1),
+            None,
+            OutTap::Block {
+                base: 0xB_0300,
+                frames: 2,
+                sign: 1.0,
+            },
+            1,
+        );
+        for k in 0..8 {
+            let c = n.core_mut().unwrap();
+            c.dm_write(VOICE_BASE + VOICE_STRIDE + k, 2.0f32.to_bits())
+                .unwrap();
+        }
+        assert_eq!(n.run_pass(&[]).unwrap(), vec![[0.0, 0.0], [0.0, 0.0]]);
+        assert!(n.set_voice_tap(true));
+        for k in 0..8 {
+            let c = n.core_mut().unwrap();
+            c.dm_write(VOICE_BASE + VOICE_STRIDE + k, 3.0f32.to_bits())
+                .unwrap();
+        }
+        assert_eq!(n.run_pass(&[]).unwrap(), vec![[3.0, 3.0], [3.0, 3.0]]);
+        assert_eq!(
+            n.run_pass(&[]).unwrap(),
+            vec![[0.0, 0.0], [0.0, 0.0]],
+            "unmoved: idle"
+        );
+        assert!(n.set_voice_tap(false));
     }
 
     #[test]

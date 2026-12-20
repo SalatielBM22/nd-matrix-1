@@ -175,11 +175,9 @@ impl ChainUi {
         }
     }
 
-    /// Engine reverb colour: CHORALE on the right-hand types, otherwise Bright / Dark / Normal.
+    /// Engine reverb colour: BRIGHT / DARK / Normal for every type (manual p.52-53). CHORALE of
+    /// Stage, Hall and Cathedral is the variation flag, see [`Self::reverb_variation_engine`].
     pub fn color_engine(&self) -> ReverbColor {
-        if self.rev_alt && self.rev_sel >= tables::REVERB_CHORALE_FROM {
-            return ReverbColor::Chorale;
-        }
         match self.rev_tone {
             Tone::Normal => ReverbColor::Normal,
             Tone::Bright => ReverbColor::Bright,
@@ -206,10 +204,10 @@ impl ChainUi {
         )
     }
 
-    /// Reverb VARIATION is on (Spring longer, Booth / Room longer pre-delay); the right-hand types
-    /// use CHORALE instead.
+    /// Reverb VARIATION / CHORALE is on: Spring longer, Booth / Room longer pre-delay, and CHORALE
+    /// on Stage, Hall and Cathedral (the file's type variation bit). Independent of BRIGHT / DARK.
     pub fn reverb_variation_engine(&self) -> bool {
-        self.rev_alt && self.rev_sel < tables::REVERB_CHORALE_FROM
+        self.rev_alt
     }
 
     /// GLOBAL Delay: copy the Delay settings of `src`.
@@ -268,7 +266,7 @@ mod tests {
     }
 
     #[test]
-    fn chorale_only_on_the_right_hand_reverb_types() {
+    fn chorale_is_the_variation_flag_and_combines_with_bright_and_dark() {
         let mut c = ChainUi {
             rev_alt: true,
             rev_sel: 0,
@@ -277,11 +275,15 @@ mod tests {
         assert_eq!(c.color_engine(), ReverbColor::Normal);
         assert!(c.reverb_variation_engine(), "left-hand type: VARIATION");
         c.rev_sel = 4;
-        assert_eq!(c.color_engine(), ReverbColor::Chorale);
-        assert!(!c.reverb_variation_engine(), "right-hand type: CHORALE");
+        assert_eq!(c.color_engine(), ReverbColor::Normal);
+        assert!(c.reverb_variation_engine(), "right-hand type: CHORALE");
+        c.rev_tone = Tone::Bright;
+        assert_eq!(c.color_engine(), ReverbColor::Bright, "CHORALE + BRIGHT");
+        assert!(c.reverb_variation_engine());
         c.rev_alt = false;
         c.rev_tone = Tone::Dark;
         assert_eq!(c.color_engine(), ReverbColor::Dark);
+        assert!(!c.reverb_variation_engine());
     }
 
     #[test]

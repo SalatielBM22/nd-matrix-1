@@ -50,6 +50,8 @@ pub struct SynthVoice {
     pub strip: StripVoice,
     pub sample_zone_idx: Option<usize>,
     pub sample_pos: f64,
+    /// Read positions of the unison partner voices in Sample mode (the unison levels use 2..4).
+    pub uni_sample_pos: [f64; 4],
     pub sample_step: f64,
     pub sample_lp_state: f32,
     pub sample_lp_state_right: f32,
@@ -95,6 +97,7 @@ impl Default for SynthVoice {
             strip: StripVoice::default(),
             sample_zone_idx: None,
             sample_pos: 0.0,
+            uni_sample_pos: [0.0; 4],
             sample_step: 1.0,
             sample_lp_state: 0.0,
             sample_lp_state_right: 0.0,

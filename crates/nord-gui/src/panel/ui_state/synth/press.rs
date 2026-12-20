@@ -132,8 +132,7 @@ impl SynthUi {
                 if shifted {
                     self.step_zone(dir > 0);
                 } else {
-                    let o = (i32::from(self.layer().octave) + dir).clamp(-3, 3) as i8;
-                    self.edit(Scope::Layer, SynthParam::Octave(o), |l| l.octave = o);
+                    self.step_octave(dir);
                 }
             }
         }
@@ -363,9 +362,13 @@ mod tests {
         for _ in 0..5 {
             tap(&mut s, Btn::OctaveUp);
         }
-        assert_eq!(s.layer().octave, 3);
+        assert_eq!(
+            s.layer().octave,
+            1,
+            "whole keyboard: one octave (manual p.28)"
+        );
         tap(&mut s, Btn::OctaveDown);
-        assert!(params(&mut s).contains(&SynthParam::Octave(2)));
+        assert!(params(&mut s).contains(&SynthParam::Octave(0)));
         shifted(&mut s, Btn::OctaveUp);
         shifted(&mut s, Btn::OctaveUp);
         shifted(&mut s, Btn::OctaveDown);
@@ -379,7 +382,7 @@ mod tests {
             })
             .collect();
         assert_eq!(zones, vec![(0, 0b0001), (0, 0b0010), (0, 0b0001)]);
-        assert_eq!(s.layer().octave, 2);
+        assert_eq!(s.layer().octave, 0);
     }
 
     #[test]

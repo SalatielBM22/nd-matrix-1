@@ -67,6 +67,7 @@ mod settings;
 mod sharing;
 mod snapshot;
 mod sound_init;
+mod split_edit;
 mod telemetry;
 mod telemetry_cell;
 #[cfg(test)]
@@ -87,6 +88,8 @@ mod tests_pedals;
 mod tests_program;
 #[cfg(test)]
 mod tests_pump_load;
+#[cfg(test)]
+mod tests_ring_mod_rate;
 #[cfg(test)]
 mod tests_routing;
 #[cfg(test)]

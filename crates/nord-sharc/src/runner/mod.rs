@@ -9,6 +9,7 @@ pub mod audio;
 pub mod audio_bus;
 pub mod audio_bus_node;
 pub mod audio_bus_sy;
+pub mod audio_bus_voice;
 pub mod feed_run;
 pub mod fx_probe;
 pub mod fx_run;

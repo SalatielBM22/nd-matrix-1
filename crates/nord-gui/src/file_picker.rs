@@ -39,12 +39,21 @@ pub const BACKUP_AND_SOUND_EXTS: &[&str] = &[
     "nw2pbundle",
     "ns4p",
     "npno",
+    "sfz",
     "nsmp4",
 ];
 
 /// `true` when `ext` (without the dot, any case) names a file opened as a sound library.
 pub fn is_library_ext(ext: &str) -> bool {
     LIBRARY_EXTS.iter().any(|e| e.eq_ignore_ascii_case(ext))
+}
+
+/// `true` when `path` is a single piano file: a pre-decoded `.npno` or an open `.sfz` library
+/// (WAV or FLAC multisamples next to it).
+pub fn is_piano_path(path: &std::path::Path) -> bool {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("npno") || e.eq_ignore_ascii_case("sfz"))
 }
 
 /// `true` when `path` ends in a library extension ([`LIBRARY_EXTS`]).
@@ -60,7 +69,7 @@ pub const OS_UPDATE_EXTS: &[&str] = &["zip", "exe", "dmg", "bin"];
 /// Which dialog to show.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PickKind {
-    /// A `.ns4b` backup, `.ns4p` program, `.npno` piano, or `.nsmp4` sample file.
+    /// A `.ns4b` backup, `.ns4p` program, `.npno` or `.sfz` piano, or `.nsmp4` sample file.
     BackupOrSound,
     /// A Nord Stage 4 OS update (`.zip`, `.exe`, `.dmg`, `.bin`).
     OsUpdate,
@@ -179,6 +188,7 @@ mod tests {
         assert!(BACKUP_AND_SOUND_EXTS.contains(&"ns4b"));
         assert!(BACKUP_AND_SOUND_EXTS.contains(&"ns4p"));
         assert!(BACKUP_AND_SOUND_EXTS.contains(&"npno"));
+        assert!(BACKUP_AND_SOUND_EXTS.contains(&"sfz"));
         assert!(BACKUP_AND_SOUND_EXTS.contains(&"nsmp4"));
         assert!(OS_UPDATE_EXTS.contains(&"zip"));
         assert!(OS_UPDATE_EXTS.contains(&"exe"));
@@ -287,5 +297,16 @@ mod tests {
     #[test]
     fn a_build_without_the_picker_feature_opens_no_dialog() {
         assert!(PendingPick::open(PickKind::BackupOrSound).is_none());
+    }
+
+    #[test]
+    fn piano_paths_are_npno_and_sfz_in_any_case() {
+        use std::path::Path;
+        for yes in ["a.npno", "a.SFZ", "dir/Grand.Sfz"] {
+            assert!(is_piano_path(Path::new(yes)), "{yes}");
+        }
+        for no in ["a.ns4b", "a.nsmp4", "a.wav", "sfz", ""] {
+            assert!(!is_piano_path(Path::new(no)), "{no}");
+        }
     }
 }

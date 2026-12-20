@@ -76,7 +76,7 @@ fn parse_cli_args<I: IntoIterator<Item = String>>(args: I) -> CliArgs {
                 parsed.initial_program = Some(PathBuf::from(arg));
             } else if nord_gui::file_picker::is_library_path(Path::new(&lower)) {
                 parsed.initial_backups.push(PathBuf::from(arg));
-            } else if lower.ends_with(".npno") {
+            } else if nord_gui::file_picker::is_piano_path(Path::new(&lower)) {
                 parsed.initial_piano = Some(PathBuf::from(arg));
             } else if lower.ends_with(".nsmp4") {
                 parsed.initial_sample = Some(PathBuf::from(arg));

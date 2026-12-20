@@ -93,6 +93,27 @@ pub trait ArmHost {
     fn tier_stats(&self) -> Option<ArmTierStats> {
         None
     }
+    /// Reads one ARM word (RAM only, no side effect). `None` for a host without memory. A
+    /// diagnostic aid (`lle_engine_run --arm-peek`), never used by the engine itself.
+    fn peek32(&mut self, _addr: u32) -> Option<u32> {
+        None
+    }
+    /// Sets one word of the DSP-to-ARM return shadow (`chip` = comm index, `core`, DM word), so a
+    /// later SPI read answers it. `false` for a host without a return source (`return_feed.rs`).
+    fn feed_return(&mut self, _chip: u32, _core: u32, _dm: u32, _word: u32) -> bool {
+        false
+    }
+    /// Call counter at an ARM function entry (`Hook::Count`, behaviour unchanged): with `install`
+    /// the hook is added; always returns `(calls so far, r0..r3 of the last call)`. `None` for a
+    /// host without a machine. Diagnostic (`lle_engine_run --arm-count`).
+    fn call_count(&mut self, _addr: u32, _install: bool) -> Option<(u64, [u32; 4])> {
+        None
+    }
+    /// The machine behind the host, for diagnostics that need more than the calls above
+    /// (`lle_engine_run --return-log`). `None` for a double.
+    fn machine_dbg(&mut self) -> Option<&mut nord_arm::machine::Machine> {
+        None
+    }
 }
 
 impl<T: ArmHost + ?Sized> ArmHost for Box<T> {
@@ -132,6 +153,18 @@ impl<T: ArmHost + ?Sized> ArmHost for Box<T> {
     }
     fn tier_stats(&self) -> Option<ArmTierStats> {
         (**self).tier_stats()
+    }
+    fn peek32(&mut self, addr: u32) -> Option<u32> {
+        (**self).peek32(addr)
+    }
+    fn feed_return(&mut self, chip: u32, core: u32, dm: u32, word: u32) -> bool {
+        (**self).feed_return(chip, core, dm, word)
+    }
+    fn call_count(&mut self, addr: u32, install: bool) -> Option<(u64, [u32; 4])> {
+        (**self).call_count(addr, install)
+    }
+    fn machine_dbg(&mut self) -> Option<&mut nord_arm::machine::Machine> {
+        (**self).machine_dbg()
     }
 }
 
@@ -278,6 +311,42 @@ impl ArmHost for Arm0 {
         self.machine.send_midi(bytes);
     }
 
+    fn peek32(&mut self, addr: u32) -> Option<u32> {
+        Some(self.machine.read32(addr))
+    }
+
+    fn machine_dbg(&mut self) -> Option<&mut nord_arm::machine::Machine> {
+        Some(&mut self.machine)
+    }
+
+    fn call_count(&mut self, addr: u32, install: bool) -> Option<(u64, [u32; 4])> {
+        use nord_arm::machine::Hook;
+        // `add_hook` replaces whatever is at `addr`; never displace a functional hook. The DSP
+        // read hooks count their own entries; any other hook cannot be counted (`None`).
+        match self.machine.hook_at(addr) {
+            None if install => self.machine.add_hook(addr, Hook::Count),
+            Some(Hook::Count | Hook::DspRead | Hook::DspReadWord) | None => {}
+            Some(_) => return None,
+        }
+        Some(
+            self.machine
+                .hit_counts
+                .get(&addr)
+                .copied()
+                .unwrap_or((0, [0; 4])),
+        )
+    }
+
+    fn feed_return(&mut self, chip: u32, core: u32, dm: u32, word: u32) -> bool {
+        match self.machine.dsp_return.as_mut() {
+            Some(r) => {
+                r.shadow.insert((chip, core, dm), word);
+                true
+            }
+            None => false,
+        }
+    }
+
     fn state_hash(&self) -> u64 {
         self.machine.state_hash()
     }
@@ -337,6 +406,33 @@ pub use crate::fake_arm::FakeArm;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_call_counter_never_displaces_a_functional_hook() {
+        let mut m = Machine::new();
+        m.install_dsp_return();
+        assert!(m.install_dsp_word_read(0xC000_0000));
+        let mut a = Arm0::from_booted(m, 0);
+        assert!(a.call_count(0xC000_0000, true).is_some());
+        assert!(
+            matches!(
+                a.machine.hook_at(0xC000_0000),
+                Some(nord_arm::machine::Hook::DspReadWord)
+            ),
+            "the word-read hook survives --arm-count on its own address"
+        );
+        a.machine
+            .add_hook(0xC000_0200, nord_arm::machine::Hook::SkipInsn);
+        assert!(
+            a.call_count(0xC000_0200, true).is_none(),
+            "a hook that cannot count is reported, not shown as 0 calls"
+        );
+        a.call_count(0xC000_0100, true);
+        assert!(matches!(
+            a.machine.hook_at(0xC000_0100),
+            Some(nord_arm::machine::Hook::Count)
+        ));
+    }
 
     #[test]
     fn a_boxed_host_forwards_every_call() {

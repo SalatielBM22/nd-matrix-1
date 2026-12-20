@@ -20,6 +20,8 @@ import struct
 import sys
 from pathlib import Path
 
+import arm_layout as al
+
 LOAD_BASE = 0xC0000000
 SETTER, TABLE, CASES = 0xC0228E00, 0xC0228E28, 9
 LEVEL_BASE, SLOT_STRIDE = 0xD18, 8
@@ -68,6 +70,7 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - thin CLI
     ap.add_argument("what", nargs="?", default="slots", choices=("slots", "levels"))
     ns = ap.parse_args(argv)
     code = Path(ns.code).read_bytes()
+    al.bind(code)  # v1.68: translate the module level v1.66 addresses (arm_layout)
     if ns.what == "levels":
         print(levels(code))
         return 0

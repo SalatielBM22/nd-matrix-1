@@ -11,7 +11,7 @@ use crate::panel::Stage4PanelState;
 use egui::{Align2, Color32, CornerRadius, FontId, Order, Stroke, Vec2};
 use std::path::Path;
 
-/// Handles files dropped onto the window (`.ns4b`/bundles, `.npno`, `.nsmp4`, `.ns4p`, and OS
+/// Handles files dropped onto the window (`.ns4b`/bundles, `.npno`, `.sfz`, `.nsmp4`, `.ns4p`, and OS
 /// updates `.exe`/`.dmg`/`.bin`/`.zip`) and paints a subtle drop hint while hovering files.
 pub fn handle_dropped_files(
     ctx: &egui::Context,
@@ -46,6 +46,7 @@ fn handle_dropped_path(
     os_update: &mut OsUpdatePanel,
     now: f64,
 ) {
+    super::layer_ops::sync_load_targets(&modern.kb, library);
     let ext = path
         .extension()
         .and_then(|s| s.to_str())
@@ -54,9 +55,9 @@ fn handle_dropped_path(
         Some(e) if file_picker::is_library_ext(e) => {
             apply_merge_bank_path(path, modern, library, now);
         }
-        Some("npno") => {
+        Some("npno") | Some("sfz") => {
             library.request_piano_file(path.to_path_buf(), library.piano_slot_b);
-            modern.show_toast("Loading Piano (.npno)...", now);
+            modern.show_toast("Loading Piano...", now);
         }
         Some("nsmp4") => {
             library.request_sample_file(path.to_path_buf(), library.synth_layer_idx);

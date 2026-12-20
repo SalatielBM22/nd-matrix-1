@@ -23,6 +23,9 @@ pub enum FxFloat {
     ReverbMix,
 }
 
+/// Manual p.51: Bass / Mid / Treble gain is +-15 dB (the engine clamps at the same value).
+const EQ_DB_LIMIT: f32 = 15.0;
+
 impl FxFloat {
     /// Every variant (used by the tests).
     pub const ALL: [FxFloat; 16] = [
@@ -46,13 +49,14 @@ impl FxFloat {
 
     /// Clamped write into `fx`.
     ///
-    /// ASSUMED: rate ranges follow the plugin (`fx_selectors.rs`: 0.1..20 Hz Mod 1, 0.1..10 Hz Mod 2);
-    /// EQ +-16 dB and Mid 200..8000 Hz follow `fx_params.rs` / `fx_extra_params.rs` (VERIFIED there);
+    /// ASSUMED: LFO rate ranges follow the plugin (`fx_selectors.rs`: 0.1..20 Hz Mod 1, 0.1..10 Hz Mod 2); Mod 1 Ring Mod is a 20 Hz..2 kHz carrier (`fx::mod1_rate`);
+    /// EQ +-15 dB (manual p.51, `fx/amp_eq.rs`) and Mid 200..8000 Hz follow `fx_params.rs` / `fx_extra_params.rs` (VERIFIED there);
     /// delay feedback uses the engine's own `0..0.95` stability bound.
     pub(super) fn set(self, fx: &mut LayerFxChain, v: f32) {
         match self {
             Self::Mod1Rate => {
-                fx.mod1_rate_hz = v.clamp(0.1, 20.0);
+                let (lo, hi) = nord_core::fx::mod1_rate_range(fx.mod1_type);
+                fx.mod1_rate_hz = v.clamp(lo, hi);
                 fx.clear_mod1_firmware_words();
             }
             Self::Mod1Amount => fx.mod1_amount = v.clamp(0.0, 1.0),
@@ -63,10 +67,10 @@ impl FxFloat {
             }
             Self::Mod2Amount => fx.mod2_amount = v.clamp(0.0, 1.0),
             Self::Drive => fx.drive_amount = v.clamp(0.0, 1.0),
-            Self::EqBass => fx.eq_bass_db = v.clamp(-16.0, 16.0),
-            Self::EqMid => fx.eq_mid_db = v.clamp(-16.0, 16.0),
+            Self::EqBass => fx.eq_bass_db = v.clamp(-EQ_DB_LIMIT, EQ_DB_LIMIT),
+            Self::EqMid => fx.eq_mid_db = v.clamp(-EQ_DB_LIMIT, EQ_DB_LIMIT),
             Self::EqMidFreq => fx.eq_mid_freq_hz = v.clamp(200.0, 8000.0),
-            Self::EqTreble => fx.eq_treble_db = v.clamp(-16.0, 16.0),
+            Self::EqTreble => fx.eq_treble_db = v.clamp(-EQ_DB_LIMIT, EQ_DB_LIMIT),
             Self::FilterRes => fx.eq_filter_res = v.clamp(0.0, 10.0),
             Self::CompAmount => fx.comp_amount = v.clamp(0.0, 1.0),
             Self::DelayTime => fx.delay_time_ms = v.clamp(20.0, 1500.0),
@@ -164,5 +168,40 @@ mod tests {
         assert_eq!(fx.eq_mid_freq_hz, 200.0);
         FxFlag::CompFast.set(&mut fx, true);
         assert!(fx.comp_fast);
+    }
+
+    #[test]
+    fn amp_eq_gain_stops_at_15_db_like_the_manual_and_the_engine() {
+        let mut fx = LayerFxChain::new(48_000.0);
+        for (p, get) in [
+            (
+                FxFloat::EqBass,
+                (|f: &LayerFxChain| f.eq_bass_db) as fn(&LayerFxChain) -> f32,
+            ),
+            (FxFloat::EqMid, |f| f.eq_mid_db),
+            (FxFloat::EqTreble, |f| f.eq_treble_db),
+        ] {
+            p.set(&mut fx, 99.0);
+            assert_eq!(get(&fx), 15.0);
+            p.set(&mut fx, -99.0);
+            assert_eq!(get(&fx), -15.0);
+        }
+    }
+
+    #[test]
+    fn mod1_rate_range_follows_the_type_ring_mod_is_a_carrier() {
+        use nord_core::fx::Mod1Type;
+        let mut fx = LayerFxChain::new(48_000.0);
+        fx.mod1_type = Mod1Type::Tremolo;
+        FxFloat::Mod1Rate.set(&mut fx, 500.0);
+        assert_eq!(fx.mod1_rate_hz, 20.0, "LFO types stop at 20 Hz");
+        fx.mod1_type = Mod1Type::RingMod;
+        FxFloat::Mod1Rate.set(&mut fx, 500.0);
+        assert_eq!(fx.mod1_rate_hz, 500.0, "RM carrier up to the table top");
+        let (lo, hi) = nord_core::fx::RING_MOD_CARRIER_RANGE_HZ;
+        FxFloat::Mod1Rate.set(&mut fx, 9000.0);
+        assert_eq!(fx.mod1_rate_hz, hi);
+        FxFloat::Mod1Rate.set(&mut fx, 0.5);
+        assert_eq!(fx.mod1_rate_hz, lo);
     }
 }

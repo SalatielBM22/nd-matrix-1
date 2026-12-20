@@ -24,6 +24,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+import arm_layout as al
 import arm_xref as ax
 
 # VERIFIED (disassembly): the key object setter and the defaults routine.
@@ -122,6 +123,7 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - needs the 
     p.add_argument("code", type=Path)
     args = p.parse_args(argv)
     code = args.code.read_bytes()
+    al.bind(code)  # v1.68: translate the module level v1.66 addresses (arm_layout)
     table = decode_table(code)
     if args.cmd == "rust":
         print(rust_rows(table))
