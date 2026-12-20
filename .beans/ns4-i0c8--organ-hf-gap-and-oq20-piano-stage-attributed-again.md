@@ -15,7 +15,7 @@ updated_at: 2026-12-20T18:03:54Z
 ## Acceptance Criteria
 - [x] Census B3 high band reproduced (-40.6 dB) and attributed by stage ablation (`organ_hf_probe`): key click 16.9 dB, rack 21.7 dB with a matched preroll (21.8 and about 12 dB without), percussion and crosstalk the rest; bare native source within 0.2 dB (2 to 8 kHz) of the lane ([organ-hf-gap](../docs/research/organ-hf-gap.md), D345).
 - [x] Opt-in `--organ-key-click on|off` with a test that fails without it; no default change, `render_hash` unchanged.
-- [x] OQ20: LLE run of the real chain against native default / chain / slew-fw (default 10.8 dB over, slew-fw 8.3 dB under at the host); no 13 dB stage in executed code; measurements M1 to M3 written ([piano-oq20-lle-gap](../docs/research/piano-oq20-lle-gap.md), D346).
+- [x] OQ20: LLE run of the real chain against native default / chain / slew-fw (default 10.8 dB over, slew-fw 8.3 dB under at the host); no 13 dB stage in the executed code up to the SMP bus tap stand-in (the firmware post-stage output is not measured until M3); measurements M1 to M3 written ([piano-oq20-lle-gap](../docs/research/piano-oq20-lle-gap.md), D346).
 - [ ] M1 (USB capture at four velocities), M2 (LLE at four velocities), M3 (LLE without the SMP tap, ns4-d83b) taken.
 
 ## Out of Scope

@@ -88,8 +88,31 @@ const TOTAL: usize = 24_000;
 /// ASSUMED: 480 frames = twice the bypass fade; the check is `preroll_settles_the_rack_bypass`.
 const PREROLL: usize = 480;
 
-fn drop_preroll(x: &[f32]) -> &[f32] {
-    &x[PREROLL.min(x.len())..]
+/// Renders the probe note after `preroll` silent frames and drops those frames; `main` calls it
+/// with `PREROLL`, the test also with other values.
+fn render_note(e: &mut Stage4Engine, preroll: usize, total: usize) -> (Vec<f32>, Vec<f32>) {
+    let ev = |frame, event| TimedEvent { frame, event };
+    let events = [
+        ev(
+            preroll,
+            MidiEvent::NoteOn {
+                channel: 0,
+                note: NOTE,
+                velocity: VELOCITY,
+            },
+        ),
+        ev(
+            preroll + HOLD,
+            MidiEvent::NoteOff {
+                channel: 0,
+                note: NOTE,
+                velocity: 0,
+            },
+        ),
+    ];
+    let (l, r) = render::render_timeline(e, &events, preroll + total);
+    let cut = |x: &[f32]| x[preroll.min(x.len())..].to_vec();
+    (cut(&l), cut(&r))
 }
 
 fn main() -> Result<(), String> {
@@ -109,28 +132,9 @@ fn main() -> Result<(), String> {
         .map_err(|e| e.to_string())?;
     nord_core::render_opts::FirmwareOptions::from_args(&args)?.apply_to(&mut engine);
     apply(&mut engine, &off);
-    let ev = |frame, event| TimedEvent { frame, event };
-    let events = [
-        ev(
-            PREROLL,
-            MidiEvent::NoteOn {
-                channel: 0,
-                note: NOTE,
-                velocity: VELOCITY,
-            },
-        ),
-        ev(
-            PREROLL + HOLD,
-            MidiEvent::NoteOff {
-                channel: 0,
-                note: NOTE,
-                velocity: 0,
-            },
-        ),
-    ];
-    let (l, r) = render::render_timeline(&mut engine, &events, PREROLL + TOTAL);
-    let (l, r) = (drop_preroll(&l), drop_preroll(&r));
-    fs::write(&args[3], render::encode_wav_f32_stereo(RATE as u32, l, r)).map_err(|e| e.to_string())
+    let (l, r) = render_note(&mut engine, PREROLL, TOTAL);
+    fs::write(&args[3], render::encode_wav_f32_stereo(RATE as u32, &l, &r))
+        .map_err(|e| e.to_string())
 }
 
 #[cfg(test)]
@@ -147,28 +151,21 @@ mod tests {
 
     #[test]
     fn preroll_settles_the_rack_bypass() {
-        // the bypass fade is 240 frames at 48 kHz; the preroll is twice that and is dropped
+        // the bypass fade is 240 frames at 48 kHz; the probe preroll is twice that
         const { assert!(PREROLL >= 2 * 240) };
-        assert_eq!(drop_preroll(&vec![0.0; PREROLL + 5]).len(), 5);
-        assert!(drop_preroll(&[1.0, 2.0]).is_empty());
-        // render level: with the bypass set at setup, the dry output after the preroll equals the
-        // output of a second engine that was given a longer preroll (the fade is over)
-        let run = |pre: usize| {
+        // the probe path (`render_note`) with the bypass set at setup: the first frames of the
+        // note equal those of a run with a much longer preroll (the fade is over), carry energy,
+        // and differ from a run without preroll, where the fade still lets rack output through.
+        // Later frames differ by the click noise phase, so only the first 90 are compared.
+        let head = |pre: usize| {
             let mut e = Stage4Engine::new(RATE);
             apply(&mut e, &parse_off("fx").unwrap());
-            let ev = [TimedEvent {
-                frame: pre,
-                event: MidiEvent::NoteOn {
-                    channel: 0,
-                    note: 60,
-                    velocity: 100,
-                },
-            }];
-            let (l, _) = render::render_timeline(&mut e, &ev, pre + 600);
-            l[pre..].to_vec()
+            render_note(&mut e, pre, 600).0[..90].to_vec()
         };
-        // (later frames differ by the note-on phase of the click noise, so compare the first 90)
-        assert_eq!(run(PREROLL)[..90], run(2 * PREROLL)[..90]);
+        let (probe, settled, none) = (head(PREROLL), head(4 * PREROLL), head(0));
+        assert!(settled.iter().any(|v| v.abs() > 1e-4), "silent comparison");
+        assert_eq!(probe, settled);
+        assert_ne!(none, settled);
     }
 
     #[test]
