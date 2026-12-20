@@ -35,7 +35,7 @@ impl Section {
     }
 
     /// Index of the section's layer A in the 7-layer arrays.
-    const fn base(self) -> usize {
+    pub const fn first_layer(self) -> usize {
         match self {
             Section::Organ => 0,
             Section::Piano => 2,
@@ -100,7 +100,7 @@ impl LayerKb {
     }
 
     fn slot(&self, section: Section) -> usize {
-        section.base() + self.focus(section)
+        section.first_layer() + self.focus(section)
     }
 
     /// Zone set of the focused layer of `section`.
@@ -129,7 +129,7 @@ impl LayerKb {
 
     /// Zones used by any layer of `section` (for the footer split rail).
     pub fn section_zones(&self, section: Section) -> u8 {
-        let b = section.base();
+        let b = section.first_layer();
         self.zones[b..b + section.layers()]
             .iter()
             .fold(0, |acc, z| acc | z)

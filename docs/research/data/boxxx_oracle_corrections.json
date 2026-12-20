@@ -1,0 +1,514 @@
+{
+ "note": "D22 guard of the two oracle-backed Boxxx corrections (main 45040d668 binary, flags --p-table table:noise=1/0/1/0.5/1 and --synth-fw-adr-law); 384-program sweep (program_sweep, 4 notes, velocity 100, 96000 frames, default mode); Boxxx clips. Derived numbers only.",
+ "guard": {
+  "base": {
+   "mean": 3.407,
+   "clips": {
+    "lead_smooth": 0.64,
+    "lead_crunch": 2.45,
+    "pad_silk": 1.69,
+    "mega_line": 2.89,
+    "sci_fi_80s": 1.35,
+    "leaky_stabs": 0.69,
+    "filter_bank": 3.0,
+    "phat_3osc": 2.67,
+    "horizon_whl": 1.43,
+    "sweep_12db": 1.5,
+    "sine_pluck": 7.86,
+    "ag_blip_saw": 5.31,
+    "ag_blip_square": 3.29,
+    "ag_zap_saw": 6.59,
+    "ag_supersaw_0": 6.07,
+    "ag_supersaw_3": 5.56,
+    "ag_supersaw_10": 4.93
+   },
+   "worse_than_0.3": []
+  },
+  "noise": {
+   "mean": 3.461,
+   "clips": {
+    "lead_smooth": 0.64,
+    "lead_crunch": 2.45,
+    "pad_silk": 1.69,
+    "mega_line": 2.89,
+    "sci_fi_80s": 1.35,
+    "leaky_stabs": 1.6,
+    "filter_bank": 3.0,
+    "phat_3osc": 2.67,
+    "horizon_whl": 1.43,
+    "sweep_12db": 1.5,
+    "sine_pluck": 7.86,
+    "ag_blip_saw": 5.31,
+    "ag_blip_square": 3.29,
+    "ag_zap_saw": 6.59,
+    "ag_supersaw_0": 6.07,
+    "ag_supersaw_3": 5.56,
+    "ag_supersaw_10": 4.93
+   },
+   "worse_than_0.3": [
+    "leaky_stabs"
+   ]
+  },
+  "adr": {
+   "mean": 3.656,
+   "clips": {
+    "lead_smooth": 0.75,
+    "lead_crunch": 2.54,
+    "pad_silk": 1.82,
+    "mega_line": 2.9,
+    "sci_fi_80s": 1.49,
+    "leaky_stabs": 1.64,
+    "filter_bank": 3.42,
+    "phat_3osc": 2.8,
+    "horizon_whl": 1.4,
+    "sweep_12db": 2.61,
+    "sine_pluck": 9.04,
+    "ag_blip_saw": 5.31,
+    "ag_blip_square": 3.29,
+    "ag_zap_saw": 6.59,
+    "ag_supersaw_0": 6.07,
+    "ag_supersaw_3": 5.56,
+    "ag_supersaw_10": 4.93
+   },
+   "worse_than_0.3": [
+    "leaky_stabs",
+    "filter_bank",
+    "sweep_12db",
+    "sine_pluck"
+   ]
+  },
+  "both": {
+   "mean": 3.718,
+   "clips": {
+    "lead_smooth": 0.75,
+    "lead_crunch": 2.54,
+    "pad_silk": 1.82,
+    "mega_line": 2.9,
+    "sci_fi_80s": 1.49,
+    "leaky_stabs": 2.68,
+    "filter_bank": 3.42,
+    "phat_3osc": 2.8,
+    "horizon_whl": 1.4,
+    "sweep_12db": 2.61,
+    "sine_pluck": 9.04,
+    "ag_blip_saw": 5.31,
+    "ag_blip_square": 3.29,
+    "ag_zap_saw": 6.59,
+    "ag_supersaw_0": 6.07,
+    "ag_supersaw_3": 5.56,
+    "ag_supersaw_10": 4.93
+   },
+   "worse_than_0.3": [
+    "leaky_stabs",
+    "filter_bank",
+    "sweep_12db",
+    "sine_pluck"
+   ]
+  }
+ },
+ "sweep": {
+  "noise": {
+   "programs": 384,
+   "moved_gt_0.05": 6,
+   "gt_1db": 1,
+   "gt_3db": 0,
+   "nan_or_inf": 0,
+   "new_clipping_above_0dbfs": 0,
+   "top20": [
+    [
+     2.26,
+     "Bank E/Singing Upright"
+    ],
+    [
+     0.44,
+     "Bank C/Winter Breeze Db"
+    ],
+    [
+     0.38,
+     "Bank A/Leaky Stabs II"
+    ],
+    [
+     0.33,
+     "Bank D/16th Note Bass"
+    ],
+    [
+     -0.3,
+     "Bank F/ScissorSplit Whl"
+    ],
+    [
+     0.12,
+     "Bank F/Analog Creature"
+    ],
+    [
+     0.03,
+     "Bank F/Glass Pad"
+    ],
+    [
+     0.02,
+     "Bank E/PineScape Synth"
+    ],
+    [
+     0.01,
+     "Bank A/Boxxx"
+    ],
+    [
+     0.01,
+     "Bank C/Superior Sequel"
+    ],
+    [
+     0.01,
+     "Bank E/Sine Rain Pad"
+    ],
+    [
+     0.01,
+     "Bank E/Steam Piano"
+    ],
+    [
+     0.0,
+     "Bank A/12dB Sweep"
+    ],
+    [
+     0.0,
+     "Bank A/4 Osc Funk Bass"
+    ],
+    [
+     0.0,
+     "Bank A/70s Phase Mk I"
+    ],
+    [
+     0.0,
+     "Bank A/80s Sci-Fi"
+    ],
+    [
+     0.0,
+     "Bank A/Acoustic Guitar"
+    ],
+    [
+     0.0,
+     "Bank A/Aeon Pad Whl"
+    ],
+    [
+     0.0,
+     "Bank A/Astoria Grand"
+    ],
+    [
+     0.0,
+     "Bank A/B3 Chords n Solo"
+    ]
+   ]
+  },
+  "adr": {
+   "programs": 384,
+   "moved_gt_0.05": 246,
+   "gt_1db": 36,
+   "gt_3db": 13,
+   "nan_or_inf": 0,
+   "new_clipping_above_0dbfs": 0,
+   "top20": [
+    [
+     12.97,
+     "Bank F/Circus Box"
+    ],
+    [
+     8.56,
+     "Bank C/Daft Lead"
+    ],
+    [
+     6.86,
+     "Bank D/Danceflr Peak MW"
+    ],
+    [
+     5.85,
+     "Bank D/Chip Bass"
+    ],
+    [
+     -5.74,
+     "Bank F/ScissorSplit Whl"
+    ],
+    [
+     5.15,
+     "Bank F/90s Organ"
+    ],
+    [
+     -4.59,
+     "Bank E/Pillow Fight"
+    ],
+    [
+     3.81,
+     "Bank E/J3 Split Special"
+    ],
+    [
+     -3.77,
+     "Bank E/Widthh"
+    ],
+    [
+     3.73,
+     "Bank F/Bell Strings"
+    ],
+    [
+     3.52,
+     "Bank C/J3 Warm 80s Brs"
+    ],
+    [
+     3.2,
+     "Bank F/Fresh Air Keys"
+    ],
+    [
+     3.18,
+     "Bank D/Rose Synth Piano"
+    ],
+    [
+     3.0,
+     "Bank D/Big Analog Pluck"
+    ],
+    [
+     2.85,
+     "Bank E/Steam Piano"
+    ],
+    [
+     2.4,
+     "Bank C/Rising Sun"
+    ],
+    [
+     -2.33,
+     "Bank D/Lush Synth Str"
+    ],
+    [
+     2.33,
+     "Bank F/Dreamy Syn Tines"
+    ],
+    [
+     2.14,
+     "Bank E/Wet Funk Syn Bs"
+    ],
+    [
+     -2.12,
+     "Bank D/Arctic Choir Whl"
+    ]
+   ]
+  },
+  "both": {
+   "programs": 384,
+   "moved_gt_0.05": 246,
+   "gt_1db": 38,
+   "gt_3db": 14,
+   "nan_or_inf": 0,
+   "new_clipping_above_0dbfs": 0,
+   "top20": [
+    [
+     12.97,
+     "Bank F/Circus Box"
+    ],
+    [
+     8.56,
+     "Bank C/Daft Lead"
+    ],
+    [
+     6.86,
+     "Bank D/Danceflr Peak MW"
+    ],
+    [
+     -6.12,
+     "Bank F/ScissorSplit Whl"
+    ],
+    [
+     5.85,
+     "Bank D/Chip Bass"
+    ],
+    [
+     5.15,
+     "Bank F/90s Organ"
+    ],
+    [
+     -4.59,
+     "Bank E/Pillow Fight"
+    ],
+    [
+     3.81,
+     "Bank E/J3 Split Special"
+    ],
+    [
+     -3.77,
+     "Bank E/Widthh"
+    ],
+    [
+     3.73,
+     "Bank F/Bell Strings"
+    ],
+    [
+     3.52,
+     "Bank C/J3 Warm 80s Brs"
+    ],
+    [
+     3.2,
+     "Bank F/Fresh Air Keys"
+    ],
+    [
+     3.18,
+     "Bank D/Rose Synth Piano"
+    ],
+    [
+     3.16,
+     "Bank E/Steam Piano"
+    ],
+    [
+     3.0,
+     "Bank D/Big Analog Pluck"
+    ],
+    [
+     2.4,
+     "Bank C/Rising Sun"
+    ],
+    [
+     -2.33,
+     "Bank D/Lush Synth Str"
+    ],
+    [
+     2.33,
+     "Bank F/Dreamy Syn Tines"
+    ],
+    [
+     2.14,
+     "Bank E/Wet Funk Syn Bs"
+    ],
+    [
+     -2.12,
+     "Bank D/Arctic Choir Whl"
+    ]
+   ]
+  }
+ },
+ "boxxx": {
+  "zq_boxxx3_z0UQu": {
+   "hw": {
+    "total": -16.0,
+    "sub_20_120": -20.5,
+    "kick_median": -9.0,
+    "kick_minus_total": 7.9,
+    "band_1p5_8k": -39.5
+   },
+   "base": {
+    "total": -24.6,
+    "sub": -30.1,
+    "kick_median": -23.2,
+    "kick_minus_total": 1.6,
+    "band_1p5_8k": -51.3
+   },
+   "noise": {
+    "total": -24.6,
+    "sub": -30.0,
+    "kick_median": -23.2,
+    "kick_minus_total": 1.7,
+    "band_1p5_8k": -50.7
+   },
+   "adr": {
+    "total": -24.6,
+    "sub": -30.1,
+    "kick_median": -23.3,
+    "kick_minus_total": 1.6,
+    "band_1p5_8k": -49.3
+   },
+   "both": {
+    "total": -24.5,
+    "sub": -30.1,
+    "kick_median": -23.2,
+    "kick_minus_total": 1.4,
+    "band_1p5_8k": -46.3
+   }
+  },
+  "pa_boxxx_zksT69H30c_4K": {
+   "hw": {
+    "total": -21.1,
+    "sub": -30.8,
+    "kick_median": -16.7,
+    "kick_minus_total": 4.4
+   },
+   "base": {
+    "total": -33.8,
+    "sub": -50.3,
+    "kick_minus_total": 0.8,
+    "score": 3.94,
+    "brilliance_db": 1.9
+   },
+   "noise": {
+    "total": -33.6,
+    "sub": -47.8,
+    "kick_minus_total": 2.4,
+    "score": 4.53,
+    "brilliance_db": 7.1
+   },
+   "adr": {
+    "total": -33.3,
+    "sub": -50.9,
+    "kick_minus_total": -0.3,
+    "score": 4.55,
+    "brilliance_db": 6.8
+   },
+   "both": {
+    "total": -33.2,
+    "sub": -50.7,
+    "kick_minus_total": -0.4,
+    "score": 5.71,
+    "brilliance_db": 12.7
+   }
+  }
+ },
+ "centroid_hz_both_vs_base_movers_gt3db": {
+  "Circus Box": [
+   996,
+   387
+  ],
+  "Daft Lead": [
+   543,
+   433
+  ],
+  "Danceflr Peak MW": [
+   5141,
+   5489
+  ],
+  "ScissorSplit Whl": [
+   1109,
+   1276
+  ],
+  "Chip Bass": [
+   3967,
+   4083
+  ],
+  "90s Organ": [
+   495,
+   934
+  ],
+  "Pillow Fight": [
+   732,
+   672
+  ],
+  "J3 Split Special": [
+   1866,
+   1335
+  ],
+  "Widthh": [
+   4606,
+   6489
+  ],
+  "Bell Strings": [
+   2018,
+   1619
+  ],
+  "J3 Warm 80s Brs": [
+   540,
+   567
+  ],
+  "Fresh Air Keys": [
+   489,
+   473
+  ],
+  "Rose Synth Piano": [
+   422,
+   398
+  ],
+  "Steam Piano": [
+   1010,
+   1631
+  ]
+ }
+}

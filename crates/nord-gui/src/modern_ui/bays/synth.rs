@@ -6,6 +6,7 @@ use super::{
 };
 use crate::audio::{AudioCommand, AudioHandle, SynthEdit, SynthParam, SynthTarget};
 use crate::modern_ui::state::{BrowserScope, ModernUiState, SynthSubTab};
+use crate::modern_ui::synth_view::SynthView;
 use crate::modern_ui::theme::{
     dim_accent, ACCENT_FX, ACCENT_SYNTH, BG_INSET, BORDER_SUBTLE, TEXT_MUTED,
 };
@@ -25,6 +26,12 @@ pub fn render_synth_bay(
     audio: &AudioHandle,
 ) {
     let morph = modern.morph_assign_source.is_some();
+    let sf = modern.kb.focus(Section::Synth);
+    let mut v = if sf == 0 {
+        SynthView::from_state(state)
+    } else {
+        modern.synth_view[sf - 1]
+    };
     bay_card(ui, ACCENT_SYNTH, |ui| {
         let mut section_on = state.synth_a_active || state.synth_b_active || state.synth_c_active;
         ui.horizontal(|ui| {
@@ -57,6 +64,9 @@ pub fn render_synth_bay(
                     crate::modern_ui::fx_modes::leave_modes_and_send(state, audio);
                     state.fx_focus = 2;
                 }
+                if super::init_chip(ui, audio, Section::Synth, sf, ACCENT_SYNTH) {
+                    v = SynthView::default();
+                }
                 let synth_solo =
                     (state.synth_a_active || state.synth_b_active || state.synth_c_active)
                         && !state.organ_a_active
@@ -67,13 +77,7 @@ pub fn render_synth_bay(
                     .on_hover_text("Solo Synth section")
                     .clicked()
                 {
-                    let solo_on = !synth_solo;
-                    state.synth_a_active = true;
-                    state.organ_a_active = !solo_on;
-                    state.piano_a_active = !solo_on;
-                    audio.send_command(AudioCommand::SetLayerActive(0, state.organ_a_active));
-                    audio.send_command(AudioCommand::SetLayerActive(2, state.piano_a_active));
-                    audio.send_command(AudioCommand::SetLayerActive(4, state.synth_a_active));
+                    super::apply_solo(state, audio, Section::Synth);
                 }
                 if chip_button(ui, "Hold", modern.synth_kb_hold, ACCENT_SYNTH).clicked() {
                     modern.synth_kb_hold = !modern.synth_kb_hold;
@@ -139,7 +143,7 @@ pub fn render_synth_bay(
                     );
                     if oct_chg {
                         audio.send_command(AudioCommand::Synth(SynthEdit::Param(
-                            SynthTarget::Layer(0),
+                            SynthTarget::Layer(sf as u8),
                             SynthParam::Octave(state.synth_octave),
                         )));
                         modern.dirty = true;
@@ -165,14 +169,8 @@ pub fn render_synth_bay(
 
                 // Synth Main Content
                 ui.vertical(|ui| {
-                    let title = format!("{:?} · {:?}", state.synth_osc_mode, state.synth_waveform);
-                    synth_scope(
-                        ui,
-                        state.synth_cutoff,
-                        state.synth_resonance,
-                        state.synth_detune,
-                        &title,
-                    );
+                    let title = format!("{:?} · {:?}", v.osc_mode, state.synth_waveform);
+                    synth_scope(ui, v.cutoff, v.resonance, v.detune, &title);
 
                     // Sub-Tab Switcher
                     ui.horizontal(|ui| {
@@ -199,16 +197,16 @@ pub fn render_synth_bay(
                                         ("FM", SynthOscMode::Fm),
                                         ("Sample", SynthOscMode::Sample),
                                     ] {
-                                        if chip_button(
-                                            ui,
-                                            lbl,
-                                            state.synth_osc_mode == m,
-                                            ACCENT_SYNTH,
-                                        )
-                                        .clicked()
+                                        if chip_button(ui, lbl, v.osc_mode == m, ACCENT_SYNTH)
+                                            .clicked()
                                         {
-                                            state.synth_osc_mode = m;
-                                            audio.send_command(AudioCommand::SetSynthOscMode(m));
+                                            v.osc_mode = m;
+                                            audio.send_command(AudioCommand::Synth(
+                                                SynthEdit::Param(
+                                                    SynthTarget::Layer(sf as u8),
+                                                    SynthParam::OscMode(m),
+                                                ),
+                                            ));
                                             modern.dirty = true;
                                         }
                                     }
@@ -217,7 +215,7 @@ pub fn render_synth_bay(
                                     if arc_knob(
                                         ui,
                                         "Detune",
-                                        &mut state.synth_detune,
+                                        &mut v.detune,
                                         0.0,
                                         1.0,
                                         0.2,
@@ -226,15 +224,17 @@ pub fn render_synth_bay(
                                         28.0,
                                         morph,
                                     ) {
-                                        audio.send_command(AudioCommand::SetSynthDetune(
-                                            state.synth_detune,
-                                        ));
+                                        if sf == 0 {
+                                            audio.send_command(AudioCommand::SetSynthDetune(
+                                                v.detune,
+                                            ));
+                                        }
                                         modern.dirty = true;
                                     }
                                     if arc_knob(
                                         ui,
                                         "Drive",
-                                        &mut state.synth_drive,
+                                        &mut v.drive,
                                         0.0,
                                         1.0,
                                         0.15,
@@ -243,9 +243,10 @@ pub fn render_synth_bay(
                                         28.0,
                                         false,
                                     ) {
-                                        audio.send_command(AudioCommand::SetSynthDrive(
-                                            state.synth_drive,
-                                        ));
+                                        audio.send_command(AudioCommand::Synth(SynthEdit::Param(
+                                            SynthTarget::Layer(sf as u8),
+                                            SynthParam::FilterDrive(v.drive),
+                                        )));
                                         modern.dirty = true;
                                     }
                                     ui.vertical(|ui| {
@@ -277,7 +278,7 @@ pub fn render_synth_bay(
                                         ) {
                                             audio.send_command(AudioCommand::Synth(
                                                 SynthEdit::Param(
-                                                    SynthTarget::Layer(0),
+                                                    SynthTarget::Layer(sf as u8),
                                                     SynthParam::VibratoMode(
                                                         VIB_MODES[modern.synth_vibrato_idx],
                                                     ),
@@ -302,7 +303,7 @@ pub fn render_synth_bay(
                                         ) {
                                             audio.send_command(AudioCommand::Synth(
                                                 SynthEdit::Param(
-                                                    SynthTarget::Layer(0),
+                                                    SynthTarget::Layer(sf as u8),
                                                     SynthParam::Priority(
                                                         PRIO_MODES[modern.synth_priority_idx],
                                                     ),
@@ -334,12 +335,12 @@ pub fn render_synth_bay(
                                                 if chip_button(
                                                     ui,
                                                     lbl,
-                                                    state.synth_filter_model == fm,
+                                                    v.filter_model == fm,
                                                     ACCENT_SYNTH,
                                                 )
                                                 .clicked()
                                                 {
-                                                    state.synth_filter_model = fm;
+                                                    v.filter_model = fm;
                                                     audio.send_command(
                                                         AudioCommand::SetSynthFilterModel(fm),
                                                     );
@@ -354,7 +355,7 @@ pub fn render_synth_bay(
                                     if arc_knob(
                                         ui,
                                         "Cutoff",
-                                        &mut state.synth_cutoff,
+                                        &mut v.cutoff,
                                         20.0,
                                         20000.0,
                                         8000.0,
@@ -363,15 +364,16 @@ pub fn render_synth_bay(
                                         30.0,
                                         morph,
                                     ) {
-                                        audio.send_command(AudioCommand::SetSynthCutoff(
-                                            state.synth_cutoff,
-                                        ));
+                                        audio.send_command(AudioCommand::Synth(SynthEdit::Param(
+                                            SynthTarget::Layer(sf as u8),
+                                            SynthParam::Cutoff(v.cutoff),
+                                        )));
                                         modern.dirty = true;
                                     }
                                     if arc_knob(
                                         ui,
                                         "Res",
-                                        &mut state.synth_resonance,
+                                        &mut v.resonance,
                                         0.0,
                                         1.0,
                                         0.28,
@@ -380,9 +382,10 @@ pub fn render_synth_bay(
                                         30.0,
                                         morph,
                                     ) {
-                                        audio.send_command(AudioCommand::SetSynthResonance(
-                                            state.synth_resonance,
-                                        ));
+                                        audio.send_command(AudioCommand::Synth(SynthEdit::Param(
+                                            SynthTarget::Layer(sf as u8),
+                                            SynthParam::Resonance(v.resonance),
+                                        )));
                                         modern.dirty = true;
                                     }
                                     if arc_knob(
@@ -398,7 +401,7 @@ pub fn render_synth_bay(
                                         morph,
                                     ) {
                                         audio.send_command(AudioCommand::Synth(SynthEdit::Param(
-                                            SynthTarget::Layer(0),
+                                            SynthTarget::Layer(sf as u8),
                                             SynthParam::OscEnvAmount(modern.osc_env_amt),
                                         )));
                                         modern.dirty = true;
@@ -418,7 +421,7 @@ pub fn render_synth_bay(
                                     if arc_knob(
                                         ui,
                                         "Amp A",
-                                        &mut state.synth_attack,
+                                        &mut v.attack,
                                         0.0,
                                         1.0,
                                         0.05,
@@ -427,15 +430,16 @@ pub fn render_synth_bay(
                                         25.0,
                                         false,
                                     ) {
-                                        audio.send_command(AudioCommand::SetSynthAttack(
-                                            state.synth_attack,
-                                        ));
+                                        audio.send_command(AudioCommand::Synth(SynthEdit::Param(
+                                            SynthTarget::Layer(sf as u8),
+                                            SynthParam::AmpAttack(v.attack),
+                                        )));
                                         modern.dirty = true;
                                     }
                                     if arc_knob(
                                         ui,
                                         "Amp D",
-                                        &mut state.synth_decay,
+                                        &mut v.decay,
                                         0.0,
                                         1.0,
                                         0.45,
@@ -444,15 +448,16 @@ pub fn render_synth_bay(
                                         25.0,
                                         false,
                                     ) {
-                                        audio.send_command(AudioCommand::SetSynthDecay(
-                                            state.synth_decay,
-                                        ));
+                                        audio.send_command(AudioCommand::Synth(SynthEdit::Param(
+                                            SynthTarget::Layer(sf as u8),
+                                            SynthParam::AmpDecay(v.decay),
+                                        )));
                                         modern.dirty = true;
                                     }
                                     if arc_knob(
                                         ui,
                                         "Amp R",
-                                        &mut state.synth_release,
+                                        &mut v.release,
                                         0.0,
                                         1.0,
                                         0.35,
@@ -461,9 +466,10 @@ pub fn render_synth_bay(
                                         25.0,
                                         false,
                                     ) {
-                                        audio.send_command(AudioCommand::SetSynthRelease(
-                                            state.synth_release,
-                                        ));
+                                        audio.send_command(AudioCommand::Synth(SynthEdit::Param(
+                                            SynthTarget::Layer(sf as u8),
+                                            SynthParam::AmpRelease(v.release),
+                                        )));
                                         modern.dirty = true;
                                     }
                                     if arc_knob(
@@ -479,7 +485,7 @@ pub fn render_synth_bay(
                                         false,
                                     ) {
                                         audio.send_command(AudioCommand::Synth(SynthEdit::Param(
-                                            SynthTarget::Layer(0),
+                                            SynthTarget::Layer(sf as u8),
                                             SynthParam::OscEnvAttack(modern.mod_atk),
                                         )));
                                         modern.dirty = true;
@@ -497,7 +503,7 @@ pub fn render_synth_bay(
                                         false,
                                     ) {
                                         audio.send_command(AudioCommand::Synth(SynthEdit::Param(
-                                            SynthTarget::Layer(0),
+                                            SynthTarget::Layer(sf as u8),
                                             SynthParam::OscEnvDecay(modern.mod_dec),
                                         )));
                                         modern.dirty = true;
@@ -530,7 +536,7 @@ pub fn render_synth_bay(
                                             modern.lfo_shape_idx = i;
                                             audio.send_command(AudioCommand::Synth(
                                                 SynthEdit::Param(
-                                                    SynthTarget::Layer(0),
+                                                    SynthTarget::Layer(sf as u8),
                                                     SynthParam::LfoShape(*shp),
                                                 ),
                                             ));
@@ -553,7 +559,7 @@ pub fn render_synth_bay(
                                             modern.lfo_dest_idx = i;
                                             audio.send_command(AudioCommand::Synth(
                                                 SynthEdit::Param(
-                                                    SynthTarget::Layer(0),
+                                                    SynthTarget::Layer(sf as u8),
                                                     SynthParam::LfoDest(*dst),
                                                 ),
                                             ));
@@ -564,7 +570,7 @@ pub fn render_synth_bay(
                                     {
                                         modern.lfo_sync = !modern.lfo_sync;
                                         audio.send_command(AudioCommand::Synth(SynthEdit::Param(
-                                            SynthTarget::Layer(0),
+                                            SynthTarget::Layer(sf as u8),
                                             SynthParam::LfoClockSync(modern.lfo_sync),
                                         )));
                                     }
@@ -583,7 +589,7 @@ pub fn render_synth_bay(
                                         morph,
                                     ) {
                                         audio.send_command(AudioCommand::Synth(SynthEdit::Param(
-                                            SynthTarget::Layer(0),
+                                            SynthTarget::Layer(sf as u8),
                                             SynthParam::LfoRate(0.1 + modern.lfo_rate * 19.9),
                                         )));
                                         modern.dirty = true;
@@ -601,7 +607,7 @@ pub fn render_synth_bay(
                                         morph,
                                     ) {
                                         audio.send_command(AudioCommand::Synth(SynthEdit::Param(
-                                            SynthTarget::Layer(0),
+                                            SynthTarget::Layer(sf as u8),
                                             SynthParam::LfoAmount(modern.lfo_amt),
                                         )));
                                         modern.dirty = true;
@@ -616,7 +622,7 @@ pub fn render_synth_bay(
                                     {
                                         modern.mod_to_pitch = !modern.mod_to_pitch;
                                         audio.send_command(AudioCommand::Synth(SynthEdit::Param(
-                                            SynthTarget::Layer(0),
+                                            SynthTarget::Layer(sf as u8),
                                             SynthParam::OscEnvToPitch(modern.mod_to_pitch),
                                         )));
                                     }
@@ -636,7 +642,7 @@ pub fn render_synth_bay(
                                             ArpMode::Off
                                         };
                                         audio.send_command(AudioCommand::Synth(SynthEdit::Param(
-                                            SynthTarget::Layer(0),
+                                            SynthTarget::Layer(sf as u8),
                                             SynthParam::ArpMode(mode),
                                         )));
                                     }
@@ -645,7 +651,7 @@ pub fn render_synth_bay(
                                     {
                                         modern.arp_kb_sync = !modern.arp_kb_sync;
                                         audio.send_command(AudioCommand::Synth(SynthEdit::Param(
-                                            SynthTarget::Layer(0),
+                                            SynthTarget::Layer(sf as u8),
                                             SynthParam::KbSync(modern.arp_kb_sync),
                                         )));
                                     }
@@ -654,7 +660,7 @@ pub fn render_synth_bay(
                                     {
                                         modern.arp_mst_clk = !modern.arp_mst_clk;
                                         audio.send_command(AudioCommand::Synth(SynthEdit::Param(
-                                            SynthTarget::Layer(0),
+                                            SynthTarget::Layer(sf as u8),
                                             SynthParam::ArpClockSync(modern.arp_mst_clk),
                                         )));
                                     }
@@ -670,7 +676,7 @@ pub fn render_synth_bay(
                                             modern.arp_range_oct = oct;
                                             audio.send_command(AudioCommand::Synth(
                                                 SynthEdit::Param(
-                                                    SynthTarget::Layer(0),
+                                                    SynthTarget::Layer(sf as u8),
                                                     SynthParam::ArpRange(oct),
                                                 ),
                                             ));
@@ -706,7 +712,7 @@ pub fn render_synth_bay(
                                             *step = !*step;
                                             audio.send_command(AudioCommand::Synth(
                                                 SynthEdit::Param(
-                                                    SynthTarget::Layer(0),
+                                                    SynthTarget::Layer(sf as u8),
                                                     SynthParam::PatternOn(true),
                                                 ),
                                             ));
@@ -720,6 +726,11 @@ pub fn render_synth_bay(
             });
         });
     });
+    if sf == 0 {
+        v.store(state);
+    } else {
+        modern.synth_view[sf - 1] = v;
+    }
 }
 
 #[cfg(test)]

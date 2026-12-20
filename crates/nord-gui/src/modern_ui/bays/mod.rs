@@ -339,6 +339,60 @@ pub(super) fn zone_and_flags_strip(
     (oct_changed, flags_changed)
 }
 
+/// SOLO click on `section`: turns the other sections' layers off (or back on) and tells the engine
+/// every layer's ON state (manual p.18, p.23, p.27).
+pub(super) fn apply_solo(
+    state: &mut crate::panel::Stage4PanelState,
+    audio: &crate::audio::AudioHandle,
+    section: super::zones::Section,
+) {
+    let cur = [
+        state.organ_a_active,
+        state.organ_b_active,
+        state.piano_a_active,
+        state.piano_b_active,
+        state.synth_a_active,
+        state.synth_b_active,
+        state.synth_c_active,
+    ];
+    let on = super::layer_ops::solo_flags(cur, section, !super::layer_ops::is_solo(cur, section));
+    [
+        state.organ_a_active,
+        state.organ_b_active,
+        state.piano_a_active,
+        state.piano_b_active,
+        state.synth_a_active,
+        state.synth_b_active,
+        state.synth_c_active,
+    ] = on;
+    for (i, flag) in on.into_iter().enumerate() {
+        audio.send_command(crate::audio::AudioCommand::SetLayerActive(i, flag));
+    }
+}
+
+/// Reset chip of a section strip: Layer Init of the focused layer (manual p.43, Sound Init).
+pub(super) fn init_chip(
+    ui: &mut Ui,
+    audio: &crate::audio::AudioHandle,
+    section: super::zones::Section,
+    focus: usize,
+    accent: Color32,
+) -> bool {
+    let hint = match section {
+        super::zones::Section::Organ => "Layer Init: reset both Organ layers",
+        _ => "Layer Init: reset the focused layer",
+    };
+    let clicked = super::widgets::chip_button(ui, "Init", false, accent)
+        .on_hover_text(hint)
+        .clicked();
+    if clicked {
+        audio.send_command(crate::audio::AudioCommand::Program(
+            crate::audio::ProgramEdit::LayerInit(super::layer_ops::init_target(section, focus)),
+        ));
+    }
+    clicked
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
