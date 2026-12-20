@@ -20,7 +20,7 @@ Without the arp (`noarp` variants, or Smooth Lead) the key word reaches pno2 at 
 | Option | What it does | Tag |
 |---|---|---|
 | `--master-clock` | Hooks `0xC0011B60` (`Hook::DspReadWord`) and copies PNO core 1 `DM(0xB0164,0xB0166,0xB0168,0xB016A)` into the ARM return shadow every tick. With it the player runs, the listener fires and the synth key handler `0xC01EC690` runs; a pno2 key word arrives at pass 5428 (about 4500 ticks after key-on). The addresses are VERIFIED (pump-clock-writer s1); the per-tick shadow copy replaces a live return layer (ASSUMED); `0xC0011B60` is a v1.66 literal (ASSUMED for other OS versions). | ASSUMED stand-in |
-| `--synth-tap` | Adds the moved channel records to the pno2/org2 output frames (`audio_bus_voice.rs`). Base, stride and channel count are VERIFIED (synth-e2e-oracle-vs-native s4); the 2:1 averaging decimation, unity gain (no layer gain, pan or FX) and "unmoved record means idle" are ASSUMED. | ASSUMED stand-in |
+| `--synth-tap` | Adds the moved channel records to the pno2/org2 output frames (`audio_bus_voice.rs`). Base, stride and channel count are VERIFIED (synth-e2e-oracle-vs-native s4); the 2:1 averaging decimation, unity gain (no layer gain, pan or FX; the firmware applies layer gain in FX1, see D343) and "unmoved record means idle" are ASSUMED. | ASSUMED stand-in |
 | `--probe NODE:ADDR:COUNT`, `--arm-peek`, `--arm-count`, `--return-log N` | Read-only measurement helpers. | tooling |
 
 ## Measured levels (26,000 ticks, key on at 1500, off at 24000, `--master-clock --synth-tap`)
