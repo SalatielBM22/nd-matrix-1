@@ -24,7 +24,7 @@ Tags follow `.agents/rules/provenance-in-code.md`. No audio behaviour, default v
 | Audit row / Bean | Item | Status | Evidence / check |
 |---|---|---|---|
 | A13 (`ns4-llab`) | `nord-arm::machine::dsp_return::{VOICES, STATE_BASE, STATE_STRIDE, IDLE_STATES, BUSY_STATES}` | **Upgraded `ASSUMED` -> `VERIFIED`** | Exported as `pub const` and cross-checked against `nord_sharc::runner::live_sy` by `crates/nord-lle/tests/assumption_cross_checks.rs::sy_return_constants_match_live_sy_and_engine`. |
-| A12 (`ns4-llab`) | `nord-arm::machine::dsp_return::SY_CHIP` (`3`) | **Upgraded `ASSUMED` -> `VERIFIED`** | Cross-checked against `nord_lle::engine::SY_COMM` in `sy_return_constants_match_live_sy_and_engine`; comm order backed by `route.rs` EMPIRICAL match (`lle-fx-stage-install.md` round 30). |
+| A12 (`ns4-llab`) | `nord-arm::machine::dsp_return::SY_CHIP` (`3`) | **Kept `ASSUMED` (cross-checked)** | Matches `nord_lle::engine::SY_COMM` in `sy_return_constants_match_live_sy_and_engine`, but round 30 (`lle-fx-stage-install.md`) only verifies comms 0..=2; independent identification of comm 3 is still open. |
 | A21 (`ns4-llab`) | `nord-lle::smp_refill::{STROKE_TABLE, STROKE_SIZE, CHANNELS_AT, NSTROKES_AT}` | **Upgraded `ASSUMED` -> `VERIFIED`** | Checked against **38/38 `.npno` files** in `Nord Stage 4 Factory Restore RevK v1.66.ns4b`: **20,008/20,008 strokes** valid, strictly monotonic, `< file_size`, and aligned to `1022 * channels` from `GRID_ORIGIN = -148` (0 errors; command below). |
 | A05 (`ns4-lla5`) | `nord-lle::clock::{PASS_NUM, PASS_DEN}` | **Split: arithmetic `VERIFIED`, oscillators `ASSUMED`** | Exact rational equality `PASS_NUM / PASS_DEN == MASTER_CLOCK_HZ / FRAME_DIVISOR / FRAMES_PER_PASS / TIMER_HZ` checked by `assumption_cross_checks.rs::pass_ratio_matches_exact_master_clock_arithmetic` and `clock::tests::the_ratio_is_the_derived_audio_clock_over_the_arm_tick`. Physical 24 MHz and 44.444 MHz crystals remain `ASSUMED` (hardware measurement). |
 | A22 (`ns4-llac`) | `nord-lle::engine::DM_HASH` (`0x90000..0x100000`) | **Gap pinned by test (no digest change)** | `assumption_cross_checks.rs::core_digest_covers_dm_hash_but_not_sdram_window` proves mutating `DM_HASH.start` changes `core_digest` while mutating `SDRAM_BASE` (`0x0800_0000`) does not. Expanding `DM_HASH` is deferred to avoid changing golden digests in this audit PR. |
@@ -85,7 +85,7 @@ Observed output (2026-12-20): `files=38 total_strokes=20008 grid_aligned=20008 n
 
 ## Implications
 
-- **Zero-risk retags completed:** `dsp_return.rs` (6 constants) and `smp_refill.rs` (4 constants) now carry `VERIFIED` tags backed by executable checks (`assumption_cross_checks.rs` and the 38/38 `.npno` factory-bank scan).
+- **Zero-risk retags completed:** `dsp_return.rs` (5 constants) and `smp_refill.rs` (4 constants) now carry `VERIFIED` tags backed by executable checks (`assumption_cross_checks.rs` and the 38/38 `.npno` factory-bank scan). `dsp_return::SY_CHIP` stays `ASSUMED` until comm 3 is independently verified.
 - **Several items from the 2026-11-28 plan are already closed** (`timer.rs`, `sdram.rs` mapping, `live_presets.rs` CGU/RCU gates, `input.rs` MIDI CCs); the remaining open `ASSUMED` tags genuinely require either hardware measurement (A01/A05/A06/A08), external datasheets/TRMs (A03/A18), or multi-day DSP/ARM analysis (A02/A04/A07/A14).
 - **Golden digests stay bit-identical** because `core_digest` was not altered; the SDRAM blind spot is pinned by a unit test so a future PR cannot lose track of it.
 

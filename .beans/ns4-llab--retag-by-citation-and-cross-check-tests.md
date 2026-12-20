@@ -27,7 +27,7 @@ No `ASSUMED` tag is left on a constant the LLE output depends on where firmware,
 - [x] The row is removed from the audit note, or its target tag is recorded there (`docs/research/lle-assumption-audit.md`)
 
 ## Progress 2026-12-20
-- Exported `dsp_return::{SY_CHIP, VOICES, STATE_BASE, STATE_STRIDE, IDLE_STATES, BUSY_STATES}` as `VERIFIED` and added cross-check test `crates/nord-lle/tests/assumption_cross_checks.rs::sy_return_constants_match_live_sy_and_engine` (still open: `DM(0x92196)` / `DM(0x9219A)` read from SY after init).
+- Exported `dsp_return::{VOICES, STATE_BASE, STATE_STRIDE, IDLE_STATES, BUSY_STATES}` as `VERIFIED` and `SY_CHIP` (kept `ASSUMED` pending independent comm-3 verification), with cross-check test `crates/nord-lle/tests/assumption_cross_checks.rs::sy_return_constants_match_live_sy_and_engine` (still open: `DM(0x92196)` / `DM(0x9219A)` read from SY after init).
 - Verified `smp_refill::{STROKE_TABLE, STROKE_SIZE, CHANNELS_AT, NSTROKES_AT}` on 38/38 `.npno` files (20,008/20,008 strokes monotonic, in-bounds, and page-grid aligned) in `Nord Stage 4 Factory Restore RevK v1.66.ns4b`; recorded command in `docs/research/lle-assumption-audit.md`.
 - Note: `live_smp::tests::other_half_swaps_the_two_halves` already pins the ring-half toggle.
 

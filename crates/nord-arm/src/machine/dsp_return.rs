@@ -13,8 +13,9 @@ use super::Machine;
 use std::collections::HashMap;
 
 // Entry points of the three SPI read routines are in `layout.rs` (`spi_read4/2`, `spi_transfer`).
-/// VERIFIED against `nord_lle::engine::SY_COMM` (checked by `assumption_cross_checks.rs`) and
-/// `route.rs` EMPIRICAL comm-order match (`lle-fx-stage-install.md` round 30).
+/// ASSUMED: comm index of the SY chip (`PAD`/`COMM_TABLE` order of `tools/arm_emu.py`).
+/// Kept consistent with `nord_lle::engine::SY_COMM` by `assumption_cross_checks.rs`; the cited
+/// round-30 evidence only verifies comms 0..=2 (`lle-fx-stage-install.md`), not comm 3.
 pub const SY_CHIP: u32 = 3;
 /// ASSUMED: the decoded `SPI_READN` sites read 1 to 4 words; a larger count falls back.
 const READN_MAX: u32 = 4;
