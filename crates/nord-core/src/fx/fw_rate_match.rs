@@ -50,7 +50,7 @@ struct Tables {
     up: Vec<f32>,
 }
 
-fn blackman(x: f64) -> f64 {
+pub(super) fn blackman(x: f64) -> f64 {
     if x.abs() >= 1.0 {
         0.0
     } else {
@@ -58,7 +58,7 @@ fn blackman(x: f64) -> f64 {
     }
 }
 
-fn sinc(x: f64) -> f64 {
+pub(super) fn sinc(x: f64) -> f64 {
     if x.abs() < 1e-12 {
         1.0
     } else {
@@ -118,7 +118,7 @@ pub struct RateMatch {
 
 /// Interpolated row of a `(PHASES + 1)`-row table at fractional phase `frac`.
 #[inline]
-fn row(table: &[f32], width: usize, frac: f64, i: usize) -> f32 {
+pub(super) fn row(table: &[f32], width: usize, frac: f64, i: usize) -> f32 {
     let x = frac * PHASES as f64;
     let p = (x as usize).min(PHASES - 1);
     let w = (x - p as f64) as f32;

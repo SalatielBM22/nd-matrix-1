@@ -140,7 +140,7 @@ pub fn cases() -> Vec<Case> {
 
 /// The chain of a case: `fw` turns the case's port on (every other firmware path off).
 pub fn chain(case: &Case, fw: bool) -> LayerFxChain {
-    let mut fx = LayerFxChain::new(FS);
+    let mut fx = LayerFxChain::new_native(FS);
     fx.firmware_fx = FirmwareFx::OFF;
     if fw {
         if case.port == "amp" {
@@ -298,7 +298,7 @@ mod tests {
         let case = &cases()[0];
         let mut fx = chain(case, false);
         let (x, _) = stimulus("noise", 8192);
-        let mut off = LayerFxChain::new(FS);
+        let mut off = LayerFxChain::new_native(FS);
         off.firmware_fx = FirmwareFx::OFF;
         let y = render(&mut off, &x);
         assert!((rms_db(&y) - rms_db(&x)).abs() < 0.5);

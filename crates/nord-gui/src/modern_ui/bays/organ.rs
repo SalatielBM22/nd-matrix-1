@@ -1,8 +1,6 @@
 //! Organ engine bay (Amber): 9 harmonic drawbars, model selector, percussion, vibrato, rotary.
 
-use super::{
-    bay_card, focus_layer_button, sound_pill_button_reserved, sub_panel, zone_and_flags_strip,
-};
+use super::{bay_card, focus_layer_button, header, sub_panel, zone_and_flags_strip};
 use crate::audio::{AudioCommand, AudioHandle, OrganEdit};
 use crate::modern_ui::layer_views::OrganView;
 use crate::modern_ui::state::{BrowserScope, ModernUiState};
@@ -66,11 +64,7 @@ pub fn render_organ_bay(
                     .color(ACCENT_ORGAN),
             );
             let preset_lbl = format!("{:?} Classic", state.organ_model);
-            if sound_pill_button_reserved(ui, &preset_lbl, ACCENT_ORGAN, 60.0) {
-                modern.browser_open = true;
-                modern.browser_scope = BrowserScope::Organ;
-            }
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if header::sound_header(ui, "organ", &preset_lbl, ACCENT_ORGAN, |ui| {
                 if chip_button(ui, "FX", state.fx_focus == 0, ACCENT_FX).clicked() {
                     crate::modern_ui::fx_modes::leave_modes_and_send(state, audio);
                     state.fx_focus = 0;
@@ -90,7 +84,10 @@ pub fn render_organ_bay(
                 {
                     super::apply_solo(state, audio, Section::Organ);
                 }
-            });
+            }) {
+                modern.browser_open = true;
+                modern.browser_scope = BrowserScope::Organ;
+            }
         });
         ui.separator();
 
