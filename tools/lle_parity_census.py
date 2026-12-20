@@ -34,6 +34,7 @@ from pathlib import Path
 
 import compare_core_lle as cc
 import numpy as np
+from lle_parity_fx import fx_null_summary
 from lle_parity_lanes import LANE_CHIP, LANES, ROUTE_ENV
 from wav_stats import read_wav
 
@@ -130,6 +131,15 @@ def compare_files(
     return out
 
 
+def fresh_dir(path: Path) -> Path:
+    """An empty directory: `lle_golden` writes WAVs only for chips that sound now, so a rerun
+    must not leave the capture of a chip that has since gone silent."""
+    if path.exists():
+        shutil.rmtree(path)
+    path.mkdir(parents=True)
+    return path
+
+
 def native_hold_frames(ticks: int, rate: int = 48000) -> int:
     """Frames the native note is held: the LLE note length (1/8 to 5/8 of the run) at `rate`."""
     on, off = note_times_s(ticks)
@@ -175,27 +185,6 @@ def golden_command(binary: str, world: Path, scenario: str, ticks: int, wav_dir:
         "--wav",
         str(wav_dir),
     ]
-
-
-def fx_null_summary(csv_text: str) -> dict[str, dict]:
-    """Per FX family from `fx_parity_null` CSV: case count, [min, max] of the engine-chain null and
-    of the default (`FirmwareFx::PARITY`) null against the firmware model, dB, and the worst case.
-    The engine column is the chain with no ports (a bare engine), the parity column the default."""
-    fam: dict[str, list[tuple[str, float, float]]] = {}
-    for line in csv_text.splitlines()[1:]:
-        p = line.split(",")
-        if len(p) >= 5:
-            fam.setdefault(p[0], []).append((p[1], float(p[3]), float(p[4])))
-    out = {}
-    for name, rows in fam.items():
-        e, q = [r[1] for r in rows], [r[2] for r in rows]
-        out[name] = {
-            "cases": len(rows),
-            "engine_db": [min(e), max(e)],
-            "parity_db": [min(q), max(q)],
-            "worst_parity_case": max(rows, key=lambda r: r[2])[0],
-        }
-    return out
 
 
 def _r1(x: float | None) -> float | None:
@@ -339,7 +328,7 @@ def run_lane(args: argparse.Namespace, lane: dict, tag: str) -> None:
     for name in ("eeprom-organ.bin", "eeprom-sample.bin", "eeprom-piano.bin"):
         (world / "arm" / name).write_bytes(image)
     wav_dir = world / f"wav_{tag}"
-    wav_dir.mkdir(exist_ok=True)
+    fresh_dir(wav_dir)
     env = dict(os.environ, **(ROUTE_ENV if tag == "route" else {}))
     cmd = golden_command(
         str(args.bin / "lle_golden"), world, lane["scenario"], lane["ticks"], wav_dir

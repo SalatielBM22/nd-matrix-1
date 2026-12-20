@@ -196,3 +196,12 @@ def test_write_table_emits_schema_checked_base_and_note(tmp_path):
     assert doc["schema"] == 1 and doc["checked"] == "2026-12-20" and doc["base"] == "main @ abc"
     assert "native render minus LLE" in doc["note"]
     assert doc["lanes"][0]["config"] == "route" and doc["fx_null"] == {"mod1": {}}
+
+
+def test_a_rerun_clears_the_wavs_of_chips_that_no_longer_sound(tmp_path):
+    wav_dir = tmp_path / "wav_plain"
+    wav_dir.mkdir()
+    (wav_dir / "pno-key_12000_pno1.wav").write_bytes(b"stale")
+    out = c.fresh_dir(wav_dir)
+    assert out == wav_dir and wav_dir.is_dir() and list(wav_dir.iterdir()) == []
+    assert c.fresh_dir(tmp_path / "new").is_dir()
