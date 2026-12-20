@@ -336,6 +336,9 @@ pub struct FirmwareOptions {
     pub synth_chain: Option<SynthChain>,
     /// `--b3-tail on|off` (`None` = the `B3Wheels` default, tail on).
     pub b3_tail: Option<bool>,
+    /// `--organ-key-click on|off` (`None` = the engine default, click on): the ASSUMED contact
+    /// bounce burst of `organ/keyclick.rs`, see `render_opts_organ_click`.
+    pub organ_key_click: Option<bool>,
     /// `--farfisa-processor on|off` (`None` = off): the Farfisa key-down weights and measured line
     /// gain of the processor `0x122B85` on `--tone-source farfisa`-style `FarfisaWheels` layers.
     pub farfisa_processor: Option<bool>,
@@ -574,6 +577,7 @@ impl Default for FirmwareOptions {
             filter_engine: None,
             synth_chain: Some(SynthChain::FirmwareStrip),
             b3_tail: None,
+            organ_key_click: None,
             farfisa_processor: None,
             b3_bass_processor: None,
             b3_bass_exact: None,
@@ -700,6 +704,7 @@ impl FirmwareOptions {
             filter_engine: Some(FilterEngine::Firmware),
             synth_chain: Some(SynthChain::FirmwareStrip),
             b3_tail: None,
+            organ_key_click: None,
             farfisa_processor: None,
             b3_bass_processor: None,
             b3_bass_exact: None,
@@ -794,6 +799,9 @@ impl FirmwareOptions {
         }
         if let Some(v) = value("--synth-chain") {
             o.synth_chain = Some(parse_synth_chain(v)?);
+        }
+        if let Some(v) = value("--organ-key-click") {
+            o.organ_key_click = Some(parse_on_off("--organ-key-click", v)?);
         }
         if let Some(v) = value("--b3-tail") {
             o.b3_tail = Some(parse_on_off("--b3-tail", v)?);
@@ -1159,6 +1167,7 @@ impl FirmwareOptions {
         crate::render_opts_fx_rate::apply_fx_rate_match(engine, self.fx_rate_match);
         crate::render_opts_fx_rate::apply_fx_idle_skip(engine, self.fx_idle_skip);
         apply_b3_tail(engine, self.b3_tail);
+        crate::render_opts_organ_click::apply_organ_key_click(engine, self.organ_key_click);
         apply_farfisa_processor(engine, self.farfisa_processor);
         apply_b3_bass_exact(engine, self.b3_bass_exact);
         apply_b3_bass_processor(engine, self.b3_bass_processor);
@@ -1454,6 +1463,9 @@ impl FirmwareOptions {
         }
         if self.synth_chain != Self::default().synth_chain {
             parts.push(format!("chain={:?}", self.synth_chain));
+        }
+        if let Some(b) = self.organ_key_click {
+            parts.push(format!("organ-key-click={}", if b { "on" } else { "off" }));
         }
         if let Some(b) = self.b3_tail {
             parts.push(format!("b3-tail={}", if b { "on" } else { "off" }));
