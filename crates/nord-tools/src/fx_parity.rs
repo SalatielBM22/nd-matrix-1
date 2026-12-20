@@ -65,8 +65,12 @@ const COMP_BLOCK: usize = 4;
 /// is that of a 2-frame-delayed input. Comparing it with the model on the undelayed input only
 /// nulls to -48 dB (-88 dB with the ASSUMED gain words before D187, whose gentler law hid the
 /// regroup); with the model input delayed to the same phase it nulls to float noise (-329 dB).
-fn model_null_db(case: &Case, x: &[f32], parity: &[f32]) -> f64 {
-    let phases = if case.family == "comp" { COMP_BLOCK } else { 1 };
+fn model_null_db(case: &Case, x: &[f32], parity: &[f32], search_phase: bool) -> f64 {
+    let phases = if search_phase && case.family == "comp" {
+        COMP_BLOCK
+    } else {
+        1
+    };
     (0..phases)
         .map(|k| {
             let mut xd = vec![0.0f32; k];
@@ -82,9 +86,11 @@ pub fn nulls(case: &Case, stim: &str, n: usize) -> (f64, f64) {
     let (x, _) = stimulus(stim, n);
     let engine = render(&mut chain(case, false), &x);
     let parity = render(&mut chain_with(case, FirmwareFx::PARITY), &x);
+    // The engine path has no extra upstream latency, so it is compared on the original input phase:
+    // a phase search there could hide a real engine mismatch. Only PARITY searches.
     (
-        model_null_db(case, &x, &engine),
-        model_null_db(case, &x, &parity),
+        model_null_db(case, &x, &engine, false),
+        model_null_db(case, &x, &parity, true),
     )
 }
 
@@ -147,6 +153,22 @@ mod tests {
         assert!(e > -20.0 && p < -120.0, "engine {e:.1} parity {p:.1}");
         let (e, p) = nulls(&case("eq", "treble+12"), "notes", 8192);
         assert!(e > -30.0 && p < -120.0, "engine {e:.1} parity {p:.1}");
+    }
+
+    /// A chain whose compressor sees the input one frame late has a different block grouping: the
+    /// phase search finds it (PARITY), the engine comparison does not search and reads it as a mismatch.
+    #[test]
+    fn only_the_parity_comparison_searches_the_block_phase() {
+        let c = cases()
+            .into_iter()
+            .find(|c| c.family == "comp" && c.label == "amt64-slow")
+            .unwrap();
+        let (x, _) = stimulus("noise", 8192);
+        let mut xd = vec![0.0f32];
+        xd.extend_from_slice(&x[..x.len() - 1]);
+        let y = render(&mut chain(&c, true), &xd);
+        assert!(model_null_db(&c, &x, &y, true) < -120.0);
+        assert!(model_null_db(&c, &x, &y, false) > -60.0);
     }
 
     /// D163: the default chain runs the firmware Mod 2, so it nulls against the oracle-checked port
