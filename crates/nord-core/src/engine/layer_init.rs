@@ -102,6 +102,8 @@ impl Stage4Engine {
             self.synth_morph[i] = Default::default();
         }
         fx.apply(&mut self.fx_chains[layer as usize]);
+        // a fresh layer holds no program: the firmware FX defaults may apply again (bean ns4-3o4j)
+        self.fx_chains[layer as usize].program_loaded = false;
         self.layer_levels[layer as usize] = MorphParameter::new(DEFAULT_LEVEL);
     }
 
@@ -162,6 +164,17 @@ mod tests {
         e.layer_init(LayerInitTarget::OrganAb);
         e.layer_init(LayerInitTarget::SynthA);
         assert!(e.organ_a.measured_tick() && e.synth_a.measured_tick);
+    }
+
+    #[test]
+    fn layer_init_clears_the_loaded_program_marker_so_the_fx_defaults_apply_again() {
+        let mut e = Stage4Engine::new(48_000.0);
+        e.apply_program(&crate::cbin::ProgramDecoded::default());
+        assert!(e.fx_chains[0].program_loaded);
+        e.layer_init(LayerInitTarget::All);
+        assert!(!e.fx_chains[0].program_loaded);
+        e.fx_chains[0].apply_firmware_defaults();
+        assert!((e.fx_chains[0].reverb_mix - 0.299213).abs() < 1e-5);
     }
 
     #[test]
