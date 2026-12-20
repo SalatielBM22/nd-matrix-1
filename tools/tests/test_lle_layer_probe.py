@@ -70,3 +70,12 @@ def test_diff_dirs_refuses_a_truncated_dump(tmp_path: Path) -> None:
     (b / llp.TRUNCATED_MARK).write_text("5 unowned writes were not kept\n")
     with pytest.raises(ValueError, match="truncated"):
         llp.diff_dirs(a, b)
+
+
+def test_diff_dirs_refuses_a_capped_routed_log(tmp_path: Path) -> None:
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.mkdir()
+    b.mkdir()
+    (a / "msgs-TRUNCATED.txt").write_text("7 routed messages were not logged\n")
+    with pytest.raises(ValueError, match="truncated"):
+        llp.diff_dirs(a, b)

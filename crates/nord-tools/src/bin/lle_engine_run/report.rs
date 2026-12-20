@@ -27,12 +27,27 @@ pub fn level(l: &[f32], r: &[f32]) -> (f32, f64, usize) {
 
 /// One `NAME.msgs` file per node: `--msg PASS:WORD=VALUE` tokens, the replay format of
 /// `lle_sharc_bus` (`runner::msg::parse_msg_text`).
+///
+/// `dropped > 0` (the log hit its cap) writes [`MSGS_TRUNCATED_MARK`]; a stale mark of an earlier
+/// run in `dir` is removed first, and the probe refuses to compare a marked dump.
 pub fn write_msgs(
     dir: &std::path::Path,
     names: &[String],
     log: &[LoggedMsg],
+    dropped: u64,
 ) -> Result<(), String> {
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let mark = dir.join(MSGS_TRUNCATED_MARK);
+    if mark.exists() {
+        std::fs::remove_file(&mark).map_err(|e| format!("{}: {e}", mark.display()))?;
+    }
+    if dropped > 0 {
+        std::fs::write(
+            &mark,
+            format!("{dropped} routed messages were not logged (cap reached)\n"),
+        )
+        .map_err(|e| format!("{}: {e}", mark.display()))?;
+    }
     for (i, n) in names.iter().enumerate() {
         let mut t = String::new();
         for m in log.iter().filter(|m| m.node == i) {
@@ -43,6 +58,9 @@ pub fn write_msgs(
     }
     Ok(())
 }
+
+/// Marker written next to the routed `NAME.msgs` dumps when the message log hit its cap.
+pub const MSGS_TRUNCATED_MARK: &str = "msgs-TRUNCATED.txt";
 
 /// Marker written next to the unrouted dumps when the cap dropped writes; the probe refuses it.
 pub const TRUNCATED_MARK: &str = "unrouted-TRUNCATED.txt";
@@ -148,6 +166,17 @@ mod tests {
     }
 
     #[test]
+    fn a_capped_message_log_leaves_a_mark_that_a_later_full_run_removes() {
+        let dir = std::env::temp_dir().join(format!("lle_msgmark_{}", std::process::id()));
+        write_msgs(&dir, &["a".into()], &[], 7).unwrap();
+        let marked = dir.join(MSGS_TRUNCATED_MARK).exists();
+        write_msgs(&dir, &["a".into()], &[], 0).unwrap();
+        let still = dir.join(MSGS_TRUNCATED_MARK).exists();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(marked && !still);
+    }
+
+    #[test]
     fn messages_are_written_one_replay_file_per_node() {
         let dir = std::env::temp_dir().join(format!("lle_msgs_{}", std::process::id()));
         let log = [LoggedMsg {
@@ -156,7 +185,7 @@ mod tests {
             word: 0x10,
             value: 7,
         }];
-        write_msgs(&dir, &["a".into(), "b".into()], &log).unwrap();
+        write_msgs(&dir, &["a".into(), "b".into()], &log, 0).unwrap();
         let b = std::fs::read_to_string(dir.join("b.msgs")).unwrap();
         let a = std::fs::read_to_string(dir.join("a.msgs")).unwrap();
         let _ = std::fs::remove_dir_all(&dir);
