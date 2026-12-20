@@ -482,6 +482,7 @@ ped_ctrl_func|1|0.000000
 ped_ctrl_gain|cont|0.000000
 ped_foot|1|0.000000
 ped_foot_func|4|0.000000
+ped_foot_func_ext|5|0.000000
 ped_pstick_1|1|0.000000
 ped_pstick_2|1|0.000000
 ped_pstick_3|1|0.000000

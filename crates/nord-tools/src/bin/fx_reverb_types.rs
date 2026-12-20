@@ -20,7 +20,7 @@ const GAIN_BANDS: [(&str, f64, f64); 5] = [
 ];
 
 fn chain(fw: bool, model: ReverbModel, var: bool, mix: f32) -> LayerFxChain {
-    let mut fx = LayerFxChain::new(FS as f32);
+    let mut fx = LayerFxChain::new_native(FS as f32);
     fx.firmware_fx = FirmwareFx {
         reverb: fw,
         ..FirmwareFx::OFF

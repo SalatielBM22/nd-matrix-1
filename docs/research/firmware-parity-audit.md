@@ -108,6 +108,8 @@ Reading the table by program: the D173 firmware FX ports (delay laws and time, c
 
 A first run of this audit reported 26 flagged and 5 over programs at 44.1 kHz; that was a measurement defect (the periodogram cut the 44.1 kHz window to 65,536 frames, 1.49 s, dropping the release), fixed by zero padding the full window (`power_spectrum_padded`) and re-measured. 48 and 96 kHz were unaffected (their windows are exact powers of two).
 
+**Update 2026-12-18 (D329, PR 953):** resolved by running the FX chain at a canonical 48 kHz behind a converter; the stages are not the answer per flag, the whole chain follows the rate. Census before and after, attribution and the remaining programs: [host-rate-census](host-rate-census.md).
+
 ## 6. Output health
 
 | Test | Programs | NaN / Inf | Panics | Silent | Samples above 1.0 | Programs with samples at 1.0 |
@@ -162,6 +164,8 @@ The organ is velocity-insensitive (right for tonewheels and pipes). The piano ra
 9. Extend the sweep with a wheel, aftertouch, sustain pedal and Master Clock input, so the morph, sustain and PUMP paths move (the dead rows of 3.1 are partly a limit of the input).
 
 ## Reproduce
+
+Run this in PowerShell 7 (`pwsh`). The audit tool reads UTF-8; `>` and `Set-Content` write UTF-8 without a BOM there, but Windows PowerShell 5.1 writes UTF-16LE (`>`) or the system code page (`Set-Content`) and the tool then fails to parse the shards.
 
 ```powershell
 $env:CARGO_TARGET_DIR='C:\tmp\target-fwaudit'

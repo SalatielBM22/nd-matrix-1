@@ -247,8 +247,11 @@ fn render_hash(
 /// D225 (2026-12-17): the B3 model plays `B3Wheels` at the firmware level law by default, so the
 /// organ of the default scene changes and the Linux CI value moved to the one below (printed by
 /// the CI job of PR 927, `ubuntu-24.04`, at head 587732c83).
+/// D337 (2026-12-19): the Ladder24 law pole is matched at the host rate times `COMPAT_POLE_SCALE`
+/// (equal to the old 48 kHz render to two decimals, not bit for bit), so the Linux CI value moved
+/// from `0xba1b_5c9f_25c7_d022` to the one below (printed by the `ubuntu-24.04` job of PR 948).
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
-const GOLDEN_HASH: u64 = 0xba1b_5c9f_25c7_d022;
+const GOLDEN_HASH: u64 = 0xcec7_3ea6_866d_4bfc;
 
 /// Hash of the script with the bridge off, rendered here (the path without the bridge).
 fn baseline_hash() -> u64 {
