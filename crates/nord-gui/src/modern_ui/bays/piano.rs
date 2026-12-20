@@ -1,9 +1,12 @@
 //! Piano engine bay (Sky): category, timbre, KBD touch, string/pedal resonance, soft release.
 
-use super::{bay_card, layer_button, sound_pill_button_reserved, sub_panel, zone_and_flags_strip};
+use super::{
+    bay_card, focus_layer_button, sound_pill_button_reserved, sub_panel, zone_and_flags_strip,
+};
 use crate::audio::{AudioCommand, AudioHandle, PianoEdit};
 use crate::library::BackupLibraryState;
 use crate::modern_ui::fx_focus::piano_fx_press;
+use crate::modern_ui::layer_views::PianoView;
 use crate::modern_ui::state::{BrowserScope, ModernUiState, SettingsTab};
 use crate::modern_ui::theme::{
     ACCENT_FX, ACCENT_PIANO, BG_SURFACE_2, BORDER_STRONG, TEXT_MUTED, TEXT_PRIMARY, TEXT_SECONDARY,
@@ -11,6 +14,7 @@ use crate::modern_ui::theme::{
 use crate::modern_ui::widgets::{
     chip_button, gradient_primary_button, music_note_badge, power_button, vertical_fader,
 };
+use crate::modern_ui::zones::Section;
 use crate::panel::Stage4PanelState;
 use egui::{CornerRadius, Stroke, Ui};
 use nord_core::piano::{PianoCategory, PianoTimbre, VelocityTouch};
@@ -23,6 +27,12 @@ pub fn render_piano_bay(
     library: &BackupLibraryState,
 ) {
     let bank_loaded = library.archive.is_some() || state.loaded_piano_name.is_some();
+    let pi = modern.kb.focus(Section::Piano);
+    let mut pv = if pi == 0 {
+        PianoView::from_state(state, modern)
+    } else {
+        modern.piano_view_b
+    };
     bay_card(ui, ACCENT_PIANO, |ui| {
         let mut section_on = state.piano_a_active || state.piano_b_active;
         ui.horizontal(|ui| {
@@ -54,6 +64,9 @@ pub fn render_piano_bay(
                     let b_active = state.piano_b_active;
                     piano_fx_press(&mut state.fx_focus, &mut state.fx_ui.piano_b, b_active);
                 }
+                if super::init_chip(ui, audio, Section::Piano, pi, ACCENT_PIANO) {
+                    pv = PianoView::default();
+                }
                 let piano_solo = (state.piano_a_active || state.piano_b_active)
                     && !state.organ_a_active
                     && !state.organ_b_active
@@ -64,13 +77,7 @@ pub fn render_piano_bay(
                     .on_hover_text("Solo Piano section")
                     .clicked()
                 {
-                    let solo_on = !piano_solo;
-                    state.piano_a_active = true;
-                    state.organ_a_active = !solo_on;
-                    state.synth_a_active = !solo_on;
-                    audio.send_command(AudioCommand::SetLayerActive(0, state.organ_a_active));
-                    audio.send_command(AudioCommand::SetLayerActive(2, state.piano_a_active));
-                    audio.send_command(AudioCommand::SetLayerActive(4, state.synth_a_active));
+                    super::apply_solo(state, audio, Section::Piano);
                 }
             });
         });
@@ -141,7 +148,13 @@ pub fn render_piano_bay(
                     ui.add_space(7.0);
                     ui.spacing_mut().item_spacing.x = 12.0;
                     ui.vertical(|ui| {
-                        if layer_button(ui, "A", state.piano_a_active, ACCENT_PIANO).clicked() {
+                        let foc = modern.kb.focus(Section::Piano) == 0;
+                        if focus_layer_button(ui, "A", state.piano_a_active, foc, ACCENT_PIANO)
+                            .clicked()
+                            && modern
+                                .kb
+                                .click_layer(Section::Piano, 0, state.piano_a_active)
+                        {
                             state.piano_a_active = !state.piano_a_active;
                             audio.send_command(AudioCommand::SetLayerActive(
                                 2,
@@ -154,7 +167,13 @@ pub fn render_piano_bay(
                         }
                     });
                     ui.vertical(|ui| {
-                        if layer_button(ui, "B", state.piano_b_active, ACCENT_PIANO).clicked() {
+                        let foc = modern.kb.focus(Section::Piano) == 1;
+                        if focus_layer_button(ui, "B", state.piano_b_active, foc, ACCENT_PIANO)
+                            .clicked()
+                            && modern
+                                .kb
+                                .click_layer(Section::Piano, 1, state.piano_b_active)
+                        {
                             state.piano_b_active = !state.piano_b_active;
                             audio.send_command(AudioCommand::SetLayerActive(
                                 3,
@@ -167,32 +186,38 @@ pub fn render_piano_bay(
                         }
                     });
                 });
+                let focus = modern.kb.focus(Section::Piano) as u8;
+                let mut zones = modern.kb.zones(Section::Piano);
+                let mut aux = modern.kb.aux(Section::Piano);
                 let (oct_chg, flags_chg) = zone_and_flags_strip(
                     ui,
                     ACCENT_PIANO,
-                    &mut state.piano_octave,
+                    &mut pv.octave,
                     &mut modern.piano_sus,
                     &mut modern.piano_pb,
-                    &mut modern.piano_aux,
-                    &mut modern.piano_zones,
+                    &mut aux,
+                    &mut zones,
+                    state.split_active,
                 );
                 if oct_chg {
                     audio.send_command(AudioCommand::Piano(PianoEdit::OctaveShift {
-                        layer: 0,
-                        octaves: state.piano_octave,
+                        layer: pi as u8,
+                        octaves: pv.octave,
                     }));
                     modern.dirty = true;
                 }
                 if flags_chg {
+                    modern.kb.set_zones(Section::Piano, zones);
+                    modern.kb.set_aux(Section::Piano, aux);
                     audio.send_command(AudioCommand::Piano(PianoEdit::Zone {
-                        layer: 0,
-                        leds: modern.piano_zones,
+                        layer: focus,
+                        leds: zones,
                     }));
                     audio.send_command(AudioCommand::Piano(PianoEdit::Sustped(modern.piano_sus)));
                     audio.send_command(AudioCommand::Piano(PianoEdit::Pstick(modern.piano_pb)));
                     audio.send_command(AudioCommand::Piano(PianoEdit::AuxKb {
-                        layer: 0,
-                        on: modern.piano_aux,
+                        layer: focus,
+                        on: aux,
                     }));
                     modern.dirty = true;
                 }
@@ -239,13 +264,11 @@ pub fn render_piano_bay(
                             state.string_res = !state.string_res;
                             chg = true;
                         }
-                        if chip_button(ui, "Soft Rel", modern.piano_soft_rel, ACCENT_PIANO)
-                            .clicked()
-                        {
-                            modern.piano_soft_rel = !modern.piano_soft_rel;
+                        if chip_button(ui, "Soft Rel", pv.soft_release, ACCENT_PIANO).clicked() {
+                            pv.soft_release = !pv.soft_release;
                             audio.send_command(AudioCommand::Piano(PianoEdit::SoftRelease {
-                                layer: 0,
-                                on: modern.piano_soft_rel,
+                                layer: pi as u8,
+                                on: pv.soft_release,
                             }));
                             modern.dirty = true;
                         }
@@ -294,12 +317,10 @@ pub fn render_piano_bay(
                         );
                         for lvl in 0..=3u8 {
                             let lbl = ["Off", "1", "2", "3"][lvl as usize];
-                            if chip_button(ui, lbl, modern.piano_dyn_comp == lvl, ACCENT_PIANO)
-                                .clicked()
-                            {
-                                modern.piano_dyn_comp = lvl;
+                            if chip_button(ui, lbl, pv.dyn_comp == lvl, ACCENT_PIANO).clicked() {
+                                pv.dyn_comp = lvl;
                                 audio.send_command(AudioCommand::Piano(PianoEdit::DynComp {
-                                    layer: 0,
+                                    layer: pi as u8,
                                     amount: lvl,
                                 }));
                                 modern.dirty = true;
@@ -313,12 +334,10 @@ pub fn render_piano_bay(
                         );
                         for lvl in 0..=3u8 {
                             let lbl = ["Off", "1", "2", "3"][lvl as usize];
-                            if chip_button(ui, lbl, modern.piano_unison == lvl, ACCENT_PIANO)
-                                .clicked()
-                            {
-                                modern.piano_unison = lvl;
+                            if chip_button(ui, lbl, pv.unison == lvl, ACCENT_PIANO).clicked() {
+                                pv.unison = lvl;
                                 audio.send_command(AudioCommand::Piano(PianoEdit::Unison {
-                                    layer: 0,
+                                    layer: pi as u8,
                                     amount: lvl,
                                 }));
                                 modern.dirty = true;
@@ -356,6 +375,11 @@ pub fn render_piano_bay(
             });
         });
     });
+    if pi == 0 {
+        pv.store(state, modern);
+    } else {
+        modern.piano_view_b = pv;
+    }
 }
 
 #[cfg(test)]
