@@ -48,16 +48,22 @@ def family(program: dict[str, Any]) -> str:
     return "+".join(parts) or "none"
 
 
+def rms_delta(var: dict[str, Any]) -> float | None:
+    """RMS change of a render in dB, or None when it has no comparison.
+
+    A render that went silent has no spectral deltas but keeps `d_rms_level_only_db`.
+    """
+    return var.get("d_rms_db", var.get("d_rms_level_only_db"))
+
+
 def moved(var: dict[str, Any]) -> bool:
     """True when the variant render differs audibly from the base at all (0.05 dB or 5 Hz)."""
-    return abs(var.get("d_rms_db", 0.0)) > 0.05 or abs(var.get("d_centroid_hz", 0.0)) > 5.0
+    return abs(rms_delta(var) or 0.0) > 0.05 or abs(var.get("d_centroid_hz", 0.0)) > 5.0
 
 
 def over(var: dict[str, Any]) -> bool:
     """True when the variant exceeds the ranking criterion (3 dB RMS or 500 Hz centroid)."""
-    return (
-        abs(var.get("d_rms_db", 0.0)) > RMS_DB or abs(var.get("d_centroid_hz", 0.0)) > CENTROID_HZ
-    )
+    return abs(rms_delta(var) or 0.0) > RMS_DB or abs(var.get("d_centroid_hz", 0.0)) > CENTROID_HZ
 
 
 def audible(program: dict[str, Any]) -> bool:
@@ -78,16 +84,18 @@ def variant_row(vid: str, programs: list[dict[str, Any]]) -> dict[str, Any]:
     rows = [
         (p, p["variants"][vid]) for p in programs if audible(p) and vid in p.get("variants", {})
     ]
-    ok = [(p, v) for p, v in rows if "d_rms_db" in v]
+    ok = [(p, v) for p, v in rows if rms_delta(v) is not None]
     moved_ = [(p, v) for p, v in ok if moved(v)]
     over_ = [(p, v) for p, v in ok if over(v)]
-    abs_rms = [abs(v["d_rms_db"]) for _, v in moved_]
+    abs_rms = [abs(rms_delta(v) or 0.0) for _, v in moved_]
     by_family: dict[str, int] = {}
     for p, _ in over_:
         by_family[family(p)] = by_family.get(family(p), 0) + 1
     worst = sorted(
         over_ or moved_,
-        key=lambda pv: -max(abs(pv[1]["d_rms_db"]), abs(pv[1]["d_centroid_hz"]) / 170),
+        key=lambda pv: (
+            -max(abs(rms_delta(pv[1]) or 0.0), abs(pv[1].get("d_centroid_hz", 0.0)) / 170)
+        ),
     )
     return {
         "id": vid,
@@ -99,9 +107,11 @@ def variant_row(vid: str, programs: list[dict[str, Any]]) -> dict[str, Any]:
         "p95_abs_rms_db": round(percentile(abs_rms, 0.95), 3),
         "max_abs_rms_db": round(max(abs_rms), 3) if abs_rms else 0.0,
         "max_abs_centroid_hz": round(
-            max((abs(v["d_centroid_hz"]) for _, v in moved_), default=0.0), 1
+            max((abs(v.get("d_centroid_hz", 0.0)) for _, v in moved_), default=0.0), 1
         ),
-        "max_abs_band_db": round(max((v["d_max_band_db"] for _, v in moved_), default=0.0), 2),
+        "max_abs_band_db": round(
+            max((v.get("d_max_band_db", 0.0) for _, v in moved_), default=0.0), 2
+        ),
         "new_over_0dbfs": sum(
             1 for p, v in rows if v.get("over_0dbfs", 0) > p["base"].get("over_0dbfs", 0)
         ),
@@ -110,8 +120,8 @@ def variant_row(vid: str, programs: list[dict[str, Any]]) -> dict[str, Any]:
         "worst": [
             {
                 "entry": p["entry"],
-                "d_rms_db": round(v["d_rms_db"], 2),
-                "d_centroid_hz": round(v["d_centroid_hz"], 0),
+                "d_rms_db": round(rms_delta(v) or 0.0, 2),
+                "d_centroid_hz": round(v.get("d_centroid_hz", 0.0), 0),
             }
             for p, v in worst[:3]
         ],
@@ -138,14 +148,15 @@ def rate_rows(programs: list[dict[str, Any]]) -> list[dict[str, Any]]:
         rows = [
             (p, p["rates"][r])
             for p in programs
-            if audible(p) and "d_rms_db" in p.get("rates", {}).get(r, {})
+            if audible(p) and rms_delta(p.get("rates", {}).get(r, {})) is not None
         ]
         flagged = [
             (p, v)
             for p, v in rows
-            if abs(v["d_rms_db"]) > RATE_RMS_DB or abs(v["d_centroid_hz"]) > RATE_CENTROID_HZ
+            if abs(rms_delta(v)) > RATE_RMS_DB
+            or abs(v.get("d_centroid_hz", 0.0)) > RATE_CENTROID_HZ
         ]
-        flagged.sort(key=lambda pv: -abs(pv[1]["d_rms_db"]))
+        flagged.sort(key=lambda pv: -abs(rms_delta(pv[1])))
         out.append(
             {
                 "rate_hz": float(r),
@@ -153,20 +164,20 @@ def rate_rows(programs: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "programs": len(rows),
                 "flagged": len(flagged),
                 "median_abs_rms_db": round(
-                    statistics.median([abs(v["d_rms_db"]) for _, v in rows]), 3
+                    statistics.median([abs(rms_delta(v)) for _, v in rows]), 3
                 )
                 if rows
                 else 0.0,
                 "median_abs_centroid_hz": round(
-                    statistics.median([abs(v["d_centroid_hz"]) for _, v in rows]), 1
+                    statistics.median([abs(v.get("d_centroid_hz", 0.0)) for _, v in rows]), 1
                 )
                 if rows
                 else 0.0,
                 "worst": [
                     {
                         "entry": p["entry"],
-                        "d_rms_db": round(v["d_rms_db"], 2),
-                        "d_centroid_hz": round(v["d_centroid_hz"], 0),
+                        "d_rms_db": round(rms_delta(v), 2),
+                        "d_centroid_hz": round(v.get("d_centroid_hz", 0.0), 0),
                     }
                     for p, v in flagged[:5]
                 ],
@@ -183,10 +194,9 @@ def velocity_rows(programs: list[dict[str, Any]]) -> list[dict[str, Any]]:
         for v in sorted({v for p in members for v in p.get("velocities", {})}, key=int):
             # A silenced render has no spectral delta but keeps its level change.
             ds = [
-                rec.get("d_rms_db", rec.get("d_rms_level_only_db"))
+                rms_delta(rec)
                 for p in members
-                if (rec := p.get("velocities", {}).get(v, {}))
-                and ("d_rms_db" in rec or "d_rms_level_only_db" in rec)
+                if (rec := p.get("velocities", {}).get(v, {})) and rms_delta(rec) is not None
             ]
             renders = [p.get("velocities", {}).get(v, {}) for p in members]
             if ds or any("panic" in r for r in renders):

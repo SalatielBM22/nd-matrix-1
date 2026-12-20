@@ -165,6 +165,8 @@ The organ is velocity-insensitive (right for tonewheels and pipes). The piano ra
 
 ## Reproduce
 
+Run this in PowerShell 7 (`pwsh`). The audit tool reads UTF-8; `>` and `Set-Content` write UTF-8 without a BOM there, but Windows PowerShell 5.1 writes UTF-16LE (`>`) or the system code page (`Set-Content`) and the tool then fails to parse the shards.
+
 ```powershell
 $env:CARGO_TARGET_DIR='C:\tmp\target-fwaudit'
 cargo +1.100.0 build --release -p nord-tools --bin fw_parity_sweep
