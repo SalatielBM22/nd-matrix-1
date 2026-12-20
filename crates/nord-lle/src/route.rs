@@ -113,6 +113,10 @@ pub struct Router {
     /// DM word writes `(comm, core, word, value)` of a core nobody owns, kept when
     /// [`Router::keep_unrouted`] was called (measurement aid, off by default).
     pub unrouted: Option<Vec<(u8, u8, u32, u32)>>,
+    /// Entries `unrouted` keeps (set by `keep_unrouted`).
+    pub unrouted_cap: usize,
+    /// Unowned writes seen after `unrouted` reached its cap (0 = the list is complete).
+    pub unrouted_dropped: u64,
 }
 
 /// Most unrouted writes [`Router::keep_unrouted`] keeps (2^20 entries of 12 bytes). ASSUMED: same
@@ -127,7 +131,13 @@ impl Router {
 
     /// Starts keeping the DM word writes that no node owns (`unrouted`), up to [`UNROUTED_CAP`].
     pub fn keep_unrouted(&mut self) {
+        self.keep_unrouted_capped(UNROUTED_CAP);
+    }
+
+    /// [`Router::keep_unrouted`] with an explicit cap (the tests use a small one).
+    pub fn keep_unrouted_capped(&mut self, cap: usize) {
         self.unrouted.get_or_insert_with(Vec::new);
+        self.unrouted_cap = cap;
     }
 
     /// The node owning `(comm, core)`.
@@ -157,8 +167,12 @@ impl Router {
                 }
                 None => {
                     self.counted += 1;
-                    if let Some(u) = self.unrouted.as_mut().filter(|u| u.len() < UNROUTED_CAP) {
-                        u.push((comm, core, word, value));
+                    if let Some(u) = self.unrouted.as_mut() {
+                        if u.len() < self.unrouted_cap {
+                            u.push((comm, core, word, value));
+                        } else {
+                            self.unrouted_dropped += 1;
+                        }
                     }
                     Action::None
                 }
@@ -309,5 +323,16 @@ mod tests {
             Some(vec![(2, 1, 2, 7)]),
             "only the unowned core 1 write"
         );
+    }
+
+    #[test]
+    fn writes_past_the_cap_are_counted_not_silently_lost() {
+        let mut r = Router::default();
+        r.keep_unrouted_capped(2);
+        for w in 0..5u32 {
+            r.route(&msg(2, 2, 0x2800_0000 + 4 * w, w));
+        }
+        assert_eq!(r.unrouted.as_ref().map(Vec::len), Some(2));
+        assert_eq!(r.unrouted_dropped, 3);
     }
 }

@@ -61,3 +61,12 @@ def test_diff_dirs_counts_changed_and_missing_lines(tmp_path: Path) -> None:
 def test_every_variant_edit_names_a_layer_a_field() -> None:
     assert {"lv100", "cut35", "cut2500", "env0", "fltoff"} <= set(llp.VARIANTS)
     assert llp.VARIANTS["cut2500"]["raw.cutoff_idx"] == 100
+
+
+def test_diff_dirs_refuses_a_truncated_dump(tmp_path: Path) -> None:
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.mkdir()
+    b.mkdir()
+    (b / llp.TRUNCATED_MARK).write_text("5 unowned writes were not kept\n")
+    with pytest.raises(ValueError, match="truncated"):
+        llp.diff_dirs(a, b)

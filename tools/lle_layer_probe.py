@@ -102,8 +102,16 @@ def msg_lines(path: Path) -> list[str]:
     return path.read_text().splitlines() if path.exists() else []
 
 
+TRUNCATED_MARK = "unrouted-TRUNCATED.txt"
+
+
 def diff_dirs(a: Path, b: Path) -> dict[str, int]:
     """Lines that differ (by position, plus the length gap) per `*.msgs` file of two dumps."""
+    for d in (a, b):
+        if (d / TRUNCATED_MARK).exists():
+            raise ValueError(
+                f"{d}: the unrouted dump is truncated ({TRUNCATED_MARK}); not comparable"
+            )
     out: dict[str, int] = {}
     names = sorted({p.name for p in a.glob("*.msgs")} | {p.name for p in b.glob("*.msgs")})
     for n in names:

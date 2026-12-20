@@ -44,11 +44,18 @@ pub fn write_msgs(
     Ok(())
 }
 
+/// Marker written next to the unrouted dumps when the cap dropped writes; the probe refuses it.
+pub const TRUNCATED_MARK: &str = "unrouted-TRUNCATED.txt";
+
 /// One `unrouted-CHIP-coreK.msgs` file per `(comm, core)` that no chip owns: the DM word writes the
 /// ARM made to it (`--msg 0:WORD=VALUE`, pass 0 because they have no node clock).
+///
+/// Stale `unrouted-*.msgs` of an earlier run in `dir` are removed first, and when `dropped > 0`
+/// the file [`TRUNCATED_MARK`] says the dump is incomplete (it is removed otherwise).
 pub fn write_unrouted(
     dir: &std::path::Path,
     unrouted: &[(u8, u8, u32, u32)],
+    dropped: u64,
 ) -> Result<usize, String> {
     use std::collections::BTreeMap;
     let mut by: BTreeMap<(u8, u8), String> = BTreeMap::new();
@@ -59,6 +66,23 @@ pub fn write_unrouted(
         );
     }
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let entries = std::fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    for old in entries.flatten().map(|e| e.path()) {
+        let name = old.file_name().and_then(|n| n.to_str()).unwrap_or("");
+        let stale =
+            (name.starts_with("unrouted-") && name.ends_with(".msgs")) || name == TRUNCATED_MARK;
+        if stale {
+            std::fs::remove_file(&old).map_err(|e| format!("{}: {e}", old.display()))?;
+        }
+    }
+    if dropped > 0 {
+        let f = dir.join(TRUNCATED_MARK);
+        std::fs::write(
+            &f,
+            format!("{dropped} unowned writes were not kept (cap reached)\n"),
+        )
+        .map_err(|e| format!("{}: {e}", f.display()))?;
+    }
     for ((comm, core), t) in &by {
         let chip = nord_lle::route::CHIP_NAMES
             .get(usize::from(*comm))
@@ -97,13 +121,30 @@ mod tests {
     #[test]
     fn unrouted_writes_are_split_by_chip_and_core() {
         let dir = std::env::temp_dir().join(format!("lle_unrouted_{}", std::process::id()));
-        let n = write_unrouted(&dir, &[(2, 1, 0x10, 7), (2, 1, 0x11, 8), (0, 2, 0x5, 1)]).unwrap();
+        let n =
+            write_unrouted(&dir, &[(2, 1, 0x10, 7), (2, 1, 0x11, 8), (0, 2, 0x5, 1)], 0).unwrap();
         let a = std::fs::read_to_string(dir.join("unrouted-ORG-core1.msgs")).unwrap();
         let b = std::fs::read_to_string(dir.join("unrouted-FX-core2.msgs")).unwrap();
         let _ = std::fs::remove_dir_all(&dir);
         assert_eq!(n, 2);
         assert_eq!(a, "--msg 0:0x10=0x7\n--msg 0:0x11=0x8\n");
         assert_eq!(b, "--msg 0:0x5=0x1\n");
+    }
+
+    #[test]
+    fn a_reused_dir_loses_stale_unrouted_files_and_marks_truncation() {
+        let dir = std::env::temp_dir().join(format!("lle_stale_{}", std::process::id()));
+        write_unrouted(&dir, &[(2, 1, 1, 1), (0, 2, 2, 2)], 5).unwrap();
+        assert!(dir.join("unrouted-FX-core2.msgs").exists());
+        assert!(dir.join(TRUNCATED_MARK).exists());
+        write_unrouted(&dir, &[(2, 1, 1, 1)], 0).unwrap();
+        let (stale, mark) = (
+            dir.join("unrouted-FX-core2.msgs").exists(),
+            dir.join(TRUNCATED_MARK).exists(),
+        );
+        let kept = dir.join("unrouted-ORG-core1.msgs").exists();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(!stale && !mark && kept);
     }
 
     #[test]
