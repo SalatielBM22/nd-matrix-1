@@ -35,6 +35,7 @@ pub mod render_opts;
 mod render_opts_arp;
 mod render_opts_fx_defaults;
 mod render_opts_fx_rate;
+mod render_opts_organ_click;
 mod render_opts_tick;
 mod render_opts_wave;
 pub mod sinc;
