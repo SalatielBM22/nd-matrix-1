@@ -1136,10 +1136,10 @@ fn render_morph_ribbon(
             );
 
             // Live Mode (manual p.13, p.44) is driven by the Program bay of the classic panel
-            // (slots live in the user library); the Modern UI has no path to it yet (OQ63).
+            // (slots live in the user library); the Modern UI has no path to it yet (OQ66).
             ui.add_enabled_ui(false, |ui| {
                 chip_button(ui, "LIVE", false, ACCENT_ORGAN).on_disabled_hover_text(
-                    "Live Mode is not available in the Modern UI yet (OQ63)",
+                    "Live Mode is not available in the Modern UI yet (OQ66)",
                 );
             });
         });

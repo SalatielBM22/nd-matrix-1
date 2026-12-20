@@ -205,7 +205,7 @@ Follow-up in the same section: SOLO (`modern_ui/layer_ops.rs`) switches every la
 |---|---|---|
 | Footer `TAP` | `ClockUi::tap` of the Program bay (four taps, gap over 2 s restarts), sent as `ProgramEdit::MasterBpm`; the host-parameter map already lists `MasterBpm` as the host transport | manual p.40 |
 | `SYNC` chip | removed: the plugin follows the host tempo whenever the host reports one (`lib.rs` `process`), the standalone app has no host, and no setting exists to toggle | `ASSUMED` (no manual page) |
-| `LIVE` chip and slot chips | `LIVE` dimmed, slot chips removed; the classic Program bay owns Live Mode (OQ63) | manual p.13, p.44 |
+| `LIVE` chip and slot chips | `LIVE` dimmed, slot chips removed; the classic Program bay owns Live Mode (OQ66) | manual p.13, p.44 |
 | Bend range chips `+-2 / +-7 / +-12` | send `SynthEdit::PstickRange` (all three Synth layers, mapped in `map_synth.rs`); the chip highlight and the `P +x.x` / `PITCH +-n st` readouts read `synth_ui.pstick_range`. Organ and Piano always bend 2 semitones | manual p.18, p.23, p.28 |
 | Dead fields | `arp_mode_idx`, `fx_amp_var`, `fx_comp_on`, `mod_rel`, `fx_mod1_var`, `fx_mod2_var` deleted (no reader) | code sweep |
 | Values kept in `ModernUiState` | `Stage4PanelState::apply_program` stores the program and bumps `program_seq`; `ModernUiState::sync_program` (`modern_ui/program_mirror.rs`) copies BPM, the Synth LFO / Mod Env / Arp tab values, vibrato and priority selects and the FX chips (Delay PP / Ana, Comp Fast, Reverb Bright / variation) once per load | `ASSUMED` for the focus rule below |

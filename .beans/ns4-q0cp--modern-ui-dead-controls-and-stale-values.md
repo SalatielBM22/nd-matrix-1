@@ -16,7 +16,7 @@ Every Modern UI control either edits the engine or says why it does not; the tab
 ## Acceptance Criteria
 - [x] TAP sends a tempo (MasterBpm) after four taps (manual p.40)
 - [x] SYNC chip removed (the plugin always follows the host tempo, no setting exists)
-- [x] LIVE chip dimmed, slot chips removed, OQ63 records the gap
+- [x] LIVE chip dimmed, slot chips removed, OQ66 records the gap
 - [x] Bend range chips send SynthEdit::PstickRange; readouts use the real range
 - [x] Dead fields deleted (arp_mode_idx, fx_amp_var, fx_comp_on, mod_rel, fx_mod1_var, fx_mod2_var)
 - [x] Synth LFO / Mod Env / Arp tab values, FX chips and the clock BPM mirror the loaded program
