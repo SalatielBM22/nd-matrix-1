@@ -199,6 +199,19 @@ The Modern UI strips of Organ, Piano and Synth edit the **focused layer**, like 
 
 Follow-up in the same section: SOLO (`modern_ui/layer_ops.rs`) switches every layer of the other sections off (not only layer A), and the chip lights when only the section is on. An **Init** chip on each strip sends `ProgramEdit::LayerInit` for the focused layer (Organ: both layers, the engine has no single-layer Organ init). The Synth bay sends its edits with `SynthTarget::Layer(focus)` and shows the focused layer's values (`modern_ui/synth_view.rs`: layer A is the panel state, B and C keep their own copy). `ASSUMED`: a program load does not fill B and C yet, so they show engine defaults until a knob is moved. The Organ bay edits and shows the focused layer's drawbars, percussion (`OrganEdit::Percussion`), VIB/CHORUS (the A and B chips are the two layers' ON flags), and octave; the Piano bay does so for octave, soft release, dyn comp and unison (`modern_ui/layer_views.rs`, layer B keeps its own copy, `ASSUMED` to start at defaults like Synth B / C). Piano presets and Synth samples picked in the browser or dropped as files load into the focused layer (`layer_ops::sync_load_targets`, issue #969). Still layer A only or shared in the Modern UI: Detune (no per-layer `SynthParam`), the Synth Env / LFO / Arp tab values, the Syn FX tab, the Organ MODEL selector (`OrganEdit::Model` sets both layers), Drawbar Live, SUSTPED / PSTICK, and the Piano type, timbre, touch, string resonance and pedal noise (the engine commands apply to both layers or to layer A).
 
+### 9b.3 Modern UI controls that sent nothing (`ns4-q0cp`)
+
+| Control | Now | Source |
+|---|---|---|
+| Footer `TAP` | `ClockUi::tap` of the Program bay (four taps, gap over 2 s restarts), sent as `ProgramEdit::MasterBpm`; the host-parameter map already lists `MasterBpm` as the host transport | manual p.40 |
+| `SYNC` chip | removed: the plugin follows the host tempo whenever the host reports one (`lib.rs` `process`), the standalone app has no host, and no setting exists to toggle | `ASSUMED` (no manual page) |
+| `LIVE` chip and slot chips | `LIVE` dimmed, slot chips removed; the classic Program bay owns Live Mode (OQ66) | manual p.13, p.44 |
+| Bend range chips `+-2 / +-7 / +-12` | send `SynthEdit::PstickRange` (all three Synth layers, mapped in `map_synth.rs`); the chip highlight and the `P +x.x` / `PITCH +-n st` readouts read `synth_ui.pstick_range`. Organ and Piano always bend 2 semitones | manual p.18, p.23, p.28 |
+| Dead fields | `arp_mode_idx`, `fx_amp_var`, `fx_comp_on`, `mod_rel`, `fx_mod1_var`, `fx_mod2_var` deleted (no reader) | code sweep |
+| Values kept in `ModernUiState` | `Stage4PanelState::apply_program` stores the program and bumps `program_seq`; `ModernUiState::sync_program` (`modern_ui/program_mirror.rs`) copies BPM, the Synth LFO / Mod Env / Arp tab values, vibrato and priority selects and the FX chips (Delay PP / Ana, Comp Fast, Reverb Bright / variation) once per load | `ASSUMED` for the focus rule below |
+
+`ASSUMED`: the Synth tab shows one set of values, so it mirrors the layer with the Synth focus at load time and is not re-read when the focus changes (per-layer copies belong to the Synth bay work). The FX chips mirror the chain `apply_program` mirrors. The 16 arp step chips stay visual: they send only `PatternOn`. Tests: `modern_ui::program_mirror::tests`, `modern_ui::tests::tap_tempo_sets_the_master_clock_after_four_taps`, `modern_ui::footer::tests::a_bend_range_chip_sets_the_synth_pitch_stick_range`.
+
 ## 10. Classification of the former `Unsupported` controls (`ns4-lu50`)
 
 After the Organ, Piano, Synth-strip, dial and Effects rewires, 65 controls were still `Unsupported`. Each was decided one by one against the code: does a behaviour exist, does it need a host parameter, or is it missing? Totals now: `Bound` 208, `UiOnly` 66, `Unsupported` 0 (275 controls).
