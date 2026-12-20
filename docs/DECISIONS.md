@@ -3713,3 +3713,13 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** Prevents unverified hypotheses from entering specs while preserving reproducible checks against local firmware images without committing firmware bytes or disassembly (D20, D128).
 - **Alternatives:** Leave the findings only outside the repo (rejected: hard to reproduce and audit); close OQ21/OQ36 completely (rejected: the consumers and the PNO→FX transport link remain unfound).
 - **Impact:** Docs and `tools/oq21_oq36_check.py` (+ `tools/tests/test_oq21_oq36_check.py`) only. No Rust changes; `render_hash` unchanged.
+
+### D353. Resolve OQ36 PNO-to-FX Master Clock transfer via PNO core 2 MP-alias writes and 2D SPORT DMA descriptors
+
+- **Status:** accepted (renumber on merge; `D344` highest on `origin/main` at 2026-12-20). No default or native-core changes.
+- **Decided by:** research/verification task (`agy/oq36-pno-fx-transfer`).
+- **Context:** After D316 (writer at PNO core 1 `0x242368`) and D344 (negative static PNO descriptor scan for `DM(0xB03F9)`), the remaining open link of OQ36 was how the Master Clock position word reaches FX core 1 `DM(0xC0230)`.
+- **Decision:** Record the verified hardware transfer in [oq36-pno-fx-transfer](research/oq36-pno-fx-transfer.md), ship the reproducible checker `tools/oq36_pno_fx_transfer.py` (+ `tools/tests/test_oq36_pno_fx_transfer.py`), and update [pump-clock-writer](research/pump-clock-writer.md) and [OPEN-QUESTIONS](OPEN-QUESTIONS.md): PNO core 1 writes `R3` directly into PNO core 2's SPORT TX buffer via MP aliases `DM(0xB015C)` (`0x0A2B0024` / `0x0A2C0024` -> `x=0, y=36`) and `DM(0xB015E)` (`0x0A2B004C` / `0x0A2C004C` -> `x=1, y=36`), sent by PNO L2 descriptors `0x200040D8` / `0x200040F4` (`x=2, xmod=0xA0, y=40, ymod=-0x9C`) and received by FX L2 descriptors `0x20004148` / `0x20004164` (`x=2, xmod=0x800000, y=40, ymod=-0x7FFFFC`) at FX core 1/2 `DM(0xC0230)` / `DM(0xB00B0)`. `DM(0xB03F9)` / `DM(0xB03FB)` are local PNO core 1 copies only, not DMA targets.
+- **Why:** Explains the 0-hit static scan of `DM(0xB03F9)`, excludes ARM copy and `--master-clock` (`DspReadWord`, D341) for the FX side, and closes the PNO→FX transfer link with exact address-for-address evidence and a live 3-pass ping-pong trace.
+- **Alternatives:** Leave the link open pending runtime DMA sniffing (unnecessary: the static L2 descriptors and live PNO pointer toggle match exactly); add a new speculative LLE flag (deferred: `NS4_LLE_CORE_ALIAS=pno1:pno2` + `NS4_LLE_STRIP_TX` already model one ping-pong half).
+- **Impact:** Docs and `tools/oq36_pno_fx_transfer.py` (+ unit tests) only. No Rust changes; `render_hash` unchanged.
