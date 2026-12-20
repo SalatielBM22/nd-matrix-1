@@ -182,6 +182,9 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
     if a.no_arm && a.sample.is_set() {
         return Err("--sample needs the ARM (drop --no-arm)".into());
     }
+    if a.no_arm && a.master_clock {
+        return Err("--master-clock needs the ARM (drop --no-arm)".into());
+    }
     a.tier.check()?;
     a.events.sort_by_key(|e| e.0);
     a.dsp_messages.sort_by_key(|e| e.0);
@@ -204,6 +207,13 @@ mod tests {
         let v = |s: &[&str]| s.iter().map(|x| x.to_string()).collect::<Vec<_>>();
         assert!(parse(&v(&["--dir", "d", "--no-arm", "--volume", "127"])).is_err());
         assert!(parse(&v(&["--dir", "d", "--volume", "127"])).is_ok());
+    }
+
+    #[test]
+    fn master_clock_conflicts_with_no_arm() {
+        let v = |s: &[&str]| s.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        assert!(parse(&v(&["--dir", "d", "--no-arm", "--master-clock"])).is_err());
+        assert!(parse(&v(&["--dir", "d", "--master-clock"])).is_ok());
     }
 
     #[test]
