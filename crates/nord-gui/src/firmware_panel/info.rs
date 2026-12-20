@@ -97,7 +97,7 @@ pub const ORGAN_LEVEL: SwitchInfo = sw(
     "--organ-level",
     "Level",
     Mixed,
-    "Organ output level: model default, legacy bus scale, or firmware swell word (docs/research/organ-output-law.md). The model default already is the firmware law for Pipe, Vox and B3 layers, so firmware changes only the other organ models.",
+    "Organ output level: model default, legacy bus scale, or firmware swell word (docs/research/organ-output-law.md). With the default tone source the model default already is the firmware law for Pipe, Vox and B3 layers (not B3 Bass, and not under the legacy Vox / B3 opt-outs), so firmware changes only the other cases.",
 );
 /// Synth chain (`--synth-chain`).
 pub const CHAIN: SwitchInfo = sw(

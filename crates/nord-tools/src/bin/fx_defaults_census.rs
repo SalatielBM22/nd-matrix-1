@@ -10,6 +10,10 @@ fn main() -> Result<(), String> {
     let path = a
         .get(1)
         .ok_or("usage: fx_defaults_census <backup.ns4b> [--out FILE]")?;
+    let out = match a.iter().position(|s| s == "--out") {
+        Some(i) => Some(a.get(i + 1).ok_or("--out needs a FILE")?.clone()),
+        None => None,
+    };
     let archive = Ns4BackupArchive::open(path).map_err(|e| e.to_string())?;
     let mut file = File::open(path).map_err(|e| e.to_string())?;
     let mut counts: Vec<WordCount> = Vec::new();
@@ -26,11 +30,7 @@ fn main() -> Result<(), String> {
     }
     let text = to_csv(&counts);
     eprintln!("{programs} programs");
-    match a
-        .iter()
-        .position(|s| s == "--out")
-        .and_then(|i| a.get(i + 1))
-    {
+    match out {
         Some(f) => std::fs::write(f, text).map_err(|e| e.to_string())?,
         None => print!("{text}"),
     }

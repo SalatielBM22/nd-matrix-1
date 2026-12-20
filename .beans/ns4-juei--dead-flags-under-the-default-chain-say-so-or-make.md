@@ -15,7 +15,7 @@ parent: ns4-4qrk
 
 **Acceptance Criteria**
 - [x] Cause per flag recorded (OS image needed, redundant under strip chain, other)
-- [x] --help and GUI info text say when a flag has no effect
+- [x] `render-patch` usage line and GUI info text say when a flag has no effect
 - [x] Unit test per flag that its effect is nil or non-nil as documented
 - [x] --b3-tail help text distinguishes on (default) from off
 

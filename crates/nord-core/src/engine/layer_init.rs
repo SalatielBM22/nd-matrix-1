@@ -102,8 +102,6 @@ impl Stage4Engine {
             self.synth_morph[i] = Default::default();
         }
         fx.apply(&mut self.fx_chains[layer as usize]);
-        // a fresh layer holds no program: the firmware FX defaults may apply again (bean ns4-3o4j)
-        self.fx_chains[layer as usize].program_loaded = false;
         self.layer_levels[layer as usize] = MorphParameter::new(DEFAULT_LEVEL);
     }
 
