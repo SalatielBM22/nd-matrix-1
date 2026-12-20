@@ -93,6 +93,27 @@ pub trait ArmHost {
     fn tier_stats(&self) -> Option<ArmTierStats> {
         None
     }
+    /// Reads one ARM word (RAM only, no side effect). `None` for a host without memory. A
+    /// diagnostic aid (`lle_engine_run --arm-peek`), never used by the engine itself.
+    fn peek32(&mut self, _addr: u32) -> Option<u32> {
+        None
+    }
+    /// Sets one word of the DSP-to-ARM return shadow (`chip` = comm index, `core`, DM word), so a
+    /// later SPI read answers it. `false` for a host without a return source (`return_feed.rs`).
+    fn feed_return(&mut self, _chip: u32, _core: u32, _dm: u32, _word: u32) -> bool {
+        false
+    }
+    /// Call counter at an ARM function entry (`Hook::Count`, behaviour unchanged): with `install`
+    /// the hook is added; always returns `(calls so far, r0..r3 of the last call)`. `None` for a
+    /// host without a machine. Diagnostic (`lle_engine_run --arm-count`).
+    fn call_count(&mut self, _addr: u32, _install: bool) -> Option<(u64, [u32; 4])> {
+        None
+    }
+    /// The machine behind the host, for diagnostics that need more than the calls above
+    /// (`lle_engine_run --return-log`). `None` for a double.
+    fn machine_dbg(&mut self) -> Option<&mut nord_arm::machine::Machine> {
+        None
+    }
 }
 
 impl<T: ArmHost + ?Sized> ArmHost for Box<T> {
@@ -132,6 +153,18 @@ impl<T: ArmHost + ?Sized> ArmHost for Box<T> {
     }
     fn tier_stats(&self) -> Option<ArmTierStats> {
         (**self).tier_stats()
+    }
+    fn peek32(&mut self, addr: u32) -> Option<u32> {
+        (**self).peek32(addr)
+    }
+    fn feed_return(&mut self, chip: u32, core: u32, dm: u32, word: u32) -> bool {
+        (**self).feed_return(chip, core, dm, word)
+    }
+    fn call_count(&mut self, addr: u32, install: bool) -> Option<(u64, [u32; 4])> {
+        (**self).call_count(addr, install)
+    }
+    fn machine_dbg(&mut self) -> Option<&mut nord_arm::machine::Machine> {
+        (**self).machine_dbg()
     }
 }
 
@@ -276,6 +309,37 @@ impl ArmHost for Arm0 {
 
     fn midi(&mut self, bytes: &[u8]) {
         self.machine.send_midi(bytes);
+    }
+
+    fn peek32(&mut self, addr: u32) -> Option<u32> {
+        Some(self.machine.read32(addr))
+    }
+
+    fn machine_dbg(&mut self) -> Option<&mut nord_arm::machine::Machine> {
+        Some(&mut self.machine)
+    }
+
+    fn call_count(&mut self, addr: u32, install: bool) -> Option<(u64, [u32; 4])> {
+        if install {
+            self.machine.add_hook(addr, nord_arm::machine::Hook::Count);
+        }
+        Some(
+            self.machine
+                .hit_counts
+                .get(&addr)
+                .copied()
+                .unwrap_or((0, [0; 4])),
+        )
+    }
+
+    fn feed_return(&mut self, chip: u32, core: u32, dm: u32, word: u32) -> bool {
+        match self.machine.dsp_return.as_mut() {
+            Some(r) => {
+                r.shadow.insert((chip, core, dm), word);
+                true
+            }
+            None => false,
+        }
     }
 
     fn state_hash(&self) -> u64 {

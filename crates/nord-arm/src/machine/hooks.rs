@@ -26,6 +26,9 @@ pub enum Hook {
     BoardPresent,
     /// DSP to ARM SPI read routine, answered by `DspReturn`.
     DspRead,
+    /// The one-word SPI read `0xC0011B60(handle, comm, address, &out)` answered by `DspReturn`
+    /// (opt-in, [`Machine::install_dsp_word_read`]).
+    DspReadWord,
     /// Counter only: records the entry (count and the first four argument registers of the last
     /// call) in `Machine::hit_counts`, then runs the instruction normally. For probes that ask
     /// "is this function ever called" without changing behaviour.
@@ -92,6 +95,7 @@ impl Machine {
             }
             Hook::SkipInsn => self.cpu.r[15] = pc.wrapping_add(4),
             Hook::DspRead => self.dsp_read(pc),
+            Hook::DspReadWord => self.dsp_read_word(),
             Hook::BoardPresent => {
                 let a = self.cpu.r[0].wrapping_add(super::uart::BOARD_PRESENT_OFFSET);
                 self.bus.mem.write8(a, 1);

@@ -6,6 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [D340](#d340-lle-synth-voice-path-opt-in-master-clock-return-feed-and-synth-voice-tap-as-assumed-stand-ins) | 2026-12-20 | LLE synth voice path: opt-in `--master-clock` and `--synth-tap` stand-ins (ASSUMED); Boxxx gets a non-zero host peak | accepted (renumber on merge) |
 | [D323](#d323-arm-store-and-call-capture-for-the-lle-fx-install-runs-opt-in-ns4_lle_arm_wwatch-ns4_lle_arm_calls-the-program-reverb-records-never-get-their-line-lengths-from-the-unit-edit) | 2026-12-18 | ARM store and call capture for the LLE FX install runs (opt-in); the program reverb records never get their line lengths from the unit edit | accepted |
 | [D314](#d314-verify-ens-spin-and-mod-1-laws-across-all-128-values-and-the-lle-fx-stage-add-opt-in---mod-fx-laws) | 2026-12-08 | Verify ENS, SPIN, and Mod 1 across 0..=127 and `sharc-fxlive`; opt-in `--mod-fx-laws` | proposed |
 | [D316](#d316-the-pump-master-clock-word-is-a-pno-core-1-accumulator-fed-by-one-arm-tempo-word-span-32-beats-never-reset-opt-in---pump-clock-law) | 2026-12-17 | PUMP Master Clock word = PNO core 1 accumulator + one ARM tempo word; opt-in `--pump-clock-law` | accepted |
@@ -3647,3 +3648,13 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** the engine already has the shape of the firmware stage; the constant differs by 0.009 dB if the engine unit is the DAC fraction (ASSUMED, OQ20 and OQ24). A limiter or soft clip has no firmware word behind it, so it would be an invented stage (D22). The level excess is the unit question of OQ20 and OQ24 (D331, D334 kept the defaults).
 - **Alternatives:** a tanh or look-ahead limiter (rejected: no evidence, changes 86 programs, fails D22); clip at 0.999 (rejected: 0.009 dB, and the engine unit to DAC map is ASSUMED); lower the layer levels (rejected: the level beans own it and the clips do not agree).
 - **Impact:** none on any render (0 of 384 programs move, `render_hash` unchanged). Sub routes sit outside D22's default-render guard (firmware VERIFIED, no opt-out added). Only a Sub route that exceeds full scale changes (test `sub_outputs_hard_clip_at_full_scale_like_the_main_pair`); the default route is Main 1-2. Open: the place of the output trim against the clip, the PNO, ORG and SMP lane code. OQ59 narrows.
+
+### D340. LLE synth voice path: opt-in Master Clock return feed and synth voice tap as ASSUMED stand-ins
+
+- **Status:** accepted (renumber on merge; D339 is the highest on `origin/main` at 2026-12-20). No default changes.
+- **Decided by:** project owner (task given in chat 2026-12-20: trace the silent synth lanes and fix or stand in for the missing step, opt-in, tagged).
+- **Context:** `lle_golden` `pno-key` and `sy-key` are silent for A:28 Boxxx. [lle-synth-voice-path](research/lle-synth-voice-path.md): the arp never sends a key word because the one-word SPI read `0xC0011B60` is not hooked by `DspReturn`, and the synth voice (records `DM(0xC1F89 + 0x36c)`) is never mixed to a lane.
+- **Decision:** add `--master-clock` (hook `0xC0011B60` as `Hook::DspReadWord`, feed PNO core 1 `DM(0xB0164..)` into the return shadow each tick) and `--synth-tap` (add moved voice records to the pno2/org2 frames) to `lle_engine_run`, plus measurement helpers `--probe`, `--arm-peek`, `--arm-count`, `--return-log`. Both stand-ins are tagged ASSUMED and off by default.
+- **Why:** it gives a non-zero host peak for Boxxx (held key and arp) so the native synth can be compared end to end, without claiming the missing hardware path is understood.
+- **Alternatives:** wait for a live return layer and the real mix stage (not understood yet); patch the arp position in the harness as `tools/arm_arp_events.py` does (not available in the Rust engine).
+- **Impact:** `crates/nord-arm/src/machine/{hooks,dsp_return}.rs`, `crates/nord-lle/src/{arm,engine,return_feed}.rs`, `crates/nord-sharc/src/runner/{audio_bus,audio_bus_node,audio_bus_voice}.rs`, `lle_engine_run`, [lle-engine](specs/lle-engine.md).

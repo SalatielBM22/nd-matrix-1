@@ -244,3 +244,13 @@ A sample voice adds its stereo output to the SY frame (`DM(0x93590)`, default `0
 On the hardware SY1SY2 (`SY/core1_sram.bin`, `0x1C0F68..0x1C1090`), six SPORT TX DMA channels (`DM(0x443)`/`0x447`/`0xC43`/`0xC47`/`0xC4B`/`0xC4F`, ping-pong TCBs `0x93592..0x935C1`) send consecutive 40-word (`0x28`) slices of the `0xF0`-word output frame (`0x932CA` / `0x933BA`); SPORT0A (`DM(0x443)`, TCBs `0x935B5`/`0x935B9`) carries words 0..5 (layers A, B, C). On FX Core 1 (`FX/core1_sram.bin`, `0x121394..0x121694`), the input stage sums the three 2D receive blocks (`0xC01BC`, `0xC01E4`, `0xC020C`) at `+0x00/+0x28/+0x50` -> `DM(0xC0458)` (layer A), `+0x08/+0x30/+0x58` -> `DM(0xC0460)` (layer B), and `+0x10/+0x38/+0x60` -> `DM(0xC0468)` (layer C), which feed synth rows 17..19.
 
 `lle_system::enable_sy_layer_routes` (and opt-in `NS4_LLE_SY_LAYERS=1`, default off) enables `SyModel::tap_layers` / `SyNode` auxiliary output ports (`SY_LAYER_B_PORT`, `SY_LAYER_C_PORT`) and adds `PortRoute`s on `AudioBus` into `CoreNode` (`LAYER_B_FX_PORT` -> `base + 0x08`, `LAYER_C_FX_PORT` -> `base + 0x10`). Default routing is unchanged (layer A only). Evidence: [sample-sy-slots](../research/sample-sy-slots.md).
+
+## Synth voice path stand-ins (D340)
+
+Opt-in `lle_engine_run` options, off by default, see [lle-synth-voice-path](../research/lle-synth-voice-path.md):
+
+| Option | Effect | Tag |
+|---|---|---|
+| `--master-clock` | hooks the one-word SPI read `0xC0011B60` (`Hook::DspReadWord`) and feeds PNO core 1 `DM(0xB0164,0xB0166,0xB0168,0xB016A)` into the ARM return shadow each tick, so the arp pattern player runs | ASSUMED (v1.66 literal address, shadow copy instead of a live return) |
+| `--synth-tap` | adds the moved synth channel records `DM(0xC1F89 + 0x36c)`, c = 0..7, to the pno2/org2 output frames (2:1 average, unity gain) | ASSUMED mix |
+| `--probe NODE:ADDR:COUNT`, `--arm-peek`, `--arm-count`, `--return-log N` | read-only measurement | tooling |
