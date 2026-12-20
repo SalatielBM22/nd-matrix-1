@@ -251,8 +251,16 @@ mod tests {
     #[test]
     fn crossfade_half_widths_are_six_and_twelve_semitones() {
         assert_eq!(CrossfadeWidth::Off.half_semitones(), 0.0);
-        assert_eq!(CrossfadeWidth::Small.half_semitones(), 6.0);
-        assert_eq!(CrossfadeWidth::Large.half_semitones(), 12.0);
+        use crate::engine::zone_table::FADE_KEYS;
+        for (w, setting) in [
+            (CrossfadeWidth::Off, 0),
+            (CrossfadeWidth::Small, 1),
+            (CrossfadeWidth::Large, 2),
+        ] {
+            assert_eq!(w.half_semitones(), f32::from(FADE_KEYS[setting]));
+        }
+        assert_eq!(CrossfadeWidth::Small.half_semitones(), 6.0, "manual p.40");
+        assert_eq!(CrossfadeWidth::Large.half_semitones(), 12.0, "manual p.40");
     }
 
     #[test]

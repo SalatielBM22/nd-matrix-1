@@ -5,9 +5,11 @@ use nord_core::morph::CrossfadeWidth;
 
 /// The 11 selectable split positions `C2..C7` in MIDI notes (Nord naming: C4 = 60).
 ///
-/// VERIFIED: the firmware position table (36, 41, 48, 53, 60, 65, 72, 77, 84, 89, 96:
-/// C, F, C, F, ...) = `zone_table::SPLIT_NOTES` (`tools/arm_zone_map.py --check`, and
-/// `cbin/presets.rs`), checked by `positions_are_the_verified_firmware_table`. The manual (p.39)
+/// VERIFIED: the firmware position table (36, 41, 48, 53, 60, 65, 72, 77, 84, 89, 96) =
+/// `zone_table::SPLIT_NOTES`, read from the ARM image and matched on all 384 factory programs
+/// (result in `docs/research/zone-key-ranges.md`), checked in the repo by
+/// `positions_are_the_verified_firmware_table`. ASSUMED: the note names of the intermediate
+/// positions (F2, F3, ...); only the keys are verified, the manual names C2..C7. The manual (p.39)
 /// gives "11 possible keyboard split positions, ranging from C2 to C7". The engine defaults
 /// 48 / 60 / 72 are all members.
 pub const POSITIONS: [u8; 11] = nord_core::engine::zone_table::SPLIT_NOTES;
@@ -80,6 +82,15 @@ impl SplitUi {
             notes: self.notes,
             xfade: self.xfade,
         }
+    }
+
+    /// Seeds the screen from the loaded program: SPLIT state, point flags, keys and crossfades.
+    /// The row, selected point and SET KEY state stay as they are.
+    pub fn seed(&mut self, g: &nord_core::cbin::GlobalProgramDecoded) {
+        self.on = g.split_enabled;
+        self.enabled = g.split_zone_enabled;
+        self.notes = g.split_points;
+        self.xfade = g.split_crossfades;
     }
 
     /// SPLIT ON/SET pressed (also the Modern UI chip): toggles `on` only, so the notes, point
@@ -254,6 +265,26 @@ mod tests {
         assert_eq!(on.xfade[0], CrossfadeWidth::Large);
         assert!(!s.toggle_on().on);
         assert_eq!(s.notes, [41, 65, 89]);
+    }
+
+    #[test]
+    fn seed_takes_the_program_points_so_the_toggle_keeps_them() {
+        let mut g = nord_core::cbin::GlobalProgramDecoded::default();
+        g.split_enabled = false;
+        g.split_zone_enabled = [true, false, true];
+        g.split_points = [41, 65, 89];
+        g.split_crossfades = [
+            CrossfadeWidth::Small,
+            CrossfadeWidth::Off,
+            CrossfadeWidth::Large,
+        ];
+        let mut s = SplitUi::default();
+        s.seed(&g);
+        let cfg = s.toggle_on();
+        assert!(cfg.on);
+        assert_eq!(cfg.enabled, [true, false, true]);
+        assert_eq!(cfg.notes, [41, 65, 89]);
+        assert_eq!(cfg.xfade, g.split_crossfades);
     }
 
     #[test]
