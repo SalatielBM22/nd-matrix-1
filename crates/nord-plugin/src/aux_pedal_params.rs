@@ -9,7 +9,8 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 use nih_plug::prelude::*;
 use nord_core::engine::{
-    AuxVelocityCurve, ControlFunc, FootSwitchFunc, RightPedal, RotorFunc, Stage4Engine, SwellFunc,
+    foot_switch_b_func, AuxVelocityCurve, ControlFunc, FootSwitchFunc, RightPedal, RotorFunc,
+    Stage4Engine, SwellFunc,
 };
 
 /// Number of engine layers (Organ A/B, Piano A/B, Synth A/B/C).
@@ -86,6 +87,12 @@ pub struct PedalBank {
     /// 4 Rotor Toggle (subset of Pedal menu page 6 the engine can act on).
     #[id = "foot_func"]
     pub foot_func: IntParam,
+    /// Foot switch extension, used only while `foot_func` is 0 (Off): 0 none, 1 Pump, 2 Mst Clk
+    /// Tap, 3 Synth Vibrato, 4 Program Up, 5 Program Down (Pedal menu page 6 choices 3..7). A
+    /// separate parameter because widening `foot_func` would rescale saved automation
+    /// (`param-ids.snapshot`).
+    #[id = "foot_func_ext"]
+    pub foot_func_ext: IntParam,
     /// Foot switch state (momentary, on = pressed).
     #[id = "foot"]
     pub foot: BoolParam,
@@ -112,6 +119,7 @@ impl Default for PedalBank {
             rotor_func: int("Rotor Pedal Function", 0, 0, 1),
             rotor: BoolParam::new("Rotor Pedal", false),
             foot_func: int("Foot Switch Function", 0, 0, 4),
+            foot_func_ext: int("Foot Switch Function Ext", 0, 0, 5),
             foot: BoolParam::new("Foot Switch", false),
             layers: std::array::from_fn(|i| PedalLayerParams::new(i >= 2)),
             last_swell: AtomicU32::new(1.0f32.to_bits()),
@@ -183,7 +191,11 @@ impl PedalBank {
             2 => FootSwitchFunc::LayerSceneToggle,
             3 => FootSwitchFunc::RotorHold,
             4 => FootSwitchFunc::RotorToggle,
-            _ => FootSwitchFunc::Off,
+            // Off: the extension picks Pump .. Program Down (menu choices 3..7, same table as SW B).
+            _ => match self.foot_func_ext.value() {
+                e @ 1..=5 => FootSwitchFunc::Triple(foot_switch_b_func(e as usize + 2)),
+                _ => FootSwitchFunc::Off,
+            },
         };
         p.swell_gain = self.swell_gain.value();
         p.control_gain = self.ctrl_gain.value();
@@ -346,6 +358,36 @@ mod tests {
     }
 
     #[test]
+    fn foot_func_ext_picks_the_triple_function_only_while_foot_func_is_off() {
+        use nord_core::engine::TripleFunc::{
+            MstClkTap, ProgramDown, ProgramUp, Pump, SynthVibrato,
+        };
+        for (ext, want) in [
+            (1, Pump),
+            (2, MstClkTap),
+            (3, SynthVibrato),
+            (4, ProgramUp),
+            (5, ProgramDown),
+        ] {
+            let mut bank = PedalBank::default();
+            bank.foot_func_ext = int("x", ext, 0, 5);
+            let e = engine_after(&bank, &AuxKbParams::default());
+            assert_eq!(e.pedals.foot_switch, FootSwitchFunc::Triple(want), "{ext}");
+        }
+        let mut bank = PedalBank::default();
+        let e = engine_after(&bank, &AuxKbParams::default());
+        assert_eq!(e.pedals.foot_switch, FootSwitchFunc::Off);
+        bank.foot_func = int("f", 3, 0, 4);
+        bank.foot_func_ext = int("x", 2, 0, 5);
+        let e = engine_after(&bank, &AuxKbParams::default());
+        assert_eq!(
+            e.pedals.foot_switch,
+            FootSwitchFunc::RotorHold,
+            "foot_func wins"
+        );
+    }
+
+    #[test]
     fn rotor_and_foot_params_drive_the_pedals() {
         let mut bank = PedalBank::default();
         bank.rotor = BoolParam::new("r", true);
@@ -389,7 +431,7 @@ mod tests {
             .into_iter()
             .map(|(id, _, _)| id)
             .collect();
-        assert_eq!(ids.len(), 10 + 3 * PEDAL_LAYERS);
+        assert_eq!(ids.len(), 11 + 3 * PEDAL_LAYERS);
         let aux_ids: Vec<String> = AuxKbParams::default()
             .param_map()
             .into_iter()

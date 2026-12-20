@@ -30,7 +30,9 @@ pub enum Conv {
     TripleLeft,
     /// Triple pedal Middle list (Sostenuto, then User Assigned ..) to the host `FUNCS` index.
     TripleMid,
-    /// Foot Switch SW A (ten choices) to the host subset the engine acts on (five).
+    /// Foot Switch SW A (ten choices) to two host parameters: `ped_foot_func` carries Off, Layer
+    /// Scene Hold / Toggle and Rotor Hold / Toggle, the additive `ped_foot_func_ext` (the row's
+    /// `ext` family) carries Pump, Mst Clk Tap, Synth Vibrato, Program Up and Program Down.
     FootA,
 }
 
@@ -41,6 +43,8 @@ pub struct Row {
     pub family: &'static str,
     pub layer: Option<u8>,
     pub conv: Conv,
+    /// Second host parameter (global) the same menu item also writes and reads, if any.
+    pub ext: Option<&'static str>,
 }
 
 impl Row {
@@ -59,6 +63,7 @@ const fn d(id: &'static str, family: &'static str) -> Row {
         family,
         layer: None,
         conv: Conv::Direct,
+        ext: None,
     }
 }
 
@@ -68,6 +73,7 @@ const fn l(id: &'static str, family: &'static str, n: u8) -> Row {
         family,
         layer: Some(n),
         conv: Conv::Direct,
+        ext: None,
     }
 }
 
@@ -77,6 +83,18 @@ const fn c(id: &'static str, family: &'static str, conv: Conv) -> Row {
         family,
         layer: None,
         conv,
+        ext: None,
+    }
+}
+
+/// Foot Switch SW A: `ped_foot_func` plus the additive `ped_foot_func_ext`.
+const fn foot_a(id: &'static str) -> Row {
+    Row {
+        id,
+        family: "ped_foot_func",
+        layer: None,
+        conv: Conv::FootA,
+        ext: Some("ped_foot_func_ext"),
     }
 }
 
@@ -127,7 +145,7 @@ pub const ROWS: &[Row] = &[
     c("pedal.4.middle", "pedx_tp2_mid", Conv::TripleMid),
     d("pedal.4.right", "ped_right"),
     d("pedal.5.rotor_func", "ped_rotor_func"),
-    c("pedal.6.fs_a", "ped_foot_func", Conv::FootA),
+    foot_a("pedal.6.fs_a"),
     d("pedal.6.fs_b", "menx_fsb_func"),
     d("midi.2.aux_channel", "auxkb_channel"),
     d("midi.3.organ_sect", "midix_sect_organ"),
@@ -232,10 +250,29 @@ impl Resolved {
         }
     }
 
+    /// Plain value for the row's second host parameter (`row.ext`); `None` without one. Foot
+    /// Switch SW A: choices 3..=7 (Pump .. Program Down) give 1..=5, every other choice 0, so a
+    /// write clears a stale extension.
+    pub fn ext_plain(&self, value: Value) -> Option<f32> {
+        self.row.ext?;
+        let i = number(value).round().max(0.0) as usize;
+        Some(if (3..=7).contains(&i) {
+            (i - 2) as f32
+        } else {
+            0.0
+        })
+    }
+
     /// Menu value for a host plain value; `None` when the host value has no menu label (a
     /// triple pedal list does not offer the other list's first entry).
     pub fn from_plain(&self, plain: f32) -> Option<Value> {
+        self.from_plain_ext(plain, 0.0)
+    }
+
+    /// [`Self::from_plain`] for a row with a second host parameter, whose plain value is `ext`.
+    pub fn from_plain_ext(&self, plain: f32, ext: f32) -> Option<Value> {
         let n = plain.round().max(0.0) as usize;
+        let e = ext.round().max(0.0) as usize;
         let index = match self.row.conv {
             Conv::Direct => return Some(self.direct(plain)),
             Conv::AuxSynth => AUX_SYNTH_MASK.iter().position(|&m| usize::from(m) == n)?,
@@ -246,6 +283,7 @@ impl Resolved {
             },
             Conv::TripleMid => n.checked_sub(1)?,
             Conv::FootA => match n {
+                0 if (1..=5).contains(&e) => e + 2,
                 0..=2 => n,
                 3 => 8,
                 4 => 9,
@@ -266,10 +304,15 @@ impl Resolved {
     }
 
     /// `true` when `value` and `plain` describe the same setting. A read-back then keeps the
-    /// menu value instead of replacing a label the host cannot tell apart (an unsupported Foot
-    /// Switch choice that the engine treats as Off, say).
+    /// menu value instead of replacing a label the host cannot tell apart. Ignores the second
+    /// host parameter; see [`Self::agrees_ext`].
     pub fn agrees(&self, value: Value, plain: f32) -> bool {
         (self.to_plain(value) - plain).abs() < 1e-3
+    }
+
+    /// [`Self::agrees`] that also compares the second host parameter (`ext`, plain value).
+    pub fn agrees_ext(&self, value: Value, plain: f32, ext: f32) -> bool {
+        self.agrees(value, plain) && self.ext_plain(value).is_none_or(|e| (e - ext).abs() < 1e-3)
     }
 }
 
@@ -320,12 +363,12 @@ mod tests {
             };
             for i in 0..choices.len() {
                 let plain = r.to_plain(Value::Index(i));
-                // Foot Switch choices the engine cannot act on all collapse to Off (0).
-                if id == "pedal.6.fs_a" && plain == 0.0 {
-                    assert_eq!(r.from_plain(0.0), Some(Value::Index(0)));
-                    continue;
-                }
-                assert_eq!(r.from_plain(plain), Some(Value::Index(i)), "{id} #{i}");
+                let ext = r.ext_plain(Value::Index(i)).unwrap_or(0.0);
+                assert_eq!(
+                    r.from_plain_ext(plain, ext),
+                    Some(Value::Index(i)),
+                    "{id} #{i}"
+                );
             }
         }
     }
@@ -338,10 +381,34 @@ mod tests {
     }
 
     #[test]
-    fn agreement_keeps_labels_the_host_cannot_distinguish() {
+    fn foot_a_writes_the_extension_for_choices_3_to_7_and_clears_it_otherwise() {
         let fs = row("pedal.6.fs_a");
-        // "Pump" (3) is not supported by the host: it reads as Off, and the menu keeps "Pump".
-        assert!(fs.agrees(Value::Index(3), 0.0));
-        assert!(!fs.agrees(Value::Index(8), 0.0));
+        let ext = |i| fs.ext_plain(Value::Index(i));
+        assert_eq!(ext(3), Some(1.0), "Pump");
+        assert_eq!(ext(7), Some(5.0), "Program Down");
+        for i in [0, 1, 2, 8, 9] {
+            assert_eq!(ext(i), Some(0.0), "choice {i}");
+        }
+        for i in 3..=7 {
+            assert_eq!(
+                fs.to_plain(Value::Index(i)),
+                0.0,
+                "foot_func is Off for {i}"
+            );
+        }
+        assert_eq!(row("system.2.transpose").ext_plain(Value::Int(1)), None);
+    }
+
+    #[test]
+    fn agreement_compares_the_extension_too() {
+        let fs = row("pedal.6.fs_a");
+        assert!(fs.agrees_ext(Value::Index(3), 0.0, 1.0));
+        assert!(
+            !fs.agrees_ext(Value::Index(3), 0.0, 0.0),
+            "Pump needs ext 1"
+        );
+        assert!(!fs.agrees_ext(Value::Index(0), 0.0, 2.0), "stale ext");
+        assert!(!fs.agrees_ext(Value::Index(8), 0.0, 0.0));
+        assert!(row("pedal.5.rotor_func").agrees_ext(Value::Index(0), 0.0, 9.0));
     }
 }
