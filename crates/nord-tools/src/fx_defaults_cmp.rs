@@ -80,8 +80,8 @@ pub fn delay_norm_for_ms(ms: f32) -> f32 {
 
 /// The engine defaults and the firmware defaults of a fresh chain.
 pub fn default_chains() -> (LayerFxChain, LayerFxChain) {
-    let engine = LayerFxChain::new(FS);
-    let mut fw = LayerFxChain::new(FS);
+    let engine = LayerFxChain::new_native(FS);
+    let mut fw = LayerFxChain::new_native(FS);
     fw.apply_firmware_defaults();
     (engine, fw)
 }

@@ -391,6 +391,11 @@ pub struct SynthLayer {
     /// written for 86.8 kHz are stepped once per host sample, so the cutoff is `fs / 2F` of the
     /// panel (0.55 at 48 kHz) and the level depends on the host rate (D336).
     pub fw_ladder_rate: bool,
+    /// Default on (D337, `--legacy-synth-ladder-step` turns it off): with the ladder law the
+    /// section pole is derived for the host rate, scaled by [`fw_ladder_law::COMPAT_POLE_SCALE`]
+    /// (the cutoff the D276 clips were fitted at, 48 kHz), so the render does not depend on the
+    /// host sample rate. `fw_ladder_rate` replaces the scale by 1.0 (the exact firmware pole).
+    pub fw_ladder_host_rate: bool,
     /// Opt-in (default off, `--synth-osc-pre-filter`, D340): the oscillator stage constant 0.25
     /// scales the filter input as in the ORG core 2 chain, instead of the filter output. Identical
     /// for a linear filter; the Ladder24 loop saturates, so its ring keeps its own level (0.12 to
@@ -597,6 +602,7 @@ impl SynthLayer {
             fw_lfo_law: false,
             fw_ladder_law: false,
             fw_ladder_rate: false,
+            fw_ladder_host_rate: true,
             fw_osc_pre_filter: false,
             fw_adr_law: false,
             settled_rates: false,
@@ -641,6 +647,7 @@ impl SynthLayer {
             fw_lfo_law: true,
             fw_ladder_law: true,
             fw_ladder_rate: false,
+            fw_ladder_host_rate: true,
             fw_osc_pre_filter: false,
             fw_adr_law: false,
             settled_rates: false,

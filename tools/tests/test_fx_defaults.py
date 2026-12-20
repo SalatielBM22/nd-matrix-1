@@ -21,3 +21,8 @@ def test_delay_default_word_is_250_ms():
 def test_rust_table_lists_only_applied_chain_rows():
     text = fd.rust_text(fd.build())
     assert '("delay_time_ms", 250.0)' in text and "#[test]" in text
+
+
+def test_emulator_delay_default_is_the_numeric_local_not_its_name():
+    """Locals of the constructor preamble resolve however far before the `Self {` literal."""
+    assert fd.emulator_defaults()["chain"]["delay_time_ms"] == 250.0
