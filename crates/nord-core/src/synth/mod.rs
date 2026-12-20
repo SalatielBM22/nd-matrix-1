@@ -166,8 +166,6 @@ mod tests_fw_ladder_golden;
 #[cfg(test)]
 mod tests_fw_ladder_law;
 #[cfg(test)]
-mod tests_osc_pre_filter;
-#[cfg(test)]
 mod tests_fw_ladder_strip;
 #[cfg(test)]
 mod tests_fw_lfo_dual_gates;
@@ -201,6 +199,8 @@ mod tests_fw_stage_golden9;
 mod tests_hw_saw_golden;
 #[cfg(test)]
 mod tests_osc_lfo;
+#[cfg(test)]
+mod tests_osc_pre_filter;
 #[cfg(test)]
 mod tests_pattern_edit;
 #[cfg(test)]

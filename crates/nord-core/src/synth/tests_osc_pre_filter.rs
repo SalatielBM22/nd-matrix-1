@@ -68,7 +68,10 @@ fn a_linear_filter_cannot_tell_where_the_constant_sits() {
         }
         let (x, y) = (render(&mut a, 6_000), render(&mut b, 6_000));
         let scale = peak(&x).max(1e-6);
-        let worst = x.iter().zip(&y).fold(0.0f32, |m, (p, q)| m.max((p - q).abs()));
+        let worst = x
+            .iter()
+            .zip(&y)
+            .fold(0.0f32, |m, (p, q)| m.max((p - q).abs()));
         assert!(worst / scale < 1e-3, "{model:?}: {worst} of {scale}");
     }
 }
@@ -82,7 +85,11 @@ fn the_ladder_ring_keeps_its_saturated_level_ahead_of_the_constant() {
     let on = peak(&render(&mut boxxx_like(true), 9_600));
     assert!(off.is_finite() && on.is_finite() && on < 1.0, "{off} {on}");
     assert!(on > 0.05, "saturated ring {on}");
-    assert!(on / off > 2.0, "off {off}, on {on}: {} dB", 20.0 * (on / off).log10());
+    assert!(
+        on / off > 2.0,
+        "off {off}, on {on}: {} dB",
+        20.0 * (on / off).log10()
+    );
 }
 
 #[test]

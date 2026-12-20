@@ -686,9 +686,15 @@ impl SynthLayer {
             // no longer shrinks by 12 dB. Envelope, velocity and voice gain stay after the filter.
             let pre_osc = self.fw_osc_pre_filter && self.filter_on;
             let (pre_gain, env_gain) = if pre_osc {
-                (VOICE_OSC_SCALE, v.amp_env * amp_vel * voice_gain * type_gain)
+                (
+                    VOICE_OSC_SCALE,
+                    v.amp_env * amp_vel * voice_gain * type_gain,
+                )
             } else {
-                (1.0, v.amp_env * amp_vel * voice_gain * VOICE_OSC_SCALE * type_gain)
+                (
+                    1.0,
+                    v.amp_env * amp_vel * voice_gain * VOICE_OSC_SCALE * type_gain,
+                )
             };
             let raw_osc_l = raw_osc_l * pre_gain;
             let raw_osc_r = raw_osc_r.map(|r| r * pre_gain);
