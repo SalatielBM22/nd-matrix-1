@@ -43,7 +43,7 @@ Tags follow `.agents/rules/provenance-in-code.md`.
 | native default | -3.1 | -3.0 | -26.2 | -33.2 | -42.5 |
 | native `--organ-key-click off` | -3.1 | -2.9 | -28.9 | -37.0 | -53.9 |
 
-The tool's own band deltas for the same run (default presence -12.2, brilliance -9.5 dB re RMS; click-off -13.9 and -2.1) disagree with these shares for 3 to 8 kHz in the click-off row; the cause was not isolated (the tool windows the clip, the shares use the whole file). The committed [b3-leslie-dark](b3-leslie-dark.md) value for the same stream (presence -3.0, brilliance +1.3) is not reproduced by `main` of today (-12.2, -9.5): the engine moved since 2026-11-22 (not bisected). Neither number is used for a decision here.
+The tool's own band deltas for the same run (default presence -12.2, brilliance -9.5 dB re RMS; click-off -13.9 and -2.1) disagree with these shares for 3 to 8 kHz in the click-off row; the cause was not isolated (the tool windows the clip, the shares use the whole file). The committed [b3-leslie-dark](b3-leslie-dark.md) value for the same stream (presence -3.0, brilliance +1.3) is the **legacy float B3 path**: the same run with `--legacy-b3` reproduces that row exactly (sub +10.4, low -1.4, mid +4.1, presence -3.0, brilliance +1.3, RMS +3.5, centroid +29 Hz), while the product default gives presence -12.2 and brilliance -9.5. The drift is the D225 flip (commit `300592b40`, 2026-12-17, `B3Wheels` with `K` as the B3 default), which post-dates the 2026-11-22 note; no other stage moved these two bands (tool against old tool: identical, old `emu_vs_hw.py` of the note's commit with today's `ns4` gives the same default row). The `click-off` brilliance of the tool (-2.1) is not explained and is not used.
 
 ## Implications
 
@@ -52,7 +52,7 @@ The tool's own band deltas for the same run (default presence -12.2, brilliance 
 
 ## Follow-ups
 
-1. Re-bisect the b3-leslie-dark drift (presence -3.0 to -12.2) on `main`.
+1. D225 made the B3 clip 9 to 11 dB darker in 1.5 to 8 kHz than the legacy path (presence -3.0 to -12.2, brilliance +1.3 to -9.5) while the level and the lane match the firmware: the firmware wheels lane is darker than the hardware above 1.5 kHz, as the LLE lane shows. Whether D225's guard included this clip is not checked here; owner decision (D22).
 2. A single-note B3 recording (drawbars `888000000`, percussion off, Leslie off) would give the click and the pre-rack spectrum directly; command: `ns4 render-patch` with the same program and `--organ-key-click on|off`, compared with `tools/compare_core_lle.py`.
 
 Reproduce:
