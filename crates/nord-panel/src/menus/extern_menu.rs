@@ -15,7 +15,7 @@ const CC: (i32, i32, i32) = (0, 119, 1);
 
 const DEVICE_ORDER: &str =
     "page order of the five Device entries is ASSUMED from the manual's list";
-const BANK_NOTE: &str = "-1 = \"--\" (Off); the engine stores a plain byte and has no Off state";
+const BANK_NOTE: &str = "-1 = \"--\" (Off, default): no Bank Select is transmitted";
 
 macro_rules! per_layer {
     ($page:literal, $name:literal, $label:literal, $choice:expr, $def:expr, $bind:expr) => {

@@ -134,8 +134,11 @@ pub struct ExternLayer {
     pub cc_numbers: [u8; 2],
     /// Their values (Synth display CC VAL dials).
     pub cc_values: [u8; 2],
-    pub bank_msb: u8,
-    pub bank_lsb: u8,
+    /// Bank Select MSB sent with the Program Change; `None` = "--" (Off, the default, manual
+    /// p.64): no CC0 is transmitted.
+    pub bank_msb: Option<u8>,
+    /// Bank Select LSB, `None` = "--" (Off, the default): no CC32 is transmitted.
+    pub bank_lsb: Option<u8>,
     pub program: u8,
     /// "Send On Load" (default Off).
     pub send_on_load: bool,
@@ -149,8 +152,8 @@ impl ExternLayer {
             octave_shift: 0,
             cc_numbers: [2, 2],
             cc_values: [0, 0],
-            bank_msb: 0,
-            bank_lsb: 0,
+            bank_msb: None,
+            bank_lsb: None,
             program: 0,
             send_on_load: false,
         }
@@ -272,12 +275,16 @@ impl Stage4Engine {
 
     fn extern_send_program(&mut self, i: usize) {
         let l = self.extern_out.layers[i];
-        self.extern_emit(i, |ch| {
-            MidiOut::control_change(ch, cc::BANK_SELECT_MSB, l.bank_msb)
-        });
-        self.extern_emit(i, |ch| {
-            MidiOut::control_change(ch, cc::BANK_SELECT_LSB, l.bank_lsb)
-        });
+        if let Some(msb) = l.bank_msb {
+            self.extern_emit(i, |ch| {
+                MidiOut::control_change(ch, cc::BANK_SELECT_MSB, msb)
+            });
+        }
+        if let Some(lsb) = l.bank_lsb {
+            self.extern_emit(i, |ch| {
+                MidiOut::control_change(ch, cc::BANK_SELECT_LSB, lsb)
+            });
+        }
         self.extern_emit(i, |ch| MidiOut::program_change(ch, l.program));
     }
 
@@ -295,7 +302,7 @@ impl Stage4Engine {
             }
             let vol = self.extern_volume(i);
             self.extern_out.last_volume[i] = vol;
-            self.extern_emit(i, |ch| MidiOut::control_change(ch, cc::MASTER_LEVEL, vol));
+            self.extern_emit(i, |ch| MidiOut::control_change(ch, cc::VOLUME, vol));
         }
     }
 
@@ -317,7 +324,7 @@ impl Stage4Engine {
             let vol = self.extern_volume(i);
             let last = std::mem::replace(&mut self.extern_out.last_volume[i], vol);
             if last != VOLUME_UNSET && last != vol {
-                self.extern_emit(i, |ch| MidiOut::control_change(ch, cc::MASTER_LEVEL, vol));
+                self.extern_emit(i, |ch| MidiOut::control_change(ch, cc::VOLUME, vol));
             }
         }
     }

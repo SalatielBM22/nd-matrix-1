@@ -33,17 +33,17 @@ Source: manual OS v1.6x p.21-22, p.26-28, p.43-47, p.55-56, p.59-64. Code: `engi
 | Aux sustain/bend | `CC64` and pitch bend on the Aux KB channel reach Aux layers regardless of SUSTPED/PSTICK; the internal pedal needs the flag | Manual p.45 |
 | Half pedaling | Sustain value `>= 64` = down. Between 20 % and 50 % depth the Pianos use the slow soft-release decay (`PianoLayer::damper_half`) | Manual p.26; band and mapping `ASSUMED`. The firmware MIDI path acts only on the CC64 values 0, 64 (half) and 127 (full) and ignores the rest ([pedals-firmware](../research/pedals-firmware.md) s3, VERIFIED run); mirrored by default since D279: `Stage4Engine::firmware_cc64`, 64 = half, `--legacy-pedal-cc64` restores the continuous depth |
 | Sostenuto, soft | `CC66`, `CC67` on the Global channel stand for the TP-2 Middle / Left pedals and go through `triple_pedal`; with the default assignments (Sostenuto / Una Corda) they drive the Piano layers exactly as before | Manual p.27. Soft pedal as the firmware plays it (D279): binary at 64, acts at the note-on, velocity - 15 plus a level residual |
-| Triple Pedal assignments | `triple_pedal(unit, pedal, value)`; `TripleFunc`: Una Corda (Left default), Sostenuto (Middle default), Panel Assigned, Layer Scene Hold/Toggle, Pump, Mst Clk Tap, Synth Vibrato, Program Up/Down, Rotor Hold/Toggle, Control (TP-2 only). Left/Middle of a TP-1 (`SustainPedalType::Tp1`) share the list and are ignored ("Sustain Only") when a TP-2 is attached. Switch functions act on the press edge (`>= 64`); Una Corda, Sostenuto, Pump, Synth Vibrato and Control follow the continuous value. Panel Assigned resolves through `triple.panel_assigned` (Layer Scene II taken as Hold, `ASSUMED`); the panel's Shift+Mst Clk (PEDAL TAP) sets it to Mst Clk Tap (`ProgramEdit::PedalTap`, control inventory section 8). The function list is the manual's (p.60); retailer listings of the TP-2 agree on it (https://www.kirstein.de/en/Pedals-and-Buttons/Clavia-Nord-Triple-Pedal-2.html, https://www.perfectcircuit.com/nord-ntp2-triple-pedal-2.html; `EMPIRICAL`, secondary sources, no behaviour detail) | Manual p.26, p.60 |
+| Triple Pedal assignments | `triple_pedal(unit, pedal, value)`; `TripleFunc`: Una Corda (Left default), Sostenuto (Middle default), Panel Assigned, Layer Scene Hold/Toggle, Pump, Mst Clk Tap, Synth Vibrato, Program Up/Down, Rotor Hold/Toggle, Control (TP-2 only; the TP-1 menu lists stop before Control, `menus/pedal.rs` `LEFT_TP1` / `MIDDLE_TP1`, manual p.61). Left/Middle of a TP-1 (`SustainPedalType::Tp1`) share the list and are ignored ("Sustain Only") when a TP-2 is attached. Switch functions act on the press edge (`>= 64`); Una Corda, Sostenuto, Pump, Synth Vibrato and Control follow the continuous value. Panel Assigned resolves through `triple.panel_assigned` (Layer Scene II taken as Hold, `ASSUMED`); the panel's Shift+Mst Clk (PEDAL TAP) sets it to Mst Clk Tap (`ProgramEdit::PedalTap`, control inventory section 8). The function list is the manual's (p.60); retailer listings of the TP-2 agree on it (https://www.kirstein.de/en/Pedals-and-Buttons/Clavia-Nord-Triple-Pedal-2.html, https://www.perfectcircuit.com/nord-ntp2-triple-pedal-2.html; `EMPIRICAL`, secondary sources, no behaviour detail) | Manual p.26, p.60 |
 | Pump | The Pump FX type does not exist yet: `PedalState::pump_value()` exposes `0..1`. When Pump lands, feed it to `mod1_ped_pos` of the chains in Mod 1 PED mode | Open |
 | Synth Vibrato pedal | Writes `SynthLayer::vibrato_ctrl` of all Synth layers (audible in vibrato mode PED) | Manual p.60 |
-| Program Up/Down | The engine does not own the program list: `take_program_step()` returns the net presses (`+1` / `-1`) since the last call; the host loads the neighbouring program | Manual p.60 |
+| Program Up/Down | The engine does not own the program list: `take_program_step()` returns the net presses (`+1` / `-1`) since the last call. `forward_host_requests()` (once per block, GUI callback and plugin `process`) moves them into the `HostRequests` mailbox of the `TelemetryCell`; `BackupLibraryState::poll_results` takes them and `ProgramUi::step_program` loads the neighbouring location (wraps over the 512 locations). Tests `engine_forwards_program_change_and_pedal_steps_to_the_cell`, `host_requests_move_the_program_area_and_send_the_commands` | Manual p.60-61 |
 | Mst Clk Tap | `tap_tempo()`: an interval between two taps of `0.2..2.0` s sets `master_clock.bpm = 60 / interval` and re-snaps delay times; a longer gap starts a new sequence. Sample-counted (`render_frame` ticks), no allocation. Window and last-interval-only law `ASSUMED` | Manual p.60 |
 | Sustain Pedal Type | `SustainPedalType { Sp1, Sp2, Tp1, NormallyOpen, NormallyClosed }` conditions the jack value (Global source only, never Aux KB): `Sp1` / `NormallyOpen` binary, `NormallyClosed` inverted, `Sp2` / `Tp1` continuous. The hardware default is SP-1, but the engine default is `Sp2` so continuous `CC64` half pedaling keeps working and existing renders stay identical. Control / Swell pedal brand ranges (Roland, Yamaha, ...) are analog calibrations with no MIDI equivalent: not modelled | Manual p.26, p.60 |
 | Control pedal | `CC11` is the Morph source; `Ctrl + Swell` also drives Swell; gain 1-10 | Manual p.60 |
 | Swell | `CC4` scales the Organ layers. B3 floor 0.1 (-20 dB, `ASSUMED`); other models reach 0. Function `Volume` scales the master mix, `Wheel Morph` mirrors the mod wheel | Manual p.22, p.60 |
-| Rotor pedal, foot switch | `rotor_pedal(down)` and `foot_switch(down)`; Toggle/Hold; foot switch can switch Layer Scene or the rotor; Sustain+Rotor Hold/Toggle on the sustain jack. No MIDI CC exists for these jacks in the manual, so they are API/host-parameter inputs only | Manual p.53, p.61 |
+| Rotor pedal, foot switch | `rotor_pedal(down)` and `foot_switch(down)`; Toggle/Hold; foot switch SW A can run every Pedal menu choice (`FootSwitchFunc::Triple(func)` through `apply_pedal_func`, like SW B; the standalone menu maps all ten choices, the plugin parameter `ped_foot_func` keeps its five (Pump, Mst Clk Tap, Synth Vibrato and Program Up / Down stay Off there: widening the range would rescale saved automation, `param-ids.snapshot`; an additive parameter needs a two-parameter menu row, OQ66 follow-up); menu choice 0, User Assigned, stays Off for SW A, `ASSUMED`); Sustain+Rotor Hold/Toggle on the sustain jack. No MIDI CC exists for these jacks in the manual, so they are API/host-parameter inputs only | Manual p.53, p.61 |
 | Pitch stick | `MidiEvent::PitchBend` (14 bit). PSTICK per layer. Range: the Synth PSTICK/RNG setting `1..=12` semitones (default 2; the list is not printed in the manual, the 12 ceiling is `ASSUMED`), set through `Stage4Engine::set_pstick_range` (clamps; `engine/pstick.rs`); Organ and Piano ignore the setting and bend a fixed 2 semitones (`VERIFIED` manual p.18, p.23; test `organ_and_piano_ignore_the_range_setting`). Applied to every layer: Synth through `SynthLayer::bend_cents`, Organ through `OrganLayer::set_bend_cents` (Legacy wheels scale their phase step, the firmware / B3 / Farfisa / Vox sources add it to Fine Tune) and Piano through `PianoLayer::set_bend_cents` (sampled voices scale the sample step, the harmonic model its frequency); all exactly neutral at centre and with PSTICK off (default), so renders are unchanged | Manual p.18, p.28 |
-| Extern mode | A Synth layer with `extern_out.layers[i].enabled` emits MIDI instead of audio. Notes are transposed by the octave shift, limited by the keyboard zones (crossfade gain scales velocity) and the sent pitch is remembered so Note Off always matches. CC VAL 1/2 (`extern_set_cc_value`), Bank Select + Program Change (`extern_set_program`), Send On Load, CC7 from the layer fader (`extern_sync_volume`, run once per `process_block`), CC64 and pitch bend forwarded when the layer's SUSTPED/PSTICK are on | Manual p.46-47, p.63-64 |
+| Extern mode | A Synth layer with `extern_out.layers[i].enabled` emits MIDI instead of audio. Notes are transposed by the octave shift, limited by the keyboard zones (crossfade gain scales velocity) and the sent pitch is remembered so Note Off always matches; PANIC releases them (`extern_all_notes_off`) and the keyboard's own transmitted notes. CC VAL 1/2 (`extern_set_cc_value`), Bank Select + Program Change (`extern_set_program`; `bank_msb` / `bank_lsb` are `Option<u8>`, `None` = "--" Off = the default, no CC0 / CC32 is sent, manual p.64), Send On Load (`extern_send_on_load`, run at the end of `apply_program`, manual p.55, p.64), CC7 from the layer fader (`extern_sync_volume`, run once per `process_block`), CC64 and pitch bend forwarded when the layer's SUSTPED/PSTICK are on | Manual p.46-47, p.63-64 |
 | Output queue | `MidiOutQueue`: fixed 256-entry ring buffer; backends drain with `pop_midi_out()`; overflow drops the newest event and counts it (`dropped()`). No allocation on the audio path | `ASSUMED` capacity |
 | Channel helpers | `set_global_channel`, `set_layer_channel`, `set_aux_channel` take panel numbers 1-16 or `None` (Off); `route_for(layer, channel)` resolves `NoteRoute::{Layer, Aux, Global}` | Manual p.62 |
 
@@ -57,15 +57,17 @@ Source: manual OS v1.6x p.46-47, p.55-56, p.58-64. Code: `engine/midi_menu.rs`, 
 |---|---|---|
 | Local Control (MIDI 1) | `midi_menu.local_control` (default On, **not** a host parameter: reverts to On at start, manual p.57). `handle_keyboard_midi(event)` is the entry for the instrument's own keys (the plugin editor's on-screen keys use it when Local is Off): it always transmits on the Global channel (queue, `pop_midi_out`) and dispatches to the sound engines only with Local On. `handle_midi` stays MIDI In | Manual p.56, p.61; the standalone keybed, mod wheel and pitch stick send `AudioCommand::Keyboard` (`AudioHandle::send_keyboard_midi`), which runs `handle_keyboard_midi`, so Local Off silences them (tests `local_control_off_silences_the_on_screen_keybed`, `keyboard_commands_obey_local_control_but_midi_in_does_not`); external MIDI keeps `AudioCommand::Midi` / `handle_midi` |
 | Sect On (MIDI 3-5) | `midi_menu.sect_on[organ, piano, synth]`: the channel of Layer A addresses every layer of the section (`layer_channel`, used by `route_for`); the B / C own channels are then ignored | Manual p.62 |
-| Type / Ctrl / Dev (MIDI 7) | `MidiMode { Off, Send, Receive, SendReceive }`. Dev = pitch bend, mod wheel, aftertouch, sustain, control / swell / volume pedals (+ CC66 / 67, `ASSUMED`): receive gates them on the Global channel, send gates their transmission from `handle_keyboard_midi`. Ctrl = every other CC. Type CC only drops the NRPN registers (CC 99 / 98 / 6 / 38) which are otherwise decoded into `take_nrpn()` (no parameter map yet). The Aux KB channel is not filtered | Group list `VERIFIED` p.62; default Ctrl = Send & Receive (hardware Off) `ASSUMED`, keeps panel CC receive |
-| PC / PC Ext (MIDI 8) | Incoming Program Change on the Global channel queues a `ProgramRequest { bank_msb, bank_lsb, program }` (`take_program_change()`; the host owns the program list). Bank MSB 0 / 1 (Program, Live) obey PC, MSB 2-4 (Synth, Piano, Organ presets) obey PC Ext; Bank Select CC0 / CC32 are tracked when either receives. `send_program_change(msb, lsb, pc)` transmits CC0, CC32, PC on the Global channel when the matching mode sends | Bank table `VERIFIED` p.56 |
+| Type / Ctrl / Dev (MIDI 7) | `MidiMode { Off, Send, Receive, SendReceive }`. Dev = pitch bend, mod wheel, aftertouch, sustain, control / swell / volume pedals (CC1, 11, 64, 4, 7; + CC66 / 67, `ASSUMED`). CC7 Volume is received as the volume pedal (`pedals.volume`, master gain, law `ASSUMED`) and filed under Dev for send and receive (test `volume_cc7_is_received_as_a_dev_cc`): receive gates them on the Global channel, send gates their transmission from `handle_keyboard_midi`. Ctrl = every other CC. Type CC only drops the NRPN registers (CC 99 / 98 / 6 / 38) which are otherwise decoded into `take_nrpn()` (no parameter map yet). The Aux KB channel is not filtered | Group list `VERIFIED` p.62; default Ctrl = Send & Receive (hardware Off) `ASSUMED`, keeps panel CC receive |
+| PC / PC Ext (MIDI 8) | Incoming Program Change on the Global channel queues a `ProgramRequest { bank_msb, bank_lsb, program, bank_selected }` (`take_program_change()`; the host owns the program list). Bank MSB 0 / 1 (Program, Live) obey PC, MSB 2-4 (Synth, Piano, Organ presets) obey PC Ext; Bank Select CC0 / CC32 are tracked when either receives and set `bank_selected`. `send_program_change(msb, lsb, pc)` transmits CC0, CC32, PC on the Global channel when the matching mode sends. **Host wiring (standalone GUI and plugin editor, one path):** `forward_host_requests()` posts the request into the `HostRequests` mailbox in the `TelemetryCell`; `BackupLibraryState::poll_results` takes it and `ProgramUi::apply_program_change` selects the location (`bay_program/host_requests.rs`: MSB 0 = Program bank, flat location `LSB * 128 + program`; no Bank Select = the 128-location block of the current program; MSB 1 = Live slot `program` `0..8`; MSB 2-4 not loaded yet). A program loaded from a library slot sends `AudioCommand::SendProgramChange` (CC0 = 0, CC32 = `index / 128`, PC = `index % 128`) unless a received Program Change selected it (`ProgramUi::quiet_pc`, no echo) | Bank table `VERIFIED` p.56; LSB `0..3` for Program / Synth presets and `0` for the others `VERIFIED` p.57 (the earlier text said `0..7`); the `LSB * 128` layout `ASSUMED` (fits the 512 standalone locations); the standalone GUI has no MIDI output port yet, so the transmitted Program Change reaches the `pop_midi_out` queue only (the plugin editor drains it) |
 | Transpose MIDI At (MIDI 9) | `In` (default): the transpose shifts keyboard and incoming MIDI notes, the transmitted keyboard notes stay untransposed. `Out`: transmitted notes are shifted, incoming MIDI notes are not. The keyboard sound and the Aux KB channel are always transposed (p.55); Extern layer output keeps its existing transposition | Manual p.62 |
 | Echo Global to Extern Ch (Extern 1) | `extern_menu.echo_global`. Off keeps Global-channel MIDI-In notes from Extern layers; keyboard notes (`handle_keyboard_midi`) always reach them. Engine default On (hardware Off) because the emulator feeds keybed and MIDI In through one path | default `ASSUMED` |
 | Keyboard Velocity (Extern 2) | `extern_menu.velocity[3]`: Soft / Mid / Hard through the Aux curve (`AuxVelocityCurve::map`, exponents `ASSUMED`) on transmitted note velocity | Manual p.63 |
 | Device MIDI (Extern 8-12) | `extern_menu.devices[3]`: mod wheel (CC1), aftertouch (channel pressure), control pedal (CC11), swell pedal (CC4) and volume pedal (CC7, when the Swell function is Volume) received on the Global channel are forwarded to each enabled Extern layer whose switch is On (default On) | Manual p.64; CC1 / CC7 numbers `ASSUMED` |
 | Output routing (Output 1-5) | `OutputRouting { mode, bus_outputs[4], global_out[7], bus[7], trim_db[4] }`, sources Organ, Rotary, Piano A / B, Synth A / B / C. Choices `1-2, 3-4, 1, 2, 3, 4, 12+34` (+ arrow / Auto for B, C and Rotary, which follow the left layer, Rotary Auto the Organ or the first Piano / Synth layer feeding it). Per Program resolves source to bus to output. `render_frame_multi()` and `process_block_multi([&mut [f32]; 4])` return outputs 1-4; `render_frame` / `process_block` stay the Main pair 1-2. A single output carries `(L + R) / 2`. Master bus, Mono Output and global reverb act on the Main pair | choices, defaults, arrows `VERIFIED` p.59; mono sum and Main-only master `ASSUMED`; output trims +/-12 dB are an emulator extra |
 | Organ Keyboard Trigger Point (Sound 4) | `organ_trigger.point`: High (default) sounds the organ at once, Low delays Organ note-ons by `LOW_TRIGGER_DELAY_SEC` (8 ms, 16 pending slots, a release before the trigger cancels the note) | choices `VERIFIED` p.58; delay `ASSUMED` |
-| Foot Switch SW B (Pedal 6) | `pedals.foot_switch_b` (`FootSwitchB`) and `foot_switch_b(down)`: the ten choices (User Assigned .. Rotor Toggle) run through the same function table as the Triple Pedal (`apply_pedal_func`); User Assigned resolves through the panel assignment. SW A keeps its five-function enum | Manual p.60; User Assigned `ASSUMED` |
+| Foot Switch SW B (Pedal 6) | `pedals.foot_switch_b` (`FootSwitchB`) and `foot_switch_b(down)`: the ten choices (User Assigned .. Rotor Toggle) run through the same function table as the Triple Pedal (`apply_pedal_func`); User Assigned resolves through the panel assignment. SW A runs the same table through `FootSwitchFunc::Triple` | Manual p.60; User Assigned `ASSUMED` |
+
+Not delivered (see `docs/OPEN-QUESTIONS.md` OQ63 to OQ66): the Synth arpeggiator driving Extern output (manual p.47; `layer_note_on` sends Extern notes directly), the Appendix II rows without a known number, Program Transpose decoding, Master Clock KBS and external MIDI clock, Preset browser Cancel revert / Store audition, Live Mode initial copies and the Modern UI LIVE chips.
 
 Host parameters: `midix_*` (MIDI + Extern menus, `midi_menu_params.rs`), `outx_*` (Output menu, `output_params.rs`), `menx_*` (trigger point and SW B, `menu_extra_params.rs`); see `docs/HOST_COMPATIBILITY.md`. The plugin keeps one stereo audio port (outputs 1-2); outputs 3-4 are an engine API. No web source changed a value; the manual text is the only source.
 
@@ -73,46 +75,36 @@ Host parameters: `midix_*` (MIDI + Extern menus, `midi_menu_params.rs`), `outx_*
 
 ## 3. Nord Stage 4 MIDI CC Mapping Table
 
-| CC # | Parameter | Range / Encoding | Section |
-|---:|---|---|---|
-| `0` | Bank Select MSB | `0` | Global |
-| `1` | **Modulation Wheel (Morph Source 1)** | `0..127` | Morph / Global |
-| `4` | Organ Swell Pedal | `0..127` | Organ |
-| `7` | Master / Program Level | `0..127` | Global |
-| `11` | **Control / Expression Pedal (Morph Source 2)** | `0..127` | Morph / Global |
-| `16`..`24` | Organ Drawbars 1–9 (`16'` .. `1'`) | `0..127` (quantized `0..8`) | Organ |
-| `25` | Organ Model (`B3`, `Vox`, `Farf`, `Pipe1`, `Pipe2`) | `0..4` | Organ |
-| `26` | Organ Vibrato / Chorus Mode (`V1..C3`) | `0..5` | Organ |
-| `27` | Organ Vibrato Enable | `0` = Off, `127` = On | Organ |
-| `28` | Organ Percussion Enable | `0` = Off, `127` = On | Organ |
-| `29` | Organ Percussion Harmonic (`2nd` / `3rd`) | `0` = 2nd, `127` = 3rd | Organ |
-| `30` | Organ Percussion Decay (`Slow` / `Fast`) | `0` = Slow, `127` = Fast | Organ |
-| `31` | Organ Percussion Volume (`Normal` / `Soft`) | `0` = Normal, `127` = Soft | Organ |
-| `32` | Bank Select LSB (`Bank A..H` = `0..7`) | `0..7` | Global |
-| `40` | Piano Model Type (`Grand`..`Misc`) | `0..5` | Piano |
-| `42` | Piano Timbre (`Off`, `Soft`, `Mid`, `Bright`, `Dyno1`, `Dyno2`) | `0..5` | Piano |
-| `44` | Piano String Resonance Enable | `0` = Off, `127` = On | Piano |
-| `45` | Piano Pedal Noise Enable | `0` = Off, `127` = On | Piano |
-| `50` | Synth Osc Mode (`Analog`, `Wavetable`, `FM`, `Sample`) | `0..3` | Synth |
-| `51` | Synth Osc Shape / PWM / FM Amount | `0..127` | Synth |
-| `59` | Synth Filter Type (`LP12`, `LP24`, `Ladder24`, `BP`, `HP`, `LP+HP`) | `0..5` | Synth |
-| `60` | Synth Filter Cutoff Frequency | `0..127` | Synth |
-| `61` | Synth Filter Resonance | `0..127` | Synth |
-| `64` | **Damper / Sustain Pedal** | `0..127` (continuous or switch) | Global |
-| `66` | Sostenuto Pedal | `0` / `127` | Global |
-| `67` | Soft / Una Corda Pedal | `0` / `127` | Global |
-| `71` | Synth Amp Envelope Attack | `0..127` | Synth |
-| `72` | Synth Amp Envelope Release | `0..127` | Synth |
-| `73` | Synth Filter Envelope Attack | `0..127` | Synth |
-| `74` | Synth Filter Envelope Decay | `0..127` | Synth |
-| `82` | Rotary Speaker Speed (`Slow` / `Fast`) | `0` = Slow, `127` = Fast | FX / Rotary |
-| `85` | **Layer Scene II Toggle** | `0` = Scene I, `127` = Scene II | Global |
-| `91` | Layer Reverb Wet Amount | `0..127` | FX |
-| `94` | Layer Delay Feedback / Mix | `0..127` | FX |
-| `100`..`106` | Individual Layer Levels (`Org A/B`, `Pno A/B`, `Syn A/B/C`) | `0..127` | Mixer |
-| `115` | Master Compressor Amount | `0..127` | Master |
-| `120` | All Sound Off | `0` | Channel Mode |
-| `123` | All Notes Off | `0` | Channel Mode |
+Source: manual OS v1.6x Appendix II (p.68-70), Bank Select p.57, Dev group p.62. Code: `midi.rs` `cc::*` (same tags in the doc comment) and `engine/midi_dispatch.rs`. The Status column uses the provenance tags: `VERIFIED` = the manual number (the PDF is not in the repository, so the check is the unit tests `engine::tests_cc_map` and `midi::tests::appendix_ii_numbers_are_distinct_and_match_the_manual`, which pin the numbers, not the PDF); `ASSUMED` = no manual evidence (older code, or the compressor rows of the PDF text, which are garbled).
+
+| CC # | Parameter | Range / Encoding | Engine | Status |
+|---:|---|---|---|---|
+| `0` | Bank Select MSB: `0` Program, `1` Live, `2` Synth, `3` Piano, `4` Organ presets | `0..4` | tracked, see 2b | VERIFIED p.56-57 |
+| `1` | Modulation Wheel (Morph Source 1) | `0..127` | morph | VERIFIED p.62 |
+| `4` | Organ Swell Pedal | `0..127` | pedal | VERIFIED p.62 |
+| `7` | Volume pedal (Dev group) | `0..127` | `pedals.volume` (master gain) | VERIFIED number p.62; gain law `ASSUMED` |
+| `8` | Layer Scene | `0..63` Scene I, `64..127` Scene II | `scene.scene_2_active` | VERIFIED p.68 |
+| `11` | Control / Expression Pedal (Morph Source 2) | `0..127` | morph | VERIFIED p.62 |
+| `16`..`24` | Organ Drawbars 1-9 (`16'` .. `1'`) | `0..127` (quantized `0..8`) | organ | ASSUMED (older code) |
+| `26`..`31` | Organ Vibrato mode / enable, Percussion enable / harmonic / decay / volume | switches `0` / `127` | not wired | ASSUMED (no manual evidence) |
+| `32` | Bank Select LSB: Program (Bank A..D) and Synth presets `0..3`, Live / Piano / Organ presets `0` | `0..3` | tracked, see 2b | VERIFIED p.57 (the previous table said `0..7`) |
+| `42`, `44`, `45` | Piano Timbre, String Resonance, Pedal Noise | | not wired | ASSUMED |
+| `50`, `51` | Synth Osc Mode, Osc Shape | | not wired | ASSUMED |
+| `59` | Synth Filter Frequency | `0..127` | `synth_cutoff_morph[*].base` of all Synth layers | VERIFIED p.69 |
+| `60` | Synth Filter Resonance | `0..127` | `synth_morph[*].resonance.base` and the layers | VERIFIED p.69 |
+| `64` | Damper / Sustain Pedal | `0..127` | pedal | VERIFIED p.62 |
+| `66`, `67` | Sostenuto, Soft (TP-2 Middle / Left) | `0` / `127` | pedal | ASSUMED (filed under Dev) |
+| `71`, `72` | Synth Amp Envelope Attack / Release | | not wired | ASSUMED |
+| `82` | Organ Layers Focus Scene I | | received, ignored (the engine has no focus state, OQ) | VERIFIED number p.69 |
+| `85` | Mod 1 Amount | `0..127` | `fx_chains[*].mod1_amount` of all layers | VERIFIED number p.69; "all layers" `ASSUMED` |
+| `91`, `94` | Layer Reverb Wet, Delay Feedback / Mix | | not wired | ASSUMED |
+| `108` | Rotary Speaker Speed | `<64` Slow, `>=64` Fast | `organ_a/b.rotary_speed` | VERIFIED p.69 |
+| `115` | Synth Layers Focus Scene I | | received, ignored (as CC82) | VERIFIED number p.69 |
+| `117` | Compressor Amount | `0..127` | `master_bus.compressor_amount` | ASSUMED (PDF rows garbled) |
+| `120` | All Sound Off | `0` | channel mode | Standard MIDI |
+| `123` | All Notes Off | `0` | channel mode | Standard MIDI |
+
+Removed from the table because the manual contradicts them: `25` Organ Model (an NRPN, `2:16`), `40` Piano Model, `59` Filter Type, `100`..`106` layer levels, and the old numbers `60` cutoff, `61` resonance, `82` rotary, `85` Scene II, `115` compressor. The firmware parameters behind these rows that the manual files under NRPN are not decoded yet (`docs/OPEN-QUESTIONS.md`).
 
 ---
 
