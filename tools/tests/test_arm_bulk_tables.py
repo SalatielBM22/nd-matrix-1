@@ -228,3 +228,11 @@ def test_optional_boot_traffic_gate_on_real_images() -> None:
     log, _ = bt.capture_boot(Path(paths[0]), Path(paths[1]), windows=12)
     mismatches = bt.verify_boot_traffic([p.message for p in log.messages])
     assert mismatches == [], f"this OS differs from the embedded Leslie words: {mismatches}"
+
+
+def test_capture_takes_an_optional_program_eeprom() -> None:
+    ap = bt.build_parser()
+    ns = ap.parse_args(["capture", "code.bin", "sram.bin"])
+    assert ns.eeprom is None, "blank store by default"
+    ns = ap.parse_args(["capture", "code.bin", "sram.bin", "--eeprom", "e.bin"])
+    assert str(ns.eeprom) == "e.bin"

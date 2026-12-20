@@ -22,10 +22,11 @@ LLE parity of the synth layers with the native core and the hardware, so the LLE
 - [x] Implement what is missing behind opt-in flags with tests (unrouted-write dump, `tools/lle_layer_probe.py`; no gain or pan stand-in needed)
 - [x] Compare layer A level and spectrum LLE vs native vs hardware clip with a reproducible command, report what matches and what does not
 - [x] Tag constants, update spec, ROADMAP, decision D343 (renumber on merge)
-- [ ] Find what makes the ARM send the program cutoff and envelope words (follow-up)
+- [x] Program cutoff and envelope words: boot log captured on a blank EEPROM hid them; `arm_bulk_tables.py capture --eeprom` fixes it (layer A peak 40 Hz)
+- [ ] Level parity with layers B, C, arp and piano in the LLE run (follow-up)
 
 ## Out of Scope
 Native core changes, default render changes, a cutoff or envelope word stand-in.
 
 ## Summary of Changes
-Layer gain VERIFIED as firmware FX1; no layer pan in the program record; the program cutoff and envelope words never reach any DSP chip in the harness (message dumps identical for cutoff 35 Hz and 2.5 kHz, one injected word makes the output 97.7 % sub 60 Hz). `--dump-msgs` writes `unrouted-CHIP-coreK.msgs`; `tools/lle_layer_probe.py`; docs/research/lle-synth-layer-gain-path.md.
+Layer gain VERIFIED as firmware FX1; no layer pan in the program record; the program cutoff and envelope words were absent from a blank-EEPROM boot log (capture with `--eeprom`: layer A peak 40 Hz). `--dump-msgs` writes `unrouted-CHIP-coreK.msgs`; `tools/lle_layer_probe.py`; docs/research/lle-synth-layer-gain-path.md.
