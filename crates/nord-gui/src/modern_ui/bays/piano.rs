@@ -239,10 +239,12 @@ pub fn render_piano_bay(
                             ("Digital", PianoCategory::Digital),
                             ("Layer", PianoCategory::Misc),
                         ] {
-                            if chip_button(ui, lbl, state.piano_cat == cat, ACCENT_PIANO).clicked()
-                            {
-                                state.piano_cat = cat;
-                                audio.send_command(AudioCommand::SetPianoCategory(cat));
+                            if chip_button(ui, lbl, pv.category == cat, ACCENT_PIANO).clicked() {
+                                pv.category = cat;
+                                audio.send_command(AudioCommand::Piano(PianoEdit::LayerCategory {
+                                    layer: pi as u8,
+                                    category: cat,
+                                }));
                                 modern.dirty = true;
                             }
                         }
@@ -298,10 +300,12 @@ pub fn render_piano_bay(
                             ("Normal", VelocityTouch::Medium),
                             ("Heavy", VelocityTouch::Heavy),
                         ] {
-                            if chip_button(ui, lbl, state.piano_touch == t, ACCENT_PIANO).clicked()
-                            {
-                                state.piano_touch = t;
-                                audio.send_command(AudioCommand::SetPianoTouch(t));
+                            if chip_button(ui, lbl, pv.touch == t, ACCENT_PIANO).clicked() {
+                                pv.touch = t;
+                                audio.send_command(AudioCommand::Piano(PianoEdit::LayerTouch {
+                                    layer: pi as u8,
+                                    touch: t,
+                                }));
                                 modern.dirty = true;
                             }
                         }
@@ -360,11 +364,12 @@ pub fn render_piano_bay(
                             ("Dyno 1", PianoTimbre::Dyno1),
                             ("Dyno 2", PianoTimbre::Dyno2),
                         ] {
-                            if chip_button(ui, lbl, state.piano_timbre == tim, ACCENT_PIANO)
-                                .clicked()
-                            {
-                                state.piano_timbre = tim;
-                                audio.send_command(AudioCommand::SetPianoTimbre(tim));
+                            if chip_button(ui, lbl, pv.timbre == tim, ACCENT_PIANO).clicked() {
+                                pv.timbre = tim;
+                                audio.send_command(AudioCommand::Piano(PianoEdit::LayerTimbre {
+                                    layer: pi as u8,
+                                    timbre: tim,
+                                }));
                                 modern.dirty = true;
                             }
                         }

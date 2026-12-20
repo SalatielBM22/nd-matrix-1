@@ -33,6 +33,7 @@ pub mod program_check;
 pub mod render;
 pub mod render_opts;
 mod render_opts_arp;
+mod render_opts_fx_defaults;
 mod render_opts_fx_rate;
 mod render_opts_tick;
 mod render_opts_wave;

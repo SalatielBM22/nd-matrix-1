@@ -165,6 +165,17 @@ mod tests {
     }
 
     #[test]
+    fn layer_init_clears_the_loaded_program_marker_so_the_fx_defaults_apply_again() {
+        let mut e = Stage4Engine::new(48_000.0);
+        e.apply_program(&crate::cbin::ProgramDecoded::default());
+        assert!(e.fx_chains[0].program_loaded);
+        e.layer_init(LayerInitTarget::All);
+        assert!(!e.fx_chains[0].program_loaded);
+        e.fx_chains[0].apply_firmware_defaults();
+        assert!((e.fx_chains[0].reverb_mix - 0.299213).abs() < 1e-5);
+    }
+
+    #[test]
     fn init_all_leaves_only_piano_a_active() {
         let mut e = Stage4Engine::new(48_000.0);
         e.set_transpose(3);

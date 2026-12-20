@@ -161,31 +161,48 @@ pub(super) fn run_pass(
     stats.busy_ns += ns;
     stats.passes += 1;
     for &e in &slot.outputs {
+        push_edge(&plan.edges[e], slot.index, tick, &out, shared, waits)?;
+    }
+    for &e in &slot.port_outputs {
         let edge = &plan.edges[e];
-        loop {
-            match edge.ring.try_push(tick, &out, edge.gain) {
-                Push::Done => break,
-                Push::TooLong => {
-                    return Err(Stop::Fail(
-                        slot.index,
-                        format!(
-                            "tick {tick} node {}: pass produced {} frames, a ring slot holds {} (Config::slot_frames)",
-                            slot.index,
-                            out.len(),
-                            edge.ring.slot_frames()
-                        ),
-                    ))
-                }
-                Push::Full => {
-                    // [B3]
-                    if shared.wait(tick, false, waits, |_| edge.ring.has_room()) != Wait::Ready {
-                        return Err(Stop::Bail);
-                    }
+        let port = edge
+            .from_port
+            .expect("port_outputs only holds auxiliary port edges");
+        let pout = slot.node.port_output(port);
+        push_edge(edge, slot.index, tick, pout, shared, waits)?;
+    }
+    Ok(())
+}
+
+fn push_edge(
+    edge: &super::plan::Edge,
+    node: usize,
+    tick: u64,
+    frames: &[crate::runner::audio_bus::Frame],
+    shared: &Shared,
+    waits: &mut WaitStats,
+) -> Result<(), Stop> {
+    loop {
+        match edge.ring.try_push(tick, frames, edge.gain) {
+            Push::Done => return Ok(()),
+            Push::TooLong => {
+                return Err(Stop::Fail(
+                    node,
+                    format!(
+                        "tick {tick} node {node}: pass produced {} frames, a ring slot holds {} (Config::slot_frames)",
+                        frames.len(),
+                        edge.ring.slot_frames()
+                    ),
+                ))
+            }
+            Push::Full => {
+                // [B3]
+                if shared.wait(tick, false, waits, |_| edge.ring.has_room()) != Wait::Ready {
+                    return Err(Stop::Bail);
                 }
             }
         }
     }
-    Ok(())
 }
 
 /// The `k`-th inbound route of `slot`, in route order. Under `cfg(test)` a plan can reverse that

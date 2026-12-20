@@ -31,6 +31,7 @@ macro_rules! fx_params {
 }
 
 fx_params! {
+    program_loaded: bool,
     mod1_type: Mod1Type, mod1_rate_hz: f32, mod1_amount: f32,
     mod2_type: Mod2Type, mod2_rate_hz: f32, mod2_amount: f32,
     amp_cabinet: AmpCabinet, amp_variation: bool, eq_filter_res: f32, drive_amount: f32,
@@ -55,6 +56,17 @@ impl FxParams {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_loaded_program_marker_follows_snapshots() {
+        let mut a = LayerFxChain::new(48_000.0);
+        a.program_loaded = true;
+        let mut b = LayerFxChain::new(48_000.0);
+        FxParams::capture(&a).apply(&mut b);
+        assert!(b.program_loaded);
+        FxParams::defaults(48_000.0).apply(&mut b);
+        assert!(!b.program_loaded);
+    }
 
     #[test]
     fn capture_apply_round_trips() {

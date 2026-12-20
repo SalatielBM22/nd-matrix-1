@@ -58,9 +58,20 @@ pub(super) fn map_organ(e: &OrganEdit, out: &mut Vec<W>) {
         )),
         OrganEdit::Model { model, b3_bass } => {
             out.push(W::global("organ_model", organ_model_index(model)));
+            // The per-layer override wins over the global model, so it follows the global pick.
             for n in [ORGAN_FIRST, ORGAN_FIRST + 1] {
+                out.push(W::layer("organy_model", n, organ_model_index(model)));
                 out.push(W::layer("organx_b3_bass", n, flag(b3_bass)));
             }
+        }
+        OrganEdit::LayerModel {
+            layer,
+            model,
+            b3_bass,
+        } => {
+            let n = ORGAN_FIRST + layer.min(1);
+            out.push(W::layer("organy_model", n, organ_model_index(model)));
+            out.push(W::layer("organx_b3_bass", n, flag(b3_bass)));
         }
         OrganEdit::Scanner { layer, mode } => out.push(W::layer(
             "organx_scanner",
@@ -145,13 +156,42 @@ pub(super) fn map_piano(e: &PianoEdit, out: &mut Vec<W>) {
             LAYER_ENABLED[2 + usize::from(layer.min(1))],
             flag(on),
         )),
-        PianoEdit::Category(c) => out.push(W::global("piano_category", piano_category_index(c))),
+        // A global pick also moves both layers' overrides, which win over the global value.
+        PianoEdit::Category(c) => {
+            out.push(W::global("piano_category", piano_category_index(c)));
+            for l in [PIANO_FIRST, PIANO_FIRST + 1] {
+                out.push(W::layer("pianox_type", l, piano_category_index(c)));
+            }
+        }
         PianoEdit::Timbre(t) => {
             if let Some(i) = piano_timbre_index(t) {
                 out.push(W::global("piano_timbre", i));
+                for l in [PIANO_FIRST, PIANO_FIRST + 1] {
+                    out.push(W::layer("pianox_timbre", l, i));
+                }
             }
         }
-        PianoEdit::Touch(t) => out.push(W::global("piano_touch", piano_touch_index(t))),
+        PianoEdit::Touch(t) => {
+            out.push(W::global("piano_touch", piano_touch_index(t)));
+            for l in [PIANO_FIRST, PIANO_FIRST + 1] {
+                out.push(W::layer("pianox_touch", l, piano_touch_index(t)));
+            }
+        }
+        PianoEdit::LayerCategory { layer, category } => out.push(W::layer(
+            "pianox_type",
+            PIANO_FIRST + layer.min(1),
+            piano_category_index(category),
+        )),
+        PianoEdit::LayerTimbre { layer, timbre } => {
+            if let Some(i) = piano_timbre_index(timbre) {
+                out.push(W::layer("pianox_timbre", PIANO_FIRST + layer.min(1), i));
+            }
+        }
+        PianoEdit::LayerTouch { layer, touch } => out.push(W::layer(
+            "pianox_touch",
+            PIANO_FIRST + layer.min(1),
+            piano_touch_index(touch),
+        )),
         PianoEdit::StringRes(on) => out.push(W::global("piano_string_res", flag(on))),
         PianoEdit::PedalNoise(on) => out.push(W::global("piano_pedal_noise", flag(on))),
         PianoEdit::SoftRelease { layer, on } => {
@@ -216,7 +256,19 @@ mod tests {
                 b3_bass: true
             })
             .len(),
-            3
+            5,
+            "global model, both overrides, both bass flags"
+        );
+        assert_eq!(
+            organ(OrganEdit::LayerModel {
+                layer: 1,
+                model: nord_core::organ::OrganModel::Vox,
+                b3_bass: false
+            }),
+            vec![
+                W::layer("organy_model", 2, 1.0),
+                W::layer("organx_b3_bass", 2, 0.0)
+            ]
         );
         assert_eq!(
             organ(OrganEdit::Rotary {

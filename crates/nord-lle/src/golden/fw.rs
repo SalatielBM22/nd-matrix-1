@@ -420,21 +420,10 @@ impl FirmwareWorld {
         };
         Ok(Built { arm, chips, routes })
     }
-}
 
-impl World for FirmwareWorld {
-    fn events(&self, sc: &Scenario, ticks: u64) -> Vec<(u64, LleEvent)> {
-        let mut v = sc.events(ticks);
-        v.extend(panel_from_env());
-        v.sort_by_key(|e| e.0);
-        v
-    }
-
-    fn label(&self) -> String {
-        self.dir.display().to_string()
-    }
-
-    fn fingerprint(&self, sc: &Scenario) -> u64 {
+    /// Like [`World::fingerprint`], with `NS4_LLE_SY_LAYERS` passed explicitly so unit tests do
+    /// not mutate process-global environment variables.
+    pub(crate) fn fingerprint_with_sy_layers(&self, sc: &Scenario, sy_layers: bool) -> u64 {
         let arm = self.images.arm.as_ref();
         let mut parts: Vec<&[u8]> = vec![];
         if let Some(a) = arm {
@@ -502,12 +491,33 @@ impl World for FirmwareWorld {
             parts.push(b"fx edit");
             parts.push(e.as_bytes());
         }
+        if sy_layers {
+            // a pin made with SY layer B/C routing is not comparable with one made without it
+            parts.push(b"sy layers");
+        }
         parts.push(b"boot_log");
         parts.push(self.boot_log.as_deref().unwrap_or(&[]));
         for (i, b) in self.chips(sc) {
             parts.extend([SLOTS[i].5.as_bytes(), &b[..]]);
         }
         fingerprint(parts)
+    }
+}
+
+impl World for FirmwareWorld {
+    fn events(&self, sc: &Scenario, ticks: u64) -> Vec<(u64, LleEvent)> {
+        let mut v = sc.events(ticks);
+        v.extend(panel_from_env());
+        v.sort_by_key(|e| e.0);
+        v
+    }
+
+    fn label(&self) -> String {
+        self.dir.display().to_string()
+    }
+
+    fn fingerprint(&self, sc: &Scenario) -> u64 {
+        self.fingerprint_with_sy_layers(sc, nord_sharc::runner::lle_system::sy_layers_enabled())
     }
 
     fn build(&self, sc: &Scenario) -> Result<Built, String> {
@@ -752,5 +762,19 @@ mod tests {
             "velocity 100 keeps the existing fingerprint"
         );
         assert_ne!(w.fingerprint(base), w.fingerprint(&base.with_velocity(64)));
+    }
+
+    #[test]
+    fn sy_layers_changes_the_firmware_fingerprint() {
+        use crate::golden::scenario::find;
+        let dir = fake_dir("sylayers");
+        let w = FirmwareWorld::open(&dir).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        let sc = find("sy-key").unwrap();
+        assert_ne!(
+            w.fingerprint_with_sy_layers(sc, false),
+            w.fingerprint_with_sy_layers(sc, true),
+            "a pin made with SY layer B/C routing must not match one made without it"
+        );
     }
 }
