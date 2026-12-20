@@ -85,26 +85,24 @@ Source: manual OS v1.6x Appendix II (p.68-70), Bank Select p.57, Dev group p.62.
 | `7` | Volume pedal (Dev group) | `0..127` | `pedals.volume` (master gain) | VERIFIED number p.62; gain law `ASSUMED` |
 | `8` | Layer Scene | `0..63` Scene I, `64..127` Scene II | `scene.scene_2_active` | VERIFIED p.68 |
 | `11` | Control / Expression Pedal (Morph Source 2) | `0..127` | morph | VERIFIED p.62 |
-| `16`..`24` | Organ Drawbars 1-9 (`16'` .. `1'`) | `0..127` (quantized `0..8`) | organ | ASSUMED (older code) |
-| `26`..`31` | Organ Vibrato mode / enable, Percussion enable / harmonic / decay / volume | switches `0` / `127` | not wired | ASSUMED (no manual evidence) |
+| `13`, `14` | Organ Layer A / B level | `0..127` | not wired | VERIFIED number p.68-70 (plain CCs, not NRPN) |
+| `16`..`24` | Organ Drawbars 1-9 (`16'` .. `1'`) | `0..127` (quantized `0..8`) | organ | VERIFIED p.68 |
 | `32` | Bank Select LSB: Program (Bank A..D) and Synth presets `0..3`, Live / Piano / Organ presets `0` | `0..3` | tracked, see 2b | VERIFIED p.57 (the previous table said `0..7`) |
-| `42`, `44`, `45` | Piano Timbre, String Resonance, Pedal Noise | | not wired | ASSUMED |
-| `50`, `51` | Synth Osc Mode, Osc Shape | | not wired | ASSUMED |
+| `34`, `63` | Piano Layer A / B level | `0..127` | not wired | VERIFIED number p.68-70 |
+| `37`, `39`, `43` | Synth Layer B / C / A level | `0..127` | not wired | VERIFIED number p.68-70 |
 | `59` | Synth Filter Frequency | `0..127` | `synth_cutoff_morph[*].base` of all Synth layers | VERIFIED p.69 |
 | `60` | Synth Filter Resonance | `0..127` | `synth_morph[*].resonance.base` and the layers | VERIFIED p.69 |
 | `64` | Damper / Sustain Pedal | `0..127` | pedal | VERIFIED p.62 |
 | `66`, `67` | Sostenuto, Soft (TP-2 Middle / Left) | `0` / `127` | pedal | ASSUMED (filed under Dev) |
-| `71`, `72` | Synth Amp Envelope Attack / Release | | not wired | ASSUMED |
 | `82` | Organ Layers Focus Scene I | | received, ignored (the engine has no focus state, OQ) | VERIFIED number p.69 |
-| `85` | Mod 1 Amount | `0..127` | `fx_chains[*].mod1_amount` of all layers | VERIFIED number p.69; "all layers" `ASSUMED` |
-| `91`, `94` | Layer Reverb Wet, Delay Feedback / Mix | | not wired | ASSUMED |
+| `85` | Mod 1 Amount | `0..127` | `fx_chains[*].mod1_amount` of all layers | VERIFIED number p.69; the manual edits one Mod 1 set per FX-focused layer (CC31), "all layers" `ASSUMED` until the engine has an FX focus state |
 | `108` | Rotary Speaker Speed | `<64` Slow, `>=64` Fast | `organ_a/b.rotary_speed` | VERIFIED p.69 |
 | `115` | Synth Layers Focus Scene I | | received, ignored (as CC82) | VERIFIED number p.69 |
-| `117` | Compressor Amount | `0..127` | `master_bus.compressor_amount` | ASSUMED (PDF rows garbled) |
+| `117` | Compressor Amount | `0..127` | `master_bus.compressor_amount` | VERIFIED p.69 (Compressor Amount) |
 | `120` | All Sound Off | `0` | channel mode | Standard MIDI |
 | `123` | All Notes Off | `0` | channel mode | Standard MIDI |
 
-Removed from the table because the manual contradicts them: `25` Organ Model (an NRPN, `2:16`), `40` Piano Model, `59` Filter Type, `100`..`106` layer levels, and the old numbers `60` cutoff, `61` resonance, `82` rotary, `85` Scene II, `115` compressor. The firmware parameters behind these rows that the manual files under NRPN are not decoded yet (`docs/OPEN-QUESTIONS.md`).
+Removed from the table because the manual contradicts them: `25` Organ Model (an NRPN, `2:16`), `40` Piano Model, `59` Filter Type, `100`..`106` layer levels, the old numbers `60` cutoff, `61` resonance, `82` rotary, `85` Scene II, `115` compressor, and the legacy `26`..`31` Organ Vibrato / Percussion, `42` / `44` / `45` Piano, `50` / `51` Synth osc, `71` / `72` Synth amp envelope, `91` / `94` Reverb / Delay numbers (Attack is 68, Release 71, Reverb Amount 113, Delay Dry/Wet 93). Only the Organ / Piano models are NRPN (`2:16`, `2:32-34`); the NRPN parameters are not decoded yet (`docs/OPEN-QUESTIONS.md`).
 
 ---
 

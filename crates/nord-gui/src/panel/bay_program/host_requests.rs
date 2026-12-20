@@ -57,9 +57,10 @@ impl ProgramUi {
     pub fn apply_program_change(&mut self, req: ProgramRequest) -> Vec<AudioCommand> {
         match pc_target(req, self.loc) {
             Some(PcTarget::Program(loc)) => {
-                self.quiet_pc = Some(loc.index());
                 self.screen = super::model::Screen::Home;
-                self.select_loc(loc)
+                let cmds = self.select_loc(loc);
+                self.quiet_pc = Some(loc.index());
+                cmds
             }
             Some(PcTarget::Live(slot)) => {
                 self.live_armed = true;
@@ -69,7 +70,9 @@ impl ProgramUi {
         }
     }
 
-    /// Program Up (`+`) / Down (`-`) presses from a pedal or foot switch: steps the location.
+    /// Program Up (`+`) / Down (`-`) presses from a pedal or foot switch: steps the location. The
+    /// step wraps over the 512 locations, last to first (`ASSUMED`: the manual does not say what
+    /// Program Up does on the last program; `ProgLoc::step` wraps for the PROGRAM dial too).
     pub fn step_program(&mut self, delta: i32) -> Vec<AudioCommand> {
         if delta == 0 {
             return Vec::new();
@@ -149,6 +152,9 @@ mod tests {
         assert_eq!(u.quiet_pc, Some(128 + 10));
         u.apply_program_change(req(0, 0, 0, false));
         assert_eq!(u.loc, ProgLoc::from_index(128), "same bank, no Bank Select");
+        // A manual selection after a mark whose load never came drops the stale mark.
+        u.select_loc(ProgLoc::from_index(5));
+        assert_eq!(u.quiet_pc, None);
     }
 
     #[test]

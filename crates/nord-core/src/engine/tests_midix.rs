@@ -211,6 +211,19 @@ fn program_change_uses_pc_for_program_banks_and_pc_ext_for_presets() {
     });
     let r = e.take_program_change().unwrap();
     assert_eq!((r.bank_msb, r.bank_lsb, r.bank_selected), (3, 1, true));
+    // The Bank Select was used up: a later Program Change acts in the panel's current bank.
+    e.handle_midi(MidiEvent::ProgramChange {
+        channel: 0,
+        program: 8,
+    });
+    assert!(!e.take_program_change().unwrap().bank_selected);
+    cc_in(&mut e, 0, cc::BANK_SELECT_MSB, 3);
+    cc_in(&mut e, 0, cc::BANK_SELECT_LSB, 1);
+    e.handle_midi(MidiEvent::ProgramChange {
+        channel: 0,
+        program: 7,
+    });
+    e.take_program_change();
     e.midi_menu.pc_ext = MidiMode::Send;
     e.handle_midi(MidiEvent::ProgramChange {
         channel: 0,

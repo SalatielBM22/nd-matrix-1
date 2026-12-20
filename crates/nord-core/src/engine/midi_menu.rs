@@ -222,6 +222,9 @@ impl Stage4Engine {
                 program: program & 0x7F,
                 bank_selected: rt.bank_selected,
             });
+            // A Bank Select applies to the Program Change that follows it; a later one without
+            // its own Bank Select acts in the panel's current bank (manual p.56).
+            rt.bank_selected = false;
         }
     }
 

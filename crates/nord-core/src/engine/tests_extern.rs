@@ -254,3 +254,36 @@ fn panic_releases_keyboard_notes_sent_on_the_global_channel() {
     });
     assert!(drain(&mut e).is_empty(), "no stale pairing after PANIC");
 }
+
+#[test]
+fn panic_with_every_note_down_on_all_outputs_loses_no_note_off() {
+    let mut e = Stage4Engine::new(48_000.0);
+    for i in 0..3 {
+        e.extern_out.layers[i].enabled = true;
+        e.extern_out.layers[i].channel = Some(i as u8 + 1);
+    }
+    for n in 0..128u8 {
+        e.handle_keyboard_midi(MidiEvent::NoteOn {
+            channel: 0,
+            note: n,
+            velocity: 80,
+        });
+        for i in 0..3 {
+            e.extern_note_on(i, n, 90);
+        }
+        drain(&mut e);
+    }
+    e.panic();
+    let off = drain(&mut e).len();
+    assert_eq!(off, 4 * 128, "three Extern layers and the keyboard");
+    assert_eq!(e.extern_out.queue.dropped(), 0);
+}
+
+#[test]
+fn a_preset_section_load_sends_nothing_to_extern() {
+    let mut e = engine();
+    e.extern_out.layers[0].send_on_load = true;
+    e.extern_out.layers[0].channel = Some(5);
+    e.apply_piano_section(&crate::cbin::ProgramDecoded::default().piano);
+    assert!(drain(&mut e).is_empty(), "only a program load sends");
+}

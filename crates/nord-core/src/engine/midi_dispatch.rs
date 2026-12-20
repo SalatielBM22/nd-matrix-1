@@ -170,7 +170,8 @@ impl Stage4Engine {
                         self.scene.scene_2_active = value >= 64;
                     }
                     cc::MOD1_AMOUNT => {
-                        // All layers: the manual does not name a layer (`ASSUMED`).
+                        // `ASSUMED`: every layer's Mod 1. The manual edits one Mod 1 set per FX-focused layer
+                        // (CC31); the engine has no FX focus state to select it by yet.
                         for chain in self.fx_chains.iter_mut() {
                             chain.mod1_amount = norm;
                         }

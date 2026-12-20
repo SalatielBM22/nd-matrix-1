@@ -46,6 +46,9 @@ impl ProgramUi {
     /// Load the program at `loc`: a stored user program, else the backup-library entry at the
     /// same position (ASSUMED mapping: location index = position in the sorted archive list).
     pub fn select_loc(&mut self, loc: ProgLoc) -> Vec<AudioCommand> {
+        // A new selection retires an older "selected by a received Program Change" mark whose load
+        // never came; `apply_program_change` sets it again after this call.
+        self.quiet_pc = None;
         self.loc = loc;
         self.browse = loc;
         self.preset_name = false; // manual p.42: reset when a Program is loaded
