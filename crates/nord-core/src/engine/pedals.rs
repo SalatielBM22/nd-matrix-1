@@ -59,6 +59,9 @@ pub enum FootSwitchFunc {
     LayerSceneToggle,
     RotorHold,
     RotorToggle,
+    /// Any other Pedal menu choice (Pump, Mst Clk Tap, Synth Vibrato, Program Up / Down, User
+    /// Assigned, ...): runs through the same function table as SW B (`apply_pedal_func`).
+    Triple(TripleFunc),
 }
 
 /// Which input a sustain or bend message arrived on.
@@ -293,6 +296,11 @@ impl Stage4Engine {
                 if down {
                     self.rotor_toggle();
                 }
+            }
+            FootSwitchFunc::Triple(func) => {
+                let func = self.pedals.triple.resolve(func);
+                let value = if down { 127 } else { 0 };
+                self.apply_pedal_func(func, value, down, !down);
             }
         }
     }

@@ -31,7 +31,7 @@ pub fn render_effects_bay(
         ui.horizontal(|ui| {
             let mut rack_on = fx_modes::racks_on(state);
             if power_button(ui, &mut rack_on, ACCENT_FX)
-                .on_hover_text("FX on: bypass the racks of this tab (effect state is kept)")
+                .on_hover_text("Layer Effects ON: off bypasses all effects of every layer (effect state is kept)")
                 .clicked()
             {
                 let edits = fx_modes::set_racks(state, rack_on);

@@ -2,8 +2,8 @@
 
 use super::SettingsEdit;
 use nord_core::engine::{
-    ControlFunc, FootSwitchFunc, RightPedal, RotorFunc, Stage4Engine, SustainPedalType, SwellFunc,
-    TripleFunc, TriplePedal, TripleUnit,
+    foot_switch_b_func, ControlFunc, FootSwitchFunc, RightPedal, RotorFunc, Stage4Engine,
+    SustainPedalType, SwellFunc, TripleFunc, TriplePedal, TripleUnit,
 };
 
 /// Function order of the Left / Middle choice lists after their first entry (Una Corda /
@@ -30,16 +30,22 @@ fn triple_func(first: TripleFunc, idx: usize) -> TripleFunc {
     }
 }
 
-/// Foot switch SW A choice (10 entries, `menus/pedal.rs` `FS_FUNC`) to the engine function; the
-/// choices the engine cannot act on map to Off (the model documents that gap).
+/// Foot switch SW A choice (10 entries, `menus/pedal.rs` `FS_FUNC`) to the engine function. The
+/// four Layer Scene / Rotor choices keep their dedicated variants; the others run through the same
+/// function table as SW B (`foot_switch_b_func`).
 fn foot_switch(idx: usize) -> FootSwitchFunc {
     match idx {
         1 => FootSwitchFunc::LayerSceneHold,
         2 => FootSwitchFunc::LayerSceneToggle,
         8 => FootSwitchFunc::RotorHold,
         9 => FootSwitchFunc::RotorToggle,
-        _ => FootSwitchFunc::Off,
+        i => FootSwitchFunc::Triple(foot_switch_b_func(i)),
     }
+}
+
+/// Left / Middle of a TP-1: the list stops before Control, which is TP-2 only (manual p.61).
+fn tp1_func(first: TripleFunc, idx: usize) -> TripleFunc {
+    triple_func(first, idx.min(TRIPLE_TAIL.len() - 1))
 }
 
 /// Handles the `pedal.*` ids. `false` when `e` is not one the engine backs.
@@ -90,12 +96,12 @@ pub(super) fn apply(e: &SettingsEdit, engine: &mut Stage4Engine) -> bool {
         "pedal.3.left" => p.triple.set_func(
             TripleUnit::Tp1,
             TriplePedal::Left,
-            triple_func(TripleFunc::UnaCorda, idx),
+            tp1_func(TripleFunc::UnaCorda, idx),
         ),
         "pedal.3.middle" => p.triple.set_func(
             TripleUnit::Tp1,
             TriplePedal::Middle,
-            triple_func(TripleFunc::Sostenuto, idx),
+            tp1_func(TripleFunc::Sostenuto, idx),
         ),
         "pedal.4.left" => p.triple.set_func(
             TripleUnit::Tp2,
@@ -137,12 +143,25 @@ mod tests {
         assert_eq!(p.right_pedal, RightPedal::SusRotorToggle);
         assert_eq!(p.rotor_func, RotorFunc::Hold);
         assert_eq!(p.foot_switch, FootSwitchFunc::RotorToggle);
-        run("pedal.6.fs_a", Value::Index(5), &mut e);
+        for (idx, func) in [
+            (3, TripleFunc::Pump),
+            (4, TripleFunc::MstClkTap),
+            (5, TripleFunc::SynthVibrato),
+            (6, TripleFunc::ProgramUp),
+            (7, TripleFunc::ProgramDown),
+        ] {
+            run("pedal.6.fs_a", Value::Index(idx), &mut e);
+            assert_eq!(e.pedals.foot_switch, FootSwitchFunc::Triple(func), "{idx}");
+        }
+        // Choice 0 (User Assigned) is the panel assignment, like SW B (`ASSUMED`, OQ63).
+        run("pedal.6.fs_a", Value::Index(0), &mut e);
         assert_eq!(
             e.pedals.foot_switch,
-            FootSwitchFunc::Off,
-            "unsupported choice"
+            FootSwitchFunc::Triple(TripleFunc::PanelAssigned)
         );
+        run("pedal.6.fs_a", Value::Index(6), &mut e);
+        e.foot_switch(true);
+        assert_eq!(e.pedals.take_program_step(), 1, "SW A Program Up acts");
     }
 
     #[test]
@@ -155,6 +174,10 @@ mod tests {
         run("pedal.4.left", Value::Index(10), &mut e);
         run("pedal.4.middle", Value::Index(0), &mut e);
         run("pedal.3.left", Value::Index(11), &mut e);
+        let ItemKind::Enum(tp1_left) = find_item("pedal.3.left").unwrap().kind else {
+            panic!("enum");
+        };
+        assert_eq!(tp1_left.len(), TRIPLE_TAIL.len(), "TP-1 has no Control");
         let t = &e.pedals.triple;
         assert_eq!(
             t.func(TripleUnit::Tp2, TriplePedal::Left),
@@ -164,10 +187,10 @@ mod tests {
             t.func(TripleUnit::Tp2, TriplePedal::Middle),
             TripleFunc::Sostenuto
         );
-        // Control is TP-2 only: the engine ignores it on the TP-1.
+        // Control is TP-2 only: an out-of-range TP-1 index clamps to the last TP-1 choice.
         assert_eq!(
             t.func(TripleUnit::Tp1, TriplePedal::Left),
-            TripleFunc::UnaCorda
+            TripleFunc::RotorToggle
         );
         run("pedal.3.sustain_type", Value::Index(4), &mut e);
         assert_eq!(

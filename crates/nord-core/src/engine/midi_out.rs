@@ -23,6 +23,17 @@ impl Stage4Engine {
         true
     }
 
+    /// Sends Note Off for every keyboard key still down on the MIDI out (PANIC) and clears the
+    /// remembered pitches.
+    pub(super) fn release_keyboard_out_notes(&mut self) {
+        for key in 0..128 {
+            let sent = std::mem::replace(&mut self.midi_rt.sent_note[key], NO_NOTE);
+            if sent != NO_NOTE {
+                self.global_emit(|ch| MidiOut::note_off(ch, sent));
+            }
+        }
+    }
+
     pub(super) fn global_emit(&mut self, make: impl FnOnce(u8) -> MidiOut) {
         if let Some(ch) = self.global_midi_channel {
             self.extern_out.queue.push(make(ch));

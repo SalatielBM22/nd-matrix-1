@@ -109,6 +109,11 @@ pub struct Stage4PanelState {
     /// Engine telemetry of this frame and the MIDI / EXTERN blink timers (see `telemetry.rs`).
     pub telemetry: crate::telemetry::PanelTelemetry,
     pub leds: crate::telemetry::PanelLeds,
+    /// Counts `apply_program` calls; the Modern UI refreshes the values it keeps itself when it
+    /// differs from the number it last saw (`modern_ui/program_mirror.rs`).
+    pub program_seq: u32,
+    /// The program of the last `apply_program`, for the Modern UI mirror.
+    pub loaded_program: Option<Box<nord_core::cbin::ProgramDecoded>>,
 }
 
 impl Default for Stage4PanelState {
@@ -204,6 +209,8 @@ impl Default for Stage4PanelState {
             computer_kb: Default::default(),
             telemetry: Default::default(),
             leds: Default::default(),
+            program_seq: 0,
+            loaded_program: None,
         }
     }
 }
@@ -211,6 +218,8 @@ impl Default for Stage4PanelState {
 impl Stage4PanelState {
     /// Synchronizes the front-panel controls with a loaded Clavia `ProgramDecoded`.
     pub fn apply_program(&mut self, prog: &nord_core::cbin::ProgramDecoded) {
+        self.program_seq = self.program_seq.wrapping_add(1);
+        self.loaded_program = Some(Box::new(prog.clone()));
         if !prog.name.is_empty() {
             self.prog_title = prog.name.clone();
         }
@@ -250,6 +259,10 @@ impl Stage4PanelState {
         self.organ_b_level = prog.organ.layer_b_level;
         self.mirror_organ(&prog.organ);
         let split = prog.global.split_enabled;
+        // The Split screen and the Modern UI chip start from the program's own points, so SPLIT ON
+        // changes only the on state.
+        self.program_ui.split.seed(&prog.global);
+        self.split_active = split;
         self.mirror_organ_zones(
             &prog.global.kb_zone,
             prog.global.split_zone_enabled.map(|z| z && split),
@@ -349,6 +362,19 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn loading_a_program_seeds_the_split_screen_from_it() {
+        let mut prog = nord_core::cbin::ProgramDecoded::default();
+        prog.global.split_enabled = true;
+        prog.global.split_zone_enabled = [true, false, false];
+        prog.global.split_points = [41, 65, 89];
+        let mut s = Stage4PanelState::default();
+        s.apply_program(&prog);
+        assert!(s.split_active && s.program_ui.split.on);
+        assert_eq!(s.program_ui.split.notes, [41, 65, 89]);
+        assert_eq!(s.program_ui.split.enabled, [true, false, false]);
+    }
 
     #[test]
     fn default_state_values() {

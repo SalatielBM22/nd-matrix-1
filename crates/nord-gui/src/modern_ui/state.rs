@@ -155,18 +155,16 @@ pub struct ModernUiState {
     pub active_section_tab: SectionTab,
     pub synth_sub_tab: SynthSubTab,
     pub expr_mode: ExprMode,
-    pub bend_range_st: u8,
     pub aftertouch: f32,
     pub keybed_collapsed: bool,
 
     // Morph / Scene / Live / Transpose
     pub morph_assign_source: Option<u8>,
     pub scene_ii: bool,
-    pub live_mode: bool,
-    pub live_slot: u8,
     pub transpose: i8,
     pub bpm: f32,
-    pub daw_sync: bool,
+    /// `Stage4PanelState::program_seq` last mirrored by `program_mirror.rs`.
+    pub seen_program_seq: u32,
     pub pedal_tap: bool,
 
     // Per-section strip state (zones, sustain, pitch stick, aux kb) + Piano/FX/Synth extras
@@ -193,11 +191,9 @@ pub struct ModernUiState {
     pub arp_kb_sync: bool,
     pub arp_mst_clk: bool,
     pub arp_range_oct: u8,
-    pub arp_mode_idx: usize,
     pub osc_env_amt: f32,
     pub mod_atk: f32,
     pub mod_dec: f32,
-    pub mod_rel: f32,
     pub mod_to_pitch: bool,
     pub lfo_shape_idx: usize,
     pub lfo_dest_idx: usize,
@@ -209,12 +205,8 @@ pub struct ModernUiState {
     pub synth_priority_idx: usize,
 
     // Effects secondary flags
-    pub fx_mod1_var: bool,
-    pub fx_mod2_var: bool,
     pub fx_dly_pp: bool,
     pub fx_dly_ana: bool,
-    pub fx_amp_var: bool,
-    pub fx_comp_on: bool,
     pub fx_comp_fast: bool,
     pub fx_rev_var: bool,
     pub fx_rev_bright: bool,
@@ -290,16 +282,13 @@ impl ModernUiState {
             active_section_tab: SectionTab::Organ,
             synth_sub_tab: SynthSubTab::OscFilter,
             expr_mode: ExprMode::Wheels,
-            bend_range_st: 2,
             aftertouch: 0.0,
             keybed_collapsed: false,
             morph_assign_source: None,
             scene_ii: false,
-            live_mode: false,
-            live_slot: 0,
             transpose: 0,
             bpm: 120.0,
-            daw_sync: true,
+            seen_program_seq: 0,
             pedal_tap: false,
             organ_sus: true,
             organ_pb: false,
@@ -322,11 +311,9 @@ impl ModernUiState {
             arp_kb_sync: true,
             arp_mst_clk: true,
             arp_range_oct: 2,
-            arp_mode_idx: 0,
             osc_env_amt: 0.18,
             mod_atk: 0.08,
             mod_dec: 0.50,
-            mod_rel: 0.35,
             mod_to_pitch: false,
             lfo_shape_idx: 0,
             lfo_dest_idx: 0,
@@ -336,12 +323,8 @@ impl ModernUiState {
             synth_kb_hold: false,
             synth_vibrato_idx: 1,
             synth_priority_idx: 0,
-            fx_mod1_var: false,
-            fx_mod2_var: false,
             fx_dly_pp: true,
             fx_dly_ana: false,
-            fx_amp_var: false,
-            fx_comp_on: false,
             fx_comp_fast: false,
             fx_rev_var: false,
             fx_rev_bright: false,
@@ -396,6 +379,20 @@ impl ModernUiState {
     /// True while a worker-thread file dialog is open.
     pub fn is_file_pick_open(&self) -> bool {
         self.pending_pick.is_some()
+    }
+
+    /// Toasts the queued library load errors (asynchronous `.npno` / `.sfz` decode failures) and
+    /// empties the queue; with several, they share one toast (a toast replaces the previous one).
+    pub fn toast_load_errors(&mut self, errors: &mut Vec<String>, now_secs: f64) {
+        if errors.is_empty() {
+            return;
+        }
+        let joined = errors
+            .drain(..)
+            .map(|e| format!("Error: {e}"))
+            .collect::<Vec<_>>()
+            .join(" | ");
+        self.show_toast(joined, now_secs);
     }
 
     pub fn show_toast(&mut self, msg: impl Into<String>, now_secs: f64) {
@@ -576,6 +573,22 @@ impl ModernUiState {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn queued_load_errors_share_one_toast_and_empty_the_queue() {
+        let mut m = ModernUiState::new(false);
+        let mut q = vec!["first".to_string(), "bad sfz".to_string()];
+        m.toast_load_errors(&mut q, 1.0);
+        assert_eq!(
+            m.active_toast(1.5),
+            Some("Error: first | Error: bad sfz"),
+            "two errors in one frame must both show"
+        );
+        assert!(q.is_empty());
+        m.toast = None;
+        m.toast_load_errors(&mut q, 2.0);
+        assert_eq!(m.active_toast(2.1), None, "an empty queue toasts nothing");
+    }
 
     #[test]
     fn layout_mode_auto_switches_inline_stacked_and_compact() {
