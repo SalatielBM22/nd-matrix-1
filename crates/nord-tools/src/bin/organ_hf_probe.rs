@@ -71,6 +71,16 @@ fn off_arg(args: &[String]) -> Result<Off, String> {
     }
 }
 
+/// Silent frames rendered before the note-on and dropped from the WAV, so a rack bypass set at
+/// setup has finished its fade (240 frames at 48 kHz, 5 ms, from fully wet) before the note, for
+/// every variant alike (CodeRabbit review of #983).
+/// ASSUMED: 480 frames = twice the bypass fade; the check is `preroll_settles_the_rack_bypass`.
+const PREROLL: usize = 480;
+
+fn drop_preroll(x: &[f32]) -> &[f32] {
+    &x[PREROLL.min(x.len())..]
+}
+
 fn main() -> Result<(), String> {
     let args: Vec<String> = std::env::args().collect();
     if args.len() < 4 {
@@ -91,7 +101,7 @@ fn main() -> Result<(), String> {
     let ev = |frame, event| TimedEvent { frame, event };
     let events = [
         ev(
-            0,
+            PREROLL,
             MidiEvent::NoteOn {
                 channel: 0,
                 note: 60,
@@ -99,7 +109,7 @@ fn main() -> Result<(), String> {
             },
         ),
         ev(
-            12_000,
+            PREROLL + 12_000,
             MidiEvent::NoteOff {
                 channel: 0,
                 note: 60,
@@ -107,9 +117,9 @@ fn main() -> Result<(), String> {
             },
         ),
     ];
-    let (l, r) = render::render_timeline(&mut engine, &events, 24_000);
-    fs::write(&args[3], render::encode_wav_f32_stereo(RATE as u32, &l, &r))
-        .map_err(|e| e.to_string())
+    let (l, r) = render::render_timeline(&mut engine, &events, PREROLL + 24_000);
+    let (l, r) = (drop_preroll(&l), drop_preroll(&r));
+    fs::write(&args[3], render::encode_wav_f32_stereo(RATE as u32, l, r)).map_err(|e| e.to_string())
 }
 
 #[cfg(test)]
@@ -122,6 +132,32 @@ mod tests {
         assert!(o.click && o.fx && !o.perc && !o.rotary && !o.crosstalk);
         assert_eq!(parse_off("").unwrap(), Off::default());
         assert!(parse_off("bogus").is_err());
+    }
+
+    #[test]
+    fn preroll_settles_the_rack_bypass() {
+        // the bypass fade is 240 frames at 48 kHz; the preroll is twice that and is dropped
+        assert!(PREROLL >= 2 * 240);
+        assert_eq!(drop_preroll(&vec![0.0; PREROLL + 5]).len(), 5);
+        assert!(drop_preroll(&[1.0, 2.0]).is_empty());
+        // render level: with the bypass set at setup, the dry output after the preroll equals the
+        // output of a second engine that was given a longer preroll (the fade is over)
+        let run = |pre: usize| {
+            let mut e = Stage4Engine::new(RATE);
+            apply(&mut e, &parse_off("fx").unwrap());
+            let ev = [TimedEvent {
+                frame: pre,
+                event: MidiEvent::NoteOn {
+                    channel: 0,
+                    note: 60,
+                    velocity: 100,
+                },
+            }];
+            let (l, _) = render::render_timeline(&mut e, &ev, pre + 600);
+            l[pre..].to_vec()
+        };
+        // (later frames differ by the note-on phase of the click noise, so compare the first 90)
+        assert_eq!(run(PREROLL)[..90], run(2 * PREROLL)[..90]);
     }
 
     #[test]

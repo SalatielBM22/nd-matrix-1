@@ -10,26 +10,26 @@ Tags follow `.agents/rules/provenance-in-code.md`.
 
 | Item | Result | Tag |
 |---|---|---|
-| Census reproduced | native default minus LLE `pno1` lane, high band 2 to 8 kHz: **-40.6 dB** (census -40.5), mean shape error 14.1 dB | VERIFIED (run, s2) |
-| Cause | **Not an LLE defect and not a tonewheel or Leslie-FIR0 defect.** The LLE lane is the firmware organ chip output before the FX chip, the native render is the whole program (organ layer + FX rack). The native-only stages carry the energy: the key click alone is 21.8 of the 40.6 dB; click, percussion and crosstalk off leave -8.4 dB; the FX rack off as well leaves **+4.2 dB** (shape error 4.9 dB) | VERIFIED (run, s2) |
-| Native bare source against the LLE lane | with key click, percussion, crosstalk and the rack off, the native B3 source is within 4.2 dB (2 to 8 kHz) and 2.0 dB (RMS) of the firmware lane, shape error 4.9 dB against 14.1 dB | VERIFIED (run) |
+| Census reproduced | LLE `pno1` lane minus native default (the `compare_core_lle.py` sign), high band 2 to 8 kHz: **-40.6 dB** (census -40.5), mean shape error 14.1 dB; this render starts the note at frame 0 (no preroll) | VERIFIED (run, s2) |
+| Cause | **Not an LLE defect and not a tonewheel or Leslie-FIR0 defect.** The LLE lane is the firmware organ chip output before the FX chip, the native render is the whole program (organ layer + FX rack). The native-only stages carry the energy. With a 480-frame preroll (rack bypass settled, table below; the product default then reads -31.9 dB, so the high-band number moves by about 9 dB with the note-on state): the key click alone is 16.9 of the 31.9 dB, the FX rack alone 21.7 dB, click, percussion and crosstalk off leave -12.4 dB, the rack off as well leaves **+0.2 dB** (shape error 6.4 dB) | VERIFIED (run, s2) |
+| Native bare source against the LLE lane | with key click, percussion, crosstalk and the rack off, the native B3 source is 0.2 dB below the firmware lane in 2 to 8 kHz and 2.0 dB above it in RMS (LLE minus native = +0.2 and -2.0 dB), shape error 6.4 dB against 14.0 dB | VERIFIED (run) |
 | Which of those stages the firmware has | the key click is **ASSUMED** (TD-04, `organ/keyclick.rs`: a noise burst through a 1.8 kHz bandpass, 2.5 ms); the firmware organ lane has no click (the LLE lane has nothing above 2 kHz except two partial lines at 2633 and 3954 Hz). Crosstalk (-42 dB bleed) and the pickup are ASSUMED too. The percussion partials sit in 400 to 1000 Hz | VERIFIED (lane), the native constants ASSUMED |
 | Against the hardware | the lane is not the hardware: on the B3 clip (merged Transkun stream, 96 notes, run today) the **hardware is brighter than the native render** above 1.5 kHz (energy share 1.5 to 3 kHz -13.1 dB hardware, -26.2 dB native; 3 to 8 kHz -24.3 against -33.2) and the native render without the click is darker still (-28.9 and -37.0). So the hardware has HF energy that neither the LLE lane nor the native chain without the click carries; the click moves the render the right way and is not the excess | VERIFIED (run, s3), cause of the remaining 9 to 13 dB open |
 | Fix | **none to the default.** Opt-in diagnostic switch `--organ-key-click on\|off` (`render_opts_organ_click.rs`, test `off_changes_the_note_on_transient_of_a_b3_render`) and the probe `organ_hf_probe`; `render_hash` unchanged (no default moves). The click stays ASSUMED and on | VERIFIED (tests) |
 
 ## 2. Ablation against the LLE lane
 
-`B3 Old Forest`, note 60, velocity 100, 24,000 frames, key held 12,000; native by `organ_hf_probe` (product defaults, `--off` list), LLE `pno1` lane of `lle_golden --scenario pno-key` (12,000 ticks, plain). `tools/compare_core_lle.py` bands, native minus LLE lane, dB.
+`B3 Old Forest`, note 60, velocity 100, 24,000 frames, key held 12,000; native by `organ_hf_probe` (product defaults, `--off` list), LLE `pno1` lane of `lle_golden --scenario pno-key` (12,000 ticks, plain). `tools/compare_core_lle.py` bands, **LLE lane minus native**, dB (negative = the LLE lane has less); the probe renders 480 silent frames before the note-on and drops them, for every variant, so the rack bypass (240-frame fade from fully wet) is settled before the measured note (review of #983).
 
 | Native stages off | high 2 to 8 kHz | air 8 to 16 kHz | RMS | shape error |
 |---|---|---|---|---|
-| none (product default) | -40.6 | -19.3 | -7.0 | 14.1 |
-| click | -18.8 | -4.6 | -7.0 | 6.1 |
-| percussion | -40.4 | -19.0 | -6.9 | 14.9 |
-| crosstalk | -40.6 | -19.3 | -7.0 | 14.1 |
-| rack (FX, Leslie, Amp) | -28.2 | -32.0 | -2.3 | 10.7 |
-| click, percussion, crosstalk | -8.4 | +16.7 | -6.9 | 4.6 |
-| click, percussion, crosstalk, rack | **+4.2** | +9.8 | -2.0 | **4.9** |
+| none (product default) | -31.9 | -10.7 | -6.9 | 14.0 |
+| click | -15.0 | +5.3 | -6.8 | 5.0 |
+| percussion | -31.9 | -10.9 | -6.8 | 15.1 |
+| crosstalk | -31.8 | -10.7 | -6.9 | 14.0 |
+| rack (FX, Leslie, Amp) | -10.2 | -20.6 | -2.4 | 11.4 |
+| click, percussion, crosstalk | -12.4 | +8.2 | -6.7 | 6.1 |
+| click, percussion, crosstalk, rack | **+0.2** | +7.2 | -2.0 | **6.4** |
 
 (`rotary` is a no-op here: the Leslie of the program runs in the rack, `organ.rotary_enabled` is the engine's own rotary.) Sign convention of the census: negative = the LLE lane has less. The two stages that remove the gap are native additions, so the gap measures what the native render adds to the firmware lane, not what the LLE lacks.
 
@@ -47,7 +47,7 @@ The tool's own band deltas for the same run (default presence -12.2, brilliance 
 
 ## Implications
 
-- The census high-band row is closed: the 40.5 dB is the native key click (21.8 dB), the rack (about 12 dB) and percussion / crosstalk, against a firmware lane that is the organ chip alone. The LLE lane is not missing a stage for this comparison; a lane to host comparison needs the program FX in the LLE (ns4-xic0).
+- The census high-band row is closed: the 40.5 dB (31.9 dB with the preroll) is the native key click (16.9 dB with the preroll, 21.8 dB without), the rack (21.7 dB with the preroll, about 12 dB without) and percussion / crosstalk, against a firmware lane that is the organ chip alone. The LLE lane is not missing a stage for this comparison; a lane to host comparison needs the program FX in the LLE (ns4-xic0).
 - The hardware wants more HF than both; the candidates are the FX rack the LLE does not run (Amp drive, Leslie horn) and a real contact click. Neither can be tuned from this clip (note stream and Leslie state unknown); no default moves (D22).
 
 ## Follow-ups
