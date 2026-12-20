@@ -60,8 +60,8 @@ fn rate_match_is_on_by_default_and_off_restores_the_unmatched_path_bit_for_bit()
     toggled.set_fx_rate_match(true);
     toggled.set_fx_rate_match(false);
     assert_eq!(drive(&mut toggled), reference);
-    // Below the supported host rates the switch stays off, on or not.
-    let mut low = small_ii(22_050.0);
+    // A host rate neither the matcher nor the canonical converter takes keeps the switch off.
+    let mut low = small_ii(400_000.0);
     low.set_fx_rate_match(true);
     assert!(!low.fx_rate_match());
 }

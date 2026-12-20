@@ -2,6 +2,7 @@
 //! Organ (Amber), Piano (Sky), Synth (Violet with 3 sub-tabs), and Effects (Emerald).
 
 mod effects;
+pub(super) mod header;
 mod organ;
 mod piano;
 mod synth;
@@ -131,14 +132,13 @@ pub(super) fn spaced_knob_row(
     });
 }
 
-/// HTML-matched sound selector pill with explicit right-side reservation (e.g. `[S] [FX]` or `[Hold] [S] [FX]`).
-pub(super) fn sound_pill_button_reserved(
+/// HTML-matched sound selector pill (the chips are laid out first by `header::sound_header`).
+pub(super) fn sound_pill_button(
     ui: &mut Ui,
     label: &str,
     accent: Color32,
-    reserve_right: f32,
-) -> bool {
-    let w = (ui.available_width() - reserve_right).max(80.0);
+    w: f32,
+) -> (bool, egui::Rect) {
     let (rect, resp) = ui.allocate_exact_size(egui::vec2(w, 22.0), egui::Sense::click());
     let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
     let p = ui.painter();
@@ -178,7 +178,7 @@ pub(super) fn sound_pill_button_reserved(
         chev.to_vec(),
         Stroke::new(1.3_f32, TEXT_MUTED),
     ));
-    resp.clicked()
+    (resp.clicked(), rect)
 }
 
 #[allow(clippy::too_many_arguments)] // one strip, each argument is a distinct control state

@@ -12,7 +12,7 @@ use nord_core::fx::{FirmwareFx, LayerFxChain};
 
 /// The chain of a case with the ports `fx` on (every other firmware path as `fx` says).
 pub fn chain_with(case: &Case, fx: FirmwareFx) -> LayerFxChain {
-    let mut c = LayerFxChain::new(FS);
+    let mut c = LayerFxChain::new_native(FS);
     c.firmware_fx = fx;
     let dec: &FxDecoded = &case.dec;
     Stage4Engine::apply_fx_chain(&mut c, dec);
