@@ -17,6 +17,7 @@ pub use aux_kb::{AuxKb, AuxVelocityCurve, NoteRoute};
 pub use extern_menu::{ExternDevice, ExternDevices, ExternMenu};
 pub use extern_out::{ExternLayer, ExternState, MidiOut, MidiOutQueue, MIDI_OUT_CAPACITY};
 pub use foot_switch::{foot_switch_b_func, FootSwitchB};
+pub use host_requests::HostRequests;
 pub use midi_menu::{MidiMenuSettings, MidiMode, ProgramRequest, TransposeAt};
 pub use organ_trigger::{OrganTrigger, TriggerPoint, LOW_TRIGGER_DELAY_SEC};
 pub use output_routing::{
@@ -39,6 +40,7 @@ mod extern_out;
 mod foot_switch;
 mod fx_params;
 mod handoff;
+mod host_requests;
 mod layer_init;
 mod live_slots;
 mod midi_dispatch;
@@ -65,8 +67,11 @@ mod settings;
 mod sharing;
 mod snapshot;
 mod sound_init;
+mod split_edit;
 mod telemetry;
 mod telemetry_cell;
+#[cfg(test)]
+mod tests_cc_map;
 #[cfg(test)]
 mod tests_extern;
 #[cfg(test)]
@@ -83,6 +88,8 @@ mod tests_pedals;
 mod tests_program;
 #[cfg(test)]
 mod tests_pump_load;
+#[cfg(test)]
+mod tests_ring_mod_rate;
 #[cfg(test)]
 mod tests_routing;
 #[cfg(test)]

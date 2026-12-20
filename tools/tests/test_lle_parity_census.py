@@ -133,3 +133,11 @@ def test_the_tilt_of_a_comparison_is_reported(tmp_path):
     lw.write_bytes(wavf(tone(43402.34375, 0.5, 0.0, 0.04), 43402))
     rep = c.compare_files(cw, lw, lle_on=0.0, lle_off=None, core_off=None, f0=None)
     assert "shape_tilt_db_oct" in rep
+
+
+def test_route_stand_ins_run_only_for_organ_lanes():
+    by_id = {lane["id"]: lane for lane in c.LANES}
+    assert c.run_tags(by_id["organ_b3"], True) == ("plain", "route")
+    assert c.run_tags(by_id["organ_b3"], False) == ("plain",)
+    for lane_id in ("piano", "synth_smooth", "sample_a", "sample_bc"):
+        assert c.run_tags(by_id[lane_id], True) == ("plain",)

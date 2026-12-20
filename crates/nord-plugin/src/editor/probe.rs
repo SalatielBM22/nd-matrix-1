@@ -193,7 +193,11 @@ pub fn probe_commands() -> Vec<C> {
         })),
         C::Synth(SynthEdit::Sustped(true)),
         C::Synth(SynthEdit::Pstick(true)),
-        C::Synth(SynthEdit::PstickRange(7)),
+        C::Synth(SynthEdit::PstickLayer { layer: 1, on: true }),
+        C::Synth(SynthEdit::PstickRange {
+            layer: 1,
+            semitones: 7,
+        }),
         sp(SynthParam::KbHoldExclude(true)),
         sp(SynthParam::KbSync(true)),
         sp(SynthParam::LfoClockSync(true)),

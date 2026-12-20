@@ -93,8 +93,8 @@ pub const GAPS: &[Gap] = &[
         test: |l| l.is("osc.mode", "Analog") && unison_on(l) && !va_path(l) },
     Gap { id: "G03", title: "Unison level 3 to 6 dB low on the VA and WAVE paths", audibility: 4,
         test: |l| unison_on(l) && va_path(l) },
-    Gap { id: "G04", title: "Unison ignored on SAMPLES and FM layers", audibility: 4,
-        test: |l| unison_on(l) && l.any("osc.mode", &["Sample", "Fm"]) },
+    Gap { id: "G04", title: "Unison ignored on FM layers (SAMPLES unison is rendered)", audibility: 4,
+        test: |l| unison_on(l) && l.is("osc.mode", "Fm") },
     Gap { id: "G05", title: "Filter type LP+HP (raw 3) plays as LP12", audibility: 5,
         test: |l| l.is("filter.on", "on") && l.is("filter.type_raw", "3") },
     Gap { id: "G06", title: "Resonance knob scaled by 0.95: peak Q several times too low at high settings (fixed in the engine, population only)", audibility: 3,
@@ -126,8 +126,8 @@ pub const GAPS: &[Gap] = &[
         test: |l| l.any("vibrato.mode", &["WHL", "A.T."]) },
     Gap { id: "G19", title: "Synth SUSTPED program bit ignored: CC64 never holds synth notes", audibility: 3,
         test: |l| l.is("layer.sustped", "on") },
-    Gap { id: "G20", title: "Master Clock sync: LFO ignores it, arpeggiator tempo coupling open (OQ39)", audibility: 3,
-        test: |l| l.is("lfo.mst_clk", "on") || l.is("arp.mst_clk", "on") },
+    Gap { id: "G20", title: "Master Clock sync: arpeggiator tempo coupling open (OQ39); a stored LFO sync flag is not applied by the program import", audibility: 3,
+        test: |l| l.is("arp.mst_clk", "on") || l.is("lfo.mst_clk", "on") },
     Gap { id: "G21", title: "Polyphony 16 per layer and quietest-voice stealing have no firmware evidence", audibility: 1,
         test: |l| l.is("voice.mono", "off") },
     Gap { id: "G22", title: "Arpeggiator RANDOM, ZIGZAG, Poly and KB sync are native assumptions", audibility: 3,
@@ -143,8 +143,6 @@ pub const GAPS: &[Gap] = &[
         test: |l| l.is("osc.mode", "Sample") && l.any("sample.loop", &["looped", "mixed"]) },
     Gap { id: "G27", title: "SAMPLES pitch: 12-TET from the zone root, firmware zone key and tune unknown", audibility: 2,
         test: |l| l.is("osc.mode", "Sample") },
-    Gap { id: "G28", title: "SAMPLES ignore fine and coarse tune", audibility: 3,
-        test: |l| l.is("osc.mode", "Sample") && (l.not("pitch.fine_cents", "0") || l.not("pitch.coarse_semi", "0")) },
     Gap { id: "G29", title: "Osc envelope to pitch depth: 12 semitone default against the 48 semitone firmware law", audibility: 4,
         test: |l| l.is("oscenv.target", "pitch") },
     Gap { id: "G30", title: "Filter Drive is decoded but plays nothing on the strip chain", audibility: 3,
@@ -200,7 +198,9 @@ mod tests {
         ]);
         assert!(va.contains(&"G03") && !va.contains(&"G02"));
         let sample = hits(&[("osc.mode", "Sample"), ("unison", "3")]);
-        assert!(sample.contains(&"G04"));
+        assert!(!sample.contains(&"G04"), "SAMPLES unison is rendered");
+        let fm = hits(&[("osc.mode", "Fm"), ("unison", "3")]);
+        assert!(fm.contains(&"G04"));
         assert!(!hits(&[("osc.mode", "Sample"), ("unison", "0")]).contains(&"G04"));
     }
 

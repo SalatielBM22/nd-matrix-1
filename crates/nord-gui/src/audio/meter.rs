@@ -214,6 +214,19 @@ impl AudioMeter {
         self.live_peak_bits.store(peak_u32, Relaxed);
     }
 
+    /// Audio thread, once per block, for hosts that only need the output level (the plugin: its
+    /// `process()` has no callback timing to record). Lock- and allocation-free.
+    pub fn record_peak(&self, peak: f32) {
+        // Non-negative floats order like their bit patterns; NaN counts as silence.
+        let bits = if peak.is_nan() {
+            0
+        } else {
+            peak.max(0.0).to_bits()
+        };
+        self.peak_bits.fetch_max(bits, Relaxed);
+        self.live_peak_bits.store(bits, Relaxed);
+    }
+
     /// GUI: instantaneous peak `|sample|` of the most recent audio block (for live VU meters).
     pub fn live_peak(&self) -> f32 {
         f32::from_bits(self.live_peak_bits.load(Relaxed))
@@ -269,6 +282,18 @@ mod tests {
         let m = AudioMeter::default();
         m.set_sample_rate(48_000);
         m
+    }
+
+    #[test]
+    fn record_peak_follows_the_last_block_and_keeps_the_session_maximum() {
+        let m = meter();
+        m.record_peak(0.8);
+        assert_eq!(m.live_peak(), 0.8);
+        m.record_peak(0.1);
+        assert_eq!(m.live_peak(), 0.1, "the live level falls with the sound");
+        assert_eq!(m.snapshot().peak, 0.8);
+        m.record_peak(f32::NAN);
+        assert_eq!(m.live_peak(), 0.0);
     }
 
     #[test]

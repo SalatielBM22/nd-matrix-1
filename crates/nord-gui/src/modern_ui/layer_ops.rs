@@ -2,8 +2,20 @@
 //!
 //! Layer order is the engine's `LayerId` order: Organ A, B, Piano A, B, Synth A, B, C.
 
-use super::zones::Section;
+use super::zones::{LayerKb, Section};
+use crate::library::BackupLibraryState;
 use nord_core::engine::LayerInitTarget;
+
+/// Points the library's piano and sample load targets at the layers the Modern UI has in focus.
+///
+/// The library keeps `piano_slot_b` and `synth_layer_idx` for loads that do not name a layer
+/// (browser pick, file drop). Only the classic panel used to set them (from its own focus), so in
+/// the Modern UI a preset picked with Piano B or Synth B / C focused always landed on layer A
+/// (issue #969).
+pub fn sync_load_targets(kb: &LayerKb, library: &mut BackupLibraryState) {
+    library.piano_slot_b = kb.focus(Section::Piano) == 1;
+    library.synth_layer_idx = kb.focus(Section::Synth);
+}
 
 /// ON flags of the 7 layers after a SOLO click on `section`.
 ///
@@ -50,6 +62,25 @@ pub fn init_target(section: Section, focus: usize) -> LayerInitTarget {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn load_targets_follow_the_focused_layers() {
+        let mut kb = LayerKb::default();
+        let mut lib = BackupLibraryState::new();
+        sync_load_targets(&kb, &mut lib);
+        assert!(!lib.piano_slot_b && lib.synth_layer_idx == 0);
+        kb.click_layer(Section::Piano, 1, false);
+        kb.click_layer(Section::Synth, 2, false);
+        sync_load_targets(&kb, &mut lib);
+        assert!(
+            lib.piano_slot_b,
+            "Piano B focused: the preset goes to Piano B"
+        );
+        assert_eq!(
+            lib.synth_layer_idx, 2,
+            "Synth C focused: the sample goes to Synth C"
+        );
+    }
 
     #[test]
     fn solo_turns_every_layer_of_the_other_sections_off() {

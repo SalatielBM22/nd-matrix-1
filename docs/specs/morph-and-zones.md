@@ -16,8 +16,14 @@ The keybed supports up to **3 Split Points** (`Split Low`, `Split Mid`, `Split H
 
 When a layer is active on one side of a split point $k_{\text{split}}$ and inactive on the adjacent side, its note gain $G(k) \in [0, 1]$ is attenuated smoothly across a semitone window $\pm W$:
 - **`Off`:** $W = 0$ (hard split: $G(k) = 1.0$ inside the assigned zone, $0.0$ outside).
-- **`Small`:** $W = 3$ semitones (6-semitone total transition window $[k_{\text{split}} - 3, k_{\text{split}} + 3]$).
-- **`Large`:** $W = 6$ semitones (12-semitone full-octave transition window $[k_{\text{split}} - 6, k_{\text{split}} + 6]$).
+- **`Small`:** $W = 6$ semitones (12-semitone total transition window $[k_{\text{split}} - 6, k_{\text{split}} + 6]$).
+- **`Large`:** $W = 12$ semitones (24-semitone total transition window $[k_{\text{split}} - 12, k_{\text{split}} + 12]$).
+
+VERIFIED (manual p.40: the crossfade settings are plus-minus 6 and plus-minus 12 semitones each side of the split point; the firmware path already used 6 and 12 keys, `zone_table::FADE_KEYS`). The legacy path used 3 and 6 before; test `morph::tests::crossfade_half_widths_are_six_and_twelve_semitones`.
+
+### Split edit (panel)
+
+SPLIT ON/SET and the Low / Mid / High points reach the engine through one call, `Stage4Engine::set_split(on, enabled, notes, crossfade)` (`engine/split_edit.rs`). It writes the legacy router points (`enabled = on && enabled[i]`) and `ProgramRouting::split_active`, which the firmware zone router reads under `FirmwareRouting::On` (section 6); the key of a point (nearest of the 11 positions) and its width come from the same `split_router.splits`. The 11 positions are `zone_table::SPLIT_NOTES` = 36, 41, 48, 53, 60, 65, 72, 77, 84, 89, 96 (VERIFIED, `tools/arm_zone_map.py --check`); the panel Split screen (`bay_program/split.rs::POSITIONS`) uses the same table. The Modern UI Split chip toggles only SPLIT ON and sends the panel's current notes, flags and crossfades; loading a program seeds the panel Split screen from the program (`SplitUi::seed`), so these are the program's own points. The legacy router ramps linearly across the window; the firmware router uses the firmware fade curves (section 6). Note names of the intermediate positions (F2, F3, ...) are ASSUMED; only the keys are VERIFIED. Restoring snapshot zones and resetting them in Layer Init All are ASSUMED (manual p.43 does not say).
 
 For a layer active below $k_{\text{split}}$ with crossfade half-width $W > 0$:
 
@@ -88,6 +94,8 @@ Engine code: `crates/nord-core/src/engine/{program_ops,snapshot,undo,layer_init,
 Not implemented: copying a single effect unit (Mod 1, Amp, Delay, ...) instead of the whole chain; writing Live slots into an `.ns4b` backup archive (single `.ns4l` files are written, see `cbin-and-presets.md` section 4.3); Solo (not stored in programs, p.42).
 
 ## 6. Firmware layer routing (`FirmwareRouting`, default since D73)
+
+Store, Live recall, Undo and Recall (`ProgramState`) capture and restore `routing.kb_zone` and `routing.split_active` with the split router, and Layer Init `All` resets them, so a recalled program keeps its own zones.
 
 Panel edit: `Stage4Engine::set_layer_zone_leds(layer, leds)` (`engine/zone_assign.rs`) writes a layer's LED zone set to the legacy router mask and, when the set has a `kKbZone` code, to the routing code, so the KB ZONE buttons act in both modes; defaults (all four zones) are unchanged. In the legacy router a non-empty zone set with no active split spans the whole keyboard (it was zone-1 only before; nothing set masks without bit 0 outside tests).
 

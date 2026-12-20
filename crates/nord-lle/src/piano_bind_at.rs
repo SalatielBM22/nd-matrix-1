@@ -95,6 +95,18 @@ impl ArmHost for PianoBindAtArm {
     fn tier_stats(&self) -> Option<ArmTierStats> {
         self.inner.tier_stats()
     }
+    fn peek32(&mut self, addr: u32) -> Option<u32> {
+        self.inner.peek32(addr)
+    }
+    fn feed_return(&mut self, chip: u32, core: u32, dm: u32, word: u32) -> bool {
+        self.inner.feed_return(chip, core, dm, word)
+    }
+    fn call_count(&mut self, addr: u32, install: bool) -> Option<(u64, [u32; 4])> {
+        self.inner.call_count(addr, install)
+    }
+    fn machine_dbg(&mut self) -> Option<&mut nord_arm::machine::Machine> {
+        self.inner.machine_dbg()
+    }
 }
 
 #[cfg(test)]

@@ -378,6 +378,12 @@ def run_lane(args: argparse.Namespace, lane: dict, tag: str) -> None:
         )
 
 
+def run_tags(lane: dict, route: bool) -> tuple[str, ...]:
+    """Configs per lane: the route stand-ins alias PNO cores, so only organ lanes get them."""
+    organ = str(lane["engine"]).startswith("organ")
+    return ("plain", "route") if route and organ else ("plain",)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -399,7 +405,7 @@ def main(argv: list[str] | None = None) -> int:
         for lane in LANES:
             if ns.lane and lane["id"] not in ns.lane:
                 continue
-            for tag in ("plain", "route") if ns.route else ("plain",):
+            for tag in run_tags(lane, ns.route):
                 run_lane(ns, lane, tag)
         return 0
     table = [

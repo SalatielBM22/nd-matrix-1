@@ -185,6 +185,11 @@ impl Machine {
         self.bus.mem.add_flag(addr, addr, HOOK_X);
     }
 
+    /// The hook registered at `addr`, if any.
+    pub fn hook_at(&self, addr: u32) -> Option<&Hook> {
+        self.hooks.get(&addr)
+    }
+
     /// True when a hook is registered at `addr`.
     pub fn has_hook(&self, addr: u32) -> bool {
         self.hooks.contains_key(&addr)

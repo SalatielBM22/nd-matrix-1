@@ -71,6 +71,12 @@ impl Stage4Engine {
                 self.held_transpose[channel][note as usize] = 0;
             }
         }
+        // Extern layers: their notes sound on the MIDI out, so release those too and forget the
+        // transmitted pitches (`sent_note`), or a later Note Off would pair with a stale entry.
+        for i in 0..3 {
+            self.extern_all_notes_off(i);
+        }
+        self.release_keyboard_out_notes();
         for piano in [&mut self.piano_a, &mut self.piano_b] {
             piano.set_damper_pedal(false, 0);
             piano.set_sostenuto_pedal(false, 0);

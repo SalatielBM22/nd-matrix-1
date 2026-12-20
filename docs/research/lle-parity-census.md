@@ -136,7 +136,7 @@ Default already at firmware parity (nothing left): FX ports for Mod 1, Mod 2, EQ
 1. Ranked beans under the epic (section 6).
 2. Re-run `tools/lle_parity_census.py` after each LLE merge and after the synth lane lands; the table in the JSON keeps one row per lane and config.
 3. Owner decisions that need hardware evidence (OQ20, OQ24, OQ34, OQ42) are listed in section 6.1; this census changes none of them.
-4. New unknowns: [OQ63](../OPEN-QUESTIONS.md) (FX install trigger), OQ64 (compressor null depth), OQ65 (synth lane between voice record and tap).
+4. New unknowns: [OQ68](../OPEN-QUESTIONS.md) (FX install trigger), OQ69 (compressor null depth), OQ70 (synth lane between voice record and tap).
 
 ## Reproduce
 

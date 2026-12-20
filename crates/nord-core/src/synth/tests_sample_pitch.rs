@@ -75,3 +75,24 @@ fn octave_offset_scales_the_sample_step_by_two_per_octave() {
         }
     }
 }
+
+#[test]
+fn fine_and_coarse_tune_move_the_sample_step_g28() {
+    let pcm: Vec<f32> = (0..512).map(|i| (i as f32 / 32.0).sin()).collect();
+    let step = |cents: f32| {
+        let sound = Arc::new(SynthSampleSound::new_synthetic(
+            "Tune", 60, &pcm, 48_000.0, None, 0,
+        ));
+        let mut s = SynthLayer::new(48_000.0);
+        s.osc_mode = SynthOscMode::Sample;
+        s.pitch_cents = cents;
+        s.load_sample(Some(sound));
+        s.note_on(60, 100);
+        s.voices[0].sample_step
+    };
+    assert!(
+        (step(1200.0) / step(0.0) - 2.0).abs() < 1e-9,
+        "+12 semitones"
+    );
+    assert!((step(-50.0) / step(0.0) - 2f64.powf(-50.0 / 1200.0)).abs() < 1e-6);
+}

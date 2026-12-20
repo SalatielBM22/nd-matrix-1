@@ -109,6 +109,13 @@ pub enum AudioCommand {
     },
     /// Swaps prepared program state into the engine without allocating (see `audio/control`).
     SwapState(super::control::SwapState),
+    /// Transmits Bank Select and Program Change on the Global channel (PC / PC Ext menu items,
+    /// manual p.57, p.63): the host sends it when the user selects a program.
+    SendProgramChange {
+        bank_msb: u8,
+        bank_lsb: u8,
+        program: u8,
+    },
     /// Sets every opt-in firmware path at once (A/B switching, see `firmware_panel`).
     SetFirmwareOptions(nord_core::render_opts::FirmwareOptions),
 }
@@ -145,6 +152,7 @@ impl AudioCommand {
             | Self::LoadPianoSound { .. }
             | Self::LoadSynthSample { .. }
             | Self::SwapState(_)
+            | Self::SendProgramChange { .. }
             | Self::SetFirmwareOptions(_) => false,
             _ => true,
         }
@@ -154,6 +162,16 @@ impl AudioCommand {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sending_a_program_change_is_not_an_edit() {
+        let cmd = AudioCommand::SendProgramChange {
+            bank_msb: 0,
+            bank_lsb: 1,
+            program: 5,
+        };
+        assert!(!cmd.is_program_edit());
+    }
 
     #[test]
     fn edits_are_sound_changes_and_loads_are_not() {

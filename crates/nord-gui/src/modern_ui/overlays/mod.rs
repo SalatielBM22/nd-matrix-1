@@ -110,6 +110,11 @@ pub(crate) fn poll_pending_file_pick(
         PickPoll::Done(chosen) => {
             modern.pending_pick = None;
             if let Some(path) = chosen {
+                if crate::file_picker::is_piano_path(&path) {
+                    library.request_piano_file(path, library.piano_slot_b);
+                    modern.show_toast("Loading Piano...", now);
+                    return;
+                }
                 match target {
                     PickTarget::Firmware => {
                         apply_firmware_path(&path.display().to_string(), modern, os_update, now);

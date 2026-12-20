@@ -98,6 +98,7 @@ The ticks below mean the model exists and is tested. Which parts match the firmw
 - [x] `crates/nord-core/src/piano.rs`: Multisample voice state, `KB TOUCH` velocity curves (`Light`, `Med`, `Heavy`), `TIMBRE` spectral presets (`Soft`, `Mid`, `Bright`, `Dyno1`, `Dyno2`), `Sustain` damper logic, and 12-band Modal Sympathetic String Resonance bank
 - [x] Pre-decoded **NPNO / Multisample playback engine** in `crates/nord-core/src/piano.rs` (`NpnoSound`, `LoadedPianoStroke`) with root-key zone mapping, micro-cent detuning, linear fractional interpolation, and zero-allocation real-time safety
 - [x] Streaming / RAM-cached open **SFZ / WAV multisample loader** supporting multi-velocity layers and key-off release samples (`SOFT REL`)
+- [x] FLAC samples, `<master>` headers, CC-gated regions, per-stroke `offset` / `volume`, and `.sfz` in the GUI: Accurate Salamander V6.3 FLAC and V6.2e WAV load ([D339](DECISIONS.md#d339-accurate-salamander-loads-through-the-sfz-loader-flac-decode-header-levels-cc-gating-at-the-control-defaults-per-stroke-offset-and-volume), issue #941)
 - [x] Pitch-specific **Undamped Note Sympathetic Resonance**: holding silent keys while striking lower notes excites the exact overtone resonators of the held notes
 - [x] Exponential felt **Damper Release Envelopes** (80ms standard / 180ms `SOFT REL`) eliminating key-off and sustain pedal lift audio pops
 - [x] Velocity-sensitive **Dynamic Pedal Noise** (`PED NOISE`) for Damper (`CC64`), Sostenuto (`CC66`), and Una Corda (`CC67`)

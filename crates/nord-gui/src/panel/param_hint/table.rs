@@ -10,8 +10,10 @@
 use super::fmt::Fmt;
 use crate::panel::ui_state::{FREQ_MAX, FREQ_MIN, GLIDE_MAX, LFO_MAX, LFO_MIN};
 
-/// EQ gain range in dB (VERIFIED in `nord-plugin` `fx_params.rs`: 7-bit signed x 0.25 dB).
-pub const EQ_DB: (f32, f32) = (-16.0, 16.0);
+/// EQ gain range in dB: +-15 dB (VERIFIED from manual p.51, and the engine clamp of
+/// `fx/amp_eq.rs`). The `.ns4p` field (7-bit signed x 0.25 dB, `nord-plugin` `fx_params.rs`) can
+/// store +-16 dB, but the knob stops at 15.
+pub const EQ_DB: (f32, f32) = (-15.0, 15.0);
 /// EQ MID FREQ sweep (VERIFIED from manual p.51: 200 Hz to 8 kHz; the log law is ASSUMED).
 pub const MID_HZ: (f32, f32) = (200.0, 8000.0);
 /// Shortest and longest free delay time (VERIFIED, `FxPreset::delay_time_ms`: 20..1500 ms).
