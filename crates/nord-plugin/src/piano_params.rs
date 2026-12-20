@@ -6,6 +6,7 @@
 
 use nih_plug::prelude::*;
 use nord_core::engine::Stage4Engine;
+use nord_core::piano::{PianoCategory, PianoTimbre, VelocityTouch};
 
 /// Number of piano layers (A and B).
 pub const PIANO_LAYERS: usize = 2;
@@ -25,6 +26,16 @@ pub struct PianoLayerParams {
     /// Octave shift in octaves, `-2..=2` (engine range; manual p.23).
     #[id = "octave"]
     pub octave: IntParam,
+    /// PIANO SELECT type override of this layer: `-1` follows the global `piano_category`,
+    /// `0..=5` Grand, Upright, Electric, Clav, Digital, Misc (the Modern UI edits one layer).
+    #[id = "type"]
+    pub category: IntParam,
+    /// TIMBRE override: `-1` follows `piano_timbre`, `0..=4` Soft, Mid, Bright, Dyno1, Dyno2.
+    #[id = "timbre"]
+    pub timbre: IntParam,
+    /// KB TOUCH override: `-1` follows `piano_touch`, `0..=2` Med, Light, Heavy.
+    #[id = "touch"]
+    pub touch: IntParam,
 }
 
 impl Default for PianoLayerParams {
@@ -34,8 +45,46 @@ impl Default for PianoLayerParams {
             unison: IntParam::new("Unison", 0, IntRange::Linear { min: 0, max: 3 }),
             dyn_comp: IntParam::new("Dyn Comp", 0, IntRange::Linear { min: 0, max: 3 }),
             octave: IntParam::new("Octave Shift", 0, IntRange::Linear { min: -2, max: 2 }),
+            category: IntParam::new("Type Override", -1, IntRange::Linear { min: -1, max: 5 }),
+            timbre: IntParam::new("Timbre Override", -1, IntRange::Linear { min: -1, max: 4 }),
+            touch: IntParam::new("Touch Override", -1, IntRange::Linear { min: -1, max: 2 }),
         }
     }
+}
+
+/// Override index of `category` to a type; `None` (`-1`) follows the global parameter.
+pub fn category_from_index(i: i32) -> Option<PianoCategory> {
+    Some(match i {
+        0 => PianoCategory::Grand,
+        1 => PianoCategory::Upright,
+        2 => PianoCategory::Electric,
+        3 => PianoCategory::Clav,
+        4 => PianoCategory::Digital,
+        5 => PianoCategory::Misc,
+        _ => return None,
+    })
+}
+
+/// Override index of `timbre`; same numbering as the global `piano_timbre`.
+pub fn timbre_from_index(i: i32) -> Option<PianoTimbre> {
+    Some(match i {
+        0 => PianoTimbre::Soft,
+        1 => PianoTimbre::Mid,
+        2 => PianoTimbre::Bright,
+        3 => PianoTimbre::Dyno1,
+        4 => PianoTimbre::Dyno2,
+        _ => return None,
+    })
+}
+
+/// Override index of `touch`; same numbering as the global `piano_touch`.
+pub fn touch_from_index(i: i32) -> Option<VelocityTouch> {
+    Some(match i {
+        0 => VelocityTouch::Medium,
+        1 => VelocityTouch::Light,
+        2 => VelocityTouch::Heavy,
+        _ => return None,
+    })
 }
 
 /// Both piano layers.
@@ -62,6 +111,15 @@ impl PianoLayerBank {
             t.unison = p.unison.value() as u8;
             t.dyn_comp = p.dyn_comp.value() as u8;
             t.octave_shift = p.octave.value() as i8;
+            if let Some(c) = category_from_index(p.category.value()) {
+                t.category = c;
+            }
+            if let Some(m) = timbre_from_index(p.timbre.value()) {
+                t.timbre = m;
+            }
+            if let Some(k) = touch_from_index(p.touch.value()) {
+                t.touch = k;
+            }
         }
     }
 }
@@ -99,10 +157,41 @@ mod tests {
     }
 
     #[test]
+    fn type_timbre_and_touch_overrides_reach_one_layer_and_minus_one_follows_global() {
+        let mut engine = Stage4Engine::new(44100.0);
+        let (cat, tim, tch) = (
+            engine.piano_a.category,
+            engine.piano_a.timbre,
+            engine.piano_a.touch,
+        );
+        let mut bank = PianoLayerBank::default();
+        let range = |min, max| IntRange::Linear { min, max };
+        bank.layers[1].category = IntParam::new("c", 3, range(-1, 5));
+        bank.layers[1].timbre = IntParam::new("t", 4, range(-1, 4));
+        bank.layers[1].touch = IntParam::new("k", 2, range(-1, 2));
+        bank.sync_to_engine(&mut engine);
+        assert_eq!(engine.piano_b.category, PianoCategory::Clav);
+        assert_eq!(engine.piano_b.timbre, PianoTimbre::Dyno2);
+        assert_eq!(engine.piano_b.touch, VelocityTouch::Heavy);
+        assert_eq!(
+            (
+                engine.piano_a.category,
+                engine.piano_a.timbre,
+                engine.piano_a.touch
+            ),
+            (cat, tim, tch),
+            "-1 leaves layer A on the global values"
+        );
+        assert_eq!(category_from_index(-1), None);
+        assert_eq!(timbre_from_index(5), None);
+        assert_eq!(touch_from_index(-1), None);
+    }
+
+    #[test]
     fn ids_follow_the_additive_scheme() {
         let bank = PianoLayerBank::default();
         let ids: Vec<String> = bank.param_map().into_iter().map(|(id, _, _)| id).collect();
-        assert_eq!(ids.len(), 8);
+        assert_eq!(ids.len(), 14);
         assert!(ids.contains(&"soft_release_1".to_string()));
         assert!(ids.contains(&"octave_2".to_string()));
     }
