@@ -21,6 +21,8 @@ import struct
 import sys
 from pathlib import Path
 
+import arm_layout as al
+
 LOAD_BASE = 0xC0000000
 # VERIFIED (disassembly of v1.66): the UART2 branch of the driver constructor `0xC00677B0`.
 UART2_INIT = (0xC0067820, 0xC00678A8)
@@ -147,7 +149,9 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("code", type=Path, help="bank0_CODE.bin of OS v1.66")
     args = ap.parse_args(argv)
-    for k, v in report(args.code.read_bytes()).items():
+    code = args.code.read_bytes()
+    al.bind(code)  # v1.68: translate the module level v1.66 addresses (arm_layout)
+    for k, v in report(code).items():
         print(f"{k}: {v}")
     return 0
 
