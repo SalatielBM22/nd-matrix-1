@@ -46,6 +46,7 @@ fn handle_dropped_path(
     os_update: &mut OsUpdatePanel,
     now: f64,
 ) {
+    super::layer_ops::sync_load_targets(&modern.kb, library);
     let ext = path
         .extension()
         .and_then(|s| s.to_str())
