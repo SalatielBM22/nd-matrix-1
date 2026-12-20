@@ -72,7 +72,7 @@
 - **Tag: VERIFIED** ([data/pump-clock-arm-words.csv](data/pump-clock-arm-words.csv) + `tools/arm_pump_clock.py live` on `target/PNO/core1_sram.bin` with `sharc-live.exe`):
   - `R1 = round(bpm * 2^40 / (960 * F))`, `F = 44,444,000 / 1024 = 43,402.34375 Hz`.
   - All 5 recorded tempos (30, 90, 120, 126, 200 BPM) match the formula exactly: `0x0C1468`, `0x243D39`, `0x3051A1`, `0x32BC1C`, `0x50880D`.
-  - Wrap period (`2^32 / (R1 >> 8) / (F / 2)` in beats): `32.004216` (30 BPM, `0.0132%`), `32.000766` (90 BPM, `0.0024%`), `32.001629` (120 BPM, `0.0051%`), `32.000273` (126 BPM, `0.0009%`), `32.000076` (200 BPM, `0.0002%`).
+  - Wrap period (`(2^32 / (R1 >> 8) / (F / 2)) * (bpm / 60)` in beats): `32.004216` (30 BPM, `0.0132%`), `32.000766` (90 BPM, `0.0024%`), `32.001629` (120 BPM, `0.0051%`), `32.000273` (126 BPM, `0.0009%`), `32.000076` (200 BPM, `0.0002%`).
   - Live `sharc-live --pno` run matches `step_per_pass = R1 >> 8` on all 9 vectors: `0x7F -> 0`, `0x80 -> 0`, `0x17F -> 1`, `0x180 -> 1`, `0x200 -> 2`, `0x32BC1C -> 12988`, `0x3051A1 -> 12369`, `0x50880D -> 20616`, `0xC1468 -> 3092`.
   - At A:25 (126 BPM, `N = 32`), predicted duck rate is `2.100000 Hz` (`EMPIRICAL` agreement with the 2.098 Hz clip reported in [pump-clock-writer](pump-clock-writer.md)).
 
