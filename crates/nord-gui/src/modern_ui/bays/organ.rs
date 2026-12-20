@@ -25,6 +25,28 @@ fn scanner_command(layer: usize, view: &OrganView) -> AudioCommand {
     })
 }
 
+/// MODEL pick of the focused layer only (the other layer keeps its model).
+fn model_command(layer: usize, view: &OrganView) -> AudioCommand {
+    AudioCommand::Organ(OrganEdit::LayerModel {
+        layer: layer as u8,
+        model: view.model,
+        b3_bass: view.b3_bass,
+    })
+}
+
+/// Drawbar edit: the physical positions (`LiveDrawbars`, shared by both layers) while Drawbar Live
+/// is on, the focused layer's stored preset (`Drawbars`) otherwise.
+fn drawbar_command(layer: usize, view: &OrganView, live: bool, live_bars: [u8; 9]) -> AudioCommand {
+    AudioCommand::Organ(if live {
+        OrganEdit::LiveDrawbars(live_bars)
+    } else {
+        OrganEdit::Drawbars {
+            layer: layer as u8,
+            bars: view.drawbars,
+        }
+    })
+}
+
 const DRAWBAR_META: [(&str, bool); 9] = [
     ("16'", false),
     ("5⅓'", false),
@@ -207,14 +229,11 @@ pub fn render_organ_bay(
                                 ("Pipe 2", OrganModel::Pipe2, false),
                             ];
                             for (name, m, bass) in models {
-                                let act = state.organ_model == m && state.organ_ui.b3_bass == bass;
+                                let act = ovs[of].model == m && ovs[of].b3_bass == bass;
                                 if chip_button(ui, name, act, ACCENT_ORGAN).clicked() {
-                                    state.organ_model = m;
-                                    state.organ_ui.b3_bass = bass;
-                                    audio.send_command(AudioCommand::Organ(OrganEdit::Model {
-                                        model: m,
-                                        b3_bass: bass,
-                                    }));
+                                    ovs[of].model = m;
+                                    ovs[of].b3_bass = bass;
+                                    audio.send_command(model_command(of, &ovs[of]));
                                     modern.dirty = true;
                                 }
                             }
@@ -325,17 +344,25 @@ pub fn render_organ_bay(
                         ui.horizontal(|ui| {
                             let gap = ((ui.available_width() - 9.0 * 30.0) / 8.0).clamp(3.0, 26.0);
                             ui.spacing_mut().item_spacing.x = gap;
+                            let live = state.organ_ui.drawbar_live;
                             let mut changed = false;
                             for (i, (foot, is_w)) in DRAWBAR_META.iter().enumerate() {
-                                if drawbar_slider(ui, &mut ovs[of].drawbars[i], foot, *is_w, 58.0) {
+                                let bar = if live {
+                                    &mut state.organ_ui.live_bars[i]
+                                } else {
+                                    &mut ovs[of].drawbars[i]
+                                };
+                                if drawbar_slider(ui, bar, foot, *is_w, 58.0) {
                                     changed = true;
                                 }
                             }
                             if changed {
-                                audio.send_command(AudioCommand::Organ(OrganEdit::Drawbars {
-                                    layer: of as u8,
-                                    bars: ovs[of].drawbars,
-                                }));
+                                audio.send_command(drawbar_command(
+                                    of,
+                                    &ovs[of],
+                                    live,
+                                    state.organ_ui.live_bars,
+                                ));
                                 modern.dirty = true;
                             }
                         });
@@ -501,6 +528,50 @@ mod scanner_tests {
             AudioCommand::Organ(OrganEdit::Scanner { layer: 1, mode }) => mode,
             other => panic!("not a layer B scanner edit: {other:?}"),
         }
+    }
+
+    fn organ_edit(c: AudioCommand) -> OrganEdit {
+        match c {
+            AudioCommand::Organ(e) => e,
+            other => panic!("not an organ edit: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn model_command_targets_the_focused_layer() {
+        let v = OrganView {
+            model: OrganModel::Vox,
+            b3_bass: false,
+            ..OrganView::default()
+        };
+        assert_eq!(
+            organ_edit(model_command(1, &v)),
+            OrganEdit::LayerModel {
+                layer: 1,
+                model: OrganModel::Vox,
+                b3_bass: false
+            }
+        );
+    }
+
+    #[test]
+    fn drawbar_command_sends_live_positions_only_in_live_mode() {
+        let v = OrganView {
+            drawbars: [1; 9],
+            ..OrganView::default()
+        };
+        let live = [7; 9];
+        assert_eq!(
+            organ_edit(drawbar_command(1, &v, true, live)),
+            OrganEdit::LiveDrawbars(live)
+        );
+        assert_eq!(
+            organ_edit(drawbar_command(1, &v, false, live)),
+            OrganEdit::Drawbars {
+                layer: 1,
+                bars: [1; 9]
+            }
+        );
     }
 
     #[test]
