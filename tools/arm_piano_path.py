@@ -31,6 +31,8 @@ import sys
 from collections.abc import Callable, Iterable
 from pathlib import Path
 
+import arm_layout as al
+
 LOAD_BASE = 0xC0000000
 # VERIFIED (disassembly of 0xC00B6CC0 and the writers 0xC00AF3D4, 0xC00B7B68: DM address =
 # literal + 54 * k, `add r3, r3, r3, lsl #1; add r3, r3, r3, lsl #3; lsl #1` = 27 * 2 * k):
@@ -217,6 +219,7 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - thin CLI
     ap.add_argument("image", type=Path)
     ns = ap.parse_args(argv)
     code = ns.image.read_bytes()
+    al.bind(code)  # v1.68: translate the module level v1.66 addresses (arm_layout)
     if ns.what == "fields":
         print("field,literal_at,function")
         for f, a, fn in field_table(code):
