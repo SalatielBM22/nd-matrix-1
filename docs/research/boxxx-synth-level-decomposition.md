@@ -27,7 +27,7 @@ Tags per `.agents/rules/provenance-in-code.md`. No code and no default changed (
 | 10 | **Hardware clips, Ladder24 programs (Part A):** score `synth_phat3` 2.46 to 2.36, `synth_80s` 1.26 to 1.22, `synth_leaky` 1.28 to **2.21**; RMS delta `synth_80s` -22.3 to -7.4, `synth_leaky` -12.8 to -3.0. D276 accepted the law (leaky 1.93 to 1.28) with the 0.55 cutoff in place, so the leaky clip was fitted against the defect. Boxxx whole clip 5.43 to 5.34, synth only -30.5 to -26.2 dB (-21.6 with stage oscillators and P row off). | EMPIRICAL |
 | 11 | **Still open: about 15 to 20 dB.** After the fix and with stages and P row off the Boxxx kick is 14.8 dB under the hardware (-22.6 against -7.8) with a held note at velocity 100; layers B and C and the performer's real notes and velocities are not in that number. The stage oscillator level for a fundamental-only program (7.6 dB, row 0.4 and stage) is the next candidate. | EMPIRICAL |
 
-D22: the default is not changed; `synth_leaky` gets worse, so the flip is the owner's call (D336, proposed).
+D22: the exact pole is not made the default (`synth_leaky` gets worse); the rate dependence itself is fixed in the default at the old 48 kHz cutoff by D337, see [boxxx-ladder-rate-default](boxxx-ladder-rate-default.md).
 
 ### 1.2 Whole clip with the video-confirmed keys, the law range, the guard, Dual Gates (same day)
 
