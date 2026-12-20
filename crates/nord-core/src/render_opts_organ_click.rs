@@ -60,4 +60,17 @@ mod tests {
         };
         assert_ne!(render(None), render(Some(false)));
     }
+
+    #[test]
+    fn apply_exact_turns_the_click_off_and_restores_it() {
+        let mut e = Stage4Engine::new(48_000.0);
+        let off = FirmwareOptions {
+            organ_key_click: Some(false),
+            ..FirmwareOptions::default()
+        };
+        off.apply_exact(&mut e);
+        assert!(!e.organ_a.key_click_enabled && !e.organ_b.key_click_enabled);
+        FirmwareOptions::default().apply_exact(&mut e);
+        assert!(e.organ_a.key_click_enabled && e.organ_b.key_click_enabled);
+    }
 }

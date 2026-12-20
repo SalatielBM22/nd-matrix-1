@@ -1275,6 +1275,10 @@ impl FirmwareOptions {
         // the status reads the update file: ask only when a stage is switched on (audio thread)
         let stage = (bass || b3) && matches!(crate::organ::b3_bass_firmware_status(), Ok(true));
         apply_b3_tail(engine, Some(!stage && self.b3_tail.unwrap_or(true)));
+        crate::render_opts_organ_click::apply_organ_key_click(
+            engine,
+            Some(self.organ_key_click.unwrap_or(true)),
+        );
         apply_b3_bass_exact(engine, self.b3_bass_exact);
         for organ in [&mut engine.organ_a, &mut engine.organ_b] {
             if organ.b3_bass_processor_on() != bass {
