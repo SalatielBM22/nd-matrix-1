@@ -400,11 +400,17 @@ impl ModernUiState {
     }
 
     /// Toasts the queued library load errors (asynchronous `.npno` / `.sfz` decode failures) and
-    /// empties the queue; with several, the newest is the one left showing.
+    /// empties the queue; with several, they share one toast (a toast replaces the previous one).
     pub fn toast_load_errors(&mut self, errors: &mut Vec<String>, now_secs: f64) {
-        for e in errors.drain(..) {
-            self.show_toast(format!("Error: {e}"), now_secs);
+        if errors.is_empty() {
+            return;
         }
+        let joined = errors
+            .drain(..)
+            .map(|e| format!("Error: {e}"))
+            .collect::<Vec<_>>()
+            .join(" | ");
+        self.show_toast(joined, now_secs);
     }
 
     pub fn show_toast(&mut self, msg: impl Into<String>, now_secs: f64) {
@@ -587,11 +593,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn queued_load_errors_toast_once_newest_last_and_empty_the_queue() {
+    fn queued_load_errors_share_one_toast_and_empty_the_queue() {
         let mut m = ModernUiState::new(false);
         let mut q = vec!["first".to_string(), "bad sfz".to_string()];
         m.toast_load_errors(&mut q, 1.0);
-        assert_eq!(m.active_toast(1.5), Some("Error: bad sfz"));
+        assert_eq!(
+            m.active_toast(1.5),
+            Some("Error: first | Error: bad sfz"),
+            "two errors in one frame must both show"
+        );
         assert!(q.is_empty());
         m.toast = None;
         m.toast_load_errors(&mut q, 2.0);
