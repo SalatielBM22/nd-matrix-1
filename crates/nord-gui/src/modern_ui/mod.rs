@@ -800,13 +800,10 @@ fn render_top_bar(
             {
                 // Live ballistic peak meter driven by instantaneous per-block audio peak
                 let raw_peak = audio.meter().live_peak().clamp(0.0, 1.0);
-                let keys_held = state.computer_kb.held_count() > 0
-                    || state.mouse_held_note.is_some()
-                    || state.midi_active_keys.iter().any(|&k| k);
+                // The level of the sound itself: a held note that has decayed shows a low level
+                // (issue #968), no stand-in value while keys are down.
                 let target = if raw_peak > 0.002 {
                     raw_peak.powf(0.55).clamp(0.0, 1.0)
-                } else if keys_held {
-                    (state.master_volume * 0.45).clamp(0.08, 0.72)
                 } else {
                     0.0
                 };
