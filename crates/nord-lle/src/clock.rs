@@ -7,14 +7,14 @@
 
 /// Numerator of passes per ARM tick.
 ///
-/// ASSUMED: the ratio is `F / 2 / 24,000` with `F = 1,388,875 / 32` Hz and 2 frames per pass
-/// (`dsp-frame-rate.md`). The 24 kHz tick is a firmware constant (`arm-tick-timers.md`, D130,
-/// VERIFIED in code) but the board's 24 MHz input clock behind it is ASSUMED (`arm-tick-timers.md`
-/// s5). The test `matches_the_python_harness_values` shows only that this port equals
-/// `tools/arm_dsp_link.py`, which proves the implementation, not the hardware. Confirm by
-/// measuring the ARM tick period on the unit.
+/// VERIFIED arithmetic: `PASS_NUM / PASS_DEN == F / 2 / 24,000` with `F = 1,388,875 / 32` Hz and
+/// 2 frames per pass (`dsp-frame-rate.md`), checked by
+/// `the_ratio_is_the_derived_audio_clock_over_the_arm_tick`. ASSUMED hardware: the 24 MHz input
+/// clock behind the 24 kHz tick (`arm-tick-timers.md` s5; `PRD34 = 1,000` is VERIFIED in code,
+/// D130) and the 44.444 MHz board oscillator behind `F` (`nord_sharc::audio_clock`). Confirm by
+/// measuring the ARM tick and DAC word clock on the unit.
 pub const PASS_NUM: u64 = 1_388_875;
-/// Denominator of passes per ARM tick (`tools/arm_dsp_link.py` `PASS_DEN`); ASSUMED as
+/// Denominator of passes per ARM tick (`tools/arm_dsp_link.py` `PASS_DEN`); provenance as
 /// [`PASS_NUM`].
 pub const PASS_DEN: u64 = 1_536_000;
 

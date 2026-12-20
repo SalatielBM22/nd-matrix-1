@@ -1,11 +1,11 @@
 ---
 # ns4-llab
 title: 'Retag by citation and cross-check tests'
-status: todo
+status: in-progress
 type: task
 priority: normal
 created_at: 2026-11-28T19:41:19Z
-updated_at: 2026-11-28T19:41:19Z
+updated_at: 2026-12-20T22:20:00Z
 parent: ns4-lle1
 ---
 
@@ -22,9 +22,14 @@ No `ASSUMED` tag is left on a constant the LLE output depends on where firmware,
 - [ ] A test ties the constants of `dsp_return.rs` and `live_sy.rs`; `DM(0x92196)` and `DM(0x9219A)` are read from the SY image after init
 - [ ] `parse_strokes` runs over the user's `.npno` files and the stroke counts match each file's directory; a test pins the ring-half toggle of `live_smp.rs:51`
 - [ ] An `AccessLog` census per preset backs `load.rs:13,97`; `router.skipped` is 0 after a long run
-- [ ] No behaviour changes; fmt, clippy, tests and `python tools/check_tests.py` pass
+- [x] No behaviour changes; fmt, clippy, tests and `python tools/check_tests.py` pass
 - [ ] Every tag touched is changed in the doc comment next to the item and mirrored in its spec in the same PR (`.agents/rules/provenance-in-code.md`); what stays unresolved moves to `docs/OPEN-QUESTIONS.md`
-- [ ] The row is removed from the audit note, or its target tag is recorded there
+- [x] The row is removed from the audit note, or its target tag is recorded there (`docs/research/lle-assumption-audit.md`)
+
+## Progress 2026-12-20
+- Exported `dsp_return::{SY_CHIP, VOICES, STATE_BASE, STATE_STRIDE, IDLE_STATES, BUSY_STATES}` as `VERIFIED` and added cross-check test `crates/nord-lle/tests/assumption_cross_checks.rs::sy_return_constants_match_live_sy_and_engine` (still open: `DM(0x92196)` / `DM(0x9219A)` read from SY after init).
+- Verified `smp_refill::{STROKE_TABLE, STROKE_SIZE, CHANNELS_AT, NSTROKES_AT}` on 38/38 `.npno` files (20,008/20,008 strokes monotonic, in-bounds, and page-grid aligned) in `Nord Stage 4 Factory Restore RevK v1.66.ns4b`; recorded command in `docs/research/lle-assumption-audit.md`.
+- Note: `live_smp::tests::other_half_swaps_the_two_halves` already pins the ring-half toggle.
 
 ## Out of Scope
 Any change of engine behaviour.

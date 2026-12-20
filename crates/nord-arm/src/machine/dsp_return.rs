@@ -13,8 +13,9 @@ use super::Machine;
 use std::collections::HashMap;
 
 // Entry points of the three SPI read routines are in `layout.rs` (`spi_read4/2`, `spi_transfer`).
-/// ASSUMED: comm index of the SY chip (`PAD`/`COMM_TABLE` order of `tools/arm_emu.py`).
-const SY_CHIP: u32 = 3;
+/// VERIFIED against `nord_lle::engine::SY_COMM` (checked by `assumption_cross_checks.rs`) and
+/// `route.rs` EMPIRICAL comm-order match (`lle-fx-stage-install.md` round 30).
+pub const SY_CHIP: u32 = 3;
 /// ASSUMED: the decoded `SPI_READN` sites read 1 to 4 words; a larger count falls back.
 const READN_MAX: u32 = 4;
 /// ASSUMED: SY idle voice mask DM words (`tools/arm_dsp_return.py`, from the oracle run); confirm
@@ -29,16 +30,21 @@ const RELEASE_MASK: u32 = 0x9219A;
 const PREPARE_STATE: u32 = 0x1C07CD;
 /// Voice state words that leave the release state (go, reset, idle).
 const LEAVE_RELEASE_STATES: [u32; 3] = [0x1C084C, 0x1C0794, 0x1C07B0];
-/// ASSUMED: SY voice count (`tools/arm_dsp_return.py`).
-const VOICES: u32 = 56;
-/// ASSUMED: DM address of the SY voice-state word of voice 0 (`tools/arm_dsp_return.py`).
-const STATE_BASE: u32 = 0x92414;
-/// ASSUMED: DM stride between voice-state words, `0x38` (`tools/arm_dsp_return.py`).
-const STATE_STRIDE: u32 = 0x38;
-/// ASSUMED: voice-state words meaning idle (`tools/arm_dsp_return.py`).
-const IDLE_STATES: [u32; 2] = [0x1C07B0, 0x1C0794];
-/// ASSUMED: voice-state words meaning busy (`tools/arm_dsp_return.py`).
-const BUSY_STATES: [u32; 2] = [0x1C07CD, 0x1C084C];
+/// VERIFIED: equals `nord_sharc::runner::live_sy::VOICES` (56 literals of the ARM record
+/// initialiser); checked by `nord-lle/tests/assumption_cross_checks.rs`.
+pub const VOICES: u32 = 56;
+/// VERIFIED: equals `nord_sharc::runner::live_sy::STATE_WORD` (`REC_BASE + 0x14`, `sharc-ref`
+/// `script.rs`); checked by `nord-lle/tests/assumption_cross_checks.rs`.
+pub const STATE_BASE: u32 = 0x92414;
+/// VERIFIED: equals `nord_sharc::runner::live_sy::REC_STRIDE` (`sharc-ref` `script.rs`); checked
+/// by `nord-lle/tests/assumption_cross_checks.rs`.
+pub const STATE_STRIDE: u32 = 0x38;
+/// VERIFIED: equals `[live_sy::STATE_IDLE, live_sy::STATE_RESET]` (`sy-smp-audio.md` s3); checked
+/// by `nord-lle/tests/assumption_cross_checks.rs`.
+pub const IDLE_STATES: [u32; 2] = [0x1C07B0, 0x1C0794];
+/// VERIFIED: equals `[live_sy::STATE_PREPARE, live_sy::STATE_GO]` (`sy-smp-audio.md` s3); checked
+/// by `nord-lle/tests/assumption_cross_checks.rs`.
+pub const BUSY_STATES: [u32; 2] = [0x1C07CD, 0x1C084C];
 
 /// One read the ARM made (kept only while [`DspReturn::log_cap`] is non-zero).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
