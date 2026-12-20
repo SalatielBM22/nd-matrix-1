@@ -20,9 +20,11 @@ use std::sync::Arc;
 /// VERIFIED (disassembly `tools/arm_xref.py dis bank0_CODE.bin 0xC0228394`, v1.66): the `bl
 /// 0xC0011B60` of the pool-count read; `r1` = comm, `r2` = DSP address, `r3` = destination.
 pub const READ_SITE: u32 = 0xC022_8394;
-/// VERIFIED (disassembly of `bank0_CODE.bin` v1.66, `docs/research/lle-program-reverb.md` s6):
-/// the two path-2 `bl 0xC0011B60` boot-time reverb line-length read sites inside the FX unit
-/// constructor `0xC01155EC` (`r1` = comm, `r2` = DSP address, `r3` = destination):
+/// VERIFIED (`uv run --with capstone python tools/arm_xref.py dis target/fw_unpacked/bank0_CODE.bin
+/// 0xC0117380 0xC0117398`, `0xC0117764 0xC011777C`, and `0xC0117480 0xC0117494` on v1.66;
+/// `docs/research/lle-program-reverb.md` s6): the two path-2 `bl 0xC0011B60` boot-time reverb
+/// line-length read sites inside the FX unit constructor `0xC01155EC` (`r1` = comm, `r2` = DSP
+/// address, `r3` = destination):
 /// - `0xC011738C` reads `[base + 0x24]` for `[obj + 0x34]`;
 /// - `0xC0117770` reads `[base + 0x48]` for `[obj + 0x38]` (shifted `<< 1` at `0xC0117488`).
 pub const REVERB_LEN_READ_SITES: [u32; 2] = [0xC011_738C, 0xC011_7770];
