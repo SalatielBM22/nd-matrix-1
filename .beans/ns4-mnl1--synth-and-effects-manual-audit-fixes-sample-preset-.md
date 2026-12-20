@@ -24,7 +24,7 @@ The panel and engine behave as the manual describes; code and specs agree.
 - [x] Reverb CHORALE combines with BRIGHT / DARK
 - [x] Vibrato Amount uses the 92 cent law everywhere
 - [x] Amp EQ knob is +-15 dB
-- [~] OSC CTRL on WAVE (live knob done) and PURE pulses (load path open, OQ63)
+- [~] OSC CTRL on WAVE (live knob done) and PURE pulses (load path open, OQ67)
 - [x] Spec housekeeping: TO ROTARY, G20, G28 (G28 was NOT fixed, now is)
 
 ## Out of Scope
