@@ -460,6 +460,11 @@ impl World for FirmwareWorld {
                 parts.push(b"smp bus tap 9404E int");
             }
         }
+        if sc.velocity != super::scenario::DEFAULT_VELOCITY {
+            // a pin made at another velocity is not comparable with the default 100
+            parts.push(b"velocity");
+            parts.push(std::slice::from_ref(&sc.velocity));
+        }
         if p_default_paced() {
             // the live path paces after the boot log (D283): another run than the burst one
             parts.push(b"sy smp pace default d283");
@@ -732,5 +737,20 @@ mod tests {
         assert!(!parse_smp_no_bus_tap("0"));
         assert!(!parse_smp_no_bus_tap(""));
         assert!(!parse_smp_no_bus_tap("no"));
+    }
+
+    #[test]
+    fn a_non_default_velocity_enters_the_fingerprint_only_when_not_100() {
+        use crate::golden::scenario::{find, DEFAULT_VELOCITY};
+        let dir = fake_dir("velocity");
+        let w = FirmwareWorld::open(&dir).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        let base = find("smp-key").unwrap();
+        assert_eq!(
+            w.fingerprint(base),
+            w.fingerprint(&base.with_velocity(DEFAULT_VELOCITY)),
+            "velocity 100 keeps the existing fingerprint"
+        );
+        assert_ne!(w.fingerprint(base), w.fingerprint(&base.with_velocity(64)));
     }
 }

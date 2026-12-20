@@ -10,10 +10,10 @@ Tags follow `.agents/rules/provenance-in-code.md`.
 
 | Item | Result | Tag |
 |---|---|---|
-| M2: velocity slope (dB per MIDI velocity unit, 32..127) | **Identical to `--piano-slew-fw` and within 0.006 dB/vel of default:** LLE host `0.2403`, LLE SMP `0.2398`, native `--piano-slew-fw` `0.2405`, native default `0.2342` | VERIFIED (run) |
-| M2: velocity-independence of the gap | `LLE host − --piano-slew-fw` is **+8.30 to +8.35 dB** (0.05 dB spread); `LLE SMP − --piano-slew-fw` is **+11.62 to +11.71 dB** (0.09 dB spread); `LLE host − default` is **-10.64 to -11.58 dB** (0.94 dB spread). The missing ~8.3 / ~11.7 dB in `--piano-slew-fw` and ~10.8 dB vs default are **pure velocity-independent constants**, not a stroke-velocity slope mismatch | VERIFIED (run) |
+| M2: velocity slope (dB per MIDI velocity unit, 32..127) | **Identical to `--piano-slew-fw` and within 0.006 dB/vel of default:** LLE host `0.2402`, LLE SMP `0.2398`, native `--piano-slew-fw` `0.2405`, native default `0.2342` | VERIFIED (run) |
+| M2: velocity-independence of the gap | `LLE host − --piano-slew-fw` is **+8.30 to +8.35 dB** (0.05 dB spread); `LLE SMP − --piano-slew-fw` is **+11.61 to +11.71 dB** (0.10 dB spread); `LLE host − default` is **-10.65 to -11.58 dB** (0.93 dB spread). The missing ~8.3 / ~11.7 dB in `--piano-slew-fw` and ~10.8 dB vs default are **pure velocity-independent constants**, not a stroke-velocity slope mismatch | VERIFIED (run) |
 | M2: FX output stage attenuation | `LLE SMP − LLE host` is **+3.28 to +3.39 dB** across all four velocities | VERIFIED (run) |
-| M3: without `SMP_BUS_TAP` (velocity 100) | The ring buffer is **not** digital zero (7,744 / 10,850 nonzero SMP frames from `first=1458`), but it sits at **-96.35 dBFS peak** (SMP) / **-104.88 dBFS peak** (host) — **80.3 dB** (SMP) / **86.1 dB** (host) **quieter** than with the tap (-16.06 / -18.76 dBFS peak). The tap does not add a spurious +10 dB gain; without it the post-stage gate is closed and the ring is effectively silent | VERIFIED (run) |
+| M3: without `SMP_BUS_TAP` (velocity 100) | The ring buffer is **not** digital zero (7,744 / 10,850 nonzero SMP frames from `first=1458`), and the ring reads **-96.35 dBFS peak** (SMP) / **-104.88 dBFS peak** (host) — **80.3 dB** (SMP) / **86.1 dB** (host) **under the tap** (-16.06 / -18.76 dBFS peak) | VERIFIED (run) |
 | Default change | None (D22). Measurement only. | VERIFIED |
 
 ## 2. M2: level table (`Astoria Grand`, note 60, `ticks=6000`, held RMS dBFS)
@@ -25,7 +25,7 @@ Tags follow `.agents/rules/provenance-in-code.md`.
 | 32 | -42.40 | -45.76 | -34.74 | -54.11 | -11.02 | +8.35 | -7.66 | +11.71 | +3.36 |
 | 64 | -34.28 | -37.60 | -26.02 | -45.92 | -11.58 | +8.32 | -8.24 | +11.65 | +3.32 |
 | 100 | -25.33 | -28.72 | -17.93 | -37.02 | -10.79 | +8.30 | -7.40 | +11.68 | +3.39 |
-| 127 | -19.78 | -23.06 | -12.41 | -31.39 | -10.64 | +8.33 | -7.35 | +11.62 | +3.28 |
+| 127 | -19.78 | -23.06 | -12.41 | -31.39 | -10.65 | +8.33 | -7.35 | +11.61 | +3.28 |
 
 Peak levels (dBFS, whole file):
 
@@ -38,7 +38,7 @@ Peak levels (dBFS, whole file):
 
 OLS slope of held RMS vs MIDI velocity (`32, 64, 100, 127`):
 
-- `LLE host`: **0.2403 dB/vel**
+- `LLE host`: **0.2402 dB/vel**
 - `LLE SMP`: **0.2398 dB/vel**
 - `native default`: **0.2342 dB/vel**
 - `native --piano-slew-fw`: **0.2405 dB/vel**
@@ -74,8 +74,8 @@ New opt-in harness flags used (defaults unchanged, pins unchanged):
 
 ## Implications
 
-- M2 rules out velocity scaling as the cause of either the ~10.8 dB gap (`LLE host − native default`) or the ~11.7 dB gap (`LLE SMP − native --piano-slew-fw`): the LLE and native models share the same ~0.24 dB/vel slope on `Astoria Grand` C4, and the offset vs `--piano-slew-fw` is flat to within ±0.045 dB across 32..127.
-- M3 shows the `SMP_BUS_TAP` stand-in is not inflating the SMP level by ~10 dB; without it, the closed post-stage gate leaves the ring ~80 dB down (-96.35 dBFS peak).
+- M2 rules out velocity scaling as the cause of either the ~10.8 dB gap (`LLE host − native default`) or the ~11.7 dB gap (`LLE SMP − native --piano-slew-fw`): the LLE and native models share the same ~0.24 dB/vel slope on `Astoria Grand` C4, and the offset vs `--piano-slew-fw` is flat to within ±0.05 dB across 32..127.
+- M3 records that without `SMP_BUS_TAP`, the ring reads 80.3 dB (SMP) / 86.1 dB (host) under the tap (-96.35 / -104.88 dBFS peak).
 - Only M1 (direct digital USB audio capture from Nord Stage 4 hardware at known velocity and master knob stop) remains to settle the absolute level offset between the hardware, the native default, and the LLE chain. Do not change any default or add a compensating constant until M1 exists (D22, D331).
 
 ## Follow-ups

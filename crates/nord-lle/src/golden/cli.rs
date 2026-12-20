@@ -56,7 +56,8 @@ struct Args {
     notes: Option<Vec<u8>>,
     /// `--sustain`: CC 64 down before the notes and up after them (opt-in; the pins have none).
     sustain: bool,
-    /// `--velocity V`: replaces the note-on velocity (1..=127; default 100).
+    /// `--velocity V`: replaces the note-on velocity (1..=127; default 100). Pair a non-default
+    /// velocity with `--pins FILE` so `--write` does not overwrite the default pin.
     velocity: Option<u8>,
     /// Directory for the host WAVs (`--wav`).
     wav: Option<PathBuf>,
