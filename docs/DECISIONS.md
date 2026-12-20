@@ -6,6 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [D349](#d349-serve-boot-time-reverb-delay-line-lengths-from-pooldm-under-opt-in-ns4_lle_boot_pools1) | 2026-12-20 | Serve boot-time reverb delay-line lengths (`0xC011738C` / `0xC0117770`) from `PoolDm` under opt-in `NS4_LLE_BOOT_POOLS=1`; clears saturated `DM 0x94384` and restores decaying tail | accepted |
 | [D340](#d340-the-boxxx-kick-comes-back-with-the-025-oscillator-constant-ahead-of-the-ladder24-filter---synth-osc-pre-filter-fails-d22-and-stays-opt-in) | 2026-12-20 | The Boxxx kick returns when the 0.25 oscillator constant sits ahead of the saturating Ladder24 filter (with `--synth-ladder-rate`); fails D22, opt-in `--synth-osc-pre-filter` | accepted |
 | [D341](#d341-lle-synth-voice-path-opt-in-master-clock-return-feed-and-synth-voice-tap-as-assumed-stand-ins) | 2026-12-20 | LLE synth voice path: opt-in `--master-clock` and `--synth-tap` stand-ins (ASSUMED); Boxxx gets a non-zero host peak | accepted (renumber on merge) |
 | [D342](#d342-the-compressor-parity-null-aligns-the-model-input-to-the-chains-4-frame-block-phase-the-48-db-of-the-census-was-a-harness-artefact) | 2026-12-20 | Compressor parity null aligns the model input to the 4-frame block phase; the census -48 dB was a harness artefact | accepted (renumber on merge) |
@@ -3713,6 +3714,16 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** Prevents unverified hypotheses from entering specs while preserving reproducible checks against local firmware images without committing firmware bytes or disassembly (D20, D128).
 - **Alternatives:** Leave the findings only outside the repo (rejected: hard to reproduce and audit); close OQ21/OQ36 completely (rejected: the consumers and the PNO→FX transport link remain unfound).
 - **Impact:** Docs and `tools/oq21_oq36_check.py` (+ `tools/tests/test_oq21_oq36_check.py`) only. No Rust changes; `render_hash` unchanged.
+
+### D349. Serve boot-time reverb delay-line lengths from `PoolDm` under opt-in `NS4_LLE_BOOT_POOLS=1`
+
+- **Status:** accepted (2026-12-20; renumbered from D344 to avoid colliding with PR #986). No default changes.
+- **Decided by:** project owner (task requested opt-in boot-pool serving for reverb line lengths, 2026-12-20).
+- **Context:** Under D313/D323 ([lle-program-reverb](research/lle-program-reverb.md) s5, `ns4-69p5`), the ARM pump installs the program reverb stages when `NS4_LLE_BOOT_POOLS=1 NS4_LLE_FX_EDIT=1BA=3` is set, but `[obj + 0x34]` and `[obj + 0x38]` of all 12 reverb records stayed `0`, saturating `DM 0x94384` and silencing the tail. Disassembly of v1.66 (`0xC01155EC`, writer at `0xC0117328`) and v1.68 (`0xC01156EC`, writer at `0xC0117428`, delta `+0x100`) shows the writer runs once at boot inside the FX unit constructor, indexing the 12-row BSS table `0xC0548A78` and reading two DSP SRAM words per row through `bl 0xC0011B60` (`0xC011738C` for `+0x34`, `0xC0117770` for `+0x38`, shifted `<< 1` at `0xC0117488`); all 12 rows hold `0xC44` (`3140`) and `0x5000` (`<< 1 = 0xA000 = 40960`). Because `boot_pools::install` only hooked `0xC0228394`, those two reads fell through to `DspReturn` and returned `0`.
+- **Decision:** Extend `crates/nord-lle/src/boot_pools.rs` (still behind opt-in `NS4_LLE_BOOT_POOLS=1`, v1.66 only) to also attach `Hook::PoolRead` at `REVERB_LEN_READ_SITES = [0xC011_738C, 0xC011_7770]` when each holds a `bl` instruction, reusing `PoolDm` and `Machine::add_hook`. No changes to `crates/nord-arm`, `crates/nord-core`, or default audio.
+- **Why:** Both sites call the exact same `bl 0xC0011B60` helper (`r1=comm`, `r2=dsp_addr`, `r3=dst`, `r0=0`) as `0xC0228394`, so reusing `Hook::PoolRead` is the smallest faithful change and avoids fabricating line lengths or adding a new hook variant.
+- **Alternatives:** Fabricate `0x5000`/`0x14000` in the harness (rejected: diverges from firmware boot values); add a new env var (rejected: both are boot-time `bl 0xC0011B60` reads served by `PoolDm`).
+- **Impact:** `crates/nord-lle/src/boot_pools.rs`, [lle-program-reverb](research/lle-program-reverb.md) s6, [lle-engine](specs/lle-engine.md), [ROADMAP](ROADMAP.md), `.beans/ns4-69p5`. Measured on `pno-key@14000` (`FX_EDIT=1BA=3`): `DM 0x94384` changes from saturated to signed tap offsets; tail RMS rises from `-96.99` to `-39.59 dB` (`0.40–0.50 s`, `+57.40 dB`) and `-129.97` to `-47.49 dB` (`0.50–0.58 s`, `+82.48 dB`); 40,000-tick run completes past tick 22,400 (72,336 frames, `nonfinite=0`).
 
 ### D350. Honor opt-in `NS4_LLE_SY_LAYERS` in `lle_golden` bus replays and firmware fingerprint
 
