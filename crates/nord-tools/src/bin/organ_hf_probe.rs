@@ -11,6 +11,9 @@ use nord_core::midi::MidiEvent;
 use nord_core::render::{self, TimedEvent};
 use std::fs;
 
+/// ASSUMED: probe render rate = the product rate of `ns4 render-patch` (`SAMPLE_RATE`, 48 kHz), so
+/// the WAV compares with the census native renders without resampling. Check: the `off_none`
+/// bands equal those of the census `B3_Old_Forest_def.wav` (`docs/research/organ-hf-gap.md` s2).
 const RATE: f32 = 48_000.0;
 
 /// Switches named in `--off`.
