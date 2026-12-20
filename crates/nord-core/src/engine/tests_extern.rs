@@ -258,9 +258,9 @@ fn panic_releases_keyboard_notes_sent_on_the_global_channel() {
 #[test]
 fn panic_with_every_note_down_on_all_outputs_loses_no_note_off() {
     let mut e = Stage4Engine::new(48_000.0);
-    for i in 0..3 {
-        e.extern_out.layers[i].enabled = true;
-        e.extern_out.layers[i].channel = Some(i as u8 + 1);
+    for (i, layer) in e.extern_out.layers.iter_mut().enumerate() {
+        layer.enabled = true;
+        layer.channel = Some(i as u8 + 1);
     }
     for n in 0..128u8 {
         e.handle_keyboard_midi(MidiEvent::NoteOn {
