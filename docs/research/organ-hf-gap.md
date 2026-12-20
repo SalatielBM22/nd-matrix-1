@@ -1,6 +1,7 @@
 # B3 above 2 kHz: the LLE lane against the native render, stage by stage
 
 - **Checked:** 2026-12-20
+- **Data behind the tables (committed, derived numbers only):** [organ-hf-gap-and-oq20.json](data/organ-hf-gap-and-oq20.json) (ablation with and without the preroll, hardware energy shares). Local-only inputs: the factory backup, the `lle_golden` and native WAVs, the Part A video.
 - **Sources (local, never committed):** the census work dir of PR 975 (`lle_golden --scenario pno-key` WAVs of `B3 Old Forest`, `pno1` lane and host, plain config), the factory backup `Nord Stage 4 Factory Restore RevK v1.66.ns4b`, `crates/nord-tools/src/bin/organ_hf_probe.rs` (new), `tools/compare_core_lle.py`, `tools/emu_vs_hw.py` with the Part A video `_zksT69H30c` (clip `B3 Chords n Solo`, 238 s, 25 s), `docs/research/data/emu_vs_hw_organ_click.json`. Prior notes: [b3-leslie-dark](b3-leslie-dark.md), [b3-leslie-native-vs-lle](b3-leslie-native-vs-lle.md), [core-vs-lle-audio](core-vs-lle-audio.md) s9. Numbers only, no audio or firmware byte is committed.
 - **Question:** the LLE parity census reads the B3 LLE lane 40.5 dB under the native render in 2 to 8 kHz. Is the missing energy a defect of the LLE (harness, missing stage) or of the native core (Leslie, tonewheel, key click), and which stage carries it?
 
