@@ -365,6 +365,9 @@ pub struct LayerFxChain {
     pub reverb_model: ReverbModel,
     pub reverb_color: ReverbColor,
     pub reverb_mix: f32,
+    /// True once `apply_fx_chain` wrote a program's FX block into this chain; the firmware
+    /// defaults (`apply_firmware_defaults`) then leave it alone (bean ns4-3o4j).
+    pub program_loaded: bool,
     /// Reverb VARIATION of Spring (longer tail; also picks firmware reverb type 1) and Booth / Room
     /// (longer pre-delay), manual p.52-53;
     /// the right-hand types use `ReverbColor::Chorale`. Default off (bit-identical to before).
@@ -548,6 +551,7 @@ impl LayerFxChain {
             reverb_color: ReverbColor::Normal,
             reverb_variation: false,
             reverb_mix: 0.15,
+            program_loaded: false,
             bypass_reverb: false,
             bypass: false,
             bypass_ramp: bypass::BypassRamp::new(fs),

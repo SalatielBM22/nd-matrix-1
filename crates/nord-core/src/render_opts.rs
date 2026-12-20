@@ -414,6 +414,12 @@ pub struct FirmwareOptions {
     /// `--fx-defaults firmware`: every FX chain starts from the ARM `Edt_*` default words
     /// (`LayerFxChain::apply_firmware_defaults`, D101; opt-in, no hardware init-patch clip).
     pub fx_defaults: bool,
+    /// `--fx-defaults-reset-firmware`: ablation of the audit (bean ns4-3o4j). Writes all eight
+    /// table words over the FX settings of a LOADED program (a preset reset, not a default).
+    pub fx_defaults_reset: bool,
+    /// `--fx-defaults-reset7-firmware`: as above without `reverb_mix` (the seven words that are
+    /// already the constructor default since D308), to separate the reset from the reverb word.
+    pub fx_defaults_reset7: bool,
     /// The firmware Amp drive and cabinet run at the DSP frame rate 43,402 Hz
     /// (`LayerFxChain::set_fx_rate_match`, D137; default on since D176, `--legacy-fx-rate` turns
     /// it off; `--fx-rate-match` still switches it on).
@@ -603,6 +609,8 @@ impl Default for FirmwareOptions {
             piano_chain_scale: false,
             piano_layer_law: true,
             fx_defaults: false,
+            fx_defaults_reset: false,
+            fx_defaults_reset7: false,
             fx_rate_match: true,
             fx_idle_skip: false,
             synth_layer_law: true,
@@ -732,6 +740,8 @@ impl FirmwareOptions {
             piano_chain_scale: false,
             piano_layer_law: true,
             fx_defaults: false,
+            fx_defaults_reset: false,
+            fx_defaults_reset7: false,
             fx_rate_match: true,
             fx_idle_skip: false,
             synth_layer_law: true,
@@ -896,6 +906,8 @@ impl FirmwareOptions {
             o.piano_layer_law = false;
         }
         o.fx_defaults |= has("--fx-defaults-firmware");
+        o.fx_defaults_reset |= has("--fx-defaults-reset-firmware");
+        o.fx_defaults_reset7 |= has("--fx-defaults-reset7-firmware");
         o.fx_rate_match |= has("--fx-rate-match");
         if has("--legacy-fx-rate") {
             o.fx_rate_match = false;
@@ -1167,11 +1179,12 @@ impl FirmwareOptions {
             self.arp_firmware,
             self.arp_firmware_gate,
         );
-        if self.fx_defaults {
-            for c in engine.fx_chains.iter_mut() {
-                c.apply_firmware_defaults();
-            }
-        }
+        crate::render_opts_fx_defaults::apply_fx_defaults(
+            engine,
+            self.fx_defaults,
+            self.fx_defaults_reset,
+            self.fx_defaults_reset7,
+        );
         crate::render_opts_fx_rate::apply_fx_rate_match(engine, self.fx_rate_match);
         crate::render_opts_fx_rate::apply_fx_idle_skip(engine, self.fx_idle_skip);
         apply_b3_tail(engine, self.b3_tail);
@@ -1269,11 +1282,12 @@ impl FirmwareOptions {
             self.arp_firmware,
             self.arp_firmware_gate,
         );
-        if self.fx_defaults {
-            for c in engine.fx_chains.iter_mut() {
-                c.apply_firmware_defaults();
-            }
-        }
+        crate::render_opts_fx_defaults::apply_fx_defaults(
+            engine,
+            self.fx_defaults,
+            self.fx_defaults_reset,
+            self.fx_defaults_reset7,
+        );
         crate::render_opts_fx_rate::apply_fx_rate_match(engine, self.fx_rate_match);
         crate::render_opts_fx_rate::apply_fx_idle_skip(engine, self.fx_idle_skip);
         self.set_rotary(engine);
@@ -1609,6 +1623,12 @@ impl FirmwareOptions {
         }
         if self.fx_defaults {
             parts.push("fx-defaults".into());
+        }
+        if self.fx_defaults_reset {
+            parts.push("fx-defaults-reset".into());
+        }
+        if self.fx_defaults_reset7 {
+            parts.push("fx-defaults-reset7".into());
         }
         if !self.fx_rate_match {
             parts.push("legacy-fx-rate".into());

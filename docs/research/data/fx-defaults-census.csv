@@ -1,0 +1,9 @@
+word,chains,differ,differ_nonzero
+mod1_amount,2688,2676,164
+mod2_amount,2688,2672,377
+eq_mid_freq_hz,2688,507,507
+comp_amount,2688,2688,332
+delay_time_ms,2688,1565,1565
+delay_mix,2688,2674,382
+delay_feedback,2688,565,379
+reverb_mix,2688,2632,1302
