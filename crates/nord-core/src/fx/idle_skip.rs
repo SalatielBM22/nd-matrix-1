@@ -92,6 +92,9 @@ mod tests {
     #[test]
     fn a_sleeping_rack_returns_silence_and_resumes_from_its_state() {
         let mut fx = LayerFxChain::new(100.0);
+        // The timing windows of this test are those of an 8 kHz chain run natively (no converter).
+        fx.canon = None;
+        fx.sample_rate = 8_000.0;
         fx.set_idle_skip(true);
         assert!(fx.idle_skip());
         for n in 0..1000 {

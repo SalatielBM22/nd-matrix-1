@@ -25,6 +25,8 @@ import struct
 import sys
 from pathlib import Path
 
+import arm_layout as al
+
 LOAD_BASE = 0xC0000000
 TONE_TABLE = 0xC0228E58  # 9 case addresses, indexed by the stored drawbar value
 CASES = 9
@@ -78,7 +80,9 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - thin CLI
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("code")
     ns = ap.parse_args(argv)
-    for v, (g1, g2) in enumerate(tone_targets(Path(ns.code).read_bytes())):
+    code = Path(ns.code).read_bytes()
+    al.bind(code)  # v1.68: translate the module level v1.66 addresses (arm_layout)
+    for v, (g1, g2) in enumerate(tone_targets(code)):
         print(f"value {v}: G+0 = {g1:.7f}  G+1 = {g2:.7f}")
     return 0
 

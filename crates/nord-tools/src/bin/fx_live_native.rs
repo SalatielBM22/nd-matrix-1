@@ -64,7 +64,7 @@ fn render(
         }
         "rvbm" => {
             let ty = opt(args, "--ty", 8u8)?;
-            let mut fx = LayerFxChain::new(FRAME_RATE);
+            let mut fx = LayerFxChain::new_native(FRAME_RATE);
             fx.firmware_fx = FirmwareFx::OFF;
             fx.firmware_fx.reverb = true;
             fx.reverb_model = match ty {
@@ -83,7 +83,7 @@ fn render(
             }
         }
         "comp" => {
-            let mut fx = LayerFxChain::new(FRAME_RATE);
+            let mut fx = LayerFxChain::new_native(FRAME_RATE);
             fx.firmware_fx = FirmwareFx::OFF;
             fx.bypass_reverb = true;
             fx.firmware_fx.compressor = true;
@@ -101,7 +101,7 @@ fn render(
             }
         }
         "mod1" => {
-            let mut fx = LayerFxChain::new(FRAME_RATE);
+            let mut fx = LayerFxChain::new_native(FRAME_RATE);
             fx.firmware_fx = FirmwareFx::OFF;
             fx.bypass_reverb = true;
             fx.firmware_fx.mod1 = true;
@@ -116,7 +116,7 @@ fn render(
             }
         }
         "mod2" => {
-            let mut fx = LayerFxChain::new(FRAME_RATE);
+            let mut fx = LayerFxChain::new_native(FRAME_RATE);
             fx.firmware_fx = FirmwareFx::OFF;
             fx.bypass_reverb = true;
             fx.firmware_fx.mod2 = true;
@@ -129,7 +129,7 @@ fn render(
             }
         }
         "chor4" | "chor5" | "off" => {
-            let mut fx = LayerFxChain::new(FRAME_RATE);
+            let mut fx = LayerFxChain::new_native(FRAME_RATE);
             fx.firmware_fx = FirmwareFx::OFF;
             fx.bypass_reverb = true;
             if family != "off" {

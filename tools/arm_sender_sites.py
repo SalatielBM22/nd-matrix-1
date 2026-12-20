@@ -21,6 +21,7 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
+import arm_layout as al
 from arm_const_track import bl_target, iter_states
 
 # VERIFIED: docs/research/arm-param-messages.md s2 (`arm_dsp_link`, disassembly of both bodies):
@@ -82,7 +83,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("code", type=Path, help="bank0_CODE.bin (loaded at 0xC0000000)")
     ap.add_argument("--list", action="store_true", help="print every site")
     a = ap.parse_args(argv)
-    sites = find_sites(a.code.read_bytes())
+    code = a.code.read_bytes()
+    al.bind(code)  # v1.68: translate the module level v1.66 addresses (arm_layout)
+    sites = find_sites(code)
     info = summarise(sites)
     print(f"path 1 writer call sites: {info['sites']}  by chip: {info['by_chip']}")
     print(f"constant word1: {info['const_word1']}  pitch window hits: {info['window_hits']}")

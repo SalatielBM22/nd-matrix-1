@@ -1,5 +1,7 @@
 # OS version agnostic loading (v1.66 and v1.68)
 
+> **Update 2026-12-20:** the probe scripts of s4 are ported for v1.68 (table, translation and verification in [arm-probe-scripts-v168](arm-probe-scripts-v168.md)); follow-up PR 2 is done, PR 1 was done earlier (the sound bind reads `m.layout`).
+
 - **Checked:** 2026-12-07, against `origin/main` @ `d9ad27ce5`.
 - **Sources:** local files `.reference/Update Nord Stage 4 OS v1.68.zip` (7,213,093 B, sha256 `f5c82273869e615cc9ae346bcdd906a80d27aad47c8c4097de5fd354b0be39e7`, equal to the value recorded in [os-1-68-vs-1-66](os-1-68-vs-1-66.md); not downloaded again), `Update Nord Stage 4 OS v1.66.exe` (sha256 `bea7c3b8110b414f9ae5d6eeb4acaf2236f4d071bf761502645defba40b1c048`), the v1.44 to v1.64 zips; `target/fw_unpacked/` (v1.66) and `target/fw168/unpacked/` (v1.68) from `ns4 inspect --verify --unpack`; `tools/ns4_dsp_images.py`, `tools/fw_addr_map.py`, `tools/arm_bulk_tables.py`, `cargo test -p nord-core --lib`; [os-1-68-vs-1-66](os-1-68-vs-1-66.md), [arm-layout-discovery](arm-layout-discovery.md), [firmware-derived-data-inventory](firmware-derived-data-inventory.md), D294.
 - **Question:** which firmware-derived inputs of the Rust and Python code hold on OS v1.68, which are fixed to v1.66, and how should loading become independent of the OS version?
