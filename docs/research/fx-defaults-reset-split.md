@@ -19,7 +19,7 @@ The flag ran after the program load (`build_engine_at`: `apply_program`, then `F
 Reading (VERIFIED by the sweep, `fw_parity_sweep --variants fx_defaults,fx_defaults_reset,fx_defaults_reset7`, 0 NaN, 0 Inf, 0 new peaks over 1.0):
 
 - The preset reset of the seven words that are already the constructor default (D308) causes 53 of the 56 programs over the criterion. The `reverb_mix` word adds 3 programs over it; it changes the RMS of 261 programs by more than 0.05 dB, always small.
-- Vintage Vox J3 (A:84, the Vox clip): reset 2.16 dB RMS, reset7 2.25 dB RMS. The reverb word is not the cause of the Vox regression; the overwrite of the saved FX amounts is. Which of the seven words moves it was not separated (the per-word ablation needs one flag per word); the clip score itself was not re-run (the Part A slices are not on this machine, [firmware-parity-audit](firmware-parity-audit.md) s1).
+- Vintage Vox J3 (A:84, the Vox clip): reset 2.16 dB RMS, reset7 2.25 dB RMS. These are render levels: the overwrite of the saved FX amounts dominates the render change, but the audit's +1.13 is a hardware-clip band score that was not re-run, so the reverb word is not ruled out as part of it. Which of the seven words moves it was not separated (the per-word ablation needs one flag per word); the clip score itself was not re-run (the Part A slices are not on this machine, [firmware-parity-audit](firmware-parity-audit.md) s1).
 - The audit's "341 programs, 55 over" and this run's 380 and 56 differ (the sweep was re-run on today's `main`; the audit's exact counting was not reproduced, ASSUMED to be a movement threshold plus later default changes).
 
 ## 2. What the saved programs hold (`fx_defaults_census`)
@@ -46,10 +46,10 @@ Programs almost never save the table words: a recall always overwrites them, whi
 
 ## Implications
 
-- The audit's Vox +1.13 is a measurement of the old preset reset, not of the table words; `--fx-defaults-firmware` no longer carries it.
+- The audit's Vox +1.13 was measured with the old preset reset in the flag; `--fx-defaults-firmware` no longer carries that reset. How much of the +1.13 each word caused is not established (clip score not re-run).
 - A bare engine (no program) is the only place the flag acts: `reverb_mix` 0.15 to 0.299.
 
 ## Follow-ups
 
 1. Owner: decide whether a bare layer should start at `reverb_mix` 0.299 once the reverb level gap is closed (D308 follow-up 1).
-2. If the Vox clip is re-recorded or its slice recovered: per-word ablation of the seven words on A:84.
+2. If the Vox clip slice is recovered: clip-score ablation (8 words, 7 words, reverb only) on A:84; this is what closes the Vox criterion of bean ns4-3o4j.

@@ -2,18 +2,13 @@
 //! table, D101), in how many loaded FX chains of the 384 factory programs the saved value differs
 //! from it. CSV: `word,chains,differ,differ_nonzero`. Numbers only (D20, D128).
 use nord_core::cbin::{CbinFile, Ns4BackupArchive};
-use nord_tools::fx_defaults_census::{add_program, to_csv, WordCount};
+use nord_tools::fx_defaults_census::{add_program, parse_cli, to_csv, WordCount};
 use std::fs::File;
 
 fn main() -> Result<(), String> {
-    let a: Vec<String> = std::env::args().collect();
-    let path = a
-        .get(1)
-        .ok_or("usage: fx_defaults_census <backup.ns4b> [--out FILE]")?;
-    let out = match a.iter().position(|s| s == "--out") {
-        Some(i) => Some(a.get(i + 1).ok_or("--out needs a FILE")?.clone()),
-        None => None,
-    };
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let cli = parse_cli(&args)?;
+    let (path, out) = (&cli.backup, cli.out);
     let archive = Ns4BackupArchive::open(path).map_err(|e| e.to_string())?;
     let mut file = File::open(path).map_err(|e| e.to_string())?;
     let mut counts: Vec<WordCount> = Vec::new();

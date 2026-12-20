@@ -49,6 +49,34 @@ pub fn add_program(counts: &mut Vec<WordCount>, prog: &ProgramDecoded) {
     }
 }
 
+/// Command line of `fx_defaults_census`: the backup path and the optional `--out` file.
+#[derive(Debug, PartialEq)]
+pub struct Cli {
+    pub backup: String,
+    pub out: Option<String>,
+}
+
+/// Parses the arguments after the program name. A missing backup or a trailing `--out` is an error.
+pub fn parse_cli(args: &[String]) -> Result<Cli, String> {
+    const USAGE: &str = "usage: fx_defaults_census <backup.ns4b> [--out FILE]";
+    let mut backup = None;
+    let mut out = None;
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        if a == "--out" {
+            out = Some(it.next().ok_or("--out needs a FILE")?.clone());
+        } else if backup.is_none() && !a.starts_with("--") {
+            backup = Some(a.clone());
+        } else {
+            return Err(format!("unexpected argument '{a}'; {USAGE}"));
+        }
+    }
+    Ok(Cli {
+        backup: backup.ok_or(USAGE)?,
+        out,
+    })
+}
+
 /// The CSV of a census (`word,chains,differ,differ_nonzero`).
 pub fn to_csv(counts: &[WordCount]) -> String {
     let mut text = String::from("word,chains,differ,differ_nonzero\n");
@@ -72,6 +100,30 @@ mod tests {
         assert_eq!(counts.len(), 8);
         assert!(counts.iter().all(|n| n.chains > 0 && n.differ <= n.chains));
         assert!(counts.iter().all(|n| n.differ_nonzero <= n.differ));
+    }
+
+    fn args(v: &[&str]) -> Vec<String> {
+        v.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn cli_without_out_prints_to_stdout() {
+        let c = parse_cli(&args(&["b.ns4b"])).unwrap();
+        assert_eq!((c.backup.as_str(), c.out), ("b.ns4b", None));
+    }
+
+    #[test]
+    fn cli_with_out_file_keeps_it() {
+        let c = parse_cli(&args(&["b.ns4b", "--out", "x.csv"])).unwrap();
+        assert_eq!(c.out.as_deref(), Some("x.csv"));
+    }
+
+    #[test]
+    fn a_trailing_out_or_a_missing_backup_fails() {
+        assert!(parse_cli(&args(&["b.ns4b", "--out"])).is_err());
+        assert!(parse_cli(&args(&["--out"])).is_err());
+        assert!(parse_cli(&args(&[])).is_err());
+        assert!(parse_cli(&args(&["b.ns4b", "--bogus"])).is_err());
     }
 
     #[test]
