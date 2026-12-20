@@ -21,5 +21,5 @@
 | **`.ns4y`** | Nord Stage 4 Synth Preset file (541 bytes, `CBIN` tag `ns4y`, schema `0x00D0`). |
 | **`.nsmp4`** | Nord Sample Library 4 container (`CBIN` tag `nsmp`). |
 | **PolyBLEP** | *Polynomial Band-Limited Step*, an efficient time-domain anti-aliasing correction applied around waveform discontinuities (sawtooth resets and pulse edges). |
-| **Split Crossfade** | Smooth volume blending across any of the 3 keybed split points: `Off` (hard split), `Small` (±3 semitones / 6 st window), or `Large` (±6 semitones / 12 st window). |
+| **Split Crossfade** | Smooth volume blending across any of the 3 keybed split points: `Off` (hard split), `Small` (±6 semitones / 12 st window), or `Large` (±12 semitones / 24 st window; manual p.40). |
 | **ZDF** | *Zero-Delay Feedback* (Topology-Preserving Transform), a filter discretization technique that resolves the implicit feedback loop algebraically without a 1-sample delay. |

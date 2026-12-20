@@ -98,6 +98,8 @@ pub struct NdMatrix1Plugin {
     pub library_source: auto_library::LibrarySource,
     /// Opt-in live I/O bridge to the LLE layer (`lle_bridge`); off unless requested.
     pub lle: lle_bridge::LleBridge,
+    /// Output level of the last block, written by `process()` and read by the editor's meter.
+    pub meter: Arc<nord_gui::audio::AudioMeter>,
 }
 
 impl Default for NdMatrix1Plugin {
@@ -125,6 +127,7 @@ impl Default for NdMatrix1Plugin {
             library_served: None,
             library_source: auto_library::LibrarySource::Saved,
             lle: lle_bridge::LleBridge::off(),
+            meter: Arc::default(),
         }
     }
 }
@@ -204,11 +207,12 @@ impl Plugin for NdMatrix1Plugin {
     }
 
     fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Box<dyn Editor>> {
-        editor::create(
+        editor::create_with_meter(
             self.params.clone(),
             self.note_tx.clone(),
             self.load_tx.clone(),
             self.telemetry.clone(),
+            self.meter.clone(),
         )
     }
 
@@ -330,6 +334,13 @@ impl Plugin for NdMatrix1Plugin {
         // One snapshot per block for the editor (lock-free seqlock write, no allocation).
         self.engine.publish_telemetry();
         self.lle.end_block();
+        // Real output level for the editor meter (peak of the main outputs of this block).
+        let peak = buffer
+            .as_slice_immutable()
+            .iter()
+            .flat_map(|ch| ch.iter())
+            .fold(0.0f32, |m, v| m.max(v.abs()));
+        self.meter.record_peak(peak);
 
         ProcessStatus::Normal
     }
@@ -446,6 +457,12 @@ mod tests {
         }
         assert!(plugin.note_rx.is_empty(), "process() must drain the queue");
         assert!(peak > 0.0, "queued key press produced no audio");
+        // The editor meter shows the level of the last block (issue #968), not a stand-in.
+        let live = plugin.meter.live_peak();
+        assert!(
+            live > 0.0 && live <= peak,
+            "process() did not record the output peak ({live} vs {peak})"
+        );
         // The editor's lit keys and LEDs read this cell: process() must have published into it.
         let snap =
             nord_gui::telemetry::TelemetryHandle::from_cell(plugin.telemetry.clone()).latest();
