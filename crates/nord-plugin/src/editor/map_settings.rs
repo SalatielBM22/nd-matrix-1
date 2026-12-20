@@ -21,6 +21,10 @@ pub(super) fn map_settings(e: &SettingsEdit, out: &mut Vec<W>) -> bool {
         layer: r.row.layer,
         plain: r.to_plain(e.value),
     });
+    // A row with a second host parameter writes it too (Foot Switch SW A extension).
+    if let (Some(family), Some(plain)) = (r.row.ext, r.ext_plain(e.value)) {
+        out.push(W::global(family, plain));
+    }
     true
 }
 
@@ -86,13 +90,16 @@ mod tests {
             let known = map_settings(&edit(item.id, value), &mut out);
             match (known, ui_only_reason(item.id)) {
                 (true, None) => {
-                    assert_eq!(out.len(), 1, "{}", item.id);
-                    assert!(
-                        idx.contains(&out[0].host_id()),
-                        "{} writes unknown param {}",
-                        item.id,
-                        out[0].host_id()
-                    );
+                    let rows = if item.id == "pedal.6.fs_a" { 2 } else { 1 };
+                    assert_eq!(out.len(), rows, "{}", item.id);
+                    for w in &out {
+                        assert!(
+                            idx.contains(&w.host_id()),
+                            "{} writes unknown param {}",
+                            item.id,
+                            w.host_id()
+                        );
+                    }
                 }
                 (false, Some(why)) => assert!(!why.is_empty(), "{}", item.id),
                 (true, Some(_)) => panic!("{} is mapped but still allow-listed", item.id),
@@ -220,25 +227,16 @@ mod tests {
     fn foot_switch_a_choices_decode_to_the_engine_edit_function() {
         for i in 0..10 {
             let e = edit("pedal.6.fs_a", Value::Index(i));
-            let plain = mapped(&e)[0].plain as i32;
+            let writes = mapped(&e);
+            let (plain, ext) = (writes[0].plain as i32, writes[1].plain as i32);
+            assert_eq!(writes[1].family, "ped_foot_func_ext");
             let mut p = PedalBank::default();
             p.foot_func = IntParam::new("f", plain, IntRange::Linear { min: 0, max: 4 });
+            p.foot_func_ext = IntParam::new("x", ext, IntRange::Linear { min: 0, max: 5 });
             let mut host = Stage4Engine::new(48_000.0);
             p.sync_to_engine(&mut host);
             let mut standalone = Stage4Engine::new(48_000.0);
             assert!(e.apply(&mut standalone));
-            // Known gap: the standalone menu runs Pump, Mst Clk Tap, Synth Vibrato and Program
-            // Up / Down on SW A, the host parameter `ped_foot_func` cannot carry them (changing
-            // its range would break saved automation; an additive parameter needs a two
-            // parameter menu row), so the host stays Off there (`docs/OPEN-QUESTIONS.md`).
-            if (3..=7).contains(&i) {
-                assert_eq!(
-                    format!("{:?}", host.pedals.foot_switch),
-                    "Off",
-                    "choice {i}"
-                );
-                continue;
-            }
             assert_eq!(
                 format!("{:?}", host.pedals.foot_switch),
                 format!("{:?}", standalone.pedals.foot_switch),
