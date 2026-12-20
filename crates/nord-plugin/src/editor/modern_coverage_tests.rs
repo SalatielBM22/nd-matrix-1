@@ -30,7 +30,7 @@ const SINK_ROUTED: [(&str, &str); 6] = [
 ];
 
 /// Commands the modern GUI sends that have no host parameter, and why.
-const UI_ONLY: [(&str, &str); 14] = [
+const UI_ONLY: [(&str, &str); 12] = [
     (
         "Program::LayerInit",
         "Layer Init resets engine state (Init chip of the strips); no host parameter",
@@ -70,19 +70,18 @@ const UI_ONLY: [(&str, &str); 14] = [
         "Program::MasterBpm",
         "the tempo is the host transport (`Stage4Params::sync_to_engine`)",
     ),
-    (
-        "SetSynthDetune",
-        "legacy VA path (`synth_a.supersaw_detune`); no host parameter",
-    ),
-    (
-        "SetSynthFilterModel",
-        "legacy VA path (`synth_a.filter_model`); no host parameter",
-    ),
 ];
 
 /// `SynthParam`s the modern GUI sends that have no host parameter yet (the synth bank has no
-/// `synthx_octave`, `synthx_osc_env_attack` or `synthx_osc_env_decay`).
-const SYNTH_PARAM_UI_ONLY: [&str; 3] = ["Octave", "OscEnvAttack", "OscEnvDecay"];
+/// `synthx_octave`, `synthx_osc_env_attack`, `synthx_osc_env_decay`, per-layer detune or filter
+/// model; the last two were the legacy `SetSynthDetune` / `SetSynthFilterModel`, layer A only).
+const SYNTH_PARAM_UI_ONLY: [&str; 5] = [
+    "Octave",
+    "OscEnvAttack",
+    "OscEnvDecay",
+    "Detune",
+    "FilterModel",
+];
 
 const NESTED: [(&str, &str); 5] = [
     ("OrganEdit", "Organ"),

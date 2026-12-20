@@ -86,6 +86,8 @@ pub enum SynthParam {
     KbHold(bool),
     KbHoldExclude(bool),
     Octave(i8),
+    /// Super Saw / unison detune `0..=1` (the Modern UI Detune knob of the focused layer).
+    Detune(f32),
 }
 
 impl SynthParam {
@@ -164,6 +166,7 @@ impl SynthParam {
             P::KbHold(b) => l.perf.kb_hold = b,
             P::KbHoldExclude(b) => l.perf.kb_hold_exclude = b,
             P::Octave(o) => l.octave_offset = o.clamp(-3, 3),
+            P::Detune(d) => l.supersaw_detune = d.clamp(0.0, 1.0),
         }
     }
 }
@@ -283,6 +286,8 @@ mod tests {
     fn filter_params_reach_their_fields() {
         let mut l = fresh();
         SynthParam::FilterModel(FilterModel::HighPass).apply(&mut l);
+        SynthParam::Detune(2.0).apply(&mut l);
+        assert_eq!(l.supersaw_detune, 1.0, "detune clamps to 0..=1");
         SynthParam::KbTrack(9).apply(&mut l);
         SynthParam::FilterDrive(0.67).apply(&mut l);
         SynthParam::Resonance(0.9).apply(&mut l);

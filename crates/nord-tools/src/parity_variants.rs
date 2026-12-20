@@ -185,6 +185,18 @@ pub const VARIANTS: &[Variant] = &[
     v("fx_mod_fx_laws", "fx", &["--mod-fx-laws"], "VERIFIED"),
     v("fx_pump_clock_law", "fx", &["--pump-clock-law"], "VERIFIED"),
     v("fx_defaults", "fx", &["--fx-defaults-firmware"], "VERIFIED"),
+    v(
+        "fx_defaults_reset",
+        "fx",
+        &["--fx-defaults-reset-firmware"],
+        "ASSUMED", // ablation: reproduces the old overwrite of loaded programs (D347)
+    ),
+    v(
+        "fx_defaults_reset7",
+        "fx",
+        &["--fx-defaults-reset7-firmware"],
+        "ASSUMED", // ablation: as above without reverb_mix (D347)
+    ),
     v("fx_idle_skip", "fx", &["--fx-idle-skip"], "ASSUMED"),
     v("firmware_all", "global", &["--firmware-all"], "MIXED"),
 ];

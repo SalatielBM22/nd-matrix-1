@@ -14,11 +14,32 @@ use super::fw_defaults_table::FW_DEFAULTS;
 use super::LayerFxChain;
 
 impl LayerFxChain {
-    /// Sets every chain field of the table to the firmware default.
+    /// Sets every chain field of the table to the firmware default, unless a program was loaded
+    /// into this chain: a default must not overwrite saved program settings (bean ns4-3o4j).
+    /// The marker is part of `FxParams`, so a clipboard copy of the FX of a loaded layer also marks
+    /// the paste target as loaded (its amounts are a program's amounts).
     pub fn apply_firmware_defaults(&mut self) {
-        for &(field, v) in FW_DEFAULTS.iter() {
-            *self.default_field(field) = v;
+        if !self.program_loaded {
+            self.reset_to_firmware_defaults(true);
         }
+    }
+
+    /// Writes the table words regardless of a loaded program (the audit's preset reset);
+    /// `with_reverb` false skips `reverb_mix`.
+    pub fn reset_to_firmware_defaults(&mut self, with_reverb: bool) {
+        for &(field, v) in FW_DEFAULTS.iter() {
+            if with_reverb || field != "reverb_mix" {
+                *self.default_field(field) = v;
+            }
+        }
+    }
+
+    /// The current value of every field the table names, in table order (for censuses).
+    pub fn default_words(&mut self) -> Vec<(&'static str, f32)> {
+        FW_DEFAULTS
+            .iter()
+            .map(|&(field, _)| (field, *self.default_field(field)))
+            .collect()
     }
 
     /// Mutable access to the field a `FW_DEFAULTS` row names.
@@ -66,6 +87,29 @@ mod tests {
         assert_eq!(c.delay_feedback, base.delay_feedback);
         assert!((base.reverb_mix - 0.15).abs() < 1e-6);
         assert!((c.reverb_mix - 0.2992).abs() < 1e-3);
+    }
+
+    #[test]
+    fn a_loaded_chain_keeps_its_program_unless_reset() {
+        let mut c = LayerFxChain::new(48_000.0);
+        c.program_loaded = true;
+        c.mod1_amount = 0.9;
+        c.apply_firmware_defaults();
+        assert_eq!(c.mod1_amount, 0.9);
+        c.reset_to_firmware_defaults(false);
+        assert!((c.mod1_amount - 0.503937).abs() < 1e-5);
+        assert!((c.reverb_mix - 0.15).abs() < 1e-6, "reset7 keeps reverb");
+    }
+
+    #[test]
+    fn default_words_lists_the_table_fields_in_order() {
+        let mut c = LayerFxChain::new(48_000.0);
+        c.apply_firmware_defaults();
+        let w = c.default_words();
+        assert_eq!(w.len(), FW_DEFAULTS.len());
+        for (a, b) in w.iter().zip(FW_DEFAULTS.iter()) {
+            assert_eq!(a, b);
+        }
     }
 
     #[test]

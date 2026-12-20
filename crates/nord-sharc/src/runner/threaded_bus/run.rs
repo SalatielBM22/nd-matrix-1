@@ -252,6 +252,59 @@ mod tests {
     }
 
     #[test]
+    fn threaded_bus_routes_auxiliary_output_ports_to_node_ports() {
+        use crate::runner::audio_bus::tests::PortAdder;
+        use crate::runner::audio_bus::{BusNode, Dest, Frame, PortRoute, Route};
+        struct AuxSource {
+            aux: Vec<Frame>,
+        }
+        impl BusNode for AuxSource {
+            fn in_frames(&self) -> usize {
+                0
+            }
+            fn run_pass(&mut self, _: &[Frame]) -> Result<Vec<Frame>, String> {
+                self.aux = vec![[0.25, -0.5]];
+                Ok(vec![[1.0, -1.0]])
+            }
+            fn port_output(&self, port: u32) -> &[Frame] {
+                if port == 2 {
+                    &self.aux
+                } else {
+                    &[]
+                }
+            }
+        }
+        let nodes: Vec<Box<dyn BusNode + Send>> = vec![
+            Box::new(AuxSource { aux: Vec::new() }),
+            Box::new(PortAdder { port: 9 }),
+        ];
+        let routes = vec![
+            Route {
+                from: 0,
+                to: Dest::Node(1),
+                gain: 1.0,
+            },
+            Route {
+                from: 1,
+                to: Dest::Host,
+                gain: 1.0,
+            },
+        ];
+        let port_routes = [PortRoute {
+            from: 0,
+            from_port: 2,
+            to: Dest::NodePort { node: 1, port: 9 },
+            gain: 1.0,
+        }];
+        let mut bus =
+            ThreadedBus::new_with_port_routes(nodes, routes, &port_routes, Config::default())
+                .unwrap();
+        bus.run(2).unwrap();
+        assert_eq!(bus.host.left, vec![0.0, 1.25]);
+        assert_eq!(bus.host.right, vec![0.0, -1.5]);
+    }
+
+    #[test]
     fn the_host_sum_follows_route_order_and_skips_producers_that_did_not_run() {
         use super::super::config::Config;
         use crate::runner::audio_bus::tests::Counter;

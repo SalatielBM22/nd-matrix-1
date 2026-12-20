@@ -95,6 +95,11 @@ pub fn probe_commands() -> Vec<C> {
             model: OrganModel::Farfisa,
             b3_bass: true,
         }),
+        C::Organ(OrganEdit::LayerModel {
+            layer: 1,
+            model: OrganModel::Vox,
+            b3_bass: false,
+        }),
         C::Organ(OrganEdit::Scanner {
             layer: 1,
             mode: ScannerMode::V2,
@@ -131,6 +136,18 @@ pub fn probe_commands() -> Vec<C> {
         C::Piano(PianoEdit::Category(PianoCategory::Clav)),
         C::Piano(PianoEdit::Timbre(PianoTimbre::Mid)),
         C::Piano(PianoEdit::Touch(VelocityTouch::Light)),
+        C::Piano(PianoEdit::LayerCategory {
+            layer: 1,
+            category: PianoCategory::Digital,
+        }),
+        C::Piano(PianoEdit::LayerTimbre {
+            layer: 1,
+            timbre: PianoTimbre::Dyno1,
+        }),
+        C::Piano(PianoEdit::LayerTouch {
+            layer: 1,
+            touch: VelocityTouch::Light,
+        }),
         C::Piano(PianoEdit::StringRes(false)),
         C::Piano(PianoEdit::PedalNoise(true)),
         C::Piano(PianoEdit::SoftRelease { layer: 0, on: true }),
