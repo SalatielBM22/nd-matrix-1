@@ -95,6 +95,8 @@ impl AudioCallback {
         }
         let t2 = Instant::now();
         self.engine.publish_telemetry();
+        // Program Change in and Program Up / Down presses go to the UI thread (host-owned list).
+        self.engine.forward_host_requests();
         let t3 = Instant::now();
         let ns = |a: Instant, b: Instant| b.duration_since(a).as_nanos() as u64;
         self.meter.record(BlockSample {

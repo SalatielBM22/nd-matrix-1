@@ -6,9 +6,10 @@
 
 use super::*;
 
-/// Capacity of the outgoing MIDI ring buffer. ASSUMED: 256 events per drain interval is ample for
-/// one audio block; overflow drops the newest event and counts it in `MidiOutQueue::dropped`.
-pub const MIDI_OUT_CAPACITY: usize = 256;
+/// Capacity of the outgoing MIDI ring buffer. ASSUMED: 512 events per drain interval. It covers
+/// PANIC releasing every note of the three Extern layers and of the keyboard (4 * 128) in one
+/// call; overflow drops the newest event and counts it in `MidiOutQueue::dropped`.
+pub const MIDI_OUT_CAPACITY: usize = 512;
 const NO_NOTE: u8 = 0xFF;
 const VOLUME_UNSET: u8 = 0xFF;
 
@@ -134,8 +135,11 @@ pub struct ExternLayer {
     pub cc_numbers: [u8; 2],
     /// Their values (Synth display CC VAL dials).
     pub cc_values: [u8; 2],
-    pub bank_msb: u8,
-    pub bank_lsb: u8,
+    /// Bank Select MSB sent with the Program Change; `None` = "--" (Off, the default, manual
+    /// p.64): no CC0 is transmitted.
+    pub bank_msb: Option<u8>,
+    /// Bank Select LSB, `None` = "--" (Off, the default): no CC32 is transmitted.
+    pub bank_lsb: Option<u8>,
     pub program: u8,
     /// "Send On Load" (default Off).
     pub send_on_load: bool,
@@ -149,8 +153,8 @@ impl ExternLayer {
             octave_shift: 0,
             cc_numbers: [2, 2],
             cc_values: [0, 0],
-            bank_msb: 0,
-            bank_lsb: 0,
+            bank_msb: None,
+            bank_lsb: None,
             program: 0,
             send_on_load: false,
         }
@@ -272,16 +276,23 @@ impl Stage4Engine {
 
     fn extern_send_program(&mut self, i: usize) {
         let l = self.extern_out.layers[i];
-        self.extern_emit(i, |ch| {
-            MidiOut::control_change(ch, cc::BANK_SELECT_MSB, l.bank_msb)
-        });
-        self.extern_emit(i, |ch| {
-            MidiOut::control_change(ch, cc::BANK_SELECT_LSB, l.bank_lsb)
-        });
+        if let Some(msb) = l.bank_msb {
+            self.extern_emit(i, |ch| {
+                MidiOut::control_change(ch, cc::BANK_SELECT_MSB, msb)
+            });
+        }
+        if let Some(lsb) = l.bank_lsb {
+            self.extern_emit(i, |ch| {
+                MidiOut::control_change(ch, cc::BANK_SELECT_LSB, lsb)
+            });
+        }
         self.extern_emit(i, |ch| MidiOut::program_change(ch, l.program));
     }
 
-    /// "Send On Load": transmits stored bank/program, CC values and volume for layers with it on.
+    /// "Send On Load": transmits the Extern layers' bank/program, CC values and volume for layers
+    /// with it on. Called by `apply_program` only (a Preset Library section load does not send).
+    /// `ASSUMED`: the values are the engine's current Extern settings; a program's own stored
+    /// Extern block is not decoded yet (`docs/OPEN-QUESTIONS.md`).
     pub fn extern_send_on_load(&mut self) {
         for i in 0..3 {
             let l = self.extern_out.layers[i];
@@ -295,7 +306,7 @@ impl Stage4Engine {
             }
             let vol = self.extern_volume(i);
             self.extern_out.last_volume[i] = vol;
-            self.extern_emit(i, |ch| MidiOut::control_change(ch, cc::MASTER_LEVEL, vol));
+            self.extern_emit(i, |ch| MidiOut::control_change(ch, cc::VOLUME, vol));
         }
     }
 
@@ -317,7 +328,7 @@ impl Stage4Engine {
             let vol = self.extern_volume(i);
             let last = std::mem::replace(&mut self.extern_out.last_volume[i], vol);
             if last != VOLUME_UNSET && last != vol {
-                self.extern_emit(i, |ch| MidiOut::control_change(ch, cc::MASTER_LEVEL, vol));
+                self.extern_emit(i, |ch| MidiOut::control_change(ch, cc::VOLUME, vol));
             }
         }
     }

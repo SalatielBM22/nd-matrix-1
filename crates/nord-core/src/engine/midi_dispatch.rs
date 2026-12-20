@@ -138,10 +138,24 @@ impl Stage4Engine {
                         self.triple_pedal(TripleUnit::Tp2, TriplePedal::Middle, value)
                     }
                     cc::SOFT_PEDAL => self.triple_pedal(TripleUnit::Tp2, TriplePedal::Left, value),
+                    cc::VOLUME => {
+                        // Volume pedal of the Dev group (manual p.62): scales the master mix
+                        // like a swell pedal set to Volume. `ASSUMED`: no further law known.
+                        self.pedals.volume = norm;
+                        self.extern_forward_device(ExternDevice::VolumePedal, value);
+                    }
                     cc::SYNTH_FILTER_CUTOFF => {
                         for m in &mut self.synth_cutoff_morph {
                             m.base = norm;
                         }
+                    }
+                    cc::SYNTH_FILTER_RESONANCE => {
+                        for m in &mut self.synth_morph {
+                            m.resonance.base = norm;
+                        }
+                        self.synth_a.resonance = norm;
+                        self.synth_b.resonance = norm;
+                        self.synth_c.resonance = norm;
                     }
                     cc::ROTARY_SPEED => {
                         let spd = if value >= 64 {
@@ -152,8 +166,15 @@ impl Stage4Engine {
                         self.organ_a.rotary_speed = spd;
                         self.organ_b.rotary_speed = spd;
                     }
-                    cc::LAYER_SCENE_II => {
+                    cc::LAYER_SCENE => {
                         self.scene.scene_2_active = value >= 64;
+                    }
+                    cc::MOD1_AMOUNT => {
+                        // `ASSUMED`: every layer's Mod 1. The manual edits one Mod 1 set per FX-focused layer
+                        // (CC31); the engine has no FX focus state to select it by yet.
+                        for chain in self.fx_chains.iter_mut() {
+                            chain.mod1_amount = norm;
+                        }
                     }
                     cc::MASTER_COMPRESSOR => {
                         self.master_bus.compressor_amount = norm;

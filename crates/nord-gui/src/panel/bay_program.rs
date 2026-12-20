@@ -9,6 +9,7 @@ pub mod clock;
 pub mod edited;
 pub mod frame;
 pub mod fw_messages;
+pub mod host_requests;
 pub mod import;
 pub mod list;
 pub mod menu_actions;
