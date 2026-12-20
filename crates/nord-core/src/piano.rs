@@ -10,14 +10,20 @@ use std::f32::consts::TAU;
 use std::path::Path;
 use std::sync::Arc;
 
-/// Stroke cache key of an SFZ load: sample path, root key, loop mode and loop opcodes.
+/// Stroke cache key of an SFZ load: sample path, root key, loop mode, loop opcodes, `offset`
+/// (frames) and `volume` (centi-dB).
 type SfzStrokeKey = (
     String,
     u8,
     Option<sfz::LoopMode>,
     Option<usize>,
     Option<usize>,
+    usize,
+    i32,
 );
+
+/// Largest sample file `from_sfz_path` reads (1 GiB).
+const MAX_SAMPLE_FILE_BYTES: u64 = 1 << 30;
 
 pub mod category;
 pub mod downstream;
@@ -36,6 +42,7 @@ pub mod touch_curve;
 pub mod velocity_curve;
 pub mod velocity_level;
 
+mod audio_decode;
 #[cfg(test)]
 mod bus_gap;
 mod extra_voice;
@@ -49,6 +56,9 @@ mod pedal_restrike;
 mod pedal_voices;
 mod sample_loop;
 mod sfz;
+#[cfg(test)]
+mod sfz_bank;
+mod sfz_cc;
 mod slew_voice;
 mod soft_pedal;
 mod tail_fade;
@@ -121,6 +131,11 @@ pub struct LoadedPianoStroke {
     /// `true` when `pcm` holds the integer samples of a CNSP decode (`y / 8192`), so the hardware
     /// integer MAC applies (`SampleInterp::SmpQ31Hw`); `false` for float WAV / SFZ material.
     pub integer_pcm: bool,
+    /// First frame a voice plays (SFZ `offset`): the sample stays shared, the voice starts here.
+    /// `0` for every non-SFZ stroke.
+    pub start_frame: usize,
+    /// Linear gain of the stroke (SFZ `volume`); `1.0` for every non-SFZ stroke.
+    pub gain: f32,
 }
 
 /// Multi-velocity and key-off release zone descriptor for `.npno` and SFZ/WAV multisample instruments.
@@ -188,6 +203,8 @@ impl NpnoSound {
                 loop_end: s.loop_end.map(|x| x as usize),
                 loop_decay: s.loop_decay,
                 integer_pcm: true,
+                start_frame: 0,
+                gain: 1.0,
             });
             meta.push((idx, s.root_key, s.stroke_kind, s.vel_low));
         }
@@ -320,6 +337,8 @@ impl NpnoSound {
             loop_end: None,
             loop_decay: 0,
             integer_pcm: false,
+            start_frame: 0,
+            gain: 1.0,
         };
         let strokes = vec![stroke];
         let stroke_by_key = [Some(0); 128];
@@ -352,6 +371,8 @@ impl NpnoSound {
         let mut strokes: Vec<LoadedPianoStroke> = Vec::new();
         let mut zones: Vec<PianoSampleZone> = Vec::new();
         let mut cache: HashMap<SfzStrokeKey, usize> = HashMap::new();
+        let mut pcm_cache: HashMap<String, (f32, Arc<[f32]>)> = HashMap::new();
+        let mut total_frames = 0usize;
         let mut key_map = [60u8; 128];
         let mut tuning_cents = [0i8; 128];
         let mut stroke_by_key = [None; 128];
@@ -371,19 +392,40 @@ impl NpnoSound {
                 reg.loop_mode,
                 reg.loop_start,
                 reg.loop_end,
+                reg.offset,
+                (reg.volume_db * 100.0).round() as i32,
             );
             let stroke_idx = if let Some(&idx) = cache.get(&cache_key) {
                 idx
             } else {
-                let wav_bytes = load_sample(&full_path)?;
-                let (sample_rate, pcm) = parse_wav_mono(&wav_bytes)?;
+                // One decode per file: regions that only differ by `offset` / `volume` (Accurate
+                // Salamander reuses a file for up to three keys) share the sample buffer.
+                let (sample_rate, pcm) = match pcm_cache.get(&full_path) {
+                    Some(hit) => hit.clone(),
+                    None => {
+                        let wav_bytes = load_sample(&full_path)?;
+                        let (rate, pcm) = audio_decode::parse_audio_mono(&wav_bytes)?;
+                        total_frames = total_frames.saturating_add(pcm.len());
+                        if total_frames > audio_decode::MAX_BANK_FRAMES {
+                            return Err(format!(
+                                "SFZ bank decodes to more than {} frames (memory cap)",
+                                audio_decode::MAX_BANK_FRAMES
+                            ));
+                        }
+                        let entry: (f32, Arc<[f32]>) = (rate, pcm.into());
+                        pcm_cache.insert(full_path.clone(), entry.clone());
+                        entry
+                    }
+                };
                 // SFZ loops only for `loop_mode=loop_continuous|loop_sustain` (`sfz.rs`).
                 let points = reg.loop_points(pcm.len());
                 let idx = strokes.len();
                 strokes.push(LoadedPianoStroke {
                     root_key: reg.root_key,
                     sample_rate,
-                    pcm: pcm.into(),
+                    start_frame: reg.offset.min(pcm.len().saturating_sub(1)),
+                    gain: reg.gain(),
+                    pcm,
                     pcm_right: None,
                     loop_start: points.map(|p| p.0),
                     loop_end: points.map(|p| p.1),
@@ -433,7 +475,7 @@ impl NpnoSound {
         })
     }
 
-    /// Loads an SFZ file and its referenced WAV multisamples from disk into RAM.
+    /// Loads an SFZ file and its referenced WAV or FLAC multisamples from disk into RAM.
     pub fn from_sfz_path(sfz_path: &Path) -> Result<Self, String> {
         let text = std::fs::read_to_string(sfz_path)
             .map_err(|e| format!("failed to read SFZ {}: {e}", sfz_path.display()))?;
@@ -444,8 +486,24 @@ impl NpnoSound {
             .unwrap_or("SFZ Piano");
         Self::from_sfz_str(name, &text, |rel| {
             let normalized = rel.replace('\\', "/");
+            // `join` replaces the base for an absolute path, and a UNC path (`\\host\share`)
+            // would make `metadata` contact that host. `..` stays (Salamander needs it).
+            if is_absolute_sample_path(&normalized) {
+                return Err(format!("sample path {rel:?} must be relative"));
+            }
             let full = base_dir.join(normalized);
-            std::fs::read(&full).map_err(|e| format!("failed to read WAV {}: {e}", full.display()))
+            // A sample is a regular file of sane size: not a device or FIFO (`/dev/zero` never
+            // ends) and not a multi-GiB file that would exhaust memory.
+            let meta = std::fs::metadata(&full)
+                .map_err(|e| format!("failed to read sample {}: {e}", full.display()))?;
+            if !meta.is_file() || meta.len() > MAX_SAMPLE_FILE_BYTES {
+                return Err(format!(
+                    "sample {} is not a regular file under 1 GiB",
+                    full.display()
+                ));
+            }
+            std::fs::read(&full)
+                .map_err(|e| format!("failed to read sample {}: {e}", full.display()))
         })
     }
 
@@ -538,6 +596,12 @@ pub fn parse_wav_mono(bytes: &[u8]) -> Result<(f32, Vec<f32>), String> {
             channels = u16::from_le_bytes(chunk[2..4].try_into().unwrap());
             sample_rate = u32::from_le_bytes(chunk[4..8].try_into().unwrap());
             bits_per_sample = u16::from_le_bytes(chunk[14..16].try_into().unwrap());
+            // WAVE_FORMAT_EXTENSIBLE (0xFFFE, written by most DAWs for 24-bit files, Accurate
+            // Salamander V6.2e WAV among them): the real tag is the first two bytes of the
+            // sub-format GUID at offset 24 of the `fmt ` chunk.
+            if format_tag == 0xFFFE && chunk.len() >= 26 {
+                format_tag = u16::from_le_bytes(chunk[24..26].try_into().unwrap());
+            }
         } else if id == b"data" {
             data_slice = Some(chunk);
         }
@@ -557,6 +621,12 @@ pub fn parse_wav_mono(bytes: &[u8]) -> Result<(f32, Vec<f32>), String> {
     }
     let frame_bytes = ch * bytes_per_sample;
     let frame_count = data.len() / frame_bytes;
+    if frame_count > audio_decode::MAX_FILE_FRAMES {
+        return Err(format!(
+            "WAV longer than {} frames (decoded size cap)",
+            audio_decode::MAX_FILE_FRAMES
+        ));
+    }
     let mut out = Vec::with_capacity(frame_count);
 
     for frame in 0..frame_count {
@@ -576,7 +646,18 @@ pub fn parse_wav_mono(bytes: &[u8]) -> Result<(f32, Vec<f32>), String> {
                     (raw as f32) / 8_388_608.0
                 }
                 (3, 32) => {
-                    f32::from_le_bytes([data[off], data[off + 1], data[off + 2], data[off + 3]])
+                    let v = f32::from_le_bytes([
+                        data[off],
+                        data[off + 1],
+                        data[off + 2],
+                        data[off + 3],
+                    ]);
+                    // NaN would survive `clamp`; a non-finite sample is silence.
+                    if v.is_finite() {
+                        v
+                    } else {
+                        0.0
+                    }
                 }
                 _ => {
                     return Err(format!(
@@ -590,6 +671,17 @@ pub fn parse_wav_mono(bytes: &[u8]) -> Result<(f32, Vec<f32>), String> {
     }
 
     Ok((sample_rate as f32, out))
+}
+
+/// True for a rooted path (`/x`, `\\x`, UNC after `\`→`/`), a drive prefix (`C:x`) or an OS prefix.
+fn is_absolute_sample_path(p: &str) -> bool {
+    let b = p.as_bytes();
+    p.starts_with('/')
+        || (b.len() >= 2 && b[1] == b':' && b[0].is_ascii_alphabetic())
+        || Path::new(p).has_root()
+        || Path::new(p)
+            .components()
+            .any(|c| matches!(c, std::path::Component::Prefix(_)))
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -962,6 +1054,12 @@ impl PianoLayer {
             (None, 0.0, false)
         };
 
+        // SFZ `offset`: the voice starts at the stroke's first frame (`volume` is applied per
+        // sample in `sample_stroke_stereo_at`).
+        let start_frame = stroke_idx
+            .and_then(|i| self.sound.as_ref()?.strokes.get(i))
+            .map_or(0.0, |st| st.start_frame as f64);
+
         // Smoothly damp any previous sustaining instance of the same note rather than hard-cutting
         // mid-wave; pedal-held instances stay under `firmware_pedal_restrike`.
         self.damp_previous_instances(note);
@@ -1010,8 +1108,8 @@ impl PianoLayer {
             env: 1.0,
             gain: gain.clamp(0.0, 1.0),
             stroke_idx,
-            sample_pos: 0.0,
-            sample_pos_detune: 0.0,
+            sample_pos: start_frame,
+            sample_pos_detune: start_frame,
             sample_step,
             sample_step_detune: sample_step * detune_ratio,
             extra: false,
@@ -1022,10 +1120,10 @@ impl PianoLayer {
     fn spawn_release_sample(&mut self, note: u8, velocity: u8, amp: f32, gain: f32) {
         let effective_note =
             (i32::from(note) + i32::from(self.octave_shift.clamp(-2, 2)) * 12).clamp(0, 127) as u8;
-        let Some((rel_idx, cents, st_sr, root)) = self.sound.as_ref().and_then(|snd| {
+        let Some((rel_idx, cents, st_sr, root, rel_start)) = self.sound.as_ref().and_then(|snd| {
             let (idx, c) = snd.select_stroke(effective_note, velocity, true)?;
             let st = snd.strokes.get(idx)?;
-            Some((idx, c, st.sample_rate, st.root_key))
+            Some((idx, c, st.sample_rate, st.root_key, st.start_frame as f64))
         }) else {
             return;
         };
@@ -1075,8 +1173,8 @@ impl PianoLayer {
             env: 1.0,
             gain,
             stroke_idx: Some(rel_idx),
-            sample_pos: 0.0,
-            sample_pos_detune: 0.0,
+            sample_pos: rel_start,
+            sample_pos_detune: rel_start,
             sample_step: step,
             sample_step_detune: step,
             extra: false,
@@ -1251,8 +1349,15 @@ impl PianoLayer {
             SampleInterp::SmpQ31Hw if stroke.integer_pcm => kernel.interpolate_hw(pcm, p),
             SampleInterp::SmpQ31Hw => kernel.interpolate(pcm, p),
         };
-        let l = at(&stroke.pcm)?;
-        let r = stroke.pcm_right.as_deref().and_then(at).unwrap_or(l);
+        // SFZ `volume` is a property of the stroke played, not of the note's excitation, so a
+        // key-up voice gets its own stroke's gain and not the attack's (`1.0` for non-SFZ strokes).
+        let sg = stroke.gain;
+        let l = at(&stroke.pcm)? * sg;
+        let r = stroke
+            .pcm_right
+            .as_deref()
+            .and_then(at)
+            .map_or(l, |r| r * sg);
         *pos = p + step;
         if let (Some(ls), Some(le)) = (stroke.loop_start, stroke.loop_end) {
             // Firmware loop (issue #640): wrap by the loop length at the loop end, never end.

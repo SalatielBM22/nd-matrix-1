@@ -152,6 +152,7 @@ impl BackupLibraryState {
                         format!("{slot_lbl}: {sound_name} ({zones} decoded zones)");
                 }
                 LibraryLoadOutcome::Error(err) => {
+                    self.load_errors.push(err.clone());
                     self.error_message = Some(err);
                 }
             }
@@ -218,6 +219,25 @@ mod tests {
         lib.poll_results(&mut panel, &audio);
         assert_eq!(lib.pending_jobs, 0);
         assert_eq!(lib.error_message.as_deref(), Some("boom"));
+    }
+
+    #[test]
+    fn an_error_followed_by_a_success_in_one_poll_stays_queued_for_the_ui() {
+        let mut lib = BackupLibraryState::new();
+        let (audio, _rx) = AudioHandle::new();
+        let mut panel = Stage4PanelState::default();
+        lib.pending_jobs = 2;
+        let _ = lib
+            .result_tx
+            .send(LibraryLoadOutcome::Error("missing sample".to_string()));
+        let _ = lib.result_tx.send(piano_outcome("loose.npno", false, None));
+        lib.poll_results(&mut panel, &audio);
+        assert_eq!(lib.error_message, None, "the success cleared the message");
+        assert_eq!(
+            lib.load_errors,
+            ["missing sample"],
+            "the queue keeps the error"
+        );
     }
 
     #[test]
