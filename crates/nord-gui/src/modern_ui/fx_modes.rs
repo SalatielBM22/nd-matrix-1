@@ -15,7 +15,7 @@
 //! ASSUMED: the manual (p.48) describes the gestures, not these tabs; this carries the classic
 //! panel's behaviour onto them. Leaving a tab keeps the copied values (as the classic toggle does).
 
-use crate::audio::{AudioCommand, AudioHandle, FxEdit, FxFlag};
+use crate::audio::{AudioCommand, AudioHandle, FxEdit, FxFlag, FX_SLOTS};
 use crate::modern_ui::fx_focus::modern_fx_slot;
 use crate::panel::ui_state::fx::{FocusSection, Unit};
 use crate::panel::Stage4PanelState;
@@ -38,15 +38,16 @@ pub fn rack_slots(fx_focus: usize, piano_b: bool) -> std::ops::Range<usize> {
     }
 }
 
-/// `true` when every rack the tab drives is on.
+/// `true` when the Layer Effects section is on: every rack is on.
 pub fn racks_on(state: &Stage4PanelState) -> bool {
-    rack_slots(state.fx_focus, state.fx_ui.piano_b).all(|s| state.fx_ui.chains[s].rack_on)
+    (0..FX_SLOTS).all(|s| state.fx_ui.chains[s].rack_on)
 }
 
-/// Power button of the tab: sets every rack it drives to `on`. Returns the edits to send.
+/// ON button of the Layer Effects section: manual p.10 says it "bypasses all effects", so it sets
+/// every rack (all six chains), not only the tab in view. Returns the edits to send (issue #967:
+/// switching one tab off left the other layers' reverb sounding).
 pub fn set_racks(state: &mut Stage4PanelState, on: bool) -> Vec<FxEdit> {
-    let slots = rack_slots(state.fx_focus, state.fx_ui.piano_b);
-    slots
+    (0..FX_SLOTS)
         .map(|s| {
             state.fx_ui.chains[s].rack_on = on;
             FxEdit::Flag {
@@ -240,20 +241,26 @@ mod tests {
     }
 
     #[test]
-    fn power_button_drives_the_racks_of_the_tab() {
-        let mut s = Stage4PanelState {
-            fx_focus: TAB_GRP_S,
-            ..Default::default()
-        };
-        let e = set_racks(&mut s, false);
-        assert_eq!(e.len(), 3);
+    fn power_button_bypasses_every_rack_whatever_the_tab() {
+        for tab in [0, 1, TAB_GLB, TAB_GRP_P, TAB_GRP_S] {
+            let mut s = Stage4PanelState {
+                fx_focus: tab,
+                ..Default::default()
+            };
+            let e = set_racks(&mut s, false);
+            assert_eq!(e.len(), FX_SLOTS, "tab {tab}");
+            assert!(!racks_on(&s));
+            assert!(s.fx_ui.chains.iter().all(|c| !c.rack_on), "tab {tab}");
+            set_racks(&mut s, true);
+            assert!(racks_on(&s) && s.fx_ui.chains.iter().all(|c| c.rack_on));
+        }
+    }
+
+    #[test]
+    fn one_bypassed_rack_means_the_section_reads_as_off() {
+        let mut s = Stage4PanelState::default();
+        s.fx_ui.chains[4].rack_on = false;
         assert!(!racks_on(&s));
-        assert!(s.fx_ui.chains[3..6].iter().all(|c| !c.rack_on));
-        assert!(s.fx_ui.chains[0..3].iter().all(|c| c.rack_on));
-        s.fx_focus = 1;
-        assert!(racks_on(&s), "Piano rack untouched");
-        s.fx_focus = TAB_GLB;
-        assert!(!racks_on(&s), "Glb is on only when all six are");
     }
 
     #[test]
