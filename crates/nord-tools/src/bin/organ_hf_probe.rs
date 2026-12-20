@@ -63,6 +63,14 @@ fn apply(e: &mut Stage4Engine, o: &Off) {
     }
 }
 
+/// `--off LIST` of the command line; a trailing `--off` without a list is an error, not a baseline.
+fn off_arg(args: &[String]) -> Result<Off, String> {
+    match args.iter().position(|a| a == "--off") {
+        Some(i) => parse_off(args.get(i + 1).ok_or("--off needs a stage list")?),
+        None => Ok(Off::default()),
+    }
+}
+
 fn main() -> Result<(), String> {
     let args: Vec<String> = std::env::args().collect();
     if args.len() < 4 {
@@ -71,10 +79,7 @@ fn main() -> Result<(), String> {
                 .into(),
         );
     }
-    let off = match args.iter().position(|a| a == "--off") {
-        Some(i) => parse_off(args.get(i + 1).map_or("", String::as_str))?,
-        None => Off::default(),
-    };
+    let off = off_arg(&args)?;
     let archive = nord_core::cbin::Ns4BackupArchive::open(&args[2]).map_err(|e| e.to_string())?;
     let mut file = fs::File::open(&args[2]).map_err(|e| e.to_string())?;
     let mut engine = Stage4Engine::new(RATE);
@@ -117,6 +122,21 @@ mod tests {
         assert!(o.click && o.fx && !o.perc && !o.rotary && !o.crosstalk);
         assert_eq!(parse_off("").unwrap(), Off::default());
         assert!(parse_off("bogus").is_err());
+    }
+
+    #[test]
+    fn a_trailing_off_without_a_list_is_rejected() {
+        let a = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert!(off_arg(&a(&["p", "e", "b", "o.wav", "--off"])).is_err());
+        assert_eq!(
+            off_arg(&a(&["p", "e", "b", "o.wav"])).unwrap(),
+            Off::default()
+        );
+        assert!(
+            off_arg(&a(&["p", "e", "b", "o", "--off", "fx"]))
+                .unwrap()
+                .fx
+        );
     }
 
     #[test]
