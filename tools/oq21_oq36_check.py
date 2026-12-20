@@ -16,9 +16,12 @@ import math
 import struct
 from pathlib import Path
 
+# VERIFIED: OS v1.66 ARM0 load base (docs/research/arm-dsp-protocol.md; pools hold 0xC0xxxxxx).
 LOAD_BASE = 0xC000_0000
 
-# VERIFIED: v1.66 bank0_CODE.bin offsets (docs/research/oq21-oq36-verification.md)
+# VERIFIED: bank0_CODE.bin@0x2F730C (OS v1.66), checked by `tools/oq21_oq36_check.py` + v1.68 exact
+# 9,216 B match at 0x2F76AC (+0x3A0); 3 groups x 6 rows x 128 f32 = 9,216 B, 512 B/row, all finite,
+# bounded by row -1 (-2.739971..28.0) and row 18 (0.1..10.0).
 BIQUAD_OFFSET_V166 = 0x2F730C
 BIQUAD_GROUPS = 3
 BIQUAD_ROWS_PER_GROUP = 6
@@ -26,10 +29,15 @@ BIQUAD_COLS = 128
 BIQUAD_SIZE_BYTES = BIQUAD_GROUPS * BIQUAD_ROWS_PER_GROUP * BIQUAD_COLS * 4  # 9,216 bytes
 BIQUAD_ROW_BYTES = BIQUAD_COLS * 4  # 512 bytes
 
+# VERIFIED: bank0_CODE.bin@0x2AE5B4 (OS v1.66), checked by `tools/oq21_oq36_check.py` + v1.68 exact
+# 76 B match at 0x2AE91C (+0x368); 19 f32 matching 10^((i-12)/20), max abs error 9.238e-07.
 STAGE_GAIN_OFFSET_V166 = 0x2AE5B4
 STAGE_GAIN_LEN = 19
 STAGE_GAIN_SIZE_BYTES = STAGE_GAIN_LEN * 4  # 76 bytes
 
+# VERIFIED: PNO/FX DM word & system byte addresses scanned statically for OQ36
+# (docs/research/pump-clock-writer.md, docs/research/pump-dsp-source.md); checked by
+# `tools/oq21_oq36_check.py --pno-dir target/PNO`.
 DEFAULT_PNO_TARGETS = (
     0xB03F9,
     0x282C0FE4,
@@ -41,6 +49,8 @@ DEFAULT_PNO_TARGETS = (
     0x283008D0,
 )
 
+# VERIFIED: OQ21 v1.66 ARM literal-pool targets (row bases, gain table, sender 0xC01BE108);
+# checked by `tools/oq21_oq36_check.py` (1 hit each for 0xC02F730C and 0xC01BE108, 0 for the rest).
 DEFAULT_LITERAL_TARGETS = (
     0xC02F730C,
     0xC02F750C,
@@ -51,6 +61,8 @@ DEFAULT_LITERAL_TARGETS = (
     0xC01BE108,
 )
 
+# VERIFIED: row order A, B, A', B', C, C' within each 6-row group (docs/research/fx-eq-words.md s5;
+# matches the 6 stack slots [sp+0x1C, 0x20, 0x18, 0x14, 0x10, 0x0C] in 0xC01BE108).
 ROW_NAMES = ("A", "B", "A'", "B'", "C", "C'")
 
 

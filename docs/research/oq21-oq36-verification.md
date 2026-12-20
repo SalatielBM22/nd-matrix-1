@@ -89,6 +89,56 @@
 
 ---
 
+## 3. Reproduce commands & observed output
+
+Raw firmware images are git-ignored (D20, D128), so `tools/tests/test_oq21_oq36_check.py` exercises the parser logic on synthetic in-memory fixtures. The binary claims above were verified locally with:
+
+```powershell
+uv run python -I tools/oq21_oq36_check.py C:\dev\nord-stage-4-emulator\target\fw_unpacked\bank0_CODE.bin --v168 C:\dev\nord-stage-4-emulator\target\fw168\unpacked\bank0_CODE.bin --pno-dir C:\dev\nord-stage-4-emulator\target\PNO
+```
+
+Observed output:
+
+```text
+biquad table: offset=0x2f730c end=0x2f970c size=9216 finite=True
+  row -1 minmax: (-2.739971160888672, 28.0)
+  row 18 minmax: (0.10000000149011612, 10.0)
+  lit 0xc02f730c: 1 hits ['0xc01bf094']
+  lit 0xc02f750c: 0 hits []
+  lit 0xc02f770c: 0 hits []
+  lit 0xc02f7f0c: 0 hits []
+  lit 0xc02f8b0c: 0 hits []
+  lit 0xc02ae5b4: 0 hits []
+  lit 0xc01be108: 1 hits ['0xc01eebbc']
+stage gain table: offset=0x2ae5b4 size=76 i0=0.251189 i12=1.000000 i18=1.995262 max_abs_err=9.238e-07
+v1.68 biquad match: 0x2f76ac (delta +0x3a0)
+v1.68 stage gain match: 0x2ae91c (delta +0x368)
+pno core1_l2.bin: 0 hits []
+pno core2_l2.bin: 0 hits []
+pno core1_sram.bin: 1 hits [('0xb0164', '0x2c0588')]
+pno core2_sram.bin: 0 hits []
+```
+
+```powershell
+uv run python -I tools/arm_pump_clock.py live C:\dev\nord-stage-4-emulator\target\PNO\core1_sram.bin C:\dev\nord-stage-4-emulator\target\release\sharc-live.exe
+```
+
+Observed output:
+
+```text
+R1 0x7f step/pass 0.0 model 0
+R1 0x80 step/pass 0.0 model 0
+R1 0x17f step/pass 1.0 model 1
+R1 0x180 step/pass 1.0 model 1
+R1 0x200 step/pass 2.0 model 2
+R1 0x32bc1c step/pass 12988.0 model 12988
+R1 0x3051a1 step/pass 12369.0 model 12369
+R1 0x50880d step/pass 20616.0 model 20616
+R1 0xc1468 step/pass 3092.0 model 3092
+```
+
+---
+
 ## Implications
 
 - **OQ21** narrows: the `0x2F730C` biquad table layout (`3×6×128 f32`, 9,216 B), its sole literal-pool user (`0xC01BF094` inside `0xC01BE108`), its `[r0 + 0x1C8]` group selector, its linear interpolation loop, and the v1.68 offsets for both tables (`0x2F76AC`, `0x2AE91C`) are now `VERIFIED`. The part command consumer, the meaning/caller of `0xC01BE108` (`0xC01EEBBC`), and the consumer of `0x2AE5B4` stay open.
