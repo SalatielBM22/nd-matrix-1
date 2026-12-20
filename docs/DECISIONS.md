@@ -8,6 +8,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 |---|---|---|---|
 | [D340](#d340-the-boxxx-kick-comes-back-with-the-025-oscillator-constant-ahead-of-the-ladder24-filter---synth-osc-pre-filter-fails-d22-and-stays-opt-in) | 2026-12-20 | The Boxxx kick returns when the 0.25 oscillator constant sits ahead of the saturating Ladder24 filter (with `--synth-ladder-rate`); fails D22, opt-in `--synth-osc-pre-filter` | accepted |
 | [D341](#d341-lle-synth-voice-path-opt-in-master-clock-return-feed-and-synth-voice-tap-as-assumed-stand-ins) | 2026-12-20 | LLE synth voice path: opt-in `--master-clock` and `--synth-tap` stand-ins (ASSUMED); Boxxx gets a non-zero host peak | accepted (renumber on merge) |
+| [D342](#d342-the-compressor-parity-null-aligns-the-model-input-to-the-chains-4-frame-block-phase-the-48-db-of-the-census-was-a-harness-artefact) | 2026-12-20 | Compressor parity null aligns the model input to the 4-frame block phase; the census -48 dB was a harness artefact | accepted (renumber on merge) |
 | [D323](#d323-arm-store-and-call-capture-for-the-lle-fx-install-runs-opt-in-ns4_lle_arm_wwatch-ns4_lle_arm_calls-the-program-reverb-records-never-get-their-line-lengths-from-the-unit-edit) | 2026-12-18 | ARM store and call capture for the LLE FX install runs (opt-in); the program reverb records never get their line lengths from the unit edit | accepted |
 | [D314](#d314-verify-ens-spin-and-mod-1-laws-across-all-128-values-and-the-lle-fx-stage-add-opt-in---mod-fx-laws) | 2026-12-08 | Verify ENS, SPIN, and Mod 1 across 0..=127 and `sharc-fxlive`; opt-in `--mod-fx-laws` | proposed |
 | [D316](#d316-the-pump-master-clock-word-is-a-pno-core-1-accumulator-fed-by-one-arm-tempo-word-span-32-beats-never-reset-opt-in---pump-clock-law) | 2026-12-17 | PUMP Master Clock word = PNO core 1 accumulator + one ARM tempo word; opt-in `--pump-clock-law` | accepted |
@@ -3683,6 +3684,16 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Alternatives:** wait for a live return layer and the real mix stage (not understood yet); patch the arp position in the harness as `tools/arm_arp_events.py` does (not available in the Rust engine).
 - **Impact:** `crates/nord-arm/src/machine/{hooks,dsp_return}.rs`, `crates/nord-lle/src/{arm,engine,return_feed}.rs`, `crates/nord-sharc/src/runner/{audio_bus,audio_bus_node,audio_bus_voice}.rs`, `lle_engine_run`, [lle-engine](specs/lle-engine.md).
 
+### D342. The compressor parity null aligns the model input to the chain's 4-frame block phase; the -48 dB of the census was a harness artefact
+
+- **Status:** accepted (renumber on merge; D341 is the highest on `origin/main` at 2026-12-20 and D340 / D337 / D329 are in open PRs). No default changes.
+- **Decided by:** project owner (task given in chat 2026-12-20: investigate and fix the compressor null regression of the parity census, bean ns4-aj6l).
+- **Context:** the census ([lle-parity-census](research/lle-parity-census.md), PR 975) read the default chain against the firmware model at -48 dB for the compressor where [program-ranking-fx](research/program-ranking-fx.md) s3.3 had -88 dB. `fx_parity_null` compares two native chains; no LLE is involved.
+- **Decision:** `fx_parity::nulls` pre-delays the compressor model input by 0 to 3 frames and keeps the best aligned null; the unit test asserts -120 dB for the compressor like every other family. Details: [fx-compressor-null-block-phase](research/fx-compressor-null-block-phase.md).
+- **Why:** `fw_compressor` is block-rate (4 frames). The PARITY chain has 2 frames of latency ahead of it, which is not a multiple of 4, so the blocks group the noise differently; the D187 gain-law words amplify that. Input delayed by 2 frames nulls at -329 dB, so the stage is bit-exact and the old -88 dB only reflected a gentler law.
+- **Alternatives:** loosen the limit and document -48 dB (hides a real gap if one appears); add latency compensation to the chain (changes the render for no gain).
+- **Impact:** `crates/nord-tools/src/fx_parity.rs`, [fx-compressor-null-block-phase](research/fx-compressor-null-block-phase.md), [program-ranking-fx](research/program-ranking-fx.md) s3.3 note. Default render unchanged, so D22 does not apply.
+
 ### D337. The Ladder24 law is host-rate independent by default, at the D276 cutoff; `--legacy-synth-ladder-step` restores the old stepping
 
 - **Status:** accepted 2026-12-18 (renumber on merge). Related: D276, D336.
@@ -3692,6 +3703,16 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** D22: 17 clips, default before and after: score delta 0.00 on every clip (identical to two decimals), RMS delta identical, the workspace tests and the golden segments pass without a re-baseline; the rate table of a 784 Hz tone through an 800 Hz Ladder24: legacy -2.29 / 0.00 / +14.74 dB at 44.1 / 48 / 96 kHz, default -0.00 / 0.00 / +0.01. The 0.553 is a documented fit constant instead of an accident of the host rate; the open error is named (`synth_leaky` brightness with the exact pole).
 - **Alternatives:** make the exact pole the default (rejected: mean 3.485 to 3.525, `synth_leaky` 0.71 to 1.53, no firmware-backed second law found); keep the defect (rejected: output depends on the host rate); a per-clip row fix for `synth_leaky` (rejected: ASSUMED values fitted to one clip).
 - **Impact:** `synth/fw_ladder_law.rs` (`COMPAT_POLE_SCALE`), `synth/render.rs`, `synth/mod.rs`, `render_opts.rs` (flag, summary `legacy-ladder-step`, `apply_to`), `tools/synth_validate.py` (`--extra=<flag>`), tests in `tests_fw_ladder_law.rs` and `render_opts.rs`, spec `synth-engine.md`, [boxxx-ladder-rate-default](research/boxxx-ladder-rate-default.md). Default renders at 44.1 and 96 kHz change (they now equal the 48 kHz one); at 48 kHz they equal the old ones to the clip scores (0.00).
+
+### D344. Record verified OQ21 biquad/gain table layout and OQ36 v1.68 bindings / negative PNO descriptor scan
+
+- **Status:** accepted (renumber on merge; `D341` highest on `origin/main`, `D342` and `D343` in open PRs #980 and #982 on 2026-12-20).
+- **Decided by:** documentation verification task (`agy/oq21-oq36-docs`). No engine or default behavior changes.
+- **Context:** A research report hypothesized exact layouts, literal-pool references, v1.68 offsets, and static PNO scan results for OQ21 (FX type pairs, biquad table `0x2F730C`, stage gain table `0x2AE5B4`) and OQ36 (`DM(0xB016E)` tempo word, PNO accumulator `0x242368`, and `DM(0xB03F9) -> DM(0xC0230)`).
+- **Decision:** Independently reproduce and record only the verified facts in [oq21-oq36-verification](research/oq21-oq36-verification.md), narrow OQ21 and OQ36 in [OPEN-QUESTIONS](OPEN-QUESTIONS.md), update [fx-eq-words](research/fx-eq-words.md) s5, [pump-clock-writer](research/pump-clock-writer.md), and [effects-and-routing](specs/effects-and-routing.md), and ship the tested checker `tools/oq21_oq36_check.py`. Keep every unverified item (including the PNO→FX transfer to `DM(0xC0230)`, the consumer of `0xC01BE108` / `[r0+0x1C8]`, and the consumer of `0x2AE5B4`) open.
+- **Why:** Prevents unverified hypotheses from entering specs while preserving reproducible checks against local firmware images without committing firmware bytes or disassembly (D20, D128).
+- **Alternatives:** Leave the findings only outside the repo (rejected: hard to reproduce and audit); close OQ21/OQ36 completely (rejected: the consumers and the PNO→FX transport link remain unfound).
+- **Impact:** Docs and `tools/oq21_oq36_check.py` (+ `tools/tests/test_oq21_oq36_check.py`) only. No Rust changes; `render_hash` unchanged.
 
 ### D350. Honor opt-in `NS4_LLE_SY_LAYERS` in `lle_golden` bus replays and firmware fingerprint
 
