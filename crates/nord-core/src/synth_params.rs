@@ -21,8 +21,9 @@ const HOLD_DECAY_MS: f32 = 44_000.0;
 const GLIDE_MAX_SEC_PER_OCTAVE: f32 = 2.0;
 /// EMPIRICAL: Vibrato Amount `0..10` maps linearly to `0..92` cents peak depth. Measured on a real
 /// Stage 4 (Audible Genius "Delayed vibrato and aftertouch" clip, f0 tracking): Amount 5.0 gives
-/// 44.4..47.0 cents peak over four runs (mean 46), i.e. 92 at 10. Linearity is assumed from this
-/// single amount; confirm with a second Amount value.
+/// 44.4..47.0 cents peak over four runs (mean 46), i.e. 92 at 10; a later measurement gives
+/// 46.5..47.5 cents at 5.0 and 92.5 at 10.0, so two amounts agree with the line. For samples the
+/// manual says the amount range differs per sample, which this single scale does not model.
 const VIBRATO_MAX_CENTS: f32 = 92.0;
 /// ASSUMED: Amp velocity setting `1..=3` scales sensitivity linearly (`n / 3`); `0` is off.
 const AMP_VELOCITY_STEPS: f32 = 3.0;
@@ -47,6 +48,12 @@ pub(crate) fn pulse_base_width(dec: &SynthLayerDecoded) -> f32 {
 /// The Glide knob `0..10` that gives `sec` seconds per octave (inverse of `apply_voice_mode`).
 pub(crate) fn glide_knob(sec: f32) -> f32 {
     (sec / GLIDE_MAX_SEC_PER_OCTAVE).clamp(0.0, 1.0).sqrt() * 10.0
+}
+
+/// Peak vibrato depth in cents of the panel Vibrato Amount `0..=10`: the one law of the program
+/// load and the panel dial (EMPIRICAL, see [`VIBRATO_MAX_CENTS`]).
+pub fn vibrato_cents_from_amount(amount: f32) -> f32 {
+    (amount / 10.0).clamp(0.0, 1.0) * VIBRATO_MAX_CENTS
 }
 
 /// The Vibrato Amount `0..10` that gives `cents` of depth (inverse of `apply_modulation`).
@@ -154,7 +161,7 @@ fn apply_modulation(synth: &mut SynthLayer, dec: &SynthLayerDecoded) {
     };
     synth.vibrato_delay_sec = dec.vibrato_delay_sec;
     synth.vibrato_rate_hz = dec.vibrato_rate_hz;
-    synth.vibrato_depth_cents = (dec.vibrato_amount / 10.0).clamp(0.0, 1.0) * VIBRATO_MAX_CENTS;
+    synth.vibrato_depth_cents = vibrato_cents_from_amount(dec.vibrato_amount);
     crate::synth_params_arp::apply_arp_modes(synth, dec);
     synth.arp_rate_bpm = dec.arp_bpm;
     apply_pattern(synth, dec);
@@ -236,6 +243,16 @@ mod tests {
         assert!(mono_only.mono && !mono_only.legato);
         assert_eq!(mono_only.note_priority, NotePriority::Lo);
         assert_eq!(apply(&SynthLayerDecoded::default()).glide_sec, 0.0);
+    }
+
+    #[test]
+    fn vibrato_amount_law_is_shared_and_invertible() {
+        assert_eq!(vibrato_cents_from_amount(0.0), 0.0);
+        assert!((vibrato_cents_from_amount(5.0) - 46.0).abs() < 1e-4);
+        assert_eq!(vibrato_cents_from_amount(10.0), 92.0);
+        assert_eq!(vibrato_cents_from_amount(40.0), 92.0, "clamped");
+        let back = vibrato_amount_from_cents(vibrato_cents_from_amount(7.3));
+        assert!((back - 7.3).abs() < 1e-4);
     }
 
     #[test]

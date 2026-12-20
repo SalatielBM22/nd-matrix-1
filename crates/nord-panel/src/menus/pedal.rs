@@ -53,6 +53,9 @@ const MIDDLE: &[&str] = &[
     "Rotor Toggle",
     "Control",
 ];
+/// TP-1 lists: the TP-2 lists without "Control", which is TP-2 only (manual p.61).
+const LEFT_TP1: &[&str] = LEFT.split_at(LEFT.len() - 1).0;
+const MIDDLE_TP1: &[&str] = MIDDLE.split_at(MIDDLE.len() - 1).0;
 const ROTOR_TYPE: &[&str] = &[
     "Nord SP-1",
     "Normally Open",
@@ -133,8 +136,8 @@ pub(super) const PAGES: &[MenuPage] = &[
                 Bound("engine:pedals.triple.sustain_type"),
             )
             .note(SUSTAIN_NOTE),
-            I::choice("pedal.3.left", "Left", LEFT, 0, 60, Bound(TRIPLE)).note(TP1),
-            I::choice("pedal.3.middle", "Mid", MIDDLE, 0, 60, Bound(TRIPLE)).note(TP1),
+            I::choice("pedal.3.left", "Left", LEFT_TP1, 0, 60, Bound(TRIPLE)).note(TP1),
+            I::choice("pedal.3.middle", "Mid", MIDDLE_TP1, 0, 60, Bound(TRIPLE)).note(TP1),
             I::choice(
                 "pedal.3.right",
                 "Right",
@@ -180,7 +183,7 @@ pub(super) const PAGES: &[MenuPage] = &[
             I::choice("pedal.6.fs_type", "Type", FS_TYPE, 0, 61, UiOnly(JACK))
                 .assumed("manual lists the choices without a default; first assumed"),
             I::choice("pedal.6.fs_a", "Sw A", FS_FUNC, 0, 61, Bound("ped_foot_func")).assumed(
-                "default not stated; ped_foot_func acts on 4 of the 10 choices (Layer Scene Hold/Toggle, Rotor Hold/Toggle)",
+                "default not stated; all ten choices act through the same function table as Sw B (standalone menu); the plugin parameter ped_foot_func covers the first four",
             ),
             I::choice(
                 "pedal.6.fs_b",
@@ -218,5 +221,14 @@ mod tests {
         assert_eq!(LEFT[0], "Una Corda");
         assert_eq!(MIDDLE[0], "Sostenuto");
         assert_eq!(RIGHT[0], "Sustain");
+    }
+
+    #[test]
+    fn control_is_offered_on_the_tp2_only() {
+        assert_eq!(LEFT.last(), Some(&"Control"));
+        assert_eq!(MIDDLE.last(), Some(&"Control"));
+        assert_eq!(LEFT_TP1.len(), LEFT.len() - 1);
+        assert_eq!(MIDDLE_TP1.len(), MIDDLE.len() - 1);
+        assert!(!LEFT_TP1.contains(&"Control") && !MIDDLE_TP1.contains(&"Control"));
     }
 }

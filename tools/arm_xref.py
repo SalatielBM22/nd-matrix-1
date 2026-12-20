@@ -22,6 +22,8 @@ import struct
 import sys
 from pathlib import Path
 
+import arm_layout as al
+
 LOAD_BASE = 0xC0000000
 # End of ARM code in bank0_CODE (docs/research/synth-0x2f-ns4decode-crosscheck.md, block map).
 CODE_END = 0x279000
@@ -256,6 +258,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("args", nargs="*", type=_int)
     ns = ap.parse_args(argv)
     data = ns.image.read_bytes()
+    al.bind(data)  # v1.68: translate the module level v1.66 addresses (arm_layout)
     if ns.command == "mmio":
         for addr, value, name in mmio_literals(data):
             print(f"{addr:#010x}  {value:#010x}  {name}")

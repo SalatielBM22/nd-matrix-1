@@ -87,11 +87,20 @@ impl SynthUi {
                         |l| l.sample_bright = on,
                     );
                 }
-                // CAT / SAMPLE: browse the opened backup's samples and queue the load. Holding
-                // Waveform while turning is KEEP EDITS (manual p.29): the engine only swaps the
-                // audio and never overwrites the layer's edits, so it holds in both cases.
-                1 => self.samples.turn_cat(self.focus.min(2), steps),
-                _ => self.samples.turn_sample(self.focus.min(2), steps),
+                // CAT / SAMPLE: browse the opened backup's samples and queue the load. A normal
+                // load brings the sample preset (manual p.29); holding Waveform while turning is
+                // KEEP EDITS and leaves the layer's edits alone.
+                _ => {
+                    let layer = self.focus.min(2);
+                    let queued = if dial == 1 {
+                        self.samples.turn_cat(layer, steps)
+                    } else {
+                        self.samples.turn_sample(layer, steps)
+                    };
+                    if queued && !self.keep_edits() {
+                        self.apply_sample_preset();
+                    }
+                }
             }
             return;
         }
@@ -313,9 +322,9 @@ mod tests {
         let mut s = SynthUi::new();
         s.samples.set_catalog(&["Samp Lib/Bass/Slap.nsmp4".into()]);
         s.layer_mut().sample_mode = true;
-        s.layer_mut().amp_env.release = 2.5;
         s.turn_dial(2, 1, false);
         assert!(!s.keep_edits());
+        s.layer_mut().amp_env.release = 2.5;
         s.tracker("synth.waveform").press(0);
         assert!(s.keep_edits());
         s.turn_dial(2, -1, false);

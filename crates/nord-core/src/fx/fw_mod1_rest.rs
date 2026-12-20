@@ -173,6 +173,12 @@ const RM_RATE_128: [u32; 128] = [
     0x6d6c700, 0x73a9a00, 0x7a41f00, 0x813a800, 0x8898d00, 0x9062a00, 0x989e300, 0xa151e00, 0xaa84a00, 0xb43d900, 0xbe84800, 0xc961700, 0xd4dce00, 0xe100000, 0xedd4300, 0xfb63b00,
 ];
 
+/// Phase increment word of the RM rate at the 7 bit value `v` (`RM_RATE_128`), for the engine's
+/// Hz law ([`super::mod1_rate`]); the ratio between two entries is exact, the Hz scale is not.
+pub(super) fn rm_rate_word(v: usize) -> u32 {
+    RM_RATE_128[v.min(127)]
+}
+
 /// Firmware routine of a Mod 1 type plus the 2-frame buffers.
 #[derive(Debug, Clone)]
 pub(super) struct FwMod1Rest {

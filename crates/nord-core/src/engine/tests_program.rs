@@ -37,7 +37,7 @@ fn test_7_layer_engine_render_morph_and_scene_ii() {
     // Toggle Scene II via CC85
     engine.handle_midi(MidiEvent::ControlChange {
         channel: 0,
-        controller: cc::LAYER_SCENE_II,
+        controller: cc::LAYER_SCENE,
         value: 127,
     });
     assert!(engine.scene.scene_2_active);

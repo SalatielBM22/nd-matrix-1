@@ -4,6 +4,10 @@ use super::*;
 use crate::phase_wrap::wrap_pos;
 use crate::synth_osc_env_word::{osc_env_pitch_semitones, OSC_ENV_FULL_STEPS};
 
+/// VERIFIED: oscillator stage output constant `P[16] = 0.25` (`docs/specs/synth-engine.md`, "Oracle level of
+/// the table rows", oracle tap at the filter input, noise peak 0.25, within 0.1 dB).
+const VOICE_OSC_SCALE: f32 = 0.25;
+
 impl SynthLayer {
     /// Renders a single stereo frame `[left, right]` across all 16 polyphonic voices.
     pub fn render_frame(&mut self) -> [f32; 2] {
@@ -506,15 +510,51 @@ impl SynthLayer {
                 SynthOscMode::Sample => {
                     if let Some((sound, z_idx)) = sample_sound.zip(v.sample_zone_idx) {
                         if let Some(zone) = sound.zones.get(z_idx) {
-                            let (sl, sr) = Self::render_sample_zone_stereo(
-                                &self.sinc_kernels,
-                                zone,
-                                &mut v.sample_pos,
-                                v.sample_step * f64::from(pitch_mod),
-                                &mut v.active,
-                                self.sample_kernel_by_key
-                                    .then(|| crate::sinc::key_rule::kernel_for_key(v.note)),
-                            );
+                            let kernel_key = self
+                                .sample_kernel_by_key
+                                .then(|| crate::sinc::key_rule::kernel_for_key(v.note));
+                            let step = v.sample_step * f64::from(pitch_mod);
+                            let (sl, sr) = if uni_count > 0 {
+                                // Unison (manual p.36): detuned, panned copies of the same recording.
+                                let mut acc = (0.0f32, 0.0f32);
+                                let mut any_alive = false;
+                                for (k, voice) in UNISON_VOICES[uni_level][..uni_count]
+                                    .iter()
+                                    .copied()
+                                    .enumerate()
+                                {
+                                    let mut alive = true;
+                                    let (l, r) = Self::render_sample_zone_stereo(
+                                        &self.sinc_kernels,
+                                        zone,
+                                        &mut v.uni_sample_pos[k],
+                                        step * f64::from(voice.ratio),
+                                        &mut alive,
+                                        kernel_key,
+                                    );
+                                    any_alive |= alive;
+                                    let (gl, gr) = unison_pan(voice.strong_left, weak, pan_norm);
+                                    acc.0 += l * uni_voice_gain * gl;
+                                    acc.1 += r.unwrap_or(l) * uni_voice_gain * gr;
+                                }
+                                v.active &= any_alive;
+                                // Keep the dry head where the copies are, so turning Unison off
+                                // continues the recording instead of resuming a frozen position.
+                                v.sample_pos = v.uni_sample_pos[0];
+                                (acc.0, Some(acc.1))
+                            } else {
+                                let out = Self::render_sample_zone_stereo(
+                                    &self.sinc_kernels,
+                                    zone,
+                                    &mut v.sample_pos,
+                                    step,
+                                    &mut v.active,
+                                    kernel_key,
+                                );
+                                // A live Unison switch starts its copies at the current position.
+                                v.uni_sample_pos = [v.sample_pos; 4];
+                                out
+                            };
                             let fl = Self::apply_sample_timbre(
                                 self.sample_timbre,
                                 sl,
@@ -664,20 +704,6 @@ impl SynthLayer {
             } else {
                 1.0
             };
-            let filtered_l = if !self.filter_on {
-                raw_osc_l
-            } else if let Some(co) = &fw_co {
-                v.fw_filter.process(raw_osc_l, co, fw_kind)
-            } else {
-                v.filter.process(
-                    raw_osc_l,
-                    self.filter_model,
-                    voice_cutoff,
-                    self.resonance,
-                    self.filter_drive,
-                    self.sample_rate,
-                )
-            };
             // Strip chain: the ARM key word carries `g(vel)` (ASSUMED linear level, `key_velocity.rs`).
             let vel_level = if strip.is_some() && self.strip_key_velocity {
                 key_velocity_gain(v.velocity)
@@ -696,7 +722,40 @@ impl SynthLayer {
             } else {
                 v.gain
             };
-            let env_gain = v.amp_env * amp_vel * voice_gain * 0.25 * type_gain;
+            // Opt-in `--synth-osc-pre-filter` (D340): the oscillator stage constant 0.25 scales the
+            // filter input, where the ORG core 2 chain has it (oracle tap at the filter input:
+            // noise peak 0.25 = `P[16]`), and not the filter output. Identical for a linear
+            // filter; for the Ladder24 loop the saturated ring (0.12 to 0.2 at the filter output)
+            // no longer shrinks by 12 dB. Envelope, velocity and voice gain stay after the filter.
+            let pre_osc = self.fw_osc_pre_filter && self.filter_on;
+            let (pre_gain, env_gain) = if pre_osc {
+                (
+                    VOICE_OSC_SCALE,
+                    v.amp_env * amp_vel * voice_gain * type_gain,
+                )
+            } else {
+                (
+                    1.0,
+                    v.amp_env * amp_vel * voice_gain * VOICE_OSC_SCALE * type_gain,
+                )
+            };
+            let raw_osc_l = raw_osc_l * pre_gain;
+            let raw_osc_r = raw_osc_r.map(|r| r * pre_gain);
+            let filtered_l = if !self.filter_on {
+                raw_osc_l
+            } else if let Some(co) = &fw_co {
+                v.fw_filter.process(raw_osc_l, co, fw_kind)
+            } else {
+                v.filter.process(
+                    raw_osc_l,
+                    self.filter_model,
+                    voice_cutoff,
+                    self.resonance,
+                    self.filter_drive,
+                    self.sample_rate,
+                )
+            };
+
             let (mut out_l, mut out_r) = (filtered_l * env_gain, filtered_l * env_gain);
             if let Some(osc_r) = raw_osc_r {
                 let filtered_r = if !self.filter_on {

@@ -231,7 +231,10 @@ fn shift_clicking_layer_a_and_b_toggles_sustped_and_pstick_in_the_engine() {
     let edits = synth_edits(&rx);
     assert!(edits.contains(&SynthEdit::Sustped(true)));
     // PSTICK starts On for Synth (firmware default), so the first Shift+B turns it Off.
-    assert!(edits.contains(&SynthEdit::Pstick(false)));
+    assert!(edits.contains(&SynthEdit::PstickLayer {
+        layer: 0,
+        on: false
+    }));
     let mut engine = Stage4Engine::new(48_000.0);
     assert_eq!(engine.pedals.pstick[4..7], [true; 3]);
     let mut vol = 0.8;
@@ -239,8 +242,12 @@ fn shift_clicking_layer_a_and_b_toggles_sustped_and_pstick_in_the_engine() {
         apply_audio_command(AudioCommand::Synth(e), &mut engine, &mut vol);
     }
     assert_eq!(engine.pedals.sustped[4..7], [true; 3]);
-    assert_eq!(engine.pedals.pstick[4..7], [false; 3]);
-    assert!(state.synth_ui.sustped && !state.synth_ui.pstick);
+    assert_eq!(
+        engine.pedals.pstick[4..7],
+        [false, true, true],
+        "PSTICK is for the selected layer (A) only"
+    );
+    assert!(state.synth_ui.sustped && !state.synth_ui.pstick_on());
 }
 
 /// Scroll `ticks` clicks over dial `id` (the dial turns one click per 24 scroll points).
@@ -322,17 +329,24 @@ fn shift_wheel_over_layer_b_sets_the_pstick_range_in_the_engine() {
     };
     run_frame(&ctx, &mut state, &audio, plain(vec![wheel], shift()));
     assert_eq!(
-        state.synth_ui.pstick_range, 7,
+        state.synth_ui.pstick_range_now(),
+        7,
         "default 2 plus five notches"
     );
     let edits = synth_edits(&rx);
-    assert_eq!(edits, vec![SynthEdit::PstickRange(7)]);
+    assert_eq!(
+        edits,
+        vec![SynthEdit::PstickRange {
+            layer: 0,
+            semitones: 7
+        }]
+    );
     let mut engine = Stage4Engine::new(48_000.0);
     let mut vol = 0.8;
     for e in edits {
         apply_audio_command(AudioCommand::Synth(e), &mut engine, &mut vol);
     }
-    assert_eq!(engine.pedals.pstick_range[4..7], [7; 3]);
+    assert_eq!(engine.pedals.pstick_range[4..7], [7, 2, 2]);
     // Without Shift the wheel over the button leaves the range alone.
     let plain_wheel = egui::Event::MouseWheel {
         unit: egui::MouseWheelUnit::Point,

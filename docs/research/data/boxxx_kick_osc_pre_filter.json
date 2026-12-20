@@ -1,0 +1,27 @@
+{
+  "checked": "2026-12-20",
+  "flag": "--synth-osc-pre-filter (with --synth-ladder-rate)",
+  "solo_layer_a_held_chord_C2_C3_G3": {
+    "unit": "dB, 20-120 Hz power folded at the 0.5357 s kick period (fold) and coherent average peak (coh)",
+    "default": {"fold": -48.0, "coh": -43.6},
+    "ladder_rate": {"fold": -31.5},
+    "ladder_rate_env_law": {"fold": -29.8, "coh": -25.9},
+    "ladder_rate_pre_filter": {"fold": -19.4, "coh": -16.0},
+    "ladder_rate_env_law_pre_filter": {"fold": -17.8, "coh": -14.3},
+    "legacy_all": {"fold": -16.7, "coh": -13.8},
+    "hardware_z0uqu_raw": {"fold": -10.9, "coh": -6.4},
+    "hardware_z0uqu_calibrated_minus_7_6_db_video_offset": {"fold": -18.5, "coh": -14.0}
+  },
+  "full_mix_z0uqu_kick_over_total_db": {"default": 2.2, "rate": 2.7, "rate_pre": 7.1, "rate_pre_env": 7.8, "legacy": 5.3, "hardware": 5.2},
+  "clip_4k_part_a": {"hardware_fold_peak_db": -19.8, "native_rate_pre_transkun_events_fold_peak_db": -19.7},
+  "d22_17_clips_strip_st_tbl_score_lower_is_better": {
+    "mean": {"default": 3.407, "pre": 3.488, "rate": 3.449, "rate_pre": 3.490},
+    "worst_clip_delta": {"pre": 1.18, "rate": 0.84, "rate_pre": 0.84},
+    "clips_over_0_3": {
+      "pre": ["sci_fi_80s 1.35->2.53", "sweep_12db 1.50->1.72"],
+      "rate": ["leaky_stabs 0.69->1.53", "phat_3osc 2.67->2.54 (better)"],
+      "rate_pre": ["sci_fi_80s 1.35->1.86", "leaky_stabs 0.69->1.53", "sweep_12db 1.50->1.72"]
+    }
+  },
+  "sweep_384_programs_rate_pre_vs_default": {"programs_moved_rms_over_0_01_db": 66, "programs_moved_over_1_db": 19, "nan_or_inf": 0, "programs_at_0_dbfs": 26, "programs_at_0_dbfs_default": 26, "new_or_gone_clipping": 0}
+}

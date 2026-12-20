@@ -166,6 +166,9 @@ impl Stage4Engine {
         }
 
         self.record_program_routing(prog);
+        // Extern layers with Send On Load transmit their stored bank / program, CC values and
+        // volume when a program is loaded (manual p.55, p.64).
+        self.extern_send_on_load();
     }
 }
 

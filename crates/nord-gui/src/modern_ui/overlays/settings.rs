@@ -316,7 +316,7 @@ pub fn render_settings_drawer(
                                                             ("Z / X  ·  C / V  ·  Space", "Octave down/up · Velocity · Sustain pedal"),
                                                             ("Ctrl+K  ·  Ctrl+S  ·  Esc", "Preset Browser · Save Preset · Close overlay"),
                                                             ("Ctrl+ / Ctrl- / Ctrl+0", "Increase / decrease / reset UI scale (100%)"),
-                                                            ("Drag & Drop", "Load .ns4b bank, .ns4p program, .npno/.nsmp4, or OS updater"),
+                                                            ("Drag & Drop", "Load .ns4b bank, .ns4p program, .npno/.sfz piano, .nsmp4, or OS updater"),
                                                         ]
                                                         .into_iter()
                                                         .enumerate()

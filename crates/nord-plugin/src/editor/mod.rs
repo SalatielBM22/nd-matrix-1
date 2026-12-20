@@ -73,6 +73,17 @@ pub fn create(
     loads: crate::loader::LoadSender,
     telemetry: Arc<nord_core::engine::TelemetryCell>,
 ) -> Option<Box<dyn Editor>> {
+    create_with_meter(params, notes, loads, telemetry, Arc::default())
+}
+
+/// [`create`] with the output level meter the plugin's `process()` writes (issue #968).
+pub fn create_with_meter(
+    params: Arc<Stage4Params>,
+    notes: notes::NoteSender,
+    loads: crate::loader::LoadSender,
+    telemetry: Arc<nord_core::engine::TelemetryCell>,
+    meter: Arc<nord_gui::audio::AudioMeter>,
+) -> Option<Box<dyn Editor>> {
     let egui_state = params.editor_state.clone();
     // The index holds raw parameter pointers; the state below keeps `params` alive for as long
     // as the editor (and therefore the index) exists.
@@ -84,7 +95,8 @@ pub fn create(
         .path()
         .or_else(crate::auto_library::saved_library);
     let keep_alive = params;
-    let st = EditorState::with_library(index, notes, loads, telemetry, library);
+    let mut st = EditorState::with_library(index, notes, loads, telemetry, library);
+    st.handle.set_meter(meter);
     let size_state = egui_state.clone();
     create_egui_editor(
         egui_state,

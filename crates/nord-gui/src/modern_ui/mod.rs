@@ -13,23 +13,28 @@ pub mod drop;
 pub mod footer;
 pub mod fx_focus;
 pub mod fx_modes;
+pub mod layer_ops;
+pub mod layer_views;
 pub mod overlays;
 pub mod persist;
+pub mod program_mirror;
 pub mod shortcuts;
 pub mod state;
+pub mod synth_view;
 pub mod theme;
 pub mod widgets;
+pub mod zones;
 
 pub use state::{EffectiveLayout, LayoutMode, ModernUiState, SectionTab};
 pub use theme::{apply_modern_visuals, m1_window_icon};
 
-use crate::audio::{AudioCommand, AudioHandle, ProgramEdit, SplitCfg};
+use crate::audio::{AudioCommand, AudioHandle, ProgramEdit};
 use crate::library::BackupLibraryState;
 use crate::os_update_panel::OsUpdatePanel;
 use crate::panel::Stage4PanelState;
 use egui::{Color32, CornerRadius, Stroke, Ui, Vec2};
 use nord_core::midi::MidiEvent;
-use nord_core::morph::{CrossfadeWidth, MorphSource};
+use nord_core::morph::MorphSource;
 use theme::{ACCENT_FX, ACCENT_ORGAN, ACCENT_PIANO, ACCENT_SYNTH, ACCENT_WARN, TEXT_MUTED};
 use widgets::{
     arc_knob, chip_button, close_icon_button, gear_button, m1_badge, morph_capsule_pill,
@@ -55,12 +60,14 @@ pub fn render_modern_ui(
     }
 
     shortcuts::handle(ctx, state, modern, os_update.is_loaded());
+    modern.sync_program(state);
 
     let avail_w = ctx.screen_rect().width();
     let eff = modern.layout.effective(avail_w);
     let now = ctx.input(|i| i.time);
     overlays::poll_pending_file_pick(ctx, modern, library, os_update, now);
     drop::handle_dropped_files(ctx, state, modern, audio, library, os_update);
+    modern.toast_load_errors(&mut library.load_errors, now);
     let fw_ok = os_update.is_loaded();
     let bank_ok = library.archive.is_some();
 
@@ -563,12 +570,11 @@ fn render_top_bar(
                         )));
                     }
                     for (lbl, active, tip, kind) in [
-                        ("TAP", false, "Tap Tempo", 0u8),
                         (
-                            "SYNC",
-                            modern.daw_sync,
-                            "Sync Master Clock to DAW / Host",
-                            1u8,
+                            "TAP",
+                            false,
+                            "Tap Tempo: tap at least four times (manual p.40)",
+                            0u8,
                         ),
                         ("PED", modern.pedal_tap, "Use Pedal for Tap Tempo", 2u8),
                     ] {
@@ -602,8 +608,7 @@ fn render_top_bar(
                             .clicked()
                         {
                             match kind {
-                                0 => modern.show_toast(format!("Clock {:.1} BPM", modern.bpm), now),
-                                1 => modern.daw_sync = !modern.daw_sync,
+                                0 => tap_tempo(state, modern, audio, now),
                                 _ => {
                                     modern.pedal_tap = !modern.pedal_tap;
                                     audio.send_command(AudioCommand::Program(
@@ -795,13 +800,10 @@ fn render_top_bar(
             {
                 // Live ballistic peak meter driven by instantaneous per-block audio peak
                 let raw_peak = audio.meter().live_peak().clamp(0.0, 1.0);
-                let keys_held = state.computer_kb.held_count() > 0
-                    || state.mouse_held_note.is_some()
-                    || state.midi_active_keys.iter().any(|&k| k);
+                // The level of the sound itself: a held note that has decayed shows a low level
+                // (issue #968), no stand-in value while keys are down.
                 let target = if raw_peak > 0.002 {
                     raw_peak.powf(0.55).clamp(0.0, 1.0)
-                } else if keys_held {
-                    (state.master_volume * 0.45).clamp(0.08, 0.72)
                 } else {
                     0.0
                 };
@@ -1062,17 +1064,16 @@ fn render_morph_ribbon(
             );
 
             // Split
-            if chip_button(ui, "C3 · C4 · C5", state.split_active, ACCENT_PIANO)
-                .on_hover_text("Toggle keyboard split points (C3 / C4 / C5)")
+            // Toggles SPLIT ON only: the split points of the program (notes, flags, crossfades) are
+            // the panel's `program_ui.split` and go out unchanged.
+            let label = state.program_ui.split.chip_label();
+            if chip_button(ui, &label, state.split_active, ACCENT_PIANO)
+                .on_hover_text("Toggle the keyboard split (points are set on the Split screen)")
                 .clicked()
             {
-                state.split_active = !state.split_active;
-                audio.send_command(AudioCommand::Program(ProgramEdit::Split(SplitCfg {
-                    on: state.split_active,
-                    enabled: [true, true, true],
-                    notes: [48, 60, 72],
-                    xfade: [CrossfadeWidth::Off; 3],
-                })));
+                let cfg = state.program_ui.split.toggle_on();
+                state.split_active = cfg.on;
+                audio.send_command(AudioCommand::Program(ProgramEdit::Split(cfg)));
             }
             ui.label(
                 egui::RichText::new("SPLIT")
@@ -1134,26 +1135,34 @@ fn render_morph_ribbon(
                     .color(TEXT_MUTED),
             );
 
-            // Live 1..8
-            if modern.live_mode {
-                for slot in (0..8u8).rev() {
-                    if chip_button(
-                        ui,
-                        &format!("{}", slot + 1),
-                        modern.live_slot == slot,
-                        ACCENT_ORGAN,
-                    )
-                    .clicked()
-                    {
-                        modern.live_slot = slot;
-                    }
-                }
-            }
-            if chip_button(ui, "LIVE", modern.live_mode, ACCENT_ORGAN).clicked() {
-                modern.live_mode = !modern.live_mode;
-            }
+            // Live Mode (manual p.13, p.44) is driven by the Program bay of the classic panel
+            // (slots live in the user library); the Modern UI has no path to it yet (OQ66).
+            ui.add_enabled_ui(false, |ui| {
+                chip_button(ui, "LIVE", false, ACCENT_ORGAN).on_disabled_hover_text(
+                    "Live Mode is not available in the Modern UI yet (OQ66)",
+                );
+            });
         });
     });
+}
+
+/// TAP on the Master Clock pill: the Program bay's tap tempo (`ClockUi::tap`, manual p.40: at
+/// least four taps), sent as `ProgramEdit::MasterBpm`.
+fn tap_tempo(
+    state: &mut Stage4PanelState,
+    modern: &mut ModernUiState,
+    audio: &AudioHandle,
+    now: f64,
+) {
+    let now_ms = (now * 1000.0) as u32;
+    match state.program_ui.clock.tap(now_ms) {
+        Some(bpm) => {
+            modern.bpm = bpm;
+            audio.send_command(AudioCommand::Program(ProgramEdit::MasterBpm(bpm)));
+            modern.show_toast(format!("Clock {bpm:.1} BPM"), now);
+        }
+        None => modern.show_toast("Tap tempo: keep tapping (4 taps)", now),
+    }
 }
 
 fn next_program_index(current: Option<usize>, len: usize, delta: isize) -> Option<usize> {
@@ -1224,6 +1233,25 @@ mod tests {
         assert_eq!(next_program_index(Some(0), 5, -1), Some(4));
         assert_eq!(next_program_index(Some(4), 5, 1), Some(0));
         assert_eq!(next_program_index(Some(2), 5, 1), Some(3));
+    }
+
+    #[test]
+    fn tap_tempo_sets_the_master_clock_after_four_taps() {
+        let (audio, rx) = AudioHandle::new();
+        let mut state = Stage4PanelState::default();
+        let mut modern = ModernUiState::new(true);
+        for i in 0..3 {
+            tap_tempo(&mut state, &mut modern, &audio, 10.0 + f64::from(i) * 0.5);
+        }
+        assert!(rx.try_recv().is_err(), "no tempo before the fourth tap");
+        tap_tempo(&mut state, &mut modern, &audio, 11.5);
+        assert!((modern.bpm - 120.0).abs() < 0.5, "{}", modern.bpm);
+        match rx.try_recv() {
+            Ok(AudioCommand::Program(ProgramEdit::MasterBpm(bpm))) => {
+                assert!((bpm - 120.0).abs() < 0.5)
+            }
+            _ => panic!("expected MasterBpm"),
+        }
     }
 
     #[test]

@@ -89,6 +89,11 @@ pub trait BusNode {
     fn set_layer_ports(&mut self, _on: bool) -> bool {
         false
     }
+    /// Opts a tone-chip core node in or out of adding its synth voice channel records to its
+    /// output frames (`audio_bus_voice::VoiceTap`); `false` when the node is not a core node.
+    fn set_voice_tap(&mut self, _on: bool) -> bool {
+        false
+    }
 }
 
 /// Where a route delivers.

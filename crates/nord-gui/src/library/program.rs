@@ -66,6 +66,24 @@ impl BackupLibraryState {
         self.loaded_slot.take()
     }
 
+    /// Transmits Bank Select + Program Change for the program just loaded from a library slot
+    /// (PC menu item, manual p.57), unless a received Program Change selected it.
+    fn announce_program_change(&mut self, panel: &mut Stage4PanelState, audio: &AudioHandle) {
+        let Some(slot) = self.loaded_slot else {
+            return;
+        };
+        if panel.program_ui.quiet_pc.take() == Some(slot) {
+            return;
+        }
+        let (bank_msb, bank_lsb, program) =
+            crate::panel::bay_program::host_requests::pc_for_index(slot);
+        audio.send_command(AudioCommand::SendProgramChange {
+            bank_msb,
+            bank_lsb,
+            program,
+        });
+    }
+
     /// Reads and applies a `.ns4p` program entry from the currently opened `.ns4b` archive,
     /// automatically resolving and scheduling matching `.npno` and `.nsmp4` banks.
     pub fn load_program_entry(
@@ -121,6 +139,7 @@ impl BackupLibraryState {
                 panel.apply_program(&prog);
                 self.loaded_slot = self.slot_of(entry_name);
                 audio.send_command(AudioCommand::LoadProgram(Box::new(prog)));
+                self.announce_program_change(panel, audio);
 
                 let mut resolved_count = 0usize;
                 for (slot_b, enabled, bit, entry_opt) in piano_jobs {

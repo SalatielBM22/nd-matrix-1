@@ -18,6 +18,7 @@ the table stores hashes, no firmware word (D20, D128).
 from __future__ import annotations
 
 import argparse
+import csv
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -34,6 +35,12 @@ INIT_ENTRY = 0xC000_02A4
 V166_FLOW_CONTROL = 0xC006_CA48
 # Images shorter than this are synthetic stubs, not an OS (as `REAL_IMAGE_MIN` in Rust).
 REAL_IMAGE_MIN = 1 << 20
+LEGACY_MAP_FILE = (
+    Path(__file__).resolve().parent.parent / "docs/research/data/arm-addr-v166-v168.csv"
+)
+# Attribute set on a module once its v1.66 literals were translated (a second `bind` must not
+# translate the already translated values again: a v1.68 address can equal a v1.66 key).
+TRANSLATED_FLAG = "_ARM_LEGACY_TRANSLATED"
 ANCHORS_FILE = (
     Path(__file__).resolve().parent.parent / "crates/nord-arm/src/machine/layout/anchors.txt"
 )
@@ -285,6 +292,114 @@ def resolve(code: bytes, anchors: list[Anchor] | None = None) -> Layout:
     return Layout(dict(d.found))
 
 
+def load_legacy_map(path: Path = LEGACY_MAP_FILE) -> dict[int, int | None]:
+    """v1.66 address -> v1.68 address (None: no unique match) of `arm-addr-v166-v168.csv`."""
+    table: dict[int, int | None] = {}
+    with path.open(encoding="utf-8", newline="") as f:
+        for row in csv.DictReader(f):
+            table[int(row["v166"], 16)] = int(row["v168"], 16) if row["v168"] else None
+    return table
+
+
+def translate_value(value: object, table: dict[int, int | None]) -> object:
+    """`value` with every v1.66 address of `table` replaced (ints and plain containers)."""
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, int):
+        new = table.get(value)
+        return value if new is None else new
+    if isinstance(value, (tuple, list, set, frozenset)):
+        return type(value)(translate_value(v, table) for v in value)
+    if isinstance(value, dict):
+        return {translate_value(k, table): translate_value(v, table) for k, v in value.items()}
+    return value
+
+
+def translate_modules(
+    mods: dict[str, object], table: dict[int, int | None] | None = None
+) -> tuple[int, list[str]]:
+    """Rebind the module level v1.66 literals of the probe scripts to v1.68.
+
+    Returns `(constants changed, "module.NAME" of every constant that still holds an address
+    with no v1.68 equivalent)`. Only module level assignments are reached: an address written
+    inline in a function body, or computed from another one, stays at its v1.66 value.
+    """
+    table = load_legacy_map() if table is None else table
+    changed, stale = 0, []
+    for modname, mod in mods.items():
+        if mod is None or getattr(mod, TRANSLATED_FLAG, False):
+            continue
+        for name, value in list(vars(mod).items()):
+            if name.startswith("__") or isinstance(value, type(sys)):
+                continue
+            if callable(value):
+                changed += _translate_defaults(value, modname, table)
+                continue
+            new = translate_value(value, table)
+            if new != value:
+                setattr(mod, name, new)
+                changed += 1
+            if _holds_unmapped(value, table):
+                stale.append(f"{modname}.{name}")
+        setattr(mod, TRANSLATED_FLAG, True)
+    return changed, stale
+
+
+def _translate_defaults(obj: object, modname: str, table: dict[int, int | None]) -> int:
+    """Translate the default argument values of a function or of a class's methods.
+
+    A default (`def f(base=HOOK_BASE)`) is evaluated when the function is defined, so rebinding
+    the module constant afterwards does not reach it. Only objects defined in `modname` count.
+    """
+    if getattr(obj, "__module__", None) not in (modname, "__main__"):
+        return 0
+    n = 0
+    if isinstance(obj, type):
+        for member in vars(obj).values():
+            fn = getattr(member, "__func__", member)
+            if callable(fn) and not isinstance(fn, type):
+                n += _translate_defaults(fn, modname, table)
+        return n
+    defaults = getattr(obj, "__defaults__", None)
+    if defaults:
+        new = translate_value(defaults, table)
+        if new != defaults:
+            obj.__defaults__ = new  # type: ignore[attr-defined]
+            n += 1
+    kw = getattr(obj, "__kwdefaults__", None)
+    if kw:
+        new_kw = translate_value(kw, table)
+        if new_kw != kw:
+            obj.__kwdefaults__ = new_kw  # type: ignore[attr-defined]
+            n += 1
+    return n
+
+
+def _holds_unmapped(value: object, table: dict[int, int | None]) -> bool:
+    if isinstance(value, bool):
+        return False
+    if isinstance(value, int):
+        return value in table and table[value] is None
+    if isinstance(value, (tuple, list, set, frozenset)):
+        return any(_holds_unmapped(v, table) for v in value)
+    if isinstance(value, dict):
+        return any(_holds_unmapped(k, table) or _holds_unmapped(v, table) for k, v in value.items())
+    return False
+
+
+def probe_modules(extra: dict[str, object] | None = None) -> dict[str, object]:
+    """The loaded `arm_*` probe scripts (plus a script run as `__main__`, plus `extra`)."""
+    mods: dict[str, object] = {
+        n: m for n, m in sys.modules.items() if n.startswith("arm_") and n != "arm_layout"
+    }
+    main = sys.modules.get("__main__")
+    stem = Path(getattr(main, "__file__", None) or "").stem
+    if main is not None and stem.startswith("arm_") and stem != "arm_layout":
+        mods[stem] = main
+    mods.update(extra or {})
+    return mods
+
+
 def bind(
     code: bytes, extra: dict[str, object] | None = None, strict: bool = False
 ) -> Layout | None:
@@ -312,6 +427,23 @@ def bind(
     stem = Path(getattr(main, "__file__", None) or "").stem
     if main is not None and stem in (*BINDINGS, "arm_panel"):
         mods[stem] = mods.get(stem) or main
+    legacy = layout.fields["flow_control"] != V166_FLOW_CONTROL
+    if legacy:
+        # first the literals of every probe script, then the harness constants (which win)
+        table = load_legacy_map()
+        if layout.fields["flow_control"] == table.get(V166_FLOW_CONTROL):
+            changed, stale = translate_modules(probe_modules(extra), table)
+            print(
+                f"arm_layout: v1.68 image: {changed} module level v1.66 constants translated"
+                + (f"; no v1.68 equivalent for {', '.join(stale)}" if stale else ""),
+                file=sys.stderr,
+            )
+        else:
+            print(
+                "arm_layout: an OS image other than v1.66 and v1.68; a script with its own "
+                "0xC0xxxxxx literals (docs/research/arm-layout-discovery.md s3) is v1.66 only",
+                file=sys.stderr,
+            )
     for modname, consts in BINDINGS.items():
         mod = mods.get(modname)
         if mod is None:
@@ -325,13 +457,6 @@ def bind(
     if panel is not None:
         panel.DETECT_RANGE = layout.detect_range
         panel.WAIT_LOOP = layout.wait_loop
-    if layout.fields["flow_control"] != V166_FLOW_CONTROL:
-        print(
-            "arm_layout: not the v1.66 image; the harness constants are rebound, but a script "
-            "with its own 0xC0xxxxxx literals (docs/research/arm-layout-discovery.md s3) is "
-            "v1.66 only",
-            file=sys.stderr,
-        )
     return layout
 
 

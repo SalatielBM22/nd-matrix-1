@@ -100,7 +100,7 @@ Unicorn harness (`tools/arm_steady.py CODE SRAM --insns 1500000000`, `arm_emu.Ar
 
 ## 6. What is not done
 
-- The 59 probe scripts keep their literals; `arm_layout.bind` prints a note on stderr when the image is not v1.66. Porting them needs a per-script address search, for example the `fw_addr_map.py` windows turned into anchors, one at a time (the scripts reproduce single findings, [arm-fw-emulation](arm-fw-emulation.md)).
+- The probe scripts: done for v1.68 on 2026-12-20, see [arm-probe-scripts-v168](arm-probe-scripts-v168.md) (`arm_layout.bind` translates their module level v1.66 literals from a committed table; 50 addresses have no v1.68 equivalent and two scripts need a hand port). Any other OS version still needs its own table.
 - The timer interrupt injected with the I bit set in v1.68 (section 4) is not traced.
 - Key, program-load and edit message paths of v1.68 are not compared: the EEPROM was erased, so no program was stored (as in [os-1-68-vs-1-66](os-1-68-vs-1-66.md) s8). The factory restore archive (`Nord Stage 4 Factory Restore RevK v1.66.ns4b`) was downloaded into `.reference/` but not used: the program-store image needs the Unicorn `arm_store.py` run.
 - `nord-core` Bass `A` lines (`dm_text::OS_V168`) and the update-file status check of bean `ns4-c6kq` stay open.

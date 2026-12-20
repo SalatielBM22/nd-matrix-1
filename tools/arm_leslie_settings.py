@@ -28,6 +28,8 @@ import struct
 import sys
 from pathlib import Path
 
+import arm_layout as al
+
 LOAD_BASE = 0xC0000000
 #: VERIFIED (disassembly): word table that maps the menu value to the choice index `0..2`.
 CHOICE_TABLE = 0xC02BBC30
@@ -115,6 +117,7 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - firmware C
     ap.add_argument("image", type=Path)
     ns = ap.parse_args(argv)
     code = ns.image.read_bytes()
+    al.bind(code)  # v1.68: translate the module level v1.66 addresses (arm_layout)
     print("value -> choice table", read_choices(code))
     for row in settings_table(code):
         print(row)
