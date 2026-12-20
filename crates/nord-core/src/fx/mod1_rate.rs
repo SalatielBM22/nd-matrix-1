@@ -2,20 +2,35 @@
 //! Ring Mod.
 //!
 //! "Rate sets the pitch of the sine" (manual p.49): the RM carrier is audio rate and gives the
-//! bell-like tones, so it cannot share the `0.1..20 Hz` LFO range of Tremolo / A-Pan. The spec
-//! (`docs/specs/effects-and-routing.md` s2.1) names `20 Hz..2 kHz`.
+//! bell-like tones, so it cannot share the `0.1..20 Hz` LFO range of Tremolo / A-Pan. The shape
+//! of the Ring Mod law is the firmware table `RM_RATE_128` (128 values, about 1144x from the first
+//! to the last); only its absolute Hz scale is open.
 
+use super::fw_mod1_rest::rm_rate_word;
 use super::Mod1Type;
 
 /// ASSUMED: LFO rate range of the panel knob in Hz (the plugin's `fx_selectors.rs` range; the
 /// program load maps the 7 bit word onto `0.1..15.0` Hz, `LFO_LOAD_SPAN_HZ`). Confirm by measuring
 /// the Rate knob end stops on hardware.
 pub const MOD1_LFO_RATE_RANGE_HZ: (f32, f32) = (0.1, 20.0);
-/// ASSUMED: Ring Mod carrier range in Hz, exponential in the knob position (pitch is perceived on
-/// a log scale). The range is the engine spec's; the firmware RM word is not mapped to Hz.
-pub const RING_MOD_CARRIER_RANGE_HZ: (f32, f32) = (20.0, 2000.0);
+/// ASSUMED: carrier frequency of the lowest Ring Mod rate (value 0). Only the scale is assumed:
+/// the shape is the firmware table (VERIFIED 128 of 128, `fw_mod1_rest.rs`), whose frames per call
+/// factor is open (OQ21). The review of this PR puts the range at about 1.2 Hz to 1.3 kHz.
+const RING_MOD_LOWEST_HZ: f32 = 1.2;
+/// Entries of the Ring Mod table.
+const RM_STEPS: usize = 127;
+/// ASSUMED: Ring Mod carrier range in Hz, `1.2 Hz` times the table ratio `last / first` (1144x).
+pub const RING_MOD_CARRIER_RANGE_HZ: (f32, f32) = (
+    RING_MOD_LOWEST_HZ,
+    RING_MOD_LOWEST_HZ * (0x0fb6_3b00_u32 as f32 / 0x0003_8400_u32 as f32),
+);
 /// ASSUMED: Hz span of the program load for the LFO types (`0.1 + norm * 14.9`).
 const LFO_LOAD_SPAN_HZ: f32 = 14.9;
+
+/// Carrier in Hz of the Ring Mod table entry `i`.
+fn rm_hz(i: usize) -> f32 {
+    RING_MOD_LOWEST_HZ * rm_rate_word(i) as f32 / rm_rate_word(0) as f32
+}
 
 /// Allowed rate range of `ty` in Hz.
 pub fn mod1_rate_range(ty: Mod1Type) -> (f32, f32) {
@@ -30,8 +45,11 @@ pub fn mod1_rate_range(ty: Mod1Type) -> (f32, f32) {
 pub fn mod1_rate_hz_of_norm(ty: Mod1Type, norm: f32) -> f32 {
     let n = norm.clamp(0.0, 1.0);
     if ty == Mod1Type::RingMod {
-        let (lo, hi) = RING_MOD_CARRIER_RANGE_HZ;
-        lo * (hi / lo).powf(n)
+        let x = n * RM_STEPS as f32;
+        let i = (x.floor() as usize).min(RM_STEPS - 1);
+        let f = x - i as f32;
+        // The table is exponential, so interpolate on a log scale between two entries.
+        rm_hz(i) * (rm_hz(i + 1) / rm_hz(i)).powf(f)
     } else {
         0.1 + n * LFO_LOAD_SPAN_HZ
     }
@@ -40,8 +58,13 @@ pub fn mod1_rate_hz_of_norm(ty: Mod1Type, norm: f32) -> f32 {
 /// Inverse of [`mod1_rate_hz_of_norm`], clamped to `0..=1`.
 pub fn mod1_rate_norm_of_hz(ty: Mod1Type, hz: f32) -> f32 {
     let n = if ty == Mod1Type::RingMod {
-        let (lo, hi) = RING_MOD_CARRIER_RANGE_HZ;
-        (hz.max(lo) / lo).ln() / (hi / lo).ln()
+        let hz = hz.clamp(RING_MOD_CARRIER_RANGE_HZ.0, RING_MOD_CARRIER_RANGE_HZ.1);
+        let mut i = 0;
+        while i < RM_STEPS - 1 && rm_hz(i + 1) < hz {
+            i += 1;
+        }
+        let f = (hz / rm_hz(i)).ln() / (rm_hz(i + 1) / rm_hz(i)).ln();
+        (i as f32 + f) / RM_STEPS as f32
     } else {
         (hz - 0.1) / LFO_LOAD_SPAN_HZ
     };
@@ -65,10 +88,22 @@ mod tests {
     use super::*;
 
     #[test]
-    fn ring_mod_carrier_spans_20_hz_to_2_khz_and_lfo_types_keep_their_law() {
-        assert_eq!(mod1_rate_hz_of_norm(Mod1Type::RingMod, 0.0), 20.0);
-        assert!((mod1_rate_hz_of_norm(Mod1Type::RingMod, 1.0) - 2000.0).abs() < 0.01);
-        assert!((mod1_rate_hz_of_norm(Mod1Type::RingMod, 0.5) - 200.0).abs() < 0.01);
+    fn ring_mod_carrier_follows_the_firmware_table_not_a_20_hz_to_2_khz_law() {
+        let (lo, hi) = RING_MOD_CARRIER_RANGE_HZ;
+        assert_eq!(mod1_rate_hz_of_norm(Mod1Type::RingMod, 0.0), lo);
+        assert!((mod1_rate_hz_of_norm(Mod1Type::RingMod, 1.0) - hi).abs() < 0.5);
+        assert!(
+            (1.1..1.3).contains(&lo) && (1300.0..1500.0).contains(&hi),
+            "{lo} {hi}"
+        );
+        assert!((hi / lo - 1144.0).abs() < 2.0, "{}", hi / lo);
+        // Table entry 64 (the middle): 1.2 Hz * 0x3840000 / 0x38400 = 1.2 * 1000 = 1.2 kHz is index 100,
+        // index 64 is 0x7a4100 / 0x38400 = 34.6x.
+        let mid = mod1_rate_hz_of_norm(Mod1Type::RingMod, 64.0 / 127.0);
+        assert!(
+            (mid / lo - 0x7a_4100 as f32 / 0x3_8400 as f32).abs() < 0.01,
+            "{mid}"
+        );
         assert_eq!(mod1_rate_hz_of_norm(Mod1Type::Tremolo, 0.0), 0.1);
         assert!((mod1_rate_hz_of_norm(Mod1Type::Tremolo, 1.0) - 15.0).abs() < 1e-5);
     }

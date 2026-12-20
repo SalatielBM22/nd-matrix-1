@@ -2,7 +2,10 @@
 
 use super::SynthUi;
 use crate::audio::SynthEdit;
-use nord_core::engine::{PSTICK_MAX_RANGE, PSTICK_MIN_RANGE};
+use nord_core::engine::PSTICK_RANGE_LIST;
+
+/// The list entries before the two inverted ones (`-12`, `-24`).
+const PSTICK_POSITIVE_ENTRIES: usize = 8;
 use nord_panel::behaviour::{resolve, Gesture, Trigger};
 
 /// Scroll points that move the PSTICK/RNG list by one entry (same pitch as the dials).
@@ -73,13 +76,18 @@ impl SynthUi {
         self.pstick_range[self.focus.min(2)]
     }
 
-    /// PSTICK/RNG list (manual p.28): moves the focused layer's bend range `steps` semitones
-    /// (clamped to `1..=12`) and queues the edit when it changed. Returns whether it changed.
+    /// PSTICK/RNG list (manual p.28): moves the focused layer's bend range `steps` entries along
+    /// the firmware list `1, 2, 3, 4, 5, 7, 10, 12` semitones ([`PSTICK_RANGE_LIST`], the two
+    /// negative entries are not modelled) and queues the edit when it changed. Returns whether it
+    /// changed.
     pub fn pstick_range_step(&mut self, steps: i32) -> bool {
         let layer = self.focus.min(2);
-        let next = (i32::from(self.pstick_range[layer]) + steps)
-            .clamp(i32::from(PSTICK_MIN_RANGE), i32::from(PSTICK_MAX_RANGE))
-            as u8;
+        let list = &PSTICK_RANGE_LIST[..PSTICK_POSITIVE_ENTRIES];
+        let at = list
+            .iter()
+            .position(|&v| v == self.pstick_range[layer] as i8)
+            .unwrap_or(1) as i32;
+        let next = list[(at + steps).clamp(0, list.len() as i32 - 1) as usize] as u8;
         if next == self.pstick_range[layer] {
             return false;
         }
@@ -108,7 +116,11 @@ mod tests {
     fn range_steps_clamp_and_queue_one_edit_per_change() {
         let mut s = SynthUi::new();
         assert_eq!(s.pstick_range_now(), 2);
-        assert!(s.pstick_range_step(3));
+        assert!(s.pstick_range_step(3), "2 -> 3, 4, 5");
+        assert_eq!(s.pstick_range_now(), 5);
+        assert!(s.pstick_range_step(1));
+        assert_eq!(s.pstick_range_now(), 7, "the hardware skips 6");
+        assert!(s.pstick_range_step(-1));
         assert!(!s.pstick_range_step(0));
         assert!(s.pstick_range_step(100));
         assert_eq!(s.pstick_range_now(), 12);
@@ -118,6 +130,14 @@ mod tests {
         assert_eq!(
             s.take_edits(),
             vec![
+                SynthEdit::PstickRange {
+                    layer: 0,
+                    semitones: 5
+                },
+                SynthEdit::PstickRange {
+                    layer: 0,
+                    semitones: 7
+                },
                 SynthEdit::PstickRange {
                     layer: 0,
                     semitones: 5
@@ -140,8 +160,8 @@ mod tests {
         s.focus_layer(2);
         s.layer_button(1, Gesture::Tap, true, true);
         assert_eq!(s.pstick, [true, true, false], "only layer C turned off");
-        assert!(s.pstick_range_step(4));
-        assert_eq!(s.pstick_range, [2, 2, 6]);
+        assert!(s.pstick_range_step(4), "2 -> 3, 4, 5, 7");
+        assert_eq!(s.pstick_range, [2, 2, 7]);
         s.focus_layer(1);
         assert_eq!(s.pstick_range_now(), 2);
         assert_eq!(
@@ -153,7 +173,7 @@ mod tests {
                 },
                 SynthEdit::PstickRange {
                     layer: 2,
-                    semitones: 6
+                    semitones: 7
                 }
             ]
         );

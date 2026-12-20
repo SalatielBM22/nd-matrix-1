@@ -25,9 +25,10 @@ fn a_loaded_ring_mod_carrier_is_audio_rate() {
     let mut e = Stage4Engine::new(48_000.0);
     e.apply_program(&program(4, 1.0));
     let hz = chain_of(&e, Mod1Type::RingMod).mod1_rate_hz;
-    assert!((hz - 2000.0).abs() < 0.1, "{hz}");
+    let (lo, hi) = crate::fx::RING_MOD_CARRIER_RANGE_HZ;
+    assert!((hz - hi).abs() < 0.5 && hz > 1000.0, "{hz}");
     e.apply_program(&program(4, 0.0));
-    assert_eq!(chain_of(&e, Mod1Type::RingMod).mod1_rate_hz, 20.0);
+    assert_eq!(chain_of(&e, Mod1Type::RingMod).mod1_rate_hz, lo);
 }
 
 #[test]

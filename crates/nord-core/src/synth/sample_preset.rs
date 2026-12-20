@@ -12,6 +12,10 @@
 use super::{SynthLayer, SynthSampleSound};
 use std::sync::Arc;
 
+// The manual (p.28-29, p.37) says Amp Env and Velocity are "set to values defined in the Sample
+// itself", so the single layer-wide Amp values below are not the instrument's behaviour: each
+// sample carries its own. They stay ASSUMED until the per-sample words are decoded.
+
 /// ASSUMED: preset Amp attack 2 ms (an instant but click-free start for recorded attacks). Confirm
 /// by reading the amp envelope words a normal sample load writes on the ARM side.
 pub const PRESET_AMP_ATTACK_SEC: f32 = 0.002;
@@ -23,10 +27,12 @@ pub const PRESET_AMP_RELEASE_SEC: f32 = 0.3;
 /// ASSUMED: preset Amp velocity at full sensitivity (`amp_velocity` 1.0, setting 3); the multisample
 /// velocity layers already carry the dynamics, so the amp follows velocity as well.
 pub const PRESET_AMP_VELOCITY: f32 = 1.0;
-/// ASSUMED: filter Off is the open end of the cutoff knob, 15 kHz (`FREQ_MAX` of the panel pot); the
-/// engine has no bypass, and above this the filter has no audible effect on a 48 kHz render.
+/// ASSUMED: the panel has no Off state for the filter, so the GUI path writes the open end of the
+/// cutoff knob, 15 kHz (`FREQ_MAX` of the panel pot). The manual (p.29) says the filter is turned
+/// Off: [`SynthLayer::apply_sample_preset`] therefore also clears `filter_on`, the engine bypass.
 pub const PRESET_CUTOFF_HZ: f32 = 15_000.0;
-/// ASSUMED: preset vibrato rate 5.5 Hz, the Stage 4 default of the `2.0..8.0 Hz` range (manual p.37).
+/// ASSUMED: preset vibrato rate 5.5 Hz. The manual (p.37) gives it only as the menu default, not
+/// as a sample preset; the per-sample value is not decoded.
 pub const PRESET_VIBRATO_RATE_HZ: f32 = 5.5;
 
 impl SynthLayer {
@@ -39,6 +45,7 @@ impl SynthLayer {
         self.decay_sec = PRESET_AMP_DECAY_SEC;
         self.release_sec = PRESET_AMP_RELEASE_SEC;
         self.amp_velocity = PRESET_AMP_VELOCITY;
+        self.filter_on = false;
         self.cutoff_hz = PRESET_CUTOFF_HZ.min(0.49 * self.sample_rate);
         self.resonance = 0.0;
         self.filter_drive = 0.0;
@@ -86,6 +93,7 @@ mod tests {
         assert_eq!(s.release_sec, PRESET_AMP_RELEASE_SEC);
         assert_eq!(s.amp_velocity, PRESET_AMP_VELOCITY);
         assert_eq!(s.cutoff_hz, PRESET_CUTOFF_HZ);
+        assert!(!s.filter_on, "filter Off (manual p.29)");
         assert_eq!(
             (s.resonance, s.filter_drive, s.filter_env_amount),
             (0.0, 0.0, 0.0)

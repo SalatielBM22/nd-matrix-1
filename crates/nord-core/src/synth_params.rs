@@ -21,8 +21,9 @@ const HOLD_DECAY_MS: f32 = 44_000.0;
 const GLIDE_MAX_SEC_PER_OCTAVE: f32 = 2.0;
 /// EMPIRICAL: Vibrato Amount `0..10` maps linearly to `0..92` cents peak depth. Measured on a real
 /// Stage 4 (Audible Genius "Delayed vibrato and aftertouch" clip, f0 tracking): Amount 5.0 gives
-/// 44.4..47.0 cents peak over four runs (mean 46), i.e. 92 at 10. Linearity is assumed from this
-/// single amount; confirm with a second Amount value.
+/// 44.4..47.0 cents peak over four runs (mean 46), i.e. 92 at 10; a later measurement gives
+/// 46.5..47.5 cents at 5.0 and 92.5 at 10.0, so two amounts agree with the line. For samples the
+/// manual says the amount range differs per sample, which this single scale does not model.
 const VIBRATO_MAX_CENTS: f32 = 92.0;
 /// ASSUMED: Amp velocity setting `1..=3` scales sensitivity linearly (`n / 3`); `0` is off.
 const AMP_VELOCITY_STEPS: f32 = 3.0;

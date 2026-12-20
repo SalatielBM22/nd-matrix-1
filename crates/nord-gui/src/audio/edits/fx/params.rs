@@ -197,10 +197,11 @@ mod tests {
         assert_eq!(fx.mod1_rate_hz, 20.0, "LFO types stop at 20 Hz");
         fx.mod1_type = Mod1Type::RingMod;
         FxFloat::Mod1Rate.set(&mut fx, 500.0);
-        assert_eq!(fx.mod1_rate_hz, 500.0, "RM carrier up to 2 kHz");
+        assert_eq!(fx.mod1_rate_hz, 500.0, "RM carrier up to the table top");
+        let (lo, hi) = nord_core::fx::RING_MOD_CARRIER_RANGE_HZ;
         FxFloat::Mod1Rate.set(&mut fx, 9000.0);
-        assert_eq!(fx.mod1_rate_hz, 2000.0);
-        FxFloat::Mod1Rate.set(&mut fx, 1.0);
-        assert_eq!(fx.mod1_rate_hz, 20.0);
+        assert_eq!(fx.mod1_rate_hz, hi);
+        FxFloat::Mod1Rate.set(&mut fx, 0.5);
+        assert_eq!(fx.mod1_rate_hz, lo);
     }
 }

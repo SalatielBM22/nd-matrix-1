@@ -475,8 +475,10 @@ pub struct SynthLayer {
     // Voice mode
     /// Unison setting `0..=3`. EMPIRICAL + firmware-VERIFIED voices: `1` = -2/+2 cents, `2` =
     /// -4/-1.32/+1.33/+4, `3` = -6/-2/+2/+6, no centre voice, each voice mostly in one channel;
-    /// see `synth_tables::UNISON_VOICES`. Applies to Analog and Wavetable modes; FM and Sample
-    /// modes ignore it (Sample unison uses a different detune set, unmodelled).
+    /// see `synth_tables::UNISON_VOICES`. Applies to Analog and Wavetable modes. Gap: FM ignores it
+    /// although the manual (p.32) gives FM Unison; in Sample mode the detuned copy of the same
+    /// recording is an ASSUMED stand-in (the manual, p.35, describes copies of neighbouring
+    /// samples, and the cents are the analog ones).
     pub unison: u8,
     pub mono: bool,
     pub legato: bool,

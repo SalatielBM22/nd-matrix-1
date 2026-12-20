@@ -40,7 +40,8 @@ impl SynthUi {
     /// limits for smaller zones).
     ///
     /// ASSUMED: the "other limits" of a zone are the engine's `-3..+3` (the range program files
-    /// store, `synth_params.rs`); the manual does not give the zone table. Confirm on hardware.
+    /// store, `synth_params.rs`); the manual does not give the zone table and the limit 3 has no
+    /// source (the firmware `kOctaveShift` range is `-6..6`). Confirm on hardware.
     pub fn octave_limit(kb_zone: u8) -> i8 {
         if kb_zone == 0 {
             1
@@ -52,7 +53,13 @@ impl SynthUi {
     /// OCTAVE SHIFT button: steps the focused layer's octave by `dir`, within its limit.
     pub(crate) fn step_octave(&mut self, dir: i32) {
         let lim = i32::from(Self::octave_limit(self.layer().kb_zone));
-        let o = (i32::from(self.layer().octave) + dir).clamp(-lim, lim) as i8;
+        let cur = i32::from(self.layer().octave);
+        // A layer loaded beyond the limit (a program stores up to +-3) never jumps back across
+        // it: stepping further out does nothing, stepping in moves one octave towards the range.
+        if (dir > 0 && cur >= lim) || (dir < 0 && cur <= -lim) {
+            return;
+        }
+        let o = (cur + dir).clamp(-lim, lim) as i8;
         if o != self.layer().octave {
             self.edit(Scope::Layer, SynthParam::Octave(o), |l| l.octave = o);
         }
@@ -95,6 +102,21 @@ mod tests {
             s.step_octave(1);
         }
         assert_eq!(s.layer().octave, 3, "a zone allows more");
+        s.layers[0].octave = 2;
+        s.step_zone(false);
+        s.take_edits();
+        s.layers[0].octave = 2;
+        s.step_octave(1);
+        assert_eq!(
+            s.layer().octave,
+            2,
+            "Octave Up never lowers a loaded +2 layer"
+        );
+        s.step_octave(-1);
+        assert_eq!(s.layer().octave, 1);
+        s.step_zone(true);
+        s.layers[0].octave = 3;
+        s.take_edits();
         s.take_edits();
         s.step_zone(false);
         assert_eq!((s.layer().kb_zone, s.layer().octave), (0, 1));

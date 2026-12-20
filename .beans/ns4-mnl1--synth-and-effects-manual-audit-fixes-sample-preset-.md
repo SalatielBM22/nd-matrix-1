@@ -32,3 +32,13 @@ Firmware evidence for the preset values, the dynamics rules and the per-zone oct
 
 ## Summary of Changes
 See the pull request. Every new constant carries an ASSUMED tag with what would confirm it.
+
+## Review follow-up (manual v1.6X review of PR 965)
+
+- Ring Mod RATE now follows the firmware table `RM_RATE_128` (about 1.2 Hz to 1.4 kHz, scale ASSUMED).
+- Sample preset clears `filter_on`; Amp values and 5.5 Hz vibrato stay ASSUMED stand-ins (the manual says per-sample).
+- Sample dynamics: notes say the constants have no source; `kSmpDynamic` check needs the factory bank.
+- PSTICK range steps along `1, 2, 3, 4, 5, 7, 10, 12`; spec no longer says VERIFIED (manual) for the range.
+- Octave Up never lowers a loaded +2 layer; zone limit 3 is ASSUMED (firmware `-6..6`).
+- Unison comments mark the FM gap and the Sample stand-in; vibrato comment refreshed.
+- Still open: plugin `mod1_rate` is 0.1..20 Hz; PSTICK inverted entries; FM unison.
