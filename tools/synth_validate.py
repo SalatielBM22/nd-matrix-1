@@ -115,7 +115,7 @@ def run_part_a(clip: dict[str, Any], args: argparse.Namespace, variants: list[di
     rows = []
     for var in variants:
         emu = work / seg["id"] / f"emu_v_{var['label']}.wav"
-        flags = [*variant_flags(var, args.p_table), "--confirmed-only"]
+        flags = [*variant_flags(var, args.p_table), *args.extra, "--confirmed-only"]
         ev.run(ev.render_cmd(args.ns4, seg["entry"], args.backup, events, emu, 100, flags))
         rows.append({"variant": var["label"], **metrics_row(hw, emu, onsets, intervals)})
     return rows
@@ -231,6 +231,13 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--variants", help="comma separated variant labels (legacy always runs)")
     r.add_argument(
         "--p-table", help='replaces "table" in a variant, e.g. "table:shape=.6/.35/2/.5/1.75"'
+    )
+    r.add_argument(
+        "--extra",
+        action="append",
+        default=[],
+        help="one extra ns4 render flag per use, appended to every Part A variant, "
+        "written with '=' (--extra=--synth-ladder-rate)",
     )
     r.add_argument("--out")
     s = sub.add_parser("summary", help="summarise a result JSON")
