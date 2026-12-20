@@ -1,0 +1,23 @@
+---
+# ns4-y6wg
+title: 'Synth lane end to end: native versus LLE census once the LLE synth lane sounds'
+status: todo
+type: task
+priority: high
+created_at: 2026-12-20T13:35:07Z
+updated_at: 2026-12-20T13:35:07Z
+parent: ns4-tg1t
+---
+
+**Context**: Census row synth_*: Smooth Lead, Dance Lead and Boxxx give digital silence at every LLE stage (pno2 gets its 19.4k messages and the two key words at pass 1,357 and the release at 6,782, the output stays 0), while the native render peaks at -19.0, -21.4 and -15.2 dBFS. The standalone live link reaches a voice window peak of 0.45 for Smooth Lead (arm-dsp-live-link-synth), so the voice runs and the first missing step is where its channel record meets the lane tap. 263 of the 384 factory programs have a synth layer, and every native synth law (filter gain and P rows, ADR, FM, env law) has been checked only in isolation or against ORG oracle rows.
+
+**Higher Goal**: A native-versus-LLE synth comparison exists for the default render path, so the synth flags of the parity audit (rows 2, 3, 6, 8, 12, 14, 15) can be ranked against the firmware, not only against 16 hardware clips.
+
+**Acceptance Criteria**
+- [ ] After the session on the LLE synth lane (id local_a6d36df4) lands, run python tools/lle_parity_census.py run --lane synth_smooth --lane synth_dance --lane synth_boxxx and collect; each row has host_audible true or a named first missing step.
+- [ ] native minus LLE level and band gap recorded for the three programs, then for one program per filter type (LP12, LP24, Ladder24, BP, HP) and per oscillator family.
+- [ ] Census note section 4 and the JSON updated.
+
+**Out of Scope**: Making the synth lane audible (the other session's task); changing any synth default.
+
+**Summary of Changes**: (fill when completed)
