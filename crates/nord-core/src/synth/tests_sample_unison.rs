@@ -55,10 +55,9 @@ fn switching_unison_on_while_a_note_sounds_continues_the_recording() {
     let at = s.voices[0].sample_pos;
     s.unison = 3;
     render_n(&mut s, 64);
-    for k in 0..4 {
-        let p = s.voices[0].uni_sample_pos[k];
+    for (k, p) in s.voices[0].uni_sample_pos.iter().enumerate() {
         assert!(
-            p > at && p < at + 200.0,
+            *p > at && *p < at + 200.0,
             "head {k} restarted at {p}, dry was {at}"
         );
     }
