@@ -66,6 +66,11 @@ impl AudioHandle {
         &self.meter
     }
 
+    /// Replaces the meter with one another thread writes (the plugin's `process()`).
+    pub fn set_meter(&mut self, meter: Arc<AudioMeter>) {
+        self.meter = meter;
+    }
+
     /// Attaches the MIDI input port list (the standalone start-up does this once).
     pub fn set_midi_ports(&mut self, ports: MidiPorts) {
         self.midi_ports = Some(ports);

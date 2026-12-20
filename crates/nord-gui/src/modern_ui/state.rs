@@ -381,6 +381,20 @@ impl ModernUiState {
         self.pending_pick.is_some()
     }
 
+    /// Toasts the queued library load errors (asynchronous `.npno` / `.sfz` decode failures) and
+    /// empties the queue; with several, they share one toast (a toast replaces the previous one).
+    pub fn toast_load_errors(&mut self, errors: &mut Vec<String>, now_secs: f64) {
+        if errors.is_empty() {
+            return;
+        }
+        let joined = errors
+            .drain(..)
+            .map(|e| format!("Error: {e}"))
+            .collect::<Vec<_>>()
+            .join(" | ");
+        self.show_toast(joined, now_secs);
+    }
+
     pub fn show_toast(&mut self, msg: impl Into<String>, now_secs: f64) {
         self.toast = Some((msg.into(), now_secs + 2.4));
     }
@@ -559,6 +573,22 @@ impl ModernUiState {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn queued_load_errors_share_one_toast_and_empty_the_queue() {
+        let mut m = ModernUiState::new(false);
+        let mut q = vec!["first".to_string(), "bad sfz".to_string()];
+        m.toast_load_errors(&mut q, 1.0);
+        assert_eq!(
+            m.active_toast(1.5),
+            Some("Error: first | Error: bad sfz"),
+            "two errors in one frame must both show"
+        );
+        assert!(q.is_empty());
+        m.toast = None;
+        m.toast_load_errors(&mut q, 2.0);
+        assert_eq!(m.active_toast(2.1), None, "an empty queue toasts nothing");
+    }
 
     #[test]
     fn layout_mode_auto_switches_inline_stacked_and_compact() {

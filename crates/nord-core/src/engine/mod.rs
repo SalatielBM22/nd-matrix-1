@@ -65,6 +65,7 @@ mod settings;
 mod sharing;
 mod snapshot;
 mod sound_init;
+mod split_edit;
 mod telemetry;
 mod telemetry_cell;
 #[cfg(test)]

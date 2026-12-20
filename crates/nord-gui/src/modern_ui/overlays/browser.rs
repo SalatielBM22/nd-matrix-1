@@ -680,10 +680,12 @@ pub fn render_preset_browser(
                 modern.show_toast(format!("Loaded {}", parse_program_entry(&entry).1), now);
             }
             if let Some(entry) = load_piano {
+                crate::modern_ui::layer_ops::sync_load_targets(&modern.kb, library);
                 library.request_piano_entry(&entry);
                 modern.show_toast(format!("Loading {}...", clean_sample_title(&entry, ".npno")), now);
             }
             if let Some(entry) = load_sample {
+                crate::modern_ui::layer_ops::sync_load_targets(&modern.kb, library);
                 library.request_sample_entry(&entry);
                 modern.show_toast(format!("Loading {}...", clean_sample_title(&entry, ".nsmp4")), now);
             }

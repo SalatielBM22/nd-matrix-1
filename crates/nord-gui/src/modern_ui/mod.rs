@@ -28,13 +28,13 @@ pub mod zones;
 pub use state::{EffectiveLayout, LayoutMode, ModernUiState, SectionTab};
 pub use theme::{apply_modern_visuals, m1_window_icon};
 
-use crate::audio::{AudioCommand, AudioHandle, ProgramEdit, SplitCfg};
+use crate::audio::{AudioCommand, AudioHandle, ProgramEdit};
 use crate::library::BackupLibraryState;
 use crate::os_update_panel::OsUpdatePanel;
 use crate::panel::Stage4PanelState;
 use egui::{Color32, CornerRadius, Stroke, Ui, Vec2};
 use nord_core::midi::MidiEvent;
-use nord_core::morph::{CrossfadeWidth, MorphSource};
+use nord_core::morph::MorphSource;
 use theme::{ACCENT_FX, ACCENT_ORGAN, ACCENT_PIANO, ACCENT_SYNTH, ACCENT_WARN, TEXT_MUTED};
 use widgets::{
     arc_knob, chip_button, close_icon_button, gear_button, m1_badge, morph_capsule_pill,
@@ -67,6 +67,7 @@ pub fn render_modern_ui(
     let now = ctx.input(|i| i.time);
     overlays::poll_pending_file_pick(ctx, modern, library, os_update, now);
     drop::handle_dropped_files(ctx, state, modern, audio, library, os_update);
+    modern.toast_load_errors(&mut library.load_errors, now);
     let fw_ok = os_update.is_loaded();
     let bank_ok = library.archive.is_some();
 
@@ -799,13 +800,10 @@ fn render_top_bar(
             {
                 // Live ballistic peak meter driven by instantaneous per-block audio peak
                 let raw_peak = audio.meter().live_peak().clamp(0.0, 1.0);
-                let keys_held = state.computer_kb.held_count() > 0
-                    || state.mouse_held_note.is_some()
-                    || state.midi_active_keys.iter().any(|&k| k);
+                // The level of the sound itself: a held note that has decayed shows a low level
+                // (issue #968), no stand-in value while keys are down.
                 let target = if raw_peak > 0.002 {
                     raw_peak.powf(0.55).clamp(0.0, 1.0)
-                } else if keys_held {
-                    (state.master_volume * 0.45).clamp(0.08, 0.72)
                 } else {
                     0.0
                 };
@@ -1066,17 +1064,16 @@ fn render_morph_ribbon(
             );
 
             // Split
-            if chip_button(ui, "C3 · C4 · C5", state.split_active, ACCENT_PIANO)
-                .on_hover_text("Toggle keyboard split points (C3 / C4 / C5)")
+            // Toggles SPLIT ON only: the split points of the program (notes, flags, crossfades) are
+            // the panel's `program_ui.split` and go out unchanged.
+            let label = state.program_ui.split.chip_label();
+            if chip_button(ui, &label, state.split_active, ACCENT_PIANO)
+                .on_hover_text("Toggle the keyboard split (points are set on the Split screen)")
                 .clicked()
             {
-                state.split_active = !state.split_active;
-                audio.send_command(AudioCommand::Program(ProgramEdit::Split(SplitCfg {
-                    on: state.split_active,
-                    enabled: [true, true, true],
-                    notes: [48, 60, 72],
-                    xfade: [CrossfadeWidth::Off; 3],
-                })));
+                let cfg = state.program_ui.split.toggle_on();
+                state.split_active = cfg.on;
+                audio.send_command(AudioCommand::Program(ProgramEdit::Split(cfg)));
             }
             ui.label(
                 egui::RichText::new("SPLIT")
