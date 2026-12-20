@@ -24,6 +24,9 @@ pub struct ProgramState {
     pub(super) synth_morph: [crate::synth_morph::SynthMorphSet; 3],
     pub(super) scene: LayerSceneState,
     pub(super) split_router: KeybedSplitRouter,
+    /// Firmware zone routing of the program: `kKbZone` code per layer and the active split points.
+    pub(super) kb_zone: [u8; 7],
+    pub(super) split_active: [bool; 3],
     pub(super) transpose: i8,
     pub(super) program_level_db: f32,
     pub(super) tempo_bpm: f32,
@@ -105,6 +108,8 @@ impl Stage4Engine {
             synth_morph: self.synth_morph,
             scene: self.scene,
             split_router: self.split_router,
+            kb_zone: self.routing.kb_zone,
+            split_active: self.routing.split_active,
             transpose: self.transpose,
             program_level_db: self.program_level_db,
             tempo_bpm: self.master_clock.bpm,
@@ -135,6 +140,8 @@ impl Stage4Engine {
         }
         self.scene = s.scene;
         self.split_router = s.split_router;
+        self.routing.kb_zone = s.kb_zone;
+        self.routing.split_active = s.split_active;
         self.set_transpose(s.transpose);
         self.set_program_level_db(s.program_level_db);
         self.fx_sharing = s.fx_sharing;
@@ -173,6 +180,19 @@ mod tests {
         assert_eq!(e.transpose(), -4);
         assert_eq!(e.program_level_db(), -3.5);
         assert_eq!(e.master_clock.bpm, 97.0);
+    }
+
+    #[test]
+    fn capture_then_apply_restores_the_zone_routing() {
+        let mut e = Stage4Engine::new(48_000.0);
+        e.routing.kb_zone = [0, 6, 1, 2, 3, 4, 5];
+        e.routing.split_active = [true, false, true];
+        let state = e.capture_state();
+        e.routing.kb_zone = [5; 7];
+        e.routing.split_active = [false; 3];
+        e.apply_state(state);
+        assert_eq!(e.routing.kb_zone, [0, 6, 1, 2, 3, 4, 5]);
+        assert_eq!(e.routing.split_active, [true, false, true]);
     }
 
     #[test]
