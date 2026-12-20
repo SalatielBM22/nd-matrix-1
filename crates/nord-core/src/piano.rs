@@ -22,6 +22,9 @@ type SfzStrokeKey = (
     i32,
 );
 
+/// Largest sample file `from_sfz_path` reads (1 GiB).
+const MAX_SAMPLE_FILE_BYTES: u64 = 1 << 30;
+
 pub mod category;
 pub mod downstream;
 pub mod ext40;
@@ -476,6 +479,16 @@ impl NpnoSound {
         Self::from_sfz_str(name, &text, |rel| {
             let normalized = rel.replace('\\', "/");
             let full = base_dir.join(normalized);
+            // A sample is a regular file of sane size: not a device or FIFO (`/dev/zero` never
+            // ends) and not a multi-GiB file that would exhaust memory.
+            let meta = std::fs::metadata(&full)
+                .map_err(|e| format!("failed to read sample {}: {e}", full.display()))?;
+            if !meta.is_file() || meta.len() > MAX_SAMPLE_FILE_BYTES {
+                return Err(format!(
+                    "sample {} is not a regular file under 1 GiB",
+                    full.display()
+                ));
+            }
             std::fs::read(&full)
                 .map_err(|e| format!("failed to read sample {}: {e}", full.display()))
         })
@@ -1000,10 +1013,11 @@ impl PianoLayer {
             (None, 0.0, false)
         };
 
-        // SFZ `offset` / `volume`: the voice starts at the stroke's first frame, scaled by its gain.
-        let (start_frame, stroke_gain) = stroke_idx
+        // SFZ `offset`: the voice starts at the stroke's first frame (`volume` is applied per
+        // sample in `sample_stroke_stereo_at`).
+        let start_frame = stroke_idx
             .and_then(|i| self.sound.as_ref()?.strokes.get(i))
-            .map_or((0.0, 1.0), |st| (st.start_frame as f64, st.gain));
+            .map_or(0.0, |st| st.start_frame as f64);
 
         // Smoothly damp any previous sustaining instance of the same note rather than hard-cutting
         // mid-wave; pedal-held instances stay under `firmware_pedal_restrike`.
@@ -1049,7 +1063,7 @@ impl PianoLayer {
             freq,
             phase: 0.0,
             phase_detune: 0.0,
-            amp: amp * stroke_gain,
+            amp,
             env: 1.0,
             gain: gain.clamp(0.0, 1.0),
             stroke_idx,
@@ -1065,20 +1079,11 @@ impl PianoLayer {
     fn spawn_release_sample(&mut self, note: u8, velocity: u8, amp: f32, gain: f32) {
         let effective_note =
             (i32::from(note) + i32::from(self.octave_shift.clamp(-2, 2)) * 12).clamp(0, 127) as u8;
-        let Some((rel_idx, cents, st_sr, root, rel_start, rel_gain)) =
-            self.sound.as_ref().and_then(|snd| {
-                let (idx, c) = snd.select_stroke(effective_note, velocity, true)?;
-                let st = snd.strokes.get(idx)?;
-                Some((
-                    idx,
-                    c,
-                    st.sample_rate,
-                    st.root_key,
-                    st.start_frame as f64,
-                    st.gain,
-                ))
-            })
-        else {
+        let Some((rel_idx, cents, st_sr, root, rel_start)) = self.sound.as_ref().and_then(|snd| {
+            let (idx, c) = snd.select_stroke(effective_note, velocity, true)?;
+            let st = snd.strokes.get(idx)?;
+            Some((idx, c, st.sample_rate, st.root_key, st.start_frame as f64))
+        }) else {
             return;
         };
 
@@ -1123,7 +1128,7 @@ impl PianoLayer {
             freq: 0.0,
             phase: 0.0,
             phase_detune: 0.0,
-            amp: amp * rel_scale * rel_gain,
+            amp: amp * rel_scale,
             env: 1.0,
             gain,
             stroke_idx: Some(rel_idx),
@@ -1303,8 +1308,15 @@ impl PianoLayer {
             SampleInterp::SmpQ31Hw if stroke.integer_pcm => kernel.interpolate_hw(pcm, p),
             SampleInterp::SmpQ31Hw => kernel.interpolate(pcm, p),
         };
-        let l = at(&stroke.pcm)?;
-        let r = stroke.pcm_right.as_deref().and_then(at).unwrap_or(l);
+        // SFZ `volume` is a property of the stroke played, not of the note's excitation, so a
+        // key-up voice gets its own stroke's gain and not the attack's (`1.0` for non-SFZ strokes).
+        let sg = stroke.gain;
+        let l = at(&stroke.pcm)? * sg;
+        let r = stroke
+            .pcm_right
+            .as_deref()
+            .and_then(at)
+            .map_or(l, |r| r * sg);
         *pos = p + step;
         if let (Some(ls), Some(le)) = (stroke.loop_start, stroke.loop_end) {
             // Firmware loop (issue #640): wrap by the loop length at the loop end, never end.

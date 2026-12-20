@@ -201,8 +201,11 @@ fn apply_sfz_opcode(spec: &mut SfzRegionSpec, key: &str, val: &str) {
         // An unknown value keeps the inherited mode (a typo must not silently end a group's loop).
         "loop_mode" => spec.loop_mode = LoopMode::parse(val).or(spec.loop_mode),
         "volume" => {
-            if let Ok(db) = val.parse::<f32>() {
-                spec.volume_db = db.clamp(-144.0, 24.0);
+            // NaN would survive `clamp` and reach the voice amplitude and the timbre filters.
+            if let Ok(db) = val.parse::<f32>().map(|d| d.clamp(-144.0, 24.0)) {
+                if db.is_finite() {
+                    spec.volume_db = db;
+                }
             }
         }
         "offset" => {
@@ -224,8 +227,6 @@ enum Level {
     Global,
     Master,
     Group,
-    /// `<curve>`, `<effect>`, `<midi>` and other headers: their opcodes belong to no region.
-    Ignored,
 }
 
 /// Parses `<global>`, `<control>`, `<master>`, `<group>` and `<region>` into flat regions.
@@ -241,6 +242,9 @@ pub(super) fn parse_sfz_regions(text: &str) -> Vec<SfzRegionSpec> {
     let mut current: Option<SfzRegionSpec> = None;
     let mut level = Level::Global;
     let mut master_seen = false;
+    // `<curve>`, `<effect>`, `<midi>` and other headers: their opcodes belong to no region, and
+    // the group / master chain stays the ancestor of the next `<region>`.
+    let mut ignoring = false;
     let mut cc_defaults = [0u8; 128];
 
     for raw_line in text.lines() {
@@ -254,6 +258,10 @@ pub(super) fn parse_sfz_regions(text: &str) -> Vec<SfzRegionSpec> {
                     if let Some(r) = current.take() {
                         regions.push(r);
                     }
+                    ignoring = !matches!(
+                        tag.as_str(),
+                        "<global>" | "<control>" | "<master>" | "<group>" | "<region>"
+                    );
                     match tag.as_str() {
                         "<global>" | "<control>" => {
                             level = Level::Global;
@@ -280,7 +288,7 @@ pub(super) fn parse_sfz_regions(text: &str) -> Vec<SfzRegionSpec> {
                                 _ => global_spec.clone(),
                             });
                         }
-                        _ => level = Level::Ignored,
+                        _ => {}
                     }
                     rest = &rest[end_tag + 1..];
                     continue;
@@ -298,12 +306,11 @@ pub(super) fn parse_sfz_regions(text: &str) -> Vec<SfzRegionSpec> {
                 }
             } else if let Some(ref mut reg) = current {
                 apply_sfz_opcode(reg, &key, val);
-            } else {
+            } else if !ignoring {
                 match level {
                     Level::Group => apply_sfz_opcode(&mut group_spec, &key, val),
                     Level::Master => apply_sfz_opcode(&mut master_spec, &key, val),
                     Level::Global => apply_sfz_opcode(&mut global_spec, &key, val),
-                    Level::Ignored => {}
                 }
             }
             rest = &after_eq[next_boundary..];

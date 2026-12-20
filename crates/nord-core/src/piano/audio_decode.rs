@@ -4,6 +4,9 @@
 use super::parse_wav_mono;
 use std::io::Cursor;
 
+/// Most frames reserved before decoding (16 Mi frames, 64 MiB of f32): about 6 minutes at 48 kHz.
+const MAX_RESERVE_FRAMES: usize = 1 << 24;
+
 /// Decodes a sample file into `(sample_rate_hz, mono f32 in [-1, 1])`.
 ///
 /// `fLaC` goes to [`parse_flac_mono`], anything else to [`parse_wav_mono`].
@@ -30,8 +33,15 @@ pub fn parse_flac_mono(bytes: &[u8]) -> Result<(f32, Vec<f32>), String> {
         return Err("FLAC STREAMINFO has no valid channels, rate or bit depth".to_string());
     }
     let scale = 1.0 / (1u64 << (bits - 1)) as f32;
-    let cap = info.samples.map_or(0, |n| n as usize);
-    let mut out = Vec::with_capacity(cap);
+    // STREAMINFO is untrusted: its sample count (up to 2^36) must not size the allocation. Reserve
+    // at most `MAX_RESERVE_FRAMES` up front (fallibly) and let real data grow the vector.
+    let cap = info
+        .samples
+        .map_or(0, |n| usize::try_from(n).unwrap_or(usize::MAX))
+        .min(MAX_RESERVE_FRAMES);
+    let mut out = Vec::new();
+    out.try_reserve(cap)
+        .map_err(|_| "FLAC too large to decode".to_string())?;
     let mut acc = 0.0f32;
     let mut ch = 0usize;
     for s in reader.samples() {
@@ -174,6 +184,17 @@ mod tests {
         wav.extend(16384i16.to_le_bytes());
         let (rate, pcm) = parse_audio_mono(&wav).unwrap();
         assert_eq!((rate, pcm), (44_100.0, vec![0.5]));
+    }
+
+    #[test]
+    fn a_huge_declared_sample_count_does_not_size_the_allocation() {
+        let mut flac = encode_verbatim(&[vec![1, 2, 3, 4]], 16);
+        // STREAMINFO packs rate, channels, bits and a 36-bit sample count at bytes 18..26.
+        let packed = u64::from_be_bytes(flac[18..26].try_into().unwrap()) | ((1 << 36) - 1);
+        flac[18..26].copy_from_slice(&packed.to_be_bytes());
+        // Before the bound this asked for 256 GiB and aborted the process.
+        let (_, pcm) = parse_flac_mono(&flac).expect("decodes the frames actually present");
+        assert_eq!(pcm.len(), 16);
     }
 
     #[test]

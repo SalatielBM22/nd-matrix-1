@@ -258,6 +258,8 @@ pub struct ModernUiState {
 
     // Transient status toast
     pub toast: Option<(String, f64)>,
+    /// Last library load error already shown as a toast, so one error toasts once.
+    pub shown_load_error: Option<String>,
 
     // Theme mode: false = Dark Obsidian (default), true = Studio Light
     pub light_mode: bool,
@@ -374,6 +376,7 @@ impl ModernUiState {
             auto_load_banks: true,
             last_program_entry: None,
             toast: None,
+            shown_load_error: None,
             pending_pick: None,
             persist_paths: true,
             app_shortcuts: true,
@@ -397,6 +400,18 @@ impl ModernUiState {
     /// True while a worker-thread file dialog is open.
     pub fn is_file_pick_open(&self) -> bool {
         self.pending_pick.is_some()
+    }
+
+    /// Toasts a library load error (an asynchronous `.npno` / `.sfz` decode failure) the first
+    /// time it appears; the same message does not toast again until it changes or clears.
+    pub fn toast_load_error(&mut self, error: Option<&str>, now_secs: f64) {
+        if self.shown_load_error.as_deref() == error {
+            return;
+        }
+        if let Some(e) = error {
+            self.show_toast(format!("Error: {e}"), now_secs);
+        }
+        self.shown_load_error = error.map(str::to_string);
     }
 
     pub fn show_toast(&mut self, msg: impl Into<String>, now_secs: f64) {
@@ -577,6 +592,23 @@ impl ModernUiState {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_load_error_toasts_once_until_it_changes_or_clears() {
+        let mut m = ModernUiState::new(false);
+        m.toast_load_error(Some("bad sfz"), 1.0);
+        assert_eq!(m.active_toast(1.5), Some("Error: bad sfz"));
+        m.toast = None;
+        m.toast_load_error(Some("bad sfz"), 2.0);
+        assert_eq!(m.active_toast(2.1), None, "same error does not toast again");
+        m.toast_load_error(None, 3.0);
+        m.toast_load_error(Some("bad sfz"), 4.0);
+        assert_eq!(
+            m.active_toast(4.1),
+            Some("Error: bad sfz"),
+            "after a clear it can toast again"
+        );
+    }
 
     #[test]
     fn layout_mode_auto_switches_inline_stacked_and_compact() {

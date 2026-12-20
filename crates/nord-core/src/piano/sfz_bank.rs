@@ -109,6 +109,67 @@ fn volume_and_offset_become_per_stroke_fields_over_one_shared_decode() {
     assert_eq!((snd.strokes[2].start_frame, snd.strokes[2].gain), (0, 1.0));
 }
 
+#[test]
+fn an_ignored_header_keeps_the_group_as_the_ancestor_of_the_next_region() {
+    let r = parse_sfz_regions(
+        "<group> key=60 tune=5\n<curve> curve_index=1\nv000=0\n<region> sample=a.wav",
+    );
+    assert_eq!(r.len(), 1);
+    assert_eq!((r[0].key_low, r[0].key_high, r[0].tune_cents), (60, 60, 5));
+}
+
+#[test]
+fn a_nan_volume_is_ignored_and_infinity_clamps_to_a_finite_gain() {
+    let r = parse_sfz_regions(
+        "<group> volume=-3\n<region> sample=a.wav volume=NaN\n<region> sample=b.wav volume=inf",
+    );
+    assert_eq!(r[0].volume_db, -3.0, "NaN keeps the inherited volume");
+    assert_eq!(r[1].volume_db, 24.0, "inf clamps to the +24 dB ceiling");
+    assert!(r.iter().all(|r| r.gain().is_finite()));
+}
+
+/// Voice amplitudes `(attack, key-up)` of a note-on then note-off on a bank with `opcodes` on both regions.
+fn attack_and_release_amps(opcodes: &str) -> (f32, f32) {
+    use super::PianoLayer;
+    let sfz = format!(
+        "<region> sample=a.wav lokey=60 hikey=60 {opcodes}\n\
+         <region> sample=a.wav lokey=60 hikey=60 trigger=release {opcodes}"
+    );
+    let wav = wav16(&[16384; 4096]);
+    let snd = NpnoSound::from_sfz_str("T", &sfz, |_| Ok(wav.clone())).unwrap();
+    let mut piano = PianoLayer::new(48_000.0);
+    piano.set_sound(Some(std::sync::Arc::new(snd)));
+    piano.note_on(60, 110);
+    let attack = piano.voices.iter().find(|v| v.active).unwrap().amp;
+    piano.note_off(60);
+    let rel = piano
+        .voices
+        .iter()
+        .find(|v| v.active && v.is_release_sample)
+        .unwrap();
+    (attack, rel.amp)
+}
+
+/// `volume` scales each stroke once, at playback: the excitation the key-up voice inherits from
+/// the attack stays the note's own, so the release is not trimmed twice.
+#[test]
+fn volume_does_not_leak_into_the_voice_amplitude_that_feeds_the_release() {
+    let plain = attack_and_release_amps("");
+    let trimmed = attack_and_release_amps("volume=-6.0206");
+    assert!(plain.1 > 0.0, "a key-up voice was spawned");
+    assert_eq!(plain, trimmed);
+}
+
+#[test]
+fn a_sample_that_is_not_a_regular_file_is_rejected_before_it_is_read() {
+    let dir = std::env::temp_dir().join(format!("ns4-sfz-dir-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("sub")).unwrap();
+    std::fs::write(dir.join("p.sfz"), "<region> sample=sub key=60\n").unwrap();
+    let err = NpnoSound::from_sfz_path(&dir.join("p.sfz")).err().unwrap();
+    assert!(err.contains("not a regular file"), "{err}");
+    std::fs::remove_dir_all(dir).ok();
+}
+
 fn salamander_sfz() -> Option<std::path::PathBuf> {
     let dir = std::env::var("NS4_SALAMANDER_SFZ").ok()?;
     Path::new(&dir).is_file().then(|| dir.into())
