@@ -31,3 +31,5 @@ Real-time use; placing the 10 pianos and 92 samples that do not fit the block ta
 ## Summary of Changes
 
 `FlashBacking` in nord-arm, `library_flash.rs` in nord-lle, wiring in the golden world and `lle_engine_run`, probe test `library_flash_boot.rs`, research note, D371.
+
+Measurements are a single-run measurement on 2026-12-21, tree `04ec4c2`; repeating it needs the factory bank and OS v1.66 files that CI and reviewers do not have (commands in `docs/research/lle-flash-reads.md` section 2).
