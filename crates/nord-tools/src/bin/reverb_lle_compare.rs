@@ -2,7 +2,8 @@
 //! against `sharc-fx` oracle) against the native FDN on identical dry inputs (impulse, held chord,
 //! noise burst), reporting RT60 per band, early reflection times, spectral flatness, wet vs dry
 //! level, and stereo width. Optionally writes listening WAVs (`--listen-dir DIR`) and measures an
-//! external WAV (`--wav PATH`, e.g. `lle_golden --wav` output or a local hardware clip).
+//! external WAV (`--wav PATH [--dry-wav PATH]`, e.g. `lle_golden --wav` host + `pno1` dry WAV
+//! pair or a local hardware clip; without `--dry-wav`, `wet/dry` is omitted as `n/a`).
 //!
 //! Nothing here reads firmware bytes; external WAVs are local-only.
 
@@ -43,7 +44,7 @@ fn render_stereo(fx: &mut LayerFxChain, dry: &[f32]) -> (Vec<f32>, Vec<f32>) {
     (l, r)
 }
 
-fn print_row(label: &str, m: &ReverbMetrics) {
+fn format_row(label: &str, m: &ReverbMetrics) -> String {
     let bands: Vec<String> = m
         .rt60_bands_s
         .iter()
@@ -61,31 +62,52 @@ fn print_row(label: &str, m: &ReverbMetrics) {
     } else {
         "  nan".into()
     };
-    println!(
-        "{label:<28} echo {:5.1} ms | T60 {t60} | [{}] | flat {:.3} | wet/dry {:6.1} dB | width {:.3} corr {:+.3} | rms {:6.1} pk {:6.1} | peaks [{}]",
+    let wet_dry = if m.wet_vs_dry_db.is_finite() {
+        format!("{:6.1} dB", m.wet_vs_dry_db)
+    } else {
+        "  n/a    ".into()
+    };
+    format!(
+        "{label:<28} echo {:5.1} ms | T60 {t60} | [{}] | flat {:.3} | wet/dry {wet_dry} | width {:.3} corr {:+.3} | rms {:6.1} pk {:6.1} | peaks [{}]",
         m.first_echo_ms,
         bands.join(" "),
         m.spectral_flatness,
-        m.wet_vs_dry_db,
         m.stereo_width,
         m.lr_corr,
         m.rms_db,
         m.peak_db,
         peaks.join(",")
-    );
+    )
 }
 
-fn measure_wav_file(path: &PathBuf) {
-    let bytes = std::fs::read(path).expect("read wav");
-    let (ch, rate) = read_wav(&bytes).expect("parse wav");
+fn print_row(label: &str, m: &ReverbMetrics) {
+    println!("{}", format_row(label, m));
+}
+
+fn measure_wav_bytes(wet_bytes: &[u8], dry_bytes: Option<&[u8]>) -> (ReverbMetrics, u32, usize) {
+    let (ch, rate) = read_wav(wet_bytes).expect("parse wav");
     let l = &ch[0];
     let r = ch.get(1).unwrap_or(l);
-    let m = measure_reverb(l, r, l, f64::from(rate), 0);
+    let dry_ch = dry_bytes.map(|b| read_wav(b).expect("parse dry wav").0);
+    let m = measure_reverb(
+        l,
+        r,
+        dry_ch.as_ref().map(|d| d[0].as_slice()),
+        f64::from(rate),
+        0,
+    );
+    (m, rate, l.len())
+}
+
+fn measure_wav_file(path: &PathBuf, dry_path: Option<&PathBuf>) {
+    let bytes = std::fs::read(path).expect("read wav");
+    let dry_bytes = dry_path.map(|p| std::fs::read(p).expect("read dry wav"));
+    let (m, rate, len) = measure_wav_bytes(&bytes, dry_bytes.as_deref());
     println!(
         "# WAV {} ({} Hz, {:.3} s)",
         path.display(),
         rate,
-        l.len() as f64 / f64::from(rate)
+        len as f64 / f64::from(rate)
     );
     print_row("wav", &m);
 }
@@ -95,6 +117,7 @@ fn main() {
     let mut listen_dir: Option<PathBuf> = None;
     let mut mix = 1.0f32;
     let mut wav_paths: Vec<PathBuf> = Vec::new();
+    let mut dry_wav: Option<PathBuf> = None;
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
@@ -108,6 +131,10 @@ fn main() {
             }
             "--wav" => {
                 wav_paths.push(PathBuf::from(&args[i + 1]));
+                i += 2;
+            }
+            "--dry-wav" => {
+                dry_wav = Some(PathBuf::from(&args[i + 1]));
                 i += 2;
             }
             other => {
@@ -148,7 +175,7 @@ fn main() {
             for (tag, fw, fw_mix) in [("fw_oracle", true, false), ("native_fdn", false, false)] {
                 let mut fx = make_chain(fw, model, var, mix, fw_mix);
                 let (l, r) = render_stereo(&mut fx, dry);
-                let m = measure_reverb(&l, &r, dry, FS, skip);
+                let m = measure_reverb(&l, &r, Some(dry), FS, skip);
                 print_row(&format!("{name}:{tag}"), &m);
                 if let Some(dir) = &listen_dir {
                     if stim_name == "chord" || stim_name == "impulse" {
@@ -162,7 +189,7 @@ fn main() {
     }
 
     for p in &wav_paths {
-        measure_wav_file(p);
+        measure_wav_file(p, dry_wav.as_ref());
     }
 }
 
@@ -184,5 +211,27 @@ mod tests {
         );
         assert_ne!(fl, nl);
         assert!(fl.iter().all(|v| v.is_finite()) && nl.iter().all(|v| v.is_finite()));
+    }
+
+    #[test]
+    fn measure_wav_reports_non_zero_wet_vs_dry_and_omits_without_dry() {
+        let dry = noise_burst(8192, 4096, 7, 0.4);
+        let wet: Vec<f32> = dry.iter().map(|v| v * 0.5).collect();
+        let dry_wav = write_wav(&[dry.clone(), dry], 48_000);
+        let wet_wav = write_wav(&[wet.clone(), wet], 48_000);
+        let (with_dry, _, _) = measure_wav_bytes(&wet_wav, Some(&dry_wav));
+        assert!(
+            (with_dry.wet_vs_dry_db + 6.02).abs() < 0.05,
+            "expected ~-6.02 dB vs dry, got {}",
+            with_dry.wet_vs_dry_db
+        );
+        let (no_dry, _, _) = measure_wav_bytes(&wet_wav, None);
+        assert!(
+            no_dry.wet_vs_dry_db.is_nan(),
+            "single WAV without dry ref must not report 0 dB, got {}",
+            no_dry.wet_vs_dry_db
+        );
+        let row = format_row("wav", &no_dry);
+        assert!(row.contains("wet/dry   n/a"), "unexpected row: {row}");
     }
 }

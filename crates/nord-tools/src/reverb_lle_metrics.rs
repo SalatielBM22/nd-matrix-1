@@ -127,23 +127,29 @@ pub fn early_peaks_ms(
     peaks
 }
 
-/// Measures a stereo reverb response `(left, right)` relative to `dry_left` energy (skipping the
-/// first `skip` frames for the tail metrics of an impulse response).
+/// Measures a stereo reverb response `(left, right)` relative to optional `dry_left` energy
+/// (skipping the first `skip` frames for the tail metrics of an impulse response). When
+/// `dry_left` is `None`, `wet_vs_dry_db` is `f64::NAN` (omitted in formatted output).
 pub fn measure_reverb(
     left: &[f32],
     right: &[f32],
-    dry_left: &[f32],
+    dry_left: Option<&[f32]>,
     rate: f64,
     skip: usize,
 ) -> ReverbMetrics {
     let tail_l = left.get(skip..).unwrap_or(&[]);
     let tail_r = right.get(skip..).unwrap_or(&[]);
     let wet_e = energy(tail_l);
-    let dry_e = energy(dry_left).max(1e-20);
-    let wet_vs_dry_db = if wet_e <= 1e-20 {
-        -200.0
-    } else {
-        10.0 * (wet_e / dry_e).log10()
+    let wet_vs_dry_db = match dry_left {
+        Some(dry) => {
+            let dry_e = energy(dry).max(1e-20);
+            if wet_e <= 1e-20 {
+                -200.0
+            } else {
+                10.0 * (wet_e / dry_e).log10()
+            }
+        }
+        None => f64::NAN,
     };
     let echo_ms = first_echo(tail_l, 0.05) as f64 / rate * 1000.0 + (skip as f64 / rate * 1000.0);
     let (stereo_width, lr_corr) = stereo_metrics(tail_l, tail_r);

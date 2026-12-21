@@ -2,7 +2,7 @@
 
 - **Checked:** 2026-12-20
 - **Sources (local, never committed):** OS v1.66 images in `C:/tmp/lledir5` (`lle_golden --scenario pno-key --ticks 20000` with `NS4_LLE_BOOT_POOLS=1`, `NS4_LLE_FIR_ACCEL=1`, `NS4_LLE_CORE_ALIAS=pno1:pno2`, `NS4_LLE_STRIP_TX=pno2:c0000:fx1:2`, `NS4_LLE_FX_INSTALL=2600,50`, `NS4_LLE_FX_EDIT=1BA=<type>`), listening WAVs written to `C:/tmp/reverb-lle-listen` (not committed). No hardware reverb tail clip exists locally (`.reference/` holds no isolated Cathedral release clip; `C:/tmp/ref/white-grand-cathedral3.wav` is absent).
-- **Tools:** `cargo +1.100.0 run --release -p nord-tools --bin reverb_lle_compare -- --mix 1.0 --listen-dir C:\tmp\reverb-lle-listen` (and `--mix 0.299`), reusing `nord_tools::reverb_measure` and new `nord_tools::reverb_lle_metrics`. Builds on [lle-program-reverb](lle-program-reverb.md) s6 (D349), [reverb-fw-vs-hw](reverb-fw-vs-hw.md) (D145), [reverb-stage-gain](reverb-stage-gain.md) (D157), and [fx-defaults-reset-split](fx-defaults-reset-split.md) (D347).
+- **Tools:** `cargo +1.100.0 run --release -p nord-tools --bin reverb_lle_compare -- --mix 1.0 --listen-dir C:\tmp\reverb-lle-listen` (and `--mix 0.299`; external WAV inspection via `--wav PATH [--dry-wav PATH]`, omitting `wet/dry` as `n/a` when no separate `--dry-wav` reference is supplied), reusing `nord_tools::reverb_measure` and new `nord_tools::reverb_lle_metrics`. Builds on [lle-program-reverb](lle-program-reverb.md) s6 (D349), [reverb-fw-vs-hw](reverb-fw-vs-hw.md) (D145), [reverb-stage-gain](reverb-stage-gain.md) (D157), and [fx-defaults-reset-split](fx-defaults-reset-split.md) (D347).
 
 Tags follow `.agents/rules/provenance-in-code.md`.
 
