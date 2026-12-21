@@ -16,6 +16,15 @@ const AMP_MAX: f32 = 1.0;
 const Q23_ONE: f32 = 8_388_608.0;
 
 impl PianoLayer {
+    /// The Dyn Comp setting the DSP acts on (0 under `firmware_dyn_comp`, D450).
+    pub(super) fn effective_dyn_comp(&self) -> u8 {
+        if self.firmware_dyn_comp {
+            0
+        } else {
+            self.dyn_comp
+        }
+    }
+
     /// Starts the firmware voices of `note`. Returns `false` (nothing started) when the layer has
     /// no sound with a level model, the note is unmapped, or a record has no stroke; the caller
     /// then falls back to the legacy single-voice path.
@@ -65,7 +74,7 @@ impl PianoLayer {
             let step = f64::from(2.0f32.powf(semitones / 12.0))
                 * (f64::from(stroke.sample_rate) / f64::from(self.sample_rate));
             let level = (voice.amplitude_q23 as f32 / Q23_ONE).min(AMP_MAX);
-            let compressed = match self.dyn_comp {
+            let compressed = match self.effective_dyn_comp() {
                 1 => level.powf(0.82),
                 2 => level.powf(0.68),
                 3 => level.powf(0.55),

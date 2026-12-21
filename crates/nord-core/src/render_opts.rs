@@ -371,6 +371,9 @@ pub struct FirmwareOptions {
     pub piano_touch: bool,
     /// `--piano-slew-fw`: `PianoLayer::firmware_slew` (SMP voice-gain slew, opt-in; D22).
     pub piano_slew: bool,
+    /// `--firmware-piano-dyn-comp`: `PianoLayer::firmware_dyn_comp` (opt-in, D450; not part of
+    /// `--firmware-all`, the evidence is the LLE only).
+    pub piano_dyn_comp: bool,
     /// `--piano-keyup-fw`: `PianoLayer::firmware_key_up` (firmware key-up ratio and decay on the
     /// engine envelope path, opt-in; D226).
     pub piano_key_up: bool,
@@ -605,6 +608,7 @@ impl Default for FirmwareOptions {
             piano_bus_scale: false,
             piano_touch: true,
             piano_slew: false,
+            piano_dyn_comp: false,
             piano_key_up: false,
             piano_pedal_voices: true,
             pedal_cc64: true,
@@ -737,6 +741,7 @@ impl FirmwareOptions {
             piano_bus_scale: false,
             piano_touch: true,
             piano_slew: false,
+            piano_dyn_comp: false,
             piano_key_up: false,
             piano_pedal_voices: true,
             pedal_cc64: true,
@@ -889,6 +894,7 @@ impl FirmwareOptions {
             o.synth_velocity_fw = false;
         }
         o.piano_slew |= has("--piano-slew-fw");
+        o.piano_dyn_comp |= has("--firmware-piano-dyn-comp");
         o.piano_key_up |= has("--piano-keyup-fw");
         o.piano_pedal_voices |= has("--firmware-piano-pedal-voices");
         if has("--legacy-piano-pedal-voices") {
@@ -1180,6 +1186,8 @@ impl FirmwareOptions {
         engine.piano_b.firmware_touch = self.piano_touch;
         engine.piano_a.firmware_slew = self.piano_slew;
         engine.piano_b.firmware_slew = self.piano_slew;
+        engine.piano_a.firmware_dyn_comp = self.piano_dyn_comp;
+        engine.piano_b.firmware_dyn_comp = self.piano_dyn_comp;
         engine.piano_a.firmware_key_up = self.piano_key_up;
         engine.piano_b.firmware_key_up = self.piano_key_up;
         engine.piano_a.firmware_pedal_voices = self.piano_pedal_voices;
@@ -1284,6 +1292,8 @@ impl FirmwareOptions {
         engine.piano_b.firmware_touch = self.piano_touch;
         engine.piano_a.firmware_slew = self.piano_slew;
         engine.piano_b.firmware_slew = self.piano_slew;
+        engine.piano_a.firmware_dyn_comp = self.piano_dyn_comp;
+        engine.piano_b.firmware_dyn_comp = self.piano_dyn_comp;
         engine.piano_a.firmware_key_up = self.piano_key_up;
         engine.piano_b.firmware_key_up = self.piano_key_up;
         engine.piano_a.firmware_pedal_voices = self.piano_pedal_voices;
@@ -1603,6 +1613,9 @@ impl FirmwareOptions {
         }
         if !self.piano_firmware_level {
             parts.push("legacy-piano".into());
+        }
+        if self.piano_dyn_comp {
+            parts.push("piano-dyn-comp".into());
         }
         if self.measured_laws {
             parts.push("measured".into());
@@ -2064,6 +2077,25 @@ mod tests {
         let legacy = FirmwareOptions::from_args(&args(&["--firmware-all", "--legacy-all"]));
         assert_eq!(legacy, Ok(FirmwareOptions::legacy_all()));
         assert!(FirmwareOptions::from_args(&args(&["--tone-source", "bogus"])).is_err());
+    }
+
+    #[test]
+    fn firmware_piano_dyn_comp_is_opt_in_only() {
+        let on = FirmwareOptions::from_args(&args(&["--firmware-piano-dyn-comp"])).unwrap();
+        assert!(on.piano_dyn_comp);
+        for o in [
+            FirmwareOptions::default(),
+            FirmwareOptions::firmware_all(),
+            FirmwareOptions::legacy_all(),
+        ] {
+            assert!(!o.piano_dyn_comp);
+        }
+        let mut e = Stage4Engine::new(48_000.0);
+        on.apply_to(&mut e);
+        assert!(e.piano_a.firmware_dyn_comp && e.piano_b.firmware_dyn_comp);
+        let mut x = Stage4Engine::new(48_000.0);
+        on.apply_exact(&mut x);
+        assert!(x.piano_a.firmware_dyn_comp && x.piano_b.firmware_dyn_comp);
     }
 
     #[test]
