@@ -6,6 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [D442](#d442-the-plugin-reset-swaps-in-a-spare-engine-instead-of-building-one) | 2026-12-21 | The plugin `reset()` swaps in a spare engine built off the audio thread; 18 to 29 ms and 194 allocations become 0.08 ms and none | proposed |
 | [D395](#d395-the-opt-in-smp-census-config-routes-piano-and-sample-a-programs-by-their-layers-121-of-351-silent-programs-compare-the-analog-layer-of-two-programs-gets-no-key-word) | 2026-12-21 | 93 piano and 28 sample-A programs compare in the opt-in `smp` census config (`smp-key` with the program's own `.npno`, `sy-key`), scenario chosen by a tested rule; piano gap median +7.3 dB native minus LLE with the SMP tap stand-in; Ghost Melody and Memory Glitch: the analog layer gets no key word (cause inside `0xC01EC690` open) | proposed |
 | [D390](#d390-lle_golden-gets-an-opt-in-ns4_lle_synth_tap-181-of-the-187-tap-missing-programs-compare-the-unity-gain-tap-gives-shape-not-levels) | 2026-12-21 | `lle_golden` gets an opt-in `NS4_LLE_SYNTH_TAP`: 181 of the 187 tap-missing programs compare; the unity-gain tap gives shape, not levels | proposed (renumber on merge) |
 | [D380](#d380-the-mod-1--mod-2-firmware-laws---mod-fx-laws-are-the-default-legacy-mod-fx-laws-opts-out) | 2026-12-21 | The Mod 1 `RM` / `A-WAH` and Mod 2 `ENS` / `SPIN` firmware laws (D314) are the default; `--legacy-mod-fx-laws` opts out; owner approval; 17-clip 5-band mean 3.4800 to 3.4806 (+0.0006, one clip +0.01, 6-band -0.003), 384 programs clean, 17 move (max 0.6 dB) | accepted (renumber on merge) |
@@ -4037,3 +4038,12 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** No library byte is copied or stored (D20, D128); a positional read behind a 64 KiB chunk is enough; the zeros path stays bit-identical when unset.
 - **Alternatives:** Load the library into the sparse `HashMap` (gigabytes of entries); a raw flash dump (not available, not committed); a hook-level `Library` for the file read only (already exists, skips the block layer and the sample manager scan).
 - **Impact:** `flash_backing.rs`, `flash_dev.rs`, `library_flash.rs`, `golden/fw.rs`, `lle_engine_run.rs`, tests, docs. The library boot needs 15x the ARM instructions of the zeros boot. Placement and ids are ASSUMED. The measured numbers are a single-run measurement on 2026-12-21, tree `04ec4c2`; repeating it needs the factory bank and OS v1.66 files that CI and reviewers do not have.
+
+### D442. The plugin reset swaps in a spare engine instead of building one
+- **Status:** proposed (renumber on merge; D441 is used by the flush-to-zero pull request).
+- **Decided by:** performance task for issue #691; owner approval by merging.
+- **Context:** `reset()` built a new `Stage4Engine`: 18 to 29 ms, 194 allocations and 13.8 MB per call in a release build (4 vCPU Linux x86_64), against a 2.667 ms block deadline at 128 frames. nih-plug calls `reset()` on activation and may call it from the audio thread.
+- **Decision:** `initialize` builds one spare engine and starts a builder thread. `reset()` does nothing but sync parameters when nothing was processed; otherwise it swaps the spare in (0.08 ms median) and the builder drops the used one and builds the next. With no spare ready it releases all notes and keeps the tails.
+- **Why:** Same resulting state as before (bit-identical output against a full rebuild), with no allocator call on the audio thread.
+- **Alternatives:** Reset every voice, delay line and filter in place (touches every DSP module, and a missed state is silent); keep the rebuild (dropouts on every host reset).
+- **Impact:** `spare_engine.rs`, `nord-plugin/src/lib.rs`, about 14 MB more per activated instance, [daw-plugin](specs/daw-plugin.md).

@@ -52,6 +52,7 @@ pub mod program_params;
 mod reset_ped_pos_tests;
 pub mod settings_params;
 pub mod shared_sounds;
+pub mod spare_engine;
 pub mod state;
 pub mod synth_gate_params;
 pub mod synth_mod_params;
@@ -100,6 +101,10 @@ pub struct NdMatrix1Plugin {
     pub lle: lle_bridge::LleBridge,
     /// Output level of the last block, written by `process()` and read by the editor's meter.
     pub meter: Arc<nord_gui::audio::AudioMeter>,
+    /// The engine `reset()` swaps in (`spare_engine.rs`, D442); `None` until `initialize`.
+    spare: Option<spare_engine::SpareEngine>,
+    /// Set by `process()`: the engine holds voices, tails or filter state a reset must clear.
+    engine_dirty: bool,
 }
 
 impl Default for NdMatrix1Plugin {
@@ -128,6 +133,8 @@ impl Default for NdMatrix1Plugin {
             library_source: auto_library::LibrarySource::Saved,
             lle: lle_bridge::LleBridge::off(),
             meter: Arc::default(),
+            spare: None,
+            engine_dirty: false,
         }
     }
 }
@@ -149,6 +156,12 @@ impl NdMatrix1Plugin {
     /// parameters synced on top (D169 / D218: only what the host moved replaces the program).
     fn rebuild_engine(&mut self) {
         self.engine = new_plugin_engine(self.sample_rate, self.telemetry.clone());
+        self.prepare_fresh_engine();
+    }
+
+    /// Puts what was loaded and the host parameters into an engine that has never rendered.
+    fn prepare_fresh_engine(&mut self) {
+        self.engine_dirty = false;
         self.loaded.restore(&mut self.engine);
         self.params
             .program_overrides
@@ -241,6 +254,15 @@ impl Plugin for NdMatrix1Plugin {
             self.wait_for_library_program();
         }
         self.rebuild_engine();
+        let (rate, telemetry) = (self.sample_rate, self.telemetry.clone());
+        self.spare = None; // ends the builder of the previous sample rate first
+        self.spare = spare_engine::SpareEngine::start(move || {
+            let mut engine = new_plugin_engine(rate, telemetry.clone());
+            // An empty restore drops the built-in sounds here, on the builder thread, so the
+            // restore on the audio thread only replaces `None` and frees nothing.
+            loader::Loaded::default().restore(&mut engine);
+            engine
+        });
         // Opt-in LLE live I/O (`NS4_ENGINE=lle` or the saved engine setting); off otherwise.
         self.lle = lle_bridge::LleBridge::from_process_settings();
         self.lle.bind_params(&self.params);
@@ -250,9 +272,24 @@ impl Plugin for NdMatrix1Plugin {
         true
     }
 
+    /// Clears voices and tails (host reset, playhead reposition). May run on the audio thread, so
+    /// once activated it neither allocates nor frees (D442).
     fn reset(&mut self) {
-        // Reset engine states upon host reset / playhead reposition
-        self.rebuild_engine();
+        let Some(spare) = self.spare.as_mut() else {
+            // Never activated, so not on an audio thread.
+            self.rebuild_engine();
+            return;
+        };
+        if !self.engine_dirty {
+            // Nothing has rendered: there is no state to clear.
+            self.params.sync_to_engine(&mut self.engine);
+        } else if spare.swap_into(&mut self.engine) {
+            self.prepare_fresh_engine();
+        } else {
+            // A second reset before the next spare is built: release every note, keep the tails.
+            self.engine.panic();
+            self.params.sync_to_engine(&mut self.engine);
+        }
     }
 
     fn process(
@@ -261,6 +298,7 @@ impl Plugin for NdMatrix1Plugin {
         aux: &mut AuxiliaryBuffers,
         context: &mut impl ProcessContext<Self>,
     ) -> ProcessStatus {
+        self.engine_dirty = true;
         // A moved Program parameter asks the worker; editor and worker loads are applied first,
         // so the block sync below sees the program that was just loaded.
         self.request_library_program();
