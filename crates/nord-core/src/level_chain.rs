@@ -68,8 +68,8 @@ mod tests {
 
     /// Standard error of the census median in dB (`1.2533 SD / sqrt(n)`, normal approximation).
     #[inline]
-    fn census_median_se_db() -> f32 {
-        1.2533 * CENSUS_LANE_OVER_NATIVE_SD_DB / CENSUS_N.sqrt()
+    fn census_median_se_db(sd_db: f32) -> f32 {
+        1.2533 * sd_db / CENSUS_N.sqrt()
     }
 
     /// DAC fraction of an FX master float `x` at the verified master word, for stage tables.
@@ -122,7 +122,7 @@ mod tests {
         assert!((res[0] - 0.3).abs() < 0.05, "{res:?}");
         assert!((res[1] - 1.2).abs() < 0.05, "{res:?}");
         assert!((res[2] + 2.2).abs() < 0.05, "{res:?}");
-        let se = census_median_se_db();
+        let se = census_median_se_db(11.3); // SD of the x level^2 row, host-scale-taps.md s1
         assert!(
             res[2].abs() > 2.0 * se - 0.3,
             "about two standard errors: {}",
@@ -149,6 +149,8 @@ mod tests {
     fn dac_fraction_doubles_the_master_scaled_float_and_clips() {
         let w = f32::from_bits(FX_MASTER_GAIN_WORD);
         assert!((dac_fraction_of_fx_float(0.25) - 0.5 * w).abs() < 1e-6);
-        assert!(dac_fraction_of_fx_float(10.0) < 1.0, "clip at 0.999");
+        let clip = f32::from_bits(crate::piano::downstream::FX_DAC_CLIP_WORD);
+        assert!((dac_fraction_of_fx_float(10.0) - clip).abs() < 1e-6);
+        assert!((dac_fraction_of_fx_float(-10.0) + clip).abs() < 1e-6);
     }
 }

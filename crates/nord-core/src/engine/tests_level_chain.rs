@@ -3,9 +3,10 @@
 
 use super::*;
 
-/// With the defaults no native stage after the FX rack scales the layer except the fader:
-/// program gain, volume pedal and output trim are all unity, so the native render sits on the
-/// DAC-fraction scale of the voice and has no analogue of the LLE FX1 gain (0.1513) or DAC 2x.
+/// With the defaults program gain, volume pedal and output trim are all unity, so the native
+/// render sits on the DAC-fraction scale of the voice and has no analogue of the LLE FX1 gain
+/// (0.1513) or DAC 2x. This does not prove unity through the master bus: the default
+/// `MasterBus` compressor (amount 0.25) adds 1.0375 below envelope 0.5 and compresses above.
 #[test]
 fn default_native_chain_has_no_gain_stage_after_the_fader() {
     let e = Stage4Engine::new(48_000.0);
