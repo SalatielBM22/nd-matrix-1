@@ -20,7 +20,7 @@ Without the arp (`noarp` variants, or Smooth Lead) the key word reaches pno2 at 
 | Option | What it does | Tag |
 |---|---|---|
 | `--master-clock` | Hooks `0xC0011B60` (`Hook::DspReadWord`) and copies PNO core 1 `DM(0xB0164,0xB0166,0xB0168,0xB016A)` into the ARM return shadow every tick. With it the player runs, the listener fires and the synth key handler `0xC01EC690` runs; a pno2 key word arrives at pass 5428 (about 4500 ticks after key-on). The addresses are VERIFIED (pump-clock-writer s1); the per-tick shadow copy replaces a live return layer (ASSUMED); `0xC0011B60` is a v1.66 literal (ASSUMED for other OS versions). | ASSUMED stand-in |
-| `--synth-tap` | Adds the moved channel records to the pno2/org2 output frames (`audio_bus_voice.rs`). Base, stride and channel count are VERIFIED (synth-e2e-oracle-vs-native s4); the 2:1 averaging decimation, unity gain (no layer gain, pan or FX) and "unmoved record means idle" are ASSUMED. | ASSUMED stand-in |
+| `--synth-tap` | Adds the moved channel records to the pno2/org2 output frames (`audio_bus_voice.rs`). Base, stride and channel count are VERIFIED (synth-e2e-oracle-vs-native s4); the 2:1 averaging decimation, unity gain (no layer gain, pan or FX; the firmware applies layer gain in FX1, see D343) and "unmoved record means idle" are ASSUMED. | ASSUMED stand-in |
 | `--probe NODE:ADDR:COUNT`, `--arm-peek`, `--arm-count`, `--return-log N` | Read-only measurement helpers. | tooling |
 
 ## Measured levels (26,000 ticks, key on at 1500, off at 24000, `--master-clock --synth-tap`)
@@ -36,7 +36,7 @@ All EMPIRICAL, one run each. The host peak is non-zero with a held key and with 
 
 ## Caveats
 
-- **Layer A level.** The tap carries no layer gain (level squared, D87), pan or FX gain; the FX1 stage gain tap to host is about 0.0422 (-27.5 dB). The numbers are not comparable with the oracle -30.6 dBFS or the hardware about -8 dBFS.
+- **Layer A level.** The tap carries no layer gain (level squared, D87), pan or FX gain; the FX1 stage gain tap to host is about 0.0422 (-27.5 dB). The numbers are not comparable with the oracle -30.6 dBFS or the hardware about -8 dBFS. **Corrected 2026-12-20 ([lle-synth-layer-gain-path](lle-synth-layer-gain-path.md), D343):** the layer gain is applied after the tap by the firmware FX1 (the -27.5 dB is the layer gain 0.278 times the FX1 stage 0.1513), and there is no layer pan; the spectrum gap came from a boot log captured on a blank EEPROM (the program's cutoff and envelope words were absent); with `arm_bulk_tables.py capture --eeprom` layer A peaks at 40 Hz.
 - **Layer A is not the 35 Hz thump.** The raw record spectrum (86.8 kHz stream, `noarpA`, 12,000 ticks): peak 0.261, rms 0.105; 0 to 60 Hz -26.1 dB, 60 to 120 Hz -26.6 dB, 120 to 400 Hz -19.2 dB, 400 to 2000 Hz -11.8 dB, 2 to 8 kHz -5.9 dB, 8 to 43 kHz -1.8 dB; spectral peak 1735 Hz. The Ladder24 cutoff (35 Hz, resonance 0.85) does not shape this voice: the filter and envelope words may never be delivered (the earlier oracle note also found the envelope chain at image defaults), and aliasing from the unfiltered 2:1 decimation is not ruled out.
 - Records sometimes read peak 1.0 (saturation not excluded). The probe samples once per tick, which is coarse.
 - Which channel belongs to which layer in the full run is not resolved.
