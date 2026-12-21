@@ -44,6 +44,11 @@ pub struct PedalLayerParams {
     /// Pitch stick range in semitones (default 2; the 12 ceiling is `ASSUMED`).
     #[id = "range"]
     pub range: IntParam,
+    /// Inverted bend range: `0` = use `range`, `1` = `-12` semitones, `2` = `-24` (the two
+    /// negative entries of the firmware list `PSTICK_RANGE_LIST`). Additive id: `range` keeps its
+    /// shipped `1..=12` class (`param-ids.snapshot`).
+    #[id = "range_inv"]
+    pub range_inv: IntParam,
 }
 
 impl PedalLayerParams {
@@ -52,6 +57,7 @@ impl PedalLayerParams {
             sustped: BoolParam::new("SUSTPED", sustped),
             pstick: BoolParam::new("PSTICK", false),
             range: int("PSTICK Range", 2, 1, 12),
+            range_inv: int("PSTICK Range Inverted", 0, 0, 2),
         }
     }
 }
@@ -202,7 +208,11 @@ impl PedalBank {
         for (i, l) in self.layers.iter().enumerate() {
             p.sustped[i] = l.sustped.value();
             p.pstick[i] = l.pstick.value();
-            p.pstick_range[i] = l.range.value() as u8;
+            p.pstick_range[i] = match l.range_inv.value() {
+                1 => -12,
+                2 => -24,
+                _ => l.range.value() as i8,
+            };
         }
         let swell = self.swell.value();
         if self.last_swell.swap(swell.to_bits(), Ordering::Relaxed) != swell.to_bits() {
@@ -342,6 +352,21 @@ mod tests {
     }
 
     #[test]
+    fn the_inverted_range_parameter_overrides_the_positive_range() {
+        let mut bank = PedalBank::default();
+        bank.layers[4].range = int("r", 7, 1, 12);
+        bank.layers[5].range_inv = int("i", 1, 0, 2);
+        bank.layers[6].range_inv = int("i", 2, 0, 2);
+        let e = engine_after(&bank, &AuxKbParams::default());
+        assert_eq!(
+            e.pedals.pstick_range[4], 7,
+            "range_inv 0 keeps the positive range"
+        );
+        assert_eq!(e.pedals.pstick_range[5], -12);
+        assert_eq!(e.pedals.pstick_range[6], -24);
+    }
+
+    #[test]
     fn function_selectors_map_to_engine_enums() {
         let mut bank = PedalBank::default();
         bank.swell_func = int("a", 1, 0, 2);
@@ -431,7 +456,7 @@ mod tests {
             .into_iter()
             .map(|(id, _, _)| id)
             .collect();
-        assert_eq!(ids.len(), 11 + 3 * PEDAL_LAYERS);
+        assert_eq!(ids.len(), 11 + 4 * PEDAL_LAYERS);
         let aux_ids: Vec<String> = AuxKbParams::default()
             .param_map()
             .into_iter()

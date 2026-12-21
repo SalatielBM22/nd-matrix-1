@@ -136,6 +136,9 @@ impl EditorState {
 /// Opens the saved sound library (`ns4 library set`), or starts empty when `saved` is `None`.
 pub(super) fn plugin_library(saved: Option<std::path::PathBuf>) -> BackupLibraryState {
     let mut library = BackupLibraryState::new();
+    // The host parameters own envelopes, velocity and filter in the plugin (global, not per
+    // layer): a sample loads audio only, its preset would overwrite the other layers' values.
+    library.apply_sample_presets = false;
     library.path_input.clear();
     if let Some(path) = saved {
         match library.open_backup_path(&path) {
@@ -297,6 +300,10 @@ mod tests {
     #[test]
     fn the_library_tab_starts_on_the_saved_library_or_empty() {
         let none = plugin_library(None);
+        assert!(
+            !none.apply_sample_presets,
+            "samples load audio only in the plugin"
+        );
         assert!(none.path_input.is_empty() && none.programs.is_empty());
         assert_eq!(none.error_message, None);
 

@@ -39,6 +39,17 @@ pub fn key(name: &str, ticks: u64) -> String {
     format!("{name}@{ticks}")
 }
 
+/// The key of a scenario run for `ticks` ticks at `velocity`. The default velocity (100) keeps
+/// the legacy `name@ticks` key so existing pins stay valid; any other velocity gets `:v{velocity}`
+/// so different velocities never collide or overwrite each other in the same pin file.
+pub fn key_with_velocity(name: &str, ticks: u64, velocity: u8) -> String {
+    if velocity == super::scenario::DEFAULT_VELOCITY {
+        key(name, ticks)
+    } else {
+        format!("{name}@{ticks}:v{velocity}")
+    }
+}
+
 /// `$NS4_LLE_GOLDEN`, else `<workspace>/.reference/golden/lle-golden.txt`.
 pub fn default_path() -> PathBuf {
     std::env::var_os(PIN_ENV).map_or_else(
@@ -226,5 +237,25 @@ mod tests {
                 .to_string_lossy()
                 .contains(".reference/golden/"));
         }
+    }
+
+    #[test]
+    fn key_with_velocity_keeps_default_and_isolates_other_velocities() {
+        assert_eq!(key_with_velocity("smp-key", 6000, 100), "smp-key@6000");
+        assert_eq!(key_with_velocity("smp-key", 6000, 32), "smp-key@6000:v32");
+        assert_ne!(
+            key_with_velocity("smp-key", 6000, 32),
+            key_with_velocity("smp-key", 6000, 64)
+        );
+        let pins = Pins(
+            [
+                (key_with_velocity("smp-key", 6000, 100), pin(0.5)),
+                (key_with_velocity("smp-key", 6000, 32), pin(0.25)),
+            ]
+            .into(),
+        );
+        let parsed = Pins::parse(&pins.render("h")).unwrap();
+        assert_eq!(parsed.0.len(), 2);
+        assert_eq!(parsed, pins);
     }
 }

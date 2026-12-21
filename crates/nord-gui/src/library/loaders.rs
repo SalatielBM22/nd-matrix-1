@@ -89,8 +89,36 @@ impl BackupLibraryState {
     }
 
     /// Schedules decoding of a `.nsmp4` entry from the opened `.ns4b` archive (or serves from cache).
+    /// The next preset ticket of `layer`: older normal loads of it no longer apply their preset.
+    pub(super) fn next_sample_ticket(&mut self, layer: usize) -> u64 {
+        let t = crate::panel::ui_state::next_order();
+        self.sample_ticket[layer.min(2)] = t;
+        t
+    }
+
+    /// A program or Preset Library load sets every layer's values itself: a normal sample load
+    /// still decoding must not overwrite them with its preset when it finishes.
+    /// Supersedes only the sample load of one Synth layer (a single-layer Preset Library load).
+    pub(super) fn invalidate_sample_layer(&mut self, layer: usize) {
+        self.sample_ticket[layer.min(2)] = crate::panel::ui_state::next_order();
+    }
+
+    pub(super) fn invalidate_sample_presets(&mut self) {
+        let stamp = crate::panel::ui_state::next_order();
+        self.sample_ticket = [stamp; 3];
+    }
+
+    /// A normal load: the sample's preset is applied to the layer (manual p.29).
     pub fn request_sample_entry(&mut self, entry_name: &str) {
-        self.schedule_sample_entry(entry_name, self.synth_layer_idx.min(2), false);
+        self.schedule_sample_entry(entry_name, self.synth_layer_idx.min(2), false, true);
+        if self.auto_close_on_load {
+            self.drawer_open = false;
+        }
+    }
+
+    /// KEEP EDITS load (Waveform held while turning CAT / SAMPLE): audio swap only.
+    pub fn request_sample_entry_keep_edits(&mut self, entry_name: &str) {
+        self.schedule_sample_entry(entry_name, self.synth_layer_idx.min(2), false, false);
         if self.auto_close_on_load {
             self.drawer_open = false;
         }
@@ -101,14 +129,20 @@ impl BackupLibraryState {
         entry_name: &str,
         layer_idx: usize,
         from_program: bool,
+        apply_preset: bool,
     ) {
         let layer_idx = layer_idx.min(2);
+        // Every load of the layer takes a ticket, KEEP EDITS and program loads included, so an
+        // older normal decode that finishes later no longer applies its preset over them.
+        let ticket = self.next_sample_ticket(layer_idx);
         if let Some(cached) = self.sample_cache.get(entry_name) {
             let _ = self.result_tx.send(LibraryLoadOutcome::SynthSample {
                 key: entry_name.to_string(),
                 layer_idx,
                 sound: Arc::clone(cached),
                 from_program,
+                ticket,
+                apply_preset,
             });
             return;
         }
@@ -146,6 +180,8 @@ impl BackupLibraryState {
                         layer_idx,
                         sound: Arc::new(sound),
                         from_program,
+                        ticket,
+                        apply_preset,
                     }
                 }
                 Err(e) => LibraryLoadOutcome::Error(format!("NSMP4 decode error: {e}")),
@@ -189,6 +225,7 @@ impl BackupLibraryState {
         let key = path.display().to_string();
         let label = short_name(&key).to_string();
         let layer_idx = layer_idx.min(2);
+        let ticket = self.next_sample_ticket(layer_idx);
         self.pending_jobs += 1;
         self.status_message = format!("Decoding .nsmp4: {label}...");
         self.error_message = None;
@@ -205,6 +242,8 @@ impl BackupLibraryState {
                             layer_idx,
                             sound: Arc::new(sound),
                             from_program: false,
+                            ticket,
+                            apply_preset: true,
                         }
                     }
                     Err(e) => LibraryLoadOutcome::Error(format!("NSMP4 decode error: {e}")),
@@ -235,6 +274,7 @@ impl BackupLibraryState {
             }
         } else if lower.ends_with(".nsmp4") {
             let layer_idx = self.synth_layer_idx.min(2);
+            let ticket = self.next_sample_ticket(layer_idx);
             match SynthSampleSound::from_nsmp4_bytes(bytes) {
                 Ok(sound) => {
                     let _ = self.result_tx.send(LibraryLoadOutcome::SynthSample {
@@ -242,6 +282,8 @@ impl BackupLibraryState {
                         layer_idx,
                         sound: Arc::new(sound),
                         from_program: false,
+                        ticket,
+                        apply_preset: true,
                     });
                 }
                 Err(e) => {
@@ -251,6 +293,10 @@ impl BackupLibraryState {
         } else {
             match CbinFile::parse(bytes).and_then(|c| c.decode_program()) {
                 Ok(prog) => {
+                    // The program is queued now: a normal sample decode requested before this
+                    // point must not overwrite it, one requested after it still brings its
+                    // preset (request order, not poll order).
+                    self.invalidate_sample_presets();
                     let title = if prog.name.is_empty() {
                         short_name(filename_hint).to_string()
                     } else {

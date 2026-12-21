@@ -407,6 +407,8 @@ fn unpack_synth_layer_pair(
     let env_release_ms = ENV_RELEASE_MS_TABLE[rel_raw.min(127)];
     r.set_bit_pos(sound_base + 216)?;
     let amp_velocity = r.read_bits(2)? as u8;
+    r.set_bit_pos(sound_base + 125)?;
+    let smp_dynamic = r.read_bits(2)? as u8;
 
     r.set_bit_pos(sound_base + 218)?;
     let filter_type_raw = r.read_bits(3)?;
@@ -496,6 +498,7 @@ fn unpack_synth_layer_pair(
                 oenv_dcy.min(127) as u8,
                 oenv_rel.min(127) as u8,
             ],
+            smp_dynamic,
         }),
         arp_enabled,
         arp_bpm,
@@ -1005,6 +1008,7 @@ mod tests {
         put(&mut buf, SOUND_A + 92, 0b1100110, 7); // -26 / 6 = -4.3
         put(&mut buf, SOUND_A + 123, 1, 1);
         put(&mut buf, SOUND_A + 124, 1, 1);
+        put(&mut buf, SOUND_A + 125, 3, 2); // kSmpDynamic: both options
         put(&mut buf, SOUND_A + 127, 3, 2); // FILTER
         put(&mut buf, SOUND_A + 129, 4, 3); // S/H
         put(&mut buf, SOUND_A + 132, 1, 1);
@@ -1027,6 +1031,7 @@ mod tests {
         assert_eq!(l.lfo_shape, crate::synth::LfoShape::SampleAndHold);
         assert!(l.lfo_mst_clk);
         assert_eq!(l.amp_velocity, 2);
+        assert_eq!(l.raw.unwrap().smp_dynamic, 3, "kSmpDynamic at sound +125");
         assert!(l.filter_velocity && !l.filter_on);
         assert!((l.vibrato_rate_hz - 8.0).abs() < 1e-4);
         assert!((l.vibrato_amount - 10.0).abs() < 1e-4);

@@ -80,6 +80,7 @@ impl Core {
             return Ok(self.sdram.read(addr));
         }
         self.device_reads += 1;
+        self.log_window_read(addr);
         if let Some(v) = self.preset.get(&addr) {
             return Ok(*v);
         }
