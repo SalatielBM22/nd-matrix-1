@@ -111,8 +111,17 @@ fn render(
             fx.mod1_rate_raw = Some(opt(args, "--rate", 64u8)?);
             fx.mod1_rest_frames = opt(args, "--pass-frames", 2usize)?;
             fx.mod1_amount = opt(args, "--amount", 64.0f32)? / 127.0;
+            // `--beats B` puts the PUMP on the Master Clock (division `B` beats, `N = 32 / B`) at
+            // `--bpm` (default 120); `--pump-clock-law` runs the PNO accumulator word (D316, D365).
+            let bpm = opt(args, "--bpm", 120.0f32)?;
+            fx.mod1_sync_beats = args
+                .iter()
+                .any(|a| a == "--beats")
+                .then(|| opt(args, "--beats", 1.0f32))
+                .transpose()?;
+            fx.firmware_fx.pump_clock_law = args.iter().any(|a| a == "--pump-clock-law");
             for k in 0..n {
-                [ol[k], or[k]] = fx.process_frame([l[k], r[k]]);
+                [ol[k], or[k]] = fx.process_frame_with_bpm([l[k], r[k]], bpm);
             }
         }
         "mod2" => {
@@ -138,6 +147,8 @@ fn render(
                 fx.mod2_type_raw = Some(if family == "chor5" { 5 } else { 4 });
                 fx.mod2_rate_raw = Some(opt(args, "--rate", 64u8)?);
                 fx.mod2_amount = opt(args, "--amount", 64.0f32)? / 127.0;
+                // `--ext40`: the CHOR variation on 40-bit registers (D358, opt-in)
+                fx.firmware_fx.chorus_ext40 = args.iter().any(|a| a == "--ext40");
             }
             for k in 0..n {
                 [ol[k], or[k]] = fx.process_frame([l[k], r[k]]);

@@ -7,7 +7,8 @@
 //! CFG bits VERIFIED from `BITP_DMA_CFG_*`: EN 0, WNR 1, PSIZE 4, MSIZE 8, FLOW 12 (1 auto, 4 list,
 //! 5 array), TWAIT 15, NDSIZE 16, INT 20, TRIG 22, TWOD 26.
 //!
-//! Descriptor layout ASSUMED (the header only gives the register order `DSCPTR_NXT, ADDRSTART, CFG, XCNT,
+//! EMPIRICAL (D372, ADSP-21573 functional simulator, `sharc-periph-probes-21573.md` P4c, `tools/tests/test_periph_probe.py`): a list-mode
+//! descriptor fetch reads `1 + NDSIZE` words. Rest of the layout ASSUMED (the header only gives the register order `DSCPTR_NXT, ADDRSTART, CFG, XCNT,
 //! XMOD, YCNT, YMOD` at `+0x00..+0x18`, which the descriptor words follow; the in-memory format is not in
 //! the header), consistent with every ring in the ORG loader data (`sharc-chip-identity.md`
 //! section 5): in list mode a descriptor is `[next, ADDRSTART, CFG, XCNT, XMOD, YCNT, YMOD]`
@@ -381,5 +382,28 @@ mod tests {
         assert_eq!(ram.0[&0x100], 0xCDEF_AB00);
         assert_eq!(read_n(&mut ram, 0x102, 2), 0xCDEF);
         assert_eq!(read_n(&mut ram, 0x101, 1), 0xAB);
+    }
+
+    /// D372: a list-mode fetch reads `1 + NDSIZE` words (P4c on the ADSP-21573 simulator,
+    /// `sharc-periph-probes-21573.md`): the fifth word, a poison XMOD, reaches the channel only at NDSIZE 4.
+    #[test]
+    fn list_fetch_reads_one_plus_ndsize_words() {
+        for (nd, xmod) in [(2u32, 4), (3, 4), (4, 8)] {
+            let mut ram = Ram::default();
+            for (k, w) in [0u32, 0x2000_5000, 0x1_0000 | 0x221, 2, 8]
+                .into_iter()
+                .enumerate()
+            {
+                ram.0.insert(0x2000_4000 + 4 * k as u32, w);
+            }
+            let mut ch = Channel::default();
+            ch.write(0x00, 0x2000_4000);
+            ch.write(0x10, 4);
+            ch.write(0x0C, 2);
+            ch.write(0x08, 0x221 | 4 << 12 | nd << 16);
+            ch.pump(&mut ram, &mut Pipe::default());
+            assert_eq!(ch.xmod, xmod, "NDSIZE {nd}");
+            assert_eq!(ch.addrstart, 0x2000_5000);
+        }
     }
 }
