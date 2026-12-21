@@ -300,3 +300,35 @@ fn non_default_velocity_uses_a_distinct_pin_key_and_does_not_overwrite_default()
     assert!(saved.contains("smp-key@60 "), "{saved}");
     assert!(saved.contains("smp-key@60:v32 "), "{saved}");
 }
+
+#[test]
+fn write_is_refused_while_a_key_script_is_set_and_check_is_not() {
+    let pins = tmp("keys_pins.txt");
+    let a = |m: &str| -> Vec<String> {
+        [
+            "--synthetic",
+            "--pins",
+            &pins,
+            "--scenario",
+            "pno-key",
+            "--ticks",
+            "120",
+            m,
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect()
+    };
+    let mut out = String::new();
+    let err = run_with(&a("--write"), &mut out, true).unwrap_err();
+    assert!(err.contains("NS4_LLE_KEYS"), "{err}");
+    assert!(
+        out.is_empty() && !std::path::Path::new(&pins).exists(),
+        "nothing ran"
+    );
+    // unset: the same command writes; set: --check still runs (it prints the digests)
+    assert_eq!(run_with(&a("--write"), &mut out, false), Ok(true), "{out}");
+    let mut out2 = String::new();
+    assert!(run_with(&a("--check"), &mut out2, true).is_ok(), "{out2}");
+    let _ = std::fs::remove_file(&pins);
+}

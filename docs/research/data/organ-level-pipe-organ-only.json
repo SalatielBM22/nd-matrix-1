@@ -1,0 +1,148 @@
+{
+ "rows": [
+  {
+   "entry": "RehearsalPipes.ns4p",
+   "engine": "Pipe1",
+   "note": 48,
+   "velocity": 100,
+   "lane": -30.820085263491805,
+   "host_dac": -41.188805180118784,
+   "chain_nofx": -42.06756324373256,
+   "chain_nofx_swell_minus_dac": -5.03248919634914,
+   "all_layers_chain_nofx_swell_minus_dac": null,
+   "all_layers_chain_nofx": null
+  },
+  {
+   "entry": "RehearsalPipes.ns4p",
+   "engine": "Pipe1",
+   "note": 60,
+   "velocity": 100,
+   "lane": -30.79948934429353,
+   "host_dac": -41.17208490719849,
+   "chain_nofx": -42.04078897355578,
+   "chain_nofx_swell_minus_dac": -5.022435199092655,
+   "all_layers_chain_nofx_swell_minus_dac": 16.71799035863858,
+   "all_layers_chain_nofx": -20.28352474438426
+  },
+  {
+   "entry": "RehearsalPipes.ns4p",
+   "engine": "Pipe1",
+   "note": 72,
+   "velocity": 100,
+   "lane": -30.808891841342238,
+   "host_dac": -41.17391934754501,
+   "chain_nofx": -42.03199514541852,
+   "chain_nofx_swell_minus_dac": -5.011806930608877,
+   "all_layers_chain_nofx_swell_minus_dac": null,
+   "all_layers_chain_nofx": null
+  },
+  {
+   "entry": "90sOrgan.ns4p",
+   "engine": "Pipe1",
+   "note": 48,
+   "velocity": 100,
+   "lane": -40.12452593821605,
+   "host_dac": -50.49238573300107,
+   "chain_nofx": -51.382517110869856,
+   "chain_nofx_swell_minus_dac": -5.04386251060415,
+   "all_layers_chain_nofx_swell_minus_dac": null,
+   "all_layers_chain_nofx": null
+  },
+  {
+   "entry": "90sOrgan.ns4p",
+   "engine": "Pipe1",
+   "note": 60,
+   "velocity": 100,
+   "lane": -40.06794065220349,
+   "host_dac": -50.436642643891716,
+   "chain_nofx": -51.326913823423226,
+   "chain_nofx_swell_minus_dac": -5.044002312266876,
+   "all_layers_chain_nofx_swell_minus_dac": 20.336222785600444,
+   "all_layers_chain_nofx": -25.946688725555905
+  },
+  {
+   "entry": "90sOrgan.ns4p",
+   "engine": "Pipe1",
+   "note": 72,
+   "velocity": 100,
+   "lane": -40.109695831004785,
+   "host_dac": -50.47541407189175,
+   "chain_nofx": -51.31943403957963,
+   "chain_nofx_swell_minus_dac": -4.997751100423251,
+   "all_layers_chain_nofx_swell_minus_dac": null,
+   "all_layers_chain_nofx": null
+  },
+  {
+   "entry": "SpaceDramaII.ns4p",
+   "engine": "Pipe2",
+   "note": 48,
+   "velocity": 100,
+   "lane": -34.48414002297906,
+   "host_dac": -43.045307321489815,
+   "chain_nofx": -43.906128110739814,
+   "chain_nofx_swell_minus_dac": -5.014551921985365,
+   "all_layers_chain_nofx_swell_minus_dac": null,
+   "all_layers_chain_nofx": null
+  },
+  {
+   "entry": "SpaceDramaII.ns4p",
+   "engine": "Pipe2",
+   "note": 60,
+   "velocity": 100,
+   "lane": -34.222338033994305,
+   "host_dac": -42.78350533250506,
+   "chain_nofx": -43.87005879257721,
+   "chain_nofx_swell_minus_dac": -5.2402845928075195,
+   "all_layers_chain_nofx_swell_minus_dac": 18.386266886374237,
+   "all_layers_chain_nofx": -32.14874347868336
+  },
+  {
+   "entry": "SpaceDramaII.ns4p",
+   "engine": "Pipe2",
+   "note": 72,
+   "velocity": 100,
+   "lane": -34.230716853152444,
+   "host_dac": -42.7918841516632,
+   "chain_nofx": -43.85483338220398,
+   "chain_nofx_swell_minus_dac": -5.216680363276147,
+   "all_layers_chain_nofx_swell_minus_dac": null,
+   "all_layers_chain_nofx": null
+  },
+  {
+   "entry": "CathedralPipes.ns4p",
+   "engine": "Pipe2",
+   "note": 48,
+   "velocity": 100,
+   "lane": -27.586368971940608,
+   "host_dac": -37.962576576219014,
+   "chain_nofx": -37.25979609086408,
+   "chain_nofx_swell_minus_dac": -3.450950647380431,
+   "all_layers_chain_nofx_swell_minus_dac": null,
+   "all_layers_chain_nofx": null
+  },
+  {
+   "entry": "CathedralPipes.ns4p",
+   "engine": "Pipe2",
+   "note": 60,
+   "velocity": 100,
+   "lane": -27.32191013535521,
+   "host_dac": -37.68620841747149,
+   "chain_nofx": -37.30294598855003,
+   "chain_nofx_swell_minus_dac": -3.770468703813904,
+   "all_layers_chain_nofx_swell_minus_dac": 6.66519691826905,
+   "all_layers_chain_nofx": -26.867280366467075
+  },
+  {
+   "entry": "CathedralPipes.ns4p",
+   "engine": "Pipe2",
+   "note": 72,
+   "velocity": 100,
+   "lane": -27.143679951512564,
+   "host_dac": -37.515923415870304,
+   "chain_nofx": -37.26517086523114,
+   "chain_nofx_swell_minus_dac": -3.9029785820962033,
+   "all_layers_chain_nofx_swell_minus_dac": null,
+   "all_layers_chain_nofx": null
+  }
+ ]
+}
