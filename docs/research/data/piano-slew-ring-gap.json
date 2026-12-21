@@ -1,0 +1,98 @@
+{
+ "32": {
+  "smp": {
+   "core_peak_db": -18.0,
+   "lle_peak_db": -19.47,
+   "core_all_rms_db": -32.03,
+   "lle_all_rms_db": -34.36,
+   "held_s": 0.13,
+   "core_rms_db": -42.9,
+   "lle_rms_db": -42.4,
+   "diff_rms_db": 0.5,
+   "diff_high_db": 0.36
+  },
+  "host": {
+   "core_peak_db": -18.0,
+   "lle_peak_db": -22.17,
+   "core_all_rms_db": -32.03,
+   "lle_all_rms_db": -37.09,
+   "held_s": 0.13,
+   "core_rms_db": -42.9,
+   "lle_rms_db": -45.76,
+   "diff_rms_db": -2.86,
+   "diff_high_db": -3.01
+  }
+ },
+ "64": {
+  "smp": {
+   "core_peak_db": -17.32,
+   "lle_peak_db": -17.82,
+   "core_all_rms_db": -30.63,
+   "lle_all_rms_db": -31.78,
+   "held_s": 0.13,
+   "core_rms_db": -34.72,
+   "lle_rms_db": -34.28,
+   "diff_rms_db": 0.44,
+   "diff_high_db": 0.42
+  },
+  "host": {
+   "core_peak_db": -17.32,
+   "lle_peak_db": -20.51,
+   "core_all_rms_db": -30.63,
+   "lle_all_rms_db": -34.58,
+   "held_s": 0.13,
+   "core_rms_db": -34.71,
+   "lle_rms_db": -37.6,
+   "diff_rms_db": -2.89,
+   "diff_high_db": -3.0
+  }
+ },
+ "100": {
+  "smp": {
+   "core_peak_db": -16.35,
+   "lle_peak_db": -16.06,
+   "core_all_rms_db": -27.31,
+   "lle_all_rms_db": -28.25,
+   "held_s": 0.13,
+   "core_rms_db": -25.8,
+   "lle_rms_db": -25.33,
+   "diff_rms_db": 0.47,
+   "diff_high_db": 0.37
+  },
+  "host": {
+   "core_peak_db": -16.35,
+   "lle_peak_db": -18.76,
+   "core_all_rms_db": -27.31,
+   "lle_all_rms_db": -31.3,
+   "held_s": 0.13,
+   "core_rms_db": -25.8,
+   "lle_rms_db": -28.72,
+   "diff_rms_db": -2.92,
+   "diff_high_db": -2.98
+  }
+ },
+ "127": {
+  "smp": {
+   "core_peak_db": -10.94,
+   "lle_peak_db": -10.58,
+   "core_all_rms_db": -23.11,
+   "lle_all_rms_db": -24.16,
+   "held_s": 0.13,
+   "core_rms_db": -20.18,
+   "lle_rms_db": -19.78,
+   "diff_rms_db": 0.41,
+   "diff_high_db": 0.47
+  },
+  "host": {
+   "core_peak_db": -10.94,
+   "lle_peak_db": -13.92,
+   "core_all_rms_db": -23.11,
+   "lle_all_rms_db": -27.32,
+   "held_s": 0.13,
+   "core_rms_db": -20.18,
+   "lle_rms_db": -23.06,
+   "diff_rms_db": -2.88,
+   "diff_high_db": -3.08
+  }
+ }
+}
