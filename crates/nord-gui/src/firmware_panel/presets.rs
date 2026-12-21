@@ -38,6 +38,7 @@ pub fn copy_engine(dst: &mut FirmwareOptions, src: &FirmwareOptions, engine: Eng
             dst.legacy_vox = src.legacy_vox;
             dst.legacy_b3 = src.legacy_b3;
             dst.b3_tail = src.b3_tail;
+            dst.organ_key_click = src.organ_key_click;
             dst.farfisa_processor = src.farfisa_processor;
             dst.b3_bass_processor = src.b3_bass_processor;
             dst.b3_bass_exact = src.b3_bass_exact;
@@ -153,6 +154,19 @@ mod tests {
             apply_engine(&mut o, e, false);
         }
         assert!(!o.synth_velocity_fw && !o.piano_touch && !o.arp_firmware && !o.firmware_morph);
+    }
+
+    #[test]
+    fn the_organ_preset_copies_the_key_click_switch() {
+        let mut o = FirmwareOptions {
+            organ_key_click: Some(false),
+            ..classic()
+        };
+        apply_engine(&mut o, Engine::Organ, true);
+        assert_eq!(
+            o.organ_key_click, None,
+            "the preset restores the click-on default"
+        );
     }
 
     #[test]
