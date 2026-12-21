@@ -19,7 +19,7 @@ Make the native core match the firmware and hardware; the LLE is the oracle.
 - [x] Guard re-run after the last edit: 17 clips (5-band mean 3.397 to 3.630 with the AG clips measured through `--ag-extra`, fails the letter of D22; 6-band 4.640 to 4.560), 384 programs (no NaN/Inf/new silence/peak above 1.0).
 - [x] Boot recall compared with the LLE (PR 997 binary): the core layer A has the sub content, no core change needed.
 - [x] D363, spec `synth-engine.md`, ROADMAP, listening set `C:\tmp\boxxx-default-listen`.
-- [ ] Owner / main session confirms the D22 exception (5-band mean +0.233; `ag_zap_saw` is a fourth losing clip) when merging.
+- [x] Owner confirmed the D22 exception 2026-12-21 (relayed by the main session): (5-band mean +0.233; `ag_zap_saw` is a fourth losing clip) when merging.
 
 ## Out of Scope
 Refitting the P rows (needs a hardware recording); changing `SCORE_BANDS`; the LLE boot-recall default (PR 997).
