@@ -19,6 +19,7 @@ pub mod arm;
 pub mod arm_tier;
 pub mod arm_wwatch;
 pub mod boot_pools;
+pub mod boot_ports;
 pub mod clock;
 pub mod core_alias;
 pub mod digest_parts;
