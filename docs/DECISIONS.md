@@ -6,6 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [D395](#d395-farfisa-register-15-tab-drawbar-and-filter-words-carry-the-lane-level-the-0xc2c2c-block-does-not-organ-only-pipe-is-50-db-under-the-lane-store-program---organ-only) | 2026-12-21 | Farfisa register: 15 tab, drawbar and filter words carry the lane level, the 0xC2C2C block does not; organ-only Pipe is 5.0 dB under the lane; store-program --organ-only | accepted (renumber on merge) |
 | [D378](#d378-the-video-note-check-is-measured-per-video-geometry-comes-from-the-image-and-the-brightness-press-cue-stays-out) | 2026-12-21 | The video note check is measured; per-video geometry comes from the image; the brightness press cue stays out | proposed |
 | [D376](#d376-organ-level-grid-vox-holds-to-011-db-farfisa-and-pipe-do-not-the-lle-has-no-velocity-law-opt-in---velocity-and---farfisa-processor-column) | 2026-12-21 | Vox native minus LLE lane is -0.05 to +0.11 dB on 7 programs x 3 notes x 2 velocities; Farfisa is register dependent (+0.3 to +33 dB); census `--note`/`--velocity`; no default change | accepted (renumber on merge) |
 | [D363](#d363-the-exact-ladder24-pole-and-the-025-oscillator-constant-ahead-of-the-filter-are-the-default-legacy-synth-ladder-rate-and-legacy-synth-osc-pre-filter-opt-out) | 2026-12-21 | The exact Ladder24 pole (D336) and the 0.25 oscillator constant ahead of the filter (D340) are the default; `--legacy-synth-ladder-rate` / `--legacy-synth-osc-pre-filter` opt out; owner approval after the Boxxx A/B/C listening test; the 5-band D22 mean is 0.233 worse (owner confirmed the exception), 384 programs clean | accepted (renumber on merge) |
@@ -3947,6 +3948,15 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** Only the register-level behaviour the simulator actually models is promoted; anything it ignores stays ASSUMED.
 - **Alternatives:** Tag the chain behaviour from the manual (rejected: no reproducible check).
 - **Impact:** Probe generator, committed dump, tests, doc tags only; `render_hash` unchanged.
+
+### D395. Farfisa register: 15 tab, drawbar and filter words carry the lane level, the 0xC2C2C block does not; organ-only Pipe is 5.0 dB under the lane; store-program --organ-only
+- **Status:** accepted (renumber on merge; D395 chosen on 2026-12-21 above the open PRs' numbers).
+- **Decided by:** Claude, per D22; no default change.
+- **Context:** [organ-level-lle-grid](research/organ-level-lle-grid.md) (D376) left the Farfisa spread (+0.3 to +33 dB over 22 pairs) with candidate ARM words, and the Pipe +14.4 dB without an organ-only native operand.
+- **Decision:** [organ-farfisa-register-words](research/organ-farfisa-register-words.md). (1) Lane-side pokes of the all-stops Farfisa II values show the 15 words of `DM 0xC2CC8..0xC2CD3`, `0xC2D5A..0xC2D5E`, `0xC2D76..0xC2D79` carry 0.87 of the lane's register move (all 21 words: 0.00 dB on 24 of 24 variant cells) and the four ARM words of `0xC2C2C..0xC2C3C` do not (-0.11); the native-minus-lane spread stays (sd 7.47 to 6.77 dB) because the native sums drawbars where the lane gates tabs. (2) `ns4 store-program --organ-only` (opt-in) keeps the Organ section; organ-only native Pipe is -5.0 dB (-0.9 dB without the swell term) against the lane, so `LEGACY_BUS_OVER_UNIT` is not a gap to correct. (3) `tools/organ_farfisa_poke.py` runs and scores the grid.
+- **Why:** each claim is scoped to the cells measured (10 Farfisa programs, 3 notes, velocity 100; 4 Pipe programs, 3 notes); the poke changes only the named words, with the all-stops variant as a 0.000 dB control.
+- **Alternatives:** a Farfisa bus gain (rejected: the lane differs by drawbar by up to 24 dB); correcting Pipe by 14.4 dB (rejected: organ-only gap is -5.0 dB).
+- **Impact:** tools, tests, docs and data; one opt-in `store-program` flag; `render_hash`, default audio and the lane unchanged.
 
 ### D378. The video note check is measured; per-video geometry comes from the image; the brightness press cue stays out
 
