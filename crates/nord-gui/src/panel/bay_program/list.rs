@@ -92,7 +92,11 @@ impl ProgramUi {
                     LayerId::SynthC => 2,
                     _ => 0,
                 };
-                self.requests.push(LoadRequest::Sample { entry, layer });
+                self.requests.push(LoadRequest::Sample {
+                    entry,
+                    layer,
+                    keep_edits: false,
+                });
                 Vec::new()
             }
         }
@@ -129,5 +133,24 @@ mod tests {
         assert!(u.message.is_some());
         assert!(u.requests.is_empty());
         assert_eq!(display_name("S/a.nsmp4"), "a");
+    }
+
+    #[test]
+    fn a_program_list_sample_load_is_a_normal_load_that_brings_the_preset() {
+        let mut u = ProgramUi::default();
+        u.catalog.samples = vec!["Samp Lib/Bass/Slap.nsmp4".into()];
+        u.screen = Screen::Preset {
+            kind: PresetKind::Synth,
+            single: false,
+        };
+        u.dial(1, false);
+        assert_eq!(
+            u.requests,
+            vec![LoadRequest::Sample {
+                entry: "Samp Lib/Bass/Slap.nsmp4".into(),
+                layer: 0,
+                keep_edits: false,
+            }]
+        );
     }
 }

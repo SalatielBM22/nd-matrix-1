@@ -100,6 +100,7 @@ mod tests {
             key_map: vec![],
             zones,
             strokes: vec![],
+            style: None,
         }
     }
 

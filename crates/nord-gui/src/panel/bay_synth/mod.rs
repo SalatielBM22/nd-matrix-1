@@ -133,11 +133,16 @@ pub(super) fn render_bay_synth(
     for e in state.synth_ui.take_edits() {
         audio_handle.send_command(AudioCommand::Synth(e));
     }
+    let keep_edits = state.synth_ui.keep_edits();
     for (layer, entry) in state.synth_ui.samples.take_requests() {
         state
             .program_ui
             .requests
-            .push(crate::panel::LoadRequest::Sample { entry, layer });
+            .push(crate::panel::LoadRequest::Sample {
+                entry,
+                layer,
+                keep_edits,
+            });
     }
     // Panel edits go back to the older fields so the rest of the app keeps seeing layer A.
     let out = state.synth_ui.sync_legacy(legacy_of(state));

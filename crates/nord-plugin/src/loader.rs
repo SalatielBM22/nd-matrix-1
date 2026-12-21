@@ -341,6 +341,7 @@ mod tests {
         let sample = Arc::new(SynthSampleSound {
             name: "S".into(),
             zones: vec![],
+            style: None,
         });
         loaded.apply(
             LoadJob::Sample {

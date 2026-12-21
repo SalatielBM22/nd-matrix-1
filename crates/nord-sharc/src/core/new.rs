@@ -52,6 +52,7 @@ impl Core {
             device: DeviceMap::default(),
             window: None,
             window_log: Vec::new(),
+            window_reads: None,
             sdram: Default::default(),
             sdram_reads: 0,
             sdram_writes: 0,
