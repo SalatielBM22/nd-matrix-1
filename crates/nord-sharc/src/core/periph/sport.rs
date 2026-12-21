@@ -195,4 +195,20 @@ mod dma_tests {
             );
         }
     }
+
+    #[test]
+    fn regular_dma_keeps_reading_the_raw_address_without_the_sport_translation() {
+        let (mut s, mut ext) = (Sc57x::new(0), Dm::default());
+        ext.0.insert(0x2830_0830, 0x55); // the raw key: what LP1 read before D364
+        ext.0.insert(0xC_020C, 0x66); // what the translation would read
+        for (a, v) in [
+            (0x30FF_F084u32, 0x2830_0830u32),
+            (0x30FF_F08C, 1),
+            (0x30FF_F088, 0x221),
+        ] {
+            s.write(a, v, &mut ext);
+        }
+        s.enable_sport_dma();
+        assert_eq!(s.lp1.tx, vec![0x55]);
+    }
 }

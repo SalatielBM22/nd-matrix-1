@@ -96,6 +96,10 @@ DM(0xb015e):
 
 ---
 
+## 5. SPORT DMA model check (D364, 2026-12-21)
+
+`crates/nord-sharc/src/core/periph/sport.rs` (opt-in) runs the descriptors of section 1 on the model: the PNO core 2 transmit descriptor (`cfg 0x04A64225`, `x=2`, `xmod=0xA0`, `y=40`, `ymod=-0x9C`) reads the words `DM(b + y)` and `DM(b + 40 + y)` interleaved (80 words per unit, `the_d353_transmit_descriptor_sends_two_interleaved_40_word_blocks_per_clock`), and the FX receive descriptor (`cfg 0x04064223`, `xmod=0x800000`, `ymod=-0x7FFFFC`) writes the even words to the own core's `DM(0xC020C + y)` and the odd words to the other core's window (`the_d353_receive_descriptor_splits_words_between_the_two_fx_cores`). Descriptor values are the ones recorded above; the data are synthetic. Not done: the two chips wired together in the LLE engine, and the run on the real PNO and FX images (local bank needed).
+
 ## Remaining OQ36 follow-ups
 
 The PNO → FX transfer link is **closed**. Remaining minor OQ36 items from [pump-clock-writer](pump-clock-writer.md) are:
@@ -103,9 +107,3 @@ The PNO → FX transfer link is **closed**. Remaining minor OQ36 items from [pum
 2. Role of the second accumulator (`DM(0xB0168)` / `DM(0xB016F)`).
 3. Optional LLE verification run with `NS4_LLE_BOOT_POOLS=1` (D312).
 4. Optional modeling of the ping-pong `pno2:b0000/c0000 -> fx1/fx2` 2D descriptor transfer in `nord-lle` (existing `NS4_LLE_CORE_ALIAS=pno1:pno2` + `NS4_LLE_STRIP_TX` already cover one half at a time).
-
----
-
-## 5. SPORT DMA model check (D364, 2026-12-21)
-
-`crates/nord-sharc/src/core/periph/sport.rs` (opt-in) runs the descriptors of section 1 on the model: the PNO core 2 transmit descriptor (`cfg 0x04A64225`, `x=2`, `xmod=0xA0`, `y=40`, `ymod=-0x9C`) reads the words `DM(b + y)` and `DM(b + 40 + y)` interleaved (80 words per unit, `the_d353_transmit_descriptor_sends_two_interleaved_40_word_blocks_per_clock`), and the FX receive descriptor (`cfg 0x04064223`, `xmod=0x800000`, `ymod=-0x7FFFFC`) writes the even words to the own core's `DM(0xC020C + y)` and the odd words to the other core's window (`the_d353_receive_descriptor_splits_words_between_the_two_fx_cores`). Descriptor values are the ones recorded above; the data are synthetic. Not done: the two chips wired together in the LLE engine, and the run on the real PNO and FX images (local bank needed).

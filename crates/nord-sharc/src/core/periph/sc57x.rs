@@ -57,13 +57,15 @@ struct L2Bus<'a> {
     ext: &'a mut dyn Bus,
     /// Core that owns the channel, for the global `0x28xxxxxx` byte view (`sport.rs`).
     own: usize,
+    /// Translate the global `0x28xxxxxx` byte view (SPORT DMA only; off for SPI2 and LP1).
+    global: bool,
 }
 
 impl Bus for L2Bus<'_> {
     fn read32(&mut self, a: u32) -> u32 {
         if L2::contains(a) {
             self.l2.read32(a)
-        } else if sport::GLOBAL.contains(&a) {
+        } else if self.global && sport::GLOBAL.contains(&a) {
             self.ext.read32(sport::global_to_dm(a, self.own))
         } else {
             self.ext.read32(a)
@@ -72,7 +74,7 @@ impl Bus for L2Bus<'_> {
     fn write32(&mut self, a: u32, v: u32) {
         if L2::contains(a) {
             self.l2.write32(a, v);
-        } else if sport::GLOBAL.contains(&a) {
+        } else if self.global && sport::GLOBAL.contains(&a) {
             self.ext.write32(sport::global_to_dm(a, self.own), v);
         } else {
             self.ext.write32(a, v);
@@ -277,6 +279,7 @@ impl Sc57x {
                     l2,
                     ext: &mut *ext,
                     own: *core,
+                    global: false,
                 };
                 let ev = match slot.kind {
                     Kind::Spi2Tx | Kind::Spi2Rx => slot.ch.pump(&mut bus, spi2),
@@ -341,6 +344,7 @@ impl Sc57x {
                 l2,
                 ext: &mut *ext,
                 own: *core,
+                global: true,
             };
             let ev = slots[i].ch.pump_unit(&mut bus, &mut sports[i]);
             if ev != Events::default() {

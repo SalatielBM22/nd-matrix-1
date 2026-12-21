@@ -1,6 +1,6 @@
 //! Command line of `sharc-org`: option parsing into [`Options`].
 use nord_sharc::runner::audio::{parse_spec, BufSpec};
-use nord_sharc::runner::msg::{parse_msg, parse_rx_irq, parse_script, Msg, STRIP_BASE};
+use nord_sharc::runner::msg::{parse_msg, parse_script, Msg, STRIP_BASE};
 use nord_sharc::runner::pass::PassConfig;
 use nord_sharc::runner::{parse_number, parse_value};
 
@@ -67,6 +67,10 @@ pub struct Options {
     pub spi2_rx: Vec<u32>,
     /// `--sport-dma`: SPORT channels move data, one unit per pass (needs `--sc57x`).
     pub sport_dma: bool,
+    /// `--rx-irq NAME:STATUS`, name not yet resolved.
+    pub rx_irq: Option<(String, u32)>,
+    /// `--sport-rx CH:W,W`: words queued on SPORT channel CH before pass 0.
+    pub sport_rx: Vec<(usize, Vec<u32>)>,
 }
 
 pub fn parse_args(args: &[String]) -> Result<Options, String> {
@@ -114,7 +118,15 @@ pub fn parse_args(args: &[String]) -> Result<Options, String> {
                 o.msgs.extend(parse_script(&text)?);
             }
             "--msg-base" => o.msg_base = num(need(&mut it, a)?, a)?,
-            "--rx-irq" => cfg.irq = Some(parse_rx_irq(&need(&mut it, a)?)?),
+            "--rx-irq" => {
+                // the vector name is resolved with the selected core's table in `run`
+                let s = need(&mut it, a)?;
+                let (v, st) = s.split_once(':').ok_or(format!("bad --rx-irq {s:?}"))?;
+                let st = parse_number(st)
+                    .filter(|x| *x != 0)
+                    .ok_or(format!("bad --rx-irq {s:?}"))?;
+                o.rx_irq = Some((v.to_string(), st));
+            }
             "--sc57x" => {
                 let n = num(need(&mut it, a)?, a)?;
                 if !(1..=2).contains(&n) {
@@ -134,6 +146,19 @@ pub fn parse_args(args: &[String]) -> Result<Options, String> {
                 }
             }
             "--sport-dma" => o.sport_dma = true,
+            "--sport-rx" => {
+                let s = need(&mut it, a)?;
+                let (ch, ws) = s.split_once(':').ok_or("--sport-rx needs CH:W,W")?;
+                let ch = num(ch.into(), "--sport-rx channel")? as usize;
+                if ch >= 8 {
+                    return Err("--sport-rx channel is 0..7".into());
+                }
+                let words = ws
+                    .split(',')
+                    .map(|w| num(w.into(), "--sport-rx word"))
+                    .collect::<Result<Vec<_>, _>>()?;
+                o.sport_rx.push((ch, words));
+            }
             "--lenient" => o.lenient = true,
             "--diff" => {
                 // optional LO:HI range as the next argument
