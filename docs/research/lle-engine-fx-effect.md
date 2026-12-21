@@ -29,7 +29,7 @@ So `lle_engine_run` could not enable any effect. The golden harness could, with 
 | `off` (dry reference) | yes | yes | no |
 | `0..=11` (wet) | yes | yes | yes, to the FX Core1 units only |
 
-**Which units.** The 12 FX units are L0, L1, L2, L4, L5 on FX Core1, L6, L7, L8, L10, L11 on FX Core2, and L3, L9 (organ) on PNO core 1 ([fx-contexts](fx-contexts.md) s2). The edit goes to the first group only. Measured with a temporary unit filter (type 3, 14,000 ticks, 0.22 to 0.30 s window; the filter is not committed):
+**Which units.** The 12 FX units are L0, L1, L2, L4, L5 on FX Core1, L6, L7, L8, L10, L11 on FX Core2, and L3, L9 (organ) on PNO core 1 ([fx-contexts](fx-contexts.md) s2). The edit goes to the first group only. Measured with a temporary unit filter (type 3, 14,000 ticks, 0.22 to 0.30 s window). **This table is not reproducible from the tree:** the unit filter was a temporary edit of `fx_unit_edit::apply` and is not committed:
 
 | Units edited | `pno1` peak | Host 0.22 to 0.30 s RMS | Reading |
 |---|---:|---:|---|
@@ -43,7 +43,7 @@ So `lle_engine_run` could not enable any effect. The golden harness could, with 
 
 B3 Old Forest, key 60 velocity 100 on at ARM tick 2,000, off at 5,000, master volume 127 injected.
 
-**Default path unchanged** (VERIFIED). The binary built before the change and after it, without the flag, over 6,000 ticks: digest `94ba77577015b455` both, identical WAV (SHA-256 `ce89ceed...36b1323`). `lle_golden --scenario pno-key --ticks 14000` pins written by the old binary match on the new one, default and with `NS4_LLE_BOOT_POOLS=1 NS4_LLE_FX_INSTALL=1000,50 NS4_LLE_FX_EDIT=1BA=3` (both audible: host peaks `3c797eff` and `3d331df1`). The census tools run `lle_golden`, so their input path is the one pinned here; the census itself was not re-run.
+**Default path unchanged** (VERIFIED on one machine; local only, CI has no firmware, commands in s5). The binary built before the change and after it, without the flag, over 6,000 ticks: digest `94ba77577015b455` both, identical WAV (SHA-256 `ce89ceed...36b1323`). `lle_golden --scenario pno-key --ticks 14000` pins written by the old binary match on the new one, default and with `NS4_LLE_BOOT_POOLS=1 NS4_LLE_FX_INSTALL=1000,50 NS4_LLE_FX_EDIT=1BA=3` (both audible: host peaks `3c797eff` and `3d331df1`). The census tools run `lle_golden`, so their input path is the one pinned here; the census itself was not re-run.
 
 **Stage words sent to FX Core1** (VERIFIED, `--dump-msgs`):
 
@@ -64,7 +64,7 @@ FX Core2 receives none of these in either run.
 | 8 (Hall) | -36.8 | -61.6 | -67.0 | -66.8 | -64.7 | -65.2 | -0.007 |
 | 10 (Cathedral) | -36.8 | -62.7 | -62.2 | -66.4 | -65.6 | -63.7 | +0.237 |
 
-The held note keeps its level (within 0.1 dB). Booth adds 10.6 dB and 8.4 dB after the key. Hall and Cathedral are first 4.4 and 5.5 dB **below** dry (the stage also replaces the dry level of the bus, cause not isolated), then 4.7 to 8.3 dB above it from 0.60 s. The type names and longer pre-delays of Hall and Cathedral are those of [lle-reverb-compare](lle-reverb-compare.md). The tone chip digest is equal in all four runs. Each of `off`, 3, 8 and 10 gave identical digests on two runs of 14,000 ticks.
+The held note keeps its level (within 0.1 dB). Booth adds 10.6 dB and 8.4 dB after the key. Hall and Cathedral are first 4.4 and 5.5 dB **below** dry (the stage also replaces the dry level of the bus, cause not isolated), then 2.7 to 8.3 dB above it from 0.60 s. The type names and longer pre-delays of Hall and Cathedral are those of [lle-reverb-compare](lle-reverb-compare.md). The tone chip digest is equal in all four runs. Each of `off`, 3, 8 and 10 gave identical digests on two runs of 14,000 ticks.
 
 **The dry reference is not the default render** (EMPIRICAL). Running the pumps also installs the amp rows of FX Core1 and the PNO core 1 chain: `pno1` peak goes from 0.099 to 0.180 and the host peak from 0.015 to 0.027. Compare wet with `off`, never with a run without the flag. `NS4_LLE_FIR_ACCEL=1` gave the same host WAV levels and the same `fx1` digest for `off` and 3.
 
@@ -93,7 +93,44 @@ NS4_LLE_DIR=$PWD/.reference/img cargo test --release -p nord-lle --test fx_effec
 cargo run --release -p nord-tools --bin lle_engine_run -- --dir .reference/img --ticks 30000 --note-on 2000:60:100 --note-off 5000:60 --boot-log .reference/img/arm/boot_log.jsonl --volume 127 --fx-reverb off --wav target/fx-dry.wav
 ```
 
-Repeat the second command with `--fx-reverb 3` (or 8, 10) for the wet runs. The test prints the dry and wet levels of the 14,000 tick windows (+10.6 dB at 0.22 to 0.40 s, +8.9 dB at 0.40 to 0.58 s) and skips without local data.
+The test prints the dry and type 3 levels of the 14,000 tick windows (+10.6 dB at 0.22 to 0.40 s, +8.9 dB at 0.40 to 0.58 s) and skips without local data.
+
+**Level table of s3** (types `off`, 3, 8, 10, 30,000 ticks):
+
+```bash
+for t in off 3 8 10; do cargo run --release -p nord-tools --bin lle_engine_run -- --dir .reference/img --runs 1 --ticks 30000 --note-on 2000:60:100 --note-off 5000:60 --boot-log .reference/img/arm/boot_log.jsonl --volume 127 --fx-reverb $t --wav target/fx-$t.wav; done
+```
+
+```bash
+uv run python - <<'PY'
+import sys
+import numpy as np
+sys.path.insert(0, "tools")
+from wav_stats import read_wav
+for t in ("off", "3", "8", "10"):
+    x, sr = read_wav(open(f"target/fx-{t}.wav", "rb").read())
+    w = [(0.1, 0.2), (0.22, 0.4), (0.4, 0.6), (0.6, 0.8), (0.8, 1.0), (1.0, 1.25)]
+    db = [10 * np.log10(np.mean(x[int(a * sr) : int(b * sr)] ** 2)) for a, b in w]
+    l, r = x[int(0.3 * sr) :].T
+    print(t, " ".join(f"{v:.1f}" for v in db), f"corr {l @ r / np.sqrt((l @ l) * (r @ r)):+.3f}")
+PY
+```
+
+**Two-run identity** (s3): the same renderer command with `--ticks 14000` and without `--runs 1` prints `determinism over 2 runs: IDENTICAL`, for `off`, 3, 8 and 10.
+
+**Stage words** (s3): add `--ticks 14000 --runs 1 --dump-msgs target/msg-$t` for `off` and 3, then:
+
+```bash
+grep -ohE "=0x0*12(0fdb|11c1|4af2|4cd0|4ce8)$" target/msg-3/fx1.msgs | sort | uniq -c
+```
+
+**Default path** (s3): run the renderer with `--ticks 6000` and no `--fx-reverb`, once built at `667382ef` (before this change) and once after, and compare the `digest` line and the WAV. For the golden pins, `lle_golden` reads the boot log from the image directory root (`.reference/img/boot_log.jsonl`) and the EEPROM from `arm/eeprom-organ.bin`:
+
+```bash
+cargo run --release -p nord-tools --bin lle_golden -- --dir .reference/img --scenario pno-key --ticks 14000 --write --pins target/pin.txt
+```
+
+Run it at `667382ef`, then run the same command with `--check` instead of `--write` after the change. Repeat both with `NS4_LLE_BOOT_POOLS=1 NS4_LLE_FX_INSTALL=1000,50 NS4_LLE_FX_EDIT=1BA=3` and another pin file.
 
 ## Implications
 

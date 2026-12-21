@@ -7,8 +7,9 @@
 //!
 //! VERIFIED (default words and start state): `docs/research/data/fx-defaults.csv`, checked by
 //! `python tools/fx_defaults.py --check`, and `docs/research/fx-defaults-flip.md` (D203, D308).
-//! Seven of the eight words are the default in `LayerFxChain::new` (D308); `reverb_mix` stays
-//! 0.15 by default and is the only field that changes under `--fx-defaults-firmware`.
+//! Seven of the eight words are the default in `LayerFxChain::new` (D308); `reverb_mix` joined
+//! them in D410 (`kRvbAmt` 38 / 127, the firmware reverb routine is the default), so
+//! `--fx-defaults-firmware` no longer changes a bare chain.
 
 use super::fw_defaults_table::FW_DEFAULTS;
 use super::LayerFxChain;
@@ -85,7 +86,8 @@ mod tests {
         assert_eq!(c.eq_mid_freq_hz, base.eq_mid_freq_hz);
         assert_eq!(c.delay_mix, base.delay_mix);
         assert_eq!(c.delay_feedback, base.delay_feedback);
-        assert!((base.reverb_mix - 0.15).abs() < 1e-6);
+        // D410: the bare layer starts from the `kRvbAmt` 38 boot word as well
+        assert!((base.reverb_mix - 0.2992).abs() < 1e-3);
         assert!((c.reverb_mix - 0.2992).abs() < 1e-3);
     }
 
@@ -98,7 +100,7 @@ mod tests {
         assert_eq!(c.mod1_amount, 0.9);
         c.reset_to_firmware_defaults(false);
         assert!((c.mod1_amount - 0.503937).abs() < 1e-5);
-        assert!((c.reverb_mix - 0.15).abs() < 1e-6, "reset7 keeps reverb");
+        assert!((c.reverb_mix - 0.2992).abs() < 1e-3, "reset7 keeps reverb");
     }
 
     #[test]

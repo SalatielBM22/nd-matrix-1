@@ -250,8 +250,12 @@ fn render_hash(
 /// D337 (2026-12-19): the Ladder24 law pole is matched at the host rate times `COMPAT_POLE_SCALE`
 /// (equal to the old 48 kHz render to two decimals, not bit for bit), so the Linux CI value moved
 /// from `0xba1b_5c9f_25c7_d022` to the one below (printed by the `ubuntu-24.04` job of PR 948).
+/// D410 (2026-12-21): the firmware reverb is the default and the plugin `Reverb Mix` defaults to
+/// `kRvbAmt` 38 / 127, so the Linux CI value moved from `0xcec7_3ea6_866d_4bfc` to the one below
+/// (printed by the `ubuntu-24.04` job of PR 1027, head 64f972a59; the cause is the reverb default:
+/// `--legacy-reverb` plus `Reverb Mix` 0.15 renders the old path).
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
-const GOLDEN_HASH: u64 = 0xcec7_3ea6_866d_4bfc;
+const GOLDEN_HASH: u64 = 0xa71f_a63a_283d_717c;
 
 /// Hash of the script with the bridge off, rendered here (the path without the bridge).
 fn baseline_hash() -> u64 {
