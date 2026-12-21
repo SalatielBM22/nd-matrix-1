@@ -33,7 +33,7 @@ Every unit kind (synth L0, organ L3, piano L4, organ L9) flags the same task ind
 | `kRvbEnable` | 23 | `0xC02BB474` |
 | `Edt_OrgCom_kEffectsLeslieEnable` | none on the unit's pump | open |
 
-- With `kFxEnable = 0` no enable id flags a task or writes anything (19 of 19 cases).
+- With `kFxEnable = 0` no enable id flags a task or writes anything (26 of 26 cases).
 - The pump balances DSP load across lanes (`0xC021E6EC`): enabling delay on top of Fx1, Fx2, compressor and reverb set the reverb's off flag in one run with 5 slots (observed once; the capacity table is not decoded).
 
 ## 3. Type ids swept with the effect enabled (`data/fx-enable-sweep.csv`)
@@ -42,14 +42,14 @@ Every unit kind (synth L0, organ L3, piano L4, organ L9) flags the same task ind
 
 | Finding | Tag |
 |---|---|
-| Synth and piano pointers are all entries of the static descriptor table ([data/fx-chain-install.csv](data/fx-chain-install.csv)); FX core 1 pc = core 2 pc + `0x974`, so the type to module table of [fx-contexts](fx-contexts.md) s4 is confirmed by what the ARM installs | VERIFIED (`tools/tests/test_fx_enable.py`) |
+| Synth and piano pointers are all FX core 1 entries of the static descriptor table ([data/fx-chain-install.csv](data/fx-chain-install.csv)). All but `0x120630`, `0x1206B0`, `0x1208AF`, `0x120FDB` and `0x1211C1` (compressor, delay, multi-tap reverb) have the core 2 twin of the same run at pc - `0x974`, which confirms the type to module table of [fx-contexts](fx-contexts.md) s4 for them | VERIFIED (`tools/tests/test_fx_enable.py`) |
 | The organ unit installs PNO-image copies: Fx1, Fx2 and Amp at the synth pointer `+ 0x367` for every type; delay, compressor and multi-tap reverb are at other offsets | VERIFIED (same test for Fx1, Fx2, Amp) |
 | `kAmpTypeNew` never changes the routine (`0x1231CF` synth and piano, `0x123536` organ): amp type is data | VERIFIED |
 | Delay routine differs by unit kind: synth `0x1208AF`, piano `0x1206B0`, organ `0x1208D9`. The native `FwDelay` models `0x1206B0` | VERIFIED |
 | The delay always installs a second stage for the feedback effect; types 0, 1, 6 use `0x123798` (CHOR 4), 2, 3 ENS, 7 CHOR 5 | VERIFIED |
 | Multi-tap reverb types 2 to 11 use wrapper `0x120FDB` on the synth unit and **`0x1211C1` on the piano unit** (the "second module routine" of ROADMAP 7b.4) | VERIFIED (pointer); why is ASSUMED (unit kind) |
 | Spring (types 0, 1): `0x124AF2` synth, `0x124CD0` piano, `0x125037` organ | VERIFIED |
-| Context words written by the same edits with the effect on and off are the same DM set, except reverb types 0, 1, 6, which write 64 extra words at `0x94384 ..` / `0x94405 ..` only when on (values not compared between states) | VERIFIED (sets) |
+| No DM word outside the stage records is written only with the effect on, except 64 words at `0x94384 ..` / `0x94405 ..` for reverb types 0, 1, 6 on the synth and piano units (words written only with it off, and values, were not compared) | VERIFIED (on-only sets) |
 | `kRvbType` 6 with the reverb on: the ARM's words equal the derived table [data/fx-reverb-type6-words-derived.csv](data/fx-reverb-type6-words-derived.csv) **64 of 64** on synth L0 (they had no ARM capture, [reverb-leftovers](reverb-leftovers.md)) | VERIFIED (`--type6`) |
 
 ## Reproduce
@@ -57,7 +57,11 @@ Every unit kind (synth L0, organ L3, piano L4, organ L9) flags the same task ind
 Needs the OS v1.66 image ([AGENTS.md](../../AGENTS.md) "Local reference data"). The sweep takes about 14 min on 4 cores.
 
 ```bash
-uv run --with unicorn python -I tools/fx_enable.py target/fw_unpacked/bank0_CODE.bin target/fw_unpacked/bank0_SRAM.bin --cache target/settled.snap --gate docs/research/data/fx-enable-gate.csv --sweep docs/research/data/fx-enable-sweep.csv
+uv run --with unicorn python -I tools/fx_enable.py target/fw_unpacked/bank0_CODE.bin target/fw_unpacked/bank0_SRAM.bin --cache target/settled.snap --sweep docs/research/data/fx-enable-sweep.csv
+```
+
+```bash
+uv run --with unicorn python -I tools/fx_enable.py target/fw_unpacked/bank0_CODE.bin target/fw_unpacked/bank0_SRAM.bin --cache target/settled.snap --units 0,3,4,9 --gate docs/research/data/fx-enable-gate.csv
 ```
 
 ```bash

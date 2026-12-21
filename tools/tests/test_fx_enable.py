@@ -10,6 +10,9 @@ from pathlib import Path
 import fx_enable as fe
 
 DATA = Path(__file__).resolve().parents[2] / "docs/research/data"
+# VERIFIED (sweep): FX core 1 entries with no core 2 twin at `pc - 0x974` (compressor, delay
+# `0x1206B0` / `0x1208AF`, multi-tap reverb `0x120FDB` / `0x1211C1`).
+NO_TWIN = {0x120630, 0x1206B0, 0x1208AF, 0x120FDB, 0x1211C1}
 # VERIFIED (sweep): the organ unit's routines sit this far above the FX core 1 copies.
 ORGAN_SHIFT = 0x367
 
@@ -110,23 +113,35 @@ def test_compare_words_counts_equal_and_total() -> None:
 
 def test_committed_gate_table_needs_both_enables_and_every_id_but_leslie_has_a_task() -> None:
     gate = rows("fx-enable-gate.csv")
+    assert {r["unit"] for r in gate} == {"0", "3", "4", "9"}
+    for unit in "049":
+        same = [(r["id"], r["tasks"]) for r in gate if r["unit"] == unit and r["case"] == "on"]
+        assert [t.split(":")[0] for _, t in same if t] == [
+            r["tasks"].split(":")[0]
+            for r in gate
+            if r["unit"] == "3" and r["case"] == "on" and r["tasks"]
+        ]
     assert all(not r["tasks"] and not r["stage_writes"] for r in gate if r["case"] == "global_off")
     for r in gate:
         silent = r["id"] == "Edt_OrgCom_kEffectsLeslieEnable"
         if r["case"] != "global_off":
             assert bool(r["tasks"]) != silent, r
     installed = [r for r in gate if r["case"] == "installed" and r["tasks"]]
-    assert len(installed) == 18 and all(":s4f0" in r["tasks"] for r in installed)
+    assert len(installed) == 24 and all(":s4f0" in r["tasks"] for r in installed)
 
 
 def test_committed_sweep_posts_routines_the_static_table_names() -> None:
-    table = {int(r["pc"], 16) for r in rows("fx-chain-install.csv")}
+    chain = rows("fx-chain-install.csv")
+    core1 = {int(r["pc"], 16): r["run"] for r in chain if r["core"] == "1"}
+    core2 = {int(r["pc"], 16): r["run"] for r in chain if r["core"] == "2"}
     sweep = rows("fx-enable-sweep.csv")
     assert len(sweep) == 177
     for r in sweep:
         assert posted(r), r
         if r["unit"] != "3":
-            assert set(posted(r)) <= table, r
+            for pc in posted(r):
+                assert pc in core1, r
+                assert pc in NO_TWIN or core2.get(pc - 0x974) == core1[pc], r
 
 
 def test_organ_unit_routines_are_the_synth_ones_shifted() -> None:

@@ -11,7 +11,7 @@
 | Effect, type ids | Default | Live | Golden | Missing |
 |---|---|---|---|---|
 | Mod 1 A-PAN, TREM (0 to 3) | port | yes, -548 .. -100 dB | yes | none (synth copy) |
-| Mod 1 RM, A-WAH, WAH, PUMP (4 to 11) | port | yes with 4-frame calls; -16 .. -26 dB at the default 2 (D186) | yes | per-unit call count |
+| Mod 1 RM, A-WAH, WAH, PUMP (4 to 11) | port | yes with 4-frame calls; -16.4 .. -48.8 dB in the mismatching cases at the default 2 (D186) | yes | per-unit call count |
 | Mod 2 PHAS, FLANG, CHOR, VIBE, ENS, SPIN (0 to 11) | port | yes, -156 .. -72 dB | yes | none (synth copy) |
 | Reverb Spring (0) | **engine** | yes, -137 .. -124 dB | yes | default is not the port (#1027) |
 | Reverb Spring variation (1) | **engine** | **new**, -130 .. -122 dB | no | same |
@@ -62,7 +62,7 @@ uv run python -I tools/fx_vs_oracle.py --image target/FX/core1_sram.bin --only R
 
 ## Implications
 
-- Every wired port that the harness can install matches. The gaps are effects the harness cannot install (amp, EQ, delay, Leslie) and the per-unit routine copies.
+- Every wired port that the harness can install matches, with RM, A-WAH, WAH and PUMP on 4-frame calls (at the default 2 frames their mismatching cases null only to -16.4 .. -48.8 dB, section 1). The gaps are effects the harness cannot install (amp, EQ, delay, Leslie) and the per-unit routine copies.
 
 ## Follow-ups
 
