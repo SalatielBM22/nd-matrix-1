@@ -15,7 +15,7 @@ ROADMAP (2026-11-15) and audio-remaining row 9 name the Leslie ring DMA and the 
 Native core matches the firmware; the LLE is the oracle.
 
 ## Acceptance Criteria
-- [x] Processor bit exactness re-run on OS v1.68 (`b3_bass_fw`, 76 passed)
+- [x] Processor bit exactness re-run on OS v1.68 (`b3_bass_fw`, 76 unit tests passed)
 - [x] Ring DMA reading decided: FIR0 (D304), D126 `RingDma` marked superseded
 - [x] ROADMAP, OPEN-QUESTIONS, audio-remaining, decision D360 in sync
 - [ ] Clip residual re-measure and a denser processor input set (needs local data, commands in the note)
