@@ -271,6 +271,18 @@ mod tests {
         );
     }
 
+    /// VERIFIED: the LLE run of `docs/research/lle-synth-layer-gain-path.md` (PR #982) measured the
+    /// FX1 output ratios 0.27832 (v = 67) and 0.03876 (v = 25) against level 1.0; the law gives
+    /// 0.27831 and 0.03875, which the native fader must equal (error below 1e-5).
+    #[test]
+    fn layer_gain_matches_the_lle_fx1_ratios() {
+        let ratio = |v: f32| layer_gain(v / 127.0, true) / layer_gain(1.0, true);
+        assert!((ratio(67.0) - 0.278_31).abs() < 1e-5, "{}", ratio(67.0));
+        assert!((ratio(25.0) - 0.038_75).abs() < 1e-5, "{}", ratio(25.0));
+        assert!((ratio(67.0) - 0.278_32).abs() < 2e-5);
+        assert!((ratio(25.0) - 0.038_76).abs() < 2e-5);
+    }
+
     #[test]
     fn layer_gain_is_linear_or_the_squared_firmware_law() {
         assert_eq!(layer_gain(0.5, false), 0.5);
