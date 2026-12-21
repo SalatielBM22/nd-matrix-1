@@ -16,6 +16,7 @@ pub mod firmware;
 pub mod firmware_setting;
 pub mod fx;
 pub mod heap_array;
+pub mod level_chain;
 pub mod library_ops;
 pub mod library_setting;
 pub mod lle_io;
