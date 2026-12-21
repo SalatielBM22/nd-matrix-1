@@ -80,3 +80,24 @@ fn changing_between_the_law_stages_and_the_others_rebuilds() {
         assert!(y[5_000..].iter().any(|f| f[0].abs() > 0.05), "type {ty}");
     }
 }
+
+#[test]
+fn chorus_ext40_changes_only_the_variation_and_only_by_rounding() {
+    let render = |ty: u8, ext40: bool| {
+        let mut fx = chain(true, ty);
+        fx.firmware_fx.chorus_ext40 = ext40;
+        run(&mut fx, 20_000)
+    };
+    // CHOR 4 has no extended-precision port: bit identical with the flag.
+    assert_eq!(render(4, false), render(4, true));
+    // CHOR 5: a different but finite and rounding-sized difference (f32 port vs 40-bit port).
+    let (a, b) = (render(5, false), render(5, true));
+    assert_ne!(a, b, "the 40-bit port is a different computation");
+    let worst = a
+        .iter()
+        .zip(&b)
+        .flat_map(|(p, q)| [(p[0] - q[0]).abs(), (p[1] - q[1]).abs()])
+        .fold(0.0f32, f32::max);
+    assert!(worst > 0.0 && worst < 1e-3, "worst difference {worst}");
+    assert!(b.iter().all(|f| f.iter().all(|x| x.is_finite())));
+}

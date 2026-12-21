@@ -13,18 +13,18 @@ use crate::piano::downstream::{layer_gain, SMP_RING_SAMPLE_SCALE};
 /// EMPIRICAL: `0.036789 / 0.243210` in one `lle_engine_run --synth-tap` run (Boxxx layer A,
 /// `docs/research/lle-synth-layer-gain-path.md` s1, `tools/lle_layer_probe.py law`); one run, six
 /// digits. The master word [`FX_MASTER_GAIN_WORD`] is VERIFIED, the 0.811 ratio between the two is not.
-pub const LLE_FX1_UNITY_LAYER_GAIN: f32 = 0.036_789 / 0.243_210;
+const LLE_FX1_UNITY_LAYER_GAIN: f32 = 0.036_789 / 0.243_210;
 
 /// Amplitude ratio in dB.
 #[inline]
-pub fn db(ratio: f32) -> f32 {
+fn db(ratio: f32) -> f32 {
     20.0 * ratio.log10()
 }
 
 /// Gain from the synth voice record to the DAC fraction at layer level `v / 127`: the layer fader,
 /// the measured FX1 unity gain and the DAC doubling (`x` to `2 x`, VERIFIED in `fx_dac_fraction`).
 #[inline]
-pub fn lle_lane_to_dac_gain(level: f32) -> f32 {
+fn lle_lane_to_dac_gain(level: f32) -> f32 {
     layer_gain(level, true) * LLE_FX1_UNITY_LAYER_GAIN * 2.0
 }
 
@@ -35,7 +35,7 @@ pub fn lle_lane_to_dac_gain(level: f32) -> f32 {
 /// the 0.1513 is one synth run; the piano path may add the `0.3732` word of D49). It lands 0.83 dB
 /// over the native default `LEGACY_SAMPLE_SCALE` (0.55).
 #[inline]
-pub fn piano_ring_to_dac_scale() -> f32 {
+fn piano_ring_to_dac_scale() -> f32 {
     SMP_RING_SAMPLE_SCALE * lle_lane_to_dac_gain(1.0)
 }
 
