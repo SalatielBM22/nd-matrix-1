@@ -79,3 +79,16 @@ def test_diff_dirs_refuses_a_capped_routed_log(tmp_path: Path) -> None:
     (a / "msgs-TRUNCATED.txt").write_text("7 routed messages were not logged\n")
     with pytest.raises(ValueError, match="truncated"):
         llp.diff_dirs(a, b)
+
+
+def test_diff_dirs_rejects_operands_that_are_not_directories(tmp_path: Path) -> None:
+    good = tmp_path / "good"
+    good.mkdir()
+    with pytest.raises(NotADirectoryError):
+        llp.diff_dirs(tmp_path / "missing_a", tmp_path / "missing_b")
+    with pytest.raises(NotADirectoryError):
+        llp.diff_dirs(good, tmp_path / "missing")
+    afile = tmp_path / "f.txt"
+    afile.write_text("x")
+    with pytest.raises(NotADirectoryError):
+        llp.diff_dirs(afile, good)

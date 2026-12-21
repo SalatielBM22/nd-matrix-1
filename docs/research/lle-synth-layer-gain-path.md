@@ -28,7 +28,7 @@ So the layer A spectrum gap (hiss against the 35 Hz thump) is not a gain, pan or
 | Arp gate | ORG / PNO core 2 per-node preamble multiplies the slot bus by the smoothed gate float | [gate-float-consumer](gate-float-consumer.md) | VERIFIED |
 | Step pan | key word bits at DM `0xC1DCC` (`pc 0xC01D0704`), lane select of the voice record `DM(0xC1F89 + 0x36 c)` | [arp-pan-lanes](arp-pan-lanes.md) | VERIFIED |
 | Voice to bus | **not reached in the LLE** (D341 tap stands in): no ARM word installs a slot-bus mix | [lle-synth-voice-path](lle-synth-voice-path.md) | ASSUMED stand-in |
-| Cutoff / envelope words | ARM to PNO core 2 `DM(0xE02E8 + 32 L ...)`, chain states `F = 0xC1188`; **not sent after the recall** (finding 5) | this note | VERIFIED (negative) |
+| Cutoff / envelope words | ARM to PNO core 2 `DM(0xE02E8 + 32 L ...)`, chain states `F = 0xC1188`; **absent from a blank-EEPROM boot log** (finding 5); a boot log captured with the program EEPROM carries them (cutoff `0xDC000000`, envelope `0x3F152A55`), same as D343 and the spec | this note | VERIFIED (negative for the blank-EEPROM boot only) |
 
 ## 3. Layer A against the oracle and the hardware (levels and bands)
 

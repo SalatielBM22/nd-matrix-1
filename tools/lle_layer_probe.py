@@ -109,6 +109,8 @@ TRUNCATED_MARK = TRUNCATED_MARKS[0]
 def diff_dirs(a: Path, b: Path) -> dict[str, int]:
     """Lines that differ (by position, plus the length gap) per `*.msgs` file of two dumps."""
     for d in (a, b):
+        if not d.is_dir():
+            raise NotADirectoryError(f"{d}: not a dump directory")
         for mark in TRUNCATED_MARKS:
             if (d / mark).exists():
                 raise ValueError(f"{d}: the dump is truncated ({mark}); not comparable")
