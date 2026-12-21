@@ -113,7 +113,7 @@ Corrections found on the way: `ICPDIN` bit 0 is SCL and bit 1 SDA (the comment h
 
 | Value (where) | Change tried | Lane | What would settle it |
 |---|---|---|---|
-| `LEGACY_TICK_INSNS` / `TICK_INSNS` 200,000 | 19,000 / 15,625 / 12,500 | moved: order, content, cores pno1, pno2, org1, org2, smp, fx2 (not sy, fx1) | OQ47 and the owner's decision on D268 |
+| `LEGACY_TICK_INSNS` / `TICK_INSNS` 200,000 | 19,000 / 15,625 / 12,500 | moved: message count (15,335 to 15,332), order, content, cores pno1, pno2, org1, org2, smp, fx2 (not sy, fx1); [digests](data/lle-sensitivity-tick-budget-v168.txt) | OQ47 and the owner's decision on D268 |
 | same | 8,333 | moved as above, also the message count (15,335 to 15,326) | OQ47 |
 | `CPU_HZ` 456 MHz, `CYCLES_PER_TICK`, `HARDWARE_TICK_INSNS` | used only by `--tick-budget hardware`; 375 MHz is the 15,625 row | none at the default budget | OQ47. Corroboration: part suffix `4` = 456 MHz grade; `SYSCLK2` = ARM / 2 is fixed; UART divisor 456 gives 31250 baud only at 228 MHz (UART2 = DIN port is itself `ASSUMED`) |
 | `CHUNK` 200,000 | 100,000, 400,000 | boot only | boot-loop granularity; no hardware counterpart |
@@ -170,6 +170,7 @@ python tools/check_am17x.py            # am1705.pdf and spruh94.pdf in .referenc
 
 ```bash
 NS4_ARM_CODE_168="$PWD/target/fw168/bank0_CODE.bin" NS4_ARM_SRAM_168="$PWD/target/fw168/bank0_SRAM.bin" \
+  NS4_ARM_CODE_166="$PWD/target/fw166/bank0_CODE.bin" NS4_ARM_SRAM_166="$PWD/target/fw166/bank0_SRAM.bin" \
   cargo test --release -p nord-lle --lib declares_a_24_mhz
 ```
 
