@@ -89,6 +89,17 @@ pub fn gain_q31(level_q23: u32) -> i32 {
 /// `docs/research/piano-bus-convention.md` s2b; `smp_post_stage.scn`).
 pub const SMP_RING_PER_BUS_WORD: f32 = 1.0 / 536_870_912.0;
 
+/// Ring float per `y / 8192` unit and unit voice gain: `(y << 17) * 2^-29 = 2 * (y / 8192)`.
+///
+/// VERIFIED (derived, run): the shift is `smp_voice::OUT_SHIFT` (17, bit-exact against the DSP
+/// image) and [`SMP_RING_PER_BUS_WORD`] is `2^-29` (`piano-bus-convention.md` s2b); a real bus
+/// word from `mul_ssf(y << OUT_SHIFT, unity)` times the ring word reads `2 * y / 8192` (test
+/// `ring_scale_reads_a_real_bus_word_as_two_per_unit`, error below 1e-6). It is the SMP lane before the FX
+/// stage; the engine reads it as a unit only in the opt-in `PianoLayer::smp_ring_scale`
+/// (`docs/research/piano-slew-ring-gap.md`). It is not a claim about the DAC level.
+pub const SMP_RING_SAMPLE_SCALE: f32 =
+    (1u32 << crate::piano::smp_voice::OUT_SHIFT) as f32 * 8192.0 * SMP_RING_PER_BUS_WORD;
+
 /// Master gain word of the FX Core1 output stage, `DM(0xB651A)` of the image (`0x3E3F1412`).
 ///
 /// VERIFIED (run): with the level word `DM(0xB6518)` at 1.0 the stage multiplies the master
@@ -160,6 +171,20 @@ pub fn bus_unit(word: i32) -> f32 {
 mod tests {
     use super::*;
     use crate::piano::smp_page::{play_page, synthetic_page, PlayConfig};
+
+    /// A real SMP bus word (`mul_ssf(y << OUT_SHIFT, unity gain)`) read through the ring word.
+    #[test]
+    fn ring_scale_reads_a_real_bus_word_as_two_per_unit() {
+        use crate::piano::smp_voice::{mul_ssf, OUT_SHIFT};
+        for y in [4096i32, 8191, -2048] {
+            let bus = mul_ssf(y << OUT_SHIFT, i32::MAX);
+            let ring = bus as f32 * SMP_RING_PER_BUS_WORD;
+            let want = SMP_RING_SAMPLE_SCALE * y as f32 / 8192.0;
+            assert!((ring - want).abs() < 1e-6, "{y}: {ring} vs {want}");
+        }
+        assert_eq!(SMP_RING_SAMPLE_SCALE, 2.0);
+        assert_eq!(SMP_RING_SAMPLE_SCALE / FIRMWARE_SAMPLE_SCALE, 4.0);
+    }
 
     /// Decoded value of the synthetic page's first frames at unity gain and step 1: the bus is
     /// `y << 17`, which read as Q31 is `(y / 8192) * FIRMWARE_SAMPLE_SCALE`.
