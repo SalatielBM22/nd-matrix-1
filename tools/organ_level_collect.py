@@ -24,14 +24,17 @@ DEFAULT_COLUMN = "chain_nofx_swell_minus_dac"
 
 
 def read_rows(paths: list[Path]) -> list[dict]:
-    """Rows of the JSON-lines files; a line that is not a row (a blank or a summary) is skipped."""
+    """Rows of the JSON-lines files; a line that is not a row (blank, or part of the multiline
+    summary the census prints after its rows) is skipped."""
     rows = []
     for p in paths:
         for line in p.read_text(encoding="utf-8").splitlines():
             line = line.strip()
             if not line.startswith("{"):
                 continue
-            row = json.loads(line)
+            if line == "{":
+                continue  # the opening line of the indented multiline summary
+            row = json.loads(line)  # a truncated row raises instead of vanishing
             if "entry" in row and "note" in row:
                 rows.append(row)
     return rows
@@ -48,16 +51,22 @@ def velocity_spread(rows: list[dict]) -> dict:
             continue
         out["pairs"] += 1
         for col in ("lane", "chain_nofx"):
-            vals = [r[col] for r in g if r.get(col) is not None]
-            if len(vals) > 1:
-                out[col] = max(out[col], max(vals) - min(vals))
+            per_v: dict[int, list[float]] = {}
+            for r in g:
+                if r.get(col) is not None:
+                    per_v.setdefault(r["velocity"], []).append(r[col])
+            means = [statistics.fmean(v) for v in per_v.values()]  # one value per velocity
+            if len(means) > 1:
+                out[col] = max(out[col], max(means) - min(means))
     return out
 
 
 def summarize(rows: list[dict], column: str = DEFAULT_COLUMN) -> dict:
     """n, mean, median, min, max of `column` over the sounding rows; silent rows are listed."""
-    vals = [r[column] for r in rows if r.get(column) is not None]
-    silent = sorted({r["entry"] for r in rows if r.get(column) is None})
+    vals = [r[column] for r in rows if r.get(column) is not None and r.get("lane") is not None]
+    # silence is a property of the LLE lane, not of the selected column (an optional column such as
+    # `proc_nofx_swell_minus_dac` can be missing on a row whose lane sounds)
+    silent = sorted({r["entry"] for r in rows if r.get("lane") is None})
     stats = (
         {
             "n": len(vals),
@@ -69,10 +78,18 @@ def summarize(rows: list[dict], column: str = DEFAULT_COLUMN) -> dict:
         if vals
         else {"n": 0}
     )
+    # sounding rows that lack the selected (optional) column: not silent, not averaged
+    missing = sorted(
+        {r["entry"] for r in rows if r.get("lane") is not None and r.get(column) is None}
+    )
     return {
         "column": column,
         **stats,
         "silent": silent,
+        "missing_column": missing,
+        "missing_column_rows": sum(
+            1 for r in rows if r.get("lane") is not None and r.get(column) is None
+        ),
         "velocity_spread_db": velocity_spread(rows),
     }
 

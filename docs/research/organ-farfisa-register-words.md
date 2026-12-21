@@ -2,7 +2,7 @@
 
 - **Checked:** 2026-12-21
 - **Sources (local, never committed):** OS v1.66 container and factory bank as in [organ-level-lle-grid](organ-level-lle-grid.md), `lle_golden --scenario pno-key` with `NS4_LLE_DM_POKE`, `NS4_LLE_DM_TRACE`, `NS4_LLE_DM_RWATCH`, `sharc-disasm`, `ns4 store-program --organ-only` (new), `tools/organ_farfisa_poke.py` (new), `tools/organ_level_census.py`. Raw rows: `data/organ-farfisa-word-pokes.json` (210 lane runs), `data/organ-level-pipe-organ-only.json` (12 rows). Tags follow `.agents/rules/provenance-in-code.md`.
-- **Question:** (1) what do the words `DM 0xC2C2C..0xC2C3C` do in PNO core 1, and how much of the Farfisa native-minus-lane spread (+0.3 to +33 dB, 22 program and note pairs of [organ-level-lle-grid](organ-level-lle-grid.md)) do they, and the three ranges `0xC2CC8..0xC2CD3`, `0xC2D5A..0xC2D5E`, `0xC2D76..0xC2D79`, explain when only they are changed; (2) what is the organ-only native-minus-lane gap of the Pipe programs that sound, against the `+14.4 dB` arithmetic.
+- **Question:** (1) what do the words `DM 0xC2C2C..0xC2C3C` do in PNO core 1, and how much of the Farfisa native-minus-lane spread (+0.3 to +33 dB, 30 sounding program and note settings of [organ-level-lle-grid](organ-level-lle-grid.md)) do they, and the three ranges `0xC2CC8..0xC2CD3`, `0xC2D5A..0xC2D5E`, `0xC2D76..0xC2D79`, explain when only they are changed; (2) what is the organ-only native-minus-lane gap of the Pipe programs that sound, against the `+14.4 dB` arithmetic.
 
 Convention of D374 and [organ-level-lle-grid](organ-level-lle-grid.md): mono, RMS 0.0875 to 0.2375 s after the first sound, 12,000 ticks, host in DAC terms, delta = native `chain` (organ FX off) minus host minus `SWELL_BOOT_DB` (4.1537 dB).
 

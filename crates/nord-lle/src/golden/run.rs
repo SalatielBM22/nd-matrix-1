@@ -94,20 +94,38 @@ pub fn run_engine(
     ticks: u64,
     tiers: EngineTiers,
 ) -> Result<Outcome, String> {
+    run_engine_keys(world, sc, ticks, tiers, &super::keys_inject::from_env()?)
+}
+
+/// [`run_engine`] with the `NS4_LLE_KEYS` script given (empty: the scenario's own notes).
+pub fn run_engine_keys(
+    world: &dyn World,
+    sc: &Scenario,
+    ticks: u64,
+    tiers: EngineTiers,
+    keys: &[super::keys_inject::Key],
+) -> Result<Outcome, String> {
     let Built { arm, chips, routes } = world.build(sc)?;
     let TieredChips { chips, handles } = chips;
     let (chips, taps) = tap_chips(chips);
     let mut e = LleEngine::new(arm, chips, routes, Precision::Exact)?;
     e.attach_handles(handles)?;
     e.set_tiers(tiers)?;
+    super::synth_tap::apply(world, &mut e)?;
     if let Some(npno) = world.smp_flash(sc) {
         e.bind_smp(npno)
             .map_err(|f| format!("{}: smp flash: {f}", sc.name))?;
     }
-    let mut events =
-        super::cc_inject::merge(world.events(sc, ticks), &super::cc_inject::from_env()?)
-            .into_iter()
-            .peekable();
+    for w in super::keys_inject::late_warnings(keys, ticks) {
+        eprintln!("{}: {w}", sc.name);
+    }
+    if let Some(w) = super::keys_inject::velocity_warning(keys, sc.velocity) {
+        eprintln!("{}: {w}", sc.name);
+    }
+    let scripted = super::keys_inject::replace(world.events(sc, ticks), keys);
+    let mut events = super::cc_inject::merge(scripted, &super::cc_inject::from_env()?)
+        .into_iter()
+        .peekable();
     let mut trace = super::dm_dump::Trace::from_env()?;
     let trace_at: Vec<usize> = match &trace {
         Some(tr) => {
@@ -343,7 +361,8 @@ pub(crate) fn replay_with_sy_layers(
     kind: BusKind,
     sy_layers: bool,
 ) -> Result<BTreeMap<String, StreamDigest>, String> {
-    let nodes = world.send_nodes(sc)?;
+    let mut nodes = world.send_nodes(sc)?;
+    super::synth_tap::apply_nodes(world, &out.names, &mut nodes)?;
     if nodes.len() != out.names.len() {
         return Err(format!(
             "{} replay nodes for {} chips",

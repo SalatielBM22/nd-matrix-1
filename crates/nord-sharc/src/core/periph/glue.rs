@@ -315,44 +315,13 @@ impl Core {
 mod tests {
     use super::*;
 
-    /// Writes the ORG Core1 SPI2 peek-port set-up of `docs/research/dsp-rx-protocol.md` section 2.
-    fn org_setup(c: &mut Core) {
-        let ring = [
-            (0x2000_4160u32, 0x2000_416Cu32, 0x2000_418Cu32, 0x424223u32),
-            (0x2000_416C, 0x2000_4178, 0x2000_418C, 0x424223),
-            (0x2000_4178, 0x2000_4160, 0x2000_418C, 0x424223),
-        ];
-        for (a, n, d, cfg) in ring {
-            for (k, w) in [n, d, cfg].into_iter().enumerate() {
-                c.dm_write(a + 4 * k as u32, w).unwrap();
-            }
-        }
-        // TX descriptor {next = itself, ADDRSTART = [0x2000418C] = 0x20004184}; reply words at 0x20004184
-        c.dm_write(0x2000_4188, 0x2000_4188).unwrap();
-        c.dm_write(0x2000_418C, 0x2000_4184).unwrap();
-        c.dm_write(0x2000_4184, 0xCAFE_BABE).unwrap();
-        for (a, v) in [
-            (0x3108_A070, 0x21), // TRU0_SSR28 = SPI2 RX DMA master
-            (0x3104_4004, 0x6511),
-            (0x3104_6200, 0x2000_4188),
-            (0x3104_6208, 0x1C220),
-            (0x3104_620C, 3),
-            (0x3104_6210, 4),
-            (0x3104_6208, 0x1C221),
-            (0x3104_6280, 0x2000_4160),
-            (0x3104_6288, 0x424222),
-            (0x3104_628C, 1),
-            (0x3104_6288, 0x424223),
-        ] {
-            c.dm_write(a, v).unwrap();
-        }
-    }
+    use super::super::peek_frame_tests::{org_setup, IMAGE_RX_CFG};
 
     #[test]
     fn peek_port_replies_with_three_words() {
         let mut c = Core::new(&[]);
         c.enable_sc57x(0);
-        org_setup(&mut c);
+        org_setup(&mut c, IMAGE_RX_CFG);
         c.sc57x_feed_spi2(&[0x2000_5000]);
         let s = c.sc57x().unwrap();
         // the third reply word is the descriptor's own ADDRSTART word, i.e. the address just received
@@ -362,7 +331,7 @@ mod tests {
         for (k, w) in [11u32, 22, 33].into_iter().enumerate() {
             s.l2.write32(0x2000_5000 + 4 * k as u32, w);
         }
-        c.sc57x_feed_spi2(&[0x2000_6000]);
+        c.sc57x_feed_spi2(&[0, 0, 0x2000_6000]); // rest of frame 1 (no TRIG), then the TRIG descriptor again
         assert_eq!(c.sc57x().unwrap().spi2.tx_out[3..], [11, 22, 33]);
         assert_eq!(c.dm_read(0x2000_418C), Ok(0x2000_6000));
     }

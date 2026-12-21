@@ -39,6 +39,47 @@ def test_summary_skips_silent_rows_and_lists_them(tmp_path):
     assert s["silent"] == ["b"]
 
 
+def test_census_stdout_with_its_multiline_summary_is_collected(tmp_path):
+    out = json.dumps(ROWS[0]) + "\n" + json.dumps(ROWS[3]) + "\n"
+    out += '{\n  "by_engine": {\n    "Farfisa": {\n      "programs": 1\n    }\n  }\n}\n'
+    p = tmp_path / "census_stdout.txt"
+    p.write_text(out, encoding="utf-8")
+    rows = c.read_rows([p])
+    assert [r["entry"] for r in rows] == ["a", "b"]
+    assert c.collect([p])["summary"]["n"] == 1
+
+
+def test_silence_follows_the_lane_not_the_selected_column(tmp_path):
+    rows = [_row("a", 60, 100, -20.0, -10.0, 8.0), _row("b", 60, 100, None, -12.0, None)]
+    s = c.collect([_write(tmp_path, rows)], column="proc_nofx_swell_minus_dac")["summary"]
+    assert s["silent"] == ["b"]  # `a` sounds on the lane, it only lacks the optional column
+    assert s["n"] == 0
+    assert s["missing_column"] == ["a"] and s["missing_column_rows"] == 1
+
+
+def test_a_truncated_row_raises_instead_of_vanishing(tmp_path):
+    p = tmp_path / "t.jsonl"
+    p.write_text(json.dumps(ROWS[0]) + '\n{"entry": "b", "note": 6\n', encoding="utf-8")
+    with pytest.raises(json.JSONDecodeError):
+        c.read_rows([p])
+
+
+def test_repeated_samples_at_one_velocity_are_not_a_velocity_spread():
+    rows = [
+        _row("a", 60, 64, -20.0, -10.0, 8.0),
+        _row("a", 60, 64, -21.0, -10.0, 8.0),
+        _row("a", 60, 100, -20.5, -10.0, 8.0),
+    ]
+    v = c.velocity_spread(rows)
+    assert v["pairs"] == 1 and v["lane"] == pytest.approx(0.0)  # mean(-20, -21) = -20.5
+
+
+def test_a_silent_lane_row_with_a_native_only_delta_stays_out_of_the_statistics(tmp_path):
+    rows = [_row("a", 60, 100, -20.0, -10.0, 8.0), _row("b", 60, 100, None, -12.0, 5.0)]
+    s = c.collect([_write(tmp_path, rows)])["summary"]
+    assert (s["n"], s["mean"], s["silent"]) == (1, 8.0, ["b"])
+
+
 def test_velocity_spread_is_the_largest_difference_between_velocities_of_one_note(tmp_path):
     rows = [*ROWS, _row("a", 60, 127, -19.0, -10.5, 8.0)]
     v = c.velocity_spread(c.read_rows([_write(tmp_path, rows)]))

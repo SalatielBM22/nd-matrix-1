@@ -1,7 +1,8 @@
 //! Harness logic on the synthetic world: what the committed tests prove without firmware.
 
+use super::keys_inject::parse;
 use super::matrix::{run_matrix, RowResult};
-use super::run::{replay, run_engine, BusKind};
+use super::run::{replay, run_engine, run_engine_keys, BusKind};
 use super::scenario::{find, Scenario, SCENARIOS};
 use super::synth::SynthWorld;
 use super::world::{Built, World};
@@ -244,4 +245,20 @@ fn a_fault_of_the_engine_is_reported_with_the_scenario_and_tick() {
         BusKind::Threads(2)
     )
     .is_ok());
+}
+
+#[test]
+fn a_key_script_changes_the_run_and_the_default_script_does_not() {
+    let sc = find("pno-key").unwrap();
+    let t = EngineTiers::BASELINE;
+    let base = run_engine_keys(&SynthWorld, sc, TICKS, t, &[]).unwrap();
+    let same = |s: &str| run_engine_keys(&SynthWorld, sc, TICKS, t, &parse(s).unwrap()).unwrap();
+    // the default script (`60:100:ticks/8:5*ticks/8`) is the scenario itself
+    assert_eq!(same("60:100:20:100").pin.state, base.pin.state);
+    // another velocity or another note is another run: the keys reach the engine
+    assert_ne!(same("60:30:20:100").pin.state, base.pin.state);
+    assert_ne!(same("72:100:20:100").pin.state, base.pin.state);
+    // an empty script is the scenario (run_engine reads the variable, unset here)
+    let env = run_engine(&SynthWorld, sc, TICKS, t).unwrap();
+    assert_eq!(env.pin.state, base.pin.state);
 }

@@ -209,6 +209,9 @@ def measure(entry: str, args: argparse.Namespace) -> dict:
             [*tone_args, "--organ-level", "chain", "--farfisa-processor", "on"],
             **kw,
         )
+        if row["proc_nofx"] == row["chain_nofx"]:
+            # no OS update file: the stage falls back to the default bus (D22), not a measurement
+            row["proc_nofx"] = None
     outdir = work / "out"
     if not args.skip_lle:
         shutil.rmtree(outdir, ignore_errors=True)  # a failed run must not leave an old WAV to read
@@ -273,6 +276,22 @@ def add_deltas(row: dict) -> dict:
     return row
 
 
+def _bounded(text: str, lo: int, hi: int, what: str) -> int:
+    """An int in [lo, hi]; the native render clamps and the LLE rejects other values."""
+    value = int(text)
+    if not lo <= value <= hi:
+        raise argparse.ArgumentTypeError(f"{what} must be {lo}..{hi}, got {value}")
+    return value
+
+
+def _midi_note(text: str) -> int:
+    return _bounded(text, 0, 127, "note")
+
+
+def _midi_velocity(text: str) -> int:
+    return _bounded(text, 1, 127, "velocity")
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("--ns4", type=Path, required=True)
@@ -305,8 +324,10 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="also render Farfisa programs with the opt-in firmware key stage",
     )
-    ap.add_argument("--note", type=int, default=60, help="MIDI note of both operands")
-    ap.add_argument("--velocity", type=int, default=100, help="note-on velocity of both operands")
+    ap.add_argument("--note", type=_midi_note, default=60, help="MIDI note 0..127 of both operands")
+    ap.add_argument(
+        "--velocity", type=_midi_velocity, default=100, help="note-on velocity 1..127 of both"
+    )
     ap.add_argument("--only", help="substring filter on the entry name")
     ap.add_argument("--json", type=Path)
     args = ap.parse_args(argv)

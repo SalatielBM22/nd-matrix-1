@@ -156,6 +156,11 @@ pub fn chain(case: &Case, fw: bool) -> LayerFxChain {
             // PUMP (types 10, 11) has its own switch since D134; the other Mod 1 types follow `mod1`.
             fx.firmware_fx.pump = true;
         }
+        if case.port == "mod1" || case.port == "mod2" {
+            // The model is the oracle-verified stage with the verified laws (D314), the default
+            // since D380; the engine path does not run them.
+            fx.firmware_fx.mod_fx_laws = true;
+        }
         if case.port == "delay-laws" {
             fx.firmware_fx.delay_time = true;
         }
@@ -300,6 +305,8 @@ mod tests {
         let (x, _) = stimulus("noise", 8192);
         let mut off = LayerFxChain::new_native(FS);
         off.firmware_fx = FirmwareFx::OFF;
+        // the engine reverb at the default send would colour the identity check
+        off.reverb_mix = 0.0;
         let y = render(&mut off, &x);
         assert!((rms_db(&y) - rms_db(&x)).abs() < 0.5);
         let _ = render(&mut fx, &x);

@@ -243,7 +243,9 @@ def test_farfisa_processor_column_is_opt_in_and_swell_corrected(tmp_path, monkey
         )(),
     )
     calls = []
-    monkeypatch.setattr(o, "_native", lambda *a, **k: calls.append(a[3]) or -30.0)
+    monkeypatch.setattr(
+        o, "_native", lambda *a, **k: calls.append(a[3]) or (-35.0 if "on" in a[3] else -30.0)
+    )
     row = o.measure("Program/A/x.ns4p", _args(tmp_path))
     assert "proc_nofx" not in row and fake.cmds
     row = o.measure("Program/A/x.ns4p", _args(tmp_path, farfisa_processor=True))
@@ -251,3 +253,33 @@ def test_farfisa_processor_column_is_opt_in_and_swell_corrected(tmp_path, monkey
     want = row["proc_nofx"] - row["host_dac"] - o.SWELL_BOOT_DB
     assert row["proc_nofx_swell_minus_dac"] == pytest.approx(want)
     assert "proc_nofx_swell_minus_dac" in o.DELTA_COLUMNS
+
+
+def test_processor_render_equal_to_the_default_bus_is_not_published(tmp_path, monkeypatch):
+    _Fake(monkeypatch)
+    monkeypatch.setattr(
+        o.subprocess,
+        "run",
+        lambda *a, **k: type(
+            "R", (), {"stdout": b'{"organ": {"model": "Farfisa", "model_b": "B3"}}'}
+        )(),
+    )
+    monkeypatch.setattr(o, "_native", lambda *a, **k: -30.0)  # fallback: same as chain_nofx
+    row = o.measure("Program/A/x.ns4p", _args(tmp_path, farfisa_processor=True))
+    assert row["proc_nofx"] is None and row["proc_nofx_swell_minus_dac"] is None
+
+
+@pytest.mark.parametrize(
+    "flag, value", [("--note", "300"), ("--note", "-1"), ("--velocity", "0"), ("--velocity", "128")]
+)
+def test_out_of_range_note_and_velocity_are_a_usage_error_before_any_render(flag, value, tmp_path):
+    base = ["--ns4", "n", "--lle", "l", "--lle-dir", "d", "--base-eeprom", "e"]
+    base += ["--programs-root", "p", "--work", str(tmp_path), "--entry", "x.ns4p"]
+    with pytest.raises(SystemExit) as e:
+        o.main([*base, flag, value])
+    assert e.value.code == 2
+
+
+def test_the_edges_of_the_midi_ranges_are_accepted():
+    assert (o._midi_note("0"), o._midi_note("127")) == (0, 127)
+    assert (o._midi_velocity("1"), o._midi_velocity("127")) == (1, 127)

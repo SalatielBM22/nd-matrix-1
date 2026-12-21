@@ -199,6 +199,8 @@ mod tests_fw_reverb_mix;
 #[cfg(test)]
 mod tests_fw_reverb_pinned;
 #[cfg(test)]
+mod tests_fw_reverb_rate;
+#[cfg(test)]
 mod tests_fw_rvb_golden;
 #[cfg(test)]
 mod tests_fw_rvb_golden_data;
@@ -232,6 +234,8 @@ mod tests_mod2_dense_golden;
 mod tests_mod2_golden;
 #[cfg(test)]
 mod tests_mod2_hw_delay;
+#[cfg(test)]
+mod tests_mod_fx_laws_default;
 #[cfg(test)]
 mod tests_reserve_stages;
 #[cfg(test)]
@@ -427,6 +431,10 @@ pub struct LayerFxChain {
     /// Runs the firmware amp stage at the DSP frame rate (`set_fx_rate_match`), default on (D176)
     /// when the host rate is supported.
     fw_rate_match: Option<Box<RateMatch>>,
+    /// The same converter for the firmware reverb routines (D410): their delay lines are counted in
+    /// DSP frames of `F = 43,402 Hz`, so per host frame every echo would come 10.6 % early. A second
+    /// instance because the converter keeps stream state. Switched with `set_fx_rate_match`.
+    fw_rate_match_rvb: Option<Box<RateMatch>>,
     /// The firmware Amp EQ (`firmware_fx.eq`), built when first needed.
     fw_eq: Option<fw_eq::FwEqStage>,
     /// Firmware Amp LP24 / HP24 (`FirmwareFx::lp24`), built on first use.
@@ -514,7 +522,8 @@ impl LayerFxChain {
             .then(|| Box::new(CanonRate::new(host)));
         let fs = if canon.is_some() { CANON_RATE_HZ } else { host };
         // VERIFIED (D101, D203, D308): 7 of 8 firmware chain defaults (64/127, 95/127, 250 ms, 999 Hz);
-        // reverb_mix stays 0.15 until reverb level matches firmware.
+        // D410: reverb_mix is the boot word `kRvbAmt` 38 / 127 too, since the reverb is the
+        // firmware routine (VERIFIED boot word, D308 `fx-defaults-flip.md`).
         let default_delay_ms = 250.0;
         Self {
             sample_rate: fs,
@@ -559,7 +568,8 @@ impl LayerFxChain {
             reverb_color: ReverbColor::Normal,
             reverb_variation: false,
             fw_reverb_predelay: false,
-            reverb_mix: 0.15,
+            // VERIFIED: ARM boot word `kRvbAmt` 38 (D308); was 0.15 (ASSUMED) before D410.
+            reverb_mix: 38.0 / 127.0,
             program_loaded: false,
             bypass_reverb: false,
             bypass: false,
@@ -582,6 +592,7 @@ impl LayerFxChain {
             fw_comp: None,
             fw_amp: None,
             fw_rate_match: RateMatch::supports(fs).then(|| Box::new(RateMatch::new(fs))),
+            fw_rate_match_rvb: RateMatch::supports(fs).then(|| Box::new(RateMatch::new(fs))),
             fw_eq: None,
             fw_lp24: None,
             fw_reverb: None,
@@ -694,6 +705,8 @@ impl LayerFxChain {
     pub fn set_fx_rate_match(&mut self, on: bool) {
         let fs = self.sample_rate;
         self.fw_rate_match = (on && RateMatch::supports(fs)).then(|| Box::new(RateMatch::new(fs)));
+        self.fw_rate_match_rvb =
+            (on && RateMatch::supports(fs)).then(|| Box::new(RateMatch::new(fs)));
     }
 
     /// Switches the idle skip (`--fx-idle-skip`, D161) on or off: a rack whose input has been
