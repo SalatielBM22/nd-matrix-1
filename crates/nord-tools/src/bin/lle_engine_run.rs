@@ -47,6 +47,8 @@
 //!   --arm-peek ADDR[>OFF...][:COUNT]  prints ARM words after the run (pointer chain, `arm_peek.rs`)
 //!   --boot-log / --volume  replay the recorded boot DSP stream and inject a master volume
 //!            event (`boot.rs`); without them every program renders digital silence
+//!   --keep-boot-ports  opt-in (`NS4_LLE_BOOT_PORTS=1`): capture real EMIFA DSP port writes during
+//!            `Arm0` boot recall so recalled program words reach the DSPs without `--boot-log`
 //!   --sample  binds one `.nsmp4` to every SAMPLE layer (A, B, C) of the recalled program and
 //!            feeds the SY ring with its stroke (`sample.rs`, the golden `sy-key` stand-in)
 //!   a fault in any run exits non-zero; data bytes (note, velocity) must be 0..=127
@@ -136,7 +138,14 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
     let arm: Box<dyn ArmHost> = match (&images.arm, a.no_arm) {
         (Some(im), false) => {
             let t = Instant::now();
-            let mut arm = Arm0::boot(&im.code, &im.sram, im.eeprom.as_deref())?;
+            let keep_boot_ports = a.boot.keep_boot_ports || nord_lle::boot_ports::enabled();
+            let mut arm = Arm0::boot_with_options(
+                &im.code,
+                &im.sram,
+                im.eeprom.as_deref(),
+                keep_boot_ports,
+                |_| {},
+            )?;
             if let Some(b) = a.budget {
                 arm.set_tick_budget(b);
             }

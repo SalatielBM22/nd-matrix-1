@@ -41,6 +41,9 @@ pub struct BootOpts {
     pub library_layer: PianoLayer,
     /// Do not install the harness's ASSUMED immediate DSP-ready responses.
     pub no_dsp_ready: bool,
+    /// Capture the real EMIFA DSP port writes emitted during `Arm0` boot recall
+    /// (`NS4_LLE_BOOT_PORTS=1`, default off).
+    pub keep_boot_ports: bool,
 }
 
 impl BootOpts {
@@ -71,6 +74,7 @@ impl BootOpts {
                 self.library_entry_second = Some(parse_num("--library-entry-second", &value()?)?)
             }
             "--no-dsp-ready" => self.no_dsp_ready = true,
+            "--keep-boot-ports" => self.keep_boot_ports = true,
             "--volume" => {
                 let v: u8 = value()?.parse().map_err(|e| format!("--volume: {e}"))?;
                 if v > 127 {
@@ -253,6 +257,8 @@ mod tests {
         assert_eq!(take(&mut o, "--library-entry-second", "4"), Ok(true));
         assert!(take(&mut o, "--library-entry-second", "x").is_err());
         assert_eq!(take(&mut o, "--no-dsp-ready", ""), Ok(true));
+        assert_eq!(take(&mut o, "--keep-boot-ports", ""), Ok(true));
+        assert!(o.keep_boot_ports);
     }
 
     #[test]

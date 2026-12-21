@@ -194,11 +194,25 @@ impl Arm0 {
     }
 
     /// [`Arm0::boot`] with `setup` run on the machine after the system is prepared and before the
-    /// boot runs (attach a device the boot code probes, e.g. the sample flash).
+    /// boot runs (attach a device the boot code probes, e.g. the sample flash). Reads
+    /// [`crate::boot_ports::BOOT_PORTS_ENV`] (default off).
     pub fn boot_with(
         code: &[u8],
         sram: &[u8],
         eeprom: Option<&[u8]>,
+        setup: impl FnOnce(&mut Machine),
+    ) -> Result<Self, String> {
+        Self::boot_with_options(code, sram, eeprom, crate::boot_ports::enabled(), setup)
+    }
+
+    /// [`Arm0::boot_with`] with explicit control over capturing real EMIFA DSP port writes
+    /// during boot recall (`keep_boot_ports = true` enables `SysBus::capture_real_ports` before
+    /// `boot_system`). Default callers pass `false` unless `NS4_LLE_BOOT_PORTS` is enabled.
+    pub fn boot_with_options(
+        code: &[u8],
+        sram: &[u8],
+        eeprom: Option<&[u8]>,
+        keep_boot_ports: bool,
         setup: impl FnOnce(&mut Machine),
     ) -> Result<Self, String> {
         let mut m = Machine::new();
@@ -207,6 +221,9 @@ impl Arm0 {
         setup(&mut m);
         if let (Some(e), Some(i2c)) = (eeprom, m.bus.i2c.as_mut()) {
             i2c.load_image(e);
+        }
+        if keep_boot_ports {
+            m.bus.capture_real_ports();
         }
         let mut idle = IdleStats::default();
         let (n, _, stop) = m.boot_system(BOOT_BUDGET, &mut idle);
