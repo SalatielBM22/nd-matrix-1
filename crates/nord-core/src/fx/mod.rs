@@ -514,7 +514,8 @@ impl LayerFxChain {
             .then(|| Box::new(CanonRate::new(host)));
         let fs = if canon.is_some() { CANON_RATE_HZ } else { host };
         // VERIFIED (D101, D203, D308): 7 of 8 firmware chain defaults (64/127, 95/127, 250 ms, 999 Hz);
-        // reverb_mix stays 0.15 until reverb level matches firmware.
+        // D368: reverb_mix is the boot word `kRvbAmt` 38 / 127 too, since the reverb is the
+        // firmware routine (VERIFIED boot word, D308 `fx-defaults-flip.md`).
         let default_delay_ms = 250.0;
         Self {
             sample_rate: fs,
@@ -558,7 +559,8 @@ impl LayerFxChain {
             reverb_model: ReverbModel::Stage,
             reverb_color: ReverbColor::Normal,
             reverb_variation: false,
-            reverb_mix: 0.15,
+            // VERIFIED: ARM boot word `kRvbAmt` 38 (D308); was 0.15 (ASSUMED) before D368.
+            reverb_mix: 38.0 / 127.0,
             program_loaded: false,
             bypass_reverb: false,
             bypass: false,

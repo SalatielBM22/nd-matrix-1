@@ -165,11 +165,12 @@ mod tests {
     fn reverb_frame_is_finite_and_has_a_tail() {
         let mut fx = LayerFxChain::new(48_000.0);
         let mut tail = 0.0f32;
-        for n in 0..4096 {
+        // the firmware routine (default since D368) echoes after about 100 ms
+        for n in 0..16_384 {
             let x = if n == 0 { 1.0 } else { 0.0 };
             let [l, r] = fx.process_reverb_frame([x, x]);
             assert!(l.is_finite() && r.is_finite());
-            if n > 2000 {
+            if n > 8000 {
                 tail += l.abs();
             }
         }

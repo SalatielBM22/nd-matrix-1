@@ -126,7 +126,8 @@ impl Default for ChainUi {
             rev_sel: tables::REVERB_DEFAULT,
             rev_tone: Tone::Normal,
             rev_alt: false,
-            reverb_mix: 0.15,
+            // VERIFIED boot word `kRvbAmt` 38 (D308, D368): the engine default
+            reverb_mix: 38.0 / 127.0,
         }
     }
 }

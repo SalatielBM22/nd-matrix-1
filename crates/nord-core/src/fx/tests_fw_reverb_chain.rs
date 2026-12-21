@@ -67,7 +67,11 @@ fn other_models_and_the_default_keep_the_engine_fdn() {
         spring_off.fw_reverb.is_none(),
         "the firmware reverb is opt-in"
     );
-    assert!(!std::hint::black_box(FirmwareFx::DEFAULT).reverb);
+    assert!(
+        std::hint::black_box(FirmwareFx::DEFAULT).reverb,
+        "the firmware reverb is the default since D368; PARITY is the legacy default"
+    );
+    assert!(!std::hint::black_box(FirmwareFx::PARITY).reverb);
 }
 
 #[test]

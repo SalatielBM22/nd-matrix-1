@@ -88,6 +88,9 @@ mod tests {
 
     fn reverb(model: ReverbModel, variation: bool) -> LayerFxChain {
         let mut fx = LayerFxChain::new(48_000.0);
+        // These tests pin the engine FDN (`--legacy-reverb`); the default is the firmware routine.
+        fx.firmware_fx.reverb = false;
+        fx.firmware_fx.reverb_mix = false;
         fx.reverb_model = model;
         fx.reverb_mix = 0.5;
         fx.reverb_variation = variation;
