@@ -1,0 +1,1770 @@
+{
+ "rows": [
+  {
+   "set": "E0",
+   "prog": "FarfisaII",
+   "note": 48,
+   "lane": -22.68202417806656,
+   "host_dac": -27.27800856428408,
+   "native_chain_nofx": -13.216459574419517
+  },
+  {
+   "set": "E0",
+   "prog": "FarfisaII",
+   "note": 60,
+   "lane": -21.967752622523765,
+   "host_dac": -26.635061955507943,
+   "native_chain_nofx": -13.773206435564543
+  },
+  {
+   "set": "E0",
+   "prog": "FarfisaII",
+   "note": 72,
+   "lane": -23.350422927947502,
+   "host_dac": -28.18590888309977,
+   "native_chain_nofx": -14.139202323411924
+  },
+  {
+   "set": "E0",
+   "prog": "FarfisaII_db000000008",
+   "note": 48,
+   "lane": -30.44647741009882,
+   "host_dac": -35.20348650617473,
+   "native_chain_nofx": -26.64829472201031
+  },
+  {
+   "set": "E0",
+   "prog": "FarfisaII_db000000008",
+   "note": 60,
+   "lane": -34.66844006712857,
+   "host_dac": -39.78042357800247,
+   "native_chain_nofx": -26.847669748810105
+  },
+  {
+   "set": "E0",
+   "prog": "FarfisaII_db000000008",
+   "note": 72,
+   "lane": -33.07442441478068,
+   "host_dac": -38.04223982269821,
+   "native_chain_nofx": -27.893770948916522
+  },
+  {
+   "set": "E0",
+   "prog": "FarfisaII_db000800000",
+   "note": 48,
+   "lane": -44.22950862694692,
+   "host_dac": -49.21239356105446,
+   "native_chain_nofx": -25.048173132981844
+  },
+  {
+   "set": "E0",
+   "prog": "FarfisaII_db000800000",
+   "note": 60,
+   "lane": -40.03927009824724,
+   "host_dac": -44.98959988837758,
+   "native_chain_nofx": -25.91626991881907
+  },
+  {
+   "set": "E0",
+   "prog": "FarfisaII_db000800000",
+   "note": 72,
+   "lane": -35.43223931983471,
+   "host_dac": -40.64730041550917,
+   "native_chain_nofx": -26.64829472201031
+  },
+  {
+   "set": "E0",
+   "prog": "FarfisaII_db800000000",
+   "note": 48,
+   "lane": -26.04358590973646,
+   "host_dac": -30.586111789001485,
+   "native_chain_nofx": -26.086213088564026
+  },
+  {
+   "set": "E0",
+   "prog": "FarfisaII_db800000000",
+   "note": 60,
+   "lane": -25.682112580767644,
+   "host_dac": -30.21986974034528,
+   "native_chain_nofx": -25.32918625811798
+  },
+  {
+   "set": "E0",
+   "prog": "FarfisaII_db800000000",
+   "note": 72,
+   "lane": -32.026491382903885,
+   "host_dac": -36.62242403853904,
+   "native_chain_nofx": -25.048173132981844
+  },
+  {
+   "set": "E0",
+   "prog": "FarfisaII_db888888888",
+   "note": 48,
+   "lane": -20.65923299570248,
+   "host_dac": -25.28975127998661,
+   "native_chain_nofx": -11.653828498086117
+  },
+  {
+   "set": "E0",
+   "prog": "FarfisaII_db888888888",
+   "note": 60,
+   "lane": -21.35220116006824,
+   "host_dac": -26.118264779277503,
+   "native_chain_nofx": -11.987384546648155
+  },
+  {
+   "set": "E0",
+   "prog": "FarfisaII_db888888888",
+   "note": 72,
+   "lane": -21.347375992566185,
+   "host_dac": -26.370638291107767,
+   "native_chain_nofx": -12.761597611897137
+  },
+  {
+   "set": "E0",
+   "prog": "TinyTransistor",
+   "note": 48,
+   "lane": -23.589504080041305,
+   "host_dac": -32.073322612908065,
+   "native_chain_nofx": -12.793966364883225
+  },
+  {
+   "set": "E0",
+   "prog": "TinyTransistor",
+   "note": 60,
+   "lane": -18.50146841757781,
+   "host_dac": -27.068610186480683,
+   "native_chain_nofx": -12.771326052585918
+  },
+  {
+   "set": "E0",
+   "prog": "TinyTransistor",
+   "note": 72,
+   "lane": -18.333103870505308,
+   "host_dac": -26.899715517339793,
+   "native_chain_nofx": -13.146117128300425
+  },
+  {
+   "set": "E0",
+   "prog": "TinyTransistor_db000000008",
+   "note": 48,
+   "lane": -28.374876046123582,
+   "host_dac": -36.940053302301074,
+   "native_chain_nofx": -20.025418280207234
+  },
+  {
+   "set": "E0",
+   "prog": "TinyTransistor_db000000008",
+   "note": 60,
+   "lane": -27.202415536410722,
+   "host_dac": -35.74614802931295,
+   "native_chain_nofx": -20.207991769229704
+  },
+  {
+   "set": "E0",
+   "prog": "TinyTransistor_db000000008",
+   "note": 72,
+   "lane": -33.381242654200136,
+   "host_dac": -41.945523445053595,
+   "native_chain_nofx": -21.15744770173191
+  },
+  {
+   "set": "E0",
+   "prog": "TinyTransistor_db000800000",
+   "note": 48,
+   "lane": -40.25265435880746,
+   "host_dac": -48.81317776008425,
+   "native_chain_nofx": -20.178336213673628
+  },
+  {
+   "set": "E0",
+   "prog": "TinyTransistor_db000800000",
+   "note": 60,
+   "lane": -34.366346225415285,
+   "host_dac": -42.932847287782295,
+   "native_chain_nofx": -20.14246703791592
+  },
+  {
+   "set": "E0",
+   "prog": "TinyTransistor_db000800000",
+   "note": 72,
+   "lane": -30.24307578889376,
+   "host_dac": -38.80843296988047,
+   "native_chain_nofx": -20.26760487764019
+  },
+  {
+   "set": "E0",
+   "prog": "TinyTransistor_db800000000",
+   "note": 48,
+   "lane": -48.94954190219703,
+   "host_dac": -57.542201957126295,
+   "native_chain_nofx": -20.36758395929116
+  },
+  {
+   "set": "E0",
+   "prog": "TinyTransistor_db800000000",
+   "note": 60,
+   "lane": -46.83507890882772,
+   "host_dac": -55.40150263936219,
+   "native_chain_nofx": -20.460945904554016
+  },
+  {
+   "set": "E0",
+   "prog": "TinyTransistor_db800000000",
+   "note": 72,
+   "lane": -39.31588525887867,
+   "host_dac": -47.891093157942024,
+   "native_chain_nofx": -20.065955311460062
+  },
+  {
+   "set": "E0",
+   "prog": "TinyTransistor_db888888888",
+   "note": 48,
+   "lane": -22.982291448332347,
+   "host_dac": -31.555193853436307,
+   "native_chain_nofx": -9.73692193515394
+  },
+  {
+   "set": "E0",
+   "prog": "TinyTransistor_db888888888",
+   "note": 60,
+   "lane": -18.737780843366508,
+   "host_dac": -27.304515269761445,
+   "native_chain_nofx": -9.968721775531977
+  },
+  {
+   "set": "E0",
+   "prog": "TinyTransistor_db888888888",
+   "note": 72,
+   "lane": -19.467508126877362,
+   "host_dac": -28.034478249837086,
+   "native_chain_nofx": -10.426742484331164
+  },
+  {
+   "set": "BLK",
+   "prog": "FarfisaII",
+   "note": 48,
+   "lane": -22.68202417806656,
+   "host_dac": -27.27800856428408,
+   "native_chain_nofx": -13.216459574419517
+  },
+  {
+   "set": "BLK",
+   "prog": "FarfisaII",
+   "note": 60,
+   "lane": -21.967752622523765,
+   "host_dac": -26.635061955507943,
+   "native_chain_nofx": -13.773206435564543
+  },
+  {
+   "set": "BLK",
+   "prog": "FarfisaII",
+   "note": 72,
+   "lane": -23.350422927947502,
+   "host_dac": -28.18590888309977,
+   "native_chain_nofx": -14.139202323411924
+  },
+  {
+   "set": "BLK",
+   "prog": "FarfisaII_db000000008",
+   "note": 48,
+   "lane": -30.44647741009882,
+   "host_dac": -35.20348650617473,
+   "native_chain_nofx": -26.64829472201031
+  },
+  {
+   "set": "BLK",
+   "prog": "FarfisaII_db000000008",
+   "note": 60,
+   "lane": -34.66844006712857,
+   "host_dac": -39.78042357800247,
+   "native_chain_nofx": -26.847669748810105
+  },
+  {
+   "set": "BLK",
+   "prog": "FarfisaII_db000000008",
+   "note": 72,
+   "lane": -33.07442441478068,
+   "host_dac": -38.04223982269821,
+   "native_chain_nofx": -27.893770948916522
+  },
+  {
+   "set": "BLK",
+   "prog": "FarfisaII_db000800000",
+   "note": 48,
+   "lane": -47.33602824638801,
+   "host_dac": -52.084033063266595,
+   "native_chain_nofx": -25.048173132981844
+  },
+  {
+   "set": "BLK",
+   "prog": "FarfisaII_db000800000",
+   "note": 60,
+   "lane": -43.8130931328661,
+   "host_dac": -48.60831229069778,
+   "native_chain_nofx": -25.91626991881907
+  },
+  {
+   "set": "BLK",
+   "prog": "FarfisaII_db000800000",
+   "note": 72,
+   "lane": -41.472001751632305,
+   "host_dac": -46.6399105899861,
+   "native_chain_nofx": -26.64829472201031
+  },
+  {
+   "set": "BLK",
+   "prog": "FarfisaII_db800000000",
+   "note": 48,
+   "lane": -26.12547610879803,
+   "host_dac": -30.668836939720954,
+   "native_chain_nofx": -26.086213088564026
+  },
+  {
+   "set": "BLK",
+   "prog": "FarfisaII_db800000000",
+   "note": 60,
+   "lane": -25.711156252442787,
+   "host_dac": -30.248715374126952,
+   "native_chain_nofx": -25.32918625811798
+  },
+  {
+   "set": "BLK",
+   "prog": "FarfisaII_db800000000",
+   "note": 72,
+   "lane": -32.00924605652375,
+   "host_dac": -36.605860906609934,
+   "native_chain_nofx": -25.048173132981844
+  },
+  {
+   "set": "BLK",
+   "prog": "FarfisaII_db888888888",
+   "note": 48,
+   "lane": -20.65923299570248,
+   "host_dac": -25.28975127998661,
+   "native_chain_nofx": -11.653828498086117
+  },
+  {
+   "set": "BLK",
+   "prog": "FarfisaII_db888888888",
+   "note": 60,
+   "lane": -21.35220116006824,
+   "host_dac": -26.118264779277503,
+   "native_chain_nofx": -11.987384546648155
+  },
+  {
+   "set": "BLK",
+   "prog": "FarfisaII_db888888888",
+   "note": 72,
+   "lane": -21.347375992566185,
+   "host_dac": -26.370638291107767,
+   "native_chain_nofx": -12.761597611897137
+  },
+  {
+   "set": "BLK",
+   "prog": "TinyTransistor",
+   "note": 48,
+   "lane": -23.589504080041305,
+   "host_dac": -32.073322612908065,
+   "native_chain_nofx": -12.793966364883225
+  },
+  {
+   "set": "BLK",
+   "prog": "TinyTransistor",
+   "note": 60,
+   "lane": -18.50146841757781,
+   "host_dac": -27.068610186480683,
+   "native_chain_nofx": -12.771326052585918
+  },
+  {
+   "set": "BLK",
+   "prog": "TinyTransistor",
+   "note": 72,
+   "lane": -18.333103870505308,
+   "host_dac": -26.899715517339793,
+   "native_chain_nofx": -13.146117128300425
+  },
+  {
+   "set": "BLK",
+   "prog": "TinyTransistor_db000000008",
+   "note": 48,
+   "lane": -28.374876046123582,
+   "host_dac": -36.940053302301074,
+   "native_chain_nofx": -20.025418280207234
+  },
+  {
+   "set": "BLK",
+   "prog": "TinyTransistor_db000000008",
+   "note": 60,
+   "lane": -27.202415536410722,
+   "host_dac": -35.74614802931295,
+   "native_chain_nofx": -20.207991769229704
+  },
+  {
+   "set": "BLK",
+   "prog": "TinyTransistor_db000000008",
+   "note": 72,
+   "lane": -33.381242654200136,
+   "host_dac": -41.945523445053595,
+   "native_chain_nofx": -21.15744770173191
+  },
+  {
+   "set": "BLK",
+   "prog": "TinyTransistor_db000800000",
+   "note": 48,
+   "lane": -46.87456743808838,
+   "host_dac": -55.426181647697774,
+   "native_chain_nofx": -20.178336213673628
+  },
+  {
+   "set": "BLK",
+   "prog": "TinyTransistor_db000800000",
+   "note": 60,
+   "lane": -39.64749528178071,
+   "host_dac": -48.222746949096035,
+   "native_chain_nofx": -20.14246703791592
+  },
+  {
+   "set": "BLK",
+   "prog": "TinyTransistor_db000800000",
+   "note": 72,
+   "lane": -35.24446304214414,
+   "host_dac": -43.80228409332268,
+   "native_chain_nofx": -20.26760487764019
+  },
+  {
+   "set": "BLK",
+   "prog": "TinyTransistor_db800000000",
+   "note": 48,
+   "lane": -48.86663015280641,
+   "host_dac": -57.46007775870604,
+   "native_chain_nofx": -20.36758395929116
+  },
+  {
+   "set": "BLK",
+   "prog": "TinyTransistor_db800000000",
+   "note": 60,
+   "lane": -46.755546479775205,
+   "host_dac": -55.32185665037002,
+   "native_chain_nofx": -20.460945904554016
+  },
+  {
+   "set": "BLK",
+   "prog": "TinyTransistor_db800000000",
+   "note": 72,
+   "lane": -39.21910822943809,
+   "host_dac": -47.793996048040256,
+   "native_chain_nofx": -20.065955311460062
+  },
+  {
+   "set": "BLK",
+   "prog": "TinyTransistor_db888888888",
+   "note": 48,
+   "lane": -22.982291448332347,
+   "host_dac": -31.555193853436307,
+   "native_chain_nofx": -9.73692193515394
+  },
+  {
+   "set": "BLK",
+   "prog": "TinyTransistor_db888888888",
+   "note": 60,
+   "lane": -18.737780843366508,
+   "host_dac": -27.304515269761445,
+   "native_chain_nofx": -9.968721775531977
+  },
+  {
+   "set": "BLK",
+   "prog": "TinyTransistor_db888888888",
+   "note": 72,
+   "lane": -19.467508126877362,
+   "host_dac": -28.034478249837086,
+   "native_chain_nofx": -10.426742484331164
+  },
+  {
+   "set": "TAB",
+   "prog": "FarfisaII",
+   "note": 48,
+   "lane": -23.204474432861446,
+   "host_dac": -27.802610273729606,
+   "native_chain_nofx": -13.216459574419517
+  },
+  {
+   "set": "TAB",
+   "prog": "FarfisaII",
+   "note": 60,
+   "lane": -22.663538097130072,
+   "host_dac": -27.334413435845832,
+   "native_chain_nofx": -13.773206435564543
+  },
+  {
+   "set": "TAB",
+   "prog": "FarfisaII",
+   "note": 72,
+   "lane": -24.10293458635487,
+   "host_dac": -28.937817457351628,
+   "native_chain_nofx": -14.139202323411924
+  },
+  {
+   "set": "TAB",
+   "prog": "FarfisaII_db000000008",
+   "note": 48,
+   "lane": -30.44647741009882,
+   "host_dac": -35.20348650617473,
+   "native_chain_nofx": -26.64829472201031
+  },
+  {
+   "set": "TAB",
+   "prog": "FarfisaII_db000000008",
+   "note": 60,
+   "lane": -34.66844006712857,
+   "host_dac": -39.78042357800247,
+   "native_chain_nofx": -26.847669748810105
+  },
+  {
+   "set": "TAB",
+   "prog": "FarfisaII_db000000008",
+   "note": 72,
+   "lane": -33.07442441478068,
+   "host_dac": -38.04223982269821,
+   "native_chain_nofx": -27.893770948916522
+  },
+  {
+   "set": "TAB",
+   "prog": "FarfisaII_db000800000",
+   "note": 48,
+   "lane": -21.074191976913866,
+   "host_dac": -25.64968839610409,
+   "native_chain_nofx": -25.048173132981844
+  },
+  {
+   "set": "TAB",
+   "prog": "FarfisaII_db000800000",
+   "note": 60,
+   "lane": -23.011835467070576,
+   "host_dac": -27.72132560668951,
+   "native_chain_nofx": -25.91626991881907
+  },
+  {
+   "set": "TAB",
+   "prog": "FarfisaII_db000800000",
+   "note": 72,
+   "lane": -25.808327753366342,
+   "host_dac": -31.03654487041333,
+   "native_chain_nofx": -26.64829472201031
+  },
+  {
+   "set": "TAB",
+   "prog": "FarfisaII_db800000000",
+   "note": 48,
+   "lane": -25.99815073253769,
+   "host_dac": -30.644704983082022,
+   "native_chain_nofx": -26.086213088564026
+  },
+  {
+   "set": "TAB",
+   "prog": "FarfisaII_db800000000",
+   "note": 60,
+   "lane": -23.980471832906673,
+   "host_dac": -28.6147285026087,
+   "native_chain_nofx": -25.32918625811798
+  },
+  {
+   "set": "TAB",
+   "prog": "FarfisaII_db800000000",
+   "note": 72,
+   "lane": -24.09969438975747,
+   "host_dac": -28.80627681628686,
+   "native_chain_nofx": -25.048173132981844
+  },
+  {
+   "set": "TAB",
+   "prog": "FarfisaII_db888888888",
+   "note": 48,
+   "lane": -20.65923299570248,
+   "host_dac": -25.28975127998661,
+   "native_chain_nofx": -11.653828498086117
+  },
+  {
+   "set": "TAB",
+   "prog": "FarfisaII_db888888888",
+   "note": 60,
+   "lane": -21.35220116006824,
+   "host_dac": -26.118264779277503,
+   "native_chain_nofx": -11.987384546648155
+  },
+  {
+   "set": "TAB",
+   "prog": "FarfisaII_db888888888",
+   "note": 72,
+   "lane": -21.347375992566185,
+   "host_dac": -26.370638291107767,
+   "native_chain_nofx": -12.761597611897137
+  },
+  {
+   "set": "TAB",
+   "prog": "TinyTransistor",
+   "note": 48,
+   "lane": -22.982291727992802,
+   "host_dac": -31.555194528172024,
+   "native_chain_nofx": -12.793966364883225
+  },
+  {
+   "set": "TAB",
+   "prog": "TinyTransistor",
+   "note": 60,
+   "lane": -18.737782794961866,
+   "host_dac": -27.304517174301196,
+   "native_chain_nofx": -12.771326052585918
+  },
+  {
+   "set": "TAB",
+   "prog": "TinyTransistor",
+   "note": 72,
+   "lane": -19.467502303815433,
+   "host_dac": -28.034472417835374,
+   "native_chain_nofx": -13.146117128300425
+  },
+  {
+   "set": "TAB",
+   "prog": "TinyTransistor_db000000008",
+   "note": 48,
+   "lane": -28.374876046123582,
+   "host_dac": -36.940053302301074,
+   "native_chain_nofx": -20.025418280207234
+  },
+  {
+   "set": "TAB",
+   "prog": "TinyTransistor_db000000008",
+   "note": 60,
+   "lane": -27.202415536410722,
+   "host_dac": -35.74614802931295,
+   "native_chain_nofx": -20.207991769229704
+  },
+  {
+   "set": "TAB",
+   "prog": "TinyTransistor_db000000008",
+   "note": 72,
+   "lane": -33.381242654200136,
+   "host_dac": -41.945523445053595,
+   "native_chain_nofx": -21.15744770173191
+  },
+  {
+   "set": "TAB",
+   "prog": "TinyTransistor_db000800000",
+   "note": 48,
+   "lane": -27.17391318523379,
+   "host_dac": -35.74675948642811,
+   "native_chain_nofx": -20.178336213673628
+  },
+  {
+   "set": "TAB",
+   "prog": "TinyTransistor_db000800000",
+   "note": 60,
+   "lane": -22.887960200236833,
+   "host_dac": -31.461248157404818,
+   "native_chain_nofx": -20.14246703791592
+  },
+  {
+   "set": "TAB",
+   "prog": "TinyTransistor_db000800000",
+   "note": 72,
+   "lane": -22.032208239704847,
+   "host_dac": -30.598200541082896,
+   "native_chain_nofx": -20.26760487764019
+  },
+  {
+   "set": "TAB",
+   "prog": "TinyTransistor_db800000000",
+   "note": 48,
+   "lane": -27.469105800564705,
+   "host_dac": -36.05800529860366,
+   "native_chain_nofx": -20.36758395929116
+  },
+  {
+   "set": "TAB",
+   "prog": "TinyTransistor_db800000000",
+   "note": 60,
+   "lane": -25.113500424378216,
+   "host_dac": -33.686532506419326,
+   "native_chain_nofx": -20.460945904554016
+  },
+  {
+   "set": "TAB",
+   "prog": "TinyTransistor_db800000000",
+   "note": 72,
+   "lane": -26.482438324797624,
+   "host_dac": -35.04705346392345,
+   "native_chain_nofx": -20.065955311460062
+  },
+  {
+   "set": "TAB",
+   "prog": "TinyTransistor_db888888888",
+   "note": 48,
+   "lane": -22.982291448332347,
+   "host_dac": -31.555193853436307,
+   "native_chain_nofx": -9.73692193515394
+  },
+  {
+   "set": "TAB",
+   "prog": "TinyTransistor_db888888888",
+   "note": 60,
+   "lane": -18.737780843366508,
+   "host_dac": -27.304515269761445,
+   "native_chain_nofx": -9.968721775531977
+  },
+  {
+   "set": "TAB",
+   "prog": "TinyTransistor_db888888888",
+   "note": 72,
+   "lane": -19.467508126877362,
+   "host_dac": -28.034478249837086,
+   "native_chain_nofx": -10.426742484331164
+  },
+  {
+   "set": "C5A",
+   "prog": "FarfisaII",
+   "note": 48,
+   "lane": -20.037241389637337,
+   "host_dac": -24.667701438649026,
+   "native_chain_nofx": -13.216459574419517
+  },
+  {
+   "set": "C5A",
+   "prog": "FarfisaII",
+   "note": 60,
+   "lane": -20.62365859728685,
+   "host_dac": -25.390206292870943,
+   "native_chain_nofx": -13.773206435564543
+  },
+  {
+   "set": "C5A",
+   "prog": "FarfisaII",
+   "note": 72,
+   "lane": -20.62095641593233,
+   "host_dac": -25.651829658220784,
+   "native_chain_nofx": -14.139202323411924
+  },
+  {
+   "set": "C5A",
+   "prog": "FarfisaII_db000000008",
+   "note": 48,
+   "lane": -30.44647741009882,
+   "host_dac": -35.20348650617473,
+   "native_chain_nofx": -26.64829472201031
+  },
+  {
+   "set": "C5A",
+   "prog": "FarfisaII_db000000008",
+   "note": 60,
+   "lane": -34.66844006712857,
+   "host_dac": -39.78042357800247,
+   "native_chain_nofx": -26.847669748810105
+  },
+  {
+   "set": "C5A",
+   "prog": "FarfisaII_db000000008",
+   "note": 72,
+   "lane": -33.07442441478068,
+   "host_dac": -38.04223982269821,
+   "native_chain_nofx": -27.893770948916522
+  },
+  {
+   "set": "C5A",
+   "prog": "FarfisaII_db000800000",
+   "note": 48,
+   "lane": -42.776150726906835,
+   "host_dac": -47.73411020044581,
+   "native_chain_nofx": -25.048173132981844
+  },
+  {
+   "set": "C5A",
+   "prog": "FarfisaII_db000800000",
+   "note": 60,
+   "lane": -38.41609715866595,
+   "host_dac": -43.54404090822703,
+   "native_chain_nofx": -25.91626991881907
+  },
+  {
+   "set": "C5A",
+   "prog": "FarfisaII_db000800000",
+   "note": 72,
+   "lane": -34.626538265475034,
+   "host_dac": -39.91412335460902,
+   "native_chain_nofx": -26.64829472201031
+  },
+  {
+   "set": "C5A",
+   "prog": "FarfisaII_db800000000",
+   "note": 48,
+   "lane": -27.370718489039767,
+   "host_dac": -31.92509993374854,
+   "native_chain_nofx": -26.086213088564026
+  },
+  {
+   "set": "C5A",
+   "prog": "FarfisaII_db800000000",
+   "note": 60,
+   "lane": -30.51703160578714,
+   "host_dac": -35.067850472787974,
+   "native_chain_nofx": -25.32918625811798
+  },
+  {
+   "set": "C5A",
+   "prog": "FarfisaII_db800000000",
+   "note": 72,
+   "lane": -37.570185570473406,
+   "host_dac": -42.20631604430509,
+   "native_chain_nofx": -25.048173132981844
+  },
+  {
+   "set": "C5A",
+   "prog": "FarfisaII_db888888888",
+   "note": 48,
+   "lane": -20.65923299570248,
+   "host_dac": -25.28975127998661,
+   "native_chain_nofx": -11.653828498086117
+  },
+  {
+   "set": "C5A",
+   "prog": "FarfisaII_db888888888",
+   "note": 60,
+   "lane": -21.35220116006824,
+   "host_dac": -26.118264779277503,
+   "native_chain_nofx": -11.987384546648155
+  },
+  {
+   "set": "C5A",
+   "prog": "FarfisaII_db888888888",
+   "note": 72,
+   "lane": -21.347375992566185,
+   "host_dac": -26.370638291107767,
+   "native_chain_nofx": -12.761597611897137
+  },
+  {
+   "set": "C5A",
+   "prog": "TinyTransistor",
+   "note": 48,
+   "lane": -23.589504080041305,
+   "host_dac": -32.073322612908065,
+   "native_chain_nofx": -12.793966364883225
+  },
+  {
+   "set": "C5A",
+   "prog": "TinyTransistor",
+   "note": 60,
+   "lane": -18.50146841757781,
+   "host_dac": -27.068610186480683,
+   "native_chain_nofx": -12.771326052585918
+  },
+  {
+   "set": "C5A",
+   "prog": "TinyTransistor",
+   "note": 72,
+   "lane": -18.333103870505308,
+   "host_dac": -26.899715517339793,
+   "native_chain_nofx": -13.146117128300425
+  },
+  {
+   "set": "C5A",
+   "prog": "TinyTransistor_db000000008",
+   "note": 48,
+   "lane": -28.374876046123582,
+   "host_dac": -36.940053302301074,
+   "native_chain_nofx": -20.025418280207234
+  },
+  {
+   "set": "C5A",
+   "prog": "TinyTransistor_db000000008",
+   "note": 60,
+   "lane": -27.202415536410722,
+   "host_dac": -35.74614802931295,
+   "native_chain_nofx": -20.207991769229704
+  },
+  {
+   "set": "C5A",
+   "prog": "TinyTransistor_db000000008",
+   "note": 72,
+   "lane": -33.381242654200136,
+   "host_dac": -41.945523445053595,
+   "native_chain_nofx": -21.15744770173191
+  },
+  {
+   "set": "C5A",
+   "prog": "TinyTransistor_db000800000",
+   "note": 48,
+   "lane": -37.43810743888978,
+   "host_dac": -45.89435068518908,
+   "native_chain_nofx": -20.178336213673628
+  },
+  {
+   "set": "C5A",
+   "prog": "TinyTransistor_db000800000",
+   "note": 60,
+   "lane": -32.93945662342574,
+   "host_dac": -41.49556291170326,
+   "native_chain_nofx": -20.14246703791592
+  },
+  {
+   "set": "C5A",
+   "prog": "TinyTransistor_db000800000",
+   "note": 72,
+   "lane": -32.06698159494068,
+   "host_dac": -40.6249795596909,
+   "native_chain_nofx": -20.26760487764019
+  },
+  {
+   "set": "C5A",
+   "prog": "TinyTransistor_db800000000",
+   "note": 48,
+   "lane": -43.642979895192006,
+   "host_dac": -52.22407091321995,
+   "native_chain_nofx": -20.36758395929116
+  },
+  {
+   "set": "C5A",
+   "prog": "TinyTransistor_db800000000",
+   "note": 60,
+   "lane": -38.73870157141976,
+   "host_dac": -47.302966397419965,
+   "native_chain_nofx": -20.460945904554016
+  },
+  {
+   "set": "C5A",
+   "prog": "TinyTransistor_db800000000",
+   "note": 72,
+   "lane": -38.897969701971796,
+   "host_dac": -47.4624977775305,
+   "native_chain_nofx": -20.065955311460062
+  },
+  {
+   "set": "C5A",
+   "prog": "TinyTransistor_db888888888",
+   "note": 48,
+   "lane": -22.982291448332347,
+   "host_dac": -31.555193853436307,
+   "native_chain_nofx": -9.73692193515394
+  },
+  {
+   "set": "C5A",
+   "prog": "TinyTransistor_db888888888",
+   "note": 60,
+   "lane": -18.737780843366508,
+   "host_dac": -27.304515269761445,
+   "native_chain_nofx": -9.968721775531977
+  },
+  {
+   "set": "C5A",
+   "prog": "TinyTransistor_db888888888",
+   "note": 72,
+   "lane": -19.467508126877362,
+   "host_dac": -28.034478249837086,
+   "native_chain_nofx": -10.426742484331164
+  },
+  {
+   "set": "D76",
+   "prog": "FarfisaII",
+   "note": 48,
+   "lane": -22.68202417806656,
+   "host_dac": -27.27800856428408,
+   "native_chain_nofx": -13.216459574419517
+  },
+  {
+   "set": "D76",
+   "prog": "FarfisaII",
+   "note": 60,
+   "lane": -21.967752622523765,
+   "host_dac": -26.635061955507943,
+   "native_chain_nofx": -13.773206435564543
+  },
+  {
+   "set": "D76",
+   "prog": "FarfisaII",
+   "note": 72,
+   "lane": -23.350422927947502,
+   "host_dac": -28.18590888309977,
+   "native_chain_nofx": -14.139202323411924
+  },
+  {
+   "set": "D76",
+   "prog": "FarfisaII_db000000008",
+   "note": 48,
+   "lane": -30.44647741009882,
+   "host_dac": -35.20348650617473,
+   "native_chain_nofx": -26.64829472201031
+  },
+  {
+   "set": "D76",
+   "prog": "FarfisaII_db000000008",
+   "note": 60,
+   "lane": -34.66844006712857,
+   "host_dac": -39.78042357800247,
+   "native_chain_nofx": -26.847669748810105
+  },
+  {
+   "set": "D76",
+   "prog": "FarfisaII_db000000008",
+   "note": 72,
+   "lane": -33.07442441478068,
+   "host_dac": -38.04223982269821,
+   "native_chain_nofx": -27.893770948916522
+  },
+  {
+   "set": "D76",
+   "prog": "FarfisaII_db000800000",
+   "note": 48,
+   "lane": -41.42299337575616,
+   "host_dac": -46.43779947308316,
+   "native_chain_nofx": -25.048173132981844
+  },
+  {
+   "set": "D76",
+   "prog": "FarfisaII_db000800000",
+   "note": 60,
+   "lane": -37.295612635429435,
+   "host_dac": -42.27087752726422,
+   "native_chain_nofx": -25.91626991881907
+  },
+  {
+   "set": "D76",
+   "prog": "FarfisaII_db000800000",
+   "note": 72,
+   "lane": -32.5268169037391,
+   "host_dac": -37.746358832796844,
+   "native_chain_nofx": -26.64829472201031
+  },
+  {
+   "set": "D76",
+   "prog": "FarfisaII_db800000000",
+   "note": 48,
+   "lane": -25.078924844918053,
+   "host_dac": -29.62273987332776,
+   "native_chain_nofx": -26.086213088564026
+  },
+  {
+   "set": "D76",
+   "prog": "FarfisaII_db800000000",
+   "note": 60,
+   "lane": -24.460640763345324,
+   "host_dac": -28.998293936939703,
+   "native_chain_nofx": -25.32918625811798
+  },
+  {
+   "set": "D76",
+   "prog": "FarfisaII_db800000000",
+   "note": 72,
+   "lane": -30.490814968004372,
+   "host_dac": -35.088889417060635,
+   "native_chain_nofx": -25.048173132981844
+  },
+  {
+   "set": "D76",
+   "prog": "FarfisaII_db888888888",
+   "note": 48,
+   "lane": -20.65923299570248,
+   "host_dac": -25.28975127998661,
+   "native_chain_nofx": -11.653828498086117
+  },
+  {
+   "set": "D76",
+   "prog": "FarfisaII_db888888888",
+   "note": 60,
+   "lane": -21.35220116006824,
+   "host_dac": -26.118264779277503,
+   "native_chain_nofx": -11.987384546648155
+  },
+  {
+   "set": "D76",
+   "prog": "FarfisaII_db888888888",
+   "note": 72,
+   "lane": -21.347375992566185,
+   "host_dac": -26.370638291107767,
+   "native_chain_nofx": -12.761597611897137
+  },
+  {
+   "set": "D76",
+   "prog": "TinyTransistor",
+   "note": 48,
+   "lane": -23.589504080041305,
+   "host_dac": -32.073322612908065,
+   "native_chain_nofx": -12.793966364883225
+  },
+  {
+   "set": "D76",
+   "prog": "TinyTransistor",
+   "note": 60,
+   "lane": -18.50146841757781,
+   "host_dac": -27.068610186480683,
+   "native_chain_nofx": -12.771326052585918
+  },
+  {
+   "set": "D76",
+   "prog": "TinyTransistor",
+   "note": 72,
+   "lane": -18.333103870505308,
+   "host_dac": -26.899715517339793,
+   "native_chain_nofx": -13.146117128300425
+  },
+  {
+   "set": "D76",
+   "prog": "TinyTransistor_db000000008",
+   "note": 48,
+   "lane": -28.374876046123582,
+   "host_dac": -36.940053302301074,
+   "native_chain_nofx": -20.025418280207234
+  },
+  {
+   "set": "D76",
+   "prog": "TinyTransistor_db000000008",
+   "note": 60,
+   "lane": -27.202415536410722,
+   "host_dac": -35.74614802931295,
+   "native_chain_nofx": -20.207991769229704
+  },
+  {
+   "set": "D76",
+   "prog": "TinyTransistor_db000000008",
+   "note": 72,
+   "lane": -33.381242654200136,
+   "host_dac": -41.945523445053595,
+   "native_chain_nofx": -21.15744770173191
+  },
+  {
+   "set": "D76",
+   "prog": "TinyTransistor_db000800000",
+   "note": 48,
+   "lane": -37.555314722079956,
+   "host_dac": -46.11756102496813,
+   "native_chain_nofx": -20.178336213673628
+  },
+  {
+   "set": "D76",
+   "prog": "TinyTransistor_db000800000",
+   "note": 60,
+   "lane": -32.00483557658505,
+   "host_dac": -40.5698905483559,
+   "native_chain_nofx": -20.14246703791592
+  },
+  {
+   "set": "D76",
+   "prog": "TinyTransistor_db000800000",
+   "note": 72,
+   "lane": -27.914135663003826,
+   "host_dac": -36.48316357370651,
+   "native_chain_nofx": -20.26760487764019
+  },
+  {
+   "set": "D76",
+   "prog": "TinyTransistor_db800000000",
+   "note": 48,
+   "lane": -47.06525942449499,
+   "host_dac": -55.66019785950425,
+   "native_chain_nofx": -20.36758395929116
+  },
+  {
+   "set": "D76",
+   "prog": "TinyTransistor_db800000000",
+   "note": 60,
+   "lane": -44.968383150103904,
+   "host_dac": -53.534533199274875,
+   "native_chain_nofx": -20.460945904554016
+  },
+  {
+   "set": "D76",
+   "prog": "TinyTransistor_db800000000",
+   "note": 72,
+   "lane": -37.31563337594822,
+   "host_dac": -45.88999458852477,
+   "native_chain_nofx": -20.065955311460062
+  },
+  {
+   "set": "D76",
+   "prog": "TinyTransistor_db888888888",
+   "note": 48,
+   "lane": -22.982291448332347,
+   "host_dac": -31.555193853436307,
+   "native_chain_nofx": -9.73692193515394
+  },
+  {
+   "set": "D76",
+   "prog": "TinyTransistor_db888888888",
+   "note": 60,
+   "lane": -18.737780843366508,
+   "host_dac": -27.304515269761445,
+   "native_chain_nofx": -9.968721775531977
+  },
+  {
+   "set": "D76",
+   "prog": "TinyTransistor_db888888888",
+   "note": 72,
+   "lane": -19.467508126877362,
+   "host_dac": -28.034478249837086,
+   "native_chain_nofx": -10.426742484331164
+  },
+  {
+   "set": "REST",
+   "prog": "FarfisaII",
+   "note": 48,
+   "lane": -20.65923339737063,
+   "host_dac": -25.28975177151517,
+   "native_chain_nofx": -13.216459574419517
+  },
+  {
+   "set": "REST",
+   "prog": "FarfisaII",
+   "note": 60,
+   "lane": -21.35220100723132,
+   "host_dac": -26.118264835917408,
+   "native_chain_nofx": -13.773206435564543
+  },
+  {
+   "set": "REST",
+   "prog": "FarfisaII",
+   "note": 72,
+   "lane": -21.34737471297057,
+   "host_dac": -26.37063721578074,
+   "native_chain_nofx": -14.139202323411924
+  },
+  {
+   "set": "REST",
+   "prog": "FarfisaII_db000000008",
+   "note": 48,
+   "lane": -22.037897667009588,
+   "host_dac": -26.68547479322227,
+   "native_chain_nofx": -26.64829472201031
+  },
+  {
+   "set": "REST",
+   "prog": "FarfisaII_db000000008",
+   "note": 60,
+   "lane": -22.597997496701424,
+   "host_dac": -27.464640770370067,
+   "native_chain_nofx": -26.847669748810105
+  },
+  {
+   "set": "REST",
+   "prog": "FarfisaII_db000000008",
+   "note": 72,
+   "lane": -21.238237215990438,
+   "host_dac": -26.423921449893683,
+   "native_chain_nofx": -27.893770948916522
+  },
+  {
+   "set": "REST",
+   "prog": "FarfisaII_db000800000",
+   "note": 48,
+   "lane": -22.03790098103244,
+   "host_dac": -26.685478199187955,
+   "native_chain_nofx": -25.048173132981844
+  },
+  {
+   "set": "REST",
+   "prog": "FarfisaII_db000800000",
+   "note": 60,
+   "lane": -22.597997244191145,
+   "host_dac": -27.46464084816408,
+   "native_chain_nofx": -25.91626991881907
+  },
+  {
+   "set": "REST",
+   "prog": "FarfisaII_db000800000",
+   "note": 72,
+   "lane": -21.238231568164103,
+   "host_dac": -26.423916461178123,
+   "native_chain_nofx": -26.64829472201031
+  },
+  {
+   "set": "REST",
+   "prog": "FarfisaII_db800000000",
+   "note": 48,
+   "lane": -22.1660306038251,
+   "host_dac": -26.814502130358257,
+   "native_chain_nofx": -26.086213088564026
+  },
+  {
+   "set": "REST",
+   "prog": "FarfisaII_db800000000",
+   "note": 60,
+   "lane": -22.72857362158897,
+   "host_dac": -27.59726538555462,
+   "native_chain_nofx": -25.32918625811798
+  },
+  {
+   "set": "REST",
+   "prog": "FarfisaII_db800000000",
+   "note": 72,
+   "lane": -21.35399237876789,
+   "host_dac": -26.540867013166817,
+   "native_chain_nofx": -25.048173132981844
+  },
+  {
+   "set": "REST",
+   "prog": "FarfisaII_db888888888",
+   "note": 48,
+   "lane": -20.65923299570248,
+   "host_dac": -25.28975127998661,
+   "native_chain_nofx": -11.653828498086117
+  },
+  {
+   "set": "REST",
+   "prog": "FarfisaII_db888888888",
+   "note": 60,
+   "lane": -21.35220116006824,
+   "host_dac": -26.118264779277503,
+   "native_chain_nofx": -11.987384546648155
+  },
+  {
+   "set": "REST",
+   "prog": "FarfisaII_db888888888",
+   "note": 72,
+   "lane": -21.347375992566185,
+   "host_dac": -26.370638291107767,
+   "native_chain_nofx": -12.761597611897137
+  },
+  {
+   "set": "REST",
+   "prog": "TinyTransistor",
+   "note": 48,
+   "lane": -22.982291727992802,
+   "host_dac": -31.555194528172024,
+   "native_chain_nofx": -12.793966364883225
+  },
+  {
+   "set": "REST",
+   "prog": "TinyTransistor",
+   "note": 60,
+   "lane": -18.737782794961866,
+   "host_dac": -27.304517174301196,
+   "native_chain_nofx": -12.771326052585918
+  },
+  {
+   "set": "REST",
+   "prog": "TinyTransistor",
+   "note": 72,
+   "lane": -19.467502303815433,
+   "host_dac": -28.034472417835374,
+   "native_chain_nofx": -13.146117128300425
+  },
+  {
+   "set": "REST",
+   "prog": "TinyTransistor_db000000008",
+   "note": 48,
+   "lane": -25.027334092451234,
+   "host_dac": -33.599773908549565,
+   "native_chain_nofx": -20.025418280207234
+  },
+  {
+   "set": "REST",
+   "prog": "TinyTransistor_db000000008",
+   "note": 60,
+   "lane": -20.666267573982125,
+   "host_dac": -29.234482030686543,
+   "native_chain_nofx": -20.207991769229704
+  },
+  {
+   "set": "REST",
+   "prog": "TinyTransistor_db000000008",
+   "note": 72,
+   "lane": -20.619145528639514,
+   "host_dac": -29.185795944219535,
+   "native_chain_nofx": -21.15744770173191
+  },
+  {
+   "set": "REST",
+   "prog": "TinyTransistor_db000800000",
+   "note": 48,
+   "lane": -25.027324604052783,
+   "host_dac": -33.59976478310337,
+   "native_chain_nofx": -20.178336213673628
+  },
+  {
+   "set": "REST",
+   "prog": "TinyTransistor_db000800000",
+   "note": 60,
+   "lane": -20.666285446644224,
+   "host_dac": -29.234499925432942,
+   "native_chain_nofx": -20.14246703791592
+  },
+  {
+   "set": "REST",
+   "prog": "TinyTransistor_db000800000",
+   "note": 72,
+   "lane": -20.61916933109448,
+   "host_dac": -29.18581965971577,
+   "native_chain_nofx": -20.26760487764019
+  },
+  {
+   "set": "REST",
+   "prog": "TinyTransistor_db800000000",
+   "note": 48,
+   "lane": -25.120573587147423,
+   "host_dac": -33.69298665234622,
+   "native_chain_nofx": -20.36758395929116
+  },
+  {
+   "set": "REST",
+   "prog": "TinyTransistor_db800000000",
+   "note": 60,
+   "lane": -20.78601988159179,
+   "host_dac": -29.35435496094624,
+   "native_chain_nofx": -20.460945904554016
+  },
+  {
+   "set": "REST",
+   "prog": "TinyTransistor_db800000000",
+   "note": 72,
+   "lane": -20.759152105903397,
+   "host_dac": -29.325839919707448,
+   "native_chain_nofx": -20.065955311460062
+  },
+  {
+   "set": "REST",
+   "prog": "TinyTransistor_db888888888",
+   "note": 48,
+   "lane": -22.982291448332347,
+   "host_dac": -31.555193853436307,
+   "native_chain_nofx": -9.73692193515394
+  },
+  {
+   "set": "REST",
+   "prog": "TinyTransistor_db888888888",
+   "note": 60,
+   "lane": -18.737780843366508,
+   "host_dac": -27.304515269761445,
+   "native_chain_nofx": -9.968721775531977
+  },
+  {
+   "set": "REST",
+   "prog": "TinyTransistor_db888888888",
+   "note": 72,
+   "lane": -19.467508126877362,
+   "host_dac": -28.034478249837086,
+   "native_chain_nofx": -10.426742484331164
+  },
+  {
+   "set": "ALL",
+   "prog": "FarfisaII",
+   "note": 48,
+   "lane": -20.65923339737063,
+   "host_dac": -25.28975177151517,
+   "native_chain_nofx": -13.216459574419517
+  },
+  {
+   "set": "ALL",
+   "prog": "FarfisaII",
+   "note": 60,
+   "lane": -21.35220100723132,
+   "host_dac": -26.118264835917408,
+   "native_chain_nofx": -13.773206435564543
+  },
+  {
+   "set": "ALL",
+   "prog": "FarfisaII",
+   "note": 72,
+   "lane": -21.34737471297057,
+   "host_dac": -26.37063721578074,
+   "native_chain_nofx": -14.139202323411924
+  },
+  {
+   "set": "ALL",
+   "prog": "FarfisaII_db000000008",
+   "note": 48,
+   "lane": -20.65923991564066,
+   "host_dac": -25.28975797843156,
+   "native_chain_nofx": -26.64829472201031
+  },
+  {
+   "set": "ALL",
+   "prog": "FarfisaII_db000000008",
+   "note": 60,
+   "lane": -21.352207166275406,
+   "host_dac": -26.118269898760772,
+   "native_chain_nofx": -26.847669748810105
+  },
+  {
+   "set": "ALL",
+   "prog": "FarfisaII_db000000008",
+   "note": 72,
+   "lane": -21.347384053598965,
+   "host_dac": -26.370645038823817,
+   "native_chain_nofx": -27.893770948916522
+  },
+  {
+   "set": "ALL",
+   "prog": "FarfisaII_db000800000",
+   "note": 48,
+   "lane": -20.659243460714997,
+   "host_dac": -25.289761509540305,
+   "native_chain_nofx": -25.048173132981844
+  },
+  {
+   "set": "ALL",
+   "prog": "FarfisaII_db000800000",
+   "note": 60,
+   "lane": -21.352208472663246,
+   "host_dac": -26.11827129115442,
+   "native_chain_nofx": -25.91626991881907
+  },
+  {
+   "set": "ALL",
+   "prog": "FarfisaII_db000800000",
+   "note": 72,
+   "lane": -21.347382150244293,
+   "host_dac": -26.37064344408141,
+   "native_chain_nofx": -26.64829472201031
+  },
+  {
+   "set": "ALL",
+   "prog": "FarfisaII_db800000000",
+   "note": 48,
+   "lane": -20.659271595551722,
+   "host_dac": -25.289790109907848,
+   "native_chain_nofx": -26.086213088564026
+  },
+  {
+   "set": "ALL",
+   "prog": "FarfisaII_db800000000",
+   "note": 60,
+   "lane": -21.352220149055267,
+   "host_dac": -26.118283135731495,
+   "native_chain_nofx": -25.32918625811798
+  },
+  {
+   "set": "ALL",
+   "prog": "FarfisaII_db800000000",
+   "note": 72,
+   "lane": -21.347387402811275,
+   "host_dac": -26.37064831467783,
+   "native_chain_nofx": -25.048173132981844
+  },
+  {
+   "set": "ALL",
+   "prog": "FarfisaII_db888888888",
+   "note": 48,
+   "lane": -20.65923299570248,
+   "host_dac": -25.28975127998661,
+   "native_chain_nofx": -11.653828498086117
+  },
+  {
+   "set": "ALL",
+   "prog": "FarfisaII_db888888888",
+   "note": 60,
+   "lane": -21.35220116006824,
+   "host_dac": -26.118264779277503,
+   "native_chain_nofx": -11.987384546648155
+  },
+  {
+   "set": "ALL",
+   "prog": "FarfisaII_db888888888",
+   "note": 72,
+   "lane": -21.347375992566185,
+   "host_dac": -26.370638291107767,
+   "native_chain_nofx": -12.761597611897137
+  },
+  {
+   "set": "ALL",
+   "prog": "TinyTransistor",
+   "note": 48,
+   "lane": -22.982291727992802,
+   "host_dac": -31.555194528172024,
+   "native_chain_nofx": -12.793966364883225
+  },
+  {
+   "set": "ALL",
+   "prog": "TinyTransistor",
+   "note": 60,
+   "lane": -18.737782794961866,
+   "host_dac": -27.304517174301196,
+   "native_chain_nofx": -12.771326052585918
+  },
+  {
+   "set": "ALL",
+   "prog": "TinyTransistor",
+   "note": 72,
+   "lane": -19.467502303815433,
+   "host_dac": -28.034472417835374,
+   "native_chain_nofx": -13.146117128300425
+  },
+  {
+   "set": "ALL",
+   "prog": "TinyTransistor_db000000008",
+   "note": 48,
+   "lane": -22.98229247334422,
+   "host_dac": -31.55519479961923,
+   "native_chain_nofx": -20.025418280207234
+  },
+  {
+   "set": "ALL",
+   "prog": "TinyTransistor_db000000008",
+   "note": 60,
+   "lane": -18.73778501875672,
+   "host_dac": -27.30451948522814,
+   "native_chain_nofx": -20.207991769229704
+  },
+  {
+   "set": "ALL",
+   "prog": "TinyTransistor_db000000008",
+   "note": 72,
+   "lane": -19.467505617362146,
+   "host_dac": -28.0344756781857,
+   "native_chain_nofx": -21.15744770173191
+  },
+  {
+   "set": "ALL",
+   "prog": "TinyTransistor_db000800000",
+   "note": 48,
+   "lane": -22.98229307036721,
+   "host_dac": -31.5551957389222,
+   "native_chain_nofx": -20.178336213673628
+  },
+  {
+   "set": "ALL",
+   "prog": "TinyTransistor_db000800000",
+   "note": 60,
+   "lane": -18.73779385175462,
+   "host_dac": -27.30452829174576,
+   "native_chain_nofx": -20.14246703791592
+  },
+  {
+   "set": "ALL",
+   "prog": "TinyTransistor_db000800000",
+   "note": 72,
+   "lane": -19.467511627050452,
+   "host_dac": -28.034481665590455,
+   "native_chain_nofx": -20.26760487764019
+  },
+  {
+   "set": "ALL",
+   "prog": "TinyTransistor_db800000000",
+   "note": 48,
+   "lane": -22.98229465010248,
+   "host_dac": -31.555197247229664,
+   "native_chain_nofx": -20.36758395929116
+  },
+  {
+   "set": "ALL",
+   "prog": "TinyTransistor_db800000000",
+   "note": 60,
+   "lane": -18.737797976819458,
+   "host_dac": -27.304532430108615,
+   "native_chain_nofx": -20.460945904554016
+  },
+  {
+   "set": "ALL",
+   "prog": "TinyTransistor_db800000000",
+   "note": 72,
+   "lane": -19.467513468245887,
+   "host_dac": -28.034483481582456,
+   "native_chain_nofx": -20.065955311460062
+  },
+  {
+   "set": "ALL",
+   "prog": "TinyTransistor_db888888888",
+   "note": 48,
+   "lane": -22.982291448332347,
+   "host_dac": -31.555193853436307,
+   "native_chain_nofx": -9.73692193515394
+  },
+  {
+   "set": "ALL",
+   "prog": "TinyTransistor_db888888888",
+   "note": 60,
+   "lane": -18.737780843366508,
+   "host_dac": -27.304515269761445,
+   "native_chain_nofx": -9.968721775531977
+  },
+  {
+   "set": "ALL",
+   "prog": "TinyTransistor_db888888888",
+   "note": 72,
+   "lane": -19.467508126877362,
+   "host_dac": -28.034478249837086,
+   "native_chain_nofx": -10.426742484331164
+  }
+ ],
+ "summary": {
+  "E0": {
+   "n": 30,
+   "delta_min": 0.3461675677020928,
+   "delta_max": 33.02088686509977,
+   "delta_mean": 13.160369796326126,
+   "delta_sd": 7.471930042660509,
+   "lane_move_mean": 0.0,
+   "share_of_all_mean": 0.0,
+   "share_cells": 18,
+   "family_dev_max": 28.096987369600747,
+   "family_dev_mean": 10.721096029930308
+  },
+  "BLK": {
+   "n": 30,
+   "delta_min": 0.4288927184215616,
+   "delta_max": 32.938762666679516,
+   "delta_mean": 14.134231699880678,
+   "delta_sd": 8.20950569622417,
+   "lane_move_mean": 0.9922239321707723,
+   "share_of_all_mean": -0.10704860116420893,
+   "share_cells": 18,
+   "family_dev_max": 28.017341380608578,
+   "family_dev_mean": 11.938423409373499
+  },
+  "TAB": {
+   "n": 30,
+   "delta_min": -3.5522158696131214,
+   "delta_max": 17.664540785547,
+   "delta_mean": 8.301453496048044,
+   "delta_sd": 5.4724935431805095,
+   "lane_move_mean": 5.085924223373541,
+   "share_of_all_mean": 0.4564172403475138,
+   "share_cells": 18,
+   "family_dev_max": 13.91104519521651,
+   "family_dev_mean": 4.529600755932068
+  },
+  "C5A": {
+   "n": 30,
+   "delta_min": 1.6851557124491485,
+   "delta_max": 27.70275582119342,
+   "delta_mean": 12.671695527683509,
+   "delta_sd": 5.983006388236082,
+   "lane_move_mean": 1.3945014334936976,
+   "share_of_all_mean": -0.06570895966580242,
+   "share_cells": 18,
+   "family_dev_max": 22.4443589204592,
+   "family_dev_mean": 10.376471611341666
+  },
+  "D76": {
+   "n": 30,
+   "delta_min": -0.6172043479716329,
+   "delta_max": 31.138882767477725,
+   "delta_mean": 12.318814617986199,
+   "delta_sd": 7.024379236107733,
+   "lane_move_mean": 0.8415551783399261,
+   "share_of_all_mean": 0.10307868569360976,
+   "share_cells": 18,
+   "family_dev_max": 26.23001792951343,
+   "family_dev_mean": 9.6691520570054
+  },
+  "REST": {
+   "n": 30,
+   "delta_min": -5.623580631758205,
+   "delta_max": 17.664540785547,
+   "delta_mean": 5.284416635364709,
+   "delta_sd": 6.4503417521605995,
+   "lane_move_mean": 7.967330753515823,
+   "share_of_all_mean": 0.8720806955449685,
+   "share_cells": 18,
+   "family_dev_max": 2.1377927989099135,
+   "family_dev_mean": 1.020645819399306
+  },
+  "ALL": {
+   "n": 30,
+   "delta_min": -5.676857042828072,
+   "delta_max": 17.664540785547,
+   "delta_mean": 4.467905125481981,
+   "delta_sd": 6.770271074660192,
+   "lane_move_mean": 8.783842263398551,
+   "share_of_all_mean": 1.0,
+   "share_cells": 18,
+   "family_dev_max": 3.882992123749318e-05,
+   "family_dev_mean": 6.6463501789589445e-06
+  }
+ }
+}
