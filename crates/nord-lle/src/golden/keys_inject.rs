@@ -19,8 +19,22 @@ pub struct Key {
     pub release: u8,
 }
 
+/// Most key presses one run takes (an experiment aid, not a performance script).
+pub const MAX_KEYS: usize = 64;
+
 /// Parses the `NS4_LLE_KEYS` text; an error names the bad item.
 pub fn parse(spec: &str) -> Result<Vec<Key>, String> {
+    let keys = parse_items(spec)?;
+    if keys.len() > MAX_KEYS {
+        return Err(format!(
+            "NS4_LLE_KEYS: {} keys, at most {MAX_KEYS}",
+            keys.len()
+        ));
+    }
+    Ok(keys)
+}
+
+fn parse_items(spec: &str) -> Result<Vec<Key>, String> {
     spec.split(',')
         .filter(|s| !s.is_empty())
         .map(|item| {
@@ -56,7 +70,31 @@ pub fn parse(spec: &str) -> Result<Vec<Key>, String> {
 
 /// The key script of `NS4_LLE_KEYS` (none when unset).
 pub fn from_env() -> Result<Vec<Key>, String> {
-    std::env::var("NS4_LLE_KEYS").map_or(Ok(vec![]), |s| parse(&s))
+    match std::env::var("NS4_LLE_KEYS") {
+        Ok(s) => parse(&s),
+        Err(std::env::VarError::NotPresent) => Ok(vec![]),
+        Err(std::env::VarError::NotUnicode(_)) => Err("NS4_LLE_KEYS is not valid Unicode".into()),
+    }
+}
+
+/// `true` when `NS4_LLE_KEYS` is set to anything (even an empty or bad value): such a run is not
+/// the scenario the pins describe, so `--write` refuses it.
+pub fn is_set() -> bool {
+    std::env::var_os("NS4_LLE_KEYS").is_some()
+}
+
+/// One warning per key whose on or off tick lies past the run of `ticks` ticks (the event never
+/// reaches the ARM, so the key would silently not sound or never be released).
+pub fn late_warnings(keys: &[Key], ticks: u64) -> Vec<String> {
+    keys.iter()
+        .filter(|k| k.on_tick >= ticks || k.off_tick >= ticks)
+        .map(|k| {
+            format!(
+                "NS4_LLE_KEYS: note {} on {} off {} is not inside the {ticks} ticks of the run",
+                k.note, k.on_tick, k.off_tick
+            )
+        })
+        .collect()
 }
 
 /// `events` with every note on / off replaced by `keys` (channel 0), stable in tick order. An
@@ -168,5 +206,17 @@ mod tests {
         // the wire frames are the plain MIDI bytes: velocity and release unchanged
         assert_eq!(event_midi(&out[1].1), Some(([0x90, 48, 32], 3)));
         assert_eq!(event_midi(&out[2].1), Some(([0x80, 48, 64], 3)));
+    }
+
+    #[test]
+    fn more_than_the_cap_late_keys_and_a_set_variable_are_reported() {
+        let many = vec!["60:1:1:2"; MAX_KEYS + 1].join(",");
+        assert!(parse(&many).is_err());
+        assert_eq!(parse(&many[..many.len() - 9]).unwrap().len(), MAX_KEYS);
+        let ks = parse("60:1:10:20,61:1:10:3000,62:1:3000:3001").unwrap();
+        let w = late_warnings(&ks, 3000);
+        assert_eq!(w.len(), 2, "{w:?}");
+        assert!(w[0].contains("note 61") && w[1].contains("note 62"));
+        assert!(late_warnings(&ks[..1], 3000).is_empty());
     }
 }

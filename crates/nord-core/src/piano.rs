@@ -833,6 +833,11 @@ pub struct PianoLayer {
     /// (`downstream::receiver_path_sample_scale`, engine unit read as the DAC fraction, ASSUMED)
     /// instead of the legacy 0.55; wins over `firmware_bus_scale`. Default `false` (OQ20, D22).
     pub receiver_chain_scale: bool,
+    /// Scale the sample path by the SMP ring float, `2.0` per `y / 8192`
+    /// (`downstream::SMP_RING_SAMPLE_SCALE`, VERIFIED derivation), so the native level reads like
+    /// the LLE SMP lane before the FX stage; wins over `receiver_chain_scale`. A measurement mode
+    /// for OQ20 (`docs/research/piano-slew-ring-gap.md`). Default `false` (D22).
+    pub smp_ring_scale: bool,
     /// Layer level fader follows the firmware law `(v / 127)^2` (handler `0xC011A7A4`, run live
     /// in `tools/arm_layer_level.py`) instead of the linear engine fader. Default `true` since
     /// D281: the real sender `0xC023195C` writes `(v / 127)^2` to the FX gain words of the SMP
@@ -932,6 +937,7 @@ impl PianoLayer {
             firmware_timbre_gain: false,
             firmware_bus_scale: false,
             receiver_chain_scale: false,
+            smp_ring_scale: false,
             firmware_layer_law: true,
             sample_interp: SampleInterp::default(),
             kernel: SmpKernel::shared(),
@@ -1545,11 +1551,15 @@ impl PianoLayer {
                 v.slew.set_rate(1.0 - loop_x);
             }
 
-            let sample_scale = downstream::voice_scale(
-                v.stroke_idx.is_some(),
-                self.firmware_bus_scale,
-                self.receiver_chain_scale,
-            );
+            let sample_scale = if self.smp_ring_scale && v.stroke_idx.is_some() {
+                downstream::SMP_RING_SAMPLE_SCALE
+            } else {
+                downstream::voice_scale(
+                    v.stroke_idx.is_some(),
+                    self.firmware_bus_scale,
+                    self.receiver_chain_scale,
+                )
+            };
             let voice_gain = v.amp * v.env * v.gain * sample_scale;
             let (slew_l, slew_r) = if v.slew.is_active() {
                 if v.releasing {

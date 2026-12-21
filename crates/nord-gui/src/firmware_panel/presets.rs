@@ -60,6 +60,7 @@ pub fn copy_engine(dst: &mut FirmwareOptions, src: &FirmwareOptions, engine: Eng
             dst.piano_pedal_restrike = src.piano_pedal_restrike;
             dst.piano_slew = src.piano_slew;
             dst.piano_chain_scale = src.piano_chain_scale;
+            dst.piano_smp_ring = src.piano_smp_ring;
             dst.piano_layer_law = src.piano_layer_law;
         }
         Engine::Synth => {

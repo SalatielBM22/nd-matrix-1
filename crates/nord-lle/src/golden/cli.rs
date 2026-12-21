@@ -153,6 +153,9 @@ const LATE_PASS: u64 = 2;
 
 pub fn run(args: &[String], out: &mut String) -> Result<bool, String> {
     let a = parse(args)?;
+    if a.mode == Mode::Write && super::keys_inject::is_set() {
+        return Err("NS4_LLE_KEYS is set: --write would pin a non-default key script; use --check (it prints the digests) or unset it".into());
+    }
     let world: Box<dyn World> = match &a.dir {
         Some(d) if !a.synthetic => Box::new(FirmwareWorld::open(d)?),
         _ => Box::new(SynthWorld),

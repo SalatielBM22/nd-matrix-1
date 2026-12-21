@@ -104,8 +104,11 @@ pub fn run_engine(
         e.bind_smp(npno)
             .map_err(|f| format!("{}: smp flash: {f}", sc.name))?;
     }
-    let scripted =
-        super::keys_inject::replace(world.events(sc, ticks), &super::keys_inject::from_env()?);
+    let keys = super::keys_inject::from_env()?;
+    for w in super::keys_inject::late_warnings(&keys, ticks) {
+        eprintln!("{}: {w}", sc.name);
+    }
+    let scripted = super::keys_inject::replace(world.events(sc, ticks), &keys);
     let mut events = super::cc_inject::merge(scripted, &super::cc_inject::from_env()?)
         .into_iter()
         .peekable();

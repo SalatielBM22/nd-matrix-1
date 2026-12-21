@@ -327,4 +327,34 @@ mod tests {
         // a scenario without notes gets no pedal
         assert!(find("idle").unwrap().with_sustain().events(800).is_empty());
     }
+
+    #[test]
+    fn the_default_script_is_velocity_100_on_at_an_eighth_off_at_five_eighths() {
+        // the NS4_LLE_KEYS default-equivalence claim (`60:100:ticks/8:5*ticks/8`)
+        let sc = find("pno-key").unwrap().with_notes(&[60]);
+        let ev = sc.events(3000);
+        assert_eq!(ev.len(), 2);
+        assert_eq!(
+            ev[0],
+            (
+                375,
+                LleEvent::NoteOn {
+                    channel: 0,
+                    note: 60,
+                    velocity: 100
+                }
+            )
+        );
+        assert_eq!(
+            ev[1],
+            (
+                1875,
+                LleEvent::NoteOff {
+                    channel: 0,
+                    note: 60,
+                    velocity: 0
+                }
+            )
+        );
+    }
 }
