@@ -112,7 +112,7 @@ fn render(
             fx.mod1_rest_frames = opt(args, "--pass-frames", 2usize)?;
             fx.mod1_amount = opt(args, "--amount", 64.0f32)? / 127.0;
             // `--beats B` puts the PUMP on the Master Clock (division `B` beats, `N = 32 / B`) at
-            // `--bpm` (default 120); `--pump-clock-law` runs the PNO accumulator word (D316, D359).
+            // `--bpm` (default 120); `--pump-clock-law` runs the PNO accumulator word (D316, D365).
             let bpm = opt(args, "--bpm", 120.0f32)?;
             fx.mod1_sync_beats = args
                 .iter()

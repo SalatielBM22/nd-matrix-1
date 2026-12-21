@@ -16,10 +16,10 @@ Three modulation-FX gaps that the firmware and the LLE can answer (audio-remaini
 Make the native core match the firmware (offline fidelity), with the LLE and the SHARC oracle as the reference.
 
 ## Acceptance Criteria
-- [x] CHOR 5: cause found with an oracle state dump (f32 against 40-bit registers), fixed behind `--chorus-ext40` with a failing-first test, null -89.5 to -156.7 dB (D359, [fx-chor5-ext40](../docs/research/fx-chor5-ext40.md)).
-- [x] PUMP clock: oracle rate at 60 / 90 / 126 / 150 / 200 BPM equals native `--pump-clock-law` to 0.02 %, 2.1000 Hz at 126 BPM (D360, [pump-clock-oracle](../docs/research/pump-clock-oracle.md)).
+- [x] CHOR 5: cause found with an oracle state dump (f32 against 40-bit registers), fixed behind `--chorus-ext40` with a failing-first test, null -89.5 to -156.7 dB (D365, [fx-chor5-ext40](../docs/research/fx-chor5-ext40.md)).
+- [x] PUMP clock: oracle rate at 60 / 90 / 126 / 150 / 200 BPM equals native `--pump-clock-law` to 0.02 %, 2.1000 Hz at 126 BPM (D366, [pump-clock-oracle](../docs/research/pump-clock-oracle.md)).
 - [ ] PUMP clock: panel tempo edit on the ARM (does `0xC023D7B4` run again, does the ARM write `DM(0xB0164)`): needs the ARM harness, not run in the cloud.
-- [x] Mod 1 laws: 384-program health guard run with the flags on (D361, [mod-fx-laws-guard](../docs/research/mod-fx-laws-guard.md)), flip proposed, not made.
+- [x] Mod 1 laws: 384-program health guard run with the flags on (D367, [mod-fx-laws-guard](../docs/research/mod-fx-laws-guard.md)), flip proposed, not made.
 - [ ] Mod 1 laws: 17-clip `synth_validate.py` mean and ranked program score (need hardware clip media and LLE captures, local session), then the owner's decision.
 - [x] Docs (specs, ROADMAP, OPEN-QUESTIONS, research) and tests in the same change.
 
@@ -27,4 +27,4 @@ Make the native core match the firmware (offline fidelity), with the LLE and the
 Flipping any default; 40-bit twins of the other `fw_pe` ports; ARM tempo-edit capture.
 
 ## Summary of Changes
-`fx/fw_pe40.rs`, `fx/fw_chorus5x.rs` (opt-in 40-bit CHOR variation), `sharc-fxlive --script`, `tools/fx_pump_clock_oracle.py`, `fx_live_native` and `program_sweep` flags, tests, D359 to D361 and research notes.
+`fx/fw_pe40.rs`, `fx/fw_chorus5x.rs` (opt-in 40-bit CHOR variation), `sharc-fxlive --script`, `tools/fx_pump_clock_oracle.py`, `fx_live_native` and `program_sweep` flags, tests, D365 to D367 and research notes.

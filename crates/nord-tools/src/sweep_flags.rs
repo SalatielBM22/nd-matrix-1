@@ -1,5 +1,5 @@
 //! Flags and controller messages of `program_sweep` (D166): `--legacy-arp`, `--legacy-morph`,
-//! `--arp-fw-gate`, `--legacy-fx-rate` (D180), `--legacy-lp24` (D325), `--legacy-synth-resonance` (D223), `--no-synth-ladder-law` (D276), `--mod-fx-laws` / `--pump-clock-law` / `--chorus-ext40` (D359), and the Mod Wheel / Control Pedal / aftertouch values sent before the notes.
+//! `--arp-fw-gate`, `--legacy-fx-rate` (D180), `--legacy-lp24` (D325), `--legacy-synth-resonance` (D223), `--no-synth-ladder-law` (D276), `--mod-fx-laws` / `--pump-clock-law` / `--chorus-ext40` (D365), and the Mod Wheel / Control Pedal / aftertouch values sent before the notes.
 
 use nord_core::midi::MidiEvent;
 use nord_core::render::TimedEvent;
@@ -100,7 +100,7 @@ pub fn apply_legacy_flags(o: &mut FirmwareOptions, args: &[String]) {
     if has("--legacy-lp24") {
         o.fx.lp24 = false;
     }
-    // D359: opt-in modulation FX paths for the D22 / D136 health guard, on in both modes.
+    // D365: opt-in modulation FX paths for the D22 / D136 health guard, on in both modes.
     o.fx.mod_fx_laws |= has("--mod-fx-laws");
     o.fx.pump_clock_law |= has("--pump-clock-law");
     o.fx.chorus_ext40 |= has("--chorus-ext40");

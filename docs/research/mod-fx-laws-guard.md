@@ -11,7 +11,7 @@
 | Run | Flags |
 |---|---|
 | base | none |
-| flags | `--mod-fx-laws --chorus-ext40 --pump-clock-law` (the three opt-ins of D314, D316, D359 together; the sweep flags are new in D359, `sweep_flags.rs`) |
+| flags | `--mod-fx-laws --chorus-ext40 --pump-clock-law` (the three opt-ins of D314, D316, D365 together; the sweep flags are new in D365, `sweep_flags.rs`) |
 
 ```bash
 cargo build --release -p nord-tools --bin program_sweep
@@ -44,7 +44,7 @@ Mode `firmware`: the same, 0 NaN / Inf, 0 new silence, 0 peak > 1.0, 4 programs 
 ## Implications
 
 - The health guard passes with margin: no NaN / Inf, no new silence, no new peak above 1.0, and 317 of 384 programs render with identical statistics.
-- D361 proposes flipping `mod_fx_laws` (the laws are VERIFIED against the oracle, D314); the flip is the owner's decision and needs the 17-clip mean and the ranked score on a local session first (D22, D136). No default was flipped.
+- D367 proposes flipping `mod_fx_laws` (the laws are VERIFIED against the oracle, D314); the flip is the owner's decision and needs the 17-clip mean and the ranked score on a local session first (D22, D136). No default was flipped.
 
 ## Follow-ups
 
