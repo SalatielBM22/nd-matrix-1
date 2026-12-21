@@ -383,12 +383,12 @@ impl AudioBus {
         (0..ticks).try_for_each(|_| self.run_tick())
     }
 
-    /// The nodes, for inspection after a run.
     /// Installs (or removes) the pass observer.
     pub fn set_pass_hook(&mut self, hook: Option<Box<dyn PassHook>>) {
         self.hook = hook;
     }
 
+    /// The nodes, for inspection after a run.
     pub fn nodes_mut(&mut self) -> &mut [Box<dyn BusNode>] {
         &mut self.nodes
     }

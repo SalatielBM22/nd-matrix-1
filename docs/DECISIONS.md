@@ -3819,13 +3819,6 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** Allows live Rust `Arm0` boots to reproduce firmware boot recall (including program-specific synth words and the 290 SY / 1,540 SMP boot messages) directly from `arm/eeprom.bin` without a per-program Python capture log, while preserving every existing default digest and render.
 - **Alternatives:** Enable `capture_real_ports()` unconditionally (changes every default digest and conflicts with callers that replay `--boot-log`); keep relying only on per-program Python `boot_log.jsonl` captures (slower, brittle across programs).
 - **Impact:** `crates/nord-lle/src/boot_ports.rs`, `crates/nord-lle/src/arm.rs`, `crates/nord-tools/src/bin/lle_engine_run.rs`, `crates/nord-tools/src/bin/lle_engine_run/boot.rs`, [lle-boot-recall-ports](research/lle-boot-recall-ports.md), [lle-engine](specs/lle-engine.md), [ROADMAP](ROADMAP.md), `.beans/ns4-jurj`. Default audio output and golden digests are unchanged.
-- **Status:** accepted (renumber on merge; `D358` highest in open PRs at 2026-12-21). No default or native-core changes.
-- **Decided by:** research task (SHARC peripheral probes follow-up).
-- **Context:** `periph/dma.rs` kept the descriptor word count `1 + NDSIZE` and the list flow as ASSUMED; [sharc-periph-probes-21573](research/sharc-periph-probes-21573.md) left the descriptor-list run and the peek-port fetch timing unmeasured.
-- **Decision:** Probes P4c and P6b added to `gen_periph_probe.py`. P4c: in list mode the fetch reads `1 + NDSIZE` words (`DSCPTR_CUR` ends at `+4 (1 + NDSIZE)`; the fifth word reaches `XMOD` only at `NDSIZE = 4`), a single-descriptor unit copies, keeps `CFG.EN`, and the descriptor's `INT` sets `STAT.IRQDONE`. The `dma.rs` rule is tagged EMPIRICAL (sibling chip functional model, never VERIFIED for the 21571). A unit whose descriptor carries a further list flow does not run on the simulator (artefact or unmodelled, not copied into the model). P6b (descriptor fetch before or after the trigger): inconclusive, the simulator ignores `TWAIT` in a fetched descriptor and the RX unit did not write the slot.
-- **Why:** Only the register-level behaviour the simulator actually models is promoted; anything it ignores stays ASSUMED.
-- **Alternatives:** Tag the chain behaviour from the manual (rejected: no reproducible check).
-- **Impact:** Probe generator, committed dump, tests, doc tags only; `render_hash` unchanged.
 
 ### D373. Opt-in window reads and per-pass delivery for the core aliases
 
