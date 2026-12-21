@@ -22,7 +22,7 @@ def test_pokes_text_is_the_dm_poke_format_repeated_per_tick():
 
 
 def test_pokes_land_after_the_arm_post_and_before_the_key():
-    # ARM posts at tick 322 and the key is down at 12000 / 8 = 1500 (D395 note, trace)
+    # ARM posts at tick 322 and the key is down at 12000 / 8 = 1500 (D396 note, trace)
     assert all(322 < t < 1500 for t in p.POKE_TICKS)
 
 

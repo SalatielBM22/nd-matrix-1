@@ -1,6 +1,6 @@
 """Lane-side test of the Farfisa register words: poke reference values into the LLE lane.
 
-D395 / `docs/research/organ-farfisa-register-words.md`. The Farfisa lane level follows the register
+D396 / `docs/research/organ-farfisa-register-words.md`. The Farfisa lane level follows the register
 (drawbars and tabs) through ARM words posted once to PNO core 1 `DM`, before the key. This tool
 runs the LLE lane (`lle_golden --scenario pno-key`, Leslie-chain install as in
 `organ_level_census.py`) with `NS4_LLE_DM_POKE` writing the *reference* program's values of one word

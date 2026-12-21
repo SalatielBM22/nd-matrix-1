@@ -72,7 +72,7 @@ Farfisa (full table in the JSON; delta = native default bus minus LLE, swell rem
 
 ## Follow-ups
 
-**Update (D395, [organ-farfisa-register-words](organ-farfisa-register-words.md)):** follow-up 1 is partly done: lane-side pokes show the 15 tab, `0xC2D5A` and `0xC2D76` words carry the lane's register dependence and the `0xC2C2C` block does not; follow-up 2 is done: organ-only native Pipe is 5.0 dB under the lane (`ns4 store-program --organ-only`).
+**Update (D396, [organ-farfisa-register-words](organ-farfisa-register-words.md)):** follow-up 1 is partly done: lane-side pokes show the 15 tab, `0xC2D5A` and `0xC2D76` words carry the lane's register dependence and the `0xC2C2C` block does not; follow-up 2 is done: organ-only native Pipe is 5.0 dB under the lane (`ns4 store-program --organ-only`).
 
 1. Farfisa: decode the tab words (ARM writer, value per tab and per drawbar) from the posts of the 10 programs; then a native tab stage, opt-in, scored on this grid.
 2. Pipe: the organ-only gap is open by design in this PR. Add an organ-only native render option (silence piano and synth layers) and redo the four sounding programs; then the weight scale.

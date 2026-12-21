@@ -1,4 +1,4 @@
-"""Pins the committed poke grid and organ-only Pipe rows (D395)."""
+"""Pins the committed poke grid and organ-only Pipe rows (D396)."""
 
 import json
 from pathlib import Path
@@ -41,9 +41,10 @@ def test_all_21_words_make_every_variant_lane_equal_to_the_all_stops_lane():
     assert s["REST"]["family_dev_max"] < 2.2
 
 
-def test_the_block_does_not_carry_the_register_and_the_three_ranges_do():
+def test_the_three_ranges_carry_most_and_the_block_alone_does_not():
     s = POKES["summary"]
     assert s["BLK"]["share_of_all_mean"] < 0.0
+    assert s["REST"]["family_dev_max"] > 0.0  # the block contributes in combination
     assert 0.40 < s["TAB"]["share_of_all_mean"] < 0.50
     assert 0.85 < s["REST"]["share_of_all_mean"] < 0.90
     assert s["ALL"]["share_of_all_mean"] == 1.0
