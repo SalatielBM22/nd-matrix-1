@@ -405,9 +405,15 @@ impl FirmwareWorld {
         Ok(Built { arm, chips, routes })
     }
 
-    /// Like [`World::fingerprint`], with `NS4_LLE_SY_LAYERS` passed explicitly so unit tests do
-    /// not mutate process-global environment variables.
-    pub(crate) fn fingerprint_with_sy_layers(&self, sc: &Scenario, sy_layers: bool) -> u64 {
+    /// Like [`World::fingerprint`], with `NS4_LLE_SY_LAYERS` and `boot_ports` passed explicitly
+    /// so unit tests do not mutate process-global environment variables.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub(crate) fn fingerprint_with_flags(
+        &self,
+        sc: &Scenario,
+        sy_layers: bool,
+        boot_ports: bool,
+    ) -> u64 {
         let arm = self.images.arm.as_ref();
         let mut parts: Vec<&[u8]> = vec![];
         if let Some(a) = arm {
@@ -470,6 +476,10 @@ impl FirmwareWorld {
             // a pin made with SY layer B/C routing is not comparable with one made without it
             parts.push(b"sy layers");
         }
+        if boot_ports {
+            // a pin made with live boot-recall port capture differs from a boot-log replay pin
+            parts.push(b"boot_ports");
+        }
         parts.push(b"boot_log");
         parts.push(self.boot_log.as_deref().unwrap_or(&[]));
         for (i, b) in self.chips(sc) {
@@ -492,7 +502,12 @@ impl World for FirmwareWorld {
     }
 
     fn fingerprint(&self, sc: &Scenario) -> u64 {
-        self.fingerprint_with_sy_layers(sc, nord_sharc::runner::lle_system::sy_layers_enabled())
+        // Golden worlds always use Arm0::boot (independent of NS4_LLE_BOOT_PORTS), so boot_ports is false.
+        self.fingerprint_with_flags(
+            sc,
+            nord_sharc::runner::lle_system::sy_layers_enabled(),
+            false,
+        )
     }
 
     fn build(&self, sc: &Scenario) -> Result<Built, String> {
@@ -712,16 +727,30 @@ mod tests {
     }
 
     #[test]
-    fn sy_layers_changes_the_firmware_fingerprint() {
+    fn sy_layers_and_boot_ports_change_the_firmware_fingerprint() {
         use crate::golden::scenario::find;
         let dir = fake_dir("sylayers");
         let w = FirmwareWorld::open(&dir).unwrap();
         let _ = std::fs::remove_dir_all(&dir);
         let sc = find("sy-key").unwrap();
         assert_ne!(
-            w.fingerprint_with_sy_layers(sc, false),
-            w.fingerprint_with_sy_layers(sc, true),
+            w.fingerprint_with_flags(sc, false, false),
+            w.fingerprint_with_flags(sc, true, false),
             "a pin made with SY layer B/C routing must not match one made without it"
+        );
+        assert_ne!(
+            w.fingerprint_with_flags(sc, false, false),
+            w.fingerprint_with_flags(sc, false, true),
+            "a pin made with boot_ports must not match one made without it"
+        );
+        assert_eq!(
+            w.fingerprint(sc),
+            w.fingerprint_with_flags(
+                sc,
+                nord_sharc::runner::lle_system::sy_layers_enabled(),
+                false
+            ),
+            "FirmwareWorld::fingerprint must stay independent of NS4_LLE_BOOT_PORTS"
         );
     }
 }
