@@ -155,16 +155,16 @@ def test_job_markers_are_per_tag_and_the_old_done_never_covers_tap(tmp_path):
     assert p.job_done(tmp_path, "tap")
 
 
-def test_a_native_wav_is_reused_only_when_newer_than_its_inputs(tmp_path):
-    import os
-
-    dep, out = tmp_path / "ns4", tmp_path / "n.wav"
-    dep.write_text("x")
-    assert not p.native_current(out, [dep])
+def test_a_native_wav_is_reused_only_for_the_same_renderer_and_backup(tmp_path):
+    ns4, bk, out = tmp_path / "ns4", tmp_path / "bank.ns4b", tmp_path / "n.wav"
+    ns4.write_text("x")
+    bk.write_text("bank one")
+    deps = [ns4, bk]
+    assert not p.native_current(out, deps)
     out.write_text("w")
-    os.utime(dep, (1000, 1000))
-    os.utime(out, (2000, 2000))
-    assert p.native_current(out, [dep])
-    os.utime(dep, (3000, 3000))
-    assert not p.native_current(out, [dep])
-    assert not p.native_current(out, [tmp_path / "missing"])
+    assert not p.native_current(out, deps), "no stamp yet"
+    out.with_suffix(".src").write_text(p.native_stamp(deps))
+    assert p.native_current(out, deps)
+    bk.write_text("another, older bank")
+    assert not p.native_current(out, deps), "same name, different backup"
+    assert not p.native_current(out, [ns4, tmp_path / "missing"])

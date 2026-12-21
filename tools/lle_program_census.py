@@ -157,12 +157,22 @@ def job_done(world: Path, tag: str) -> bool:
     return (world / f"done_{tag}").exists() or (tag != "tap" and (world / "done").exists())
 
 
+def native_stamp(deps: list[Path]) -> str:
+    """Identity of the renderer and the backup a native WAV comes from: path, size and mtime."""
+    parts = []
+    for d in deps:
+        st = d.stat()
+        parts.append(f"{d.resolve()}:{st.st_size}:{st.st_mtime_ns}")
+    return "\n".join(parts)
+
+
 def native_current(out: Path, deps: list[Path]) -> bool:
-    """A native WAV is reused only when it is newer than the renderer and the backup it came
-    from, so a rebuilt `ns4` or another bank re-renders both sides."""
-    if not out.exists():
+    """A native WAV is reused only when its `.src` stamp equals the stamp of this run's `ns4`
+    and backup, so a rebuilt `ns4` or another bank re-renders both sides."""
+    stamp = out.with_suffix(".src")
+    if not out.exists() or not stamp.exists() or not all(d.exists() for d in deps):
         return False
-    return all(d.exists() and out.stat().st_mtime >= d.stat().st_mtime for d in deps)
+    return stamp.read_text() == native_stamp(deps)
 
 
 def run_program(args: argparse.Namespace, prog: dict) -> None:
@@ -204,7 +214,10 @@ def run_program(args: argparse.Namespace, prog: dict) -> None:
         if native_current(out, deps):
             continue
         cmd = c.native_render_command(args.bin, lane, args.backup, out, flags)
+        out.with_suffix(".src").unlink(missing_ok=True)
         subprocess.run(cmd, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if out.exists():
+            out.with_suffix(".src").write_text(native_stamp(deps))
     for _, tag in jobs:
         (world / f"done_{tag}").write_text("ok\n")
 
