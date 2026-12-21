@@ -81,3 +81,55 @@ def test_segment_stable_frames_detects_small_text_change_without_drift():
     edit = np.concatenate([base[:5], base[5:].copy()])
     edit[5:, 5:15, 5:30] = 255  # ~ 12 % of pixels change (a text edit)
     assert vr.segment_stable_frames(edit, 1.0, min_len_s=2.0) == [(0.0, 5.0), (5.0, 10.0)]
+
+
+def test_geometry_presets_cover_both_keyboards():
+    compact = kv.build_keys_geo(kv.GEOMETRIES["compact73_overhead"])
+    assert len(compact) == 73 and compact[0].midi == 28 and compact[-1].midi == 100
+    legacy = {k.midi: k for k in kv.build_keys()}
+    # the preset white keys sit on the legacy white keys. The legacy table labels every B one
+    # semitone low (34 for 35): its step tuple is (1, 2, 2, 1, 2, 2, 2), the right one is
+    # (1, 2, 2, 2, 1, 2, 2). Found while measuring the detector (see docs/research).
+    for k in compact:
+        if k.is_black:
+            continue
+        legacy_midi = k.midi - 1 if k.midi % 12 == 11 else k.midi
+        assert abs(k.x_center - legacy[legacy_midi].x_center) < 1e-6, k.midi
+    ha88 = kv.build_keys_geo(kv.GEOMETRIES["ha88_overhead"])
+    by_midi = {k.midi: k for k in ha88}
+    # C#1 = MIDI 25 at x = 52 px of 1920 and a 292 px octave (measured, see Geometry comment)
+    assert abs(by_midi[25].x_center * 1920 - 52.0) < 1.5
+    assert abs((by_midi[37].x_center - by_midi[25].x_center) * 1920 - 292.0) < 0.5
+    assert (min(by_midi), max(by_midi)) == (23, 100)  # frame cut at both ends
+
+
+def test_measured_black_offsets_differ_from_boundary_layout():
+    geo = kv.GEOMETRIES["ha88_overhead"]
+    keys = {k.midi: k for k in kv.build_keys_geo(geo)}
+    d_white = keys[62].x_center  # D4
+    c_sharp = keys[61].x_center
+    assert c_sharp < d_white - 0.1 * geo.wk  # C# sits left of the C|D boundary + half white key
+
+
+def test_front_affine_moves_white_keys_only():
+    base = kv.GEOMETRIES["ha88_overhead"]
+    from dataclasses import replace
+
+    moved = replace(base, front_affine=(1.0, 0.01))
+    a = {k.midi: k for k in kv.build_keys_geo(base)}
+    b = {k.midi: k for k in kv.build_keys_geo(moved)}
+    assert abs(b[60].x_center - a[60].x_center - 0.01) < 1e-9  # white
+    assert b[61].x_center == a[61].x_center  # black keys stay on the top fit
+
+
+def test_unwarp_x_follows_the_tilt_only_below_the_black_keys():
+    from dataclasses import replace
+
+    base = kv.GEOMETRIES["ha88_overhead"]
+    geo = replace(base, front_warp=(0.6, 1.0, 0.0, 0.9, 1.0, 0.03))  # shift grows with y
+    assert kv.unwarp_x(base, 0.5, 0.8) == 0.5  # no warp: identity
+    assert kv.unwarp_x(geo, 0.5, 0.2) == 0.5  # black-key zone: unchanged
+    assert abs(kv.unwarp_x(geo, 0.5, 0.6) - 0.5) < 1e-12  # top band: shift 0
+    assert abs(kv.unwarp_x(geo, 0.53, 0.9) - 0.5) < 1e-12  # lower band: shift 0.03 removed
+    assert abs(kv.unwarp_x(geo, 0.515, 0.75) - 0.5) < 1e-12  # halfway: shift 0.015
+    assert abs(kv.unwarp_x(geo, 0.53, 1.0) - 0.5) < 1e-12  # clamped beyond the lower band
