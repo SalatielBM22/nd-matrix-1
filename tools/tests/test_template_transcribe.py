@@ -156,7 +156,7 @@ def test_nuisance_columns_are_unit_norm_and_not_notes():
     doc = tt.transcribe(
         noise + render([{"midi": 60, "onset_s": 0.5, "offset_s": 3.0}], 4.0), SR, w, 48, cfg
     )
-    assert {e["midi"] for e in doc["events"]} <= {60, 48 + 12, 72}  # noise does not become notes
+    assert {e["midi"] for e in doc["events"]} <= {60, 72}  # noise does not become notes
     assert any(e["midi"] == 60 for e in doc["events"])
 
 
@@ -178,3 +178,13 @@ def test_templates_roundtrip_keeps_config_and_rate(tmp_path, templates):
     old = tmp_path / "old.npz"
     np.savez(old, w=templates, lo=48)
     assert tt.load_config(old) == tt.ORGAN and tt.load_rate(old) == 48000
+
+
+def test_resample_lets_a_44k_clip_use_48k_templates():
+    ev = tt.template_events(48, 72)
+    w = tt.build_templates(render(ev, ev[-1]["offset_s"] + 0.5), SR, ev)
+    sr44 = 44100
+    t = np.arange(3 * sr44) / sr44
+    x = sum(a * np.sin(2 * np.pi * 261.63 * (k + 1) * t) for k, a in enumerate(WEIGHTS))
+    doc = tt.transcribe(tt.resample(x, sr44, SR), SR, w, 48)
+    assert any(e["midi"] == 60 for e in doc["events"])
