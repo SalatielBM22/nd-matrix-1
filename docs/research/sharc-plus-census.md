@@ -129,3 +129,7 @@ python dxe2fixture.py OUT/cens21.dxe FIX.txt --code 1c0abe 1c0d90 --data 9047b 9
 python census_diff.py IMG OUT/cens21.dxe FIX.txt --work WORK --target 21571 --jobs 14      # add --resume after an interruption
 ```
 Run of 2026-11-29: Windows 11, 32 logical CPUs, 32 GB RAM, 14 shards; scratch under `C:\tmp\census21571` (git-ignored by location; `report.txt` there has all 88 shapes).
+
+## Rerun 2026-12-21 (after the fixes): 0 of 49,710 cases differ
+
+Checked: 2026-12-21. Same procedure as Reproduce below (CCES 2.12.1 ADSP-21571 simulator, 14 shards, about 25 min for the simulator side; scratch `C:\tmp\census21571_rerun`; the model side needs `RUSTUP_TOOLCHAIN=1.100.0`). Case list 8,285 instructions, 49,710 cases (the 12 harness-artefact cases of groups 4 and 5 are excluded by `census_diff.py`). Result: **0 differing cases, 0 shapes**; the committed `census21_report.txt` (320 cases, 88 shapes) was the run before the SHARC+ fixes and is replaced by this one. The 2 open MR2F cases belong to the 21489 census ([sharc-census-diff](sharc-census-diff.md)); the 21571 run has no MR2F difference.
