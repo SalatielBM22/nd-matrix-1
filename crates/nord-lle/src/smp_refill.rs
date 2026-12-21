@@ -15,11 +15,10 @@ use std::collections::BTreeMap;
 pub const CNSP_BASE: u32 = 0x2C;
 /// Stroke table offset, record size, channel count and stroke count offsets in a `.npno`.
 ///
-/// ASSUMED: copied from `tools/arm_smp_flash.py`, which was checked on 4 files. The check proves
-/// the Python port, not these offsets for every `.npno`, and no test here reads a real `.npno`
-/// (tests use [`tests::fake_npno`], which is laid out from these same constants). Confirm by
-/// running `parse_strokes` over the user's `.npno` files and comparing the stroke count with the
-/// file's own directory.
+/// VERIFIED on 38/38 `.npno` files in `NS4_FACTORY_BACKUP` (`Nord Stage 4 Factory Restore RevK
+/// v1.66.ns4b`) by `uv run python tools/check_npno_strokes.py` (`files=38 max_strokes=2196
+/// total_strokes=20008 grid_aligned=20008 non_monotonic=0 oob=0 bad_ch=0`;
+/// `docs/research/lle-assumption-audit.md`). Unit tests use synthetic [`tests::fake_npno`].
 pub const STROKE_TABLE: usize = 0x756;
 pub const STROKE_SIZE: usize = 0x76;
 pub const CHANNELS_AT: usize = 0x64A;

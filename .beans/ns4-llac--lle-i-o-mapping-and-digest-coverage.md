@@ -1,11 +1,11 @@
 ---
 # ns4-llac
 title: 'LLE I/O mapping and digest coverage'
-status: todo
+status: in-progress
 type: task
 priority: normal
 created_at: 2026-11-28T19:41:19Z
-updated_at: 2026-11-28T19:41:19Z
+updated_at: 2026-12-20T22:20:00Z
 parent: ns4-lle1
 ---
 
@@ -28,6 +28,9 @@ No `ASSUMED` tag is left on a constant the LLE output depends on where firmware,
 
 ## Progress 2026-12-05
 Second item and its unit test done (pedals only; the digest window, control id table and OLED / LED items are untouched). Still open for the pedals: the jack path, Foot Switch A / B, CC 114 (OQ52), and the live wiring must reduce the sustain depth to 0 / 64 / 127 (`ns4-lle6`).
+
+## Progress 2026-12-20
+Pinned the A22 digest-window gap with `crates/nord-lle/tests/assumption_cross_checks.rs::core_digest_covers_dm_hash_but_not_sdram_window` (mutating `SDRAM_BASE` does not alter `core_digest`). Changing `core_digest` and regenerating golden digests is left for a dedicated PR.
 
 ## Out of Scope
 The GUI. Wiring panel events into ARM0 (`ns4-lle6`).
