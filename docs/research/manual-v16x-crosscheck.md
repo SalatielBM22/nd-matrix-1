@@ -6,7 +6,7 @@
 
 ## 1. Result in one paragraph
 
-The core already implements almost everything the manual lists, and most items cite the manual page in code. The manual is thin on numbers (it gives almost no BPM, time, frequency or dB values for effects), so most "differences" are not contradictions but values the manual leaves open. Real gaps that can change audio: **Clav TIMBRE has no engine (7 pickup-EQ combinations)**, **Amp VARIATION has no DSP in the native path**, **Piano UNISON uses a fixed detune instead of neighbouring-key voices**, **Dyn Comp / String Res / Soft Release / Pedal Noise are not disabled for incompatible pianos**. One documentation error: [OQ65](../OPEN-QUESTIONS.md) says the manual gives 30..300 BPM, but v1.6X gives no Master Clock range at all.
+The core already implements almost everything the manual lists, and most items cite the manual page in code. The manual is thin on numbers (it gives almost no BPM, time, frequency or dB values for effects), so most "differences" are not contradictions but values the manual leaves open. Real gaps that can change audio: **Clav TIMBRE has no engine (7 pickup-EQ combinations)**, **Piano UNISON uses a fixed detune instead of neighbouring-key voices**, **Dyn Comp / String Res / Soft Release / Pedal Noise are not disabled for incompatible pianos**. One documentation error: [OQ65](../OPEN-QUESTIONS.md) says the manual gives 30..300 BPM, but v1.6X gives no Master Clock range at all.
 
 ## 2. Facts extracted from the manual (audio relevant)
 
@@ -57,13 +57,13 @@ Likelihood: how probable the difference changes the sound of a typical affected 
 | # | Manual (page) | Core (file) | Difference | Likelihood | Action |
 |---|---|---|---|---|---|
 | D1 | Clav TIMBRE is 7 pickup-EQ combinations, separate from the piano set (p.26) | `piano.rs` `PianoTimbre` has Off, Soft, Mid, Bright, Dyno1, Dyno2; `piano/timbre_gain.rs` `raw_of` collapses the Clav masks 6 and 7 to Bright; `docs/specs/piano-engine.md` s4 says "no Clav timbre yet"; the GUI keeps `clav_timbre` bits as UI only (`nord-gui/.../ui_state/piano.rs`) | Every Clav program with a non-zero Timbre plays with an acoustic-piano contour or none | H for Clav/Harpsichord programs with Timbre set | Bean `ns4-cl4v` |
-| D2 | Amp VARIATION changes Twin (less treble boost, other mids), JC (less treble) and Small (even smaller amp) (p.51) | `fx/mod.rs` `amp_variation` is stored, "not yet modelled, ASSUMED no DSP difference" | Type I and Type II sound identical in the native default (the firmware amp, opt-in `FirmwareFx::amp`, has 6 types) | M-H on programs that store Type II (one in two amp programs) | Bean `ns4-am9v` |
+| D2 | Amp VARIATION changes Twin, JC and Small (p.51) | `fx/amp_eq.rs` selects distinct firmware types (`fw_amp_types::type_for`) or native cabinet coefficients by `amp_variation`; test `test_cabinet_variation_switch_redesigns_filters` (`fx/tests_chain.rs`) | none: implemented (the stale doc comment at `fx/mod.rs:332` still says "not modelled"; the code is the source of truth) | n/a | withdrawn after review |
 | D3 | Piano UNISON adds transposed voices from neighbouring keys, a stereo effect; level 3 detunes most (p.26) | `piano.rs` unison: fixed symmetric detune 3.5 / 7.0 / 11.5 cents on the same key | Mechanism differs; stereo width and beating are not the same | M on EP and acoustic programs with Unison on | Bean `ns4-pn7u`, OQ73 |
 | D4 | Dyn Comp works with v6 pianos only; String Res is off for Sml and EP; Pedal Noise and Soft Release have per-type limits (p.25-26) | `piano.rs`: `dyn_comp`, `string_resonance_enabled`, `soft_release` apply to every piano; no version or size check | A stored Dyn Comp on an older or incompatible piano is audible in the core but silent on the instrument | M (depends on the library mix) | Bean `ns4-pn7u` |
 | D5 | Soft Release on an EP strongly damps the release; on acoustics lengthens it (p.25) | `piano.rs:1137` one scale (0.45 vs 0.30) for all types | EP release not damped | L-M | Bean `ns4-pn7u` |
 | D6 | Delay Master Clock has swing (S) steps (p.51) | `fx/tables.rs` uses x8/7 as a placeholder (ASSUMED); `fx/fw_delay_sync.rs` carries the firmware lengths for S entries | Swing taps land at a different time in the native table | L (swing is rare) | OQ72 |
 | D7 | Arp RANGE: "up to 4 octaves in 1/3-octave steps" (p.17) and "2 octaves and a fifth" example, 0 = played notes (p.35) | `synth/arp_order.rs`: 4 semitones per third (ASSUMED), 10 detents, the manual's own example does not fit | Top note of fractional ranges may be off by a few semitones | L-M on fractional ranges | OQ71 (already ASSUMED in code) |
-| D8 | Master Clock: no tempo range given (p.39-40) | three clamps: `fx/types.rs` 30..300, `fx/fw_delay_sync.rs` 30..240, `synth/arp_rate.rs` 16..1200 | OQ65 attributes 30..300 to the manual: not in v1.6X. Only matters above 240 BPM or below 30 | L | Fix OQ65 wording, no code change |
+| D8 | Master Clock: no tempo range given (p.39-40) | Master Clock clamps: `fx/types.rs` 30..300, firmware-synced delay `fx/fw_delay_sync.rs` 30..240 (the Synth's own RATE dial, `synth/arp_rate.rs` 16..1200, is a separate control) | OQ65 attributes 30..300 to the manual: not in v1.6X. Only matters above 240 BPM or below 30 | L | Fix OQ65 wording, no code change |
 | D9 | Sample Vibrato Rate and Amount range come from the sample (p.37) | `synth/sample_preset.rs`: one stand-in 5.5 Hz and one amount law | Already tracked in `synth-engine.md` (ASSUMED); PR 977 reworks the preset | M for sample programs | none here |
 
 ## 4. Checked and consistent (no action)
@@ -72,12 +72,12 @@ Effect type lists and counts (Mod 1 six, Mod 2 six, Delay filters and feedback e
 
 ## 5. Implications
 
-- D1 to D4 are real audio gaps and are filed as beans; none is a trivial constant, so no code was changed.
+- D1, D3 and D4 are real audio gaps and are filed as beans; none is a trivial constant, so no code was changed.
 - The manual cannot settle numeric laws (EQ curves of the Clav rockers, amp variations, unison detune). The LLE or the firmware must: the firmware values of `kEq` for Clav and `kAmpTypeNew` 1..6 are the candidates ([fx-type-map](fx-type-map.md) s8, [piano-timbre-gain](piano-timbre-gain.md)).
 - OQ65 should not cite the manual for a BPM range.
 
 ## 6. Follow-ups
 
-- Beans: `ns4-cl4v` (Clav TIMBRE), `ns4-am9v` (Amp VARIATION), `ns4-pn7u` (Piano feature gating and Unison).
-- Open questions OQ71 to OQ75 in `docs/OPEN-QUESTIONS.md` (renumber on merge).
+- Beans: `ns4-cl4v` (Clav TIMBRE), `ns4-pn7u` (Piano feature gating and Unison).
+- Open questions OQ71 to OQ74 in `docs/OPEN-QUESTIONS.md` (renumber on merge).
 - Re-run this cross-check when a manual newer than Edition N appears.
