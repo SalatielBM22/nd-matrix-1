@@ -65,5 +65,7 @@ The laws change the Mod 1 `RM` and `A-WAH` rate words (128-entry table, `(v / 25
 
 ## Follow-ups
 
+0. `data/firmware-parity-audit.json` keeps its `fx_mod_fx_laws` entry: it is the recorded measurement of the opt-in run (384 programs, 8 moved, max 0.375 dB), not a list of current variants; the `parity_variants.rs` entry is removed because the laws are the default now.
+
 1. Hardware clips for ENS, SPIN, RM and A-WAH programs (none exists; the only one in the 17 is `mega_line`).
 2. `--chorus-ext40` (D365) and `--pump-clock-law` (D316) stay opt-in; they are separate decisions.
