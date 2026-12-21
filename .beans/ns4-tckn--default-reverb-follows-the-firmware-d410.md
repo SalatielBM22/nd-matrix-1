@@ -1,6 +1,6 @@
 ---
 # ns4-tckn
-title: Firmware reverb: rate match, oracle comparison and the default flip (D410)
+title: "Firmware reverb: rate match, oracle comparison and the default flip (D410)"
 status: completed
 type: task
 created_at: 2026-12-21T01:42:13Z
@@ -23,7 +23,7 @@ Make the core match the firmware and hardware, with the LLE (ARM + SHARC) as the
 - [x] Spec, D410, OQ34, ROADMAP updated.
 
 ## Out of Scope
-Hardware tail clip; a direct LLE impulse render; real-time cost work (TD-14); the plugin's `Reverb Mix` default; organ / piano / synth engine changes.
+Hardware tail clip; a direct LLE impulse render; real-time cost work (TD-14); organ / piano / synth engine changes.
 
 ## Summary of Changes
 `fx/mod.rs`, `fx/reverb.rs` (rate match of the reverb routines), `nord-tools` `reverb_default_check` and `reverb_default_ab`, tests, D410, [reverb-default-fw](docs/research/reverb-default-fw.md). The default render of every program with a reverb changes (D410 flip); `--legacy-reverb` restores the engine FDN.
