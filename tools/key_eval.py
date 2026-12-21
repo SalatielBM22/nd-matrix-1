@@ -25,6 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # `python -I` drops th
 
 import audio_notes  # noqa: E402
 import key_frames  # noqa: E402
+import key_press  # noqa: E402
 import key_support  # noqa: E402
 import key_truth  # noqa: E402
 import key_vision  # noqa: E402
@@ -197,7 +198,47 @@ def variant_onset(
     return _as_event_dicts(events, support, video_ref.VIDEO_SUPPORT_MIN)
 
 
+PRESS_TAU = 1.0  # ASSUMED: luminance units (0..255) the key must darken after the onset
+
+
+def variant_press(
+    ctx: WindowContext, tau: float = PRESS_TAU, fps: float = ONSET_FPS
+) -> list[dict[str, Any]]:
+    """Onset-window fingertip support AND the audio pitch's key darkens after the onset."""
+    events = ctx.audio_events()
+    g = ctx.geometry
+    keys = key_vision.build_keys_geo(g)
+    times: list[float] = []
+    lums: list[np.ndarray] = []
+    frees: list[np.ndarray] = []
+    cands: list[set[int]] = []
+    regions = None
+    for t, rgb in key_frames.iter_frames(ctx.media, ctx.clip_start, ctx.clip_duration, fps, g.crop):
+        if regions is None:
+            h, w = rgb.shape[:2]
+            regions = key_press.key_regions(keys, h, w, g.black_bottom, g.panel_strip)
+        skin = key_vision.skin_mask(rgb, g.panel_strip)
+        lum, free = key_press.key_features(rgb, regions, skin)
+        times.append(t)
+        lums.append(lum)
+        frees.append(free)
+        cands.append(key_vision.candidate_keys(rgb, keys, g.black_bottom, g.panel_strip))
+    support = key_support.onset_support(events, times, cands, ONSET_PAD_S, tolerance=1)
+    order = list(regions or {})
+    lum_a, free_a = np.array(lums), np.array(frees)
+    out = _as_event_dicts(events, support, video_ref.VIDEO_SUPPORT_MIN)
+    for e, row in zip(events, out, strict=True):
+        delta = None
+        if e.midi in order:
+            i = order.index(e.midi)
+            delta = key_press.press_delta(times, lum_a[:, i], free_a[:, i], e.onset_s)
+        row["press_delta"] = None if delta is None else round(delta, 2)
+        row["confirmed"] = bool(row["confirmed"] and delta is not None and delta <= -tau)
+    return out
+
+
 VARIANTS: dict[str, Variant] = {
+    "press30_geo": variant_press,
     "baseline": variant_baseline,
     "baseline_geo": lambda ctx: variant_baseline(ctx, legacy=False),
     "onset30": lambda ctx: variant_onset(ctx, legacy=True),
