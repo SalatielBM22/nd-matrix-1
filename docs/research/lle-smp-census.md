@@ -114,11 +114,15 @@ python tools/nord_os_urls.py 1.66                                            # c
 target/release/ns4 inspect container.bin --verify --unpack target/fw_unpacked
 python tools/ns4_dsp_images.py target/fw_unpacked/bank0_CODE.bin --out target/dsp
 for p in "0_FX FX" "1_PNO PNO" "2_ORG ORG"; do set -- $p; python tools/ns4_dsp_ldr.py target/dsp/dsp_image_$1.bin --sram target/golden/$2; done
+mkdir -p target/golden/SY target/golden/SMP target/golden/arm
+cp target/fw_unpacked/bank0_CODE.bin target/fw_unpacked/bank0_SRAM.bin target/golden/arm/
 python tools/ns4_dsp_raw.py target/dsp/dsp_image_3_SY1SY2.bin --sram target/golden/SY/core1_sram.bin
 python tools/ns4_dsp_raw.py target/dsp/dsp_image_4_SMP.bin --sram target/golden/SMP/core1_sram.bin
-uv run --with unicorn python tools/arm_bulk_tables.py capture target/fw_unpacked/bank0_CODE.bin target/fw_unpacked/bank0_SRAM.bin --out target/bulk   # boot_log.jsonl
+uv run --with unicorn python tools/arm_bulk_tables.py capture target/fw_unpacked/bank0_CODE.bin target/fw_unpacked/bank0_SRAM.bin --out target/bulk && cp target/bulk/boot_log.jsonl target/golden/   # boot_log.jsonl
 uv run --with unicorn --with capstone python tools/arm_screens.py boot target/fw_unpacked/bank0_CODE.bin target/fw_unpacked/bank0_SRAM.bin --out target/oled/state.bin
 uv run --with unicorn --with capstone python tools/arm_store.py store target/fw_unpacked/bank0_CODE.bin target/fw_unpacked/bank0_SRAM.bin --state target/oled/state.bin --name "Studio Grand" --out target/golden/arm/eeprom.bin
+# stand-in sample for sy-key: the Carina Accordion of the bank (any Sample entry works; numbers are presence only)
+target/release/ns4 backup "$BK" --extract "Accordion_Harm/Carina Accordion 1_PS 4.1.nsmp4" target/golden/arm/sample.nsmp4
 # run and collect (121 programs, 30 to 40 minutes with --jobs 3)
 uv run python tools/lle_smp_census.py run --work W --images target/golden --backup "$BK" --bin target/release \
   --sample target/golden/arm/sample.nsmp4 --ranking docs/research/data/program-ranking.csv \

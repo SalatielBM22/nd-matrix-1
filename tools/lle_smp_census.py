@@ -11,15 +11,18 @@ presence and relative measure, not a parity claim. A sample A program runs in `s
 stand-in sample for every layer. Default OFF: nothing in the plain census changes.
 
     python tools/lle_smp_census.py run --work W --images target/golden --backup BK.ns4b \
-        --bin target/release --ranking docs/research/data/program-ranking.csv \
+        --bin target/release --sample target/golden/arm/sample.nsmp4 \
+        --ranking docs/research/data/program-ranking.csv \
         --causes docs/research/data/lle-silent-causes.csv --only piano,scenario --jobs 3
     python tools/lle_smp_census.py collect --work W \
         --ranking docs/research/data/program-ranking.csv \
         --causes docs/research/data/lle-silent-causes.csv --only piano,scenario \
         --out docs/research/data/lle-smp-census.csv
 
-The 148 MB `.npno` is copied into the world for the run and deleted after it. The CSV holds
-names, statuses and dB numbers only (D20, D128). Provenance: EMPIRICAL (one deterministic run).
+Worlds and native renders live under `W/smp/`, apart from the plain census. A failed child leaves
+no `done` marker, so a rerun retries it. The 148 MB `.npno` is copied into the world for the run
+and deleted after it. The CSV holds names, statuses and dB numbers only (D20, D128).
+Provenance: EMPIRICAL (one deterministic run).
 """
 
 from __future__ import annotations
@@ -59,6 +62,11 @@ COLUMNS = [
 ]
 
 
+def smp_work(work: Path) -> Path:
+    """Own subdirectory of `--work`: worlds, renders and markers stay apart from the plain run."""
+    return work / "smp"
+
+
 def route_of(world: Path) -> dict:
     return json.loads((world / "route.json").read_text())
 
@@ -81,6 +89,8 @@ def run_program(args: argparse.Namespace, prog: dict) -> None:
     d = pe.decode(ns4, pfile)
     layers = lsc.layer_kinds(d, pe.expect(d, 60))
     scenario, reason = routing.scenario_for(layers)
+    if scenario == "sy-key" and args.sample is None:
+        raise SystemExit(f"{prog['entry']}: sy-key needs --sample (stand-in sample)")
     eeprom = mpe.make_image(
         (args.images / "arm" / "eeprom.bin").read_bytes(), pfile.read_bytes(), pfile.stem
     )
@@ -89,32 +99,41 @@ def run_program(args: argparse.Namespace, prog: dict) -> None:
     nat = args.work / "native"
     nat.mkdir(exist_ok=True)
     log = ""
+    failed: list[str] = []
     for v, flags in (("def", []), ("all", ["--firmware-all", "--firmware-routing"])):
         cmd = c.native_render_command(
             args.bin, lane, args.backup, nat / f"{c.stem(prog['entry'])}_{v}.wav", flags
         )
         cp = subprocess.run(cmd, check=False, capture_output=True, text=True)
+        if cp.returncode:
+            failed.append(f"native render {v} exit {cp.returncode}")
         log = log or cp.stdout
     member = routing.piano_member(log) if scenario == "smp-key" else None
     route = {"scenario": scenario, "reason": reason, "piano_member": member, "layers": layers}
     (world / "route.json").write_text(json.dumps(route))
     npno = world / "arm" / "piano.npno"
-    if scenario == "smp-key" and member is not None:
-        subprocess.run(
-            [str(ns4), "backup", args.backup, "--extract", member, str(npno)],
-            check=True,
-            stdout=subprocess.DEVNULL,
-        )
-    if scenario != "smp-key" or member is not None:
-        wav_dir = c.fresh_dir(world / f"wav_{TAG}")
-        cmd = c.golden_command(
-            str(args.bin / "lle_golden"), world, scenario, lane["ticks"], wav_dir
-        )
-        with (world / f"log_{TAG}.txt").open("w") as fh:
+    try:
+        if scenario == "smp-key" and member is not None:
             subprocess.run(
-                cmd, check=False, stdout=fh, stderr=subprocess.STDOUT, env=dict(os.environ)
+                [str(ns4), "backup", args.backup, "--extract", member, str(npno)],
+                check=True,
+                stdout=subprocess.DEVNULL,
             )
-    npno.unlink(missing_ok=True)
+        if scenario != "smp-key" or member is not None:
+            wav_dir = c.fresh_dir(world / f"wav_{TAG}")
+            cmd = c.golden_command(
+                str(args.bin / "lle_golden"), world, scenario, lane["ticks"], wav_dir
+            )
+            with (world / f"log_{TAG}.txt").open("w") as fh:
+                cp = subprocess.run(
+                    cmd, check=False, stdout=fh, stderr=subprocess.STDOUT, env=dict(os.environ)
+                )
+            if cp.returncode:
+                failed.append(f"lle_golden exit {cp.returncode}")
+    finally:
+        npno.unlink(missing_ok=True)
+    if failed:
+        raise SystemExit(f"{prog['entry']}: {'; '.join(failed)} (no done marker, rerun retries)")
     (world / "done").write_text("ok\n")
 
 
@@ -131,11 +150,11 @@ def cause_of(route: dict, status: str) -> str:
     if status == "no_npno":
         return "program's piano layer A does not resolve to a .npno of the backup"
     if status == "compared":
-        tail = (
-            "SMP bus tap stand-in: presence and relative level only"
-            if route["scenario"] == "smp-key"
-            else "stand-in sample, not a parity claim"
-        )
+        tail = {
+            "smp-key": "SMP bus tap stand-in: presence and relative level only",
+            "sy-key": "stand-in sample, not a parity claim",
+            "pno-key": "PNO lane comparison, no stand-in",
+        }[route["scenario"]]
         return f"compared in {route['scenario']}; {tail}"
     if status == "audible_no_compare":
         return f"audible in {route['scenario']} but no band comparison"
@@ -214,6 +233,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--jobs", type=int, default=2)
     k.add_argument("--out", type=Path, required=True)
     ns = ap.parse_args(argv)
+    ns.work = smp_work(ns.work)
     if ns.cmd == "collect":
         return cmd_collect(ns)
     with ThreadPoolExecutor(ns.jobs) as ex:

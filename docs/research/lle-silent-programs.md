@@ -76,6 +76,9 @@ uv run python tools/lle_silent_causes.py probe --census W/census.csv --work W --
 # 3. the table
 uv run python tools/lle_silent_causes.py classify --census W/census.csv --programs W/progs \
   --probe W/probe.csv --probe-mc W/probe_mc.csv --out docs/research/data/lle-silent-causes.csv --ns4 $N/ns4
+# 4. classify leaves the `smp` and `after` columns blank: restore them from the smp census (section 6)
+uv run python tools/lle_silent_causes.py update --causes docs/research/data/lle-silent-causes.csv \
+  --smp docs/research/data/lle-smp-census.csv --out docs/research/data/lle-silent-causes.csv
 ```
 
 ## 6. Update (opt-in `smp` config, D395)

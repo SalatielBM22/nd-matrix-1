@@ -158,3 +158,16 @@ def test_apply_smp_refreshes_the_gate_text_of_a_lane_primary_only():
     assert c.apply_smp({**base, "primary": "synth"}, {})["gate"] == c.LANES["synth"]
     assert "key word" in c.LANES["synth"]
     assert c.apply_smp({**base, "primary": "scenario"}, {})["gate"] == "old"
+
+
+def test_update_rejects_a_missing_smp_csv_and_leaves_the_table(tmp_path):
+    import argparse
+
+    import pytest
+
+    causes = tmp_path / "causes.csv"
+    causes.write_text("entry,primary\nA,piano\n")
+    ns = argparse.Namespace(smp=tmp_path / "nope.csv", causes=causes, out=causes)
+    with pytest.raises(SystemExit):
+        c.cmd_update(ns)
+    assert causes.read_text() == "entry,primary\nA,piano\n"

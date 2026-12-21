@@ -88,3 +88,27 @@ def test_the_plain_census_is_unchanged_when_no_smp_config_is_selected():
     # the opt-in config sorts after them and has its own value
     assert order[("smp-key", "smp")] == 4
     assert len(set(order.values())) == len(order)
+
+
+def test_a_pno_key_row_names_no_stand_in():
+    text = s.cause_of(route("pno-key", None), "compared")
+    assert "no stand-in" in text and "sample" not in text
+
+
+def test_smp_worlds_live_apart_from_the_plain_census(tmp_path):
+    assert s.smp_work(tmp_path) == tmp_path / "smp"
+
+
+def test_a_sy_key_run_without_a_sample_is_rejected(tmp_path, monkeypatch):
+    import argparse
+
+    import pytest
+
+    monkeypatch.setattr(s.subprocess, "run", lambda *a, **k: None)
+    monkeypatch.setattr(s.pe, "decode", lambda *a: {})
+    monkeypatch.setattr(s.pe, "expect", lambda *a: {})
+    monkeypatch.setattr(s.lsc, "layer_kinds", lambda *a: {})
+    monkeypatch.setattr(s.routing, "scenario_for", lambda layers: ("sy-key", "test"))
+    args = argparse.Namespace(work=tmp_path, sample=None, bin=tmp_path, backup="b")
+    with pytest.raises(SystemExit, match="needs --sample"):
+        s.run_program(args, {"entry": "Some/Prog.ns4p"})

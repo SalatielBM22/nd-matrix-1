@@ -230,10 +230,14 @@ def summarize_after(rows: list[dict]) -> dict:
 
 
 def cmd_update(a: argparse.Namespace) -> int:  # pragma: no cover - thin CLI
+    if not a.smp.is_file():
+        raise SystemExit(f"--smp {a.smp}: no such file, the cause table is left unchanged")
     smp = read_smp(a.smp)
     with a.causes.open(encoding="utf-8", newline="") as fh:
         rows = [apply_smp(r, smp) for r in csv.DictReader(fh)]
-    write_csv(rows, a.out)
+    tmp = a.out.with_name(a.out.name + ".tmp")
+    write_csv(rows, tmp)
+    tmp.replace(a.out)
     print(json.dumps(summarize_after(rows), indent=1))
     return 0
 
