@@ -93,6 +93,8 @@ mod tests_ring_mod_rate;
 #[cfg(test)]
 mod tests_routing;
 #[cfg(test)]
+mod tests_sample_layers;
+#[cfg(test)]
 mod tests_wah_pedal;
 mod undo;
 mod undo_ops;
