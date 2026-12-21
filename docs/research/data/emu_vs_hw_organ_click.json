@@ -1,0 +1,26 @@
+{
+ "video": "_zksT69H30c",
+ "note": "Key click A/B on the organ_b3 clip (docs/research/organ-hf-gap.md): the product default against --organ-key-click off, run with the merged Transkun stream (--events-from transkun --merge-gap 0.3).",
+ "segments": [
+  {
+   "id": "organ_b3",
+   "entry": "Program/Bank A/B3 Chords n Solo.ns4p",
+   "engine": "organ B3",
+   "at_s": 238,
+   "duration_s": 25,
+   "variants": [
+    {
+     "label": "default",
+     "flags": []
+    },
+    {
+     "label": "click-off",
+     "flags": [
+      "--organ-key-click",
+      "off"
+     ]
+    }
+   ]
+  }
+ ]
+}
