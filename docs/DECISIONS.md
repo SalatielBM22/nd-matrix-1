@@ -3801,3 +3801,13 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** Explains the 0-hit static scan of `DM(0xB03F9)`, excludes ARM copy and `--master-clock` (`DspReadWord`, D341) for the FX side, and closes the PNO→FX transfer link with exact address-for-address evidence and a live 3-pass ping-pong trace.
 - **Alternatives:** Leave the link open pending runtime DMA sniffing (unnecessary: the static L2 descriptors and live PNO pointer toggle match exactly); add a new speculative LLE flag (deferred: `NS4_LLE_CORE_ALIAS=pno1:pno2` + `NS4_LLE_STRIP_TX` already model one ping-pong half).
 - **Impact:** Docs and `tools/oq36_pno_fx_transfer.py` (+ unit tests) only. No Rust changes; `render_hash` unchanged.
+
+### D362. MDMA descriptor-list fetch size measured on the ADSP-21573 simulator; peek-port fetch timing and chained units stay open
+
+- **Status:** accepted (renumber on merge; `D358` highest in open PRs at 2026-12-21). No default or native-core changes.
+- **Decided by:** research task (SHARC peripheral probes follow-up).
+- **Context:** `periph/dma.rs` kept the descriptor word count `1 + NDSIZE` and the list flow as ASSUMED; [sharc-periph-probes-21573](research/sharc-periph-probes-21573.md) left the descriptor-list run and the peek-port fetch timing unmeasured.
+- **Decision:** Probes P4c and P6b added to `gen_periph_probe.py`. P4c: in list mode the fetch reads `1 + NDSIZE` words (`DSCPTR_CUR` ends at `+4 (1 + NDSIZE)`; the fifth word reaches `XMOD` only at `NDSIZE = 4`), a single-descriptor unit copies, keeps `CFG.EN`, and the descriptor's `INT` sets `STAT.IRQDONE`. The `dma.rs` rule is tagged EMPIRICAL (sibling chip functional model, never VERIFIED for the 21571). A unit whose descriptor carries a further list flow does not run on the simulator (artefact or unmodelled, not copied into the model). P6b (descriptor fetch before or after the trigger): inconclusive, the simulator ignores `TWAIT` in a fetched descriptor and the RX unit did not write the slot.
+- **Why:** Only the register-level behaviour the simulator actually models is promoted; anything it ignores stays ASSUMED.
+- **Alternatives:** Tag the chain behaviour from the manual (rejected: no reproducible check).
+- **Impact:** Probe generator, committed dump, tests, doc tags only; `render_hash` unchanged.

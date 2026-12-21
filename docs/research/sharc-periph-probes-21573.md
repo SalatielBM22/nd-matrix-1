@@ -19,6 +19,19 @@ Question: what do SEC0, MDMA (register mode, 2D, TWAIT), TRU, L2 and the reset v
 | P7 SPI2 | yes (2026-12-04) | No SPI module (`chipfactory.xml`), but the address window answers without a fault. Reads at `0x31044000 + {04, 08, 0C, 10, 14, 18, 1C, 20, 24, 28, 30, 40, 50, 58, 60}` return a constant `1` at reset, after the ORG Core1 init writes (`CTL 0x6510`, `RXCTL 0x10`, `TXCTL 0x110`, `RWC/RWCR 1`, `TWC/TWCR 3`), after `CTL = 0x6511`, after two `TFIFO` writes and after a write-1-clear of `STAT`; a write of `0x5A5A5A5A` to `RWC` reads back `1`. Offsets `0x00`, `0x2C`, `0x7C`, `0xFC` and `0x100` read 0. SPI1 (`0x31043000`) and SPI0 (`0x31042000`) read 0 everywhere and ignore writes (`CTL = 0x6510` reads 0). No state, no FIFO, no `STAT.RFE` (bit 22 reads 0). |
 | P8 reset values | yes | `RCU0_CTL 0x700`, `STAT 0x21`, `CRCTL 2`, `CRSTAT 3`, `MSG 0`; `CGU0_CTL 0x1000`, `PLLCTL 0`, `STAT 5`, `DIV 0x04084844`; all `SEC0` registers 0; `TRU0_SSR0`, `SSR87`, `GCTL` 0; `DMA8_STAT`, `DMA9_STAT` `0x6000`, `CFG` 0; `IRPTL` 0. |
 
+## Update 2026-12-21: descriptor lists (P4c) and peek-port timing (P6b)
+
+Checked: 2026-12-21. Sources: `gen_periph_probe.py` `p4c` / `p6b`, the regenerated `periph_measured.txt`, run `uv run python docs/research/sharc-seq/periph_probe.py --save` (about 25 s, 32-bit Python 3.6 and `cc21k` from CCES 2.12.1 at `C:/Analog Devices/CrossCore Embedded Studio 2.12.1`; the ADSP-21571 simulator has no peripheral model, so the 21573 stays the only target). EMPIRICAL (sibling chip).
+
+| Probe | Result |
+|---|---|
+| P4c single descriptor, `NDSIZE` 3, FLOW 0 | unit runs: dst words 0 and 1 copied, `ADDR_CUR` start + 8, `CFG` keeps `EN` (`0x221` / `0x223`), `DSCPTR_CUR` = descriptor + `0x10`; with `INT` in the descriptor `STAT` = `0x6001` |
+| P4c fetch size | `DSCPTR_CUR` = descriptor + `4 (1 + NDSIZE)` for `NDSIZE` 2, 3, 4; the poison fifth word reaches `XMOD` (8) only at `NDSIZE` 4, so a descriptor is `1 + NDSIZE` words, `next` first (matches `dma.rs`) |
+| P4c chained (descriptor CFG carries the list flow) | the fetched unit does not run (`ADDR_CUR`, `XCNT_CUR` unchanged, `NDSIZE` 2 sets `STAT` `0x6201`): not understood, treated as a simulator limitation, not copied |
+| P6b peek-port analogue | `TWAIT` in the fetched descriptor is ignored (the unit already copied the old `ADDRSTART` word), and the RX unit did not overwrite the slot, so fetch-before-trigger timing is **not measured**; the model rule stays ASSUMED |
+
+Implications: the descriptor word count is EMPIRICAL; the peek-port timing, chained list flow and SPI2 stay ASSUMED, silicon or the ARM trace needed. Follow-ups: find why MDMA1 with `TWAIT` descriptors and RX into L2 descriptor memory behave this way (maybe the L2 address window above `0x2000A000`).
+
 ## Comparison with the model
 
 | Item | Model before | Simulator | Now |

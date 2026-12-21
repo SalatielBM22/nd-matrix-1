@@ -67,3 +67,26 @@ def test_committed_dump_matches_the_generator_and_ends_with_the_marker():
     assert got["p7.reset.spi2.CTL"] == got["p7.init.spi2.CTL"] == got["p7.rwc_readback_5a"] == 1
     assert got["p7.reset.spi1.CTL"] == got["p7.ctl.spi1_readback"] == 0
     assert got["p5b.dst8"] == 0x2008, "row 2 of the 2D unit starts at last element + YMOD"
+
+
+def _dump():
+    names = json.load(open(os.path.join(SEQ, "periph_names.json")))["names"]
+    words = open(os.path.join(SEQ, "periph_measured.txt")).read().split()
+    return dict(pp.named(names, words))
+
+
+def test_descriptor_fetch_is_one_plus_ndsize_words_in_list_mode():
+    """P4c: DSCPTR_CUR ends 4 * (1 + NDSIZE) bytes in; the fifth word is read only at NDSIZE = 4."""
+    got = _dump()
+    assert got["p4c.chain2.src.DSCPTR_CUR"] - 0x2000A000 == 4 * 3
+    assert got["p4c.chain3.src.DSCPTR_CUR"] - 0x2000A000 == 4 * 4
+    assert got["p4c.chain3.src.XMOD"] == 4, "word 5 (poison) is not fetched at NDSIZE = 3"
+    assert got["p4c.chain4.src.DSCPTR_CUR"] - 0x2000A000 == 4 * 5
+    assert got["p4c.chain4.src.XMOD"] == 8, "word 5 is the XMOD at NDSIZE = 4"
+
+
+def test_single_descriptor_list_unit_copies_and_keeps_en():
+    got = _dump()
+    assert got["p4c.single3.dst0"] == 0xC0DE0300 and got["p4c.single3.dst1"] == 0xC0DE0301
+    assert got["p4c.single3.dst.ADDR_CUR"] == 0x20008008 and got["p4c.single3.dst.CFG"] == 0x223
+    assert got["p4c.int3.dst.STAT"] & 1 == 1, "CFG.INT from the descriptor sets IRQDONE"
