@@ -86,10 +86,120 @@ def test_lle_env_plain_run_sets_nothing_and_the_install_run_sets_the_four_variab
     assert env["NS4_LLE_FX_INSTALL"] == "1000,25" and len(env) == 4
 
 
-def test_lane_to_dac_is_the_fx_output_path_word():
-    assert o.LANE_TO_DAC_DB == pytest.approx(-8.561, abs=1e-3)
+class _Fake:
+    """Stands in for the subprocess layer of `measure`: records commands, writes LLE WAVs."""
+
+    def __init__(self, monkeypatch, host: bool = True):
+        self.cmds: list[tuple[list[str], dict | None]] = []
+        self.host = host
+        info = b'{"organ": {"model": "Vox", "model_b": "B3"}}'
+        monkeypatch.setattr(o.subprocess, "run", lambda *a, **k: type("R", (), {"stdout": info})())
+        monkeypatch.setattr(o, "_run", self.run)
+        monkeypatch.setattr(o, "_native", lambda *a, **k: -30.0)
+
+    def run(self, cmd, env=None, check=True):
+        self.cmds.append((list(cmd), env))
+        if cmd[0] == "lle":
+            out = o.Path(cmd[cmd.index("--wav") + 1])
+            out.mkdir(parents=True, exist_ok=True)
+            (out / "x_pno1.wav").write_bytes(wavf(tone(48000, 0.0, 0.2), 48000))
+            if self.host:
+                (out / "x_fx1.wav").write_bytes(wavf(tone(48000, 0.0, 0.1), 48000))
 
 
-def test_the_default_lle_run_is_long_enough_for_the_boot_swell_to_settle():
-    # 9,000 ticks read the Vox lane 1.5 dB low (-34.97 against -33.48 dBFS at 12,000 ticks)
-    assert o.LLE_TICKS >= o.SWELL_SETTLED_TICKS == 12000
+def _args(tmp_path, **kw):
+    ns = dict(
+        ns4="ns4",
+        lle="lle",
+        lle_dir=tmp_path / "d",
+        base_eeprom=tmp_path / "e",
+        programs_root=tmp_path / "p",
+        work=tmp_path / "w",
+        plain_lle=False,
+        ticks=o.LLE_TICKS,
+        skip_lle=False,
+    )
+    ns.update(kw)
+    return type("A", (), ns)()
+
+
+def _lle_cmd(fake):
+    return next(c for c in fake.cmds if c[0][0] == "lle")
+
+
+def test_measure_passes_ticks_to_the_lle_run_and_the_install_env(tmp_path, monkeypatch):
+    fake = _Fake(monkeypatch)
+    o.measure("Program/A/x.ns4p", _args(tmp_path, ticks=15000))
+    cmd, env = _lle_cmd(fake)
+    assert cmd[cmd.index("--ticks") + 1] == "15000"
+    assert env["NS4_LLE_FX_INSTALL"] == "1000,25"
+
+
+def test_measure_clears_the_output_directory_before_the_lle_run(tmp_path, monkeypatch):
+    fake = _Fake(monkeypatch)
+    stale = tmp_path / "w" / "x" / "out" / "old_pno1.wav"
+    stale.parent.mkdir(parents=True)
+    stale.write_bytes(wavf(tone(48000, 0.0, 0.9), 48000))
+    fake.host = False
+    # the fake LLE run writes x_pno1.wav only: the stale file must be gone, not read
+    o.measure("Program/A/x.ns4p", _args(tmp_path, plain_lle=True))
+    assert not stale.exists()
+
+
+def test_a_failed_lle_run_leaves_no_lane_instead_of_the_previous_one(tmp_path, monkeypatch):
+    fake = _Fake(monkeypatch)
+    stale = tmp_path / "w" / "x" / "out" / "old_pno1.wav"
+    stale.parent.mkdir(parents=True)
+    stale.write_bytes(wavf(tone(48000, 0.0, 0.9), 48000))
+    monkeypatch.setattr(o, "_run", lambda cmd, env=None, check=True: None)
+    row = o.measure("Program/A/x.ns4p", _args(tmp_path))
+    assert row["lane"] is None and row["host_dac"] is None
+    assert fake.cmds == []
+
+
+def test_plain_run_uses_no_install_env_and_derives_the_host_from_the_lane(tmp_path, monkeypatch):
+    fake = _Fake(monkeypatch, host=False)
+    row = o.measure("Program/A/x.ns4p", _args(tmp_path, plain_lle=True))
+    _, env = _lle_cmd(fake)
+    assert "NS4_LLE_FX_INSTALL" not in (env or {})
+    assert row["host_from_lane"] is True
+    assert row["host_dac"] == pytest.approx(row["lane"] + 20 * np.log10(0.3732), abs=1e-9)
+
+
+def test_a_routed_host_wins_over_the_lane_derived_one(tmp_path, monkeypatch):
+    _Fake(monkeypatch, host=True)
+    row = o.measure("Program/A/x.ns4p", _args(tmp_path))
+    assert "host_from_lane" not in row
+    assert row["host_dac"] == pytest.approx(
+        o.held_rms_db(wavf(tone(48000, 0.0, 0.1), 48000)) + o.DAC_OFFSET_DB
+    )
+
+
+def test_main_entry_replaces_the_census_list_and_forwards_ticks(tmp_path, monkeypatch):
+    seen = []
+    monkeypatch.setattr(
+        o, "measure", lambda e, a: seen.append((e, a.ticks)) or {"entry": e, "engine": "Vox"}
+    )
+    csv_path = tmp_path / "c.csv"
+    csv_path.write_text("entry,tap\nProgram/A/census.ns4p,pno1\n")
+    base = [
+        "--ns4",
+        "n",
+        "--lle",
+        "l",
+        "--lle-dir",
+        "d",
+        "--base-eeprom",
+        "e",
+        "--programs-root",
+        "p",
+        "--work",
+        "w",
+        "--census",
+        str(csv_path),
+    ]
+    o.main([*base, "--entry", "Program/B/one.ns4p", "--entry", "Program/B/two.ns4p"])
+    assert seen == [("Program/B/one.ns4p", 12000), ("Program/B/two.ns4p", 12000)]
+    seen.clear()
+    o.main([*base, "--ticks", "9000"])
+    assert seen == [("Program/A/census.ns4p", 9000)]

@@ -43,7 +43,8 @@ DAC_OFFSET_DB = 6.0206
 #: VERIFIED (`output_level::swell_word`, `lle-amp-stage.md` addendum 12: CC 4 = 127 gives +4.15).
 SWELL_BOOT_DB = -20.0 * math.log10(520 * 100 * 100 / 8388608.0)
 #: Lane (PNO core 1) to DAC word: master `0.1866` and `fix(clip(2 x))`, `0.3732` = -8.561 dB.
-#: VERIFIED (`lle-amp-stage.md` addendum 9; Vox J3, 12,000 ticks: lane -33.45, host -42.01 dBFS).
+#: VERIFIED by a run, not a unit test: `lle_golden --scenario pno-key` on Vintage Vox J3 reads lane
+#: -33.45 and host DAC -42.01 dBFS (-8.56 dB, `organ-level-firmware-oracle.md` s3).
 LANE_TO_DAC_DB = 20.0 * math.log10(0.3732)
 #: Shortest run whose held window sits after the boot swell ramp (measured, see
 #: `organ-level-firmware-oracle.md` s3: the Vox lane is within 0.1 dB of its final level from here).
