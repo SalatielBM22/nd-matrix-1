@@ -369,6 +369,32 @@ mod tests {
         assert!(!r.slew.is_active() && r.amp < 0.31);
     }
 
+    /// OQ20 trace (`docs/research/piano-slew-ring-gap.md`): with the slew the native level sits
+    /// `2 / 0.55` (11.2 dB) under the SMP ring float, because the ring converts a bus word with
+    /// `2^-29` (VERIFIED) while the engine unit uses 0.55 per `y / 8192`. The opt-in ring scale
+    /// closes exactly that factor and nothing else.
+    #[test]
+    fn smp_ring_scale_lifts_the_slew_level_by_the_ring_over_legacy_factor() {
+        let image = two_voice_image();
+        let rms = |ring: bool| {
+            let mut layer = layer_with(&image, 3, true);
+            layer.firmware_slew = true;
+            layer.smp_ring_scale = ring;
+            layer.note_on(60, 100);
+            let mut acc = 0.0f64;
+            for _ in 0..4800 {
+                let [l, _] = layer.render_frame();
+                acc += f64::from(l) * f64::from(l);
+            }
+            (acc / 4800.0).sqrt()
+        };
+        let (base, ring) = (rms(false), rms(true));
+        assert!(base > 0.0, "the render is not silent");
+        let want = f64::from(super::super::downstream::SMP_RING_SAMPLE_SCALE)
+            / f64::from(super::super::downstream::LEGACY_SAMPLE_SCALE);
+        assert!((ring / base - want).abs() < 1e-3 * want, "{}", ring / base);
+    }
+
     #[test]
     fn slew_off_keeps_two_voices_and_no_slew() {
         let image = two_voice_image();
