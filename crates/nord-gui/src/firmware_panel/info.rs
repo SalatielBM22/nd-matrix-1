@@ -83,6 +83,14 @@ pub const B3_TAIL: SwitchInfo = sw(
     Empirical,
     "B3 processor-tail frequency response of the B3 wheels source (B3 wheels only). The default is on; the audited control is off.",
 );
+/// Organ key click (`--organ-key-click`, D345).
+pub const ORGAN_KEY_CLICK: SwitchInfo = sw(
+    "Organ",
+    "--organ-key-click",
+    "Key click",
+    Assumed,
+    "Switches the native key click of both organ layers for A/B work. The click is ASSUMED (TD-04); the default is on. Against the LLE organ lane it is 16.9 to 21.8 dB of the gap above 2 kHz (docs/research/organ-hf-gap.md).",
+);
 /// Rotary drive law (`--rotary-drive`).
 pub const ROTARY: SwitchInfo = sw(
     "Organ",
@@ -416,9 +424,10 @@ pub const IDLE_SKIP: SwitchInfo = sw(
 );
 
 /// All switches in bar order.
-pub const ALL: [SwitchInfo; 43] = [
+pub const ALL: [SwitchInfo; 44] = [
     TONE,
     B3_TAIL,
+    ORGAN_KEY_CLICK,
     FARFISA,
     B3_BASS,
     B3_PROC,
