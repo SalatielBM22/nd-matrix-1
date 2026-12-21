@@ -34,7 +34,7 @@ def world(tmp_path, lane=None, host=None, native=None, log=True):
     wav = tmp_path / sid / "wav_tap"
     wav.mkdir(parents=True)
     if log:
-        (tmp_path / sid / "log_tap.txt").write_text("ok\n")
+        (tmp_path / sid / "log_tap.txt").write_text("pno2 driven\nwrote pins_tap.txt\n")
     for name, x in ((f"pno-key_12000_{p.TAP_CHIP}.wav", lane), ("pno-key_12000.wav", host)):
         if x is not None:
             (wav / name).write_bytes(wavf(x))
@@ -129,3 +129,42 @@ def test_only_entries_filters_by_primary(tmp_path):
     f = tmp_path / "c.csv"
     f.write_text("entry,primary\nA,synth_tap\nB,piano\n")
     assert p.only_entries(f, "synth_tap") == {"A"}
+
+
+def test_a_log_without_the_final_wrote_line_is_not_a_finished_render(tmp_path):
+    w = world(tmp_path, native=sine(0.1))
+    (w / p.slug(CAUSE["entry"]) / "log_tap.txt").write_text("world: x\n")
+    assert t.program_row(w, CAUSE)["status"] == "not_run"
+
+
+def test_a_silent_held_window_gives_no_rms_and_no_gap(tmp_path):
+    lane = np.zeros(48000)
+    lane[40000:40100] = 0.5  # audible, but after the held window
+    w = world(tmp_path, lane=lane, host=lane, native=sine(0.1))
+    r = t.program_row(w, CAUSE)
+    assert r["lle_lane_peak_dbfs"] is not None and r["lle_lane_rms_dbfs"] is None
+    assert r["lane_minus_native_db"] is None and r["status"] == "audible_no_rms"
+
+
+def test_job_markers_are_per_tag_and_the_old_done_never_covers_tap(tmp_path):
+    assert not p.job_done(tmp_path, "plain")
+    (tmp_path / "done").write_text("ok\n")
+    assert p.job_done(tmp_path, "plain") and p.job_done(tmp_path, "route")
+    assert not p.job_done(tmp_path, "tap")
+    (tmp_path / "done_tap").write_text("ok\n")
+    assert p.job_done(tmp_path, "tap")
+
+
+def test_a_native_wav_is_reused_only_when_newer_than_its_inputs(tmp_path):
+    import os
+
+    dep, out = tmp_path / "ns4", tmp_path / "n.wav"
+    dep.write_text("x")
+    assert not p.native_current(out, [dep])
+    out.write_text("w")
+    os.utime(dep, (1000, 1000))
+    os.utime(out, (2000, 2000))
+    assert p.native_current(out, [dep])
+    os.utime(dep, (3000, 3000))
+    assert not p.native_current(out, [dep])
+    assert not p.native_current(out, [tmp_path / "missing"])

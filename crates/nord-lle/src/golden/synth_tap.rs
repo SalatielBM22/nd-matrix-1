@@ -7,8 +7,8 @@
 //! same tap.
 //!
 //! * `ASSUMED`: the tap is a unity-gain stand-in (2:1 decimation by pair averaging, no layer
-//!   gain, pan or mix; `nord_sharc::runner::audio_bus_voice`). Peaks measured with it rank
-//!   programs, they are **not** parity numbers. What would confirm it: the real firmware gain
+//!   gain, pan or mix; `nord_sharc::runner::audio_bus_voice`). Peaks and levels measured
+//!   with it are **not** parity numbers and do not rank programs; only shape is meaningful. What would confirm it: the real firmware gain
 //!   path (OQ70, bean ns4-y6wg).
 //! * The pins, fingerprints and every default digest are unchanged when the flag is off: the
 //!   flag adds one part to the firmware fingerprint only when set (D22).

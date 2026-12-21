@@ -14,8 +14,9 @@ stay silent the reason. It prints the totals as JSON.
 
 Provenance: EMPIRICAL (one deterministic run per program). **The tap has unity gain (ASSUMED,
 `nord-sharc` `audio_bus_voice.rs`): `lle_minus_native_db` is NOT a parity number.** Only the
-ranking between programs and the shape are meaningful until the real synth gain path is modelled
-(OQ70, ns4-y6wg). Derived numbers only; no firmware bytes, programs or audio (D20, D128).
+shape is meaningful: levels do not even rank programs (rank correlation 0.13 with the native
+level) until the real synth gain path is modelled (OQ70, ns4-y6wg).
+Derived numbers only; no firmware bytes, programs or audio (D20, D128).
 """
 
 from __future__ import annotations
@@ -33,6 +34,8 @@ from lle_program_census import TAP_CHIP, slug
 from wav_stats import read_wav
 
 TICKS = 12000
+#: Held-window RMS at or under this is the floor of `to_db`, not a level (dBFS).
+SILENT_RMS_DB = -170.0
 FIELDS = (
     "entry", "name", "layers", "arp", "status", "lle_lane_peak_dbfs", "lle_lane_rms_dbfs",
     "lle_host_peak_dbfs", "lle_host_rms_dbfs", "native_peak_dbfs", "native_rms_dbfs",
@@ -50,7 +53,9 @@ def wav_levels(path: Path) -> tuple[float | None, float | None]:
     peak = float(np.abs(data).max()) if data.size else 0.0
     if peak <= 0:
         return None, None
-    return olc.to_db(peak), olc.held_rms_db(path.read_bytes())
+    rms = olc.held_rms_db(path.read_bytes())
+    # a zero held window is floored to -180 dBFS by `to_db`: that is no measurement
+    return olc.to_db(peak), None if rms is None or rms <= SILENT_RMS_DB else rms
 
 
 def diff(a: float | None, b: float | None) -> float | None:
@@ -68,6 +73,14 @@ def silent_why(row: dict) -> str:
             "audible in lle_engine_run (--keep-boot-ports) but not in golden: boot recall differs"
         )
     return "unknown"
+
+
+def golden_completed(log: Path) -> bool:
+    """`lle_golden` prints `wrote PINS` as its last step: the log alone (created before the
+    run) does not show that the render finished."""
+    if not log.exists():
+        return False
+    return any(line.startswith("wrote ") for line in log.read_text(errors="replace").splitlines())
 
 
 def program_row(work: Path, cause: dict) -> dict:
@@ -93,7 +106,7 @@ def program_row(work: Path, cause: dict) -> dict:
         "engine_run_peak": cause["probe_peak"],
     }
     sounds = lane_peak is not None or host_peak is not None
-    if not (work / sid / "log_tap.txt").exists():
+    if not golden_completed(work / sid / "log_tap.txt"):
         row["status"] = "not_run"
     elif not sounds:
         row["status"] = "silent"

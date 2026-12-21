@@ -127,7 +127,6 @@ Program/Bank C/Rising Sun.ns4p,Rising Sun,piano_a:piano;synth_a:Analog,0,compare
 Program/Bank D/Rose Synth Piano.ns4p,Rose Synth Piano,synth_a:Analog;synth_b:Analog,0,compared,-4.7,-10.8,-21.1,-27.2,-22.5,-34.2,23.4,7.0,0.0873447,
 Program/Bank C/Santoor Pluck.ns4p,Santoor Pluck,synth_a:Sample;synth_b:Sample;synth_c:Analog,0,compared,-21.8,-68.3,-44.9,-90.1,-16.0,-22.1,-46.2,-67.9,0.0237885,
 Program/Bank C/Saw Horn.ns4p,Saw Horn,synth_a:Analog,0,compared,-6.9,-15.3,-27.4,-35.2,-29.3,-46.0,30.7,10.8,0.0203421,
-Program/Bank F/ScissorSplit Whl.ns4p,ScissorSplit Whl,synth_c:Analog,1,compared,-43.3,-180.0,-66.5,-180.0,-50.4,-66.8,-113.2,-113.2,0.0187016,
 Program/Bank F/Scream Lead AT.ns4p,Scream Lead AT,synth_a:Analog,0,compared,11.0,6.8,-10.5,-14.6,-17.5,-23.3,30.1,8.7,0.232826,
 Program/Bank A/Shimmer Upright.ns4p,Shimmer Upright,piano_a:piano;synth_a:Analog;synth_b:Analog;synth_c:Analog,0,compared,-39.9,-57.1,-57.6,-73.5,-6.9,-18.1,-39.0,-55.4,0.0388412,
 Program/Bank F/Shiny Synth Keys.ns4p,Shiny Synth Keys,piano_a:piano;synth_a:Wavetable,0,compared,9.2,4.7,-13.6,-17.8,-12.4,-20.2,24.9,2.3,0.203203,
@@ -186,3 +185,4 @@ Program/Bank A/Boxxx.ns4p,Boxxx,piano_a:piano;synth_a:Analog;synth_b:Fm;synth_c:
 Program/Bank D/Dramatic Opening.ns4p,Dramatic Opening,synth_a:Analog,1,silent,,,,,-50.8,-66.5,,,0,arpeggiator: needs the Master Clock feed (lle_engine_run --master-clock)
 Program/Bank B/Gradient Whl.ns4p,Gradient Whl,piano_a:piano;synth_a:Analog;synth_b:Sample;synth_c:Sample,1,silent,,,,,-7.3,-19.3,,,0,arpeggiator: needs the Master Clock feed (lle_engine_run --master-clock)
 Program/Bank F/Rudiments.ns4p,Rudiments,piano_a:piano;piano_b:piano;synth_a:Analog;synth_b:Analog;synth_c:Analog,1,silent,,,,,-12.8,-23.9,,,0,arpeggiator: needs the Master Clock feed (lle_engine_run --master-clock)
+Program/Bank F/ScissorSplit Whl.ns4p,ScissorSplit Whl,synth_c:Analog,1,audible_no_rms,-43.3,,-66.5,,-50.4,-66.8,,,0.0187016,

@@ -11,7 +11,7 @@ Tags follow `.agents/rules/provenance-in-code.md`. No default is changed (D22).
 1. **`NS4_LLE_SYNTH_TAP=1` (default off) adds the tap to `lle_golden`.** Same stand-in as `lle_engine_run --synth-tap`: the moved voice channel records `DM(0xC1F89 + 0x36 c)` of `pno2` and `org2` are added to their output frames. A unit test on a synthetic world fails without the wiring (host peak 0 with and without) and passes with it; the fingerprint gets one extra part only when the flag is set. VERIFIED by `golden::synth_tap::tests` and `fw::fingerprint::tests::the_synth_tap_changes_the_fingerprint_only_when_on`.
 2. **181 of the 187 programs now compare (97%); 6 stay silent.** The six are the arpeggiator programs 16th Note Bass, 5th Poly Arp, Boxxx, Dramatic Opening, Gradient Whl and Rudiments. They need the Master Clock feed, which `lle_golden` does not have (`lle_engine_run --master-clock` makes them sound). This is the same split `lle_engine_run` gave in [lle-silent-programs](lle-silent-programs.md) s3 (181 audible, the same arp programs silent). EMPIRICAL.
 3. **The census now has a number for 214 of 384 programs** (33 plain + 181 tap), up from 33. The remaining 170 silent rows are piano 93, sample layer B or C 41, wrong scenario 28, `synth` (Ghost Melody, Memory Glitch) 2, arpeggiator 6.
-4. **The tap levels are not parity numbers and not even a program ranking.** LLE lane held RMS minus native held RMS has median +14.0 dB, 5th to 95th percentile -8.9 to +32.4 dB, and the Spearman rank correlation between the LLE lane RMS and the native RMS over the 181 programs is **0.13**: the unity-gain tap carries no layer level, velocity or amp-envelope gain, so even the order of programs by level is not meaningful. Shape metrics (onset, envelope correlation, decay, band shape) are the use of these rows until the real synth gain path is modelled (OQ70, ns4-y6wg). ASSUMED mix, EMPIRICAL measurement.
+4. **The tap levels are not parity numbers and not even a program ranking.** LLE lane held RMS minus native held RMS has median +14.2 dB, 5th to 95th percentile -5.8 to +32.5 dB (180 programs with a usable held-window RMS), and the Spearman rank correlation between the LLE lane RMS and the native RMS over those 180 programs is **0.12**: the unity-gain tap carries no layer level, velocity or amp-envelope gain, so even the order of programs by level is not meaningful. Shape metrics (onset, envelope correlation, decay, band shape) are the use of these rows until the real synth gain path is modelled (OQ70, ns4-y6wg). ASSUMED mix, EMPIRICAL measurement.
 5. **Default digests are unchanged.** Control run on 12dB Sweep with no environment variable: host and `pno2` `silent hash=98a3ed122d14eda5` (the all-zero stream), `pno2 posts=19423`, the same as the plain census; with the tap `pno2` is driven (peak `3f0dd39a`). EMPIRICAL.
 
 ## 2. Method
@@ -24,7 +24,7 @@ NS4_LLE_SYNTH_TAP=1 lle_golden --dir WORLD --scenario pno-key --ticks 12000 --wa
 
 Selection: the 187 rows with `primary = synth_tap` of [lle-silent-causes.csv](data/lle-silent-causes.csv) (`--only-csv ... --only-primary synth_tap`). The census engine label `sample` also covers programs that mix a Sample layer with Analog, FM or Wavetable layers (27 of the 187), so the tap job runs for `synth` and `sample` labels.
 
-## 3. Result per layer kind (181 compared)
+## 3. Result per layer kind (181 audible)
 
 | Synth layer kinds | Programs |
 |---|---|
@@ -38,7 +38,7 @@ Selection: the 187 rows with `primary = synth_tap` of [lle-silent-causes.csv](da
 | FM + Sample + Wavetable | 1 |
 | Analog + FM + Wavetable | 1 |
 
-Per-program rows: [lle-synth-tap-census.csv](data/lle-synth-tap-census.csv) (levels) and [lle-synth-tap-ranking.csv](data/lle-synth-tap-ranking.csv) (worst band, shape error, onset, decay, envelope correlation). Over the 181: envelope correlation median 0.5 (10th to 90th percentile -0.2 to 0.9), shape error median 16.2 dB, onset delta median -0.5 ms (the tap starts with the key, as the native render does). The held window of ScissorSplit Whl is silent at the lane (RMS -180 dBFS, the voice is later than the window), the only row with no usable RMS gap value.
+Per-program rows: [lle-synth-tap-census.csv](data/lle-synth-tap-census.csv) (levels) and [lle-synth-tap-ranking.csv](data/lle-synth-tap-ranking.csv) (worst band, shape error, onset, decay, envelope correlation). Over the 181: envelope correlation median 0.5 (10th to 90th percentile -0.2 to 0.9), shape error median 16.2 dB, onset delta median -0.5 ms (the tap starts with the key, as the native render does). The held window of ScissorSplit Whl is silent at the lane (the voice is later than the window; `to_db` would floor it to -180 dBFS), so its row keeps the peak, has no RMS gap and status `audible_no_rms`: 180 rows are `compared` and 1 is `audible_no_rms`.
 
 **Golden boot log versus `--keep-boot-ports`.** The golden world replays the captured boot log; `lle_engine_run --keep-boot-ports` captures the real recall. Host peak golden minus the `lle_engine_run` probe peak of [lle-silent-causes.csv](data/lle-silent-causes.csv) over the 181: median +1.2 dB, 5th to 95th percentile -12.4 to +12.1 dB, 47 within 1 dB. Both runs make the same 181 programs audible; their levels are not the same run, so compare golden to golden.
 
@@ -93,7 +93,7 @@ NS4_LLE_SYNTH_TAP=1 $N/lle_golden --dir W/Bank_A_12dB_Sweep --scenario pno-key -
 ## Implications
 
 - 181 more census rows carry a native-versus-LLE number; shape metrics are usable, levels are not.
-- The level gap cannot be closed by a constant: it is program dependent (Spearman 0.13), so the real gain path (layer level, velocity, amp envelope, FX1, master) has to be found in the firmware (OQ70) before any synth level claim.
+- The level gap cannot be closed by a constant: it is program dependent (Spearman 0.12), so the real gain path (layer level, velocity, amp envelope, FX1, master) has to be found in the firmware (OQ70) before any synth level claim.
 - `lle_golden` needs a Master Clock feed to cover the six arpeggiator programs.
 
 ## Follow-ups

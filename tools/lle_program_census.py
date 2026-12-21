@@ -19,8 +19,9 @@ is never a parity claim). Piano programs need a per-program 148 MB piano library
 tap; they are not run here (`smp-key` stays with `lle_parity_census.py`).
 
 `tap` (opt-in `--tap`, `NS4_LLE_SYNTH_TAP=1`): programs with a synth layer get a third job,
-`pno-key` with the synth voice tap of `lle_golden` (unity-gain stand-in, ASSUMED: peaks rank
-programs and show shape, they are NOT parity levels; `docs/research/lle-synth-tap-census.md`).
+`pno-key` with the synth voice tap of `lle_golden` (unity-gain stand-in, ASSUMED: only shape is
+meaningful, peaks and levels are NOT parity numbers and do not rank programs;
+`docs/research/lle-synth-tap-census.md`).
 The lane is then `pno2` (the tone chip that carries the voice records), not `pno1`. `--tap-only`
 runs only that job; `--only-csv F --only-primary synth_tap` restricts the program list to the
 rows of `lle-silent-causes.csv` with that primary cause.
@@ -150,13 +151,27 @@ def setup_world(world: Path, images: Path, eeprom: bytes, sample: Path | None) -
         shutil.copy(sample, world / "arm" / "sample.nsmp4")
 
 
+def job_done(world: Path, tag: str) -> bool:
+    """A job is done by its own marker; the old whole-program `done` covers the three
+    original jobs (`plain`, `route`, `sy`), never `tap`."""
+    return (world / f"done_{tag}").exists() or (tag != "tap" and (world / "done").exists())
+
+
+def native_current(out: Path, deps: list[Path]) -> bool:
+    """A native WAV is reused only when it is newer than the renderer and the backup it came
+    from, so a rebuilt `ns4` or another bank re-renders both sides."""
+    if not out.exists():
+        return False
+    return all(d.exists() and out.stat().st_mtime >= d.stat().st_mtime for d in deps)
+
+
 def run_program(args: argparse.Namespace, prog: dict) -> None:
     import make_program_eeprom as mpe
 
     sid = slug(prog["entry"])
     world = args.work / sid
-    done = world / ("done_tap" if args.tap_only else "done")
-    if done.exists():
+    jobs = [j for j in plan(prog["engines"], args.tap, args.tap_only) if not job_done(world, j[1])]
+    if not jobs:
         return
     pfile = args.work / "progs" / f"{sid}.ns4p"
     pfile.parent.mkdir(parents=True, exist_ok=True)
@@ -170,7 +185,7 @@ def run_program(args: argparse.Namespace, prog: dict) -> None:
         (args.images / "arm" / "eeprom.bin").read_bytes(), pfile.read_bytes(), pfile.stem
     )
     setup_world(world, args.images, eeprom, args.sample)
-    for scenario, tag in plan(prog["engines"], args.tap, args.tap_only):
+    for scenario, tag in jobs:
         lane = lane_of(prog, scenario, tag)
         wav_dir = c.fresh_dir(world / f"wav_{tag}")
         cmd = c.golden_command(
@@ -183,13 +198,15 @@ def run_program(args: argparse.Namespace, prog: dict) -> None:
     nat = args.work / "native"
     nat.mkdir(exist_ok=True)
     lane = lane_of(prog, "pno-key")
+    deps = [args.bin / "ns4", Path(args.backup)]
     for v, flags in (("def", []), ("all", ["--firmware-all", "--firmware-routing"])):
         out = nat / f"{c.stem(prog['entry'])}_{v}.wav"
-        if out.exists():
+        if native_current(out, deps):
             continue
         cmd = c.native_render_command(args.bin, lane, args.backup, out, flags)
         subprocess.run(cmd, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    done.write_text("ok\n")
+    for _, tag in jobs:
+        (world / f"done_{tag}").write_text("ok\n")
 
 
 def decay_delta_db(rep: dict) -> float | None:
@@ -208,7 +225,9 @@ def cause_of(row: dict) -> str:
     if row.get("config") == "tap":
         if not row["lle_host_audible"] and not row["lle_lane_audible"]:
             return "silent even with the synth tap (arp clock, boot recall or unknown; ns4-y6wg)"
-        return "synth tap stand-in, unity gain (ASSUMED): ranks shape, not parity levels (ns4-y6wg)"
+        return (
+            "synth tap stand-in, unity gain (ASSUMED): shape only, levels are not parity (ns4-y6wg)"
+        )
     if not row["lle_host_audible"] and not row["lle_lane_audible"]:
         if scen == "sy-key":
             return "sample layer B/C or stand-in sample: SY routes silent (ns4-jejc)"
