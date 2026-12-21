@@ -19,7 +19,7 @@ Make the LLE oracle keep the firmware's boot-recall DSP words (opt-in, default u
 - [x] Add opt-in NS4_LLE_BOOT_PORTS=1 / --keep-boot-ports (default off, no default audio change) with a failing-first unit test proving recalled words reach the SHARC DSP port log.
 - [x] Report Boxxx layer A below-60 Hz share and peak frequency with and without the opt-in.
 - [x] Compare the LLE render with the local hardware Boxxx clip (level, spectrum by band, envelope).
-- [x] Write docs/research/lle-boot-recall-ports.md, update docs/specs/lle-engine.md, docs/ROADMAP.md, and reserve decision D354 (renumber on merge).
+- [x] Write docs/research/lle-boot-recall-ports.md, update docs/specs/lle-engine.md, docs/ROADMAP.md, and reserve decision D352 (renumber on merge).
 
 ## Out of Scope
 - Changing default audio output or existing golden digests.
@@ -27,9 +27,10 @@ Make the LLE oracle keep the firmware's boot-recall DSP words (opt-in, default u
 - Native synth core changes.
 
 ## Summary of Changes
-- Added `crates/nord-lle/src/boot_ports.rs` (`NS4_LLE_BOOT_PORTS`, `parse_env`, `enabled`) and unit tests proving the default drops real-port writes and opt-in keeps them.
-- Added `Arm0::boot_with_options(code, sram, eeprom, keep_boot_ports, setup)` in `crates/nord-lle/src/arm.rs`.
-- Added `--keep-boot-ports` in `crates/nord-tools/src/bin/lle_engine_run/boot.rs` and `lle_engine_run.rs`.
-- Verified on `C:/tmp/llesy-noarpA`: default drops all boot-recall words (blank log renders 2,655.7 Hz peak, 0.34% below 60 Hz); `--keep-boot-ports` delivers `0xe02e9=0xdc000000` and `0xe02f5=0x3f152a55` to `pno2` (40.0 Hz peak, 63.65% below 60 Hz); default digest unchanged (`ebe73d3f036880b9`).
-- Compared with local hardware Boxxx clip (`boxxx_C_hardware_minus7.6dB.wav`) via band/envelope analysis and `tools/compare_core_lle.py`.
-- Documented in `docs/research/lle-boot-recall-ports.md`, `docs/specs/lle-engine.md`, `docs/ROADMAP.md`, and `docs/DECISIONS.md` (D354, renumber on merge).
+- Added `crates/nord-lle/src/boot_ports.rs` (`NS4_LLE_BOOT_PORTS`, strict `parse_env` accepting `1`/`true`/`yes`, `enabled`) and unit tests exercising `Arm0::boot_machine_with_options` (default drops real-port writes, opt-in keeps them, `arm.rs` never reads the env var).
+- Added `Arm0::boot_with_options` and `Arm0::boot_machine_with_options` in `crates/nord-lle/src/arm.rs`; `Arm0::boot` / `Arm0::boot_with` pass `false` unconditionally.
+- Added `--keep-boot-ports` and `resolve_keep_boot_ports` (rejects `--boot-log` combination) in `crates/nord-tools/src/bin/lle_engine_run/boot.rs` and `lle_engine_run.rs`.
+- Added `b"boot_ports"` to `FirmwareWorld::fingerprint_with_flags` in `crates/nord-lle/src/golden/fw.rs`.
+- Verified on `C:/tmp/llesy-noarpA`: default drops all boot-recall words (blank log renders 2,655.7 Hz peak, 0.34% below 60 Hz); `--keep-boot-ports` delivers `0xe02e9=0xdc000000` and `0xe02f5=0x3f152a55` to `pno2` (no longer broadband: 40.0 Hz peak, 63.65% below 60 Hz); default digest unchanged (`ebe73d3f036880b9`).
+- Compared with local hardware Boxxx clip (`boxxx_C_hardware_minus7.6dB.wav`, 12 s full mix — not like-for-like; weak agreement: envelope corr `0.250`, shape mean `|d|` `17.1 dB`).
+- Documented in `docs/research/lle-boot-recall-ports.md`, `docs/specs/lle-engine.md` (EMPIRICAL), `docs/ROADMAP.md`, and `docs/DECISIONS.md` (D352, renumber on merge).

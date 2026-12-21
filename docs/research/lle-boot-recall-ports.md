@@ -4,7 +4,7 @@
 - **Sources (local, never committed):** `C:/tmp/llesy-noarpA` (Boxxx A:28 with layers B and C off, arp off; ARM image, DSP SRAM images, `arm/eeprom.bin`, blank-EEPROM `boot_log.jsonl`); `C:/tmp/boxxx-listen/boxxx_C_hardware.wav` and `boxxx_C_hardware_minus7.6dB.wav` (`z0UQuhlwkWI` 12 s hardware clip, full mix); `lle_engine_run` built with `cargo +1.100.0` (`CARGO_TARGET_DIR=target/ci1100`); `tools/compare_core_lle.py`. Background: PR #982 (`docs/research/lle-synth-layer-gain-path.md`), [boxxx-synth-level-decomposition](boxxx-synth-level-decomposition.md).
 - **Question:** Does enabling `SysBus::capture_real_ports()` before `Machine::boot_system()` allow the Rust LLE to keep the firmware's boot-recall DSP words (`0xC011BA3C -> 0xC011BD60..84 -> 0xC0017088`) without a Python-captured boot log, and how does Boxxx layer A compare before/after and against the local hardware clip?
 
-Tags per `.agents/rules/provenance-in-code.md`. Default behaviour and existing golden digests are untouched (D22, D354).
+Tags per `.agents/rules/provenance-in-code.md`. Default behaviour and existing golden digests are untouched (D22, D352).
 
 ## 1. Reproduction on `main` (default path drops boot-recall words)
 
@@ -20,15 +20,16 @@ Default digest (100 ticks, no `--boot-log`) is bit-identical before and after ou
 
 ## 2. Opt-in fix (`NS4_LLE_BOOT_PORTS=1` / `--keep-boot-ports`)
 
-- Added `crates/nord-lle/src/boot_ports.rs` (`BOOT_PORTS_ENV = "NS4_LLE_BOOT_PORTS"`, `parse_env`, `enabled`) with unit tests (`default_boot_drops_real_port_recall_words_and_opt_in_keeps_them` and `env_flag_defaults_off_and_rejects_empty_or_zero`).
-- Added `Arm0::boot_with_options(code, sram, eeprom, keep_boot_ports, setup)` in `crates/nord-lle/src/arm.rs`. When `keep_boot_ports` is `true`, `m.bus.capture_real_ports()` is called immediately before `m.boot_system()`. `Arm0::boot_with` delegates with `crate::boot_ports::enabled()` (default `false`).
-- Added `--keep-boot-ports` to `lle_engine_run` (`crates/nord-tools/src/bin/lle_engine_run/boot.rs`, `lle_engine_run.rs`).
+- Added `crates/nord-lle/src/boot_ports.rs` (`BOOT_PORTS_ENV = "NS4_LLE_BOOT_PORTS"`, strict `parse_env` accepting `1`/`true`/`yes`, `enabled`) with unit tests (`boot_machine_with_options_drops_by_default_and_keeps_when_enabled`, `env_flag_is_strict_and_defaults_off`, `boot_with_ignores_process_env_var`).
+- Added `Arm0::boot_with_options(code, sram, eeprom, keep_boot_ports, setup)` and `Arm0::boot_machine_with_options(m, keep_boot_ports)` in `crates/nord-lle/src/arm.rs`. `Arm0::boot` and `Arm0::boot_with` pass `false` unconditionally and do **not** read `NS4_LLE_BOOT_PORTS`, so golden worlds and tests remain independent of the process environment.
+- Added `--keep-boot-ports` to `lle_engine_run` (`crates/nord-tools/src/bin/lle_engine_run/boot.rs`, `lle_engine_run.rs`), which reads `NS4_LLE_BOOT_PORTS` and rejects combining it with `--boot-log` (would double-deliver boot-recall words).
+- Added `b"boot_ports"` to `FirmwareWorld::fingerprint_with_flags` (`crates/nord-lle/src/golden/fw.rs`) so opt-in pins cannot collide with default pins.
 
 `Machine::install_dsp_ports()` only updates the fake comm table pointers for post-boot ticks and does not clear `m.bus.messages`, so captured boot-recall messages remain queued and drain into the DSP nodes on tick 1.
 
 ## 3. Boxxx layer A spectrum, level, and envelope vs local hardware clip
 
-Renders: `C:/tmp/llesy-noarpA`, 6,000 ticks (0.250 s at `43,402.34375 Hz`), note 43 velocity 100 at tick 1,500, off at tick 5,500, `--volume 127 --synth-tap`.
+Renders: `C:/tmp/llesy-noarpA`, 6,000 ARM timer ticks at 24 kHz (`0.250 s` virtual time; `floor(6000 * 1,388,875 / 1,536,000)` = 5,425 DSP passes × 2 frames = 10,850 frames, 10,852 frames written at `43,402.34375 Hz`), note 43 velocity 100 at tick 1,500 (`0.0625 s`), off at tick 5,500 (`0.229 s`; 4,000-tick hold = `0.167 s`), `--volume 127 --synth-tap`.
 
 | Clip | Dur | Peak (dBFS) | RMS (dBFS) | Peak Hz | `<60 Hz` share | `20-60` | `60-120` | `120-400` | `400-1.5k` | `1.5k-6k` | `6k-16k` | Env `+50 / +100 / +150 ms` | Tag |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -46,7 +47,7 @@ Band values are relative to total FFT power in dB (Hanning window).
 - Spectral shape (100 Hz - 8 kHz): mean `|d|` `17.1 dB`, tilt `-7.9 dB/oct`.
 - Envelope (10 ms RMS dB): corr `0.250`, mean `|d|` `5.3 dB`.
 
-The large `low`/`mid`/`high`/`air` gap and faster HW decay reflect that the hardware clip is the **full mix** (electric piano, synth layers B and C, arpeggiator), whereas this LLE run is **layer A alone** (single note 43, 0.250 s, no piano/B/C/arp). The key result is that layer A switches from broadband hiss (2,655.7 Hz peak, 0.34% below 60 Hz) to the expected **40.0 Hz** kick thump (63.65% below 60 Hz in the 0.250 s windowed FFT).
+The large `low`/`mid`/`high`/`air` gap and faster HW decay reflect that the **0.250 s layer-A-only FFT is not like-for-like with the 12 s full-mix hardware clip** (which includes electric piano, synth layers B and C, and the arpeggiator). Envelope correlation `0.250` and spectral-shape mean `|d|` `17.1 dB` are **weak agreement**. The defensible claim from this run is narrow: with `--keep-boot-ports`, layer A is **no longer broadband hiss** (`2,655.7 Hz` peak, `0.34%` below 60 Hz) and **now has sub content** (`40.0 Hz` peak, `63.65%` below 60 Hz in the 0.250 s windowed FFT).
 
 ## 4. Reproduce
 
