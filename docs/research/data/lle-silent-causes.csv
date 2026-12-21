@@ -1,0 +1,385 @@
+entry,name,layers,key_sounding,arp,plain,route,sy,probe_peak,probe_mc_peak,missing,primary,gate
+Program/Bank A/12dB Sweep.ns4p,12dB Sweep,synth_a:Analog;synth_b:Analog,1,0,lle_silent,,,0.0673708,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank A/4 Osc Funk Bass.ns4p,4 Osc Funk Bass,synth_a:Analog;synth_b:Analog;synth_c:Analog,1,0,lle_silent,,,0.0193413,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank A/70s Phase Mk I.ns4p,70s Phase Mk I,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank A/80s Sci-Fi.ns4p,80s Sci-Fi,synth_a:Analog,1,0,lle_silent,,,0.0141933,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank A/Acoustic Guitar.ns4p,Acoustic Guitar,synth_a:Sample,1,0,lle_silent,,compared,,,,scenario,plain `pno-key` is the wrong scenario: `sy-key` plays it with a stand-in sample
+Program/Bank A/Aeon Pad Whl.ns4p,Aeon Pad Whl,synth_a:Analog;synth_b:Fm;synth_c:Analog,1,0,lle_silent,,,0.0114763,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank A/Astoria Grand.ns4p,Astoria Grand,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank A/B3 Chords n Solo.ns4p,B3 Chords n Solo,organ_b:B3,1,0,compared,compared,,,,,audible,
+Program/Bank A/B3 Jazz Split.ns4p,B3 Jazz Split,organ_b:B3,1,0,compared,compared,,,,,audible,
+Program/Bank A/B3 Old Forest.ns4p,B3 Old Forest,organ_a:B3,1,0,compared,compared,lle_silent,,,,audible,
+Program/Bank A/B3 Praise Split.ns4p,B3 Praise Split,organ_a:B3,1,0,compared,compared,,,,,audible,
+Program/Bank A/B3 Shade.ns4p,B3 Shade,organ_b:B3,1,0,compared,compared,,,,,audible,
+Program/Bank A/Believer.ns4p,Believer,piano_a:piano;synth_a:Analog,1,0,lle_silent,,,0.0182025,,synth_tap+piano,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank A/Boxxx.ns4p,Boxxx,piano_a:piano;synth_a:Analog;synth_b:Fm;synth_c:Analog,1,1,lle_silent,,,0,0.0142977,synth_tap+piano,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank A/Bright Vibe Mk I.ns4p,Bright Vibe Mk I,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank A/Bubbles Mk I.ns4p,Bubbles Mk I,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank A/Classic Wah Clav.ns4p,Classic Wah Clav,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank A/Classic Wurly.ns4p,Classic Wurly,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank A/Crunch Synth.ns4p,Crunch Synth,synth_a:Analog,1,0,lle_silent,,,0.042194,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank A/Digi Keys Pad.ns4p,Digi Keys Pad,piano_a:piano;synth_a:Fm;synth_b:Analog,1,0,lle_silent,,,0.0465501,,synth_tap+piano,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank A/Dual Gates.ns4p,Dual Gates,synth_a:Analog;synth_b:Analog,1,1,lle_silent,,,0.0416844,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank A/Felt Upright.ns4p,Felt Upright,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank A/Filter Bank Ld.ns4p,Filter Bank Ld,synth_a:Analog;synth_b:Analog;synth_c:Analog,1,0,lle_silent,,,0.0252696,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank A/Glowing Amber.ns4p,Glowing Amber,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank A/Grand Pad.ns4p,Grand Pad,piano_a:piano;synth_a:Analog,1,0,lle_silent,,,0.0171141,,synth_tap+piano,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank A/Horizon Whl.ns4p,Horizon Whl,synth_b:Analog;synth_c:Analog,1,1,lle_silent,,,0.0243627,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank A/Hybrid Str Whl.ns4p,Hybrid Str Whl,synth_a:Sample;synth_b:Sample;synth_c:Analog,1,0,lle_silent,,compared,0.0421667,,synth_tap+sample_bc,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank A/In Stereo Mk I .ns4p,In Stereo Mk I ,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank A/Intense Score.ns4p,Intense Score,synth_a:Sample;synth_b:Sample;synth_c:Sample,1,0,lle_silent,,compared,,,sample_bc,sample_bc,SY words 2 to 5 (layers B and C) are not routed to FX1 (ns4-jejc)
+Program/Bank A/J3 Open Sky.ns4p,J3 Open Sky,piano_a:piano;piano_b:piano;synth_a:Analog;synth_b:Analog,1,0,lle_silent,,,0.0193298,,synth_tap+piano,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank A/Jazz Guitar II.ns4p,Jazz Guitar II,synth_a:Sample,1,0,lle_silent,,compared,,,,scenario,plain `pno-key` is the wrong scenario: `sy-key` plays it with a stand-in sample
+Program/Bank A/Leaky Stabs II.ns4p,Leaky Stabs II,synth_a:Analog;synth_b:Analog,1,0,lle_silent,,,0.0556533,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank A/M Lead Pad Split.ns4p,M Lead Pad Split,synth_b:Analog,1,0,lle_silent,,,0.00800547,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank A/Mega Line Whl.ns4p,Mega Line Whl,synth_a:Analog;synth_b:Analog;synth_c:Analog,1,0,lle_silent,,,0.0353851,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank A/Midnight Upright.ns4p,Midnight Upright,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank A/Mm-Oh Choir Whl.ns4p,Mm-Oh Choir Whl,synth_a:Sample;synth_b:Sample,1,0,lle_silent,,compared,,,sample_bc,sample_bc,SY words 2 to 5 (layers B and C) are not routed to FX1 (ns4-jejc)
+Program/Bank A/Momentum Whl.ns4p,Momentum Whl,piano_a:piano;synth_a:Sample;synth_c:Analog,1,1,lle_silent,,lle_silent,0.0105355,,synth_tap+sample+piano,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank A/NS4 Palette.ns4p,NS4 Palette,organ_a:B3;piano_a:piano;piano_b:piano;synth_a:Analog;synth_b:Sample;synth_c:Wavetable,1,0,compared,compared,lle_silent,,,synth+sample+piano,synth,voice record to host tap: silent even with `--synth-tap` and `--master-clock`
+Program/Bank A/Oo Pad Whl.ns4p,Oo Pad Whl,synth_a:Analog;synth_b:Sample;synth_c:Analog,1,0,lle_silent,,lle_silent,0.00465517,,synth_tap+sample,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank A/Pearl Upright.ns4p,Pearl Upright,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank A/Phat 3 Osc MiniM.ns4p,Phat 3 Osc MiniM,synth_a:Analog;synth_b:Analog;synth_c:Analog,1,0,lle_silent,,,0.0296679,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank A/Pinky Lead.ns4p,Pinky Lead,piano_a:piano;synth_a:Analog;synth_b:Analog;synth_c:Analog,1,1,lle_silent,,,0.0205045,,synth_tap+piano,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank A/Shimmer Upright.ns4p,Shimmer Upright,piano_a:piano;synth_a:Analog;synth_b:Analog;synth_c:Analog,1,0,lle_silent,,,0.0388412,,synth_tap+piano,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank A/Shoreline Whl.ns4p,Shoreline Whl,piano_a:piano;piano_b:piano;synth_a:Analog;synth_b:Analog;synth_c:Analog,1,1,lle_silent,,,0.116894,,synth_tap+piano,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank A/Sidechain Whl II.ns4p,Sidechain Whl II,piano_a:piano;synth_a:Analog,1,0,lle_silent,,,0.0219711,,synth_tap+piano,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank A/Silk Pad.ns4p,Silk Pad,synth_a:Analog,1,0,lle_silent,,,0.0317059,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank A/Silver Rush.ns4p,Silver Rush,piano_a:piano;synth_a:Sample;synth_b:Sample;synth_c:Sample,1,0,lle_silent,,compared,,,sample_bc+piano,sample_bc,SY words 2 to 5 (layers B and C) are not routed to FX1 (ns4-jejc)
+Program/Bank A/Silverface Mk I .ns4p,Silverface Mk I ,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank A/Sine-Saw Plk Whl.ns4p,Sine-Saw Plk Whl,synth_a:Analog,1,0,lle_silent,,,0.0345943,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank A/Smooth Lead.ns4p,Smooth Lead,synth_a:Analog,1,0,lle_silent,,,0.0376792,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank A/Soft Padding Whl.ns4p,Soft Padding Whl,synth_a:Sample;synth_b:Analog;synth_c:Sample,1,0,lle_silent,,compared,0.0224528,,synth_tap+sample_bc,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank A/Space Drama II.ns4p,Space Drama II,organ_a:Pipe2;synth_a:Sample;synth_b:Analog,1,0,compared,lle_silent,compared,,,synth,synth,voice record to host tap: silent even with `--synth-tap` and `--master-clock`
+Program/Bank A/Spin EP Whl.ns4p,Spin EP Whl,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank A/Stereo Wah Clav.ns4p,Stereo Wah Clav,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank A/String Quintet.ns4p,String Quintet,synth_a:Sample,1,0,lle_silent,,compared,,,,scenario,plain `pno-key` is the wrong scenario: `sy-key` plays it with a stand-in sample
+Program/Bank A/Supreme Mdrn Whl.ns4p,Supreme Mdrn Whl,synth_a:Sample;synth_b:Sample,1,0,lle_silent,,compared,,,sample_bc,sample_bc,SY words 2 to 5 (layers B and C) are not routed to FX1 (ns4-jejc)
+Program/Bank A/Texas Nights J3.ns4p,Texas Nights J3,synth_a:Sample,1,0,lle_silent,,compared,,,,scenario,plain `pno-key` is the wrong scenario: `sy-key` plays it with a stand-in sample
+Program/Bank A/The Gospel II.ns4p,The Gospel II,organ_a:B3,1,0,compared,compared,,,,,audible,
+Program/Bank A/The Long Dark Whl.ns4p,The Long Dark Whl,piano_a:piano;synth_a:Analog;synth_b:Analog,1,0,lle_silent,,,0.0120901,,synth_tap+piano,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank A/Tines Layer.ns4p,Tines Layer,piano_a:piano;synth_a:Fm;synth_b:Analog,1,0,lle_silent,,,0.0351182,,synth_tap+piano,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank A/Tiny Transistor.ns4p,Tiny Transistor,organ_a:Farfisa,1,0,compared,compared,,,,,audible,
+Program/Bank A/Velvet Grand.ns4p,Velvet Grand,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank A/Vintage Vox J3.ns4p,Vintage Vox J3,organ_a:Vox,1,0,compared,compared,,,,,audible,
+Program/Bank A/White Grand.ns4p,White Grand,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank B/12 Strings Pad.ns4p,12 Strings Pad,synth_a:Sample;synth_b:Analog;synth_c:Analog,1,0,lle_silent,,compared,0.0333226,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank B/B3 Bassline.ns4p,B3 Bassline,organ_b:B3,1,0,compared,compared,,,,,audible,
+Program/Bank B/B3 Dual Samba.ns4p,B3 Dual Samba,organ_b:B3,1,0,compared,compared,,,,,audible,
+Program/Bank B/Ballad Layer Whl.ns4p,Ballad Layer Whl,piano_a:piano;piano_b:piano,1,0,lle_silent,lle_silent,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank B/Bass Chorus Whl.ns4p,Bass Chorus Whl,synth_a:Sample,1,0,lle_silent,,compared,,,,scenario,plain `pno-key` is the wrong scenario: `sy-key` plays it with a stand-in sample
+Program/Bank B/Blues Amp Mk I .ns4p,Blues Amp Mk I ,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank B/Burning Lead.ns4p,Burning Lead,synth_a:Analog,1,0,lle_silent,,,0.0128085,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank B/Cathedral Pipes.ns4p,Cathedral Pipes,organ_a:Pipe2;synth_a:Sample,1,0,compared,compared,compared,,,,audible,
+Program/Bank B/Choral Pad.ns4p,Choral Pad,synth_a:Sample;synth_b:Sample;synth_c:Sample,1,0,lle_silent,,compared,,,sample_bc,sample_bc,SY words 2 to 5 (layers B and C) are not routed to FX1 (ns4-jejc)
+Program/Bank B/Chorus Caster.ns4p,Chorus Caster,synth_a:Sample,1,0,lle_silent,,compared,,,,scenario,plain `pno-key` is the wrong scenario: `sy-key` plays it with a stand-in sample
+Program/Bank B/Chrome Layer.ns4p,Chrome Layer,synth_a:Analog;synth_b:Analog;synth_c:Fm,1,0,lle_silent,,,0.0380403,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank B/Cinematic Grand.ns4p,Cinematic Grand,piano_a:piano;piano_b:piano;synth_a:Analog;synth_b:Analog,1,0,lle_silent,,,0.0308315,,synth_tap+piano,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank B/Clav LFO Wah Whl.ns4p,Clav LFO Wah Whl,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank B/Continuo.ns4p,Continuo,piano_a:piano;synth_a:Sample;synth_b:Sample,1,0,lle_silent,,compared,,,sample_bc+piano,sample_bc,SY words 2 to 5 (layers B and C) are not routed to FX1 (ns4-jejc)
+Program/Bank B/Coral Whl.ns4p,Coral Whl,synth_a:Fm;synth_b:Analog,1,0,lle_silent,,,0.108897,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank B/Dark Matter Mk I.ns4p,Dark Matter Mk I,piano_a:piano;synth_a:Analog,1,0,lle_silent,,,0.0131311,,synth_tap+piano,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank B/Detuned Fanfare.ns4p,Detuned Fanfare,synth_a:Analog;synth_b:Analog,1,0,lle_silent,,,0.0447361,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank B/Dyn FM Keys.ns4p,Dyn FM Keys,synth_a:Fm;synth_b:Fm;synth_c:Fm,1,0,lle_silent,,,0.0653656,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank B/FM Cloud Whl.ns4p,FM Cloud Whl,synth_a:Fm;synth_b:Fm;synth_c:Fm,1,1,lle_silent,,,0.0296854,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank B/Fan Club Piano.ns4p,Fan Club Piano,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank B/Favorite Video.ns4p,Favorite Video,synth_a:Analog;synth_b:Analog;synth_c:Analog,1,1,lle_silent,,,0.0334012,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank B/Felt Soft Str.ns4p,Felt Soft Str,piano_a:piano;synth_a:Sample,1,0,lle_silent,,compared,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank B/French Harpsi.ns4p,French Harpsi,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank B/Frozen Time Whl.ns4p,Frozen Time Whl,piano_a:piano;piano_b:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank B/Funk Hit Split.ns4p,Funk Hit Split,synth_a:Analog,1,0,lle_silent,,,0.0223796,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank B/Gradient Whl.ns4p,Gradient Whl,piano_a:piano;synth_a:Analog;synth_b:Sample;synth_c:Sample,1,1,lle_silent,,compared,0,0.00998185,synth_tap+sample_bc+piano,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank B/Grand EP Whl.ns4p,Grand EP Whl,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank B/Grand Vibra Bs.ns4p,Grand Vibra Bs,piano_a:piano;piano_b:piano,1,0,lle_silent,,lle_silent,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank B/Guitar Concerto.ns4p,Guitar Concerto,synth_a:Sample;synth_b:Sample;synth_c:Sample,1,0,lle_silent,,compared,,,sample_bc,sample_bc,SY words 2 to 5 (layers B and C) are not routed to FX1 (ns4-jejc)
+Program/Bank B/Heart Strings II.ns4p,Heart Strings II,synth_a:Sample;synth_b:Sample;synth_c:Sample,1,0,lle_silent,,compared,,,sample_bc,sample_bc,SY words 2 to 5 (layers B and C) are not routed to FX1 (ns4-jejc)
+Program/Bank B/Hi-Fi Grand.ns4p,Hi-Fi Grand,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank B/HiFi Grand Str.ns4p,HiFi Grand Str,piano_a:piano;synth_a:Sample;synth_b:Sample,1,0,lle_silent,,compared,,,sample_bc+piano,sample_bc,SY words 2 to 5 (layers B and C) are not routed to FX1 (ns4-jejc)
+Program/Bank B/Hot Brass.ns4p,Hot Brass,synth_a:Sample;synth_b:Sample;synth_c:Sample,1,0,lle_silent,,compared,,,sample_bc,sample_bc,SY words 2 to 5 (layers B and C) are not routed to FX1 (ns4-jejc)
+Program/Bank B/Hybrid Strings 2.ns4p,Hybrid Strings 2,synth_a:Sample;synth_b:Sample;synth_c:Analog,1,0,lle_silent,,compared,0.0164754,,synth_tap+sample_bc,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank B/J3 80 Underscore.ns4p,J3 80 Underscore,synth_a:Analog,1,0,lle_silent,,,0.0246713,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank B/Koln Grand.ns4p,Koln Grand,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank B/Live CP Grand.ns4p,Live CP Grand,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank B/Logical Wurly.ns4p,Logical Wurly,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank B/Lush 12db Pad.ns4p,Lush 12db Pad,synth_a:Analog,1,0,lle_silent,,,0.0138675,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank B/Marcus Solo J3.ns4p,Marcus Solo J3,synth_a:Sample,1,0,lle_silent,,compared,,,,scenario,plain `pno-key` is the wrong scenario: `sy-key` plays it with a stand-in sample
+Program/Bank B/Marimba.ns4p,Marimba,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank B/Newschool Old J3.ns4p,Newschool Old J3,synth_a:Analog;synth_b:Analog,1,0,lle_silent,,,0.0129222,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank B/Organ Pipe Mix.ns4p,Organ Pipe Mix,synth_a:Sample;synth_b:Sample;synth_c:Sample,1,0,lle_silent,,compared,,,sample_bc,sample_bc,SY words 2 to 5 (layers B and C) are not routed to FX1 (ns4-jejc)
+Program/Bank B/PWM Pan Pad.ns4p,PWM Pan Pad,synth_a:Analog;synth_b:Analog,1,0,lle_silent,,,0.0196067,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank B/Piano Room.ns4p,Piano Room,piano_a:piano;piano_b:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank B/Q and A.ns4p,Q and A,piano_a:piano;piano_b:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank B/Replica Lead.ns4p,Replica Lead,synth_a:Analog,1,0,lle_silent,,,0.0350144,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank B/Roto EP Ondre J.ns4p,Roto EP Ondre J,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank B/Snappy Syn Brass.ns4p,Snappy Syn Brass,synth_a:Analog,1,0,lle_silent,,,0.0181372,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank B/Soft Mk I.ns4p,Soft Mk I,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank B/Solo n Walk B3.ns4p,Solo n Walk B3,organ_a:B3,1,0,compared,compared,,,,,audible,
+Program/Bank B/Soul Bass Split.ns4p,Soul Bass Split,piano_a:piano;synth_b:Sample,1,0,lle_silent,,compared,,,sample_bc+piano,sample_bc,SY words 2 to 5 (layers B and C) are not routed to FX1 (ns4-jejc)
+Program/Bank B/Str Big Band II.ns4p,Str Big Band II,synth_a:Sample;synth_c:Sample,1,0,lle_silent,,compared,,,sample_bc,sample_bc,SY words 2 to 5 (layers B and C) are not routed to FX1 (ns4-jejc)
+Program/Bank B/Strings Trem Whl.ns4p,Strings Trem Whl,synth_a:Sample,1,0,lle_silent,,compared,,,,scenario,plain `pno-key` is the wrong scenario: `sy-key` plays it with a stand-in sample
+Program/Bank B/Studio Keys 1.ns4p,Studio Keys 1,piano_a:piano;piano_b:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank B/Sync Pulse Whl.ns4p,Sync Pulse Whl,synth_a:Analog,1,0,lle_silent,,,0.031141,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank B/Taped Wurly.ns4p,Taped Wurly,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank B/Unity Whl.ns4p,Unity Whl,synth_a:Analog;synth_b:Analog;synth_c:Analog,1,1,lle_silent,,,0.0048407,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank B/Velvet Strings.ns4p,Velvet Strings,piano_a:piano;synth_a:Sample,1,0,lle_silent,,compared,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank B/Vintage Str Whl.ns4p,Vintage Str Whl,synth_b:Sample,1,0,lle_silent,,compared,,,sample_bc,sample_bc,SY words 2 to 5 (layers B and C) are not routed to FX1 (ns4-jejc)
+Program/Bank B/Waits Upright.ns4p,Waits Upright,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank B/Warm Syn Brass.ns4p,Warm Syn Brass,synth_a:Analog,1,0,lle_silent,,,0.0384186,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank B/Wind Section 1.ns4p,Wind Section 1,synth_a:Sample;synth_b:Sample,1,0,lle_silent,,compared,,,sample_bc,sample_bc,SY words 2 to 5 (layers B and C) are not routed to FX1 (ns4-jejc)
+Program/Bank B/Wormhole Organ.ns4p,Wormhole Organ,synth_a:Sample,1,0,lle_silent,lle_silent,compared,,,,scenario,plain `pno-key` is the wrong scenario: `sy-key` plays it with a stand-in sample
+Program/Bank C/Allround Lead.ns4p,Allround Lead,synth_a:Analog,1,0,lle_silent,,,0.0127304,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank C/Andromeda.ns4p,Andromeda,synth_a:Analog,1,0,lle_silent,,,0.0148051,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank C/B3 70s Rock.ns4p,B3 70s Rock,organ_a:B3,1,0,compared,compared,,,,,audible,
+Program/Bank C/Bounce Clav.ns4p,Bounce Clav,piano_a:piano;synth_a:Analog,1,0,lle_silent,,,0.0168037,,synth_tap+piano,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank C/C and G.ns4p,C and G,piano_a:piano;piano_b:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank C/Chord N Melody.ns4p,Chord N Melody,synth_a:Analog;synth_b:Analog,1,0,lle_silent,,,0.015569,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank C/Clean OB Sawz.ns4p,Clean OB Sawz,synth_a:Analog;synth_b:Analog,1,0,lle_silent,,,0.0325813,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank C/Cool Vibe Mk I .ns4p,Cool Vibe Mk I ,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank C/Crackle n Pd Whl.ns4p,Crackle n Pd Whl,piano_a:piano;synth_a:Analog,1,0,lle_silent,,,0.00934174,,synth_tap+piano,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank C/Daft Lead.ns4p,Daft Lead,synth_a:Analog;synth_b:Analog,1,0,lle_silent,,,0.0234225,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank C/Dance Lead.ns4p,Dance Lead,synth_a:Analog;synth_b:Analog;synth_c:Analog,1,0,lle_silent,,,0.569553,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank C/Digi Heaven.ns4p,Digi Heaven,piano_a:piano;synth_a:Fm;synth_b:Fm;synth_c:Fm,1,0,lle_silent,,,0.110253,,synth_tap+piano,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank C/Distorted Whl II.ns4p,Distorted Whl II,piano_a:piano;synth_a:Analog,1,0,lle_silent,,,0.0147698,,synth_tap+piano,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank C/Dyn Octave Pad.ns4p,Dyn Octave Pad,synth_a:Analog,1,0,lle_silent,,,0.0190606,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank C/Dyno Pan Mk I.ns4p,Dyno Pan Mk I,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank C/EP Chop Whl.ns4p,EP Chop Whl,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank C/Farfisa II.ns4p,Farfisa II,organ_a:Farfisa,1,0,compared,compared,,,,,audible,
+Program/Bank C/Flautando Pad.ns4p,Flautando Pad,synth_a:Sample;synth_b:Analog,1,0,lle_silent,,compared,0.0273938,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank C/Ghost Melody.ns4p,Ghost Melody,synth_a:Sample;synth_b:Sample;synth_c:Analog,1,0,lle_silent,,compared,0,0,synth+sample_bc,synth,voice record to host tap: silent even with `--synth-tap` and `--master-clock`
+Program/Bank C/Gravity Pattern.ns4p,Gravity Pattern,synth_a:Analog,1,1,lle_silent,,,0.0199963,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank C/Gray Pad Whl.ns4p,Gray Pad Whl,synth_a:Analog;synth_b:Fm;synth_c:Fm,1,0,lle_silent,,,0.0171488,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank C/Hangar Choir.ns4p,Hangar Choir,synth_a:Analog;synth_b:Sample,1,0,lle_silent,,lle_silent,0.00278382,,synth_tap+sample,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank C/Horn Room.ns4p,Horn Room,synth_a:Sample;synth_b:Sample,1,0,lle_silent,,compared,,,sample_bc,sample_bc,SY words 2 to 5 (layers B and C) are not routed to FX1 (ns4-jejc)
+Program/Bank C/Ice Pad.ns4p,Ice Pad,synth_a:Analog;synth_b:Wavetable;synth_c:Analog,1,0,lle_silent,,,0.255386,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank C/J3 Warm 80s Brs.ns4p,J3 Warm 80s Brs,synth_a:Analog,1,0,lle_silent,,,0.0417634,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank C/LoFi Piano.ns4p,LoFi Piano,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank C/LoveBallad Layer.ns4p,LoveBallad Layer,piano_a:piano;piano_b:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank C/Lush Pluck Whl.ns4p,Lush Pluck Whl,synth_a:Analog;synth_b:Analog;synth_c:Analog,1,0,lle_silent,,,0.181407,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank C/Lyle Lead J3.ns4p,Lyle Lead J3,synth_a:Analog;synth_b:Analog,1,0,lle_silent,,,0.00852718,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank C/Melody Pearls.ns4p,Melody Pearls,piano_a:piano;synth_a:Analog;synth_b:Analog;synth_c:Fm,1,0,lle_silent,,,0.0423367,,synth_tap+piano,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank C/Night Gaunts Whl.ns4p,Night Gaunts Whl,synth_b:Analog;synth_c:Analog,1,1,lle_silent,,,0.0121768,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank C/OB Fanfare.ns4p,OB Fanfare,synth_a:Analog,1,0,lle_silent,,,0.0435943,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank C/Orchestra Pd Whl.ns4p,Orchestra Pd Whl,synth_a:Sample;synth_b:Sample;synth_c:Sample,1,0,lle_silent,,compared,,,sample_bc,sample_bc,SY words 2 to 5 (layers B and C) are not routed to FX1 (ns4-jejc)
+Program/Bank C/PWM Strings.ns4p,PWM Strings,synth_a:Analog,1,0,lle_silent,,,0.0455032,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank C/Paisley Synth.ns4p,Paisley Synth,synth_a:Analog,1,0,lle_silent,,,0.0174048,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank C/Phased Out Wurly.ns4p,Phased Out Wurly,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank C/Piano Soft Orch.ns4p,Piano Soft Orch,piano_a:piano;synth_a:Sample;synth_b:Sample;synth_c:Sample,1,0,lle_silent,,compared,,,sample_bc+piano,sample_bc,SY words 2 to 5 (layers B and C) are not routed to FX1 (ns4-jejc)
+Program/Bank C/Piano Str Pad.ns4p,Piano Str Pad,piano_a:piano;synth_a:Analog;synth_b:Sample,1,0,lle_silent,,lle_silent,0.00431592,,synth_tap+sample+piano,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank C/Pizz Quintet Spl.ns4p,Pizz Quintet Spl,synth_a:Sample,1,0,lle_silent,,compared,,,,scenario,plain `pno-key` is the wrong scenario: `sy-key` plays it with a stand-in sample
+Program/Bank C/Pop Brass 3.ns4p,Pop Brass 3,synth_a:Sample,1,0,lle_silent,,compared,,,,scenario,plain `pno-key` is the wrong scenario: `sy-key` plays it with a stand-in sample
+Program/Bank C/Powerful Upright.ns4p,Powerful Upright,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank C/Rising Sun.ns4p,Rising Sun,piano_a:piano;synth_a:Analog,1,0,lle_silent,,,0.0190234,,synth_tap+piano,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank C/Royal Grand 3D.ns4p,Royal Grand 3D,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank C/Samba Mk II.ns4p,Samba Mk II,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank C/Santoor Pluck.ns4p,Santoor Pluck,synth_a:Sample;synth_b:Sample;synth_c:Analog,1,0,lle_silent,,compared,0.0237885,,synth_tap+sample_bc,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank C/Saw Horn.ns4p,Saw Horn,synth_a:Analog,1,0,lle_silent,,,0.0203421,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank C/Stage Pianos 1.ns4p,Stage Pianos 1,piano_a:piano;piano_b:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank C/Stereo AnaStr II.ns4p,Stereo AnaStr II,synth_a:Sample,1,0,lle_silent,,compared,,,,scenario,plain `pno-key` is the wrong scenario: `sy-key` plays it with a stand-in sample
+Program/Bank C/Superior Sequel.ns4p,Superior Sequel,synth_a:Analog;synth_b:Analog;synth_c:Analog,1,1,lle_silent,,,0.0188738,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank C/Supreme Soul Fp.ns4p,Supreme Soul Fp,synth_a:Sample,1,0,lle_silent,,compared,,,,scenario,plain `pno-key` is the wrong scenario: `sy-key` plays it with a stand-in sample
+Program/Bank C/Sweet Bells.ns4p,Sweet Bells,synth_a:Sample;synth_b:Sample,1,0,lle_silent,,compared,,,sample_bc,sample_bc,SY words 2 to 5 (layers B and C) are not routed to FX1 (ns4-jejc)
+Program/Bank C/Sweet Supreme.ns4p,Sweet Supreme,synth_a:Sample,1,0,lle_silent,,compared,,,,scenario,plain `pno-key` is the wrong scenario: `sy-key` plays it with a stand-in sample
+Program/Bank C/Syn Flute.ns4p,Syn Flute,synth_a:Analog,1,0,lle_silent,,,0.0542956,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank C/Synth Saga.ns4p,Synth Saga,synth_a:Analog;synth_b:Analog,1,0,lle_silent,,,0.0224321,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank C/TapePiano AT.ns4p,TapePiano AT,piano_a:piano;synth_a:Analog,1,0,lle_silent,,,0.00625494,,synth_tap+piano,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank C/Ultimate Ballad.ns4p,Ultimate Ballad,piano_a:piano;piano_b:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank C/Velvet Bop.ns4p,Velvet Bop,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank C/Vintage OB Pad.ns4p,Vintage OB Pad,synth_a:Analog;synth_b:Analog;synth_c:Analog,1,0,lle_silent,,,0.0130464,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank C/Vintage Pan Mk I.ns4p,Vintage Pan Mk I,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank C/Vintage Wurly.ns4p,Vintage Wurly,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank C/Vista Layer Whl.ns4p,Vista Layer Whl,piano_a:piano;piano_b:piano;synth_a:Analog;synth_b:Sample;synth_c:Sample,1,0,lle_silent,,lle_silent,0.0260934,,synth_tap+sample+piano,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank C/Vox Like Me.ns4p,Vox Like Me,organ_a:Vox,1,0,compared,compared,,,,,audible,
+Program/Bank C/Vox Rising Sun.ns4p,Vox Rising Sun,organ_a:Vox,1,0,compared,compared,,,,,audible,
+Program/Bank C/Winter Breeze Db.ns4p,Winter Breeze Db,synth_a:Analog;synth_b:Analog;synth_c:Analog,1,0,lle_silent,,,0.0506234,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank D/16th Note Bass.ns4p,16th Note Bass,synth_a:Analog;synth_b:Analog;synth_c:Analog,1,1,lle_silent,,,0,0.00112364,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank D/3 Vlns Mellotron.ns4p,3 Vlns Mellotron,synth_a:Sample,1,0,lle_silent,,compared,,,,scenario,plain `pno-key` is the wrong scenario: `sy-key` plays it with a stand-in sample
+Program/Bank D/70s CP Strings.ns4p,70s CP Strings,piano_a:piano;synth_a:Wavetable,1,0,lle_silent,,,0.108966,,synth_tap+piano,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank D/Amber Upright.ns4p,Amber Upright,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank D/Amped Phase Clav.ns4p,Amped Phase Clav,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank D/Arctic Choir Whl.ns4p,Arctic Choir Whl,synth_a:Sample;synth_b:Sample;synth_c:Sample,1,0,lle_silent,,compared,,,sample_bc,sample_bc,SY words 2 to 5 (layers B and C) are not routed to FX1 (ns4-jejc)
+Program/Bank D/B3 Reggae.ns4p,B3 Reggae,organ_a:B3,1,0,compared,compared,,,,,audible,
+Program/Bank D/Bell Collection.ns4p,Bell Collection,synth_a:Sample;synth_b:Sample;synth_c:Sample,1,0,lle_silent,,compared,,,sample_bc,sample_bc,SY words 2 to 5 (layers B and C) are not routed to FX1 (ns4-jejc)
+Program/Bank D/Big Analog Pluck.ns4p,Big Analog Pluck,synth_a:Analog;synth_b:Analog;synth_c:Wavetable,1,0,lle_silent,,,0.20985,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank D/Broken Chip.ns4p,Broken Chip,synth_a:Wavetable;synth_b:Wavetable;synth_c:Wavetable,1,0,lle_silent,,,0.134421,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank D/CP Chorus Grand.ns4p,CP Chorus Grand,piano_a:piano;piano_b:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank D/Calling Whl.ns4p,Calling Whl,piano_a:piano;synth_a:Wavetable;synth_b:Analog;synth_c:Analog,1,1,lle_silent,,,0.0187231,,synth_tap+piano,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank D/Chip Bass.ns4p,Chip Bass,synth_a:Analog;synth_b:Analog,1,0,lle_silent,,,0.0578846,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank D/Cinematic Str II.ns4p,Cinematic Str II,synth_a:Sample,1,0,lle_silent,,compared,,,,scenario,plain `pno-key` is the wrong scenario: `sy-key` plays it with a stand-in sample
+Program/Bank D/Danceflr Peak MW.ns4p,Danceflr Peak MW,synth_a:Analog;synth_b:Analog,1,0,lle_silent,,,0.188884,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank D/Door Knob.ns4p,Door Knob,organ_a:Vox,1,0,compared,lle_silent,,,,,audible,
+Program/Bank D/Dramatic Opening.ns4p,Dramatic Opening,synth_a:Analog,1,1,lle_silent,,,0,0.0148461,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank D/Dynamic Orch.ns4p,Dynamic Orch,synth_a:Sample;synth_b:Sample;synth_c:Sample,1,0,lle_silent,,compared,,,sample_bc,sample_bc,SY words 2 to 5 (layers B and C) are not routed to FX1 (ns4-jejc)
+Program/Bank D/Dyno Chorus Mk I.ns4p,Dyno Chorus Mk I,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank D/Dyno Stone Mk I .ns4p,Dyno Stone Mk I ,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank D/Fast Quintet.ns4p,Fast Quintet,synth_a:Sample,1,0,lle_silent,,compared,,,,scenario,plain `pno-key` is the wrong scenario: `sy-key` plays it with a stand-in sample
+Program/Bank D/Finger Bass.ns4p,Finger Bass,synth_a:Sample,1,0,lle_silent,,compared,,,,scenario,plain `pno-key` is the wrong scenario: `sy-key` plays it with a stand-in sample
+Program/Bank D/Flute Mellotron .ns4p,Flute Mellotron ,synth_a:Sample,1,0,lle_silent,,compared,,,,scenario,plain `pno-key` is the wrong scenario: `sy-key` plays it with a stand-in sample
+Program/Bank D/Glow Chords Whl.ns4p,Glow Chords Whl,synth_a:Analog,1,0,lle_silent,,,0.0136507,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank D/Grand Strings.ns4p,Grand Strings,piano_a:piano;synth_a:Sample,1,0,lle_silent,,compared,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank D/HP Splash Whl.ns4p,HP Splash Whl,synth_a:Analog;synth_b:Analog,1,0,lle_silent,,,0.018958,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank D/Hera Pad Whl.ns4p,Hera Pad Whl,synth_a:Analog;synth_b:Analog;synth_c:Analog,1,0,lle_silent,,,0.0517,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank D/Ice Grand.ns4p,Ice Grand,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank D/Innocense.ns4p,Innocense,piano_a:piano;synth_a:Sample;synth_b:Sample,1,0,lle_silent,,compared,,,sample_bc+piano,sample_bc,SY words 2 to 5 (layers B and C) are not routed to FX1 (ns4-jejc)
+Program/Bank D/Jealous Upright.ns4p,Jealous Upright,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank D/Lush Synth Str.ns4p,Lush Synth Str,synth_a:Analog;synth_b:Analog;synth_c:Analog,1,0,lle_silent,,,0.058577,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank D/Marimba Pad Whl.ns4p,Marimba Pad Whl,piano_a:piano;synth_a:Analog;synth_b:Wavetable;synth_c:Fm,1,0,lle_silent,,,0.0548293,,synth_tap+piano,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank D/Mellotron Voices.ns4p,Mellotron Voices,synth_a:Sample;synth_b:Sample,1,0,lle_silent,,compared,,,sample_bc,sample_bc,SY words 2 to 5 (layers B and C) are not routed to FX1 (ns4-jejc)
+Program/Bank D/Melody Pad.ns4p,Melody Pad,synth_a:Analog;synth_b:Analog;synth_c:Fm,1,0,lle_silent,,,0.0423367,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank D/Memory Glitch.ns4p,Memory Glitch,synth_a:Sample;synth_b:Analog,1,1,lle_silent,,compared,0,0,synth,synth,voice record to host tap: silent even with `--synth-tap` and `--master-clock`
+Program/Bank D/Mirror Image Pad.ns4p,Mirror Image Pad,synth_a:Analog;synth_b:Analog;synth_c:Analog,1,1,lle_silent,,,0.0105582,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank D/Nox Split.ns4p,Nox Split,synth_a:Sample,1,0,lle_silent,lle_silent,compared,,,,scenario,plain `pno-key` is the wrong scenario: `sy-key` plays it with a stand-in sample
+Program/Bank D/PWM and Noise.ns4p,PWM and Noise,synth_a:Analog;synth_b:Analog;synth_c:Analog,1,0,lle_silent,,,0.0463851,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank D/Perfect Grand.ns4p,Perfect Grand,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank D/Phil Pad.ns4p,Phil Pad,synth_a:Analog,1,0,lle_silent,,,0.0539379,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank D/Pno Brass Punch.ns4p,Pno Brass Punch,piano_a:piano;piano_b:piano;synth_a:Analog,1,0,lle_silent,,,0.0184542,,synth_tap+piano,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank D/Quintet Bass Spl.ns4p,Quintet Bass Spl,synth_a:Sample,1,0,lle_silent,,compared,,,,scenario,plain `pno-key` is the wrong scenario: `sy-key` plays it with a stand-in sample
+Program/Bank D/Rehearsal Pipes.ns4p,Rehearsal Pipes,organ_a:Pipe1;synth_a:Sample,1,0,compared,lle_silent,compared,,,,audible,
+Program/Bank D/Rich FM Pad Whl.ns4p,Rich FM Pad Whl,synth_a:Fm;synth_b:Fm;synth_c:Fm,1,0,lle_silent,,,0.0579728,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank D/Rose Synth Piano.ns4p,Rose Synth Piano,synth_a:Analog;synth_b:Analog,1,0,lle_silent,,,0.0873447,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank D/Rotor Clav.ns4p,Rotor Clav,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank D/Rotor EP.ns4p,Rotor EP,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank D/Sidechain String.ns4p,Sidechain String,synth_a:Sample;synth_b:Analog,1,0,lle_silent,,compared,0.012902,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank D/Slightly Detuned.ns4p,Slightly Detuned,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank D/Soft Vocal.ns4p,Soft Vocal,synth_a:Sample;synth_b:Sample,1,0,lle_silent,,compared,,,sample_bc,sample_bc,SY words 2 to 5 (layers B and C) are not routed to FX1 (ns4-jejc)
+Program/Bank D/Soul Str Layer.ns4p,Soul Str Layer,synth_a:Sample;synth_b:Sample,1,0,lle_silent,,compared,,,sample_bc,sample_bc,SY words 2 to 5 (layers B and C) are not routed to FX1 (ns4-jejc)
+Program/Bank D/Space Bass.ns4p,Space Bass,synth_a:Sample;synth_b:Analog,1,0,lle_silent,,compared,0.00511286,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank D/Studio Keys 2.ns4p,Studio Keys 2,piano_a:piano;piano_b:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank D/Sundae Lead.ns4p,Sundae Lead,synth_a:Analog;synth_b:Analog;synth_c:Analog,1,0,lle_silent,,,0.0122806,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank D/Sunrise Mello.ns4p,Sunrise Mello,synth_a:Sample;synth_b:Sample,1,0,lle_silent,,compared,,,sample_bc,sample_bc,SY words 2 to 5 (layers B and C) are not routed to FX1 (ns4-jejc)
+Program/Bank D/Super Org Punch.ns4p,Super Org Punch,synth_a:Analog,1,0,lle_silent,,,0.415069,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank D/Sweet EP Pad.ns4p,Sweet EP Pad,piano_a:piano;synth_a:Analog,1,0,lle_silent,,,0.00976346,,synth_tap+piano,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank D/Trumpet Synth.ns4p,Trumpet Synth,synth_a:Analog,1,0,lle_silent,,,0.0216167,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank D/Upright Bass.ns4p,Upright Bass,synth_a:Sample;synth_b:Sample,1,0,lle_silent,,compared,,,sample_bc,sample_bc,SY words 2 to 5 (layers B and C) are not routed to FX1 (ns4-jejc)
+Program/Bank D/Vibra Band.ns4p,Vibra Band,piano_a:piano;synth_a:Sample;synth_b:Sample;synth_c:Sample,1,0,lle_silent,,compared,,,sample_bc+piano,sample_bc,SY words 2 to 5 (layers B and C) are not routed to FX1 (ns4-jejc)
+Program/Bank D/Vibraphone Whl.ns4p,Vibraphone Whl,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank D/Vox Inna-Gadda.ns4p,Vox Inna-Gadda,organ_a:Vox,1,0,compared,compared,,,,,audible,
+Program/Bank D/White Chorus.ns4p,White Chorus,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank D/Windhoek B3 II.ns4p,Windhoek B3 II,organ_a:B3,1,0,compared,compared,,,,,audible,
+Program/Bank E/24 Frames J3.ns4p,24 Frames J3,piano_a:piano;synth_a:Sample;synth_b:Sample;synth_c:Analog,1,1,lle_silent,lle_silent,lle_silent,0.00862725,,synth_tap+sample+piano,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank E/Affection Whl.ns4p,Affection Whl,piano_a:piano;synth_a:Sample,1,0,lle_silent,,compared,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank E/Americana II.ns4p,Americana II,piano_a:piano;synth_a:Sample;synth_b:Sample,1,0,lle_silent,,compared,,,sample_bc+piano,sample_bc,SY words 2 to 5 (layers B and C) are not routed to FX1 (ns4-jejc)
+Program/Bank E/B3 Squabble.ns4p,B3 Squabble,organ_a:B3,1,0,compared,compared,,,,,audible,
+Program/Bank E/B3 Synth Layer.ns4p,B3 Synth Layer,organ_a:B3;synth_a:Analog,1,0,compared,compared,,,,synth,synth,voice record to host tap: silent even with `--synth-tap` and `--master-clock`
+Program/Bank E/Babylon EP Whl.ns4p,Babylon EP Whl,piano_a:piano;piano_b:piano,1,0,lle_silent,,compared,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank E/Big Band Saws.ns4p,Big Band Saws,synth_a:Sample;synth_b:Analog,1,0,lle_silent,,compared,0.0174662,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank E/Big Felt Pad Whl.ns4p,Big Felt Pad Whl,piano_b:piano;synth_a:Analog;synth_b:Analog;synth_c:Analog,1,0,lle_silent,,,0.0032499,,synth_tap+piano,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank E/Big White Scape.ns4p,Big White Scape,synth_a:Analog,1,0,lle_silent,,,0.0175455,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank E/Brass and Wind.ns4p,Brass and Wind,synth_a:Sample;synth_b:Sample;synth_c:Sample,1,0,lle_silent,,compared,,,sample_bc,sample_bc,SY words 2 to 5 (layers B and C) are not routed to FX1 (ns4-jejc)
+Program/Bank E/Breath Pad.ns4p,Breath Pad,synth_a:Sample;synth_b:Sample;synth_c:Analog,1,0,lle_silent,,compared,0.0202524,,synth_tap+sample_bc,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank E/Calm Before Whl.ns4p,Calm Before Whl,synth_a:Sample;synth_b:Sample;synth_c:Sample,1,0,lle_silent,,compared,,,sample_bc,sample_bc,SY words 2 to 5 (layers B and C) are not routed to FX1 (ns4-jejc)
+Program/Bank E/Church Layer 1.ns4p,Church Layer 1,organ_a:B3;piano_a:piano;synth_a:Analog,1,0,compared,lle_silent,,,,synth+piano,synth,voice record to host tap: silent even with `--synth-tap` and `--master-clock`
+Program/Bank E/Cinema Rise.ns4p,Cinema Rise,synth_a:Analog;synth_b:Analog;synth_c:Analog,1,0,lle_silent,,,0.0797039,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank E/Classic Syn Bass.ns4p,Classic Syn Bass,synth_a:Analog,1,0,lle_silent,,,0.0167912,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank E/Cut Trough Lead.ns4p,Cut Trough Lead,synth_a:Analog,1,0,lle_silent,,,0.01509,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank E/English Horn.ns4p,English Horn,synth_a:Sample,1,0,lle_silent,,compared,,,,scenario,plain `pno-key` is the wrong scenario: `sy-key` plays it with a stand-in sample
+Program/Bank E/Fast Octaves.ns4p,Fast Octaves,synth_a:Sample;synth_b:Sample,1,0,lle_silent,,compared,,,sample_bc,sample_bc,SY words 2 to 5 (layers B and C) are not routed to FX1 (ns4-jejc)
+Program/Bank E/Felt Clouds.ns4p,Felt Clouds,piano_a:piano;piano_b:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank E/Flammable AT.ns4p,Flammable AT,synth_a:Analog,1,0,lle_silent,,,0.0196987,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank E/Forlorn Whl.ns4p,Forlorn Whl,piano_a:piano;synth_a:Sample;synth_c:Sample,1,0,lle_silent,,compared,,,sample_bc+piano,sample_bc,SY words 2 to 5 (layers B and C) are not routed to FX1 (ns4-jejc)
+Program/Bank E/Gospel 1993.ns4p,Gospel 1993,piano_a:piano;synth_a:Analog,1,0,lle_silent,,,0.0049314,,synth_tap+piano,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank E/Helium Whl.ns4p,Helium Whl,synth_a:Analog;synth_b:Sample;synth_c:Analog,1,1,lle_silent,,compared,0.0251232,,synth_tap+sample_bc,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank E/Horns n Strings.ns4p,Horns n Strings,synth_a:Sample;synth_b:Sample,1,0,lle_silent,,compared,,,sample_bc,sample_bc,SY words 2 to 5 (layers B and C) are not routed to FX1 (ns4-jejc)
+Program/Bank E/Hybrid Knock EP.ns4p,Hybrid Knock EP,piano_a:piano;synth_a:Analog,1,0,lle_silent,,,0.0232662,,synth_tap+piano,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank E/J3 E Pno Pad.ns4p,J3 E Pno Pad,piano_a:piano;synth_a:Analog,1,0,lle_silent,,,0.0104598,,synth_tap+piano,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank E/J3 Electric Pno.ns4p,J3 Electric Pno,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank E/J3 Grand Layers.ns4p,J3 Grand Layers,piano_a:piano,1,0,lle_silent,lle_silent,lle_silent,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank E/J3 HardPan 80 EP.ns4p,J3 HardPan 80 EP,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank E/J3 Soul Lead.ns4p,J3 Soul Lead,synth_a:Analog;synth_b:Analog,1,0,lle_silent,,,0.00380445,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank E/J3 Split Special.ns4p,J3 Split Special,piano_a:piano;synth_b:Sample,1,0,lle_silent,,compared,,,sample_bc+piano,sample_bc,SY words 2 to 5 (layers B and C) are not routed to FX1 (ns4-jejc)
+Program/Bank E/J3 Super Sawz.ns4p,J3 Super Sawz,synth_a:Analog,1,0,lle_silent,,,0.0323072,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank E/J3 White Grand.ns4p,J3 White Grand,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank E/Lost Cause EP.ns4p,Lost Cause EP,piano_a:piano;piano_b:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank E/Modern Descender.ns4p,Modern Descender,synth_a:Analog;synth_b:Analog,1,0,lle_silent,,,0.0133113,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank E/Pillow Fight.ns4p,Pillow Fight,synth_a:Fm;synth_b:Sample;synth_c:Sample,1,0,lle_silent,,lle_silent,0.0304458,,synth_tap+sample,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank E/PineScape Synth.ns4p,PineScape Synth,synth_a:Analog;synth_b:Analog;synth_c:Analog,1,0,lle_silent,,,0.0125721,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank E/Pushed Twin Mk I.ns4p,Pushed Twin Mk I,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank E/Ready ta Scream.ns4p,Ready ta Scream,organ_a:B3,1,0,compared,compared,,,,,audible,
+Program/Bank E/RoomUpright Whl.ns4p,RoomUpright Whl,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank E/Short Chords.ns4p,Short Chords,synth_a:Analog,1,0,lle_silent,,,0.0558982,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank E/Simple Tune.ns4p,Simple Tune,piano_b:piano;synth_a:Analog,1,0,lle_silent,,,0.0253316,,synth_tap+piano,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank E/Sine Rain Pad.ns4p,Sine Rain Pad,synth_a:Analog;synth_b:Analog,1,0,lle_silent,,,0.0561492,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank E/Singing Upright.ns4p,Singing Upright,piano_a:piano;synth_a:Analog,1,0,lle_silent,,,0.0078525,,synth_tap+piano,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank E/Slow Octaves.ns4p,Slow Octaves,synth_a:Sample;synth_b:Sample;synth_c:Sample,1,0,lle_silent,,compared,,,sample_bc,sample_bc,SY words 2 to 5 (layers B and C) are not routed to FX1 (ns4-jejc)
+Program/Bank E/Snappy D6.ns4p,Snappy D6,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank E/Solo Flute.ns4p,Solo Flute,synth_a:Sample,1,0,lle_silent,,compared,,,,scenario,plain `pno-key` is the wrong scenario: `sy-key` plays it with a stand-in sample
+Program/Bank E/Solo Trumpet.ns4p,Solo Trumpet,synth_a:Sample,1,0,lle_silent,,compared,,,,scenario,plain `pno-key` is the wrong scenario: `sy-key` plays it with a stand-in sample
+Program/Bank E/Spin Wurly II.ns4p,Spin Wurly II,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank E/Square Shape Pad.ns4p,Square Shape Pad,synth_a:Analog,1,0,lle_silent,,,0.0219913,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank E/Statement Syn Bs.ns4p,Statement Syn Bs,synth_a:Analog,1,0,lle_silent,,,0.0127046,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank E/Steam Piano.ns4p,Steam Piano,piano_a:piano;synth_a:Analog;synth_b:Fm,1,0,lle_silent,,,0.0358089,,synth_tap+piano,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank E/Sub Surface.ns4p,Sub Surface,piano_a:piano;piano_b:piano;synth_a:Fm;synth_b:Fm;synth_c:Analog,1,0,lle_silent,,,0.0370647,,synth_tap+piano,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank E/Swell Saws.ns4p,Swell Saws,synth_a:Analog;synth_b:Analog,1,0,lle_silent,,,0.0184508,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank E/Topliner.ns4p,Topliner,piano_a:piano;synth_a:Analog;synth_b:Analog,1,0,lle_silent,,,0.0407441,,synth_tap+piano,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank E/Turtle Lead.ns4p,Turtle Lead,synth_a:Analog,1,0,lle_silent,,,0.0147298,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank E/Velour Uprights.ns4p,Velour Uprights,piano_a:piano;piano_b:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank E/Vibra-Spin Whl.ns4p,Vibra-Spin Whl,organ_b:B3;synth_a:Sample,1,0,compared,compared,compared,,,,audible,
+Program/Bank E/Vox Im Down.ns4p,Vox Im Down,organ_a:Vox,1,0,compared,lle_silent,,,,,audible,
+Program/Bank E/Wah EP Ondre J.ns4p,Wah EP Ondre J,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank E/Wet Funk Syn Bs.ns4p,Wet Funk Syn Bs,synth_a:Analog;synth_b:Analog;synth_c:Analog,1,0,lle_silent,,,0.0222238,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank E/Widthh.ns4p,Widthh,synth_a:Analog,1,0,lle_silent,,,0.0247624,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank E/Wind Section 2.ns4p,Wind Section 2,synth_a:Sample;synth_b:Sample;synth_c:Sample,1,0,lle_silent,,compared,,,sample_bc,sample_bc,SY words 2 to 5 (layers B and C) are not routed to FX1 (ns4-jejc)
+Program/Bank E/Worn Out Poly.ns4p,Worn Out Poly,synth_a:Analog,1,0,lle_silent,,,0.0214447,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank F/1905 Orchestra.ns4p,1905 Orchestra,synth_a:Sample;synth_b:Sample;synth_c:Sample,1,0,lle_silent,,compared,,,sample_bc,sample_bc,SY words 2 to 5 (layers B and C) are not routed to FX1 (ns4-jejc)
+Program/Bank F/5th Poly Arp.ns4p,5th Poly Arp,synth_a:Analog,1,1,lle_silent,,,0,0.0301133,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank F/90s Organ.ns4p,90s Organ,organ_a:Pipe1;synth_a:Wavetable;synth_b:Analog;synth_c:Analog,1,0,compared,compared,,,,synth,synth,voice record to host tap: silent even with `--synth-tap` and `--master-clock`
+Program/Bank F/Aerial Gaze.ns4p,Aerial Gaze,synth_a:Sample;synth_b:Sample;synth_c:Fm,1,0,lle_silent,,compared,0.048214,,synth_tap+sample_bc,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank F/Analog Creature.ns4p,Analog Creature,synth_a:Analog;synth_b:Analog;synth_c:Analog,1,0,lle_silent,,,0.0213686,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank F/Analog PWM.ns4p,Analog PWM,synth_a:Analog,1,0,lle_silent,,,0.0368003,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank F/Atmos Lead Whl.ns4p,Atmos Lead Whl,synth_a:Analog;synth_b:Analog,1,0,lle_silent,,,0.0211904,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank F/B3 Meditation II.ns4p,B3 Meditation II,organ_b:B3;synth_a:Analog;synth_b:Sample;synth_c:Sample,1,0,compared,compared,lle_silent,,,synth+sample,synth,voice record to host tap: silent even with `--synth-tap` and `--master-clock`
+Program/Bank F/B3 Praise Bass.ns4p,B3 Praise Bass,organ_a:B3,1,0,compared,compared,,,,,audible,
+Program/Bank F/Bell Pad.ns4p,Bell Pad,synth_a:Sample;synth_b:Analog,1,0,lle_silent,,compared,0.00988093,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank F/Bell Strings.ns4p,Bell Strings,synth_a:Wavetable;synth_b:Fm;synth_c:Sample,1,0,lle_silent,,lle_silent,0.235803,,synth_tap+sample,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank F/Big Synth Whl.ns4p,Big Synth Whl,synth_a:Analog;synth_b:Analog;synth_c:Analog,1,0,lle_silent,,,0.0369204,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank F/Bright Bambino.ns4p,Bright Bambino,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank F/Cassette Pad AT.ns4p,Cassette Pad AT,synth_a:Analog,1,0,lle_silent,,,0.012171,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank F/Chamber Upright.ns4p,Chamber Upright,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank F/Chop Sync Whl.ns4p,Chop Sync Whl,synth_a:Analog,1,0,lle_silent,,,0.0502074,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank F/Circus Box.ns4p,Circus Box,synth_a:Analog;synth_b:Analog;synth_c:Analog,1,0,lle_silent,,,0.0306539,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank F/Clean Marimba AT.ns4p,Clean Marimba AT,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank F/Concert Grand.ns4p,Concert Grand,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank F/Cute Orchestra.ns4p,Cute Orchestra,synth_a:Sample;synth_b:Sample;synth_c:Sample,1,0,lle_silent,,compared,,,sample_bc,sample_bc,SY words 2 to 5 (layers B and C) are not routed to FX1 (ns4-jejc)
+Program/Bank F/DistantGrand.ns4p,DistantGrand,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank F/Dreamy Syn Tines.ns4p,Dreamy Syn Tines,synth_a:Wavetable,1,0,lle_silent,,,0.21925,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank F/Dynamic Trumpet.ns4p,Dynamic Trumpet,synth_a:Sample,1,0,lle_silent,,compared,,,,scenario,plain `pno-key` is the wrong scenario: `sy-key` plays it with a stand-in sample
+Program/Bank F/EP Steps.ns4p,EP Steps,piano_a:piano;synth_a:Analog,1,0,lle_silent,,,0.0177987,,synth_tap+piano,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank F/Eddie OB.ns4p,Eddie OB,synth_a:Analog;synth_b:Analog;synth_c:Analog,1,0,lle_silent,,,0.0275141,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank F/FM Harpies.ns4p,FM Harpies,synth_a:Fm;synth_b:Analog;synth_c:Fm,1,1,lle_silent,,,0.0363843,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank F/FM Keys Pad Whl.ns4p,FM Keys Pad Whl,synth_a:Fm;synth_b:Fm;synth_c:Fm,1,0,lle_silent,,,0.0432271,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank F/Fat Wheel.ns4p,Fat Wheel,synth_a:Analog;synth_b:Analog;synth_c:Analog,1,0,lle_silent,,,0.0405008,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank F/Felt Tines.ns4p,Felt Tines,piano_a:piano;piano_b:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank F/Forever Split.ns4p,Forever Split,synth_a:Analog,1,0,lle_silent,,,0.0304759,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank F/Fresh Air Keys.ns4p,Fresh Air Keys,synth_a:Analog;synth_b:Analog,1,0,lle_silent,,,0.0628186,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank F/Glass Pad.ns4p,Glass Pad,synth_a:Analog;synth_b:Sample,1,0,lle_silent,,lle_silent,0.00758605,,synth_tap+sample,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank F/Gravity Whl.ns4p,Gravity Whl,synth_a:Wavetable;synth_b:Analog;synth_c:Analog,1,1,lle_silent,,,0.202457,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank F/Hip split.ns4p,Hip split,synth_a:Analog,1,0,lle_silent,,,0.0426527,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank F/Long EP Ondre J.ns4p,Long EP Ondre J,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank F/Moving Chords.ns4p,Moving Chords,synth_a:Analog,1,1,lle_silent,,,0.0208565,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank F/Necklace Upright.ns4p,Necklace Upright,piano_a:piano;synth_a:Fm,1,0,lle_silent,,,0.0284333,,synth_tap+piano,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank F/OD Rock Bass.ns4p,OD Rock Bass,synth_a:Sample,1,0,lle_silent,,compared,,,,scenario,plain `pno-key` is the wrong scenario: `sy-key` plays it with a stand-in sample
+Program/Bank F/Old Room Upright.ns4p,Old Room Upright,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank F/Ostinato Whl.ns4p,Ostinato Whl,synth_a:Sample;synth_b:Analog;synth_c:Sample,1,1,lle_silent,,lle_silent,0.0341363,,synth_tap+sample,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank F/Patch Fields.ns4p,Patch Fields,piano_a:piano;synth_a:Analog,1,0,lle_silent,,,0.0219672,,synth_tap+piano,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank F/Pearl Str Fl Whl.ns4p,Pearl Str Fl Whl,piano_a:piano;synth_a:Sample,1,0,lle_silent,,compared,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank F/Plucked EP.ns4p,Plucked EP,piano_a:piano;synth_a:Sample;synth_b:Sample;synth_c:Analog,1,0,lle_silent,,compared,0.0166705,,synth_tap+sample_bc+piano,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank F/Resonant Peaks.ns4p,Resonant Peaks,synth_a:Analog,1,0,lle_silent,,,0.00392757,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank F/Rich Velvet.ns4p,Rich Velvet,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank F/Rudiments.ns4p,Rudiments,piano_a:piano;piano_b:piano;synth_a:Analog;synth_b:Analog;synth_c:Analog,1,1,lle_silent,,,0,0.0441876,synth_tap+piano,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank F/ScissorSplit Whl.ns4p,ScissorSplit Whl,synth_c:Analog,1,1,lle_silent,,,0.0187016,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank F/Scream Lead AT.ns4p,Scream Lead AT,synth_a:Analog,1,0,lle_silent,,,0.232826,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank F/Shiny Synth Keys.ns4p,Shiny Synth Keys,piano_a:piano;synth_a:Wavetable,1,0,lle_silent,,,0.203203,,synth_tap+piano,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank F/Silent Upright.ns4p,Silent Upright,piano_a:piano;synth_a:Analog,1,0,lle_silent,,,0.0139627,,synth_tap+piano,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank F/Slow Motion Pad.ns4p,Slow Motion Pad,synth_a:Analog,1,0,lle_silent,,,0.0335746,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank F/Strings and Saws.ns4p,Strings and Saws,synth_a:Sample;synth_b:Analog,1,0,lle_silent,,compared,0.0158838,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank F/Symph Str Legato.ns4p,Symph Str Legato,synth_a:Sample,1,0,lle_silent,,compared,,,,scenario,plain `pno-key` is the wrong scenario: `sy-key` plays it with a stand-in sample
+Program/Bank F/Synth Clarinet.ns4p,Synth Clarinet,synth_a:Fm,1,0,lle_silent,,,0.0379011,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank F/Synth Engine.ns4p,Synth Engine,synth_a:Analog,1,1,lle_silent,,,0.0294406,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank F/Synth Orchestra.ns4p,Synth Orchestra,synth_a:Analog;synth_b:Analog;synth_c:Analog,1,0,lle_silent,,,0.035866,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank F/Taped Section.ns4p,Taped Section,synth_a:Sample,1,0,lle_silent,,compared,,,,scenario,plain `pno-key` is the wrong scenario: `sy-key` plays it with a stand-in sample
+Program/Bank F/Time Warp Saw.ns4p,Time Warp Saw,synth_a:Analog,1,1,lle_silent,,,0.0107572,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank F/Unclocked Pad.ns4p,Unclocked Pad,synth_a:Analog;synth_b:Sample;synth_c:Analog,1,1,lle_silent,,lle_silent,0.0185212,,synth_tap+sample,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank F/Unstable CP.ns4p,Unstable CP,piano_a:piano,1,0,lle_silent,,,,,piano,piano,"SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)"
+Program/Bank F/Vintage Strings.ns4p,Vintage Strings,synth_a:Sample;synth_b:Sample;synth_c:Sample,1,0,lle_silent,,compared,,,sample_bc,sample_bc,SY words 2 to 5 (layers B and C) are not routed to FX1 (ns4-jejc)
+Program/Bank F/Vox DC5.ns4p,Vox DC5,organ_a:Vox,1,0,compared,lle_silent,,,,,audible,
+Program/Bank F/Wooden Queen.ns4p,Wooden Queen,piano_a:piano;synth_a:Analog,1,0,lle_silent,,,0.04308,,synth_tap+piano,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
+Program/Bank F/ZigZag Arp J3.ns4p,ZigZag Arp J3,synth_a:Analog,1,1,lle_silent,,,0.0187915,,synth_tap,synth_tap,audible only with opt-in `--synth-tap` (`lle_engine_run`; `lle_golden` has no tap)
