@@ -23,7 +23,7 @@ uv run python tools/synth_validate.py run --video "$V" --backup "$B" --workdir W
 
 Per clip (5-band score, `strip+st+tbl`; the score has a 0.01 resolution): 16 of 17 clips are identical to the digit. `mega_line` (`Bank A/Mega Line Whl`, Part A) moves 2.89 to 2.90 (5-band, +0.010) and 2.64 to 2.59 (6-band, -0.053): mid band 400 to 1500 Hz -7.05 to -6.91 dB, presence -2.97 to -3.09, brilliance -1.86 to -1.96, air -1.39 to -1.01; RMS -1.56 dB on both sides. The largest per-clip loss is 0.010, 30 times under the 0.3 bar of D367, and no clip is near the 3 dB band bar. The six AG clips are identical by construction: `ag_synth` builds a bare `SynthLayer` with no layer FX chain, so the Mod 1 / Mod 2 laws cannot reach them.
 
-The mean is not better by the letter of D22: 3.4800 to 3.4806 is one 0.01 step of one clip over 17 (+0.0006), and the 6-band mean improves. It is a tie at the resolution of the score, not a regression the laws cause; the flip is the owner's decision and the owner approved it on 2026-12-21 (D380).
+The mean is not better by the letter of D22: 3.4800 to 3.4806 is one 0.01 step of one clip over 17 (+0.0006), and the 6-band mean improves. It is a tie at the resolution of the score, not a regression the laws cause; the flip is the owner's decision and the owner approved it on 2026-12-21 and confirmed it with these exact numbers the same day ("sim, aprovo o Mod 1 como padrão", D380).
 
 ## 2. The 384-program sweep (VERIFIED)
 
