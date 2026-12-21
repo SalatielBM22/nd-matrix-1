@@ -1,6 +1,7 @@
 import csv
 import struct
 
+import lle_census_tap as tap
 import lle_program_census as p
 import lle_synth_tap_census as t
 import numpy as np
@@ -128,7 +129,7 @@ def test_tap_lane_is_compared_at_pno2_and_the_cause_says_stand_in():
 def test_only_entries_filters_by_primary(tmp_path):
     f = tmp_path / "c.csv"
     f.write_text("entry,primary\nA,synth_tap\nB,piano\n")
-    assert p.only_entries(f, "synth_tap") == {"A"}
+    assert tap.only_entries(f, "synth_tap") == {"A"}
 
 
 def test_a_log_without_the_final_wrote_line_is_not_a_finished_render(tmp_path):
@@ -163,7 +164,7 @@ def test_a_native_wav_is_reused_only_for_the_same_renderer_and_backup(tmp_path):
     assert not p.native_current(out, deps)
     out.write_text("w")
     assert not p.native_current(out, deps), "no stamp yet"
-    out.with_suffix(".src").write_text(p.native_stamp(deps))
+    out.with_suffix(".src").write_text(tap.native_stamp(deps))
     assert p.native_current(out, deps)
     bk.write_text("another, older bank")
     assert not p.native_current(out, deps), "same name, different backup"
@@ -176,7 +177,7 @@ def test_a_failed_native_render_leaves_no_stale_wav_or_stamp(tmp_path):
     ns4, out = tmp_path / "ns4", tmp_path / "n.wav"
     ns4.write_text("x")
     out.write_text("old audio")
-    out.with_suffix(".src").write_text(p.native_stamp([ns4]))
+    out.with_suffix(".src").write_text(tap.native_stamp([ns4]))
     assert p.native_current(out, [ns4])
     assert not p.render_native([sys.executable, "-c", "raise SystemExit(3)"], out, [ns4])
     assert not out.exists() and not out.with_suffix(".src").exists()

@@ -30,6 +30,11 @@ impl FirmwareWorld {
         parts.extend([ee_name.as_bytes(), ee]);
         // a pin made with the boot stream is not comparable with one made without it
         parts.push(b"volume127");
+        // a run with the library flash is not comparable with one without it
+        let flash_tag = crate::library_flash::identity();
+        if let Some(t) = &flash_tag {
+            parts.push(t.as_bytes());
+        }
         if let Some(b) = self.sample_for(sc) {
             // a pin made with a sample bound is not comparable with one made without it
             parts.extend([&b"sample"[..], b]);

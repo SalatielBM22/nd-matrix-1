@@ -75,6 +75,7 @@ Octave shifts of Transkun do not help: it finds the right pitch class for 1 of 3
 
 - Confirm keys on the other organ clips (the Old Forest set is 34 notes of one clip).
 - Ghost suppression (per-frame sparsity, harmonic penalty) and a precision check in-domain.
+- Synth clips: [synth-template-transcription](synth-template-transcription.md) (does not beat Transkun, D377).
 - Run the frozen test clips only once the thresholds are fixed; add this source to `emu_vs_hw.py --events-from` only after that.
 
 Reproduce: `python tools/template_transcribe.py templates --entry "Program/Bank A/B3 Shade.ns4p" --backup <ns4b> --ns4 target/release/ns4.exe --workdir W --out W/W.npz`, then `transcribe --wav hw.wav --templates W/W.npz --at-s <video start> --out notes.json` and `emu_vs_hw.py --events-from notes.json`.

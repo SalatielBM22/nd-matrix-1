@@ -14,7 +14,7 @@ stay silent the reason. It prints the totals as JSON.
 
 Provenance: EMPIRICAL (one deterministic run per program). **The tap has unity gain (ASSUMED,
 `nord-sharc` `audio_bus_voice.rs`): `lle_minus_native_db` is NOT a parity number.** Only the
-shape is meaningful: levels do not even rank programs (rank correlation 0.12 with the native
+shape is meaningful: levels do not even rank programs (rank correlation 0.11 with the native
 level) until the real synth gain path is modelled (OQ70, ns4-y6wg).
 Derived numbers only; no firmware bytes, programs or audio (D20, D128).
 """

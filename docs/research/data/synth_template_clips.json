@@ -1,0 +1,11 @@
+{
+ "note": "Clips of the synth template transcription (docs/research/synth-template-transcription.md). truth = video-confirmed notes (media time, tools/video_ref.py notes, confirmed only); they name the SOUNDING pitch (audio_notes), a pressed key of a program with an octave shift sounds key + 12 * octave, so key_offset converts template keys to sounding pitch. role: tuning = thresholds tuned on its emulator render, left out of the headline; headline = never used for tuning; guard = D22 guard clip, reported, not in the headline. hw: segment = <workdir>/<segment>/hw.wav (tools/emu_vs_hw.py prepare_segment), file = <clips dir>/<file>. Derived numbers only; no audio.",
+ "clips": [
+  {"id": "sci_fi_80s", "role": "tuning", "entry": "Program/Bank A/80s Sci-Fi.ns4p", "video": "_zksT69H30c", "at_s": 1206, "duration_s": 50, "hw": {"segment": "synth_80s"}, "truth": "events_zksT69_sci_fi_80s_video_confirmed.json", "key_offset": -12},
+  {"id": "sweep_12db", "role": "guard", "entry": "Program/Bank A/12dB Sweep.ns4p", "video": "_zksT69H30c", "at_s": 1619, "duration_s": 20, "hw": {"segment": "synth_12db"}, "truth": "events_zksT69_sweep_12db_video_confirmed.json", "key_offset": 0},
+  {"id": "horizon_whl", "role": "headline", "entry": "Program/Bank A/Horizon Whl.ns4p", "video": "_zksT69H30c", "at_s": 290, "duration_s": 30, "hw": {"segment": "synth_horizon"}, "truth": "events_zksT69_horizon_whl_video_confirmed.json", "key_offset": 0},
+  {"id": "leaky_stabs", "role": "headline", "entry": "Program/Bank A/Leaky Stabs II.ns4p", "video": "_zksT69H30c", "at_s": 1275, "duration_s": 35, "hw": {"segment": "synth_leaky"}, "truth": "events_zksT69_leaky_stabs_video_confirmed.json", "key_offset": 0},
+  {"id": "grand_pad", "role": "headline", "entry": "Program/Bank A/Grand Pad.ns4p", "video": "_zksT69H30c", "at_s": 1171, "duration_s": 30, "hw": {"segment": "pianopad_grand"}, "truth": "events_zksT69_grand_pad_video_confirmed.json", "key_offset": 0},
+  {"id": "boxxx", "role": "headline", "entry": "Program/Bank A/Boxxx.ns4p", "video": "z0UQuhlwkWI", "at_s": 365, "duration_s": 30, "hw": {"file": "zq_boxxx.wav"}, "truth": "events_z0uqu_boxxx_video_confirmed.json", "key_offset": 0, "dettato": "dettato_events_z0UQuhlwkWI.json"}
+ ]
+}
