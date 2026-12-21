@@ -6,6 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [D420](#d420-the-decision-log-and-bean-front-matter-are-checked-in-ci-legacy-violations-sit-in-a-shrink-only-baseline) | 2026-12-21 | `tools/check_decisions.py` and `tools/check_beans.py` run in the existing Python ratchet job; 93 legacy decision violations are baselined | accepted (renumber on merge) |
 | [D380](#d380-the-mod-1--mod-2-firmware-laws---mod-fx-laws-are-the-default-legacy-mod-fx-laws-opts-out) | 2026-12-21 | The Mod 1 `RM` / `A-WAH` and Mod 2 `ENS` / `SPIN` firmware laws (D314) are the default; `--legacy-mod-fx-laws` opts out; owner approval; 17-clip 5-band mean 3.4800 to 3.4806 (+0.0006, one clip +0.01, 6-band -0.003), 384 programs clean, 17 move (max 0.6 dB) | accepted (renumber on merge) |
 | [D378](#d378-the-video-note-check-is-measured-per-video-geometry-comes-from-the-image-and-the-brightness-press-cue-stays-out) | 2026-12-21 | The video note check is measured; per-video geometry comes from the image; the brightness press cue stays out | proposed |
 | [D377](#d377-template-transcription-of-synth-clips-does-not-beat-transkun-on-the-video-confirmed-notes-no-note-source-option-is-added) | 2026-12-21 | Template notes (emulator voice as dictionary) on four synth clips: onset F1 at 100 ms with pitch 0.158 against 0.204 for Transkun (paired bootstrap -0.047, -0.092 to -0.001); union 0.181, intersection 0.150. No `--events-from` option added. |
@@ -339,6 +340,16 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 ---
 
 ## Accepted Decisions
+
+### D420. The decision log and bean front matter are checked in CI; legacy violations sit in a shrink-only baseline
+
+- **Status:** accepted 2026-12-21 (renumber on merge; D420 to D424 were reserved for this PR)
+- **Decided by:** owner, 2026-12-21 (task brief: two repo-hygiene tools, numbers D420 to D424)
+- **Context:** parallel PRs reserve decision numbers and collide (D368 is claimed by PRs 1012 and 1027 today); `docs/DECISIONS.md` has 93 legacy violations (36 index anchors that do not match the heading slug, 26 headings without an index row, 20 decisions without `Decided by`, 2 duplicate headings, 1 duplicate index row, 1 index row without heading, 7 other missing fields); the `beans` CLI failed on `ns4-b3pg` because an unquoted title contained `: `.
+- **Decision:** (1) `tools/check_decisions.py` parses the log and fails on a duplicate heading, an index row without heading or the reverse, a wrong anchor, a missing required field (`Decided by` only when not `proposed`). Existing violations are keyed `D<n> <kind>` in `tools/decisions-baseline.txt`; a new violation or a stale baseline line fails (same ratchet as `tools/test-baseline.txt`). (2) `--against-open-prs` (local, needs `gh`, uses the REST API because `gh pr list` needs GraphQL) reports numbers claimed by two open PRs or by a PR and `origin/main`; skipped when `gh` is absent; not run in CI. (3) `tools/check_beans.py` checks the front matter of every `.beans/**/*.md` without a YAML library. (4) Both run as one step of the existing `python` job: no job or runner added. The job already runs for Markdown-only PRs (`tools/ci_changes.py` only gates `rust` and `bundle`), so no change to `ci_changes.py` is needed.
+- **Why:** collisions and broken anchors are found at review time by hand today; the check is 0.1 s for both scripts, offline and deterministic.
+- **Alternatives:** fixing the 93 legacy entries now (large unrelated docs diff that would collide with every open PR touching the log); PyYAML for beans (new dependency and lockfile change); a new CI job (cost).
+- **Impact:** CI adds one step to the `python` job (about 0.1 s of script time plus about 1 s of step overhead); `tools/decisions-baseline.txt` may only shrink; authors of new decisions must keep headings, anchors and fields valid.
 
 ### D1. Rust core for DSP engines and CBIN parsers
 
