@@ -33,7 +33,7 @@ Question: what lands in the strip word `+0x68` of FX core 1 when PNO core 1 can 
 - Which transmit source feeds blocks 1 and 2 (ORG core 1 own and window buffers).
 - Decode the 20-word `+0xC8` records if a consumer is found.
 
-## Update 2026-12-21: window reads and per-pass delivery (D363)
+## Update 2026-12-21: window reads and per-pass delivery (D373)
 
 Checked: 2026-12-21. Sources: `crates/nord-lle/src/core_alias.rs`, `nord-sharc/src/core/window.rs`, `runner/audio_bus.rs` (`PassHook`), the transfer path of [oq36-pno-fx-transfer](oq36-pno-fx-transfer.md) (D353: PNO core 1 writes the Master Clock word through the MP aliases `DM(0xB015C)` / `DM(0xB015E)` and the 2D SPORT descriptors read it). Question: can the other core's memory also be read through the alias, and can a write be seen in the same tick?
 

@@ -3827,9 +3827,9 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Alternatives:** Tag the chain behaviour from the manual (rejected: no reproducible check).
 - **Impact:** Probe generator, committed dump, tests, doc tags only; `render_hash` unchanged.
 
-### D363. Opt-in window reads and per-pass delivery for the core aliases
+### D373. Opt-in window reads and per-pass delivery for the core aliases
 
-- **Status:** accepted (renumber on merge; `D362` is the highest taken at 2026-12-21). No default or native-core changes.
+- **Status:** accepted (renumber on merge; D372 is the highest in open PRs at 2026-12-21). No default or native-core changes.
 - **Decided by:** research task (SHARC peripheral follow-up).
 - **Context:** D287 forwards only writes into the other core's data window, after each ARM tick; reads and per-pass timing were open. D353 shows the PNO to FX transfer uses these aliases.
 - **Decision:** `NS4_LLE_CORE_ALIAS_OPTS=reads,pass` on top of `NS4_LLE_CORE_ALIAS`: `reads` mirrors the other chip's words for every window address read; `pass` delivers writes at the writer's pass through the new `AudioBus` `PassHook`.

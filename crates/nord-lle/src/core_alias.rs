@@ -9,7 +9,7 @@
 //! records are read by the other core one pass later at the earliest on hardware).
 //! Reads are not mirrored by default: a core reading the window sees what it wrote itself.
 //!
-//! Opt-in refinements (`NS4_LLE_CORE_ALIAS_OPTS=reads,pass`, D363, on top of the link):
+//! Opt-in refinements (`NS4_LLE_CORE_ALIAS_OPTS=reads,pass`, D373, on top of the link):
 //! * `reads`: the window addresses `from` reads are logged; their values are refreshed from
 //!   `to`'s `DM(addr - base)` before each pass of `from` and after each pass of `to`. The first
 //!   read of an address still returns the old value (the address is only known once read).
