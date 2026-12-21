@@ -32,10 +32,9 @@ def read_rows(paths: list[Path]) -> list[dict]:
             line = line.strip()
             if not line.startswith("{"):
                 continue
-            try:
-                row = json.loads(line)
-            except json.JSONDecodeError:
-                continue  # a line of the indented multiline summary (a lone "{")
+            if line == "{":
+                continue  # the opening line of the indented multiline summary
+            row = json.loads(line)  # a truncated row raises instead of vanishing
             if "entry" in row and "note" in row:
                 rows.append(row)
     return rows
@@ -52,15 +51,19 @@ def velocity_spread(rows: list[dict]) -> dict:
             continue
         out["pairs"] += 1
         for col in ("lane", "chain_nofx"):
-            vals = [r[col] for r in g if r.get(col) is not None]
-            if len(vals) > 1:
-                out[col] = max(out[col], max(vals) - min(vals))
+            per_v: dict[int, list[float]] = {}
+            for r in g:
+                if r.get(col) is not None:
+                    per_v.setdefault(r["velocity"], []).append(r[col])
+            means = [statistics.fmean(v) for v in per_v.values()]  # one value per velocity
+            if len(means) > 1:
+                out[col] = max(out[col], max(means) - min(means))
     return out
 
 
 def summarize(rows: list[dict], column: str = DEFAULT_COLUMN) -> dict:
     """n, mean, median, min, max of `column` over the sounding rows; silent rows are listed."""
-    vals = [r[column] for r in rows if r.get(column) is not None]
+    vals = [r[column] for r in rows if r.get(column) is not None and r.get("lane") is not None]
     # silence is a property of the LLE lane, not of the selected column (an optional column such as
     # `proc_nofx_swell_minus_dac` can be missing on a row whose lane sounds)
     silent = sorted({r["entry"] for r in rows if r.get("lane") is None})

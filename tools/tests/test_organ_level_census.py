@@ -267,3 +267,19 @@ def test_processor_render_equal_to_the_default_bus_is_not_published(tmp_path, mo
     monkeypatch.setattr(o, "_native", lambda *a, **k: -30.0)  # fallback: same as chain_nofx
     row = o.measure("Program/A/x.ns4p", _args(tmp_path, farfisa_processor=True))
     assert row["proc_nofx"] is None and row["proc_nofx_swell_minus_dac"] is None
+
+
+@pytest.mark.parametrize(
+    "flag, value", [("--note", "300"), ("--note", "-1"), ("--velocity", "0"), ("--velocity", "128")]
+)
+def test_out_of_range_note_and_velocity_are_a_usage_error_before_any_render(flag, value, tmp_path):
+    base = ["--ns4", "n", "--lle", "l", "--lle-dir", "d", "--base-eeprom", "e"]
+    base += ["--programs-root", "p", "--work", str(tmp_path), "--entry", "x.ns4p"]
+    with pytest.raises(SystemExit) as e:
+        o.main([*base, flag, value])
+    assert e.value.code == 2
+
+
+def test_the_edges_of_the_midi_ranges_are_accepted():
+    assert (o._midi_note("0"), o._midi_note("127")) == (0, 127)
+    assert (o._midi_velocity("1"), o._midi_velocity("127")) == (1, 127)
