@@ -9,6 +9,7 @@ to *confirm* audio-detected notes (``audio_notes.py``), not to replace them.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -77,6 +78,9 @@ class Geometry:
     # White keys are read at the key front, where the gaps between keys sit slightly off the
     # black-key fit (perspective): x_front = scale * x + shift, fractions of the crop width.
     front_affine: tuple[float, float] = (1.0, 0.0)
+    # Tilted gaps: observed x = scale(y) * model x + shift(y), both linear in y between two bands.
+    # (y_a, scale_a, shift_a, y_b, scale_b, shift_b), y and shift as fractions of the crop.
+    front_warp: tuple[float, float, float, float, float, float] | None = None
 
 
 def build_keys_geo(geo: Geometry) -> list[Key]:
@@ -97,6 +101,20 @@ def build_keys_geo(geo: Geometry) -> list[Key]:
         if 0.0 <= x <= 1.0:
             keys.append(Key(midi, black, x, half))
     return keys
+
+
+def unwarp_x(geo: Geometry, x: float, y: float) -> float:
+    """Map an observed point back to the top-fit key table (identity without ``front_warp``).
+
+    The gaps between white keys are not vertical (perspective): below the black keys the observed
+    x of a key edge moves linearly with y. Points in the black-key zone are returned unchanged.
+    """
+    w = geo.front_warp
+    if w is None or y < geo.black_bottom:
+        return x
+    y_a, s_a, d_a, y_b, s_b, d_b = w
+    t = min(1.0, max(0.0, (y - y_a) / (y_b - y_a))) if y_b != y_a else 0.0
+    return (x - (d_a + t * (d_b - d_a))) / (s_a + t * (s_b - s_a))
 
 
 GEOMETRIES: dict[str, Geometry] = {
@@ -199,6 +217,7 @@ def candidate_keys(
     keys: list[Key] | None = None,
     black_bottom: float = BLACK_KEY_BOTTOM,
     panel_strip: float = PANEL_STRIP,
+    unwarp: Callable[[float, float], float] | None = None,
 ) -> set[int]:
     """MIDI notes under detected fingertips in one cropped keyboard frame."""
     keys = keys or build_keys()
@@ -206,7 +225,8 @@ def candidate_keys(
     h, w = mask.shape
     out: set[int] = set()
     for x, y in fingertips(mask):
-        k = key_for_point(keys, x / w, y / h, black_bottom)
+        xf = x / w if unwarp is None else unwarp(x / w, y / h)
+        k = key_for_point(keys, xf, y / h, black_bottom)
         if k is not None:
             out.add(k.midi)
     return out

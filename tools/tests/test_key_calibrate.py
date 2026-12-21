@@ -67,3 +67,30 @@ def test_anchor_midi_table():
 def test_clean_centers_drops_wide_runs_and_duplicates():
     assert kc.clean_centers([10, 11, 50, 90], [10, 10, 40, 10]) == [10, 90]
     assert kc.clean_centers([], []) == []
+
+
+def test_calibrate_fits_tilted_gaps():
+    truth = kv.GEOMETRIES["ha88_overhead"]
+    img = synthetic_keyboard(truth)
+    h, w = img.shape
+    bb = int(truth.black_bottom * h)
+    # redraw the front gaps tilted: the shift grows 8 px from the first to the last row
+    img[bb:, :] = 235.0
+    for k in kv.build_keys_geo(truth):
+        if k.is_black:
+            continue
+        for y in range(bb, h):
+            shift = 8.0 * (y - bb) / (h - bb)
+            x0 = int(round((k.x_center - k.x_half) * w + shift))
+            if 0 <= x0 < w - 1:
+                img[y, x0 : x0 + 2] = 120.0
+    cal = kc.calibrate(img, "ha88", truth.crop)
+    assert cal is not None and cal.geometry.front_warp is not None
+    ya, _sa, da, yb, _sb, db = cal.geometry.front_warp
+    assert yb > ya and (db - da) * w > 1.5  # the lower band is shifted right of the upper one
+    # unwarping the tilted gap of key 60 at the lower band lands near the table position
+    k60 = next(k for k in kv.build_keys_geo(truth) if k.midi == 60)
+    edge = k60.x_center - k60.x_half
+    y = yb
+    obs = edge + (8.0 * (y * h - bb) / (h - bb)) / w
+    assert abs(kv.unwarp_x(cal.geometry, obs, y) - edge) * w < 2.0

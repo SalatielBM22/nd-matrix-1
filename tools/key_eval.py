@@ -18,6 +18,7 @@ import subprocess
 import sys
 import tempfile
 from collections.abc import Callable, Sequence
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -171,12 +172,14 @@ def fingertip_frames(
     if legacy:
         crop, keys = key_vision.DEFAULT_KEYBOARD_CROP, key_vision.build_keys()
         bb, ps = key_vision.BLACK_KEY_BOTTOM, key_vision.PANEL_STRIP
+        unwarp = None
     else:
         g = ctx.geometry
         crop, keys, bb, ps = g.crop, key_vision.build_keys_geo(g), g.black_bottom, g.panel_strip
+        unwarp = None if g.front_warp is None else partial(key_vision.unwarp_x, g)
     frames = key_frames.iter_frames(ctx.media, ctx.clip_start, ctx.clip_duration, fps, crop)
     cands = [
-        key_vision.candidate_keys(rgb, keys, bb, ps) if only is None or i in only else set()
+        key_vision.candidate_keys(rgb, keys, bb, ps, unwarp) if only is None or i in only else set()
         for i, (_t, rgb) in enumerate(frames)
     ]
     return ctx.clip_start, cands
@@ -265,10 +268,11 @@ def variant_hands(ctx: WindowContext) -> list[dict[str, Any]]:
     data = json.loads(path.read_text(encoding="utf-8"))
     g = ctx.geometry
     keys = key_vision.build_keys_geo(g)
+    unwarp = None if g.front_warp is None else partial(key_vision.unwarp_x, g)
     frame_crop = tuple(data["crop"])
     times = [f["t"] for f in data["frames"]]
     cands = [
-        key_hands.frame_candidates(f["hands"], frame_crop, g.crop, keys, g.black_bottom)
+        key_hands.frame_candidates(f["hands"], frame_crop, g.crop, keys, g.black_bottom, unwarp)
         for f in data["frames"]
     ]
     events = ctx.audio_events()

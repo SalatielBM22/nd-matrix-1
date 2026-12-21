@@ -18,7 +18,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -74,12 +74,14 @@ def frame_candidates(
     keys_crop: tuple[float, float, float, float],
     keys: list[key_vision.Key],
     black_bottom: float,
+    unwarp: Callable[[float, float], float] | None = None,
 ) -> set[int]:
     """MIDI keys under the fingertips of all hands in one frame."""
     out: set[int] = set()
     for lm in hands:
         for x, y in tips_in_crop(lm, frame_crop, keys_crop):
-            k = key_vision.key_for_point(keys, x, y, black_bottom)
+            xf = x if unwarp is None else unwarp(x, y)
+            k = key_vision.key_for_point(keys, xf, y, black_bottom)
             if k is not None:
                 out.add(k.midi)
     return out

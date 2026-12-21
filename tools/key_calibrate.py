@@ -164,13 +164,19 @@ def anchor_midi(model: str, n_pairs: int) -> int | None:
     return _PAIR_SHARP if model == "compact73" else 25 if hi - lo > 80 else None
 
 
+def front_rows(band: tuple[int, int], h: int, lo: float, hi: float) -> tuple[int, int]:
+    """Rows between ``lo`` and ``hi`` (0..1) of the space below the black keys."""
+    span = h - band[1]
+    return int(band[1] + lo * span), int(band[1] + hi * span)
+
+
 def fit_front_gaps(
-    ref: np.ndarray, band: tuple[int, int], c_left: float, wk: float
+    ref: np.ndarray, rows: tuple[int, int], c_left: float, wk: float
 ) -> tuple[float, float, float] | None:
     """Affine map (scale, shift_px, rms_px) of the model white-key boundaries onto the dark gaps
-    between white keys read below the black keys."""
+    between white keys read in ``rows`` (below the black keys)."""
     h, w = ref.shape
-    y0, y1 = int(band[1] + 0.08 * (h - band[1])), int(h - 0.12 * (h - band[1]))
+    y0, y1 = rows
     if y1 - y0 < 4:
         return None
     prof = ref[y0:y1].mean(axis=0)
@@ -211,12 +217,22 @@ def calibrate(
     if midi0 is None:
         return None
     c_left = x_first  # left edge of the C of the first complete pair octave
-    front = fit_front_gaps(ref, band, c_left, wk)
+    # gaps are tilted: fit an upper and a lower band, interpolate in y (``Geometry.front_warp``)
+    ra, rb = front_rows(band, h, 0.08, 0.40), front_rows(band, h, 0.55, 0.88)
+    fa = fit_front_gaps(ref, ra, c_left, wk)
+    fb = fit_front_gaps(ref, rb, c_left, wk)
     affine = (1.0, 0.0)
     front_rms = None
-    if front is not None:
-        s, d, front_rms = front
-        affine = (s, d / w)
+    warp = None
+    if fa is not None and fb is not None:
+        ya, yb = (ra[0] + ra[1]) / 2 / h, (rb[0] + rb[1]) / 2 / h
+        warp = (ya, fa[0], fa[1] / w, yb, fb[0], fb[1] / w)
+        front_rms = max(fa[2], fb[2])
+    else:
+        front = fa or fit_front_gaps(ref, front_rows(band, h, 0.08, 0.88), c_left, wk)
+        if front is not None:
+            affine = (front[0], front[1] / w)
+            front_rms = front[2]
     lo, hi = MODELS[model]
     geo = key_vision.Geometry(
         name=name,
@@ -230,5 +246,6 @@ def calibrate(
         panel_strip=0.5 * band[0] / h,
         provenance="EMPIRICAL",
         front_affine=affine,
+        front_warp=warp,
     )
     return Calibration(geo, len(centers), n_pairs, octave, rms, front_rms)

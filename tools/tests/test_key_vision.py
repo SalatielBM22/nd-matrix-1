@@ -120,3 +120,16 @@ def test_front_affine_moves_white_keys_only():
     b = {k.midi: k for k in kv.build_keys_geo(moved)}
     assert abs(b[60].x_center - a[60].x_center - 0.01) < 1e-9  # white
     assert b[61].x_center == a[61].x_center  # black keys stay on the top fit
+
+
+def test_unwarp_x_follows_the_tilt_only_below_the_black_keys():
+    from dataclasses import replace
+
+    base = kv.GEOMETRIES["ha88_overhead"]
+    geo = replace(base, front_warp=(0.6, 1.0, 0.0, 0.9, 1.0, 0.03))  # shift grows with y
+    assert kv.unwarp_x(base, 0.5, 0.8) == 0.5  # no warp: identity
+    assert kv.unwarp_x(geo, 0.5, 0.2) == 0.5  # black-key zone: unchanged
+    assert abs(kv.unwarp_x(geo, 0.5, 0.6) - 0.5) < 1e-12  # top band: shift 0
+    assert abs(kv.unwarp_x(geo, 0.53, 0.9) - 0.5) < 1e-12  # lower band: shift 0.03 removed
+    assert abs(kv.unwarp_x(geo, 0.515, 0.75) - 0.5) < 1e-12  # halfway: shift 0.015
+    assert abs(kv.unwarp_x(geo, 0.53, 1.0) - 0.5) < 1e-12  # clamped beyond the lower band
