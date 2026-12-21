@@ -240,6 +240,8 @@ pub struct Core {
     /// Other-core window whose writes are logged ([`window`]); `None` = off.
     window: Option<std::ops::Range<u32>>,
     window_log: Vec<(u32, u32)>,
+    /// Addresses of the window the core read, when read logging is on ([`window`]).
+    window_reads: Option<std::collections::BTreeSet<u32>>,
     /// Dense external delay-line window `0x0800_0000..` ([`sdram`]).
     sdram: sdram::Sdram,
     /// Reads and writes that went to the SDRAM window (diagnostic counters).
