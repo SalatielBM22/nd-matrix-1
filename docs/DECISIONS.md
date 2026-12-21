@@ -6,11 +6,8 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
-<<<<<<< HEAD
 | [D395](#d395-the-opt-in-smp-census-config-routes-piano-and-sample-a-programs-by-their-layers-121-of-351-silent-programs-compare-the-analog-layer-of-two-programs-gets-no-key-word) | 2026-12-21 | 93 piano and 28 sample-A programs compare in the opt-in `smp` census config (`smp-key` with the program's own `.npno`, `sy-key`), scenario chosen by a tested rule; piano gap median +7.3 dB native minus LLE with the SMP tap stand-in; Ghost Melody and Memory Glitch: the analog layer gets no key word (cause inside `0xC01EC690` open) | proposed |
-=======
 | [D380](#d380-the-mod-1--mod-2-firmware-laws---mod-fx-laws-are-the-default-legacy-mod-fx-laws-opts-out) | 2026-12-21 | The Mod 1 `RM` / `A-WAH` and Mod 2 `ENS` / `SPIN` firmware laws (D314) are the default; `--legacy-mod-fx-laws` opts out; owner approval; 17-clip 5-band mean 3.4800 to 3.4806 (+0.0006, one clip +0.01, 6-band -0.003), 384 programs clean, 17 move (max 0.6 dB) | accepted (renumber on merge) |
->>>>>>> origin/main
 | [D378](#d378-the-video-note-check-is-measured-per-video-geometry-comes-from-the-image-and-the-brightness-press-cue-stays-out) | 2026-12-21 | The video note check is measured; per-video geometry comes from the image; the brightness press cue stays out | proposed |
 | [D377](#d377-template-transcription-of-synth-clips-does-not-beat-transkun-on-the-video-confirmed-notes-no-note-source-option-is-added) | 2026-12-21 | Template notes (emulator voice as dictionary) on four synth clips: onset F1 at 100 ms with pitch 0.158 against 0.204 for Transkun (paired bootstrap -0.047, -0.092 to -0.001); union 0.181, intersection 0.150. No `--events-from` option added. |
 | [D363](#d363-the-exact-ladder24-pole-and-the-025-oscillator-constant-ahead-of-the-filter-are-the-default-legacy-synth-ladder-rate-and-legacy-synth-osc-pre-filter-opt-out) | 2026-12-21 | The exact Ladder24 pole (D336) and the 0.25 oscillator constant ahead of the filter (D340) are the default; `--legacy-synth-ladder-rate` / `--legacy-synth-osc-pre-filter` opt out; owner approval after the Boxxx A/B/C listening test; the 5-band D22 mean is 0.233 worse (owner confirmed the exception), 384 programs clean | accepted (renumber on merge) |
