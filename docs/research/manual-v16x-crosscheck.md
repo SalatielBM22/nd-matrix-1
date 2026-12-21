@@ -6,7 +6,7 @@
 
 ## 1. Result in one paragraph
 
-The core already implements almost everything the manual lists, and most items cite the manual page in code. The manual is thin on numbers (it gives almost no BPM, time, frequency or dB values for effects), so most "differences" are not contradictions but values the manual leaves open. Real gaps that can change audio: **Clav TIMBRE has no engine (7 pickup-EQ combinations)**, **Piano UNISON uses a fixed detune instead of neighbouring-key voices**, **Dyn Comp / String Res / Soft Release / Pedal Noise are not disabled for incompatible pianos**. One documentation error: [OQ65](../OPEN-QUESTIONS.md) says the manual gives 30..300 BPM, but v1.6X gives no Master Clock range at all.
+The core already implements almost everything the manual lists, and most items cite the manual page in code. The manual is thin on numbers (it gives almost no BPM, time, frequency or dB values for effects), so most "differences" are not contradictions but values the manual leaves open. Real gaps that can change audio: **Clav TIMBRE has no engine (7 pickup-EQ combinations)**, **Piano UNISON uses a fixed detune instead of neighbouring-key voices**, **Dyn Comp / String Res / Soft Release / Pedal Noise are not disabled for incompatible pianos**. One documentation error, corrected in this PR: [OQ65](../OPEN-QUESTIONS.md) used to say the manual gives 30..300 BPM, but v1.6X gives no Master Clock range at all.
 
 ## 2. Facts extracted from the manual (audio relevant)
 
@@ -74,7 +74,7 @@ Effect type lists and counts (Mod 1 six, Mod 2 six, Delay filters and feedback e
 
 - D1, D3 and D4 are real audio gaps and are filed as beans; none is a trivial constant, so no code was changed.
 - The manual cannot settle numeric laws (EQ curves of the Clav rockers, amp variations, unison detune). The LLE or the firmware must: the firmware values of `kEq` for Clav and `kAmpTypeNew` 1..6 are the candidates ([fx-type-map](fx-type-map.md) s8, [piano-timbre-gain](piano-timbre-gain.md)).
-- OQ65 should not cite the manual for a BPM range.
+- OQ65 no longer cites the manual for a BPM range (reworded in this PR); the range still needs the firmware or hardware.
 
 ## 6. Follow-ups
 
