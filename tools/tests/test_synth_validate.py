@@ -156,3 +156,15 @@ def test_run_parser_collects_extra_render_flags():
     assert args.extra == ["--synth-ladder-rate", "--legacy-synth-ladder-step"]
     plain = sv.build_parser().parse_args(["run", "--video", "v", "--backup", "b", "--workdir", "w"])
     assert plain.extra == []
+
+
+def test_ag_extra_pairs_become_ag_synth_keys_and_reject_bare_words():
+    assert sv.parse_ag_extra([]) == {}
+    assert sv.parse_ag_extra(["ladder_rate=1", "osc_pre_filter=1"]) == {
+        "ladder_rate": "1",
+        "osc_pre_filter": "1",
+    }
+    with pytest.raises(ValueError):
+        sv.parse_ag_extra(["ladder_rate"])
+    with pytest.raises(ValueError):
+        sv.parse_ag_extra(["=1"])

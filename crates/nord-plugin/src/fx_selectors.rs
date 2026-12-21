@@ -71,6 +71,9 @@ pub struct LayerFxSelectors {
     pub mod1_type: EnumParam<Mod1Sel>,
     #[id = "mod1_rate"]
     pub mod1_rate_hz: FloatParam,
+    /// Ring Mod pitch in Hz (additive id: `mod1_rate` stays the `0.1..20 Hz` LFO rate).
+    #[id = "mod1_carrier"]
+    pub mod1_carrier_hz: FloatParam,
     #[id = "mod2_type"]
     pub mod2_type: EnumParam<Mod2Sel>,
     #[id = "mod2_rate"]
@@ -95,6 +98,28 @@ pub struct LayerFxSelectors {
     pub reverb_color: EnumParam<ReverbColorSel>,
 }
 
+/// Host range of `Mod 1 Carrier`, the Ring Mod pitch: the firmware table spans 2.33 Hz to 2.66 kHz
+/// (`nord_core::fx::RING_MOD_CARRIER_RANGE_HZ`, VERIFIED on the oracle-exact port,
+/// `docs/research/fx-ring-mod-carrier.md`), rounded outwards.
+const MOD1_CARRIER_RANGE_HZ: (f32, f32) = (2.0, 2700.0);
+/// ASSUMED: default carrier 440 Hz, a bell-like middle of the range. Only the Ring Mod type reads it.
+pub const MOD1_CARRIER_DEFAULT_HZ: f32 = 440.0;
+
+/// The Ring Mod pitch is a separate parameter: widening `mod1_rate` (`0.1..20 Hz`) would move the
+/// normalised default of the shipped ids and remap saved automation (`param-ids.snapshot`).
+pub(crate) fn carrier(name: &str, default: f32) -> FloatParam {
+    FloatParam::new(
+        name,
+        default,
+        FloatRange::Skewed {
+            min: MOD1_CARRIER_RANGE_HZ.0,
+            max: MOD1_CARRIER_RANGE_HZ.1,
+            factor: FloatRange::skew_factor(-2.0),
+        },
+    )
+    .with_unit(" Hz")
+}
+
 fn rate(name: &str, default: f32, max: f32) -> FloatParam {
     FloatParam::new(
         name,
@@ -113,6 +138,7 @@ impl Default for LayerFxSelectors {
         Self {
             mod1_type: EnumParam::new("Mod 1 Type", Mod1Sel::Off),
             mod1_rate_hz: rate("Mod 1 Rate", 4.0, 20.0),
+            mod1_carrier_hz: carrier("Mod 1 Carrier", MOD1_CARRIER_DEFAULT_HZ),
             mod2_type: EnumParam::new("Mod 2 Type", Mod2Sel::Off),
             mod2_rate_hz: rate("Mod 2 Rate", MOD2_RATE_DEFAULT_HZ, 10.0),
             cabinet: EnumParam::new("Amp Cabinet", CabinetSel::Off),
@@ -139,7 +165,14 @@ impl LayerFxSelectors {
     pub fn apply_to(&self, fx: &mut LayerFxChain, mod1_host_wins: bool, mod2_host_wins: bool) {
         if mod1_host_wins {
             fx.mod1_type = self.mod1_type.value().into();
-            fx.mod1_rate_hz = self.mod1_rate_hz.value();
+            // Ring Mod reads its audio-rate carrier from its own parameter, every other type the
+            // `0.1..20 Hz` rate.
+            fx.mod1_rate_hz = if fx.mod1_type == nord_core::fx::Mod1Type::RingMod {
+                let (lo, hi) = nord_core::fx::RING_MOD_CARRIER_RANGE_HZ;
+                self.mod1_carrier_hz.value().clamp(lo, hi)
+            } else {
+                self.mod1_rate_hz.value()
+            };
             // The firmware Mod 1 reads only the raw words: a host edit replaces them (#929).
             fx.clear_mod1_firmware_words();
         }
@@ -316,6 +349,35 @@ mod tests {
     }
 
     #[test]
+    fn the_carrier_param_reaches_the_ring_mod_pitch_and_the_rate_param_keeps_the_lfo_types() {
+        use nord_core::fx::{Mod1Type, RING_MOD_CARRIER_RANGE_HZ};
+        assert!(
+            MOD1_CARRIER_RANGE_HZ.0 <= RING_MOD_CARRIER_RANGE_HZ.0
+                && MOD1_CARRIER_RANGE_HZ.1 >= RING_MOD_CARRIER_RANGE_HZ.1,
+            "the whole carrier range is reachable"
+        );
+        let mut p = LayerFxSelectors::default();
+        let mut fx = LayerFxChain::new(48_000.0);
+        p.mod1_type = EnumParam::new("t", Mod1Sel::RingMod);
+        p.mod1_carrier_hz = carrier("c", 2000.0);
+        p.apply_to(&mut fx, true, false);
+        assert_eq!(fx.mod1_type, Mod1Type::RingMod);
+        assert_eq!(fx.mod1_rate_hz, 2000.0, "Ring Mod carrier in Hz");
+        p.mod1_type = EnumParam::new("t", Mod1Sel::Tremolo);
+        p.apply_to(&mut fx, true, false);
+        assert_eq!(fx.mod1_rate_hz, 4.0, "an LFO type keeps the rate parameter");
+    }
+
+    #[test]
+    fn the_shipped_mod1_rate_range_is_unchanged() {
+        // widening it would move the normalised default of the shipped ids (param-ids.snapshot)
+        let r = LayerFxSelectors::default().mod1_rate_hz;
+        assert!(r.unmodulated_normalized_value() > 0.0);
+        assert!((r.preview_normalized(20.0) - 1.0).abs() < 1e-6);
+        assert!(r.preview_normalized(0.1).abs() < 1e-6);
+    }
+
+    #[test]
     fn rate_defaults_equal_engine_defaults() {
         let p = LayerFxSelectors::default();
         assert!((p.mod1_rate_hz.value() - 4.0).abs() < 1e-4);
@@ -329,7 +391,7 @@ mod tests {
             .into_iter()
             .map(|(id, _, _)| id)
             .collect();
-        assert_eq!(ids.len(), FX_LAYERS * 13);
+        assert_eq!(ids.len(), FX_LAYERS * 14);
         let mut s = ids.clone();
         s.sort();
         s.dedup();

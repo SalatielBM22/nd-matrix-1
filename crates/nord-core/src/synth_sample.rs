@@ -36,6 +36,9 @@ pub struct LoadedSynthSample {
 pub struct SynthSampleSound {
     pub name: String,
     pub zones: Vec<LoadedSynthSample>,
+    /// Per-sample preset of the `.nsmp4` `\0sty` chunk (`None`: synthetic or chunk missing, the
+    /// layer then uses the `ASSUMED` constants of `synth::sample_preset`).
+    pub style: Option<crate::cbin::SampleStyle>,
 }
 
 impl SynthSampleSound {
@@ -67,6 +70,7 @@ impl SynthSampleSound {
                 loop_end,
                 loop_crossfade,
             }],
+            style: None,
         }
     }
 
@@ -75,6 +79,7 @@ impl SynthSampleSound {
         Self {
             name: name.to_string(),
             zones,
+            style: None,
         }
     }
 
@@ -150,6 +155,7 @@ impl SynthSampleSound {
         Ok(Self {
             name: inst.name,
             zones,
+            style: inst.style,
         })
     }
 
@@ -162,8 +168,9 @@ impl SynthSampleSound {
     /// VERIFIED (data): every factory multisample has at least 2 distinct velocity ranges
     /// (`docs/research/synth-fast-engine-audit.md` s3, `sample.velocity_layers` 2 or more and
     /// `sample.velocity_partial_range` on 215 of 215 layers), read from the `.nsmp4` map records
-    /// (`cbin/sample.rs`, `SampleZone::matches`). Known approximation: `SmpDynamic` (Natural /
-    /// No Dyn / Fast Atk, 18 layers non-zero) is not decoded and does not alter the choice.
+    /// (`cbin/sample.rs`, `SampleZone::matches`). The stored `SmpDynamic` word (Natural / No Dyn /
+    /// Fast Atk) reaches the layer on a program load (`synth/sample_dyn.rs`); the zone choice here
+    /// does not depend on it, the layer substitutes the velocity for No Dyn before calling this.
     /// ASSUMED: the firmware picks by these ranges with a hard edge on the raw key velocity (no
     /// cross-fade, before the velocity curve); the ARM selection rule was not traced (audit G01,
     /// [synth-sample-kernel-rule](../../docs/research/synth-sample-kernel-rule.md)).

@@ -296,6 +296,7 @@ fn cat_and_sample_dials_queue_a_sample_load_for_the_focused_layer() {
         requests.contains(&LoadRequest::Sample {
             entry: "Samp Lib/Bass/Slap.nsmp4".into(),
             layer: 1,
+            keep_edits: false,
         }),
         "got {requests:?}"
     );
@@ -306,6 +307,7 @@ fn cat_and_sample_dials_queue_a_sample_load_for_the_focused_layer() {
         vec![LoadRequest::Sample {
             entry: "Samp Lib/Choir/Aahs.nsmp4".into(),
             layer: 1,
+            keep_edits: false,
         }]
     );
     let v = super::oled_view::view_of(&state.synth_ui, None);

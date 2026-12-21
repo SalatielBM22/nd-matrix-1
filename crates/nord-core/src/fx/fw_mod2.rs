@@ -85,6 +85,16 @@ impl FwMod2Stage {
         &self.core
     }
 
+    /// Runs the variation on the 40-bit register port (`FirmwareFx::chorus_ext40`).
+    pub(super) fn set_ext40(&mut self, on: bool) {
+        self.core.set_ext40(on);
+    }
+
+    /// Whether the variation runs on the 40-bit register port.
+    pub(super) fn ext40(&self) -> bool {
+        self.core.ext40()
+    }
+
     /// Whether the stage runs the variation routine.
     pub(super) fn variation(&self) -> bool {
         self.core.kind() == ChorusKind::Variation
@@ -364,5 +374,33 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// VERIFIED: the context words of the variation after 3,000 silent passes (12,000 frames) at rate 64,
+    /// amount 64, from the live oracle `sharc-fxlive target/FX/core1_sram.bin --core 1 --passes 3000
+    /// --in-wav <in.wav of fx_oracle_live.py chor5 --signal noise --seconds 1.0 --out DIR> --script-flat DIR/chor5.script
+    /// --dump 0xB2020:0x46` (the first 12,000 frames of that input are zeros) (OS v1.66 FX image, `docs/research/fx-chor5-ext40.md`): `c[-0x20]` =
+    /// `0x3F0750F0`, the interpolation fractions `c[-0x13]` = `0x3F570E28` and `c[-0x12]` =
+    /// `0x3E23C75E`. The 40-bit port equals them word for word; the f32 port is 107 ulp off in
+    /// `c[-0x20]` (the delay smoother amplifies the rounding by `1 / (1 - k)`).
+    #[test]
+    fn the_ext40_variation_state_equals_the_oracle_and_the_f32_port_does_not() {
+        let run = |ext40: bool| {
+            let mut st =
+                FwMod2Stage::new(true, 64, 64, crate::organ::FIRMWARE_FRAME_RATE_HZ as f32);
+            st.set_ext40(ext40);
+            for _ in 0..12_000 {
+                st.process_frame([0.0, 0.0]);
+            }
+            let w = st.core().words();
+            [w[0], w[0x20 - 0x13], w[0x20 - 0x12]]
+        };
+        assert_eq!(run(true), [0x3F07_50F0, 0x3F57_0E28, 0x3E23_C75E]);
+        let f = run(false);
+        assert_eq!(f, [0x3F07_518C, 0x3F57_4A80, 0x3E22_D600]);
+        assert!(
+            f[2] & 0xFF == 0,
+            "the f32 fraction has no low bits: the 8 extension bits are lost"
+        );
     }
 }

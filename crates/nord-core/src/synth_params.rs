@@ -112,6 +112,9 @@ fn apply_filter(
     synth.filter_on = dec.filter_on;
     synth.filter_model = dec.filter_model;
     synth.filter_raw3 = dec.raw.is_some_and(|r| r.filter_type == 3);
+    // A program load keeps the stored SAMPLES dynamics option (`kSmpDynamic`, sound `+125`).
+    synth.sample_dynamics =
+        crate::synth::SampleDynamics::from_stored(dec.raw.map_or(0, |r| r.smp_dynamic));
     synth.cutoff_hz = dec.filter_cutoff_hz;
     synth.resonance = dec.filter_resonance;
     synth.filter_drive = dec.filter_drive;
@@ -377,6 +380,31 @@ mod tests {
         });
         assert_eq!(hold.sustain_level, 1.0);
         assert_eq!(hold.amp_velocity, 0.0);
+    }
+
+    #[test]
+    fn a_program_load_keeps_the_stored_sample_dynamics_option() {
+        use crate::cbin::synth_raw::SynthLayerRaw;
+        use crate::synth::SampleDynamics;
+        let with = |v| {
+            apply(&SynthLayerDecoded {
+                raw: Some(SynthLayerRaw {
+                    smp_dynamic: v,
+                    ..Default::default()
+                }),
+                ..Default::default()
+            })
+            .sample_dynamics
+        };
+        assert_eq!(with(0), SampleDynamics::Natural);
+        assert_eq!(with(1), SampleDynamics::NoDyn);
+        assert_eq!(with(2), SampleDynamics::FastAtk);
+        assert_eq!(with(3), SampleDynamics::NoDynFastAtk);
+        assert_eq!(
+            apply(&SynthLayerDecoded::default()).sample_dynamics,
+            SampleDynamics::Natural,
+            "a layer built in code has no stored word"
+        );
     }
 
     #[test]
