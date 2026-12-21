@@ -17,7 +17,10 @@ impl LayerFxChain {
         match &mut self.fw_reverb {
             Some(rv) => {
                 rv.set_amount(ui, false);
-                rv.process_frame([l, r])
+                match &mut self.fw_rate_match_rvb {
+                    Some(rm) => rm.process_frame([l, r], |f| rv.process_frame(f)),
+                    None => rv.process_frame([l, r]),
+                }
             }
             None => [l, r],
         }
@@ -91,7 +94,10 @@ impl LayerFxChain {
                     rv.set_color(color);
                 }
                 rv.set_amount(ui, false);
-                rv.process_frame([l, r])
+                match &mut self.fw_rate_match_rvb {
+                    Some(rm) => rm.process_frame([l, r], |f| rv.process_frame(f)),
+                    None => rv.process_frame([l, r]),
+                }
             }
             None => [l, r],
         }
