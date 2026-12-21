@@ -17,6 +17,8 @@ const DISPATCH: u32 = 0xC00C_C4F0;
 /// VERIFIED (same file): the store's parent at `+0x14`, the value table pointer at
 /// `parent - 0x9C`, value cells at `[[[[P] + 4 id]]]`.
 const PARENT: u32 = 0x14;
+/// VERIFIED (`docs/research/fx-contexts.md` s2): the unit index `L` of a unit object.
+pub const UNIT_INDEX: u32 = 0x10;
 const TABLE: u32 = 0x9C;
 /// Heap window scanned for the units (`fx_install_at::UNIT_SCAN`).
 const SCAN: std::ops::Range<u32> = 0x9100_0000..0x9140_0000;
@@ -83,14 +85,29 @@ pub fn value_cell(m: &mut Machine, unit: u32, id: u32) -> Option<u32> {
     (cells != 0).then_some(cells)
 }
 
+/// The units of `units` whose index is in `only` (`None`: all of them).
+pub fn selected(m: &mut Machine, units: &[u32], only: Option<&[u32]>) -> Vec<u32> {
+    units
+        .iter()
+        .copied()
+        .filter(|&u| only.is_none_or(|l| l.contains(&m.read32(u.wrapping_add(UNIT_INDEX)))))
+        .collect()
+}
+
 /// Writes every edit into the value cell of every unit that owns it and runs the firmware
 /// dispatch on it. Returns the number of dispatches.
 pub fn apply(m: &mut Machine, edits: &[Edit]) -> usize {
+    apply_to(m, edits, None)
+}
+
+/// [`apply`] limited to the units whose index is in `only`.
+pub fn apply_to(m: &mut Machine, edits: &[Edit], only: Option<&[u32]>) -> usize {
     if edits.is_empty() {
         return 0;
     }
     m.bus.mem.map(SCRATCH, 0x1000);
-    let units = find_units(m);
+    let found = find_units(m);
+    let units = selected(m, &found, only);
     let mut n = 0;
     for e in edits {
         for &u in &units {
@@ -168,6 +185,25 @@ mod tests {
         let cells = fixture(&mut m, 0x1B8, true);
         assert_eq!(find_units(&mut m), vec![0x9100_0000]);
         assert_eq!(value_cell(&mut m, 0x9100_0000, 0x1B8), Some(cells));
+    }
+
+    #[test]
+    fn a_unit_filter_limits_the_dispatch_to_the_listed_unit_indices() {
+        let mut m = Machine::new();
+        let cells = fixture(&mut m, 0x1B8, true);
+        m.write32(0x9100_0000 + UNIT_INDEX, 3);
+        let edits = [Edit {
+            id: 0x1B8,
+            value: 1,
+        }];
+        assert_eq!(apply_to(&mut m, &edits, Some(&[0, 1])), 0);
+        assert_eq!(
+            m.read32(cells),
+            0,
+            "the cell of a skipped unit is not written"
+        );
+        assert_eq!(selected(&mut m, &[0x9100_0000], Some(&[3])), [0x9100_0000]);
+        assert_eq!(selected(&mut m, &[0x9100_0000], None), [0x9100_0000]);
     }
 
     #[test]
