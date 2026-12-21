@@ -271,3 +271,15 @@ Opt-in `lle_engine_run` options, off by default, see [lle-synth-voice-path](../r
 | `--dump-msgs DIR` | also writes `unrouted-CHIP-coreK.msgs` for each `(chip, core)` without a node (D343, `Router::keep_unrouted`) | tooling |
 
 **Layer gain, pan, FX (D343, [lle-synth-layer-gain-path](../research/lle-synth-layer-gain-path.md)).** The tap is before the layer gain: FX core 1 multiplies the pno2 output by `(v/127)^2` (VERIFIED, ratios within 0.1 % of the law). No layer pan exists in the program record; the arp step pan is the lane select inside the voice record. The program cutoff and filter envelope words are part of the ARM's boot recall and reach the chips through the replayed boot log, so that log must be captured with the program EEPROM (`tools/arm_bulk_tables.py capture --eeprom`); with a blank-EEPROM log the layer A spectrum is broadband, with the right one its peak is 40 Hz (Boxxx). `tools/lle_layer_probe.py` reproduces both checks.
+
+## Census configs and scenario routing (D395)
+
+`tools/lle_program_census.py` plays every factory program on `pno-key` (config `plain`), organ programs also with the opt-in stand-ins (`route`) and sample programs on `sy-key` (`sy`). The opt-in `smp` config (`tools/lle_smp_census.py`, default off, no change to `lle_golden`, the golden pins or any native default) adds the scenario each program needs:
+
+| Layers sounding at key 60 (scene I) | Scenario | Ticks | Needs |
+|---|---|---|---|
+| any piano layer | `smp-key` | 6,000 | the program's layer A `.npno` as `arm/piano.npno` (named by `ns4 render-patch --backup`, `Sounds:` line), the SMP bus tap (`SMP_BUS_TAP`, ASSUMED stand-in) |
+| a Sample on synth layer A, no piano | `sy-key` | 12,000 | one stand-in `.nsmp4` for every layer (ASSUMED, not a parity claim) |
+| anything else | `pno-key` | 12,000 | |
+
+The rule is `lle_census_routing.scenario_for` (unit tests in `tools/tests/test_lle_census_routing.py`), not a list. Status of a row: `compared` when the lane chip (`smp` or `sy`) or the host is audible and a band comparison exists, `lle_silent`, `no_npno` (piano layer A does not resolve to a backup `.npno`), `audible_no_compare`. Result and the cause table: [lle-smp-census](../research/lle-smp-census.md) (93 piano and 28 sample-A programs all compare; piano native minus LLE at the lane median +7.3 dB, presence and relative only). The SMP bus is a stand-in and the piano bound is layer A only (17 programs have a layer B piano). Open: the synth key handler sends no key word `DM(0xC1DCC + slot)` for the analog layer of Ghost Melody and Memory Glitch (OQ83).
