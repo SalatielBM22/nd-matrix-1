@@ -1,6 +1,6 @@
 # FM and Wavetable synth parity: native core vs LLE (`pno2` `--synth-tap`)
 
-- **Checked:** 2026-12-20 (`main` @ `ba64e95b8`, OS v1.66, `cargo +1.100.0` release build)
+- **Checked:** 2026-12-20 (baseline measured at `ba64e95b8`; post-fix FM `core_fw` rows re-measured on branch `agy/lle-synth-fm-wt` after the `STAGE_RATE = 2 * F_SY` fix, OS v1.66, `cargo +1.100.0` release build)
 - **Sources (local, never committed):** `Nord Stage 4 Factory Restore RevK v1.66.ns4b` (384 programs), `Update Nord Stage 4 OS v1.66.exe`, `C:\tmp\lledir6` golden images (`FX`, `ORG`, `PNO`, `SMP`, `SY`, `boot_log.jsonl`, `arm/bank0_{CODE,SRAM}.bin`, `arm/eeprom.bin`), `lle_engine_run --master-clock --synth-tap --probe` with `NS4_LLE_SY_LAYERS=1`, `ns4 render-patch`, `tools/compare_core_lle.py`, `tools/make_program_eeprom.py`, `sharc-disasm` on `C:\tmp\lledir6\PNO\core2_sram.bin`. No firmware bytes, sample data, or WAVs are committed.
 - **Question:** Across representative factory FM and Wavetable programs, how closely does `crates/nord-core` (default placeholder and opt-in firmware voice paths `--synth-fw-fm` / `--synth-wave-tables`) match the LLE (`lle_engine_run --master-clock --synth-tap`, `NS4_LLE_SY_LAYERS=1`), and what firmware causes drive the largest FM and Wavetable gaps?
 
@@ -29,54 +29,61 @@ Representative 10-program set (5 FM + 5 Wavetable), covering pure synth-only (`S
 
 ## 2. Measurement results (MIDI 60, vel 100, 20,000 ticks @ 24 kHz)
 
-LLE command: `NS4_LLE_SY_LAYERS=1 lle_engine_run --dir DIR --ticks 20000 --runs 1 --note-on 1500:60:100 --note-off 14000:60 --boot-log boot_log.jsonl --volume 127 --master-clock --synth-tap --probe pno2:0xC1F89:8 --wav lle.wav`. Native: `ns4 render-patch ENTRY --backup BK --note 60 --velocity 100 --frames 40000 --hold 25000 --wav out.wav` with `--no-synth-fw-fm` / `--synth-fw-fm` (FM) or `--no-synth-wave-bank` / `--synth-wave-tables OS_EXE` (WT). Note: the LLE host WAV is `fx1 * pno2` (`fx1/pno2 = -16.4` to `-30.3` dB flat gain, no program FX).
+LLE command: `NS4_LLE_SY_LAYERS=1 lle_engine_run --dir DIR --ticks 20000 --runs 1 --note-on 1500:60:100 --note-off 14000:60 --boot-log boot_log.jsonl --volume 127 --master-clock --synth-tap --probe pno2:0xC1F89:8 --wav lle.wav`. Native: `ns4 render-patch ENTRY --backup BK --note 60 --velocity 100 --frames 40000 --hold 25000 --wav out.wav` with `--no-synth-fw-fm` / `--synth-fw-fm` (FM) or `--no-synth-wave-bank` / `--synth-wave-tables OS_EXE` (WT).
 
-| Program | Variant | Core RMS (dBFS) | LLE host RMS (dBFS) | `pno2` RMS (dBFS) | `d(host-core)` (dB) | Shape \|d\| (dB) | Tilt (dB/oct) | LLE DC (host) | LLE `f_peak` / core `f_peak` (Hz) | Env corr / err (dB) |
-|---|---|---|---|---|---|---|---|---|---|---|
-| `Synth Clarinet` | `core_def` | -18.4 | -32.7 | -15.4 | -14.3 | 21.2 | +6.8 | -0.0001 | 263.3 / 260.0 | 0.44 / 12.7 |
-| `Synth Clarinet` | `core_fw` (before fix) | -30.9 | -32.7 | -15.4 | -1.8 | 25.2 | -2.8 | -0.0001 | 263.3 / **130.0** | 0.48 / 12.1 |
-| `Felt Upright` | `core_def` / `core_fw` | -20.2 | silent | silent | n/a | n/a | n/a | 0 | n/a | n/a |
-| `FM Cloud Whl` | `core_def` | -39.7 | -37.7 | -6.2 | +1.9 | 12.6 | -3.0 | -0.0072 | 263.3 / 263.3 | 0.44 / 6.9 |
-| `FM Cloud Whl` | `core_fw` (before fix) | -52.6 | -37.7 | -6.2 | +14.8 | 12.9 | +2.2 | -0.0072 | 263.3 / 263.3 | 0.46 / 8.2 |
-| `Dyn FM Keys` | `core_def` | -22.7 | -35.3 | -10.1 | -12.6 | 21.1 | +9.2 | +0.0076 | 260.0 / 263.3 | 0.52 / 9.7 |
-| `Dyn FM Keys` | `core_fw` (before fix) | -35.7 | -35.3 | -10.1 | +0.4 | 26.2 | +15.8 | +0.0076 | 260.0 / **130.0** | 0.48 / 10.2 |
-| `Boxxx` | `core_def` / `core_fw` | -27.1 | -41.7 | -13.3 | -14.6 | 16.1 | +7.2 | n/a | onset 187.5 ms (arp) | 0.92 / 10.4 |
-| `Broken Chip` | `core_def` | -30.7 | -22.6 | n/a | +8.1 | 9.7 | +4.7 | **+0.0718** | 260.0 / 523.3 | -0.05 / 12.3 |
-| `Broken Chip` | `core_fw` | -35.6 | -22.6 | n/a | +13.0 | 9.7 | +5.1 | **+0.0718** | 260.0 / 523.3 | -0.03 / 12.0 |
-| `Gravity Whl` | `core_def` | -38.4 | -36.3 | -13.9 | +2.2 | 15.8 | -3.6 | -0.0001 | 260.0 / 520.0 | 0.44 / 8.3 |
-| `Gravity Whl` | `core_fw` | -37.9 | -36.3 | -13.9 | +1.7 | 15.6 | -3.4 | -0.0001 | 260.0 / 520.0 | 0.52 / 7.9 |
-| `Dreamy Syn Tines` | `core_def` | -23.6 | -18.2 | -0.9 | +5.4 | 12.6 | +7.2 | **+0.1177** | 260.0 / 260.0 | 0.35 / 10.2 |
-| `Dreamy Syn Tines` | `core_fw` | -34.8 | -18.2 | -0.9 | **+16.6** | **21.7** | +10.9 | **+0.1177** | 260.0 / **523.3** | 0.35 / 10.8 |
-| `90s Organ` | `core_def` | -25.3 | -17.9 | -0.6 | +7.4 | 13.2 | +7.4 | **+0.1122** | 783.3 / 393.3 | 0.42 / 12.3 |
-| `90s Organ` | `core_fw` | -27.6 | -17.9 | -0.6 | +9.7 | 16.7 | +9.4 | **+0.1122** | 783.3 / 130.0 | 0.42 / 12.3 |
-| `Shiny Synth Keys` | `core_def` | -23.0 | -19.9 | +3.6 | +3.1 | 13.4 | +6.3 | **+0.1054** | 260.0 / 260.0 | 0.66 / 7.6 |
-| `Shiny Synth Keys` | `core_fw` | -24.2 | -19.9 | +3.6 | +4.3 | 15.8 | +7.5 | **+0.1054** | 260.0 / 260.0 | 0.65 / 7.2 |
+**`fx1` / `pno2` gain varies by program (not flat):** `fx1_rms / pno2_rms` ranges from **`-16.4 dB` (`0.1511`) to `-30.3 dB` (`0.0305`)**, a `13.9 dB` spread across the 9 sounding programs (from `lle_engine_run`'s per-stage summary line): `Synth Clarinet`, `Dreamy Syn Tines`, `90s Organ` `-16.4 dB`; `Broken Chip` `-20.9 dB`; `Gravity Whl` `-21.3 dB`; `Shiny Synth Keys` `-22.6 dB`; `Dyn FM Keys` `-23.9 dB`; `Boxxx` `-27.5 dB`; `FM Cloud Whl` `-30.3 dB`.
 
-EMPIRICAL (single run per program, deterministic). Note: `pno2` RMS values are taken from `lle_engine_run`'s per-stage summary line.
+| Program | Variant | Core RMS (dBFS) | LLE host RMS (dBFS) | `pno2` RMS (dBFS) | `fx1/pno2` (dB) | `d(host-core)` (dB) | Shape \|d\| (dB) | Tilt (dB/oct) | DC host / est. `pno2` (RMS infl. dB) | LLE / core `f_peak` (Hz) | Env corr / err (dB) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| `Synth Clarinet` | `core_def` | -18.4 | -32.7 | -15.4 | -16.4 | -14.3 | 21.2 | +6.8 | -0.0001 / -0.000 (+0.0) | 263.3 / 260.0 | 0.44 / 12.7 |
+| `Synth Clarinet` | `core_fw` (after fix) | -30.4 | -32.7 | -15.4 | -16.4 | -2.3 | 23.0 | -8.3 | -0.0001 / -0.000 (+0.0) | 263.3 / **260.0** | 0.47 / 11.5 |
+| `Felt Upright` | `core_def` / `core_fw` | -20.2 | silent | silent | n/a | n/a | n/a | n/a | 0 / n/a | n/a | n/a |
+| `FM Cloud Whl` | `core_def` | -39.7 | -37.7 | -6.2 | -30.3 | +1.9 | 12.6 | -3.0 | -0.0072 / -0.235 (+1.0) | 263.3 / 263.3 | 0.44 / 6.9 |
+| `FM Cloud Whl` | `core_fw` (after fix) | -58.2 | -37.7 | -6.2 | -30.3 | +20.4 | 13.4 | -5.8 | -0.0072 / -0.235 (+1.0) | 263.3 / 1570.0 | 0.41 / 8.7 |
+| `Dyn FM Keys` | `core_def` | -22.7 | -35.3 | -10.1 | -23.9 | -12.6 | 21.1 | +9.2 | +0.0076 / +0.119 (+0.4) | 260.0 / 263.3 | 0.52 / 9.7 |
+| `Dyn FM Keys` | `core_fw` (after fix) | -37.3 | -35.3 | -10.1 | -23.9 | +2.0 | **15.7** | +8.0 | +0.0076 / +0.119 (+0.4) | 260.0 / 523.3 | 0.51 / 10.0 |
+| `Boxxx` | `core_def` / `core_fw` (after fix) | -27.1 | -41.7 | -13.3 | -27.5 | -14.6 | 16.1 | +7.2 | +0.0000 / +0.000 (+0.0) | onset 187.5 ms (arp) / 263.3 | 0.92 / 10.4 |
+| `Broken Chip` | `core_def` | -30.7 | -22.6 | -0.8 | -20.9 | +8.1 | 9.7 | +4.7 | +0.0718 / +0.799 (+5.2) | 260.0 / 523.3 | -0.05 / 12.3 |
+| `Broken Chip` | `core_fw` | -35.6 | -22.6 | -0.8 | -20.9 | +13.0 | 9.7 | +5.1 | +0.0718 / +0.799 (+5.2) | 260.0 / 523.3 | -0.03 / 12.0 |
+| `Gravity Whl` | `core_def` | -38.4 | -36.3 | -13.9 | -21.3 | +2.2 | 15.8 | -3.6 | -0.0001 / -0.001 (+0.0) | 260.0 / 520.0 | 0.44 / 8.3 |
+| `Gravity Whl` | `core_fw` | -37.9 | -36.3 | -13.9 | -21.3 | +1.7 | 15.6 | -3.4 | -0.0001 / -0.001 (+0.0) | 260.0 / 520.0 | 0.52 / 7.9 |
+| `Dreamy Syn Tines` | `core_def` | -23.6 | -18.2 | -0.9 | -16.4 | +5.4 | 12.6 | +7.2 | +0.1177 / +0.779 (+5.0) | 260.0 / 260.0 | 0.35 / 10.2 |
+| `Dreamy Syn Tines` | `core_fw` | -34.8 | -18.2 | -0.9 | -16.4 | **+16.6** | **21.7** | +10.9 | +0.1177 / +0.779 (+5.0) | 260.0 / 523.3 | 0.35 / 10.8 |
+| `90s Organ` | `core_def` | -25.3 | -17.9 | -0.6 | -16.4 | +7.4 | 13.2 | +7.4 | +0.1122 / +0.742 (+3.8) | 783.3 / 393.3 | 0.42 / 12.3 |
+| `90s Organ` | `core_fw` | -27.6 | -17.9 | -0.6 | -16.4 | +9.7 | 16.7 | +9.4 | +0.1122 / +0.742 (+3.8) | 783.3 / 130.0 | 0.42 / 12.3 |
+| `Shiny Synth Keys` | `core_def` | -23.0 | -19.9 | +3.6 | -22.6 | +3.1 | 13.4 | +6.3 | +0.1054 / +1.422 (+5.8) | 260.0 / 260.0 | 0.66 / 7.6 |
+| `Shiny Synth Keys` | `core_fw` | -24.2 | -19.9 | +3.6 | -22.6 | +4.3 | 15.8 | +7.5 | +0.1054 / +1.422 (+5.8) | 260.0 / 260.0 | 0.65 / 7.2 |
 
-Per-band power differences (`lle_host - core`, dB) from `compare_core_lle.py` for the two worst cases:
-- `Synth Clarinet` (`core_fw`, before fix): `sub=-19.7 low=+0.1 mid=-31.6 high=-52.5 air=-3.2`, `h1(261.6)=+71.7 dB` (`core_fw` plays 130.0 Hz pure sine: `h@261.6 = -114.7..-122.5 dB`, `h@130.8 = -27.9 dB`; LLE plays 263.3 Hz odd-harmonic clarinet: `h@261.6 = [-29.8, -150.2, -58.5, -178.5, -91.3, -188.4, -126.3, -197.3]`).
-- `Dreamy Syn Tines` (`core_fw`): `sub=+34.3 low=+17.8 mid=+8.8 high=+51.0 air=+72.4`, `h@261.6`: LLE `[-21.8, -37.9, -33.7, -32.6, -45.1, -33.5, -42.0, -35.0]` vs `core_fw` `[-35.7, -35.6, -36.1, -37.3, -97.7, -105.2, -108.5, -107.3]` (`h5..h8` >60 dB below LLE).
+EMPIRICAL (single run per program, deterministic). `DC host` is the mean of `lle.wav` over `[0.15s, 0.45s]`; `est. pno2` is `DC host / (fx1_rms / pno2_rms)`; `RMS infl.` is `rms_total - rms_ac` in dB over that same window. Note that `LLE host RMS` in the table is `compare_core_lle.py`'s aligned window RMS, while `fx1/pno2` is taken directly from `lle_engine_run`'s per-stage summary line.
+
+Before the `STAGE_RATE = 2 * F_SY` fix (baseline `ba64e95b8`, now stale):
+- `Synth Clarinet` `core_fw`: `core_rms=-30.9`, `d(h-c)=-1.8`, `shape=25.2`, `tilt=-2.8`, `f_peak=130.0 Hz`, `h1(261.6)=-114.7 dB`.
+- `Dyn FM Keys` `core_fw`: `core_rms=-35.7`, `d(h-c)=+0.4`, `shape=26.2`, `tilt=+15.8`, `f_peak=130.0 Hz`, `high=+32.4 dB`.
+- `FM Cloud Whl` `core_fw`: `core_rms=-52.6`, `d(h-c)=+14.8`, `shape=12.9`, `tilt=+2.2`, `f_peak=263.3 Hz`.
+
+After the fix on `Synth Clarinet` `core_fw`: `h@261.6 = [-28.8, -115.0, -115.4, -115.3, -111.8, -105.0, -32.3, -109.3]` (fundamental `-28.8 dB` matches LLE `-29.8 dB` within 1.0 dB; strong `h7 = -32.3 dB` reflects `arm[0] = 8.0` producing `8*f0 ± f0` sidebands instead of `2*f0 ± f0` → `h3`!). On `Dyn FM Keys` `core_fw`, shape error dropped **`26.2 → 15.7 dB` (`-10.5 dB`)** and `high` dropped `+32.4 → +9.9 dB`.
+
+For `Dreamy Syn Tines` (`core_fw`), `sub=+34.3 low=+17.8 mid=+8.8 high=+51.0 air=+72.4` (`lle_host - core`); `h@261.6`: LLE `[-21.8, -37.9, -33.7, -32.6, -45.1, -33.5, -42.0, -35.0]` vs `core_fw` `[-35.7, -35.6, -36.1, -37.3, -97.7, -105.2, -108.5, -107.3]`.
 
 Envelope / release confound across **every** sounding LLE run:
 - `release_db_after_off` in `lle.wav` reads `0.0 dB` at `0.0s`, `0.1s`, and `0.2s` after note-off (dropping `-4.9 dB` at `0.3s` only because the 20,000-tick capture ends), whereas `core` decays normally (`Synth Clarinet` `-29.4 dB`, `Broken Chip` `-240 dB`). As noted in [synth-e2e-oracle-vs-native](synth-e2e-oracle-vs-native.md) and [lle-synth-voice-path](lle-synth-voice-path.md), `pno2` `--synth-tap` captures the voice before amp-envelope / filter / layer-gain shaping.
 
 ## 3. Root-cause traces (firmware evidence)
 
-### 3.1 Biggest FM gap (`Synth Clarinet`, `Dyn FM Keys`): three verified findings
+### 3.1 Biggest FM gap (`Synth Clarinet`, `Dyn FM Keys`): three findings
 
 | # | Finding | Evidence | Tag |
 |---|---|---|---|
-| 1 | **Opt-in `FmVoiceStream` plays 1 octave low.** `fm_stage1`/`fm_stage2` compute `inc_k = FIX(e_k * a, 31)` and wrap modulo `2^32` with `p0 = f / F_SY` (`DM(0xC1F79) = 0x3bc585c6 = 0.0060279` on `pno2`), so each stage sample advances `0.5 * f / F_SY` cycles. The DSP emits 4 samples per pass at `STAGE_RATE = 2 * F_SY = 86,804.6875 Hz`, not `F_SY = 43,402.34375 Hz`. `crates/nord-core/src/synth/fw_fm/stream.rs:112` stepped by `F_SY / rate`, putting both `Synth Clarinet` and `Dyn FM Keys` at **130.0 Hz** instead of **261.6 Hz**. | Failing-first unit test `stream_at_48khz_tracks_midi_60_fundamental_at_261_hz` (failed at `130.0 Hz`, passes after `STAGE_RATE = 2.0 * F_SY`). | VERIFIED |
-| 2 | **`FmVoice::select` never updates `inp.arm[0]` (`DM(0xC1599)`).** On `Synth Clarinet` (`FM-H`, cat 0, wave 2), live `pno2` probe `0xC1599+12` reads `[2.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 13.0]` (`0x40000000` at `0xC1599`). That `2:1` modulator ratio gives the exact odd-harmonic clarinet spectrum (`h3 - h1 = -28.7 dB`, `h5 - h1 = -61.5 dB`, `h7 - h1 = -96.5 dB`). `FmVoice::select(1, 0, 2)` rebuilds the 361-word table for `Sc = 2.0` but leaves the `synth-p-words.csv` constant `8.0` in `arm[0]`. | Live `lle_engine_run --probe pno2:0xC1599:12` on `Synth Clarinet`. | VERIFIED |
-| 3 | **FM depth source `DM(-5, I2)` is `DM(0xC1F91)`, not `DM(0xC1695)` (`P[-5]`).** Disassembly of `0x124269` at `0x2485d2` reads `R4 = DM(-5, I2)` (`0xC1F96 - 5 = 0xC1F91`, the live Osc Ctrl word). Earlier D305 probed `0xC1695` (`P[-5]`), saw `0.0`, and concluded `x` was missing. On `Synth Clarinet`, `DM(0xC1695)` is indeed `0.0`, while `DM(0xC1F91)` reads `0x3e0f74b0` (**`0.1401`**, peak `0.4975`), explaining why `pno2` has non-zero odd harmonics. | `sharc-disasm 0x2485B8 0x248610`; live `--probe pno2:0xC1695:2` and `--probe pno2:0xC1F91:2`. | VERIFIED |
+| 1 | **Opt-in `FmVoiceStream` played 1 octave low.** `fm_stage1`/`fm_stage2` compute `inc_k = FIX(e_k * a, 31)` and wrap modulo `2^32` with `p0 = f / F_SY` (`DM(0xC1F79) = 0x3bc585c6 = 0.0060279` on `pno2`), so each stage sample advances `0.5 * f / F_SY` cycles. At `STAGE_RATE = 2 * F_SY = 86,804.6875 Hz` (4 samples per pass = 2 bus frames), the fundamental is `f` Hz. `crates/nord-core/src/synth/fw_fm/stream.rs` previously stepped by `F_SY / rate`, putting both `Synth Clarinet` and `Dyn FM Keys` at `130.0 Hz`. | Failing-first unit test `stream_at_48khz_tracks_midi_60_fundamental_at_261_hz` (failed at `130.0 Hz`, passes after `STAGE_RATE = 2.0 * F_SY`). | EMPIRICAL (rate law from `synth-e2e-oracle-vs-native.md` s1 + unit test) |
+| 2 | **`FmVoice::select` never updates `inp.arm[0]` (`DM(0xC1599)`).** On `Synth Clarinet` (`FM-H`, cat 0, wave 2), local LLE probe `pno2:0xC1599:12` reads `[2.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 13.0]` (`0x40000000` at `0xC1599`). That `2:1` modulator ratio gives the odd-harmonic clarinet spectrum (`h3 - h1 = -28.7 dB`, `h5 - h1 = -61.5 dB`, `h7 - h1 = -96.5 dB`). `fw_fm/voice.rs:13` is `VERIFIED` for each type's **default captured wave** in `synth-p-words.csv`, where type 49 has `arm[0] = 8.0`; `FmVoice::select(1, 0, 2)` rebuilds the 361-word table for `Sc = 2.0` but leaves `arm[0] = 8.0` (which produces the post-fix `h7 = -32.3 dB` sideband in `core_fw`). | Local `.reference/` + OS v1.66 image required: `NS4_LLE_SY_LAYERS=1 lle_engine_run --dir $pdir --ticks 2000 --runs 1 --note-on 1500:60:100 --boot-log $pdir/boot_log.jsonl --volume 127 --master-clock --synth-tap --probe pno2:0xC1599:12 --probe pno2:0xC167A:8 --probe pno2:0xC1F77:4 --probe pno2:0xC1695:2 --probe pno2:0xC16AA:2`. | EMPIRICAL (local LLE probe) |
+| 3 | **FM depth source `DM(-5, I2)` is `DM(0xC1F91)`, not `DM(0xC1695)` (`P[-5]`).** Disassembly of `0x124269` at `0x2485d2` reads `R4 = DM(-5, I2)` (`0xC1F96 - 5 = 0xC1F91`, the live Osc Ctrl word). Earlier D305 probed `0xC1695` (`P[-5]`), saw `0.0`, and concluded `x` was missing. On `Synth Clarinet`, `DM(0xC1695)` reads `0.0`, while `DM(0xC1F91)` reads `0x3e0f74b0` (`0.1401`, peak `0.4975`). | Local `.reference/` + OS v1.66 image required: `sharc-disasm C:\tmp\lledir6\PNO\core2_sram.bin 0x2485B8 0x248610`; `lle_engine_run ... --probe pno2:0xC1F91:2`. | EMPIRICAL (local disassembly + LLE probe) |
 
 ### 3.2 Biggest Wavetable gap (`Dreamy Syn Tines`, `Broken Chip`, `90s Organ`, `Shiny Synth Keys`)
 
 | # | Finding | Evidence | Tag |
 |---|---|---|---|
-| 1 | **P-block words already match `fw_wave_words.rs` bit-for-bit.** On `Dreamy Syn Tines` (Unison 0), live `pno2` probes read `0xC167A+8`: ratios `[1, 1, 1, 1]`, `0xC168A+8`: weights `[1, 0, 1, 0, 0, 0, 0, 0]`, `0xC16AA+2`: gain `[0.25, 0.25]`, `0xC1F77+4`: `pos=0, p0=0.0060279`. | Live `lle_engine_run --probe` on `Dreamy Syn Tines`. | VERIFIED |
-| 2 | **The uploaded SDRAM wavetable (`0x08030000`) drives both the DC offset and missing upper harmonics.** `Dreamy Syn Tines` uploads `44,166` L2 words (`DM(0xC15A5) = [0x08030000, 0x0009631F]`). 4 of 5 WT programs show massive positive DC in the LLE (`+0.475` to `+0.779` at `pno2`, `+3.8` to `+5.8 dB` RMS inflation), while `core_fw` (`--synth-wave-tables`) drops `h5..h8` below `-97 dB` on `Dreamy Syn Tines` (shape error `21.7 dB` vs placeholder `12.6 dB`). | Live probe + spectrum table above; confirms [wave-lle-p-words](wave-lle-p-words.md) s1/s3. | EMPIRICAL |
+| 1 | **P-block words match `fw_wave_words.rs` on `Dreamy Syn Tines` (Unison 0).** Live `pno2` probes read `0xC167A+8`: ratios `[1, 1, 1, 1]`, `0xC168A+8`: weights `[1, 0, 1, 0, 0, 0, 0, 0]`, `0xC16AA+2`: gain `[0.25, 0.25]`, `0xC1F77+4`: `pos=0, p0=0.0060279`. | Local `.reference/` + OS v1.66 image required: `NS4_LLE_SY_LAYERS=1 lle_engine_run --dir $pdir --ticks 2000 --runs 1 --note-on 1500:60:100 --boot-log $pdir/boot_log.jsonl --volume 127 --master-clock --synth-tap --probe pno2:0xC15A5:2 --probe pno2:0xC167A:8 --probe pno2:0xC168A:8 --probe pno2:0xC16AA:2 --probe pno2:0xC1F77:4`. | EMPIRICAL (local LLE probe) |
+| 2 | **Hypothesis: the uploaded SDRAM wavetable (`0x08030000`) accounts for the DC offset and missing upper harmonics.** On `Dreamy Syn Tines`, `lle_engine_run`'s routing summary reports **`L2 forwarded 44166`** total words across the 20,000-tick run (vs `17,730` baseline on non-WT programs like `Synth Clarinet`, i.e. `26,436` extra words), and `DM(0xC15A5:2)` reads `[0x08030000, 0x0009631F]` (`0x9631F = 615,199` is the second pointer/descriptor word at `0xC15A6`, not the forwarded count). 4 of 5 WT programs show positive DC (`+0.072` to `+0.118` host, `+0.742` to `+1.422` est. `pno2`), while `core_fw` (`--synth-wave-tables`) drops `h5..h8` below `-97 dB` on `Dreamy Syn Tines` (shape error `21.7 dB` vs placeholder `12.6 dB`). Because the table bytes were not diffed word-for-word here, attributing both effects solely to the SDRAM table remains a hypothesis. | Live probe + `lle_engine_run` `L2 forwarded` counter; consistent with [wave-lle-p-words](wave-lle-p-words.md) s1/s3. | ASSUMED (hypothesis; table diff open) |
 
 ### 3.3 Unexplained side finding
 
@@ -85,16 +92,17 @@ Envelope / release confound across **every** sounding LLE run:
 ## 4. Fix applied (opt-in only, default audio unchanged)
 
 Only Finding 3.1 #1 (`fw_fm/stream.rs`) is small, strictly opt-in (`--synth-fw-fm`, off by default), and unambiguous:
-- Added `pub const STAGE_RATE: f64 = 2.0 * F_SY;` in `crates/nord-core/src/synth/fw_fm/stream.rs`.
-- Replaced `F_SY as f32` with `STAGE_RATE as f32` in `FmVoiceStream::next_sample` (resampler step and fallback rate) and updated `at_the_native_rate_the_stream_reproduces_the_stage_exactly`.
-- Added failing-first test `stream_at_48khz_tracks_midi_60_fundamental_at_261_hz` (failed at `130.0 Hz`, passes at `~261.6 Hz`).
+- Added `pub const STAGE_RATE: f64 = 2.0 * F_SY;` in `crates/nord-core/src/synth/fw_fm/stream.rs` (tagged `EMPIRICAL`).
+- Replaced `F_SY` with `STAGE_RATE` in `FmVoiceStream::next_sample`, doc comments, and fallback test names, and updated `at_the_native_rate_the_stream_reproduces_the_stage_exactly`.
+- Added failing-first test `stream_at_48khz_tracks_midi_60_fundamental_at_261_hz` (failed at `130.0 Hz`, passes near `261.6 Hz`).
+- Updated `fw_fm/voice.rs` doc comments (`STAGE_RATE`, `arm[12]` default-wave scope, and `DM(0xC1F91)` vs `DM(0xC1695)`).
 - Default audio (`fw_fm_voice == false`), D22/D136 17-clip mean, and 384-program sweep are unaffected by construction (code path is unreachable when `--synth-fw-fm` is off).
 
 ## 5. Implications and follow-ups
 
 1. **FM (`--synth-fw-fm`):** Fix `FmVoice::select` to update `inp.arm[0]` (`DM(0xC1599)`) from `scale(a4, a8)` after verifying across `FM-H` and `FM-I` waves (types 49..53).
-2. **FM depth (`x`):** Replace D305's `DM(0xC1695)` assumption with the live writer trace of `DM(0xC1F91)` (`0.1401` on `Synth Clarinet` when `osc_ctrl` is 0).
-3. **Wavetable (`--synth-wave-tables`):** Diff the L2 upload at `0x08030000` (`44,166` words on `Dreamy Syn Tines`) against `fw_wave_tables` to find the wave-id → table mapping and loader transform (OQ22). Do not flip D127.
+2. **FM depth (`x`):** Trace the live writer of `DM(0xC1F91)` (`0.1401` on `Synth Clarinet` when `osc_ctrl` is 0).
+3. **Wavetable (`--synth-wave-tables`):** Diff the uploaded SDRAM table at `0x08030000` (`44,166` total L2 words forwarded vs `17,730` baseline on `Dreamy Syn Tines`) against `fw_wave_tables` to test the hypothesis in s3.2 #2 (OQ22). Do not flip D127.
 4. **LLE `pno2` silence on `Felt Upright`:** Check whether `Felt Upright` writes to a different chip/channel or stalls before stage A.
 
 ## Reproduce

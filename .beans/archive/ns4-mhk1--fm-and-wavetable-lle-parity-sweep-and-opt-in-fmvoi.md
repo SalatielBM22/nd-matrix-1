@@ -19,7 +19,7 @@ Close the gap between native nord-core synth engines and the LLE oracle with evi
 - [x] Render LLE and core (default + opt-in firmware voice) and compare level, bands, shape, onset, envelope, harmonics.
 - [x] Trace biggest FM gap (Synth Clarinet) and Wavetable gap (Dreamy Syn Tines) to firmware evidence with provenance tags.
 - [x] Implement small opt-in fix (STAGE_RATE = 2 * F_SY in fw_fm/stream.rs) with failing-first test; default audio unchanged.
-- [x] Update docs/research/lle-synth-fm-wavetable-gaps.md, docs/OPEN-QUESTIONS.md, docs/ROADMAP.md, docs/DECISIONS.md (D354, renumber on merge).
+- [x] Update docs/research/lle-synth-fm-wavetable-gaps.md, docs/OPEN-QUESTIONS.md, docs/ROADMAP.md, docs/DECISIONS.md (D357, renumber on merge).
 
 ## Out of Scope
 - Changing default audio, flipping D127 or --synth-fw-fm, real-time speed.
@@ -29,4 +29,4 @@ Close the gap between native nord-core synth engines and the LLE oracle with evi
 - Swept 5 FM and 5 Wavetable factory programs with lle_engine_run --master-clock --synth-tap --probe (NS4_LLE_SY_LAYERS=1) and ns4 render-patch.
 - Fixed FmVoiceStream::next_sample in crates/nord-core/src/synth/fw_fm/stream.rs to step at STAGE_RATE = 2 * F_SY (86,804.6875 Hz) instead of F_SY, verified with failing-first test stream_at_48khz_tracks_midi_60_fundamental_at_261_hz (failed at 130.0 Hz).
 - Corrected X_DEFAULT doc comment in fw_fm/voice.rs (DM(-5, I2) is DM(0xC1F91), not DM(0xC1695)).
-- Recorded findings in docs/research/lle-synth-fm-wavetable-gaps.md, D354 (renumber on merge), OQ70, and ROADMAP.
+- Recorded findings in docs/research/lle-synth-fm-wavetable-gaps.md, D357 (renumber on merge), OQ70, and ROADMAP.

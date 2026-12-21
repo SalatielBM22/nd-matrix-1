@@ -1,11 +1,12 @@
-//! Per-voice phase state and resampler for an [`FmProgram`] (fixed at the native `F_SY` rate), so
-//! a polyphonic `SynthLayer` voice can read it at an arbitrary host sample rate.
+//! Per-voice phase state and resampler for an [`FmProgram`] (fixed at the native [`STAGE_RATE`] =
+//! `2 * F_SY` rate), so a polyphonic `SynthLayer` voice can read it at an arbitrary host sample
+//! rate.
 //!
 //! Only the phase accumulators and the resampler ring live here (TD-05: a tiny, `Copy` value per
 //! voice); the 361-word table and the P / ARM words are the layer-constant [`FmProgram`], passed
 //! in by reference on every call instead of duplicated per voice.
 //!
-//! VERIFIED: at `host_rate == F_SY` the linear interpolation fraction is always `0.0`, so
+//! VERIFIED: at `host_rate == STAGE_RATE` the linear interpolation fraction is always `0.0`, so
 //! [`FmVoiceStream::next_sample`] reproduces [`fm_stage1`] / [`fm_stage2`] sample for sample (test
 //! `at_the_native_rate_the_stream_reproduces_the_stage_exactly`). EMPIRICAL / ASSUMED at any other
 //! rate: the firmware never resamples this stage (it drives the DSP's own fixed-rate DAC), so
@@ -16,19 +17,22 @@ use super::voice::F_SY;
 use super::{fm_stage1, fm_stage2, FmInputs, FmState, FmTable};
 
 /// Native-rate samples buffered ahead of the read cursor. Four [`fm_stage1`] / [`fm_stage2`]
-/// samples land at once; `16` keeps two blocks of slack at host rates far from `F_SY` (8 kHz ..
-/// 192 kHz) without ever overflowing (checked by `a_wide_span_of_host_rates_never_overflows_the_ring`).
+/// samples land at once; `16` keeps two blocks of slack at host rates far from [`STAGE_RATE`]
+/// (8 kHz .. 192 kHz) without ever overflowing (checked by
+/// `a_wide_span_of_host_rates_never_overflows_the_ring`).
 const RING_CAP: usize = 16;
 
-/// Below this, `F_SY / host_rate` would not fit a bounded `f32` cursor step (at the limit,
+/// Below this, `STAGE_RATE / host_rate` would not fit a bounded `f32` cursor step (at the limit,
 /// `f32::MIN_POSITIVE` makes it infinite and the drain loop in `next_sample` would never
 /// terminate); well under any real host rate, so it only guards the fallback path.
 const MIN_HOST_RATE: f32 = 1.0;
 
 /// Native sample rate of `fm_stage1` / `fm_stage2` (4 samples per pass = 2 bus frames at
-/// `F_SY = 43,402.34375 Hz`). VERIFIED: `docs/research/synth-e2e-oracle-vs-native.md` s1 and
-/// `crates/nord-core/src/synth/fw_fm/mod.rs` (`inc = FIX(e * p0 * r, 31)` wraps mod 2^32, so
-/// `p0 = f / F_SY` advances by `0.5 * f / F_SY` cycles per sample, giving `f` Hz at `2 * F_SY`).
+/// `F_SY = 43,402.34375 Hz`). EMPIRICAL: `docs/research/synth-e2e-oracle-vs-native.md` s1 (2 of 5
+/// programs under 1 cent, pass = 2 frames ASSUMED in D116/D121); checked in this crate by
+/// `stream_at_48khz_tracks_midi_60_fundamental_at_261_hz` (`inc = FIX(e * p0 * r, 31)` wraps mod
+/// `2^32`, so `p0 = f / F_SY` advances by `0.5 * f / F_SY` cycles per sample, giving `f` Hz at
+/// `2 * F_SY`).
 pub const STAGE_RATE: f64 = 2.0 * F_SY;
 
 /// Per-voice phase state and resampler of an [`FmProgram`]. `Copy`, fixed size (no table), so it
@@ -95,11 +99,11 @@ impl FmVoiceStream {
         v
     }
 
-    /// One sample pair (L, R) at `host_rate` Hz, linearly interpolated from the native `F_SY`
+    /// One sample pair (L, R) at `host_rate` Hz, linearly interpolated from the native [`STAGE_RATE`]
     /// stream of `program`'s stage (`inp` carries this voice's note, see
     /// [`FmProgram::inputs_at`]). A `host_rate` that is not finite or under [`MIN_HOST_RATE`]
-    /// (far below any real host rate) reads as `F_SY` (no resampling) rather than looping or
-    /// panicking: below that floor `F_SY / host_rate` would not fit a bounded `f32` step.
+    /// (far below any real host rate) reads as [`STAGE_RATE`] (no resampling) rather than looping
+    /// or panicking: below that floor `STAGE_RATE / host_rate` would not fit a bounded `f32` step.
     pub fn next_sample(&mut self, inp: &FmInputs, table: &FmTable, host_rate: f32) -> (f32, f32) {
         let rate = if host_rate.is_finite() && host_rate >= MIN_HOST_RATE {
             host_rate
@@ -180,7 +184,7 @@ mod tests {
     }
 
     #[test]
-    fn a_non_finite_or_non_positive_rate_falls_back_to_f_sy_instead_of_panicking() {
+    fn a_non_finite_or_non_positive_rate_falls_back_to_stage_rate_instead_of_panicking() {
         let p = program();
         let inp = p.inputs_at(60.0, X_DEFAULT);
         let mut s = FmVoiceStream::new(p.ty);
@@ -228,9 +232,10 @@ mod tests {
     }
 
     #[test]
-    fn a_pathologically_tiny_positive_rate_falls_back_to_f_sy_instead_of_hanging() {
-        // `F_SY / f32::MIN_POSITIVE` overflows to infinity; without the floor, `self.frac` would
-        // never cross back under 1.0 and the drain loop in `next_sample` would never terminate.
+    fn a_pathologically_tiny_positive_rate_falls_back_to_stage_rate_instead_of_hanging() {
+        // `STAGE_RATE / f32::MIN_POSITIVE` overflows to infinity; without the floor, `self.frac`
+        // would never cross back under 1.0 and the drain loop in `next_sample` would never
+        // terminate.
         let p = program();
         let inp = p.inputs_at(60.0, X_DEFAULT);
         let mut s = FmVoiceStream::new(p.ty);

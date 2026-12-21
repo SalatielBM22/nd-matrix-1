@@ -244,6 +244,33 @@ mod tests {
         );
     }
 
+    /// The firmware has no synth layer pan (`docs/research/lle-synth-layer-gain-path.md`, finding
+    /// 3): the native fader scales both channels alike, so the L / R energy ratio of a held note
+    /// does not depend on the layer level.
+    #[test]
+    fn synth_layer_level_has_no_pan() {
+        let lr = |level: f32| {
+            let mut e = Stage4Engine::new(44_100.0);
+            e.scene.scene_1_mask = 1 << LayerId::SynthA as u8;
+            e.layer_levels[LayerId::SynthA as usize] = MorphParameter::new(level);
+            e.handle_midi(MidiEvent::NoteOn {
+                channel: 0,
+                note: 60,
+                velocity: 100,
+            });
+            let (mut l, mut r) = (0.0f64, 0.0f64);
+            for _ in 0..8192 {
+                let f = e.render_frame_multi();
+                l += f64::from(f[0]) * f64::from(f[0]);
+                r += f64::from(f[1]) * f64::from(f[1]);
+            }
+            assert!(l > 0.0 && r > 0.0);
+            l / r
+        };
+        let (a, b) = (lr(67.0 / 127.0), lr(25.0 / 127.0));
+        assert!((a / b - 1.0).abs() < 1e-3, "{a} {b}");
+    }
+
     #[test]
     fn piano_layer_law_squares_the_fader_only_when_selected() {
         let rms = |law: bool| {
