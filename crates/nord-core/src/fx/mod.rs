@@ -189,6 +189,8 @@ mod tests_fw_mod1_unit_calls;
 #[cfg(test)]
 mod tests_fw_mod2_chain;
 #[cfg(test)]
+mod tests_mod_fx_laws_default;
+#[cfg(test)]
 mod tests_fw_pump_sync;
 #[cfg(test)]
 mod tests_fw_rate_match_chain;
