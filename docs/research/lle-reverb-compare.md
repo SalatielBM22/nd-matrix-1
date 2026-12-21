@@ -18,7 +18,7 @@ Each run completed 36,168 frames (0.833 s at 43,402.34 Hz) with `nonfinite=0` an
 | Cathedral (`10`) | `eaf05c4c18acc6da` | `3d89dd02` | `-30.87 dB` (0.195) | `-31.09 dB` | `-38.32 dB` (0.276, `+0.879`) | `-43.55 dB` (1.483, `-0.451`) |
 
 - **VERIFIED (LLE runs):** With `NS4_LLE_BOOT_POOLS=1`, the tail (`0.65–0.83 s`) rises over control by `+9.34 dB` (BoothPredelay), `+12.65 dB` (Hall), and `+13.89 dB` (Cathedral). Stereo width jumps from mono (`0.042`, `corr +0.996`) to wide decorrelated/out-of-phase (`1.230–1.483`, `corr -0.231..-0.451`).
-- **VERIFIED (onset timing):** BoothPredelay opens stereo width already in `0.50–0.65 s` (`0.828`), while Hall (`0.353`) and Cathedral (`0.276`) stay narrow until `0.65–0.83 s`, matching the longer pre-delays of Hall and Cathedral.
+- **EMPIRICAL (onset timing):** BoothPredelay opens stereo width already in `0.50–0.65 s` (`0.828`), while Hall (`0.353`) and Cathedral (`0.276`) stay narrow until `0.65–0.83 s`, consistent with the longer pre-delays of Hall and Cathedral.
 
 ## 2. Firmware oracle (`FwReverbMulti`) vs native FDN (identical dry inputs, 48 kHz)
 
@@ -30,8 +30,12 @@ Each run completed 36,168 frames (0.833 s at 43,402.34 Hz) with `nonfinite=0` an
 |---|---|---:|---:|---|---:|---:|---|
 | Booth | fw | 81.0 | 0.56 | `0.58 0.60 0.53 0.56 0.55 0.55` | 0.000 | -20.8 | 0.868 (`+0.146`) |
 | Booth | fdn | 16.9 | 0.18 | `0.23 0.28 0.22 0.23 0.21 0.16` | 0.319 | -12.0 | 0.759 (`+0.270`) |
+| BoothPre | fw | 169.6 | 0.56 | `0.56 0.60 0.55 0.55 0.55 0.55` | 0.000 | -20.8 | 0.933 (`+0.072`) |
+| BoothPre | fdn | 51.9 | 0.18 | `0.23 0.28 0.22 0.23 0.21 0.16` | 0.502 | -12.0 | 0.758 (`+0.270`) |
 | Room | fw | 102.2 | 0.75 | `0.69 0.77 0.75 0.71 0.74 0.72` | 0.000 | -18.9 | 0.960 (`+0.042`) |
 | Room | fdn | 29.1 | 0.60 | `0.80 0.81 0.75 0.66 0.54 0.36` | 0.111 | -11.4 | 0.756 (`+0.273`) |
+| RoomPre | fw | 226.9 | 0.69 | `0.68 0.68 0.68 0.71 0.72 0.71` | 0.000 | -18.9 | 0.936 (`+0.068`) |
+| RoomPre | fdn | 64.1 | 0.60 | `0.80 0.81 0.75 0.67 0.54 0.36` | 0.233 | -11.4 | 0.757 (`+0.271`) |
 | Stage | fw | 101.7 | 0.89 | `0.85 0.86 0.90 0.91 0.89 0.91` | 0.000 | -18.5 | 0.876 (`+0.136`) |
 | Stage | fdn | 43.1 | 1.55 | `1.99 2.04 1.93 1.59 1.13 0.67` | 0.043 | -10.9 | 0.753 (`+0.276`) |
 | Hall | fw | 179.9 | 1.20 | `1.20 1.18 1.25 1.15 1.19 1.19` | 0.000 | -19.4 | 0.975 (`+0.026`) |
@@ -68,7 +72,7 @@ At `mix = 0.299` (OQ34 bare-layer firmware default, `kRvbAmt = 38`), `fw_oracle`
 
 ## 4. Opt-in native correction (D22 / D136 guard)
 
-Added opt-in `LayerFxChain::fw_reverb_predelay: bool` (default `false`, D354): when `true`, Booth and Room `VARIATION` replace the `ASSUMED` 35 ms `PREDELAY_VARIATION_SEC` with the `VERIFIED` `0x9438d` deltas (`FW_BOOTH_PREDELAY_SEC = 1062 / 10850.586 = 97.9 ms`, `FW_ROOM_PREDELAY_SEC = 1496 / 10850.586 = 137.9 ms`). Default renders remain bit-identical.
+Added opt-in `LayerFxChain::fw_reverb_predelay: bool` (default `false`, D355): when `true`, Booth and Room `VARIATION` replace the `ASSUMED` 35 ms `PREDELAY_VARIATION_SEC` with the `VERIFIED` `0x9438d` deltas (`FW_BOOTH_PREDELAY_SEC = 1062 / 10850.586 = 97.9 ms`, `FW_ROOM_PREDELAY_SEC = 1496 / 10850.586 = 137.9 ms`). Directly confirmed by `reverb_lle_compare` (`FwReverbMulti` oracle) with variation ON vs OFF: Booth first echo shifts `81.0 -> 169.6 ms` (`+88.6 ms` at 48 kHz = `+97.99 ms` at real `43,402.34 Hz`, burst `81.1 -> 169.8 ms`), Room shifts `102.2 -> 226.9 ms` (`+124.7 ms` at 48 kHz = `+137.91 ms` at real `43,402.34 Hz`, burst `102.3 -> 227.0 ms`). Across non-variation types, firmware first echo is **2.4–4.8×** later than the native FDN (`Stage 101.7 / 43.1 = 2.4×`, `Booth 81.0 / 16.9 = 4.8×`). Note: `PREDELAY_LEN = 8192` clamps Room's `137.9 ms` above ~59.4 kHz (96 kHz would need `13,236` samples). Default renders remain bit-identical.
 
 ## 5. Hardware reference status & OQ34 decision input
 

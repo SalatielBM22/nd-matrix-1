@@ -372,9 +372,11 @@ pub struct LayerFxChain {
     /// (longer pre-delay), manual p.52-53;
     /// the right-hand types use `ReverbColor::Chorale`. Default off (bit-identical to before).
     pub reverb_variation: bool,
-    /// Opt-in firmware pre-delay durations for Booth / Room VARIATION (default `false`, D22/D136).
-    /// When `true`, replaces the `ASSUMED` 35 ms `PREDELAY_VARIATION_SEC` with the `VERIFIED`
-    /// `0x9438d` delta words (`fw_rvbm_words.rs`) at the firmware call rate (10,850.59 Hz).
+    /// Opt-in firmware pre-delay durations for Booth / Room VARIATION (default `false`, D22/D136,
+    /// D355). When `true`, replaces the `ASSUMED` 35 ms `PREDELAY_VARIATION_SEC` with the
+    /// `VERIFIED` `0x9438d` delta words (`fw_rvbm_words.rs`, measured on `FwReverbMulti` oracle:
+    /// Booth +88.6 ms / Room +124.7 ms at 48 kHz = +97.99 / +137.91 ms at 43,402.34 Hz).
+    /// Note: `PREDELAY_LEN` (8192) clamps Room's 137.9 ms above ~59.4 kHz (96 kHz needs 13,236).
     pub fw_reverb_predelay: bool,
     /// Skips this chain's reverb (the engine sets it while Reverb GLOBAL mode is active, manual p.52).
     pub bypass_reverb: bool,

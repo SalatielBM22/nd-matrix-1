@@ -128,7 +128,9 @@ fn main() {
 
     let types = [
         (ReverbModel::Booth, false, "booth"),
+        (ReverbModel::Booth, true, "booth_predelay"),
         (ReverbModel::Room, false, "room"),
+        (ReverbModel::Room, true, "room_predelay"),
         (ReverbModel::Stage, false, "stage"),
         (ReverbModel::Hall, false, "hall"),
         (ReverbModel::Cathedral, false, "cathedral"),
