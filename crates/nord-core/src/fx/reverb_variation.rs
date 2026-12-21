@@ -8,7 +8,8 @@
 
 use super::*;
 
-/// Pre-delay line length per channel: 8192 samples (about 170 ms at 48 kHz, 35 ms up to 234 kHz).
+/// Pre-delay line length per channel: 8192 samples (about 170 ms at 48 kHz, 85 ms at 96 kHz).
+/// Note: clamps `FW_ROOM_PREDELAY_SEC` (137.9 ms) above ~59.4 kHz (96 kHz would need 13,236).
 pub(super) const PREDELAY_LEN: usize = 8192;
 
 /// ASSUMED: SPRING VARIATION raises the feedback gain from 0.77 to 0.86, about 1.7 times the decay
@@ -19,6 +20,20 @@ pub(super) const SPRING_VARIATION_DECAY: f32 = 0.86;
 /// ASSUMED: BOOTH / ROOM VARIATION pre-delay of 35 ms ("longer pre-delay", the normal types have
 /// none); confirm by recording the onset of the reverb tail after an impulse.
 pub(super) const PREDELAY_VARIATION_SEC: f32 = 0.035;
+
+/// VERIFIED (`fw_rvbm_words.rs` `0x9438d`: BoothPre 1324 - Booth 262 = 1062 calls at
+/// `FIRMWARE_FRAME_RATE_HZ / 4` = 10,850.586 Hz; confirmed by `reverb_lle_compare` on
+/// `FwReverbMulti` oracle: first echo 81.0 -> 169.6 ms, +88.6 ms at 48 kHz = +97.99 ms at
+/// 43,402.34 Hz): Booth VARIATION added pre-delay (97.875 ms).
+pub(super) const FW_BOOTH_PREDELAY_SEC: f32 =
+    1062.0 / (crate::organ::FIRMWARE_FRAME_RATE_HZ as f32 / 4.0);
+
+/// VERIFIED (`fw_rvbm_words.rs` `0x9438d`: RoomPre 1766 - Room 270 = 1496 calls at
+/// `FIRMWARE_FRAME_RATE_HZ / 4` = 10,850.586 Hz; confirmed by `reverb_lle_compare` on
+/// `FwReverbMulti` oracle: first echo 102.2 -> 226.9 ms, +124.7 ms at 48 kHz = +137.91 ms at
+/// 43,402.34 Hz): Room VARIATION added pre-delay (137.873 ms).
+pub(super) const FW_ROOM_PREDELAY_SEC: f32 =
+    1496.0 / (crate::organ::FIRMWARE_FRAME_RATE_HZ as f32 / 4.0);
 
 /// Pre-delay ring buffer of the reverb input (preallocated, no allocation while rendering).
 #[derive(Debug, Clone)]
@@ -58,11 +73,18 @@ impl LayerFxChain {
 
     /// Reverb input after the pre-delay of BOOTH / ROOM VARIATION (the dry path stays undelayed).
     pub(super) fn reverb_input(&mut self, l: f32, r: f32) -> [f32; 2] {
-        let delayed = self.rev_predelay.process(
-            l,
-            r,
-            (PREDELAY_VARIATION_SEC * self.sample_rate).round() as usize,
-        );
+        let predelay_sec = if self.fw_reverb_predelay {
+            match self.reverb_model {
+                ReverbModel::Booth => FW_BOOTH_PREDELAY_SEC,
+                ReverbModel::Room => FW_ROOM_PREDELAY_SEC,
+                _ => PREDELAY_VARIATION_SEC,
+            }
+        } else {
+            PREDELAY_VARIATION_SEC
+        };
+        let delayed =
+            self.rev_predelay
+                .process(l, r, (predelay_sec * self.sample_rate).round() as usize);
         let wants = self.reverb_variation
             && matches!(self.reverb_model, ReverbModel::Booth | ReverbModel::Room);
         if wants {
@@ -177,6 +199,40 @@ mod tests {
         assert!(tail(&var) > 2.0 * tail(&plain), "longer decay");
         assert_eq!(onset(&plain, 1e-3), onset(&var, 1e-3), "no pre-delay");
         assert!(var.iter().all(|s| s[0].is_finite() && s[1].is_finite()));
+    }
+
+    fn rvbm_predelay_word(rvb_type: usize) -> u32 {
+        let idx = super::fw_rvbm_words::TYPES
+            .iter()
+            .position(|&t| t == rvb_type)
+            .expect("rvb_type present in fw_rvbm_words");
+        super::fw_rvbm_words::TYPE_WORDS[idx]
+            .iter()
+            .find(|&&(addr, _)| addr == 0x9438d)
+            .map(|&(_, word)| word)
+            .expect("0x9438d present in type block")
+    }
+
+    #[test]
+    fn fw_reverb_predelay_matches_booth_and_room_firmware_deltas() {
+        let call_rate = crate::organ::FIRMWARE_FRAME_RATE_HZ as f32 / 4.0;
+        for (model, base_type, var_type) in [
+            (ReverbModel::Booth, 2usize, 3usize),
+            (ReverbModel::Room, 4usize, 5usize),
+        ] {
+            let delta_calls = rvbm_predelay_word(var_type) - rvbm_predelay_word(base_type);
+            let expect_sec = delta_calls as f32 / call_rate;
+            let plain = impulse_response(&mut reverb(model, false), 10_000);
+            let mut opt = reverb(model, true);
+            opt.fw_reverb_predelay = true;
+            let var = impulse_response(&mut opt, 10_000);
+            let (p, v) = (onset(&plain, 1e-3), onset(&var, 1e-3));
+            let pre = (expect_sec * 48_000.0).round() as usize;
+            assert!(
+                v >= p + pre - 4 && v <= p + pre + 4,
+                "{model:?}: onset {p} -> {v}, expected pre-delay {pre} (delta {delta_calls} calls)"
+            );
+        }
     }
 
     #[test]

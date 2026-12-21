@@ -19,6 +19,7 @@ pub mod piano_voice_census;
 pub mod rank_groups;
 pub mod rank_metrics;
 pub mod reverb_default_check;
+pub mod reverb_lle_metrics;
 pub mod reverb_measure;
 pub mod smp_stream;
 pub mod spectral;

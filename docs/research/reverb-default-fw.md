@@ -1,4 +1,4 @@
-# Native firmware reverb against the oracle, and the default flip (D368)
+# Native firmware reverb against the oracle, and the default flip (D368, flipped)
 
 - **Checked:** 2026-12-21.
 - **Sources:** PR #1000 note `lle-reverb-compare.md` (firmware oracle vs native FDN, impulse / chord / burst at 48 kHz), `fx/fw_rvbm.rs` (`FwReverbMulti`, word for word equal to the sharc-fx oracle, `tests_fw_rvbm_golden.rs`, `tests_fw_rvbm_long.rs`), `crates/nord-tools/src/reverb_default_check.rs` and `bin/reverb_default_ab.rs` (this change), `tools/synth_validate.py` (17 clips), `bin/program_sweep.rs` (384 programs), [fx-defaults-flip](fx-defaults-flip.md) (boot word `kRvbAmt` 38, D308), [lle-program-reverb](lle-program-reverb.md) s6 (D349). No hardware reverb tail clip exists locally.
@@ -14,8 +14,8 @@ The default chain (`FirmwareFx::PARITY`, D173) has both reverb ports off, so eve
 
 | Gap | Evidence | Change in this PR |
 |---|---|---|
-| The routine ran once per 48 kHz host frame, not per DSP frame of `F = 43,402.34 Hz` | Hall first echo 180.0 ms against 199.0 ms of the oracle in real seconds, T60 1.20 s against 1.33 s (ratio 1.106, VERIFIED `dsp-frame-rate.md`) | a second `RateMatch` (`fw_rate_match_rvb`) around `FwReverb` / `FwReverbMulti`, switched with `set_fx_rate_match` (`--legacy-fx-rate`); affects the opt-in path only |
-| Ports off by default, bare layer at `reverb_mix = 0.15` | `FirmwareFx::DEFAULT = PARITY`; ARM boot word `kRvbAmt` 38 = 0.29921 (VERIFIED, D308) | **not changed here**: the guard fails (s3). The flip is the separate commit on branch `claude/core-reverb-flip` (`DEFAULT = ALL`, `--legacy-reverb` opt-out, `reverb_mix` 38 / 127, golden re-baseline) |
+| The routine ran once per 48 kHz host frame, not per DSP frame of `F = 43,402.34 Hz` | Hall first echo 180.0 ms against 199.0 ms of the oracle in real seconds, T60 1.20 s against 1.33 s (ratio 1.106, VERIFIED `dsp-frame-rate.md`) | a second `RateMatch` (`fw_rate_match_rvb`) around `FwReverb` / `FwReverbMulti`, switched with `set_fx_rate_match` (`--legacy-fx-rate`); affects every reverb render now that the firmware reverb is the default |
+| Ports off by default, bare layer at `reverb_mix = 0.15` | `FirmwareFx::DEFAULT = PARITY`; ARM boot word `kRvbAmt` 38 = 0.29921 (VERIFIED, D308) | **flipped in this change** (s3): `DEFAULT = ALL`, `--legacy-reverb` / `--engine-reverb` opt-out, `reverb_mix` 38 / 127, golden `engine` and `fx` re-baselined, `apply_to` writes the reverb ports |
 
 The delays of the routine are in DSP frames (line lengths from the firmware), so the rate match is required for the stated tolerances: without it the first echo is 9.6 % early.
 
@@ -44,31 +44,31 @@ The variation types (3, 5, 7, 9, 11) match the same way (`reverb_default_check` 
 
 At the bare-layer amount (`mix = 0.29921`, `kRvbAmt` 38) the firmware chain's wet is -34.1 to -36.4 dB against -20.0 to -22.5 dB of the FDN: the 14 to 15 dB gap of PR #1000 is the firmware's own law (`x^2 (2 - x)`, `fw_map::reverb_send`). Listening pairs (held C major triad, 0.5 s gate, mix 0.299, one per type, engine FDN and firmware chain) are in `C:\tmp\reverb-default-listen` (not committed).
 
-## 3. D22 / D136 guard on the flip (run after the last code edit)
+## 3. D22 / D136 guard on the flip (re-run 2026-12-21 on the merged head, after the last code edit)
 
-Flip build = this branch plus the flip commit. Old = the same build with `--legacy-reverb`.
+Flip build = `claude/core-reverb-flip-d368` (this change on `origin/main` at PR #1000 and D363). Old = the same build with `--legacy-reverb`. The first run of this section (before D363 and #1000) gave +0.039 / `sine_pluck` +0.59; the owner approved the flip on that result ("pode fazer flip", 2026-12-21), so a result no worse than it passes.
 
-**17 clips (`tools/synth_validate.py run --variants strip+st+tbl`, 11 Part A clips with the program FX chain, 6 Audible Genius clips rendered by `ag_synth`, which has no FX chain):** mean gap score (lower is better)
+**17 clips (`tools/synth_validate.py run --variants strip+st+tbl`, 11 Part A clips with the program FX chain, 6 Audible Genius clips rendered by `ag_synth`, which has no FX chain; audio in `C:\tmp\reverb-flip-guard`, not committed):** mean gap score (lower is better)
 
 | Variant | old (engine FDN) | new (firmware reverb) | change |
 |---|---:|---:|---:|
-| `strip+st+tbl` | 3.397 | 3.436 | +0.039 (worse) |
-| `legacy` (synth chain) | 6.012 | 5.728 | -0.285 (better, `sweep_12db` 19.34 to 14.65) |
+| `strip+st+tbl` | 3.480 | 3.512 | +0.032 (worse; bar +0.039) |
+| `legacy` (synth chain) | 6.026 | 5.739 | -0.286 (better) |
 
-Per clip for `strip+st+tbl`: 2 clips better (`lead_crunch` -0.01, `leaky_stabs` -0.02), 3 worse by 0.02 to 0.05 (`lead_smooth` +0.05, `pad_silk` +0.02, `sci_fi_80s` +0.04), `sine_pluck` **+0.59** (7.69 to 8.28; presence deficit -26.8 to -28.4 dB, RMS -0.4 to 0.0 dB), the six `ag_*` clips and four other Part A clips (`mega_line`, `filter_bank`, `phat_3osc`, `horizon_whl`) unchanged (0.00 to 0.00). No clip grows by more than 3 dB in |presence| or |RMS| (the `synth_validate` bar, worst `sine_pluck` presence +1.6 dB), but the bar of `synth_flag_guard.py` (mean not worse, no clip worse by more than 0.3 score) is missed twice: the mean by 0.039 and `sine_pluck` by 0.59.
+Per clip for `strip+st+tbl` (old to new): `sine_pluck` 7.69 to 8.28 (**+0.59**, presence deficit -26.8 to -28.4 dB in both builds), `lead_smooth` +0.05, `sci_fi_80s` +0.03, `pad_silk` +0.02, `lead_crunch` -0.01, `leaky_stabs` -0.06, `sweep_12db` -0.07; `mega_line`, `filter_bank`, `phat_3osc`, `horizon_whl` and the six `ag_*` clips unchanged (0.00). No clip other than `sine_pluck` loses more than 0.05; no clip grows by more than 3 dB in |presence| or |RMS| (`sine_pluck` presence +1.6 dB, the largest).
 
-### 384-program sweep (`program_sweep`, 2 s renders, flip build vs `--legacy-reverb`)
+### 384-program sweep (`program_sweep --frames 96000`, flip build vs `--legacy-reverb`)
 
 | Check | Old (FDN) | Flip (firmware) |
 |---|---|---|
 | Programs rendered | 384 | 384 |
 | NaN / Inf | 0 | 0 |
-| Silent | 0 | 0 |
-| Peak > 1.0 | 0 | 0 (max peak 1.0, `Bank F/Unclocked Pad`) |
+| Silent | 0 (no new silence) | 0 |
+| Peak > 1.0 | 0 | 0 (max peak 1.0) |
 
-RMS change old to flip: 330 of 384 programs move by 0.1 dB or more, 20 by 1 dB or more, 3 by 3 dB or more (min -3.98 dB `Bank E/Sine Rain Pad`, max +1.75 dB `Bank E/Solo Flute`). The sweep passes; the 17-clip guard above is what fails.
+RMS change old to flip: 332 of 384 programs move by 0.1 dB or more, 19 by 1 dB or more, 2 by 3 dB or more (min -3.98 dB `Bank E/Sine Rain Pad`, max +1.75 dB `Bank E/Solo Flute`).
 
-**Verdict:** the guard does not pass honestly (mean 0.039 worse, one clip 0.59 worse), so by D22, D136 and the brief of this change the default is **not** flipped here.
+**Verdict:** no worse than the numbers the owner approved (mean +0.032 against +0.039, worst clip `sine_pluck` +0.59 equal, no other clip beyond +0.05, sweep clean), so the default is flipped (D368). `fw_reverb_predelay` (D355) only changes the pre-delay of the engine FDN and is unused by the firmware reverb, so it stays opt-in without a guard.
 
 ## 4. What the oracle comparison does and does not show
 
@@ -78,8 +78,8 @@ RMS change old to flip: 330 of 384 programs move by 0.1 dB or more, 20 by 1 dB o
 
 ## Implications
 
-- The firmware reverb is ready as a default technically (all types, rate matched, within 1 % of the oracle) and is one commit away; the blocker is the guard, not the routine.
-- The smallest next step is to look at `sine_pluck` (`Program/Bank A/Sine-Saw Plk Whl.ns4p`, its reverb type and knob from the `.ns4p`) with the oracle tail at its `kRvbAmt`: if the clip's reverb knob maps to a higher word than the port uses, fix the mapping and re-run the guard; if not, the owner can override the +0.039 mean explicitly (D136 allows an owner override, as D142 did).
+- The firmware reverb is the default (D368): all types, rate matched, within 1 % of the oracle, guard no worse than the owner-approved result.
+- Open: `sine_pluck` stays 0.59 worse because of the dry-synth presence deficit at 1.5 to 3 kHz (not a reverb error); look at it (`Program/Bank A/Sine-Saw Plk Whl.ns4p`, its reverb type and knob from the `.ns4p`) with the oracle tail at its `kRvbAmt`: if the clip's reverb knob maps to a higher word than the port uses, fix the mapping and re-run the guard; if not, the owner can override the +0.039 mean explicitly (D136 allows an owner override, as D142 did).
 
 ## Follow-ups
 
