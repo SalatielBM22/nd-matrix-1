@@ -1,0 +1,1073 @@
+{
+ "selection": "max F1 at +-1 semitone on the training windows, ties to the shipped rule",
+ "windows": [
+  "z_arp_687",
+  "z_run_410",
+  "p_melody_1652"
+ ],
+ "extra_windows": [],
+ "audio_only": {
+  "windows": 3,
+  "n_truth": 58,
+  "audio_tol0": {
+   "events": 46,
+   "tp": 27,
+   "precision": 0.587,
+   "precision_ci95": [
+    0.443,
+    0.717
+   ],
+   "recall": 0.466,
+   "recall_ci95": [
+    0.343,
+    0.592
+   ]
+  },
+  "audio_tol1": {
+   "events": 46,
+   "tp": 29,
+   "precision": 0.63,
+   "precision_ci95": [
+    0.486,
+    0.755
+   ],
+   "recall": 0.5,
+   "recall_ci95": [
+    0.375,
+    0.625
+   ]
+  }
+ },
+ "families": {
+  "fixed": {
+   "grid_size": 1,
+   "in_sample": {
+    "config": {
+     "pad_s": 0.3,
+     "neighbor": 1.0,
+     "taper": false,
+     "audio_weight": 0.0,
+     "product": false,
+     "threshold": 0.3
+    },
+    "windows": 3,
+    "n_truth": 58,
+    "confirmed_tol0": {
+     "events": 31,
+     "tp": 25,
+     "precision": 0.806,
+     "precision_ci95": [
+      0.637,
+      0.908
+     ],
+     "recall": 0.431,
+     "recall_ci95": [
+      0.312,
+      0.559
+     ]
+    },
+    "confirmed_tol1": {
+     "events": 31,
+     "tp": 27,
+     "precision": 0.871,
+     "precision_ci95": [
+      0.711,
+      0.949
+     ],
+     "recall": 0.466,
+     "recall_ci95": [
+      0.343,
+      0.592
+     ]
+    }
+   },
+   "folds": [
+    {
+     "window": "z_arp_687",
+     "config": {
+      "pad_s": 0.3,
+      "neighbor": 1.0,
+      "taper": false,
+      "audio_weight": 0.0,
+      "product": false,
+      "threshold": 0.3
+     },
+     "held_out": {
+      "windows": 1,
+      "n_truth": 37,
+      "confirmed_tol0": {
+       "events": 25,
+       "tp": 20,
+       "precision": 0.8,
+       "precision_ci95": [
+        0.609,
+        0.911
+       ],
+       "recall": 0.541,
+       "recall_ci95": [
+        0.384,
+        0.69
+       ]
+      },
+      "confirmed_tol1": {
+       "events": 25,
+       "tp": 22,
+       "precision": 0.88,
+       "precision_ci95": [
+        0.7,
+        0.958
+       ],
+       "recall": 0.595,
+       "recall_ci95": [
+        0.435,
+        0.737
+       ]
+      }
+     }
+    },
+    {
+     "window": "z_run_410",
+     "config": {
+      "pad_s": 0.3,
+      "neighbor": 1.0,
+      "taper": false,
+      "audio_weight": 0.0,
+      "product": false,
+      "threshold": 0.3
+     },
+     "held_out": {
+      "windows": 1,
+      "n_truth": 6,
+      "confirmed_tol0": {
+       "events": 5,
+       "tp": 5,
+       "precision": 1.0,
+       "precision_ci95": [
+        0.566,
+        1.0
+       ],
+       "recall": 0.833,
+       "recall_ci95": [
+        0.436,
+        0.97
+       ]
+      },
+      "confirmed_tol1": {
+       "events": 5,
+       "tp": 5,
+       "precision": 1.0,
+       "precision_ci95": [
+        0.566,
+        1.0
+       ],
+       "recall": 0.833,
+       "recall_ci95": [
+        0.436,
+        0.97
+       ]
+      }
+     }
+    },
+    {
+     "window": "p_melody_1652",
+     "config": {
+      "pad_s": 0.3,
+      "neighbor": 1.0,
+      "taper": false,
+      "audio_weight": 0.0,
+      "product": false,
+      "threshold": 0.3
+     },
+     "held_out": {
+      "windows": 1,
+      "n_truth": 15,
+      "confirmed_tol0": {
+       "events": 1,
+       "tp": 0,
+       "precision": 0.0,
+       "precision_ci95": [
+        0.0,
+        0.793
+       ],
+       "recall": 0.0,
+       "recall_ci95": [
+        0.0,
+        0.204
+       ]
+      },
+      "confirmed_tol1": {
+       "events": 1,
+       "tp": 0,
+       "precision": 0.0,
+       "precision_ci95": [
+        0.0,
+        0.793
+       ],
+       "recall": 0.0,
+       "recall_ci95": [
+        0.0,
+        0.204
+       ]
+      }
+     }
+    }
+   ],
+   "pooled": {
+    "windows": 3,
+    "n_truth": 58,
+    "confirmed_tol0": {
+     "events": 31,
+     "tp": 25,
+     "precision": 0.806,
+     "precision_ci95": [
+      0.637,
+      0.908
+     ],
+     "recall": 0.431,
+     "recall_ci95": [
+      0.312,
+      0.559
+     ]
+    },
+    "confirmed_tol1": {
+     "events": 31,
+     "tp": 27,
+     "precision": 0.871,
+     "precision_ci95": [
+      0.711,
+      0.949
+     ],
+     "recall": 0.466,
+     "recall_ci95": [
+      0.343,
+      0.592
+     ]
+    }
+   }
+  },
+  "threshold": {
+   "grid_size": 19,
+   "in_sample": {
+    "config": {
+     "pad_s": 0.3,
+     "neighbor": 1.0,
+     "taper": false,
+     "audio_weight": 0.0,
+     "product": false,
+     "threshold": 0.15
+    },
+    "windows": 3,
+    "n_truth": 58,
+    "confirmed_tol0": {
+     "events": 32,
+     "tp": 26,
+     "precision": 0.812,
+     "precision_ci95": [
+      0.647,
+      0.911
+     ],
+     "recall": 0.448,
+     "recall_ci95": [
+      0.327,
+      0.575
+     ]
+    },
+    "confirmed_tol1": {
+     "events": 32,
+     "tp": 28,
+     "precision": 0.875,
+     "precision_ci95": [
+      0.719,
+      0.95
+     ],
+     "recall": 0.483,
+     "recall_ci95": [
+      0.359,
+      0.608
+     ]
+    }
+   },
+   "folds": [
+    {
+     "window": "z_arp_687",
+     "config": {
+      "pad_s": 0.3,
+      "neighbor": 1.0,
+      "taper": false,
+      "audio_weight": 0.0,
+      "product": false,
+      "threshold": 0.3
+     },
+     "held_out": {
+      "windows": 1,
+      "n_truth": 37,
+      "confirmed_tol0": {
+       "events": 25,
+       "tp": 20,
+       "precision": 0.8,
+       "precision_ci95": [
+        0.609,
+        0.911
+       ],
+       "recall": 0.541,
+       "recall_ci95": [
+        0.384,
+        0.69
+       ]
+      },
+      "confirmed_tol1": {
+       "events": 25,
+       "tp": 22,
+       "precision": 0.88,
+       "precision_ci95": [
+        0.7,
+        0.958
+       ],
+       "recall": 0.595,
+       "recall_ci95": [
+        0.435,
+        0.737
+       ]
+      }
+     }
+    },
+    {
+     "window": "z_run_410",
+     "config": {
+      "pad_s": 0.3,
+      "neighbor": 1.0,
+      "taper": false,
+      "audio_weight": 0.0,
+      "product": false,
+      "threshold": 0.15
+     },
+     "held_out": {
+      "windows": 1,
+      "n_truth": 6,
+      "confirmed_tol0": {
+       "events": 5,
+       "tp": 5,
+       "precision": 1.0,
+       "precision_ci95": [
+        0.566,
+        1.0
+       ],
+       "recall": 0.833,
+       "recall_ci95": [
+        0.436,
+        0.97
+       ]
+      },
+      "confirmed_tol1": {
+       "events": 5,
+       "tp": 5,
+       "precision": 1.0,
+       "precision_ci95": [
+        0.566,
+        1.0
+       ],
+       "recall": 0.833,
+       "recall_ci95": [
+        0.436,
+        0.97
+       ]
+      }
+     }
+    },
+    {
+     "window": "p_melody_1652",
+     "config": {
+      "pad_s": 0.3,
+      "neighbor": 1.0,
+      "taper": false,
+      "audio_weight": 0.0,
+      "product": false,
+      "threshold": 0.15
+     },
+     "held_out": {
+      "windows": 1,
+      "n_truth": 15,
+      "confirmed_tol0": {
+       "events": 1,
+       "tp": 0,
+       "precision": 0.0,
+       "precision_ci95": [
+        0.0,
+        0.793
+       ],
+       "recall": 0.0,
+       "recall_ci95": [
+        0.0,
+        0.204
+       ]
+      },
+      "confirmed_tol1": {
+       "events": 1,
+       "tp": 0,
+       "precision": 0.0,
+       "precision_ci95": [
+        0.0,
+        0.793
+       ],
+       "recall": 0.0,
+       "recall_ci95": [
+        0.0,
+        0.204
+       ]
+      }
+     }
+    }
+   ],
+   "pooled": {
+    "windows": 3,
+    "n_truth": 58,
+    "confirmed_tol0": {
+     "events": 31,
+     "tp": 25,
+     "precision": 0.806,
+     "precision_ci95": [
+      0.637,
+      0.908
+     ],
+     "recall": 0.431,
+     "recall_ci95": [
+      0.312,
+      0.559
+     ]
+    },
+    "confirmed_tol1": {
+     "events": 31,
+     "tp": 27,
+     "precision": 0.871,
+     "precision_ci95": [
+      0.711,
+      0.949
+     ],
+     "recall": 0.466,
+     "recall_ci95": [
+      0.343,
+      0.592
+     ]
+    }
+   }
+  },
+  "video_weighted": {
+   "grid_size": 456,
+   "in_sample": {
+    "config": {
+     "pad_s": 0.3,
+     "neighbor": 1.0,
+     "taper": false,
+     "audio_weight": 0.0,
+     "product": false,
+     "threshold": 0.15
+    },
+    "windows": 3,
+    "n_truth": 58,
+    "confirmed_tol0": {
+     "events": 32,
+     "tp": 26,
+     "precision": 0.812,
+     "precision_ci95": [
+      0.647,
+      0.911
+     ],
+     "recall": 0.448,
+     "recall_ci95": [
+      0.327,
+      0.575
+     ]
+    },
+    "confirmed_tol1": {
+     "events": 32,
+     "tp": 28,
+     "precision": 0.875,
+     "precision_ci95": [
+      0.719,
+      0.95
+     ],
+     "recall": 0.483,
+     "recall_ci95": [
+      0.359,
+      0.608
+     ]
+    }
+   },
+   "folds": [
+    {
+     "window": "z_arp_687",
+     "config": {
+      "pad_s": 0.3,
+      "neighbor": 0.0,
+      "taper": false,
+      "audio_weight": 0.0,
+      "product": false,
+      "threshold": 0.3
+     },
+     "held_out": {
+      "windows": 1,
+      "n_truth": 37,
+      "confirmed_tol0": {
+       "events": 24,
+       "tp": 20,
+       "precision": 0.833,
+       "precision_ci95": [
+        0.641,
+        0.933
+       ],
+       "recall": 0.541,
+       "recall_ci95": [
+        0.384,
+        0.69
+       ]
+      },
+      "confirmed_tol1": {
+       "events": 24,
+       "tp": 21,
+       "precision": 0.875,
+       "precision_ci95": [
+        0.69,
+        0.957
+       ],
+       "recall": 0.568,
+       "recall_ci95": [
+        0.409,
+        0.713
+       ]
+      }
+     }
+    },
+    {
+     "window": "z_run_410",
+     "config": {
+      "pad_s": 0.3,
+      "neighbor": 1.0,
+      "taper": false,
+      "audio_weight": 0.0,
+      "product": false,
+      "threshold": 0.15
+     },
+     "held_out": {
+      "windows": 1,
+      "n_truth": 6,
+      "confirmed_tol0": {
+       "events": 5,
+       "tp": 5,
+       "precision": 1.0,
+       "precision_ci95": [
+        0.566,
+        1.0
+       ],
+       "recall": 0.833,
+       "recall_ci95": [
+        0.436,
+        0.97
+       ]
+      },
+      "confirmed_tol1": {
+       "events": 5,
+       "tp": 5,
+       "precision": 1.0,
+       "precision_ci95": [
+        0.566,
+        1.0
+       ],
+       "recall": 0.833,
+       "recall_ci95": [
+        0.436,
+        0.97
+       ]
+      }
+     }
+    },
+    {
+     "window": "p_melody_1652",
+     "config": {
+      "pad_s": 0.3,
+      "neighbor": 1.0,
+      "taper": false,
+      "audio_weight": 0.0,
+      "product": false,
+      "threshold": 0.15
+     },
+     "held_out": {
+      "windows": 1,
+      "n_truth": 15,
+      "confirmed_tol0": {
+       "events": 1,
+       "tp": 0,
+       "precision": 0.0,
+       "precision_ci95": [
+        0.0,
+        0.793
+       ],
+       "recall": 0.0,
+       "recall_ci95": [
+        0.0,
+        0.204
+       ]
+      },
+      "confirmed_tol1": {
+       "events": 1,
+       "tp": 0,
+       "precision": 0.0,
+       "precision_ci95": [
+        0.0,
+        0.793
+       ],
+       "recall": 0.0,
+       "recall_ci95": [
+        0.0,
+        0.204
+       ]
+      }
+     }
+    }
+   ],
+   "pooled": {
+    "windows": 3,
+    "n_truth": 58,
+    "confirmed_tol0": {
+     "events": 30,
+     "tp": 25,
+     "precision": 0.833,
+     "precision_ci95": [
+      0.664,
+      0.927
+     ],
+     "recall": 0.431,
+     "recall_ci95": [
+      0.312,
+      0.559
+     ]
+    },
+    "confirmed_tol1": {
+     "events": 30,
+     "tp": 26,
+     "precision": 0.867,
+     "precision_ci95": [
+      0.703,
+      0.947
+     ],
+     "recall": 0.448,
+     "recall_ci95": [
+      0.327,
+      0.575
+     ]
+    }
+   }
+  },
+  "audio_mix": {
+   "grid_size": 76,
+   "in_sample": {
+    "config": {
+     "pad_s": 0.3,
+     "neighbor": 1.0,
+     "taper": false,
+     "audio_weight": 0.25,
+     "product": false,
+     "threshold": 0.25
+    },
+    "windows": 3,
+    "n_truth": 58,
+    "confirmed_tol0": {
+     "events": 32,
+     "tp": 26,
+     "precision": 0.812,
+     "precision_ci95": [
+      0.647,
+      0.911
+     ],
+     "recall": 0.448,
+     "recall_ci95": [
+      0.327,
+      0.575
+     ]
+    },
+    "confirmed_tol1": {
+     "events": 32,
+     "tp": 28,
+     "precision": 0.875,
+     "precision_ci95": [
+      0.719,
+      0.95
+     ],
+     "recall": 0.483,
+     "recall_ci95": [
+      0.359,
+      0.608
+     ]
+    }
+   },
+   "folds": [
+    {
+     "window": "z_arp_687",
+     "config": {
+      "pad_s": 0.3,
+      "neighbor": 1.0,
+      "taper": false,
+      "audio_weight": 0.25,
+      "product": false,
+      "threshold": 0.3
+     },
+     "held_out": {
+      "windows": 1,
+      "n_truth": 37,
+      "confirmed_tol0": {
+       "events": 25,
+       "tp": 20,
+       "precision": 0.8,
+       "precision_ci95": [
+        0.609,
+        0.911
+       ],
+       "recall": 0.541,
+       "recall_ci95": [
+        0.384,
+        0.69
+       ]
+      },
+      "confirmed_tol1": {
+       "events": 25,
+       "tp": 22,
+       "precision": 0.88,
+       "precision_ci95": [
+        0.7,
+        0.958
+       ],
+       "recall": 0.595,
+       "recall_ci95": [
+        0.435,
+        0.737
+       ]
+      }
+     }
+    },
+    {
+     "window": "z_run_410",
+     "config": {
+      "pad_s": 0.3,
+      "neighbor": 1.0,
+      "taper": false,
+      "audio_weight": 0.25,
+      "product": false,
+      "threshold": 0.25
+     },
+     "held_out": {
+      "windows": 1,
+      "n_truth": 6,
+      "confirmed_tol0": {
+       "events": 5,
+       "tp": 5,
+       "precision": 1.0,
+       "precision_ci95": [
+        0.566,
+        1.0
+       ],
+       "recall": 0.833,
+       "recall_ci95": [
+        0.436,
+        0.97
+       ]
+      },
+      "confirmed_tol1": {
+       "events": 5,
+       "tp": 5,
+       "precision": 1.0,
+       "precision_ci95": [
+        0.566,
+        1.0
+       ],
+       "recall": 0.833,
+       "recall_ci95": [
+        0.436,
+        0.97
+       ]
+      }
+     }
+    },
+    {
+     "window": "p_melody_1652",
+     "config": {
+      "pad_s": 0.3,
+      "neighbor": 1.0,
+      "taper": false,
+      "audio_weight": 0.5,
+      "product": false,
+      "threshold": 0.3
+     },
+     "held_out": {
+      "windows": 1,
+      "n_truth": 15,
+      "confirmed_tol0": {
+       "events": 4,
+       "tp": 0,
+       "precision": 0.0,
+       "precision_ci95": [
+        0.0,
+        0.49
+       ],
+       "recall": 0.0,
+       "recall_ci95": [
+        0.0,
+        0.204
+       ]
+      },
+      "confirmed_tol1": {
+       "events": 4,
+       "tp": 0,
+       "precision": 0.0,
+       "precision_ci95": [
+        0.0,
+        0.49
+       ],
+       "recall": 0.0,
+       "recall_ci95": [
+        0.0,
+        0.204
+       ]
+      }
+     }
+    }
+   ],
+   "pooled": {
+    "windows": 3,
+    "n_truth": 58,
+    "confirmed_tol0": {
+     "events": 34,
+     "tp": 25,
+     "precision": 0.735,
+     "precision_ci95": [
+      0.569,
+      0.854
+     ],
+     "recall": 0.431,
+     "recall_ci95": [
+      0.312,
+      0.559
+     ]
+    },
+    "confirmed_tol1": {
+     "events": 34,
+     "tp": 27,
+     "precision": 0.794,
+     "precision_ci95": [
+      0.632,
+      0.897
+     ],
+     "recall": 0.466,
+     "recall_ci95": [
+      0.343,
+      0.592
+     ]
+    }
+   }
+  },
+  "all": {
+   "grid_size": 2280,
+   "in_sample": {
+    "config": {
+     "pad_s": 0.3,
+     "neighbor": 1.0,
+     "taper": false,
+     "audio_weight": 0.0,
+     "product": false,
+     "threshold": 0.15
+    },
+    "windows": 3,
+    "n_truth": 58,
+    "confirmed_tol0": {
+     "events": 32,
+     "tp": 26,
+     "precision": 0.812,
+     "precision_ci95": [
+      0.647,
+      0.911
+     ],
+     "recall": 0.448,
+     "recall_ci95": [
+      0.327,
+      0.575
+     ]
+    },
+    "confirmed_tol1": {
+     "events": 32,
+     "tp": 28,
+     "precision": 0.875,
+     "precision_ci95": [
+      0.719,
+      0.95
+     ],
+     "recall": 0.483,
+     "recall_ci95": [
+      0.359,
+      0.608
+     ]
+    }
+   },
+   "folds": [
+    {
+     "window": "z_arp_687",
+     "config": {
+      "pad_s": 0.3,
+      "neighbor": 0.0,
+      "taper": false,
+      "audio_weight": 0.0,
+      "product": false,
+      "threshold": 0.3
+     },
+     "held_out": {
+      "windows": 1,
+      "n_truth": 37,
+      "confirmed_tol0": {
+       "events": 24,
+       "tp": 20,
+       "precision": 0.833,
+       "precision_ci95": [
+        0.641,
+        0.933
+       ],
+       "recall": 0.541,
+       "recall_ci95": [
+        0.384,
+        0.69
+       ]
+      },
+      "confirmed_tol1": {
+       "events": 24,
+       "tp": 21,
+       "precision": 0.875,
+       "precision_ci95": [
+        0.69,
+        0.957
+       ],
+       "recall": 0.568,
+       "recall_ci95": [
+        0.409,
+        0.713
+       ]
+      }
+     }
+    },
+    {
+     "window": "z_run_410",
+     "config": {
+      "pad_s": 0.3,
+      "neighbor": 1.0,
+      "taper": false,
+      "audio_weight": 0.0,
+      "product": false,
+      "threshold": 0.15
+     },
+     "held_out": {
+      "windows": 1,
+      "n_truth": 6,
+      "confirmed_tol0": {
+       "events": 5,
+       "tp": 5,
+       "precision": 1.0,
+       "precision_ci95": [
+        0.566,
+        1.0
+       ],
+       "recall": 0.833,
+       "recall_ci95": [
+        0.436,
+        0.97
+       ]
+      },
+      "confirmed_tol1": {
+       "events": 5,
+       "tp": 5,
+       "precision": 1.0,
+       "precision_ci95": [
+        0.566,
+        1.0
+       ],
+       "recall": 0.833,
+       "recall_ci95": [
+        0.436,
+        0.97
+       ]
+      }
+     }
+    },
+    {
+     "window": "p_melody_1652",
+     "config": {
+      "pad_s": 0.3,
+      "neighbor": 0.0,
+      "taper": false,
+      "audio_weight": 0.5,
+      "product": false,
+      "threshold": 0.35
+     },
+     "held_out": {
+      "windows": 1,
+      "n_truth": 15,
+      "confirmed_tol0": {
+       "events": 3,
+       "tp": 0,
+       "precision": 0.0,
+       "precision_ci95": [
+        0.0,
+        0.562
+       ],
+       "recall": 0.0,
+       "recall_ci95": [
+        0.0,
+        0.204
+       ]
+      },
+      "confirmed_tol1": {
+       "events": 3,
+       "tp": 0,
+       "precision": 0.0,
+       "precision_ci95": [
+        0.0,
+        0.562
+       ],
+       "recall": 0.0,
+       "recall_ci95": [
+        0.0,
+        0.204
+       ]
+      }
+     }
+    }
+   ],
+   "pooled": {
+    "windows": 3,
+    "n_truth": 58,
+    "confirmed_tol0": {
+     "events": 32,
+     "tp": 25,
+     "precision": 0.781,
+     "precision_ci95": [
+      0.612,
+      0.89
+     ],
+     "recall": 0.431,
+     "recall_ci95": [
+      0.312,
+      0.559
+     ]
+    },
+    "confirmed_tol1": {
+     "events": 32,
+     "tp": 26,
+     "precision": 0.812,
+     "precision_ci95": [
+      0.647,
+      0.911
+     ],
+     "recall": 0.448,
+     "recall_ci95": [
+      0.327,
+      0.575
+     ]
+    }
+   }
+  }
+ }
+}
