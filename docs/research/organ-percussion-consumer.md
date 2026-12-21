@@ -75,7 +75,7 @@ The envelope at key-down is below 1 in this scenario (the charge starts at boot)
 
 ## 4. Native
 
-`--b3-percussion-envelope on` (`organ/percussion_fw_env.rs`, default off, `render_hash` unchanged): the law above with the four level words, stepped per host sample in closed form. Not changed: the drawbar dip, `--b3-percussion-gain`, Poly percussion, the absolute level (Normal slow stays 0.12, ASSUMED).
+`--b3-percussion-envelope on` (`organ/percussion_fw_env.rs`, default off, `render_hash` unchanged): the law above with the four level words, stepped per host sample in closed form. With it the drawbar dip is the constant firmware 0.7 (`B44C0`) while percussion is enabled, Normal and Soft, as with `--b3-percussion-gain on`: the legacy dip follows the envelope and would step the held drawbars up 3 dB when it reaches zero. On the B3 weight path that constant also multiplies the partial, so the ratios hold and the absolute partial is 0.12 x 0.7. Not changed: Poly percussion, the absolute level (Normal slow stays 0.12, ASSUMED).
 
 ## 5. Reproduce
 
