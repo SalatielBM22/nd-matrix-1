@@ -10,7 +10,7 @@ Convention of D374: mono mix, RMS over 0.0875 to 0.2375 s after the first sound,
 
 | # | Finding | Tag |
 |---|---|---|
-| 1 | **Vox, 7 factory programs x notes 48, 60, 72 x velocity 64, 100 (42 rows, plain LLE run, host derived as lane - 8.56 dB): native minus LLE is -0.05 to +0.11 dB, mean +0.02, 34 of 42 rows within 0.05 dB, 40 within 0.10.** The largest are Vintage Vox J3 at notes 48 and 72 (+0.11, +0.07). At note 60 all 7 programs sit at +0.01 to +0.06 dB (note 48: -0.01 to +0.11; note 72: -0.05 to +0.07), so the "within 0.05 dB" of D374 holds for 6 of 7 programs at note 60 and not on the whole grid: the claim is 0.11 dB. The host is derived from the lane, so this tests lane to native only; the `-8.56` DAC step itself was measured on one program (J3). | VERIFIED (lane to native, 42 rows); EMPIRICAL (DAC step, n = 1) |
+| 1 | **Vox, 7 factory programs x notes 48, 60, 72 x velocity 64, 100 (42 rows, plain LLE run, host derived as lane - 8.56 dB): native minus LLE is -0.05 to +0.11 dB, mean +0.02, 34 of 42 rows within 0.05 dB, 40 within 0.10.** The largest are Vintage Vox J3 at notes 48 and 72 (+0.11, +0.07). At note 60 all 7 programs sit at +0.01 to +0.06 dB (note 48: -0.01 to +0.11; note 72: -0.05 to +0.07), so the "within 0.05 dB" of D374 holds for 5 of 7 programs at note 60 (Vox Im Down +0.059 and Vox Like Me +0.052 exceed it) and not on the whole grid: the claim is 0.11 dB. The host is derived from the lane, so this tests lane to native only; the `-8.56` DAC step itself was measured on one program (J3). | VERIFIED (lane to native, 42 rows); EMPIRICAL (DAC step, n = 1) |
 | 2 | **In this scenario velocity 64 against 100 changes neither side.** Lane and native `chain` differ by 0.00 dB between velocity 64 and 100 on all 21 Vox pairs; the LLE Farfisa lane by 0.00 dB on 17 pairs. Only these two velocities were run (the native `--farfisa-processor` column at 100 only); no claim about other velocities. | VERIFIED (runs) |
 | 3 | **Farfisa: 10 sounding programs (2 factory + 8 drawbar variants), 44 rows (22 distinct program and note pairs, velocity repeats every value, so n = 22 effectively): native minus LLE is +0.3 to +33 dB, mean +12.9, median +10.1; it is not one gain.** The two factory programs at all notes: +8.7 to +15.1 (n = 12, mean +10.6). The third factory Farfisa (Fan Club Piano) is silent on the LLE lane. | EMPIRICAL |
 | 4 | **The ARM words that differ between drawbar variants are not the key weight.** The key weight `1/48` (`0x3CAAAA80`) is posted at `DM 0x96020, 0x96082, 0x960F0, 0x96155` for note 60 in every variant (identical). What co-varies with the register between drawbar variants are 16 words in `DM 0xC2C2C..0xC2C3C` (state words, role not decoded), `0xC2CC8..0xC2CD3` (six tab words, 0.75 per enabled tab, 0 otherwise), `0xC2D5A..0xC2D5E` (tab gains 0.25 / 0.5) and `0xC2D76..0xC2D79` (sum weights 0.60 / 0.18 / 0.13 / 0.09 full, 0.31 / 0.31 / 0.22 / 0.16 single tab). The lane moves from -21.4 (all stops) to -25.7 and -34.7 dBFS with one tab. | EMPIRICAL (word diff of 4 runs of `pno1_posts.txt`, local files not committed; co-variation, not shown to be the cause) |
@@ -31,7 +31,7 @@ CEN="uv run python tools/organ_level_census.py --ns4 $CARGO_TARGET_DIR/release/n
 # Vox (plain run, host = lane - 8.56 dB), one line per program, note and velocity:
 $CEN --plain-lle --entry "Program/Bank A/Vintage Vox J3.ns4p" --note 48 --velocity 64
 # Farfisa (install run); drawbar variants are made with ns4 store-program (the base program is left alone; the variant files are not committed). The eight variants are `ns4 store-program BASE OUT --drawbars D` for BASE in `Bank C/Farfisa II` and `Bank A/Tiny Transistor` and D in `8,8,8,8,8,8,8,8,8`, `8,0,0,0,0,0,0,0,0`, `0,0,0,8,0,0,0,0,0`, `0,0,0,0,0,0,0,0,8`:
-ns4 store-program "Program/Bank C/Farfisa II.ns4p" .reference/programs_var/Variants/FarfisaII_db800000000.ns4p --drawbars 8,0,0,0,0,0,0,0,0
+ns4 store-program ".reference/programs/Program/Bank C/Farfisa II.ns4p" .reference/programs_var/Variants/FarfisaII_db800000000.ns4p --drawbars 8,0,0,0,0,0,0,0,0
 $CEN --entry "Program/Bank C/Farfisa II.ns4p" --note 60 --velocity 100 --farfisa-processor
 # merge rows into the data files
 uv run python tools/organ_level_collect.py docs/research/data/organ-level-vox-grid.json rows_1.jsonl rows_2.jsonl
@@ -65,7 +65,7 @@ Farfisa (full table in the JSON; delta = native default bus minus LLE, swell rem
 
 ## Implications
 
-- Quote native Vox level as "within 0.11 dB of the LLE lane at 12,000 ticks on 7 programs, notes 48 to 72, any velocity", not "exact to 0.05 dB".
+- Quote native Vox level as "within 0.11 dB of the LLE lane at 12,000 ticks on 7 programs, notes 48 to 72, velocities 64 and 100", not "exact to 0.05 dB".
 - A Farfisa level port should try the candidate words (the three ranges of finding 4 and the undecoded `0xC2C2C..0xC2C3C` block), not another bus constant: a gain on the default bus would fit the full-stop programs (+9 to +10) and miss single-tab ones by up to 30 dB. The opt-in key stage is a different 25 dB off in the other direction.
 - Do not use `LEGACY_BUS_OVER_UNIT` as a measured Pipe offset. An organ-only native Pipe render (other layers off) is the missing operand.
 - Do not extend the `--b3-percussion-gain` 0.7 dry gain on LLE grounds: the LLE lane shows no 0.7 when a program with percussion on is recalled.

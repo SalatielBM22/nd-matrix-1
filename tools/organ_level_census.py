@@ -209,6 +209,9 @@ def measure(entry: str, args: argparse.Namespace) -> dict:
             [*tone_args, "--organ-level", "chain", "--farfisa-processor", "on"],
             **kw,
         )
+        if row["proc_nofx"] == row["chain_nofx"]:
+            # no OS update file: the stage falls back to the default bus (D22), not a measurement
+            row["proc_nofx"] = None
     outdir = work / "out"
     if not args.skip_lle:
         shutil.rmtree(outdir, ignore_errors=True)  # a failed run must not leave an old WAV to read
