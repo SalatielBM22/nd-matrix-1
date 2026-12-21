@@ -171,6 +171,15 @@ impl Channel {
     /// Moves words until the peripheral has none, a unit waits for a trigger, the channel stops
     /// or the budget is spent.
     pub fn pump(&mut self, bus: &mut dyn Bus, port: &mut dyn Port) -> Events {
+        self.pump_inner(bus, port, false)
+    }
+
+    /// Like [`Channel::pump`] but stops at the end of the first work unit (SPORT pacing).
+    pub fn pump_unit(&mut self, bus: &mut dyn Bus, port: &mut dyn Port) -> Events {
+        self.pump_inner(bus, port, true)
+    }
+
+    fn pump_inner(&mut self, bus: &mut dyn Bus, port: &mut dyn Port, one_unit: bool) -> Events {
         let mut ev = Events::default();
         for _ in 0..BUDGET {
             if self.cfg & EN == 0 {
@@ -191,6 +200,9 @@ impl Channel {
                 port.tx_push(read_n(bus, self.addr_cur, size));
             }
             self.advance(&mut ev);
+            if one_unit && !self.loaded {
+                break;
+            }
         }
         ev
     }

@@ -26,6 +26,10 @@
 //! --msg-script FILE   messages from a file, lines `PASS W1 W2` (`#` comments)
 //! --msg-base ADDR     base of word 1 (default 0xE0000, the channel strips)
 //! --rx-irq VEC:ST     start every pass by raising VEC (P4I on Core1) with SEC source id ST
+//! --sc57x CORE        ADSP-2157x peripherals (SEC0, SPI2, DMA, TRU, L2) for core 1 or 2
+//! --l2 ADDR:FILE      L2 image (with --sc57x)     --spi2-rx W,W  ARM master words for SPI2 before pass 0
+//! --sec-raise ID      raise SEC source ID before every pass (with --sc57x)
+//! --sport-dma         SPORT channels move one work unit per pass; report the words sent (D364)
 //! ```
 //! Used with the images of `python tools/ns4_dsp_ldr.py IMG --sram DIR`; see
 //! `docs/research/org-dsp-map.md`.
@@ -64,6 +68,21 @@ fn run(args: &[String]) -> Result<String, String> {
         (core.rwatch, core.rwatch_len, core.watch_limit) = (lo, len, limit);
     }
     core.trace = None;
+    if let Some(c) = o.sc57x {
+        core.enable_sc57x(c);
+        for (addr, file) in &o.l2 {
+            let bytes = std::fs::read(file).map_err(|e| format!("{file}: {e}"))?;
+            if let Some(s) = core.sc57x() {
+                s.l2.load(*addr, &bytes);
+            }
+        }
+        core.sc57x_feed_spi2(&o.spi2_rx);
+        if o.sport_dma {
+            core.enable_sport_dma();
+        }
+    } else if o.sport_dma || !o.l2.is_empty() || !o.sec_raise.is_empty() || !o.spi2_rx.is_empty() {
+        return Err("--l2, --sec-raise, --spi2-rx and --sport-dma need --sc57x".into());
+    }
     let mut out = String::new();
     if let Some(f) = run_steps(&mut core, o.boot) {
         return Err(format!("boot faulted: {}", pass::fault_text(&f)));
@@ -105,7 +124,20 @@ fn run(args: &[String]) -> Result<String, String> {
                 m.word1, m.word2, m.word2
             );
         }
+        for id in &o.sec_raise {
+            core.sc57x_raise_source(*id);
+        }
         let r = run_pass(&mut core, &cfg);
+        if o.sport_dma {
+            core.sc57x_sport_clock();
+            for n in 0..8 {
+                let w = core.sc57x_sport_take_tx(n);
+                if !w.is_empty() {
+                    let head: Vec<String> = w.iter().take(8).map(|v| format!("{v:x}")).collect();
+                    let _ = writeln!(out, "  sport {n} tx {} words: {}", w.len(), head.join(" "));
+                }
+            }
+        }
         let end = match &r.end {
             PassEnd::Idle => "back in the poll loop".to_string(),
             PassEnd::StepLimit => "step limit".to_string(),
@@ -222,6 +254,46 @@ mod tests {
         }
         std::fs::write(&path, &image).unwrap();
         path.to_string_lossy().to_string()
+    }
+
+    #[test]
+    fn sport_dma_reports_the_words_a_transmit_channel_read_and_needs_sc57x() {
+        let img = tiny_image("nord_sharc_org_sport_test.bin");
+        let base = [
+            &img[..],
+            "--entry",
+            "0x120000",
+            "--boot",
+            "0",
+            "--idle-pc",
+            "0x120002",
+            "--set",
+            "I0=0xB00E2",
+            "--max-pass-steps",
+            "10",
+        ];
+        let mut a: Vec<&str> = base.to_vec();
+        a.push("--sport-dma");
+        assert!(run(&args(&a)).is_err(), "--sport-dma without --sc57x");
+        // SPORT2A (DMA4): two words of DM(0xB0010) of core 2 through the global byte view
+        a.extend([
+            "--sc57x",
+            "2",
+            "--pre",
+            "0xB0010=0x11",
+            "--pre",
+            "0xB0011=0x12",
+            "--pre",
+            "0x31022204=0x28AC0040",
+            "--pre",
+            "0x3102220C=2",
+            "--pre",
+            "0x31022210=4",
+            "--pre",
+            "0x31022208=0x221",
+        ]);
+        let text = run(&args(&a)).unwrap();
+        assert!(text.contains("sport 4 tx 2 words: 11 12"), "{text}");
     }
 
     #[test]

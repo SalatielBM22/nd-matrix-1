@@ -57,6 +57,16 @@ pub struct Options {
     pub flags: Vec<(u8, bool)>,
     pub msgs: Vec<Msg>,
     pub msg_base: u32,
+    /// `--sc57x CORE`: ADSP-2157x peripherals for core 1 or 2 (index 0 or 1).
+    pub sc57x: Option<usize>,
+    /// `--l2 ADDR:FILE`: L2 images loaded after the models are on.
+    pub l2: Vec<(u32, String)>,
+    /// `--sec-raise ID`: SEC sources raised before every pass.
+    pub sec_raise: Vec<u32>,
+    /// `--spi2-rx W,W`: ARM master words fed to SPI2 before the first pass.
+    pub spi2_rx: Vec<u32>,
+    /// `--sport-dma`: SPORT channels move data, one unit per pass (needs `--sc57x`).
+    pub sport_dma: bool,
 }
 
 pub fn parse_args(args: &[String]) -> Result<Options, String> {
@@ -105,6 +115,25 @@ pub fn parse_args(args: &[String]) -> Result<Options, String> {
             }
             "--msg-base" => o.msg_base = num(need(&mut it, a)?, a)?,
             "--rx-irq" => cfg.irq = Some(parse_rx_irq(&need(&mut it, a)?)?),
+            "--sc57x" => {
+                let n = num(need(&mut it, a)?, a)?;
+                if !(1..=2).contains(&n) {
+                    return Err("--sc57x needs 1 or 2".into());
+                }
+                o.sc57x = Some(n as usize - 1);
+            }
+            "--l2" => {
+                let s = need(&mut it, a)?;
+                let (addr, file) = s.split_once(':').ok_or("--l2 needs ADDR:FILE")?;
+                o.l2.push((num(addr.into(), "--l2 address")?, file.to_string()));
+            }
+            "--sec-raise" => o.sec_raise.push(num(need(&mut it, a)?, a)?),
+            "--spi2-rx" => {
+                for w in need(&mut it, a)?.split(',') {
+                    o.spi2_rx.push(num(w.into(), "--spi2-rx word")?);
+                }
+            }
+            "--sport-dma" => o.sport_dma = true,
             "--lenient" => o.lenient = true,
             "--diff" => {
                 // optional LO:HI range as the next argument
@@ -263,8 +292,29 @@ mod tests {
         // a bare --diff covers everything and does not eat the next option
         let o = parse_args(&args(&["img", "--diff", "--lenient"])).unwrap();
         assert_eq!((o.diff, o.lenient), (Some((0, u32::MAX)), true));
+        let o = parse_args(&args(&[
+            "img",
+            "--sc57x",
+            "1",
+            "--l2",
+            "0x20000000:f.bin",
+            "--sec-raise",
+            "90",
+            "--spi2-rx",
+            "1,2",
+            "--sport-dma",
+        ]))
+        .unwrap();
+        assert_eq!(o.sc57x, Some(0));
+        assert_eq!(o.l2, vec![(0x2000_0000, "f.bin".to_string())]);
+        assert_eq!(
+            (o.sec_raise, o.spi2_rx, o.sport_dma),
+            (vec![90], vec![1, 2], true)
+        );
         for bad in [
-            &["img", "--poke", "1"][..],
+            &["img", "--sc57x", "3"][..],
+            &["img", "--l2", "5"],
+            &["img", "--poke", "1"],
             &["img", "--dump", "5"],
             &["img", "--flag", "16=1"],
             &["img", "--msg", "5"],
