@@ -36,6 +36,22 @@ Tags follow `.agents/rules/provenance-in-code.md`.
 
 (`--organ-level firmware` leaves the `--legacy-b3` bands of the two single-organ clips unchanged and only moves their RMS: the legacy float path keeps its own level. On the mixed Palette clip the bands do move a little, presence +1.2 to +1.0 and air +4.1 to +2.5 dB, because the piano and synth share the mix.) The mean scores quoted above are `(7.57 + 4.23 + 1.32) / 3 = 4.37` and `(4.04 + 5.52 + 1.09) / 3 = 3.55`.
 
+## 3. Flip check, 2026-12-21: the candidate is `--legacy-b3`, the D22 bar fails
+
+The 2026-12-21 "pode fazer flip" covered a list of opt-in defaults; for B3 brightness the only non-default switch is `--legacy-b3` (the pre-D225 float path), because `B3Wheels` + `K` has been the default since D225. Flipping means making `--legacy-b3` the default again and turning D225 into the opt-in. Re-running the command above with a release `ns4` of `origin/main` (`5f2bd7df0`) reproduces every cell of s2 (all 12 rows, same scores).
+
+| Clip | default (D225) | candidate `--legacy-b3` | candidate minus default | D22 bar (0.3 score) |
+|---|---|---|---|---|
+| B3 Chords n Solo | 7.57 | 4.04 | -3.53 (better) | pass |
+| B3 Old Forest + spring | 4.23 | 5.52 | +1.29 (worse) | **fail** (4.3 times the bar) |
+| NS4 Palette (mixed) | 1.32 | 1.09 | -0.23 | pass |
+| Mean of 3 | 4.37 | 3.55 | -0.82 (better) | |
+| Mean of the 2 single-organ clips | 5.90 | 4.78 | -1.12 (better) | |
+
+Guard: the 17-clip `tools/synth_validate.py` set holds only synth and Audible Genius synth clips (no organ layer); `legacy_b3` is read only by the organ layer, so its delta there is zero by construction (not re-run). No 384-program sweep was run: no default changed.
+
+Result: the candidate wins the mean and Chords n Solo, loses Old Forest by 1.29, so D22 forbids the flip. `--legacy-b3` is also 3.9 to 4.1 dB louder than the default on both single-organ clips, so an A/B listening of default against candidate is not level matched (C, the hardware, is matched to B). Listening folder (local, never committed): `C:\tmp\b3-brightness-listen`, for Chords n Solo and Old Forest: A = default, B = `--legacy-b3`, C = hardware at the level of B.
+
 ## Implications
 
 - The "darker than the hardware" reading holds for Chords n Solo and not for Old Forest; one score per clip cannot decide a default. D225's hardware criterion was not met on the clip that now reads dark, so the flip rests on the LLE lane comparison (a lane that has no click and no FX, [organ-hf-gap](organ-hf-gap.md)).
