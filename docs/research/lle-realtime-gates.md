@@ -127,11 +127,12 @@ All 4 measured tiers (`plain`, `predecode`, `noskip`, `sb`) passed exactness (st
 | **G3-RT SHARC Tier 1 (`uop`)** | <= 59.9 us (1.3 x 46.08) | PNO 106.1 / 106.5 us; ORG 105.6 / 178.5 us (idle, loaded host) | **~1.8x to 3.0x over G3-RT** (~2.3x to 3.9x over 46.08 us; ~2.5x to 4.3x over 41.67 us at 48 kHz) |
 | **G3 ORG pass** | <= 115.0 us | ORG idle 105.6 min / 178.5 med; ORG load (1 run) 237.0 us | **min under 115 us idle, median 1.55x over; loaded 2.06x over** (host loaded) |
 | **Gate 1b SHARC multi-core RT** | all cores < 46.08 us | PNO2 `uop` 2.31x, ORG2 `uop` 3.87x idle / 5.14x load (loaded host); prior AOT exact: ORG2 3.5x, PNO2 2.93x | **NO-GO** for exact real-time SHARC at 43.4 / 48 kHz |
-| **ARM0 heavy tick < 1 ms** (`predecode`) | max < 1,000 us | p99 3,858–4,916 us; max 7,479–93,536 us; 80.7–89.5% < 1 ms | **FAIL by 7.5x–93.5x on the measured loaded host** (quiet-host run still needed; prior `arm0-rust-runtime.md` runs were also on a shared host at 49–99% load) |
+| **ARM heavy tick under 1 ms** (`sb`, cold) | max < 1,000 us | p99 39,865–183,993 us; max 191,147–292,122 us (worst run); 0.0% < 1 ms | **FAIL by 191.1x–292.1x on the measured loaded host** (`sb` cold trace builds; quiet-host run still needed; prior `arm0-rust-runtime.md` runs were also on a shared host at 49–99% load) |
+| **ARM0 `predecode` max tick** *(informational, not gated by `lle_gates`)* | < 1,000 us (reference) | p99 3,858–4,916 us; max 7,479–93,536 us; 80.7–89.5% < 1 ms | **7.5x–93.5x over 1 ms on the measured loaded host** (quiet-host run still needed) |
 | **ARM0 G2 (`sb` vs `noskip`)** | >= x1.35 p99, ranges apart | not measurable at `--phase-scale 10` (0 build-free ticks; cold `sb` is 4.8x–8.8x *slower* due to trace builds) | **Unmeasured / tool bug (`xinf`)** |
 | **ARM0 G3 (`sb-native`)** | >= x2.5 T1, < 1 ms @ 300k | `n/a` (`NativeBackend::compile` returns `None`) | **Unimplemented** |
 
-**Bottom line:** On the measured loaded host, even the best idle-state SHARC Tier 1 (`uop`) run puts PNO Core2 at **2.3x slower than the 46.08 us pass budget** (2.56x slower than 41.67 us at 48 kHz), ORG Core2 at **3.9x–5.1x slower**, and the ARM0 heavy tick at **7.5x–93.5x over 1 ms** — before counting the other 5–6 cores. A quiet-host run is still needed for unflagged wall-clock verdicts on both SHARC and ARM0; because the single-core SHARC gap is 2.3x–5.1x even in idle passes (and all 7–8 cores must run concurrently), algorithmic/backend speedups remain necessary unless a quiet-host run refutes the loaded-host order of magnitude.
+**Bottom line:** On the measured loaded host, even the best idle-state SHARC Tier 1 (`uop`) run puts PNO Core2 at **2.3x slower than the 46.08 us pass budget** (2.56x slower than 41.67 us at 48 kHz), ORG Core2 at **3.9x–5.1x slower**, the gated ARM0 `sb` heavy tick at **191.1x–292.1x over 1 ms** (cold trace builds; informational `predecode` max is **7.5x–93.5x** over 1 ms) — before counting the other 5–6 cores. A quiet-host run is still needed for unflagged wall-clock verdicts on both SHARC and ARM0; because the single-core SHARC gap is 2.3x–5.1x even in idle passes (and all 7–8 cores must run concurrently), algorithmic/backend speedups remain necessary unless a quiet-host run refutes the loaded-host order of magnitude.
 
 ## 5. Ranked list of optimisations to close the gap
 
@@ -150,7 +151,7 @@ All 4 measured tiers (`plain`, `predecode`, `noskip`, `sb`) passed exactness (st
 
 ## Follow-ups
 
-1. Re-run `lle_gates` on a quiet host (< 10% background load), pinned to one CCD, with `--org-msgs` including `0:0x3e021=1` and `--phase-scale 100` for ARM0.
+1. Re-run `lle_gates` on a quiet host (< 10% background load), pinned to one CCD, with `--org-msgs` including `0 0x3e021 1` and `--phase-scale 100` for ARM0.
 2. Fix `lle_gates`'s empty `steady_us` (`xinf` -> `n/a`) and either add `[[bin]] name = "lle-gates"` or update `lle-gates-howto.md` to `lle_gates`.
 3. Add a separate PR to lower the remaining 0.56% `interp_step_share` in SHARC Tier 1 so G2 passes cleanly.
 4. Build and benchmark `uop-native` once `arm_for` arms Tier 2.
