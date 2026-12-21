@@ -1,0 +1,88 @@
+# Native firmware reverb against the oracle, and the default flip (D357)
+
+- **Checked:** 2026-12-21.
+- **Sources:** PR #1000 note `lle-reverb-compare.md` (firmware oracle vs native FDN, impulse / chord / burst at 48 kHz), `fx/fw_rvbm.rs` (`FwReverbMulti`, word for word equal to the sharc-fx oracle, `tests_fw_rvbm_golden.rs`, `tests_fw_rvbm_long.rs`), `crates/nord-tools/src/reverb_default_check.rs` and `bin/reverb_default_ab.rs` (this change), `tools/synth_validate.py` (17 clips), `bin/program_sweep.rs` (384 programs), [fx-defaults-flip](fx-defaults-flip.md) (boot word `kRvbAmt` 38, D308), [lle-program-reverb](lle-program-reverb.md) s6 (D349). No hardware reverb tail clip exists locally.
+- **Question:** The owner decided on 2026-12-21 that the native reverb follows the firmware. What is the smallest change that makes the render do that, and does it pass the D22 / D136 guard?
+
+Tags follow `.agents/rules/provenance-in-code.md`.
+
+## 1. What was wrong, and what is missing
+
+The default chain (`FirmwareFx::PARITY`, D173) has both reverb ports off, so every program runs the engine FDN (`reverb.rs`: 4 delays `[1399, 1747, 2113, 2551]`, one-pole damping). PR #1000 measured the gap (impulse, mix 1.0, 48 kHz): Hall / Cathedral tail 3.4 s / 8.0 s damped against a flat 1.2 s, first echo 2.4 to 4.8 times too early, wet 7.5 to 9.7 dB too loud at mix 1.0 and 15.0 to 15.7 dB at mix 0.299, stereo width 0.75 against 0.87 to 1.00.
+
+`FwReverbMulti` already covers every type (`TYPES = [2..=11]`: Booth 2/3, Room 4/5, Stage 6/7, Hall 8/9, Cathedral 10/11, colours Normal / Dark / Bright; type 6 on the words derived from type 7) and `FwReverb` the Spring types 0 and 1, so no routine is missing. Two things were missing in the chain:
+
+| Gap | Evidence | Change in this PR |
+|---|---|---|
+| The routine ran once per 48 kHz host frame, not per DSP frame of `F = 43,402.34 Hz` | Hall first echo 180.0 ms against 199.0 ms of the oracle in real seconds, T60 1.20 s against 1.33 s (ratio 1.106, VERIFIED `dsp-frame-rate.md`) | a second `RateMatch` (`fw_rate_match_rvb`) around `FwReverb` / `FwReverbMulti`, switched with `set_fx_rate_match` (`--legacy-fx-rate`); affects the opt-in path only |
+| Ports off by default, bare layer at `reverb_mix = 0.15` | `FirmwareFx::DEFAULT = PARITY`; ARM boot word `kRvbAmt` 38 = 0.29921 (VERIFIED, D308) | **not changed here**: the guard fails (s3). The flip is the separate commit on branch `claude/core-reverb-flip` (`DEFAULT = ALL`, `--legacy-reverb` opt-out, `reverb_mix` 38 / 127, golden re-baseline) |
+
+The delays of the routine are in DSP frames (line lengths from the firmware), so the rate match is required for the stated tolerances: without it the first echo is 9.6 % early.
+
+## 2. Measured against the oracle (`reverb_default_ab`)
+
+`cargo run --release -p nord-tools --bin reverb_default_ab -- --mix 1.0` renders the unit impulse (`2^18` frames, host 48 kHz) through the chain with the firmware reverb ports on, through the engine FDN and through `FwReverbMulti` at `F`, wet part from frame 400. Mix 1.0 is `kRvbAmt` 127 (dry word 0).
+
+| Type | Path | T60 (s) | bands 60-250 / 250-500 / 500-1k / 1-2k / 2-4k / 4-8k (s) | echo (ms) | wet (dB) | width |
+|---|---|---:|---|---:|---:|---:|
+| Booth | firmware chain | 0.61 | 0.64 0.66 0.59 0.61 0.61 0.60 | 90.4 | -20.0 | 0.868 |
+| Booth | oracle | 0.61 | 0.64 0.66 0.59 0.61 0.61 0.60 | 89.6 | -19.5 | 0.868 |
+| Room | firmware chain | 0.83 | 0.76 0.88 0.81 0.79 0.81 0.80 | 113.9 | -18.1 | 0.961 |
+| Room | oracle | 0.83 | 0.76 0.88 0.81 0.79 0.81 0.80 | 113.1 | -17.6 | 0.960 |
+| Stage | firmware chain | 0.98 | 0.95 0.95 0.99 1.01 0.98 1.01 | 113.4 | -17.7 | 0.875 |
+| Stage | oracle | 0.99 | 0.94 0.95 0.99 1.01 0.98 1.01 | 112.5 | -17.2 | 0.876 |
+| Hall | firmware chain | 1.33 | 1.33 1.30 1.38 1.28 1.32 1.31 | 199.8 | -18.8 | 0.976 |
+| Hall | oracle | 1.33 | 1.33 1.30 1.39 1.28 1.32 1.31 | 199.0 | -18.3 | 0.975 |
+| Cathedral | firmware chain | 1.32 | 1.33 1.30 1.36 1.27 1.31 1.31 | 279.8 | -18.9 | 0.978 |
+| Cathedral | oracle | 1.31 | 1.33 1.30 1.36 1.27 1.31 1.31 | 278.9 | -18.4 | 0.977 |
+| Hall | engine FDN | 3.44 | 4.64 4.50 3.96 3.17 2.05 1.09 | 59.9 | -10.5 | 0.754 |
+| Cathedral | engine FDN | 7.90 | 9.62 9.36 8.34 5.98 3.51 1.61 | 77.4 | -9.9 | 0.753 |
+
+The variation types (3, 5, 7, 9, 11) match the same way (`reverb_default_check` tests all ten).
+
+**Tolerances (proposed, EMPIRICAL margins of the converter and the 4-frame latency):** T60 within 10 % (whole; 15 % per octave band), first echo within 5 %, wet level within 1 dB, width within 0.08. Measured worst case over the 10 types (rounded table values): T60 1.1 %, echo 1.0 %, wet 0.5 dB, width 0.003. The engine FDN misses T60 by 160 % (Hall) and 500 % (Cathedral) and the first echo by 70 % to 72 %.
+
+At the bare-layer amount (`mix = 0.29921`, `kRvbAmt` 38) the firmware chain's wet is -34.1 to -36.4 dB against -20.0 to -22.5 dB of the FDN: the 14 to 15 dB gap of PR #1000 is the firmware's own law (`x^2 (2 - x)`, `fw_map::reverb_send`). Listening pairs (held C major triad, 0.5 s gate, mix 0.299, one per type, engine FDN and firmware chain) are in `C:\tmp\reverb-default-listen` (not committed).
+
+## 3. D22 / D136 guard on the flip (run after the last code edit)
+
+Flip build = this branch plus the flip commit. Old = the same build with `--legacy-reverb`.
+
+**17 clips (`tools/synth_validate.py run --variants strip+st+tbl`, 11 Part A clips with the program FX chain, 6 Audible Genius clips rendered by `ag_synth`, which has no FX chain):** mean gap score (lower is better)
+
+| Variant | old (engine FDN) | new (firmware reverb) | change |
+|---|---:|---:|---:|
+| `strip+st+tbl` | 3.397 | 3.436 | +0.039 (worse) |
+| `legacy` (synth chain) | 6.012 | 5.728 | -0.285 (better, `sweep_12db` 19.34 to 14.65) |
+
+Per clip for `strip+st+tbl`: 2 clips better (`lead_crunch` -0.01, `leaky_stabs` -0.02), 3 worse by 0.02 to 0.05 (`lead_smooth` +0.05, `pad_silk` +0.02, `sci_fi_80s` +0.04), `sine_pluck` **+0.59** (7.69 to 8.28; presence deficit -26.8 to -28.4 dB, RMS -0.4 to 0.0 dB), the six `ag_*` clips and four other Part A clips (`mega_line`, `filter_bank`, `phat_3osc`, `horizon_whl`) unchanged (0.00 to 0.00). No clip grows by more than 3 dB in |presence| or |RMS| (the `synth_validate` bar, worst `sine_pluck` presence +1.6 dB), but the bar of `synth_flag_guard.py` (mean not worse, no clip worse by more than 0.3 score) is missed twice: the mean by 0.039 and `sine_pluck` by 0.59.
+
+### 384-program sweep (`program_sweep`, 2 s renders, flip build vs `--legacy-reverb`)
+
+| Check | Old (FDN) | Flip (firmware) |
+|---|---|---|
+| Programs rendered | 384 | 384 |
+| NaN / Inf | 0 | 0 |
+| Silent | 0 | 0 |
+| Peak > 1.0 | 0 | 0 (max peak 1.0, `Bank F/Unclocked Pad`) |
+
+RMS change old to flip: 330 of 384 programs move by 0.1 dB or more, 20 by 1 dB or more, 3 by 3 dB or more (min -3.98 dB `Bank E/Sine Rain Pad`, max +1.75 dB `Bank E/Solo Flute`). The sweep passes; the 17-clip guard above is what fails.
+
+**Verdict:** the guard does not pass honestly (mean 0.039 worse, one clip 0.59 worse), so by D22, D136 and the brief of this change the default is **not** flipped here.
+
+## 4. What the oracle comparison does and does not show
+
+- `FwReverbMulti` is word for word equal to the sharc-fx oracle (the LLE's SHARC core) on 18 golden cases and 30,000-call runs; the chain with the firmware ports runs that routine, so T60, echo, level and width equal the routine's up to the converter (kernel ripple, 0.5 dB in the wet energy).
+- A direct LLE render of the same impulse was **not** made: the LLE takes the host impulse only through the piano key path (`pno-key`), whose input is not a unit impulse. PR #1000's LLE rows (`NS4_LLE_BOOT_POOLS=1`: Hall tail 12.65 dB over control, width 1.43 and negative correlation) agree in sign and ordering with the oracle but were measured on a piano note, so they are cited, not reproduced.
+- `sine_pluck` moves because the program's reverb tail is 15 dB quieter at the same knob: the clip has a presence deficit of -27 dB against the hardware that the dry chain does not explain, and less wet makes it larger. Either the knob-to-`kRvbAmt` or the model-to-type map of that program is not the firmware's (both ASSUMED, [fx-reverb-leslie](fx-reverb-leslie.md) s14), or the hardware tail of that clip is louder than the routine at that word. A hardware clip of an isolated tail would tell which.
+
+## Implications
+
+- The firmware reverb is ready as a default technically (all types, rate matched, within 1 % of the oracle) and is one commit away; the blocker is the guard, not the routine.
+- The smallest next step is to look at `sine_pluck` (`Program/Bank A/Sine-Saw Plk Whl.ns4p`, its reverb type and knob from the `.ns4p`) with the oracle tail at its `kRvbAmt`: if the clip's reverb knob maps to a higher word than the port uses, fix the mapping and re-run the guard; if not, the owner can override the +0.039 mean explicitly (D136 allows an owner override, as D142 did).
+
+## Follow-ups
+
+- Hardware clip of an isolated Cathedral / Hall tail (closes model-to-type map and level between captured `kRvbAmt` points).
+- Render-cost bench of seven firmware reverbs on the GUI path (`ns4 bench --gui`, TD-14): the rate match adds one converter per layer.
+- The plugin's `Reverb Mix` parameter default (0.15, `nord-plugin/src/fx_params.rs`) follows the flip.
