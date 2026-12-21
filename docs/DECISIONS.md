@@ -6,6 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [D455](#d455-lle_engine_run---fx-reverb-runs-a-firmware-installed-reverb-in-fx-core1-as-an-opt-in-with-a-dry-reference) | 2026-12-21 | `lle_engine_run --fx-reverb off\|0..=11` runs the firmware's reverb in FX Core1 of the unified engine; organ tail +10.6 dB (type 3) over the dry reference; default unchanged | accepted (renumber on merge) |
 | [D380](#d380-the-mod-1--mod-2-firmware-laws---mod-fx-laws-are-the-default-legacy-mod-fx-laws-opts-out) | 2026-12-21 | The Mod 1 `RM` / `A-WAH` and Mod 2 `ENS` / `SPIN` firmware laws (D314) are the default; `--legacy-mod-fx-laws` opts out; owner approval; 17-clip 5-band mean 3.4800 to 3.4806 (+0.0006, one clip +0.01, 6-band -0.003), 384 programs clean, 17 move (max 0.6 dB) | accepted (renumber on merge) |
 | [D378](#d378-the-video-note-check-is-measured-per-video-geometry-comes-from-the-image-and-the-brightness-press-cue-stays-out) | 2026-12-21 | The video note check is measured; per-video geometry comes from the image; the brightness press cue stays out | proposed |
 | [D377](#d377-template-transcription-of-synth-clips-does-not-beat-transkun-on-the-video-confirmed-notes-no-note-source-option-is-added) | 2026-12-21 | Template notes (emulator voice as dictionary) on four synth clips: onset F1 at 100 ms with pitch 0.158 against 0.204 for Transkun (paired bootstrap -0.047, -0.092 to -0.001); union 0.181, intersection 0.150. No `--events-from` option added. |
@@ -4017,3 +4018,13 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** No library byte is copied or stored (D20, D128); a positional read behind a 64 KiB chunk is enough; the zeros path stays bit-identical when unset.
 - **Alternatives:** Load the library into the sparse `HashMap` (gigabytes of entries); a raw flash dump (not available, not committed); a hook-level `Library` for the file read only (already exists, skips the block layer and the sample manager scan).
 - **Impact:** `flash_backing.rs`, `flash_dev.rs`, `library_flash.rs`, `golden/fw.rs`, `lle_engine_run.rs`, tests, docs. The library boot needs 15x the ARM instructions of the zeros boot. Placement and ids are ASSUMED. The measured numbers are a single-run measurement on 2026-12-21, tree `04ec4c2`; repeating it needs the factory bank and OS v1.66 files that CI and reviewers do not have.
+
+### D455. `lle_engine_run --fx-reverb` runs a firmware-installed reverb in FX Core1 as an opt-in, with a dry reference
+
+- **Status:** accepted (renumber on merge; D455 to D459 reserved for the Gate 2a task). Default off, default digests unchanged.
+- **Decided by:** Gate 2a task (`ns4-lle4`).
+- **Context:** The unified engine could not enable any effect: the served pool sizes, the pump host and the unit edit were wired into the golden harness only.
+- **Decision:** `nord_lle::fx_effect::FxEffect` and `lle_engine_run --fx-reverb off|0..=11`. `off` serves the pool sizes and runs the pumps; a type also sends `kRvbType` to the FX Core1 units (L0, 1, 2, 4, 5) only. Numbers: [lle-engine-fx-effect](research/lle-engine-fx-effect.md).
+- **Why:** The `off` run makes dry against wet differ by the edit alone. Leaving the organ units (PNO core 1) and FX Core2 units out keeps the tone chip bit-equal to dry.
+- **Alternatives:** Make it the engine default (rejected: the pump schedule is ASSUMED and the routing is not the hardware's); read the golden harness variables in `LleEngine` (rejected: several variables and no dry reference); edit all 12 units (rejected: also changes the tone chip).
+- **Impact:** `crates/nord-lle/src/{fx_effect.rs,fx_unit_edit.rs,fx_install_at.rs}`, `crates/nord-lle/tests/fx_effect.rs`, `lle_engine_run`, [lle-engine](specs/lle-engine.md), [ROADMAP](ROADMAP.md), `.beans/ns4-lle4`.
