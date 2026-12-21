@@ -1,0 +1,137 @@
+"""Unit tests for tools/fx_enable.py on a synthetic memory (no firmware)."""
+
+from __future__ import annotations
+
+import csv
+import re
+from dataclasses import dataclass
+from pathlib import Path
+
+import fx_enable as fe
+
+DATA = Path(__file__).resolve().parents[2] / "docs/research/data"
+# VERIFIED (sweep): the organ unit's routines sit this far above the FX core 1 copies.
+ORGAN_SHIFT = 0x367
+
+
+class Mem:
+    """Word memory with the two calls `fx_enable` uses."""
+
+    def __init__(self) -> None:
+        self.words: dict[int, int] = {}
+
+    def read32(self, address: int) -> int:
+        return self.words.get(address, 0)
+
+    def write32(self, address: int, value: int) -> None:
+        self.words[address] = value & 0xFFFFFFFF
+
+
+@dataclass
+class Msg:
+    core: int
+    dm_word: int
+    word2: int
+
+
+PUMP, CHANNELS, C1, C2 = 0x1000, 0x2000, 0x3000, 0x4000
+
+
+def make_pump() -> Mem:
+    m = Mem()
+    m.write32(PUMP + fe.PUMP_CHANNELS, CHANNELS)
+    m.write32(CHANNELS, 2)
+    m.write32(CHANNELS + 4, C1)
+    m.write32(CHANNELS + 8, C2)
+    return m
+
+
+def test_fill_slots_gives_each_empty_container_five_free_slots() -> None:
+    m = make_pump()
+    assert fe.fill_slots(m, PUMP, fe.KIND_CORE1) == 10
+    for c in (C1, C2):
+        assert m.read32(c + fe.CONTAINER_COUNT) == 5
+        items = [m.read32(c + fe.CONTAINER_ITEMS + 4 * k) for k in range(5)]
+        assert [m.read32(a) for a in items] == [0x23, 0x24, 0x25, 0x26, 0x27]
+        assert all(fe.read_byte(m, a + 0x12) == 1 for a in items)
+
+
+def test_fill_slots_leaves_a_filled_container_alone() -> None:
+    m = make_pump()
+    m.write32(C1 + fe.CONTAINER_COUNT, 1)
+    assert fe.fill_slots(m, PUMP, fe.KIND_CORE2) == 5
+
+
+def test_pump_tasks_reads_state_and_changed_tasks_reports_only_differences() -> None:
+    m = make_pump()
+    m.write32(PUMP + fe.PUMP_TASK_LAST, 2)
+    for i, t in enumerate((0x5000, 0x5100, 0x5200)):
+        m.write32(PUMP + fe.PUMP_TASKS + 4 * i, t)
+        m.write32(t, 0x6000 + 4 * i)
+        m.write32(0x6000 + 4 * i, 0xC02BAF7C + i)
+    before = fe.pump_tasks(m, PUMP)
+    assert [t.module_vtable for t in before] == [0xC02BAF7C, 0xC02BAF7D, 0xC02BAF7E]
+    m.write32(0x5100 + fe.TASK_FLAGS, 1)
+    after = fe.pump_tasks(m, PUMP)
+    assert [(t.index, t.flags) for t in fe.changed_tasks(before, after)] == [(1, 1)]
+
+
+def test_slot_kind_by_unit() -> None:
+    assert fe.slot_kind(0) == fe.KIND_CORE1
+    assert fe.slot_kind(7) == fe.KIND_CORE2
+    assert fe.slot_kind(9) == fe.KIND_PNO1
+
+
+def test_stage_writes_routines_and_context_keys_split_the_messages() -> None:
+    msgs = [Msg(2, 0xB63EE, 0x123707), Msg(2, 0xB63F2, 0x3BA3D70A), Msg(1, 0xB0168, 5)]
+    writes = fe.stage_writes(msgs)
+    assert writes == [(2, 0xB63EE, 0x123707), (2, 0xB63F2, 0x3BA3D70A)]
+    assert fe.routine_writes(writes) == [(2, 0xB63EE, 0x123707)]
+    assert fe.context_keys(msgs) == {(1, 0xB0168)}
+    assert fe.hex_list(writes[:1]) == "2:0xb63ee=0x123707"
+
+
+def test_enable_ids_and_sweep_slots_agree() -> None:
+    assert {s[2] for s in fe.SWEEP_SLOTS} <= set(fe.ENABLE_IDS)
+
+
+def rows(name: str) -> list[dict[str, str]]:
+    with (DATA / name).open(newline="") as fh:
+        return list(csv.DictReader(fh))
+
+
+def posted(row: dict[str, str]) -> list[int]:
+    return [int(m, 16) for m in re.findall(r"=(0x[0-9a-f]+)", row["routines"])]
+
+
+def test_compare_words_counts_equal_and_total() -> None:
+    assert fe.compare_words({1: 2, 3: 4}, {1: 2, 3: 5, 7: 8}) == (1, 3)
+
+
+def test_committed_gate_table_needs_both_enables_and_every_id_but_leslie_has_a_task() -> None:
+    gate = rows("fx-enable-gate.csv")
+    assert all(not r["tasks"] and not r["stage_writes"] for r in gate if r["case"] == "global_off")
+    for r in gate:
+        silent = r["id"] == "Edt_OrgCom_kEffectsLeslieEnable"
+        if r["case"] != "global_off":
+            assert bool(r["tasks"]) != silent, r
+    installed = [r for r in gate if r["case"] == "installed" and r["tasks"]]
+    assert len(installed) == 18 and all(":s4f0" in r["tasks"] for r in installed)
+
+
+def test_committed_sweep_posts_routines_the_static_table_names() -> None:
+    table = {int(r["pc"], 16) for r in rows("fx-chain-install.csv")}
+    sweep = rows("fx-enable-sweep.csv")
+    assert len(sweep) == 177
+    for r in sweep:
+        assert posted(r), r
+        if r["unit"] != "3":
+            assert set(posted(r)) <= table, r
+
+
+def test_organ_unit_routines_are_the_synth_ones_shifted() -> None:
+    sweep = rows("fx-enable-sweep.csv")
+    synth = {(r["slot"], r["type"]): posted(r) for r in sweep if r["unit"] == "0"}
+    for r in sweep:
+        if r["unit"] == "3" and r["slot"] in ("Fx1", "Fx2", "Amp"):
+            assert posted(r) == [pc + ORGAN_SHIFT for pc in synth[r["slot"], r["type"]]], r

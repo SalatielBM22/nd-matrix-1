@@ -141,12 +141,23 @@ def rvbm_words(ty: int, amount: int) -> list[tuple[int, int]]:
 def _type_words(ty: int) -> dict[int, int]:
     import fx_rvbmulti as rm
 
+    if ty == 6:  # no ARM capture: the derived words (`fx-reverb-type6-words-derived.csv`)
+        with open(rm.TYPE6_WORDS, newline="") as f:
+            return {int(r["dm_word"], 16): int(r["word"], 16) for r in csv.DictReader(f)}
     out = {}
     with open(rm.DATA / "fx-type-words.csv", newline="") as f:
         for r in csv.DictReader(f):
             if (r["slot"], r["type"], r["kinds"]) == ("Rvb", str(ty), rm.KIND):
                 out[int(r["dm_word"], 16)] = int(r["word"], 16)
     return out
+
+
+def comp_args(fam: str, amount: int) -> tuple[int, list[str]]:
+    """Install type and native arguments of a compressor family: `COMP` runs the ASSUMED gain-law
+    words, `COMPROW` the firmware row words (D187, the engine default)."""
+    row = fam == "COMPROW"
+    nat = ["comp", "--amount", str(amount)]
+    return int(row), nat + (["--comp-row", "firmware"] if row else [])
 
 
 def install_words(args: argparse.Namespace, slot: int, ty: int, rate: int, amount: int):
@@ -169,11 +180,12 @@ def one_case(args: argparse.Namespace, case: dict) -> dict:
     live.write_wav(out / "in.wav", sig)
     if fam == "identity":
         words, nat = live.install("identity", live.REVERB_I1), ["off"]
-    elif fam == "REVERB0":
+    elif fam.startswith("REVERB"):
         text = (live.REPO / "crates/nord-core/src/fx/fw_rvb_words.rs").read_text()
-        words, nat = live.reverb0_words(text), ["reverb0"]
-    elif fam == "COMP":
-        words, nat = install_words(args, 3, 0, rate, amount), ["comp", "--amount", str(amount)]
+        words, nat = live.reverb0_words(text, rvb_type=ty), ["reverb0", "--ty", str(ty)]
+    elif fam.startswith("COMP"):
+        kind, nat = comp_args(fam, amount)
+        words = install_words(args, 3, kind, rate, amount)
     elif fam.startswith("RVBM"):
         words, nat = rvbm_words(ty, amount), ["rvbm", "--ty", str(ty), "--amount", str(amount)]
     else:
@@ -204,8 +216,8 @@ def cases(only: list[str] | None) -> list[dict]:
     fams += [(f"M2-{n}", 2, t) for t, n in MOD2.items()] + [
         (f"M1-{n}", 1, t) for t, n in MOD1.items()
     ]
-    fams += [("COMP", 3, 0)]
-    fams += [("REVERB0", 0, 0)] + [(f"RVBM-{t}", 0, t) for t in (2, 3, 4, 5, 7, 8, 9, 10, 11)]
+    fams += [("COMP", 3, 0), ("COMPROW", 3, 1), ("REVERB0", 0, 0), ("REVERB1", 0, 1)]
+    fams += [(f"RVBM-{t}", 0, t) for t in range(2, 12)]
     out = []
     for fam, slot, ty in fams:
         if only and fam not in only:
@@ -217,13 +229,13 @@ def cases(only: list[str] | None) -> list[dict]:
                 dict(family=fam, slot=slot, ty=ty, rate=64, amount=a, stim="noise")
                 for a in (31, 127)
             ]
-        elif fam == "COMP":
+        elif fam.startswith("COMP"):
             out += [
                 dict(family=fam, slot=slot, ty=ty, rate=64, amount=a, stim=s)
                 for a in (32, 127)
                 for s in ("noise", "notes")
             ]
-        elif fam not in ("identity", "REVERB0"):
+        elif fam not in ("identity", "REVERB0", "REVERB1"):
             out += [
                 dict(family=fam, slot=slot, ty=ty, rate=r, amount=a, stim="noise") for r, a in STEPS
             ]
