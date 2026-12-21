@@ -21,3 +21,5 @@ parent: ns4-tg1t
 **Out of Scope**: Making the synth lane audible (the other session's task); changing any synth default.
 
 **Summary of Changes**: (fill when completed)
+
+**2026-12-21 (ns4-lsl7):** [lle-silent-programs](../docs/research/lle-silent-programs.md): the existing `lle_engine_run --synth-tap --keep-boot-ports` makes 181 of 189 silent synth-layer programs audible, `--master-clock` 6 more; wiring an opt-in `NS4_LLE_SYNTH_TAP` into `lle_golden` (plus a census `tap` config) is the smallest step and belongs here.
