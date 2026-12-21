@@ -3820,9 +3820,9 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Alternatives:** Enable `capture_real_ports()` unconditionally (changes every default digest and conflicts with callers that replay `--boot-log`); keep relying only on per-program Python `boot_log.jsonl` captures (slower, brittle across programs).
 - **Impact:** `crates/nord-lle/src/boot_ports.rs`, `crates/nord-lle/src/arm.rs`, `crates/nord-tools/src/bin/lle_engine_run.rs`, `crates/nord-tools/src/bin/lle_engine_run/boot.rs`, [lle-boot-recall-ports](research/lle-boot-recall-ports.md), [lle-engine](specs/lle-engine.md), [ROADMAP](ROADMAP.md), `.beans/ns4-jurj`. Default audio output and golden digests are unchanged.
 
-### D361. Serve the `.ns4b` library as read-only sample flash behind an opt-in backing (`NS4_LLE_FLASH_IMAGE`)
+### D371. Serve the `.ns4b` library as read-only sample flash behind an opt-in backing (`NS4_LLE_FLASH_IMAGE`)
 
-- **Status:** accepted (renumber on merge; `D360` highest in open PRs at 2026-12-21). Default off, default digests unchanged.
+- **Status:** accepted (renumber on merge; number assigned by the main session (2026-12-21)). Default off, default digests unchanged.
 - **Decided by:** research/implementation task (`claude/epic-turing-rt2h16`); owner approval needed to make it a default.
 - **Context:** The ARM's sector reads of the sample flash returned erased words, so the sample manager and the piano list were empty and the question of the SY pitch entry `e` writer (D176, D196) stayed open for want of a real directory read.
 - **Decision:** `FlashDevice` gets an optional read-only `FlashBacking` consulted for words the sparse array does not hold. `nord_lle::library_flash` implements it lazily over the `ZIP_STORED` `.ns4b` (pianos on the SMP chip, samples on the SY chip, FFS blocks of [ffs-mount](research/ffs-mount.md)); `NS4_LLE_FLASH_IMAGE=<.ns4b>` installs it in the golden world and `lle_engine_run`. Results: [lle-flash-reads](research/lle-flash-reads.md).
