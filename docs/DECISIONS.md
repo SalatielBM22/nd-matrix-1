@@ -6,6 +6,9 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [D432](#d432-per-boundary-gap-lines-are-opt-in-until-measured-on-real-frames) | 2026-12-21 | One Theil-Sen line per white-key boundary; synthetic test only | proposed (renumber on merge) |
+| [D431](#d431-no-audio-x-video-combination-variant-is-adopted) | 2026-12-21 | None beats the shipped rule held out (3 folds, n = 58) | proposed (renumber on merge) |
+| [D430](#d430-key-detector-changes-are-judged-leave-one-window-out) | 2026-12-21 | Choose on the other windows, score on the held-out one | proposed (renumber on merge) |
 | [D410](#d410-the-firmware-reverb-is-the-core-default-it-runs-at-the-dsp-frame-rate-and-matches-the-oracle-within-1----legacy-reverb-opts-out) | 2026-12-21 | The firmware reverb is the core default (`FirmwareFx::DEFAULT = ALL`, bare-layer `reverb_mix` = `kRvbAmt` 38 / 127, rate matched at `F = 43,402 Hz`; T60 1.1 %, echo 1.0 %, wet 0.5 dB, width 0.003 of `FwReverbMulti` on all ten types); `--legacy-reverb` opts out; owner approval 2026-12-21 with the D22 mean +0.033 and `sine_pluck` +0.59 | accepted (renumber on merge) |
 | [D395](#d395-the-opt-in-smp-census-config-routes-piano-and-sample-a-programs-by-their-layers-121-of-351-silent-programs-compare-the-analog-layer-of-two-programs-gets-no-key-word) | 2026-12-21 | 93 piano and 28 sample-A programs compare in the opt-in `smp` census config (`smp-key` with the program's own `.npno`, `sy-key`), scenario chosen by a tested rule; piano gap median +7.3 dB native minus LLE with the SMP tap stand-in; Ghost Melody and Memory Glitch: the analog layer gets no key word (cause inside `0xC01EC690` open) | proposed |
 | [D390](#d390-lle_golden-gets-an-opt-in-ns4_lle_synth_tap-181-of-the-187-tap-missing-programs-compare-the-unity-gain-tap-gives-shape-not-levels) | 2026-12-21 | `lle_golden` gets an opt-in `NS4_LLE_SYNTH_TAP`: 181 of the 187 tap-missing programs compare; the unity-gain tap gives shape, not levels | proposed (renumber on merge) |
@@ -4015,6 +4018,32 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Alternatives:** Tag the chain behaviour from the manual (rejected: no reproducible check).
 - **Impact:** Probe generator, committed dump, tests, doc tags only; `render_hash` unchanged.
 
+### D430. Key-detector changes are judged leave-one-window-out
+
+- **Status:** proposed (renumber on merge).
+- **Context:** The D378 numbers are in-sample (58 notes, 3 windows, 2 videos).
+- **Decision:** Any threshold, preset or combination rule is chosen on the other windows and scored on the held-out one (`tools/key_lowo.py`), with Wilson 95% intervals and n per fold. Added truth files are scored with `--extra-truth`.
+- **Why:** In-sample selection gains one note that disappears held out ([video-key-detector](research/video-key-detector.md) s7).
+- **Alternatives:** in-sample tables only (optimistic); leave-one-video-out (one training video, not informative yet).
+- **Impact:** `tools/key_lowo.py`, `data/key_lowo_results.json`. Geometry presets and the fingertip source are still not held out.
+
+### D431. No audio x video combination variant is adopted
+
+- **Status:** proposed (renumber on merge).
+- **Context:** Confidence weighting (neighbour weight, time taper, audio strength rank) might separate true from false events better than the flat rule.
+- **Decision:** Keep the shipped rule and `video_ref.py` unchanged. The variants stay opt-in in `tools/key_rules.py`.
+- **Why:** Held out at +-1: shipped 27/31, video-weighted 26/30, audio mix 27/34, all combined 26/32 (s7). Three windows cannot show a small gain either way.
+- **Alternatives:** adopt threshold 0.15 (in-sample 28/32 only).
+- **Impact:** evaluation only.
+
+### D432. Per-boundary gap lines are opt-in until measured on real frames
+
+- **Status:** proposed (renumber on merge).
+- **Context:** The two-band gap affine has 5 to 8 px rms on the real clips.
+- **Decision:** Add `tools/key_gaplines.py` (one Theil-Sen line per boundary) as `key_eval.py hands30_lines`; `calibrate` is unchanged.
+- **Why:** It is testable on synthetic images; its effect on real frames needs clips that are not in the repository.
+- **Alternatives:** wait for frames (no code to measure then); replace the affine now (unmeasured).
+- **Impact:** new module, one opt-in variant.
 ### D395. The opt-in `smp` census config routes piano and sample-A programs by their layers; 121 of 351 silent programs compare, the analog layer of two programs gets no key word
 - **Status:** proposed (renumber on merge; D395 was free on 2026-12-21).
 - **Decided by:** Claude, per D22; no default change, no native change.

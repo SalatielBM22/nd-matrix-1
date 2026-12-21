@@ -18,6 +18,7 @@ import subprocess
 import sys
 import tempfile
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -27,6 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # `python -I` drops th
 import audio_notes  # noqa: E402
 import key_calibrate  # noqa: E402
 import key_frames  # noqa: E402
+import key_gaplines  # noqa: E402
 import key_hands  # noqa: E402
 import key_press  # noqa: E402
 import key_support  # noqa: E402
@@ -100,6 +102,7 @@ class WindowContext:
         self.geometry = key_vision.GEOMETRIES[window.geometry]
         self._events: list[audio_notes.NoteEvent] | None = None
         self.calibration: key_calibrate.Calibration | None = None
+        self.gap_lines: key_gaplines.GapLines | None = None
 
     def with_auto(self, sample_fps: float = 2.0) -> WindowContext:
         """Replace the preset geometry by one calibrated on this clip (preset when it fails)."""
@@ -114,6 +117,26 @@ class WindowContext:
         self.calibration = cal
         if cal is not None:
             self.geometry = cal.geometry
+        return self
+
+    def with_gap_lines(self, sample_fps: float = 2.0) -> WindowContext:
+        """``with_auto`` plus a line per white-key boundary (affine calibration when it fails)."""
+        if self.media is None:
+            raise FileNotFoundError(f"{self.window.id}: the gap line fit needs the clip")
+        self.with_auto(sample_fps)
+        if self.calibration is None:
+            return self
+        frames = key_frames.iter_frames(
+            self.media, self.clip_start, self.clip_duration, sample_fps, self.geometry.crop
+        )
+        ref = key_calibrate.reference_luma([f for _t, f in frames])
+        band = key_calibrate.black_band(ref)
+        h, w = ref.shape
+        rows = key_calibrate.front_rows(band, h, 0.08, 0.88)
+        g = self.geometry
+        self.gap_lines = key_gaplines.fit_gap_lines(ref, rows, g.c_left * w, g.wk * w)
+        if self.gap_lines is not None:
+            self.geometry = replace(g, front_affine=(1.0, 0.0), front_warp=None)
         return self
 
     def cache_path(self) -> Path:
@@ -274,17 +297,11 @@ def variant_hands(ctx: WindowContext) -> list[dict[str, Any]]:
         raise FileNotFoundError(
             f"{name}: run key_hands.py dump {ctx.window.id} in the mediapipe venv"
         )
-    path = found[0]
-    data = json.loads(path.read_text(encoding="utf-8"))
-    g = ctx.geometry
-    keys = key_vision.build_keys_geo(g)
-    unwarp = None if g.front_warp is None else partial(key_vision.unwarp_x, g)
-    frame_crop = tuple(data["crop"])
-    times = [f["t"] for f in data["frames"]]
-    cands = [
-        key_hands.frame_candidates(f["hands"], frame_crop, g.crop, keys, g.black_bottom, unwarp)
-        for f in data["frames"]
-    ]
+    data = json.loads(found[0].read_text(encoding="utf-8"))
+    unwarp = None
+    if ctx.gap_lines is not None:
+        unwarp = partial(key_gaplines.unwarp_lines, ctx.gap_lines)
+    times, cands = key_hands.dump_candidates(data, ctx.geometry, unwarp)
     events = ctx.audio_events()
     support = key_support.onset_support(events, times, cands, ONSET_PAD_S, tolerance=1)
     return _as_event_dicts(events, support, video_ref.VIDEO_SUPPORT_MIN)
@@ -293,6 +310,7 @@ def variant_hands(ctx: WindowContext) -> list[dict[str, Any]]:
 VARIANTS: dict[str, Variant] = {
     "hands30_geo": variant_hands,
     "hands30_auto": lambda ctx: variant_hands(ctx.with_auto()),
+    "hands30_lines": lambda ctx: variant_hands(ctx.with_gap_lines()),
     "baseline_auto": lambda ctx: variant_baseline(ctx.with_auto(), legacy=False),
     "onset30_auto": lambda ctx: variant_onset(ctx.with_auto(), legacy=False),
     "press30_geo": variant_press,
