@@ -101,7 +101,7 @@ fn switching_the_flag_off_drops_the_stage() {
 }
 
 #[test]
-fn firmware_compressor_ignores_the_response_flag() {
+fn firmware_compressor_ignores_the_response_flag_by_default() {
     let run = |fast: bool| {
         let mut fx = chain(CMP_ONLY);
         fx.comp_enabled = true;
@@ -112,6 +112,54 @@ fn firmware_compressor_ignores_the_response_flag() {
     assert_eq!(
         run(false),
         run(true),
-        "kCmpResponse writes no value dependent word"
+        "default: the response flag writes no word (D362 is opt-in)"
     );
+}
+
+/// Rendered 3000 frames of a held tone through the firmware compressor at amount 0.8, `fast` =
+/// `kCmpResponse` 1, with the opt-in `compressor_response` on or off.
+fn run_response(response: bool, fast: bool) -> Vec<[f32; 2]> {
+    let mut fx = chain(FirmwareFx {
+        compressor_response: response,
+        ..CMP_ONLY
+    });
+    fx.comp_enabled = true;
+    fx.comp_amount = 0.8;
+    fx.comp_fast = fast;
+    render(&mut fx, 3000)
+}
+
+#[test]
+fn opt_in_response_changes_the_firmware_compressor_with_the_flag() {
+    assert_ne!(
+        run_response(true, false),
+        run_response(true, true),
+        "kCmpResponse 0 / 1 write different attack and release pairs (D362)"
+    );
+    // response 0 is the pre-D362 constant to 6 digits (0.102071 against the word 0.1020713): the
+    // opt-in alone moves nothing audible at flag 0
+    let max_diff = run_response(true, false)
+        .iter()
+        .zip(run_response(false, false).iter())
+        .map(|(a, b)| (a[0] - b[0]).abs().max((a[1] - b[1]).abs()))
+        .fold(0.0f32, f32::max);
+    assert!(max_diff < 1e-4, "{max_diff}");
+}
+
+#[test]
+fn opt_in_response_follows_a_live_flag_change_and_a_rebuilt_stage() {
+    let mut fx = chain(FirmwareFx {
+        compressor_response: true,
+        ..CMP_ONLY
+    });
+    fx.comp_enabled = true;
+    fx.comp_amount = 0.8;
+    let slow = render(&mut fx, 3000);
+    fx.comp_fast = true;
+    let fast = render(&mut fx, 3000);
+    fx.comp_fast = false;
+    let slow_again = render(&mut fx, 3000);
+    assert_ne!(slow, fast);
+    assert!(!fx.fw_comp_fast);
+    assert_eq!(slow.len(), slow_again.len());
 }

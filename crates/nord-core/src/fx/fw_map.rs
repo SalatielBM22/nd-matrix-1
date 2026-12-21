@@ -91,6 +91,16 @@ pub fn cmp_makeup(v: f32) -> f32 {
 /// Attack pair of the compressor (`c[-0x20]`, `c[-0x1F]`), the same for every `kCmpAmt` and
 /// `kCmpResponse` value captured. VERIFIED words, EMPIRICAL roles (position only).
 pub const CMP_ATTACK: [f32; 2] = [0.102_071, 1.0];
+/// `kCmpResponse` (0, 1) written to the left attack word `c[-0x20]` (`DM(0xB0148)`): `f32` bit
+/// patterns of the Q16.16 capture. VERIFIED words: `docs/research/data/fx-small-id-laws.csv` rows
+/// `0x1ab ... 0xb0148 ... q16` (checked by `fx::fw_params` test
+/// `the_response_words_are_the_captured_pairs_and_leave_the_right_words`); the right word `c[-0x1F]`
+/// stays `1.0`. EMPIRICAL role; ASSUMED that value 1 is the panel's "fast" position.
+pub const CMP_RESPONSE_ATTACK_WORDS: [u32; 2] = [0x3DD1_0AC8, 0x3CBA_9680];
+/// `kCmpResponse` (0, 1) written to the left release word `c[-0x1E]` (`DM(0xB014A)`); same source as
+/// [`CMP_RESPONSE_ATTACK_WORDS`], the right word `c[-0x1D]` stays `0.04`.
+pub const CMP_RESPONSE_RELEASE_WORDS: [u32; 2] = [0x39F1_8800, 0x3B16_D300];
+
 /// Release pair of the compressor (`c[-0x1E]`, `c[-0x1D]`). VERIFIED words, EMPIRICAL roles.
 pub const CMP_RELEASE: [f32; 2] = [4.607e-4, 0.04];
 

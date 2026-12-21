@@ -123,6 +123,12 @@ pub struct FirmwareFx {
     /// start; the engine stage no longer restarts the word when the sync turns on or off). Only read
     /// with `pump`. Not in `FX_PORT_NAMES`, not in `ALL`, off by default.
     pub pump_clock_law: bool,
+    /// Opt-in (D362): `LayerFxChain::comp_fast` (`kCmpResponse`, 0 / 1) writes the compressor attack
+    /// pair `c[-0x20]` and release pair `c[-0x1E]` the way the ARM does (word values of the Q16.16
+    /// capture, `fx::fw_map::CMP_RESPONSE_*`). Without it the firmware compressor ignores the flag,
+    /// which the old `cell_word` capture had shown (the cell is Q16.16 for this id). Only read with
+    /// `compressor`. Not in `FX_PORT_NAMES`, not in `ALL`, off by default.
+    pub compressor_response: bool,
 }
 
 impl Default for FirmwareFx {
@@ -172,6 +178,7 @@ impl FirmwareFx {
         compressor_first: false,
         mod_fx_laws: false,
         pump_clock_law: false,
+        compressor_response: false,
     };
 
     /// Every firmware port except the two reverb ports: delay laws and time, compressor, Mod 1,
@@ -205,6 +212,7 @@ impl FirmwareFx {
         compressor_first: false,
         mod_fx_laws: false,
         pump_clock_law: false,
+        compressor_response: false,
     };
 }
 
