@@ -24,6 +24,7 @@ import csv
 import json
 import math
 import os
+import shutil
 import statistics
 import subprocess
 import sys
@@ -41,6 +42,14 @@ DAC_OFFSET_DB = 6.0206
 #: LLE lane carries it, the native `chain` law uses the neutral swell. 4.154 dB.
 #: VERIFIED (`output_level::swell_word`, `lle-amp-stage.md` addendum 12: CC 4 = 127 gives +4.15).
 SWELL_BOOT_DB = -20.0 * math.log10(520 * 100 * 100 / 8388608.0)
+#: Lane (PNO core 1) to DAC word: master `0.1866` and `fix(clip(2 x))`, `0.3732` = -8.561 dB.
+#: VERIFIED (`lle-amp-stage.md` addendum 9; Vox J3, 12,000 ticks: lane -33.45, host -42.01 dBFS).
+LANE_TO_DAC_DB = 20.0 * math.log10(0.3732)
+#: Shortest run whose held window sits after the boot swell ramp (measured, see
+#: `organ-level-firmware-oracle.md` s3: the Vox lane is within 0.1 dB of its final level from here).
+SWELL_SETTLED_TICKS = 12000
+#: ARM ticks of the default LLE run (the note is down at ticks / 8, 24,000 ticks = 1 s).
+LLE_TICKS = SWELL_SETTLED_TICKS
 #: Silence floor, linear.
 FLOOR = 1e-9
 #: `--tone-source` that selects the engine's own wheel or tone bank; other engines keep the default.
@@ -130,6 +139,22 @@ def summarize(rows: list[dict]) -> dict:
     return out
 
 
+def lle_env(plain: bool) -> dict[str, str]:
+    """`NS4_LLE_*` variables of the LLE run: the Leslie-chain install, or none when `plain`.
+
+    The install steps every PNO1 slot and pushes Vox and Pipe programs over the per-pass step limit
+    (`organ-level-per-engine.md` s2); the plain run keeps the lane and the host (FX1 gain only).
+    """
+    if plain:
+        return {}
+    return {
+        "NS4_LLE_FX_INSTALL": "1000,25",
+        "NS4_LLE_FIR_ACCEL": "1",
+        "NS4_LLE_CORE_ALIAS": "pno1:pno2",
+        "NS4_LLE_STRIP_TX": "pno2:c0000:fx1:2",
+    }
+
+
 def _run(cmd: list[str], env: dict | None = None, check: bool = True) -> None:
     subprocess.run(cmd, check=check, capture_output=True, env=env)
 
@@ -170,6 +195,7 @@ def measure(entry: str, args: argparse.Namespace) -> dict:
     )
     outdir = work / "out"
     if not args.skip_lle:
+        shutil.rmtree(outdir, ignore_errors=True)  # a failed run must not leave an old WAV to read
         lle_dir = args.lle_dir  # serial runs: only `arm/eeprom-organ.bin` changes per program
         _run(
             [
@@ -180,13 +206,7 @@ def measure(entry: str, args: argparse.Namespace) -> dict:
                 str(lle_dir / "arm" / "eeprom-organ.bin"),
             ]
         )
-        env = dict(
-            os.environ,
-            NS4_LLE_FX_INSTALL="1000,25",
-            NS4_LLE_FIR_ACCEL="1",
-            NS4_LLE_CORE_ALIAS="pno1:pno2",
-            NS4_LLE_STRIP_TX="pno2:c0000:fx1:2",
-        )
+        env = dict(os.environ, **lle_env(args.plain_lle))
         # exits 1 without a golden pin; the WAVs are the result
         _run(
             [
@@ -196,7 +216,7 @@ def measure(entry: str, args: argparse.Namespace) -> dict:
                 "--scenario",
                 "pno-key",
                 "--ticks",
-                "9000",
+                str(args.ticks),
                 "--wav",
                 str(outdir),
             ],
@@ -208,6 +228,10 @@ def measure(entry: str, args: argparse.Namespace) -> dict:
     row["lane"] = held_rms_db(lane.read_bytes()) if lane else None
     host_x = held_rms_db(host.read_bytes()) if host else None
     row["host_dac"] = None if host_x is None else host_x + DAC_OFFSET_DB
+    if row["host_dac"] is None and row["lane"] is not None:
+        # a plain run has no routed host (FX1 stays silent): the lane through the verified gain
+        row["host_dac"] = row["lane"] + LANE_TO_DAC_DB
+        row["host_from_lane"] = True
     return add_deltas(row)
 
 
@@ -243,11 +267,24 @@ def main(argv: list[str] | None = None) -> int:
         default=Path(__file__).parent.parent / "docs/research/data/chain-tap-census.csv",
     )
     ap.add_argument("--skip-lle", action="store_true", help="reuse the LLE WAVs under --work")
+    ap.add_argument(
+        "--plain-lle", action="store_true", help="no NS4_LLE_* install variables (Vox, Pipe)"
+    )
+    ap.add_argument(
+        "--entry", action="append", help="program entry to measure (repeatable; replaces --census)"
+    )
+    ap.add_argument(
+        "--ticks",
+        type=int,
+        default=LLE_TICKS,
+        help="ARM ticks of the LLE run; the key is down at ticks / 8 and the swell word needs "
+        f">= {SWELL_SETTLED_TICKS} to settle",
+    )
     ap.add_argument("--only", help="substring filter on the entry name")
     ap.add_argument("--json", type=Path)
     args = ap.parse_args(argv)
     rows = []
-    for entry in pno1_programs(args.census):
+    for entry in args.entry or pno1_programs(args.census):
         if args.only and args.only not in entry:
             continue
         try:

@@ -78,3 +78,18 @@ def test_summarize_groups_by_engine_and_skips_missing_values():
     assert s["B3"]["programs"] == 2
     assert s["B3"]["chain_minus_dac"] == {"n": 2, "mean": 5.0, "median": 5.0, "sd": 1.0}
     assert s["Vox"]["chain_minus_dac"]["n"] == 0
+
+
+def test_lle_env_plain_run_sets_nothing_and_the_install_run_sets_the_four_variables():
+    assert o.lle_env(True) == {}
+    env = o.lle_env(False)
+    assert env["NS4_LLE_FX_INSTALL"] == "1000,25" and len(env) == 4
+
+
+def test_lane_to_dac_is_the_fx_output_path_word():
+    assert o.LANE_TO_DAC_DB == pytest.approx(-8.561, abs=1e-3)
+
+
+def test_the_default_lle_run_is_long_enough_for_the_boot_swell_to_settle():
+    # 9,000 ticks read the Vox lane 1.5 dB low (-34.97 against -33.48 dBFS at 12,000 ticks)
+    assert o.LLE_TICKS >= o.SWELL_SETTLED_TICKS == 12000
