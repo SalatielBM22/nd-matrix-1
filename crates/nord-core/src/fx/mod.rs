@@ -421,7 +421,7 @@ pub struct LayerFxChain {
     /// Runs the firmware amp stage at the DSP frame rate (`set_fx_rate_match`), default on (D176)
     /// when the host rate is supported.
     fw_rate_match: Option<Box<RateMatch>>,
-    /// The same converter for the firmware reverb routines (D357): their delay lines are counted in
+    /// The same converter for the firmware reverb routines (D368): their delay lines are counted in
     /// DSP frames of `F = 43,402 Hz`, so per host frame every echo would come 10.6 % early. A second
     /// instance because the converter keeps stream state. Switched with `set_fx_rate_match`.
     fw_rate_match_rvb: Option<Box<RateMatch>>,

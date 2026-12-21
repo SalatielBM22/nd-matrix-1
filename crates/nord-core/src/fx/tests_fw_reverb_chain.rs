@@ -9,7 +9,7 @@ fn chain(fw: FirmwareFx, model: ReverbModel, variation: bool, mix: f32) -> Layer
     fx.reverb_mix = mix;
     fx.firmware_fx = fw;
     // these tests pin the routine per DSP frame (latency, golden words); the rate match of the
-    // default (D357) is tested in `tests_fw_reverb_rate.rs`
+    // default (D368) is tested in `tests_fw_reverb_rate.rs`
     fx.set_fx_rate_match(false);
     fx
 }

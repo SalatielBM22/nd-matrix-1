@@ -6,7 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
-| [D357](#d357-the-firmware-reverb-runs-at-the-dsp-frame-rate-and-matches-the-oracle-within-1-the-default-flip-fails-the-d22-guard-and-stays-a-separate-commit) | 2026-12-21 | The firmware reverb routines run behind a rate converter at `F = 43,402 Hz` (first echo 9.6 % early before) and match `FwReverbMulti` within T60 1.1 %, echo 1.0 %, wet 0.5 dB, width 0.003 on all ten types; owner decision 2026-12-21 asks for the default, but the guard (17-clip mean 3.397 to 3.436, `sine_pluck` +0.59) fails, so the flip is a separate commit | accepted (renumber on merge) |
+| [D368](#d368-the-firmware-reverb-runs-at-the-dsp-frame-rate-and-matches-the-oracle-within-1-the-default-flip-fails-the-d22-guard-and-stays-a-separate-commit) | 2026-12-21 | The firmware reverb routines run behind a rate converter at `F = 43,402 Hz` (first echo 9.6 % early before) and match `FwReverbMulti` within T60 1.1 %, echo 1.0 %, wet 0.5 dB, width 0.003 on all ten types; owner decision 2026-12-21 asks for the default, but the guard (17-clip mean 3.397 to 3.436, `sine_pluck` +0.59) fails, so the flip is a separate commit | accepted (renumber on merge) |
 
 | [D351](#d351-b3-brightness-against-the-hardware-the-d225-default-is-further-on-chords-n-solo-and-closer-on-old-forest-no-change-the-owner-decides) | 2026-12-20 | Over the three B3 hardware clips the D225 default scores 4.37 against 3.55 for `--legacy-b3` (Chords n Solo +3.5, Old Forest -1.3, Palette +0.2); D225's hardware criterion was not met on Chords; no change | accepted (renumber on merge) |
 | [D349](#d349-serve-boot-time-reverb-delay-line-lengths-from-pooldm-under-opt-in-ns4_lle_boot_pools1) | 2026-12-20 | Serve boot-time reverb delay-line lengths (`0xC011738C` / `0xC0117770`) from `PoolDm` under opt-in `NS4_LLE_BOOT_POOLS=1`; clears saturated `DM 0x94384` and restores decaying tail | accepted |
@@ -3792,7 +3792,7 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Alternatives:** Support `AudioBus` only (rejected: `lle_golden --matrix` runs `ThreadedBus` with 1..N threads and would still diverge); flip `NS4_LLE_SY_LAYERS` on by default (rejected: out of scope, would alter default routing).
 - **Impact:** `crates/nord-sharc/src/runner/threaded_bus/{plan,exchange,mod,run}.rs`, `crates/nord-lle/src/golden/{run,fw}.rs`, [lle-engine](specs/lle-engine.md), [lle-sy-layers-measured](research/lle-sy-layers-measured.md).
 
-### D357. The firmware reverb runs at the DSP frame rate and matches the oracle within 1 %; the default flip fails the D22 guard and stays a separate commit
+### D368. The firmware reverb runs at the DSP frame rate and matches the oracle within 1 %; the default flip fails the D22 guard and stays a separate commit
 
 - **Status:** accepted 2026-12-21 (renumber on merge; D343, D348, D352 to D356 are taken or in open PRs). The default does not change. The rate match applies to the opt-in path only.
 - **Decided by:** the direction (the native reverb follows the firmware) is the owner's decision of 2026-12-21, relayed by the coordinating session; this entry records that the guard of D22 / D136 does not pass on the evidence below, so the flip waits for the owner to override or for a fix.

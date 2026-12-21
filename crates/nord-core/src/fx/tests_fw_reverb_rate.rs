@@ -1,12 +1,12 @@
 //! The firmware reverb routines (opt-in `FirmwareFx::reverb`) run at the DSP frame rate
-//! `F = 43,402.34 Hz` behind the rate match (D357): their delay lines are counted in DSP frames, so per host frame at 48 kHz every
+//! `F = 43,402.34 Hz` behind the rate match (D368): their delay lines are counted in DSP frames, so per host frame at 48 kHz every
 //! echo and the tail would come `48000 / F = 1.106` times early.
 
 use super::*;
 
 fn hall(rate_match: bool) -> LayerFxChain {
     let mut fx = LayerFxChain::new(48_000.0);
-    fx.firmware_fx.reverb = true; // opt-in until the default flips (D357)
+    fx.firmware_fx.reverb = true; // opt-in until the default flips (D368)
     fx.set_fx_rate_match(rate_match);
     fx.reverb_model = ReverbModel::Hall;
     fx.reverb_mix = 1.0;

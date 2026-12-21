@@ -1,11 +1,11 @@
-//! Measurements that pin the native firmware reverb to the firmware routine (D357): the same
+//! Measurements that pin the native firmware reverb to the firmware routine (D368): the same
 //! impulse goes through a `LayerFxChain` with the firmware reverb ports on (`--firmware-reverb`),
 //! through the engine FDN (the current default) and through the word-verified firmware oracle
 //! `FwReverbMulti` at the firmware rate, and the rows are compared (RT60 per band, first echo, wet/dry level, stereo
 //! width). Used by `reverb_default_ab` and the tests below; nothing here reads firmware bytes or
 //! audio files.
 //!
-//! The chain rate matches the reverb routine to the firmware frame rate (D357), so its times are
+//! The chain rate matches the reverb routine to the firmware frame rate (D368), so its times are
 //! real seconds like the oracle's at `FW_FS`.
 //!
 //! Reference for the firmware numbers: `docs/research/lle-reverb-compare.md` (PR #1000, impulse at
@@ -225,7 +225,7 @@ mod tests {
 
     #[test]
     fn the_default_chain_is_the_engine_fdn_until_the_d22_guard_passes() {
-        // D357: the owner decided on 2026-12-21 that the native reverb follows the firmware, but
+        // D368: the owner decided on 2026-12-21 that the native reverb follows the firmware, but
         // the 17-clip guard mean went 3.397 to 3.436 (sine_pluck +0.59), so the default flip is
         // a separate commit (`FirmwareFx::DEFAULT = ALL`, `reverb_mix` 38 / 127, golden
         // re-baseline). This pin flips with it.
