@@ -1,12 +1,14 @@
 //! The ADSP-2157x peripheral set behind the data-memory window: SEC0, SPI2, descriptor-list DMA,
 //! TRU routing between channels, LP1 and L2 (see the module docs of `periph` and
 //! `docs/research/sharc-chip-identity.md`).
-use super::dma::{Channel, Events, Port};
+use super::dma::{Channel, Events};
 use super::l2::L2;
+use super::l2bus::{L2Bus, Lp1};
 use super::sec::Sec;
 use super::spi2::Spi2;
+use super::sport::Sport;
 use super::Bus;
-use std::collections::{HashMap, VecDeque};
+use std::collections::HashMap;
 
 pub const SEC_VECTOR: u8 = 15;
 /// VERIFIED: `ADI_TRU0_BASE` and `REG_TRU0_SSR0` of CCES 2.12.1 `ADSP_21571.h`; the slave select registers
@@ -35,50 +37,15 @@ struct Slot {
     ch: Channel,
 }
 
-/// Word queues of the LP1 link port RX/TX DMA (DMA36).
-#[derive(Default)]
-pub struct Lp1 {
-    pub rx: VecDeque<u32>,
-    pub tx: Vec<u32>,
-}
-
-impl Port for Lp1 {
-    fn rx_pop(&mut self) -> Option<u32> {
-        self.rx.pop_front()
-    }
-    fn tx_push(&mut self, w: u32) {
-        self.tx.push(w);
-    }
-}
-
-struct L2Bus<'a> {
-    l2: &'a mut L2,
-    ext: &'a mut dyn Bus,
-}
-
-impl Bus for L2Bus<'_> {
-    fn read32(&mut self, a: u32) -> u32 {
-        if L2::contains(a) {
-            self.l2.read32(a)
-        } else {
-            self.ext.read32(a)
-        }
-    }
-    fn write32(&mut self, a: u32, v: u32) {
-        if L2::contains(a) {
-            self.l2.write32(a, v);
-        } else {
-            self.ext.write32(a, v);
-        }
-    }
-}
-
 /// The ADSP-2157x peripherals.
 pub struct Sc57x {
     pub l2: L2,
     pub sec: Sec,
     pub spi2: Spi2,
     pub lp1: Lp1,
+    /// SPORT0A..3B word queues (used only after [`Sc57x::enable_sport_dma`]).
+    pub sports: [Sport; 8],
+    sport_dma: bool,
     tru: Vec<u32>,
     slots: Vec<Slot>,
     generic: HashMap<u32, u32>,
@@ -121,6 +88,8 @@ impl Sc57x {
             sec: Sec::default(),
             spi2: Spi2::default(),
             lp1: Lp1::default(),
+            sports: Default::default(),
+            sport_dma: false,
             tru: vec![0; 256],
             slots,
             generic: HashMap::new(),
@@ -254,13 +223,19 @@ impl Sc57x {
                     spi2,
                     lp1,
                     slots,
+                    core,
                     ..
                 } = &mut *self;
                 let slot = &mut slots[i];
                 if !slot.ch.enabled() {
                     continue;
                 }
-                let mut bus = L2Bus { l2, ext: &mut *ext };
+                let mut bus = L2Bus {
+                    l2,
+                    ext: &mut *ext,
+                    own: *core,
+                    global: false,
+                };
                 let ev = match slot.kind {
                     Kind::Spi2Tx | Kind::Spi2Rx => slot.ch.pump(&mut bus, spi2),
                     Kind::Lp1 => slot.ch.pump(&mut bus, lp1),
@@ -273,22 +248,66 @@ impl Sc57x {
             if events.is_empty() {
                 return;
             }
-            for (i, ev) in events {
-                if ev.done {
-                    let id = self.slots[i].sec_id;
-                    self.sec.raise(self.core, id);
-                    self.poll_sec();
-                }
-                if ev.trig {
-                    let master = self.slots[i].master;
-                    for k in 0..self.slots.len() {
-                        if self.tru[self.slots[k].slave as usize] == master {
-                            self.slots[k].ch.trigger();
-                        }
+            self.complete(events);
+        }
+    }
+
+    /// Raises the SEC sources and TRU triggers of the work units that finished.
+    fn complete(&mut self, events: Vec<(usize, Events)>) {
+        for (i, ev) in events {
+            if ev.done {
+                let id = self.slots[i].sec_id;
+                self.sec.raise(self.core, id);
+                self.poll_sec();
+            }
+            if ev.trig {
+                let master = self.slots[i].master;
+                for k in 0..self.slots.len() {
+                    if self.tru[self.slots[k].slave as usize] == master {
+                        self.slots[k].ch.trigger();
                     }
                 }
             }
         }
+    }
+
+    /// Switches the SPORT channels from register-only to moving data ([`sport`]).
+    pub fn enable_sport_dma(&mut self) {
+        self.sport_dma = true;
+    }
+
+    /// One clock of the SPORT DMA: every enabled SPORT channel moves one work unit (transmit
+    /// reads it into [`Sc57x::sports`] `tx`, receive writes the queued `rx` words). No-op unless
+    /// [`Sc57x::enable_sport_dma`] was called.
+    pub fn sport_clock(&mut self, ext: &mut dyn Bus) {
+        if !self.sport_dma {
+            return;
+        }
+        let mut events = Vec::new();
+        for i in 0..self.sports.len() {
+            let Sc57x {
+                l2,
+                slots,
+                sports,
+                core,
+                ..
+            } = &mut *self;
+            if !slots[i].ch.enabled() {
+                continue;
+            }
+            let mut bus = L2Bus {
+                l2,
+                ext: &mut *ext,
+                own: *core,
+                global: true,
+            };
+            let ev = slots[i].ch.pump_unit(&mut bus, &mut sports[i]);
+            if ev != Events::default() {
+                events.push((i, ev));
+            }
+        }
+        self.complete(events);
+        self.run_dma(ext);
     }
 }
 

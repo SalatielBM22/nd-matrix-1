@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Note transcription with the emulator's own voice as the dictionary (organ clips).
+"""Note transcription with the emulator's own voice as the dictionary (organ and synth clips).
 
 A piano transcriber hears the sounding pitch of an organ (a 16' drawbar is an octave below the key)
 and re-triggers held keys under a Leslie. Here the emulator renders one note per key with the
@@ -11,12 +11,18 @@ result names the *key*, in the voice the emulator will replay it with.
 * ``activations``: ``V ~ W @ H`` with ``H >= 0``;
 * ``notes_from_activations``: thresholded, median-filtered activations as ``--events`` notes.
 
-Results and limits: ``docs/research/organ-template-transcription.md``.
+``Config`` carries every tunable (``ORGAN``: the values of the organ note; ``SYNTH``: the synth
+preset, tuned on one clip). It is stored with the templates so ``transcribe`` reads the same
+settings the templates were built with.
+
+Results and limits: ``docs/research/organ-template-transcription.md``,
+``docs/research/synth-template-transcription.md``.
 """
 
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import json
 import subprocess
 import sys
@@ -44,15 +50,46 @@ ITERATIONS = 300  # ASSUMED: multiplicative updates; the fit stops changing well
 VELOCITY = 88
 
 
-def spectrogram(x: np.ndarray, sr: int) -> tuple[np.ndarray, np.ndarray]:
-    """Magnitude STFT below ``FMAX``: ``(bins x frames, frequencies)``."""
+@dataclasses.dataclass(frozen=True)
+class Config:
+    """Every tunable of one transcription; the defaults are the organ values."""
+
+    lo: int = LO
+    hi: int = HI
+    fmax: float = FMAX
+    compress: float = 1.0  # magnitude power before the fit (1.0 = linear magnitude)
+    settle_s: float = 0.25  # template window starts this long after the note on
+    body_s: float | None = None  # template window length (None: until the release guard)
+    whiten: int = 0  # divide each frame by its spectrum smoothed over this many bins (0 = off)
+    nuisance: int = 0  # extra broadband columns (flat, 1/f) that absorb noise and never are notes
+    rel: float = REL_THRESHOLD
+    min_note_s: float = MIN_NOTE_S
+    merge_gap_s: float = MERGE_GAP_S
+    median: int = MEDIAN_FRAMES
+    bias_windows: float = ONSET_BIAS_WINDOWS
+
+
+ORGAN = Config()
+# EMPIRICAL: tuned on the emulator render of the sci_fi_80s confirmed notes (known keys, 311 notes,
+# `docs/research/synth-template-transcription.md` s2.2): onset F1 0.78 at 100 ms with pitch, median
+# onset error -4 ms. Compression 0.7 (1.0 gives 0.73), 0.05 s settle and 0.5 s body
+# (short stabs decay), two nuisance columns, onset bias 0.45 windows (0.57 gives +6 ms). Range 24 to
+# 108 covers the confirmed notes (28 to 100). Never tuned on hardware audio or on a headline clip.
+SYNTH = Config(
+    lo=24, hi=108, compress=0.7, settle_s=0.05, body_s=0.5, nuisance=2, bias_windows=0.45
+)
+PRESETS = {"organ": ORGAN, "synth": SYNTH}
+
+
+def spectrogram(x: np.ndarray, sr: int, fmax: float = FMAX) -> tuple[np.ndarray, np.ndarray]:
+    """Magnitude STFT below ``fmax``: ``(bins x frames, frequencies)``."""
     n = 1 + (len(x) - NFFT) // HOP
     if n < 1:
         raise ValueError("audio shorter than one analysis window")
     idx = np.arange(NFFT)[None, :] + HOP * np.arange(n)[:, None]
     mag = np.abs(np.fft.rfft(x[idx] * np.hanning(NFFT), axis=1)).T
     freqs = np.fft.rfftfreq(NFFT, 1.0 / sr)
-    keep = freqs <= FMAX
+    keep = freqs <= fmax
     return mag[keep], freqs[keep]
 
 
@@ -71,22 +108,67 @@ def template_events(
     ]
 
 
+def resample(x: np.ndarray, sr: int, target: int) -> np.ndarray:
+    """``x`` at ``target`` Hz by FFT truncation or zero padding (same bin grid as the templates)."""
+    if sr == target:
+        return x
+    n = int(round(len(x) * target / sr))
+    spec = np.fft.rfft(x)
+    out = np.zeros(n // 2 + 1, dtype=complex)
+    m = min(len(spec), len(out))
+    out[:m] = spec[:m]
+    return np.fft.irfft(out, n) * (n / len(x))
+
+
+def prepare(mag: np.ndarray, cfg: Config) -> np.ndarray:
+    """Magnitude to the fitted representation: power compression, optional spectral whitening.
+
+    Whitening divides every frame by its moving average over ``cfg.whiten`` bins, so a different
+    filter cutoff or tilt between the hardware and the emulator voice changes the fit less than
+    the harmonic comb does.
+    """
+    out = mag**cfg.compress
+    if cfg.whiten > 1:
+        k = np.ones(cfg.whiten) / cfg.whiten
+        env = np.apply_along_axis(lambda c: np.convolve(c, k, mode="same"), 0, out)
+        out = out / (env + 1e-3 * out.max() + 1e-12)
+    return out
+
+
+def nuisance_columns(freqs: np.ndarray, n: int) -> np.ndarray:
+    """Unit-norm broadband columns: flat, then 1/f (noise layers, hats, kick tails)."""
+    cols = [np.ones_like(freqs), 1.0 / np.maximum(freqs, 50.0)][:n]
+    return np.array([c / np.linalg.norm(c) for c in cols]).T.reshape(len(freqs), len(cols))
+
+
 def build_templates(
     x: np.ndarray,
     sr: int,
     events: Sequence[dict[str, Any]],
     settle_s: float = 0.25,
     release_guard_s: float = 0.05,
+    cfg: Config = ORGAN,
 ) -> np.ndarray:
-    """Unit-norm mean spectrum of each rendered note (columns, in ``events`` order)."""
-    mag, _ = spectrogram(x, sr)
+    """Unit-norm mean spectrum of each rendered note (columns, in ``events`` order).
+
+    ``cfg.nuisance`` broadband columns are appended after the notes.
+    """
+    mag, freqs = spectrogram(x, sr, cfg.fmax)
+    mag = prepare(mag, cfg)
     t = np.arange(mag.shape[1]) * HOP / sr + NFFT / 2 / sr
     cols = []
     for e in events:
-        sel = (t >= e["onset_s"] + settle_s) & (t <= e["offset_s"] - release_guard_s)
+        start = e["onset_s"] + settle_s
+        stop = e["offset_s"] - release_guard_s
+        if cfg.body_s is not None:
+            stop = min(stop, start + cfg.body_s)
+        sel = (t >= start) & (t <= stop)
         v = mag[:, sel].mean(axis=1) if sel.any() else np.zeros(mag.shape[0])
         cols.append(v / (np.linalg.norm(v) + 1e-12))
-    return np.array(cols).T
+    w = np.array(cols).T
+    if cfg.nuisance:
+        w = np.hstack([w, nuisance_columns(freqs, cfg.nuisance)])
+    return w
 
 
 def activations(v: np.ndarray, w: np.ndarray, iters: int = ITERATIONS) -> np.ndarray:
@@ -133,23 +215,49 @@ def notes_from_activations(
     return [e for e in merged if e["offset_s"] - e["onset_s"] >= min_len]
 
 
-def transcribe(x: np.ndarray, sr: int, w: np.ndarray, lo: int = LO) -> dict[str, Any]:
-    """The ``--events`` document of one clip."""
-    mag, _ = spectrogram(x, sr)
+def transcribe(
+    x: np.ndarray, sr: int, w: np.ndarray, lo: int = LO, cfg: Config = ORGAN
+) -> dict[str, Any]:
+    """The ``--events`` document of one clip (``w`` may end in ``cfg.nuisance`` extra columns)."""
+    mag, _ = spectrogram(x, sr, cfg.fmax)
+    h = activations(prepare(mag, cfg), w)[: w.shape[1] - cfg.nuisance]
     return {
         "source": "template-nnls",
-        "events": notes_from_activations(activations(mag, w), sr, lo),
+        "events": notes_from_activations(
+            h,
+            sr,
+            lo,
+            cfg.rel,
+            cfg.min_note_s,
+            cfg.merge_gap_s,
+            cfg.median,
+            cfg.bias_windows * NFFT / sr,
+        ),
         "pedal": [],
     }
 
 
-def save_templates(path: Path, w: np.ndarray, lo: int = LO) -> None:
-    np.savez(path, w=w, lo=lo)
+def save_templates(
+    path: Path, w: np.ndarray, lo: int = LO, cfg: Config = ORGAN, sr: int = 48000
+) -> None:
+    np.savez(path, w=w, lo=lo, sr=sr, config=json.dumps(dataclasses.asdict(cfg)))
 
 
 def load_templates(path: Path) -> tuple[np.ndarray, int]:
     with np.load(path) as z:
         return z["w"], int(z["lo"])
+
+
+def load_rate(path: Path) -> int:
+    """Sample rate of the template render (48 kHz for a file from before it was stored)."""
+    with np.load(path) as z:
+        return int(z["sr"]) if "sr" in z else 48000
+
+
+def load_config(path: Path) -> Config:
+    """The ``Config`` saved with the templates (``ORGAN`` for a file from before ``Config``)."""
+    with np.load(path) as z:
+        return Config(**json.loads(str(z["config"]))) if "config" in z else ORGAN
 
 
 def main(argv: Sequence[str] | None = None) -> int:  # pragma: no cover - thin CLI
@@ -161,6 +269,9 @@ def main(argv: Sequence[str] | None = None) -> int:  # pragma: no cover - thin C
     t.add_argument("--ns4", required=True)
     t.add_argument("--workdir", required=True)
     t.add_argument("--out", required=True, help="Templates .npz")
+    t.add_argument("--preset", choices=sorted(PRESETS), default="organ")
+    t.add_argument("--keep-arp", action="store_true", help="Synth: render with the arp / pattern.")
+    t.add_argument("--flags", nargs=argparse.REMAINDER, default=[], help="Extra render flags.")
     r = sub.add_parser("transcribe", help="Notes of a hardware clip from saved templates.")
     r.add_argument("--wav", required=True)
     r.add_argument("--templates", required=True)
@@ -168,20 +279,34 @@ def main(argv: Sequence[str] | None = None) -> int:  # pragma: no cover - thin C
     r.add_argument("--out", required=True)
     a = ap.parse_args(argv)
     if a.cmd == "templates":
+        cfg = PRESETS[a.preset]
         work = Path(a.workdir)
         work.mkdir(parents=True, exist_ok=True)
-        ev = template_events()
+        ev = template_events(cfg.lo, cfg.hi)
         doc = work / "template_events.json"
         doc.write_text(json.dumps({"source": "templates", "events": ev, "pedal": []}))
         wav = work / "templates.wav"
-        cmd = emu_vs_hw.render_cmd(a.ns4, a.entry, a.backup, doc, wav, VELOCITY, [])
+        flags, entry_flags = list(a.flags), []
+        if a.preset == "synth" and not a.keep_arp:
+            import template_synth
+
+            prog, edited = template_synth.program_without_arp(a.ns4, a.entry, a.backup, work)
+            entry_flags = ["--program-file", str(prog)]
+            print(json.dumps({"arp_off": edited}))
+        cmd = emu_vs_hw.render_cmd(
+            a.ns4, a.entry, a.backup, doc, wav, VELOCITY, flags + entry_flags
+        )
         subprocess.run(cmd, check=True, capture_output=True)
         sr, x = emu_vs_hw.read_mono(wav)
-        save_templates(Path(a.out), build_templates(x, sr, ev))
+        save_templates(
+            Path(a.out), build_templates(x, sr, ev, cfg.settle_s, cfg=cfg), cfg.lo, cfg, sr
+        )
         return 0
     w, lo = load_templates(Path(a.templates))
+    cfg = load_config(Path(a.templates))
     sr, x = emu_vs_hw.read_mono(Path(a.wav))
-    doc = transcribe(x, sr, w, lo)
+    rate = load_rate(Path(a.templates))
+    doc = transcribe(resample(x, sr, rate), rate, w, lo, cfg)
     for e in doc["events"]:
         e["onset_s"] = round(e["onset_s"] + a.at_s, 4)
         e["offset_s"] = round(e["offset_s"] + a.at_s, 4)

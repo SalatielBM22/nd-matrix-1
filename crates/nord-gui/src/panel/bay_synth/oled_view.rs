@@ -190,7 +190,8 @@ pub fn view_of(sui: &SynthUi, sample_name: Option<&str>) -> OledView {
             [
                 format!("{:+} st", l.pitch_semi),
                 format!("{:+} ct", l.fine_cents),
-                ["Natural", "No Dyn", "Fast Atk"][usize::from(l.sample_dyn) % 3].to_string(),
+                ["Natural", "No Dyn", "Fast Atk", "No Dyn+Atk"][usize::from(l.sample_dyn) % 4]
+                    .to_string(),
             ],
         ),
         SynthPage::Extern => (

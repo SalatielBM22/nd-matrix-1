@@ -16,7 +16,9 @@
 //! | autoselect words by plain offset `0, 1, 0xE, 0xF` | ARM probe `0xC0023588` (listing `0xC0023814..0xC0023A44`) | listing | VERIFIED (offsets, accepted sets); the chip's own values ASSUMED |
 //! | flash word address = `latch << 24 \| (a & 0xFFFFFF)` | SMP page routine (`SmpFlash`) | listing | VERIFIED for the SMP, ASSUMED for the SY |
 //! | CFI geometry (size, erase blocks, timings) | JEDEC layout, no data sheet locally | none | ASSUMED |
+use super::flash_backing::FlashBacking;
 use std::collections::HashMap;
+use std::sync::Arc;
 
 pub const BANK1: u32 = 0x0400_0000;
 pub const BANK2: u32 = 0x0800_0000;
@@ -71,6 +73,9 @@ pub struct FlashDevice {
     /// Highest flash word address an array read reached.
     pub max_read: u32,
     program_next: bool,
+    /// Read-only words behind the sparse array (opt-in, `NS4_LLE_FLASH_IMAGE`; `None` keeps the
+    /// erased read of a word nobody wrote).
+    pub backing: Option<Arc<dyn FlashBacking>>,
 }
 
 /// Erased flash word. ASSUMED all ones in 16 bits.
@@ -93,6 +98,7 @@ impl FlashDevice {
             max_read: 0,
             cmd_hist: std::collections::BTreeMap::new(),
             program_next: false,
+            backing: None,
         }
     }
 
@@ -166,7 +172,12 @@ impl FlashDevice {
 
     /// The array word at flash word address `fa` (erased when never written).
     pub fn array_word(&self, fa: u32) -> u32 {
-        self.array.get(&fa).copied().unwrap_or(ERASED)
+        self.array.get(&fa).copied().unwrap_or_else(|| {
+            self.backing
+                .as_ref()
+                .and_then(|b| b.word(fa))
+                .unwrap_or(ERASED)
+        })
     }
 
     /// Word read at window offset `a`, by the current mode.
@@ -230,6 +241,20 @@ mod tests {
     /// Window offset of index `i` in lane `n` (the driver's map).
     fn at(f: &FlashDevice, i: u32, n: u32) -> u32 {
         BANK1 + ((i & 15) | (n << 4) | ((i & !15) << f.shift))
+    }
+
+    #[test]
+    fn a_backing_fills_unwritten_words_and_the_array_wins() {
+        let mut f = FlashDevice::sy();
+        assert_eq!(f.array_word(1), ERASED);
+        f.backing = Some(Arc::new(super::super::flash_backing::SliceBacking::new(
+            vec![0, 7, 0, 8],
+        )));
+        assert_eq!(f.array_word(0), 7);
+        assert_eq!(f.array_word(1), 8);
+        assert_eq!(f.array_word(2), ERASED, "past the backing: erased");
+        f.array.insert(0, 0x55);
+        assert_eq!(f.array_word(0), 0x55);
     }
 
     #[test]

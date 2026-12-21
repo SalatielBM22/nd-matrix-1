@@ -90,6 +90,9 @@ pub struct ProgramUi {
     /// Flat location a received Program Change selected: when that program finishes loading the
     /// Program Change is not sent back out (no echo loop, manual p.57).
     pub quiet_pc: Option<u16>,
+    /// [`next_order`] stamp of the last full-state recall (a stored or Live program through
+    /// `ProgramEdit::Recall`). A sample request stamped before it is superseded.
+    pub recall_seq: u64,
     /// Engine telemetry: nothing to undo (UNDO soft button disabled) / an undone edit to redo.
     pub undo_blocked: bool,
     pub redo_available: bool,
@@ -168,6 +171,7 @@ impl Default for ProgramUi {
             midi_led_until: 0,
             extern_led_until: 0,
             quiet_pc: None,
+            recall_seq: 0,
             undo_blocked: false,
             redo_available: false,
             undo_op: None,
@@ -287,5 +291,25 @@ mod tests {
         assert_eq!((ta, tb), (1, 2));
         u.set_message("hi");
         assert_eq!(u.message.as_ref().unwrap().1, 2100);
+    }
+}
+
+/// Process-wide monotonic order stamp: sample requests and program recalls take one each, so the
+/// library can tell which came first even when both happen between two polls.
+pub fn next_order() -> u64 {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static ORDER: AtomicU64 = AtomicU64::new(0);
+    ORDER.fetch_add(1, Ordering::Relaxed) + 1
+}
+
+#[cfg(test)]
+mod order_tests {
+    use super::next_order;
+
+    #[test]
+    fn order_stamps_increase() {
+        let a = next_order();
+        let b = next_order();
+        assert!(b > a && a > 0);
     }
 }

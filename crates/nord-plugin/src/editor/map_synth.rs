@@ -85,12 +85,18 @@ pub(super) fn map_synth(e: &SynthEdit, out: &mut Vec<W>) {
             return;
         }
         // PSTICK/RNG: the host `ped_range` bank, the selected Synth layer.
+        // The inverted entries (`-12`, `-24`) cannot sit in the shipped `1..=12` `ped_range`, they
+        // go to the additive `ped_range_inv` (`1` = -12, `2` = -24, `0` = use `ped_range`).
         SynthEdit::PstickRange { layer, semitones } => {
-            out.push(W::layer(
-                "ped_range",
-                5 + layer.min(2),
-                f32::from(semitones),
-            ));
+            let n = 5 + layer.min(2);
+            match semitones {
+                -12 => out.push(W::layer("ped_range_inv", n, 1.0)),
+                s if s < 0 => out.push(W::layer("ped_range_inv", n, 2.0)),
+                s => {
+                    out.push(W::layer("ped_range", n, f32::from(s)));
+                    out.push(W::layer("ped_range_inv", n, 0.0));
+                }
+            }
             return;
         }
         // GROUP copies and SOUND INIT have no host parameter; per-layer values stay independent.
@@ -225,8 +231,25 @@ mod tests {
             },
             &mut v,
         );
-        assert_eq!(v, vec![W::layer("ped_range", 6, 7.0)]);
+        assert_eq!(
+            v,
+            vec![
+                W::layer("ped_range", 6, 7.0),
+                W::layer("ped_range_inv", 6, 0.0)
+            ]
+        );
         v.clear();
+        for (semitones, inv) in [(-12, 1.0), (-24, 2.0)] {
+            map_synth(
+                &SynthEdit::PstickRange {
+                    layer: 1,
+                    semitones,
+                },
+                &mut v,
+            );
+            assert_eq!(v, vec![W::layer("ped_range_inv", 6, inv)]);
+            v.clear();
+        }
         map_synth(&SynthEdit::PstickLayer { layer: 2, on: true }, &mut v);
         assert_eq!(v, vec![W::layer("ped_pstick", 7, 1.0)]);
     }

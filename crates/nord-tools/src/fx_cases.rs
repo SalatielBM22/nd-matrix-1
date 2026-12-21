@@ -156,6 +156,11 @@ pub fn chain(case: &Case, fw: bool) -> LayerFxChain {
             // PUMP (types 10, 11) has its own switch since D134; the other Mod 1 types follow `mod1`.
             fx.firmware_fx.pump = true;
         }
+        if case.port == "mod1" || case.port == "mod2" {
+            // The model is the oracle-verified stage with the verified laws (D314), the default
+            // since D380; the engine path does not run them.
+            fx.firmware_fx.mod_fx_laws = true;
+        }
         if case.port == "delay-laws" {
             fx.firmware_fx.delay_time = true;
         }

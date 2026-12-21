@@ -9,7 +9,8 @@ to *confirm* audio-detected notes (``audio_notes.py``), not to replace them.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Callable
+from dataclasses import dataclass, field
 
 import numpy as np
 
@@ -50,12 +51,107 @@ def build_keys(edges: tuple[float, float] = DEFAULT_EDGES) -> list[Key]:
     return sorted(keys, key=lambda k: k.midi)
 
 
-def skin_mask(rgb: np.ndarray) -> np.ndarray:
+_WHITE_PCS = (0, 2, 4, 5, 7, 9, 11)
+# Black key centre from the left edge of its octave's C, in white-key widths (C#, D#, F#, G#, A#).
+LEGACY_BLACK_OFFSETS = (1.0, 2.0, 4.0, 5.0, 6.0)  # black keys on the white-key boundary (legacy)
+# EMPIRICAL: measured on z0UQuhlwkWI frame 365 s (dark runs at y 800..840, 7 octaves, +-1 px);
+# the Compact overlay at 1490 s and 1652 s agrees by eye (black labels on the black keys).
+MEASURED_BLACK_OFFSETS = (0.64, 1.84, 3.61, 4.71, 5.86)
+
+
+@dataclass(frozen=True)
+class Geometry:
+    """Keyboard geometry in fractions of the cropped frame width (scale free)."""
+
+    name: str
+    crop: tuple[float, float, float, float]
+    c_midi: int  # a C whose left edge is ``c_left``
+    c_left: float
+    wk: float  # white key width
+    midi_lo: int
+    midi_hi: int
+    black_offsets: tuple[float, ...] = MEASURED_BLACK_OFFSETS
+    black_half: float = 0.3  # black key half width in white-key widths
+    black_bottom: float = BLACK_KEY_BOTTOM
+    panel_strip: float = PANEL_STRIP
+    provenance: str = field(default="EMPIRICAL")
+    # White keys are read at the key front, where the gaps between keys sit slightly off the
+    # black-key fit (perspective): x_front = scale * x + shift, fractions of the crop width.
+    front_affine: tuple[float, float] = (1.0, 0.0)
+    # Tilted gaps: observed x = scale(y) * model x + shift(y), both linear in y between two bands.
+    # (y_a, scale_a, shift_a, y_b, scale_b, shift_b), y and shift as fractions of the crop.
+    front_warp: tuple[float, float, float, float, float, float] | None = None
+
+
+def build_keys_geo(geo: Geometry) -> list[Key]:
+    """Keys of ``geo`` whose centre lies inside the cropped frame."""
+    keys: list[Key] = []
+    for midi in range(geo.midi_lo, geo.midi_hi + 1):
+        octave, pc = divmod(midi - geo.c_midi, 12)
+        c_left = geo.c_left + octave * 7 * geo.wk
+        if pc in _WHITE_PCS:
+            x = c_left + (_WHITE_PCS.index(pc) + 0.5) * geo.wk
+            half = 0.5 * geo.wk * geo.front_affine[0]
+            x = geo.front_affine[0] * x + geo.front_affine[1]
+            black = False
+        else:
+            x = c_left + geo.black_offsets[(1, 3, 6, 8, 10).index(pc)] * geo.wk
+            half = geo.black_half * geo.wk
+            black = True
+        if 0.0 <= x <= 1.0:
+            keys.append(Key(midi, black, x, half))
+    return keys
+
+
+def unwarp_x(geo: Geometry, x: float, y: float) -> float:
+    """Map an observed point back to the top-fit key table (identity without ``front_warp``).
+
+    The gaps between white keys are not vertical (perspective): below the black keys the observed
+    x of a key edge moves linearly with y. Points in the black-key zone are returned unchanged.
+    """
+    w = geo.front_warp
+    if w is None or y < geo.black_bottom:
+        return x
+    y_a, s_a, d_a, y_b, s_b, d_b = w
+    t = min(1.0, max(0.0, (y - y_a) / (y_b - y_a))) if y_b != y_a else 0.0
+    return (x - (d_a + t * (d_b - d_a))) / (s_a + t * (s_b - s_a))
+
+
+GEOMETRIES: dict[str, Geometry] = {
+    # Compact 73 (E1..E7), fixed overhead camera of _zksT69H30c: E1 left edge 0.025, 43 white keys
+    # to 0.979 of the cropped width (EMPIRICAL, same hand measurement as DEFAULT_EDGES).
+    "compact73_overhead": Geometry(
+        "compact73_overhead",
+        DEFAULT_KEYBOARD_CROP,
+        24,
+        0.025 - 2 * (0.979 - 0.025) / 43,
+        (0.979 - 0.025) / 43,
+        28,
+        100,
+    ),
+    # HA88 (A0..C8) of z0UQuhlwkWI at 1080p: frame cut at both ends. C1 left edge at x = 25.3 px,
+    # octave pitch 292 px (7 black-key pairs C#1..C#7, +-1 px) so wk = 41.714 px of 1920
+    # (EMPIRICAL, frame 365 s; anchor C#1 = MIDI 25 from the 7 pairs and the left-hand notes 43/44).
+    "ha88_overhead": Geometry(
+        "ha88_overhead",
+        (0.0, 0.78, 1.0, 0.98),
+        24,
+        25.3 / 1920,
+        41.714 / 1920,
+        23,
+        106,
+        black_bottom=0.52,
+        panel_strip=0.0,
+    ),
+}
+
+
+def skin_mask(rgb: np.ndarray, panel_strip: float = PANEL_STRIP) -> np.ndarray:
     """Boolean skin mask (red panel strip excluded). ``rgb`` is HxWx3 uint8."""
     im = rgb.astype(np.int16)
     r, g, b = im[..., 0], im[..., 1], im[..., 2]
     mask = (r > 110) & (r > g + 12) & (g > b - 5) & ((r - b) > 25) & ((r - b) < 140) & (g > 55)
-    mask[: int(PANEL_STRIP * mask.shape[0]), :] = False
+    mask[: int(panel_strip * mask.shape[0]), :] = False
     return mask
 
 
@@ -100,9 +196,11 @@ def fingertips(
     return tips
 
 
-def key_for_point(keys: list[Key], x_frac: float, y_frac: float) -> Key | None:
+def key_for_point(
+    keys: list[Key], x_frac: float, y_frac: float, black_bottom: float = BLACK_KEY_BOTTOM
+) -> Key | None:
     """Black key if the point is on the black-key zone inside a black key, else the white key."""
-    if y_frac < BLACK_KEY_BOTTOM:
+    if y_frac < black_bottom:
         for k in keys:
             if k.is_black and abs(x_frac - k.x_center) <= k.x_half:
                 return k
@@ -114,14 +212,21 @@ def key_for_point(keys: list[Key], x_frac: float, y_frac: float) -> Key | None:
     return best
 
 
-def candidate_keys(rgb: np.ndarray, keys: list[Key] | None = None) -> set[int]:
+def candidate_keys(
+    rgb: np.ndarray,
+    keys: list[Key] | None = None,
+    black_bottom: float = BLACK_KEY_BOTTOM,
+    panel_strip: float = PANEL_STRIP,
+    unwarp: Callable[[float, float], float] | None = None,
+) -> set[int]:
     """MIDI notes under detected fingertips in one cropped keyboard frame."""
     keys = keys or build_keys()
-    mask = skin_mask(rgb)
+    mask = skin_mask(rgb, panel_strip)
     h, w = mask.shape
     out: set[int] = set()
     for x, y in fingertips(mask):
-        k = key_for_point(keys, x / w, y / h)
+        xf = x / w if unwarp is None else unwarp(x / w, y / h)
+        k = key_for_point(keys, xf, y / h, black_bottom)
         if k is not None:
             out.add(k.midi)
     return out

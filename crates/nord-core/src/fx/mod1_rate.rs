@@ -4,7 +4,9 @@
 //! "Rate sets the pitch of the sine" (manual p.49): the RM carrier is audio rate and gives the
 //! bell-like tones, so it cannot share the `0.1..20 Hz` LFO range of Tremolo / A-Pan. The shape
 //! of the Ring Mod law is the firmware table `RM_RATE_128` (128 values, about 1144x from the first
-//! to the last); only its absolute Hz scale is open.
+//! to the last). The absolute Hz scale is measured for table values 1..=127 (carrier = word x F /
+//! 2^32, [`RING_MOD_CARRIER_RANGE_HZ`], VERIFIED within 2 %, `RM_HZ_PER_WORD`); value 0 is still
+//! open because the port's carrier stays stuck there (OQ82).
 
 use super::fw_mod1_rest::rm_rate_word;
 use super::Mod1Type;
@@ -13,23 +15,36 @@ use super::Mod1Type;
 /// program load maps the 7 bit word onto `0.1..15.0` Hz, `LFO_LOAD_SPAN_HZ`). Confirm by measuring
 /// the Rate knob end stops on hardware.
 pub const MOD1_LFO_RATE_RANGE_HZ: (f32, f32) = (0.1, 20.0);
-/// ASSUMED: carrier frequency of the lowest Ring Mod rate (value 0). Only the scale is assumed:
-/// the shape is the firmware table (VERIFIED 128 of 128, `fw_mod1_rest.rs`), whose frames per call
-/// factor is open (OQ21). The review of this PR puts the range at about 1.2 Hz to 1.3 kHz.
-const RING_MOD_LOWEST_HZ: f32 = 1.2;
+/// Hz of one unit of the Ring Mod phase increment word: the phase is 32 bits per cycle and the
+/// routine advances it once per DSP frame, so the carrier is `word * F / 2^32` with
+/// `F = FIRMWARE_FRAME_RATE_HZ` (43,402.34 Hz).
+///
+/// VERIFIED within 2 %: measured on the oracle-exact port of the routine (`FwMod1Rest`, 500 of
+/// 500 against the SHARC oracle). A DC input through the full-wet ring modulator crosses zero at
+/// twice the carrier. The ratio measured / word law over `v = 1..=127` (22 values, step 6) runs
+/// from +0.9 % (`v = 1`: 2.483 Hz against 2.460) through -0.7 % (`v = 31..67`) to a constant
+/// -1.8 % from `v = 73` up (`v = 127`: 2616.5 Hz against 2663.8); the residual is not explained
+/// (`docs/research/fx-ring-mod-carrier.md` s3). Test
+/// `the_ring_mod_carrier_is_the_table_word_times_the_frame_rate_over_2_pow_32`. This resolves the
+/// frames-per-call factor of OQ21 for the carrier: the routine runs on a block of two frames and
+/// steps the phase per frame, so there is no halving. Value 0 is not covered: the port's carrier
+/// stays stuck there (open).
+const RM_HZ_PER_WORD: f64 = crate::organ::FIRMWARE_FRAME_RATE_HZ / 4_294_967_296.0;
 /// Entries of the Ring Mod table.
 const RM_STEPS: usize = 127;
-/// ASSUMED: Ring Mod carrier range in Hz, `1.2 Hz` times the table ratio `last / first` (1144x).
+/// Ring Mod carrier range in Hz: table entry 0 (`0x38400`, 2.33 Hz) to entry 127 (`0x0fb63b00`,
+/// 2.66 kHz), 1144x. VERIFIED from entry 1 up (see `RM_HZ_PER_WORD`); entry 0 follows the same
+/// word law.
 pub const RING_MOD_CARRIER_RANGE_HZ: (f32, f32) = (
-    RING_MOD_LOWEST_HZ,
-    RING_MOD_LOWEST_HZ * (0x0fb6_3b00_u32 as f32 / 0x0003_8400_u32 as f32),
+    (0x0003_8400_u32 as f64 * RM_HZ_PER_WORD) as f32,
+    (0x0fb6_3b00_u32 as f64 * RM_HZ_PER_WORD) as f32,
 );
 /// ASSUMED: Hz span of the program load for the LFO types (`0.1 + norm * 14.9`).
 const LFO_LOAD_SPAN_HZ: f32 = 14.9;
 
 /// Carrier in Hz of the Ring Mod table entry `i`.
 fn rm_hz(i: usize) -> f32 {
-    RING_MOD_LOWEST_HZ * rm_rate_word(i) as f32 / rm_rate_word(0) as f32
+    (f64::from(rm_rate_word(i)) * RM_HZ_PER_WORD) as f32
 }
 
 /// Allowed rate range of `ty` in Hz.
@@ -93,12 +108,11 @@ mod tests {
         assert_eq!(mod1_rate_hz_of_norm(Mod1Type::RingMod, 0.0), lo);
         assert!((mod1_rate_hz_of_norm(Mod1Type::RingMod, 1.0) - hi).abs() < 0.5);
         assert!(
-            (1.1..1.3).contains(&lo) && (1300.0..1500.0).contains(&hi),
+            (2.3..2.4).contains(&lo) && (2650.0..2670.0).contains(&hi),
             "{lo} {hi}"
         );
         assert!((hi / lo - 1144.0).abs() < 2.0, "{}", hi / lo);
-        // Table entry 64 (the middle): 1.2 Hz * 0x3840000 / 0x38400 = 1.2 * 1000 = 1.2 kHz is index 100,
-        // index 64 is 0x7a4100 / 0x38400 = 34.6x.
+        // Table entry 64 (the middle): 0x7a4100 / 0x38400 = 34.6x the lowest carrier.
         let mid = mod1_rate_hz_of_norm(Mod1Type::RingMod, 64.0 / 127.0);
         assert!(
             (mid / lo - 0x7a_4100 as f32 / 0x3_8400 as f32).abs() < 0.01,
@@ -131,5 +145,51 @@ mod tests {
             4.0
         );
         assert_eq!(mod1_rate_range(Mod1Type::AutoPan), MOD1_LFO_RATE_RANGE_HZ);
+    }
+}
+
+#[cfg(test)]
+mod carrier_tests {
+    use super::super::fw_mod1_rest::{rm_rate_word, FwMod1Rest};
+    use crate::organ::FIRMWARE_FRAME_RATE_HZ;
+
+    /// Carrier of the verified RM port at table value `v`, in Hz: a DC input of 0.5 through the
+    /// full-wet ring modulator is `0.5 * sine(carrier)`, so the output crosses zero twice per
+    /// cycle.
+    fn measured_carrier_hz(v: u32, seconds: f64) -> f64 {
+        let fs = FIRMWARE_FRAME_RATE_HZ as f32;
+        let mut rm = FwMod1Rest::new(4, v, 127, fs).unwrap();
+        rm.set_exact_laws(true);
+        rm.set_params(v, 127);
+        let frames = (f64::from(fs) * seconds) as usize;
+        let (mut prev, mut crossings) = (0.0f32, 0usize);
+        for i in 0..frames {
+            let y = rm.process_frame([0.5, 0.5])[0];
+            if i > 400 && (prev < 0.0) != (y < 0.0) {
+                crossings += 1;
+            }
+            prev = y;
+        }
+        crossings as f64 / 2.0 / seconds
+    }
+
+    #[test]
+    fn the_ring_mod_carrier_is_the_table_word_times_the_frame_rate_over_2_pow_32() {
+        for (v, seconds) in [
+            (1u32, 60.0),
+            (8, 40.0),
+            (32, 12.0),
+            (64, 4.0),
+            (100, 2.0),
+            (127, 2.0),
+        ] {
+            let want =
+                f64::from(rm_rate_word(v as usize)) * FIRMWARE_FRAME_RATE_HZ / 4_294_967_296.0;
+            let got = measured_carrier_hz(v, seconds);
+            assert!(
+                (got / want - 1.0).abs() < 0.025,
+                "v={v}: measured {got} Hz, word law {want} Hz"
+            );
+        }
     }
 }

@@ -1,5 +1,5 @@
 //! Flags and controller messages of `program_sweep` (D166): `--legacy-arp`, `--legacy-morph`,
-//! `--arp-fw-gate`, `--legacy-fx-rate` (D180), `--legacy-lp24` (D325), `--legacy-synth-resonance` (D223), `--no-synth-ladder-law` (D276), `--mod-fx-laws` / `--pump-clock-law` / `--chorus-ext40` (D365), and the Mod Wheel / Control Pedal / aftertouch values sent before the notes.
+//! `--arp-fw-gate`, `--legacy-fx-rate` (D180), `--legacy-lp24` (D325), `--legacy-synth-resonance` (D223), `--no-synth-ladder-law` (D276), `--legacy-synth-ladder-rate` / `--legacy-synth-osc-pre-filter` (D363), `--legacy-mod-fx-laws` (D380), `--pump-clock-law` / `--chorus-ext40` (D365), and the Mod Wheel / Control Pedal / aftertouch values sent before the notes.
 
 use nord_core::midi::MidiEvent;
 use nord_core::render::TimedEvent;
@@ -75,13 +75,20 @@ pub fn apply_legacy_flags(o: &mut FirmwareOptions, args: &[String]) {
     if has("--synth-noise-row-oracle") {
         o.synth_noise_row_oracle = true;
     }
-    // D340: the Boxxx kick needs the exact Ladder24 pole and the 0.25 oscillator constant ahead of
-    // the filter; both stay opt-in, switched on in both modes so the sweep can measure them.
+    // D363: the exact Ladder24 pole and the 0.25 oscillator constant ahead of the filter are the
+    // default in both modes (opt-in D336 / D340); the opt-outs turn them off in both. The old opt-in
+    // spellings stay accepted.
     if has("--synth-ladder-rate") {
         o.synth_ladder_rate = true;
     }
     if has("--synth-osc-pre-filter") {
         o.synth_osc_pre_filter = true;
+    }
+    if has("--legacy-synth-ladder-rate") {
+        o.synth_ladder_rate = false;
+    }
+    if has("--legacy-synth-osc-pre-filter") {
+        o.synth_osc_pre_filter = false;
     }
     // D326: the firmware cutoff LFO law is the default in both modes; the opt-out turns it off in both.
     if has("--legacy-synth-lfo-law") || has("--no-synth-fw-lfo-law") {
@@ -100,8 +107,13 @@ pub fn apply_legacy_flags(o: &mut FirmwareOptions, args: &[String]) {
     if has("--legacy-lp24") {
         o.fx.lp24 = false;
     }
-    // D365: opt-in modulation FX paths for the D22 / D136 health guard, on in both modes.
+    // D380: the verified Mod 1 / Mod 2 laws are the default in both modes; the opt-out turns them
+    // off in both (after `--legacy-fx-ports`, which sets the whole port set). `--mod-fx-laws` stays
+    // accepted. D365: the other two modulation FX paths stay opt-in, on in both modes.
     o.fx.mod_fx_laws |= has("--mod-fx-laws");
+    if has("--legacy-mod-fx-laws") {
+        o.fx.mod_fx_laws = false;
+    }
     o.fx.pump_clock_law |= has("--pump-clock-law");
     o.fx.chorus_ext40 |= has("--chorus-ext40");
 }
@@ -126,27 +138,44 @@ mod tests {
     }
 
     #[test]
-    fn modulation_fx_flags_are_opt_in_and_switch_the_d359_paths_on() {
+    fn mod_fx_laws_are_the_default_in_both_modes_and_the_legacy_flag_turns_them_off() {
+        for mut o in [FirmwareOptions::default(), FirmwareOptions::firmware_all()] {
+            apply_legacy_flags(&mut o, &args(&[]));
+            assert!(o.fx.mod_fx_laws && !o.fx.pump_clock_law && !o.fx.chorus_ext40);
+            apply_legacy_flags(&mut o, &args(&["--legacy-mod-fx-laws"]));
+            assert!(!o.fx.mod_fx_laws);
+            // the old opt-in spelling switches them back on; the other two paths stay opt-in (D365)
+            apply_legacy_flags(
+                &mut o,
+                &args(&["--mod-fx-laws", "--pump-clock-law", "--chorus-ext40"]),
+            );
+            assert!(o.fx.mod_fx_laws && o.fx.pump_clock_law && o.fx.chorus_ext40);
+        }
+        // with `--legacy-fx-ports` (which resets the port set) the opt-out still lands
         let mut o = FirmwareOptions::default();
-        apply_legacy_flags(&mut o, &args(&[]));
-        assert!(!o.fx.mod_fx_laws && !o.fx.pump_clock_law && !o.fx.chorus_ext40);
         apply_legacy_flags(
             &mut o,
-            &args(&["--mod-fx-laws", "--pump-clock-law", "--chorus-ext40"]),
+            &args(&["--legacy-fx-ports", "--legacy-mod-fx-laws"]),
         );
-        assert!(o.fx.mod_fx_laws && o.fx.pump_clock_law && o.fx.chorus_ext40);
+        assert!(!o.fx.mod_fx_laws);
     }
 
     #[test]
-    fn kick_flags_are_opt_in_and_switch_the_d340_options_on() {
-        let mut o = FirmwareOptions::default();
-        apply_legacy_flags(&mut o, &args(&[]));
-        assert!(!o.synth_ladder_rate && !o.synth_osc_pre_filter);
-        apply_legacy_flags(
-            &mut o,
-            &args(&["--synth-ladder-rate", "--synth-osc-pre-filter"]),
-        );
-        assert!(o.synth_ladder_rate && o.synth_osc_pre_filter);
+    fn legacy_kick_flags_turn_the_d363_defaults_off_in_both_modes() {
+        for mut o in [FirmwareOptions::default(), FirmwareOptions::firmware_all()] {
+            apply_legacy_flags(&mut o, &args(&[]));
+            assert!(o.synth_ladder_rate && o.synth_osc_pre_filter);
+            apply_legacy_flags(&mut o, &args(&["--legacy-synth-ladder-rate"]));
+            assert!(!o.synth_ladder_rate && o.synth_osc_pre_filter);
+            apply_legacy_flags(&mut o, &args(&["--legacy-synth-osc-pre-filter"]));
+            assert!(!o.synth_osc_pre_filter);
+            // the old opt-in spellings switch them back on
+            apply_legacy_flags(
+                &mut o,
+                &args(&["--synth-ladder-rate", "--synth-osc-pre-filter"]),
+            );
+            assert!(o.synth_ladder_rate && o.synth_osc_pre_filter);
+        }
     }
 
     #[test]
