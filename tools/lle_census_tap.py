@@ -124,4 +124,5 @@ GROUP_ORDER = {
     ("pno-key", "route"): 1,
     ("sy-key", "sy"): 2,
     ("pno-key", "tap"): 3,
+    ("smp-key", "smp"): 4,
 }
