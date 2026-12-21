@@ -13,8 +13,8 @@
 //! linear interpolation here is a reasonable, unverified stand-in with no hardware or LLE
 //! measurement behind it yet (`docs/research/fm-banks-1-2.md` s9, D305).
 
-use super::voice::F_SY;
 use super::{fm_stage1, fm_stage2, FmInputs, FmState, FmTable};
+use crate::synth::fw_cutoff_env::FW_STAGE_RATE_HZ;
 
 /// Native-rate samples buffered ahead of the read cursor. Four [`fm_stage1`] / [`fm_stage2`]
 /// samples land at once; `16` keeps two blocks of slack at host rates far from [`STAGE_RATE`]
@@ -34,7 +34,7 @@ const MIN_HOST_RATE: f32 = 1.0;
 /// `2^32`, so `p0 = f / F_SY` advances by `0.5 * f / F_SY` cycles per sample, giving `f` Hz at
 /// `2 * F_SY`). Re-measured against the LLE on `Synth Clarinet` (261.8 Hz, native 261.6 Hz):
 /// `docs/research/lle-synth-fm-wavetable-gaps.md` s6.
-pub const STAGE_RATE: f64 = 2.0 * F_SY;
+pub const STAGE_RATE: f64 = FW_STAGE_RATE_HZ as f64;
 
 /// Per-voice phase state and resampler of an [`FmProgram`]. `Copy`, fixed size (no table), so it
 /// fits a polyphonic voice slot without allocating or blowing the voice's stack-footprint budget.

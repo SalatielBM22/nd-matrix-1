@@ -138,6 +138,8 @@ target/release/ns4 render-patch "$ENTRY" --note 60 --velocity 100 --frames 40000
 uv run python tools/compare_core_lle.py "$DIR/native_fw.wav" "$DIR/lle.wav" --core-off 0.5208 --lle-on 0.0625 --lle-off 0.5833 --f0 261.6256
 ```
 
+The "before" column is not a flag: set `STAGE_RATE` to `F_SY as f64` in `crates/nord-core/src/synth/fw_fm/stream.rs`, rebuild `ns4`, render, then restore it.
+
 `$ENTRY` is the `.ns4p` extracted from the bank; `$DIR` holds `FX`, `ORG`, `PNO` (`tools/ns4_dsp_images.py`, `tools/ns4_dsp_ldr.py --sram`) and `arm/bank0_{CODE,SRAM}.bin`. Peak frequencies: Hann FFT of 0.35 s from 0.2 s (LLE) and 0.14 s (native).
 
 ## Reproduce

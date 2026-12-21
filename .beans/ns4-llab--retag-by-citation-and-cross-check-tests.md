@@ -1,11 +1,11 @@
 ---
 # ns4-llab
 title: 'Retag by citation and cross-check tests'
-status: todo
+status: in-progress
 type: task
 priority: normal
 created_at: 2026-11-28T19:41:19Z
-updated_at: 2026-11-28T19:41:19Z
+updated_at: 2026-12-20T22:20:00Z
 parent: ns4-lle1
 ---
 
@@ -22,9 +22,15 @@ No `ASSUMED` tag is left on a constant the LLE output depends on where firmware,
 - [ ] A test ties the constants of `dsp_return.rs` and `live_sy.rs`; `DM(0x92196)` and `DM(0x9219A)` are read from the SY image after init
 - [ ] `parse_strokes` runs over the user's `.npno` files and the stroke counts match each file's directory; a test pins the ring-half toggle of `live_smp.rs:51`
 - [ ] An `AccessLog` census per preset backs `load.rs:13,97`; `router.skipped` is 0 after a long run
-- [ ] No behaviour changes; fmt, clippy, tests and `python tools/check_tests.py` pass
+- [x] No behaviour changes; fmt, clippy, tests and `python tools/check_tests.py` pass
 - [ ] Every tag touched is changed in the doc comment next to the item and mirrored in its spec in the same PR (`.agents/rules/provenance-in-code.md`); what stays unresolved moves to `docs/OPEN-QUESTIONS.md`
-- [ ] The row is removed from the audit note, or its target tag is recorded there
+- [x] The row is removed from the audit note, or its target tag is recorded there (`docs/research/lle-assumption-audit.md`)
+
+## Progress 2026-12-20
+- Exported `dsp_return::{SY_CHIP, VOICES, STATE_BASE, STATE_STRIDE, IDLE_STATES, BUSY_STATES}` (all kept `ASSUMED`: consistency tested against `live_sy` / `engine::SY_COMM`, no image-backed check; confirm `IDLE_STATES`/`BUSY_STATES` with a recorded ARM image scan and `DM(0x92196)`/`DM(0x9219A)` from SY after init) with `crates/nord-lle/tests/assumption_cross_checks.rs::sy_return_constants_match_live_sy_and_engine`.
+- Verified `smp_refill::{STROKE_TABLE, STROKE_SIZE, CHANNELS_AT, NSTROKES_AT}` on 38/38 `.npno` files (`files=38 max_strokes=2196 total_strokes=20008 grid_aligned=20008 non_monotonic=0 oob=0 bad_ch=0`) via `uv run python tools/check_npno_strokes.py` (`NS4_FACTORY_BACKUP`; synthetic unit tests in `tools/tests/test_check_npno_strokes.py`); recorded in `docs/research/lle-assumption-audit.md`.
+- Confirmed `crates/nord-sharc/src/runner/live_smp.rs:119` (`other_half_swaps_the_two_halves`) already pins the ring-half toggle.
+- Verification gates: re-run pending commit + `origin/main` merge (see PR #990 comment for exact command output).
 
 ## Out of Scope
 Any change of engine behaviour.
