@@ -88,6 +88,8 @@
 
 Engine to editor: `process()` publishes one `Telemetry` snapshot per block into `NdMatrix1Plugin::telemetry` (a lock-free `TelemetryCell`, re-attached to every rebuilt engine). The editor's `AudioHandle` reads the same cell, so the panel LEDs and ladders follow the engine, and `draw::light_held_keys` copies `Telemetry::held_notes` into `midi_active_keys`, so keys held by host MIDI (or the on-screen keybed) light on the keybed. Unit tests: `keys_the_engine_holds_light_up_in_the_editor`, `test_editor_keybed_note_reaches_process_output`.
 
+Repainting (D443): the frame tick still runs the egui pass, but tessellation, GL paint and buffer swap happen only when the shapes, textures or surface differ from what is on screen, and otherwise every 250 ms (`vendor/egui-baseview/src/repaint_filter.rs`). Test: `an_idle_editor_paints_only_on_the_heartbeat_and_a_change_paints_at_once`.
+
 Known limits: `fxx_filter_res` has host range 0..1 while the engine accepts 0..10; the synth GROUP copies, oscillator shape/wavetable/sample/FM selectors, dedicated filter/osc envelopes and pattern steps have no host parameter; KB zones and Aux KB layer LEDs are engine-only (`engine:` bindings) and dimmed.
 
 Status: tested headlessly (frame shape count, sink mapping, coverage, persistence, queue to `process()`). **Not verified in a host**: no DAW was available; see `docs/plugin-editor.md` for the smoke test.
