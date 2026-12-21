@@ -36,7 +36,7 @@ mod tests {
     }
 
     #[test]
-    fn the_flag_parses_and_is_off_by_default() {
+    fn the_flag_parses_and_is_unset_by_default() {
         assert_eq!(FirmwareOptions::default().organ_key_click, None);
         let o = FirmwareOptions::from_args(&args(&["--organ-key-click", "off"])).unwrap();
         assert_eq!(o.organ_key_click, Some(false));
