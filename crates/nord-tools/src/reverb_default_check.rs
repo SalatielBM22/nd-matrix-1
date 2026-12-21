@@ -1,11 +1,11 @@
-//! Measurements that pin the native firmware reverb to the firmware routine (D368): the same
+//! Measurements that pin the native firmware reverb to the firmware routine (D410): the same
 //! impulse goes through a `LayerFxChain` with the firmware reverb ports on (`--firmware-reverb`),
 //! through the engine FDN (the current default) and through the word-verified firmware oracle
 //! `FwReverbMulti` at the firmware rate, and the rows are compared (RT60 per band, first echo, wet/dry level, stereo
 //! width). Used by `reverb_default_ab` and the tests below; nothing here reads firmware bytes or
 //! audio files.
 //!
-//! The chain rate matches the reverb routine to the firmware frame rate (D368), so its times are
+//! The chain rate matches the reverb routine to the firmware frame rate (D410), so its times are
 //! real seconds like the oracle's at `FW_FS`.
 //!
 //! Reference for the firmware numbers: `docs/research/lle-reverb-compare.md` (PR #1000, impulse at
@@ -224,8 +224,8 @@ mod tests {
     }
 
     #[test]
-    fn the_default_chain_is_the_firmware_reverb_since_d368() {
-        // D368: owner decision 2026-12-21 (guard: 17-clip mean 3.480 to 3.512, sine_pluck +0.59,
+    fn the_default_chain_is_the_firmware_reverb_since_d410() {
+        // D410: owner decision 2026-12-21 (guard: 17-clip mean 3.481 to 3.514, sine_pluck +0.59,
         // no worse than the approved result); `--legacy-reverb` restores the engine FDN.
         let fx = LayerFxChain::new(HOST_FS as f32);
         assert!(fx.firmware_fx.reverb && fx.firmware_fx.reverb_mix);

@@ -873,7 +873,7 @@ impl FirmwareOptions {
             o.fx = FirmwareFx::PRE_PARITY;
         }
         if has("--legacy-reverb") || has("--engine-reverb") {
-            // D368: the engine FDN reverb of D22 and D173; every other port of the default stays
+            // D410: the engine FDN reverb of D22 and D173; every other port of the default stays
             // on, and it wins over `--firmware-reverb` / `--firmware-fx` given before it.
             o.fx.reverb = false;
             o.fx.reverb_mix = false;
@@ -1171,7 +1171,7 @@ impl FirmwareOptions {
             if self.legacy_pump {
                 c.firmware_fx.pump = false;
             }
-            // The reverb ports are on in the engine default since D368, so `--legacy-reverb`
+            // The reverb ports are on in the engine default since D410, so `--legacy-reverb`
             // (and `--legacy-all`, `--legacy-fx-ports`) have to switch them off too.
             for name in crate::fx::FX_PORT_NAMES {
                 if let Some(dst) = c.firmware_fx.port_mut(name) {
@@ -1581,7 +1581,7 @@ impl FirmwareOptions {
         let ports = self.fx.ports_on();
         let all_ports = crate::fx::FX_PORT_NAMES.len();
         if ports.len() == all_ports {
-            // every port is the default since D368, so "fx" names an option only when it is not
+            // every port is the default since D410, so "fx" names an option only when it is not
             if FirmwareFx::DEFAULT.ports_on().len() != all_ports {
                 parts.push("fx".into());
             }
@@ -1598,7 +1598,7 @@ impl FirmwareOptions {
                 .filter(|p| FirmwareFx::DEFAULT.port(p) && !self.fx.port(p))
                 .collect();
             if !off.is_empty() {
-                // `legacy-reverb` when only the D368 reverb ports are off, `legacy-fx-ports` when
+                // `legacy-reverb` when only the D410 reverb ports are off, `legacy-fx-ports` when
                 // only the D173 ports (and maybe those) are off, else `legacy-mod2` as before.
                 let pre = FirmwareFx::PRE_PARITY;
                 let only_reverb = off.iter().all(|p| p.starts_with("reverb"));
@@ -2734,7 +2734,7 @@ mod tests {
 
     #[test]
     fn legacy_reverb_restores_the_engine_fdn_and_the_firmware_reverb_is_the_default() {
-        // D368: the reverb ports are in the default; `--legacy-reverb` (alias `--engine-reverb`)
+        // D410: the reverb ports are in the default; `--legacy-reverb` (alias `--engine-reverb`)
         // restores the D173 set and wins over `--firmware-reverb` in either order.
         let mut e = Stage4Engine::new(48_000.0);
         assert!(e.fx_chains.iter().all(|c| c.firmware_fx.reverb));
@@ -2776,7 +2776,7 @@ mod tests {
         assert_eq!(
             o.summary(),
             "defaults",
-            "the reverb is a default since D368"
+            "the reverb is a default since D410"
         );
         o.apply_exact(&mut e);
         assert!(e

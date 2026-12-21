@@ -47,7 +47,7 @@ pub(super) fn chain(fw: bool, model: ReverbModel, variation: bool) -> LayerFxCha
         reverb: fw,
         ..FirmwareFx::OFF
     };
-    // the facts of these tests are per DSP frame; the rate match of the default (D368) scales
+    // the facts of these tests are per DSP frame; the rate match of the default (D410) scales
     // times by 1.106 and is tested in `tests_fw_reverb_rate.rs`
     fx.set_fx_rate_match(false);
     fx

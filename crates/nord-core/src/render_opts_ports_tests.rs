@@ -14,11 +14,11 @@ fn fx_ports_flag_selects_exactly_the_listed_ports() {
     assert_eq!(
         o.fx.ports_on().len(),
         8,
-        "the default has every port (D368)"
+        "the default has every port (D410)"
     );
     let s = o.summary();
-    assert_eq!(s, "defaults", "the reverb ports are defaults since D368");
-    // `--legacy-reverb` wins over a port list (D368), the PARITY ports are not options (D173).
+    assert_eq!(s, "defaults", "the reverb ports are defaults since D410");
+    // `--legacy-reverb` wins over a port list (D410), the PARITY ports are not options (D173).
     let o =
         FirmwareOptions::from_args(&args(&["--legacy-reverb", "--firmware-fx-ports", "reverb"]))
             .unwrap();
@@ -44,7 +44,7 @@ fn fx_ports_flag_selects_exactly_the_listed_ports() {
     assert_eq!(
         all.summary(),
         "defaults",
-        "every port is the default since D368"
+        "every port is the default since D410"
     );
 }
 
@@ -216,14 +216,14 @@ fn apply_to_and_apply_exact_switch_the_b3_processor_on_and_off() {
 fn fx_defaults_flag_is_opt_in_and_sets_the_firmware_words() {
     assert!(
         !FirmwareOptions::default().fx_defaults,
-        "the flag stays opt-in; its words are the engine default since D308 and D368"
+        "the flag stays opt-in; its words are the engine default since D308 and D410"
     );
     let o = FirmwareOptions::from_args(&args(&["--fx-defaults-firmware"])).unwrap();
     assert!(o.fx_defaults && o.summary().contains("fx-defaults"));
     let mut e = Stage4Engine::new(48_000.0);
     assert_eq!(e.fx_chains[0].delay_time_ms, 250.0);
     let before_rvb = e.fx_chains[0].reverb_mix;
-    assert!((before_rvb - 0.299213).abs() < 1e-5, "D368");
+    assert!((before_rvb - 0.299213).abs() < 1e-5, "D410");
     o.apply_to(&mut e);
     assert!(e
         .fx_chains
@@ -285,7 +285,7 @@ fn mod2_is_the_default_and_legacy_mod2_turns_it_off() {
 
 #[test]
 fn the_parity_ports_are_the_default_and_legacy_fx_ports_opts_out() {
-    // D173: every firmware FX port but the two reverb ports is on in a new engine; D368 adds the
+    // D173: every firmware FX port but the two reverb ports is on in a new engine; D410 adds the
     // reverb ports (the PARITY set is what `--legacy-reverb` restores).
     let e = Stage4Engine::new(48_000.0);
     assert!(e
@@ -297,7 +297,7 @@ fn the_parity_ports_are_the_default_and_legacy_fx_ports_opts_out() {
     assert_eq!(d.fx.ports_on().len(), 8);
     assert!(
         d.fx.reverb && d.fx.reverb_mix,
-        "the reverb ports are on (D368)"
+        "the reverb ports are on (D410)"
     );
     // The opt-out restores the amp and Mod 2 default of D163 to D170, in the options and the engine.
     let l = FirmwareOptions::from_args(&args(&["--legacy-fx-ports"])).unwrap();

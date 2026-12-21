@@ -1,12 +1,12 @@
 //! The firmware reverb routines (opt-in `FirmwareFx::reverb`) run at the DSP frame rate
-//! `F = 43,402.34 Hz` behind the rate match (D368): their delay lines are counted in DSP frames, so per host frame at 48 kHz every
+//! `F = 43,402.34 Hz` behind the rate match (D410): their delay lines are counted in DSP frames, so per host frame at 48 kHz every
 //! echo and the tail would come `48000 / F = 1.106` times early.
 
 use super::*;
 
 fn hall(rate_match: bool) -> LayerFxChain {
     let mut fx = LayerFxChain::new(48_000.0);
-    fx.firmware_fx.reverb = true; // opt-in until the default flips (D368)
+    fx.firmware_fx.reverb = true; // opt-in until the default flips (D410)
     fx.set_fx_rate_match(rate_match);
     fx.reverb_model = ReverbModel::Hall;
     fx.reverb_mix = 1.0;
@@ -48,22 +48,38 @@ fn legacy_fx_rate_keeps_the_per_host_frame_reverb_and_the_switch_toggles_both_co
 }
 
 #[test]
-fn the_rate_matched_spring_and_multi_routines_stay_finite() {
-    for (model, var) in [
-        (ReverbModel::Spring, false),
-        (ReverbModel::Spring, true),
-        (ReverbModel::Booth, true),
-        (ReverbModel::Cathedral, true),
-    ] {
-        let mut fx = hall(true);
-        fx.reverb_model = model;
-        fx.reverb_variation = var;
-        for k in 0..30_000 {
-            let [l, r] = fx.process_frame([f32::from(k == 0); 2]);
-            assert!(
-                l.is_finite() && r.is_finite() && l.abs() < 4.0,
-                "{model:?} {k}"
-            );
+fn the_rate_matched_routines_stay_finite_for_all_ten_types_and_every_colour() {
+    // 5 multi-tap models and Spring, each with and without the variation = the 12 `kRvbType`
+    // values 0 to 11; every `ReverbColor` of the routines
+    let models = [
+        ReverbModel::Spring,
+        ReverbModel::Booth,
+        ReverbModel::Room,
+        ReverbModel::Stage,
+        ReverbModel::Hall,
+        ReverbModel::Cathedral,
+    ];
+    let colours = [
+        ReverbColor::Normal,
+        ReverbColor::Dark,
+        ReverbColor::Bright,
+        ReverbColor::Chorale,
+    ];
+    for model in models {
+        for var in [false, true] {
+            for color in colours {
+                let mut fx = hall(true);
+                fx.reverb_model = model;
+                fx.reverb_variation = var;
+                fx.reverb_color = color;
+                for k in 0..20_000 {
+                    let [l, r] = fx.process_frame([f32::from(k == 0); 2]);
+                    assert!(
+                        l.is_finite() && r.is_finite() && l.abs() < 4.0 && r.abs() < 4.0,
+                        "{model:?} var {var} {color:?} frame {k}"
+                    );
+                }
+            }
         }
     }
 }

@@ -121,7 +121,7 @@ mod tests {
         g.merge_on(&FirmwareFx::DEFAULT);
         assert!(
             g.amp && g.pump && g.ports_on().len() == 8 && g.reverb,
-            "the default is ALL since D368 (PARITY from D173, PUMP D134)"
+            "the default is ALL since D410 (PARITY from D173, PUMP D134)"
         );
         let mut pre = FirmwareFx::OFF;
         pre.merge_on(&FirmwareFx::PRE_PARITY);

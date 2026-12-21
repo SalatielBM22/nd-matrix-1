@@ -311,7 +311,7 @@ mod tests {
             },
         );
 
-        // The firmware reverb (the default since D368) delays the layer output by the routine's
+        // The firmware reverb (the default since D410) delays the layer output by the routine's
         // 4 DSP frames and the rate converter, so a single 64-frame block can still be silent.
         let mut energy = 0.0f32;
         for _ in 0..8 {

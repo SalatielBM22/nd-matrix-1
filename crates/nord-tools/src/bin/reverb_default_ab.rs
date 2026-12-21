@@ -1,6 +1,6 @@
 //! `cargo run --release -p nord-tools --bin reverb_default_ab -- [--mix 0.299] [--listen-dir DIR]`
 //!
-//! Native firmware reverb (`--firmware-reverb`, D368) against the engine FDN (the default today)
+//! Native firmware reverb (`--firmware-reverb`, D410) against the engine FDN (the default today)
 //! and the firmware oracle, one row per type: T60 (whole and per octave band),
 //! first echo, wet level and stereo width of the impulse response. `--listen-dir` also writes
 //! an A/B pair of WAVs per type (`<type>_engine.wav`, `<type>_firmware.wav`: a held C major triad

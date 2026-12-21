@@ -184,7 +184,7 @@ mod tests {
         press(&mut low, 60);
         let (h, l) = (onset(&mut high), onset(&mut low));
         let delay = (LOW_TRIGGER_DELAY_SEC * 48_000.0).round() as usize;
-        // the default reverb is rate matched (D368): the 1.106 frame ratio moves the sample where
+        // the default reverb is rate matched (D410): the 1.106 frame ratio moves the sample where
         // the onset crosses the threshold by up to two frames with the trigger time
         assert!(l >= h + delay - 3, "high {h} low {l} delay {delay}");
         assert!(l <= h + delay + 8, "high {h} low {l} delay {delay}");

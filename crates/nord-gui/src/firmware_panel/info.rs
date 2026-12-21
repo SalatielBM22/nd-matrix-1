@@ -339,13 +339,13 @@ pub const FX_REVERB_MIX: SwitchInfo = sw(
     Mixed,
     "Reverb send and dry gains follow kRvbAmt (words VERIFIED, role EMPIRICAL); the network stays the engine's.",
 );
-/// Firmware FX port: reverb (on by default since D368; `--legacy-reverb` turns it off).
+/// Firmware FX port: reverb (on by default since D410; `--legacy-reverb` turns it off).
 pub const REVERB: SwitchInfo = sw(
     "FX",
     "--firmware-reverb",
     "Reverb",
     Mixed,
-    "Firmware reverb routines: Spring (types 0, 1) and multi-tap (types 2..11), run at the DSP frame rate, 4 frames latency; does its own dry/wet mix. On by default since D368; --legacy-reverb restores the engine FDN.",
+    "Firmware reverb routines: Spring (types 0, 1) and multi-tap (types 2..11), run at the DSP frame rate, 4 frames latency; does its own dry/wet mix. On by default since D410; --legacy-reverb restores the engine FDN.",
 );
 /// Firmware FX port: compressor.
 pub const FX_COMPRESSOR: SwitchInfo = sw(
