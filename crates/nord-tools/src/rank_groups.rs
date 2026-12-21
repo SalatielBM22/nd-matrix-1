@@ -202,6 +202,7 @@ mod tests {
         o.fx.compressor_row = true;
         o.fx.mod1_unit_calls = true;
         o.fx.lp24 = true;
+        o.fx.mod_fx_laws = true;
         o
     }
 
@@ -279,6 +280,7 @@ mod tests {
                 f.fx.compressor_row = false;
                 f.fx.mod1_unit_calls = false;
                 f.fx.lp24 = false;
+                f.fx.mod_fx_laws = false;
                 f
             },
             "the refinements are subgroups, not part of the group flip"
@@ -297,6 +299,7 @@ mod tests {
             FirmwareFx {
                 compressor_row: false,
                 lp24: false, // a subgroup too (D188, D325): the flip from `pre()` leaves it off
+                mod_fx_laws: false, // a subgroup too (D380): the flip from `pre()` leaves it off
                 ..FirmwareFx::PARITY
             }
         );

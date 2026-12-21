@@ -35,7 +35,13 @@ pub struct Scenario {
     /// down before the notes and up after their note-offs. `false` in every pinned scenario, so
     /// the default pins and fingerprints do not change.
     pub sustain: bool,
+    /// Note-on velocity (`lle_golden --velocity`, [`Scenario::with_velocity`]). Every pinned
+    /// scenario uses [`DEFAULT_VELOCITY`] (100).
+    pub velocity: u8,
 }
+
+/// Default note-on velocity for all golden scenarios.
+pub const DEFAULT_VELOCITY: u8 = 100;
 
 /// The stand-in sample the SAMPLE scenarios bind (any `.nsmp4` of the factory backup, extracted
 /// by hand into `DIR/arm/`; never committed, D20).
@@ -88,6 +94,7 @@ pub const SCENARIOS: [Scenario; 6] = [
         sample: None,
         piano: None,
         sustain: false,
+        velocity: DEFAULT_VELOCITY,
     },
     Scenario {
         name: "pno-key",
@@ -98,6 +105,7 @@ pub const SCENARIOS: [Scenario; 6] = [
         sample: None,
         piano: None,
         sustain: false,
+        velocity: DEFAULT_VELOCITY,
     },
     Scenario {
         name: "org-key",
@@ -108,6 +116,7 @@ pub const SCENARIOS: [Scenario; 6] = [
         sample: None,
         piano: None,
         sustain: false,
+        velocity: DEFAULT_VELOCITY,
     },
     Scenario {
         name: "fx-chain",
@@ -118,6 +127,7 @@ pub const SCENARIOS: [Scenario; 6] = [
         sample: None,
         piano: None,
         sustain: false,
+        velocity: DEFAULT_VELOCITY,
     },
     Scenario {
         name: "sy-key",
@@ -128,6 +138,7 @@ pub const SCENARIOS: [Scenario; 6] = [
         sample: Some(SAMPLE_FILE),
         piano: None,
         sustain: false,
+        velocity: DEFAULT_VELOCITY,
     },
     Scenario {
         name: "smp-key",
@@ -138,6 +149,7 @@ pub const SCENARIOS: [Scenario; 6] = [
         sample: None,
         piano: Some(PIANO_FILE),
         sustain: false,
+        velocity: DEFAULT_VELOCITY,
     },
 ];
 
@@ -160,6 +172,11 @@ impl Scenario {
         }
     }
 
+    /// This scenario with another note-on velocity (`lle_golden --velocity`).
+    pub fn with_velocity(&self, velocity: u8) -> Scenario {
+        Scenario { velocity, ..*self }
+    }
+
     /// `(tick, event)` in tick order for a run of `ticks` ticks: note on at `ticks / 8`, off at
     /// `5 * ticks / 8`, each following note one tick later. With `sustain` the pedal goes down
     /// (CC 64 = 127) at `ticks / 16` and up (CC 64 = 0) at `3 * ticks / 4`; the script is empty
@@ -174,7 +191,7 @@ impl Scenario {
                 LleEvent::NoteOn {
                     channel: 0,
                     note,
-                    velocity: 100,
+                    velocity: self.velocity,
                 },
             ));
             v.push((
@@ -329,32 +346,26 @@ mod tests {
     }
 
     #[test]
-    fn the_default_script_is_velocity_100_on_at_an_eighth_off_at_five_eighths() {
-        // the NS4_LLE_KEYS default-equivalence claim (`60:100:ticks/8:5*ticks/8`)
-        let sc = find("pno-key").unwrap().with_notes(&[60]);
-        let ev = sc.events(3000);
-        assert_eq!(ev.len(), 2);
-        assert_eq!(
-            ev[0],
-            (
-                375,
-                LleEvent::NoteOn {
-                    channel: 0,
-                    note: 60,
-                    velocity: 100
-                }
-            )
-        );
-        assert_eq!(
-            ev[1],
-            (
-                1875,
-                LleEvent::NoteOff {
-                    channel: 0,
-                    note: 60,
-                    velocity: 0
-                }
-            )
-        );
+    fn the_velocity_is_opt_in_and_defaults_to_100() {
+        assert!(SCENARIOS.iter().all(|s| s.velocity == DEFAULT_VELOCITY));
+        let base = find("smp-key").unwrap();
+        let e = base.with_velocity(32).events(800);
+        assert_eq!(e.len(), 2);
+        assert!(matches!(
+            e[0].1,
+            LleEvent::NoteOn {
+                note: 60,
+                velocity: 32,
+                ..
+            }
+        ));
+        assert!(matches!(
+            e[1].1,
+            LleEvent::NoteOff {
+                note: 60,
+                velocity: 0,
+                ..
+            }
+        ));
     }
 }

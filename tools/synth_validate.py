@@ -71,6 +71,17 @@ def variant_ag(var: dict[str, Any], p_table: str | None) -> dict[str, str]:
     return keys
 
 
+def parse_ag_extra(items: Sequence[str]) -> dict[str, str]:
+    """``--ag-extra key=value`` pairs for ``ag_synth`` (the AG counterpart of ``--extra``)."""
+    out: dict[str, str] = {}
+    for item in items:
+        key, sep, value = item.partition("=")
+        if not sep or not key:
+            raise ValueError(f"--ag-extra needs key=value, got {item!r}")
+        out[key] = value
+    return out
+
+
 def cut_wav(src: Path, start_s: float, end_s: float, dst: Path) -> Path:
     """Writes the ``start_s..end_s`` slice of a 16-bit WAV (cached)."""
     if dst.exists():
@@ -130,7 +141,7 @@ def run_ag(clip: dict[str, Any], args: argparse.Namespace, variants: list[dict])
     hw = cut_wav(src, t0, t1, work / "hw.wav")
     rows = []
     for var in variants:
-        keys = {**clip["ag"], **variant_ag(var, args.p_table)}
+        keys = {**clip["ag"], **variant_ag(var, args.p_table), **parse_ag_extra(args.ag_extra)}
         emu = work / f"emu_{var['label']}.wav"
         cmd = [str(Path(args.ag_synth).resolve()), str(emu)] + [f"{k}={v}" for k, v in keys.items()]
         subprocess.run(cmd, check=True, capture_output=True)
@@ -238,6 +249,13 @@ def build_parser() -> argparse.ArgumentParser:
         default=[],
         help="one extra ns4 render flag per use, appended to every Part A variant, "
         "written with '=' (--extra=--synth-ladder-rate)",
+    )
+    r.add_argument(
+        "--ag-extra",
+        action="append",
+        default=[],
+        help="one key=value for ag_synth per use, added to every AG clip variant "
+        "(--ag-extra ladder_rate=1 --ag-extra osc_pre_filter=1 measures the D363 default)",
     )
     r.add_argument("--out")
     s = sub.add_parser("summary", help="summarise a result JSON")

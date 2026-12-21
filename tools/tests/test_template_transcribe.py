@@ -117,3 +117,74 @@ def test_templates_roundtrip(tmp_path, templates):
     tt.save_templates(p, templates, lo=48)
     w, lo = tt.load_templates(p)
     assert lo == 48 and np.array_equal(w, templates)
+
+
+def test_config_defaults_are_the_organ_values_and_synth_is_wider():
+    assert tt.ORGAN.rel == tt.REL_THRESHOLD and tt.ORGAN.fmax == tt.FMAX and tt.ORGAN.nuisance == 0
+    assert tt.SYNTH.lo < tt.ORGAN.lo and tt.SYNTH.hi > tt.ORGAN.hi and tt.SYNTH.nuisance == 2
+    assert tt.PRESETS == {"organ": tt.ORGAN, "synth": tt.SYNTH}
+
+
+def test_resample_keeps_the_tone_frequency_and_length():
+    x = tone(69, 2.0)
+    y = tt.resample(x, SR, 16000)
+    assert len(y) == 32000
+    assert tt.resample(x, SR, SR) is x
+    mag, freqs = tt.spectrogram(y, 16000)
+    assert abs(freqs[int(np.argmax(mag[:, 10]))] - 440.0) < 12.0
+
+
+def test_whiten_flattens_a_tilted_spectrum_and_compress_lowers_the_peak_ratio():
+    mag = np.outer(np.linspace(10.0, 1.0, 200), np.ones(4))
+    mag[50] *= 5
+    flat = tt.prepare(mag, tt.Config(whiten=20))
+    assert flat[50, 0] / flat[150, 0] > 1.0  # the peak survives
+    assert abs(flat[100, 0] - flat[150, 0]) < abs(mag[100, 0] - mag[150, 0])
+    squeezed = tt.prepare(mag, tt.Config(compress=0.5))
+    assert squeezed[50, 0] / squeezed[150, 0] < mag[50, 0] / mag[150, 0]
+
+
+def test_nuisance_columns_are_unit_norm_and_not_notes():
+    freqs = np.linspace(0, 6000, 256)
+    cols = tt.nuisance_columns(freqs, 2)
+    assert cols.shape == (256, 2) and np.allclose(np.linalg.norm(cols, axis=0), 1.0)
+    cfg = tt.Config(lo=48, hi=72, nuisance=2)
+    ev = tt.template_events(48, 72)
+    w = tt.build_templates(render(ev, ev[-1]["offset_s"] + 0.5), SR, ev, cfg=cfg)
+    assert w.shape[1] == 25 + 2
+    noise = np.random.default_rng(0).normal(0, 0.3, 4 * SR)
+    doc = tt.transcribe(
+        noise + render([{"midi": 60, "onset_s": 0.5, "offset_s": 3.0}], 4.0), SR, w, 48, cfg
+    )
+    assert {e["midi"] for e in doc["events"]} <= {60, 72}  # noise does not become notes
+    assert any(e["midi"] == 60 for e in doc["events"])
+
+
+def test_body_window_limits_the_template_to_the_attack():
+    ev = tt.template_events(60, 60)
+    x = render(ev, ev[-1]["offset_s"] + 0.5)
+    x[int((ev[0]["onset_s"] + 0.6) * SR) :] *= 0.0  # the note dies after 0.6 s
+    full = tt.build_templates(x, SR, ev, settle_s=0.05)
+    short = tt.build_templates(x, SR, ev, settle_s=0.05, cfg=tt.Config(body_s=0.4))
+    assert np.allclose(np.linalg.norm(short, axis=0), 1.0)
+    assert float(full[:, 0] @ short[:, 0]) > 0.99  # same timbre, window only changes the mean
+
+
+def test_templates_roundtrip_keeps_config_and_rate(tmp_path, templates):
+    p = tmp_path / "t.npz"
+    cfg = tt.Config(lo=48, compress=0.7, nuisance=2)
+    tt.save_templates(p, templates, lo=48, cfg=cfg, sr=SR)
+    assert tt.load_config(p) == cfg and tt.load_rate(p) == SR
+    old = tmp_path / "old.npz"
+    np.savez(old, w=templates, lo=48)
+    assert tt.load_config(old) == tt.ORGAN and tt.load_rate(old) == 48000
+
+
+def test_resample_lets_a_44k_clip_use_48k_templates():
+    ev = tt.template_events(48, 72)
+    w = tt.build_templates(render(ev, ev[-1]["offset_s"] + 0.5), SR, ev)
+    sr44 = 44100
+    t = np.arange(3 * sr44) / sr44
+    x = sum(a * np.sin(2 * np.pi * 261.63 * (k + 1) * t) for k, a in enumerate(WEIGHTS))
+    doc = tt.transcribe(tt.resample(x, sr44, SR), SR, w, 48)
+    assert any(e["midi"] == 60 for e in doc["events"])

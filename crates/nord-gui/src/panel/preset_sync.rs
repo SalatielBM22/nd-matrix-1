@@ -58,6 +58,15 @@ impl Stage4PanelState {
                     };
                     *active = on;
                     *level = dec.level;
+                    // SAMPLE OPT follows the stored `kSmpDynamic` of the loaded layer (the engine
+                    // took it with the preset), see `Stage4PanelState::apply_program`.
+                    let idx = match id {
+                        LayerId::SynthB => 1,
+                        LayerId::SynthC => 2,
+                        _ => 0,
+                    };
+                    self.synth_ui.layers[idx].sample_dyn =
+                        dec.raw.map_or(0, |r| r.smp_dynamic.min(3));
                 }
                 if single.is_none() || single == Some(LayerId::SynthA) {
                     self.synth_osc_mode = s.layer_a.osc_mode;
@@ -75,6 +84,32 @@ mod tests {
     use nord_core::cbin::{PianoPresetDecoded, SynthPresetDecoded};
     use nord_core::organ::OrganModel;
     use nord_core::piano::PianoCategory;
+
+    #[test]
+    fn a_synth_preset_mirrors_its_stored_sample_dynamics_into_the_loaded_layers() {
+        use nord_core::cbin::synth_raw::SynthLayerRaw;
+        let raw = |v| {
+            Some(SynthLayerRaw {
+                smp_dynamic: v,
+                ..Default::default()
+            })
+        };
+        let mut d = SynthPresetDecoded::default();
+        d.layer_a.raw = raw(2);
+        d.layer_b.raw = raw(3);
+        let preset = SectionPreset::Synth(Box::new(d));
+        // a whole preset: every layer follows its own stored word, a layer without one is Natural
+        let mut p = Stage4PanelState::default();
+        p.synth_ui.layers[2].sample_dyn = 1;
+        p.apply_section_preset(&preset, None);
+        let dyns: Vec<u8> = p.synth_ui.layers.iter().map(|l| l.sample_dyn).collect();
+        assert_eq!(dyns, [2, 3, 0]);
+        // a single layer load takes layer A of the file into the chosen layer only
+        let mut p = Stage4PanelState::default();
+        p.apply_section_preset(&preset, Some(LayerId::SynthC));
+        let dyns: Vec<u8> = p.synth_ui.layers.iter().map(|l| l.sample_dyn).collect();
+        assert_eq!(dyns, [0, 0, 2]);
+    }
 
     #[test]
     fn organ_preset_sets_model_bars_and_layer_flags() {

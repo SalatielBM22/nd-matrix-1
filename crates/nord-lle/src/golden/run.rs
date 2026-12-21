@@ -108,6 +108,9 @@ pub fn run_engine(
     for w in super::keys_inject::late_warnings(&keys, ticks) {
         eprintln!("{}: {w}", sc.name);
     }
+    if let Some(w) = super::keys_inject::velocity_warning(&keys, sc.velocity) {
+        eprintln!("{}: {w}", sc.name);
+    }
     let scripted = super::keys_inject::replace(world.events(sc, ticks), &keys);
     let mut events = super::cc_inject::merge(scripted, &super::cc_inject::from_env()?)
         .into_iter()
@@ -158,7 +161,10 @@ pub fn run_engine(
         None => 0,
     };
     if let Ok(spec) = std::env::var("NS4_LLE_CORE_ALIAS") {
-        e.set_core_alias(&crate::core_alias::parse(&spec)?)?;
+        let opts = crate::core_alias::parse_opts(
+            &std::env::var("NS4_LLE_CORE_ALIAS_OPTS").unwrap_or_default(),
+        )?;
+        e.set_core_alias_opts(&crate::core_alias::parse(&spec)?, opts)?;
     }
     if let Ok(spec) = std::env::var("NS4_LLE_STRIP_TX") {
         e.set_strip_tx(&crate::strip_tx::parse(&spec)?)?;

@@ -81,7 +81,7 @@ pub struct SynthUi {
     pub pstick: [bool; 3],
     /// PSTICK/RNG bend range of each layer in semitones (manual p.28), `1..=12`. Read the focused
     /// layer's value with [`Self::pstick_range_now`].
-    pub pstick_range: [u8; 3],
+    pub pstick_range: [i8; 3],
     /// Fractional scroll points of the PSTICK/RNG list, kept between frames.
     pub(crate) range_acc: f32,
     /// SECTION EDIT is active (manual p.43): every edit reaches all three layers, like GROUP.
@@ -123,7 +123,7 @@ impl SynthUi {
             kb_hold: false,
             sustped: false,
             pstick: [true; 3],
-            pstick_range: [nord_core::engine::PSTICK_DEFAULT_RANGE; 3],
+            pstick_range: [nord_core::engine::PSTICK_DEFAULT_RANGE as i8; 3],
             range_acc: 0.0,
             section_edit: false,
             group_filter: Latch::default(),

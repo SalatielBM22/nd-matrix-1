@@ -88,17 +88,15 @@ impl SynthUi {
                     );
                 }
                 // CAT / SAMPLE: browse the opened backup's samples and queue the load. A normal
-                // load brings the sample preset (manual p.29); holding Waveform while turning is
-                // KEEP EDITS and leaves the layer's edits alone.
+                // load brings the sample preset (manual p.29) once the sample is decoded
+                // (`library/poll.rs`); holding Waveform while turning is KEEP EDITS and leaves the
+                // layer's edits alone (`LoadRequest::Sample::keep_edits`).
                 _ => {
                     let layer = self.focus.min(2);
-                    let queued = if dial == 1 {
-                        self.samples.turn_cat(layer, steps)
+                    if dial == 1 {
+                        self.samples.turn_cat(layer, steps);
                     } else {
-                        self.samples.turn_sample(layer, steps)
-                    };
-                    if queued && !self.keep_edits() {
-                        self.apply_sample_preset();
+                        self.samples.turn_sample(layer, steps);
                     }
                 }
             }

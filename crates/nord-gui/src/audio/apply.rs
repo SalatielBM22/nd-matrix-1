@@ -340,6 +340,7 @@ mod tests {
         let synth_sound = Arc::new(nord_core::synth::SynthSampleSound {
             name: "Test Sample".to_string(),
             zones: vec![],
+            style: None,
         });
         apply_audio_command(
             AudioCommand::LoadSynthSample {

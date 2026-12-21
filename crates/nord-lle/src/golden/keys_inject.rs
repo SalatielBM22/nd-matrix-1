@@ -97,6 +97,14 @@ pub fn late_warnings(keys: &[Key], ticks: u64) -> Vec<String> {
         .collect()
 }
 
+/// A warning when `NS4_LLE_KEYS` and the `--velocity` flag are both given: the key script carries
+/// its own velocities, so the scenario velocity (`scenario_velocity`) is not used for any note.
+pub fn velocity_warning(keys: &[Key], scenario_velocity: u8) -> Option<String> {
+    (!keys.is_empty() && scenario_velocity != super::scenario::DEFAULT_VELOCITY).then(|| {
+        format!("NS4_LLE_KEYS replaces the notes, so --velocity {scenario_velocity} is ignored")
+    })
+}
+
 /// `events` with every note on / off replaced by `keys` (channel 0), stable in tick order. An
 /// empty `keys` returns `events` unchanged (default off).
 pub fn replace(events: Vec<(u64, LleEvent)>, keys: &[Key]) -> Vec<(u64, LleEvent)> {
@@ -218,5 +226,32 @@ mod tests {
         assert_eq!(w.len(), 2, "{w:?}");
         assert!(w[0].contains("note 61") && w[1].contains("note 62"));
         assert!(late_warnings(&ks[..1], 3000).is_empty());
+    }
+
+    #[test]
+    fn the_default_script_is_velocity_100_on_at_an_eighth_off_at_five_eighths() {
+        // the documented default-equivalence claim: `60:100:ticks/8:5*ticks/8` is the scenario
+        let sc = crate::golden::scenario::find("smp-key")
+            .unwrap()
+            .with_notes(&[60]);
+        let base = sc.events(3000);
+        let keys = parse("60:100:375:1875").unwrap();
+        assert_eq!(replace(base.clone(), &keys), base);
+        assert_eq!(base.len(), 2);
+    }
+
+    #[test]
+    fn keys_win_over_the_velocity_flag_and_say_so() {
+        let sc = crate::golden::scenario::find("smp-key")
+            .unwrap()
+            .with_velocity(32);
+        let keys = parse("60:127:375:1875").unwrap();
+        let out = replace(sc.events(3000), &keys);
+        assert!(matches!(out[0].1, LleEvent::NoteOn { velocity: 127, .. }));
+        assert!(velocity_warning(&keys, sc.velocity)
+            .unwrap()
+            .contains("--velocity 32"));
+        assert!(velocity_warning(&keys, 100).is_none());
+        assert!(velocity_warning(&[], 32).is_none());
     }
 }
