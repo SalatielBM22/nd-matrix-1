@@ -44,7 +44,7 @@ cp target/fw_unpacked/bank0_CODE.bin target/fw_unpacked/bank0_SRAM.bin $D/arm/
 uv run --with unicorn --with capstone python tools/arm_screens.py boot target/fw_unpacked/bank0_CODE.bin target/fw_unpacked/bank0_SRAM.bin --out target/oled/state.bin
 uv run --with unicorn --with capstone python tools/arm_store.py store target/fw_unpacked/bank0_CODE.bin target/fw_unpacked/bank0_SRAM.bin --state target/oled/state.bin --name "Studio Grand" --out $D/arm/eeprom.bin
 uv run --with unicorn --with capstone python tools/arm_bulk_tables.py capture target/fw_unpacked/bank0_CODE.bin target/fw_unpacked/bank0_SRAM.bin --out target/bulk
-cp target/bulk/boot_log.jsonl $D/arm/
+cp target/bulk/boot_log.jsonl $D/            # lle_golden reads DIR/boot_log.jsonl, not DIR/arm/ (organ-level-lle-grid.md s2)
 # 4. factory programs (the .ns4b is a zip; download URL in AGENTS.md "Local reference data")
 python3 -I -c "
 import zipfile
@@ -96,6 +96,8 @@ Swell removed: native minus host DAC minus `SWELL_BOOT_DB` (4.1537, pedal 100 ag
 - Farfisa shows a possible native-over-firmware gap of about +9 to +10 dB (n = 2); B3 and Pipe operands here are not like-for-like.
 
 ## Follow-ups
+
+Update 2026-12-21: items 2 to 4 below were measured in [organ-level-lle-grid](organ-level-lle-grid.md) (Farfisa 10 programs, Pipe 4 sounding, percussion reader, Vox 7 programs: within 0.11 dB, not 0.05 dB on the whole grid); the `arm/boot_log.jsonl` path of step 3 above is `DIR/boot_log.jsonl`.
 
 1. Hardware clip: Vox single note, pedal at 127, amp off then on, with a recording-gain reference.
 2. Farfisa: why `--organ-level` is ignored on the Farfisa bus; more sounding Farfisa programs before any port.

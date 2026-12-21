@@ -79,7 +79,7 @@ impl Default for LayerFxParams {
             .with_unit(" ms"),
             delay_feedback: unit("Delay Feedback", 0.503937),
             delay_mix: unit("Delay Mix", 0.503937),
-            reverb_mix: unit("Reverb Mix", 0.15),
+            reverb_mix: unit("Reverb Mix", 38.0 / 127.0),
         }
     }
 }

@@ -103,7 +103,11 @@ mod tests {
                 value: 0.8
             }));
         }
-        assert_eq!(fx.chains[1].reverb_mix, 0.15, "Piano keeps its own chain");
+        assert_eq!(
+            fx.chains[1].reverb_mix,
+            38.0 / 127.0,
+            "Piano keeps its own chain"
+        );
     }
 
     #[test]
@@ -111,7 +115,7 @@ mod tests {
         let mut fx = FxUi::default();
         fx.chains[1].reverb_mix = 0.8;
         let e = fx.after_edit(1, Unit::Reverb);
-        assert_eq!(fx.chains[2].reverb_mix, 0.15);
+        assert_eq!(fx.chains[2].reverb_mix, 38.0 / 127.0);
         assert!(e.iter().all(|x| matches!(
             x,
             FxEdit::Float { slot: 1, .. }
