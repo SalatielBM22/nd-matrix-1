@@ -33,6 +33,11 @@ pub trait World {
     fn smp_flash(&self, _sc: &Scenario) -> Option<Vec<u8>> {
         None
     }
+    /// Whether the run adds the synth voice channel records of the tone chips to their output
+    /// (`golden::synth_tap`, `NS4_LLE_SYNTH_TAP`). Default off: pins and digests stay as they are.
+    fn synth_tap(&self) -> bool {
+        false
+    }
     /// Input of the run; the default is the scenario's own note script.
     fn events(&self, sc: &Scenario, ticks: u64) -> Vec<(u64, LleEvent)> {
         sc.events(ticks)
