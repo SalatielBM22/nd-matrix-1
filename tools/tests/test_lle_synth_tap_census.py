@@ -168,3 +168,26 @@ def test_a_native_wav_is_reused_only_for_the_same_renderer_and_backup(tmp_path):
     bk.write_text("another, older bank")
     assert not p.native_current(out, deps), "same name, different backup"
     assert not p.native_current(out, [ns4, tmp_path / "missing"])
+
+
+def test_a_failed_native_render_leaves_no_stale_wav_or_stamp(tmp_path):
+    import sys
+
+    ns4, out = tmp_path / "ns4", tmp_path / "n.wav"
+    ns4.write_text("x")
+    out.write_text("old audio")
+    out.with_suffix(".src").write_text(p.native_stamp([ns4]))
+    assert p.native_current(out, [ns4])
+    assert not p.render_native([sys.executable, "-c", "raise SystemExit(3)"], out, [ns4])
+    assert not out.exists() and not out.with_suffix(".src").exists()
+    assert not p.native_current(out, [ns4])
+
+
+def test_a_good_native_render_writes_the_wav_then_the_stamp(tmp_path):
+    import sys
+
+    ns4, out = tmp_path / "ns4", tmp_path / "n.wav"
+    ns4.write_text("x")
+    code = f"open({str(out)!r}, 'w').write('new')"
+    assert p.render_native([sys.executable, "-c", code], out, [ns4])
+    assert out.read_text() == "new" and p.native_current(out, [ns4])

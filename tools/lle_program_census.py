@@ -175,6 +175,20 @@ def native_current(out: Path, deps: list[Path]) -> bool:
     return stamp.read_text() == native_stamp(deps)
 
 
+def render_native(cmd: list[str], out: Path, deps: list[Path]) -> bool:
+    """Runs the native render. The old WAV and its stamp are removed first, and the stamp is
+    written only when the renderer exits 0 and wrote the WAV, so a failed render never leaves
+    stale audio that looks current."""
+    out.unlink(missing_ok=True)
+    out.with_suffix(".src").unlink(missing_ok=True)
+    cp = subprocess.run(cmd, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if cp.returncode != 0 or not out.exists():
+        out.unlink(missing_ok=True)
+        return False
+    out.with_suffix(".src").write_text(native_stamp(deps))
+    return True
+
+
 def run_program(args: argparse.Namespace, prog: dict) -> None:
     import make_program_eeprom as mpe
 
@@ -214,10 +228,7 @@ def run_program(args: argparse.Namespace, prog: dict) -> None:
         if native_current(out, deps):
             continue
         cmd = c.native_render_command(args.bin, lane, args.backup, out, flags)
-        out.with_suffix(".src").unlink(missing_ok=True)
-        subprocess.run(cmd, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        if out.exists():
-            out.with_suffix(".src").write_text(native_stamp(deps))
+        render_native(cmd, out, deps)
     for _, tag in jobs:
         (world / f"done_{tag}").write_text("ok\n")
 
