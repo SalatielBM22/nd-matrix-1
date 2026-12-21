@@ -78,6 +78,20 @@ uv run python tools/lle_silent_causes.py classify --census W/census.csv --progra
   --probe W/probe.csv --probe-mc W/probe_mc.csv --out docs/research/data/lle-silent-causes.csv --ns4 $N/ns4
 ```
 
+## 6. Update: the 41 `sample_bc` programs (D400)
+
+Opt-in `tools/lle_sy_layers_census.py` (`sy-key`, `NS4_LLE_SY_LAYERS=1`, boot log captured per program) plays all 41 rows with `primary = sample_bc`: 41 of 41 have a host signal and a comparison with the native render at note 60; the flag moves the host for 39 (Americana II and J3 Split Special do not, cause open). Stand-in sample on every Sample layer, no piano: presence only ([lle-sy-layers-census](lle-sy-layers-census.md), [data](data/lle-sy-layers-census.csv)). EMPIRICAL.
+
+| Primary cause | Programs | In the plain census | After the opt-in configs |
+|---|---|---|---|
+| `synth_tap` | 187 | silent | audible with the synth tap (#1024, open PR; not counted here) |
+| `piano` | 93 | silent | `smp` config (#1026, open PR; not counted here) |
+| `sample_bc` | 41 | silent | **all 41 compare** with this config (31 piano-free, 10 with a piano layer the LLE run lacks) |
+| `scenario` | 28 | silent | `sy-key` with the stand-in (#1026, open PR; not counted here) |
+| `synth` | 2 | silent | still silent (Ghost Melody, Memory Glitch) |
+
+Of the 351, with this PR alone 310 stay silent in every merged config (the 41 are measurable behind the flag; the plain `lle_program_census.py` still reports 351). If #1024 and #1026 land as described, 351 - 41 - 187 - 93 - 28 = 2 stay silent. The reasons the rest of the 41 are not parity: one stand-in sample for every layer, no piano, the harness FX chain, no hardware recording.
+
 ## Implications
 
 - The plain census over-counts LLE holes. Wiring the synth tap into the golden harness converts 187 silent rows into rows with a number, the single biggest change available to the census; no firmware change is needed.
