@@ -26,6 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # `python -I` drops th
 import audio_notes  # noqa: E402
 import key_calibrate  # noqa: E402
 import key_frames  # noqa: E402
+import key_hands  # noqa: E402
 import key_press  # noqa: E402
 import key_support  # noqa: E402
 import key_truth  # noqa: E402
@@ -254,7 +255,30 @@ def variant_press(
     return out
 
 
+def variant_hands(ctx: WindowContext) -> list[dict[str, Any]]:
+    """Onset-window support with MediaPipe fingertips read from ``key_hands.py dump`` output."""
+    path = ctx.cache_path().with_name(f"{ctx.window.id}_hands.json")
+    if not path.is_file():
+        raise FileNotFoundError(
+            f"{path}: run key_hands.py dump {ctx.window.id} in the mediapipe venv"
+        )
+    data = json.loads(path.read_text(encoding="utf-8"))
+    g = ctx.geometry
+    keys = key_vision.build_keys_geo(g)
+    frame_crop = tuple(data["crop"])
+    times = [f["t"] for f in data["frames"]]
+    cands = [
+        key_hands.frame_candidates(f["hands"], frame_crop, g.crop, keys, g.black_bottom)
+        for f in data["frames"]
+    ]
+    events = ctx.audio_events()
+    support = key_support.onset_support(events, times, cands, ONSET_PAD_S, tolerance=1)
+    return _as_event_dicts(events, support, video_ref.VIDEO_SUPPORT_MIN)
+
+
 VARIANTS: dict[str, Variant] = {
+    "hands30_geo": variant_hands,
+    "hands30_auto": lambda ctx: variant_hands(ctx.with_auto()),
     "baseline_auto": lambda ctx: variant_baseline(ctx.with_auto(), legacy=False),
     "onset30_auto": lambda ctx: variant_onset(ctx.with_auto(), legacy=False),
     "press30_geo": variant_press,

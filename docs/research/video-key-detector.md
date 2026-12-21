@@ -83,3 +83,21 @@ The owner is considering agy/Gemini as a judge of pressed keys. Nothing was sent
 - Hands model (MediaPipe Hands) and new videos are deferred until the owner approves each file by name, source and size.
 - Fix `_WHITE_STEPS` in `key_vision.build_keys` once the confirmed lists above are regenerated.
 - Agree the event schema with `synth-template-transcribe` (s4.1) and wire the `sources` field.
+
+## 6. MediaPipe Hands trial (owner approved 2026-12-21; opt-in, isolated)
+
+Before any download. Package: `mediapipe` 1.5.0 from PyPI (`mediapipe-1.5.0-py3-none-win_amd64.whl`, 33,751,064 bytes, SHA-256 `7e259ee37ddbdfa3acf9f76f45d30ba366c78ac22c31093a0eeaaf05113eada7` as listed by PyPI, source `https://files.pythonhosted.org/packages/b3/e6/6dfe1e42762837831be891206f7a860acb5f6df56c0b911c03d58b6adcbf/mediapipe-1.5.0-py3-none-win_amd64.whl`). It requires absl-py, certifi, numpy, sounddevice, flatbuffers, opencv-contrib-python, matplotlib. Installed with `uv` only into `.reference/mediapipe-trial/venv` (git-ignored, never the project venv, never a repo dependency). The hand-landmark model file is named below once the package shows whether it ships one or needs a separate download (which would be written here, with URL and size, before fetching).
+
+The 1.5.0 wheel ships only the Tasks API and no model file (checked: no `.task`, `.tflite` or `.binarypb` in the installed package). Model to download: `hand_landmarker.task` (HandLandmarker, float16, version 1), source `https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task` (the URL of the official MediaPipe Hand Landmarker documentation), 7,819,105 bytes per the server header; saved to `.reference/mediapipe-trial/` and treated as untrusted data (loaded only as model bytes by MediaPipe, nothing from it executed). Installed versions: mediapipe 1.5.0, numpy 2.5.5, opencv-contrib-python 5.1.0.95.
+
+Result of the download: `hand_landmarker.task` is 7,819,105 bytes (equal to the server header), SHA-256 `fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1` (`sha256sum`, 2026-12-21). `pillow` was also installed into the same isolated venv (the repo tools import it). Nothing from the model file is executed; the project venv and `pyproject.toml` are unchanged.
+
+Method (VERIFIED, commands): `.reference/mediapipe-trial/venv/Scripts/python.exe -I tools/key_hands.py dump <window>` decodes the lower 45 % of the frame at 30 fps (`HandLandmarker`, video mode, 2 hands, confidence 0.3), writes the 21 landmarks per hand and frame as derived numbers to `.reference/key_cache/<window>_hands.json`; then `uv run python -I tools/key_eval.py hands30_geo` (preset geometry) or `hands30_auto` (calibrated) maps the five fingertip landmarks to keys and applies the same onset-window rule as `onset30` (30 fps, onset +-0.3 s, +-1 semitone, support >= 0.30). Only the fingertip source changes against `onset30_geo`.
+
+| Variant | confirmed events | tp (+-1) | precision +-1 | recall +-1 | precision / recall at 0 | keeps / rejects (+-1) |
+|---|---|---|---|---|---|---|
+| `onset30_geo` (RGB skin mask) | 32 | 22 | 0.688 | 0.379 | 0.656 / 0.362 | 0.759 / 0.412 |
+| `hands30_geo` (MediaPipe) | 31 | 27 | **0.871** | **0.466** | **0.806 / 0.431** | **0.931 / 0.765** |
+| `hands30_auto` | 31 | 27 | 0.871 | 0.466 | 0.806 / 0.431 | 0.931 / 0.765 |
+
+Per window (confirmed events / true, +-1): `z_arp_687` 25 / 22 against 19 / 16 for the skin mask; `z_run_410` 5 / 5 both; `p_melody_1652` 1 / 0 against 9 / 1 (13 audio events, one match: the landmarks reject the 12 wrong ones the skin mask let through). Hands found: `z_arp_687` 232 of 414 frames with two hands, 179 with one, 3 with none (fast passage, hands over the keys: the case the skin mask handles worst); `p_melody_1652` one hand in 403 of 420 frames (the second hand is often missed); onset error is unchanged (0.084 s against 0.09 to 0.10 s). Reading: the model wins on this set (+0.18 precision, +0.09 recall, 77 % of false events rejected against 41 %) and the gain is the fingertip source, not the rule. It stays opt-in because the set is small (58 notes, three windows, labels placed by eye with the same overlay) and because a second hand is missed in some frames; no default of `video_ref.py notes` changes.
