@@ -41,7 +41,7 @@ from lle_parity_lanes import ROUTE_ENV
 
 #: Stand-in sample bound for the `sy-key` scenario (`golden-audio.md` s13), a backup member.
 STAND_IN_SAMPLE = "Samp Lib/Accordion_Harm/Carina Accordion 1_PS 4.1.nsmp4"
-TICKS = {"pno-key": 12000, "sy-key": 12000}
+TICKS = {"pno-key": 12000, "sy-key": 12000, "smp-key": 6000}
 BANDS = ("sub", "low", "mid", "high", "air")
 FX_BLOCKS = ("amp_eq", "comp", "delay", "mod1", "mod2", "reverb")
 #: Chip dirs shared by symlink (read only); arm files and eeprom are per program.
@@ -309,7 +309,12 @@ def status_of(row: dict) -> str:
     return "lle_silent"
 
 
-GROUP_ORDER = {("pno-key", "plain"): 0, ("pno-key", "route"): 1, ("sy-key", "sy"): 2}
+GROUP_ORDER = {
+    ("pno-key", "plain"): 0,
+    ("pno-key", "route"): 1,
+    ("sy-key", "sy"): 2,
+    ("smp-key", "smp"): 3,
+}
 
 
 def rank_rows(rows: list[dict]) -> list[dict]:

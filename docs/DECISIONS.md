@@ -6,6 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [D395](#d395-the-opt-in-smp-census-config-routes-piano-and-sample-a-programs-by-their-layers-121-of-351-silent-programs-compare-the-analog-layer-of-two-programs-gets-no-key-word) | 2026-12-21 | 93 piano and 28 sample-A programs compare in the opt-in `smp` census config (`smp-key` with the program's own `.npno`, `sy-key`), scenario chosen by a tested rule; piano gap median +7.3 dB native minus LLE with the SMP tap stand-in; Ghost Melody and Memory Glitch: the analog layer gets no key word (cause inside `0xC01EC690` open) | proposed |
 | [D378](#d378-the-video-note-check-is-measured-per-video-geometry-comes-from-the-image-and-the-brightness-press-cue-stays-out) | 2026-12-21 | The video note check is measured; per-video geometry comes from the image; the brightness press cue stays out | proposed |
 | [D363](#d363-the-exact-ladder24-pole-and-the-025-oscillator-constant-ahead-of-the-filter-are-the-default-legacy-synth-ladder-rate-and-legacy-synth-osc-pre-filter-opt-out) | 2026-12-21 | The exact Ladder24 pole (D336) and the 0.25 oscillator constant ahead of the filter (D340) are the default; `--legacy-synth-ladder-rate` / `--legacy-synth-osc-pre-filter` opt out; owner approval after the Boxxx A/B/C listening test; the 5-band D22 mean is 0.233 worse (owner confirmed the exception), 384 programs clean | accepted (renumber on merge) |
 | [D351](#d351-b3-brightness-against-the-hardware-the-d225-default-is-further-on-chords-n-solo-and-closer-on-old-forest-no-change-the-owner-decides) | 2026-12-20 | Over the three B3 hardware clips the D225 default scores 4.37 against 3.55 for `--legacy-b3` (Chords n Solo +3.5, Old Forest -1.3, Palette +0.2); D225's hardware criterion was not met on Chords; no change | accepted (renumber on merge) |
@@ -3937,6 +3938,15 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** Only the register-level behaviour the simulator actually models is promoted; anything it ignores stays ASSUMED.
 - **Alternatives:** Tag the chain behaviour from the manual (rejected: no reproducible check).
 - **Impact:** Probe generator, committed dump, tests, doc tags only; `render_hash` unchanged.
+
+### D395. The opt-in `smp` census config routes piano and sample-A programs by their layers; 121 of 351 silent programs compare, the analog layer of two programs gets no key word
+- **Status:** proposed (renumber on merge; D395 was free on 2026-12-21).
+- **Decided by:** Claude, per D22; no default change, no native change.
+- **Context:** [lle-silent-programs](research/lle-silent-programs.md) (D375) left 93 piano and 28 sample-A programs silent because the plain census plays every program on `pno-key`, and 2 programs (Ghost Melody, Memory Glitch) silent even with the synth tap and the master clock.
+- **Decision:** add `tools/lle_smp_census.py`, an opt-in config (default off): `lle_census_routing.scenario_for` picks `smp-key` for a piano layer, `sy-key` for a Sample on synth layer A, else `pno-key`; the piano run binds the program's own `.npno` (named by the native loader's `Sounds:` line) with the SMP bus tap stand-in. Result in [lle-smp-census](research/lle-smp-census.md) and `docs/research/data/lle-smp-census.csv`: 93 of 93 piano and 28 of 28 sample-A programs compare; piano native minus LLE at the lane, median +7.3 dB (range -7.4 to +14.3); sample rows are presence only (one stand-in sample). Two programs: with a bound sample both sound through SY, the analog layer gets no key word `DM(0xC1DCC + slot)` and all eight voice channels stay zero; the test inside the synth key handler `0xC01EC690` is open (OQ83).
+- **Why:** the 121 rows were a census routing gap; one rule, tested, replaces a hand list. The earlier probe did not bind a sample, which hid that the two programs sound through SY.
+- **Alternatives:** wire the routing into `lle_program_census.py` as a default (rejected: changes the committed census and conflicts with the open tap config); report piano levels as parity (rejected: the SMP tap and the sample are stand-ins, ASSUMED).
+- **Impact:** two tools, tests, one data file, two columns in `lle-silent-causes.csv`; 230 of 351 silent programs remain (187 need the opt-in synth tap, 41 SY words 2 to 5, 2 the key-word gate); no golden digest, audio or default changes.
 
 ### D378. The video note check is measured; per-video geometry comes from the image; the brightness press cue stays out
 

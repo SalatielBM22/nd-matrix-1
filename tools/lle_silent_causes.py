@@ -37,7 +37,11 @@ import program_expect as pe
 
 #: Lanes of the LLE that a layer needs, and the gate each one is missing today.
 LANES = {
-    "synth": "voice record to host tap: silent even with `--synth-tap` and `--master-clock`",
+    "synth": (
+        "analog layer gets no key word from the synth key handler (`DM(0xC1DCC + slot)`): silent "
+        "even with `--synth-tap` and `--master-clock`; its sample layer A plays in `sy-key` "
+        "(`lle-smp-census.md` s5)"
+    ),
     "synth_tap": "audible only with opt-in `--synth-tap` (`lle_engine_run`, not `lle_golden`)",
     "sample": "SY sample lane silent even in `sy-key` (stand-in sample bound to every layer)",
     "sample_bc": "SY words 2 to 5 (layers B and C) are not routed to FX1 (ns4-jejc)",
@@ -50,7 +54,7 @@ PRIORITY = ("synth", "synth_tap", "sample", "sample_bc", "piano", "organ")
 SCENARIO_GATE = "plain `pno-key` is the wrong scenario: `sy-key` plays it with a stand-in sample"
 FIELDS = (
     "entry", "name", "layers", "key_sounding", "arp", "plain", "route", "sy", "probe_peak",
-    "probe_mc_peak", "missing", "primary", "gate",
+    "probe_mc_peak", "missing", "primary", "gate", "smp", "after",
 )  # fmt: skip
 #: Peak of the host buffer (full scale 1.0) above which a probe counts as audible.
 AUDIBLE_PEAK = 1e-6
@@ -155,6 +159,35 @@ def classify_row(
     }
 
 
+#: `after` value of a silent program that the opt-in `smp` census config (`lle_smp_census.py`)
+#: compares: `smp-key` for a piano, `sy-key` for a sample on layer A.
+SMP_COMPARED = "compared_smp"
+
+
+def read_smp(path: Path | None) -> dict[str, str]:
+    """`{entry: status}` of the `smp` census config CSV (`lle-smp-census.csv`)."""
+    if path is None or not path.exists():
+        return {}
+    with path.open(encoding="utf-8", newline="") as fh:
+        return {r["entry"]: r["status"] for r in csv.DictReader(fh)}
+
+
+def apply_smp(row: dict, smp: dict[str, str]) -> dict:
+    """`row` plus `smp` (status of the opt-in config) and `after` (the primary cause left).
+
+    Only the `piano` and `scenario` primaries are routed by that config; a program it compares
+    leaves the silent set, every other row keeps its primary.
+    """
+    status = smp.get(row["entry"], "")
+    done = row["primary"] in ("piano", "scenario") and status == "compared"
+    return {
+        **row,
+        "gate": LANES.get(row["primary"], row.get("gate", "")),
+        "smp": status,
+        "after": SMP_COMPARED if done else row["primary"],
+    }
+
+
 def read_status(census_csv: Path) -> dict[str, dict]:
     """`{entry: {config: status}}` from the census CSV (one row per scenario and config)."""
     out: dict[str, dict] = {}
@@ -188,6 +221,21 @@ def summarize(rows: list[dict]) -> dict:
     by_primary = Counter(r["primary"] for r in sil)
     by_lane = Counter(lane for r in sil for lane in r["missing"].split("+") if lane)
     return {"silent": len(sil), "primary": dict(by_primary), "lane": dict(by_lane)}
+
+
+def summarize_after(rows: list[dict]) -> dict:
+    """Silent programs by `after` cause (the silent set is the plain config's)."""
+    sil = [r for r in rows if r["plain"] != "compared"]
+    return {"silent": len(sil), "after": dict(Counter(r["after"] for r in sil))}
+
+
+def cmd_update(a: argparse.Namespace) -> int:  # pragma: no cover - thin CLI
+    smp = read_smp(a.smp)
+    with a.causes.open(encoding="utf-8", newline="") as fh:
+        rows = [apply_smp(r, smp) for r in csv.DictReader(fh)]
+    write_csv(rows, a.out)
+    print(json.dumps(summarize_after(rows), indent=1))
+    return 0
 
 
 def write_csv(rows: list[dict], out: Path) -> None:
@@ -282,6 +330,11 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - thin CLI
     c.add_argument("--out", type=Path, required=True)
     c.add_argument("--ns4", type=Path, required=True)
     c.set_defaults(fn=cmd_classify)
+    u = sub.add_parser("update", help="add the smp-config columns to a cause table")
+    u.add_argument("--causes", type=Path, required=True)
+    u.add_argument("--smp", type=Path, required=True)
+    u.add_argument("--out", type=Path, required=True)
+    u.set_defaults(fn=cmd_update)
     p = sub.add_parser("probe")
     p.add_argument("--census", type=Path, required=True)
     p.add_argument("--work", type=Path, required=True)

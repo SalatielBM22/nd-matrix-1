@@ -126,3 +126,35 @@ def test_master_clock_probe_serves_an_arp_synth_layer(monkeypatch):
     assert silent_tap["primary"] == "synth"
     served = c.classify_row("Program/Bank A/X.ns4p", prog(), st, 0.0, 0.01)
     assert (served["primary"], served["probe_mc_peak"]) == ("synth_tap", "0.01")
+
+
+def test_apply_smp_clears_only_the_piano_and_scenario_primaries_it_compares():
+    base = {"entry": "A.ns4p", "plain": "lle_silent"}
+    smp = {"A.ns4p": "compared", "B.ns4p": "lle_silent"}
+    assert c.apply_smp({**base, "primary": "piano"}, smp)["after"] == c.SMP_COMPARED
+    assert c.apply_smp({**base, "primary": "scenario"}, smp)["after"] == c.SMP_COMPARED
+    keep = c.apply_smp({**base, "primary": "synth_tap"}, smp)
+    assert (keep["after"], keep["smp"]) == ("synth_tap", "compared")
+    still = c.apply_smp({**base, "entry": "B.ns4p", "primary": "piano"}, smp)
+    assert still["after"] == "piano"
+    assert c.apply_smp({**base, "primary": "piano"}, {})["smp"] == ""
+
+
+def test_read_smp_and_summarize_after(tmp_path):
+    p = tmp_path / "s.csv"
+    p.write_text("entry,status\nA.ns4p,compared\n")
+    assert c.read_smp(p) == {"A.ns4p": "compared"}
+    assert c.read_smp(None) == {} and c.read_smp(tmp_path / "none.csv") == {}
+    rows = [
+        {"plain": "lle_silent", "after": "piano"},
+        {"plain": "lle_silent", "after": c.SMP_COMPARED},
+        {"plain": "compared", "after": "organ"},
+    ]
+    assert c.summarize_after(rows) == {"silent": 2, "after": {"piano": 1, c.SMP_COMPARED: 1}}
+
+
+def test_apply_smp_refreshes_the_gate_text_of_a_lane_primary_only():
+    base = {"entry": "A.ns4p", "plain": "lle_silent", "gate": "old"}
+    assert c.apply_smp({**base, "primary": "synth"}, {})["gate"] == c.LANES["synth"]
+    assert "key word" in c.LANES["synth"]
+    assert c.apply_smp({**base, "primary": "scenario"}, {})["gate"] == "old"
