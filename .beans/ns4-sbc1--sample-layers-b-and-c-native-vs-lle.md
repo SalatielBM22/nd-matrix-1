@@ -1,0 +1,28 @@
+---
+# ns4-sbc1
+title: 'Sample voice on layers B and C: native against the LLE'
+status: in-progress
+type: task
+priority: normal
+created_at: 2026-12-21T12:00:00Z
+updated_at: 2026-12-21T12:00:00Z
+parent: ns4-lle1
+---
+
+## Context
+Layers B and C with a Sample oscillator are audible in the LLE only through SY frame words 2..5 (`NS4_LLE_SY_LAYERS=1`, D310). The native core renders them with the same `SynthLayer` and mix law as layer A. No in-repo measurement compares a native B/C sample level with the LLE.
+
+## Higher Goal
+Make the native core match the firmware on every factory program, with the LLE as oracle (epic `ns4-lle1`).
+
+## Acceptance Criteria
+- [x] Native A/B/C path mapped and the differing points listed ([sample-layers-bc-lle-vs-core](../docs/research/sample-layers-bc-lle-vs-core.md)).
+- [x] Unit tests pin that B and C render bit-identical to A and follow `(v/127)^2` (`engine/tests_sample_layers.rs`).
+- [x] Measurement plan written with exact commands (note s4), OQ75 added.
+- [ ] Local session: run the plan with the program's own sample on A, B, C; offset equal within 1 dB, or add an opt-in per-layer constant and a decision.
+
+## Out of Scope
+Real-time, piano layer B, any default audio change.
+
+## Summary of Changes
+Research note, OQ75, ROADMAP line, three engine tests. No audio change.

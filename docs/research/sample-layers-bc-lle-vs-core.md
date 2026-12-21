@@ -1,0 +1,74 @@
+# Sample voice on layers B and C: native core against the LLE (repo evidence only)
+
+- **Checked:** 2026-12-21
+- **Sources:** code read in `crates/nord-core` (`engine/mix.rs`, `engine/midi_dispatch.rs`, `engine/preset_load.rs`, `engine/output_routing.rs`, `synth/mod.rs`, `synth_sample.rs`, `cbin/backup.rs`); committed notes [sample-sy-slots](sample-sy-slots.md) (data `data/sample-sy-slots.csv`), [lle-sy-layers-measured](lle-sy-layers-measured.md), [synth-layer-gain-native-vs-lle](synth-layer-gain-native-vs-lle.md), [synth-layer-level-law](synth-layer-level-law.md), [synth-e2e-oracle-vs-native](synth-e2e-oracle-vs-native.md), [lle-synth-voice-path](lle-synth-voice-path.md). Cloud session: no firmware, no `.reference/`, no factory bank, no `lle_engine_run`, no `lle_golden`. Per-sample presets (PR 977) and the FX1 gain path note (PR 982, `lle-synth-layer-gain-path.md`) were still open PRs when this was written and are not covered here; the layer law `(v/127)^2` is already in `main` code.
+- **Question:** Where can the native Sample voice on layer B or C differ from layer A, what in the repo says the LLE differs, and what can be pinned without firmware?
+
+Tags per `.agents/rules/provenance-in-code.md`: **VERIFIED** reproduced by a named test or command, **EMPIRICAL** measured in a recorded run, **ASSUMED** reading.
+
+## 1. Native path: one voice type, one law
+
+| Point | Native behaviour for A / B / C | Tag |
+|---|---|---|
+| Voice type, allocation | `synth_a`, `synth_b`, `synth_c` are three `SynthLayer::new(fs)` (`engine/mod.rs`); each owns its voices. No shared pool, so no cross-layer stealing. | VERIFIED (code read) |
+| Note routing | `layer_note_on` / `layer_note_off` call the same `note_on_with_gain` / `note_off` per layer (`engine/midi_dispatch.rs`). | VERIFIED (code read) |
+| Sample load | `load_synth_nsmp4_bytes(0..=2)` and `resolve_program_sounds` treat the three layers alike (`engine/program.rs`, `cbin/backup.rs`). | VERIFIED (code read) |
+| Program params | `apply_synth_layer(layer, ..)` fills the same fields from `layer_a/b/c`; cutoff morph and `synth_morph` are per-layer arrays (`engine/preset_load.rs`). | VERIFIED (code read) |
+| Sample start, loop, velocity zones, release, filter and envelope words | all inside `SynthLayer`, no layer index is read. | VERIFIED (code read: no `LayerId` in `synth/` or `synth_sample.rs`) |
+| Layer gain | `engine/mix.rs`: `_ => layer_gain(level, synth_layer_law)` for indices 4, 5, 6, i.e. `(v/127)^2` by default (D343). | VERIFIED (`layer_gain_matches_the_lle_fx1_ratios`, `sample_layer_gain_follows_the_squared_fader_on_every_layer`) |
+| Per-layer FX1 rack | `fx_chains[i]` and `layer_levels[i]` are per layer but start equal; the render is bit-identical across A/B/C with default racks. | VERIFIED (`sample_on_layer_b_and_c_renders_bit_identical_to_layer_a`) |
+| Output routing | `LAYER_SOURCE = [0,0,2,3,4,5,6]`: each synth layer is its own source; defaults send all three to Main. | VERIFIED (same test, Main L/R) |
+| Pan | none on any synth layer (firmware has none, PR 982 finding 3). | VERIFIED (`synth_layer_level_has_no_pan`, layer A only) |
+| Boot recall | no layer-specific recall path in native. | VERIFIED (code read) |
+
+Conclusion: the native core cannot differ between A, B and C for the same sample, program words and level, apart from data that differs per layer by design (the program's own words, the rack, the level).
+
+## 2. LLE side: where B and C do differ
+
+| Fact | Tag |
+|---|---|
+| The ARM gives the SY voice frame word `rec+0x33` = 2 x layer index (A 0, B 2, C 4); the default SY tap reads words 0 and 1 only, so six of seven programs with no sample on A are digitally silent there. | EMPIRICAL, [sample-sy-slots](sample-sy-slots.md) s1 (`data/sample-sy-slots.csv`: 7 programs, peak 0.05394 per voice with the `slots` tap) |
+| 111 of 384 programs have an enabled sample layer in scene I; 97 on A, 14 with none on A; 53 of the 97 also have one on B or C. | EMPIRICAL, `tools/sy_slot_census.py` run recorded in the same note |
+| With `NS4_LLE_SY_LAYERS=1` the Rust LLE gives host output for layers B and C (Glass Pad 0.002560, Pillow Fight 0.005228 peak); layer A is bit-identical on and off. | EMPIRICAL, [lle-sy-layers-measured](lle-sy-layers-measured.md) s2 (one run, stand-in sample) |
+| Levels against native for B and C programs are **not** a native error: the run lacked the program's own samples and piano layers, and the window was shorter than the pad attack. | EMPIRICAL, same note s3 |
+
+**There is no in-repo measurement of a native B or C Sample level or shape error against the LLE or hardware.** All B/C LLE runs used one stand-in sample for every layer, so they cannot separate a native error from the stand-in.
+
+## 3. Points that could differ and are not measured
+
+| # | Point | Status |
+|---|---|---|
+| 1 | Level of one real sample on B or C against A (the FX1 gain path may differ per layer; PR 982 measured layer A only) | open |
+| 2 | Voice allocation: native has three independent voice sets; the SY has a shared voice record array (`DM(0x92433)` is voice 0's word) | open: shared-pool stealing when layers B and C play together |
+| 3 | Per-layer FX1 gain and the constant 0.000421 on the B/C bus of three programs | open ([lle-sy-layers-measured](lle-sy-layers-measured.md) follow-up 3) |
+| 4 | Sample start, loop and release on B and C | open: the same SY code runs, no layer-specific data seen |
+| 5 | Velocity layers on B and C | open: the zone lookup is layer independent in native |
+| 6 | Boot recall of a program with a B-only sample | open: needs the flash mount ([ffs-mount](ffs-mount.md)) |
+
+## 4. Measurement plan for a local session (firmware present)
+
+Programs: `python tools/sy_slot_census.py --programs factory_programs/Program --ns4 target/release/ns4` lists the 14 programs with no sample on A and the 53 with B or C as well. Start with Pillow Fight (B, C), Glass Pad (B), Bell Strings (C), control Acoustic Guitar (A).
+
+```bash
+# LLE, flag on, own sample bound on every sample layer (flash mount for the program's own sample)
+NS4_LLE_SY_LAYERS=1 cargo run --release -p nord-tools --bin lle_engine_run -- --dir $D --ticks 12000 \
+  --note-on 312:60:100 --note-off 11000:60 --boot-log $D/boot_log.jsonl --volume 127 \
+  --sample $D/arm/sample.nsmp4 --wav lle_layer.wav
+# golden replay with the same flag (D350)
+NS4_LLE_SY_LAYERS=1 cargo run --release -p nord-tools --bin lle_golden -- <args as in lle-sy-layers-measured s2>
+# native, same program, one layer at a time (edit the scene mask) and all three
+cargo run --release -p nord-core --bin ns4 -- render-patch <backup.ns4b> "<program>" --note 60 --velocity 100 --out native.wav
+python tools/compare_core_lle.py native.wav lle_layer.wav
+```
+
+Compare per layer: peak and rms (dB), onset delay, release tail, with the same sample on A, B and C in turn (edit the program so only one layer sounds). The pass criterion is that the native-minus-LLE level offset is the same for A, B and C within 1 dB.
+
+## Implications
+
+- No native change: B and C share the voice path and law of A, now pinned by `engine/tests_sample_layers.rs`. Default audio unchanged.
+- Any native B/C correction must wait for the local measurement; the existing B/C runs cannot support it.
+
+## Follow-ups
+
+- Local session: section 4, with the program's own sample (not the stand-in) and piano layers bound. Tracked in OQ75 and bean `ns4-sbc1`.
+- If the offset differs between layers, add a per-layer constant behind an opt-in flag and decide with the owner (new D entry).
