@@ -36,9 +36,10 @@
 //! `docs/research/org-dsp-map.md`.
 #[path = "sharc_org/args.rs"]
 mod args;
+#[path = "sharc_org/sc57x_setup.rs"]
+mod sc57x_setup;
 
 use args::parse_args;
-use nord_sharc::core::periph::l2::{BASE as L2_BASE, BYTES as L2_BYTES};
 use nord_sharc::core::Core;
 use nord_sharc::runner::audio::{capture, wav_bytes};
 use nord_sharc::runner::msg;
@@ -70,33 +71,7 @@ fn run(args: &[String]) -> Result<String, String> {
         (core.rwatch, core.rwatch_len, core.watch_limit) = (lo, len, limit);
     }
     core.trace = None;
-    if let Some(c) = o.sc57x {
-        core.enable_sc57x(c);
-        for (addr, file) in &o.l2 {
-            let bytes = std::fs::read(file).map_err(|e| format!("{file}: {e}"))?;
-            let end = u64::from(*addr) + bytes.len() as u64;
-            let l2 = u64::from(L2_BASE)..u64::from(L2_BASE) + L2_BYTES as u64;
-            if !l2.contains(&u64::from(*addr)) || end > l2.end {
-                return Err(format!(
-                    "--l2 0x{addr:x}:{file}: {} bytes do not fit L2 (0x{L2_BASE:x}..0x{:x})",
-                    bytes.len(),
-                    l2.end
-                ));
-            }
-            if let Some(s) = core.sc57x() {
-                s.l2.load(*addr, &bytes);
-            }
-        }
-        core.sc57x_feed_spi2(&o.spi2_rx);
-        if o.sport_dma {
-            core.enable_sport_dma();
-        }
-        for (ch, words) in &o.sport_rx {
-            core.sc57x_sport_feed_rx(*ch, words);
-        }
-    } else if o.sport_dma || !o.l2.is_empty() || !o.sec_raise.is_empty() || !o.spi2_rx.is_empty() {
-        return Err("--l2, --sec-raise, --spi2-rx and --sport-dma need --sc57x".into());
-    }
+    sc57x_setup::apply(&mut core, &o)?;
     if let Some((name, st)) = &o.rx_irq {
         let v = core
             .vector_map()
@@ -265,12 +240,12 @@ fn main() -> ExitCode {
 mod tests {
     use super::*;
 
-    fn args(v: &[&str]) -> Vec<String> {
+    pub(super) fn args(v: &[&str]) -> Vec<String> {
         v.iter().map(|s| s.to_string()).collect()
     }
 
     /// Image whose code at 0x120000 is `DM(I0, M0) = 0` (Type 16b) followed by NOPs.
-    fn tiny_image(name: &str) -> String {
+    pub(super) fn tiny_image(name: &str) -> String {
         let path = std::env::temp_dir().join(name);
         let mut image = vec![0u8; 0x24_0000 + 32];
         for (k, p) in [0x9004u16, 0, 1, 1, 1].iter().enumerate() {
@@ -278,102 +253,6 @@ mod tests {
         }
         std::fs::write(&path, &image).unwrap();
         path.to_string_lossy().to_string()
-    }
-
-    #[test]
-    fn sport_dma_reports_the_words_a_transmit_channel_read_and_needs_sc57x() {
-        let img = tiny_image("nord_sharc_org_sport_test.bin");
-        let base = [
-            &img[..],
-            "--entry",
-            "0x120000",
-            "--boot",
-            "0",
-            "--idle-pc",
-            "0x120002",
-            "--set",
-            "I0=0xB00E2",
-            "--max-pass-steps",
-            "10",
-        ];
-        let mut a: Vec<&str> = base.to_vec();
-        a.push("--sport-dma");
-        assert!(run(&args(&a)).is_err(), "--sport-dma without --sc57x");
-        // SPORT2A (DMA4): two words of DM(0xB0010) of core 2 through the global byte view
-        a.extend([
-            "--sc57x",
-            "2",
-            "--pre",
-            "0xB0010=0x11",
-            "--pre",
-            "0xB0011=0x12",
-            "--pre",
-            "0x31022204=0x28AC0040",
-            "--pre",
-            "0x3102220C=2",
-            "--pre",
-            "0x31022210=4",
-            "--pre",
-            "0x31022208=0x221",
-        ]);
-        let text = run(&args(&a)).unwrap();
-        assert!(text.contains("sport 4 tx 2 words: 11 12"), "{text}");
-    }
-
-    #[test]
-    fn l2_images_must_fit_rx_irq_names_follow_the_core_and_sport_receive_shows_in_the_diff() {
-        let img = tiny_image("nord_sharc_org_sport2_test.bin");
-        let l2 = std::env::temp_dir().join("nord_sharc_org_l2_test.bin");
-        std::fs::write(&l2, [0u8; 8]).unwrap();
-        let base = [
-            &img[..],
-            "--entry",
-            "0x120000",
-            "--boot",
-            "0",
-            "--idle-pc",
-            "0x120002",
-            "--set",
-            "I0=0xB00E2",
-            "--max-pass-steps",
-            "10",
-            "--sc57x",
-            "1",
-        ];
-        let mut a: Vec<&str> = base.to_vec();
-        let spec = format!("0x200ffffc:{}", l2.to_string_lossy());
-        a.extend(["--l2", &spec]);
-        let e = run(&args(&a)).unwrap_err();
-        assert!(e.contains("do not fit L2"), "{e}");
-        // names resolve with the 2157x table once --sc57x is given
-        for name in ["TMZHI:1", "SECI:1"] {
-            let mut a: Vec<&str> = base.to_vec();
-            a.extend(["--rx-irq", name]);
-            let r = run(&args(&a));
-            assert!(
-                r.as_ref().err().is_none_or(|e| !e.contains("bad --rx-irq")),
-                "{name}: {r:?}"
-            );
-        }
-        // SPORT2B (channel 5) receive: two words into DM(0xB0010..) of core 1 through the global view
-        let mut a: Vec<&str> = base.to_vec();
-        a.extend([
-            "--sport-dma",
-            "--sport-rx",
-            "5:0x31,0x32",
-            "--diff",
-            "0xB0010:0xB0011",
-            "--pre",
-            "0x31022284=0x282C0040",
-            "--pre",
-            "0x3102228C=2",
-            "--pre",
-            "0x31022290=4",
-            "--pre",
-            "0x31022288=0x223",
-        ]);
-        let text = run(&args(&a)).unwrap();
-        assert!(text.contains("DM(0xb0010) +2: 31 32"), "{text}");
     }
 
     #[test]
@@ -464,3 +343,6 @@ mod tests {
         assert!(run(&args(&["no_such_file.bin"])).is_err());
     }
 }
+#[cfg(test)]
+#[path = "sharc_org/sport_tests.rs"]
+mod sport_tests;

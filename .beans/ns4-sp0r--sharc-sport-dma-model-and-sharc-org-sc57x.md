@@ -1,6 +1,6 @@
 ---
 title: SHARC SPORT audio DMA model and sharc-org --sc57x
-status: completed
+status: in-progress
 type: task
 ---
 

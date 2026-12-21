@@ -21,6 +21,7 @@ pub mod epchain;
 pub mod epdma;
 pub mod fir_accel;
 pub mod l2;
+mod l2bus;
 pub mod ringdma;
 pub mod sec;
 pub mod smpflash;

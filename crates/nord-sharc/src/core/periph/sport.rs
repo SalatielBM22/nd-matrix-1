@@ -8,9 +8,10 @@
 //!
 //! DMA addresses in `0x2800_0000..0x2900_0000` are the global byte view of both cores' data memory:
 //! `DM(w)` of core 1 is byte `0x2800_0000 + 4w` and of core 2 byte `0x2880_0000 + 4w` (word address
-//! `0x0A00_0000 + w` and `0x0A20_0000 + w`). VERIFIED for the PNO pair in
-//! `docs/research/oq36-pno-fx-transfer.md` (D353): the FX receive descriptors step by `0x800000`
-//! bytes between the two cores. [`global_to_dm`] maps such an address onto the memory of the core
+//! `0x0A00_0000 + w` and `0x0A20_0000 + w`). ASSUMED: `docs/research/oq36-pno-fx-transfer.md`
+//! (D353) records FX receive descriptors that step by `0x800000` bytes between the two cores, a
+//! firmware read with no reproducible command; the `0x2800_0000` base and the size of each
+//! window are not recorded. A run on a real bank (not done) would confirm them. [`global_to_dm`] maps such an address onto the memory of the core
 //! that owns the channel, or onto the other core's window address (served by the device store and
 //! the LLE core alias, D287) otherwise.
 //!
@@ -20,9 +21,9 @@ use super::dma::Port;
 use std::collections::VecDeque;
 use std::ops::Range;
 
-/// Global byte window of the two cores' data memory (VERIFIED, D353).
+/// Global byte window of the two cores' data memory (ASSUMED, see the module docs).
 pub const GLOBAL: Range<u32> = 0x2800_0000..0x2900_0000;
-/// Word address of `DM(0)` of core 1 and core 2 in the global word map.
+/// Word address of `DM(0)` of core 1 and core 2 in the global word map (ASSUMED, as [`GLOBAL`]).
 pub const CORE_BASE: [u32; 2] = [0x0A00_0000, 0x0A20_0000];
 /// Words of one core's data memory window.
 const WINDOW_WORDS: u32 = 0x20_0000;
@@ -46,7 +47,8 @@ impl Port for Sport {
 }
 
 /// Maps a global byte address onto the word address `Core::dm_read` takes for the core `own`
-/// (0 or 1): its own data memory becomes `DM(w)`, anything else the global word address.
+/// (0 or 1); `addr` must lie in [`GLOBAL`] (the only caller checks): its own data memory becomes
+/// `DM(w)`, the other core's window stays the global word address.
 pub fn global_to_dm(addr: u32, own: usize) -> u32 {
     let w = addr >> 2;
     let base = CORE_BASE[own.min(1)];
@@ -67,11 +69,6 @@ mod tests {
         assert_eq!(global_to_dm(0x2830_08C0, 0), 0xC_0230);
         assert_eq!(global_to_dm(0x28B0_08C0, 0), 0x0A2C_0230);
         assert_eq!(global_to_dm(0x28B0_08C0, 1), 0xC_0230);
-        assert_eq!(
-            global_to_dm(0x2000_4000, 0),
-            0x0800_1000,
-            "outside the window: a plain shift"
-        );
     }
 
     #[test]

@@ -1,13 +1,14 @@
 //! The ADSP-2157x peripheral set behind the data-memory window: SEC0, SPI2, descriptor-list DMA,
 //! TRU routing between channels, LP1 and L2 (see the module docs of `periph` and
 //! `docs/research/sharc-chip-identity.md`).
-use super::dma::{Channel, Events, Port};
+use super::dma::{Channel, Events};
 use super::l2::L2;
+use super::l2bus::{L2Bus, Lp1};
 use super::sec::Sec;
 use super::spi2::Spi2;
-use super::sport::{self, Sport};
+use super::sport::Sport;
 use super::Bus;
-use std::collections::{HashMap, VecDeque};
+use std::collections::HashMap;
 
 pub const SEC_VECTOR: u8 = 15;
 /// VERIFIED: `ADI_TRU0_BASE` and `REG_TRU0_SSR0` of CCES 2.12.1 `ADSP_21571.h`; the slave select registers
@@ -34,52 +35,6 @@ struct Slot {
     /// SEC source id of its done interrupt (`*_IRQn`).
     sec_id: u32,
     ch: Channel,
-}
-
-/// Word queues of the LP1 link port RX/TX DMA (DMA36).
-#[derive(Default)]
-pub struct Lp1 {
-    pub rx: VecDeque<u32>,
-    pub tx: Vec<u32>,
-}
-
-impl Port for Lp1 {
-    fn rx_pop(&mut self) -> Option<u32> {
-        self.rx.pop_front()
-    }
-    fn tx_push(&mut self, w: u32) {
-        self.tx.push(w);
-    }
-}
-
-struct L2Bus<'a> {
-    l2: &'a mut L2,
-    ext: &'a mut dyn Bus,
-    /// Core that owns the channel, for the global `0x28xxxxxx` byte view (`sport.rs`).
-    own: usize,
-    /// Translate the global `0x28xxxxxx` byte view (SPORT DMA only; off for SPI2 and LP1).
-    global: bool,
-}
-
-impl Bus for L2Bus<'_> {
-    fn read32(&mut self, a: u32) -> u32 {
-        if L2::contains(a) {
-            self.l2.read32(a)
-        } else if self.global && sport::GLOBAL.contains(&a) {
-            self.ext.read32(sport::global_to_dm(a, self.own))
-        } else {
-            self.ext.read32(a)
-        }
-    }
-    fn write32(&mut self, a: u32, v: u32) {
-        if L2::contains(a) {
-            self.l2.write32(a, v);
-        } else if self.global && sport::GLOBAL.contains(&a) {
-            self.ext.write32(sport::global_to_dm(a, self.own), v);
-        } else {
-            self.ext.write32(a, v);
-        }
-    }
 }
 
 /// The ADSP-2157x peripherals.
