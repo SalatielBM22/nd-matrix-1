@@ -43,6 +43,10 @@ fn configure(kv: &HashMap<String, String>) -> SynthLayer {
     s.filter_on = kv.get("filter").map(String::as_str) != Some("off");
     s.cutoff_hz = num(kv, "cutoff", 20_000.0);
     s.resonance = num(kv, "res", 0.0);
+    // D363 switches: off unless asked (`ladder_rate=1`, `osc_pre_filter=1`), so older AG records
+    // keep their render and the guard can measure the new default.
+    s.fw_ladder_rate = kv.get("ladder_rate").map(String::as_str) == Some("1");
+    s.fw_osc_pre_filter = kv.get("osc_pre_filter").map(String::as_str) == Some("1");
     s.filter_drive = 0.0;
     s.filter_env_amount = num(kv, "fenv_amt", 0.0) / 10.0;
     s.filter_env_dedicated = kv.contains_key("fenv_dec");
@@ -209,6 +213,9 @@ mod tests {
         assert_eq!(s.sustain_level, 0.0);
         assert_eq!(s.supersaw_detune, 1.0, "detune is clamped to 1");
         let d = configure(&kv(&[]));
+        assert!(!d.fw_ladder_rate && !d.fw_osc_pre_filter);
+        let on = configure(&kv(&[("ladder_rate", "1"), ("osc_pre_filter", "1")]));
+        assert!(on.fw_ladder_rate && on.fw_osc_pre_filter);
         assert!(matches!(d.waveform, VaWaveform::Saw));
         assert_eq!(d.sustain_level, 1.0);
         assert!(d.filter_on);
