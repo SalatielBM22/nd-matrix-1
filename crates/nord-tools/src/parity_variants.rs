@@ -47,6 +47,12 @@ pub const VARIANTS: &[Variant] = &[
         "MIXED",
     ),
     v(
+        "b3_percussion_envelope",
+        "organ",
+        &["--b3-percussion-envelope", "on"],
+        "MIXED",
+    ),
+    v(
         "farfisa_processor",
         "organ",
         &["--farfisa-processor", "on"],
