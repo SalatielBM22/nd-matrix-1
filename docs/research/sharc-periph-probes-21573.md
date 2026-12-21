@@ -26,7 +26,7 @@ Checked: 2026-12-21. Sources: `gen_periph_probe.py` `p4c` / `p6b`, the regenerat
 | Probe | Result |
 |---|---|
 | P4c single descriptor, `NDSIZE` 3, FLOW 0 | unit runs: dst words 0 and 1 copied, `ADDR_CUR` start + 8, `CFG` keeps `EN` (`0x221` / `0x223`), `DSCPTR_CUR` = descriptor + `0x10`; with `INT` in the descriptor `STAT` = `0x6001` |
-| P4c fetch size | `DSCPTR_CUR` = descriptor + `4 (1 + NDSIZE)` for `NDSIZE` 2, 3, 4; the poison fifth word reaches `XMOD` (8) only at `NDSIZE` 4, so a descriptor is `1 + NDSIZE` words, `next` first (matches `dma.rs`) |
+| P4c fetch size (read from the chained variants: `NDSIZE` 2 and 4 were run only chained, `single` only at `NDSIZE` 3; the fetch happens before the unit that does not run, so `DSCPTR_CUR` and `XMOD` are valid) | `DSCPTR_CUR` = descriptor + `4 (1 + NDSIZE)` for `NDSIZE` 2, 3, 4; the poison fifth word reaches `XMOD` (8) only at `NDSIZE` 4, so a descriptor is `1 + NDSIZE` words, `next` first (matches `dma.rs`) |
 | P4c chained (descriptor CFG carries the list flow) | the fetched unit does not run (`ADDR_CUR`, `XCNT_CUR` unchanged, `NDSIZE` 2 sets `STAT` `0x6201`): not understood, treated as a simulator limitation, not copied |
 | P6b peek-port analogue | `TWAIT` in the fetched descriptor is ignored (the unit already copied the old `ADDRSTART` word), and the RX unit did not overwrite the slot, so fetch-before-trigger timing is **not measured**; the model rule stays ASSUMED |
 
