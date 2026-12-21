@@ -102,3 +102,28 @@ def test_read_pno_ptrs_reads_six_words() -> None:
         struct.pack_into("<I", buf, (mod.PNO_PTR_BASE + i) * 4, val)
     ptrs = mod.read_pno_ptrs(bytes(buf))
     assert [ptrs[mod.PNO_PTR_BASE + i] for i in range(6)] == expected
+
+
+def _wrap_ldr_data_block(address: int, payload: bytes) -> bytes:
+    """Wrap `payload` in a 16-byte `ns4_dsp_ldr` DATA block with a valid XOR checksum."""
+    raw_hdr = struct.pack("<4I", mod.ns4_dsp_ldr.DATA, address, len(payload), 0)
+    chk = mod.ns4_dsp_ldr.header_checksum(raw_hdr)
+    hdr = struct.pack("<4I", mod.ns4_dsp_ldr.DATA | (chk << 24), address, len(payload), 0)
+    return hdr + payload
+
+
+def test_load_descriptors_skips_ldr_header_and_keeps_end_of_payload(tmp_path: Path) -> None:
+    # Put a 2D descriptor at payload offset +0x00 and a linear descriptor at the very end so any
+    # missing HEADER offset shifts addresses by 16 bytes AND drops the trailing descriptor.
+    desc_2d = struct.pack("<7I", 0x2000401C, 0x28AC0000, 0x04A64225, 2, 0xA0, 40, 0xFFFFFF64)
+    desc_lin = struct.pack("<4I", 0x2000402C, 0x28AC0320, 0x00044225, 20)
+    ldr_path = tmp_path / "synth.bin"
+    ldr_path.write_bytes(_wrap_ldr_data_block(0x20004000, desc_2d + desc_lin))
+
+    found_2d = mod.load_l2_descriptors(ldr_path)
+    assert len(found_2d) == 1
+    assert found_2d[0].at == 0x20004000
+    assert found_2d[0].addr == 0x28AC0000
+
+    found_lin = mod.load_linear_descriptors(ldr_path)
+    assert (0x2000401C, 0x28AC0320, 0x00044225, 20) in found_lin

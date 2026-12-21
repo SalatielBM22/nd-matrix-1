@@ -25,14 +25,21 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ns4_dsp_ldr  # noqa: E402
 
 # VERIFIED: ADSP-2157x global L1 byte-address map (docs/research/lle-fx-stage-install.md,
-# docs/research/pump-dsp-source.md). Core 1 base 0x28000000, core 2 base 0x28800000; DM word
-# offset = (addr & 0xFFFFF) // 4; MP alias word addr = byte_addr // 4.
+# docs/research/pump-dsp-source.md). Core 1 base 0x28000000, core 2 base 0x28800000; core-relative
+# DM word offset = (byte_addr - core_base) // 4 (matching `byte_to_core_dm`); MP alias word addr =
+# byte_addr // 4.
 CORE1_BASE = 0x2800_0000
 CORE2_BASE = 0x2880_0000
 CORE_SPAN = 0x0080_0000
+# EMPIRICAL: FX, PNO, and ORG LDR images place their SPORT DMA descriptor tables in the single L2
+# data block starting at 0x20004000 (332 to 844 B; `tools/ns4_dsp_ldr.py` output on
+# `dsp_image_{0_FX,1_PNO,2_ORG}.bin`). The upper bound 0x20010000 is an ASSUMED scan window below
+# the zero-fill L2 buffers (0x20010000 in FX, 0x20008000 in PNO).
 L2_DESC_MIN = 0x2000_0000
 L2_DESC_MAX = 0x2001_0000
-L2_DATA_KIND = 3
+# VERIFIED: LDR data block tag low 16 bits (`tools/ns4_dsp_ldr.py`, checked on all 24 core sections
+# of v1.66 FX, PNO, and ORG; docs/research/dsp-image-hunt.md 5.17).
+L2_DATA_KIND = ns4_dsp_ldr.DATA
 
 # VERIFIED: PNO core 1 pointer table DM(0xB0159..0xB015E) (docs/research/pno-full-pass.md,
 # docs/research/pump-clock-writer.md, live trace of core1_sram.bin via sharc-live --pno).
@@ -128,6 +135,12 @@ def parse_l2_descriptors(data: bytes, base_addr: int = 0x2000_4000) -> list[DmaD
     return descs
 
 
+def _block_payload(raw: bytes, block: ns4_dsp_ldr.Block) -> bytes:
+    """Return the payload bytes of an LDR data block, skipping its 16-byte header."""
+    start = block.offset + ns4_dsp_ldr.HEADER
+    return raw[start : start + block.count]
+
+
 def load_l2_descriptors(ldr_path: Path) -> list[DmaDesc]:
     """Read 2D L2 DMA descriptors from a local DSP `.bin` LDR image."""
     raw = ldr_path.read_bytes()
@@ -135,7 +148,7 @@ def load_l2_descriptors(ldr_path: Path) -> list[DmaDesc]:
     out: list[DmaDesc] = []
     for b in blocks:
         if L2_DESC_MIN <= b.address < L2_DESC_MAX and b.kind == L2_DATA_KIND:
-            payload = raw[b.offset : b.offset + b.count]
+            payload = _block_payload(raw, b)
             out.extend(parse_l2_descriptors(payload, b.address))
     return out
 
@@ -147,7 +160,7 @@ def load_linear_descriptors(ldr_path: Path) -> list[tuple[int, int, int, int]]:
     out: list[tuple[int, int, int, int]] = []
     for b in blocks:
         if L2_DESC_MIN <= b.address < L2_DESC_MAX and b.kind == L2_DATA_KIND:
-            payload = raw[b.offset : b.offset + b.count]
+            payload = _block_payload(raw, b)
             words = struct.unpack(f"<{len(payload) // 4}I", payload[: (len(payload) // 4) * 4])
             for i in range(len(words) - 3):
                 nxt, addr, cfg, xc = words[i : i + 4]
