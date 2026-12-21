@@ -47,6 +47,8 @@
 //!   --arm-peek ADDR[>OFF...][:COUNT]  prints ARM words after the run (pointer chain, `arm_peek.rs`)
 //!   --boot-log / --volume  replay the recorded boot DSP stream and inject a master volume
 //!            event (`boot.rs`); without them every program renders digital silence
+//!   --keep-boot-ports  opt-in (`NS4_LLE_BOOT_PORTS=1|true|yes`): capture real EMIFA DSP port
+//!            writes during `Arm0` boot recall without `--boot-log` (cannot combine with `--boot-log`)
 //!   --sample  binds one `.nsmp4` to every SAMPLE layer (A, B, C) of the recalled program and
 //!            feeds the SY ring with its stroke (`sample.rs`, the golden `sy-key` stand-in)
 //!   a fault in any run exits non-zero; data bytes (note, velocity) must be 0..=127
@@ -136,7 +138,29 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
     let arm: Box<dyn ArmHost> = match (&images.arm, a.no_arm) {
         (Some(im), false) => {
             let t = Instant::now();
-            let mut arm = Arm0::boot(&im.code, &im.sram, im.eeprom.as_deref())?;
+            // opt-in `NS4_LLE_FLASH_IMAGE=<.ns4b>`: the library is served as flash
+            // (`docs/research/lle-flash-reads.md`); unset, the boot is unchanged
+            let flash = nord_lle::library_flash::path_from_env();
+            let mut flash_err = None;
+            let env_boot_ports = std::env::var(nord_lle::boot_ports::BOOT_PORTS_ENV).ok();
+            let keep_boot_ports = a.boot.resolve_keep_boot_ports(env_boot_ports.as_deref())?;
+            let mut arm = Arm0::boot_with_options(
+                &im.code,
+                &im.sram,
+                im.eeprom.as_deref(),
+                keep_boot_ports,
+                |m| {
+                    if let Some(p) = &flash {
+                        match nord_lle::library_flash::install(m, p) {
+                            Ok(line) => eprintln!("{line}"),
+                            Err(e) => flash_err = Some(e),
+                        }
+                    }
+                },
+            )?;
+            if let Some(e) = flash_err {
+                return Err(format!("{}: {e}", nord_lle::library_flash::ENV));
+            }
             if let Some(b) = a.budget {
                 arm.set_tick_budget(b);
             }

@@ -112,10 +112,12 @@ pub struct FirmwareFx {
     /// (`docs/research/treble-excess-by-engine.md`). ASSUMED position. Only read with
     /// `compressor`. Not in `FX_PORT_NAMES`, not in `ALL`.
     pub compressor_first: bool,
-    /// Opt-in: verified Mod 1/2 law refinements across all 128 values and engine sample rates:
+    /// Verified Mod 1/2 law refinements across all 128 values and engine sample rates:
     /// SPIN `c[-17] = 0x21d2b` floor + phase/ramp scaling, ENS `c[6], c[7], c[10]` delay scaling,
     /// RM `c[-32]` 128-entry rate table, and A-WAH `c[-20] = (v / 256)^2` closed form.
-    /// Not in `FX_PORT_NAMES`, not in `ALL`, off by default.
+    /// On in [`Self::ALL`] and [`Self::PARITY`] since D380 (owner approval 2026-12-21; opt-in D314,
+    /// guard D367); `--legacy-mod-fx-laws`, `--legacy-fx-ports` and `--legacy-all` turn it off.
+    /// Not in `FX_PORT_NAMES`: it has its own opt-out.
     pub mod_fx_laws: bool,
     /// Opt-in (D316): the PUMP Master Clock word follows the firmware law end to end: the ARM sends
     /// `R1 = round(bpm * 2^40 / (960 F))` to PNO core 1 `DM(0xB016E)`, the PNO routine adds `R1 / 256` to
@@ -123,6 +125,11 @@ pub struct FirmwareFx {
     /// start; the engine stage no longer restarts the word when the sync turns on or off). Only read
     /// with `pump`. Not in `FX_PORT_NAMES`, not in `ALL`, off by default.
     pub pump_clock_law: bool,
+    /// Opt-in: the CHOR variation (Mod 2 type 5) runs on 40-bit extended-precision registers
+    /// (`fw_chorus5x`), which the firmware has and the f32 port lacks; null against the live
+    /// oracle -90 dB (f32) to the value in `docs/research/fx-chor5-ext40.md`. Only read with
+    /// `mod2`. Not in `FX_PORT_NAMES`, not in `ALL`, off by default.
+    pub chorus_ext40: bool,
 }
 
 impl Default for FirmwareFx {
@@ -172,6 +179,7 @@ impl FirmwareFx {
         compressor_first: false,
         mod_fx_laws: false,
         pump_clock_law: false,
+        chorus_ext40: false,
     };
 
     /// Every firmware port except the two reverb ports: delay laws and time, compressor, Mod 1,
@@ -203,8 +211,9 @@ impl FirmwareFx {
         compressor_row: true,
         mod1_unit_calls: false,
         compressor_first: false,
-        mod_fx_laws: false,
+        mod_fx_laws: true,
         pump_clock_law: false,
+        chorus_ext40: false,
     };
 }
 

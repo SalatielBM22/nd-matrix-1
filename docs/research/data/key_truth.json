@@ -1,0 +1,338 @@
+{
+ "schema": 1,
+ "note": "Hand-read truth for the video note detector (tools/key_truth.py). Derived numbers only: MIDI and seconds, no frame or video. Each window lists every note of its MIDI range in the time span. Pitches come from the Transkun events (piano_events_<video>.json) and each window was checked by frame inspection (hand posture at 5 to 8 sampled frames with a key overlay): a note is kept when a finger is on its key or within +-1 key at the onset; left-hand notes and notes whose finger could not be placed are outside the MIDI range. Onsets are read at 5 fps (+-0.2 s). Label noise is about one key and 0.2 s, so absolute precision and recall are bounded by it; the numbers compare detector variants on the same set.",
+ "windows": [
+  {
+   "id": "z_arp_687",
+   "video": "z0UQuhlwkWI",
+   "start_s": 687.2,
+   "end_s": 700.0,
+   "midi_range": [
+    60,
+    96
+   ],
+   "geometry": "ha88_overhead",
+   "basis": "right-hand arpeggio then chord stabs, (Transkun 687 to 700 s); fingers on 69/74/76/77 and 65 to 76 seen at 687.2 to 689.0, 692.7, 695.5 to 699.9",
+   "notes": [
+    {
+     "midi": 69,
+     "onset_s": 687.3,
+     "confidence": "high"
+    },
+    {
+     "midi": 74,
+     "onset_s": 687.33,
+     "confidence": "high"
+    },
+    {
+     "midi": 76,
+     "onset_s": 687.4,
+     "confidence": "high"
+    },
+    {
+     "midi": 77,
+     "onset_s": 687.46,
+     "confidence": "high"
+    },
+    {
+     "midi": 76,
+     "onset_s": 687.76,
+     "confidence": "high"
+    },
+    {
+     "midi": 74,
+     "onset_s": 688.11,
+     "confidence": "high"
+    },
+    {
+     "midi": 77,
+     "onset_s": 688.42,
+     "confidence": "high"
+    },
+    {
+     "midi": 76,
+     "onset_s": 688.75,
+     "confidence": "high"
+    },
+    {
+     "midi": 74,
+     "onset_s": 689.08,
+     "confidence": "high"
+    },
+    {
+     "midi": 69,
+     "onset_s": 689.42,
+     "confidence": "high"
+    },
+    {
+     "midi": 74,
+     "onset_s": 689.74,
+     "confidence": "high"
+    },
+    {
+     "midi": 77,
+     "onset_s": 690.08,
+     "confidence": "high"
+    },
+    {
+     "midi": 76,
+     "onset_s": 690.45,
+     "confidence": "high"
+    },
+    {
+     "midi": 74,
+     "onset_s": 690.77,
+     "confidence": "high"
+    },
+    {
+     "midi": 77,
+     "onset_s": 691.1,
+     "confidence": "high"
+    },
+    {
+     "midi": 76,
+     "onset_s": 691.45,
+     "confidence": "high"
+    },
+    {
+     "midi": 74,
+     "onset_s": 691.77,
+     "confidence": "high"
+    },
+    {
+     "midi": 69,
+     "onset_s": 692.13,
+     "confidence": "high"
+    },
+    {
+     "midi": 69,
+     "onset_s": 692.8,
+     "confidence": "medium"
+    },
+    {
+     "midi": 76,
+     "onset_s": 692.8,
+     "confidence": "medium"
+    },
+    {
+     "midi": 74,
+     "onset_s": 693.16,
+     "confidence": "medium"
+    },
+    {
+     "midi": 72,
+     "onset_s": 693.5,
+     "confidence": "medium"
+    },
+    {
+     "midi": 69,
+     "onset_s": 693.86,
+     "confidence": "medium"
+    },
+    {
+     "midi": 72,
+     "onset_s": 694.51,
+     "confidence": "medium"
+    },
+    {
+     "midi": 76,
+     "onset_s": 694.85,
+     "confidence": "medium"
+    },
+    {
+     "midi": 67,
+     "onset_s": 695.33,
+     "confidence": "medium"
+    },
+    {
+     "midi": 71,
+     "onset_s": 695.42,
+     "confidence": "medium"
+    },
+    {
+     "midi": 76,
+     "onset_s": 695.49,
+     "confidence": "medium"
+    },
+    {
+     "midi": 67,
+     "onset_s": 696.21,
+     "confidence": "medium"
+    },
+    {
+     "midi": 67,
+     "onset_s": 696.89,
+     "confidence": "medium"
+    },
+    {
+     "midi": 67,
+     "onset_s": 697.64,
+     "confidence": "medium"
+    },
+    {
+     "midi": 69,
+     "onset_s": 697.77,
+     "confidence": "medium"
+    },
+    {
+     "midi": 69,
+     "onset_s": 698.35,
+     "confidence": "medium"
+    },
+    {
+     "midi": 65,
+     "onset_s": 698.35,
+     "confidence": "medium"
+    },
+    {
+     "midi": 72,
+     "onset_s": 698.35,
+     "confidence": "medium"
+    },
+    {
+     "midi": 65,
+     "onset_s": 699.07,
+     "confidence": "medium"
+    },
+    {
+     "midi": 65,
+     "onset_s": 699.79,
+     "confidence": "medium"
+    }
+   ]
+  },
+  {
+   "id": "z_run_410",
+   "video": "z0UQuhlwkWI",
+   "start_s": 410.0,
+   "end_s": 412.3,
+   "midi_range": [
+    52,
+    80
+   ],
+   "geometry": "ha88_overhead",
+   "basis": "right-hand five-finger run, thumb on 55/58 then 62 to 63 seen at 409.8 to 412.0",
+   "notes": [
+    {
+     "midi": 55,
+     "onset_s": 410.1,
+     "confidence": "medium"
+    },
+    {
+     "midi": 58,
+     "onset_s": 410.5,
+     "confidence": "medium"
+    },
+    {
+     "midi": 60,
+     "onset_s": 410.8,
+     "confidence": "medium"
+    },
+    {
+     "midi": 63,
+     "onset_s": 411.1,
+     "confidence": "medium"
+    },
+    {
+     "midi": 62,
+     "onset_s": 411.6,
+     "confidence": "medium"
+    },
+    {
+     "midi": 58,
+     "onset_s": 412.1,
+     "confidence": "medium"
+    }
+   ]
+  },
+  {
+   "id": "p_melody_1652",
+   "video": "_zksT69H30c",
+   "start_s": 1652.2,
+   "end_s": 1665.2,
+   "midi_range": [
+    56,
+    84
+   ],
+   "geometry": "compact73_overhead",
+   "basis": "overhead scene, right hand fixed over 60 to 69, thumb near 71 at 1652.5; fingers on 60/62/64/66/69 seen at 1652.5 to 1664.9",
+   "notes": [
+    {
+     "midi": 71,
+     "onset_s": 1652.34,
+     "confidence": "medium"
+    },
+    {
+     "midi": 66,
+     "onset_s": 1653.69,
+     "confidence": "medium"
+    },
+    {
+     "midi": 64,
+     "onset_s": 1654.18,
+     "confidence": "medium"
+    },
+    {
+     "midi": 62,
+     "onset_s": 1657.36,
+     "confidence": "medium"
+    },
+    {
+     "midi": 69,
+     "onset_s": 1657.52,
+     "confidence": "medium"
+    },
+    {
+     "midi": 62,
+     "onset_s": 1658.82,
+     "confidence": "medium"
+    },
+    {
+     "midi": 60,
+     "onset_s": 1659.45,
+     "confidence": "medium"
+    },
+    {
+     "midi": 69,
+     "onset_s": 1660.66,
+     "confidence": "medium"
+    },
+    {
+     "midi": 64,
+     "onset_s": 1661.03,
+     "confidence": "medium"
+    },
+    {
+     "midi": 60,
+     "onset_s": 1661.12,
+     "confidence": "medium"
+    },
+    {
+     "midi": 60,
+     "onset_s": 1662.86,
+     "confidence": "medium"
+    },
+    {
+     "midi": 66,
+     "onset_s": 1663.51,
+     "confidence": "medium"
+    },
+    {
+     "midi": 62,
+     "onset_s": 1663.58,
+     "confidence": "medium"
+    },
+    {
+     "midi": 66,
+     "onset_s": 1664.49,
+     "confidence": "medium"
+    },
+    {
+     "midi": 64,
+     "onset_s": 1664.83,
+     "confidence": "medium"
+    }
+   ]
+  }
+ ]
+}

@@ -26,11 +26,18 @@
 //! --msg-script FILE   messages from a file, lines `PASS W1 W2` (`#` comments)
 //! --msg-base ADDR     base of word 1 (default 0xE0000, the channel strips)
 //! --rx-irq VEC:ST     start every pass by raising VEC (P4I on Core1) with SEC source id ST
+//! --sc57x CORE        ADSP-2157x peripherals (SEC0, SPI2, DMA, TRU, L2) for core 1 or 2
+//! --l2 ADDR:FILE      L2 image (with --sc57x)     --spi2-rx W,W  ARM master words for SPI2 before pass 0
+//! --sec-raise ID      raise SEC source ID before every pass (with --sc57x)
+//! --sport-rx CH:W,W   words queued on SPORT channel CH (0..7) for its receive DMA (with --sport-dma)
+//! --sport-dma         SPORT channels move one work unit per pass; report the words sent (D364)
 //! ```
 //! Used with the images of `python tools/ns4_dsp_ldr.py IMG --sram DIR`; see
 //! `docs/research/org-dsp-map.md`.
 #[path = "sharc_org/args.rs"]
 mod args;
+#[path = "sharc_org/sc57x_setup.rs"]
+mod sc57x_setup;
 
 use args::parse_args;
 use nord_sharc::core::Core;
@@ -43,7 +50,7 @@ use std::process::ExitCode;
 /// Runs the script and returns the text report.
 fn run(args: &[String]) -> Result<String, String> {
     let o = parse_args(args)?;
-    let cfg = o.cfg.ok_or("no pass configuration")?;
+    let mut cfg = o.cfg.ok_or("no pass configuration")?;
     let data = std::fs::read(&o.image).map_err(|e| format!("{}: {e}", o.image))?;
     let mut core = Core::new(&data);
     core.lenient = o.lenient;
@@ -64,6 +71,14 @@ fn run(args: &[String]) -> Result<String, String> {
         (core.rwatch, core.rwatch_len, core.watch_limit) = (lo, len, limit);
     }
     core.trace = None;
+    sc57x_setup::apply(&mut core, &o)?;
+    if let Some((name, st)) = &o.rx_irq {
+        let v = core
+            .vector_map()
+            .by_name(name)
+            .ok_or(format!("bad --rx-irq vector {name:?} for this core"))?;
+        cfg.irq = Some((v, *st));
+    }
     let mut out = String::new();
     if let Some(f) = run_steps(&mut core, o.boot) {
         return Err(format!("boot faulted: {}", pass::fault_text(&f)));
@@ -105,7 +120,23 @@ fn run(args: &[String]) -> Result<String, String> {
                 m.word1, m.word2, m.word2
             );
         }
-        let r = run_pass(&mut core, &cfg);
+        for id in &o.sec_raise {
+            core.sc57x_raise_source(*id);
+        }
+        let before = pass::snapshot(&mut core);
+        let mut r = run_pass(&mut core, &cfg);
+        if o.sport_dma {
+            core.sc57x_sport_clock();
+            for n in 0..8 {
+                let w = core.sc57x_sport_take_tx(n);
+                if !w.is_empty() {
+                    let head: Vec<String> = w.iter().take(8).map(|v| format!("{v:x}")).collect();
+                    let _ = writeln!(out, "  sport {n} tx {} words: {}", w.len(), head.join(" "));
+                }
+            }
+            // receive writes of the clock belong to this pass: diff against the pre-pass snapshot
+            r.changed = pass::diff(&mut core, &before);
+        }
         let end = match &r.end {
             PassEnd::Idle => "back in the poll loop".to_string(),
             PassEnd::StepLimit => "step limit".to_string(),
@@ -209,12 +240,12 @@ fn main() -> ExitCode {
 mod tests {
     use super::*;
 
-    fn args(v: &[&str]) -> Vec<String> {
+    pub(super) fn args(v: &[&str]) -> Vec<String> {
         v.iter().map(|s| s.to_string()).collect()
     }
 
     /// Image whose code at 0x120000 is `DM(I0, M0) = 0` (Type 16b) followed by NOPs.
-    fn tiny_image(name: &str) -> String {
+    pub(super) fn tiny_image(name: &str) -> String {
         let path = std::env::temp_dir().join(name);
         let mut image = vec![0u8; 0x24_0000 + 32];
         for (k, p) in [0x9004u16, 0, 1, 1, 1].iter().enumerate() {
@@ -312,3 +343,6 @@ mod tests {
         assert!(run(&args(&["no_such_file.bin"])).is_err());
     }
 }
+#[cfg(test)]
+#[path = "sharc_org/sport_tests.rs"]
+mod sport_tests;

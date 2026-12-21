@@ -313,7 +313,13 @@ impl LayerFxChain {
             }
         }
         self.fw_mod2_live = Mod2Live::Chorus;
-        self.fw_mod2.as_mut().map(|st| st.process_frame([l, r]))
+        let ext40 = self.firmware_fx.chorus_ext40;
+        self.fw_mod2.as_mut().map(|st| {
+            if st.ext40() != ext40 {
+                st.set_ext40(ext40); // only when the option changed, not every frame
+            }
+            st.process_frame([l, r])
+        })
     }
 
     /// Allocates every firmware Mod 1 / Mod 2 stage box once (the chorus, `PHAS`/`FLANG`/`ENS`/

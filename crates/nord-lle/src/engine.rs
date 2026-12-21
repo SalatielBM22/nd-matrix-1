@@ -112,6 +112,8 @@ pub struct LleEngine<A: ArmHost> {
     pub(crate) arm_series: Series,
     /// Core-alias links (from node, to node, window base), `core_alias.rs`; empty = off.
     pub(crate) core_alias: Vec<(usize, usize, u32)>,
+    /// Whether the links also mirror reads of the window ([`crate::core_alias::Opts`]).
+    pub(crate) core_alias_reads: bool,
     /// Strip transmits (from node, source DM word, to node, block), `strip_tx.rs`; empty = off.
     pub(crate) strip_tx: Vec<(usize, u32, usize, u32)>,
     /// Return feeds (node, ARM comm, core, DM words), `return_feed.rs`; empty = off.
@@ -188,6 +190,7 @@ impl<A: ArmHost> LleEngine<A> {
             handles: Vec::new(),
             arm_series: Series::default(),
             core_alias: Vec::new(),
+            core_alias_reads: false,
             strip_tx: Vec::new(),
             return_feed: Vec::new(),
         })

@@ -214,6 +214,12 @@ fn sync_fx_focus(idx: &ParamIndex, s: &mut Stage4PanelState) {
     }
     if let Some(v) = f("fxsel_mod1_type") {
         s.mod1_type = mod1_type(v.round() as i32);
+        // Ring Mod shows its own pitch parameter on the RATE knob.
+        if s.mod1_type == nord_core::fx::Mod1Type::RingMod {
+            if let Some(c) = f("fxsel_mod1_carrier") {
+                s.mod1_rate = c;
+            }
+        }
     }
     if let Some(v) = f("fxsel_mod2_type") {
         s.mod2_type = mod2_type(v.round() as i32);
@@ -345,6 +351,27 @@ mod tests {
         for m in [SynthOscMode::Fm, SynthOscMode::Sample] {
             assert_eq!(osc_mode(osc_mode_index(m) as i32), m);
         }
+    }
+
+    #[test]
+    fn the_rate_knob_shows_the_carrier_while_the_type_is_ring_mod() {
+        use crate::fx_selectors::carrier;
+        use nih_plug::prelude::EnumParam;
+        let mut p = crate::params::Stage4Params::default();
+        let mut s = Stage4PanelState {
+            fx_focus: 0,
+            ..Default::default()
+        };
+        let want = fx_focus_layer(s.fx_focus, s.fx_ui.piano_b) as usize;
+        p.layer_fx_selectors.layers[want - 1].mod1_carrier_hz = carrier("c", 1234.0);
+        sync_fx_focus(&ParamIndex::new(&p), &mut s);
+        assert!(
+            (s.mod1_rate - 4.0).abs() < 1e-3,
+            "an LFO type shows the rate"
+        );
+        p.layer_fx_selectors.layers[want - 1].mod1_type = EnumParam::new("t", Mod1Sel::RingMod);
+        sync_fx_focus(&ParamIndex::new(&p), &mut s);
+        assert!((s.mod1_rate - 1234.0).abs() < 0.5, "{}", s.mod1_rate);
     }
 
     #[test]

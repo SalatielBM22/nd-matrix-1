@@ -10,7 +10,7 @@
 //! | Stage input | Source | Status |
 //! |---|---|---|
 //! | `ratio`, `weights`, `gain` | P words `P[-32..-29]`, `P[-16..-9]`, `P[16..17]` of the type (`p_words.rs`) | VERIFIED (run) |
-//! | `arm[12]` | ARM words `DM(0xC1599 ..)` = `P[-257 ..= -246]` of the type's default captured wave (`synth-p-words.csv`) | VERIFIED (default wave); **open:** `FmVoice::select` does not yet update `arm[0]` for non-default `wave` (e.g. `Synth Clarinet` wave 2 reads `DM(0xC1599) = 2.0`, not `8.0`, D357) |
+//! | `arm[12]` | ARM words `DM(0xC1599 ..)` = `P[-257 ..= -246]` of the type's default captured wave (`synth-p-words.csv`) | VERIFIED (default wave); **open:** `FmVoice::select` does not yet update `arm[0]` for non-default `wave` (e.g. `Synth Clarinet` wave 2 reads `DM(0xC1599) = 2.0`, not `8.0`, D440) |
 //! | `p0` | `f / F_SY`, `f = 440 2^((midi - 69) / 12)` (0.0060277 at MIDI 60) | VERIFIED (note term `DM(0xC2716) = 0` gives 0.006028, run) |
 //! | `pos` (W) | `semi 2^24` clipped to `+-0x58000000` (`DM(0xC1478)`), `semi = midi - 60` (zero at MIDI 60; the DSP writes `DM(0xC2716) = (midi - 60) 2^24` from the controller word, run) | VERIFIED |
 //! | `x` | `P[-5]` (`DM(I2-5)`, same P-block indexing as `ratio`/`weights`/`gain`); the FM apply never writes it (`data/synth-p-words.csv`) and a fresh LLE boot reads `0`, not `0.2` | ASSUMED, re-examined (D305, see [`X_DEFAULT`]): kept at `0.2` (no reproducible alternative, see the constant's doc) |

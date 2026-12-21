@@ -92,6 +92,7 @@ impl BackupLibraryState {
         panel: &mut Stage4PanelState,
         audio: &AudioHandle,
     ) {
+        self.invalidate_sample_presets();
         let Some((path, archive, real)) = self.source_of(entry_name) else {
             self.error_message = Some("Open an .ns4b archive first".to_string());
             return;
@@ -156,7 +157,7 @@ impl BackupLibraryState {
                     if needed {
                         if let Some(entry) = entry_opt {
                             resolved_count += 1;
-                            self.schedule_sample_entry(&entry, layer_idx, true);
+                            self.schedule_sample_entry(&entry, layer_idx, true, false);
                         }
                     }
                 }

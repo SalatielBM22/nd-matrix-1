@@ -280,6 +280,15 @@ impl Stage4PanelState {
         self.synth_a_level = prog.synth.layer_a.level;
         self.synth_b_level = prog.synth.layer_b.level;
         self.synth_c_level = prog.synth.layer_c.level;
+        // The per-layer SAMPLE OPT follows the stored `kSmpDynamic` word, so the display and the
+        // next dial step start from what the engine plays (a layer without a stored word: Natural).
+        for (ui, layer) in self.synth_ui.layers.iter_mut().zip([
+            &prog.synth.layer_a,
+            &prog.synth.layer_b,
+            &prog.synth.layer_c,
+        ]) {
+            ui.sample_dyn = layer.raw.map_or(0, |r| r.smp_dynamic.min(3));
+        }
         self.synth_osc_mode = prog.synth.layer_a.osc_mode;
         self.synth_waveform = prog.synth.layer_a.waveform;
         self.synth_filter_model = prog.synth.layer_a.filter_model;
@@ -363,6 +372,26 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn a_program_load_mirrors_the_stored_sample_dynamics_into_every_layer() {
+        use nord_core::cbin::synth_raw::SynthLayerRaw;
+        let mut prog = nord_core::cbin::ProgramDecoded::default();
+        let raw = |v| {
+            Some(SynthLayerRaw {
+                smp_dynamic: v,
+                ..Default::default()
+            })
+        };
+        prog.synth.layer_a.raw = raw(1);
+        prog.synth.layer_b.raw = raw(3);
+        prog.synth.layer_c.raw = None;
+        let mut s = Stage4PanelState::default();
+        s.synth_ui.layers[2].sample_dyn = 2;
+        s.apply_program(&prog);
+        let dyns: Vec<u8> = s.synth_ui.layers.iter().map(|l| l.sample_dyn).collect();
+        assert_eq!(dyns, [1, 3, 0], "layer C has no stored word: Natural");
+    }
 
     #[test]
     fn loading_a_program_seeds_the_split_screen_from_it() {
