@@ -100,6 +100,7 @@ pub fn run_engine(
     let mut e = LleEngine::new(arm, chips, routes, Precision::Exact)?;
     e.attach_handles(handles)?;
     e.set_tiers(tiers)?;
+    super::synth_tap::apply(world, &mut e)?;
     if let Some(npno) = world.smp_flash(sc) {
         e.bind_smp(npno)
             .map_err(|f| format!("{}: smp flash: {f}", sc.name))?;
@@ -350,7 +351,8 @@ pub(crate) fn replay_with_sy_layers(
     kind: BusKind,
     sy_layers: bool,
 ) -> Result<BTreeMap<String, StreamDigest>, String> {
-    let nodes = world.send_nodes(sc)?;
+    let mut nodes = world.send_nodes(sc)?;
+    super::synth_tap::apply_nodes(world, &out.names, &mut nodes)?;
     if nodes.len() != out.names.len() {
         return Err(format!(
             "{} replay nodes for {} chips",

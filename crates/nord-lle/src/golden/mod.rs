@@ -29,6 +29,7 @@ pub mod run;
 pub mod rwatch;
 pub mod scenario;
 pub mod synth;
+pub mod synth_tap;
 pub mod tap;
 pub mod wav;
 pub mod world;
