@@ -1,0 +1,184 @@
+{
+ "rows": [
+  {
+   "entry": "Program/Bank A/Boxxx.ns4p",
+   "engine": "Pipe1",
+   "note": 60,
+   "velocity": 100,
+   "lane": null,
+   "host_dac": null,
+   "chain_nofx": -33.00364173608485,
+   "def": -33.00364173608485,
+   "proc_nofx": null,
+   "chain_nofx_swell_minus_dac": null
+  },
+  {
+   "entry": "Program/Bank B/Gradient Whl.ns4p",
+   "engine": "Pipe1",
+   "note": 60,
+   "velocity": 100,
+   "lane": null,
+   "host_dac": null,
+   "chain_nofx": -19.216591996569036,
+   "def": -19.216591996569036,
+   "proc_nofx": null,
+   "chain_nofx_swell_minus_dac": null
+  },
+  {
+   "entry": "Program/Bank B/Wormhole Organ.ns4p",
+   "engine": "Pipe1",
+   "note": 60,
+   "velocity": 100,
+   "lane": null,
+   "host_dac": null,
+   "chain_nofx": -26.115368926730838,
+   "def": -26.115368926730838,
+   "proc_nofx": null,
+   "chain_nofx_swell_minus_dac": null
+  },
+  {
+   "entry": "Program/Bank C/TapePiano AT.ns4p",
+   "engine": "Pipe1",
+   "note": 60,
+   "velocity": 100,
+   "lane": null,
+   "host_dac": null,
+   "chain_nofx": -27.317116092125275,
+   "def": -27.317116092125275,
+   "proc_nofx": null,
+   "chain_nofx_swell_minus_dac": null
+  },
+  {
+   "entry": "Program/Bank D/Rehearsal Pipes.ns4p",
+   "engine": "Pipe1",
+   "note": 60,
+   "velocity": 100,
+   "lane": -30.78845492875312,
+   "host_dac": -41.155246235758206,
+   "chain_nofx": -20.28352474438426,
+   "def": -17.43331922981904,
+   "proc_nofx": null,
+   "chain_nofx_swell_minus_dac": 16.71799035863858
+  },
+  {
+   "entry": "Program/Bank E/Simple Tune.ns4p",
+   "engine": "Pipe1",
+   "note": 60,
+   "velocity": 100,
+   "lane": null,
+   "host_dac": null,
+   "chain_nofx": -29.72720471857667,
+   "def": -29.72720471857667,
+   "proc_nofx": null,
+   "chain_nofx_swell_minus_dac": null
+  },
+  {
+   "entry": "Program/Bank F/90s Organ.ns4p",
+   "engine": "Pipe1",
+   "note": 60,
+   "velocity": 100,
+   "lane": -40.06794065220349,
+   "host_dac": -50.436642643891716,
+   "chain_nofx": -25.946688725555905,
+   "def": -25.844469819917197,
+   "proc_nofx": null,
+   "chain_nofx_swell_minus_dac": 20.336222785600444
+  },
+  {
+   "entry": "Program/Bank A/Space Drama II.ns4p",
+   "engine": "Pipe2",
+   "note": 60,
+   "velocity": 100,
+   "lane": -34.222338033994305,
+   "host_dac": -54.68874149779296,
+   "chain_nofx": -32.14874347868336,
+   "def": -30.480620621273225,
+   "proc_nofx": null,
+   "chain_nofx_swell_minus_dac": 18.386266886374237
+  },
+  {
+   "entry": "Program/Bank B/Cathedral Pipes.ns4p",
+   "engine": "Pipe2",
+   "note": 60,
+   "velocity": 100,
+   "lane": -27.32191013535521,
+   "host_dac": -37.68620841747149,
+   "chain_nofx": -26.867280366467075,
+   "def": -23.098963332025825,
+   "proc_nofx": null,
+   "chain_nofx_swell_minus_dac": 6.66519691826905
+  },
+  {
+   "entry": "Program/Bank B/Choral Pad.ns4p",
+   "engine": "Pipe2",
+   "note": 60,
+   "velocity": 100,
+   "lane": null,
+   "host_dac": null,
+   "chain_nofx": -23.893539329907462,
+   "def": -23.893539329907462,
+   "proc_nofx": null,
+   "chain_nofx_swell_minus_dac": null
+  },
+  {
+   "entry": "Program/Bank C/Ghost Melody.ns4p",
+   "engine": "Pipe2",
+   "note": 60,
+   "velocity": 100,
+   "lane": null,
+   "host_dac": null,
+   "chain_nofx": -29.052679801116522,
+   "def": -29.052679801116522,
+   "proc_nofx": null,
+   "chain_nofx_swell_minus_dac": null
+  },
+  {
+   "entry": "Program/Bank D/Nox Split.ns4p",
+   "engine": "Pipe2",
+   "note": 60,
+   "velocity": 100,
+   "lane": null,
+   "host_dac": null,
+   "chain_nofx": -29.180593037268714,
+   "def": -29.180593037268714,
+   "proc_nofx": null,
+   "chain_nofx_swell_minus_dac": null
+  },
+  {
+   "entry": "Program/Bank E/Forlorn Whl.ns4p",
+   "engine": "Pipe2",
+   "note": 60,
+   "velocity": 100,
+   "lane": null,
+   "host_dac": null,
+   "chain_nofx": -18.421022847948624,
+   "def": -18.421022847948624,
+   "proc_nofx": null,
+   "chain_nofx_swell_minus_dac": null
+  }
+ ],
+ "summary": {
+  "column": "chain_nofx_swell_minus_dac",
+  "n": 4,
+  "mean": 15.526419237220578,
+  "median": 17.55212862250641,
+  "min": 6.66519691826905,
+  "max": 20.336222785600444,
+  "silent": [
+   "Program/Bank A/Boxxx.ns4p",
+   "Program/Bank B/Choral Pad.ns4p",
+   "Program/Bank B/Gradient Whl.ns4p",
+   "Program/Bank B/Wormhole Organ.ns4p",
+   "Program/Bank C/Ghost Melody.ns4p",
+   "Program/Bank C/TapePiano AT.ns4p",
+   "Program/Bank D/Nox Split.ns4p",
+   "Program/Bank E/Forlorn Whl.ns4p",
+   "Program/Bank E/Simple Tune.ns4p"
+  ],
+  "velocity_spread_db": {
+   "lane": 0.0,
+   "chain_nofx": 0.0,
+   "pairs": 0
+  }
+ }
+}
