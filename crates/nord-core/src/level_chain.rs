@@ -4,11 +4,9 @@
 //! (PNO core 2 lane) before FX core 1; FX1 multiplies by the layer fader and the master word and
 //! the DAC doubles the result. The native core renders at DAC-fraction scale from the voice on,
 //! so it has no lane stage. These helpers pin the stage gains that code or runs prove, so the
-//! comparison tools and tests share one table instead of re-deriving it.
+//! tests and later comparison tools can share one table instead of re-deriving it (no tool uses it yet).
 
-use crate::piano::downstream::{
-    fx_dac_fraction, layer_gain, FX_MASTER_GAIN_WORD, SMP_RING_SAMPLE_SCALE,
-};
+use crate::piano::downstream::{layer_gain, SMP_RING_SAMPLE_SCALE};
 
 /// FX1 gain from the PNO core 2 voice peak to the FX1 output peak at unity layer level.
 ///
@@ -17,31 +15,10 @@ use crate::piano::downstream::{
 /// digits. The master word [`FX_MASTER_GAIN_WORD`] is VERIFIED, the 0.811 ratio between the two is not.
 pub const LLE_FX1_UNITY_LAYER_GAIN: f32 = 0.036_789 / 0.243_210;
 
-/// Median gap in dB of the PNO core 2 voice window (DAC terms, `x + 6.02 dB`) over the native held peak.
-///
-/// EMPIRICAL: 159 programs, one run each, SD 10.2 dB, correlation 0.2
-/// (`docs/research/host-scale-taps.md` s1, `tools/census_tap_gap.py`).
-pub const CENSUS_LANE_OVER_NATIVE_DB: f32 = 16.7;
-
-/// Standard deviation of the census gaps in dB (same source, n = 159).
-pub const CENSUS_LANE_OVER_NATIVE_SD_DB: f32 = 10.2;
-
-/// Number of programs of the census.
-pub const CENSUS_N: f32 = 159.0;
-
 /// Amplitude ratio in dB.
 #[inline]
 pub fn db(ratio: f32) -> f32 {
     20.0 * ratio.log10()
-}
-
-/// Ratio of the measured FX1 unity gain to the verified master word (`0.1513 / 0.1862`).
-///
-/// ASSUMED: the missing 0.811 is the master fade-in or the start-up volume
-/// (`docs/research/core-vs-lle-audio.md` s1); no firmware word was found for it.
-#[inline]
-pub fn fx1_gain_over_master_word() -> f32 {
-    LLE_FX1_UNITY_LAYER_GAIN / f32::from_bits(FX_MASTER_GAIN_WORD)
 }
 
 /// Gain from the synth voice record to the DAC fraction at layer level `v / 127`: the layer fader,
@@ -49,19 +26,6 @@ pub fn fx1_gain_over_master_word() -> f32 {
 #[inline]
 pub fn lle_lane_to_dac_gain(level: f32) -> f32 {
     layer_gain(level, true) * LLE_FX1_UNITY_LAYER_GAIN * 2.0
-}
-
-/// Gap in dB that the FX1 stage alone predicts between the voice record in DAC terms
-/// (`lane + 6.02 dB`, as the census reads it) and a native render at the DAC fraction.
-#[inline]
-pub fn fx1_predicted_census_gap_db() -> f32 {
-    -db(LLE_FX1_UNITY_LAYER_GAIN)
-}
-
-/// Standard error of the census median in dB (`1.2533 SD / sqrt(n)`, normal approximation).
-#[inline]
-pub fn census_median_se_db() -> f32 {
-    1.2533 * CENSUS_LANE_OVER_NATIVE_SD_DB / CENSUS_N.sqrt()
 }
 
 /// DAC fraction per `y / 8192` unit and unit voice gain of the SMP ring pushed through the measured
@@ -75,15 +39,44 @@ pub fn piano_ring_to_dac_scale() -> f32 {
     SMP_RING_SAMPLE_SCALE * lle_lane_to_dac_gain(1.0)
 }
 
-/// DAC fraction of an FX master float `x` at the verified master word, for stage tables.
-#[inline]
-pub fn dac_fraction_of_fx_float(x: f32) -> f32 {
-    fx_dac_fraction(x)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    use crate::piano::downstream::{fx_dac_fraction, FX_MASTER_GAIN_WORD};
+    /// Standard deviation of the census gaps in dB (same source, n = 159).
+    const CENSUS_LANE_OVER_NATIVE_SD_DB: f32 = 10.2;
+
+    /// Number of programs of the census.
+    const CENSUS_N: f32 = 159.0;
+
+    /// Ratio of the measured FX1 unity gain to the verified master word (`0.1513 / 0.1866`).
+    ///
+    /// ASSUMED: the missing 0.811 is the master fade-in or the start-up volume
+    /// (`docs/research/core-vs-lle-audio.md` s1); no firmware word was found for it.
+    #[inline]
+    fn fx1_gain_over_master_word() -> f32 {
+        LLE_FX1_UNITY_LAYER_GAIN / f32::from_bits(FX_MASTER_GAIN_WORD)
+    }
+
+    /// Gap in dB that the FX1 stage alone predicts between the voice record in DAC terms
+    /// (`lane + 6.02 dB`, as the census reads it) and a native render at the DAC fraction.
+    #[inline]
+    fn fx1_predicted_census_gap_db() -> f32 {
+        -db(LLE_FX1_UNITY_LAYER_GAIN)
+    }
+
+    /// Standard error of the census median in dB (`1.2533 SD / sqrt(n)`, normal approximation).
+    #[inline]
+    fn census_median_se_db() -> f32 {
+        1.2533 * CENSUS_LANE_OVER_NATIVE_SD_DB / CENSUS_N.sqrt()
+    }
+
+    /// DAC fraction of an FX master float `x` at the verified master word, for stage tables.
+    #[inline]
+    fn dac_fraction_of_fx_float(x: f32) -> f32 {
+        fx_dac_fraction(x)
+    }
 
     #[test]
     fn fx1_unity_gain_is_minus_16_4_db() {
@@ -92,7 +85,7 @@ mod tests {
     }
 
     #[test]
-    fn fx1_gain_is_the_master_word_times_a_0_81_factor() {
+    fn doc_check_fx1_gain_is_the_master_word_times_a_0_81_factor() {
         let r = fx1_gain_over_master_word();
         assert!((r - 0.811).abs() < 0.01, "{r}");
         assert!(
@@ -116,26 +109,33 @@ mod tests {
         assert_eq!(lle_lane_to_dac_gain(0.0), 0.0);
     }
 
-    /// The census gap (16.7 dB) minus the FX1 prediction (16.4 dB) is 0.3 dB, inside one standard
-    /// error of the median (about 1.0 dB): the FX1 stage accounts for the median, so the gap is a
-    /// stage the LLE lane has and the native render does not, not a missing native gain.
+    /// Documentation check: it compares hand-typed constants from `host-scale-taps.md` s1 with the
+    /// measured FX1 gain, not engine output. The like-for-like row for the firmware law is the
+    /// `x level^2` one (-2.2 dB, about 2 standard errors), so the gap is consistent with FX1, not proven.
     #[test]
-    fn fx1_accounts_for_the_census_median_within_one_standard_error() {
-        let residual = CENSUS_LANE_OVER_NATIVE_DB - fx1_predicted_census_gap_db();
-        assert!(residual.abs() < 0.5, "{residual}");
-        assert!(residual.abs() < census_median_se_db(), "{residual}");
+    fn doc_check_census_rows_against_the_fx1_prediction() {
+        let rows = [("no law", 16.7f32), ("x level", 17.6), ("x level^2", 14.2)];
+        let res: Vec<f32> = rows
+            .iter()
+            .map(|r| r.1 - fx1_predicted_census_gap_db())
+            .collect();
+        assert!((res[0] - 0.3).abs() < 0.05, "{res:?}");
+        assert!((res[1] - 1.2).abs() < 0.05, "{res:?}");
+        assert!((res[2] + 2.2).abs() < 0.05, "{res:?}");
+        let se = census_median_se_db();
+        assert!(
+            res[2].abs() > 2.0 * se - 0.3,
+            "about two standard errors: {}",
+            res[2]
+        );
     }
 
-    /// The same prediction cannot explain the spread: SD 10.2 dB is 30 times the 0.3 dB residual.
+    /// Documentation check: the spread (SD 10.2 dB) dwarfs every residual above.
     #[test]
-    fn census_spread_is_not_explained_by_a_constant() {
-        let residual = (CENSUS_LANE_OVER_NATIVE_DB - fx1_predicted_census_gap_db()).abs();
-        assert!(CENSUS_LANE_OVER_NATIVE_SD_DB / residual > 20.0);
+    fn doc_check_census_spread_is_not_explained_by_a_constant() {
+        const { assert!(CENSUS_LANE_OVER_NATIVE_SD_DB / 2.2 > 4.0) };
     }
 
-    /// The native piano default (0.55 per `y / 8192`) is within 1 dB of the SMP ring through the
-    /// measured FX1 gain and the DAC: the piano default is already on the host path, so the 11.2 dB
-    /// of D358 is the ring unit (pre-FX1), not a native deficit.
     #[test]
     fn native_piano_default_is_within_one_db_of_the_ring_through_fx1() {
         use crate::piano::downstream::LEGACY_SAMPLE_SCALE;

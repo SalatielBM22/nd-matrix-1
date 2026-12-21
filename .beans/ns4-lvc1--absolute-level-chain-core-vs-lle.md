@@ -1,7 +1,7 @@
 ---
 # ns4-lvc1
 title: 'Absolute level chain: where the native core and the LLE diverge between the voice and the host'
-status: completed
+status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-21T00:00:00Z
