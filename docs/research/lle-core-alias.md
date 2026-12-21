@@ -32,3 +32,18 @@ Question: what lands in the strip word `+0x68` of FX core 1 when PNO core 1 can 
 - Per-pass forwarding; mirror reads.
 - Which transmit source feeds blocks 1 and 2 (ORG core 1 own and window buffers).
 - Decode the 20-word `+0xC8` records if a consumer is found.
+
+## Update 2026-12-21: window reads and per-pass delivery (D373)
+
+Checked: 2026-12-21. Sources: `crates/nord-lle/src/core_alias.rs`, `nord-sharc/src/core/window.rs`, `runner/audio_bus.rs` (`PassHook`), the transfer path of [oq36-pno-fx-transfer](oq36-pno-fx-transfer.md) (D353: PNO core 1 writes the Master Clock word through the MP aliases `DM(0xB015C)` / `DM(0xB015E)` and the 2D SPORT descriptors read it). Question: can the other core's memory also be read through the alias, and can a write be seen in the same tick?
+
+Opt-in `NS4_LLE_CORE_ALIAS_OPTS=reads,pass` (default off: without the option no pass hook and no read log are installed; the pinned golden digest test skips on this machine for lack of `NS4_LLE_DIR`, so no digest run is recorded here):
+
+| Option | Behaviour | Status |
+|---|---|---|
+| `reads` | window addresses a chip reads are logged; their values are refreshed from the other chip's `DM(addr - base)` before the reader's pass and after the other chip's pass; the first read of a new address returns the old value | ASSUMED (the hardware reads the live word; the model has a one-read lag per new address) |
+| `pass` | window writes reach the other chip right after the writer's pass, so a chip that runs later in the same tick sees them | ASSUMED (hardware writes are immediate; pass granularity is the finest the model has) |
+
+Checks: unit tests in `core_alias.rs` and `core/window.rs` (failing without the option). Not done: a run of the D353 transfer on a real bank with the options (needs the local `.reference` bank), and the 2D SPORT receive descriptors that read the alias on hardware.
+
+Follow-ups: replace the one-read lag by a read-through once the engine owns both cores' memories; measure the pass skew on a real B3 run.
