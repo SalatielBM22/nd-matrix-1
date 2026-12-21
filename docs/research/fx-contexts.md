@@ -16,7 +16,7 @@ Tags follow `.agents/rules/provenance-in-code.md`: **VERIFIED** = reproduced by 
 | Value scale | Continuous ids (range 12 or more) are read as **Q16.16**: the cell must hold `v << 16`. With the raw value every amount word is `65536` times too small. | VERIFIED (section 2) |
 | Closed forms found | Delay mix and feedback, compressor threshold and makeup, all-pass rate and cross-fade, Amp drive (`tools/fx_forms.py`, tested against the committed series). | VERIFIED |
 | Names | **The "table LFO" `0x1228CF` is the Amp drive stage** (its phase word is `kAmpDrive / 127`), and the "resonant filter" `0x1243F4 / 0x124497` is the Amp **tone stack** (treble, mid, bass words). The LFO role of [fx-routine-models](fx-routine-models.md) s4 is not supported. | EMPIRICAL (the id to word join) |
-| Not closed | Enable ids send nothing in isolation; `kCmpResponse`, `kDlyMode`, `kDlyFbkPingPong` do not change a word; the delay time lands in words the modelled routine does not read; reverb type tables are outside the state rows. Section 7. | open |
+| Not closed | Enable ids send nothing in isolation; `kCmpResponse` (plain-integer capture; with the Q16.16 cell it writes the attack and release pairs, [fx-m5-m6-table](fx-m5-m6-table.md) s2), `kDlyMode`, `kDlyFbkPingPong` do not change a word; the delay time lands in words the modelled routine does not read; reverb type tables are outside the state rows. Section 7. | open |
 
 ## 2. Where the FX clients are built (VERIFIED run)
 
@@ -158,7 +158,7 @@ Reading (ASSUMED): the 32-bit counter advances by `RATE` each call of 2 frames x
 |---|---|---|
 | `kCmpAmt` (0..127) | `c[-0x1B]` (right makeup target = threshold word, log2 level) | `-36 v / 127` |
 | `kCmpAmt` | `c[-0x1C]` (makeup target `T`) | `1 + 5.72 (v / 127)^2` (1.0 .. 6.72) |
-| `kCmpResponse` (0, 1) | attack pair `c[-0x20], c[-0x1F]` = `0.102071, 1.0`; release pair `c[-0x1E], c[-0x1D]` = `4.607e-4, 0.04` | **identical for both values** (the id does not change these words in any state tried) |
+| `kCmpResponse` (0, 1) | attack pair `c[-0x20], c[-0x1F]` = `0.102071, 1.0`; release pair `c[-0x1E], c[-0x1D]` = `4.607e-4, 0.04` | **identical for both values with the plain-integer cell only; superseded: the Q16.16 cell gives `0x3DD10AC8` / `0x3CBA9680` and `0x39F18800` / `0x3B16D300`** ([fx-m5-m6-table](fx-m5-m6-table.md) s2, D362) |
 
 The pair names follow the model of [fx-type-map](fx-type-map.md) s7 (attack `a` at `-0x20`, release `r` at `-0x1E`) and are EMPIRICAL (position). So `kCmpAmt` is solved (threshold and makeup); `kCmpResponse` is not (section 7).
 

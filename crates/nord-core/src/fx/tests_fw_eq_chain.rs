@@ -155,11 +155,28 @@ fn opt_in_response_follows_a_live_flag_change_and_a_rebuilt_stage() {
     fx.comp_enabled = true;
     fx.comp_amount = 0.8;
     let slow = render(&mut fx, 3000);
+    assert_eq!(slow, run_response(true, false), "fresh chain, flag 0");
     fx.comp_fast = true;
     let fast = render(&mut fx, 3000);
+    assert_ne!(slow, fast);
+    assert!(fx.fw_comp_fast);
+    // drop the stage (compressor off, one frame so the chain forgets it) and rebuild it with
+    // `comp_fast` still true: the rebuilt stage starts at response 0, so the cache flag must reset
+    // and the response must be written again
+    fx.firmware_fx.compressor = false;
+    let _ = render(&mut fx, 10);
+    fx.fw_comp = None;
+    fx.firmware_fx.compressor = true;
+    let rebuilt = render(&mut fx, 3000);
+    assert!(fx.fw_comp_fast, "response re-applied to the rebuilt stage");
+    assert_eq!(
+        rebuilt,
+        run_response(true, true),
+        "rebuilt stage = fresh fast chain"
+    );
+    // back to flag 0 on a live stage equals a fresh flag-0 chain once the smoothers are settled
     fx.comp_fast = false;
     let slow_again = render(&mut fx, 3000);
-    assert_ne!(slow, fast);
     assert!(!fx.fw_comp_fast);
-    assert_eq!(slow.len(), slow_again.len());
+    assert_ne!(slow_again, rebuilt);
 }

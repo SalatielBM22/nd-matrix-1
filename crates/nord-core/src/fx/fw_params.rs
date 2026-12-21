@@ -144,6 +144,27 @@ mod tests {
     }
 
     #[test]
+    fn the_response_constants_equal_the_committed_csv_rows() {
+        let csv = include_str!("../../../../docs/research/data/fx-small-id-laws.csv");
+        // header: id,name,layer,dm_word,where,dest,mode,v_lo,v_hi,values,kind,lin_err,exp_err,q16_only,words
+        let words_of = |dm: &str| -> Vec<u32> {
+            let row = csv
+                .lines()
+                .find(|l| {
+                    let f: Vec<&str> = l.split(',').collect();
+                    f.len() > 14 && f[1].ends_with("kCmpResponse") && f[3] == dm && f[6] == "q16"
+                })
+                .unwrap_or_else(|| panic!("no q16 row for {dm}"));
+            let last = row.rsplit(',').next().unwrap();
+            last.split_whitespace()
+                .map(|w| u32::from_str_radix(w.trim_start_matches("0x"), 16).unwrap())
+                .collect()
+        };
+        assert_eq!(words_of("0xb0148"), map::CMP_RESPONSE_ATTACK_WORDS);
+        assert_eq!(words_of("0xb014a"), map::CMP_RESPONSE_RELEASE_WORDS);
+    }
+
+    #[test]
     fn the_response_words_are_the_captured_pairs_and_leave_the_right_words() {
         let mut c = compressor_for_amount_row(64.0);
         let right = (word(&c, cmp::ATTACK + 1), word(&c, cmp::RELEASE + 1));

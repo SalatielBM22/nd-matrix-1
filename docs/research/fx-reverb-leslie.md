@@ -12,7 +12,7 @@ Tags follow `.agents/rules/provenance-in-code.md`.
 |---|---|---|
 | `kRvbAmt` (0..127) | two words per reverb module (`0xC02BB44C` words `-0x1F`, `-0x1E`; the type 0, 1 module `0xC02BB54C` words 18, 19): send `wet = x^2 (2 - x)`, `x = v / 128`, and dry `sqrt(1 - wet^2)`; at `v = 127` exactly `(1, 0)`. Equal power, max abs error 1.2e-7 over all 128 values | words VERIFIED, role EMPIRICAL |
 | `kRvbType` words | types 2..11 write 64 words each; only 10 to 21 of them differ from type 2 (s3) | VERIFIED (capture) |
-| `kCmpResponse` | the handler (jump table entry reached from `0xC010C990`, gate `0xC010D0AC`, body `0xC0012270`) **ignores the value**: it re-sends the four constants attack `0.102071`, `1.0`, release `4.607e-4`, `0.04` for 0 and 1, in every state tried (fresh, `kCmpEnable` 1, `kCmpAmt` 64, `Edt_Com_kEffectsCmpGlobal` 0 and 1). The 253-instruction trace is identical for both values | EMPIRICAL (4 states x 2 values; the jump-table path never reads the value) |
+| `kCmpResponse` | the handler (jump table entry reached from `0xC010C990`, gate `0xC010D0AC`, body `0xC0012270`) **ignores the value (plain-integer cell; superseded by the Q16.16 capture, D362)**: it re-sends the four constants attack `0.102071`, `1.0`, release `4.607e-4`, `0.04` for 0 and 1, in every state tried (fresh, `kCmpEnable` 1, `kCmpAmt` 64, `Edt_Com_kEffectsCmpGlobal` 0 and 1). The 253-instruction trace is identical for both values | EMPIRICAL (4 states x 2 values; the jump-table path never reads the value) |
 | Types 0, 1 routines | `0x12417E` / `0x12435C` are a half-rate wrapper (fs/4 Butterworth banks, hold, dry/wet mix) around the core `0x123F61`; wrapper bit-exact (6000 of 6000 words), core modelled instruction by instruction against the oracle (s6); its pointer words and PM coefficient list are not found (s6, s7) | wrapper and core code VERIFIED, data open |
 | Leslie | no code record in the 100 FX routines; the rotor runs from the ARM tick state machine and the ORG DSP image. Only `kEffectsLeslieDrv` (`v / 127`, words 3 and 7 of its row) is mapped | open; superseded by [fx-leslie](fx-leslie.md): the boot installs `0x1237F8` in the Leslie row and the ARM sends rotor speed words |
 
@@ -46,6 +46,8 @@ The block at DM `0x9500A..0x95033` (fixed point init data: `0x80000000`, `0x7FFF
 Structure (EMPIRICAL, positions only): the types come in pairs of two (2 and 3, 4 and 5, 8 to 11 share the `0xB0F1D`, `0xB0F20`, `0xB1C26` voicing) and differ in a single length word (`0x95013`, `0x95024`: 262 against 1324, 270 against 1766, 920, 1788) and the LFO-like pair `0xB0F59` (98957 or 197914) / `0xB0F5C` (34.72 or 138.9, a 4:1 ratio). The 0.21, 0.28, 0.35 words rise with the size of the room, `0xB0F21` falls 0.7, 0.6, 0.5. Type 6 sends nothing (the default). The roles (decay, damping, lengths) are **not verified**: that needs an impulse response of the multi-tap routines `0x12314A`, `0x12329B`, `0x123ABE`, `0x12417E`, `0x12435C` in the oracle.
 
 ## 4. `kCmpResponse`
+
+> **Superseded (D55, D362):** this section's "ignores the value" holds for the plain-integer cell only. With the Q16.16 cell `kCmpResponse` 0 / 1 writes different attack and release words ([fx-m5-m6-table](fx-m5-m6-table.md) s2).
 
 Dispatch trace of `Edt_Effects_kCmpResponse` (id `0x1AB`): `0xC00CC4F0` dispatch, `0xC010C990` jump table (`id - 0x18A` entries), `0xC010D0AC` (`cmp r3, #0; beq` to `0xC010D78C`), `0xC0012270` (the compressor setter: it loads the effect slot, then sends four words through the message queue in the block `0xC0012588`) with `r3 = 0` for both values. The second path (`0xC01F5CC0`) that would use a non-zero gate was never entered. So `kCmpResponse` has no DSP effect in OS v1.66 in the settled state: the engine's `comp_fast` keeps its legacy meaning, and the compressor words stay `CMP_ATTACK` / `CMP_RELEASE`.
 
@@ -320,7 +322,7 @@ Colour words (`kRvbColor`) and tail times per type: [fx-reverb-colors](fx-reverb
 ## Implications
 
 - The reverb dry / send law is exact, and types 0 and 1 are reproduced word for word in Rust (s10, opt-in `FirmwareFx::reverb`); types 2..11 are ported as well (s14, wrapper `0x120FDB` plus core `0x120D8A`, bit exact on nine types, opt-in); the video comparison and the organ rows are open.
-- `kCmpResponse` is closed: no word depends on it.
+- `kCmpResponse` was closed here as "no word depends on it"; **superseded** (Q16.16 cell, [fx-m5-m6-table](fx-m5-m6-table.md) s2, D362).
 
 ## Follow-ups
 

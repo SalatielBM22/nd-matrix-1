@@ -8,6 +8,8 @@ M5 / M6 are the ROADMAP 7b.1 names. Here: **M5** = the ARM edit ids of the effec
 
 ## 1. Table
 
+**Transcribed, not re-run.** Every figure below is copied from the cited note; no command was executed for this table in this session (the vendor files were not downloaded). The commands that produce each column are in Reproduce.
+
 "Port" = the opt-in or default `FirmwareFx` port; "engine" = the pre-port native path (`--legacy-*`). Port nulls come from `tools/fx_vs_oracle.py` (fx-vs-oracle s3); engine columns from `fx_engine_vs_fw` (s4).
 
 | Effect | M5 (ARM words to oracle) | M6 port against oracle | M6 engine against port | Worst null | Open |
@@ -23,7 +25,7 @@ M5 / M6 are the ROADMAP 7b.1 names. Here: **M5** = the ARM edit ids of the effec
 | EQ (Amp tone stack) | done (D36, gain law 0.25 dB per count) | not run live (2-frame port, 4-frame pass) | up to 5 dB at shelf corners | not measured | 4-frame live compare, mid law capture |
 | Amp 1..6 drive + cabinet | done (D36 words) | install failed in the oracle (tables in the PNO image); cabinet fingerprint exact | +4 .. +24 dB at drive 5 | not measured | drive 127 silent in the port (OQ38a), PNO-lane install |
 | Amp LP24 / HP24 (7..9 words, consumer of `0x2f730c`) | done (D325 default `lp24`, amp-types-789) | not run live (no drive path) | identical (+0.0 dB) | n/a | A:25 hardware clip |
-| Reverb 0, 2..5, 7..11 | done (D91, D297) | -160 .. -84 dB (1.5 s, 30,000 calls) | wet +4 .. +17 dB, tails differ | -84 dB | hardware tail clip; default stays engine (owner, D22) |
+| Reverb 0, 2..5, 7..11 | done (D91, D297) | -160 .. -88 dB (fx-vs-oracle s3.3; 30,000-call impulse and noise runs, D145) | wet +4 .. +17 dB, tails differ | -88 dB | hardware tail clip; default stays engine (owner, D22) |
 | Reverb 6 (Stage) | done (D297) | oracle golden, opt-in | falls back to engine | n/a | hardware tail clip |
 | Rotary / Leslie | words done (D63, fx-leslie) | processor `0x1256AD` word for word, FIR0 (D304, D358) | B3 clip score 3.42 against 7.90 | n/a | presence -5.7 dB, default held (D22) |
 
@@ -40,7 +42,7 @@ The notes [fx-compressor-row](fx-compressor-row.md) s2, [fx-eq-words](fx-eq-word
 
 The right words `c[-0x1F] = 1.0` and `c[-0x1D] = 0.04` (`0xB0149`, `0xB014B`) do not change. Offsets match `fw_compressor::ctx::ATTACK` and `RELEASE` of row 0 (`I1 = 0xB0168`). The engine had used one constant pair for every value (`fw_map::CMP_ATTACK`, "same for every `kCmpResponse` value captured": a capture with the plain integer cell).
 
-- VERIFIED (words): `docs/research/data/fx-small-id-laws.csv`, test `fx::fw_params::tests::the_response_words_are_the_captured_pairs_and_leave_the_right_words`.
+- VERIFIED (words): the committed CSV `docs/research/data/fx-small-id-laws.csv`, produced by `tools/arm_edit_knobs.py capture --small` (needs the booted ARM harness, not re-run here; [synth-knob-laws](synth-knob-laws.md) s2). Test `fx::fw_params::tests::the_response_constants_equal_the_committed_csv_rows` parses that CSV and compares all four words (a one copy check against the capture file, not against the firmware).
 - EMPIRICAL (role): attack / release pair position in the routine model ([fx-routine-models](fx-routine-models.md)).
 - ASSUMED: value 1 is the panel's "fast" position (`comp_fast`); the polarity needs one UI capture of the label or a clip.
 - Port: opt-in `FirmwareFx::compressor_response` (`--fx-compressor-response`), default off, nothing flipped. At value 0 the words equal the old constants to 6 digits.
@@ -51,7 +53,7 @@ Not done: M6 null of the response words against the oracle chain (needs the FX i
 ## Implications
 
 - The effect ports are oracle-exact; what separates the native render from the firmware is call length (Mod 1), the unported delay feedback path, the amp drive tables, and reverb level, none of it fixable from the repo alone.
-- `kCmpResponse` is a real firmware input; one stale "no DSP effect" claim is corrected in [fx-compressor-row](fx-compressor-row.md) and [fx-eq-words](fx-eq-words.md).
+- `kCmpResponse` is a real firmware input; the stale "no DSP effect" claim is marked superseded in [fx-compressor-row](fx-compressor-row.md), [fx-eq-words](fx-eq-words.md), [fx-contexts](fx-contexts.md), [fx-reverb-leslie](fx-reverb-leslie.md) and [fx-type-map](fx-type-map.md).
 
 ## Follow-ups
 
@@ -61,6 +63,20 @@ Not done: M6 null of the response words against the oracle chain (needs the FX i
 4. Amp drive 127 and the EQ 4-frame compare on the PNO lane; LP24 / HP24 A:25 clip; hardware clip for `comp_fast` polarity.
 
 ## Reproduce
+
+Table columns (all need the user's own OS image under `.reference/`, [AGENTS.md](../../AGENTS.md) "Local reference data"; not run for this note, so no output is recorded):
+
+```bash
+# M6 port against oracle (columns 3 and 5)
+cargo build --release -p nord-sharc -p nord-tools
+uv run python -I tools/fx_vs_oracle.py --image FX/core1_sram.bin --out docs/research/data/fx-vs-oracle.csv
+# M6 engine against port (column 4)
+cargo run --release -p nord-tools --bin fx_engine_vs_fw > docs/research/data/fx-engine-vs-fw.csv
+# compressor row chain
+uv run python -I tools/fx_compressor_row.py chain
+```
+
+This note's own claims:
 
 ```bash
 cargo test -p nord-core --lib fx::
