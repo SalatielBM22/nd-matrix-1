@@ -6,6 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [D378](#d378-the-video-note-check-is-measured-per-video-geometry-comes-from-the-image-and-the-brightness-press-cue-stays-out) | 2026-12-21 | The video note check is measured; per-video geometry comes from the image; the brightness press cue stays out | proposed |
 | [D363](#d363-the-exact-ladder24-pole-and-the-025-oscillator-constant-ahead-of-the-filter-are-the-default-legacy-synth-ladder-rate-and-legacy-synth-osc-pre-filter-opt-out) | 2026-12-21 | The exact Ladder24 pole (D336) and the 0.25 oscillator constant ahead of the filter (D340) are the default; `--legacy-synth-ladder-rate` / `--legacy-synth-osc-pre-filter` opt out; owner approval after the Boxxx A/B/C listening test; the 5-band D22 mean is 0.233 worse (owner confirmed the exception), 384 programs clean | accepted (renumber on merge) |
 | [D351](#d351-b3-brightness-against-the-hardware-the-d225-default-is-further-on-chords-n-solo-and-closer-on-old-forest-no-change-the-owner-decides) | 2026-12-20 | Over the three B3 hardware clips the D225 default scores 4.37 against 3.55 for `--legacy-b3` (Chords n Solo +3.5, Old Forest -1.3, Palette +0.2); D225's hardware criterion was not met on Chords; no change | accepted (renumber on merge) |
 | [D356](#d356-no-native-rotary-or-to-rotary-correction-after-lle-fir0-and-fx-amp-comparison) | 2026-12-20 | No native rotary/`ToRotary` code change after LLE FIR0 and FX amp comparison (`leslie_amp_compare`); D22/D136 guard unmet, opt-in `--leslie firmware` + `NS4_LESLIE_TAIL` already exist | proposed (renumber on merge) |
@@ -3936,6 +3937,16 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** Only the register-level behaviour the simulator actually models is promoted; anything it ignores stays ASSUMED.
 - **Alternatives:** Tag the chain behaviour from the manual (rejected: no reproducible check).
 - **Impact:** Probe generator, committed dump, tests, doc tags only; `render_hash` unchanged.
+
+### D378. The video note check is measured; per-video geometry comes from the image; the brightness press cue stays out
+
+- **Status:** proposed (renumber on merge; D377 is the highest reserved at 2026-12-21).
+- **Decided by:** research task (bean `ns4-vkd7`), owner to review.
+- **Context:** `video_ref.py notes` confirms audio notes with fingertips at 4 fps and +-1 semitone on one hand-measured geometry; its quality was never measured, and the second video has another keyboard.
+- **Decision:** Keep `key_truth.json` (58 hand-read notes, 3 windows) and `tools/key_eval.py` as the measure of any note-reading change. Use `key_calibrate.calibrate` for per-clip geometry (preset fallback, no guess); keep 4 fps support as the shipped rule (30 fps onset windows and the brightness press cue measured no gain); MediaPipe Hands fingertips (isolated venv under `.reference/`, owner-approved 2026-12-21, `tools/key_hands.py`) are opt-in: precision/recall at +-1 0.871 / 0.466 against 0.688 / 0.379 for the skin mask (in-sample, n = 58 notes, 3 windows, 2 videos; Wilson 95 % precision 0.711 to 0.949 against 0.514 to 0.820, overlapping; recall capped at 0.500 by the audio side), to be made the default only after a larger independent set; no default of `video_ref` or any audio path changes here.
+- **Why:** [video-key-detector](research/video-key-detector.md) s2: right geometry takes recall +-1 from 0.293 to 0.379 (calibrated: 0.345 with no hand work); onset windows give the same true positives; the press cue keeps 4 of 29 true events.
+- **Alternatives:** keep the hand crop (wrong on `z0UQuhlwkWI`); MediaPipe Hands (deferred: needs a model download, owner approval); agy/Gemini as judge (only after the calibration protocol of s5).
+- **Impact:** new `tools/key_*.py`, `docs/research/data/key_truth.json`, `key_eval_results.json`; the legacy `build_keys` B-key label bug is documented, not changed.
 
 ### D356. No native rotary or `ToRotary` correction after LLE FIR0 and FX amp comparison
 
