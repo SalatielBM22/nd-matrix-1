@@ -163,8 +163,13 @@ fn announce_pending(sc: &Scenario, out: &mut String) -> bool {
 const LATE_PASS: u64 = 2;
 
 pub fn run(args: &[String], out: &mut String) -> Result<bool, String> {
+    run_with(args, out, super::keys_inject::is_set())
+}
+
+/// [`run`] with "is `NS4_LLE_KEYS` set" given (the environment is read only by `run`).
+fn run_with(args: &[String], out: &mut String, keys_set: bool) -> Result<bool, String> {
     let a = parse(args)?;
-    if a.mode == Mode::Write && super::keys_inject::is_set() {
+    if a.mode == Mode::Write && keys_set {
         return Err("NS4_LLE_KEYS is set: --write would pin a non-default key script; use --check (it prints the digests) or unset it".into());
     }
     let world: Box<dyn World> = match &a.dir {
