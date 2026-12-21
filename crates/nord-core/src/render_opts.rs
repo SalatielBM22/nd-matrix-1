@@ -499,15 +499,18 @@ pub struct FirmwareOptions {
     /// `--synth-ladder-law`: `SynthLayer::fw_ladder_law` (Ladder24 stage at the firmware cutoff
     /// position, type factor 1.0, D276). Strip chain only.
     pub synth_ladder_law: bool,
-    /// `--synth-ladder-rate`: `SynthLayer::fw_ladder_rate` (the ladder law's pole matched at the host
-    /// rate; opt-in, D336).
+    /// `SynthLayer::fw_ladder_rate` (the ladder law's pole matched at the host rate, scale 1.0).
+    /// Default on since D359 (owner approval 2026-12-21, Boxxx A/B/C listening test; opt-in D336).
+    /// `--legacy-synth-ladder-rate` and `--legacy-all` turn it off; `--synth-ladder-rate` stays accepted.
     pub synth_ladder_rate: bool,
     /// `--legacy-synth-ladder-step`: `SynthLayer::fw_ladder_host_rate` off (the pre-D337 path: the
     /// coefficients written for the 86.8 kHz stage rate are stepped once per host sample, so the
     /// cutoff depends on the host rate). Default off (rate independent).
     pub synth_legacy_ladder_step: bool,
-    /// `--synth-osc-pre-filter`: `SynthLayer::fw_osc_pre_filter` (the 0.25 oscillator constant at
-    /// the filter input, as the firmware chain; opt-in, D340).
+    /// `SynthLayer::fw_osc_pre_filter` (the 0.25 oscillator constant at the filter input, as the
+    /// firmware chain; opt-in D340). Default on since D359 (owner approval 2026-12-21).
+    /// `--legacy-synth-osc-pre-filter` and `--legacy-all` turn it off; `--synth-osc-pre-filter`
+    /// stays accepted.
     pub synth_osc_pre_filter: bool,
     /// `--synth-fw-adr-law`: `SynthLayer::fw_adr_law` (amp attack scaled by the key velocity, decay
     /// record sustain 0.5, oracle envelope law, D210). Strip chain only.
@@ -634,9 +637,9 @@ impl Default for FirmwareOptions {
             synth_fw_env_law: false,
             synth_fw_lfo_law: true,
             synth_ladder_law: true,
-            synth_ladder_rate: false,
+            synth_ladder_rate: true,
             synth_legacy_ladder_step: false,
-            synth_osc_pre_filter: false,
+            synth_osc_pre_filter: true,
             synth_fw_adr_law: false,
             synth_noise_row_oracle: false,
             synth_settled_rates: false,
@@ -765,9 +768,9 @@ impl FirmwareOptions {
             synth_fw_env_law: false,
             synth_fw_lfo_law: true,
             synth_ladder_law: true,
-            synth_ladder_rate: false,
+            synth_ladder_rate: true,
             synth_legacy_ladder_step: false,
-            synth_osc_pre_filter: false,
+            synth_osc_pre_filter: true,
             synth_fw_adr_law: false,
             synth_noise_row_oracle: false,
             synth_settled_rates: false,
@@ -961,8 +964,14 @@ impl FirmwareOptions {
         }
         o.synth_ladder_law |= has("--synth-ladder-law");
         o.synth_ladder_rate |= has("--synth-ladder-rate");
+        if has("--legacy-synth-ladder-rate") {
+            o.synth_ladder_rate = false;
+        }
         o.synth_legacy_ladder_step |= has("--legacy-synth-ladder-step");
         o.synth_osc_pre_filter |= has("--synth-osc-pre-filter");
+        if has("--legacy-synth-osc-pre-filter") {
+            o.synth_osc_pre_filter = false;
+        }
         if has("--no-synth-ladder-law") || has("--legacy-synth-ladder-law") {
             o.synth_ladder_law = false;
         }
@@ -1687,14 +1696,14 @@ impl FirmwareOptions {
         if !self.synth_ladder_law {
             parts.push("no-ladder-law".into());
         }
-        if self.synth_ladder_rate {
-            parts.push("ladder-rate".into());
+        if !self.synth_ladder_rate {
+            parts.push("legacy-ladder-rate".into());
         }
         if self.synth_legacy_ladder_step {
             parts.push("legacy-ladder-step".into());
         }
-        if self.synth_osc_pre_filter {
-            parts.push("osc-pre-filter".into());
+        if !self.synth_osc_pre_filter {
+            parts.push("legacy-osc-pre-filter".into());
         }
         if self.synth_fw_adr_law {
             parts.push("fw-adr-law".into());
@@ -2365,34 +2374,54 @@ mod tests {
     }
 
     #[test]
-    fn synth_ladder_rate_is_opt_in_and_reaches_every_synth_layer() {
-        // D336: the host-rate pole of the Ladder24 law is off by default.
+    fn synth_ladder_rate_is_the_default_and_the_legacy_flag_opts_out() {
+        // D359: the exact host-rate pole of the Ladder24 law is the default (opt-in in D336).
         let d = FirmwareOptions::default();
-        assert!(!d.synth_ladder_rate && !d.summary().contains("ladder-rate"));
-        assert!(!FirmwareOptions::firmware_all().synth_ladder_rate);
-        let o = FirmwareOptions::from_args(&["--synth-ladder-rate".into()]).unwrap();
-        assert!(o.synth_ladder_rate && o.summary().contains("ladder-rate"));
+        assert!(d.synth_ladder_rate && !d.summary().contains("legacy-ladder-rate"));
+        assert!(FirmwareOptions::firmware_all().synth_ladder_rate);
+        assert!(!FirmwareOptions::legacy_all().synth_ladder_rate);
+        let o = FirmwareOptions::from_args(&["--legacy-synth-ladder-rate".into()]).unwrap();
+        assert!(!o.synth_ladder_rate && o.summary().contains("legacy-ladder-rate"));
+        // the old opt-in spelling stays accepted, also on top of --legacy-all
+        let l = FirmwareOptions::from_args(&["--legacy-all".into(), "--synth-ladder-rate".into()])
+            .unwrap();
+        assert!(l.synth_ladder_rate);
         let mut e = Stage4Engine::new(48_000.0);
         assert!(!e.synth_a.fw_ladder_rate);
-        o.apply_to(&mut e);
+        d.apply_to(&mut e);
         assert!(e.synth_a.fw_ladder_rate && e.synth_b.fw_ladder_rate && e.synth_c.fw_ladder_rate);
+        o.apply_to(&mut e);
+        assert!(
+            !e.synth_a.fw_ladder_rate && !e.synth_b.fw_ladder_rate && !e.synth_c.fw_ladder_rate
+        );
     }
 
     #[test]
-    fn synth_osc_pre_filter_is_opt_in_and_reaches_every_synth_layer() {
-        // D340: the 0.25 oscillator constant ahead of the filter is off by default.
+    fn synth_osc_pre_filter_is_the_default_and_the_legacy_flag_opts_out() {
+        // D359: the 0.25 oscillator constant ahead of the filter is the default (opt-in in D340).
         let d = FirmwareOptions::default();
-        assert!(!d.synth_osc_pre_filter && !d.summary().contains("osc-pre-filter"));
-        assert!(!FirmwareOptions::firmware_all().synth_osc_pre_filter);
-        let o = FirmwareOptions::from_args(&["--synth-osc-pre-filter".into()]).unwrap();
-        assert!(o.synth_osc_pre_filter && o.summary().contains("osc-pre-filter"));
+        assert!(d.synth_osc_pre_filter && !d.summary().contains("legacy-osc-pre-filter"));
+        assert!(FirmwareOptions::firmware_all().synth_osc_pre_filter);
+        assert!(!FirmwareOptions::legacy_all().synth_osc_pre_filter);
+        let o = FirmwareOptions::from_args(&["--legacy-synth-osc-pre-filter".into()]).unwrap();
+        assert!(!o.synth_osc_pre_filter && o.summary().contains("legacy-osc-pre-filter"));
+        let l =
+            FirmwareOptions::from_args(&["--legacy-all".into(), "--synth-osc-pre-filter".into()])
+                .unwrap();
+        assert!(l.synth_osc_pre_filter);
         let mut e = Stage4Engine::new(48_000.0);
         assert!(!e.synth_a.fw_osc_pre_filter);
-        o.apply_to(&mut e);
+        d.apply_to(&mut e);
         assert!(
             e.synth_a.fw_osc_pre_filter
                 && e.synth_b.fw_osc_pre_filter
                 && e.synth_c.fw_osc_pre_filter
+        );
+        o.apply_to(&mut e);
+        assert!(
+            !e.synth_a.fw_osc_pre_filter
+                && !e.synth_b.fw_osc_pre_filter
+                && !e.synth_c.fw_osc_pre_filter
         );
     }
 

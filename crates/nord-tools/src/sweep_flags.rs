@@ -1,5 +1,5 @@
 //! Flags and controller messages of `program_sweep` (D166): `--legacy-arp`, `--legacy-morph`,
-//! `--arp-fw-gate`, `--legacy-fx-rate` (D180), `--legacy-lp24` (D325), `--legacy-synth-resonance` (D223), `--no-synth-ladder-law` (D276), and the Mod Wheel / Control Pedal / aftertouch values sent before the notes.
+//! `--arp-fw-gate`, `--legacy-fx-rate` (D180), `--legacy-lp24` (D325), `--legacy-synth-resonance` (D223), `--no-synth-ladder-law` (D276), `--legacy-synth-ladder-rate` / `--legacy-synth-osc-pre-filter` (D359), and the Mod Wheel / Control Pedal / aftertouch values sent before the notes.
 
 use nord_core::midi::MidiEvent;
 use nord_core::render::TimedEvent;
@@ -75,13 +75,20 @@ pub fn apply_legacy_flags(o: &mut FirmwareOptions, args: &[String]) {
     if has("--synth-noise-row-oracle") {
         o.synth_noise_row_oracle = true;
     }
-    // D340: the Boxxx kick needs the exact Ladder24 pole and the 0.25 oscillator constant ahead of
-    // the filter; both stay opt-in, switched on in both modes so the sweep can measure them.
+    // D359: the exact Ladder24 pole and the 0.25 oscillator constant ahead of the filter are the
+    // default in both modes (opt-in D336 / D340); the opt-outs turn them off in both. The old opt-in
+    // spellings stay accepted.
     if has("--synth-ladder-rate") {
         o.synth_ladder_rate = true;
     }
     if has("--synth-osc-pre-filter") {
         o.synth_osc_pre_filter = true;
+    }
+    if has("--legacy-synth-ladder-rate") {
+        o.synth_ladder_rate = false;
+    }
+    if has("--legacy-synth-osc-pre-filter") {
+        o.synth_osc_pre_filter = false;
     }
     // D326: the firmware cutoff LFO law is the default in both modes; the opt-out turns it off in both.
     if has("--legacy-synth-lfo-law") || has("--no-synth-fw-lfo-law") {
@@ -122,15 +129,21 @@ mod tests {
     }
 
     #[test]
-    fn kick_flags_are_opt_in_and_switch_the_d340_options_on() {
-        let mut o = FirmwareOptions::default();
-        apply_legacy_flags(&mut o, &args(&[]));
-        assert!(!o.synth_ladder_rate && !o.synth_osc_pre_filter);
-        apply_legacy_flags(
-            &mut o,
-            &args(&["--synth-ladder-rate", "--synth-osc-pre-filter"]),
-        );
-        assert!(o.synth_ladder_rate && o.synth_osc_pre_filter);
+    fn legacy_kick_flags_turn_the_d357_defaults_off_in_both_modes() {
+        for mut o in [FirmwareOptions::default(), FirmwareOptions::firmware_all()] {
+            apply_legacy_flags(&mut o, &args(&[]));
+            assert!(o.synth_ladder_rate && o.synth_osc_pre_filter);
+            apply_legacy_flags(&mut o, &args(&["--legacy-synth-ladder-rate"]));
+            assert!(!o.synth_ladder_rate && o.synth_osc_pre_filter);
+            apply_legacy_flags(&mut o, &args(&["--legacy-synth-osc-pre-filter"]));
+            assert!(!o.synth_osc_pre_filter);
+            // the old opt-in spellings switch them back on
+            apply_legacy_flags(
+                &mut o,
+                &args(&["--synth-ladder-rate", "--synth-osc-pre-filter"]),
+            );
+            assert!(o.synth_ladder_rate && o.synth_osc_pre_filter);
+        }
     }
 
     #[test]

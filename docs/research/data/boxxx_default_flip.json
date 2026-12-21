@@ -1,0 +1,205 @@
+{
+ "checked": "2026-12-21",
+ "guard_17_clips": {
+  "variant": "strip+st+tbl",
+  "mean_5band": {
+   "before": 3.397,
+   "after": 3.481,
+   "delta": 0.083
+  },
+  "mean_6band_with_air": {
+   "before": 4.64,
+   "after": 4.352
+  },
+  "clips": {
+   "sci_fi_80s": {
+    "before": 1.35,
+    "rate_only": 1.35,
+    "constant_only": 2.53,
+    "both": 1.86,
+    "air_before": -23.4,
+    "air_after": -4.71,
+    "six_band": [
+     5.02,
+     2.34
+    ]
+   },
+   "leaky_stabs": {
+    "before": 0.69,
+    "rate_only": 1.53,
+    "constant_only": 0.69,
+    "both": 1.53,
+    "air_before": -14.36,
+    "air_after": -4.48,
+    "six_band": [
+     2.97,
+     2.02
+    ]
+   },
+   "sweep_12db": {
+    "before": 1.5,
+    "rate_only": 1.5,
+    "constant_only": 1.72,
+    "both": 1.72,
+    "with_filter_gain": 1.51,
+    "air_before": -26.03,
+    "air_after": -26.96,
+    "six_band": [
+     5.59,
+     5.93
+    ]
+   },
+   "filter_bank": {
+    "before": 3.0,
+    "both": 2.97
+   },
+   "phat_3osc": {
+    "before": 2.67,
+    "both": 2.54,
+    "six_band": [
+     4.65,
+     3.1
+    ]
+   }
+  }
+ },
+ "sweep_384_new_default_vs_legacy_pair": {
+  "programs": 384,
+  "default": {
+   "moved_over_0.01dB": 66,
+   "over_1dB": 19,
+   "over_3dB": 6,
+   "nan_total": 0,
+   "inf_total": 0,
+   "new_silent": 0,
+   "no_longer_silent": 0,
+   "peak_gt_1.0_old": 0,
+   "peak_gt_1.0_new": 0,
+   "new_clipping": 0,
+   "clipping_gone": 0,
+   "top": [
+    [
+     8.03,
+     "Program/Bank E/J3 Soul Lead.ns4p"
+    ],
+    [
+     6.44,
+     "Program/Bank F/Glass Pad.ns4p"
+    ],
+    [
+     5.25,
+     "Program/Bank D/Dramatic Opening.ns4p"
+    ],
+    [
+     5.12,
+     "Program/Bank D/Mirror Image Pad.ns4p"
+    ],
+    [
+     4.07,
+     "Program/Bank F/ZigZag Arp J3.ns4p"
+    ],
+    [
+     3.03,
+     "Program/Bank C/Gray Pad Whl.ns4p"
+    ],
+    [
+     2.93,
+     "Program/Bank F/Fresh Air Keys.ns4p"
+    ],
+    [
+     2.82,
+     "Program/Bank F/ScissorSplit Whl.ns4p"
+    ],
+    [
+     -1.73,
+     "Program/Bank A/80s Sci-Fi.ns4p"
+    ],
+    [
+     -1.49,
+     "Program/Bank F/Analog Creature.ns4p"
+    ]
+   ]
+  },
+  "firmware": {
+   "moved_over_0.01dB": 66,
+   "over_1dB": 18,
+   "over_3dB": 6,
+   "nan_total": 0,
+   "inf_total": 0,
+   "new_silent": 0,
+   "no_longer_silent": 0,
+   "peak_gt_1.0_old": 0,
+   "peak_gt_1.0_new": 0,
+   "new_clipping": 0,
+   "clipping_gone": 0,
+   "top": [
+    [
+     8.16,
+     "Program/Bank E/J3 Soul Lead.ns4p"
+    ],
+    [
+     6.88,
+     "Program/Bank F/Glass Pad.ns4p"
+    ],
+    [
+     5.25,
+     "Program/Bank D/Dramatic Opening.ns4p"
+    ],
+    [
+     5.19,
+     "Program/Bank D/Mirror Image Pad.ns4p"
+    ],
+    [
+     4.64,
+     "Program/Bank F/ZigZag Arp J3.ns4p"
+    ],
+    [
+     3.03,
+     "Program/Bank F/Fresh Air Keys.ns4p"
+    ],
+    [
+     2.63,
+     "Program/Bank F/ScissorSplit Whl.ns4p"
+    ],
+    [
+     2.52,
+     "Program/Bank C/Gray Pad Whl.ns4p"
+    ],
+    [
+     -1.74,
+     "Program/Bank A/80s Sci-Fi.ns4p"
+    ],
+    [
+     -1.49,
+     "Program/Bank F/Analog Creature.ns4p"
+    ]
+   ]
+  }
+ },
+ "boot_recall_layer_a": {
+  "lle_keep_boot_ports": {
+   "peak_dbfs": -44.5,
+   "rms_dbfs": -54.8,
+   "peak_hz": 40.0,
+   "share_below_60hz_pct": 63.64
+  },
+  "core_new_default": {
+   "peak_dbfs": -41.1,
+   "rms_dbfs": -52.6,
+   "peak_hz": 36.0,
+   "share_below_60hz_pct": 98.63
+  },
+  "core_legacy_pair": {
+   "peak_dbfs": -38.5,
+   "rms_dbfs": -50.6,
+   "peak_hz": 20.0,
+   "share_below_60hz_pct": 98.9
+  },
+  "lle_no_recall": {
+   "peak_dbfs": -62.9,
+   "rms_dbfs": -74.5,
+   "peak_hz": 96.0,
+   "share_below_60hz_pct": 9.75
+  }
+ }
+}

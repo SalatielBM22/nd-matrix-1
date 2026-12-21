@@ -722,7 +722,8 @@ impl SynthLayer {
             } else {
                 v.gain
             };
-            // Opt-in `--synth-osc-pre-filter` (D340): the oscillator stage constant 0.25 scales the
+            // `--synth-osc-pre-filter` (D340, default since D359 through `FirmwareOptions`): the oscillator
+            // stage constant 0.25 scales the
             // filter input, where the ORG core 2 chain has it (oracle tap at the filter input:
             // noise peak 0.25 = `P[16]`), and not the filter output. Identical for a linear
             // filter; for the Ladder24 loop the saturated ring (0.12 to 0.2 at the filter output)
