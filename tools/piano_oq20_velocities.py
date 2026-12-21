@@ -27,11 +27,23 @@ import compare_core_lle as cc
 import numpy as np
 from wav_stats import read_wav
 
+#: ARM ticks per golden run (VERIFIED: matches `lle_parity_lanes.py` `piano` row and
+#: `docs/research/lle-parity-census.md` s2; checked by running `lle_golden --scenario smp-key`).
 TICKS = 6000
+#: ARM ticks per second of virtual time (ASSUMED: golden harness convention,
+#: `docs/research/golden-audio.md` s1; unverified against hardware timer).
 TICKS_PER_S = 24000.0
+#: MIDI note C4 played in `smp-key` (VERIFIED: `SCENARIOS` in
+#: `crates/nord-lle/src/golden/scenario.rs`).
 NOTE = 60
+#: Fundamental frequency of MIDI note 60 in Hz, 440 * 2^(-9/12) (VERIFIED: equal temperament;
+#: matches `lle_parity_lanes.py` `piano` row).
 F0 = 261.6256
+#: MIDI velocities swept for OQ20 measurement M2 (EMPIRICAL: four-point sweep requested by
+#: `docs/research/piano-oq20-lle-gap.md` s3; covers pp/mp/f/ff).
 VELOCITIES = (32, 64, 100, 127)
+#: Factory program entry in v1.66 `.ns4b` (VERIFIED: `lle_parity_lanes.py` and `ns4 render-patch`
+#: run in `docs/research/piano-oq20-lle-velocities.md`).
 ENTRY = "Program/Bank A/Astoria Grand.ns4p"
 
 
