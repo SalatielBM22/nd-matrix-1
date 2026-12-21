@@ -4,6 +4,7 @@
 //! Metadata parsing runs at load time; this module does not render sample audio.
 
 use super::container::{CbinError, CbinFile, CbinHeader, CbinKind};
+use super::sample_style::SampleStyle;
 use serde::{Deserialize, Serialize};
 
 /// A single key mapping zone within a multisample instrument.
@@ -116,6 +117,8 @@ pub struct Nsmp4Instrument {
     pub zones: Vec<SampleZone>,
     /// All parsed stroke descriptors.
     pub strokes: Vec<SampleStroke>,
+    /// Per-sample preset of the `\0sty` chunk, `None` when the chunk is missing or short.
+    pub style: Option<SampleStyle>,
 }
 
 impl Nsmp4Instrument {
@@ -134,9 +137,11 @@ impl Nsmp4Instrument {
         let mut key_map = vec![0u8; 128];
         let mut zones = Vec::new();
         let mut strokes = Vec::new();
+        let mut style = None;
 
         for chunk in chunks {
             match &chunk.tag {
+                b"\0sty" => style = SampleStyle::parse(chunk.payload),
                 b"\0hdr" => {
                     let (n, a) = parse_hdr_chunk(chunk.payload);
                     name = n;
@@ -179,6 +184,7 @@ impl Nsmp4Instrument {
             key_map,
             zones,
             strokes,
+            style,
         })
     }
 
@@ -636,6 +642,29 @@ mod tests {
         assert!(hit.is_some());
         assert_eq!(hit.unwrap().root_key, 60);
         assert!(inst.find_zone(36, 100).is_none());
+    }
+
+    #[test]
+    fn test_parse_reads_the_sty_chunk_preset() {
+        let mut bytes = build_synthetic_nsmp4();
+        assert_eq!(Nsmp4Instrument::parse(&bytes).unwrap().style, None);
+        let mut sty = vec![0u8; 92];
+        sty[3] = 3;
+        sty[7] = 44;
+        sty[79] = 30;
+        bytes.extend_from_slice(b"\0sty");
+        bytes.extend_from_slice(&17u32.to_be_bytes());
+        bytes.extend_from_slice(&(sty.len() as u32).to_be_bytes());
+        bytes.extend_from_slice(&sty);
+        let style = Nsmp4Instrument::parse(&bytes).unwrap().style.unwrap();
+        assert_eq!(
+            (
+                style.amp_velocity,
+                style.release_knob,
+                style.vibrato_rate_raw
+            ),
+            (3, 30, 43)
+        );
     }
 
     #[test]

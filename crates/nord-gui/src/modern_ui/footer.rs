@@ -161,7 +161,7 @@ pub fn render_footer(
                                 .show(ui, |ui| {
                                     ui.horizontal(|ui| {
                                         ui.spacing_mut().item_spacing.x = 2.0;
-                                        for st in [2u8, 7, 12] {
+                                        for st in [2i8, 7, 12] {
                                             let active = state.synth_ui.pstick_range[syn_layer] == st;
                                             let fill = if active {
                                                 theme::bg_surface_3()
@@ -250,7 +250,7 @@ fn handle_pc_keyboard(
 
 /// A bend range chip: PSTICK RNG of the focused Synth layer `layer` (manual p.28), kept in the
 /// panel state so the readouts and the chip highlight follow it.
-fn set_pstick_range(state: &mut Stage4PanelState, audio: &AudioHandle, layer: usize, st: u8) {
+fn set_pstick_range(state: &mut Stage4PanelState, audio: &AudioHandle, layer: usize, st: i8) {
     let layer = layer.min(2);
     state.synth_ui.pstick_range[layer] = st;
     audio.send_command(AudioCommand::Synth(SynthEdit::PstickRange {

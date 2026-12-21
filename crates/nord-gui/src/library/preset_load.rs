@@ -60,6 +60,15 @@ impl BackupLibraryState {
         panel: &mut Stage4PanelState,
         audio: &AudioHandle,
     ) {
+        if section == PresetSection::Synth {
+            // A single-layer load supersedes only that layer's pending sample.
+            match single {
+                Some(LayerId::SynthA) => self.invalidate_sample_layer(0),
+                Some(LayerId::SynthB) => self.invalidate_sample_layer(1),
+                Some(LayerId::SynthC) => self.invalidate_sample_layer(2),
+                _ => self.invalidate_sample_presets(),
+            }
+        }
         let user = panel.program_ui.library.presets.user(entry).cloned();
         let preset = match self.read_preset(section, entry, user.as_ref()) {
             Ok(p) => p,
@@ -126,7 +135,7 @@ impl BackupLibraryState {
                 };
                 for (layer, entry) in jobs {
                     if let Some(e) = entry {
-                        self.schedule_sample_entry(e, layer, false);
+                        self.schedule_sample_entry(e, layer, false, false);
                     }
                 }
             }

@@ -370,7 +370,7 @@ fn organ_and_piano_layers_bend_with_the_pitch_stick() {
         assert!((cents - 200.0).abs() < 0.1, "{cents}");
     }
     // Piano has no range list (manual p.23): a range written to its slot changes nothing.
-    e.set_pstick_range(LayerId::PianoA, 12);
+    e.set_pstick_range(LayerId::PianoA, 12i8);
     e.handle_midi(MidiEvent::PitchBend {
         channel: 0,
         value: 0,

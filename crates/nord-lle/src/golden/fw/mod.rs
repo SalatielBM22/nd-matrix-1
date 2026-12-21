@@ -316,7 +316,12 @@ impl World for FirmwareWorld {
     }
 
     fn fingerprint(&self, sc: &Scenario) -> u64 {
-        self.fingerprint_with_sy_layers(sc, nord_sharc::runner::lle_system::sy_layers_enabled())
+        // Golden worlds always use Arm0::boot (independent of NS4_LLE_BOOT_PORTS), so boot_ports is false.
+        self.fingerprint_with_flags(
+            sc,
+            nord_sharc::runner::lle_system::sy_layers_enabled(),
+            false,
+        )
     }
 
     fn build(&self, sc: &Scenario) -> Result<Built, String> {

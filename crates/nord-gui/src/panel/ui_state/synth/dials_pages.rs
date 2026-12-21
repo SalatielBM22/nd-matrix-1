@@ -233,4 +233,19 @@ mod tests {
         assert_eq!(s.layer().sample_dyn, 1);
         assert!(params(&mut s).contains(&SynthParam::SampleDynamics(SampleDynamics::NoDyn)));
     }
+
+    #[test]
+    fn a_stored_combined_option_is_shown_and_the_dial_steps_back_into_the_listed_three() {
+        let mut s = SynthUi::new();
+        s.open(SynthPage::PitchSmp);
+        s.layer_mut().sample_mode = true;
+        s.layer_mut().sample_dyn = 3; // a program with kSmpDynamic = 3
+        s.turn_dial(2, -1, false);
+        assert_eq!(
+            s.layer().sample_dyn,
+            2,
+            "the dial lists Natural, No Dyn, Fast Atk"
+        );
+        assert!(params(&mut s).contains(&SynthParam::SampleDynamics(SampleDynamics::FastAtk)));
+    }
 }

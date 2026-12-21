@@ -18,8 +18,9 @@ pub const PSTICK_DEFAULT_RANGE: u8 = 2;
 /// Range` follows at `0x2D34D8`, and the edit id range `0..9` (`docs/research/arm-edit-params.csv`)
 /// has ten entries. Checked by `tests::range_list_has_the_ten_firmware_choices` and
 /// `python tools/ns4_fw_choices.py target/fw_unpacked/bank0_CODE.bin`. The two negative entries
-/// bend the opposite way (an inverted stick); the engine models only the positive ones, and the
-/// hardware cannot select 6, 8, 9 or 11 semitones (the panel steps the list, `docs/research/assumed-constants-audit.md`).
+/// bend the opposite way (an inverted stick, ASSUMED from the sign: no firmware or hardware trace
+/// of the bend law was made); the hardware cannot select 6, 8, 9 or 11 semitones (the panel steps
+/// the list, `docs/research/assumed-constants-audit.md`).
 pub const PSTICK_RANGE_LIST: [i8; 10] = [1, 2, 3, 4, 5, 7, 10, 12, -12, -24];
 /// Smallest selectable range: one semitone.
 /// VERIFIED: first entry of [`PSTICK_RANGE_LIST`].
@@ -29,24 +30,46 @@ pub const PSTICK_MIN_RANGE: u8 = 1;
 pub const PSTICK_MAX_RANGE: u8 = 12;
 
 impl Stage4Engine {
-    /// Sets the bend range of `layer` (clamped to `1..=12` semitones) and re-derives the bend.
-    /// Only Synth layers honour it ([`Self::pstick_range_semitones`]). Allocation-free.
-    pub fn set_pstick_range(&mut self, layer: LayerId, semitones: u8) {
-        self.pedals.pstick_range[layer as usize] =
-            semitones.clamp(PSTICK_MIN_RANGE, PSTICK_MAX_RANGE);
+    /// Sets the bend range of `layer` to the entry of [`PSTICK_RANGE_LIST`] nearest to
+    /// `semitones` (a negative entry inverts the bend, `-12` and `-24`; `0` is `1`) and re-derives
+    /// the bend. Only Synth layers honour it ([`Self::pstick_range_semitones`]). Allocation-free.
+    pub fn set_pstick_range(&mut self, layer: LayerId, semitones: i8) {
+        self.pedals.pstick_range[layer as usize] = nearest_range(semitones);
         self.refresh_pedal_routing();
     }
 
     /// Bend range in effect for `layer`: the PSTICK/RNG setting on Synth layers, a fixed
     /// [`PSTICK_DEFAULT_RANGE`] on Organ and Piano layers (no range list there, p.18, p.23).
-    pub fn pstick_range_semitones(&self, layer: LayerId) -> u8 {
+    /// Negative for the inverted entries.
+    pub fn pstick_range_semitones(&self, layer: LayerId) -> i8 {
         match layer {
             LayerId::SynthA | LayerId::SynthB | LayerId::SynthC => {
-                self.pedals.pstick_range[layer as usize].clamp(PSTICK_MIN_RANGE, PSTICK_MAX_RANGE)
+                let r = self.pedals.pstick_range[layer as usize];
+                // The plugin writes any `1..=12` host value straight into the field (6, 8, 9 and
+                // 11 included), so a positive value keeps its own pitch; only the setter snaps to
+                // the firmware list.
+                if r > 0 {
+                    r.clamp(PSTICK_MIN_RANGE as i8, PSTICK_MAX_RANGE as i8)
+                } else {
+                    nearest_range(r)
+                }
             }
-            _ => PSTICK_DEFAULT_RANGE,
+            _ => PSTICK_DEFAULT_RANGE as i8,
         }
     }
+}
+
+/// The [`PSTICK_RANGE_LIST`] entry nearest to `semitones` (ties go to the smaller magnitude; the
+/// two positive neighbours `12` and `-12` of `0` resolve to `1`).
+fn nearest_range(semitones: i8) -> i8 {
+    if semitones == 0 {
+        return PSTICK_MIN_RANGE as i8;
+    }
+    PSTICK_RANGE_LIST
+        .iter()
+        .copied()
+        .min_by_key(|&r| (i16::from(r) - i16::from(semitones)).abs() * 100 + i16::from(r.abs()))
+        .unwrap_or(PSTICK_DEFAULT_RANGE as i8)
 }
 
 #[cfg(test)]
@@ -78,14 +101,49 @@ mod tests {
     }
 
     #[test]
-    fn setter_clamps_to_one_to_twelve_semitones() {
+    fn setter_snaps_to_the_firmware_list() {
         let mut e = Stage4Engine::new(48_000.0);
         e.set_pstick_range(LayerId::SynthA, 0);
         assert_eq!(e.pedals.pstick_range[4], 1);
-        e.set_pstick_range(LayerId::SynthA, 200);
+        e.set_pstick_range(LayerId::SynthA, 127);
         assert_eq!(e.pedals.pstick_range[4], 12);
         e.set_pstick_range(LayerId::SynthA, 7);
         assert_eq!(e.pstick_range_semitones(LayerId::SynthA), 7);
+        e.set_pstick_range(LayerId::SynthA, 6);
+        assert_eq!(
+            e.pstick_range_semitones(LayerId::SynthA),
+            5,
+            "the hardware has no 6; the nearer entry wins, a tie takes the smaller"
+        );
+        e.pedals.pstick_range[4] = 6;
+        assert_eq!(
+            e.pstick_range_semitones(LayerId::SynthA),
+            6,
+            "a host value written to the field keeps its pitch"
+        );
+        for &r in &PSTICK_RANGE_LIST {
+            e.set_pstick_range(LayerId::SynthB, r);
+            assert_eq!(e.pstick_range_semitones(LayerId::SynthB), r, "{r}");
+        }
+        e.set_pstick_range(LayerId::SynthB, -100);
+        assert_eq!(e.pstick_range_semitones(LayerId::SynthB), -24);
+    }
+
+    #[test]
+    fn the_inverted_entries_bend_the_other_way() {
+        let mut e = Stage4Engine::new(48_000.0);
+        e.pedals.pstick[4] = true;
+        e.set_pstick_range(LayerId::SynthA, -12);
+        bend_up(&mut e);
+        assert!(
+            (e.synth_a.bend_cents + 1200.0).abs() < 0.5,
+            "{}",
+            e.synth_a.bend_cents
+        );
+        e.set_pstick_range(LayerId::SynthA, -24);
+        assert!((e.synth_a.bend_cents + 2400.0).abs() < 0.5);
+        e.set_pstick_range(LayerId::SynthA, 12);
+        assert!((e.synth_a.bend_cents - 1200.0).abs() < 0.5);
     }
 
     #[test]
@@ -124,7 +182,7 @@ mod tests {
         bend_up(&mut e);
         e.refresh_pedal_routing();
         assert!((e.synth_a.bend_cents - 100.0).abs() < 0.1);
-        e.pedals.pstick_range[4] = 255;
+        e.pedals.pstick_range[4] = 127;
         e.refresh_pedal_routing();
         assert!((e.synth_a.bend_cents - 1200.0).abs() < 0.5);
     }

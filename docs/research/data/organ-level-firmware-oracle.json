@@ -1,0 +1,21 @@
+{
+  "_doc": "Raw numbers of docs/research/organ-level-firmware-oracle.md (2026-12-21). dBFS, mono, held window 0.0875..0.2375 s after the first sound, note 60, velocity 100. Derived data only, no firmware bytes.",
+  "ticks_sweep_vox_j3_plain_lane_dbfs": {"6000": -38.68, "9000": -34.97, "12000": -33.48, "18000": -33.42, "24000": -33.51},
+  "swell_boot_db": 4.1537,
+  "lane_to_dac_db": -8.5614,
+  "rows_12000_ticks": [
+    {"entry": "Program/Bank A/Vintage Vox J3.ns4p", "engine": "Vox", "run": "install", "chain_nofx": -37.88, "lane": -33.45, "host_dac": -42.01, "host_source": "fx1 wav + 6.0206", "native_minus_lle_swell_removed": -0.02},
+    {"entry": "Program/Bank F/Vox DC5.ns4p", "engine": "Vox", "run": "plain", "chain_nofx": -42.11, "lane": -37.75, "host_dac": -46.31, "host_source": "lane - 8.5614 (derived)", "native_minus_lle_swell_removed": 0.04},
+    {"entry": "Program/Bank C/Farfisa II.ns4p", "engine": "Farfisa", "run": "install", "chain_nofx": -13.77, "lane": -21.97, "host_dac": -26.64, "host_source": "fx1 wav + 6.0206", "native_minus_lle_swell_removed": 8.71},
+    {"entry": "Program/Bank A/Tiny Transistor.ns4p", "engine": "Farfisa", "run": "install", "chain_nofx": -12.77, "lane": -18.5, "host_dac": -27.07, "host_source": "fx1 wav + 6.0206", "native_minus_lle_swell_removed": 10.14},
+    {"entry": "Program/Bank A/B3 Old Forest.ns4p", "engine": "B3", "run": "install", "chain_nofx": -33.6, "lane": -20.44, "host_dac": -23.78, "host_source": "fx1 wav + 6.0206", "native_minus_lle_swell_removed": -13.97},
+    {"entry": "Program/Bank B/Cathedral Pipes.ns4p", "engine": "Pipe2", "run": "plain", "chain_nofx": -26.87, "lane": -27.32, "host_dac": -37.69, "host_source": "fx1 wav + 6.0206", "native_minus_lle_swell_removed": 6.67, "note": "native render holds sample layers: not like-for-like"},
+    {"entry": "Program/Bank D/Rehearsal Pipes.ns4p", "engine": "Pipe1", "run": "plain", "chain_nofx": -20.28, "lane": -30.79, "host_dac": -41.16, "host_source": "fx1 wav + 6.0206", "native_minus_lle_swell_removed": 16.72, "note": "native render holds other layers: not like-for-like"}
+  ],
+  "rows_9000_ticks_install": [
+    {"entry": "Vintage Vox J3", "lane": -34.6},
+    {"entry": "Farfisa II", "lane": -23.75},
+    {"entry": "Tiny Transistor", "lane": -20.06},
+    {"entry": "B3 Old Forest", "lane": -22.15}
+  ]
+}
