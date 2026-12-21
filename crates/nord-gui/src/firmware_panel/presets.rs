@@ -143,7 +143,7 @@ mod tests {
         assert!(!c.synth_fw_resonance && firmware().synth_fw_resonance);
         // D276: the Ladder24 cutoff law is a default flip too.
         assert!(!c.synth_ladder_law && firmware().synth_ladder_law);
-        // D359: the exact Ladder24 pole and the oscillator constant ahead of the filter are default flips too.
+        // D363: the exact Ladder24 pole and the oscillator constant ahead of the filter are default flips too.
         assert!(!c.synth_ladder_rate && firmware().synth_ladder_rate);
         assert!(!c.synth_osc_pre_filter && firmware().synth_osc_pre_filter);
         // D326: the firmware cutoff LFO law is a default flip too.

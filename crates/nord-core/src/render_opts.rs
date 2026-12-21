@@ -503,7 +503,7 @@ pub struct FirmwareOptions {
     /// position, type factor 1.0, D276). Strip chain only.
     pub synth_ladder_law: bool,
     /// `SynthLayer::fw_ladder_rate` (the ladder law's pole matched at the host rate, scale 1.0).
-    /// Default on since D359 (owner approval 2026-12-21, Boxxx A/B/C listening test; opt-in D336).
+    /// Default on since D363 (owner approval 2026-12-21, Boxxx A/B/C listening test; opt-in D336).
     /// `--legacy-synth-ladder-rate` and `--legacy-all` turn it off; `--synth-ladder-rate` stays accepted.
     pub synth_ladder_rate: bool,
     /// `--legacy-synth-ladder-step`: `SynthLayer::fw_ladder_host_rate` off (the pre-D337 path: the
@@ -511,7 +511,7 @@ pub struct FirmwareOptions {
     /// cutoff depends on the host rate). Default off (rate independent).
     pub synth_legacy_ladder_step: bool,
     /// `SynthLayer::fw_osc_pre_filter` (the 0.25 oscillator constant at the filter input, as the
-    /// firmware chain; opt-in D340). Default on since D359 (owner approval 2026-12-21).
+    /// firmware chain; opt-in D340). Default on since D363 (owner approval 2026-12-21).
     /// `--legacy-synth-osc-pre-filter` and `--legacy-all` turn it off; `--synth-osc-pre-filter`
     /// stays accepted.
     pub synth_osc_pre_filter: bool,
@@ -2386,7 +2386,7 @@ mod tests {
 
     #[test]
     fn synth_ladder_rate_is_the_default_and_the_legacy_flag_opts_out() {
-        // D359: the exact host-rate pole of the Ladder24 law is the default (opt-in in D336).
+        // D363: the exact host-rate pole of the Ladder24 law is the default (opt-in in D336).
         let d = FirmwareOptions::default();
         assert!(d.synth_ladder_rate && !d.summary().contains("legacy-ladder-rate"));
         assert!(FirmwareOptions::firmware_all().synth_ladder_rate);
@@ -2409,7 +2409,7 @@ mod tests {
 
     #[test]
     fn synth_osc_pre_filter_is_the_default_and_the_legacy_flag_opts_out() {
-        // D359: the 0.25 oscillator constant ahead of the filter is the default (opt-in in D340).
+        // D363: the 0.25 oscillator constant ahead of the filter is the default (opt-in in D340).
         let d = FirmwareOptions::default();
         assert!(d.synth_osc_pre_filter && !d.summary().contains("legacy-osc-pre-filter"));
         assert!(FirmwareOptions::firmware_all().synth_osc_pre_filter);

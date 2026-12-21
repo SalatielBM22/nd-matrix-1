@@ -1,5 +1,5 @@
 //! Flags and controller messages of `program_sweep` (D166): `--legacy-arp`, `--legacy-morph`,
-//! `--arp-fw-gate`, `--legacy-fx-rate` (D180), `--legacy-lp24` (D325), `--legacy-synth-resonance` (D223), `--no-synth-ladder-law` (D276), `--legacy-synth-ladder-rate` / `--legacy-synth-osc-pre-filter` (D359), and the Mod Wheel / Control Pedal / aftertouch values sent before the notes.
+//! `--arp-fw-gate`, `--legacy-fx-rate` (D180), `--legacy-lp24` (D325), `--legacy-synth-resonance` (D223), `--no-synth-ladder-law` (D276), `--legacy-synth-ladder-rate` / `--legacy-synth-osc-pre-filter` (D363), and the Mod Wheel / Control Pedal / aftertouch values sent before the notes.
 
 use nord_core::midi::MidiEvent;
 use nord_core::render::TimedEvent;
@@ -75,7 +75,7 @@ pub fn apply_legacy_flags(o: &mut FirmwareOptions, args: &[String]) {
     if has("--synth-noise-row-oracle") {
         o.synth_noise_row_oracle = true;
     }
-    // D359: the exact Ladder24 pole and the 0.25 oscillator constant ahead of the filter are the
+    // D363: the exact Ladder24 pole and the 0.25 oscillator constant ahead of the filter are the
     // default in both modes (opt-in D336 / D340); the opt-outs turn them off in both. The old opt-in
     // spellings stay accepted.
     if has("--synth-ladder-rate") {
@@ -129,7 +129,7 @@ mod tests {
     }
 
     #[test]
-    fn legacy_kick_flags_turn_the_d357_defaults_off_in_both_modes() {
+    fn legacy_kick_flags_turn_the_d363_defaults_off_in_both_modes() {
         for mut o in [FirmwareOptions::default(), FirmwareOptions::firmware_all()] {
             apply_legacy_flags(&mut o, &args(&[]));
             assert!(o.synth_ladder_rate && o.synth_osc_pre_filter);

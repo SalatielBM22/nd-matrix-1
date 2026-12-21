@@ -1,7 +1,7 @@
-//! D359: the exact Ladder24 pole (`--synth-ladder-rate`) and the 0.25 oscillator constant ahead of
+//! D363: the exact Ladder24 pole (`--synth-ladder-rate`) and the 0.25 oscillator constant ahead of
 //! the filter (`--synth-osc-pre-filter`) are the default render of an engine built from
 //! [`FirmwareOptions`]; `--legacy-synth-ladder-rate` and `--legacy-synth-osc-pre-filter` restore
-//! the pre-D359 output bit for bit. The synth layers of a bare `Stage4Engine` keep the old
+//! the pre-D363 output bit for bit. The synth layers of a bare `Stage4Engine` keep the old
 //! defaults (like `fw_lfo_law`): the CLI options set them.
 
 use super::p_table::PWave;
@@ -9,7 +9,7 @@ use super::*;
 use crate::engine::Stage4Engine;
 use crate::render_opts::FirmwareOptions;
 
-/// Boxxx layer A (Ladder24, white noise, 35 Hz cutoff) with the two D359 switches left alone.
+/// Boxxx layer A (Ladder24, white noise, 35 Hz cutoff) with the two D363 switches left alone.
 fn configure_boxxx(s: &mut SynthLayer) {
     s.chain = SynthChain::FirmwareStrip;
     s.p_table = Some(PTableSpec::BUILTIN.table());
@@ -54,7 +54,7 @@ fn engine_hash(args: &[&str]) -> u64 {
     render_hash(&mut e.synth_a)
 }
 
-/// The pre-D359 `--synth-ladder-rate --synth-osc-pre-filter` render, set on the layer directly.
+/// The pre-D363 `--synth-ladder-rate --synth-osc-pre-filter` render, set on the layer directly.
 fn layer_hash(rate: bool, pre: bool) -> u64 {
     let mut s = SynthLayer::new(48_000.0);
     configure_boxxx(&mut s);
