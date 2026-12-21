@@ -84,13 +84,13 @@ Opt-in `tools/lle_sy_layers_census.py` (`sy-key`, `NS4_LLE_SY_LAYERS=1`, boot lo
 
 | Primary cause | Programs | In the plain census | After the opt-in configs |
 |---|---|---|---|
-| `synth_tap` | 187 | silent | audible with the synth tap (#1024, open PR; not counted here) |
+| `synth_tap` | 187 | silent | audible with the synth tap (#1024, merged: `tap` config) |
 | `piano` | 93 | silent | `smp` config (#1026, open PR; not counted here) |
 | `sample_bc` | 41 | silent | **all 41 compare** with this config (31 piano-free, 10 with a piano layer the LLE run lacks) |
 | `scenario` | 28 | silent | `sy-key` with the stand-in (#1026, open PR; not counted here) |
 | `synth` | 2 | silent | still silent (Ghost Melody, Memory Glitch) |
 
-Of the 351, with this PR alone 310 stay silent in every merged config (the 41 are measurable behind the flag; the plain `lle_program_census.py` still reports 351). If #1024 and #1026 land as described, 351 - 41 - 187 - 93 - 28 = 2 stay silent. The reasons the rest of the 41 are not parity: one stand-in sample for every layer, no piano, the harness FX chain, no hardware recording.
+Of the 351, with this PR alone 310 stay silent in every merged config (the 41 are measurable behind the flag; the plain `lle_program_census.py` still reports 351). If #1024 (merged) and #1026 (open) deliver as described, 351 - 41 - 187 - 93 - 28 = 2 stay silent. The reasons the rest of the 41 are not parity: one stand-in sample for every layer, no piano, the harness FX chain, no hardware recording.
 
 ## Implications
 
