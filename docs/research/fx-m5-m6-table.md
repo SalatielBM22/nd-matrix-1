@@ -1,33 +1,35 @@
 # FX M5 / M6 table and the `kCmpResponse` words
 
 - **Checked:** 2026-12-21
-- **Sources:** [fx-vs-oracle](fx-vs-oracle.md) (D125, D133, D145, D158), [fx-defaults-flip](fx-defaults-flip.md) (D308), [fx-mod2-validation](fx-mod2-validation.md) (D90), [fx-mod-types](fx-mod-types.md), [fx-mod1-call-count](fx-mod1-call-count.md) (D186), [fx-compressor-row](fx-compressor-row.md) (D187), [fx-contexts](fx-contexts.md), [fx-leslie](fx-leslie.md), [lle-amp-stage](lle-amp-stage.md), [reverb-leftovers](reverb-leftovers.md) (D297), [pump-clock-writer](pump-clock-writer.md) (D316), [synth-knob-laws](synth-knob-laws.md) (D55), `data/fx-small-id-laws.csv`, ROADMAP 7b.1 and 7b.4. No vendor file was downloaded for this note; the table is read from the repo notes (no firmware number is new here).
+- **Sources:** [fx-vs-oracle](fx-vs-oracle.md) (D125, D133, D145, D158), [fx-defaults-flip](fx-defaults-flip.md) (D308), [fx-mod2-validation](fx-mod2-validation.md) (D90), [fx-mod-types](fx-mod-types.md), [fx-mod1-call-count](fx-mod1-call-count.md) (D186), [fx-compressor-row](fx-compressor-row.md) (D187), [fx-contexts](fx-contexts.md), [fx-leslie](fx-leslie.md), [lle-amp-stage](lle-amp-stage.md), [reverb-leftovers](reverb-leftovers.md) (D297), [pump-clock-writer](pump-clock-writer.md) (D316), [synth-knob-laws](synth-knob-laws.md) (D55), `data/fx-small-id-laws.csv`, ROADMAP 7b.1 and 7b.4. The OS v1.66 update was downloaded in this cloud session (`python tools/nord_os_urls.py 1.66`, container cut at `0x79CB30`, fnv1a64 `5fd75f195e3671be`, `ns4 inspect --verify --unpack`, `ns4_dsp_images.py`, `ns4_dsp_ldr.py --sram`) and the port and engine columns were re-run (section 1, Reproduce). The factory bank was not needed. Only derived numbers are written; no firmware bytes.
 - **Question:** per effect, what is the state of M5 (ARM writes captured and replayed into the oracle with the real context words) and M6 (native engine against oracle, null depth and band error), and which gap is worth closing first?
 
 M5 / M6 are the ROADMAP 7b.1 names. Here: **M5** = the ARM edit ids of the effect are captured and the words reach the oracle; **M6** = a port or engine render compared with the oracle, null in dB re the oracle (port column) or level / band error (engine column). Tags: VERIFIED / EMPIRICAL / ASSUMED as in `.agents/rules/provenance-in-code.md`.
 
 ## 1. Table
 
-**Transcribed, not re-run.** Every figure below is copied from the cited note; no command was executed for this table in this session (the vendor files were not downloaded). The commands that produce each column are in Reproduce.
+**Re-run 2026-12-21** on this tree (merge of `origin/main` into the PR branch, `0e63c13`) with OS v1.66 in a cloud session: the port column with `tools/fx_vs_oracle.py` (262 cases, all `match`) and the 2-frame Mod 1 rows with the same script at `--pass-frames 2`; the engine column with `fx_engine_vs_fw` (544 rows). Numbers below are the measured ones. Where the first transcription differed, the cell says so. Not re-run: the compressor row chain (`tools/fx_compressor_row.py chain` needs `target/bulk/fx_core1.script`, a boot capture that this session does not have), so the -102 .. -108 dB row figure stays transcribed from [fx-compressor-row](fx-compressor-row.md); the live-chain COMP cases of `fx_vs_oracle.py` were re-run (-553 .. -117 dB). EQ, amp and delay port nulls are not in `fx_vs_oracle.py` (no live path) and stay as stated.
 
-"Port" = the opt-in or default `FirmwareFx` port; "engine" = the pre-port native path (`--legacy-*`). Port nulls come from `tools/fx_vs_oracle.py` (fx-vs-oracle s3); engine columns from `fx_engine_vs_fw` (s4).
+"Port" = the opt-in or default `FirmwareFx` port; "engine" = the pre-port native path (`--legacy-*`). Port nulls come from `tools/fx_vs_oracle.py` (fx-vs-oracle s3); engine columns from `fx_engine_vs_fw` (s4); the engine "level" is engine minus port on the noise stimulus over amounts 0 / 64 / 127.
 
-| Effect | M5 (ARM words to oracle) | M6 port against oracle | M6 engine against port | Worst null | Open |
+| Effect | M5 (ARM words to oracle) | M6 port against oracle (measured) | M6 engine against port (measured, noise) | Worst null | Open |
 |---|---|---|---|---|---|
-| Mod 1 A-PAN, TREM (0..3) | done, laws at 44 values (D100) | -542 .. -100 dB, 4-frame stage | level up to 5.7 dB, band 2 to 3 dB | none (> -100) | none |
-| Mod 1 RM, A-WAH, WAH (4..9) | done (D50, D100) | -544 .. -102 dB at 4 frames; **-16 .. -26 dB at 2 frames** | A-WAH / WAH band spread 13 to 17 dB | **-16 dB at the default 2 frames** | calls per pass per unit (OQ38b, D186 opt-in `--mod1-unit-calls`); not an error of the routine |
-| Mod 1 PUMP (10, 11) | done; Master Clock writer D316, PNO to FX transfer D353 | -548 .. -140 dB (4 frames) | up to 4 dB | -16 dB at 2 frames (same cause) | runtime tempo edit; belongs to the CHOR 5 / PUMP session |
-| Mod 2 CHOR 4, 5 | done (D32, D90) | -156 .. -84 dB | up to 4.5 dB | -84 dB | CHOR 5 clock: other session |
-| Mod 2 VIBE, FLANG, PHAS 0 / 1 | done (D37, D40, D90) | -146 .. -72 dB | up to 5.9 dB | -72 dB (FLANG) | hardware clips |
-| Mod 2 ENS, SPIN | done (D95, D100, D114) | -156 .. -78 dB | up to 4.5 dB | -78 dB | ENS left voice registers wired ASSUMED |
-| Delay time, mix, feedback | done (D64, D308 start state) | `FwDelay` not wired into the chain; time law VERIFIED | level -2.9 .. +1.1 dB, echo 411 ms equal | n/a | `kDlyFbkFilt`, `kDlyFbkPingPong` words (below), feedback effect types 2..11 (no port) |
-| Compressor | done: `kCmpAmt` words, row (D187) | -102 .. -108 dB with the row words | engine 1.7 .. 10.9 dB lower | -102 dB | **`kCmpResponse` (this note, D362)** |
-| EQ (Amp tone stack) | done (D36, gain law 0.25 dB per count) | not run live (2-frame port, 4-frame pass) | up to 5 dB at shelf corners | not measured | 4-frame live compare, mid law capture |
-| Amp 1..6 drive + cabinet | done (D36 words) | install failed in the oracle (tables in the PNO image); cabinet fingerprint exact | +4 .. +24 dB at drive 5 | not measured | drive 127 silent in the port (OQ38a), PNO-lane install |
-| Amp LP24 / HP24 (7..9 words, consumer of `0x2f730c`) | done (D325 default `lp24`, amp-types-789) | not run live (no drive path) | identical (+0.0 dB) | n/a | A:25 hardware clip |
-| Reverb 0, 2..5, 7..11 | done (D91, D297) | -160 .. -88 dB (fx-vs-oracle s3.3; 30,000-call impulse and noise runs, D145) | wet +4 .. +17 dB, tails differ | -88 dB | hardware tail clip; default stays engine (owner, D22) |
+| Mod 1 A-PAN, TREM (0..3) | done, laws at 44 values (D100) | -547.5 .. -100.5 dB, 4-frame stage | level -2.2 .. +5.7 dB, band spread at amt 64 up to 3.2 dB | -100.5 dB | none |
+| Mod 1 RM, A-WAH, WAH (4..9) | done (D50, D100) | -544.3 .. -102.1 dB at 4 frames; at 2 frames the worst case per type is **-16.4 (WAH 0) .. -25.3 dB (RM)**, mismatching cases span -16.4 .. -48.8 dB | RM +1.1 .. +1.2 dB, band 4.8; A-WAH / WAH level -4.4 .. +4.1 dB, band spread at amt 64 7.4 .. 15.2 dB | **-16.4 dB at the default 2 frames** | calls per pass per unit (OQ38b, D186 opt-in `--mod1-unit-calls`); not an error of the routine |
+| Mod 1 PUMP (10, 11) | done; Master Clock writer D316, PNO to FX transfer D353 | -547.6 .. -139.9 dB (4 frames) | level -4.0 .. +2.5 dB | -25.9 dB at 2 frames (PUMP 0), -75.6 dB (PUMP 1) | runtime tempo edit; belongs to the CHOR 5 / PUMP session |
+| Mod 2 CHOR 4, 5 | done (D32, D90) | -156.3 .. -84.1 dB | up to 4.5 dB | -84.1 dB | CHOR 5 clock: other session |
+| Mod 2 VIBE, FLANG, PHAS 0 / 1 | done (D37, D40, D90) | -146.4 .. -72.2 dB | up to 5.9 dB | -72.2 dB (FLANG) | hardware clips |
+| Mod 2 ENS, SPIN | done (D95, D100, D114) | -156.5 .. -78.3 dB | ENS -3.1 .. +0.9 dB; SPIN 0 -0.1 .. +6.3 dB at amt 0 / 64 / 127 (**was -4.5 dB in the committed CSV; the D380 default flip is the likely cause, not isolated here; `origin/main` gives the same**) | -78.3 dB | ENS left voice registers wired ASSUMED |
+| Delay time, mix, feedback | done (D64, D308 start state) | `FwDelay` not wired into the chain; time law VERIFIED | level -2.9 .. +1.1 dB | n/a | `kDlyFbkFilt`, `kDlyFbkPingPong` words (below), feedback effect types 2..11 (no port) |
+| Compressor | done: `kCmpAmt` words, row (D187) | live chain COMP cases -553.3 .. -117.0 dB (re-run); row chain -102 .. -108 dB (transcribed, not re-run) | level -5.5 .. +4.2 dB (**was -10.9 .. -1.7 dB (engine lower) in the committed `fx-engine-vs-fw.csv`; the CSV predates `origin/main`, the branch gives the same numbers as `origin/main`**) | -117.0 dB (live chain) | **`kCmpResponse` (this note, D362)** |
+| EQ (Amp tone stack) | done (D36, gain law 0.25 dB per count) | not run live (2-frame port, 4-frame pass) | level -0.5 .. +1.8 dB, band spread up to 5.3 dB | not measured | 4-frame live compare, mid law capture |
+| Amp 1..6 drive + cabinet | done (D36 words) | install failed in the oracle (tables in the PNO image); cabinet fingerprint exact | +0.0 .. +23.9 dB at drive 5 | not measured | drive 127 silent in the port (OQ38a), PNO-lane install |
+| Amp LP24 / HP24 (7..9 words, consumer of `0x2f730c`) | done (D325 default `lp24`, amp-types-789) | not run live (no drive path) | identical (+0.0 dB), not re-run | n/a | A:25 hardware clip |
+| Reverb 0, 2..5, 7..11 | done (D91, D297) | -159.8 .. -88.0 dB (spring -137.0 .. -124.3; 30,000-call impulse and noise runs, D145) | wet +4.4 .. +16.9 dB at amt 127, tails differ | -88.0 dB | hardware tail clip; default stays engine (owner, D22) |
 | Reverb 6 (Stage) | done (D297) | oracle golden, opt-in | falls back to engine | n/a | hardware tail clip |
-| Rotary / Leslie | words done (D63, fx-leslie) | processor `0x1256AD` word for word, FIR0 (D304, D358) | B3 clip score 3.42 against 7.90 | n/a | presence -5.7 dB, default held (D22) |
+| Rotary / Leslie | words done (D63, fx-leslie) | processor `0x1256AD` word for word, FIR0 (D304, D358); not re-run | B3 clip score 3.42 against 7.90 (transcribed) | n/a | presence -5.7 dB, default held (D22) |
+
+Result of the re-run against the first transcription: every **port null range is identical** (262 of 262 cases `match`; the 4-frame port numbers equal the committed `fx-vs-oracle.csv` and the 2-frame ones equal `fx-vs-oracle-mod1-2frame.csv`). The **engine columns differ in four places** because the committed `fx-engine-vs-fw.csv` is older than the tree (the branch and `origin/main` produce byte-identical `fx_engine_vs_fw` output, so the PR changes none of it): the compressor (amt 127: -10.9 to +4.2 dB; cause not isolated), the Mod 2 SPIN (amt 127: -4.5 to +6.3 dB) and WAH 1 (band spread 16.9 to 10.5 dB) rows (D380 flip is the likely cause, not isolated), and the RM band spread (4.3 to 4.8 dB). The "RM / A-WAH / WAH -16 .. -26 dB" 2-frame claim was too narrow: the worst per type is -16.4 .. -25.3 dB and the mismatching cases reach -48.8 dB. The PUMP 2-frame worst is -25.9 dB, not -16 dB. The committed CSVs were not regenerated here.
 
 Reading: no port is worse than -60 dB against the oracle **except** the RM / A-WAH / WAH / PUMP rows at the default 2-frame call, and that is a call-length question (the oracle pass is 4 frames; the ARM sets 1 block for organ and piano units and 2 for synth units), already answered in D186 with the opt-in `--mod1-unit-calls`. Its default flip waits on the per-unit call count (OQ38b), which needs the ARM Mod 1 stage install (not in the boot stream); that needs the vendor files and the ARM harness and is **not done here** (see Follow-ups). No priority-1 cause hunt is therefore open that this session could close without them.
 
@@ -64,16 +66,21 @@ Not done: M6 null of the response words against the oracle chain (needs the FX i
 
 ## Reproduce
 
-Table columns (all need the user's own OS image under `.reference/`, [AGENTS.md](../../AGENTS.md) "Local reference data"; not run for this note, so no output is recorded):
+Table columns (need the user's own OS image under `.reference/`, [AGENTS.md](../../AGENTS.md) "Local reference data"). Re-run 2026-12-21 in a cloud session on tree `0e63c13`, outputs in the session scratchpad (not committed):
 
 ```bash
-# M6 port against oracle (columns 3 and 5)
-cargo build --release -p nord-sharc -p nord-tools
-uv run python -I tools/fx_vs_oracle.py --image FX/core1_sram.bin --out docs/research/data/fx-vs-oracle.csv
-# M6 engine against port (column 4)
-cargo run --release -p nord-tools --bin fx_engine_vs_fw > docs/research/data/fx-engine-vs-fw.csv
-# compressor row chain
-uv run python -I tools/fx_compressor_row.py chain
+python tools/nord_os_urls.py 1.66   # download the zip, unzip, cut the container at 0x79CB30, length 4037080
+cargo build --release -p nord-core -p nord-sharc -p nord-tools
+./target/release/ns4 inspect .reference/fw_v1.66.bin --verify --unpack target/fw_unpacked
+uv run python -I tools/ns4_dsp_images.py target/fw_unpacked/bank0_CODE.bin --out target/DSP
+uv run python -I tools/ns4_dsp_ldr.py target/DSP/dsp_image_0_FX.bin --sram target/FX
+# M6 port against oracle (columns 3 and 5): 262 cases, all match, about 6 min on 4 cores
+uv run python -I tools/fx_vs_oracle.py --image target/FX/core1_sram.bin --out fx-vs-oracle.csv
+# Mod 1 at 2 frames: the same script with "--pass-frames", "4" changed to "2" and --only M1-RM0 ... M1-PUMP1
+# M6 engine against port (column 4): 544 rows, about 2 min
+./target/release/fx_engine_vs_fw > fx-engine-vs-fw.csv
+# compressor row chain (NOT re-run: needs target/bulk/fx_core1.script from the boot capture)
+uv run python -I tools/fx_compressor_row.py chain target/FX/core1_sram.bin target/bulk/fx_core1.script
 ```
 
 This note's own claims:

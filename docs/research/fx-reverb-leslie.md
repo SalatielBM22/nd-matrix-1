@@ -2,7 +2,7 @@
 
 - **Checked:** 2026-11-13
 - **Sources (local, never committed):** the boot log (`tools/arm_bulk_tables.py capture`), the FX images (`ns4_dsp_images.py`, `ns4_dsp_ldr.py --sram`), `sharc-fx --trace`, `sharc-visa` listings, the settled ARM snapshot and `unicorn` harness ([fx-delay-time](fx-delay-time.md) s2, `tools/fx_clients.py`), `capstone` listings of the `kCmpResponse` handler, `docs/research/data/fx-type-words.csv`. Derived data committed: [data/fx-reverb-amt.csv](data/fx-reverb-amt.csv) (128 captured word pairs), [data/fx-reverb-types.csv](data/fx-reverb-types.csv) (the per-type differing words).
-- **Question:** what do `kRvbAmt` and the reverb type words write, why does `kCmpResponse` write no value-dependent word, and where is the Leslie?
+- **Question:** what do `kRvbAmt` and the reverb type words write, why does `kCmpResponse` write no value-dependent word with the plain-integer cell (it does with the Q16.16 cell, D362), and where is the Leslie?
 
 Tags follow `.agents/rules/provenance-in-code.md`.
 
