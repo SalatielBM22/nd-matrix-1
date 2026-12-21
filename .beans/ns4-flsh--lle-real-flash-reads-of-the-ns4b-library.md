@@ -21,7 +21,7 @@ Make the native core match the firmware with the LLE as oracle; find the writer 
 - [x] Opt-in read-only backend `NS4_LLE_FLASH_IMAGE=<.ns4b>`, default off, digests unchanged, no library bytes in the repo
 - [x] Unit tests on synthetic archives; local-data test returns early without the files
 - [x] Boot and Sample program run with the real bank, numbers in `docs/research/lle-flash-reads.md`
-- [x] OQ22, ROADMAP and decision D359 updated
+- [x] OQ22, ROADMAP and decision D361 updated
 - [ ] Note-on fault at tick 557 explained (follow-up)
 
 ## Out of Scope
@@ -30,4 +30,4 @@ Real-time use; placing the 10 pianos and 92 samples that do not fit the block ta
 
 ## Summary of Changes
 
-`FlashBacking` in nord-arm, `library_flash.rs` in nord-lle, wiring in the golden world and `lle_engine_run`, probe test `library_flash_boot.rs`, research note, D359.
+`FlashBacking` in nord-arm, `library_flash.rs` in nord-lle, wiring in the golden world and `lle_engine_run`, probe test `library_flash_boot.rs`, research note, D361.

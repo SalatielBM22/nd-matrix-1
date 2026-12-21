@@ -340,17 +340,23 @@ impl FirmwareWorld {
             // (`NS4_LLE_BOOT_POOLS`), and the flash serves the `.ns4b` library
             // (`NS4_LLE_FLASH_IMAGE`)
             let dm = pools.then(|| crate::boot_pools::pool_dm(&self.images));
-            Arm0::boot_with(&a.code, &a.sram, eeprom, |m| {
+            let mut flash_err = None;
+            let arm = Arm0::boot_with(&a.code, &a.sram, eeprom, |m| {
                 if let Some(dm) = dm {
                     crate::boot_pools::install(m, dm);
                 }
                 if let Some(p) = &flash {
                     match crate::library_flash::install(m, p) {
                         Ok(line) => eprintln!("{line}"),
-                        Err(e) => eprintln!("{}: {e}", crate::library_flash::ENV),
+                        Err(e) => flash_err = Some(e),
                     }
                 }
-            })?
+            })?;
+            // a library that cannot be served is an error, never a silent boot with zeros
+            if let Some(e) = flash_err {
+                return Err(format!("{}: {e}", crate::library_flash::ENV));
+            }
+            arm
         } else {
             Arm0::boot(&a.code, &a.sram, eeprom)?
         };

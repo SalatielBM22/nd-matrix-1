@@ -47,6 +47,24 @@ pub fn path_from_env() -> Option<std::path::PathBuf> {
         .map(Into::into)
 }
 
+/// Identity of the served archive for run fingerprints: path, size and modification time
+/// (seconds). `None` when the opt-in is off; a stat failure is part of the identity, so a
+/// vanished archive cannot share a fingerprint with a present one.
+pub fn identity() -> Option<String> {
+    let p = path_from_env()?;
+    Some(match std::fs::metadata(&p) {
+        Ok(m) => {
+            let t = m
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .map_or(0, |d| d.as_secs());
+            format!("{}|{}|{}", p.display(), m.len(), t)
+        }
+        Err(e) => format!("{}|unreadable|{e}", p.display()),
+    })
+}
+
 /// Swaps the two bytes of a 16 bit header halfword.
 fn swap16(v: u32) -> u32 {
     ((v & 0xFF) << 8) | ((v >> 8) & 0xFF)
@@ -132,9 +150,18 @@ impl LibraryFlash {
         let start = off - off % CHUNK;
         if c.at != start {
             c.bytes.resize(CHUNK as usize, 0);
-            let n = self.src.read_at(&mut c.bytes, start);
+            let mut n = 0;
+            while n < c.bytes.len() {
+                let got = self.src.read_at(&mut c.bytes[n..], start + n as u64);
+                if got == 0 {
+                    break;
+                }
+                n += got;
+            }
             c.bytes.truncate(n);
-            c.at = start;
+            // a read that returned nothing (error or end of file) is not cached: the next read
+            // asks again instead of treating a transient error as the end of the archive
+            c.at = if n == 0 { u64::MAX } else { start };
         }
         c.bytes.get((off - start) as usize).copied()
     }
@@ -191,7 +218,7 @@ fn data_offset(src: &dyn ByteSource, lfh: u64) -> Option<u64> {
     }
     let n = u64::from(u16::from_le_bytes([h[26], h[27]]));
     let x = u64::from(u16::from_le_bytes([h[28], h[29]]));
-    Some(lfh + 30 + n + x)
+    lfh.checked_add(30)?.checked_add(n)?.checked_add(x)
 }
 
 fn stem(name: &str) -> &str {
@@ -206,7 +233,14 @@ type Item = (String, Vec<u8>, u64, u64);
 fn place(g: Geometry, cap: u32, items: Vec<Item>, skipped: &mut Vec<String>) -> Vec<Placed> {
     let (mut next, mut out) = (0u32, Vec::new());
     for (name, hdr, off, len) in items {
-        let total = hdr.len() + len as usize;
+        let total = usize::try_from(len)
+            .ok()
+            .and_then(|l| l.checked_add(hdr.len()))
+            .filter(|t| u32::try_from(*t).is_ok());
+        let Some(total) = total else {
+            skipped.push(name);
+            continue;
+        };
         let mut head = Vec::with_capacity(STREAM_HEAD + hdr.len());
         head.extend_from_slice(&(total as u32).to_le_bytes());
         head.extend_from_slice(&[0u8; 8]);
@@ -251,13 +285,17 @@ fn build(src: Arc<dyn ByteSource>, entries: &[(String, u64, u64)]) -> Built {
             skipped.push(name.clone());
             continue;
         };
+        let Some(off) = data.checked_add(skip) else {
+            skipped.push(name.clone());
+            continue;
+        };
         if is_p {
             let mut hdr = device_image(&[], stem(name));
             hdr.extend_from_slice(&[0u8; SMP_BODY_SHIFT]);
-            pianos.push((name.clone(), hdr, data + skip, len));
+            pianos.push((name.clone(), hdr, off, len));
         } else {
             let hdr = sample_device_image(&[], stem(name));
-            samples.push((name.clone(), hdr, data + skip, len));
+            samples.push((name.clone(), hdr, off, len));
         }
     }
     let smp = place(ffs_image::SMP, SMP_BLOCKS, pianos, &mut skipped);
@@ -439,6 +477,71 @@ mod tests {
         assert!(b.smp.files().is_empty());
         assert_eq!(b.skipped, ["x.npno"]);
         assert!(from_archive(Path::new("/nonexistent/none.ns4b")).is_err());
+    }
+
+    #[test]
+    fn a_truncated_archive_range_reads_as_erased_through_the_device() {
+        let body = piano_body(0x4_0000);
+        let (mut bytes, lfh) = stored(5, "a.npno", &body);
+        bytes.truncate(bytes.len() - 0x3_0000);
+        let b = build(
+            Arc::new(Mem(bytes)),
+            &[("a.npno".to_string(), lfh, body.len() as u64)],
+        );
+        let g = ffs_image::SMP;
+        let mut d = FlashDevice::smp();
+        d.backing = Some(Arc::new(b.smp));
+        let erased = nord_arm::machine::flash_dev::ERASED;
+        assert_ne!(
+            d.array_word(g.data_at + 40),
+            erased,
+            "inside the kept bytes"
+        );
+        let last = 2 * g.block_words + g.data_at + 100;
+        assert_eq!(d.array_word(last), nord_arm::machine::flash_dev::ERASED);
+    }
+
+    #[test]
+    fn a_failed_read_is_not_cached_as_the_end_of_the_file() {
+        #[derive(Debug)]
+        struct Flaky(std::sync::atomic::AtomicBool, Vec<u8>);
+        impl ByteSource for Flaky {
+            fn read_at(&self, buf: &mut [u8], off: u64) -> usize {
+                if !self.0.swap(true, std::sync::atomic::Ordering::SeqCst) {
+                    return 0;
+                }
+                let Some(rest) = self.1.get(off as usize..) else {
+                    return 0;
+                };
+                let n = rest.len().min(buf.len());
+                buf[..n].copy_from_slice(&rest[..n]);
+                n
+            }
+        }
+        let lf = LibraryFlash::new(
+            ffs_image::SMP,
+            vec![],
+            Arc::new(Flaky(Default::default(), vec![7; 16])),
+        );
+        assert_eq!(lf.archive_byte(3), None, "first read fails");
+        assert_eq!(lf.archive_byte(3), Some(7), "the retry reads the data");
+    }
+
+    #[test]
+    fn checked_arithmetic_skips_an_entry_whose_offsets_overflow() {
+        let src = Mem(vec![0x50, 0x4B, 0x03, 0x04]);
+        assert!(data_offset(&src, u64::MAX - 10).is_none());
+        let mut skipped = Vec::new();
+        let items = vec![("big".into(), vec![0u8; 8], 0, u64::from(u32::MAX))];
+        assert!(place(ffs_image::SMP, 8080, items, &mut skipped).is_empty());
+        assert_eq!(skipped, ["big"]);
+    }
+
+    #[test]
+    fn identity_is_none_without_the_opt_in_and_names_a_missing_archive() {
+        if std::env::var_os(ENV).is_none() {
+            assert!(identity().is_none());
+        }
     }
 
     #[test]

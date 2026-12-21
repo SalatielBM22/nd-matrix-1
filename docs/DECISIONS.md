@@ -3802,9 +3802,9 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Alternatives:** Leave the link open pending runtime DMA sniffing (unnecessary: the static L2 descriptors and live PNO pointer toggle match exactly); add a new speculative LLE flag (deferred: `NS4_LLE_CORE_ALIAS=pno1:pno2` + `NS4_LLE_STRIP_TX` already model one ping-pong half).
 - **Impact:** Docs and `tools/oq36_pno_fx_transfer.py` (+ unit tests) only. No Rust changes; `render_hash` unchanged.
 
-### D359. Serve the `.ns4b` library as read-only sample flash behind an opt-in backing (`NS4_LLE_FLASH_IMAGE`)
+### D361. Serve the `.ns4b` library as read-only sample flash behind an opt-in backing (`NS4_LLE_FLASH_IMAGE`)
 
-- **Status:** accepted (renumber on merge; `D358` highest in open PRs at 2026-12-21). Default off, default digests unchanged.
+- **Status:** accepted (renumber on merge; `D360` highest in open PRs at 2026-12-21). Default off, default digests unchanged.
 - **Decided by:** research/implementation task (`claude/epic-turing-rt2h16`); owner approval needed to make it a default.
 - **Context:** The ARM's sector reads of the sample flash returned erased words, so the sample manager and the piano list were empty and the question of the SY pitch entry `e` writer (D176, D196) stayed open for want of a real directory read.
 - **Decision:** `FlashDevice` gets an optional read-only `FlashBacking` consulted for words the sparse array does not hold. `nord_lle::library_flash` implements it lazily over the `ZIP_STORED` `.ns4b` (pianos on the SMP chip, samples on the SY chip, FFS blocks of [ffs-mount](research/ffs-mount.md)); `NS4_LLE_FLASH_IMAGE=<.ns4b>` installs it in the golden world and `lle_engine_run`. Results: [lle-flash-reads](research/lle-flash-reads.md).

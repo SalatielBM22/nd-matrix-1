@@ -21,6 +21,8 @@ The factory bank holds 2,107 MB of pianos and 1,036 MB of samples; the tables ho
 
 ## 2. Run: zeros against the library
 
+**Run record.** One run each, 2026-12-21, cloud container (Linux 6.18, x86_64), `cargo +1.100.0 test --release`, tree at commit `04ec4c2` (this note's numbers; later commits only harden the backend and change no counter), OS v1.66 images from `ns4 inspect --unpack`, bank and EEPROM as in the header. `target/lledir/arm/eeprom-sample.bin` was built by `uv run --with unicorn --with capstone python tools/arm_screens.py boot ... --out target/oled/state.bin`, `tools/arm_store.py store ... --out target/oled/eeprom.bin`, then `uv run python tools/make_program_eeprom.py target/oled/eeprom.bin "Program/Bank A/Acoustic Guitar.ns4p" target/lledir/arm/eeprom-sample.bin` (the `.ns4p` extracted from the bank into `target/prog/`). The tag VERIFIED below means "measured in that run"; CI cannot rerun it (it needs the vendor files), so a reviewer needs the local re-run below. The counters are deterministic for a fixed image set (the boot is single threaded), but no second run was made.
+
 Command (release, `CARGO_TARGET_DIR=target/ci1100`, boot to the main loop `0xC00A0248`, then ticks):
 
 ```bash
@@ -53,7 +55,7 @@ The Sample program is active: `flagged_layers` = `[0]` in both runs (layer A has
 | Same with a note on (`NS4_FLASH_NOTE=60`) | the ARM **faults at tick 557** in the main loop (`blx` through the object list at `0xC00A035C`, `r0 = 0xC029FEAC`, jump to `0xFFFEE284`, lr `0xC00A0360`); 0 and 0 before the fault. The zeros run survives 6,000 ticks with the note | VERIFIED (run); the cause is not found |
 | Computed-address messages after the directory reads | none reaches the SY window `0x93500..0x9359F`; the new SY stores are the mailbox, the voice records and the page table | VERIFIED (histogram of `(pc, address page)` per chip) |
 
-Outcome: **(2) for the boot and the idle main loop, (3) for the note-on branch.** With real directory and file reads and the Sample program loaded there is no ARM-side writer of `e` or of the step word, which adds evidence that the writer is on the DSP side (the SY DMA, D176 / D196) and not in the ARM message stream. The note-on branch is not reached to completion: the library run faults first, so "no writer on a played note" is **not** shown. The fault is a new finding: something the zeros run never builds (a loaded sample object) leaves a listener list entry that the note-on handler calls. A pc watch on `0xC00A0354` at tick 557 would name the object.
+Outcome: **(2) for the boot and the idle main loop, (3) for the note-on branch.** With real directory and file reads and the Sample program loaded there is no ARM-side writer of `e` or of the step word, which is evidence consistent with a DSP-side writer (the SY DMA, D176 / D196), not a proof: it rests on 4,000 ticks, ASSUMED placement and ids, and no completed note-on. The note-on branch is not reached to completion: the library run faults first, so "no writer on a played note" is **not** shown. The fault is a new finding: something the zeros run never builds (a loaded sample object) leaves a listener list entry that the note-on handler calls. A pc watch on `0xC00A0354` at tick 557 would name the object.
 
 ## 4. Do stroke tables and sample maps reach the DSP?
 
@@ -66,7 +68,7 @@ Outcome: **(2) for the boot and the idle main loop, (3) for the note-on branch.*
 ## Implications
 
 - Real sector reads work offline and cost only a read-only mapping; the zeros baseline is untouched when the flag is off.
-- The ARM does not send `e` or the step word at boot even with real data: the D196 negative result stands against the real library.
+- The ARM does not send `e` or the step word at boot with the served library: evidence consistent with a DSP-side writer. It does not close D196: the placement and ids are ASSUMED, the run is 4,000 ticks and the note-on run faults.
 - The first real divergence between zeros and library is the note-on fault. It blocks the question "does a played Sample note make the ARM send `e`".
 - The placement is ASSUMED (ids, order, block numbers): a real directory dump of the hardware flash would confirm it, and only the first 28 pianos and 103 samples fit.
 
