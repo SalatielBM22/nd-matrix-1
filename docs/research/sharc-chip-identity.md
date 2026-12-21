@@ -59,7 +59,7 @@ Read from the loader stream (`python tools/ns4_dsp_ldr.py ORG.bin --sram DIR` no
 
 | Ring | CFG | Decoding | Status |
 |---|---|---|---|
-| SPI2 RX `0x20004160` (3 descriptors, one word each, all to `0x2000418C`) | `0x424223` | WNR, 32-bit, FLOW 4 (list), NDSIZE 2, TRIG (end of unit), no interrupt | field layout VERIFIED (header), list layout `{next, ADDRSTART, CFG}` ASSUMED but consistent with every descriptor of the ring data |
+| SPI2 RX `0x20004160` (3 descriptors, one word each, all to `0x2000418C`) | `0x424223` (first), `0x24223` (second, third: no TRIG, [sharc-spi2-peek-chain](sharc-spi2-peek-chain.md)) | WNR, 32-bit, FLOW 4 (list), NDSIZE 2, TRIG (end of unit), no interrupt | field layout VERIFIED (header), list layout `{next, ADDRSTART, CFG}` ASSUMED but consistent with every descriptor of the ring data |
 | SPI2 TX `0x20004188` `{next = itself, ADDRSTART = [0x2000418C]}`, XCNT 3, XMOD 4 | `0x1C220` | read memory, FLOW 4, NDSIZE 1, **TWAIT** | same |
 | Audio lists `0x20004000..0x2000415F` | `0x44221`, `0x44223`, `0x64221`, 2D `0x4A64225` (X 2, XMOD `0xA0`, Y 40, YMOD `-0x9C`) | NDSIZE 4 / 6 | 2D end-of-row rule ASSUMED |
 
