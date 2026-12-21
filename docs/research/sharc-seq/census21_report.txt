@@ -1,2 +1,10 @@
 0 of 49710 cases differ, 0 instruction shapes
 
+Run of 2026-12-21 (ADSP-21571 census after the SHARC+ fixes), recorded by hand from the run files; the harness itself writes only the first line.
+Simulator: CCES 2.12.1, cc21k 8.16.1.0 (Jun 4 2024), `-proc ADSP-21571 -si-revision any`, `census_diff.py --target 21571`: the 21571 simulator itself, not the 21573 sibling.
+Model: nord-sharc at origin/main e13d3fef9 (this branch changes docs only); the SHA was written down afterwards, not captured by the run.
+Commands: `RUSTUP_TOOLCHAIN=1.100.0 CARGO_TARGET_DIR=...` and `uv run python census_diff.py IMG OUT/cens21.dxe FIX.txt --work WORK --target 21571 --jobs 14 --resume` (steps in sharc-plus-census.md, Reproduce above the rerun section).
+Cases: 8,285 instructions x 6 states = 49,710. The earlier list had 8,287 / 49,722; the 2 instructions (12 cases, `r6 = dm(0x183, i7)` and `dm(0x204, i7)`, group 5) are dropped when the case list is built (`out_of_table`).
+Raw difference: 13 of 49,710 lines of sim.txt and model.txt differ. All 13 are group 4 (MR read or accumulate in a SIMD state) and are skipped by `mr_twin_artefact` (the loader writes only PEx's MR). So `0 differ` means 0 non-artefact differences, and counts those 13 as masked, not equal.
+Simulator time: 1,501 s in this run (about 25 min); the 2026-11-29 run took about 18 min. The difference was not investigated (machine load).
+Not compared: only 6 random states per instruction (seed 1); no circular-buffer, hardware-loop or end-of-loop interplay; control flow, MODE1/MODE2 writes, bank-select bit changes, offsets beyond the table and 3-parcel data patterns are not in the case list; instruction sites the firmware never reaches are not in it either.
