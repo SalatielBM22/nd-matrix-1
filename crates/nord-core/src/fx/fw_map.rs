@@ -88,8 +88,8 @@ pub fn cmp_makeup(v: f32) -> f32 {
     1.0 + 5.72 * u * u
 }
 
-/// Attack pair of the compressor (`c[-0x20]`, `c[-0x1F]`), the same for every `kCmpAmt` and
-/// `kCmpResponse` value captured. VERIFIED words, EMPIRICAL roles (position only).
+/// Attack pair of the compressor (`c[-0x20]`, `c[-0x1F]`), the same for every `kCmpAmt` value; at
+/// `kCmpResponse` 0 (see [`CMP_RESPONSE_ATTACK_WORDS`] for 1). VERIFIED words, EMPIRICAL roles (position only).
 pub const CMP_ATTACK: [f32; 2] = [0.102_071, 1.0];
 /// `kCmpResponse` (0, 1) written to the left attack word `c[-0x20]` (`DM(0xB0148)`): `f32` bit
 /// patterns of the Q16.16 capture. VERIFIED words: `docs/research/data/fx-small-id-laws.csv` rows
