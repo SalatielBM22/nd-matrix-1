@@ -1,0 +1,381 @@
+{
+ "note": "Derived numbers only (D20, D128): compare_core_lle.py held-window output (LLE minus native, dB) for B3 Old Forest note 60 velocity 100, and Astoria Grand note 60 velocity 100 (smp-key, 6000 ticks). Inputs not committed: the factory backup v1.66, the lle_golden WAVs and the native WAVs (reproduce with the commands of organ-hf-gap.md s4 and piano-oq20-lle-gap.md s2).",
+ "organ_ablation_with_480_frame_preroll": {
+  "none": {
+   "bands_diff_db": {
+    "sub": -11.59,
+    "low": -6.88,
+    "mid": -8.29,
+    "high": -31.85,
+    "air": -10.69
+   },
+   "rms_diff_db": -6.86,
+   "shape_mean_abs_db": 13.96,
+   "whole_window_bands_diff_db": {
+    "sub": -6.92,
+    "low": -7.08,
+    "mid": -6.43,
+    "high": -39.4,
+    "air": -18.06
+   },
+   "whole_window_s": 0.46,
+   "held_window": "bands_diff_db / rms_diff_db: held window 0.0875 to 0.2375 s after the note-on"
+  },
+  "click": {
+   "bands_diff_db": {
+    "sub": -11.4,
+    "low": -6.88,
+    "mid": -8.27,
+    "high": -14.96,
+    "air": 5.27
+   },
+   "rms_diff_db": -6.8,
+   "shape_mean_abs_db": 5.01,
+   "whole_window_bands_diff_db": {
+    "sub": -6.94,
+    "low": -7.08,
+    "mid": -6.33,
+    "high": -10.44,
+    "air": 8.31
+   },
+   "whole_window_s": 0.46,
+   "held_window": "bands_diff_db / rms_diff_db: held window 0.0875 to 0.2375 s after the note-on"
+  },
+  "perc": {
+   "bands_diff_db": {
+    "sub": -11.38,
+    "low": -6.85,
+    "mid": -3.23,
+    "high": -31.85,
+    "air": -10.85
+   },
+   "rms_diff_db": -6.79,
+   "shape_mean_abs_db": 15.12,
+   "whole_window_bands_diff_db": {
+    "sub": -6.46,
+    "low": -7.06,
+    "mid": -2.92,
+    "high": -39.5,
+    "air": -18.07
+   },
+   "whole_window_s": 0.46,
+   "held_window": "bands_diff_db / rms_diff_db: held window 0.0875 to 0.2375 s after the note-on"
+  },
+  "crosstalk": {
+   "bands_diff_db": {
+    "sub": -11.1,
+    "low": -6.88,
+    "mid": -8.28,
+    "high": -31.83,
+    "air": -10.68
+   },
+   "rms_diff_db": -6.86,
+   "shape_mean_abs_db": 13.96,
+   "whole_window_bands_diff_db": {
+    "sub": -6.77,
+    "low": -7.08,
+    "mid": -6.42,
+    "high": -39.4,
+    "air": -18.06
+   },
+   "whole_window_s": 0.46,
+   "held_window": "bands_diff_db / rms_diff_db: held window 0.0875 to 0.2375 s after the note-on"
+  },
+  "fx": {
+   "bands_diff_db": {
+    "sub": -5.64,
+    "low": -2.16,
+    "mid": -10.55,
+    "high": -10.17,
+    "air": -20.64
+   },
+   "rms_diff_db": -2.37,
+   "shape_mean_abs_db": 11.36,
+   "whole_window_bands_diff_db": {
+    "sub": -3.93,
+    "low": -1.78,
+    "mid": -8.45,
+    "high": -27.88,
+    "air": -31.81
+   },
+   "whole_window_s": 0.46,
+   "held_window": "bands_diff_db / rms_diff_db: held window 0.0875 to 0.2375 s after the note-on"
+  },
+  "click_perc_crosstalk": {
+   "bands_diff_db": {
+    "sub": -9.27,
+    "low": -6.85,
+    "mid": -3.3,
+    "high": -12.43,
+    "air": 8.16
+   },
+   "rms_diff_db": -6.75,
+   "shape_mean_abs_db": 6.13,
+   "whole_window_bands_diff_db": {
+    "sub": -6.42,
+    "low": -7.0,
+    "mid": -2.65,
+    "high": -7.51,
+    "air": 22.22
+   },
+   "whole_window_s": 0.46,
+   "held_window": "bands_diff_db / rms_diff_db: held window 0.0875 to 0.2375 s after the note-on"
+  },
+  "click_perc_crosstalk_fx": {
+   "bands_diff_db": {
+    "sub": 7.37,
+    "low": -2.15,
+    "mid": -1.68,
+    "high": 0.17,
+    "air": 7.16
+   },
+   "rms_diff_db": -2.01,
+   "shape_mean_abs_db": 6.43,
+   "whole_window_bands_diff_db": {
+    "sub": -3.29,
+    "low": -1.77,
+    "mid": -4.57,
+    "high": 4.87,
+    "air": 15.82
+   },
+   "whole_window_s": 0.46,
+   "held_window": "bands_diff_db / rms_diff_db: held window 0.0875 to 0.2375 s after the note-on"
+  },
+  "click_perc_crosstalk_rotary_fx": {
+   "bands_diff_db": {
+    "sub": 7.37,
+    "low": -2.15,
+    "mid": -1.68,
+    "high": 0.17,
+    "air": 7.16
+   },
+   "rms_diff_db": -2.01,
+   "shape_mean_abs_db": 6.43,
+   "whole_window_bands_diff_db": {
+    "sub": -3.29,
+    "low": -1.77,
+    "mid": -4.57,
+    "high": 4.87,
+    "air": 15.82
+   },
+   "whole_window_s": 0.46,
+   "held_window": "bands_diff_db / rms_diff_db: held window 0.0875 to 0.2375 s after the note-on"
+  }
+ },
+ "organ_ablation_without_preroll_census_render": {
+  "none": {
+   "bands_diff_db": {
+    "sub": -11.54,
+    "low": -6.91,
+    "mid": -8.09,
+    "high": -24.31,
+    "air": -2.27
+   },
+   "rms_diff_db": -6.83,
+   "shape_mean_abs_db": 14.11,
+   "whole_window_bands_diff_db": {
+    "sub": -4.39,
+    "low": -7.09,
+    "mid": -6.33,
+    "high": -40.64,
+    "air": -19.32
+   },
+   "whole_window_s": 0.46,
+   "held_window": "bands_diff_db / rms_diff_db: held window 0.0875 to 0.2375 s after the note-on"
+  },
+  "click": {
+   "bands_diff_db": {
+    "sub": -11.54,
+    "low": -6.91,
+    "mid": -8.09,
+    "high": -14.66,
+    "air": 1.53
+   },
+   "rms_diff_db": -6.82,
+   "shape_mean_abs_db": 6.08,
+   "whole_window_bands_diff_db": {
+    "sub": -4.27,
+    "low": -7.09,
+    "mid": -6.12,
+    "high": -18.79,
+    "air": -4.58
+   },
+   "whole_window_s": 0.46,
+   "held_window": "bands_diff_db / rms_diff_db: held window 0.0875 to 0.2375 s after the note-on"
+  },
+  "perc": {
+   "bands_diff_db": {
+    "sub": -10.92,
+    "low": -6.88,
+    "mid": -3.18,
+    "high": -24.29,
+    "air": -2.52
+   },
+   "rms_diff_db": -6.76,
+   "shape_mean_abs_db": 14.89,
+   "whole_window_bands_diff_db": {
+    "sub": -4.25,
+    "low": -7.06,
+    "mid": -2.98,
+    "high": -40.39,
+    "air": -18.97
+   },
+   "whole_window_s": 0.46,
+   "held_window": "bands_diff_db / rms_diff_db: held window 0.0875 to 0.2375 s after the note-on"
+  },
+  "crosstalk": {
+   "bands_diff_db": {
+    "sub": -11.66,
+    "low": -6.91,
+    "mid": -8.08,
+    "high": -24.2,
+    "air": -2.22
+   },
+   "rms_diff_db": -6.83,
+   "shape_mean_abs_db": 14.1,
+   "whole_window_bands_diff_db": {
+    "sub": -4.26,
+    "low": -7.09,
+    "mid": -6.32,
+    "high": -40.63,
+    "air": -19.33
+   },
+   "whole_window_s": 0.46,
+   "held_window": "bands_diff_db / rms_diff_db: held window 0.0875 to 0.2375 s after the note-on"
+  },
+  "fx": {
+   "bands_diff_db": {
+    "sub": -5.76,
+    "low": -2.16,
+    "mid": -10.55,
+    "high": -6.96,
+    "air": -14.33
+   },
+   "rms_diff_db": -2.28,
+   "shape_mean_abs_db": 10.68,
+   "whole_window_bands_diff_db": {
+    "sub": -1.91,
+    "low": -1.78,
+    "mid": -8.2,
+    "high": -28.19,
+    "air": -31.98
+   },
+   "whole_window_s": 0.46,
+   "held_window": "bands_diff_db / rms_diff_db: held window 0.0875 to 0.2375 s after the note-on"
+  },
+  "click_perc_crosstalk": {
+   "bands_diff_db": {
+    "sub": -9.72,
+    "low": -6.88,
+    "mid": -3.29,
+    "high": -12.67,
+    "air": 1.07
+   },
+   "rms_diff_db": -6.77,
+   "shape_mean_abs_db": 4.61,
+   "whole_window_bands_diff_db": {
+    "sub": -4.07,
+    "low": -7.0,
+    "mid": -2.48,
+    "high": -8.38,
+    "air": 16.67
+   },
+   "whole_window_s": 0.46,
+   "held_window": "bands_diff_db / rms_diff_db: held window 0.0875 to 0.2375 s after the note-on"
+  },
+  "click_perc_crosstalk_rotary_fx": {
+   "bands_diff_db": {
+    "sub": 5.31,
+    "low": -2.15,
+    "mid": -1.68,
+    "high": 0.17,
+    "air": 6.94
+   },
+   "rms_diff_db": -1.97,
+   "shape_mean_abs_db": 4.86,
+   "whole_window_bands_diff_db": {
+    "sub": -1.58,
+    "low": -1.77,
+    "mid": -4.06,
+    "high": 4.16,
+    "air": 9.81
+   },
+   "whole_window_s": 0.46,
+   "held_window": "bands_diff_db / rms_diff_db: held window 0.0875 to 0.2375 s after the note-on"
+  }
+ },
+ "organ_hardware_clip_energy_shares_db": {
+  "bands": [
+   "120-400",
+   "400-1500",
+   "1.5-3k",
+   "3-8k",
+   "8-20k"
+  ],
+  "hardware": [
+   -1.6,
+   -6.0,
+   -13.1,
+   -24.3,
+   -68.5
+  ],
+  "native_default": [
+   -3.1,
+   -3.0,
+   -26.2,
+   -33.2,
+   -42.5
+  ],
+  "native_click_off": [
+   -3.1,
+   -2.9,
+   -28.9,
+   -37.0,
+   -53.9
+  ],
+  "source": "emu_vs_hw_organ_click.json, B3 Chords n Solo, merged Transkun stream, hardware video _zksT69H30c (local only)"
+ },
+ "piano_oq20_held_rms": {
+  "def_host": {
+   "core_rms_db": -17.93,
+   "lle_rms_db": -28.72,
+   "diff_rms_db": -10.79
+  },
+  "def_smp": {
+   "core_rms_db": -17.93,
+   "lle_rms_db": -25.33,
+   "diff_rms_db": -7.4
+  },
+  "chain_host": {
+   "core_rms_db": -15.28,
+   "lle_rms_db": -28.72,
+   "diff_rms_db": -13.44
+  },
+  "chain_smp": {
+   "core_rms_db": -15.28,
+   "lle_rms_db": -25.33,
+   "diff_rms_db": -10.05
+  },
+  "slew_host": {
+   "core_rms_db": -37.02,
+   "lle_rms_db": -28.72,
+   "diff_rms_db": 8.3
+  },
+  "slew_smp": {
+   "core_rms_db": -37.02,
+   "lle_rms_db": -25.33,
+   "diff_rms_db": 11.68
+  },
+  "both_host": {
+   "core_rms_db": -34.37,
+   "lle_rms_db": -28.72,
+   "diff_rms_db": 5.64
+  },
+  "both_smp": {
+   "core_rms_db": -34.37,
+   "lle_rms_db": -25.33,
+   "diff_rms_db": 9.03
+  }
+ },
+ "windows_note": "Two windows of compare_core_lle.py: 'whole_window_bands_diff_db' (the census figure; no-preroll default high band -40.64) and 'bands_diff_db' (held window, -24.31 for the same render). The -40.5/-40.6 of organ-hf-gap.md is the whole window; the 31.9 dB of its ablation table is the held window of the preroll render (whole window of the same render: -39.40). Compare like with like."
+}
