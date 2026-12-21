@@ -226,7 +226,7 @@ The ticks below mean the model exists and is tested. Which parts match the firmw
 - [ ] Simulator probes P1..P8 (L2 size, SEC0 `CSID`/`END`, memory DMA, 2D DMA, peek-port descriptor timing, SPI2 status, reset values; [sharc-chip-identity](research/sharc-chip-identity.md) s7): promote or correct the ASSUMED peripheral behaviours
 - [ ] Model the `0x28xxxxxx` core aliases (done opt-in for the other-core data window, `NS4_LLE_CORE_ALIAS`, D287; reads and per-pass timing open), SPORT/DAI audio DMA and wire `--sc57x` into `sharc-org`
 - [x] Census follow-ups (D156): per-site execution counts in PNO, ORG, FX runs (`NS4_SITE_HITS`), old against new model bit-identical, MR2F read-back resolved, JIT and AOT checked against the interpreter, `moves`, `mod`, `shifter`, `float_ops` split under 400 lines
-- [x] SHARC+ instruction census on the ADSP-21571 simulator (49,710 cases, 0 differ after the fixes, rerun 2026-12-21, [sharc-plus-census](research/sharc-plus-census.md); about 25 min sharded, not 4 h; the 21489 census is closed except 2 MR2F cases)
+- [x] SHARC+ instruction census on the ADSP-21571 simulator (49,710 cases, 0 non-artefact differences after the fixes, 13 group-4 cases masked, rerun 2026-12-21, [sharc-plus-census](research/sharc-plus-census.md); about 25 min sharded, not 4 h; the 21489 census is closed except 2 MR2F cases)
 - [ ] Oracle speed: long passes (`sharc-pass`, census diff on the 21571 target, about 140 s start-up per run) need profiling and a faster step loop before the oracle can sit in CI
 - [ ] M5 host protocol and M6 engine comparison for every effect (the oracle plus the ARM harness make this one routine at a time; see 7b.4)
 
