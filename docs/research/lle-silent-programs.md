@@ -10,7 +10,7 @@ Tags follow `.agents/rules/provenance-in-code.md`: **VERIFIED** (reproduced by a
 
 1. **The census reproduces exactly.** Re-run of all 384 programs (535 rows, 14 jobs, about 45 minutes): plain 33 compared / 351 silent, `route` 27 / 11, `sy` 97 / 16. All 535 statuses equal the committed [lle-program-census.csv](data/lle-program-census.csv); 35 numeric cells moved by at most 6.9 dB or changed worst band, from native-side changes on `main` since #1003. VERIFIED (section 5).
 2. **No program is silent because the test key misses it.** At note 60 every one of the 384 programs has at least one scene I layer with zone gain and level above 0 (`program_expect.expect`). The silence is the LLE, not the test event. VERIFIED.
-3. **187 of the 351 silent programs (53%) are silent only because `lle_golden` has no synth tap.** With the existing opt-in `lle_engine_run --synth-tap --keep-boot-ports` (same program, note 60 velocity 100, 12,000 ticks) 181 of 189 synth-layer programs have a host peak above 0 (0.0028 to 0.57, median 0.024, full scale 1.0), and 6 more sound when the Master Clock feed `--master-clock` is added (arpeggiator programs). Only 2 stay silent: Ghost Melody and Memory Glitch. EMPIRICAL (section 3).
+3. **187 of the 351 silent programs (53%) become audible with the synth tap, which `lle_golden` lacks.** Some of them also lack another lane (see section 2). With the existing opt-in `lle_engine_run --synth-tap --keep-boot-ports` (same program, note 60 velocity 100, 12,000 ticks) 181 of 189 synth-layer programs have a host peak above 0 (0.0028 to 0.57, median 0.024, full scale 1.0; a unity-gain stand-in, not parity numbers), and 6 more sound when the Master Clock feed `--master-clock` is added (arpeggiator programs). Only 2 stay silent: Ghost Melody and Memory Glitch. EMPIRICAL (section 3).
 4. **The rest is three different gates, none of them the synth lane:** 93 programs whose first missing lane is the piano (`smp-key`, SMP bus tap, own `.npno`), 41 with a sample layer on B or C (or no sample on A) that the golden SY routes do not carry, 28 that are only on the wrong scenario (a layer A sample plays in `sy-key` with the stand-in sample, never in `pno-key`). EMPIRICAL (section 2).
 5. **Owner of the largest group:** an opt-in `NS4_LLE_SYNTH_TAP` in `lle_golden` (the plumbing `set_synth_voice_tap` and `return_feed::set_synth_voice_tap` exist), plus a `tap` config in `tools/lle_program_census.py`. That belongs to the LLE synth session (bean ns4-y6wg, OQ70), not to this PR. The tap is a stand-in (unity gain, 2:1 decimation, ASSUMED in `audio_bus_voice.rs`), so the new rows would rank gaps, not prove parity.
 
@@ -55,7 +55,7 @@ Worked example: 12dB Sweep, no tap host peak 0.0, with `--synth-tap --keep-boot-
 - **Synth** (263 programs with a synth layer) is no longer "no comparison possible": the existing tap is enough to run native versus LLE for 187 of the 189 silent synth programs, as long as the tap is labelled a stand-in.
 - The 28 `scenario` rows are already compared in `sy` (stand-in sample); they are not LLE holes.
 - Piano (93 + 57) and sample B/C (51) need the beans ns4-d83b and ns4-jejc; the table gives their exact program lists.
-- The headline "351 silent" over-states the LLE gap: 187 are a missing harness tap, 28 a wrong scenario, 41 a SY routing, 93 piano, 2 unknown.
+- The headline "351 silent" over-states the LLE gap: 187 become audible with the harness tap, 28 a wrong scenario, 41 a SY routing, 93 piano, 2 `synth` (silent even with the tap).
 
 ## 5. Reproduce
 
