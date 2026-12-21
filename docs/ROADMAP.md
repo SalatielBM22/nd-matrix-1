@@ -293,7 +293,7 @@ The ticks below mean the model exists and is tested. Which parts match the firmw
 - [x] Percussion path (second engine family `0xC00BF890`, `0xC00BE348`), key-up and velocity source: decoded on the real ARM (per-key weight table, carrier `0xB44CB`, speed / level block, no velocity, key-up reset; `organ/b3_perc_fw.rs`, `tools/arm_organ_perc.py`, [organ-percussion-path](research/organ-percussion-path.md), D284)
 - [x] Percussion oracle render: the processor ignores the block, key weight and carrier; enable = dry gain 0.7 exactly; opt-in `--b3-percussion-gain on` ([organ-percussion-oracle](research/organ-percussion-oracle.md), D289)
 - [ ] Percussion: find the consumer of `DM 0xB44B6..0xB44C0` / `0xB44EB` (chain install or other core 1 slot) to confirm pole, level and 3rd harmonic roles; hardware clip with percussion; default decision
-- [ ] Proposed 2026-11-15: B3 processor `0x121E2B` and Leslie ring DMA are the two gaps behind the B3 presence residual (mid +3, brilliance +5 dB, one lone-note clip); see audio-remaining item 9
+- [x] Proposed 2026-11-15: B3 processor `0x121E2B` and Leslie ring DMA are the two gaps behind the B3 presence residual (mid +3, brilliance +5 dB, one lone-note clip); see audio-remaining item 9. Both modelled and verified (processor D286 / D288, ring = FIR0 D304 / D306; re-run on OS v1.68, [b3-presence-gaps-status](research/b3-presence-gaps-status.md), D360); `[ ]` clip residual re-measure with both on (needs the local video segment) and a denser processor input set, commands in that note
 
 ### 7b.4 Effects
 
