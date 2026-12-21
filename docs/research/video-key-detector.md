@@ -103,7 +103,76 @@ Method (EMPIRICAL for the dump, which needs the local clip, the venv and the mod
 
 **Scope of this result: in-sample, n = 58 notes, 3 windows, 2 videos, intervals overlap.** The geometry presets were hand-measured on the same clips, the labels are partly circular (pitches from Transkun; "kept when a finger lay on its key or within +-1 key" was read by eye from the same overlay the fingertip detectors measure), and the confirmed counts are 27 of 31 (MediaPipe) against 22 of 32 (skin mask): Wilson 95 % interval of the precision 0.711 to 0.949 against 0.514 to 0.820, which overlap. Recall at +-1 is 27 of 58 (0.343 to 0.592) against 22 of 58 (0.266 to 0.508). Recall is capped at 0.500 by the audio side: the audio events hold only 29 true positives of 58 at +-1 (0.375 to 0.625), the video check only filters. The gain rests on one window: `z_arp_687` 25 events / 22 true against 19 / 16, `z_run_410` identical (5 of 5 both), `p_melody_1652` 1 / 0 against 9 / 1 (12 wrong events rejected, only 1 of 15 notes matched at all). Hands found: `z_arp_687` two hands in 232 of 414 frames, one in 179, none in 3; `z_run_410` two in 66 of 99, one in 5, none in 28; `p_melody_1652` one hand in 403 of 420 frames (the second hand is often missed). Onset error is unchanged (0.084 s against 0.09 to 0.10 s). Reading, scoped: on these three windows the landmark source confirms fewer wrong audio events than the skin mask with the same rule; whether that holds on other videos, hand positions and fast passages is not shown. It stays opt-in because the set is small (58 notes, three windows, labels placed by eye with the same overlay) and because a second hand is missed in some frames; no default of `video_ref.py notes` changes.
 
-## 8. Held-out truth set (EMPIRICAL labels, derived numbers only)
+## 7. Leave-one-window-out (D430 to D432; EMPIRICAL labels, VERIFIED rescoring)
+
+```bash
+uv run python -I tools/key_lowo.py
+```
+
+Committed data only; every fold and rule is in [data/key_lowo_results.json](data/key_lowo_results.json) (`test_committed_results_reproduce_from_committed_data`).
+
+Protocol: 3 folds. A rule is chosen on 2 windows (best F1 at +-1 of the confirmed events, ties to the shipped rule) and scored on the third. Held-out counts are summed over the folds. The fingertip source is the MediaPipe landmarks; the skin-mask rows of s2 need the clips and are not in this protocol.
+
+**n per fold: 37 (`z_arp_687`), 6 (`z_run_410`), 15 (`p_melody_1652`) truth notes. Three windows from two videos is too few for a firm conclusion.** `z_arp_687` and `z_run_410` share a video, camera and player, so their folds are not independent. Not held out: the geometry presets (hand-measured on the scored clips), the choice of MediaPipe over the skin mask, the onset pad of the fixed rule, and the grids (written after s6 was known).
+
+| Family (rules) | Set | tol | Precision (Wilson 95%) | Recall (Wilson 95%) |
+|---|---|---|---|---|
+| fixed, shipped rule (1) | in-sample = held-out | 0 | 25/31 = 0.806 (0.637 to 0.908) | 25/58 = 0.431 (0.312 to 0.559) |
+| | | 1 | 27/31 = 0.871 (0.711 to 0.949) | 27/58 = 0.466 (0.343 to 0.592) |
+| threshold (19) | in-sample | 0 | 26/32 = 0.812 (0.647 to 0.911) | 0.448 (0.327 to 0.575) |
+| | | 1 | 28/32 = 0.875 (0.719 to 0.950) | 0.483 (0.359 to 0.608) |
+| | held-out | 0 | 25/31 = 0.806 (0.637 to 0.908) | 0.431 (0.312 to 0.559) |
+| | | 1 | 27/31 = 0.871 (0.711 to 0.949) | 0.466 (0.343 to 0.592) |
+| video-weighted (456): pad, neighbour weight, time taper | held-out | 0 | 25/30 = 0.833 (0.664 to 0.927) | 0.431 (0.312 to 0.559) |
+| | | 1 | 26/30 = 0.867 (0.703 to 0.947) | 0.448 (0.327 to 0.575) |
+| audio mix (76): video with audio strength rank | held-out | 0 | 25/34 = 0.735 (0.569 to 0.854) | 0.431 (0.312 to 0.559) |
+| | | 1 | 27/34 = 0.794 (0.632 to 0.897) | 0.466 (0.343 to 0.592) |
+| all combined (2280) | held-out | 0 | 25/32 = 0.781 (0.612 to 0.890) | 0.431 (0.312 to 0.559) |
+| | | 1 | 26/32 = 0.812 (0.647 to 0.911) | 0.448 (0.327 to 0.575) |
+
+The best in-sample rule of the other three families also scores 28/32 at +-1. Audio only (no video check): 29/46 = 0.630 at +-1, 27/46 = 0.587 at 0.
+
+Per fold at +-1, shipped rule: `z_arp_687` 22/25 = 0.880 (0.700 to 0.958), recall 22/37 = 0.595; `z_run_410` 5/5 (0.566 to 1.000), recall 5/6 = 0.833; `p_melody_1652` 0/1 (0.000 to 0.793), recall 0/15.
+
+Reading:
+- **No variant improved on the shipped rule held out.** The in-sample gain (one more true note, threshold 0.15 instead of 0.30) disappears when the fold that holds that note chooses without it. All intervals overlap.
+- Mixing in audio strength is worse held out (3 more false events, all in `p_melody_1652`).
+- The fixed rule's held-out number equals its in-sample number by construction: nothing is chosen. It is not independent evidence.
+- No default changes: `video_ref.py` is untouched, the variants live in `tools/key_rules.py`.
+
+### 7.1 Added windows
+
+The other truth file needs the same schema, new window ids and a `geometry` from `key_vision.GEOMETRIES`. With the clips present:
+
+```bash
+uv run python -I tools/key_eval.py baseline_geo --truth extra.json
+```
+
+```bash
+.reference/mediapipe-trial/venv/Scripts/python.exe -I tools/key_hands.py dump WINDOW_ID --truth extra.json
+```
+
+```bash
+uv run python -I tools/key_lowo.py --extra-truth extra.json --data-dir .reference/key_cache
+```
+
+The first command caches the audio events, the second (once per window) the landmarks. The third reports `external` (rule chosen on the 3 committed windows, scored on the new ones: the strongest test available) and `held-out+extra` (leave-one-out over all windows).
+
+## 8. Per-boundary gap lines (D432; synthetic test only)
+
+`tools/key_gaplines.py` fits one robust (Theil-Sen) line `x(y)` per white-key boundary and maps a fingertip by piecewise-linear interpolation between them. `test_per_boundary_lines_follow_tilt_that_one_affine_cannot` (synthetic tilt that varies across keys, two gaps partly covered): under 0.8 px rms, below the best single affine. **Whether it lowers the 5 to 8 px error of s3.6 on real frames is not measured.** It is opt-in (`key_eval.py hands30_lines`).
+
+Missing to measure it: the frames of the two clips (or, as a committed substitute, the per-slice gap positions of each window's median reference frame) and hand-marked true gap positions to score the pixel error. A 2026-12-21 attempt to download the clips into a cloud container (owner approved) was refused by YouTube's bot check. Where the clips are:
+
+```bash
+uv run python -I tools/key_eval.py hands30_auto
+```
+
+```bash
+uv run python -I tools/key_eval.py hands30_lines
+```
+
+## 9. Held-out truth set (EMPIRICAL labels, derived numbers only)
 
 Checked: 2026-12-21. Question: do the s2 and s6 numbers hold on passages that played no part in choosing the detectors? On these windows recall does and the video filter's precision does not.
 

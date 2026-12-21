@@ -25,4 +25,4 @@ Retuning, threshold or default changes; `key_eval.py` / `key_vision.py` edits; n
 
 ## Summary of Changes
 - `docs/research/data/key_truth_heldout.json` (61 notes, 5 windows), `key_audio/ho_*`, `key_hands/ho_*`, `key_eval_heldout_results.json`, `tools/tests/test_key_heldout.py`.
-- `docs/research/video-key-detector.md` s8, D435.
+- `docs/research/video-key-detector.md` s9, D435.
