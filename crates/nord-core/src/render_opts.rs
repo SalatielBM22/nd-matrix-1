@@ -3117,10 +3117,14 @@ mod tests {
 
         let o = FirmwareOptions::from_args(&args(&["--legacy-mod-fx-laws"])).unwrap();
         assert!(!o.fx.mod_fx_laws && o.fx.mod2 && o.fx.mod1);
-        assert!(o.summary().contains("legacy-mod-fx-laws"), "{}", o.summary());
+        assert!(
+            o.summary().contains("legacy-mod-fx-laws"),
+            "{}",
+            o.summary()
+        );
         // the opt-out also wins over the firmware preset, the old opt-in spelling stays accepted
-        let f = FirmwareOptions::from_args(&args(&["--firmware-all", "--legacy-mod-fx-laws"]))
-            .unwrap();
+        let f =
+            FirmwareOptions::from_args(&args(&["--firmware-all", "--legacy-mod-fx-laws"])).unwrap();
         assert!(!f.fx.mod_fx_laws);
         let l = FirmwareOptions::from_args(&args(&["--legacy-all", "--mod-fx-laws"])).unwrap();
         assert!(l.fx.mod_fx_laws);
@@ -3128,7 +3132,8 @@ mod tests {
         let p = FirmwareOptions::from_args(&args(&["--legacy-fx-ports"])).unwrap();
         assert!(!p.fx.mod_fx_laws && !p.summary().contains("legacy-mod-fx-laws"));
 
-        let combined = FirmwareOptions::from_args(&args(&["--firmware-fx-ports", "parity"])).unwrap();
+        let combined =
+            FirmwareOptions::from_args(&args(&["--firmware-fx-ports", "parity"])).unwrap();
         assert!(combined.fx.mod_fx_laws && combined.fx.mod2 && !combined.fx.reverb);
 
         let mut e = Stage4Engine::new(48_000.0);

@@ -153,7 +153,10 @@ mod tests {
         }
         // with `--legacy-fx-ports` (which resets the port set) the opt-out still lands
         let mut o = FirmwareOptions::default();
-        apply_legacy_flags(&mut o, &args(&["--legacy-fx-ports", "--legacy-mod-fx-laws"]));
+        apply_legacy_flags(
+            &mut o,
+            &args(&["--legacy-fx-ports", "--legacy-mod-fx-laws"]),
+        );
         assert!(!o.fx.mod_fx_laws);
     }
 

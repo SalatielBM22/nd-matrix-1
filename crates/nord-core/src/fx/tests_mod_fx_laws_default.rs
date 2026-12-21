@@ -25,14 +25,16 @@ fn run(fx: &mut LayerFxChain, n: usize) -> Vec<[f32; 2]> {
 
 #[test]
 fn the_laws_are_on_in_parity_all_and_a_new_engine_and_off_in_the_older_sets() {
-    assert!(FirmwareFx::DEFAULT.mod_fx_laws && FirmwareFx::PARITY.mod_fx_laws);
-    assert!(FirmwareFx::ALL.mod_fx_laws);
-    assert!(!FirmwareFx::OFF.mod_fx_laws && !FirmwareFx::LEGACY.mod_fx_laws);
-    assert!(!FirmwareFx::PRE_PARITY.mod_fx_laws);
+    let bb = std::hint::black_box;
+    assert!(bb(FirmwareFx::DEFAULT).mod_fx_laws && bb(FirmwareFx::PARITY).mod_fx_laws);
+    assert!(bb(FirmwareFx::ALL).mod_fx_laws);
+    assert!(!bb(FirmwareFx::OFF).mod_fx_laws && !bb(FirmwareFx::LEGACY).mod_fx_laws);
+    assert!(!bb(FirmwareFx::PRE_PARITY).mod_fx_laws);
     let e = crate::engine::Stage4Engine::new(48_000.0);
     assert!(e.fx_chains.iter().all(|c| c.firmware_fx.mod_fx_laws));
     // the other two modulation paths of D365 stay opt-in
-    assert!(!FirmwareFx::DEFAULT.pump_clock_law && !FirmwareFx::DEFAULT.chorus_ext40);
+    let d = bb(FirmwareFx::DEFAULT);
+    assert!(!d.pump_clock_law && !d.chorus_ext40);
 }
 
 #[test]
@@ -45,8 +47,15 @@ fn a_default_chain_runs_the_exact_rm_and_awah_laws_and_the_switch_off_does_not()
             let (mut on, mut off) = (chain(true, ty, rate), chain(false, ty, rate));
             let mut dflt = chain(false, ty, rate);
             dflt.firmware_fx = FirmwareFx::DEFAULT;
-            let (yon, yoff, ydef) = (run(&mut on, 6000), run(&mut off, 6000), run(&mut dflt, 6000));
-            assert_eq!(ydef, yon, "type {ty} rate {rate}: the default is the laws on");
+            let (yon, yoff, ydef) = (
+                run(&mut on, 6000),
+                run(&mut off, 6000),
+                run(&mut dflt, 6000),
+            );
+            assert_eq!(
+                ydef, yon,
+                "type {ty} rate {rate}: the default is the laws on"
+            );
             moved |= yon != yoff;
         }
         assert!(moved, "type {ty}: the laws change the render");
