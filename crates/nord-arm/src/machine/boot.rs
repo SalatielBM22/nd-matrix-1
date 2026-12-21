@@ -183,7 +183,10 @@ impl Machine {
                 self.bus.tick_step = self.irq_tick_step;
                 self.bus.irq_t0 = Some(self.bus.tick_t);
             }
-            self.call_preserving(handler, &[], 2_000_000);
+            let (_, stop) = self.call_preserving(handler, &[], 2_000_000);
+            if stop != Stop::Until {
+                self.irq_unfinished += 1;
+            }
             if saved == 0 && self.irq_tick_step != 0 {
                 // the counter keeps what the handler saw: the main line reads it afterwards
                 self.bus.tick_step = 0;
@@ -227,6 +230,25 @@ mod tests {
         assert_eq!(m.hooks[&Layout::V166.flow_control], Hook::Return(1));
         assert_eq!(m.hooks[&Layout::V166.spi_transfer], Hook::SpiTransfer);
         assert_eq!(m.heap_top, HEAP_BASE);
+    }
+
+    #[test]
+    fn a_timer_handler_that_does_not_return_in_its_budget_is_counted() {
+        let run = |first_word: u32| {
+            let mut m = Machine::new();
+            m.bus.mem.write32(0xC000_0000, first_word);
+            m.bus
+                .mem
+                .write32(m.layout.irq_table + 4 * TIMER_IRQ, 0xC000_0000);
+            m.inject_irq(TIMER_IRQ);
+            m.irq_unfinished
+        };
+        assert_eq!(run(0xE12F_FF1E), 0, "`bx lr` returns at once");
+        assert_eq!(
+            run(0xEAFF_FFFE),
+            1,
+            "`b .` is abandoned at the 2,000,000 cap"
+        );
     }
 
     #[test]

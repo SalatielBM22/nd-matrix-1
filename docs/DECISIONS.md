@@ -6,6 +6,11 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [D429](#d429-library-flash-reads-report-io-errors-checkedadd-for-the-word-end) | 2026-12-21 | #1007 hygiene follow-ups | proposed |
+| [D428](#d428-the-writer-of-the-sample-pitch-entry-e-stays-open-the-sy-isr-hangs-in-the-flash-service-loop-in-the-engine) | 2026-12-21 | The SY side of a played note is not observable yet; D176 / D196 candidate unconfirmed; `with_pitch_entry` stays a model | proposed |
+| [D427](#d427-a-completed-sample-note-on-sends-no-arm-store-to-e-or-the-step-word) | 2026-12-21 | With `irq_tick_step = 1` the note adds exactly 23 ARM to SY stores, none in the `e` window or at `DM(0x9242D)` | proposed |
+| [D426](#d426-opt-in-probes-hookcaptureregs-arm0bootwithbudget-lleenginerun-options) | 2026-12-21 | Default-off tooling for the hunt | proposed |
+| [D425](#d425-the-library-note-on-fault-is-the-frozen-tick-word-in-injected-irqs-plus-an-abandoned-handler) | 2026-12-21 | Cause of the tick 557 fault; `irq_tick_step = 1` makes the note-on complete; new `Machine::irq_unfinished` counter | proposed |
 | [D380](#d380-the-mod-1--mod-2-firmware-laws---mod-fx-laws-are-the-default-legacy-mod-fx-laws-opts-out) | 2026-12-21 | The Mod 1 `RM` / `A-WAH` and Mod 2 `ENS` / `SPIN` firmware laws (D314) are the default; `--legacy-mod-fx-laws` opts out; owner approval; 17-clip 5-band mean 3.4800 to 3.4806 (+0.0006, one clip +0.01, 6-band -0.003), 384 programs clean, 17 move (max 0.6 dB) | accepted (renumber on merge) |
 | [D378](#d378-the-video-note-check-is-measured-per-video-geometry-comes-from-the-image-and-the-brightness-press-cue-stays-out) | 2026-12-21 | The video note check is measured; per-video geometry comes from the image; the brightness press cue stays out | proposed |
 | [D377](#d377-template-transcription-of-synth-clips-does-not-beat-transkun-on-the-video-confirmed-notes-no-note-source-option-is-added) | 2026-12-21 | Template notes (emulator voice as dictionary) on four synth clips: onset F1 at 100 ms with pitch 0.158 against 0.204 for Transkun (paired bootstrap -0.047, -0.092 to -0.001); union 0.181, intersection 0.150. No `--events-from` option added. |
@@ -4008,6 +4013,56 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Alternatives:** Flip `--firmware-reverb` or `reverb_mix = 0.299` by default. Rejected: violates D22/D136 without a hardware tail clip.
 - **Impact:** `crates/nord-core/src/fx/{mod,reverb_variation}.rs`, `crates/nord-tools/src/{reverb_lle_metrics.rs,bin/reverb_lle_compare.rs}`, [lle-reverb-compare](research/lle-reverb-compare.md), [effects-and-routing](specs/effects-and-routing.md), [lle-engine](specs/lle-engine.md), [OPEN-QUESTIONS](OPEN-QUESTIONS.md), [ROADMAP](ROADMAP.md), `.beans/ns4-vb5h`.
 
+### D429. Library flash reads report I/O errors, `checked_add` for the word end
+
+- **Status:** proposed (renumber on merge; numbers D425 to D429 assigned by the main session (2026-12-21)).
+- **Decided by:** research/implementation task (`claude/inspiring-keller-1siia6`); no default changes, so no owner approval needed.
+- **Context:** `ByteSource::read_at` swallowed an I/O error as 0 bytes and `flash_backing.rs` computed `at + 2` unchecked; the tests of `library_flash.rs` (569 lines) broke the 400 line rule.
+- **Decision:** `read_at` returns `io::Result<usize>`; `DiskSource` returns the raw result; `LibraryFlash::archive_byte` counts a failed read (`io_errors()`), logs the first with `eprintln!`, serves erased bytes, and does not cache the failed read; `at.checked_add(2)`; tests moved to `library_flash/tests.rs`.
+- **Why:** A silent 0 looks like end of file and hides a bad disk; the cache must stay clean so a retry works.
+- **Alternatives:** Panic on I/O error (kills a long boot); keep the silent 0 (hides faults).
+- **Impact:** `library_flash.rs` (353 lines), `library_flash/tests.rs`, `flash_backing.rs`. Tests: failed read counted and not cached, end of file not counted, top-of-address-space word read (cannot fail on 64 bit, so it is a guard, not failing-first).
+
+### D428. The writer of the Sample pitch entry `e` stays open: the SY ISR hangs in the flash service loop in the engine
+
+- **Status:** proposed (renumber on merge; numbers D425 to D429 assigned by the main session (2026-12-21)).
+- **Decided by:** research/implementation task (`claude/inspiring-keller-1siia6`); no default changes, so no owner approval needed.
+- **Context:** D371 served the library; the next step was to trace SY-side stores to `DM(0x9354A..0x935EA)` and `DM(0x9242D)` during a completed note-on.
+- **Decision:** Add the opt-in `lle_engine_run --trace-sy-store ADDR:LEN` (core store watch on the SY node), `--boot-gpio-ready`, `--boot-budget N`. Record the result: with the library boot stream the SY chip faults at tick 0 (`interrupt 17 not finished in 2000000 steps`, pc `0x1c0874`) in the ARM-claimed flash service loop, so no note reaches the SY. Writer open. No native default changes.
+- **Why:** A trace that shows 0 writes with a hung ISR proves nothing about the DSP side; recording the blocker is the honest result.
+- **Alternatives:** Force-release `DM(0x93DF6)` in the engine (would change the model without evidence); claim the writer is the SY DMA (not shown).
+- **Impact:** [lle-flash-reads](research/lle-flash-reads.md) 3d; follow-up: deliver the release message to an ISR waiting in the service loop, then rerun the trace. A native `with_pitch_entry` needs that service to finish and the voice update to run on real tables.
+
+### D427. A completed Sample note-on sends no ARM store to `e` or the step word
+
+- **Status:** proposed (renumber on merge; numbers D425 to D429 assigned by the main session (2026-12-21)).
+- **Decided by:** research/implementation task (`claude/inspiring-keller-1siia6`); no default changes, so no owner approval needed.
+- **Context:** D371 found 0 stores but the note-on faulted, so a played note was unshown.
+- **Decision:** Record the f2 minus f3 difference (28,662 against 28,639 chip 3 messages) and the 23 store addresses.
+- **Why:** Consistent with a DSP-side writer (D176, D196), not proof: one note, one program, ASSUMED placement and ids.
+- **Alternatives:** Claim D196 closed (not shown).
+- **Impact:** [lle-flash-reads](research/lle-flash-reads.md) 3c. Evidence only.
+
+### D426. Opt-in probes: `Hook::CaptureRegs`, `Arm0::boot_with_budget`, `lle_engine_run` options
+
+- **Status:** proposed (renumber on merge; numbers D425 to D429 assigned by the main session (2026-12-21)).
+- **Decided by:** research/implementation task (`claude/inspiring-keller-1siia6`); no default changes, so no owner approval needed.
+- **Context:** Seeing the fault and the SY stores needed register capture at a pc, a boot budget above 1.5 G and an IRQ tick option in the engine.
+- **Decision:** `Hook::CaptureRegs([u8; 4])` records registers and runs on; `Arm0::boot_with_budget` (`boot_with_options` delegates with `BOOT_BUDGET`); `lle_engine_run --irq-tick-step N --trace-sy-store --boot-gpio-ready --boot-budget`; test-only env probes in `library_flash_boot`.
+- **Why:** Smallest options that answer the question; every default is unchanged.
+- **Alternatives:** A separate binary (duplicates the boot code).
+- **Impact:** `nord-arm/machine/hooks.rs`, `nord-lle/arm.rs`, `nord-tools/src/bin/lle_engine_run/` ([lle-engine](specs/lle-engine.md) options table). Tests for each.
+
+### D425. The library note-on fault is the frozen tick word in injected IRQs plus an abandoned handler
+
+- **Status:** proposed (renumber on merge; numbers D425 to D429 assigned by the main session (2026-12-21)).
+- **Decided by:** research/implementation task (`claude/inspiring-keller-1siia6`); no default changes, so no owner approval needed.
+- **Context:** D371 left a fault at tick 557 with `NS4_FLASH_NOTE=60` unexplained.
+- **Decision:** Cause: the sample voice update waits on the tick word, frozen inside injected IRQs (`irq_tick_step` 0), so the handler hits its 2,000,000 instruction cap; `call_preserving` leaves level 2 and the DSR flag set, every later ISR early-exits, and the main loop dispatches at level 2 with null rings until it jumps through a ROM word. Add `Machine::irq_unfinished` (handlers abandoned at their cap). The model default stays 0; `irq_tick_step = 1` is opt-in.
+- **Why:** Evidence is a stack dump, a per-tick kernel state log and a run with the fix (3b); the fault is an LLE modelling gap, not a library object.
+- **Alternatives:** Flip `irq_tick_step` by default (changes every golden hash, owner approval needed); restore memory after an abandoned handler (hides the symptom).
+- **Impact:** `nord-arm/machine/boot.rs`, `mod.rs`, snapshot testkit; [lle-flash-reads](research/lle-flash-reads.md) 3b. Test: `a_timer_handler_that_does_not_return_in_its_budget_is_counted` (failed to compile first).
+
 ### D371. Serve the `.ns4b` library as read-only sample flash behind an opt-in backing (`NS4_LLE_FLASH_IMAGE`)
 
 - **Status:** accepted (renumber on merge; number assigned by the main session (2026-12-21)). Default off, default digests unchanged.
@@ -4016,4 +4071,4 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Decision:** `FlashDevice` gets an optional read-only `FlashBacking` consulted for words the sparse array does not hold. `nord_lle::library_flash` implements it lazily over the `ZIP_STORED` `.ns4b` (pianos on the SMP chip, samples on the SY chip, FFS blocks of [ffs-mount](research/ffs-mount.md)); `NS4_LLE_FLASH_IMAGE=<.ns4b>` installs it in the golden world and `lle_engine_run`. Results: [lle-flash-reads](research/lle-flash-reads.md).
 - **Why:** No library byte is copied or stored (D20, D128); a positional read behind a 64 KiB chunk is enough; the zeros path stays bit-identical when unset.
 - **Alternatives:** Load the library into the sparse `HashMap` (gigabytes of entries); a raw flash dump (not available, not committed); a hook-level `Library` for the file read only (already exists, skips the block layer and the sample manager scan).
-- **Impact:** `flash_backing.rs`, `flash_dev.rs`, `library_flash.rs`, `golden/fw.rs`, `lle_engine_run.rs`, tests, docs. The library boot needs 15x the ARM instructions of the zeros boot. Placement and ids are ASSUMED. The measured numbers are a single-run measurement on 2026-12-21, tree `04ec4c2`; repeating it needs the factory bank and OS v1.66 files that CI and reviewers do not have.
+- **Impact:** `flash_backing.rs`, `flash_dev.rs`, `library_flash.rs`, `golden/fw/mod.rs`, `fw/fingerprint.rs`, `lle_engine_run.rs`, tests, docs. The library boot needs 15x the ARM instructions of the zeros boot. Placement and ids are ASSUMED. The measured numbers are a single-run measurement on 2026-12-21, tree `04ec4c2`; repeating it needs the factory bank and OS v1.66 files that CI and reviewers do not have.

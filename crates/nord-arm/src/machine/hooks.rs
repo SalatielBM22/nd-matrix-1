@@ -39,6 +39,10 @@ pub enum Hook {
     /// Capture r0..r2 and lr at a function entry, then run the instruction normally. For bounded
     /// dynamic caller tracing where a store wrapper's input arguments identify the operation.
     CaptureCall,
+    /// Capture four chosen registers (indices into `r0..r15`, e.g. `[3, 4, 6, 13]`) and run the
+    /// instruction normally; rows go to `Machine::call_captures` like `CaptureCall`. For probes of
+    /// a mid-function state whose interesting values sit in callee-saved registers.
+    CaptureRegs([u8; 4]),
     /// Event-observer call site (`blx` with `r0` = observer, `r1` = event): records
     /// `(r0, r1, [r1 + 4], lr)` in `Machine::call_captures` (the type word is read at the call, the
     /// event object is reused afterwards), then runs the instruction normally. Probe only
@@ -137,6 +141,13 @@ impl Machine {
                 let rows = self.call_captures.entry(pc).or_default();
                 if rows.len() < super::CALL_CAPTURE_CAP {
                     rows.push([obs, ev, ty, lr]);
+                }
+                return false;
+            }
+            Hook::CaptureRegs(idx) => {
+                let rows = self.call_captures.entry(pc).or_default();
+                if rows.len() < super::CALL_CAPTURE_CAP {
+                    rows.push(idx.map(|i| self.cpu.r[usize::from(i & 15)]));
                 }
                 return false;
             }
@@ -296,6 +307,21 @@ mod tests {
         assert_eq!(
             m.call_captures[&0xC000_0000],
             vec![[4, 0x9403e, 0, 0xC001_2348]]
+        );
+    }
+
+    #[test]
+    fn capture_regs_hook_records_the_chosen_registers_and_runs_on() {
+        let mut m = m();
+        m.add_hook(0xC000_0000, Hook::CaptureRegs([7, 4, 13, 0]));
+        m.cpu.r[0] = 1;
+        m.cpu.r[4] = 0x44;
+        m.cpu.r[7] = 0x77;
+        m.cpu.r[13] = 0x7000_0000;
+        assert!(!m.run_hook(0xC000_0000));
+        assert_eq!(
+            m.call_captures[&0xC000_0000],
+            vec![[0x77, 0x44, 0x7000_0000, 1]]
         );
     }
 
