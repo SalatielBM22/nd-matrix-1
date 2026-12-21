@@ -228,3 +228,89 @@ def test_optional_boot_traffic_gate_on_real_images() -> None:
     log, _ = bt.capture_boot(Path(paths[0]), Path(paths[1]), windows=12)
     mismatches = bt.verify_boot_traffic([p.message for p in log.messages])
     assert mismatches == [], f"this OS differs from the embedded Leslie words: {mismatches}"
+
+
+def test_capture_takes_an_optional_program_eeprom() -> None:
+    ap = bt.build_parser()
+    ns = ap.parse_args(["capture", "code.bin", "sram.bin"])
+    assert ns.eeprom is None, "blank store by default"
+    ns = ap.parse_args(["capture", "code.bin", "sram.bin", "--eeprom", "e.bin"])
+    assert str(ns.eeprom) == "e.bin"
+
+
+def _stub_boot_modules(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+    """Stand-ins for the ARM boot modules: a program EEPROM makes `Session.boot` store one
+    port word (the recalled program write), a blank `prepare` boot stores none."""
+    import sys
+    import types
+
+    seen: dict[str, object] = {"eeprom": None, "prepared": False}
+
+    class FakeEmu:
+        def __init__(self) -> None:
+            self.port_writes: list[tuple[int, int, int]] = []
+            self.pad = (1, 1, 1, 0, 0)
+            self.null_calls: list[int] = []
+            self.auto_mapped: list[int] = []
+            self.poll_hits: dict[int, int] = {}
+
+        def install_dsp_ports(self) -> None:
+            pass
+
+    class FakeSession:
+        def __init__(self, code: Path, sram: Path) -> None:
+            self.emu = FakeEmu()
+
+        def load_eeproms(self, data: bytes) -> None:
+            seen["eeprom"] = data
+
+        def boot(self) -> int:
+            self.emu.port_writes.append((0x1000, 0xDC000000, 0))  # the recalled cutoff word
+            return 0x1234
+
+    st = types.SimpleNamespace(
+        MAIN_LOOP=0x1234,
+        boot_to_main_loop=lambda emu: (0x1234, 0, None),
+        enable_real_timer=lambda emu: None,
+        run_ticking=lambda emu, n: None,
+    )
+
+    def prepare(code: Path, sram: Path) -> FakeEmu:
+        seen["prepared"] = True
+        return FakeEmu()
+
+    for name, mod in (
+        ("arm_boot_full", types.SimpleNamespace(prepare=prepare)),
+        ("arm_screens", types.SimpleNamespace(Session=FakeSession)),
+        ("arm_steady", st),
+    ):
+        monkeypatch.setitem(sys.modules, name, mod)
+    monkeypatch.setattr(bt.al, "bind", lambda *a, **k: None)
+    monkeypatch.setattr(bt, "find_bulk_sender", lambda code: None)
+    monkeypatch.setattr(bt, "instrument", lambda *a, **k: None)
+    monkeypatch.setattr(bt, "real_port_capture", lambda emu: None)
+    (tmp_path / "code.bin").write_bytes(b"\0" * 16)
+    (tmp_path / "sram.bin").write_bytes(b"\0" * 16)
+    return seen
+
+
+def test_capture_boot_with_an_eeprom_boots_the_program_store(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    seen = _stub_boot_modules(monkeypatch, tmp_path)
+    ee = tmp_path / "e.bin"
+    ee.write_bytes(b"PROGRAM-EEPROM")
+    log, emu = bt.capture_boot(tmp_path / "code.bin", tmp_path / "sram.bin", windows=1, eeprom=ee)
+    assert seen["eeprom"] == b"PROGRAM-EEPROM", "the EEPROM image must reach the session"
+    assert seen["prepared"] is False, "the blank prepare path must not run"
+    boot_end = dict(log.phases)["boot"]
+    assert boot_end == 1 and emu.port_writes[0][1] == 0xDC000000, "the program write is kept"
+
+
+def test_capture_boot_without_an_eeprom_stays_blank(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    seen = _stub_boot_modules(monkeypatch, tmp_path)
+    log, emu = bt.capture_boot(tmp_path / "code.bin", tmp_path / "sram.bin", windows=1)
+    assert seen["prepared"] is True and seen["eeprom"] is None
+    assert emu.port_writes == [] and dict(log.phases)["boot"] == 0
