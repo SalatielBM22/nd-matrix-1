@@ -68,6 +68,43 @@ impl Core {
         }
     }
 
+    /// Switches the SPORT channels to moving data (needs [`Core::enable_sc57x`], opt-in, `sport.rs`).
+    pub fn enable_sport_dma(&mut self) {
+        if let Some(s) = self.sc57x() {
+            s.enable_sport_dma();
+        }
+    }
+
+    /// Queues receive words on SPORT channel `n` (0..8 = SPORT0A..3B); they are written by the next clock.
+    pub fn sc57x_sport_feed_rx(&mut self, n: usize, words: &[u32]) {
+        if let Some(s) = self.sc57x() {
+            if let Some(p) = s.sports.get_mut(n) {
+                p.rx.extend(words.iter().copied());
+            }
+        }
+    }
+
+    /// Takes the words transmit channel `n` has read so far.
+    pub fn sc57x_sport_take_tx(&mut self, n: usize) -> Vec<u32> {
+        self.sc57x()
+            .and_then(|s| s.sports.get_mut(n))
+            .map(|p| std::mem::take(&mut p.tx))
+            .unwrap_or_default()
+    }
+
+    /// Clocks the SPORT DMA once (one work unit per enabled channel) and raises the done interrupts.
+    pub fn sc57x_sport_clock(&mut self) {
+        if let Some(mut p) = self.periph.take() {
+            if let Some(s) = p.sc57x.as_mut() {
+                s.sport_clock(&mut CoreBus(self));
+                for v in s.take_irqs() {
+                    self.raise_interrupt(v);
+                }
+            }
+            self.periph = Some(p);
+        }
+    }
+
     /// Completes a started boot DMA (the program polls or sleeps) and raises SPIHI.
     pub(in crate::core) fn periph_boot_wait(&mut self) {
         let Some(mut p) = self.periph.take() else {
