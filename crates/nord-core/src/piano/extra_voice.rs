@@ -392,6 +392,8 @@ mod tests {
         assert!(base > 0.0, "the render is not silent");
         let want = f64::from(super::super::downstream::SMP_RING_SAMPLE_SCALE)
             / f64::from(super::super::downstream::LEGACY_SAMPLE_SCALE);
+        assert!((want - 2.0 / 0.55).abs() < 1e-6, "the literal ratio 3.636");
+        assert!((ring / base - 3.6364).abs() < 4e-3, "{}", ring / base);
         assert!((ring / base - want).abs() < 1e-3 * want, "{}", ring / base);
     }
 
