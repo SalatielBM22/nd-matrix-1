@@ -98,7 +98,8 @@ pub fn apply_legacy_flags(o: &mut FirmwareOptions, args: &[String]) {
     if has("--legacy-synth-res-smooth") {
         o.synth_res_smooth = false;
     }
-    // D173: the default FX ports are PARITY; the firmware mode (every port on) is left alone.
+    // D173: the default FX ports were PARITY and the firmware mode (every port on) was left alone;
+    // since D410 the default is ALL as well, so the opt-out applies to both modes.
     if has("--legacy-fx-ports") && o.fx == nord_core::fx::FirmwareFx::DEFAULT {
         o.fx = nord_core::fx::FirmwareFx::PRE_PARITY;
     }
@@ -117,6 +118,12 @@ pub fn apply_legacy_flags(o: &mut FirmwareOptions, args: &[String]) {
     o.fx.pump_clock_law |= has("--pump-clock-law");
     o.fx.compressor_response |= has("--fx-compressor-response");
     o.fx.chorus_ext40 |= has("--chorus-ext40");
+    // D410: the firmware reverb routines and the `kRvbAmt` laws are the default in both modes; the
+    // opt-out restores the engine FDN reverb in both.
+    if has("--legacy-reverb") || has("--engine-reverb") {
+        o.fx.reverb = false;
+        o.fx.reverb_mix = false;
+    }
 }
 
 #[cfg(test)]
@@ -136,6 +143,15 @@ mod tests {
         assert!(!o.arp_firmware && o.firmware_morph);
         apply_legacy_flags(&mut o, &args(&["--legacy-morph"]));
         assert!(!o.firmware_morph);
+    }
+
+    #[test]
+    fn legacy_reverb_turns_the_two_reverb_ports_off_in_both_modes() {
+        let mut o = FirmwareOptions::default();
+        apply_legacy_flags(&mut o, &args(&[]));
+        assert!(o.fx.reverb && o.fx.reverb_mix, "on by default since D410");
+        apply_legacy_flags(&mut o, &args(&["--legacy-reverb"]));
+        assert!(!o.fx.reverb && !o.fx.reverb_mix && o.fx.delay_laws);
     }
 
     #[test]
@@ -195,16 +211,16 @@ mod tests {
     }
 
     #[test]
-    fn legacy_fx_ports_restores_the_d163_ports_in_the_default_mode_only() {
+    fn legacy_fx_ports_restores_the_d163_ports_in_both_modes() {
         use nord_core::fx::FirmwareFx;
         let mut o = FirmwareOptions::default();
         apply_legacy_flags(&mut o, &args(&[]));
-        assert_eq!(o.fx, FirmwareFx::PARITY);
+        assert_eq!(o.fx, FirmwareFx::DEFAULT);
         apply_legacy_flags(&mut o, &args(&["--legacy-fx-ports"]));
         assert_eq!(o.fx, FirmwareFx::PRE_PARITY);
         let mut fw = FirmwareOptions::firmware_all();
         apply_legacy_flags(&mut fw, &args(&["--legacy-fx-ports"]));
-        assert_eq!(fw.fx, FirmwareFx::ALL);
+        assert_eq!(fw.fx, FirmwareFx::PRE_PARITY, "D410: DEFAULT == ALL");
     }
 
     #[test]
