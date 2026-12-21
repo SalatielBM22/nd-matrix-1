@@ -6,8 +6,10 @@ import csv
 import re
 from dataclasses import dataclass
 from pathlib import Path
+from types import SimpleNamespace
 
 import fx_enable as fe
+import pytest
 
 DATA = Path(__file__).resolve().parents[2] / "docs/research/data"
 # VERIFIED (sweep): FX core 1 entries with no core 2 twin at `pc - 0x974` (compressor, delay
@@ -49,20 +51,30 @@ def make_pump() -> Mem:
     return m
 
 
-def test_fill_slots_gives_each_empty_container_five_free_slots() -> None:
+def kinds(m: Mem, container: int) -> list[int]:
+    items = [m.read32(container + fe.CONTAINER_ITEMS + 4 * k) for k in range(5)]
+    assert all(fe.read_byte(m, a + 0x12) == 1 for a in items)
+    return [m.read32(a) for a in items]
+
+
+def test_fill_slots_gives_each_container_the_rows_of_its_core() -> None:
     m = make_pump()
-    assert fe.fill_slots(m, PUMP, fe.KIND_CORE1) == 10
-    for c in (C1, C2):
-        assert m.read32(c + fe.CONTAINER_COUNT) == 5
-        items = [m.read32(c + fe.CONTAINER_ITEMS + 4 * k) for k in range(5)]
-        assert [m.read32(a) for a in items] == [0x23, 0x24, 0x25, 0x26, 0x27]
-        assert all(fe.read_byte(m, a + 0x12) == 1 for a in items)
+    assert fe.fill_slots(m, PUMP, 0) == 10
+    assert kinds(m, C1) == [0x23, 0x24, 0x25, 0x26, 0x27]
+    assert kinds(m, C2) == [0, 1, 2, 3, 4]
+    assert m.read32(C1 + fe.CONTAINER_COUNT) == m.read32(C2 + fe.CONTAINER_COUNT) == 5
+
+
+def test_fill_slots_gives_the_organ_unit_the_pno_rows() -> None:
+    m = make_pump()
+    fe.fill_slots(m, PUMP, 3)
+    assert kinds(m, C1) == kinds(m, C2) == [0x46, 0x47, 0x48, 0x49, 0x4A]
 
 
 def test_fill_slots_leaves_a_filled_container_alone() -> None:
     m = make_pump()
     m.write32(C1 + fe.CONTAINER_COUNT, 1)
-    assert fe.fill_slots(m, PUMP, fe.KIND_CORE2) == 5
+    assert fe.fill_slots(m, PUMP, 0) == 5
 
 
 def test_pump_tasks_reads_state_and_changed_tasks_reports_only_differences() -> None:
@@ -79,10 +91,20 @@ def test_pump_tasks_reads_state_and_changed_tasks_reports_only_differences() -> 
     assert [(t.index, t.flags) for t in fe.changed_tasks(before, after)] == [(1, 1)]
 
 
-def test_slot_kind_by_unit() -> None:
-    assert fe.slot_kind(0) == fe.KIND_CORE1
-    assert fe.slot_kind(7) == fe.KIND_CORE2
-    assert fe.slot_kind(9) == fe.KIND_PNO1
+def test_slot_kind_by_unit_and_container() -> None:
+    assert fe.slot_kind(0, 0) == fe.KIND_CORE1
+    assert fe.slot_kind(0, 1) == fe.KIND_CORE2
+    assert fe.slot_kind(9, 1) == fe.KIND_PNO1
+
+
+def test_rig_set_raises_when_the_emulation_fails(monkeypatch) -> None:
+    rig = fe.Rig.__new__(fe.Rig)
+    rig.emu, rig.noise = None, set()
+    rig.params = {"p": SimpleNamespace(edit_id=7)}
+    monkeypatch.setattr(fe.fc, "cell_word", lambda _p, v: v)
+    monkeypatch.setattr(fe.cap, "apply_value", lambda *_a: ([], [], "bad fetch"))
+    with pytest.raises(RuntimeError, match="p=1: bad fetch"):
+        rig.set(0, "p", 1)
 
 
 def test_stage_writes_routines_and_context_keys_split_the_messages() -> None:

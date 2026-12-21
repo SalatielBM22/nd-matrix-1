@@ -10,7 +10,7 @@ Implemented in [`crates/nord-core/src/fx/`](../../crates/nord-core/src/fx/mod.rs
 
 ## 2. Per-Layer Signal Chain
 
-Firmware gate (VERIFIED, [fx-enable-gating](../research/fx-enable-gating.md)): a unit's effect is on when its own `Edt_Effects_k*Enable` is 1 **and** the master `Edt_Com_kFxEnable` is 1. The ARM then installs the stage (routine pointer, gain ramp `+0.005`) and removes it with a ramp of `-0.005` before clearing the pointer. The native engine keeps its per-layer enables unchanged.
+Firmware gate (VERIFIED, [fx-enable-gating](../research/fx-enable-gating.md)): a unit's effect is requested on when its own `Edt_Effects_k*Enable` is 1 **and** the master `Edt_Com_kFxEnable` is 1. The ARM then, if its pump has a free write slot, installs the stage (routine pointer, gain ramp `+0.005`) and removes it with a ramp of `-0.005` before clearing the pointer. The native engine keeps its per-layer enables unchanged.
 
 Every one of the 7 layers processes its stereo audio through an isolated 5-stage FX rack:
 

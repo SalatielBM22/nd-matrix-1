@@ -239,7 +239,7 @@ def cases(only: list[str] | None) -> list[dict]:
             out += [
                 dict(family=fam, slot=slot, ty=ty, rate=r, amount=a, stim="noise") for r, a in STEPS
             ]
-    return out
+    return [dict(k) for k in dict.fromkeys(tuple(c.items()) for c in out)]
 
 
 def main(argv: list[str]) -> int:

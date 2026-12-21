@@ -63,6 +63,11 @@ def test_stage_reverb_words_come_from_the_derived_type6_table():
     assert min(six) >= 0x90000
 
 
+def test_no_case_is_scheduled_twice() -> None:
+    keys = [tuple(c.values()) for c in fv.cases(None)]
+    assert len(keys) == len(set(keys))
+
+
 def test_compressor_row_case_asks_for_the_firmware_gain_law_words():
     assert fv.comp_args("COMPROW", 64) == (1, ["comp", "--amount", "64", "--comp-row", "firmware"])
     assert fv.comp_args("COMP", 32) == (0, ["comp", "--amount", "32"])

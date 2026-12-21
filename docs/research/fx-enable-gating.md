@@ -19,6 +19,8 @@ So "the command" queued at [fx-contexts](fx-contexts.md) s7 is a task flag plus 
 
 **The one condition not found:** what creates the free write slots on hardware ([lle-fx-stage-install](lle-fx-stage-install.md) s2 round 11). This note fabricates them, as `nord_lle::fx_install_at` does (ASSUMED: slot layout and which stage row a slot names).
 
+**The `core:` prefix in the two CSVs is not evidence.** The fabricated slot kind picks the destination core: container 0 gets kind `0x23 ..` and container 1 kind `0x00 ..`, as in `fx_install_at`, and in these captures `0x23` reached the address window of FX core 2 (`>= 0x28800000`) and `0x00` that of core 1. The routine pointers did not change between this layout and `0x23 ..` in both containers: only Amp type 7, which uses container 1, changed its prefix (2 sweep rows). The pointers posted are core 1 entries also when the record goes to the core 2 window, so the fabricated row does not match the task. This agrees with round 18 of [lle-fx-stage-install](lle-fx-stage-install.md) and not with the name `KIND_CORE1` (round 14); not resolved here.
+
 ## 2. Enable id to stage task (VERIFIED, `data/fx-enable-gate.csv`)
 
 Every unit kind (synth L0, organ L3, piano L4, organ L9) flags the same task index. The task's module vtable identifies it.
@@ -80,5 +82,6 @@ uv run pytest tools/tests/test_fx_enable.py
 ## Follow-ups
 
 - The producer of the free write slots on hardware.
+- Which core slot kinds `0x00` and `0x23` reach (round 14 against round 18 of [lle-fx-stage-install](lle-fx-stage-install.md)).
 - The Leslie enable path (no unit pump task).
 - Live oracle comparisons for the organ (PNO image) copies and the piano reverb wrapper `0x1211C1` ([fx-lle-coverage](fx-lle-coverage.md)).

@@ -114,17 +114,18 @@ def changed_tasks(before: list[Task], after: list[Task]) -> list[Task]:
     return [t for t in after if (t.enabled, t.state, t.flags) != old.get(t.index)]
 
 
-def slot_kind(unit_index: int) -> int:
-    """First stage row kind of a unit. ASSUMED row assignment: units 3 and 9 (organ) use the PNO
-    chain, units 6..11 FX core 2, the others FX core 1 (the state rows of `fx-contexts.md` s2)."""
+def slot_kind(unit_index: int, container: int) -> int:
+    """First stage row kind of a unit's pump container. Container 0 writes FX core 1 and container 1
+    FX core 2, as in `nord_lle::fx_install_at` (VERIFIED kinds there). ASSUMED: the organ units 3
+    and 9 take the PNO chain rows in both."""
     if unit_index in (3, 9):
         return KIND_PNO1
-    return KIND_CORE2 if unit_index >= 6 else KIND_CORE1
+    return KIND_CORE2 if container else KIND_CORE1
 
 
-def fill_slots(emu, pump: int, kind: int, base: int = SLOT_BASE) -> int:
-    """Put free write slots (kinds `kind ..`) in every empty container of `pump`; returns how
-    many. Containers that already hold items are left alone."""
+def fill_slots(emu, pump: int, unit_index: int, base: int = SLOT_BASE) -> int:
+    """Put five free write slots in every empty container of `pump`; returns how many.
+    Containers that already hold items are left alone."""
     channels = emu.read32(pump + PUMP_CHANNELS)
     added, address = 0, base
     for j in range(min(emu.read32(channels), 2)):
@@ -134,7 +135,7 @@ def fill_slots(emu, pump: int, kind: int, base: int = SLOT_BASE) -> int:
         for k in range(SLOTS_PER_CONTAINER):
             for w in range(0, SLOT_SIZE, 4):
                 emu.write32(address + w, 0)
-            emu.write32(address, kind + k)
+            emu.write32(address, slot_kind(unit_index, j) + k)
             emu.write32(address + 0x10, 0x00010000)  # byte +0x12 = 1: free
             emu.write32(container + CONTAINER_ITEMS + 4 * k, address)
             address += SLOT_SIZE
@@ -189,7 +190,7 @@ class Rig:  # pragma: no cover - needs the booted firmware
         address = self.units[unit].address
         pump = self.emu.read32(address + UNIT_PUMP_OFFSET)
         if fill:
-            fill_slots(self.emu, pump, slot_kind(unit))
+            fill_slots(self.emu, pump, unit)
         return address, pump
 
     def has(self, address: int, name: str) -> bool:
@@ -198,9 +199,11 @@ class Rig:  # pragma: no cover - needs the booted firmware
 
     def set(self, address: int, name: str, value: int, window: int = 2_000_000) -> list:
         p = self.params[name]
-        during, later, _ = cap.apply_value(
+        during, later, error = cap.apply_value(
             self.emu, address, p.edit_id, fc.cell_word(p, value), window
         )
+        if error:
+            raise RuntimeError(f"{name}={value}: {error}")
         return [m for m in during + later if (m.chip, m.core, m.path, m.dm_word) not in self.noise]
 
 
