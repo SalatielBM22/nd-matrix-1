@@ -57,6 +57,28 @@ The Sample program is active: `flagged_layers` = `[0]` in both runs (layer A has
 
 Outcome: **(2) for the boot and the idle main loop, (3) for the note-on branch.** With real directory and file reads and the Sample program loaded there is no ARM-side writer of `e` or of the step word, which is evidence consistent with a DSP-side writer (the SY DMA, D176 / D196), not a proof: it rests on 4,000 ticks, ASSUMED placement and ids, and no completed note-on. The note-on branch is not reached to completion: the library run faults first, so "no writer on a played note" is **not** shown. The fault is a new finding: something the zeros run never builds (a loaded sample object) leaves a listener list entry that the note-on handler calls. A pc watch on `0xC00A0354` at tick 557 would name the object.
 
+## 3a. The note-on fault at tick 557: what the watch shows (2026-12-21)
+
+Probe additions in `crates/nord-lle/tests/library_flash_boot.rs` (test only, opt-in, default off): `NS4_FLASH_WATCH=1` captures r0..r2 and lr at `0xC00A0354` / `0xC00A035C`; `NS4_FLASH_WWATCH=LO-HI` arms the ARM store census (`arm_wwatch`) from the first boot instruction. Command (single run, 2026-12-21, tree `8d11f390`):
+
+```bash
+NS4_FLASH_WWATCH=900457e0-90045830 NS4_FLASH_WATCH=1 NS4_FLASH_NOTE=60 NS4_FLASH_TICKS=700 \
+  NS4_LLE_FLASH_IMAGE="$PWD/.reference/Nord Stage 4 Factory Restore RevK v1.66.ns4b" NS4_LLE_DIR=$PWD/target/lledir \
+  cargo +1.100.0 test --release -p nord-lle --test library_flash_boot -- --nocapture
+```
+
+| Fact | Value | Tag |
+|---|---|---|
+| The loop at `0xC00A034C..0xC00A0384` | `r7` is a list whose word `[r7]` is the entry count; `r8` walks `r7 + 4 ..` and each entry is called as `blx [[entry]]` (`0xC00A0354`, `0xC00A035C`) | VERIFIED (listing `tools/arm_xref.py dis ... 0xC00A02A0 0xC00A03A8`) |
+| Listener sequence of the first note-on, zeros run against library run | identical for the first 42 listener calls; the zeros run then ends with `0x9124A78C 0x90F67AD0`, the library run continues with `0x90187470 0x90FF1EC0 0x900452E0` and then values `0x1 0x2 0x3 0x1 0x2 0x0 0x0 0x0 0x4 0x4 0x0 0xC029F654 0x0 0x0 0xC029FEAC` | VERIFIED (run, `listener r0 sequence`) |
+| `r7` at the fault | `0x900457E0`, `[r7] = 0xC029FED8` (a ROM pointer, read as the count, so the loop walks past the real entries until it meets a ROM word as an observer) | VERIFIED (run) |
+| Who built `0x900457E0` | stores from `0xC0075C3C..0xC0075DB4` (`[+0] = 0xC029FED8` at `0xC0075C50`, `[+4] = 0x900452E0` at `0xC0075C6C`, `0xC029F654` at `0xC0075C70`, `0xC029FEAC` at `0xC0075BE8`): an object constructor, not a list builder | VERIFIED (store census) |
+| Table the loop reads | `fp = 0xC055B0F0`, 12 byte entries (init loop `0xC00A02A4..0xC00A0308`), `r4 = 0xC055B108` (entry 2) | VERIFIED (run); which slot holds `0x900457E0` was **not** located (the scan of `fp +- 0x4000` found no word equal to `r7`) |
+
+Cause, as far as the evidence goes: after the library boot the dispatch slot used by the first note-on yields an object built by `0xC0075C3C` (vtable-like first word `0xC029FED8`) where the handler expects a listener list with a count. It is a different object than the zeros run reaches; whether the slot index, the slot content or the object type is wrong is **not** established, and it is **not** shown to be an LLE modelling gap, so no model change was made. Because the note-on never completes, steps "trace the writers of `e` and `DM(0x9242D)` during the note" and "what a native `with_pitch_entry` needs" are **not reached**; the idle-program result of section 3 stands (and stays only consistent with a DSP-side writer).
+
+Follow-ups: (1) a write watch on the table slot (`fp + 12 * idx`, idx from `0xC00A0318..0xC00A0330`) from boot to find who stores `0x900457E0` there; (2) the name of the function containing `0xC0075C3C` (`tools/arm_xref.py`), to see which object kind it builds (a sample voice or a sample layer); (3) rerun section 3 with a note once the slot is explained.
+
 ## 4. Do stroke tables and sample maps reach the DSP?
 
 | Item | Result | Tag |

@@ -55,6 +55,21 @@ fn the_arm_boots_with_the_library_served_as_flash_and_the_counters_are_reported(
     }
     m.add_hook(m.layout.gpio_poll_pc, Hook::GpioReady);
     m.add_hook(INIT_FAIL, Hook::Count);
+    // `NS4_FLASH_WWATCH=LO-HI`: census of the ARM stores into that window from the first boot
+    // instruction (`arm_wwatch`, measurement only)
+    let wwatch = std::env::var("NS4_FLASH_WWATCH")
+        .ok()
+        .and_then(|v| nord_lle::arm_wwatch::parse(&v).ok())
+        .unwrap_or_default();
+    if !wwatch.is_empty() {
+        nord_lle::arm_wwatch::arm(&mut m, &wwatch);
+    }
+    // `NS4_FLASH_WATCH=1`: capture r0..r2 and lr at the listener loop of the main loop
+    // (`0xC00A0354` loads the observer's vtable, `0xC00A035C` is the `blx`), see the note s3a
+    if std::env::var_os("NS4_FLASH_WATCH").is_some() {
+        m.add_hook(0xC00A_0354, Hook::CaptureCall);
+        m.add_hook(0xC00A_035C, Hook::CaptureCall);
+    }
     for pc in [
         m.layout.sound_loader,
         m.layout.sound_select,
@@ -115,6 +130,15 @@ fn the_arm_boots_with_the_library_served_as_flash_and_the_counters_are_reported(
                 c.r[13],
                 &c.r[0..4]
             );
+            if std::env::var_os("NS4_FLASH_WATCH").is_some() {
+                report_listener_fault(&mut arm.machine);
+            }
+            if !wwatch.is_empty() {
+                eprintln!(
+                    "store census (addr pc value count):\n{}",
+                    nord_lle::arm_wwatch::report(&mut arm.machine, &[])
+                );
+            }
             break;
         }
         nord_lle::arm::ArmHost::take_messages(&mut arm, &mut msgs);
@@ -173,7 +197,50 @@ fn the_arm_boots_with_the_library_served_as_flash_and_the_counters_are_reported(
             x.pc, x.path, x.word1, x.word2
         );
     }
+    if std::env::var_os("NS4_FLASH_WATCH").is_some() {
+        report_listener_fault(&mut arm.machine);
+    }
     let r = nord_lle::arm::ArmHost::insns(&arm);
     eprintln!("ARM insns total {r}");
     assert!(matches!(stop, Stop::StopPc | Stop::Until | Stop::Budget));
+}
+
+/// Prints the last captured listener calls and the words around the failing list slot.
+fn report_listener_fault(m: &mut nord_arm::machine::Machine) {
+    for pc in [0xC00A_0354u32, 0xC00A_035C] {
+        let rows = m.call_captures.get(&pc).cloned().unwrap_or_default();
+        eprintln!(
+            "captures at {pc:#x}: {} (last 6 of r0 r1 r2 lr)",
+            rows.len()
+        );
+        for r in rows.iter().rev().take(6).rev() {
+            eprintln!("  {:#x?}", r);
+        }
+    }
+    if let Some(rows) = m.call_captures.get(&0xC00A_0354) {
+        let r0s: Vec<String> = rows.iter().map(|r| format!("{:#x}", r[0])).collect();
+        eprintln!("listener r0 sequence: {}", r0s.join(" "));
+    }
+    // the table slot the loop took `r7` from: `ldr r7, [fp, r2, lsl #2]` at 0xC00A0320
+    let (fp, r7v) = (m.cpu.r[11], m.cpu.r[7]);
+    eprintln!("fp {fp:#x}, r2 {:#x}, sp {:#x}", m.cpu.r[2], m.cpu.r[13]);
+    for k in 0..0x2000u32 {
+        let a = fp.wrapping_sub(0x4000).wrapping_add(k * 4);
+        if m.read32(a) == r7v {
+            eprintln!(
+                "slot holding r7: {a:#x} (fp {fp:#x} {:+#x})",
+                i64::from(a) - i64::from(fp)
+            );
+        }
+    }
+    let (r4, r7, r8) = (m.cpu.r[4], m.cpu.r[7], m.cpu.r[8]);
+    eprintln!("r4 {r4:#x} r7 {r7:#x} r8 {r8:#x}");
+    for k in -4i32..4 {
+        let a = r8.wrapping_add((k * 4) as u32);
+        let o = m.read32(a);
+        eprintln!(
+            "  [r8{k:+}*4 = {a:#x}] = {o:#x}  -> [{o:#x}] = {:#x}",
+            m.read32(o)
+        );
+    }
 }
