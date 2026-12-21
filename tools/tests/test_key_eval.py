@@ -4,6 +4,9 @@ import audio_notes as an
 import key_eval as ke
 import key_truth as kt
 import key_vision as kv
+import numpy as np
+import pytest
+from test_key_calibrate import synthetic_keyboard
 
 
 def test_locate_media_picks_file_with_audio_and_video(tmp_path, monkeypatch):
@@ -77,3 +80,21 @@ def test_hands_row_rescores_from_the_committed_derived_data(monkeypatch):
     c = agg["confirmed_tol1"]
     assert (c["events"], c["tp"], c["precision"], c["recall"]) == (31, 27, 0.871, 0.466)
     assert all("events" in w for w in per)
+
+
+def test_gap_lines_need_the_clip(tmp_path):
+    ctx = _ctx(tmp_path)
+    ctx.media = None
+    with pytest.raises(FileNotFoundError, match="needs the clip"):
+        ctx.with_gap_lines()
+    assert "hands30_lines" in ke.VARIANTS
+
+
+def test_gap_lines_replace_the_affine_of_a_calibrated_geometry(tmp_path, monkeypatch):
+    truth = kv.GEOMETRIES["ha88_overhead"]
+    grey = synthetic_keyboard(truth).astype(np.uint8)
+    rgb = np.repeat(grey[..., None], 3, axis=2)
+    monkeypatch.setattr(ke.key_frames, "iter_frames", lambda *a, **k: iter([(0.0, rgb)] * 3))
+    ctx = _ctx(tmp_path).with_gap_lines()
+    assert ctx.gap_lines is not None and len(ctx.gap_lines.model) >= 8
+    assert ctx.geometry.front_warp is None and ctx.geometry.front_affine == (1.0, 0.0)

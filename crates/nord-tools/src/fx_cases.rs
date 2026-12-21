@@ -305,6 +305,8 @@ mod tests {
         let (x, _) = stimulus("noise", 8192);
         let mut off = LayerFxChain::new_native(FS);
         off.firmware_fx = FirmwareFx::OFF;
+        // the engine reverb at the default send would colour the identity check
+        off.reverb_mix = 0.0;
         let y = render(&mut off, &x);
         assert!((rms_db(&y) - rms_db(&x)).abs() < 0.5);
         let _ = render(&mut fx, &x);

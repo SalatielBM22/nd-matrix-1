@@ -14,7 +14,8 @@ use std::marker::PhantomData;
 #[cfg(all(target_arch = "x86_64", target_feature = "sse"))]
 const FLUSH_BIT: u64 = 1 << 15;
 
-/// FPCR flush-to-zero (bit 24).
+/// FPCR flush-to-zero (bit 24). Unlike the x86 mode above it also reads subnormal inputs as zero;
+/// nih-plug sets the same bit for the plugin.
 /// VERIFIED: Arm ARM, FPCR.FZ; checked by `a_guard_flushes_and_then_restores` on aarch64.
 #[cfg(target_arch = "aarch64")]
 const FLUSH_BIT: u64 = 1 << 24;
