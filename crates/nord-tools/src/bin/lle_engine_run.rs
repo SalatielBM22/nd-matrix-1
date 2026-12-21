@@ -136,7 +136,17 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
     let arm: Box<dyn ArmHost> = match (&images.arm, a.no_arm) {
         (Some(im), false) => {
             let t = Instant::now();
-            let mut arm = Arm0::boot(&im.code, &im.sram, im.eeprom.as_deref())?;
+            // opt-in `NS4_LLE_FLASH_IMAGE=<.ns4b>`: the library is served as flash
+            // (`docs/research/lle-flash-reads.md`); unset, the boot is unchanged
+            let flash = nord_lle::library_flash::path_from_env();
+            let mut arm = Arm0::boot_with(&im.code, &im.sram, im.eeprom.as_deref(), |m| {
+                if let Some(p) = &flash {
+                    match nord_lle::library_flash::install(m, p) {
+                        Ok(line) => eprintln!("{line}"),
+                        Err(e) => eprintln!("{}: {e}", nord_lle::library_flash::ENV),
+                    }
+                }
+            })?;
             if let Some(b) = a.budget {
                 arm.set_tick_budget(b);
             }

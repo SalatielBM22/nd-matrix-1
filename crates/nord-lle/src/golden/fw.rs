@@ -333,11 +333,23 @@ impl FirmwareWorld {
     ) -> Result<Built, String> {
         let a = self.images.arm.as_ref().ok_or("no ARM images")?;
         let eeprom = self.eeprom_for(sc).map(|(_, b)| b);
-        let arm = if crate::boot_pools::enabled() {
+        let flash = crate::library_flash::path_from_env();
+        let pools = crate::boot_pools::enabled();
+        let arm = if pools || flash.is_some() {
             // opt-in: the pump constructor reads its pool sizes from the DSP images
-            let dm = crate::boot_pools::pool_dm(&self.images);
+            // (`NS4_LLE_BOOT_POOLS`), and the flash serves the `.ns4b` library
+            // (`NS4_LLE_FLASH_IMAGE`)
+            let dm = pools.then(|| crate::boot_pools::pool_dm(&self.images));
             Arm0::boot_with(&a.code, &a.sram, eeprom, |m| {
-                crate::boot_pools::install(m, dm);
+                if let Some(dm) = dm {
+                    crate::boot_pools::install(m, dm);
+                }
+                if let Some(p) = &flash {
+                    match crate::library_flash::install(m, p) {
+                        Ok(line) => eprintln!("{line}"),
+                        Err(e) => eprintln!("{}: {e}", crate::library_flash::ENV),
+                    }
+                }
             })?
         } else {
             Arm0::boot(&a.code, &a.sram, eeprom)?
@@ -417,6 +429,12 @@ impl FirmwareWorld {
         parts.extend([ee_name.as_bytes(), ee]);
         // a pin made with the boot stream is not comparable with one made without it
         parts.push(b"volume127");
+        // a run with the library flash is not comparable with one without it
+        let flash_tag =
+            crate::library_flash::path_from_env().map(|p| p.to_string_lossy().into_owned());
+        if let Some(t) = &flash_tag {
+            parts.push(t.as_bytes());
+        }
         if let Some(b) = self.sample_for(sc) {
             // a pin made with a sample bound is not comparable with one made without it
             parts.extend([&b"sample"[..], b]);

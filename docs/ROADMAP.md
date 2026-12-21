@@ -247,11 +247,12 @@ The ticks below mean the model exists and is tested. Which parts match the firmw
 - [x] Engine layer routing: section / layer enables VERIFIED on the ARM (`tools/arm_program_routing.py`), per-layer KB zone codes decoded, opt-in `FirmwareRouting` / `--firmware-routing`; B3 clip sub +16.5 to -1.6 dB, crest 12.8 to 17.2 dB, RMS +8.0 to +3.8 dB ([engine-routing](research/engine-routing.md))
 - [x] Firmware map from the `kKbZone` code to the key range (OQ23): setters found (`0xC010ABA4`), case table, bound functions, 11 split keys and fade curves VERIFIED against the ARM, 384 / 384 factory programs equal the zone objects; split position decode table fixed (36 was missing) ([zone-key-ranges](research/zone-key-ranges.md))
 - [x] Flip `FirmwareRouting` to the default ([D73](DECISIONS.md)): the firmware program load was run (`tools/arm_program_load.py`), the loader reads a layer mask of 0 as layer A (OQ25 closed), the program sweep is clean (silent 0, panic 0, non-finite 0); `--legacy-routing` keeps the old path; golden `render_hash` unchanged
-- [ ] SY / SMP equality, output-stage level for the B3 clip, Vox level word, Farfisa state; real flash reads (FAT sector reads of the `.ns4b` library: sample maps, stroke tables) instead of zeros
+- [x] Real flash reads: `NS4_LLE_FLASH_IMAGE=<.ns4b>` serves the library as sample flash, opt-in, read-only (D359, [lle-flash-reads](research/lle-flash-reads.md)); the note-on fault and stroke tables on a PIANO SELECT stay open
+- [ ] SY / SMP equality, output-stage level for the B3 clip, Vox level word, Farfisa state
 - [x] B3 clip gap decomposed: layer B (section II off in the program) and notes outside the zone cause the sub and most of the RMS gap; Farfisa sounds in the oracle with the key-down words ([organ-output-level](research/organ-output-level.md))
 - [x] Engine rotary drive scale: preset unit 0..10 reaches the tube law unscaled (gain 8.3 instead of 1.73); opt-in `--rotary-drive scaled` ([b3-rotary](research/b3-rotary.md)); B3 clip with routing: presence -12 dB still fails, flip not made
 - [x] Organ engine routing and level (2026-11-15 split of the item below): section I / II and zone flags honoured by default (D73, `FirmwareRouting`), Farfisa processor port (D74, PR #376), layer level law (organ swell and `(v / 127)^2` D25; synth D87)
-- [ ] Engine: re-run `emu_vs_hw.py --only organ_b3`; Vox level word; real flash reads (FAT sector reads of the `.ns4b` library: sample maps, stroke tables) instead of zeros
+- [ ] Engine: re-run `emu_vs_hw.py --only organ_b3`; Vox level word
 
 ### 7b.3 Organ
 
