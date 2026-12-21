@@ -121,3 +121,19 @@ fn resolve_refs_falls_back_to_other_banks_and_maps_keys() {
         let _ = std::fs::remove_file(p);
     }
 }
+
+#[test]
+fn replacing_or_closing_the_archive_supersedes_pending_sample_decodes() {
+    let a = tmp("h", &bank(&[("Program/A/One.ns4p", b"x")]));
+    let mut lib = BackupLibraryState::new();
+    let before = lib.sample_ticket;
+    lib.open_backup_path(&a).unwrap();
+    assert!(
+        (0..3).all(|i| lib.sample_ticket[i] > before[i]),
+        "opening an archive supersedes a decode of the old one"
+    );
+    let opened = lib.sample_ticket;
+    lib.close_banks();
+    assert!((0..3).all(|i| lib.sample_ticket[i] > opened[i]));
+    let _ = std::fs::remove_file(a);
+}

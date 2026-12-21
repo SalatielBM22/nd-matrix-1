@@ -60,6 +60,13 @@ enum LibraryLoadOutcome {
         layer_idx: usize,
         sound: Arc<SynthSampleSound>,
         from_program: bool,
+        /// Request ticket of this load of the layer (`BackupLibraryState::sample_ticket`): a newer
+        /// load, a program or a Synth preset of the layer supersedes it and the whole outcome is
+        /// dropped (newest request wins, the audio and the preset stay together).
+        ticket: u64,
+        /// A normal load: the sample's own preset (`\0sty`) goes into the layer (manual p.29).
+        /// Program and preset loads and KEEP EDITS leave it `false`.
+        apply_preset: bool,
     },
     Error(String),
 }
@@ -68,6 +75,11 @@ enum LibraryLoadOutcome {
 pub struct BackupLibraryState {
     pub drawer_open: bool,
     pub auto_close_on_load: bool,
+    /// A normal sample load writes the sample's own preset into the layer (manual p.29). The DAW
+    /// plugin turns it off: there the host parameters own the envelopes (one global set for the
+    /// three Synth layers), velocity and the filter, so a per-sample preset cannot be held and
+    /// the sample loads audio only (OQ77).
+    pub apply_sample_presets: bool,
     pub path_input: String,
     pub backup_path: Option<PathBuf>,
     pub archive: Option<Arc<Ns4BackupArchive>>,
@@ -115,6 +127,9 @@ pub struct BackupLibraryState {
     synced_layout_rev: u32,
     piano_cache: HashMap<String, Arc<NpnoSound>>,
     sample_cache: HashMap<String, Arc<SynthSampleSound>>,
+    /// Newest preset ticket per Synth layer: a normal sample load takes the next one, a program
+    /// or Preset Library load invalidates them all, so a slow decode never overwrites newer values.
+    sample_ticket: [u64; 3],
     retired_pianos: Vec<Arc<NpnoSound>>,
     retired_samples: Vec<Arc<SynthSampleSound>>,
     result_tx: Sender<LibraryLoadOutcome>,
@@ -136,6 +151,7 @@ impl BackupLibraryState {
         Self {
             drawer_open: false,
             auto_close_on_load: true,
+            apply_sample_presets: true,
             path_input: default_path,
             backup_path: None,
             archive: None,
@@ -166,6 +182,7 @@ impl BackupLibraryState {
             synced_layout_rev: 0,
             piano_cache: HashMap::new(),
             sample_cache: HashMap::new(),
+            sample_ticket: [0; 3],
             retired_pianos: Vec::new(),
             retired_samples: Vec::new(),
             result_tx,
@@ -252,6 +269,8 @@ impl BackupLibraryState {
         for (_, arc) in self.sample_cache.drain() {
             self.retired_samples.push(arc);
         }
+        // A decode of the old archive still in flight must not land in the new one.
+        self.invalidate_sample_presets();
 
         let file_label = path
             .file_name()
