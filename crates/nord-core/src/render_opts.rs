@@ -1073,6 +1073,7 @@ impl FirmwareOptions {
         o.fx.compressor_first |= has("--fx-compressor-first");
         o.fx.mod_fx_laws |= has("--mod-fx-laws");
         o.fx.pump_clock_law |= has("--pump-clock-law");
+        o.fx.chorus_ext40 |= has("--chorus-ext40");
         if let Some(v) = value("--amp-path") {
             o.amp_path = Some(parse_amp_path(v)?);
         }
@@ -1765,6 +1766,9 @@ impl FirmwareOptions {
         }
         if self.fx.pump_clock_law {
             parts.push("pump-clock-law".into());
+        }
+        if self.fx.chorus_ext40 {
+            parts.push("chorus-ext40".into());
         }
         if let Some(a) = self.amp_path {
             parts.push(format!("amp={}", if a { "firmware" } else { "engine" }));
@@ -3023,6 +3027,22 @@ mod tests {
         assert!(e.fx_chains.iter().all(|c| !c.firmware_fx.pump_clock_law));
         o.apply_to(&mut e);
         assert!(e.fx_chains.iter().all(|c| c.firmware_fx.pump_clock_law));
+    }
+
+    #[test]
+    fn chorus_ext40_parses_summarizes_and_applies_to_fx_chains() {
+        let d = FirmwareOptions::default();
+        assert!(!d.fx.chorus_ext40 && !FirmwareOptions::firmware_all().fx.chorus_ext40);
+        assert!(!d.summary().contains("chorus-ext40"));
+
+        let o = FirmwareOptions::from_args(&args(&["--chorus-ext40"])).unwrap();
+        assert!(o.fx.chorus_ext40 && o.summary().contains("chorus-ext40"));
+
+        let mut e = Stage4Engine::new(48_000.0);
+        d.apply_to(&mut e);
+        assert!(e.fx_chains.iter().all(|c| !c.firmware_fx.chorus_ext40));
+        o.apply_to(&mut e);
+        assert!(e.fx_chains.iter().all(|c| c.firmware_fx.chorus_ext40));
     }
 
     #[test]
