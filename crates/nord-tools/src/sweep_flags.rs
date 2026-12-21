@@ -115,9 +115,8 @@ pub fn apply_legacy_flags(o: &mut FirmwareOptions, args: &[String]) {
         o.fx.mod_fx_laws = false;
     }
     o.fx.pump_clock_law |= has("--pump-clock-law");
-    o.fx.chorus_ext40 |= has("--chorus-ext40");
-    // D362: opt-in `kCmpResponse` attack / release words, off in both modes.
     o.fx.compressor_response |= has("--fx-compressor-response");
+    o.fx.chorus_ext40 |= has("--chorus-ext40");
 }
 
 #[cfg(test)]
@@ -140,28 +139,33 @@ mod tests {
     }
 
     #[test]
-    fn compressor_response_is_opt_in_in_both_modes() {
-        for mut o in [FirmwareOptions::default(), FirmwareOptions::firmware_all()] {
-            apply_legacy_flags(&mut o, &args(&[]));
-            assert!(!o.fx.compressor_response);
-            apply_legacy_flags(&mut o, &args(&["--fx-compressor-response"]));
-            assert!(o.fx.compressor_response);
-        }
-    }
-
-    #[test]
     fn mod_fx_laws_are_the_default_in_both_modes_and_the_legacy_flag_turns_them_off() {
         for mut o in [FirmwareOptions::default(), FirmwareOptions::firmware_all()] {
             apply_legacy_flags(&mut o, &args(&[]));
-            assert!(o.fx.mod_fx_laws && !o.fx.pump_clock_law && !o.fx.chorus_ext40);
+            assert!(
+                o.fx.mod_fx_laws
+                    && !o.fx.pump_clock_law
+                    && !o.fx.chorus_ext40
+                    && !o.fx.compressor_response
+            );
             apply_legacy_flags(&mut o, &args(&["--legacy-mod-fx-laws"]));
             assert!(!o.fx.mod_fx_laws);
             // the old opt-in spelling switches them back on; the other two paths stay opt-in (D365)
             apply_legacy_flags(
                 &mut o,
-                &args(&["--mod-fx-laws", "--pump-clock-law", "--chorus-ext40"]),
+                &args(&[
+                    "--mod-fx-laws",
+                    "--pump-clock-law",
+                    "--chorus-ext40",
+                    "--fx-compressor-response",
+                ]),
             );
-            assert!(o.fx.mod_fx_laws && o.fx.pump_clock_law && o.fx.chorus_ext40);
+            assert!(
+                o.fx.mod_fx_laws
+                    && o.fx.pump_clock_law
+                    && o.fx.chorus_ext40
+                    && o.fx.compressor_response
+            );
         }
         // with `--legacy-fx-ports` (which resets the port set) the opt-out still lands
         let mut o = FirmwareOptions::default();
