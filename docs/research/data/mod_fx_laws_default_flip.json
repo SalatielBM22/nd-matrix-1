@@ -1,0 +1,466 @@
+{
+ "note": "17-clip D22 guard, tools/synth_validate.py, off = core default before D380, on = --mod-fx-laws; derived numbers only",
+ "clips": [
+  {
+   "id": "lead_smooth",
+   "strip+st+tbl": {
+    "score5_off": 0.64,
+    "score5_on": 0.64,
+    "score6_off": 5.453,
+    "score6_on": 5.453,
+    "rms_db_off": -3.84,
+    "rms_db_on": -3.84
+   },
+   "legacy": {
+    "score5_off": 4.8,
+    "score5_on": 4.8,
+    "score6_off": 9.232,
+    "score6_on": 9.232,
+    "rms_db_off": -7.75,
+    "rms_db_on": -7.75
+   }
+  },
+  {
+   "id": "lead_crunch",
+   "strip+st+tbl": {
+    "score5_off": 2.45,
+    "score5_on": 2.45,
+    "score6_off": 2.55,
+    "score6_on": 2.55,
+    "rms_db_off": -1.34,
+    "rms_db_on": -1.34
+   },
+   "legacy": {
+    "score5_off": 7.25,
+    "score5_on": 7.25,
+    "score6_off": 9.272,
+    "score6_on": 9.272,
+    "rms_db_off": 1.08,
+    "rms_db_on": 1.08
+   }
+  },
+  {
+   "id": "pad_silk",
+   "strip+st+tbl": {
+    "score5_off": 1.69,
+    "score5_on": 1.69,
+    "score6_off": 3.718,
+    "score6_on": 3.718,
+    "rms_db_off": -3.15,
+    "rms_db_on": -3.15
+   },
+   "legacy": {
+    "score5_off": 6.28,
+    "score5_on": 6.28,
+    "score6_off": 7.927,
+    "score6_on": 7.927,
+    "rms_db_off": -13.58,
+    "rms_db_on": -13.58
+   }
+  },
+  {
+   "id": "mega_line",
+   "strip+st+tbl": {
+    "score5_off": 2.89,
+    "score5_on": 2.9,
+    "score6_off": 2.64,
+    "score6_on": 2.587,
+    "rms_db_off": -1.56,
+    "rms_db_on": -1.56
+   },
+   "legacy": {
+    "score5_off": 2.49,
+    "score5_on": 2.54,
+    "score6_off": 2.238,
+    "score6_on": 2.123,
+    "rms_db_off": -16.67,
+    "rms_db_on": -16.67
+   }
+  },
+  {
+   "id": "sci_fi_80s",
+   "strip+st+tbl": {
+    "score5_off": 1.86,
+    "score5_on": 1.86,
+    "score6_off": 2.337,
+    "score6_on": 2.337,
+    "rms_db_off": 0.23,
+    "rms_db_on": 0.23
+   },
+   "legacy": {
+    "score5_off": 2.16,
+    "score5_on": 2.16,
+    "score6_off": 6.412,
+    "score6_on": 6.412,
+    "rms_db_off": -1.78,
+    "rms_db_on": -1.78
+   }
+  },
+  {
+   "id": "leaky_stabs",
+   "strip+st+tbl": {
+    "score5_off": 1.53,
+    "score5_on": 1.53,
+    "score6_off": 2.023,
+    "score6_on": 2.023,
+    "rms_db_off": -6.68,
+    "rms_db_on": -6.68
+   },
+   "legacy": {
+    "score5_off": 1.53,
+    "score5_on": 1.53,
+    "score6_off": 1.363,
+    "score6_on": 1.363,
+    "rms_db_off": 6.43,
+    "rms_db_on": 6.43
+   }
+  },
+  {
+   "id": "filter_bank",
+   "strip+st+tbl": {
+    "score5_off": 2.97,
+    "score5_on": 2.97,
+    "score6_off": 5.283,
+    "score6_on": 5.283,
+    "rms_db_off": -5.07,
+    "rms_db_on": -5.07
+   },
+   "legacy": {
+    "score5_off": 4.26,
+    "score5_on": 4.26,
+    "score6_off": 5.728,
+    "score6_on": 5.728,
+    "rms_db_off": -5.24,
+    "rms_db_on": -5.24
+   }
+  },
+  {
+   "id": "phat_3osc",
+   "strip+st+tbl": {
+    "score5_off": 2.54,
+    "score5_on": 2.54,
+    "score6_off": 3.098,
+    "score6_on": 3.098,
+    "rms_db_off": -3.72,
+    "rms_db_on": -3.72
+   },
+   "legacy": {
+    "score5_off": 3.14,
+    "score5_on": 3.14,
+    "score6_off": 3.115,
+    "score6_on": 3.115,
+    "rms_db_off": 8.85,
+    "rms_db_on": 8.85
+   }
+  },
+  {
+   "id": "horizon_whl",
+   "strip+st+tbl": {
+    "score5_off": 1.43,
+    "score5_on": 1.43,
+    "score6_off": 3.168,
+    "score6_on": 3.168,
+    "rms_db_off": -2.51,
+    "rms_db_on": -2.51
+   },
+   "legacy": {
+    "score5_off": 2.97,
+    "score5_on": 2.97,
+    "score6_off": 4.855,
+    "score6_on": 4.855,
+    "rms_db_off": -9.89,
+    "rms_db_on": -9.89
+   }
+  },
+  {
+   "id": "sweep_12db",
+   "strip+st+tbl": {
+    "score5_off": 1.72,
+    "score5_on": 1.72,
+    "score6_off": 5.927,
+    "score6_on": 5.927,
+    "rms_db_off": 4.39,
+    "rms_db_on": 4.39
+   },
+   "legacy": {
+    "score5_off": 19.34,
+    "score5_on": 19.34,
+    "score6_off": 23.263,
+    "score6_on": 23.263,
+    "rms_db_off": 17.16,
+    "rms_db_on": 17.16
+   }
+  },
+  {
+   "id": "sine_pluck",
+   "strip+st+tbl": {
+    "score5_off": 7.69,
+    "score5_on": 7.69,
+    "score6_off": 8.43,
+    "score6_on": 8.43,
+    "rms_db_off": -0.39,
+    "rms_db_on": -0.39
+   },
+   "legacy": {
+    "score5_off": 7.12,
+    "score5_on": 7.12,
+    "score6_off": 8.805,
+    "score6_on": 8.805,
+    "rms_db_off": 1.69,
+    "rms_db_on": 1.69
+   }
+  },
+  {
+   "id": "ag_blip_saw",
+   "strip+st+tbl": {
+    "score5_off": 5.31,
+    "score5_on": 5.31,
+    "score6_off": 4.968,
+    "score6_on": 4.968,
+    "rms_db_off": -11.31,
+    "rms_db_on": -11.31
+   },
+   "legacy": {
+    "score5_off": 5.28,
+    "score5_on": 5.28,
+    "score6_off": 4.678,
+    "score6_on": 4.678,
+    "rms_db_off": -3.25,
+    "rms_db_on": -3.25
+   }
+  },
+  {
+   "id": "ag_blip_square",
+   "strip+st+tbl": {
+    "score5_off": 3.29,
+    "score5_on": 3.29,
+    "score6_off": 2.997,
+    "score6_on": 2.997,
+    "rms_db_off": -11.2,
+    "rms_db_on": -11.2
+   },
+   "legacy": {
+    "score5_off": 3.29,
+    "score5_on": 3.29,
+    "score6_off": 2.993,
+    "score6_on": 2.993,
+    "rms_db_off": 0.17,
+    "rms_db_on": 0.17
+   }
+  },
+  {
+   "id": "ag_zap_saw",
+   "strip+st+tbl": {
+    "score5_off": 6.59,
+    "score5_on": 6.59,
+    "score6_off": 6.553,
+    "score6_on": 6.553,
+    "rms_db_off": -1.56,
+    "rms_db_on": -1.56
+   },
+   "legacy": {
+    "score5_off": 8.99,
+    "score5_on": 8.99,
+    "score6_off": 9.72,
+    "score6_on": 9.72,
+    "rms_db_off": -4.61,
+    "rms_db_on": -4.61
+   }
+  },
+  {
+   "id": "ag_supersaw_0",
+   "strip+st+tbl": {
+    "score5_off": 6.07,
+    "score5_on": 6.07,
+    "score6_off": 5.082,
+    "score6_on": 5.082,
+    "rms_db_off": -8.12,
+    "rms_db_on": -8.12
+   },
+   "legacy": {
+    "score5_off": 11.73,
+    "score5_on": 11.73,
+    "score6_off": 11.545,
+    "score6_on": 11.545,
+    "rms_db_off": -17.55,
+    "rms_db_on": -17.55
+   }
+  },
+  {
+   "id": "ag_supersaw_3",
+   "strip+st+tbl": {
+    "score5_off": 5.56,
+    "score5_on": 5.56,
+    "score6_off": 5.207,
+    "score6_on": 5.207,
+    "rms_db_off": -3.97,
+    "rms_db_on": -3.97
+   },
+   "legacy": {
+    "score5_off": 6.84,
+    "score5_on": 6.84,
+    "score6_off": 6.29,
+    "score6_on": 6.29,
+    "rms_db_off": -9.96,
+    "rms_db_on": -9.96
+   }
+  },
+  {
+   "id": "ag_supersaw_10",
+   "strip+st+tbl": {
+    "score5_off": 4.93,
+    "score5_on": 4.93,
+    "score6_off": 4.557,
+    "score6_on": 4.557,
+    "rms_db_off": -5.3,
+    "rms_db_on": -5.3
+   },
+   "legacy": {
+    "score5_off": 4.97,
+    "score5_on": 4.97,
+    "score6_off": 4.5,
+    "score6_on": 4.5,
+    "rms_db_off": -9.28,
+    "rms_db_on": -9.28
+   }
+  }
+ ],
+ "means": {
+  "strip+st+tbl": {
+   "score5_off": 3.48,
+   "score5_on": 3.4806,
+   "score6_off": 4.3524,
+   "score6_on": 4.3493
+  },
+  "legacy": {
+   "score5_off": 6.0259,
+   "score5_on": 6.0288,
+   "score6_off": 7.1727,
+   "score6_on": 7.1659
+  }
+ },
+ "sweep": {
+  "default": {
+   "nan_inf": 0,
+   "silent": 0,
+   "new_silent": 0,
+   "peak_gt_1": 0,
+   "identical": 367,
+   "moved": 17,
+   "mean_rms_db": 0.003712724074989002,
+   "top": [
+    [
+     "Program/Bank F/Time Warp Saw.ns4p",
+     0.6,
+     0.0504
+    ],
+    [
+     "Program/Bank B/Roto EP Ondre J.ns4p",
+     0.297,
+     0.0079
+    ],
+    [
+     "Program/Bank F/Unclocked Pad.ns4p",
+     0.191,
+     -0.0218
+    ],
+    [
+     "Program/Bank E/Spin Wurly II.ns4p",
+     0.122,
+     0.0054
+    ],
+    [
+     "Program/Bank F/Necklace Upright.ns4p",
+     0.06,
+     -0.0
+    ],
+    [
+     "Program/Bank A/Stereo Wah Clav.ns4p",
+     0.047,
+     -0.0042
+    ],
+    [
+     "Program/Bank A/B3 Old Forest.ns4p",
+     0.039,
+     0.0441
+    ],
+    [
+     "Program/Bank E/Wah EP Ondre J.ns4p",
+     0.036,
+     0.0004
+    ],
+    [
+     "Program/Bank A/Mega Line Whl.ns4p",
+     0.029,
+     0.0058
+    ],
+    [
+     "Program/Bank D/Mirror Image Pad.ns4p",
+     0.023,
+     0.0078
+    ]
+   ]
+  },
+  "firmware": {
+   "nan_inf": 0,
+   "silent": 0,
+   "new_silent": 0,
+   "peak_gt_1": 0,
+   "identical": 367,
+   "moved": 17,
+   "mean_rms_db": 0.003157435494228048,
+   "top": [
+    [
+     "Program/Bank F/Time Warp Saw.ns4p",
+     0.509,
+     0.0251
+    ],
+    [
+     "Program/Bank B/Roto EP Ondre J.ns4p",
+     0.35,
+     -0.0009
+    ],
+    [
+     "Program/Bank F/Unclocked Pad.ns4p",
+     0.151,
+     -0.0001
+    ],
+    [
+     "Program/Bank A/B3 Old Forest.ns4p",
+     -0.105,
+     -0.0093
+    ],
+    [
+     "Program/Bank E/Spin Wurly II.ns4p",
+     0.092,
+     -0.0026
+    ],
+    [
+     "Program/Bank A/Stereo Wah Clav.ns4p",
+     0.05,
+     -0.0044
+    ],
+    [
+     "Program/Bank E/Vibra-Spin Whl.ns4p",
+     0.049,
+     0.0331
+    ],
+    [
+     "Program/Bank F/Necklace Upright.ns4p",
+     0.048,
+     -0.0635
+    ],
+    [
+     "Program/Bank D/Mirror Image Pad.ns4p",
+     0.033,
+     0.0025
+    ],
+    [
+     "Program/Bank E/Wah EP Ondre J.ns4p",
+     0.028,
+     -0.0003
+    ]
+   ]
+  }
+ }
+}

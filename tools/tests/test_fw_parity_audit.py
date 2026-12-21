@@ -105,7 +105,7 @@ def test_hw_spec_matches_scope_to_the_clip_engine(tmp_path):
     variants = [
         {"id": "tone", "scope": "organ", "args": ["--tone-source", "firmware"]},
         {"id": "slew", "scope": "piano", "args": ["--piano-slew-fw"]},
-        {"id": "fx", "scope": "fx", "args": ["--mod-fx-laws"]},
+        {"id": "fx", "scope": "fx", "args": ["--pump-clock-law"]},
     ]
     spec = fa.hw_spec(segs, variants, ["organ_b3", "piano_dry"])
     labels = {s["id"]: [v["label"] for v in s["variants"]] for s in spec["segments"]}
