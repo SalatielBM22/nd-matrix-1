@@ -110,12 +110,34 @@ pub struct Router {
     pub l2_forwarded: u64,
     /// L2 stores whose chip has no core 2 node.
     pub l2_dropped: u64,
+    /// DM word writes `(comm, core, word, value)` of a core nobody owns, kept when
+    /// [`Router::keep_unrouted`] was called (measurement aid, off by default).
+    pub unrouted: Option<Vec<(u8, u8, u32, u32)>>,
+    /// Entries `unrouted` keeps (set by `keep_unrouted`).
+    pub unrouted_cap: usize,
+    /// Unowned writes seen after `unrouted` reached its cap (0 = the list is complete).
+    pub unrouted_dropped: u64,
 }
+
+/// Most unrouted writes [`Router::keep_unrouted`] keeps (2^20 entries of 12 bytes). ASSUMED: same
+/// order as `DEFAULT_MSG_LOG_CAP`; a 3,500 tick run writes 13,884, so a 250,000 tick run still fits.
+pub const UNROUTED_CAP: usize = 1 << 20;
 
 impl Router {
     /// Node `node` owns `(comm, core)`.
     pub fn add(&mut self, comm: u8, core: u8, node: usize) {
         self.owner.insert((comm, core), node);
+    }
+
+    /// Starts keeping the DM word writes that no node owns (`unrouted`), up to [`UNROUTED_CAP`].
+    pub fn keep_unrouted(&mut self) {
+        self.keep_unrouted_capped(UNROUTED_CAP);
+    }
+
+    /// [`Router::keep_unrouted`] with an explicit cap (the tests use a small one).
+    pub fn keep_unrouted_capped(&mut self, cap: usize) {
+        self.unrouted.get_or_insert_with(Vec::new);
+        self.unrouted_cap = cap;
     }
 
     /// The node owning `(comm, core)`.
@@ -145,6 +167,13 @@ impl Router {
                 }
                 None => {
                     self.counted += 1;
+                    if let Some(u) = self.unrouted.as_mut() {
+                        if u.len() < self.unrouted_cap {
+                            u.push((comm, core, word, value));
+                        } else {
+                            self.unrouted_dropped += 1;
+                        }
+                    }
                     Action::None
                 }
             },
@@ -278,5 +307,32 @@ mod tests {
         );
         assert_eq!(r.sent.get(&(2, 2)), Some(&1));
         assert_eq!(r.seen.get(&(2, 1, 2)), Some(&1));
+    }
+
+    #[test]
+    fn unowned_core_writes_are_kept_only_when_asked() {
+        let mut r = Router::default();
+        r.add(2, 2, 0);
+        r.route(&msg(2, 2, 0x2800_0004, 3));
+        assert!(r.unrouted.is_none(), "off by default");
+        r.keep_unrouted();
+        r.route(&msg(2, 2, 0x2800_0008, 7));
+        r.route(&msg(2, 2, 0x2880_0004, 9));
+        assert_eq!(
+            r.unrouted,
+            Some(vec![(2, 1, 2, 7)]),
+            "only the unowned core 1 write"
+        );
+    }
+
+    #[test]
+    fn writes_past_the_cap_are_counted_not_silently_lost() {
+        let mut r = Router::default();
+        r.keep_unrouted_capped(2);
+        for w in 0..5u32 {
+            r.route(&msg(2, 2, 0x2800_0000 + 4 * w, w));
+        }
+        assert_eq!(r.unrouted.as_ref().map(Vec::len), Some(2));
+        assert_eq!(r.unrouted_dropped, 3);
     }
 }
