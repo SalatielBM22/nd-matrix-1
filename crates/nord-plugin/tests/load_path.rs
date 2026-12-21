@@ -207,6 +207,7 @@ fn applying_queued_loads_makes_no_allocator_call_on_the_audio_thread() {
             sound: Some(Arc::new(SynthSampleSound {
                 name: "S".into(),
                 zones: vec![],
+                style: None,
             })),
         },
         LoadJob::Firmware(FirmwareOptions::default()),
