@@ -1,4 +1,5 @@
-//! Native stages between the layer output and the Main pair: only the layer fader acts by default.
+//! Native stages between the layer output and the Main pair: the layer fader, unity words and the
+//! default master compressor (1.0375 below envelope 0.5, compression above, `fx/master.rs`).
 //! Evidence: `docs/research/absolute-level-chain.md` s3.
 
 use super::*;
@@ -8,7 +9,7 @@ use super::*;
 /// (0.1513) or DAC 2x. This does not prove unity through the master bus: the default
 /// `MasterBus` compressor (amount 0.25) adds 1.0375 below envelope 0.5 and compresses above.
 #[test]
-fn default_native_chain_has_no_gain_stage_after_the_fader() {
+fn default_program_gain_volume_and_trim_words_are_unity() {
     let e = Stage4Engine::new(48_000.0);
     assert_eq!(e.program_gain, 1.0);
     assert_eq!(e.pedals.volume_gain(), 1.0);
