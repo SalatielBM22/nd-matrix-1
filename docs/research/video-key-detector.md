@@ -1,0 +1,85 @@
+# Video key-state detector: measuring it, and what improved it
+
+Checked: 2026-12-21. Sources: `tools/key_vision.py`, `tools/video_ref.py` (`detect_played_notes`, `video_support`), `tools/audio_notes.py`, the two local clips (`z0UQuhlwkWI`, 1080p, via `.reference/ref-video-z0uqu/z0UQuhlwkWI.mkv`; `_zksT69H30c`, 4K AV1, `.reference/NEW NORD STAGE 4 - PROGRAMAS PRESETS DEMO (PART A) [_zksT69H30c].webm`; both git-ignored, treated as untrusted data, read with `uv run python -I`), [piano-transcription](piano-transcription.md) s5, [ref-video-z0uqu](ref-video-z0uqu.md) s4.2, [dettato-trial](dettato-trial.md), [organ-template-transcription](organ-template-transcription.md) s2.5, [data/key_truth.json](data/key_truth.json), [data/key_eval_results.json](data/key_eval_results.json). Bean `ns4-vkd7`, decision D378.
+
+Question: how good is the video note detector (fingertips over keys, 4 fps, +-1 semitone, support >= 0.30), which changes make it better, and what is the plan to get correct notes for any hardware clip, including new videos?
+
+## 1. Truth set (EMPIRICAL, derived numbers only)
+
+[data/key_truth.json](data/key_truth.json): 58 notes in 3 windows of 2 videos, each window listing every note of a MIDI range:
+
+| Window | Video | Span | MIDI range | Notes | Geometry |
+|---|---|---|---|---|---|
+| `z_arp_687` | `z0UQuhlwkWI` | 687.2 to 700.0 s | 60..96 | 37 | `ha88_overhead` |
+| `z_run_410` | `z0UQuhlwkWI` | 410.0 to 412.3 s | 52..80 | 6 | `ha88_overhead` |
+| `p_melody_1652` | `_zksT69H30c` | 1652.2 to 1665.2 s | 56..84 | 15 | `compact73_overhead` |
+
+Method and limits, stated plainly: pitches come from the Transkun events (`piano_events_<video>.json`); I checked each window by frame inspection (key overlay drawn on 5 to 8 sampled frames per window, 5 fps contact sheets around 410 s and 687 s) and kept a note when a finger lay on its key or within +-1 key at the onset. Left-hand notes and notes whose finger could not be placed are outside the MIDI range. A top-down view cannot show which of three adjacent fingers presses (the fingertip of the pressing finger sits on the key within about one key), so the labels carry about one key and 0.2 s of noise. Absolute precision and recall are bounded by that; the numbers compare variants on the same set. The truth is not independent of Transkun for pitch: it measures how well the video check separates audio events that match a verified note from those that do not. `p_melody_1652` was labelled from the overhead scene only: `_zksT69H30c` also has a front-camera scene (365 s) where the shipped crop does not hold.
+
+Scoring (`tools/key_truth.py`): events of a window (onset inside, pitch in range) are matched one to one to truth notes (smallest onset gap first, |onset gap| <= 0.25 s); precision, recall and onset error at 0 and +-1 semitone for all audio events and for the confirmed ones; `keeps` = confirmed true events / true audio events, `rejects` = false audio events left unconfirmed / false audio events.
+
+## 2. Baseline and variants (VERIFIED: commands below, `key_eval_results.json`)
+
+```powershell
+uv run python -I tools/key_eval.py <variant> --json out.json     # variants: baseline baseline_geo onset30 onset30_geo baseline_auto onset30_auto press30_geo
+```
+
+`baseline` is the shipped rule: I checked it against `video_ref.detect_played_notes` on `z_run_410` (34 events) and `z_arp_687` (59 events): identical events and `confirmed` flags, support differs by at most 0.005 (rounding). The audio events themselves (all 46 in the labelled ranges) are the same in every row, so only the video side changes.
+
+| Variant | confirmed events | tp (+-1) | precision +-1 | recall +-1 | precision / recall at 0 | keeps / rejects (+-1) |
+|---|---|---|---|---|---|---|
+| audio only (no video check) | 46 | 29 | 0.630 | 0.500 | 0.587 / 0.466 | 1 / 0 |
+| `baseline` (shipped: 4 fps, default crop and keys) | 26 | 17 | 0.654 | 0.293 | 0.615 / 0.276 | 0.586 / 0.471 |
+| `baseline_geo` (correct per-video geometry) | 33 | 22 | 0.667 | 0.379 | 0.636 / 0.362 | 0.759 / 0.353 |
+| `onset30` (30 fps in onset +-0.3 s, default geometry) | 26 | 16 | 0.615 | 0.276 | 0.577 / 0.259 | 0.552 / 0.412 |
+| `onset30_geo` | 32 | 22 | 0.688 | 0.379 | 0.656 / 0.362 | 0.759 / 0.412 |
+| `baseline_auto` (calibrated per clip) | 31 | 20 | 0.645 | 0.345 | 0.613 / 0.328 | 0.690 / 0.353 |
+| `onset30_auto` | 31 | 21 | 0.677 | 0.362 | 0.645 / 0.345 | 0.724 / 0.412 |
+| `press30_geo` (fingertip support AND key darkens after the onset) | 4 | 4 | 1.000 | 0.069 | 1.000 / 0.069 | 0.138 / 1.0 |
+
+Mean onset error of matched events is 0.09 to 0.10 s in every row (audio onsets; the video does not move them). Per window (`key_eval_results.json`): the audio events match 23 of 37 notes in `z_arp_687`, 5 of 6 in `z_run_410` and **1 of 15 in `p_melody_1652`** (13 events): there the audio transcriber, not the video, caps recall, and a detector that only confirms audio events cannot recover it.
+
+## 3. Findings
+
+1. **The shipped geometry does not fit the second video (EMPIRICAL).** `z0UQuhlwkWI` is an HA88 at 1080p with both ends cut: 7 black-key pairs C#1..C#7 span 292 px per octave (white key 41.7 px), the shipped table assumes 43 white keys in 1651 px (38.4 px). Using the right table (`baseline_geo`) raises recall from 0.293 to 0.379 and keeps 0.586 to 0.759 of the true events. The note lists built before this (`events_z0uqu_*_video_confirmed.json`) used the wrong table.
+2. **The legacy key table mislabels every B (VERIFIED, test `test_geometry_presets_cover_both_keyboards`).** `_WHITE_STEPS = (1, 2, 2, 1, 2, 2, 2)` should be `(1, 2, 2, 2, 1, 2, 2)`: after each A the table labels the next white key 34 instead of 35 and puts a black key between B and C. +-1 tolerance hides it; at tolerance 0 B and A# fail. Not fixed in `build_keys` (the baseline must stay reproducible); the new `Geometry` presets use pitch classes.
+3. **Camera drift inside one video (VERIFIED, `key_calibrate`).** The hand-measured C#1 sat at x = 52 px at 365 s; the calibrated fit finds it at about 40 px at 410 to 700 s (octave 295.4 px against 292), so a once-per-video hand measurement is not enough: calibrate per clip.
+4. **Onset-window sampling does nothing measurable.** `onset30` against `baseline` and `onset30_geo` against `baseline_geo`: the same true positives (22 and 22; 16 and 17), precision within 0.03. The audio onset is not the limit; whether a fingertip is near the key says little about a press.
+5. **A brightness-change press cue is too weak here (EMPIRICAL, negative).** Per key, mean luminance of the non-skin pixels in its region, 0.02..0.18 s after the onset minus 0.20..0.04 s before (`key_press.press_delta`). Separation of the true key from keys within +-4 semitones: AUC 0.77 (3 vs 27 keys, `z_run_410`), 0.52 (19 vs 239, `z_arp_687`; chance). As a hard gate (darkening by >= 1 grey level, ASSUMED threshold) it keeps 4 of 29 true events. At 1080p and with video compression the sinking key is below the noise; kept as a documented negative result, not wired into any default.
+6. **Automatic calibration matches the hand fit where the hand fit is right (VERIFIED).** On `_zksT69H30c` (`p_melody_1652` clip) the fit gives C-left within 0.7 px of the hand value (-36.5 against -37.2 px of 1920) and white key 42.82 against 42.60 px (0.5 %); on `z0UQuhlwkWI` it finds 7 pairs, anchor C#1 = 25, octave 295.4 px (rms 1.7 px of the black-key centres), and a front-gap affine (scale 1.008). The owner reported a drawn white-key edge sitting right of the real gap at the key front; the measured front shift against the black-key fit is 4 to 16 px, which the affine now absorbs (overlay check on a 410 s frame: calibrated edges on the gaps, hand-measured ones left of them). Scored, `baseline_auto` (0.645 / 0.345) is within one note of the hand geometry (`baseline_geo` 0.667 / 0.379): equal within label noise, and it needs no hand work, which is the point for new videos. The model anchor needs the 6 (Compact) or 7 (HA88) complete C#-D# pairs; with fewer it returns `None` and callers use the preset (no silent guess).
+7. **`video_ref` has two scenes (`_zksT69H30c`).** The 365 s scene is a front camera at an angle; the overhead scene (1490 s, 1652 s) fits the crop. Calibration must run per scene.
+
+## 4. Cross-check design (design only; nothing here edits `tools/template_transcribe.py`)
+
+Goal: every note of a clip has a pitch from the sound and a physical key from the picture, and the two agree.
+
+1. **Pitch proposals** (audio): `audio_notes.transcribe` events, Transkun events, and the spectral template notes of the `synth-template-transcribe` session (`tools/template_transcribe.py`, expected to emit events with `midi`, `onset_s`, `offset_s` like `NoteEvent.to_dict`; the interface this design relies on, to be confirmed with that session before merging anything that imports it).
+2. **Key evidence** (video): per clip, `key_calibrate.calibrate` (fall back to the preset), then per frame the fingertip key set and the hand footprint (`covered_keys`), sampled at 30 fps around each proposal.
+3. **Decision per proposal**: accept when a fingertip lies within +-1 key (`onset_support >= 0.30`); upgrade to tolerance 0 only when exactly one finger is within +-1 key and the proposals of the other sources agree; otherwise `uncertain` (kept in the event file with `video_support`, not dropped).
+4. **Video proposes pitches** only where no source proposes any: a stable fingertip over a key for >= 0.3 s with a loud onset in the clip and no audio note within +-2 semitones becomes a `video_only` candidate; never used to render without review.
+5. **Output**: one event list with `sources` (audio, template, video), `video_support`, `status` (confirmed, uncertain, video_only). Replay uses confirmed plus the owner-chosen uncertain set.
+
+Not enough alone: `p_melody_1652` shows the audio sources can miss almost every note (1 of 15), so step 4 matters most for synth and arp clips.
+
+## 5. Calibration protocol for a second judge (not run)
+
+The owner is considering agy/Gemini as a judge of pressed keys. Nothing was sent anywhere. Before it is allowed to label anything:
+1. Give it only frames cropped to the keyboard (no panel, no face) for the windows of `key_truth.json`; the truth notes stay hidden.
+2. Ask for the set of pressed keys per frame (named MIDI) at the truth onsets; no audio.
+3. Score with `key_truth.score_window` against the truth: require precision and recall at tolerance 0 >= the best row of s2 on `z_arp_687` and `z_run_410` and on `p_melody_1652`, plus a control: the same frames 1 s before the onsets must give no notes.
+4. Run it twice; require the same set on >= 90 % of frames.
+5. Only then use it on new clips, with its output treated as a third source in s4, never as truth. Each file or frame batch needs the owner's OK by name, source and size.
+
+## Implications
+
+- Use per-clip calibrated geometry (`key_calibrate`) instead of the one hand-measured crop; the old confirmed lists for `z0UQuhlwkWI` used a wrong table and should be regenerated before anyone reads them as key truth.
+- The fingertip rule confirms about 70 to 76 % of true audio events and rejects about 35 to 40 % of false ones: it is a weak filter. It cannot add notes, and the audio side missed 14 of 15 notes in `p_melody_1652`.
+- The press cue and onset-window sampling did not help at this resolution; the next gain is the video proposing notes (s4.4) and a better truth.
+
+## Follow-ups
+
+- Regenerate `events_z0uqu_*_video_confirmed.json` with the calibrated geometry and re-read the Boxxx held keys (owner decision which replay to trust).
+- Enlarge the truth set to cover the left hand and fast passages with a second labeller; replace the Transkun pitch source by keys read at 60 fps.
+- Hands model (MediaPipe Hands) and new videos are deferred until the owner approves each file by name, source and size.
+- Fix `_WHITE_STEPS` in `key_vision.build_keys` once the confirmed lists above are regenerated.
+- Agree the event schema with `synth-template-transcribe` (s4.1) and wire the `sources` field.
