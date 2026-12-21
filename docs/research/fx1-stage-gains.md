@@ -67,7 +67,7 @@ The probe ratios (0.8138) and the census ratios (0.81248) differ in the third di
 |---|---|---|
 | Bus over lane, all 27 sounding rows | 0.812471 to 0.812487 | VERIFIED |
 | Output over `bus x 0.1866`, 19 synth rows | equals the program's `(v / 127)^2` within 0.0005 dB | VERIFIED |
-| LLE DAC peak (`2 x` FX1 out) over native peak | median -3.6 dB, SD 8.9 dB, -17.9 to +19.9 dB | EMPIRICAL |
+| LLE DAC peak (`2 x` FX1 out) over native peak | median -3.8 dB, SD 9.2 dB, -17.9 to +21.1 dB (native at `main` with the firmware reverb default, #1027) | EMPIRICAL |
 | Organ rows | lane sounds; output 0 on 6 of 8 (synth section off), non-zero on 2 | VERIFIED (harness) |
 
 The synth spread against the native render is **not** an FX1 effect: FX1 is exact per program. It holds the voice differences, the `--synth-tap` stand-in mix (ASSUMED, `lle-engine.md`), and the program FX that the native render runs and the LLE stages do not.
@@ -86,7 +86,7 @@ The 25 dB is the clip reading of D49 under `1.6 x 0.3732` (organ, B3 -15.4 dB, V
 | Organ on a synth bus (LLE wiring only) | - | -1.80 dB | |
 | **Net** | **+6.26 dB** | 0 or -1.80 dB | **about 31 to 33 dB** |
 
-So none of the 25 dB is explained by FX1, the fader, the master or the DAC. Candidates outside this note: the organ's real FX1 bus and its words, the SMP voice gain slew (0.21875, -13.2 dB, opt-in, D72), the SMP ring to FX1 scale, and the clips themselves. A hardware clip decides (OQ24, OQ83).
+So none of the 25 dB is explained by FX1, the fader, the master or the DAC. Candidates outside this note: the organ's real FX1 bus and its words, the SMP voice gain slew (0.21875, -13.2 dB, opt-in, D72), the SMP ring to FX1 scale, and the clips themselves. A hardware clip decides (OQ24, OQ86).
 
 ## 6. Reproduce
 

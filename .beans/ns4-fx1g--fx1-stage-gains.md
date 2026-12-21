@@ -22,7 +22,7 @@ Close the absolute level chain from the engine output to the DAC.
 - [x] Share of the organ-piano spread per stage stated
 
 ## Out of Scope
-Layer-gain work of the parallel session, native default changes, hardware clips (OQ83).
+Layer-gain work of the parallel session, native default changes, hardware clips (OQ86).
 
 ## Summary of Changes
-`tools/fx1_bus_gains.py`, `tools/lle_fx1_census.py`, research note, data CSV, `level_chain.rs` retag, D475, OQ83. No render change.
+`tools/fx1_bus_gains.py`, `tools/lle_fx1_census.py`, research note, data CSV, `level_chain.rs` retag, D475, OQ86. No render change.

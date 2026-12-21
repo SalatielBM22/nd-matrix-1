@@ -18,6 +18,14 @@ jobs, tag `plain`; organ programs also tag `route`, the opt-in stand-ins of the 
 is never a parity claim). Piano programs need a per-program 148 MB piano library and the SMP bus
 tap; they are not run here (`smp-key` stays with `lle_parity_census.py`).
 
+`tap` (opt-in `--tap`, `NS4_LLE_SYNTH_TAP=1`): programs with a synth layer get a third job,
+`pno-key` with the synth voice tap of `lle_golden` (unity-gain stand-in, ASSUMED: only shape is
+meaningful, peaks and levels are NOT parity numbers and do not rank programs;
+`docs/research/lle-synth-tap-census.md`).
+The lane is then `pno2` (the tone chip that carries the voice records), not `pno1`. `--tap-only`
+runs only that job; `--only-csv F --only-primary synth_tap` restricts the program list to the
+rows of `lle-silent-causes.csv` with that primary cause.
+
 Firmware images, programs and WAVs stay in the work dir; the CSV holds numbers only (D20, D128).
 Provenance: EMPIRICAL (measurement script). The cause strings in `cause` are mapped from the
 existing research notes (`lle-parity-census.md`), not diagnosed per program (ASSUMED).
@@ -37,11 +45,24 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import lle_parity_census as c
+from lle_census_shape import decay_delta_db, worst_band
+from lle_census_tap import (
+    GROUP_ORDER,
+    TAP_CHIP,
+    TAP_ENV,
+    filter_programs,
+    job_done,
+    lane_chip,
+    native_current,
+    plan,
+    render_native,
+    tap_cause,
+)
 from lle_parity_lanes import ROUTE_ENV
 
 #: Stand-in sample bound for the `sy-key` scenario (`golden-audio.md` s13), a backup member.
 STAND_IN_SAMPLE = "Samp Lib/Accordion_Harm/Carina Accordion 1_PS 4.1.nsmp4"
-TICKS = {"pno-key": 12000, "sy-key": 12000}
+TICKS = {"pno-key": 12000, "sy-key": 12000, "smp-key": 6000}
 BANDS = ("sub", "low", "mid", "high", "air")
 FX_BLOCKS = ("amp_eq", "comp", "delay", "mod1", "mod2", "reverb")
 #: Chip dirs shared by symlink (read only); arm files and eeprom are per program.
@@ -57,17 +78,6 @@ def slug(entry: str) -> str:
 def engine_of(engines: str) -> str:
     """Engine type label of the census CSV (`organ`, `piano`, `synth`, `sample`, joined by +)."""
     return engines or "none"
-
-
-def plan(engines: str) -> list[tuple[str, str]]:
-    """`(scenario, tag)` jobs for a program with these engines."""
-    parts = set(engines.split("+"))
-    jobs = [("pno-key", "plain")]
-    if "organ" in parts:
-        jobs.append(("pno-key", "route"))
-    if "sample" in parts:
-        jobs.append(("sy-key", "sy"))
-    return jobs
 
 
 def fx_enabled(decoded: dict, engines: str) -> list[str]:
@@ -94,8 +104,8 @@ def read_programs(csv_path: Path) -> list[dict]:
         ]
 
 
-def lane_of(prog: dict, scenario: str) -> dict:
-    return {
+def lane_of(prog: dict, scenario: str, tag: str = "plain") -> dict:
+    lane = {
         "id": slug(prog["entry"]),
         "engine": engine_of(prog["engines"]),
         "entry": prog["entry"],
@@ -103,6 +113,9 @@ def lane_of(prog: dict, scenario: str) -> dict:
         "ticks": TICKS[scenario],
         "f0": 261.6256,
     }
+    if tag == "tap":
+        lane["chip"] = TAP_CHIP
+    return lane
 
 
 def setup_world(world: Path, images: Path, eeprom: bytes, sample: Path | None) -> None:
@@ -126,7 +139,8 @@ def run_program(args: argparse.Namespace, prog: dict) -> None:
 
     sid = slug(prog["entry"])
     world = args.work / sid
-    if (world / "done").exists():
+    jobs = [j for j in plan(prog["engines"], args.tap, args.tap_only) if not job_done(world, j[1])]
+    if not jobs:
         return
     pfile = args.work / "progs" / f"{sid}.ns4p"
     pfile.parent.mkdir(parents=True, exist_ok=True)
@@ -140,39 +154,36 @@ def run_program(args: argparse.Namespace, prog: dict) -> None:
         (args.images / "arm" / "eeprom.bin").read_bytes(), pfile.read_bytes(), pfile.stem
     )
     setup_world(world, args.images, eeprom, args.sample)
-    for scenario, tag in plan(prog["engines"]):
-        lane = lane_of(prog, scenario)
+    for scenario, tag in jobs:
+        lane = lane_of(prog, scenario, tag)
         wav_dir = c.fresh_dir(world / f"wav_{tag}")
         cmd = c.golden_command(
             str(args.bin / "lle_golden"), world, scenario, lane["ticks"], wav_dir
         )
-        env = dict(os.environ, **(ROUTE_ENV if tag == "route" else {}))
+        extra = {"route": ROUTE_ENV, "tap": TAP_ENV}.get(tag, {})
+        env = dict(os.environ, **extra)
         with (world / f"log_{tag}.txt").open("w") as fh:
             subprocess.run(cmd, check=False, stdout=fh, stderr=subprocess.STDOUT, env=env)
     nat = args.work / "native"
     nat.mkdir(exist_ok=True)
     lane = lane_of(prog, "pno-key")
+    deps = [args.bin / "ns4", Path(args.backup)]
     for v, flags in (("def", []), ("all", ["--firmware-all", "--firmware-routing"])):
-        cmd = c.native_render_command(
-            args.bin, lane, args.backup, nat / f"{c.stem(prog['entry'])}_{v}.wav", flags
-        )
-        subprocess.run(cmd, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    (world / "done").write_text("ok\n")
-
-
-def decay_delta_db(rep: dict) -> float | None:
-    """Release shape: (core last block - first block) minus the same for the LLE, dB."""
-    rel = rep.get("release") if rep else None
-    if not rel or not rel.get("core") or not rel.get("lle"):
-        return None
-    cb, lb = rel["core"]["blocks_db"], rel["lle"]["blocks_db"]
-    return (cb[-1] - cb[0]) - (lb[-1] - lb[0])
+        out = nat / f"{c.stem(prog['entry'])}_{v}.wav"
+        if native_current(out, deps):
+            continue
+        cmd = c.native_render_command(args.bin, lane, args.backup, out, flags)
+        render_native(cmd, out, deps)
+    for _, tag in jobs:
+        (world / f"done_{tag}").write_text("ok\n")
 
 
 def cause_of(row: dict) -> str:
     """Cause hypothesis mapped from `lle-parity-census.md` (ASSUMED; not a per-program proof)."""
     eng, scen = row["engine"], row["scenario"]
     parts = set(eng.split("+"))
+    if row.get("config") == "tap":
+        return tap_cause(row)
     if not row["lle_host_audible"] and not row["lle_lane_audible"]:
         if scen == "sy-key":
             return "sample layer B/C or stand-in sample: SY routes silent (ns4-jejc)"
@@ -193,28 +204,11 @@ def cause_of(row: dict) -> str:
     return "host gap = FX chain and master missing in LLE (ns4-xic0, ns4-f9dk)"
 
 
-#: A band counts toward the worst band delta only when the louder side is above this level, dB
-#: (ASSUMED convention: below it both renders are at the noise floor of the capture).
-BAND_FLOOR_DB = -80.0
-
-
-def worst_band(rep: dict) -> tuple[str | None, float | None]:
-    """Band with the largest |LLE minus native| among bands whose louder side is audible."""
-    best: tuple[str | None, float | None] = (None, None)
-    for name, b in (rep.get("bands_db") or {}).items():
-        if max(b["core"], b["lle"]) < BAND_FLOOR_DB:
-            continue
-        d = float(b["lle"] - b["core"])
-        if best[1] is None or abs(d) > abs(best[1]):
-            best = (name, d)
-    return best
-
-
 def full_metrics(work: Path, lane: dict, tag: str, use_lane: bool) -> dict:
     """Onset (LLE key-to-sound minus native, ms), decay delta and worst band of the full report."""
     wav_dir = work / lane["id"] / f"wav_{tag}"
     sc, ticks = lane["scenario"], lane["ticks"]
-    chip = f"{sc}_{ticks}_{c.LANE_CHIP[sc]}.wav" if sc in c.LANE_CHIP else None
+    chip = f"{sc}_{ticks}_{lane_chip(lane)}.wav" if sc in c.LANE_CHIP else None
     lle = wav_dir / (chip if use_lane and chip else f"{sc}_{ticks}.wav")
     core = work / "native" / f"{c.stem(lane['entry'])}_def.wav"
     none = {"onset": None, "decay": None, "band": None, "band_delta": None}
@@ -247,7 +241,7 @@ def full_metrics(work: Path, lane: dict, tag: str, use_lane: bool) -> dict:
 
 def row_numbers(work: Path, prog: dict, scenario: str, tag: str) -> dict | None:
     """One CSV row from `collect_lane` (the lane census reducer) plus the program-level columns."""
-    lane = lane_of(prog, scenario)
+    lane = lane_of(prog, scenario, tag)
     r = c.collect_lane(work, lane, tag)
     if r is None:
         return None
@@ -264,7 +258,7 @@ def row_numbers(work: Path, prog: dict, scenario: str, tag: str) -> dict | None:
         "scenario": scenario,
         "config": tag,
         "lle_host_audible": r["host_audible"],
-        "lle_lane_audible": LANE_CHIP_NAME[scenario] in r["chips_audible"],
+        "lle_lane_audible": lane_chip(lane) in r["chips_audible"],
         "native_peak_dbfs": r["native_peak_dbfs"],
         "lle_host_peak_dbfs": r["host_peak_dbfs"],
         "worst_band": fm["band"],
@@ -279,7 +273,6 @@ def row_numbers(work: Path, prog: dict, scenario: str, tag: str) -> dict | None:
     return out
 
 
-LANE_CHIP_NAME = {"pno-key": "pno1", "sy-key": "sy", "smp-key": "smp"}
 COLUMNS = [
     "rank",
     "entry",
@@ -307,9 +300,6 @@ def status_of(row: dict) -> str:
     if row["lle_lane_audible"] or row["lle_host_audible"]:
         return "compared" if row["worst_band_delta_db"] is not None else "audible_no_compare"
     return "lle_silent"
-
-
-GROUP_ORDER = {("pno-key", "plain"): 0, ("pno-key", "route"): 1, ("sy-key", "sy"): 2}
 
 
 def rank_rows(rows: list[dict]) -> list[dict]:
@@ -348,12 +338,12 @@ def decoded_fx(ns4py: Path, pfile: Path, engines: str) -> list[str]:
 def collect(args: argparse.Namespace) -> int:
     rows = []
     here = Path(__file__).parent
-    for prog in read_programs(args.csv):
+    for prog in filter_programs(read_programs(args.csv), args):
         pfile = args.work / "progs" / f"{slug(prog['entry'])}.ns4p"
         if not pfile.exists():
             continue
         fx = decoded_fx(here / "ns4_inspect.py", pfile, prog["engines"])
-        for scenario, tag in plan(prog["engines"]):
+        for scenario, tag in plan(prog["engines"], args.tap, args.tap_only):
             r = row_numbers(args.work, prog, scenario, tag)
             if r is None:
                 continue
@@ -385,11 +375,17 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument(
             "--csv", type=Path, required=True, help="program-ranking.csv (entry, engines)"
         )
+        p.add_argument(
+            "--tap", action="store_true", help="add the synth-tap job (NS4_LLE_SYNTH_TAP)"
+        )
+        p.add_argument("--tap-only", action="store_true", help="only the synth-tap job")
+        p.add_argument("--only-csv", type=Path, help="lle-silent-causes.csv to filter by")
+        p.add_argument("--only-primary", default="synth_tap", help="`primary` value to keep")
     sub.choices["collect"].add_argument("--out", type=Path, required=True)
     ns = ap.parse_args(argv)
     if ns.cmd == "collect":
         return collect(ns)
-    progs = read_programs(ns.csv)[: ns.limit]
+    progs = filter_programs(read_programs(ns.csv), ns)[: ns.limit]
     with ThreadPoolExecutor(ns.jobs) as ex:
         list(ex.map(lambda p: run_program(ns, p), progs))
     return 0

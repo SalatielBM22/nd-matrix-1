@@ -34,5 +34,11 @@ No `ASSUMED` tag is left on a constant the LLE output depends on where firmware,
 - D271 (proposed), OQ52 (hardware capture list), audit row A02, `lle-io.md`, `lle-engine-run.md` updated.
 - Next: bind a piano sound or enable the zones and re-run `arm-keybed-link` for the velocity and pedal words; decode the reader of the keybed calibration storage.
 
+## Summary of Changes (2026-12-21, D370)
+
+- UART2 key model: the parser found reads plain MIDI; no other UART2 consumer was found (ASSUMED absent elsewhere); added the opt-in `NS4_LLE_KEYS` (note, velocity, ticks) for golden runs and recorded the firmware's key-down posts at velocities 32, 64, 100, 127 on one piano and one organ sound (one note, 3,000 ticks; EMPIRICAL): [lle-keybed-uart2](../docs/research/lle-keybed-uart2.md).
+- Re-run 2026-12-21 in the cloud after merging `origin/main` (`--velocity` flag, D371 flash opt-in): digests and post counts reproduced; sweep over 9 velocities; `--velocity` and `NS4_LLE_KEYS` give equal digests (same UART2 route); the two level words give 0.20 dB per unit against 0.24 for the audio RMS (OQ20 M2), so they do not account for the audio slope.
+- Still open: the real keybed signal source (OQ52, hardware capture); the stroke record words; a run with `NS4_LLE_FLASH_IMAGE` and `NS4_LLE_KEYS` together.
+
 ## Out of Scope
 Audio equality with a hardware clip. Velocity curves. OLED and LED telemetry. Panel key map (`ns4-lle6`).
