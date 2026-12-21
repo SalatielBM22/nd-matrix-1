@@ -512,6 +512,7 @@ The ticks below mean the model exists and is tested. Which parts match the firmw
 - [ ] **Assumption audit of the LLE path (`ns4-lla1` to `ns4-llac`, parent `ns4-lle1`):** no `ASSUMED` tag left on a constant the LLE output depends on where firmware, public datasheets, local recordings or a hardware measurement can settle it ([lle-assumptions-audit](research/lle-assumptions-audit.md): 24 items, 12 beans)
   - [x] Audit note and one bean per group (2026-11-28, docs only, nothing resolved)
   - [x] A01 measured (`ns4-lla1`, D268 proposed, [arm-tick-budget](research/arm-tick-budget.md)): selectable ARM tick budget (`TickBudget`, `--tick-budget`), `arm-tick-census`, split digests; default unchanged; PLL0 and CPI open (OQ47, OQ48)
+  - [x] A01, A03, A18, A19 tags settled or ranked by sensitivity (D460, D461, [lle-assumption-audit](research/lle-assumption-audit.md) s5): datasheet/TRM check, stub hit counts, no default change; `CPU_HZ`, `tick_step`, `PAD` and SPI answers stay `ASSUMED` (OQ47, OQ51, OQ84, OQ85)
   - [ ] Close the P0 rows first: ARM instruction budget per tick (`ns4-lla1`), keybed link and key/weight sender (`ns4-lla2`), faked device reads and ARM stubs (`ns4-lla3`)
   - [ ] Topology, clocks, message link, SY feed, host edge, DSP handshakes, SHARC semantics, retag batch, I/O mapping (`ns4-lla4` to `ns4-llac`)
 

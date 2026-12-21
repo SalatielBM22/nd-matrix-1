@@ -74,6 +74,7 @@ impl Machine {
         let Some(h) = self.hooks.get(&pc).copied() else {
             return false;
         };
+        *self.stub_hits.entry(pc).or_insert(0) += 1;
         match h {
             Hook::Return(v) => self.stub_return(v),
             Hook::BumpNew => {

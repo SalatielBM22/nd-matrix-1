@@ -29,6 +29,7 @@ pub mod regs;
 pub mod regtrace;
 mod runstats;
 pub mod sb;
+mod stubs;
 pub mod sysbus;
 pub mod system;
 pub mod uart;
@@ -37,6 +38,7 @@ pub use fastrun::CodeCache;
 pub use hooks::Hook;
 pub use runstats::RunStats;
 use std::collections::HashMap;
+pub use stubs::StubRow;
 pub use sysbus::SysBus;
 
 use crate::cpu::{Cpu, Fault};
@@ -92,6 +94,8 @@ pub struct Machine {
     pub library: Option<library::Library>,
     /// `Hook::Count` entries: `pc -> (calls, r0..r3 of the last call)`.
     pub hit_counts: std::collections::BTreeMap<u32, (u64, [u32; 4])>,
+    /// Hits of every hook address (`stubs.rs`); a counter only, not architectural state.
+    pub stub_hits: std::collections::BTreeMap<u32, u64>,
     /// Bounded r0..r3 samples at addresses hooked with `Hook::Capture`.
     pub return_captures: std::collections::BTreeMap<u32, Vec<[u32; 4]>>,
     /// Bounded `(r0, r1, r2, lr)` samples at addresses hooked with `Hook::CaptureCall`.
@@ -145,6 +149,7 @@ impl Machine {
             null_call_count: 0,
             library: None,
             hit_counts: Default::default(),
+            stub_hits: Default::default(),
             pool_dm: None,
             return_captures: Default::default(),
             call_captures: Default::default(),

@@ -2,13 +2,15 @@
 //!
 //! Register-level model of the TI I2C block at `0x01C22000`: master transmit and receive with or
 //! without a stop, the `ICSTR` ready flags and the 16 bit address write of random reads.
-//! ASSUMED: AM1808 TRM register layout (corroborated by the driver's polling masks); EMPIRICAL:
+//! VERIFIED: register addresses and flag bits (AM1705 data sheet, AM17x TRM; `tools/check_am17x.py`,
+//! D460). EMPIRICAL:
 //! four 64 KB devices at slave addresses `0x50..0x53` (the firmware reads a program back through
 //! them in `arm-lle-bench`).
 
 /// Entries kept in `I2cBus::log`.
 pub const LOG_CAP: usize = 4096;
-/// ASSUMED: TI AM1808 I2C0 base and register offsets (TRM); the firmware driver's accesses match.
+/// VERIFIED: I2C0 base and register offsets = data sheet tables 3-2 and 6-79, `ICSTR` / `ICMDR` bit
+/// numbers = TRM SPRUH94D, checked by `tools/check_am17x.py` (all the constants below).
 pub const I2C_BASE: u32 = 0x01C2_2000;
 pub const I2C_END: u32 = I2C_BASE + 0x1000;
 pub const I2C_STR: u32 = 0x08;
@@ -17,7 +19,7 @@ pub const I2C_DRR: u32 = 0x18;
 pub const I2C_SAR: u32 = 0x1C;
 pub const I2C_DXR: u32 = 0x20;
 pub const I2C_MDR: u32 = 0x24;
-/// ASSUMED: `ICPDIN` (pin state) offset; its model is in `regs.rs` (no bus object needed).
+/// VERIFIED: `ICPDIN` (pin state) offset, same check; its model is in `regs.rs` (no bus object needed).
 pub const I2C_PDIN: u32 = 0x50;
 const STR_NACK: u32 = 0x02;
 const STR_ARDY: u32 = 0x04;
@@ -31,7 +33,8 @@ const MDR_TRX: u32 = 0x0200;
 pub const EEPROM_COUNT: usize = 4;
 pub const EEPROM_SIZE: usize = 0x1_0000;
 const EEPROM_BASE_ADDRESS: u32 = 0x50;
-/// ASSUMED: 24LC512-style 128 byte write page.
+/// ASSUMED: 24LC512-style 128 byte write page. The EEPROM part is not identified; the firmware's
+/// write split would settle it (OQ51). 64 and 256 bytes are tried by `tools/lle_sensitivity.py`.
 const PAGE: u32 = 128;
 
 #[derive(Clone)]
