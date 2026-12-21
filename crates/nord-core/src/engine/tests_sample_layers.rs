@@ -9,8 +9,12 @@ use super::*;
 use crate::synth::{SynthOscMode, SynthSampleSound};
 use std::sync::Arc;
 
+/// ASSUMED: test fixture, the three synth layers in `LayerId` order; no firmware meaning.
 const LAYERS: [LayerId; 3] = [LayerId::SynthA, LayerId::SynthB, LayerId::SynthC];
 
+/// ASSUMED: fixture waveform, a sine at 0.0625 cycles per sample (3 kHz at 48 kHz), 0.5 peak,
+/// looped over `480..4320`; chosen so the voice is audible and deterministic, not measured
+/// from any firmware sample. Confirm nothing here depends on it: the tests compare layers only.
 fn tone() -> Arc<SynthSampleSound> {
     let pcm: Vec<f32> = (0..4800)
         .map(|i| 0.5 * (i as f32 * 0.0625 * std::f32::consts::TAU).sin())
@@ -83,23 +87,26 @@ fn sample_layer_gain_follows_the_squared_fader_on_every_layer() {
 
 #[test]
 fn sample_layer_levels_are_independent_per_layer() {
-    // Level of layer B must not move layer C or A: only the layer in the scene mask plays, and
-    // its own `layer_levels` slot scales it.
-    let mut e = Stage4Engine::new(48_000.0);
-    e.layer_levels[LayerId::SynthB as usize] = MorphParameter::new(0.0);
-    e.scene.scene_1_mask = 1 << LayerId::SynthC as u8;
-    e.synth_c.osc_mode = SynthOscMode::Sample;
-    e.synth_c.load_sample(Some(tone()));
-    e.handle_midi(MidiEvent::NoteOn {
-        channel: 0,
-        note: 60,
-        velocity: 100,
-    });
-    let v: Vec<[f32; 2]> = (0..2048)
-        .map(|_| {
-            let f = e.render_frame_multi();
-            [f[0], f[1]]
-        })
-        .collect();
-    assert!(energy(&v) > 0.0, "layer C ignores layer B's fader");
+    // Only layer C is in the scene mask. Muting layer B's fader must leave C's output unchanged.
+    let run = |b_level: f32| {
+        let mut e = Stage4Engine::new(48_000.0);
+        e.layer_levels[LayerId::SynthB as usize] = MorphParameter::new(b_level);
+        e.scene.scene_1_mask = 1 << LayerId::SynthC as u8;
+        e.synth_c.osc_mode = SynthOscMode::Sample;
+        e.synth_c.load_sample(Some(tone()));
+        e.handle_midi(MidiEvent::NoteOn {
+            channel: 0,
+            note: 60,
+            velocity: 100,
+        });
+        (0..2048)
+            .map(|_| {
+                let f = e.render_frame_multi();
+                [f[0], f[1]]
+            })
+            .collect::<Vec<_>>()
+    };
+    let muted = run(0.0);
+    assert!(energy(&muted) > 0.0, "layer C sounds");
+    assert_eq!(muted, run(0.8), "layer B's fader does not touch layer C");
 }

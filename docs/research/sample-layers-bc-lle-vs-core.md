@@ -49,16 +49,21 @@ Conclusion: the native core cannot differ between A, B and C for the same sample
 
 Programs: `python tools/sy_slot_census.py --programs factory_programs/Program --ns4 target/release/ns4` lists the 14 programs with no sample on A and the 53 with B or C as well. Start with Pillow Fight (B, C), Glass Pad (B), Bell Strings (C), control Acoustic Guitar (A).
 
+Hold the note 1.5 s (a pad attack is about 1 s) and capture 2.5 s on both paths; 24 kHz engine ticks = seconds x 24,000, so note-on tick 312 (0.013 s), note-off tick 36312 (1.513 s), 60,000 ticks.
+
 ```bash
 # LLE, flag on, own sample bound on every sample layer (flash mount for the program's own sample)
-NS4_LLE_SY_LAYERS=1 cargo run --release -p nord-tools --bin lle_engine_run -- --dir $D --ticks 12000 \
-  --note-on 312:60:100 --note-off 11000:60 --boot-log $D/boot_log.jsonl --volume 127 \
+NS4_LLE_SY_LAYERS=1 cargo run --release -p nord-tools --bin lle_engine_run -- --dir $D --ticks 60000 \
+  --note-on 312:60:100 --note-off 36312:60 --boot-log $D/boot_log.jsonl --volume 127 \
   --sample $D/arm/sample.nsmp4 --wav lle_layer.wav
 # golden replay with the same flag (D350)
 NS4_LLE_SY_LAYERS=1 cargo run --release -p nord-tools --bin lle_golden -- <args as in lle-sy-layers-measured s2>
-# native, same program, one layer at a time (edit the scene mask) and all three
-cargo run --release -p nord-core --bin ns4 -- render-patch <backup.ns4b> "<program>" --note 60 --velocity 100 --out native.wav
-python tools/compare_core_lle.py native.wav lle_layer.wav
+# native, same program and events (events.json: note 60 vel 100, on 0.013 s, off 1.513 s, as in a52-end-to-end),
+# one layer at a time (edit the scene mask) and all three; the capture must also last 2.5 s
+cargo run --release -p nord-core --bin ns4 -- render-patch "Program/<bank>/<program>.ns4p" \
+  --backup <backup.ns4b> --events events.json --wav native.wav
+python tools/compare_core_lle.py native.wav lle_layer.wav --core-on 0.013 --core-off 1.513 \
+  --lle-on 0.013 --lle-off 1.513 --json compare.json
 ```
 
 Compare per layer: peak and rms (dB), onset delay, release tail, with the same sample on A, B and C in turn (edit the program so only one layer sounds). The pass criterion is that the native-minus-LLE level offset is the same for A, B and C within 1 dB.
