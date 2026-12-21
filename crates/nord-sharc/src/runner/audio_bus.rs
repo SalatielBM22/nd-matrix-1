@@ -24,6 +24,15 @@ use std::collections::VecDeque;
 /// One stereo frame `[left, right]`.
 pub type Frame = [f32; 2];
 
+/// Observer of the node passes (opt-in, offline oracle only): the LLE core aliases use it to move
+/// memory words between chips at pass boundaries instead of tick boundaries.
+pub trait PassHook {
+    /// Called right before node `node` runs a pass.
+    fn before(&mut self, _node: usize, _nodes: &mut [Box<dyn BusNode>]) {}
+    /// Called right after node `node` ran a pass.
+    fn after(&mut self, _node: usize, _nodes: &mut [Box<dyn BusNode>]) {}
+}
+
 /// A chip (or any test double) the bus can run.
 pub trait BusNode {
     /// Stereo frames the node consumes per pass (0 for a pure source).
@@ -135,6 +144,8 @@ pub struct Stereo {
 /// Nodes, routes, FIFOs and the host buffer.
 pub struct AudioBus {
     nodes: Vec<Box<dyn BusNode>>,
+    /// Pass observer, `None` = off ([`AudioBus::set_pass_hook`]).
+    hook: Option<Box<dyn PassHook>>,
     routes: Vec<Route>,
     port_routes: Vec<PortRoute>,
     fifos: Vec<VecDeque<Frame>>,
@@ -219,6 +230,7 @@ impl AudioBus {
             }
         }
         Ok(Self {
+            hook: None,
             fifos: vec![VecDeque::new(); n],
             port_fifos,
             underruns: vec![0; n],
@@ -274,10 +286,17 @@ impl AudioBus {
     /// One tick: the due nodes run their passes, then the produced frames are routed.
     pub fn run_tick(&mut self) -> Result<(), String> {
         let mut produced: Vec<Option<Vec<Frame>>> = vec![None; self.nodes.len()];
-        for (i, node) in self.nodes.iter_mut().enumerate() {
-            if !self.tick.is_multiple_of(u64::from(node.every().max(1))) {
+        for i in 0..self.nodes.len() {
+            if !self
+                .tick
+                .is_multiple_of(u64::from(self.nodes[i].every().max(1)))
+            {
                 continue;
             }
+            if let Some(h) = self.hook.as_mut() {
+                h.before(i, &mut self.nodes);
+            }
+            let node = &mut self.nodes[i];
             let need = node.in_frames();
             let mut input = Vec::with_capacity(need);
             while input.len() < need {
@@ -313,6 +332,9 @@ impl AudioBus {
                 .run_pass_with_ports(&input, &port_slices)
                 .map_err(|e| format!("tick {} node {i}: {e}", self.tick))?;
             self.node_ns[i] += t0.elapsed().as_nanos() as u64;
+            if let Some(h) = self.hook.as_mut() {
+                h.after(i, &mut self.nodes);
+            }
             self.node_levels[i].input.add(&input, self.tick);
             for (_, frames) in &port_frames {
                 self.node_levels[i].input.add(frames, self.tick);
@@ -362,6 +384,11 @@ impl AudioBus {
     }
 
     /// The nodes, for inspection after a run.
+    /// Installs (or removes) the pass observer.
+    pub fn set_pass_hook(&mut self, hook: Option<Box<dyn PassHook>>) {
+        self.hook = hook;
+    }
+
     pub fn nodes_mut(&mut self) -> &mut [Box<dyn BusNode>] {
         &mut self.nodes
     }

@@ -7,9 +7,105 @@
 //! after every ARM tick, written into `DM(addr - base)` of `to`. One direction per link; give
 //! `pno1:pno2,pno2:pno1` for both. Timing is per tick, not per pass (ASSUMED coarse: the lane
 //! records are read by the other core one pass later at the earliest on hardware).
-//! Reads are not mirrored: a core reading the window sees what it wrote itself.
+//! Reads are not mirrored by default: a core reading the window sees what it wrote itself.
+//!
+//! Opt-in refinements (`NS4_LLE_CORE_ALIAS_OPTS=reads,pass`, D363, on top of the link):
+//! * `reads`: the window addresses `from` reads are logged; their values are refreshed from
+//!   `to`'s `DM(addr - base)` before each pass of `from` and after each pass of `to`. The first
+//!   read of an address still returns the old value (the address is only known once read).
+//! * `pass`: window writes are delivered right after the writer's pass (a later chip of the same
+//!   tick sees them in that tick) instead of after the whole tick.
 use crate::arm::ArmHost;
 use crate::engine::LleEngine;
+use nord_sharc::runner::audio_bus::{BusNode, PassHook};
+
+/// Opt-in refinements of the links.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Opts {
+    /// Mirror reads of the window ([`Opts`] docs above).
+    pub reads: bool,
+    /// Deliver writes per pass, not per tick.
+    pub per_pass: bool,
+}
+
+/// Parses `reads`, `pass` (comma separated, either order, empty = defaults).
+pub fn parse_opts(spec: &str) -> Result<Opts, String> {
+    let mut o = Opts::default();
+    for w in spec.split(',').map(str::trim).filter(|w| !w.is_empty()) {
+        match w {
+            "reads" => o.reads = true,
+            "pass" => o.per_pass = true,
+            _ => {
+                return Err(format!(
+                    "NS4_LLE_CORE_ALIAS_OPTS {w:?}: want reads and/or pass"
+                ))
+            }
+        }
+    }
+    Ok(o)
+}
+
+type Links = Vec<(usize, usize, u32)>;
+
+/// Moves the logged window writes of `from` into `to`.
+fn deliver(nodes: &mut [Box<dyn BusNode>], from: usize, to: usize, base: u32) {
+    let writes = match nodes[from].core_mut() {
+        Some(c) => c.take_window_writes(),
+        None => return,
+    };
+    if let Some(c) = nodes[to].core_mut() {
+        for (a, v) in writes {
+            let _ = c.dm_write(a - base, v);
+        }
+    }
+}
+
+/// Refreshes the window words `from` has read with the current `DM` of `to`.
+fn refresh_reads(nodes: &mut [Box<dyn BusNode>], from: usize, to: usize, base: u32) {
+    let addrs = match nodes[from].core_mut() {
+        Some(c) => c.window_read_addrs(),
+        None => return,
+    };
+    let vals: Vec<(u32, u32)> = match nodes[to].core_mut() {
+        Some(c) => addrs
+            .into_iter()
+            .map(|a| (a, c.dm_read(a - base).unwrap_or(0)))
+            .collect(),
+        None => return,
+    };
+    if let Some(c) = nodes[from].core_mut() {
+        for (a, v) in vals {
+            c.set_window_word(a, v);
+        }
+    }
+}
+
+/// Per-pass delivery and read refresh (installed with [`Opts::per_pass`] or [`Opts::reads`]).
+struct AliasHook {
+    links: Links,
+    opts: Opts,
+}
+
+impl PassHook for AliasHook {
+    fn before(&mut self, i: usize, nodes: &mut [Box<dyn BusNode>]) {
+        if self.opts.reads {
+            for &(from, to, base) in self.links.iter().filter(|l| l.0 == i) {
+                refresh_reads(nodes, from, to, base);
+            }
+        }
+    }
+
+    fn after(&mut self, i: usize, nodes: &mut [Box<dyn BusNode>]) {
+        for &(from, to, base) in &self.links {
+            if from == i && self.opts.per_pass {
+                deliver(nodes, from, to, base);
+            }
+            if to == i && self.opts.reads {
+                refresh_reads(nodes, from, to, base);
+            }
+        }
+    }
+}
 
 /// Word address of the other core's `DM(0)` in the global map (byte `0x28800000`).
 /// ASSUMED: same base for all pairs; VERIFIED only for PNO core 1 to core 2 (round 42, 43).
@@ -49,6 +145,11 @@ pub fn parse(spec: &str) -> Result<Vec<Link>, String> {
 impl<A: ArmHost> LleEngine<A> {
     /// Turns the links on (replacing earlier ones); fails on an unknown chip name.
     pub fn set_core_alias(&mut self, links: &[Link]) -> Result<(), String> {
+        self.set_core_alias_opts(links, Opts::default())
+    }
+
+    /// [`Self::set_core_alias`] with the opt-in refinements.
+    pub fn set_core_alias_opts(&mut self, links: &[Link], opts: Opts) -> Result<(), String> {
         let mut at = Vec::new();
         for l in links {
             let find = |n: &str| {
@@ -62,8 +163,17 @@ impl<A: ArmHost> LleEngine<A> {
         for &(from, _, base) in &at {
             if let Some(c) = self.bus.nodes_mut()[from].core_mut() {
                 c.set_window_log(Some(base..base + WINDOW_WORDS));
+                c.set_window_read_log(opts.reads);
             }
         }
+        let hook = (opts.reads || opts.per_pass).then(|| {
+            Box::new(AliasHook {
+                links: at.clone(),
+                opts,
+            }) as Box<dyn PassHook>
+        });
+        self.bus.set_pass_hook(hook);
+        self.core_alias_reads = opts.reads;
         self.core_alias = at;
         Ok(())
     }
@@ -72,14 +182,9 @@ impl<A: ArmHost> LleEngine<A> {
     pub(crate) fn forward_core_alias(&mut self) {
         for i in 0..self.core_alias.len() {
             let (from, to, base) = self.core_alias[i];
-            let writes = match self.bus.nodes_mut()[from].core_mut() {
-                Some(c) => c.take_window_writes(),
-                None => continue,
-            };
-            if let Some(c) = self.bus.nodes_mut()[to].core_mut() {
-                for (a, v) in writes {
-                    let _ = c.dm_write(a - base, v);
-                }
+            deliver(self.bus.nodes_mut(), from, to, base);
+            if self.core_alias_reads {
+                refresh_reads(self.bus.nodes_mut(), from, to, base);
             }
         }
     }
@@ -155,6 +260,77 @@ pub(crate) mod tests {
             Precision::Exact,
         )
         .unwrap()
+    }
+
+    #[test]
+    fn opts_parse_and_reject_unknown_words() {
+        assert_eq!(parse_opts("").unwrap(), Opts::default());
+        let o = parse_opts("pass, reads").unwrap();
+        assert!(o.reads && o.per_pass);
+        assert!(parse_opts("reads,fast").is_err());
+    }
+
+    /// The window word `0x0A2C00C8` of chip `a` is `DM(0xC00C8)` of chip `b`.
+    #[test]
+    fn a_window_read_sees_the_other_chip_only_with_the_reads_option() {
+        for reads in [false, true] {
+            let mut e = two_chips();
+            let opts = Opts {
+                reads,
+                per_pass: false,
+            };
+            e.set_core_alias_opts(&parse("a:b").unwrap(), opts).unwrap();
+            let _ = e.bus.nodes_mut()[1]
+                .core_mut()
+                .unwrap()
+                .dm_write(0xC_00C8, 0x55);
+            let a = |e: &mut LleEngine<FakeArm>| {
+                e.bus.nodes_mut()[0]
+                    .core_mut()
+                    .unwrap()
+                    .dm_read(0x0A2C_00C8)
+            };
+            assert_eq!(a(&mut e), Ok(0), "the first read registers the address");
+            e.step().unwrap();
+            assert_eq!(a(&mut e), Ok(if reads { 0x55 } else { 0 }));
+            let _ = e.bus.nodes_mut()[1]
+                .core_mut()
+                .unwrap()
+                .dm_write(0xC_00C8, 0x66);
+            e.step().unwrap();
+            assert_eq!(a(&mut e), Ok(if reads { 0x66 } else { 0 }));
+        }
+    }
+
+    /// Per-pass timing: the writer's pass hands its window writes over before the next chip runs.
+    #[test]
+    fn per_pass_delivery_happens_at_the_writers_pass_not_at_the_end_of_the_tick() {
+        let mut e = two_chips();
+        let opts = Opts {
+            reads: false,
+            per_pass: true,
+        };
+        e.set_core_alias_opts(&parse("a:b").unwrap(), opts).unwrap();
+        let _ = e.bus.nodes_mut()[0]
+            .core_mut()
+            .unwrap()
+            .dm_write(0x0A2C_00C8, 9);
+        // run only the bus (no `forward_core_alias`): the hook alone must deliver
+        e.bus.run_tick().unwrap();
+        let b = e.bus.nodes_mut()[1].core_mut().unwrap();
+        assert_eq!(b.dm_read(0xC_00C8), Ok(9));
+        // without the option the same write stays in the log until the engine forwards it
+        let mut e = two_chips();
+        e.set_core_alias(&parse("a:b").unwrap()).unwrap();
+        let _ = e.bus.nodes_mut()[0]
+            .core_mut()
+            .unwrap()
+            .dm_write(0x0A2C_00C8, 9);
+        e.bus.run_tick().unwrap();
+        assert_eq!(
+            e.bus.nodes_mut()[1].core_mut().unwrap().dm_read(0xC_00C8),
+            Ok(0)
+        );
     }
 
     #[test]
