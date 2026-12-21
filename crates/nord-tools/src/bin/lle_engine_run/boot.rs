@@ -41,6 +41,9 @@ pub struct BootOpts {
     pub library_layer: PianoLayer,
     /// Do not install the harness's ASSUMED immediate DSP-ready responses.
     pub no_dsp_ready: bool,
+    /// Capture the real EMIFA DSP port writes emitted during `Arm0` boot recall
+    /// (`NS4_LLE_BOOT_PORTS=1`, default off).
+    pub keep_boot_ports: bool,
 }
 
 impl BootOpts {
@@ -71,6 +74,7 @@ impl BootOpts {
                 self.library_entry_second = Some(parse_num("--library-entry-second", &value()?)?)
             }
             "--no-dsp-ready" => self.no_dsp_ready = true,
+            "--keep-boot-ports" => self.keep_boot_ports = true,
             "--volume" => {
                 let v: u8 = value()?.parse().map_err(|e| format!("--volume: {e}"))?;
                 if v > 127 {
@@ -89,6 +93,19 @@ impl BootOpts {
             || self.volume.is_some()
             || self.library.is_some()
             || self.library_second.is_some()
+    }
+
+    /// Resolves `--keep-boot-ports` together with `NS4_LLE_BOOT_PORTS`, rejecting combinations
+    /// with `--boot-log` that would double-deliver the boot-recall DSP words.
+    pub fn resolve_keep_boot_ports(&self, env_val: Option<&str>) -> Result<bool, String> {
+        let keep = self.keep_boot_ports || nord_lle::boot_ports::parse_env(env_val);
+        if keep && self.log.is_some() {
+            return Err(
+                "--keep-boot-ports / NS4_LLE_BOOT_PORTS cannot be combined with --boot-log (boot-recall words would be delivered twice)"
+                    .into(),
+            );
+        }
+        Ok(keep)
     }
 
     /// The messages to hand the engine before the ARM's own: the recorded boot stream, then the
@@ -253,6 +270,41 @@ mod tests {
         assert_eq!(take(&mut o, "--library-entry-second", "4"), Ok(true));
         assert!(take(&mut o, "--library-entry-second", "x").is_err());
         assert_eq!(take(&mut o, "--no-dsp-ready", ""), Ok(true));
+        assert_eq!(take(&mut o, "--keep-boot-ports", ""), Ok(true));
+        assert!(o.keep_boot_ports);
+    }
+
+    #[test]
+    fn resolve_keep_boot_ports_enforces_strict_env_and_rejects_boot_log() {
+        let o = BootOpts::default();
+        assert_eq!(o.resolve_keep_boot_ports(None), Ok(false));
+        assert_eq!(o.resolve_keep_boot_ports(Some("0")), Ok(false));
+        assert_eq!(o.resolve_keep_boot_ports(Some("maybe")), Ok(false));
+        assert_eq!(o.resolve_keep_boot_ports(Some("1")), Ok(true));
+        assert_eq!(o.resolve_keep_boot_ports(Some("true")), Ok(true));
+        assert_eq!(o.resolve_keep_boot_ports(Some("yes")), Ok(true));
+        let cli = BootOpts {
+            keep_boot_ports: true,
+            ..BootOpts::default()
+        };
+        assert_eq!(cli.resolve_keep_boot_ports(None), Ok(true));
+        let conflict = BootOpts {
+            log: Some("boot_log.jsonl".into()),
+            keep_boot_ports: true,
+            ..BootOpts::default()
+        };
+        assert!(conflict
+            .resolve_keep_boot_ports(None)
+            .unwrap_err()
+            .contains("delivered twice"));
+        let env_conflict = BootOpts {
+            log: Some("boot_log.jsonl".into()),
+            ..BootOpts::default()
+        };
+        assert!(env_conflict
+            .resolve_keep_boot_ports(Some("1"))
+            .unwrap_err()
+            .contains("delivered twice"));
     }
 
     #[test]
