@@ -97,3 +97,24 @@ def sample_id(data: bytes) -> int:
 
 def with_sample_id(data: bytes, value: int) -> bytes:
     return seal(set_bits(data, (HEADER + BLOCK["synth"]) * 8 + SAMPLE_ID_BIT, 32, value))
+
+
+#: `(bit inside the layer block, width)`; the layer block starts at piano bit 104 (A) or 200 (B).
+#: VERIFIED against `crates/nord-core/src/cbin/piano_preset.rs::unpack_piano_layer_block`, test
+#: `tools/tests/test_lle_level_patch.py`.
+PIANO_FIELD = {"name_hash": (28, 32), "touch": (63, 2), "unison": (65, 2), "dyn_comp": (67, 2)}
+PIANO_LAYER_BASE = {"piano_a": 104, "piano_b": 200}
+
+
+def _piano_bit(layer: str, field: str) -> tuple[int, int]:
+    offset, width = PIANO_FIELD[field]
+    return (HEADER + BLOCK["piano"]) * 8 + PIANO_LAYER_BASE[layer] + offset, width
+
+
+def piano_field(data: bytes, layer: str, field: str) -> int:
+    return get_bits(data, *_piano_bit(layer, field))
+
+
+def with_piano_field(data: bytes, layer: str, field: str, value: int) -> bytes:
+    bit, width = _piano_bit(layer, field)
+    return seal(set_bits(data, bit, width, value))

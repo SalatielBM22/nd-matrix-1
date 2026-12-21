@@ -71,6 +71,7 @@ def row_of(rec: dict) -> dict:
         "level_a": rec["level_a"],
         "level_b": rec["level_b"],
         "enabled_b": int(rec["enabled_b"]),
+        "reverb_global": rec.get("reverb_global"),
         "fx_on": "+".join(k for k, on in rec["fx"].items() if on) or "off",
     }
     for name in var:
@@ -102,6 +103,10 @@ def row_of(rec: dict) -> dict:
     for key, name in (("resid_iso", "L127"), ("resid_fxoff", "fxoff")):
         h = val(name, "host")
         out[key] = None if h is None else _diff(val(name, "native"), h + DAC_DB)
+    if rec.get("reverb_global"):
+        # the harness's FX word stays 1.0 for both layers: the host fader parts and the
+        # isolated residual would read a level that was never applied
+        out.update(dict.fromkeys(("fader_db", "copy_db", "chain_db", "resid_iso", "resid_fxoff")))
     return out
 
 
@@ -146,10 +151,13 @@ SUMMARY = (
 
 
 def summary(rows: list[dict]) -> str:
+    """Stats per scenario and Reverb GLOBAL state (the latter is where the LLE host goes blind)."""
     out = []
-    for scenario in sorted({r["scenario"] for r in rows}):
-        group = [r for r in rows if r["scenario"] == scenario]
-        out.append(f"## {scenario} ({len(group)} programs)")
+    for scenario, glob in sorted({(r["scenario"], r.get("reverb_global") or 0) for r in rows}):
+        group = [
+            r for r in rows if (r["scenario"], r.get("reverb_global") or 0) == (scenario, glob)
+        ]
+        out.append(f"## {scenario}, reverb_global={glob} ({len(group)} programs)")
         out.extend(stats(group, k) for k in SUMMARY)
     return "\n".join(out)
 

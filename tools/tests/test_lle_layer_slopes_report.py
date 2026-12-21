@@ -66,8 +66,14 @@ def test_main_writes_a_row_per_record(tmp_path, capsys):
     assert r.main(["--work", str(tmp_path), "--out", str(out)]) == 0
     head, first = out.read_text().splitlines()[:2]
     assert head.startswith("entry,scenario,layer") and first.startswith("Program/Bank A/X.ns4p")
-    assert "smp-key (1 programs)" in capsys.readouterr().out
+    assert "smp-key, reverb_global=0 (1 programs)" in capsys.readouterr().out
 
 
 def test_main_fails_on_an_empty_work_dir(tmp_path):
     assert r.main(["--work", str(tmp_path), "--out", str(tmp_path / "o.csv")]) == 1
+
+
+def test_reverb_global_rows_carry_no_fader_parts():
+    row = r.row_of(record() | {"reverb_global": 1})
+    assert row["reverb_global"] == 1 and row["gap_census"] is not None
+    assert row["chain_db"] is None and row["resid_iso"] is None

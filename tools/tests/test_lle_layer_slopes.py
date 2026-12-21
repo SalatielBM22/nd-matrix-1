@@ -1,5 +1,6 @@
 import lle_layer_slopes as s
 import lle_level_patch as p
+import pytest
 
 
 def program() -> bytes:
@@ -31,3 +32,10 @@ def test_scenarios_follow_the_cause_primary(tmp_path):
 
 def test_the_stand_in_sample_id_is_the_name_hash_of_its_stem():
     assert s.standin_sample_id() != 0
+
+
+def test_the_peek_line_gives_the_low_byte():
+    log = "arm-peek 0xC055D720>0x5B8:1 = 0x90c90318: 00000101\n"
+    assert s.parse_peek(log) == 1
+    with pytest.raises(RuntimeError):
+        s.parse_peek("nothing")

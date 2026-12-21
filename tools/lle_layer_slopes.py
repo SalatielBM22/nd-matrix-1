@@ -149,6 +149,52 @@ def standin_sample_id() -> int:
     return arm_piano_bind.nord_name_hash(Path(census.STAND_IN_SAMPLE).stem)
 
 
+def parse_peek(log: str) -> int:
+    """The byte of an `arm-peek ... = ADDR: WORD` line of `lle_engine_run`."""
+    m = re.search(r"arm-peek \S+ = 0x[0-9a-f]+: ([0-9a-f]{8})", log)
+    if not m:
+        raise RuntimeError("no arm-peek line")
+    return int(m.group(1), 16) & 0xFF
+
+
+def reverb_global(args: argparse.Namespace, world: Path) -> int:
+    """The firmware's layer 0 Reverb GLOBAL byte `[mixer + 0x5B8]`, mixer = `[0xC055D720]` (OS
+    v1.66, `piano-layer-law-chain.md` s1) after booting the world's program."""
+    (world / "arm" / "eeprom.bin").write_bytes((world / "arm" / "eeprom-piano.bin").read_bytes())
+    cp = subprocess.run(
+        [
+            str(args.bin / "lle_engine_run"),
+            "--dir",
+            str(world),
+            "--ticks",
+            "300",
+            "--runs",
+            "1",
+            "--keep-boot-ports",
+            "--arm-peek",
+            "0xC055D720>0x5B8:1",
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return parse_peek(cp.stdout + cp.stderr)
+
+
+def flags(args: argparse.Namespace, entry: str) -> None:
+    """Adds `reverb_global` to an already measured program."""
+    result = args.work / f"{census.slug(entry)}.json"
+    rec = json.loads(result.read_text())
+    work = c.fresh_dir(args.work / "run" / census.slug(entry))
+    extract(args, entry, work / "program.ns4p")
+    world = work / "world"
+    census.setup_world(world, args.images, args.base_eeprom, args.sample)
+    image = mpe.make_image(args.base_eeprom, (work / "program.ns4p").read_bytes(), "flags")
+    (world / "arm" / "eeprom-piano.bin").write_bytes(image)
+    rec["reverb_global"] = reverb_global(args, world)
+    result.write_text(json.dumps(rec))
+
+
 def measure(args: argparse.Namespace, entry: str, scenario: str, standin: int) -> None:
     sid = census.slug(entry)
     result = args.work / f"{sid}.json"
@@ -217,6 +263,8 @@ def measure(args: argparse.Namespace, entry: str, scenario: str, standin: int) -
             lane = wav / f"{scenario}_{ticks}_{CHIP[scenario]}.wav"
             if lane.exists():
                 out["native_si"] = held_pair(nat_si, lane, ticks)[0]
+        if name == "stored":
+            row["reverb_global"] = reverb_global(args, world)
         row["variants"][name] = out
         for f in work.glob("*.wav"):
             f.unlink()
@@ -227,7 +275,8 @@ def measure(args: argparse.Namespace, entry: str, scenario: str, standin: int) -
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    r = sub.add_parser("run")
+    r = sub.add_parser("run", help="measure (or, with --flags-only, annotate) the programs")
+    r.add_argument("--flags-only", action="store_true", help="add reverb_global to measured JSON")
     r.add_argument("--work", type=Path, required=True)
     r.add_argument("--images", type=Path, required=True)
     r.add_argument("--backup", required=True)
@@ -247,7 +296,10 @@ def main(argv: list[str] | None = None) -> int:
     def one(item: tuple[str, str]) -> None:
         entry = item[0]
         try:
-            measure(ns, *item, standin)
+            if ns.flags_only:
+                flags(ns, entry)
+            else:
+                measure(ns, *item, standin)
         except (RuntimeError, OSError, subprocess.CalledProcessError) as e:
             failed.append(f"{entry}: {e}")
 

@@ -57,3 +57,16 @@ def test_sample_id_round_trips():
     data = p.with_sample_id(program(), 0x83923254)
     assert p.sample_id(data) == 0x83923254
     assert decoded(data)["synth"]["layer_a"]["sample_id"] == "0x83923254"
+
+
+def test_piano_fields_sit_where_the_rust_decoder_reads_them():
+    data = p.with_piano_field(program(), "piano_a", "name_hash", 0x444EBB81)
+    data = p.with_piano_field(data, "piano_a", "dyn_comp", 2)
+    assert p.piano_field(data, "piano_a", "name_hash") == 0x444EBB81
+    assert p.piano_field(data, "piano_a", "dyn_comp") == 2
+    assert p.piano_field(data, "piano_b", "dyn_comp") == 0
+    assert p.piano_field(p.with_piano_field(data, "piano_a", "unison", 3), "piano_a", "unison") == 3
+    touched = p.with_piano_field(data, "piano_a", "touch", 2)
+    d = decoded(touched)["piano"]["layer_a"]
+    assert p.piano_field(touched, "piano_a", "dyn_comp") == 2
+    assert p.piano_field(touched, "piano_a", "touch") == 2 and d["enabled"] is False
