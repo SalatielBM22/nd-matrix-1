@@ -10,16 +10,16 @@ Tags per `.agents/rules/provenance-in-code.md`: **VERIFIED** reproduced by a nam
 
 | Point | Native behaviour for A / B / C | Tag |
 |---|---|---|
-| Voice type, allocation | `synth_a`, `synth_b`, `synth_c` are three `SynthLayer::new(fs)` (`engine/mod.rs`); each owns its voices. No shared pool, so no cross-layer stealing. | VERIFIED (code read) |
-| Note routing | `layer_note_on` / `layer_note_off` call the same `note_on_with_gain` / `note_off` per layer (`engine/midi_dispatch.rs`). | VERIFIED (code read) |
-| Sample load | `load_synth_nsmp4_bytes(0..=2)` and `resolve_program_sounds` treat the three layers alike (`engine/program.rs`, `cbin/backup.rs`). | VERIFIED (code read) |
-| Program params | `apply_synth_layer(layer, ..)` fills the same fields from `layer_a/b/c`; cutoff morph and `synth_morph` are per-layer arrays (`engine/preset_load.rs`). | VERIFIED (code read) |
-| Sample start, loop, velocity zones, release, filter and envelope words | all inside `SynthLayer`, no layer index is read. | VERIFIED (code read: no `LayerId` in `synth/` or `synth_sample.rs`) |
+| Voice type, allocation | `synth_a`, `synth_b`, `synth_c` are three `SynthLayer::new(fs)` (`engine/mod.rs`); each owns its voices. No shared pool, so no cross-layer stealing. | ASSUMED (code read; no test pins the absence of stealing between layers; confirm with a test that fills layer A's voices while layer B plays) |
+| Note routing | `layer_note_on` / `layer_note_off` call the same `note_on_with_gain` / `note_off` per layer (`engine/midi_dispatch.rs`). | VERIFIED at the render (`sample_on_layer_b_and_c_renders_bit_identical_to_layer_a`: same note, same sample, bit-identical audio on A, B, C); the code structure itself is a code read |
+| Sample load | `load_synth_nsmp4_bytes(0..=2)` and `resolve_program_sounds` treat the three layers alike (`engine/program.rs`, `cbin/backup.rs`). | ASSUMED (code read; the test binds the sample by hand, not through `resolve_program_sounds`; confirm with a backup-resolving test on a B-only program) |
+| Program params | `apply_synth_layer(layer, ..)` fills the same fields from `layer_a/b/c`; cutoff morph and `synth_morph` are per-layer arrays (`engine/preset_load.rs`). | ASSUMED (code read; no test loads a program with different words on B and C; confirm with one) |
+| Sample start, loop, velocity zones, release, filter and envelope words | all inside `SynthLayer`, no layer index is read. | VERIFIED for the symbol (`grep -rn LayerId crates/nord-core/src/synth crates/nord-core/src/synth_sample.rs` prints nothing at this commit); "no other layer dependence" is ASSUMED |
 | Layer gain | `engine/mix.rs`: `_ => layer_gain(level, synth_layer_law)` for indices 4, 5, 6, i.e. `(v/127)^2` by default (D343). | VERIFIED (`layer_gain_matches_the_lle_fx1_ratios`, `sample_layer_gain_follows_the_squared_fader_on_every_layer`) |
 | Per-layer FX1 rack | `fx_chains[i]` and `layer_levels[i]` are per layer but start equal; the render is bit-identical across A/B/C with default racks. | VERIFIED (`sample_on_layer_b_and_c_renders_bit_identical_to_layer_a`) |
 | Output routing | `LAYER_SOURCE = [0,0,2,3,4,5,6]`: each synth layer is its own source; defaults send all three to Main. | VERIFIED (same test, Main L/R) |
-| Pan | none on any synth layer (firmware has none, PR 982 finding 3). | VERIFIED (`synth_layer_level_has_no_pan`, layer A only) |
-| Boot recall | no layer-specific recall path in native. | VERIFIED (code read) |
+| Pan | none on any synth layer (firmware has none, PR 982 finding 3). | VERIFIED for layer A (`synth_layer_level_has_no_pan`); ASSUMED for B and C (no test) |
+| Boot recall | no layer-specific recall path in native. | ASSUMED (code read, no test; confirm with a recall test of a B-only sample program) |
 
 Conclusion: the native core cannot differ between A, B and C for the same sample, program words and level, apart from data that differs per layer by design (the program's own words, the rack, the level).
 
@@ -76,4 +76,5 @@ Compare per layer: peak and rms (dB), onset delay, release tail, with the same s
 ## Follow-ups
 
 - Local session: section 4, with the program's own sample (not the stand-in) and piano layers bound. Tracked in OQ75 and bean `ns4-sbc1`.
+- Update 2026-12-21 (D400): the LLE side was run for the 41 `sample_bc` programs with the stand-in sample and a per-program boot log, 41 of 41 compare ([lle-sy-layers-census](lle-sy-layers-census.md)). The rows of s1 and s2 that had no reproducible check (`VERIFIED (code read)`) were retagged ASSUMED, or cite the test or the `grep` that backs them. The own-sample level (s4) is still open.
 - If the offset differs between layers, add a per-layer constant behind an opt-in flag and decide with the owner (new D entry).

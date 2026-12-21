@@ -139,12 +139,13 @@ impl Default for FirmwareFx {
 }
 
 impl FirmwareFx {
-    /// The engine default since D173: [`Self::PARITY`], every firmware FX port but the two reverb
-    /// ports (`--legacy-fx-ports` restores [`Self::PRE_PARITY`], `--legacy-mod2` also turns Mod 2
-    /// off). Mod 2 has been on since D163 and the amp earlier; D173 adds the delay laws and time,
-    /// the compressor, Mod 1 and the EQ after the owner's approval of 2026-11-20
-    /// (`docs/research/program-ranking-fx.md` s7).
-    pub const DEFAULT: Self = Self::PARITY;
+    /// The engine default: [`Self::ALL`], every firmware FX port including the two reverb ports
+    /// since D410 (owner decision 2026-12-21: the native reverb follows the firmware;
+    /// `--legacy-reverb` restores the D173 default [`Self::PARITY`], `--legacy-fx-ports` restores
+    /// [`Self::PRE_PARITY`], `--legacy-mod2` also turns Mod 2 off). Mod 2 has been on since D163
+    /// and the amp earlier; D173 added the delay laws and time, the compressor, Mod 1 and the EQ
+    /// after the owner's approval of 2026-11-20 (`docs/research/program-ranking-fx.md` s7).
+    pub const DEFAULT: Self = Self::ALL;
 
     /// The default of D163 to D170: the amp and Mod 2. What `--legacy-fx-ports` restores.
     pub const PRE_PARITY: Self = Self {
@@ -183,7 +184,8 @@ impl FirmwareFx {
     };
 
     /// Every firmware port except the two reverb ports: delay laws and time, compressor, Mod 1,
-    /// EQ, Mod 2 and the amp. The default since D173 (`--firmware-fx-ports parity` names it).
+    /// EQ, Mod 2 and the amp. The default from D173 to D356 (reverb flipped by D410); what
+    /// `--legacy-reverb` restores (`--firmware-fx-ports parity` names it).
     ///
     /// EMPIRICAL: the set `docs/research/program-ranking-fx.md` found to explain the ranked
     /// distance of the worst 20 programs (mean score 18.14 to 2.19 with this set switched on,
@@ -254,7 +256,11 @@ mod tests {
                 && all.eq
                 && all.mod2
         );
-        assert!(!d.reverb, "the firmware reverb is opt-in");
+        assert!(d.reverb && d.reverb_mix, "the firmware reverb is on (D410)");
+        assert!(
+            !std::hint::black_box(FirmwareFx::PARITY).reverb,
+            "PARITY is the D173 default"
+        );
         assert!(
             d.mod1 && all.mod1,
             "the firmware Mod 1 is on by default since D173"
@@ -268,11 +274,12 @@ mod tests {
     }
 
     #[test]
-    fn parity_is_all_without_the_reverb_ports_and_is_the_default() {
+    fn parity_is_all_without_the_reverb_ports_and_all_is_the_default() {
         let p = std::hint::black_box(FirmwareFx::PARITY);
         assert!(p.delay_laws && p.delay_time && p.compressor && p.mod1 && p.eq && p.mod2 && p.amp);
         assert!(!p.reverb && !p.reverb_mix);
-        assert_eq!(p, FirmwareFx::DEFAULT);
+        assert_eq!(FirmwareFx::ALL, FirmwareFx::DEFAULT, "D410");
+        assert_ne!(p, FirmwareFx::DEFAULT);
         assert_ne!(p, FirmwareFx::ALL);
         assert_ne!(p, FirmwareFx::PRE_PARITY);
     }

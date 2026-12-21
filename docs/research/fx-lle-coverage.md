@@ -13,10 +13,10 @@
 | Mod 1 A-PAN, TREM (0 to 3) | port | yes, -548 .. -100 dB | yes | none (synth copy) |
 | Mod 1 RM, A-WAH, WAH, PUMP (4 to 11) | port | yes with 4-frame calls; -16.4 .. -48.8 dB in the mismatching cases at the default 2 (D186) | yes | per-unit call count |
 | Mod 2 PHAS, FLANG, CHOR, VIBE, ENS, SPIN (0 to 11) | port | yes, -156 .. -72 dB | yes | none (synth copy) |
-| Reverb Spring (0) | **engine** | yes, -137 .. -124 dB | yes | default is not the port (#1027) |
-| Reverb Spring variation (1) | **engine** | **new**, -130 .. -122 dB | no | same |
-| Reverb Booth, Room, Stage Chorale, Hall, Cathedral (2 to 5, 7 to 11) | **engine** | yes, -160 .. -88 dB | yes | same |
-| Reverb Stage (6) | **engine** | **new**, -159 .. -89 dB | yes | same |
+| Reverb Spring (0) | port (D410) | yes, -137 .. -124 dB | yes | none (synth copy) |
+| Reverb Spring variation (1) | port (D410) | **new**, -130 .. -122 dB | no | golden test |
+| Reverb Booth, Room, Stage Chorale, Hall, Cathedral (2 to 5, 7 to 11) | port (D410) | yes, -160 .. -88 dB | yes | none (synth copy) |
+| Reverb Stage (6) | port (D410) | **new**, -159 .. -89 dB | yes | none (synth copy) |
 | Compressor, ASSUMED gain-law words | no | yes, -553 .. -117 dB | yes | none |
 | Compressor, firmware row words (D187) | port | **new**, -543 .. -110 dB | chain tool only | none |
 | Amp types 1 to 6, drive and cabinet | port | no (install fails, tables in the PNO image) | yes | live run on the PNO lane |
