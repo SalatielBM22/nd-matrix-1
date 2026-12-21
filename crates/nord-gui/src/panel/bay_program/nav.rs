@@ -49,6 +49,7 @@ impl ProgramUi {
         // A new selection retires an older "selected by a received Program Change" mark whose load
         // never came; `apply_program_change` sets it again after this call.
         self.quiet_pc = None;
+        self.recall_seq = crate::panel::ui_state::next_order();
         self.loc = loc;
         self.browse = loc;
         self.preset_name = false; // manual p.42: reset when a Program is loaded
@@ -207,6 +208,7 @@ impl ProgramUi {
     pub(super) fn live_select(&mut self, n: u8) -> Vec<AudioCommand> {
         self.live_armed = false;
         self.live.edited(); // ASSUMED: bays do not report edits yet, so every switch saves
+        self.recall_seq = crate::panel::ui_state::next_order();
         let mut out = Vec::new();
         if let Some(slot) = self.live.select(n) {
             out.push(cmd(self.request_snapshot(PendingSnapshot::Live(slot))));

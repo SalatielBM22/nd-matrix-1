@@ -182,6 +182,8 @@ impl BackupLibraryState {
         for (_, arc) in self.sample_cache.drain() {
             self.retired_samples.push(arc);
         }
+        // A decode of the old archive still in flight must not land in the new one.
+        self.invalidate_sample_presets();
         self.extra_banks.clear();
         self.origin.clear();
         self.key_by_real.clear();

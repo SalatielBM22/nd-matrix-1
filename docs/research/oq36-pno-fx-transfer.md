@@ -96,6 +96,10 @@ DM(0xb015e):
 
 ---
 
+## 5. SPORT DMA model check (D364, 2026-12-21)
+
+`crates/nord-sharc/src/core/periph/sport.rs` (opt-in) runs the descriptors of section 1 on the model: the PNO core 2 transmit descriptor (`cfg 0x04A64225`, `x=2`, `xmod=0xA0`, `y=40`, `ymod=-0x9C`) reads the words `DM(b + y)` and `DM(b + 40 + y)` interleaved (80 words per unit, `the_d353_transmit_descriptor_sends_two_interleaved_40_word_blocks_per_clock`), and the FX receive descriptor (`cfg 0x04064223`, `xmod=0x800000`, `ymod=-0x7FFFFC`) writes the even words to the own core's `DM(0xC020C + y)` and the odd words to the other core's window (`the_d353_receive_descriptor_splits_words_between_the_two_fx_cores`). Descriptor values are the ones recorded above; the data are synthetic. Not done: the two chips wired together in the LLE engine, and the run on the real PNO and FX images (local bank needed).
+
 ## Remaining OQ36 follow-ups
 
 The PNO → FX transfer link is **closed**. Remaining minor OQ36 items from [pump-clock-writer](pump-clock-writer.md) are:

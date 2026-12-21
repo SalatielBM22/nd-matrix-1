@@ -33,6 +33,12 @@ pub struct SynthLayerRaw {
     pub lfo_rate_idx: u8,
     /// `Edt_Syn_kOscEnvAtk` / `Dcy` / `Rls` (sound `+71`, `+78`, `+85`, 7 bits each).
     pub osc_env_idx: [u8; 3],
+    /// `Edt_Syn_kSmpDynamic` (sound `+125`, 2 bits): `0` Natural, `1` No Dyn, `2` Fast Atk, `3`
+    /// both (ASSUMED). Read only: the packer keeps the stored bits. VERIFIED range `0..=3` =
+    /// `docs/research/arm-edit-params.csv` row 361; the factory bank stores 0 on 193, 1 on 11,
+    /// 2 on 4 and 3 on 5 of 213 SAMPLES layers (`sample_style_probe`).
+    #[serde(default)]
+    pub smp_dynamic: u8,
 }
 
 /// Filter model the engine uses for a raw `Edt_Syn_kFltType`.
@@ -81,6 +87,14 @@ pub fn hinted_idx(table: &[f32; 128], val: f32, hint: Option<u8>) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn older_json_without_smp_dynamic_still_deserialises_as_natural() {
+        let old = r#"{"filter_type":1,"cutoff_idx":2,"lfo_rate_idx":3,"osc_env_idx":[4,5,6]}"#;
+        let raw: SynthLayerRaw = serde_json::from_str(old).unwrap();
+        assert_eq!(raw.smp_dynamic, 0);
+        assert_eq!(raw.osc_env_idx, [4, 5, 6]);
+    }
     use crate::cbin::bitstream::BitWriter;
     use crate::cbin::presets::{ENV_DECAY_MS_TABLE, FILTER_CUTOFF_HZ_TABLE};
     use crate::cbin::synth_preset::SynthPresetDecoded;
