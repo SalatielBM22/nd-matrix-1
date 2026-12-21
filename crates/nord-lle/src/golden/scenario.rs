@@ -35,6 +35,9 @@ pub struct Scenario {
     /// down before the notes and up after their note-offs. `false` in every pinned scenario, so
     /// the default pins and fingerprints do not change.
     pub sustain: bool,
+    /// Velocity of every note-on (`lle_golden --velocity`, [`Scenario::with_velocity`]); 100 in
+    /// every pinned scenario, so the default pins and fingerprints do not change.
+    pub velocity: u8,
 }
 
 /// The stand-in sample the SAMPLE scenarios bind (any `.nsmp4` of the factory backup, extracted
@@ -88,6 +91,7 @@ pub const SCENARIOS: [Scenario; 6] = [
         sample: None,
         piano: None,
         sustain: false,
+        velocity: 100,
     },
     Scenario {
         name: "pno-key",
@@ -98,6 +102,7 @@ pub const SCENARIOS: [Scenario; 6] = [
         sample: None,
         piano: None,
         sustain: false,
+        velocity: 100,
     },
     Scenario {
         name: "org-key",
@@ -108,6 +113,7 @@ pub const SCENARIOS: [Scenario; 6] = [
         sample: None,
         piano: None,
         sustain: false,
+        velocity: 100,
     },
     Scenario {
         name: "fx-chain",
@@ -118,6 +124,7 @@ pub const SCENARIOS: [Scenario; 6] = [
         sample: None,
         piano: None,
         sustain: false,
+        velocity: 100,
     },
     Scenario {
         name: "sy-key",
@@ -128,6 +135,7 @@ pub const SCENARIOS: [Scenario; 6] = [
         sample: Some(SAMPLE_FILE),
         piano: None,
         sustain: false,
+        velocity: 100,
     },
     Scenario {
         name: "smp-key",
@@ -138,6 +146,7 @@ pub const SCENARIOS: [Scenario; 6] = [
         sample: None,
         piano: Some(PIANO_FILE),
         sustain: false,
+        velocity: 100,
     },
 ];
 
@@ -150,6 +159,11 @@ impl Scenario {
     /// `true` when chip `name` is part of the scenario (an empty list loads every chip).
     pub fn loads(&self, name: &str) -> bool {
         self.chips.is_empty() || self.chips.contains(&name)
+    }
+
+    /// This scenario with another note-on velocity (`lle_golden --velocity`, 1 to 127).
+    pub fn with_velocity(&self, velocity: u8) -> Scenario {
+        Scenario { velocity, ..*self }
     }
 
     /// This scenario with the sustain pedal script (`lle_golden --sustain`).
@@ -174,7 +188,7 @@ impl Scenario {
                 LleEvent::NoteOn {
                     channel: 0,
                     note,
-                    velocity: 100,
+                    velocity: self.velocity,
                 },
             ));
             v.push((
@@ -206,6 +220,25 @@ impl Scenario {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn velocity_defaults_to_100_and_with_velocity_reaches_every_note_on() {
+        let base = &SCENARIOS[1];
+        assert_eq!(base.velocity, 100);
+        let vel = |s: &Scenario| {
+            s.events(800)
+                .iter()
+                .filter_map(|(_, e)| match e {
+                    LleEvent::NoteOn { velocity, .. } => Some(*velocity),
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(vel(base), [100]);
+        let soft = base.with_velocity(64).with_notes(&[48, 72]);
+        assert_eq!(vel(&soft), [64, 64]);
+        assert_eq!((soft.name, soft.chips), (base.name, base.chips));
+    }
 
     #[test]
     fn with_notes_replaces_only_the_note_script() {

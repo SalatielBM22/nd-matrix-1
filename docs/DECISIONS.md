@@ -6,6 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [D376](#d376-organ-level-grid-vox-holds-to-011-db-farfisa-and-pipe-do-not-the-lle-has-no-velocity-law-opt-in---velocity-and---farfisa-processor-column) | 2026-12-21 | Vox native minus LLE lane is -0.05 to +0.11 dB on 7 programs x 3 notes x 2 velocities; Farfisa is register dependent (+0.3 to +33 dB); opt-in `lle_golden --velocity`, census `--note`/`--velocity`; no default change | accepted (renumber on merge) |
 | [D351](#d351-b3-brightness-against-the-hardware-the-d225-default-is-further-on-chords-n-solo-and-closer-on-old-forest-no-change-the-owner-decides) | 2026-12-20 | Over the three B3 hardware clips the D225 default scores 4.37 against 3.55 for `--legacy-b3` (Chords n Solo +3.5, Old Forest -1.3, Palette +0.2); D225's hardware criterion was not met on Chords; no change | accepted (renumber on merge) |
 | [D349](#d349-serve-boot-time-reverb-delay-line-lengths-from-pooldm-under-opt-in-ns4_lle_boot_pools1) | 2026-12-20 | Serve boot-time reverb delay-line lengths (`0xC011738C` / `0xC0117770`) from `PoolDm` under opt-in `NS4_LLE_BOOT_POOLS=1`; clears saturated `DM 0x94384` and restores decaying tail | accepted |
 | [D340](#d340-the-boxxx-kick-comes-back-with-the-025-oscillator-constant-ahead-of-the-ladder24-filter---synth-osc-pre-filter-fails-d22-and-stays-opt-in) | 2026-12-20 | The Boxxx kick returns when the 0.25 oscillator constant sits ahead of the saturating Ladder24 filter (with `--synth-ladder-rate`); fails D22, opt-in `--synth-osc-pre-filter` | accepted |
@@ -3751,6 +3752,15 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Alternatives:** a native FX1-gain flag (rejected, above); a flat census calibration (rejected, SD 10.2 dB, correlation 0.2).
 - **Impact:** one module with tests, one research note, OQ24 and ROADMAP lines; `render_hash` unchanged. Open: the 0.811 factor of FX1 (ASSUMED) and hardware clips (follow-ups of the note).
 
+
+### D376. Organ level grid: Vox holds to 0.11 dB, Farfisa and Pipe do not; the LLE has no velocity law; opt-in `--velocity` and `--farfisa-processor` column
+- **Status:** accepted (renumber on merge; on 2026-12-21 D362 to D374 are taken or proposed in open PRs).
+- **Decided by:** Claude, per D22; no default change.
+- **Context:** D374 verified the Vox lane on two programs at note 60, velocity 100. The Farfisa gap (+8.7 / +10.1 dB, n = 2), the Pipe +14.4 dB and the percussion block consumer were open.
+- **Decision:** [organ-level-lle-grid](research/organ-level-lle-grid.md). `lle_golden --velocity V` (`Scenario::with_velocity`, default 100, pins unchanged), `organ_level_census.py --note --velocity --farfisa-processor`, `organ_level_collect.py`. Vox: 42 rows, -0.05 to +0.11 dB. Farfisa: 10 sounding programs, +0.3 to +33 dB, the register words `DM 0xC2CC8..0xC2CD3 / 0xC2D5A..5E / 0xC2D76..79` explain the spread, the key weight `1/48` does not. Pipe +14.4 dB is arithmetic. Percussion block readers: pc `0x12216B..0x122189`, `0x12221E`; the enable does not reach the block on program recall.
+- **Why:** each claim is scoped to the rows measured; the host of the Vox rows is derived from the lane.
+- **Alternatives:** a Farfisa gain on the default bus (rejected: fits full-stop programs, misses single-tab ones by up to 30 dB); changing the `0.7` percussion gain (rejected: n = 1 program, enable path unresolved).
+- **Impact:** tools, one opt-in LLE harness flag, docs and data; `render_hash` and default audio unchanged.
 
 ### D374. Native Vox `chain` agrees with the LLE lane on two programs at a settled swell; the census runs 12,000 ticks
 - **Status:** accepted (renumber on merge; on 2026-12-21 D348 to D373 are taken or proposed in open PRs, D360 is the highest on `main`).

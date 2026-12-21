@@ -54,6 +54,8 @@ struct Args {
     pins: PathBuf,
     /// `--notes a,b,c`: replaces the note script of every scenario run.
     notes: Option<Vec<u8>>,
+    /// `--velocity V`: note-on velocity of every scenario run (1 to 127; default: the scenario's 100).
+    velocity: Option<u8>,
     /// `--sustain`: CC 64 down before the notes and up after them (opt-in; the pins have none).
     sustain: bool,
     /// Directory for the host WAVs (`--wav`).
@@ -83,6 +85,7 @@ fn parse(args: &[String]) -> Result<Args, String> {
         times: false,
         wav: None,
         notes: None,
+        velocity: None,
         sustain: false,
         mode: Mode::Check,
     };
@@ -107,6 +110,13 @@ fn parse(args: &[String]) -> Result<Args, String> {
                 let n: Result<Vec<u8>, _> = val()?.split(',').map(|t| t.trim().parse()).collect();
                 a.notes = Some(n.map_err(|e| format!("--notes: {e}"))?);
             }
+            "--velocity" => {
+                let v: u8 = val()?.parse().map_err(|e| format!("--velocity: {e}"))?;
+                if !(1..=127).contains(&v) {
+                    return Err("--velocity: want 1 to 127".into());
+                }
+                a.velocity = Some(v);
+            }
             "--sustain" => a.sustain = true,
             "--sharc-tier" => a.sharc = val()?.parse()?,
             "--times" => a.times = true,
@@ -122,7 +132,7 @@ fn parse(args: &[String]) -> Result<Args, String> {
         a.dir = dir_from_env();
     }
     if a.dir.is_none() && !a.synthetic {
-        return Err("usage: lle_golden (--dir DIR | --synthetic) [--scenario NAME]... [--ticks N] [--threads N] [--pins FILE] [--wav DIR] [--notes N,N] [--sharc-tier T] [--times] [--sustain] [--legacy-unpaced] [--check | --write | --matrix]".into());
+        return Err("usage: lle_golden (--dir DIR | --synthetic) [--scenario NAME]... [--ticks N] [--threads N] [--pins FILE] [--wav DIR] [--notes N,N] [--velocity V] [--sharc-tier T] [--times] [--sustain] [--legacy-unpaced] [--check | --write | --matrix]".into());
     }
     if a.synthetic && a.mode != Mode::Matrix && (!a.pins_given || a.pins == default_path()) {
         // the synthetic world writes `name@ticks` keys like the firmware: on the default pin file
@@ -168,6 +178,9 @@ pub fn run(args: &[String], out: &mut String) -> Result<bool, String> {
     let mut wrote = false;
     for base in &a.scenarios {
         let mut owned = a.notes.as_deref().map(|n| base.with_notes(n));
+        if let Some(v) = a.velocity {
+            owned = Some(owned.as_ref().unwrap_or(base).with_velocity(v));
+        }
         if a.sustain {
             owned = Some(owned.as_ref().unwrap_or(base).with_sustain());
         }
@@ -489,6 +502,23 @@ mod tests {
             "every scenario runs now
 {out}"
         );
+    }
+
+    #[test]
+    fn velocity_is_an_opt_in_flag_in_1_to_127() {
+        let to = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(
+            parse(&to(&["--synthetic", "--matrix"])).unwrap().velocity,
+            None
+        );
+        let a = parse(&to(&["--synthetic", "--matrix", "--velocity", "64"])).unwrap();
+        assert_eq!(a.velocity, Some(64));
+        for bad in ["0", "128", "x"] {
+            assert!(
+                parse(&to(&["--synthetic", "--velocity", bad])).is_err(),
+                "{bad}"
+            );
+        }
     }
 
     #[test]

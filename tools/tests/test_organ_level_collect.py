@@ -1,0 +1,60 @@
+"""Tests of tools/organ_level_collect.py."""
+
+import json
+
+import organ_level_collect as c
+import pytest
+
+
+def _row(entry, note, vel, lane, nofx, delta):
+    return {
+        "entry": entry,
+        "engine": "Farfisa",
+        "note": note,
+        "velocity": vel,
+        "lane": lane,
+        "chain_nofx": nofx,
+        "chain_nofx_swell_minus_dac": delta,
+    }
+
+
+ROWS = [
+    _row("a", 60, 64, -20.0, -10.0, 8.0),
+    _row("a", 60, 100, -20.0, -10.0, 8.0),
+    _row("a", 48, 100, -22.0, -11.0, 10.0),
+    _row("b", 60, 100, None, -12.0, None),
+]
+
+
+def _write(tmp_path, rows):
+    p = tmp_path / "r.jsonl"
+    p.write_text("\n".join(json.dumps(r) for r in rows) + "\n{}\nnot json\n", encoding="utf-8")
+    return p
+
+
+def test_summary_skips_silent_rows_and_lists_them(tmp_path):
+    s = c.collect([_write(tmp_path, ROWS)])["summary"]
+    assert (s["n"], s["min"], s["max"]) == (3, 8.0, 10.0)
+    assert s["mean"] == pytest.approx(26.0 / 3)
+    assert s["silent"] == ["b"]
+
+
+def test_velocity_spread_is_the_largest_difference_between_velocities_of_one_note(tmp_path):
+    rows = [*ROWS, _row("a", 60, 127, -19.0, -10.5, 8.0)]
+    v = c.velocity_spread(c.read_rows([_write(tmp_path, rows)]))
+    assert v["pairs"] == 1
+    assert v["lane"] == pytest.approx(1.0) and v["chain_nofx"] == pytest.approx(0.5)
+
+
+def test_collect_keeps_only_the_reported_columns_and_main_writes_the_file(tmp_path, capsys):
+    src = _write(tmp_path, [{**ROWS[0], "tone": 1.0, "extra": 2}])
+    out = tmp_path / "o.json"
+    assert c.main([str(out), str(src)]) == 0
+    doc = json.loads(out.read_text())
+    assert "tone" not in doc["rows"][0] and doc["rows"][0]["lane"] == -20.0
+    assert c.main([]) == 2
+    assert capsys.readouterr().out
+
+
+def test_an_empty_input_has_n_zero(tmp_path):
+    assert c.collect([_write(tmp_path, [])])["summary"]["n"] == 0

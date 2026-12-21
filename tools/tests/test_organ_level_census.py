@@ -203,3 +203,51 @@ def test_main_entry_replaces_the_census_list_and_forwards_ticks(tmp_path, monkey
     seen.clear()
     o.main([*base, "--ticks", "9000"])
     assert seen == [("Program/A/census.ns4p", 9000)]
+
+
+def test_measure_note_and_velocity_reach_the_lle_run_and_a_separate_work_dir(tmp_path, monkeypatch):
+    fake = _Fake(monkeypatch)
+    row = o.measure("Program/A/x.ns4p", _args(tmp_path, note=72, velocity=64))
+    cmd, _ = _lle_cmd(fake)
+    assert cmd[cmd.index("--notes") + 1] == "72" and cmd[cmd.index("--velocity") + 1] == "64"
+    assert (row["note"], row["velocity"]) == (72, 64)
+    assert (tmp_path / "w" / "x_n72_v64" / "out").is_dir()
+
+
+def test_default_note_and_velocity_keep_the_old_lle_command_and_work_dir(tmp_path, monkeypatch):
+    fake = _Fake(monkeypatch)
+    o.measure("Program/A/x.ns4p", _args(tmp_path))
+    cmd, _ = _lle_cmd(fake)
+    assert "--notes" not in cmd and "--velocity" not in cmd
+    assert (tmp_path / "w" / "x" / "out").is_dir()
+
+
+def test_native_render_uses_the_note_and_velocity_given(tmp_path, monkeypatch):
+    seen = []
+    monkeypatch.setattr(o, "_run", lambda cmd, env=None, check=True: seen.append(cmd))
+    monkeypatch.setattr(o, "held_rms_db", lambda b: -1.0)
+    out = tmp_path / "a.wav"
+    out.write_bytes(b"")
+    o._native(o.Path("ns4"), o.Path("p"), out, [], note=48, velocity=64)
+    cmd = seen[0]
+    assert cmd[cmd.index("--note") + 1] == "48" and cmd[cmd.index("--velocity") + 1] == "64"
+
+
+def test_farfisa_processor_column_is_opt_in_and_swell_corrected(tmp_path, monkeypatch):
+    fake = _Fake(monkeypatch)
+    monkeypatch.setattr(
+        o.subprocess,
+        "run",
+        lambda *a, **k: type(
+            "R", (), {"stdout": b'{"organ": {"model": "Farfisa", "model_b": "B3"}}'}
+        )(),
+    )
+    calls = []
+    monkeypatch.setattr(o, "_native", lambda *a, **k: calls.append(a[3]) or -30.0)
+    row = o.measure("Program/A/x.ns4p", _args(tmp_path))
+    assert "proc_nofx" not in row and fake.cmds
+    row = o.measure("Program/A/x.ns4p", _args(tmp_path, farfisa_processor=True))
+    assert ["--farfisa-processor", "on"] == calls[-1][-2:]
+    want = row["proc_nofx"] - row["host_dac"] - o.SWELL_BOOT_DB
+    assert row["proc_nofx_swell_minus_dac"] == pytest.approx(want)
+    assert "proc_nofx_swell_minus_dac" in o.DELTA_COLUMNS
