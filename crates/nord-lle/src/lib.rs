@@ -33,6 +33,7 @@ pub mod golden;
 pub mod input;
 pub mod irq_delay;
 pub mod keybed;
+pub mod library_flash;
 pub mod load;
 pub mod node;
 pub mod panel_seq;

@@ -313,7 +313,7 @@ GROUP_ORDER = {
     ("pno-key", "plain"): 0,
     ("pno-key", "route"): 1,
     ("sy-key", "sy"): 2,
-    ("smp-key", "smp"): 3,
+    ("smp-key", "smp"): 4,
 }
 
 

@@ -132,7 +132,7 @@ uv run python tools/lle_silent_causes.py update --causes docs/research/data/lle-
 ## Implications
 
 - 121 of the 351 silent rows are a census routing gap, not an LLE hole; with the synth tap (opt-in `--synth-tap`, ns4-y6wg) 308 of 351 would be measurable. The remaining 43 are 41 sample B or C programs (ns4-jejc) and the 2 analog-layer programs of section 5.
-- Piano and sample numbers from the `smp` config rank programs and show presence. They are not level parity (stand-in SMP tap, stand-in sample).
+- Piano and sample numbers from the `smp` config are presence and relative levels only; the SMP and synth taps are unity-gain stand-ins, not parity numbers (stand-in sample for the sample rows).
 - The synth key handler skipping a layer is a new, narrow LLE question (OQ83); it does not change the synth lane work of OQ70.
 
 ## Follow-ups

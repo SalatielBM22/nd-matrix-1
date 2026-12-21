@@ -61,3 +61,30 @@ def test_collect_skips_a_program_that_was_not_run(tmp_path):
 def test_route_json_round_trip(tmp_path):
     (tmp_path / "route.json").write_text(json.dumps(route()))
     assert s.route_of(tmp_path)["scenario"] == "smp-key"
+
+
+def test_the_plain_census_is_unchanged_when_no_smp_config_is_selected():
+    import lle_program_census as census
+
+    # plain, route and sy jobs and their run lengths and group order are untouched
+    assert census.plan("organ") == [("pno-key", "plain"), ("pno-key", "route")]
+    assert census.plan("synth") == [("pno-key", "plain")]
+    assert census.plan("piano") == [("pno-key", "plain")]
+    assert census.plan("organ+sample") == [
+        ("pno-key", "plain"),
+        ("pno-key", "route"),
+        ("sy-key", "sy"),
+    ]
+    assert all(
+        tag != "smp" for e in ("organ", "piano", "synth", "sample") for _, tag in census.plan(e)
+    )
+    assert census.TICKS["pno-key"] == census.TICKS["sy-key"] == 12000
+    order = census.GROUP_ORDER
+    assert [order[k] for k in (("pno-key", "plain"), ("pno-key", "route"), ("sy-key", "sy"))] == [
+        0,
+        1,
+        2,
+    ]
+    # the opt-in config sorts after them and has its own value
+    assert order[("smp-key", "smp")] == 4
+    assert len(set(order.values())) == len(order)

@@ -38,9 +38,9 @@ import program_expect as pe
 #: Lanes of the LLE that a layer needs, and the gate each one is missing today.
 LANES = {
     "synth": (
-        "analog layer gets no key word from the synth key handler (`DM(0xC1DCC + slot)`): silent "
-        "even with `--synth-tap` and `--master-clock`; its sample layer A plays in `sy-key` "
-        "(`lle-smp-census.md` s5)"
+        "observed: the synth key handler sends no key word `DM(0xC1DCC + slot)` for the analog "
+        "layer and the voice channels stay zero, with `--synth-tap` and `--master-clock`; the "
+        "cause inside the handler is open (OQ83); its sample layer A plays in `sy-key`"
     ),
     "synth_tap": "audible only with opt-in `--synth-tap` (`lle_engine_run`, not `lle_golden`)",
     "sample": "SY sample lane silent even in `sy-key` (stand-in sample bound to every layer)",
