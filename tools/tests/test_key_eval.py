@@ -61,3 +61,19 @@ def test_variants_registered_and_geometry_choices():
         "onset30_auto",
     } <= set(ke.VARIANTS)
     assert kv.GEOMETRIES["ha88_overhead"].black_bottom != kv.BLACK_KEY_BOTTOM
+
+
+def test_hands_row_rescores_from_the_committed_derived_data(monkeypatch):
+    """No clip needed: audio events and fingertip landmarks are committed (docs/research/data)."""
+    monkeypatch.setattr(
+        ke, "locate_media", lambda *a, **k: (_ for _ in ()).throw(FileNotFoundError)
+    )
+    monkeypatch.setattr(
+        ke.WindowContext, "cache_path", lambda self: ke.ROOT / "no-such-dir" / "x.json"
+    )
+    agg, per = ke.run_variant("hands30_geo", kt.load_truth())
+    assert agg["n_truth"] == 58
+    assert (agg["audio_tol1"]["events"], agg["audio_tol1"]["tp"]) == (46, 29)
+    c = agg["confirmed_tol1"]
+    assert (c["events"], c["tp"], c["precision"], c["recall"]) == (31, 27, 0.871, 0.466)
+    assert all("events" in w for w in per)

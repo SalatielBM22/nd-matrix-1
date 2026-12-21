@@ -37,6 +37,7 @@ import video_ref  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 CACHE_NAME = "key_cache"
+COMMITTED = ROOT / "docs" / "research" / "data"  # derived audio events and fingertip landmarks
 Variant = Callable[["WindowContext"], list[dict[str, Any]]]
 
 
@@ -91,7 +92,10 @@ class WindowContext:
 
     def __init__(self, window: key_truth.TruthWindow, media: Path | None = None):
         self.window = window
-        self.media = media or locate_media(window.video)
+        try:
+            self.media: Path | None = media or locate_media(window.video)
+        except FileNotFoundError:
+            self.media = None  # rescoring from the committed derived data needs no clip
         self.clip_start, self.clip_duration = window.clip()
         self.geometry = key_vision.GEOMETRIES[window.geometry]
         self._events: list[audio_notes.NoteEvent] | None = None
@@ -113,8 +117,7 @@ class WindowContext:
         return self
 
     def cache_path(self) -> Path:
-        d = self.media
-        for parent in d.parents:
+        for parent in self.media.parents if self.media else ():
             if parent.name == ".reference":
                 return parent / CACHE_NAME / f"{self.window.id}_audio.json"
         return ROOT / ".reference" / CACHE_NAME / f"{self.window.id}_audio.json"
@@ -122,11 +125,14 @@ class WindowContext:
     def audio_events(self) -> list[audio_notes.NoteEvent]:
         if self._events is not None:
             return self._events
+        for cache in (self.cache_path(), COMMITTED / "key_audio" / f"{self.window.id}_audio.json"):
+            if cache.is_file():
+                raw = json.loads(cache.read_text(encoding="utf-8"))
+                self._events = [audio_notes.NoteEvent(**e) for e in raw]
+                return self._events
+        if self.media is None:
+            raise FileNotFoundError(f"no audio events or clip for {self.window.video}")
         cache = self.cache_path()
-        if cache.is_file():
-            raw = json.loads(cache.read_text(encoding="utf-8"))
-            self._events = [audio_notes.NoteEvent(**e) for e in raw]
-            return self._events
         with tempfile.TemporaryDirectory() as tmp:
             wav = Path(tmp) / "clip.wav"
             subprocess.run(
@@ -260,11 +266,15 @@ def variant_press(
 
 def variant_hands(ctx: WindowContext) -> list[dict[str, Any]]:
     """Onset-window support with MediaPipe fingertips read from ``key_hands.py dump`` output."""
-    path = ctx.cache_path().with_name(f"{ctx.window.id}_hands.json")
-    if not path.is_file():
+    name = f"{ctx.window.id}_hands.json"
+    found = [
+        p for p in (ctx.cache_path().with_name(name), COMMITTED / "key_hands" / name) if p.is_file()
+    ]
+    if not found:
         raise FileNotFoundError(
-            f"{path}: run key_hands.py dump {ctx.window.id} in the mediapipe venv"
+            f"{name}: run key_hands.py dump {ctx.window.id} in the mediapipe venv"
         )
+    path = found[0]
     data = json.loads(path.read_text(encoding="utf-8"))
     g = ctx.geometry
     keys = key_vision.build_keys_geo(g)
@@ -299,7 +309,13 @@ def run_variant(
     per: list[dict[str, Any]] = []
     for w in windows:
         ctx = WindowContext(w)
-        per.append(key_truth.score_window(w, VARIANTS[name](ctx)))
+        events = VARIANTS[name](ctx)
+        entry = key_truth.score_window(w, events)
+        entry["events"] = [
+            {k: e[k] for k in ("midi", "onset_s", "video_support", "confirmed")}
+            for e in key_truth.events_in_window(w, events)
+        ]
+        per.append(entry)
     return key_truth.aggregate(per), per
 
 

@@ -87,6 +87,11 @@ def frame_candidates(
     return out
 
 
+def slim(hands: Sequence[Sequence[Sequence[float]]]) -> list[list[Any]]:
+    """Keep only the fingertip landmarks (the rest becomes ``None``): enough to rescore, small."""
+    return [[lm[i] if i in FINGERTIPS else None for i in range(len(lm))] for lm in hands]
+
+
 def dump_window(
     media: Path, start_s: float, duration_s: float, fps: float, model: Path
 ) -> dict[str, Any]:
@@ -113,7 +118,7 @@ def dump_window(
             img = mp.Image(image_format=mp.ImageFormat.SRGB, data=np.ascontiguousarray(rgb))
             res = lm.detect_for_video(img, int(round(t * 1000)))
             hands = [[(round(p.x, 4), round(p.y, 4)) for p in h] for h in res.hand_landmarks]
-            frames.append({"t": round(t, 3), "hands": hands})
+            frames.append({"t": round(t, 3), "hands": slim(hands)})
     return {"crop": crop, "fps": fps, "start_s": start_s, "frames": frames}
 
 

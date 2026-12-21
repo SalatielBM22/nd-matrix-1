@@ -128,6 +128,17 @@ def score_window(
     return out
 
 
+def wilson_interval(k: int, n: int, z: float = 1.96) -> tuple[float, float] | None:
+    """Wilson 95 % interval of a proportion ``k / n`` (``None`` for n = 0)."""
+    if n == 0:
+        return None
+    p = k / n
+    denom = 1 + z * z / n
+    centre = (p + z * z / (2 * n)) / denom
+    half = z * ((p * (1 - p) / n + z * z / (4 * n * n)) ** 0.5) / denom
+    return round(max(0.0, centre - half), 3), round(min(1.0, centre + half), 3)
+
+
 def _ratio(a: float, b: float) -> float | None:
     return round(a / b, 3) if b else None
 
@@ -148,6 +159,8 @@ def aggregate(per_window: Sequence[dict[str, Any]], tolerances: Sequence[int] = 
             out[key] = {
                 "events": events,
                 "tp": tp,
+                "precision_ci95": wilson_interval(tp, events),
+                "recall_ci95": wilson_interval(tp, truth),
                 "precision": _ratio(tp, events),
                 "recall": _ratio(tp, truth),
                 "onset_mae_s": round(statistics.fmean(errs), 3) if errs else None,

@@ -85,3 +85,19 @@ def test_aggregate_handles_empty_sets():
     w = _window([])
     agg = kt.aggregate([kt.score_window(w, [])])
     assert agg["audio_tol0"]["precision"] is None and agg["confirmed_tol1"]["onset_mae_s"] is None
+
+
+def test_wilson_interval_matches_known_values():
+    lo, hi = kt.wilson_interval(27, 31)  # 0.871 precision of the MediaPipe row
+    assert (lo, hi) == (0.711, 0.949)
+    lo, hi = kt.wilson_interval(22, 32)
+    assert (lo, hi) == (0.514, 0.82)
+    assert kt.wilson_interval(0, 0) is None
+    assert kt.wilson_interval(0, 5)[0] == 0.0 and kt.wilson_interval(5, 5)[1] == 1.0
+
+
+def test_aggregate_reports_intervals():
+    w = _window([kt.TruthNote(60, 11.0), kt.TruthNote(64, 12.0)])
+    agg = kt.aggregate([kt.score_window(w, [_ev(60, 11.0)])])
+    assert agg["confirmed_tol0"]["precision_ci95"] == kt.wilson_interval(1, 1)
+    assert agg["confirmed_tol0"]["recall_ci95"] == kt.wilson_interval(1, 2)
