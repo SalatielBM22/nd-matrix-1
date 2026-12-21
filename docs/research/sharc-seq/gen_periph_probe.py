@@ -12,6 +12,8 @@ of the CCES 2.12.1 ADSP-21573 header (read for confirmation only, nothing copied
   P4  MDMA0 (DMA8 source, DMA9 destination) register-mode copy, STAT / ADDR_CUR / XCNT_CUR / CFG, INT variant
   P5  the same with TWOD (X = 2, XMOD = 0xA0, Y = 3, YMOD = -0x9C) into a pre-filled destination
   P6  TRU: SSR read-back, TWAIT destination released by TRU0_MTR, and by the source's TRIG
+  P4c descriptor-list MDMA0 (FLOW = 4, NDSIZE 2/3/4): element count of a descriptor, STAT / DSCPTR_CUR / XMOD after the list
+  P6b peek-port analogue: MDMA1 source in list mode with TWAIT, a TRIG from MDMA0 overwrites the descriptor's ADDRSTART slot: fetched before the trigger?
   P7  SPI2 (0x31044000), SPI0/SPI1 as controls: reset values, the ORG Core1 init write/read-back, CTL.EN, TFIFO, STAT
   P8  reset values of RCU0, CGU0, DMA8, SEC0, TRU0
 """
@@ -35,6 +37,10 @@ WORD = 0x220  # PSIZE 2, MSIZE 2 (4 bytes), the value of the earlier interactive
 DMA_REGS = [('DSCPTR_NXT', 0x00), ('ADDRSTART', 0x04), ('CFG', 0x08), ('XCNT', 0x0C), ('XMOD', 0x10),
             ('YCNT', 0x14), ('YMOD', 0x18), ('DSCPTR_CUR', 0x24), ('ADDR_CUR', 0x2C), ('STAT', 0x30),
             ('XCNT_CUR', 0x34), ('YCNT_CUR', 0x38)]
+D18 = 0x310A7100
+D19 = 0x310A7180
+DESC = 0x2000A000
+LIST = 4 << 12
 MDMA_TRU = dict(src_master=48, dst_slave=87)   # TRGM_SYS_MDMA0_SRC, TRGS_SYS_MDMA0_DST
 
 
@@ -234,8 +240,83 @@ def build():
     g.rd(L2_DST, 'p6.trig.dst0')
     g.rd(D9 + 0x30, 'p6.trig.STAT')
     g.rd(D8 + 0x30, 'p6.trig.src_STAT')
+    p4c(g)
+    p6b(g)
     p7(g)
     return g
+
+
+def p4c(g):
+    """P4c: descriptor lists on MDMA0. Each descriptor is `[next, ADDRSTART, CFG, XCNT, XMOD]`; its fifth word is a poison XMOD (8) while the
+    channel register holds XMOD = 4, so a destination stride of 8 shows that word was fetched. Variants: `single` (one descriptor, FLOW 0),
+    `int` (the same with CFG.INT), `chain` (two units, the first hands over with the list flow and NDSIZE), for NDSIZE 2, 3, 4."""
+    g.wr(TRU + 0x7F4, 1)
+    for var, nd in (('single', 3), ('int', 3), ('chain', 2), ('chain', 3), ('chain', 4)):
+        tag = 'p4c.%s%d' % (var, nd)
+        fill(g, L2_SRC, 16, 0xC0DE0000 + (nd << 8))
+        fill(g, L2_SRC + 0x20, 8, 0xC0DF0000 + (nd << 8))
+        fill(g, L2_DST, 16, 0xEEEE0000)
+        fill(g, L2_DST + 0x20, 8, 0xEEEE0000)
+        for k, (base, wnr, mem) in enumerate(((D8, 0, L2_SRC), (D9, WNR, L2_DST))):
+            d0, d1 = DESC + 0x100 * k, DESC + 0x100 * k + 0x20
+            nxt = ((nd << 16) | LIST) if var == 'chain' else 0
+            irq = INT_X if var != 'single' else 0
+            for a, w in ((d0, d1), (d0 + 4, mem), (d0 + 8, WORD | wnr | EN | nxt | irq), (d0 + 12, 2), (d0 + 16, 8),
+                         (d1, 0), (d1 + 4, mem + 0x20), (d1 + 8, WORD | wnr | EN), (d1 + 12, 2), (d1 + 16, 8)):
+                g.wr(a, w)
+            g.wr(base + 0x30, 1)
+            for off, w in ((0x04, 0), (0x0C, 0), (0x10, 4), (0x14, 0), (0x18, 0), (0x00, d0)):
+                g.wr(base + off, w)
+        g.wr(D8 + 0x08, WORD | EN | (nd << 16) | LIST)
+        g.wr(D9 + 0x08, WORD | WNR | EN | (nd << 16) | LIST)
+        g.nops(400)
+        g.dma_dump(D8, 'src', tag)
+        g.dma_dump(D9, 'dst', tag)
+        g.rd(D9 + 0x28, tag + '.dst.DSCPTR_PRV')
+        for i in range(3):
+            g.rd(L2_DST + 4 * i, '%s.dst%d' % (tag, i))
+        for i in range(3):
+            g.rd(L2_DST + 0x20 + 4 * i, '%s.u2dst%d' % (tag, i))
+        g.wr(D8 + 0x08, 0)
+        g.wr(D9 + 0x08, 0)
+
+
+def p6b(g):
+    """P6b: the peek-port analogue. TX = MDMA1 (DMA18 reads, DMA19 writes) with a one-word list descriptor `[0, ADDRSTART, CFG with TWAIT, 1]`
+    armed first; RX = MDMA0 copies a new address into the descriptor's ADDRSTART slot and fires its TRIG (master 49 -> slave 88).
+    `buf0` is what ADDRSTART holds when the descriptor is armed, `buf1` what the RX unit writes: the word that reaches DMA19's destination says
+    whether the descriptor was fetched before or after the trigger."""
+    buf0, buf1, slot = 0x2000C000, 0x2000C100, 0x2000B004
+    g.wr(buf0, 0xAAAA0000)
+    g.wr(buf1, 0xBBBB0000)
+    fill(g, L2_DST, 4, 0)
+    g.wr(TRU + 4 * 88, 49)
+    g.rd(TRU + 4 * 88, 'p6b.SSR88_readback')
+    for a, w in ((0x2000B000, 0), (slot, buf0), (0x2000B008, WORD | EN | TWAIT), (0x2000B00C, 1)):
+        g.wr(a, w)
+    g.wr(L2_SRC, buf1)
+    for a, w in ((D19 + 0x00, 0), (D19 + 0x04, L2_DST), (D19 + 0x0C, 1), (D19 + 0x10, 4), (D19 + 0x14, 0), (D19 + 0x18, 0),
+                 (D18 + 0x04, 0), (D18 + 0x0C, 0), (D18 + 0x10, 4), (D18 + 0x14, 0), (D18 + 0x18, 0), (D18 + 0x00, 0x2000B000)):
+        g.wr(a, w)
+    g.wr(D19 + 0x08, WORD | WNR | EN)
+    g.wr(D18 + 0x08, WORD | EN | (3 << 16) | LIST)
+    g.nops(48)
+    g.rd(D18 + 0x2C, 'p6b.armed.ADDR_CUR')
+    g.rd(D18 + 0x08, 'p6b.armed.CFG')
+    g.rd(D18 + 0x30, 'p6b.armed.STAT')
+    g.rd(D18 + 0x04, 'p6b.armed.ADDRSTART')
+    g.rd(L2_DST, 'p6b.armed.dst0')
+    for a, w in ((D8 + 0x00, 0), (D8 + 0x04, L2_SRC), (D8 + 0x0C, 1), (D8 + 0x10, 4), (D8 + 0x14, 0), (D8 + 0x18, 0),
+                 (D9 + 0x00, 0), (D9 + 0x04, slot), (D9 + 0x0C, 1), (D9 + 0x10, 4), (D9 + 0x14, 0), (D9 + 0x18, 0),
+                 (D8 + 0x08, WORD | EN), (D9 + 0x08, WORD | WNR | EN | TRIG)):
+        g.wr(a, w)
+    g.nops(64)
+    g.rd(slot, 'p6b.slot_after')
+    g.rd(L2_DST, 'p6b.after.dst0')
+    g.rd(D18 + 0x30, 'p6b.after.STAT')
+    g.rd(D18 + 0x2C, 'p6b.after.ADDR_CUR')
+    g.rd(D19 + 0x30, 'p6b.after.dst_STAT')
+    g.rd(D9 + 0x30, 'p6b.after.rx_dst_STAT')
 
 
 def p7(g):
