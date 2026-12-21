@@ -10,7 +10,16 @@
     "air": -10.69
    },
    "rms_diff_db": -6.86,
-   "shape_mean_abs_db": 13.96
+   "shape_mean_abs_db": 13.96,
+   "whole_window_bands_diff_db": {
+    "sub": -6.92,
+    "low": -7.08,
+    "mid": -6.43,
+    "high": -39.4,
+    "air": -18.06
+   },
+   "whole_window_s": 0.46,
+   "held_window": "bands_diff_db / rms_diff_db: held window 0.0875 to 0.2375 s after the note-on"
   },
   "click": {
    "bands_diff_db": {
@@ -21,7 +30,16 @@
     "air": 5.27
    },
    "rms_diff_db": -6.8,
-   "shape_mean_abs_db": 5.01
+   "shape_mean_abs_db": 5.01,
+   "whole_window_bands_diff_db": {
+    "sub": -6.94,
+    "low": -7.08,
+    "mid": -6.33,
+    "high": -10.44,
+    "air": 8.31
+   },
+   "whole_window_s": 0.46,
+   "held_window": "bands_diff_db / rms_diff_db: held window 0.0875 to 0.2375 s after the note-on"
   },
   "perc": {
    "bands_diff_db": {
@@ -32,7 +50,16 @@
     "air": -10.85
    },
    "rms_diff_db": -6.79,
-   "shape_mean_abs_db": 15.12
+   "shape_mean_abs_db": 15.12,
+   "whole_window_bands_diff_db": {
+    "sub": -6.46,
+    "low": -7.06,
+    "mid": -2.92,
+    "high": -39.5,
+    "air": -18.07
+   },
+   "whole_window_s": 0.46,
+   "held_window": "bands_diff_db / rms_diff_db: held window 0.0875 to 0.2375 s after the note-on"
   },
   "crosstalk": {
    "bands_diff_db": {
@@ -43,7 +70,16 @@
     "air": -10.68
    },
    "rms_diff_db": -6.86,
-   "shape_mean_abs_db": 13.96
+   "shape_mean_abs_db": 13.96,
+   "whole_window_bands_diff_db": {
+    "sub": -6.77,
+    "low": -7.08,
+    "mid": -6.42,
+    "high": -39.4,
+    "air": -18.06
+   },
+   "whole_window_s": 0.46,
+   "held_window": "bands_diff_db / rms_diff_db: held window 0.0875 to 0.2375 s after the note-on"
   },
   "fx": {
    "bands_diff_db": {
@@ -54,7 +90,16 @@
     "air": -20.64
    },
    "rms_diff_db": -2.37,
-   "shape_mean_abs_db": 11.36
+   "shape_mean_abs_db": 11.36,
+   "whole_window_bands_diff_db": {
+    "sub": -3.93,
+    "low": -1.78,
+    "mid": -8.45,
+    "high": -27.88,
+    "air": -31.81
+   },
+   "whole_window_s": 0.46,
+   "held_window": "bands_diff_db / rms_diff_db: held window 0.0875 to 0.2375 s after the note-on"
   },
   "click_perc_crosstalk": {
    "bands_diff_db": {
@@ -65,7 +110,16 @@
     "air": 8.16
    },
    "rms_diff_db": -6.75,
-   "shape_mean_abs_db": 6.13
+   "shape_mean_abs_db": 6.13,
+   "whole_window_bands_diff_db": {
+    "sub": -6.42,
+    "low": -7.0,
+    "mid": -2.65,
+    "high": -7.51,
+    "air": 22.22
+   },
+   "whole_window_s": 0.46,
+   "held_window": "bands_diff_db / rms_diff_db: held window 0.0875 to 0.2375 s after the note-on"
   },
   "click_perc_crosstalk_fx": {
    "bands_diff_db": {
@@ -76,7 +130,16 @@
     "air": 7.16
    },
    "rms_diff_db": -2.01,
-   "shape_mean_abs_db": 6.43
+   "shape_mean_abs_db": 6.43,
+   "whole_window_bands_diff_db": {
+    "sub": -3.29,
+    "low": -1.77,
+    "mid": -4.57,
+    "high": 4.87,
+    "air": 15.82
+   },
+   "whole_window_s": 0.46,
+   "held_window": "bands_diff_db / rms_diff_db: held window 0.0875 to 0.2375 s after the note-on"
   },
   "click_perc_crosstalk_rotary_fx": {
    "bands_diff_db": {
@@ -87,7 +150,16 @@
     "air": 7.16
    },
    "rms_diff_db": -2.01,
-   "shape_mean_abs_db": 6.43
+   "shape_mean_abs_db": 6.43,
+   "whole_window_bands_diff_db": {
+    "sub": -3.29,
+    "low": -1.77,
+    "mid": -4.57,
+    "high": 4.87,
+    "air": 15.82
+   },
+   "whole_window_s": 0.46,
+   "held_window": "bands_diff_db / rms_diff_db: held window 0.0875 to 0.2375 s after the note-on"
   }
  },
  "organ_ablation_without_preroll_census_render": {
@@ -100,7 +172,16 @@
     "air": -2.27
    },
    "rms_diff_db": -6.83,
-   "shape_mean_abs_db": 14.11
+   "shape_mean_abs_db": 14.11,
+   "whole_window_bands_diff_db": {
+    "sub": -4.39,
+    "low": -7.09,
+    "mid": -6.33,
+    "high": -40.64,
+    "air": -19.32
+   },
+   "whole_window_s": 0.46,
+   "held_window": "bands_diff_db / rms_diff_db: held window 0.0875 to 0.2375 s after the note-on"
   },
   "click": {
    "bands_diff_db": {
@@ -111,7 +192,16 @@
     "air": 1.53
    },
    "rms_diff_db": -6.82,
-   "shape_mean_abs_db": 6.08
+   "shape_mean_abs_db": 6.08,
+   "whole_window_bands_diff_db": {
+    "sub": -4.27,
+    "low": -7.09,
+    "mid": -6.12,
+    "high": -18.79,
+    "air": -4.58
+   },
+   "whole_window_s": 0.46,
+   "held_window": "bands_diff_db / rms_diff_db: held window 0.0875 to 0.2375 s after the note-on"
   },
   "perc": {
    "bands_diff_db": {
@@ -122,7 +212,16 @@
     "air": -2.52
    },
    "rms_diff_db": -6.76,
-   "shape_mean_abs_db": 14.89
+   "shape_mean_abs_db": 14.89,
+   "whole_window_bands_diff_db": {
+    "sub": -4.25,
+    "low": -7.06,
+    "mid": -2.98,
+    "high": -40.39,
+    "air": -18.97
+   },
+   "whole_window_s": 0.46,
+   "held_window": "bands_diff_db / rms_diff_db: held window 0.0875 to 0.2375 s after the note-on"
   },
   "crosstalk": {
    "bands_diff_db": {
@@ -133,7 +232,16 @@
     "air": -2.22
    },
    "rms_diff_db": -6.83,
-   "shape_mean_abs_db": 14.1
+   "shape_mean_abs_db": 14.1,
+   "whole_window_bands_diff_db": {
+    "sub": -4.26,
+    "low": -7.09,
+    "mid": -6.32,
+    "high": -40.63,
+    "air": -19.33
+   },
+   "whole_window_s": 0.46,
+   "held_window": "bands_diff_db / rms_diff_db: held window 0.0875 to 0.2375 s after the note-on"
   },
   "fx": {
    "bands_diff_db": {
@@ -144,7 +252,16 @@
     "air": -14.33
    },
    "rms_diff_db": -2.28,
-   "shape_mean_abs_db": 10.68
+   "shape_mean_abs_db": 10.68,
+   "whole_window_bands_diff_db": {
+    "sub": -1.91,
+    "low": -1.78,
+    "mid": -8.2,
+    "high": -28.19,
+    "air": -31.98
+   },
+   "whole_window_s": 0.46,
+   "held_window": "bands_diff_db / rms_diff_db: held window 0.0875 to 0.2375 s after the note-on"
   },
   "click_perc_crosstalk": {
    "bands_diff_db": {
@@ -155,7 +272,16 @@
     "air": 1.07
    },
    "rms_diff_db": -6.77,
-   "shape_mean_abs_db": 4.61
+   "shape_mean_abs_db": 4.61,
+   "whole_window_bands_diff_db": {
+    "sub": -4.07,
+    "low": -7.0,
+    "mid": -2.48,
+    "high": -8.38,
+    "air": 16.67
+   },
+   "whole_window_s": 0.46,
+   "held_window": "bands_diff_db / rms_diff_db: held window 0.0875 to 0.2375 s after the note-on"
   },
   "click_perc_crosstalk_rotary_fx": {
    "bands_diff_db": {
@@ -166,7 +292,16 @@
     "air": 6.94
    },
    "rms_diff_db": -1.97,
-   "shape_mean_abs_db": 4.86
+   "shape_mean_abs_db": 4.86,
+   "whole_window_bands_diff_db": {
+    "sub": -1.58,
+    "low": -1.77,
+    "mid": -4.06,
+    "high": 4.16,
+    "air": 9.81
+   },
+   "whole_window_s": 0.46,
+   "held_window": "bands_diff_db / rms_diff_db: held window 0.0875 to 0.2375 s after the note-on"
   }
  },
  "organ_hardware_clip_energy_shares_db": {
@@ -241,5 +376,6 @@
    "lle_rms_db": -25.33,
    "diff_rms_db": 9.03
   }
- }
+ },
+ "windows_note": "Two windows of compare_core_lle.py: 'whole_window_bands_diff_db' (the census figure; no-preroll default high band -40.64) and 'bands_diff_db' (held window, -24.31 for the same render). The -40.5/-40.6 of organ-hf-gap.md is the whole window; the 31.9 dB of its ablation table is the held window of the preroll render (whole window of the same render: -39.40). Compare like with like."
 }
