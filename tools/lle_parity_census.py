@@ -265,7 +265,7 @@ def collect_lane(work: Path, lane: dict, tag: str) -> dict | None:
     wav_dir = work / lane["id"] / f"wav_{tag}"
     sc, ticks = lane["scenario"], lane["ticks"]
     host_wav = wav_dir / f"{sc}_{ticks}.wav"
-    chip = LANE_CHIP[sc]
+    chip = lane.get("chip", LANE_CHIP[sc])
     chip_wav = wav_dir / f"{sc}_{ticks}_{chip}.wav"
     native = {v: work / "native" / f"{stem(lane['entry'])}_{v}.wav" for v in ("def", "all")}
     on, off = note_times_s(ticks)

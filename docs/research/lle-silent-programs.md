@@ -86,7 +86,7 @@ uv run python tools/lle_silent_causes.py classify --census W/census.csv --progra
 
 ## Follow-ups
 
-1. ns4-y6wg: opt-in `NS4_LLE_SYNTH_TAP` in `lle_golden` and a `tap` census config (section 3), then native versus LLE for the 187 rows.
+1. ns4-y6wg: opt-in `NS4_LLE_SYNTH_TAP` in `lle_golden` and a `tap` census config (section 3), then native versus LLE for the 187 rows. Done in D390: [lle-synth-tap-census](lle-synth-tap-census.md) (181 of 187 compare, 6 arp programs need the Master Clock feed).
 2. Ghost Melody and Memory Glitch: probe `DM(0xC1F89..)` of PNO core 2 to see whether a voice runs; both mix a Sample layer A with an Analog layer.
 3. ns4-jejc and ns4-d83b own the 41 sample B/C and 93 piano rows; re-run `tools/lle_silent_causes.py` after each lands.
 4. After the synth tap lands, re-run the three steps of section 5 and diff `lle-silent-causes.csv`.
