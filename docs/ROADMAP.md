@@ -73,7 +73,7 @@ The ticks below mean the model exists and is tested. Which parts match the firmw
 - [x] Authentic **Vox Continental** (`16'`, `8'`, `4'`, `II`, `III`, `IV`, Sine + Reed wave) and **Farfisa Compact** (`Bass16`..`Str4` multi-tab bandpass + brilliance boost) models
 - [x] **Pipe 1** (liturgical flute/principal with wind chiff) and **Pipe 2** (tracker organ swell/great registration) voicing models
 - [x] Rotary Speaker `Close Mic` / `Angle` / `Stop Mode` acoustic cabinet reflection modeling
-- [x] Head-to-head comparison of oracle-exact `FwLeslieE40` + 402-tap `FIR0` vs native rotary and `LayerFxChain` (`ToRotary`, `Twin`, `JC`, `Small`) on identical input (`leslie_amp_compare`, [lle-leslie-amp-compare](research/lle-leslie-amp-compare.md), D354; defaults unchanged)
+- [x] Head-to-head comparison of oracle-exact `FwLeslieE40` + 402-tap `FIR0` vs native rotary and `LayerFxChain` (`ToRotary`, `Twin`, `JC`, `Small`) on identical input (`leslie_amp_compare`, [lle-leslie-amp-compare](research/lle-leslie-amp-compare.md), D356; defaults unchanged)
 
 ---
 
