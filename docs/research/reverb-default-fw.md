@@ -85,4 +85,4 @@ RMS change old to flip: 332 of 384 programs move by 0.1 dB or more, 19 by 1 dB o
 
 - Hardware clip of an isolated Cathedral / Hall tail (closes model-to-type map and level between captured `kRvbAmt` points).
 - Render-cost bench of seven firmware reverbs on the GUI path (`ns4 bench --gui`, TD-14): the rate match adds one converter per layer.
-- The plugin's `Reverb Mix` parameter default (0.15, `nord-plugin/src/fx_params.rs`) follows the flip.
+- The plugin `Reverb Mix` default follows the flip (0.2992, done in D368).

@@ -103,7 +103,11 @@ mod tests {
                 value: 0.8
             }));
         }
-        assert_eq!(fx.chains[1].reverb_mix, 38.0 / 127.0, "Piano keeps its own chain");
+        assert_eq!(
+            fx.chains[1].reverb_mix,
+            38.0 / 127.0,
+            "Piano keeps its own chain"
+        );
     }
 
     #[test]

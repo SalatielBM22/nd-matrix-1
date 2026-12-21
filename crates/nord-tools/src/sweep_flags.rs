@@ -98,7 +98,8 @@ pub fn apply_legacy_flags(o: &mut FirmwareOptions, args: &[String]) {
     if has("--legacy-synth-res-smooth") {
         o.synth_res_smooth = false;
     }
-    // D173: the default FX ports are PARITY; the firmware mode (every port on) is left alone.
+    // D173: the default FX ports were PARITY and the firmware mode (every port on) was left alone;
+    // since D368 the default is ALL as well, so the opt-out applies to both modes.
     if has("--legacy-fx-ports") && o.fx == nord_core::fx::FirmwareFx::DEFAULT {
         o.fx = nord_core::fx::FirmwareFx::PRE_PARITY;
     }
@@ -178,16 +179,16 @@ mod tests {
     }
 
     #[test]
-    fn legacy_fx_ports_restores_the_d163_ports_in_the_default_mode_only() {
+    fn legacy_fx_ports_restores_the_d163_ports_in_both_modes() {
         use nord_core::fx::FirmwareFx;
         let mut o = FirmwareOptions::default();
         apply_legacy_flags(&mut o, &args(&[]));
-        assert_eq!(o.fx, FirmwareFx::PARITY);
+        assert_eq!(o.fx, FirmwareFx::DEFAULT);
         apply_legacy_flags(&mut o, &args(&["--legacy-fx-ports"]));
         assert_eq!(o.fx, FirmwareFx::PRE_PARITY);
         let mut fw = FirmwareOptions::firmware_all();
         apply_legacy_flags(&mut fw, &args(&["--legacy-fx-ports"]));
-        assert_eq!(fw.fx, FirmwareFx::ALL);
+        assert_eq!(fw.fx, FirmwareFx::PRE_PARITY, "D368: DEFAULT == ALL");
     }
 
     #[test]

@@ -311,11 +311,15 @@ mod tests {
             },
         );
 
-        let mut left = [0.0f32; 64];
-        let mut right = [0.0f32; 64];
-        engine.process_block(&mut left, &mut right);
-
-        let energy: f32 = left.iter().map(|s| s * s).sum();
+        // The firmware reverb (the default since D368) delays the layer output by the routine's
+        // 4 DSP frames and the rate converter, so a single 64-frame block can still be silent.
+        let mut energy = 0.0f32;
+        for _ in 0..8 {
+            let mut left = [0.0f32; 64];
+            let mut right = [0.0f32; 64];
+            engine.process_block(&mut left, &mut right);
+            energy += left.iter().map(|s| s * s).sum::<f32>();
+        }
         assert!(
             energy > 1e-4,
             "Piano A must generate sound when triggered via channel 2"

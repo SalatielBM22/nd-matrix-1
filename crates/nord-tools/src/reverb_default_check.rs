@@ -224,14 +224,12 @@ mod tests {
     }
 
     #[test]
-    fn the_default_chain_is_the_engine_fdn_until_the_d22_guard_passes() {
-        // D368: the owner decided on 2026-12-21 that the native reverb follows the firmware, but
-        // the 17-clip guard mean went 3.397 to 3.436 (sine_pluck +0.59), so the default flip is
-        // a separate commit (`FirmwareFx::DEFAULT = ALL`, `reverb_mix` 38 / 127, golden
-        // re-baseline). This pin flips with it.
+    fn the_default_chain_is_the_firmware_reverb_since_d368() {
+        // D368: owner decision 2026-12-21 (guard: 17-clip mean 3.480 to 3.512, sine_pluck +0.59,
+        // no worse than the approved result); `--legacy-reverb` restores the engine FDN.
         let fx = LayerFxChain::new(HOST_FS as f32);
-        assert!(!fx.firmware_fx.reverb && !fx.firmware_fx.reverb_mix);
-        assert!((fx.reverb_mix - 0.15).abs() < 1e-6);
+        assert!(fx.firmware_fx.reverb && fx.firmware_fx.reverb_mix);
+        assert!((fx.reverb_mix - 38.0 / 127.0).abs() < 1e-6);
     }
 
     #[test]

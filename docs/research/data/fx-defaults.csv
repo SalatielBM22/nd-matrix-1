@@ -37,7 +37,7 @@ delay,Edt_Effects_kDlyFbkAmt,64,frac,0.503937,chain,delay_feedback,0.503937,matc
 delay,Edt_Effects_kDlyFbkAmt,64,frac,0.503937,preset,delay_feedback,0.3,differs,
 delay,Edt_Effects_kDlyFbFxType,0,enum,0,preset,delay_fb_fx_type,0,match,
 reverb,Edt_Effects_kRvbEnable,0,bool,0,chain,reverb_model,ReverbModel::Stage,representation,no enable flag
-reverb,Edt_Effects_kRvbAmt,38,frac,0.299213,chain,reverb_mix,0.15,differs,applied by apply_firmware_defaults
+reverb,Edt_Effects_kRvbAmt,38,frac,0.299213,chain,reverb_mix,0.299213,match,
 reverb,Edt_Effects_kRvbAmt,38,frac,0.299213,preset,reverb_amount,0,differs,
 reverb,Edt_Effects_kRvbColor,0,enum,0,preset,reverb_color,0,match,
 reverb,Edt_Effects_kRvbType,6,rvb_type,6,chain,reverb_model,ReverbModel::Stage,match,Stage

@@ -255,7 +255,10 @@ mod tests {
                 && all.mod2
         );
         assert!(d.reverb && d.reverb_mix, "the firmware reverb is on (D368)");
-        assert!(!FirmwareFx::PARITY.reverb, "PARITY is the D173 default");
+        assert!(
+            !std::hint::black_box(FirmwareFx::PARITY).reverb,
+            "PARITY is the D173 default"
+        );
         assert!(
             d.mod1 && all.mod1,
             "the firmware Mod 1 is on by default since D173"

@@ -350,7 +350,7 @@ mod tests {
         assert!(!baseline(true, false, true).fx_rate_match);
         assert_eq!(
             baseline(false, false, true).fx,
-            nord_core::fx::FirmwareFx::PARITY
+            nord_core::fx::FirmwareFx::DEFAULT
         );
         assert!(firmware_options().fx_rate_match);
     }
