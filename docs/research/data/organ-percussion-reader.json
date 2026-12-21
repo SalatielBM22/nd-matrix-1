@@ -1,0 +1,13 @@
+{
+ "checked": "2026-12-21",
+ "program": "Program/Bank A/B3 Old Forest.ns4p (percussion on, soft, slow, 2nd) against the same program with --percussion off",
+ "command": "NS4_LLE_FX_INSTALL=1000,25 NS4_LLE_FIR_ACCEL=1 NS4_LLE_CORE_ALIAS=pno1:pno2 NS4_LLE_STRIP_TX=pno2:c0000:fx1:2 NS4_LLE_DM_RWATCH=pno1:B44B6:11:100000 NS4_LLE_DM_RWATCH_FILE=out.txt lle_golden --dir DIR --scenario pno-key --ticks 12000 --wav WAV",
+ "readers_pc_hex": {"12216b": "0xB44B6", "12216e": "0xB44BA", "122171": "0xB44B8", "122174": "0xB44BC", "122189": "0xB44BE", "12221e": "0xB44C0"},
+ "reads_per_pc": {"12216b": 18182, "12216e": 18182, "122171": 18182, "122174": 18182, "122189": 18182, "12221e": 9090},
+ "reads_identical_percussion_on_and_off": true,
+ "block_posts_in_both_runs": "boot only (pass 0): 0xB44B6 3F7FC654, 0xB44B8 3F7FFC10 / 3F7FFF58, 0xB44BA 3A694800, 0xB44BC B7C00000 / B8668000, 0xB44C0 3F800000; no later write",
+ "lane_pno1_on_minus_off": {"rms_ratio_db": -0.0012, "differing_samples": 18986, "of": 21700, "max_abs_diff": 0.00103, "peak_on": 0.1807, "residual_db_re_off": -43.7},
+ "host_fx1_on_minus_off": {"rms_ratio_db": -0.0012, "residual_db_re_off": -43.7},
+ "window_rms_dbfs_on_equals_off": {"0.10s": -20.27, "0.15s": -20.44, "0.20s": -20.46, "0.25s": -20.45, "0.30s": -25.27},
+ "spectral_lines_dbfs_on_vs_off": {"261.6": [29.7, 29.7], "523.3": [14.7, 16.7], "784.9": [-8.9, -8.9], "1046.5": [-25.0, -22.6]}
+}

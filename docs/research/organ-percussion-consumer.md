@@ -2,7 +2,7 @@
 
 Checked: 2026-12-21.
 
-Sources (local, never committed, D20/D128): OS v1.66 container, factory bank v1.66, program `Bank A/B3 Old Forest` (percussion on, soft, slow, 2nd), the LLE (`lle_golden --scenario pno-key` with the existing `NS4_LLE_DM_RWATCH`, `NS4_LLE_PC_TRACE`, `NS4_LLE_DM_TRACE`, `NS4_LLE_DM_POKE`; no new trace code), `sharc-disasm`, the bit exact processor on the firmware machine (`organ/b3_bass_fw/perc_env_oracle.rs`). Builds on [organ-percussion-path](organ-percussion-path.md) (D284) and [organ-percussion-oracle](organ-percussion-oracle.md) (D289). PR 1018 (open) independently found the same reading pcs.
+Sources (local, never committed, D20/D128): OS v1.66 container, factory bank v1.66, program `Bank A/B3 Old Forest` (percussion on, soft, slow, 2nd), the LLE (`lle_golden --scenario pno-key` with the existing `NS4_LLE_DM_RWATCH`, `NS4_LLE_PC_TRACE`, `NS4_LLE_DM_TRACE`, `NS4_LLE_DM_POKE`; no new trace code), `sharc-disasm`, the bit exact processor on the firmware machine (`organ/b3_bass_fw/perc_env_oracle.rs`). Builds on [organ-percussion-path](organ-percussion-path.md) (D284) and [organ-percussion-oracle](organ-percussion-oracle.md) (D289). [organ-level-lle-grid](organ-level-lle-grid.md) (PR 1018) independently found the same reading pcs.
 
 Question: which routine consumes `DM 0xB44B6..0xB44C0` and `0xB44EB`, and what does each word do to the percussion (decay, level, harmonic)?
 
