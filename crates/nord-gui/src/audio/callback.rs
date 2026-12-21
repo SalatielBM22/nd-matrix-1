@@ -11,6 +11,7 @@ use super::{apply_audio_command, AudioCommand};
 use crossbeam_channel::Receiver;
 use nord_core::bench::STANDALONE_MASTER_VOL;
 use nord_core::engine::Stage4Engine;
+use nord_core::flush_denormals::FlushDenormals;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -65,6 +66,9 @@ impl AudioCallback {
     /// Fills `data` (interleaved, `channels` wide) and records the block in the meter.
     /// `write` stores one stereo frame in the device sample format.
     pub fn run<S>(&mut self, data: &mut [S], write: fn(usize, f32, f32, &mut [S])) {
+        // A release tail costs 16 ms per block without this (D441). The plugin gets it from
+        // nih-plug; restored on return, the thread belongs to the driver.
+        let _flush = FlushDenormals::enable();
         let start = Instant::now();
         let gap_ns = self
             .last_start
@@ -215,6 +219,27 @@ mod tests {
         let s = cb.meter.snapshot();
         assert!(s.peak > 0.0 && s.peak.is_finite());
         assert!(s.worst_drain_ms > 0.0);
+    }
+
+    #[test]
+    #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+    fn the_callback_renders_with_denormals_flushed_and_restores_the_mode() {
+        use std::hint::black_box;
+        use std::sync::atomic::{AtomicBool, Ordering};
+        static FLUSHED: AtomicBool = AtomicBool::new(false);
+        fn product() -> f32 {
+            black_box(f32::MIN_POSITIVE) * black_box(0.5)
+        }
+        fn probe(_: usize, _: f32, _: f32, _: &mut [f32]) {
+            FLUSHED.store(product() == 0.0, Ordering::Relaxed);
+        }
+        let (mut cb, _tx) = callback(2);
+        cb.run(&mut [0.0f32; 16], probe);
+        assert!(FLUSHED.load(Ordering::Relaxed));
+        assert!(
+            product() > 0.0,
+            "the mode of the driver's thread is restored"
+        );
     }
 
     #[test]
