@@ -205,8 +205,10 @@ impl<A: ArmHost> LleEngine<A> {
 
     /// Starts keeping the routed messages in [`LleEngine::msg_log`], at most
     /// [`DEFAULT_MSG_LOG_CAP`] of them (`msg_log_dropped` counts the rest).
+    /// It also keeps the DM writes no chip owns (`Router::unrouted`, for example ORG core 1).
     pub fn record_messages(&mut self) {
         self.msg_log.get_or_insert_with(Vec::new);
+        self.router.keep_unrouted();
     }
 
     pub fn node_names(&self) -> &[String] {

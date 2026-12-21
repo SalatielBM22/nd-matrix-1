@@ -17,11 +17,11 @@ Native core matches the firmware; the LLE is the oracle.
 ## Acceptance Criteria
 - [x] Processor bit exactness re-run on OS v1.68 (`b3_bass_fw`, 76 passed)
 - [x] Ring DMA reading decided: FIR0 (D304), D126 `RingDma` marked superseded
-- [x] ROADMAP, OPEN-QUESTIONS, audio-remaining, decision D358 in sync
+- [x] ROADMAP, OPEN-QUESTIONS, audio-remaining, decision D360 in sync
 - [ ] Clip residual re-measure and a denser processor input set (needs local data, commands in the note)
 
 ## Out of Scope
 Default audio changes, a native send-gain model, new firmware-derived data (D20, D128).
 
 ## Summary of Changes
-New note `docs/research/b3-presence-gaps-status.md`, D358, ROADMAP / OQ42 / row 9 updates, `ringdma.rs` doc comment. No audio behaviour changed.
+New note `docs/research/b3-presence-gaps-status.md`, D360, ROADMAP / OQ42 / row 9 updates, `ringdma.rs` doc comment. No audio behaviour changed.

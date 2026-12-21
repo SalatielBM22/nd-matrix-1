@@ -399,10 +399,19 @@ def real_port_capture(emu: ae.ArmEmu) -> None:  # pragma: no cover - needs the f
 
 
 def capture_boot(
-    code: Path, sram: Path, windows: int = 12, window: int = 20_000_000
+    code: Path,
+    sram: Path,
+    windows: int = 12,
+    window: int = 20_000_000,
+    eeprom: Path | None = None,
 ) -> tuple[BootLog, ae.ArmEmu]:  # pragma: no cover - needs the firmware
-    """Boot to the main loop and settle, keeping every port store; returns `(log, emulator)`."""
+    """Boot to the main loop and settle, keeping every port store; returns `(log, emulator)`.
+
+    With `eeprom` (the 256 KB I2C image, `arm_program_load.build_image`) the boot runs through
+    `arm_screens.Session` with that program store, so the recall of the stored program (cutoff,
+    filter envelope, layer words) is part of the `boot` phase; without it the store is blank."""
     import arm_boot_full as bf
+    import arm_screens as ars
     import arm_steady as ast
 
     code_bytes = code.read_bytes()
@@ -410,16 +419,28 @@ def capture_boot(
     bulk_sender = find_bulk_sender(code_bytes)
     code_size, sram_size = len(code_bytes), sram.stat().st_size
     log, phase = BootLog(), ["init"]
-    emu = bf.prepare(code, sram)
+    session = None
+    if eeprom is None:
+        emu = bf.prepare(code, sram)
+    else:
+        session = ars.Session(code, sram)
+        session.load_eeproms(eeprom.read_bytes())
+        emu = session.emu
     instrument(emu, log, phase, code_size, sram_size, bulk_sender=bulk_sender)
     real_port_capture(emu)
     log.phases.append(("init", len(emu.port_writes)))
     phase[0] = "boot"
-    pc, n, err = ast.boot_to_main_loop(emu)
-    if pc != ast.MAIN_LOOP:
-        raise SystemExit(f"boot stopped at {pc:#x} {err}")
-    emu.install_dsp_ports()
-    ast.enable_real_timer(emu)
+    if session is None:
+        pc, n, err = ast.boot_to_main_loop(emu)
+        if pc != ast.MAIN_LOOP:
+            raise SystemExit(f"boot stopped at {pc:#x} {err}")
+        emu.install_dsp_ports()
+        ast.enable_real_timer(emu)
+    else:
+        pc, n = session.boot(), 0  # `Session.boot` does not count instructions
+        if pc != ast.MAIN_LOOP:
+            raise SystemExit(f"boot stopped at {pc:#x}")
+        emu.install_dsp_ports()
     log.phases.append(("boot", len(emu.port_writes)))
     log.instructions = n
     for k in range(1, windows + 1):
@@ -473,7 +494,7 @@ def write_outputs(log: BootLog, out: Path) -> dict[str, object]:  # pragma: no c
     return summary
 
 
-def main(argv: list[str] | None = None) -> int:  # pragma: no cover - thin CLI
+def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     cap = sub.add_parser("capture", help="boot, settle, write the log, scripts and summary")
@@ -482,12 +503,22 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - thin CLI
     cap.add_argument("--out", type=Path, default=Path("target/bulk"))
     cap.add_argument("--windows", type=int, default=12)
     cap.add_argument(
+        "--eeprom",
+        type=Path,
+        default=None,
+        help="256 KB I2C program store; the boot then recalls that program (default: blank store)",
+    )
+    cap.add_argument(
         "--verify-boot",
         action="store_true",
         help="gate final DSP state against docs/research/data/arm-bulk-tables.json",
     )
-    ns = ap.parse_args(argv)
-    log, _emu = capture_boot(ns.image, ns.sram, ns.windows)
+    return ap
+
+
+def main(argv: list[str] | None = None) -> int:  # pragma: no cover - thin CLI
+    ns = build_parser().parse_args(argv)
+    log, _emu = capture_boot(ns.image, ns.sram, ns.windows, eeprom=ns.eeprom)
     summary = write_outputs(log, ns.out)
     print(json.dumps({k: summary[k] for k in ("messages", "phases", "state")}, indent=1))
     if ns.verify_boot:
