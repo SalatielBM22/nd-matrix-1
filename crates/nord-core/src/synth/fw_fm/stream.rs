@@ -25,6 +25,12 @@ const RING_CAP: usize = 16;
 /// terminate); well under any real host rate, so it only guards the fallback path.
 const MIN_HOST_RATE: f32 = 1.0;
 
+/// Native sample rate of `fm_stage1` / `fm_stage2` (4 samples per pass = 2 bus frames at
+/// `F_SY = 43,402.34375 Hz`). VERIFIED: `docs/research/synth-e2e-oracle-vs-native.md` s1 and
+/// `crates/nord-core/src/synth/fw_fm/mod.rs` (`inc = FIX(e * p0 * r, 31)` wraps mod 2^32, so
+/// `p0 = f / F_SY` advances by `0.5 * f / F_SY` cycles per sample, giving `f` Hz at `2 * F_SY`).
+pub const STAGE_RATE: f64 = 2.0 * F_SY;
+
 /// Per-voice phase state and resampler of an [`FmProgram`]. `Copy`, fixed size (no table), so it
 /// fits a polyphonic voice slot without allocating or blowing the voice's stack-footprint budget.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -98,7 +104,7 @@ impl FmVoiceStream {
         let rate = if host_rate.is_finite() && host_rate >= MIN_HOST_RATE {
             host_rate
         } else {
-            F_SY as f32
+            STAGE_RATE as f32
         };
         while self.len < 2 {
             self.push_block(inp, table);
@@ -109,7 +115,7 @@ impl FmVoiceStream {
             a[0] + (b[0] - a[0]) * self.frac,
             a[1] + (b[1] - a[1]) * self.frac,
         );
-        self.frac += F_SY as f32 / rate;
+        self.frac += STAGE_RATE as f32 / rate;
         while self.frac >= 1.0 {
             self.frac -= 1.0;
             self.pop_front();
@@ -139,7 +145,7 @@ mod tests {
         let mut stream = FmVoiceStream::new(p.ty);
         for _ in 0..20 {
             for want in fm_stage1(&mut direct_state, &inp, &p.table) {
-                let got = stream.next_sample(&inp, &p.table, F_SY as f32);
+                let got = stream.next_sample(&inp, &p.table, STAGE_RATE as f32);
                 assert_eq!((want[0], want[1]), got);
             }
         }
@@ -230,5 +236,29 @@ mod tests {
         let mut s = FmVoiceStream::new(p.ty);
         let (l, r) = s.next_sample(&inp, &p.table, f32::MIN_POSITIVE);
         assert!(l.is_finite() && r.is_finite());
+    }
+
+    #[test]
+    fn stream_at_48khz_tracks_midi_60_fundamental_at_261_hz() {
+        // `fm_stage1` emits 4 samples per pass at `2 * F_SY = 86,804.6875 Hz` (`p0 = f / F_SY`,
+        // `inc = FIX(e * p0 * r, 31)` wraps mod 2^32). Stepping at `F_SY` plays an octave low
+        // (130.8 Hz) instead of MIDI 60 (261.63 Hz).
+        let p = FmProgram::select(1, 0, 2).expect("FM-H 2");
+        let inp = p.inputs_at(60.0, 0.0); // pure carrier sine at MIDI 60
+        let mut s = FmVoiceStream::new(p.ty);
+        let rate = 48_000.0f32;
+        let n = 4800; // 100 ms
+        let samples: Vec<f32> = (0..n)
+            .map(|_| s.next_sample(&inp, &p.table, rate).0)
+            .collect();
+        let crossings = samples
+            .windows(2)
+            .filter(|w| w[0] <= 0.0 && w[1] > 0.0)
+            .count();
+        let f_est = crossings as f32 * rate / n as f32;
+        assert!(
+            (f_est - 261.63).abs() < 15.0,
+            "expected MIDI 60 fundamental near 261.63 Hz, got {f_est:.1} Hz"
+        );
     }
 }

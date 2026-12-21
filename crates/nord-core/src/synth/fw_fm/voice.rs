@@ -22,20 +22,13 @@ use crate::synth::p_words::{words_of_type, PWords};
 
 /// VERIFIED: SY frame rate `44,444,000 / 1024` (ARM literal `0x47298A58`, `organ/lane_mix.rs`).
 pub const F_SY: f64 = 43_402.343_75;
-/// ASSUMED, re-examined (D305, see `docs/research/fm-banks-1-2.md` s9): the earlier note called
-/// `DM(I2-5)` an "image constant 0.2". The address is in fact `P[-5]` of the same P-block indexing
-/// as `ratio` / `weights` / `gain` (disassembly `0x2485d2: R4 = DM(-5, I2)`, immediately squared
-/// into the `depth()` term), and the committed P-word sweep (`data/synth-p-words.csv`, every type
-/// 0..73 x 5 `(a, b)` variants) has **no row at `p_index = -5` for types 49..53**: unlike
-/// `ratio`/`weights`/`gain`, the FM strip apply never sends this word. Two fresh-boot LLE reads of
-/// `DM(0xC1695)` (`NS4_LLE_DM_DUMP=org2:0xc1695:1`, the stock default program and a synthetic
-/// FM-only program) both read `0x00000000`, not `0.2`. Keeping `0.2` here regardless: with `x = 0`
-/// and the type's ARM word `c` (`depth()`'s additive term) also `0`, every modulation depth of
-/// type 49 collapses to exactly `0` regardless of the table, so changing `wave` stops changing the
-/// audio at all (caught by `select_builds_the_table_of_the_wave` /
-/// `partial_ratio_changes_the_audio` below) — implausible for the panel's main FM Wave knob. The
-/// true value is still open; `0.2` is the value this module has shipped with (every default render
-/// and golden unchanged), not a new measurement.
+/// ASSUMED, corrected address (2026-12-20, `docs/research/lle-synth-fm-wavetable-gaps.md` s3.1):
+/// D305 probed `DM(0xC1695)` (`P[-5]`), which is always `0.0` for types 49..53. Disassembly of
+/// `0x124269` at `0x2485d2` reads `R4 = DM(-5, I2)`, where `I2 = 0xC1F96` (`DM(I2-31) = 0xC1F77`
+/// pos, `DM(I2-29) = 0xC1F79` p0), so `DM(-5, I2)` is `DM(0xC1F91)` (the live Osc Ctrl word). On
+/// `Synth Clarinet` (`FM-H`, cat 0, wave 2), `pno2` reads `DM(0xC1F91) = 0x3e0f74b0` (`0.1401`,
+/// peak `0.4975`) while `DM(0xC1695) = 0.0`. `X_DEFAULT` stays `0.2` for standalone callers until
+/// the live ARM/DSP writer of `DM(0xC1F91)` is traced (defaults unchanged).
 pub const X_DEFAULT: f32 = 0.2;
 /// VERIFIED (pitch stage listing `0x24C4FC`): one semitone in the position word.
 pub const W_PER_SEMITONE: f64 = 16_777_216.0;
