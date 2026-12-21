@@ -163,6 +163,8 @@ mod tests_pass_period;
 #[rustfmt::skip]
 mod tests_fw_fm_golden;
 #[cfg(test)]
+mod tests_boxxx_default;
+#[cfg(test)]
 mod tests_fw_adr_law;
 #[cfg(test)]
 mod tests_fw_ladder_golden;
@@ -385,7 +387,8 @@ pub struct SynthLayer {
     /// at the firmware cutoff position (the linear ramp of the panel knob, [`fw_ladder_law`]) with
     /// the type factor 1.0 instead of the pole matching `from_r` and the fitted 0.8. Strip chain only.
     pub fw_ladder_law: bool,
-    /// Opt-in (default off, `--synth-ladder-rate`): with the ladder law, the section pole of the
+    /// Off in `SynthLayer::new`, on from `FirmwareOptions` since D363 (`--legacy-synth-ladder-rate`
+    /// turns it off; opt-in as `--synth-ladder-rate` before): with the ladder law, the section pole of the
     /// firmware position (`fw_ladder_law::pole_hz_of_position`, in Hz at the stage rate `2F`) is
     /// re-derived for the host rate like the pole-matching path does. Without it the coefficients
     /// written for 86.8 kHz are stepped once per host sample, so the cutoff is `fs / 2F` of the
@@ -396,7 +399,8 @@ pub struct SynthLayer {
     /// (the cutoff the D276 clips were fitted at, 48 kHz), so the render does not depend on the
     /// host sample rate. `fw_ladder_rate` replaces the scale by 1.0 (the exact firmware pole).
     pub fw_ladder_host_rate: bool,
-    /// Opt-in (default off, `--synth-osc-pre-filter`, D340): the oscillator stage constant 0.25
+    /// Off in `SynthLayer::new`, on from `FirmwareOptions` since D363 (`--legacy-synth-osc-pre-filter`
+    /// turns it off; opt-in `--synth-osc-pre-filter`, D340): the oscillator stage constant 0.25
     /// scales the filter input as in the ORG core 2 chain, instead of the filter output. Identical
     /// for a linear filter; the Ladder24 loop saturates, so its ring keeps its own level (0.12 to
     /// 0.2 at the filter output) instead of losing 12 dB (Boxxx kick).
