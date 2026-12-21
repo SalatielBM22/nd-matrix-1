@@ -129,6 +129,11 @@ pub struct FirmwareFx {
     /// which the old `cell_word` capture had shown (the cell is Q16.16 for this id). Only read with
     /// `compressor`. Not in `FX_PORT_NAMES`, not in `ALL`, off by default.
     pub compressor_response: bool,
+    /// Opt-in: the CHOR variation (Mod 2 type 5) runs on 40-bit extended-precision registers
+    /// (`fw_chorus5x`), which the firmware has and the f32 port lacks; null against the live
+    /// oracle -90 dB (f32) to the value in `docs/research/fx-chor5-ext40.md`. Only read with
+    /// `mod2`. Not in `FX_PORT_NAMES`, not in `ALL`, off by default.
+    pub chorus_ext40: bool,
 }
 
 impl Default for FirmwareFx {
@@ -179,6 +184,7 @@ impl FirmwareFx {
         mod_fx_laws: false,
         pump_clock_law: false,
         compressor_response: false,
+        chorus_ext40: false,
     };
 
     /// Every firmware port except the two reverb ports: delay laws and time, compressor, Mod 1,
@@ -213,6 +219,7 @@ impl FirmwareFx {
         mod_fx_laws: false,
         pump_clock_law: false,
         compressor_response: false,
+        chorus_ext40: false,
     };
 }
 

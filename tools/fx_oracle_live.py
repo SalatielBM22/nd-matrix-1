@@ -311,6 +311,8 @@ def family_run(args: argparse.Namespace) -> dict:
         if args.family in ("chor4", "chor5")
         else []
     )
+    if args.ext40:
+        extra.append("--ext40")
     run([args.native, nat_family, str(in_wav), str(nat_wav), *extra])
     res = compare(
         read_wav(ora_wav)[lead:], read_wav(nat_wav)[lead:], FRAME_RATE,
@@ -328,6 +330,11 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--signal", default="burst", choices=["burst", "sine", "noise", "impulse"])
     ap.add_argument("--seconds", type=float, default=1.5)
     ap.add_argument("--lead", type=int, default=3000, help="silent passes before the signal")
+    ap.add_argument(
+        "--ext40",
+        action="store_true",
+        help="native CHOR 5 on the 40-bit register port (FirmwareFx::chorus_ext40)",
+    )
     ap.add_argument("--rate", type=int, default=64)
     ap.add_argument("--amount", type=int, default=64)
     ap.add_argument("--out", default=tempfile.mkdtemp(prefix="fx_live_"))
