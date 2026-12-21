@@ -16,10 +16,10 @@ Make the native core match the firmware and hardware; the LLE is the oracle.
 ## Acceptance Criteria
 - [x] Both behaviours are the default in `FirmwareOptions` (`Default`, `--firmware-all`); `--legacy-all` and the new `--legacy-synth-ladder-rate` / `--legacy-synth-osc-pre-filter` (`ns4`, `program_sweep`) turn them off; tests: `synth/tests_boxxx_default.rs` (default hash equals the old flagged hash, legacy flags restore the old default hash), `render_opts.rs`, `sweep_flags.rs`.
 - [x] The three regressing clips explained with numbers (rate: `leaky_stabs`; constant: `sweep_12db`, `sci_fi_80s`; 5-band score blind to the air band; `sweep_12db` recovers with `--synth-filter-gain`) in [boxxx-default-flip](../docs/research/boxxx-default-flip.md).
-- [x] Guard re-run after the last edit: 17 clips (5-band mean 3.397 to 3.481, fails the letter of D22; 6-band 4.640 to 4.352), 384 programs (no NaN/Inf/new silence/peak above 1.0).
+- [x] Guard re-run after the last edit: 17 clips (5-band mean 3.397 to 3.630 with the AG clips measured through `--ag-extra`, fails the letter of D22; 6-band 4.640 to 4.560), 384 programs (no NaN/Inf/new silence/peak above 1.0).
 - [x] Boot recall compared with the LLE (PR 997 binary): the core layer A has the sub content, no core change needed.
 - [x] D363, spec `synth-engine.md`, ROADMAP, listening set `C:\tmp\boxxx-default-listen`.
-- [ ] Owner / main session confirms the D22 exception (5-band mean +0.083) when merging.
+- [ ] Owner / main session confirms the D22 exception (5-band mean +0.233; `ag_zap_saw` is a fourth losing clip) when merging.
 
 ## Out of Scope
 Refitting the P rows (needs a hardware recording); changing `SCORE_BANDS`; the LLE boot-recall default (PR 997).

@@ -97,3 +97,22 @@ fn the_legacy_flags_restore_the_old_default_render() {
         layer_hash(false, true)
     );
 }
+
+/// `--legacy-synth-ladder-step` is the pre-D337 stepping: it has to win over the D363 exact pole
+/// (which ignores `fw_ladder_host_rate`), so the render is the layer with both ladder switches off
+/// and only the oscillator constant still ahead of the filter.
+#[test]
+fn legacy_ladder_step_wins_over_the_exact_pole_default() {
+    let mut s = SynthLayer::new(48_000.0);
+    configure_boxxx(&mut s);
+    s.fw_ladder_rate = false;
+    s.fw_ladder_host_rate = false;
+    s.fw_osc_pre_filter = true;
+    let pre_d337 = render_hash(&mut s);
+    assert_eq!(engine_hash(&["--legacy-synth-ladder-step"]), pre_d337);
+    assert_ne!(
+        pre_d337,
+        engine_hash(&[]),
+        "the flag must change the default render"
+    );
+}

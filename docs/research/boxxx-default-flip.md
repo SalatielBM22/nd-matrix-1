@@ -1,16 +1,16 @@
 # Boxxx fix as the default: D22 re-run, the three regressing clips, boot recall (D363)
 
 - **Checked:** 2026-12-21
-- **Sources:** `main` at `944c6fb37` plus this branch (binary built with `cargo +1.100.0`, `CARGO_TARGET_DIR=target/ci1100`); `tools/synth_validate.py` (17 clips, variant `strip+st+tbl`, Part A 4K video `_zksT69H30c`, three Audible Genius lesson clips extracted with `ffmpeg -ac 2 -ar 48000`); `program_sweep` over the 384 factory programs; `lle_engine_run` of PR 997 (binary of branch `agy/lle-synth-boot-recall`, read only, run on the local `llesy-noarpA` world); numbers in [boxxx_default_flip.json](data/boxxx_default_flip.json). Parents: [boxxx-kick-osc-pre-filter](boxxx-kick-osc-pre-filter.md), [boxxx-ladder-rate-default](boxxx-ladder-rate-default.md), [lle-boot-recall-ports](lle-boot-recall-ports.md) (PR 997).
+- **Sources:** `main` at `944c6fb37` plus this branch (binary built with `cargo +1.100.0`, `CARGO_TARGET_DIR=target/ci1100`); `tools/synth_validate.py` (17 clips, variant `strip+st+tbl`, Part A 4K video `_zksT69H30c`, six Audible Genius lesson clips cut from three lesson videos, extracted with `ffmpeg -ac 2 -ar 48000`, rendered by `ag_synth` with `ladder_rate=1 osc_pre_filter=1` through `synth_validate.py --ag-extra`, section 2b); `program_sweep` over the 384 factory programs; `lle_engine_run` of PR 997 (binary of branch `agy/lle-synth-boot-recall`, read only, run on the local `llesy-noarpA` world); numbers in [boxxx_default_flip.json](data/boxxx_default_flip.json). Parents: [boxxx-kick-osc-pre-filter](boxxx-kick-osc-pre-filter.md), [boxxx-ladder-rate-default](boxxx-ladder-rate-default.md), [lle-boot-recall-ports](lle-boot-recall-ports.md) (PR 997).
 - **Question:** the owner chose the Boxxx fix (exact Ladder24 pole, 0.25 oscillator constant ahead of the filter) after listening. Why do `sci_fi_80s`, `leaky_stabs` and `sweep_12db` regress under the D22 guard: a real error of the flagged path, or the metric? Does the core lack the low-frequency content that the LLE boot recall produces?
 
 ## 1. Short answer
 
 | # | Finding | Tag |
 |---|---|---|
-| 1 | Guard, one build, `strip+st+tbl`, flags via `--extra`: 17-clip 5-band mean **3.397 to 3.481 (+0.083, worse)**. By the letter of D22 the guard fails. Five clips move: `sci_fi_80s` 1.35 to 1.86, `leaky_stabs` 0.69 to 1.53, `sweep_12db` 1.50 to 1.72, `filter_bank` 3.00 to 2.97, `phat_3osc` 2.67 to 2.54. The other 12 are identical | EMPIRICAL |
+| 1 | Guard, one build, `strip+st+tbl`, flags via `--extra` (Part A) and `--ag-extra` (AG): 17-clip 5-band mean **3.397 to 3.630 (+0.233, worse)**. By the letter of D22 the guard fails. Six clips move: `sci_fi_80s` 1.35 to 1.86, `leaky_stabs` 0.69 to 1.53, `sweep_12db` 1.50 to 1.72, `ag_zap_saw` 6.59 to 9.14, `filter_bank` 3.00 to 2.97, `phat_3osc` 2.67 to 2.54. The other 11 are identical. A first run measured the six AG clips without the switches (`ag_synth` could not set them), which gave +0.083; that number is withdrawn (section 2b) | EMPIRICAL |
 | 2 | Attribution by ablation: **the rate alone** costs `leaky_stabs` (0.69 to 1.53); **the constant alone** costs `sweep_12db` (1.50 to 1.72) and `sci_fi_80s` (1.35 to 2.53, the rate pulls it back to 1.86). No clip is hurt by both | EMPIRICAL |
-| 3 | The score (`emu_vs_hw.SCORE_BANDS`) leaves out the 8 to 20 kHz band. In that band the default is 14 to 26 dB under the hardware on the Ladder clips and the fix closes most of it: `sci_fi_80s` -23.4 to -4.7 dB, `leaky_stabs` -14.4 to -4.5, `phat_3osc` -14.6 to -5.9, `sweep_12db` -26.0 to -27.0 (no help). With the air band in, the 17-clip mean is **4.640 to 4.352 (better by 0.288)**; `sci_fi_80s` 5.02 to 2.34, `leaky_stabs` 2.97 to 2.02, `phat_3osc` 4.65 to 3.10, `sweep_12db` 5.59 to 5.93 | EMPIRICAL |
+| 3 | The score (`emu_vs_hw.SCORE_BANDS`) leaves out the 8 to 20 kHz band. In that band the default is 14 to 26 dB under the hardware on the Ladder clips and the fix closes most of it: `sci_fi_80s` -23.4 to -4.7 dB, `leaky_stabs` -14.4 to -4.5, `phat_3osc` -14.6 to -5.9, `sweep_12db` -26.0 to -27.0 (no help). With the air band in, the 17-clip mean is **4.640 to 4.560 (better by only 0.080; `ag_zap_saw` air -6.4 to -14.8 dB costs 0.21 of the earlier 0.288)**; `sci_fi_80s` 5.02 to 2.34, `leaky_stabs` 2.97 to 2.02, `phat_3osc` 4.65 to 3.10, `sweep_12db` 5.59 to 5.93 | EMPIRICAL |
 | 4 | `sci_fi_80s` and `leaky_stabs` are a metric blind spot, not a defect of the flagged path: the five scored bands move by 0.5 to 0.8 dB while an unscored band moves by 10 to 19 dB toward the hardware. The rate also makes `leaky_stabs` 2 to 3 dB brighter at 1.5 to 8 kHz, the known second error of [boxxx-ladder-rate-default](boxxx-ladder-rate-default.md) s1 to s4 (a fit of the D83 noise row at the 0.553 pole), not a pole error | EMPIRICAL |
 | 5 | **`sweep_12db` is a real regression of the flagged path** (A:57, LP12, no ladder; its 6-band score also worsens 5.59 to 5.93 and the air band does not help). The constant lowers the drive of the stage filter by 12 dB, the clip gets darker (presence -1.8 to -3.3, brilliance -2.3 to -4.0) and 1.4 dB louder; the P rows were fitted with the constant after the filter. A level term restores it: `--synth-filter-gain` gives 1.51 (presence -2.8, brilliance -3.4). It looks like a fit-compensation of the P rows rather than a shape error, but that is not proven; no fix is landed without hardware evidence for a row (follow-up: refit its P row with a hardware recording) | EMPIRICAL |
 | 6 | Oracle corrections on top of the new default do not help the three clips: noise row oracle `leaky_stabs` 2.67; `--synth-fw-adr-law` 1.93 / 2.35 / 2.96; `--synth-fw-env-law` 1.66 / 1.68 / 2.10 (`sci_fi_80s` / `leaky_stabs` / `sweep_12db`) | EMPIRICAL |
@@ -34,6 +34,17 @@ Columns: score / presence / brilliance / RMS (dB, emulator minus hardware, relat
 
 Air band (8 to 20 kHz, emulator minus hardware, relative): `sci_fi_80s` -23.4 to -4.7, `leaky_stabs` -14.4 to -4.5, `sweep_12db` -26.0 to -27.0. `--synth-p oracle` appended through `--extra` reproduced the new default exactly (the variant's own `--synth-p table` wins), so it is not a result.
 
+## 2b. The AG clips (CodeRabbit finding, fixed)
+
+`ag_synth` builds a bare `SynthLayer` and had no key for the two switches, so the first guard run rendered the six AG clips (`ag_blip_saw`, `ag_blip_square`, `ag_zap_saw`, `ag_supersaw_0/3/10`) with both off on the new side too. Now `ag_synth` reads `ladder_rate=1` and `osc_pre_filter=1` (default off, older records unchanged) and `synth_validate.py run --ag-extra key=value` passes them. Same build, same windows (`strip+st+tbl`, `--only` the six AG clips):
+
+| AG clip | before | both on | what it measures |
+|---|---|---|---|
+| `ag_blip_saw`, `ag_blip_square`, `ag_supersaw_0/3/10` | 5.31 / 3.29 / 6.07 / 5.56 / 4.93 | identical | no stage filter in play (filter off or the layer path does not read the switches) |
+| `ag_zap_saw` (Pure Saw, LP24 415 Hz, Res 1.0, Env Amt 7.7) | **6.59** | **9.14** | LP24 stage filter: presence +1.7 to -2.8, brilliance -2.9 to -11.3, air -6.4 to -14.8, RMS -1.6 to +6.9 dB |
+
+`ag_zap_saw` is a fourth real regression, the same kind as `sweep_12db`: the constant lowers the drive of a non-ladder stage filter by 12 dB and the clip gets darker and louder. Not tested with `--synth-filter-gain` (no `ag_synth` key); the same P-row refit follow-up applies. Mean over the 11 Part A clips alone: 2.364 to 2.492 (+0.128); over the six AG clips: 5.292 to 5.717.
+
 ## 3. Boot recall against the core
 
 `ns4 convert` of `Program/Bank A/Boxxx.ns4p` with `section_enable_i = 1`, layers B and C off, layer A arp off; `ns4 render-patch --notes 43 --velocity 100 --hold 8000 --frames 12000`. The LLE side is `lle_engine_run --dir llesy-noarpA --ticks 6000 --note-on 1500:43:100 --note-off 5500:43 --volume 127 --synth-tap`, with and without `--keep-boot-ports`. Hann FFT of the whole file.
@@ -50,7 +61,7 @@ Air band (8 to 20 kHz, emulator minus hardware, relative): `sci_fi_80s` -23.4 to
 ## Implications
 
 - The two switches are the default: the structure is VERIFIED, the regression is explained (rate and `leaky_stabs`: a row fitted at the wrong pole; constant and `sweep_12db`: rows fitted at the wrong drive; the 5-band score cannot see the air band that the fix improves by 10 to 19 dB).
-- The D22 mean by the letter fails by 0.083; this is recorded as an exception in D363 under the owner's approval after listening.
+- The D22 mean by the letter fails by 0.233 (four clips lose: `sci_fi_80s`, `leaky_stabs`, `sweep_12db`, `ag_zap_saw`); this is recorded as an exception in D363 under the owner's approval after listening.
 - Boot recall needs no core change.
 
 ## Follow-ups
