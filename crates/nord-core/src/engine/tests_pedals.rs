@@ -179,7 +179,7 @@ fn pitch_stick_bends_synth_by_range_and_aux_always() {
     e.pedals.pstick[LayerId::SynthA as usize] = true;
     e.refresh_pedal_routing();
     assert!((e.synth_a.bend_cents - 200.0).abs() < 0.1);
-    e.pedals.pstick_range[LayerId::SynthA as usize] = 12;
+    e.pedals.pstick_range[LayerId::SynthA as usize] = 12i8;
     bend(&mut e, 0, 0);
     assert!((e.synth_a.bend_cents + 1200.0).abs() < 1e-3);
     bend(&mut e, 0, 8192);

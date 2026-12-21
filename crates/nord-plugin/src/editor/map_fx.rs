@@ -91,6 +91,13 @@ fn map_sharing(sh: &FxSharing, out: &mut Vec<W>) {
     }
 }
 
+/// Upper end of the `mod1_rate` host parameter (`fx_selectors.rs`, `rate("Mod 1 Rate", 4.0, 20.0)`).
+///
+/// VERIFIED: the range of the shipped parameter, `mod1_rate_hz: rate("Mod 1 Rate", 4.0, 20.0)`,
+/// pinned by `param-ids.snapshot` and the test `an_audio_rate_mod1_value_leaves_the_lfo_rate_parameter_alone`;
+/// it is a routing bound (above it a value cannot be an LFO rate), not a measured law.
+const MOD1_RATE_LFO_MAX_HZ: f32 = 20.0;
+
 pub(super) fn map_fx(e: &FxEdit, out: &mut Vec<W>) {
     let mut push = |slot: u8, family: &'static str, plain: Option<f32>| {
         if let Some(plain) = plain {
@@ -101,7 +108,16 @@ pub(super) fn map_fx(e: &FxEdit, out: &mut Vec<W>) {
     };
     match *e {
         FxEdit::Float { slot, param, value } => {
-            push(slot, fx_float_family(param), Some(value));
+            // The Ring Mod pitch lives in its own host parameter, the engine reads the one that
+            // belongs to the layer's type (`fx_selectors.rs`). An audio-rate value is a Ring Mod
+            // pitch: it must not reach `mod1_rate` (0.1..20 Hz), which would clamp to 20 Hz and
+            // replace the LFO rate a host-driven switch to Tremolo or AutoPan falls back on.
+            if param != FxFloat::Mod1Rate || value <= MOD1_RATE_LFO_MAX_HZ {
+                push(slot, fx_float_family(param), Some(value));
+            }
+            if param == FxFloat::Mod1Rate {
+                push(slot, "fxsel_mod1_carrier", Some(value));
+            }
         }
         FxEdit::Flag { slot, param, on } => push(slot, fx_flag_family(param), Some(flag(on))),
         FxEdit::Mod1Type { slot, kind } => {
@@ -142,6 +158,39 @@ pub(super) fn map_fx(e: &FxEdit, out: &mut Vec<W>) {
 mod tests {
     use super::*;
     use nord_core::fx::Mod1Type;
+
+    fn rate_writes(value: f32) -> Vec<W> {
+        let mut v = Vec::new();
+        map_fx(
+            &FxEdit::Float {
+                slot: 5,
+                param: FxFloat::Mod1Rate,
+                value,
+            },
+            &mut v,
+        );
+        v
+    }
+
+    #[test]
+    fn a_low_mod1_rate_writes_the_rate_and_the_ring_mod_carrier_parameter() {
+        assert_eq!(
+            rate_writes(4.0),
+            vec![
+                W::layer("fxsel_mod1_rate", 7, 4.0),
+                W::layer("fxsel_mod1_carrier", 7, 4.0)
+            ]
+        );
+    }
+
+    #[test]
+    fn an_audio_rate_mod1_value_leaves_the_lfo_rate_parameter_alone() {
+        assert_eq!(
+            rate_writes(880.0),
+            vec![W::layer("fxsel_mod1_carrier", 7, 880.0)],
+            "a host switch to Tremolo keeps its previous LFO rate"
+        );
+    }
 
     #[test]
     fn fx_slot_zero_writes_both_organ_chains_and_slots_follow_chain_of_slot() {

@@ -31,6 +31,35 @@ impl Core {
         }
     }
 
+    /// Starts (or stops, clearing the set) recording which window addresses the core reads.
+    /// Needs [`Core::set_window_log`] for the range. Default off.
+    pub fn set_window_read_log(&mut self, on: bool) {
+        self.window_reads = on.then(Default::default);
+    }
+
+    /// Records a read at `addr` when read logging is on and the address lies in the window.
+    pub(super) fn log_window_read(&mut self, addr: u32) {
+        if let (Some(set), Some(r)) = (&mut self.window_reads, &self.window) {
+            if r.contains(&addr) {
+                set.insert(addr);
+            }
+        }
+    }
+
+    /// Window addresses read so far, ascending (empty when read logging is off).
+    pub fn window_read_addrs(&self) -> Vec<u32> {
+        self.window_reads
+            .as_ref()
+            .map(|s| s.iter().copied().collect())
+            .unwrap_or_default()
+    }
+
+    /// Stores `value` at a window address without logging it as a write (the mirrored value of the
+    /// other core's word, seen by the next read).
+    pub fn set_window_word(&mut self, addr: u32, value: u32) {
+        self.device.insert(addr, value);
+    }
+
     /// Moves the logged `(addr, value)` writes since the last call out, in write order.
     pub fn take_window_writes(&mut self) -> Vec<(u32, u32)> {
         std::mem::take(&mut self.window_log)
@@ -40,6 +69,21 @@ impl Core {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_are_logged_only_when_asked_and_a_mirrored_word_is_not_a_write() {
+        let mut c = Core::new(&[]);
+        c.set_window_log(Some(0x0A20_0000..0x0A30_0000));
+        let _ = c.dm_read(0x0A2C_00C8);
+        assert!(c.window_read_addrs().is_empty(), "off by default");
+        c.set_window_read_log(true);
+        let _ = c.dm_read(0x0A2C_00C8);
+        let _ = c.dm_read(0x0804_0000);
+        assert_eq!(c.window_read_addrs(), vec![0x0A2C_00C8]);
+        c.set_window_word(0x0A2C_00C8, 77);
+        assert_eq!(c.dm_read(0x0A2C_00C8), Ok(77));
+        assert!(c.take_window_writes().is_empty());
+    }
 
     #[test]
     fn writes_in_the_window_are_logged_in_order_and_others_are_not() {

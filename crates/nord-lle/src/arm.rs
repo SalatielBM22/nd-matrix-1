@@ -194,11 +194,25 @@ impl Arm0 {
     }
 
     /// [`Arm0::boot`] with `setup` run on the machine after the system is prepared and before the
-    /// boot runs (attach a device the boot code probes, e.g. the sample flash).
+    /// boot runs (attach a device the boot code probes, e.g. the sample flash). Independent of
+    /// `NS4_LLE_BOOT_PORTS`: default callers never capture real-port writes during boot.
     pub fn boot_with(
         code: &[u8],
         sram: &[u8],
         eeprom: Option<&[u8]>,
+        setup: impl FnOnce(&mut Machine),
+    ) -> Result<Self, String> {
+        Self::boot_with_options(code, sram, eeprom, false, setup)
+    }
+
+    /// [`Arm0::boot_with`] with explicit control over capturing real EMIFA DSP port writes
+    /// during boot recall (`keep_boot_ports = true` enables `SysBus::capture_real_ports` before
+    /// `boot_system`).
+    pub fn boot_with_options(
+        code: &[u8],
+        sram: &[u8],
+        eeprom: Option<&[u8]>,
+        keep_boot_ports: bool,
         setup: impl FnOnce(&mut Machine),
     ) -> Result<Self, String> {
         let mut m = Machine::new();
@@ -207,6 +221,18 @@ impl Arm0 {
         setup(&mut m);
         if let (Some(e), Some(i2c)) = (eeprom, m.bus.i2c.as_mut()) {
             i2c.load_image(e);
+        }
+        Self::boot_machine_with_options(m, keep_boot_ports)
+    }
+
+    /// Runs `boot_system` on a prepared [`Machine`] and optionally enables
+    /// `SysBus::capture_real_ports` before boot so recalled DSP words stay in `SysBus::messages`.
+    pub fn boot_machine_with_options(
+        mut m: Machine,
+        keep_boot_ports: bool,
+    ) -> Result<Self, String> {
+        if keep_boot_ports {
+            m.bus.capture_real_ports();
         }
         let mut idle = IdleStats::default();
         let (n, _, stop) = m.boot_system(BOOT_BUDGET, &mut idle);

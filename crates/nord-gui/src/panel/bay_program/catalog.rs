@@ -11,8 +11,13 @@ pub enum LoadRequest {
     Program(String),
     /// A `.npno` entry into Piano A (`slot_b = false`) or B.
     Piano { entry: String, slot_b: bool },
-    /// A `.nsmp4` entry into Synth layer `0..3`.
-    Sample { entry: String, layer: usize },
+    /// A `.nsmp4` entry into Synth layer `0..3`. A normal load brings the sample's own preset
+    /// (manual p.29); `keep_edits` (Waveform held while turning the dial) swaps the audio only.
+    Sample {
+        entry: String,
+        layer: usize,
+        keep_edits: bool,
+    },
     /// A Preset Library entry (archive path, or the virtual path of a stored preset) into its
     /// section, or into the layer `single`.
     Preset {

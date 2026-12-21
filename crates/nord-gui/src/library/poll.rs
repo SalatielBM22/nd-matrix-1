@@ -36,9 +36,17 @@ impl BackupLibraryState {
                     self.piano_slot_b = slot_b;
                     self.request_piano_entry(&entry);
                 }
-                LoadRequest::Sample { entry, layer } => {
+                LoadRequest::Sample {
+                    entry,
+                    layer,
+                    keep_edits,
+                } => {
                     self.synth_layer_idx = layer.min(2);
-                    self.request_sample_entry(&entry);
+                    if keep_edits {
+                        self.request_sample_entry_keep_edits(&entry);
+                    } else {
+                        self.request_sample_entry(&entry);
+                    }
                 }
                 LoadRequest::Preset {
                     section,
@@ -131,12 +139,44 @@ impl BackupLibraryState {
                     layer_idx,
                     sound,
                     from_program,
+                    ticket,
+                    apply_preset,
                 } => {
+                    if ticket != self.sample_ticket[layer_idx.min(2)]
+                        || ticket < panel.program_ui.recall_seq
+                    {
+                        // A newer load of this layer, a program or a Synth preset superseded this
+                        // request while it decoded: install nothing (the audio and its preset
+                        // belong together, newest request wins). The sound is not cached either:
+                        // the cache key has no source, so a decode of a backup that was closed in
+                        // the meantime must not answer a later request.
+                        continue;
+                    }
                     if from_program {
                         panel.program_ui.mark_clean(); // follows a program load
                     }
                     let sound_name = sound.name.clone();
                     let zones = sound.zones.len();
+                    if apply_preset && self.apply_sample_presets {
+                        // Normal load (manual p.29): the sample's own preset goes into the layer.
+                        panel
+                            .synth_ui
+                            .apply_sample_preset(layer_idx, sound.style.as_ref());
+                        for e in panel.synth_ui.take_edits() {
+                            audio.send_command(AudioCommand::Synth(e));
+                        }
+                        if layer_idx == 0 {
+                            // The modern UI reads layer A from the older panel fields (cutoff,
+                            // envelope), which only the physical bay re-exports: mirror them.
+                            let l = &panel.synth_ui.layers[0];
+                            panel.synth_cutoff = l.cutoff_hz;
+                            panel.synth_resonance = l.resonance;
+                            panel.synth_drive = l.drive_value();
+                            panel.synth_attack = l.amp_env.attack;
+                            panel.synth_decay = l.amp_env.decay;
+                            panel.synth_release = l.amp_env.release;
+                        }
+                    }
                     if let Some(prev) = self.sample_cache.insert(key, Arc::clone(&sound)) {
                         self.retired_samples.push(prev);
                     }
@@ -347,5 +387,322 @@ mod tests {
         ));
         lib.poll_results(&mut panel, &audio);
         assert_eq!(panel.piano_cat, PianoCategory::Clav);
+    }
+
+    fn styled_sound() -> Arc<nord_core::synth::SynthSampleSound> {
+        let mut sound = nord_core::synth::SynthSampleSound::new_synthetic(
+            "S", 60, &[0.0; 8], 48_000.0, None, 0,
+        );
+        sound.style = Some(nord_core::cbin::SampleStyle {
+            amp_velocity: 1,
+            release_knob: 23,
+            vibrato_rate_raw: 43,
+        });
+        Arc::new(sound)
+    }
+
+    fn sample_commands(keep_edits: bool) -> Vec<AudioCommand> {
+        let mut lib = BackupLibraryState::new();
+        lib.sample_cache
+            .insert("Samp Lib/S.nsmp4".into(), styled_sound());
+        let (audio, rx) = AudioHandle::new();
+        let mut panel = Stage4PanelState::default();
+        panel.program_ui.requests.push(LoadRequest::Sample {
+            entry: "Samp Lib/S.nsmp4".into(),
+            layer: 1,
+            keep_edits,
+        });
+        lib.sync_program_panel(&mut panel, &audio);
+        lib.poll_results(&mut panel, &audio);
+        std::iter::from_fn(|| rx.try_recv().ok()).collect()
+    }
+
+    #[test]
+    fn a_normal_sample_load_writes_the_samples_own_preset_into_its_layer() {
+        use crate::audio::{SynthEdit, SynthParam, SynthTarget};
+        let cmds = sample_commands(false);
+        let has = |p: SynthParam| {
+            cmds.iter().any(|c| {
+                matches!(c, AudioCommand::Synth(SynthEdit::Param(SynthTarget::Layer(1), q)) if *q == p)
+            })
+        };
+        assert!(has(SynthParam::AmpRelease(0.05)), "release knob 23 = 50 ms");
+        assert!(has(SynthParam::AmpVelocity(1.0 / 3.0)));
+        assert!(has(SynthParam::LfoAmount(0.0)));
+        assert!(cmds
+            .iter()
+            .any(|c| matches!(c, AudioCommand::LoadSynthSample { layer_idx: 1, .. })));
+    }
+
+    #[test]
+    fn a_normal_load_of_layer_a_mirrors_the_preset_into_the_fields_the_modern_ui_reads() {
+        let mut lib = BackupLibraryState::new();
+        lib.sample_cache
+            .insert("Samp Lib/S.nsmp4".into(), styled_sound());
+        let (audio, _rx) = AudioHandle::new();
+        let mut panel = Stage4PanelState {
+            synth_cutoff: 600.0,
+            synth_release: 9.0,
+            ..Default::default()
+        };
+        panel.program_ui.requests.push(LoadRequest::Sample {
+            entry: "Samp Lib/S.nsmp4".into(),
+            layer: 0,
+            keep_edits: false,
+        });
+        lib.sync_program_panel(&mut panel, &audio);
+        lib.poll_results(&mut panel, &audio);
+        assert_eq!(panel.synth_cutoff, 15_000.0, "filter wide open");
+        assert_eq!(panel.synth_release, 0.05, "release knob 23");
+        assert_eq!(panel.synth_attack, 0.0005);
+    }
+
+    #[test]
+    fn a_sample_request_after_a_stored_recall_keeps_its_preset() {
+        let mut lib = BackupLibraryState::new();
+        lib.sample_cache
+            .insert("Samp Lib/S.nsmp4".into(), styled_sound());
+        let (audio, rx) = AudioHandle::new();
+        let mut panel = Stage4PanelState::default();
+        panel
+            .program_ui
+            .select_loc(crate::panel::bay_program::store::ProgLoc::from_index(5));
+        // the sample request follows the recall and is queued before the next poll
+        lib.request_sample_entry("Samp Lib/S.nsmp4");
+        lib.poll_results(&mut panel, &audio);
+        let cmds: Vec<_> = std::iter::from_fn(|| rx.try_recv().ok()).collect();
+        assert!(
+            cmds.iter()
+                .any(|c| matches!(c, AudioCommand::LoadSynthSample { .. })),
+            "the newer sample installs: {cmds:?}"
+        );
+    }
+
+    #[test]
+    fn a_stored_program_recall_supersedes_a_sample_decode_in_flight() {
+        let mut lib = BackupLibraryState::new();
+        lib.sample_cache
+            .insert("Samp Lib/S.nsmp4".into(), styled_sound());
+        let (audio, rx) = AudioHandle::new();
+        let mut panel = Stage4PanelState::default();
+        lib.request_sample_entry("Samp Lib/S.nsmp4");
+        // a stored program is recalled (no `load_program_entry`) before the outcome is polled
+        panel
+            .program_ui
+            .select_loc(crate::panel::bay_program::store::ProgLoc::from_index(5));
+        lib.poll_results(&mut panel, &audio);
+        let cmds: Vec<_> = std::iter::from_fn(|| rx.try_recv().ok()).collect();
+        assert!(
+            !cmds
+                .iter()
+                .any(|c| matches!(c, AudioCommand::LoadSynthSample { .. })),
+            "the recall superseded the decode: {cmds:?}"
+        );
+    }
+
+    #[test]
+    fn a_program_load_after_a_normal_sample_request_stops_its_preset_from_landing() {
+        use crate::audio::{SynthEdit, SynthParam, SynthTarget};
+        let mut lib = BackupLibraryState::new();
+        lib.sample_cache
+            .insert("Samp Lib/S.nsmp4".into(), styled_sound());
+        let (audio, rx) = AudioHandle::new();
+        let mut panel = Stage4PanelState::default();
+        // the decode of a normal load is queued (cached: the outcome is already in the channel)
+        lib.request_sample_entry("Samp Lib/S.nsmp4");
+        // a program load starts before the outcome is polled
+        lib.invalidate_sample_presets();
+        lib.poll_results(&mut panel, &audio);
+        let cmds: Vec<_> = std::iter::from_fn(|| rx.try_recv().ok()).collect();
+        assert!(
+            !cmds
+                .iter()
+                .any(|c| matches!(c, AudioCommand::LoadSynthSample { .. })),
+            "the superseded request installs nothing: {cmds:?}"
+        );
+        assert!(
+            !cmds.iter().any(|c| matches!(
+                c,
+                AudioCommand::Synth(SynthEdit::Param(
+                    SynthTarget::Layer(0),
+                    SynthParam::AmpRelease(_)
+                ))
+            )),
+            "the superseded preset must not overwrite the program: {cmds:?}"
+        );
+    }
+
+    fn dropped_program_bytes() -> Vec<u8> {
+        nord_core::cbin::ProgramDecoded::default()
+            .to_cbin_file(0, 0)
+            .unwrap()
+            .to_bytes()
+    }
+
+    /// Commands after polling the two outcomes of a dropped `.ns4p` file and a cached normal
+    /// sample load, requested in the given order.
+    fn dropped_program_and_sample(sample_first: bool) -> Vec<AudioCommand> {
+        let mut lib = BackupLibraryState::new();
+        lib.sample_cache
+            .insert("Samp Lib/S.nsmp4".into(), styled_sound());
+        let (audio, rx) = AudioHandle::new();
+        let mut panel = Stage4PanelState::default();
+        if sample_first {
+            lib.request_sample_entry("Samp Lib/S.nsmp4");
+            lib.load_dropped_bytes("Dropped.ns4p", &dropped_program_bytes());
+        } else {
+            lib.load_dropped_bytes("Dropped.ns4p", &dropped_program_bytes());
+            lib.request_sample_entry("Samp Lib/S.nsmp4");
+        }
+        lib.poll_results(&mut panel, &audio);
+        std::iter::from_fn(|| rx.try_recv().ok()).collect()
+    }
+
+    fn has_preset_edit(cmds: &[AudioCommand]) -> bool {
+        use crate::audio::{SynthEdit, SynthParam, SynthTarget};
+        cmds.iter().any(|c| {
+            matches!(
+                c,
+                AudioCommand::Synth(SynthEdit::Param(
+                    SynthTarget::Layer(0),
+                    SynthParam::AmpRelease(_)
+                ))
+            )
+        })
+    }
+
+    #[test]
+    fn a_dropped_program_queued_after_a_normal_sample_request_wins() {
+        let cmds = dropped_program_and_sample(true);
+        assert!(cmds
+            .iter()
+            .any(|c| matches!(c, AudioCommand::LoadProgram(_))));
+        assert!(
+            !has_preset_edit(&cmds),
+            "the older sample preset must not overwrite the program: {cmds:?}"
+        );
+    }
+
+    #[test]
+    fn a_normal_sample_request_after_a_dropped_program_still_brings_its_preset() {
+        let cmds = dropped_program_and_sample(false);
+        assert!(cmds
+            .iter()
+            .any(|c| matches!(c, AudioCommand::LoadProgram(_))));
+        assert!(
+            has_preset_edit(&cmds),
+            "the later request keeps its preset (request order): {cmds:?}"
+        );
+    }
+
+    #[test]
+    fn a_keep_edits_load_after_a_normal_request_stops_the_older_preset() {
+        use crate::audio::{SynthEdit, SynthParam, SynthTarget};
+        let mut lib = BackupLibraryState::new();
+        lib.sample_cache
+            .insert("Samp Lib/S.nsmp4".into(), styled_sound());
+        let (audio, rx) = AudioHandle::new();
+        let mut panel = Stage4PanelState::default();
+        lib.request_sample_entry("Samp Lib/S.nsmp4");
+        lib.request_sample_entry_keep_edits("Samp Lib/S.nsmp4");
+        lib.poll_results(&mut panel, &audio);
+        let cmds: Vec<_> = std::iter::from_fn(|| rx.try_recv().ok()).collect();
+        assert_eq!(
+            cmds.iter()
+                .filter(|c| matches!(c, AudioCommand::LoadSynthSample { .. }))
+                .count(),
+            1,
+            "only the newest request (KEEP EDITS) installs its audio"
+        );
+        assert!(
+            !cmds.iter().any(|c| matches!(
+                c,
+                AudioCommand::Synth(SynthEdit::Param(
+                    SynthTarget::Layer(0),
+                    SynthParam::AmpRelease(_)
+                ))
+            )),
+            "KEEP EDITS superseded the normal load: {cmds:?}"
+        );
+    }
+
+    #[test]
+    fn two_requests_of_a_layer_finishing_out_of_order_install_only_the_newest() {
+        let mut lib = BackupLibraryState::new();
+        let (audio, rx) = AudioHandle::new();
+        let mut panel = Stage4PanelState::default();
+        let newest = styled_sound();
+        let mut older = nord_core::synth::SynthSampleSound::new_synthetic(
+            "Old", 60, &[0.0; 8], 48_000.0, None, 0,
+        );
+        older.style = None;
+        // two uncached decodes of layer 0: the later request finishes first, the earlier one after
+        let t_old = lib.next_sample_ticket(0);
+        let t_new = lib.next_sample_ticket(0);
+        let outcome = |name: &str, sound, ticket| LibraryLoadOutcome::SynthSample {
+            key: name.into(),
+            layer_idx: 0,
+            sound,
+            from_program: false,
+            ticket,
+            apply_preset: true,
+        };
+        let _ = lib
+            .result_tx
+            .send(outcome("new", Arc::clone(&newest), t_new));
+        let _ = lib.result_tx.send(outcome("old", Arc::new(older), t_old));
+        lib.poll_results(&mut panel, &audio);
+        let loads: Vec<_> = std::iter::from_fn(|| rx.try_recv().ok())
+            .filter_map(|c| match c {
+                AudioCommand::LoadSynthSample { sound: Some(s), .. } => Some(s.name.clone()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            loads,
+            ["S"],
+            "the stale older decode installs nothing: {loads:?}"
+        );
+        assert!(
+            !lib.sample_cache.contains_key("old"),
+            "a superseded decode is not cached either"
+        );
+    }
+
+    #[test]
+    fn with_sample_presets_switched_off_a_normal_load_installs_the_audio_only() {
+        let mut lib = BackupLibraryState::new();
+        lib.apply_sample_presets = false;
+        lib.sample_cache
+            .insert("Samp Lib/S.nsmp4".into(), styled_sound());
+        let (audio, rx) = AudioHandle::new();
+        let mut panel = Stage4PanelState::default();
+        panel.program_ui.requests.push(LoadRequest::Sample {
+            entry: "Samp Lib/S.nsmp4".into(),
+            layer: 1,
+            keep_edits: false,
+        });
+        lib.sync_program_panel(&mut panel, &audio);
+        lib.poll_results(&mut panel, &audio);
+        let cmds: Vec<_> = std::iter::from_fn(|| rx.try_recv().ok()).collect();
+        assert!(cmds
+            .iter()
+            .any(|c| matches!(c, AudioCommand::LoadSynthSample { layer_idx: 1, .. })));
+        assert!(
+            !cmds.iter().any(|c| matches!(c, AudioCommand::Synth(_))),
+            "the plugin owns the layer's values: {cmds:?}"
+        );
+    }
+
+    #[test]
+    fn keep_edits_loads_the_audio_and_nothing_else() {
+        let cmds = sample_commands(true);
+        assert!(cmds
+            .iter()
+            .any(|c| matches!(c, AudioCommand::LoadSynthSample { layer_idx: 1, .. })));
+        assert!(
+            !cmds.iter().any(|c| matches!(c, AudioCommand::Synth(_))),
+            "no preset edits: {cmds:?}"
+        );
     }
 }

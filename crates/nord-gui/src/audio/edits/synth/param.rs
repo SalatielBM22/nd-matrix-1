@@ -44,6 +44,9 @@ pub enum SynthParam {
     OscEnvToPitch(bool),
     OscEnvVelocity(bool),
     FilterModel(FilterModel),
+    /// Filter bypass (`SynthLayer::filter_on`): the sample preset turns the filter Off (manual
+    /// p.29). The panel has no Off control, so a later cutoff or filter type edit turns it on.
+    FilterOn(bool),
     KbTrack(u8),
     FilterDrive(f32),
     Cutoff(f32),
@@ -111,11 +114,16 @@ impl SynthParam {
             P::OscEnvAmount(a) => l.osc_env_amount = a.clamp(-1.0, 1.0),
             P::OscEnvToPitch(b) => l.osc_env_to_pitch = b,
             P::OscEnvVelocity(b) => l.osc_env_velocity = b,
-            P::FilterModel(m) => l.filter_model = m,
+            P::FilterModel(m) => {
+                l.filter_model = m;
+                l.filter_on = true;
+            }
+            P::FilterOn(on) => l.filter_on = on,
             P::KbTrack(k) => l.kb_track = k.min(3),
             P::FilterDrive(d) => l.filter_drive = d.clamp(0.0, 1.0),
             P::Cutoff(hz) => {
-                l.cutoff_hz = hz.clamp(MIN_CUTOFF_HZ, MAX_CUTOFF_FRACTION * l.sample_rate)
+                l.cutoff_hz = hz.clamp(MIN_CUTOFF_HZ, MAX_CUTOFF_FRACTION * l.sample_rate);
+                l.filter_on = true;
             }
             P::Resonance(r) => l.resonance = r.clamp(0.0, 1.0),
             P::FilterEnvAmount(a) => l.filter_env_amount = a.clamp(-1.0, 1.0),
@@ -303,6 +311,22 @@ mod tests {
         assert_eq!(l.cutoff_hz, 0.49 * 48_000.0);
         SynthParam::Cutoff(-5.0).apply(&mut l);
         assert_eq!(l.cutoff_hz, 10.0);
+    }
+
+    #[test]
+    fn the_filter_bypass_edit_turns_the_filter_off_and_a_cutoff_or_type_edit_turns_it_on() {
+        let mut l = fresh();
+        assert!(l.filter_on);
+        SynthParam::FilterOn(false).apply(&mut l);
+        assert!(!l.filter_on);
+        SynthParam::Cutoff(900.0).apply(&mut l);
+        assert!(l.filter_on, "the cutoff pot means the filter is wanted");
+        SynthParam::FilterOn(false).apply(&mut l);
+        SynthParam::FilterModel(FilterModel::HighPass).apply(&mut l);
+        assert!(l.filter_on);
+        SynthParam::FilterOn(false).apply(&mut l);
+        SynthParam::Resonance(0.5).apply(&mut l);
+        assert!(!l.filter_on, "other filter knobs leave the bypass alone");
     }
 
     #[test]
