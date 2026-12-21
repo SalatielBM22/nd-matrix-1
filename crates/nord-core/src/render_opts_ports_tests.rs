@@ -11,9 +11,20 @@ fn args(v: &[&str]) -> Vec<String> {
 #[test]
 fn fx_ports_flag_selects_exactly_the_listed_ports() {
     let o = FirmwareOptions::from_args(&args(&["--firmware-fx-ports", "reverb"])).unwrap();
-    assert_eq!(o.fx.ports_on().len(), 7, "PARITY plus the reverb routine");
+    assert_eq!(
+        o.fx.ports_on().len(),
+        8,
+        "the default has every port (D410)"
+    );
     let s = o.summary();
-    assert!(s.contains("reverb"), "{s}");
+    assert_eq!(s, "defaults", "the reverb ports are defaults since D410");
+    // `--legacy-reverb` wins over a port list (D410), the PARITY ports are not options (D173).
+    let o =
+        FirmwareOptions::from_args(&args(&["--legacy-reverb", "--firmware-fx-ports", "reverb"]))
+            .unwrap();
+    assert_eq!(o.fx.ports_on().len(), 6, "PARITY, the opt-out wins");
+    let s = o.summary();
+    assert!(s.contains("legacy-reverb"), "{s}");
     assert!(!s.contains("fx "), "not every port: {s}");
     assert!(
         !s.contains("mod1") && !s.contains("eq") && !s.contains("mod2"),
@@ -30,7 +41,11 @@ fn fx_ports_flag_selects_exactly_the_listed_ports() {
     assert!(FirmwareOptions::from_args(&args(&["--firmware-fx-ports", "x"])).is_err());
     let all = FirmwareOptions::from_args(&args(&["--firmware-fx"])).unwrap();
     assert_eq!(all.fx, FirmwareFx::ALL);
-    assert!(all.summary().contains("fx"));
+    assert_eq!(
+        all.summary(),
+        "defaults",
+        "every port is the default since D410"
+    );
 }
 
 #[test]
@@ -201,14 +216,14 @@ fn apply_to_and_apply_exact_switch_the_b3_processor_on_and_off() {
 fn fx_defaults_flag_is_opt_in_and_sets_the_firmware_words() {
     assert!(
         !FirmwareOptions::default().fx_defaults,
-        "reverb_mix stays opt-in (D101, D203, D308)"
+        "the flag stays opt-in; its words are the engine default since D308 and D410"
     );
     let o = FirmwareOptions::from_args(&args(&["--fx-defaults-firmware"])).unwrap();
     assert!(o.fx_defaults && o.summary().contains("fx-defaults"));
     let mut e = Stage4Engine::new(48_000.0);
     assert_eq!(e.fx_chains[0].delay_time_ms, 250.0);
     let before_rvb = e.fx_chains[0].reverb_mix;
-    assert!((before_rvb - 0.15).abs() < 1e-6);
+    assert!((before_rvb - 0.299213).abs() < 1e-5, "D410");
     o.apply_to(&mut e);
     assert!(e
         .fx_chains
@@ -249,6 +264,7 @@ fn the_firmware_pump_is_the_default_and_legacy_pump_restores_the_engine_model() 
 fn mod2_is_the_default_and_legacy_mod2_turns_it_off() {
     let d = FirmwareOptions::default();
     assert!(d.fx.mod2 && d.summary() == "defaults", "{}", d.summary());
+    assert_eq!(d.fx, FirmwareFx::DEFAULT);
     let l = FirmwareOptions::from_args(&args(&["--legacy-mod2"])).unwrap();
     assert!(
         !l.fx.mod2 && l.fx.eq,
@@ -269,18 +285,19 @@ fn mod2_is_the_default_and_legacy_mod2_turns_it_off() {
 
 #[test]
 fn the_parity_ports_are_the_default_and_legacy_fx_ports_opts_out() {
-    // D173: every firmware FX port but the two reverb ports is on in a new engine.
+    // D173: every firmware FX port but the two reverb ports is on in a new engine; D410 adds the
+    // reverb ports (the PARITY set is what `--legacy-reverb` restores).
     let e = Stage4Engine::new(48_000.0);
     assert!(e
         .fx_chains
         .iter()
-        .all(|c| c.firmware_fx == FirmwareFx::PARITY));
+        .all(|c| c.firmware_fx == FirmwareFx::DEFAULT));
     let d = FirmwareOptions::default();
-    assert_eq!(d.fx, FirmwareFx::PARITY);
-    assert_eq!(d.fx.ports_on().len(), 6);
+    assert_eq!(d.fx, FirmwareFx::ALL);
+    assert_eq!(d.fx.ports_on().len(), 8);
     assert!(
-        !d.fx.reverb && !d.fx.reverb_mix,
-        "the reverb ports stay opt-in"
+        d.fx.reverb && d.fx.reverb_mix,
+        "the reverb ports are on (D410)"
     );
     // The opt-out restores the amp and Mod 2 default of D163 to D170, in the options and the engine.
     let l = FirmwareOptions::from_args(&args(&["--legacy-fx-ports"])).unwrap();
@@ -296,7 +313,7 @@ fn the_parity_ports_are_the_default_and_legacy_fx_ports_opts_out() {
     assert!(e
         .fx_chains
         .iter()
-        .all(|c| c.firmware_fx == FirmwareFx::PARITY));
+        .all(|c| c.firmware_fx == FirmwareFx::DEFAULT));
     // `--legacy-all` still restores the amp-only default of before D163.
     assert_eq!(FirmwareOptions::legacy_all().fx, FirmwareFx::LEGACY);
     // The opt-out wins over a port list, and `--legacy-mod2` on top removes Mod 2 as well.

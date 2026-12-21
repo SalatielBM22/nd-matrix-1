@@ -75,3 +75,15 @@ def test_hands_variant_reads_the_dump_and_reports_a_missing_one(tmp_path):
     path.write_text(json.dumps({"crop": [0.0, 0.5, 1.0, 1.0], "frames": frames}))
     (row,) = ke.variant_hands(ctx)
     assert row["confirmed"] is True and row["video_support"] > 0.3
+
+
+def test_dump_takes_another_truth_file(tmp_path, monkeypatch):
+    raw = json.loads(kt.DEFAULT_TRUTH.read_text(encoding="utf-8"))
+    raw["windows"] = [dict(raw["windows"][1], id="held_out")]
+    truth = tmp_path / "extra.json"
+    truth.write_text(json.dumps(raw), encoding="utf-8")
+    monkeypatch.setattr(ke, "locate_media", lambda *a, **k: tmp_path / "clip.mkv")
+    monkeypatch.setattr(ke.WindowContext, "cache_path", lambda self: tmp_path / "x_audio.json")
+    monkeypatch.setattr(kh, "dump_window", lambda *a: {"frames": []})
+    assert kh.main(["dump", "held_out", "--truth", str(truth), "--model", "m"]) == 0
+    assert (tmp_path / "held_out_hands.json").is_file()
