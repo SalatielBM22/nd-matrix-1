@@ -54,6 +54,16 @@ def test_check_bank_detects_oob_and_unaligned(tmp_path: Path) -> None:
     assert rep.grid_aligned == 1
 
 
+def test_check_bank_rejects_zip_without_npno(tmp_path: Path) -> None:
+    bank = tmp_path / "empty.ns4b"
+    with zipfile.ZipFile(bank, "w") as zf:
+        zf.writestr("README.txt", "no piano samples here")
+    rep = mod.check_bank(bank)
+    assert not rep.ok()
+    assert rep.files == 0
+    assert rep.total_strokes == 0
+
+
 def test_main_skips_when_bank_absent(tmp_path: Path, capsys) -> None:
     rc = mod.main([str(tmp_path / "missing.ns4b")])
     assert rc == 0

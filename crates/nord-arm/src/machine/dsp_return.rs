@@ -43,11 +43,13 @@ pub const STATE_BASE: u32 = 0x92414;
 /// tested against `nord_sharc::runner::live_sy::REC_STRIDE` by
 /// `nord-lle/tests/assumption_cross_checks.rs`.
 pub const STATE_STRIDE: u32 = 0x38;
-/// VERIFIED by citation (`sy-smp-audio.md` s3; `live_sy::STATE_IDLE` / `STATE_RESET`), consistency
-/// tested against `live_sy` by `nord-lle/tests/assumption_cross_checks.rs`.
+/// ASSUMED: cites `sy-smp-audio.md` s3 and `live_sy::{STATE_IDLE, STATE_RESET}` (consistency
+/// tested by `nord-lle/tests/assumption_cross_checks.rs`), no image-backed check; confirm with a
+/// recorded ARM image scan.
 pub const IDLE_STATES: [u32; 2] = [0x1C07B0, 0x1C0794];
-/// VERIFIED by citation (`sy-smp-audio.md` s3; `live_sy::STATE_PREPARE` / `STATE_GO`), consistency
-/// tested against `live_sy` by `nord-lle/tests/assumption_cross_checks.rs`.
+/// ASSUMED: cites `sy-smp-audio.md` s3 and `live_sy::{STATE_PREPARE, STATE_GO}` (consistency
+/// tested by `nord-lle/tests/assumption_cross_checks.rs`), no image-backed check; confirm with a
+/// recorded ARM image scan.
 pub const BUSY_STATES: [u32; 2] = [0x1C07CD, 0x1C084C];
 
 /// One read the ARM made (kept only while [`DspReturn::log_cap`] is non-zero).

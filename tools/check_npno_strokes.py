@@ -40,10 +40,12 @@ class StrokeReport:
 
     def ok(self) -> bool:
         return (
-            self.non_monotonic == 0
+            self.files > 0
+            and self.total_strokes > 0
+            and self.non_monotonic == 0
             and self.oob == 0
             and self.bad_ch == 0
-            and (self.grid_aligned == self.total_strokes)
+            and self.grid_aligned == self.total_strokes
         )
 
     def format_line(self) -> str:

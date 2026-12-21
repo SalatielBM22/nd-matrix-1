@@ -23,8 +23,7 @@ Tags follow `.agents/rules/provenance-in-code.md`. No audio behaviour, default v
 
 | Audit row / Bean | Item | Status | Evidence / check |
 |---|---|---|---|
-| A13 (`ns4-llab`) | `nord-arm::machine::dsp_return::{IDLE_STATES, BUSY_STATES}` | **`VERIFIED` by citation** | `sy-smp-audio.md` s3; consistency tested against `live_sy` by `crates/nord-lle/tests/assumption_cross_checks.rs::sy_return_constants_match_live_sy_and_engine`. |
-| A13 (`ns4-llab`) | `nord-arm::machine::dsp_return::{VOICES, STATE_BASE, STATE_STRIDE}` | **Kept `ASSUMED` (consistency tested)** | Consistency tested against `live_sy` by `sy_return_constants_match_live_sy_and_engine`, but `live_sy::{REC_BASE, VOICES}` have no standalone firmware check yet. |
+| A13 (`ns4-llab`) | `nord-arm::machine::dsp_return::{VOICES, STATE_BASE, STATE_STRIDE, IDLE_STATES, BUSY_STATES}` | **Kept `ASSUMED` (consistency tested)** | Consistency tested against `live_sy` by `crates/nord-lle/tests/assumption_cross_checks.rs::sy_return_constants_match_live_sy_and_engine`; `IDLE_STATES`/`BUSY_STATES` cite `sy-smp-audio.md` s3 with no image-backed check, and `live_sy::{REC_BASE, VOICES}` have no standalone firmware check. Confirm with a recorded ARM image scan. |
 | A12 (`ns4-llab`) | `nord-arm::machine::dsp_return::SY_CHIP` (`3`) | **Kept `ASSUMED` (consistency tested)** | Matches `nord_lle::engine::SY_COMM` in `sy_return_constants_match_live_sy_and_engine`, but round 30 (`lle-fx-stage-install.md`) only verifies comms 0..=2; independent identification of comm 3 is still open. |
 | A21 (`ns4-llab`) | `nord-lle::smp_refill::{STROKE_TABLE, STROKE_SIZE, CHANNELS_AT, NSTROKES_AT}` | **Upgraded `ASSUMED` -> `VERIFIED`** | Checked against **38/38 `.npno` files** in `NS4_FACTORY_BACKUP` (`Nord Stage 4 Factory Restore RevK v1.66.ns4b`) by `uv run python tools/check_npno_strokes.py`: **20,008/20,008 strokes** valid, strictly monotonic, `< file_size`, and aligned to `1022 * channels` from `GRID_ORIGIN = -148` (0 errors; command and full output below). |
 | A05 (`ns4-lla5`) | `nord-lle::clock::{PASS_NUM, PASS_DEN}` | **Kept `ASSUMED` (arithmetic cross-checked)** | `MASTER_CLOCK_HZ`, `FRAMES_PER_PASS`, and `TIMER_HZ` are themselves `ASSUMED`; integer ratio equality is cross-checked by `clock::tests::the_ratio_is_the_derived_audio_clock_over_the_arm_tick` and `assumption_cross_checks.rs::pass_ratio_matches_exact_master_clock_arithmetic`. |
@@ -68,7 +67,7 @@ files=38 max_strokes=2196 total_strokes=20008 grid_aligned=20008 non_monotonic=0
 
 ## Implications
 
-- **Zero-risk retags completed:** `dsp_return::{IDLE_STATES, BUSY_STATES}` (`VERIFIED` by citation) and `smp_refill.rs` (4 constants, verified by `tools/check_npno_strokes.py` on 38/38 factory `.npno` files) are updated. `dsp_return::{SY_CHIP, VOICES, STATE_BASE, STATE_STRIDE}` and `clock::{PASS_NUM, PASS_DEN}` remain `ASSUMED` with consistency tests.
+- **Zero-risk retags completed:** `smp_refill.rs` (4 constants, verified by `tools/check_npno_strokes.py` on 38/38 factory `.npno` files) is upgraded to `VERIFIED`. `dsp_return::{SY_CHIP, VOICES, STATE_BASE, STATE_STRIDE, IDLE_STATES, BUSY_STATES}` and `clock::{PASS_NUM, PASS_DEN}` remain `ASSUMED` with consistency tests.
 - **Several items from the 2026-11-28 plan are already closed** (`timer.rs`, `sdram.rs` mapping, `live_presets.rs` CGU/RCU gates, `input.rs` MIDI CCs); the remaining open `ASSUMED` tags genuinely require either hardware measurement (A01/A05/A06/A08), external datasheets/TRMs (A03/A18), or multi-day DSP/ARM analysis (A02/A04/A07/A14).
 - **Golden digests stay bit-identical** because `core_digest` was not altered; the SDRAM blind spot is pinned by a unit test so a future PR cannot lose track of it.
 
