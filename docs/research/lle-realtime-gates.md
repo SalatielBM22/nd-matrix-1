@@ -112,7 +112,7 @@ All 4 measured tiers (`plain`, `predecode`, `noskip`, `sb`) passed exactness (st
 | 456,000 | `noskip` | 4,180.8 | 4,217.8 | 4,616.8 | 4,997.7 | 13,319.0 | 24,591.0 | 0.0% | **4.22x** |
 | 456,000 | `sb` (cold) | 32,084.2 | 37,321.3 | 38,942.9 | 40,006.4 | 183,992.7 | 292,121.8 | 0.0% | **37.32x** |
 
-`noskip` implied throughput on this loaded host: ~106–114 M insns/s (vs 185–198 M insns/s on a quiet host in `arm0-rust-runtime.md`).
+`noskip` implied throughput on this loaded host: ~106–114 M insns/s (vs 185–198 M insns/s reported in `arm0-rust-runtime.md` on a shared host at 49–99% load).
 
 ### 3.4 Tool defects found during real-firmware execution
 
@@ -127,11 +127,11 @@ All 4 measured tiers (`plain`, `predecode`, `noskip`, `sb`) passed exactness (st
 | **G3-RT SHARC Tier 1 (`uop`)** | <= 59.9 us (1.3 x 46.08) | PNO 106.1 / 106.5 us; ORG 105.6 / 178.5 us (idle, loaded host) | **~1.8x to 3.0x over G3-RT** (~2.3x to 3.9x over 46.08 us; ~2.5x to 4.3x over 41.67 us at 48 kHz) |
 | **G3 ORG pass** | <= 115.0 us | ORG idle 105.6 min / 178.5 med; ORG load (1 run) 237.0 us | **min under 115 us idle, median 1.55x over; loaded 2.06x over** (host loaded) |
 | **Gate 1b SHARC multi-core RT** | all cores < 46.08 us | PNO2 `uop` 2.31x, ORG2 `uop` 3.87x idle / 5.14x load (loaded host); prior AOT exact: ORG2 3.5x, PNO2 2.93x | **NO-GO** for exact real-time SHARC at 43.4 / 48 kHz |
-| **ARM0 heavy tick < 1 ms** (`predecode`) | max < 1,000 us | p99 3,858–4,916 us; max 7,479–93,536 us; 80.7–89.5% < 1 ms | **FAIL by 7.5x–93.5x on worst tick** (loaded host; quiet host also fails per `arm0-rust-runtime.md`) |
+| **ARM0 heavy tick < 1 ms** (`predecode`) | max < 1,000 us | p99 3,858–4,916 us; max 7,479–93,536 us; 80.7–89.5% < 1 ms | **FAIL by 7.5x–93.5x on the measured loaded host** (quiet-host run still needed; prior `arm0-rust-runtime.md` runs were also on a shared host at 49–99% load) |
 | **ARM0 G2 (`sb` vs `noskip`)** | >= x1.35 p99, ranges apart | not measurable at `--phase-scale 10` (0 build-free ticks; cold `sb` is 4.8x–8.8x *slower* due to trace builds) | **Unmeasured / tool bug (`xinf`)** |
 | **ARM0 G3 (`sb-native`)** | >= x2.5 T1, < 1 ms @ 300k | `n/a` (`NativeBackend::compile` returns `None`) | **Unimplemented** |
 
-**Bottom line:** Even on the best measured idle-state SHARC Tier 1 (`uop`) run, PNO Core2 is **2.3x slower than the 46.08 us pass budget** (2.56x slower than 41.67 us at 48 kHz), and ORG Core2 is **3.9x–5.1x slower** — before counting the other 5–6 cores or ARM0. On a quiet host those absolute times will be lower, but closure of a 2.3x–5.1x gap on a single core (and full 7–8 core concurrency) requires algorithmic/backend speedups, not just a quieter host.
+**Bottom line:** On the measured loaded host, even the best idle-state SHARC Tier 1 (`uop`) run puts PNO Core2 at **2.3x slower than the 46.08 us pass budget** (2.56x slower than 41.67 us at 48 kHz), ORG Core2 at **3.9x–5.1x slower**, and the ARM0 heavy tick at **7.5x–93.5x over 1 ms** — before counting the other 5–6 cores. A quiet-host run is still needed for unflagged wall-clock verdicts on both SHARC and ARM0; because the single-core SHARC gap is 2.3x–5.1x even in idle passes (and all 7–8 cores must run concurrently), algorithmic/backend speedups remain necessary unless a quiet-host run refutes the loaded-host order of magnitude.
 
 ## 5. Ranked list of optimisations to close the gap
 
