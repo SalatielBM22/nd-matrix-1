@@ -54,6 +54,7 @@ def test_silence_follows_the_lane_not_the_selected_column(tmp_path):
     s = c.collect([_write(tmp_path, rows)], column="proc_nofx_swell_minus_dac")["summary"]
     assert s["silent"] == ["b"]  # `a` sounds on the lane, it only lacks the optional column
     assert s["n"] == 0
+    assert s["missing_column"] == ["a"] and s["missing_column_rows"] == 1
 
 
 def test_velocity_spread_is_the_largest_difference_between_velocities_of_one_note(tmp_path):

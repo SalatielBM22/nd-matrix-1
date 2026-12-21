@@ -31,7 +31,8 @@ CEN="uv run python tools/organ_level_census.py --ns4 $CARGO_TARGET_DIR/release/n
 # Vox (plain run, host = lane - 8.56 dB), one line per program, note and velocity:
 $CEN --plain-lle --entry "Program/Bank A/Vintage Vox J3.ns4p" --note 48 --velocity 64
 # Farfisa (install run); drawbar variants are made with ns4 store-program (the base program is left alone; the variant files are not committed). The eight variants are `ns4 store-program BASE OUT --drawbars D` for BASE in `Bank C/Farfisa II` and `Bank A/Tiny Transistor` and D in `8,8,8,8,8,8,8,8,8`, `8,0,0,0,0,0,0,0,0`, `0,0,0,8,0,0,0,0,0`, `0,0,0,0,0,0,0,0,8`:
-ns4 store-program ".reference/programs/Program/Bank C/Farfisa II.ns4p" .reference/programs_var/Variants/FarfisaII_db800000000.ns4p --drawbars 8,0,0,0,0,0,0,0,0
+mkdir -p .reference/programs_var/Variants
+$CARGO_TARGET_DIR/release/ns4 store-program ".reference/programs/Program/Bank C/Farfisa II.ns4p" .reference/programs_var/Variants/FarfisaII_db800000000.ns4p --drawbars 8,0,0,0,0,0,0,0,0
 $CEN --entry "Program/Bank C/Farfisa II.ns4p" --note 60 --velocity 100 --farfisa-processor
 # merge rows into the data files
 uv run python tools/organ_level_collect.py docs/research/data/organ-level-vox-grid.json rows_1.jsonl rows_2.jsonl

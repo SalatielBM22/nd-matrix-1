@@ -75,10 +75,18 @@ def summarize(rows: list[dict], column: str = DEFAULT_COLUMN) -> dict:
         if vals
         else {"n": 0}
     )
+    # sounding rows that lack the selected (optional) column: not silent, not averaged
+    missing = sorted(
+        {r["entry"] for r in rows if r.get("lane") is not None and r.get(column) is None}
+    )
     return {
         "column": column,
         **stats,
         "silent": silent,
+        "missing_column": missing,
+        "missing_column_rows": sum(
+            1 for r in rows if r.get("lane") is not None and r.get(column) is None
+        ),
         "velocity_spread_db": velocity_spread(rows),
     }
 
