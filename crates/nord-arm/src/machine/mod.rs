@@ -104,9 +104,8 @@ pub struct Machine {
     /// Interrupts injected while the CPSR I bit was set (`inject_irq` ignores the mask, as the
     /// Python harness does).
     pub irq_while_masked: u64,
-    /// Injected interrupt handlers that did not return within their instruction cap
-    /// ([`Machine::inject_irq`] abandons them and restores the registers, so memory keeps whatever
-    /// the handler had set, e.g. an open kernel section). A counter only: behaviour is unchanged.
+    /// Injected handlers abandoned at their cap ([`Machine::inject_irq`]); memory keeps their
+    /// state. A counter only.
     pub irq_unfinished: u64,
     pub null_guard: bool,
     /// Address that stops `run_idle_skip` before executing it (boot to the main loop).

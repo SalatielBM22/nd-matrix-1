@@ -7,7 +7,7 @@
 //! hit names the **core pc at the time**, not the kind of writer. The report therefore pairs it
 //! with a before/after peek of the window, and the ARM message count of the same run says whether
 //! the host wrote it. One window per option, because the core has one watch range: the pitch entry
-//! window and the step word need two runs or the last option wins; only the first is armed.
+//! window and the step word need two runs; only the first window is armed and the rest are ignored.
 
 use nord_lle::arm::ArmHost;
 use nord_lle::engine::LleEngine;
@@ -51,7 +51,7 @@ pub struct Armed {
     before: Vec<u32>,
 }
 
-/// Arms the first window on the SY node; the others are listed as not armed.
+/// Arms the first window on the SY node; the others are ignored (the core has one watch range).
 pub fn arm<A: ArmHost>(e: &mut LleEngine<A>, windows: &[Window]) -> Result<Option<Armed>, String> {
     let Some(&window) = windows.first() else {
         return Ok(None);

@@ -111,7 +111,7 @@ NS4_FLASH_NOTE=60 NS4_FLASH_TICKS=4000 NS4_FLASH_IRQ_TICK_STEP=1 \
 
 ## 3c. A completed ARM-side note-on (2026-12-21)
 
-f2 minus f3 is exactly 23 ARM to SY stores: one complete voice update. Pcs `0xC01D66D4`, `0xC01E11AC..0xC01E2EF8`.
+f2 minus f3 is exactly 23 ARM to SY stores (chip 3 message count 28,662 against 28,639; the count is the `chip 3` line the test prints with `--nocapture`, run once with `NS4_FLASH_NOTE=60` and once without, both with the 3b command; the 23 addresses are from the ARM store census of the same two runs, with no separate command kept): one complete voice update. Pcs `0xC01D66D4`, `0xC01E11AC..0xC01E2EF8`.
 
 | Stores | Addresses |
 |---|---|
@@ -133,7 +133,7 @@ cargo run --release -p nord-tools --bin lle_engine_run -- <usual image args> \
 
 | Fact | Value | Tag |
 |---|---|---|
-| Boot | completes: 6,122,825,677 instructions, 124,194 messages, 28,639 routed to SY | VERIFIED (run) |
+| Boot | completes: 6,122,825,677 instructions, 124,194 messages, 28,639 routed to SY (counts printed by `lle_engine_run` at the end of the boot, command above) | VERIFIED (run) |
 | SY chip | faults at tick 0 pass 0: `interrupt 17 not finished in 2000000 steps (pc 0x1c0874)`, inside the ARM-claimed flash service loop (`DM(0x93DF6) != 0`, loop `0x1C05C6..0x1C0857, 0x1C0871`) | VERIFIED (run) |
 | Claim and mailbox | `DM(0x93DF6)`: 2 writes (core pcs `0x1c0648`, `0x1c085e`, value 1); read mailbox `0xB6000..0xB6002`: 128 writes; checksum mailbox `0xB6510..`: 0 writes | VERIFIED (trace) |
 | `e` window | 0 recorded writes, 65 non-zero words before and after, 0 changed | VERIFIED (trace) |
@@ -161,3 +161,5 @@ The engine delivers ARM messages only between passes, so the ISR waits in the se
 1. Let the engine deliver the release message to a SY ISR waiting in the flash service loop (or serve the claim between steps), then rerun `--trace-sy-store 0x9354a:160` and `0x9242d:1` with a note.
 2. Repeat section 3 with a PIANO SELECT (stroke tables) and a SAMPLE select.
 3. Place the skipped 10 pianos and 92 samples (second SMP region, 112 blocks at `0x3F200000`, [ffs-mount](ffs-mount.md) follow-up 3).
+
+Not done: a golden comparison that the default-off options leave digests unchanged. The defaults are covered by unit tests (`irq_tick_step` 0, `irq_unfinished` counter only, `BOOT_BUDGET` unchanged); no recorded golden pins exist in this container.

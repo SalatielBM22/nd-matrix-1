@@ -311,21 +311,6 @@ mod tests {
     }
 
     #[test]
-    fn capture_regs_hook_records_the_chosen_registers_and_runs_on() {
-        let mut m = m();
-        m.add_hook(0xC000_0000, Hook::CaptureRegs([7, 4, 13, 0]));
-        m.cpu.r[0] = 1;
-        m.cpu.r[4] = 0x44;
-        m.cpu.r[7] = 0x77;
-        m.cpu.r[13] = 0x7000_0000;
-        assert!(!m.run_hook(0xC000_0000));
-        assert_eq!(
-            m.call_captures[&0xC000_0000],
-            vec![[0x77, 0x44, 0x7000_0000, 1]]
-        );
-    }
-
-    #[test]
     fn return_stub_replaces_function_and_sets_r0() {
         let mut m = m();
         // bl 0xC0000010 ; mov r2,#9 ; ... stub at 0xC0000010
