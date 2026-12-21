@@ -7,10 +7,14 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 | # | Date | Decision | Status |
 |---|---|---|---|
 | [D362](#d362-kcmpresponse-writes-the-compressor-attack-and-release-pairs-opt-in---fx-compressor-response) | 2026-12-21 | `kCmpResponse` (Q16.16 cell) writes the compressor attack / release words; wired opt-in, default unchanged | proposed |
+| [D432](#d432-per-boundary-gap-lines-are-opt-in-until-measured-on-real-frames) | 2026-12-21 | One Theil-Sen line per white-key boundary; synthetic test only | proposed (renumber on merge) |
+| [D431](#d431-no-audio-x-video-combination-variant-is-adopted) | 2026-12-21 | None beats the shipped rule held out (3 folds, n = 58) | proposed (renumber on merge) |
+| [D430](#d430-key-detector-changes-are-judged-leave-one-window-out) | 2026-12-21 | Choose on the other windows, score on the held-out one | proposed (renumber on merge) |
 | [D410](#d410-the-firmware-reverb-is-the-core-default-it-runs-at-the-dsp-frame-rate-and-matches-the-oracle-within-1----legacy-reverb-opts-out) | 2026-12-21 | The firmware reverb is the core default (`FirmwareFx::DEFAULT = ALL`, bare-layer `reverb_mix` = `kRvbAmt` 38 / 127, rate matched at `F = 43,402 Hz`; T60 1.1 %, echo 1.0 %, wet 0.5 dB, width 0.003 of `FwReverbMulti` on all ten types); `--legacy-reverb` opts out; owner approval 2026-12-21 with the D22 mean +0.033 and `sine_pluck` +0.59 | accepted (renumber on merge) |
 | [D395](#d395-the-opt-in-smp-census-config-routes-piano-and-sample-a-programs-by-their-layers-121-of-351-silent-programs-compare-the-analog-layer-of-two-programs-gets-no-key-word) | 2026-12-21 | 93 piano and 28 sample-A programs compare in the opt-in `smp` census config (`smp-key` with the program's own `.npno`, `sy-key`), scenario chosen by a tested rule; piano gap median +7.3 dB native minus LLE with the SMP tap stand-in; Ghost Melody and Memory Glitch: the analog layer gets no key word (cause inside `0xC01EC690` open) | proposed |
 | [D390](#d390-lle_golden-gets-an-opt-in-ns4_lle_synth_tap-181-of-the-187-tap-missing-programs-compare-the-unity-gain-tap-gives-shape-not-levels) | 2026-12-21 | `lle_golden` gets an opt-in `NS4_LLE_SYNTH_TAP`: 181 of the 187 tap-missing programs compare; the unity-gain tap gives shape, not levels | proposed (renumber on merge) |
 | [D380](#d380-the-mod-1--mod-2-firmware-laws---mod-fx-laws-are-the-default-legacy-mod-fx-laws-opts-out) | 2026-12-21 | The Mod 1 `RM` / `A-WAH` and Mod 2 `ENS` / `SPIN` firmware laws (D314) are the default; `--legacy-mod-fx-laws` opts out; owner approval; 17-clip 5-band mean 3.4800 to 3.4806 (+0.0006, one clip +0.01, 6-band -0.003), 384 programs clean, 17 move (max 0.6 dB) | accepted (renumber on merge) |
+| [D396](#d396-farfisa-register-15-tab-drawbar-and-filter-words-carry-most-of-the-lane-level-the-0xc2c2c-block-alone-does-not-organ-only-pipe-is-50-db-under-the-lane-store-program---organ-only) | 2026-12-21 | Farfisa register: 15 tab, drawbar and filter words carry most of the lane level, the 0xC2C2C block alone does not; organ-only Pipe is 5.0 dB under the lane; store-program --organ-only | accepted (renumber on merge) |
 | [D378](#d378-the-video-note-check-is-measured-per-video-geometry-comes-from-the-image-and-the-brightness-press-cue-stays-out) | 2026-12-21 | The video note check is measured; per-video geometry comes from the image; the brightness press cue stays out | proposed |
 | [D377](#d377-template-transcription-of-synth-clips-does-not-beat-transkun-on-the-video-confirmed-notes-no-note-source-option-is-added) | 2026-12-21 | Template notes (emulator voice as dictionary) on four synth clips: onset F1 at 100 ms with pitch 0.158 against 0.204 for Transkun (paired bootstrap -0.047, -0.092 to -0.001); union 0.181, intersection 0.150. No `--events-from` option added. |
 | [D376](#d376-organ-level-grid-vox-holds-to-011-db-farfisa-does-not-pipe-parity-stays-open-velocities-64-and-100-leave-vox-and-the-sounding-farfisa-lane-unchanged-opt-in---velocity-and---farfisa-processor-column) | 2026-12-21 | Vox native minus LLE lane is -0.05 to +0.11 dB on 7 programs x 3 notes x 2 velocities; Farfisa is register dependent (+0.3 to +33 dB); census `--note`/`--velocity`; no default change | accepted (renumber on merge) |
@@ -4024,6 +4028,32 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Alternatives:** Tag the chain behaviour from the manual (rejected: no reproducible check).
 - **Impact:** Probe generator, committed dump, tests, doc tags only; `render_hash` unchanged.
 
+### D430. Key-detector changes are judged leave-one-window-out
+
+- **Status:** proposed (renumber on merge).
+- **Context:** The D378 numbers are in-sample (58 notes, 3 windows, 2 videos).
+- **Decision:** Any threshold, preset or combination rule is chosen on the other windows and scored on the held-out one (`tools/key_lowo.py`), with Wilson 95% intervals and n per fold. Added truth files are scored with `--extra-truth`.
+- **Why:** In-sample selection gains one note that disappears held out ([video-key-detector](research/video-key-detector.md) s7).
+- **Alternatives:** in-sample tables only (optimistic); leave-one-video-out (one training video, not informative yet).
+- **Impact:** `tools/key_lowo.py`, `data/key_lowo_results.json`. Geometry presets and the fingertip source are still not held out.
+
+### D431. No audio x video combination variant is adopted
+
+- **Status:** proposed (renumber on merge).
+- **Context:** Confidence weighting (neighbour weight, time taper, audio strength rank) might separate true from false events better than the flat rule.
+- **Decision:** Keep the shipped rule and `video_ref.py` unchanged. The variants stay opt-in in `tools/key_rules.py`.
+- **Why:** Held out at +-1: shipped 27/31, video-weighted 26/30, audio mix 27/34, all combined 26/32 (s7). Three windows cannot show a small gain either way.
+- **Alternatives:** adopt threshold 0.15 (in-sample 28/32 only).
+- **Impact:** evaluation only.
+
+### D432. Per-boundary gap lines are opt-in until measured on real frames
+
+- **Status:** proposed (renumber on merge).
+- **Context:** The two-band gap affine has 5 to 8 px rms on the real clips.
+- **Decision:** Add `tools/key_gaplines.py` (one Theil-Sen line per boundary) as `key_eval.py hands30_lines`; `calibrate` is unchanged.
+- **Why:** It is testable on synthetic images; its effect on real frames needs clips that are not in the repository.
+- **Alternatives:** wait for frames (no code to measure then); replace the affine now (unmeasured).
+- **Impact:** new module, one opt-in variant.
 ### D395. The opt-in `smp` census config routes piano and sample-A programs by their layers; 121 of 351 silent programs compare, the analog layer of two programs gets no key word
 - **Status:** proposed (renumber on merge; D395 was free on 2026-12-21).
 - **Decided by:** Claude, per D22; no default change, no native change.
@@ -4032,6 +4062,14 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** the 121 rows were a census routing gap; one rule, tested, replaces a hand list. The earlier probe did not bind a sample, which hid that the two programs sound through SY.
 - **Alternatives:** wire the routing into `lle_program_census.py` as a default (rejected: changes the committed census and conflicts with the open tap config); report piano levels as parity (rejected: the SMP tap and the sample are stand-ins, ASSUMED).
 - **Impact:** two tools, tests, one data file, two columns in `lle-silent-causes.csv`; 230 of 351 silent programs remain (187 audible only with the opt-in synth tap, of which 181 compare with `NS4_LLE_SYNTH_TAP` after D390, 41 SY words 2 to 5, 2 the key-word gate); no golden digest, audio or default changes.
+### D396. Farfisa register: 15 tab, drawbar and filter words carry most of the lane level, the 0xC2C2C block alone does not; organ-only Pipe is 5.0 dB under the lane; store-program --organ-only
+- **Status:** accepted (renumber on merge; D396 taken because #1026 holds D395).
+- **Decided by:** Claude, per D22; no default change.
+- **Context:** [organ-level-lle-grid](research/organ-level-lle-grid.md) (D376) left the Farfisa spread (+0.3 to +33 dB over 30 settings) with candidate ARM words, and the Pipe +14.4 dB without an organ-only native operand.
+- **Decision:** [organ-farfisa-register-words](research/organ-farfisa-register-words.md). (1) Lane-side pokes of the all-stops Farfisa II values show the 15 words of `DM 0xC2CC8..0xC2CD3`, `0xC2D5A..0xC2D5E`, `0xC2D76..0xC2D79` carry 0.87 of the lane's register move (all 21 words: 0.00 dB on 24 of 24 variant cells) and the four ARM words of `0xC2C2C..0xC2C3C` alone do not (-0.11) but contribute in combination (the last 2 dB); the native-minus-lane spread stays (sd 7.47 to 6.77 dB) because the native sums drawbars where the lane gates tabs. (2) `ns4 store-program --organ-only` (opt-in) keeps the Organ section; organ-only native Pipe is -5.0 dB (-0.9 dB without the swell term) against the lane, so `LEGACY_BUS_OVER_UNIT` is not a gap to correct. (3) `tools/organ_farfisa_poke.py` runs and scores the grid.
+- **Why:** each claim is scoped to the cells measured (10 Farfisa programs, 3 notes, velocity 100; 4 Pipe programs, 3 notes); the poke changes only the named words, with the all-stops variant as a 0.000 dB control.
+- **Alternatives:** a Farfisa bus gain (rejected: the lane differs by drawbar by up to 24 dB); correcting Pipe by 14.4 dB (rejected: organ-only gap is -5.0 dB).
+- **Impact:** tools, tests, docs and data; one opt-in `store-program` flag; `render_hash`, default audio and the lane unchanged.
 
 ### D378. The video note check is measured; per-video geometry comes from the image; the brightness press cue stays out
 
