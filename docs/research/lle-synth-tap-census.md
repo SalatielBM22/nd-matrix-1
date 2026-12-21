@@ -99,5 +99,5 @@ NS4_LLE_SYNTH_TAP=1 $N/lle_golden --dir W/Bank_A_12dB_Sweep --scenario pno-key -
 ## Follow-ups
 
 1. ns4-y6wg: model the synth gain path (what multiplies the voice record before FX1), then re-run this census and read the gap per program.
-2. Port the `--master-clock` feed (`return_feed::Feed::master_clock`) to `lle_golden` as an opt-in so the six arp programs compare.
+2. Port the `--master-clock` feed (`return_feed::Feed::master_clock`) to `lle_golden` as an opt-in so the six arp programs compare. Done in D445: [lle-arp-census](lle-arp-census.md).
 3. Ghost Melody and Memory Glitch: probe `DM(0xC1F89..)` (unchanged from lle-silent-programs).
