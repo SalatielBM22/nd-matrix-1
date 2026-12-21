@@ -25,6 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # `python -I` drops th
 
 import audio_notes  # noqa: E402
 import key_frames  # noqa: E402
+import key_support  # noqa: E402
 import key_truth  # noqa: E402
 import key_vision  # noqa: E402
 import numpy as np  # noqa: E402
@@ -141,19 +142,23 @@ def _as_event_dicts(
     ]
 
 
-def fingertip_frames(ctx: WindowContext, fps: float, legacy: bool) -> tuple[float, list[set[int]]]:
-    """Fingertip candidate MIDI set per frame; ``legacy`` = shipped crop and key table."""
+def fingertip_frames(
+    ctx: WindowContext, fps: float, legacy: bool, only: set[int] | None = None
+) -> tuple[float, list[set[int]]]:
+    """Fingertip candidate MIDI set per frame; ``legacy`` = shipped crop and key table.
+
+    With ``only`` (frame indices) the other frames are skipped (empty sets).
+    """
     if legacy:
         crop, keys = key_vision.DEFAULT_KEYBOARD_CROP, key_vision.build_keys()
         bb, ps = key_vision.BLACK_KEY_BOTTOM, key_vision.PANEL_STRIP
     else:
         g = ctx.geometry
         crop, keys, bb, ps = g.crop, key_vision.build_keys_geo(g), g.black_bottom, g.panel_strip
+    frames = key_frames.iter_frames(ctx.media, ctx.clip_start, ctx.clip_duration, fps, crop)
     cands = [
-        key_vision.candidate_keys(rgb, keys, bb, ps)
-        for _t, rgb in key_frames.iter_frames(
-            ctx.media, ctx.clip_start, ctx.clip_duration, fps, crop
-        )
+        key_vision.candidate_keys(rgb, keys, bb, ps) if only is None or i in only else set()
+        for i, (_t, rgb) in enumerate(frames)
     ]
     return ctx.clip_start, cands
 
@@ -174,9 +179,29 @@ def variant_baseline(ctx: WindowContext, legacy: bool = True) -> list[dict[str, 
     return _as_event_dicts(ctx.audio_events(), support, video_ref.VIDEO_SUPPORT_MIN)
 
 
+ONSET_FPS = 30.0
+ONSET_PAD_S = 0.3
+
+
+def variant_onset(
+    ctx: WindowContext, legacy: bool, fps: float = ONSET_FPS, pad_s: float = ONSET_PAD_S
+) -> list[dict[str, Any]]:
+    """Fingertips sampled at ``fps`` only in ``onset +- pad_s`` of each audio event."""
+    events = ctx.audio_events()
+    n = int(ctx.clip_duration * fps) + 1
+    times = [ctx.clip_start + i / fps for i in range(n)]
+    need = key_support.wanted_times(events, times, pad_s)
+    _t0, cands = fingertip_frames(ctx, fps, legacy, only=need)
+    times = times[: len(cands)]  # the decoder may return fewer frames at the end of the clip
+    support = key_support.onset_support(events, times, cands, pad_s, tolerance=1)
+    return _as_event_dicts(events, support, video_ref.VIDEO_SUPPORT_MIN)
+
+
 VARIANTS: dict[str, Variant] = {
     "baseline": variant_baseline,
     "baseline_geo": lambda ctx: variant_baseline(ctx, legacy=False),
+    "onset30": lambda ctx: variant_onset(ctx, legacy=True),
+    "onset30_geo": lambda ctx: variant_onset(ctx, legacy=False),
 }
 
 
