@@ -274,3 +274,5 @@ Opt-in `lle_engine_run` options, off by default, see [lle-synth-voice-path](../r
 | anything else | `pno-key` | 12,000 | |
 
 The rule is `lle_census_routing.scenario_for` (unit tests in `tools/tests/test_lle_census_routing.py`), not a list. Status of a row: `compared` when the lane chip (`smp` or `sy`) or the host is audible and a band comparison exists, `lle_silent`, `no_npno` (piano layer A does not resolve to a backup `.npno`), `audible_no_compare`. Result and the cause table: [lle-smp-census](../research/lle-smp-census.md) (93 piano and 28 sample-A programs all compare; piano native minus LLE at the lane median +7.3 dB, presence and relative only). The SMP bus is a stand-in and the piano bound is layer A only (17 programs have a layer B piano). Open: the synth key handler sends no key word `DM(0xC1DCC + slot)` for the analog layer of Ghost Melody and Memory Glitch (OQ83).
+
+The lane tap sits before the layer level: a lane gap is not a gain error, and the host reading of a piano program carries a copy of layer A through layer B's fader (harness slot layout, ASSUMED). See [lle-layer-gain-slopes](../research/lle-layer-gain-slopes.md) s3.
