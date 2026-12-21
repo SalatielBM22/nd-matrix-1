@@ -64,6 +64,7 @@ DELTA_COLUMNS = (
     "def_minus_dac",
     "tone_minus_dac",
     "def_minus_chain",
+    "proc_nofx_swell_minus_dac",
 )
 ENGINES = ("B3", "Vox", "Farfisa", "Pipe1", "Pipe2", "Bass")
 
@@ -160,8 +161,10 @@ def _run(cmd: list[str], env: dict | None = None, check: bool = True) -> None:
     subprocess.run(cmd, check=check, capture_output=True, env=env)
 
 
-def _native(ns4: Path, prog: Path, out: Path, extra: list[str]) -> float | None:
-    cmd = [str(ns4), "render-patch", str(prog), "--note", "60", "--velocity", "100"]
+def _native(
+    ns4: Path, prog: Path, out: Path, extra: list[str], note: int = 60, velocity: int = 100
+) -> float | None:
+    cmd = [str(ns4), "render-patch", str(prog), "--note", str(note), "--velocity", str(velocity)]
     cmd += ["--frames", "24000", "--hold", "12000", *extra, "--wav", str(out)]
     _run(cmd)
     return held_rms_db(out.read_bytes())
@@ -170,7 +173,9 @@ def _native(ns4: Path, prog: Path, out: Path, extra: list[str]) -> float | None:
 def measure(entry: str, args: argparse.Namespace) -> dict:
     """Render one program natively (three variants) and through the LLE; return the row."""
     prog = args.programs_root / entry
-    work = args.work / Path(entry).stem.replace(" ", "_")
+    note, vel = getattr(args, "note", 60), getattr(args, "velocity", 100)
+    tag = "" if (note, vel) == (60, 100) else f"_n{note}_v{vel}"
+    work = args.work / (Path(entry).stem.replace(" ", "_") + tag)
     work.mkdir(parents=True, exist_ok=True)
     info = json.loads(
         subprocess.run(
@@ -178,22 +183,35 @@ def measure(entry: str, args: argparse.Namespace) -> dict:
         ).stdout
     )
     eng = engine_of(info)
-    row: dict = {"entry": entry, "engine": eng}
+    row: dict = {"entry": entry, "engine": eng, "note": note, "velocity": vel}
     tone = TONE_SOURCE.get(eng)
     tone_args = ["--tone-source", tone] if tone else []
-    row["def"] = _native(args.ns4, prog, work / "def.wav", [])
-    row["tone"] = _native(args.ns4, prog, work / "tone.wav", tone_args)
+    kw = {"note": note, "velocity": vel}
+    row["def"] = _native(args.ns4, prog, work / "def.wav", [], **kw)
+    row["tone"] = _native(args.ns4, prog, work / "tone.wav", tone_args, **kw)
     row["chain"] = _native(
-        args.ns4, prog, work / "chain.wav", [*tone_args, "--organ-level", "chain"]
+        args.ns4, prog, work / "chain.wav", [*tone_args, "--organ-level", "chain"], **kw
     )
     # The LLE lane is taken before the program's FX; a native render with the organ FX off is
     # the like-for-like operand (`--organ-fx off`, a one-byte-patch edit of the program).
     nofx = work / "nofx.ns4p"
     _run([str(args.ns4), "store-program", str(prog), str(nofx), "--organ-fx", "off"])
-    row["tone_nofx"] = _native(args.ns4, nofx, work / "tone_nofx.wav", tone_args)
+    row["tone_nofx"] = _native(args.ns4, nofx, work / "tone_nofx.wav", tone_args, **kw)
     row["chain_nofx"] = _native(
-        args.ns4, nofx, work / "chain_nofx.wav", [*tone_args, "--organ-level", "chain"]
+        args.ns4, nofx, work / "chain_nofx.wav", [*tone_args, "--organ-level", "chain"], **kw
     )
+    if eng == "Farfisa" and getattr(args, "farfisa_processor", False):
+        # opt-in firmware key stage (key weight 1/48 and the measured line gain), FX off
+        row["proc_nofx"] = _native(
+            args.ns4,
+            nofx,
+            work / "proc_nofx.wav",
+            [*tone_args, "--organ-level", "chain", "--farfisa-processor", "on"],
+            **kw,
+        )
+        if row["proc_nofx"] == row["chain_nofx"]:
+            # no OS update file: the stage falls back to the default bus (D22), not a measurement
+            row["proc_nofx"] = None
     outdir = work / "out"
     if not args.skip_lle:
         shutil.rmtree(outdir, ignore_errors=True)  # a failed run must not leave an old WAV to read
@@ -208,6 +226,7 @@ def measure(entry: str, args: argparse.Namespace) -> dict:
             ]
         )
         env = dict(os.environ, **lle_env(args.plain_lle))
+        key = [] if (note, vel) == (60, 100) else ["--notes", str(note), "--velocity", str(vel)]
         # exits 1 without a golden pin; the WAVs are the result
         _run(
             [
@@ -220,6 +239,7 @@ def measure(entry: str, args: argparse.Namespace) -> dict:
                 str(args.ticks),
                 "--wav",
                 str(outdir),
+                *key,
             ],
             env,
             check=False,
@@ -248,10 +268,28 @@ def add_deltas(row: dict) -> dict:
     row["chain_nofx_minus_dac"] = diff(row.get("chain_nofx"), row.get("host_dac"))
     nofx = row["chain_nofx_minus_dac"]
     row["chain_nofx_swell_minus_dac"] = None if nofx is None else nofx - SWELL_BOOT_DB
+    proc = diff(row.get("proc_nofx"), row.get("host_dac"))
+    row["proc_nofx_swell_minus_dac"] = None if proc is None else proc - SWELL_BOOT_DB
     row["def_minus_dac"] = diff(row.get("def"), row.get("host_dac"))
     row["tone_minus_dac"] = diff(row.get("tone"), row.get("host_dac"))
     row["def_minus_chain"] = diff(row.get("def"), row.get("chain"))
     return row
+
+
+def _bounded(text: str, lo: int, hi: int, what: str) -> int:
+    """An int in [lo, hi]; the native render clamps and the LLE rejects other values."""
+    value = int(text)
+    if not lo <= value <= hi:
+        raise argparse.ArgumentTypeError(f"{what} must be {lo}..{hi}, got {value}")
+    return value
+
+
+def _midi_note(text: str) -> int:
+    return _bounded(text, 0, 127, "note")
+
+
+def _midi_velocity(text: str) -> int:
+    return _bounded(text, 1, 127, "velocity")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -280,6 +318,15 @@ def main(argv: list[str] | None = None) -> int:
         default=LLE_TICKS,
         help="ARM ticks of the LLE run; the key is down at ticks / 8 and the swell word needs "
         f">= {SWELL_SETTLED_TICKS} to settle",
+    )
+    ap.add_argument(
+        "--farfisa-processor",
+        action="store_true",
+        help="also render Farfisa programs with the opt-in firmware key stage",
+    )
+    ap.add_argument("--note", type=_midi_note, default=60, help="MIDI note 0..127 of both operands")
+    ap.add_argument(
+        "--velocity", type=_midi_velocity, default=100, help="note-on velocity 1..127 of both"
     )
     ap.add_argument("--only", help="substring filter on the entry name")
     ap.add_argument("--json", type=Path)

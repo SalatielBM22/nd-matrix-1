@@ -42,7 +42,10 @@ LANES = {
         "layer and the voice channels stay zero, with `--synth-tap` and `--master-clock`; the "
         "cause inside the handler is open (OQ83); its sample layer A plays in `sy-key`"
     ),
-    "synth_tap": "audible only with opt-in `--synth-tap` (`lle_engine_run`, not `lle_golden`)",
+    "synth_tap": (
+        "audible only with an opt-in synth tap "
+        "(`--synth-tap` in `lle_engine_run`, `NS4_LLE_SYNTH_TAP` in `lle_golden`, D390)"
+    ),
     "sample": "SY sample lane silent even in `sy-key` (stand-in sample bound to every layer)",
     "sample_bc": "SY words 2 to 5 (layers B and C) are not routed to FX1 (ns4-jejc)",
     "piano": "SMP lane: needs `smp-key`, the SMP bus tap and the program's own `.npno` (ns4-d83b)",

@@ -94,6 +94,13 @@ uv run python tools/lle_silent_causes.py update --causes docs/research/data/lle-
 
 230 stay silent in the shipped configs, 121 are no longer an LLE hole. The "2 unexplained" row of section 2 is corrected: they are not silent for lack of the tap or the clock.
 
+## 7. Update: the 41 `sample_bc` programs (D400)
+
+Opt-in `tools/lle_sy_layers_census.py` (`sy-key`, `NS4_LLE_SY_LAYERS=1`, boot log captured per program) plays all 41 rows with `primary = sample_bc`: 41 of 41 have a host signal and a comparison with the native render at note 60; the flag moves the host for 39 (Americana II and J3 Split Special do not, cause open). Stand-in sample on every Sample layer, no piano: presence only ([lle-sy-layers-census](lle-sy-layers-census.md), [data](data/lle-sy-layers-census.csv)). EMPIRICAL.
+
+Of the 351 plain-census silent programs, with sections 6 and 7 (the 121 of D395 and these 41) 351 - 121 - 41 = 189 stay silent in the shipped configs: 187 `synth_tap` (audible only with the opt-in tap config of #1024) and 2 `synth` (Ghost Melody, Memory Glitch). The plain `lle_program_census.py` still reports 351. The 41 are not parity: one stand-in sample for every layer, no piano, the harness FX chain, no hardware recording.
+
+
 ## Implications
 
 - The plain census over-counts LLE holes. Wiring the synth tap into the golden harness converts 187 silent rows into rows with a number, the single biggest change available to the census; no firmware change is needed.
@@ -102,7 +109,7 @@ uv run python tools/lle_silent_causes.py update --causes docs/research/data/lle-
 
 ## Follow-ups
 
-1. ns4-y6wg: opt-in `NS4_LLE_SYNTH_TAP` in `lle_golden` and a `tap` census config (section 3), then native versus LLE for the 187 rows.
+1. ns4-y6wg: opt-in `NS4_LLE_SYNTH_TAP` in `lle_golden` and a `tap` census config (section 3), then native versus LLE for the 187 rows. Done in D390: [lle-synth-tap-census](lle-synth-tap-census.md) (181 of 187 compare, 6 arp programs need the Master Clock feed).
 2. Ghost Melody and Memory Glitch: done in [lle-smp-census](lle-smp-census.md) s5 (no key word for the analog layer; cause open, OQ83).
 3. ns4-jejc and ns4-d83b own the 41 sample B/C and 93 piano rows; re-run `tools/lle_silent_causes.py` after each lands.
 4. After the synth tap lands, re-run the three steps of section 5 and diff `lle-silent-causes.csv`.
