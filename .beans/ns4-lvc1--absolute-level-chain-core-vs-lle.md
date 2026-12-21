@@ -25,4 +25,4 @@ Make the native core match the firmware and hardware absolute levels, with the L
 Default audio changes (D22 / D136 guard and owner approval).
 
 ## Summary of Changes
-New `crates/nord-core/src/level_chain.rs` (10 tests), `engine/tests_level_chain.rs` (2 tests), research note, D361, OQ24 and ROADMAP lines. No render change.
+New `crates/nord-core/src/level_chain.rs` (10 tests), `engine/tests_level_chain.rs` (2 tests), research note, D369, OQ24 and ROADMAP lines. No render change.
