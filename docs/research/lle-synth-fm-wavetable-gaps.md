@@ -105,6 +105,41 @@ Only Finding 3.1 #1 (`fw_fm/stream.rs`) is small, strictly opt-in (`--synth-fw-f
 3. **Wavetable (`--synth-wave-tables`):** Diff the uploaded SDRAM table at `0x08030000` (`44,166` total L2 words forwarded vs `17,730` baseline on `Dreamy Syn Tines`) against `fw_wave_tables` to test the hypothesis in s3.2 #2 (OQ22). Do not flip D127.
 4. **LLE `pno2` silence on `Felt Upright`:** Check whether `Felt Upright` writes to a different chip/channel or stalls before stage A.
 
+## 6. Independent re-measure of the stage rate (2026-12-21)
+
+Fresh Linux container, OS v1.66, factory bank, images built from scratch. The LLE boots with `--keep-boot-ports` and an `Init` EEPROM, not the `boot_log.jsonl` of section 2, so levels and band numbers differ from the table above (only the pitch and harmonic positions are compared here).
+
+| Program | LLE strongest peaks (Hz) | Native `--synth-fw-fm`, `STAGE_RATE = 2 F_SY` | Native, stage stepped at `F_SY` (before) |
+|---|---|---|---|
+| `Synth Clarinet` | 261.8, 784.8 (-5 dB), 1308.2 (-16 dB) | 261.6, 1831.4 (-4 dB), 2354.6 (-10 dB) | 130.8, 1177.3, 915.7 |
+| `Dyn FM Keys` | 523.3, 1570.7, 785.5 | 522.9, 784.1, 261.4 | 130.7, 261.3, 393.0 |
+
+- Fundamental of `Synth Clarinet`: LLE 261.8 Hz, native 261.6 Hz, before 130.8 Hz (ratio 2.000). `compare_core_lle.py` `harm 1` (core / LLE): -29.6 / -29.8 dB after, -100.3 / -29.8 dB before.
+- The LLE modulator ratio is 2:1 (odd harmonics 1, 3, 5), native is 8:1 (`h7`, `h9`): Finding 3.1 #2, still open. `DM(0xC1599)` reads 2.0 (`Synth Clarinet`) and 16.0 (`Dyn FM Keys`); `DM(0xC1F91)` peaks at 0.498.
+- Shape error `Dyn FM Keys`, before to after: 31.1 to 18.8 dB in this setup (26.2 to 15.7 dB in section 2). `Synth Clarinet`: 21.2 to 23.4 dB, the shape gets no better while `arm[0]` is wrong.
+- EMPIRICAL, not VERIFIED: the LLE harness models one pass as 2 SY frames (D116, D121, ASSUMED), so the LLE shares that assumption with `STAGE_RATE`. The check independent of it is that a program at octave 0 must sound MIDI 60 at 261.6 Hz.
+
+```bash
+uv run --with unicorn python tools/arm_screens.py boot target/fw_unpacked/bank0_CODE.bin target/fw_unpacked/bank0_SRAM.bin --out target/oled/state.bin
+```
+```bash
+uv run --with unicorn python tools/arm_store.py store target/fw_unpacked/bank0_CODE.bin target/fw_unpacked/bank0_SRAM.bin --state target/oled/state.bin --name Init --out target/oled/eeprom.bin
+```
+```bash
+uv run python tools/make_program_eeprom.py target/oled/eeprom.bin "$ENTRY" "$DIR/arm/eeprom.bin"
+```
+```bash
+NS4_LLE_SY_LAYERS=1 target/release/lle_engine_run --dir "$DIR" --ticks 20000 --runs 1 --note-on 1500:60:100 --note-off 14000:60 --keep-boot-ports --volume 127 --master-clock --synth-tap --probe pno2:0xC1599:4 --probe pno2:0xC1F91:1 --wav "$DIR/lle.wav"
+```
+```bash
+target/release/ns4 render-patch "$ENTRY" --note 60 --velocity 100 --frames 40000 --hold 25000 --synth-fw-fm --wav "$DIR/native_fw.wav"
+```
+```bash
+uv run python tools/compare_core_lle.py "$DIR/native_fw.wav" "$DIR/lle.wav" --core-off 0.5208 --lle-on 0.0625 --lle-off 0.5833 --f0 261.6256
+```
+
+`$ENTRY` is the `.ns4p` extracted from the bank; `$DIR` holds `FX`, `ORG`, `PNO` (`tools/ns4_dsp_images.py`, `tools/ns4_dsp_ldr.py --sram`) and `arm/bank0_{CODE,SRAM}.bin`. Peak frequencies: Hann FFT of 0.35 s from 0.2 s (LLE) and 0.14 s (native).
+
 ## Reproduce
 
 ```powershell

@@ -32,7 +32,8 @@ const MIN_HOST_RATE: f32 = 1.0;
 /// programs under 1 cent, pass = 2 frames ASSUMED in D116/D121); checked in this crate by
 /// `stream_at_48khz_tracks_midi_60_fundamental_at_261_hz` (`inc = FIX(e * p0 * r, 31)` wraps mod
 /// `2^32`, so `p0 = f / F_SY` advances by `0.5 * f / F_SY` cycles per sample, giving `f` Hz at
-/// `2 * F_SY`).
+/// `2 * F_SY`). Re-measured against the LLE on `Synth Clarinet` (261.8 Hz, native 261.6 Hz):
+/// `docs/research/lle-synth-fm-wavetable-gaps.md` s6.
 pub const STAGE_RATE: f64 = 2.0 * F_SY;
 
 /// Per-voice phase state and resampler of an [`FmProgram`]. `Copy`, fixed size (no table), so it
