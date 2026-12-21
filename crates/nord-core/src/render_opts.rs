@@ -1098,7 +1098,12 @@ impl FirmwareOptions {
         }
         o.fx.mod1_unit_calls |= has("--mod1-unit-calls");
         o.fx.compressor_first |= has("--fx-compressor-first");
+        // D380: the verified Mod 1 / Mod 2 laws are on in the engine default; `--legacy-mod-fx-laws`
+        // restores the pre-D314 coefficients. The opt-in spelling `--mod-fx-laws` stays accepted.
         o.fx.mod_fx_laws |= has("--mod-fx-laws");
+        if has("--legacy-mod-fx-laws") {
+            o.fx.mod_fx_laws = false;
+        }
         o.fx.pump_clock_law |= has("--pump-clock-law");
         o.fx.chorus_ext40 |= has("--chorus-ext40");
         if let Some(v) = value("--amp-path") {
@@ -1159,6 +1164,8 @@ impl FirmwareOptions {
             c.firmware_fx.compressor_row = self.fx.compressor_row;
             // On in the engine default (D325): `--legacy-lp24` and `--legacy-fx-ports` switch it off.
             c.firmware_fx.lp24 = self.fx.lp24;
+            // On in the engine default (D380): `--legacy-mod-fx-laws` has to switch it off.
+            c.firmware_fx.mod_fx_laws = self.fx.mod_fx_laws;
             // The parity ports are on in the engine default (D163, D173), so the opt-outs
             // (`--legacy-fx-ports`, `--legacy-mod2`) have to switch them off.
             if self.legacy_pump {
@@ -1801,8 +1808,13 @@ impl FirmwareOptions {
         if self.fx.compressor_first {
             parts.push("fx-compressor-first".into());
         }
-        if self.fx.mod_fx_laws {
-            parts.push("mod-fx-laws".into());
+        if !self.fx.mod_fx_laws
+            && FirmwareFx::DEFAULT.mod_fx_laws
+            && !parts
+                .iter()
+                .any(|p| p == "legacy-fx-ports" || p == "legacy-mod2")
+        {
+            parts.push("legacy-mod-fx-laws".into());
         }
         if self.fx.pump_clock_law {
             parts.push("pump-clock-law".into());
@@ -3148,24 +3160,39 @@ mod tests {
     }
 
     #[test]
-    fn mod_fx_laws_parses_summarizes_and_applies_to_fx_chains() {
+    fn mod_fx_laws_are_the_default_and_the_legacy_flag_opts_out() {
+        // D380: the verified Mod 1 / Mod 2 laws are the default (opt-in in D314).
         let d = FirmwareOptions::default();
-        assert!(!d.fx.mod_fx_laws && !FirmwareOptions::firmware_all().fx.mod_fx_laws);
-        assert!(!d.summary().contains("mod-fx-laws"));
+        assert!(d.fx.mod_fx_laws && FirmwareOptions::firmware_all().fx.mod_fx_laws);
+        assert!(!d.summary().contains("mod-fx-laws"), "{}", d.summary());
+        assert!(!FirmwareOptions::legacy_all().fx.mod_fx_laws);
 
-        let o = FirmwareOptions::from_args(&args(&["--mod-fx-laws"])).unwrap();
-        assert!(o.fx.mod_fx_laws && o.summary().contains("mod-fx-laws"));
+        let o = FirmwareOptions::from_args(&args(&["--legacy-mod-fx-laws"])).unwrap();
+        assert!(!o.fx.mod_fx_laws && o.fx.mod2 && o.fx.mod1);
+        assert!(
+            o.summary().contains("legacy-mod-fx-laws"),
+            "{}",
+            o.summary()
+        );
+        // the opt-out also wins over the firmware preset, the old opt-in spelling stays accepted
+        let f =
+            FirmwareOptions::from_args(&args(&["--firmware-all", "--legacy-mod-fx-laws"])).unwrap();
+        assert!(!f.fx.mod_fx_laws);
+        let l = FirmwareOptions::from_args(&args(&["--legacy-all", "--mod-fx-laws"])).unwrap();
+        assert!(l.fx.mod_fx_laws);
+        // `--legacy-fx-ports` already restores the pre-D314 coefficients and names itself only
+        let p = FirmwareOptions::from_args(&args(&["--legacy-fx-ports"])).unwrap();
+        assert!(!p.fx.mod_fx_laws && !p.summary().contains("legacy-mod-fx-laws"));
 
         let combined =
-            FirmwareOptions::from_args(&args(&["--firmware-fx-ports", "parity", "--mod-fx-laws"]))
-                .unwrap();
+            FirmwareOptions::from_args(&args(&["--firmware-fx-ports", "parity"])).unwrap();
         assert!(combined.fx.mod_fx_laws && combined.fx.mod2 && combined.fx.reverb);
 
         let mut e = Stage4Engine::new(48_000.0);
-        d.apply_to(&mut e);
+        o.apply_to(&mut e);
         assert!(e.fx_chains.iter().all(|c| !c.firmware_fx.mod_fx_laws));
 
-        o.apply_to(&mut e);
+        d.apply_to(&mut e);
         assert!(e.fx_chains.iter().all(|c| c.firmware_fx.mod_fx_laws));
     }
 }
