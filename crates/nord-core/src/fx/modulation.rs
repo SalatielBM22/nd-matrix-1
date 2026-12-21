@@ -315,7 +315,9 @@ impl LayerFxChain {
         self.fw_mod2_live = Mod2Live::Chorus;
         let ext40 = self.firmware_fx.chorus_ext40;
         self.fw_mod2.as_mut().map(|st| {
-            st.set_ext40(ext40);
+            if st.ext40() != ext40 {
+                st.set_ext40(ext40); // only when the option changed, not every frame
+            }
             st.process_frame([l, r])
         })
     }

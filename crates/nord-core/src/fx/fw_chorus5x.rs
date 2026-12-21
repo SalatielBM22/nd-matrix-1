@@ -175,4 +175,30 @@ mod tests {
         assert_eq!(frames, [0.5; 3], "a partial block is not processed");
         assert!(c.ring().iter().all(|&w| w == 0));
     }
+
+    /// A real signal: an impulse train through the 40-bit variation gives wet taps and stays
+    /// within rounding (< 1e-3) of the f32 port of the same routine.
+    #[test]
+    fn a_real_signal_gives_wet_taps_close_to_the_f32_port() {
+        use super::super::fw_mod2::FwMod2Stage;
+        let fs = crate::organ::FIRMWARE_FRAME_RATE_HZ as f32;
+        let run = |ext40: bool| {
+            let mut st = FwMod2Stage::new(true, 64, 64, fs);
+            st.set_ext40(ext40);
+            (0..3000)
+                .map(|n| st.process_frame([if n % 500 == 0 { 0.5 } else { 0.0 }; 2]))
+                .collect::<Vec<_>>()
+        };
+        let (a, b) = (run(false), run(true));
+        assert!(
+            b.iter().any(|f| f[0].abs() > 0.05 && f[1].abs() > 0.05),
+            "wet taps"
+        );
+        let worst = a
+            .iter()
+            .zip(&b)
+            .flat_map(|(p, q)| [(p[0] - q[0]).abs(), (p[1] - q[1]).abs()])
+            .fold(0.0f32, f32::max);
+        assert!(worst < 1e-3, "worst {worst}");
+    }
 }

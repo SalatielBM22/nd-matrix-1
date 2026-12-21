@@ -90,6 +90,11 @@ impl FwMod2Stage {
         self.core.set_ext40(on);
     }
 
+    /// Whether the variation runs on the 40-bit register port.
+    pub(super) fn ext40(&self) -> bool {
+        self.core.ext40()
+    }
+
     /// Whether the stage runs the variation routine.
     pub(super) fn variation(&self) -> bool {
         self.core.kind() == ChorusKind::Variation
@@ -373,8 +378,8 @@ mod tests {
 
     /// VERIFIED: the context words of the variation after 3,000 silent passes (12,000 frames) at rate 64,
     /// amount 64, from the live oracle `sharc-fxlive target/FX/core1_sram.bin --core 1 --passes 3000
-    /// --in-wav <12,000 zero frames> --script-flat <chor5 context script of tools/fx_oracle_live.py>
-    /// --dump 0xB2020:0x46` (OS v1.66 FX image, `docs/research/fx-chor5-ext40.md`): `c[-0x20]` =
+    /// --in-wav <in.wav of fx_oracle_live.py chor5 --signal noise --seconds 1.0 --out DIR> --script-flat DIR/chor5.script
+    /// --dump 0xB2020:0x46` (the first 12,000 frames of that input are zeros) (OS v1.66 FX image, `docs/research/fx-chor5-ext40.md`): `c[-0x20]` =
     /// `0x3F0750F0`, the interpolation fractions `c[-0x13]` = `0x3F570E28` and `c[-0x12]` =
     /// `0x3E23C75E`. The 40-bit port equals them word for word; the f32 port is 107 ulp off in
     /// `c[-0x20]` (the delay smoother amplifies the rounding by `1 / (1 - k)`).

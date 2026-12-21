@@ -20,7 +20,7 @@ The PUMP routine (`0x122D2C`) is installed in stage 0 of the FX core 1 dispatche
 | 126 | 16 | 1.0500 | 1.0500 | 1.0499 | -0.005 | -0.005 |
 | 126 | 8 | 0.5250 | 0.5250 | 0.5250 | -0.006 | -0.006 |
 
-The errors are the resolution of an 8 s measurement (one period at 1 Hz is 12 % of the window). The 2.10 Hz hardware figure (clip 2.098 Hz) is the 126 BPM, `N` = 32 row; free run (own counter, `c[-29]` at its own phase) is 6.11 Hz at rate 73 and is the other mode ([arm-tick-timers](arm-tick-timers.md) s4).
+The errors are the resolution of an 8 s measurement (one period at 1 Hz is 12 % of the window). Reconciliation of the figures: the formula gives 2.1000 Hz at 126 BPM, `N` = 32 (oracle 2.1000, native 2.1000). The hardware clip measures 2.098 Hz (the "2.10 / 2.11 Hz" quoted elsewhere are roundings of the clip and of this formula; the clip's own error is about 0.1 %). The 6.11 Hz free run (rate 73) is a different mode: `c[-29]` points at the routine's own phase word with `N` = 1, so it does not depend on the tempo and is not measured here ([arm-tick-timers](arm-tick-timers.md) s4).
 
 The "formula only" cells of [pump-dsp-source](pump-dsp-source.md) s3 are now oracle output.
 

@@ -39,7 +39,7 @@ Mode `firmware`: the same, 0 NaN / Inf, 0 new silence, 0 peak > 1.0, 4 programs 
 
 - **17-clip `tools/synth_validate.py` mean** (11 Part A video clips and 6 Audible Genius lesson clips): the hardware media (`--video PartA.webm`, `--ag-dir`) are third-party recordings that are not in the repository and not in this cloud session; the tool cannot run without them. Local command: `uv run python tools/synth_validate.py run --video <PartA.webm> --backup <bank.ns4b> --workdir W --ag-dir <wavs> --variants legacy,<flags>` and `summary`. The Mod 1 / Mod 2 laws sit on the FX chain after the synth, so the synth clips (no FX) see them only through the layer FX of the clip's program.
 - **Ranked program score** ([program-ranking](program-ranking.md), 384 programs against LLE captures): needs the per-program LLE captures (`target/bulk/`, hours of ARM + SHARC runs). Not run. The laws were verified against the oracle across all 0..=127 values (D314), which is a stronger statement than a ranked score per program.
-- The three flags were run together; the per-flag split of the 4 moved programs was not measured.
+- **Isolated run (2026-12-21, review follow-up):** `--mod-fx-laws` alone, same 384 programs, same chunks: 0 NaN / Inf, 0 new silence, 0 peak > 1.0, 4 programs above 0.1 dB, largest 0.60 dB (`F/Time Warp Saw`), mean +0.00376 dB, i.e. the same figures as the three flags together to the digits shown (`--chorus-ext40` and `--pump-clock-law` move no program in the `default` statistics). The proposal flips only `mod_fx_laws`, so this is the run that applies to it.
 
 ## Implications
 
@@ -49,4 +49,4 @@ Mode `firmware`: the same, 0 NaN / Inf, 0 new silence, 0 peak > 1.0, 4 programs 
 ## Follow-ups
 
 1. Local 17-clip run and ranked-score run with `--mod-fx-laws` (commands above).
-2. Split the sweep by flag if the owner wants the per-flag effect.
+2. (Done: the isolated `--mod-fx-laws` run above.)

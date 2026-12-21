@@ -123,6 +123,11 @@ impl FwChorus {
         self.ext40 = on;
     }
 
+    /// Whether the 40-bit port is selected.
+    pub(super) fn ext40(&self) -> bool {
+        self.ext40
+    }
+
     /// The routine this instance runs.
     pub(super) fn kind(&self) -> ChorusKind {
         self.kind
