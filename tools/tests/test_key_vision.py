@@ -109,3 +109,14 @@ def test_measured_black_offsets_differ_from_boundary_layout():
     d_white = keys[62].x_center  # D4
     c_sharp = keys[61].x_center
     assert c_sharp < d_white - 0.1 * geo.wk  # C# sits left of the C|D boundary + half white key
+
+
+def test_front_affine_moves_white_keys_only():
+    base = kv.GEOMETRIES["ha88_overhead"]
+    from dataclasses import replace
+
+    moved = replace(base, front_affine=(1.0, 0.01))
+    a = {k.midi: k for k in kv.build_keys_geo(base)}
+    b = {k.midi: k for k in kv.build_keys_geo(moved)}
+    assert abs(b[60].x_center - a[60].x_center - 0.01) < 1e-9  # white
+    assert b[61].x_center == a[61].x_center  # black keys stay on the top fit

@@ -51,5 +51,13 @@ def test_support_uses_clip_relative_time(tmp_path):
 
 
 def test_variants_registered_and_geometry_choices():
-    assert {"baseline", "baseline_geo", "onset30", "onset30_geo", "press30_geo"} <= set(ke.VARIANTS)
+    assert {
+        "baseline",
+        "baseline_geo",
+        "onset30",
+        "onset30_geo",
+        "press30_geo",
+        "baseline_auto",
+        "onset30_auto",
+    } <= set(ke.VARIANTS)
     assert kv.GEOMETRIES["ha88_overhead"].black_bottom != kv.BLACK_KEY_BOTTOM

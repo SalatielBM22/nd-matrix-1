@@ -74,6 +74,9 @@ class Geometry:
     black_bottom: float = BLACK_KEY_BOTTOM
     panel_strip: float = PANEL_STRIP
     provenance: str = field(default="EMPIRICAL")
+    # White keys are read at the key front, where the gaps between keys sit slightly off the
+    # black-key fit (perspective): x_front = scale * x + shift, fractions of the crop width.
+    front_affine: tuple[float, float] = (1.0, 0.0)
 
 
 def build_keys_geo(geo: Geometry) -> list[Key]:
@@ -84,7 +87,8 @@ def build_keys_geo(geo: Geometry) -> list[Key]:
         c_left = geo.c_left + octave * 7 * geo.wk
         if pc in _WHITE_PCS:
             x = c_left + (_WHITE_PCS.index(pc) + 0.5) * geo.wk
-            half = 0.5 * geo.wk
+            half = 0.5 * geo.wk * geo.front_affine[0]
+            x = geo.front_affine[0] * x + geo.front_affine[1]
             black = False
         else:
             x = c_left + geo.black_offsets[(1, 3, 6, 8, 10).index(pc)] * geo.wk

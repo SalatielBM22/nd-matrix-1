@@ -24,6 +24,7 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # `python -I` drops the script dir
 
 import audio_notes  # noqa: E402
+import key_calibrate  # noqa: E402
 import key_frames  # noqa: E402
 import key_press  # noqa: E402
 import key_support  # noqa: E402
@@ -92,6 +93,22 @@ class WindowContext:
         self.clip_start, self.clip_duration = window.clip()
         self.geometry = key_vision.GEOMETRIES[window.geometry]
         self._events: list[audio_notes.NoteEvent] | None = None
+        self.calibration: key_calibrate.Calibration | None = None
+
+    def with_auto(self, sample_fps: float = 2.0) -> WindowContext:
+        """Replace the preset geometry by one calibrated on this clip (preset when it fails)."""
+        g = self.geometry
+        frames = [
+            f for _t, f in key_frames.iter_frames(
+                self.media, self.clip_start, self.clip_duration, sample_fps, g.crop
+            )
+        ]  # fmt: skip
+        model = "compact73" if g.name.startswith("compact") else "ha88"
+        cal = key_calibrate.calibrate(key_calibrate.reference_luma(frames), model, g.crop, "auto")
+        self.calibration = cal
+        if cal is not None:
+            self.geometry = cal.geometry
+        return self
 
     def cache_path(self) -> Path:
         d = self.media
@@ -238,6 +255,8 @@ def variant_press(
 
 
 VARIANTS: dict[str, Variant] = {
+    "baseline_auto": lambda ctx: variant_baseline(ctx.with_auto(), legacy=False),
+    "onset30_auto": lambda ctx: variant_onset(ctx.with_auto(), legacy=False),
     "press30_geo": variant_press,
     "baseline": variant_baseline,
     "baseline_geo": lambda ctx: variant_baseline(ctx, legacy=False),
