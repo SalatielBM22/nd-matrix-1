@@ -284,9 +284,9 @@ mod tests {
     fn rx_descriptor_ring_cycles_and_flags_done() {
         let mut ram = Ram::default();
         for (a, d) in [
-            (0x2000_4160u32, [0x2000_416Cu32, 0x2000_418C, 0x424223]),
-            (0x2000_416C, [0x2000_4178, 0x2000_418C, 0x424223]),
-            (0x2000_4178, [0x2000_4160, 0x2000_418C, 0x424223]),
+            (0x2000_4160u32, [0x2000_416Cu32, 0x2000_418C, 0x424223]), // image CFGs: only the first has TRIG
+            (0x2000_416C, [0x2000_4178, 0x2000_418C, 0x24223]),
+            (0x2000_4178, [0x2000_4160, 0x2000_418C, 0x24223]),
         ] {
             for (k, w) in d.into_iter().enumerate() {
                 ram.0.insert(a + 4 * k as u32, w);

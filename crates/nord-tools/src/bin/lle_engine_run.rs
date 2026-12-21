@@ -138,6 +138,10 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
     let arm: Box<dyn ArmHost> = match (&images.arm, a.no_arm) {
         (Some(im), false) => {
             let t = Instant::now();
+            // opt-in `NS4_LLE_FLASH_IMAGE=<.ns4b>`: the library is served as flash
+            // (`docs/research/lle-flash-reads.md`); unset, the boot is unchanged
+            let flash = nord_lle::library_flash::path_from_env();
+            let mut flash_err = None;
             let env_boot_ports = std::env::var(nord_lle::boot_ports::BOOT_PORTS_ENV).ok();
             let keep_boot_ports = a.boot.resolve_keep_boot_ports(env_boot_ports.as_deref())?;
             let mut arm = Arm0::boot_with_options(
@@ -145,8 +149,18 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
                 &im.sram,
                 im.eeprom.as_deref(),
                 keep_boot_ports,
-                |_| {},
+                |m| {
+                    if let Some(p) = &flash {
+                        match nord_lle::library_flash::install(m, p) {
+                            Ok(line) => eprintln!("{line}"),
+                            Err(e) => flash_err = Some(e),
+                        }
+                    }
+                },
             )?;
+            if let Some(e) = flash_err {
+                return Err(format!("{}: {e}", nord_lle::library_flash::ENV));
+            }
             if let Some(b) = a.budget {
                 arm.set_tick_budget(b);
             }

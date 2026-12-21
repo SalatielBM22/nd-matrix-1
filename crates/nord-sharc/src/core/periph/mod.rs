@@ -34,6 +34,8 @@ pub mod sru_replay;
 mod sru_table;
 
 mod glue;
+#[cfg(test)]
+mod peek_frame_tests;
 pub mod sc57x;
 
 pub use access_log::AccessLog;

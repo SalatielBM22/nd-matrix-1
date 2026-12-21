@@ -48,5 +48,5 @@ Mode `firmware`: the same, 0 NaN / Inf, 0 new silence, 0 peak > 1.0, 4 programs 
 
 ## Follow-ups
 
-1. Local 17-clip run and ranked-score run with `--mod-fx-laws` (commands above).
+1. Local 17-clip run with `--mod-fx-laws`: done, [mod-fx-laws-default-flip](mod-fx-laws-default-flip.md) (D380; the flip followed). The ranked-score run needs the per-program LLE captures and was not run.
 2. (Done: the isolated `--mod-fx-laws` run above.)
