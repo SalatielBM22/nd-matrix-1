@@ -267,3 +267,57 @@ fn the_law_clock_keeps_running_with_mod1_off_and_across_a_pump_type_change() {
     let b = beats_of(word(&mut fx));
     assert!((b - 24_008.0 / 24_000.0).abs() < 0.01, "{b} beats");
 }
+
+fn run_at(fx: &mut LayerFxChain, frames: usize, bpm: f32) {
+    for _ in 0..frames {
+        fx.process_frame_with_bpm([1.0, 1.0], bpm);
+    }
+}
+
+/// VERIFIED: duck rate of the firmware PUMP in the SHARC oracle with the PNO word law at `N = 32`
+/// (`python tools/fx_pump_clock_oracle.py`, 8 s of a steady sine, [pump-clock-oracle]
+/// (`docs/research/pump-clock-oracle.md`)): 60 / 90 / 126 / 150 / 200 BPM give 0.9998 / 1.4999 /
+/// 2.1000 / 2.5000 / 3.3333 Hz, the native law stage the same figures to 0.02 %. One duck per
+/// beat at `N = 32`, so the clock word (`beats / 32` of a wrap) advances `bpm / 60` beats per second.
+#[test]
+fn the_law_clock_advances_bpm_over_sixty_beats_per_second_at_the_oracle_tempos() {
+    for (bpm, oracle_hz) in [
+        (60.0f32, 0.9998f64),
+        (90.0, 1.4999),
+        (126.0, 2.1),
+        (150.0, 2.5),
+        (200.0, 3.3333),
+    ] {
+        let mut fx = law_chain(10, Some(1.0));
+        run_at(&mut fx, 4 * 48_000, bpm);
+        let hz = beats_of(word(&mut fx)) / 4.0;
+        assert!(
+            (hz - oracle_hz).abs() < 5e-4 * oracle_hz,
+            "{bpm} BPM: {hz} Hz"
+        );
+        assert!(
+            (hz - f64::from(bpm) / 60.0).abs() < 1e-3,
+            "{bpm} BPM: {hz} Hz"
+        );
+    }
+}
+
+/// A tempo edit while the chain runs changes only the slope of the word: the firmware sends the
+/// new `R1` to the accumulator and never writes the position (`DM(0xB0164)`, D316), so there is
+/// no jump or restart (1 beat at 120 BPM, then 1 beat at 60 BPM = 2 beats).
+#[test]
+fn a_tempo_edit_changes_the_slope_of_the_law_clock_and_does_not_jump_it() {
+    let mut fx = law_chain(10, Some(1.0));
+    run_at(&mut fx, 24_000, 120.0);
+    let before = beats_of(word(&mut fx));
+    assert!((before - 1.0).abs() < 0.01, "{before} beats");
+    run_at(&mut fx, 8, 60.0); // the stage reads the word once per call (a few frames)
+    let after = beats_of(word(&mut fx));
+    assert!(
+        after > before && after - before < 0.001,
+        "no jump: {before} -> {after}"
+    );
+    run_at(&mut fx, 47_992, 60.0);
+    let b = beats_of(word(&mut fx));
+    assert!((b - 2.0).abs() < 0.01, "{b} beats");
+}

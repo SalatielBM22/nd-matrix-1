@@ -19,7 +19,8 @@
 //! compares against the oracle; `tests_chorus_golden.rs` pins the port to the Python twin only.
 
 use super::fw_pe::{Mem, Pe};
-use super::{fw_chorus4, fw_chorus5};
+use super::fw_pe40::Pe40;
+use super::{fw_chorus4, fw_chorus5, fw_chorus5x};
 
 /// `I1` of the context (any base works: the routine only uses offsets from it).
 pub(super) const CTX_I1: u32 = 0xB2040;
@@ -101,12 +102,30 @@ pub(super) struct FwChorus {
     kind: ChorusKind,
     ctx: [u32; CTX_N],
     ring: [u32; RING_N],
+    /// Opt-in exact variation port on 40-bit registers ([`super::fw_chorus5x`]).
+    ext40: bool,
 }
 
 impl FwChorus {
     /// Builds the chorus from the context words (`I1 - 0x20 ..= I1 + 0x25`) and the ring.
     pub(super) fn new(kind: ChorusKind, ctx: [u32; CTX_N], ring: [u32; RING_N]) -> Self {
-        Self { kind, ctx, ring }
+        Self {
+            kind,
+            ctx,
+            ring,
+            ext40: false,
+        }
+    }
+
+    /// Runs the variation (type 5) on the 40-bit register machine; the soft chorus and the
+    /// default are unchanged (see `docs/research/fx-chor5-ext40.md`).
+    pub(super) fn set_ext40(&mut self, on: bool) {
+        self.ext40 = on;
+    }
+
+    /// Whether the 40-bit port is selected.
+    pub(super) fn ext40(&self) -> bool {
+        self.ext40
     }
 
     /// The routine this instance runs.
@@ -155,12 +174,19 @@ impl FwChorus {
             io,
             scratch: [0; 4],
         };
-        let mut pe = Pe::new(mem, IO_BASE, CTX_I1);
-        match self.kind {
-            ChorusKind::Soft => fw_chorus4::run(&mut pe),
-            ChorusKind::Variation => fw_chorus5::run(&mut pe),
-        }
-        for (f, w) in frames.iter_mut().zip(pe.mem.io).take(4 * n) {
+        let io = if self.ext40 && self.kind == ChorusKind::Variation {
+            let mut pe = Pe40::new(mem, IO_BASE, CTX_I1);
+            fw_chorus5x::run(&mut pe);
+            pe.mem.io
+        } else {
+            let mut pe = Pe::new(mem, IO_BASE, CTX_I1);
+            match self.kind {
+                ChorusKind::Soft => fw_chorus4::run(&mut pe),
+                ChorusKind::Variation => fw_chorus5::run(&mut pe),
+            }
+            pe.mem.io
+        };
+        for (f, w) in frames.iter_mut().zip(io).take(4 * n) {
             *f = f32::from_bits(w);
         }
     }
