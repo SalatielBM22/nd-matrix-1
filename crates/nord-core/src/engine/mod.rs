@@ -93,6 +93,8 @@ mod tests_ring_mod_rate;
 #[cfg(test)]
 mod tests_routing;
 #[cfg(test)]
+mod tests_sample_layers;
+#[cfg(test)]
 mod tests_wah_pedal;
 mod undo;
 mod undo_ops;
@@ -123,6 +125,8 @@ pub use zone_assign::zone_code;
 mod tests_footprint;
 #[cfg(test)]
 mod tests_global_reverb_bypass;
+#[cfg(test)]
+mod tests_level_chain;
 #[cfg(test)]
 mod tests_sharing;
 #[cfg(test)]

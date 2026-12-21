@@ -11,7 +11,7 @@ pub use fx::FxUi;
 pub use menu::{step_value, MenuUi, SoftResult};
 pub use organ::{OrganPerc, OrganUi, ALL_ZONES};
 pub use piano::{inventory_unsupported, slot, PianoOverlay, PianoUi};
-pub use program::ProgramUi;
+pub use program::{next_order, ProgramUi};
 pub use synth::*;
 
 #[cfg(test)]

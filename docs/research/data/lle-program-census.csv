@@ -1,0 +1,536 @@
+rank,entry,engine,fx_on,scenario,config,status,worst_band,worst_band_delta_db,shape_err_db,level_delta_lane_db,level_delta_host_db,level_delta_lane_all_db,onset_delta_ms,decay_delta_db,envelope_corr,native_peak_dbfs,lle_host_peak_dbfs,cause
+1,Program/Bank C/B3 70s Rock.ns4p,organ,amp_eq+reverb,pno-key,plain,compared,high,-54.8,17.6,11.1,,10.2,-2.5,65.3,1.0,-9.7,,host silent: FX stage chain not installed in the plain config (ns4-xic0)
+2,Program/Bank D/Windhoek B3 II.ns4p,organ,amp_eq+mod2+reverb,pno-key,plain,compared,high,-42.2,7.8,22.7,39.1,27.3,-2.5,76.1,1.0,-7.2,-42.2,"organ: LLE lane lacks percussion and key click above 2 kHz; host gap is the missing FX and master (ns4-7hud, ns4-xic0)"
+3,Program/Bank A/B3 Shade.ns4p,organ,reverb,pno-key,plain,compared,high,-41.1,9.3,14.5,,17.2,-2.5,76.8,1.0,-5.4,,host silent: FX stage chain not installed in the plain config (ns4-xic0)
+4,Program/Bank F/90s Organ.ns4p,organ+synth,mod2+reverb,pno-key,plain,compared,high,-41.0,20.9,19.4,35.9,19.3,-0.5,106.6,0.9,-12.9,-49.6,"organ: LLE lane lacks percussion and key click above 2 kHz; host gap is the missing FX and master (ns4-7hud, ns4-xic0)"
+5,Program/Bank A/B3 Old Forest.ns4p,organ+sample,amp_eq+mod2+reverb,pno-key,plain,compared,high,-40.5,14.1,6.8,23.3,7.9,-0.5,74.7,1.0,-9.7,-36.4,"organ: LLE lane lacks percussion and key click above 2 kHz; host gap is the missing FX and master (ns4-7hud, ns4-xic0)"
+6,Program/Bank E/Ready ta Scream.ns4p,organ,reverb,pno-key,plain,compared,high,-40.5,9.6,13.8,,15.1,-2.5,66.8,1.0,-5.9,,host silent: FX stage chain not installed in the plain config (ns4-xic0)
+7,Program/Bank F/B3 Meditation II.ns4p,organ+sample,amp_eq+reverb,pno-key,plain,compared,air,-38.7,13.6,7.4,28.9,10.2,-0.5,86.3,0.9,-15.0,-44.5,"organ: LLE lane lacks percussion and key click above 2 kHz; host gap is the missing FX and master (ns4-7hud, ns4-xic0)"
+8,Program/Bank E/Vibra-Spin Whl.ns4p,organ+sample,amp_eq+mod2+reverb,pno-key,plain,compared,high,-38.4,19.0,1.3,17.8,8.5,-0.5,70.9,1.0,-18.2,-48.7,"organ: LLE lane lacks percussion and key click above 2 kHz; host gap is the missing FX and master (ns4-7hud, ns4-xic0)"
+9,Program/Bank B/Solo n Walk B3.ns4p,organ,amp_eq+comp+reverb,pno-key,plain,compared,high,-38.2,9.0,14.7,,18.2,-2.5,74.1,0.9,-8.6,,host silent: FX stage chain not installed in the plain config (ns4-xic0)
+10,Program/Bank B/B3 Bassline.ns4p,organ,reverb,pno-key,plain,compared,air,-37.7,11.5,9.8,,12.9,-2.5,66.5,1.0,-9.6,,host silent: FX stage chain not installed in the plain config (ns4-xic0)
+11,Program/Bank E/Church Layer 1.ns4p,organ+piano+synth,mod2+reverb,pno-key,plain,compared,sub,-36.3,6.4,18.1,34.5,17.9,-0.5,87.1,0.9,-7.3,-42.2,"organ: LLE lane lacks percussion and key click above 2 kHz; host gap is the missing FX and master (ns4-7hud, ns4-xic0)"
+12,Program/Bank A/NS4 Palette.ns4p,organ+piano+sample,amp_eq+reverb,pno-key,plain,compared,sub,-35.8,13.3,29.0,57.1,28.4,-0.5,94.4,0.9,-10.9,-71.2,"organ: LLE lane lacks percussion and key click above 2 kHz; host gap is the missing FX and master (ns4-7hud, ns4-xic0)"
+13,Program/Bank D/Rehearsal Pipes.ns4p,organ+sample,comp+reverb,pno-key,plain,compared,air,-35.7,10.7,10.1,26.5,11.0,-0.5,96.8,1.0,-12.3,-43.0,"organ: LLE lane lacks percussion and key click above 2 kHz; host gap is the missing FX and master (ns4-7hud, ns4-xic0)"
+14,Program/Bank A/B3 Chords n Solo.ns4p,organ,reverb,pno-key,plain,compared,high,-34.8,10.1,7.2,,13.0,-2.5,70.1,1.0,-15.1,,host silent: FX stage chain not installed in the plain config (ns4-xic0)
+15,Program/Bank A/B3 Jazz Split.ns4p,organ,reverb,pno-key,plain,compared,high,-34.1,9.9,7.5,55.2,9.0,-2.5,81.8,1.0,-11.5,-67.3,"organ: LLE lane lacks percussion and key click above 2 kHz; host gap is the missing FX and master (ns4-7hud, ns4-xic0)"
+16,Program/Bank D/B3 Reggae.ns4p,organ,reverb,pno-key,plain,compared,air,-32.4,7.7,7.2,,8.9,-2.5,60.8,0.9,-12.5,,host silent: FX stage chain not installed in the plain config (ns4-xic0)
+17,Program/Bank A/The Gospel II.ns4p,organ,reverb,pno-key,plain,compared,air,-31.4,9.5,5.4,34.0,10.1,-2.5,68.6,1.0,-14.3,-50.8,"organ: LLE lane lacks percussion and key click above 2 kHz; host gap is the missing FX and master (ns4-7hud, ns4-xic0)"
+18,Program/Bank E/B3 Squabble.ns4p,organ,reverb,pno-key,plain,compared,air,-29.4,7.2,4.6,,9.2,-2.5,60.5,1.0,-18.4,,host silent: FX stage chain not installed in the plain config (ns4-xic0)
+19,Program/Bank E/B3 Synth Layer.ns4p,organ+synth,amp_eq+mod2+reverb,pno-key,plain,compared,air,-28.5,10.5,9.1,32.1,13.9,-0.5,86.0,0.9,-15.3,-47.1,"organ: LLE lane lacks percussion and key click above 2 kHz; host gap is the missing FX and master (ns4-7hud, ns4-xic0)"
+20,Program/Bank C/Farfisa II.ns4p,organ,amp_eq+delay+reverb,pno-key,plain,compared,high,-27.2,8.5,5.2,24.3,5.7,-0.5,77.2,1.0,-6.7,-34.2,"organ: LLE lane lacks percussion and key click above 2 kHz; host gap is the missing FX and master (ns4-7hud, ns4-xic0)"
+21,Program/Bank A/B3 Praise Split.ns4p,organ,reverb,pno-key,plain,compared,air,-25.4,7.6,3.1,,8.6,-2.5,60.4,1.0,-16.4,,host silent: FX stage chain not installed in the plain config (ns4-xic0)
+22,Program/Bank F/B3 Praise Bass.ns4p,organ,reverb,pno-key,plain,compared,air,-24.3,8.0,4.4,24.0,7.1,-2.5,70.7,1.0,-16.8,-36.5,"organ: LLE lane lacks percussion and key click above 2 kHz; host gap is the missing FX and master (ns4-7hud, ns4-xic0)"
+23,Program/Bank B/B3 Dual Samba.ns4p,organ,reverb,pno-key,plain,compared,air,-24.2,11.4,6.3,,9.2,-2.5,56.9,1.0,-12.8,,host silent: FX stage chain not installed in the plain config (ns4-xic0)
+24,Program/Bank A/Space Drama II.ns4p,organ+sample,amp_eq+mod2+reverb,pno-key,plain,compared,air,-22.1,6.5,-2.3,24.3,-4.3,-0.5,109.4,0.8,-21.4,-53.2,"organ: LLE lane lacks percussion and key click above 2 kHz; host gap is the missing FX and master (ns4-7hud, ns4-xic0)"
+25,Program/Bank B/Cathedral Pipes.ns4p,organ+sample,reverb,pno-key,plain,compared,air,-17.3,5.9,0.7,17.1,-1.6,1.5,109.4,1.0,-15.4,-34.1,"organ: LLE lane lacks percussion and key click above 2 kHz; host gap is the missing FX and master (ns4-7hud, ns4-xic0)"
+26,Program/Bank A/Tiny Transistor.ns4p,organ,amp_eq+mod2+reverb,pno-key,plain,compared,air,17.0,11.5,4.4,,5.0,-2.5,62.7,0.9,-8.7,,host silent: FX stage chain not installed in the plain config (ns4-xic0)
+27,Program/Bank D/Door Knob.ns4p,organ,amp_eq+reverb,pno-key,plain,compared,air,15.0,4.5,2.7,,15.8,-2.5,79.0,0.9,-22.2,,host silent: FX stage chain not installed in the plain config (ns4-xic0)
+28,Program/Bank D/Vox Inna-Gadda.ns4p,organ,amp_eq+reverb,pno-key,plain,compared,high,-14.2,5.6,2.1,,28.7,-0.5,49.9,1.0,-28.3,,host silent: FX stage chain not installed in the plain config (ns4-xic0)
+29,Program/Bank C/Vox Rising Sun.ns4p,organ,amp_eq+reverb,pno-key,plain,compared,air,12.4,4.8,2.7,,19.1,-2.5,74.6,0.9,-26.1,,host silent: FX stage chain not installed in the plain config (ns4-xic0)
+30,Program/Bank C/Vox Like Me.ns4p,organ,amp_eq+reverb,pno-key,plain,compared,air,12.3,6.0,4.8,,19.2,-2.5,69.0,0.9,-21.3,,host silent: FX stage chain not installed in the plain config (ns4-xic0)
+31,Program/Bank A/Vintage Vox J3.ns4p,organ,amp_eq+delay+mod2+reverb,pno-key,plain,compared,high,-11.2,8.6,0.7,,12.9,-2.5,70.9,0.9,-22.6,,host silent: FX stage chain not installed in the plain config (ns4-xic0)
+32,Program/Bank E/Vox Im Down.ns4p,organ,amp_eq+reverb,pno-key,plain,compared,air,10.8,4.3,3.1,,22.1,-2.5,83.1,0.9,-24.7,,host silent: FX stage chain not installed in the plain config (ns4-xic0)
+33,Program/Bank F/Vox DC5.ns4p,organ,amp_eq+mod1+reverb,pno-key,plain,compared,sub,7.9,4.0,0.8,,15.5,-2.5,56.8,0.8,-29.4,,host silent: FX stage chain not installed in the plain config (ns4-xic0)
+34,Program/Bank C/Phased Out Wurly.ns4p,piano,amp_eq+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-3.3,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+35,Program/Bank D/Dyno Stone Mk I .ns4p,piano,amp_eq+comp+mod1+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-5.1,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+36,Program/Bank C/Cool Vibe Mk I .ns4p,piano,amp_eq+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-5.5,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+37,Program/Bank A/Bubbles Mk I.ns4p,piano,mod1+reverb,pno-key,plain,lle_silent,,,,,,,,,,-5.9,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+38,Program/Bank E/Wah EP Ondre J.ns4p,piano,amp_eq+comp+mod1+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-6.0,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+39,Program/Bank C/TapePiano AT.ns4p,piano+synth,amp_eq+delay+mod2,pno-key,plain,lle_silent,,,,,,,,,,-6.1,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+40,Program/Bank F/Patch Fields.ns4p,piano+synth,delay+reverb,pno-key,plain,lle_silent,,,,,,,,,,-6.1,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+41,Program/Bank A/Spin EP Whl.ns4p,piano,amp_eq+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-6.3,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+42,Program/Bank A/The Long Dark Whl.ns4p,piano+synth,amp_eq+comp+reverb,pno-key,plain,lle_silent,,,,,,,,,,-6.4,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+43,Program/Bank B/Logical Wurly.ns4p,piano,amp_eq+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-6.5,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+44,Program/Bank F/Necklace Upright.ns4p,piano+synth,amp_eq+delay+mod1+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-6.8,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+45,Program/Bank D/Rotor EP.ns4p,piano,amp_eq+comp+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-6.8,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+46,Program/Bank A/Shimmer Upright.ns4p,piano+synth,mod1+reverb,pno-key,plain,lle_silent,,,,,,,,,,-6.9,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+47,Program/Bank F/Unstable CP.ns4p,piano,delay+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-6.9,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+48,Program/Bank C/Samba Mk II.ns4p,piano,amp_eq+mod1+reverb,pno-key,plain,lle_silent,,,,,,,,,,-6.9,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+49,Program/Bank E/Felt Clouds.ns4p,piano+synth,amp_eq+comp+delay+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-6.9,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+50,Program/Bank A/Midnight Upright.ns4p,piano,reverb,pno-key,plain,lle_silent,,,,,,,,,,-7.0,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+51,Program/Bank A/Felt Upright.ns4p,piano,off,pno-key,plain,lle_silent,,,,,,,,,,-7.0,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+52,Program/Bank E/Velour Uprights.ns4p,piano,comp,pno-key,plain,lle_silent,,,,,,,,,,-7.0,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+53,Program/Bank C/Digi Heaven.ns4p,piano+synth,amp_eq+delay+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-7.1,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+54,Program/Bank B/Blues Amp Mk I .ns4p,piano,amp_eq+mod1+reverb,pno-key,plain,lle_silent,,,,,,,,,,-7.1,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+55,Program/Bank D/Jealous Upright.ns4p,piano,amp_eq+comp+delay+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-7.3,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+56,Program/Bank B/Gradient Whl.ns4p,piano+sample,amp_eq+comp+delay+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-7.3,,LLE lane silent at pno1 (no stage reaches the tap)
+57,Program/Bank B/Ballad Layer Whl.ns4p,organ+piano+synth,amp_eq+mod1+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-7.3,,LLE lane silent at pno1 (no stage reaches the tap)
+58,Program/Bank A/Grand Pad.ns4p,piano+synth,amp_eq+reverb,pno-key,plain,lle_silent,,,,,,,,,,-7.4,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+59,Program/Bank A/70s Phase Mk I.ns4p,piano,amp_eq+comp+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-7.4,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+60,Program/Bank B/Q and A.ns4p,piano,mod2,pno-key,plain,lle_silent,,,,,,,,,,-7.4,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+61,Program/Bank E/Sub Surface.ns4p,piano+synth,amp_eq+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-7.4,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+62,Program/Bank F/Wooden Queen.ns4p,piano+synth,amp_eq+delay+mod2,pno-key,plain,lle_silent,,,,,,,,,,-7.5,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+63,Program/Bank E/Affection Whl.ns4p,piano+sample,reverb,pno-key,plain,lle_silent,,,,,,,,,,-7.5,,LLE lane silent at pno1 (no stage reaches the tap)
+64,Program/Bank A/Classic Wurly.ns4p,piano,amp_eq+mod1+reverb,pno-key,plain,lle_silent,,,,,,,,,,-7.5,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+65,Program/Bank D/Slightly Detuned.ns4p,piano,reverb,pno-key,plain,lle_silent,,,,,,,,,,-7.6,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+66,Program/Bank B/Live CP Grand.ns4p,piano,amp_eq+delay+reverb,pno-key,plain,lle_silent,,,,,,,,,,-7.6,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+67,Program/Bank A/Astoria Grand.ns4p,piano,reverb,pno-key,plain,lle_silent,,,,,,,,,,-7.7,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+68,Program/Bank E/Big Felt Pad Whl.ns4p,piano+synth,amp_eq+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-7.7,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+69,Program/Bank B/Felt Soft Str.ns4p,piano+sample,reverb,pno-key,plain,lle_silent,,,,,,,,,,-7.7,,LLE lane silent at pno1 (no stage reaches the tap)
+70,Program/Bank F/Felt Tines.ns4p,piano,comp+reverb,pno-key,plain,lle_silent,,,,,,,,,,-7.9,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+71,Program/Bank B/Grand EP Whl.ns4p,piano,amp_eq+comp+delay+reverb,pno-key,plain,lle_silent,,,,,,,,,,-7.9,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+72,Program/Bank B/Taped Wurly.ns4p,piano,amp_eq+comp+delay+mod1+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-7.9,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+73,Program/Bank E/J3 White Grand.ns4p,piano,comp+reverb,pno-key,plain,lle_silent,,,,,,,,,,-8.1,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+74,Program/Bank C/Piano Str Pad.ns4p,piano+sample,amp_eq+reverb,pno-key,plain,lle_silent,,,,,,,,,,-8.2,,LLE lane silent at pno1 (no stage reaches the tap)
+75,Program/Bank D/Studio Keys 2.ns4p,piano,comp+reverb,pno-key,plain,lle_silent,,,,,,,,,,-8.3,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+76,Program/Bank B/Cinematic Grand.ns4p,piano+synth,amp_eq+mod1+reverb,pno-key,plain,lle_silent,,,,,,,,,,-8.3,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+77,Program/Bank B/Koln Grand.ns4p,piano,amp_eq+reverb,pno-key,plain,lle_silent,,,,,,,,,,-8.3,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+78,Program/Bank C/C and G.ns4p,piano,amp_eq+reverb,pno-key,plain,lle_silent,,,,,,,,,,-8.4,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+79,Program/Bank B/Soul Bass Split.ns4p,piano+sample,comp+reverb,pno-key,plain,lle_silent,,,,,,,,,,-8.4,,LLE lane silent at pno1 (no stage reaches the tap)
+80,Program/Bank F/Chamber Upright.ns4p,piano,delay+reverb,pno-key,plain,lle_silent,,,,,,,,,,-8.5,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+81,Program/Bank C/LoveBallad Layer.ns4p,piano,amp_eq+comp+reverb,pno-key,plain,lle_silent,,,,,,,,,,-8.5,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+82,Program/Bank A/Pearl Upright.ns4p,piano,reverb,pno-key,plain,lle_silent,,,,,,,,,,-8.6,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+83,Program/Bank D/70s CP Strings.ns4p,piano+synth,comp+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-8.6,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+84,Program/Bank D/Grand Strings.ns4p,piano+sample,amp_eq,pno-key,plain,lle_silent,,,,,,,,,,-8.6,,LLE lane silent at pno1 (no stage reaches the tap)
+85,Program/Bank A/White Grand.ns4p,piano,off,pno-key,plain,lle_silent,,,,,,,,,,-8.7,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+86,Program/Bank B/Dyn FM Keys.ns4p,synth,amp_eq+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-8.7,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+87,Program/Bank E/Americana II.ns4p,piano+sample,amp_eq+comp+reverb,pno-key,plain,lle_silent,,,,,,,,,,-8.7,,LLE lane silent at pno1 (no stage reaches the tap)
+88,Program/Bank F/Bright Bambino.ns4p,piano,amp_eq+reverb,pno-key,plain,lle_silent,,,,,,,,,,-8.8,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+89,Program/Bank C/Vista Layer Whl.ns4p,piano+sample,amp_eq+delay+reverb,pno-key,plain,lle_silent,,,,,,,,,,-8.8,,LLE lane silent at pno1 (no stage reaches the tap)
+90,Program/Bank D/Dyno Chorus Mk I.ns4p,piano,comp+delay+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-8.8,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+91,Program/Bank E/J3 HardPan 80 EP.ns4p,piano,amp_eq+comp+mod1,pno-key,plain,lle_silent,,,,,,,,,,-8.9,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+92,Program/Bank B/Studio Keys 1.ns4p,piano,amp_eq+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-9.0,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+93,Program/Bank A/Momentum Whl.ns4p,piano+sample,delay+reverb,pno-key,plain,lle_silent,,,,,,,,,,-9.0,,LLE lane silent at pno1 (no stage reaches the tap)
+94,Program/Bank C/Vintage Wurly.ns4p,piano,amp_eq+comp+reverb,pno-key,plain,lle_silent,,,,,,,,,,-9.0,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+95,Program/Bank A/Velvet Grand.ns4p,piano,off,pno-key,plain,lle_silent,,,,,,,,,,-9.1,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+96,Program/Bank B/Velvet Strings.ns4p,piano+sample,reverb,pno-key,plain,lle_silent,,,,,,,,,,-9.1,,LLE lane silent at pno1 (no stage reaches the tap)
+97,Program/Bank C/Ultimate Ballad.ns4p,piano,comp+reverb,pno-key,plain,lle_silent,,,,,,,,,,-9.1,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+98,Program/Bank E/J3 E Pno Pad.ns4p,piano+synth,amp_eq+comp+delay+mod1+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-9.2,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+99,Program/Bank E/Spin Wurly II.ns4p,piano,amp_eq+comp+delay+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-9.2,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+100,Program/Bank B/Marcus Solo J3.ns4p,sample,amp_eq+comp+reverb,pno-key,plain,lle_silent,,,,,,,,,,-9.4,,LLE lane silent at pno1 (no stage reaches the tap)
+101,Program/Bank A/Pinky Lead.ns4p,piano+synth,amp_eq+comp+mod1+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-9.4,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+102,Program/Bank A/Glowing Amber.ns4p,piano,reverb,pno-key,plain,lle_silent,,,,,,,,,,-9.4,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+103,Program/Bank C/Stage Pianos 1.ns4p,piano,amp_eq+comp+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-9.5,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+104,Program/Bank D/Pno Brass Punch.ns4p,piano+synth,amp_eq+comp+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-9.5,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+105,Program/Bank A/Tines Layer.ns4p,piano+synth,amp_eq+comp+delay+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-9.6,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+106,Program/Bank D/Calling Whl.ns4p,piano+synth,amp_eq+comp+delay+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-9.6,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+107,Program/Bank C/Royal Grand 3D.ns4p,piano,reverb,pno-key,plain,lle_silent,,,,,,,,,,-9.6,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+108,Program/Bank C/Powerful Upright.ns4p,piano,reverb,pno-key,plain,lle_silent,,,,,,,,,,-9.8,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+109,Program/Bank C/Vintage Pan Mk I.ns4p,piano,amp_eq+comp+mod1+reverb,pno-key,plain,lle_silent,,,,,,,,,,-9.8,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+110,Program/Bank D/Perfect Grand.ns4p,piano,amp_eq+reverb,pno-key,plain,lle_silent,,,,,,,,,,-9.9,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+111,Program/Bank F/Pearl Str Fl Whl.ns4p,piano+sample,reverb,pno-key,plain,lle_silent,,,,,,,,,,-9.9,,LLE lane silent at pno1 (no stage reaches the tap)
+112,Program/Bank C/Velvet Bop.ns4p,piano,amp_eq+comp+reverb,pno-key,plain,lle_silent,,,,,,,,,,-9.9,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+113,Program/Bank F/Silent Upright.ns4p,piano+synth,amp_eq+comp+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-10.0,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+114,Program/Bank D/Ice Grand.ns4p,piano,mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-10.0,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+115,Program/Bank D/White Chorus.ns4p,piano,amp_eq+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-10.0,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+116,Program/Bank A/Digi Keys Pad.ns4p,piano+synth,mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-10.2,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+117,Program/Bank B/Roto EP Ondre J.ns4p,piano,amp_eq+comp+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-10.2,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+118,Program/Bank B/Piano Room.ns4p,piano,reverb,pno-key,plain,lle_silent,,,,,,,,,,-10.2,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+119,Program/Bank E/J3 Grand Layers.ns4p,organ+piano+sample,amp_eq+comp+reverb,pno-key,plain,lle_silent,,,,,,,,,,-10.3,,LLE lane silent at pno1 (no stage reaches the tap)
+120,Program/Bank A/In Stereo Mk I .ns4p,piano,amp_eq+comp+delay+mod1+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-10.4,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+121,Program/Bank B/Hot Brass.ns4p,sample,amp_eq+comp+reverb,pno-key,plain,lle_silent,,,,,,,,,,-10.5,,LLE lane silent at pno1 (no stage reaches the tap)
+122,Program/Bank B/Dark Matter Mk I.ns4p,piano+synth,amp_eq+comp+delay+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-10.5,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+123,Program/Bank B/HiFi Grand Str.ns4p,piano+sample,amp_eq+reverb,pno-key,plain,lle_silent,,,,,,,,,,-10.6,,LLE lane silent at pno1 (no stage reaches the tap)
+124,Program/Bank B/Hi-Fi Grand.ns4p,piano,reverb,pno-key,plain,lle_silent,,,,,,,,,,-10.6,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+125,Program/Bank A/Bright Vibe Mk I.ns4p,piano,comp+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-10.6,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+126,Program/Bank E/Pushed Twin Mk I.ns4p,piano,amp_eq+mod1+reverb,pno-key,plain,lle_silent,,,,,,,,,,-10.7,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+127,Program/Bank E/Hybrid Knock EP.ns4p,piano+synth,amp_eq+comp+delay+mod1+reverb,pno-key,plain,lle_silent,,,,,,,,,,-10.7,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+128,Program/Bank E/Singing Upright.ns4p,piano+synth,amp_eq+delay+reverb,pno-key,plain,lle_silent,,,,,,,,,,-10.8,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+129,Program/Bank D/Big Analog Pluck.ns4p,synth,amp_eq+comp+delay+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-10.8,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+130,Program/Bank A/Believer.ns4p,piano+synth,mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-10.8,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+131,Program/Bank F/Circus Box.ns4p,synth,amp_eq+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-10.9,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+132,Program/Bank E/J3 Electric Pno.ns4p,piano,amp_eq+comp+delay+mod1+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-10.9,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+133,Program/Bank A/J3 Open Sky.ns4p,piano+synth,delay+mod1+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-11.0,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+134,Program/Bank E/Pillow Fight.ns4p,sample,amp_eq+comp+delay+reverb,pno-key,plain,lle_silent,,,,,,,,,,-11.0,,LLE lane silent at pno1 (no stage reaches the tap)
+135,Program/Bank D/Amber Upright.ns4p,piano,reverb,pno-key,plain,lle_silent,,,,,,,,,,-11.0,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+136,Program/Bank F/DistantGrand.ns4p,piano,amp_eq+delay+reverb,pno-key,plain,lle_silent,,,,,,,,,,-11.1,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+137,Program/Bank B/Bass Chorus Whl.ns4p,sample,comp+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-11.2,,LLE lane silent at pno1 (no stage reaches the tap)
+138,Program/Bank E/Breath Pad.ns4p,sample,amp_eq+comp+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-11.2,,LLE lane silent at pno1 (no stage reaches the tap)
+139,Program/Bank A/Aeon Pad Whl.ns4p,synth,delay+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-11.2,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+140,Program/Bank C/EP Chop Whl.ns4p,piano,amp_eq+mod1+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-11.3,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+141,Program/Bank D/CP Chorus Grand.ns4p,piano,amp_eq+reverb,pno-key,plain,lle_silent,,,,,,,,,,-11.3,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+142,Program/Bank F/FM Keys Pad Whl.ns4p,synth,amp_eq+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-11.3,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+143,Program/Bank F/Concert Grand.ns4p,piano,amp_eq+delay+reverb,pno-key,plain,lle_silent,,,,,,,,,,-11.4,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+144,Program/Bank C/Rising Sun.ns4p,piano+synth,amp_eq+reverb,pno-key,plain,lle_silent,,,,,,,,,,-11.6,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+145,Program/Bank A/Shoreline Whl.ns4p,piano+synth,amp_eq+delay+mod1+reverb,pno-key,plain,lle_silent,,,,,,,,,,-11.6,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+146,Program/Bank F/Rich Velvet.ns4p,piano,amp_eq+delay+reverb,pno-key,plain,lle_silent,,,,,,,,,,-11.6,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+147,Program/Bank E/J3 Split Special.ns4p,piano+sample,amp_eq+comp+delay+mod2,pno-key,plain,lle_silent,,,,,,,,,,-11.6,,LLE lane silent at pno1 (no stage reaches the tap)
+148,Program/Bank F/Synth Clarinet.ns4p,synth,delay+reverb,pno-key,plain,lle_silent,,,,,,,,,,-11.7,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+149,Program/Bank D/Innocense.ns4p,piano+sample,amp_eq+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-11.9,,LLE lane silent at pno1 (no stage reaches the tap)
+150,Program/Bank B/Burning Lead.ns4p,synth,amp_eq+delay+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-11.9,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+151,Program/Bank A/12dB Sweep.ns4p,synth,reverb,pno-key,plain,lle_silent,,,,,,,,,,-11.9,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+152,Program/Bank F/Dreamy Syn Tines.ns4p,synth,amp_eq+reverb,pno-key,plain,lle_silent,,,,,,,,,,-12.0,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+153,Program/Bank A/Intense Score.ns4p,sample,amp_eq+comp+delay+reverb,pno-key,plain,lle_silent,,,,,,,,,,-12.0,,LLE lane silent at pno1 (no stage reaches the tap)
+154,Program/Bank B/Waits Upright.ns4p,piano,amp_eq+comp+reverb,pno-key,plain,lle_silent,,,,,,,,,,-12.1,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+155,Program/Bank D/Sweet EP Pad.ns4p,piano+synth,amp_eq+delay+mod1+reverb,pno-key,plain,lle_silent,,,,,,,,,,-12.2,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+156,Program/Bank B/Clav LFO Wah Whl.ns4p,piano,comp+mod1,pno-key,plain,lle_silent,,,,,,,,,,-12.2,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+157,Program/Bank D/Lush Synth Str.ns4p,synth,reverb,pno-key,plain,lle_silent,,,,,,,,,,-12.2,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+158,Program/Bank F/Cute Orchestra.ns4p,sample,amp_eq+comp+reverb,pno-key,plain,lle_silent,,,,,,,,,,-12.2,,LLE lane silent at pno1 (no stage reaches the tap)
+159,Program/Bank F/Shiny Synth Keys.ns4p,piano+synth,amp_eq+delay+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-12.4,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+160,Program/Bank A/Sidechain Whl II.ns4p,piano+synth,amp_eq+comp+delay+mod1+reverb,pno-key,plain,lle_silent,,,,,,,,,,-12.5,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+161,Program/Bank D/Finger Bass.ns4p,sample,comp+reverb,pno-key,plain,lle_silent,,,,,,,,,,-12.5,,LLE lane silent at pno1 (no stage reaches the tap)
+162,Program/Bank F/Plucked EP.ns4p,piano+sample,amp_eq+comp+mod1+reverb,pno-key,plain,lle_silent,,,,,,,,,,-12.5,,LLE lane silent at pno1 (no stage reaches the tap)
+163,Program/Bank F/Old Room Upright.ns4p,piano,amp_eq+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-12.5,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+164,Program/Bank F/Long EP Ondre J.ns4p,piano,amp_eq+comp+delay+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-12.6,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+165,Program/Bank C/Ice Pad.ns4p,synth,reverb,pno-key,plain,lle_silent,,,,,,,,,,-12.6,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+166,Program/Bank C/Crackle n Pd Whl.ns4p,piano+synth,amp_eq+comp+mod1+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-12.6,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+167,Program/Bank C/Dyno Pan Mk I.ns4p,piano,amp_eq+comp+mod1+reverb,pno-key,plain,lle_silent,,,,,,,,,,-12.6,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+168,Program/Bank D/Rotor Clav.ns4p,piano,amp_eq+delay+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-12.7,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+169,Program/Bank B/Funk Hit Split.ns4p,synth,amp_eq+delay+reverb,pno-key,plain,lle_silent,,,,,,,,,,-12.7,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+170,Program/Bank B/Frozen Time Whl.ns4p,piano,amp_eq+reverb,pno-key,plain,lle_silent,,,,,,,,,,-12.7,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+171,Program/Bank F/Rudiments.ns4p,piano+synth,amp_eq+comp+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-12.8,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+172,Program/Bank C/Piano Soft Orch.ns4p,piano+sample,delay+reverb,pno-key,plain,lle_silent,,,,,,,,,,-12.8,,LLE lane silent at pno1 (no stage reaches the tap)
+173,Program/Bank E/Cinema Rise.ns4p,synth,delay,pno-key,plain,lle_silent,,,,,,,,,,-13.1,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+174,Program/Bank F/Bell Strings.ns4p,sample,amp_eq+reverb,pno-key,plain,lle_silent,,,,,,,,,,-13.2,,LLE lane silent at pno1 (no stage reaches the tap)
+175,Program/Bank D/Vibraphone Whl.ns4p,piano,mod1+reverb,pno-key,plain,lle_silent,,,,,,,,,,-13.2,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+176,Program/Bank D/Marimba Pad Whl.ns4p,piano+synth,amp_eq+comp+delay+reverb,pno-key,plain,lle_silent,,,,,,,,,,-13.2,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+177,Program/Bank E/Gospel 1993.ns4p,piano+synth,amp_eq+comp+delay+reverb,pno-key,plain,lle_silent,,,,,,,,,,-13.2,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+178,Program/Bank C/Melody Pearls.ns4p,piano+synth,amp_eq+comp+delay+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-13.3,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+179,Program/Bank D/Hera Pad Whl.ns4p,synth,mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-13.4,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+180,Program/Bank F/EP Steps.ns4p,piano+synth,amp_eq+comp+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-13.4,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+181,Program/Bank D/Space Bass.ns4p,sample,delay+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-13.4,,LLE lane silent at pno1 (no stage reaches the tap)
+182,Program/Bank E/Topliner.ns4p,piano+synth,amp_eq+comp+mod1+reverb,pno-key,plain,lle_silent,,,,,,,,,,-13.4,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+183,Program/Bank F/Taped Section.ns4p,sample,amp_eq+comp+delay+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-13.4,,LLE lane silent at pno1 (no stage reaches the tap)
+184,Program/Bank B/Soft Mk I.ns4p,piano,amp_eq+comp+mod1+reverb,pno-key,plain,lle_silent,,,,,,,,,,-13.5,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+185,Program/Bank E/Babylon EP Whl.ns4p,piano+sample,amp_eq+comp+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-13.5,,LLE lane silent at pno1 (no stage reaches the tap)
+186,Program/Bank F/Clean Marimba AT.ns4p,piano,delay+mod1+reverb,pno-key,plain,lle_silent,,,,,,,,,,-13.6,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+187,Program/Bank B/Sync Pulse Whl.ns4p,synth,delay+reverb,pno-key,plain,lle_silent,,,,,,,,,,-13.6,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+188,Program/Bank E/RoomUpright Whl.ns4p,piano,delay+reverb,pno-key,plain,lle_silent,,,,,,,,,,-13.7,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+189,Program/Bank C/Pop Brass 3.ns4p,sample,reverb,pno-key,plain,lle_silent,,,,,,,,,,-13.7,,LLE lane silent at pno1 (no stage reaches the tap)
+190,Program/Bank A/Filter Bank Ld.ns4p,synth,amp_eq+comp+delay,pno-key,plain,lle_silent,,,,,,,,,,-13.8,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+191,Program/Bank F/Fat Wheel.ns4p,synth,delay+reverb,pno-key,plain,lle_silent,,,,,,,,,,-13.9,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+192,Program/Bank A/Mega Line Whl.ns4p,synth,mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-14.0,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+193,Program/Bank B/Coral Whl.ns4p,synth,amp_eq+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-14.0,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+194,Program/Bank C/Allround Lead.ns4p,synth,amp_eq+delay+reverb,pno-key,plain,lle_silent,,,,,,,,,,-14.0,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+195,Program/Bank E/Solo Trumpet.ns4p,sample,reverb,pno-key,plain,lle_silent,,,,,,,,,,-14.0,,LLE lane silent at pno1 (no stage reaches the tap)
+196,Program/Bank E/Lost Cause EP.ns4p,piano,amp_eq+mod1,pno-key,plain,lle_silent,,,,,,,,,,-14.1,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+197,Program/Bank A/Silver Rush.ns4p,piano+sample,delay+reverb,pno-key,plain,lle_silent,,,,,,,,,,-14.1,,LLE lane silent at pno1 (no stage reaches the tap)
+198,Program/Bank A/Acoustic Guitar.ns4p,sample,amp_eq+comp+reverb,pno-key,plain,lle_silent,,,,,,,,,,-14.2,,LLE lane silent at pno1 (no stage reaches the tap)
+199,Program/Bank F/Chop Sync Whl.ns4p,synth,delay,pno-key,plain,lle_silent,,,,,,,,,,-14.3,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+200,Program/Bank C/PWM Strings.ns4p,synth,amp_eq+delay+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-14.6,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+201,Program/Bank C/Sweet Bells.ns4p,sample,mod1+reverb,pno-key,plain,lle_silent,,,,,,,,,,-14.6,,LLE lane silent at pno1 (no stage reaches the tap)
+202,Program/Bank E/Cut Trough Lead.ns4p,synth,reverb,pno-key,plain,lle_silent,,,,,,,,,,-14.7,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+203,Program/Bank D/Bell Collection.ns4p,sample,reverb,pno-key,plain,lle_silent,,,,,,,,,,-14.7,,LLE lane silent at pno1 (no stage reaches the tap)
+204,Program/Bank B/PWM Pan Pad.ns4p,synth,reverb,pno-key,plain,lle_silent,,,,,,,,,,-14.8,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+205,Program/Bank B/Grand Vibra Bs.ns4p,piano+sample,reverb,pno-key,plain,lle_silent,,,,,,,,,,-14.8,,LLE lane silent at pno1 (no stage reaches the tap)
+206,Program/Bank A/Silverface Mk I .ns4p,piano,amp_eq+comp+mod1+reverb,pno-key,plain,lle_silent,,,,,,,,,,-14.9,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+207,Program/Bank D/Soft Vocal.ns4p,sample,amp_eq,pno-key,plain,lle_silent,,,,,,,,,,-14.9,,LLE lane silent at pno1 (no stage reaches the tap)
+208,Program/Bank C/LoFi Piano.ns4p,piano,amp_eq+comp+delay+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-15.0,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+209,Program/Bank A/Stereo Wah Clav.ns4p,piano,amp_eq+delay+mod1+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-15.0,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+210,Program/Bank A/Boxxx.ns4p,piano+synth,amp_eq+delay+mod1+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-15.2,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+211,Program/Bank E/Steam Piano.ns4p,piano+synth,amp_eq+comp+reverb,pno-key,plain,lle_silent,,,,,,,,,,-15.3,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+212,Program/Bank B/Warm Syn Brass.ns4p,synth,mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-15.3,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+213,Program/Bank E/Classic Syn Bass.ns4p,synth,amp_eq+delay,pno-key,plain,lle_silent,,,,,,,,,,-15.4,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+214,Program/Bank D/Broken Chip.ns4p,synth,mod2,pno-key,plain,lle_silent,,,,,,,,,,-15.4,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+215,Program/Bank A/Classic Wah Clav.ns4p,piano,mod1+reverb,pno-key,plain,lle_silent,,,,,,,,,,-15.5,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+216,Program/Bank D/Upright Bass.ns4p,sample,comp+reverb,pno-key,plain,lle_silent,,,,,,,,,,-15.6,,LLE lane silent at pno1 (no stage reaches the tap)
+217,Program/Bank F/Unclocked Pad.ns4p,sample,amp_eq+delay+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-15.7,,LLE lane silent at pno1 (no stage reaches the tap)
+218,Program/Bank B/Unity Whl.ns4p,synth,amp_eq+delay+reverb,pno-key,plain,lle_silent,,,,,,,,,,-15.7,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+219,Program/Bank B/Chrome Layer.ns4p,synth,amp_eq+mod2,pno-key,plain,lle_silent,,,,,,,,,,-15.8,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+220,Program/Bank C/Pizz Quintet Spl.ns4p,sample,reverb,pno-key,plain,lle_silent,,,,,,,,,,-15.9,,LLE lane silent at pno1 (no stage reaches the tap)
+221,Program/Bank D/Amped Phase Clav.ns4p,piano,amp_eq+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-15.9,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+222,Program/Bank B/Chorus Caster.ns4p,sample,comp+delay+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-15.9,,LLE lane silent at pno1 (no stage reaches the tap)
+223,Program/Bank D/Chip Bass.ns4p,synth,amp_eq+reverb,pno-key,plain,lle_silent,,,,,,,,,,-16.0,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+224,Program/Bank C/Santoor Pluck.ns4p,sample,comp+delay+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-16.0,,LLE lane silent at pno1 (no stage reaches the tap)
+225,Program/Bank E/Fast Octaves.ns4p,sample,reverb,pno-key,plain,lle_silent,,,,,,,,,,-16.0,,LLE lane silent at pno1 (no stage reaches the tap)
+226,Program/Bank C/Distorted Whl II.ns4p,piano+synth,amp_eq+comp+delay+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-16.0,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+227,Program/Bank D/Rich FM Pad Whl.ns4p,synth,amp_eq+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-16.1,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+228,Program/Bank B/Organ Pipe Mix.ns4p,sample,reverb,pno-key,plain,lle_silent,,,,,,,,,,-16.4,,LLE lane silent at pno1 (no stage reaches the tap)
+229,Program/Bank E/Widthh.ns4p,synth,delay+reverb,pno-key,plain,lle_silent,,,,,,,,,,-16.4,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+230,Program/Bank A/Dual Gates.ns4p,synth,amp_eq+delay+mod1+reverb,pno-key,plain,lle_silent,,,,,,,,,,-16.5,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+231,Program/Bank A/Texas Nights J3.ns4p,sample,amp_eq+comp+delay+mod1+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-16.5,,LLE lane silent at pno1 (no stage reaches the tap)
+232,Program/Bank E/Solo Flute.ns4p,sample,reverb,pno-key,plain,lle_silent,,,,,,,,,,-16.7,,LLE lane silent at pno1 (no stage reaches the tap)
+233,Program/Bank E/Forlorn Whl.ns4p,piano+sample,reverb,pno-key,plain,lle_silent,,,,,,,,,,-16.9,,LLE lane silent at pno1 (no stage reaches the tap)
+234,Program/Bank C/Clean OB Sawz.ns4p,synth,amp_eq+delay+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-17.0,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+235,Program/Bank C/Daft Lead.ns4p,synth,amp_eq+reverb,pno-key,plain,lle_silent,,,,,,,,,,-17.0,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+236,Program/Bank E/Modern Descender.ns4p,synth,amp_eq+comp+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-17.1,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+237,Program/Bank B/Marimba.ns4p,piano,amp_eq+delay+reverb,pno-key,plain,lle_silent,,,,,,,,,,-17.1,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+238,Program/Bank F/Scream Lead AT.ns4p,synth,amp_eq+delay+reverb,pno-key,plain,lle_silent,,,,,,,,,,-17.5,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+239,Program/Bank E/Helium Whl.ns4p,sample,delay+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-17.6,,LLE lane silent at pno1 (no stage reaches the tap)
+240,Program/Bank D/PWM and Noise.ns4p,synth,amp_eq+delay+reverb,pno-key,plain,lle_silent,,,,,,,,,,-17.7,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+241,Program/Bank E/Turtle Lead.ns4p,synth,delay+reverb,pno-key,plain,lle_silent,,,,,,,,,,-17.8,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+242,Program/Bank A/4 Osc Funk Bass.ns4p,synth,delay+reverb,pno-key,plain,lle_silent,,,,,,,,,,-17.9,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+243,Program/Bank D/Dynamic Orch.ns4p,sample,amp_eq+comp+reverb,pno-key,plain,lle_silent,,,,,,,,,,-17.9,,LLE lane silent at pno1 (no stage reaches the tap)
+244,Program/Bank C/Sweet Supreme.ns4p,sample,reverb,pno-key,plain,lle_silent,,,,,,,,,,-17.9,,LLE lane silent at pno1 (no stage reaches the tap)
+245,Program/Bank E/Simple Tune.ns4p,piano+synth,amp_eq+delay+mod1+reverb,pno-key,plain,lle_silent,,,,,,,,,,-17.9,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+246,Program/Bank F/OD Rock Bass.ns4p,sample,amp_eq+comp+reverb,pno-key,plain,lle_silent,,,,,,,,,,-18.0,,LLE lane silent at pno1 (no stage reaches the tap)
+247,Program/Bank A/Phat 3 Osc MiniM.ns4p,synth,amp_eq,pno-key,plain,lle_silent,,,,,,,,,,-18.1,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+248,Program/Bank E/24 Frames J3.ns4p,organ+piano+sample,amp_eq+comp+delay+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-18.1,,LLE lane silent at pno1 (no stage reaches the tap)
+249,Program/Bank D/Vibra Band.ns4p,piano+sample,amp_eq+comp+mod1+reverb,pno-key,plain,lle_silent,,,,,,,,,,-18.2,,LLE lane silent at pno1 (no stage reaches the tap)
+250,Program/Bank E/Square Shape Pad.ns4p,synth,amp_eq+delay+mod1,pno-key,plain,lle_silent,,,,,,,,,,-18.3,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+251,Program/Bank C/Bounce Clav.ns4p,piano+synth,amp_eq+comp+delay+mod1+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-18.3,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+252,Program/Bank C/Supreme Soul Fp.ns4p,sample,reverb,pno-key,plain,lle_silent,,,,,,,,,,-18.3,,LLE lane silent at pno1 (no stage reaches the tap)
+253,Program/Bank B/12 Strings Pad.ns4p,sample,comp,pno-key,plain,lle_silent,,,,,,,,,,-18.4,,LLE lane silent at pno1 (no stage reaches the tap)
+254,Program/Bank E/Brass and Wind.ns4p,sample,amp_eq+reverb,pno-key,plain,lle_silent,,,,,,,,,,-18.4,,LLE lane silent at pno1 (no stage reaches the tap)
+255,Program/Bank B/Newschool Old J3.ns4p,synth,comp,pno-key,plain,lle_silent,,,,,,,,,,-18.4,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+256,Program/Bank F/Bell Pad.ns4p,sample,reverb,pno-key,plain,lle_silent,,,,,,,,,,-18.5,,LLE lane silent at pno1 (no stage reaches the tap)
+257,Program/Bank B/Wind Section 1.ns4p,sample,reverb,pno-key,plain,lle_silent,,,,,,,,,,-18.6,,LLE lane silent at pno1 (no stage reaches the tap)
+258,Program/Bank A/Supreme Mdrn Whl.ns4p,sample,reverb,pno-key,plain,lle_silent,,,,,,,,,,-18.6,,LLE lane silent at pno1 (no stage reaches the tap)
+259,Program/Bank B/Guitar Concerto.ns4p,sample,amp_eq+reverb,pno-key,plain,lle_silent,,,,,,,,,,-18.7,,LLE lane silent at pno1 (no stage reaches the tap)
+260,Program/Bank C/Dyn Octave Pad.ns4p,synth,amp_eq+mod2,pno-key,plain,lle_silent,,,,,,,,,,-18.8,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+261,Program/Bank F/FM Harpies.ns4p,synth,amp_eq+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-18.9,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+262,Program/Bank A/80s Sci-Fi.ns4p,synth,amp_eq+delay+reverb,pno-key,plain,lle_silent,,,,,,,,,,-18.9,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+263,Program/Bank F/Ostinato Whl.ns4p,sample,amp_eq+delay+reverb,pno-key,plain,lle_silent,,,,,,,,,,-18.9,,LLE lane silent at pno1 (no stage reaches the tap)
+264,Program/Bank C/Horn Room.ns4p,sample,amp_eq+reverb,pno-key,plain,lle_silent,,,,,,,,,,-19.0,,LLE lane silent at pno1 (no stage reaches the tap)
+265,Program/Bank A/Smooth Lead.ns4p,synth,reverb,pno-key,plain,lle_silent,,,,,,,,,,-19.0,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+266,Program/Bank E/Wind Section 2.ns4p,sample,reverb,pno-key,plain,lle_silent,,,,,,,,,,-19.1,,LLE lane silent at pno1 (no stage reaches the tap)
+267,Program/Bank B/Hybrid Strings 2.ns4p,sample,amp_eq+comp+reverb,pno-key,plain,lle_silent,,,,,,,,,,-19.1,,LLE lane silent at pno1 (no stage reaches the tap)
+268,Program/Bank C/Syn Flute.ns4p,synth,mod1+reverb,pno-key,plain,lle_silent,,,,,,,,,,-19.1,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+269,Program/Bank E/English Horn.ns4p,sample,reverb,pno-key,plain,lle_silent,,,,,,,,,,-19.1,,LLE lane silent at pno1 (no stage reaches the tap)
+270,Program/Bank A/Jazz Guitar II.ns4p,sample,amp_eq+delay+mod1+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-19.2,,LLE lane silent at pno1 (no stage reaches the tap)
+271,Program/Bank E/Statement Syn Bs.ns4p,synth,delay,pno-key,plain,lle_silent,,,,,,,,,,-19.4,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+272,Program/Bank A/Sine-Saw Plk Whl.ns4p,synth,mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-19.5,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+273,Program/Bank A/Hybrid Str Whl.ns4p,sample,amp_eq+reverb,pno-key,plain,lle_silent,,,,,,,,,,-19.6,,LLE lane silent at pno1 (no stage reaches the tap)
+274,Program/Bank B/Favorite Video.ns4p,synth,amp_eq+delay+reverb,pno-key,plain,lle_silent,,,,,,,,,,-19.7,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+275,Program/Bank A/Mm-Oh Choir Whl.ns4p,sample,reverb,pno-key,plain,lle_silent,,,,,,,,,,-19.8,,LLE lane silent at pno1 (no stage reaches the tap)
+276,Program/Bank D/Soul Str Layer.ns4p,sample,amp_eq+reverb,pno-key,plain,lle_silent,,,,,,,,,,-19.9,,LLE lane silent at pno1 (no stage reaches the tap)
+277,Program/Bank E/Wet Funk Syn Bs.ns4p,synth,off,pno-key,plain,lle_silent,,,,,,,,,,-20.4,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+278,Program/Bank F/Cassette Pad AT.ns4p,synth,amp_eq+delay+reverb,pno-key,plain,lle_silent,,,,,,,,,,-20.5,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+279,Program/Bank E/Horns n Strings.ns4p,sample,amp_eq+comp+reverb,pno-key,plain,lle_silent,,,,,,,,,,-20.6,,LLE lane silent at pno1 (no stage reaches the tap)
+280,Program/Bank D/Fast Quintet.ns4p,sample,reverb,pno-key,plain,lle_silent,,,,,,,,,,-20.6,,LLE lane silent at pno1 (no stage reaches the tap)
+281,Program/Bank D/Super Org Punch.ns4p,synth,amp_eq+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-20.7,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+282,Program/Bank F/Eddie OB.ns4p,synth,amp_eq+comp+delay+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-20.7,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+283,Program/Bank F/Aerial Gaze.ns4p,sample,amp_eq+delay+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-20.8,,LLE lane silent at pno1 (no stage reaches the tap)
+284,Program/Bank C/Chord N Melody.ns4p,piano+synth,comp+delay+mod1+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-20.9,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+285,Program/Bank A/Crunch Synth.ns4p,synth,amp_eq+reverb,pno-key,plain,lle_silent,,,,,,,,,,-20.9,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+286,Program/Bank F/Symph Str Legato.ns4p,sample,reverb,pno-key,plain,lle_silent,,,,,,,,,,-20.9,,LLE lane silent at pno1 (no stage reaches the tap)
+287,Program/Bank A/Silk Pad.ns4p,synth,amp_eq+reverb,pno-key,plain,lle_silent,,,,,,,,,,-21.0,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+288,Program/Bank C/Paisley Synth.ns4p,synth,mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-21.2,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+289,Program/Bank F/Analog Creature.ns4p,synth,amp_eq+delay+reverb,pno-key,plain,lle_silent,,,,,,,,,,-21.3,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+290,Program/Bank C/Dance Lead.ns4p,synth,amp_eq+delay+mod1+reverb,pno-key,plain,lle_silent,,,,,,,,,,-21.4,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+291,Program/Bank E/Sine Rain Pad.ns4p,synth,reverb,pno-key,plain,lle_silent,,,,,,,,,,-21.8,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+292,Program/Bank B/Detuned Fanfare.ns4p,synth,amp_eq+reverb,pno-key,plain,lle_silent,,,,,,,,,,-21.8,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+293,Program/Bank B/Fan Club Piano.ns4p,piano,amp_eq+comp+reverb,pno-key,plain,lle_silent,,,,,,,,,,-21.8,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+294,Program/Bank C/Lush Pluck Whl.ns4p,synth,amp_eq+reverb,pno-key,plain,lle_silent,,,,,,,,,,-21.9,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+295,Program/Bank B/Wormhole Organ.ns4p,organ+sample,amp_eq+comp+reverb,pno-key,plain,lle_silent,,,,,,,,,,-22.0,,LLE lane silent at pno1 (no stage reaches the tap)
+296,Program/Bank C/Ghost Melody.ns4p,sample,amp_eq+reverb,pno-key,plain,lle_silent,,,,,,,,,,-22.0,,LLE lane silent at pno1 (no stage reaches the tap)
+297,Program/Bank F/Analog PWM.ns4p,synth,amp_eq,pno-key,plain,lle_silent,,,,,,,,,,-22.1,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+298,Program/Bank E/Big White Scape.ns4p,synth,amp_eq+delay+reverb,pno-key,plain,lle_silent,,,,,,,,,,-22.2,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+299,Program/Bank C/Gray Pad Whl.ns4p,synth,amp_eq+reverb,pno-key,plain,lle_silent,,,,,,,,,,-22.3,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+300,Program/Bank D/Rose Synth Piano.ns4p,synth,amp_eq+mod1+reverb,pno-key,plain,lle_silent,,,,,,,,,,-22.5,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+301,Program/Bank E/Slow Octaves.ns4p,sample,amp_eq+comp+reverb,pno-key,plain,lle_silent,,,,,,,,,,-22.6,,LLE lane silent at pno1 (no stage reaches the tap)
+302,Program/Bank E/Flammable AT.ns4p,synth,amp_eq+delay+reverb,pno-key,plain,lle_silent,,,,,,,,,,-22.6,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+303,Program/Bank C/Synth Saga.ns4p,synth,amp_eq,pno-key,plain,lle_silent,,,,,,,,,,-22.7,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+304,Program/Bank C/Stereo AnaStr II.ns4p,sample,delay+reverb,pno-key,plain,lle_silent,,,,,,,,,,-22.7,,LLE lane silent at pno1 (no stage reaches the tap)
+305,Program/Bank F/Fresh Air Keys.ns4p,synth,reverb,pno-key,plain,lle_silent,,,,,,,,,,-22.9,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+306,Program/Bank C/Flautando Pad.ns4p,sample,reverb,pno-key,plain,lle_silent,,,,,,,,,,-23.1,,LLE lane silent at pno1 (no stage reaches the tap)
+307,Program/Bank C/Andromeda.ns4p,synth,amp_eq+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-23.2,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+308,Program/Bank E/Snappy D6.ns4p,piano,amp_eq+comp+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-23.2,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+309,Program/Bank C/Lyle Lead J3.ns4p,synth,amp_eq+comp+delay+reverb,pno-key,plain,lle_silent,,,,,,,,,,-23.3,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+310,Program/Bank F/1905 Orchestra.ns4p,sample,amp_eq+reverb,pno-key,plain,lle_silent,,,,,,,,,,-23.4,,LLE lane silent at pno1 (no stage reaches the tap)
+311,Program/Bank F/Synth Engine.ns4p,synth,delay+reverb,pno-key,plain,lle_silent,,,,,,,,,,-23.4,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+312,Program/Bank E/Worn Out Poly.ns4p,synth,amp_eq+delay,pno-key,plain,lle_silent,,,,,,,,,,-23.5,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+313,Program/Bank F/Moving Chords.ns4p,synth,reverb,pno-key,plain,lle_silent,,,,,,,,,,-23.6,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+314,Program/Bank F/Atmos Lead Whl.ns4p,synth,amp_eq+delay+reverb,pno-key,plain,lle_silent,,,,,,,,,,-23.9,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+315,Program/Bank E/Big Band Saws.ns4p,sample,reverb,pno-key,plain,lle_silent,,,,,,,,,,-23.9,,LLE lane silent at pno1 (no stage reaches the tap)
+316,Program/Bank B/Snappy Syn Brass.ns4p,synth,amp_eq+delay+reverb,pno-key,plain,lle_silent,,,,,,,,,,-23.9,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+317,Program/Bank D/Sundae Lead.ns4p,synth,amp_eq+delay+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-24.0,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+318,Program/Bank D/Trumpet Synth.ns4p,synth,reverb,pno-key,plain,lle_silent,,,,,,,,,,-24.0,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+319,Program/Bank A/Oo Pad Whl.ns4p,sample,amp_eq+reverb,pno-key,plain,lle_silent,,,,,,,,,,-24.2,,LLE lane silent at pno1 (no stage reaches the tap)
+320,Program/Bank F/Vintage Strings.ns4p,sample,amp_eq+comp+delay+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-24.2,,LLE lane silent at pno1 (no stage reaches the tap)
+321,Program/Bank D/Nox Split.ns4p,organ+sample,amp_eq+delay+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-24.2,,LLE lane silent at pno1 (no stage reaches the tap)
+322,Program/Bank E/Swell Saws.ns4p,synth,reverb,pno-key,plain,lle_silent,,,,,,,,,,-24.2,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+323,Program/Bank F/Dynamic Trumpet.ns4p,sample,amp_eq+delay+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-24.3,,LLE lane silent at pno1 (no stage reaches the tap)
+324,Program/Bank B/Continuo.ns4p,piano+sample,amp_eq+reverb,pno-key,plain,lle_silent,,,,,,,,,,-24.4,,LLE lane silent at pno1 (no stage reaches the tap)
+325,Program/Bank C/Superior Sequel.ns4p,synth,amp_eq+delay+reverb,pno-key,plain,lle_silent,,,,,,,,,,-24.7,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+326,Program/Bank A/String Quintet.ns4p,sample,reverb,pno-key,plain,lle_silent,,,,,,,,,,-24.8,,LLE lane silent at pno1 (no stage reaches the tap)
+327,Program/Bank D/Quintet Bass Spl.ns4p,sample,reverb,pno-key,plain,lle_silent,,,,,,,,,,-24.9,,LLE lane silent at pno1 (no stage reaches the tap)
+328,Program/Bank C/Winter Breeze Db.ns4p,synth,mod1+reverb,pno-key,plain,lle_silent,,,,,,,,,,-25.0,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+329,Program/Bank F/Hip split.ns4p,synth,amp_eq+mod1+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-25.1,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+330,Program/Bank F/Gravity Whl.ns4p,synth,amp_eq+delay+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-25.1,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+331,Program/Bank A/Leaky Stabs II.ns4p,synth,amp_eq+reverb,pno-key,plain,lle_silent,,,,,,,,,,-25.1,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+332,Program/Bank D/Cinematic Str II.ns4p,sample,amp_eq+reverb,pno-key,plain,lle_silent,,,,,,,,,,-25.3,,LLE lane silent at pno1 (no stage reaches the tap)
+333,Program/Bank F/Synth Orchestra.ns4p,synth,mod1+reverb,pno-key,plain,lle_silent,,,,,,,,,,-25.4,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+334,Program/Bank B/Strings Trem Whl.ns4p,sample,amp_eq+reverb,pno-key,plain,lle_silent,,,,,,,,,,-25.7,,LLE lane silent at pno1 (no stage reaches the tap)
+335,Program/Bank E/Calm Before Whl.ns4p,sample,amp_eq+delay+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-25.8,,LLE lane silent at pno1 (no stage reaches the tap)
+336,Program/Bank B/FM Cloud Whl.ns4p,synth,mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-25.9,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+337,Program/Bank D/Melody Pad.ns4p,synth,amp_eq+delay+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-26.0,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+338,Program/Bank D/Sunrise Mello.ns4p,sample,reverb,pno-key,plain,lle_silent,,,,,,,,,,-26.0,,LLE lane silent at pno1 (no stage reaches the tap)
+339,Program/Bank C/Orchestra Pd Whl.ns4p,sample,amp_eq+reverb,pno-key,plain,lle_silent,,,,,,,,,,-26.2,,LLE lane silent at pno1 (no stage reaches the tap)
+340,Program/Bank D/Sidechain String.ns4p,sample,amp_eq+delay+mod1+reverb,pno-key,plain,lle_silent,,,,,,,,,,-26.3,,LLE lane silent at pno1 (no stage reaches the tap)
+341,Program/Bank A/Horizon Whl.ns4p,piano+synth,amp_eq+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-26.4,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+342,Program/Bank A/Soft Padding Whl.ns4p,sample,reverb,pno-key,plain,lle_silent,,,,,,,,,,-26.8,,LLE lane silent at pno1 (no stage reaches the tap)
+343,Program/Bank C/OB Fanfare.ns4p,synth,amp_eq+reverb,pno-key,plain,lle_silent,,,,,,,,,,-26.9,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+344,Program/Bank D/Flute Mellotron .ns4p,sample,reverb,pno-key,plain,lle_silent,,,,,,,,,,-27.1,,LLE lane silent at pno1 (no stage reaches the tap)
+345,Program/Bank C/Gravity Pattern.ns4p,synth,reverb,pno-key,plain,lle_silent,,,,,,,,,,-27.5,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+346,Program/Bank D/Memory Glitch.ns4p,sample,amp_eq+delay,pno-key,plain,lle_silent,,,,,,,,,,-27.8,,LLE lane silent at pno1 (no stage reaches the tap)
+347,Program/Bank B/Str Big Band II.ns4p,sample,reverb,pno-key,plain,lle_silent,,,,,,,,,,-27.9,,LLE lane silent at pno1 (no stage reaches the tap)
+348,Program/Bank F/Forever Split.ns4p,piano+synth,amp_eq+comp+delay+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-28.0,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+349,Program/Bank B/Vintage Str Whl.ns4p,sample,amp_eq+reverb,pno-key,plain,lle_silent,,,,,,,,,,-28.0,,LLE lane silent at pno1 (no stage reaches the tap)
+350,Program/Bank F/Slow Motion Pad.ns4p,synth,amp_eq+reverb,pno-key,plain,lle_silent,,,,,,,,,,-28.0,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+351,Program/Bank A/M Lead Pad Split.ns4p,synth,delay+reverb,pno-key,plain,lle_silent,,,,,,,,,,-28.6,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+352,Program/Bank C/J3 Warm 80s Brs.ns4p,synth,mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-28.9,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+353,Program/Bank B/Lush 12db Pad.ns4p,synth,amp_eq+delay+mod1+reverb,pno-key,plain,lle_silent,,,,,,,,,,-28.9,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+354,Program/Bank D/Mellotron Voices.ns4p,sample,amp_eq+reverb,pno-key,plain,lle_silent,,,,,,,,,,-29.0,,LLE lane silent at pno1 (no stage reaches the tap)
+355,Program/Bank C/Saw Horn.ns4p,synth,mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-29.3,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+356,Program/Bank D/3 Vlns Mellotron.ns4p,sample,reverb,pno-key,plain,lle_silent,,,,,,,,,,-29.4,,LLE lane silent at pno1 (no stage reaches the tap)
+357,Program/Bank E/J3 Super Sawz.ns4p,synth,amp_eq+comp+delay+mod1+reverb,pno-key,plain,lle_silent,,,,,,,,,,-29.5,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+358,Program/Bank B/Replica Lead.ns4p,synth,reverb,pno-key,plain,lle_silent,,,,,,,,,,-30.2,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+359,Program/Bank F/Resonant Peaks.ns4p,synth,comp+delay+mod1+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-30.3,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+360,Program/Bank F/Glass Pad.ns4p,sample,reverb,pno-key,plain,lle_silent,,,,,,,,,,-30.3,,LLE lane silent at pno1 (no stage reaches the tap)
+361,Program/Bank D/16th Note Bass.ns4p,synth,amp_eq+comp,pno-key,plain,lle_silent,,,,,,,,,,-30.5,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+362,Program/Bank D/Phil Pad.ns4p,synth,amp_eq+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-30.5,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+363,Program/Bank F/Big Synth Whl.ns4p,synth,amp_eq+reverb,pno-key,plain,lle_silent,,,,,,,,,,-30.6,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+364,Program/Bank C/Hangar Choir.ns4p,sample,mod1+reverb,pno-key,plain,lle_silent,,,,,,,,,,-30.9,,LLE lane silent at pno1 (no stage reaches the tap)
+365,Program/Bank D/HP Splash Whl.ns4p,synth,amp_eq+delay,pno-key,plain,lle_silent,,,,,,,,,,-31.0,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+366,Program/Bank E/PineScape Synth.ns4p,synth,amp_eq+comp+delay+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-31.4,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+367,Program/Bank D/Mirror Image Pad.ns4p,synth,amp_eq+reverb,pno-key,plain,lle_silent,,,,,,,,,,-32.5,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+368,Program/Bank F/Time Warp Saw.ns4p,synth,amp_eq+comp+delay+mod1+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-33.8,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+369,Program/Bank F/Strings and Saws.ns4p,sample,reverb,pno-key,plain,lle_silent,,,,,,,,,,-34.3,,LLE lane silent at pno1 (no stage reaches the tap)
+370,Program/Bank B/Choral Pad.ns4p,sample,mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-34.3,,LLE lane silent at pno1 (no stage reaches the tap)
+371,Program/Bank C/Night Gaunts Whl.ns4p,synth,delay+reverb,pno-key,plain,lle_silent,,,,,,,,,,-35.7,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+372,Program/Bank D/Arctic Choir Whl.ns4p,sample,amp_eq+mod1+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-36.0,,LLE lane silent at pno1 (no stage reaches the tap)
+373,Program/Bank C/Vintage OB Pad.ns4p,synth,mod2,pno-key,plain,lle_silent,,,,,,,,,,-36.4,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+374,Program/Bank E/Short Chords.ns4p,synth,amp_eq+delay+reverb,pno-key,plain,lle_silent,,,,,,,,,,-36.7,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+375,Program/Bank D/Danceflr Peak MW.ns4p,synth,comp+delay+reverb,pno-key,plain,lle_silent,,,,,,,,,,-36.8,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+376,Program/Bank B/French Harpsi.ns4p,piano,reverb,pno-key,plain,lle_silent,,,,,,,,,,-37.0,,piano needs smp-key + SMP bus tap + own npno: not run (ns4-d83b)
+377,Program/Bank E/J3 Soul Lead.ns4p,synth,amp_eq+comp+delay+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-39.9,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+378,Program/Bank B/Heart Strings II.ns4p,sample,amp_eq+comp+delay+reverb,pno-key,plain,lle_silent,,,,,,,,,,-40.2,,LLE lane silent at pno1 (no stage reaches the tap)
+379,Program/Bank F/ZigZag Arp J3.ns4p,synth,amp_eq+delay+reverb,pno-key,plain,lle_silent,,,,,,,,,,-41.0,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+380,Program/Bank B/J3 80 Underscore.ns4p,synth,mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,-44.3,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+381,Program/Bank F/ScissorSplit Whl.ns4p,synth,amp_eq+delay+reverb,pno-key,plain,lle_silent,,,,,,,,,,-50.4,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+382,Program/Bank D/Glow Chords Whl.ns4p,synth,amp_eq+delay+mod1+reverb,pno-key,plain,lle_silent,,,,,,,,,,-55.8,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+383,Program/Bank D/Dramatic Opening.ns4p,synth,amp_eq+delay+reverb,pno-key,plain,lle_silent,,,,,,,,,,-56.4,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+384,Program/Bank F/5th Poly Arp.ns4p,synth,delay+mod2+reverb,pno-key,plain,lle_silent,,,,,,,,,,,,"LLE synth lane silent: voice record to tap step missing (OQ70, ns4-y6wg)"
+1,Program/Bank E/Ready ta Scream.ns4p,organ,reverb,pno-key,route,compared,air,-53.2,11.5,8.0,22.6,9.3,-0.5,-7.7,1.0,-5.9,-32.6,"organ: LLE lane lacks percussion and key click above 2 kHz; host gap is the missing FX and master (ns4-7hud, ns4-xic0)"
+2,Program/Bank B/B3 Bassline.ns4p,organ,reverb,pno-key,route,compared,air,-51.0,11.9,3.9,18.5,6.9,-2.5,-15.2,1.0,-9.6,-33.2,"organ: LLE lane lacks percussion and key click above 2 kHz; host gap is the missing FX and master (ns4-7hud, ns4-xic0)"
+3,Program/Bank A/B3 Shade.ns4p,organ,reverb,pno-key,route,compared,air,-50.4,11.7,8.7,23.3,11.3,-0.5,-1.7,1.0,-5.4,-33.5,"organ: LLE lane lacks percussion and key click above 2 kHz; host gap is the missing FX and master (ns4-7hud, ns4-xic0)"
+4,Program/Bank D/Windhoek B3 II.ns4p,organ,amp_eq+mod2+reverb,pno-key,route,compared,air,-49.3,10.5,11.9,21.1,16.6,-0.5,-5.8,1.0,-7.2,-28.4,"organ: LLE lane lacks percussion and key click above 2 kHz; host gap is the missing FX and master (ns4-7hud, ns4-xic0)"
+5,Program/Bank F/B3 Meditation II.ns4p,organ+sample,amp_eq+reverb,pno-key,route,compared,air,-48.8,14.0,3.6,15.9,6.4,1.5,7.7,0.8,-15.0,-33.1,"organ: LLE lane lacks percussion and key click above 2 kHz; host gap is the missing FX and master (ns4-7hud, ns4-xic0)"
+6,Program/Bank C/B3 70s Rock.ns4p,organ,amp_eq+reverb,pno-key,route,compared,air,-46.6,17.2,3.5,18.1,2.5,-0.5,-11.0,1.0,-9.7,-31.8,"organ: LLE lane lacks percussion and key click above 2 kHz; host gap is the missing FX and master (ns4-7hud, ns4-xic0)"
+7,Program/Bank A/B3 Jazz Split.ns4p,organ,reverb,pno-key,route,compared,air,-46.4,11.3,1.7,16.2,3.3,-2.5,0.6,1.0,-11.5,-32.5,"organ: LLE lane lacks percussion and key click above 2 kHz; host gap is the missing FX and master (ns4-7hud, ns4-xic0)"
+8,Program/Bank D/B3 Reggae.ns4p,organ,reverb,pno-key,route,compared,air,-45.9,9.1,1.5,16.1,3.3,-0.5,-12.0,1.0,-12.5,-33.8,"organ: LLE lane lacks percussion and key click above 2 kHz; host gap is the missing FX and master (ns4-7hud, ns4-xic0)"
+9,Program/Bank A/The Gospel II.ns4p,organ,reverb,pno-key,route,compared,air,-44.8,10.8,0.5,13.6,5.2,-2.5,-9.5,1.0,-14.3,-30.4,"organ: LLE lane lacks percussion and key click above 2 kHz; host gap is the missing FX and master (ns4-7hud, ns4-xic0)"
+10,Program/Bank A/B3 Chords n Solo.ns4p,organ,reverb,pno-key,route,compared,air,-44.5,12.1,1.5,16.1,7.3,-2.5,-7.2,1.0,-15.1,-36.0,"organ: LLE lane lacks percussion and key click above 2 kHz; host gap is the missing FX and master (ns4-7hud, ns4-xic0)"
+11,Program/Bank B/Solo n Walk B3.ns4p,organ,amp_eq+comp+reverb,pno-key,route,compared,air,-42.0,10.2,-2.1,12.5,1.4,-2.5,-9.9,1.0,-8.6,-25.0,"organ: LLE lane lacks percussion and key click above 2 kHz; host gap is the missing FX and master (ns4-7hud, ns4-xic0)"
+12,Program/Bank E/B3 Squabble.ns4p,organ,reverb,pno-key,route,compared,air,-41.2,8.9,-1.3,13.3,3.2,-2.5,-16.5,1.0,-18.4,-30.2,"organ: LLE lane lacks percussion and key click above 2 kHz; host gap is the missing FX and master (ns4-7hud, ns4-xic0)"
+13,Program/Bank F/90s Organ.ns4p,organ+synth,mod2+reverb,pno-key,route,compared,high,-41.2,20.1,21.5,31.0,21.5,-0.5,98.1,0.9,-12.9,-41.5,"organ: LLE lane lacks percussion and key click above 2 kHz; host gap is the missing FX and master (ns4-7hud, ns4-xic0)"
+14,Program/Bank A/B3 Praise Split.ns4p,organ,reverb,pno-key,route,compared,air,-38.8,9.1,-2.6,12.0,2.9,-2.5,-14.1,1.0,-16.4,-30.2,"organ: LLE lane lacks percussion and key click above 2 kHz; host gap is the missing FX and master (ns4-7hud, ns4-xic0)"
+15,Program/Bank E/B3 Synth Layer.ns4p,organ+synth,amp_eq+mod2+reverb,pno-key,route,compared,air,-38.3,13.0,-1.9,9.6,2.9,-0.5,86.1,0.9,-15.3,-29.3,"organ: LLE lane lacks percussion and key click above 2 kHz; host gap is the missing FX and master (ns4-7hud, ns4-xic0)"
+16,Program/Bank F/B3 Praise Bass.ns4p,organ,reverb,pno-key,route,compared,air,-37.2,9.3,-1.2,10.8,1.5,-0.5,-11.3,1.0,-16.8,-24.5,"organ: LLE lane lacks percussion and key click above 2 kHz; host gap is the missing FX and master (ns4-7hud, ns4-xic0)"
+17,Program/Bank A/Tiny Transistor.ns4p,organ,amp_eq+mod2+reverb,pno-key,route,compared,sub,-36.1,5.6,2.3,16.9,2.8,-2.5,-16.4,0.9,-8.7,-25.9,"organ: LLE lane lacks percussion and key click above 2 kHz; host gap is the missing FX and master (ns4-7hud, ns4-xic0)"
+18,Program/Bank A/NS4 Palette.ns4p,organ+piano+sample,amp_eq+reverb,pno-key,route,compared,sub,-33.5,13.5,24.3,37.6,23.6,-0.5,90.6,1.0,-10.9,-51.8,"organ: LLE lane lacks percussion and key click above 2 kHz; host gap is the missing FX and master (ns4-7hud, ns4-xic0)"
+19,Program/Bank E/Vibra-Spin Whl.ns4p,organ+sample,amp_eq+mod2+reverb,pno-key,route,compared,high,-32.8,17.5,7.1,17.1,14.3,-0.5,-13.9,1.0,-18.2,-41.0,"organ: LLE lane lacks percussion and key click above 2 kHz; host gap is the missing FX and master (ns4-7hud, ns4-xic0)"
+20,Program/Bank A/B3 Old Forest.ns4p,organ+sample,amp_eq+mod2+reverb,pno-key,route,compared,air,-32.5,11.4,2.6,12.0,3.7,-0.5,-10.2,1.0,-9.7,-23.8,"organ: LLE lane lacks percussion and key click above 2 kHz; host gap is the missing FX and master (ns4-7hud, ns4-xic0)"
+21,Program/Bank B/B3 Dual Samba.ns4p,organ,reverb,pno-key,route,compared,air,-32.0,13.9,-1.1,13.5,1.8,-0.5,-14.5,1.0,-12.8,-25.4,"organ: LLE lane lacks percussion and key click above 2 kHz; host gap is the missing FX and master (ns4-7hud, ns4-xic0)"
+22,Program/Bank B/Cathedral Pipes.ns4p,organ+sample,reverb,pno-key,route,compared,air,-17.4,5.9,0.8,10.3,-1.5,1.5,109.3,1.0,-15.4,-27.2,"organ: LLE lane lacks percussion and key click above 2 kHz; host gap is the missing FX and master (ns4-7hud, ns4-xic0)"
+23,Program/Bank C/Farfisa II.ns4p,organ,amp_eq+delay+reverb,pno-key,route,compared,high,-15.5,6.5,4.6,15.3,5.1,-0.5,-27.6,0.3,-6.7,-23.9,"organ: LLE lane lacks percussion and key click above 2 kHz; host gap is the missing FX and master (ns4-7hud, ns4-xic0)"
+24,Program/Bank A/Vintage Vox J3.ns4p,organ,amp_eq+delay+mod2+reverb,pno-key,route,compared,sub,15.4,4.6,1.5,16.1,13.6,-0.5,-23.3,0.9,-22.6,-33.0,"organ: LLE lane lacks percussion and key click above 2 kHz; host gap is the missing FX and master (ns4-7hud, ns4-xic0)"
+25,Program/Bank C/Vox Like Me.ns4p,organ,amp_eq+reverb,pno-key,route,compared,sub,-6.5,2.8,1.2,15.8,15.5,-2.5,121.2,0.9,-21.3,-36.2,"organ: LLE lane lacks percussion and key click above 2 kHz; host gap is the missing FX and master (ns4-7hud, ns4-xic0)"
+26,Program/Bank D/Vox Inna-Gadda.ns4p,organ,amp_eq+reverb,pno-key,route,compared,high,-4.5,2.6,3.0,17.6,29.6,-0.5,115.5,0.9,-28.3,-47.7,"organ: LLE lane lacks percussion and key click above 2 kHz; host gap is the missing FX and master (ns4-7hud, ns4-xic0)"
+27,Program/Bank C/Vox Rising Sun.ns4p,organ,amp_eq+reverb,pno-key,route,compared,air,1.8,1.8,1.3,15.9,17.7,-2.5,118.9,0.9,-26.1,-41.3,"organ: LLE lane lacks percussion and key click above 2 kHz; host gap is the missing FX and master (ns4-7hud, ns4-xic0)"
+28,Program/Bank E/Church Layer 1.ns4p,organ+piano+synth,mod2+reverb,pno-key,route,lle_silent,,,,,,,,,,-7.3,,LLE lane silent at pno1 (no stage reaches the tap)
+29,Program/Bank B/Ballad Layer Whl.ns4p,organ+piano+synth,amp_eq+mod1+mod2+reverb,pno-key,route,lle_silent,,,,,,,,,,-7.3,,LLE lane silent at pno1 (no stage reaches the tap)
+30,Program/Bank E/J3 Grand Layers.ns4p,organ+piano+sample,amp_eq+comp+reverb,pno-key,route,lle_silent,,,,,,,,,,-10.3,,LLE lane silent at pno1 (no stage reaches the tap)
+31,Program/Bank D/Rehearsal Pipes.ns4p,organ+sample,comp+reverb,pno-key,route,lle_silent,,,,,,,,,,-12.3,,LLE lane silent at pno1 (no stage reaches the tap)
+32,Program/Bank E/24 Frames J3.ns4p,organ+piano+sample,amp_eq+comp+delay+mod2+reverb,pno-key,route,lle_silent,,,,,,,,,,-18.1,,LLE lane silent at pno1 (no stage reaches the tap)
+33,Program/Bank A/Space Drama II.ns4p,organ+sample,amp_eq+mod2+reverb,pno-key,route,lle_silent,,,,,,,,,,-21.4,,LLE lane silent at pno1 (no stage reaches the tap)
+34,Program/Bank B/Wormhole Organ.ns4p,organ+sample,amp_eq+comp+reverb,pno-key,route,lle_silent,,,,,,,,,,-22.0,,LLE lane silent at pno1 (no stage reaches the tap)
+35,Program/Bank D/Door Knob.ns4p,organ,amp_eq+reverb,pno-key,route,lle_silent,,,,,,,,,,-22.2,,LLE lane silent at pno1 (no stage reaches the tap)
+36,Program/Bank D/Nox Split.ns4p,organ+sample,amp_eq+delay+mod2+reverb,pno-key,route,lle_silent,,,,,,,,,,-24.2,,LLE lane silent at pno1 (no stage reaches the tap)
+37,Program/Bank E/Vox Im Down.ns4p,organ,amp_eq+reverb,pno-key,route,lle_silent,,,,,,,,,,-24.7,,LLE lane silent at pno1 (no stage reaches the tap)
+38,Program/Bank F/Vox DC5.ns4p,organ,amp_eq+mod1+reverb,pno-key,route,lle_silent,,,,,,,,,,-29.4,,LLE lane silent at pno1 (no stage reaches the tap)
+1,Program/Bank E/Helium Whl.ns4p,sample,delay+mod2+reverb,sy-key,sy,compared,air,91.2,33.5,-19.9,1.5,-18.9,-8.5,-15.2,0.4,-17.6,-17.8,"stand-in sample, not a parity claim (ns4-jejc)"
+2,Program/Bank C/Stereo AnaStr II.ns4p,sample,delay+reverb,sy-key,sy,compared,air,90.0,19.4,-18.5,4.5,-18.0,-0.5,-33.2,-0.2,-22.7,-20.0,"stand-in sample, not a parity claim (ns4-jejc)"
+3,Program/Bank E/Calm Before Whl.ns4p,sample,amp_eq+delay+mod2+reverb,sy-key,sy,compared,air,76.9,28.0,-21.6,-5.3,-22.3,-4.5,-12.8,0.9,-25.8,-20.5,"stand-in sample, not a parity claim (ns4-jejc)"
+4,Program/Bank A/Jazz Guitar II.ns4p,sample,amp_eq+delay+mod1+mod2+reverb,sy-key,sy,compared,air,73.8,20.1,-13.7,6.2,-13.2,-2.5,-41.1,0.4,-19.2,-24.1,"stand-in sample, not a parity claim (ns4-jejc)"
+5,Program/Bank B/Bass Chorus Whl.ns4p,sample,comp+mod2+reverb,sy-key,sy,compared,air,73.4,31.1,-2.8,13.6,-2.9,1.5,56.5,0.9,-11.2,-20.9,"stand-in sample, not a parity claim (ns4-jejc)"
+6,Program/Bank D/Finger Bass.ns4p,sample,comp+reverb,sy-key,sy,compared,air,72.9,33.0,-5.2,11.3,-5.2,-0.5,53.1,0.8,-12.5,-20.9,"stand-in sample, not a parity claim (ns4-jejc)"
+7,Program/Bank B/Marcus Solo J3.ns4p,sample,amp_eq+comp+reverb,sy-key,sy,compared,air,71.9,36.0,-5.1,11.4,-5.6,1.5,-26.1,0.7,-9.4,-18.9,"stand-in sample, not a parity claim (ns4-jejc)"
+8,Program/Bank D/Upright Bass.ns4p,sample,comp+reverb,sy-key,sy,compared,air,70.6,31.5,-11.9,4.5,-12.0,1.5,43.1,0.8,-15.6,-20.9,"stand-in sample, not a parity claim (ns4-jejc)"
+9,Program/Bank D/Arctic Choir Whl.ns4p,sample,amp_eq+mod1+mod2+reverb,sy-key,sy,compared,high,67.2,17.5,-30.7,-14.3,-29.5,-2.5,-34.0,0.4,-36.0,-20.1,"stand-in sample, not a parity claim (ns4-jejc)"
+10,Program/Bank D/Space Bass.ns4p,sample,delay+mod2+reverb,sy-key,sy,compared,air,65.1,25.3,-9.4,6.9,-9.4,-0.5,-34.7,-0.4,-13.4,-20.5,"stand-in sample, not a parity claim (ns4-jejc)"
+11,Program/Bank F/Dynamic Trumpet.ns4p,sample,amp_eq+delay+mod2+reverb,sy-key,sy,compared,air,62.6,11.8,-21.6,-5.2,-21.0,-2.5,-34.8,0.3,-24.3,-20.5,"stand-in sample, not a parity claim (ns4-jejc)"
+12,Program/Bank C/Pizz Quintet Spl.ns4p,sample,reverb,sy-key,sy,compared,air,62.4,28.0,-10.5,5.8,-9.9,-0.5,-41.4,-0.4,-15.9,-20.5,"stand-in sample, not a parity claim (ns4-jejc)"
+13,Program/Bank C/Sweet Bells.ns4p,sample,mod1+reverb,sy-key,sy,compared,low,62.3,18.3,-12.6,3.8,-13.2,-0.5,-30.3,-0.5,-14.6,-20.5,"stand-in sample, not a parity claim (ns4-jejc)"
+14,Program/Bank A/Soft Padding Whl.ns4p,sample,reverb,sy-key,sy,compared,air,61.9,19.8,-18.7,2.3,-19.6,-6.5,-20.7,0.6,-26.8,-25.2,"stand-in sample, not a parity claim (ns4-jejc)"
+15,Program/Bank F/Aerial Gaze.ns4p,sample,amp_eq+delay+mod2+reverb,sy-key,sy,compared,air,60.1,21.2,-17.9,-1.5,-18.3,-0.5,-23.1,-0.2,-20.8,-20.5,"stand-in sample, not a parity claim (ns4-jejc)"
+16,Program/Bank B/Wind Section 1.ns4p,sample,reverb,sy-key,sy,compared,air,59.5,23.1,-17.0,4.0,-16.2,-2.5,-35.5,0.3,-18.6,-17.5,"stand-in sample, not a parity claim (ns4-jejc)"
+17,Program/Bank E/Forlorn Whl.ns4p,piano+sample,reverb,sy-key,sy,compared,high,58.8,26.1,-15.9,0.6,-16.4,1.5,-10.7,-0.1,-16.9,-11.5,"stand-in sample, not a parity claim (ns4-jejc)"
+18,Program/Bank F/OD Rock Bass.ns4p,sample,amp_eq+comp+reverb,sy-key,sy,compared,air,58.7,15.8,-5.0,22.4,-5.0,-0.5,-57.8,-0.2,-18.0,-31.6,"stand-in sample, not a parity claim (ns4-jejc)"
+19,Program/Bank C/Orchestra Pd Whl.ns4p,sample,amp_eq+reverb,sy-key,sy,compared,air,58.6,15.0,-21.6,-5.3,-21.2,-2.5,-19.6,0.8,-26.2,-20.5,"stand-in sample, not a parity claim (ns4-jejc)"
+20,Program/Bank C/Piano Soft Orch.ns4p,piano+sample,delay+reverb,sy-key,sy,compared,air,58.5,32.2,-3.8,12.5,-3.6,-0.5,-35.3,-0.4,-12.8,-20.5,"stand-in sample, not a parity claim (ns4-jejc)"
+21,Program/Bank B/Wormhole Organ.ns4p,organ+sample,amp_eq+comp+reverb,sy-key,sy,compared,low,57.1,15.5,-8.8,7.6,-11.1,-0.5,-33.3,0.4,-22.0,-20.1,"organ: LLE lane lacks percussion and key click above 2 kHz; host gap is the missing FX and master (ns4-7hud, ns4-xic0)"
+22,Program/Bank E/Big Band Saws.ns4p,sample,reverb,sy-key,sy,compared,air,56.9,18.8,-14.7,4.4,-14.4,-4.5,-23.7,0.6,-23.9,-23.3,"stand-in sample, not a parity claim (ns4-jejc)"
+23,Program/Bank B/Heart Strings II.ns4p,sample,amp_eq+comp+delay+reverb,sy-key,sy,compared,air,56.9,21.9,-35.2,-13.3,-35.4,-12.5,-15.2,0.8,-40.2,-26.1,"stand-in sample, not a parity claim (ns4-jejc)"
+24,Program/Bank B/Soul Bass Split.ns4p,piano+sample,comp+reverb,sy-key,sy,compared,air,54.9,25.4,-6.2,10.3,-5.4,-0.5,-27.2,-0.3,-8.4,-13.0,"stand-in sample, not a parity claim (ns4-jejc)"
+25,Program/Bank E/Wind Section 2.ns4p,sample,reverb,sy-key,sy,compared,air,54.4,17.7,-17.5,10.6,-17.0,-2.5,-36.7,0.3,-19.1,-24.6,"stand-in sample, not a parity claim (ns4-jejc)"
+26,Program/Bank B/Chorus Caster.ns4p,sample,comp+delay+mod2+reverb,sy-key,sy,compared,air,52.9,12.2,-13.0,7.0,-12.7,-0.5,-25.5,-0.3,-15.9,-24.1,"stand-in sample, not a parity claim (ns4-jejc)"
+27,Program/Bank A/Texas Nights J3.ns4p,sample,amp_eq+comp+delay+mod1+mod2+reverb,sy-key,sy,compared,air,52.0,11.9,-11.7,4.7,-11.6,-2.5,-29.1,0.6,-16.5,-20.5,"stand-in sample, not a parity claim (ns4-jejc)"
+28,Program/Bank C/Flautando Pad.ns4p,sample,reverb,sy-key,sy,compared,air,49.7,17.7,-16.5,-0.2,-16.2,-6.5,-14.3,0.6,-23.1,-20.5,"stand-in sample, not a parity claim (ns4-jejc)"
+29,Program/Bank B/Felt Soft Str.ns4p,piano+sample,reverb,sy-key,sy,compared,air,49.1,22.9,-0.5,15.9,0.1,-0.5,-35.3,-0.3,-7.7,-20.5,"stand-in sample, not a parity claim (ns4-jejc)"
+30,Program/Bank F/Bell Pad.ns4p,sample,reverb,sy-key,sy,compared,mid,48.1,21.6,-6.6,16.0,-5.8,-0.5,-24.6,-0.1,-18.5,-26.7,"stand-in sample, not a parity claim (ns4-jejc)"
+31,Program/Bank D/Mellotron Voices.ns4p,sample,amp_eq+reverb,sy-key,sy,compared,air,46.1,17.4,-30.3,-7.7,-30.4,-0.5,-27.8,-0.4,-29.0,-19.7,"stand-in sample, not a parity claim (ns4-jejc)"
+32,Program/Bank D/Innocense.ns4p,piano+sample,amp_eq+mod2+reverb,sy-key,sy,compared,air,46.1,20.2,-8.6,14.0,-8.5,-0.5,-35.2,-0.4,-11.9,-26.7,"stand-in sample, not a parity claim (ns4-jejc)"
+33,Program/Bank E/Vibra-Spin Whl.ns4p,organ+sample,amp_eq+mod2+reverb,sy-key,sy,compared,air,46.0,12.8,-18.9,-2.6,-11.7,-0.5,-47.3,-0.3,-18.2,-20.5,"organ: LLE lane lacks percussion and key click above 2 kHz; host gap is the missing FX and master (ns4-7hud, ns4-xic0)"
+34,Program/Bank C/Ghost Melody.ns4p,sample,amp_eq+reverb,sy-key,sy,compared,air,43.5,19.6,-17.2,9.3,-23.1,-0.5,85.6,0.2,-22.0,-31.1,"stand-in sample, not a parity claim (ns4-jejc)"
+35,Program/Bank F/Plucked EP.ns4p,piano+sample,amp_eq+comp+mod1+reverb,sy-key,sy,compared,air,43.3,17.4,-5.5,10.9,-5.3,-0.5,-35.3,-0.3,-12.5,-20.5,"stand-in sample, not a parity claim (ns4-jejc)"
+36,Program/Bank B/Guitar Concerto.ns4p,sample,amp_eq+reverb,sy-key,sy,compared,air,43.1,16.6,-14.6,1.8,-14.6,-0.5,-41.8,-0.4,-18.7,-20.5,"stand-in sample, not a parity claim (ns4-jejc)"
+37,Program/Bank C/Horn Room.ns4p,sample,amp_eq+reverb,sy-key,sy,compared,air,43.0,14.5,-24.9,-8.5,-24.6,-0.5,-36.7,-0.5,-19.0,-12.8,"stand-in sample, not a parity claim (ns4-jejc)"
+38,Program/Bank F/Pearl Str Fl Whl.ns4p,piano+sample,reverb,sy-key,sy,compared,air,42.3,19.9,-5.3,19.1,-5.3,-0.5,-37.2,-0.3,-9.9,-28.5,"stand-in sample, not a parity claim (ns4-jejc)"
+39,Program/Bank A/Mm-Oh Choir Whl.ns4p,sample,reverb,sy-key,sy,compared,high,42.1,20.1,-16.4,2.9,-16.0,-4.5,-29.6,0.6,-19.8,-23.5,"stand-in sample, not a parity claim (ns4-jejc)"
+40,Program/Bank F/Vintage Strings.ns4p,sample,amp_eq+comp+delay+mod2+reverb,sy-key,sy,compared,air,42.0,10.2,-19.0,6.5,-17.6,-6.5,-33.0,0.4,-24.2,-29.6,"stand-in sample, not a parity claim (ns4-jejc)"
+41,Program/Bank C/Santoor Pluck.ns4p,sample,comp+delay+mod2+reverb,sy-key,sy,compared,air,41.9,16.0,-12.8,9.1,-13.2,-0.5,-10.2,0.3,-16.0,-18.4,"stand-in sample, not a parity claim (ns4-jejc)"
+42,Program/Bank D/Flute Mellotron .ns4p,sample,reverb,sy-key,sy,compared,air,41.5,15.8,-20.9,0.4,-20.4,-0.5,-36.4,0.1,-27.1,-25.5,"stand-in sample, not a parity claim (ns4-jejc)"
+43,Program/Bank D/3 Vlns Mellotron.ns4p,sample,reverb,sy-key,sy,compared,air,41.3,10.7,-23.6,-2.1,-23.3,-2.5,-38.4,0.4,-29.4,-25.7,"stand-in sample, not a parity claim (ns4-jejc)"
+44,Program/Bank D/Sunrise Mello.ns4p,sample,reverb,sy-key,sy,compared,air,41.0,12.7,-19.3,2.6,-18.8,-0.5,-40.1,0.1,-26.0,-26.1,"stand-in sample, not a parity claim (ns4-jejc)"
+45,Program/Bank B/Choral Pad.ns4p,sample,mod2+reverb,sy-key,sy,compared,high,41.0,13.4,-26.1,-2.9,-27.1,-4.5,-21.6,0.7,-34.3,-26.9,"stand-in sample, not a parity claim (ns4-jejc)"
+46,Program/Bank B/Strings Trem Whl.ns4p,sample,amp_eq+reverb,sy-key,sy,compared,air,40.7,12.8,-21.5,-2.7,-20.7,-2.5,-15.4,0.9,-25.7,-23.0,"stand-in sample, not a parity claim (ns4-jejc)"
+47,Program/Bank B/Velvet Strings.ns4p,piano+sample,reverb,sy-key,sy,compared,air,40.6,17.0,-1.9,14.4,-1.7,-0.5,-38.8,-0.2,-9.1,-20.5,"stand-in sample, not a parity claim (ns4-jejc)"
+48,Program/Bank A/Intense Score.ns4p,sample,amp_eq+comp+delay+reverb,sy-key,sy,compared,air,40.2,14.9,-8.8,11.6,-8.5,-0.5,-31.4,-0.0,-12.0,-24.5,"stand-in sample, not a parity claim (ns4-jejc)"
+49,Program/Bank E/J3 Split Special.ns4p,piano+sample,amp_eq+comp+delay+mod2,sy-key,sy,compared,air,39.7,18.3,-8.3,8.1,-8.3,-0.5,66.7,0.7,-11.6,-20.9,"stand-in sample, not a parity claim (ns4-jejc)"
+50,Program/Bank A/Hybrid Str Whl.ns4p,sample,amp_eq+reverb,sy-key,sy,compared,air,38.0,11.0,-12.3,7.5,-12.0,-2.5,-23.6,0.8,-19.6,-24.0,"stand-in sample, not a parity claim (ns4-jejc)"
+51,Program/Bank B/Hybrid Strings 2.ns4p,sample,amp_eq+comp+reverb,sy-key,sy,compared,air,37.9,14.0,-15.1,6.0,-15.0,-0.5,-24.2,0.3,-19.1,-25.2,"stand-in sample, not a parity claim (ns4-jejc)"
+52,Program/Bank D/Quintet Bass Spl.ns4p,sample,reverb,sy-key,sy,compared,air,37.7,11.8,-20.8,-4.5,-20.2,-2.5,-15.8,0.9,-24.9,-20.5,"stand-in sample, not a parity claim (ns4-jejc)"
+53,Program/Bank A/String Quintet.ns4p,sample,reverb,sy-key,sy,compared,air,37.7,11.8,-20.8,-2.3,-20.1,-2.5,-15.8,0.9,-24.8,-22.7,"stand-in sample, not a parity claim (ns4-jejc)"
+54,Program/Bank A/Silver Rush.ns4p,piano+sample,delay+reverb,sy-key,sy,compared,sub,-35.2,13.9,-10.1,6.3,-9.8,-0.5,-37.4,-0.3,-14.1,-20.5,"stand-in sample, not a parity claim (ns4-jejc)"
+55,Program/Bank F/Strings and Saws.ns4p,sample,reverb,sy-key,sy,compared,high,34.8,17.3,-28.7,-7.8,-27.9,-4.5,-13.2,0.9,-34.3,-25.0,"stand-in sample, not a parity claim (ns4-jejc)"
+56,Program/Bank B/HiFi Grand Str.ns4p,piano+sample,amp_eq+reverb,sy-key,sy,compared,air,34.1,17.2,-6.2,17.8,-5.9,-0.5,-35.2,-0.1,-10.6,-28.1,"stand-in sample, not a parity claim (ns4-jejc)"
+57,Program/Bank D/Sidechain String.ns4p,sample,amp_eq+delay+mod1+reverb,sy-key,sy,compared,air,33.7,13.0,-19.8,1.2,-19.4,-2.5,-24.4,0.6,-26.3,-25.2,"stand-in sample, not a parity claim (ns4-jejc)"
+58,Program/Bank E/English Horn.ns4p,sample,reverb,sy-key,sy,compared,air,33.6,15.0,-11.3,6.0,-10.8,-0.5,-37.0,-0.1,-19.1,-21.5,"stand-in sample, not a parity claim (ns4-jejc)"
+59,Program/Bank E/Babylon EP Whl.ns4p,piano+sample,amp_eq+comp+mod2+reverb,sy-key,sy,compared,high,33.5,16.6,-9.3,7.1,-8.9,1.5,-38.5,-0.3,-13.5,-20.1,"stand-in sample, not a parity claim (ns4-jejc)"
+60,Program/Bank B/Gradient Whl.ns4p,piano+sample,amp_eq+comp+delay+mod2+reverb,sy-key,sy,compared,sub,-33.5,18.0,-0.7,26.7,-0.5,-0.5,-32.9,-0.3,-7.3,-31.6,"stand-in sample, not a parity claim (ns4-jejc)"
+61,Program/Bank A/Space Drama II.ns4p,organ+sample,amp_eq+mod2+reverb,sy-key,sy,compared,air,33.4,14.2,-19.3,7.1,-21.3,-0.5,-26.4,-0.4,-21.4,-30.6,"organ: LLE lane lacks percussion and key click above 2 kHz; host gap is the missing FX and master (ns4-7hud, ns4-xic0)"
+62,Program/Bank D/Cinematic Str II.ns4p,sample,amp_eq+reverb,sy-key,sy,compared,air,33.3,15.6,-22.3,-2.6,-21.7,-0.5,-6.6,0.8,-25.3,-24.0,"stand-in sample, not a parity claim (ns4-jejc)"
+63,Program/Bank B/Str Big Band II.ns4p,sample,reverb,sy-key,sy,compared,air,33.2,13.4,-21.1,1.8,-20.6,-6.5,-42.5,0.3,-27.9,-27.1,"stand-in sample, not a parity claim (ns4-jejc)"
+64,Program/Bank E/Solo Flute.ns4p,sample,reverb,sy-key,sy,compared,high,33.0,17.0,-6.9,9.4,-6.2,-6.5,-27.8,0.5,-16.7,-20.5,"stand-in sample, not a parity claim (ns4-jejc)"
+65,Program/Bank D/Fast Quintet.ns4p,sample,reverb,sy-key,sy,compared,air,32.9,12.7,-12.8,5.7,-12.0,-0.5,-30.1,0.2,-20.6,-22.7,"stand-in sample, not a parity claim (ns4-jejc)"
+66,Program/Bank D/Memory Glitch.ns4p,sample,amp_eq+delay,sy-key,sy,compared,mid,32.9,19.6,-18.8,-2.5,-18.8,-4.5,-15.5,0.8,-27.8,-20.5,"stand-in sample, not a parity claim (ns4-jejc)"
+67,Program/Bank E/Affection Whl.ns4p,piano+sample,reverb,sy-key,sy,compared,sub,-32.3,17.4,-2.4,13.9,-2.0,-0.5,-35.3,-0.3,-7.5,-20.5,"stand-in sample, not a parity claim (ns4-jejc)"
+68,Program/Bank D/Grand Strings.ns4p,piano+sample,amp_eq,sy-key,sy,compared,air,32.0,15.8,-2.7,22.8,-2.7,-0.5,-36.1,-0.2,-8.6,-29.6,"stand-in sample, not a parity claim (ns4-jejc)"
+69,Program/Bank E/Slow Octaves.ns4p,sample,amp_eq+comp+reverb,sy-key,sy,compared,air,30.9,8.6,-17.5,2.9,-17.3,1.5,84.6,0.6,-22.6,-24.9,"stand-in sample, not a parity claim (ns4-jejc)"
+70,Program/Bank B/Continuo.ns4p,piano+sample,amp_eq+reverb,sy-key,sy,compared,high,30.7,14.7,-15.9,0.4,-15.3,-0.5,-32.2,0.1,-24.4,-20.5,"stand-in sample, not a parity claim (ns4-jejc)"
+71,Program/Bank D/Soft Vocal.ns4p,sample,amp_eq,sy-key,sy,compared,mid,29.9,15.5,-14.9,1.5,-14.9,-0.5,-24.4,0.5,-14.9,-20.5,"stand-in sample, not a parity claim (ns4-jejc)"
+72,Program/Bank A/Supreme Mdrn Whl.ns4p,sample,reverb,sy-key,sy,compared,air,29.2,14.5,-11.8,4.5,-11.1,-2.5,-38.7,0.2,-18.6,-20.5,"stand-in sample, not a parity claim (ns4-jejc)"
+73,Program/Bank D/Nox Split.ns4p,organ+sample,amp_eq+delay+mod2+reverb,sy-key,sy,compared,air,28.9,5.4,-23.2,-6.8,-22.8,-10.5,-22.9,0.7,-24.2,-20.5,"organ: LLE lane lacks percussion and key click above 2 kHz; host gap is the missing FX and master (ns4-7hud, ns4-xic0)"
+74,Program/Bank A/Acoustic Guitar.ns4p,sample,amp_eq+comp+reverb,sy-key,sy,compared,sub,-28.7,12.4,-10.0,9.4,-9.7,-0.5,-45.4,-0.3,-14.2,-23.5,"stand-in sample, not a parity claim (ns4-jejc)"
+75,Program/Bank E/Breath Pad.ns4p,sample,amp_eq+comp+mod2+reverb,sy-key,sy,compared,air,27.0,16.6,-5.6,19.0,-4.9,-2.5,-41.6,0.4,-11.2,-28.7,"stand-in sample, not a parity claim (ns4-jejc)"
+76,Program/Bank F/1905 Orchestra.ns4p,sample,amp_eq+reverb,sy-key,sy,compared,high,25.2,11.5,-15.9,4.4,-15.3,-8.5,-22.6,0.6,-23.4,-24.5,"stand-in sample, not a parity claim (ns4-jejc)"
+77,Program/Bank C/Supreme Soul Fp.ns4p,sample,reverb,sy-key,sy,compared,mid,25.0,8.7,-18.3,-1.9,-17.9,-0.5,-41.0,-0.3,-18.3,-20.5,"stand-in sample, not a parity claim (ns4-jejc)"
+78,Program/Bank E/Americana II.ns4p,piano+sample,amp_eq+comp+reverb,sy-key,sy,compared,sub,-24.9,18.5,-4.0,18.7,-4.0,-0.5,-32.1,-0.4,-8.7,-26.9,"stand-in sample, not a parity claim (ns4-jejc)"
+79,Program/Bank D/Rehearsal Pipes.ns4p,organ+sample,comp+reverb,sy-key,sy,compared,high,24.1,18.9,-3.3,13.0,-2.4,-0.5,-42.4,-0.2,-12.3,-20.5,"organ: LLE lane lacks percussion and key click above 2 kHz; host gap is the missing FX and master (ns4-7hud, ns4-xic0)"
+80,Program/Bank F/Cute Orchestra.ns4p,sample,amp_eq+comp+reverb,sy-key,sy,compared,high,23.8,16.1,-3.8,12.6,-3.4,1.5,-35.9,-0.1,-12.2,-20.1,"stand-in sample, not a parity claim (ns4-jejc)"
+81,Program/Bank B/Organ Pipe Mix.ns4p,sample,reverb,sy-key,sy,compared,air,23.4,14.0,-6.3,22.5,-6.0,-2.5,-31.0,0.3,-16.4,-32.9,"stand-in sample, not a parity claim (ns4-jejc)"
+82,Program/Bank B/12 Strings Pad.ns4p,sample,comp,sy-key,sy,compared,mid,23.3,12.5,-16.0,4.0,-16.0,-0.5,-36.1,-0.3,-18.4,-24.1,"stand-in sample, not a parity claim (ns4-jejc)"
+83,Program/Bank F/Symph Str Legato.ns4p,sample,reverb,sy-key,sy,compared,air,23.2,8.9,-18.9,-2.6,-18.2,-6.5,-21.3,0.7,-20.9,-20.5,"stand-in sample, not a parity claim (ns4-jejc)"
+84,Program/Bank D/Bell Collection.ns4p,sample,reverb,sy-key,sy,compared,low,23.2,16.7,-13.5,13.7,-14.6,-0.5,-20.2,-0.6,-14.7,-31.3,"stand-in sample, not a parity claim (ns4-jejc)"
+85,Program/Bank B/Vintage Str Whl.ns4p,sample,amp_eq+reverb,sy-key,sy,compared,mid,23.2,11.5,-21.5,-5.1,-21.0,-2.5,-43.0,0.4,-28.0,-20.1,"stand-in sample, not a parity claim (ns4-jejc)"
+86,Program/Bank B/Cathedral Pipes.ns4p,organ+sample,reverb,sy-key,sy,compared,air,23.0,21.2,-9.6,6.8,-11.9,-0.5,-27.0,-0.2,-15.4,-20.5,"organ: LLE lane lacks percussion and key click above 2 kHz; host gap is the missing FX and master (ns4-7hud, ns4-xic0)"
+87,Program/Bank D/Vibra Band.ns4p,piano+sample,amp_eq+comp+mod1+reverb,sy-key,sy,compared,mid,21.6,11.9,-10.3,6.0,-9.8,-0.5,-36.5,-0.1,-18.2,-20.5,"stand-in sample, not a parity claim (ns4-jejc)"
+88,Program/Bank E/Horns n Strings.ns4p,sample,amp_eq+comp+reverb,sy-key,sy,compared,mid,21.5,8.7,-18.9,5.9,-18.5,-2.5,-40.3,0.4,-20.6,-29.0,"stand-in sample, not a parity claim (ns4-jejc)"
+89,Program/Bank E/Solo Trumpet.ns4p,sample,reverb,sy-key,sy,compared,low,20.6,6.9,-14.2,2.2,-13.7,-0.5,-38.7,-0.1,-14.0,-20.5,"stand-in sample, not a parity claim (ns4-jejc)"
+90,Program/Bank D/Soul Str Layer.ns4p,sample,amp_eq+reverb,sy-key,sy,compared,air,20.4,10.6,-12.8,3.6,-12.1,-0.5,-31.4,0.0,-19.9,-20.5,"stand-in sample, not a parity claim (ns4-jejc)"
+91,Program/Bank E/Brass and Wind.ns4p,sample,amp_eq+reverb,sy-key,sy,compared,high,18.9,9.2,-15.6,0.7,-15.0,-2.5,-31.7,0.5,-18.4,-20.5,"stand-in sample, not a parity claim (ns4-jejc)"
+92,Program/Bank F/Taped Section.ns4p,sample,amp_eq+comp+delay+mod2+reverb,sy-key,sy,compared,mid,18.7,7.3,-11.3,5.0,-10.9,-2.5,-33.7,0.3,-13.4,-20.5,"stand-in sample, not a parity claim (ns4-jejc)"
+93,Program/Bank C/Pop Brass 3.ns4p,sample,reverb,sy-key,sy,compared,low,18.4,5.6,-12.9,3.5,-12.5,-0.5,-43.4,-0.2,-13.7,-20.5,"stand-in sample, not a parity claim (ns4-jejc)"
+94,Program/Bank D/Dynamic Orch.ns4p,sample,amp_eq+comp+reverb,sy-key,sy,compared,air,18.2,13.9,-13.7,5.3,-13.3,-2.5,-27.9,0.7,-17.9,-23.1,"stand-in sample, not a parity claim (ns4-jejc)"
+95,Program/Bank E/Fast Octaves.ns4p,sample,reverb,sy-key,sy,compared,air,17.8,12.1,-11.7,7.6,-11.0,-0.5,-26.4,0.4,-16.0,-23.5,"stand-in sample, not a parity claim (ns4-jejc)"
+96,Program/Bank B/Hot Brass.ns4p,sample,amp_eq+comp+reverb,sy-key,sy,compared,low,17.1,5.9,-10.0,6.3,-9.5,-0.5,-39.7,-0.1,-10.5,-20.5,"stand-in sample, not a parity claim (ns4-jejc)"
+97,Program/Bank C/Sweet Supreme.ns4p,sample,reverb,sy-key,sy,compared,mid,15.8,8.0,-11.5,4.8,-11.0,-0.5,-40.3,-0.2,-17.9,-20.5,"stand-in sample, not a parity claim (ns4-jejc)"
+98,Program/Bank C/Piano Str Pad.ns4p,piano+sample,amp_eq+reverb,sy-key,sy,lle_silent,,,,,,,,,,-8.2,,sample layer B/C or stand-in sample: SY routes silent (ns4-jejc)
+99,Program/Bank C/Vista Layer Whl.ns4p,piano+sample,amp_eq+delay+reverb,sy-key,sy,lle_silent,,,,,,,,,,-8.8,,sample layer B/C or stand-in sample: SY routes silent (ns4-jejc)
+100,Program/Bank A/Momentum Whl.ns4p,piano+sample,delay+reverb,sy-key,sy,lle_silent,,,,,,,,,,-9.0,,sample layer B/C or stand-in sample: SY routes silent (ns4-jejc)
+101,Program/Bank A/B3 Old Forest.ns4p,organ+sample,amp_eq+mod2+reverb,sy-key,sy,lle_silent,,,,,,,,,,-9.7,,sample layer B/C or stand-in sample: SY routes silent (ns4-jejc)
+102,Program/Bank E/J3 Grand Layers.ns4p,organ+piano+sample,amp_eq+comp+reverb,sy-key,sy,lle_silent,,,,,,,,,,-10.3,,sample layer B/C or stand-in sample: SY routes silent (ns4-jejc)
+103,Program/Bank A/NS4 Palette.ns4p,organ+piano+sample,amp_eq+reverb,sy-key,sy,lle_silent,,,,,,,,,,-10.9,,sample layer B/C or stand-in sample: SY routes silent (ns4-jejc)
+104,Program/Bank E/Pillow Fight.ns4p,sample,amp_eq+comp+delay+reverb,sy-key,sy,lle_silent,,,,,,,,,,-11.0,,sample layer B/C or stand-in sample: SY routes silent (ns4-jejc)
+105,Program/Bank F/Bell Strings.ns4p,sample,amp_eq+reverb,sy-key,sy,lle_silent,,,,,,,,,,-13.2,,sample layer B/C or stand-in sample: SY routes silent (ns4-jejc)
+106,Program/Bank B/Grand Vibra Bs.ns4p,piano+sample,reverb,sy-key,sy,lle_silent,,,,,,,,,,-14.8,,sample layer B/C or stand-in sample: SY routes silent (ns4-jejc)
+107,Program/Bank F/B3 Meditation II.ns4p,organ+sample,amp_eq+reverb,sy-key,sy,lle_silent,,,,,,,,,,-15.0,,sample layer B/C or stand-in sample: SY routes silent (ns4-jejc)
+108,Program/Bank F/Unclocked Pad.ns4p,sample,amp_eq+delay+mod2+reverb,sy-key,sy,lle_silent,,,,,,,,,,-15.7,,sample layer B/C or stand-in sample: SY routes silent (ns4-jejc)
+109,Program/Bank E/24 Frames J3.ns4p,organ+piano+sample,amp_eq+comp+delay+mod2+reverb,sy-key,sy,lle_silent,,,,,,,,,,-18.1,,sample layer B/C or stand-in sample: SY routes silent (ns4-jejc)
+110,Program/Bank F/Ostinato Whl.ns4p,sample,amp_eq+delay+reverb,sy-key,sy,lle_silent,,,,,,,,,,-18.9,,sample layer B/C or stand-in sample: SY routes silent (ns4-jejc)
+111,Program/Bank A/Oo Pad Whl.ns4p,sample,amp_eq+reverb,sy-key,sy,lle_silent,,,,,,,,,,-24.2,,sample layer B/C or stand-in sample: SY routes silent (ns4-jejc)
+112,Program/Bank F/Glass Pad.ns4p,sample,reverb,sy-key,sy,lle_silent,,,,,,,,,,-30.3,,sample layer B/C or stand-in sample: SY routes silent (ns4-jejc)
+113,Program/Bank C/Hangar Choir.ns4p,sample,mod1+reverb,sy-key,sy,lle_silent,,,,,,,,,,-30.9,,sample layer B/C or stand-in sample: SY routes silent (ns4-jejc)

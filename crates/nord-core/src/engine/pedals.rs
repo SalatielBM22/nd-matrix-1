@@ -95,8 +95,9 @@ pub struct PedalState {
     /// checked by `pstick_defaults_follow_the_firmware`.
     pub pstick: [bool; 7],
     /// Per-layer bend range in semitones (default 2, PSTICK/RNG list, p.28). Only Synth layers
-    /// honour it; set through `Stage4Engine::set_pstick_range` (clamped 1-12).
-    pub pstick_range: [u8; 7],
+    /// honour it; set through `Stage4Engine::set_pstick_range` (an entry of `PSTICK_RANGE_LIST`,
+    /// signed: `-12` and `-24` invert the bend).
+    pub pstick_range: [i8; 7],
     /// Triple pedal Left/Middle functions, Sustain Pedal Type and tap-tempo state.
     pub triple: super::pedal_assign::TripleState,
     pub(super) swell: f32,

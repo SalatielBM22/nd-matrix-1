@@ -11,6 +11,10 @@
 //! | The chain heads hold the records `1, 0xA096634, 0xA0E31A6, 0x40` (left) and `1, 0xA0967FE, 0xA0E359E, 0x40` (right): modify 1, a table address, the second-buffer address `c[-8]` of the Leslie context, count 0x40 | VERIFIED (dump) |
 //! | The record reads as "copy the 0x40 words of the table into the second buffer" (the table is 0x0A000000 plus a PNO data address) | ASSUMED (SHARC TCB layout not decoded) |
 //!
+//! **Superseded (D304, D360):** `DM(0x310C3000)` is the SHARC+ FIR0 accelerator, modelled by
+//! `fir_accel` (`--fir-accel`); the table-copy reading below is falsified and kept only for the D126
+//! reproduction commands.
+//!
 //! Off unless `sharc-sys --ring-dma`. With the Leslie chain element not installed (the live lane:
 //! `0x1256AD` runs in 0 of 76 passes) nothing reads the second buffer, so the lane is unchanged.
 use super::Bus;

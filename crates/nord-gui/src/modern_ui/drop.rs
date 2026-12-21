@@ -97,6 +97,8 @@ fn load_program_from_bytes(
                 }
             }
             let name = prog.name.clone();
+            // A sample decode requested before this drop must not land after the program.
+            state.program_ui.recall_seq = crate::panel::ui_state::next_order();
             state.apply_program(&prog);
             audio.send_command(AudioCommand::LoadProgram(Box::new(prog)));
             modern.show_toast(format!("Loaded program: {name}"), now);
@@ -193,5 +195,29 @@ mod tests {
 
         let _ = std::fs::remove_file(&bank);
         let _ = std::fs::remove_file(&bad_fw);
+    }
+
+    #[test]
+    fn a_dropped_program_supersedes_a_sample_decode_requested_before_it() {
+        let (audio, _rx) = AudioHandle::new();
+        let mut state = Stage4PanelState::default();
+        let mut modern = ModernUiState::new(true);
+        modern.persist_paths = false;
+        // sample tickets are stamps of the same counter
+        let ticket = crate::panel::ui_state::next_order();
+        let bytes = nord_core::cbin::ProgramDecoded::default()
+            .to_cbin_file(0, 0)
+            .expect("to_cbin_file")
+            .to_bytes();
+        load_program_from_bytes(&bytes, None, &mut state, &mut modern, &audio, 0.0);
+        assert!(
+            ticket < state.program_ui.recall_seq,
+            "the earlier decode is older than the drop"
+        );
+        let after = crate::panel::ui_state::next_order();
+        assert!(
+            after > state.program_ui.recall_seq,
+            "a later request stays valid"
+        );
     }
 }

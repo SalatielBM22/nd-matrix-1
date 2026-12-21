@@ -407,6 +407,9 @@ pub struct FirmwareOptions {
     /// `--firmware-piano-chain`: `PianoLayer::receiver_chain_scale` (verified FX path 0.7464 per
     /// `y / 8192`; opt-in, engine unit = DAC fraction ASSUMED).
     pub piano_chain_scale: bool,
+    /// `--piano-smp-ring`: `PianoLayer::smp_ring_scale`, the SMP ring float scale (OQ20 measurement
+    /// mode, see `render_opts_piano_ring`; opt-in).
+    pub piano_smp_ring: bool,
     /// `--firmware-piano-layer-law` / `--legacy-piano-layer-law`: the piano layer fader follows
     /// `(v / 127)^2` (VERIFIED end to end on the ARM sender, default since D281; the legacy flag
     /// and `--legacy-all` restore the linear fader).
@@ -607,6 +610,7 @@ impl Default for FirmwareOptions {
             legacy_b3: false,
             piano_timbre_gain: false,
             piano_chain_scale: false,
+            piano_smp_ring: false,
             piano_layer_law: true,
             fx_defaults: false,
             fx_defaults_reset: false,
@@ -738,6 +742,7 @@ impl FirmwareOptions {
             legacy_b3: false,
             piano_timbre_gain: false,
             piano_chain_scale: false,
+            piano_smp_ring: false,
             piano_layer_law: true,
             fx_defaults: false,
             fx_defaults_reset: false,
@@ -901,6 +906,7 @@ impl FirmwareOptions {
         o.legacy_b3 |= has("--legacy-b3");
         o.piano_timbre_gain |= has("--firmware-piano-timbre");
         o.piano_chain_scale |= has("--firmware-piano-chain");
+        o.piano_smp_ring |= has("--piano-smp-ring");
         o.piano_layer_law |= has("--firmware-piano-layer-law");
         if has("--legacy-piano-layer-law") {
             o.piano_layer_law = false;
@@ -1073,6 +1079,7 @@ impl FirmwareOptions {
         o.fx.compressor_first |= has("--fx-compressor-first");
         o.fx.mod_fx_laws |= has("--mod-fx-laws");
         o.fx.pump_clock_law |= has("--pump-clock-law");
+        o.fx.chorus_ext40 |= has("--chorus-ext40");
         if let Some(v) = value("--amp-path") {
             o.amp_path = Some(parse_amp_path(v)?);
         }
@@ -1168,6 +1175,7 @@ impl FirmwareOptions {
         engine.piano_b.firmware_timbre_gain = self.piano_timbre_gain;
         engine.piano_a.receiver_chain_scale = self.piano_chain_scale;
         engine.piano_b.receiver_chain_scale = self.piano_chain_scale;
+        crate::render_opts_piano_ring::apply_piano_smp_ring(engine, self.piano_smp_ring);
         engine.piano_a.firmware_layer_law = self.piano_layer_law;
         engine.piano_b.firmware_layer_law = self.piano_layer_law;
         engine.synth_layer_law = self.synth_layer_law;
@@ -1271,6 +1279,7 @@ impl FirmwareOptions {
         engine.piano_b.firmware_timbre_gain = self.piano_timbre_gain;
         engine.piano_a.receiver_chain_scale = self.piano_chain_scale;
         engine.piano_b.receiver_chain_scale = self.piano_chain_scale;
+        crate::render_opts_piano_ring::apply_piano_smp_ring(engine, self.piano_smp_ring);
         engine.piano_a.firmware_layer_law = self.piano_layer_law;
         engine.piano_b.firmware_layer_law = self.piano_layer_law;
         engine.synth_layer_law = self.synth_layer_law;
@@ -1618,6 +1627,9 @@ impl FirmwareOptions {
         if self.piano_chain_scale {
             parts.push("piano-chain".into());
         }
+        if self.piano_smp_ring {
+            parts.push("piano-smp-ring".into());
+        }
         if !self.piano_layer_law {
             parts.push("legacy-piano-layer-law".into());
         }
@@ -1765,6 +1777,9 @@ impl FirmwareOptions {
         }
         if self.fx.pump_clock_law {
             parts.push("pump-clock-law".into());
+        }
+        if self.fx.chorus_ext40 {
+            parts.push("chorus-ext40".into());
         }
         if let Some(a) = self.amp_path {
             parts.push(format!("amp={}", if a { "firmware" } else { "engine" }));
@@ -3023,6 +3038,22 @@ mod tests {
         assert!(e.fx_chains.iter().all(|c| !c.firmware_fx.pump_clock_law));
         o.apply_to(&mut e);
         assert!(e.fx_chains.iter().all(|c| c.firmware_fx.pump_clock_law));
+    }
+
+    #[test]
+    fn chorus_ext40_parses_summarizes_and_applies_to_fx_chains() {
+        let d = FirmwareOptions::default();
+        assert!(!d.fx.chorus_ext40 && !FirmwareOptions::firmware_all().fx.chorus_ext40);
+        assert!(!d.summary().contains("chorus-ext40"));
+
+        let o = FirmwareOptions::from_args(&args(&["--chorus-ext40"])).unwrap();
+        assert!(o.fx.chorus_ext40 && o.summary().contains("chorus-ext40"));
+
+        let mut e = Stage4Engine::new(48_000.0);
+        d.apply_to(&mut e);
+        assert!(e.fx_chains.iter().all(|c| !c.firmware_fx.chorus_ext40));
+        o.apply_to(&mut e);
+        assert!(e.fx_chains.iter().all(|c| c.firmware_fx.chorus_ext40));
     }
 
     #[test]

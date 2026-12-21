@@ -7,13 +7,15 @@
 //! lock-free note queue, and anything else is reported as unmapped. The engine is never touched
 //! from the editor.
 
-use super::map::map_command;
+use super::map::{enum_index, map_command};
 use super::notes::NoteSender;
 use super::write::{ParamWrite, ParamWriter};
+use crate::fx_selectors::Mod1Sel;
 use crate::loader::{LoadJob, LoadSender};
 use crossbeam_channel::Receiver;
+use nord_core::fx::Mod1Type;
 use nord_core::midi::{cc, MidiEvent};
-use nord_gui::audio::{AudioCommand, FxEdit};
+use nord_gui::audio::{AudioCommand, FxEdit, FxFloat};
 
 /// What a sink did with one command.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -115,6 +117,15 @@ impl<W: ParamWriter> PanelSink for ParamSink<'_, W> {
         };
         self.scratch.clear();
         let known = map_command(cmd, &mut self.scratch);
+        if matches!(
+            cmd,
+            AudioCommand::Fx(FxEdit::Float {
+                param: FxFloat::Mod1Rate,
+                ..
+            })
+        ) {
+            route_mod1_rate(&self.writer, &mut self.scratch);
+        }
         let mut written = 0;
         let mut done = Vec::new();
         for w in &self.scratch {
@@ -147,6 +158,28 @@ impl<W: ParamWriter> PanelSink for ParamSink<'_, W> {
             }
         }
     }
+}
+
+/// The Mod 1 RATE knob writes the LFO rate and the Ring Mod carrier; the layer's current type says
+/// which one the edit is for. A Ring Mod layer keeps its LFO rate parameter (a later host switch
+/// to Tremolo or Auto Pan falls back on it), any other type keeps the carrier. A layer whose type
+/// the host cannot report keeps both writes (`map_fx` already skips the rate for audio-rate values).
+fn route_mod1_rate(writer: &dyn ParamWriter, writes: &mut Vec<ParamWrite>) {
+    let ring_mod = enum_index::<Mod1Sel>(&Mod1Type::RingMod);
+    writes.retain(|w| {
+        let (Some(n), Some(ring_mod)) = (w.layer, ring_mod) else {
+            return true;
+        };
+        let Some(kind) = writer.current(&format!("fxsel_mod1_type_{n}")) else {
+            return true;
+        };
+        let is_ring_mod = (kind - ring_mod).abs() < 0.5;
+        match w.family {
+            "fxsel_mod1_rate" => !is_ring_mod,
+            "fxsel_mod1_carrier" => is_ring_mod,
+            _ => true,
+        }
+    });
 }
 
 fn is_mod_wheel(ev: &MidiEvent) -> bool {
@@ -385,6 +418,64 @@ mod tests {
                 ("fx_delay_mix_6".to_string(), 0.7),
                 ("fx_delay_mix_7".to_string(), 0.7)
             ]
+        );
+    }
+
+    /// Host parameter values by id, as the editor reads them back.
+    #[derive(Default)]
+    struct Shown {
+        values: std::collections::HashMap<String, f32>,
+        writes: Vec<ParamWrite>,
+    }
+
+    impl ParamWriter for Shown {
+        fn write(&mut self, w: &ParamWrite) -> bool {
+            self.writes.push(*w);
+            true
+        }
+        fn current(&self, id: &str) -> Option<f32> {
+            self.values.get(id).copied()
+        }
+    }
+
+    fn rate_edit(value: f32) -> AudioCommand {
+        AudioCommand::Fx(FxEdit::Float {
+            slot: 5,
+            param: FxFloat::Mod1Rate,
+            value,
+        })
+    }
+
+    #[test]
+    fn the_rate_knob_writes_only_the_parameter_of_the_layers_mod1_type() {
+        let (tx, _rx) = note_queue(8);
+        let families = |kind: Option<Mod1Type>, value: f32| {
+            let mut shown = Shown::default();
+            if let Some(kind) = kind {
+                shown.values.insert(
+                    "fxsel_mod1_type_7".into(),
+                    enum_index::<Mod1Sel>(&kind).unwrap(),
+                );
+            }
+            let mut sink = ParamSink::new(shown, &tx);
+            sink.apply(&rate_edit(value));
+            sink.writer
+                .writes
+                .iter()
+                .map(|w| w.family)
+                .collect::<Vec<_>>()
+        };
+        // Ring Mod at a pitch of 10 Hz: the LFO rate parameter is left alone
+        assert_eq!(
+            families(Some(Mod1Type::RingMod), 10.0),
+            ["fxsel_mod1_carrier"]
+        );
+        // Tremolo: the carrier is left alone
+        assert_eq!(families(Some(Mod1Type::Tremolo), 4.0), ["fxsel_mod1_rate"]);
+        // type unknown to the host: both, as before
+        assert_eq!(
+            families(None, 4.0),
+            ["fxsel_mod1_rate", "fxsel_mod1_carrier"]
         );
     }
 }

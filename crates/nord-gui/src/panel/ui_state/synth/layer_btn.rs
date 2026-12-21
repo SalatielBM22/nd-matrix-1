@@ -4,8 +4,6 @@ use super::SynthUi;
 use crate::audio::SynthEdit;
 use nord_core::engine::PSTICK_RANGE_LIST;
 
-/// The list entries before the two inverted ones (`-12`, `-24`).
-const PSTICK_POSITIVE_ENTRIES: usize = 8;
 use nord_panel::behaviour::{resolve, Gesture, Trigger};
 
 /// Scroll points that move the PSTICK/RNG list by one entry (same pitch as the dials).
@@ -75,22 +73,22 @@ impl SynthUi {
     }
 
     /// PSTICK/RNG bend range of the focused layer in semitones.
-    pub fn pstick_range_now(&self) -> u8 {
+    pub fn pstick_range_now(&self) -> i8 {
         self.pstick_range[self.focus.min(2)]
     }
 
     /// PSTICK/RNG list (manual p.28): moves the focused layer's bend range `steps` entries along
-    /// the firmware list `1, 2, 3, 4, 5, 7, 10, 12` semitones ([`PSTICK_RANGE_LIST`], the two
-    /// negative entries are not modelled) and queues the edit when it changed. Returns whether it
-    /// changed.
+    /// the firmware list `1, 2, 3, 4, 5, 7, 10, 12, -12, -24` semitones ([`PSTICK_RANGE_LIST`], the
+    /// two negative entries invert the bend) and queues the edit when it changed. Returns whether
+    /// it changed.
     pub fn pstick_range_step(&mut self, steps: i32) -> bool {
         let layer = self.focus.min(2);
-        let list = &PSTICK_RANGE_LIST[..PSTICK_POSITIVE_ENTRIES];
+        let list = &PSTICK_RANGE_LIST;
         let at = list
             .iter()
-            .position(|&v| v == self.pstick_range[layer] as i8)
+            .position(|&v| v == self.pstick_range[layer])
             .unwrap_or(1) as i32;
-        let next = list[(at + steps).clamp(0, list.len() as i32 - 1) as usize] as u8;
+        let next = list[(at + steps).clamp(0, list.len() as i32 - 1) as usize];
         if next == self.pstick_range[layer] {
             return false;
         }
@@ -128,8 +126,12 @@ mod tests {
         assert!(s.pstick_range_step(-1));
         assert!(!s.pstick_range_step(0));
         assert!(s.pstick_range_step(100));
-        assert_eq!(s.pstick_range_now(), 12);
-        assert!(!s.pstick_range_step(1), "already at the top");
+        assert_eq!(
+            s.pstick_range_now(),
+            -24,
+            "past 12 the list continues with -12, -24"
+        );
+        assert!(!s.pstick_range_step(1), "already at the end of the list");
         assert!(s.pstick_range_step(-100));
         assert_eq!(s.pstick_range_now(), 1);
         assert_eq!(
@@ -149,7 +151,7 @@ mod tests {
                 },
                 SynthEdit::PstickRange {
                     layer: 0,
-                    semitones: 12
+                    semitones: -24
                 },
                 SynthEdit::PstickRange {
                     layer: 0,
@@ -157,6 +159,19 @@ mod tests {
                 }
             ]
         );
+    }
+
+    #[test]
+    fn the_inverted_entries_follow_twelve() {
+        let mut s = SynthUi::new();
+        assert!(s.pstick_range_step(6), "2 -> 3, 4, 5, 7, 10, 12");
+        assert_eq!(s.pstick_range_now(), 12);
+        assert!(s.pstick_range_step(1));
+        assert_eq!(s.pstick_range_now(), -12);
+        assert!(s.pstick_range_step(1));
+        assert_eq!(s.pstick_range_now(), -24);
+        assert!(s.pstick_range_step(-2));
+        assert_eq!(s.pstick_range_now(), 12);
     }
 
     #[test]

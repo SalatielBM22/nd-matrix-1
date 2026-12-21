@@ -7,6 +7,8 @@
 //! --core 1|2               FX core (default 2; core 1 is the one with the PNO input path)
 //! --passes N               passes to run (default 2000)         --boot N (default 3000000)
 //! --script-flat FILE       every message of FILE before pass 0 (the ARM boot log of the FX chip)
+//! --script FILE            `PASS W1 W2` lines, each delivered before its own pass (a word written
+//!                          every pass, e.g. the PUMP clock word of `tools/fx_pump_clock_oracle.py`)
 //! --msg [P:]W1=W2          extra message before pass P (default 0): DM word W1 = W2, W2 may be f1.5
 //! --slot ADDR              input block (8 words) to fill; repeat for several (default 0xC0180)
 //! --in-wav FILE            stereo or mono WAV as input (a PNO lane WAV from sharc-sys --lane --wav)
@@ -101,6 +103,11 @@ fn parse_args(args: &[String]) -> Result<Options, String> {
                 let mut v = parse_script(&text)?;
                 v.iter_mut().for_each(|m| m.pass = 0);
                 o.msgs.extend(v);
+            }
+            "--script" => {
+                let f = val()?;
+                let text = std::fs::read_to_string(&f).map_err(|e| format!("{f}: {e}"))?;
+                o.msgs.extend(parse_script(&text)?);
             }
             "--msg" => o.msgs.push(parse_msg(&val()?)?),
             "--slot" => o.slots.push(num(val()?)?),
@@ -294,6 +301,21 @@ mod tests {
 
     fn args(v: &[&str]) -> Vec<String> {
         v.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn script_keeps_the_pass_of_every_line_where_script_flat_zeroes_it() {
+        let dir = std::env::temp_dir().join(format!("fxlive_script_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("s.txt");
+        std::fs::write(&f, "0 0x10 0x1\n7 0x10 0x2\n").unwrap();
+        let p = f.to_str().unwrap();
+        let keep = parse_args(&args(&["img", "--script", p])).unwrap();
+        assert_eq!(keep.msgs.iter().map(|m| m.pass).collect::<Vec<_>>(), [0, 7]);
+        let flat = parse_args(&args(&["img", "--script-flat", p])).unwrap();
+        assert_eq!(flat.msgs.iter().map(|m| m.pass).collect::<Vec<_>>(), [0, 0]);
+        assert!(parse_args(&args(&["img", "--script"])).is_err());
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

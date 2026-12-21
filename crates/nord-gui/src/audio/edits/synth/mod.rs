@@ -57,7 +57,7 @@ pub enum SynthEdit {
     PstickLayer { layer: u8, on: bool },
     /// PSTICK/RNG (Shift+Layer B list, manual p.28): bend range of Synth layer `0..=2` in
     /// semitones, clamped to `1..=12` by the engine.
-    PstickRange { layer: u8, semitones: u8 },
+    PstickRange { layer: u8, semitones: i8 },
 }
 
 /// Engine id of Synth layer `0..=2`; out-of-range values map to Synth C.
