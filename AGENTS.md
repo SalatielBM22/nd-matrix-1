@@ -16,7 +16,7 @@ Canonical instructions for every AI coding agent (Claude Code, Google Antigravit
 | Phases & parallel lanes | [docs/ROADMAP.md](docs/ROADMAP.md) |
 | Architecture & crates | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | Subsystem specs | [docs/specs/README.md](docs/specs/README.md) |
-| Decisions | [docs/DECISIONS.md](docs/DECISIONS.md) |
+| Decisions | [docs/decisions/](docs/decisions/), one file each ([how](docs/DECISIONS.md)) |
 | Open questions | [docs/OPEN-QUESTIONS.md](docs/OPEN-QUESTIONS.md) |
 | Technical debt | [docs/TECH_DEBT.md](docs/TECH_DEBT.md) |
 | Glossary | [docs/GLOSSARY.md](docs/GLOSSARY.md) |
@@ -47,7 +47,7 @@ Short version:
 7. **Standardize task plans, beans, and PR descriptions** with: **Context**, **Higher Goal**, **Acceptance Criteria** (`- [ ]` / `- [x]`), **Out of Scope**, **Summary of Changes**.
 8. **Keep `docs/ROADMAP.md` checkboxes in sync** with delivered scope in the same commit/PR.
 9. **Firmware-derived files only shrink (D128).** Never track raw firmware artifacts or new class B/C dumps; `python tools/check_fw_derived.py` enforces it against `tools/fw-derived-baseline.txt`, which may only lose lines (remove a path in the PR that migrates or deletes the file), never gain them.
-10. **Decision log hygiene (D420).** `python tools/check_decisions.py` fails on a duplicate `### D<n>`, an index row without a heading (or the reverse), an index anchor that is not the GitHub slug of its heading, or a missing Status/Decided by/Context/Decision/Why/Alternatives/Impact. Legacy violations sit in `tools/decisions-baseline.txt`, which may only shrink. Before reserving a number run `python tools/check_decisions.py --against-open-prs` (local, needs `gh`). `python tools/check_beans.py` checks the YAML front matter of every `.beans/*.md`.
+10. **Decision log hygiene (D420).** One file per decision in `docs/decisions/`; a new one takes its PR number as `D<n>` ([.agents/rules/docs-and-specs.md](.agents/rules/docs-and-specs.md)). `python tools/check_decisions.py` fails on a duplicate number, a heading that does not match its file name, a broken or old-style link, a missing Status/Decided by/Context/Decision/Why/Alternatives/Impact, or an entry added to `docs/DECISIONS.md`. Legacy violations sit in `tools/decisions-baseline.txt`, which may only shrink. The index is printed on demand by `python tools/decisions_index.py`, never committed. `python tools/check_beans.py` checks the YAML front matter of every `.beans/*.md`.
 
 ## Task tracking (beans)
 
@@ -79,7 +79,7 @@ Skills live in `.agents/skills/`; `.claude/skills` points there.
 
 ## Layout
 
-`crates/nord-core/` Rust DSP & `CBIN`/firmware parser + `ns4` CLI · `crates/nord-sharc/` SHARC VISA decoder (Track B oracle) · `crates/nord-tools/` evaluation harness binaries (`render_hash`, `program_sweep`, `ag_synth`, oracle references; `cargo run --release -p nord-tools --bin <name>`, never examples: D57) · `tools/` Python inspection CLI (`ns4_inspect.py`) & test ratchet (`check_tests.py`) · `docs/` PRD, ROADMAP, ARCHITECTURE, DECISIONS, `specs/`, `research/` · `.agents/` rules & skills · `.beans/` tracked tasks
+`crates/nord-core/` Rust DSP & `CBIN`/firmware parser + `ns4` CLI · `crates/nord-sharc/` SHARC VISA decoder (Track B oracle) · `crates/nord-tools/` evaluation harness binaries (`render_hash`, `program_sweep`, `ag_synth`, oracle references; `cargo run --release -p nord-tools --bin <name>`, never examples: D57) · `tools/` Python inspection CLI (`ns4_inspect.py`) & test ratchet (`check_tests.py`) · `docs/` PRD, ROADMAP, ARCHITECTURE, `decisions/`, `specs/`, `research/` · `.agents/` rules & skills · `.beans/` tracked tasks
 
 ## Checks before pushing
 

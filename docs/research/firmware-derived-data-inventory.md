@@ -13,7 +13,7 @@
 | C | Large numeric table dumped word for word from firmware memory | Move to runtime load where large, test with a synthetic table |
 | D | Measurement of our own probes, message logs, goldens, fitted laws | Stays. Review per file that no raw firmware bytes are inside |
 
-[D20](../DECISIONS.md#d20-derived-values-only-no-firmware-bytes-in-the-repository) already says "derived values only; a table the code needs is committed as a closed form". Classes B and C contain tables and images that have no closed form, so they go beyond D20 as written. D128 closes that gap.
+[D20](../decisions/D020-derived-values-only-no-firmware-bytes-in-the-repository.md) already says "derived values only; a table the code needs is committed as a closed form". Classes B and C contain tables and images that have no closed form, so they go beyond D20 as written. D128 closes that gap.
 
 ## Class A: removed in this PR
 

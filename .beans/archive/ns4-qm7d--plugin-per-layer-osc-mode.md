@@ -19,7 +19,7 @@ Each Synth layer keeps its own oscillator mode in a DAW project.
 - [x] A pick on B / C changes only that layer; the OSC selector edits only the focused B / C
 - [x] A pick raises a level only from 0; program loads change nothing
 - [x] A pick on B / C keeps the program's hold on other Synth settings; no allocation on the audio thread
-- [x] `daw-plugin.md`, `synth-engine.md`, D505
+- [x] `daw-plugin.md`, `synth-engine.md`, D1092
 - [ ] Checked in a DAW
 
 ## Out of Scope
