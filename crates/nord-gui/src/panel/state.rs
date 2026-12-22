@@ -82,6 +82,8 @@ pub struct Stage4PanelState {
     pub loaded_sample_name: Option<String>,
     /// Samples of Synth B and C (`loaded_sample_name` is Synth A).
     pub loaded_sample_bc_names: [Option<String>; 2],
+    /// The sample name the last Synth Layer Init dropped: layer, name, `edit_count` after it.
+    pub init_dropped_name: Option<(usize, String, u32)>,
 
     // Layer Effects Section (Bay 6)
     pub fx_focus: usize,
@@ -194,6 +196,7 @@ impl Default for Stage4PanelState {
             synth_octave: 0,
             loaded_sample_name: None,
             loaded_sample_bc_names: [None, None],
+            init_dropped_name: None,
 
             fx_focus: 0,
             mod1_type: Mod1Type::Off,

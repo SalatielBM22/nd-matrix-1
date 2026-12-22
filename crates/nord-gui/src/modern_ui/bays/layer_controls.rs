@@ -55,7 +55,7 @@ pub(super) fn init_chip(
         ));
     // Layer Init drops a Synth layer's sample (Piano layers keep their sound).
     if queued && section == Section::Synth {
-        state.clear_sample_name(focus);
+        state.clear_sample_name(focus, audio.edit_count());
     }
     queued
 }

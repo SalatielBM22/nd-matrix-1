@@ -4,6 +4,7 @@
 use crate::modern_ui::state::ModernUiState;
 use crate::modern_ui::zones::Section;
 use crate::panel::Stage4PanelState;
+use crate::telemetry::PanelTelemetry;
 use nord_core::synth::SynthOscMode;
 
 /// One layer's line.
@@ -60,6 +61,20 @@ pub(super) fn rows(state: &Stage4PanelState, modern: &ModernUiState) -> [LayerRo
         synth(1, "Synth B", b.osc_mode, state.synth_b_active),
         synth(2, "Synth C", c.osc_mode, state.synth_c_active),
     ]
+    .map(with_engine_activity(state.telemetry))
+}
+
+/// The engine's mask follows the selected Layer Scene; the panel flags hold scene I, so they are
+/// only the fallback while the engine is not running.
+fn with_engine_activity(telemetry: PanelTelemetry) -> impl FnMut(LayerRow) -> LayerRow {
+    let mut layer = 0;
+    move |mut row| {
+        if let Some(t) = telemetry.get() {
+            row.on = t.layer_active(layer);
+        }
+        layer += 1;
+        row
+    }
 }
 
 /// The inspector column: seven layer rows do not fit a short window, so it scrolls within `height`.
@@ -127,5 +142,20 @@ mod tests {
         });
         let (view, content) = sizes.unwrap();
         assert!(view <= 100.0 && content > view, "{view} {content}");
+    }
+
+    #[test]
+    fn off_markers_follow_the_engine_scene_when_it_runs() {
+        let mut state = Stage4PanelState {
+            piano_a_active: true,
+            ..Stage4PanelState::default()
+        };
+        let t = nord_core::engine::Telemetry {
+            active_mask: 1 << 3,
+            ..Default::default()
+        };
+        state.telemetry = PanelTelemetry(Some(t));
+        let r = rows(&state, &ModernUiState::new(true));
+        assert!(!r[2].on && r[3].on);
     }
 }

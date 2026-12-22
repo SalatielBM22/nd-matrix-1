@@ -3,11 +3,26 @@
 use super::Stage4PanelState;
 
 impl Stage4PanelState {
-    /// Forgets the sample name of Synth layer `layer` (Layer Init drops its sample).
-    pub fn clear_sample_name(&mut self, layer: usize) {
+    /// Forgets the sample name of Synth layer `layer` (Layer Init drops its sample), keeping it
+    /// for an Undo. `edits` is the handle's `edit_count` right after the Init.
+    pub fn clear_sample_name(&mut self, layer: usize, edits: u32) {
+        let name = self.sample_name_slot(layer).take();
+        self.init_dropped_name = name.map(|n| (layer, n, edits));
+    }
+
+    /// Call before sending Undo: brings the dropped name back when the Layer Init is still the
+    /// last edit, which is the one Undo (a single level) reverts.
+    pub fn restore_sample_name(&mut self, edits: u32) {
+        match self.init_dropped_name.take() {
+            Some((layer, name, at)) if at == edits => *self.sample_name_slot(layer) = Some(name),
+            _ => {}
+        }
+    }
+
+    fn sample_name_slot(&mut self, layer: usize) -> &mut Option<String> {
         match layer {
-            0 => self.loaded_sample_name = None,
-            n => self.loaded_sample_bc_names[(n - 1).min(1)] = None,
+            0 => &mut self.loaded_sample_name,
+            n => &mut self.loaded_sample_bc_names[(n - 1).min(1)],
         }
     }
 
@@ -39,9 +54,24 @@ mod tests {
             loaded_sample_bc_names: [Some("B".into()), Some("C".into())],
             ..Default::default()
         };
-        p.clear_sample_name(1);
+        p.clear_sample_name(1, 7);
         assert_eq!(p.sample_name(0), Some("A"));
         assert_eq!(p.sample_name(1), None);
         assert_eq!(p.sample_name(2), Some("C"));
+    }
+
+    #[test]
+    fn undo_brings_the_name_back_only_while_the_init_is_the_last_edit() {
+        let mut p = Stage4PanelState {
+            loaded_sample_name: Some("Flute".into()),
+            ..Default::default()
+        };
+        p.clear_sample_name(0, 3);
+        p.restore_sample_name(3);
+        assert_eq!(p.sample_name(0), Some("Flute"));
+
+        p.clear_sample_name(0, 4);
+        p.restore_sample_name(5);
+        assert_eq!(p.sample_name(0), None, "a later edit owns the Undo slot");
     }
 }
