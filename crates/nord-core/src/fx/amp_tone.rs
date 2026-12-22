@@ -28,13 +28,13 @@ impl LayerFxChain {
             fw_eq::counts_of_db(self.eq_mid_db)
         };
         let treble = fw_eq::counts_of_db(self.eq_treble_db);
-        let frames = if self.firmware_fx.eq_unit_calls {
+        let wanted = if self.firmware_fx.eq_unit_calls {
             self.mod1_unit_frames
-        } else if self.eq_frames == 4 {
-            4
         } else {
-            2
+            self.eq_frames
         };
+        // there are two routines: anything but 4 is the 2-frame one, as in `Stack::new`
+        let frames = if wanted == 4 { 4 } else { 2 };
         let laws = self.firmware_fx.eq_word_laws;
         match &mut self.fw_eq {
             Some(st) if st.frames() == frames && st.laws() == laws => {
@@ -264,6 +264,25 @@ mod tests {
             (frames(2, true), frames(4, true), frames(4, false)),
             (2, 4, 2)
         );
+    }
+
+    #[test]
+    fn an_unknown_unit_call_length_runs_the_2_frame_stack_without_rebuilding_it() {
+        let run = |unit_frames: usize| {
+            let mut fx = chain(false);
+            fx.firmware_fx.compressor = false;
+            fx.firmware_fx.eq_unit_calls = true;
+            fx.mod1_unit_frames = unit_frames;
+            fx.eq_treble_db = 12.0;
+            (0..64)
+                .map(|n| {
+                    let x = 0.1 * (n as f32 * 0.4).sin();
+                    fx.process_amp_eq_comp(x, x, 1.0 / 48_000.0)[0]
+                })
+                .collect::<Vec<_>>()
+        };
+        assert!(run(2).iter().any(|&v| v != 0.0));
+        assert_eq!(run(3), run(2));
     }
 
     #[test]
