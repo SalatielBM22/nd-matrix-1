@@ -400,6 +400,12 @@ pub struct FirmwareOptions {
     /// `--firmware-piano-dyn-comp`: `PianoLayer::firmware_dyn_comp` (opt-in, D450; not part of
     /// `--firmware-all`, the evidence is the LLE only).
     pub piano_dyn_comp: bool,
+    /// `--firmware-master-stage`: `MasterBus::firmware_output` (opt-in, D1081; not part of
+    /// `--firmware-all`).
+    pub master_stage: bool,
+    /// `--firmware-master-compressor`: `MasterBus::set_firmware_compressor_follow` (opt-in, D1081;
+    /// not part of `--firmware-all`, the master-bus position is ASSUMED).
+    pub master_compressor: bool,
     /// `--piano-keyup-fw`: `PianoLayer::firmware_key_up` (firmware key-up ratio and decay on the
     /// engine envelope path, opt-in; D226).
     pub piano_key_up: bool,
@@ -645,6 +651,8 @@ impl Default for FirmwareOptions {
             piano_touch: true,
             piano_slew: false,
             piano_dyn_comp: false,
+            master_stage: false,
+            master_compressor: false,
             piano_key_up: false,
             piano_pedal_voices: true,
             pedal_cc64: true,
@@ -785,6 +793,8 @@ impl FirmwareOptions {
             piano_touch: true,
             piano_slew: false,
             piano_dyn_comp: false,
+            master_stage: false,
+            master_compressor: false,
             piano_key_up: false,
             piano_pedal_voices: true,
             pedal_cc64: true,
@@ -956,6 +966,8 @@ impl FirmwareOptions {
         }
         o.piano_slew |= has("--piano-slew-fw");
         o.piano_dyn_comp |= has("--firmware-piano-dyn-comp");
+        o.master_stage |= has("--firmware-master-stage");
+        o.master_compressor |= has("--firmware-master-compressor");
         o.piano_key_up |= has("--piano-keyup-fw");
         o.piano_pedal_voices |= has("--firmware-piano-pedal-voices");
         if has("--legacy-piano-pedal-voices") {
@@ -1263,6 +1275,10 @@ impl FirmwareOptions {
         engine.piano_b.firmware_slew = self.piano_slew;
         engine.piano_a.firmware_dyn_comp = self.piano_dyn_comp;
         engine.piano_b.firmware_dyn_comp = self.piano_dyn_comp;
+        engine.master_bus.firmware_output = self.master_stage;
+        engine
+            .master_bus
+            .set_firmware_compressor_follow(self.master_compressor);
         engine.piano_a.firmware_key_up = self.piano_key_up;
         engine.piano_b.firmware_key_up = self.piano_key_up;
         engine.piano_a.firmware_pedal_voices = self.piano_pedal_voices;
@@ -1390,6 +1406,10 @@ impl FirmwareOptions {
         engine.piano_b.firmware_slew = self.piano_slew;
         engine.piano_a.firmware_dyn_comp = self.piano_dyn_comp;
         engine.piano_b.firmware_dyn_comp = self.piano_dyn_comp;
+        engine.master_bus.firmware_output = self.master_stage;
+        engine
+            .master_bus
+            .set_firmware_compressor_follow(self.master_compressor);
         engine.piano_a.firmware_key_up = self.piano_key_up;
         engine.piano_b.firmware_key_up = self.piano_key_up;
         engine.piano_a.firmware_pedal_voices = self.piano_pedal_voices;
@@ -1752,6 +1772,12 @@ impl FirmwareOptions {
         }
         if self.piano_dyn_comp {
             parts.push("piano-dyn-comp".into());
+        }
+        if self.master_stage {
+            parts.push("master-stage".into());
+        }
+        if self.master_compressor {
+            parts.push("master-compressor".into());
         }
         if self.measured_laws {
             parts.push("measured".into());
@@ -2239,6 +2265,55 @@ mod tests {
         let legacy = FirmwareOptions::from_args(&args(&["--firmware-all", "--legacy-all"]));
         assert_eq!(legacy, Ok(FirmwareOptions::legacy_all()));
         assert!(FirmwareOptions::from_args(&args(&["--tone-source", "bogus"])).is_err());
+    }
+
+    #[test]
+    fn firmware_master_flags_are_opt_in_only_and_reach_the_bus() {
+        let on = FirmwareOptions::from_args(&args(&[
+            "--firmware-master-stage",
+            "--firmware-master-compressor",
+        ]))
+        .unwrap();
+        assert!(on.master_stage && on.master_compressor);
+        assert!(on.summary().contains("master-stage"));
+        assert!(on.summary().contains("master-compressor"));
+        for o in [
+            FirmwareOptions::default(),
+            FirmwareOptions::firmware_all(),
+            FirmwareOptions::legacy_all(),
+        ] {
+            assert!(!o.master_stage && !o.master_compressor);
+        }
+        let render = |o: &FirmwareOptions, exact: bool| {
+            let mut e = Stage4Engine::new(48_000.0);
+            if exact {
+                o.apply_exact(&mut e);
+            } else {
+                o.apply_to(&mut e);
+            }
+            let out: Vec<u32> = (0..512)
+                .map(|n| {
+                    let x = (n as f32 * 0.07).sin() * 0.4;
+                    e.master_bus.process_frame([x, -x])[0].to_bits()
+                })
+                .collect();
+            (e.master_bus.firmware_output, out)
+        };
+        let mut plain = Stage4Engine::new(48_000.0);
+        let reference: Vec<u32> = (0..512)
+            .map(|n| {
+                let x = (n as f32 * 0.07).sin() * 0.4;
+                plain.master_bus.process_frame([x, -x])[0].to_bits()
+            })
+            .collect();
+        for exact in [false, true] {
+            let (flag, out) = render(&FirmwareOptions::default(), exact);
+            assert!(!flag);
+            assert_eq!(out, reference, "default master bus unchanged");
+            let (flag, out) = render(&on, exact);
+            assert!(flag);
+            assert_ne!(out, reference);
+        }
     }
 
     #[test]
