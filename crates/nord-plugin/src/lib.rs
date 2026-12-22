@@ -52,6 +52,8 @@ pub mod program_params;
 mod reset_ped_pos_tests;
 pub mod settings_params;
 pub mod shared_sounds;
+#[cfg(test)]
+mod reset_tests;
 pub mod spare_engine;
 pub mod state;
 pub mod synth_gate_params;
@@ -105,6 +107,8 @@ pub struct NdMatrix1Plugin {
     spare: Option<spare_engine::SpareEngine>,
     /// Set by `process()`: the engine holds voices, tails or filter state a reset must clear.
     engine_dirty: bool,
+    /// Set by `initialize`: from then on `reset()` may be on the audio thread.
+    activated: bool,
 }
 
 impl Default for NdMatrix1Plugin {
@@ -135,6 +139,7 @@ impl Default for NdMatrix1Plugin {
             meter: Arc::default(),
             spare: None,
             engine_dirty: false,
+            activated: false,
         }
     }
 }
@@ -269,24 +274,28 @@ impl Plugin for NdMatrix1Plugin {
         if let Some(text) = self.lle.status_text() {
             nih_log!("{text}");
         }
+        self.activated = true;
         true
     }
 
     /// Clears voices and tails (host reset, playhead reposition). May run on the audio thread, so
     /// once activated it neither allocates nor frees (D442).
     fn reset(&mut self) {
-        let Some(spare) = self.spare.as_mut() else {
-            // Never activated, so not on an audio thread.
+        if !self.activated {
+            // Not on an audio thread yet.
             self.rebuild_engine();
-            return;
-        };
-        if !self.engine_dirty {
+        } else if !self.engine_dirty {
             // Nothing has rendered: there is no state to clear.
             self.params.sync_to_engine(&mut self.engine);
-        } else if spare.swap_into(&mut self.engine) {
+        } else if self
+            .spare
+            .as_mut()
+            .is_some_and(|spare| spare.swap_into(&mut self.engine))
+        {
             self.prepare_fresh_engine();
         } else {
-            // A second reset before the next spare is built: release every note, keep the tails.
+            // No spare (a second reset before the next one is built, or no builder thread):
+            // release every note, keep the tails.
             self.engine.panic();
             self.params.sync_to_engine(&mut self.engine);
         }

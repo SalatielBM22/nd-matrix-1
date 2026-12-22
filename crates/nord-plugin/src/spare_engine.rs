@@ -51,7 +51,8 @@ impl SpareEngine {
     }
 
     /// Swaps a fresh engine into `engine`. Returns `false`, leaving `engine` alone, while the
-    /// builder has not finished the next one. No allocation, free, lock or wait.
+    /// builder has not finished the next one. No allocation or free, and no wait on the builder.
+    /// Waking the builder takes crossbeam's waker mutex, held only for a few instructions.
     pub fn swap_into(&mut self, engine: &mut Stage4Engine) -> bool {
         if self.spare.is_none() {
             self.spare = self.fresh_rx.try_recv().ok();
