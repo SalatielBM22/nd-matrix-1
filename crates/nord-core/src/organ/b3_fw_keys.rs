@@ -14,6 +14,7 @@
 //! VERIFIED against ARM runs of mixed settings and window 2 follows the percussion harmonic
 //! (`docs/research/organ-bass-key-tables.md`).
 
+use super::b3_perc_fw::perc_third_weight;
 use super::drawbar::{drawbar_gain_law, DrawbarLaw};
 
 const CSV: &str = include_str!("../../../../docs/research/data/b3-fw-keys.csv");
@@ -82,9 +83,18 @@ pub(super) fn phi(s: f32) -> f32 {
 }
 
 impl B3Keys {
-    /// Parses the table (setup time only).
+    /// Parses the table (setup time only). The B3 capture has the 2nd harmonic only; the 3rd
+    /// harmonic rows are the words the ARM writes after `kB3PercHarmonic = 1`
+    /// (`b3_perc_fw::THIRD_WEIGHT_BITS`, window 2 word `n - 24 + 7`).
     pub(super) fn new() -> Self {
-        Self::parse(CSV)
+        let mut keys = Self::parse(CSV);
+        for (i, row) in keys.rows.iter_mut().enumerate() {
+            let weight = perc_third_weight((FIRST_KEY + i) as i32);
+            if weight != 0.0 {
+                row.w2_third.push(((i + 7) as u8, weight));
+            }
+        }
+        keys
     }
 
     /// The table of the Bass model (model 5), with both percussion harmonics.
@@ -227,6 +237,19 @@ mod tests {
             b.key_down(k);
         }
         b
+    }
+
+    /// The 2nd harmonic rows of the capture are the percussion weights of `b3_perc_fw`, and the
+    /// 3rd harmonic rows move them a fifth (7 words) up.
+    #[test]
+    fn the_b3_table_holds_the_percussion_weights_of_both_harmonics() {
+        let b = B3Keys::new();
+        let row = &b.rows[60 - FIRST_KEY];
+        let second = crate::organ::b3_perc_fw::perc_key_weight(60);
+        assert_eq!(row.w2, vec![(36u8, second)]);
+        assert_eq!(row.w2_third, vec![(43u8, perc_third_weight(60))]);
+        // keys 96 and up write no 3rd harmonic word
+        assert!(b.rows[96 - FIRST_KEY].w2_third.is_empty());
     }
 
     #[test]
