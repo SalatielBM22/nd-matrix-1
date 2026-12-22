@@ -15,7 +15,7 @@ const SETTLE_FRAMES: usize = 48_000;
 /// The changes to the default `FirmwareFx` this harness can apply: the off-by-default switches of
 /// `docs/research/fx-same-input.md` s4 by field name, and `no_clean_drive` (the `tanh` drive of
 /// before D1208) and `no_delay_fb_filter` (before D1152) to take a default away.
-pub const FX_SWITCHES: [&str; 13] = [
+pub const FX_SWITCHES: [&str; 20] = [
     "mod1_unit_calls",
     "compressor_first",
     "pump_clock_law",
@@ -29,6 +29,13 @@ pub const FX_SWITCHES: [&str; 13] = [
     "no_clean_drive",
     "eq_comp_rate",
     "mod1_rate_morph",
+    "eq_unit_calls",
+    "eq_word_laws",
+    "delay_analog_fw",
+    "spring_color",
+    "mod1_clock",
+    "mod_call_rate",
+    "delay_fb_unit_rate",
 ];
 
 /// The default ports with the changes of the comma separated `names` applied.
@@ -55,6 +62,13 @@ pub fn fx_with(names: &str) -> Result<FirmwareFx, String> {
             }
             "eq_comp_rate" => &mut fx.eq_comp_rate,
             "mod1_rate_morph" => &mut fx.mod1_rate_morph,
+            "eq_unit_calls" => &mut fx.eq_unit_calls,
+            "eq_word_laws" => &mut fx.eq_word_laws,
+            "delay_analog_fw" => &mut fx.delay_analog_fw,
+            "spring_color" => &mut fx.spring_color,
+            "mod1_clock" => &mut fx.mod1_clock,
+            "mod_call_rate" => &mut fx.mod_call_rate,
+            "delay_fb_unit_rate" => &mut fx.delay_fb_unit_rate,
             _ => return Err(format!("unknown FX switch {name:?}")),
         };
         *flag = true;

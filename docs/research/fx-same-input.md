@@ -6,6 +6,8 @@
 
 Every number is **EMPIRICAL**.
 
+**Read section 6 first:** the oracle runs the FX core units at half the firmware call rate, so the gaps of EQ, modulation and time based effects below are not evidence against the native port.
+
 ## 1. Method
 
 | Item | Value |
@@ -45,7 +47,7 @@ Each outlier of the `tanh` drive chain rendered with one effect kind at a time (
 | Jazz Guitar II | amp | colour 25.0, level +6.1 | Twin, drive 0 |
 | Texas Nights J3 | amp | colour 17.8 | JC II |
 | B3 70s Rock | amp | colour 8.1 | Twin II |
-| Time Warp Saw | mod 2 | level -5.7 | open |
+| Time Warp Saw | mod 2 | level -5.7 | oracle schedule, section 6 |
 
 ## 4. Switches, against the `tanh` drive chain
 
@@ -76,6 +78,34 @@ Better or worse: the summed excess over the limits moves by more than 0.1.
 
 Level gap, dB, measured before D1152. D1198 takes 0.5.
 
+## 6. Time Warp Saw: the oracle runs the FX units at half rate
+
+The full chain is -15.4 dB against the oracle (7.2 dB colour). By unit: amp -5.5 dB, mod 2 (Spin) -5.7, delay +2.6, reverb -2.2. The amp gap is all EQ (bass -15, treble +15 dB): drive 0 leaves -5.6, a flat EQ 0.0.
+
+**Call rate.** The firmware calls each unit 21,701 times a second, once per 2 frames of 43,402 Hz; a piano unit handles 2 frames a call, a synth unit 4 at twice the rate ([fx-unit-rates](fx-unit-rates.md), [fx-mod-call-rate](fx-mod-call-rate.md)). `lle_engine_run` calls once per 4 frames:
+
+```bash
+uv run python tools/lle_fx_call_rate.py --work W --lle-dir .reference/lle166 --oracle-exe target/release/lle_engine_run
+# 18 calls: one per 4.00 frames, 2 frames a call, 50% of the signal
+```
+
+So a piano unit sees 2 of every 4 frames and a synth unit gets its 4 frames at `F`, not `2F`.
+
+**EQ.** The synth unit words are the piano response designed for `2F` ([fx-eq-words](fx-eq-words.md) s8). At `F` every corner is an octave low. EQ alone, bass +15 dB, gain by octave band:
+
+| Unit | | 62 Hz | 125 Hz | 250 Hz | 500 Hz |
+|---|---|---:|---:|---:|---:|
+| synth (FX core) | oracle | 11.4 | 6.9 | 3.1 | 1.1 |
+| synth (FX core) | native | 14.0 | 11.4 | 7.4 | 3.6 |
+| organ (PNO core 1, tone chip schedule) | oracle | 13.1 | 11.1 | 6.7 | 3.1 |
+| organ | native | 13.4 | 11.5 | 7.4 | 3.6 |
+
+**Spin.** One-off probes, not committed. The native Spin stage run on 2 of every 4 frames and upsampled by 2 reproduces the oracle on the piano unit of `Spin Wurly II`: residual -23 dB, level 6.1 / 5.2 dB (L / R) against 6.2 / 5.3. On the synth unit of Time Warp Saw no schedule tried went below a -5.9 dB residual, so that part is **not shown** to be all schedule.
+
+**Conclusion.** No native change. The amp EQ gap is the oracle's. The Spin gap cannot be judged against this oracle. Separately, the default native Spin turns at half the firmware speed; `FirmwareFx::mod_call_rate` fixes that (D1215, opt-in). Delay and reverb were not examined.
+
+**Reach.** Sections 2 to 5 and the census compare FX core units against the same schedule. Static gain stages are little affected (ASSUMED); corners, LFOs and delay based effects are not reliable there. The organ amp on PNO core 1 is not affected.
+
 ## Implications
 
 - The FX chain is mostly faithful; the census' effect shares were largely the sources' doing.
@@ -85,5 +115,5 @@ Level gap, dB, measured before D1152. D1198 takes 0.5.
 ## Follow-ups
 
 - Measure the scale at the Amp input with a tap, instead of the fit.
-- `Time Warp Saw` mod 2, -5.7 dB.
+- Run the oracle FX pass once per 2 frames (bean `ns4-fxpr`, OQ89), then repeat this census.
 - Programs with several sources are not covered.
