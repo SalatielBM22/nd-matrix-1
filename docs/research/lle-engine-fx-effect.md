@@ -78,7 +78,7 @@ No hardware comparison is made. One program, one note.
 | Other effects | Only the reverb type. Mod, delay, compressor and amp type edits were not tried here; rounds 8 and 9 of [lle-fx-stage-install](lle-fx-stage-install.md) predate the served pools |
 | FX Core2 | No stage words arrive and its output is exact zero (output pointer in the DMA view `0x0A0B00C8`, [lle4-live-audio](lle4-live-audio.md)) |
 | Piano | Needs the SMP voice (library bind) and the `pno2 -> fx1` strip link; `--library` still renders silence ([a52-library-bind](a52-library-bind.md)) |
-| Synth, sample | Needs a voice start on SY (`--sample`), which this flag refuses to combine with: `BindAtArm` and the pump host were not wired together here |
+| Synth, sample | Needs a voice start on SY (`--sample`), which this flag refused to combine with. Lifted 2026-12-22: the two run together (`tools/lle_full_census.py` uses both) |
 | Pump schedule | Tick 1,000 every 50 ticks is the harness's choice; what schedules the pumps on hardware is open |
 
 ## 5. Reproduce
