@@ -1,4 +1,4 @@
-//! Piano Unison as the firmware plays it (opt-in `PianoLayer::firmware_unison`, D-pending).
+//! Piano Unison as the firmware plays it (opt-in `PianoLayer::firmware_unison`, D1118).
 //!
 //! VERIFIED: ARM runs of OS v1.66 with `Edt_Pno_kUnison` applied through the edit handler
 //! (`tools/arm_piano_unison.py`, `docs/research/piano-unison.md`):
