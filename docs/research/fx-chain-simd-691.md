@@ -48,9 +48,22 @@ This VM is noisy: an earlier 7 round run had `typical` with workers 17 % slower,
 
 Equal output: the hashes of all nine `ns4 bench` scenarios (with and without workers), of `ns4 bench --gui`, and the SHA-256 of `render_hash`.
 
+### Measured again on top of parallel layer generation (#1201)
+
+`main` after #1201 against the merge, medians of 15 alternated runs, `--blocks 600`, ms per block:
+
+| Scenario | 0 workers, mean / p99 | 3 workers, mean / p99 | 3 workers `--paced`, mean / p99 |
+|---|---|---|---|
+| `typical` | -3 % / -10 % | -15 % / -19 % | -16 % / -21 % |
+| `worst` | -4 % / -11 % (paired: -11 % / -12 %) | 1.744 to 1.463 (-16 %) / -16 % | -10 % / -16 % |
+
+Instructions: `typical` -12.4 %, `worst` -9.4 %. Hashes of the nine scenarios and `render_hash` equal `main`.
+
+Non finite input: infinities leave the same words as the generated wrapper. Where a value is NaN both are NaN, but the sign may differ: Rust does not fix it.
+
 ## Implications
 
-The worst case gains about 10 % of its instructions and 5 to 8 % of its wall time on this host, so it still misses the deadline. SIMD across racks would add less than that on top.
+The worst case gains about 9 % of its instructions. With the FX workers on top of #1201 it gains 10 to 16 % of its wall time on this host. SIMD across racks would add less than that on top.
 
 ## Follow-ups
 
