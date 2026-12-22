@@ -2,6 +2,7 @@
 //! moves, `Dreg <-> CDreg` swaps, index modify and bit operations. The memory transfer helpers and
 //! the decoded-op dispatcher are in `moves.rs`.
 use super::exec::Decoded;
+use super::moves::sreg_complement;
 use super::{sign_extend, Core, Fault};
 use crate::visa::{bits, ureg_load, Kind};
 
@@ -20,14 +21,7 @@ impl Core {
                 } else {
                     imm
                 };
-                self.write_ureg(code, value);
-                // broadcast to the twin register of the other element (VERIFIED, census diff:
-                // `S0 = 0xc0f7c` in SIMD mode also sets R0)
-                if self.simd() && (code < 16 || code >> 4 == 5) {
-                    self.write_ureg(if code < 16 { 0x50 | code } else { code & 15 }, value);
-                } else if self.simd() && (code == 0x76 || code == 0x78) {
-                    self.write_ureg(code + 1, value); // VERIFIED: `STKYx = 0x...` also sets STKYy
-                }
+                self.load_imm_ureg(code, value);
             }
             Kind::T14a => {
                 let (addr, ureg) = (bits(w, 31, 0) as u32, bits(w, 38, 32) as u8);
@@ -191,16 +185,40 @@ impl Core {
     }
 
     /// Type 18a: `BIT SET|CLR|TGL|TST|XOR sreg, <data32>`.
+    ///
+    /// VERIFIED (ADSP-21571 simulator, `docs/research/sharc-fx-sim-diff.md`): in SIMD mode SET,
+    /// CLR and TGL also apply to the complement register, and TST and XOR give PEy's BTF the
+    /// test of the complement (of `sreg` itself when it has none).
     fn bit_op(&mut self, d: &Decoded) -> Result<(), Fault> {
         let sreg = (0x70 | bits(d.w, 35, 32)) as u8;
         let data = bits(d.w, 31, 0) as u32;
+        let op = bits(d.w, 39, 37);
+        // the state before the operation: `BIT CLR MODE1` can itself leave SIMD mode
+        let simd = self.simd();
         let cur = self.read_ureg(sreg);
-        match bits(d.w, 39, 37) {
-            0 => self.write_ureg(sreg, cur | data),
-            1 => self.write_ureg(sreg, cur & !data),
-            2 => self.write_ureg(sreg, cur ^ data),
-            4 => self.flags.tf = cur & data == data,
-            5 => self.flags.tf = cur == data,
+        let comp = sreg_complement(sreg);
+        match op {
+            0..=2 => {
+                let apply = |v: u32| match op {
+                    0 => v | data,
+                    1 => v & !data,
+                    _ => v ^ data,
+                };
+                self.write_ureg(sreg, apply(cur));
+                if let (true, Some(comp)) = (simd, comp) {
+                    let other = self.read_ureg(comp);
+                    self.write_ureg(comp, apply(other));
+                }
+            }
+            4 | 5 => {
+                let test = |v: u32| if op == 4 { v & data == data } else { v == data };
+                // read before PEx's BTF changes: it is a bit of ASTATx
+                let other = comp.map_or(cur, |c| self.read_ureg(c));
+                self.flags.tf = test(cur);
+                if simd {
+                    self.flags_y.tf = test(other);
+                }
+            }
             _ => return Err(self.fault(d.pc, &d.insn)),
         }
         Ok(())
@@ -210,6 +228,57 @@ impl Core {
 #[cfg(test)]
 mod tests {
     use super::super::support::{core_at_zero, core_with};
+
+    /// One instruction on a SIMD core (MODE1.PEYEN) with USTAT1 and USTAT2 preset.
+    fn simd_ustat(parcels: &[u16], ustat1: u32, ustat2: u32) -> super::super::Core {
+        let mut c = core_with(parcels);
+        c.mode1 = 1 << 21;
+        (c.ustat[0], c.ustat[1]) = (ustat1, ustat2);
+        assert!(c.step().is_ok());
+        c
+    }
+
+    // MEASURED on the ADSP-21571 simulator (`docs/research/sharc-fx-sim-diff.md`)
+    #[test]
+    fn simd_bit_tests_give_pey_the_complement_registers_result() {
+        // BIT TST USTAT1 0x4
+        let c = simd_ustat(&[0x1480, 0x0000, 0x0004], 0, 4);
+        assert_eq!((c.flags.tf, c.flags_y.tf), (false, true));
+        // BIT XOR USTAT2 0x4: the complement of USTAT2 is USTAT1
+        let c = simd_ustat(&[0x14A1, 0x0000, 0x0004], 0, 4);
+        assert_eq!((c.flags.tf, c.flags_y.tf), (true, false));
+        // a register without a complement (MODE1, PEYEN) is tested by both elements
+        let c = simd_ustat(&[0x1482, 0x0020, 0x0000], 0, 0);
+        assert_eq!((c.flags.tf, c.flags_y.tf), (true, true));
+        // SISD leaves PEy's flag alone
+        let mut c = core_with(&[0x1480, 0x0000, 0x0004]);
+        (c.ustat[0], c.ustat[1], c.flags_y.tf) = (4, 0, true);
+        assert!(c.step().is_ok());
+        assert_eq!((c.flags.tf, c.flags_y.tf), (true, true));
+    }
+
+    #[test]
+    fn simd_bit_writes_apply_to_the_complement_register_too() {
+        // BIT SET / CLR / TGL USTAT1 0x6
+        let c = simd_ustat(&[0x1400, 0x0000, 0x0006], 1, 8);
+        assert_eq!((c.ustat[0], c.ustat[1]), (7, 0xE));
+        let c = simd_ustat(&[0x1420, 0x0000, 0x0006], 7, 0xE);
+        assert_eq!((c.ustat[0], c.ustat[1]), (1, 8));
+        let c = simd_ustat(&[0x1440, 0x0000, 0x0006], 3, 0xC);
+        assert_eq!((c.ustat[0], c.ustat[1]), (5, 0xA));
+        // USTAT3 and USTAT4 are the other pair
+        let mut c = core_with(&[0x140F, 0x0000, 0x0001]);
+        c.mode1 = 1 << 21;
+        assert!(c.step().is_ok());
+        assert_eq!((c.ustat[2], c.ustat[3]), (1, 1));
+    }
+
+    #[test]
+    fn simd_immediate_loads_of_the_user_status_registers_fill_both() {
+        // USTAT2 = 0x12345678
+        let c = simd_ustat(&[0x0F71, 0x1234, 0x5678], 0, 0);
+        assert_eq!((c.ustat[0], c.ustat[1]), (0x1234_5678, 0x1234_5678));
+    }
 
     #[test]
     fn immediates_registers_and_bit_ops() {

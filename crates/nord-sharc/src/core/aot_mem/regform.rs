@@ -2,6 +2,7 @@
 //! immediates and a lone compute field. None of them accesses data memory.
 use super::compute::unimplemented_at;
 use super::{Addr, Data, MemXfer};
+use crate::core::moves::simd_load_twin;
 use crate::core::{Core, Fault};
 
 /// The SIMD twin of a data register: the other element's register (`R` <-> `S`), if `ureg` is one.
@@ -37,12 +38,8 @@ impl Core {
             }
             Data::LoadImm { ureg, value } => {
                 self.aot_write_ureg(ureg, value);
-                if self.simd() {
-                    if let Some(twin) = data_twin(ureg) {
-                        self.aot_write_ureg(twin, value);
-                    } else if ureg == 0x76 || ureg == 0x78 {
-                        self.aot_write_ureg(ureg + 1, value);
-                    }
+                if let (true, Some(twin)) = (self.simd(), simd_load_twin(ureg)) {
+                    self.aot_write_ureg(twin, value);
                 }
             }
             Data::Swap { r, s } => {
