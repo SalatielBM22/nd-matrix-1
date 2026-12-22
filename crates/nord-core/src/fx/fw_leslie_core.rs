@@ -357,9 +357,6 @@ impl<F: Fp> Core<F> {
     /// the page table only narrows the scan to the windows that overlap the page of `a`.
     #[inline(always)]
     pub(super) fn slot(&self, a: u32) -> Option<(usize, u32)> {
-        if let Some(hit) = self.pages.whole_page(a) {
-            return Some(hit);
-        }
         let cand = self.pages.candidates(a)?;
         for &k in cand {
             if k == PageMap::NONE {

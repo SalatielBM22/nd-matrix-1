@@ -195,18 +195,18 @@ Code: `crates/nord-core/src/fx/biquad.rs` (`ext40_ref`, `FW_BUTTERWORTH_FS4_WORD
 Golden vectors: `python tools/fx_biquad_check.py --golden` prints the Rust arrays (derived words only, no
 firmware code); the test regenerates the input in integer arithmetic.
 
-The master bus has an optional firmware 4-section IIR (`fx/master_iir.rs`, `MasterBus::master_iir_enabled`,
-default `false`, so the render hash does not change). Sets (`fx/fw_coeffs.rs::MASTER_IIR_WORDS`, PM
-`0x945F2..0x94605`, palindromic numerators) are `VERIFIED` firmware words (20 words dumped from the Core2 flat
-SRAM image, 0 differing). Together they are a flat low pass: -0.0001 dB up to 5 kHz, about -12 dB at 12 kHz, under
--50 dB at 20 kHz at 48 kHz (`EMPIRICAL`, computed in a unit test). Not `VERIFIED`: that the four sets are a
-plain cascade in memory order and where the inline code stores to memory (`ASSUMED`; the oracle was run on
-`0x120FDB` only), and the bus position (before the compressor, `ASSUMED`). Test:
-`python tools/fx_biquad_check.py --golden-master` prints the golden words for `tests_master_golden.rs`
-(ext40 reference bit-exact; the fast f32 path stays within 1e-5 of it). The pair at `0x9437A` (fs/4
-Butterworth) is a different table, not part of the master IIR. The compressor, delays, LFOs and resonant filters
-stay as they were (`ASSUMED` or `EMPIRICAL` per their doc comments); the firmware routine classes are listed in
-[fx-dsp-map](../research/fx-dsp-map.md) and not ported.
+The master bus has an optional firmware filter (`fx/master_iir.rs`, `MasterBus::master_iir_enabled`,
+default `false`, so the render hash does not change). It is the firmware's **2x interpolator** of the summed
+bus: a zero after every frame, gain 2, four transposed direct form II sections (`fw_coeffs::MASTER_IIR_WORDS`,
+PM `0x945F2..0x94605`, `VERIFIED` words and structure, `tools/fx_input_path.py ... interp`,
+[master-output-interpolator](../research/master-output-interpolator.md), D1081). The engine runs it at twice the
+host rate and keeps one phase (`ASSUMED`). `python tools/fx_biquad_check.py --golden-master` prints the golden
+words of the sections for `tests_master_golden.rs`.
+
+| Opt-in (D1081) | Effect | Status |
+|---|---|---|
+| `--firmware-master-stage` (`MasterBus::firmware_output`) | interpolator, no engine compressor, no 0.985 one-pole, hard clip at 0.999 on Main and Sub | stages VERIFIED, host-rate mapping ASSUMED |
+| `--firmware-master-compressor` (`set_firmware_compressor_follow`) | the master amount drives the firmware gain computer with the row words, follows changes, 4 frames of latency | routine VERIFIED, master-bus position ASSUMED |
 
 ### 4.0 Firmware Amp biquad sets
 

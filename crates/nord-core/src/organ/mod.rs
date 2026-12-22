@@ -43,6 +43,7 @@ mod percussion_fw_gain;
 mod percussion_poly;
 mod preset_live;
 mod rotary;
+pub mod rotary_cabinet;
 mod rotor_arm;
 mod rotor_choices;
 mod rotor_stop;
@@ -187,6 +188,9 @@ pub struct OrganLayer {
     /// firmware fraction `v / 127`) goes into the four drive words of the firmware Leslie like the
     /// ARM does; `false` keeps the boot words (0). `docs/research/organ-preamp-search.md` s10.
     pub leslie_fw_drive: bool,
+    /// Opt-in cabinet colour on the native rotary output (`docs/research/organ-rotary-cabinet.md`);
+    /// `None` keeps the engine rotary byte identical.
+    pub rotary_cabinet: Option<rotary_cabinet::RotaryCabinet>,
     /// Rotary microphone placement (`false` = Normal distance with cabinet reflections, `true` = Close mic).
     pub rotary_close_mic: bool,
     /// Stereo virtual microphone separation angle in degrees (`0.0..=180.0`, default `120.0`).
@@ -337,6 +341,7 @@ impl OrganLayer {
             leslie_fw: None,
             leslie_gain: 1.0,
             leslie_fw_drive: false,
+            rotary_cabinet: None,
             rotary_close_mic: false,
             rotary_mic_angle_deg: 120.0,
             rotary_stop_mode: false,
