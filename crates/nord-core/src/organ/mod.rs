@@ -38,7 +38,7 @@ mod firmware_bank;
 mod globals;
 mod keyclick;
 mod lane_mix;
-mod output_level;
+pub(crate) mod output_level;
 mod percussion_fw_env;
 mod percussion_fw_gain;
 mod percussion_poly;

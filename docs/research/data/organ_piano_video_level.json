@@ -1,6 +1,6 @@
 {
  "video": "zhdWGoWux1w",
- "description": "Organ-only and piano-only passages of the DSoundman Quick Start video (program A:11 with Preset Library entries). Levels read on the screen: Level Piano A 0.0 dB (72 s, 76 s), Level Organ A 0.0 dB (92 s). Organ drawbars of 118 to 128 s read from the LED ladders. Piano notes, velocities and pedal are Transkun 2.0.1 output (derived numbers).",
+ "description": "Organ-only and piano-only passages of the DSoundman Quick Start video (program A:11 with Preset Library entries). Levels read on the screen: Level Piano A 0.0 dB (72 s, 76 s), Level Organ A 0.0 dB (92 s). Organ drawbars of 118 to 128 s read from the LED ladders. Piano notes, velocities and pedal are Transkun 2.0.1 output (derived numbers). Variants chain-fx1*: --firmware-piano-chain plus gain_db = 20 log10(1.14 x 2.5), the FX1 words of the piano (SMP) buses (D475), applied to the finished render.",
  "base": "Program/Bank A/NS4 Palette.ns4p",
  "windows": [
   {
@@ -904,6 +904,45 @@
    {
     "label": "vel-plus-25",
     "velocity_offset": 25
+   },
+   {
+    "label": "chain-fx1",
+    "flags": [
+     "--firmware-piano-chain"
+    ],
+    "gain_db": 9.097
+   },
+   {
+    "label": "chain-fx1-vel-minus-15",
+    "flags": [
+     "--firmware-piano-chain"
+    ],
+    "gain_db": 9.097,
+    "velocity_offset": -15
+   },
+   {
+    "label": "chain-fx1-vel-minus-8",
+    "flags": [
+     "--firmware-piano-chain"
+    ],
+    "gain_db": 9.097,
+    "velocity_offset": -8
+   },
+   {
+    "label": "chain-fx1-vel-plus-8",
+    "flags": [
+     "--firmware-piano-chain"
+    ],
+    "gain_db": 9.097,
+    "velocity_offset": 8
+   },
+   {
+    "label": "chain-fx1-vel-plus-15",
+    "flags": [
+     "--firmware-piano-chain"
+    ],
+    "gain_db": 9.097,
+    "velocity_offset": 15
    }
   ]
  },
@@ -959,6 +998,26 @@
    [
     "default",
     "vel-plus-25"
+   ],
+   [
+    "chain",
+    "chain-fx1"
+   ],
+   [
+    "chain",
+    "chain-fx1-vel-minus-15"
+   ],
+   [
+    "chain",
+    "chain-fx1-vel-minus-8"
+   ],
+   [
+    "chain",
+    "chain-fx1-vel-plus-8"
+   ],
+   [
+    "chain",
+    "chain-fx1-vel-plus-15"
    ]
   ]
  }
