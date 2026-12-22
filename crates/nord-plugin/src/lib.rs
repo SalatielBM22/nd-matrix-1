@@ -113,8 +113,8 @@ pub struct NdMatrix1Plugin {
     engine_dirty: bool,
     /// Set by `initialize`: from then on `reset()` may be on the audio thread.
     activated: bool,
-    /// Workers for the FX racks, shared by every instance in the host process; `None` unless
-    /// `NS4_FX_WORKERS` asks for them. Held here so no engine drop on the audio thread can be
+    /// Workers for the FX racks, shared by every instance in the host process; `None` on one core,
+    /// on macOS unless `NS4_FX_WORKERS` asks, or when it turns them off. Held here so no engine drop on the audio thread can be
     /// the one that joins the threads.
     fx_pool: Option<Arc<FxPool>>,
 }
@@ -179,7 +179,7 @@ impl NdMatrix1Plugin {
     /// Puts what was loaded and the host parameters into an engine that has never rendered.
     fn prepare_fresh_engine(&mut self) {
         self.engine_dirty = false;
-        self.loaded.restore(&mut self.engine);
+        self.loaded.restore(&mut self.engine, &self.params);
         self.params
             .program_overrides
             .reapply_ped_pos(&mut self.engine);
@@ -282,7 +282,7 @@ impl Plugin for NdMatrix1Plugin {
             let mut engine = new_plugin_engine(rate, telemetry.clone());
             // An empty restore drops the built-in sounds here, on the builder thread, so the
             // restore on the audio thread only replaces `None` and frees nothing.
-            loader::Loaded::default().restore(&mut engine);
+            loader::Loaded::default().restore_sounds(&mut engine);
             engine.set_fx_pool(fx_pool.clone());
             engine
         });

@@ -18,8 +18,9 @@ The native Rust core matches the firmware, with the LLE as oracle.
 - [x] List of the remaining units and types with factory program counts ([fx-native-census](../docs/research/fx-native-census.md))
 - [x] Amp EQ and compressor at the DSP frame rate, opt-in (D1140)
 - [x] Drive stage with the amp model off, LP24 and HP24, opt-in (D1145)
-- [ ] Organ `To Rotary` drive (the chain has to know it is an organ layer)
-- [ ] Delay line, delay feedback effects, analog mode, A-PAN / TREM with Master Clock
+- [x] Organ `To Rotary` drive under `clean_drive` (D1174)
+- [x] Delay line level ratio and storage (D1173)
+- [ ] Delay feedback effects, analog mode, A-PAN / TREM with Master Clock
 - [x] Spring reverb colour, opt-in
 
 ## Out of Scope
