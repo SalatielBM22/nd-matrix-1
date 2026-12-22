@@ -238,3 +238,9 @@ This document tracks deliberate trade-offs, structural compromises, temporary wo
 - **What:** `fast_vs_exact.rs` is 554 lines (code plus tests): the word comparison (`Err1`, `compare`), the report and CSV text, the argument parser and `main`.
 - **Plan:** split into a `fast_vs_exact/` directory module: `err.rs` (`Err1`, domain rules, tests), `report.rs` (`report`, `row_text`, `csv`, tests), `args.rs`, with `main.rs` driving the passes; no behaviour change (the report text of the ORG and PNO Core2 runs stays identical).
 - **Risk:** none for behaviour; review cost only.
+
+### TD-36: The app updater trusts an unsigned release
+
+- **What:** `nd-matrix-1` verifies a download only against the `SHA256SUMS.txt` of the same release ([app-updater](specs/app-updater.md), D1124). Whoever can change the release can change both.
+- **Plan:** sign the builds or the checksum file in `release.yml` and verify the signature in `crates/nord-gui/src/update/fetch.rs`.
+- **Risk:** a compromised release account runs code on every machine that presses "Download and install".

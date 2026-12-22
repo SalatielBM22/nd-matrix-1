@@ -107,6 +107,8 @@ pub struct FirmwareWorld {
     dir: PathBuf,
     pub(super) images: Images,
     pub(super) boot_log: Option<Vec<u8>>,
+    /// `NS4_LLE_TEMPO_BPM` (`golden::tempo`), sent after the boot stream.
+    pub(super) tempo_bpm: Option<f64>,
     eeproms: Vec<(&'static str, Vec<u8>)>,
     samples: Vec<(&'static str, Vec<u8>)>,
     pianos: Vec<(&'static str, Vec<u8>)>,
@@ -123,7 +125,10 @@ impl FirmwareWorld {
                 images.missing.len()
             ));
         }
+        let tempo_bpm =
+            super::tempo::parse(std::env::var(super::tempo::TEMPO_ENV).ok().as_deref())?;
         Ok(Self {
+            tempo_bpm,
             dir: dir.into(),
             images,
             boot_log: std::fs::read(dir.join(BOOT_LOG_FILE)).ok(),
@@ -188,6 +193,7 @@ impl FirmwareWorld {
     /// event (`master_volume_message`, `lle4-live-audio.md` s1).
     pub fn arm_messages(&self) -> Vec<nord_arm::machine::system::Message> {
         let mut m = self.boot_messages();
+        m.extend(self.tempo_bpm.map(super::tempo::message));
         m.push(master_volume_message(MASTER_VOLUME));
         m
     }

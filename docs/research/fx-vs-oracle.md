@@ -31,7 +31,7 @@ Status words: `match` (level delta below 0.01 dB and null depth below -70 dB aft
 | Reverb type 6 (Stage), Spring variation (type 1), compressor row words | match (2026-12-21, [fx-lle-coverage](fx-lle-coverage.md) s2) | see section 4 |
 | Compressor | match | engine 1.7 to 10.9 dB lower than the port (makeup gain, section 6.5) |
 | EQ | not run live (tone stack stays 2-frame, section 5) | within 2 dB, band deltas up to 5 dB at the shelf edges |
-| Amp drive + cabinet | not runnable (tables in the PNO image) | modes 1 to 6: +4 to +24 dB at drive 5; port silent at drive 10 (section 6.3); modes 7 to 9 equal |
+| Amp drive + cabinet | not runnable (tables in the PNO image) | modes 1 to 6: +4 to +24 dB at drive 5; +14 to +35 dB at drive 10 (section 4.6); modes 7 to 9 equal |
 | Delay | not wired (`FwDelay`) | level -2.9 .. +1.1 dB, echo time equal (411 ms) |
 | Delay feedback FX (types 2 to 11) | not runnable (no port) | engine only |
 | Rotary / Leslie | not runnable: gate `0x1256AD` not installable (D135, D148, D155) | not runnable |
@@ -185,17 +185,17 @@ Level in 0.1 .. 1.8 dB, shelf corners differ by up to 5 dB in the octave next to
 
 | Mode | Level engine - port, noise, drive 0 / 5 / 10 (dB) | Held notes, drive 0 / 5 / 10 (dB) |
 |---|---|---|
-| Twin I | -4.0 / +12.3 / port silent | +0.6 / +8.6 / port silent |
-| Twin II | -3.1 / +4.7 / port silent | -0.5 / +7.2 / port silent |
-| JC I | -3.5 / +23.9 / port silent | +5.8 / +15.6 / port silent |
-| JC II | -7.0 / +7.2 / port silent | +2.2 / +15.8 / port silent |
-| Small I | -3.7 / +4.1 / port silent | +3.0 / +12.0 / port silent |
-| Small II | -7.1 / +4.8 / port silent | -1.6 / +9.3 / port silent |
+| Twin I | -4.0 / +12.3 / +23.0 | +0.6 / +8.6 / +17.4 |
+| Twin II | -3.1 / +4.7 / +14.8 | -0.5 / +7.2 / +15.7 |
+| JC I | -3.5 / +23.9 / +34.8 | +5.8 / +15.6 / +24.4 |
+| JC II | -7.0 / +7.2 / +22.2 | +2.2 / +15.8 / +28.4 |
+| Small I | -3.7 / +4.1 / +14.2 | +3.0 / +12.0 / +20.2 |
+| Small II | -7.1 / +4.8 / +15.3 | -1.6 / +9.3 / +17.4 |
 | To Rotary | +0.0 / +0.0 / +0.0 | +0.0 / +0.0 / +0.0 |
 | LP24 | +0.0 / +0.0 / +0.0 | +0.0 / +0.0 / +0.0 |
 | HP24 | +0.0 / +0.0 / +0.0 | +0.0 / +0.0 / +0.0 |
 
-"port silent" is the finding of section 6.3 (the port output is zero at drive 10 for modes 1 to 6). Modes 7 to 9 (To Rotary, LP24, HP24) take no drive path and are identical.
+The drive 10 column was re-measured on 2026-12-22 after the fix of section 6.3 (it read "port silent" before). Modes 7 to 9 (To Rotary, LP24, HP24) take no drive path and are identical.
 
 ### 4.7 Delay
 
@@ -226,7 +226,7 @@ RM, A-WAH, WAH and PUMP (types 4 to 11) mismatched the oracle by -16 to -26 dB n
 
 ### 6.3 Amp drive 127 was silent in the port (fixed)
 
-At `kAmpDrive` 127 the port peak was 0 for kinds 1 to 6 (drive 10 in engine units), and the engine-against-port table of 4.6 records that state. Cause and fix: [fx-amp-drive-127](fx-amp-drive-127.md). The stage seeded its smoothed state at exactly 1.0, which the chip never reaches.
+At `kAmpDrive` 127 the port peak was 0 for kinds 1 to 6 (drive 10 in engine units). Cause and fix: [fx-amp-drive-127](fx-amp-drive-127.md). The stage seeded its smoothed state at exactly 1.0, which the chip never reaches.
 
 ### 6.4 Reverb
 

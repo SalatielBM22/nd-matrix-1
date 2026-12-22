@@ -14,7 +14,7 @@ real routines. This tool recovers what the ARM knows about it (`docs/research/fx
 * `amp`: runs the layer constructor `0xC0220E50` and the 10-case switch `0xC021D064` and groups the
   messages of every case into DM words (the Amp type tables).
 
-    python tools/fx_chain_install.py stages docs/research/arm-chan-tables.csv core1_sram.bin
+    python tools/fx_chain_install.py stages target/arm-chan-tables.csv core1_sram.bin
     uv run --with unicorn python tools/fx_chain_install.py scan CODE.bin SRAM.bin --out OUT.csv \\
         --listing 0=FX_c1.txt --listing 1=FX_c2.txt
     uv run --with unicorn python tools/fx_chain_install.py amp CODE.bin SRAM.bin

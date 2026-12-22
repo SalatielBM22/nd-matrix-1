@@ -98,6 +98,12 @@ pub const VARIANTS: &[Variant] = &[
     v("piano_key_up", "piano", &["--piano-keyup-fw"], "MIXED"),
     v("piano_unison", "piano", &["--piano-unison-fw"], "MIXED"),
     v(
+        "piano_type_gating",
+        "piano",
+        &["--piano-type-gating"],
+        "EMPIRICAL",
+    ),
+    v(
         "piano_timbre_gain",
         "piano",
         &["--firmware-piano-timbre"],

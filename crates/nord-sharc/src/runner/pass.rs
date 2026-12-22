@@ -2,12 +2,12 @@
 //! is reached again and report which data words changed.
 use crate::core::{Core, Fault};
 
+pub use super::pass_mem::{diff, snapshot};
+
 /// Normal-word range backed by the flat SRAM image (blocks 1 to 3).
 pub const SRAM_WORDS: std::ops::Range<u32> = 0x9_0000..0x10_0000;
 /// Normal-word range of the memory-mapped IOP registers (peripheral set-up, DMA, serial ports).
 pub const IOP_WORDS: std::ops::Range<u32> = 0..0x4_0000;
-/// Both ranges, in the order [`snapshot`] stores them.
-const WATCHED: [std::ops::Range<u32>; 2] = [SRAM_WORDS, IOP_WORDS];
 
 /// How a pass is started and recognised as finished.
 #[derive(Clone, Copy, Debug)]
@@ -54,25 +54,30 @@ pub struct PassReport {
     pub calls: Vec<(u32, u32)>,
 }
 
-/// Copy of all SRAM data words.
-pub fn snapshot(core: &mut Core) -> Vec<u32> {
-    WATCHED
-        .iter()
-        .flat_map(|r| r.clone())
-        .map(|a| core.dm_read(a).unwrap_or(0))
-        .collect()
+/// The program counters of a pass. A loop repeats a few addresses millions of times, so a
+/// direct-mapped filter of the last insert per slot keeps most steps away from the set.
+struct Visited {
+    set: std::collections::BTreeSet<u32>,
+    /// `u32::MAX` is empty; that address itself is always passed to the set.
+    seen: Box<[u32; 4096]>,
 }
 
-/// Words that differ between `before` and the current memory.
-pub fn diff(core: &mut Core, before: &[u32]) -> Vec<(u32, u32, u32)> {
-    let mut out = Vec::new();
-    for (k, a) in WATCHED.iter().flat_map(|r| r.clone()).enumerate() {
-        let now = core.dm_read(a).unwrap_or(0);
-        if now != before[k] {
-            out.push((a, before[k], now));
+impl Visited {
+    fn new() -> Self {
+        Self {
+            set: Default::default(),
+            seen: Box::new([u32::MAX; 4096]),
         }
     }
-    out
+
+    #[inline]
+    fn insert(&mut self, pc: u32) {
+        let slot = &mut self.seen[pc as usize % 4096];
+        if *slot != pc || pc == u32::MAX {
+            *slot = pc;
+            self.set.insert(pc);
+        }
+    }
 }
 
 /// Runs the core for `steps` instructions or until a fault; used for the boot phase.
@@ -109,7 +114,7 @@ pub fn run_pass(core: &mut Core, cfg: &PassConfig) -> PassReport {
     core.rwatch_on = true;
     let start = core.steps;
     let mut end = PassEnd::StepLimit;
-    let mut visited = std::collections::BTreeSet::new();
+    let mut visited = Visited::new();
     let mut calls = Vec::new();
     while core.steps - start < cfg.max_steps {
         visited.insert(core.pc);
@@ -132,7 +137,7 @@ pub fn run_pass(core: &mut Core, cfg: &PassConfig) -> PassReport {
         steps: core.steps - start,
         end,
         changed: diff(core, &before),
-        visited,
+        visited: visited.set,
         calls,
         writes: core
             .watch_hits
@@ -183,6 +188,15 @@ pub fn runs(changed: &[(u32, u32, u32)]) -> Vec<(u32, Vec<u32>)> {
 #[cfg(test)]
 pub mod tests {
     use super::*;
+
+    #[test]
+    fn the_visited_filter_keeps_every_address() {
+        // 0 and 4096 share a slot; u32::MAX is also the empty mark.
+        let pcs = [0, 0, 4096, 0, 4096, 1, u32::MAX, u32::MAX];
+        let mut v = Visited::new();
+        pcs.iter().for_each(|&pc| v.insert(pc));
+        assert_eq!(v.set, pcs.into_iter().collect());
+    }
 
     /// A core with `parcels` at short-word 0x120000 (byte 0x240000) and the pc there.
     pub fn core_with(parcels: &[u16]) -> Core {

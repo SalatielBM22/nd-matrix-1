@@ -171,6 +171,7 @@ impl SynthLayer {
             mod_phase: 0.0,
             op3_phase: 0.0,
             mod_feedback_state: 0.0,
+            fm_uni: Default::default(),
             mod_env: 1.0,
             supersaw_phases: SUPERSAW_PHASE_INITS,
             stage: self.new_stage_state(),
