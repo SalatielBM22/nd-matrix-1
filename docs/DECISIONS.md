@@ -9,6 +9,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 | [D443](#d443-the-plugin-editor-paints-only-when-the-picture-changes) | 2026-12-21 | The plugin editor paints only when the picture changes, with a 250 ms heartbeat; idle CPU in a software GL test falls from 249 to 52 percent of one core | proposed |
 | [D442](#d442-the-plugin-reset-swaps-in-a-spare-engine-instead-of-building-one) | 2026-12-21 | The plugin `reset()` swaps in a spare engine built off the audio thread; 18 to 29 ms and 194 allocations become 0.08 ms and none | proposed |
 | [D441](#d441-real-time-callers-of-the-engine-run-with-flush-to-zero) | 2026-12-21 | Real-time callers of the engine run with flush-to-zero; the standalone release tail drops from 16.9 to 0.83 ms per 128-frame block | proposed |
+| [D476](#d476-the-wavetable-bank-is-built-from-shared-sine-rows) | 2026-12-22 | Build the wavetable bank from shared sine rows: same bits, first engine 88 ms to 20 ms | proposed (renumber on merge) |
 | [D450](#d450-dyn-comp-as-on-the-lle-is-an-opt-in-the-layer-level-law-needs-no-change) | 2026-12-21 | Dyn Comp as on the LLE (no effect) is the opt-in `--firmware-piano-dyn-comp`; layer level and piano velocity laws match the LLE by slope; no default change | accepted (renumber on merge) |
 | [D445](#d445-lle_golden-gets-an-opt-in-ns4_lle_master_clock-the-six-silent-arpeggiator-programs-sound-the-boot-log-replay-steps-them-at-120-bpm) | 2026-12-21 | Opt-in Master Clock return in the golden path: 6 of 6 silent arp programs sound; with the replayed boot log they step at 120 BPM, with the real recall at the native step | proposed (renumber on merge) |
 | [D461](#d461-the-remaining-arm-side-assumptions-are-ranked-by-a-one-value-sensitivity-run-no-default-changes) | 2026-12-21 | Remaining ARM-side `ASSUMED` values ranked by a one-value sensitivity run; `tick_step`, `PAD`, `SPIBUF` and a forced `r5 = 1` at `spi_count_check` move the lane (removing that stub does not); no default changes | accepted (renumber on merge) |
@@ -4307,6 +4308,16 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Alternatives:** make it the default (rejected, D22 and the gap above); remove the native compressor (rejected); correct the +8 to +10 dB offset (rejected: slopes cannot see it and the LLE receiver scales are ASSUMED).
 - **Impact:** default renders unchanged (`render_hash` identical to `main`). One CLI flag.
 - **Decided by:** agent, within the task's opt-in rule.
+
+### D476. The wavetable bank is built from shared sine rows
+
+- **Status:** proposed 2026-12-22 (renumber on merge). Output bit-identical.
+- **Decided by:** performance task (#691, #654).
+- **Context:** The first `Stage4Engine::new` of a process took about 88 ms in a release build on a 4-core Xeon, and about 77% of its instructions were the `synth_wavetable.rs` bank (64 tables, 8 mip levels, 256 samples): `wavetable_harmonic_amp` (`powf`, `sin`) and one `sin` per harmonic were evaluated again for every sample of every mip level.
+- **Decision:** Evaluate each harmonic's amplitude once per table, the Lanczos factor once per harmonic of a mip level, and each sine row `sin(TAU k s / 256 + skew)` once per `(skew, k)` across the whole bank. Harmonics are still added in ascending order to every sample. The temporary rows (under 1.2 MiB) are freed after the build.
+- **Why:** The same floating-point operations in the same order, so the bank is bit-identical (`bank_is_bit_identical_to_the_per_sample_formula`). First construction: 87.5 ms to 20 ms; callgrind 1,025 M to 259 M instructions.
+- **Alternatives:** Generate the bank at build time or commit it (rejected: `libm` differs between platforms, so the output would no longer match the runtime build); a sine recurrence or indexing `k * s mod 256` (rejected: changes bits); build tables lazily on first use (rejected: initialisation on the audio path).
+- **Impact:** `synth_wavetable.rs`, [synth-engine](specs/synth-engine.md). Allocation count of the first construction rises by about 800 (the rows); later constructions are unaffected.
 
 ### D441. Real-time callers of the engine run with flush-to-zero
 - **Status:** proposed (renumber on merge; D441 was free across `origin/main` and open PRs on 2026-12-21).
