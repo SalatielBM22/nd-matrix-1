@@ -1,6 +1,6 @@
 # Native core against the LLE in full sound, over the factory programs
 
-- **Checked:** 2026-12-22 (branch from `main` at `fc1f50cd`, then merged `d67a3382`: all 906 native renders byte-identical, 60 oracle renders byte-identical), OS v1.66, release build.
+- **Checked:** 2026-12-22 (branch from `main` at `fc1f50cd`, merged up to `fa69994f`: 912 native renders byte-identical after the last merge; 60 oracle renders byte-identical at `d67a3382`, and no oracle file changed after it), OS v1.66, release build.
 - **Sources (local, never committed):** `Nord Stage 4 Factory Restore RevK v1.66.ns4b`; OS v1.66 images (section 6); `tools/lle_full_census.py`, `tools/lle_census_metrics.py`, `tools/lle_controller_laws.py`, `lle_census_native`, `lle_engine_run`. Data (numbers and program names only, D20, D128): [native-vs-lle-full-sound.csv](data/native-vs-lle-full-sound.csv) (384 programs, ranked), [native-vs-lle-controllers.csv](data/native-vs-lle-controllers.csv).
 - **Question:** where does the native default differ most from the LLE in full sound (level, third-octave colour, tail, stereo width), per program and engine, and do the controller laws match?
 
