@@ -19,6 +19,7 @@ use nih_plug_egui::EguiState;
 use nord_core::engine::TelemetryCell;
 use nord_gui::audio::{AudioCommand, AudioHandle};
 use nord_gui::library::BackupLibraryState;
+use nord_gui::modern_ui::persist::{self, ModernUiPrefs};
 use nord_gui::modern_ui::{apply_modern_visuals, render_modern_ui, ModernUiState};
 use nord_gui::os_update_panel::OsUpdatePanel;
 use nord_gui::panel::Stage4PanelState;
@@ -49,10 +50,18 @@ pub struct EditorState {
     pub library: BackupLibraryState,
     /// The OS update / firmware loader panel (shared with Modern UI Setup & Settings).
     pub os_update: OsUpdatePanel,
-    /// Where the text size (`ModernUiState::ui_scale`) is saved; `None` in tests.
+    /// Where the editor's preferences are saved (`prefs.rs`); `None` in tests.
     pub(super) prefs_path: Option<std::path::PathBuf>,
-    /// The scale last written to (or read from) `prefs_path`.
-    saved_scale: f32,
+    /// The preferences last written to (or read from) `prefs_path`.
+    pub(super) saved: ModernUiPrefs,
+    /// The preferences whose write failed, so it is not repeated every frame.
+    pub(super) failed: Option<ModernUiPrefs>,
+    /// Whether the user dragged the resize handle since the size was last saved.
+    pub(super) resized: bool,
+    /// The project's library path the editor last followed (`library_sync.rs`).
+    pub(super) followed: Option<std::path::PathBuf>,
+    /// The library's `layout_rev` last written to the project.
+    pub(super) recorded_rev: u32,
     /// Whether `apply_modern_visuals` has been applied to the `egui::Context` yet.
     visuals_initialized: bool,
 }
@@ -100,21 +109,12 @@ impl EditorState {
         modern.persist_paths = !cfg!(test);
         // Ctrl+S / Ctrl+K / Ctrl+Plus belong to the DAW, not to the editor window.
         modern.app_shortcuts = false;
-        let prefs_path = (!cfg!(test))
-            .then(nord_gui::modern_ui::persist::default_prefs_path)
-            .flatten();
-        if let Some(scale) = prefs_path
-            .as_deref()
-            .and_then(nord_gui::modern_ui::persist::stored_ui_scale)
-        {
-            modern.ui_scale = scale;
-        }
-        let saved_scale = modern.ui_scale;
         let lib = plugin_library(library);
         if !lib.path_input.is_empty() {
             modern.bank_path_input = lib.path_input.clone();
         }
-        Self {
+        let saved = persist::snapshot(&modern, None);
+        let mut st = Self {
             panel: Stage4PanelState::default(),
             modern,
             handle,
@@ -126,10 +126,21 @@ impl EditorState {
             loads,
             library: lib,
             os_update,
-            prefs_path,
-            saved_scale,
+            prefs_path: None,
+            saved,
+            failed: None,
+            resized: false,
+            followed: None,
+            recorded_rev: 0,
             visuals_initialized: false,
+        };
+        // What opened here is not the user's choice, so it is not written to the project.
+        st.recorded_rev = st.library.layout_rev();
+        if let Some(path) = super::prefs::user_prefs_path() {
+            super::prefs::restore(&mut st, path);
+            st.recorded_rev = st.library.layout_rev();
         }
+        st
     }
 }
 
@@ -161,8 +172,10 @@ pub fn resize_target(pointer: Pos2, origin: Pos2, handle: f32, zoom: f32) -> (u3
 }
 
 /// Drag handle in the bottom-right corner, in a foreground layer above the Modern UI.
-fn resize_handle(ctx: &Context, egui_state: &EguiState, avail: Rect) {
+/// Returns whether the user is dragging it.
+fn resize_handle(ctx: &Context, egui_state: &EguiState, avail: Rect) -> bool {
     let handle = 18.0_f32;
+    let mut dragged = false;
     Area::new(Id::new("nd-matrix-1-resize"))
         .order(Order::Foreground)
         .fixed_pos(avail.max - Vec2::splat(handle))
@@ -173,24 +186,12 @@ fn resize_handle(ctx: &Context, egui_state: &EguiState, avail: Rect) {
                 if let Some(p) = resp.interact_pointer_pos() {
                     let zoom = ctx.zoom_factor();
                     egui_state.set_requested_size(resize_target(p, avail.min, handle, zoom));
+                    dragged = true;
                 }
             }
             paint_resize_corner(ui, &resp);
         });
-}
-
-/// Saves the text size once it changed and no drag (the settings slider) is in progress, so the
-/// next editor opens at the size the user chose.
-pub(super) fn save_text_size(st: &mut EditorState, ctx: &Context) {
-    if (st.modern.ui_scale - st.saved_scale).abs() < 1e-4 || ctx.input(|i| i.pointer.any_down()) {
-        return;
-    }
-    if let Some(path) = &st.prefs_path {
-        if nord_gui::modern_ui::persist::store_ui_scale(path, st.modern.ui_scale).is_err() {
-            return; // retry on a later frame
-        }
-    }
-    st.saved_scale = st.modern.ui_scale;
+    dragged
 }
 
 /// Lights the keybed keys the engine holds, so host MIDI shows on screen.
@@ -242,8 +243,8 @@ pub fn draw_editor<W: ParamWriter>(
         ctx.request_repaint_after(std::time::Duration::from_millis(50));
     }
 
-    save_text_size(st, ctx);
-    resize_handle(ctx, egui_state, ctx.screen_rect());
+    st.resized |= resize_handle(ctx, egui_state, ctx.screen_rect());
+    super::prefs::save(st, ctx, egui_state);
 
     let mut sink = ParamSink::new(writer, &st.notes).with_loads(&st.loads);
     pump(&st.rx, &mut sink);
@@ -360,16 +361,15 @@ mod tests {
         let egui_state = EguiState::from_size(DEFAULT_SIZE.0, DEFAULT_SIZE.1);
         let raw = nih_plug_egui::egui::RawInput {
             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1280.0, 820.0))),
+            // Preferences are saved on input.
+            events: vec![nih_plug_egui::egui::Event::PointerGone],
             ..Default::default()
         };
         let _ = ctx.run(raw, |ctx| {
             draw_editor(ctx, &egui_state, &mut st, Recorder::default());
         });
         assert!((ctx.zoom_factor() - 1.24).abs() < 1e-4);
-        assert_eq!(
-            nord_gui::modern_ui::persist::stored_ui_scale(&path),
-            Some(1.24)
-        );
+        assert_eq!(persist::load_from(&path).map(|p| p.ui_scale), Some(1.24));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
