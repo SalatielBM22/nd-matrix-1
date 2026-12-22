@@ -24,7 +24,6 @@ impl ModernUiState {
     /// Mirrors the program stored by `Stage4PanelState::apply_program` once per load, then the
     /// Synth B / C sample picks (`synth_sample_picks`).
     ///
-    ///
     /// Also points the panel's shared Piano type, timbre and touch at layer A: `apply_program`
     /// shows the focused layer there, but the Modern UI keeps layer A in the panel state and layer
     /// B in `piano_view_b`.
