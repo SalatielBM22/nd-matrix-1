@@ -1,7 +1,7 @@
 # Why `--piano-slew-fw` and `--firmware-piano-chain` moved the piano by 13 to 14 dB
 
 - **Checked:** 2026-12-22
-- **Sources (local, never committed):** the factory backup `Nord Stage 4 Factory Restore RevK v1.66.ns4b`, the v1.66 DSP and ARM images, `lle_golden --scenario smp-key` (program `Astoria Grand`, note 60, `ticks=6000`, velocities 32 / 64 / 100 / 127), `tools/piano_oq20_velocities.py` (`compare_pair`), a 384-program sweep of the factory bank. Prior work: [optin-batch-measurement](optin-batch-measurement.md) (the sweep that raised the question; branch `claude/gracious-goldberg-wk4g3f` until merged), [smp-slew](smp-slew.md) s6, [piano-slew-ring-gap](piano-slew-ring-gap.md), [piano-receiver-scale](piano-receiver-scale.md). Code: `piano/smp_unit.rs`.
+- **Sources (local, never committed):** the factory backup `Nord Stage 4 Factory Restore RevK v1.66.ns4b`, the v1.66 DSP and ARM images, `lle_golden --scenario smp-key` (program `Astoria Grand`, note 60, `ticks=6000`, velocities 32 / 64 / 100 / 127), `tools/piano_oq20_velocities.py` (`compare_pair`), a 384-program sweep of the factory bank. Prior work: [optin-batch-measurement](optin-batch-measurement.md) (the sweep that raised the question), [smp-slew](smp-slew.md) s6, [piano-slew-ring-gap](piano-slew-ring-gap.md), [piano-receiver-scale](piano-receiver-scale.md). Code: `piano/smp_unit.rs`.
 - **Question:** the verified hold gain and receiver path make the render 14 dB quieter (slew) or add 22 clipping programs (chain). Which consumer of the verified values is wrong?
 
 Tags follow `.agents/rules/provenance-in-code.md`.
