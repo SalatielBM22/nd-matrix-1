@@ -123,6 +123,13 @@ impl FwAutoPan {
     /// stereo frames `[l0, r0, l1, r1]` of `frames` by the pan gains (the firmware's block count
     /// word [`ctx::BLOCKS`] is the caller's slice length here).
     pub fn process(&mut self, frames: &mut [f32]) {
+        self.process_at(None, frames);
+    }
+
+    /// [`Self::process`] with the pass pointer [`ctx::PHASE_PTR`] aimed at an external word:
+    /// `Some(position)` is the left word it reads (the Master Clock, `mod1_clock`), `None` the
+    /// context's own phase. The own phase keeps counting either way.
+    pub fn process_at(&mut self, position: Option<u32>, frames: &mut [f32]) {
         let c = &mut self.ctx;
         let k = c.f(ctx::SMOOTH);
         // Phase pair: counter word plus rate, stored back to both words.
@@ -145,7 +152,7 @@ impl FwAutoPan {
         }
         c.set_pair(ctx::B_STATE, b);
         // LFO of the left phase, smoothed against the stored pair state.
-        let s = lfo(c, phase_l);
+        let s = lfo(c, position.unwrap_or(phase_l));
         let s_l = smooth(s, c.f(ctx::LFO_STATE), k);
         let s_r = smooth(s, c.f(ctx::LFO_STATE + 1), k);
         c.set(ctx::LFO_STATE, s_l);
