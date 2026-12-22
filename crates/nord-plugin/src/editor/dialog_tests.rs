@@ -10,7 +10,7 @@ use crate::params::Stage4Params;
 use nih_plug_egui::{egui, EguiState};
 use std::sync::Arc;
 
-fn editor() -> (EditorState, LoadReceiver) {
+pub(super) fn editor() -> (EditorState, LoadReceiver) {
     let params = Arc::new(Stage4Params::default());
     let index = Arc::new(ParamIndex::new(params.as_ref()).with_program_hold(params));
     let (tx, _notes) = note_queue(8);
@@ -21,7 +21,7 @@ fn editor() -> (EditorState, LoadReceiver) {
     )
 }
 
-fn frame(ctx: &egui::Context, st: &mut EditorState) -> egui::FullOutput {
+pub(super) fn frame(ctx: &egui::Context, st: &mut EditorState) -> egui::FullOutput {
     let egui_state = EguiState::from_size(DEFAULT_SIZE.0, DEFAULT_SIZE.1);
     let size = egui::vec2(DEFAULT_SIZE.0 as f32, DEFAULT_SIZE.1 as f32);
     let input = egui::RawInput {
