@@ -4,6 +4,8 @@ Checked: 2026-12-05.
 
 Sources: the bit exact B3 processor `0x121E2B` + generator `0x121BBE` on the firmware machine (D286, `organ/b3_bass_fw/`, needs the user's OS update file; local-only, D20/D128), the real ARM key-down words of note 60 ([organ-percussion-oracle-words.csv](data/organ-percussion-oracle-words.csv), `tools/arm_organ_perc.py`), the whole PNO core 1 pass `sharc-pass` with the boot log; [organ-percussion-path](organ-percussion-path.md) (PR 837), [b3-processor-fw](b3-processor-fw.md).
 
+**Superseded in part (2026-12-21, D465):** these runs never charged the envelope `DM 0xB44B4`, so the "block and weight are not read" reading is wrong; the consumer is `0x121E2B` itself ([organ-percussion-consumer](organ-percussion-consumer.md)). The dry gain 0.7 holds.
+
 Question: do the percussion words the ARM sends (block `DM 0xB44B6..0xB44C0`, `0xB44EB`, the percussion key weight `DM 0x95241 + (n - 24) [+ 7]`, carrier `0xB44CB`) shape the audio in the firmware, so that the measured ratios (pole step 6.0x, soft -12.75 dB, fast +3.2 dB, 3rd harmonic +7) can be taken as native percussion parameters?
 
 ## 1. Method
@@ -14,11 +16,11 @@ Question: do the percussion words the ARM sends (block `DM 0xB44B6..0xB44C0`, `0
 
 | Item | Result | Tag |
 |---|---|---|
-| Block variants (fast, soft, all four) with the same key words | output **bit identical** (max abs diff 0.0) | VERIFIED (test `the_percussion_block_does_not_reach_the_processor_output`) |
+| Block variants (fast, soft, all four) with the same key words | output **bit identical** (max abs diff 0.0) | VERIFIED (test `with_an_uncharged_envelope_the_block_does_not_reach_the_output`) |
 | Single block words changed by hand (`0xB44B6`, `B8`, `BA`, `BE` x 4, `0xB44EB = 1`, pole 0.9) | output bit identical (hash equal) | VERIFIED (run, probe, not kept as a test) |
-| Percussion key weight `0x95241 + (n - 24)` and carrier `0xB44CB` muted, 2nd and 3rd harmonic | output bit identical | VERIFIED (test `the_percussion_key_weight_and_carrier_do_not_reach_the_processor_output`) |
+| Percussion key weight `0x95241 + (n - 24)` and carrier `0xB44CB` muted, 2nd and 3rd harmonic | output bit identical | VERIFIED (test `with_an_uncharged_envelope_the_key_weight_and_carrier_are_silent`) |
 | Dry gain `DM 0xB44C0` 1.0 to 0.7 (enable) with the same words | output rms ratio **0.700000** (every block variant) | VERIFIED (test `percussion_enable_scales_the_processor_output_by_the_dry_gain_0_7`) |
-| Key-down with percussion items against without (same block) | max abs diff 2.6e-3 of a 4.5e-2 peak (-24.8 dB), **equal for the 2nd and the 3rd harmonic**: it comes from the drawbar write rule `T[note][n]` and the 5th voice record, not from the harmonic | VERIFIED (test `percussion_item_words_change_the_output_only_through_the_drawbar_write_rule`) |
+| Key-down with percussion items against without (same block) | max abs diff 2.6e-3 of a 4.5e-2 peak (-24.8 dB), **equal for the 2nd and the 3rd harmonic**: it comes from the drawbar write rule `T[note][n]` and the 5th voice record, not from the harmonic | VERIFIED (test `with_an_uncharged_envelope_the_item_words_change_only_the_drawbar_write_rule`) |
 | `DM 0xB46A0..0xB46A5` (percussion path words of [b3-tone-source](b3-tone-source.md)) | nonzero with the percussion on, ramping 0.0014 / 0.0043 / 0.0050 at calls 1,000 / 2,000 / 3,000, the same for slow and fast, and they do not reach the output | VERIFIED (run) |
 | Whole core 1 pass (`sharc-pass`, boot log, 6,000 passes, about 90 s per render) | on minus control (percussion key weight and carrier muted) is **exactly 0** | VERIFIED (run) |
 
@@ -47,5 +49,5 @@ Numbers: unit tests `percussion_fw_gain` (legacy 0.708 / 1.0 unchanged by defaul
 
 ## Follow-ups
 
-1. Find the consumer of `DM 0xB44B6..0xB44C0` and `0xB44EB`: it needs the chain install (head `0x1256AD`) or the other slot routines of PNO core 1; then redo the render on that path with `perc_block` and decay / level / 3rd harmonic fits.
+1. Done (D465): the consumer is `0x121E2B`, [organ-percussion-consumer](organ-percussion-consumer.md).
 2. A hardware clip of a single held note with percussion Normal / Soft / Fast to score the opt-in against.

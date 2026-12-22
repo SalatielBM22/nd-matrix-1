@@ -28,7 +28,7 @@ Status words: `match` (level delta below 0.01 dB and null depth below -70 dB aft
 | Mod 2 (12 types) | match, all (null -72 dB or better) | differs, 0.9 to 5.9 dB level, up to 17.7 dB octave band spread |
 | Mod 1 (12 types) | match, all (needs 4-frame pass, section 6.2) | differs, up to 5.7 dB level; A-WAH / WAH 15 to 17 dB band spread |
 | Reverb types 0, 2 to 5, 7 to 11 | match, all | differs: wet level +9 to +17 dB at amount 127, first echo 3 to 4 times later, T60 differs |
-| Reverb type 6 (Stage) | not runnable on the port (falls back to the engine) | not runnable |
+| Reverb type 6 (Stage), Spring variation (type 1), compressor row words | match (2026-12-21, [fx-lle-coverage](fx-lle-coverage.md) s2) | see section 4 |
 | Compressor | match | engine 1.7 to 10.9 dB lower than the port (makeup gain, section 6.5) |
 | EQ | not run live (tone stack stays 2-frame, section 5) | within 2 dB, band deltas up to 5 dB at the shelf edges |
 | Amp drive + cabinet | not runnable (tables in the PNO image) | modes 1 to 6: +4 to +24 dB at drive 5; port silent at drive 10 (section 6.3); modes 7 to 9 equal |
@@ -77,7 +77,7 @@ The port renders Mod 1 types 4 to 11 in 2-frame calls by default; the live pass 
 
 ### 3.3 Reverb
 
-Reverb type 0 (Spring) and 2 to 11 run through the live reverb routine; Stage (`kRvbType` 6) has no firmware path in the port.
+Reverb type 0 (Spring) and 2 to 11 run through the live reverb routine. Stage (6) and the Spring variation (1) were added on 2026-12-21 and match ([fx-lle-coverage](fx-lle-coverage.md) s2).
 
 | Type | kRvbType | Cases | Max level delta (dB) | Null depth range (dB) | Worst case | Status |
 |---|---|---|---|---|---|---|
@@ -213,7 +213,6 @@ Level in 0.1 .. 1.8 dB, shelf corners differ by up to 5 dB in the octave next to
 | Amp drive + cabinet | The live install failed ("pass 0 did not return to the poll loop"); the shaper tables live in the PNO image, not the FX image. | PNO-lane install |
 | `FwDelay` | Not wired into `LayerFxChain`; the delay is engine only plus the delay-law port. | wire, then compare |
 | Delay feedback FX (types 2 to 11) | No port. Engine rows only in `fx-engine-vs-fw.csv` (`delayfx`). | port first |
-| Reverb type 6 (Stage), Spring variation (type 1) live | Type 6 has no firmware path in the port; type 1 live run not done. | port type 6 |
 
 ## 6. Findings
 
@@ -256,8 +255,7 @@ The live stage output replaces the FX bus, and every type gives the same chain g
 - OQ38: real Mod 1 call count, amp drive 127.
 - Amp drive and Leslie need the PNO lane installed on the SHARC oracle.
 - 4-frame option for the EQ tone stack and live compare.
-- Wire `FwDelay`; port the delay feedback FX; port reverb type 6.
-- Reverb Spring variation live.
+- Wire `FwDelay`; port the delay feedback FX.
 
 ## 10. Reproduce
 

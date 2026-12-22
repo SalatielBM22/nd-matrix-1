@@ -27,12 +27,14 @@ impl OrganLayer {
 
     /// The drawbar bus scale of the percussion: the legacy dip (`0.708` for Normal while the
     /// envelope sounds, else 1.0) or, with the opt-in, the firmware `DM 0xB44C0` (0.7 while the
-    /// percussion is enabled, 1.0 otherwise), on B3 layers only.
+    /// percussion is enabled, 1.0 otherwise), on B3 layers only. The firmware envelope opt-in
+    /// (`percussion_fw_env.rs`) implies the latter: a dip that follows its envelope would step the
+    /// held drawbars up by 3 dB when it ends.
     pub(super) fn percussion_dip(&self) -> f32 {
         if self.model != OrganModel::B3 {
             return 1.0;
         }
-        if self.percussion_fw_gain {
+        if self.percussion_fw_gain || self.percussion_fw_env_active() {
             return if self.percussion_enabled {
                 PERC_ON_DRY_GAIN
             } else {
@@ -83,6 +85,39 @@ mod tests {
             );
         }
         assert_eq!(sum(true, false, true, 1.0), base);
+    }
+
+    #[test]
+    fn the_firmware_envelope_keeps_the_dry_gain_constant_while_percussion_is_on() {
+        // The envelope ends after 0.28 to 0.84 s; the held drawbars must not step up with it.
+        for (soft, env) in [(false, 1.0), (false, 0.0), (true, 1.0), (true, 0.0)] {
+            let mut o = OrganLayer::new(48_000.0);
+            o.set_percussion_fw_env(true);
+            o.percussion_soft = soft;
+            o.percussion_env = env;
+            assert_eq!(o.percussion_dip(), PERC_ON_DRY_GAIN, "{soft} {env}");
+            o.percussion_enabled = false;
+            assert_eq!(o.percussion_dip(), 1.0);
+        }
+    }
+
+    #[test]
+    fn the_firmware_level_ratios_hold_on_the_default_b3_weight_path() {
+        let partial = |soft: bool| {
+            let run = |perc: f32| {
+                let mut o = OrganLayer::new(48_000.0);
+                o.set_percussion_fw_env(true);
+                o.percussion_fast_decay = false;
+                o.percussion_soft = soft;
+                o.drawbars = [0; 9];
+                o.note_on(60);
+                o.percussion_env = perc;
+                o.sum_b3_weights(&[1.0; NUM_TONEWHEELS])
+            };
+            run(1.0) - run(0.0)
+        };
+        let ratio = partial(true) / partial(false);
+        assert!((ratio - 0.3337).abs() < 2e-4, "{ratio}");
     }
 
     #[test]
