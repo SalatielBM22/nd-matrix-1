@@ -2,6 +2,7 @@
 //! `library_program` value, and waiting for the first program before the host's first block.
 
 use crate::library_state::{self, LibraryStatus};
+use crate::loader::LoadJob;
 use crate::saved_sound::SavedSound;
 use crate::{auto_library, library_select, NdMatrix1Plugin};
 use std::path::PathBuf;
@@ -46,9 +47,21 @@ impl NdMatrix1Plugin {
             // Presets or sound picks alone: the `library_program` slot is the base.
             self.wait_for_library_program();
         }
+        let mut presets = sound.presets.iter().filter(|p| p.decode().is_some());
+        let mut scene = None;
         for job in sound.jobs() {
+            if matches!(job, LoadJob::Preset { .. }) {
+                // In the Layer Scene it was loaded in; the program's scene comes back after.
+                scene.get_or_insert(self.engine.scene.scene_2_active);
+                if let Some(p) = presets.next() {
+                    self.engine.scene.scene_2_active = p.scene_2;
+                }
+            }
             self.loaded
                 .apply(job, &mut self.engine, &self.params, &self.bin);
+        }
+        if let Some(scene) = scene {
+            self.engine.scene.scene_2_active = scene;
         }
         // A preset load holds its groups again: the project's edits still win.
         self.params.program_hold.arm(hold);

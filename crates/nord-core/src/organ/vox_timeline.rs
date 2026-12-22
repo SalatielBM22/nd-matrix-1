@@ -9,6 +9,7 @@
 //! those ticks, which replaces the legacy key click on this source.
 
 use super::vox_keys::{self, ROWS};
+use super::vox_queue;
 
 /// Seconds per ARM tick, measured: one interrupt of the 24 kHz ARM timer, 1 / 24,000 s = 41.67 us.
 ///
@@ -32,7 +33,9 @@ pub(super) const LEGACY_TICK_SECONDS: f32 = 0.001;
 ///
 /// VERIFIED for slots 0, 2, 5, 10 (24 notes, `keydown-organ-keys.csv`: 3, 17, 17, 47). ASSUMED
 /// for the other slots, which are zero in the default program: slots 0..1 at 3, 2..5 at 17, the
-/// rest at 47 (the queue drains in slot order).
+/// rest at 47. The firmware itself orders by queue position and note, not by slot: these values
+/// hold for the default drawbars on every fourth note, and `--vox-key-queue on`
+/// (`vox_queue.rs`, D1104) follows the firmware.
 pub(super) fn on_delay(slot: usize) -> u32 {
     match slot {
         0..=1 => 3,
@@ -63,6 +66,8 @@ pub struct VoxTimeline {
     countdown: u32,
     /// Seconds per ARM tick ([`TICK_SECONDS`] or, legacy, [`LEGACY_TICK_SECONDS`]).
     tick_seconds: f32,
+    /// Opt-in firmware queue order (`vox_queue.rs`) instead of the fixed delay per slot.
+    queue_order: bool,
 }
 
 /// Samples between weight recomputations on the legacy tick (0.2 ms at 48 kHz, far below 1 ms).
@@ -77,6 +82,7 @@ impl Default for VoxTimeline {
             weights: [0.0; ROWS],
             countdown: 0,
             tick_seconds: TICK_SECONDS,
+            queue_order: false,
         }
     }
 }
@@ -94,6 +100,15 @@ impl VoxTimeline {
     /// `true` on the measured 24 kHz tick, `false` on the legacy 1 ms tick.
     pub fn measured_tick(&self) -> bool {
         self.tick_seconds < LEGACY_TICK_SECONDS
+    }
+
+    /// Selects the firmware queue order (`--vox-key-queue on`, `vox_queue.rs`).
+    pub fn set_queue_order(&mut self, on: bool) {
+        self.queue_order = on;
+    }
+
+    pub fn queue_order(&self) -> bool {
+        self.queue_order
     }
 
     /// Seconds per tick in use.
@@ -151,13 +166,16 @@ impl VoxTimeline {
             }
             let t = ticks(self.age[n]);
             let mut any = false;
+            let queue = self
+                .queue_order
+                .then(|| vox_queue::key_delays(n as i32 + shift, levels));
             for (slot, &level) in levels.iter().enumerate().filter(|(_, &l)| l != 0.0) {
-                let on = if self.held[n] {
-                    t >= on_delay(slot)
-                } else {
-                    t < off_delay(slot)
+                let (down, up) = match &queue {
+                    Some(q) => (q.on[slot], q.off[slot]),
+                    None => (on_delay(slot), off_delay(slot)),
                 };
-                any |= self.held[n] || t < off_delay(slot);
+                let on = if self.held[n] { t >= down } else { t < up };
+                any |= self.held[n] || t < up;
                 if on {
                     self.weights[vox_keys::slot_row(n as i32 + shift, slot)] += level;
                 }
@@ -227,6 +245,20 @@ mod tests {
         let w = run(&mut t, &held, ms(40.0));
         assert!(w.iter().all(|&x| x == 0.0), "16' last");
         assert!(!t.live[60]);
+    }
+
+    #[test]
+    fn the_queue_order_is_opt_in_and_changes_which_footage_speaks_first() {
+        let first_rows = |queue: bool| {
+            let mut t = VoxTimeline::default();
+            t.set_queue_order(queue);
+            let mut held = [false; 128];
+            held[61] = true;
+            let w = run(&mut t, &held, (0.3e-3 * FS) as usize);
+            (0..ROWS).filter(|&r| w[r] != 0.0).collect::<Vec<_>>()
+        };
+        assert_eq!(first_rows(false), [vox_keys::slot_row(61, 0)]);
+        assert_eq!(first_rows(true), [vox_keys::slot_row(61, 10)]);
     }
 
     #[test]

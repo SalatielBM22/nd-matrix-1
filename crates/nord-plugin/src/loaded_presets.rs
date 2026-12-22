@@ -86,6 +86,8 @@ impl LoadedPresets {
     ) {
         let scene = engine.scene.scene_2_active;
         engine.load_section_preset(&preset, single);
+        let key = crate::saved_sound::preset_key(&preset, single);
+        params.program_hold.note_preset_scene(key, scene);
         let written = written_layers(&preset, single);
         let touch = matches!(*preset, SectionPreset::Piano(_));
         params

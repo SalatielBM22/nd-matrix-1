@@ -4,7 +4,9 @@
 //! `n + 12 k` (`k >= 0`) whose distance from the lowest held note is below the span of the RANGE
 //! value. UP/DOWN mirrors over that pool without repeating the end points.
 //!
-//! Span rule, fitted to ARM replays of A:16 Horizon Whl layers C and A (`docs/research/arp-fw-vs-native.md`
+//! `SynthLayer::arp_range_law` replaces the span rule by the ARM's note count ([`range_steps`]).
+//!
+//! Default span rule, fitted to ARM replays of A:16 Horizon Whl layers C and A (`docs/research/arp-fw-vs-native.md`
 //! s7, `docs/research/data/arp-fw-range.json`): `span = firmware_span(raw)` semitones, strict `<`,
 //! `raw` = stored RANGE value `0..=127`. A raw value of 0 gives one octave (triad 60 64 67, single
 //! key 60), 47 gives the top root (60 64 67 72 76 79 84), 127 gives four octaves for a single key
@@ -83,17 +85,56 @@ pub(super) fn firmware_pool(held: &[u8], span: f32, out: &mut [PoolNote; POOL_MA
             len += 1;
         }
     }
-    // Chords wider than an octave interleave the octaves: order by pitch (stable, insertion sort
-    // on an almost sorted array, no allocation).
-    for i in 1..len {
-        let x = out[i];
+    order_by_pitch(&mut out[..len]);
+    len
+}
+
+/// Chords wider than an octave interleave the octaves: order by pitch (stable, insertion sort on
+/// an almost sorted array, no allocation).
+fn order_by_pitch(pool: &mut [PoolNote]) {
+    for i in 1..pool.len() {
+        let x = pool[i];
         let mut j = i;
-        while j > 0 && out[j - 1].note > x.note {
-            out[j] = out[j - 1];
+        while j > 0 && pool[j - 1].note > x.note {
+            pool[j] = pool[j - 1];
             j -= 1;
         }
-        out[j] = x;
+        pool[j] = x;
     }
+}
+
+/// `(whole octaves, extra notes)` of the stored RANGE value under the ARM's law.
+///
+/// VERIFIED: `k = min(raw / 8, 12)`, `k / 4 + 1` octaves of the chord, then `k % 4` notes. Measured on
+/// the ARM: the top note for every raw `0..=127` with a chromatic octave
+/// (`docs/research/data/arp-range-span.csv`, `tools/arm_arp_range.py`, test
+/// `the_counted_pool_has_the_arm_top_note_for_every_raw`; those runs saw only the first notes of
+/// the walk), and the whole set of played notes for 18 chord and key cases.
+pub(super) fn range_steps(raw: f32) -> (u16, usize) {
+    let k = (raw.clamp(0.0, 127.0).round() as u16 / 8).min(12);
+    (k / 4 + 1, usize::from(k % 4))
+}
+
+/// The pool of the ARM's RANGE law (`SynthLayer::arp_range_law`): the chord over the whole
+/// octaves, then its lowest extra notes one octave higher. Returns the length.
+pub(super) fn counted_pool(held: &[u8], raw: f32, out: &mut [PoolNote; POOL_MAX]) -> usize {
+    let (octaves, extra) = range_steps(raw);
+    let mut len = 0;
+    for k in 0..=octaves {
+        let take = if k == octaves { extra } else { held.len() };
+        for &n in held.iter().take(take) {
+            let value = u16::from(n) + 12 * k;
+            if value > 127 || len == POOL_MAX {
+                continue;
+            }
+            out[len] = PoolNote {
+                note: value as u8,
+                source: n,
+            };
+            len += 1;
+        }
+    }
+    order_by_pitch(&mut out[..len]);
     len
 }
 
@@ -202,5 +243,47 @@ mod tests {
     fn pool_stops_at_note_127_and_handles_no_keys() {
         assert_eq!(pool(&[], 0.0), Vec::<u8>::new());
         assert!(pool(&[120], 127.0).iter().all(|&n| n <= 127));
+    }
+
+    fn counted(held: &[u8], raw: u8) -> Vec<u8> {
+        let mut buf = [PoolNote::default(); POOL_MAX];
+        let n = counted_pool(held, f32::from(raw), &mut buf);
+        buf[..n].iter().map(|p| p.note).collect()
+    }
+
+    #[test]
+    fn the_counted_pool_has_the_arm_top_note_for_every_raw() {
+        let chromatic: Vec<u8> = (60..72).collect();
+        let csv = include_str!("../../../../docs/research/data/arp-range-span.csv");
+        let mut rows = 0;
+        for line in csv.lines().skip(1) {
+            let f: Vec<u8> = line.split(',').map(|v| v.parse().unwrap()).collect();
+            let pool = counted(&chromatic, f[0]);
+            assert_eq!(*pool.last().unwrap(), f[1], "raw {}", f[0]);
+            // inferred, not measured: a chromatic chord fills every semitone up to the top
+            assert_eq!(pool.len(), usize::from(f[1] - 59), "raw {}", f[0]);
+            rows += 1;
+        }
+        assert_eq!(rows, 128);
+    }
+
+    #[test]
+    fn the_counted_pool_matches_the_arm_chords() {
+        assert_eq!(counted(&[60, 64, 67], 8), [60, 64, 67, 72]);
+        assert_eq!(counted(&[60, 64, 67], 24), [60, 64, 67, 72, 76, 79]);
+        assert_eq!(counted(&[60, 67, 76], 8), [60, 67, 72, 76]);
+        assert_eq!(counted(&[60], 16), [60, 72]);
+        assert_eq!(counted(&[60], 56), [60, 72, 84]);
+        // sizes of the captured chords: (keys, raw, notes)
+        for (keys, raw, len) in [
+            (&[60, 67][..], 24, 4),
+            (&[60, 67][..], 40, 5),
+            (&[60, 76, 79][..], 40, 7),
+            (&[60, 63, 67, 70][..], 56, 11),
+            (&[60, 62, 64, 65, 67][..], 88, 18),
+        ] {
+            assert_eq!(counted(keys, raw).len(), len, "{keys:?} {raw}");
+        }
+        assert_eq!(counted(&[], 127), Vec::<u8>::new());
     }
 }

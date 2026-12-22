@@ -26,8 +26,13 @@ impl ProgramHold {
             .unwrap_or(super::LEVEL_MASTER | super::LEVEL_COMPRESSOR | super::LEVEL_LAYERS);
         self.hold(mask);
         let keep = before & !(written << super::level_layer_bit(0).trailing_zeros());
-        if self.table.get().is_some() && keep != 0 {
+        if self.moved.table.get().is_some() && keep != 0 {
             self.moved_levels.store(keep, Relaxed);
+            // Per parameter too: the project saves these, and the panel shows the host's value.
+            let table = self.moved.table.get().into_iter().flat_map(|t| t.iter());
+            for e in table.filter(|e| e.level & keep != 0) {
+                e.moved.store(true, Relaxed);
+            }
             self.armed.fetch_or(Group::Levels.bit(), Relaxed);
         }
     }
@@ -149,6 +154,19 @@ mod tests {
             h.owned_by_program_param("drawbar_1_16", Group::Organ),
             "other groups follow the group rule"
         );
+    }
+
+    #[test]
+    fn a_level_kept_across_a_partial_load_is_saved_as_the_hosts() {
+        let p = bound();
+        let h = &p.program_hold;
+        h.hold(Group::PROGRAM);
+        h.set_test_value("organ_a_level", 0.9);
+        h.set_test_value("piano_a_level", 0.9);
+        h.observe();
+        h.hold_keeping_levels(Group::PROGRAM, 0b1);
+        assert_eq!(h.moved_handle().moved(false).unwrap(), ["piano_a_level"]);
+        assert!(!h.owned_by_program_param("piano_a_level", Group::Levels));
     }
 
     #[test]

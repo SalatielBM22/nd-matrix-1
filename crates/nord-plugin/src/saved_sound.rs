@@ -51,6 +51,9 @@ pub struct SavedPreset {
     pub file: Vec<u8>,
     /// Index in `LayerId::ALL` when the load went to one layer.
     pub single: Option<u8>,
+    /// Loaded in Layer Scene II: a preset writes the switches of the scene it is loaded in.
+    #[serde(default)]
+    pub scene_2: bool,
 }
 
 impl SavedPreset {
@@ -58,6 +61,7 @@ impl SavedPreset {
         Some(Self {
             file: preset.to_file(0, 0, 0).ok()?.to_bytes(),
             single: single.map(|l| l as u8),
+            scene_2: false,
         })
     }
 
@@ -67,6 +71,16 @@ impl SavedPreset {
             .and_then(|i| LayerId::ALL.get(usize::from(i)).copied());
         Some((SectionPreset::from_bytes(&self.file).ok()?, single))
     }
+}
+
+/// The slot a preset load covers, one bit each: a single layer, else its whole section.
+pub fn preset_key(preset: &SectionPreset, single: Option<LayerId>) -> u32 {
+    let section = match preset {
+        SectionPreset::Organ(_) => 0,
+        SectionPreset::Piano(_) => 1,
+        SectionPreset::Synth(_) => 2,
+    };
+    single.map_or(LayerId::ALL.len() as u32 + section, |l| l as u32)
 }
 
 /// A change one queued load makes to the saved sound.
@@ -190,6 +204,21 @@ mod tests {
     fn filed(prog: &ProgramDecoded) -> ProgramDecoded {
         let bytes = prog.to_cbin_file(1, 2).unwrap().to_bytes();
         CbinFile::parse(&bytes).unwrap().decode_program().unwrap()
+    }
+
+    #[test]
+    fn each_preset_target_has_its_own_key() {
+        let mut keys: Vec<u32> = LayerId::ALL
+            .iter()
+            .map(|&l| preset_key(&organ(1), Some(l)))
+            .collect();
+        keys.push(preset_key(&organ(1), None));
+        keys.push(preset_key(&SectionPreset::Piano(Box::default()), None));
+        keys.push(preset_key(&SectionPreset::Synth(Box::default()), None));
+        let count = keys.len();
+        keys.sort_unstable();
+        keys.dedup();
+        assert_eq!(keys.len(), count);
     }
 
     #[test]

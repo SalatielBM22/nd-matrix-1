@@ -9,23 +9,27 @@ pub use super::pattern_presets::{
     GatePattern, PATTERN_PRESETS, PATTERN_PRESET_COUNT, PATTERN_PRESET_MAX,
 };
 
-/// Plain gate (Pattern off): a 50 % duty gate on every step.
-/// ASSUMED: 50 % duty (4/8); the manual only says the level is gated at the Rate setting.
+/// Plain gate (Pattern off): the `E` code (4 eighths) on every step.
+/// VERIFIED: with the firmware gate (default, D168) `E` lasts 2/3 of the step, measured on 53 ARM
+/// layers (`docs/research/arp-gate-flag-trace.md`). ASSUMED (legacy gate only): 50 % duty.
 const PLAIN_GATE_EIGHTHS: u8 = 4;
 
 /// Time constant of the firmware gate smoother, seconds; ENV does not change it.
 /// VERIFIED: the SHARC pass preamble runs `g += 0.005 (G - g)` once per pass (2 SY frames at
 /// 43,402.34 Hz), so `tau = 2 / 43402.34 / -ln(1 - 0.005) = 9.19 ms`; fit of the replayed ORG core 2
 /// layer-mix multiplier on both edges by `tools/gate_edge_probe.py` (PR 641,
-/// `docs/research/gate-float-consumer.md`), 0.005 per pass for rise and fall. The pass length is
-/// ASSUMED (D121).
+/// `docs/research/gate-float-consumer.md`), 0.005 per pass for rise and fall. The pass length of
+/// 2 frames is VERIFIED (D237, `docs/research/synth-env-pass-period.md`).
 const GATE_FIRMWARE_TAU_S: f32 = 2.0 / 43_402.344 / 0.005_012_542;
 
 /// Master Clock subdivision selected by the Rate knob when synced (manual p.37, "1/2 .. 1/32,
 /// T = triplet").
 ///
-/// ASSUMED: the exact list of positions (here 1/2, 1/4, 1/8, 1/16, 1/32 plus triplets); confirm
-/// by turning the Rate knob with Master Clock sync on.
+/// VERIFIED: the first nine entries are the firmware's nine Master Clock grids, ratio for ratio
+/// (`docs/research/data/arp-grid-steps.csv`, `tools/arp_grid_tables.py`, test
+/// `the_first_nine_divisions_are_the_firmware_grids`); the absolute unit (entry 6 = 1/16) is
+/// EMPIRICAL (manual and video, `arp-fw-vs-native.md`). ASSUMED: the tenth entry (1/32 triplet)
+/// has no firmware grid; no stored rate value reaches it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ClockDivision {
     Half,

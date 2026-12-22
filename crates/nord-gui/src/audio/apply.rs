@@ -260,6 +260,21 @@ mod tests {
     }
 
     #[test]
+    fn set_fx_mod2_keeps_the_variation_flag() {
+        use nord_core::fx::Mod2Type;
+        let mut engine = Stage4Engine::new(48_000.0);
+        engine.fx_chains[4].mod2_variation = true;
+        let mut master = 0.85;
+        let cmd = AudioCommand::SetFxMod2 {
+            kind: Mod2Type::Chorus,
+            rate: 3.0,
+            amount: 0.5,
+        };
+        apply_audio_command(cmd, &mut engine, &mut master);
+        assert!(engine.fx_chains[4].mod2_variation);
+    }
+
+    #[test]
     fn test_apply_audio_command_updates_engine() {
         let mut engine = Stage4Engine::new(48_000.0);
         let mut master = 0.85;

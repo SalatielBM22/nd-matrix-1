@@ -17,7 +17,7 @@
 //! swaps the two re-arm masks (relaxed atomics, no lock).
 
 use crate::program_hold::MovedHandle;
-use crate::saved_sound::SavedSound;
+use crate::saved_sound::{preset_key, SavedSound};
 use nih_plug::params::persist::PersistentField;
 use serde::{Deserialize, Serialize};
 use std::io::Read;
@@ -229,6 +229,12 @@ impl<'a> PersistentField<'a, LibraryRef> for LibraryPersist {
             new_value.sound = None;
         }
         self.moved.restore(new_value.moved.as_deref());
+        for p in new_value.sound.iter().flat_map(|s| &s.presets) {
+            if let Some((preset, single)) = p.decode() {
+                self.moved
+                    .note_preset_scene(preset_key(&preset, single), p.scene_2);
+            }
+        }
         self.pending_sound.store(new_value.sound.is_some(), Relaxed);
         self.pending_hold.store(new_value.hold_armed, Relaxed);
         self.pending_overrides
@@ -247,6 +253,12 @@ impl<'a> PersistentField<'a, LibraryRef> for LibraryPersist {
         v.overrides_armed =
             self.overrides_armed.load(Relaxed) | self.pending_overrides.load(Relaxed);
         v.moved = self.moved.moved(self.pending_hold.load(Relaxed) != 0);
+        let scenes = self.moved.preset_scenes();
+        for p in v.sound.iter_mut().flat_map(|s| &mut s.presets) {
+            if let Some((preset, single)) = p.decode() {
+                p.scene_2 = scenes & (1 << preset_key(&preset, single)) != 0;
+            }
+        }
         f(&v)
     }
 }

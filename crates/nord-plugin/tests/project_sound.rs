@@ -232,3 +232,27 @@ fn a_project_without_a_saved_sound_loads_as_before() {
         fresh.engine.export_program(&template)
     );
 }
+
+#[test]
+fn a_preset_loaded_in_scene_two_reopens_in_scene_two() {
+    let mut a = activate();
+    load(&mut a, LoadJob::Program(program()));
+    a.engine.scene.scene_2_active = true;
+    let mut organ = OrganPresetDecoded::default();
+    organ.drawbars_a = [8; 9];
+    load(
+        &mut a,
+        LoadJob::Preset {
+            preset: Box::new(SectionPreset::Organ(Box::new(organ))),
+            single: None,
+        },
+    );
+    let blob = save(&a);
+    assert!(blob["library-state"].contains(r#""scene_2":true"#));
+    let b = reopen(&blob, |_| {});
+    assert_eq!(b.engine.scene.scene_1_mask, a.engine.scene.scene_1_mask);
+    assert_eq!(b.engine.scene.scene_2_mask, a.engine.scene.scene_2_mask);
+    assert_eq!(b.engine.scene.scene_2_active, a.engine.scene.scene_2_active);
+    // A second save before any new load keeps the flag.
+    assert!(save(&b)["library-state"].contains(r#""scene_2":true"#));
+}
