@@ -17,6 +17,8 @@ pub fn standalone_engine(sample_rate: f32) -> Stage4Engine {
     engine.synth_a.waveform = VaWaveform::SuperSaw;
     // Firmware FX stage boxes are made here, not on the audio thread (TD-18).
     engine.reserve_audio_stages();
+    // and the file backed organ tables are read here, not on the audio thread (D1158)
+    engine.preload_default_organ_tables();
     engine
 }
 
@@ -33,5 +35,14 @@ mod tests {
             [0.85_f32, 0.0_f32, 0.90_f32, 0.0_f32, 0.0_f32, 0.0_f32, 0.0_f32]
         );
         assert_eq!(e.synth_a.waveform, VaWaveform::SuperSaw);
+    }
+
+    #[test]
+    fn the_default_organ_tables_are_installed_before_the_audio_thread_gets_the_engine() {
+        // Without `NS4_WAVE_TABLES` both sides are false.
+        let taper = matches!(nord_core::organ::b3_key_weights_status(), Ok(true));
+        let e = standalone_engine(48_000.0);
+        assert_eq!(e.organ_a.b3_key_weights_loaded(), taper);
+        assert_eq!(e.organ_b.b3_key_weights_loaded(), taper);
     }
 }

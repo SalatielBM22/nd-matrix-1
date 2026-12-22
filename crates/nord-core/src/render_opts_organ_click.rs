@@ -12,6 +12,21 @@
 
 use crate::engine::Stage4Engine;
 
+impl Stage4Engine {
+    /// Installs the organ tables that are on by default with a readable OS update file (the wheel
+    /// law, D1152, and the key taper, D1158). A real-time host calls this while it builds the
+    /// engine: the first firmware options then find the tables loaded, so the audio thread reads
+    /// no file and takes no cache lock. Setup-time call. Does nothing without the file.
+    pub fn preload_default_organ_tables(&mut self) {
+        if matches!(crate::organ::b3_wheel_law_status(), Ok(true)) {
+            apply_b3_wheel_law(self, Some(true));
+        }
+        if matches!(crate::organ::b3_key_weights_status(), Ok(true)) {
+            apply_b3_key_weights(self, Some(true));
+        }
+    }
+}
+
 /// Applies `--organ-key-click` to both organ layers (`None` leaves the engine untouched).
 pub fn apply_organ_key_click(engine: &mut Stage4Engine, on: Option<bool>) {
     if let Some(on) = on {
@@ -240,6 +255,36 @@ mod tests {
         // an explicit flag beats the default
         let off = FirmwareOptions::from_args_with_env(&args(&["--b3-key-weights", "off"]), None);
         assert_eq!(off.unwrap().b3_key_weights, Some(false));
+    }
+
+    #[test]
+    fn a_readable_update_file_turns_the_key_taper_on_by_default() {
+        // Needs the OS update file, like the other file-gated tests here.
+        let Ok(path) = std::env::var("NS4_WAVE_TABLES") else {
+            return;
+        };
+        let parse = |a: &[&str]| FirmwareOptions::from_args_with_env(&args(a), Some(&path));
+        let on = parse(&[]).unwrap();
+        assert_eq!(on.b3_key_weights, Some(true));
+        assert_eq!(parse(&["--legacy-all"]).unwrap().b3_key_weights, None);
+        let mut e = Stage4Engine::new(48_000.0);
+        on.apply_to(&mut e);
+        assert!(e.organ_a.b3_key_weights_loaded() && e.organ_b.b3_key_weights_loaded());
+    }
+
+    #[test]
+    fn preloading_installs_the_default_tables_exactly_when_the_file_is_readable() {
+        let mut e = Stage4Engine::new(48_000.0);
+        e.preload_default_organ_tables();
+        let taper = matches!(crate::organ::b3_key_weights_status(), Ok(true));
+        let law = matches!(crate::organ::b3_wheel_law_status(), Ok(true));
+        for organ in [&e.organ_a, &e.organ_b] {
+            assert_eq!(organ.b3_key_weights_loaded(), taper);
+            assert_eq!(organ.b3_wheel_law_loaded(), law);
+        }
+        // an opt-out that arrives afterwards still wins
+        apply_b3_key_weights(&mut e, Some(false));
+        assert!(!e.organ_a.b3_key_weights_loaded() && !e.organ_b.b3_key_weights_loaded());
     }
 
     #[test]

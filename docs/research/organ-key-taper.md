@@ -19,7 +19,7 @@
 ## Implications
 
 - `footage_column` and `upper_footage_ratio` are approximations of this table. A per-footage ratio to the 4' column does not exist: the columns have different shapes.
-- The table is firmware data, so it is read from the user's OS file (D128) and is opt-in (`--b3-key-weights on`). The default render is unchanged.
+- The table is firmware data, so it is read from the user's OS file (D128). Since D1158 it is on by default wherever `NS4_WAVE_TABLES` names a readable file (`--b3-key-weights off` or `--legacy-all` turns it off); without the file the render is unchanged.
 
 ## Follow-ups
 
