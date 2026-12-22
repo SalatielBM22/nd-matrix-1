@@ -10,8 +10,8 @@ use nord_core::engine::Stage4Engine;
 use nord_core::morph::LayerId;
 use nord_gui::audio::garbage::{Bin, Garbage};
 
-/// One kept load: the preset and the single layer it went to.
-type Kept = (Box<SectionPreset>, Option<LayerId>);
+/// One kept load: the preset, the single layer it went to and the Layer Scene it was loaded in.
+type Kept = (Box<SectionPreset>, Option<LayerId>, bool);
 
 /// One per section (3) plus one per single-layer target (Piano A / B, Synth A / B / C): a newer
 /// load replaces what it covers, so the slots cannot run out.
@@ -26,6 +26,16 @@ const SHARED: u32 = Group::Layers.bit()
     | Group::LayerFxExtra.bit()
     | Group::LayerFxSharing.bit()
     | Group::LayerFxVariation.bit();
+
+/// Effect chain / level indices (organ A/B, piano A/B, synth A/B/C) a load writes, as a mask.
+fn written_layers(preset: &SectionPreset, single: Option<LayerId>) -> u32 {
+    match (preset, single) {
+        (SectionPreset::Organ(_), _) => 0b000_0011,
+        (_, Some(id)) => 1 << id as u32,
+        (SectionPreset::Piano(_), None) => 0b000_1100,
+        (SectionPreset::Synth(_), None) => 0b111_0000,
+    }
+}
 
 /// The groups a load of `preset` holds, so the block sync leaves its values in place.
 fn groups(preset: &SectionPreset, single: Option<LayerId>) -> u32 {
@@ -74,9 +84,16 @@ impl LoadedPresets {
         params: &Stage4Params,
         bin: &Bin,
     ) {
+        let scene = engine.scene.scene_2_active;
         engine.load_section_preset(&preset, single);
-        params.program_overrides.rebaseline(params);
-        params.program_hold.hold(groups(&preset, single));
+        let written = written_layers(&preset, single);
+        let touch = matches!(*preset, SectionPreset::Piano(_));
+        params
+            .program_overrides
+            .rebaseline_written(params, touch, written);
+        params
+            .program_hold
+            .hold_keeping_levels(groups(&preset, single), written);
         // A whole-section load covers every earlier load of that section.
         let section = preset.section();
         let mut next = 0;
@@ -92,21 +109,23 @@ impl LoadedPresets {
             }
         }
         match self.slots.get_mut(next) {
-            Some(slot) => *slot = Some((preset, single)),
+            Some(slot) => *slot = Some((preset, single, scene)),
             None => bin.put(Garbage::Preset(preset)),
         }
     }
 
     /// Drops them all: a program load or Unload replaces the whole sound.
     pub fn clear(&mut self, bin: &Bin) {
-        for (preset, _) in self.slots.iter_mut().filter_map(Option::take) {
+        for (preset, ..) in self.slots.iter_mut().filter_map(Option::take) {
             bin.put(Garbage::Preset(preset));
         }
     }
 
     /// Applies them again, in order, to a freshly built engine.
     pub fn restore(&self, engine: &mut Stage4Engine) {
-        for (preset, single) in self.slots.iter().flatten() {
+        for (preset, single, scene) in self.slots.iter().flatten() {
+            // A preset writes the active scene's switches: replay it in the scene it saw.
+            engine.scene.scene_2_active = *scene;
             engine.load_section_preset(preset, *single);
         }
     }
@@ -137,6 +156,31 @@ mod tests {
         assert_eq!(held(Some(LayerId::SynthA)), [false, false]);
         assert_eq!(held(Some(LayerId::SynthB)), [true, false]);
         assert_eq!(held(Some(LayerId::SynthC)), [false, true]);
+    }
+
+    #[test]
+    fn a_rebuild_replays_in_the_scene_of_the_load_and_keeps_other_levels() {
+        let params = Arc::new(Stage4Params::default());
+        params.program_hold.bind(&params);
+        let mut engine = Stage4Engine::new(48_000.0);
+        engine.scene.scene_2_active = true;
+        let mut kept = LoadedPresets::default();
+        kept.load(
+            organ(OrganModel::Vox),
+            None,
+            &mut engine,
+            &params,
+            &Bin::inline(),
+        );
+        let mut fresh = Stage4Engine::new(48_000.0);
+        kept.restore(&mut fresh);
+        assert!(fresh.scene.scene_2_active);
+        assert_eq!(fresh.scene.scene_2_mask, engine.scene.scene_2_mask);
+        // The host still drives the levels the preset did not write.
+        let moved = params.program_hold.levels_moved().unwrap();
+        use crate::program_hold::level_layer_bit;
+        assert_eq!(moved & level_layer_bit(0), 0, "written by the preset");
+        assert_ne!(moved & level_layer_bit(2), 0, "piano A stays the host's");
     }
 
     #[test]

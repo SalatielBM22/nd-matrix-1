@@ -9,6 +9,8 @@ pub struct PresetUndo {
     sample: [Option<String>; 3],
     /// `edit_count` right after the load was sent.
     edits: Option<u32>,
+    /// `recall_seq` then: a Recall takes the Undo slot without counting as an edit.
+    recall: u64,
 }
 
 impl Stage4PanelState {
@@ -38,6 +40,7 @@ impl Stage4PanelState {
             ],
             sample: [self.loaded_sample_name.clone(), b, c],
             edits: None,
+            recall: self.program_ui.recall_seq,
         });
     }
 
@@ -53,9 +56,10 @@ impl Stage4PanelState {
         let Some(undo) = self.preset_undo.take() else {
             return false;
         };
-        if undo.edits != Some(edits) {
+        if undo.edits != Some(edits) || undo.recall != self.program_ui.recall_seq {
             return false;
         }
+        self.preset_undone_at = crate::panel::ui_state::next_order();
         [self.loaded_piano_name, self.loaded_piano_b_name] = undo.piano;
         let [a, b, c] = undo.sample;
         self.loaded_sample_name = a;

@@ -116,8 +116,7 @@ impl BackupLibraryState {
                 }
                 for (slot_b, entry) in jobs {
                     if let Some(e) = entry {
-                        self.schedule_piano_entry(e, slot_b, false);
-                        self.preset_piano_key[usize::from(slot_b)] = Some(e.clone());
+                        self.schedule_preset_piano(e, slot_b);
                     }
                 }
             }
