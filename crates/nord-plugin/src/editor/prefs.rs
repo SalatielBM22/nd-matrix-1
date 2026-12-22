@@ -199,7 +199,9 @@ mod tests {
         let (mut a, mut b) = (state(), state());
         restore(&mut a, path.clone());
         restore(&mut b, path.clone());
-        for st in [&mut a, &mut b] {
+        // Different names: two identical presets would be one.
+        for (st, name) in [(&mut a, "One"), (&mut b, "Two")] {
+            st.modern.save_name = name.into();
             let id = st.modern.save_new_user_preset([8; 9], 0.5, 0.2);
             st.panel.prog_id = id;
             write_changes(st, &size);
