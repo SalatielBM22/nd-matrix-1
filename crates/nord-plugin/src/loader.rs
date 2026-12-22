@@ -12,10 +12,13 @@
 //! [`Loaded`] keeps what was loaded so that `initialize` / `reset`, which rebuild the engine, put it
 //! back (a host reset must not drop the program).
 
+use crate::loaded_presets::LoadedPresets;
 use crate::params::Stage4Params;
 use crate::program_hold::Group;
 use nord_core::cbin::ProgramDecoded;
+use nord_core::cbin::SectionPreset;
 use nord_core::engine::Stage4Engine;
+use nord_core::morph::LayerId;
 use nord_core::piano::NpnoSound;
 use nord_core::render_opts::FirmwareOptions;
 use nord_core::synth::SynthSampleSound;
@@ -49,6 +52,11 @@ pub enum LoadJob {
         layer: usize,
         sound: Option<Arc<SynthSampleSound>>,
     },
+    /// A Preset Library entry for one section or layer (`ProgramEdit::LoadPreset`).
+    Preset {
+        preset: Box<SectionPreset>,
+        single: Option<LayerId>,
+    },
     /// Every opt-in firmware path at once (`AudioCommand::SetFirmwareOptions`).
     Firmware(FirmwareOptions),
     /// The WAVE stage of the three synth layers on or off (`SynthLayer::wave_bank`), set by the
@@ -64,6 +72,8 @@ pub enum LoadJob {
 #[derive(Default)]
 pub struct Loaded {
     pub program: Option<Box<ProgramDecoded>>,
+    /// Preset Library loads made on top of the program.
+    pub presets: LoadedPresets,
     pub pianos: [Option<Arc<NpnoSound>>; 2],
     pub samples: [Option<Arc<SynthSampleSound>>; 3],
     pub firmware: Option<FirmwareOptions>,
@@ -84,6 +94,7 @@ impl Loaded {
         match job {
             LoadJob::Program(prog) => {
                 engine.apply_program(&prog);
+                self.presets.clear(bin);
                 // The program wins again: Touch / Mod 2 (D169) and every other group (D218) stay
                 // the program's until the host moves them.
                 params.program_overrides.rebaseline(params);
@@ -122,6 +133,9 @@ impl Loaded {
                 bin.put(Garbage::Synth(synth.replace_sample(sound.clone())));
                 bin.put(Garbage::Synth(std::mem::replace(slot, sound)));
             }
+            LoadJob::Preset { preset, single } => {
+                self.presets.load(preset, single, engine, params, bin);
+            }
             LoadJob::Firmware(opts) => {
                 opts.apply_exact(engine);
                 params.program_hold.hold(Group::FIRMWARE);
@@ -152,6 +166,7 @@ impl Loaded {
                 if let Some(old) = self.program.take() {
                     bin.put(Garbage::Program(old));
                 }
+                self.presets.clear(bin);
                 // The next block's sync writes every host parameter group again; the firmware
                 // switches stay the firmware panel's.
                 params.program_hold.release(Group::PROGRAM);
@@ -166,6 +181,7 @@ impl Loaded {
         if let Some(prog) = &self.program {
             engine.apply_program(prog);
         }
+        self.presets.restore(engine);
         engine.piano_a.set_sound(self.pianos[0].clone());
         engine.piano_b.set_sound(self.pianos[1].clone());
         engine.synth_a.load_sample(self.samples[0].clone());
