@@ -62,9 +62,11 @@ def test_level_parts_split_the_two_drawbars_and_reject_a_cross_term():
 def test_linearity_error_compares_weights_per_level_unit():
     one = [cap.Partial(36, 1.0, 1, 0, 0.5), cap.Partial(36, 1.0, 1, 1, 0.0)]
     half = [cap.Partial(36, 1.0, 1, 0, 0.25), cap.Partial(36, 1.0, 1, 1, 9.0)]
-    # the second entry has no level in one capture and is left out
-    assert cap.linearity_error(one, [100, 0], half, [50, 0]) == 0.0
-    assert cap.linearity_error(one, [100, 0], half, [100, 0]) == pytest.approx(0.0025)
+    # the second entry has no level, so a weight there breaks the model
+    assert cap.linearity_error(one, [100, 0], half, [50, 0]) == float("inf")
+    silent = [half[0], cap.Partial(36, 1.0, 1, 1, 0.0)]
+    assert cap.linearity_error(one, [100, 0], silent, [50, 0]) == 0.0
+    assert cap.linearity_error(one, [100, 0], silent, [100, 0]) == pytest.approx(0.0025)
 
 
 def test_sum_error_counts_words_off_the_sum_of_the_keys():

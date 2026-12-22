@@ -127,12 +127,16 @@ def linearity_error(
     other: Sequence[Partial],
     other_levels: Sequence[int],
 ) -> float:
-    """Largest difference of weight per level unit between two captures of one key."""
-    errors = [
-        abs(p.weight / a - q.weight / b)
-        for p, a, q, b in zip(one, one_levels, other, other_levels, strict=True)
-        if a and b
-    ]
+    """Largest difference of weight per level unit between two captures of one key.
+
+    A weight at level zero breaks the proportional model, so it counts as `inf`.
+    """
+    errors = []
+    for p, a, q, b in zip(one, one_levels, other, other_levels, strict=True):
+        if (not a and p.weight) or (not b and q.weight):
+            errors.append(float("inf"))
+        elif a and b:
+            errors.append(abs(p.weight / a - q.weight / b))
     return max(errors, default=0.0)
 
 

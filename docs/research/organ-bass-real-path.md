@@ -23,7 +23,7 @@ Every key 24..108 writes 8 partials: 2 in window 1 (entries of the first item) a
 | 0, 1 | 1 | -12, 0 | 0, +12 | harmonics 1, 2 of the 16' (an octave below the key) |
 | 2..7 | 2 | 0, +12, +19, +24, +28, +31 | the same | harmonics 1..6 of the 8'; partials 2 and 3 also take a level part from the 16' drawbar |
 
-From key 48 up, partials fold down by octaves one after another; `bass-real-keys.csv` holds every key. VERIFIED (run).
+At key 48 partial 1 moves **up**: wheel - key goes from 0 to +7 and its index from +12 to +19 (the third harmonic of the 16' in place of the second). From key 61 up the partials fold down by an octave, one after another; `bass-real-keys.csv` holds every key. VERIFIED (run).
 
 ## 2. Weights, levels and gains
 
