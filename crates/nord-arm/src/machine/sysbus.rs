@@ -14,9 +14,13 @@ use crate::mem::{Mem, HOOK_R, HOOK_W};
 /// ASSUMED: address of the 64 bit RTOS tick read by the `ldrd` delay loop at `0xC0080684`
 /// (`tools/arm_boot.py` TICK_ADDRESS); confirm by tracing that loop on a boot.
 pub const TICK_ADDRESS: u32 = 0x8000_1DC0;
-/// ASSUMED: TI AM1808 GPIO block, bank stride and count (`tools/arm_boot.py`).
+/// VERIFIED: GPIO block base, data sheet table 3-2 (`tools/check_am17x.py`).
 pub const GPIO_BASE: u32 = 0x01E2_6000;
+/// VERIFIED: stride of one bank-pair register group (`DIR23 - DIR01`, data sheet table 6-8, same
+/// check).
 const GPIO_BANK_STRIDE: u32 = 0x28;
+/// ASSUMED: groups the echo writes (`tools/arm_boot.py`). The part has four (banks 0..7); the
+/// fifth write lands outside the listed registers.
 const GPIO_BANKS: u32 = 5;
 /// Fake DSP port block (harness-only addresses, `tools/arm_emu.py`).
 pub const FAKE_BASE: u32 = 0xA000_0000;
@@ -36,7 +40,8 @@ pub const REAL_PORTS: [(u32, u8, u32); 5] = [
 ];
 /// Pages the real port capture flags (`tools/arm_bulk_tables.REAL_WINDOW`).
 pub const REAL_WINDOW: (u32, u32) = (0x6200_0000, 0x6200_4100);
-/// ASSUMED: AM1705 peripheral windows polled by firmware wait loops (`tools/arm_xref.py`).
+/// ASSUMED: harness choice of the windows the poll breaker watches (`tools/arm_xref.py`). They are
+/// supersets of the peripheral, EMIFA and EMIFB control ranges of data sheet table 3-2.
 pub const DEVICE_WINDOWS: [(u32, u32); 3] = [
     (0x01C0_0000, 0x01F0_0000),
     (0x6000_0000, 0x6A00_0000),
@@ -54,6 +59,7 @@ pub struct SysBus {
     /// Address of the executing instruction (set by the run loop before each step).
     pub pc: u32,
     /// Increment of the 64 bit tick per read; `0` once the real timer interrupt runs.
+    /// ASSUMED (5000): a boot-only stand-in for the timer (`tools/arm_boot.py`).
     pub tick_step: u64,
     pub tick_t: u64,
     /// `tick_t` when the running interrupt began; `None` outside an interrupt that counts ticks.

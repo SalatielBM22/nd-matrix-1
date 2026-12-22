@@ -29,6 +29,7 @@ pub mod regs;
 pub mod regtrace;
 mod runstats;
 pub mod sb;
+pub mod stubs;
 pub mod sysbus;
 pub mod system;
 pub mod uart;
@@ -92,6 +93,7 @@ pub struct Machine {
     pub library: Option<library::Library>,
     /// `Hook::Count` entries: `pc -> (calls, r0..r3 of the last call)`.
     pub hit_counts: std::collections::BTreeMap<u32, (u64, [u32; 4])>,
+    pub stub_hits: std::collections::BTreeMap<u32, u64>,
     /// Bounded r0..r3 samples at addresses hooked with `Hook::Capture`.
     pub return_captures: std::collections::BTreeMap<u32, Vec<[u32; 4]>>,
     /// Bounded `(r0, r1, r2, lr)` samples at addresses hooked with `Hook::CaptureCall`.
@@ -101,9 +103,11 @@ pub struct Machine {
     /// Counts the tick word advances per read while an injected interrupt runs (0 = frozen, the
     /// default): the real timer keeps counting inside the handler, the emulator's word does not.
     pub irq_tick_step: u64,
-    /// Interrupts injected while the CPSR I bit was set (`inject_irq` ignores the mask, as the
-    /// Python harness does).
+    /// Interrupts injected with the CPSR I bit set (`inject_irq` ignores it, as Python does).
     pub irq_while_masked: u64,
+    /// Injected handlers abandoned at their cap ([`Machine::inject_irq`]); memory keeps their
+    /// state. A counter only.
+    pub irq_unfinished: u64,
     pub null_guard: bool,
     /// Address that stops `run_idle_skip` before executing it (boot to the main loop).
     pub stop_pc: Option<u32>,
@@ -145,12 +149,14 @@ impl Machine {
             null_call_count: 0,
             library: None,
             hit_counts: Default::default(),
+            stub_hits: Default::default(),
             pool_dm: None,
             return_captures: Default::default(),
             call_captures: Default::default(),
             wfi: 0,
             irq_tick_step: 0,
             irq_while_masked: 0,
+            irq_unfinished: 0,
             null_guard: false,
             stop_pc: None,
             dsp_return: None,

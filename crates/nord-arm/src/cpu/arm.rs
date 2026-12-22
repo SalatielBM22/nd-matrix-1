@@ -3,7 +3,8 @@
 use super::{Bus, Cpu, Fault, CP15_ID};
 
 /// ASSUMED: ARM926EJ-S cache type register as in the TRM example (`0x0D152152`: 16 KB I and D
-/// caches); firmware only reads it for cache maintenance sizing, confirm with the real core.
+/// caches, the sizes of data sheet SPRS657F); the encoding is not checked against the part, confirm
+/// with the real core.
 const CP15_CACHE_TYPE: u32 = 0x0D15_2152;
 
 impl Cpu {
