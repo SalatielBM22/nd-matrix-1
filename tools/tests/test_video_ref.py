@@ -177,6 +177,30 @@ def test_analyze_and_compare_pcm_and_extensible_float_wav(tmp_path: Path):
     assert report["delta_emu_minus_hw"]["spectral_centroid_hz"] > 3000.0
 
 
+def test_cli_notes_warns_when_the_skin_mask_marks_the_keyboard(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+):
+    def fake_ffmpeg(cmd, **_kwargs):
+        if cmd[-1].endswith("f_%04d.png"):  # warm-lit white keys, no hand
+            frame = Image.new("RGB", (1920, 251), (228, 208, 183))
+            for i in (1, 2):
+                frame.save(cmd[-1] % i)
+
+    note = video_ref.audio_notes.NoteEvent(60, 0.0, 0.2, 1.0)
+    monkeypatch.setattr(video_ref, "_require_binary", lambda name: name)
+    monkeypatch.setattr(video_ref, "resolve_video", lambda source: (Path(source), "x"))
+    monkeypatch.setattr(video_ref.subprocess, "run", fake_ffmpeg)
+    monkeypatch.setattr(video_ref, "read_wav_stereo", lambda path: (48000, [0.0], [0.0]))
+    monkeypatch.setattr(video_ref.audio_notes, "transcribe", lambda mono, sr: [note])
+
+    assert video_ref.main(["--json", "notes", "clip.webm", "--at", "0", "--duration", "1"]) == 0
+    out = capsys.readouterr()
+    report = json.loads(out.out)
+    assert report["events_confirmed"] == 1  # the confirm rule itself is unchanged
+    assert report["video_check"]["over_marked"] is True
+    assert "no reliable video check" in out.err
+
+
 def test_cli_sources_and_analyze_json(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
     wav_path = tmp_path / "tone.wav"
     n = 16000
