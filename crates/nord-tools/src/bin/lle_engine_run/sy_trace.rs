@@ -51,7 +51,7 @@ pub fn parse(spec: &str) -> Result<Window, String> {
 pub struct Armed {
     node: usize,
     window: Window,
-    before: Vec<u32>,
+    before: Vec<Option<u32>>,
 }
 
 /// Arms the first window on the SY node; the others are ignored (the core has one watch range).
@@ -71,7 +71,7 @@ pub fn arm<A: ArmHost>(e: &mut LleEngine<A>, windows: &[Window]) -> Result<Optio
     core.watch_len = window.len;
     core.watch_limit = WATCH_LIMIT;
     let before = (0..window.len)
-        .map(|k| core.dm_peek(window.addr + k).unwrap_or(0))
+        .map(|k| core.dm_peek(window.addr + k))
         .collect();
     Ok(Some(Armed {
         node,
@@ -94,6 +94,22 @@ fn by_pc(
     m
 }
 
+/// `(words that differ, non-zero words at the end, words not readable)` of two snapshots; a word
+/// that `dm_peek` could not read (outside the modelled SRAM) is counted apart, never as zero.
+fn compare(before: &[Option<u32>], after: &[Option<u32>]) -> (usize, usize, usize) {
+    let unreadable = after.iter().filter(|v| v.is_none()).count();
+    let changed = before
+        .iter()
+        .zip(after)
+        .filter(|(b, a)| b.is_some() && a.is_some() && b != a)
+        .count();
+    let nonzero = after
+        .iter()
+        .filter(|v| matches!(v, Some(x) if *x != 0))
+        .count();
+    (changed, nonzero, unreadable)
+}
+
 /// Appends the report to `out`.
 pub fn report<A: ArmHost>(e: &mut LleEngine<A>, armed: &Armed, out: &mut String) {
     let w = armed.window;
@@ -101,19 +117,11 @@ pub fn report<A: ArmHost>(e: &mut LleEngine<A>, armed: &Armed, out: &mut String)
         .core_mut()
         .expect("checked by arm");
     let (hits, addrs) = (core.watch_hits.clone(), core.watch_addrs.clone());
-    let after: Vec<u32> = (0..w.len)
-        .map(|k| core.dm_peek(w.addr + k).unwrap_or(0))
-        .collect();
-    let changed = armed
-        .before
-        .iter()
-        .zip(&after)
-        .filter(|(b, a)| b != a)
-        .count();
-    let nonzero = after.iter().filter(|v| **v != 0).count();
+    let after: Vec<Option<u32>> = (0..w.len).map(|k| core.dm_peek(w.addr + k)).collect();
+    let (changed, nonzero, unreadable) = compare(&armed.before, &after);
     let _ = writeln!(
         out,
-        "SY store watch DM({:#x}..{:#x}): {} writes recorded{}, {changed} words differ from the start of the run, {nonzero} non-zero at the end",
+        "SY store watch DM({:#x}..{:#x}): {} writes recorded{}, {changed} words differ from the start of the run, {nonzero} non-zero at the end{}",
         w.addr,
         w.addr + w.len,
         hits.len(),
@@ -121,6 +129,11 @@ pub fn report<A: ArmHost>(e: &mut LleEngine<A>, armed: &Armed, out: &mut String)
             " (limit reached: a sample, not a count)"
         } else {
             ""
+        },
+        if unreadable == 0 {
+            String::new()
+        } else {
+            format!(" ({unreadable} words are outside the modelled SRAM: not compared, the writes below still count)")
         }
     );
     for (pc, (n, set, first)) in by_pc(&hits, &addrs).iter().take(32) {
@@ -135,6 +148,13 @@ pub fn report<A: ArmHost>(e: &mut LleEngine<A>, armed: &Armed, out: &mut String)
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_unreadable_word_is_counted_apart_and_never_as_zero() {
+        let before = [Some(0), None, Some(5)];
+        let after = [Some(1), None, Some(5)];
+        assert_eq!(compare(&before, &after), (1, 2, 1));
+    }
 
     #[test]
     fn a_window_that_runs_past_the_address_space_is_rejected() {
