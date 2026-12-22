@@ -64,13 +64,7 @@ pub fn set_compressor_amount(stage: &mut FwCompressor, amount: f32, settle: bool
 /// captured attack and release pairs, [`CMP_SLOPE`] and the amount words, settled.
 pub fn compressor_for_amount(amount: f32) -> FwCompressor {
     let mut c = FwCompressor::new();
-    for (pair, [l, r]) in [
-        (cmp::ATTACK, map::CMP_ATTACK),
-        (cmp::RELEASE, map::CMP_RELEASE),
-    ] {
-        c.set_value(pair, l);
-        c.set_value(pair + 1, r);
-    }
+    set_compressor_response(&mut c, false);
     c.set_pair(cmp::SLOPE, CMP_SLOPE);
     set_compressor_amount(&mut c, amount, true);
     c
@@ -87,6 +81,20 @@ pub fn compressor_for_amount_row(amount: f32) -> FwCompressor {
     c.set_value(cmp::LOG_GAIN, CMP_ROW_LOG_GAIN);
     c.set_word(cmp::SMOOTH, CMP_ROW_SMOOTH);
     c
+}
+
+/// Sets `kCmpResponse` (`fast` = value 1) on a compressor context: the attack and release pairs
+/// (`c[-0x20 ..= -0x1D]`).
+pub fn set_compressor_response(stage: &mut FwCompressor, fast: bool) {
+    let (attack, release) = if fast {
+        (map::CMP_ATTACK_FAST, map::CMP_RELEASE_FAST)
+    } else {
+        (map::CMP_ATTACK, map::CMP_RELEASE)
+    };
+    for (pair, [l, r]) in [(cmp::ATTACK, attack), (cmp::RELEASE, release)] {
+        stage.set_value(pair, l);
+        stage.set_value(pair + 1, r);
+    }
 }
 
 /// Sets `kFx1RateClkDiv` (`rate` `0..=127`) and `kFx1Amt` (`amount` `0..=127`) on an all-pass

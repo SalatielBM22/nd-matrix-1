@@ -1,0 +1,19 @@
+import struct
+
+import fx_delay_fb_words as w
+
+
+def test_poles_reproduce_captured_arm_words() -> None:
+    """Synth unit words at `kDlyFbkAmt` 100, Band-pass, and Bypass."""
+    a1, a2 = w.poles(3, 100, w.SYNTH_RATE)
+    assert w.ulp(a1, w.value(0x3F7DDC72)) <= 2
+    assert w.ulp(a2, w.value(0xBF5F2249)) <= 2
+    a1, a2 = w.poles(0, 0, w.SYNTH_RATE / 2)
+    assert w.ulp(a1, w.value(0x3F7FA132)) <= 2
+    assert w.ulp(a2, w.value(0x3E9E932F)) <= 2
+
+
+def test_matrix_and_bits() -> None:
+    assert w.matrix(False, 32, 127) == (0.25, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0)
+    assert w.matrix(True, 127, 0) == (0.0, 0.0, 0.0, 0.5, 0.0, 0.0, 1.0)
+    assert w.bits(1.0) == struct.unpack("<I", b"\x00\x00\x80\x3f")[0]

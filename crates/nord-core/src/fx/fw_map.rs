@@ -88,11 +88,17 @@ pub fn cmp_makeup(v: f32) -> f32 {
     1.0 + 5.72 * u * u
 }
 
-/// Attack pair of the compressor (`c[-0x20]`, `c[-0x1F]`), the same for every `kCmpAmt` and
-/// `kCmpResponse` value captured. VERIFIED words, EMPIRICAL roles (position only).
+/// Attack pair of the compressor (`c[-0x20]`, `c[-0x1F]`) at `kCmpResponse` 0, the same for every
+/// `kCmpAmt` value captured. VERIFIED words, EMPIRICAL roles (position only).
 pub const CMP_ATTACK: [f32; 2] = [0.102_071, 1.0];
 /// Release pair of the compressor (`c[-0x1E]`, `c[-0x1D]`). VERIFIED words, EMPIRICAL roles.
 pub const CMP_RELEASE: [f32; 2] = [4.607e-4, 0.04];
+/// Attack pair at `kCmpResponse` 1 (`Fast`): `0x3CBA9680` (0.022777). VERIFIED: ARM harness with
+/// the Q16.16 cell, synth, piano and organ FX units (`docs/research/fx-delay-feedback-words.md` s4);
+/// roles EMPIRICAL.
+pub const CMP_ATTACK_FAST: [f32; 2] = [f32::from_bits(0x3CBA_9680), 1.0];
+/// Release pair at `kCmpResponse` 1: `0x3B16D300` (0.002301). Same source as [`CMP_ATTACK_FAST`].
+pub const CMP_RELEASE_FAST: [f32; 2] = [f32::from_bits(0x3B16_D300), 0.04];
 
 /// Amp drive stage phase target `c[-0x20]` of `kAmpDrive` (module `0xC04438D8#0`): `v / 127`.
 /// VERIFIED words (all ten Amp types), EMPIRICAL role (drive amount, not an oscillator phase).

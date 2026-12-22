@@ -6,6 +6,9 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [D487](#d487-the-firmware-ping-pong-matrix-is-opt-in) | 2026-12-22 | `--fx-delay-ping-pong`: left to right at unity; flip proposed | proposed (renumber on merge) |
+| [D486](#d486-the-firmware-delay-feedback-filter-is-opt-in) | 2026-12-22 | `--fx-delay-fb-filter`: firmware all-pass pair on the delay line input; flip proposed | proposed (renumber on merge) |
+| [D485](#d485-the-firmware-compressor-response-words-are-opt-in) | 2026-12-22 | `--fx-compressor-response`: `kCmpResponse` attack / release words; flip proposed | proposed (renumber on merge) |
 | [D432](#d432-per-boundary-gap-lines-are-opt-in-until-measured-on-real-frames) | 2026-12-21 | One Theil-Sen line per white-key boundary; synthetic test only | proposed (renumber on merge) |
 | [D431](#d431-no-audio-x-video-combination-variant-is-adopted) | 2026-12-21 | None beats the shipped rule held out (3 folds, n = 58) | proposed (renumber on merge) |
 | [D430](#d430-key-detector-changes-are-judged-leave-one-window-out) | 2026-12-21 | Choose on the other windows, score on the held-out one | proposed (renumber on merge) |
@@ -4128,3 +4131,31 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** `fm_stage1`/`fm_stage2` emit 4 samples per pass (2 bus frames at `F_SY`) with `inc_k = FIX(e_k * p0 * r, 31)` wrapping mod `2^32`, so `p0 = f / F_SY` yields `f` Hz only at `2 * F_SY`. Keeping it opt-in leaves default audio unchanged (`render_hash` identical to `main`, 8,040 lines, 2026-12-21). Re-measured 2026-12-21: `Synth Clarinet` fundamental LLE 261.8 Hz, native 261.6 Hz, 130.8 Hz before (research note s6).
 - **Alternatives:** Modify `FmVoice::select` to write `arm[0]` immediately (deferred: unverified across all `FM-H`/`FM-I` categories 49..53); flip `--synth-fw-fm` or D127 (rejected: fails D22, no hardware FM/WT clip).
 - **Impact:** `crates/nord-core/src/synth/fw_fm/{stream,voice}.rs`, [lle-synth-fm-wavetable-gaps](research/lle-synth-fm-wavetable-gaps.md), [OPEN-QUESTIONS](OPEN-QUESTIONS.md), [ROADMAP](ROADMAP.md). Default audio bit-identical.
+
+### D485. The firmware compressor response words are opt-in
+
+- **Status:** proposed 2026-12-22 (renumber on merge). No default change.
+- **Context:** `kCmpResponse` was recorded as having no DSP effect ([fx-reverb-leslie](research/fx-reverb-leslie.md) s4) because the capture put plain integers in a Q16.16 cell. With the right encoding it rewrites the attack and release words ([fx-delay-feedback-words](research/fx-delay-feedback-words.md) s4).
+- **Decision:** `FirmwareFx::compressor_response` (`--fx-compressor-response`): `comp_fast` selects the value 1 words. Off by default, not in `ALL`.
+- **Why:** Words VERIFIED on the ARM, port null against the oracle 1.9e-6. The task asked for no default change.
+- **Alternatives:** Switch it with `compressor` (rejected: moves the default render); keep ignoring `comp_fast` (the firmware does not).
+- **Impact:** Default flip proposed to the owner, numbers in [fx-delay-feedback-words](research/fx-delay-feedback-words.md) s7.
+
+### D486. The firmware delay feedback filter is opt-in
+
+- **Status:** proposed 2026-12-22 (renumber on merge). No default change.
+- **Context:** The engine filters only the repeats with 280 Hz / 2.2 kHz one-poles (no recorded source). The firmware filters the input and the repeats with a feedback-dependent all-pass pair, also with the filter off (s3).
+- **Decision:** `FirmwareFx::delay_fb_filter` (`--fx-delay-fb-filter`) runs that pair on what enters the line, in place of the engine filter. Corners are evaluated at the engine rate.
+- **Why:** Closed form within 2 ulp of the ARM words, kernel null 3.8e-7 against the oracle.
+- **Alternatives:** A 1,024-word table per unit kind (rejected: firmware-derived data, D128, and the closed form is exact enough); wait for the whole routine (rejected: its waveshaper and damping words are not captured).
+- **Impact:** `fx/fw_delay_fb.rs`, shared with `FwDelay`. Flip proposed, s7.
+
+### D487. The firmware ping-pong matrix is opt-in
+
+- **Status:** proposed 2026-12-22 (renumber on merge). No default change.
+- **Context:** The engine scales both crossings by the feedback; the ARM writes `lr = 1` and `rl = fb` (s2).
+- **Decision:** `FirmwareFx::delay_ping_pong` (`--fx-delay-ping-pong`) uses the ARM's matrix on ping-pong programs.
+- **Why:** Words VERIFIED on the ARM, null 7.7e-8 against the oracle sends.
+- **Alternatives:** Flip directly (rejected: D22, no default change here).
+- **Impact:** `fx/delay.rs`. Flip proposed, s7.
+

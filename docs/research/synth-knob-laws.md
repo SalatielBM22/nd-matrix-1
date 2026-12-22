@@ -98,5 +98,5 @@ Re-scored in D57 (harness restored as `crates/nord-tools`, [synth-validation](sy
 
 1. ~~Re-run the clip set with `--synth-knob-laws` and flip per D22 if the bar holds.~~ Done in D57 (flipped).
 2. Hardware sweep of the cutoff knob per filter type (s6).
-3. Wire `kCmpResponse` (attack / release pairs) and the delay feedback filter words into `FirmwareFx` (s2 table).
+3. ~~Wire `kCmpResponse` and the delay feedback filter words into `FirmwareFx`~~ done opt-in, [fx-delay-feedback-words](fx-delay-feedback-words.md).
 4. A loaded-program capture for the silent ids of s5.

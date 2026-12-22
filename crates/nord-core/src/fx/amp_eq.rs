@@ -116,6 +116,12 @@ impl LayerFxChain {
             fw_params::set_compressor_amount(stage.compressor_mut(), amount, false);
         }
         self.fw_comp_amount = amount;
+        // Opt-in `kCmpResponse`: rewrite the attack / release pairs only when `comp_fast` changes.
+        let fast = self.firmware_fx.compressor_response && self.comp_fast;
+        if fast != self.fw_comp_fast {
+            fw_params::set_compressor_response(stage.compressor_mut(), fast);
+            self.fw_comp_fast = fast;
+        }
         stage.process_frame([l, r])
     }
 

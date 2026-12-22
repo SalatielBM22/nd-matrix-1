@@ -1,5 +1,6 @@
 //! Delay stage (tempo sync, filters, feedback FX, ping-pong) of the per-layer FX chain.
 
+use super::fw_delay_fb::SendMatrix;
 use super::*;
 use crate::phase_wrap::wrap_pos;
 
@@ -163,7 +164,8 @@ impl LayerFxChain {
 
         // Feedback loop HP / LP / BP filters
         let (mut fb_l, mut fb_r) = (dl, dr);
-        if self.delay_filter != DelayFilterMode::Off {
+        let fw_filter = self.firmware_fx.delay_fb_filter;
+        if !fw_filter && self.delay_filter != DelayFilterMode::Off {
             let hp_a = (TAU * 280.0 * inv_fs).clamp(0.005, 0.35);
             let lp_a = (TAU * 2200.0 * inv_fs).clamp(0.02, 0.75);
             for (ch, sig) in [&mut fb_l, &mut fb_r].into_iter().enumerate() {
@@ -197,14 +199,23 @@ impl LayerFxChain {
             (1.0, 1.0, self.delay_mix.clamp(0.0, 1.0))
         };
         let fb = self.delay_feedback.clamp(0.0, 0.95);
-        if self.delay_ping_pong {
-            let mono_in = 0.5 * (l + r) * send;
-            self.delay_buf_l[self.delay_write_idx] = (mono_in + fb_r * fb).clamp(-4.0, 4.0);
-            self.delay_buf_r[self.delay_write_idx] = (fb_l * fb).clamp(-4.0, 4.0);
+        let mut write = if !self.delay_ping_pong {
+            [l * send + fb_l * fb, r * send + fb_r * fb]
+        } else if self.firmware_fx.delay_ping_pong {
+            SendMatrix::ping_pong(send, fb).sends([l, r], [fb_l, fb_r])
         } else {
-            self.delay_buf_l[self.delay_write_idx] = (l * send + fb_l * fb).clamp(-4.0, 4.0);
-            self.delay_buf_r[self.delay_write_idx] = (r * send + fb_r * fb).clamp(-4.0, 4.0);
+            let mono_in = 0.5 * (l + r) * send;
+            [mono_in + fb_r * fb, fb_l * fb]
+        };
+        // The firmware filters what enters the line (input and repeats), so the first repeat is
+        // filtered too; it runs with the filter Off as well.
+        if fw_filter {
+            write = self
+                .fw_delay_filter
+                .process(self.delay_filter, fb, self.sample_rate, write);
         }
+        self.delay_buf_l[self.delay_write_idx] = write[0].clamp(-4.0, 4.0);
+        self.delay_buf_r[self.delay_write_idx] = write[1].clamp(-4.0, 4.0);
         self.delay_write_idx = (self.delay_write_idx + 1) % DELAY_LINE_LEN;
 
         [l * dry + dl * wet, r * dry + dr * wet]
