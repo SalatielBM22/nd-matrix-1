@@ -4,7 +4,7 @@
 - **Sources (local, never committed):** DSoundman course video `zhdWGoWux1w` (Quick Start tutorial), 1:28 to 2:40; factory backup v1.66; `ns4` and `lle_golden` release builds of `origin/main` `c496ad23e`; [key_truth_v2.json](data/key_truth_v2.json) (window `v01_a`); Transkun 2.0.1 (piano notes, velocities, pedal). New tools: `tools/organ_piano_video_level.py`, `tools/organ_piano_video_metrics.py`. Numbers only: [spec](data/organ_piano_video_level.json), [results](data/organ_piano_video_level_results.json), [LLE rows](data/organ_piano_video_level_lle.json) (D20, D128). Screen values were read by eye from local frames (EMPIRICAL).
 - **Question:** the organ against piano level is carried by `K = 2.8` (`EMPIRICAL`, OQ24). One recording plays both sections alone at known faders: what organ to piano ratio does it give, and does it move `K`?
 
-No default, engine code or `render_hash` changed. No opt-in scale is added (s1).
+No default, engine code or `render_hash` changed. No opt-in scale is added (s1, [D1183](../decisions/D1183-organ-piano-video-level-gives-no-scale.md)).
 
 ## 1. Short answer
 
