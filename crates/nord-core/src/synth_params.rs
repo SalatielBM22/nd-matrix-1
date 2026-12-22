@@ -104,7 +104,7 @@ fn apply_oscillator(synth: &mut SynthLayer, dec: &SynthLayerDecoded) {
         && dec.waveform == VaWaveform::Pulse
         && dec.osc_category == 0
         && (3..=5).contains(&dec.osc_wave);
-    synth.pure_pulse_width = pure_pulse.then(|| pulse_base_width(dec));
+    synth.pure_pulse_width = pure_pulse.then(|| [pulse_base_width(dec), synth.pulse_width]);
     synth.wavetable_index = dec.wave_id % (NUM_WAVETABLES as u8);
     synth.pitch_cents = f32::from(dec.pitch_fine_cents) + 100.0 * f32::from(dec.pitch_coarse_semi);
 }

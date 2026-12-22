@@ -48,7 +48,25 @@ fn the_descriptors_of_the_images_say_what_the_research_note_says() {
     }
 
     // `read_plan` checks the three transmitters, the X/Y shape, the split and the block spacing
-    let links = read_plan(&dir).unwrap();
+    let plan = read_plan(&dir).unwrap();
+    // the SY rings: one 80 word unit per synth core, at the pass input words of the voice code
+    for r in &plan.sy {
+        println!(
+            "sy -> {} slices {} and {} at {:#x?}",
+            r.dest,
+            2 * r.pair,
+            2 * r.pair + 1,
+            r.halves
+        );
+        assert_eq!(r.halves, [0xB_0078, 0xC_0078]);
+    }
+    assert_eq!(plan.sy.len(), 3);
+    assert_eq!(
+        plan.smp.0,
+        [[0xC_0234, 0xC_023E], [0xB_00B4, 0xB_00BE]],
+        "the SMP receive slots of both FX cores"
+    );
+    let links = plan.links;
     for l in &links {
         let [a, b] = &l.rx;
         println!(

@@ -457,9 +457,10 @@ pub struct SynthLayer {
     strip_cache: Option<(StripKey, StripParams)>,
     ctrl_counter: u32,
     pub pulse_width: f32,
-    /// Duty of a loaded PURE pulse wave (square, pulse 33, pulse 10), `None` for any other sound.
+    /// `[table duty, duty the load mapped]` of a PURE pulse wave (square, pulse 33, pulse 10),
+    /// `None` for any other sound. A later panel width edit no longer matches the second and wins.
     /// VERIFIED: the ARM writes the width word per wave type (`synth-p-words.csv`, types 3..5).
-    pub pure_pulse_width: Option<f32>,
+    pub pure_pulse_width: Option<[f32; 2]>,
     /// WAVE and PURE pulse sounds ignore Osc Ctrl, as the DSP stages do (OQ67, opt-in).
     pub osc_ctrl_fixed: bool,
     pub fm_amount: f32,
@@ -571,6 +572,9 @@ pub struct SynthLayer {
     /// `docs/research/arp-fw-vs-native.md`). On by default since D166; `SynthLayer::legacy` and
     /// `--legacy-arp` turn it off.
     pub arp_firmware_walk: bool,
+    /// The firmware walk builds its pool with the ARM's RANGE law (`arp_pool::counted_pool`)
+    /// instead of the interpolated span. Off by default.
+    pub arp_range_law: bool,
     /// Stored RANGE value `0..=127` of the program (`apply_arp_modes`); the firmware walk reads its
     /// span while it still projects onto `arp_octave_range` and `perf.range_extra_thirds`.
     pub arp_range_raw: u8,
@@ -628,6 +632,7 @@ impl SynthLayer {
             fw_stage3: false,
             firmware_velocity: false,
             arp_firmware_walk: false,
+            arp_range_law: false,
             arp_firmware_gate: false,
             ..Self::new(sample_rate)
         }
@@ -752,6 +757,7 @@ impl SynthLayer {
             arp_mode: ArpMode::Off,
             arp_octave_range: 1,
             arp_firmware_walk: true,
+            arp_range_law: false,
             arp_range_raw: 0,
             arp_firmware_gate: true,
             arp_rate_bpm: 120.0,

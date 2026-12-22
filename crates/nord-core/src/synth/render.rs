@@ -96,7 +96,10 @@ impl SynthLayer {
         let bank = wavetable_bank();
         let sample_sound = self.sample_sound.as_deref();
         // Opt-in `osc_ctrl_fixed`: the DSP stages of these sounds never read the spread word.
-        let fixed_width = self.pure_pulse_width.filter(|_| self.osc_ctrl_fixed);
+        let fixed_width = self
+            .pure_pulse_width
+            .filter(|&[_, loaded]| self.osc_ctrl_fixed && loaded == self.pulse_width)
+            .map(|[table, _]| table);
         let fixed_wave = self.osc_ctrl_fixed && self.osc_mode == SynthOscMode::Wavetable;
         let pulse_lfo_amount = if fixed_width.is_some() && self.lfo_dest == LfoDestination::OscCtrl
         {

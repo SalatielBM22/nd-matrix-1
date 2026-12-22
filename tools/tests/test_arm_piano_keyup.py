@@ -171,3 +171,11 @@ def test_the_pedal_lift_scenario_waits_long_after_the_key_up() -> None:
     steps = ku.SCENARIOS["b"]
     assert [s[0] for s in steps] == ["cc", "on", "off", "wait", "cc"]
     assert steps[3][2] >= 3000
+
+
+def test_with_velocity_replaces_only_note_on_values():
+    steps = ku.SCENARIOS["plain"]
+    swept = ku.with_velocity(steps, 117)
+    assert [v for k, v, _ in swept if k == "on"] == [117]
+    assert [s for s in swept if s[0] != "on"] == [s for s in steps if s[0] != "on"]
+    assert ku.with_velocity(steps, None) == list(steps)

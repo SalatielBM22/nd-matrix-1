@@ -123,7 +123,8 @@ pub const DEFAULT_TABLES: RateTables = LEGACY_TABLES;
 
 /// Time constant in passes of the attack rate, `1 / cA`.
 ///
-/// ASSUMED: one pass is one sample (it may be two frames); 10.9 passes at -64 to 1.0e6 at +64.
+/// VERIFIED: one pass is 2.000 DSP frames (D237, `tests_pass_period`); 10.9 passes at -64 to
+/// 1.0e6 at +64.
 #[inline]
 pub fn attack_time_passes(index: f32) -> f32 {
     1.0 / attack_coeff(index)

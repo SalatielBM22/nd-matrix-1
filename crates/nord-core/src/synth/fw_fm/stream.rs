@@ -29,7 +29,7 @@ const MIN_HOST_RATE: f32 = 1.0;
 
 /// Native sample rate of `fm_stage1` / `fm_stage2` (4 samples per pass = 2 bus frames at
 /// `F_SY = 43,402.34375 Hz`). EMPIRICAL: `docs/research/synth-e2e-oracle-vs-native.md` s1 (2 of 5
-/// programs under 1 cent, pass = 2 frames ASSUMED in D116/D121); checked in this crate by
+/// programs under 1 cent; pass = 2 frames VERIFIED, D237); checked in this crate by
 /// `stream_at_48khz_tracks_midi_60_fundamental_at_261_hz` (`inc = FIX(e * p0 * r, 31)` wraps mod
 /// `2^32`, so `p0 = f / F_SY` advances by `0.5 * f / F_SY` cycles per sample, giving `f` Hz at
 /// `2 * F_SY`). Re-measured against the LLE on `Synth Clarinet` (261.8 Hz, native 261.6 Hz):

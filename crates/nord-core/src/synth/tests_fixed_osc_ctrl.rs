@@ -12,7 +12,7 @@ fn render(set: impl Fn(&mut SynthLayer)) -> Vec<f32> {
 fn pulse(ctrl_width: f32, fixed: bool) -> Vec<f32> {
     render(|s| {
         s.waveform = VaWaveform::Pulse;
-        s.pure_pulse_width = Some(0.33);
+        s.pure_pulse_width = Some([0.33, ctrl_width]);
         s.pulse_width = ctrl_width;
         s.osc_ctrl_fixed = fixed;
     })
@@ -44,7 +44,7 @@ fn the_osc_ctrl_lfo_is_inert_on_a_fixed_pulse() {
     let lfo = |fixed| {
         render(|s| {
             s.waveform = VaWaveform::Pulse;
-            s.pure_pulse_width = Some(0.5);
+            s.pure_pulse_width = Some([0.5, 0.5]);
             s.lfo_dest = LfoDestination::OscCtrl;
             s.lfo_amount = 1.0;
             s.lfo_rate_hz = 20.0;
@@ -78,10 +78,24 @@ fn a_program_load_marks_only_pure_pulse_waves() {
         let mut s = SynthLayer::new(48_000.0);
         let mut morph = crate::morph::MorphParameter::new(0.0);
         crate::synth_params::apply_decoded_layer(&mut s, &mut morph, &dec);
-        s.pure_pulse_width
+        // The table duty only; the second entry is whatever the load mapped.
+        s.pure_pulse_width.map(|[table, _]| table)
     };
     assert_eq!(load(0, 4, VaWaveform::Pulse), Some(0.33));
     assert_eq!(load(0, 5, VaWaveform::Pulse), Some(0.10));
     assert_eq!(load(0, 3, VaWaveform::Pulse), Some(0.5));
     assert_eq!(load(0, 2, VaWaveform::Saw), None);
+}
+
+#[test]
+fn a_panel_width_edit_still_wins_on_a_fixed_pulse() {
+    let edited = |fixed| {
+        render(|s| {
+            s.waveform = VaWaveform::Pulse;
+            s.pure_pulse_width = Some([0.33, 0.33]);
+            s.pulse_width = 0.2;
+            s.osc_ctrl_fixed = fixed;
+        })
+    };
+    assert_eq!(edited(true), edited(false));
 }
