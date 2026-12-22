@@ -4324,6 +4324,7 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** Each upgrade has a cited word or instruction; the two left have none.
 - **Alternatives:** Move A4 to the firmware's -0.35 cent (rejected: below the tune-table step and changes the default).
 - **Impact:** Doc comments and two tests. Default render unchanged.
+- **Update 2026-12-22:** Fine Tune is `VERIFIED` (value = cents, `tools/arm_fine_tune.py`). The earlier "0.5 cent per unit" reading took the divide by 50 for a divide by 100.
 
 ### D481. Switching the FX rate match parks the converters instead of rebuilding them
 
