@@ -8,6 +8,9 @@ use nord_arm::machine::idle::IdleStats;
 use nord_arm::machine::{Hook, Stop};
 use nord_lle::library_flash;
 
+#[path = "library_flash_boot/probes.rs"]
+mod probes;
+
 const INIT_FAIL: u32 = 0xC024_7F50;
 /// The `e` window and the step word (`sy_pitch_writer.rs`, `sy-pitch-entry-writer.md`).
 const E_WINDOW: std::ops::Range<u32> = 0x9354A..0x935EA;
@@ -20,6 +23,8 @@ fn ticks() -> u64 {
 }
 const NS4_BUDGET: u64 = 15_000_000_000;
 const STEP_WORD: u32 = 0x9242D;
+/// Dispatcher of the main loop: `r1 = 5 * message id`, `r2` = dispatch table entry.
+const DISPATCH_PC: u32 = 0xC00A_0334;
 
 #[test]
 fn the_arm_boots_with_the_library_served_as_flash_and_the_counters_are_reported() {
@@ -69,6 +74,14 @@ fn the_arm_boots_with_the_library_served_as_flash_and_the_counters_are_reported(
     if std::env::var_os("NS4_FLASH_WATCH").is_some() {
         m.add_hook(0xC00A_0354, Hook::CaptureCall);
         m.add_hook(0xC00A_035C, Hook::CaptureCall);
+        // 0xC00A0334: `r1 = 5 * id` (the message id of the slot being dispatched, `add r1, r3,
+        // r3 lsl 2` at 0xC00A032C ran), `r2 = fp + 12 * level` (the table entry), lr unused
+        m.add_hook(DISPATCH_PC, Hook::CaptureCall);
+        // 0xC00A0324 (`ldr r3, [r3]`, r3 = slot word 0 = descriptor pointer): r3, slot index r4,
+        // ring r6, sp
+        m.add_hook(0xC00A_0324, Hook::CaptureRegs([3, 4, 6, 13]));
+        // 0xC00A0360 (the instruction after the observer's `blx`): r7 (list), r8 (next entry), r4, sp
+        m.add_hook(0xC00A_0360, Hook::CaptureRegs([7, 8, 4, 13]));
     }
     for pc in [
         m.layout.sound_loader,
@@ -85,6 +98,9 @@ fn the_arm_boots_with_the_library_served_as_flash_and_the_counters_are_reported(
         m.cpu.pc()
     );
     assert!(!m.hit_counts.contains_key(&INIT_FAIL), "flash init failed");
+    // kernel state at the end of the boot (see `NS4_FLASH_TICKLOG`): the level word is 0 in the
+    // main thread; 2 with the flag and counter set means a deferred section is still open
+    eprintln!("kernel state after boot: {}", probes::kernel_state(&mut m));
     for (name, pc) in [
         ("sound_loader", m.layout.sound_loader),
         ("sound_select", m.layout.sound_select),
@@ -113,6 +129,15 @@ fn the_arm_boots_with_the_library_served_as_flash_and_the_counters_are_reported(
     );
     let boot_msgs = m.bus.messages.len();
     let mut arm = nord_lle::arm::Arm0::from_booted(m, n);
+    // `NS4_FLASH_IRQ_TICK_STEP=N`: tick word counts per read inside an injected interrupt
+    // (`Machine::irq_tick_step`, default 0 = frozen like every other run of this test). The
+    // sample voice update waits on that word inside the timer handler (research note s3b).
+    if let Some(n) = std::env::var("NS4_FLASH_IRQ_TICK_STEP")
+        .ok()
+        .and_then(|v| v.parse::<u64>().ok())
+    {
+        arm.machine.irq_tick_step = n;
+    }
     let mut msgs: Vec<nord_arm::machine::system::Message> = Vec::new();
     // `NS4_FLASH_NOTE=60`: a note on (velocity 100) on channel 1 before the first tick
     if let Some(n) = std::env::var("NS4_FLASH_NOTE")
@@ -121,6 +146,10 @@ fn the_arm_boots_with_the_library_served_as_flash_and_the_counters_are_reported(
     {
         nord_lle::arm::ArmHost::midi(&mut arm, &[0x90, n & 0x7F, 100]);
     }
+    let tick_log: u64 = std::env::var("NS4_FLASH_TICKLOG")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0);
     for t in 0..ticks() {
         if let Err(e) = nord_lle::arm::ArmHost::tick(&mut arm) {
             let c = &arm.machine.cpu;
@@ -131,7 +160,7 @@ fn the_arm_boots_with_the_library_served_as_flash_and_the_counters_are_reported(
                 &c.r[0..4]
             );
             if std::env::var_os("NS4_FLASH_WATCH").is_some() {
-                report_listener_fault(&mut arm.machine);
+                probes::report_listener_fault(&mut arm.machine);
             }
             if !wwatch.is_empty() {
                 eprintln!(
@@ -142,6 +171,11 @@ fn the_arm_boots_with_the_library_served_as_flash_and_the_counters_are_reported(
             break;
         }
         nord_lle::arm::ArmHost::take_messages(&mut arm, &mut msgs);
+        // `NS4_FLASH_TICKLOG=N`: the kernel state at the end of each of the first N ticks: pc,
+        // CPSR, level `[0x8000C000]`, deferred-section flag `[0x8000C004]`, counter `[0x80001DB8]`
+        if tick_log > t {
+            eprintln!("tick {t}: {}", probes::kernel_state(&mut arm.machine));
+        }
     }
     let by_chip = |c: u8| msgs.iter().filter(|x| x.comm == c).count();
     eprintln!(
@@ -198,49 +232,21 @@ fn the_arm_boots_with_the_library_served_as_flash_and_the_counters_are_reported(
         );
     }
     if std::env::var_os("NS4_FLASH_WATCH").is_some() {
-        report_listener_fault(&mut arm.machine);
+        probes::report_listener_fault(&mut arm.machine);
+    }
+    if !wwatch.is_empty() {
+        eprintln!(
+            "store census at the end (addr pc value count):\n{}",
+            nord_lle::arm_wwatch::report(&mut arm.machine, &[])
+        );
     }
     let r = nord_lle::arm::ArmHost::insns(&arm);
     eprintln!("ARM insns total {r}");
+    // timer handlers abandoned at their 2,000,000 instruction cap (`Machine::irq_unfinished`): a
+    // non-zero count means a kernel section stayed open (note s3b)
+    eprintln!(
+        "timer handlers not finished: {}",
+        arm.machine.irq_unfinished
+    );
     assert!(matches!(stop, Stop::StopPc | Stop::Until | Stop::Budget));
-}
-
-/// Prints the last captured listener calls and the words around the failing list slot.
-fn report_listener_fault(m: &mut nord_arm::machine::Machine) {
-    for pc in [0xC00A_0354u32, 0xC00A_035C] {
-        let rows = m.call_captures.get(&pc).cloned().unwrap_or_default();
-        eprintln!(
-            "captures at {pc:#x}: {} (last 6 of r0 r1 r2 lr)",
-            rows.len()
-        );
-        for r in rows.iter().rev().take(6).rev() {
-            eprintln!("  {:#x?}", r);
-        }
-    }
-    if let Some(rows) = m.call_captures.get(&0xC00A_0354) {
-        let r0s: Vec<String> = rows.iter().map(|r| format!("{:#x}", r[0])).collect();
-        eprintln!("listener r0 sequence: {}", r0s.join(" "));
-    }
-    // the table slot the loop took `r7` from: `ldr r7, [fp, r2, lsl #2]` at 0xC00A0320
-    let (fp, r7v) = (m.cpu.r[11], m.cpu.r[7]);
-    eprintln!("fp {fp:#x}, r2 {:#x}, sp {:#x}", m.cpu.r[2], m.cpu.r[13]);
-    for k in 0..0x2000u32 {
-        let a = fp.wrapping_sub(0x4000).wrapping_add(k * 4);
-        if m.read32(a) == r7v {
-            eprintln!(
-                "slot holding r7: {a:#x} (fp {fp:#x} {:+#x})",
-                i64::from(a) - i64::from(fp)
-            );
-        }
-    }
-    let (r4, r7, r8) = (m.cpu.r[4], m.cpu.r[7], m.cpu.r[8]);
-    eprintln!("r4 {r4:#x} r7 {r7:#x} r8 {r8:#x}");
-    for k in -4i32..4 {
-        let a = r8.wrapping_add((k * 4) as u32);
-        let o = m.read32(a);
-        eprintln!(
-            "  [r8{k:+}*4 = {a:#x}] = {o:#x}  -> [{o:#x}] = {:#x}",
-            m.read32(o)
-        );
-    }
 }

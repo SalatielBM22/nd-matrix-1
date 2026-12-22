@@ -109,10 +109,13 @@ def reverb_type_words(rs_text: str, rvb_type: int = 0) -> list[tuple[int, int]]:
     return [(int(o), int(w, 16)) for o, w in pairs]
 
 
-def reverb0_words(rs_text: str, send: float = 1.0, dry: float = 0.0) -> list[tuple[int, int]]:
-    """Messages for the Spring reverb: type words and the settled `kRvbAmt` words."""
+def reverb0_words(
+    rs_text: str, send: float = 1.0, dry: float = 0.0, rvb_type: int = 0
+) -> list[tuple[int, int]]:
+    """Messages for the Spring reverb (type 0, or 1 the variation): type words and the settled
+    `kRvbAmt` words."""
     words = [(a + k, 0) for a, n in REVERB_REGIONS for k in range(n)]  # the clear routine's job
-    words += [(REVERB_I1 + o, w) for o, w in reverb_type_words(rs_text, 0)]
+    words += [(REVERB_I1 + o, w) for o, w in reverb_type_words(rs_text, rvb_type)]
     for off, v in ((0x12, send), (0x13, dry), (0x14, send), (0x15, dry)):
         words.append((REVERB_I1 + off, f32(v)))
     return words + install("reverb0", REVERB_I1)

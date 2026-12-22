@@ -1,0 +1,2342 @@
+{
+ "baseline": {
+  "held_out": {
+   "windows": 5,
+   "n_truth": 61,
+   "audio_tol0": {
+    "events": 131,
+    "tp": 36,
+    "precision_ci95": [
+     0.206,
+     0.357
+    ],
+    "recall_ci95": [
+     0.465,
+     0.705
+    ],
+    "precision": 0.275,
+    "recall": 0.59,
+    "onset_mae_s": 0.081
+   },
+   "audio_tol1": {
+    "events": 131,
+    "tp": 41,
+    "precision_ci95": [
+     0.24,
+     0.397
+    ],
+    "recall_ci95": [
+     0.547,
+     0.777
+    ],
+    "precision": 0.313,
+    "recall": 0.672,
+    "onset_mae_s": 0.083
+   },
+   "confirmed_tol0": {
+    "events": 96,
+    "tp": 23,
+    "precision_ci95": [
+     0.165,
+     0.334
+    ],
+    "recall_ci95": [
+     0.266,
+     0.503
+    ],
+    "precision": 0.24,
+    "recall": 0.377,
+    "onset_mae_s": 0.071
+   },
+   "confirmed_tol1": {
+    "events": 96,
+    "tp": 27,
+    "precision_ci95": [
+     0.201,
+     0.378
+    ],
+    "recall_ci95": [
+     0.325,
+     0.567
+    ],
+    "precision": 0.281,
+    "recall": 0.443,
+    "onset_mae_s": 0.077
+   },
+   "retention_tol0": 0.639,
+   "rejection_tol0": 0.232,
+   "retention_tol1": 0.659,
+   "rejection_tol1": 0.233
+  },
+  "in_sample": {
+   "windows": 3,
+   "n_truth": 58,
+   "audio_tol0": {
+    "events": 46,
+    "tp": 27,
+    "precision_ci95": [
+     0.443,
+     0.717
+    ],
+    "recall_ci95": [
+     0.343,
+     0.592
+    ],
+    "precision": 0.587,
+    "recall": 0.466,
+    "onset_mae_s": 0.087
+   },
+   "audio_tol1": {
+    "events": 46,
+    "tp": 29,
+    "precision_ci95": [
+     0.486,
+     0.755
+    ],
+    "recall_ci95": [
+     0.375,
+     0.625
+    ],
+    "precision": 0.63,
+    "recall": 0.5,
+    "onset_mae_s": 0.085
+   },
+   "confirmed_tol0": {
+    "events": 26,
+    "tp": 16,
+    "precision_ci95": [
+     0.425,
+     0.776
+    ],
+    "recall_ci95": [
+     0.178,
+     0.402
+    ],
+    "precision": 0.615,
+    "recall": 0.276,
+    "onset_mae_s": 0.091
+   },
+   "confirmed_tol1": {
+    "events": 26,
+    "tp": 17,
+    "precision_ci95": [
+     0.462,
+     0.806
+    ],
+    "recall_ci95": [
+     0.192,
+     0.42
+    ],
+    "precision": 0.654,
+    "recall": 0.293,
+    "onset_mae_s": 0.088
+   },
+   "retention_tol0": 0.593,
+   "rejection_tol0": 0.474,
+   "retention_tol1": 0.586,
+   "rejection_tol1": 0.471
+  },
+  "held_out_windows": [
+   {
+    "window": "ho_left_454",
+    "n_truth": 26,
+    "audio_tol0": {
+     "events": 44,
+     "tp": 12,
+     "truth": 26
+    },
+    "confirmed_tol0": {
+     "events": 37,
+     "tp": 7,
+     "truth": 26
+    },
+    "audio_tol1": {
+     "events": 44,
+     "tp": 15,
+     "truth": 26
+    },
+    "confirmed_tol1": {
+     "events": 37,
+     "tp": 10,
+     "truth": 26
+    }
+   },
+   {
+    "window": "ho_mel_642",
+    "n_truth": 14,
+    "audio_tol0": {
+     "events": 14,
+     "tp": 9,
+     "truth": 14
+    },
+    "confirmed_tol0": {
+     "events": 10,
+     "tp": 6,
+     "truth": 14
+    },
+    "audio_tol1": {
+     "events": 14,
+     "tp": 9,
+     "truth": 14
+    },
+    "confirmed_tol1": {
+     "events": 10,
+     "tp": 6,
+     "truth": 14
+    }
+   },
+   {
+    "window": "ho_left_769",
+    "n_truth": 4,
+    "audio_tol0": {
+     "events": 29,
+     "tp": 4,
+     "truth": 4
+    },
+    "confirmed_tol0": {
+     "events": 20,
+     "tp": 3,
+     "truth": 4
+    },
+    "audio_tol1": {
+     "events": 29,
+     "tp": 4,
+     "truth": 4
+    },
+    "confirmed_tol1": {
+     "events": 20,
+     "tp": 3,
+     "truth": 4
+    }
+   },
+   {
+    "window": "ho_mel_858",
+    "n_truth": 2,
+    "audio_tol0": {
+     "events": 16,
+     "tp": 0,
+     "truth": 2
+    },
+    "confirmed_tol0": {
+     "events": 12,
+     "tp": 0,
+     "truth": 2
+    },
+    "audio_tol1": {
+     "events": 16,
+     "tp": 0,
+     "truth": 2
+    },
+    "confirmed_tol1": {
+     "events": 12,
+     "tp": 0,
+     "truth": 2
+    }
+   },
+   {
+    "window": "ho_left_1020",
+    "n_truth": 15,
+    "audio_tol0": {
+     "events": 28,
+     "tp": 11,
+     "truth": 15
+    },
+    "confirmed_tol0": {
+     "events": 17,
+     "tp": 7,
+     "truth": 15
+    },
+    "audio_tol1": {
+     "events": 28,
+     "tp": 13,
+     "truth": 15
+    },
+    "confirmed_tol1": {
+     "events": 17,
+     "tp": 8,
+     "truth": 15
+    }
+   }
+  ]
+ },
+ "baseline_geo": {
+  "held_out": {
+   "windows": 5,
+   "n_truth": 61,
+   "audio_tol0": {
+    "events": 131,
+    "tp": 36,
+    "precision_ci95": [
+     0.206,
+     0.357
+    ],
+    "recall_ci95": [
+     0.465,
+     0.705
+    ],
+    "precision": 0.275,
+    "recall": 0.59,
+    "onset_mae_s": 0.081
+   },
+   "audio_tol1": {
+    "events": 131,
+    "tp": 41,
+    "precision_ci95": [
+     0.24,
+     0.397
+    ],
+    "recall_ci95": [
+     0.547,
+     0.777
+    ],
+    "precision": 0.313,
+    "recall": 0.672,
+    "onset_mae_s": 0.083
+   },
+   "confirmed_tol0": {
+    "events": 95,
+    "tp": 24,
+    "precision_ci95": [
+     0.176,
+     0.348
+    ],
+    "recall_ci95": [
+     0.281,
+     0.519
+    ],
+    "precision": 0.253,
+    "recall": 0.393,
+    "onset_mae_s": 0.07
+   },
+   "confirmed_tol1": {
+    "events": 95,
+    "tp": 29,
+    "precision_ci95": [
+     0.222,
+     0.404
+    ],
+    "recall_ci95": [
+     0.355,
+     0.598
+    ],
+    "precision": 0.305,
+    "recall": 0.475,
+    "onset_mae_s": 0.077
+   },
+   "retention_tol0": 0.667,
+   "rejection_tol0": 0.253,
+   "retention_tol1": 0.707,
+   "rejection_tol1": 0.267
+  },
+  "in_sample": {
+   "windows": 3,
+   "n_truth": 58,
+   "audio_tol0": {
+    "events": 46,
+    "tp": 27,
+    "precision_ci95": [
+     0.443,
+     0.717
+    ],
+    "recall_ci95": [
+     0.343,
+     0.592
+    ],
+    "precision": 0.587,
+    "recall": 0.466,
+    "onset_mae_s": 0.087
+   },
+   "audio_tol1": {
+    "events": 46,
+    "tp": 29,
+    "precision_ci95": [
+     0.486,
+     0.755
+    ],
+    "recall_ci95": [
+     0.375,
+     0.625
+    ],
+    "precision": 0.63,
+    "recall": 0.5,
+    "onset_mae_s": 0.085
+   },
+   "confirmed_tol0": {
+    "events": 33,
+    "tp": 21,
+    "precision_ci95": [
+     0.466,
+     0.778
+    ],
+    "recall_ci95": [
+     0.251,
+     0.491
+    ],
+    "precision": 0.636,
+    "recall": 0.362,
+    "onset_mae_s": 0.096
+   },
+   "confirmed_tol1": {
+    "events": 33,
+    "tp": 22,
+    "precision_ci95": [
+     0.496,
+     0.802
+    ],
+    "recall_ci95": [
+     0.266,
+     0.508
+    ],
+    "precision": 0.667,
+    "recall": 0.379,
+    "onset_mae_s": 0.094
+   },
+   "retention_tol0": 0.778,
+   "rejection_tol0": 0.368,
+   "retention_tol1": 0.759,
+   "rejection_tol1": 0.353
+  },
+  "held_out_windows": [
+   {
+    "window": "ho_left_454",
+    "n_truth": 26,
+    "audio_tol0": {
+     "events": 44,
+     "tp": 12,
+     "truth": 26
+    },
+    "confirmed_tol0": {
+     "events": 33,
+     "tp": 7,
+     "truth": 26
+    },
+    "audio_tol1": {
+     "events": 44,
+     "tp": 15,
+     "truth": 26
+    },
+    "confirmed_tol1": {
+     "events": 33,
+     "tp": 11,
+     "truth": 26
+    }
+   },
+   {
+    "window": "ho_mel_642",
+    "n_truth": 14,
+    "audio_tol0": {
+     "events": 14,
+     "tp": 9,
+     "truth": 14
+    },
+    "confirmed_tol0": {
+     "events": 12,
+     "tp": 7,
+     "truth": 14
+    },
+    "audio_tol1": {
+     "events": 14,
+     "tp": 9,
+     "truth": 14
+    },
+    "confirmed_tol1": {
+     "events": 12,
+     "tp": 7,
+     "truth": 14
+    }
+   },
+   {
+    "window": "ho_left_769",
+    "n_truth": 4,
+    "audio_tol0": {
+     "events": 29,
+     "tp": 4,
+     "truth": 4
+    },
+    "confirmed_tol0": {
+     "events": 22,
+     "tp": 3,
+     "truth": 4
+    },
+    "audio_tol1": {
+     "events": 29,
+     "tp": 4,
+     "truth": 4
+    },
+    "confirmed_tol1": {
+     "events": 22,
+     "tp": 3,
+     "truth": 4
+    }
+   },
+   {
+    "window": "ho_mel_858",
+    "n_truth": 2,
+    "audio_tol0": {
+     "events": 16,
+     "tp": 0,
+     "truth": 2
+    },
+    "confirmed_tol0": {
+     "events": 10,
+     "tp": 0,
+     "truth": 2
+    },
+    "audio_tol1": {
+     "events": 16,
+     "tp": 0,
+     "truth": 2
+    },
+    "confirmed_tol1": {
+     "events": 10,
+     "tp": 0,
+     "truth": 2
+    }
+   },
+   {
+    "window": "ho_left_1020",
+    "n_truth": 15,
+    "audio_tol0": {
+     "events": 28,
+     "tp": 11,
+     "truth": 15
+    },
+    "confirmed_tol0": {
+     "events": 18,
+     "tp": 7,
+     "truth": 15
+    },
+    "audio_tol1": {
+     "events": 28,
+     "tp": 13,
+     "truth": 15
+    },
+    "confirmed_tol1": {
+     "events": 18,
+     "tp": 8,
+     "truth": 15
+    }
+   }
+  ]
+ },
+ "onset30": {
+  "held_out": {
+   "windows": 5,
+   "n_truth": 61,
+   "audio_tol0": {
+    "events": 131,
+    "tp": 36,
+    "precision_ci95": [
+     0.206,
+     0.357
+    ],
+    "recall_ci95": [
+     0.465,
+     0.705
+    ],
+    "precision": 0.275,
+    "recall": 0.59,
+    "onset_mae_s": 0.081
+   },
+   "audio_tol1": {
+    "events": 131,
+    "tp": 41,
+    "precision_ci95": [
+     0.24,
+     0.397
+    ],
+    "recall_ci95": [
+     0.547,
+     0.777
+    ],
+    "precision": 0.313,
+    "recall": 0.672,
+    "onset_mae_s": 0.083
+   },
+   "confirmed_tol0": {
+    "events": 94,
+    "tp": 23,
+    "precision_ci95": [
+     0.169,
+     0.34
+    ],
+    "recall_ci95": [
+     0.266,
+     0.503
+    ],
+    "precision": 0.245,
+    "recall": 0.377,
+    "onset_mae_s": 0.073
+   },
+   "confirmed_tol1": {
+    "events": 94,
+    "tp": 27,
+    "precision_ci95": [
+     0.206,
+     0.386
+    ],
+    "recall_ci95": [
+     0.325,
+     0.567
+    ],
+    "precision": 0.287,
+    "recall": 0.443,
+    "onset_mae_s": 0.079
+   },
+   "retention_tol0": 0.639,
+   "rejection_tol0": 0.253,
+   "retention_tol1": 0.659,
+   "rejection_tol1": 0.256
+  },
+  "in_sample": {
+   "windows": 3,
+   "n_truth": 58,
+   "audio_tol0": {
+    "events": 46,
+    "tp": 27,
+    "precision_ci95": [
+     0.443,
+     0.717
+    ],
+    "recall_ci95": [
+     0.343,
+     0.592
+    ],
+    "precision": 0.587,
+    "recall": 0.466,
+    "onset_mae_s": 0.087
+   },
+   "audio_tol1": {
+    "events": 46,
+    "tp": 29,
+    "precision_ci95": [
+     0.486,
+     0.755
+    ],
+    "recall_ci95": [
+     0.375,
+     0.625
+    ],
+    "precision": 0.63,
+    "recall": 0.5,
+    "onset_mae_s": 0.085
+   },
+   "confirmed_tol0": {
+    "events": 26,
+    "tp": 15,
+    "precision_ci95": [
+     0.389,
+     0.745
+    ],
+    "recall_ci95": [
+     0.163,
+     0.384
+    ],
+    "precision": 0.577,
+    "recall": 0.259,
+    "onset_mae_s": 0.093
+   },
+   "confirmed_tol1": {
+    "events": 26,
+    "tp": 16,
+    "precision_ci95": [
+     0.425,
+     0.776
+    ],
+    "recall_ci95": [
+     0.178,
+     0.402
+    ],
+    "precision": 0.615,
+    "recall": 0.276,
+    "onset_mae_s": 0.089
+   },
+   "retention_tol0": 0.556,
+   "rejection_tol0": 0.421,
+   "retention_tol1": 0.552,
+   "rejection_tol1": 0.412
+  },
+  "held_out_windows": [
+   {
+    "window": "ho_left_454",
+    "n_truth": 26,
+    "audio_tol0": {
+     "events": 44,
+     "tp": 12,
+     "truth": 26
+    },
+    "confirmed_tol0": {
+     "events": 36,
+     "tp": 7,
+     "truth": 26
+    },
+    "audio_tol1": {
+     "events": 44,
+     "tp": 15,
+     "truth": 26
+    },
+    "confirmed_tol1": {
+     "events": 36,
+     "tp": 10,
+     "truth": 26
+    }
+   },
+   {
+    "window": "ho_mel_642",
+    "n_truth": 14,
+    "audio_tol0": {
+     "events": 14,
+     "tp": 9,
+     "truth": 14
+    },
+    "confirmed_tol0": {
+     "events": 10,
+     "tp": 6,
+     "truth": 14
+    },
+    "audio_tol1": {
+     "events": 14,
+     "tp": 9,
+     "truth": 14
+    },
+    "confirmed_tol1": {
+     "events": 10,
+     "tp": 6,
+     "truth": 14
+    }
+   },
+   {
+    "window": "ho_left_769",
+    "n_truth": 4,
+    "audio_tol0": {
+     "events": 29,
+     "tp": 4,
+     "truth": 4
+    },
+    "confirmed_tol0": {
+     "events": 20,
+     "tp": 3,
+     "truth": 4
+    },
+    "audio_tol1": {
+     "events": 29,
+     "tp": 4,
+     "truth": 4
+    },
+    "confirmed_tol1": {
+     "events": 20,
+     "tp": 3,
+     "truth": 4
+    }
+   },
+   {
+    "window": "ho_mel_858",
+    "n_truth": 2,
+    "audio_tol0": {
+     "events": 16,
+     "tp": 0,
+     "truth": 2
+    },
+    "confirmed_tol0": {
+     "events": 12,
+     "tp": 0,
+     "truth": 2
+    },
+    "audio_tol1": {
+     "events": 16,
+     "tp": 0,
+     "truth": 2
+    },
+    "confirmed_tol1": {
+     "events": 12,
+     "tp": 0,
+     "truth": 2
+    }
+   },
+   {
+    "window": "ho_left_1020",
+    "n_truth": 15,
+    "audio_tol0": {
+     "events": 28,
+     "tp": 11,
+     "truth": 15
+    },
+    "confirmed_tol0": {
+     "events": 16,
+     "tp": 7,
+     "truth": 15
+    },
+    "audio_tol1": {
+     "events": 28,
+     "tp": 13,
+     "truth": 15
+    },
+    "confirmed_tol1": {
+     "events": 16,
+     "tp": 8,
+     "truth": 15
+    }
+   }
+  ]
+ },
+ "onset30_geo": {
+  "held_out": {
+   "windows": 5,
+   "n_truth": 61,
+   "audio_tol0": {
+    "events": 131,
+    "tp": 36,
+    "precision_ci95": [
+     0.206,
+     0.357
+    ],
+    "recall_ci95": [
+     0.465,
+     0.705
+    ],
+    "precision": 0.275,
+    "recall": 0.59,
+    "onset_mae_s": 0.081
+   },
+   "audio_tol1": {
+    "events": 131,
+    "tp": 41,
+    "precision_ci95": [
+     0.24,
+     0.397
+    ],
+    "recall_ci95": [
+     0.547,
+     0.777
+    ],
+    "precision": 0.313,
+    "recall": 0.672,
+    "onset_mae_s": 0.083
+   },
+   "confirmed_tol0": {
+    "events": 92,
+    "tp": 22,
+    "precision_ci95": [
+     0.164,
+     0.336
+    ],
+    "recall_ci95": [
+     0.252,
+     0.486
+    ],
+    "precision": 0.239,
+    "recall": 0.361,
+    "onset_mae_s": 0.073
+   },
+   "confirmed_tol1": {
+    "events": 92,
+    "tp": 27,
+    "precision_ci95": [
+     0.21,
+     0.393
+    ],
+    "recall_ci95": [
+     0.325,
+     0.567
+    ],
+    "precision": 0.293,
+    "recall": 0.443,
+    "onset_mae_s": 0.079
+   },
+   "retention_tol0": 0.611,
+   "rejection_tol0": 0.263,
+   "retention_tol1": 0.659,
+   "rejection_tol1": 0.278
+  },
+  "in_sample": {
+   "windows": 3,
+   "n_truth": 58,
+   "audio_tol0": {
+    "events": 46,
+    "tp": 27,
+    "precision_ci95": [
+     0.443,
+     0.717
+    ],
+    "recall_ci95": [
+     0.343,
+     0.592
+    ],
+    "precision": 0.587,
+    "recall": 0.466,
+    "onset_mae_s": 0.087
+   },
+   "audio_tol1": {
+    "events": 46,
+    "tp": 29,
+    "precision_ci95": [
+     0.486,
+     0.755
+    ],
+    "recall_ci95": [
+     0.375,
+     0.625
+    ],
+    "precision": 0.63,
+    "recall": 0.5,
+    "onset_mae_s": 0.085
+   },
+   "confirmed_tol0": {
+    "events": 32,
+    "tp": 21,
+    "precision_ci95": [
+     0.483,
+     0.796
+    ],
+    "recall_ci95": [
+     0.251,
+     0.491
+    ],
+    "precision": 0.656,
+    "recall": 0.362,
+    "onset_mae_s": 0.096
+   },
+   "confirmed_tol1": {
+    "events": 32,
+    "tp": 22,
+    "precision_ci95": [
+     0.514,
+     0.82
+    ],
+    "recall_ci95": [
+     0.266,
+     0.508
+    ],
+    "precision": 0.688,
+    "recall": 0.379,
+    "onset_mae_s": 0.094
+   },
+   "retention_tol0": 0.778,
+   "rejection_tol0": 0.421,
+   "retention_tol1": 0.759,
+   "rejection_tol1": 0.412
+  },
+  "held_out_windows": [
+   {
+    "window": "ho_left_454",
+    "n_truth": 26,
+    "audio_tol0": {
+     "events": 44,
+     "tp": 12,
+     "truth": 26
+    },
+    "confirmed_tol0": {
+     "events": 31,
+     "tp": 6,
+     "truth": 26
+    },
+    "audio_tol1": {
+     "events": 44,
+     "tp": 15,
+     "truth": 26
+    },
+    "confirmed_tol1": {
+     "events": 31,
+     "tp": 9,
+     "truth": 26
+    }
+   },
+   {
+    "window": "ho_mel_642",
+    "n_truth": 14,
+    "audio_tol0": {
+     "events": 14,
+     "tp": 9,
+     "truth": 14
+    },
+    "confirmed_tol0": {
+     "events": 12,
+     "tp": 7,
+     "truth": 14
+    },
+    "audio_tol1": {
+     "events": 14,
+     "tp": 9,
+     "truth": 14
+    },
+    "confirmed_tol1": {
+     "events": 12,
+     "tp": 7,
+     "truth": 14
+    }
+   },
+   {
+    "window": "ho_left_769",
+    "n_truth": 4,
+    "audio_tol0": {
+     "events": 29,
+     "tp": 4,
+     "truth": 4
+    },
+    "confirmed_tol0": {
+     "events": 22,
+     "tp": 3,
+     "truth": 4
+    },
+    "audio_tol1": {
+     "events": 29,
+     "tp": 4,
+     "truth": 4
+    },
+    "confirmed_tol1": {
+     "events": 22,
+     "tp": 3,
+     "truth": 4
+    }
+   },
+   {
+    "window": "ho_mel_858",
+    "n_truth": 2,
+    "audio_tol0": {
+     "events": 16,
+     "tp": 0,
+     "truth": 2
+    },
+    "confirmed_tol0": {
+     "events": 11,
+     "tp": 0,
+     "truth": 2
+    },
+    "audio_tol1": {
+     "events": 16,
+     "tp": 0,
+     "truth": 2
+    },
+    "confirmed_tol1": {
+     "events": 11,
+     "tp": 0,
+     "truth": 2
+    }
+   },
+   {
+    "window": "ho_left_1020",
+    "n_truth": 15,
+    "audio_tol0": {
+     "events": 28,
+     "tp": 11,
+     "truth": 15
+    },
+    "confirmed_tol0": {
+     "events": 16,
+     "tp": 6,
+     "truth": 15
+    },
+    "audio_tol1": {
+     "events": 28,
+     "tp": 13,
+     "truth": 15
+    },
+    "confirmed_tol1": {
+     "events": 16,
+     "tp": 8,
+     "truth": 15
+    }
+   }
+  ]
+ },
+ "baseline_auto": {
+  "held_out": {
+   "windows": 5,
+   "n_truth": 61,
+   "audio_tol0": {
+    "events": 131,
+    "tp": 36,
+    "precision_ci95": [
+     0.206,
+     0.357
+    ],
+    "recall_ci95": [
+     0.465,
+     0.705
+    ],
+    "precision": 0.275,
+    "recall": 0.59,
+    "onset_mae_s": 0.081
+   },
+   "audio_tol1": {
+    "events": 131,
+    "tp": 41,
+    "precision_ci95": [
+     0.24,
+     0.397
+    ],
+    "recall_ci95": [
+     0.547,
+     0.777
+    ],
+    "precision": 0.313,
+    "recall": 0.672,
+    "onset_mae_s": 0.083
+   },
+   "confirmed_tol0": {
+    "events": 101,
+    "tp": 25,
+    "precision_ci95": [
+     0.174,
+     0.34
+    ],
+    "recall_ci95": [
+     0.295,
+     0.535
+    ],
+    "precision": 0.248,
+    "recall": 0.41,
+    "onset_mae_s": 0.071
+   },
+   "confirmed_tol1": {
+    "events": 101,
+    "tp": 29,
+    "precision_ci95": [
+     0.208,
+     0.382
+    ],
+    "recall_ci95": [
+     0.355,
+     0.598
+    ],
+    "precision": 0.287,
+    "recall": 0.475,
+    "onset_mae_s": 0.077
+   },
+   "retention_tol0": 0.694,
+   "rejection_tol0": 0.2,
+   "retention_tol1": 0.707,
+   "rejection_tol1": 0.2
+  },
+  "in_sample": {
+   "windows": 3,
+   "n_truth": 58,
+   "audio_tol0": {
+    "events": 46,
+    "tp": 27,
+    "precision_ci95": [
+     0.443,
+     0.717
+    ],
+    "recall_ci95": [
+     0.343,
+     0.592
+    ],
+    "precision": 0.587,
+    "recall": 0.466,
+    "onset_mae_s": 0.087
+   },
+   "audio_tol1": {
+    "events": 46,
+    "tp": 29,
+    "precision_ci95": [
+     0.486,
+     0.755
+    ],
+    "recall_ci95": [
+     0.375,
+     0.625
+    ],
+    "precision": 0.63,
+    "recall": 0.5,
+    "onset_mae_s": 0.085
+   },
+   "confirmed_tol0": {
+    "events": 31,
+    "tp": 19,
+    "precision_ci95": [
+     0.438,
+     0.763
+    ],
+    "recall_ci95": [
+     0.221,
+     0.456
+    ],
+    "precision": 0.613,
+    "recall": 0.328,
+    "onset_mae_s": 0.094
+   },
+   "confirmed_tol1": {
+    "events": 31,
+    "tp": 20,
+    "precision_ci95": [
+     0.469,
+     0.789
+    ],
+    "recall_ci95": [
+     0.236,
+     0.473
+    ],
+    "precision": 0.645,
+    "recall": 0.345,
+    "onset_mae_s": 0.091
+   },
+   "retention_tol0": 0.704,
+   "rejection_tol0": 0.368,
+   "retention_tol1": 0.69,
+   "rejection_tol1": 0.353
+  },
+  "held_out_windows": [
+   {
+    "window": "ho_left_454",
+    "n_truth": 26,
+    "audio_tol0": {
+     "events": 44,
+     "tp": 12,
+     "truth": 26
+    },
+    "confirmed_tol0": {
+     "events": 38,
+     "tp": 8,
+     "truth": 26
+    },
+    "audio_tol1": {
+     "events": 44,
+     "tp": 15,
+     "truth": 26
+    },
+    "confirmed_tol1": {
+     "events": 38,
+     "tp": 11,
+     "truth": 26
+    }
+   },
+   {
+    "window": "ho_mel_642",
+    "n_truth": 14,
+    "audio_tol0": {
+     "events": 14,
+     "tp": 9,
+     "truth": 14
+    },
+    "confirmed_tol0": {
+     "events": 12,
+     "tp": 7,
+     "truth": 14
+    },
+    "audio_tol1": {
+     "events": 14,
+     "tp": 9,
+     "truth": 14
+    },
+    "confirmed_tol1": {
+     "events": 12,
+     "tp": 7,
+     "truth": 14
+    }
+   },
+   {
+    "window": "ho_left_769",
+    "n_truth": 4,
+    "audio_tol0": {
+     "events": 29,
+     "tp": 4,
+     "truth": 4
+    },
+    "confirmed_tol0": {
+     "events": 23,
+     "tp": 3,
+     "truth": 4
+    },
+    "audio_tol1": {
+     "events": 29,
+     "tp": 4,
+     "truth": 4
+    },
+    "confirmed_tol1": {
+     "events": 23,
+     "tp": 3,
+     "truth": 4
+    }
+   },
+   {
+    "window": "ho_mel_858",
+    "n_truth": 2,
+    "audio_tol0": {
+     "events": 16,
+     "tp": 0,
+     "truth": 2
+    },
+    "confirmed_tol0": {
+     "events": 10,
+     "tp": 0,
+     "truth": 2
+    },
+    "audio_tol1": {
+     "events": 16,
+     "tp": 0,
+     "truth": 2
+    },
+    "confirmed_tol1": {
+     "events": 10,
+     "tp": 0,
+     "truth": 2
+    }
+   },
+   {
+    "window": "ho_left_1020",
+    "n_truth": 15,
+    "audio_tol0": {
+     "events": 28,
+     "tp": 11,
+     "truth": 15
+    },
+    "confirmed_tol0": {
+     "events": 18,
+     "tp": 7,
+     "truth": 15
+    },
+    "audio_tol1": {
+     "events": 28,
+     "tp": 13,
+     "truth": 15
+    },
+    "confirmed_tol1": {
+     "events": 18,
+     "tp": 8,
+     "truth": 15
+    }
+   }
+  ]
+ },
+ "onset30_auto": {
+  "held_out": {
+   "windows": 5,
+   "n_truth": 61,
+   "audio_tol0": {
+    "events": 131,
+    "tp": 36,
+    "precision_ci95": [
+     0.206,
+     0.357
+    ],
+    "recall_ci95": [
+     0.465,
+     0.705
+    ],
+    "precision": 0.275,
+    "recall": 0.59,
+    "onset_mae_s": 0.081
+   },
+   "audio_tol1": {
+    "events": 131,
+    "tp": 41,
+    "precision_ci95": [
+     0.24,
+     0.397
+    ],
+    "recall_ci95": [
+     0.547,
+     0.777
+    ],
+    "precision": 0.313,
+    "recall": 0.672,
+    "onset_mae_s": 0.083
+   },
+   "confirmed_tol0": {
+    "events": 97,
+    "tp": 23,
+    "precision_ci95": [
+     0.164,
+     0.331
+    ],
+    "recall_ci95": [
+     0.266,
+     0.503
+    ],
+    "precision": 0.237,
+    "recall": 0.377,
+    "onset_mae_s": 0.073
+   },
+   "confirmed_tol1": {
+    "events": 97,
+    "tp": 28,
+    "precision_ci95": [
+     0.208,
+     0.386
+    ],
+    "recall_ci95": [
+     0.34,
+     0.583
+    ],
+    "precision": 0.289,
+    "recall": 0.459,
+    "onset_mae_s": 0.078
+   },
+   "retention_tol0": 0.639,
+   "rejection_tol0": 0.221,
+   "retention_tol1": 0.683,
+   "rejection_tol1": 0.233
+  },
+  "in_sample": {
+   "windows": 3,
+   "n_truth": 58,
+   "audio_tol0": {
+    "events": 46,
+    "tp": 27,
+    "precision_ci95": [
+     0.443,
+     0.717
+    ],
+    "recall_ci95": [
+     0.343,
+     0.592
+    ],
+    "precision": 0.587,
+    "recall": 0.466,
+    "onset_mae_s": 0.087
+   },
+   "audio_tol1": {
+    "events": 46,
+    "tp": 29,
+    "precision_ci95": [
+     0.486,
+     0.755
+    ],
+    "recall_ci95": [
+     0.375,
+     0.625
+    ],
+    "precision": 0.63,
+    "recall": 0.5,
+    "onset_mae_s": 0.085
+   },
+   "confirmed_tol0": {
+    "events": 32,
+    "tp": 21,
+    "precision_ci95": [
+     0.483,
+     0.796
+    ],
+    "recall_ci95": [
+     0.251,
+     0.491
+    ],
+    "precision": 0.656,
+    "recall": 0.362,
+    "onset_mae_s": 0.096
+   },
+   "confirmed_tol1": {
+    "events": 32,
+    "tp": 22,
+    "precision_ci95": [
+     0.514,
+     0.82
+    ],
+    "recall_ci95": [
+     0.266,
+     0.508
+    ],
+    "precision": 0.688,
+    "recall": 0.379,
+    "onset_mae_s": 0.094
+   },
+   "retention_tol0": 0.778,
+   "rejection_tol0": 0.421,
+   "retention_tol1": 0.759,
+   "rejection_tol1": 0.412
+  },
+  "held_out_windows": [
+   {
+    "window": "ho_left_454",
+    "n_truth": 26,
+    "audio_tol0": {
+     "events": 44,
+     "tp": 12,
+     "truth": 26
+    },
+    "confirmed_tol0": {
+     "events": 35,
+     "tp": 7,
+     "truth": 26
+    },
+    "audio_tol1": {
+     "events": 44,
+     "tp": 15,
+     "truth": 26
+    },
+    "confirmed_tol1": {
+     "events": 35,
+     "tp": 10,
+     "truth": 26
+    }
+   },
+   {
+    "window": "ho_mel_642",
+    "n_truth": 14,
+    "audio_tol0": {
+     "events": 14,
+     "tp": 9,
+     "truth": 14
+    },
+    "confirmed_tol0": {
+     "events": 12,
+     "tp": 7,
+     "truth": 14
+    },
+    "audio_tol1": {
+     "events": 14,
+     "tp": 9,
+     "truth": 14
+    },
+    "confirmed_tol1": {
+     "events": 12,
+     "tp": 7,
+     "truth": 14
+    }
+   },
+   {
+    "window": "ho_left_769",
+    "n_truth": 4,
+    "audio_tol0": {
+     "events": 29,
+     "tp": 4,
+     "truth": 4
+    },
+    "confirmed_tol0": {
+     "events": 23,
+     "tp": 3,
+     "truth": 4
+    },
+    "audio_tol1": {
+     "events": 29,
+     "tp": 4,
+     "truth": 4
+    },
+    "confirmed_tol1": {
+     "events": 23,
+     "tp": 3,
+     "truth": 4
+    }
+   },
+   {
+    "window": "ho_mel_858",
+    "n_truth": 2,
+    "audio_tol0": {
+     "events": 16,
+     "tp": 0,
+     "truth": 2
+    },
+    "confirmed_tol0": {
+     "events": 11,
+     "tp": 0,
+     "truth": 2
+    },
+    "audio_tol1": {
+     "events": 16,
+     "tp": 0,
+     "truth": 2
+    },
+    "confirmed_tol1": {
+     "events": 11,
+     "tp": 0,
+     "truth": 2
+    }
+   },
+   {
+    "window": "ho_left_1020",
+    "n_truth": 15,
+    "audio_tol0": {
+     "events": 28,
+     "tp": 11,
+     "truth": 15
+    },
+    "confirmed_tol0": {
+     "events": 16,
+     "tp": 6,
+     "truth": 15
+    },
+    "audio_tol1": {
+     "events": 28,
+     "tp": 13,
+     "truth": 15
+    },
+    "confirmed_tol1": {
+     "events": 16,
+     "tp": 8,
+     "truth": 15
+    }
+   }
+  ]
+ },
+ "press30_geo": {
+  "held_out": {
+   "windows": 5,
+   "n_truth": 61,
+   "audio_tol0": {
+    "events": 131,
+    "tp": 36,
+    "precision_ci95": [
+     0.206,
+     0.357
+    ],
+    "recall_ci95": [
+     0.465,
+     0.705
+    ],
+    "precision": 0.275,
+    "recall": 0.59,
+    "onset_mae_s": 0.081
+   },
+   "audio_tol1": {
+    "events": 131,
+    "tp": 41,
+    "precision_ci95": [
+     0.24,
+     0.397
+    ],
+    "recall_ci95": [
+     0.547,
+     0.777
+    ],
+    "precision": 0.313,
+    "recall": 0.672,
+    "onset_mae_s": 0.083
+   },
+   "confirmed_tol0": {
+    "events": 13,
+    "tp": 4,
+    "precision_ci95": [
+     0.127,
+     0.576
+    ],
+    "recall_ci95": [
+     0.026,
+     0.157
+    ],
+    "precision": 0.308,
+    "recall": 0.066,
+    "onset_mae_s": 0.102
+   },
+   "confirmed_tol1": {
+    "events": 13,
+    "tp": 6,
+    "precision_ci95": [
+     0.232,
+     0.709
+    ],
+    "recall_ci95": [
+     0.046,
+     0.198
+    ],
+    "precision": 0.462,
+    "recall": 0.098,
+    "onset_mae_s": 0.118
+   },
+   "retention_tol0": 0.111,
+   "rejection_tol0": 0.905,
+   "retention_tol1": 0.146,
+   "rejection_tol1": 0.922
+  },
+  "in_sample": {
+   "windows": 3,
+   "n_truth": 58,
+   "audio_tol0": {
+    "events": 46,
+    "tp": 27,
+    "precision_ci95": [
+     0.443,
+     0.717
+    ],
+    "recall_ci95": [
+     0.343,
+     0.592
+    ],
+    "precision": 0.587,
+    "recall": 0.466,
+    "onset_mae_s": 0.087
+   },
+   "audio_tol1": {
+    "events": 46,
+    "tp": 29,
+    "precision_ci95": [
+     0.486,
+     0.755
+    ],
+    "recall_ci95": [
+     0.375,
+     0.625
+    ],
+    "precision": 0.63,
+    "recall": 0.5,
+    "onset_mae_s": 0.085
+   },
+   "confirmed_tol0": {
+    "events": 4,
+    "tp": 4,
+    "precision_ci95": [
+     0.51,
+     1.0
+    ],
+    "recall_ci95": [
+     0.027,
+     0.164
+    ],
+    "precision": 1.0,
+    "recall": 0.069,
+    "onset_mae_s": 0.105
+   },
+   "confirmed_tol1": {
+    "events": 4,
+    "tp": 4,
+    "precision_ci95": [
+     0.51,
+     1.0
+    ],
+    "recall_ci95": [
+     0.027,
+     0.164
+    ],
+    "precision": 1.0,
+    "recall": 0.069,
+    "onset_mae_s": 0.105
+   },
+   "retention_tol0": 0.148,
+   "rejection_tol0": 1.0,
+   "retention_tol1": 0.138,
+   "rejection_tol1": 1.0
+  },
+  "held_out_windows": [
+   {
+    "window": "ho_left_454",
+    "n_truth": 26,
+    "audio_tol0": {
+     "events": 44,
+     "tp": 12,
+     "truth": 26
+    },
+    "confirmed_tol0": {
+     "events": 4,
+     "tp": 0,
+     "truth": 26
+    },
+    "audio_tol1": {
+     "events": 44,
+     "tp": 15,
+     "truth": 26
+    },
+    "confirmed_tol1": {
+     "events": 4,
+     "tp": 1,
+     "truth": 26
+    }
+   },
+   {
+    "window": "ho_mel_642",
+    "n_truth": 14,
+    "audio_tol0": {
+     "events": 14,
+     "tp": 9,
+     "truth": 14
+    },
+    "confirmed_tol0": {
+     "events": 1,
+     "tp": 1,
+     "truth": 14
+    },
+    "audio_tol1": {
+     "events": 14,
+     "tp": 9,
+     "truth": 14
+    },
+    "confirmed_tol1": {
+     "events": 1,
+     "tp": 1,
+     "truth": 14
+    }
+   },
+   {
+    "window": "ho_left_769",
+    "n_truth": 4,
+    "audio_tol0": {
+     "events": 29,
+     "tp": 4,
+     "truth": 4
+    },
+    "confirmed_tol0": {
+     "events": 3,
+     "tp": 2,
+     "truth": 4
+    },
+    "audio_tol1": {
+     "events": 29,
+     "tp": 4,
+     "truth": 4
+    },
+    "confirmed_tol1": {
+     "events": 3,
+     "tp": 2,
+     "truth": 4
+    }
+   },
+   {
+    "window": "ho_mel_858",
+    "n_truth": 2,
+    "audio_tol0": {
+     "events": 16,
+     "tp": 0,
+     "truth": 2
+    },
+    "confirmed_tol0": {
+     "events": 3,
+     "tp": 0,
+     "truth": 2
+    },
+    "audio_tol1": {
+     "events": 16,
+     "tp": 0,
+     "truth": 2
+    },
+    "confirmed_tol1": {
+     "events": 3,
+     "tp": 0,
+     "truth": 2
+    }
+   },
+   {
+    "window": "ho_left_1020",
+    "n_truth": 15,
+    "audio_tol0": {
+     "events": 28,
+     "tp": 11,
+     "truth": 15
+    },
+    "confirmed_tol0": {
+     "events": 2,
+     "tp": 1,
+     "truth": 15
+    },
+    "audio_tol1": {
+     "events": 28,
+     "tp": 13,
+     "truth": 15
+    },
+    "confirmed_tol1": {
+     "events": 2,
+     "tp": 2,
+     "truth": 15
+    }
+   }
+  ]
+ },
+ "hands30_geo": {
+  "held_out": {
+   "windows": 5,
+   "n_truth": 61,
+   "audio_tol0": {
+    "events": 131,
+    "tp": 36,
+    "precision_ci95": [
+     0.206,
+     0.357
+    ],
+    "recall_ci95": [
+     0.465,
+     0.705
+    ],
+    "precision": 0.275,
+    "recall": 0.59,
+    "onset_mae_s": 0.081
+   },
+   "audio_tol1": {
+    "events": 131,
+    "tp": 41,
+    "precision_ci95": [
+     0.24,
+     0.397
+    ],
+    "recall_ci95": [
+     0.547,
+     0.777
+    ],
+    "precision": 0.313,
+    "recall": 0.672,
+    "onset_mae_s": 0.083
+   },
+   "confirmed_tol0": {
+    "events": 95,
+    "tp": 29,
+    "precision_ci95": [
+     0.222,
+     0.404
+    ],
+    "recall_ci95": [
+     0.355,
+     0.598
+    ],
+    "precision": 0.305,
+    "recall": 0.475,
+    "onset_mae_s": 0.076
+   },
+   "confirmed_tol1": {
+    "events": 95,
+    "tp": 35,
+    "precision_ci95": [
+     0.278,
+     0.469
+    ],
+    "recall_ci95": [
+     0.449,
+     0.69
+    ],
+    "precision": 0.368,
+    "recall": 0.574,
+    "onset_mae_s": 0.082
+   },
+   "retention_tol0": 0.806,
+   "rejection_tol0": 0.305,
+   "retention_tol1": 0.854,
+   "rejection_tol1": 0.333
+  },
+  "in_sample": {
+   "windows": 3,
+   "n_truth": 58,
+   "audio_tol0": {
+    "events": 46,
+    "tp": 27,
+    "precision_ci95": [
+     0.443,
+     0.717
+    ],
+    "recall_ci95": [
+     0.343,
+     0.592
+    ],
+    "precision": 0.587,
+    "recall": 0.466,
+    "onset_mae_s": 0.087
+   },
+   "audio_tol1": {
+    "events": 46,
+    "tp": 29,
+    "precision_ci95": [
+     0.486,
+     0.755
+    ],
+    "recall_ci95": [
+     0.375,
+     0.625
+    ],
+    "precision": 0.63,
+    "recall": 0.5,
+    "onset_mae_s": 0.085
+   },
+   "confirmed_tol0": {
+    "events": 31,
+    "tp": 25,
+    "precision_ci95": [
+     0.637,
+     0.908
+    ],
+    "recall_ci95": [
+     0.312,
+     0.559
+    ],
+    "precision": 0.806,
+    "recall": 0.431,
+    "onset_mae_s": 0.085
+   },
+   "confirmed_tol1": {
+    "events": 31,
+    "tp": 27,
+    "precision_ci95": [
+     0.711,
+     0.949
+    ],
+    "recall_ci95": [
+     0.343,
+     0.592
+    ],
+    "precision": 0.871,
+    "recall": 0.466,
+    "onset_mae_s": 0.084
+   },
+   "retention_tol0": 0.926,
+   "rejection_tol0": 0.684,
+   "retention_tol1": 0.931,
+   "rejection_tol1": 0.765
+  },
+  "held_out_windows": [
+   {
+    "window": "ho_left_454",
+    "n_truth": 26,
+    "audio_tol0": {
+     "events": 44,
+     "tp": 12,
+     "truth": 26
+    },
+    "confirmed_tol0": {
+     "events": 34,
+     "tp": 10,
+     "truth": 26
+    },
+    "audio_tol1": {
+     "events": 44,
+     "tp": 15,
+     "truth": 26
+    },
+    "confirmed_tol1": {
+     "events": 34,
+     "tp": 13,
+     "truth": 26
+    }
+   },
+   {
+    "window": "ho_mel_642",
+    "n_truth": 14,
+    "audio_tol0": {
+     "events": 14,
+     "tp": 9,
+     "truth": 14
+    },
+    "confirmed_tol0": {
+     "events": 13,
+     "tp": 8,
+     "truth": 14
+    },
+    "audio_tol1": {
+     "events": 14,
+     "tp": 9,
+     "truth": 14
+    },
+    "confirmed_tol1": {
+     "events": 13,
+     "tp": 8,
+     "truth": 14
+    }
+   },
+   {
+    "window": "ho_left_769",
+    "n_truth": 4,
+    "audio_tol0": {
+     "events": 29,
+     "tp": 4,
+     "truth": 4
+    },
+    "confirmed_tol0": {
+     "events": 29,
+     "tp": 4,
+     "truth": 4
+    },
+    "audio_tol1": {
+     "events": 29,
+     "tp": 4,
+     "truth": 4
+    },
+    "confirmed_tol1": {
+     "events": 29,
+     "tp": 4,
+     "truth": 4
+    }
+   },
+   {
+    "window": "ho_mel_858",
+    "n_truth": 2,
+    "audio_tol0": {
+     "events": 16,
+     "tp": 0,
+     "truth": 2
+    },
+    "confirmed_tol0": {
+     "events": 0,
+     "tp": 0,
+     "truth": 2
+    },
+    "audio_tol1": {
+     "events": 16,
+     "tp": 0,
+     "truth": 2
+    },
+    "confirmed_tol1": {
+     "events": 0,
+     "tp": 0,
+     "truth": 2
+    }
+   },
+   {
+    "window": "ho_left_1020",
+    "n_truth": 15,
+    "audio_tol0": {
+     "events": 28,
+     "tp": 11,
+     "truth": 15
+    },
+    "confirmed_tol0": {
+     "events": 19,
+     "tp": 7,
+     "truth": 15
+    },
+    "audio_tol1": {
+     "events": 28,
+     "tp": 13,
+     "truth": 15
+    },
+    "confirmed_tol1": {
+     "events": 19,
+     "tp": 10,
+     "truth": 15
+    }
+   }
+  ]
+ },
+ "hands30_auto": {
+  "held_out": {
+   "windows": 5,
+   "n_truth": 61,
+   "audio_tol0": {
+    "events": 131,
+    "tp": 36,
+    "precision_ci95": [
+     0.206,
+     0.357
+    ],
+    "recall_ci95": [
+     0.465,
+     0.705
+    ],
+    "precision": 0.275,
+    "recall": 0.59,
+    "onset_mae_s": 0.081
+   },
+   "audio_tol1": {
+    "events": 131,
+    "tp": 41,
+    "precision_ci95": [
+     0.24,
+     0.397
+    ],
+    "recall_ci95": [
+     0.547,
+     0.777
+    ],
+    "precision": 0.313,
+    "recall": 0.672,
+    "onset_mae_s": 0.083
+   },
+   "confirmed_tol0": {
+    "events": 91,
+    "tp": 30,
+    "precision_ci95": [
+     0.242,
+     0.431
+    ],
+    "recall_ci95": [
+     0.371,
+     0.614
+    ],
+    "precision": 0.33,
+    "recall": 0.492,
+    "onset_mae_s": 0.076
+   },
+   "confirmed_tol1": {
+    "events": 91,
+    "tp": 36,
+    "precision_ci95": [
+     0.301,
+     0.498
+    ],
+    "recall_ci95": [
+     0.465,
+     0.705
+    ],
+    "precision": 0.396,
+    "recall": 0.59,
+    "onset_mae_s": 0.082
+   },
+   "retention_tol0": 0.833,
+   "rejection_tol0": 0.358,
+   "retention_tol1": 0.878,
+   "rejection_tol1": 0.389
+  },
+  "in_sample": {
+   "windows": 3,
+   "n_truth": 58,
+   "audio_tol0": {
+    "events": 46,
+    "tp": 27,
+    "precision_ci95": [
+     0.443,
+     0.717
+    ],
+    "recall_ci95": [
+     0.343,
+     0.592
+    ],
+    "precision": 0.587,
+    "recall": 0.466,
+    "onset_mae_s": 0.087
+   },
+   "audio_tol1": {
+    "events": 46,
+    "tp": 29,
+    "precision_ci95": [
+     0.486,
+     0.755
+    ],
+    "recall_ci95": [
+     0.375,
+     0.625
+    ],
+    "precision": 0.63,
+    "recall": 0.5,
+    "onset_mae_s": 0.085
+   },
+   "confirmed_tol0": {
+    "events": 31,
+    "tp": 25,
+    "precision_ci95": [
+     0.637,
+     0.908
+    ],
+    "recall_ci95": [
+     0.312,
+     0.559
+    ],
+    "precision": 0.806,
+    "recall": 0.431,
+    "onset_mae_s": 0.085
+   },
+   "confirmed_tol1": {
+    "events": 31,
+    "tp": 27,
+    "precision_ci95": [
+     0.711,
+     0.949
+    ],
+    "recall_ci95": [
+     0.343,
+     0.592
+    ],
+    "precision": 0.871,
+    "recall": 0.466,
+    "onset_mae_s": 0.084
+   },
+   "retention_tol0": 0.926,
+   "rejection_tol0": 0.684,
+   "retention_tol1": 0.931,
+   "rejection_tol1": 0.765
+  },
+  "held_out_windows": [
+   {
+    "window": "ho_left_454",
+    "n_truth": 26,
+    "audio_tol0": {
+     "events": 44,
+     "tp": 12,
+     "truth": 26
+    },
+    "confirmed_tol0": {
+     "events": 34,
+     "tp": 11,
+     "truth": 26
+    },
+    "audio_tol1": {
+     "events": 44,
+     "tp": 15,
+     "truth": 26
+    },
+    "confirmed_tol1": {
+     "events": 34,
+     "tp": 14,
+     "truth": 26
+    }
+   },
+   {
+    "window": "ho_mel_642",
+    "n_truth": 14,
+    "audio_tol0": {
+     "events": 14,
+     "tp": 9,
+     "truth": 14
+    },
+    "confirmed_tol0": {
+     "events": 13,
+     "tp": 8,
+     "truth": 14
+    },
+    "audio_tol1": {
+     "events": 14,
+     "tp": 9,
+     "truth": 14
+    },
+    "confirmed_tol1": {
+     "events": 13,
+     "tp": 8,
+     "truth": 14
+    }
+   },
+   {
+    "window": "ho_left_769",
+    "n_truth": 4,
+    "audio_tol0": {
+     "events": 29,
+     "tp": 4,
+     "truth": 4
+    },
+    "confirmed_tol0": {
+     "events": 25,
+     "tp": 4,
+     "truth": 4
+    },
+    "audio_tol1": {
+     "events": 29,
+     "tp": 4,
+     "truth": 4
+    },
+    "confirmed_tol1": {
+     "events": 25,
+     "tp": 4,
+     "truth": 4
+    }
+   },
+   {
+    "window": "ho_mel_858",
+    "n_truth": 2,
+    "audio_tol0": {
+     "events": 16,
+     "tp": 0,
+     "truth": 2
+    },
+    "confirmed_tol0": {
+     "events": 0,
+     "tp": 0,
+     "truth": 2
+    },
+    "audio_tol1": {
+     "events": 16,
+     "tp": 0,
+     "truth": 2
+    },
+    "confirmed_tol1": {
+     "events": 0,
+     "tp": 0,
+     "truth": 2
+    }
+   },
+   {
+    "window": "ho_left_1020",
+    "n_truth": 15,
+    "audio_tol0": {
+     "events": 28,
+     "tp": 11,
+     "truth": 15
+    },
+    "confirmed_tol0": {
+     "events": 19,
+     "tp": 7,
+     "truth": 15
+    },
+    "audio_tol1": {
+     "events": 28,
+     "tp": 13,
+     "truth": 15
+    },
+    "confirmed_tol1": {
+     "events": 19,
+     "tp": 10,
+     "truth": 15
+    }
+   }
+  ]
+ }
+}

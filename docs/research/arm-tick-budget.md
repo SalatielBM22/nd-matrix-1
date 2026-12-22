@@ -34,7 +34,7 @@ Tags follow `.agents/rules/provenance-in-code.md`. Every count below is a counte
 | I2C0 | 245,846 (301 distinct; 1,466,406 with a blank EEPROM) | `ICPSC = 2`, `ICCLKL = ICCLKH = 5`: with a 24 MHz module input the bus runs at 24 / 3 / 22 = 364 kHz, a fast mode figure. The same ratios on a 114 MHz `SYSCLK4` would give 1.7 MHz, so the I2C block says nothing about the core clock; it fits the 24 MHz input |
 | SPI0, SPI1 | 29 and 1,792 | stores to the SPI format and data registers; the format routine builds the prescale by dividing the constant 228,000,000 by the requested rate |
 | UART2 | 10 | `IER`, `LCR = 3`; **no divisor write** (`DLL` or `DLH`) in a boot, so the MIDI baud divisor is not stored on this path and gives no clock either |
-| SYSCFG0 `0x01C14000` | 33 | unlock keys and `CFGCHIP2` (`+0x184`) ending in `0x4B42`: low nibble 2 is, by the AM1808 field table recalled from memory and not re-read (ASSUMED), `USB0REFFREQ` = 24 MHz, a second place where the firmware writes that reference |
+| SYSCFG0 `0x01C14000` | 33 | unlock keys and `CFGCHIP2` (`+0x184`) ending in `0x4B42`: low nibble 2 is `USB0REF_FREQ` = 24 MHz (AM17x TRM table 10-47, checked 2026-12-21, D460), with bit 11 taking the reference from `AUXCLK` |
 
 Static check (`arm-tick-census scan`, [clock scan](data/arm-tick-clock-scan-v168.txt)): the PLL0 base literal occurs twice in bank 0 and once in bank 1; all three users were read: the `RSTYPE` read and two software-reset routines (reset-reason words into `0x8001FFF4`, the key `0x5A69` into `RSCTRL`, then `SWRST` cleared and a spin). Bank 1 is a second image with the same board support code and the same two clock integers.
 
