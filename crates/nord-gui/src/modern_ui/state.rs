@@ -183,6 +183,8 @@ pub struct ModernUiState {
     pub synth_view: [super::synth_view::SynthView; 2],
     /// Organ and Piano bay values of layer B (layer A lives in the panel and Modern UI state).
     pub organ_view_b: super::layer_views::OrganView,
+    /// The B / C views before the last preset, for an Undo of it (`preset_undo.rs`).
+    pub views_before_preset: Option<super::preset_undo::ViewsBefore>,
     pub piano_view_b: super::layer_views::PianoView,
 
     // Synth Env / LFO / Arp extras
@@ -246,6 +248,8 @@ pub struct ModernUiState {
     pub extra_bank_paths: Vec<String>,
     /// Whether saved `.ns4b` banks auto-load on startup (toggled in Settings -> Library).
     pub auto_load_banks: bool,
+    /// Set by the desktop app only; `None` hides the update section (the plugin).
+    pub updater: Option<crate::update::Updater>,
     /// Last loaded archive program entry path (restored on next launch instead of default A:11).
     pub last_program_entry: Option<String>,
 
@@ -302,6 +306,7 @@ impl ModernUiState {
             kb: super::zones::LayerKb::default(),
             synth_view: [super::synth_view::SynthView::default(); 2],
             organ_view_b: super::layer_views::OrganView::default(),
+            views_before_preset: None,
             piano_view_b: super::layer_views::PianoView::default(),
             arp_steps: [
                 true, false, true, false, true, true, false, true, true, false, true, false, true,
@@ -354,6 +359,7 @@ impl ModernUiState {
             bank_path_input: String::new(),
             extra_bank_paths: Vec::new(),
             auto_load_banks: true,
+            updater: None,
             last_program_entry: None,
             toast: None,
             pending_pick: None,

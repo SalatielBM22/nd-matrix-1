@@ -23,6 +23,7 @@ pub const CAPACITY: usize = 64;
 /// A value the audio thread is done with.
 pub enum Garbage {
     Program(Box<ProgramDecoded>),
+    Preset(Box<nord_core::cbin::SectionPreset>),
     Piano(Option<Arc<NpnoSound>>),
     Synth(Option<Arc<SynthSampleSound>>),
 }

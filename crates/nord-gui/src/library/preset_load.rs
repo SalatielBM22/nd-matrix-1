@@ -84,6 +84,7 @@ impl BackupLibraryState {
             preset: Box::new(preset.clone()),
             single,
         }));
+        panel.seal_preset_undo(audio.edit_count());
         self.schedule_preset_sounds(&preset, single, &refs);
         let name = crate::panel::bay_program::catalog::display_name(entry);
         self.error_message = None;
@@ -115,7 +116,7 @@ impl BackupLibraryState {
                 }
                 for (slot_b, entry) in jobs {
                     if let Some(e) = entry {
-                        self.schedule_piano_entry(e, slot_b, false);
+                        self.schedule_preset_piano(e, slot_b);
                     }
                 }
             }

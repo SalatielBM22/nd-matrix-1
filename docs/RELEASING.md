@@ -5,6 +5,8 @@ How to cut `vX.Y.Z`. The pipeline is `.github/workflows/release.yml`; packaging 
 
 ## What a release contains
 
+The desktop app updates itself from these assets ([app-updater](specs/app-updater.md)): renaming the `-setup.exe`, `.pkg`, `.AppImage` or `SHA256SUMS.txt` breaks updates for installed copies.
+
 Each platform ships a portable archive plus native OS installers (all with `.sha256` sidecars and a combined `SHA256SUMS.txt` on the release page):
 
 | Platform | Runner | Target triple | Artifacts |
