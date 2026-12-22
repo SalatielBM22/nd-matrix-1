@@ -100,10 +100,13 @@ Default renders of the parent of `566e3529` against `566e3529`: 5 of 384 program
 | Vintage Vox J3 | LLE | - | -12.7 | -0.323 |
 | | wet | 4.37 | -23.2 | +0.588 |
 | | dry | 9.88 | -104.8 | +1.000 |
+| Farfisa II | LLE | - | -18.7 | +1.000 |
+| | wet | 7.86 | -17.4 | +1.000 |
+| | dry | 14.27 | -106.4 | +1.000 |
 
-- On both programs the render with effects is closer to the LLE than the dry one, in colour, tail and width.
+- On all three programs the render with effects is closer to the LLE than the dry one, in colour, tail and width.
 - `--fx-reverb 3` gives the same host audio as `off` (equal host digests): under this routing the organ takes the ungated input and the program reverb never receives it ([lle-fx-routing](lle-fx-routing.md) s3). The LLE tail therefore comes from something else in the recalled program; which effect was not identified.
-- One note, organ programs only, routing partly ASSUMED, level not compared. This does not rank single effects and supports no default change.
+- One note, organ programs only so far, routing partly ASSUMED, level not compared. This does not rank single effects and supports no default change.
 
 ## 7. Proposal per switch
 
