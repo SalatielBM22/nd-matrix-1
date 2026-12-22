@@ -166,6 +166,11 @@ jobs:
       - name: Firmware-derived files only shrink (ratchet)
         run: uv run python tools/check_fw_derived.py
 
+      - name: Decision log and bean front matter are well formed (ratchet)
+        run: |
+          uv run python tools/check_decisions.py
+          uv run python tools/check_beans.py
+
       - name: No vendor photos tracked or embedded
         run: uv run python tools/check_no_vendor_photos.py
 

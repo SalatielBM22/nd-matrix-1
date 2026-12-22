@@ -2835,6 +2835,7 @@ name = "nord-plugin"
 version = "0.1.13"
 dependencies = [
  "crossbeam-channel",
+ "egui-baseview",
  "nih_plug",
  "nih_plug_egui",
  "nord-core",

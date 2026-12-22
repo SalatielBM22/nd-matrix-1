@@ -1,6 +1,6 @@
 ---
 # ns4-b3pg
-title: B3 presence gaps: reconcile ring DMA and processor 0x121E2B status
+title: "B3 presence gaps: reconcile ring DMA and processor 0x121E2B status"
 status: completed
 type: task
 priority: normal

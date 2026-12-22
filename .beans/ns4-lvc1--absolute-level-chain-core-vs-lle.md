@@ -19,7 +19,8 @@ Make the native core match the firmware and hardware absolute levels, with the L
 - [x] Stage table core against LLE ([absolute-level-chain](../docs/research/absolute-level-chain.md))
 - [x] Stage constants pinned by tests (`level_chain.rs`, `engine/tests_level_chain.rs`)
 - [x] Opt-in flag only if a stage is proven: none proven in the core (FX1 is LLE only), none added
-- [ ] Local: confirm 0.1513 on three programs and trace the 0.811 factor; hardware synth, organ and piano clips at a known fader
+- [x] Confirm the FX1 gain per program and trace the 0.811 factor (ns4-fx1g, D475)
+- [ ] Hardware synth, organ and piano clips at a known fader (OQ86)
 
 ## Out of Scope
 Default audio changes (D22 / D136 guard and owner approval).

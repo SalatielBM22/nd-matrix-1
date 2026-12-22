@@ -184,6 +184,50 @@ fn a_failed_read_is_not_cached_as_the_end_of_the_file() {
 }
 
 #[test]
+fn a_short_read_followed_by_an_error_is_not_cached() {
+    use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
+    #[derive(Debug)]
+    struct ShortThenGone(AtomicUsize, Vec<u8>);
+    impl ByteSource for ShortThenGone {
+        fn read_at(&self, buf: &mut [u8], off: u64) -> std::io::Result<usize> {
+            match self.0.fetch_add(1, SeqCst) {
+                0 => {
+                    buf[..4].copy_from_slice(&self.1[..4]);
+                    Ok(4)
+                }
+                1 => Err(std::io::Error::other("disk gone")),
+                _ => {
+                    let rest = self.1.get(off as usize..).unwrap_or(&[]);
+                    let n = rest.len().min(buf.len());
+                    buf[..n].copy_from_slice(&rest[..n]);
+                    Ok(n)
+                }
+            }
+        }
+    }
+    let lf = LibraryFlash::new(
+        ffs_image::SMP,
+        vec![],
+        Arc::new(ShortThenGone(Default::default(), vec![7; 16])),
+    );
+    assert_eq!(
+        lf.archive_byte(0),
+        Some(7),
+        "the bytes read before the error"
+    );
+    assert_eq!(
+        lf.io_errors(),
+        1,
+        "the failure after the partial data is counted"
+    );
+    assert_eq!(
+        lf.archive_byte(8),
+        Some(7),
+        "the retry reads the data, nothing stale is cached"
+    );
+}
+
+#[test]
 fn checked_arithmetic_skips_an_entry_whose_offsets_overflow() {
     let src = Mem(vec![0x50, 0x4B, 0x03, 0x04]);
     assert!(data_offset(&src, u64::MAX - 10).is_none());
