@@ -1116,8 +1116,19 @@ impl PianoLayer {
     fn spawn_release_sample(&mut self, note: u8, velocity: u8, amp: f32, gain: f32) {
         let effective_note =
             (i32::from(note) + i32::from(self.octave_shift.clamp(-2, 2)) * 12).clamp(0, 127) as u8;
+        // D1107, under the two opt-ins that play the firmware key-up record: its level and stroke.
+        let firmware = (self.firmware_key_up || self.firmware_slew)
+            .then(|| {
+                let snd = self.sound.as_ref()?;
+                let model = snd.firmware_level.as_ref()?;
+                let (record, q23) = model.key_up(effective_note, velocity, self.touch_curve())?;
+                snd.strokes.get(usize::from(record))?;
+                Some((usize::from(record), q23 as f32 / extra_voice::Q23_ONE))
+            })
+            .flatten();
         let Some((rel_idx, cents, st_sr, root, rel_start)) = self.sound.as_ref().and_then(|snd| {
             let (idx, c) = snd.select_stroke(effective_note, velocity, true)?;
+            let idx = firmware.map_or(idx, |(record, _)| record);
             let st = snd.strokes.get(idx)?;
             Some((idx, c, st.sample_rate, st.root_key, st.start_frame as f64))
         }) else {
@@ -1141,14 +1152,24 @@ impl PianoLayer {
         // Firmware key-up ratio on the engine path: the record gain is `F15` where the note's is
         // `level` (both times 0.21875), so the key-up amplitude is `F15` in note-amplitude units.
         let rel_scale = if self.firmware_key_up && !slewed && amp > 1e-6 {
-            (slew_voice::release_sample_level(velocity) / amp).min(8.0)
+            match firmware {
+                // The record level is absolute: not limited by the note's amplitude.
+                Some((_, level)) => level / amp,
+                None => (slew_voice::release_sample_level(velocity) / amp).min(8.0),
+            }
         } else {
             rel_scale
         };
         let (rel_scale, rel_slew) = if slewed {
             (
                 1.0,
-                slew_voice::SlewVoice::start_release_sample(velocity, self.sample_rate),
+                slew_voice::SlewVoice::start_release_sample(
+                    firmware.map_or_else(
+                        || slew_voice::release_sample_level(velocity),
+                        |(_, level)| level,
+                    ),
+                    self.sample_rate,
+                ),
             )
         } else {
             (rel_scale, slew_voice::SlewVoice::default())
