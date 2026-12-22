@@ -22,7 +22,6 @@ import synth_fm_oracle as fo
 import synth_fm_tables as ft
 import synth_stage_fm as sf
 
-DATA = Path(__file__).resolve().parents[1] / "docs" / "research" / "data"
 # The nine image words the stages read outside the pokes (local ORG core 2 image, found with the
 # listing interpreter): P block pointer, curve base, FIX scale, constants.
 IMAGE_WORDS = {
@@ -52,7 +51,7 @@ def f32(v: float) -> int:
 
 def memory(seed: int, table_type: int) -> dict[int, int]:
     """Pre-stage memory: pokes of the oracle driver plus the image words."""
-    table = ft.load_csv(DATA / "synth-fm-tables.csv")[table_type]
+    table = ft.load_tables()[table_type]
     pre = fo.random_pokes(seed, table, fo.wo_words(table_type))
     mem = {**IMAGE_WORDS, **pre}
     if seed in STRESS_SEEDS:

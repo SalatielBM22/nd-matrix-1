@@ -40,4 +40,3 @@ def test_window_words_cover_the_table_and_the_committed_p_words_exist() -> None:
     words = set(fo.window_words())
     assert set(range(ft.TABLE_LO, ft.TABLE_HI + 1)) <= words
     assert fo.wo_words(49), "synth-p-words.csv has the type 49 words"
-    assert (DATA / "synth-fm-tables.csv").exists()

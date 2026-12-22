@@ -1,7 +1,7 @@
 # OLED and menu text against the firmware's own strings
 
 - **Checked:** 2026-11-14
-- **Sources (local, never committed):** `target/fw_unpacked/bank0_CODE.bin` (OS v1.66 ARM0 image, load base `0xC0000000`, string offsets below are file offsets), `tools/ns4_oled_strings.py` (string runs, pointer tables, matcher), `tools/arm_display_probe.py` on the ARM harness (`tools/arm_steady.py`, `tools/arm_boot_full.py`, `unicorn` 2.1), `tools/arm_xref.py` (`literal`, `dis`, `mmio`). Prior notes: [arm-fw-emulation](arm-fw-emulation.md), [arm-organ-messages](arm-organ-messages.md) s9-10, [arm-edit-params.csv](arm-edit-params.csv). Derived data (our strings, the matching firmware wording and its offset, no other firmware bytes): [data/oled-strings-vs-firmware.csv](data/oled-strings-vs-firmware.csv).
+- **Sources (local, never committed):** `target/fw_unpacked/bank0_CODE.bin` (OS v1.66 ARM0 image, load base `0xC0000000`, string offsets below are file offsets), `tools/ns4_oled_strings.py` (string runs, pointer tables, matcher), `tools/arm_display_probe.py` on the ARM harness (`tools/arm_steady.py`, `tools/arm_boot_full.py`, `unicorn` 2.1), `tools/arm_xref.py` (`literal`, `dis`, `mmio`). Prior notes: [arm-fw-emulation](arm-fw-emulation.md), [arm-organ-messages](arm-organ-messages.md) s9-10, [arm-edit-params.csv](arm-edit-params.csv). Derived data (our strings, the matching firmware wording and its offset): `target/oled-strings-vs-firmware.csv` (not tracked, D128).
 - **Question:** the text our Program / Synth OLED, the menus and the type / category tables show was written from the manual and videos; the firmware holds the real strings. Which of ours match, which differ, which are absent, and can the ARM emulator render the real screens?
 
 Tags follow `.agents/rules/provenance-in-code.md`: **VERIFIED** = reproduced by the command shown, **EMPIRICAL** = measured, **ASSUMED** = reading.
@@ -41,7 +41,7 @@ Three groups that are **not** in the pool as text: the filter type names (`LP M`
 
 ## 3. Check of our text
 
-`python tools/ns4_oled_strings.py check target/fw_unpacked/bank0_CODE.bin --csv docs/research/data/oled-strings-vs-firmware.csv` takes every non-test string literal of `nord-panel/src` (menus, inventory), `nord-gui/src/panel` and `nord-plugin/src/fx_selectors.rs`, drops ids, paths and prose, and looks each up (exact, case, spacing, word-boundary affix, fixed words of a format string). Surfaces: `menu` (menu pages), `oled` (Program / Synth OLED composers, store, list, overlays), `table` (type, category, waveform, effect name tables), `gui` (hover text, widget captions) and `legend` (panel silkscreen, control inventory: these are printed on the panel, not on the screen, so a difference is not an error).
+`python tools/ns4_oled_strings.py check target/fw_unpacked/bank0_CODE.bin --csv target/oled-strings-vs-firmware.csv` takes every non-test string literal of `nord-panel/src` (menus, inventory), `nord-gui/src/panel` and `nord-plugin/src/fx_selectors.rs`, drops ids, paths and prose, and looks each up (exact, case, spacing, word-boundary affix, fixed words of a format string). Surfaces: `menu` (menu pages), `oled` (Program / Synth OLED composers, store, list, overlays), `table` (type, category, waveform, effect name tables), `gui` (hover text, widget captions) and `legend` (panel silkscreen, control inventory: these are printed on the panel, not on the screen, so a difference is not an error).
 
 Distinct literals per surface, after the fixes of section 4:
 
