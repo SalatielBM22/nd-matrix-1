@@ -7,11 +7,15 @@
 //! swell and every switch change only between render calls.
 
 use super::block::MIN_PARALLEL_FRAMES;
+use super::pedals::apply_organ_swell;
 use super::*;
 use crate::synth_morph::SynthMorphSet;
 
 /// Jobs of one range.
 pub(super) const GEN_JOBS: usize = 6;
+
+// A synth job records its clock resets as one bit per frame of a `u64`.
+const _: () = assert!(BLOCK_MAX <= u64::BITS as usize);
 
 /// What the control work of the three Synth layers reads.
 #[derive(Debug, Clone, Copy)]
@@ -106,12 +110,7 @@ impl GenJob<'_> {
                     *x = a.render_frame();
                     // Organ B takes A's tonewheel waveforms while their phases are bit-identical.
                     *y = b.render_frame_sharing(Some(a.wheel_cache()));
-                    for (frame, gain) in [x, y].into_iter().zip(swell) {
-                        if gain != 1.0 {
-                            frame[0] *= gain;
-                            frame[1] *= gain;
-                        }
-                    }
+                    apply_organ_swell([x, y], swell);
                 }
             }
             Self::Piano { layer, io } => {
@@ -147,8 +146,9 @@ impl Stage4Engine {
     /// The generate stage of `frames` frames (at most [`BLOCK_MAX`]) into the layer columns.
     pub(super) fn run_generate_stage(&mut self, frames: usize) {
         let mut resets = [0u64; 3];
-        // Taken out so the jobs can borrow the engine; moving the `Arc` costs nothing.
-        let pool = self.fx_pool.take();
+        // A second handle so the jobs can borrow the engine (a count, no allocation); the engine
+        // keeps its own, so a panicking job never leaves the workers to be joined here.
+        let pool = self.fx_pool.clone();
         match &pool {
             Some(pool) if frames >= MIN_PARALLEL_FRAMES => {
                 let mut slots = self.gen_jobs(frames, &mut resets).map(Some);
@@ -162,7 +162,6 @@ impl Stage4Engine {
                 .into_iter()
                 .for_each(GenJob::run),
         }
-        self.fx_pool = pool;
         self.advance_clocks(frames, resets.iter().fold(0, |all, r| all | r));
     }
 
