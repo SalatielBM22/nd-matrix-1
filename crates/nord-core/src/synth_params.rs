@@ -100,6 +100,11 @@ fn apply_oscillator(synth: &mut SynthLayer, dec: &SynthLayerDecoded) {
         .then(|| crate::synth::FmProgram::select(dec.osc_type, dec.osc_category, dec.wave_id))
         .flatten();
     set_osc_ctrl(synth, ctrl_norm, pulse_base_width(dec));
+    let pure_pulse = dec.osc_mode == SynthOscMode::Analog
+        && dec.waveform == VaWaveform::Pulse
+        && dec.osc_category == 0
+        && (3..=5).contains(&dec.osc_wave);
+    synth.pure_pulse_width = pure_pulse.then(|| pulse_base_width(dec));
     synth.wavetable_index = dec.wave_id % (NUM_WAVETABLES as u8);
     synth.pitch_cents = f32::from(dec.pitch_fine_cents) + 100.0 * f32::from(dec.pitch_coarse_semi);
 }

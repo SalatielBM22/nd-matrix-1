@@ -6,7 +6,8 @@
 //! block (even wire words to FX core 1, odd to FX core 2, as the receive descriptors say), and
 //! FX core 2's output goes to the FX core 1 strip words it addresses. The host is FX core 1 alone.
 //! The SY frame goes to the three synth cores before their passes ([`sy`], D1106), and the SMP's
-//! transmit units into both FX cores ([`smp`]).
+//! transmit units into both FX cores ([`smp`]). Opt-in on top ([`Plan::sy_pitch`]): the voice
+//! cores' pitch words go to the SY ([`sy_pitch`]).
 //!
 //! * VERIFIED (descriptors of the images): buffer addresses, word order, the split over the two FX
 //!   cores. VERIFIED (`oq36-pno-fx-transfer.md`): PNO core 1 writes into PNO core 2's buffers
@@ -20,6 +21,7 @@ mod levels;
 pub mod plan;
 pub mod smp;
 pub mod sy;
+pub mod sy_pitch;
 
 pub use levels::{report, Levels};
 
@@ -33,6 +35,7 @@ use plan::{Link, RxHalf};
 use smp::SmpFeed;
 use std::path::Path;
 use sy::SyFeed;
+use sy_pitch::PitchFeed;
 
 /// VERIFIED (`docs/research/lle-fx-stage-install.md` round 41): FX cores keep the strip base of the
 /// pass in `DM(0xC02C5)`.
@@ -57,6 +60,9 @@ pub struct Plan {
     pub sy: Vec<sy::Ring>,
     /// The FX receive slots of the SMP units.
     pub smp: smp::Slots,
+    /// Opt-in: the synth voice cores write the SY pitch table ([`sy_pitch`]) and the SY runs one
+    /// interrupt per pass. Off in [`read_plan`].
+    pub sy_pitch: bool,
 }
 
 /// Reads the plan from the L2 images under `dir`.
@@ -73,6 +79,7 @@ pub fn read_plan(dir: &Path) -> Result<Plan, String> {
         links: plan::links(&tone, &fx)?,
         sy: sy::rx_rings(&tone)?,
         smp: smp::rx_slots(&fx)?,
+        sy_pitch: false,
     })
 }
 
@@ -108,6 +115,7 @@ struct Hook {
     alias: Option<(usize, usize)>,
     fx: [Option<usize>; 2],
     levels: Levels,
+    pitch: Option<PitchFeed>,
 }
 
 fn core(nodes: &mut [Box<dyn BusNode>], i: usize) -> Option<&mut Core> {
@@ -129,6 +137,9 @@ impl PassHook for Hook {
     fn before(&mut self, node: usize, nodes: &mut [Box<dyn BusNode>]) {
         if let Some(sy) = &self.sy {
             sy.feed(node, nodes, &self.levels);
+        }
+        if let Some(pitch) = self.pitch.as_ref().filter(|p| p.sy == node) {
+            pitch.deliver(nodes);
         }
         let (Some(fx1), fx2) = (self.fx[0], self.fx[1]) else {
             return;
@@ -265,6 +276,28 @@ impl<A: ArmHost> LleEngine<A> {
                 Some(SyFeed { sy: n, rings })
             }
         };
+        let pitch = if plan.sy_pitch {
+            let sy = at("sy").ok_or("the SY pitch link needs the SY chip")?;
+            let c = self.bus.nodes_mut()[sy]
+                .core_mut()
+                .ok_or("the SY pitch link needs the SY core")?;
+            sy_pitch::check_rx(c)?;
+            let sources = sy_pitch::SOURCES
+                .iter()
+                .map(|&(name, first, count)| {
+                    let node = at(name)
+                        .ok_or_else(|| format!("the SY pitch link needs the {name} chip"))?;
+                    Ok((node, first, count))
+                })
+                .collect::<Result<_, String>>()?;
+            // each interrupt renders two frames, so a pass of two frames takes one
+            if !self.bus.nodes_mut()[sy].set_isrs_per_pass(1) {
+                return Err("the SY pitch link needs an SY node with an interrupt count".into());
+            }
+            Some(PitchFeed { sy, sources })
+        } else {
+            None
+        };
         let smp = match at("smp") {
             None => None,
             Some(n) => {
@@ -309,6 +342,7 @@ impl<A: ArmHost> LleEngine<A> {
         self.bus.set_pass_hook(Some(Box::new(Hook {
             wires,
             sy,
+            pitch,
             smp,
             alias,
             fx,

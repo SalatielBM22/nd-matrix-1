@@ -21,6 +21,7 @@ pub struct SynthVoice {
     pub mod_phase: f32,
     pub op3_phase: f32,
     pub mod_feedback_state: f32,
+    pub(super) fm_uni: super::fm_unison::FmUnisonState,
     pub mod_env: f32,
     /// Target pitch for glide; `freq_hz` slews toward it.
     pub target_freq_hz: f32,
@@ -77,6 +78,7 @@ impl Default for SynthVoice {
             mod_phase: 0.0,
             op3_phase: 0.0,
             mod_feedback_state: 0.0,
+            fm_uni: Default::default(),
             mod_env: 0.0,
             target_freq_hz: 440.0,
             fenv: 0.0,

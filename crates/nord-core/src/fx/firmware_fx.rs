@@ -61,7 +61,9 @@
 ///
 /// Not switchable yet, because the audio path needs words or tables that are not decoded: the
 /// delay line itself (`FwDelay` / the ring variant `0x120AB5`: ring length, waveshaper and damping
-/// words), the 4-frame tone stack `FwToneStack4` (organ words) and the delay feedback effects.
+/// words) and the delay feedback effects. The 4-frame tone stack `FwToneStack4` is not wired: the
+/// organ unit installs the 2-frame stack (`org-system-load-pno1.script` writes `0x1250CF`, never
+/// `0x125172`), which `eq` already runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FirmwareFx {
     /// Delay mix law of `kDlyMix`.
@@ -156,6 +158,17 @@ pub struct FirmwareFx {
     /// the hardware drive knob does anything under type 7 is unconfirmed (ASSUMED). Not in
     /// `FX_PORT_NAMES`, not in `ALL`.
     pub to_rotary_no_drive: bool,
+    /// Opt-in: with the amp off, `LP24` or `HP24`, the drive is the firmware routine `0x12500A`
+    /// after the Amp EQ (`fw_clean_drive`, bit for bit at drive 0) instead of the engine's `tanh`
+    /// ahead of it. Latency: one unit block (2 or 4 DSP frames), plus the converter's with the FX
+    /// rate match. Not in `FX_PORT_NAMES`, not in `ALL`, off by default.
+    pub clean_drive: bool,
+    /// Opt-in: the firmware Amp EQ and compressor run once per DSP frame (43,402.34 Hz) behind
+    /// their own rate converter, like the amp and reverb stages, so the tone stack's response in
+    /// Hz and the compressor's attack and release are the firmware's (`fx/amp_tone.rs`). Adds
+    /// about 0.8 ms of latency per layer. Needs the FX rate match; only read with `eq`,
+    /// `compressor` or `clean_drive`. Not in `FX_PORT_NAMES`, not in `ALL`, off by default.
+    pub eq_comp_rate: bool,
 }
 
 impl Default for FirmwareFx {
@@ -212,6 +225,8 @@ impl FirmwareFx {
         delay_ping_pong: false,
         delay_swing: false,
         to_rotary_no_drive: false,
+        clean_drive: false,
+        eq_comp_rate: false,
     };
 
     /// Every firmware port except the two reverb ports: delay laws and time, compressor, Mod 1,
@@ -252,6 +267,8 @@ impl FirmwareFx {
         delay_ping_pong: false,
         delay_swing: false,
         to_rotary_no_drive: false,
+        clean_drive: false,
+        eq_comp_rate: false,
     };
 }
 

@@ -12,9 +12,9 @@ pub const STOP_ANGLE_COUNT: u8 = 6;
 
 /// Display text of each stop angle, index `0` = `Free`.
 ///
-/// VERIFIED (course video ORG 10:08-10:22, read by eye): `Free`, `1: Front Center`, `2: Front
-/// Left`, `4: Back Left`, `6: Back Center`. ASSUMED: `3: Front Right` and `5: Back Right` were not
-/// on screen; they follow from the left/right pairing of the shown entries.
+/// VERIFIED: the six position names = the ARM pointer table `0xC02C01C4` in this order, shown as
+/// `%d: %s` with `Free` for `0`; checked by `python tools/arm_rotor_stop.py
+/// target/fw_unpacked/bank0_CODE.bin`, exact (`docs/research/organ-rotor-stop.md`).
 pub const STOP_ANGLE_LABELS: [&str; 7] = [
     "Free",
     "1: Front Center",
@@ -25,21 +25,28 @@ pub const STOP_ANGLE_LABELS: [&str; 7] = [
     "6: Back Center",
 ];
 
+/// Rest angle of each position from `1: Front Center`, in 1/128 of a turn, positive to the left.
+///
+/// VERIFIED: the ARM pairs `(horn, rotor)` at `0xC02C01EC + 8 (p - 1)` are `56, 72, 40, 104, 8,
+/// 120` for `p = 1..6` (horn equals rotor), and `0xC02098A4` sends `value << 25`, so 128 units are
+/// one turn of the `u32` rotor phase. Checked by `python tools/arm_rotor_stop.py`, exact.
+const STOP_ANGLE_UNITS: [i8; 6] = [0, 16, -16, 48, -48, 64];
+
 /// Rest phase (radians) of the rotor for each angle, index `0` unused (`Free`).
 ///
 /// Phase `0` points the horn at the microphone (the Doppler delay is minimal and the beam gain
-/// maximal there, `rotary.rs`), so `1: Front Center` is `0`; positive phase swings to the left.
-/// ASSUMED: the 60 degree front/back left/right offsets are a guess from the position names; a
-/// recording of the hardware stopped at each angle would confirm them.
-pub const STOP_ANGLE_RAD: [f32; 7] = [
-    0.0,
-    0.0,
-    PI / 3.0,
-    -PI / 3.0,
-    2.0 * PI / 3.0,
-    -2.0 * PI / 3.0,
-    PI,
-];
+/// maximal there, `rotary.rs`); positive phase swings to the left. The offsets between positions
+/// are [`STOP_ANGLE_UNITS`] (VERIFIED). ASSUMED: that the hardware's `1: Front Center` is this
+/// model's phase `0` (by its name; the firmware value is 56 in the DSP's own phase frame).
+pub const STOP_ANGLE_RAD: [f32; 7] = {
+    let mut t = [0.0; 7];
+    let mut i = 0;
+    while i < STOP_ANGLE_UNITS.len() {
+        t[i + 1] = STOP_ANGLE_UNITS[i] as f32 * (TAU / 128.0);
+        i += 1;
+    }
+    t
+};
 
 /// Clamp a raw index to `0..=STOP_ANGLE_COUNT` (`0` = `Free`).
 pub fn clamp_stop_angle(i: u8) -> u8 {
@@ -77,6 +84,12 @@ mod tests {
         assert_eq!(stop_angle_label(6), "6: Back Center");
         assert_eq!(stop_angle_label(200), "6: Back Center");
         assert_eq!(clamp_stop_angle(9), 6);
+    }
+
+    #[test]
+    fn rest_angles_are_the_firmware_ones() {
+        let deg = STOP_ANGLE_RAD.map(|r| r.to_degrees().round() as i32);
+        assert_eq!(deg, [0, 0, 45, -45, 135, -135, 180]);
     }
 
     #[test]

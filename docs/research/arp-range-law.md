@@ -38,3 +38,4 @@ Limits: the 18 chord runs compare the set of notes, not their order; the walk or
 
 - Owner: flip the default, then retire `firmware_span`.
 - `arp_order.rs` models three RANGE steps per octave; the ARM has four.
+- Saving a panel-set range with the law on: `invert_arp_modes` (`synth_params_arp.rs`) still writes `round(thirds * 127 / 9)`, so 2 octaves saves as raw 42 and reloads at position 5 (one extra note). Writing `8 k` alone does not work: the panel decode `range_thirds` reads raw 64..71 (3 octaves under the law) as 5 thirds, so the decode needs the law too.

@@ -24,6 +24,7 @@ mod arp_pool;
 pub mod arp_rate;
 mod dsp;
 pub mod filter_gain;
+mod fm_unison;
 mod fw_adr_chain;
 mod fw_adr_law;
 mod fw_coef_memo;
@@ -84,6 +85,8 @@ pub mod sample_preset;
 mod sound_init;
 mod strip_map;
 mod strip_path;
+#[cfg(test)]
+mod tests_fixed_osc_ctrl;
 pub use arp_order::{extra_notes, zigzag_index, MAX_RANGE_EXTRA_THIRDS};
 use dsp::unison_pan;
 pub use dsp::{poly_blep, ZdfFilter, FM_RATIOS};
@@ -374,6 +377,8 @@ pub struct SynthLayer {
     /// per-voice weights of the firmware lane mix (`cos` / `sin` of pi/8, no `1 / sqrt(N)`), i.e.
     /// `unison_gain` is applied to a per-voice gain of `1.0` instead of `1 / sqrt(N)`.
     pub unison_fw_weights: bool,
+    /// FM sounds play Unison as detuned, panned copies (OQ80, opt-in, [`fm_unison`]).
+    pub fm_unison: bool,
     /// Opt-in (default off, `--synth-filter-gain`): the filter output is scaled by the oracle gain
     /// of its type ([`filter_gain::filter_gain`], D195).
     pub filter_type_gain: bool,
@@ -455,6 +460,12 @@ pub struct SynthLayer {
     strip_cache: Option<(StripKey, StripParams)>,
     ctrl_counter: u32,
     pub pulse_width: f32,
+    /// Table duty of a loaded PURE pulse wave (square, pulse 33, pulse 10), `None` for any other
+    /// sound. An explicit panel width edit clears it; Osc Ctrl knob and morph writes do not.
+    /// VERIFIED: the ARM writes the width word per wave type (`synth-p-words.csv`, types 3..5).
+    pub pure_pulse_width: Option<f32>,
+    /// WAVE and PURE pulse sounds ignore Osc Ctrl, as the DSP stages do (OQ67, opt-in).
+    pub osc_ctrl_fixed: bool,
     pub fm_amount: f32,
     pub fm_ratio: f32,
     pub fm_feedback: f32,
@@ -614,6 +625,7 @@ impl SynthLayer {
             filter_raw3: false,
             unison_gain: 1.0,
             unison_fw_weights: false,
+            fm_unison: false,
             filter_type_gain: false,
             fw_env_law: false,
             fw_lfo_law: false,
@@ -660,6 +672,7 @@ impl SynthLayer {
             filter_raw3: false,
             unison_gain: 1.0,
             unison_fw_weights: false,
+            fm_unison: false,
             filter_type_gain: false,
             fw_env_law: false,
             fw_lfo_law: true,
@@ -683,6 +696,8 @@ impl SynthLayer {
             strip_cache: None,
             ctrl_counter: 0,
             pulse_width: 0.5,
+            pure_pulse_width: None,
+            osc_ctrl_fixed: false,
             fm_amount: 0.35,
             fm_ratio: 2.0,
             fm_feedback: 0.0,

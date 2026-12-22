@@ -1,0 +1,44 @@
+fx-compressor-response: --fx-compressor-response
+fx-delay-fb-filter: --fx-delay-fb-filter
+fx-delay-ping-pong: --fx-delay-ping-pong
+fx-compressor-first: --fx-compressor-first
+mod1-unit-calls: --mod1-unit-calls
+pump-clock-law: --pump-clock-law
+chorus-ext40: --chorus-ext40
+fx-idle-skip: --fx-idle-skip
+fx-defaults-firmware: --fx-defaults-firmware
+firmware-piano-bus: --firmware-piano-bus
+piano-slew-fw: --piano-slew-fw
+firmware-piano-dyn-comp: --firmware-piano-dyn-comp
+piano-keyup-fw: --piano-keyup-fw
+firmware-piano-timbre: --firmware-piano-timbre
+firmware-piano-chain: --firmware-piano-chain
+piano-smp-ring: --piano-smp-ring
+firmware-swell-law: --firmware-swell-law
+firmware-volume-law: --firmware-volume-law
+firmware-bend-law: --firmware-bend-law
+measured-laws: --measured-laws
+synth-stage3: --synth-stage3
+synth-unison-weights: --synth-unison-weights
+synth-fw-env-law: --synth-fw-env-law
+synth-filter-gain: --synth-filter-gain
+synth-fw-adr-law: --synth-fw-adr-law
+synth-noise-row-oracle: --synth-noise-row-oracle
+synth-settled-rates: --synth-settled-rates
+synth-fw-filter: --synth-fw-filter
+synth-fw-fm: --synth-fw-fm
+synth-oracle: --synth-oracle
+synth-sustain-pedal: --synth-sustain-pedal
+sample-pitch-fw: --sample-pitch fw
+filter-engine-firmware: --filter-engine firmware
+amp-path-firmware: --amp-path firmware
+amp-path-engine: --amp-path engine
+organ-level-chain: --organ-level chain
+organ-level-firmware: --organ-level firmware
+rotary-drive-scaled: --rotary-drive scaled
+rotary-drive-unity: --rotary-drive unity
+leslie-firmware: --leslie firmware
+leslie-firmware-ring: --leslie firmware --leslie-ring firmware
+leslie-drive-program: --leslie firmware --leslie-drive program
+organ-key-click: --organ-key-click on
+b3-tail: --b3-tail on

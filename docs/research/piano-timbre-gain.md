@@ -19,9 +19,15 @@ Tags follow `.agents/rules/provenance-in-code.md`. Decision D209. Earlier negati
 
 ## 2. Handler and builder
 
-- `kEq` (`0x15C`) handler `0xC011EC2C` (helper `0xC00B281C`) picks a mode by the file class byte of the loaded `.npno` (`+0x44`), stores it at `+0x5C` and sends the reload trigger. The new mode becomes `+0x58` when the sample reload completes (that promotion was not traced; the harness writes `+0x58` directly).
+- `kEq` (`0x15C`) handler `0xC011EC2C` (helper `0xC00B281C`) picks a mode by the file class byte of the loaded `.npno` (`+0x44`), stores it at `+0x5C` and sends the reload trigger. The new mode becomes `+0x58` in a poll routine (s2.1); the harness writes `+0x58` directly.
 - Frame builder `0xC00AA520` (args: `r2` key, `r3`/`r8` internal velocity) reads the mode. With `r2 = mode - 0x10` (modes `0x10..=0x1A` only) it indexes the tables and writes the gain word. Any other mode leaves the unity word `0.25` (`0x3E800000`).
 - Sounding voices are retargeted by `0xC00C07D8` when the timbre changes, with a single-velocity approximation (`S[64]`). Not modelled.
+
+### 2.1 Promotion of the mode, and the Clav at note-on (2026-12-22, OQ74)
+
+- **Poll routine** (disassembly; ARM run shows the reads at `0xC00B36B0` / `0xC00B36B4` while idle): when `+0x5C != +0x58` or `+0x64 != +0x60`, it stores the mode in the request struct `[obj + 0x48] + 4`, calls `0xC00B29E8`, repeats this with `+0x64`, then copies `+0x5C` to `+0x58`. So the new mode takes effect when the request is sent, not when a reload completes. The destination of `0xC00B29E8` is not decoded.
+- **Clavinet D6, modes `0, 1, 4, 5, 8, 9, 0xC, 0xF` forced at `+0x58` and `+0x5C`:** the 70 ARM words of a note-on are equal to mode 0, except three voice-slot words (`0x92617`, `0x92526`, `0x92527`). Cases: note 60 velocity 90, note 24 velocity 127, note 84 velocity 30. So the rockers change no note-on word; they can act only through the request above or on the sound chips.
+- **Limit:** in this harness the edit handler with the Clavinet loaded stores the generic-path modes (`kEq` 1 gives `0x10`), so the file class is not visible to it. The Clav row of s4 comes from the disassembly only.
 
 ## 3. Gain law
 

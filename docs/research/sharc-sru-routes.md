@@ -112,5 +112,5 @@ The directions agree with the routes: every transmitting SPORT has its `DA`/`DB`
 ## Follow-ups
 
 1. Find the writes that happen later: run the ISRs and ARM-message handlers (`sharc-run --enter`) with the watch on the SRU window and diff against section 3.
-2. Decode `IDP_CTL0/1`, `IDP_PP_CTL`, `SPCTLN*` with the 214xx hardware reference. The SPORT3 channel A data input is still the reset code (pin 1) while `SDEN_A` is on: check whether channel A is used.
+2. Decode `IDP_CTL0/1`, `IDP_PP_CTL`, `SPCTLN*` with the 214xx hardware reference. The SPORT3 channel A data input is still the reset code (pin 1) while `SDEN_A` is on: check whether channel A is used. **Answered 2026-12-22:** channel A is used: its receive chain fills slots 16 to 47 of the Sample pitch table ([sy-pitch-sport3](sy-pitch-sport3.md)).
 3. Board wiring (which part drives pins 3, 7, 10 and 5, 9, 11, 12): schematic or photos (OQ15, OQ45).
