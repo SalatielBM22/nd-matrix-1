@@ -9,8 +9,9 @@ pub use super::pattern_presets::{
     GatePattern, PATTERN_PRESETS, PATTERN_PRESET_COUNT, PATTERN_PRESET_MAX,
 };
 
-/// Plain gate (Pattern off): a 50 % duty gate on every step.
-/// ASSUMED: 50 % duty (4/8); the manual only says the level is gated at the Rate setting.
+/// Plain gate (Pattern off): the `E` code (4 eighths) on every step.
+/// VERIFIED: with the firmware gate (default, D168) `E` lasts 2/3 of the step, measured on 53 ARM
+/// layers (`docs/research/arp-gate-flag-trace.md`). ASSUMED (legacy gate only): 50 % duty.
 const PLAIN_GATE_EIGHTHS: u8 = 4;
 
 /// Time constant of the firmware gate smoother, seconds; ENV does not change it.
