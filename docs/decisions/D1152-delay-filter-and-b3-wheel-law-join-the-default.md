@@ -18,6 +18,6 @@
 | percussion gain | identical | 5.478 | 6 / 1.61 dB / 0 |
 | percussion envelope | identical | 5.510 (`B3 Shade` presence -3.28 dB) | 6 / 1.67 dB / 0 |
 
-  The delay filter is neutral on the clips, not better: it is flipped on the firmware evidence. Per-clip values and method: PR 1152.
+  The delay filter is neutral on the clips, not better: it is flipped on the firmware evidence. On the six B3 programs of the Part A video (measured later, PR 1158) the wheel law alone reads slightly worse, 3.742 to 3.757, so read it as neutral too. Per-clip values and method: PR 1152.
 - **Alternatives:** Flip all six (rejected: ping-pong and both percussion switches score worse, CHOR 40-bit costs about 6x CPU for a difference below -80 dB); leave the wheel law opt-in because it needs a user file (rejected: the WAVE bank already defaults on the same way); make the plugin load the law by default (not done: the plugin's firmware tables are opt-in there).
 - **Impact:** `fx/firmware_fx.rs`, `render_opts_delay.rs`, `render_opts.rs`, `render_opts_organ_click.rs`, `sweep_flags.rs`, `rank_groups.rs`, effects-and-routing and organ-engine specs. The default render changes for programs with a delay and, with an OS update file, for B3 programs.
