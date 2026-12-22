@@ -8,8 +8,8 @@
 
 use crate::engine::Stage4Engine;
 
-/// Switches the rate match on or off on all seven FX chains. Allocates the kernel tables when
-/// switched on (only when the state changes), so call it between audio blocks.
+/// Switches the rate match on or off on all seven FX chains. Allocation free once the engine is
+/// built (D481), so a firmware preset change may apply it on the audio thread.
 pub fn apply_fx_rate_match(engine: &mut Stage4Engine, on: bool) {
     for c in engine.fx_chains.iter_mut() {
         if c.fx_rate_match() != on {

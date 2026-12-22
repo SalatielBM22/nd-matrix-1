@@ -37,6 +37,11 @@ pub trait PassHook {
 pub trait BusNode {
     /// Stereo frames the node consumes per pass (0 for a pure source).
     fn in_frames(&self) -> usize;
+    /// Frames a pass takes from each auxiliary input port; differs from `in_frames` only after
+    /// `detach_input`.
+    fn port_frames(&self) -> usize {
+        self.in_frames()
+    }
     /// Runs a pass on every `every()`-th tick (at least 1).
     fn every(&self) -> u32 {
         1
@@ -96,6 +101,11 @@ pub trait BusNode {
     }
     /// Opts an SY node in or out of recording per-layer output ports (words 2..3 and 4..5).
     fn set_layer_ports(&mut self, _on: bool) -> bool {
+        false
+    }
+    /// Stops the node writing bus frames into its input block, so a caller can fill that memory
+    /// itself (the LLE firmware routing); `false` when the node is not a core node.
+    fn detach_input(&mut self) -> bool {
         false
     }
     /// Opts a tone-chip core node in or out of adding its synth voice channel records to its
@@ -298,6 +308,7 @@ impl AudioBus {
             }
             let node = &mut self.nodes[i];
             let need = node.in_frames();
+            let ported = node.port_frames();
             let mut input = Vec::with_capacity(need);
             while input.len() < need {
                 match self.fifos[i].pop_front() {
@@ -311,8 +322,8 @@ impl AudioBus {
             let mut port_frames = Vec::with_capacity(self.port_fifos[i].len());
             let mut port_underruns = 0;
             for (&port, fifo) in &mut self.port_fifos[i] {
-                let mut frames = Vec::with_capacity(need);
-                while frames.len() < need {
+                let mut frames = Vec::with_capacity(ported);
+                while frames.len() < ported {
                     if let Some(frame) = fifo.pop_front() {
                         frames.push(frame);
                     } else {

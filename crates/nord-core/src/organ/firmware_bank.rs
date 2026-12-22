@@ -5,13 +5,14 @@
 //! `docs/research/organ-tonewheel-bank.md` (sections 1, 2.1, 4); Python model
 //! `tools/organ_bank_ref.py`.
 //!
-//! Real-time: `advance` only touches pre-allocated arrays. The table is built once in `new`.
+//! Real-time: `advance` only touches pre-allocated arrays. The table is built once per process, in the first `new`.
 
 use super::types::NUM_TONEWHEELS;
 use super::vibrato_bank::{
     copy_ratio, copy_weights, lane_matrix, BANK_WHEELS, GAINS_DETUNED, GAINS_EXACT,
 };
 use std::f64::consts::TAU;
+use std::sync::{Arc, OnceLock};
 
 /// Number of table entries (`2^12`).
 ///
@@ -49,6 +50,12 @@ pub fn build_x_table() -> Box<[f32]> {
     (0..TABLE_LEN)
         .map(|i| firmware_wave_x(TAU * i as f64 / TABLE_LEN as f64) as f32)
         .collect()
+}
+
+/// [`build_x_table`], built once per process and shared by every [`ToneBank`] (D477).
+pub fn shared_x_table() -> Arc<[f32]> {
+    static TABLE: OnceLock<Arc<[f32]>> = OnceLock::new();
+    TABLE.get_or_init(|| build_x_table().into()).clone()
 }
 
 /// Signed fractional multiply of the SHARC `SSFR` form: `a * b / 2^31` rounded to nearest.
@@ -118,7 +125,7 @@ pub fn implied_frame_rate(wheel0_hz: f64) -> f64 {
 /// buses ([`ToneBank::advance`]) and all 92 through [`ToneBank::advance_lanes`].
 #[derive(Debug, Clone)]
 pub struct ToneBank {
-    table: Box<[f32]>,
+    table: Arc<[f32]>,
     steps: [[u32; BANK_WHEELS]; 2],
     phases: [[u32; BANK_WHEELS]; 2],
     copies: bool,
@@ -127,10 +134,10 @@ pub struct ToneBank {
 }
 
 impl ToneBank {
-    /// Allocates the table and zeroed accumulators (the only allocation of the bank).
+    /// Zeroed accumulators over the shared table (the first call of a process builds it).
     pub fn new() -> Self {
         Self {
-            table: build_x_table(),
+            table: shared_x_table(),
             steps: [[0; BANK_WHEELS]; 2],
             phases: [[0; BANK_WHEELS]; 2],
             copies: false,
@@ -272,6 +279,13 @@ mod tests {
             (re * re + im * im).sqrt()
         };
         20.0 * (amp(h) / amp(1)).log10()
+    }
+
+    #[test]
+    fn banks_share_one_table() {
+        let (a, b) = (ToneBank::new(), ToneBank::new());
+        assert!(Arc::ptr_eq(&a.table, &b.table));
+        assert_eq!(*a.table, *build_x_table());
     }
 
     #[test]

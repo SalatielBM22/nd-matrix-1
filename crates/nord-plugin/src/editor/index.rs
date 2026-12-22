@@ -44,6 +44,15 @@ impl ParamIndex {
         }
     }
 
+    /// Feeds every parameter's current value into `h` (atomic loads only, no allocation), so the
+    /// editor can tell that the host moved something (D463).
+    pub fn hash_values(&self, h: &mut impl std::hash::Hasher) {
+        for ptr in self.map.values() {
+            // SAFETY: as in [`Self::plain`], the caller keeps the params alive.
+            h.write_u32(unsafe { ptr.unmodulated_normalized_value() }.to_bits());
+        }
+    }
+
     /// Makes [`Self::shown`] hide the host values of the groups a loaded program owns.
     pub fn with_program_hold(mut self, params: std::sync::Arc<Stage4Params>) -> Self {
         self.hold = Some(params);

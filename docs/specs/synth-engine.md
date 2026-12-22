@@ -21,6 +21,8 @@ Each Synth layer selects one of four synthesis paradigms:
 
 ---
 
+The wavetable bank is built once per process, by the first `SynthLayer::new` (never on the audio path), from sine rows shared across tables and mip levels; the result is bit-identical to the per-sample formula ([D476](../DECISIONS.md#d476-the-wavetable-bank-is-built-from-shared-sine-rows)).
+
 ## 3. PolyBLEP Anti-Aliased Virtual Analog Oscillator
 
 To eliminate aliasing around discontinuous waveform edges (Sawtooth wrap at $\phi = 1.0$ and Pulse transitions at $\phi = 0, \text{pw}$) without costly oversampling, we apply the 2-point **Polynomial Band-Limited Step (`PolyBLEP`)** residual:

@@ -1,19 +1,36 @@
 //! Absolute level chain: which stage of the LLE host path the native core has, and which it lacks.
 //!
-//! Evidence: `docs/research/absolute-level-chain.md`. The LLE reads the synth voice record
-//! (PNO core 2 lane) before FX core 1; FX1 multiplies by the layer fader and the master word and
-//! the DAC doubles the result. The native core renders at DAC-fraction scale from the voice on,
-//! so it has no lane stage. These helpers pin the stage gains that code or runs prove, so the
-//! tests and later comparison tools can share one table instead of re-deriving it (no tool uses it yet).
+//! Evidence: `docs/research/fx1-stage-gains.md` (and the earlier `absolute-level-chain.md`). The
+//! LLE reads the synth voice record (PNO core 2 lane) before FX core 1; FX1 multiplies it by two
+//! per-bus words that the ARM writes, by the layer fader and by the master word, and the DAC doubles
+//! the result. The native core renders at DAC-fraction scale from the voice on, so it has no lane
+//! stage. These helpers pin the stage gains that runs prove, so the tests and later comparison tools
+//! can share one table instead of re-deriving it (no tool uses it yet).
 
-use crate::piano::downstream::{layer_gain, SMP_RING_SAMPLE_SCALE};
+use crate::piano::downstream::{layer_gain, FX_MASTER_GAIN_WORD, SMP_RING_SAMPLE_SCALE};
 
-/// FX1 gain from the PNO core 2 voice peak to the FX1 output peak at unity layer level.
+/// The two FX core 1 records that share each synth bus (rows `2..4` and `7..9` of
+/// `DM(0xC2780 + 15 i)`), at layer fader 1.0.
 ///
-/// EMPIRICAL: `0.036789 / 0.243210` in one `lle_engine_run --synth-tap` run (Boxxx layer A,
-/// `docs/research/lle-synth-layer-gain-path.md` s1, `tools/lle_layer_probe.py law`); one run, six
-/// digits. The master word [`FX_MASTER_GAIN_WORD`] is VERIFIED, the 0.811 ratio between the two is not.
-const LLE_FX1_UNITY_LAYER_GAIN: f32 = 0.036_789 / 0.243_210;
+/// VERIFIED: words written by the ARM boot (boot log of six factory programs); the bus gain is
+/// their product, checked by `tools/fx1_bus_gains.py` on `sharc-org` (0.8124, image state 0.9999)
+/// and by poking each word in `lle_engine_run`; 27 of 27 sounding programs of
+/// `tools/lle_fx1_census.py` read 0.812471 to 0.812487.
+const SYNTH_BUS_ROWS: (f32, f32) = (0.25, 3.25);
+
+/// The two records of the SMP pair A and B buses (rows `0, 1` and `5, 6`).
+///
+/// VERIFIED: same boot log; bus 2.8497 on `sharc-org` for pair A (serial slots 0, 1) and pair B
+/// (slots 2, 3), `tools/fx1_bus_gains.py`; the pair reaches the master output at the bus gain.
+/// Which piano layer each pair carries is not traced.
+const SMP_BUS_ROWS: (f32, f32) = (1.14, 2.5);
+
+/// FX1 gain from a synth voice to the master output at layer fader 1.0: `0.25 * 3.25 * 0.1866`
+/// (0.1516; the earlier one-run reading 0.1513 is this product).
+#[inline]
+fn fx1_synth_gain() -> f32 {
+    SYNTH_BUS_ROWS.0 * SYNTH_BUS_ROWS.1 * f32::from_bits(FX_MASTER_GAIN_WORD)
+}
 
 /// Amplitude ratio in dB.
 #[inline]
@@ -22,48 +39,43 @@ fn db(ratio: f32) -> f32 {
 }
 
 /// Gain from the synth voice record to the DAC fraction at layer level `v / 127`: the layer fader,
-/// the measured FX1 unity gain and the DAC doubling (`x` to `2 x`, VERIFIED in `fx_dac_fraction`).
+/// [`fx1_synth_gain`] and the DAC doubling (`x` to `2 x`, VERIFIED in `fx_dac_fraction`).
 #[inline]
 fn lle_lane_to_dac_gain(level: f32) -> f32 {
-    layer_gain(level, true) * LLE_FX1_UNITY_LAYER_GAIN * 2.0
+    layer_gain(level, true) * fx1_synth_gain() * 2.0
 }
 
-/// DAC fraction per `y / 8192` unit and unit voice gain of the SMP ring pushed through the measured
-/// FX1 unity gain and the DAC doubling (`SMP_RING_SAMPLE_SCALE * 0.1513 * 2`).
+/// DAC fraction per `y / 8192` unit and unit voice gain of the SMP ring: ring, bus rows, master
+/// word and DAC.
 ///
-/// ASSUMED: the piano takes the same FX1 gain as the synth lane (the piano ring words are VERIFIED,
-/// the 0.1513 is one synth run; the piano path may add the `0.3732` word of D49). It lands 0.83 dB
-/// over the native default `LEGACY_SAMPLE_SCALE` (0.55).
+/// ASSUMED: the ring words enter FX1 unchanged (the transport reads unity) and the piano layer
+/// fader is 1.0. At this scale a velocity 100 C4 stroke (ring peak 1.517,
+/// `piano-receiver-scale.md` s2) passes the DAC clip, so one of these links is suspect.
 #[inline]
 fn piano_ring_to_dac_scale() -> f32 {
-    SMP_RING_SAMPLE_SCALE * lle_lane_to_dac_gain(1.0)
+    SMP_RING_SAMPLE_SCALE
+        * SMP_BUS_ROWS.0
+        * SMP_BUS_ROWS.1
+        * f32::from_bits(FX_MASTER_GAIN_WORD)
+        * 2.0
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    use crate::piano::downstream::{fx_dac_fraction, FX_MASTER_GAIN_WORD};
+    use crate::piano::downstream::fx_dac_fraction;
     /// Standard deviation of the census gaps in dB (same source, n = 159).
     const CENSUS_LANE_OVER_NATIVE_SD_DB: f32 = 10.2;
 
     /// Number of programs of the census.
     const CENSUS_N: f32 = 159.0;
 
-    /// Ratio of the measured FX1 unity gain to the verified master word (`0.1513 / 0.1866`).
-    ///
-    /// ASSUMED: the missing 0.811 is the master fade-in or the start-up volume
-    /// (`docs/research/core-vs-lle-audio.md` s1); no firmware word was found for it.
-    #[inline]
-    fn fx1_gain_over_master_word() -> f32 {
-        LLE_FX1_UNITY_LAYER_GAIN / f32::from_bits(FX_MASTER_GAIN_WORD)
-    }
-
     /// Gap in dB that the FX1 stage alone predicts between the voice record in DAC terms
     /// (`lane + 6.02 dB`, as the census reads it) and a native render at the DAC fraction.
     #[inline]
     fn fx1_predicted_census_gap_db() -> f32 {
-        -db(LLE_FX1_UNITY_LAYER_GAIN)
+        -db(fx1_synth_gain())
     }
 
     /// Standard error of the census median in dB (`1.2533 SD / sqrt(n)`, normal approximation).
@@ -79,27 +91,24 @@ mod tests {
     }
 
     #[test]
-    fn fx1_unity_gain_is_minus_16_4_db() {
-        assert!((db(LLE_FX1_UNITY_LAYER_GAIN) + 16.4).abs() < 0.05);
-        assert!((LLE_FX1_UNITY_LAYER_GAIN - 0.1513).abs() < 1e-4);
+    fn fx1_synth_gain_is_the_bus_rows_times_the_master_word() {
+        assert!((db(fx1_synth_gain()) + 16.39).abs() < 0.02);
+        assert!((fx1_synth_gain() - 0.1516).abs() < 1e-4);
     }
 
     #[test]
-    fn doc_check_fx1_gain_is_the_master_word_times_a_0_81_factor() {
-        let r = fx1_gain_over_master_word();
-        assert!((r - 0.811).abs() < 0.01, "{r}");
-        assert!(
-            r < 1.0,
-            "the measured gain sits under the verified master word"
-        );
+    fn the_0_811_factor_is_the_synth_bus_row_product() {
+        let r = SYNTH_BUS_ROWS.0 * SYNTH_BUS_ROWS.1;
+        assert_eq!(r, 0.8125);
+        assert!((db(r) + 1.80).abs() < 0.01);
     }
 
     #[test]
     fn lane_to_dac_is_minus_10_4_db_at_full_fader() {
         let g = lle_lane_to_dac_gain(1.0);
-        assert!((db(g) + 10.38).abs() < 0.05, "{}", db(g));
-        // the 2x of the DAC is the only part that is not in the 0.1513
-        assert!((db(g) - db(LLE_FX1_UNITY_LAYER_GAIN) - 6.02).abs() < 0.01);
+        assert!((db(g) + 10.36).abs() < 0.05, "{}", db(g));
+        // the 2x of the DAC is the only part that is not in the FX1 gain
+        assert!((db(g) - db(fx1_synth_gain()) - 6.02).abs() < 0.01);
     }
 
     #[test]
@@ -137,12 +146,14 @@ mod tests {
     }
 
     #[test]
-    fn native_piano_default_is_within_one_db_of_the_ring_through_fx1() {
-        use crate::piano::downstream::LEGACY_SAMPLE_SCALE;
+    fn the_smp_path_is_11_8_db_over_the_native_default_and_past_the_dac_clip() {
+        use crate::piano::downstream::{FX_DAC_CLIP_WORD, LEGACY_SAMPLE_SCALE};
         let s = piano_ring_to_dac_scale();
-        assert!((s - 0.6052).abs() < 1e-3, "{s}");
+        assert!((s - 2.127).abs() < 2e-3, "{s}");
         let d = db(s / LEGACY_SAMPLE_SCALE);
-        assert!((d - 0.83).abs() < 0.05, "{d}");
+        assert!((d - 11.75).abs() < 0.05, "{d}");
+        // velocity 100 C4: ring peak 1.517 = 2 * 0.7585 of `y / 8192` times voice gain
+        assert!(1.517 / SMP_RING_SAMPLE_SCALE * s > f32::from_bits(FX_DAC_CLIP_WORD));
     }
 
     #[test]

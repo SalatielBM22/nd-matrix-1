@@ -101,9 +101,72 @@ fn wavetable_harmonic_amp(table_idx: usize, k: usize) -> (f32, f32) {
     }
 }
 
+/// One single-cycle row of samples.
+type Row = [f32; WAVETABLE_SIZE];
+
+/// Sine rows `sin(TAU k s / WAVETABLE_SIZE + skew)`, each evaluated once per `(skew, k)`.
+///
+/// The 64 tables and their 8 mip levels ask for the same few sinusoids over and over (the
+/// families use at most 9 phase skews), so a row is computed on first use and reused (D476).
+#[derive(Default)]
+struct SineRows {
+    /// Skew bits and the rows of harmonics `1..=MIP_MAX_HARMONICS[0]` at that skew.
+    skews: Vec<(u32, Vec<Option<Box<Row>>>)>,
+}
+
+impl SineRows {
+    fn row(&mut self, skew: f32, k: usize) -> &Row {
+        let bits = skew.to_bits();
+        let at = match self.skews.iter().position(|(b, _)| *b == bits) {
+            Some(at) => at,
+            None => {
+                self.skews.push((bits, vec![None; MIP_MAX_HARMONICS[0]]));
+                self.skews.len() - 1
+            }
+        };
+        self.skews[at].1[k - 1].get_or_insert_with(|| {
+            Box::new(std::array::from_fn(|s| {
+                let phase = (s as f32) / (WAVETABLE_SIZE as f32);
+                (TAU * (k as f32) * phase + skew).sin()
+            }))
+        })
+    }
+}
+
+/// Fills the mip levels of table `t_idx`; level 0 sets the peak normalisation of all of them.
+fn fill_table(t_idx: usize, mip_set: &mut [Row; WAVETABLE_MIPS], sines: &mut SineRows) {
+    let harmonics: [(f32, f32); MIP_MAX_HARMONICS[0]] =
+        std::array::from_fn(|i| wavetable_harmonic_amp(t_idx, i + 1));
+    let mut ref_norm = 1.0f32;
+    for (mip_idx, (&max_h, table)) in MIP_MAX_HARMONICS.iter().zip(mip_set).enumerate() {
+        *table = [0.0; WAVETABLE_SIZE];
+        for (k, &(amp, phase_skew)) in (1..=max_h).zip(&harmonics) {
+            // Lanczos sigma factor avoids Gibbs ringing on sharp truncations
+            let sigma = if max_h > 4 {
+                let x = PI * (k as f32) / ((max_h + 1) as f32);
+                x.sin() / x
+            } else {
+                1.0
+            };
+            let gain = amp * sigma;
+            // Harmonics are added in ascending order to every sample.
+            for (sample, &s) in table.iter_mut().zip(sines.row(phase_skew, k)) {
+                *sample += gain * s;
+            }
+        }
+        if mip_idx == 0 {
+            let peak = table.iter().fold(0.0f32, |m, &x| m.max(x.abs()));
+            ref_norm = if peak > 1e-6 { 1.0 / peak } else { 1.0 };
+        }
+        for sample in table.iter_mut() {
+            *sample *= ref_norm;
+        }
+    }
+}
+
 pub(crate) fn wavetable_bank() -> &'static WavetableBank {
     WAVETABLE_BANK.get_or_init(|| {
-        let sets: Vec<[[f32; WAVETABLE_SIZE]; WAVETABLE_MIPS]> = (0..NUM_WAVETABLES)
+        let sets: Vec<[Row; WAVETABLE_MIPS]> = (0..NUM_WAVETABLES)
             .map(|_| [[0.0; WAVETABLE_SIZE]; WAVETABLE_MIPS])
             .collect();
         let tables = match sets.into_boxed_slice().try_into() {
@@ -111,34 +174,9 @@ pub(crate) fn wavetable_bank() -> &'static WavetableBank {
             Err(_) => unreachable!("NUM_WAVETABLES sets"),
         };
         let mut bank = Box::new(WavetableBank { tables });
+        let mut sines = SineRows::default();
         for (t_idx, mip_set) in bank.tables.iter_mut().enumerate() {
-            let mut ref_norm = 1.0f32;
-            for (mip_idx, &max_h) in MIP_MAX_HARMONICS.iter().enumerate() {
-                let table = &mut mip_set[mip_idx];
-                for (s_idx, sample) in table.iter_mut().enumerate() {
-                    let phase = (s_idx as f32) / (WAVETABLE_SIZE as f32);
-                    let mut sum = 0.0f32;
-                    for k in 1..=max_h {
-                        let (amp, phase_skew) = wavetable_harmonic_amp(t_idx, k);
-                        // Lanczos sigma factor avoids Gibbs ringing on sharp truncations
-                        let sigma = if max_h > 4 {
-                            let x = PI * (k as f32) / ((max_h + 1) as f32);
-                            x.sin() / x
-                        } else {
-                            1.0
-                        };
-                        sum += amp * sigma * (TAU * (k as f32) * phase + phase_skew).sin();
-                    }
-                    *sample = sum;
-                }
-                if mip_idx == 0 {
-                    let peak = table.iter().fold(0.0f32, |m, &x| m.max(x.abs()));
-                    ref_norm = if peak > 1e-6 { 1.0 / peak } else { 1.0 };
-                }
-                for sample in table.iter_mut() {
-                    *sample *= ref_norm;
-                }
-            }
+            fill_table(t_idx, mip_set, &mut sines);
         }
         bank
     })
@@ -177,6 +215,61 @@ pub(crate) fn sample_wavetable(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The per-sample formula the bank is defined by, without any reuse.
+    fn reference_table(t_idx: usize) -> [Row; WAVETABLE_MIPS] {
+        let mut out = [[0.0f32; WAVETABLE_SIZE]; WAVETABLE_MIPS];
+        let mut ref_norm = 1.0f32;
+        for (mip_idx, &max_h) in MIP_MAX_HARMONICS.iter().enumerate() {
+            for (s_idx, sample) in out[mip_idx].iter_mut().enumerate() {
+                let phase = (s_idx as f32) / (WAVETABLE_SIZE as f32);
+                let mut sum = 0.0f32;
+                for k in 1..=max_h {
+                    let (amp, phase_skew) = wavetable_harmonic_amp(t_idx, k);
+                    let sigma = if max_h > 4 {
+                        let x = PI * (k as f32) / ((max_h + 1) as f32);
+                        x.sin() / x
+                    } else {
+                        1.0
+                    };
+                    sum += amp * sigma * (TAU * (k as f32) * phase + phase_skew).sin();
+                }
+                *sample = sum;
+            }
+            if mip_idx == 0 {
+                let peak = out[0].iter().fold(0.0f32, |m, &x| m.max(x.abs()));
+                ref_norm = if peak > 1e-6 { 1.0 / peak } else { 1.0 };
+            }
+            for sample in out[mip_idx].iter_mut() {
+                *sample *= ref_norm;
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn bank_is_bit_identical_to_the_per_sample_formula() {
+        let bank = wavetable_bank();
+        for (t_idx, table) in bank.tables.iter().enumerate() {
+            let want = reference_table(t_idx);
+            let got = table.iter().flatten().map(|x| x.to_bits());
+            assert!(
+                got.eq(want.iter().flatten().map(|x| x.to_bits())),
+                "{t_idx}"
+            );
+        }
+    }
+
+    #[test]
+    fn sine_rows_are_evaluated_once_per_skew_and_harmonic() {
+        let mut rows = SineRows::default();
+        let first = *rows.row(0.25, 3);
+        assert_eq!(first[0], 0.25f32.sin());
+        assert_eq!(*rows.row(0.25, 3), first);
+        assert_eq!(rows.skews.len(), 1);
+        assert_eq!(rows.row(0.0, 1)[0], 0.0);
+        assert_eq!(rows.skews.len(), 2);
+    }
 
     #[test]
     fn bank_tables_are_normalised_and_finite() {

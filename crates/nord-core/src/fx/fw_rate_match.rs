@@ -16,7 +16,7 @@
 //!
 //! * Latency: `LATENCY_FRAMES` host frames of the two kernels (about 0.8 ms at 48 kHz) plus the
 //!   stage's own latency (4 frames at `F` for the Amp stage). The first outputs are silence.
-//! * Real time: the kernel tables are built in [`RateMatch::new`] and shared (`Arc`); the
+//! * Real time: the kernel tables are built by the first [`RateMatch::new`] of a rate and shared (`Arc`, D478); the
 //!   per-frame path touches fixed rings only, no allocation, lock or I/O.
 //! * Limits: the host rate must lie in about 44.1 to 169 kHz (`2 * hd <= RING` is asserted in
 //!   [`RateMatch::new`]; below the frame rate the up kernel is cut above the host Nyquist and
@@ -28,7 +28,9 @@
 
 use std::sync::Arc;
 
+use super::rate_fir::fir;
 use crate::organ::FIRMWARE_FRAME_RATE_HZ;
+use crate::per_rate::PerRate;
 
 /// Zero crossings per side of the (low-pass) kernels, measured in stage frames.
 const ZC: usize = 16;
@@ -102,6 +104,12 @@ impl Tables {
     }
 }
 
+/// The tables of host rate `fs`, shared by every [`RateMatch`] of that rate (D478).
+fn shared_tables(fs: f64) -> Arc<Tables> {
+    static TABLES: PerRate<Tables> = PerRate::new();
+    TABLES.get(fs.to_bits(), || Tables::new(fs))
+}
+
 /// Runs a per-frame stage at the firmware frame rate inside a host-rate chain.
 #[derive(Debug, Clone)]
 pub struct RateMatch {
@@ -127,6 +135,18 @@ pub(super) fn row(table: &[f32], width: usize, frac: f64, i: usize) -> f32 {
     a + (b - a) * w
 }
 
+/// The two rows of `table` around fractional phase `frac` and the weight of the second one:
+/// `lo[i] + (hi[i] - lo[i]) * w` is [`row`] at tap `i`.
+#[inline(always)]
+fn rows(table: &[f32], width: usize, frac: f64) -> (&[f32], &[f32], f32) {
+    let x = frac * PHASES as f64;
+    let p = (x as usize).min(PHASES - 1);
+    let w = (x - p as f64) as f32;
+    let pair = &table[p * width..(p + 2) * width];
+    let (lo, hi) = pair.split_at(width);
+    (lo, hi, w)
+}
+
 impl RateMatch {
     /// Whether host rate `fs` is inside the supported range: at least the frame rate (below it the
     /// up kernel would alias) and a down kernel that fits the ring (about 170 kHz).
@@ -136,15 +156,52 @@ impl RateMatch {
         fs >= 44_000.0 && 2 * hd <= RING
     }
 
-    /// Builds the tables for host rate `fs` (allocates; call outside the audio thread).
+    /// A converter for host rate `fs` (allocates; call outside the audio thread).
     pub fn new(fs: f32) -> Self {
         Self {
-            t: Arc::new(Tables::new(f64::from(fs))),
+            t: shared_tables(f64::from(fs)),
             xin: [[0.0; 2]; RING],
             yout: [[0.0; 2]; RING],
             n_in: 0,
             n_y: 0,
             n_out: 0,
+        }
+    }
+
+    /// Whether the kernels were built for host rate `fs`.
+    fn built_for(&self, fs: f32) -> bool {
+        self.t.ratio == f64::from(fs) / FIRMWARE_FRAME_RATE_HZ
+    }
+
+    /// Clears the stream state: the converter is as [`RateMatch::new`] built it.
+    fn reset(&mut self) {
+        self.xin = [[0.0; 2]; RING];
+        self.yout = [[0.0; 2]; RING];
+        self.n_in = 0;
+        self.n_y = 0;
+        self.n_out = 0;
+    }
+
+    /// Switches one converter of a chain without allocating or freeing once it was built: off
+    /// moves it from `live` to `parked`, on brings it back cleared (D481). It is built only when
+    /// none exists for host rate `fs`.
+    pub(super) fn switch(
+        live: &mut Option<Box<RateMatch>>,
+        parked: &mut Option<Box<RateMatch>>,
+        on: bool,
+        fs: f32,
+    ) {
+        if let Some(rm) = live.take() {
+            *parked = Some(rm);
+        }
+        if on && Self::supports(fs) {
+            *live = Some(match parked.take() {
+                Some(mut rm) if rm.built_for(fs) => {
+                    rm.reset();
+                    rm
+                }
+                _ => Box::new(RateMatch::new(fs)),
+            });
         }
     }
 
@@ -179,17 +236,12 @@ impl RateMatch {
                 break;
             }
             let frac = c - base as f64;
-            let mut acc = [0.0f32; 2];
-            for i in 0..2 * hd {
-                let m = (base + 1 + i as u64).wrapping_sub(hd as u64);
-                if base + 1 + (i as u64) < hd as u64 {
-                    continue; // before the first frame: zero history
-                }
-                let k = row(&t.down, 2 * hd, frac, i);
-                let x = xin[(m as usize) % RING];
-                acc[0] += k * x[0];
-                acc[1] += k * x[1];
-            }
+            // tap i reads host frame base + 1 + i - hd; taps before the first frame are skipped
+            // (zero history)
+            let skip = (hd as u64).saturating_sub(base + 1) as usize;
+            let (lo, hi, w) = rows(&t.down, 2 * hd, frac);
+            let first = (base + 1 + skip as u64 - hd as u64) as usize;
+            let acc = fir(&lo[skip..], &hi[skip..], w, xin, first);
             yout[(*n_y as usize) % RING] = stage(acc);
             *n_y += 1;
         }
@@ -200,17 +252,10 @@ impl RateMatch {
             return [0.0; 2];
         }
         let frac = u - q0 as f64;
-        let mut acc = [0.0f32; 2];
-        for i in 0..2 * ZC {
-            if q0 + 1 + (i as u64) < ZC as u64 {
-                continue;
-            }
-            let q = q0 + 1 + i as u64 - ZC as u64;
-            let k = row(&t.up, 2 * ZC, frac, i);
-            let y = yout[(q as usize) % RING];
-            acc[0] += k * y[0];
-            acc[1] += k * y[1];
-        }
+        let skip = (ZC as u64).saturating_sub(q0 + 1) as usize;
+        let (lo, hi, w) = rows(&t.up, 2 * ZC, frac);
+        let first = (q0 + 1 + skip as u64 - ZC as u64) as usize;
+        let acc = fir(&lo[skip..], &hi[skip..], w, yout, first);
         *n_out += 1;
         acc
     }
@@ -219,6 +264,15 @@ impl RateMatch {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn converters_of_one_rate_share_their_tables() {
+        let (a, b) = (RateMatch::new(48_000.0), RateMatch::new(48_000.0));
+        assert!(Arc::ptr_eq(&a.t, &b.t));
+        assert!(!Arc::ptr_eq(&a.t, &RateMatch::new(96_000.0).t));
+        let fresh = Tables::new(48_000.0);
+        assert_eq!((&a.t.down, &a.t.up), (&fresh.down, &fresh.up));
+    }
 
     /// Amplitude of a steady sine of `hz` through the matcher at `fs` with the per-frame stage.
     fn sine_gain(fs: f32, hz: f32, mut stage: impl FnMut([f32; 2]) -> [f32; 2]) -> f64 {

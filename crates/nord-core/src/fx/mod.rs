@@ -29,6 +29,7 @@ mod fw_compressor;
 mod fw_defaults;
 mod fw_defaults_table;
 mod fw_delay;
+mod fw_delay_fb;
 pub mod fw_delay_sync;
 mod fw_delay_table;
 pub mod fw_delay_time;
@@ -83,6 +84,7 @@ mod fw_pump;
 mod fw_pump_clock;
 mod fw_rate_match;
 mod idle_skip;
+mod rate_fir;
 pub(crate) use fw_pump_clock::sync_beats as pump_sync_beats;
 mod fw_reverb;
 mod fw_rm;
@@ -242,6 +244,14 @@ mod tests_reserve_stages;
 mod tests_resonant_golden;
 #[cfg(test)]
 mod tests_rvb_wrap_golden;
+#[cfg(test)]
+mod tests_wired_words;
+#[cfg(test)]
+mod tests_wired_words_chain;
+#[cfg(test)]
+mod tests_wired_words_default;
+#[cfg(test)]
+mod tests_wired_words_golden;
 mod types;
 
 pub use biquad::*;
@@ -435,6 +445,9 @@ pub struct LayerFxChain {
     /// DSP frames of `F = 43,402 Hz`, so per host frame every echo would come 10.6 % early. A second
     /// instance because the converter keeps stream state. Switched with `set_fx_rate_match`.
     fw_rate_match_rvb: Option<Box<RateMatch>>,
+    /// The two converters while the rate match is off, so switching it back on on the audio
+    /// thread allocates nothing (D481).
+    fw_rate_match_parked: [Option<Box<RateMatch>>; 2],
     /// The firmware Amp EQ (`firmware_fx.eq`), built when first needed.
     fw_eq: Option<fw_eq::FwEqStage>,
     /// Firmware Amp LP24 / HP24 (`FirmwareFx::lp24`), built on first use.
@@ -493,6 +506,8 @@ pub struct LayerFxChain {
     dfx_ap: Box<[[f32; 512]; 4]>,
     dfx_ap_idx: [usize; 4],
     delay_lp_state: [f32; 2],
+    /// Firmware feedback filter of `FirmwareFx::delay_fb_filter`.
+    fw_delay_filter: fw_delay_fb::FeedbackFilter,
     delay_hp_state: [f32; 2],
     fdn_bufs: Box<[[f32; FDN_BUF_LEN]; FDN_SIZE]>,
     fdn_write_indices: [usize; FDN_SIZE],
@@ -595,6 +610,7 @@ impl LayerFxChain {
             fw_amp: None,
             fw_rate_match: RateMatch::supports(fs).then(|| Box::new(RateMatch::new(fs))),
             fw_rate_match_rvb: RateMatch::supports(fs).then(|| Box::new(RateMatch::new(fs))),
+            fw_rate_match_parked: [None, None],
             fw_eq: None,
             fw_lp24: None,
             fw_reverb: None,
@@ -641,6 +657,7 @@ impl LayerFxChain {
             dfx_ap: crate::heap_array::zeroed_rows::<4, 512>(),
             dfx_ap_idx: [0; 4],
             delay_lp_state: [0.0; 2],
+            fw_delay_filter: fw_delay_fb::FeedbackFilter::default(),
             delay_hp_state: [0.0; 2],
             fdn_bufs: crate::heap_array::zeroed_rows::<FDN_SIZE, FDN_BUF_LEN>(),
             fdn_write_indices: [0; FDN_SIZE],
@@ -701,15 +718,17 @@ impl LayerFxChain {
 
     /// Default on since D176: runs the firmware Amp drive and cabinet at the DSP frame rate 43,402 Hz instead of
     /// once per host frame (`fw_rate_match`, `docs/research/brightness-downstream-oracle.md`).
-    /// Allocates the kernel tables: call between audio blocks, not inside `process_frame`.
+    /// Switching it off parks the converters and switching it on brings them back cleared, so
+    /// neither allocates (D481). Only a chain whose `sample_rate` changed since they were built,
+    /// or that never had them, builds kernel tables here.
     /// Adds about 0.8 ms of latency on layers whose amp runs the firmware stage; the host rate is
     /// the chain's `sample_rate` at the time of the call. `false` restores the per-host-frame path.
     /// A host rate `RateMatch::supports` rejects keeps the per-host-frame path (`on` is ignored).
     pub fn set_fx_rate_match(&mut self, on: bool) {
         let fs = self.sample_rate;
-        self.fw_rate_match = (on && RateMatch::supports(fs)).then(|| Box::new(RateMatch::new(fs)));
-        self.fw_rate_match_rvb =
-            (on && RateMatch::supports(fs)).then(|| Box::new(RateMatch::new(fs)));
+        let [amp, rvb] = &mut self.fw_rate_match_parked;
+        RateMatch::switch(&mut self.fw_rate_match, amp, on, fs);
+        RateMatch::switch(&mut self.fw_rate_match_rvb, rvb, on, fs);
     }
 
     /// Switches the idle skip (`--fx-idle-skip`, D161) on or off: a rack whose input has been
