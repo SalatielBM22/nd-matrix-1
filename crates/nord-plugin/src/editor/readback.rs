@@ -11,6 +11,7 @@
 
 use super::index::ParamIndex;
 use super::map::DRAWBARS_A;
+use crate::piano_params::{category_from_index, timbre_from_index, touch_from_index};
 use nord_core::fx::{Mod1Type, Mod2Type, ReverbModel};
 use nord_core::organ::{OrganModel, RotarySpeed};
 use nord_core::piano::{PianoCategory, PianoTimbre, VelocityTouch};
@@ -154,6 +155,17 @@ pub fn sync_panel_from_params(idx: &ParamIndex, s: &mut Stage4PanelState) {
     if let Some(v) = i("piano_touch") {
         s.piano_touch = piano_touch(v);
     }
+    // The panel's selectors are Piano A's, and its layer override wins over the global value in
+    // the engine (`PianoLayerBank::sync_to_engine`); `-1` follows the global one.
+    if let Some(v) = i("pianox_type_1").and_then(category_from_index) {
+        s.piano_cat = v;
+    }
+    if let Some(v) = i("pianox_timbre_1").and_then(timbre_from_index) {
+        s.piano_timbre = v;
+    }
+    if let Some(v) = i("pianox_touch_1").and_then(touch_from_index) {
+        s.piano_touch = v;
+    }
     if let Some(v) = b("piano_string_res") {
         s.string_res = v;
     }
@@ -289,6 +301,23 @@ mod tests {
     use crate::editor::map::enum_index;
     use crate::fx_selectors::{Mod1Sel, Mod2Sel, ReverbModelSel};
     use crate::params::Stage4Params;
+    use nih_plug::prelude::{IntParam, IntRange};
+
+    #[test]
+    fn piano_a_shows_its_layer_overrides_over_the_global_selectors() {
+        let int = |v, max| IntParam::new("t", v, IntRange::Linear { min: -1, max });
+        let mut p = Stage4Params::default();
+        let a = &mut p.piano_layers.layers[0];
+        a.category = int(3, 5);
+        a.timbre = int(4, 4);
+        a.touch = int(2, 2);
+        let idx = ParamIndex::new(&p);
+        let mut s = Stage4PanelState::default();
+        sync_panel_from_params(&idx, &mut s);
+        assert_eq!(s.piano_cat, PianoCategory::Clav);
+        assert_eq!(s.piano_timbre, PianoTimbre::Dyno2);
+        assert_eq!(s.piano_touch, VelocityTouch::Heavy);
+    }
 
     #[test]
     fn defaults_are_read_from_the_host_parameters() {
