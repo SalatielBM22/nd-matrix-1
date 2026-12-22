@@ -62,6 +62,10 @@ pub trait ParamWriter {
         Vec::new()
     }
 
+    /// Makes the host drive `id`'s hold group from now on, even when the value written equals
+    /// the one it had at the program load.
+    fn arm(&mut self, _id: &str) {}
+
     /// Apply one write by full host id.
     fn write_id(&mut self, _id: &str, _plain: f32) -> bool {
         false
@@ -85,6 +89,10 @@ impl ParamWriter for GuiParamWriter<'_> {
 
     fn layer_families(&self, n: u8) -> Vec<String> {
         self.index.fx_families_of_layer(n)
+    }
+
+    fn arm(&mut self, id: &str) {
+        self.index.arm(id);
     }
 
     fn write_id(&mut self, id: &str, plain: f32) -> bool {
