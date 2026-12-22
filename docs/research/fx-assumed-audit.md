@@ -6,15 +6,15 @@
 
 ## Result
 
-Most are on fallback models that the default no longer runs, because `FirmwareFx::DEFAULT` is `ALL`. That does not confirm their values, so they stay `ASSUMED`.
+Many are on engine models that a loaded program no longer runs (`FirmwareFx::DEFAULT` is `ALL`). Mod 1 and Mod 2 models still play by default after a panel edit, which clears the program's raw words (`clear_mod1_firmware_words`, `clear_mod2_firmware_words`); only the reverb FDN is reached by switching a port off alone. None of this confirms their values, so they stay `ASSUMED`.
 
 | Constant | Verdict |
 |---|---|
 | Swing divisions (`tables.rs`) | ARM answers: 1.16 / 0.58 / 0.29 beats. Program path already uses them; engine path opt-in `--fx-delay-swing` (D505). The other 14 lengths and the order equal the ARM table |
 | `amp_variation` "no DSP difference" (`mod.rs`) | Stale comment: it selects the II amp types of the firmware stage. Comment fixed |
-| `mod2_spin.rs`, `reverb_variation.rs` "no firmware DSP is decoded" | Stale: the default runs `FwMod2` and the firmware reverb routines. Comments fixed; values are fallback only |
+| `mod2_spin.rs`, `reverb_variation.rs` "no firmware DSP is decoded" | Stale: loaded programs run `FwMod2`, and every reverb type runs a firmware routine. Comments fixed. Spin / Ensemble still play after a panel edit |
 | `modulation.rs` A-PAN / TREM shapes | Still reached under Master Clock sync and with no raw value; the firmware stage is free running only |
-| `modulation.rs` pedal CHOR and Bi-Phase variation values | Fallback for `--legacy-mod2` |
+| `modulation.rs` pedal CHOR and Bi-Phase variation values | Played after a panel edit and with `--legacy-mod2` |
 | Mod 1 LFO rate range (`mod1_rate.rs`) | Not settled: the calls per frame of the piano and organ units is open (OQ21) |
 | Delay feedback effects (`delay.rs`, `types.rs`) | Not settled: no activation path found (fx-delay-tempo s3) |
 | Sync time hand-off (`fw_delay_sync.rs`) | Not settled: the clock object does not notify the unit in the harness |
@@ -26,7 +26,7 @@ Most are on fallback models that the default no longer runs, because `FirmwareFx
 ## Implications
 
 - One audible difference was left between the firmware and a default-reachable path: the panel-set swing delay.
-- Deleting the duplicated fallback models would remove many of the remaining tags.
+- The reverb FDN is the one model duplicated on every default path. The Mod 1 / Mod 2 models can go only once a panel edit can produce firmware words.
 
 ## Follow-ups
 
