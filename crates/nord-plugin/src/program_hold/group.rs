@@ -47,6 +47,10 @@ pub enum Group {
     ProgramArea,
     /// Transport tempo, wheels and the MIDI routing mode: always the host's.
     Live,
+    /// `synth_b_osc_mode` alone, so an edit of one layer's mode leaves the Synth group held.
+    SynthModeB,
+    /// `synth_c_osc_mode` alone.
+    SynthModeC,
 }
 
 impl Group {
@@ -63,7 +67,7 @@ impl Group {
     }
 }
 
-pub(super) const ALL: u32 = (1 << (Group::Live as u32 + 1)) - 1;
+pub(super) const ALL: u32 = u32::MAX >> (31 - Group::SynthModeC as u32);
 
 /// Group of a host parameter id (the part before the first `_` names the family).
 ///
@@ -76,6 +80,11 @@ pub fn group_of(id: &str) -> Option<Group> {
     // (a rack toggle would release the loaded FX-extra settings of all seven layers).
     if id.starts_with("fxx_rack_on_") {
         return Some(Group::Live);
+    }
+    match id {
+        "synth_b_osc_mode" => return Some(Group::SynthModeB),
+        "synth_c_osc_mode" => return Some(Group::SynthModeC),
+        _ => {}
     }
     Some(match family {
         "master" if id == "master_level" || id == "master_compressor" => Group::Levels,
@@ -210,10 +219,13 @@ mod tests {
             (Group::Synth, 4),
             (Group::Morph, 5),
             (Group::LayerFx, 6),
+            (Group::Live, 29),
+            (Group::SynthModeB, 30),
+            (Group::SynthModeC, 31),
         ];
         for (g, bit) in pinned {
             assert_eq!(g as u32, bit, "{g:?}");
         }
-        assert_eq!(Group::Live as u32 + 1, ALL.count_ones());
+        assert_eq!(Group::SynthModeC as u32 + 1, ALL.count_ones());
     }
 }

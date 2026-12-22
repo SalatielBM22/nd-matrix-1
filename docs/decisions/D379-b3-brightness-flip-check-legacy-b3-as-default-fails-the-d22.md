@@ -1,0 +1,8 @@
+### D379. B3 brightness flip check: `--legacy-b3` as default fails the D22 bar on Old Forest; no flip
+- **Status:** accepted 2026-12-21 (renumber on merge; D375 to D378 are in open PRs, D374 is the highest on `origin/main`).
+- **Decided by:** Claude, per D22. The owner's 2026-12-21 "pode fazer flip" covered a list of opt-in defaults; its direction for B3 brightness is ambiguous because D351 shows a split, so it is not read as approval to trade Old Forest for Chords n Solo.
+- **Context:** [D351](D351-b3-brightness-against-the-hardware-the-d225-default-is.md) left the default to the owner. The only non-default switch is `--legacy-b3` (the D225 opt-out).
+- **Decision:** no flip. The re-run of [b3-brightness-d225](../research/b3-brightness-d225.md) s2 reproduces every score: `--legacy-b3` against the default is 4.04 against 7.57 on Chords n Solo, 5.52 against 4.23 on Old Forest (worse by 1.29, the bar is 0.3), 1.09 against 1.32 on Palette; mean 3.55 against 4.37. s3 holds the table. `C:\tmp\b3-brightness-listen` holds A (default), B (`--legacy-b3`), C (hardware at B's level) for the two single-organ clips.
+- **Why:** D22 lets no clip lose more than the bar; Old Forest loses 4.3 times the bar, and the flip would undo D225 (owner approved 2026-12-17) for a mean carried by one clip. The 17-clip synth guard does not touch the organ layer (zero delta by construction).
+- **Alternatives:** flip on the mean (rejected: bar); a click that follows `K` (rejected in D351: fitted to a split pair).
+- **Impact:** docs only. If the owner still wants `--legacy-b3` as default after listening, it is a separate change on the D363 pattern (default on, `--legacy-*` revert, pins, spec), ideally with a third single-organ clip as tie-break.

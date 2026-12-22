@@ -111,7 +111,8 @@ nord-stage-4-emulator/
     ├── PRD.md
     ├── ROADMAP.md
     ├── ARCHITECTURE.md
-    ├── DECISIONS.md
+    ├── DECISIONS.md            # How decisions work
+    ├── decisions/              # One file per decision
     ├── OPEN-QUESTIONS.md
     ├── GLOSSARY.md
     ├── specs/                  # Subsystem technical specifications
@@ -133,7 +134,7 @@ nord-stage-4-emulator/
 
 ## 4. SHARC Oracle and ARM Firmware Harness (Track B)
 
-The runtime engine stays high-level ([D2](DECISIONS.md#d2-high-level-dsp-emulation-over-low-level-sharc-instruction-emulation)). Two research-time systems give it ground truth ([D18](DECISIONS.md#d18-rust-sharc-oracle-validated-against-the-adi-cycle-accurate-simulator), [D19](DECISIONS.md#d19-arm-firmware-emulation-harness-unicorn-as-the-parameter-stream-source)). Neither is linked into the plugin. Only derived values leave them ([D20](DECISIONS.md#d20-derived-values-only-no-firmware-bytes-in-the-repository)).
+The runtime engine stays high-level ([D2](decisions/D002-high-level-dsp-emulation-over-low-level-sharc-instruction.md)). Two research-time systems give it ground truth ([D18](decisions/D018-rust-sharc-oracle-validated-against-the-adi-cycle-accurate.md), [D19](decisions/D019-arm-firmware-emulation-harness-unicorn-as-the-parameter.md)). Neither is linked into the plugin. Only derived values leave them ([D20](decisions/D020-derived-values-only-no-firmware-bytes-in-the-repository.md)).
 
 ### 4.1 Data flow
 
@@ -171,7 +172,7 @@ The runtime engine stays high-level ([D2](DECISIONS.md#d2-high-level-dsp-emulati
 
 ### 4.2 Chips and images
 
-| Image | Cores | Chip ([D17](DECISIONS.md#d17-chip-identity-fx-pno-and-org-run-on-adsp-2157x-sharc-sy1sy2-and-smp-on-adsp-2148x)) | Role |
+| Image | Cores | Chip ([D17](decisions/D017-chip-identity-fx-pno-and-org-run-on-adsp-2157x-sharc-sy1sy2.md)) | Role |
 |---|---|---|---|
 | FX | 2 | ADSP-2157x (SHARC+) | Per-layer effects, compressor, reverb |
 | PNO | 2 | ADSP-2157x | Core 1: organ generators, Pipe bank, mix, post and output stages, piano modules |

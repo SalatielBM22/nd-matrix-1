@@ -96,6 +96,15 @@ impl BusNode for SyNode {
         true
     }
 
+    fn set_service_feed(&mut self, on: bool) -> bool {
+        self.model.service_feed = on;
+        true
+    }
+
+    fn checksum_skipped(&self) -> u64 {
+        self.model.checksum_skipped
+    }
+
     fn set_pace_after(&mut self, calls: u64, pace: usize) -> bool {
         self.model =
             std::mem::replace(&mut self.model, SyModel::new(1)).with_pace_after(calls, pace);
@@ -239,6 +248,9 @@ mod tests {
     #[test]
     fn a_posted_message_goes_straight_into_the_model_queue() {
         let mut n = SyNode::new("sy", core_with_rti_vectors(), SyModel::new(2), vec![], 1);
+        assert!(n.set_service_feed(true) && n.model.service_feed);
+        n.model.checksum_skipped = 3;
+        assert_eq!(n.checksum_skipped(), 3);
         assert!(n.post(0x92196, 3));
         assert_eq!(n.model.queued(), 1);
     }

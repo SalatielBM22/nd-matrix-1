@@ -27,3 +27,6 @@ Vox tone word (drawbar 9) = output stage gain targets DM(0x95FC6/7), VERIFIED fr
 
 ## Progress (feat/vox-default-fw)
 Owner OK 2026-12-06 ("Yes, default"): D292 makes the Vox firmware path (tone word, K = 1.7 EMPIRICAL) the default organ source; --legacy-vox opts out. The ~10 dB class gap to the clip stays in OQ24 (chain law -6.0 / -6.8 dB, shared K = 2.8 +11.1 dB over chain).
+
+## Progress (status check, 2026-12-22)
+The tone word (D285), the Twin amp and the Vox default flip (D292) are on `main`; `tools/arm_vox_tone.py` on OS v1.66 matches `TONE_TARGETS` (9 of 9). Nothing further to port; the downstream level needs a hardware capture (docs/research/b3-vox-presence-status.md).
