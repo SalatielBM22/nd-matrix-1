@@ -24,4 +24,4 @@ The opt-in firmware stage matches the firmware.
 Poly percussion; the native weight path (ymatrix1/nd-matrix-1#1175).
 
 ## Summary of Changes
-`b3_bass_stage.rs`, `b3_fw_stage.rs`, `b3_fw_keys.rs`, `b3_perc_fw::for_each_perc_word`.
+`b3_bass_stage.rs`, `b3_fw_stage.rs`, `b3_fw_keys.rs`, `b3_perc_fw::for_each_perc_word`; D1186.
