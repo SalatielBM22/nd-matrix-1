@@ -88,6 +88,15 @@ impl LayerFxChain {
             && !self.organ_unit
     }
 
+    /// `kDlyFbkAmt` as set: the loop's `delay_feedback` stops at 0.95, the knob does not.
+    fn delay_knob(&self) -> f32 {
+        if self.delay_feedback == self.delay_feedback_knob.min(0.95) {
+            self.delay_feedback_knob
+        } else {
+            self.delay_feedback // set directly, not by a program or morph
+        }
+    }
+
     /// The stage after the delay: passes `frame` through unchanged unless the chorus is active.
     #[inline]
     pub(super) fn process_delay_chorus(&mut self, frame: [f32; 2]) -> [f32; 2] {
@@ -95,11 +104,8 @@ impl LayerFxChain {
             self.delay_chorus.park();
             return frame;
         }
-        let (variation, feedback, fs) = (
-            self.delay_fx_variation,
-            self.delay_feedback,
-            self.sample_rate,
-        );
+        let (variation, feedback, fs) =
+            (self.delay_fx_variation, self.delay_knob(), self.sample_rate);
         self.delay_chorus.process(variation, feedback, fs, frame)
     }
 }
@@ -143,6 +149,17 @@ mod tests {
         let at = |v, fb: u32| amount(v, fb as f32 / 127.0);
         assert_eq!([at(false, 1), at(false, 64), at(false, 96)], [63, 47, 39]);
         assert_eq!([at(true, 1), at(true, 64), at(true, 96)], [99, 65, 48]);
+    }
+
+    #[test]
+    fn the_amount_follows_the_knob_above_the_loop_ceiling() {
+        let mut c = chain(true, DelayFeedbackFx::Chorus, false);
+        // A program load or morph at `kDlyFbkAmt` 127: the loop stops at 0.95.
+        (c.delay_feedback, c.delay_feedback_knob) = (0.95, 1.0);
+        assert_eq!(amount(false, c.delay_knob()), 32);
+        // A value set directly afterwards wins over the stale knob.
+        c.delay_feedback = 0.25;
+        assert_eq!(c.delay_knob(), 0.25);
     }
 
     #[test]

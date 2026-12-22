@@ -44,7 +44,7 @@ Opt-in `FirmwareFx::delay_fb_chorus` (`--fx-delay-fb-chorus`), `fx/fw_delay_chor
 
 Limits:
 
-- The engine clamps the delay feedback to 0.95, so `kDlyFbkAmt` 121..127 use the amount of 121 (33 and 35 in place of 32).
+- The chorus amount reads the unclamped `kDlyFbkAmt`; only the engine's feedback loop stops at 0.95.
 - The words are those of the Mod 2 port, which uses the piano unit layout on every layer (same times, [fx-mod2-types](fx-mod2-types.md)).
 - Organ layers keep the engine path.
 - Not ported: the delay's feedback all-pass words `c[-0xB]`, `c[-0xA]` also change with the effect type.

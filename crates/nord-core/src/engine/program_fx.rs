@@ -122,6 +122,7 @@ impl Stage4Engine {
         // `Delay Feedback Effect`: 0/1 none, 2/3 ENS, 4/5 VIBE, 6/7 CHOR, 8/9 FLAM, 10/11 SPACE (odd = variation).
         fx.delay_fx = feedback_fx_of(dec.delay_fb_fx_type);
         fx.delay_fx_variation = dec.delay_fb_fx_type >= 2 && (dec.delay_fb_fx_type & 1) == 1;
+        fx.delay_feedback_knob = dec.delay_feedback;
         fx.delay_feedback = dec.delay_feedback.clamp(0.0, 0.95);
         fx.delay_mix = if dec.delay_enabled {
             dec.delay_mix.clamp(0.0, 1.0)

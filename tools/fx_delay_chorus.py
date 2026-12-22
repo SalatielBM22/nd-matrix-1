@@ -104,13 +104,17 @@ def words_report(rig, unit: int, values: list[int]) -> int:  # pragma: no cover 
         # One rig: each capture resets the unit, so take the Mod 2 words first.
         mod2 = mod2_edits(rig, unit, delay_type)
         mod2_state = chorus_state(mod2.words)
+        if mod2_state is None:  # the organ unit installs other routines
+            print(f"unit {unit} type {delay_type}: no chorus record")
+            failed += 1
+            continue
         want: dict[int, dict[int, int]] = {}
         for v in sorted({amount(delay_type, fb) for fb in values}):
             mod2.set("kFx2Amt", v)
             want[v] = context(mod2.words, mod2_state)
         dly = delay_edits(rig, unit, delay_type)
         state = chorus_state(dly.words)
-        if state is None or mod2_state is None:
+        if state is None:
             print(f"unit {unit} type {delay_type}: no chorus record")
             failed += 1
             continue
