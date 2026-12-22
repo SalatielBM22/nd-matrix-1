@@ -23,4 +23,4 @@
 
 ## Follow-ups
 
-- Percussion still takes the 4' column of the captured rows.
+- Percussion has its own table: [organ-percussion-key-weights](organ-percussion-key-weights.md) (opt-in `--b3-percussion-weights on`). Without it the partial takes the 4' column of the captured rows.

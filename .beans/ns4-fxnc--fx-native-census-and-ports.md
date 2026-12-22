@@ -20,7 +20,8 @@ The native Rust core matches the firmware, with the LLE as oracle.
 - [x] Drive stage with the amp model off, LP24 and HP24, opt-in (D1145)
 - [x] Organ `To Rotary` drive under `clean_drive` (D1174)
 - [x] Delay line level ratio and storage (D1173)
-- [ ] Delay feedback effects, analog mode, spring colour
+- [ ] Delay feedback effects, analog mode
+- [x] Spring reverb colour, opt-in
 - [x] A-PAN / TREM with Master Clock, opt-in (ns4-fxmc)
 
 ## Out of Scope

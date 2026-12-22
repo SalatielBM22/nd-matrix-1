@@ -42,6 +42,7 @@ mod aot_simd_lanes;
 mod aot_simd_sweep;
 mod aot_state;
 mod aot_whole;
+mod arith_jump;
 mod arith_loop;
 mod banks;
 mod bitfifo;

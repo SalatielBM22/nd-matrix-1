@@ -28,6 +28,8 @@ The harmonic word is written also with percussion off, so the stage follows the 
 
 ## 3. `G` above 0.9375
 
+**Superseded in part (2026-12-22):** the runs below passed the velocity as the key-down gain, so they only reached `S = 2.13`. Above `S = 2.25` the slope does keep falling ([organ-keydown-gain](organ-keydown-gain.md) s3). The statements below hold up to `S = 2.25`.
+
 `G = phi(S)` with slope `2^-n` on `S` in `[n/2, (n+1)/2)` **stops halving at `n = 3`**. The ascending run of keys 24..108 at `888888888` ends at `G = 0.953440` (B3 model 0 and Bass alike). The per-footage steps give `S = 2.127519`: the old unbounded law reads 0.945470 (error 0.0080), the capped law agrees to 3.6e-7 after every key. The steps of keys 103..108 in `bass-state.csv` had been derived with the old inverse and were about 1.4 to 2 times too large; they are regenerated. The same `phi` serves the B3 stage (`--b3-processor on`). Above `S = 2.13` no key set exists; `phi` is clamped at 1 (ASSUMED).
 
 ## 4. Reproduction
@@ -56,6 +58,8 @@ cargo test -p nord-core --lib -- b3_
 - A chord that reaches `G > 0.9375` sounded slightly louder than the firmware in both firmware organ stages; fixed.
 
 ## Follow-ups
+
+> **Blocked (2026-12-22):** these tables come from record 0's drawbar items, which a real B3 Bass note-on does not call ([organ-keydown-gain](organ-keydown-gain.md) s6, OQ90). Items 1 to 3 describe that path, so the real items come first.
 
 1. Voice records per drawbar group (which slots each group takes).
 2. Key-up `G` resync: the idle rebuild left `G` 19 % above the replay (0.0107 against 0.0090, about 0.01 dB, [organ-farfisa-bass](organ-farfisa-bass.md) s12); law not decoded.

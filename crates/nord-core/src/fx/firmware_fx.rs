@@ -180,6 +180,10 @@ pub struct FirmwareFx {
     /// keep the stored rate word and only the engine models follow the wheel. Only read with
     /// `mod1` or `pump`. Not in `FX_PORT_NAMES`, not in `ALL`.
     pub mod1_rate_morph: bool,
+    /// Opt-in: the firmware Spring reverb (`reverb`, `kRvbType` 0, 1) runs the output filter words
+    /// of `kRvbColor` Dark / Bright (`fw_rvb_words.rs`) instead of Normal for every colour. Not in
+    /// `FX_PORT_NAMES`, not in `ALL`, off by default.
+    pub spring_color: bool,
     /// Opt-in: an A-PAN or TREM program with MST CLK follows the Master Clock in its firmware
     /// routine (`fx/mod1_clock.rs`) instead of running free at the stored rate. Without `mod1` the
     /// engine's auto-pan and tremolo take the tempo too.
@@ -243,6 +247,7 @@ impl FirmwareFx {
         delay_swing: false,
         to_rotary_no_drive: false,
         clean_drive: false,
+        spring_color: false,
         eq_comp_rate: false,
         mod1_rate_morph: false,
         mod1_clock: false,
@@ -288,6 +293,7 @@ impl FirmwareFx {
         delay_swing: false,
         to_rotary_no_drive: false,
         clean_drive: false,
+        spring_color: false,
         eq_comp_rate: false,
         mod1_rate_morph: false,
         mod1_clock: false,

@@ -11,6 +11,7 @@ use super::b3_key_taper::B3KeyTaper;
 use super::b3_keys::{
     fold_wheel, footage_column, key_footage_weights, upper_footage_ratio, WHEEL_GAIN,
 };
+use super::b3_perc_weights::B3PercWeights;
 use super::b3_wheel_law::B3WheelLaw;
 use super::drawbar::{drawbar_gain_law, DrawbarLaw, DRAWBAR_OFFSETS};
 use super::types::NUM_TONEWHEELS;
@@ -20,11 +21,13 @@ use std::sync::Arc;
 
 /// Dry gain of the B3 processor, `DM(0xB44C0)`.
 ///
-/// ASSUMED: 1.0. No ARM message writes it in any capture (`docs/research/organ-farfisa-bass.md`
-/// section 1: the B3 is silent at 0 and sounds at 1.0). The oracle output at this gain equals
-/// `A * W * wheel` times the processor tail's frequency response `G(f)` (`b3_tail.rs`, applied in
-/// the wheel tables, measured with the dry gain at 1.0), so the tail table is only valid for this
-/// value. The ARM writer is OQ16.
+/// VERIFIED: 1.0 = the value the ARM boot writes (PNO core 1, three times, int sender
+/// `0xC001FF18`; `tools/arm_bulk_tables.py capture`, then the rows of `0xb44c0` in
+/// `boot_log.jsonl`; `docs/research/arm-boot-state.md` section 2). The other writer is the
+/// percussion setting: 0.7 on, 1.0 off (`b3_perc_fw.rs`), which the engine applies as the dry dip.
+/// The oracle output at 1.0 equals `A * W * wheel` times the processor tail's frequency response
+/// `G(f)` (`b3_tail.rs`, applied in the wheel tables), so the tail table is only valid for this
+/// value.
 pub const DRY_GAIN: f32 = 1.0;
 
 /// ASSUMED: weights ramp to their targets in 2 ms (the firmware weight writes are instantaneous;
@@ -48,6 +51,8 @@ pub(super) struct B3Weights {
     wheel_options: (TonewheelMode, bool),
     /// Opt-in firmware key taper (`b3_key_taper.rs`).
     key_taper: Option<Arc<B3KeyTaper>>,
+    /// Opt-in firmware percussion key weights (`b3_perc_weights.rs`).
+    perc_weights: Option<Arc<B3PercWeights>>,
 }
 
 impl B3Weights {
@@ -66,6 +71,7 @@ impl B3Weights {
             wheel_law: None,
             wheel_options: (TonewheelMode::Vintage1, false),
             key_taper: None,
+            perc_weights: None,
         }
     }
 
@@ -77,6 +83,15 @@ impl B3Weights {
 
     pub(super) fn taper(&self) -> Option<Arc<B3KeyTaper>> {
         self.key_taper.clone()
+    }
+
+    /// No `dirty`: the table only scales the percussion partial, which is summed per sample.
+    pub(super) fn set_perc_weights(&mut self, table: Option<Arc<B3PercWeights>>) {
+        self.perc_weights = table;
+    }
+
+    pub(super) fn perc_weights(&self) -> Option<&Arc<B3PercWeights>> {
+        self.perc_weights.as_ref()
     }
 
     pub(super) fn set_law(&mut self, law: Option<Arc<B3WheelLaw>>) {
@@ -224,8 +239,9 @@ impl OrganLayer {
     }
 
     /// Dry sum of the B3 weight path over the wheel bus `bus`, including the percussion partial
-    /// (4' or 2 2/3' of the held keys with the `A * W(4')` weight, level relative to a full 4'
-    /// drawbar as in the legacy percussion gains, ASSUMED).
+    /// (4' or 2 2/3' of the held keys with the `A * W(4')` weight, or the firmware percussion
+    /// weight with `--b3-percussion-weights`; level relative to a full 4' drawbar as in the legacy
+    /// percussion gains, ASSUMED).
     pub(super) fn sum_b3_weights(&mut self, bus: &[f32; NUM_TONEWHEELS]) -> f32 {
         let shift = i32::from(self.octave_shift.clamp(-2, 2)) * 12;
         self.b3_weights.set_rate(self.sample_rate);
@@ -250,7 +266,11 @@ impl OrganLayer {
             for (note, _) in self.held_notes.iter().enumerate().filter(|(_, &h)| h) {
                 let key = note as i32 + shift;
                 let wheel = fold_wheel(key - 24 + off);
-                let a = WHEEL_GAIN[wheel - 12] * key_footage_weights(key)[3];
+                let weight = match self.b3_weights.perc_weights() {
+                    Some(table) => table.weight(key, self.percussion_third_harmonic),
+                    None => key_footage_weights(key)[3],
+                };
+                let a = WHEEL_GAIN[wheel - 12] * weight;
                 sum += self.note_gains[note] * self.perc_env_for(note) * gain * a * bus[wheel];
             }
         }

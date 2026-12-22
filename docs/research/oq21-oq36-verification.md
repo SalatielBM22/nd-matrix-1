@@ -152,7 +152,7 @@ R1 0xc1468 step/pass 3092.0 model 3092
 
 ## Follow-ups
 
-1. Trace `0xC01EEBBC` (sole literal-pool reference to `0xC01BE108`) to identify which FX module / parameter drives `[r0 + 0x1C8]` and `idx`.
+1. Trace `0xC01EEBBC` (sole literal-pool reference to `0xC01BE108`) to identify which parameter drives `[r0 + 0x1C8]` and `idx`. (2026-12-22: the sends go to PNO core 2 and ORG cores, not to the FX chip, [fx-eq-words](fx-eq-words.md) s5.)
 2. Identify the part command consumer draining `[part + 0xC8]` for FX enable/disable IDs and the consumer of `0x2AE5B4`.
 3. Inspect SPORT/DMA registers configured at runtime in `sharc-live` (PNO TX / FX RX) to resolve the `DM(0xB03F9) -> DM(0xC0230)` transfer (OQ36).
 4. Re-run `tools/arm_pump_clock.py` under `NS4_LLE_BOOT_POOLS=1` (D312) and test a runtime tempo edit.

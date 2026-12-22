@@ -69,22 +69,39 @@ Hardware clip band deltas are in [audio-remaining](audio-remaining.md) row 9 and
 
 **Port or fix:** none. The only hardware-facing discrepancy, the fast line 7.00 against 6.89 Hz, comes from one clip whose speed history is unknown; it needs a second clip with a steady fast speed (or the pedal / switch toggled early) before the physical ratio `F / 44,100` of D63 can be called wrong, and the cheap opt-in (a rate ratio of 1.0 in `rotor_arm::physical_ratio`) would be fitted to one number.
 
+## 4b. Doppler of the stage (checked 2026-12-22)
+
+`leslie_probe` now also demodulates the frequency of each output sine (`frequency_deviation`) and reads the delay swing at the two physical rates (`fm` rows of [leslie-probe.txt](data/leslie-probe.txt)). Sine 0.3 peak, ring model `ADVANCE`, left lane.
+
+| Sine | Delay swing at the rotor rate: fast (6.30 Hz) / slow with the horn fast (0.72 Hz) | Strongest FM rate, rotor fast + horn slow |
+|---|---|---|
+| 110 Hz | 0.233 / 0.236 ms | 6.30 Hz (rotor) |
+| 220 Hz | 0.142 / 0.143 ms | 6.30 Hz (rotor) |
+| 330 Hz | 0.078 / (horn fast covers it) | 0.80 Hz (horn) |
+| 440 Hz | 0.032 / 0.033 ms | not the rotor |
+
+Readings (EMPIRICAL, the oracle exact port, not the hardware):
+
+- **The drum is a Doppler with no usable amplitude line.** At 110 and 220 Hz the frequency swings at the rate of the rotor word `0xB2F25`, by the same delay at both speeds. Section 2 found no AM line for it.
+- **The roles of the two words are as the engine has them:** rotor word to the low band, horn word to the treble. The hand-over of the Doppler is between 220 and 330 Hz.
+- **Horn swing** at 330 to 1,100 Hz, horn fast (left lane): 0.06 to 0.42 ms over the seven sines (0.30 to 0.42 at 330, 550, 660 and 1,100 Hz; 0.06 to 0.18 at 440, 770 and 880 Hz), against the engine's assumed 0.35 ms (`Normal` mic). It varies with frequency and lane (cabinet paths), so one number cannot replace it.
+- The slow rates (0.718 and 0.787 Hz) are not separable in 7 s, so only the mixed rows are read at slow speed.
+
 ## 5. Implications
 
 1. A rotary is present in the hardware clip (envelope lines at the horn rates). That does not prove that the `0x1256AD` stage is the one running; the open item is how the firmware links it, if it does.
 2. In the paths run, amp type 7 "To Rotary" does not install it: it writes the same PNO core 1 words as type 0. This partly answers follow-up 2 of D135 (PNO core 1 words only; the FX cores and a captured recall with `kLeslieEnable` were not tried).
 3. The amp type edit rewrites the `0xB0476` stage set, which fits the Amp module (drive plus cabinet) of [fx-type-map](fx-type-map.md); this lowers, but does not exclude, the reading of the sets as Leslie family.
-4. The stage can be studied without the gate: `leslie_probe` runs it with any signal and speed pair; the drum rate showed no amplitude line in left-lane sines (ASSUMED reading, no phase or Doppler measure yet), which should be checked with a phase / Doppler measure before the engine's rotor and horn roles (horn word to the treble band, rotor to the bass) are trusted.
+4. The stage can be studied without the gate: `leslie_probe` runs it with any signal and speed pair; the drum rate shows no amplitude line in left-lane sines; its Doppler line (section 4b) confirms the engine's rotor and horn roles.
 5. No default, golden or `render_hash` changes; `--leslie firmware` stays opt-in (D22, D63).
 
 ## 6. Follow-ups
 
-> **Update (D155, [leslie-paths](leslie-paths.md)):** follow-up 1 is answered as far as the harness reaches: the routing ids have no value cell and send nothing, and FX type, Leslie and routing edits on 7 programs install nothing; follow-up 2 (the part command consumer) stays open.
-
-1. Drive the System routing ids (`0x4e`, `0x59`) and `0x96` / `0xdf` through the system store (`arm_edit_capture` store of domain `0x8` / `0x9`), then re-run the row 6 watch; the routing of the organ to a Leslie bus is the remaining candidate gate.
-2. Run the part command consumer (`[part + 0xC8]` list, node handler `0xC010E774`) with the read-back stub answered from the oracle (D139 follow-up 1); the live ARM link of D138 / D144 is the way to do it.
-3. Phase / Doppler measure of the stage (instantaneous frequency of a sine through `leslie_probe`) to give the drum rate and its depth, and a second hardware clip with a held fast speed for the physical rate ratio.
-4. Set `ROTARY_CROSSOVER_HZ` and the bass / horn gains from a measured crossover only after follow-up 3.
+1. (Closed.) System routing ids: no value cell, they send nothing ([leslie-paths](leslie-paths.md), D155).
+2. (Superseded by D312.) The part command consumer was a candidate installer. The firmware's stage pump installs the 18 PNO rows, `0x1256AD` among them, once the pools hold the slot counts of the DSP boot images ([lle-boot-slot-counts](lle-boot-slot-counts.md)).
+3. (Done 2026-12-22, section 4b.) Phase / Doppler measure of the stage.
+4. Open, needs hardware: a second clip with a held fast speed for the physical rate ratio.
+5. Open: set `ROTARY_CROSSOVER_HZ` and the bass / horn gains from a measured crossover. Section 4b puts the Doppler hand-over at 220 to 330 Hz on the port; the engine value is a default, so a change needs the D22 guard.
 
 ## Reproduce
 

@@ -1,9 +1,11 @@
-"""Circular-buffer bounds of the DAG on the SHARC+ simulator against the model (D1110).
+"""Circular-buffer bounds of the DAG on the ADI simulators against the model (D1110).
 
-usage: python dag_probe.py fx_core2_sram.bin fx21.dxe fixture.txt --work DIR --census-run PATH
+usage: python dag_probe.py fx_core2_sram.bin probe.dxe fixture.txt --work DIR --census-run PATH
+       [--target 21571|21489] [--edges] [--seed N]
 
 400 cases of `R0 = DM(I2, M4)` (post-modify) and `I2 = MODIFY(I2, M5)` with `CBUFEN` set, random
-large bases, lengths and steps; only the resulting `I2` is compared. The two instruction words are
+large bases, lengths and steps (`--edges`: steps that land on and next to every bound instead);
+only the resulting `I2` is compared. The two instruction words are
 read from the image at run time. Prints how many cases the model and each candidate rule match.
 """
 import argparse
@@ -20,7 +22,7 @@ sys.path.insert(0, os.path.join(HERE, '..', '..', '..', 'tools'))
 import census_diff as cd  # noqa: E402
 
 M32 = 0xFFFFFFFF
-RULES = ('unsigned', 'signed', 'diff', 'exact')
+RULES = ('unsigned', 'signed', 'diff', 'exact', 'wide')
 CORNERS = (0, 0xB2000, 0x7FFFF000, 0x80000000, 0xC00B0000, 0xFFFFF000)
 FORMS = {'post': (0x120DE8, 1, 'm4'), 'modify': (0x120DB0, 2, 'm5')}
 MODE1 = 0x01000000   # CBUFEN
@@ -35,6 +37,8 @@ def rule(kind, i, m, length, base):
     `unsigned` and `signed` compare the stepped word with `B` / `B + L`, `diff` takes the sign of
     the 32-bit difference, `exact` compares without overflow."""
     n = (i + m) & M32
+    if kind == 'wide':
+        return wide(i, m, length, base)
     top = (base + length) & M32
     if kind == 'unsigned':
         over, under = n >= top, n < base
@@ -47,6 +51,38 @@ def rule(kind, i, m, length, base):
     if s32(m) >= 0:
         return (n - length) & M32 if over else n
     return (n + length) & M32 if under else n
+
+
+def wide(i, m, length, base):
+    """The ADSP-21489 rule: `B + L` does not wrap at 32 bits. A negative step takes the true
+    (negative or not) sum below `B` plus `L`, and a result still below zero reads `0xFFFFFFFF`."""
+    n = (i + m) & M32
+    if not length:
+        return n
+    if s32(m) >= 0:
+        return (n - length) & M32 if n >= base + length else n
+    true = i + s32(m)
+    if true >= base:
+        return n
+    return M32 if true + length < 0 else (true + length) & M32
+
+
+def edge_cases(seed=11):
+    """`MODIFY` cases whose sum lands on, just below and just above every bound."""
+    rnd = random.Random(seed)
+    out = []
+    for base in CORNERS + (0x100, 0x7FFFFFF0, 0xFFFFFFF0, 0x40000000):
+        for length in (0, 1, 0x10, 0x5000, 0x40000000, 0x80000000, 0xC0000000):
+            top = base + length
+            marks = (0, base, top, -length, 1 << 32, (1 << 32) + top, 1 << 31)
+            for v in (mark + d for mark in marks for d in (-1, 0, 1)):
+                i = rnd.choice([base, base + max(length - 1, 0), 0, 5, 0x7FFFFFFF, 0x80000000,
+                                M32, rnd.getrandbits(32)]) & M32
+                m = v - i
+                if -(1 << 31) <= m < 1 << 31:
+                    out.append(('modify', i, m & M32, length, base))
+    rnd.shuffle(out)
+    return out[:600]
 
 
 def cases(count=400, seed=5):
@@ -79,6 +115,9 @@ def main():
     ap.add_argument('fixture')
     ap.add_argument('--work', required=True)
     ap.add_argument('--census-run', required=True)
+    ap.add_argument('--target', choices=['21489', '21571'], default='21571')
+    ap.add_argument('--edges', action='store_true')
+    ap.add_argument('--seed', type=int)
     a = ap.parse_args()
     os.makedirs(a.work, exist_ok=True)
     names = cd.layout()
@@ -88,7 +127,8 @@ def main():
     syms = {row.split()[1]: int(row.split()[2], 16) for row in open(a.fixture) if row.startswith('sym ')}
     rnd = random.Random(5)
     scr = [rnd.getrandbits(32) for _ in range(cd.SCR_WORDS)]
-    made, lines = cases(), []
+    seed = {} if a.seed is None else {'seed': a.seed}
+    made, lines = (edge_cases if a.edges else cases)(**seed), []
     for form, i, m, length, base in made:
         st = cd.make_state(rnd, syms['_scr'], MODE1)
         for k, v in (('mode1', MODE1), ('i2', i), ('b2', base), ('l2', length), (FORMS[form][2], m)):
@@ -96,7 +136,7 @@ def main():
         word = parcels[form]
         lines.append(word + '0001' * (10 - len(word) // 4) + ' ' + ' '.join('%08X' % w for w in st))
     path = os.path.join(a.work, 'dag.txt')
-    head = 'plus\nscr ' + ' '.join('%08X' % w for w in scr)
+    head = ('plus\n' if a.target == '21571' else '') + 'scr ' + ' '.join('%08X' % w for w in scr)
     open(path, 'w').write('\n'.join([head] + lines) + '\n')
     model = subprocess.check_output([os.path.abspath(a.census_run), a.fixture, path],
                                     universal_newlines=True)
@@ -104,7 +144,7 @@ def main():
     if os.path.exists(out):
         os.remove(out)
     batch = [sys.executable, os.path.join(HERE, 'sim_batch.py'), a.dxe, path, '--output', out]
-    subprocess.check_call(batch + ['--target', '21571', '--case-timeout', '100000'])
+    subprocess.check_call(batch + ['--target', a.target, '--case-timeout', '100000'])
     k = names.index('i2')
     score, total = collections.Counter(), 0
     sim = open(out).read().split('\n')
