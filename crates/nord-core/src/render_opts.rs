@@ -6,7 +6,7 @@ use crate::fx::FirmwareFx;
 use crate::organ::{OutputLevel, ToneWheelSource};
 use crate::synth::{FilterEngine, PBlock, PSpec, PTableSpec, PWave, SynthChain};
 
-/// ASSUMED: the `2 F` stage unit `2 / 1.971` (`synth::fw_filter_law::UNIT_2F`) in thousandths, the value
+/// EMPIRICAL: the old probe value of the `2 F` stage unit `2 / 1.971` (`synth::fw_filter_law::UNIT_2F`) in thousandths, the value
 /// `--synth-fw-filter` gives `--synth-filter-law`.
 const SYNTH_FW_FILTER_UNIT_MILLI: u16 = 1015;
 

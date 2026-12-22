@@ -105,10 +105,11 @@ fn order_by_pitch(pool: &mut [PoolNote]) {
 
 /// `(whole octaves, extra notes)` of the stored RANGE value under the ARM's law.
 ///
-/// VERIFIED: `k = min(raw / 8, 12)`, `k / 4 + 1` octaves of the chord, then `k % 4` notes. Every raw
-/// `0..=127` replayed on the ARM with a chromatic octave (`docs/research/data/arp-range-span.csv`,
-/// `tools/arm_arp_range.py`) plus 18 chord and key cases, all equal (test
-/// `the_counted_pool_equals_the_arm_for_every_raw`).
+/// VERIFIED: `k = min(raw / 8, 12)`, `k / 4 + 1` octaves of the chord, then `k % 4` notes. Measured on
+/// the ARM: the top note for every raw `0..=127` with a chromatic octave
+/// (`docs/research/data/arp-range-span.csv`, `tools/arm_arp_range.py`, test
+/// `the_counted_pool_has_the_arm_top_note_for_every_raw`; those runs saw only the first notes of
+/// the walk), and the whole set of played notes for 18 chord and key cases.
 pub(super) fn range_steps(raw: f32) -> (u16, usize) {
     let k = (raw.clamp(0.0, 127.0).round() as u16 / 8).min(12);
     (k / 4 + 1, usize::from(k % 4))
@@ -251,7 +252,7 @@ mod tests {
     }
 
     #[test]
-    fn the_counted_pool_equals_the_arm_for_every_raw() {
+    fn the_counted_pool_has_the_arm_top_note_for_every_raw() {
         let chromatic: Vec<u8> = (60..72).collect();
         let csv = include_str!("../../../../docs/research/data/arp-range-span.csv");
         let mut rows = 0;
@@ -259,7 +260,8 @@ mod tests {
             let f: Vec<u8> = line.split(',').map(|v| v.parse().unwrap()).collect();
             let pool = counted(&chromatic, f[0]);
             assert_eq!(*pool.last().unwrap(), f[1], "raw {}", f[0]);
-            assert_eq!(pool.len(), usize::from(f[2]), "raw {}", f[0]);
+            // inferred, not measured: a chromatic chord fills every semitone up to the top
+            assert_eq!(pool.len(), usize::from(f[1] - 59), "raw {}", f[0]);
             rows += 1;
         }
         assert_eq!(rows, 128);

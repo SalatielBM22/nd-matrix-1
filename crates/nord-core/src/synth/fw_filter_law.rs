@@ -40,9 +40,9 @@ pub const DISPLAY_OVER_NATURAL: f32 = 1.971;
 /// ASSUMED and refuted by D276 (the stage runs at `2 F`): the unit of a stage rate `F`, kept so
 /// `--synth-filter-law` can reproduce older scores.
 pub const UNIT_F: f32 = 1.0 / DISPLAY_OVER_NATURAL;
-/// VERIFIED: stage rate `2 F` (16 calls per pass, D276; pass = 2 frames, D237), so the corner in Hz
-/// doubles, `2 / 1.971` of the display. This unit still carries the 25 cent probe offset of the
-/// old measurement; [`UNIT_2F_BASE`] is the derived one.
+/// EMPIRICAL: `2 / 1.971` of the display, the value of the old probe, which carries a 25 cent offset
+/// (D276); [`UNIT_2F_BASE`] is the derived one. VERIFIED is only the stage rate `2 F` behind the
+/// factor 2 (16 calls per pass, D276; pass = 2 frames, D237).
 pub const UNIT_2F: f32 = 2.0 / DISPLAY_OVER_NATURAL;
 /// VERIFIED (D276): panel cutoff over the stage corner `2 F atan(R) / pi` of the oracle base rows
 /// (`docs/research/data/synth-cutoff-env-oracle.csv`, kind `base`, knobs 0..=114): 1.0 within 0.003 %.

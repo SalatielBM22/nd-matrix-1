@@ -21,8 +21,8 @@ python tools/arm_arp_range.py collect out --csv docs/research/data/arp-range-spa
 
 | Finding | Evidence |
 |---|---|
-| The top note changes only at multiples of 8 | 128 rows of the CSV, no failed run |
-| Pool size for 12 held notes: 12, 13, 14, 15, 24, 25, 26, 27, 36, 37, 38, 39, then 48 from raw 96 | CSV |
+| The top note changes only at multiples of 8 | 128 rows of the CSV, no failed run. Each of these 0.5 s runs saw only the first notes of the walk (column `distinct_notes`) |
+| Pool size for 12 held notes: 12, 13, 14, 15, 24, 25, 26, 27, 36, 37, 38, 39, then 48 from raw 96 | **Inferred** from the top note (`top - 59`; column `span_semitones`), not counted |
 | `k = min(raw / 8, 12)`: `k / 4 + 1` octaves of the chord plus its lowest `k % 4` notes one octave higher | 18 further runs: 1 to 6 keys, chords wider than an octave; the set of notes played equals `predicted_pool` in all 18 |
 | The interpolated `firmware_span` agrees on triads at the captured raws and over-counts larger chords between them | test `the_range_law_switch_changes_the_pool_of_a_large_chord` |
 
