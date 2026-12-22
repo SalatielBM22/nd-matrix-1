@@ -1,12 +1,16 @@
 //! Arguments of `lle_engine_run`.
 
 use super::{boot, sample, tiers};
+use events::{parse_bend, parse_dsp_message, parse_event};
 use nord_arm::machine::system::Message;
 use nord_core::lle_io::LleEvent;
 use nord_lle::fx_effect::FxEffect;
 use nord_lle::keybed::InputMode;
 use nord_lle::tick_budget::TickBudget;
 use std::path::PathBuf;
+
+#[path = "events.rs"]
+mod events;
 
 pub struct Args {
     pub dir: PathBuf,
@@ -57,75 +61,9 @@ pub struct Args {
     /// `--fx-routing firmware`: opt-in wiring from the images' DMA descriptors
     /// (`nord_lle::fw_route`, D482), default the assumed `default_routes`.
     pub fw_routing: bool,
-}
-
-fn parse_event(kind: &str, v: &str) -> Result<(u64, LleEvent), String> {
-    let f: Vec<u64> = v
-        .split(':')
-        .map(|x| x.parse::<u64>().map_err(|e| format!("{kind} {v:?}: {e}")))
-        .collect::<Result<_, _>>()?;
-    let bad = || format!("bad {kind} {v:?} (data bytes are 0..=127)");
-    if f.iter().skip(1).any(|x| *x > 127) {
-        return Err(bad());
-    }
-    match (kind, f.as_slice()) {
-        ("--note-on", [t, n, vel]) => Ok((
-            *t,
-            LleEvent::NoteOn {
-                channel: 0,
-                note: u8::try_from(*n).map_err(|_| bad())?,
-                velocity: u8::try_from(*vel).map_err(|_| bad())?,
-            },
-        )),
-        ("--note-off", [t, n]) => Ok((
-            *t,
-            LleEvent::NoteOff {
-                channel: 0,
-                note: u8::try_from(*n).map_err(|_| bad())?,
-                velocity: 0,
-            },
-        )),
-        ("--cc", [t, c, v]) => Ok((
-            *t,
-            LleEvent::ControlChange {
-                channel: 0,
-                controller: u8::try_from(*c).map_err(|_| bad())?,
-                value: u8::try_from(*v).map_err(|_| bad())?,
-            },
-        )),
-        _ => Err(bad()),
-    }
-}
-
-fn parse_dsp_message(v: &str) -> Result<(u64, Message), String> {
-    let f: Vec<&str> = v.split(':').collect();
-    let bad = || format!("bad --dsp-message {v:?} (want TICK:PATH:COMM:WORD:VALUE)");
-    if f.len() != 5 {
-        return Err(bad());
-    }
-    let number = |s: &str| -> Result<u32, String> {
-        if let Some(hex) = s.strip_prefix("0x").or_else(|| s.strip_prefix("0X")) {
-            u32::from_str_radix(hex, 16).map_err(|_| bad())
-        } else {
-            s.parse().map_err(|_| bad())
-        }
-    };
-    let tick = f[0].parse::<u64>().map_err(|_| bad())?;
-    let path = u8::try_from(number(f[1])?).map_err(|_| bad())?;
-    let comm = u8::try_from(number(f[2])?).map_err(|_| bad())?;
-    let word1 = number(f[3])?;
-    let word2 = number(f[4])?;
-    Ok((
-        tick,
-        Message {
-            path,
-            comm,
-            word1,
-            word2,
-            pc: 0,
-            age: 0,
-        },
-    ))
+    /// `--smp-bus-tap`: reads the piano chip at its layer bus (`golden::fw::SMP_BUS_TAP`, a unity
+    /// stand-in) instead of its post stage ring, which stays silent in this engine; default off.
+    pub smp_bus_tap: bool,
 }
 
 pub fn parse(args: &[String]) -> Result<Args, String> {
@@ -159,6 +97,7 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
         input: InputMode::default(),
         fx: None,
         fw_routing: false,
+        smp_bus_tap: false,
     };
     let mut it = args.iter();
     while let Some(k) = it.next() {
@@ -168,6 +107,7 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
             "--ticks" => a.ticks = val()?.parse().map_err(|e| format!("--ticks: {e}"))?,
             "--runs" => a.runs = val()?.parse().map_err(|e| format!("--runs: {e}"))?,
             "--note-on" | "--note-off" | "--cc" => a.events.push(parse_event(k, &val()?)?),
+            "--bend" => a.events.push(parse_bend(&val()?)?),
             "--dsp-message" => a.dsp_messages.push(parse_dsp_message(&val()?)?),
             "--npno" => a.npno = Some(val()?.into()),
             "--no-arm" => a.no_arm = true,
@@ -186,6 +126,7 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
             "--trace-smp-voice" => a.trace_smp_voice = true,
             "--boot-gpio-ready" => a.boot_gpio_ready = true,
             "--sy-service-feed" => a.sy_service_feed = true,
+            "--smp-bus-tap" => a.smp_bus_tap = true,
             "--boot-budget" => {
                 a.boot_budget = Some(val()?.parse().map_err(|e| format!("--boot-budget: {e}"))?)
             }
@@ -230,8 +171,11 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
     if a.no_arm && a.master_clock {
         return Err("--master-clock needs the ARM (drop --no-arm)".into());
     }
-    if a.fx.is_some() && (a.no_arm || a.sample.is_set()) {
-        return Err("--fx-reverb needs the ARM and cannot be combined with --sample".into());
+    if a.fx.is_some() && a.no_arm {
+        return Err("--fx-reverb needs the ARM".into());
+    }
+    if a.smp_bus_tap && a.fw_routing {
+        return Err("--smp-bus-tap needs --fx-routing assumed: the firmware wiring takes the SMP transmit units, not the node output".into());
     }
     a.tier.check()?;
     a.events.sort_by_key(|e| e.0);
@@ -244,13 +188,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn data_bytes_above_127_are_rejected() {
-        assert!(parse_event("--note-on", "1:60:127").is_ok());
-        assert!(parse_event("--note-on", "1:60:128").is_err());
-        assert!(parse_event("--note-off", "1:200").is_err());
-    }
-
-    #[test]
     fn boot_options_conflict_with_no_arm() {
         let v = |s: &[&str]| s.iter().map(|x| x.to_string()).collect::<Vec<_>>();
         assert!(parse(&v(&["--dir", "d", "--no-arm", "--volume", "127"])).is_err());
@@ -258,7 +195,29 @@ mod tests {
     }
 
     #[test]
-    fn the_effect_is_off_unless_asked_and_conflicts_with_no_arm_and_sample() {
+    fn the_smp_tap_is_opt_in_and_excludes_the_firmware_wiring() {
+        let v = |s: &[&str]| s.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        assert!(!parse(&v(&["--dir", "d"])).unwrap().smp_bus_tap);
+        assert!(
+            parse(&v(&["--dir", "d", "--smp-bus-tap"]))
+                .unwrap()
+                .smp_bus_tap
+        );
+        let both = ["--dir", "d", "--smp-bus-tap", "--fx-routing", "firmware"];
+        assert!(parse(&v(&both)).is_err());
+    }
+
+    #[test]
+    fn events_are_collected_from_every_flag() {
+        let v = |s: &[&str]| s.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        let a = parse(&v(&["--dir", "d", "--bend", "9:0", "--cc", "5:7:64"])).unwrap();
+        assert_eq!(a.events.iter().map(|e| e.0).collect::<Vec<_>>(), vec![5, 9]);
+        let a = parse(&v(&["--dir", "d", "--dsp-message", "1:1:4:2:3"])).unwrap();
+        assert_eq!((a.dsp_messages.len(), a.dsp_messages[0].1.word2), (1, 3));
+    }
+
+    #[test]
+    fn the_effect_is_off_unless_asked_and_conflicts_with_no_arm() {
         let v = |s: &[&str]| s.iter().map(|x| x.to_string()).collect::<Vec<_>>();
         assert_eq!(parse(&v(&["--dir", "d"])).unwrap().fx, None);
         let a = parse(&v(&["--dir", "d", "--fx-reverb", "3"])).unwrap();
@@ -267,7 +226,8 @@ mod tests {
         assert_eq!(off.fx.unwrap().reverb_type, None);
         assert!(parse(&v(&["--dir", "d", "--fx-reverb", "99"])).is_err());
         assert!(parse(&v(&["--dir", "d", "--no-arm", "--fx-reverb", "3"])).is_err());
-        assert!(parse(&v(&["--dir", "d", "--sample", "s", "--fx-reverb", "3"])).is_err());
+        let both = parse(&v(&["--dir", "d", "--sample", "s", "--fx-reverb", "3"])).unwrap();
+        assert!(both.sample.file.is_some() && both.fx.is_some());
     }
 
     #[test]
@@ -302,68 +262,6 @@ mod tests {
         assert!(a.sample.file.is_some());
         assert!(parse(&v(&["--dir", "d", "--no-arm", "--sample", "s.nsmp4"])).is_err());
         assert!(parse(&v(&["--dir", "d"])).unwrap().sample.file.is_none());
-    }
-
-    #[test]
-    fn a_controller_event_carries_its_values_and_rejects_big_ones() {
-        assert!(matches!(
-            parse_event("--cc", "5:64:127").unwrap(),
-            (
-                5,
-                LleEvent::ControlChange {
-                    channel: 0,
-                    controller: 64,
-                    value: 127
-                }
-            )
-        ));
-        assert!(parse_event("--cc", "5:64:128").is_err());
-    }
-
-    #[test]
-    fn a_note_event_carries_its_tick_and_channel_zero() {
-        let (t, e) = parse_event("--note-off", "9:61").unwrap();
-        assert_eq!(t, 9);
-        assert!(matches!(
-            e,
-            LleEvent::NoteOff {
-                channel: 0,
-                note: 61,
-                velocity: 0
-            }
-        ));
-    }
-
-    #[test]
-    fn dsp_message_parses_decimal_ticks_and_hex_words() {
-        let a = parse(&[
-            "--dir".into(),
-            "images".into(),
-            "--dsp-message".into(),
-            "1000:1:4:0x9403e:0x3f800000".into(),
-        ])
-        .unwrap();
-        assert_eq!(
-            a.dsp_messages,
-            vec![(
-                1000,
-                Message {
-                    path: 1,
-                    comm: 4,
-                    word1: 0x9403e,
-                    word2: 0x3f800000,
-                    pc: 0,
-                    age: 0,
-                }
-            )]
-        );
-        assert!(parse(&[
-            "--dir".into(),
-            "images".into(),
-            "--dsp-message".into(),
-            "x:1:4:0:0".into(),
-        ])
-        .is_err());
     }
 
     #[test]
