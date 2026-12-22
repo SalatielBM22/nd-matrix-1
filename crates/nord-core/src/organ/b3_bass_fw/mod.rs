@@ -24,6 +24,7 @@ mod perc_oracle;
 mod plan;
 #[cfg(test)]
 mod probe;
+mod swell_oracle;
 pub(in crate::organ) mod tables;
 
 use compile::Program;

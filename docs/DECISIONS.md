@@ -6,6 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [D495](#d495-firmware-swell-midi-volume-and-pitch-bend-laws-opt-in) | 2026-12-22 | Firmware swell, MIDI volume and pitch bend laws, opt-in | proposed (renumber on merge) |
 | [D445](#d445-lle_golden-gets-an-opt-in-ns4_lle_master_clock-the-six-silent-arpeggiator-programs-sound-the-boot-log-replay-steps-them-at-120-bpm) | 2026-12-21 | Opt-in Master Clock return in the golden path: 6 of 6 silent arp programs sound; with the replayed boot log they step at 120 BPM, with the real recall at the native step | proposed (renumber on merge) |
 | [D362](#d362-kcmpresponse-writes-the-compressor-attack-and-release-pairs-opt-in---fx-compressor-response) | 2026-12-21 | `kCmpResponse` (Q16.16 cell) writes the compressor attack / release words; wired opt-in, default unchanged | proposed |
 | [D432](#d432-per-boundary-gap-lines-are-opt-in-until-measured-on-real-frames) | 2026-12-21 | One Theil-Sen line per white-key boundary; synthetic test only | proposed (renumber on merge) |
@@ -4160,3 +4161,12 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** A detector judged on the windows it was chosen on looks better than it is: at +-1, `hands30_geo` precision is 27/31 in-sample and 35/95 on these windows ([video-key-detector](research/video-key-detector.md) s9).
 - **Alternatives:** Append to `key_truth.json` (rejected: mixes the two); a second labeller or an external judge first (not available without owner approval).
 - **Impact:** `docs/research/data/key_truth_heldout.json`, `key_audio/`, `key_hands/`, `key_eval_heldout_results.json`, `tools/tests/test_key_heldout.py`, research s9. No tool logic changes.
+
+### D495. Firmware swell, MIDI volume and pitch bend laws, opt-in
+
+- **Status:** proposed 2026-12-22 (renumber on merge). No default changes.
+- **Context:** Several pedal and stick laws of the native core were `ASSUMED`. The ARM computes some of them ([arm-control-laws](research/arm-control-laws.md)).
+- **Decision:** Add `ControlLaws` (all off) with `--firmware-swell-law` (word `520 v^2 / 2^23`, B3 bleed), `--firmware-volume-law` (dB-linear between 9 knots) and `--firmware-bend-law` (whole cents, floor). Not part of `--firmware-all`. Half pedal band, output trim, Program Levels range and the Aux KB exponents stay `ASSUMED`.
+- **Why:** Swell and `CC7` are bit exact or within 2e-6 dB on the firmware run; defaults move only with owner approval (D22).
+- **Alternatives:** Flip the defaults now (rejected: owner decision, up to 20 dB of change); commit the 128-entry volume table (rejected: D128, the knot law is enough); a scalar B3 floor (rejected: 1.3 dB error).
+- **Impact:** `engine/control_laws.rs`, `render_opts.rs`, `tools/arm_control_laws.py`, [midi-and-control](specs/midi-and-control.md), [organ-engine](specs/organ-engine.md), [OPEN-QUESTIONS](OPEN-QUESTIONS.md), [ROADMAP](ROADMAP.md). `render_hash` unchanged.

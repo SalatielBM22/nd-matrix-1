@@ -140,7 +140,8 @@ impl Stage4Engine {
                     cc::SOFT_PEDAL => self.triple_pedal(TripleUnit::Tp2, TriplePedal::Left, value),
                     cc::VOLUME => {
                         // Volume pedal of the Dev group (manual p.62): scales the master mix
-                        // like a swell pedal set to Volume. `ASSUMED`: no further law known.
+                        // like a swell pedal set to Volume. `ASSUMED` linear by default; the firmware
+                        // taper is opt-in (`--firmware-volume-law`, D495).
                         self.pedals.volume = norm;
                         self.extern_forward_device(ExternDevice::VolumePedal, value);
                     }

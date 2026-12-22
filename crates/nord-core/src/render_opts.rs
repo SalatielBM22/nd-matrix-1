@@ -1,7 +1,7 @@
 //! Opt-in firmware paths shared by `ns4 render-patch` and the GUI (`--tone-source`,
 //! `--filter-engine`, `--synth-chain`, `--firmware-fx`, `--measured-laws`, ...). Defaults leave the engine untouched, so default renders stay bit-identical.
 
-use crate::engine::{FirmwareRouting, Stage4Engine};
+use crate::engine::{ControlLaws, FirmwareRouting, Stage4Engine};
 use crate::fx::FirmwareFx;
 use crate::organ::{OutputLevel, ToneWheelSource};
 use crate::synth::{FilterEngine, PBlock, PSpec, PTableSpec, PWave, SynthChain};
@@ -383,6 +383,9 @@ pub struct FirmwareOptions {
     /// approved): CC64 acts only on the exact values 0 (up), 64 (half) and 127 (full), VERIFIED by
     /// the ARM run; `--legacy-pedal-cc64` and `--legacy-all` take CC64 as a continuous depth.
     pub pedal_cc64: bool,
+    /// `--firmware-swell-law`, `--firmware-volume-law`, `--firmware-bend-law`:
+    /// `Stage4Engine::control_laws` (D495, all opt-in; not part of `--firmware-all`).
+    pub control_laws: ControlLaws,
     /// `--legacy-piano-soft-pedal`: `PianoLayer::firmware_soft_pedal`. On by default since D279:
     /// the soft pedal strikes the velocity 15 lower with a measured level residual, VERIFIED by
     /// the ARM run; `--legacy-piano-soft-pedal` and `--legacy-all` keep the flat 0.76 scale.
@@ -608,6 +611,7 @@ impl Default for FirmwareOptions {
             piano_key_up: false,
             piano_pedal_voices: true,
             pedal_cc64: true,
+            control_laws: ControlLaws::default(),
             piano_soft_pedal: true,
             piano_pedal_restrike: true,
             legacy_vox: false,
@@ -699,6 +703,7 @@ impl FirmwareOptions {
             piano_touch: false,
             piano_pedal_voices: false,
             pedal_cc64: false,
+            control_laws: ControlLaws::default(),
             piano_soft_pedal: false,
             piano_pedal_restrike: false,
             legacy_vox: true,
@@ -740,6 +745,7 @@ impl FirmwareOptions {
             piano_key_up: false,
             piano_pedal_voices: true,
             pedal_cc64: true,
+            control_laws: ControlLaws::default(),
             piano_soft_pedal: true,
             piano_pedal_restrike: true,
             legacy_vox: false,
@@ -904,6 +910,9 @@ impl FirmwareOptions {
         if has("--legacy-pedal-cc64") {
             o.pedal_cc64 = false;
         }
+        o.control_laws.swell |= has("--firmware-swell-law");
+        o.control_laws.volume |= has("--firmware-volume-law");
+        o.control_laws.bend |= has("--firmware-bend-law");
         o.piano_soft_pedal |= has("--firmware-piano-soft-pedal");
         if has("--legacy-piano-soft-pedal") {
             o.piano_soft_pedal = false;
@@ -1194,6 +1203,8 @@ impl FirmwareOptions {
         engine.piano_a.firmware_soft_pedal = self.piano_soft_pedal;
         engine.piano_b.firmware_soft_pedal = self.piano_soft_pedal;
         engine.firmware_cc64 = self.pedal_cc64;
+        engine.control_laws = self.control_laws;
+        engine.refresh_pedal_routing();
         engine.piano_a.firmware_pedal_restrike = self.piano_pedal_restrike;
         engine.piano_b.firmware_pedal_restrike = self.piano_pedal_restrike;
         engine.organ_a.legacy_vox = self.legacy_vox;
@@ -1298,6 +1309,8 @@ impl FirmwareOptions {
         engine.piano_a.firmware_soft_pedal = self.piano_soft_pedal;
         engine.piano_b.firmware_soft_pedal = self.piano_soft_pedal;
         engine.firmware_cc64 = self.pedal_cc64;
+        engine.control_laws = self.control_laws;
+        engine.refresh_pedal_routing();
         engine.piano_a.firmware_pedal_restrike = self.piano_pedal_restrike;
         engine.piano_b.firmware_pedal_restrike = self.piano_pedal_restrike;
         engine.organ_a.legacy_vox = self.legacy_vox;
@@ -1645,6 +1658,15 @@ impl FirmwareOptions {
         }
         if !self.pedal_cc64 {
             parts.push("legacy-pedal-cc64".into());
+        }
+        for (on, name) in [
+            (self.control_laws.swell, "swell-law"),
+            (self.control_laws.volume, "volume-law"),
+            (self.control_laws.bend, "bend-law"),
+        ] {
+            if on {
+                parts.push(name.into());
+            }
         }
         if !self.piano_soft_pedal {
             parts.push("legacy-piano-soft-pedal".into());

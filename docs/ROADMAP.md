@@ -484,6 +484,7 @@ The ticks below mean the model exists and is tested. Which parts match the firmw
 - [x] Chain census rerun, review fixes, Synth Engine key word and piano tap feasibility ([D170](DECISIONS.md), [silent-programs](research/silent-programs.md) s6 and s7, [piano-chain-tap](research/piano-chain-tap.md)): 12 synth programs voice, 5 organ programs expected silent, Synth Engine open as an ARM bank bit (OQ40); piano tap blocked (OQ41, bean ns4-pnoc)
 - [x] Piano chain tap, steps 1 and 2 ([D185](DECISIONS.md), [piano-chain-tap-smp](research/piano-chain-tap-smp.md)): piano sound bind in the live driver, `sharc-live --smp` chip; a key reaches the SMP (70 to 117 messages, 4 programs), tap silent until the page refill
 - [x] Synth Engine key word answered ([D175](DECISIONS.md), [arp-pan-lanes](research/arp-pan-lanes.md), OQ40 closed): the key word's low bits are the output lane select (arp step pan), the census window read one lane, native hard pan gain is a unity lane switch; census rerun with the two-lane window done 2026-11-20 ([silent-programs](research/silent-programs.md) s8)
+- [x] Control laws read from the ARM, opt-in ([D495](DECISIONS.md), [arm-control-laws](research/arm-control-laws.md)): Organ Swell (`--firmware-swell-law`), MIDI Volume (`--firmware-volume-law`), pitch bend in whole cents (`--firmware-bend-law`); half pedal band, output trim, Program Levels range and Aux KB curve stay `ASSUMED`
 
 ---
 
