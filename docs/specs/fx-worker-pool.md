@@ -35,7 +35,7 @@ Off by default. `NS4_FX_WORKERS` turns it on in the standalone app and in the pl
 | Locks | none on the audio path: tasks are claimed with compare-and-swap on one word (epoch, length, next index) |
 | Waking | `Thread::unpark`, which signals and returns: at most one call per worker for each range of 64 frames (a system call only if the worker sleeps) |
 | Waiting | the caller claims tasks itself, then spins (later yields) until the claimed ones are done. There is no time limit: a job cannot be taken back once started |
-| Scheduling class | Linux: before each job a worker copies the caller's policy and priority (`fx_pool/sched.rs`), so a real-time caller does not wait on a normal thread |
+| Scheduling class | Linux: before it claims a job a worker copies the caller's policy and priority (`fx_pool/sched.rs`). If the caller is real-time and that is refused, the worker claims nothing |
 | Float mode | a worker runs each job with the caller's flush-to-zero setting |
 | Panic in a job | caught on the worker, raised again on the caller |
 | Short ranges | under 32 frames the jobs run on the audio thread |
@@ -49,12 +49,13 @@ Off by default. `NS4_FX_WORKERS` turns it on in the standalone app and in the pl
 
 ## Single-core fallback
 
-No pool: the setting is unset, the host has one core, or a thread cannot start. Also per range: the pool is busy or the range is short.
+No pool: the setting is unset, the host has one core, or a thread cannot start. Also per range: the pool is busy, the range is short, or the workers are refused the caller's real-time class.
 
 ## Limits
 
-- **A preempted worker delays the block.** The audio thread cannot take a job back once a worker started it. Windows: workers are raised like the callback thread (MMCSS `Pro Audio`, `priority.rs`). Linux: they follow the caller's class, which needs `RLIMIT_RTPRIO` or `CAP_SYS_NICE`; a caller made real-time by `rtkit` without that right keeps the inversion. macOS: workers run at normal priority and do not join the audio workgroup, so the inversion is **not handled**. This is why the switch is off by default.
+- **A preempted worker delays the block.** The audio thread cannot take a job back once a worker started it. Windows: workers are raised like the callback thread (MMCSS `Pro Audio`, `priority.rs`). Linux: they follow the caller's class, which needs `RLIMIT_RTPRIO` or `CAP_SYS_NICE`; without that right (the `rtkit` case) every job runs on the audio thread. macOS: workers run at normal priority and do not join the audio workgroup, so the inversion is **not handled**. This is why the switch is off by default.
 - Workers compete with the host's own audio threads when the host already uses every core.
+- **The worst block can grow and p99 did not reliably improve** on the measured host ([fx-worker-pool](../research/fx-worker-pool.md) sections 2 and 4).
 - Only the FX stage is shared, so the gain is bounded by its share of the block ([fx-worker-pool](../research/fx-worker-pool.md)).
 
 ## Acceptance

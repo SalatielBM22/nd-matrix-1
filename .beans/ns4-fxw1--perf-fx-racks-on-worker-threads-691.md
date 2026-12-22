@@ -18,7 +18,7 @@ Heavy presets inside the deadline on multi core hosts, with unchanged output.
 - [x] `ns4 bench` hashes of all scenarios and `render_hash` equal `main`
 - [x] No allocation, lock or blocking call added on the audio path
 - [x] Standalone and plugin callbacks use the block render; single core fallback
-- [x] Mean and p99 measured over 5 runs
+- [x] Mean, p99 and worst block measured over 5 runs, back to back and paced
 - [x] Spec and decision D1103
 
 ## Out of Scope
