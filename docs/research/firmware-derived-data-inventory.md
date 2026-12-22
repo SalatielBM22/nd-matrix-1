@@ -91,7 +91,7 @@ Already at runtime (the model to copy): `synth/fw_wave_tables.rs` reads the 46 W
 
 **The baseline does not list all of it.** Tracked, not baselined, with words found literally in the update: `synth/fw_env_settled.rs` (258), `synth/fw_sync_table.rs` (258), `synth/fw_filter_table_d.rs` (129), `synth_tables.rs` LFO pitch table (128), `data/arm-bank-increments.csv` (368), `fx/fw_leslie_data_a.rs` (407 of 520). Also captured from the firmware but computed, not literal: `fx/fw_cabinet_taps.rs` (1200), `fx/fw_rvbm_words.rs` / `fw_rvbm_colors.rs` (940), `synth/fw_env_rates.rs` (258), `fx/fw_mod1_data.rs`, `fx/fw_mod2_data.rs`, and larger capture CSVs under `data/`. An empty baseline therefore does not mean the tree is free of firmware-derived data.
 
-**Owner decision (open):**
+**Owner decision (2026-12-22):** `v0.1.15` ships with the tables in place (option A). It covers that release only.
 
 | Option | Default sound without the file | Release checklist |
 |---|---|---|
@@ -101,7 +101,7 @@ Already at runtime (the model to copy): `synth/fw_wave_tables.rs` reads the 46 W
 
 For "identical with the file", the ARM computed groups (LP24, EQ mid, Mod 2 dense, envelope rates, P words) need their ARM laws ported or a delta file (the Bass precedent); a plain read is not enough.
 
-**History** still holds every removed file, and the tagged releases up to `v0.1.14` were built from trees that contain these tables. No history was rewritten.
+**History** still holds every removed file, and the tagged releases up to `v0.1.15` were built from trees that contain these tables. No history was rewritten.
 
 ## Class D: measurements, logs, goldens, fitted laws
 
