@@ -136,7 +136,11 @@ where
                 // need a redraw. Later we can try to be a bit more sophisticated about this. Without
                 // this we would also have a blank GUI when it gets first opened because most DAWs open
                 // their GUI while the window is still unmapped.
-                egui_ctx.request_repaint();
+                // An editor that installed a change probe says itself when a pass is needed
+                // (D463); the window's heartbeat covers the unmapped-window case.
+                if egui_baseview::pass_gate::ChangeProbe::of(egui_ctx).is_none() {
+                    egui_ctx.request_repaint();
+                }
                 (update)(egui_ctx, &setter, &mut state.write());
             },
         );
