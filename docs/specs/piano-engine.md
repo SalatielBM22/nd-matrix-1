@@ -46,7 +46,7 @@ Level against the hardware clips (D331, [piano-level-decomposition](../research/
 | 0.55 (default), 0.5 (`--firmware-piano-bus`) | level word | 1 | `1 / 0.21875` (envelope shape only) | started, unless the slew runs |
 | 0.7464 (`--firmware-piano-chain`), 2.0 (`--piano-smp-ring`) | SMP voice gain | 0.21875 | 1 | not started |
 
-The default multiplies by exactly 1.0 (bit-identical render).
+The default multiplies by exactly 1.0 (bit-identical render). The hold gain applies to voices of sounds with a level model (`.npno`) only; SFZ instruments have none and take the sample scale alone.
 
 Opt-in `--firmware-piano-chain` (`PianoLayer::receiver_chain_scale`): the sample path takes the verified FX receiver path `4 G = 0.7464` per `y / 8192` (`downstream::receiver_path_sample_scale`), the engine unit read as the DAC fraction (ASSUMED) and the SMP hold gain on every voice; without that hold gain (before the unit pairing above) it landed +10 to +12 dB over the hardware RMS on the Velvet Grand clip; the default stays 0.55 ([piano-receiver-scale](../research/piano-receiver-scale.md) s6, D49).
 

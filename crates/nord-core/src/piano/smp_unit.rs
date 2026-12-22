@@ -24,10 +24,11 @@ impl PianoLayer {
 }
 
 /// Factor on a voice's `amp x env x slew` product so that it matches the unit of the sample scale.
-/// Exactly `1.0` for synthetic voices (no stroke) and for the default engine.
+/// `smp_voice` is a stroke voice of a sound with a level model (`.npno`): the hold gain is known
+/// for those only. Exactly `1.0` for every other voice (synthetic, SFZ) and for the default engine.
 #[inline]
-pub(super) fn voice_gain_factor(smp_gain_unit: bool, has_stroke: bool, slewed: bool) -> f32 {
-    match (has_stroke, smp_gain_unit, slewed) {
+pub(super) fn voice_gain_factor(smp_gain_unit: bool, smp_voice: bool, slewed: bool) -> f32 {
+    match (smp_voice, smp_gain_unit, slewed) {
         // The SMP applies its hold gain to every voice; the slew already carries it.
         (true, true, false) => HOLD_GAIN,
         // The level unit was calibrated on the level word: take the slew as a shape.
@@ -145,5 +146,24 @@ mod tests {
             db(chain, plain)
         );
         assert!((want + 10.55).abs() < 0.05, "{want}");
+    }
+
+    #[test]
+    fn a_sound_without_a_level_model_gets_no_hold_gain() {
+        // SFZ instruments have strokes but no `.npno` level model.
+        let level = |chain: bool| {
+            let mut snd = NpnoSound::new_synthetic("sfz", 60, &[0.2; 4096], 48_000.0);
+            snd.firmware_level = None;
+            let mut l = PianoLayer::new(48_000.0);
+            l.set_sound(Some(Arc::new(snd)));
+            l.receiver_chain_scale = chain;
+            l.note_on(60, 100);
+            (0..64)
+                .map(|_| l.render_frame()[0].abs())
+                .fold(0.0f32, f32::max)
+        };
+        // Only the sample scale changes: 0.7464 against 0.55.
+        let step = db(level(true), level(false));
+        assert!((step - db(0.7464, 0.55)).abs() < 0.01, "{step}");
     }
 }
