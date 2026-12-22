@@ -365,6 +365,9 @@ pub struct FirmwareOptions {
     /// `--vox-vibrato-program on|off` (`None` = off): a Vox layer takes its vibrato depth from the
     /// program's Vox vibrato type, not the B3 type (`engine/vox_vibrato.rs`, D1089).
     pub vox_vibrato_program: Option<bool>,
+    /// `--vox-key-queue on|off` (`None` = off): the Vox weights of a key follow the firmware
+    /// queue order (`organ/vox_queue.rs`, D1089).
+    pub vox_key_queue: Option<bool>,
     /// `--farfisa-processor on|off` (`None` = off): the Farfisa key-down weights and measured line
     /// gain of the processor `0x122B85` on `--tone-source farfisa`-style `FarfisaWheels` layers.
     pub farfisa_processor: Option<bool>,
@@ -643,6 +646,7 @@ impl Default for FirmwareOptions {
             organ_key_click: None,
             b3_wheel_law: None,
             vox_vibrato_program: None,
+            vox_key_queue: None,
             farfisa_processor: None,
             b3_bass_processor: None,
             b3_bass_exact: None,
@@ -786,6 +790,7 @@ impl FirmwareOptions {
             organ_key_click: None,
             b3_wheel_law: None,
             vox_vibrato_program: None,
+            vox_key_queue: None,
             farfisa_processor: None,
             b3_bass_processor: None,
             b3_bass_exact: None,
@@ -894,6 +899,9 @@ impl FirmwareOptions {
         }
         if let Some(v) = value("--organ-key-click") {
             o.organ_key_click = Some(parse_on_off("--organ-key-click", v)?);
+        }
+        if let Some(v) = value("--vox-key-queue") {
+            o.vox_key_queue = Some(parse_on_off("--vox-key-queue", v)?);
         }
         if let Some(v) = value("--vox-vibrato-program") {
             o.vox_vibrato_program = Some(parse_on_off("--vox-vibrato-program", v)?);
@@ -1331,6 +1339,7 @@ impl FirmwareOptions {
         crate::render_opts_organ_click::apply_organ_key_click(engine, self.organ_key_click);
         crate::render_opts_organ_click::apply_b3_wheel_law(engine, self.b3_wheel_law);
         crate::render_opts_organ_click::apply_vox_vibrato(engine, self.vox_vibrato_program);
+        crate::render_opts_organ_click::apply_vox_key_queue(engine, self.vox_key_queue);
         apply_farfisa_processor(engine, self.farfisa_processor);
         apply_b3_bass_exact(engine, self.b3_bass_exact);
         apply_b3_bass_processor(engine, self.b3_bass_processor);
@@ -1477,6 +1486,10 @@ impl FirmwareOptions {
         crate::render_opts_organ_click::apply_vox_vibrato(
             engine,
             Some(self.vox_vibrato_program.unwrap_or(false)),
+        );
+        crate::render_opts_organ_click::apply_vox_key_queue(
+            engine,
+            Some(self.vox_key_queue.unwrap_or(false)),
         );
         apply_b3_bass_exact(engine, self.b3_bass_exact);
         for organ in [&mut engine.organ_a, &mut engine.organ_b] {
@@ -1689,6 +1702,9 @@ impl FirmwareOptions {
         }
         if let Some(b) = self.organ_key_click {
             parts.push(format!("organ-key-click={}", if b { "on" } else { "off" }));
+        }
+        if let Some(b) = self.vox_key_queue {
+            parts.push(format!("vox-key-queue={}", if b { "on" } else { "off" }));
         }
         if let Some(b) = self.vox_vibrato_program {
             parts.push(format!(

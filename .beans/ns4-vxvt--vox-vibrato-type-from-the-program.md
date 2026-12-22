@@ -18,9 +18,10 @@ The native core matches the firmware.
 - [x] Vox and Farfisa type bits proven by firmware recall (`tools/arm_vibrato_types.py`)
 - [x] Opt-in `--vox-vibrato-program on`, default unchanged and tested
 - [x] Answered `ASSUMED` tags updated
+- [x] Opt-in `--vox-key-queue on`: Vox key weights in the firmware queue order
 
 ## Out of Scope
 Farfisa type order and depths; changing the default.
 
 ## Summary of Changes
-D1089, `engine/vox_vibrato.rs`, `cbin/organ_vibrato_types.rs`, `docs/research/organ-vibrato-types.md`.
+D1089, `engine/vox_vibrato.rs`, `cbin/organ_vibrato_types.rs`, `docs/research/organ-vibrato-types.md`, `organ/vox_queue.rs`, `docs/research/organ-vox-queue.md`.
