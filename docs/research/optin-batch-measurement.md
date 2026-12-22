@@ -70,3 +70,20 @@ Default renders of the parent of `566e3529` against `566e3529`: 5 of 384 program
 ## 4. Synth clips that could run
 
 `ag_blip_saw`, `ag_blip_square`, `ag_supersaw_0/3/10` with `--ag-extra ladder_rate=1 --ag-extra osc_pre_filter=1`. `fw-env` scores the same as the current default on all five (5.310, 3.290, 6.070, 5.560, 4.930). These clips do not exercise any other switch of this note.
+
+## 5. Switches that need the OS update file
+
+`NS4_WAVE_TABLES` set to the v1.66 update; baseline `--no-synth-wave-bank`. Without the file these switches fall back to the model, so a default flip would change nothing for a user who has not supplied it.
+
+| Switch | changed | dRMS median / p90 / max (dB) | >0.5 / >1 dB | peak max (dB) | residual median (dB) | new clip / silent / NaN or panic |
+|---|---:|---|---|---:|---:|---|
+| `b3-wheel-law` | 20 | 0.01 / 0.02 / 0.05 | 0 / 0 | 0.03 | -41.5 | 0 / 0 / 0 |
+| `farfisa-processor` | 0 | 0.00 / 0.00 / 0.00 | 0 / 0 | 0.00 | - | 0 / 0 / 0 |
+| `b3-percussion-gain` | 6 | 1.45 / 1.61 / 1.61 | 4 / 4 | 1.60 | -15.0 | 0 / 0 / 0 |
+| `b3-percussion-envelope` | 6 | 1.46 / 1.67 / 1.67 | 4 / 4 | 1.69 | -14.8 | 0 / 0 / 0 |
+| `b3-bass-processor` | 20 | 1.36 / 5.50 / 6.27 | 18 / 12 | 3.40 | -7.4 | 0 / 0 / 0 |
+| `b3-bass-exact` | 0 | 0.00 / 0.00 / 0.00 | 0 / 0 | 0.00 | - | 0 / 0 / 0 |
+| `b3-processor` | 20 | 1.96 / 4.42 / 4.57 | 16 / 15 | 5.03 | 3.3 | 0 / 0 / 0 |
+| `synth-wave-bank` | 12 | 0.72 / 1.68 / 13.25 | 6 / 4 | 13.67 | -10.1 | 0 / 0 / 0 |
+
+`farfisa-processor` and `b3-bass-exact` read 0 because they need a companion switch (`--tone-source farfisa`, the Bass stage) that this list did not set. They were not measured.
