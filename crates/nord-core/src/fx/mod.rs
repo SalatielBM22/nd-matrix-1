@@ -102,7 +102,7 @@ mod fw_rvbm_ops;
 mod fw_rvbm_steps_core;
 mod fw_rvbm_steps_wrap;
 mod fw_rvbm_words;
-mod fw_short_float;
+pub(crate) mod fw_short_float;
 mod fw_spin;
 mod fw_stage;
 mod fw_tone_stack;

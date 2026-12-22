@@ -142,7 +142,7 @@ Without images, `tests/default_digest.rs` pins the host samples of the default w
 
 A six note chord used SY words 0, 2, 4, 6, 8, 10 and PNO core 2 voice commands 0 to 5. With 44 held notes, PNO core 2 and ORG core 1 got 16 voice commands each and ORG core 2 got 12; SY word `0x50` first became non-zero with the 17th note and word `0xA0` with the 33rd. So voice `v` of core `c` is at frame word `80 c + 2 v` (EMPIRICAL, one program). Words 2 to 5 are voices 1 and 2, not synth layers B and C: the premise of [sample-sy-slots](sample-sy-slots.md) and of the `NS4_LLE_SY_LAYERS` ports does not hold.
 
-**Timing (ASSUMED).** The harness does not move `DM(0x93590)`, so one of the two SY frames of a bus tick reaches the ring, in both halves. In the Mellotron run the strongest spectral peaks of the two routes coincide (525, 788, 1052, 2367 Hz).
+**Timing (ASSUMED).** The harness does not move `DM(0x93590)`, so one of the two SY frames of a bus tick reaches the ring, in both halves. In the Mellotron run the strongest spectral peaks of the two routes coincide (525, 788, 1052, 2367 Hz). With `--sy-pitch-link` the SY runs one interrupt per pass and each interrupt renders two frames ([sy-pitch-sport3](sy-pitch-sport3.md)).
 
 ## 6. The SMP unit is split over both FX cores
 
