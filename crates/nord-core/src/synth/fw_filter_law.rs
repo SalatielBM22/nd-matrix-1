@@ -37,12 +37,12 @@ pub const RES_POSITION_CENTRE: f32 = 64.0;
 /// VERIFIED: display Hz over the natural frequency `F atan(R) / pi` of the stage (mean 1.971,
 /// range 1.88 to 2.06 over knobs 8..116, `docs/research/data/synth-cutoff-voice-law.csv`).
 pub const DISPLAY_OVER_NATURAL: f32 = 1.971;
-/// ASSUMED: stage rate `F` (one stage sample per DSP frame): the engine cutoff is the natural
-/// frequency, `1 / 1.971` of the display.
+/// ASSUMED and refuted by D276 (the stage runs at `2 F`): the unit of a stage rate `F`, kept so
+/// `--synth-filter-law` can reproduce older scores.
 pub const UNIT_F: f32 = 1.0 / DISPLAY_OVER_NATURAL;
-/// ASSUMED: stage rate `2 F`: the corner in Hz doubles, `2 / 1.971` of the display. Supported by
-/// the 4-samples-per-call and 16-calls-per-pass counts and the pass = 2 frames envelope timing;
-/// a direct capture of the hardware corner would confirm it.
+/// VERIFIED: stage rate `2 F` (16 calls per pass, D276; pass = 2 frames, D237), so the corner in Hz
+/// doubles, `2 / 1.971` of the display. This unit still carries the 25 cent probe offset of the
+/// old measurement; [`UNIT_2F_BASE`] is the derived one.
 pub const UNIT_2F: f32 = 2.0 / DISPLAY_OVER_NATURAL;
 /// VERIFIED (D276): panel cutoff over the stage corner `2 F atan(R) / pi` of the oracle base rows
 /// (`docs/research/data/synth-cutoff-env-oracle.csv`, kind `base`, knobs 0..=114): 1.0 within 0.003 %.
