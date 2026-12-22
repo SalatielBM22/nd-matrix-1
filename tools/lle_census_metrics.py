@@ -182,6 +182,29 @@ def summary(rows: list[dict], key: str) -> list[str]:
     return lines
 
 
+def effect_kinds(fx: str) -> set[str]:
+    """Effect kinds of an `fx` cell such as `syn1:dly,rvb pno1:rvb`."""
+    return {kind for block in fx.split() for kind in block.split(":")[1].split(",")}
+
+
+def effect_table(rows: list[dict]) -> list[str]:
+    """Median gap the effects add, over the programs whose only effect kind is each one."""
+    by: dict[str, list[dict]] = {}
+    for r in rows:
+        kinds = effect_kinds(r["fx"])
+        if len(kinds) == 1 and r["fx_level"] != "":
+            by.setdefault(kinds.pop(), []).append(r)
+    lines = [
+        "| only effect | programs | level dB | colour dB | tail dB | width dB |",
+        "|---|---:|---:|---:|---:|---:|",
+    ]
+    for name, group in sorted(by.items(), key=lambda kv: (-len(kv[1]), kv[0])):
+        metrics = ("fx_level", "fx_colour", "fx_tail", "fx_width")
+        cells = [fmt(statistics.median(float(r[m]) for r in group)) for m in metrics]
+        lines.append(f"| {name} | {len(group)} | " + " | ".join(cells) + " |")
+    return lines
+
+
 def top_table(rows: list[dict], top: int) -> list[str]:
     """Markdown tables of the worst `top` rows of every group."""
     by: dict[str, list[dict]] = {}
@@ -206,7 +229,8 @@ def top_table(rows: list[dict], top: int) -> list[str]:
 def cmd_report(ns: argparse.Namespace) -> int:
     with ns.csv.open(newline="") as f:
         rows = list(csv.DictReader(f))
-    out = [*summary(rows, "group"), "", *summary(rows, "engines"), *top_table(rows, ns.top)]
+    out = [*summary(rows, "group"), "", *summary(rows, "engines"), "", *effect_table(rows)]
+    out += top_table(rows, ns.top)
     print("\n".join(out))
     return 0
 

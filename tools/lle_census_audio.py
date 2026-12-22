@@ -28,6 +28,9 @@ REGIONS = {
 }
 SILENT_DB = -90.0
 TAIL_FLOOR_DB = -80.0
+#: A dry tail this far under the held level means the source stops at the note off. EMPIRICAL:
+#: organ dry tails read -30 to -80 dB and differ only by release length (2026-12-22 census).
+DRY_STOPPED_DB = -25.0
 WIDTH_FLOOR_DB = -60.0
 #: A band counts when either side holds more than the oracle's strongest band minus this.
 BAND_RANGE_DB = 45.0
@@ -130,11 +133,15 @@ def compare(native: dict, oracle: dict) -> dict:
 
 def effect_share(native_wet, native_dry, oracle_wet, oracle_dry) -> dict:
     """How much of the wet gap the effects add: (native wet minus dry) minus (oracle wet minus
-    dry). Each side is compared with itself, so the unknown absolute scale cancels."""
+    dry). Each side is compared with itself, so the unknown absolute scale cancels. When both dry
+    sources stop at the note off, the wet tail is the effects' own and its gap is the tail share
+    (a difference against two near-silent dry tails would only measure the release lengths)."""
     out = {
         k: (native_wet[k] - native_dry[k]) - (oracle_wet[k] - oracle_dry[k])
         for k in ("level", "tail", "width")
     }
+    if max(native_dry["tail"], oracle_dry["tail"]) < DRY_STOPPED_DB:
+        out["tail"] = native_wet["tail"] - oracle_wet["tail"]
     wet, counted = band_gap(native_wet, oracle_wet)
     dry, counted_dry = band_gap(native_dry, oracle_dry)
     out.update(colour(wet - dry, counted & counted_dry))

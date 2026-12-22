@@ -72,3 +72,16 @@ def test_the_effect_share_cancels_the_scale_of_each_side() -> None:
     assert all(v == pytest.approx(0.0, abs=1e-6) for v in share.values())
     louder = au.effect_share(au.measure(tone(gain=0.2)), dry, dry, dry)
     assert louder["level"] == pytest.approx(6.02, abs=0.01)
+
+
+def test_a_source_that_stops_at_the_note_off_leaves_the_wet_tail_to_the_effects() -> None:
+    base = au.measure(tone())
+    stopped = [dict(base, tail=-80.0), dict(base, tail=-50.0)]
+    wet = [dict(base, tail=-21.0), dict(base, tail=-30.0)]
+    share = au.effect_share(wet[0], stopped[0], wet[1], stopped[1])
+    assert share["tail"] == pytest.approx(9.0)
+    ringing = dict(base, tail=-6.0)
+    share = au.effect_share(wet[0], ringing, wet[1], ringing)
+    assert share["tail"] == pytest.approx(9.0)
+    share = au.effect_share(wet[0], dict(base, tail=-6.0), wet[1], dict(base, tail=-16.0))
+    assert share["tail"] == pytest.approx(-1.0)

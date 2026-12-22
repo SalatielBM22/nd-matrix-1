@@ -50,6 +50,17 @@ def test_flags_name_what_is_not_compared() -> None:
     assert cm.flags_of({"engines": ["piano"]}) == ""
 
 
+def test_effect_table_reads_only_the_programs_with_one_effect_kind() -> None:
+    rows = [
+        dict(measured("a", fx_colour=2.0), fx="syn1:rvb syn2:rvb"),
+        dict(measured("b", fx_colour=4.0), fx="pno1:rvb"),
+        dict(measured("c", fx_colour=9.0), fx="syn1:amp,rvb"),
+        dict(measured("d"), fx=""),
+    ]
+    assert cm.effect_kinds("syn1:dly,rvb pno1:rvb") == {"dly", "rvb"}
+    assert cm.effect_table(rows)[2:] == ["| rvb | 2 | 0.0 | 3.0 | 0.0 | 0.0 |"]
+
+
 def test_measure_writes_a_row_per_program_and_report_reads_it(tmp_path, capsys) -> None:
     work = tmp_path / "w"
     (work / "native").mkdir(parents=True)

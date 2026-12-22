@@ -118,6 +118,11 @@ pub fn engines(p: &ProgramDecoded) -> Vec<&'static str> {
     .collect()
 }
 
+/// Piano bit of `section_enable_i` / `_ii` (organ is `0b100`, synth `0b001`).
+/// VERIFIED: `nord_core::engine::routing::default_layer_a`, checked by
+/// `engines_and_a_muted_piano`.
+const PIANO_SECTION: u8 = 0b010;
+
 /// Switches both piano layers off (the native side of a mixed program the oracle plays without
 /// its piano).
 pub fn mute_piano(p: &mut ProgramDecoded) {
@@ -125,10 +130,14 @@ pub fn mute_piano(p: &mut ProgramDecoded) {
     p.piano.layer_b.enabled = false;
     p.global.scene_1_mask &= !0b1100;
     p.global.scene_2_mask &= !0b1100;
+    // an enabled section with no layer bit plays layer A (`default_layer_a`): switch it off too
+    p.global.section_enable_i &= !PIANO_SECTION;
+    p.global.section_enable_ii &= !PIANO_SECTION;
 }
 
 /// Reverb type to hand the oracle (`lle_engine_run --fx-reverb`): the first enabled layer with
-/// reverb on, in the order synth, piano, organ. ASSUMED: the file value is `kRvbType` and one
+/// reverb on, in the order synth, piano, organ. VERIFIED: `FxDecoded::reverb_type4` is the `kRvbType` value `0..=11`
+/// (`docs/research/fx-reverb-names.md`), not the 3-bit model field `reverb_type_raw`. ASSUMED: one
 /// type stands for the program (the oracle edits all its FX core 1 units at once).
 pub fn oracle_reverb_type(p: &mut ProgramDecoded) -> Option<u8> {
     let mask = sounding_mask(p);
@@ -136,7 +145,7 @@ pub fn oracle_reverb_type(p: &mut ProgramDecoded) -> Option<u8> {
     [3, 4, 5, 1, 2, 0]
         .into_iter()
         .find(|&i| layer_on(mask, i) && all[i].reverb_enabled)
-        .map(|i| all[i].reverb_type_raw)
+        .map(|i| all[i].reverb_type4())
 }
 
 /// The sounds the oracle binds for a program: one sample and one piano (its harness takes one of
@@ -249,14 +258,16 @@ mod tests {
     fn effects_of_a_layer_that_is_off_are_not_counted() {
         let mut p = program();
         p.organ.fx.reverb_enabled = true;
-        p.organ.fx.reverb_type_raw = 7;
+        p.organ.fx.reverb_type_raw = 5;
+        p.organ.fx.amp_type_new = 0;
         assert_eq!(fx_summary(&mut p), "");
         assert_eq!(oracle_reverb_type(&mut p), None);
         p.global.scene_1_mask |= 1;
-        assert_eq!(oracle_reverb_type(&mut p), Some(7));
+        assert_eq!(oracle_reverb_type(&mut p), Some(10), "model 5, no variation");
         p.synth.fx_a.reverb_enabled = true;
         p.synth.fx_a.reverb_type_raw = 3;
-        assert_eq!(oracle_reverb_type(&mut p), Some(3));
+        p.synth.fx_a.amp_type_new = 0x100; // the variation bit
+        assert_eq!(oracle_reverb_type(&mut p), Some(7), "kRvbType, not the model");
     }
 
     #[test]
@@ -293,6 +304,14 @@ mod tests {
         assert_eq!(engines(&p), vec!["organ", "piano", "synth", "sample"]);
         mute_piano(&mut p);
         assert_eq!(engines(&p), vec!["organ", "synth", "sample"]);
+        // with the piano section enabled, clearing the layer bits alone would bring layer A back
+        let mut p = program();
+        p.synth.layer_a.enabled = true;
+        p.global.section_enable_i = 0b011;
+        p.global.scene_1_mask = 0b0001_0100;
+        assert_eq!(engines(&p), vec!["piano", "synth"]);
+        mute_piano(&mut p);
+        assert_eq!(engines(&p), vec!["synth"]);
     }
 
     #[test]
