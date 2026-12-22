@@ -31,7 +31,7 @@ pub const A4_HZ: f64 = 440.0;
 /// VERIFIED: table ends from `docs/research/organ-tonewheel-bank.md` section 1. The menu value of
 /// Fine Tune (edit `0x35`, -50..50) is cents: the handler's index is `trunc(value * 64 / 50) +
 /// 0x1F3`, one unit per 1 cent in 0.78125 cent table steps
-/// (`python tools/arm_fine_tune.py`, max 0.75 cent from the menu value). The engine applies the
+/// (`python tools/arm_fine_tune.py <bank0_CODE.bin>`, max 0.75 cent from the menu value). The engine applies the
 /// exact cents (ASSUMED that the sub-cent table quantisation is inaudible).
 pub const FINE_TUNE_RANGE_CENTS: (f32, f32) = (-400.0, 381.0);
 
