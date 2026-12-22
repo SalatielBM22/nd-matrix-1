@@ -71,3 +71,24 @@ def test_no_case_is_scheduled_twice() -> None:
 def test_compressor_row_case_asks_for_the_firmware_gain_law_words():
     assert fv.comp_args("COMPROW", 64) == (1, ["comp", "--amount", "64", "--comp-row", "firmware"])
     assert fv.comp_args("COMP", 32) == (0, ["comp", "--amount", "32"])
+
+
+def test_eq_cases_cover_both_routines_and_every_setting_on_every_stimulus() -> None:
+    cs = [c for c in fv.cases(None) if c["family"].startswith("EQ")]
+    assert len(cs) == 2 * len(fv.EQ_SETTINGS) * len(fv.STIMULI)
+    assert {c["family"][:3] for c in cs} == {"EQ2", "EQ4"}
+
+
+def test_eq_words_install_the_printed_routine_and_pass_the_knobs_to_the_port(monkeypatch) -> None:
+    seen = []
+
+    def fake_run(cmd):
+        seen.append(cmd)
+        return "pc 0x124e0b i1 0xb2040\n0xb2020 0x3f800000\n"
+
+    monkeypatch.setattr(fv, "run", fake_run)
+    words, native = fv.eq_words(type("A", (), {"install": "inst"})(), 4, 0)
+    assert seen == [["inst", "eq", "4", "48", "0", "0", "64"]]
+    assert (0xB2020, 0x3F800000) in words
+    assert (fv.live.REC["fn"], 0x124E0B) in words
+    assert native[:3] == ["eq", "--frames", "4"] and native[-2:] == ["--freq", "64"]

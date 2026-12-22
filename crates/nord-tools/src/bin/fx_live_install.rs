@@ -1,18 +1,35 @@
 //! `fx_live_install SLOT TYPE [RATE AMOUNT]`: prints the oracle install of a Mod 1 / Mod 2 port
 //! (`nord_core::fx::live_install`) as `pc 0x.. i1 0x..` followed by `0xADDR 0xWORD` lines, the
 //! input of `tools/fx_vs_oracle.py`. Words only (derived from the port tables), no firmware data.
-use nord_core::fx::live_install;
+//! `fx_live_install eq FRAMES BASS MID TREBLE FREQ` prints the Amp EQ tone stack of 2 or 4 frames
+//! per call (knob counts -60..60, `kAmpMidFreq` index 0..127).
+use nord_core::fx::{live_install, live_install_eq, LiveInstall};
 
-/// Renders the install of `args = [slot, type, rate?, amount?]` as text.
+/// The tone stack install of `args = [frames, bass, mid, treble, freq]`.
+fn eq_install(args: &[String]) -> Result<LiveInstall, String> {
+    let num = |i: usize| -> Result<f32, String> {
+        let s = args.get(i).ok_or("eq needs FRAMES BASS MID TREBLE FREQ")?;
+        s.parse().map_err(|_| format!("bad number {s:?}"))
+    };
+    let frames = num(0)? as usize;
+    live_install_eq(frames, num(1)?, num(2)?, num(3)?, num(4)?)
+        .ok_or_else(|| format!("no tone stack of {frames} frames"))
+}
+
+/// Renders the install of `args = [slot, type, rate?, amount?]` or `["eq", ..]` as text.
 fn render(args: &[String]) -> Result<String, String> {
     let num = |i: usize, d: u32| -> Result<u32, String> {
         args.get(i).map_or(Ok(d), |s| {
             s.parse().map_err(|_| format!("bad number {s:?}"))
         })
     };
-    let (slot, ty) = (num(0, u32::MAX)?, num(1, u32::MAX)?);
-    let li = live_install(slot as u8, ty as u8, num(2, 64)?, num(3, 64)?)
-        .ok_or_else(|| format!("no port export for slot {slot} type {ty}"))?;
+    let li = if args.first().is_some_and(|a| a == "eq") {
+        eq_install(&args[1..])?
+    } else {
+        let (slot, ty) = (num(0, u32::MAX)?, num(1, u32::MAX)?);
+        live_install(slot as u8, ty as u8, num(2, 64)?, num(3, 64)?)
+            .ok_or_else(|| format!("no port export for slot {slot} type {ty}"))?
+    };
     let mut out = format!("pc {:#x} i1 {:#x}\n", li.pc, li.i1);
     for (a, w) in li.words {
         out.push_str(&format!("{a:#x} {w:#010x}\n"));
@@ -48,6 +65,17 @@ mod tests {
         assert!(s.starts_with("pc 0x123798 i1 0xb2040\n"));
         assert!(s.lines().count() > 0x400);
         assert!(s.lines().skip(1).all(|l| l.split(' ').count() == 2));
+    }
+
+    #[test]
+    fn prints_the_tone_stack_of_both_call_lengths() {
+        for (frames, pc) in [("2", "0x124d68"), ("4", "0x124e0b")] {
+            let s = render(&a(&["eq", frames, "48", "0", "0", "64"])).unwrap();
+            assert!(s.starts_with(&format!("pc {pc} i1 0xb2040\n")), "{s}");
+            assert_eq!(s.lines().count(), 33);
+        }
+        assert!(render(&a(&["eq", "3", "0", "0", "0", "0"])).is_err());
+        assert!(render(&a(&["eq", "2"])).is_err());
     }
 
     #[test]

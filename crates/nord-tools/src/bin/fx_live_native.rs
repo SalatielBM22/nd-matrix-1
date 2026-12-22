@@ -17,11 +17,15 @@
 //!                    uses the firmware's own gain-law words (D187) instead of the ASSUMED ones
 //!          rvbm      firmware multi-tap reverb (`kRvbType` `--ty` 2..11 = Booth, Room, Stage, Hall,
 //!                    Cathedral and their variations) at `--amount` 0..127 through `LayerFxChain`
+//!          eq        firmware Amp EQ tone stack (`--bass N --mid N --treble N` counts -60..60, `--freq I`
+//!                    index 0..127); `--frames 4` runs `0x124497` (the synth unit routine), `--frames 2`
+//!                    (default) `0x1243F4` as the live 4-frame pass calls it once: frames 0 and 1 of
+//!                    every 4 are filtered, 2 and 3 pass through (no chain latency)
 //!          off       the same chain with Mod 2 off: must be the identity (self check)
 //! ```
 //! The chain runs at the firmware frame rate 43,402.34375 Hz so that no rate scaling applies.
 use nord_core::fx::{
-    FirmwareFx, FwReverb, LayerFxChain, Mod1Type, Mod2Type, ReverbColor, ReverbModel,
+    FirmwareFx, FwReverb, LayerFxChain, Mod1Type, Mod2Type, ReverbColor, ReverbModel, EQ_FREQ_HZ,
 };
 use nord_tools::wav_io::{read_wav, write_wav};
 
@@ -37,6 +41,44 @@ fn opt<T: std::str::FromStr>(args: &[String], name: &str, default: T) -> Result<
             .and_then(|v| v.parse().ok())
             .ok_or(format!("bad value for {name}")),
     }
+}
+
+/// The `eq` chain for the knob counts and mid index of `args`.
+fn eq_chain(args: &[String], frames: usize) -> Result<LayerFxChain, String> {
+    let mut fx = LayerFxChain::new_native(FRAME_RATE);
+    fx.firmware_fx = FirmwareFx::OFF;
+    fx.bypass_reverb = true;
+    fx.firmware_fx.eq = true;
+    fx.eq_frames = frames;
+    // the engine's knob unit is 0.25 dB per count
+    fx.eq_bass_db = opt(args, "--bass", 0.0f32)? * 0.25;
+    fx.eq_mid_db = opt(args, "--mid", 0.0f32)? * 0.25;
+    fx.eq_treble_db = opt(args, "--treble", 0.0f32)? * 0.25;
+    let i: usize = opt(args, "--freq", 64usize)?;
+    fx.eq_mid_freq_hz = *EQ_FREQ_HZ.get(i).ok_or(format!("no mid index {i}"))?;
+    fx.eq_mid_freq_index = Some(i as u8);
+    Ok(fx)
+}
+
+/// The 2-frame routine called once per 4-frame pass: the port filters frames 0 and 1 of every group
+/// of four (its 2-frame latency removed), frames 2 and 3 stay dry.
+fn eq_once_per_pass(fx: &mut LayerFxChain, l: &[f32], r: &[f32]) -> (Vec<f32>, Vec<f32>) {
+    let (mut ol, mut or) = (l.to_vec(), r.to_vec());
+    let mut wet = Vec::with_capacity(l.len() / 2 + 2);
+    for k in 0..l.len() / 4 {
+        for n in [4 * k, 4 * k + 1] {
+            wet.push(fx.process_frame([l[n], r[n]]));
+        }
+    }
+    for _ in 0..2 {
+        wet.push(fx.process_frame([0.0, 0.0]));
+    }
+    for (k, pair) in wet[2..].as_chunks::<2>().0.iter().enumerate() {
+        for (j, f) in pair.iter().enumerate() {
+            (ol[4 * k + j], or[4 * k + j]) = (f[0], f[1]);
+        }
+    }
+    (ol, or)
 }
 
 /// Renders `family` over the stereo input.
@@ -66,6 +108,16 @@ fn render(
                 }
             }
         }
+        "eq" => match opt(args, "--frames", 2usize)? {
+            2 => return Ok(eq_once_per_pass(&mut eq_chain(args, 2)?, &l[..n], &r[..n])),
+            4 => {
+                let mut fx = eq_chain(args, 4)?;
+                for k in 0..n {
+                    [ol[k], or[k]] = fx.process_frame([l[k], r[k]]);
+                }
+            }
+            other => return Err(format!("no tone stack of {other} frames")),
+        },
         "rvbm" => {
             let ty = opt(args, "--ty", 8u8)?;
             let mut fx = LayerFxChain::new_native(FRAME_RATE);
@@ -256,6 +308,35 @@ mod tests {
             "assumed {assumed} firmware {firmware}"
         );
         assert!(render("comp", &x, &args("nope")).is_err());
+    }
+
+    #[test]
+    fn the_eq_family_runs_both_routines_and_leaves_half_of_each_pass_dry_for_the_short_one() {
+        let x = sine(1200);
+        let args = |f: &str| -> Vec<String> {
+            ["--frames", f, "--treble", "48", "--freq", "64"]
+                .iter()
+                .map(|s| s.to_string())
+                .collect()
+        };
+        let (two, _) = render("eq", &x, &args("2")).unwrap();
+        let (four, _) = render("eq", &x, &args("4")).unwrap();
+        for k in (2..1200).step_by(4) {
+            assert_eq!(
+                (two[k], two[k + 1]),
+                (x[0][k], x[0][k + 1]),
+                "dry frames {k}"
+            );
+        }
+        assert!(two[0..]
+            .iter()
+            .zip(&x[0])
+            .any(|(a, b)| (a - b).abs() > 1e-3));
+        assert_eq!(&four[..4], &[0.0; 4], "4 frames latency");
+        assert!(four[600..].iter().any(|v| v.abs() > 1e-3));
+        assert!(render("eq", &x, &args("3")).is_err());
+        let bad: Vec<String> = ["--freq", "200"].iter().map(|s| s.to_string()).collect();
+        assert!(render("eq", &x, &bad).is_err());
     }
 
     #[test]

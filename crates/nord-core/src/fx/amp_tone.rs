@@ -28,14 +28,23 @@ impl LayerFxChain {
             fw_eq::counts_of_db(self.eq_mid_db)
         };
         let treble = fw_eq::counts_of_db(self.eq_treble_db);
+        let frames = if self.firmware_fx.eq_unit_calls {
+            self.mod1_unit_frames
+        } else if self.eq_frames == 4 {
+            4
+        } else {
+            2
+        };
         match &mut self.fw_eq {
-            Some(st) => {
+            Some(st) if st.frames() == frames => {
                 let freq = st.freq_index_of_hz(self.eq_mid_freq_hz);
                 st.set(bass, mid, treble, freq, false);
             }
             slot => {
                 let freq = fw_eq::freq_index_of_hz(self.eq_mid_freq_hz);
-                *slot = Some(fw_eq::FwEqStage::new(bass, mid, treble, freq));
+                *slot = Some(fw_eq::FwEqStage::with_frames(
+                    frames, bass, mid, treble, freq,
+                ));
             }
         }
         true
@@ -218,6 +227,42 @@ mod tests {
             "matched {on} ms, firmware {fw} ms"
         );
         assert!(off < 0.94 * fw, "host rate {off} ms, firmware {fw} ms");
+    }
+
+    #[test]
+    fn eq_frames_picks_the_routine_and_changes_only_the_latency() {
+        let run = |frames: usize| {
+            let mut fx = chain(false);
+            fx.firmware_fx.compressor = false;
+            fx.eq_frames = frames;
+            fx.eq_treble_db = 12.0;
+            (0..256)
+                .map(|n| {
+                    let x = 0.1 * (n as f32 * 0.4).sin();
+                    fx.process_amp_eq_comp(x, x, 1.0 / 48_000.0)[0]
+                })
+                .collect::<Vec<_>>()
+        };
+        let (two, four) = (run(2), run(4));
+        assert_eq!(&four[..4], &[0.0; 4]);
+        for n in 4..256 {
+            assert!((four[n] - two[n - 2]).abs() < 1e-6, "frame {n}");
+        }
+    }
+
+    #[test]
+    fn eq_unit_calls_takes_the_routine_of_the_units_call_length() {
+        let frames = |unit_frames: usize, on: bool| {
+            let mut fx = chain(false);
+            fx.firmware_fx.eq_unit_calls = on;
+            fx.mod1_unit_frames = unit_frames;
+            assert!(fx.prepare_fw_eq());
+            fx.fw_eq.as_ref().expect("eq stage").frames()
+        };
+        assert_eq!(
+            (frames(2, true), frames(4, true), frames(4, false)),
+            (2, 4, 2)
+        );
     }
 
     #[test]

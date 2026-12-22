@@ -40,6 +40,7 @@ pub mod fw_delay_time;
 mod fw_drive_tables;
 mod fw_ens;
 mod fw_eq;
+mod fw_eq_stack;
 mod fw_eq_tables;
 mod fw_ext40;
 mod fw_flang;
@@ -273,7 +274,7 @@ pub use fw_delay::{ctx as fw_delay_ctx, DelayIo, FwDelay};
 pub use fw_ext40::{Fp, E40};
 pub use fw_leslie::{FwLeslie, FwLeslieE40};
 pub use fw_leslie_ring::RingAdvance;
-pub use fw_live::{live_install, LiveInstall};
+pub use fw_live::{live_install, live_install_eq, LiveInstall};
 pub use fw_map::AllpassType;
 pub use fw_params::{
     compressor_for_amount, compressor_for_amount_row, set_allpass, set_amp_drive,
@@ -435,10 +436,12 @@ pub struct LayerFxChain {
     /// Frames per call of the firmware RM / A-WAH / WAH / PUMP stage: 2 (default) or 4 (the live
     /// oracle pass, `fx_live_native --pass-frames 4`).
     pub mod1_rest_frames: usize,
-    /// Frames per call the layer's unit gives the RM / A-WAH / WAH / PUMP routines: twice the ARM's
+    /// Frames per call the layer's unit gives the RM / A-WAH / WAH / PUMP routines and the Amp EQ
+    /// tone stack (`firmware_fx.eq_unit_calls`): twice the ARM's
     /// block count word (VERIFIED boot words: 1 block for the organ and piano units, 2 for the
     /// synth units; a call processes exactly `2 x count` frames, `docs/research/fx-mod1-call-count.md`).
-    /// 2 here; the engine sets 4 on the synth chains. Used only with `firmware_fx.mod1_unit_calls`.
+    /// 2 here; the engine sets 4 on the synth chains. Used only with `firmware_fx.mod1_unit_calls`
+    /// and `firmware_fx.eq_unit_calls`.
     pub mod1_unit_frames: usize,
     /// The firmware chorus (`firmware_fx.mod2`), boxed: the ring is 4 KB.
     fw_mod2: Option<Box<fw_mod2::FwMod2Stage>>,
@@ -462,6 +465,10 @@ pub struct LayerFxChain {
     /// The converters while the rate match is off, so switching it back on on the audio
     /// thread allocates nothing (D481).
     fw_rate_match_parked: [Option<Box<RateMatch>>; 3],
+    /// Frames per call of the firmware Amp EQ tone stack: 2 (default, `0x1243F4`, the piano and
+    /// organ units) or 4 (`0x124497`, the routine the synth units install; 2 more frames of
+    /// latency). Used only with `firmware_fx.eq`.
+    pub eq_frames: usize,
     /// The firmware Amp EQ (`firmware_fx.eq`), built when first needed.
     fw_eq: Option<fw_eq::FwEqStage>,
     /// The firmware drive of a layer with no amp model (`firmware_fx.clean_drive`).
@@ -629,6 +636,7 @@ impl LayerFxChain {
             fw_rate_match_rvb: RateMatch::supports(fs).then(|| Box::new(RateMatch::new(fs))),
             fw_rate_match_tone: RateMatch::supports(fs).then(|| Box::new(RateMatch::new(fs))),
             fw_rate_match_parked: [None, None, None],
+            eq_frames: 2,
             fw_eq: None,
             fw_clean_drive: None,
             fw_lp24: None,

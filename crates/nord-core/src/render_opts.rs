@@ -1256,6 +1256,7 @@ impl FirmwareOptions {
             o.fx.lp24 = false;
         }
         o.fx.mod1_unit_calls |= has("--mod1-unit-calls");
+        o.fx.eq_unit_calls |= has("--eq-unit-calls");
         o.fx.compressor_first |= has("--fx-compressor-first");
         // D380: the verified Mod 1 / Mod 2 laws are on in the engine default; `--legacy-mod-fx-laws`
         // restores the pre-D314 coefficients. The opt-in spelling `--mod-fx-laws` stays accepted.
@@ -2158,6 +2159,7 @@ impl FirmwareOptions {
             (self.fx.to_rotary_no_drive, "fx-to-rotary-bypass"),
             (self.fx.clean_drive, "fx-clean-drive"),
             (self.fx.eq_comp_rate, "fx-eq-comp-rate"),
+            (self.fx.eq_unit_calls, "eq-unit-calls"),
             (self.fx.mod1_rate_morph, "fx-mod1-rate-morph"),
         ] {
             if on {

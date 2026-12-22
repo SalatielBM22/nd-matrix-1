@@ -150,6 +150,38 @@ pub fn live_install(slot: u8, ty: u8, rate: u32, amount: u32) -> Option<LiveInst
     })
 }
 
+/// The install words of the Amp EQ tone stack for `frames` frames per call (2 = `0x1243F4`, 4 =
+/// `0x124497`), with the port's settled context for `bass`, `mid`, `treble` counts (`-60..=60`) and
+/// the `kAmpMidFreq` index `freq` (`0..=127`). `None` for another frame count.
+///
+/// VERIFIED (run of `tools/fx_tone_rows.py` on the boot log): the core 1 copies are `0x124D68` and
+/// `0x124E0B`.
+pub fn live_install_eq(
+    frames: usize,
+    bass: f32,
+    mid: f32,
+    treble: f32,
+    freq: f32,
+) -> Option<LiveInstall> {
+    let pc = match frames {
+        2 => 0x124D68,
+        4 => 0x124E0B,
+        _ => return None,
+    };
+    let st = super::fw_eq::FwEqStage::with_frames(frames, bass, mid, treble, freq);
+    let words = st
+        .words()
+        .iter()
+        .zip(CTX_LO..)
+        .map(|(&w, a)| (a, w))
+        .collect();
+    Some(LiveInstall {
+        pc,
+        i1: CTX_I1,
+        words,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -191,6 +223,25 @@ mod tests {
             "SLOPE pair, REDUCTION_SCALE, TABLE1, LOG_GAIN, SMOOTH"
         );
         assert!(live_install(3, 2, 0, 0).is_none());
+    }
+
+    #[test]
+    fn the_tone_stack_exports_32_words_per_routine() {
+        let two = live_install_eq(2, 40.0, -20.0, 10.0, 64.0).unwrap();
+        let four = live_install_eq(4, 40.0, -20.0, 10.0, 64.0).unwrap();
+        assert_eq!((two.pc, four.pc), (0x124D68, 0x124E0B));
+        assert_eq!((two.i1, two.words.len()), (CTX_I1, 32));
+        assert_eq!(two.words[0].0, CTX_I1 - 0x20);
+        // the 4-frame routine reads the level word G before computing it
+        let g = |li: &LiveInstall| {
+            li.words
+                .iter()
+                .find(|&&(a, _)| a == CTX_I1 - 0x13)
+                .unwrap()
+                .1
+        };
+        assert_ne!(g(&four), 0);
+        assert!(live_install_eq(3, 0.0, 0.0, 0.0, 0.0).is_none());
     }
 
     #[test]
