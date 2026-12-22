@@ -1,6 +1,9 @@
 //! Hammond scanner vibrato / chorus and the shared interpolated ring-buffer read.
 //!
-//! Spec: `docs/specs/organ-engine.md` section 5. Depths are ASSUMED.
+//! Spec: `docs/specs/organ-engine.md` section 5. Rate, depths, chorus mix and delay line are
+//! ASSUMED and cannot be settled from the firmware captures: the ARM sends `DM 0xB44B0 = 0` for
+//! every B3 vibrato type and only an on/off flag (`docs/research/arm-bulk-tables.md` section 4).
+//! A recording of V1..C3 on the instrument is needed (`docs/research/organ-bleed-click.md`).
 
 use super::types::SCANNER_BUFFER_SIZE;
 use super::{OrganLayer, ScannerMode};

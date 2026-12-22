@@ -1,6 +1,8 @@
 //! Palladium key-click: noise burst through a 2-pole bandpass.
 //!
-//! Spec: `docs/specs/organ-engine.md` section 3.4. Constants are ASSUMED (TD-04).
+//! Spec: `docs/specs/organ-engine.md` section 3.4. Constants are ASSUMED (TD-04): the firmware B3
+//! key-down is a burst of weight words with no noise generator (`docs/research/organ-bleed-click.md`),
+//! so only a recording of the instrument can set this burst.
 
 use super::{OrganLayer, OrganModel};
 use std::f32::consts::TAU;
@@ -26,7 +28,13 @@ impl OrganLayer {
         };
         let w = (TAU * center_hz * inv_fs).clamp(0.02, 0.55);
         let q_damp = 0.45;
-        let excite = white * self.click_env * self.globals.click_scale;
+        // the firmware wheel law owns Click Level High (no louder burst there, D500)
+        let level = if self.b3_wheel_law_active() {
+            1.0
+        } else {
+            self.globals.click_scale
+        };
+        let excite = white * self.click_env * level;
         // 2-pole State-Variable Bandpass filter (zero DC offset)
         let hp = excite - self.click_bp_state[1] - q_damp * self.click_bp_state[0];
         let bp = self.click_bp_state[0] + w * hp;

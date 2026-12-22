@@ -232,7 +232,12 @@ impl OrganLayer {
         }
 
         // Apply per-tonewheel pickup calibration and -42 dB generator bin crosstalk matrix.
-        let bleed = 0.008 * (self.crosstalk_level * self.globals.crosstalk_scale).clamp(0.0, 2.0);
+        // The opt-in firmware wheel law carries its own leakage, so it replaces this bleed.
+        let bleed = if self.b3_wheel_law_active() {
+            0.0
+        } else {
+            0.008 * (self.crosstalk_level * self.globals.crosstalk_scale).clamp(0.0, 2.0)
+        };
         let mut calibrated = [[0.0f32; NUM_TONEWHEELS]; 2];
         for (dst_lane, src_lane) in calibrated.iter_mut().zip(raw.iter()).take(lanes) {
             for (i, dst) in dst_lane.iter_mut().enumerate() {
