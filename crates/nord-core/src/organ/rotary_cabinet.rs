@@ -17,8 +17,11 @@ use std::f64::consts::PI;
 /// dB, sub / low / mid / pres / bril): slow +0.8 / +2.4 / -0.4 / +0.7 / -3.2, fast +2.0 / +0.9 /
 /// +1.3 / -1.5 / -0.5. One synthetic chord, not hardware, not the 402-tap response.
 pub const SHELF_HZ: f32 = 600.0;
+/// EMPIRICAL: High-shelf gain in dB. Fit and residuals as for [`SHELF_HZ`] (docs/research/organ-rotary-cabinet.md).
 pub const SHELF_DB: f32 = 12.0;
+/// EMPIRICAL: Corner of both low-pass sections. Fit and residuals as for [`SHELF_HZ`] (docs/research/organ-rotary-cabinet.md).
 pub const LP_HZ: f32 = 5_000.0;
+/// EMPIRICAL: Q of both low-pass sections. Fit and residuals as for [`SHELF_HZ`] (docs/research/organ-rotary-cabinet.md).
 pub const LP_Q: f32 = 0.55;
 
 #[derive(Debug, Clone, Copy, Default)]

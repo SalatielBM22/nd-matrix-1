@@ -459,3 +459,28 @@ fn rotary_cabinet_is_off_by_default_and_reaches_both_organ_layers() {
     o.apply_to(&mut e2);
     assert!(e2.organ_a.rotary_cabinet.is_some());
 }
+
+#[test]
+fn reapplying_rotary_cabinet_keeps_the_filter_history() {
+    let o = FirmwareOptions::from_args(&["--rotary-cabinet".into(), "on".into()]).unwrap();
+    for exact in [true, false] {
+        let mut e = Stage4Engine::new(48_000.0);
+        o.apply_exact(&mut e);
+        let c = e.organ_a.rotary_cabinet.as_mut().unwrap();
+        let warm = c.process([1.0, 1.0]);
+        if exact {
+            o.apply_exact(&mut e);
+        } else {
+            o.apply_to(&mut e);
+        }
+        let mut fresh = crate::organ::rotary_cabinet::RotaryCabinet::new(48_000.0);
+        let _ = fresh.process([1.0, 1.0]);
+        let kept = e
+            .organ_a
+            .rotary_cabinet
+            .as_mut()
+            .unwrap()
+            .process([0.0, 0.0]);
+        assert_eq!(kept, fresh.process([0.0, 0.0]), "{warm:?}");
+    }
+}

@@ -1322,9 +1322,15 @@ impl FirmwareOptions {
     /// Allocates the opt-in rotary cabinet filter (control path, never in `process_block`).
     fn set_rotary_cabinet(&self, engine: &mut Stage4Engine) {
         for organ in [&mut engine.organ_a, &mut engine.organ_b] {
-            organ.rotary_cabinet = self
-                .rotary_cabinet
-                .then(|| crate::organ::rotary_cabinet::RotaryCabinet::new(organ.sample_rate));
+            // Keep the filter history while the option stays on: re-applying options mid-play
+            // must not restart the cabinet.
+            if !self.rotary_cabinet {
+                organ.rotary_cabinet = None;
+            } else if organ.rotary_cabinet.is_none() {
+                organ.rotary_cabinet = Some(crate::organ::rotary_cabinet::RotaryCabinet::new(
+                    organ.sample_rate,
+                ));
+            }
         }
     }
 
