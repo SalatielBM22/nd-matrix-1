@@ -304,6 +304,7 @@ The ticks below mean the model exists and is tested. Which parts match the firmw
 - [x] Percussion path (second engine family `0xC00BF890`, `0xC00BE348`), key-up and velocity source: decoded on the real ARM (per-key weight table, carrier `0xB44CB`, speed / level block, no velocity, key-up reset; `organ/b3_perc_fw.rs`, `tools/arm_organ_perc.py`, [organ-percussion-path](research/organ-percussion-path.md), D284)
 - [x] Percussion oracle render: the processor ignores the block, key weight and carrier; enable = dry gain 0.7 exactly; opt-in `--b3-percussion-gain on` ([organ-percussion-oracle](research/organ-percussion-oracle.md), D289)
 - [x] Percussion consumer of `DM 0xB44B6..0xB44C0` / `0xB44EB`: the B3 processor `0x121E2B`; pole, level and 3rd harmonic roles confirmed, opt-in `--b3-percussion-envelope on` ([organ-percussion-consumer](research/organ-percussion-consumer.md), D465)
+- [x] B3 key taper of all nine footages from the ARM table (`--b3-key-weights`, [organ-key-taper](research/organ-key-taper.md), D1147); default with an OS update file since D<PR>, `off` opts out
 - [ ] Percussion: hardware clip with percussion; default decision
 - [x] Native rotary cabinet colour: opt-in `--rotary-cabinet on` fitted to the D356 band deltas (D1082); default off, hardware clip pending
 - [x] Amp type 7 To Rotary: opt-in `--fx-to-rotary-bypass` skips the engine drive (drive 0.5 jump +9.19 to 0.00 dB); hardware check of the drive knob pending

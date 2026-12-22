@@ -364,6 +364,7 @@ pub struct FirmwareOptions {
     pub b3_wheel_law: Option<bool>,
     /// `--b3-key-weights on|off` (`None` = off): the firmware per-key, per-footage taper of the
     /// `B3Wheels` drawbar weights (`organ/b3_key_taper.rs`; needs `NS4_WAVE_TABLES`).
+    /// [`Self::from_args`] turns it on when that variable names a readable file (D<PR>).
     pub b3_key_weights: Option<bool>,
     /// `--vox-vibrato-program on|off` (`None` = off): a Vox layer takes its vibrato depth from the
     /// program's Vox vibrato type, not the B3 type (`engine/vox_vibrato.rs`, D1089).
@@ -966,6 +967,15 @@ impl FirmwareOptions {
             if o.b3_key_weights == Some(true) && !crate::organ::b3_key_weights_status()? {
                 return Err("--b3-key-weights on needs NS4_WAVE_TABLES (an OS update file)".into());
             }
+        }
+        // D<PR>: the key taper is the default wherever `NS4_WAVE_TABLES` names a file it can be
+        // read from; `--b3-key-weights off` and `--legacy-all` keep the captured weights.
+        if o.b3_key_weights.is_none() {
+            o.b3_key_weights = crate::render_opts_organ_click::default_b3_key_weights(
+                has("--legacy-all"),
+                wave_tables_env,
+                || matches!(crate::organ::b3_key_weights_status(), Ok(true)),
+            );
         }
         if let Some(v) = value("--b3-wheel-law") {
             o.b3_wheel_law = Some(parse_on_off("--b3-wheel-law", v)?);
