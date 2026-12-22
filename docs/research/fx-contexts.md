@@ -170,7 +170,7 @@ Only `Edt_OrgCom_kEffectsLeslieDrv` reaches a state row: list `0xC02BB76C#0` wor
 
 | Item | Evidence | Next step |
 |---|---|---|
-| Enable ids (`kFx1Enable`, `kFx2Enable`, `kAmpEnable`, `kCmpEnable`, `kDlyEnable`, `kRvbEnable`, `kLeslieEnable`) | no DSP message in 2 M instructions; the handler (`0xC010E774..`) queues a command in the part's list (`[part + 0xC8]`, node `{-1, counter}` of 8 bytes) | run the part's command consumer (the main loop does not reach it in the window) |
+| ~~Enable ids~~ | decoded: [fx-enable-gating](fx-enable-gating.md): `Enable AND kFxEnable` flags a stage task, the ARM pump `0xC021EEA0` installs or removes the stage | what creates the free write slots on hardware; the Leslie enable |
 | `kCmpResponse`, `kDlyMode`, `kDlyFbkPingPong` | **corrected ([synth-knob-laws](synth-knob-laws.md) s2): with the Q16.16 cell `kCmpResponse` 0 -> 1 moves the attack pair `DM(0xB0148)` 0.10200 -> 0.02273 and the release pair `DM(0xB014A)` 4.6e-4 -> 2.3e-3, and `kDlyFbkPingPong` / `kDlyFbkFilt` change the feedback words ([data/fx-small-id-laws.csv](data/fx-small-id-laws.csv)); the capture here fed plain integers to ranges below 12 steps.** Earlier reading: words identical for every value (**superseded: `kCmpResponse` wired opt-in by D362, the delay ids by D485 and D486, [fx-delay-feedback-words](fx-delay-feedback-words.md)**) | read the handler's branch; probably gated by the `Edt_Com_k*Global` ids, which no store owns (`value_cell` is None in all 22 stores) |
 | ~~Delay time words `c[0x15]`, `c[0x16]`, `c[0x19]`~~ | decoded: [fx-delay-time](fx-delay-time.md) | remaining: enable path (`c[0x14]`, ring words), tempo sync, loop period |
 | Reverb | types 2..5 and 7..11 write 54 words at DM `0x9500A..` (outside the state rows), types 0 and 1 write module `0xC02BB54C#0` | join the `0x95xxx` table to the multi-tap module `0xC0441AC4`; `kRvbColor` value 2 rewrites the 54 table words |
@@ -197,7 +197,7 @@ The exported stages take the firmware's context words (`from_words`, `set_value(
 
 ## Follow-ups
 
-1. Enable gating and the command consumer (section 7), then re-run `fx_clients.py --slots` with the effects enabled to see the active-state words (delay time, reverb).
+1. ~~Enable gating and the command consumer, and the sweep with effects enabled~~: [fx-enable-gating](fx-enable-gating.md).
 2. ~~Model `0x1208AF / 0x120AB5 / 0x120D15` and wire the delay time.~~ Time law decoded and wired ([fx-delay-time](fx-delay-time.md)); a bit-exact model of `0x120AB5` is still open.
 3. Reverb table at DM `0x9500A..` against the multi-tap module.
 

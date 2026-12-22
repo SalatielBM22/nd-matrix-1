@@ -134,6 +134,16 @@ fn main() {
         "after boot: forced reads {after}, would-be fires left alone {}",
         m.bus.poll.unlisted_waits - boot_waits
     );
+    for r in m.stub_report() {
+        println!(
+            "stub {:<18} {:#010x} hits {:>9} {}",
+            r.name,
+            r.addr,
+            r.hits,
+            r.hook.map_or("not installed".into(), |h| format!("{h:?}"))
+        );
+    }
+    println!("null calls {}", m.null_call_count);
     println!(
         "digest {:016x} messages {} forced {} sites>limit {}",
         nord_arm::machine::metrics::digest_messages(&all),

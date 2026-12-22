@@ -38,10 +38,11 @@ import arm_emu as ae
 # VERIFIED: a `ldrd` of this 8-byte word is the delay-loop time base (`0xC0080684`, `0xC0080690`).
 # Role (RTOS tick, 64 bit, counted up) ASSUMED from use.
 TICK_ADDRESS = 0x80001DC0
-# ASSUMED: TI AM1808 family GPIO block (AM1705 shares it): bank pair `n` registers start at
+# VERIFIED (base and stride, `tools/check_am17x.py`): bank pair `n` registers start at
 # `GPIO_BASE + 0x10 + 0x28 n`: DIR `+0`, OUT_DATA `+4`, SET_DATA `+8`, CLR_DATA `+0xC`, IN_DATA
 # `+0x10`. The firmware code `0xC006CD70..0xC006CDF4` reads `[bank + 0xC]` (IN) and writes
 # `[bank + 4]` / `[bank + 8]` (SET / CLR) from a pointer to OUT_DATA, which fits.
+# ASSUMED: `GPIO_BANKS = 5`; the part has four bank pairs.
 GPIO_BASE = 0x01E26000
 GPIO_BANK_STRIDE = 0x28
 GPIO_BANKS = 5
