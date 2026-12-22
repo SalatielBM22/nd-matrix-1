@@ -19,10 +19,6 @@ pub trait Fetch {
 /// system proxy and certificate store and adds no TLS crate to the binary.
 pub struct Curl;
 
-/// VERIFIED: the Win32 `CREATE_NO_WINDOW` process creation flag (`winbase.h`), checked by
-/// `curl_is_limited_to_https_and_ignores_the_user_config` building the command on Windows.
-#[cfg(windows)]
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 /// ASSUMED: seconds to reach GitHub before giving up; a slower link would confirm a larger value.
 const CONNECT_TIMEOUT_S: &str = "15";
 /// ASSUMED: ten minutes fetches the largest asset (about 29 MB) at 50 kB/s.
@@ -33,6 +29,7 @@ impl Curl {
         #[cfg(windows)]
         let mut command = {
             use std::os::windows::process::CommandExt;
+            use windows_sys::Win32::System::Threading::CREATE_NO_WINDOW;
             // the full path, so a curl.exe lying next to the app is never run
             let root = std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into());
             let mut c = Command::new(PathBuf::from(root).join("System32").join("curl.exe"));
