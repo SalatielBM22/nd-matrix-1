@@ -508,11 +508,7 @@ pub fn render_preset_browser(
                     Vec2::new(col4_w, body_h),
                     egui::Layout::top_down(egui::Align::LEFT),
                     |ui| {
-                        // Seven layer rows do not fit a short window: the column scrolls.
-                        egui::ScrollArea::vertical()
-                            .id_salt("ndm1_browser_inspector")
-                            .max_height(body_h)
-                            .show(ui, |ui| {
+                        inspector_layers::scrolling_column(ui, body_h, |ui| {
                         col_heading(ui, "INSPECTOR", None);
                         ui.add_space(4.0);
                         ui.label(
@@ -539,7 +535,7 @@ pub fn render_preset_browser(
                         ui.add_space(8.0);
                         ui.separator();
                         ui.add_space(6.0);
-                        for row in inspector_layers::rows(state, modern) {
+                        for row in inspector_layers::rows(state, modern, audio) {
                             let color = match row.section {
                                 _ if !row.on => TEXT_MUTED,
                                 Section::Organ => ACCENT_ORGAN,

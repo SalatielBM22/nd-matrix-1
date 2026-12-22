@@ -82,6 +82,8 @@ pub struct Stage4PanelState {
     pub loaded_sample_name: Option<String>,
     /// Samples of Synth B and C (`loaded_sample_name` is Synth A).
     pub loaded_sample_bc_names: [Option<String>; 2],
+    /// The sample name the last Synth Layer Init dropped: layer, name, `edit_count` after it.
+    pub init_dropped_name: Option<(usize, String, u32)>,
 
     // Layer Effects Section (Bay 6)
     pub fx_focus: usize,
@@ -194,6 +196,7 @@ impl Default for Stage4PanelState {
             synth_octave: 0,
             loaded_sample_name: None,
             loaded_sample_bc_names: [None, None],
+            init_dropped_name: None,
 
             fx_focus: 0,
             mod1_type: Mod1Type::Off,
@@ -228,30 +231,6 @@ impl Default for Stage4PanelState {
 }
 
 impl Stage4PanelState {
-    /// Forgets the sample name of Synth layer `layer` (Layer Init drops its sample).
-    pub fn clear_sample_name(&mut self, layer: usize) {
-        match layer {
-            0 => self.loaded_sample_name = None,
-            n => self.loaded_sample_bc_names[(n - 1).min(1)] = None,
-        }
-    }
-
-    /// Name of the sound loaded on Piano layer `layer` (0 = A, else B).
-    pub fn piano_name(&self, layer: usize) -> Option<&str> {
-        match layer {
-            0 => self.loaded_piano_name.as_deref(),
-            _ => self.loaded_piano_b_name.as_deref(),
-        }
-    }
-
-    /// Name of the sample loaded on Synth layer `layer` (0 = A, 1 = B, else C).
-    pub fn sample_name(&self, layer: usize) -> Option<&str> {
-        match layer {
-            0 => self.loaded_sample_name.as_deref(),
-            n => self.loaded_sample_bc_names[(n - 1).min(1)].as_deref(),
-        }
-    }
-
     /// Synchronizes the front-panel controls with a loaded Clavia `ProgramDecoded`.
     pub fn apply_program(&mut self, prog: &nord_core::cbin::ProgramDecoded) {
         self.program_seq = self.program_seq.wrapping_add(1);
@@ -399,19 +378,6 @@ impl Stage4PanelState {
 
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn clearing_a_sample_name_touches_only_that_layer() {
-        let mut p = Stage4PanelState {
-            loaded_sample_name: Some("A".into()),
-            loaded_sample_bc_names: [Some("B".into()), Some("C".into())],
-            ..Default::default()
-        };
-        p.clear_sample_name(1);
-        assert_eq!(p.sample_name(0), Some("A"));
-        assert_eq!(p.sample_name(1), None);
-        assert_eq!(p.sample_name(2), Some("C"));
-    }
-
     #[test]
     fn loading_a_program_ends_group_and_global_with_the_focus_change() {
         let mut s = Stage4PanelState::default();
