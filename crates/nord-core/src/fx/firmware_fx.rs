@@ -208,6 +208,11 @@ pub struct FirmwareFx {
     /// engine's auto-pan and tremolo take the tempo too.
     /// Not in `FX_PORT_NAMES`, not in `ALL`, off by default.
     pub mod1_clock: bool,
+    /// Opt-in: the A-Pan, Tremolo and Mod 2 routines run one call per 2 frames, the firmware's
+    /// rate (`docs/research/fx-mod-call-rate.md`), in place of one per 4. Their LFOs and per call
+    /// smoothers then run twice as fast, and the stage latency is 2 frames. Not in
+    /// `FX_PORT_NAMES`, not in `ALL`, off by default.
+    pub mod_call_rate: bool,
 }
 
 impl Default for FirmwareFx {
@@ -273,6 +278,7 @@ impl FirmwareFx {
         eq_comp_rate: false,
         mod1_rate_morph: false,
         mod1_clock: false,
+        mod_call_rate: false,
     };
 
     /// Every firmware port except the two reverb ports: delay laws and time, compressor, Mod 1,
@@ -322,6 +328,7 @@ impl FirmwareFx {
         eq_comp_rate: false,
         mod1_rate_morph: false,
         mod1_clock: false,
+        mod_call_rate: false,
     };
 }
 

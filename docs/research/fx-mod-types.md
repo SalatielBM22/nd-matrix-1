@@ -1,5 +1,7 @@
 # FX Mod 1 types: A-PAN `0x122D93` and TREM `0x122C39` decoded and ported
 
+> **Update 2026-12-22 ([fx-mod-call-rate](fx-mod-call-rate.md)):** the half rate synth RM table of s7.1 gives the same Hz as the piano one, and the A-Pan, Tremolo and Mod 2 LFOs of the default port run at half the firmware speed.
+
 - **Checked:** 2026-11-14
 - **Sources (local, never committed):** `target/fw_unpacked/bank0_CODE.bin` (OS v1.66), the FX DSP image (`tools/ns4_dsp_images.py`, `tools/ns4_dsp_ldr.py --sram`), ADI `elfdump` listings (`tools/adi_dis.py`), the `sharc-fx` oracle, the boot log of `tools/arm_bulk_tables.py capture`. Derived data: [data/fx-type-words.csv](data/fx-type-words.csv), [data/fx-param-fits.csv](data/fx-param-fits.csv), [data/fx-type-modules.csv](data/fx-type-modules.csv). Builds on [fx-contexts](fx-contexts.md), [fx-routine-models](fx-routine-models.md), [fx-type-map](fx-type-map.md), [program-coverage](program-coverage.md) s6.
 - **Question:** which SHARC routine and which words implement the Mod 1 types (`kFx1Type` 0..11), can the most used ones be verified register by register against the oracle, and can they be ported behind `FirmwareFx`?

@@ -36,6 +36,7 @@ mod fw_delay;
 mod fw_delay_analog;
 mod fw_delay_fb;
 pub(crate) use fw_delay_analog::DelayUnit;
+mod fw_call;
 mod fw_delay_line;
 pub mod fw_delay_sync;
 mod fw_delay_table;
@@ -251,6 +252,8 @@ mod tests_mod2_dense_golden;
 mod tests_mod2_golden;
 #[cfg(test)]
 mod tests_mod2_hw_delay;
+#[cfg(test)]
+mod tests_mod_call_rate;
 #[cfg(test)]
 mod tests_mod_fx_laws_default;
 #[cfg(test)]
