@@ -112,6 +112,7 @@ pub fn run_engine_keys(
     e.attach_handles(handles)?;
     e.set_tiers(tiers)?;
     super::synth_tap::apply(world, &mut e)?;
+    super::master_clock::apply(world, &mut e)?;
     if let Some(npno) = world.smp_flash(sc) {
         e.bind_smp(npno)
             .map_err(|f| format!("{}: smp flash: {f}", sc.name))?;
