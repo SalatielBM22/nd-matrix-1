@@ -149,8 +149,6 @@ pub(super) fn plugin_library(saved: Option<std::path::PathBuf>) -> BackupLibrary
     // The host parameters own envelopes, velocity and filter in the plugin (global, not per
     // layer): a sample loads audio only, its preset would overwrite the other layers' values.
     library.apply_sample_presets = false;
-    // One `synth_osc_mode` for three layers: a B / C pick must not switch A with it.
-    library.switch_bc_mode_on_pick = false;
     library.path_input.clear();
     if let Some(path) = saved {
         match library.open_backup_path(&path) {
@@ -308,7 +306,7 @@ mod tests {
     fn the_library_tab_starts_on_the_saved_library_or_empty() {
         let none = plugin_library(None);
         assert!(
-            !none.apply_sample_presets && !none.switch_bc_mode_on_pick,
+            !none.apply_sample_presets,
             "samples load audio only in the plugin"
         );
         assert!(none.path_input.is_empty() && none.programs.is_empty());

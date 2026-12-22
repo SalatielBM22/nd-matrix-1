@@ -73,6 +73,7 @@ impl Stage4Engine {
             // (VERIFIED, docs/research/fx-type-map.md section 9); `rotary.rs` takes the fraction.
             organ.rotary_drive = (org.rotary_drive / 10.0).clamp(0.0, 1.0);
         }
+        self.load_vox_vibrato(org);
         Self::apply_fx_chain(&mut self.fx_chains[0], &org.fx);
         Self::apply_fx_chain(&mut self.fx_chains[1], &org.fx);
         self.route_wah_pedal_chain(0);
