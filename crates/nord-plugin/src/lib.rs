@@ -180,6 +180,7 @@ impl NdMatrix1Plugin {
         let (params, engine) = (&self.params, &mut self.engine);
         params.program_hold.unheld(|| params.sync_to_engine(engine));
         self.loaded.restore(&mut self.engine);
+        self.params.program_hold.rewind_master();
         self.params
             .program_overrides
             .reapply_ped_pos(&mut self.engine);

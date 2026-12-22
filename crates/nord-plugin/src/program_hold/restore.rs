@@ -3,7 +3,7 @@
 
 use super::{Entry, ProgramHold};
 use std::collections::HashSet;
-use std::sync::atomic::Ordering::Relaxed;
+use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use std::sync::{Arc, OnceLock};
 
 /// The part of the hold table a save reads and a restore writes. It touches only the ids and
@@ -15,9 +15,34 @@ pub struct MovedHandle {
     /// the groups).
     pub(super) exact: Arc<std::sync::atomic::AtomicBool>,
     scene_2: Arc<std::sync::atomic::AtomicBool>,
+    /// The master level at the last load (`f32` bits, 0 = none) and the one a restored project
+    /// saved.
+    master_ref: Arc<AtomicU32>,
+    restored_master: Arc<AtomicU32>,
 }
 
 impl MovedHandle {
+    pub fn master_ref(&self) -> u32 {
+        self.master_ref.load(Relaxed)
+    }
+
+    pub(super) fn set_master_ref(&self, bits: u32) {
+        self.master_ref.store(bits, Relaxed);
+    }
+
+    /// The master level a restored project was loaded at, for the next [`ProgramHold::arm`].
+    pub fn restore_master(&self, bits: u32) {
+        self.restored_master.store(bits, Relaxed);
+    }
+
+    /// What a save records: the restored value while the restore waits, else the current one.
+    pub fn saved_master(&self, pending: bool) -> u32 {
+        match self.restored_master.load(Relaxed) {
+            bits if pending && bits != 0 => bits,
+            _ => self.master_ref(),
+        }
+    }
+
     /// The engine's Layer Scene as the audio thread last saw it: a preset load is saved with it.
     pub fn scene_2(&self) -> bool {
         self.scene_2.load(Relaxed)
@@ -86,8 +111,15 @@ impl ProgramHold {
                 self.moved_levels.fetch_or(e.level, Relaxed);
             }
         }
-        if !exact && mask & super::Group::Levels.bit() != 0 {
-            self.arm_restored_levels();
+        if mask & super::Group::Levels.bit() != 0 {
+            if !exact {
+                self.arm_restored_levels();
+            }
+            let bits = self.moved.restored_master.load(Relaxed);
+            if bits != 0 {
+                self.moved.set_master_ref(bits);
+                self.set_master_seen(f32::from_bits(bits));
+            }
         }
     }
 }

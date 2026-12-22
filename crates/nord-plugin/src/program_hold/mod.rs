@@ -171,10 +171,13 @@ impl ProgramHold {
         self.armed.store(armed, Relaxed);
     }
 
-    /// The block sync writes `group` from the host parameters (not held, or armed).
+    /// The block sync writes `group` from the host parameters (not held, armed, or a pass over
+    /// a fresh engine, [`Self::unheld`]).
     pub fn runs(&self, group: Group) -> bool {
         let bit = group.bit();
-        self.held.load(Relaxed) & bit == 0 || self.armed.load(Relaxed) & bit != 0
+        self.bypass.load(Relaxed)
+            || self.held.load(Relaxed) & bit == 0
+            || self.armed.load(Relaxed) & bit != 0
     }
 
     /// The program owns `group` right now (held and not armed): the panel shows the program's

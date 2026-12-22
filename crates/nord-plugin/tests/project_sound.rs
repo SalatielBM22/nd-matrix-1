@@ -258,3 +258,48 @@ fn a_preset_loaded_in_scene_two_reopens_in_scene_two() {
     // A second save before any new load keeps the flag.
     assert!(save(&b)["library-state"].contains(r#""scene_2":true"#));
 }
+
+fn set_global_transpose(plugin: &mut NdMatrix1Plugin) {
+    let p = Arc::get_mut(&mut plugin.params).expect("no other owner of the params");
+    p.settings.transpose = IntParam::new("t", -4, IntRange::Linear { min: -6, max: 6 });
+}
+
+fn halve_master(plugin: &mut NdMatrix1Plugin) {
+    let p = Arc::get_mut(&mut plugin.params).expect("no other owner of the params");
+    p.master_level = FloatParam::new("m", 0.5, FloatRange::Linear { min: 0.0, max: 1.0 });
+}
+
+/// A program load holds the global settings groups too: a fresh engine must still get them.
+#[test]
+fn a_reopened_project_keeps_the_global_settings() {
+    let mut a = activate();
+    load(&mut a, LoadJob::Program(program()));
+    let blob = save(&a);
+    let mut b = reopen(&blob, set_global_transpose);
+    let mut fresh = activate();
+    own_params(&mut fresh);
+    set_global_transpose(&mut fresh);
+    process(&mut fresh, &mut new_ctx());
+    assert_eq!(b.engine.global_settings(), fresh.engine.global_settings());
+    b.reset();
+    assert_eq!(b.engine.global_settings(), fresh.engine.global_settings());
+}
+
+#[test]
+fn a_master_level_edit_still_scales_the_program_after_a_reset_and_a_reopen() {
+    let mut a = activate();
+    load(&mut a, LoadJob::Program(program()));
+    let loaded = a.engine.layer_levels[0].base;
+    own_params(&mut a);
+    halve_master(&mut a);
+    process(&mut a, &mut new_ctx());
+    let edited = a.engine.layer_levels[0].base;
+    assert!(edited < loaded * 0.75, "{edited} from {loaded}");
+    let blob = save(&a);
+    let mut b = reopen(&blob, halve_master);
+    assert_eq!(b.engine.layer_levels[0].base, edited);
+    b.reset();
+    assert_eq!(b.engine.layer_levels[0].base, edited);
+    a.reset();
+    assert_eq!(a.engine.layer_levels[0].base, edited);
+}

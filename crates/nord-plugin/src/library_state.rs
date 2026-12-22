@@ -81,6 +81,9 @@ pub struct LibraryRef {
     /// Ids of the edited parameters. `None` (projects saved before): the whole armed groups.
     #[serde(default)]
     pub moved: Option<Vec<String>>,
+    /// Master level at the load (`f32` bits): a moved master level scales from it.
+    #[serde(default)]
+    pub master_ref: Option<u32>,
     /// The program, presets and sound choices loaded in this instance.
     #[serde(default)]
     pub sound: Option<SavedSound>,
@@ -232,8 +235,10 @@ impl<'a> PersistentField<'a, LibraryRef> for LibraryPersist {
             new_value.overrides_armed = 0;
             new_value.moved = None;
             new_value.sound = None;
+            new_value.master_ref = None;
         }
         self.moved.restore(new_value.moved.as_deref());
+        self.moved.restore_master(new_value.master_ref.unwrap_or(0));
         self.pending_sound.store(new_value.sound.is_some(), Relaxed);
         self.pending_hold.store(new_value.hold_armed, Relaxed);
         self.pending_overrides
@@ -252,6 +257,10 @@ impl<'a> PersistentField<'a, LibraryRef> for LibraryPersist {
         v.overrides_armed =
             self.overrides_armed.load(Relaxed) | self.pending_overrides.load(Relaxed);
         v.moved = self.moved.moved(self.pending_hold.load(Relaxed) != 0);
+        let master = self
+            .moved
+            .saved_master(self.pending_hold.load(Relaxed) != 0);
+        v.master_ref = (master != 0).then_some(master);
         f(&v)
     }
 }

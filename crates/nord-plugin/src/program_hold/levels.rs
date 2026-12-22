@@ -74,6 +74,16 @@ impl ProgramHold {
             unsafe { e.ptr.preview_plain(self.read(e)) }
         });
         self.master_seen.store(plain.to_bits(), Relaxed);
+        self.moved.set_master_ref(plain.to_bits());
+    }
+
+    /// The loaded levels were just put back into a fresh engine: a moved master level scales
+    /// them from the value it had at the load again.
+    pub fn rewind_master(&self) {
+        let bits = self.moved.master_ref();
+        if bits != 0 && self.held.load(Relaxed) & Group::Levels.bit() != 0 {
+            self.master_seen.store(bits, Relaxed);
+        }
     }
 
     /// A restored project armed the group (D264) without telling which level it edited: count
