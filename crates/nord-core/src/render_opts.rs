@@ -361,6 +361,7 @@ pub struct FirmwareOptions {
     pub organ_key_click: Option<bool>,
     /// `--b3-wheel-law on|off` (`None` = off): the firmware tonewheel leakage and Click Level curve
     /// on the `B3Wheels` drawbar weights (`organ/b3_wheel_law.rs`, D500; needs `NS4_WAVE_TABLES`).
+    /// [`Self::from_args`] turns it on when that variable names a readable file (D1152).
     pub b3_wheel_law: Option<bool>,
     /// `--b3-key-weights on|off` (`None` = off): the firmware per-key, per-footage taper of the
     /// `B3Wheels` drawbar weights (`organ/b3_key_taper.rs`; needs `NS4_WAVE_TABLES`).
@@ -987,6 +988,20 @@ impl FirmwareOptions {
                 return Err("--b3-wheel-law on needs NS4_WAVE_TABLES (an OS update file)".into());
             }
         }
+        // D1152: the law is the default wherever `NS4_WAVE_TABLES` names a file it can be read
+        // from; `--b3-wheel-law off` and `--legacy-all` keep the native weights.
+        if o.b3_wheel_law.is_none() {
+            o.b3_wheel_law = crate::render_opts_organ_click::default_b3_wheel_law(
+                has("--legacy-all"),
+                wave_tables_env,
+                || {
+                    matches!(
+                        crate::organ::b3_wheel_law_status_of(wave_tables_env),
+                        Ok(true)
+                    )
+                },
+            );
+        }
         if let Some(v) = value("--b3-tail") {
             o.b3_tail = Some(parse_on_off("--b3-tail", v)?);
         }
@@ -1281,15 +1296,20 @@ impl FirmwareOptions {
         }
         o.fx.pump_clock_law |= has("--pump-clock-law");
         o.fx.compressor_response |= has("--fx-compressor-response");
-        o.fx.delay_fb_filter |= has("--fx-delay-fb-filter");
         o.fx.delay_line |= has("--fx-delay-line");
         o.fx.delay_analog_fw |= has("--fx-delay-analog");
-        o.fx.delay_ping_pong |= has("--fx-delay-ping-pong");
         o.fx.delay_swing |= has("--fx-delay-swing");
         o.fx.to_rotary_no_drive |= has("--fx-to-rotary-bypass");
+        // D1208: the firmware clean drive is the default; the opt-out restores the `tanh` drive.
+        // `--fx-clean-drive` stays accepted.
         o.fx.clean_drive |= has("--fx-clean-drive");
+        if has("--legacy-clean-drive") {
+            o.fx.clean_drive = false;
+        }
         o.fx.spring_color |= has("--fx-spring-color");
         o.fx.eq_comp_rate |= has("--fx-eq-comp-rate");
+        o.apply_delay_args(args);
+        o.fx.delay_ping_pong |= has("--fx-delay-ping-pong");
         o.fx.mod1_clock |= has("--fx-mod1-clock");
         o.fx.mod1_rate_morph |= has("--fx-mod1-rate-morph");
         o.fx.chorus_ext40 |= has("--chorus-ext40");
@@ -1361,6 +1381,10 @@ impl FirmwareOptions {
             c.firmware_fx.lp24 = self.fx.lp24;
             // On in the engine default (D380): `--legacy-mod-fx-laws` has to switch it off.
             c.firmware_fx.mod_fx_laws = self.fx.mod_fx_laws;
+            // On in the engine default (D1208): `--legacy-clean-drive` has to switch it off.
+            c.firmware_fx.clean_drive = self.fx.clean_drive;
+            // On in the engine default (D1152): `--legacy-delay-fb-filter` has to switch it off.
+            crate::render_opts_delay::write(&self.fx, &mut c.firmware_fx);
             // The parity ports are on in the engine default (D163, D173), so the opt-outs
             // (`--legacy-fx-ports`, `--legacy-mod2`) have to switch them off.
             if self.legacy_pump {
@@ -1577,8 +1601,8 @@ impl FirmwareOptions {
         let bass = self.b3_bass_processor == Some(true);
         // without an OS update file the stage is not built and nothing replaces the tail (D128)
         let b3 = self.b3_processor == Some(true);
-        // the status reads the update file: ask only when a stage is switched on (audio thread)
-        let stage = (bass || b3) && matches!(crate::organ::b3_bass_firmware_status(), Ok(true));
+        // a reserved engine answers from what it holds (audio thread, D1200)
+        let stage = (bass || b3) && engine.organ_a.b3_stage_image_available();
         apply_b3_tail(engine, Some(!stage && self.b3_tail.unwrap_or(true)));
         crate::render_opts_organ_click::apply_organ_key_click(
             engine,
@@ -1782,9 +1806,9 @@ impl FirmwareOptions {
         engine.synth_a.octave_fw_limit = self.synth_octave_limit;
         engine.synth_b.octave_fw_limit = self.synth_octave_limit;
         engine.synth_c.octave_fw_limit = self.synth_octave_limit;
-        engine.synth_a.arp_range_law = self.synth_arp_range_law;
-        engine.synth_b.arp_range_law = self.synth_arp_range_law;
-        engine.synth_c.arp_range_law = self.synth_arp_range_law;
+        engine.synth_a.set_arp_range_law(self.synth_arp_range_law);
+        engine.synth_b.set_arp_range_law(self.synth_arp_range_law);
+        engine.synth_c.set_arp_range_law(self.synth_arp_range_law);
         engine.synth_a.knob_laws = self.synth_knob_laws;
         engine.synth_b.knob_laws = self.synth_knob_laws;
         engine.synth_c.knob_laws = self.synth_knob_laws;
@@ -2180,6 +2204,14 @@ impl FirmwareOptions {
         {
             parts.push("legacy-mod-fx-laws".into());
         }
+        if !self.fx.clean_drive
+            && FirmwareFx::DEFAULT.clean_drive
+            && !parts
+                .iter()
+                .any(|p| p == "legacy-fx-ports" || p == "legacy-mod2")
+        {
+            parts.push("legacy-clean-drive".into());
+        }
         if self.fx.pump_clock_law {
             parts.push("pump-clock-law".into());
         }
@@ -2187,13 +2219,11 @@ impl FirmwareOptions {
             parts.push("fx-compressor-response".into());
         }
         for (on, name) in [
-            (self.fx.delay_fb_filter, "fx-delay-fb-filter"),
             (self.fx.delay_line, "fx-delay-line"),
             (self.fx.delay_analog_fw, "fx-delay-analog"),
             (self.fx.delay_ping_pong, "fx-delay-ping-pong"),
             (self.fx.delay_swing, "fx-delay-swing"),
             (self.fx.to_rotary_no_drive, "fx-to-rotary-bypass"),
-            (self.fx.clean_drive, "fx-clean-drive"),
             (self.fx.spring_color, "fx-spring-color"),
             (self.fx.eq_comp_rate, "fx-eq-comp-rate"),
             (self.fx.eq_unit_calls, "eq-unit-calls"),
@@ -2205,6 +2235,7 @@ impl FirmwareOptions {
                 parts.push(name.into());
             }
         }
+        crate::render_opts_delay::summarize(&self.fx, &mut parts);
         if self.fx.chorus_ext40 {
             parts.push("chorus-ext40".into());
         }

@@ -37,6 +37,10 @@ pub struct PianoLayerParams {
     /// KB TOUCH override: `-1` follows `piano_touch`, `0..=2` Med, Light, Heavy.
     #[id = "touch"]
     pub touch: IntParam,
+    /// TIMBRE Neutral (off) of this layer, which `piano_timbre` cannot express; wins over
+    /// `timbre` while on (D1187).
+    #[id = "neutral"]
+    pub neutral: BoolParam,
 }
 
 impl Default for PianoLayerParams {
@@ -49,6 +53,7 @@ impl Default for PianoLayerParams {
             category: IntParam::new("Type Override", -1, IntRange::Linear { min: -1, max: 5 }),
             timbre: IntParam::new("Timbre Override", -1, IntRange::Linear { min: -1, max: 4 }),
             touch: IntParam::new("Touch Override", -1, IntRange::Linear { min: -1, max: 2 }),
+            neutral: BoolParam::new("Timbre Neutral", false),
         }
     }
 }
@@ -129,6 +134,9 @@ impl PianoLayerBank {
                     t.timbre = m;
                 }
             }
+            if (g.open(&p.neutral) || shared.1) && p.neutral.value() {
+                t.timbre = PianoTimbre::Off;
+            }
             g.with(&p.touch, |v| {
                 if let Some(k) = touch_from_index(v) {
                     t.touch = k;
@@ -202,10 +210,22 @@ mod tests {
     }
 
     #[test]
+    fn neutral_wins_over_the_timbre_override() {
+        let mut bank = PianoLayerBank::default();
+        bank.layers[0].timbre = IntParam::new("t", 2, IntRange::Linear { min: -1, max: 4 });
+        bank.layers[0].neutral = BoolParam::new("n", true);
+        let mut engine = Stage4Engine::new(44100.0);
+        engine.piano_b.timbre = PianoTimbre::Soft;
+        bank.sync_to_engine(&mut engine);
+        assert_eq!(engine.piano_a.timbre, PianoTimbre::Off);
+        assert_eq!(engine.piano_b.timbre, PianoTimbre::Soft);
+    }
+
+    #[test]
     fn ids_follow_the_additive_scheme() {
         let bank = PianoLayerBank::default();
         let ids: Vec<String> = bank.param_map().into_iter().map(|(id, _, _)| id).collect();
-        assert_eq!(ids.len(), 14);
+        assert_eq!(ids.len(), 16);
         assert!(ids.contains(&"soft_release_1".to_string()));
         assert!(ids.contains(&"octave_2".to_string()));
     }

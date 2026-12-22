@@ -22,7 +22,7 @@ Run the 8 SHARC cores bit-exact in real time (`ns4-lle1`). Tier 2 must get to a 
 - [x] Differential tests native vs Tier 1 vs `Core::step` on random programs, at budget expiries, across interrupts and stop pcs, with one mutant per check proving it can fail (23 mutants)
 - [x] Deterministic counters before and after (dispatch counts, host instructions) in the PR and `docs/specs/sharc-uop.md`
 - [x] Default build (no `uop-native`) unchanged: no file outside `native/` changed
-- [ ] CI green
+- [x] CI green
 
 ## Out of Scope
 Float inline family (`FAM_FLOAT`), block-local register promotion (`FAM_REGPROMO`), the translation worker (`native/service.rs`), the wiring of `Core::enable_uop` and `arm_for` (`drive/` and `runner/` belong to other sessions), measurements on the real ORG Core2 firmware image.

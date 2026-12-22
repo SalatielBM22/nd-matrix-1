@@ -27,6 +27,8 @@ pub const GROUPS: [(&str, Revert); GROUP_COUNT] = [
     ("fx_delay", |o, d| {
         o.fx.delay_laws = d.fx.delay_laws;
         o.fx.delay_time = d.fx.delay_time;
+        // the delay feedback filter is part of the port since D1152
+        o.fx.delay_fb_filter = d.fx.delay_fb_filter;
     }),
     ("fx_compressor", |o, d| o.fx.compressor = d.fx.compressor),
     ("fx_reverb", |o, d| {
@@ -41,7 +43,7 @@ pub const GROUPS: [(&str, Revert); GROUP_COUNT] = [
 /// Flip-only sub-groups of `fx_delay` (indices `GROUP_COUNT` and `GROUP_COUNT + 1`): they split the
 /// delay group into its two ports so a default flip of one port can be measured alone
 /// (`program_rank --flip fx_delay_time`). They are not part of the ablation or the 63 subsets.
-pub const SUBGROUPS: [(&str, Revert); 6] = [
+pub const SUBGROUPS: [(&str, Revert); 7] = [
     ("fx_delay_time", |o, d| o.fx.delay_time = d.fx.delay_time),
     ("fx_delay_laws", |o, d| o.fx.delay_laws = d.fx.delay_laws),
     // The rate match (D137, default on since D176) is a converter, not a port: the flip switches
@@ -60,6 +62,9 @@ pub const SUBGROUPS: [(&str, Revert); 6] = [
     // flip against a `--legacy-lp24` (or older) baseline switches the firmware stage on for the
     // two filters.
     ("fx_amp_lp24", |o, d| o.fx.lp24 = d.fx.lp24),
+    // The clean drive (default since D1208): a change only against a `--legacy-clean-drive`
+    // (or older) baseline, like `fx_amp_lp24`.
+    ("fx_clean_drive", |o, d| o.fx.clean_drive = d.fx.clean_drive),
 ];
 
 /// Name and copy function of group index `g` (a [`GROUPS`] entry, then a [`SUBGROUPS`] entry).
@@ -203,6 +208,7 @@ mod tests {
         o.fx.mod1_unit_calls = true;
         o.fx.lp24 = true;
         o.fx.mod_fx_laws = true;
+        o.fx.clean_drive = true;
         o
     }
 
@@ -281,6 +287,7 @@ mod tests {
                 f.fx.mod1_unit_calls = false;
                 f.fx.lp24 = false;
                 f.fx.mod_fx_laws = false;
+                f.fx.clean_drive = false;
                 f
             },
             "the refinements are subgroups, not part of the group flip"
@@ -300,6 +307,7 @@ mod tests {
                 compressor_row: false,
                 lp24: false, // a subgroup too (D188, D325): the flip from `pre()` leaves it off
                 mod_fx_laws: false, // a subgroup too (D380): the flip from `pre()` leaves it off
+                clean_drive: false, // a subgroup too (D1208)
                 ..FirmwareFx::PARITY
             }
         );
