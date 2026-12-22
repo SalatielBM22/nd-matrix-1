@@ -36,6 +36,9 @@ pub(super) fn sound_header(
         let chips_rect = ui.scope(chips).response.rect;
         let w = ui.available_width().max(MIN_FIELD_W);
         let (clicked, field) = sound_pill_button(ui, label, accent, w);
+        #[cfg(test)]
+        ui.ctx()
+            .data_mut(|d| d.insert_temp(rects_id(name).with("label"), label.to_owned()));
         ui.ctx().data_mut(|d| {
             d.insert_temp(
                 rects_id(name),
@@ -113,5 +116,38 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn each_field_names_the_focused_layers_sound() {
+        use crate::modern_ui::zones::Section;
+        use nord_core::organ::OrganModel;
+
+        let ctx = egui::Context::default();
+        let (audio, _rx) = AudioHandle::new();
+        let mut state = Stage4PanelState {
+            loaded_piano_name: Some("Grand".into()),
+            loaded_piano_b_name: Some("Rhodes".into()),
+            loaded_sample_name: Some("Flute".into()),
+            loaded_sample_bc_names: [None, Some("Strings".into())],
+            ..Stage4PanelState::default()
+        };
+        let mut modern = ModernUiState::new(true);
+        modern.organ_view_b.model = OrganModel::Vox;
+        modern.kb.select_layer(Section::Organ, 1);
+        modern.kb.select_layer(Section::Piano, 1);
+        modern.kb.select_layer(Section::Synth, 2);
+        let library = BackupLibraryState::new();
+        let _ = ctx.run(egui::RawInput::default(), |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                render_organ_bay(ui, &mut state, &mut modern, &audio);
+                render_piano_bay(ui, &mut state, &mut modern, &audio, &library);
+                render_synth_bay(ui, &mut state, &mut modern, &audio);
+            });
+        });
+        let label = |n| ctx.data(|d| d.get_temp::<String>(rects_id(n).with("label")));
+        assert_eq!(label("organ").as_deref(), Some("Vox Classic"));
+        assert_eq!(label("piano").as_deref(), Some("Rhodes"));
+        assert_eq!(label("synth").as_deref(), Some("Strings"));
     }
 }
