@@ -168,6 +168,43 @@ impl RateMatch {
         }
     }
 
+    /// Whether the kernels were built for host rate `fs`.
+    fn built_for(&self, fs: f32) -> bool {
+        self.t.ratio == f64::from(fs) / FIRMWARE_FRAME_RATE_HZ
+    }
+
+    /// Clears the stream state: the converter is as [`RateMatch::new`] built it.
+    fn reset(&mut self) {
+        self.xin = [[0.0; 2]; RING];
+        self.yout = [[0.0; 2]; RING];
+        self.n_in = 0;
+        self.n_y = 0;
+        self.n_out = 0;
+    }
+
+    /// Switches one converter of a chain without allocating or freeing once it was built: off
+    /// moves it from `live` to `parked`, on brings it back cleared (D481). It is built only when
+    /// none exists for host rate `fs`.
+    pub(super) fn switch(
+        live: &mut Option<Box<RateMatch>>,
+        parked: &mut Option<Box<RateMatch>>,
+        on: bool,
+        fs: f32,
+    ) {
+        if let Some(rm) = live.take() {
+            *parked = Some(rm);
+        }
+        if on && Self::supports(fs) {
+            *live = Some(match parked.take() {
+                Some(mut rm) if rm.built_for(fs) => {
+                    rm.reset();
+                    rm
+                }
+                _ => Box::new(RateMatch::new(fs)),
+            });
+        }
+    }
+
     /// Host frames of delay of the two kernels (excluding the stage's own latency).
     pub fn latency_frames(&self) -> usize {
         ((self.t.hd as f64 + ZC as f64 * self.t.ratio) as usize).max(1)
