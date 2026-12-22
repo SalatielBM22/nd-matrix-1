@@ -141,7 +141,9 @@ impl LayerFxChain {
         // Soft-clipping tube drive
         let to_rotary_bypass =
             self.firmware_fx.to_rotary_no_drive && self.amp_cabinet == AmpCabinet::ToRotary;
-        if !fw_amp && !to_rotary_bypass && self.drive_amount > 0.001 {
+        // Opt-in `clean_drive`: the firmware's own drive for these amp types runs after the EQ.
+        let clean_drive = self.clean_drive_active();
+        if !fw_amp && !to_rotary_bypass && !clean_drive && self.drive_amount > 0.001 {
             let drv = 1.0 + 4.0 * self.drive_amount.clamp(0.0, 1.0);
             l = (drv * l).tanh();
             r = (drv * r).tanh();
@@ -298,6 +300,12 @@ impl LayerFxChain {
                 l = self.eq_treble.process(0, l);
                 r = self.eq_treble.process(1, r);
             }
+        }
+
+        if clean_drive {
+            [l, r] = self.process_clean_drive([l, r]);
+        } else {
+            self.fw_clean_drive = None;
         }
 
         // Opt-in firmware gain computer with the `kCmpAmt` words (latency 4 frames); with

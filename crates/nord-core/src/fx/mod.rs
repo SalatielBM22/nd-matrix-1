@@ -25,6 +25,8 @@ mod fw_chorus;
 mod fw_chorus4;
 mod fw_chorus5;
 mod fw_chorus5x;
+mod fw_clean_drive;
+mod fw_clean_drive_stage;
 mod fw_coeffs;
 mod fw_compressor;
 mod fw_defaults;
@@ -147,6 +149,8 @@ mod tests_delay_golden;
 mod tests_firmware_fx;
 #[cfg(test)]
 mod tests_fw_amp_chain;
+#[cfg(test)]
+mod tests_fw_clean_drive_golden;
 #[cfg(test)]
 mod tests_fw_comp_first;
 #[cfg(test)]
@@ -453,6 +457,8 @@ pub struct LayerFxChain {
     fw_rate_match_parked: [Option<Box<RateMatch>>; 2],
     /// The firmware Amp EQ (`firmware_fx.eq`), built when first needed.
     fw_eq: Option<fw_eq::FwEqStage>,
+    /// The firmware drive of a layer with no amp model (`firmware_fx.clean_drive`).
+    fw_clean_drive: Option<fw_clean_drive_stage::FwCleanDriveStage>,
     /// Firmware Amp LP24 / HP24 (`FirmwareFx::lp24`), built on first use.
     fw_lp24: Option<fw_lp24::FwLp24>,
     /// The firmware Spring reverb (`firmware_fx.reverb`), built when first needed.
@@ -615,6 +621,7 @@ impl LayerFxChain {
             fw_rate_match_rvb: RateMatch::supports(fs).then(|| Box::new(RateMatch::new(fs))),
             fw_rate_match_parked: [None, None],
             fw_eq: None,
+            fw_clean_drive: None,
             fw_lp24: None,
             fw_reverb: None,
             fw_reverb_multi: None,
