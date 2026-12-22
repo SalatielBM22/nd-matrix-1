@@ -556,7 +556,8 @@ pub struct FirmwareOptions {
     pub synth_arp_range_law: bool,
     /// `--synth-unison-gain <factor>`: `SynthLayer::unison_gain` (opt-in, default 1.0).
     pub synth_unison_gain_milli: Option<u16>,
-    /// `--synth-unison-weights`: `SynthLayer::unison_fw_weights` (per-voice gain 1, no `1 / sqrt(N)`).
+    /// `--synth-unison-weights`: `SynthLayer::unison_fw_weights` (unison as loud as one voice,
+    /// per-voice gain `sqrt(2 / N)`; analog and wavetable).
     pub synth_unison_weights: bool,
     /// `--synth-filter-gain`: `SynthLayer::filter_type_gain` (oracle filter gain by type, D195);
     /// also selects `--synth-p oracle-rows` unless a later `--synth-p` says otherwise.

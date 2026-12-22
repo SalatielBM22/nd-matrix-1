@@ -7,7 +7,8 @@ use std::sync::Arc;
 
 pub use crate::synth_sample::{LoadedSynthSample, SampleTimbre, SynthSampleSound};
 use crate::synth_tables::{
-    lfo_pitch_semitones, UNISON_VOICES, UNISON_VOICE_COUNT, UNISON_WEAK_CHANNEL_GAIN,
+    lfo_pitch_semitones, unison_voice_gain, UNISON_VOICES, UNISON_VOICE_COUNT,
+    UNISON_WEAK_CHANNEL_GAIN,
 };
 pub use crate::synth_types::{
     ArpMode, FilterModel, LfoDestination, LfoShape, NotePriority, SynthOscMode, VaWaveform,
@@ -373,9 +374,10 @@ pub struct SynthLayer {
     /// unison sum (`1 / sqrt(N)` by default). The hardware lane weights are a unit-norm rotation
     /// (`docs/research/synth-unison-level.md`), the native sum keeps half that power per channel.
     pub unison_gain: f32,
-    /// Opt-in (default off, `--synth-unison-weights`): the analog unison voices keep the fixed
-    /// per-voice weights of the firmware lane mix (`cos` / `sin` of pi/8, no `1 / sqrt(N)`), i.e.
-    /// `unison_gain` is applied to a per-voice gain of `1.0` instead of `1 / sqrt(N)`.
+    /// Opt-in (default off, `--synth-unison-weights`): the analog and wavetable unison sums are as
+    /// loud as one voice, as the firmware words make them: `unison_gain` is applied to a per-voice
+    /// gain of `sqrt(2 / N)` instead of `1 / sqrt(N)` (`synth_tables::unison_voice_gain`).
+    /// SAMPLES are not affected.
     pub unison_fw_weights: bool,
     /// FM sounds play Unison as detuned, panned copies (OQ80, opt-in, [`fm_unison`]).
     pub fm_unison: bool,
