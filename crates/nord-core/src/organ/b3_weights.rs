@@ -66,8 +66,8 @@ impl B3Weights {
     }
 
     pub(super) fn set_law(&mut self, law: Option<Arc<B3WheelLaw>>) {
-        // no law before and after: the targets cannot change, so do not wake the layer
-        self.dirty |= law.is_some() || self.wheel_law.is_some();
+        // Removing a law that was never installed must not wake an idle bank.
+        self.dirty |= self.wheel_law.is_some() || law.is_some();
         self.wheel_law = law;
     }
 
@@ -238,6 +238,14 @@ mod tests {
             h[n] = true;
         }
         h
+    }
+
+    #[test]
+    fn clearing_an_absent_wheel_law_leaves_a_new_bank_idle() {
+        let mut w = B3Weights::new(48_000.0);
+        let before = w.dirty;
+        w.set_law(None);
+        assert_eq!(w.dirty, before);
     }
 
     #[test]

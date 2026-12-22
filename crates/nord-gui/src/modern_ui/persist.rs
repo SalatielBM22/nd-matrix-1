@@ -8,10 +8,10 @@ use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct StoredPreset {
-    id: String,
+    pub(super) id: String,
     name: String,
     bank: String,
-    category: String,
+    pub(super) category: String,
     notes: String,
     drawbars: [u8; 9],
     synth_cutoff: f32,
@@ -37,6 +37,9 @@ pub struct ModernUiPrefs {
     pub window_size: Option<[f32; 2]>,
     #[serde(default)]
     pub window_pos: Option<[f32; 2]>,
+    /// Last size the user gave the plugin editor window (logical pixels), for new instances.
+    #[serde(default)]
+    pub plugin_window_size: Option<[u32; 2]>,
     #[serde(default)]
     pub firmware_path: Option<String>,
     #[serde(default)]
@@ -99,6 +102,16 @@ pub fn sanitize_window_pos(pos: Option<[f32; 2]>) -> Option<[f32; 2]> {
     Some([x, y])
 }
 
+/// The saved merged banks that still exist, as paths.
+pub fn saved_extra_banks(modern: &ModernUiState) -> Vec<PathBuf> {
+    modern
+        .extra_bank_paths
+        .iter()
+        .map(|s| PathBuf::from(s.trim().trim_matches('"')))
+        .filter(|p| p.is_file())
+        .collect()
+}
+
 /// Saves a `.ns4b` Sound Bank path to the shared `nord_core::library_setting` config
 /// (shared between standalone and VST3/CLAP plugin instances — Issue #767).
 pub fn persist_library_path(path: &Path) {
@@ -135,6 +148,7 @@ pub fn snapshot(modern: &ModernUiState, audio_device: Option<String>) -> ModernU
         light_mode: modern.light_mode,
         window_size: sanitize_window_size(modern.window_size),
         window_pos: sanitize_window_pos(modern.window_pos),
+        plugin_window_size: None,
         firmware_path: non_empty(&modern.firmware_path_input),
         library_path: non_empty(&modern.bank_path_input),
         extra_library_paths: modern
@@ -149,6 +163,26 @@ pub fn snapshot(modern: &ModernUiState, audio_device: Option<String>) -> ModernU
         user_presets,
         next_user_seq: modern.next_user_seq.max(1),
     }
+}
+
+/// Replaces the favorites and user presets with the saved ones.
+pub fn apply_lists(prefs: &ModernUiPrefs, modern: &mut ModernUiState) {
+    modern.favorites = prefs.favorites.iter().cloned().collect();
+    modern.user_presets = prefs
+        .user_presets
+        .iter()
+        .map(|p| UserPresetEntry {
+            id: p.id.clone(),
+            name: p.name.clone(),
+            bank: p.bank.clone(),
+            category: p.category.clone(),
+            notes: p.notes.clone(),
+            drawbars: p.drawbars,
+            synth_cutoff: p.synth_cutoff,
+            synth_res: p.synth_res,
+        })
+        .collect();
+    modern.next_user_seq = prefs.next_user_seq.max(1);
 }
 
 /// Applies loaded preferences into `ModernUiState` and returns the saved `AudioDeviceChoice`.
@@ -173,51 +207,11 @@ pub fn apply(prefs: &ModernUiPrefs, modern: &mut ModernUiState) -> AudioDeviceCh
     modern.extra_bank_paths = prefs.extra_library_paths.clone();
     modern.auto_load_banks = prefs.auto_load_banks;
     modern.last_program_entry = prefs.last_program_entry.clone();
-    modern.favorites = prefs.favorites.iter().cloned().collect();
-    modern.user_presets = prefs
-        .user_presets
-        .iter()
-        .map(|p| UserPresetEntry {
-            id: p.id.clone(),
-            name: p.name.clone(),
-            bank: p.bank.clone(),
-            category: p.category.clone(),
-            notes: p.notes.clone(),
-            drawbars: p.drawbars,
-            synth_cutoff: p.synth_cutoff,
-            synth_res: p.synth_res,
-        })
-        .collect();
-    modern.next_user_seq = prefs.next_user_seq.max(1);
+    apply_lists(prefs, modern);
     match &prefs.audio_output_device {
         Some(name) if !name.trim().is_empty() => AudioDeviceChoice::Named(name.clone()),
         _ => AudioDeviceChoice::SystemDefault,
     }
-}
-
-/// The saved UI scale in `path`, when the file exists and holds one in the allowed range.
-///
-/// The plugin editor reads only this field so it never touches favorites or user presets.
-pub fn stored_ui_scale(path: &Path) -> Option<f32> {
-    load_from(path)
-        .map(|p| p.ui_scale)
-        .filter(|s| (0.85..=1.40).contains(s))
-}
-
-/// Writes only the UI scale into `path`, keeping every other saved preference (read-modify-write).
-pub fn store_ui_scale(path: &Path, scale: f32) -> Result<(), String> {
-    // Only a missing file starts from the app defaults (not `Default`, which turns auto-load
-    // off). An unreadable or corrupt file is left alone: overwriting it would erase the user's
-    // favorites and presets.
-    let mut prefs = match std::fs::read_to_string(path) {
-        Ok(text) => serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            snapshot(&ModernUiState::new(true), None)
-        }
-        Err(e) => return Err(format!("{}: {e}", path.display())),
-    };
-    prefs.ui_scale = scale.clamp(0.85, 1.40);
-    save_to(path, &prefs)
 }
 
 /// Loads `ModernUiPrefs` from `path`, returning `None` if absent or unreadable.
@@ -232,7 +226,10 @@ pub fn save_to(path: &Path, prefs: &ModernUiPrefs) -> Result<(), String> {
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }
     let json = serde_json::to_string_pretty(prefs).map_err(|e| e.to_string())?;
-    std::fs::write(path, json).map_err(|e| e.to_string())
+    // Written aside and renamed, so a reader never sees half a file.
+    let aside = path.with_extension(format!("tmp{}", std::process::id()));
+    std::fs::write(&aside, json).map_err(|e| e.to_string())?;
+    std::fs::rename(&aside, path).map_err(|e| e.to_string())
 }
 
 #[cfg(test)]
@@ -281,33 +278,5 @@ mod tests {
         assert_eq!(sanitize_window_size(Some([100.0, 100.0])), None);
 
         let _ = std::fs::remove_file(&path);
-    }
-
-    #[test]
-    fn ui_scale_alone_round_trips_and_keeps_other_prefs() {
-        let dir = std::env::temp_dir().join(format!("ndm1-scale-test-{}", std::process::id()));
-        let path = dir.join("modern_ui.json");
-        assert_eq!(stored_ui_scale(&path), None, "no file, no scale");
-        store_ui_scale(&path, 1.08).expect("store without a file");
-        let fresh = load_from(&path).unwrap();
-        assert!(fresh.auto_load_banks && fresh.next_user_seq >= 1);
-        let _ = std::fs::remove_file(&path);
-
-        let mut s = ModernUiState::new(true);
-        s.toggle_favorite("A:14");
-        save_to(&path, &snapshot(&s, None)).expect("save prefs");
-        store_ui_scale(&path, 1.16).expect("store scale");
-        assert_eq!(stored_ui_scale(&path), Some(1.16));
-        assert!(load_from(&path).unwrap().favorites.contains(&"A:14".into()));
-
-        // A corrupt file is never overwritten.
-        std::fs::write(&path, "{ not json").unwrap();
-        assert!(store_ui_scale(&path, 1.2).is_err());
-        assert_eq!(std::fs::read_to_string(&path).unwrap(), "{ not json");
-        save_to(&path, &snapshot(&s, None)).unwrap();
-
-        store_ui_scale(&path, 9.0).expect("store clamps");
-        assert_eq!(stored_ui_scale(&path), Some(1.40));
-        let _ = std::fs::remove_dir_all(&dir);
     }
 }
