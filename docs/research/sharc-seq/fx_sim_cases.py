@@ -188,4 +188,41 @@ def reverb_scenarios(fx2, types, calls):
     return out
 
 
+#: Buffers of the spring reverb scenario, below the addresses the simulator drops.
+SPRING_BUFFERS = {'LA': 0xB2000, 'LB': 0xB2100, 'AP': 0xB2200, 'ST': 0xB3000, 'PMT': 0xB3200}
+SPRING_WRAP = 0x12435C
+
+
+def spring_scenario(rnd, rvb_type):
+    """`(memory, written)` of one call of the spring reverb wrapper `0x12435C` (two frames) as
+    `fx_rvbcore_check.py` lays it out, with 16 / 24 word delay lines and every buffer word random."""
+    import fx_rvbcore_check as sp
+
+    for name, address in SPRING_BUFFERS.items():
+        setattr(sp, name, address)
+
+    def noise():
+        return sp.fb.bits(rnd.uniform(-1, 1))
+
+    mem = sp.layout(rvb_type, rnd.randrange(1 << 30), short=True)
+    for lo, n in (('LA', 24), ('LB', 32), ('AP', 2 * sp.LEN_AP + 8), ('ST', 0x180)):
+        mem.update({SPRING_BUFFERS[lo] + k: noise() for k in range(n)})
+    frame = [noise() for _ in range(4)]
+    mem.update({sp.IN_ADDR + k: w for k, w in enumerate(frame)})
+    model = sp.Missing(mem, default=0)
+    ir = {'%s%d' % (c, n): 0 for c in 'imlb' for n in range(16)}
+    ir.update({'i0': sp.IN_ADDR, 'i1': sp.CTX, 'm1': 1, 'm2': 2, 'm7': sp.M32, 'm9': 1, 'm10': 2, 'm15': sp.M32})
+    m = sp.Machine(model, ir)
+    m.x[0], m.y[0], m.x[4], m.y[4] = frame
+    sp.core.run(m)
+    return mem, set(m.written)
+
+
+def spring_registers(regs):
+    """The pass registers with the context `0x12435C` expects (`fx_rvbcore_check.run_calls`)."""
+    import fx_rvbcore_check as sp
+
+    return {**regs, 'i0': sp.IN_ADDR, 'i1': sp.CTX, 'm0': 0, 'm2': 2, 'm9': 1}
+
+
 BINARY = [None]   # path of the built `sharc-fx`, set by fx_sim_diff
