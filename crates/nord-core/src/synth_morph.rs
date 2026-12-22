@@ -9,7 +9,11 @@
 
 use crate::cbin::{MorphDeltas, SynthLayerDecoded, LFO_RATE_HZ_TABLE};
 use crate::morph::{MorphControllers, MorphParameter};
-use crate::synth::SynthLayer;
+use crate::synth::{ArpMode, SynthLayer};
+
+#[path = "synth_morph_fields.rs"]
+mod fields;
+use fields::{field, field_to_norm, write_field};
 
 /// Morph slots of one Synth layer beyond level and cutoff.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -23,6 +27,9 @@ pub struct SynthMorphSet {
     /// bipolar amount `-1..1` is `2 norm - 1` and the file depth `d` steps is `d / 120` here.
     /// Played only with `synth_osc_env_morph` (D206).
     pub osc_env_amount: MorphParameter,
+    /// Arpeggiator Range (`kArpRange`, `0..127`): played only under `SynthLayer::arp_range_law`
+    /// outside Gate mode.
+    pub arp_range: MorphParameter,
     /// Base pulse width of the loaded wave (`pulse_base_width`), needed to redo Osc Ctrl.
     pub pulse_base: f32,
     /// Value of each slot field after the last `apply` (`None` before the first one): a different
@@ -37,7 +44,10 @@ pub struct SynthMorphSet {
 }
 
 /// Number of slots of [`SynthMorphSet`].
-pub const SLOTS: usize = 6;
+pub const SLOTS: usize = 7;
+
+/// Index of the arpeggiator Range slot (opt-in with the range law).
+pub const ARP_RANGE_SLOT: usize = 6;
 
 /// Index of the opt-in Osc Env Amount slot.
 pub const OSC_ENV_SLOT: usize = 5;
@@ -51,6 +61,7 @@ impl Default for SynthMorphSet {
             lfo_amount: MorphParameter::new(0.0),
             env_amount: MorphParameter::new(0.0),
             osc_env_amount: MorphParameter::new(0.5),
+            arp_range: MorphParameter::new(0.0),
             pulse_base: 0.5,
             seen: [None; SLOTS],
             written: [false; SLOTS],
@@ -125,6 +136,8 @@ impl SynthMorphSet {
         copy_deltas(&mut s.lfo_amount, dec.lfo_amount_morph);
         copy_deltas(&mut s.env_amount, dec.filter_env_amount_morph);
         copy_deltas(&mut s.osc_env_amount, dec.osc_env_amount_morph);
+        s.arp_range.base = f32::from(dec.arp.range) / 127.0;
+        copy_deltas(&mut s.arp_range, dec.arp_range_morph);
         s
     }
 
@@ -137,12 +150,13 @@ impl SynthMorphSet {
             &self.lfo_amount,
             &self.env_amount,
             &self.osc_env_amount,
+            &self.arp_range,
         ]
         .into_iter()
         .any(active)
     }
 
-    /// Slot `k` (0 Osc Ctrl, 1 resonance, 2 LFO rate, 3 LFO amount, 4 filter envelope amount, 5 Osc Env Amount).
+    /// Slot `k` (0 Osc Ctrl, 1 resonance, 2 LFO rate, 3 LFO amount, 4 filter envelope amount, 5 Osc Env Amount, 6 arp Range).
     pub fn slot(&self, k: usize) -> &MorphParameter {
         [
             &self.osc_ctrl,
@@ -151,6 +165,7 @@ impl SynthMorphSet {
             &self.lfo_amount,
             &self.env_amount,
             &self.osc_env_amount,
+            &self.arp_range,
         ][k]
     }
 
@@ -163,6 +178,7 @@ impl SynthMorphSet {
             &mut self.lfo_amount,
             &mut self.env_amount,
             &mut self.osc_env_amount,
+            &mut self.arp_range,
         ][k]
     }
 
@@ -183,7 +199,11 @@ impl SynthMorphSet {
     /// by `--legacy-synth-osc-env-morph` or the firmware morph went off); a field the morph never
     /// wrote, or a live edit since the last write, is left alone.
     pub fn release_osc_env(&mut self, synth: &mut SynthLayer) {
-        let k = OSC_ENV_SLOT;
+        self.release(OSC_ENV_SLOT, synth);
+    }
+
+    /// Puts the base of the opt-in slot `k` back if the morph wrote it.
+    fn release(&mut self, k: usize, synth: &mut SynthLayer) {
         if !self.written[k] {
             return;
         }
@@ -201,8 +221,9 @@ impl SynthMorphSet {
     /// `synth.osc_env_amount` alone, so the default render does not change.
     pub fn apply_with(&mut self, ctrl: &MorphControllers, synth: &mut SynthLayer, osc_env: bool) {
         for k in 0..SLOTS {
-            if k == OSC_ENV_SLOT && !osc_env {
-                self.release_osc_env(synth);
+            let range_off = !synth.arp_range_law || synth.arp_mode == ArpMode::Gate;
+            if (k == OSC_ENV_SLOT && !osc_env) || (k == ARP_RANGE_SLOT && range_off) {
+                self.release(k, synth);
                 continue;
             }
             if let Some(seen) = self.seen[k] {
@@ -221,58 +242,6 @@ impl SynthMorphSet {
                 self.written[k] = false;
             }
             self.seen[k] = Some(field(synth, k));
-        }
-    }
-}
-
-/// Engine field a slot drives, read back to spot live edits. Osc Ctrl is read through the
-/// supersaw detune; an edit of only the FM amount or the pulse width is not seen.
-fn field(synth: &SynthLayer, k: usize) -> f32 {
-    match k {
-        0 => synth.supersaw_detune,
-        1 => synth.resonance,
-        2 => synth.lfo_rate_hz,
-        3 => synth.lfo_amount,
-        4 => synth.filter_env_amount,
-        _ => synth.osc_env_amount,
-    }
-}
-
-/// Writes knob position `norm` (`0..=1`) of slot `k` into the engine fields.
-fn write_field(synth: &mut SynthLayer, k: usize, norm: f32, pulse_base: f32) {
-    match k {
-        0 => crate::synth_params::set_osc_ctrl(synth, norm, pulse_base),
-        // VERIFIED: position law `128 knob / 127` (`synth::fw_filter_law`, idle-harness knob).
-        // ASSUMED: the stored 7-bit field equals that knob (the decode of
-        // `cbin/synth_preset.rs`) and a morphed resonance adds in knob units like the base; no
-        // recalled program or morphed DSP word was captured.
-        1 => synth.resonance = norm,
-        2 => synth.lfo_rate_hz = lfo_norm_to_hz(norm),
-        3 => synth.lfo_amount = norm,
-        4 => synth.filter_env_amount = norm,
-        // VERIFIED: setter word = `steps / 60` (`synth-knob-laws.md`), `steps = 120 norm - 60`.
-        _ => synth.osc_env_amount = norm * 2.0 - 1.0,
-    }
-}
-
-/// Knob position of an engine field value (inverse of [`write_field`]).
-fn field_to_norm(k: usize, value: f32) -> f32 {
-    match k {
-        0 | 3 | 4 => value.clamp(0.0, 1.0),
-        5 => ((value.clamp(-1.0, 1.0) + 1.0) * 0.5).clamp(0.0, 1.0),
-        1 => value.clamp(0.0, 1.0),
-        _ => {
-            // LFO rate: bisection on the monotonic table interpolation.
-            let (mut lo, mut hi) = (0.0_f32, 1.0_f32);
-            for _ in 0..24 {
-                let mid = 0.5 * (lo + hi);
-                if lfo_norm_to_hz(mid) < value {
-                    lo = mid;
-                } else {
-                    hi = mid;
-                }
-            }
-            0.5 * (lo + hi)
         }
     }
 }

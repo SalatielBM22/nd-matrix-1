@@ -31,3 +31,9 @@ def test_predicted_pool_adds_whole_octaves_then_single_notes() -> None:
     assert ar.predicted_pool([60, 64, 67], 24) == [60, 64, 67, 72, 76, 79]
     assert ar.predicted_pool([60], 16) == [60, 72]
     assert len(ar.predicted_pool([60], 127)) == 4
+
+
+def test_a_morphed_value_is_q16_and_stays_in_range() -> None:
+    assert ar.q16(7.5) == 7 * 65536 + 32768
+    with pytest.raises(ValueError, match="0..127"):
+        ar.q16(128)

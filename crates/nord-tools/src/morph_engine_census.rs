@@ -21,13 +21,14 @@ pub struct Depth {
 
 /// Steps per unit of each synth slot of `SynthMorphSet` (`0..127` ids; Osc Env Amount is
 /// `-60..60`, so the engine's knob position spans 120 steps).
-const SYNTH_SLOTS: [(&str, f32); 6] = [
+const SYNTH_SLOTS: [(&str, f32); nord_core::synth_morph::SLOTS] = [
     ("Edt_Syn_kOscCtrl", 127.0),
     ("Edt_Syn_kFltRes", 127.0),
     ("Edt_Syn_kLFORateClkDiv", 127.0),
     ("Edt_Syn_kLFOAmt", 127.0),
     ("Edt_Syn_kFltEnvAmt", 127.0),
     ("Edt_Syn_kOscEnvAmt", 120.0),
+    ("Edt_Syn_kArpRange", 127.0),
 ];
 
 const LEVEL_NAMES: [&str; 7] = [

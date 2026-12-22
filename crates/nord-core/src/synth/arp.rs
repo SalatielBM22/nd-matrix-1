@@ -161,7 +161,7 @@ impl SynthLayer {
 
     /// Stored RANGE value the firmware span rule reads: the decoded raw while it still projects
     /// onto the engine's range (octaves and thirds), else the raw of the nearest detent.
-    fn firmware_range_raw(&self) -> f32 {
+    pub(crate) fn firmware_range_raw(&self) -> f32 {
         let thirds = u32::from(self.arp_octave_range.clamp(1, 4) - 1) * 3
             + u32::from(self.perf.range_extra_thirds);
         let stored = (f32::from(self.arp_range_raw) / 127.0 * 9.0).round() as u32;
