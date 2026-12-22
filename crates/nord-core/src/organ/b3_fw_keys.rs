@@ -175,6 +175,7 @@ impl B3Keys {
     }
 
     /// New drawbar levels `0..=8`; the held keys are replayed when they changed.
+    #[cfg(test)]
     pub(super) fn set_drawbars(&mut self, d: &[u8; FOOTAGES]) -> bool {
         self.set_registration(d, self.third)
     }
