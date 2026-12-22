@@ -1,7 +1,7 @@
 //! Result polling: dispatches decoded background jobs to the audio thread and panel state.
 
 use super::{BackupLibraryState, LibraryLoadOutcome};
-use crate::audio::{AudioCommand, AudioHandle, PianoEdit};
+use crate::audio::{AudioCommand, AudioHandle, PianoEdit, SynthEdit, SynthParam, SynthTarget};
 use crate::panel::{LoadRequest, Stage4PanelState};
 use nord_core::cbin::PresetSection;
 use nord_core::piano::PianoCategory;
@@ -197,13 +197,21 @@ impl BackupLibraryState {
                             }
                         }
                     } else if !from_program {
-                        if layer_idx == 1 {
+                        let layer = layer_idx.min(2);
+                        if layer == 1 {
                             panel.synth_b_active = true;
                             audio.send_command(AudioCommand::SetLayerActive(5, true));
                         } else {
                             panel.synth_c_active = true;
                             audio.send_command(AudioCommand::SetLayerActive(6, true));
                         }
+                        // The pick switches this layer to Sample mode, as for layer A.
+                        panel.synth_ui.layers[layer].sample_mode = true;
+                        panel.synth_sample_picks[layer - 1] = true;
+                        audio.send_command(AudioCommand::Synth(SynthEdit::Param(
+                            SynthTarget::Layer(layer as u8),
+                            SynthParam::OscMode(SynthOscMode::Sample),
+                        )));
                     }
                     let slot_lbl = ["Synth A", "Synth B", "Synth C"][layer_idx.min(2)];
                     self.error_message = None;
@@ -387,6 +395,13 @@ mod tests {
         ));
         lib.poll_results(&mut panel, &audio);
         assert_eq!(panel.piano_cat, PianoCategory::Clav);
+    }
+
+    /// A Synth edit other than the oscillator mode, which every user pick sends.
+    fn is_preset_edit(c: &AudioCommand) -> bool {
+        use crate::audio::{SynthEdit, SynthParam};
+        matches!(c, AudioCommand::Synth(e)
+            if !matches!(e, SynthEdit::Param(_, SynthParam::OscMode(_))))
     }
 
     fn styled_sound() -> Arc<nord_core::synth::SynthSampleSound> {
@@ -689,7 +704,7 @@ mod tests {
             .iter()
             .any(|c| matches!(c, AudioCommand::LoadSynthSample { layer_idx: 1, .. })));
         assert!(
-            !cmds.iter().any(|c| matches!(c, AudioCommand::Synth(_))),
+            !cmds.iter().any(is_preset_edit),
             "the plugin owns the layer's values: {cmds:?}"
         );
     }
@@ -701,7 +716,7 @@ mod tests {
             .iter()
             .any(|c| matches!(c, AudioCommand::LoadSynthSample { layer_idx: 1, .. })));
         assert!(
-            !cmds.iter().any(|c| matches!(c, AudioCommand::Synth(_))),
+            !cmds.iter().any(is_preset_edit),
             "no preset edits: {cmds:?}"
         );
     }

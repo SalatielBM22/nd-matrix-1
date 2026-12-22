@@ -112,6 +112,8 @@ pub struct Stage4PanelState {
     /// Counts `apply_program` calls; the Modern UI refreshes the values it keeps itself when it
     /// differs from the number it last saw (`modern_ui/program_mirror.rs`).
     pub program_seq: u32,
+    /// Synth B and C got a user-picked sample that the Modern UI view has not adopted yet.
+    pub synth_sample_picks: [bool; 2],
     /// The program of the last `apply_program`, for the Modern UI mirror.
     pub loaded_program: Option<Box<nord_core::cbin::ProgramDecoded>>,
 }
@@ -210,6 +212,7 @@ impl Default for Stage4PanelState {
             telemetry: Default::default(),
             leds: Default::default(),
             program_seq: 0,
+            synth_sample_picks: [false; 2],
             loaded_program: None,
         }
     }
@@ -219,6 +222,7 @@ impl Stage4PanelState {
     /// Synchronizes the front-panel controls with a loaded Clavia `ProgramDecoded`.
     pub fn apply_program(&mut self, prog: &nord_core::cbin::ProgramDecoded) {
         self.program_seq = self.program_seq.wrapping_add(1);
+        self.synth_sample_picks = [false; 2]; // the program's oscillator modes win
         self.loaded_program = Some(Box::new(prog.clone()));
         if !prog.name.is_empty() {
             self.prog_title = prog.name.clone();

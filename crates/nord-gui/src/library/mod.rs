@@ -15,6 +15,8 @@ mod loaders;
 mod piano_bridge;
 mod piano_catalog;
 mod poll;
+#[cfg(test)]
+mod poll_sample_mode_tests;
 mod preset_export;
 mod preset_load;
 mod program;
