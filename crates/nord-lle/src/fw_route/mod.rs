@@ -34,6 +34,8 @@ const STRIP_PTR: u32 = 0xC_02C5;
 const FX2_OUT_PTR: u32 = 0xC_03D7;
 /// Words of one FX core 2 output block: 4 stereo frames (`fx_run::FX2`).
 const FX2_OUT_WORDS: u32 = 8;
+/// VERIFIED (`docs/research/lle-fx-stage-install.md` round 24): an FX strip half is 260 words.
+const STRIP_WORDS: u32 = 0x104;
 /// VERIFIED (`nord_sharc::core::periph::sport` and its tests): global word address of `DM(0)` of core 1.
 const CORE1_GLOBAL: u32 = 0x0A00_0000;
 /// The other core's `DM` window (`nord_sharc::core::window`).
@@ -206,6 +208,10 @@ impl Hook {
             return;
         };
         let off = dm - base;
+        // a pointer that is not inside the strip is not copied anywhere
+        if off > STRIP_WORDS - FX2_OUT_WORDS {
+            return;
+        }
         let Some(c1) = core(nodes, fx1) else { return };
         let read_base = if c1.dm_read(STRIP_PTR) == Ok(bases[1]) {
             bases[1]
@@ -232,16 +238,13 @@ impl<A: ArmHost> LleEngine<A> {
         if fx[0].is_none() {
             return Err("the firmware routing needs FX core 1".into());
         }
-        for n in fx.into_iter().flatten() {
-            if !self.bus.nodes_mut()[n].detach_input() {
-                return Err(format!("{}: cannot take its input from memory", names[n]));
-            }
-        }
         let wires = plan
             .into_iter()
-            .filter_map(|link| {
-                let node = at(link.source)?;
-                Some(Wire {
+            .map(|link| {
+                let node = at(link.source).ok_or_else(|| {
+                    format!("the firmware routing needs the {} chip", link.source)
+                })?;
+                Ok(Wire {
                     node,
                     row: link.block.min(2),
                     seen: [vec![0; link.tx[0].len()], vec![0; link.tx[1].len()]],
@@ -249,7 +252,12 @@ impl<A: ArmHost> LleEngine<A> {
                     link,
                 })
             })
-            .collect();
+            .collect::<Result<_, String>>()?;
+        for n in fx.into_iter().flatten() {
+            if !self.bus.nodes_mut()[n].detach_input() {
+                return Err(format!("{}: cannot take its input from memory", names[n]));
+            }
+        }
         let alias = at("pno1").zip(at("pno2"));
         if let Some((from, _)) = alias {
             if let Some(c) = self.bus.nodes_mut()[from].core_mut() {

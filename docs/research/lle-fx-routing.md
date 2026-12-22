@@ -20,6 +20,30 @@ Tags: **VERIFIED** = reproduced from the images or by a test below, **EMPIRICAL*
 
 Two earlier statements do not hold: "no receive list of core 2 covers its strip" ([vox-fxcore2-return](vox-fxcore2-return.md); the 2D split covers it) and the assumption of `runner/strip_tx.rs` that one transmitter fills 80 contiguous words of FX core 1. The `fx1 -> fx2` route of `load::default_routes` writes `DM(0xC0180)` of FX core 2, which is one of its **transmit** buffers.
 
+**Check on the images.** `tests/fw_route_descriptors.rs` prints every descriptor of the three L2 images and asserts the table above (skips without the images):
+
+```bash
+NS4_LLE_DIR=DIR cargo test -p nord-lle --test fw_route_descriptors -- --nocapture
+```
+
+Output on v1.66, 2D strip units and the DAC ring only (`x`, `y`, words per unit):
+
+```text
+PNO TX core 2 DM(0xb0000) x=2 y=40 words=80 2D    (and 0xc0000)
+ORG TX core 1 DM(0xb0000) x=2 y=40 words=80 2D    (and 0xc0000)
+ORG TX core 2 DM(0xb0000) x=2 y=40 words=80 2D    (and 0xc0000)
+FX  RX core 1 DM(0xc01bc) x=2 y=40 words=80 2D    (pong 0xb003c)
+FX  RX core 1 DM(0xc01e4) x=2 y=40 words=80 2D    (pong 0xb0064)
+FX  RX core 1 DM(0xc020c) x=2 y=40 words=80 2D    (pong 0xb008c)
+FX  TX core 1 DM(0xc0430) x=16 y=1 words=16       (and 0xc0440, DAC)
+FX  TX core 2 DM(0xc0180) x=12 y=1 words=12
+plan org1 -> block 0 at 0xc01bc / 0xb003c
+plan org2 -> block 1 at 0xc01e4 / 0xb0064
+plan pno2 -> block 2 at 0xc020c / 0xb008c
+```
+
+The plan is refused when the images differ: transmitter count per core, X = 2 / Y = 40, block spacing `0x28`, word count and split.
+
 ## 2. What the wiring does (`--fx-routing firmware`, `nord_lle::fw_route`)
 
 | Step | Behaviour | Tag |
@@ -74,7 +98,15 @@ cargo run --release -p nord-tools --bin lle_engine_run -- --dir DIR --ticks 6000
 cargo test --release -p nord-lle --lib fw_route
 ```
 
-**Default unchanged:** with `--fx-routing assumed` (the default), B3, Smooth Lead and Farfisa gave the same total, part and node digests before and after this change (binaries built from `4a78d2f` and from the change).
+**Default unchanged:** with `--fx-routing assumed` (the default), these total digests were equal for binaries built from `4a78d2f` and from the change (part and node digests too; EMPIRICAL, local images):
+
+| Program | Digest, before and after | Host peak / RMS |
+|---|---|---|
+| B3 Old Forest | `5ed8a5eafe5f8ad2` | 0.008843 / 0.002087 |
+| Smooth Lead | `a595f61d8f3e6388` | 0 / 0 |
+| Farfisa II | `abb11c4a26c8f7a4` | 0.017304 / 0.003699 |
+
+Without images, `tests/default_digest.rs` pins the host samples of the default wiring on synthetic chips to the value the same test gave on `origin/main` (`4b834b7`).
 
 **Synth.** Smooth Lead is silent under `assumed` and audible under `firmware` without `--synth-tap`: the voice is already in PNO core 2's transmit buffer (EMPIRICAL, one program). This is a lead for OQ70.
 

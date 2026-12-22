@@ -86,14 +86,14 @@ fn a_transmit_half_is_split_over_the_two_fx_cores_only_when_the_wiring_is_on() {
     for on in [false, true] {
         let mut e = engine();
         let levels = on.then(|| e.set_fw_routing(plan()).unwrap());
-        // PNO core 2's first half is DM 0x10..0x18: word 0x11 goes to FX core 1, 0x15 to core 2
-        let _ = dm(&mut e, 1).dm_write(0x11, 0.5f32.to_bits());
-        let _ = dm(&mut e, 1).dm_write(0x15, 0.25f32.to_bits());
+        // PNO core 2's first half is DM 0x100..0x150: word 1 goes to FX core 1, word 41 to core 2
+        let _ = dm(&mut e, 1).dm_write(0x101, 0.5f32.to_bits());
+        let _ = dm(&mut e, 1).dm_write(0x129, 0.25f32.to_bits());
         run(&mut e);
-        // block 2 of the synthetic FX image starts at DM 0x60
+        // block 2 of the synthetic FX image starts at DM 0x90
         let want = |v: f32| if on { v.to_bits() } else { 0 };
-        assert_eq!(dm(&mut e, 4).dm_read(0x61), Ok(want(0.5)), "on={on}");
-        assert_eq!(dm(&mut e, 5).dm_read(0x61), Ok(want(0.25)), "on={on}");
+        assert_eq!(dm(&mut e, 4).dm_read(0x91), Ok(want(0.5)), "on={on}");
+        assert_eq!(dm(&mut e, 5).dm_read(0x91), Ok(want(0.25)), "on={on}");
         if let Some(l) = levels {
             assert_eq!((l.peak(2, 0), l.peak(2, 1)), (0.5, 0.25));
             assert_eq!(l.peak(0, 0), 0.0);
@@ -106,20 +106,20 @@ fn a_transmit_half_is_split_over_the_two_fx_cores_only_when_the_wiring_is_on() {
 fn pno_core_1_reaches_fx_through_the_window_of_pno_core_2() {
     let mut e = engine();
     e.set_fw_routing(plan()).unwrap();
-    let _ = dm(&mut e, 0).dm_write(0x0A20_0012, 7);
+    let _ = dm(&mut e, 0).dm_write(0x0A20_0102, 7);
     run(&mut e);
-    assert_eq!(dm(&mut e, 1).dm_read(0x12), Ok(7));
-    assert_eq!(dm(&mut e, 4).dm_read(0x62), Ok(7));
+    assert_eq!(dm(&mut e, 1).dm_read(0x102), Ok(7));
+    assert_eq!(dm(&mut e, 4).dm_read(0x92), Ok(7));
 }
 
 #[test]
 fn the_newer_half_wins() {
     let mut e = engine();
     e.set_fw_routing(plan()).unwrap();
-    let _ = dm(&mut e, 2).dm_write(0x10, 1);
+    let _ = dm(&mut e, 2).dm_write(0x100, 1);
     run(&mut e);
     assert_eq!(dm(&mut e, 4).dm_read(0x40), Ok(1));
-    let _ = dm(&mut e, 2).dm_write(0x20, 2);
+    let _ = dm(&mut e, 2).dm_write(0x200, 2);
     run(&mut e);
     assert_eq!(dm(&mut e, 4).dm_read(0x40), Ok(2));
 }
@@ -127,14 +127,33 @@ fn the_newer_half_wins() {
 #[test]
 fn fx_core_2_output_lands_at_the_same_strip_offset_of_fx_core_1() {
     let mut e = engine();
-    // strip bases of the synthetic image are 0x40 and 0xC0; FX2 points 0x8C words above the
+    // strip bases of the synthetic image are 0x40 and 0x240; FX2 points 0x8C words above the
     // second one, in core 1's memory
     e.set_fw_routing(plan()).unwrap();
-    let ptr = CORE1_GLOBAL + 0xC0 + 0x8C;
+    let ptr = CORE1_GLOBAL + 0x240 + 0x8C;
     let _ = dm(&mut e, 5).dm_write(FX2_OUT_PTR, ptr);
     let _ = dm(&mut e, 5).dm_write(ptr + 1, 9);
     run(&mut e);
     assert_eq!(dm(&mut e, 4).dm_read(0x40 + 0x8C + 1), Ok(9));
+}
+
+#[test]
+fn an_fx_core_2_pointer_outside_the_strip_writes_nothing() {
+    let mut e = engine();
+    e.set_fw_routing(plan()).unwrap();
+    let ptr = CORE1_GLOBAL + 0x240 + 0x104;
+    let _ = dm(&mut e, 5).dm_write(FX2_OUT_PTR, ptr);
+    let _ = dm(&mut e, 5).dm_write(ptr, 9);
+    run(&mut e);
+    assert_eq!(dm(&mut e, 4).dm_read(0x40 + 0x104), Ok(0));
+}
+
+#[test]
+fn a_missing_tone_chip_is_an_error() {
+    let mut e = engine();
+    let mut p = plan();
+    p[0].source = "org9";
+    assert!(e.set_fw_routing(p).err().unwrap().contains("org9"));
 }
 
 #[test]
