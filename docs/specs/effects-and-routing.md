@@ -174,6 +174,18 @@ The classic panel renderer for this section was removed (6556cf61). The Modern U
 
 `OutputRouting` (`engine/output_routing.rs`) sends each source to one of the four physical outputs. `Stage4Engine::render_frame_multi` returns all four; `render_frame` is its first two channels, so the main pair is the same in every host layout. The plugin (`nord-plugin/src/audio_out.rs`) exposes outputs 1-2 as the main stereo port and outputs 3-4 as one stereo aux output port; a source routed to 3-4 leaves the main port and appears on the aux port, and the aux port is exact zeros when nothing is routed there. The single-output choices `1` and `2` go to one channel of the main port, `3` and `4` to one channel of the aux port. Spec: [daw-plugin.md](daw-plugin.md) section Audio ports.
 
+### 2.11 Block render (`engine/block.rs`, D1097)
+
+`process_block` / `process_block_multi` render at most `BLOCK_MAX` = 64 frames per pass, in three stages. `render_frame_multi` is a pass of one frame.
+
+| Stage | Work | Order |
+|---|---|---|
+| generate | clock, controllers, morph, the seven layers, organ swell | frame by frame (Organ B reads Organ A's wheels of the same frame) |
+| FX | one `FxJob` per layer rack: `apply_morph`, `process_frame_with_bpm`, `wet_share` per frame | any order of jobs: a job borrows one rack and its two columns, and is `Send` |
+| mix | faders, routing, rotary bus, shared reverb, volume, master bus | frame by frame |
+
+Invariant: the output is the frame by frame render bit for bit for every block length. It holds because morph controllers, tempo, routing and rack settings change only between render calls (MIDI and program loads), so a host that splits its buffer at an event's frame keeps the event sample accurate. No allocation or lock: the columns are allocated with the engine.
+
 ## 3. Master Bus: Global Compressor & Reconstruction Stage
 
 After summing all 7 active layers:
