@@ -2,17 +2,23 @@
 //! (`nord_core::fx::live_install`) as `pc 0x.. i1 0x..` followed by `0xADDR 0xWORD` lines, the
 //! input of `tools/fx_vs_oracle.py`. Words only (derived from the port tables), no firmware data.
 //! `fx_live_install eq FRAMES BASS MID TREBLE FREQ` prints the Amp EQ tone stack of 2 or 4 frames
-//! per call (knob counts -60..60, `kAmpMidFreq` index 0..127).
+//! per call (knob counts -60..60, `kAmpMidFreq` index 0..127); a trailing `laws` takes the words
+//! from the ARM's laws (`firmware_fx.eq_word_laws`).
 use nord_core::fx::{live_install, live_install_eq, LiveInstall};
 
-/// The tone stack install of `args = [frames, bass, mid, treble, freq]`.
+/// The tone stack install of `args = [frames, bass, mid, treble, freq, "laws"?]`.
 fn eq_install(args: &[String]) -> Result<LiveInstall, String> {
     let num = |i: usize| -> Result<f32, String> {
         let s = args.get(i).ok_or("eq needs FRAMES BASS MID TREBLE FREQ")?;
         s.parse().map_err(|_| format!("bad number {s:?}"))
     };
     let frames = num(0)? as usize;
-    live_install_eq(frames, num(1)?, num(2)?, num(3)?, num(4)?)
+    let laws = match args.get(5).map(String::as_str) {
+        None => false,
+        Some("laws") => true,
+        Some(other) => return Err(format!("unknown argument {other:?}")),
+    };
+    live_install_eq(frames, laws, num(1)?, num(2)?, num(3)?, num(4)?)
         .ok_or_else(|| format!("no tone stack of {frames} frames"))
 }
 
@@ -74,6 +80,13 @@ mod tests {
             assert!(s.starts_with(&format!("pc {pc} i1 0xb2040\n")), "{s}");
             assert_eq!(s.lines().count(), 33);
         }
+        let joint = |extra: &[&str]| {
+            render(&a(
+                &[&["eq", "2", "0", "-60", "0", "127"][..], extra].concat()
+            ))
+        };
+        assert_ne!(joint(&[]).unwrap(), joint(&["laws"]).unwrap());
+        assert!(joint(&["law"]).is_err());
         assert!(render(&a(&["eq", "3", "0", "0", "0", "0"])).is_err());
         assert!(render(&a(&["eq", "2"])).is_err());
     }

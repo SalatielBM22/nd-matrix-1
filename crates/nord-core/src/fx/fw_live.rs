@@ -151,13 +151,14 @@ pub fn live_install(slot: u8, ty: u8, rate: u32, amount: u32) -> Option<LiveInst
 }
 
 /// The install words of the Amp EQ tone stack for `frames` frames per call (2 = `0x1243F4`, 4 =
-/// `0x124497`), with the port's settled context for `bass`, `mid`, `treble` counts (`-60..=60`) and
+/// `0x124497`, words from the laws when `laws`), with the port's settled context for `bass`, `mid`, `treble` counts (`-60..=60`) and
 /// the `kAmpMidFreq` index `freq` (`0..=127`). `None` for another frame count.
 ///
 /// VERIFIED (run of `tools/fx_tone_rows.py` on the boot log): the core 1 copies are `0x124D68` and
 /// `0x124E0B`.
 pub fn live_install_eq(
     frames: usize,
+    laws: bool,
     bass: f32,
     mid: f32,
     treble: f32,
@@ -168,7 +169,7 @@ pub fn live_install_eq(
         4 => 0x124E0B,
         _ => return None,
     };
-    let st = super::fw_eq::FwEqStage::with_frames(frames, bass, mid, treble, freq);
+    let st = super::fw_eq::FwEqStage::with_words(laws, frames, bass, mid, treble, freq);
     let words = st
         .words()
         .iter()
@@ -227,8 +228,8 @@ mod tests {
 
     #[test]
     fn the_tone_stack_exports_32_words_per_routine() {
-        let two = live_install_eq(2, 40.0, -20.0, 10.0, 64.0).unwrap();
-        let four = live_install_eq(4, 40.0, -20.0, 10.0, 64.0).unwrap();
+        let two = live_install_eq(2, false, 40.0, -20.0, 10.0, 64.0).unwrap();
+        let four = live_install_eq(4, false, 40.0, -20.0, 10.0, 64.0).unwrap();
         assert_eq!((two.pc, four.pc), (0x124D68, 0x124E0B));
         assert_eq!((two.i1, two.words.len()), (CTX_I1, 32));
         assert_eq!(two.words[0].0, CTX_I1 - 0x20);
@@ -241,7 +242,7 @@ mod tests {
                 .1
         };
         assert_ne!(g(&four), 0);
-        assert!(live_install_eq(3, 0.0, 0.0, 0.0, 0.0).is_none());
+        assert!(live_install_eq(3, false, 0.0, 0.0, 0.0, 0.0).is_none());
     }
 
     #[test]

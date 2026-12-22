@@ -42,6 +42,7 @@ mod fw_ens;
 mod fw_eq;
 mod fw_eq_stack;
 mod fw_eq_tables;
+mod fw_eq_words;
 mod fw_ext40;
 mod fw_flang;
 pub mod fw_leslie;

@@ -35,15 +35,16 @@ impl LayerFxChain {
         } else {
             2
         };
+        let laws = self.firmware_fx.eq_word_laws;
         match &mut self.fw_eq {
-            Some(st) if st.frames() == frames => {
+            Some(st) if st.frames() == frames && st.laws() == laws => {
                 let freq = st.freq_index_of_hz(self.eq_mid_freq_hz);
                 st.set(bass, mid, treble, freq, false);
             }
             slot => {
                 let freq = fw_eq::freq_index_of_hz(self.eq_mid_freq_hz);
-                *slot = Some(fw_eq::FwEqStage::with_frames(
-                    frames, bass, mid, treble, freq,
+                *slot = Some(fw_eq::FwEqStage::with_words(
+                    laws, frames, bass, mid, treble, freq,
                 ));
             }
         }
@@ -263,6 +264,28 @@ mod tests {
             (frames(2, true), frames(4, true), frames(4, false)),
             (2, 4, 2)
         );
+    }
+
+    #[test]
+    fn eq_word_laws_change_a_joint_mid_setting_and_rebuild_the_stage() {
+        let run = |laws: bool| {
+            let mut fx = chain(false);
+            fx.firmware_fx.compressor = false;
+            fx.firmware_fx.eq_word_laws = laws;
+            (fx.eq_mid_db, fx.eq_mid_freq_hz) = (-15.0, 8000.0);
+            (0..256)
+                .map(|n| {
+                    let x = 0.1 * (n as f32 * 0.4).sin();
+                    fx.process_amp_eq_comp(x, x, 1.0 / 48_000.0)[0]
+                })
+                .collect::<Vec<_>>()
+        };
+        assert_ne!(run(false), run(true));
+        let mut fx = chain(false);
+        assert!(fx.prepare_fw_eq());
+        fx.firmware_fx.eq_word_laws = true;
+        assert!(fx.prepare_fw_eq());
+        assert!(fx.fw_eq.as_ref().expect("eq stage").laws());
     }
 
     #[test]

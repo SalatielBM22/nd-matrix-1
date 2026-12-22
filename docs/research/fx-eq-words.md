@@ -10,7 +10,7 @@
 |---|---|---|
 | EQ routine (piano, synth) | the tone stack `0x1243F4` (module `0xC04438D8#2`): bass feed `A` and pole `a`, state variable mid band `B`, `C`, `D`, treble shelf `E`, `F`. Already ported and oracle verified; now wired (s3) | VERIFIED routine and words |
 | EQ gain law | **`0.25 dB` per count on the cut side to 5 digits**, not the `0.250858 dB` ladder; the boost side is smaller: 14.77 dB at +60 (s2) | VERIFIED (words and routine) |
-| Mid sweep | `B` (step) and `C` (damping) over the index; centre about `0.2 .. 6.8 kHz` at the firmware rate (s4); not the table `0x2f730c` | VERIFIED words, ASSUMED joint law |
+| Mid sweep | `B` (step) and `C` (damping) over the index; centre about `0.2 .. 6.8 kHz` at the firmware rate (s4); not the table `0x2f730c` | VERIFIED words; gain and joint law VERIFIED, opt-in (s9) |
 | Organ unit | writes the **same 13 + 11 word values** to its own context (`0xC02BB2C4#1`); the organ runs a byte copy of `0x1243F4` at PNO `0x1250CF` ([organ-amp-copies](organ-amp-copies.md)) | words and routine VERIFIED |
 | Synth unit | installs the 4-frame routine `0x124497` / `0x124E0B`; its words are the piano response at `2 F` (s8); words and rate not wired | VERIFIED words and install, open wiring |
 | Table `0x2f730c` (18 x 128 `f32`) | **not the Amp EQ**: no row equals a mid word series (s5); form is a 3-set bank of `A, B, A', B', C, C'` rows over a 128 step index, sender `0x1be108` copies words | VERIFIED (negative), role open |
@@ -30,7 +30,7 @@ The cut side is `0.25 dB` per count to five digits (`1 + F = 10^(c / 80)`), so `
 
 ## 3. Wiring
 
-`FirmwareFx::eq` (`fx/fw_eq.rs`, `fw_eq_tables.rs`, `amp_eq.rs`): treble, bass, mid gain (counts = dB / 0.25) and mid index (nearest `EQ_FREQ_HZ` step) fill the tone stack context; the routine runs in place on two frames, so the layer gains **2 frames of latency**. Words: treble and bass from `fw_map` (13 points, linear between), mid from `fw_eq_tables` (gain at the default frequency: `B`, `C`, `D`; frequency at gain 0: `B`, `C`). Context constants: `k = 0.99078`, `L = 1.0` (`ASSUMED`, the oracle golden context holds both). LP24 / HP24 keep the Mid knob as resonance, so the mid band is neutral there. Default off; `ALL` includes it; `render_hash` unchanged.
+`FirmwareFx::eq` (`fx/fw_eq.rs`, `fw_eq_tables.rs`, `amp_eq.rs`): treble, bass, mid gain (counts = dB / 0.25) and mid index (nearest `EQ_FREQ_HZ` step) fill the tone stack context; the routine runs in place on two frames, so the layer gains **2 frames of latency**. Words: treble and bass from `fw_map` (13 points, linear between), mid from `fw_eq_tables` (gain at the default frequency: `B`, `C`, `D`; frequency at gain 0: `B`, `C`). Context constants: `k = 0.99078`, `L = 1.0` (`ASSUMED`, the oracle golden context holds both). LP24 / HP24 keep the Mid knob as resonance, so the mid band is neutral there. Added opt-in (D36); on by default since D173 (`FirmwareFx::DEFAULT` is `ALL`).
 
 ## 4. Mid sweep: the firmware centre against the display table
 
@@ -48,7 +48,7 @@ Findings checked again against the code: the ARM writes the compressor words onl
 
 ## 7. Hardware comparison
 
-No clip in `.reference/` isolates an Amp EQ setting (the video presets use the EQ at or near default), so no end-to-end level or frequency check against hardware was possible; `tools/emu_vs_hw.py` has nothing to score. The switch therefore stays opt-in (D22).
+No clip in `.reference/` isolates an Amp EQ setting (the video presets use the EQ at or near default), so no end-to-end level or frequency check against hardware was possible; `tools/emu_vs_hw.py` has nothing to score. D173 turned the switch on by default from the program ranking, not from an EQ clip.
 
 ## 8. Two routines, unit installs and the live compare
 
@@ -97,16 +97,45 @@ The synth words are the piano response designed for `2 F = 86,804.69 Hz`, which 
 
 `--eq-unit-calls` (`FirmwareFx::eq_unit_calls`, off by default, D22) runs the 4-frame routine on the synth layer chains and the 2-frame routine elsewhere. It does not wire the synth words or the `2 F` rate.
 
+## 9. Word laws (full ARM capture)
+
+Added 2026-12-22. `tools/fx_eq_capture.py --units 4` (piano unit, v1.66) wrote 1,697 rows: treble, bass and mid at every count, the mid frequency at every index, and a 4 x 4 grid of mid gain by frequency.
+
+With `c` the knob count, `F0 = 10^(c/80) - 1` and the gain-0 mid words `Bf`, `Cf` of the frequency index:
+
+| Word | Boost or 0 (`c >= 0`) | Cut (`c < 0`, `Fb = 10^(-c/80) - 1`) |
+|---|---|---|
+| shelf gain `F`, `A` | `10^(c 63 / (64 80)) - 1` | `F0` |
+| treble pole `E`, `p = -E(0)` | `E(0)` | `-(p + k) / (1 + k)`, `k = Fb (1 + p) / 2` |
+| bass pole `a` | `a(0)` | `a(0) (1 + Fb) / (1 + Fb a(0) / 2)` |
+| mid `B` | `Bf` | `r Bf` |
+| mid `C` | `Cf` | `r Cf / G`, `G = 1 + F`, `r = 1 / sqrt(1 + Bf Cf (1/G - 1))` |
+| mid `D` | `F C` | `F C` |
+
+A cut is the inverse filter of the boost shape. The boost gain per count is `63 / 64` of the cut gain, which gives the -0.234 dB at +60 of s2.
+
+`python tools/fx_eq_law.py eq-capture.csv` compares the port's install words with the capture (worst relative difference):
+
+| Sweep | Default words (13-point tables, product form) | `--eq-word-laws` |
+|---|---|---|
+| treble, bass gain `F`, `A` | 13.3 % | 0.25 % |
+| mid gain at the default frequency | `B` 0.66 %, `C` 1.7 %, `D` 13.3 % | 0.26 % or less |
+| mid frequency at gain 0 | `B` 0.66 %, `C` 1.04 % | `B` 0.35 %, `C` 1.04 % |
+| gain x frequency grid | `B`, `C` 40 %, `D` 105 % | 0.14 % or less |
+| mid band response over that grid | **12.5 dB** | 0.02 dB |
+
+So the product form of mid gain and mid frequency is wrong for cuts, and for `D` on boosts. `--eq-word-laws` (`FirmwareFx::eq_word_laws`, `fx/fw_eq_words.rs`) takes the laws. It is off by default because it changes the default render (D22). Left: `Bf` and `Cf` are still interpolated between 12 table indices (no law found), and only the piano unit was captured.
+
 ## Implications
 
 - The routine matters on synth layers: the 2-frame routine is up to 17.8 dB off the synth unit where bass and mid are both cut (s8). A default flip of `--eq-unit-calls` is the owner's call.
 - TD-10: the EQ gain count to dB link is settled for the cut side (`0.25 dB`, VERIFIED words); keep `EQ_GAIN_DB_PER_COUNT`, do not switch to the ladder.
-- The Amp EQ of the piano and organ units has a verified implementation path (`FirmwareFx::eq`); the joint mid law is what remains (the organ layout is settled, [organ-amp-copies](organ-amp-copies.md)).
+- The Amp EQ of the piano and organ units has a verified implementation path (`FirmwareFx::eq`), and the word laws of s9 close the joint mid setting. The default still uses the old words: a flip of `--eq-word-laws` is the owner's call.
 - OQ21's table question splits: `0x2f730c` is a swept filter bank, not the EQ.
 
 ## Follow-ups
 
-1. Run `tools/fx_eq_capture.py` (every mid index, the joint gain by frequency grid, treble and bass at every count) and replace the interpolation and the product form in `fw_eq_tables.rs`; then re-measure the response against the engine EQ.
+1. Done (s9). Left: a law for `Bf`, `Cf` over the frequency index, or a full 128 step capture loaded at run time.
 2. The synth unit's rate (the organ's routine and word layout are settled, [organ-amp-copies](organ-amp-copies.md)).
 3. Find the consumer of `0x2f730c` rows (the `LP24` / `HP24` amp types are the candidate) and of `0x2ae5b4`.
 4. A hardware clip with a boosted mid or treble to score `FirmwareFx::eq`.
