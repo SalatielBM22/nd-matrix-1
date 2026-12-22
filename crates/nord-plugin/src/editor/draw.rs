@@ -134,12 +134,11 @@ impl EditorState {
             recorded_rev: 0,
             visuals_initialized: false,
         };
-        // What opened here is not the user's choice, so it is not written to the project.
-        st.recorded_rev = st.library.layout_rev();
         if let Some(path) = super::prefs::user_prefs_path() {
             super::prefs::restore(&mut st, path);
-            st.recorded_rev = st.library.layout_rev();
         }
+        // What opened here is not the user's choice, so it is not written to the project.
+        st.recorded_rev = st.library.layout_rev();
         st
     }
 }

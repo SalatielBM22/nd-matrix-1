@@ -35,9 +35,12 @@ fn update(path: &Path, edit: impl FnOnce(&mut ModernUiPrefs)) -> Result<ModernUi
     Ok(prefs)
 }
 
+/// Preset ids the merge had to change, as `(the writer's, the file's)`.
+pub type Renumbered = Vec<(String, String)>;
+
 /// Applies what changed from `old` to `new` to `file`, keeping what others wrote meanwhile:
-/// favorites and user presets merge entry by entry.
-fn merge(file: &mut ModernUiPrefs, old: &ModernUiPrefs, new: &ModernUiPrefs) {
+/// favorites and user presets merge entry by entry, and a preset id stays unique.
+fn merge(file: &mut ModernUiPrefs, old: &ModernUiPrefs, new: &ModernUiPrefs) -> Renumbered {
     macro_rules! take_changed {
         ($($field:ident),+) => {$(
             if old.$field != new.$field {
@@ -53,55 +56,65 @@ fn merge(file: &mut ModernUiPrefs, old: &ModernUiPrefs, new: &ModernUiPrefs) {
         auto_load_banks
     );
 
-    file.favorites
-        .retain(|f| new.favorites.contains(f) || !old.favorites.contains(f));
-    for f in &new.favorites {
-        if !old.favorites.contains(f) && !file.favorites.contains(f) {
-            file.favorites.push(f.clone());
-        }
-    }
-    file.favorites.sort();
-
     file.next_user_seq = file.next_user_seq.max(new.next_user_seq);
     for gone in &old.user_presets {
         if !new.user_presets.iter().any(|p| p.id == gone.id) {
             file.user_presets.retain(|p| p != gone);
         }
     }
+    let mut renumbered = Renumbered::new();
     // Newest first, as the app lists them.
     for preset in new.user_presets.iter().rev() {
         match old.user_presets.iter().find(|p| p.id == preset.id) {
             Some(before) if before == preset => {}
-            Some(before) => {
-                if let Some(slot) = file.user_presets.iter_mut().find(|p| *p == before) {
-                    *slot = preset.clone();
-                } else {
-                    file.user_presets.insert(0, preset.clone());
-                }
-            }
+            // Two edits of one preset: the later one wins.
+            Some(_) => match file.user_presets.iter_mut().find(|p| p.id == preset.id) {
+                Some(slot) => *slot = preset.clone(),
+                None => file.user_presets.insert(0, preset.clone()),
+            },
+            None if file.user_presets.contains(preset) => {}
             None => {
                 let mut added = preset.clone();
                 // Two instances number their presets alike.
                 if file.user_presets.iter().any(|p| p.id == added.id) {
                     added.id = format!("U:{:02}", file.next_user_seq);
                     file.next_user_seq += 1;
+                    renumbered.push((preset.id.clone(), added.id.clone()));
                 }
                 file.user_presets.insert(0, added);
             }
         }
     }
+
+    file.favorites
+        .retain(|f| new.favorites.contains(f) || !old.favorites.contains(f));
+    for f in &new.favorites {
+        if !old.favorites.contains(f) {
+            let f = renumbered
+                .iter()
+                .find(|(was, _)| was == f)
+                .map_or(f, |(_, now)| now);
+            if !file.favorites.contains(f) {
+                file.favorites.push(f.clone());
+            }
+        }
+    }
+    file.favorites.sort();
+    renumbered
 }
 
 /// Writes the plugin editor's preferences that differ between `old` and `new`, and returns the
-/// merged file.
+/// merged file with the preset ids it changed.
 ///
 /// The library path (`config.json`), the app's window and audio device are not touched.
 pub fn store_changes(
     path: &Path,
     old: &ModernUiPrefs,
     new: &ModernUiPrefs,
-) -> Result<ModernUiPrefs, String> {
-    update(path, |file| merge(file, old, new))
+) -> Result<(ModernUiPrefs, Renumbered), String> {
+    let mut renumbered = Renumbered::new();
+    let merged = update(path, |file| renumbered = merge(file, old, new))?;
+    Ok((merged, renumbered))
 }
 
 /// The saved plugin editor window size, if it is a usable one.
@@ -120,7 +133,7 @@ pub fn store_plugin_window(path: &Path, (w, h): (u32, u32)) -> Result<(), String
 /// what changed since it loaded `old`. A corrupt file is replaced.
 pub fn save_app_prefs(path: &Path, old: &ModernUiPrefs, new: ModernUiPrefs) -> Result<(), String> {
     let merged = update(path, |file| {
-        merge(file, old, &new);
+        let _ = merge(file, old, &new);
         file.window_size = new.window_size;
         file.window_pos = new.window_pos;
         file.firmware_path = new.firmware_path.clone();
@@ -207,7 +220,7 @@ mod tests {
         };
         let first = writer("One", "A:11");
         store_changes(&path, &start, &first).unwrap();
-        let merged = store_changes(&path, &start, &writer("Two", "A:12")).unwrap();
+        let (merged, _) = store_changes(&path, &start, &writer("Two", "A:12")).unwrap();
         assert_eq!(merged.favorites, vec!["A:11", "A:12"]);
         assert_eq!(merged.user_presets.len(), 2);
         assert_ne!(merged.user_presets[0].id, merged.user_presets[1].id);
@@ -217,9 +230,40 @@ mod tests {
         assert_eq!(load_from(&path).unwrap().user_presets.len(), 2);
 
         // Removing is still a removal.
-        let removed = store_changes(&path, &first, &start).unwrap();
+        let (removed, _) = store_changes(&path, &first, &start).unwrap();
         assert_eq!(removed.favorites, vec!["A:12"]);
         assert_eq!(removed.user_presets.len(), 1);
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn colliding_and_conflicting_presets_keep_one_of_each_id() {
+        let path = temp("collide");
+        let start = snapshot(&ModernUiState::new(true), None);
+        let writer = |name: &str| {
+            let mut s = ModernUiState::new(true);
+            s.save_name = name.into();
+            let id = s.save_new_user_preset([8; 9], 0.5, 0.2);
+            s.toggle_favorite(&id);
+            snapshot(&s, None)
+        };
+        store_changes(&path, &start, &writer("One")).unwrap();
+        let (merged, renumbered) = store_changes(&path, &start, &writer("Two")).unwrap();
+        assert_eq!(renumbered, vec![("U:01".into(), "U:02".into())]);
+        assert_eq!(merged.favorites, vec!["U:01", "U:02"], "the star follows");
+
+        // Both edit U:01 from the same starting point: one preset remains, the later edit.
+        let base = writer("One");
+        let edit = |name: &str| {
+            let mut new = base.clone();
+            new.user_presets[0].category = name.into();
+            new
+        };
+        store_changes(&path, &base, &edit("first")).unwrap();
+        let (merged, _) = store_changes(&path, &base, &edit("second")).unwrap();
+        let mut ids: Vec<&str> = merged.user_presets.iter().map(|p| p.id.as_str()).collect();
+        ids.sort_unstable();
+        assert_eq!(ids, ["U:01", "U:02"]);
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
 }
