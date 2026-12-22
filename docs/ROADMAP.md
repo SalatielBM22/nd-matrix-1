@@ -161,7 +161,7 @@ The ticks below mean the model exists and is tested. Which parts match the firmw
   - [x] **Bottom 88-Key Interactive Keybed:** Triple-sensor velocity click/drag, 3 red Split-Point LEDs with visual crossfade shading, and live MIDI note-on highlights
 - [x] Update `.github/workflows/ci.yml` and `.github/workflows/release.yml` to build and package Standalone executables + `.clap` + `.vst3` bundles for Windows, Linux, and macOS (`crates/xtask` `nih_plug_xtask`)
 - [x] Release pipeline hardened and dry-runnable: `tools/release_package.py` / `release_verify.py`, tag-vs-`Cargo.toml` check, per-OS install README, SHA256 files, no repeated test suite ([RELEASING.md](RELEASING.md))
-- [ ] First tagged release published (`v0.1.0`); needs a maintainer-run dry run, then the tag
+- [x] First tagged release published (planned as `v0.1.0`; releases up to `v0.1.15` are published on GitHub, latest 2026-12-22)
 
 ---
 
@@ -378,7 +378,7 @@ The ticks below mean the model exists and is tested. Which parts match the firmw
 - [x] Piano velocity law: `X` is traced from the real firmware MIDI path (table lookup, 79 of 79; [piano-sound-load](research/piano-sound-load.md) s6 to s8) and the whole chain is the engine default for `.npno` sounds (D23); `VelocityTouch` power laws only serve sounds without a level model ([piano-velocity-pitch-status](research/piano-velocity-pitch-status.md))
 - [ ] Edge handling of the sample stream and the step limit of one decoded sample per frame
 - [x] Piano extra voices and the damper-down voice list (D123, [piano-extra-voices](research/piano-extra-voices.md)): the extra voice of classes 1, 2, 3, 5, 6 was already played by default (D23; the coverage row was stale and now reads `played`); the stroke kind byte is the selector's list index (0 normal, 1 damper-down, 2 key-up); the firmware runs the same level calls with the pedal down on all 38 factory sounds, so pedal-down notes take the firmware list (`--firmware-piano-pedal-voices`, `piano/pedal_voices.rs`, `tools/arm_piano_pedal.py`); default since D262 (issue #679: the legacy path was 6.0 to 6.5 dB quieter; `--legacy-piano-pedal-voices` opts out); `render_hash` unchanged. Key-up and release under the pedal (D263, [piano-pedal-keyup](research/piano-pedal-keyup.md), `tools/arm_piano_keyup.py`): plain, lift-first and note-off-under-pedal match the engine; a re-strike under the pedal keeps the held pair (opt-in `--firmware-piano-pedal-restrike`); the pedal-lift key-up placement is observed since the harness wait fix (`--skip-spin`, [piano-pedal-keyup](research/piano-pedal-keyup.md) s3b): both pairs released, one key-up; the re-strike hold is the default (D282, `--legacy-piano-pedal-restrike` opts out). CC64 value law (0 / 64 / 127) and the soft pedal law (velocity - 15 plus residual) measured on the ARM and made the engine defaults (D279, [pedals-firmware](research/pedals-firmware.md); `--legacy-pedal-cc64`, `--legacy-piano-soft-pedal` opt out).
-- [ ] Proposed 2026-11-15: Touch default flip under D22 (program file bits)
+- [x] Touch default flip under D22 (program file bits): default since D165, `--legacy-piano-touch` opts out
 
 ### 7b.6 Synth
 

@@ -18,7 +18,7 @@ Every control of the modern GUI either reaches the host or is listed UI-only wit
 - [x] FX, Transpose, Scene II, Split, Scanner mapped
 - [x] FX tab slot fixed, host read-back uses it
 - [x] Render test: Delay, Drive/EQ, Reverb change Piano A audio
-- [ ] Per-layer FX bypass (needs host param + engine flag)
+- [x] Per-layer FX bypass (needs host param + engine flag)
 - [ ] Host params for Synth Octave and osc-env attack/decay
 
 ## Out of Scope

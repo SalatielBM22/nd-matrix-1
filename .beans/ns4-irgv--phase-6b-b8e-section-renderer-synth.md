@@ -24,7 +24,7 @@ Every Nord Stage 4 front-panel control from the manual exists in the emulator wi
 ## Acceptance Criteria
 - [x] Every inventory control in the section has a layout rect, renderer and binding (standalone GUI; 73/73 ids painted, 9 dimmed with a tooltip naming the missing feature)
 - [ ] Golden image for the section
-- [ ] No overlaps; controls inside section bounds
+- [x] No overlaps; controls inside section bounds
 
 ## Out of Scope
 - Redistributing Clavia photos, manuals or firmware; `.reference/` stays git-ignored

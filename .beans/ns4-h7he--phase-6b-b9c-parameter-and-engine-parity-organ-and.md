@@ -20,8 +20,8 @@ Every Nord Stage 4 front-panel control from the manual exists in the emulator wi
 
 ## Acceptance Criteria
 - [ ] Missing engine state and host params added (additive IDs only, nested params_*.rs files)
-- [ ] Real-time rules hold (no allocation/locks in process_block)
-- [ ] Unit tests per new parameter; specs updated
+- [x] Real-time rules hold (no allocation/locks in process_block)
+- [x] Unit tests per new parameter; specs updated
 
 ## Out of Scope
 - Redistributing Clavia photos, manuals or firmware; `.reference/` stays git-ignored

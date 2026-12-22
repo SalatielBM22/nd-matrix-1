@@ -13,10 +13,10 @@ parent: ns4-trkb
 Manual p.50-51: feedback effects ENS/VIBE/CHOR = Mod 2 counterparts (CHOR variation = vintage pedal, lush stereo widening); FLAM = ping-pong with 20/40 ms L/R offset; SPACE = diffusion 50/100% wet. Our delay has one modulated-feedback mode. Hardware Jazz Guitar II width 0.96 vs emulator 0.16 (docs/research/hardware-audio-reference-fx.md).
 
 ## Acceptance Criteria
-- [ ] Stereo decorrelating chorus in the delay feedback path (CHOR/VIBE/ENS)
-- [ ] FLAM and SPACE implemented per manual
+- [x] Stereo decorrelating chorus in the delay feedback path (CHOR/VIBE/ENS)
+- [x] FLAM and SPACE implemented per manual
 - [ ] Band-wise width vs hardware clip improves (coherence at 1-2 kHz)
-- [ ] Constants tagged per provenance rule
+- [x] Constants tagged per provenance rule
 
 ## Out of Scope
 Exact SHARC algorithms (not in the firmware image).
