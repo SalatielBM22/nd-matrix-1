@@ -1,6 +1,6 @@
 # Layers and FX racks on several cores
 
-Issues #691 and #654. Code: `crates/nord-core/src/fx_pool/`, `crates/nord-core/src/engine/block.rs`, `crates/nord-core/src/engine/generate/`. Decision: [D1103](../decisions/D1103-the-fx-jobs-of-a-block-can-run-on-worker-threads-off-by.md).
+Issues #691 and #654. Code: `crates/nord-core/src/fx_pool/`, `crates/nord-core/src/engine/block.rs`, `crates/nord-core/src/engine/generate/`. Decision: [D1103](../decisions/D1103-the-fx-jobs-of-a-block-can-run-on-worker-threads-off-by.md), [D1201](../decisions/D1201-the-layers-of-a-block-are-generated-in-parallel.md).
 
 ## What runs where
 
