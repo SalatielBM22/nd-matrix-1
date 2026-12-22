@@ -6,7 +6,6 @@
 //! array entries `<prefix>_<id>_<n>` (1-based), so resolving is a suffix match on the param map.
 
 use crate::params::Stage4Params;
-use crate::program_hold::group_of;
 use nih_plug::prelude::{ParamPtr, Params};
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -59,11 +58,11 @@ impl ParamIndex {
         self
     }
 
-    /// Arms the hold group of `id` after an editor write
-    /// ([`ProgramHold::arm_written`](crate::program_hold::ProgramHold)).
+    /// The host drives `id` from now on
+    /// ([`ProgramHold::arm_param`](crate::program_hold::ProgramHold)).
     pub fn arm(&self, id: &str) {
-        if let (Some(params), Some(group)) = (&self.hold, group_of(id)) {
-            params.program_hold.arm_written(id, group);
+        if let Some(params) = &self.hold {
+            params.program_hold.arm_param(id);
         }
     }
 
@@ -76,8 +75,7 @@ impl ParamIndex {
     /// panel keeps the program's values there until the host moves the group (D218).
     pub fn shown(&self, id: &str) -> Option<f32> {
         if let Some(params) = &self.hold {
-            let owned =
-                group_of(id).is_some_and(|g| params.program_hold.owned_by_program_param(id, g));
+            let owned = self.ptr(id).is_some_and(|p| !params.program_hold.drives(p));
             if owned {
                 return None;
             }

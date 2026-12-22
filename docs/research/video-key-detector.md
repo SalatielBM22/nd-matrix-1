@@ -383,6 +383,143 @@ The one check that uses no picture is Transkun, and it works only on the piano w
 
 **Other limits.** One labeller, one pass; one player, one keyboard model, overhead view only; the windows were picked where the key backs could be read; the key rows and band of each video were read by eye (+-10 px).
 
+### 10.8 One held-out score on an untouched video (EMPIRICAL labels, VERIFIED rescoring)
+
+Checked: 2026-12-22. Sources: the owner's local clip `OWQHkuJNDQ4` under `.reference/DSoundman-course/` (same view and frame format; untrusted data), [data/key_truth_ds_heldout.json](data/key_truth_ds_heldout.json) (not the set of s9), [data/key_geometry_ds_heldout.json](data/key_geometry_ds_heldout.json), `data/key_ds/h_*.json`, [data/key_ds_heldout_results.json](data/key_ds_heldout_results.json). Bean `ns4-pgza`.
+
+Question: what do the detectors of 10.3 score on a video that nothing was developed on?
+
+**Answer.** `combined_all` scores F1 0.769 (precision 0.826, recall 0.720; 90 of 125 notes in 109 events). Transkun alone scores 0.786. The material is mostly piano layered with a pad, with 12 synth notes and no organ.
+
+```powershell
+.reference/mediapipe-trial/venv/Scripts/python.exe -I tools/key_ds_heldout.py dump
+```
+
+```powershell
+uv run python -I tools/key_ds_heldout.py extract
+```
+
+```powershell
+uv run python -I tools/key_ds_heldout.py report --json out.json
+```
+
+`dump` and `extract` need the clip; `report` reads committed data only (`test_report_reproduces_the_committed_heldout_results`).
+
+**Protocol.**
+
+1. Labels were read as in 10.1 (time slices of the key backs, checked against frame crops), from the picture only; the audio was not played. Truth and geometry were committed before any detector or transcriber ran or its output for this video was opened. SHA-256 of the truth file (LF line ends): `68067f83876125c6e33286930f3aee2434f825a6839c1b1d386b1672387088b0`. Neither file was edited afterwards.
+2. No threshold, feature or rule was changed. The combiner is trained, thresholded and lag-corrected on the 9 windows of the four videos of 10.1 only (`test_heldout_combiner_is_trained_without_the_heldout_video`).
+3. Transkun events are the earlier whole-file stream [data/piano_events_OWQHkuJNDQ4.json](data/piano_events_OWQHkuJNDQ4.json) (`tools/transcribe_clip.py`, Transkun 2.0).
+4. `midi_range` is 38 to 88, the keys in frame. 8 `ignore` boxes.
+
+| Window | Span (s) | Notes | Below C4 | Black keys | Program on the screen |
+|---|---|---|---|---|---|
+| `h_a` | 382.4 to 394.95 | 64 | 25 | 1 | EP2 Ideal Timbre + Orchestra Pad (layered) |
+| `h_b` | 455.3 to 465.0 | 29 | 13 | 1 | Room Felt Upright + Orchestra Pad (layered) |
+| `h_c` | 551.6 to 554.7 | 5 | 0 | 0 | Cinematic Sine Pad (synth) |
+| `h_d` | 581.8 to 583.35 | 7 | 4 | 0 | Cinematic Sine Pad (synth) |
+| `h_e` | 587.55 to 590.1 | 8 | 6 | 4 | Room Felt Upright + Cinematic Sine Pad (layered) |
+| `h_f` | 592.1 to 596.0 | 12 | 7 | 4 | Room Felt Upright + Cinematic Sine Pad (layered) |
+
+85 of the 125 notes start within 50 ms of another; 1 is `medium`.
+
+**Results, exact pitch (tol 0), 125 notes.** Intervals as in 10.2; the F1 bootstrap has only 6 windows, one of them with half the notes.
+
+| Detector | events | right | Precision (95 %) | Recall (95 %) | F1 (95 %) | F1 at +-1 |
+|---|---|---|---|---|---|---|
+| `audio` | 195 | 32 | 0.164 (0.119 to 0.222) | 0.256 (0.188 to 0.339) | 0.200 (0.144 to 0.340) | 0.206 |
+| `shipped` | 195 | 32 | 0.164 (0.119 to 0.222) | 0.256 (0.188 to 0.339) | 0.200 (0.144 to 0.340) | 0.206 |
+| `shipped_geo` | 195 | 32 | 0.164 (0.119 to 0.222) | 0.256 (0.188 to 0.339) | 0.200 (0.144 to 0.340) | 0.206 |
+| `audio_hands` | 108 | 25 | 0.231 (0.162 to 0.319) | 0.200 (0.139 to 0.279) | 0.215 (0.108 to 0.423) | 0.223 |
+| `audio_hands_preset` | 61 | 13 | 0.213 (0.129 to 0.331) | 0.104 (0.062 to 0.170) | 0.140 (0.029 to 0.234) | 0.140 |
+| `transkun` | 99 | 88 | 0.889 (0.812 to 0.937) | 0.704 (0.619 to 0.777) | 0.786 (0.613 to 0.888) | 0.786 |
+| `transkun_hands` | 74 | 65 | 0.878 (0.785 to 0.935) | 0.520 (0.433 to 0.606) | 0.653 (0.478 to 0.878) | 0.653 |
+| `edge` | 226 | 116 | 0.513 (0.448 to 0.578) | 0.928 (0.869 to 0.962) | 0.661 (0.592 to 0.689) | 0.661 |
+| `combined_all` | 109 | 90 | 0.826 (0.744 to 0.885) | 0.720 (0.636 to 0.791) | 0.769 (0.711 to 0.836) | 0.778 |
+| `combined_no_edge` | 106 | 66 | 0.623 (0.528 to 0.709) | 0.528 (0.441 to 0.613) | 0.571 (0.488 to 0.763) | 0.571 |
+| `combined_picture_only` | 75 | 62 | 0.827 (0.726 to 0.896) | 0.496 (0.410 to 0.582) | 0.620 (0.486 to 0.827) | 0.630 |
+
+By program:
+
+| Detector | layered, 113 notes (P / R / F1) | synth, 12 notes (right of events, F1) |
+|---|---|---|
+| `audio` (and both `shipped` rows) | 0.141 / 0.221 / 0.172 | 7 of 18, 0.467 |
+| `audio_hands` | 0.196 / 0.159 / 0.176 | 7 of 16, 0.500 |
+| `transkun` | 0.896 / 0.761 / 0.823 | 2 of 3, 0.267 |
+| `edge` | 0.510 / 0.929 / 0.658 | 11 of 20, 0.688 |
+| `combined_all` | 0.810 / 0.717 / 0.761 | 9 of 9, 0.857 |
+| `combined_no_edge` | 0.579 / 0.487 / 0.529 | 11 of 11, 0.957 |
+| `combined_picture_only` | 0.800 / 0.460 / 0.584 | 10 of 10, 0.909 |
+
+**Reading.**
+
+- The combiner and `edge` hold up on an unseen video. `edge` finds 116 of 125 notes (0.836 on the set of 10.4), and without its features the combiner drops from 0.769 to 0.571.
+- The combiner does not beat Transkun here (0.769 against 0.786, intervals overlap). On the synth passages Transkun hears 2 of 12; 12 notes of one patch are too few to rank the picture rows against each other.
+- Organ, where the combiner gained most in 10.4, is **not tested**: no organ passage was found in this video.
+- `shipped` and `shipped_geo` confirm every audio event inside the labelled range, so their rows equal `audio`. A one-off count of `key_eval.fingertip_frames` at 4 fps over the six windows gives a median 69 keys per frame marked as skin with the default crop and 48 with this video's keys, because the warm-lit white keys pass the skin test (10.9).
+- Causes (10.5) for Transkun with the fingertip rule: 65 hit, 37 missed by audio, 21 rejected by the video, 2 lost to geometry.
+
+**Onset tolerance (computed after the score, changes nothing).** Transkun on this file is early by a median 0.039 s against the labels; on the set of 10.4 it was late by 0.04 s, so the audio-to-picture offset differs between files. At 0.15 s and 0.2 s tolerance F1 is 0.795 and 0.804 for `transkun`, 0.773 and 0.782 for `combined_all`, 0.326 and 0.369 for `audio_hands`; `edge` does not move. The order of the first two does not change.
+
+**Limits.**
+
+- One video, one player, one keyboard, 125 notes; windows picked where the key backs could be read.
+- One labeller, one pass, who knew the `edge` cue and read the same one, so the shared-cue caveats of 10.7 apply unchanged.
+- The picture-free check is weaker than in 10.7: on the layered windows Transkun hears 86 of 113 labels (132 of 136 on the piano programs there), and 18 of its 104 events match no label (4 of them also in `edge`). Whether the pad hides notes from Transkun or the labels are wrong there is not resolved; 21 of the 27 unheard labels are in `h_a`.
+- The detectors use the black-key fit of 10.1 (`x_c_m1` -2999.0, `wk` 134.18). Key names were read against the visible gaps between white keys, which sit about 0.26 white key left of that fit's boundaries at the key backs.
+
+### 10.9 Why the shipped skin mask marks most keys (EMPIRICAL geometry, measured 4 fps)
+
+Checked: 2026-12-22. Sources: `key_vision.skin_mask` and `fingertips`, the seven local clips that have truth files under `.reference/` (untrusted data, read with `uv run python -I`), [data/key_truth.json](data/key_truth.json), [data/key_truth_heldout.json](data/key_truth_heldout.json), [data/key_truth_v2.json](data/key_truth_v2.json), [data/key_truth_ds_heldout.json](data/key_truth_ds_heldout.json), the two `key_geometry_ds*.json` files. No truth file was edited. Bean `ns4-fe16`.
+
+Question: why does the `shipped` rule confirm every event on `OWQHkuJNDQ4`, and does it on the other clips?
+
+**Cause.** Three things add up.
+
+1. **Warm-lit white keys pass the skin test.** The rule is six absolute RGB limits (`r>110`, `r>g+12`, `g>b-5`, `25<r-b<140`, `g>55`). The median white-key front of `OWQHkuJNDQ4` is (228, 208, 183): `r-g` 17 and `r-b` 43, inside every limit. 99.4 % of the white-key front passes. On neutral-lit keys `r-g` is 1 to 5 and nearly nothing passes.
+2. **`fingertips` turns a flat mask into a row of fingers.** Every local minimum of the mask's top edge is a tip, and a flat edge is a minimum everywhere, so there is one tip per `min_gap_px` = 10 px. On `OWQHkuJNDQ4` that is a median of 155 tips per frame with the default crop (139 with its own geometry), and each tip marks the key under it.
+3. **The default crop is off the keyboard on the DSoundman clips.** It spans rows 1685 to 2117 of 2160 and was set on `_zksT69H30c`. The DSoundman keys end at row 1616 (`SuilmCpKeps`), 1724 (`zhdWGoWux1w`), 1776 (`9OQdETpuIE8`), 1950 (`hR31DQrxfT4`) and 2014 (`OWQHkuJNDQ4`), so the crop holds only the front of the keys, or none, and then what lies below them.
+
+**Per clip.** White-key front: median of the per-pixel median frame (hands average out), lower part of the keys, brightest 70 %. Keys marked: median per frame, default crop and keys / this video's geometry. Confirmed: share of the in-window audio events the rule confirms, same two.
+
+| Clip | white-key front RGB | `r-g` | `r-b` | passes the skin test | keys marked | confirmed |
+|---|---|---|---|---|---|---|
+| `OWQHkuJNDQ4` | 228, 208, 183 | 17 | 43 | 99.4 % | 69 / 48 | 195 of 195 / 195 of 195 |
+| `hR31DQrxfT4` | 225, 210, 185 | 13 | 40 | 85 % | 43 / 33 | 221 of 221 / 221 of 221 |
+| `SuilmCpKeps` | 210, 195, 178 | 12 | 32 | 42 % | 19 / 37 | 0 of 158 / 102 of 158 |
+| `9OQdETpuIE8` | 226, 218, 194 | 10 | 31 | 31 % | 31 / 19 | 97 of 111 / 92 of 111 |
+| `_zksT69H30c` | 240, 237, 232 | 4 | 8 | 2.5 % | 10 / 10 | 7 of 13 / 9 of 13 |
+| `zhdWGoWux1w` | 244, 238, 238 | 5 | 6 | 0 % | 19 / 7 | 130 of 206 / 74 of 206 |
+| `z0UQuhlwkWI` | 202, 200, 195 | 1 | 6 | 0 % | 7 / 6 | 115 of 164 / 119 of 164 |
+
+So the same failure happens on `hR31DQrxfT4` (every event confirmed), and to a lesser degree on `9OQdETpuIE8` and `SuilmCpKeps`. `zhdWGoWux1w` is affected only by the default crop. Fingertips sampled from the MediaPipe landmarks read `r-g` with a median of 22 (`9OQdETpuIE8`, 149 noisy samples) to 86 (`hR31DQrxfT4`), and a 10th percentile of 28 to 61 outside that clip.
+
+**Would a tighter colour limit fix it?** `r-g > T` added to the rule, this video's geometry, all seven clips, 574 notes, exact pitch:
+
+| Rule | events | right | P | R | F1 | keys marked, `OWQHkuJNDQ4` / `hR31DQrxfT4` |
+|---|---|---|---|---|---|---|
+| shipped (`T` = 12) | 812 | 149 | 0.183 | 0.260 | 0.215 | 48 / 33 |
+| `T` = 20 | 523 | 133 | 0.254 | 0.232 | 0.242 | 17 / 10 |
+| `T` = 25 | 457 | 120 | 0.263 | 0.209 | 0.233 | 12 / 8 |
+| `T` = 30 | 433 | 114 | 0.263 | 0.199 | 0.226 | 11 / 7 |
+
+With the default crop, the path `video_ref.py notes` takes, F1 goes 0.212 (shipped), 0.215, 0.222, 0.211. Also tried: scaling the frame so its bright pixels are neutral, and keeping only pixels that differ from the median frame. Both lower pooled recall at least as much as `T` = 30.
+
+**Decision: the colour rule stays.**
+
+- `T` would be picked on the truth clips themselves, both held-out videos included, so no independent score of the change exists.
+- It loses right notes: 16 of 149 at `T` = 20, 13 of 37 on `hR31DQrxfT4`.
+- A clean mask does not make the rule a good check: on `OWQHkuJNDQ4`, `T` 20 to 35 brings the keys marked down to 10 to 17 and precision only moves from 0.164 to between 0.198 and 0.207 (this video's geometry).
+- The `shipped` rows of 10.4 and 10.8 would stop matching the code.
+
+**Change made.** `detect_played_notes` now reports `video_check` (`keys_marked_median`, `over_marked`) and `video_ref.py notes` warns when the median frame marks more than 10 keys, one per finger ([key_vision.py](../../tools/key_vision.py) `mask_check`). `confirmed` is computed as before. On the real clip, window `h_a` warns (71 keys, 117 of 117 events confirmed); `_zksT69H30c` at 1652 s does not (60 of 145).
+
+**Limits of the warning.**
+
+- `over_marked` false is not a pass: the rule's precision is 0.158 on the set of 10.4.
+- Per window (default crop) the 6 `OWQHkuJNDQ4` windows read 61 to 71. Two neutral-lit `z0UQuhlwkWI` windows also warn (13 and 11 keys, default crop); the other 5 there read 3 to 8, and `_zksT69H30c` reads exactly 10.
+- A two-player duet would warn.
+
 ### Implications
 
 - For a hardware clip with an organ or synth program, audio events cannot name the keys; a picture-based proposal is needed. For a piano program, use Transkun.
@@ -391,7 +528,8 @@ The one check that uses no picture is Transkun, and it works only on the piano w
 
 ### Follow-ups
 
-- Label a fifth video before any further tuning, and score it once: it is the clean test this set lacks.
+- The fifth-video test is done (10.8). It has no organ: score an untouched organ passage before relying on the organ gain.
+- The `shipped` skin mask marks most keys on warm-lit clips and `notes` now warns (10.9). A working fingertip source there is the hand-landmark one (`hands30`), not a new colour limit.
 - A second labeller (or agy with the s5 protocol, owner's OK needed) for a sample of windows, without the key-back cue.
 - Fit the geometry automatically when the keyboard ends are out of frame.
 - Choose per program class: Transkun for piano, picture proposals for organ and synth.

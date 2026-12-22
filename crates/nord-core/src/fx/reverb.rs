@@ -15,6 +15,15 @@ impl LayerFxChain {
         if rv.rvb_type() != rvb_type.min(1) {
             rv.set_type(rvb_type);
         }
+        // Opt-in `spring_color`: the colour words of the type; off, the instance stays Normal.
+        let color = if self.firmware_fx.spring_color {
+            Self::fw_multi_color(self.reverb_color)
+        } else {
+            0
+        };
+        if rv.color() != color {
+            rv.set_color(color);
+        }
         let settle = rv.is_fresh();
         rv.set_amount(ui, settle);
         match &mut self.fw_rate_match_rvb {

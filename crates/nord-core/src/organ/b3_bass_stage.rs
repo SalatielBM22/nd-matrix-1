@@ -21,6 +21,7 @@ use super::b3_bass_fw::{from_env, BassImage, Machine, B3_INSTALL_DELTA};
 use super::b3_bass_gen::GenWeights;
 use super::b3_bass_voice::{word_addr, VoiceTable, SLOTS};
 use super::b3_fw_keys::B3Keys;
+use super::b3_perc_fw::for_each_perc_word;
 use super::farfisa_wheels::DSP_FRAME_RATE;
 use super::{OrganLayer, OrganModel, ToneWheelSource};
 
@@ -34,6 +35,13 @@ const GEN_ADDR: u32 = 0x9_5122;
 const G_ADDR: u32 = 0xB_44C9;
 /// Generator weight wheels `36..=114`.
 const GEN_NOTES: std::ops::RangeInclusive<usize> = 36..=114;
+/// Percussion gate `DM 0xB44C2` of the B3 processor: the envelope recharges while it is positive.
+/// VERIFIED: the ARM writes 0 while keys are held and this word after the last key-up (D465).
+const GATE_ADDR: u32 = 0xB_44C2;
+const GATE_RELEASED: u32 = 0x3400_0000;
+/// Percussion envelope `DM 0xB44B4`; its charge law has a fixed point above 1 and clamps there
+/// (VERIFIED, `b3_bass_fw::perc_env_oracle`).
+const ENV_ADDR: u32 = 0xB_44B4;
 /// ASSUMED: calls to keep running after the last key-up (about 0.46 s) before the stage idles.
 const RING_DOWN_CALLS: u32 = 10_000;
 
@@ -59,8 +67,10 @@ pub(super) struct B3BassStage {
     pub(super) tables: B3Keys,
     /// The stage runs the B3 processor `0x121E2B`, not the Bass.
     pub(super) is_b3: bool,
-    /// Percussion on the 3rd harmonic (Bass tables only).
+    /// Percussion on the 3rd harmonic.
     third: bool,
+    /// B3 percussion `(enabled, fast, soft)` written into the coefficient block.
+    percussion: (bool, bool, bool),
     /// Transposed key registered by `note_on` of each note (`-1` = none).
     keys: [i16; 128],
     /// Key-downs since the last idle period (selects the voice slot).
@@ -90,6 +100,7 @@ impl B3BassStage {
             tables: B3Keys::new_bass(),
             is_b3: false,
             third: false,
+            percussion: (false, false, false),
             keys: [-1; 128],
             presses: 0,
             cooldown: 0,
@@ -133,11 +144,28 @@ impl B3BassStage {
         m.wr_f(G_ADDR, self.tables.g());
     }
 
+    /// Percussion settings of the B3 processor: the coefficient block the ARM sends for them
+    /// ([`for_each_perc_word`]). Off is level 0 and dry gain 1.0, which the installed image holds.
+    pub(super) fn set_percussion(&mut self, enabled: bool, fast: bool, soft: bool) {
+        let next = (enabled, enabled && fast, enabled && soft);
+        if !self.is_b3 || next == self.percussion {
+            return;
+        }
+        self.percussion = next;
+        if enabled {
+            let machine = &mut self.machine;
+            for_each_perc_word(true, fast, soft, |word, value| machine.wr(word, value));
+        } else {
+            for (word, value) in [(0xB_44BE, 0), (0xB_44C0, 1.0f32.to_bits()), (0xB_44EB, 0)] {
+                self.machine.wr(word, value);
+            }
+        }
+    }
+
     /// Drawbar levels and percussion harmonic of the key tables; held keys are replayed into the
     /// machine at once (a move or the first render after a key-down must reach the DM words).
-    /// The B3 processor reads no percussion weight, so its table has the 2nd harmonic only.
     pub(super) fn set_registration(&mut self, d: &[u8; 9], third: bool) {
-        self.third = third && !self.is_b3;
+        self.third = third;
         if self.tables.set_registration(d, self.third) {
             self.push_state();
         }
@@ -149,10 +177,21 @@ impl B3BassStage {
         &self.machine
     }
 
+    /// The firmware machine, writable (oracle tests).
+    #[cfg(test)]
+    pub(super) fn machine_mut(&mut self) -> &mut Machine {
+        &mut self.machine
+    }
+
     /// Key-down of `note` at the transposed `key`.
     pub(super) fn note_on(&mut self, note: usize, key: i32) {
         if !(MIN_KEY..=MAX_KEY).contains(&key) || self.keys[note] >= 0 {
             return;
+        }
+        // The instrument's processor runs all the time, so between keys the envelope is charged.
+        // An idle stage does not run: start such a key-down from the full envelope.
+        if self.is_b3 && self.cooldown == 0 {
+            self.machine.wr_f(ENV_ADDR, 1.0);
         }
         if !self.keys.iter().any(|&k| k >= 0) {
             self.presses = 0;
@@ -168,6 +207,9 @@ impl B3BassStage {
         }
         self.presses += 1;
         self.push_state();
+        if self.is_b3 {
+            self.machine.wr(GATE_ADDR, 0);
+        }
         self.cooldown = u32::MAX;
     }
 
@@ -182,6 +224,9 @@ impl B3BassStage {
         self.gen.key_up(key as usize);
         self.push_state();
         if !self.keys.iter().any(|&k| k >= 0) {
+            if self.is_b3 {
+                self.machine.wr(GATE_ADDR, GATE_RELEASED);
+            }
             self.cooldown = RING_DOWN_CALLS;
         }
     }

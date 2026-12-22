@@ -4,8 +4,8 @@
 //! position through the pointer `c[-29]`: `g = f(imul([c[-29]], c[-28]) + c[-18])`. Free run
 //! points `c[-29]` at its own phase word `c[-31]` with `c[-28] = 1`. With `kFx1ClkEnable` = 1 the
 //! ARM handler of `kFx1RateClkDiv` rewrites **both**: `c[-29]` becomes the address `0xC0C70` (a
-//! word of the FX core 1 pass, copied every pass from `DM(0xC0230)`, the head of the SMP serial
-//! frame buffer) and `c[-28]` becomes `N(v)`. The own phase, its increment `c[-32]` and the
+//! word of the FX core 1 pass, copied every pass from `DM(0xC0230)`, a word of the FX receive
+//! DMA strip) and `c[-28]` becomes `N(v)`. The own phase, its increment `c[-32]` and the
 //! counter `c[-0x15]` then no longer reach the output: the gain is a function of the clock word
 //! times `N`, so the duck repeats `N` times per wrap of the clock word. The word is filled on the
 //! DSP side (DMA), not by an ARM message: the ARM never writes it (boot log, harness).
@@ -27,9 +27,12 @@
 //! `docs/research/data/pump-clock-arm-words.csv`, checked by [`arm_increment`] and the test
 //! `the_arm_word_follows_the_law_at_five_tempos`; the routine step `R1 >> 8` per pass = LLE run of
 //! the PNO core 1 image (`sharc-live`, 12,988 per pass at 126 BPM, `tools/arm_pump_clock.py live`).
-//! EMPIRICAL: that this word is the one the FX core copies from `DM(0xC0230)` (the DMA between the
-//! two chips is not decoded; the numbers agree: A:25 `N` = 32 gives 2.10 Hz at 126 BPM against the
-//! 2.098 Hz of the one hardware clip). Zero point: the accumulator starts at 0 with the DSP and is
+//! VERIFIED (D353, `docs/research/oq36-pno-fx-transfer.md`): this word is the one the FX core
+//! copies from `DM(0xC0230)` (PNO core 1 to PNO core 2 transmit buffer to the FX receive DMA, DMA
+//! descriptors and live ping-pong); A:25 `N` = 32 gives 2.10 Hz at 126 BPM against the 2.098 Hz of
+//! the one hardware clip. VERIFIED (D366, `tools/fx_pump_clock_oracle.py`): the duck rate of the
+//! routine in the FX chip oracle equals `bpm / 60 * N / 32` within 0.02 % at five tempos.
+//! Zero point: the accumulator starts at 0 with the DSP and is
 //! never reset, so the duck phase is the beats since the DSP start, not since the clock start
 //! (the opt-in `FirmwareFx::pump_clock_law` follows this; the default restarts the word at the
 //! sync switch, ASSUMED duck on the beat).
@@ -103,7 +106,7 @@ pub(super) fn multiplier(beats: f32) -> u32 {
 }
 
 /// Clock word generator: a 32 bit saw that wraps once every `span` engine frames.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Copy, Default)]
 pub(super) struct ClockWord {
     frac: f64,
 }
@@ -131,7 +134,7 @@ impl ClockWord {
 /// VERIFIED: harness run (`tools/fx_clients.py` unit 0, type 10, `kFx1ClkEnable` 1, `kFx1RateClkDiv`
 /// 0..=127, word `c[-28]`, `docs/research/data/fx-pump-sync-n.csv`): 128 of 128 values; without sync
 /// `c[-28]` is 1. The clock word wraps once per 32 beats (VERIFIED at the writer, see the module
-/// docs; EMPIRICAL that the FX core reads that word), so `N / 32` ducks per beat; it reproduces the one hardware clip (A:25 rate 73: `N` = 32, one beat, 2.11 Hz
+/// docs; VERIFIED that the FX core reads that word, D353), so `N / 32` ducks per beat; it reproduces the one hardware clip (A:25 rate 73: `N` = 32, one beat, 2.11 Hz
 /// measured at 126 BPM, EMPIRICAL).
 const SYNC_STEPS: [(u32, f32); 15] = [
     (0, 2.0),

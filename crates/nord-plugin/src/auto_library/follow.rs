@@ -54,7 +54,11 @@ mod tests {
     use std::time::Duration;
 
     fn state() -> Arc<LibraryPersist> {
-        Arc::new(LibraryPersist::new(Arc::default(), Arc::default()))
+        Arc::new(LibraryPersist::new(
+            Arc::default(),
+            Arc::default(),
+            Default::default(),
+        ))
     }
 
     fn program_name(jobs: &[LoadJob]) -> Option<String> {

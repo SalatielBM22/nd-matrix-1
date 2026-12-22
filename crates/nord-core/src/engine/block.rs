@@ -167,6 +167,26 @@ impl Stage4Engine {
     }
 }
 
+impl Stage4Engine {
+    /// Harness entry for same-input FX comparisons (`fx_same_input`): `input` replaces the source
+    /// of rack `layer`, the other layers are silent, and the racks and the mix stage run as in a
+    /// render. `input` and `out` have the same length. No notes, no allocation.
+    pub fn render_layer_input(&mut self, layer: usize, input: &[[f32; 2]], out: &mut [[f32; 4]]) {
+        for (x, y) in input.chunks(BLOCK_MAX).zip(out.chunks_mut(BLOCK_MAX)) {
+            let n = x.len().min(y.len());
+            for column in &mut self.block.layers {
+                column[..n].fill([0.0; 2]);
+            }
+            self.block.layers[layer][..n].copy_from_slice(&x[..n]);
+            self.run_fx_stage(n);
+            let ctrl = self.render_controllers();
+            for (f, frame) in y.iter_mut().take(n).enumerate() {
+                *frame = self.mix_frame(f, &ctrl);
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -270,5 +290,26 @@ mod tests {
     fn a_job_is_send_so_a_pool_can_run_it() {
         fn send<T: Send>() {}
         send::<FxJob<'_>>();
+    }
+
+    #[test]
+    fn a_layer_input_runs_through_its_rack_and_the_mix() {
+        let input: Vec<[f32; 2]> = (0..300)
+            .map(|i| [(i as f32 * 0.1).sin() * 0.1; 2])
+            .collect();
+        let render = |scale: f32, reverb: f32| {
+            let mut e = Stage4Engine::new(48_000.0);
+            e.fx_chains[4].reverb_mix = reverb;
+            let scaled: Vec<[f32; 2]> = input.iter().map(|x| [x[0] * scale; 2]).collect();
+            let mut out = vec![[0.0f32; 4]; input.len()];
+            e.render_layer_input(4, &scaled, &mut out);
+            out
+        };
+        let (one, two) = (render(1.0, 0.0), render(2.0, 0.0));
+        assert!(one.iter().any(|f| f[0] != 0.0), "the input reaches the mix");
+        for (a, b) in one.iter().zip(&two) {
+            assert!((2.0 * a[0] - b[0]).abs() < 1e-6, "a dry rack is linear");
+        }
+        assert_ne!(render(1.0, 0.5), one, "the rack is in the path");
     }
 }

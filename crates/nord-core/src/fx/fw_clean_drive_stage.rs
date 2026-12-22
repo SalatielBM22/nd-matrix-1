@@ -4,6 +4,13 @@
 use super::fw_clean_drive::FwCleanDrive;
 use super::*;
 
+/// Engine samples to the samples the routine gets, and back out by the inverse (it clips, so the
+/// scale sets its level). **EMPIRICAL** (D1198, `docs/research/fx-same-input.md`): the oracle's
+/// effects-off audio through the native racks of factory programs; with 1.0 the drive left three
+/// heavy programs 4.5 to 6.8 dB low, with 0.5 they are within 1.7 dB. Fitted on 18 programs and
+/// tied to the census level offset, not read from the firmware.
+const INPUT_SCALE: f32 = 0.5;
+
 /// The routine with its frame-by-frame buffers. The block is the unit's frames per call, so the
 /// stage adds that many DSP frames of latency, plus the converter's when the rate match is on.
 #[derive(Debug, Clone)]
@@ -53,11 +60,13 @@ impl FwCleanDriveStage {
 
     /// One frame at the caller's rate through the routine.
     pub(super) fn process_frame(&mut self, target: f32, frame: [f32; 2]) -> [f32; 2] {
+        let frame = frame.map(|x| x * INPUT_SCALE);
         let block = &mut self.block;
-        match &mut self.rate {
+        let out = match &mut self.rate {
             Some(rm) => rm.process_frame(frame, |f| block.process_frame(target, f)),
             None => block.process_frame(target, frame),
-        }
+        };
+        out.map(|x| x / INPUT_SCALE)
     }
 }
 
@@ -65,13 +74,18 @@ impl LayerFxChain {
     /// Whether the firmware drive replaces the engine drive: the switch is on, the amp is off,
     /// `LP24` or `HP24` (the amp models run their own stage) and the drive is up. At drive 0 the
     /// routine is the identity, so leaving it out changes only the latency.
+    ///
+    /// VERIFIED: an organ unit also runs the routine under amp type 7, `To Rotary` (`0x125371`,
+    /// ARM harness, `docs/research/fx-clean-drive.md` s1); synth and piano units install the no
+    /// drive `0x125142` there.
     pub(super) fn clean_drive_active(&self) -> bool {
         self.firmware_fx.clean_drive
             && self.drive_amount > 0.001
-            && matches!(
-                self.amp_cabinet,
-                AmpCabinet::Off | AmpCabinet::LpFilter | AmpCabinet::HpFilter
-            )
+            && match self.amp_cabinet {
+                AmpCabinet::Off | AmpCabinet::LpFilter | AmpCabinet::HpFilter => true,
+                AmpCabinet::ToRotary => self.organ_unit,
+                _ => false,
+            }
     }
 
     /// Builds or updates the stage and returns its target word, or drops it while the drive is not
@@ -143,7 +157,12 @@ mod tests {
             })
             .collect();
         for block in want.chunks_mut(4) {
-            bare.process_block(fw_map::unit_to_ui(0.5) / 127.0, block);
+            let mut scaled: Vec<[f32; 2]> =
+                block.iter().map(|f| f.map(|x| x * INPUT_SCALE)).collect();
+            bare.process_block(fw_map::unit_to_ui(0.5) / 127.0, &mut scaled);
+            for (out, x) in block.iter_mut().zip(scaled) {
+                *out = x.map(|x| x / INPUT_SCALE);
+            }
         }
         assert!(got[..4].iter().all(|f| *f == [0.0; 2]));
         assert_eq!(got[4..], want[..]);
@@ -160,6 +179,23 @@ mod tests {
             assert_eq!(run(&mut on, 256), run(&mut off, 256), "{cab:?} {drive}");
         }
         assert!(!LayerFxChain::new(48_000.0).firmware_fx.clean_drive);
+    }
+
+    #[test]
+    fn only_an_organ_unit_drives_under_to_rotary() {
+        let organ = |on: bool, bypass: bool| {
+            let mut fx = chain(on, AmpCabinet::ToRotary, 0.8);
+            fx.organ_unit = true;
+            fx.firmware_fx.to_rotary_no_drive = bypass;
+            fx
+        };
+        // the flag gives the organ chain the samples of the same chain with the amp off
+        let mut off_amp = chain(true, AmpCabinet::Off, 0.8);
+        let got = run(&mut organ(true, false), 512);
+        assert_eq!(got, run(&mut off_amp, 512));
+        assert_ne!(got, run(&mut organ(false, false), 512));
+        // the firmware drive wins over the synth and piano drive bypass
+        assert_eq!(got, run(&mut organ(true, true), 512));
     }
 
     #[test]
@@ -226,5 +262,21 @@ mod tests {
         run(&mut fx, 8);
         let st = fx.fw_clean_drive.as_ref().unwrap();
         assert!(st.rate.is_none() && st.block.frames == 4);
+    }
+
+    #[test]
+    fn the_stage_hands_the_routine_half_the_engine_level() {
+        let mut stage = FwCleanDriveStage::new(2, None);
+        let mut drive = FwCleanDrive::default();
+        let mut want = Vec::new();
+        let input: Vec<[f32; 2]> = (0..64).map(|i| [(i as f32 * 0.3).sin() * 0.4; 2]).collect();
+        for pair in input.chunks(2) {
+            let mut block = [pair[0].map(|x| x * 0.5), pair[1].map(|x| x * 0.5)];
+            drive.process_block(0.8, &mut block);
+            want.extend(block.map(|f| f.map(|x| x * 2.0)));
+        }
+        let got: Vec<[f32; 2]> = input.iter().map(|&x| stage.process_frame(0.8, x)).collect();
+        // one block of latency
+        assert_eq!(got[2..], want[..want.len() - 2]);
     }
 }

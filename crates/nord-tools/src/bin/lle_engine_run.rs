@@ -9,13 +9,13 @@
 //!                [--arm-tier baseline|sb|sb-native] [--sharc-tier interp|uop|uop-native]
 //!                [--warmup N] [--telemetry FILE] [--check-baseline]
 //!                [--tick-budget legacy|hardware|N] [--delivery] [--input-mode instant|paced]
-//!                [--cc TICK:CONTROLLER:VALUE]... [--pc TICK:PROGRAM]... [--boot-log FILE] [--volume 0..127]
+//!                [--cc TICK:CONTROLLER:VALUE]... [--bend TICK:VALUE]... [--pc TICK:PROGRAM]... [--boot-log FILE] [--volume 0..127]
 //!                [--library FILE.npno [--library-entry N]] [--library-bind-after TICK] [--library-layer A|B]
 //!                [--library-second FILE.npno [--library-entry-second N]]
 //!                [--no-dsp-ready] [--trace-smp-voice] [--irq-tick-step N] [--trace-sy-store ADDR:LEN] [--sy-service-feed] [--boot-gpio-ready] [--boot-budget N]
 //!                [--sample FILE.nsmp4 [--sample-bind-after TICK]]
 //!                [--dsp-message TICK:PATH:COMM:WORD:VALUE]...
-//!                [--fx-reverb off|0..=11] [--fx-routing assumed|firmware [--sy-pitch-link]]
+//!                [--fx-reverb off|0..=11] [--fx-routing assumed|firmware [--sy-pitch-link]] [--smp-bus-tap]
 //!   --fx-routing  opt-in (D482, D1106): `firmware` wires the tone chips to the FX cores as the images'
 //!            SPORT DMA descriptors do; default `assumed`
 //!   --sy-pitch-link  opt-in, with the firmware routing: the voice cores write the SY pitch table
@@ -23,6 +23,9 @@
 //!            then binds without the stand-in entry (`docs/research/sy-pitch-sport3.md`)
 //!   --fx-reverb  opt-in (D455): serve the FX pool sizes and run the stage pumps; a type also
 //!            selects that program reverb (v1.66 images; `off` is the dry reference)
+//!   --smp-bus-tap  opt-in: the piano chip is read at its layer bus (unity stand-in, ASSUMED level);
+//!            needs the assumed routing
+//!   --bend   MIDI pitch bend at TICK, 14 bit (0..=16383, centre 8192)
 //!   DIR      image directory, layout in `nord_lle::load` (arm/, PNO/, ORG/, SY/, SMP/, FX/)
 //!   --ticks  ARM timer ticks to run after the boot (24,000 = 1 s of virtual time), default 2400
 //!   --runs   how many times to run the whole thing for the determinism check (default 2)
@@ -52,6 +55,8 @@
 //!   --boot-budget N  instruction budget of the ARM boot (default 1.5 G; the library scan needs ~6.1 G)
 //!   --trace-sy-store ADDR:LEN  opt-in store watch of SY data memory (ADDR decimal or 0x hex, LEN decimal):
 //!            writes by core pc, DMA or host alike, window before/after (`sy_trace.rs`)
+//!   --rwatch NODE:ADDR:LEN  lists the instructions of one core that load from the window
+//!            (`rwatch.rs`); one window per node
 //!   --probe NODE:ADDR:COUNT  samples a DM window of one DSP core after every tick and reports
 //!            its peak (float) and first non-zero tick; repeatable (`dm_probe.rs`)
 //!   --synth-tap  opt-in stand-in for the mix the ARM stream never installs: the synth voice channel
@@ -100,6 +105,8 @@ mod digests;
 mod dm_probe;
 #[path = "lle_engine_run/report.rs"]
 mod report;
+#[path = "lle_engine_run/rwatch.rs"]
+mod rwatch;
 #[path = "lle_engine_run/sample.rs"]
 mod sample;
 #[path = "lle_engine_run/scheduled.rs"]
@@ -216,9 +223,11 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
                     if !a.sy_pitch_link {
                         bound = bound.with_pitch_entry();
                     }
-                    match mode {
-                        InputMode::Instant => Box::new(bound),
-                        mode => Box::new(PacedHost::new(bound, mode)),
+                    match (a.fx, mode) {
+                        (None, InputMode::Instant) => Box::new(bound),
+                        (None, mode) => Box::new(PacedHost::new(bound, mode)),
+                        (Some(fx), InputMode::Instant) => Box::new(fx.wrap(bound)),
+                        (Some(fx), mode) => Box::new(PacedHost::new(fx.wrap(bound), mode)),
                     }
                 }
                 (None, mode) => match (a.fx, mode) {
@@ -268,6 +277,14 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
     } else {
         None
     };
+    if a.smp_bus_tap {
+        let smp = e.node_names().iter().position(|n| n == "smp");
+        let tap = nord_lle::golden::fw::SMP_BUS_TAP;
+        let set = smp.is_some_and(|i| e.bus.nodes_mut()[i].set_bus_tap(tap));
+        if !set {
+            return Err("--smp-bus-tap requires an SMP image".into());
+        }
+    }
     if a.sy_service_feed {
         let sy = e.node_names().iter().position(|n| n == "sy");
         let set = sy.is_some_and(|i| e.bus.nodes_mut()[i].set_service_feed(true));
@@ -305,6 +322,8 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
     }
     let mut probes = a.probes.clone();
     let probe_nodes = dm_probe::resolve(&e, &probes)?;
+    let mut watches = a.rwatches.clone();
+    let watch_nodes = rwatch::arm(&mut e, &watches)?;
     let (mut host, mut eng) = link(256);
     let mut next = 0;
     let t = Instant::now();
@@ -332,6 +351,7 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
             break;
         }
         dm_probe::sample(&mut e, &probe_nodes, &mut probes, tick);
+        rwatch::drain(&mut e, &watch_nodes, &mut watches);
         if tick + 1 == a.tier.warmup {
             e.reset_timing();
         }
@@ -391,6 +411,9 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
     }
     if let Some(t) = &sy_trace {
         sy_trace::report(&mut e, t, &mut out);
+    }
+    for line in watches.iter().flat_map(rwatch::Watch::lines) {
+        let _ = writeln!(out, "{line}");
     }
     for p in &probes {
         let _ = writeln!(out, "{}", p.line());

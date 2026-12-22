@@ -22,7 +22,7 @@ Tags follow `.agents/rules/provenance-in-code.md`.
 
 ## 2. What the processor does (listing, not transcribed)
 
-The `sharc-disasm` listing of the processor shows the 80-tap dot product `s = sum W ring` (a `DO` loop of 19 iterations x 4 MACs), then repeated SIMD multiply-add blocks with delay lines in `DM` (`0xB46E6`, `0xC0202`) and a parallel MAC structure whose coefficient index words are read from `DM(I2 + 0x10..)`. Its data come from the engine constructor `0xC002187C` (15,289 words) and are not written by any key-down. A word-for-word transcription was not attempted (453 instructions of paired SIMD, not feasible in the time box): the chain is linear in the ring words, so its transfer function is measured instead (section 3). Not found: the ARM writer of `DM 0xB44C0`; the feedback gains 0.99 / 0.9977 named in the brief were not read from the listing.
+The `sharc-disasm` listing of the processor shows the 80-tap dot product `s = sum W ring` (a `DO` loop of 19 iterations x 4 MACs), then repeated SIMD multiply-add blocks with delay lines in `DM` (`0xB46E6`, `0xC0202`) and a parallel MAC structure whose coefficient index words are read from `DM(I2 + 0x10..)`. Its data come from the engine constructor `0xC002187C` (15,289 words) and are not written by any key-down. A word-for-word transcription was not attempted (453 instructions of paired SIMD, not feasible in the time box): the chain is linear in the ring words, so its transfer function is measured instead (section 3). The writer of `DM 0xB44C0` is the boot, and the percussion setting ([arm-boot-state](arm-boot-state.md) section 2, [organ-percussion-path](organ-percussion-path.md)). Not found: the feedback gains 0.99 / 0.9977 named in the brief were not read from the listing.
 
 ## 3. Method
 
@@ -75,5 +75,5 @@ Peak 0.0 dBFS, 0.021 % of samples at full scale, crest 23.1 dB (hardware 17.7 dB
 ## Follow-ups
 
 1. Per key `A` after the whole key-down burst (last write per wheel, per chord), then `W` of the five footages missing from the capture (drawbars `888888888`).
-2. The phase response of the tail (impulse response from a single wheel with the oracle's `--trace`), to place coincident lines (131 Hz) and to model the transients.
-3. ARM writer of `DM(0xB44C0)`; start phases of the 91 wheel oscillators in the image.
+2. (Closed 2026-12-22.) The phase of the tail cannot place coincident lines: the chain is linear and time invariant, so both contributions at one frequency get the same gain and phase, and `|G (a e^{i t1} + b e^{i t2})| = |G| |a e^{i t1} + b e^{i t2}|`. Item (a) of the errors above is the wheel start phases alone. The phase still shapes transients and the waveform; the `--b3-processor` stage runs the processor and has it ([b3-stage-fw](b3-stage-fw.md)).
+3. ARM writer of `DM(0xB44C0)`: answered (the boot and the percussion setting). Open: start phases of the 91 wheel oscillators in the image.

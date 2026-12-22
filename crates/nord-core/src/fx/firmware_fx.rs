@@ -110,6 +110,15 @@ pub struct FirmwareFx {
     /// synth units, the ARM's block count words times two frames) instead of
     /// `LayerFxChain::mod1_rest_frames`. Only read with `mod1`. Not in `FX_PORT_NAMES`, not in `ALL`.
     pub mod1_unit_calls: bool,
+    /// Opt-in: the Amp EQ runs the tone stack routine of the layer's unit, `0x124497` (4 frames per
+    /// call) on the synth chains and `0x1243F4` elsewhere (`LayerFxChain::mod1_unit_frames`),
+    /// instead of `LayerFxChain::eq_frames`. VERIFIED install rows (`tools/fx_tone_rows.py`). The
+    /// words stay the piano's. Only read with `eq`. Not in `FX_PORT_NAMES`, not in `ALL`.
+    pub eq_unit_calls: bool,
+    /// Opt-in: the Amp EQ words come from the ARM's laws (`fw_eq_words`) instead of the 13-point
+    /// tables and the product form of mid gain and mid frequency. VERIFIED against a full ARM
+    /// capture (`tools/fx_eq_law.py`). Only read with `eq`. Not in `FX_PORT_NAMES`, not in `ALL`.
+    pub eq_word_laws: bool,
     /// Opt-in (D214): the firmware compressor runs ahead of the amp / LP24 stage instead of after
     /// the EQ. The block-rate gain steps of the gain computer then meet the amp low-pass; after the
     /// amp they leave a broadband floor 15 to 17 dB above the hardware clip A:25 at 5 to 16 kHz
@@ -144,6 +153,17 @@ pub struct FirmwareFx {
     /// `kDlyFbkFilt` (`fw_delay_fb`), in place of the engine's feedback filter. It runs for `Off`
     /// too (5 Hz and 7.5 kHz). Not in `FX_PORT_NAMES`, not in `ALL`.
     pub delay_fb_filter: bool,
+    /// Opt-in: what the firmware routine does to the samples it writes into the delay line
+    /// (`fw_delay_line`): the level ratio that makes up for the feedback filter's loss (up to
+    /// +3.5 dB) and packed 16-bit float storage. Implies the `delay_fb_filter` all-passes. Not in
+    /// `FX_PORT_NAMES`, not in `ALL`, off by default.
+    pub delay_line: bool,
+    /// Opt-in: what `kDlyMode` Analog does in the firmware (`fw_delay_analog`), in place of the
+    /// engine's `tanh` and 80 ms slew: a soft asymmetric saturation of the line write, a low-pass
+    /// on the wet output (cutoff per engine type) and a 74 ms time glide. Implies the
+    /// `delay_fb_filter` all-passes. No effect in Digital mode. Not in `FX_PORT_NAMES`, not in
+    /// `ALL`, off by default.
+    pub delay_analog_fw: bool,
     /// Opt-in (D486): a `kDlyFbkPingPong` delay uses the firmware send matrix (input to the left
     /// line, left to right at unity, right to left at the feedback). Not in `FX_PORT_NAMES`, not
     /// in `ALL`.
@@ -158,7 +178,8 @@ pub struct FirmwareFx {
     /// the hardware drive knob does anything under type 7 is unconfirmed (ASSUMED). Not in
     /// `FX_PORT_NAMES`, not in `ALL`.
     pub to_rotary_no_drive: bool,
-    /// Opt-in: with the amp off, `LP24` or `HP24`, the drive is the firmware routine `0x12500A`
+    /// Opt-in: with the amp off, `LP24` or `HP24` (organ layers: `To Rotary` too), the drive is the
+    /// firmware routine `0x12500A`
     /// after the Amp EQ (`fw_clean_drive`, bit for bit at drive 0) instead of the engine's `tanh`
     /// ahead of it. Latency: one unit block (2 or 4 DSP frames), plus the converter's with the FX
     /// rate match. Not in `FX_PORT_NAMES`, not in `ALL`, off by default.
@@ -174,6 +195,15 @@ pub struct FirmwareFx {
     /// keep the stored rate word and only the engine models follow the wheel. Only read with
     /// `mod1` or `pump`. Not in `FX_PORT_NAMES`, not in `ALL`.
     pub mod1_rate_morph: bool,
+    /// Opt-in: the firmware Spring reverb (`reverb`, `kRvbType` 0, 1) runs the output filter words
+    /// of `kRvbColor` Dark / Bright (`fw_rvb_words.rs`) instead of Normal for every colour. Not in
+    /// `FX_PORT_NAMES`, not in `ALL`, off by default.
+    pub spring_color: bool,
+    /// Opt-in: an A-PAN or TREM program with MST CLK follows the Master Clock in its firmware
+    /// routine (`fx/mod1_clock.rs`) instead of running free at the stored rate. Without `mod1` the
+    /// engine's auto-pan and tremolo take the tempo too.
+    /// Not in `FX_PORT_NAMES`, not in `ALL`, off by default.
+    pub mod1_clock: bool,
 }
 
 impl Default for FirmwareFx {
@@ -221,18 +251,24 @@ impl FirmwareFx {
         lp24: false,
         compressor_row: false,
         mod1_unit_calls: false,
+        eq_unit_calls: false,
+        eq_word_laws: false,
         compressor_first: false,
         mod_fx_laws: false,
         pump_clock_law: false,
         compressor_response: false,
         chorus_ext40: false,
         delay_fb_filter: false,
+        delay_line: false,
+        delay_analog_fw: false,
         delay_ping_pong: false,
         delay_swing: false,
         to_rotary_no_drive: false,
         clean_drive: false,
+        spring_color: false,
         eq_comp_rate: false,
         mod1_rate_morph: false,
+        mod1_clock: false,
     };
 
     /// Every firmware port except the two reverb ports: delay laws and time, compressor, Mod 1,
@@ -264,18 +300,24 @@ impl FirmwareFx {
         lp24: true,
         compressor_row: true,
         mod1_unit_calls: false,
+        eq_unit_calls: false,
+        eq_word_laws: false,
         compressor_first: false,
         mod_fx_laws: true,
         pump_clock_law: false,
         compressor_response: false,
         chorus_ext40: false,
         delay_fb_filter: false,
+        delay_line: false,
+        delay_analog_fw: false,
         delay_ping_pong: false,
         delay_swing: false,
         to_rotary_no_drive: false,
         clean_drive: false,
+        spring_color: false,
         eq_comp_rate: false,
         mod1_rate_morph: false,
+        mod1_clock: false,
     };
 }
 

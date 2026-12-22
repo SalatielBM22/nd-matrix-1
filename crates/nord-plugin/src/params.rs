@@ -3,6 +3,7 @@
 //! Exposes all 7 layers (Organ A/B, Piano A/B, Synth A/B/C), global controls,
 //! morph controllers, split points, and master bus parameters with stable string IDs.
 
+use crate::program_hold::Gate;
 use nih_plug::prelude::*;
 use nord_core::engine::Stage4Engine;
 
@@ -431,8 +432,11 @@ impl Default for Stage4Params {
             layer_fx_sharing: crate::fx_sharing_params::LayerFxSharingBank::default(),
             firmware: crate::firmware_params::FirmwareFlagParams::default(),
             library_state: {
+                let hold_moved = hold.moved_handle();
                 let (hold, overrides) = (hold.armed_handle(), overrides.armed_handle());
-                std::sync::Arc::new(crate::library_state::LibraryPersist::new(hold, overrides))
+                std::sync::Arc::new(crate::library_state::LibraryPersist::new(
+                    hold, overrides, hold_moved,
+                ))
             },
             program_overrides: overrides,
             program_hold: hold,
@@ -649,15 +653,17 @@ impl Default for Stage4Params {
 impl Stage4Params {
     /// Synchronizes current NIH-plug parameter values to the `Stage4Engine`.
     ///
-    /// After a program load the groups the program owns are skipped until the host moves one of
-    /// their parameters (`program_hold.rs`, D218); before the first load every group is written.
+    /// After a program load the program owns every held parameter until the host moves it
+    /// (`program_hold.rs`, D218): a group with a moved parameter runs and writes only the moved
+    /// ones. Before the first load everything is written.
     pub fn sync_to_engine(&self, engine: &mut Stage4Engine) {
         use crate::program_hold::Group as G;
 
         // Host moves since the load arm their group; Touch / Mod 2 keep their finer D169 rule.
         self.program_hold.observe();
         self.program_overrides.observe(self);
-        self.write_to_engine(engine, |g: G| self.program_hold.runs(g));
+        let gate = Gate::new(&self.program_hold);
+        self.write_to_engine(engine, |g: G| self.program_hold.runs(g), gate);
     }
 
     /// Writes the parameter groups `run` accepts, plus what is always the host's. Atomic loads
@@ -666,6 +672,8 @@ impl Stage4Params {
         &self,
         engine: &mut Stage4Engine,
         run: impl Fn(crate::program_hold::Group) -> bool,
+        // A group that runs still writes only the parameters `gate` lets through.
+        gate: Gate,
     ) {
         use crate::program_hold::Group as G;
 
@@ -675,34 +683,36 @@ impl Stage4Params {
         self.layer_fx_extra.sync_rack_power(engine);
 
         if run(G::Layers) {
-            self.sync_layers_and_splits(engine);
+            self.sync_layers_and_splits(engine, gate);
         }
         if run(G::Firmware) {
-            self.firmware.sync_to_engine(engine);
+            self.firmware.sync_gated(engine, gate);
         }
         if run(G::Morph) {
-            self.morph_assign.sync_to_engine(engine);
+            self.morph_assign.sync_gated(engine, gate);
         }
         if run(G::LayerFx) {
-            self.layer_fx.sync_to_engine(engine);
+            self.layer_fx.sync_gated(engine, gate);
         }
         if run(G::LayerFxSelectors) {
             self.layer_fx_selectors
-                .sync_to_engine(engine, &self.program_overrides);
+                .sync_gated(engine, &self.program_overrides, gate);
         }
         if run(G::PianoLayers) {
-            self.piano_layers.sync_to_engine(engine, |id| {
-                self.program_hold.override_applies(id, G::PianoLayers)
-            });
+            let shared = (
+                gate.open(&self.piano_category),
+                gate.open(&self.piano_timbre),
+            );
+            self.piano_layers.sync_gated(engine, gate, shared);
         }
         if run(G::SynthLayers) {
-            self.synth_layers.sync_to_engine(engine);
+            self.synth_layers.sync_gated(engine, gate);
         }
         if run(G::ProgramArea) {
-            self.program.sync_to_engine(engine);
+            self.program.sync_gated(engine, gate);
         }
         if run(G::SynthMod) {
-            self.synth_mod.sync_to_engine(engine);
+            self.synth_mod.sync_gated(engine, gate);
         }
         if run(G::System) {
             self.settings.sync_to_engine(engine);
@@ -720,30 +730,30 @@ impl Stage4Params {
             self.aux_kb.sync_to_engine(engine);
         }
         if run(G::Pedals) {
-            self.pedals.sync_to_engine(engine);
+            self.pedals.sync_gated(engine, gate);
         }
         if run(G::PedalAssign) {
             self.pedal_assign.sync_to_engine(engine);
         }
         if run(G::SynthGate) {
-            self.synth_gate.sync_to_engine(engine);
+            self.synth_gate.sync_gated(engine, gate);
         }
         if run(G::SynthPattern) {
-            self.synth_pattern.sync_to_engine(engine);
+            self.synth_pattern.sync_gated(engine, gate);
         }
         if run(G::OrganLayers) {
-            self.organ_layers.sync_to_engine(engine);
+            self.organ_layers.sync_gated(engine, gate);
         }
         if run(G::LayerFxExtra) {
             self.layer_fx_extra
-                .sync_to_engine(engine, &self.program_overrides);
+                .sync_gated(engine, &self.program_overrides, gate);
         }
         if run(G::LayerFxSharing) {
             self.layer_fx_sharing
-                .sync_to_engine(engine, &self.program_overrides);
+                .sync_gated(engine, &self.program_overrides, gate);
         }
         if run(G::LayerFxVariation) {
-            self.layer_fx_variation.sync_to_engine(engine);
+            self.layer_fx_variation.sync_gated(engine, gate);
         }
         // Morph controllers
         engine.morph_controllers.mod_wheel = self.mod_wheel.value();
@@ -754,32 +764,33 @@ impl Stage4Params {
             self.sync_levels(engine);
         }
         if run(G::Organ) {
-            self.sync_organ(engine);
+            self.sync_organ(engine, gate);
         }
         if run(G::Piano) {
-            self.sync_piano(engine);
+            self.sync_piano(engine, gate);
         }
         if run(G::Synth) {
-            self.sync_synth(engine);
+            self.sync_synth(engine, gate);
         }
         self.sync_synth_layer_modes(
             engine,
             run(G::Synth),
             run(G::SynthModeB),
             run(G::SynthModeC),
+            gate,
         );
 
         // Per-layer extras override the global Organ/Piano blocks above.
         if run(G::OrganExtra) {
-            self.organ_extra.sync_to_engine(engine, |id| {
-                self.program_hold.override_applies(id, G::OrganExtra)
-            });
+            let shared_model = gate.open(&self.organ_model);
+            self.organ_extra.sync_gated(engine, gate, shared_model);
         }
         if run(G::OrganLive) {
-            self.organ_live.sync_to_engine(engine);
+            self.organ_live.sync_gated(engine, gate);
         }
         if run(G::PianoExtra) {
-            self.piano_extra.sync_to_engine(engine);
+            let global = (&self.piano_string_res, &self.piano_pedal_noise);
+            self.piano_extra.sync_gated(engine, gate, global);
         }
     }
 }

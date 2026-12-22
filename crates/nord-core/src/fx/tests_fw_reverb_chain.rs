@@ -144,3 +144,39 @@ fn the_multi_tap_tail_is_finite_and_follows_the_taps() {
         "a tail after the taps"
     );
 }
+
+#[test]
+fn spring_colour_reaches_the_routine_only_with_the_opt_in() {
+    let tail = |opt_in: bool, color: ReverbColor, variation: bool| {
+        let fw = FirmwareFx {
+            spring_color: opt_in,
+            ..on()
+        };
+        let mut fx = chain(fw, ReverbModel::Spring, variation, 1.0);
+        fx.reverb_color = color;
+        impulse_tail(&mut fx, 6_000)
+    };
+    for variation in [false, true] {
+        let normal = tail(false, ReverbColor::Normal, variation);
+        for color in [ReverbColor::Dark, ReverbColor::Bright] {
+            assert_eq!(tail(false, color, variation), normal, "off: {color:?}");
+            assert_ne!(tail(true, color, variation), normal, "on: {color:?}");
+        }
+        assert_eq!(tail(true, ReverbColor::Normal, variation), normal);
+    }
+}
+
+#[test]
+fn spring_colour_survives_a_type_change_and_normal_restores_the_type_words() {
+    let mut rv = FwReverbF32::new(0);
+    let mut fresh = FwReverbF32::new(1);
+    rv.set_color(2);
+    rv.set_type(1);
+    assert_eq!(rv.color(), 0, "a new type starts at Normal");
+    rv.set_color(2);
+    rv.set_color(0);
+    for k in 0..6_000 {
+        let x = [if k == 0 { 1.0 } else { 0.0 }; 2];
+        assert_eq!(rv.process_frame(x), fresh.process_frame(x), "frame {k}");
+    }
+}

@@ -6,6 +6,14 @@
 //! processes them and releases them one block later: **latency 2 frames** (46 us at 48 kHz), the
 //! first two output frames are silence. Allocation free and `Copy`.
 //!
+//! The FX image holds a second routine for the same words, `0x124497` ([`super::FwToneStack4`],
+//! four frames per call, treble shelf first; not the same filter once bass and mid are both set).
+//! VERIFIED (boot log,
+//! `tools/fx_tone_rows.py`): the ARM installs it on the three synth Amp units and `0x1243F4` on the
+//! two piano units. [`FwEqStage::with_words`] with 4 frames runs it (opt-in
+//! `LayerFxChain::eq_frames`, latency 4 frames), with the same piano words: the synth unit's own
+//! words are not wired (`docs/research/fx-eq-words.md` s8).
+//!
 //! Provenance (`docs/research/fx-eq-words.md`):
 //! * VERIFIED: the routine (oracle, `tests_resonant_golden.rs`); every treble, bass and mid word
 //!   at the captured counts (`fw_map` and `fw_eq_tables`, piano and organ units equal).
@@ -25,40 +33,21 @@
 //!   (`docs/research/dsp-frame-rate.md`): every corner and centre frequency is `fs / 43402.34`
 //!   higher (1.106 at 48 kHz). The words are not rescaled (kept bit for bit).
 
-use super::fw_eq_tables as mid;
-use super::fw_map::{tone_bass_smoother, tone_shelf_gain, tone_shelf_pole};
-use super::fw_tone_stack::{ctx, FwToneStack2, CTX_WORDS};
+use super::fw_eq_stack::Stack;
+use super::fw_eq_words::{target_words, TargetWords};
+use super::fw_tone_stack::{ctx, CTX_WORDS};
 
-/// ASSUMED: per-call parameter smoother `k` (`0x3F7DA3C2`, `0.99078`, the FX smoothing constant).
-const SMOOTH_K: f32 = f32::from_bits(0x3F7D_A3C2);
 /// ASSUMED: clip bound and output reference `L` of the tone stack (1.0 in the oracle golden).
 const LIMIT: f32 = 1.0;
 
-/// `(offset, word)` target pairs of one setting.
-type TargetWords = [(i32, f32); 8];
-
-/// The tone stack context words of a setting: `(offset, word)` target pairs and their smoothed
-/// state copies (`+2` words above the target for the five smoothed pairs).
-fn target_words(bass: f32, mid_counts: f32, treble: f32, freq: f32) -> TargetWords {
-    let (b, c, d) = mid::words(mid_counts, freq);
-    [
-        (-0x20, tone_shelf_gain(bass)),
-        (-0x1F, b),
-        (-0x1C, tone_shelf_pole(treble)),
-        (-0x1B, tone_shelf_gain(treble)),
-        (-0x17, c),
-        (-0x18, d),
-        (-0x14, tone_bass_smoother(bass)),
-        (-0x11, SMOOTH_K),
-    ]
-}
-
-/// Firmware EQ stage: tone stack plus the 2-frame buffers.
+/// Firmware EQ stage: tone stack plus the frame buffers of one call.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct FwEqStage {
-    stack: FwToneStack2,
-    input: [[f32; 2]; 2],
-    output: [[f32; 2]; 2],
+    stack: Stack,
+    /// Words from the ARM's laws (`fw_eq_words`) instead of the captured tables.
+    laws: bool,
+    input: [[f32; 2]; 4],
+    output: [[f32; 2]; 4],
     pos: usize,
     /// Memo of [`target_words`]: input bits `(bass, mid, treble, freq)` and the words they gave.
     pub(super) targets: Option<([u32; 4], TargetWords)>,
@@ -69,15 +58,37 @@ pub(super) struct FwEqStage {
 }
 
 impl FwEqStage {
-    /// Stage for `bass`, `mid`, `treble` counts (`-60..=60`) and mid frequency index `freq`
-    /// (`0..=127`), settled (the smoothed words start at their targets).
+    /// The 2-frame stage (test shorthand for [`Self::with_frames`]).
+    #[cfg(test)]
     pub(super) fn new(bass: f32, mid: f32, treble: f32, freq: f32) -> Self {
-        let mut stack = FwToneStack2::default();
+        Self::with_frames(2, bass, mid, treble, freq)
+    }
+
+    /// [`Self::with_words`] on the captured tables (test shorthand).
+    #[cfg(test)]
+    pub(super) fn with_frames(frames: usize, bass: f32, mid: f32, treble: f32, freq: f32) -> Self {
+        Self::with_words(false, frames, bass, mid, treble, freq)
+    }
+
+    /// Stage for `bass`, `mid`, `treble` counts (`-60..=60`) and mid frequency index `freq`
+    /// (`0..=127`) on the routine of `frames` frames per call (4 picks `0x124497`, anything else
+    /// `0x1243F4`), settled: the smoothed words start at their targets. `laws` takes the words from
+    /// the ARM's laws instead of the captured tables.
+    pub(super) fn with_words(
+        laws: bool,
+        frames: usize,
+        bass: f32,
+        mid: f32,
+        treble: f32,
+        freq: f32,
+    ) -> Self {
+        let mut stack = Stack::new(frames);
         stack.set_value(ctx::LIMIT, LIMIT);
         let mut s = Self {
             stack,
-            input: [[0.0; 2]; 2],
-            output: [[0.0; 2]; 2],
+            laws,
+            input: [[0.0; 2]; 4],
+            output: [[0.0; 2]; 4],
             pos: 0,
             targets: None,
             freq: None,
@@ -85,6 +96,11 @@ impl FwEqStage {
         };
         s.set(bass, mid, treble, freq, true);
         s
+    }
+
+    /// Whether the words come from the ARM's laws.
+    pub(super) fn laws(&self) -> bool {
+        self.laws
     }
 
     /// Moves the targets; the routine's own smoother glides there unless `settle`.
@@ -98,7 +114,7 @@ impl FwEqStage {
         let words = match self.targets {
             Some((k, w)) if k == key && self.memo => w,
             _ => {
-                let w = target_words(bass, mid, treble, freq);
+                let w = target_words(self.laws, bass, mid, treble, freq);
                 self.targets = Some((key, w));
                 w
             }
@@ -113,7 +129,27 @@ impl FwEqStage {
             if let (true, Some(c)) = (settle, copy) {
                 self.stack.set_value(c, v);
             }
+            // `0x124497` reads the level words G (-0x13) and -0x12 before it recomputes them, so a
+            // settled stage must hold them too (`0x1243F4` computes them first).
+            let level = match off {
+                -0x1C => Some(-0x13),
+                -0x1B => Some(-0x12),
+                _ => None,
+            };
+            if let (true, Some(l)) = (settle, level) {
+                self.stack.set_value(l, (LIMIT - v) / 2.0);
+            }
         }
+    }
+
+    /// Frames per call of the routine this stage runs (2 or 4).
+    pub(super) const fn frames(&self) -> usize {
+        self.stack.frames()
+    }
+
+    /// The 32 context words (`I1 - 0x20 ..= I1 - 0x01`), for the oracle install (`fw_live`).
+    pub(super) fn words(&self) -> &[u32; CTX_WORDS] {
+        self.stack.words()
     }
 
     /// [`freq_index_of_hz`] of the stage's own memo: the scan runs only when `hz` changed.
@@ -135,16 +171,11 @@ impl FwEqStage {
         let out = self.output[self.pos];
         self.input[self.pos] = frame;
         self.pos += 1;
-        if self.pos == 2 {
+        if self.pos == self.stack.frames() {
             self.pos = 0;
-            let mut block = [
-                self.input[0][0],
-                self.input[0][1],
-                self.input[1][0],
-                self.input[1][1],
-            ];
+            let mut block = self.input;
             self.stack.process(&mut block);
-            self.output = [[block[0], block[1]], [block[2], block[3]]];
+            self.output = block;
         }
         out
     }
@@ -185,6 +216,7 @@ const _: () = assert!(CTX_WORDS == 32);
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::fx::fw_map::tone_shelf_gain;
 
     /// Steady-state gain of the stage for a sine of `cycles` per sample, in dB.
     fn gain_db(stage: &mut FwEqStage, cycles: f32) -> f32 {
@@ -290,6 +322,49 @@ mod tests {
         assert_eq!(freq_index_of_hz(8000.0), 127.0);
         let i = freq_index_of_hz(1000.0);
         assert!((i - 64.0).abs() <= 3.0, "{i}");
+    }
+
+    /// Below the clip the two routines agree while bass or mid is neutral. With both set they do
+    /// not: `0x1243F4` feeds the mid section the previous raw input, `0x124497` the previous bass
+    /// shelf output (both VERIFIED against the oracle, `tools/fx_vs_oracle.py` `EQ2-*`, `EQ4-*`).
+    #[test]
+    fn the_four_frame_stack_agrees_with_the_two_frame_one_until_bass_and_mid_meet() {
+        let gains = |bass: f32, mid: f32, treble: f32, cycles: f32| {
+            let mut two = FwEqStage::new(bass, mid, treble, 64.0);
+            let mut four = FwEqStage::with_frames(4, bass, mid, treble, 64.0);
+            assert_eq!((two.frames(), four.frames()), (2, 4));
+            (gain_db(&mut two, cycles), gain_db(&mut four, cycles))
+        };
+        for (bass, mid, treble) in [(40.0f32, 0.0, 0.0), (0.0, 50.0, -30.0), (-60.0, 0.0, 60.0)] {
+            for cycles in [0.001f32, 0.01, 0.05, 0.2, 0.4] {
+                let (a, b) = gains(bass, mid, treble, cycles);
+                assert!(
+                    (a - b).abs() < 0.01,
+                    "{bass} {mid} {treble} {cycles}: {a} {b}"
+                );
+            }
+        }
+        let (a, b) = gains(-60.0, -60.0, 0.0, 0.001);
+        assert!((a - b).abs() > 0.3, "bass and mid together: {a} {b}");
+    }
+
+    #[test]
+    fn the_four_frame_stage_is_settled_from_the_first_call() {
+        // neutral setting: a pure 4-frame delay, which needs the level word G = 0.5 from the start
+        let mut s = FwEqStage::with_frames(4, 0.0, 0.0, 0.0, 64.0);
+        let x: Vec<f32> = (0..16)
+            .map(|k| ((k * 7 % 11) as f32 - 5.0) * 0.05)
+            .collect();
+        let y: Vec<f32> = x.iter().map(|&v| s.process_frame([v, -v])[0]).collect();
+        assert_eq!(&y[..4], &[0.0; 4], "four silent frames");
+        for k in 4..16 {
+            assert!(
+                (y[k] - x[k - 4]).abs() < 1e-6,
+                "frame {k}: {} {}",
+                y[k],
+                x[k - 4]
+            );
+        }
     }
 
     #[test]

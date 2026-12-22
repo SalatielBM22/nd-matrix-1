@@ -4,6 +4,7 @@
 //! IDs are additive: `synthm_<name>_1..3` for Synth A, B and C. Defaults equal
 //! `SynthLayer::new`, so an untouched host leaves sounds unchanged.
 
+use crate::program_hold::Gate;
 use nih_plug::prelude::*;
 use nord_core::engine::Stage4Engine;
 use nord_core::synth_types::{ArpMode, LfoDestination, LfoShape, VibratoMode};
@@ -167,23 +168,28 @@ impl Default for SynthModBank {
 impl SynthModBank {
     /// Copy every value into the engine (no allocation; audio-thread safe).
     pub fn sync_to_engine(&self, engine: &mut Stage4Engine) {
+        self.sync_gated(engine, Gate::OPEN);
+    }
+
+    /// [`Self::sync_to_engine`] writing only what `g` lets the host drive.
+    pub(crate) fn sync_gated(&self, engine: &mut Stage4Engine, g: Gate) {
         let targets = [
             &mut engine.synth_a,
             &mut engine.synth_b,
             &mut engine.synth_c,
         ];
         for (p, t) in self.layers.iter().zip(targets) {
-            t.lfo_shape = shape(p.lfo_shape.value());
-            t.lfo_dest = dest(p.lfo_dest.value());
-            t.lfo_rate_hz = p.lfo_rate.value();
-            t.lfo_amount = p.lfo_amount.value();
-            t.arp_mode = arp(p.arp_mode.value());
-            t.arp_octave_range = p.arp_range.value() as u8;
-            t.arp_rate_bpm = p.arp_rate.value();
-            t.vibrato_mode = vibrato(p.vib_mode.value());
-            t.vibrato_rate_hz = p.vib_rate.value();
-            t.vibrato_depth_cents = p.vib_depth.value();
-            t.vibrato_delay_sec = p.vib_delay.value();
+            g.with(&p.lfo_shape, |v| t.lfo_shape = shape(v));
+            g.with(&p.lfo_dest, |v| t.lfo_dest = dest(v));
+            g.with(&p.lfo_rate, |v| t.lfo_rate_hz = v);
+            g.with(&p.lfo_amount, |v| t.lfo_amount = v);
+            g.with(&p.arp_mode, |v| t.arp_mode = arp(v));
+            g.with(&p.arp_range, |v| t.arp_octave_range = v as u8);
+            g.with(&p.arp_rate, |v| t.arp_rate_bpm = v);
+            g.with(&p.vib_mode, |v| t.vibrato_mode = vibrato(v));
+            g.with(&p.vib_rate, |v| t.vibrato_rate_hz = v);
+            g.with(&p.vib_depth, |v| t.vibrato_depth_cents = v);
+            g.with(&p.vib_delay, |v| t.vibrato_delay_sec = v);
         }
     }
 }

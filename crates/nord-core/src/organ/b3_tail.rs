@@ -13,6 +13,9 @@
 /// EMPIRICAL: measured gain of the oracle chain per line (`docs/research/data/b3-tail-gain.csv`,
 /// test `table_matches_the_derived_csv`); the phase of the response is not recorded, so wheel
 /// harmonics keep the firmware table phases (partial amplitudes are right, waveform shape is not).
+/// No steady line level depends on it: the tail is linear and time invariant, so two contributions
+/// at one frequency get the same phase, and their sum depends on the wheel start phases only. The
+/// `--b3-processor` stage runs the processor itself and has the firmware phase.
 pub(super) const TAIL_DB: [(f32, f32); 34] = [
     (65.41, 7.68),
     (82.37, 8.03),

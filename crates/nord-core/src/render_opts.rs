@@ -365,6 +365,10 @@ pub struct FirmwareOptions {
     /// `--b3-key-weights on|off` (`None` = off): the firmware per-key, per-footage taper of the
     /// `B3Wheels` drawbar weights (`organ/b3_key_taper.rs`; needs `NS4_WAVE_TABLES`).
     pub b3_key_weights: Option<bool>,
+    /// `--b3-percussion-weights on|off` (`None` = off): the firmware per-key weight of the
+    /// percussion partial on the `B3Wheels` path (`organ/b3_perc_weights.rs`; needs
+    /// `NS4_WAVE_TABLES`).
+    pub b3_percussion_weights: Option<bool>,
     /// `--vox-vibrato-program on|off` (`None` = off): a Vox layer takes its vibrato depth from the
     /// program's Vox vibrato type, not the B3 type (`engine/vox_vibrato.rs`, D1089).
     pub vox_vibrato_program: Option<bool>,
@@ -670,6 +674,7 @@ impl Default for FirmwareOptions {
             organ_key_click: None,
             b3_wheel_law: None,
             b3_key_weights: None,
+            b3_percussion_weights: None,
             vox_vibrato_program: None,
             vox_key_queue: None,
             farfisa_processor: None,
@@ -826,6 +831,7 @@ impl FirmwareOptions {
             organ_key_click: None,
             b3_wheel_law: None,
             b3_key_weights: None,
+            b3_percussion_weights: None,
             vox_vibrato_program: None,
             vox_key_queue: None,
             farfisa_processor: None,
@@ -965,6 +971,14 @@ impl FirmwareOptions {
             o.b3_key_weights = Some(parse_on_off("--b3-key-weights", v)?);
             if o.b3_key_weights == Some(true) && !crate::organ::b3_key_weights_status()? {
                 return Err("--b3-key-weights on needs NS4_WAVE_TABLES (an OS update file)".into());
+            }
+        }
+        if let Some(v) = value("--b3-percussion-weights") {
+            o.b3_percussion_weights = Some(parse_on_off("--b3-percussion-weights", v)?);
+            if o.b3_percussion_weights == Some(true) && !crate::organ::b3_perc_weights_status()? {
+                return Err(
+                    "--b3-percussion-weights on needs NS4_WAVE_TABLES (an OS update file)".into(),
+                );
             }
         }
         if let Some(v) = value("--b3-wheel-law") {
@@ -1256,6 +1270,8 @@ impl FirmwareOptions {
             o.fx.lp24 = false;
         }
         o.fx.mod1_unit_calls |= has("--mod1-unit-calls");
+        o.fx.eq_unit_calls |= has("--eq-unit-calls");
+        o.fx.eq_word_laws |= has("--eq-word-laws");
         o.fx.compressor_first |= has("--fx-compressor-first");
         // D380: the verified Mod 1 / Mod 2 laws are on in the engine default; `--legacy-mod-fx-laws`
         // restores the pre-D314 coefficients. The opt-in spelling `--mod-fx-laws` stays accepted.
@@ -1266,11 +1282,15 @@ impl FirmwareOptions {
         o.fx.pump_clock_law |= has("--pump-clock-law");
         o.fx.compressor_response |= has("--fx-compressor-response");
         o.fx.delay_fb_filter |= has("--fx-delay-fb-filter");
+        o.fx.delay_line |= has("--fx-delay-line");
+        o.fx.delay_analog_fw |= has("--fx-delay-analog");
         o.fx.delay_ping_pong |= has("--fx-delay-ping-pong");
         o.fx.delay_swing |= has("--fx-delay-swing");
         o.fx.to_rotary_no_drive |= has("--fx-to-rotary-bypass");
         o.fx.clean_drive |= has("--fx-clean-drive");
+        o.fx.spring_color |= has("--fx-spring-color");
         o.fx.eq_comp_rate |= has("--fx-eq-comp-rate");
+        o.fx.mod1_clock |= has("--fx-mod1-clock");
         o.fx.mod1_rate_morph |= has("--fx-mod1-rate-morph");
         o.fx.chorus_ext40 |= has("--chorus-ext40");
         if let Some(v) = value("--amp-path") {
@@ -1334,6 +1354,7 @@ impl FirmwareOptions {
         apply_firmware_options(engine, self.tone_source, self.filter_engine, false);
         for c in engine.fx_chains.iter_mut() {
             c.firmware_fx.merge_on(&self.fx);
+            c.apply_mod1_clock();
             // On in the engine default (D187): `--legacy-compressor-row` has to switch it off.
             c.firmware_fx.compressor_row = self.fx.compressor_row;
             // On in the engine default (D325): `--legacy-lp24` and `--legacy-fx-ports` switch it off.
@@ -1414,6 +1435,10 @@ impl FirmwareOptions {
         crate::render_opts_organ_click::apply_organ_key_click(engine, self.organ_key_click);
         crate::render_opts_organ_click::apply_b3_wheel_law(engine, self.b3_wheel_law);
         crate::render_opts_organ_click::apply_b3_key_weights(engine, self.b3_key_weights);
+        crate::render_opts_organ_click::apply_b3_percussion_weights(
+            engine,
+            self.b3_percussion_weights,
+        );
         crate::render_opts_organ_click::apply_vox_vibrato(engine, self.vox_vibrato_program);
         crate::render_opts_organ_click::apply_vox_key_queue(engine, self.vox_key_queue);
         apply_farfisa_processor(engine, self.farfisa_processor);
@@ -1566,6 +1591,10 @@ impl FirmwareOptions {
         crate::render_opts_organ_click::apply_b3_key_weights(
             engine,
             Some(self.b3_key_weights.unwrap_or(false)),
+        );
+        crate::render_opts_organ_click::apply_b3_percussion_weights(
+            engine,
+            Some(self.b3_percussion_weights.unwrap_or(false)),
         );
         crate::render_opts_organ_click::apply_vox_vibrato(
             engine,
@@ -1813,6 +1842,12 @@ impl FirmwareOptions {
         }
         if let Some(b) = self.b3_key_weights {
             parts.push(format!("b3-key-weights={}", if b { "on" } else { "off" }));
+        }
+        if let Some(b) = self.b3_percussion_weights {
+            parts.push(format!(
+                "b3-percussion-weights={}",
+                if b { "on" } else { "off" }
+            ));
         }
         if let Some(b) = self.b3_tail {
             parts.push(format!("b3-tail={}", if b { "on" } else { "off" }));
@@ -2153,11 +2188,17 @@ impl FirmwareOptions {
         }
         for (on, name) in [
             (self.fx.delay_fb_filter, "fx-delay-fb-filter"),
+            (self.fx.delay_line, "fx-delay-line"),
+            (self.fx.delay_analog_fw, "fx-delay-analog"),
             (self.fx.delay_ping_pong, "fx-delay-ping-pong"),
             (self.fx.delay_swing, "fx-delay-swing"),
             (self.fx.to_rotary_no_drive, "fx-to-rotary-bypass"),
             (self.fx.clean_drive, "fx-clean-drive"),
+            (self.fx.spring_color, "fx-spring-color"),
             (self.fx.eq_comp_rate, "fx-eq-comp-rate"),
+            (self.fx.eq_unit_calls, "eq-unit-calls"),
+            (self.fx.eq_word_laws, "eq-word-laws"),
+            (self.fx.mod1_clock, "fx-mod1-clock"),
             (self.fx.mod1_rate_morph, "fx-mod1-rate-morph"),
         ] {
             if on {

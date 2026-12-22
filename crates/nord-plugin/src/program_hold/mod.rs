@@ -8,9 +8,9 @@
 //! * A program (or firmware option) load **holds** the groups it set: the block sync skips them,
 //!   so the engine keeps the program's values, including the ones no host parameter can express.
 //! * Each block [`ProgramHold::observe`] compares every held parameter with the value it had at
-//!   the load. A group whose parameter moved (the user touched a control, the host automated it, a
-//!   session was restored) is **armed**: from then on the block sync writes that whole group from
-//!   the host parameters again, exactly as before this module existed.
+//!   the load. A parameter that moved (the user touched a control, the host automated it) is the
+//!   host's again and **arms** its group: the group's sync runs and writes the fields of the moved
+//!   parameters only (`gate.rs`), the rest stays the program's.
 //! * A new load holds the groups again and takes the current host values as the new baseline.
 //!
 //! Before the first load nothing is held, so an untouched or restored session behaves exactly as
@@ -21,24 +21,31 @@
 
 use crate::params::Stage4Params;
 use nih_plug::prelude::{ParamPtr, Params};
-use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
-use std::sync::{Arc, OnceLock};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
+use std::sync::Arc;
 
+mod gate;
 mod group;
 mod levels;
-mod overrides;
+mod restore;
+pub use gate::{Driven, Gate};
 pub use group::{group_of, level_bit, Group};
 pub use group::{level_layer_bit, LEVEL_COMPRESSOR, LEVEL_LAYERS, LEVEL_MASTER};
-pub use overrides::override_bit;
+pub use restore::{MasterRef, MovedHandle};
 
 /// One tracked host parameter.
 struct Entry {
-    #[cfg(test)]
     id: String,
     ptr: ParamPtr,
+    /// Address of the parameter, the order of the table.
+    key: usize,
+    /// The host drives this parameter although its group is held.
+    moved: AtomicBool,
+    /// A restored project had it moved.
+    restore: AtomicBool,
     group: Group,
-    /// Bit in `moved` of a `Levels` (D328) or layer override (D1187) parameter, else 0.
-    moved_bit: u32,
+    /// Bit in `moved_levels` for a `Levels` parameter, else 0 (D328).
+    level: u32,
     /// Normalized value (bits) at the last load of its group.
     baseline: AtomicU32,
 }
@@ -56,13 +63,16 @@ pub struct ProgramHold {
     held: AtomicU32,
     /// Held groups whose parameters moved since the load: the host writes them again.
     armed: Arc<AtomicU32>,
-    /// `Levels` (bits of `level_bit`) and layer override (`override_bit`) parameters moved since
-    /// the load. The group arms as a whole (for the project state), but the sync writes only
-    /// these, so one moved knob leaves the program's other values alone (D328, D1187).
-    moved: AtomicU32,
-    /// Master level (plain, bits) the engine levels already carry, for the ratio of a master move.
-    master_seen: AtomicU32,
-    table: OnceLock<Box<[Entry]>>,
+    /// `Levels` parameters (bits of `level_bit`) moved since the load. The group arms as a whole
+    /// (for the project state), but the sync writes only these, so one moved knob leaves the
+    /// program's other levels alone (D328).
+    moved_levels: AtomicU32,
+    /// Master level (plain, bits) each engine level already carries, for the ratio of a master
+    /// move.
+    master_seen: [AtomicU32; restore::LAYERS],
+    moved: MovedHandle,
+    /// Set while a fresh engine is filled: every parameter drives it.
+    bypass: AtomicBool,
     /// Host values the tests set: the NIH-plug parameter setters are crate-private.
     #[cfg(test)]
     test_values: std::sync::Mutex<std::collections::HashMap<String, f32>>,
@@ -73,17 +83,19 @@ impl ProgramHold {
     /// its `Arc`) and off the audio thread. Before this, [`Self::hold`] holds nothing, so a
     /// `Stage4Params` used on its own (unit tests) syncs everything as before.
     pub fn bind(&self, params: &Stage4Params) {
-        let entries: Box<[Entry]> = params
+        let mut entries: Vec<Entry> = params
             .param_map()
             .into_iter()
             .filter_map(|(id, ptr, _)| {
                 let group = group_of(&id)?;
                 Some(Entry {
-                    #[cfg(test)]
                     id: id.clone(),
                     ptr,
+                    key: gate::key(ptr),
+                    moved: AtomicBool::new(false),
+                    restore: AtomicBool::new(false),
                     group,
-                    moved_bit: level_bit(&id) | override_bit(&id),
+                    level: level_bit(&id),
                     // SAFETY: `ptr` was just taken from `params`, which is alive and borrowed.
                     baseline: AtomicU32::new(
                         unsafe { ptr.unmodulated_normalized_value() }.to_bits(),
@@ -91,7 +103,8 @@ impl ProgramHold {
                 })
             })
             .collect();
-        let _ = self.table.set(entries);
+        entries.sort_unstable_by_key(|e| e.key);
+        let _ = self.moved.table.set(entries.into_boxed_slice());
     }
 
     /// Current normalized value of a tracked parameter.
@@ -115,21 +128,21 @@ impl ProgramHold {
 
     /// `true` once [`Self::bind`] ran.
     pub fn is_bound(&self) -> bool {
-        self.table.get().is_some()
+        self.moved.table.get().is_some()
     }
 
     /// The program (or firmware options) just set the groups in `mask`: hold them, and measure
     /// later host moves against the values the parameters have now. No effect when unbound.
     pub fn hold(&self, mask: u32) {
-        let Some(table) = self.table.get() else {
+        let Some(table) = self.moved.table.get() else {
             return;
         };
         for e in table.iter().filter(|e| mask & e.group.bit() != 0) {
             e.baseline.store(self.read(e).to_bits(), Relaxed);
+            e.moved.store(false, Relaxed);
         }
         self.armed.fetch_and(!mask, Relaxed);
         self.held.fetch_or(mask, Relaxed);
-        self.reset_overrides(mask);
         if mask & Group::Levels.bit() != 0 {
             self.reset_levels(table);
         }
@@ -139,31 +152,33 @@ impl ProgramHold {
     /// before the sync.
     pub fn observe(&self) {
         let held = self.held.load(Relaxed);
-        let Some(table) = self.table.get().filter(|_| held != 0) else {
+        let Some(table) = self.moved.table.get().filter(|_| held != 0) else {
             return;
         };
-        let armed = self.armed.load(Relaxed);
-        let (mut arm, mut moved) = (0, 0);
+        let mut armed = self.armed.load(Relaxed);
+        let mut moved_levels = self.moved_levels.load(Relaxed);
         for e in table {
             let bit = e.group.bit();
-            // Per-parameter entries keep being tracked after their group armed (D328, D1187).
-            if held & bit == 0 || (armed & bit != 0 && e.moved_bit == 0) {
+            if held & bit == 0 || e.moved.load(Relaxed) {
                 continue;
             }
             if self.read(e).to_bits() != e.baseline.load(Relaxed) {
-                arm |= bit;
-                moved |= e.moved_bit;
+                e.moved.store(true, Relaxed);
+                armed |= bit;
+                moved_levels |= e.level;
             }
         }
-        // `fetch_or`: the editor arms from the GUI thread (`arm_written`).
-        self.moved.fetch_or(moved, Relaxed);
-        self.armed.fetch_or(arm, Relaxed);
+        self.moved_levels.store(moved_levels, Relaxed);
+        self.armed.store(armed, Relaxed);
     }
 
-    /// The block sync writes `group` from the host parameters (not held, or armed).
+    /// The block sync writes `group` from the host parameters (not held, armed, or a pass over
+    /// a fresh engine, [`Self::unheld`]).
     pub fn runs(&self, group: Group) -> bool {
         let bit = group.bit();
-        self.held.load(Relaxed) & bit == 0 || self.armed.load(Relaxed) & bit != 0
+        self.bypass.load(Relaxed)
+            || self.held.load(Relaxed) & bit == 0
+            || self.armed.load(Relaxed) & bit != 0
     }
 
     /// Groups the block sync writes right now (bit per [`Group`]), after taking in the host moves.
@@ -183,29 +198,34 @@ impl ProgramHold {
         Arc::clone(&self.armed)
     }
 
-    /// Arms the held groups in `mask` again: a restored project's edits win over the program the
-    /// library just loaded (D264). Call after [`Self::hold`].
-    pub fn arm(&self, mask: u32) {
-        let mask = mask & self.held.load(Relaxed);
-        self.armed.fetch_or(mask, Relaxed);
-        self.arm_restored(mask);
+    /// The moved flags, shared with the project state.
+    pub fn moved_handle(&self) -> MovedHandle {
+        self.moved.clone()
     }
 
     /// Releases the groups in `mask`: the host parameters drive them again from the next sync.
     pub fn release(&self, mask: u32) {
         self.held.fetch_and(!mask, Relaxed);
         self.armed.fetch_and(!mask, Relaxed);
+        self.forget(mask);
         if mask & Group::Levels.bit() != 0 {
-            self.moved.fetch_and(overrides::ALL_OVERRIDES, Relaxed);
+            self.moved_levels.store(0, Relaxed);
         }
-        self.reset_overrides(mask);
     }
 
     /// Releases every group (tests, and the plugin when the program is cleared).
     pub fn release_all(&self) {
         self.held.store(0, Relaxed);
         self.armed.store(0, Relaxed);
-        self.moved.store(0, Relaxed);
+        self.moved_levels.store(0, Relaxed);
+        self.forget(u32::MAX);
+    }
+
+    fn forget(&self, mask: u32) {
+        let table = self.moved.table.get().into_iter().flat_map(|t| t.iter());
+        for e in table.filter(|e| mask & e.group.bit() != 0) {
+            e.moved.store(false, Relaxed);
+        }
     }
 }
 

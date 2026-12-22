@@ -18,7 +18,7 @@ The Amp type switch fills the routine slots of a unit in order. `kAmpDrive` writ
 - VERIFIED (ARM harness, units 0, 3, 4; types 0, 7, 8, 9): the words above and the drive word.
 - VERIFIED (disassembly): `0x125371` (PNO core 1) is instruction for instruction `0x12500A` (FX core 1), and FX core 2 holds a byte identical copy at `0x124696`.
 - The EQ (tone stack copy `0x124E0B` / `0x124D68`) comes **before** the drive.
-- Type 7 on the organ unit keeps a drive stage, which narrows [D1096](../decisions/D1096-amp-type-7-to-rotary-gets-an-opt-in-drive-bypass.md) to synth and piano layers.
+- Type 7 on the organ unit keeps a drive stage (run under `--fx-clean-drive` on the two organ chains, D1174), which narrows [D1096](../decisions/D1096-amp-type-7-to-rotary-gets-an-opt-in-drive-bypass.md) to synth and piano layers.
 
 ## 2. The routine
 
@@ -53,13 +53,15 @@ RMS gain over dry, 440 Hz sine, per-frame stage (port against `tanh`):
 
 The routine clips, so its level depends on the scale of the samples it gets. **ASSUMED:** engine samples are on the FX bus scale, as for `FwAmpDrive`.
 
+**Update 2026-12-22 (D1198):** the scale is no longer 1. Fed with the oracle's effects-off audio, scale 1 left the three heavy-drive factory programs 4.5 to 6.8 dB low; scale 0.5 brings them within 1.7 dB ([fx-same-input](fx-same-input.md)). The table above is in routine input units.
+
 ## Implications
 
-- `FirmwareFx::clean_drive` (`--fx-clean-drive`, off by default) replaces the `tanh` drive on amp off, `LP24` and `HP24`, after the EQ. Factory programs with drive up there: 40 (amp off) and 2 (`LP24`).
+- `FirmwareFx::clean_drive` (`--fx-clean-drive`, off by default) replaces the `tanh` drive on amp off, `LP24` and `HP24`, after the EQ, and on `To Rotary` for the organ layers only. Factory programs with drive up there: 40 (amp off) and 2 (`LP24`).
 - With the amp off and drive 0 (171 programs) nothing needs porting: the routine is the identity.
 
 ## Follow-ups
 
 1. Measure the FX bus scale at the Amp module's input (a tap in the LLE FX chain); it settles section 4 for this stage and the amp models.
-2. Organ `To Rotary` has this drive; the chain cannot tell an organ layer from a piano layer there yet (2 programs).
+2. The engine's organ rotary runs inside the organ engine, ahead of the FX chain, so the EQ and this drive still sit after the rotary; the firmware runs them ahead of it.
 3. The amp models also have the EQ ahead of drive and cabinet in the firmware; the engine runs it after them.
