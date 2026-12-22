@@ -6,6 +6,7 @@ use crate::morph::{MorphControllers, MorphParameter};
 use std::f32::consts::TAU;
 
 mod amp_eq;
+mod amp_tone;
 mod biquad;
 mod bypass;
 mod canon_rate;
@@ -25,6 +26,8 @@ mod fw_chorus;
 mod fw_chorus4;
 mod fw_chorus5;
 mod fw_chorus5x;
+mod fw_clean_drive;
+mod fw_clean_drive_stage;
 mod fw_coeffs;
 mod fw_compressor;
 mod fw_defaults;
@@ -99,7 +102,7 @@ mod fw_rvbm_ops;
 mod fw_rvbm_steps_core;
 mod fw_rvbm_steps_wrap;
 mod fw_rvbm_words;
-mod fw_short_float;
+pub(crate) mod fw_short_float;
 mod fw_spin;
 mod fw_stage;
 mod fw_tone_stack;
@@ -111,6 +114,7 @@ mod master;
 mod master_iir;
 mod mod1_dynamic;
 mod mod1_rate;
+mod mod1_rate_morph;
 mod mod2_spin;
 mod modulation;
 mod reverb;
@@ -147,6 +151,8 @@ mod tests_delay_golden;
 mod tests_firmware_fx;
 #[cfg(test)]
 mod tests_fw_amp_chain;
+#[cfg(test)]
+mod tests_fw_clean_drive_golden;
 #[cfg(test)]
 mod tests_fw_comp_first;
 #[cfg(test)]
@@ -273,6 +279,7 @@ pub use fw_params::{
     compressor_for_amount, compressor_for_amount_row, set_allpass, set_amp_drive,
     set_compressor_amount, set_delay, set_tone_stack, CMP_SLOPE,
 };
+pub use fw_pump_clock::arm_increment as pno_tempo_word;
 pub use fw_rate_match::RateMatch;
 pub use fw_reverb::{FwReverb, FwReverbF32};
 pub use fw_rvb_wrap::{mix2 as fw_rvb_mix2, FwRvbWrap};
@@ -411,6 +418,9 @@ pub struct LayerFxChain {
     /// 7 bit `kFx1RateClkDiv` value (`0..=127`) of the program; read only with `firmware_fx.mod1`
     /// (the engine sets it from the preset). `None`: engine rate.
     pub mod1_rate_raw: Option<u8>,
+    /// Fraction of a step above `mod1_rate_raw` (`0..1`), non zero only under a Morph with
+    /// `FirmwareFx::mod1_rate_morph`.
+    pub mod1_rate_frac: f32,
     /// Raw `kFx1Type` (`0..=11`) of the program; the firmware Mod 1 runs for 0..=3 only (the
     /// engine's `Mod1Type` folds the Pump types 10, 11 into `Tremolo`). `None`: engine path.
     pub mod1_type_raw: Option<u8>,
@@ -447,11 +457,15 @@ pub struct LayerFxChain {
     /// DSP frames of `F = 43,402 Hz`, so per host frame every echo would come 10.6 % early. A second
     /// instance because the converter keeps stream state. Switched with `set_fx_rate_match`.
     fw_rate_match_rvb: Option<Box<RateMatch>>,
-    /// The two converters while the rate match is off, so switching it back on on the audio
+    /// A third converter for the Amp EQ and compressor (`FirmwareFx::eq_comp_rate`).
+    fw_rate_match_tone: Option<Box<RateMatch>>,
+    /// The converters while the rate match is off, so switching it back on on the audio
     /// thread allocates nothing (D481).
-    fw_rate_match_parked: [Option<Box<RateMatch>>; 2],
+    fw_rate_match_parked: [Option<Box<RateMatch>>; 3],
     /// The firmware Amp EQ (`firmware_fx.eq`), built when first needed.
     fw_eq: Option<fw_eq::FwEqStage>,
+    /// The firmware drive of a layer with no amp model (`firmware_fx.clean_drive`).
+    fw_clean_drive: Option<fw_clean_drive_stage::FwCleanDriveStage>,
     /// Firmware Amp LP24 / HP24 (`FirmwareFx::lp24`), built on first use.
     fw_lp24: Option<fw_lp24::FwLp24>,
     /// The firmware Spring reverb (`firmware_fx.reverb`), built when first needed.
@@ -597,6 +611,7 @@ impl LayerFxChain {
             firmware_fx: FirmwareFx::DEFAULT,
             delay_rate_raw: None,
             mod1_rate_raw: None,
+            mod1_rate_frac: 0.0,
             mod1_type_raw: None,
             mod2_rate_raw: None,
             mod2_type_raw: None,
@@ -612,8 +627,10 @@ impl LayerFxChain {
             fw_amp: None,
             fw_rate_match: RateMatch::supports(fs).then(|| Box::new(RateMatch::new(fs))),
             fw_rate_match_rvb: RateMatch::supports(fs).then(|| Box::new(RateMatch::new(fs))),
-            fw_rate_match_parked: [None, None],
+            fw_rate_match_tone: RateMatch::supports(fs).then(|| Box::new(RateMatch::new(fs))),
+            fw_rate_match_parked: [None, None, None],
             fw_eq: None,
+            fw_clean_drive: None,
             fw_lp24: None,
             fw_reverb: None,
             fw_reverb_multi: None,
@@ -675,9 +692,13 @@ impl LayerFxChain {
     ///
     /// Allocation-free; parameters with all-zero deltas are left untouched.
     pub fn apply_morph(&mut self, ctrl: &MorphControllers) {
-        let m = &self.morph;
+        let m = self.morph;
         if morph_active(&m.mod1_rate) {
-            self.mod1_rate_hz = mod1_rate_hz_of_norm(self.mod1_type, m.mod1_rate.evaluate(ctrl));
+            let v = m.mod1_rate.evaluate(ctrl);
+            self.mod1_rate_hz = mod1_rate_hz_of_norm(self.mod1_type, v);
+            if self.firmware_fx.mod1_rate_morph {
+                self.set_mod1_rate_steps(v * 127.0);
+            }
         }
         if morph_active(&m.mod1_amount) {
             self.mod1_amount = m.mod1_amount.evaluate(ctrl);
@@ -728,9 +749,10 @@ impl LayerFxChain {
     /// A host rate `RateMatch::supports` rejects keeps the per-host-frame path (`on` is ignored).
     pub fn set_fx_rate_match(&mut self, on: bool) {
         let fs = self.sample_rate;
-        let [amp, rvb] = &mut self.fw_rate_match_parked;
+        let [amp, rvb, tone] = &mut self.fw_rate_match_parked;
         RateMatch::switch(&mut self.fw_rate_match, amp, on, fs);
         RateMatch::switch(&mut self.fw_rate_match_rvb, rvb, on, fs);
+        RateMatch::switch(&mut self.fw_rate_match_tone, tone, on, fs);
     }
 
     /// Switches the idle skip (`--fx-idle-skip`, D161) on or off: a rack whose input has been

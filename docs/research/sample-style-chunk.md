@@ -63,3 +63,16 @@ The raw 4-bit two's complement octave word of all 635 enabled Synth layers (`sam
 - Trace the ARM sample loader (`0xC01D710C`, `tools/arm_sample_probe.py bind_layer`) for the reads of the `sty` payload; the tag is not a string in the image, so it is compared as an immediate.
 - Decode the 12-byte groups and the two triples by writing a layer through the ARM harness with a controlled `sty`.
 - Name the four `kSmpDynamic` values from the firmware (the display strings are not ASCII in the image).
+
+## 8. `kSmpDynamic` in the ARM recall (OQ78)
+
+Checked 2026-12-22. Factory program `1905 Orchestra` with the layer A field (`.ns4p` sound base + 125, 2 bits) set to 0..3, `tools/arm_dsp_capture.py one` (v1.66, no sample bound).
+
+| Stored | `DM(0xC15BB)` at load (PNO 2 2, ORG 2 1, ORG 2 2) | Tag |
+|---|---|---|
+| 0 | `0x00000000` | VERIFIED (run) |
+| 1 | `0x7FFFFFFF` | VERIFIED (run) |
+| 2 | `0x7FFFFFFF` | VERIFIED (run) |
+| 3 | `0x00000000` | VERIFIED (run) |
+
+No other message differs between the four runs (15,211 each, keys 36, 60, 84). What the word does, and whether key-time behaviour changes with a sample bound, were not checked. Value 3 writing the same word as value 0 counts against the engine's `ASSUMED` "3 = No Dyn and Fast Atk" (`synth/sample_dyn.rs`) without settling it.

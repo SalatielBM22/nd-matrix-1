@@ -183,6 +183,14 @@ impl RateMatch {
         }
     }
 
+    /// A second converter of the same rate with empty rings, sharing the kernel tables: no
+    /// allocation or lock.
+    pub(super) fn fresh(&self) -> Self {
+        let mut rm = self.clone();
+        rm.reset();
+        rm
+    }
+
     /// Whether the kernels were built for host rate `fs`.
     fn built_for(&self, fs: f32) -> bool {
         self.t.ratio == f64::from(fs) / FIRMWARE_FRAME_RATE_HZ

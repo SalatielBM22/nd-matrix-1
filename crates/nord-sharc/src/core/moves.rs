@@ -12,15 +12,14 @@ pub(super) fn sreg_complement(code: u8) -> Option<u8> {
 
 /// The second register an immediate load of `code` writes in SIMD mode.
 ///
-/// VERIFIED: data registers both ways and ASTATx/STKYx into their y register (census diff); the
-/// USTAT pairs both ways (ADSP-21571 simulator, `docs/research/sharc-fx-sim-diff.md`). ASSUMED:
-/// ASTATy and STKYy do not load their x register (not measured).
+/// VERIFIED: data registers both ways (census diff); every paired system register both ways
+/// (`simd_sysreg_probe.py` on the ADSP-21571 and 21489 simulators,
+/// `docs/research/sharc-fx-sim-diff.md`).
 pub(super) fn simd_load_twin(code: u8) -> Option<u8> {
     match code {
         0..=15 => Some(0x50 | code),
         0x50..=0x5F => Some(code & 15),
-        0x70 | 0x71 | 0x76 | 0x78 | 0x7E | 0x7F => sreg_complement(code),
-        _ => None,
+        _ => sreg_complement(code),
     }
 }
 
@@ -29,13 +28,12 @@ impl Core {
     /// instruction's compute runs: all halves of one instruction read the old registers.
     pub(super) fn capture(&self, ureg: u8) -> (u32, u32) {
         // VERIFIED (census diff): in SIMD mode a store of any other universal register also writes
-        // its PEy complement to `addr + 1`; for ASTAT and STKY that is ASTATy/STKYy (the census only saw M0
-        // stores; the register-move form is VERIFIED by `corefacts_measured.rs`), for the rest the same value (M0 stores).
+        // its PEy complement to `addr + 1`; for a paired system register that is the other one of
+        // the pair (VERIFIED, `simd_sysreg_probe.py`), for the rest the same value (M0 stores).
         let y = match ureg {
             0..=15 => self.s[ureg as usize],
             0x50..=0x5F => self.r[usize::from(ureg & 15)],
-            0x76 | 0x78 => self.read_ureg(ureg + 1),
-            _ => self.read_ureg(ureg),
+            _ => self.read_ureg(sreg_complement(ureg).unwrap_or(ureg)),
         };
         (self.read_ureg(ureg), y)
     }
@@ -137,11 +135,11 @@ impl Core {
                 let v = self.dm_read(addr.wrapping_add(1)).map_err(bad)?;
                 self.write_ureg(twin, v);
             }
-            if self.simd() && self.sharc_plus && (0x76..=0x79).contains(&ureg) && y_ok {
-                // VERIFIED (ADSP-21571 simulator, same cases): ASTAT/STKY have an x/y twin on
-                // SHARC+
+            if let (true, Some(twin), true) = (self.simd(), sreg_complement(ureg), y_ok) {
+                // VERIFIED (ADSP-21571 and 21489 simulators, `simd_sysreg_probe.py`): a paired
+                // system register takes the next word into its complement
                 let v = self.dm_read(addr.wrapping_add(1)).map_err(bad)?;
-                self.write_ureg(ureg ^ 1, v);
+                self.write_ureg(twin, v);
             }
         }
         Ok(())

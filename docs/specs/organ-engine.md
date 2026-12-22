@@ -414,6 +414,15 @@ $$out_i = \Big(w_i + 2^{-s}\sum_{j \ge j_0} M_{j,i}\, w_j\Big)\, c_i$$
 - Not covered: percussion, B3 Bass, the `--b3-processor` stage, other models.
 - Tests: `b3_wheel_law::tests`, `render_opts_organ_click::tests`, `tools/tests/test_arm_b3_wheel_law.py`; ARM equality by `tools/arm_b3_wheel_law.py verify`.
 
+#### 3.4.2 Firmware key taper (`b3_key_taper.rs`, opt-in `--b3-key-weights on`)
+
+Research: [organ-key-taper](../research/organ-key-taper.md). The ARM holds 128 keys x 9 footages of taper values; the weight it sends is `W = d7 * value * 2^-19` (`d7` = drawbar curve value). With the option on, the `B3Wheels` drawbar weights use this table for every key and footage.
+
+- Off (default): 24 captured keys of four footages, linear in the note, and the 4' column scaled by `upper_footage_ratio` for the other five.
+- The table is read at setup from `NS4_WAVE_TABLES` (D128, OS v1.66 and v1.68). Without the file `--b3-key-weights on` is an error; the library call leaves the default weights. Layer Init keeps it.
+- Not covered: percussion, B3 Bass, the `--b3-processor` stage, other models.
+- Tests: `b3_key_taper::tests`, `render_opts_organ_click::tests`.
+
 ### 3.5 Swell pedal (D495, opt-in)
 
 With `--firmware-swell-law` the organ gain is the ARM word `520 v^2 / 2^23`; B3 layers add the bleed of processor `0x121E2B` ([arm-control-laws](../research/arm-control-laws.md) s2, s4). For B3, that `CC4` reaches the word its processor reads is `ASSUMED`. Default: linear with a B3 floor of 0.1 (`ASSUMED`, [midi-and-control](midi-and-control.md) s2a).

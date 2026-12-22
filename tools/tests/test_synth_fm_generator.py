@@ -12,15 +12,6 @@ import synth_fm_generator as g  # noqa: E402
 DATA = Path(__file__).resolve().parents[2] / "docs" / "research" / "data"
 
 
-def test_default_tables_equal_the_committed_capture() -> None:
-    ref: dict[int, list[int]] = {}
-    for line in (DATA / "synth-fm-tables.csv").read_text().splitlines()[1:]:
-        t, dm, word, _ = line.split(",")
-        ref.setdefault(int(t), [0] * g.TABLE_WORDS)[int(dm, 16) - g.TABLE_BASE] = int(word, 16)
-    for ty, want in ref.items():
-        assert g.table(ty) == want
-
-
 def test_variant_cases_equal_the_arm_run() -> None:
     lines = (DATA / "synth-fm-generator-cases.csv").read_text().splitlines()[1:]
     assert len(lines) == 15

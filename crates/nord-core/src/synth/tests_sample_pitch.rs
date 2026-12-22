@@ -1,5 +1,5 @@
 //! `sample_pitch_fw`: the note-to-step ratio of the `SAMPLES` oscillator (opt-in firmware join of
-//! the zone word and the modelled table entry, `sinc::step_join`).
+//! the zone word and the firmware table entry, `sinc::step_join`).
 
 use super::*;
 use std::sync::Arc;

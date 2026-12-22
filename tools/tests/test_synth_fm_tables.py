@@ -1,4 +1,4 @@
-"""Tests for the FM band table capture helpers and the committed capture (no firmware needed)."""
+"""Tests for the FM band table capture helpers and the default tables (no firmware needed)."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import synth_fm_tables as ft  # noqa: E402
 
-DATA = Path(__file__).resolve().parents[2] / "docs" / "research" / "data" / "synth-fm-tables.csv"
+DATA = Path(__file__).resolve().parents[2] / "docs" / "research" / "data"
 
 
 def msg(chip: str, core: int, dm: int, word: int) -> SimpleNamespace:
@@ -46,14 +46,20 @@ def test_base_pointer_sits_inside_the_window_with_three_rows() -> None:
     assert ft.BASE + 2 * ft.ROW_STRIDE + 127 <= ft.TABLE_HI + 0x40
 
 
-def test_committed_capture_has_five_types_of_361_words() -> None:
-    tabs = ft.load_csv(DATA)
+def test_load_tables_reads_a_local_capture(tmp_path: Path) -> None:
+    out = tmp_path / "capture.csv"
+    out.write_text("type,dm,word,value\n49,0xe0900,0x3f800000,1\n", encoding="utf-8")
+    assert ft.load_tables(out) == {49: {0xE0900: 0x3F800000}}
+
+
+def test_default_tables_have_five_types_of_361_words() -> None:
+    tabs = ft.load_tables()
     assert sorted(tabs) == list(ft.TYPES)
     assert all(len(t) == 361 for t in tabs.values())
 
 
-def test_committed_capture_fingerprint() -> None:
-    tabs = ft.load_csv(DATA)
+def test_default_tables_keep_the_fingerprint_of_the_arm_capture() -> None:
+    tabs = ft.load_tables()
     h = hashlib.sha256()
     for t in ft.TYPES:
         for dm in sorted(tabs[t]):
@@ -64,7 +70,7 @@ def test_committed_capture_fingerprint() -> None:
 def test_ramp_segment_is_a_linear_fade_of_70_steps_per_type() -> None:
     """EMPIRICAL (capture): `0xE0900 + k = (70 - k) / n` within 2e-6 relative (the ARM chain
     is a float recurrence, not one division), n by type; zero from k = 70."""
-    tabs = ft.load_csv(DATA)
+    tabs = ft.load_tables()
     for t, n in zip(ft.TYPES, (240, 30, 30, 51, 30), strict=True):
         for k in range(70):
             assert abs(ft.f32(tabs[t][0xE0900 + k]) - (70 - k) / n) <= 2e-6 * (70 - k) / n, (t, k)
@@ -72,7 +78,7 @@ def test_ramp_segment_is_a_linear_fade_of_70_steps_per_type() -> None:
 
 
 def test_decay_segments_start_at_the_documented_addresses() -> None:
-    tabs = ft.load_csv(DATA)
+    tabs = ft.load_tables()
     assert all(tabs[t][0xE0964 + 2] == 0 and tabs[t][0xE0967] != 0 for t in ft.TYPES)
     assert all(tabs[t][0xE09E7] == 0 and tabs[t][0xE09E8] != 0 for t in ft.TYPES)
 
@@ -83,7 +89,7 @@ def test_changed_offsets_lists_only_pokes_that_change_the_table() -> None:
     assert ft.changed_offsets(base, runs) == {0xA8: [1, 2]}
 
 
-SELECT = DATA.with_name("synth-fm-select.csv")
+SELECT = DATA / "synth-fm-select.csv"
 
 
 def test_partial_words_equal_the_captured_wave_edit() -> None:

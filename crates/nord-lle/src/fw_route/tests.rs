@@ -76,6 +76,7 @@ fn plan() -> Plan {
         links: plan::links(&strips, &parse(&fx_l2())).unwrap(),
         sy: sy::rx_rings(&rings).unwrap(),
         smp: smp::Slots([[0x500, 0x50A], [0x600, 0x60A]]),
+        sy_pitch: false,
     }
 }
 
@@ -293,4 +294,102 @@ fn an_smp_unit_is_split_over_the_fx_cores_and_two_units_fill_a_ring_half() {
 
 fn dm_of(e: &mut LleEngine<FakeArm>, node: usize, at: u32) -> u32 {
     dm(e, node).dm_read(at).unwrap()
+}
+
+/// A chip that records the interrupt count it was given (a `Memory` plus the SY's switch).
+struct Counted(Memory, std::sync::Arc<std::sync::atomic::AtomicU32>);
+
+impl BusNode for Counted {
+    fn in_frames(&self) -> usize {
+        0
+    }
+    fn core_mut(&mut self) -> Option<&mut Core> {
+        self.0.core_mut()
+    }
+    fn set_isrs_per_pass(&mut self, n: u32) -> bool {
+        self.1.store(n, std::sync::atomic::Ordering::Relaxed);
+        true
+    }
+    fn run_pass(&mut self, _: &[Frame]) -> Result<Vec<Frame>, String> {
+        Ok(vec![])
+    }
+}
+
+#[test]
+fn the_voice_cores_pitch_words_reach_the_sy_table_only_with_the_link() {
+    use std::sync::atomic::{AtomicU32, Ordering};
+    use std::sync::Arc;
+    for on in [false, true] {
+        let isrs = Arc::new(AtomicU32::new(2));
+        let chips = WITH_SY
+            .iter()
+            .enumerate()
+            .map(|(i, n)| {
+                let mut memory = Memory {
+                    core: Core::new(&[]),
+                    detached: false,
+                };
+                let node: Box<dyn BusNode> = if *n == "sy" {
+                    put_tcbs(&mut memory.core);
+                    sy_pitch::tests::put_rings(&mut memory.core);
+                    Box::new(Counted(memory, isrs.clone()))
+                } else {
+                    Box::new(memory)
+                };
+                ChipNode {
+                    comm: i as u8,
+                    core: 0,
+                    name: (*n).into(),
+                    node,
+                }
+            })
+            .collect();
+        let names: Vec<String> = WITH_SY.map(String::from).into();
+        let mut e = LleEngine::new(
+            FakeArm::default(),
+            chips,
+            routes(&names).unwrap(),
+            Precision::Exact,
+        )
+        .unwrap();
+        e.set_fw_routing(Plan {
+            sy_pitch: on,
+            ..plan()
+        })
+        .unwrap();
+        assert_eq!(isrs.load(Ordering::Relaxed), if on { 1 } else { 2 });
+        // pno2 voice 1 sends from the second buffer, org1 voice 0 and org2 voice 2 from the first
+        for (node, base, word, v) in [
+            (1, 0xC_0050, 1, 0x62C),
+            (2, 0xB_0050, 0, 0x4E6),
+            (3, 0xB_0050, 2, 0xC58),
+        ] {
+            let _ = dm(&mut e, node).dm_write(sy_pitch::TX_BUFFER_PTR, base);
+            let _ = dm(&mut e, node).dm_write(base + word, v);
+        }
+        run(&mut e);
+        for (slot, v) in [(1, 0x62C), (16, 0x4E6), (34, 0xC58)] {
+            let got = dm(&mut e, 6).dm_read(sy_pitch::TABLE + slot);
+            assert_eq!(got, Ok(if on { v } else { 0 }), "on={on} slot {slot}");
+        }
+    }
+}
+
+#[test]
+fn the_pitch_link_needs_an_sy_chip_with_its_receive_rings() {
+    let wants = |e: &mut LleEngine<FakeArm>| {
+        e.set_fw_routing(Plan {
+            sy_pitch: true,
+            ..plan()
+        })
+        .err()
+        .unwrap()
+    };
+    assert!(wants(&mut engine()).contains("needs the SY chip"));
+    let mut e = engine_of(&WITH_SY);
+    put_tcbs(dm(&mut e, 6));
+    assert!(wants(&mut e).contains("pitch ring"));
+    sy_pitch::tests::put_rings(dm(&mut e, 6));
+    // the test double has no interrupt count to set
+    assert!(wants(&mut e).contains("interrupt count"));
 }

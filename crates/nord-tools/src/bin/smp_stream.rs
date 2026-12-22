@@ -12,7 +12,7 @@
 //!   word of the stroke and the resulting SY step (`step_join`, ASSUMED writer of `e`, D65).
 use nord_core::cbin::{CbinFile, Ns4BackupArchive};
 use nord_core::sinc::pitch_law::{dsp_step, zone_word};
-use nord_core::sinc::step_join::{table_entry_for_key, unpack_ratio};
+use nord_core::sinc::step_join::{standin_entry_for_key, unpack_ratio};
 use nord_tools::smp_stream::{stream_and_pcm, zone_table};
 use std::fs::File;
 
@@ -28,7 +28,7 @@ fn json_opt(v: &Option<String>) -> String {
 
 /// JSON of the modelled entry, zone word bits and SY step (source frames per SY frame).
 fn entry_json(key: i32, root: i32, rate: f64) -> String {
-    let e = table_entry_for_key(key);
+    let e = standin_entry_for_key(key);
     let word = zone_word(root, rate);
     let step = dsp_step(unpack_ratio(e), word);
     format!(

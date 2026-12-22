@@ -1,5 +1,5 @@
 //! Flags and controller messages of `program_sweep` (D166): `--legacy-arp`, `--legacy-morph`,
-//! `--arp-fw-gate`, `--legacy-fx-rate` (D180), `--legacy-lp24` (D325), `--legacy-synth-resonance` (D223), `--no-synth-ladder-law` (D276), `--legacy-synth-ladder-rate` / `--legacy-synth-osc-pre-filter` (D363), `--legacy-mod-fx-laws` (D380), `--pump-clock-law` / `--chorus-ext40` (D365), `--fx-compressor-response` (D362), `--fx-delay-fb-filter` / `--fx-delay-ping-pong` (D485, D486), and the Mod Wheel / Control Pedal / aftertouch values sent before the notes.
+//! `--arp-fw-gate`, `--legacy-fx-rate` (D180), `--legacy-lp24` (D325), `--legacy-synth-resonance` (D223), `--no-synth-ladder-law` (D276), `--legacy-synth-ladder-rate` / `--legacy-synth-osc-pre-filter` (D363), `--legacy-mod-fx-laws` (D380), `--pump-clock-law` / `--chorus-ext40` (D365), `--fx-compressor-response` (D362), `--fx-delay-fb-filter` / `--fx-delay-ping-pong` (D485, D486), `--fx-mod1-rate-morph`, and the Mod Wheel / Control Pedal / aftertouch values sent before the notes.
 
 use nord_core::midi::MidiEvent;
 use nord_core::render::TimedEvent;
@@ -37,6 +37,12 @@ pub fn controller_events(
 /// `--no-arp-gate` turns the 2/3 gate (default since D168) off; `--legacy-arp` turns it off too.
 pub fn apply_legacy_flags(o: &mut FirmwareOptions, args: &[String]) {
     let has = |name: &str| args.iter().any(|a| a == name);
+    if has("--synth-fm-unison") {
+        o.synth_fm_unison = true;
+    }
+    if has("--synth-fixed-osc-ctrl") {
+        o.synth_fixed_osc_ctrl = true;
+    }
     if has("--synth-octave-limit") {
         o.synth_octave_limit = true;
     }
@@ -128,6 +134,7 @@ pub fn apply_legacy_flags(o: &mut FirmwareOptions, args: &[String]) {
     o.fx.compressor_response |= has("--fx-compressor-response");
     o.fx.delay_fb_filter |= has("--fx-delay-fb-filter");
     o.fx.delay_ping_pong |= has("--fx-delay-ping-pong");
+    o.fx.mod1_rate_morph |= has("--fx-mod1-rate-morph");
     o.fx.chorus_ext40 |= has("--chorus-ext40");
     // D410: the firmware reverb routines and the `kRvbAmt` laws are the default in both modes; the
     // opt-out restores the engine FDN reverb in both.
@@ -187,6 +194,7 @@ mod tests {
                     "--fx-compressor-response",
                     "--fx-delay-fb-filter",
                     "--fx-delay-ping-pong",
+                    "--fx-mod1-rate-morph",
                 ]),
             );
             assert!(
@@ -195,6 +203,7 @@ mod tests {
                     && o.fx.chorus_ext40
                     && o.fx.compressor_response
                     && o.fx.delay_fb_filter
+                    && o.fx.mod1_rate_morph
                     && o.fx.delay_ping_pong
             );
         }
@@ -363,12 +372,30 @@ mod tests {
     }
 
     #[test]
+    fn the_fixed_osc_ctrl_flag_is_opt_in() {
+        let mut o = FirmwareOptions::default();
+        apply_legacy_flags(&mut o, &[]);
+        assert!(!o.synth_fixed_osc_ctrl);
+        apply_legacy_flags(&mut o, &["--synth-fixed-osc-ctrl".to_string()]);
+        assert!(o.synth_fixed_osc_ctrl);
+    }
+
+    #[test]
     fn the_arp_range_law_flag_is_opt_in() {
         let mut o = FirmwareOptions::default();
         apply_legacy_flags(&mut o, &[]);
         assert!(!o.synth_arp_range_law);
         apply_legacy_flags(&mut o, &["--synth-arp-range-law".to_string()]);
         assert!(o.synth_arp_range_law);
+    }
+
+    #[test]
+    fn the_fm_unison_flag_is_opt_in() {
+        let mut o = FirmwareOptions::default();
+        apply_legacy_flags(&mut o, &[]);
+        assert!(!o.synth_fm_unison);
+        apply_legacy_flags(&mut o, &["--synth-fm-unison".to_string()]);
+        assert!(o.synth_fm_unison);
     }
 
     #[test]

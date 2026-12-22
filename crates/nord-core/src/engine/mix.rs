@@ -59,6 +59,9 @@ impl Stage4Engine {
             self.synth_morph[0].release_osc_env(&mut self.synth_a);
             self.synth_morph[1].release_osc_env(&mut self.synth_b);
             self.synth_morph[2].release_osc_env(&mut self.synth_c);
+            for synth in [&mut self.synth_a, &mut self.synth_b, &mut self.synth_c] {
+                synth.arp_range_morphed = None;
+            }
         }
 
         let mut raw_layers = [

@@ -95,6 +95,17 @@ impl SynthLayer {
 
         let bank = wavetable_bank();
         let sample_sound = self.sample_sound.as_deref();
+        // Opt-in `osc_ctrl_fixed`: the DSP stages of these sounds never read the spread word.
+        let fixed_width = self
+            .pure_pulse_width
+            .filter(|_| self.osc_ctrl_fixed && self.osc_mode == SynthOscMode::Analog);
+        let fixed_wave = self.osc_ctrl_fixed && self.osc_mode == SynthOscMode::Wavetable;
+        let pulse_lfo_amount = if fixed_width.is_some() && self.lfo_dest == LfoDestination::OscCtrl
+        {
+            0.0
+        } else {
+            self.lfo_amount
+        };
         let wt_pos_base = if self.lfo_dest == LfoDestination::OscCtrl {
             (self.wavetable_position + self.lfo_amount * lfo_val * 0.5).clamp(0.0, 1.0)
         } else {
@@ -135,14 +146,15 @@ impl SynthLayer {
         };
         let uni_level = usize::from(self.unison.min(3));
         let uni_count = UNISON_VOICE_COUNT[uni_level];
-        // Per voice gains: constant power over the partner voices, measured weak-channel leakage.
+        // Per voice gains over the partner voices, measured weak-channel leakage. The firmware
+        // words are known for the oscillator stages only: SAMPLES keep the default sum.
+        let fw_weights = self.unison_fw_weights
+            && matches!(
+                self.osc_mode,
+                SynthOscMode::Analog | SynthOscMode::Wavetable
+            );
         let uni_voice_gain = if uni_count > 0 {
-            let norm = if self.unison_fw_weights {
-                1.0
-            } else {
-                1.0 / (uni_count as f32).sqrt()
-            };
-            self.unison_gain.clamp(0.0, 8.0) * norm
+            self.unison_gain.clamp(0.0, 8.0) * unison_voice_gain(uni_count, fw_weights)
         } else {
             0.0
         };
@@ -326,7 +338,11 @@ impl SynthLayer {
             } else {
                 1.0
             };
-            let wt_pos = (wt_pos_base + osc_ctrl_mod * 0.5).clamp(0.0, 1.0);
+            let wt_pos = if fixed_wave {
+                0.0
+            } else {
+                (wt_pos_base + osc_ctrl_mod * 0.5).clamp(0.0, 1.0)
+            };
             let vib_amount = match self.vibrato_mode {
                 VibratoMode::Off => 0.0,
                 VibratoMode::On => 1.0,
@@ -407,9 +423,9 @@ impl SynthLayer {
                                 p_block,
                                 self.supersaw_detune,
                                 self.measured_laws,
-                                self.pulse_width,
+                                fixed_width.unwrap_or(self.pulse_width),
                                 self.lfo_dest,
-                                self.lfo_amount,
+                                pulse_lfo_amount,
                                 lfo_val,
                                 t_k,
                                 dt_k,
@@ -432,9 +448,9 @@ impl SynthLayer {
                                 p_block,
                                 self.supersaw_detune,
                                 self.measured_laws,
-                                self.pulse_width,
+                                fixed_width.unwrap_or(self.pulse_width),
                                 self.lfo_dest,
-                                self.lfo_amount,
+                                pulse_lfo_amount,
                                 lfo_val,
                                 t,
                                 dt,
@@ -500,6 +516,24 @@ impl SynthLayer {
                             // only the position word, pitch term and depth are rebuilt per sample.
                             let inp = program.inputs_at(fm_midi_of_freq(eff_freq), fm_amt);
                             let (l, r) = stream.next_sample(&inp, &program.table, self.sample_rate);
+                            (l, Some(r))
+                        }
+                        _ if self.fm_unison && uni_count > 0 => {
+                            let (l, r) = super::fm_unison::render(
+                                v,
+                                &UNISON_VOICES[uni_level][..uni_count],
+                                super::fm_unison::FmDepths {
+                                    feedback: fm_fb_amt,
+                                    sub: fm_sub_amt,
+                                    env: fm_env_amt,
+                                    amount: fm_amt,
+                                },
+                                super::fm_unison::FmSteps {
+                                    dt,
+                                    ratio: fm_ratio,
+                                    sub_ratio: fm_sub_ratio,
+                                },
+                            );
                             (l, Some(r))
                         }
                         _ => Self::render_fm_placeholder(
@@ -579,9 +613,9 @@ impl SynthLayer {
                             p_block,
                             self.supersaw_detune,
                             self.measured_laws,
-                            self.pulse_width,
+                            fixed_width.unwrap_or(self.pulse_width),
                             self.lfo_dest,
-                            self.lfo_amount,
+                            pulse_lfo_amount,
                             lfo_val,
                             t,
                             dt,

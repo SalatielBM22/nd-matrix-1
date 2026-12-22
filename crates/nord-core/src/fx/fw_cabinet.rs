@@ -10,8 +10,9 @@
 //!
 //! VERIFIED: the taps are oracle words; `tests_cabinet_golden.rs` (drive stage then cabinet on a
 //! broadband seeded signal) bounds the truncation error. The structure of the routine (which
-//! sections are IIR) is not transliterated; the second routine `0x122B1D` (a variant with an extra
-//! mix path) is not modelled. The response was measured with the organ unit's context (PNO image,
+//! sections are IIR) is not transliterated. The second routine `0x122B1D` (a variant with an extra
+//! mix path) is the Leslie cabinet row `0x1237F8` of the organ unit, byte for byte
+//! (`tools/fx_cabinet_copies.py`), and is ported there (`super::fw_leslie_callee`). The response was measured with the organ unit's context (PNO image,
 //! `I1 = 0xE376A`); the same cabinet in the piano and synth units is ASSUMED.
 
 use super::fw_cabinet_taps::{TAPS_1, TAPS_3, TAPS_5};
@@ -74,8 +75,7 @@ pub(super) struct FwCabinet {
     /// Ring slot of the newest sample of the equivalent circular history (`0..LEN`).
     pos: usize,
     /// Set at construction when the CPU takes the AVX2 build of the block kernel.
-    /// Only `fw_cabinet_simd.rs` reads it, and only on x86_64.
-    #[cfg_attr(not(target_arch = "x86_64"), allow(dead_code))]
+    #[cfg_attr(not(target_arch = "x86_64"), allow(dead_code))] // read by the AVX2 path only
     pub(super) wide: bool,
 }
 
