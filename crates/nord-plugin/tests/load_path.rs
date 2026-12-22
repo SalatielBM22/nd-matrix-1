@@ -242,6 +242,58 @@ fn a_loaded_program_survives_the_block_sync_and_a_host_reset() {
     assert!((plugin.engine.layer_levels[0].base - 0.35).abs() < 1e-5);
 }
 
+#[test]
+fn a_reset_with_sounds_and_a_program_loaded_is_allocation_free_and_equals_a_rebuild() {
+    let load = |plugin: &mut NdMatrix1Plugin| {
+        for job in [
+            LoadJob::Program(Box::new(program())),
+            LoadJob::Piano {
+                slot_b: false,
+                sound: Some(piano()),
+            },
+            LoadJob::Sample {
+                layer: 1,
+                sound: Some(Arc::new(SynthSampleSound {
+                    name: "S".into(),
+                    zones: vec![],
+                    style: None,
+                })),
+            },
+            LoadJob::Firmware(FirmwareOptions::default()),
+        ] {
+            assert!(plugin.load_tx.push(job).is_ok());
+        }
+        let _ = process(plugin);
+    };
+    let mut reset = activate();
+    load(&mut reset);
+    play_chord(&reset);
+    let _ = rendered(8, &mut reset);
+    EVENTS.with(|n| n.set(0));
+    ARMED.with(|a| a.set(true));
+    reset.reset();
+    ARMED.with(|a| a.set(false));
+    assert_eq!(EVENTS.with(Cell::get), 0, "reset() called the allocator");
+    // `initialize` rebuilds from scratch: the reference for what a reset must sound like.
+    let mut rebuilt = activate();
+    load(&mut rebuilt);
+    assert!(rebuilt.initialize(
+        &NdMatrix1Plugin::AUDIO_IO_LAYOUTS[1],
+        &BufferConfig {
+            sample_rate: 48_000.0,
+            min_buffer_size: None,
+            max_buffer_size: FRAMES as u32,
+            process_mode: ProcessMode::Realtime,
+        },
+        &mut Init,
+    ));
+    play_chord(&reset);
+    play_chord(&rebuilt);
+    let (a, b) = (rendered(8, &mut reset), rendered(8, &mut rebuilt));
+    assert!(a.iter().any(|s| *s != 0.0));
+    assert!(a.iter().zip(&b).all(|(x, y)| x.to_bits() == y.to_bits()));
+}
+
 /// Without the hold the sync would put the default drawbars back within one block, and the
 /// program would sound like the default plugin.
 #[test]

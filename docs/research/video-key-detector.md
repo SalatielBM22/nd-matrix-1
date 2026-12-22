@@ -171,3 +171,70 @@ uv run python -I tools/key_eval.py hands30_auto
 ```bash
 uv run python -I tools/key_eval.py hands30_lines
 ```
+
+## 9. Held-out truth set (EMPIRICAL labels, derived numbers only)
+
+Checked: 2026-12-21. Question: do the s2 and s6 numbers hold on passages that played no part in choosing the detectors? On these windows recall does and the video filter's precision does not.
+
+### Data and protocol
+
+[data/key_truth_heldout.json](data/key_truth_heldout.json): 61 notes in 5 windows of `z0UQuhlwkWI`, none overlapping a window of `key_truth.json` (test `test_heldout_windows_do_not_overlap_the_in_sample_windows`). `key_truth.json` is unchanged.
+
+| Window | Span (s) | MIDI range | Notes | Passage |
+|---|---|---|---|---|
+| `ho_left_454` | 453.7 to 466.0 | 38..60 | 26 | left-hand octaves, chords of both hands |
+| `ho_mel_642` | 642.5 to 651.6 | 67..75 | 14 | right-hand melody with black keys |
+| `ho_left_769` | 769.2 to 774.6 | 43..53 | 4 | left hand |
+| `ho_mel_858` | 857.2 to 865.0 | 72..77 | 2 | right-hand held notes |
+| `ho_left_1020` | 1020.2 to 1026.0 | 43..59 | 15 | left hand, quick repeats |
+
+Protocol:
+
+1. Windows were chosen from contact sheets and from where the key-back row changes most. This favours passages whose presses can be read.
+2. Labels were read by eye from time-slice images: the back row of the keys (y 785..815 of 1080) against a median frame, 30 fps. A depressed white key exposes its neighbour's side face as a thin line; a depressed black key draws one just inside its own width. Hands passing look like wide blobs. A few moments were compared with full frames.
+3. No audio and no detector output (skin mask, landmarks, transcriber) was read for these windows before the file was written, and it was not edited after the first detector run.
+4. `confidence: medium` (uncertain): black key, faint line, or a tap under 0.2 s. Keys already held at a window start are not listed.
+
+Limits: one labeller (the agent that ran the scoring), one video, one camera. The labelling cue differs from the detectors' cues but has no independent check: a missed press lowers measured precision. In `ho_left_769` (29 audio events, 4 labelled) and `ho_mel_858` (16, 2) nearly all audio events are unmatched. Whether all are transcriber false positives was not checked, because re-reading after seeing the output would end the blindness. The second video (`_zksT69H30c`) has no held-out window: from its front camera a white-key press did not show in this cue, and fingertips alone could not name the pressed keys. Every frame of it sampled here (every 20 s to 1180 s, then 12 frames to 2200 s) shows that one front camera. s2 and s3.7 call the 1490 s and 1652 s scene overhead, which these samples do not support.
+
+### Results, current detectors unchanged
+
+Confirmed events, Wilson 95% intervals (they treat notes as independent, which notes of one chord are not). In-sample was rerun from the local clips and equals s2 and s6. In-sample n = 58, held-out n = 61. Full counts and per-window rows: [data/key_eval_heldout_results.json](data/key_eval_heldout_results.json).
+
+| Variant | tol | in-sample precision | held-out precision | in-sample recall | held-out recall |
+|---|---|---|---|---|---|
+| audio only | 0 | 27/46 0.587 (0.443 to 0.717) | 36/131 0.275 (0.206 to 0.357) | 0.466 (0.343 to 0.592) | 0.590 (0.465 to 0.705) |
+| audio only | 1 | 29/46 0.630 (0.486 to 0.755) | 41/131 0.313 (0.240 to 0.397) | 0.500 (0.375 to 0.625) | 0.672 (0.547 to 0.777) |
+| `baseline` | 0 | 16/26 0.615 (0.425 to 0.776) | 23/96 0.240 (0.165 to 0.334) | 0.276 (0.178 to 0.402) | 0.377 (0.266 to 0.503) |
+| `baseline` | 1 | 17/26 0.654 (0.462 to 0.806) | 27/96 0.281 (0.201 to 0.378) | 0.293 (0.192 to 0.420) | 0.443 (0.325 to 0.567) |
+| `baseline_geo` | 0 | 21/33 0.636 (0.466 to 0.778) | 24/95 0.253 (0.176 to 0.348) | 0.362 (0.251 to 0.491) | 0.393 (0.281 to 0.519) |
+| `baseline_geo` | 1 | 22/33 0.667 (0.496 to 0.802) | 29/95 0.305 (0.222 to 0.404) | 0.379 (0.266 to 0.508) | 0.475 (0.355 to 0.598) |
+| `onset30` | 0 | 15/26 0.577 (0.389 to 0.745) | 23/94 0.245 (0.169 to 0.340) | 0.259 (0.163 to 0.384) | 0.377 (0.266 to 0.503) |
+| `onset30` | 1 | 16/26 0.615 (0.425 to 0.776) | 27/94 0.287 (0.206 to 0.386) | 0.276 (0.178 to 0.402) | 0.443 (0.325 to 0.567) |
+| `onset30_geo` | 0 | 21/32 0.656 (0.483 to 0.796) | 22/92 0.239 (0.164 to 0.336) | 0.362 (0.251 to 0.491) | 0.361 (0.252 to 0.486) |
+| `onset30_geo` | 1 | 22/32 0.688 (0.514 to 0.820) | 27/92 0.293 (0.210 to 0.393) | 0.379 (0.266 to 0.508) | 0.443 (0.325 to 0.567) |
+| `baseline_auto` | 0 | 19/31 0.613 (0.438 to 0.763) | 25/101 0.248 (0.174 to 0.340) | 0.328 (0.221 to 0.456) | 0.410 (0.295 to 0.535) |
+| `baseline_auto` | 1 | 20/31 0.645 (0.469 to 0.789) | 29/101 0.287 (0.208 to 0.382) | 0.345 (0.236 to 0.473) | 0.475 (0.355 to 0.598) |
+| `onset30_auto` | 0 | 21/32 0.656 (0.483 to 0.796) | 23/97 0.237 (0.164 to 0.331) | 0.362 (0.251 to 0.491) | 0.377 (0.266 to 0.503) |
+| `onset30_auto` | 1 | 22/32 0.688 (0.514 to 0.820) | 28/97 0.289 (0.208 to 0.386) | 0.379 (0.266 to 0.508) | 0.459 (0.340 to 0.583) |
+| `press30_geo` | 0 | 4/4 1.000 (0.510 to 1.000) | 4/13 0.308 (0.127 to 0.576) | 0.069 (0.027 to 0.164) | 0.066 (0.026 to 0.157) |
+| `press30_geo` | 1 | 4/4 1.000 (0.510 to 1.000) | 6/13 0.462 (0.232 to 0.709) | 0.069 (0.027 to 0.164) | 0.098 (0.046 to 0.198) |
+| `hands30_geo` | 0 | 25/31 0.806 (0.637 to 0.908) | 29/95 0.305 (0.222 to 0.404) | 0.431 (0.312 to 0.559) | 0.475 (0.355 to 0.598) |
+| `hands30_geo` | 1 | 27/31 0.871 (0.711 to 0.949) | 35/95 0.368 (0.278 to 0.469) | 0.466 (0.343 to 0.592) | 0.574 (0.449 to 0.690) |
+| `hands30_auto` | 0 | 25/31 0.806 (0.637 to 0.908) | 30/91 0.330 (0.242 to 0.431) | 0.431 (0.312 to 0.559) | 0.492 (0.371 to 0.614) |
+| `hands30_auto` | 1 | 27/31 0.871 (0.711 to 0.949) | 36/91 0.396 (0.301 to 0.498) | 0.466 (0.343 to 0.592) | 0.590 (0.465 to 0.705) |
+
+### Reading
+
+- The landmark source still ranks above the skin mask, by less than in-sample, and the intervals overlap (`hands30_geo` against `onset30_geo`, +-1).
+- The video check separates true from false audio events much less: at +-1 `hands30_geo` keeps 0.854 of true events (in-sample 0.931) and rejects 0.333 of false ones (in-sample 0.765).
+- Much of the precision drop starts in the audio events (0.630 to 0.313 at +-1). The two sparse windows weigh on it (see Limits).
+- Mean onset error of matched events is 0.07 to 0.12 s, inside the 0.25 s match window.
+
+### Rescore
+
+```powershell
+uv run python -I tools/key_eval.py hands30_geo --truth docs/research/data/key_truth_heldout.json
+```
+
+`hands30_geo` reads only committed data (the `_auto` calibration needs the clip). The landmarks were written by `key_hands.dump_window` in the s6 venv (same model, 30 fps).

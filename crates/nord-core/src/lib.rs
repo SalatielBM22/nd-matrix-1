@@ -7,6 +7,7 @@ pub mod bench_gui_cli;
 pub mod bench_gui_prog;
 pub mod bench_gui_reload;
 pub mod bench_organ_fw;
+pub mod bench_release;
 pub mod cbin;
 pub mod dsp_image;
 pub mod engine;
@@ -14,6 +15,7 @@ pub mod engine_select;
 pub mod engine_status;
 pub mod firmware;
 pub mod firmware_setting;
+pub mod flush_denormals;
 pub mod fx;
 pub mod heap_array;
 #[cfg(test)]

@@ -10,10 +10,11 @@ use super::sysbus::{COMM_COUNT, FAKE_BASE, PORT1_BASE, PORT2_BASE};
 use super::{Hook, Machine, Stop, LOW_MEMORY, SENTINEL, STACK_TOP};
 use crate::cpu::Bus;
 
-/// ASSUMED: ARM load address of `bank0_CODE.bin` (`tools/arm_emu.py` LOAD_BASE); the boot in
-/// `arm-lle-bench` reaches the main loop from it, which would fail for a wrong base.
+/// VERIFIED: load address of `bank0_CODE.bin` = the `target_address` of the CODE segment in the OS
+/// container (v1.66 and v1.68, `ns4 inspect <container> --verify`), the EMIFB SDRAM base of data
+/// sheet table 3-2 (`tools/check_am17x.py`).
 pub const LOAD_BASE: u32 = 0xC000_0000;
-/// ASSUMED: `bank0_SRAM.bin` image address (`tools/arm_emu.py`), same check as `LOAD_BASE`.
+/// VERIFIED: `target_address` of the SRAM segment, the on-chip RAM base; same checks as `LOAD_BASE`.
 pub const SRAM_BASE: u32 = 0x8000_0000;
 /// ASSUMED: 16 MB mapped over the code image (`tools/arm_emu.py`).
 const RAM_SIZE: u32 = 0x0100_0000;
@@ -23,7 +24,8 @@ const FAKE_SIZE: u32 = 0x2_0000;
 pub const PAD: [u8; 5] = [1, 1, 1, 0, 0];
 // The OS-version dependent addresses (flow control, comm table, `operator new`, the stubbed
 // functions, init array, application thunk, main loop, AINTC table) are in `layout.rs`.
-/// ASSUMED: high exception vector page mapped by the harness.
+/// VERIFIED: the ARM local RAM (vector table) of data sheet table 3-2 (`tools/check_am17x.py`); the
+/// container's ARM0 segment loads at `0xFFFF0020`.
 const HIGH_PAGE: u32 = 0xFFFF_0000;
 /// EMPIRICAL (D130, `tools/arm_tick_probe.py timers`): system interrupt 22 is the 24 kHz timer.
 pub const TIMER_IRQ: u32 = 22;
@@ -183,7 +185,10 @@ impl Machine {
                 self.bus.tick_step = self.irq_tick_step;
                 self.bus.irq_t0 = Some(self.bus.tick_t);
             }
-            self.call_preserving(handler, &[], 2_000_000);
+            let (_, stop) = self.call_preserving(handler, &[], 2_000_000);
+            if stop != Stop::Until {
+                self.irq_unfinished += 1;
+            }
             if saved == 0 && self.irq_tick_step != 0 {
                 // the counter keeps what the handler saw: the main line reads it afterwards
                 self.bus.tick_step = 0;
@@ -227,6 +232,25 @@ mod tests {
         assert_eq!(m.hooks[&Layout::V166.flow_control], Hook::Return(1));
         assert_eq!(m.hooks[&Layout::V166.spi_transfer], Hook::SpiTransfer);
         assert_eq!(m.heap_top, HEAP_BASE);
+    }
+
+    #[test]
+    fn a_timer_handler_that_does_not_return_in_its_budget_is_counted() {
+        let run = |first_word: u32| {
+            let mut m = Machine::new();
+            m.bus.mem.write32(0xC000_0000, first_word);
+            m.bus
+                .mem
+                .write32(m.layout.irq_table + 4 * TIMER_IRQ, 0xC000_0000);
+            m.inject_irq(TIMER_IRQ);
+            m.irq_unfinished
+        };
+        assert_eq!(run(0xE12F_FF1E), 0, "`bx lr` returns at once");
+        assert_eq!(
+            run(0xEAFF_FFFE),
+            1,
+            "`b .` is abandoned at the 2,000,000 cap"
+        );
     }
 
     #[test]

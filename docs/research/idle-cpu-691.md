@@ -48,7 +48,7 @@ Proof (`fx/tests_fw_eq_memo.rs`, memo on vs the `memo = false` reference path, b
 ## Implications
 
 - The remaining idle floor is the firmware amp + cabinet and the modulation LFOs of each rack. Skipping them needs a proof that the filter state has decayed to exact zero (denormal and rounding tails make this non-trivial), and the LFO phases must be advanced analytically to keep phase continuity.
-- FTZ/DAZ would remove denormal cost but changes numeric results and is not equivalent on aarch64; not adopted.
+- FTZ/DAZ was not adopted here. Superseded by D441: the idle engine never sounded, so it had no subnormals to measure ([release-tail-denormals](release-tail-denormals.md)).
 
 ## Follow-ups
 

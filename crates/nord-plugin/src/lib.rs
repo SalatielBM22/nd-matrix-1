@@ -52,6 +52,9 @@ pub mod program_params;
 mod reset_ped_pos_tests;
 pub mod settings_params;
 pub mod shared_sounds;
+#[cfg(test)]
+mod reset_tests;
+pub mod spare_engine;
 pub mod state;
 pub mod synth_gate_params;
 pub mod synth_mod_params;
@@ -100,6 +103,12 @@ pub struct NdMatrix1Plugin {
     pub lle: lle_bridge::LleBridge,
     /// Output level of the last block, written by `process()` and read by the editor's meter.
     pub meter: Arc<nord_gui::audio::AudioMeter>,
+    /// The engine `reset()` swaps in (`spare_engine.rs`, D442); `None` until `initialize`.
+    spare: Option<spare_engine::SpareEngine>,
+    /// Set by `process()`: the engine holds voices, tails or filter state a reset must clear.
+    engine_dirty: bool,
+    /// Set by `initialize`: from then on `reset()` may be on the audio thread.
+    activated: bool,
 }
 
 impl Default for NdMatrix1Plugin {
@@ -128,6 +137,9 @@ impl Default for NdMatrix1Plugin {
             library_source: auto_library::LibrarySource::Saved,
             lle: lle_bridge::LleBridge::off(),
             meter: Arc::default(),
+            spare: None,
+            engine_dirty: false,
+            activated: false,
         }
     }
 }
@@ -149,6 +161,12 @@ impl NdMatrix1Plugin {
     /// parameters synced on top (D169 / D218: only what the host moved replaces the program).
     fn rebuild_engine(&mut self) {
         self.engine = new_plugin_engine(self.sample_rate, self.telemetry.clone());
+        self.prepare_fresh_engine();
+    }
+
+    /// Puts what was loaded and the host parameters into an engine that has never rendered.
+    fn prepare_fresh_engine(&mut self) {
+        self.engine_dirty = false;
         self.loaded.restore(&mut self.engine);
         self.params
             .program_overrides
@@ -241,18 +259,46 @@ impl Plugin for NdMatrix1Plugin {
             self.wait_for_library_program();
         }
         self.rebuild_engine();
+        let (rate, telemetry) = (self.sample_rate, self.telemetry.clone());
+        self.spare = None; // ends the builder of the previous sample rate first
+        self.spare = spare_engine::SpareEngine::start(move || {
+            let mut engine = new_plugin_engine(rate, telemetry.clone());
+            // An empty restore drops the built-in sounds here, on the builder thread, so the
+            // restore on the audio thread only replaces `None` and frees nothing.
+            loader::Loaded::default().restore(&mut engine);
+            engine
+        });
         // Opt-in LLE live I/O (`NS4_ENGINE=lle` or the saved engine setting); off otherwise.
         self.lle = lle_bridge::LleBridge::from_process_settings();
         self.lle.bind_params(&self.params);
         if let Some(text) = self.lle.status_text() {
             nih_log!("{text}");
         }
+        self.activated = true;
         true
     }
 
+    /// Clears voices and tails (host reset, playhead reposition). May run on the audio thread, so
+    /// once activated it neither allocates nor frees (D442).
     fn reset(&mut self) {
-        // Reset engine states upon host reset / playhead reposition
-        self.rebuild_engine();
+        if !self.activated {
+            // Not on an audio thread yet.
+            self.rebuild_engine();
+        } else if !self.engine_dirty {
+            // Nothing has rendered: there is no state to clear.
+            self.params.sync_to_engine(&mut self.engine);
+        } else if self
+            .spare
+            .as_mut()
+            .is_some_and(|spare| spare.swap_into(&mut self.engine))
+        {
+            self.prepare_fresh_engine();
+        } else {
+            // No spare (a second reset before the next one is built, or no builder thread):
+            // release every note, keep the tails.
+            self.engine.panic();
+            self.params.sync_to_engine(&mut self.engine);
+        }
     }
 
     fn process(
@@ -261,6 +307,7 @@ impl Plugin for NdMatrix1Plugin {
         aux: &mut AuxiliaryBuffers,
         context: &mut impl ProcessContext<Self>,
     ) -> ProcessStatus {
+        self.engine_dirty = true;
         // A moved Program parameter asks the worker; editor and worker loads are applied first,
         // so the block sync below sees the program that was just loaded.
         self.request_library_program();
