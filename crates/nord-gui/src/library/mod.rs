@@ -98,6 +98,8 @@ pub struct BackupLibraryState {
     pub synth_layer_idx: usize,
     /// Ticket of the last sample a Preset Library load queued per layer (it keeps its level).
     preset_sample_ticket: [u64; 3],
+    /// The `.npno` entry a Preset Library load is decoding for Piano A / B.
+    preset_piano_key: [Option<String>; 2],
     /// Keep the running program when a Pianos / Samples tab sound is loaded (default off: the
     /// load starts from an Init Program, see `init_load`).
     pub merge_into_program: bool,
@@ -168,6 +170,7 @@ impl BackupLibraryState {
             active_tab: BackupTab::Programs,
             piano_slot_b: false,
             preset_sample_ticket: [0; 3],
+            preset_piano_key: [None, None],
             synth_layer_idx: 0,
             merge_into_program: false,
             pending_jobs: 0,

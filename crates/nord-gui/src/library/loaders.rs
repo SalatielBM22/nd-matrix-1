@@ -39,6 +39,8 @@ impl BackupLibraryState {
         slot_b: bool,
         from_program: bool,
     ) {
+        // A newer request of the slot: a preset decode that never arrived must not claim it.
+        self.preset_piano_key[usize::from(slot_b)] = None;
         if let Some(cached) = self.piano_cache.get(entry_name) {
             let _ = self.result_tx.send(LibraryLoadOutcome::Piano {
                 key: entry_name.to_string(),

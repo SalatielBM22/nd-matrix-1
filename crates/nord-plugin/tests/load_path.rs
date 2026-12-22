@@ -222,6 +222,14 @@ fn applying_queued_loads_makes_no_allocator_call_on_the_audio_thread() {
         LoadJob::Firmware(FirmwareOptions::default()),
         preset(),
         preset(), // replaces the first: its box goes to the reaper
+        LoadJob::Preset {
+            preset: Box::new(nord_core::cbin::SectionPreset::Piano(Box::default())),
+            single: None,
+        },
+        LoadJob::Preset {
+            preset: Box::new(nord_core::cbin::SectionPreset::Synth(Box::default())),
+            single: None,
+        },
     ];
     for job in jobs {
         assert!(plugin.load_tx.push(job).is_ok());

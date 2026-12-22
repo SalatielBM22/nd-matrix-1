@@ -542,8 +542,12 @@ fn render_top_bar(
             .on_hover_text("Undo last program edit")
             .clicked()
         {
-            state.restore_sample_name(audio.edit_count());
-            modern.undo_preset_views(state, audio.edit_count());
+            // The plugin has no engine Undo (`app_shortcuts` is off only there), so the screen
+            // must not go back while the sound stays.
+            if modern.app_shortcuts {
+                state.restore_sample_name(audio.edit_count());
+                modern.undo_preset_views(state, audio.edit_count());
+            }
             audio.send_command(AudioCommand::Program(ProgramEdit::Undo));
             modern.show_toast("Undo", now);
         }

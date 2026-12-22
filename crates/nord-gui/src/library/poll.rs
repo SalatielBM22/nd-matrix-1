@@ -110,10 +110,19 @@ impl BackupLibraryState {
                     let category = sound
                         .category
                         .or_else(|| PianoCategory::from_entry_path(&key));
+                    // A preset already set its own layers: its sound must not write them again
+                    // (in the plugin such a write hands the group back to the host values).
+                    let slot = &mut self.preset_piano_key[usize::from(slot_b)];
+                    let from_preset = slot.as_deref() == Some(key.as_str());
+                    if from_preset {
+                        *slot = None;
+                    }
                     if let Some(c) = category {
                         if slot_b == (panel.piano_ui.focus == 1) {
                             panel.piano_cat = c;
-                            audio.send_command(AudioCommand::Piano(PianoEdit::Category(c)));
+                            if !from_preset {
+                                audio.send_command(AudioCommand::Piano(PianoEdit::Category(c)));
+                            }
                         }
                     }
                     if let Some(prev) = self.piano_cache.insert(key, Arc::clone(&sound)) {
@@ -125,13 +134,13 @@ impl BackupLibraryState {
                     });
                     if !slot_b {
                         panel.loaded_piano_name = Some(sound_name.clone());
-                        if !from_program {
+                        if !from_program && !from_preset {
                             panel.piano_a_active = true;
                             audio.send_command(AudioCommand::SetLayerActive(2, true));
                         }
                     } else {
                         panel.loaded_piano_b_name = Some(sound_name.clone());
-                        if !from_program {
+                        if !from_program && !from_preset {
                             panel.piano_b_active = true;
                             audio.send_command(AudioCommand::SetLayerActive(3, true));
                         }
@@ -164,6 +173,7 @@ impl BackupLibraryState {
                     }
                     let sound_name = sound.name.clone();
                     let zones = sound.zones.len();
+                    let from_preset = ticket == self.preset_sample_ticket[layer_idx.min(2)];
                     if apply_preset && self.apply_sample_presets {
                         // Normal load (manual p.29): the sample's own preset goes into the layer.
                         panel
@@ -193,7 +203,7 @@ impl BackupLibraryState {
                     });
                     if layer_idx == 0 {
                         panel.loaded_sample_name = Some(sound_name.clone());
-                        if !from_program {
+                        if !from_program && !from_preset {
                             panel.synth_a_active = true;
                             panel.synth_osc_mode = SynthOscMode::Sample;
                             audio.send_command(AudioCommand::SetLayerActive(4, true));
@@ -202,7 +212,7 @@ impl BackupLibraryState {
                     } else {
                         panel.loaded_sample_bc_names[(layer_idx - 1).min(1)] =
                             Some(sound_name.clone());
-                        if !from_program {
+                        if !from_program && !from_preset {
                             let layer = layer_idx.min(2);
                             if layer == 1 {
                                 panel.synth_b_active = true;
@@ -223,7 +233,7 @@ impl BackupLibraryState {
                     // A pick on a silent layer raises it. A program or preset stores its own
                     // level, 0 included.
                     let layer = layer_idx.min(2);
-                    if !from_program && ticket != self.preset_sample_ticket[layer] {
+                    if !from_program && !from_preset {
                         let (level, command): (_, fn(f32) -> AudioCommand) = match layer {
                             0 => (&mut panel.synth_a_level, AudioCommand::SetSynthLevel),
                             1 => (&mut panel.synth_b_level, AudioCommand::SetSynthBLevel),
