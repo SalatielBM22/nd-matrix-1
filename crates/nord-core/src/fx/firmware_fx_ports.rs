@@ -54,8 +54,8 @@ impl FirmwareFx {
         self.compressor_first |= other.compressor_first;
         self.mod_fx_laws |= other.mod_fx_laws;
         self.pump_clock_law |= other.pump_clock_law;
-        self.chorus_ext40 |= other.chorus_ext40;
         self.compressor_response |= other.compressor_response;
+        self.chorus_ext40 |= other.chorus_ext40;
         self.delay_fb_filter |= other.delay_fb_filter;
         self.delay_ping_pong |= other.delay_ping_pong;
         for n in PORT_NAMES {

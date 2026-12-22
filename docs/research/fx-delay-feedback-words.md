@@ -10,7 +10,7 @@
 |---|---|---|
 | `kDlyFbkPingPong` | the delay's send matrix (s2) | VERIFIED |
 | `kDlyFbkFilt` | the pole words `a1`, `a2` of the two all-passes of `0x1206B0`, a function of the filter value and `kDlyFbkAmt` (s3) | VERIFIED |
-| `kCmpResponse` | the attack and release words of the compressor row (s4). The earlier "no DSP effect" reading came from plain integers in a Q16.16 cell | VERIFIED |
+| `kCmpResponse` | the attack and release words of the compressor row (s4), wired opt-in by D362; this note adds the ARM check on three unit kinds and an oracle null | VERIFIED |
 
 ## 2. Ping-pong matrix (`c[-0x1B ..= -0x15]`)
 
@@ -51,9 +51,9 @@ Same on synth, piano and organ units. The second element's attack is 1.0 and lea
 
 | Switch (all opt-in) | CLI | Native code | Null against the oracle (relative to peak) |
 |---|---|---|---|
-| `FirmwareFx::delay_ping_pong` (D487) | `--fx-delay-ping-pong` | `fw_delay_fb::SendMatrix` | sends of 16 calls with random frames and taps: **7.7e-8** |
-| `FirmwareFx::delay_fb_filter` (D486) | `--fx-delay-fb-filter` | `fw_delay_fb::FeedbackFilter` | all-pass states of 16 calls, Band-pass at fb 100: **3.8e-7** |
-| `FirmwareFx::compressor_response` (D485) | `--fx-compressor-response` | `fw_params::set_compressor_response` | 160 blocks, row words, `kCmpAmt` 100: **1.9e-6** (response 0 against it: 0.13) |
+| `FirmwareFx::delay_ping_pong` (D486) | `--fx-delay-ping-pong` | `fw_delay_fb::SendMatrix` | sends of 16 calls with random frames and taps: **7.7e-8** |
+| `FirmwareFx::delay_fb_filter` (D485) | `--fx-delay-fb-filter` | `fw_delay_fb::FeedbackFilter` | all-pass states of 16 calls, Band-pass at fb 100: **3.8e-7** |
+| `FirmwareFx::compressor_response` (D362) | `--fx-compressor-response` | `fw_params::set_compressor_response` | 160 blocks, row words, `kCmpAmt` 100: **1.9e-6** (response 0 against it: 0.13) |
 
 `FwDelay` now uses the same two kernels, and its golden vectors still pass. Inside `LayerFxChain` the delay with both switches equals a reference loop built from the kernels (`tests_wired_words_chain.rs`). The default chain is bit identical to before (`tests_wired_words_default.rs`; `render_hash` `3e2d1bba...` before and after).
 
@@ -63,7 +63,7 @@ Not covered: the engine delay is not the whole routine (no waveshaper, level rat
 
 | Routine (port) | Connected in the native chain | Measured error (existing oracle tests) |
 |---|---|---|
-| Compressor `0x120630` (`FwCompressor`) | yes, default (`compressor`, `compressor_row`); response words opt-in (this note) | 2.1e-7; chain null -102 to -108 dB ([fx-compressor-row](fx-compressor-row.md)) |
+| Compressor `0x120630` (`FwCompressor`) | yes, default (`compressor`, `compressor_row`); response words opt-in (D362) | 2.1e-7; chain null -102 to -108 dB ([fx-compressor-row](fx-compressor-row.md)) |
 | Delay `0x1206B0` (`FwDelay`) | **no** as a whole routine; matrix and feedback all-passes opt-in (this note) | below 1e-6 ([fx-routine-models](fx-routine-models.md)) |
 | Delay mix, feedback, time laws | yes, default | words exact ([fx-contexts](fx-contexts.md), [fx-delay-time](fx-delay-time.md)) |
 | Amp drive `0x1228CF` (`FwAmpDrive`) and cabinet `0x122A1D` | yes, default (`amp`) | 1.4e-6 and 1.7e-4 of peak; chain 9.0e-4 |
@@ -80,7 +80,7 @@ Not covered: the engine delay is not the whole routine (no waveshaper, level rat
 
 ## Implications
 
-- Proposed defaults are in [DECISIONS](../DECISIONS.md) D485 to D487; none is flipped here.
+- Flip proposals are in s7 and [DECISIONS](../DECISIONS.md) D485, D486; none is flipped here.
 
 ## Follow-ups
 

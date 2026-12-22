@@ -53,11 +53,11 @@
 ///   VERIFIED; the joint mid words, the interpolation between captured indices and the
 ///   organ unit's routine layout are ASSUMED; the recurrence runs at the engine rate (the
 ///   firmware's is 43,402 Hz, so frequencies are 1.106 times higher at 48 kHz). **Latency 2
-///   frames** on that layer.
-/// * `compressor_response`, `delay_fb_filter`, `delay_ping_pong` (opt-in, D485 to D487): the
-///   `kCmpResponse` attack / release words, the `kDlyFbkFilt` all-pass pair and the
-///   `kDlyFbkPingPong` send matrix (`docs/research/fx-delay-feedback-words.md`). Words VERIFIED
-///   against the ARM, kernels against the `sharc-fx` oracle.
+///   frames** on that layer. `kCmpResponse` reaches the compressor only with
+///   `compressor_response` (D362).
+/// * `delay_fb_filter`, `delay_ping_pong` (opt-in, D485 and D486): the `kDlyFbkFilt` all-pass pair
+///   and the `kDlyFbkPingPong` send matrix (`docs/research/fx-delay-feedback-words.md`). Words
+///   VERIFIED against the ARM, kernels against the `sharc-fx` oracle.
 ///
 /// Not switchable yet, because the audio path needs words or tables that are not decoded: the
 /// delay line itself (`FwDelay` / the ring variant `0x120AB5`: ring length, waveshaper and damping
@@ -127,20 +127,22 @@ pub struct FirmwareFx {
     /// start; the engine stage no longer restarts the word when the sync turns on or off). Only read
     /// with `pump`. Not in `FX_PORT_NAMES`, not in `ALL`, off by default.
     pub pump_clock_law: bool,
+    /// Opt-in (D362): `LayerFxChain::comp_fast` (`kCmpResponse`, 0 / 1) writes the compressor attack
+    /// pair `c[-0x20]` and release pair `c[-0x1E]` the way the ARM does (word values of the Q16.16
+    /// capture, `fx::fw_map::CMP_RESPONSE_*`). Without it the firmware compressor ignores the flag,
+    /// which the old `cell_word` capture had shown (the cell is Q16.16 for this id). Only read with
+    /// `compressor`. Not in `FX_PORT_NAMES`, not in `ALL`, off by default.
+    pub compressor_response: bool,
     /// Opt-in: the CHOR variation (Mod 2 type 5) runs on 40-bit extended-precision registers
     /// (`fw_chorus5x`), which the firmware has and the f32 port lacks; null against the live
     /// oracle -90 dB (f32) to the value in `docs/research/fx-chor5-ext40.md`. Only read with
     /// `mod2`. Not in `FX_PORT_NAMES`, not in `ALL`, off by default.
     pub chorus_ext40: bool,
-    /// Opt-in (D485): the firmware compressor follows `comp_fast` with the `kCmpResponse` 1
-    /// attack / release words (`fw_map::CMP_ATTACK_FAST`); without it `comp_fast` is ignored on the
-    /// firmware path. Only read with `compressor`. Not in `FX_PORT_NAMES`, not in `ALL`.
-    pub compressor_response: bool,
-    /// Opt-in (D486): the delay line input runs the firmware high-pass / low-pass all-pass pair of
+    /// Opt-in (D485): the delay line input runs the firmware high-pass / low-pass all-pass pair of
     /// `kDlyFbkFilt` (`fw_delay_fb`), in place of the engine's feedback filter. It runs for `Off`
     /// too (5 Hz and 7.5 kHz). Not in `FX_PORT_NAMES`, not in `ALL`.
     pub delay_fb_filter: bool,
-    /// Opt-in (D487): a `kDlyFbkPingPong` delay uses the firmware send matrix (input to the left
+    /// Opt-in (D486): a `kDlyFbkPingPong` delay uses the firmware send matrix (input to the left
     /// line, left to right at unity, right to left at the feedback). Not in `FX_PORT_NAMES`, not
     /// in `ALL`.
     pub delay_ping_pong: bool,
@@ -194,8 +196,8 @@ impl FirmwareFx {
         compressor_first: false,
         mod_fx_laws: false,
         pump_clock_law: false,
-        chorus_ext40: false,
         compressor_response: false,
+        chorus_ext40: false,
         delay_fb_filter: false,
         delay_ping_pong: false,
     };
@@ -232,8 +234,8 @@ impl FirmwareFx {
         compressor_first: false,
         mod_fx_laws: true,
         pump_clock_law: false,
-        chorus_ext40: false,
         compressor_response: false,
+        chorus_ext40: false,
         delay_fb_filter: false,
         delay_ping_pong: false,
     };

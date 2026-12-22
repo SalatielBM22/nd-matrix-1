@@ -88,17 +88,21 @@ pub fn cmp_makeup(v: f32) -> f32 {
     1.0 + 5.72 * u * u
 }
 
-/// Attack pair of the compressor (`c[-0x20]`, `c[-0x1F]`) at `kCmpResponse` 0, the same for every
-/// `kCmpAmt` value captured. VERIFIED words, EMPIRICAL roles (position only).
+/// Attack pair of the compressor (`c[-0x20]`, `c[-0x1F]`), the same for every `kCmpAmt` value; at
+/// `kCmpResponse` 0 (see [`CMP_RESPONSE_ATTACK_WORDS`] for 1). VERIFIED words, EMPIRICAL roles (position only).
 pub const CMP_ATTACK: [f32; 2] = [0.102_071, 1.0];
+/// `kCmpResponse` (0, 1) written to the left attack word `c[-0x20]` (`DM(0xB0148)`): `f32` bit
+/// patterns of the Q16.16 capture. VERIFIED words: `docs/research/data/fx-small-id-laws.csv` rows
+/// `0x1ab ... 0xb0148 ... q16` (made by `tools/arm_edit_knobs.py capture --small`; checked against the
+/// committed CSV by `fx::fw_params` test `the_response_constants_equal_the_committed_csv_rows`); the right word `c[-0x1F]`
+/// stays `1.0`. EMPIRICAL role; ASSUMED that value 1 is the panel's "fast" position.
+pub const CMP_RESPONSE_ATTACK_WORDS: [u32; 2] = [0x3DD1_0AC8, 0x3CBA_9680];
+/// `kCmpResponse` (0, 1) written to the left release word `c[-0x1E]` (`DM(0xB014A)`); same source as
+/// [`CMP_RESPONSE_ATTACK_WORDS`], the right word `c[-0x1D]` stays `0.04`.
+pub const CMP_RESPONSE_RELEASE_WORDS: [u32; 2] = [0x39F1_8800, 0x3B16_D300];
+
 /// Release pair of the compressor (`c[-0x1E]`, `c[-0x1D]`). VERIFIED words, EMPIRICAL roles.
 pub const CMP_RELEASE: [f32; 2] = [4.607e-4, 0.04];
-/// Attack pair at `kCmpResponse` 1 (`Fast`): `0x3CBA9680` (0.022777). VERIFIED: ARM harness with
-/// the Q16.16 cell, synth, piano and organ FX units (`docs/research/fx-delay-feedback-words.md` s4);
-/// roles EMPIRICAL.
-pub const CMP_ATTACK_FAST: [f32; 2] = [f32::from_bits(0x3CBA_9680), 1.0];
-/// Release pair at `kCmpResponse` 1: `0x3B16D300` (0.002301). Same source as [`CMP_ATTACK_FAST`].
-pub const CMP_RELEASE_FAST: [f32; 2] = [f32::from_bits(0x3B16_D300), 0.04];
 
 /// Amp drive stage phase target `c[-0x20]` of `kAmpDrive` (module `0xC04438D8#0`): `v / 127`.
 /// VERIFIED words (all ten Amp types), EMPIRICAL role (drive amount, not an oscillator phase).

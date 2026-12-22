@@ -269,7 +269,7 @@ pub use fw_live::{live_install, LiveInstall};
 pub use fw_map::AllpassType;
 pub use fw_params::{
     compressor_for_amount, compressor_for_amount_row, set_allpass, set_amp_drive,
-    set_compressor_amount, set_compressor_response, set_delay, set_tone_stack, CMP_SLOPE,
+    set_compressor_amount, set_delay, set_tone_stack, CMP_SLOPE,
 };
 pub use fw_rate_match::RateMatch;
 pub use fw_reverb::{FwReverb, FwReverbF32};
@@ -454,6 +454,8 @@ pub struct LayerFxChain {
     /// needed and retyped in place afterwards.
     fw_reverb_multi: Option<Box<FwReverbMulti>>,
     fw_comp_amount: f32,
+    /// `kCmpResponse` last written to the firmware compressor (opt-in `compressor_response`).
+    fw_comp_fast: bool,
     clock_bpm: f32,
     /// Opt-in `FirmwareFx::pump_clock_law`: the PNO clock word, owned by the chain so it runs on
     /// every processed frame (Mod 1 off, PUMP type change, not yet synced) like the DSP's.
@@ -502,8 +504,6 @@ pub struct LayerFxChain {
     delay_lp_state: [f32; 2],
     /// Firmware feedback filter of `FirmwareFx::delay_fb_filter`.
     fw_delay_filter: fw_delay_fb::FeedbackFilter,
-    /// `comp_fast` value the firmware compressor's attack / release words currently hold.
-    fw_comp_fast: bool,
     delay_hp_state: [f32; 2],
     fdn_bufs: Box<[[f32; FDN_BUF_LEN]; FDN_SIZE]>,
     fdn_write_indices: [usize; FDN_SIZE],
@@ -611,6 +611,7 @@ impl LayerFxChain {
             fw_reverb: None,
             fw_reverb_multi: None,
             fw_comp_amount: 0.0,
+            fw_comp_fast: false,
             clock_bpm: 120.0,
             pump_clock: fw_pump_clock::FwClock::default(),
             pump_clock_word: 0,
@@ -652,7 +653,6 @@ impl LayerFxChain {
             dfx_ap_idx: [0; 4],
             delay_lp_state: [0.0; 2],
             fw_delay_filter: fw_delay_fb::FeedbackFilter::default(),
-            fw_comp_fast: false,
             delay_hp_state: [0.0; 2],
             fdn_bufs: crate::heap_array::zeroed_rows::<FDN_SIZE, FDN_BUF_LEN>(),
             fdn_write_indices: [0; FDN_SIZE],

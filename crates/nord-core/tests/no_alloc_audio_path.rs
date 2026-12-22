@@ -297,7 +297,7 @@ fn the_canonical_rate_converter_never_touches_the_heap() {
     }
 }
 
-/// D485 to D487: the firmware response words, delay feedback filter and ping-pong matrix, with
+/// D362, D485 and D486: the firmware response words, delay feedback filter and ping-pong matrix, with
 /// the mode, feedback and response changing while rendering, touch no heap.
 #[test]
 fn the_wired_delay_and_response_words_never_touch_the_heap() {

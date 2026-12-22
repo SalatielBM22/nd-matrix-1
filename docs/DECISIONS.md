@@ -6,9 +6,9 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
-| [D487](#d487-the-firmware-ping-pong-matrix-is-opt-in) | 2026-12-22 | `--fx-delay-ping-pong`: left to right at unity; flip proposed | proposed (renumber on merge) |
-| [D486](#d486-the-firmware-delay-feedback-filter-is-opt-in) | 2026-12-22 | `--fx-delay-fb-filter`: firmware all-pass pair on the delay line input; flip proposed | proposed (renumber on merge) |
-| [D485](#d485-the-firmware-compressor-response-words-are-opt-in) | 2026-12-22 | `--fx-compressor-response`: `kCmpResponse` attack / release words; flip proposed | proposed (renumber on merge) |
+| [D486](#d486-the-firmware-ping-pong-matrix-is-opt-in) | 2026-12-22 | `--fx-delay-ping-pong`: left to right at unity; flip proposed | proposed (renumber on merge) |
+| [D485](#d485-the-firmware-delay-feedback-filter-is-opt-in) | 2026-12-22 | `--fx-delay-fb-filter`: firmware all-pass pair on the delay line input; flip proposed | proposed (renumber on merge) |
+| [D362](#d362-kcmpresponse-writes-the-compressor-attack-and-release-pairs-opt-in---fx-compressor-response) | 2026-12-21 | `kCmpResponse` (Q16.16 cell) writes the compressor attack / release words; wired opt-in, default unchanged | proposed |
 | [D432](#d432-per-boundary-gap-lines-are-opt-in-until-measured-on-real-frames) | 2026-12-21 | One Theil-Sen line per white-key boundary; synthetic test only | proposed (renumber on merge) |
 | [D431](#d431-no-audio-x-video-combination-variant-is-adopted) | 2026-12-21 | None beats the shipped rule held out (3 folds, n = 58) | proposed (renumber on merge) |
 | [D430](#d430-key-detector-changes-are-judged-leave-one-window-out) | 2026-12-21 | Choose on the other windows, score on the held-out one | proposed (renumber on merge) |
@@ -35,6 +35,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 | [D370](#d370-the-uart2-key-model-is-midi-and-needs-no-keybed-frame-ns4_lle_keys-selects-note-velocity-and-ticks-opt-in) | 2026-12-21 | UART2 is read as standard MIDI by the parser found in the image (no other consumer of the ring found; absence elsewhere is ASSUMED); the firmware generates key-down DSP messages from those bytes in the golden harness; opt-in `NS4_LLE_KEYS` selects note, velocity and ticks; default digests unchanged | proposed (renumber on merge) |
 | [D369](#d369-the-synth-layer-gap-between-the-lle-lane-and-the-native-render-is-consistent-with-the-lle-only-fx1-stage-no-native-gain-and-no-flag-is-added) | 2026-12-21 | The ~16.4 dB lane gap of the 159-program census is consistent with the LLE-only FX1 stage (0.1513) that the native render does not have: residuals +0.3 (no law), +1.2 (x level) and -2.2 dB (x level^2, the like-for-like row, about 2 SE of 1.0 dB), not proven; no native gain or flag; `level_chain.rs` pins the stage constants in tests | accepted (renumber on merge) |
 | [D374](#d374-native-vox-chain-agrees-with-the-lle-lane-on-two-programs-at-a-settled-swell-the-census-runs-12000-ticks) | 2026-12-21 | Native Vox `chain` minus LLE lane is -0.02 / +0.04 dB on two programs at 12,000 ticks; the 9,000 tick census was 1.1 to 1.8 dB low | accepted (renumber on merge) |
+| [D435](#d435-key-detector-a-frozen-held-out-truth-set-labelled-from-frames-only) | 2026-12-21 | Key detector: held-out truth set labelled from frames only, never tuned on; video-filter precision does not carry over | proposed (renumber on merge) |
 | [D385](#d385-spi2-peek-port-chained-descriptors-and-p6b-not-a-stall-on-the-measured-org-core1-path-unreachable-in-nord-lle-the-org-ring-is-pinned-with-its-real-cfg-words) | 2026-12-21 | SPI2 peek port, chained descriptors and P6b: no stall on the measured ORG Core1 path, unreachable in nord-lle; ORG RX ring pinned (only descriptor 1 has TRIG), no model change | accepted (renumber on merge) |
 | [D400](#d400-the-41-sample_bc-census-programs-get-an-opt-in-sy-key-config-with-the-sy-layer-routes-and-a-per-program-boot-log-levels-are-presence-only) | 2026-12-21 | `tools/lle_sy_layers_census.py` plays the 41 `sample_bc` programs (flag off and `NS4_LLE_SY_LAYERS=1`, boot log per program): 41 of 41 compare, 39 move with the flag, 2 do not; stand-in sample, no parity claim; no default change | accepted (renumber on merge) |
 | [D375](#d375-the-351-lle-silent-census-programs-are-mostly-a-missing-harness-tap-not-an-lle-hole-lle_golden-gets-no-default-tap-here) | 2026-12-21 | 187 of 351 silent programs sound with the existing `--synth-tap` (181, plus 6 with `--master-clock`); the other groups are piano 93, sample B/C 41, wrong scenario 28, `synth` (silent even with the tap) 2 | proposed (renumber on merge) |
@@ -3942,6 +3943,15 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Alternatives:** Leave the link open pending runtime DMA sniffing (unnecessary: the static L2 descriptors and live PNO pointer toggle match exactly); add a new speculative LLE flag (deferred: `NS4_LLE_CORE_ALIAS=pno1:pno2` + `NS4_LLE_STRIP_TX` already model one ping-pong half).
 - **Impact:** Docs and `tools/oq36_pno_fx_transfer.py` (+ unit tests) only. No Rust changes; `render_hash` unchanged.
 
+### D362. `kCmpResponse` writes the compressor attack and release pairs; opt-in `--fx-compressor-response`
+
+- **Status:** proposed (renumber on merge; on 2026-12-21 `origin/main` holds up to D367 and open PRs hold D363 to D375; D362 is unique across both, D361 is unused here).
+- **Context:** The roadmap item "wire `kCmpResponse` and the delay feedback filter words" was open. Earlier notes said `kCmpResponse` writes no value dependent word; that came from a capture with a plain integer cell. D55 re-captured it with the Q16.16 cell ([fx-small-id-laws.csv](research/data/fx-small-id-laws.csv)).
+- **Decision:** Wire the two verified word pairs (`DM(0xB0148)` 0.102071 / 0.022777, `DM(0xB014A)` 4.607e-4 / 2.3014e-3) into the firmware compressor behind `FirmwareFx::compressor_response`, default off; value 1 is taken as `comp_fast` (ASSUMED polarity).
+- **Why:** Words are VERIFIED, the engine used one constant for both values. Opt-in because no oracle chain run or clip checks the audible result and D22 forbids unverified default flips.
+- **Alternatives:** Keep ignoring the id (contradicts the data); flip the default (no clip, no owner approval).
+- **Impact:** `fx/fw_map.rs`, `fw_params.rs`, `amp_eq.rs`, flag in `render_opts.rs`; default render unchanged. The delay feedback words stay open (no port to receive them). Table: [fx-m5-m6-table](research/fx-m5-m6-table.md), re-run 2026-12-21 with OS v1.66 (port nulls identical to the committed CSVs, 262 of 262 `match`; four engine cells differ, none caused by this PR: the branch and `origin/main` give byte-identical `fx_engine_vs_fw` output and the same `render_hash` output). The Q16.16 words are checked against the committed CSV by `fx::fw_params` test `the_response_constants_equal_the_committed_csv_rows`; the stage drop and rebuild by `opt_in_response_follows_a_live_flag_change_and_a_rebuilt_stage`.
+- **Decided by:** pending owner review.
 ### D370. The UART2 key model is MIDI and needs no keybed frame; `NS4_LLE_KEYS` selects note, velocity and ticks (opt-in)
 
 - **Status:** proposed 2026-12-21 (renumber on merge). No default change.
@@ -4132,16 +4142,7 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Alternatives:** Modify `FmVoice::select` to write `arm[0]` immediately (deferred: unverified across all `FM-H`/`FM-I` categories 49..53); flip `--synth-fw-fm` or D127 (rejected: fails D22, no hardware FM/WT clip).
 - **Impact:** `crates/nord-core/src/synth/fw_fm/{stream,voice}.rs`, [lle-synth-fm-wavetable-gaps](research/lle-synth-fm-wavetable-gaps.md), [OPEN-QUESTIONS](OPEN-QUESTIONS.md), [ROADMAP](ROADMAP.md). Default audio bit-identical.
 
-### D485. The firmware compressor response words are opt-in
-
-- **Status:** proposed 2026-12-22 (renumber on merge). No default change.
-- **Context:** `kCmpResponse` was recorded as having no DSP effect ([fx-reverb-leslie](research/fx-reverb-leslie.md) s4) because the capture put plain integers in a Q16.16 cell. With the right encoding it rewrites the attack and release words ([fx-delay-feedback-words](research/fx-delay-feedback-words.md) s4).
-- **Decision:** `FirmwareFx::compressor_response` (`--fx-compressor-response`): `comp_fast` selects the value 1 words. Off by default, not in `ALL`.
-- **Why:** Words VERIFIED on the ARM, port null against the oracle 1.9e-6. The task asked for no default change.
-- **Alternatives:** Switch it with `compressor` (rejected: moves the default render); keep ignoring `comp_fast` (the firmware does not).
-- **Impact:** Default flip proposed to the owner, numbers in [fx-delay-feedback-words](research/fx-delay-feedback-words.md) s7.
-
-### D486. The firmware delay feedback filter is opt-in
+### D485. The firmware delay feedback filter is opt-in
 
 - **Status:** proposed 2026-12-22 (renumber on merge). No default change.
 - **Context:** The engine filters only the repeats with 280 Hz / 2.2 kHz one-poles (no recorded source). The firmware filters the input and the repeats with a feedback-dependent all-pass pair, also with the filter off (s3).
@@ -4150,7 +4151,7 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Alternatives:** A 1,024-word table per unit kind (rejected: firmware-derived data, D128, and the closed form is exact enough); wait for the whole routine (rejected: its waveshaper and damping words are not captured).
 - **Impact:** `fx/fw_delay_fb.rs`, shared with `FwDelay`. Flip proposed, s7.
 
-### D487. The firmware ping-pong matrix is opt-in
+### D486. The firmware ping-pong matrix is opt-in
 
 - **Status:** proposed 2026-12-22 (renumber on merge). No default change.
 - **Context:** The engine scales both crossings by the feedback; the ARM writes `lr = 1` and `rl = fb` (s2).
@@ -4159,3 +4160,12 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Alternatives:** Flip directly (rejected: D22, no default change here).
 - **Impact:** `fx/delay.rs`. Flip proposed, s7.
 
+### D435. Key detector: a frozen held-out truth set, labelled from frames only
+
+- **Status:** proposed (renumber on merge).
+- **Decided by:** research task (bean `ns4-vkdh`).
+- **Context:** The D378 numbers are in-sample and their pitches come from an audio transcriber.
+- **Decision:** Keep `key_truth_heldout.json` separate. Its windows are labelled from frames before any detector runs on them, are not edited to fit detector output, and are not used to choose thresholds, geometry or rules. A window used for tuning stops counting as held-out. No default changes.
+- **Why:** A detector judged on the windows it was chosen on looks better than it is: at +-1, `hands30_geo` precision is 27/31 in-sample and 35/95 on these windows ([video-key-detector](research/video-key-detector.md) s9).
+- **Alternatives:** Append to `key_truth.json` (rejected: mixes the two); a second labeller or an external judge first (not available without owner approval).
+- **Impact:** `docs/research/data/key_truth_heldout.json`, `key_audio/`, `key_hands/`, `key_eval_heldout_results.json`, `tools/tests/test_key_heldout.py`, research s9. No tool logic changes.

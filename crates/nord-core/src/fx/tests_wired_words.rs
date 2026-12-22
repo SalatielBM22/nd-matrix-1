@@ -4,6 +4,7 @@
 use super::fw_delay_fb::{FeedbackFilter, SendMatrix};
 use super::tests_wired_words_golden as g;
 use super::*;
+use crate::fx::fw_params::set_compressor_response;
 
 const F_SY: f32 = 43_402.34;
 

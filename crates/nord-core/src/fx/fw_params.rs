@@ -60,11 +60,25 @@ pub fn set_compressor_amount(stage: &mut FwCompressor, amount: f32, settle: bool
     }
 }
 
+/// Sets `kCmpResponse` (`fast` = value 1) on a compressor context: the left words of the attack and
+/// release pairs (`c[-0x20]`, `c[-0x1E]`); the right words are unchanged.
+pub fn set_compressor_response(stage: &mut FwCompressor, fast: bool) {
+    let i = usize::from(fast);
+    stage.set_word(cmp::ATTACK, map::CMP_RESPONSE_ATTACK_WORDS[i]);
+    stage.set_word(cmp::RELEASE, map::CMP_RESPONSE_RELEASE_WORDS[i]);
+}
+
 /// A compressor context for `kCmpAmt = amount` (UI `0..=127`): [`FwCompressor::new`] defaults, the
 /// captured attack and release pairs, [`CMP_SLOPE`] and the amount words, settled.
 pub fn compressor_for_amount(amount: f32) -> FwCompressor {
     let mut c = FwCompressor::new();
-    set_compressor_response(&mut c, false);
+    for (pair, [l, r]) in [
+        (cmp::ATTACK, map::CMP_ATTACK),
+        (cmp::RELEASE, map::CMP_RELEASE),
+    ] {
+        c.set_value(pair, l);
+        c.set_value(pair + 1, r);
+    }
     c.set_pair(cmp::SLOPE, CMP_SLOPE);
     set_compressor_amount(&mut c, amount, true);
     c
@@ -81,20 +95,6 @@ pub fn compressor_for_amount_row(amount: f32) -> FwCompressor {
     c.set_value(cmp::LOG_GAIN, CMP_ROW_LOG_GAIN);
     c.set_word(cmp::SMOOTH, CMP_ROW_SMOOTH);
     c
-}
-
-/// Sets `kCmpResponse` (`fast` = value 1) on a compressor context: the attack and release pairs
-/// (`c[-0x20 ..= -0x1D]`).
-pub fn set_compressor_response(stage: &mut FwCompressor, fast: bool) {
-    let (attack, release) = if fast {
-        (map::CMP_ATTACK_FAST, map::CMP_RELEASE_FAST)
-    } else {
-        (map::CMP_ATTACK, map::CMP_RELEASE)
-    };
-    for (pair, [l, r]) in [(cmp::ATTACK, attack), (cmp::RELEASE, release)] {
-        stage.set_value(pair, l);
-        stage.set_value(pair + 1, r);
-    }
 }
 
 /// Sets `kFx1RateClkDiv` (`rate` `0..=127`) and `kFx1Amt` (`amount` `0..=127`) on an all-pass
@@ -137,6 +137,50 @@ mod tests {
         assert_eq!((d.value(-0x1A), d.value(-0x19)), (1.0, 1.0));
         let nonzero = d.words().iter().filter(|w| **w != 0).count();
         assert_eq!(nonzero, 4, "send, dry (2.4e-4), feedback pair");
+    }
+
+    fn word(c: &FwCompressor, o: i32) -> f32 {
+        f32::from_bits(c.words()[(o + 0x20) as usize])
+    }
+
+    #[test]
+    fn the_response_constants_equal_the_committed_csv_rows() {
+        let csv = include_str!("../../../../docs/research/data/fx-small-id-laws.csv");
+        // header: id,name,layer,dm_word,where,dest,mode,v_lo,v_hi,values,kind,lin_err,exp_err,q16_only,words
+        let words_of = |dm: &str| -> Vec<u32> {
+            let row = csv
+                .lines()
+                .find(|l| {
+                    let f: Vec<&str> = l.split(',').collect();
+                    f.len() > 14 && f[1].ends_with("kCmpResponse") && f[3] == dm && f[6] == "q16"
+                })
+                .unwrap_or_else(|| panic!("no q16 row for {dm}"));
+            let last = row.rsplit(',').next().unwrap();
+            last.split_whitespace()
+                .map(|w| u32::from_str_radix(w.trim_start_matches("0x"), 16).unwrap())
+                .collect()
+        };
+        assert_eq!(words_of("0xb0148"), map::CMP_RESPONSE_ATTACK_WORDS);
+        assert_eq!(words_of("0xb014a"), map::CMP_RESPONSE_RELEASE_WORDS);
+    }
+
+    #[test]
+    fn the_response_words_are_the_captured_pairs_and_leave_the_right_words() {
+        let mut c = compressor_for_amount_row(64.0);
+        let right = (word(&c, cmp::ATTACK + 1), word(&c, cmp::RELEASE + 1));
+        set_compressor_response(&mut c, false);
+        assert!(
+            (word(&c, cmp::ATTACK) - map::CMP_ATTACK[0]).abs() < 1e-6,
+            "response 0 = the old 6 digit constant"
+        );
+        assert!((word(&c, cmp::RELEASE) - map::CMP_RELEASE[0]).abs() < 1e-7);
+        set_compressor_response(&mut c, true);
+        assert!((word(&c, cmp::ATTACK) - 0.022_777).abs() < 1e-5);
+        assert!((word(&c, cmp::RELEASE) - 2.3014e-3).abs() < 1e-6);
+        assert_eq!(
+            (word(&c, cmp::ATTACK + 1), word(&c, cmp::RELEASE + 1)),
+            right
+        );
     }
 
     #[test]

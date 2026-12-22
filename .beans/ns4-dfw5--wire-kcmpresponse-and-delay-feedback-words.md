@@ -17,7 +17,7 @@ The native chain runs the firmware words the ported routines need.
 - [x] Table of ported routines, connected or not, with measured error
 - [x] The three word sets wired opt-in, with a null test against the oracle
 - [x] No allocation or lock in the audio path; default render unchanged with a test
-- [x] Specs and decisions D485 to D487
+- [x] Specs and decisions D485, D486 (D362 for the response words)
 
 ## Out of Scope
 Default flips, `crates/nord-lle`, the whole delay routine.

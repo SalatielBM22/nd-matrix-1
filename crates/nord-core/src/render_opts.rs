@@ -1105,11 +1105,10 @@ impl FirmwareOptions {
             o.fx.mod_fx_laws = false;
         }
         o.fx.pump_clock_law |= has("--pump-clock-law");
-        o.fx.chorus_ext40 |= has("--chorus-ext40");
-        // D485 to D487: the remaining delay and compressor words, opt-in.
         o.fx.compressor_response |= has("--fx-compressor-response");
         o.fx.delay_fb_filter |= has("--fx-delay-fb-filter");
         o.fx.delay_ping_pong |= has("--fx-delay-ping-pong");
+        o.fx.chorus_ext40 |= has("--chorus-ext40");
         if let Some(v) = value("--amp-path") {
             o.amp_path = Some(parse_amp_path(v)?);
         }
@@ -1823,17 +1822,19 @@ impl FirmwareOptions {
         if self.fx.pump_clock_law {
             parts.push("pump-clock-law".into());
         }
-        if self.fx.chorus_ext40 {
-            parts.push("chorus-ext40".into());
+        if self.fx.compressor_response {
+            parts.push("fx-compressor-response".into());
         }
         for (on, name) in [
-            (self.fx.compressor_response, "fx-compressor-response"),
             (self.fx.delay_fb_filter, "fx-delay-fb-filter"),
             (self.fx.delay_ping_pong, "fx-delay-ping-pong"),
         ] {
             if on {
                 parts.push(name.into());
             }
+        }
+        if self.fx.chorus_ext40 {
+            parts.push("chorus-ext40".into());
         }
         if let Some(a) = self.amp_path {
             parts.push(format!("amp={}", if a { "firmware" } else { "engine" }));
@@ -3138,6 +3139,16 @@ mod tests {
         assert!(!e.organ_a.legacy_b3 && !e.organ_b.legacy_b3);
         // D225: the engine default organ is the B3 generator at the firmware level law
         assert_eq!(e.organ_a.effective_tone_source(), ToneWheelSource::B3Wheels);
+    }
+
+    #[test]
+    fn compressor_response_is_opt_in_and_parses() {
+        let d = FirmwareOptions::default();
+        assert!(
+            !d.fx.compressor_response && !FirmwareOptions::firmware_all().fx.compressor_response
+        );
+        let o = FirmwareOptions::from_args(&args(&["--fx-compressor-response"])).unwrap();
+        assert!(o.fx.compressor_response && o.summary().contains("fx-compressor-response"));
     }
 
     #[test]
