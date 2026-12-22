@@ -296,7 +296,7 @@ impl AudioBus {
     /// One tick: the due nodes run their passes, then the produced frames are routed.
     pub fn run_tick(&mut self) -> Result<(), String> {
         let mut produced: Vec<Option<Vec<Frame>>> = vec![None; self.nodes.len()];
-        for i in 0..self.nodes.len() {
+        for (i, slot) in produced.iter_mut().enumerate() {
             if !self
                 .tick
                 .is_multiple_of(u64::from(self.nodes[i].every().max(1)))
@@ -351,7 +351,7 @@ impl AudioBus {
                 self.node_levels[i].input.add(frames, self.tick);
             }
             self.node_levels[i].output.add(&out, self.tick);
-            produced[i] = Some(out);
+            *slot = Some(out);
         }
         let mut to_node: Vec<Vec<Frame>> = vec![Vec::new(); self.nodes.len()];
         let mut to_ports: Vec<std::collections::BTreeMap<u32, Vec<Frame>>> = (0..self.nodes.len())

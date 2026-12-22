@@ -1,0 +1,9 @@
+### D97. The Synth SUSTPED default is on in the firmware and stored per program; the opt-in follows the program bit, the default render stays
+
+- **Status:** accepted
+- **Decided by:** Claude (agent); no default render changes (D22)
+- **Context:** D93 added `--synth-sustain-pedal` and left the hardware default of the Synth SUSTPED flag open ([synth-sustped](../research/synth-sustped.md)).
+- **Decision:** (1) Record the firmware default (`Edt_Syn_kSustainEnable` `0xF8`: 0..1, default 1) and the per-program bit (Synth layer block offset +71, blocks at section byte 327 bits 248 / 656 / 1064; 381 / 383 / 383 of 384 factory programs store 1, five exceptions). (2) Decode the bit (`cbin/synth_sustain.rs`, `synth_sustain` in `GlobalProgramDecoded`, serde default on) and let `--synth-sustain-pedal` apply the program bits (the firmware default without a program). (3) `tools/synth_sustped.py` and `data/synth-sustped-programs.csv` (derived numbers). (4) The engine default of `sustped` for the synth layers stays off.
+- **Why:** The hardware default is on and Grand Pad stores 1, so the opt-in is the hardware behaviour for factory programs. D22 is not met for a default flip: the ARM note logic that consumes the flag is not traced (the DSP side is silent) and the clip is mixed (tail and hold closer, spectral score 1.42 to 1.68).
+- **Alternatives:** Flip the default now (rejected: hold logic untraced, one mixed clip); keep the blanket opt-in without the program bit (rejected: it would hold the five programs whose bit is 0).
+- **Impact:** `cbin/synth_sustain.rs` (tests), `cbin/presets.rs`, `engine/routing.rs`, `engine/mod.rs`, `render_opts.rs` (`apply_synth_sustain`, test), `tools/synth_sustped.py` (tests), `docs/research/synth-sustped.md`, `data/synth-sustped-programs.csv`, `midi-and-control.md`, OQ21b, [audio-remaining](../research/audio-remaining.md) item 8, ROADMAP. Default renders and `render_hash` unchanged.

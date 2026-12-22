@@ -20,6 +20,6 @@ python tools/check_decisions.py
 python tools/check_beans.py
 ```
 
-`python tools/check_decisions.py --against-open-prs` (local only, needs `gh`) lists decision numbers claimed by two open PRs or by an open PR and `main`.
+`python tools/decisions_index.py [word]` prints the decision index.
 
 All commands must exit with code `0` before committing or pushing.
