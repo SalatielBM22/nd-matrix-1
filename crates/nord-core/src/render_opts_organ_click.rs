@@ -119,6 +119,18 @@ mod tests {
     }
 
     #[test]
+    fn a_readable_update_file_turns_the_wheel_law_on_by_default() {
+        // Needs the OS update file, like the other file-gated tests here.
+        let Ok(path) = std::env::var("NS4_WAVE_TABLES") else {
+            return;
+        };
+        let parse = |a: &[&str]| FirmwareOptions::from_args_with_env(&args(a), Some(&path));
+        assert_eq!(parse(&[]).unwrap().b3_wheel_law, Some(true));
+        let off = parse(&["--b3-wheel-law", "off"]).unwrap();
+        assert_eq!(off.b3_wheel_law, Some(false));
+    }
+
+    #[test]
     fn the_wheel_law_is_unset_without_an_update_file_and_parses() {
         assert_eq!(FirmwareOptions::default().b3_wheel_law, None);
         let o = FirmwareOptions::from_args(&args(&["--b3-wheel-law", "off"])).unwrap();
