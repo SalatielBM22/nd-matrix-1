@@ -118,13 +118,13 @@ Checked 2026-12-22, OS v1.66, `tools/sty_apply_map.py` ([data/sty-apply-map.csv]
 
 The 82..84 rows are not in the CSV: they need byte 88 set (`sty_apply_map.py ... --set-field 0x14c=1`).
 
-Correction (2026-12-22): the first version of this tool passed another object (`0x90682C80`) and saw the routine end in a fault. With the object above it returns, the laws are unchanged and four destination rows (`0x20`, `0x34`) drop out.
+Correction (2026-12-22): the first version of this tool passed another object (`0x90682C80`) and saw the routine end in a fault. With the object above it returns, the laws are unchanged and two destinations (`0x20`, `0x34`; eight CSV rows) drop out.
 
 Not covered: other bytes are read and change nothing at these probes on this sample (they may be gated, as 82..84 are).
 
 ## Which DSP words the block reaches (OQ77)
 
-Checked 2026-12-22, OS v1.66, `tools/sty_send_map.py` ([data/sty-send-map.csv](data/sty-send-map.csv)). The block is split into eight groups; each group object holds a reader function at `+4`, and each reader takes the block address and sends host-to-DSP words. The tool calls the readers directly (the harness key press does not run them, and what schedules them was not traced), changes one parsed field to two values and lists the DM words that differ. Same sample, gates as the sample has them. Every word goes to ORG core 1, ORG core 2 and PNO core 2 with the same value (CSV columns `chip`, `core`). Tag: VERIFIED (run) for "this field changes these words"; no DSP-side reader of the addresses was traced, so the sound parameter is not named. Eight idle passes of ORG core 2 (`sharc-org --rwatch`) load none of the per-key tables, so a reader needs a playing voice.
+Checked 2026-12-22, OS v1.66, `tools/sty_send_map.py` ([data/sty-send-map.csv](data/sty-send-map.csv)). The block is split into eight groups; each group object holds a reader function at `+4`, and each reader takes the block address and sends host-to-DSP words. The tool calls the readers directly (the harness key press does not run them, and what schedules them was not traced), changes one parsed field to two values and lists the DM words that differ. Same sample, gates as the sample has them. Every word goes to ORG core 1, ORG core 2 and PNO core 2 with the same value (CSV columns `chip`, `core`). Tag: VERIFIED (run) for "this field changes these words"; only the PNO core 2 reader of `0xB16C2` is traced (below), so no sound parameter is named. Eight idle passes of ORG core 2 (`sharc-org --rwatch`) load none of the per-key tables, so a reader needs a playing voice.
 
 | Reader | DM words | `sty` bytes that change them | Shape |
 |---|---|---|---|
@@ -141,7 +141,7 @@ A 129-word run is one word per MIDI key plus one (inferred from the length). Byt
 
 ## The per-key table of bytes 79..88 (OQ77)
 
-Checked 2026-12-22, OS v1.66, `tools/sty_env_table.py` (law in `predict`, firmware check in the module docstring). Reader `0xC01BBE4C` sends 129 words to `0xB16C2`, one per key index `k` (the index is taken to be the MIDI key, ASSUMED). Each of the three byte groups is a curve through keys 40, 64 and 88, rounded down.
+Checked 2026-12-22, OS v1.66, `tools/sty_env_table.py` (law in `predict`, firmware check in the module docstring). Reader `0xC01BBE4C` sends 129 words to `0xB16C2`, one per key index `k`. Each of the three byte groups is a curve through keys 40, 64 and 88, rounded down.
 
 | Table byte | From | Law |
 |---|---|---|
@@ -151,4 +151,24 @@ Checked 2026-12-22, OS v1.66, `tools/sty_env_table.py` (law in `predict`, firmwa
 
 Tag: VERIFIED (run), 38,696 of 38,700 words over 300 random field sets; 4 differ by one.
 
-Reading (ASSUMED, no DSP reader traced): the three groups are the decay, attack and release of the sample's own envelope in the `knob - 64` rate encoding, per key. Factory data fits partly (`tools/sty_env_score.py`, 213 layers). Attack knob 0 with byte 88 clear is stored by 173. The stored Amp release equals byte 79 in 137 of 213 layers and the largest of 79..81 in 138, so these do not separate the two, and `SampleStyle` is unchanged. The stored Amp decay does not follow bytes 85..87 (it is none of them in any of the 101 layers whose bytes are not all 127), which fits a table applied under the panel knob, not a panel preset. The engine does not model it.
+### The PNO core 2 reader (LLE, a voice playing)
+
+Checked 2026-12-22, OS v1.66, `lle_engine_run` with the factory program "12dB Sweep" in the EEPROM (`tools/arm_program_load.build_image`), one note, `--master-clock --synth-tap --rwatch pno2:0xB16C2:387`. That program uses no sample, so the table is zero; `--dsp-message 1400:2:1:ADDR:VALUE` writes one entry before the key (`ADDR` = `0x28800000 + 4 w` for DM word `w`).
+
+| Item | Observed | Tag |
+|---|---|---|
+| Reader | note-on code of PNO core 2, load at pc `0x1204bc` | EMPIRICAL (run) |
+| Index | `0xB16C2 + key + 3` (keys 36, 60, 64, 84, 108); `+ 4` at key 60 with "3 Vlns Mellotron", so the offset depends on the program | EMPIRICAL (run) |
+| Byte 3 (`x`) | picks the position in another table at `0xB10D6`: `floor(x + (64 - x) w)`, `w` from velocity (load at pc `0x1204f3`) | EMPIRICAL (run), 5 values of `x`, 3 velocities |
+| Weight `w` | 0 at velocity 1, 0.25 at 64, at its top by 120; not linear, no formula fitted (table below) | EMPIRICAL (run) |
+| Bytes 2 and 1 | stored in the voice record as `value / 128`; their consumer was not traced | static reading |
+
+With `x = -64` on key 60 (position relative to `0xB10D6`):
+
+| Velocity | 10 | 32 | 48 | 64 | 80 | 96 | 112 | 120 | 126 |
+|---|---|---|---|---|---|---|---|---|---|
+| Position | -62 | -56 | -47 | -32 | -6 | 25 | 56 | 63 | 63 |
+
+So byte 3 (`sty` bytes 85..87) is where a key starts at low velocity, and full velocity reaches the top of the table whatever the byte says. It is a per-key velocity floor, **not** a decay, attack or release time as this note first assumed. What the looked-up value scales is not traced. Each run had a second load that behaved as `x = 0`; which voice makes it is not traced. ORG cores 1 and 2 were not traced.
+
+Bytes 79..84 stay open. Factory data (`tools/sty_env_score.py`, 213 layers): the stored Amp release equals byte 79 in 137 layers and the largest of 79..81 in 138, so these do not separate the two, and `SampleStyle` is unchanged. Attack knob 0 with byte 88 clear is stored by 173. The stored Amp decay is none of bytes 85..87 in any of the 101 layers whose bytes are not all 127, which agrees with the velocity reading. The engine does not model the table.

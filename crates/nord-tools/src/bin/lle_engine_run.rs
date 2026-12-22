@@ -55,6 +55,8 @@
 //!   --boot-budget N  instruction budget of the ARM boot (default 1.5 G; the library scan needs ~6.1 G)
 //!   --trace-sy-store ADDR:LEN  opt-in store watch of SY data memory (ADDR decimal or 0x hex, LEN decimal):
 //!            writes by core pc, DMA or host alike, window before/after (`sy_trace.rs`)
+//!   --rwatch NODE:ADDR:LEN  lists the instructions of one core that load from the window
+//!            (`rwatch.rs`); one window per node
 //!   --probe NODE:ADDR:COUNT  samples a DM window of one DSP core after every tick and reports
 //!            its peak (float) and first non-zero tick; repeatable (`dm_probe.rs`)
 //!   --synth-tap  opt-in stand-in for the mix the ARM stream never installs: the synth voice channel
@@ -103,6 +105,8 @@ mod digests;
 mod dm_probe;
 #[path = "lle_engine_run/report.rs"]
 mod report;
+#[path = "lle_engine_run/rwatch.rs"]
+mod rwatch;
 #[path = "lle_engine_run/sample.rs"]
 mod sample;
 #[path = "lle_engine_run/scheduled.rs"]
@@ -318,6 +322,8 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
     }
     let mut probes = a.probes.clone();
     let probe_nodes = dm_probe::resolve(&e, &probes)?;
+    let mut watches = a.rwatches.clone();
+    let watch_nodes = rwatch::arm(&mut e, &watches)?;
     let (mut host, mut eng) = link(256);
     let mut next = 0;
     let t = Instant::now();
@@ -345,6 +351,7 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
             break;
         }
         dm_probe::sample(&mut e, &probe_nodes, &mut probes, tick);
+        rwatch::drain(&mut e, &watch_nodes, &mut watches);
         if tick + 1 == a.tier.warmup {
             e.reset_timing();
         }
@@ -404,6 +411,9 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
     }
     if let Some(t) = &sy_trace {
         sy_trace::report(&mut e, t, &mut out);
+    }
+    for line in watches.iter().flat_map(rwatch::Watch::lines) {
+        let _ = writeln!(out, "{line}");
     }
     for p in &probes {
         let _ = writeln!(out, "{}", p.line());
