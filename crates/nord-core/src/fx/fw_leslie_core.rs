@@ -27,6 +27,7 @@ pub(super) enum V<F: Fp> {
 }
 
 impl<F: Fp> V<F> {
+    #[inline(always)]
     fn fl(self) -> F {
         match self {
             V::W(w) => F::from_word(w),
@@ -35,6 +36,7 @@ impl<F: Fp> V<F> {
     }
 
     /// The element read as a 32-bit word (a float keeps its upper 32 bits).
+    #[inline(always)]
     pub(super) fn wd(self) -> u32 {
         match self {
             V::W(w) => w,
@@ -89,6 +91,7 @@ fn build_fast(win: &[(u32, u32, u32)]) -> (Box<[u32]>, u32) {
 }
 
 /// `Ii += Mm` honouring `Li` / `Bi` (`core/dag.rs::dag_next`, VERIFIED by the oracle).
+#[inline(always)]
 pub(super) fn dag_next(i: u32, m: u32, l: u32, b: u32) -> u32 {
     let nxt = i.wrapping_add(m);
     if l == 0 {
@@ -354,6 +357,9 @@ impl<F: Fp> Core<F> {
     /// the page table only narrows the scan to the windows that overlap the page of `a`.
     #[inline(always)]
     pub(super) fn slot(&self, a: u32) -> Option<(usize, u32)> {
+        if let Some(hit) = self.pages.whole_page(a) {
+            return Some(hit);
+        }
         let cand = self.pages.candidates(a)?;
         for &k in cand {
             if k == PageMap::NONE {
@@ -446,6 +452,7 @@ impl<F: Fp> Core<F> {
         }
     }
 
+    #[inline(always)]
     pub(super) fn r(&self, n: usize) -> P<F> {
         self.rg[n]
     }
@@ -462,16 +469,19 @@ impl<F: Fp> Core<F> {
         [V::W(self.rd(a)); 2]
     }
 
+    #[inline(always)]
     pub(super) fn a(&self, k: usize, off: i32) -> u32 {
         self.i[k].wrapping_add(off as u32)
     }
 
     /// `Ii` after `Ii += Mm` (circular when `Li != 0`).
+    #[inline(always)]
     pub(super) fn modi(&self, i: usize, mm: usize) -> u32 {
         dag_next(self.i[i], self.m[mm], self.l[i], self.b[i])
     }
 
     /// `Ii` after `Ii += imm`.
+    #[inline(always)]
     pub(super) fn modimm(&self, i: usize, imm: u32) -> u32 {
         dag_next(self.i[i], imm, self.l[i], self.b[i])
     }
@@ -482,6 +492,7 @@ impl<F: Fp> Core<F> {
     }
 
     /// Instruction marker (the pc log exists in tests only).
+    #[inline(always)]
     pub(super) fn tick(&mut self, _pc: u32) {
         #[cfg(test)]
         self.pcs.push(_pc);
@@ -497,6 +508,7 @@ impl<F: Fp> Core<F> {
         self.stray
     }
 
+    #[inline(always)]
     pub(super) fn f(v: V<F>) -> F {
         v.fl()
     }
