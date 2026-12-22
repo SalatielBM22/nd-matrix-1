@@ -365,6 +365,10 @@ pub struct FirmwareOptions {
     /// `--b3-key-weights on|off` (`None` = off): the firmware per-key, per-footage taper of the
     /// `B3Wheels` drawbar weights (`organ/b3_key_taper.rs`; needs `NS4_WAVE_TABLES`).
     pub b3_key_weights: Option<bool>,
+    /// `--b3-percussion-weights on|off` (`None` = off): the firmware per-key weight of the
+    /// percussion partial on the `B3Wheels` path (`organ/b3_perc_weights.rs`; needs
+    /// `NS4_WAVE_TABLES`).
+    pub b3_percussion_weights: Option<bool>,
     /// `--vox-vibrato-program on|off` (`None` = off): a Vox layer takes its vibrato depth from the
     /// program's Vox vibrato type, not the B3 type (`engine/vox_vibrato.rs`, D1089).
     pub vox_vibrato_program: Option<bool>,
@@ -670,6 +674,7 @@ impl Default for FirmwareOptions {
             organ_key_click: None,
             b3_wheel_law: None,
             b3_key_weights: None,
+            b3_percussion_weights: None,
             vox_vibrato_program: None,
             vox_key_queue: None,
             farfisa_processor: None,
@@ -826,6 +831,7 @@ impl FirmwareOptions {
             organ_key_click: None,
             b3_wheel_law: None,
             b3_key_weights: None,
+            b3_percussion_weights: None,
             vox_vibrato_program: None,
             vox_key_queue: None,
             farfisa_processor: None,
@@ -965,6 +971,14 @@ impl FirmwareOptions {
             o.b3_key_weights = Some(parse_on_off("--b3-key-weights", v)?);
             if o.b3_key_weights == Some(true) && !crate::organ::b3_key_weights_status()? {
                 return Err("--b3-key-weights on needs NS4_WAVE_TABLES (an OS update file)".into());
+            }
+        }
+        if let Some(v) = value("--b3-percussion-weights") {
+            o.b3_percussion_weights = Some(parse_on_off("--b3-percussion-weights", v)?);
+            if o.b3_percussion_weights == Some(true) && !crate::organ::b3_perc_weights_status()? {
+                return Err(
+                    "--b3-percussion-weights on needs NS4_WAVE_TABLES (an OS update file)".into(),
+                );
             }
         }
         if let Some(v) = value("--b3-wheel-law") {
@@ -1415,6 +1429,10 @@ impl FirmwareOptions {
         crate::render_opts_organ_click::apply_organ_key_click(engine, self.organ_key_click);
         crate::render_opts_organ_click::apply_b3_wheel_law(engine, self.b3_wheel_law);
         crate::render_opts_organ_click::apply_b3_key_weights(engine, self.b3_key_weights);
+        crate::render_opts_organ_click::apply_b3_percussion_weights(
+            engine,
+            self.b3_percussion_weights,
+        );
         crate::render_opts_organ_click::apply_vox_vibrato(engine, self.vox_vibrato_program);
         crate::render_opts_organ_click::apply_vox_key_queue(engine, self.vox_key_queue);
         apply_farfisa_processor(engine, self.farfisa_processor);
@@ -1567,6 +1585,10 @@ impl FirmwareOptions {
         crate::render_opts_organ_click::apply_b3_key_weights(
             engine,
             Some(self.b3_key_weights.unwrap_or(false)),
+        );
+        crate::render_opts_organ_click::apply_b3_percussion_weights(
+            engine,
+            Some(self.b3_percussion_weights.unwrap_or(false)),
         );
         crate::render_opts_organ_click::apply_vox_vibrato(
             engine,
@@ -1814,6 +1836,12 @@ impl FirmwareOptions {
         }
         if let Some(b) = self.b3_key_weights {
             parts.push(format!("b3-key-weights={}", if b { "on" } else { "off" }));
+        }
+        if let Some(b) = self.b3_percussion_weights {
+            parts.push(format!(
+                "b3-percussion-weights={}",
+                if b { "on" } else { "off" }
+            ));
         }
         if let Some(b) = self.b3_tail {
             parts.push(format!("b3-tail={}", if b { "on" } else { "off" }));
