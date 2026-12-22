@@ -17,6 +17,7 @@ import fx_sim_diff as diff  # noqa: E402
 import fx_sim_reloc as reloc  # noqa: E402
 import gen_census_probe  # noqa: E402
 import sim_batch  # noqa: E402
+import simd_sysreg_probe as sysreg  # noqa: E402
 
 NAMES = ["r0", "stky"]
 
@@ -133,3 +134,12 @@ def test_dag_probe_rules_differ_only_where_the_signed_bounds_matter():
 def test_the_pno_reverb_reads_the_tap_words_at_its_own_base():
     memory = {0x9437A: 1, 0x943AF: 2, 0xB4800: 3}
     assert cases.with_pno_taps(memory) == {**memory, 0x95000: 1, 0x95035: 2}
+
+
+def test_sysreg_probe_splits_a_listing_into_forms_and_ignores_pcem():
+    dump = "00000000   0f7012345678   ustat1=0x12345678;\n00000001   773e00800000   r1=ustat1;\n"
+    words = sysreg.parse_dump(dump)
+    assert words == ["0f7012345678", "773e00800000"]
+    assert sysreg.split_forms(["a; b;"], words) == ["0F7012345678773E0080000000010001" + "00010001"]
+    assert sysreg.differing(["r0", "stky"], "1 00000000", "1 00400000") == []
+    assert sysreg.differing(["r0"], "1", "2") == ["r0 sim 00000001 model 00000002"]
