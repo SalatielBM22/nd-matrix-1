@@ -27,6 +27,7 @@ import json
 import re
 import subprocess
 import sys
+import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -129,9 +130,11 @@ def piano_file(args: argparse.Namespace, member: str) -> Path:
     cache.mkdir(parents=True, exist_ok=True)
     out = cache / Path(member).name
     if not out.exists():
-        tmp = out.with_suffix(f".{census.slug(member)}.part")
-        extract(args, member, tmp)
-        tmp.replace(out)
+        # one directory per caller: two workers may want the same piano at once
+        with tempfile.TemporaryDirectory(dir=cache) as d:
+            tmp = Path(d) / out.name
+            extract(args, member, tmp)
+            tmp.replace(out)
     return out
 
 
