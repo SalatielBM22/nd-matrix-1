@@ -1,6 +1,6 @@
 """Runs many single-instruction cases on the CCES ADSP-21489 simulator (headless, see sim_run.py).
 
-usage: python sim_batch.py cens.dxe cases.txt --output results.txt
+usage: python sim_batch.py cens.dxe cases.txt [more.txt ..] --output results.txt   (one session, file order)
 
 cases.txt (hex words): a line `scr W0 .. W511` (the scratch table every case starts with), then one line
 per case `PARCELS S0 .. S106`: PARCELS = the instruction's 16-bit parcels (1 to 3, concatenated) poked
@@ -57,7 +57,7 @@ def read_cases(path):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('dxe')
-    ap.add_argument('cases')
+    ap.add_argument('cases', nargs='+', help='case files; each keeps its own header lines, results in file order')
     ap.add_argument('--output', required=True)
     ap.add_argument('--n-state', type=int, default=107)
     ap.add_argument('--target', choices=['21489', '21571'], default='21489',
@@ -75,7 +75,10 @@ def main():
     dxe = os.path.abspath(a.dxe)
     syms = sim_run.elf_symbols(dxe)
     slot, st, res, scr_a, exit_a, done = (syms[n] for n in ('_slot', '_st', '_res', '_scr', '_probe_exit', '_done'))
-    scr, setup, cases = read_cases(a.cases)
+    cases = []
+    for path in a.cases:
+        scr, setup, one = read_cases(path)
+        cases += [(scr, setup) + c for c in one]
     skip = resume.resume_point(a.output) if a.resume else 0
     if skip >= len(cases) > 0:   # nothing left: do not pay the simulator start-up
         print('%d cases already done in %s' % (len(cases), a.output))
@@ -106,7 +109,7 @@ def main():
             T.SetBreakpointAtAddress(0, exit_a)
             T.Run(0, True)
         for k in range(skip, len(cases)):
-            parcels, state, chunks = cases[k]
+            scr, setup, parcels, state, chunks = cases[k]
             print('case %d (%.0fs)' % (k, time.time() - t0), file=sys.stderr, flush=True)
             if a.target != '21571':
                 T.LoadProgram(0, dxe, False)   # fresh memory and registers: Reset is slow and leaves no program
