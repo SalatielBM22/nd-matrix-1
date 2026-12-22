@@ -9,6 +9,7 @@ use egui::{pos2, vec2, Pos2, Rect, Rgba, ViewportCommand};
 use keyboard_types::Modifiers;
 use raw_window_handle::HasRawWindowHandle;
 
+use crate::pass_gate::{ChangeProbe, PassGate};
 use crate::repaint_filter::{RepaintFilter, Surface};
 use crate::{renderer::Renderer, GraphicsConfig};
 
@@ -106,6 +107,7 @@ where
     close_requested: bool,
     repaint_after: Option<Instant>,
     repaint_filter: RepaintFilter,
+    pass_gate: PassGate,
 }
 
 impl<State, U> EguiWindow<State, U>
@@ -209,6 +211,7 @@ where
             close_requested,
             repaint_after: Some(start_time),
             repaint_filter: RepaintFilter::default(),
+            pass_gate: PassGate::default(),
         }
     }
 
@@ -322,6 +325,19 @@ where
         }
         self.last_zoom = zoom;
 
+        // With a probe installed the pass itself is skipped while nothing can have changed
+        // (D463); the input collected so far stays queued.
+        let probe = ChangeProbe::of(&self.egui_ctx);
+        if let Some(probe) = &probe {
+            let changed = probe.changed();
+            if !self
+                .pass_gate
+                .needs_pass(Instant::now(), &self.egui_input, changed)
+            {
+                return;
+            }
+        }
+
         self.egui_ctx.begin_pass(self.egui_input.take());
 
         //let mut repaint_requested = false;
@@ -361,7 +377,14 @@ where
         }
 
         let now = Instant::now();
-        let do_repaint_now = if let Some(t) = self.repaint_after {
+        if probe.is_some() {
+            self.pass_gate.passed(now, viewport_output.repaint_delay);
+        }
+        // A gated pass exists to show something (or is the heartbeat): the paint filter decides
+        // whether the pixels differ.
+        let do_repaint_now = if probe.is_some() {
+            true
+        } else if let Some(t) = self.repaint_after {
             now >= t || viewport_output.repaint_delay.is_zero()
         } else {
             viewport_output.repaint_delay.is_zero()
