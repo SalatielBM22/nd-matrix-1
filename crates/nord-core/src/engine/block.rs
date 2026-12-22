@@ -1,8 +1,9 @@
 //! Block processing of the engine: a frame range is rendered in three stages, and the middle one
 //! is seven independent jobs (issue #691; `docs/specs/effects-and-routing.md`, "Block render").
+//! The first stage is itself independent jobs (`generate/`).
 //!
-//! 1. **Generate** (`Stage4Engine::generate_frame`): control work and the seven layers, one frame
-//!    after the other (Organ B reads Organ A's wheels of the same frame).
+//! 1. **Generate** (`Stage4Engine::run_generate_stage`): per layer control work and the layers,
+//!    each over the whole range (Organ A and B together: B reads A's wheels of the same frame).
 //! 2. **FX** ([`FxJob`]): each layer's rack over the whole range. A job borrows one rack, its
 //!    signal column and its wet share column and nothing else, so jobs may run in any order.
 //! 3. **Mix** (`Stage4Engine::mix_frame`): faders, routing, rotary bus, shared reverb, master.
@@ -12,9 +13,9 @@
 //! program loads), so a caller that splits its buffer at an event's frame keeps the event sample
 //! accurate. Allocation free; the columns are allocated with the engine.
 //!
-//! With an [`FxPool`] set ([`Stage4Engine::set_fx_pool`]) the jobs of a range run on several
-//! cores; a job only borrows its own rack and columns, so the output does not change
-//! (`docs/specs/fx-worker-pool.md`).
+//! With an [`FxPool`] set ([`Stage4Engine::set_fx_pool`]) the jobs of the first and of the second
+//! stage run on several cores, one fork/join per stage; a job only borrows its own layers or rack
+//! and columns, so the output does not change (`docs/specs/fx-worker-pool.md`).
 
 use super::*;
 use crate::fx_pool::FxPool;
@@ -23,10 +24,10 @@ use std::sync::Arc;
 /// Longest range one pass of the three stages covers; longer buffers are split.
 pub const BLOCK_MAX: usize = 64;
 /// Shorter ranges (a host splitting at MIDI events) run their jobs on the calling thread: waking
-/// the workers would cost about as much as it saves.
-/// ASSUMED: one rack takes about 2 us per frame, so 32 frames are some 60 us of work per job
-/// against a wake-up of some 10 us. Only affects timing, never the output.
-const MIN_PARALLEL_FRAMES: usize = 32;
+/// the workers would cost about as much as it saves. The generate and the FX stage share it.
+/// ASSUMED: one rack or one synth layer takes about 2 us per frame, so 32 frames are some 60 us of
+/// work per job against a wake-up of some 10 us. Only affects timing, never the output.
+pub(super) const MIN_PARALLEL_FRAMES: usize = 32;
 
 /// The seven layer signal columns (layer output in, rack output after the FX stage) and the wet
 /// share of each rack per frame.
@@ -77,14 +78,14 @@ fn run_slot(job: &mut Option<FxJob<'_>>) {
 }
 
 impl Stage4Engine {
-    /// Runs the FX jobs of the block renderers on `pool`, or on the calling thread again with
+    /// Runs the layer and FX jobs of the block renderers on `pool`, or on the calling thread again with
     /// `None`. Call it off the audio thread: dropping the last owner of a pool joins its threads.
     /// The output does not change either way.
     pub fn set_fx_pool(&mut self, pool: Option<Arc<FxPool>>) {
         self.fx_pool = pool;
     }
 
-    /// Worker threads the FX jobs run on besides the caller; `0` without a pool.
+    /// Worker threads the jobs run on besides the caller; `0` without a pool.
     pub fn fx_workers(&self) -> usize {
         self.fx_pool.as_ref().map_or(0, |p| p.workers())
     }
@@ -153,16 +154,31 @@ impl Stage4Engine {
 
     /// One pass of the three stages over `out`, at most [`BLOCK_MAX`] frames.
     pub(super) fn render_chunk(&mut self, out: &mut [[f32; 4]]) {
-        for f in 0..out.len() {
-            let raw = self.generate_frame();
-            for (column, x) in self.block.layers.iter_mut().zip(raw) {
-                column[f] = x;
-            }
-        }
+        self.run_generate_stage(out.len());
         self.run_fx_stage(out.len());
         let ctrl = self.render_controllers();
         for (f, y) in out.iter_mut().enumerate() {
             *y = self.mix_frame(f, &ctrl);
+        }
+    }
+}
+
+impl Stage4Engine {
+    /// Harness entry for same-input FX comparisons (`fx_same_input`): `input` replaces the source
+    /// of rack `layer`, the other layers are silent, and the racks and the mix stage run as in a
+    /// render. `input` and `out` have the same length. No notes, no allocation.
+    pub fn render_layer_input(&mut self, layer: usize, input: &[[f32; 2]], out: &mut [[f32; 4]]) {
+        for (x, y) in input.chunks(BLOCK_MAX).zip(out.chunks_mut(BLOCK_MAX)) {
+            let n = x.len().min(y.len());
+            for column in &mut self.block.layers {
+                column[..n].fill([0.0; 2]);
+            }
+            self.block.layers[layer][..n].copy_from_slice(&x[..n]);
+            self.run_fx_stage(n);
+            let ctrl = self.render_controllers();
+            for (f, frame) in y.iter_mut().take(n).enumerate() {
+                *frame = self.mix_frame(f, &ctrl);
+            }
         }
     }
 }
@@ -221,12 +237,7 @@ mod tests {
             let mut e = busy();
             let mut out = Vec::new();
             for _ in 0..8 {
-                for f in 0..BLOCK_MAX {
-                    let raw = e.generate_frame();
-                    for (column, x) in e.block.layers.iter_mut().zip(raw) {
-                        column[f] = x;
-                    }
-                }
+                e.run_generate_stage(BLOCK_MAX);
                 let mut jobs: Vec<_> = e.fx_jobs(BLOCK_MAX).collect();
                 if reverse {
                     jobs.reverse();
@@ -270,5 +281,26 @@ mod tests {
     fn a_job_is_send_so_a_pool_can_run_it() {
         fn send<T: Send>() {}
         send::<FxJob<'_>>();
+    }
+
+    #[test]
+    fn a_layer_input_runs_through_its_rack_and_the_mix() {
+        let input: Vec<[f32; 2]> = (0..300)
+            .map(|i| [(i as f32 * 0.1).sin() * 0.1; 2])
+            .collect();
+        let render = |scale: f32, reverb: f32| {
+            let mut e = Stage4Engine::new(48_000.0);
+            e.fx_chains[4].reverb_mix = reverb;
+            let scaled: Vec<[f32; 2]> = input.iter().map(|x| [x[0] * scale; 2]).collect();
+            let mut out = vec![[0.0f32; 4]; input.len()];
+            e.render_layer_input(4, &scaled, &mut out);
+            out
+        };
+        let (one, two) = (render(1.0, 0.0), render(2.0, 0.0));
+        assert!(one.iter().any(|f| f[0] != 0.0), "the input reaches the mix");
+        for (a, b) in one.iter().zip(&two) {
+            assert!((2.0 * a[0] - b[0]).abs() < 1e-6, "a dry rack is linear");
+        }
+        assert_ne!(render(1.0, 0.5), one, "the rack is in the path");
     }
 }

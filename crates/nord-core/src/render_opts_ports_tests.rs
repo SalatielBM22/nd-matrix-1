@@ -522,3 +522,13 @@ fn delay_analog_is_off_by_default_and_reaches_every_fx_chain() {
     o.apply_to(&mut e);
     assert!(e.fx_chains.iter().all(|c| c.firmware_fx.delay_analog_fw));
 }
+
+#[test]
+fn mod1_clock_is_off_by_default_and_reaches_every_fx_chain() {
+    assert!(!FirmwareOptions::default().fx.mod1_clock);
+    let o = FirmwareOptions::from_args(&args(&["--fx-mod1-clock"])).unwrap();
+    assert!(o.fx.mod1_clock && o.summary().contains("fx-mod1-clock"));
+    let mut e = crate::engine::Stage4Engine::new(48_000.0);
+    o.apply_to(&mut e);
+    assert!(e.fx_chains.iter().all(|c| c.firmware_fx.mod1_clock));
+}

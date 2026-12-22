@@ -119,6 +119,7 @@ mod fw_wah;
 mod fw_words;
 mod master;
 mod master_iir;
+mod mod1_clock;
 mod mod1_dynamic;
 mod mod1_rate;
 mod mod1_rate_morph;
@@ -243,6 +244,8 @@ mod tests_lfo_golden;
 #[cfg(test)]
 mod tests_master_golden;
 #[cfg(test)]
+mod tests_mod1_clock_golden;
+#[cfg(test)]
 mod tests_mod1_golden;
 #[cfg(test)]
 mod tests_mod2_dense_golden;
@@ -354,6 +357,8 @@ pub struct LayerFxChain {
     /// Master Clock sync of the Mod 1 rate (A-Pan / Trem / Wah / Pump, manual p.50): beats per cycle; `Some` overrides
     /// `mod1_rate_hz` with `bpm / 60 / beats` Hz. Not used by Ring Mod (pitch). Default `None`.
     pub mod1_sync_beats: Option<f32>,
+    /// MST CLK division of the loaded A-PAN / TREM program, used by `FirmwareFx::mod1_clock`.
+    mod1_program_beats: Option<f32>,
     pub mod2_type: Mod2Type,
     pub mod2_rate_hz: f32,
     pub mod2_amount: f32,
@@ -590,6 +595,7 @@ impl LayerFxChain {
             mod1_ped: false,
             mod1_ped_pos: 0.5,
             mod1_sync_beats: None,
+            mod1_program_beats: None,
             mod2_type: Mod2Type::Off,
             mod2_rate_hz: 0.8,
             mod2_amount: 0.503937,

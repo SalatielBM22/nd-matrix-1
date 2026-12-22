@@ -107,3 +107,46 @@ A host with dedicated cores, Windows, macOS, aarch64, a DAW, the standalone with
 - The layer generators are now the larger serial part.
 - Each range of 64 frames wakes the workers once (up to 3 wake-up calls); a longer block size would cut that.
 - Balance: the racks are claimed in layer order; claiming the most expensive first could shorten the longest thread.
+
+## 6. Layers generated in parallel (2026-12-22)
+
+- **Checked:** 2026-12-22, Linux x86_64 guest, 4 vCPUs, release build.
+- **Sources:** `main` @ `667382ef` (FX racks on the pool, layers on one thread) against the change that runs the layer jobs on the same pool (two fork/joins per range of 64 frames). `ns4 bench --scenario <s> --blocks 3000 --fx-workers <0|3> [--paced]`, variants alternated. A temporary patch on both builds added a block length setting and counted late blocks (block time over its audio duration).
+- **Question:** What do the layer jobs gain, and what does the second wake-up per range cost?
+
+128 frame blocks (deadline 2.667 ms), median of 7 runs back to back and 5 paced, ms per block and late blocks in %. `3 workers` is the default on 4 cores.
+
+| Mode | Scenario | Workers | mean: main | new | p99: main | new | late %: main | new |
+|---|---|---|---|---|---|---|---|---|
+| back to back | worst | 0 | 4.70 | 4.87 | 6.83 | 6.95 | 100 | 100 |
+| back to back | worst | 3 | 3.20 | 1.78 | 5.68 | 3.26 | 65.0 | 1.7 |
+| back to back | typical | 0 | 1.47 | 1.61 | 2.34 | 2.30 | 0.4 | 0.2 |
+| back to back | typical | 3 | 1.19 | 0.90 | 2.36 | 1.26 | 0.7 | 0.2 |
+| back to back | idle | 3 | 0.56 | 0.52 | 0.93 | 0.73 | 0.0 | 0.0 |
+| paced | worst | 0 | 4.90 | 5.06 | 6.77 | 6.82 | 100 | 100 |
+| paced | worst | 3 | 3.61 | 2.12 | 6.09 | 4.75 | 92.3 | 7.3 |
+| paced | typical | 3 | 1.42 | 1.11 | 3.57 | 3.12 | 2.2 | 1.7 |
+| paced | idle | 3 | 0.77 | 0.69 | 2.45 | 2.39 | 0.8 | 0.8 |
+
+With 0 workers the two builds differ by noise: a repeat (9 runs, back to back) gave `worst` 5.24 to 4.88 and `typical` 1.66 to 1.51.
+
+Block length around the 32 frame threshold, `worst`, 3 workers, paced, median of 5:
+
+| Frames | Deadline ms | mean: main | new | p99: main | new | late %: main | new |
+|---|---|---|---|---|---|---|---|
+| 16 | 0.33 | 0.75 | 0.54 | 1.02 | 1.05 | 100 | 100 |
+| 31 | 0.65 | 1.17 | 1.13 | 1.80 | 1.74 | 100 | 100 |
+| 32 | 0.67 | 1.01 | 0.57 | 2.07 | 0.83 | 98.1 | 5.0 |
+| 48 | 1.00 | 1.38 | 0.80 | 2.69 | 2.04 | 86.6 | 5.3 |
+| 64 | 1.33 | 1.71 | 1.07 | 3.00 | 3.07 | 85.6 | 5.8 |
+| 96 | 2.00 | 2.63 | 1.61 | 4.86 | 3.47 | 85.8 | 5.6 |
+| 256 | 5.33 | 6.58 | 3.96 | 11.04 | 7.73 | 79.7 | 5.5 |
+
+Under 32 frames both builds stay on one thread, so the 16 frame difference is noise (a repeat of 7 runs gave 0.62 to 0.71). The output hash was the same in every pair.
+
+### Implications
+
+- **`worst`, 128 frames:** the mean falls by 1.42 ms back to back and 1.49 ms paced, more than half of the deadline. Late blocks fall from 65 % to 1.7 % and from 92 % to 7 %.
+- The second wake-up does not show a net loss at 32 frames in `worst` or `typical`, so both stages keep the same threshold.
+- The gain at 32 frames says the threshold could be lower. Not tried.
+- This host is about twice as slow as the one that measured 2.21 ms for one thread, so compare only within a run. Windows, macOS, a DAW and a host with dedicated cores are not measured.

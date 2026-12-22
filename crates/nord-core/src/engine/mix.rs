@@ -1,5 +1,5 @@
-//! The per-frame stages of `Stage4Engine`: the layers, and the mix after the FX racks (rotary bus,
-//! output routing, master). [`super::block`] runs them around the racks.
+//! The per-frame mix of `Stage4Engine` after the FX racks (rotary bus, output routing, master).
+//! [`super::block`] runs it last; the layers are [`super::generate`].
 //!
 //! Split out of `mod.rs` so the four-output mix (see `output_routing.rs`) has room. With the default
 //! routing every source feeds outputs 1-2 in the order of the previous stereo mix, so the Main
@@ -17,70 +17,6 @@ impl Stage4Engine {
         let mut out = [[0.0; 4]];
         self.render_chunk(&mut out);
         out[0]
-    }
-
-    /// The generate stage of one frame: clock, controllers and morph, then the seven layers.
-    pub(super) fn generate_frame(&mut self) -> [[f32; 2]; 7] {
-        self.master_clock.advance(self.sample_rate);
-        self.pedals.triple.tick();
-        self.tick_organ_trigger();
-        self.sync_synth_clock();
-        self.sync_vibrato_controllers();
-
-        let ctrl = self.render_controllers();
-        // Apply Morphing Matrix to Synth filter cutoffs via OS v1.66 14 Hz .. 32 kHz curve
-        for i in 0..3 {
-            let m = &self.synth_cutoff_morph[i];
-            if m.delta_wheel.abs() > 1e-5
-                || m.delta_pedal.abs() > 1e-5
-                || m.delta_aftertouch.abs() > 1e-5
-            {
-                let norm = m.evaluate(&ctrl);
-                let norm = if self.firmware_morph {
-                    crate::synth_morph::sender_norm(norm)
-                } else {
-                    norm
-                };
-                let cut = crate::cbin::cutoff_norm_to_hz(norm);
-                match i {
-                    0 => self.synth_a.cutoff_hz = cut,
-                    1 => self.synth_b.cutoff_hz = cut,
-                    _ => self.synth_c.cutoff_hz = cut,
-                }
-            }
-        }
-
-        let osc_env = self.synth_osc_env_morph && self.firmware_morph;
-        self.synth_a.osc_env_fw_pitch = osc_env;
-        self.synth_b.osc_env_fw_pitch = osc_env;
-        self.synth_c.osc_env_fw_pitch = osc_env;
-        if self.firmware_morph {
-            self.synth_morph[0].apply_with(&ctrl, &mut self.synth_a, osc_env);
-            self.synth_morph[1].apply_with(&ctrl, &mut self.synth_b, osc_env);
-            self.synth_morph[2].apply_with(&ctrl, &mut self.synth_c, osc_env);
-        } else {
-            // The firmware morph is a prerequisite of the Osc Env Amount slot: put back what it wrote.
-            self.synth_morph[0].release_osc_env(&mut self.synth_a);
-            self.synth_morph[1].release_osc_env(&mut self.synth_b);
-            self.synth_morph[2].release_osc_env(&mut self.synth_c);
-            for synth in [&mut self.synth_a, &mut self.synth_b, &mut self.synth_c] {
-                synth.arp_range_morphed = None;
-            }
-        }
-
-        let mut raw_layers = [
-            self.organ_a.render_frame(),
-            // Organ B takes A's tonewheel waveforms while their phases are bit-identical.
-            self.organ_b
-                .render_frame_sharing(Some(self.organ_a.wheel_cache())),
-            self.piano_a.render_frame(),
-            self.piano_b.render_frame(),
-            self.synth_a.render_frame(),
-            self.synth_b.render_frame(),
-            self.synth_c.render_frame(),
-        ];
-        self.apply_organ_swell(&mut raw_layers);
-        raw_layers
     }
 
     /// The mix stage of frame `f` of the block: faders, rotary bus, routing, shared reverb, volume
