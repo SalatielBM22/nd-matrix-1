@@ -40,6 +40,14 @@ pub fn ladder_position_of_hz(hz: f32) -> f32 {
     fw_stage_r_of_knob(knob_of_hz(hz), true)
 }
 
+/// [`ladder_position_of_hz`] without the panel clamp at knob 117: the ramp itself clips, so the
+/// steeper top words (knobs 118..=127, `--synth-knob-words`) keep their position.
+#[inline]
+pub fn ladder_position_of_word_hz(hz: f32) -> f32 {
+    let knob = (12.0 * (hz.max(FW_CUTOFF_KNOB0_HZ) / FW_CUTOFF_KNOB0_HZ).log2()).min(200.0);
+    fw_stage_r_of_knob(knob, true)
+}
+
 /// Section pole frequency in Hz (at the stage rate `2F`) of a cutoff position: `-c = exp(-2 pi
 /// f / 2F)` with `c` the row 2 coefficient interpolated at `p`.
 ///
@@ -85,6 +93,15 @@ mod tests {
         assert_eq!(knob_of_hz(1.0), 0.0);
         assert_eq!(knob_of_hz(f32::NAN), 0.0);
         assert_eq!(knob_of_hz(1.0e6), LADDER_KNOB_MAX);
+    }
+
+    #[test]
+    fn word_position_equals_the_panel_position_up_to_117_and_goes_on_above() {
+        for hz in [20.0f32, 277.0, 2_000.0, 11_000.0] {
+            assert_eq!(ladder_position_of_word_hz(hz), ladder_position_of_hz(hz));
+        }
+        assert!(ladder_position_of_word_hz(20_000.0) > ladder_position_of_hz(20_000.0));
+        assert!(ladder_position_of_word_hz(f32::NAN) >= 0.0);
     }
 
     #[test]

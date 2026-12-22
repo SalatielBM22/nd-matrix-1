@@ -1,6 +1,6 @@
 ### D82. The synth layer level law is an opt-in `(v / 127)^2` (Grand Pad clip)
 
-- **Status:** accepted
+- **Status:** superseded by [D87](D087-the-synth-layer-level-law-v-1272-is-the-verified-default.md) (the default); accepted before that
 - **Decided by:** Claude (agent), pending the user's listening check
 - **Context:** The factory program `A:43 Grand Pad` (piano Grand + SuperSaw pad, synth layer level 0.567) sounds odd against the Part A video at 1169 s ([grand-pad-vs-video](../research/grand-pad-vs-video.md)). With the Transkun notes the default render is within 2.3 dB RMS, but the pad is +4.1 dB hot below 130 Hz. The piano and organ layer faders follow the verified `(v / 127)^2` (D26); the synth layer handler (`0xC011BB48`) was not run and the DSoundman fader move at 0.7 reads linear (-2.7 dB against -3.1).
 - **Decision:** `Stage4Engine::synth_layer_law` and `--firmware-synth-layer-law` apply `(v / 127)^2` to the synth layers (`piano::downstream::layer_gain`). Off by default; `firmware_all` does not set it.
