@@ -1,7 +1,7 @@
 # B3 brightness against the hardware clips: the D225 default against `--legacy-b3`
 
 - **Checked:** 2026-12-20
-- **Sources (local, never committed):** the Part A video `_zksT69H30c`, the factory backup v1.66, `tools/emu_vs_hw.py` with `docs/research/data/emu_vs_hw_b3_d225_brightness.json` (results next to it as `_results.json`), the merged Transkun stream (`--events-from transkun --merge-gap 0.3`); read: [D225](../DECISIONS.md#d225-organ-presence-gap-re-run-on-the-merged-note-stream-b3wheels-stays-opt-in-flip-criterion-proposed), [b3-flip-decision](b3-flip-decision.md), [organ-presence-rerun](organ-presence-rerun.md), [organ-hf-gap](organ-hf-gap.md). Numbers only, no audio.
+- **Sources (local, never committed):** the Part A video `_zksT69H30c`, the factory backup v1.66, `tools/emu_vs_hw.py` with `docs/research/data/emu_vs_hw_b3_d225_brightness.json` (results next to it as `_results.json`), the merged Transkun stream (`--events-from transkun --merge-gap 0.3`); read: [D225](../decisions/D225-organ-presence-gap-re-run-on-the-merged-note-stream-b3wheels.md), [b3-flip-decision](b3-flip-decision.md), [organ-presence-rerun](organ-presence-rerun.md), [organ-hf-gap](organ-hf-gap.md). Numbers only, no audio.
 - **Question:** D225 (2026-12-17) made `B3Wheels` + `K` the B3 default and the B3 clip `B3 Chords n Solo` read 9 to 11 dB darker in 1.5 to 8 kHz. Is the default now further from the hardware in brightness over all B3 clips, what evidence did D225 use, and which part darkens?
 
 Tags follow `.agents/rules/provenance-in-code.md`.

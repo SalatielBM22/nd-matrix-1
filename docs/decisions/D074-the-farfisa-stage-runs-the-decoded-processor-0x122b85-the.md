@@ -1,0 +1,9 @@
+### D74. The Farfisa stage runs the decoded processor `0x122B85`; the firmware stages are not real time yet
+
+- **Status:** accepted 2026-11-15
+- **Decided by:** Yuri Olive (PR for `feat/organ-farfisa-recursion`; evidence [organ-farfisa-bass](../research/organ-farfisa-bass.md) s16 / s17)
+- **Context:** The Farfisa key stage (s9) used two measured gain FIRs, EMPIRICAL within 2.9 dB. D71 ran the Bass routines on a row machine; the Farfisa routine needs a conditional jump, a jump and the ALU flags.
+- **Decision:** (1) The listing model and the row machine get forward jumps (`if ne` / `if eq` on the PEx `AZ`) and AZ / AN from the ALU (not from the multiplier or shifter). (2) `0x122B85` runs on the machine (`organ/farfisa_fw/`) with the key-down words of the ARM and the divider ring of `FarfisaWheels` at the DSP rate; `farfisa_keys.rs` is that stage (`OrganLayer::set_farfisa_processor`), the FIR code and `gain_fir.rs` are removed (`farfisa_proc_gain` stays as public data). (3) The machine DM is one flat window (`0x95000 + 0x30000`) and the 40 bit add / multiply have a 64 bit path for normal operands. Opt-in stays (D22).
+- **Why:** Bit exact against `sharc-chain` over 24 + 12 calls (both lattice tables); the stage reads at most 0.0039 dB off the 48 strongest lines of four oracle chords (FIR: 2.9 dB).
+- **Alternatives:** Keep the FIRs (rejected: 2.9 dB); run the Farfisa generator listing too (not done: needs `float` clip, `max`, `fix`, register loop counts; the ring of `FarfisaWheels` is within 2e-4); straight line code from the rows (tried, `rustc` did not finish, s17).
+- **Impact:** `render_hash` unchanged (flag off). The stage costs about 2 s of CPU per second of audio (Bass 3.3 to 3.6), so offline only (TECH_DEBT TD-15). No hardware clip of Farfisa or B3 Bass exists, so no default flips.

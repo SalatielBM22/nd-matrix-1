@@ -617,6 +617,9 @@ pub struct FirmwareOptions {
     /// `--leslie-drive boot|program`: `program` writes the program's Leslie drive into the drive
     /// words of the firmware Leslie as the ARM does (VERIFIED words; default `boot` = 0).
     pub leslie_drive: bool,
+    /// `--rotary-cabinet on|off`: opt-in cabinet colour on the native rotary (default off,
+    /// `docs/research/organ-rotary-cabinet.md`).
+    pub rotary_cabinet: bool,
 }
 
 /// The engine defaults: every opt-in path off, except the firmware piano level, which is the
@@ -703,6 +706,7 @@ impl Default for FirmwareOptions {
             leslie_gain_mdb: 0,
             leslie_ring: crate::fx::RingAdvance::ADVANCE,
             leslie_drive: false,
+            rotary_cabinet: false,
         }
     }
 }
@@ -842,6 +846,7 @@ impl FirmwareOptions {
             leslie_gain_mdb: 0,
             leslie_ring: crate::fx::RingAdvance::ADVANCE,
             leslie_drive: false,
+            rotary_cabinet: false,
         }
     }
 
@@ -1195,6 +1200,13 @@ impl FirmwareOptions {
                 _ => return Err(format!("invalid --leslie-drive '{v}' (boot|program)")),
             };
         }
+        if let Some(v) = value("--rotary-cabinet") {
+            o.rotary_cabinet = match v {
+                "on" => true,
+                "off" => false,
+                _ => return Err(format!("invalid --rotary-cabinet '{v}' (on|off)")),
+            };
+        }
         if let Some(v) = value("--leslie-gain-db") {
             let db: f32 = v
                 .parse()
@@ -1308,6 +1320,7 @@ impl FirmwareOptions {
         for organ in [&mut engine.organ_a, &mut engine.organ_b] {
             organ.leslie_fw_drive = self.leslie_drive;
         }
+        self.set_rotary_cabinet(engine);
         apply_synth_chain(engine, self.synth_chain);
         self.set_shape(engine);
         self.set_p_block(engine);
@@ -1322,6 +1335,22 @@ impl FirmwareOptions {
         apply_amp_path(engine, self.amp_path);
         self.set_rotary(engine);
         self.set_organ_level(engine);
+    }
+
+    /// Sets the opt-in rotary cabinet on both organ layers (the TO ROTARY bus mirrors it from
+    /// `organ_a` each block). The filter is a plain value: no allocation.
+    fn set_rotary_cabinet(&self, engine: &mut Stage4Engine) {
+        for organ in [&mut engine.organ_a, &mut engine.organ_b] {
+            // Keep the filter history while the option stays on: re-applying options mid-play
+            // must not restart the cabinet.
+            if !self.rotary_cabinet {
+                organ.rotary_cabinet = None;
+            } else if organ.rotary_cabinet.is_none() {
+                organ.rotary_cabinet = Some(crate::organ::rotary_cabinet::RotaryCabinet::new(
+                    organ.sample_rate,
+                ));
+            }
+        }
     }
 
     /// Sets every path to exactly this value, including back to the engine default. Runs on
@@ -1436,6 +1465,7 @@ impl FirmwareOptions {
         self.set_sample_kernel(engine);
         self.set_organ_level(engine);
         self.set_leslie(engine);
+        self.set_rotary_cabinet(engine);
         for organ in [&mut engine.organ_a, &mut engine.organ_b] {
             organ.set_farfisa_processor(self.farfisa_processor == Some(true));
         }
@@ -1890,6 +1920,9 @@ impl FirmwareOptions {
         }
         if self.synth_fw_fm {
             parts.push("fw-fm".into());
+        }
+        if self.rotary_cabinet {
+            parts.push("rotary-cabinet=on".into());
         }
         if self.leslie_firmware {
             parts.push(format!(

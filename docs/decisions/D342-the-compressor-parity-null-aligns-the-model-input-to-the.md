@@ -1,0 +1,9 @@
+### D342. The compressor parity null aligns the model input to the chain's 4-frame block phase; the -48 dB of the census was a harness artefact
+
+- **Status:** accepted (renumber on merge; D341 is the highest on `origin/main` at 2026-12-20 and D340 / D337 / D329 are in open PRs). No default changes.
+- **Decided by:** project owner (task given in chat 2026-12-20: investigate and fix the compressor null regression of the parity census, bean ns4-aj6l).
+- **Context:** the census ([lle-parity-census](../research/lle-parity-census.md), PR 975) read the default chain against the firmware model at -48 dB for the compressor where [program-ranking-fx](../research/program-ranking-fx.md) s3.3 had -88 dB. `fx_parity_null` compares two native chains; no LLE is involved.
+- **Decision:** `fx_parity::nulls` pre-delays the compressor model input by 0 to 3 frames and keeps the best aligned null; the unit test asserts -120 dB for the compressor like every other family. Details: [fx-compressor-null-block-phase](../research/fx-compressor-null-block-phase.md).
+- **Why:** `fw_compressor` is block-rate (4 frames). The PARITY chain has 2 frames of latency ahead of it, which is not a multiple of 4, so the blocks group the noise differently; the D187 gain-law words amplify that. Input delayed by 2 frames nulls at -329 dB, so the stage is bit-exact and the old -88 dB only reflected a gentler law.
+- **Alternatives:** loosen the limit and document -48 dB (hides a real gap if one appears); add latency compensation to the chain (changes the render for no gain).
+- **Impact:** `crates/nord-tools/src/fx_parity.rs`, [fx-compressor-null-block-phase](../research/fx-compressor-null-block-phase.md), [program-ranking-fx](../research/program-ranking-fx.md) s3.3 note. Default render unchanged, so D22 does not apply.

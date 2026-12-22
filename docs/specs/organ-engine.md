@@ -6,7 +6,7 @@ Specifies the 2-layer (`Organ A`, `Organ B`) physical modeling Organ Engine and 
 
 Implemented in [`crates/nord-core/src/organ/`](../../crates/nord-core/src/organ/):
 
-The lookup tables that depend on no setting (B3 wheel tables, tonewheel x table, Vox step table) are built once per process by the first constructor and shared read-only by every layer and engine ([D477](../DECISIONS.md#d477-organ-lookup-tables-are-built-once-per-process-and-shared)).
+The lookup tables that depend on no setting (B3 wheel tables, tonewheel x table, Vox step table) are built once per process by the first constructor and shared read-only by every layer and engine ([D477](../decisions/D477-organ-lookup-tables-are-built-once-per-process-and-shared.md)).
 
 | Module | Content |
 |---|---|
@@ -419,6 +419,8 @@ With `--firmware-swell-law` the organ gain is the ARM word `520 v^2 / 2^23`; B3 
 ## 4. Model 122 Vintage Rotary Speaker Simulation
 
 Firmware strings confirm the dedicated `LeslieHorn` and `Rotary Mic Distance` parameters inside `DSPO`.
+
+**Cabinet colour (D1082, [organ-rotary-cabinet](../research/organ-rotary-cabinet.md)):** `--rotary-cabinet on` adds a high shelf (600 Hz, +12 dB) and a 4-pole low-pass (5 kHz) after the native rotary; EMPIRICAL fit to the D356 band levels, default off.
 
 **FIR0 tail (D306, [b3-leslie-fir-tail](../research/b3-leslie-fir-tail.md)):** `--leslie firmware` can add the 370 taps of the hardware cabinet convolution that the SHARC+ FIR0 computes (`NS4_LESLIE_TAIL=<file>` made by `tools/fx_leslie_tail.py`; the coefficients are firmware-derived and not tracked). EMPIRICAL over 16 B3 programs: level against LLE `pno1` -13.23 to -9.10 dB, 2-8 kHz share +8.44 to +5.18 dB. Opt-in; unset leaves renders unchanged.
 

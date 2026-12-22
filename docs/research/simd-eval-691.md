@@ -28,7 +28,7 @@ The cabinet rows are about 6 % of `idle` instructions and do not appear in the d
 
 ## Implications
 
-[D501](../DECISIONS.md) (proposed): no SIMD dependency and no block API yet.
+[D501](../decisions/D501-no-simd-library-and-no-engine-block-processing-yet-a.md) (proposed): no SIMD dependency and no block API yet.
 
 ## Follow-ups
 
