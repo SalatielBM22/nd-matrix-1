@@ -166,7 +166,10 @@ where
                 // calling `request_resize()`, which reads `Editor::size()`; that then returned the
                 // OLD size, so the host was asked to keep its size while egui drew at the new one.
                 // The request now stays set during the call.
-                if let Some(new_size) = egui_state.requested_size.load() {
+                if let Some(requested) = egui_state.requested_size.load() {
+                    // Fitted like `size()` reports it (issue #994): a drag past the work area
+                    // must not apply a size the host is not told about later.
+                    let new_size = dpi::fit_logical(requested, window_scale, work_area);
                     let ok = context.request_resize();
                     egui_state.requested_size.store(None);
                     if ok {
@@ -214,9 +217,12 @@ where
         let (window_scale, report, work_area) = self.display();
         // This method will be used to ask the host for new size.
         // If the editor is currently being resized and new size hasn't been consumed and set yet, return new requested size.
-        let logical = self.egui_state.requested_size.load().unwrap_or_else(|| {
-            dpi::fit_logical(self.egui_state.size(), window_scale, work_area)
-        });
+        let logical = dpi::logical_size(
+            self.egui_state.requested_size.load(),
+            self.egui_state.size(),
+            window_scale,
+            work_area,
+        );
         let size = dpi::scaled(logical, report);
         self.reported_size.store(Some(size));
         size

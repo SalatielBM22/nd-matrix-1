@@ -50,6 +50,17 @@ pub(crate) fn fit_logical(
     (logical.0.min(limit(width)), logical.1.min(limit(height)))
 }
 
+/// The logical size in effect: a pending resize request, else the stored size, always fitted. The
+/// resize loop applies this same value, so `size()` does not change once the request is consumed.
+pub(crate) fn logical_size(
+    requested: Option<(u32, u32)>,
+    stored: (u32, u32),
+    scale: f32,
+    work_area: Option<(u32, u32)>,
+) -> (u32, u32) {
+    fit_logical(requested.unwrap_or(stored), scale, work_area)
+}
+
 /// `logical` in the units of `Editor::size()`.
 pub(crate) fn scaled(logical: (u32, u32), report: f32) -> (u32, u32) {
     (
@@ -91,6 +102,16 @@ mod tests {
         let fitted = fit_logical((1280, 820), 3.0, Some((3840, 2088)));
         assert_eq!(fitted, (1152, 626));
         assert!(fitted.0 * 3 < 3840 && fitted.1 * 3 < 2088);
+    }
+
+    /// A drag past the work area: what the host is told, what is applied and what is reported
+    /// after the request is consumed are the same size.
+    #[test]
+    fn a_resize_past_the_screen_reports_the_applied_size() {
+        let screen = Some((3840, 2088));
+        let told = logical_size(Some((1200, 650)), (1000, 600), 3.0, screen);
+        assert_eq!(told, (1152, 626));
+        assert_eq!(logical_size(None, told, 3.0, screen), told);
     }
 
     #[test]
