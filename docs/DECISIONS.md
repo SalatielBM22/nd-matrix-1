@@ -381,6 +381,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 | [D2](#d2-high-level-dsp-emulation-over-low-level-sharc-instruction-emulation) | 2026-11-10 | High-Level DSP Emulation (HLE) over low-level SHARC instruction emulation | accepted |
 | [D1](#d1-rust-core-for-dsp-engines-and-cbin-parsers) | 2026-11-10 | Rust core (`nord-core`) for DSP engines and `CBIN` binary parsers | accepted |
 | [D331](#d331-piano-level-the-audits-85-db-is-the-replay-velocity-the-default-stays-slew-and-chain-stay-opt-in-guard-added) | 2026-12-18 | The audit's piano level conflict (default +8.5 dB, `--piano-slew-fw` -8.1 dB on Velvet) is the uniform-100 replay: at the played velocities the default is within 3.4 dB of six clips; no default flips (guard fails for chain and slew); `tools/piano_level_guard.py` | accepted |
+| [D505](#d505-synth-b-and-c-get-their-own-oscillator-mode-parameter-in-the-plugin) | 2026-12-22 | Synth B and C get their own oscillator mode parameter in the plugin | proposed |
 
 ---
 
@@ -4496,3 +4497,12 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Measured:** standalone plugin build under Xvfb with llvmpipe (sRGB off for the test), dummy audio backend, 20 s idle, two runs each: passes about 64/s to 4/s; editor window thread 16.1 and 16.3 % of one core before, 10.4 and 9.8 % after. The rest of that thread is the 4 heartbeat paints (about 15 ms CPU each with llvmpipe) and baseview's frame loop. A click redraws within 100 ms, a held keybed key lights, and the picture after unmap and map is identical. Not measured: Windows, macOS, a GPU, a DAW.
 - **Alternatives:** A slower frame tick (slows input). Telling the editor about parameter changes through `Editor::param_value_changed` instead of hashing (rejected: depends on each wrapper calling it for every path; the hash costs microseconds).
 - **Impact:** `vendor/egui-baseview/{src/pass_gate.rs,src/window.rs}`, `vendor/nih_plug_egui/src/editor.rs`, `nord-plugin/src/editor/{idle_probe.rs,idle_repaint_tests.rs,index.rs,draw.rs}`, `egui-baseview` moves from a dev-dependency to a dependency, [daw-plugin](specs/daw-plugin.md). Data other than parameters, telemetry and level (a load status, a device list) can show up to 250 ms late.
+
+### D505. Synth B and C get their own oscillator mode parameter in the plugin
+
+- **Status:** proposed 2026-12-22 (renumber on merge).
+- **Context:** the plugin had one `synth_osc_mode` for three layers (D16). A sample picked on B or C therefore switched all three, and released a loaded program's hold on every Synth setting.
+- **Decision:** add `synth_b_osc_mode` and `synth_c_osc_mode` (`0` Follow, the default, then Analog, Wavetable, FM, Samples), each in its own hold group (bits 30 and 31). `synth_osc_mode` stays Synth A's mode and the value followed. An editor write of the new parameters arms their group. A pick raises a layer only from level 0.
+- **Why:** existing ids, ranges, projects and automation keep their meaning; a layer can differ without taking the other two, or the program's filter and envelope, with it.
+- **Alternatives:** three new per-layer ids replacing the shared one (rejected: breaks saved automation); the new ids inside the Synth hold group (rejected: a pick would release cutoff, envelope and drive).
+- **Impact:** `nord-plugin` (`params.rs`, `core_sync.rs`, `program_hold/group.rs`, `editor/`), [daw-plugin](specs/daw-plugin.md). `hold_armed` is now full (32 of 32 bits): another group needs a wider field. A pick on A still releases the Synth hold, as before.

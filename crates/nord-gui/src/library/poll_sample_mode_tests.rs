@@ -111,3 +111,39 @@ fn a_program_loaded_after_a_pick_wins_in_the_modern_view() {
     modern.sync_program(&mut panel);
     assert_eq!(modern.synth_view[0].osc_mode, SynthOscMode::Analog);
 }
+
+fn levels(panel: &Stage4PanelState) -> [f32; 3] {
+    [
+        panel.synth_a_level,
+        panel.synth_b_level,
+        panel.synth_c_level,
+    ]
+}
+
+#[test]
+fn a_pick_raises_a_layer_only_from_zero_and_program_loads_never() {
+    for layer in 0..3 {
+        for (before, from_program, after) in
+            [(0.0, false, 0.8), (0.02, false, 0.02), (0.0, true, 0.0)]
+        {
+            let mut lib = BackupLibraryState::new();
+            let mut panel = Stage4PanelState {
+                synth_a_level: before,
+                synth_b_level: before,
+                synth_c_level: before,
+                ..Default::default()
+            };
+            let cmds = pick(&mut lib, &mut panel, layer, from_program);
+            assert_eq!(levels(&panel)[layer], after, "layer {layer}, from {before}");
+            let sent = cmds.iter().any(|c| {
+                matches!(
+                    c,
+                    AudioCommand::SetSynthLevel(_)
+                        | AudioCommand::SetSynthBLevel(_)
+                        | AudioCommand::SetSynthCLevel(_)
+                )
+            });
+            assert_eq!(sent, before != after);
+        }
+    }
+}

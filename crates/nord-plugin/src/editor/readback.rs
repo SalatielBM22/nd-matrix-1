@@ -441,12 +441,65 @@ pub fn sync_modern_from_params(
             s.scanner_mode = mode;
         }
     }
+    sync_synth_layer_modes(idx, modern, s);
+}
+
+/// Synth B and C views and panel layers follow their mode parameter, or the shared one when it is
+/// on Follow. A layer whose mode a loaded program owns keeps the program's.
+fn sync_synth_layer_modes(
+    idx: &ParamIndex,
+    modern: &mut nord_gui::modern_ui::ModernUiState,
+    s: &mut Stage4PanelState,
+) {
+    for (layer, id) in [(1, "synth_b_osc_mode"), (2, "synth_c_osc_mode")] {
+        let Some(own) = idx.value(id) else { continue };
+        let shown = match own.round() as i32 {
+            0 => idx.shown("synth_osc_mode"),
+            _ => idx.shown(id).map(|v| v - 1.0),
+        };
+        if let Some(v) = shown {
+            let mode = osc_mode(v.round() as i32);
+            modern.synth_view[layer - 1].osc_mode = mode;
+            s.synth_ui.layers[layer].set_osc_mode(mode);
+        }
+    }
 }
 
 #[cfg(test)]
 mod modern_sync_tests {
     use super::*;
     use crate::params::Stage4Params;
+    use crate::program_hold::Group;
+    use nih_plug::prelude::{IntParam, IntRange};
+    use nord_core::synth::SynthOscMode;
+
+    #[test]
+    fn synth_b_and_c_views_follow_their_mode_parameters() {
+        let int = |v, max| IntParam::new("t", v, IntRange::Linear { min: 0, max });
+        let p = std::sync::Arc::new(Stage4Params {
+            synth_osc_mode: int(2, 3),
+            synth_b_osc_mode: int(4, 4),
+            ..Stage4Params::default()
+        });
+        p.program_hold.bind(&p);
+        let idx = ParamIndex::new(&*p).with_program_hold(std::sync::Arc::clone(&p));
+        let mut modern = nord_gui::modern_ui::ModernUiState::new(true);
+        let mut s = Stage4PanelState::default();
+        let views = |m: &nord_gui::modern_ui::ModernUiState| m.synth_view.map(|v| v.osc_mode);
+
+        sync_modern_from_params(&idx, &mut modern, &mut s);
+        assert_eq!(views(&modern), [SynthOscMode::Sample, SynthOscMode::Fm]);
+        assert_eq!(s.synth_ui.layers[1].osc_mode(), SynthOscMode::Sample);
+        assert_eq!(s.synth_ui.layers[2].osc_mode(), SynthOscMode::Fm);
+
+        p.program_hold.hold(Group::PROGRAM);
+        modern.synth_view[0].osc_mode = SynthOscMode::Wavetable;
+        sync_modern_from_params(&idx, &mut modern, &mut s);
+        assert_eq!(views(&modern)[0], SynthOscMode::Wavetable, "the program's");
+        idx.arm("synth_b_osc_mode");
+        sync_modern_from_params(&idx, &mut modern, &mut s);
+        assert_eq!(views(&modern)[0], SynthOscMode::Sample);
+    }
 
     #[test]
     fn modern_only_controls_follow_the_host_defaults() {
