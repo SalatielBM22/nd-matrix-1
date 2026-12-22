@@ -508,6 +508,11 @@ pub fn render_preset_browser(
                     Vec2::new(col4_w, body_h),
                     egui::Layout::top_down(egui::Align::LEFT),
                     |ui| {
+                        // Seven layer rows do not fit a short window: the column scrolls.
+                        egui::ScrollArea::vertical()
+                            .id_salt("ndm1_browser_inspector")
+                            .max_height(body_h)
+                            .show(ui, |ui| {
                         col_heading(ui, "INSPECTOR", None);
                         ui.add_space(4.0);
                         ui.label(
@@ -541,7 +546,7 @@ pub fn render_preset_browser(
                                 Section::Piano => ACCENT_PIANO,
                                 Section::Synth => ACCENT_SYNTH,
                             };
-                            inspector_kv(ui, row.key, row.text(), color);
+                            inspector_kv(ui, &row.label(), row.sound.clone(), color);
                         }
                         inspector_kv(ui, "Tempo", format!("{:.0} BPM", modern.bpm), theme::text_primary());
                         let selected_user = modern.find_user_preset(&state.prog_id).cloned();
@@ -620,6 +625,7 @@ pub fn render_preset_browser(
                                 }
                             });
                         }
+                            });
                     },
                 );
             });

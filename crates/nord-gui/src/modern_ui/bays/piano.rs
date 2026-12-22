@@ -60,7 +60,7 @@ pub fn render_piano_bay(
                     let b_active = state.piano_b_active;
                     piano_fx_press(&mut state.fx_focus, &mut state.fx_ui.piano_b, b_active);
                 }
-                if super::init_chip(ui, audio, Section::Piano, pi, ACCENT_PIANO) {
+                if super::init_chip(ui, state, audio, Section::Piano, pi, ACCENT_PIANO) {
                     pv = PianoView::default();
                 }
                 let piano_solo = (state.piano_a_active || state.piano_b_active)

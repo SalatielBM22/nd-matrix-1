@@ -17,12 +17,12 @@ pub(super) struct LayerRow {
 }
 
 impl LayerRow {
-    /// The value shown, marking a layer that is off.
-    pub fn text(&self) -> String {
+    /// The row's label. It carries the off marker, so a long sound name cannot cut it away.
+    pub fn label(&self) -> String {
         if self.on {
-            self.sound.clone()
+            self.key.to_owned()
         } else {
-            format!("{} (off)", self.sound)
+            format!("{} (off)", self.key)
         }
     }
 }
@@ -86,10 +86,16 @@ mod tests {
         let r = rows(&state, &modern);
         assert_eq!(r[0].sound, "B3");
         assert_eq!(r[1].sound, "Vox");
-        assert_eq!(r[2].text(), "Grand");
-        assert_eq!(r[3].text(), "Rhodes (off)");
+        assert_eq!(
+            (r[2].label().as_str(), r[2].sound.as_str()),
+            ("Piano A", "Grand")
+        );
+        assert_eq!(
+            (r[3].label().as_str(), r[3].sound.as_str()),
+            ("Piano B (off)", "Rhodes")
+        );
         assert_eq!(r[4].sound, "Analog");
         assert_eq!(r[5].sound, "Fm");
-        assert_eq!(r[6].text(), "Strings");
+        assert_eq!(r[6].sound, "Strings");
     }
 }

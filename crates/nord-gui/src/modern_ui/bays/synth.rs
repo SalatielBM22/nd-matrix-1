@@ -57,9 +57,8 @@ pub fn render_synth_bay(
                     crate::modern_ui::fx_modes::leave_modes_and_send(state, audio);
                     state.fx_focus = 2;
                 }
-                if super::init_chip(ui, audio, Section::Synth, sf, ACCENT_SYNTH) {
+                if super::init_chip(ui, state, audio, Section::Synth, sf, ACCENT_SYNTH) {
                     v = SynthView::default();
-                    state.clear_sample_name(sf);
                 }
                 let synth_solo =
                     (state.synth_a_active || state.synth_b_active || state.synth_c_active)

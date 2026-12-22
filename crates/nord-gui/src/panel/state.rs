@@ -116,10 +116,9 @@ pub struct Stage4PanelState {
     /// Counts `apply_program` calls; the Modern UI refreshes the values it keeps itself when it
     /// differs from the number it last saw (`modern_ui/program_mirror.rs`).
     pub program_seq: u32,
-    /// Bumped by each Preset Library load; `loaded_preset` is that preset and its single layer.
-    pub preset_seq: u32,
-    pub loaded_preset: Option<(
-        Box<nord_core::cbin::SectionPreset>,
+    /// The Preset Library load (preset, single layer) the Modern UI has not mirrored yet.
+    pub pending_preset: Option<(
+        nord_core::cbin::SectionPreset,
         Option<nord_core::morph::LayerId>,
     )>,
     /// The program of the last `apply_program`, for the Modern UI mirror.
@@ -222,8 +221,7 @@ impl Default for Stage4PanelState {
             telemetry: Default::default(),
             leds: Default::default(),
             program_seq: 0,
-            preset_seq: 0,
-            loaded_preset: None,
+            pending_preset: None,
             loaded_program: None,
         }
     }
@@ -258,7 +256,7 @@ impl Stage4PanelState {
     pub fn apply_program(&mut self, prog: &nord_core::cbin::ProgramDecoded) {
         self.program_seq = self.program_seq.wrapping_add(1);
         self.loaded_program = Some(Box::new(prog.clone()));
-        self.loaded_preset = None;
+        self.pending_preset = None;
         if !prog.name.is_empty() {
             self.prog_title = prog.name.clone();
         }

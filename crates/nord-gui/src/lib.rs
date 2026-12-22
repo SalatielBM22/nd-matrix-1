@@ -6,6 +6,7 @@ pub mod clipboard;
 pub mod file_picker;
 pub mod firmware_panel;
 pub mod headless_load;
+pub mod idle_repaint;
 pub mod library;
 pub mod modern_ui;
 pub mod os_update_panel;

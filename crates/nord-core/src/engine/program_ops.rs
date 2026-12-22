@@ -8,7 +8,8 @@ use super::*;
 /// Transpose range in semitones (manual p.40: +/-6).
 pub const TRANSPOSE_RANGE: i8 = 6;
 /// Program Levels range in dB. `ASSUMED`: the manual (p.46) shows `-3.5 dB` and gives no limits;
-/// +/-12 dB covers any sensible trim. Confirm on hardware.
+/// +/-12 dB covers any sensible trim. Confirm on hardware. The firmware bounds are computed at
+/// run time (`docs/research/arm-control-laws.md` s6).
 pub const PROGRAM_LEVEL_DB_RANGE: f32 = 12.0;
 
 impl Stage4Engine {

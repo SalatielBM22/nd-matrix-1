@@ -237,6 +237,11 @@ pub fn draw_editor<W: ParamWriter>(
         crate::wave_tables::install_saved_in_background();
     }
 
+    // Decode results and queued load requests arrive without input (D463).
+    if st.library.is_busy() || !st.panel.program_ui.requests.is_empty() {
+        ctx.request_repaint_after(std::time::Duration::from_millis(50));
+    }
+
     save_text_size(st, ctx);
     resize_handle(ctx, egui_state, ctx.screen_rect());
 

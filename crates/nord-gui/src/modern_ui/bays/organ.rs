@@ -91,7 +91,7 @@ pub fn render_organ_bay(
                     crate::modern_ui::fx_modes::leave_modes_and_send(state, audio);
                     state.fx_focus = 0;
                 }
-                if super::init_chip(ui, audio, Section::Organ, of, ACCENT_ORGAN) {
+                if super::init_chip(ui, state, audio, Section::Organ, of, ACCENT_ORGAN) {
                     ovs = [OrganView::default(); 2];
                 }
                 let organ_solo = (state.organ_a_active || state.organ_b_active)

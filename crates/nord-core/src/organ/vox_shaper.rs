@@ -11,6 +11,7 @@
 //! ```
 
 use std::f64::consts::PI;
+use std::sync::{Arc, OnceLock};
 
 /// Number of table points (`i = -512..=512`).
 pub const TABLE_POINTS: usize = 1025;
@@ -41,7 +42,7 @@ fn blackman(u: f64) -> f64 {
 }
 
 /// The band-limited step table, `-1` at `i = -512` to `+1` at `i = 512` with the sinc overshoot
-/// (about 1.09 at `|i| = 171`). Built once in `new()`; the audio path only reads it.
+/// (about 1.09 at `|i| = 171`). Built by `new()` of its owner; the audio path only reads it.
 pub fn blep_table() -> Box<[f32; TABLE_POINTS]> {
     let mut kernel = [0.0f64; TABLE_POINTS];
     for (j, k) in kernel.iter_mut().enumerate() {
@@ -58,6 +59,12 @@ pub fn blep_table() -> Box<[f32; TABLE_POINTS]> {
     table
 }
 
+/// [`blep_table`], built once per process and shared by every Vox bank (D477).
+pub fn shared_blep_table() -> Arc<[f32; TABLE_POINTS]> {
+    static TABLE: OnceLock<Arc<[f32; TABLE_POINTS]>> = OnceLock::new();
+    TABLE.get_or_init(|| blep_table().into()).clone()
+}
+
 /// `T[fix(x * 512)]` for `x` clamped to `-1..=1` (`fix` rounds to nearest even like the SHARC).
 #[inline]
 pub fn shape(table: &[f32; TABLE_POINTS], x: f32) -> f32 {
@@ -68,6 +75,13 @@ pub fn shape(table: &[f32; TABLE_POINTS], x: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shared_table_is_one_copy_of_the_built_one() {
+        let (a, b) = (shared_blep_table(), shared_blep_table());
+        assert!(Arc::ptr_eq(&a, &b));
+        assert_eq!(*a, *blep_table());
+    }
 
     #[test]
     fn table_runs_from_minus_one_to_one_and_is_nearly_odd() {
