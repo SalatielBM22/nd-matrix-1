@@ -657,7 +657,17 @@ impl Stage4Params {
         // Host moves since the load arm their group; Touch / Mod 2 keep their finer D169 rule.
         self.program_hold.observe();
         self.program_overrides.observe(self);
-        let run = |g: G| self.program_hold.runs(g);
+        self.write_to_engine(engine, |g: G| self.program_hold.runs(g));
+    }
+
+    /// Writes the parameter groups `run` accepts, plus what is always the host's. Atomic loads
+    /// only.
+    pub(crate) fn write_to_engine(
+        &self,
+        engine: &mut Stage4Engine,
+        run: impl Fn(crate::program_hold::Group) -> bool,
+    ) {
+        use crate::program_hold::Group as G;
 
         // The transport tempo is always the host's.
         engine.master_clock.bpm = self.master_bpm.value();
