@@ -34,6 +34,7 @@ mod fw_defaults;
 mod fw_defaults_table;
 mod fw_delay;
 mod fw_delay_analog;
+mod fw_delay_chorus;
 mod fw_delay_fb;
 pub(crate) use fw_delay_analog::DelayUnit;
 mod fw_call;
@@ -462,6 +463,8 @@ pub struct LayerFxChain {
     pub(crate) organ_unit: bool,
     /// The firmware chorus (`firmware_fx.mod2`), boxed: the ring is 4 KB.
     fw_mod2: Option<Box<fw_mod2::FwMod2Stage>>,
+    /// The delay feedback chorus (`firmware_fx.delay_fb_chorus`).
+    delay_chorus: fw_delay_chorus::DelayChorus,
     fw_vibe: Option<Box<fw_vibe_stage::FwVibeStage>>,
     /// The firmware `PHAS` / `FLANG` / `ENS` / `SPIN` stages (`firmware_fx.mod2`, types 0 to 3, 8 to 11).
     fw_law: Option<Box<fw_mod2_law_stage::FwLawStage>>,
@@ -652,6 +655,7 @@ impl LayerFxChain {
             mod1_unit_frames: 2,
             organ_unit: false,
             fw_mod2: None,
+            delay_chorus: Default::default(),
             fw_vibe: None,
             fw_law: None,
             fw_mod2_live: modulation::Mod2Live::None,

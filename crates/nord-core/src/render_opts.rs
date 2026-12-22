@@ -1312,6 +1312,7 @@ impl FirmwareOptions {
         o.fx.delay_ping_pong |= has("--fx-delay-ping-pong");
         o.fx.mod1_clock |= has("--fx-mod1-clock");
         o.fx.mod_call_rate |= has("--fx-mod-call-rate");
+        o.fx.delay_fb_chorus |= has("--fx-delay-fb-chorus");
         o.fx.mod1_rate_morph |= has("--fx-mod1-rate-morph");
         o.fx.chorus_ext40 |= has("--chorus-ext40");
         if let Some(v) = value("--amp-path") {
@@ -2231,6 +2232,7 @@ impl FirmwareOptions {
             (self.fx.eq_word_laws, "eq-word-laws"),
             (self.fx.mod1_clock, "fx-mod1-clock"),
             (self.fx.mod_call_rate, "fx-mod-call-rate"),
+            (self.fx.delay_fb_chorus, "fx-delay-fb-chorus"),
             (self.fx.mod1_rate_morph, "fx-mod1-rate-morph"),
         ] {
             if on {
