@@ -40,7 +40,7 @@ pub fn apply_b3_key_weights(engine: &mut Stage4Engine, on: Option<bool>) {
     }
 }
 
-/// The `--b3-key-weights` value when no flag is given (D<PR>): on when `NS4_WAVE_TABLES` (`env`)
+/// The `--b3-key-weights` value when no flag is given (D1158): on when `NS4_WAVE_TABLES` (`env`)
 /// names an OS update file the taper can be read from, unset otherwise. `--legacy-all` keeps the
 /// captured weights. `loadable` reads the file, so it is asked only when the variable is set.
 pub(crate) fn default_b3_key_weights(

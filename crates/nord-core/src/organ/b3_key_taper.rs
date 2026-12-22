@@ -1,6 +1,6 @@
 //! Firmware key weights of the B3 drawbar path: the per-key, per-footage taper of the ARM
 //! key-down (`--b3-key-weights`; on by default wherever `NS4_WAVE_TABLES` names an OS update
-//! file, D<PR>). Spec: `docs/specs/organ-engine.md` section 3.1.6. Research:
+//! file, D1158). Spec: `docs/specs/organ-engine.md` section 3.1.6. Research:
 //! `docs/research/organ-key-taper.md`.
 //!
 //! The image holds 128 keys x 9 footages of `u32` values (only the low byte is used). The weight
@@ -107,7 +107,7 @@ pub fn firmware_status() -> Result<bool, String> {
 
 impl OrganLayer {
     /// Switches the firmware key taper on the B3 weight path (`--b3-key-weights`; a new layer has
-    /// it off, the shared firmware options turn it on when `NS4_WAVE_TABLES` is readable, D<PR>).
+    /// it off, the shared firmware options turn it on when `NS4_WAVE_TABLES` is readable, D1158).
     /// Without an OS update file the layer keeps its default weights (D22). Setup-time call
     /// (reads the file).
     pub fn set_b3_key_weights(&mut self, on: bool) {
