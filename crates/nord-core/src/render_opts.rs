@@ -406,7 +406,8 @@ pub struct FirmwareOptions {
     /// `--firmware-piano-dyn-comp`: `PianoLayer::firmware_dyn_comp` (opt-in, D450; not part of
     /// `--firmware-all`, the evidence is the LLE only).
     pub piano_dyn_comp: bool,
-    /// `--firmware-program-transpose`: `Stage4Engine::firmware_program_transpose` (opt-in, OQ64;
+    /// `Stage4Engine::firmware_program_transpose` (default on, owner OK 2026-12-22, OQ64;
+    /// `--legacy-program-transpose` opts out;
     /// not part of `--firmware-all`).
     pub program_transpose: bool,
     /// `--firmware-master-stage`: `MasterBus::firmware_output` (opt-in, D1081; not part of
@@ -431,7 +432,8 @@ pub struct FirmwareOptions {
     /// the ARM run; `--legacy-pedal-cc64` and `--legacy-all` take CC64 as a continuous depth.
     pub pedal_cc64: bool,
     /// `--firmware-swell-law`, `--firmware-volume-law`, `--firmware-bend-law`:
-    /// `Stage4Engine::control_laws` (D495, all opt-in; not part of `--firmware-all`).
+    /// `Stage4Engine::control_laws` (D495). Volume is the default (`--legacy-volume-law` opts
+    /// out); swell and bend are opt-in and not part of `--firmware-all`.
     pub control_laws: ControlLaws,
     /// `--legacy-piano-soft-pedal`: `PianoLayer::firmware_soft_pedal`. On by default since D279:
     /// the soft pedal strikes the velocity 15 lower with a measured level residual, VERIFIED by
@@ -669,7 +671,7 @@ impl Default for FirmwareOptions {
             piano_touch: true,
             piano_slew: false,
             piano_dyn_comp: false,
-            program_transpose: false,
+            program_transpose: true,
             master_stage: false,
             master_compressor: false,
             piano_key_up: false,
@@ -775,7 +777,8 @@ impl FirmwareOptions {
             piano_touch: false,
             piano_pedal_voices: false,
             pedal_cc64: false,
-            control_laws: ControlLaws::default(),
+            control_laws: ControlLaws::OFF,
+            program_transpose: false,
             piano_soft_pedal: false,
             piano_pedal_restrike: false,
             legacy_vox: true,
@@ -819,7 +822,7 @@ impl FirmwareOptions {
             piano_touch: true,
             piano_slew: false,
             piano_dyn_comp: false,
-            program_transpose: false,
+            program_transpose: true,
             master_stage: false,
             master_compressor: false,
             piano_key_up: false,
@@ -1013,6 +1016,9 @@ impl FirmwareOptions {
         }
         o.piano_slew |= has("--piano-slew-fw");
         o.program_transpose |= has("--firmware-program-transpose");
+        if has("--legacy-program-transpose") {
+            o.program_transpose = false;
+        }
         o.piano_dyn_comp |= has("--firmware-piano-dyn-comp");
         o.master_stage |= has("--firmware-master-stage");
         o.master_compressor |= has("--firmware-master-compressor");
@@ -1028,6 +1034,9 @@ impl FirmwareOptions {
         }
         o.control_laws.swell |= has("--firmware-swell-law");
         o.control_laws.volume |= has("--firmware-volume-law");
+        if has("--legacy-volume-law") {
+            o.control_laws.volume = false;
+        }
         o.control_laws.bend |= has("--firmware-bend-law");
         o.piano_soft_pedal |= has("--firmware-piano-soft-pedal");
         if has("--legacy-piano-soft-pedal") {
@@ -1892,7 +1901,7 @@ impl FirmwareOptions {
         }
         for (on, name) in [
             (self.control_laws.swell, "swell-law"),
-            (self.control_laws.volume, "volume-law"),
+            (!self.control_laws.volume, "legacy-volume-law"),
             (self.control_laws.bend, "bend-law"),
         ] {
             if on {
