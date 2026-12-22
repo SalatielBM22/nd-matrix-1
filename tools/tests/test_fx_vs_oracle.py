@@ -17,7 +17,7 @@ def test_case_table_covers_every_family_and_step():
     cs = fv.cases(None)
     fams = {c["family"] for c in cs}
     assert {"identity", "M2-CHOR0", "M2-SPIN1", "M1-APAN0", "M1-PUMP1", "COMP", "REVERB0"} <= fams
-    assert {"RVBM-2", "RVBM-11"} <= fams and "RVBM-6" not in fams  # type 6 has no words
+    assert {"RVBM-2", "RVBM-6", "RVBM-11", "REVERB1", "COMPROW"} <= fams
     chor = [c for c in cs if c["family"] == "M2-CHOR0"]
     assert {c["stim"] for c in chor} == set(fv.STIMULI)
     assert {(c["rate"], c["amount"]) for c in chor} == {(64, 64), *fv.STEPS}
@@ -55,3 +55,19 @@ def test_band_gains_report_a_single_band_boost():
     g = fv.band_gains(2.0 * x, x, 1.0)
     assert len(g) == len(fv.BANDS)
     assert abs(g[5] - 6.02) < 0.1  # 1-2 kHz band holds the tone
+
+
+def test_stage_reverb_words_come_from_the_derived_type6_table():
+    six, seven = fv._type_words(6), fv._type_words(7)
+    assert six and six.keys() == seven.keys() and six != seven
+    assert min(six) >= 0x90000
+
+
+def test_no_case_is_scheduled_twice() -> None:
+    keys = [tuple(c.values()) for c in fv.cases(None)]
+    assert len(keys) == len(set(keys))
+
+
+def test_compressor_row_case_asks_for_the_firmware_gain_law_words():
+    assert fv.comp_args("COMPROW", 64) == (1, ["comp", "--amount", "64", "--comp-row", "firmware"])
+    assert fv.comp_args("COMP", 32) == (0, ["comp", "--amount", "32"])
