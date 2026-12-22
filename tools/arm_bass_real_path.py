@@ -3,13 +3,14 @@
 
 A MIDI note-on on the booted ARM harness, after poking a registration into one organ record and
 running its record update. Prints how many weight words change. For every item the note-on calls
-(`0xC00BF890`) it also prints which words change when the item's level word (`+0x10`) is 0 or 62.
+(`0xC00BF890`) it also prints which words change when the item's high key (`+0x10`) is 0 or 62
+(a key above it is out of the item's range; `arm_bass_drawbars.py` probes the drawbar levels).
 
     uv run --with unicorn --with capstone python tools/arm_bass_real_path.py \
         target/fw_unpacked/bank0_CODE.bin target/fw_unpacked/bank0_SRAM.bin KEYDOWN.snap
 
 The snapshot path is a local cache of the booted harness (created when missing, never
-committed). Research: `docs/research/organ-keydown-gain.md` section 6.
+committed). Research: `docs/research/organ-keydown-gain.md` sections 6 and 7.
 """
 
 from __future__ import annotations
@@ -25,8 +26,8 @@ import organ_b3_pass as ob
 MODELS = (0, 5)  # B3, B3 Bass
 REGISTRATIONS = ("000000000", "800000000", "080000000")
 RECORDS = 4
-ITEM_LEVEL = 0x10
-FULL_LEVEL = 127
+ITEM_HIGH_KEY = 0x10
+HIGH_KEYS = (0, 62)
 # generator weights and the two processor windows, plus the `G` word
 WEIGHTS = range(0x95122, 0x952A0)
 G_WORD = 0xB44C9
@@ -50,9 +51,9 @@ def record_row(model: int, record: int, registration: str, words: list[int]) -> 
     return f"model {model} record {record} drawbars {registration}: {len(words)} words change"
 
 
-def item_row(index: int, level: int, words: list[int]) -> str:
+def item_row(index: int, high_key: int, words: list[int]) -> str:
     where = " ".join(f"{a:#x}" for a in words)
-    return f"item {index} level {level}: {len(words)} words change {where}".rstrip()
+    return f"item {index} high key {high_key}: {len(words)} words change {where}".rstrip()
 
 
 class Harness:  # pragma: no cover - needs the firmware
@@ -114,10 +115,10 @@ def run(code: Path, sram: Path, cache: Path, key: int) -> list[str]:  # pragma: 
                 h.set_drawbars(record, registration)
                 lines.append(record_row(model, record, registration, changed(base, h.note())))
         for index, item in enumerate(items):
-            for level in (0, FULL_LEVEL // 2 - 1):
+            for high_key in HIGH_KEYS:
                 h.restore()
-                h.emu.write32(item + ITEM_LEVEL, level)
-                lines.append(item_row(index, level, changed(base, h.note())))
+                h.emu.write32(item + ITEM_HIGH_KEY, high_key)
+                lines.append(item_row(index, high_key, changed(base, h.note())))
     return lines
 
 
