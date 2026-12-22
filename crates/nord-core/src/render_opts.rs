@@ -1173,6 +1173,7 @@ impl FirmwareOptions {
         o.fx.compressor_response |= has("--fx-compressor-response");
         o.fx.delay_fb_filter |= has("--fx-delay-fb-filter");
         o.fx.delay_ping_pong |= has("--fx-delay-ping-pong");
+        o.fx.to_rotary_no_drive |= has("--fx-to-rotary-bypass");
         o.fx.chorus_ext40 |= has("--chorus-ext40");
         if let Some(v) = value("--amp-path") {
             o.amp_path = Some(parse_amp_path(v)?);
@@ -1975,6 +1976,7 @@ impl FirmwareOptions {
         for (on, name) in [
             (self.fx.delay_fb_filter, "fx-delay-fb-filter"),
             (self.fx.delay_ping_pong, "fx-delay-ping-pong"),
+            (self.fx.to_rotary_no_drive, "fx-to-rotary-bypass"),
         ] {
             if on {
                 parts.push(name.into());

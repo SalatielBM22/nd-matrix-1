@@ -139,7 +139,9 @@ impl LayerFxChain {
         let fw_amp = self.process_fw_amp(&mut l, &mut r);
 
         // Soft-clipping tube drive
-        if !fw_amp && self.drive_amount > 0.001 {
+        let to_rotary_bypass =
+            self.firmware_fx.to_rotary_no_drive && self.amp_cabinet == AmpCabinet::ToRotary;
+        if !fw_amp && !to_rotary_bypass && self.drive_amount > 0.001 {
             let drv = 1.0 + 4.0 * self.drive_amount.clamp(0.0, 1.0);
             l = (drv * l).tanh();
             r = (drv * r).tanh();
@@ -347,6 +349,38 @@ mod tests {
             let [l, r] = fx.process_amp_eq_comp(x, -x, 1.0 / 48_000.0);
             assert!(l.is_finite() && r.is_finite());
         }
+    }
+
+    /// RMS of the amp stage for a fixed 1 kHz sine at 0.3 on a `To Rotary` chain at drive 0.5.
+    fn to_rotary_rms(bypass: bool, cab: AmpCabinet) -> f32 {
+        let mut fx = LayerFxChain::new(48_000.0);
+        fx.amp_cabinet = cab;
+        fx.drive_amount = 0.5;
+        fx.firmware_fx.to_rotary_no_drive = bypass;
+        let mut e = 0.0_f32;
+        for n in 0..9600 {
+            let x = 0.3 * (std::f32::consts::TAU * 1000.0 * n as f32 / 48_000.0).sin();
+            let [l, _] = fx.process_amp_eq_comp(x, x, 1.0 / 48_000.0);
+            if n >= 4800 {
+                e += l * l;
+            }
+        }
+        (e / 4800.0).sqrt()
+    }
+
+    #[test]
+    fn to_rotary_bypass_skips_the_engine_drive_only_on_type_7() {
+        let (on, off) = (
+            to_rotary_rms(true, AmpCabinet::ToRotary),
+            to_rotary_rms(false, AmpCabinet::ToRotary),
+        );
+        // default keeps the tanh drive (louder, saturated); the bypass passes the signal through
+        assert!(off > on * 1.5, "default {off} bypass {on}");
+        // the flag leaves every other amp alone
+        assert_eq!(
+            to_rotary_rms(true, AmpCabinet::Twin),
+            to_rotary_rms(false, AmpCabinet::Twin)
+        );
     }
 
     #[test]
