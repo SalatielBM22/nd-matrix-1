@@ -8,6 +8,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 |---|---|---|---|
 | [D445](#d445-lle_golden-gets-an-opt-in-ns4_lle_master_clock-the-six-silent-arpeggiator-programs-sound-the-boot-log-replay-steps-them-at-120-bpm) | 2026-12-21 | Opt-in Master Clock return in the golden path: 6 of 6 silent arp programs sound; with the replayed boot log they step at 120 BPM, with the real recall at the native step | proposed (renumber on merge) |
 | [D362](#d362-kcmpresponse-writes-the-compressor-attack-and-release-pairs-opt-in---fx-compressor-response) | 2026-12-21 | `kCmpResponse` (Q16.16 cell) writes the compressor attack / release words; wired opt-in, default unchanged | proposed |
+| [D481](#d481-switching-the-fx-rate-match-parks-the-converters-instead-of-rebuilding-them) | 2026-12-22 | The firmware preset buttons toggled the rate match on the audio thread, building 14 converters and their sinc tables; they are now parked and reset | accepted (renumber on merge) |
 | [D432](#d432-per-boundary-gap-lines-are-opt-in-until-measured-on-real-frames) | 2026-12-21 | One Theil-Sen line per white-key boundary; synthetic test only | proposed (renumber on merge) |
 | [D431](#d431-no-audio-x-video-combination-variant-is-adopted) | 2026-12-21 | None beats the shipped rule held out (3 folds, n = 58) | proposed (renumber on merge) |
 | [D430](#d430-key-detector-changes-are-judged-leave-one-window-out) | 2026-12-21 | Choose on the other windows, score on the held-out one | proposed (renumber on merge) |
@@ -4160,3 +4161,13 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** A detector judged on the windows it was chosen on looks better than it is: at +-1, `hands30_geo` precision is 27/31 in-sample and 35/95 on these windows ([video-key-detector](research/video-key-detector.md) s9).
 - **Alternatives:** Append to `key_truth.json` (rejected: mixes the two); a second labeller or an external judge first (not available without owner approval).
 - **Impact:** `docs/research/data/key_truth_heldout.json`, `key_audio/`, `key_hands/`, `key_eval_heldout_results.json`, `tools/tests/test_key_heldout.py`, research s9. No tool logic changes.
+
+### D481. Switching the FX rate match parks the converters instead of rebuilding them
+
+- **Status:** accepted 2026-12-22 (renumber on merge; D480 to D489 were given for this task, D480 is in the sibling PR). Output unchanged.
+- **Decided by:** task from the repository owner (remove worst-block spikes on the audio thread, issues #654 and #691).
+- **Context:** The firmware panel's preset buttons send `SetFirmwareOptions` / `LoadJob::Firmware`, applied on the audio thread. A change of `fx_rate_match` dropped or built two `RateMatch` converters per chain, sinc kernel tables included (56 allocator calls per switch, counted over the seven chains).
+- **Decision:** `set_fx_rate_match(false)` moves the converters aside; `true` moves them back with the stream state cleared, and builds them only if none exists for the chain's host rate.
+- **Why:** A button press must not allocate or compute tables in the callback.
+- **Alternatives:** apply the options on a helper thread (rejected: the rest of the options are plain stores and belong between blocks); never drop them and keep a flag (rejected: every render site reads the `Option`).
+- **Impact:** `fx/mod.rs`, `fx/fw_rate_match.rs`, `render_opts_fx_rate.rs`, `tests/no_alloc_rate_match_toggle.rs`. A chain that switched the match off keeps the converter memory.
