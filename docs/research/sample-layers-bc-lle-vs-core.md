@@ -155,3 +155,17 @@ A-only (`acou_0`) against B-only (`acou_1`), same stand-in sample.
 
 So nothing decoded tells FX1 that slot 0 holds layer B. Left open: the CS2 and SPI1 writes (panel, display and FPGA side, not modelled), or the keyboard really behaving like this. A mirrored swap could also hide a per-block input select, although the FX1 input stage read here uses fixed offsets. A fader test on a keyboard settles it.
 
+## 6. Per-layer offset with the program's own sample: none (2026-12-22)
+
+Work-around for s5: the disabled layer A gets the level and FX rack of the Sample layer (B or C), so the lone voice in slot 0 goes through the chain it would have had. Same five programs, own samples, 60,000 ticks, note 60.
+
+| Compared with the same patch on layer A | LLE (`NS4_LLE_SY_LAYERS=1`) | Native (`ns4 render-patch`) | Tag |
+|---|---|---|---|
+| B, five programs | bit-identical | bit-identical | EMPIRICAL |
+| C, four programs | bit-identical | bit-identical | EMPIRICAL |
+| C, Bell Strings | equal (residual -112 dB) | same level and near-equal magnitude spectrum (-21 dB), shifted by 1,813 samples (38 ms, peak correlation 0.988); cause not traced | EMPIRICAL |
+
+So neither side adds a level offset for layer B or C: native minus LLE for B and C is the layer A figure of s5 (held rms -9.4, -11.1, +3.0, -0.4, 0.0 dB; waveform correlation low, so this is not parity). The LLE half is by construction (the voice sits in slot 0 with a copy of its own chain); it shows the sample voice does not depend on the layer, not how the keyboard routes it (s5.4).
+
+**Left open:** the part-to-layer routing (s5.4, hardware) and the sample-voice level and waveform gap itself, which is the same on all layers.
+
