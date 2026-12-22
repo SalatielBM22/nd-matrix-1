@@ -1,19 +1,21 @@
 //! The engine field behind each slot of `SynthMorphSet`: read, write and inverse.
 
-use super::lfo_norm_to_hz;
-use crate::cbin::synth_arp::SynthArpDecoded;
-use crate::synth::SynthLayer;
+use super::{active, lfo_norm_to_hz, SynthMorphSet, ARP_RANGE_SLOT};
+use crate::morph::MorphControllers;
+use crate::synth::{ArpMode, SynthLayer};
 
-/// Stores a morphed Range and the panel position it projects onto (`synth_params_arp`).
-fn write_arp_range(synth: &mut SynthLayer, raw: u8) {
-    let dec = SynthArpDecoded {
-        range: raw,
-        ..SynthArpDecoded::default()
-    };
-    let thirds = dec.range_thirds();
-    synth.arp_range_raw = raw;
-    synth.arp_octave_range = 1 + thirds / 3;
-    synth.perf.range_extra_thirds = thirds % 3;
+impl SynthMorphSet {
+    /// The Range slot (last, outside the write-back loop): its base is the panel value and the
+    /// result goes to `arp_range_morphed`, so neither a live edit nor a saved program sees it.
+    pub(super) fn apply_arp_range(&mut self, ctrl: &MorphControllers, synth: &mut SynthLayer) {
+        synth.arp_range_morphed = None;
+        let on = synth.arp_range_law && synth.arp_mode != ArpMode::Gate;
+        if on && active(&self.arp_range) {
+            self.arp_range.base = field(synth, ARP_RANGE_SLOT);
+            let norm = self.arp_range.evaluate(ctrl);
+            write_field(synth, ARP_RANGE_SLOT, norm, self.pulse_base);
+        }
+    }
 }
 
 /// Engine field a slot drives, read back to spot live edits. Osc Ctrl is read through the
@@ -26,8 +28,8 @@ pub(super) fn field(synth: &SynthLayer, k: usize) -> f32 {
         3 => synth.lfo_amount,
         4 => synth.filter_env_amount,
         5 => synth.osc_env_amount,
-        // The panel projection counts as an edit too (`SynthLayer::firmware_range_raw`).
-        _ => synth.firmware_range_raw() / 127.0,
+        // The panel value: the morph never writes it (`SynthLayer::arp_range_morphed`).
+        _ => synth.panel_range_raw() / 127.0,
     }
 }
 
@@ -46,7 +48,7 @@ pub(super) fn write_field(synth: &mut SynthLayer, k: usize, norm: f32, pulse_bas
         // VERIFIED: setter word = `steps / 60` (`synth-knob-laws.md`), `steps = 120 norm - 60`.
         5 => synth.osc_env_amount = norm * 2.0 - 1.0,
         // VERIFIED (ARM run, `morph-census.md` s6): a fraction of a step rounds half up.
-        _ => write_arp_range(synth, (norm.clamp(0.0, 1.0) * 127.0).round() as u8),
+        _ => synth.arp_range_morphed = Some((norm.clamp(0.0, 1.0) * 127.0).round() as u8),
     }
 }
 
@@ -79,7 +81,7 @@ mod tests {
     #[test]
     fn a_written_slot_reads_back_as_its_norm() {
         let mut synth = SynthLayer::new(48_000.0);
-        for k in [1, 3, 4, 6] {
+        for k in [1, 3, 4] {
             let norm = 64.0 / 127.0;
             write_field(&mut synth, k, norm, 0.5);
             assert!(
@@ -87,5 +89,13 @@ mod tests {
                 "slot {k}"
             );
         }
+    }
+
+    #[test]
+    fn a_written_range_leaves_the_panel_alone() {
+        let mut synth = SynthLayer::new(48_000.0);
+        write_field(&mut synth, 6, 64.0 / 127.0, 0.5);
+        assert_eq!(synth.arp_range_morphed, Some(64));
+        assert_eq!(field(&synth, 6), 0.0);
     }
 }

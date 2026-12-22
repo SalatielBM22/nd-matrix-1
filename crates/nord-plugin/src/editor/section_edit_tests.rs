@@ -95,8 +95,10 @@ fn a_synth_edit_without_section_edit_writes_the_focused_layer() {
 #[test]
 fn an_fx_edit_with_section_edit_writes_every_chain_of_the_section() {
     let mut st = editor();
-    let mut fx = FxUi::default();
-    fx.section_edit = true;
+    let mut fx = FxUi {
+        section_edit: true,
+        ..Default::default()
+    };
     fx.chains[3].reverb_mix = 0.7;
     for e in fx.after_edit(3, Unit::Reverb) {
         st.handle.send_command(AudioCommand::Fx(e));

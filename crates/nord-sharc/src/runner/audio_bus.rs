@@ -113,6 +113,11 @@ pub trait BusNode {
     fn set_unit_port(&mut self, _on: bool) -> bool {
         false
     }
+    /// Sets how many audio interrupts an SY or SMP node serves per pass; `false` when the node is
+    /// neither.
+    fn set_isrs_per_pass(&mut self, _isrs: u32) -> bool {
+        false
+    }
     /// Opts an SY node in or out of recording per-layer output ports (words 2..3 and 4..5).
     fn set_layer_ports(&mut self, _on: bool) -> bool {
         false

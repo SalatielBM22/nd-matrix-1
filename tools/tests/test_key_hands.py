@@ -1,8 +1,10 @@
 import builtins
 import json
 import sys
+from types import SimpleNamespace
 
 import key_eval as ke
+import key_frames
 import key_hands as kh
 import key_truth as kt
 import key_vision as kv
@@ -87,3 +89,33 @@ def test_dump_takes_another_truth_file(tmp_path, monkeypatch):
     monkeypatch.setattr(kh, "dump_window", lambda *a: {"frames": []})
     assert kh.main(["dump", "held_out", "--truth", str(truth), "--model", "m"]) == 0
     assert (tmp_path / "held_out_hands.json").is_file()
+
+
+def test_dump_window_crops_from_y0(monkeypatch, tmp_path):
+    seen = []
+
+    class Landmarker:
+        create_from_options = staticmethod(lambda options: Landmarker())
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    vision = SimpleNamespace(
+        HandLandmarker=Landmarker,
+        HandLandmarkerOptions=lambda **kw: None,
+        RunningMode=SimpleNamespace(VIDEO=1),
+    )
+    python = SimpleNamespace(BaseOptions=lambda **kw: None, vision=vision)
+    monkeypatch.setattr(kh, "import_mediapipe", lambda: None)
+    monkeypatch.setitem(sys.modules, "mediapipe", SimpleNamespace())
+    monkeypatch.setitem(sys.modules, "mediapipe.tasks", SimpleNamespace(python=python))
+    monkeypatch.setitem(sys.modules, "mediapipe.tasks.python", python)
+    monkeypatch.setattr(key_frames, "iter_frames", lambda *a: seen.append(a[-1]) or iter([]))
+    out = kh.dump_window(tmp_path / "c.mkv", 0.0, 1.0, 30.0, tmp_path / "m", y0=0.4)
+    assert out["crop"] == (0.0, 0.4, 1.0, 1.0) == seen[0]
+    assert kh.dump_window(tmp_path / "c.mkv", 0.0, 1.0, 30.0, tmp_path / "m")["crop"][1] == (
+        kh.DUMP_CROP_Y0
+    )

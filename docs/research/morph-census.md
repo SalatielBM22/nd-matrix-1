@@ -79,6 +79,7 @@ VERIFIED (ARM run). `continuous`: the words at a fraction differ from the words 
 | Layer levels, filter frequency / resonance / envelope amount, LFO amount / rate, Osc Ctrl, Osc Env Amount, Amp drive, Amp mid frequency, delay mix / feedback / rate, reverb amount, Fx1 amount, Fx2 amount | continuous | `f32`, except the 7 bit rounding of Fx1 / Fx2 amount and of the Amp mid frequency index (at most half a step, not ported) |
 | Fx2 rate | program dependent: continuous (Roto EP Ondre J) or nearest step (B3 Old Forest) | nearest step (D163) |
 | Fx1 rate | s5 | ignored by the firmware stages (s5) |
+| Arp range | nearest step, half up (s6) | dropped at load (s6) |
 | Layer level of a layer that sends nothing (Crackle n Pd, Affection, Ballad Layer, Strings Trem) | no words | not compared |
 
 ## 5. Fx1 rate (`kFx1RateClkDiv`)
@@ -119,7 +120,9 @@ uv run --with unicorn python tools/arm_arp_range.py run target/fw_unpacked/bank0
 
 `PROGRAM.ns4p` was `Horizon Whl` of the factory backup.
 
-**Port.** `SynthLayerDecoded::arp_range_morph` (bits `+147..+171`) and `SynthMorphSet` slot 6, played only under the existing opt-in `--synth-arp-range-law` (D1083), outside Gate mode. Effect (`--audible`, 4 s): FM Harpies differs by -2.1 dB with the wheel up; without the flag it is bit identical.
+**Port.** `SynthLayerDecoded::arp_range_morph` (bits `+147..+171`) and `SynthMorphSet` slot 6, played only under the existing opt-in `--synth-arp-range-law` (D1083), in the walk modes (Up, Down, Up/Down), not in Gate mode. The morphed value goes to `SynthLayer::arp_range_morphed`, so the panel and a saved program keep the base.
+
+**Effect on the factory bank: none.** FM Harpies plays its arpeggio with ZIG ZAG. ZIG ZAG, Random and Poly keep the engine walk (`firmware_walk_applies`), because the ARM walk was never captured for them, so its render is bit identical with and without the flag (`--audible`, 4 s). The port covers Up, Down and Up/Down programs.
 
 ## 7. What else the native core ignores
 
@@ -140,4 +143,5 @@ uv run --with unicorn python tools/arm_arp_range.py run target/fw_unpacked/bank0
 
 1. Fx2 rate: trace which `kFx2Type` rounds and which interpolates, then carry the fraction into the continuous ones.
 2. Measure the firmware's Osc Env Amount path on an analog wave.
-3. Hardware recording of the panel wheel and the pedal jack.
+3. Capture the ARM's ZIG ZAG arpeggio walk; then the FM Harpies Range Morph can be played.
+4. Hardware recording of the panel wheel and the pedal jack.

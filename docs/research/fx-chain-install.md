@@ -81,8 +81,8 @@ Roles (shapes EMPIRICAL, names ASSUMED, from [fx-dsp-map](fx-dsp-map.md) s5): ru
 ## 3. Stage records (VERIFIED)
 
 ```bash
-python tools/fx_chain_install.py stages docs/research/arm-chan-tables.csv core1_sram.bin   # 35 of 35
-python tools/fx_chain_install.py stages docs/research/arm-chan-tables.csv core2_sram.bin   # 13 of 13 (listed rows)
+python tools/fx_chain_install.py stages target/arm-chan-tables.csv core1_sram.bin   # 35 of 35
+python tools/fx_chain_install.py stages target/arm-chan-tables.csv core2_sram.bin   # 13 of 13 (listed rows)
 ```
 
 | Item | Result |
@@ -169,6 +169,6 @@ python tools/ns4_dsp_images.py target/fw_unpacked/bank0_CODE.bin --out DIR
 python tools/ns4_dsp_ldr.py DIR/dsp_image_0_FX.bin --sram DIR/sram_0_FX
 python tools/adi_dis.py DIR/sram_0_FX/core1_sram.bin 0x240600 0x24F000 > FX_c1.txt   # likewise core 2
 uv run --with unicorn --with capstone python tools/fx_chain_install.py scan target/fw_unpacked/bank0_CODE.bin target/fw_unpacked/bank0_SRAM.bin --out docs/research/data/fx-chain-install.csv --listing 0=FX_c1.txt --listing 1=FX_c2.txt
-python tools/fx_chain_install.py stages docs/research/arm-chan-tables.csv DIR/sram_0_FX/core1_sram.bin
+python tools/fx_chain_install.py stages target/arm-chan-tables.csv DIR/sram_0_FX/core1_sram.bin
 uv run --with unicorn --with capstone python tools/fx_chain_install.py amp target/fw_unpacked/bank0_CODE.bin target/fw_unpacked/bank0_SRAM.bin
 ```

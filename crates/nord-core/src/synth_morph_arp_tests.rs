@@ -57,13 +57,13 @@ fn the_wheel_moves_the_range_only_under_the_range_law() {
     let (mut set, mut synth) = loaded(7, 22);
     synth.arp_range_law = false;
     set.apply(&wheel(1.0), &mut synth);
-    assert_eq!(synth.arp_range_raw, 7);
+    assert_eq!(synth.arp_range_morphed, None);
 
     synth.arp_range_law = true;
     set.apply(&wheel(1.0), &mut synth);
-    assert_eq!(synth.arp_range_raw, 29);
+    assert_eq!(synth.arp_range_morphed, Some(29));
     set.apply(&wheel(0.0), &mut synth);
-    assert_eq!(synth.arp_range_raw, 7);
+    assert_eq!(synth.arp_range_morphed, Some(7));
 }
 
 #[test]
@@ -71,17 +71,19 @@ fn a_fraction_rounds_to_the_nearest_step_half_up() {
     for (w, raw) in [(0.25, 7), (0.5, 8), (0.75, 8)] {
         let (mut set, mut synth) = loaded(7, 1);
         set.apply(&wheel(w), &mut synth);
-        assert_eq!(synth.arp_range_raw, raw, "wheel {w}");
+        assert_eq!(synth.arp_range_morphed, Some(raw), "wheel {w}");
     }
 }
 
 #[test]
-fn the_panel_projection_follows_the_morphed_value() {
+fn the_panel_keeps_the_base_while_the_walk_plays_the_morph() {
     let (mut set, mut synth) = loaded(0, 127);
     set.apply(&wheel(1.0), &mut synth);
+    assert_eq!(synth.arp_range_morphed, Some(127));
     assert_eq!(
-        (synth.arp_octave_range, synth.perf.range_extra_thirds),
-        (4, 0)
+        (synth.arp_range_raw, synth.arp_octave_range),
+        (0, 1),
+        "a saved program must see the base"
     );
 }
 
@@ -91,35 +93,37 @@ fn a_live_range_edit_becomes_the_new_base() {
     set.apply(&wheel(0.0), &mut synth);
     synth.arp_octave_range = 4; // the panel: three octaves more
     synth.perf.range_extra_thirds = 0;
-    set.apply(&wheel(0.0), &mut synth);
+    set.apply(&wheel(1.0), &mut synth);
+    // the ARM detent of three octaves more is raw 96
+    assert_eq!(synth.arp_range_morphed, Some(97));
     assert_eq!(synth.arp_octave_range, 4);
-    assert_eq!(set.slot(ARP_RANGE_SLOT).base, 1.0);
 }
 
 #[test]
-fn gate_mode_keeps_its_hardness_and_clearing_the_depth_restores_the_base() {
+fn gate_mode_and_a_cleared_depth_leave_the_panel_value() {
     let (mut set, mut synth) = loaded(7, 22);
     synth.arp_mode = ArpMode::Gate;
     set.apply(&wheel(1.0), &mut synth);
-    assert_eq!(synth.arp_range_raw, 7);
+    assert_eq!(synth.arp_range_morphed, None);
 
     synth.arp_mode = ArpMode::Up;
     set.apply(&wheel(1.0), &mut synth);
     set.slot_mut(ARP_RANGE_SLOT).delta_wheel = 0.0;
     set.apply(&wheel(1.0), &mut synth);
-    assert_eq!(synth.arp_range_raw, 7);
+    assert_eq!(synth.arp_range_morphed, None);
 }
 
 #[test]
-fn the_engine_plays_the_range_morph_of_a_layer() {
+fn the_engine_plays_the_range_morph_and_drops_it_without_the_firmware_morph() {
     let mut e = Stage4Engine::new(48_000.0);
-    let (set, synth) = loaded(7, 22);
-    e.synth_a.arp_range_law = true;
-    e.synth_a.arp_range_raw = synth.arp_range_raw;
-    e.synth_a.arp_octave_range = synth.arp_octave_range;
-    e.synth_a.perf.range_extra_thirds = synth.perf.range_extra_thirds;
+    let (set, mut synth) = loaded(7, 22);
+    synth.arp_mode = ArpMode::Up;
+    *e.synth_a = synth;
     e.synth_morph[0] = set;
     e.morph_controllers.mod_wheel = 1.0;
     e.render_frame();
-    assert_eq!(e.synth_a.arp_range_raw, 29);
+    assert_eq!(e.synth_a.arp_range_morphed, Some(29));
+    e.firmware_morph = false;
+    e.render_frame();
+    assert_eq!(e.synth_a.arp_range_morphed, None);
 }

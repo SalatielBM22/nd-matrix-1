@@ -37,6 +37,12 @@ pub fn controller_events(
 /// `--no-arp-gate` turns the 2/3 gate (default since D168) off; `--legacy-arp` turns it off too.
 pub fn apply_legacy_flags(o: &mut FirmwareOptions, args: &[String]) {
     let has = |name: &str| args.iter().any(|a| a == name);
+    if has("--synth-fm-unison") {
+        o.synth_fm_unison = true;
+    }
+    if has("--synth-fixed-osc-ctrl") {
+        o.synth_fixed_osc_ctrl = true;
+    }
     if has("--synth-octave-limit") {
         o.synth_octave_limit = true;
     }
@@ -366,12 +372,30 @@ mod tests {
     }
 
     #[test]
+    fn the_fixed_osc_ctrl_flag_is_opt_in() {
+        let mut o = FirmwareOptions::default();
+        apply_legacy_flags(&mut o, &[]);
+        assert!(!o.synth_fixed_osc_ctrl);
+        apply_legacy_flags(&mut o, &["--synth-fixed-osc-ctrl".to_string()]);
+        assert!(o.synth_fixed_osc_ctrl);
+    }
+
+    #[test]
     fn the_arp_range_law_flag_is_opt_in() {
         let mut o = FirmwareOptions::default();
         apply_legacy_flags(&mut o, &[]);
         assert!(!o.synth_arp_range_law);
         apply_legacy_flags(&mut o, &["--synth-arp-range-law".to_string()]);
         assert!(o.synth_arp_range_law);
+    }
+
+    #[test]
+    fn the_fm_unison_flag_is_opt_in() {
+        let mut o = FirmwareOptions::default();
+        apply_legacy_flags(&mut o, &[]);
+        assert!(!o.synth_fm_unison);
+        apply_legacy_flags(&mut o, &["--synth-fm-unison".to_string()]);
+        assert!(o.synth_fm_unison);
     }
 
     #[test]

@@ -9,7 +9,7 @@
 
 use crate::cbin::{MorphDeltas, SynthLayerDecoded, LFO_RATE_HZ_TABLE};
 use crate::morph::{MorphControllers, MorphParameter};
-use crate::synth::{ArpMode, SynthLayer};
+use crate::synth::SynthLayer;
 
 #[path = "synth_morph_fields.rs"]
 mod fields;
@@ -46,7 +46,7 @@ pub struct SynthMorphSet {
 /// Number of slots of [`SynthMorphSet`].
 pub const SLOTS: usize = 7;
 
-/// Index of the arpeggiator Range slot (opt-in with the range law).
+/// Index of the arpeggiator Range slot (opt-in with the range law), the last one.
 pub const ARP_RANGE_SLOT: usize = 6;
 
 /// Index of the opt-in Osc Env Amount slot.
@@ -199,11 +199,7 @@ impl SynthMorphSet {
     /// by `--legacy-synth-osc-env-morph` or the firmware morph went off); a field the morph never
     /// wrote, or a live edit since the last write, is left alone.
     pub fn release_osc_env(&mut self, synth: &mut SynthLayer) {
-        self.release(OSC_ENV_SLOT, synth);
-    }
-
-    /// Puts the base of the opt-in slot `k` back if the morph wrote it.
-    fn release(&mut self, k: usize, synth: &mut SynthLayer) {
+        let k = OSC_ENV_SLOT;
         if !self.written[k] {
             return;
         }
@@ -220,10 +216,10 @@ impl SynthMorphSet {
     /// [`Self::apply`] with the opt-in Osc Env Amount slot (`osc_env`, D206): off leaves
     /// `synth.osc_env_amount` alone, so the default render does not change.
     pub fn apply_with(&mut self, ctrl: &MorphControllers, synth: &mut SynthLayer, osc_env: bool) {
-        for k in 0..SLOTS {
-            let range_off = !synth.arp_range_law || synth.arp_mode == ArpMode::Gate;
-            if (k == OSC_ENV_SLOT && !osc_env) || (k == ARP_RANGE_SLOT && range_off) {
-                self.release(k, synth);
+        self.apply_arp_range(ctrl, synth);
+        for k in 0..ARP_RANGE_SLOT {
+            if k == OSC_ENV_SLOT && !osc_env {
+                self.release_osc_env(synth);
                 continue;
             }
             if let Some(seen) = self.seen[k] {

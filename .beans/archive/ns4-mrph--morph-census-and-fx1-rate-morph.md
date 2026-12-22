@@ -24,4 +24,4 @@ The native core plays the Morph of every factory program as the firmware does.
 Changing a default; Fx2 rate and amount rounding; the Osc Env Amount path on analog waves; panel wheel and pedal jack hardware.
 
 ## Summary of Changes
-Tools `arm_morph_census.py`, `arm_morph_compare.py`, `arm_morph_fraction.py`, the `morph_engine_census` binary, `FirmwareFx::mod1_rate_morph`, the arp range Morph (decode and `SynthMorphSet` slot 6) and the research doc.
+Tools `arm_morph_census.py`, `arm_morph_compare.py`, `arm_morph_fraction.py`, the `morph_engine_census` binary, `FirmwareFx::mod1_rate_morph`, the arp range Morph (decode and `SynthMorphSet` slot 6; Up / Down / Up-Down only, so inaudible on FM Harpies, which uses ZIG ZAG) and the research doc.
