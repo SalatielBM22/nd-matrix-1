@@ -22,10 +22,10 @@ Every effect routine confirmed bit for bit against the ADI simulator (CCES trial
 - [x] Spring reverb: build a scenario and compare (24 of 24 exact)
 - [ ] Flagged tap words: what the hardware does with the `+-0x40000000` modify words the multi-tap rows remove (not decidable on the simulator: the load stalls it; needs silicon)
 - [x] SIMD system registers: measured and fixed (D1138)
-- [ ] ADSP-21489 circular buffers: matches the model in 338 of 400 probe cases (32 of 33 in the ordinary domain); exact rule not found
+- [x] ADSP-21489 circular buffers: rule found and in the model (800 of 800 random, 595 of 600 boundary cases; the 5 left have `L > 0x80000000`)
 
 ## Out of Scope
 Peripheral timing.
 
 ## Summary of Changes
-Every effect routine compared. SHARC+ circular-buffer bounds (D1110) and SIMD system-register pairs (D1138) fixed. Left: the flagged tap words (needs silicon) and the 21489 circular-buffer rule.
+Every effect routine compared. SHARC+ circular-buffer bounds (D1110) and SIMD system-register pairs (D1138) fixed. The 21489 circular-buffer rule is found. Left: the flagged tap words (needs silicon).
