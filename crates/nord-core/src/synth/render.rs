@@ -613,7 +613,15 @@ impl SynthLayer {
                 2.0f32
                     .powf(self.filter_env_amount.clamp(-1.0, 1.0) * env_octaves * filter_env_level)
             };
-            let base_cutoff = eff_cutoff * kb_track_scale * env_scale;
+            // Opt-in `--synth-knob-words`: the static cutoff is the corner of the firmware word;
+            // envelope and key tracking multiply it (semitones in the same index).
+            let knob_words = self.knob_words && strip.is_some();
+            let word_ratio = if knob_words {
+                super::fw_knob_words::cutoff_word_ratio(eff_cutoff, self.cutoff_knob)
+            } else {
+                1.0
+            };
+            let base_cutoff = eff_cutoff * word_ratio * kb_track_scale * env_scale;
             let voice_cutoff = if fw_env {
                 super::fw_cutoff_env::fw_env_cutoff_hz(
                     base_cutoff,
@@ -639,29 +647,40 @@ impl SynthLayer {
             // type factor of the Ladder24 model is dropped (D276).
             let ladder_law =
                 strip.is_some() && self.fw_ladder_law && fw_kind == FwFilterType::Ladder;
+            let ladder_position = |hz: f32| {
+                if knob_words {
+                    super::fw_ladder_law::ladder_position_of_word_hz(hz)
+                } else {
+                    super::fw_ladder_law::ladder_position_of_hz(hz)
+                }
+            };
             let fw_co =
                 (strip.is_some() || self.filter_engine == FilterEngine::Firmware).then(|| {
                     let fc = if strip.is_some() {
-                        v.fw_memo.strip_cutoff(
-                            voice_cutoff
-                                * if let Some(u) = self.fw_filter_law {
-                                    u
-                                } else if self.p_table.is_some() {
-                                    row_type_cutoff_scale_with(
-                                        self.p_wave,
-                                        p_block.map_or(1.0, |p| p.cutoff_scale),
-                                        self.filter_model,
-                                        self.super_lp24_scale
-                                            .unwrap_or(super::p_type::SUPER_LP24_TYPE_SCALE),
-                                    ) / if ladder_law {
-                                        super::p_type::type_cutoff_scale(self.filter_model)
-                                    } else {
-                                        1.0
-                                    }
+                        let scaled = voice_cutoff
+                            * if let Some(u) = self.fw_filter_law {
+                                u
+                            } else if self.p_table.is_some() {
+                                row_type_cutoff_scale_with(
+                                    self.p_wave,
+                                    p_block.map_or(1.0, |p| p.cutoff_scale),
+                                    self.filter_model,
+                                    self.super_lp24_scale
+                                        .unwrap_or(super::p_type::SUPER_LP24_TYPE_SCALE),
+                                ) / if ladder_law {
+                                    super::p_type::type_cutoff_scale(self.filter_model)
                                 } else {
-                                    p_block.map_or(1.0, |p| p.cutoff_scale)
-                                },
-                        )
+                                    1.0
+                                }
+                            } else {
+                                p_block.map_or(1.0, |p| p.cutoff_scale)
+                            };
+                        if knob_words {
+                            // no idle-ramp round trip: only the firmware `R` clip
+                            scaled.min(super::fw_hz_of_r(super::FW_R_CLIP))
+                        } else {
+                            v.fw_memo.strip_cutoff(scaled)
+                        }
                     } else {
                         voice_cutoff
                     };
@@ -682,16 +701,14 @@ impl SynthLayer {
                         } else {
                             super::fw_ladder_law::COMPAT_POLE_SCALE
                         };
-                        let pole = scale
-                            * super::fw_ladder_law::pole_hz_of_position(
-                                super::fw_ladder_law::ladder_position_of_hz(fc),
-                            );
+                        let pole =
+                            scale * super::fw_ladder_law::pole_hz_of_position(ladder_position(fc));
                         v.fw_memo.get(fw_kind, pole, res, self.sample_rate)
                     } else if ladder_law {
                         // Position of the firmware ramp; the memo keys on Hz and would hide it.
                         FwCoefs::new_strip(
                             fw_kind,
-                            super::fw_ladder_law::ladder_position_of_hz(fc),
+                            ladder_position(fc),
                             TablePos::from_resonance(res),
                         )
                     } else {
