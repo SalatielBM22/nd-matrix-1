@@ -14,6 +14,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 | [D478](#d478-sample-rate-dependent-constructor-tables-are-built-once-per-rate) | 2026-12-22 | FX converter kernels and the default piano sound are shared per sample rate | proposed (renumber on merge) |
 | [D486](#d486-the-firmware-ping-pong-matrix-is-opt-in) | 2026-12-22 | `--fx-delay-ping-pong`: left to right at unity; flip proposed | proposed (renumber on merge) |
 | [D485](#d485-the-firmware-delay-feedback-filter-is-opt-in) | 2026-12-22 | `--fx-delay-fb-filter`: firmware all-pass pair on the delay line input; flip proposed | proposed (renumber on merge) |
+| [D495](#d495-firmware-swell-midi-volume-and-pitch-bend-laws-opt-in) | 2026-12-22 | Firmware swell, MIDI volume and pitch bend laws, opt-in | proposed (renumber on merge) |
 | [D450](#d450-dyn-comp-as-on-the-lle-is-an-opt-in-the-layer-level-law-needs-no-change) | 2026-12-21 | Dyn Comp as on the LLE (no effect) is the opt-in `--firmware-piano-dyn-comp`; layer level and piano velocity laws match the LLE by slope; no default change | accepted (renumber on merge) |
 | [D445](#d445-lle_golden-gets-an-opt-in-ns4_lle_master_clock-the-six-silent-arpeggiator-programs-sound-the-boot-log-replay-steps-them-at-120-bpm) | 2026-12-21 | Opt-in Master Clock return in the golden path: 6 of 6 silent arp programs sound; with the replayed boot log they step at 120 BPM, with the real recall at the native step | proposed (renumber on merge) |
 | [D461](#d461-the-remaining-arm-side-assumptions-are-ranked-by-a-one-value-sensitivity-run-no-default-changes) | 2026-12-21 | Remaining ARM-side `ASSUMED` values ranked by a one-value sensitivity run; `tick_step`, `PAD`, `SPIBUF` and a forced `r5 = 1` at `spi_count_check` move the lane (removing that stub does not); no default changes | accepted (renumber on merge) |
@@ -4352,6 +4353,15 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Alternatives:** make it the default (rejected, D22 and the gap above); remove the native compressor (rejected); correct the +8 to +10 dB offset (rejected: slopes cannot see it and the LLE receiver scales are ASSUMED).
 - **Impact:** default renders unchanged (`render_hash` identical to `main`). One CLI flag.
 - **Decided by:** agent, within the task's opt-in rule.
+
+### D495. Firmware swell, MIDI volume and pitch bend laws, opt-in
+
+- **Status:** proposed 2026-12-22 (renumber on merge). No default changes.
+- **Context:** Several pedal and stick laws of the native core were `ASSUMED`. The ARM computes some of them ([arm-control-laws](research/arm-control-laws.md)).
+- **Decision:** Add `ControlLaws` (all off) with `--firmware-swell-law` (word `520 v^2 / 2^23`, B3 bleed), `--firmware-volume-law` (dB-linear between 9 knots) and `--firmware-bend-law` (whole cents, floor). Not part of `--firmware-all`. Half pedal band, output trim, Program Levels range and the Aux KB exponents stay `ASSUMED`.
+- **Why:** Swell and `CC7` are bit exact or within 2e-6 dB on the firmware run; defaults move only with owner approval (D22).
+- **Alternatives:** Flip the defaults now (rejected: owner decision, up to 20 dB of change); commit the 128-entry volume table (rejected: D128, the knot law is enough); a scalar B3 floor (rejected: 1.3 dB error).
+- **Impact:** `engine/control_laws.rs`, `render_opts.rs`, `tools/arm_control_laws.py`, [midi-and-control](specs/midi-and-control.md), [organ-engine](specs/organ-engine.md), [OPEN-QUESTIONS](OPEN-QUESTIONS.md), [ROADMAP](ROADMAP.md). `render_hash` unchanged.
 
 ### D478. Sample-rate dependent constructor tables are built once per rate
 

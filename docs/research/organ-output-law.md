@@ -31,7 +31,7 @@ Boot callback arguments seen by the hook (the engine objects `0x9021d570`, `0x90
 
 - The oracle-faithful Vox chord was 4.15 dB (0.6199) below the unit because the **default pedal is 100 / 127**, not because of a layer level. With the pedal at 127 the word is 1.0.
 - The engine models the pedal already (`pedals.organ_swell_gain`, neutral = full), so `OutputLevel::Firmware` removes the baked word from the Vox path (`vox_gain = K / 0.61989`) and leaves the pedal to the engine.
-- The manual's B3 floor of 0.1 for the swell is not in this sender (ASSUMED manual figure kept in `pedals.rs`).
+- The manual's B3 floor of 0.1 for the swell is not in this sender (ASSUMED manual figure kept in `pedals.rs`). The B3 processor itself has a bleed below the word ([arm-control-laws](arm-control-laws.md) s4, D495).
 
 ## 3. The layer level (VERIFIED, disassembly)
 

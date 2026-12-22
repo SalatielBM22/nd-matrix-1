@@ -16,6 +16,7 @@ pub enum AuxVelocityCurve {
 impl AuxVelocityCurve {
     /// Maps an incoming velocity `1..=127` through the curve.
     /// ASSUMED: power-law exponents 0.7 (Soft) and 1.4 (Hard); the manual gives only the names.
+    /// The ARM curve tables were not mapped to this menu (`docs/research/arm-control-laws.md` s7).
     /// Medium is the identity so the default leaves velocities untouched.
     pub fn map(self, velocity: u8) -> u8 {
         let exponent = match self {
