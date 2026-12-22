@@ -51,7 +51,8 @@ impl FwCleanDriveStage {
         }
     }
 
-    fn process_frame(&mut self, target: f32, frame: [f32; 2]) -> [f32; 2] {
+    /// One frame at the caller's rate through the routine.
+    pub(super) fn process_frame(&mut self, target: f32, frame: [f32; 2]) -> [f32; 2] {
         let block = &mut self.block;
         match &mut self.rate {
             Some(rm) => rm.process_frame(frame, |f| block.process_frame(target, f)),
@@ -73,24 +74,33 @@ impl LayerFxChain {
             )
     }
 
-    /// One host frame through the firmware drive; call only while [`Self::clean_drive_active`].
-    /// It follows the Amp EQ, as in the firmware's module order.
-    pub(super) fn process_clean_drive(&mut self, x: [f32; 2]) -> [f32; 2] {
+    /// Builds or updates the stage and returns its target word, or drops it while the drive is not
+    /// [`Self::clean_drive_active`]. With `own_rate` it keeps a converter of its own; without, the
+    /// caller already runs it once per DSP frame.
+    pub(super) fn prepare_clean_drive(&mut self, own_rate: bool) -> Option<f32> {
+        if !self.clean_drive_active() {
+            self.fw_clean_drive = None;
+            return None;
+        }
         let frames = self.mod1_unit_frames;
-        let matched = self.fw_rate_match.is_some();
+        let own = own_rate && self.fw_rate_match.is_some();
         if self
             .fw_clean_drive
             .as_ref()
-            .is_some_and(|st| st.block.frames != frames || st.rate.is_some() != matched)
+            .is_some_and(|st| st.block.frames != frames || st.rate.is_some() != own)
         {
             self.fw_clean_drive = None;
         }
-        let stage = self.fw_clean_drive.get_or_insert_with(|| {
+        if self.fw_clean_drive.is_none() {
             // a fresh converter on the same shared kernel tables: no allocation or lock
-            FwCleanDriveStage::new(frames, self.fw_rate_match.as_ref().map(|rm| rm.fresh()))
-        });
-        let target = fw_map::unit_to_ui(self.drive_amount.clamp(0.0, 1.0)) / 127.0;
-        stage.process_frame(target, x)
+            let rate = self
+                .fw_rate_match
+                .as_ref()
+                .filter(|_| own)
+                .map(|rm| rm.fresh());
+            self.fw_clean_drive = Some(FwCleanDriveStage::new(frames, rate));
+        }
+        Some(fw_map::unit_to_ui(self.drive_amount.clamp(0.0, 1.0)) / 127.0)
     }
 }
 
@@ -160,6 +170,50 @@ mod tests {
         );
         assert_ne!(run(&mut on, 512), run(&mut off, 512));
         assert!(on.fw_clean_drive.is_some() && off.fw_clean_drive.is_none());
+    }
+
+    #[test]
+    fn the_drive_runs_after_the_firmware_eq() {
+        // (FX rate match, `eq_comp_rate`): host rate, the drive's own converter, the EQ's.
+        for (rate, shared) in [(false, false), (true, false), (true, true)] {
+            let with_eq = |drive: bool| {
+                let mut fx = chain(drive, AmpCabinet::Off, 0.8);
+                fx.set_fx_rate_match(rate);
+                fx.firmware_fx.eq = true;
+                fx.firmware_fx.eq_comp_rate = shared;
+                fx.eq_mid_db = 15.0;
+                fx.eq_mid_freq_hz = 1000.0;
+                fx.drive_amount = if drive { 0.8 } else { 0.0 };
+                fx
+            };
+            let got = run(&mut with_eq(true), 512);
+            // the same EQ with the bare stage behind it, in the converter the mode calls for
+            let mut eq_only = with_eq(false);
+            let target = fw_map::unit_to_ui(0.8) / 127.0;
+            let frames = eq_only.mod1_unit_frames;
+            let want: Vec<[f32; 2]> = if shared {
+                assert!(eq_only.prepare_fw_eq());
+                let mut eq = eq_only.fw_eq.take().unwrap();
+                let mut rm = eq_only.fw_rate_match_tone.as_ref().unwrap().fresh();
+                let mut drive = FwCleanDriveStage::new(frames, None);
+                (0..512)
+                    .map(|k| {
+                        let x = 0.3 * (k as f32 * 0.13).sin();
+                        rm.process_frame([x, -x], |f| {
+                            drive.process_frame(target, eq.process_frame(f))
+                        })
+                    })
+                    .collect()
+            } else {
+                let own = eq_only.fw_rate_match.as_ref().map(|rm| rm.fresh());
+                let mut drive = FwCleanDriveStage::new(frames, own);
+                run(&mut eq_only, 512)
+                    .into_iter()
+                    .map(|f| drive.process_frame(target, f))
+                    .collect()
+            };
+            assert_eq!(got, want, "rate {rate}, shared {shared}");
+        }
     }
 
     #[test]

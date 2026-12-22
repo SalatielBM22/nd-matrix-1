@@ -16,7 +16,7 @@ The native Rust core matches the firmware, with the LLE as oracle.
 
 ## Acceptance Criteria
 - [x] List of the remaining units and types with factory program counts ([fx-native-census](../docs/research/fx-native-census.md))
-- [ ] Amp EQ and compressor at the DSP frame rate, opt-in
+- [x] Amp EQ and compressor at the DSP frame rate, opt-in (D1140)
 - [x] Drive stage with the amp model off, LP24 and HP24, opt-in (D1145)
 - [ ] Organ `To Rotary` drive (the chain has to know it is an organ layer)
 - [ ] Delay line, delay feedback effects, analog mode, spring colour, A-PAN / TREM with Master Clock (not decoded far enough)
