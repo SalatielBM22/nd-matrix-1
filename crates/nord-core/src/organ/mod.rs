@@ -292,6 +292,15 @@ pub struct OrganLayer {
 }
 
 impl OrganLayer {
+    /// Exchanges the firmware Leslie (processor and its option values) with `other`. It belongs to
+    /// the engine's run options, not to the program: every path that replaces an organ layer hands
+    /// the live one to the new layer (D483).
+    pub(crate) fn swap_leslie(&mut self, other: &mut OrganLayer) {
+        std::mem::swap(&mut self.leslie_fw, &mut other.leslie_fw);
+        std::mem::swap(&mut self.leslie_gain, &mut other.leslie_gain);
+        std::mem::swap(&mut self.leslie_fw_drive, &mut other.leslie_fw_drive);
+    }
+
     /// Initializes the 91 tonewheel frequencies and pre-allocated state for `sample_rate`.
     pub fn new(sample_rate: f32) -> Self {
         let mut freqs = [0.0f32; NUM_TONEWHEELS];

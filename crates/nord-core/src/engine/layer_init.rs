@@ -73,13 +73,14 @@ impl Stage4Engine {
         // The ARM tick choice (`--legacy-1khz-tick`, D131) and the arp switch (`--legacy-arp`, D166)
         // are run options, not program state:
         // a fresh layer keeps the one the engine was set to.
-        let organ = |old: &OrganLayer| {
+        let organ = |old: &mut OrganLayer| {
             let mut o = OrganLayer::new(fs);
             o.set_measured_tick(old.measured_tick());
             // the Classic opt-outs of the D292 and D225 firmware defaults are run options too
             o.legacy_vox = old.legacy_vox;
             o.legacy_b3 = old.legacy_b3;
             o.keep_b3_wheel_law(old);
+            o.swap_leslie(old);
             o
         };
         let synth = |old: &SynthLayer| {
@@ -90,8 +91,8 @@ impl Stage4Engine {
             s
         };
         match layer {
-            LayerId::OrganA => *self.organ_a = organ(&self.organ_a),
-            LayerId::OrganB => *self.organ_b = organ(&self.organ_b),
+            LayerId::OrganA => *self.organ_a = organ(&mut self.organ_a),
+            LayerId::OrganB => *self.organ_b = organ(&mut self.organ_b),
             LayerId::PianoA => Self::reset_piano(&mut self.piano_a, fs),
             LayerId::PianoB => Self::reset_piano(&mut self.piano_b, fs),
             LayerId::SynthA => *self.synth_a = synth(&self.synth_a),

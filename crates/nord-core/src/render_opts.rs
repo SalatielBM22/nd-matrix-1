@@ -213,6 +213,18 @@ fn new_leslie(ring: crate::fx::RingAdvance) -> crate::fx::FwLeslie {
     l
 }
 
+/// Builds the parked firmware Leslie of both organ layers (about 1.3 MB each), so that switching
+/// it on, or restoring the option into a fresh engine at a host reset, allocates nothing on the
+/// audio thread (D483).
+pub(crate) fn reserve_leslie(engine: &mut Stage4Engine) {
+    let organs = [&engine.organ_a, &engine.organ_b];
+    for (parked, organ) in engine.leslie_parked.iter_mut().zip(organs) {
+        if organ.leslie_fw.is_none() && parked.is_none() {
+            *parked = Some(Box::new(new_leslie(crate::fx::RingAdvance::ADVANCE)));
+        }
+    }
+}
+
 /// Parses a `--leslie-ring` value: `firmware | advance | frozen`.
 pub fn parse_leslie_ring(v: &str) -> Result<crate::fx::RingAdvance, String> {
     use crate::fx::RingAdvance;
@@ -1425,18 +1437,29 @@ impl FirmwareOptions {
         apply_b3_percussion_envelope(engine, Some(self.b3_percussion_envelope == Some(true)));
     }
 
-    /// Firmware Leslie on both organ layers, or back to the engine rotary. The processor is only
-    /// rebuilt (one allocation) when it is switched on or its ring behaviour changes, so repeated
-    /// identical commands keep the rotor state.
+    /// Firmware Leslie on both organ layers, or back to the engine rotary. The processor starts
+    /// from the boot state when it is switched on or its ring behaviour changes, so repeated
+    /// identical commands keep the rotor state. A reserved engine re-initialises its parked
+    /// processor; otherwise one is built here (D483).
     fn set_leslie(&self, engine: &mut Stage4Engine) {
-        for organ in [&mut engine.organ_a, &mut engine.organ_b] {
+        let organs = [&mut engine.organ_a, &mut engine.organ_b];
+        for (organ, parked) in organs.into_iter().zip(&mut engine.leslie_parked) {
             if !self.leslie_firmware {
-                organ.leslie_fw = None;
+                if let Some(leslie) = organ.leslie_fw.take() {
+                    *parked = Some(leslie);
+                }
                 organ.leslie_gain = 1.0;
                 continue;
             }
             if organ.leslie_fw.as_ref().map(|l| l.ring()) != Some(self.leslie_ring) {
-                organ.leslie_fw = Some(Box::new(new_leslie(self.leslie_ring)));
+                let built = organ.leslie_fw.take().or_else(|| parked.take());
+                organ.leslie_fw = Some(match built {
+                    Some(mut leslie) => {
+                        leslie.reset(self.leslie_ring);
+                        leslie
+                    }
+                    None => Box::new(new_leslie(self.leslie_ring)),
+                });
             }
             organ.leslie_gain = 10f32.powf(self.leslie_gain_mdb as f32 / 20_000.0);
             organ.leslie_fw_drive = self.leslie_drive;
