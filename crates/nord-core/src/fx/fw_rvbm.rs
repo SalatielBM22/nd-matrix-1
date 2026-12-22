@@ -47,7 +47,11 @@ pub struct ReverbMulti<F: Fp> {
     inp: [Frame; 4],
     out: [Frame; 4],
     n: usize,
+    idle: idle::Idle,
 }
+
+#[path = "fw_rvbm_idle.rs"]
+mod idle;
 
 /// The bit-exact path: 40-bit registers as the DSP has them.
 pub type FwReverbMulti = ReverbMulti<E40>;
@@ -76,6 +80,7 @@ impl<F: Fp> ReverbMulti<F> {
             inp: [[0.0; 2]; 4],
             out: [[0.0; 2]; 4],
             n: 0,
+            idle: idle::Idle::default(),
         };
         r.load(k);
         Some(r)
@@ -120,6 +125,7 @@ impl<F: Fp> ReverbMulti<F> {
         self.inp = [[0.0; 2]; 4];
         self.out = [[0.0; 2]; 4];
         self.n = 0;
+        self.idle = idle::Idle::default();
         self.set_amount_words(1.0, 0.0, true);
     }
 
@@ -134,6 +140,7 @@ impl<F: Fp> ReverbMulti<F> {
             return false;
         }
         if let Some(k) = words::TYPES.iter().position(|&t| t == self.rvb_type) {
+            self.catch_up();
             self.write_color(k, color);
         }
         true
@@ -190,6 +197,8 @@ impl<F: Fp> ReverbMulti<F> {
     /// Sets the send word `c[-31]` and the dry word `c[-30]`; `settle` also jumps the smoothed
     /// copy `c[-29]` (pole 0.9913 per call) to the send word.
     pub fn set_amount_words(&mut self, send: f32, dry: f32, settle: bool) {
+        self.catch_up();
+        self.idle.unsettle();
         self.core.wr(words::CTX - 31, send.to_bits());
         self.core.wr(words::CTX - 30, dry.to_bits());
         if settle {
@@ -198,7 +207,16 @@ impl<F: Fp> ReverbMulti<F> {
     }
 
     /// One call of the routine `0x120FDB` on 4 frames, in place (no latency beyond the block).
+    ///
+    /// Silent calls on a delay line that never held a sample are only counted (`fw_rvbm_idle.rs`).
     pub fn process_block4(&mut self, frames: &mut [Frame; 4]) {
+        if self.skip_silent(frames) {
+            return;
+        }
+        self.run_block4(frames);
+    }
+
+    fn run_block4(&mut self, frames: &mut [Frame; 4]) {
         let c = &mut self.core;
         for (k, v) in frames.iter().flatten().enumerate() {
             c.wr(IN + k as u32, v.to_bits());
