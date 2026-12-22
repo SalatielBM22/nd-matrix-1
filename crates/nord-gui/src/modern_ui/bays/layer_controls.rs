@@ -48,16 +48,16 @@ pub(super) fn init_chip(
     let clicked = widgets::chip_button(ui, "Init", false, accent)
         .on_hover_text(hint)
         .clicked();
-    if clicked {
-        // Layer Init drops a Synth layer's sample (Piano layers keep their sound).
-        if section == Section::Synth {
-            state.clear_sample_name(focus);
-        }
-        audio.send_command(crate::audio::AudioCommand::Program(
+    // A full command queue rejects the edit: then nothing changes on screen either.
+    let queued = clicked
+        && audio.send_command(crate::audio::AudioCommand::Program(
             crate::audio::ProgramEdit::LayerInit(layer_ops::init_target(section, focus)),
         ));
+    // Layer Init drops a Synth layer's sample (Piano layers keep their sound).
+    if queued && section == Section::Synth {
+        state.clear_sample_name(focus);
     }
-    clicked
+    queued
 }
 
 #[cfg(test)]
@@ -111,7 +111,7 @@ mod tests {
     #[test]
     fn layer_init_forgets_the_dropped_synth_sample() {
         let ctx = egui::Context::default();
-        let (audio, _rx) = AudioHandle::new();
+        let (audio, rx) = AudioHandle::new();
         let mut state = Stage4PanelState {
             loaded_sample_bc_names: [Some("Strings".into()), None],
             ..Default::default()
@@ -138,7 +138,12 @@ mod tests {
             modifiers: Default::default(),
         };
         let click = vec![egui::Event::PointerMoved(pos), button(true), button(false)];
-        frame(click, &mut state);
+        frame(click.clone(), &mut state);
         assert_eq!(state.sample_name(1), None);
+
+        drop(rx);
+        state.loaded_sample_bc_names[0] = Some("Strings".into());
+        frame(click, &mut state);
+        assert_eq!(state.sample_name(1), Some("Strings"), "a rejected edit");
     }
 }
