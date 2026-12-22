@@ -110,7 +110,7 @@ The previous engine table (`DELAY_TIME_MS`, 128 steps from `1500 ms` to `20 ms`,
 | Tempo sync (`kDlyClkEnable`) | the same id passes through the master clock object `0xC0024CC8` with the tempo; not decoded |
 | Which of `0x1206B0` / `0x1208AF` / `0x120AB5` the delay slot runs | the module lists all three (tags `0x100, 0x100, 0x200`); only `0x120AB5` consumes the ARM time words, so it is the time-keeping variant |
 | Exact `K` | interval only (section 1) |
-| Reverb tables at DM `0x9500A..` and the compressor `kCmpResponse` | not attempted in this change: `kCmpResponse` writes no word in any state tried ([fx-contexts](fx-contexts.md) s7), the reverb tables need the multi-tap module routines `0x12314A..` modelled first |
+| Reverb tables at DM `0x9500A..` and the compressor `kCmpResponse` | not attempted in this change: `kCmpResponse` wrote no word with the plain-integer cell; the Q16.16 cell writes the attack and release pairs ([fx-m5-m6-table](fx-m5-m6-table.md) s2, D362), the reverb tables need the multi-tap module routines `0x12314A..` modelled first |
 
 ## Implications
 
