@@ -18,6 +18,20 @@ impl ProgramHold {
         Some(self.moved_levels.load(Relaxed))
     }
 
+    /// [`Self::hold`] for a load that writes only the layer levels in `written` (engine layer
+    /// mask): the levels the host drove before, outside it, stay the host's.
+    pub fn hold_keeping_levels(&self, mask: u32, written: u32) {
+        let before = self
+            .levels_moved()
+            .unwrap_or(super::LEVEL_MASTER | super::LEVEL_COMPRESSOR | super::LEVEL_LAYERS);
+        self.hold(mask);
+        let keep = before & !(written << super::level_layer_bit(0).trailing_zeros());
+        if self.table.get().is_some() && keep != 0 {
+            self.moved_levels.store(keep, Relaxed);
+            self.armed.fetch_or(Group::Levels.bit(), Relaxed);
+        }
+    }
+
     /// The master level (plain) the engine levels already carry; `fallback` before the first load.
     pub fn master_seen(&self, fallback: f32) -> f32 {
         let bits = self.master_seen.load(Relaxed);
