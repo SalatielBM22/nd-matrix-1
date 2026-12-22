@@ -26,6 +26,7 @@ pub mod morph;
 pub mod oled_font;
 pub mod organ;
 pub mod os_update;
+mod per_rate;
 pub mod phase_wrap;
 pub mod piano;
 pub mod precision;

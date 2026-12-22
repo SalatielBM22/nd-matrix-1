@@ -15,7 +15,7 @@
 //! * Latency: about 0.4 ms (down kernel half width plus up kernel half width), the same on every
 //!   layer and on a bypassed layer, so a bypass switch never changes the delay. The first outputs
 //!   are silence.
-//! * Real time: tables are built in [`CanonRate::new`] (shared by `Arc`); `process_frame` touches
+//! * Real time: tables are built by the first [`CanonRate::new`] of a rate (shared by `Arc`, D478); `process_frame` touches
 //!   fixed rings only (no allocation, lock or I/O).
 //! * Provenance: [`CANON_RATE_HZ`] is ASSUMED, not the hardware rate. 48 kHz is the rate the
 //!   engine's FX were tuned, golden-hashed and compared with the hardware clips at; the firmware's
@@ -27,6 +27,7 @@
 use std::sync::Arc;
 
 use super::fw_rate_match::{blackman, row, sinc};
+use crate::per_rate::PerRate;
 
 /// The rate every FX chain runs at (ASSUMED, see the module docs).
 pub const CANON_RATE_HZ: f32 = 48_000.0;
@@ -65,6 +66,18 @@ impl Kernel {
         }
         Self { ratio, hw, taps }
     }
+}
+
+/// Both directions of host rate `fs`, shared by every converter of that rate (D478).
+fn shared_kernels(fs: f32) -> [Arc<Kernel>; 2] {
+    static DOWN: PerRate<Kernel> = PerRate::new();
+    static UP: PerRate<Kernel> = PerRate::new();
+    let (h, c) = (f64::from(fs), f64::from(CANON_RATE_HZ));
+    let key = h.to_bits();
+    [
+        DOWN.get(key, || Kernel::new(h, c)),
+        UP.get(key, || Kernel::new(c, h)),
+    ]
 }
 
 /// Streaming resampler over one [`Kernel`]: push input frames, pull output frames.
@@ -134,12 +147,12 @@ impl CanonRate {
         (8_000.0..=384_000.0).contains(&fs) && fits(h, c) && fits(c, h)
     }
 
-    /// Builds the tables for host rate `fs` (allocates; call outside the audio thread).
+    /// A converter for host rate `fs` (may build tables; call outside the audio thread).
     pub fn new(fs: f32) -> Self {
-        let (h, c) = (f64::from(fs), f64::from(CANON_RATE_HZ));
+        let [down, up] = shared_kernels(fs);
         Self {
-            down: Stream::new(Arc::new(Kernel::new(h, c))),
-            up: Stream::new(Arc::new(Kernel::new(c, h))),
+            down: Stream::new(down),
+            up: Stream::new(up),
         }
     }
 
@@ -177,6 +190,16 @@ mod tests {
             }
         }
         2.0 * (s * s + q * q).sqrt() / p
+    }
+
+    #[test]
+    fn converters_of_one_rate_share_their_kernels() {
+        let (a, b) = (CanonRate::new(96_000.0), CanonRate::new(96_000.0));
+        assert!(Arc::ptr_eq(&a.down.k, &b.down.k) && Arc::ptr_eq(&a.up.k, &b.up.k));
+        assert!(!Arc::ptr_eq(&a.down.k, &a.up.k));
+        assert!(!Arc::ptr_eq(&a.down.k, &CanonRate::new(44_100.0).down.k));
+        assert_eq!(a.down.k.taps, Kernel::new(96_000.0, 48_000.0).taps);
+        assert_eq!(a.up.k.taps, Kernel::new(48_000.0, 96_000.0).taps);
     }
 
     #[test]

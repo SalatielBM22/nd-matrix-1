@@ -6,6 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [D478](#d478-sample-rate-dependent-constructor-tables-are-built-once-per-rate) | 2026-12-22 | FX converter kernels and the default piano sound are shared per sample rate | proposed (renumber on merge) |
 | [D432](#d432-per-boundary-gap-lines-are-opt-in-until-measured-on-real-frames) | 2026-12-21 | One Theil-Sen line per white-key boundary; synthetic test only | proposed (renumber on merge) |
 | [D431](#d431-no-audio-x-video-combination-variant-is-adopted) | 2026-12-21 | None beats the shipped rule held out (3 folds, n = 58) | proposed (renumber on merge) |
 | [D430](#d430-key-detector-changes-are-judged-leave-one-window-out) | 2026-12-21 | Choose on the other windows, score on the held-out one | proposed (renumber on merge) |
@@ -4128,3 +4129,13 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** `fm_stage1`/`fm_stage2` emit 4 samples per pass (2 bus frames at `F_SY`) with `inc_k = FIX(e_k * p0 * r, 31)` wrapping mod `2^32`, so `p0 = f / F_SY` yields `f` Hz only at `2 * F_SY`. Keeping it opt-in leaves default audio unchanged (`render_hash` identical to `main`, 8,040 lines, 2026-12-21). Re-measured 2026-12-21: `Synth Clarinet` fundamental LLE 261.8 Hz, native 261.6 Hz, 130.8 Hz before (research note s6).
 - **Alternatives:** Modify `FmVoice::select` to write `arm[0]` immediately (deferred: unverified across all `FM-H`/`FM-I` categories 49..53); flip `--synth-fw-fm` or D127 (rejected: fails D22, no hardware FM/WT clip).
 - **Impact:** `crates/nord-core/src/synth/fw_fm/{stream,voice}.rs`, [lle-synth-fm-wavetable-gaps](research/lle-synth-fm-wavetable-gaps.md), [OPEN-QUESTIONS](OPEN-QUESTIONS.md), [ROADMAP](ROADMAP.md). Default audio bit-identical.
+
+### D478. Sample-rate dependent constructor tables are built once per rate
+
+- **Status:** proposed 2026-12-22 (renumber on merge). Output bit-identical.
+- **Decided by:** performance task (#691, #654).
+- **Context:** Each FX chain built its own windowed-sinc tables (`RateMatch` twice per chain, `CanonRate` twice per chain at host rates other than 48 kHz, eight chains), and each piano layer synthesised its own 1.5 s placeholder instrument. At 48 kHz the sinc tables were about half of the instructions of a warm `Stage4Engine::new` and the two pianos about a quarter.
+- **Decision:** `per_rate::PerRate` keeps one table per rate in a fixed set of 8 `OnceLock` slots, filled by the first constructor. It is used for both converter directions and for the default piano sound. Later rates are built uncached.
+- **Why:** The tables are read-only and depend only on the rate. Warm construction at 48 kHz: about 15 ms to 4.8 ms, 186 to 126 allocations, 13.86 to 10.98 MB; at 96 kHz about 36 ms to 4.9 ms, 226 to 134 allocations, 16.45 to 11.01 MB. No lock is taken once a rate is stored, so a constructor that asks for the engine's own rate never waits, and nothing is added to the audio path.
+- **Alternatives:** A `Mutex` map of `Weak` (rejected: a lock in code that constructors of chains reach, and the tables are rebuilt after every drop); passing shared tables into each constructor (rejected: changes public constructors). Sizing the delay lines down was also looked at (rejected here: they are zeroed pages that cost little until written, and every chain runs at 48 kHz).
+- **Impact:** `per_rate.rs`, `fx/{fw_rate_match,canon_rate}.rs`, `piano.rs`, `piano/default_grand.rs`, [effects-and-routing](specs/effects-and-routing.md), [piano-engine](specs/piano-engine.md). The cache keeps a reference to each table for the life of the process (under 1 MB per rate).
