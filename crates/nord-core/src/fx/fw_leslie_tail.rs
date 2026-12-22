@@ -154,9 +154,9 @@ impl LeslieTail {
                     *v = f32::from_bits(core.rd(a));
                 }
                 let p = (self.n + f) % HIST;
-                for lane in 0..2 {
-                    self.hist[cab][lane][p] = x[lane];
-                    self.hist[cab][lane][p + HIST] = x[lane];
+                for (lane, &v) in x.iter().enumerate() {
+                    self.hist[cab][lane][p] = v;
+                    self.hist[cab][lane][p + HIST] = v;
                 }
             }
         }
