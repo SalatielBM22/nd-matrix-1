@@ -184,6 +184,33 @@ Test: write both words before the key (`f` = 1.0), read `0xE06EF`, add 1.
 | 2.0, 6.0 | 2.0 | 2.75 | 4.17 | 6.0 |
 | 6.0, 2.0 | - | 4.5 | - | 2.0 |
 
-EMPIRICAL (run). On the float bits, 2.75 is weight 0.25 and 4.17 is 0.695, the same weights as the byte 3 table above. So each pair is a value at zero velocity and a value at full velocity. Which sound parameter `blend` and `f` scale is not traced: `--rwatch` on `0xE06EF` (and on `0xE070D`, the same field one stride up) lists no load in this program, over a note held and released (3,000 ticks). The consumer may be gated by a flag or need a sample voice.
+EMPIRICAL (run). On the float bits, 2.75 is weight 0.25 and 4.17 is 0.695, the same weights as the byte 3 table above. So each pair is a value at zero velocity and a value at full velocity. Which sound parameter `blend` and `f` scale is not traced: `--rwatch` on `0xE06EF` (and on `0xE070D`, the same field one stride up) lists no load in this program, over a note held and released (3,000 ticks). With a sample loaded it is read (next section).
+
+### With the sample loaded (LLE, `--sample-sty`)
+
+Checked 2026-12-22, OS v1.66, `lle_engine_run` with the factory program "Mellotron Voices" in the EEPROM and the factory sample "Carina Accordion 1", `--sample FILE --sample-sty --note-on 2000:60:100 --master-clock --synth-tap`. `--sample` alone loads the sample with the firmware's loader but leaves the tables zero. `--sample-sty` then calls the apply routine `0xC01C1ACC` and the eight sender routines (`crates/nord-lle/src/sample_sty.rs`); what schedules them on the board is not traced, so this is a stand-in.
+
+Every traced table then has a reader on PNO core 2, and none on ORG cores 1 or 2:
+
+| Words | Load at pc | How often in one note | Tag |
+|---|---|---|---|
+| `0xB13BC`, `0xB16C2`, `0xB1CCE`, `0xB1D4F` | `0x1204bc..0x120590` | once, at note on | EMPIRICAL (run) |
+| scalars `0xC1B49..0xC1B4E` | `0x124bad..0x124be7` | once | EMPIRICAL (run) |
+| `0xE1202 + key + 4` | `0x124ced` | 538 loads | EMPIRICAL (run) |
+| `0xE06EF`, `(blend - 1) * f` of bytes 47..75 | `0x124ede..0x124ef9` | 900 loads in 1,000 ticks, each site | EMPIRICAL (run) |
+
+The loads were listed with `--rwatch CORE:ADDR:LEN` (one window per core and run, so one run per window, with the same window on `pno2`, `org1` and `org2`): `0xB13BC:129`, `0xB16C2:129`, `0xB1CCE:773`, `0xE1202:129` and `0xC1B49:6` over `--ticks 2600`; `pno2:0xE06EF:1` over `--ticks 3000 --note-off 2600:60`.
+
+So the blended value feeds a multiply-accumulate routine that runs about once per DSP pass. What that routine does is not established: PNO core 2 is silent for a sample voice in this setup, so its effect cannot be heard or measured.
+
+The packed word at `0xE1202 + k` ([data/sty-send-map.csv](data/sty-send-map.csv); DSP use is a static reading of the code at `0x124ced`):
+
+| Bits | From `sty` bytes | DSP use |
+|---|---|---|
+| 16..31 | 22, 23, 24 (per key range) | unsigned, / 65536 |
+| 8..15 | none of the bytes probed | unsigned, / 256 |
+| 0..7 (signed) | 14, 15, 16 (per key range); a nonzero byte 10 flips the sign | magnitude scaled by about 4.7e-4, its sign copied onto another term |
+
+No sound parameter is named for any of these.
 
 Bytes 79..84 stay open. Factory data (`tools/sty_env_score.py`, 213 layers): the stored Amp release equals byte 79 in 137 layers and the largest of 79..81 in 138, so these do not separate the two, and `SampleStyle` is unchanged. Attack knob 0 with byte 88 clear is stored by 173. The stored Amp decay is none of bytes 85..87 in any of the 101 layers whose bytes are not all 127, which agrees with the velocity reading. The engine does not model the table.
