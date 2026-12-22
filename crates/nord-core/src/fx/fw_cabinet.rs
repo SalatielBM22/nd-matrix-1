@@ -74,6 +74,8 @@ pub(super) struct FwCabinet {
     /// Ring slot of the newest sample of the equivalent circular history (`0..LEN`).
     pos: usize,
     /// Set at construction when the CPU takes the AVX2 build of the block kernel.
+    /// Only `fw_cabinet_simd.rs` reads it, and only on x86_64.
+    #[cfg_attr(not(target_arch = "x86_64"), allow(dead_code))]
     pub(super) wide: bool,
 }
 
