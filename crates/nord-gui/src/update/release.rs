@@ -1,8 +1,8 @@
 //! Release metadata: version order, the latest-release JSON and `SHA256SUMS.txt`
 //! (`docs/specs/app-updater.md`).
 
-/// VERIFIED: the GitHub repository that publishes releases = `.github/workflows/release.yml` and
-/// `APP_URL` in `tools/release_installers.py`, checked by `gh repo view`.
+/// VERIFIED: the repository that publishes releases = `APP_URL` in `tools/release_installers.py`,
+/// checked by `asset_names_match_the_published_release`.
 pub const REPO: &str = "ymatrix1/nd-matrix-1";
 
 /// URL of the newest release that is neither a draft nor a pre-release.

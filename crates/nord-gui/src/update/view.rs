@@ -14,18 +14,21 @@ impl Updater {
             State::Applied { quit: false } => {
                 "Updated. Restart the app to use the new version.".into()
             }
+            State::InstallFailed(v, e) => format!("Version {v} was not installed: {e}"),
             State::Failed(e) => format!("Update problem: {e}"),
         }
     }
 
     /// The button that fits an available version.
     fn action(&mut self, ui: &mut egui::Ui) {
-        if !matches!(self.state, State::Available(_)) {
-            return;
-        }
+        let label = match self.state {
+            State::Available(_) => "Download and install",
+            State::InstallFailed(..) => "Try again",
+            _ => return,
+        };
         if self.install == Install::Manual {
             ui.hyperlink_to("Open the download page", release::releases_page());
-        } else if ui.button("Download and install").clicked() {
+        } else if ui.button(label).clicked() {
             self.update(Curl);
         }
     }
@@ -33,7 +36,7 @@ impl Updater {
     fn wants_notice(&self) -> bool {
         match &self.state {
             State::Available(v) => self.settings.dismissed != Some(v.to_string()),
-            State::Downloading(_) | State::Applied { .. } => true,
+            State::Downloading(_) | State::Applied { .. } | State::InstallFailed(..) => true,
             _ => false,
         }
     }
@@ -57,7 +60,9 @@ impl Updater {
                     self.action(ui);
                     if matches!(
                         self.state,
-                        State::Available(_) | State::Applied { quit: false }
+                        State::Available(_)
+                            | State::InstallFailed(..)
+                            | State::Applied { quit: false }
                     ) && ui.button("Later").clicked()
                     {
                         self.dismiss();
@@ -69,8 +74,11 @@ impl Updater {
     /// The body of the Settings section.
     pub fn show_settings(&mut self, ui: &mut egui::Ui) {
         ui.label(self.status_line());
+        if let Some(e) = &self.check_error {
+            ui.label(format!("The last check failed: {e}"));
+        }
         ui.horizontal(|ui| {
-            let busy = self.pending.is_some();
+            let busy = self.is_busy();
             if ui
                 .add_enabled(!busy, egui::Button::new("Check now"))
                 .clicked()
@@ -107,6 +115,17 @@ mod tests {
             u.show_notice(ctx);
             egui::CentralPanel::default().show(ctx, |ui| u.show_settings(ui));
         });
+        u.dismiss();
+        assert!(!u.wants_notice());
+    }
+
+    #[test]
+    fn a_failed_install_keeps_the_notice_open() {
+        let ctx = egui::Context::default();
+        let mut u = Updater::new("0.1.0", Install::WindowsSetup, None, ctx);
+        u.state = State::InstallFailed(Version::parse("0.2.0").expect("version"), "disk".into());
+        assert!(u.wants_notice());
+        assert!(u.status_line().contains("disk"));
         u.dismiss();
         assert!(!u.wants_notice());
     }

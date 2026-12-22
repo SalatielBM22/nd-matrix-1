@@ -8,21 +8,14 @@ use std::path::{Path, PathBuf};
 /// below GitHub's unauthenticated limit of 60 requests an hour.
 pub const CHECK_INTERVAL_S: u64 = 24 * 60 * 60;
 
-fn on() -> bool {
-    true
-}
-
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default)]
 pub struct UpdateSettings {
-    #[serde(default = "on")]
     pub auto_check: bool,
     /// Unix time of the last successful check.
-    #[serde(default)]
     pub last_check: u64,
     /// Version found by that check, so the notice survives a restart between checks.
-    #[serde(default)]
     pub latest: Option<String>,
-    #[serde(default)]
     pub dismissed: Option<String>,
 }
 

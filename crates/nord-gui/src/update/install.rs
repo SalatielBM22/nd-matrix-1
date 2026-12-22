@@ -1,6 +1,7 @@
 //! Which file updates this installation, and how it is applied (`docs/specs/app-updater.md`).
 
 use super::release::Version;
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -18,11 +19,19 @@ pub enum Install {
 }
 
 impl Install {
-    /// Looks at the running executable.
+    /// Looks at the running executable. `APPIMAGE` and `APPDIR` are set by the AppImage runtime.
     pub fn detect() -> Self {
         let exe = std::env::current_exe().unwrap_or_default();
-        let appimage = std::env::var_os("APPIMAGE").map(PathBuf::from);
-        Self::classify(std::env::consts::OS, &exe, appimage, |p| p.is_file())
+        Self::classify(
+            std::env::consts::OS,
+            &exe,
+            appimage_of(
+                &exe,
+                std::env::var_os("APPIMAGE"),
+                std::env::var_os("APPDIR"),
+            ),
+            |p| p.is_file(),
+        )
     }
 
     fn classify(
@@ -32,7 +41,8 @@ impl Install {
         is_file: impl Fn(&Path) -> bool,
     ) -> Self {
         match os {
-            // VERIFIED: Inno Setup writes unins000.exe into {app}; portable zips have none.
+            // ASSUMED: Inno Setup writes its uninstaller as unins000.exe in {app} and portable
+            // zips have none; an installed copy of a real setup.exe would confirm it.
             "windows"
                 if exe
                     .parent()
@@ -49,9 +59,8 @@ impl Install {
         }
     }
 
-    /// Release asset that updates this installation. VERIFIED: names = the assets of release
-    /// v0.1.14 and `tools/release_installers.py`, checked by
-    /// `asset_names_match_the_published_release`.
+    /// Release asset that updates this installation. VERIFIED: names = the patterns in
+    /// `tools/release_installers.py`, checked by `asset_names_match_the_published_release`.
     pub fn asset_name(&self, version: Version) -> Option<String> {
         match self {
             Self::WindowsSetup => Some(format!("nd-matrix-1-v{version}-windows-x86_64-setup.exe")),
@@ -79,11 +88,25 @@ impl Install {
             }
             Self::AppImage(current) => {
                 replace_file(download, current).map_err(failed)?;
+                let _ = std::fs::remove_file(download);
                 Ok(false)
             }
             Self::Manual => Err("this installation is updated by hand".into()),
         }
     }
+}
+
+/// The AppImage this process runs from. Both variables are inherited by child processes, so a
+/// copy started by another AppImage sees that application's values: they count only when the
+/// executable is inside `APPDIR`, the mount of the image.
+fn appimage_of(
+    exe: &Path,
+    appimage: Option<OsString>,
+    appdir: Option<OsString>,
+) -> Option<PathBuf> {
+    let appdir = PathBuf::from(appdir?);
+    let ours = !appdir.as_os_str().is_empty() && exe.starts_with(&appdir);
+    ours.then_some(appimage).flatten().map(PathBuf::from)
 }
 
 /// Puts `new` in place of `current` with one rename, so a failure leaves the old file whole.
@@ -158,6 +181,27 @@ mod tests {
             Some("nd-matrix-1-0.1.14-x86_64.AppImage")
         );
         assert_eq!(name(Install::Manual), None);
+        let script = include_str!("../../../../tools/release_installers.py");
+        for pattern in [
+            "nd-matrix-1-{label}-{platform.name}-setup",
+            "nd-matrix-1-{label}-{platform.name}.pkg",
+            "nd-matrix-1-{_strip_v(label)}-{arch}.AppImage",
+            super::super::release::REPO,
+        ] {
+            assert!(script.contains(pattern), "{pattern}");
+        }
+    }
+
+    #[test]
+    fn another_applications_appimage_variables_are_ignored() {
+        let ours = Path::new("/tmp/.mount_nd/usr/bin/nd-matrix-1");
+        let image = Some(OsString::from("/home/u/other.AppImage"));
+        let mount = |m: &str| Some(OsString::from(m));
+        let at = |exe: &Path, dir| appimage_of(exe, image.clone(), dir);
+        assert!(at(ours, mount("/tmp/.mount_nd")).is_some());
+        assert_eq!(at(ours, mount("/tmp/.mount_other")), None);
+        assert_eq!(at(Path::new("/usr/bin/nd-matrix-1"), mount("")), None);
+        assert_eq!(at(ours, None), None);
     }
 
     #[test]
@@ -170,6 +214,7 @@ mod tests {
         let install = Install::AppImage(current.clone());
         assert_eq!(install.apply(&new), Ok(false));
         assert_eq!(std::fs::read(&current).expect("read"), b"new");
+        assert!(!new.exists(), "the download is removed");
         assert!(install.apply(&dir.join("missing")).is_err());
         assert_eq!(std::fs::read(&current).expect("read"), b"new");
         assert!(!dir.join("app.AppImage.update").exists());

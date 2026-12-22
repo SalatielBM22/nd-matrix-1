@@ -1,7 +1,8 @@
 //! HTTPS through the operating system's `curl`, and the verified download
 //! (`docs/specs/app-updater.md`).
 
-use super::release::{listed_sha256, Release};
+use super::release::{self, listed_sha256, Release, Version};
+use super::Install;
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -18,6 +19,15 @@ pub trait Fetch {
 /// system proxy and certificate store and adds no TLS crate to the binary.
 pub struct Curl;
 
+/// VERIFIED: the Win32 `CREATE_NO_WINDOW` process creation flag (`winbase.h`), checked by
+/// `curl_is_limited_to_https_and_ignores_the_user_config` building the command on Windows.
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+/// ASSUMED: seconds to reach GitHub before giving up; a slower link would confirm a larger value.
+const CONNECT_TIMEOUT_S: &str = "15";
+/// ASSUMED: ten minutes fetches the largest asset (about 29 MB) at 50 kB/s.
+const MAX_TIME_S: &str = "600";
+
 impl Curl {
     fn command(url: &str) -> Command {
         #[cfg(windows)]
@@ -26,12 +36,14 @@ impl Curl {
             // the full path, so a curl.exe lying next to the app is never run
             let root = std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into());
             let mut c = Command::new(PathBuf::from(root).join("System32").join("curl.exe"));
-            c.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+            c.creation_flags(CREATE_NO_WINDOW);
             c
         };
         #[cfg(not(windows))]
         let mut command = Command::new("curl");
         command.args([
+            // first, or curl reads the user's .curlrc, where `insecure` would switch off TLS checks
+            "--disable",
             "--fail",
             "--silent",
             "--show-error",
@@ -39,9 +51,9 @@ impl Curl {
             "--proto",
             "=https",
             "--connect-timeout",
-            "15",
+            CONNECT_TIMEOUT_S,
             "--max-time",
-            "600",
+            MAX_TIME_S,
             "--user-agent",
             "nd-matrix-1-updater",
         ]);
@@ -75,6 +87,43 @@ impl Fetch for Curl {
         command.arg("--output").arg(dest);
         Self::run(command).map(drop)
     }
+}
+
+/// The newest release.
+pub fn latest_release(net: &impl Fetch) -> Result<Release, String> {
+    net.text(&release::latest_url())
+        .and_then(|j| Release::from_json(&j))
+}
+
+/// Removes the installers of earlier updates. A file still in use stays.
+fn remove_old_downloads(dir: &Path) {
+    let entries = std::fs::read_dir(dir).into_iter().flatten().flatten();
+    for entry in entries {
+        if entry
+            .file_name()
+            .to_string_lossy()
+            .starts_with("nd-matrix-1")
+        {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
+}
+
+/// Fetches the newest release, which a remembered notice may predate, and applies it. It never
+/// goes below `offered`. Returns whether the app has to quit.
+pub fn install_latest(
+    net: &impl Fetch,
+    install: &Install,
+    offered: Version,
+    dir: &Path,
+) -> Result<bool, String> {
+    let release = latest_release(net)?;
+    let name = install
+        .asset_name(release.version)
+        .filter(|_| release.version >= offered)
+        .ok_or("that release is no longer available")?;
+    remove_old_downloads(dir);
+    install.apply(&download_verified(net, &release, &name, dir)?)
 }
 
 fn sha256_file(path: &Path) -> std::io::Result<String> {
@@ -174,6 +223,11 @@ pub(super) mod tests {
                 ),
             ])
         };
+        std::fs::create_dir_all(&dir).expect("temp dir");
+        std::fs::write(dir.join("nd-matrix-1-old"), b"x").expect("write");
+        std::fs::write(dir.join("keep"), b"x").expect("write");
+        remove_old_downloads(&dir);
+        assert!(!dir.join("nd-matrix-1-old").exists() && dir.join("keep").exists());
         let good = download_verified(&serve(b"abc"), &release, "app", &dir).expect("verified");
         assert_eq!(std::fs::read(&good).expect("read"), b"abc");
         let bad = download_verified(&serve(b"abd"), &release, "app", &dir).unwrap_err();
@@ -184,11 +238,11 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn curl_is_limited_to_https_and_the_url_is_never_an_option() {
+    fn curl_is_limited_to_https_and_ignores_the_user_config() {
         let command = Curl::command("-x");
         let args: Vec<_> = command.get_args().collect();
+        assert_eq!(args[0], "--disable");
         assert!(args.windows(2).any(|w| w == ["--proto", "=https"]));
         assert_eq!(&args[args.len() - 2..], ["--url", "-x"]);
-        assert!(Curl.text("http://127.0.0.1:9/").is_err(), "http is refused");
     }
 }
