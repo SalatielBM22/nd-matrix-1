@@ -17,6 +17,7 @@ pub mod firmware;
 pub mod firmware_setting;
 pub mod flush_denormals;
 pub mod fx;
+pub mod fx_pool;
 pub mod heap_array;
 #[cfg(test)]
 mod level_chain;

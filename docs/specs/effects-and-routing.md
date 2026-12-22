@@ -186,6 +186,8 @@ The classic panel renderer for this section was removed (6556cf61). The Modern U
 
 Invariant: the output is the frame by frame render bit for bit for every block length. It holds because morph controllers, tempo, routing and rack settings change only between render calls (MIDI and program loads), so a host that splits its buffer at an event's frame keeps the event sample accurate. No allocation or lock: the columns are allocated with the engine.
 
+With `NS4_FX_WORKERS` set the FX jobs run on several cores ([fx-worker-pool](fx-worker-pool.md)).
+
 ## 3. Master Bus: Global Compressor & Reconstruction Stage
 
 After summing all 7 active layers:

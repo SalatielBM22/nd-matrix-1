@@ -158,6 +158,8 @@ pub struct Stage4Engine {
     pub synth_b: Box<SynthLayer>,
     pub synth_c: Box<SynthLayer>,
     pub fx_chains: Box<[LayerFxChain]>,
+    /// Workers for the FX stage of the block render; `None` (the default) is one core.
+    fx_pool: Option<std::sync::Arc<crate::fx_pool::FxPool>>,
     /// Columns of the block render ([`block`]).
     block: Box<block::BlockScratch>,
     /// GLOBAL / GROUP effect modes (all off by default); applied by [`Self::apply_fx_sharing`].
@@ -298,6 +300,7 @@ impl Stage4Engine {
             synth_b: heap(|| SynthLayer::new(fs)),
             synth_c: heap(|| SynthLayer::new(fs)),
             fx_chains: boxed_fx_chains(fs),
+            fx_pool: None,
             block: heap(block::BlockScratch::default),
             fx_sharing: FxSharing::default(),
             global_reverb: heap(|| LayerFxChain::new(fs)),

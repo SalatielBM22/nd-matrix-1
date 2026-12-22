@@ -11,11 +11,22 @@
 //! controllers, tempo, routing and rack settings change only between render calls (MIDI and
 //! program loads), so a caller that splits its buffer at an event's frame keeps the event sample
 //! accurate. Allocation free; the columns are allocated with the engine.
+//!
+//! With an [`FxPool`] set ([`Stage4Engine::set_fx_pool`]) the jobs of a range run on several
+//! cores; a job only borrows its own rack and columns, so the output does not change
+//! (`docs/specs/fx-worker-pool.md`).
 
 use super::*;
+use crate::fx_pool::FxPool;
+use std::sync::Arc;
 
 /// Longest range one pass of the three stages covers; longer buffers are split.
 pub const BLOCK_MAX: usize = 64;
+/// Shorter ranges (a host splitting at MIDI events) run their jobs on the calling thread: waking
+/// the workers would cost about as much as it saves.
+/// ASSUMED: one rack takes about 2 us per frame, so 32 frames are some 60 us of work per job
+/// against a wake-up of some 10 us. Only affects timing, never the output.
+const MIN_PARALLEL_FRAMES: usize = 32;
 
 /// The seven layer signal columns (layer output in, rack output after the FX stage) and the wet
 /// share of each rack per frame.
@@ -58,7 +69,60 @@ impl FxJob<'_> {
     }
 }
 
+/// Runs the job in a pool slot (the pool hands out `&mut`, [`FxJob::run`] consumes).
+fn run_slot(job: &mut Option<FxJob<'_>>) {
+    if let Some(job) = job.take() {
+        job.run();
+    }
+}
+
 impl Stage4Engine {
+    /// Runs the FX jobs of the block renderers on `pool`, or on the calling thread again with
+    /// `None`. Call it off the audio thread: dropping the last owner of a pool joins its threads.
+    /// The output does not change either way.
+    pub fn set_fx_pool(&mut self, pool: Option<Arc<FxPool>>) {
+        self.fx_pool = pool;
+    }
+
+    /// Worker threads the FX jobs run on besides the caller; `0` without a pool.
+    pub fn fx_workers(&self) -> usize {
+        self.fx_pool.as_ref().map_or(0, |p| p.workers())
+    }
+
+    /// Renders `frames` frames of the four outputs and hands each to `write` with its index, in
+    /// order. The same as calling [`Self::render_frame_multi`] `frames` times, bit for bit, and
+    /// like it without the per-block control work of [`Self::process_block`]. Allocation free.
+    pub fn render_frames(&mut self, frames: usize, mut write: impl FnMut(usize, [f32; 4])) {
+        let mut out = [[0.0; 4]; BLOCK_MAX];
+        let mut at = 0;
+        while at < frames {
+            let n = (frames - at).min(BLOCK_MAX);
+            self.render_chunk(&mut out[..n]);
+            for (i, f) in out[..n].iter().enumerate() {
+                write(at + i, *f);
+            }
+            at += n;
+        }
+    }
+
+    /// The FX stage of a range of `frames`: on the pool when there is one and it is worth it.
+    fn run_fx_stage(&mut self, frames: usize) {
+        // Taken out so the jobs can borrow the engine; moving the `Arc` costs nothing.
+        let pool = self.fx_pool.take();
+        match &pool {
+            Some(pool) if frames >= MIN_PARALLEL_FRAMES => {
+                let mut jobs = self.fx_jobs(frames);
+                let mut slots: [Option<FxJob<'_>>; 7] = std::array::from_fn(|_| jobs.next());
+                if !pool.run(&mut slots, run_slot) {
+                    // Another engine holds the workers: this range runs on one core.
+                    slots.iter_mut().for_each(run_slot);
+                }
+            }
+            _ => self.fx_jobs(frames).for_each(FxJob::run),
+        }
+        self.fx_pool = pool;
+    }
+
     /// The morph controllers the render uses (opt-in firmware weights `v / 128`, D159; the default
     /// keeps `v / 127`).
     pub(super) fn render_controllers(&self) -> MorphControllers {
@@ -95,9 +159,7 @@ impl Stage4Engine {
                 column[f] = x;
             }
         }
-        for job in self.fx_jobs(out.len()) {
-            job.run();
-        }
+        self.run_fx_stage(out.len());
         let ctrl = self.render_controllers();
         for (f, y) in out.iter_mut().enumerate() {
             *y = self.mix_frame(f, &ctrl);
@@ -176,6 +238,32 @@ mod tests {
             out
         };
         assert_eq!(run(false), run(true));
+    }
+
+    #[test]
+    fn a_pool_renders_the_one_core_output_bit_for_bit() {
+        let _flush = crate::flush_denormals::FlushDenormals::enable();
+        let pool = Arc::new(FxPool::new(3, || {}).expect("threads start"));
+        let render = |pool: Option<Arc<FxPool>>| {
+            let mut e = busy();
+            e.fx_sharing.reverb_global = Some(1);
+            e.apply_fx_sharing();
+            e.fx_chains[3].bypass = true;
+            e.set_fx_pool(pool);
+            let mut out = Vec::new();
+            for len in [128, 31, 32, 300, 1, 0, BLOCK_MAX, 77] {
+                e.render_frames(len, |_, f| out.push(f.map(f32::to_bits)));
+            }
+            out
+        };
+        let want = render(None);
+        assert!(want.iter().any(|f| f[0] != 0), "the engine sounds");
+        assert!(render(Some(pool.clone())) == want, "pooled output differs");
+        let mut e = Stage4Engine::new(48_000.0);
+        e.set_fx_pool(Some(pool));
+        assert_eq!(e.fx_workers(), 3);
+        e.set_fx_pool(None);
+        assert_eq!(e.fx_workers(), 0);
     }
 
     #[test]

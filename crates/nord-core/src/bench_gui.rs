@@ -1,6 +1,6 @@
 //! `ns4 bench --gui`: the workload and render path of the standalone GUI callback.
 //!
-//! The GUI renders `render_frame()` per frame (no `process_block`, one stereo pair) after
+//! The GUI renders `render_frames()` (no `process_block`, one stereo pair) after
 //! `FirmwareOptions::apply_exact`, with the keys pressed through MIDI. This module times that path
 //! block by block from the very first block (no warm-up unless asked), reports the tail
 //! (blocks over the deadline, worst block and where it was) and can replay key churn to price a
@@ -189,11 +189,9 @@ pub fn time_blocks(cfg: GuiBenchConfig, setup: impl FnOnce(&mut Stage4Engine)) -
             }
             note(&mut e, on, true);
         }
-        for f in buf.iter_mut() {
-            let [l, r] = e.render_frame();
-            f[0] = l * STANDALONE_MASTER_VOL;
-            f[1] = r * STANDALONE_MASTER_VOL;
-        }
+        e.render_frames(buf.len(), |f, [l, r, _, _]| {
+            buf[f] = [l * STANDALONE_MASTER_VOL, r * STANDALONE_MASTER_VOL];
+        });
         if timed {
             times.push(t0.elapsed().as_secs_f64() * 1000.0);
             pressed.push(churn);
