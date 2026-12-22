@@ -10,7 +10,7 @@ parent: ns4-lle1
 ---
 
 ## Context
-[native-vs-lle-full-sound](../docs/research/native-vs-lle-full-sound.md) (2026-12-22): 79 piano-only programs compare. With effects off the colour median is 2.4 dB, inside the 4 dB limit, but 24 programs are over the 3 dB level limit (French Harpsi -9.6, Amped Phase Clav -9.1) and 12 over the colour limit (Live CP Grand 9.0, Unstable CP 7.9). Whether the oracle tap or the native piano causes those is not known. What the oracle cannot judge:
+[native-vs-lle-full-sound](../docs/research/native-vs-lle-full-sound.md) (2026-12-22): 79 piano-only programs compare. With effects off the colour median is 2.4 dB, inside the 4 dB limit, but 23 programs are over the 3 dB level limit (French Harpsi -9.6, Amped Phase Clav -9.1) and 12 over the colour limit (Live CP Grand 9.0, Unstable CP 7.9). Whether the oracle tap or the native piano causes those is not known. What the oracle cannot judge:
 
 | Limit | Evidence |
 |---|---|

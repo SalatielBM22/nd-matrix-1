@@ -1300,7 +1300,12 @@ impl FirmwareOptions {
         o.fx.delay_analog_fw |= has("--fx-delay-analog");
         o.fx.delay_swing |= has("--fx-delay-swing");
         o.fx.to_rotary_no_drive |= has("--fx-to-rotary-bypass");
+        // D1208: the firmware clean drive is the default; the opt-out restores the `tanh` drive.
+        // `--fx-clean-drive` stays accepted.
         o.fx.clean_drive |= has("--fx-clean-drive");
+        if has("--legacy-clean-drive") {
+            o.fx.clean_drive = false;
+        }
         o.fx.spring_color |= has("--fx-spring-color");
         o.fx.eq_comp_rate |= has("--fx-eq-comp-rate");
         o.apply_delay_args(args);
@@ -1376,6 +1381,8 @@ impl FirmwareOptions {
             c.firmware_fx.lp24 = self.fx.lp24;
             // On in the engine default (D380): `--legacy-mod-fx-laws` has to switch it off.
             c.firmware_fx.mod_fx_laws = self.fx.mod_fx_laws;
+            // On in the engine default (D1208): `--legacy-clean-drive` has to switch it off.
+            c.firmware_fx.clean_drive = self.fx.clean_drive;
             // On in the engine default (D1152): `--legacy-delay-fb-filter` has to switch it off.
             crate::render_opts_delay::write(&self.fx, &mut c.firmware_fx);
             // The parity ports are on in the engine default (D163, D173), so the opt-outs
@@ -2197,6 +2204,14 @@ impl FirmwareOptions {
         {
             parts.push("legacy-mod-fx-laws".into());
         }
+        if !self.fx.clean_drive
+            && FirmwareFx::DEFAULT.clean_drive
+            && !parts
+                .iter()
+                .any(|p| p == "legacy-fx-ports" || p == "legacy-mod2")
+        {
+            parts.push("legacy-clean-drive".into());
+        }
         if self.fx.pump_clock_law {
             parts.push("pump-clock-law".into());
         }
@@ -2209,7 +2224,6 @@ impl FirmwareOptions {
             (self.fx.delay_ping_pong, "fx-delay-ping-pong"),
             (self.fx.delay_swing, "fx-delay-swing"),
             (self.fx.to_rotary_no_drive, "fx-to-rotary-bypass"),
-            (self.fx.clean_drive, "fx-clean-drive"),
             (self.fx.spring_color, "fx-spring-color"),
             (self.fx.eq_comp_rate, "fx-eq-comp-rate"),
             (self.fx.eq_unit_calls, "eq-unit-calls"),

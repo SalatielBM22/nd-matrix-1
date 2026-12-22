@@ -169,7 +169,7 @@ mod tests {
     }
 
     #[test]
-    fn it_is_off_by_default_at_drive_zero_and_under_an_amp_model() {
+    fn it_changes_nothing_at_drive_zero_or_under_an_amp_model() {
         for (cab, drive) in [
             (AmpCabinet::Off, 0.0),
             (AmpCabinet::Twin, 0.7),
@@ -178,7 +178,7 @@ mod tests {
             let (mut on, mut off) = (chain(true, cab, drive), chain(false, cab, drive));
             assert_eq!(run(&mut on, 256), run(&mut off, 256), "{cab:?} {drive}");
         }
-        assert!(!LayerFxChain::new(48_000.0).firmware_fx.clean_drive);
+        assert!(LayerFxChain::new(48_000.0).firmware_fx.clean_drive);
     }
 
     #[test]
