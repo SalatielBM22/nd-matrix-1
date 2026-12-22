@@ -6,6 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [D476](#d476-the-wavetable-bank-is-built-from-shared-sine-rows) | 2026-12-22 | Build the wavetable bank from shared sine rows: same bits, first engine 88 ms to 20 ms | proposed (renumber on merge) |
 | [D432](#d432-per-boundary-gap-lines-are-opt-in-until-measured-on-real-frames) | 2026-12-21 | One Theil-Sen line per white-key boundary; synthetic test only | proposed (renumber on merge) |
 | [D431](#d431-no-audio-x-video-combination-variant-is-adopted) | 2026-12-21 | None beats the shipped rule held out (3 folds, n = 58) | proposed (renumber on merge) |
 | [D430](#d430-key-detector-changes-are-judged-leave-one-window-out) | 2026-12-21 | Choose on the other windows, score on the held-out one | proposed (renumber on merge) |
@@ -4128,3 +4129,13 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** `fm_stage1`/`fm_stage2` emit 4 samples per pass (2 bus frames at `F_SY`) with `inc_k = FIX(e_k * p0 * r, 31)` wrapping mod `2^32`, so `p0 = f / F_SY` yields `f` Hz only at `2 * F_SY`. Keeping it opt-in leaves default audio unchanged (`render_hash` identical to `main`, 8,040 lines, 2026-12-21). Re-measured 2026-12-21: `Synth Clarinet` fundamental LLE 261.8 Hz, native 261.6 Hz, 130.8 Hz before (research note s6).
 - **Alternatives:** Modify `FmVoice::select` to write `arm[0]` immediately (deferred: unverified across all `FM-H`/`FM-I` categories 49..53); flip `--synth-fw-fm` or D127 (rejected: fails D22, no hardware FM/WT clip).
 - **Impact:** `crates/nord-core/src/synth/fw_fm/{stream,voice}.rs`, [lle-synth-fm-wavetable-gaps](research/lle-synth-fm-wavetable-gaps.md), [OPEN-QUESTIONS](OPEN-QUESTIONS.md), [ROADMAP](ROADMAP.md). Default audio bit-identical.
+
+### D476. The wavetable bank is built from shared sine rows
+
+- **Status:** proposed 2026-12-22 (renumber on merge). Output bit-identical.
+- **Decided by:** performance task (#691, #654).
+- **Context:** The first `Stage4Engine::new` of a process took about 88 ms in a release build on a 4-core Xeon, and about 77% of its instructions were the `synth_wavetable.rs` bank (64 tables, 8 mip levels, 256 samples): `wavetable_harmonic_amp` (`powf`, `sin`) and one `sin` per harmonic were evaluated again for every sample of every mip level.
+- **Decision:** Evaluate each harmonic's amplitude once per table, the Lanczos factor once per harmonic of a mip level, and each sine row `sin(TAU k s / 256 + skew)` once per `(skew, k)` across the whole bank. Harmonics are still added in ascending order to every sample. The temporary rows (under 1.2 MiB) are freed after the build.
+- **Why:** The same floating-point operations in the same order, so the bank is bit-identical (`bank_is_bit_identical_to_the_per_sample_formula`). First construction: 87.5 ms to 20 ms; callgrind 1,025 M to 259 M instructions.
+- **Alternatives:** Generate the bank at build time or commit it (rejected: `libm` differs between platforms, so the output would no longer match the runtime build); a sine recurrence or indexing `k * s mod 256` (rejected: changes bits); build tables lazily on first use (rejected: initialisation on the audio path).
+- **Impact:** `synth_wavetable.rs`, [synth-engine](specs/synth-engine.md). Allocation count of the first construction rises by about 800 (the rows); later constructions are unaffected.
