@@ -13,7 +13,7 @@
 //! what Analog mode puts there is not part of this stage. ASSUMED: the engine's sample scale is the FX bus scale (the two
 //! floors and the cap at 1 are the only scale dependent parts).
 
-use super::fw_delay_analog::shape;
+use super::fw_delay_analog::{shape, DelayUnit};
 use super::fw_short_float::{fpack, funpack};
 
 /// VERIFIED: peak meter decay per call (`c[0xB]`) and ratio smoothing (`c[0xE]`) of the delay
@@ -25,7 +25,8 @@ const RATIO_LO: f32 = 0.25;
 const RATIO_HI: f32 = 1.5;
 /// VERIFIED: lower clamp of both level estimates, an immediate of the routine.
 const FLOOR: f32 = 0.01;
-/// VERIFIED: stereo frames per call of `0x1206B0` at the DSP frame rate.
+/// VERIFIED: stereo frames per call of `0x1206B0`, at the frame rate of its unit. ASSUMED: every
+/// unit makes this call (synth units run `0x1208AF`, two blocks per call).
 const FRAMES_PER_CALL: f64 = 2.0;
 
 /// The packed storage round trip of one sample.
@@ -43,7 +44,7 @@ pub(super) struct FwDelayLine {
     /// Coefficients per step of this instance and the host rate they were made for.
     decay: f32,
     k: f32,
-    rate: f32,
+    made_for: (f32, DelayUnit),
 }
 
 impl Default for FwDelayLine {
@@ -54,20 +55,22 @@ impl Default for FwDelayLine {
             ratio: [1.0; 2],
             decay: METER_DECAY,
             k: RATIO_K,
-            rate: 0.0,
+            made_for: (0.0, DelayUnit::Synth),
         }
     }
 }
 
 impl FwDelayLine {
-    /// Spreads the per-call coefficients over host frames at `sample_rate`.
-    pub(super) fn set_rate(&mut self, sample_rate: f32) {
-        if sample_rate != self.rate {
-            let per_frame = crate::organ::FIRMWARE_FRAME_RATE_HZ
-                / (FRAMES_PER_CALL * f64::from(sample_rate.max(1.0)));
+    /// Spreads the per-call coefficients over host frames at `sample_rate`, at the frame rate of
+    /// `unit`: the three units hold the same words, and piano and organ units make half as many
+    /// calls a second.
+    pub(super) fn set_rate(&mut self, sample_rate: f32, unit: DelayUnit) {
+        if (sample_rate, unit) != self.made_for {
+            let per_frame =
+                unit.frame_rate_hz() / (FRAMES_PER_CALL * f64::from(sample_rate.max(1.0)));
             self.decay = f64::from(METER_DECAY).powf(per_frame) as f32;
             self.k = f64::from(RATIO_K).powf(per_frame) as f32;
-            self.rate = sample_rate;
+            self.made_for = (sample_rate, unit);
         }
     }
 
@@ -177,7 +180,7 @@ mod tests {
     #[test]
     fn the_ratio_makes_up_for_a_filter_loss_within_its_clamps() {
         let mut st = FwDelayLine::default();
-        st.set_rate(48_000.0);
+        st.set_rate(48_000.0, DelayUnit::Synth);
         let run = |st: &mut FwDelayLine, loss: f32| {
             for n in 0..480_000 {
                 let s = 0.5 * (n as f32 * 0.1).sin();
@@ -228,6 +231,25 @@ mod tests {
         );
         let defaults = LayerFxChain::new(48_000.0).firmware_fx;
         assert!(!defaults.delay_line);
+    }
+
+    #[test]
+    fn the_meters_decay_per_call_at_the_rate_of_the_unit() {
+        use DelayUnit::{Organ, Piano, Synth};
+        let f = crate::organ::FIRMWARE_FRAME_RATE_HZ;
+        for (unit, calls_per_second) in [(Synth, f / 2.0), (Piano, f / 4.0), (Organ, f / 4.0)] {
+            let mut st = FwDelayLine::default();
+            // a change of unit alone must redesign the coefficients
+            st.set_rate(48_000.0, Synth);
+            st.set_rate(48_000.0, unit);
+            st.process([0.5; 2], [0.5; 2], false);
+            for _ in 0..4800 {
+                st.process([0.0; 2], [0.0; 2], false);
+            }
+            let want = 0.5 * f64::from(METER_DECAY).powf(calls_per_second * 0.1);
+            let got = f64::from(st.sends_meter[0]);
+            assert!((got - want).abs() < 2e-3, "{unit:?}: {got} against {want}");
+        }
     }
 
     #[test]

@@ -198,6 +198,16 @@ def apply_value(
     return during, emu.messages, error or err
 
 
+def checked_messages(
+    result: tuple[list[ae.Message], list[ae.Message], str], what: str
+) -> list[ae.Message]:
+    """All messages of an `apply_value` result; a fault raises, naming `what`."""
+    during, later, error = result
+    if error:
+        raise RuntimeError(f"{what}: {error}")
+    return during + later
+
+
 def sweep(
     emu: ae.ArmEmu,
     snapshot: bytes,
