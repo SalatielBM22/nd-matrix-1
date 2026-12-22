@@ -113,3 +113,42 @@ fn the_fixed_width_stays_out_of_sample_mode() {
     };
     assert_eq!(sample(true), sample(false));
 }
+
+#[test]
+fn a_loaded_pulse_33_stays_fixed_under_a_wheel_morph() {
+    let dec = crate::cbin::SynthLayerDecoded {
+        osc_mode: SynthOscMode::Analog,
+        waveform: VaWaveform::Pulse,
+        osc_category: 0,
+        osc_wave: 4,
+        osc_ctrl_morph: crate::cbin::presets::MorphDeltas {
+            wheel: 0.9,
+            aftertouch: 0.0,
+            ctrl_pedal: 0.0,
+        },
+        ..Default::default()
+    };
+    // Program load then the wheel pushed up, as `engine::preset_load` and `engine::mix` do.
+    let load = |fixed, wheel| {
+        let mut s = SynthLayer::new(48_000.0);
+        let mut cutoff = crate::morph::MorphParameter::new(0.0);
+        let mut morph = crate::synth_morph::SynthMorphSet::from_decoded(&dec);
+        crate::synth_params::apply_decoded_layer(&mut s, &mut cutoff, &dec);
+        let ctrl = crate::morph::MorphControllers {
+            mod_wheel: wheel,
+            ..Default::default()
+        };
+        morph.apply(&ctrl, &mut s);
+        s.osc_ctrl_fixed = fixed;
+        let width = s.pulse_width;
+        s.note_on(48, 100);
+        let out: Vec<f32> = (0..4_800).map(|_| s.render_frame()[0]).collect();
+        (width, out)
+    };
+    assert!(
+        load(true, 1.0).0 < load(true, 0.0).0,
+        "the morph moves the width"
+    );
+    assert_eq!(load(true, 1.0).1, load(true, 0.0).1);
+    assert_ne!(load(false, 1.0).1, load(false, 0.0).1);
+}
