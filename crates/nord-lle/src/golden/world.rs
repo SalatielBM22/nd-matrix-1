@@ -38,6 +38,11 @@ pub trait World {
     fn synth_tap(&self) -> bool {
         false
     }
+    /// Whether the run returns the Master Clock position to the ARM, so an arpeggiator steps
+    /// (`golden::master_clock`, `NS4_LLE_MASTER_CLOCK`). Default off.
+    fn master_clock(&self) -> bool {
+        false
+    }
     /// Input of the run; the default is the scenario's own note script.
     fn events(&self, sc: &Scenario, ticks: u64) -> Vec<(u64, LleEvent)> {
         sc.events(ticks)

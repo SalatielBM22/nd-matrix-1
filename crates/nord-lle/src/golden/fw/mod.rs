@@ -341,11 +341,16 @@ impl World for FirmwareWorld {
             nord_sharc::runner::lle_system::sy_layers_enabled(),
             false,
             crate::golden::synth_tap::enabled(),
+            crate::golden::master_clock::enabled(),
         )
     }
 
     fn synth_tap(&self) -> bool {
         crate::golden::synth_tap::enabled()
+    }
+
+    fn master_clock(&self) -> bool {
+        crate::golden::master_clock::enabled()
     }
 
     fn build(&self, sc: &Scenario) -> Result<Built, String> {
