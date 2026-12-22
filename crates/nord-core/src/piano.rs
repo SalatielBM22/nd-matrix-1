@@ -65,6 +65,7 @@ mod soft_pedal;
 mod tail_fade;
 mod timbre_gain_tables;
 mod touch_layer;
+mod unison;
 
 pub use q31_kernel::{SampleInterp, SmpKernel};
 
@@ -708,6 +709,9 @@ struct PianoVoice {
     sample_step_detune: f64,
     /// Extra first voice of a firmware note-on (released with its note, no release sample of its own).
     extra: bool,
+    /// Channel gains of a voice started under `firmware_unison`; such a voice has its own
+    /// detune and no legacy second read. `None` for every other voice.
+    firmware_pan: Option<[f32; 2]>,
     /// Firmware gain slew of the voice (`piano/slew_voice.rs`); inactive unless `firmware_slew`.
     slew: slew_voice::SlewVoice,
 }
@@ -806,6 +810,9 @@ pub struct PianoLayer {
     /// instead of `0.30 * level`, and time constant 0.2426 s instead of 1.15 s. No effect with
     /// `firmware_slew` (that path already plays the record). Default `false` (D22).
     pub firmware_key_up: bool,
+    /// Unison as the firmware plays it (`piano/unison.rs`), for sounds with a level model. Off:
+    /// the ASSUMED 3.5 / 7 / 11.5 cent second read. Default `false` (D22).
+    pub firmware_unison: bool,
     /// Notes struck with the damper pedal down take the firmware voice list too (the same
     /// voices and gains as with the pedal up, `piano/pedal_voices.rs`, VERIFIED by the ARM run
     /// `tools/arm_piano_pedal.py`) instead of the legacy damper-stroke path. Default `true`
@@ -920,6 +927,7 @@ impl PianoLayer {
             firmware_slew: false,
             firmware_dyn_comp: false,
             firmware_key_up: false,
+            firmware_unison: false,
             firmware_pedal_voices: true,
             firmware_soft_pedal: true,
             soft_struck_velocity: 0,
@@ -1109,6 +1117,7 @@ impl PianoLayer {
             sample_step,
             sample_step_detune: sample_step * detune_ratio,
             extra: false,
+            firmware_pan: None,
             slew: slew_voice::SlewVoice::default(),
         };
     }
@@ -1174,6 +1183,7 @@ impl PianoLayer {
             sample_step: step,
             sample_step_detune: step,
             extra: false,
+            firmware_pan: None,
             slew: rel_slew,
         };
     }
@@ -1483,7 +1493,7 @@ impl PianoLayer {
                         self.kernel,
                         !v.is_release_sample,
                     ) {
-                        if unison_on && !v.is_release_sample {
+                        if unison_on && !v.is_release_sample && v.firmware_pan.is_none() {
                             let (dl, dr) = Self::sample_stroke_stereo_at(
                                 stroke,
                                 &mut v.sample_pos_detune,
@@ -1559,8 +1569,9 @@ impl PianoLayer {
             } else {
                 (1.0, 1.0)
             };
-            sum_l += sig_l * voice_gain * slew_l;
-            sum_r += sig_r * voice_gain * slew_r;
+            let [pan_l, pan_r] = v.firmware_pan.unwrap_or([1.0; 2]);
+            sum_l += sig_l * voice_gain * slew_l * pan_l;
+            sum_r += sig_r * voice_gain * slew_r * pan_r;
 
             // The decay factors depend on the sample rate only; each is evaluated at most once
             // per frame, on first use (the same `exp` of the same argument, so bit-identical).

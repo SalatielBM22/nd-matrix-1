@@ -93,6 +93,7 @@ When `Pedal Noise` is enabled and `CC64`, `CC66`, or `CC67` transitions:
 - **Sostenuto (`CC66`):** Captures notes currently active at pedal-down (`sostenuto_held`) until pedal release and triggers a lighter mechanical rod transient ($f_c = 120\text{ Hz}$).
 - **Una Corda / Soft (`CC67`):** Struck as the velocity 15 lower with a measured level residual (D279, `piano/soft_pedal.rs`; legacy flat $0.76\times$ gain with `--legacy-piano-soft-pedal`), $0.90\times$ post-shaping and triggers rail-shift noise ($f_c = 160\text{ Hz}$).
 - **Piano `UNISON` (`1, 2, 3`) & `DYN COMP` (`1, 2, 3`):** `unison` adds symmetric stereo hammer/string detune (`3.5`, `7.0`, `11.5` cents) across active voices; `dyn_comp` compresses strike velocity curves and applies fast output dynamic leveling. Both are ASSUMED. `--firmware-piano-dyn-comp` (`PianoLayer::firmware_dyn_comp`, opt-in, D450) skips both, as the LLE does ([lle-layer-gain-slopes](../research/lle-layer-gain-slopes.md) s5).
+- **Firmware Unison (opt-in, `PianoLayer::firmware_unison` / `--piano-unison-fw`):** for sounds with a level model. The note's voices play `+1 / +2 / +3` cents sharp, and one more voice from the next root up (the same root at the top) plays as many cents flat. Channel gains are `(0x5A, 0x26) / 0x70` for the note's voices and mirrored for the added one; class 4 (Clavinet) is not panned. Voices and words are VERIFIED (ARM run, [piano-unison](../research/piano-unison.md)); the linear pan law and channel order are ASSUMED. Needs `firmware_velocity_level` (default on).
 
 ---
 

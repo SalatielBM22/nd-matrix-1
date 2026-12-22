@@ -96,6 +96,7 @@ pub const VARIANTS: &[Variant] = &[
     ),
     v("piano_slew", "piano", &["--piano-slew-fw"], "MIXED"),
     v("piano_key_up", "piano", &["--piano-keyup-fw"], "MIXED"),
+    v("piano_unison", "piano", &["--piano-unison-fw"], "MIXED"),
     v(
         "piano_timbre_gain",
         "piano",

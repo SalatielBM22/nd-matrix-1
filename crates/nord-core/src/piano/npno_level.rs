@@ -182,6 +182,20 @@ impl NpnoLevel {
             .map(|(root, _)| *root)
     }
 
+    /// Root key of the voice Unison adds: the next root above `note`'s root, the same root at
+    /// the top (`piano/unison.rs`).
+    pub fn unison_root(&self, note: u8) -> Option<u8> {
+        let root = self.root_of(note)?;
+        // `roots` is in ascending order.
+        Some(
+            self.roots
+                .iter()
+                .map(|(r, _)| *r)
+                .find(|&r| r > root)
+                .unwrap_or(root),
+        )
+    }
+
     /// `b1 + b2 + b3` of `note`.
     pub fn key_sum(&self, note: u8) -> i16 {
         let n = usize::from(note.min(127));
@@ -304,6 +318,19 @@ pub(crate) fn test_image(root: u8, strokes: &[(u8, i16, u8)], key_sum: i8) -> Ve
         d[r + 4] = layer;
         d[r + LEVEL_FIELD..r + LEVEL_FIELD + 2].copy_from_slice(&offset.to_be_bytes());
         d[r + THRESHOLD_FIELD] = threshold;
+    }
+    d
+}
+
+#[cfg(test)]
+/// Two roots with one stroke each (record 0 on `low`, record 1 on `high`), class byte `class`.
+pub(crate) fn two_root_image(low: u8, high: u8, class: u8) -> Vec<u8> {
+    let mut d = test_image(low, &[(0, 40, 0), (0, 40, 0)], 0);
+    d[CLASS_BYTE] = class;
+    d[KEYMAP + usize::from(high)] = high;
+    for root in [low, high] {
+        let at = COUNTS + 2 * (3 + usize::from(root));
+        d[at..at + 2].copy_from_slice(&1u16.to_be_bytes());
     }
     d
 }

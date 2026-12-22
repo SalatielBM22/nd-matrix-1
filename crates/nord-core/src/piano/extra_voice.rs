@@ -8,12 +8,29 @@
 //! nothing here allocates. Release treats them as one note (`extra` voices do not trigger a
 //! second release sample).
 
+use super::npno_level::VoiceLevel;
 use super::slew_voice::{rate_from_record, SlewVoice};
+use super::{unison, NpnoSound};
 use super::{PianoLayer, PianoVoice};
 
 /// Amplitude cap of one voice (the engine's `0..=1` voice amplitude).
 const AMP_MAX: f32 = 1.0;
 const Q23_ONE: f32 = 8_388_608.0;
+
+/// Inputs of [`PianoLayer::start_level_voice`].
+struct VoiceStart<'a> {
+    note: u8,
+    velocity: u8,
+    effective_note: u8,
+    freq: f32,
+    detune_ratio: f64,
+    gain: f32,
+    record: &'a VoiceLevel,
+    /// Tuning of the voice in cents on top of its note distance from the stroke root.
+    cents: f32,
+    extra: bool,
+    firmware_pan: Option<[f32; 2]>,
+}
 
 impl PianoLayer {
     /// The Dyn Comp setting the DSP acts on (0 under `firmware_dyn_comp`, D450).
@@ -58,61 +75,112 @@ impl PianoLayer {
             return false;
         }
         self.damp_previous_instances(note);
-        let una_corda_scale = self.una_corda_scale();
         let cents = f32::from(sound.tuning_cents[usize::from(effective_note.min(127))]);
         let last = voices.len() - 1;
+        // Unison as the firmware plays it (`unison.rs`): detune, pan and one added voice.
+        let unison = (self.firmware_unison && self.unison > 0).then(|| {
+            let (main_pan, added_pan) = unison::pan_gains(model.class());
+            let added = unison::added_voice(model, effective_note, velocity, self.touch_curve());
+            (
+                unison::detune_cents(self.unison),
+                main_pan,
+                added_pan,
+                added,
+            )
+        });
+        let detune = unison.map_or(0.0, |(d, ..)| d);
         for (position, voice) in voices.iter().enumerate() {
             // The SMP mutes every voice but the last (ramp `F-2 = F3 = 0`): not started.
             if self.firmware_slew && position != last {
                 continue;
             }
-            let Some(stroke) = sound.strokes.get(usize::from(voice.record)) else {
-                continue;
-            };
-            let semitones =
-                (f32::from(effective_note) - f32::from(stroke.root_key)) + cents / 100.0;
-            let step = f64::from(2.0f32.powf(semitones / 12.0))
-                * (f64::from(stroke.sample_rate) / f64::from(self.sample_rate));
-            let level = (voice.amplitude_q23 as f32 / Q23_ONE).min(AMP_MAX);
-            let compressed = match self.effective_dyn_comp() {
-                1 => level.powf(0.82),
-                2 => level.powf(0.68),
-                3 => level.powf(0.55),
-                _ => level,
-            };
-            let slew = if self.firmware_slew && level > 0.0 {
-                SlewVoice::start(
-                    level,
-                    rate_from_record(voice.decay, semitones),
-                    self.sample_rate,
-                )
-            } else {
-                SlewVoice::default()
-            };
-            // The slew already carries the level; keep only the dynamics and soft pedal ratio.
-            let amp = if slew.is_active() {
-                compressed / level * una_corda_scale
-            } else {
-                compressed * una_corda_scale
-            };
-            let slot = self.allocate_voice_slot(None);
-            self.voices[slot] = PianoVoice {
-                active: true,
-                note,
-                last_velocity: velocity,
-                freq,
-                slew,
-                amp: amp.clamp(0.0, AMP_MAX),
-                env: 1.0,
-                gain: gain.clamp(0.0, 1.0),
-                stroke_idx: Some(usize::from(voice.record)),
-                sample_step: step,
-                sample_step_detune: step * detune_ratio,
-                extra: position != last,
-                ..PianoVoice::default()
-            };
+            self.start_level_voice(
+                &sound,
+                VoiceStart {
+                    note,
+                    velocity,
+                    effective_note,
+                    freq,
+                    detune_ratio,
+                    gain,
+                    record: voice,
+                    cents: cents + detune,
+                    extra: position != last,
+                    firmware_pan: unison.map(|(_, pan, ..)| pan),
+                },
+            );
+        }
+        if let Some((d, _, pan, Some((root, voice)))) = unison {
+            // The added voice takes the tuning of its own root key.
+            let tuning = f32::from(sound.tuning_cents[usize::from(root.min(127))]);
+            self.start_level_voice(
+                &sound,
+                VoiceStart {
+                    note,
+                    velocity,
+                    effective_note,
+                    freq,
+                    detune_ratio,
+                    gain,
+                    record: &voice,
+                    cents: tuning - d,
+                    extra: true,
+                    firmware_pan: Some(pan),
+                },
+            );
         }
         true
+    }
+
+    /// Starts one voice of the firmware note-on list from its level record.
+    fn start_level_voice(&mut self, sound: &NpnoSound, start: VoiceStart<'_>) {
+        let voice = start.record;
+        let Some(stroke) = sound.strokes.get(usize::from(voice.record)) else {
+            return;
+        };
+        let semitones =
+            (f32::from(start.effective_note) - f32::from(stroke.root_key)) + start.cents / 100.0;
+        let step = f64::from(2.0f32.powf(semitones / 12.0))
+            * (f64::from(stroke.sample_rate) / f64::from(self.sample_rate));
+        let level = (voice.amplitude_q23 as f32 / Q23_ONE).min(AMP_MAX);
+        let compressed = match self.effective_dyn_comp() {
+            1 => level.powf(0.82),
+            2 => level.powf(0.68),
+            3 => level.powf(0.55),
+            _ => level,
+        };
+        let slew = if self.firmware_slew && level > 0.0 {
+            SlewVoice::start(
+                level,
+                rate_from_record(voice.decay, semitones),
+                self.sample_rate,
+            )
+        } else {
+            SlewVoice::default()
+        };
+        // The slew already carries the level; keep only the dynamics and soft pedal ratio.
+        let amp = if slew.is_active() {
+            compressed / level * self.una_corda_scale()
+        } else {
+            compressed * self.una_corda_scale()
+        };
+        let slot = self.allocate_voice_slot(None);
+        self.voices[slot] = PianoVoice {
+            active: true,
+            note: start.note,
+            last_velocity: start.velocity,
+            freq: start.freq,
+            slew,
+            amp: amp.clamp(0.0, AMP_MAX),
+            env: 1.0,
+            gain: start.gain.clamp(0.0, 1.0),
+            stroke_idx: Some(usize::from(voice.record)),
+            sample_step: step,
+            sample_step_detune: step * start.detune_ratio,
+            extra: start.extra,
+            firmware_pan: start.firmware_pan,
+            ..PianoVoice::default()
+        };
     }
 }
 
