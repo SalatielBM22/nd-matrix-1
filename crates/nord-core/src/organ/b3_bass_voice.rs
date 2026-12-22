@@ -14,6 +14,8 @@
 //! matches, the values do not).
 
 const CSV: &str = include_str!("../../../../docs/research/data/bass-voice-slots.csv");
+/// Words that differ when the percussion is on the 3rd harmonic (`organ_bass_voice.py delta`).
+const CSV_THIRD: &str = include_str!("../../../../docs/research/data/bass-voice-perc3.csv");
 /// The same table captured on model 0 (B3, drawbars `888000000`), `tools/organ_bass_voice.py`.
 const CSV_B3: &str = include_str!("../../../../docs/research/data/b3-voice-slots.csv");
 /// Slots filled by the first five presses.
@@ -26,6 +28,8 @@ const FIRST_KEY: usize = 24;
 #[derive(Debug, Clone)]
 pub(super) struct VoiceTable {
     rows: Vec<Option<[u32; WORDS]>>,
+    /// Words that differ with the percussion on the 3rd harmonic: `(key - 24, word, value)`.
+    third: Vec<(u8, u8, u32)>,
 }
 
 /// DM address of word `i` of the record in `slot`.
@@ -41,7 +45,19 @@ pub(super) fn word_addr(slot: usize, i: usize) -> u32 {
 impl VoiceTable {
     /// Parses the derived table (setup time only).
     pub(super) fn new() -> Self {
-        Self::parse(CSV)
+        let mut t = Self::parse(CSV);
+        t.third = CSV_THIRD
+            .lines()
+            .skip(1)
+            .filter_map(|line| {
+                let mut f = line.split(',');
+                let key = f.next()?.parse::<usize>().ok()?.checked_sub(FIRST_KEY)?;
+                let i = f.next()?.parse::<u8>().ok()?;
+                let v = u32::from_str_radix(f.next()?, 16).ok()?;
+                Some((key as u8, i, v))
+            })
+            .collect();
+        t
     }
 
     /// The table of the B3 model (model 0).
@@ -69,14 +85,24 @@ impl VoiceTable {
             }
             *row = Some(w);
         }
-        Self { rows }
+        Self {
+            rows,
+            third: Vec::new(),
+        }
     }
 
     /// Record words of `key`, if the key is in `24..=108`.
-    pub(super) fn words(&self, key: usize) -> Option<&[u32; WORDS]> {
-        key.checked_sub(FIRST_KEY)
-            .and_then(|k| self.rows.get(k))
-            .and_then(Option::as_ref)
+    pub(super) fn words(&self, key: usize, third: bool) -> Option<[u32; WORDS]> {
+        let k = key.checked_sub(FIRST_KEY)?;
+        let mut w = (*self.rows.get(k)?)?;
+        if third {
+            for &(row, i, v) in &self.third {
+                if usize::from(row) == k {
+                    w[usize::from(i)] = v;
+                }
+            }
+        }
+        Some(w)
     }
 }
 
@@ -84,24 +110,35 @@ impl VoiceTable {
 mod tests {
     use super::*;
 
+    /// VERIFIED: a `--harmonic 1` ARM capture differs from the table in words 15 and 17 of the
+    /// record (word 17 only for one key), `bass-voice-perc3.csv`.
+    #[test]
+    fn the_third_harmonic_changes_two_words_of_a_record() {
+        let t = VoiceTable::new();
+        let (a, b) = (t.words(60, false).unwrap(), t.words(60, true).unwrap());
+        let changed: Vec<usize> = (0..WORDS).filter(|&i| a[i] != b[i]).collect();
+        assert_eq!(changed, vec![15, 17]);
+        assert_eq!(t.third.len(), 169);
+    }
+
     #[test]
     fn table_covers_every_key_and_addresses_follow_the_slot_layout() {
         let t = VoiceTable::new();
-        assert!((24..=108).all(|k| t.words(k).is_some()));
-        assert!(t.words(23).is_none() && t.words(109).is_none());
+        assert!((24..=108).all(|k| t.words(k, false).is_some()));
+        assert!(t.words(23, false).is_none() && t.words(109, false).is_none());
         assert_eq!(word_addr(0, 0), 0x9_54E6);
         assert_eq!(word_addr(1, 0), 0x9_54FA);
         assert_eq!(word_addr(2, 20), 0x9_55A4);
         assert_eq!(word_addr(1, 24), 0xB_4252);
         // the first word of each record is the constant 1.0 of the section gain
-        assert_eq!(t.words(60).unwrap()[0], 0x3F80_0000);
+        assert_eq!(t.words(60, false).unwrap()[0], 0x3F80_0000);
     }
 
     #[test]
     fn coefficients_grow_with_the_key() {
         // word 4 is the first coefficient (negative float): its magnitude rises from key 24 to 108
         let t = VoiceTable::new();
-        let c = |k: usize| f32::from_bits(t.words(k).unwrap()[4]).abs();
+        let c = |k: usize| f32::from_bits(t.words(k, false).unwrap()[4]).abs();
         let low: f32 = (24..30).map(c).sum::<f32>() / 6.0;
         let high: f32 = (102..108).map(c).sum::<f32>() / 6.0;
         assert!(high > 1.5 * low, "{low} {high}");

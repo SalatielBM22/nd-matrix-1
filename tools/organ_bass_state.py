@@ -27,6 +27,8 @@ from pathlib import Path
 W1_BASE, W1_WORDS = 0x951F1, 56
 W2_BASE, W2_WORDS = 0x95241, 68
 G_WORD = 0xB44C9
+# VERIFIED: the slope of `G` stays 1/8 above S = 1.5 (ascending ARM run ends at 0.953440).
+MAX_HALVINGS = 3
 
 
 def f32(bits: int) -> float:
@@ -39,13 +41,13 @@ def f32_bits(x: float) -> int:
 
 def phi(s: float) -> float:
     """`G` from the plain sum `S` (VERIFIED against six ARM sequences, max error 5e-7)."""
-    n = math.floor(2 * s)
+    n = min(math.floor(2 * s), MAX_HALVINGS)
     return 1 - 2.0**-n + (s - n / 2) * 2.0**-n
 
 
 def phi_inv(g: float) -> float:
     """`S` from `G` (inverse of `phi`)."""
-    n = math.floor(-math.log2(1 - g))
+    n = min(math.floor(-math.log2(1 - g)), MAX_HALVINGS)
     return n / 2 + (g - (1 - 2.0**-n)) * 2.0**n
 
 
@@ -85,6 +87,14 @@ def csv_lines(rows: list[tuple[int, int, int, float]], steps: dict[int, float]) 
     return out
 
 
+def set_harmonic(emu, store) -> None:  # noqa: ANN001  # pragma: no cover - needs the ARM harness
+    """Select the 3rd harmonic percussion (edit `0x177` = 1); the key-down then writes its table."""
+    import arm_edit_capture as aec
+    from arm_organ_perc import PERC_IDS
+
+    aec.apply_value(emu, store.address, PERC_IDS["harmonic"], 1, window=400_000)
+
+
 def cmd_capture(a: argparse.Namespace) -> int:  # pragma: no cover - needs the ARM harness
     import arm_edit_capture as aec
     import arm_model_paths as mp
@@ -95,6 +105,8 @@ def cmd_capture(a: argparse.Namespace) -> int:  # pragma: no cover - needs the A
     mp.ensure_scratch(emu)
     store = next(s for s in aec.first_store_per_layer(aec.find_stores(emu)) if s.kind == "organ")
     mp.install_model(emu, store, a.model)
+    if a.harmonic:
+        set_harmonic(emu, store)
     rec = emu.read32(ob.RECORD_TABLE)
     for k, v in enumerate(int(c) for c in a.drawbars):
         emu.write32(rec + ob.DRAWBAR_WORDS + 4 * k, v)
@@ -144,6 +156,7 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("csv", type=Path)
     c.add_argument("--drawbars", default="888888888")
     c.add_argument("--model", type=int, default=5)
+    c.add_argument("--harmonic", type=int, choices=(0, 1), default=0, help="1: percussion 3rd")
     c.add_argument("--first", type=int, default=24)
     c.add_argument("--last", type=int, default=108)
     c.add_argument("--cache", type=Path)

@@ -9,10 +9,16 @@
 //! (`DM 0x95241 + k`). The state of a set of held keys is their sum in press order, each footage
 //! scaled by the drawbar level gain over the level 8 gain (ASSUMED linear, checked by
 //! `drawbar_levels_scale_the_footage_increments`).
+//!
+//! The Bass stage (model 5) uses the same code on `bass-fw-keys.csv`, where the linear law is
+//! VERIFIED against ARM runs of mixed settings and window 2 follows the percussion harmonic
+//! (`docs/research/organ-bass-key-tables.md`).
 
 use super::drawbar::{drawbar_gain_law, DrawbarLaw};
 
 const CSV: &str = include_str!("../../../../docs/research/data/b3-fw-keys.csv");
+/// The same table on model 5, plus footage 10 = percussion rows of the 3rd harmonic.
+const BASS_CSV: &str = include_str!("../../../../docs/research/data/bass-fw-keys.csv");
 /// First and last key of the table.
 pub(super) const FIRST_KEY: usize = 24;
 const KEYS: usize = 85;
@@ -20,6 +26,11 @@ const KEYS: usize = 85;
 pub(super) const W1_WORDS: usize = 56;
 pub(super) const W2_WORDS: usize = 68;
 const FOOTAGES: usize = 9;
+/// Footage column of the percussion rows: 2nd harmonic, 3rd harmonic.
+const PERC_SECOND: usize = 9;
+const PERC_THIRD: usize = 10;
+/// Halvings of the step after which the slope of `G` stays `1/8` (see [`phi`]).
+const MAX_HALVINGS: f32 = 3.0;
 
 /// Increments of one key: per footage `(window 1 index, delta)` rows and the step of `S`, and the
 /// window 2 rows of the percussion item.
@@ -28,6 +39,8 @@ struct KeyRows {
     w1: [Vec<(u8, f32)>; FOOTAGES],
     step: [f32; FOOTAGES],
     w2: Vec<(u8, f32)>,
+    /// Window 2 rows with the percussion set to the 3rd harmonic (Bass table only).
+    w2_third: Vec<(u8, f32)>,
 }
 
 /// Held keys, drawbars and the windows they produce.
@@ -35,6 +48,7 @@ struct KeyRows {
 pub(super) struct B3Keys {
     rows: Vec<KeyRows>,
     drawbars: [u8; FOOTAGES],
+    third: bool,
     order: [u8; 128],
     len: usize,
     w1: [f32; W1_WORDS],
@@ -44,19 +58,31 @@ pub(super) struct B3Keys {
 
 /// `G = phi(S)`: the soft clip of the plain step sum (the Bass law, `b3_bass_state.rs`).
 ///
-/// ASSUMED for the B3: same law as the Bass; checked against the oracle chords of
-/// `tests::g_follows_phi_on_the_captured_sequences`.
+/// Slope `2^-n` on `S` in `[n/2, (n+1)/2)`, at most [`MAX_HALVINGS`] halvings.
+///
+/// VERIFIED (B3 and Bass): ARM ascending run of keys 24..108 (`tools/organ_bass_state.py
+/// capture`), test `the_slope_of_g_stops_halving_after_three_steps`.
 pub(super) fn phi(s: f32) -> f32 {
-    let n = (2.0 * s).floor().max(0.0);
+    let n = (2.0 * s).floor().clamp(0.0, MAX_HALVINGS);
     let p = 2.0_f32.powf(-n);
-    1.0 - p + (s - 0.5 * n) * p
+    // ASSUMED guard: no key set reaches it (85 keys end at S = 2.13).
+    (1.0 - p + (s - 0.5 * n) * p).min(1.0)
 }
 
 impl B3Keys {
     /// Parses the table (setup time only).
     pub(super) fn new() -> Self {
+        Self::parse(CSV)
+    }
+
+    /// The table of the Bass model (model 5), with both percussion harmonics.
+    pub(super) fn new_bass() -> Self {
+        Self::parse(BASS_CSV)
+    }
+
+    fn parse(csv: &str) -> Self {
         let mut rows = vec![KeyRows::default(); KEYS];
-        for line in CSV.lines().skip(1) {
+        for line in csv.lines().skip(1) {
             let f: Vec<&str> = line.split(',').collect();
             let (Some(key), Some(foot), Some(win), Some(idx)) = (
                 f[0].parse::<usize>()
@@ -73,12 +99,17 @@ impl B3Keys {
             match win {
                 0 => r.step[foot] = v,
                 1 => r.w1[foot].push((idx, v)),
-                _ => r.w2.push((idx, v)),
+                _ if foot == PERC_THIRD => r.w2_third.push((idx, v)),
+                _ => {
+                    debug_assert_eq!(foot, PERC_SECOND);
+                    r.w2.push((idx, v));
+                }
             }
         }
         Self {
             rows,
             drawbars: [8; FOOTAGES],
+            third: false,
             order: [0; 128],
             len: 0,
             w1: [0.0; W1_WORDS],
@@ -108,7 +139,7 @@ impl B3Keys {
             }
             self.s += r.step[j] * g;
         }
-        for &(i, d) in &r.w2 {
+        for &(i, d) in if self.third { &r.w2_third } else { &r.w2 } {
             self.w2[usize::from(i)] += d;
         }
     }
@@ -145,9 +176,17 @@ impl B3Keys {
 
     /// New drawbar levels `0..=8`; the held keys are replayed when they changed.
     pub(super) fn set_drawbars(&mut self, d: &[u8; FOOTAGES]) -> bool {
-        let changed = *d != self.drawbars;
+        self.set_registration(d, self.third)
+    }
+
+    /// Drawbar levels and percussion harmonic (`third`); replays the held keys when they changed.
+    ///
+    /// ASSUMED for a change while keys are held: the ARM only writes at a key-down.
+    pub(super) fn set_registration(&mut self, d: &[u8; FOOTAGES], third: bool) -> bool {
+        let changed = *d != self.drawbars || third != self.third;
         if changed {
             self.drawbars = *d;
+            self.third = third;
             self.rebuild();
         }
         changed
@@ -227,9 +266,76 @@ mod tests {
         assert!(off.windows().0.iter().all(|&w| w == 0.0));
     }
 
+    /// VERIFIED: the ARM ascending run of keys 24..108 at `888888888` ends at
+    /// `DM 0xB44C9 = 0.953440` (B3 and Bass), while the per drawbar steps sum to `S = 2.1275`:
+    /// the slope stops halving at `2^-3`.
+    #[test]
+    fn the_slope_of_g_stops_halving_after_three_steps() {
+        let all: Vec<u8> = (24..=108).collect();
+        let g = chord(&all, [8; 9]).g();
+        assert!((g - 0.953_44).abs() < 5e-6, "{g}");
+    }
+
+    fn bass(keys: &[u8], d: [u8; 9], third: bool) -> B3Keys {
+        let mut b = B3Keys::new_bass();
+        b.set_registration(&d, third);
+        for &k in keys {
+            b.key_down(k);
+        }
+        b
+    }
+
+    /// VERIFIED: the per footage tables, scaled by the firmware drawbar law, give the words of an
+    /// ARM run of the mixed registration `753000642` (`bass-mix-golden.csv`, keys 60 64 67).
+    #[test]
+    fn a_mixed_registration_equals_the_arm_run() {
+        let b = bass(&[60, 64, 67], [7, 5, 3, 0, 0, 0, 6, 4, 2], false);
+        let mut want = [[0.0f32; W2_WORDS]; 3];
+        let mut s = 0.0f32;
+        let golden = include_str!("../../../../docs/research/data/bass-mix-golden.csv");
+        for line in golden.lines().skip(1) {
+            let f: Vec<&str> = line.split(',').collect();
+            let (win, i): (usize, usize) = (f[1].parse().unwrap(), f[2].parse().unwrap());
+            let v = f32::from_bits(u32::from_str_radix(&f[3][2..], 16).unwrap());
+            match win {
+                0 => s += v,
+                _ => want[win][i] += v,
+            }
+        }
+        let (w1, w2) = b.windows();
+        for (got, want) in [(&w1[..], &want[1][..W1_WORDS]), (&w2[..], &want[2][..])] {
+            for (g, w) in got.iter().zip(want) {
+                assert!((g - w).abs() < 1e-7, "{g} {w}");
+            }
+        }
+        assert!((b.g() - phi(s)).abs() < 1e-6);
+    }
+
+    /// VERIFIED: the harmonic edit moves the percussion row of a key from window 2 word `n - 24`
+    /// to `n - 24 + 7` (ARM key-down, `--harmonic 1`); window 1 and `G` do not move.
+    #[test]
+    fn the_third_harmonic_moves_the_percussion_row_seven_words_up() {
+        let second = bass(&[60], [8; 9], false);
+        let third = bass(&[60], [8; 9], true);
+        let at = |b: &B3Keys| -> Vec<usize> {
+            (0..W2_WORDS).filter(|&i| b.windows().1[i] != 0.0).collect()
+        };
+        assert_eq!((at(&second), at(&third)), (vec![36], vec![43]));
+        assert_eq!(second.windows().0, third.windows().0);
+        assert_eq!(second.g(), third.g());
+    }
+
+    #[test]
+    fn a_harmonic_change_replays_the_held_keys() {
+        let mut b = bass(&[60], [8; 9], false);
+        assert!(b.set_registration(&[8; 9], true));
+        assert_eq!(b.windows().1, bass(&[60], [8; 9], true).windows().1);
+        assert!(!b.set_registration(&[8; 9], true));
+    }
+
     #[test]
     fn phi_is_the_identity_below_a_half_and_saturates() {
         assert!((phi(0.3) - 0.3).abs() < 1e-7);
-        assert!(phi(10.0) < 1.0 && phi(10.0) > 0.99);
+        assert_eq!(phi(10.0), 1.0);
     }
 }
