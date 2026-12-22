@@ -17,6 +17,7 @@ pub mod firmware;
 pub mod firmware_setting;
 pub mod flush_denormals;
 pub mod fx;
+pub mod fx_pool;
 pub mod heap_array;
 #[cfg(test)]
 mod level_chain;
@@ -50,6 +51,8 @@ pub mod store_organ_edit;
 pub mod sweep;
 pub mod synth;
 pub mod synth_morph;
+#[cfg(test)]
+mod synth_morph_arp_tests;
 #[cfg(test)]
 mod synth_morph_osc_env_tests;
 #[cfg(test)]

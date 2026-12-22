@@ -9,7 +9,7 @@ use std::env;
 use std::fs;
 
 const SAMPLE_RATE: f32 = 48_000.0;
-const RENDER_USAGE: &str = "usage: ns4 render-patch <file.ns4p | entry-in-backup> [--backup <file.ns4b> [--program-file <edited.ns4p>]] [--wav <out.wav>] [--note N | --notes 60,64,67 | --events <notes.json> [--confirmed-only]] [--velocity V] [--frames F] [--hold F] [--sustain] [--cc ctrl:val@frame] [--tone-source default|legacy|firmware|vox|b3wheels] [--filter-engine zdf|firmware (no effect under the default strip chain)] [--synth-chain legacy|strip] [--b3-tail on|off (default on)] [--organ-key-click on|off (default on)] [--b3-wheel-law on|off (needs the OS update file)] [--firmware-master-stage] [--firmware-master-compressor] [--vox-vibrato-program on|off] [--vox-key-queue on|off] [--farfisa-processor on|off (needs the OS update file)] [--amp-path engine|firmware] [--rotary-drive engine|unity|scaled] [--firmware-fx] [--firmware-reverb] [--firmware-fx-ports all|parity|delay-laws,delay-time,reverb-mix,reverb,compressor,mod1,mod2,eq] [--legacy-fx-ports] [--legacy-fx-rate] [--legacy-compressor-row] [--legacy-lp24] [--legacy-reverb] [--mod1-unit-calls] [--legacy-mod2] [--legacy-piano-level] [--firmware-piano-dyn-comp] [--firmware-routing] [--measured-laws] [--firmware-all|--legacy-all] [--engine hle|lle] [--precision exact|fast]...";
+const RENDER_USAGE: &str = "usage: ns4 render-patch <file.ns4p | entry-in-backup> [--backup <file.ns4b> [--program-file <edited.ns4p>]] [--wav <out.wav>] [--note N | --notes 60,64,67 | --events <notes.json> [--confirmed-only]] [--velocity V] [--frames F] [--hold F] [--sustain] [--cc ctrl:val@frame] [--tone-source default|legacy|firmware|vox|b3wheels] [--filter-engine zdf|firmware (no effect under the default strip chain)] [--synth-chain legacy|strip] [--b3-tail on|off (default on)] [--organ-key-click on|off (default on)] [--b3-wheel-law on|off (needs the OS update file)] [--b3-key-weights on|off (needs the OS update file)] [--firmware-master-stage] [--firmware-master-compressor] [--vox-vibrato-program on|off] [--vox-key-queue on|off] [--farfisa-processor on|off (needs the OS update file)] [--amp-path engine|firmware] [--rotary-drive engine|unity|scaled] [--firmware-fx] [--firmware-reverb] [--firmware-fx-ports all|parity|delay-laws,delay-time,reverb-mix,reverb,compressor,mod1,mod2,eq] [--legacy-fx-ports] [--legacy-fx-rate] [--legacy-compressor-row] [--legacy-lp24] [--legacy-reverb] [--mod1-unit-calls] [--legacy-mod2] [--legacy-piano-level] [--firmware-piano-dyn-comp] [--firmware-routing] [--measured-laws] [--firmware-all|--legacy-all] [--engine hle|lle] [--precision exact|fast]...";
 
 fn run_cli(args: &[String]) -> Result<String, String> {
     let cmd = args.get(1).map(String::as_str).unwrap_or("info");
@@ -242,6 +242,8 @@ fn run_cli(args: &[String]) -> Result<String, String> {
             cfg.blocks = num("--blocks", cfg.blocks);
             cfg.warmup_blocks = num("--warmup", cfg.warmup_blocks);
             cfg.multi_out = !args.iter().any(|a| a == "--stereo");
+            cfg.fx_workers = num("--fx-workers", cfg.fx_workers);
+            cfg.paced = args.iter().any(|a| a == "--paced");
             if let Some(name) = args
                 .iter()
                 .position(|a| a == "--scenario")
@@ -490,7 +492,7 @@ Wrote {wav_path} ({} bytes, 32-bit float stereo)", wav.len()));
         "backup-store" => nord_core::store_cli::backup_store(&args[2..]),
         "preset-check" => nord_core::preset_cli::preset_check(&args[2..]),
         other => Err(format!(
-            "unknown command '{other}' (expected: info | inspect <path> [--json] [--verify] [--unpack <dir>] | backup <path.ns4b> [...] | firmware set <os update> | status | clear | library set <backup.ns4b> | status | clear | convert <path> ... | store-program <base> <out> | export-live <dir> <slots...> | backup-store <in.ns4b> <out.ns4b> [--program ...] [--live ...] | preset-check <backup.ns4b> [--bits] | render-demo | bench [--blocks N] [--warmup N] [--stereo] [--scenario worst|typical|idle|release|worst-fw-chorus|worst-fw-spin] [--breakdown] | bench --gui [--layers 3|7] [--keys N] [--frames N] [--churn N] [--breakdown] [firmware flags] | render-patch <path>)"
+            "unknown command '{other}' (expected: info | inspect <path> [--json] [--verify] [--unpack <dir>] | backup <path.ns4b> [...] | firmware set <os update> | status | clear | library set <backup.ns4b> | status | clear | convert <path> ... | store-program <base> <out> | export-live <dir> <slots...> | backup-store <in.ns4b> <out.ns4b> [--program ...] [--live ...] | preset-check <backup.ns4b> [--bits] | render-demo | bench [--blocks N] [--warmup N] [--stereo] [--fx-workers N] [--paced] [--scenario worst|typical|idle|release|worst-fw-chorus|worst-fw-spin] [--breakdown] | bench --gui [--layers 3|7] [--keys N] [--frames N] [--churn N] [--breakdown] [firmware flags] | render-patch <path>)"
         )),
     }
 }

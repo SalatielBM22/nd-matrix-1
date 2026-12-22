@@ -51,6 +51,7 @@ pub const LOSSY_FIELDS: &[&str] = &[
     "lfo_amount_morph",
     "filter_env_amount_morph",
     "osc_env_amount_morph",
+    "arp_range_morph",
     "raw",
 ];
 

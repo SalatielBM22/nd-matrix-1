@@ -43,7 +43,7 @@ fx_params! {
     delay_fx: DelayFeedbackFx, delay_fx_variation: bool, delay_feedback: f32, delay_mix: f32,
     reverb_model: ReverbModel, reverb_color: ReverbColor, reverb_variation: bool, reverb_mix: f32,
     morph: FxMorphSet, delay_rate_raw: Option<u16>, mod1_rate_raw: Option<u8>, mod1_type_raw: Option<u8>,
-    mod2_rate_raw: Option<u8>, mod2_type_raw: Option<u8>,
+    mod2_rate_raw: Option<u8>, mod2_type_raw: Option<u8>, mod1_rate_frac: f32,
 }
 
 impl FxParams {

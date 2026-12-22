@@ -4,6 +4,7 @@
 //! output port (outputs 3-4). The second is the stereo-only fallback for hosts that offer one bus.
 //! Both render through `Stage4Engine::render_frame_multi`; `render_frame` is its first two
 //! channels, so the main port is bit-identical in either layout. Nothing here allocates or locks.
+//! `render_frames` renders the same bits on several cores when a pool is set (`NS4_FX_WORKERS`).
 
 use nih_plug::prelude::*;
 use nord_core::engine::Stage4Engine;
@@ -34,11 +35,11 @@ pub const LAYOUTS: &[AudioIOLayout] = &[
 
 /// Renders `main_l.len()` frames to the main pair only (outputs 1-2).
 pub fn render_main(engine: &mut Stage4Engine, main_l: &mut [f32], main_r: &mut [f32]) {
-    for (l, r) in main_l.iter_mut().zip(main_r.iter_mut()) {
-        let [out_l, out_r] = engine.render_frame();
-        *l = out_l;
-        *r = out_r;
-    }
+    let frames = main_l.len().min(main_r.len());
+    engine.render_frames(frames, |i, [l, r, _, _]| {
+        main_l[i] = l;
+        main_r[i] = r;
+    });
 }
 
 /// Renders to the main pair and the aux pair (outputs 3-4). Anything routed to outputs 3-4 lands in
@@ -56,21 +57,17 @@ pub fn render_main_aux(
         .min(main_r.len())
         .min(aux_l.len())
         .min(aux_r.len());
-    for i in 0..frames {
-        let f = engine.render_frame_multi();
+    engine.render_frames(frames, |i, f| {
         main_l[i] = f[0];
         main_r[i] = f[1];
         aux_l[i] = f[2];
         aux_r[i] = f[3];
-    }
+    });
 }
 
 /// Renders a mono fold-down (a host that gave one channel); kept for odd hosts.
 pub fn render_mono(engine: &mut Stage4Engine, mono: &mut [f32]) {
-    for m in mono.iter_mut() {
-        let [out_l, out_r] = engine.render_frame();
-        *m = 0.5 * (out_l + out_r);
-    }
+    engine.render_frames(mono.len(), |i, [l, r, _, _]| mono[i] = 0.5 * (l + r));
 }
 
 #[cfg(test)]
@@ -158,6 +155,21 @@ mod tests {
             "wrote past the aux length"
         );
         assert!(ml[..4].iter().all(|&s| s != 9.0));
+    }
+
+    #[test]
+    fn fx_workers_leave_every_output_bit_identical() {
+        let (mut a, mut b) = (engine(), engine());
+        b.set_fx_pool(nord_core::fx_pool::FxPool::new(3, || {}).map(std::sync::Arc::new));
+        for _ in 0..8 {
+            let mut x = [[0.0f32; 300]; 4];
+            let mut y = [[0.0f32; 300]; 4];
+            let [x1, x2, x3, x4] = &mut x;
+            let [y1, y2, y3, y4] = &mut y;
+            render_main_aux(&mut a, x1, x2, x3, x4);
+            render_main_aux(&mut b, y1, y2, y3, y4);
+            assert!(x.map(|c| c.map(f32::to_bits)) == y.map(|c| c.map(f32::to_bits)));
+        }
     }
 
     #[test]

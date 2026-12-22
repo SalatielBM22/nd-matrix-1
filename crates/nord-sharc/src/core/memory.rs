@@ -39,6 +39,14 @@ impl Core {
         ]))
     }
 
+    /// The backing bytes of [`SRAM_WORDS`] and the IOP words, for bulk copies that must equal a
+    /// [`Core::dm_read`] of every word. `None` when such a read could do more than load memory:
+    /// a peripheral model is attached or loads are being watched.
+    pub(crate) fn flat_words(&self) -> Option<(&[u8], &[u32])> {
+        let bytes = SRAM_WORDS.start as usize * 4..SRAM_WORDS.end as usize * 4;
+        (self.periph.is_none() && !self.rwatch_on).then(|| (&self.sram[bytes], &*self.iop))
+    }
+
     /// Reads a 32-bit data word at a normal-word address.
     ///
     /// Internal SRAM and the IOP window are modelled; every other address reads from a sparse

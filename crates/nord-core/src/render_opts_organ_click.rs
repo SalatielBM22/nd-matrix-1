@@ -1,5 +1,6 @@
 //! The organ switches of the shared firmware options: `--organ-key-click on|off`,
-//! `--b3-wheel-law on|off` (the firmware leakage and Click Level curve, `organ/b3_wheel_law.rs`)
+//! `--b3-key-weights on|off` (the firmware key taper,
+//! `organ/b3_key_taper.rs`), `--b3-wheel-law on|off` (the firmware leakage and Click Level curve, `organ/b3_wheel_law.rs`)
 //! `--vox-vibrato-program on|off` (`engine/vox_vibrato.rs`) and `--vox-key-queue on|off`
 //! (`organ/vox_queue.rs`).
 //!
@@ -25,6 +26,16 @@ pub fn apply_b3_wheel_law(engine: &mut Stage4Engine, on: Option<bool>) {
     for organ in [&mut engine.organ_a, &mut engine.organ_b] {
         if on || organ.b3_wheel_law_loaded() {
             organ.set_b3_wheel_law(on);
+        }
+    }
+}
+
+/// Applies `--b3-key-weights` to both organ layers, like [`apply_b3_wheel_law`].
+pub fn apply_b3_key_weights(engine: &mut Stage4Engine, on: Option<bool>) {
+    let Some(on) = on else { return };
+    for organ in [&mut engine.organ_a, &mut engine.organ_b] {
+        if on || organ.b3_key_weights_loaded() {
+            organ.set_b3_key_weights(on);
         }
     }
 }
@@ -138,5 +149,17 @@ mod tests {
         assert!(!e.organ_a.key_click_enabled && !e.organ_b.key_click_enabled);
         FirmwareOptions::default().apply_exact(&mut e);
         assert!(e.organ_a.key_click_enabled && e.organ_b.key_click_enabled);
+    }
+
+    #[test]
+    fn the_b3_key_weights_switch_is_off_by_default() {
+        assert_eq!(FirmwareOptions::default().b3_key_weights, None);
+        let o = FirmwareOptions::from_args(&args(&["--b3-key-weights", "off"])).unwrap();
+        assert_eq!(o.b3_key_weights, Some(false));
+        assert!(o.summary().contains("b3-key-weights=off"));
+        assert!(FirmwareOptions::from_args(&args(&["--b3-key-weights", "x"])).is_err());
+        let mut e = Stage4Engine::new(48_000.0);
+        apply_b3_key_weights(&mut e, Some(false));
+        assert!(!e.organ_a.b3_key_weights_loaded() && !e.organ_b.b3_key_weights_loaded());
     }
 }

@@ -49,14 +49,10 @@ Large tables (above ~20 KB) first, they have the highest size and the clearest r
 | `docs/research/data/synth-p-words.csv` | 370 KB | per-type P block words (`DM` addresses, float words) | `synth/p_words.rs` | SY/ORG core 2 DM | 3-row CSV |
 | `docs/research/data/fx-type-words.csv` | 133 KB | FX type word lists (slot, type, dm_word) | FX type tests, tools | FX cores DM | small CSV |
 | `docs/research/data/synth-super24-tables.txt` | 74 KB | 3072 rows of Super24 table words | `synth/fw_super2.rs` | core 2 DM | synthetic 16 rows |
-| `docs/research/data/synth-fm-tables.csv` | 56 KB | FM tables (`type, dm, word`) | `synth/fw_fm/table.rs` | core 2 DM | small CSV |
 | `docs/research/data/synth-ladder-coef-table.csv` + `synth-ladder-shaper-table.csv` | 6 KB + 17 KB | Ladder24 coefficient rows and shaper | `synth/fw_ladder_tables.rs` (generated, 21 KB) | core 2 DM `0xC02DE` | closed-form stand-in |
 | `docs/research/data/fx-mod2-tables.csv` | 26 KB | `ENS` (1025 words), `PHAS` (258 words) | `fx/fw_mod2_tables.rs` (18 KB) | FX core 2 DM `0xC0BD4`, `0xE3D81` | short ramp |
 | `crates/nord-core/src/fx/fw_drive_tables.rs` | 19 KB | three Amp drive tables, float words from FX core 1 `0xE0000..` | `fx/fw_drive_tables` | FX core 1 DM | synthetic tables |
 | `crates/nord-core/src/fx/fw_mod2_dense.rs` | 27 KB | dense Mod 2 laws, ARM capture knots | Mod 2 | ARM capture (class D by origin, see below) | knots |
-| `docs/research/arm-chan-tables.csv` | 65 KB | ARM channel tables (`table,index,target,base,size,tag`) | tools, docs | ARM0 image | small CSV |
-| `docs/research/arm-param-table.csv` | 34 KB | ARM parameter table | `tools/`, param inventory | ARM0 image | small CSV |
-| `docs/research/data/oled-strings-vs-firmware.csv` | 62 KB | OLED strings compared with firmware strings | GUI OLED text, [oled-strings-vs-firmware.md](oled-strings-vs-firmware.md) | ARM0 string table | key list only |
 | `crates/nord-core/src/synth/p_table.rs` | 20 KB | per-wave P table (EMPIRICAL fit, not a dump) | `synth/p_table.rs` | not applicable, fitted to hardware clips | stays (class D) |
 | `crates/nord-core/src/fx/fw_delay_table.rs`, `fw_eq_tables.rs`, `fw_coeffs.rs`, `fx/tables.rs` | 11, 7, 9, 9 KB | delay thresholds, EQ words, biquad sets | FX | FX / ARM images | synthetic |
 | `docs/research/data/synth-filter-tables.csv`, `synth-filter-table-d.csv`, `synth-env-rate-table.csv`, `synth-env-rates-settled.csv`, `synth-sync-table.json`, `synth-knob-laws.csv`, `synth-velocity-law.csv`, `synth-wave-types.csv` | 2 to 93 KB | small DM tables and laws | `synth/fw_*.rs` | core 2 DM or ARM | synthetic |
@@ -66,6 +62,46 @@ Large tables (above ~20 KB) first, they have the highest size and the clearest r
 | `crates/nord-core/src/engine/zone_table.rs` | 14 KB | key ranges of zone codes | engine | ARM0 code constants | closed form from spec |
 
 Already at runtime (the model to copy): `synth/fw_wave_tables.rs` reads the 46 WAVE tables from the user's image (`--synth-wave-tables PATH`, `NS4_WAVE_TABLES`; D22, D127). Its registry CSV `synth-wave-registry.csv` holds addresses and counts only.
+
+## Default sound without the update file (measured 2026-12-22)
+
+- **Checked:** 2026-12-22, `origin/main` @ `fe1a33bd` (measurements on `fc1f50cd`), OS v1.66 update file.
+- **Method:** (a) each compiled-in table was altered in a throwaway worktree and up to 213 renders at the engine and layer defaults (engine, synth waves and filter types, organ models, FX types) were compared; (b) each table was searched for in the unpacked update (runs of 4 words or more, any segment or DSP loader block); (c) code reading for the paths the renders do not reach (marked "code").
+- **Question:** what does a user without the OS update file lose if the table moves to runtime loading?
+
+| Group | Files | Default sound changes? | Without the file | Words found in the update |
+|---|---|---|---|---|
+| Vox organ | `organ/vox_image.rs` | **Yes**, every Vox note | Either the `--legacy-vox` float model (other timbre, level and vibrato) or the same bank with made-up oscillator phases (chord partials interfere differently, up to 4.71 dB per line against the oracle, [organ-vox-start-state](organ-vox-start-state.md)) | 93 % |
+| Keyboard zones | `engine/zone_table.rs` | **Yes** for split programs (code; `firmware_routing` is on in CLI, GUI, plugin) | `--legacy-routing`: no per-layer zones, linear crossfade. 19 of 48 factory split programs use width 1 or 2 | 97 % |
+| Amp drive | `fx/fw_drive_tables.rs` | **Yes**: Twin, JC, Small | Engine tanh drive and biquad cabinet. Clearly audible (reference video score 1.30 becomes 3.98, D22) | 100 % |
+| Amp LP24 / HP24 | `fx/fw_lp24_tables.rs` | **Yes** | Engine biquads: the path D325 replaced (22 of 384 factory programs) | 0 % (ARM computed) |
+| Amp EQ mid band | `fx/fw_eq_tables.rs` | **Yes** when mid is not 0 | Mid band lost or replaced by an engine peak filter; flat and bass / treble stay identical if the stage is kept (code) | 0 % (ARM computed) |
+| Delay time | `fx/fw_delay_table.rs` | **Yes** for loaded programs | Engine knob law, at most 1.4 % off at the knob steps (code); delay rate morph needs handling | ARM constant (code; not searched) |
+| Mod 2 | `fx/fw_mod2_tables.rs`, `fx/fw_mod2_dense.rs` | **Yes** for loaded programs | Engine Mod 2 models; size of the change not measured | tables 100 %, dense 1 % (ARM computed) |
+| Synth ladder filter | `synth/fw_ladder_tables.rs`, ladder CSVs | **Yes, every default synth note** | `Lp4` stand-in, audible | 100 % |
+| Synth LP12 / LP24 / BP / HP | `synth/fw_filter_tables.rs`, filter CSVs | **Yes** (bits), inaudible with closed forms | Closed forms match within 5e-7 but `render_hash` moves | 84 % |
+| Synth MULTI / SUPER | `synth-p-words.csv` (+ `synth-wave-types.csv`, a plain code map) | **Yes**: MULTI, SUPER 1 to 5 | Guessed detune and equal weights, audible | ARM sends them (63 distinct values) |
+| Synth SUPER 3 to 5 | `synth-super24-tables.txt` | **Yes** | Legacy saw, audible | 88 % |
+| Synth envelope, sync tables | `synth-env-rate-table.csv`, `synth-sync-table.json` (data ships in `.rs` copies) | **Yes** (code) | All strip envelope times; SYNC waves | rates 0 % (ARM computed), sync 100 % |
+| Opt-in only | `fx/fw_coeffs.rs`, `synth/fw_stage3_tables.rs`, t3 and settled-rate CSVs | No | Nothing by default; the opt-in falls back | mixed |
+| Not firmware tables | `organ/firmware_bank.rs` (closed form), `fx/tables.rs` (display values from `ns4decode`) | n/a | Nothing to load. Removing them from the baseline is a reclassification: owner's call | n/a |
+| Tool or test input only | `synth-knob-laws.csv`, `synth-velocity-law.csv`, `fx-mod2-tables.csv`, `fx-type-words.csv` | No | Nothing, but the same words stay in `.rs` files, so deleting the CSV alone removes nothing | mixed |
+
+**Done 2026-12-22 (no sound change):** `arm-chan-tables.csv`, `arm-param-table.csv`, `oled-strings-vs-firmware.csv` (tool output, rebuild under `target/`) and `synth-fm-tables.csv` (`fm_table` is the ported ARM generator, bit exact with the removed capture). `render_hash` is identical.
+
+**The baseline does not list all of it.** Tracked, not baselined, with words found literally in the update: `synth/fw_env_settled.rs` (258), `synth/fw_sync_table.rs` (258), `synth/fw_filter_table_d.rs` (129), `synth_tables.rs` LFO pitch table (128), `data/arm-bank-increments.csv` (368), `fx/fw_leslie_data_a.rs` (407 of 520). Also captured from the firmware but computed, not literal: `fx/fw_cabinet_taps.rs` (1200), `fx/fw_rvbm_words.rs` / `fw_rvbm_colors.rs` (940), `synth/fw_env_rates.rs` (258), `fx/fw_mod1_data.rs`, `fx/fw_mod2_data.rs`, and larger capture CSVs under `data/`. An empty baseline therefore does not mean the tree is free of firmware-derived data.
+
+**Owner decision (open):**
+
+| Option | Default sound without the file | Release checklist |
+|---|---|---|
+| A. Tag with the tables in place, migrate everything in a later release with a first-run "choose your update file" step | unchanged | box stays open, as for earlier releases |
+| B. Migrate before the tag, fall back to the engine models | changes as in the table | still open for the files outside the baseline |
+| C. B, plus stand-ins (closed forms, made-up Vox phases) | smaller changes, not identical | as B |
+
+For "identical with the file", the ARM computed groups (LP24, EQ mid, Mod 2 dense, envelope rates, P words) need their ARM laws ported or a delta file (the Bass precedent); a plain read is not enough.
+
+**History** still holds every removed file, and the tagged releases up to `v0.1.14` were built from trees that contain these tables. No history was rewritten.
 
 ## Class D: measurements, logs, goldens, fitted laws
 
@@ -86,7 +122,7 @@ Already at runtime (the model to copy): `synth/fw_wave_tables.rs` reads the 46 W
 
 ## Enforcement
 
-`python tools/check_fw_derived.py` (CI step "Firmware-derived files only shrink (ratchet)", tests in `tools/tests/test_check_fw_derived.py`) reads `tools/fw-derived-baseline.txt`, which lists every tracked class B and C path (2 B, 31 C) plus 2 reviewed class D false positives of the name heuristics (`fw_wave_tables.rs`, `arm-bulk-tables.json`). It fails when:
+`python tools/check_fw_derived.py` (CI step "Firmware-derived files only shrink (ratchet)", tests in `tools/tests/test_check_fw_derived.py`) reads `tools/fw-derived-baseline.txt`, which lists every tracked class B and C path (2 B, 27 C) plus 2 reviewed class D false positives of the name heuristics (`fw_wave_tables.rs`, `arm-bulk-tables.json`). It fails when:
 
 - a baseline path is no longer tracked (stale: remove the line, the ratchet only goes down);
 - a new tracked file looks derived and is not in the baseline: class A patterns, `*-fw-image.*`, `fw_*_tables.rs`, `prog_*.rs` or `native_*.rs` under `*_fw/`, or names containing `fw-image`, `-tables.`, `p-words` under `docs/research/data/` or `crates/`;

@@ -9,11 +9,13 @@ use super::control::ControlLink;
 use super::frame::{render_frame_to_f32, render_frame_to_i16};
 use super::meter::AudioMeter;
 use super::midi_ports::{midi_ports, pick_port, MidiChoice, MidiCtl, MidiPortsWorker};
+use super::priority::boost_current_thread;
 use super::{standalone_engine, AudioCommand, AudioHandle};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use crossbeam_channel::{Receiver, Sender};
 use midir::{Ignore, MidiInput, MidiInputConnection};
 use nord_core::engine::TelemetryCell;
+use nord_core::fx_pool::FxPool;
 use nord_core::midi::MidiEvent;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -188,6 +190,14 @@ fn refresh_audio_output(
     let build = |frames: Option<u32>| -> Result<cpal::Stream, String> {
         let mut engine = standalone_engine(sample_rate);
         engine.attach_telemetry(Arc::clone(telemetry));
+        // Opt-in (`NS4_FX_WORKERS`): workers for the FX racks, raised like the callback thread.
+        engine.set_fx_pool(FxPool::from_env(if boost {
+            || {
+                boost_current_thread();
+            }
+        } else {
+            || {}
+        }));
         if let Some(link) = control {
             link.attach(sample_rate, to_audio.clone());
         }

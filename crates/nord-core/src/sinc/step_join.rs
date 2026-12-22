@@ -2,11 +2,23 @@
 //!
 //! The SY audio interrupt forms `step = ratio(e) * 0.05 / word` ([`super::pitch_law::dsp_step`]).
 //! `word` is the zone pitch word the ARM sends ([`super::pitch_law::zone_word`]); `e` is the 16-bit
-//! packed float at `DM(0x9354A + index)`. No ARM message, no DSP routine and no DMA setup of the
-//! SY1SY2 image writes `e` (`docs/research/synth-sample-kernel-rule.md` section 14), so the played
-//! key enters the step through an entry this module only **models**: `e` = the key's pitch word
-//! over the unity word, packed to 16 bits.
+//! packed float at `DM(0x9354A + voice)`. Its writer is not an ARM message and not a store of the
+//! SY image: the synth voice cores (`pno2`, `org1`, `org2`) send `FPACK(pitch word)` of each voice
+//! on the serial link to the SY, whose serial port 3 receive DMA fills the table
+//! (`docs/research/sy-pitch-sport3.md`).
+//!
+//! One SY interrupt renders **two** 43,402 Hz frames (`pos` and `pos + step`, then `2 step` on), so
+//! `dsp_step` counts source frames per interrupt and [`sy_step`] is half of it.
 use super::pitch_law::{dsp_step, pitch_q16, pitch_word, zone_word, SY_FRAME_RATE_HZ, UNITY_WORD};
+use crate::fx::fw_short_float::fpack;
+
+/// Output frames one SY audio interrupt renders.
+///
+/// VERIFIED: on the SY oracle the second 40 word slice of the frame holds the source at
+/// `pos + step`, halfway between the plain samples of successive interrupts
+/// (`sharc-ref` test `the_packed_slice_holds_the_frame_halfway_to_the_next_interrupt`,
+/// `docs/research/sy-pitch-sport3.md` section 5).
+pub const FRAMES_PER_SY_INTERRUPT: f64 = 2.0;
 
 /// Ratio of a 16-bit table entry: with `E = e >> 11` (5 bits) and `m = (e & 0x7FF) / 2048`,
 /// `0.625 * 2^(E - 1) * (1 + m)` for `E >= 1` and the denormal `0.625 * m` for `E = 0`.
@@ -41,23 +53,36 @@ pub fn pack_ratio(ratio: f64) -> u16 {
     code.clamp(0, 0xF7FF) as u16
 }
 
-/// Table entry that makes a zone-root sample play at the pitch of `key`: the key's pitch word
-/// (`pitch_word(pitch_q16(key, 0, 0, 0, 0))`) over the unity word, packed.
+/// Table entry the voice cores send for a voice whose pitch word is `word`: its `FPACK`.
 ///
-/// ASSUMED: the writer of `e` is not found. This is the entry for which `dsp_step` equals the
-/// native step `rate / 43402.34375` at the root key (a sample must play at its native rate when its
-/// root key is struck), and it fits the nine captured zone words; it is not read from firmware.
-pub fn table_entry_for_key(key: i32) -> u16 {
+/// VERIFIED: in an LLE run of a sample program the transmit buffer of the voice cores holds
+/// `FPACK(pitch_word(key))` bit for bit for keys 40 to 83 on all three cores (test
+/// `firmware_entry_matches_the_words_the_voice_cores_send`; run in `docs/research/sy-pitch-sport3.md`).
+pub fn entry_for_pitch_word(word: f32) -> u16 {
+    fpack(word.to_bits()) as u16
+}
+
+/// [`entry_for_pitch_word`] of a struck key with no bend, tune or vibrato.
+pub fn entry_for_key(key: i32) -> u16 {
+    entry_for_pitch_word(pitch_word(pitch_q16(key, 0, 0, 0, 0)))
+}
+
+/// Stand-in entry of the LLE runs that still execute **two** SY interrupts per two output frames
+/// (`nord-lle` `BindAtArm::with_pitch_entry`, `smp_stream`): half the firmware's ratio.
+///
+/// ASSUMED: fitted so that such a run plays the root key at the native rate; not what the
+/// hardware holds (that is [`entry_for_key`]).
+pub fn standin_entry_for_key(key: i32) -> u16 {
     pack_ratio(f64::from(pitch_word(pitch_q16(key, 0, 0, 0, 0))) / f64::from(UNITY_WORD))
 }
 
-/// Step of a `SAMPLES` voice in **source frames per SY frame** (`dsp_step` of the modelled entry
-/// and the zone word).
+/// Step of a `SAMPLES` voice in **source frames per 43,402 Hz output frame**: `dsp_step` of the
+/// firmware entry and the zone word, over the two frames of an interrupt.
 pub fn sy_step(key: i32, root_key: i32, rate_hz: f64) -> f64 {
     dsp_step(
-        unpack_ratio(table_entry_for_key(key)),
+        unpack_ratio(entry_for_key(key)),
         zone_word(root_key, rate_hz),
-    )
+    ) / FRAMES_PER_SY_INTERRUPT
 }
 
 /// Source frames per **output** frame: [`sy_step`] scaled by the SY frame rate over the engine rate.
@@ -95,10 +120,39 @@ mod tests {
     }
 
     #[test]
-    fn entry_for_key_sixty_is_the_unit_entry_of_the_key_law() {
-        let e = table_entry_for_key(60);
+    fn the_standin_entry_of_key_sixty_is_the_unit_entry_of_the_key_law() {
+        let e = standin_entry_for_key(60);
         let want = f64::from(pitch_word(pitch_q16(60, 0, 0, 0, 0))) / f64::from(UNITY_WORD);
         assert!((unpack_ratio(e) / want - 1.0).abs() < 1.0 / 2048.0);
+    }
+
+    #[test]
+    fn firmware_entry_matches_the_words_the_voice_cores_send() {
+        // (key, word the voice core put in its transmit buffer): LLE run, derived numbers only.
+        for (key, sent) in [
+            (40, 0x01F2),
+            (41, 0x020F),
+            (44, 0x0273),
+            (56, 0x04E6),
+            (60, 0x062C),
+            (72, 0x0C58),
+            (83, 0x13A7),
+        ] {
+            assert_eq!(entry_for_key(key), sent, "key {key}");
+        }
+    }
+
+    #[test]
+    fn the_firmware_entry_is_twice_the_standin_ratio() {
+        for key in [36, 60, 96] {
+            let fw = unpack_ratio(entry_for_key(key));
+            let standin = unpack_ratio(standin_entry_for_key(key));
+            // the two entries round on different grids (up to 0.25 % each at low keys)
+            assert!(
+                (fw / standin / 2.0 - 1.0).abs() < 5e-3,
+                "{key}: {fw} {standin}"
+            );
+        }
     }
 
     #[test]
@@ -106,7 +160,7 @@ mod tests {
         for (root, rate) in [(60, 35_054.0), (48, 35_072.0), (97, 34_878.0)] {
             let got = sy_step(root, root, rate);
             let want = rate / SY_FRAME_RATE_HZ;
-            // 11-bit entry rounding (0.025 %) plus one Q8 tune count (0.23 %).
+            // 11-bit entry rounding (0.05 %) plus one Q8 tune count (0.23 %).
             assert!((got / want - 1.0).abs() < 3e-3, "{root}: {got} vs {want}");
         }
     }
@@ -120,7 +174,7 @@ mod tests {
 
     /// `(played key, zone root, stk rate Hz, oracle step word)`: the nine notes of `Carina Accordion
     /// 1` through `tools/oracle_scenarios/sy_pitch_nine.scn` (SY1SY2 OS v1.66, the entry and the
-    /// zone word poked as `table_entry_for_key` and `zone_word` give them); derived numbers only.
+    /// zone word poked as `standin_entry_for_key` and `zone_word` give them); derived numbers only.
     const ORACLE: [(i32, i32, f64, u32); 9] = [
         (48, 48, 35_072.0, 0x00CE_DD89),
         (59, 59, 35_076.0, 0x00CF_018B),
@@ -137,7 +191,10 @@ mod tests {
     fn step_join_matches_the_oracle_for_the_nine_notes() {
         for (key, root, rate, word) in ORACLE {
             let want = f64::from(word) / 16_777_216.0;
-            let got = sy_step(key, root, rate);
+            let got = dsp_step(
+                unpack_ratio(standin_entry_for_key(key)),
+                zone_word(root, rate),
+            );
             assert!(
                 ((got - want) / want).abs() < 5e-5,
                 "key {key}: {got} vs {want}"

@@ -112,6 +112,9 @@ pub struct SynthLayerDecoded {
     /// Arpeggiator mode fields (Arp / Poly / Gate, direction, zig zag, Master Clock, KB sync,
     /// range; `cbin::synth_arp`).
     pub arp: SynthArpDecoded,
+    /// Morph depths of the arpeggiator Range (`arp.range`): `wheel * 127` is the depth in raw
+    /// steps. Played under `SynthLayer::arp_range_law` (`synth_morph.rs`).
+    pub arp_range_morph: MorphDeltas,
     /// `false` = filter envelope mirrors the amp envelope decay (programmatic default).
     pub filter_env_dedicated: bool,
     pub filter_env_attack_ms: f32,
@@ -226,6 +229,7 @@ impl Default for SynthLayerDecoded {
             arp_rate_raw: 54,
             pattern: SynthPatternDecoded::default(),
             arp: SynthArpDecoded::default(),
+            arp_range_morph: MorphDeltas::default(),
             filter_env_dedicated: false,
             filter_env_attack_ms: 10.0,
             filter_env_decay_ms: 300.0,
@@ -370,6 +374,7 @@ fn unpack_synth_layer_pair(
     let arp_bpm = arp_bpm_from_raw(arp_rate_raw);
     let pattern = SynthPatternDecoded::read(r, layer_base)?;
     let arp = SynthArpDecoded::read(r, layer_base)?;
+    let arp_range_morph = SynthArpDecoded::read_range_morph(r, layer_base)?;
     r.set_bit_pos(layer_base + 306)?;
     let unison = r.read_bits(2)? as u8;
     r.set_bit_pos(layer_base + 372)?;
@@ -509,6 +514,7 @@ fn unpack_synth_layer_pair(
         arp_rate_raw: arp_rate_raw.min(127) as u8,
         pattern,
         arp,
+        arp_range_morph,
         filter_env_dedicated: true,
         filter_env_attack_ms: ENV_ATTACK_MS_TABLE[fenv_atk.min(127)],
         filter_env_decay_ms: ENV_DECAY_MS_TABLE[fenv_dcy.min(127)],
@@ -601,6 +607,7 @@ fn pack_synth_layer_pair(
     )?;
     layer.pattern.write(w, layer_base)?;
     layer.arp.write(w, layer_base)?;
+    SynthArpDecoded::write_range_morph(w, layer_base, layer.arp_range_morph)?;
     w.set_bit_pos(layer_base + 306)?;
     w.write_bits(u32::from(layer.unison.min(3)), 2)?;
     w.set_bit_pos(layer_base + 372)?;

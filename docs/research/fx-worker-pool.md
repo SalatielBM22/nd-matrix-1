@@ -1,0 +1,96 @@
+# FX racks on several cores: what it gains (issues #691, #654)
+
+- **Checked:** 2026-12-22. Linux x86_64 KVM guest, 4 vCPUs (Intel Xeon, 2.1 GHz), release build.
+- **Sources:** `ns4 bench --scenario <s> --blocks 1500 [--fx-workers 3] [--paced]`, 5 rounds with the variants alternated; `main` @ `e32db565` against this change on the same `main`. `--paced` starts one block every 2.667 ms and sleeps in between, so waking a parked worker is timed. `main` has no `--paced`, so its build got the same sleep loop as a temporary patch. A temporary TSC timer around each stage of `engine/mix.rs` on `main` @ `8d0ed3bc`.
+- **Question:** How much of a block can run in parallel, and what do worker threads gain?
+
+## 1. Parallel share
+
+`worst`, ms per 128-frame block, before the block render: seven layer racks 1.54 (0.21 to 0.26 each), layer generators 1.25, master bus 0.003, total 2.89. So about half of the block can be shared. With four threads the longest thread takes two racks, so the bound is near `2.89 - 1.54 + 0.45 = 1.8 ms`. In `typical` the racks are 0.99 of 1.43 ms.
+
+## 2. Mean, p99 and worst block
+
+Median of 5 runs, ms per block, deadline 2.667 ms. `main` and `0` workers are one core. `max` is the median of each run's worst block.
+
+Back to back:
+
+| Scenario | mean: main | 0 | 3 | p99: main | 0 | 3 | max: main | 0 | 3 |
+|---|---|---|---|---|---|---|---|---|---|
+| worst | 3.63 | 3.39 | 2.45 | 4.64 | 4.91 | 4.35 | 6.99 | 6.80 | 6.93 |
+| typical | 1.17 | 1.28 | 1.01 | 1.64 | 1.66 | 2.08 | 2.61 | 2.38 | 3.46 |
+| idle | 0.54 | 0.48 | 0.36 | 0.75 | 0.72 | 0.60 | 1.24 | 1.43 | 2.30 |
+| release | 2.00 | 1.76 | 0.92 | 2.70 | 2.69 | 2.17 | 4.26 | 4.80 | 4.35 |
+| worst-fw-chorus | 4.03 | 3.59 | 2.92 | 5.08 | 5.27 | 5.15 | 7.28 | 7.77 | 9.11 |
+| worst-fw-spin | 4.22 | 4.52 | 2.86 | 5.79 | 5.62 | 5.02 | 8.52 | 7.78 | 9.13 |
+| organ-bass | 1.16 | 1.08 | 1.05 | 1.69 | 1.54 | 2.37 | 3.50 | 2.08 | 4.69 |
+| organ-bass-fast | 1.27 | 1.05 | 1.04 | 1.59 | 1.62 | 2.56 | 3.16 | 3.45 | 5.80 |
+| organ-farfisa | 1.21 | 1.22 | 0.98 | 1.72 | 1.73 | 2.42 | 3.23 | 3.99 | 3.86 |
+
+Paced:
+
+| Scenario | mean: main | 0 | 3 | p99: main | 0 | 3 | max: main | 0 | 3 |
+|---|---|---|---|---|---|---|---|---|---|
+| worst | 4.04 | 3.76 | 2.81 | 5.32 | 4.71 | 5.19 | 8.59 | 6.89 | 8.77 |
+| typical | 1.32 | 1.23 | 1.15 | 2.64 | 2.50 | 3.12 | 4.76 | 5.19 | 6.53 |
+| idle | 0.67 | 0.58 | 0.60 | 2.01 | 1.63 | 2.24 | 5.25 | 4.39 | 6.92 |
+| release | 2.24 | 2.10 | 1.19 | 3.31 | 4.18 | 3.47 | 5.66 | 6.80 | 6.34 |
+| worst-fw-chorus | 3.82 | 4.10 | 2.79 | 5.49 | 5.53 | 5.24 | 7.14 | 8.58 | 8.79 |
+| worst-fw-spin | 4.58 | 4.63 | 2.83 | 5.63 | 6.08 | 4.79 | 8.23 | 8.74 | 7.64 |
+| organ-bass | 1.30 | 1.26 | 1.16 | 2.59 | 2.17 | 3.15 | 5.23 | 4.74 | 5.49 |
+| organ-bass-fast | 1.30 | 1.28 | 1.17 | 2.69 | 2.57 | 3.20 | 6.43 | 4.98 | 7.42 |
+| organ-farfisa | 1.35 | 1.37 | 1.18 | 2.23 | 2.70 | 3.10 | 4.77 | 7.03 | 7.66 |
+
+The output hash of every scenario is the same in all variants and both modes. `render_hash` (one core path) is byte identical to `main` @ `e03305c3`.
+
+**The host is not stable between sessions.** An earlier run of the same matrix (`main` @ `4ce76caf`, back to back) gave `worst` mean 2.30 to 2.04 and p99 4.45 to 3.11. Re-running `4ce76caf` beside `e32db565` today gave 3.44 and 3.28 for `worst`, so the host slowed down, not `main`. A third short run today (7 rounds) gave `worst` p99 5.02 to 3.90, `typical` 1.47 to 1.55, `organ-bass` 1.50 to 1.83. Steal time was 0.5 %. Only comparisons within one run mean anything, and p99 moves between runs.
+
+## 3. Busy cores, and a real-time audio thread
+
+Measured before #1098 and #1102 were merged. Four busy loops beside the bench, 3 runs of 1500 blocks, ms per block as `p99 (worst)` ranges.
+
+| Case | Scenario | 0 workers | 3 workers |
+|---|---|---|---|
+| everything at normal priority | worst | 6.8 to 8.4 (10.7 to 13.2) | 2.7 to 7.0 (6.0 to 12.9) |
+| | typical | 5.3 to 5.6 (5.6 to 10.1) | 1.2 to 1.8 (4.7 to 5.0) |
+| bench thread `SCHED_FIFO`, workers not following | worst | 4.7 to 5.7 (58) | **7.2 to 7.4** (54 to 56) |
+| | typical | 1.9 to 2.3 (37 to 56) | **4.5 to 5.8** (46 to **530**) |
+| bench thread `SCHED_FIFO`, workers following (`fx_pool/sched.rs`) | worst | 3.8 to 5.0 (55 to 60) | 3.0 to 4.5 (54 to 56) |
+| | typical | 1.4 to 2.0 (3 to 53) | 1.0 to 1.8 (42 to 53) |
+
+A real-time caller waiting on normal priority workers is a priority inversion, and it showed. With the workers in the caller's class it is gone. The maxima near 55 ms appear with and without workers (`ASSUMED` to be Linux real-time throttling, `sched_rt_runtime_us` = 950000). The bench thread was raised from outside with `chrt -f -p 50` 0.15 s after start.
+
+**Refused real time (the `rtkit` case).** The process has no right to real-time scheduling (`CAP_SYS_NICE` dropped, `RLIMIT_RTPRIO` 0), its audio thread is raised from outside, four busy loops run beside it. 3 runs, p99 in ms:
+
+| Scenario | 0 workers | 3 workers, refusal ignored (before) | 3 workers, refused workers claim nothing |
+|---|---|---|---|
+| worst | 5.0 to 5.4 | 7.3 to 7.4 | 5.2 to 6.0 |
+| typical | 1.7 to 2.2 | 4.5 to 5.3 | 2.1 to 2.3 |
+
+## 4. The long worst blocks with workers
+
+`typical`, 60,000 blocks each, a temporary timer around the caller's wait in `FxPool::run`:
+
+| | blocks over 4 ms | of which the caller waited 4 ms or more for a worker |
+|---|---|---|
+| 0 workers | 15 | none |
+| 3 workers | 15 | 4 (4.0, 4.3, 7.0 and 9.2 ms) |
+
+A worker that claimed a rack and then lost its core holds the block until it runs again. Four threads on 4 shared vCPUs leave no spare core. The count of slow blocks is the same, but some of them are now the pool's doing. This is why the worst block can grow (`typical` 2.62 to 7.13 ms in the earlier run, median of each run's worst). `ASSUMED`: a host with a spare core would show it less.
+
+## Implications
+
+- **Mean:** lower with workers in every scenario, both modes: `worst` 33 % back to back and 30 % paced.
+- **p99: no reliable gain.** `worst` is 6 % lower back to back and 2 % lower paced in this run (30 % in the earlier one). `typical` and the organ scenarios are **worse** (up to 61 % back to back, 39 % paced).
+- **Worst block:** no better, often worse (section 4).
+- `worst` misses the deadline with and without workers, so this change does not fix #691 on this host.
+- The switch stays off by default. A dedicated multi core host has to be measured before anyone is told to turn it on.
+
+## Not measured
+
+A host with dedicated cores, Windows, macOS, aarch64, a DAW, the standalone with an audio device, several plugin instances, buffers other than 128 frames, a host with 2 cores.
+
+## Follow-ups
+
+- The layer generators are now the larger serial part.
+- Each range of 64 frames wakes the workers once (up to 3 wake-up calls); a longer block size would cut that.
+- Balance: the racks are claimed in layer order; claiming the most expensive first could shorten the longest thread.

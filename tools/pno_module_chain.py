@@ -2,7 +2,7 @@
 """Module directory of the Nord Stage 4 DSP chain: ARM channel rows -> DSP routine -> shape.
 
 The ARM keeps the entry points of the DSP routines it installs at run time as *system addresses*
-in its channel-record tables (`docs/research/arm-chan-tables.csv`, `tools/arm_params.py`): a record
+in its channel-record tables (`target/arm-chan-tables.csv`, `tools/arm_params.py`): a record
 `{target, base, size, tag}` with `base = 0x28000000 + 4 * pc` (core 1) or `0x28800000 + 4 * pc`
 (core 2) names the routine at program counter `pc` of the target's image. That is why a search for
 `0x1206BE`-style immediates in the ARM finds nothing. This tool turns those rows into a module
@@ -10,9 +10,9 @@ directory, checks that every entry is an instruction start of the right core, cl
 routine with the census of `tools/sharc_routines.py` and compares the routine bodies across cores
 (FX, PNO, ORG) to transfer roles. Results: `docs/research/pno-module-chain.md`.
 
-    python tools/pno_module_chain.py directory docs/research/arm-chan-tables.csv \\
+    python tools/pno_module_chain.py directory target/arm-chan-tables.csv \\
         --listing 0=fx_c1.txt --listing 1=fx_c2.txt --listing 2=pno_c1.txt [--table 0xc0545148]
-    python tools/pno_module_chain.py shared docs/research/arm-chan-tables.csv --target 2 \
+    python tools/pno_module_chain.py shared target/arm-chan-tables.csv --target 2 \
         --listing 0=fx_c1.txt --listing 1=fx_c2.txt --listing 2=pno_c1.txt
     python tools/pno_module_chain.py ids bank0_CODE.bin 0x2FA050 74 --listing 5=org_c2.txt
     uv run --with unicorn --with capstone python tools/pno_module_chain.py slots bank0_CODE.bin \\

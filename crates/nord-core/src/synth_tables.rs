@@ -43,6 +43,26 @@ pub const UNISON_VOICE_COUNT: [usize; 4] = [0, 2, 4, 4];
 /// settings); equal-power panning is not assumed, the measured ratio is used.
 pub const UNISON_WEAK_CHANNEL_GAIN: f32 = 0.43;
 
+/// Gain of each of the `count` partner voices (2 or 4) of a unison sum, against one voice.
+///
+/// `firmware = false` (default): `1 / sqrt(count)`, ASSUMED constant power. With the pan of
+/// [`UNISON_WEAK_CHANNEL_GAIN`] it leaves a channel 3 dB under one voice.
+///
+/// `firmware = true` (`--synth-unison-weights`): `sqrt(2 / count)`, a channel keeps the power of one
+/// voice at every setting. VERIFIED (run, `docs/research/synth-unison-loudness.md`): the lane
+/// weights `cos` / `sin` of pi/8 are unit norm per oscillator, and at Unison 2 and 3 (two
+/// oscillator pairs) the ARM lowers the stage gain `P[16]` from 0.25 to 0.25 / sqrt(2); four LLE
+/// renders (Unison 0..3) lie within 1.0 dB of each other.
+pub fn unison_voice_gain(count: usize, firmware: bool) -> f32 {
+    if count == 0 {
+        0.0
+    } else if firmware {
+        (2.0 / count as f32).sqrt()
+    } else {
+        1.0 / (count as f32).sqrt()
+    }
+}
+
 /// Unison partner voices per setting (`[setting][voice]`, unused slots repeat unity).
 ///
 /// VERIFIED: pitch ratios copied from the firmware table `bank0_CODE.bin @0x2f9ee8` (4 x 4 `f32`
@@ -134,6 +154,30 @@ mod tests {
                     "level {level} voice {k}: {got} vs {c}"
                 );
             }
+        }
+    }
+
+    #[test]
+    fn firmware_unison_gain_keeps_a_channel_at_the_power_of_one_voice() {
+        assert_eq!(unison_voice_gain(0, true), 0.0);
+        assert_eq!(unison_voice_gain(2, true), 1.0);
+        assert_eq!(unison_voice_gain(4, true), std::f32::consts::FRAC_1_SQRT_2);
+        assert_eq!(unison_voice_gain(2, false), 1.0 / 2.0f32.sqrt());
+        assert_eq!(unison_voice_gain(4, false), 0.5);
+        let weak = UNISON_WEAK_CHANNEL_GAIN;
+        let pan = 1.0 / (1.0 + weak * weak);
+        for count in [2usize, 4] {
+            // half of the voices are strong on each side
+            let power = |fw| {
+                let g = unison_voice_gain(count, fw);
+                (count / 2) as f32 * g * g * pan * (1.0 + weak * weak)
+            };
+            assert!((power(true) - 1.0).abs() < 1e-6, "{count}: {}", power(true));
+            assert!(
+                (power(false) - 0.5).abs() < 1e-6,
+                "{count}: {}",
+                power(false)
+            );
         }
     }
 

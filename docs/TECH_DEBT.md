@@ -32,7 +32,8 @@ This document tracks deliberate trade-offs, structural compromises, temporary wo
 | **TD-24** | `crates/nord-tools/src/bin/fast_vs_exact.rs` (554 lines) | Low | Over the 400-line rule ([code-structure](../.agents/rules/code-structure.md)); about 150 lines are unit tests, the rest is the comparison, the report text and the argument parser in one binary | `ns4-lle3` (split with the next change to this tool) | Open |
 | **TD-25** | `crates/nord-tools/src/bin/lle_engine_run.rs` (453 lines, was 476; tests and the tier options moved to `lle_engine_run/`), `crates/nord-lle/src/engine_tests.rs` (441) | Low | Two `ns4-lle5` files are over the 400-line rule ([code-structure](../.agents/rules/code-structure.md)); the excess is the CLI report and the engine's fake-chip and real-core tests | next change to the LLE engine or its CLI | Open |
 | **TD-26** | `crates/nord-lle` (`tier_chips.rs`, `node.rs`) | Low | The tier-capable chips copy the 10 lines of `nord_sharc::runner::lle_system::wrap_node` (a `Box<dyn BusNode>` hides the pass engine), and `TierNode`'s `Body::Other(Box<dyn BusNode>)` is not `Send` | when `load.rs` is free (`lle4-audio`) and before a threaded bus needs `BusNode + Send` | Open |
-| **TD-35** | `crates/nord-gui/src/panel` (`bay_effects/`, `bay_master/`, `bay_synth/`) | Low | Left behind when the classic panel was removed: no `mod` declares them, so neither they nor their tests are compiled, yet `tools/check_tests.py` counts them as tested | next GUI cleanup (delete) | Open |
+| **TD-35** | `crates/nord-gui/src/panel` (`bay_effects/`, `bay_master/`, `bay_synth/`) | Low | Uncompiled classic-panel directories, deleted with `StateEcho` and the `SynthUi` SOLO flag | done | Closed |
+| **TD-37** | `crates/nord-gui/src/panel` (`ui_state/` and others) | Low | Compiled code that only the classic panel drove: no production caller since it was removed | next GUI cleanup | Open |
 
 ---
 
@@ -180,9 +181,16 @@ This document tracks deliberate trade-offs, structural compromises, temporary wo
 
 ### TD-35: Uncompiled Classic-Panel Directories in `nord-gui`
 
-- **Description:** `panel/bay_effects/`, `panel/bay_master/` and `panel/bay_synth/` remain after `6556cf61` removed the classic panel. `panel/mod.rs` does not declare them: the `nord-gui` library test build's dep file lists none of their files. Later changes have still edited them.
-- **Impact:** Edits and tests there have no effect, and they read as live code.
-- **Remediation Plan:** delete the three directories, and the `ui_state` code only they call (`StateEcho`, the `SynthUi` `Btn::On` SOLO flag).
+- **Description:** `panel/bay_effects/`, `panel/bay_master/` and `panel/bay_synth/` remained after `6556cf61` removed the classic panel. `panel/mod.rs` did not declare them, so neither they nor their tests compiled.
+- **Resolved:** the three directories are deleted, with the two `ui_state` items named here (`StateEcho` and its `FxUi::pull_external` / `set_echo`, and the `SynthUi` `solo` flag).
+- **Status:** Closed.
+
+### TD-37: Classic-Panel Input Model Still Compiled
+
+- **Description:** `panel/mod.rs` allows `dead_code`, and the `pub` `ui_state` types hide unused methods. Temporarily dropping the allow and narrowing `ui_state` to `pub(crate)` shows that most `SynthUi` and `FxUi` input logic (button presses, dials, knobs, FX edits, their tables) has no production caller. The same check flags items in `piano_logic.rs`, `organ_layer.rs`, `section_edit.rs`, `kb_zone.rs` and `bay_program/`.
+- **Callers outside `nord-gui`:** `nord-plugin/src/editor/section_edit_tests.rs` uses `SynthUi::knob_input` and `FxUi::after_edit`.
+- **Impact:** Tests on this code pass without covering anything the app does.
+- **Remediation Plan:** delete the unreachable code and its tests, rewrite or drop the two plugin tests, and update the `ui:` bindings in [control-inventory](specs/control-inventory.md).
 - **Status:** Open.
 
 ---
@@ -230,3 +238,9 @@ This document tracks deliberate trade-offs, structural compromises, temporary wo
 - **What:** `fast_vs_exact.rs` is 554 lines (code plus tests): the word comparison (`Err1`, `compare`), the report and CSV text, the argument parser and `main`.
 - **Plan:** split into a `fast_vs_exact/` directory module: `err.rs` (`Err1`, domain rules, tests), `report.rs` (`report`, `row_text`, `csv`, tests), `args.rs`, with `main.rs` driving the passes; no behaviour change (the report text of the ORG and PNO Core2 runs stays identical).
 - **Risk:** none for behaviour; review cost only.
+
+### TD-36: The app updater trusts an unsigned release
+
+- **What:** `nd-matrix-1` verifies a download only against the `SHA256SUMS.txt` of the same release ([app-updater](specs/app-updater.md), D1124). Whoever can change the release can change both.
+- **Plan:** sign the builds or the checksum file in `release.yml` and verify the signature in `crates/nord-gui/src/update/fetch.rs`.
+- **Risk:** a compromised release account runs code on every machine that presses "Download and install".
