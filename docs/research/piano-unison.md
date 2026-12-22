@@ -45,6 +45,8 @@ The run above kept only the note-on words, so a word sent at the edit itself wou
 | Stored field | the value lands in RAM (program copy `0xC055B154`, store word `0x9103DAB0`, persist block `0x98000000`) | EMPIRICAL |
 | ARM readers of the stored field (memory-read hooks on `0x9103DAB0`, `0xC055B154`) | none besides the block compare and copy routines, at note-on or load | EMPIRICAL |
 
+**Piano version (2026-12-22).** The manual (p.25) limits Dyn Comp to version 6 sounds. All 38 `.npno` files of the v1.66 factory bank are named 6.x and carry format word `0x464` after `CNSP`, `Velvet Grand Med 6.1` included, so the run used a v6 sound (file read, EMPIRICAL). The firmware's own availability check was not located: `0xC00B276C` compares the format word with older ranges but is not tied to Dyn Comp. So a gate closed in this rig is unlikely, not excluded.
+
 So there is no routine to port: on these paths the ARM never turns Dyn Comp into a sound word, for PNO, SMP or FX. `firmware_dyn_comp` (D450) matches that. Not covered: OS v1.68, the physical panel path if it differs from the value store handler, and the instrument itself.
 
 ## Implications
