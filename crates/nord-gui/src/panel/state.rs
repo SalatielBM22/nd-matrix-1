@@ -49,6 +49,8 @@ pub struct Stage4PanelState {
     pub pedal_noise: bool,
     pub piano_octave: i8,
     pub loaded_piano_name: Option<String>,
+    /// Sound of Piano B (`loaded_piano_name` is Piano A).
+    pub loaded_piano_b_name: Option<String>,
 
     // Program / Morph Section (Bay 4)
     pub prog_id: String,
@@ -78,6 +80,10 @@ pub struct Stage4PanelState {
     pub synth_release: f32,
     pub synth_octave: i8,
     pub loaded_sample_name: Option<String>,
+    /// Samples of Synth B and C (`loaded_sample_name` is Synth A).
+    pub loaded_sample_bc_names: [Option<String>; 2],
+    /// The sample name the last Synth Layer Init dropped: layer, name, `edit_count` after it.
+    pub init_dropped_name: Option<(usize, String, u32)>,
 
     // Layer Effects Section (Bay 6)
     pub fx_focus: usize,
@@ -114,6 +120,11 @@ pub struct Stage4PanelState {
     pub program_seq: u32,
     /// Synth B and C got a user-picked sample that the Modern UI view has not adopted yet.
     pub synth_sample_picks: [bool; 2],
+    /// The Preset Library load (preset, single layer) the Modern UI has not mirrored yet.
+    pub pending_preset: Option<(
+        nord_core::cbin::SectionPreset,
+        Option<nord_core::morph::LayerId>,
+    )>,
     /// The program of the last `apply_program`, for the Modern UI mirror.
     pub loaded_program: Option<Box<nord_core::cbin::ProgramDecoded>>,
 }
@@ -158,6 +169,7 @@ impl Default for Stage4PanelState {
             pedal_noise: true,
             piano_octave: 0,
             loaded_piano_name: None,
+            loaded_piano_b_name: None,
 
             prog_id: "A:11".to_string(),
             prog_title: crate::branding::DEFAULT_PROGRAM_TITLE.to_string(),
@@ -185,6 +197,8 @@ impl Default for Stage4PanelState {
             synth_release: 0.25,
             synth_octave: 0,
             loaded_sample_name: None,
+            loaded_sample_bc_names: [None, None],
+            init_dropped_name: None,
 
             fx_focus: 0,
             mod1_type: Mod1Type::Off,
@@ -213,6 +227,7 @@ impl Default for Stage4PanelState {
             leds: Default::default(),
             program_seq: 0,
             synth_sample_picks: [false; 2],
+            pending_preset: None,
             loaded_program: None,
         }
     }
@@ -224,6 +239,7 @@ impl Stage4PanelState {
         self.program_seq = self.program_seq.wrapping_add(1);
         self.synth_sample_picks = [false; 2]; // the program's oscillator modes win
         self.loaded_program = Some(Box::new(prog.clone()));
+        self.pending_preset = None;
         if !prog.name.is_empty() {
             self.prog_title = prog.name.clone();
         }

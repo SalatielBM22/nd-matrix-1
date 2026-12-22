@@ -6,6 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [D487](#d487-modern-ui-layer-select-and-layer-onoff-are-separate-buttons) | 2026-12-21 | Modern UI: layer select and layer on/off are separate buttons | proposed |
 | [D463](#d463-the-plugin-editor-skips-the-egui-pass-while-nothing-changed) | 2026-12-22 | The plugin editor runs the egui pass only on input, a due repaint, a change its probe sees or a 250 ms heartbeat; passes go from about 64/s to 4/s when idle | proposed (renumber on merge) |
 | [D502](#d502-plugin-editor-on-windows-follows-the-monitor-dpi-and-fits-the-work-area) | 2026-12-22 | Windows editor renders at the monitor DPI while the host sets no content scale, and shrinks to fit the work area (issue #994) | proposed (renumber on merge) |
 | [D443](#d443-the-plugin-editor-paints-only-when-the-picture-changes) | 2026-12-21 | The plugin editor paints only when the picture changes, with a 250 ms heartbeat; idle CPU in a software GL test falls from 249 to 52 percent of one core | proposed |
@@ -61,6 +62,9 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 | [D369](#d369-the-synth-layer-gap-between-the-lle-lane-and-the-native-render-is-consistent-with-the-lle-only-fx1-stage-no-native-gain-and-no-flag-is-added) | 2026-12-21 | The ~16.4 dB lane gap of the 159-program census is consistent with the LLE-only FX1 stage (0.1513) that the native render does not have: residuals +0.3 (no law), +1.2 (x level) and -2.2 dB (x level^2, the like-for-like row, about 2 SE of 1.0 dB), not proven; no native gain or flag; `level_chain.rs` pins the stage constants in tests | accepted (renumber on merge) |
 | [D475](#d475-the-fx1-gains-are-two-per-bus-words-the-arm-writes-the-0811-factor-is-retagged-verified-fx1-does-not-explain-the-organ-and-piano-spread) | 2026-12-21 | FX1 multiplies synth buses by 0.25 x 3.25 (-1.80 dB, the former 0.811 factor) and SMP buses by 1.14 x 2.5 (+9.10 dB, both SMP pairs alike); the fader is applied once; the organ-piano spread is not explained (FX1 widens it); no native default or flag | accepted (renumber on merge) |
 | [D374](#d374-native-vox-chain-agrees-with-the-lle-lane-on-two-programs-at-a-settled-swell-the-census-runs-12000-ticks) | 2026-12-21 | Native Vox `chain` minus LLE lane is -0.02 / +0.04 dB on two programs at 12,000 ticks; the 9,000 tick census was 1.1 to 1.8 dB low | accepted (renumber on merge) |
+| [D504](#d504-the-vibrato-bank-tags-follow-the-arm-pitch-anchor-gain-conversion-and-enable-link-are-verified) | 2026-12-22 | Vibrato bank: wheel 0, A4 (0.35 cent), gain conversion and enable link VERIFIED; B3 scanner stays ASSUMED | accepted (renumber on merge) |
+| [D503](#d503-click-level-high-is-a-weight-curve-in-the-firmware-the-default-6-db-burst-stays-assumed) | 2026-12-22 | Click Level High is a per-wheel weight curve, not +6 dB; default render keeps the burst | accepted (renumber on merge) |
+| [D500](#d500-opt-in-firmware-wheel-law-for-the-b3-tonewheel-leakage-and-click-level) | 2026-12-22 | Opt-in `--b3-wheel-law`: firmware tonewheel leakage matrix and High curve, read from the user's OS file | accepted (renumber on merge) |
 | [D435](#d435-key-detector-a-frozen-held-out-truth-set-labelled-from-frames-only) | 2026-12-21 | Key detector: held-out truth set labelled from frames only, never tuned on; video-filter precision does not carry over | proposed (renumber on merge) |
 | [D385](#d385-spi2-peek-port-chained-descriptors-and-p6b-not-a-stall-on-the-measured-org-core1-path-unreachable-in-nord-lle-the-org-ring-is-pinned-with-its-real-cfg-words) | 2026-12-21 | SPI2 peek port, chained descriptors and P6b: no stall on the measured ORG Core1 path, unreachable in nord-lle; ORG RX ring pinned (only descriptor 1 has TRIG), no model change | accepted (renumber on merge) |
 | [D465](#d465-the-b3-percussion-law-is-read-by-0x121e2b-opt-in---b3-percussion-envelope) | 2026-12-21 | The B3 processor consumes the percussion block; opt-in `--b3-percussion-envelope` (firmware decay, recharge and level ratios) | proposed |
@@ -378,6 +382,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 | [D2](#d2-high-level-dsp-emulation-over-low-level-sharc-instruction-emulation) | 2026-11-10 | High-Level DSP Emulation (HLE) over low-level SHARC instruction emulation | accepted |
 | [D1](#d1-rust-core-for-dsp-engines-and-cbin-parsers) | 2026-11-10 | Rust core (`nord-core`) for DSP engines and `CBIN` binary parsers | accepted |
 | [D331](#d331-piano-level-the-audits-85-db-is-the-replay-velocity-the-default-stays-slew-and-chain-stay-opt-in-guard-added) | 2026-12-18 | The audit's piano level conflict (default +8.5 dB, `--piano-slew-fw` -8.1 dB on Velvet) is the uniform-100 replay: at the played velocities the default is within 3.4 dB of six clips; no default flips (guard fails for chain and slew); `tools/piano_level_guard.py` | accepted |
+| [D501](#d501-no-simd-library-and-no-engine-block-processing-yet-a-measured-cabinet-prototype-is-bit-identical-at-13x-to-16x) | 2026-12-21 | Do not add `fearless_simd` or block processing yet: per-frame engine bookkeeping is under 2 % of instructions, and runtime dispatch on the cabinet FIR (the best candidate) is bit identical but worth about 2 % of `idle` | proposed (renumber on merge) |
 
 ---
 
@@ -4287,6 +4292,36 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Alternatives:** Append to `key_truth.json` (rejected: mixes the two); a second labeller or an external judge first (not available without owner approval).
 - **Impact:** `docs/research/data/key_truth_heldout.json`, `key_audio/`, `key_hands/`, `key_eval_heldout_results.json`, `tools/tests/test_key_heldout.py`, research s9. No tool logic changes.
 
+### D500. Opt-in firmware wheel law for the B3 tonewheel leakage and Click Level
+
+- **Status:** accepted (renumber on merge).
+- **Decided by:** research task (organ ASSUMED constants).
+- **Context:** The native bleed (0.008, partners one and two octaves up, Vintage 2 = 1.5x) is ASSUMED and mixes into the B3 wheel buses, the default path included. The ARM builds the B3 weights itself ([organ-bleed-click](research/organ-bleed-click.md)).
+- **Decision:** `--b3-wheel-law on` applies the ARM's 79 x 79 leakage matrix (shift 14 / 12) and High curve to the `B3Wheels` drawbar targets, in place of the native bleed. Layer Init keeps the option. Both tables are read at setup from `NS4_WAVE_TABLES`. Default off.
+- **Why:** The law equals the ARM routine (0 differing words). No hardware recording exists to justify a default flip (D22).
+- **Alternatives:** Make it the default (rejected: D22, and the default would depend on a user file); fit one scale per mode (rejected: the law is not one scale); commit the tables (rejected: D128).
+- **Impact:** `organ/b3_wheel_law.rs`, `b3_weights.rs`, `OrganGlobals`, `tools/arm_b3_wheel_law.py`, organ-engine 3.4.1. Default render unchanged.
+
+### D503. Click Level High is a weight curve in the firmware; the default +6 dB burst stays ASSUMED
+
+- **Status:** accepted (renumber on merge).
+- **Decided by:** research task.
+- **Context:** `engine/settings.rs` doubles the native noise burst for High. The ARM's High resends every B3 weight through a curve of 0 to -5.81 dB and changes nothing else in a key-down.
+- **Decision:** With `--b3-wheel-law on`, High uses the curve and the burst stays at Normal level. Without it the default is unchanged and its comment says the +6 dB is not firmware behaviour.
+- **Why:** Changing the default render needs hardware evidence (D22); the burst itself has no firmware counterpart to replace it.
+- **Alternatives:** Set `click_scale` to 1.0 by default (rejected: changes the default); remove the burst (rejected: D345 keeps it pending audio).
+- **Impact:** `keyclick.rs`, `engine/settings.rs`, research s3 and s4.
+
+### D504. The vibrato bank tags follow the ARM: pitch anchor, gain conversion and enable link are VERIFIED
+
+- **Status:** accepted (renumber on merge).
+- **Decided by:** research task.
+- **Context:** `vibrato_bank.rs` and `vibrato_link.rs` carried ASSUMED tags that later work (weights, frame rate, bulk tables) had answered.
+- **Decision:** Upgrade wheel 0 = MIDI 24, A4 = 440 (firmware -0.35 cent), `raw / 2^23`, the detune as the vibrato/chorus switch and level = enable byte. Fine Tune value mapping and the B3 scanner stay ASSUMED. No constant changes.
+- **Why:** Each upgrade has a cited word or instruction; the two left have none.
+- **Alternatives:** Move A4 to the firmware's -0.35 cent (rejected: below the tune-table step and changes the default).
+- **Impact:** Doc comments and two tests. Default render unchanged.
+
 ### D481. Switching the FX rate match parks the converters instead of rebuilding them
 
 - **Status:** accepted 2026-12-22 (renumber on merge; D480 to D489 were given for this task, D480 is in the sibling PR). Output unchanged.
@@ -4366,6 +4401,16 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Alternatives:** make it the default (rejected, D22 and the gap above); remove the native compressor (rejected); correct the +8 to +10 dB offset (rejected: slopes cannot see it and the LLE receiver scales are ASSUMED).
 - **Impact:** default renders unchanged (`render_hash` identical to `main`). One CLI flag.
 - **Decided by:** agent, within the task's opt-in rule.
+
+### D501. No SIMD library and no engine block processing yet; a measured cabinet prototype is bit identical at 1.3x to 1.6x
+
+- **Status:** proposed (renumber on merge).
+- **Decided by:** pending (owner).
+- **Context:** Issue #691 proposes block processing and runtime-dispatched SIMD through `fearless_simd`. Portable release binaries are SSE2 on x86-64.
+- **Decision:** Add neither for now. Keep removing repeated and bounds-checked work in the scalar paths.
+- **Why:** [simd-eval-691](research/simd-eval-691.md): the engine's per-frame bookkeeping is under 2 % of the instructions, so a block API alone has little to remove. The cabinet FIR runs 1.3x to 1.4x faster with AVX2 and 1.5x to 1.6x with explicit 8-lane `fearless_simd` vectors, bit identical, but it is only about 6 % of `idle`.
+- **Alternatives:** `fearless_simd` on the cabinet now (safe API, Apache-2.0 OR MIT, one new dependency); `#[target_feature(enable = "avx2")]` with runtime detection (no dependency, needs `unsafe`); block processing across the seven racks so each rack is a SIMD lane (keeps each summation order; large refactor, not prototyped).
+- **Impact:** none on code. [simd-eval-691](research/simd-eval-691.md).
 
 ### D482. The LLE engine can route the tone chips into the FX cores as the DMA descriptors say (opt-in)
 
@@ -4463,3 +4508,13 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Measured:** standalone plugin build under Xvfb with llvmpipe (sRGB off for the test), dummy audio backend, 20 s idle, two runs each: passes about 64/s to 4/s; editor window thread 16.1 and 16.3 % of one core before, 10.4 and 9.8 % after. The rest of that thread is the 4 heartbeat paints (about 15 ms CPU each with llvmpipe) and baseview's frame loop. A click redraws within 100 ms, a held keybed key lights, and the picture after unmap and map is identical. Not measured: Windows, macOS, a GPU, a DAW.
 - **Alternatives:** A slower frame tick (slows input). Telling the editor about parameter changes through `Editor::param_value_changed` instead of hashing (rejected: depends on each wrapper calling it for every path; the hash costs microseconds).
 - **Impact:** `vendor/egui-baseview/{src/pass_gate.rs,src/window.rs}`, `vendor/nih_plug_egui/src/editor.rs`, `nord-plugin/src/editor/{idle_probe.rs,idle_repaint_tests.rs,index.rs,draw.rs}`, `egui-baseview` moves from a dev-dependency to a dependency, [daw-plugin](specs/daw-plugin.md). Data other than parameters, telemetry and level (a load status, a device list) can show up to 250 ms late.
+
+### D487. Modern UI: layer select and layer on/off are separate buttons
+
+- **Status:** proposed (renumber on merge).
+- **Decided by:** user request (issue #969 follow-up, bean `ns4-p969`).
+- **Context:** One A / B / C button both picked the layer the strip edits and switched it on or off, so turning a layer on or off took one or two clicks depending on which layer had the focus. A user reported it as tedious.
+- **Decision:** In the Modern UI strips of Organ, Piano and Synth the letter only selects the layer and a power button under it only toggles the layer. Selecting an off layer keeps it off; toggling does not move the focus.
+- **Why:** A mouse has no long press convention, and each action should take one click whatever has the focus.
+- **Alternatives:** Keep the hardware-like single button (rejected: the reported problem); double click to toggle (rejected: not discoverable).
+- **Impact:** `modern_ui/bays/`, `modern_ui/zones.rs`, [control-inventory](specs/control-inventory.md) 9b.2. Faders are 22 px shorter. The classic panel is unchanged.

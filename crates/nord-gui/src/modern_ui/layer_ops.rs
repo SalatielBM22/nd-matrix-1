@@ -69,8 +69,8 @@ mod tests {
         let mut lib = BackupLibraryState::new();
         sync_load_targets(&kb, &mut lib);
         assert!(!lib.piano_slot_b && lib.synth_layer_idx == 0);
-        kb.click_layer(Section::Piano, 1, false);
-        kb.click_layer(Section::Synth, 2, false);
+        kb.select_layer(Section::Piano, 1);
+        kb.select_layer(Section::Synth, 2);
         sync_load_targets(&kb, &mut lib);
         assert!(
             lib.piano_slot_b,
