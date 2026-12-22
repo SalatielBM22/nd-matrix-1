@@ -13,6 +13,16 @@ def test_poles_reproduce_captured_arm_words() -> None:
     assert w.ulp(a2, w.value(0x3E9E932F)) <= 2
 
 
+def test_piano_and_organ_units_are_probed_at_half_rate() -> None:
+    rates = {kind: rate for kind, rate, _ in w.UNITS.values()}
+    assert rates == {"synth": w.SYNTH_RATE, "organ": w.SYNTH_RATE / 2, "piano": w.SYNTH_RATE / 2}
+
+
+def test_only_the_organ_matrix_mismatch_is_tolerated() -> None:
+    assert w.matrix_failures("organ", 5) == 0
+    assert w.matrix_failures("synth", 5) == w.matrix_failures("piano", 5) == 5
+
+
 def test_matrix_and_bits() -> None:
     assert w.matrix(False, 32, 127) == (0.25, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0)
     assert w.matrix(True, 127, 0) == (0.0, 0.0, 0.0, 0.5, 0.0, 0.0, 1.0)

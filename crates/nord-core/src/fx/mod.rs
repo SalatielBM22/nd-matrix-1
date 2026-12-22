@@ -33,7 +33,9 @@ mod fw_compressor;
 mod fw_defaults;
 mod fw_defaults_table;
 mod fw_delay;
+mod fw_delay_analog;
 mod fw_delay_fb;
+pub(crate) use fw_delay_analog::DelayUnit;
 mod fw_delay_line;
 pub mod fw_delay_sync;
 mod fw_delay_table;
@@ -543,6 +545,10 @@ pub struct LayerFxChain {
     fw_delay_filter: fw_delay_fb::FeedbackFilter,
     /// Level ratio and packed storage of `FirmwareFx::delay_line`.
     fw_delay_line: fw_delay_line::FwDelayLine,
+    /// Low-pass and time glide of `FirmwareFx::delay_analog_fw`, and the engine type of the unit
+    /// (set by the engine; its low-pass cutoff differs).
+    fw_delay_analog: fw_delay_analog::FwDelayAnalog,
+    pub(crate) delay_unit: fw_delay_analog::DelayUnit,
     delay_hp_state: [f32; 2],
     fdn_bufs: Box<[[f32; FDN_BUF_LEN]; FDN_SIZE]>,
     fdn_write_indices: [usize; FDN_SIZE],
@@ -700,6 +706,8 @@ impl LayerFxChain {
             delay_lp_state: [0.0; 2],
             fw_delay_filter: fw_delay_fb::FeedbackFilter::default(),
             fw_delay_line: fw_delay_line::FwDelayLine::default(),
+            fw_delay_analog: fw_delay_analog::FwDelayAnalog::default(),
+            delay_unit: fw_delay_analog::DelayUnit::default(),
             delay_hp_state: [0.0; 2],
             fdn_bufs: crate::heap_array::zeroed_rows::<FDN_SIZE, FDN_BUF_LEN>(),
             fdn_write_indices: [0; FDN_SIZE],
