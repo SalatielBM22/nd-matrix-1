@@ -22,6 +22,7 @@ CROWD_S = 0.05  # ASSUMED: key-edge proposals this close count as simultaneous (
 LAG_TOL_S = 0.25  # ASSUMED: match window used to measure a source's onset lag on training videos
 L2 = 1.0  # ASSUMED: ridge penalty on standardized features
 NEWTON_STEPS = 25
+P_DECIMALS = 9  # ASSUMED: far below any real difference, far above float noise between machines
 
 SOURCES = ("transkun", "audio", "edge")
 FEATURES = (
@@ -170,16 +171,17 @@ class Model:
             return np.zeros(0)
         x = np.array([[c["features"][n] for n in self.names] for c in cands], dtype=np.float64)
         x = np.column_stack([np.ones(len(x)), (x - self.mean) / self.scale])
-        return 1.0 / (1.0 + np.exp(-np.clip(x @ self.weights, -30, 30)))
+        p = 1.0 / (1.0 + np.exp(-np.clip(x @ self.weights, -30, 30)))
+        return np.round(p, P_DECIMALS)  # equal candidates stay tied on every machine
 
 
 def best_threshold(p: np.ndarray, y: np.ndarray, truth: int) -> float:
     """Probability cut with the best F1 (``truth`` includes notes no candidate reaches)."""
-    order = np.argsort(-p)
-    tp = np.cumsum(y[order])
-    f = 2 * tp / (np.arange(1, len(p) + 1) + truth)
-    k = int(np.argmax(f))
-    return float(p[order][k])
+    order = np.argsort(-p, kind="stable")
+    ranked, tp = p[order], np.cumsum(y[order])
+    ends = np.flatnonzero(np.append(ranked[:-1] != ranked[1:], True))  # tied items pass together
+    f = 2 * tp[ends] / (ends + 1 + truth)
+    return float(ranked[ends[int(np.argmax(f))]])
 
 
 def train(windows: Sequence[Sources], use: Sequence[str], names: Sequence[str]) -> Model:

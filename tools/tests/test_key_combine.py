@@ -102,6 +102,21 @@ def test_fit_separates_and_best_threshold_counts_unreachable_notes():
     assert key_combine.best_threshold(p, y, truth=20) == 0.3
 
 
+def test_best_threshold_only_takes_cuts_a_threshold_can_make():
+    # cutting after the second item would score F1 1.0, but the four 0.5s pass or fail together
+    p = np.array([0.5, 0.9, 0.5, 0.5, 0.5])
+    y = np.array([1.0, 1.0, 0.0, 0.0, 0.0])
+    assert key_combine.best_threshold(p, y, truth=2) == 0.9
+
+
+def test_probabilities_are_rounded_so_ties_do_not_depend_on_the_platform():
+    names = ("edge",)
+    model = key_combine.Model(names, np.zeros(1), np.ones(1), np.array([0.1, 0.2]), 0.5, {})
+    one = [{"features": {"edge": 1.0}}, {"features": {"edge": 1.0 + 1e-13}}]
+    p = model.probability(one)
+    assert p[0] == p[1] == round(float(p[0]), key_combine.P_DECIMALS)
+
+
 def test_train_apply_and_leave_one_video_out():
     windows = [sources(v) for v in ("a", "b", "c")]
     model = key_combine.train(windows, key_combine.SOURCES, key_combine.FEATURES)

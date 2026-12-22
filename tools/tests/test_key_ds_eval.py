@@ -122,10 +122,8 @@ def test_report_reproduces_the_committed_results():
         for group, tols in groups.items():
             for tol, row in tols.items():
                 got = rep["detectors"][name][group][tol]
-                # the combiner is a float fit: allow a candidate at its threshold to differ
-                slack = 2 if name.startswith("combined") else 0
                 for k in ("tp", "events", "truth"):
-                    assert abs(got[k] - row[k]) <= slack, (name, group, tol, k)
+                    assert got[k] == row[k], (name, group, tol, k)
     text = key_ds_eval.format_report(rep)
     assert "combined_all" in text and "causes transkun_preset_tol0" in text
 
