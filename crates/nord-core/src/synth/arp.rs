@@ -1,7 +1,9 @@
 //! Arpeggiator / gate engine for `SynthLayer`.
 
 use super::arp_order::pool_position;
-use super::arp_pool::{counted_pool, firmware_pool, firmware_span, PoolNote, POOL_MAX};
+use super::arp_pool::{
+    counted_pool, firmware_pool, firmware_span, range_raw_of_thirds, PoolNote, POOL_MAX,
+};
 use super::*;
 
 impl SynthLayer {
@@ -159,14 +161,17 @@ impl SynthLayer {
             && matches!(self.arp_mode, ArpMode::Up | ArpMode::Down | ArpMode::UpDown)
     }
 
-    /// Stored RANGE value the firmware span rule reads: the decoded raw while it still projects
-    /// onto the engine's range (octaves and thirds), else the raw of the nearest detent.
+    /// Stored RANGE value the firmware walk reads: the decoded raw while it still projects onto the
+    /// engine's range (octaves and thirds), else the raw of the nearest detent. Under
+    /// `arp_range_law` the detents are the ARM's (`arp_pool::range_raw_of_thirds`).
     fn firmware_range_raw(&self) -> f32 {
         let thirds = u32::from(self.arp_octave_range.clamp(1, 4) - 1) * 3
             + u32::from(self.perf.range_extra_thirds);
         let stored = (f32::from(self.arp_range_raw) / 127.0 * 9.0).round() as u32;
         if stored == thirds {
             f32::from(self.arp_range_raw)
+        } else if self.arp_range_law {
+            range_raw_of_thirds(thirds)
         } else {
             thirds as f32 * 127.0 / 9.0
         }
@@ -327,8 +332,8 @@ mod tests {
             synth.arp_range_law = law;
             picked_notes(&mut synth, 1)[0]
         };
-        // raw from the engine detent (4 thirds = 56): law 2 octaves + 3 notes, span 31.2
-        assert_eq!(top(true), 86);
+        // 4 thirds on the panel = ARM position 5 (raw 40): 2 octaves of the chord plus 1 note
+        assert_eq!(top(true), 84);
         assert_ne!(top(false), top(true));
         assert!(!SynthLayer::new(48_000.0).arp_range_law, "default off");
     }

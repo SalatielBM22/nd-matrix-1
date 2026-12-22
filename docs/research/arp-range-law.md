@@ -31,6 +31,8 @@ Limits: the 18 chord runs compare the set of notes, not their order; the walk or
 ## Implications
 
 - `--synth-arp-range-law` plays the ARM pool. Default unchanged.
+- OQ71 (answered 2026-12-22): `k` gives 13 RANGE positions, four per octave, and each adds one chord note, not a fixed number of semitones. The manual's "1/3 octave" is one note of a triad. The count of hardware detents on the panel itself is not measured.
+- A range edited on the panel now lands on these positions under the law (whole octaves exact; the engine's thirds map to the first and third quarter, ASSUMED). Before, "2 octaves" played one extra note.
 
 ## Follow-ups
 
