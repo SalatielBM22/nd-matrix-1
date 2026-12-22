@@ -72,6 +72,8 @@ uv run python -I docs/research/sharc-seq/simd_sysreg_probe.py OUT/fx21.dxe docs/
 
 (21489: the census probe, `census_fixture.txt`, `--target 21489`.) 294 cases, 0 differences on both simulators.
 
+All effect routines were run again after D1138: every row of the table above is exact.
+
 ## Circular buffers and the multi-tap reverb (D1110)
 
 The firmware sets `MODE1.CBUFEN` at start-up; the first runs of this note did not. The harness now does (`MODE1 = 0x1E10000`), and every routine was run again: no exact result changed.
