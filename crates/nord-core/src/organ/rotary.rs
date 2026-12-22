@@ -195,10 +195,14 @@ impl OrganLayer {
         let drum_beam_l = 0.85 + 0.15 * self.drum_phase.cos();
         let drum_beam_r = 0.85 + 0.15 * (self.drum_phase + angle_rad).cos();
 
-        [
+        let out = [
             horn_l_raw * beam_l + drum_l_raw * drum_beam_l + refl_r,
             horn_r_raw * beam_r + drum_r_raw * drum_beam_r + refl_l,
-        ]
+        ];
+        match self.rotary_cabinet.as_mut() {
+            Some(c) => c.process(out),
+            None => out,
+        }
     }
 }
 

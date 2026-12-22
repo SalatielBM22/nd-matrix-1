@@ -440,3 +440,22 @@ fn control_laws_leave_a_neutral_render_bit_identical() {
         ])
     );
 }
+
+#[test]
+fn rotary_cabinet_is_off_by_default_and_reaches_both_organ_layers() {
+    let on = |v: &str| vec!["--rotary-cabinet".into(), v.into()];
+    assert!(!FirmwareOptions::default().rotary_cabinet);
+    assert!(FirmwareOptions::from_args(&on("off")).is_ok());
+    assert!(FirmwareOptions::from_args(&on("x")).is_err());
+    let o = FirmwareOptions::from_args(&on("on")).unwrap();
+    assert!(o.rotary_cabinet && o.summary().contains("rotary-cabinet=on"));
+    let mut e = Stage4Engine::new(48_000.0);
+    assert!(e.organ_a.rotary_cabinet.is_none());
+    o.apply_exact(&mut e);
+    assert!(e.organ_a.rotary_cabinet.is_some() && e.organ_b.rotary_cabinet.is_some());
+    FirmwareOptions::default().apply_exact(&mut e);
+    assert!(e.organ_a.rotary_cabinet.is_none());
+    let mut e2 = Stage4Engine::new(48_000.0);
+    o.apply_to(&mut e2);
+    assert!(e2.organ_a.rotary_cabinet.is_some());
+}
