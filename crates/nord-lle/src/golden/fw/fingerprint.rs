@@ -110,6 +110,11 @@ impl FirmwareWorld {
             // a fed Master Clock position lets an arpeggiator step: another run
             parts.push(b"master_clock");
         }
+        let tempo = self.tempo_bpm.map(f64::to_le_bytes);
+        if let Some(t) = &tempo {
+            // another Master Clock rate steps an arpeggiator differently: another run
+            parts.extend([&b"tempo"[..], &t[..]]);
+        }
         parts.push(b"boot_log");
         parts.push(self.boot_log.as_deref().unwrap_or(&[]));
         for (i, b) in self.chips(sc) {
@@ -165,6 +170,22 @@ mod tests {
             with.fingerprint(sc),
             "a pin made with the boot stream must not match one made without it"
         );
+    }
+
+    #[test]
+    fn a_tempo_adds_one_message_before_the_volume_and_changes_the_fingerprint() {
+        use crate::golden::scenario::find;
+        let dir = fake_dir("tempo");
+        let mut w = FirmwareWorld::open(&dir).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        let sc = find("sy-key").unwrap();
+        w.tempo_bpm = None;
+        let (before, print) = (w.arm_messages(), w.fingerprint(sc));
+        w.tempo_bpm = Some(95.0);
+        let after = w.arm_messages();
+        assert_eq!(after.len(), before.len() + 1);
+        assert_eq!(after[after.len() - 2], crate::golden::tempo::message(95.0));
+        assert_ne!(w.fingerprint(sc), print);
     }
 
     #[test]

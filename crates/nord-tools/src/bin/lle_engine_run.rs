@@ -9,7 +9,7 @@
 //!                [--arm-tier baseline|sb|sb-native] [--sharc-tier interp|uop|uop-native]
 //!                [--warmup N] [--telemetry FILE] [--check-baseline]
 //!                [--tick-budget legacy|hardware|N] [--delivery] [--input-mode instant|paced]
-//!                [--cc TICK:CONTROLLER:VALUE]... [--boot-log FILE] [--volume 0..127]
+//!                [--cc TICK:CONTROLLER:VALUE]... [--pc TICK:PROGRAM]... [--boot-log FILE] [--volume 0..127]
 //!                [--library FILE.npno [--library-entry N]] [--library-bind-after TICK] [--library-layer A|B]
 //!                [--library-second FILE.npno [--library-entry-second N]]
 //!                [--no-dsp-ready] [--trace-smp-voice] [--irq-tick-step N] [--trace-sy-store ADDR:LEN] [--sy-service-feed] [--boot-gpio-ready] [--boot-budget N]

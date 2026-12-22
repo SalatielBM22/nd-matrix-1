@@ -148,11 +148,36 @@ The `assumed` port taps words 0..1 only and writes four successive frames of it 
 
 **Timing (ASSUMED).** The harness runs four SMP interrupts per FX pass and a ring half holds two units, so units 0 and 2 of the pass are delivered. That keeps the frames the assumed port gave layer A. It is part of OQ89.
 
-## 7. FX core 2 is wired, not exercised
+## 7. FX core 2 carries the effects after a program change
 
-No run put a non-zero word into FX core 2: the organ, lead, pipe, piano and sample programs above and 12 more factory programs (three with all synth layers on, six with organ layer B on, three with both piano layers on; three notes, 10,000 ticks, `--library` and `--sample` bound) had zero in every FX core 2 column and zero from `fx2 -> fx1`.
+Each sound layer has two FX units in the ARM, one on each FX core ([fx-contexts](fx-contexts.md): synth and piano units use state rows `0..4` on core 1 and `5..9` on core 2). Runs that never change program put no non-zero word into FX core 2: the programs above and 12 more factory programs (three with all synth layers on, six with organ layer B on, three with both piano layers on; three notes, 10,000 ticks, `--library` and `--sample` bound).
 
-As a temporary experiment (not in the code) FX core 1's strip and SMP words were also written to FX core 2 (B3 and piano). Its output and `fx2 -> fx1` stayed zero. So its audio path is **not verified**: unit tests cover only the delivery and the return copy. The reason is not known. Its listing also reaches FX core 1's memory through the `0x0A2xxxxx` window, which the harness carries only for PNO core 1.
+A MIDI Program Change after a note has played (`--pc TICK:PROGRAM`, here reloading the stored program) makes the ARM send the effect words to FX core 2, and the next note plays through it. Smooth Lead, `--fx-reverb off`, unless noted:
+
+| Run | ARM words to FX core 2 after boot | FX core 2 output peak | Status |
+|---|---|---|---|
+| Note at tick 2,000, no program change | none | 0 | EMPIRICAL |
+| Note at tick 2,000, `--pc 6000:0`, note at 16,000 | yes | 0.1986 (into FX core 1, and in the host) | EMPIRICAL |
+| `--pc 6000:0` with no earlier note (12,000 ticks) | none (FX core 1 gets them) | not measured | EMPIRICAL |
+
+With the switch, the second note's tone strip words go to FX core 2 (`org1` block 0, peak 0.44) and its output returns through `fx2 -> fx1`; the host level of that note is close to the run without a switch (window RMS 0.0127 to 0.0130 against 0.0122 to 0.0132). No wiring change was needed.
+
+The same three notes and switch (26,000 ticks, one stored program each):
+
+| FX core 2 output | Programs |
+|---|---|
+| Non-zero | Smooth Lead, Oo Pad Whl, 12dB Sweep, 4 Osc Funk Bass, Aeon Pad Whl, J3 Open Sky, NS4 Palette, Shoreline Whl |
+| Zero | Farfisa II, Vintage Vox J3, Organ Pipe Mix (silent: no `--sample`), B3 Chords n Solo, B3 Jazz Split, B3 Old Forest, B3 Praise Split, B3 Shade, B3 Bassline |
+
+So the programs with a non-zero output are synth and piano programs. The organ programs stayed silent on FX core 2; on B3 Old Forest the message dump also shows no word sent to it (the organ units are rows `10, 11`, not paired the same way). Reading the second unit set as the way the instrument keeps the old sound ringing during a program change is ASSUMED. Not checked: a switch between two different stored programs (the harness image holds one), and which core a second switch leaves the next note on.
+
+Reproduce:
+
+```bash
+target/release/lle_engine_run --dir <lead dir> --ticks 26000 --keep-boot-ports --volume 127 \
+  --fx-routing firmware --fx-reverb off --note-on 2000:60:100 --note-off 4000:60 \
+  --pc 6000:0 --note-on 16000:64:100
+```
 
 ## 8. Program reverb and the input a program uses
 
@@ -165,14 +190,16 @@ Probes (6,000 ticks, `firmware`): B3 lands only in the ungated chunk (`0xC0224` 
 
 So the reverb of D455 does receive gated audio. It does not receive the ungated audio: FX core 1 reads `0xC04A8` / `0xC04B0` at `0x244D02` / `0x244D46` into a separate filter block (coefficients at `0xC2862` / `0xC286A`), which was not identified as a reverb send. The B3 program has its organ reverb on, so how the instrument adds it stays open.
 
+**Why `--fx-reverb` does not change the organ.** The organ units (`L3`, `L9`, state rows `10, 11`) live in PNO core 1, not on the FX chip ([lle-program-reverb](lle-program-reverb.md) s6, [fx-reverb-leslie](fx-reverb-leslie.md): context `0xB0F28`). In the B3 Old Forest message dumps the ARM writes 40 distinct words to PNO core 1 `0xB0F00..0xB0FFF` with the option off, and `--fx-reverb 3` adds no word to PNO core 1: every extra word goes to FX core 1 (EMPIRICAL, 8,000 ticks). So the option installs reverb on the synth and piano buses only. Not checked: whether PNO core 1 runs the organ reverb in the harness, and how to change it there.
+
 ## Implications
 
-- Default off: the engine and its default digests are unchanged. `firmware` now carries organ, synth, sample and piano audio to FX core 1. It is not a complete oracle: FX core 2 is unexercised, ungated organ audio gets no program reverb, and the SY and SMP timing drops half of their frames.
+- Default off: the engine and its default digests are unchanged. `firmware` now carries organ, synth, sample and piano audio to FX core 1. It is not a complete oracle: FX core 2 runs only after a program change (s7), ungated organ audio gets no program reverb, and the SY and SMP timing drops half of their frames.
 - Levels and spectra of the firmware route were not compared with a hardware or native reference. A native against LLE effect comparison should use gated programs (synth, sample) first.
 
 ## Follow-ups
 
-- What makes a program use FX core 2 (tone strip words 40..79, SMP words 10..19), and why it returns nothing when fed.
+- A switch between two different stored programs, and which core later switches use (s7).
 - Frames per FX pass and the SY / SMP interrupt rate (OQ89).
-- Where the instrument adds program reverb to ungated organ audio.
+- Whether PNO core 1 runs the organ units' reverb in the harness (s8).
 - Which chip renders the Pipe organ models.
