@@ -62,6 +62,7 @@ mod vox_image;
 mod vox_keys;
 mod vox_layer;
 mod vox_output;
+mod vox_queue;
 mod vox_shaper;
 mod vox_sines;
 mod vox_source;
@@ -417,6 +418,16 @@ impl OrganLayer {
     /// the legacy 1 ms tick (`--legacy-1khz-tick`).
     pub fn set_measured_tick(&mut self, on: bool) {
         self.vox_timeline.set_measured_tick(on);
+    }
+
+    /// Opt-in firmware order of the Vox key weights (`--vox-key-queue on`, `vox_queue.rs`).
+    pub fn set_vox_key_queue(&mut self, on: bool) {
+        self.vox_timeline.set_queue_order(on);
+    }
+
+    /// `true` when the Vox key weights follow the firmware queue order.
+    pub fn vox_key_queue(&self) -> bool {
+        self.vox_timeline.queue_order()
     }
 
     /// `true` when the Vox key timeline runs on the measured 24 kHz tick.

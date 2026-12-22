@@ -178,3 +178,28 @@ NS4_ARM_CODE_168="$PWD/target/fw168/bank0_CODE.bin" NS4_ARM_SRAM_168="$PWD/targe
 git worktree add ../sens HEAD
 python tools/lle_sensitivity.py --tree ../sens --images target/lle168 --out sens.tsv
 ```
+
+## 6. SY voice return constants (A12, A13)
+
+- **Checked:** 2026-12-22.
+- **Sources (local, never committed):** OS v1.66 `target/fw_unpacked/bank0_CODE.bin` and the SY1SY2 image inside it.
+- **Question:** can the firmware answer the `ASSUMED` constants of the DSP to ARM return model? They come first after the P0 rows because the ARM allocates voices from these words.
+
+| Item | Result | Evidence |
+|---|---|---|
+| `IDLE_MASK` `0x92196`, `RELEASE_MASK` `0x9219A` | `VERIFIED` | zeroed by the frame loop; stored to at `0x1C07C9` and `0x1C0848` |
+| `VOICES` 56, `STATE_BASE` `0x92414`, `STATE_STRIDE` `0x38` | `VERIFIED` | loop count, record pointer minus 18, `M5` of the SY image |
+| `STATE_*` codes, `live_sy::STATE_WORD` | `VERIFIED` | ARM literal words; `REC_BASE + 0x14` equals the loop's state base |
+| Which states are idle or busy (`IDLE_STATES`, `BUSY_STATES`) | `ASSUMED` | read from the SY stage listing; no reproducible check |
+| `SY_CHIP` 3 | `EMPIRICAL` (one run) | the ARM sends those state codes to comm 3, the fourth downloaded image |
+
+```bash
+python tools/check_sy_return.py
+```
+
+No value changed, so no output moves. Follow-up 2 of this note (read the masks after init) is replaced by this check.
+
+### Still open: when the release bit appears
+
+The model sets the bit when the ARM sends prepare (`0x1C07CD`). The SY does not: stage `0x1C0811` moves to the release stage `0x1C083C` only when a per voice counter exceeds `0x52` (`IF GT COMP` at `0x1C0821`). The ARM polls the bit before it goes on, so the real delay shifts the start of a restarted voice. The delay in frames depends on two record words the ARM and SY set per voice and was **not** derived. `DspReturn::sy_release` stays `ASSUMED`.
+

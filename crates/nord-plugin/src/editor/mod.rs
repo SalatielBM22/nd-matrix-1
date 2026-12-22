@@ -16,6 +16,7 @@
 //! | `coverage.rs` | live / passive / dimmed classification of the inventory |
 //! | `menu_table.rs`, `map_settings.rs` | menu item <-> host parameter table, write side |
 //! | `readback.rs`, `readback_menu.rs` | host parameter values to panel and menu state |
+//! | `readback_modern.rs` | host parameter values to the state only the Modern UI keeps |
 //! | `notes.rs` | bounded SPSC keybed queue and its engine dispatch |
 //! | `index.rs`, `write.rs` | parameter lookup and the host writer |
 //!
@@ -51,6 +52,7 @@ mod prefs;
 pub mod probe;
 pub mod readback;
 pub mod readback_menu;
+pub mod readback_modern;
 #[cfg(test)]
 mod section_edit_tests;
 pub mod sharing_bake;

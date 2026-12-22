@@ -71,6 +71,12 @@ pub(super) fn type_for(cabinet: AmpCabinet, variation: bool) -> Option<u8> {
     }
 }
 
+/// VERIFIED: where the smoothed phase stops when it glides up to a target of 1.0 (`kAmpDrive`
+/// 127), checked by `full_drive_sounds_like_the_oracle` and `docs/research/fx-amp-drive-127.md`.
+/// The ARM writes the target only. A state of exactly 1.0 overflows the routine's `FIX BY 31`
+/// and silences the stage, which the chip never does.
+const SETTLED_MAX: f32 = f32::from_bits(0x3F7F_FF94);
+
 /// The 54 context words of the drive stage for amp `kind` (`1..=6`) with the drive target and its
 /// smoothed state at `drive_ui / 127`. `None` for other types.
 pub(super) fn context_words(kind: u8, drive_ui: f32) -> Option<[u32; CTX_WORDS]> {
@@ -80,9 +86,9 @@ pub(super) fn context_words(kind: u8, drive_ui: f32) -> Option<[u32; CTX_WORDS]>
     for (off, word) in STATIC_WORDS {
         words[at(off)] = word;
     }
-    let target = (drive_ui / 127.0).to_bits();
-    words[at(ctx::PHASE_TARGET)] = target;
-    words[at(ctx::PHASE_TARGET + 1)] = target;
+    let target = drive_ui / 127.0;
+    words[at(ctx::PHASE_TARGET)] = target.to_bits();
+    words[at(ctx::PHASE_TARGET + 1)] = target.min(SETTLED_MAX).to_bits();
     words[at(ctx::G1_SCALE)] = w[0];
     words[at(ctx::G2_SLOPE)] = w[1];
     words[at(ctx::G2_OFFSET)] = w[2];
@@ -125,6 +131,12 @@ mod tests {
     fn the_drive_value_sets_target_and_state() {
         let w = context_words(1, 127.0).unwrap();
         assert_eq!(f32::from_bits(w[0]), 1.0);
-        assert_eq!(f32::from_bits(w[1]), 1.0);
+        assert_eq!(
+            f32::from_bits(w[1]),
+            SETTLED_MAX,
+            "short of 1.0, or FIX overflows"
+        );
+        let w = context_words(1, 100.0).unwrap();
+        assert_eq!(w[0], w[1], "below full drive the state is the target");
     }
 }
