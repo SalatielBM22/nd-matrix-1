@@ -1,0 +1,77 @@
+# lle_engine_run --delivery, OS v1.68 images (arm formatted EEPROM, FX, PNO, ORG, SY, SMP), 4000 ticks, note-on 1500:60:100, note-off 3000:60, one run per budget, rerun for D461
+# counters and digests only; wall times are left out
+
+== --tick-budget legacy
+ARM0 booted (232222543 virtual insns), 200000 instructions per tick
+passes 3616, ARM messages 15335, midi events 2, panel 0, unmodelled 0
+digest 356f228cebbb14e4
+digest parts: host 60872a6bae954d25 arm ac7fe8ecf58dd8dd counters 101bc0e59e74de76
+digest node pno1 2d61dffc46fe8f44
+digest node pno2 de22966233619866
+digest node org1 5b632570f31929c8
+digest node org2 410bb6e334b93a87
+digest node sy 9eeb4d451b0d6ae8
+digest node smp 49b8193b3994b672
+digest node fx1 d54a8a9049850403
+digest node fx2 12b122a7ecf7a2fd
+delivery: 15335 messages, pass-and-order digest 6f98742b0241e031, content digest 2d16f7ddbf88de8e, delivery pass first/p10/p50/p90/last Some([2, 45, 132, 211, 3504])
+
+== --tick-budget hardware
+ARM0 booted (232222543 virtual insns), 19000 instructions per tick
+passes 3616, ARM messages 15332, midi events 2, panel 0, unmodelled 0
+digest 3a883eb150fb1dde
+digest parts: host 60872a6bae954d25 arm 59ab6bea8758fc8d counters a84a45e548b463cb
+digest node pno1 4abe7eb38b15d3fc
+digest node pno2 aa216a772aba84ef
+digest node org1 bf1bdd971faaa9eb
+digest node org2 0e7282241cf5a00c
+digest node sy 9eeb4d451b0d6ae8
+digest node smp 6cda8122ebcf5374
+digest node fx1 d54a8a9049850403
+digest node fx2 cfeb623c86d0994d
+delivery: 15332 messages, pass-and-order digest 53a88ee9b4561bff, content digest 103e07d88721cce8, delivery pass first/p10/p50/p90/last Some([3, 46, 150, 507, 3421])
+
+== --tick-budget 15625
+ARM0 booted (232222543 virtual insns), 15625 instructions per tick
+passes 3616, ARM messages 15332, midi events 2, panel 0, unmodelled 0
+digest 9066f5f1b62bf853
+digest parts: host 60872a6bae954d25 arm effc53c49555ec56 counters a84a45e548b463cb
+digest node pno1 a42997efed257f37
+digest node pno2 5fa78c70729a9a2a
+digest node org1 81d8f12cee70046c
+digest node org2 efc9808d0654c333
+digest node sy 9eeb4d451b0d6ae8
+digest node smp 6cda8122ebcf5374
+digest node fx1 d54a8a9049850403
+digest node fx2 7631cbdcc9a56ee9
+delivery: 15332 messages, pass-and-order digest 0a746109d29a1b89, content digest 103e07d88721cce8, delivery pass first/p10/p50/p90/last Some([4, 47, 156, 579, 3495])
+
+== --tick-budget 12500
+ARM0 booted (232222543 virtual insns), 12500 instructions per tick
+passes 3616, ARM messages 15332, midi events 2, panel 0, unmodelled 0
+digest 156bfab8d927acb1
+digest parts: host 60872a6bae954d25 arm 07f4cd1be7f61980 counters a84a45e548b463cb
+digest node pno1 690ed471c1e6eb44
+digest node pno2 72cc4d521f4b116f
+digest node org1 bb5a910c9141c36b
+digest node org2 01e49602b647798c
+digest node sy 9eeb4d451b0d6ae8
+digest node smp 05eb315d0713b1f8
+digest node fx1 d54a8a9049850403
+digest node fx2 69686810f6f01987
+delivery: 15332 messages, pass-and-order digest 9eee92ff5d05f778, content digest 103e07d88721cce8, delivery pass first/p10/p50/p90/last Some([5, 47, 162, 679, 3595])
+
+== --tick-budget 8333
+ARM0 booted (232222543 virtual insns), 8333 instructions per tick
+passes 3616, ARM messages 15326, midi events 2, panel 0, unmodelled 0
+digest 68a4580c3cbd458f
+digest parts: host 60872a6bae954d25 arm f1612458349fdcd3 counters f119a3e6ab48b8c9
+digest node pno1 c247e43f541c9822
+digest node pno2 3258213607418815
+digest node org1 6fe6e39bfaf0a7b9
+digest node org2 5794e81efac7708e
+digest node sy 9eeb4d451b0d6ae8
+digest node smp d63dcda17b31ada5
+digest node fx1 d54a8a9049850403
+digest node fx2 649b562ed5ca67a7
+delivery: 15326 messages, pass-and-order digest 8c85e810b8e2d1e7, content digest 8cbb4021b1238e7c, delivery pass first/p10/p50/p90/last Some([8, 52, 187, 940, 3408])
