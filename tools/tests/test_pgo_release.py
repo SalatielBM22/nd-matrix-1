@@ -55,12 +55,14 @@ def test_build_profile_instruments_trains_and_merges(tmp_path):
 
     assert not (out / "raw" / "stale.profraw").exists()
     builds = [(c, kw) for c, kw in calls if c[0] == "cargo"]
-    assert len(builds) == 2
+    assert len(builds) == 2 * len(pgo.GRAPHS)
     for command, kw in builds:
         assert command[command.index("--target") + 1] == TARGET
         assert kw["env"]["CARGO_ENCODED_RUSTFLAGS"] == f"-Cprofile-generate={out / 'raw'}"
-    training = calls[2:-1]
+    training = [(c, kw) for c, kw in calls[:-1] if c[0] != "cargo"]
+    assert len(training) == len(pgo.GRAPHS) * len(pgo.training_commands(out, "", out))
     assert all("CARGO_ENCODED_RUSTFLAGS" not in kw["env"] for _, kw in training)
+    assert all(kw["env"]["LLVM_PROFILE_FILE"].endswith("%m.profraw") for _, kw in training)
     assert all(c[0].endswith(".exe") for c, _ in training)
     assert calls[-1][0][1:] == ["merge", "-o", str(merged), str(out / "raw")]
     assert all(kw["check"] for _, kw in calls)
@@ -93,3 +95,10 @@ def test_release_workflow_profiles_before_it_builds():
     profile = text.index("tools/pgo_release.py")
     assert profile < text.index("cargo build --release --locked")
     assert profile < text.index("cargo xtask bundle")
+
+
+def test_every_release_package_graph_is_trained():
+    text = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+    built = set(re.findall(r"cargo build --release [^\n]*-p (\S+) --bin", text))
+    built |= set(re.findall(r"cargo xtask bundle (\S+)", text))
+    assert built == {"nord-core"} | {p for graph in pgo.GRAPHS for p in graph}

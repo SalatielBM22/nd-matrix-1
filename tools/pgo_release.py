@@ -39,6 +39,13 @@ SCENARIOS = (
 )
 # EMPIRICAL: enough blocks to reach every per-block path; more did not add functions to train.
 BLOCKS = "200"
+# Extra `-p` selections to train, one per release build command of `.github/workflows/release.yml`
+# (a test compares the two). Profile data is keyed by symbol names, which carry a hash of each
+# crate's resolved features, and a GUI or plugin build resolves `nord-core`'s dependencies
+# differently from `-p nord-core` alone. VERIFIED: on x86_64 Linux the profile of the lone build
+# reached `ns4` and no function of `nd-matrix-1`, the standalone or the plugin (`nm` crate hashes,
+# docs/research/release-lto-pgo.md).
+GRAPHS = ((), ("nord-gui",), ("nord-plugin",))
 # Separator of `CARGO_ENCODED_RUSTFLAGS`, which keeps paths with spaces intact.
 SEP = "\x1f"
 
@@ -96,14 +103,21 @@ def build_profile(
         **env,
         "CARGO_ENCODED_RUSTFLAGS": rustflags(env, f"-Cprofile-generate={raw}"),
     }
+    # One raw file per binary: repeated runs add into it (`%m`), and nothing is overwritten.
+    train_env = {**env, "LLVM_PROFILE_FILE": str(raw / "train-%m.profraw")}
     # `--target` keeps build scripts and proc macros uninstrumented; the separate target
     # directory keeps instrumented artifacts away from the release build.
-    for package, binary in (("nord-core", "ns4"), ("nord-tools", "render_hash")):
-        cargo = ["cargo", "build", "--release", "--locked", "--target", target]
-        cargo += ["--target-dir", str(out / "build"), "-p", package, "--bin", binary]
-        run(cargo, check=True, cwd=ROOT, env=build_env)
-    for command in training_commands(out / "build" / target / "release", exe, out):
-        run(command, check=True, cwd=ROOT, env=dict(env), stdout=subprocess.DEVNULL)
+    bin_dir = out / "build" / target / "release"
+    for extra in GRAPHS:
+        for package, binary in (("nord-core", "ns4"), ("nord-tools", "render_hash")):
+            cargo = ["cargo", "build", "--release", "--locked", "--target", target]
+            cargo += ["--target-dir", str(out / "build"), "-p", package, "--bin", binary]
+            for other in extra:
+                cargo += ["-p", other]
+            run(cargo, check=True, cwd=ROOT, env=build_env)
+        # Before the next graph overwrites the two binaries.
+        for command in training_commands(bin_dir, exe, out):
+            run(command, check=True, cwd=ROOT, env=train_env, stdout=subprocess.DEVNULL)
     merged = out / "release.profdata"
     run([str(tool), "merge", "-o", str(merged), str(raw)], check=True)
     return merged
