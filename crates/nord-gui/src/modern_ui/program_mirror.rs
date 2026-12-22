@@ -30,6 +30,7 @@ impl ModernUiState {
     pub fn sync_program(&mut self, state: &mut Stage4PanelState) {
         self.sync_program_load(state);
         if let Some((preset, single)) = state.pending_preset.take() {
+            self.keep_views();
             self.mirror_preset(&preset, single);
         }
     }

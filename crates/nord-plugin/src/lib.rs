@@ -30,6 +30,7 @@ pub mod library_state;
 mod library_state_tests;
 pub mod lle_bridge;
 pub mod load_queue;
+mod loaded_presets;
 pub mod loader;
 pub mod menu_extra_params;
 pub mod midi;

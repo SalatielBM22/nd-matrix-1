@@ -1,0 +1,143 @@
+//! Preset Library loads in the plugin: applying one on the audio thread and keeping it, so a
+//! rebuilt engine gets it back. Nothing here allocates or frees on the audio thread.
+//!
+//! The presets live for the session only: the project state does not store them.
+
+use crate::params::Stage4Params;
+use crate::program_hold::Group;
+use nord_core::cbin::SectionPreset;
+use nord_core::engine::Stage4Engine;
+use nord_core::morph::LayerId;
+use nord_gui::audio::garbage::{Bin, Garbage};
+
+/// One kept load: the preset and the single layer it went to.
+type Kept = (Box<SectionPreset>, Option<LayerId>);
+
+/// One per section (3) plus one per single-layer target (Piano A / B, Synth A / B / C): a newer
+/// load replaces what it covers, so the slots cannot run out.
+const SLOTS: usize = 8;
+
+/// Parameter groups the engine's preset load writes in every section.
+const SHARED: u32 = Group::Layers.bit()
+    | Group::Levels.bit()
+    | Group::Morph.bit()
+    | Group::LayerFx.bit()
+    | Group::LayerFxSelectors.bit()
+    | Group::LayerFxExtra.bit()
+    | Group::LayerFxSharing.bit()
+    | Group::LayerFxVariation.bit();
+
+/// The groups a load of `preset` holds, so the block sync leaves its values in place.
+fn groups(preset: &SectionPreset) -> u32 {
+    SHARED
+        | match preset {
+            SectionPreset::Organ(_) => {
+                Group::Organ.bit()
+                    | Group::OrganLayers.bit()
+                    | Group::OrganLive.bit()
+                    | Group::OrganExtra.bit()
+            }
+            SectionPreset::Piano(_) => {
+                Group::Piano.bit() | Group::PianoLayers.bit() | Group::PianoExtra.bit()
+            }
+            SectionPreset::Synth(_) => {
+                Group::Synth.bit()
+                    | Group::SynthLayers.bit()
+                    | Group::SynthMod.bit()
+                    | Group::SynthGate.bit()
+                    | Group::SynthPattern.bit()
+            }
+        }
+}
+
+/// Presets loaded since the last program, oldest first.
+#[derive(Default)]
+pub struct LoadedPresets {
+    slots: [Option<Kept>; SLOTS],
+}
+
+impl LoadedPresets {
+    /// Applies `preset` to the engine, holds its groups and keeps it.
+    pub fn load(
+        &mut self,
+        preset: Box<SectionPreset>,
+        single: Option<LayerId>,
+        engine: &mut Stage4Engine,
+        params: &Stage4Params,
+        bin: &Bin,
+    ) {
+        engine.load_section_preset(&preset, single);
+        params.program_overrides.rebaseline(params);
+        params.program_hold.hold(groups(&preset));
+        // A whole-section load covers every earlier load of that section.
+        let section = preset.section();
+        let mut next = 0;
+        for i in 0..SLOTS {
+            let Some(kept) = self.slots[i].take() else {
+                continue;
+            };
+            if kept.0.section() == section && (single.is_none() || kept.1 == single) {
+                bin.put(Garbage::Preset(kept.0));
+            } else {
+                self.slots[next] = Some(kept);
+                next += 1;
+            }
+        }
+        match self.slots.get_mut(next) {
+            Some(slot) => *slot = Some((preset, single)),
+            None => bin.put(Garbage::Preset(preset)),
+        }
+    }
+
+    /// Drops them all: a program load or Unload replaces the whole sound.
+    pub fn clear(&mut self, bin: &Bin) {
+        for (preset, _) in self.slots.iter_mut().filter_map(Option::take) {
+            bin.put(Garbage::Preset(preset));
+        }
+    }
+
+    /// Applies them again, in order, to a freshly built engine.
+    pub fn restore(&self, engine: &mut Stage4Engine) {
+        for (preset, single) in self.slots.iter().flatten() {
+            engine.load_section_preset(preset, *single);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use nord_core::cbin::OrganPresetDecoded;
+    use nord_core::organ::OrganModel;
+    use std::sync::Arc;
+
+    fn organ(model: OrganModel) -> Box<SectionPreset> {
+        let mut o = OrganPresetDecoded::default();
+        o.model = model;
+        o.drawbars_a = [1, 2, 3, 4, 5, 6, 7, 8, 0];
+        Box::new(SectionPreset::Organ(Box::new(o)))
+    }
+
+    #[test]
+    fn a_preset_survives_the_block_sync_and_a_rebuild() {
+        let params = Arc::new(Stage4Params::default());
+        params.program_hold.bind(&params);
+        let mut engine = Stage4Engine::new(48_000.0);
+        let mut kept = LoadedPresets::default();
+        let bin = Bin::inline();
+        kept.load(organ(OrganModel::B3), None, &mut engine, &params, &bin);
+        kept.load(organ(OrganModel::Vox), None, &mut engine, &params, &bin);
+        assert_eq!(kept.slots.iter().flatten().count(), 1, "replaced");
+        params.sync_to_engine(&mut engine);
+        assert_eq!(engine.organ_a.model, OrganModel::Vox);
+        assert_eq!(engine.organ_a.drawbars, [1, 2, 3, 4, 5, 6, 7, 8, 0]);
+        assert!(params.program_hold.runs(Group::Piano), "other sections");
+
+        let mut fresh = Stage4Engine::new(48_000.0);
+        kept.restore(&mut fresh);
+        assert_eq!(fresh.organ_a.model, OrganModel::Vox);
+
+        kept.clear(&bin);
+        assert_eq!(kept.slots.iter().flatten().count(), 0);
+    }
+}

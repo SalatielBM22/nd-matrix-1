@@ -187,6 +187,15 @@ fn piano() -> Arc<NpnoSound> {
     ))
 }
 
+fn preset() -> LoadJob {
+    let mut organ = nord_core::cbin::OrganPresetDecoded::default();
+    organ.drawbars_a = [0, 0, 8, 8, 0, 0, 3, 0, 0];
+    LoadJob::Preset {
+        preset: Box::new(nord_core::cbin::SectionPreset::Organ(Box::new(organ))),
+        single: None,
+    }
+}
+
 #[test]
 fn applying_queued_loads_makes_no_allocator_call_on_the_audio_thread() {
     let mut plugin = activate();
@@ -211,6 +220,8 @@ fn applying_queued_loads_makes_no_allocator_call_on_the_audio_thread() {
             })),
         },
         LoadJob::Firmware(FirmwareOptions::default()),
+        preset(),
+        preset(), // replaces the first: its box goes to the reaper
     ];
     for job in jobs {
         assert!(plugin.load_tx.push(job).is_ok());

@@ -84,6 +84,8 @@ pub struct Stage4PanelState {
     pub loaded_sample_bc_names: [Option<String>; 2],
     /// The sample name the last Synth Layer Init dropped: layer, name, `edit_count` after it.
     pub init_dropped_name: Option<(usize, String, u32)>,
+    /// The sound names before the last preset load, for an Undo of it.
+    pub preset_undo: Option<super::sound_names::PresetUndo>,
 
     // Layer Effects Section (Bay 6)
     pub fx_focus: usize,
@@ -197,6 +199,7 @@ impl Default for Stage4PanelState {
             loaded_sample_name: None,
             loaded_sample_bc_names: [None, None],
             init_dropped_name: None,
+            preset_undo: None,
 
             fx_focus: 0,
             mod1_type: Mod1Type::Off,

@@ -84,6 +84,7 @@ impl BackupLibraryState {
             preset: Box::new(preset.clone()),
             single,
         }));
+        panel.seal_preset_undo(audio.edit_count());
         self.schedule_preset_sounds(&preset, single, &refs);
         let name = crate::panel::bay_program::catalog::display_name(entry);
         self.error_message = None;

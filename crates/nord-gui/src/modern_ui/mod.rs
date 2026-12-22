@@ -17,7 +17,8 @@ pub mod layer_ops;
 pub mod layer_views;
 pub mod overlays;
 pub mod persist;
-pub mod program_mirror;
+pub mod preset_undo;
+mod program_mirror;
 pub mod shared_prefs;
 pub mod shortcuts;
 pub mod state;
@@ -542,6 +543,7 @@ fn render_top_bar(
             .clicked()
         {
             state.restore_sample_name(audio.edit_count());
+            modern.undo_preset_views(state, audio.edit_count());
             audio.send_command(AudioCommand::Program(ProgramEdit::Undo));
             modern.show_toast("Undo", now);
         }
