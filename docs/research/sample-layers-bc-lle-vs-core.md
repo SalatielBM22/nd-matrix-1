@@ -121,3 +121,13 @@ Native minus LLE over the held note in the A variants, with each program's own s
 So the word is `2 x` the rank of the layer among the enabled ones, not `2 x` the layer letter ([sample-sy-slots](sample-sy-slots.md) s2 saw only programs where the two agree). ARM `0xC01E1410` forms it as twice a slot number derived from a field (`+0x24`) of a per-layer object, and `0xC01E18A4` stores it (static read with capstone, EMPIRICAL). The layer level words stay by letter (`DM(0xC28D1)`, `0xC28E0`, `0xC28EF`), and no integer word of the FX boot log differs between the A-only and B-only variants, so nothing seen tells FX1 that slot 0 holds layer B.
 
 **Open.** Whether the hardware does the same, or the harness misses a step (who writes the `+0x24` field, or a second FX input map). A hardware check settles it: on a program with only Synth layer B playing a sample, move the fader of layer A (off) and then of layer B and hear which one changes the level.
+
+### 5.2 Validation without hardware
+
+| Check | Result | Tag |
+|---|---|---|
+| Nord Stage 4 User Manual v1.6X, Synth section, "On/Off and Level" | "The morphable faders control the sound output level of each Synth Layer." | VERIFIED (document text) |
+| FX boot log, A-only against B-only variant, all words including floats | 28 words differ, each one mirrored by another (the per-layer blocks swap); no routing word | EMPIRICAL |
+
+The documented design is that fader B controls layer B, so the measured behaviour (lone B follows fader A) is very likely a harness gap rather than firmware behaviour (ASSUMED: inference, not measured on a keyboard). Next step if pursued: trace the writer of the `+0x24` slot field on the ARM.
+
