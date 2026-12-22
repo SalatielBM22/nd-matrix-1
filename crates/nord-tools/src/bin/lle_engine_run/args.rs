@@ -24,6 +24,16 @@ pub struct Args {
     pub budget: Option<TickBudget>,
     pub delivery: bool,
     pub trace_smp_voice: bool,
+    /// `--irq-tick-step N`: tick word counts per read inside an injected ARM interrupt
+    /// (`Machine::irq_tick_step`); 0 (default) keeps the word frozen as every older run did.
+    pub irq_tick_step: u64,
+    /// `--boot-gpio-ready`: installs `Hook::GpioReady` before the ARM boot, so the firmware's
+    /// sample manager can scan the served library (`NS4_LLE_FLASH_IMAGE`); default off.
+    pub boot_gpio_ready: bool,
+    /// `--boot-budget N`: instruction budget of the ARM boot (default `nord_lle::arm::BOOT_BUDGET`).
+    pub boot_budget: Option<u64>,
+    /// `--trace-sy-store ADDR:LEN`, repeatable: opt-in store watch of the SY core (`sy_trace.rs`).
+    pub sy_stores: Vec<super::sy_trace::Window>,
     /// `--probe NODE:ADDR:COUNT`, repeatable (`dm_probe.rs`).
     pub probes: Vec<super::dm_probe::Probe>,
     /// `--master-clock`: feeds PNO core 1's Master Clock position to the ARM's SPI reads
@@ -133,6 +143,10 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
         budget: None,
         delivery: false,
         trace_smp_voice: false,
+        irq_tick_step: 0,
+        boot_gpio_ready: false,
+        boot_budget: None,
+        sy_stores: Vec::new(),
         probes: Vec::new(),
         master_clock: false,
         synth_tap: false,
@@ -167,6 +181,16 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
             "--tick-budget" => a.budget = Some(val()?.parse()?),
             "--delivery" => a.delivery = true,
             "--trace-smp-voice" => a.trace_smp_voice = true,
+            "--boot-gpio-ready" => a.boot_gpio_ready = true,
+            "--boot-budget" => {
+                a.boot_budget = Some(val()?.parse().map_err(|e| format!("--boot-budget: {e}"))?)
+            }
+            "--irq-tick-step" => {
+                a.irq_tick_step = val()?
+                    .parse()
+                    .map_err(|e| format!("--irq-tick-step: {e}"))?
+            }
+            "--trace-sy-store" => a.sy_stores.push(super::sy_trace::parse(&val()?)?),
             "--arm-peek" => a.arm_peeks.push(super::arm_peek::parse(&val()?)?),
             "--synth-tap" => a.synth_tap = true,
             "--master-clock" => a.master_clock = true,
@@ -342,5 +366,49 @@ mod tests {
     fn smp_voice_trace_flag_is_accepted() {
         let a = parse(&["--dir".into(), "images".into(), "--trace-smp-voice".into()]).unwrap();
         assert!(a.trace_smp_voice);
+    }
+
+    #[test]
+    fn irq_tick_step_and_sy_store_trace_default_off_and_parse() {
+        let off = parse(&["--dir".into(), "images".into()]).unwrap();
+        assert_eq!((off.irq_tick_step, off.sy_stores.len()), (0, 0));
+        assert!(!off.boot_gpio_ready && off.boot_budget.is_none());
+        let b = parse(&[
+            "--dir".into(),
+            "i".into(),
+            "--boot-budget".into(),
+            "7000000000".into(),
+        ])
+        .unwrap();
+        assert_eq!(b.boot_budget, Some(7_000_000_000));
+        assert!(parse(&[
+            "--dir".into(),
+            "i".into(),
+            "--boot-budget".into(),
+            "x".into()
+        ])
+        .is_err());
+        assert!(
+            parse(&["--dir".into(), "i".into(), "--boot-gpio-ready".into()])
+                .unwrap()
+                .boot_gpio_ready
+        );
+        let a = parse(&[
+            "--dir".into(),
+            "images".into(),
+            "--irq-tick-step".into(),
+            "1".into(),
+            "--trace-sy-store".into(),
+            "0x9354a:160".into(),
+        ])
+        .unwrap();
+        assert_eq!((a.irq_tick_step, a.sy_stores.len()), (1, 1));
+        assert!(parse(&[
+            "--dir".into(),
+            "i".into(),
+            "--irq-tick-step".into(),
+            "x".into()
+        ])
+        .is_err());
     }
 }

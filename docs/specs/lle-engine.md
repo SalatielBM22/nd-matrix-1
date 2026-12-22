@@ -28,7 +28,7 @@ Reused unchanged: `AudioBus` / `BusNode` / `CoreNode` / `SyNode` / presets (`cra
 
 The **ARM timer tick** (24 kHz, 41.67 us, D130) is the master clock. One `LleEngine::step` is one tick, in this fixed order:
 
-1. `ArmHost::tick`: ARM0 runs `Arm0::tick_insns` instructions with idle skipping, then the timer interrupt. The budget is a `TickBudget` ([`tick_budget.rs`](../../crates/nord-lle/src/tick_budget.rs), D268, `lle_engine_run --tick-budget`; `--delivery` prints the delivery digests): `Legacy` 200,000 per tick (default, ASSUMED: 4.8 G instructions per second, 10.5 x the ceiling), `Hardware` 19,000 (456 MHz / 24 kHz at CPI 1, the ceiling; the clock is a firmware constant, OQ47). Idle and key handling need a median 4.7 k per tick, so the budget is a cap there and changes nothing; the program load is one 6.5 M instruction stretch that the budget cuts into 33 (legacy) or 384 (ceiling) ticks, which moves the last decile of its messages to a later pass (2.4 x at the ceiling) and changes the digest of five of seven cores ([arm-tick-budget](../research/arm-tick-budget.md) s4).
+1. `ArmHost::tick`: ARM0 runs `Arm0::tick_insns` instructions with idle skipping, then the timer interrupt. The budget is a `TickBudget` ([`tick_budget.rs`](../../crates/nord-lle/src/tick_budget.rs), D268, `lle_engine_run --tick-budget`; `--delivery` prints the delivery digests): `Legacy` 200,000 per tick (default, ASSUMED: 4.8 G instructions per second, 10.5 x the ceiling), `Hardware` 19,000 (456 MHz / 24 kHz at CPI 1, the ceiling; the clock is a firmware constant, OQ47). Idle and key handling need a median 4.7 k per tick, so the budget is a cap there and changes nothing; the program load is one 6.5 M instruction stretch that the budget cuts into 33 (legacy) or 384 (ceiling) ticks, which moves the last decile of its messages to a later pass (2.4 x at the ceiling) and changes the digest of five of seven cores ([arm-tick-budget](../research/arm-tick-budget.md) s4). The 24 kHz tick rate is VERIFIED as the firmware declares it, the 456 MHz core clock is ASSUMED (D460).
 2. Messages completed in that tick are drained, each routed and `post`ed to its node.
 3. `clock.tick()` returns the DSP passes owed: `floor(t * 1,388,875 / 1,536,000)` cumulative (0.9042 per tick, integer, `tools/arm_dsp_link.py`). Each is one `AudioBus::run_tick` (one pass period = 2 frames at `FRAME_RATE` 43,402.34375 Hz; FX cores every 2nd tick).
 
@@ -273,6 +273,10 @@ Opt-in `lle_engine_run` options, off by default, see [lle-synth-voice-path](../r
 | `NS4_LLE_MASTER_CLOCK=1\|true\|yes` (D445) | read by `lle_golden` (`golden::master_clock`, `World::master_clock`): `run_engine` calls `set_return_feed([Feed::master_clock()])` when the scenario loads `pno1`, the same copy as `lle_engine_run --master-clock`, so an arpeggiator with Master Clock sync steps. Fingerprint part `master_clock` only when set; default pins unchanged. With the replayed boot log the step runs at 120 BPM, not the program's tempo (OQ87). Default off, no CLI flag | ASSUMED per-tick shadow copy; EMPIRICAL census ([lle-arp-census](../research/lle-arp-census.md)) |
 | `--probe NODE:ADDR:COUNT`, `--arm-peek`, `--arm-count`, `--return-log N` | read-only measurement | tooling |
 | `--dump-msgs DIR` | also writes `unrouted-CHIP-coreK.msgs` for each `(chip, core)` without a node (D343, `Router::keep_unrouted`) | tooling |
+| `--irq-tick-step N` | sets `Machine::irq_tick_step` (default 0, tick word frozen in injected IRQs); 1 lets a library note-on handler return (D425) | opt-in model fix, ASSUMED step |
+| `--trace-sy-store ADDR:LEN` | core store watch on the SY node (cap 1<<20 writes, one window per run); reports writes by core pc plus before/after peek (D426) | tooling |
+| `--boot-gpio-ready` | installs `Hook::GpioReady` at the layout's GPIO poll pc during boot, so the library scan runs | tooling |
+| `--boot-budget N` | ARM boot instruction budget (default 1.5 G; the library boot needs about 6.12 G) via `Arm0::boot_with_budget` | tooling |
 
 **Layer gain, pan, FX (D343, [lle-synth-layer-gain-path](../research/lle-synth-layer-gain-path.md)).** The tap is before the layer gain: FX core 1 multiplies the pno2 output by `(v/127)^2` (VERIFIED, ratios within 0.1 % of the law). No layer pan exists in the program record; the arp step pan is the lane select inside the voice record. The program cutoff and filter envelope words are part of the ARM's boot recall and reach the chips through the replayed boot log, so that log must be captured with the program EEPROM (`tools/arm_bulk_tables.py capture --eeprom`); with a blank-EEPROM log the layer A spectrum is broadband, with the right one its peak is 40 Hz (Boxxx). `tools/lle_layer_probe.py` reproduces both checks.
 
@@ -288,6 +292,8 @@ Opt-in `lle_engine_run` options, off by default, see [lle-synth-voice-path](../r
 
 The rule is `lle_census_routing.scenario_for` (unit tests in `tools/tests/test_lle_census_routing.py`), not a list. Status of a row: `compared` when the lane chip (`smp` or `sy`) or the host is audible and a band comparison exists, `lle_silent`, `no_npno` (piano layer A does not resolve to a backup `.npno`), `audible_no_compare`. Result and the cause table: [lle-smp-census](../research/lle-smp-census.md) (93 piano and 28 sample-A programs all compare; piano native minus LLE at the lane median +7.3 dB, presence and relative only). The SMP bus is a stand-in and the piano bound is layer A only (17 programs have a layer B piano). Open: the synth key handler sends no key word `DM(0xC1DCC + slot)` for the analog layer of Ghost Melody and Memory Glitch (OQ83).
 
+The lane tap sits before the layer level: a lane gap is not a gain error, and the host reading of a piano program carries a copy of layer A through layer B's fader (harness slot layout, ASSUMED). See [lle-layer-gain-slopes](../research/lle-layer-gain-slopes.md) s3.
+
 ## Firmware routing of the tone chips into the FX cores (D482, opt-in)
 
 `lle_engine_run --fx-routing firmware` (`nord_lle::fw_route`, `LleEngine::set_fw_routing`) replaces `load::default_routes` for the FX input. Default `assumed`: unchanged digests.
@@ -302,4 +308,3 @@ The rule is `lle_census_routing.scenario_for` (unit tests in `tools/tests/test_l
 | Host | FX core 1 only; SMP serial port unchanged; SY not routed | |
 
 It is refused together with core aliases and strip transmits. `BusNode::detach_input` stops a core node taking main input frames; `port_frames` keeps its auxiliary ports fed. Findings and limits (samples silent, FX core 2 and ORG inputs zero in every run, the signal enters an ungated input and gets no program reverb): [lle-fx-routing](../research/lle-fx-routing.md).
-
