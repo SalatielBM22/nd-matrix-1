@@ -33,6 +33,8 @@ pub struct Flags {
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct LoopFrame {
     pub(crate) start: u32,
+    /// Bits 31:24 of the top-of-loop entry as `PCSTK` reads it; `start` holds the address.
+    pub(crate) top_high: u8,
     pub(crate) end: u32,
     pub(crate) remaining: u32,
     /// Termination condition code of an arithmetic loop (Type 13a); `None` for a counter loop.
