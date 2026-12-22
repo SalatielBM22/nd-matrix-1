@@ -68,6 +68,7 @@ pub mod wave_tables;
 use nih_plug::prelude::*;
 use nord_core::cbin::{CbinError, CbinFile, ProgramDecoded};
 use nord_core::engine::{Stage4Engine, TelemetryCell};
+use nord_core::fx_pool::FxPool;
 use nord_gui::audio::garbage::{spawn_reaper, Bin};
 use params::Stage4Params;
 use std::sync::Arc;
@@ -112,6 +113,10 @@ pub struct NdMatrix1Plugin {
     engine_dirty: bool,
     /// Set by `initialize`: from then on `reset()` may be on the audio thread.
     activated: bool,
+    /// Workers for the FX racks, shared by every instance in the host process; `None` unless
+    /// `NS4_FX_WORKERS` asks for them. Held here so no engine drop on the audio thread can be
+    /// the one that joins the threads.
+    fx_pool: Option<Arc<FxPool>>,
 }
 
 impl Default for NdMatrix1Plugin {
@@ -143,6 +148,7 @@ impl Default for NdMatrix1Plugin {
             spare: None,
             engine_dirty: false,
             activated: false,
+            fx_pool: None,
         }
     }
 }
@@ -166,6 +172,7 @@ impl NdMatrix1Plugin {
     /// parameters synced on top (D169 / D218: only what the host moved replaces the program).
     fn rebuild_engine(&mut self) {
         self.engine = new_plugin_engine(self.sample_rate, self.telemetry.clone());
+        self.engine.set_fx_pool(self.fx_pool.clone());
         self.prepare_fresh_engine();
     }
 
@@ -263,14 +270,20 @@ impl Plugin for NdMatrix1Plugin {
             ));
             self.wait_for_library_program();
         }
+        // Started here, not for a plugin that is only scanned.
+        self.fx_pool = FxPool::from_env(|| {
+            nord_gui::audio::priority::boost_current_thread();
+        });
         self.rebuild_engine();
         let (rate, telemetry) = (self.sample_rate, self.telemetry.clone());
+        let fx_pool = self.fx_pool.clone();
         self.spare = None; // ends the builder of the previous sample rate first
         self.spare = spare_engine::SpareEngine::start(move || {
             let mut engine = new_plugin_engine(rate, telemetry.clone());
             // An empty restore drops the built-in sounds here, on the builder thread, so the
             // restore on the audio thread only replaces `None` and frees nothing.
             loader::Loaded::default().restore(&mut engine);
+            engine.set_fx_pool(fx_pool.clone());
             engine
         });
         // Opt-in LLE live I/O (`NS4_ENGINE=lle` or the saved engine setting); off otherwise.
