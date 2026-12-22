@@ -6,6 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [D510](#d510-the-firmware-master-output-path-is-two-opt-ins-the-master-filter-is-a-2x-interpolator) | 2026-12-22 | Master 4-section filter is a 2x interpolator (opt-in path corrected); `--firmware-master-stage` and `--firmware-master-compressor`; no default change | accepted (renumber on merge) |
 | [D490](#d490-synth-cutoff-follows-the-firmware-knob-word-opt-in---synth-knob-words-the-stage-selection-is-verified) | 2026-12-22 | Stored knob to common word 1 to corner, opt-in; `kFltType` and `osc_wave` stage selection verified on 225 recalled layers | proposed (renumber on merge) |
 | [D487](#d487-modern-ui-layer-select-and-layer-onoff-are-separate-buttons) | 2026-12-21 | Modern UI: layer select and layer on/off are separate buttons | proposed |
 | [D463](#d463-the-plugin-editor-skips-the-egui-pass-while-nothing-changed) | 2026-12-22 | The plugin editor runs the egui pass only on input, a due repaint, a change its probe sees or a 250 ms heartbeat; passes go from about 64/s to 4/s when idle | proposed (renumber on merge) |
@@ -4523,6 +4524,15 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Alternatives:** A slower frame tick (slows input). Telling the editor about parameter changes through `Editor::param_value_changed` instead of hashing (rejected: depends on each wrapper calling it for every path; the hash costs microseconds).
 - **Impact:** `vendor/egui-baseview/{src/pass_gate.rs,src/window.rs}`, `vendor/nih_plug_egui/src/editor.rs`, `nord-plugin/src/editor/{idle_probe.rs,idle_repaint_tests.rs,index.rs,draw.rs}`, `egui-baseview` moves from a dev-dependency to a dependency, [daw-plugin](specs/daw-plugin.md). Data other than parameters, telemetry and level (a load status, a device list) can show up to 250 ms late.
 
+### D510. The firmware master output path is two opt-ins; the master filter is a 2x interpolator
+
+- **Status:** accepted (renumber on merge; D505 and above were free on every remote branch on 2026-12-22).
+- **Context:** the native master bus applies an ASSUMED peak compressor and a DAC one-pole, and its opt-in 4-section filter ran the firmware words at the host rate, which cuts -12 dB at 12 kHz. [master-output-interpolator](research/master-output-interpolator.md) shows the firmware filter is a 2x interpolator, flat to 16 kHz.
+- **Decision:** (1) `MasterBus::master_iir_enabled` runs the sections as a 2x interpolator of the host rate and keeps one phase. (2) `ns4 render-patch --firmware-master-stage`: that filter, no engine compressor, no one-pole, hard clip at 0.999. (3) `--firmware-master-compressor`: the master amount drives the firmware gain computer with the row words. Both default off and not part of `--firmware-all`.
+- **Why:** the filter and the absence of a gain computer after the sum are VERIFIED; the host-rate mapping, the kept phase and a compressor on the master bus are ASSUMED, so nothing becomes default (D22).
+- **Alternatives:** leave the 1x filter (rejected: it contradicts the oracle); run the whole master bus at 2x and decimate (rejected: a resampler for under 0.2 dB below 18 kHz); apply the 0.1866 master word (rejected: the engine level is OQ20).
+- **Impact:** default renders unchanged. `master_iir_enabled` changes sound for anyone who set it in code (no CLI or GUI did).
+- **Decided by:** agent, within the task's opt-in rule.
 ### D490. Synth cutoff follows the firmware knob word (opt-in `--synth-knob-words`); the stage selection is verified
 
 - **Status:** proposed (renumber on merge)
