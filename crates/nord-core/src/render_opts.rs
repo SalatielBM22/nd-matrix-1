@@ -520,6 +520,8 @@ pub struct FirmwareOptions {
     pub synth_stage3: bool,
     /// `--synth-knob-words`: `SynthLayer::knob_words` (cutoff through the firmware word, D490).
     pub synth_knob_words: bool,
+    /// `--synth-arp-range-law`: `SynthLayer::arp_range_law` (the ARM's arpeggiator RANGE pool).
+    pub synth_arp_range_law: bool,
     /// `--synth-unison-gain <factor>`: `SynthLayer::unison_gain` (opt-in, default 1.0).
     pub synth_unison_gain_milli: Option<u16>,
     /// `--synth-unison-weights`: `SynthLayer::unison_fw_weights` (per-voice gain 1, no `1 / sqrt(N)`).
@@ -675,6 +677,7 @@ impl Default for FirmwareOptions {
             synth_res_smooth: true,
             synth_stage3: false,
             synth_knob_words: false,
+            synth_arp_range_law: false,
             synth_unison_gain_milli: None,
             synth_unison_weights: false,
             synth_filter_gain: false,
@@ -720,6 +723,7 @@ impl FirmwareOptions {
             synth_res_smooth: false,
             synth_stage3: false,
             synth_knob_words: false,
+            synth_arp_range_law: false,
             synth_unison_gain_milli: None,
             synth_unison_weights: false,
             synth_filter_gain: false,
@@ -814,6 +818,7 @@ impl FirmwareOptions {
             synth_res_smooth: true,
             synth_stage3: false,
             synth_knob_words: false,
+            synth_arp_range_law: false,
             synth_unison_gain_milli: None,
             synth_unison_weights: false,
             synth_filter_gain: false,
@@ -1029,6 +1034,7 @@ impl FirmwareOptions {
         }
         o.synth_stage3 |= has("--synth-stage3");
         o.synth_knob_words |= has("--synth-knob-words");
+        o.synth_arp_range_law |= has("--synth-arp-range-law");
         o.synth_unison_weights |= has("--synth-unison-weights");
         o.synth_fw_env_law |= has("--synth-fw-env-law");
         o.synth_fw_lfo_law |= has("--synth-fw-lfo-law");
@@ -1583,6 +1589,9 @@ impl FirmwareOptions {
         engine.synth_a.knob_words = self.synth_knob_words;
         engine.synth_b.knob_words = self.synth_knob_words;
         engine.synth_c.knob_words = self.synth_knob_words;
+        engine.synth_a.arp_range_law = self.synth_arp_range_law;
+        engine.synth_b.arp_range_law = self.synth_arp_range_law;
+        engine.synth_c.arp_range_law = self.synth_arp_range_law;
         engine.synth_a.knob_laws = self.synth_knob_laws;
         engine.synth_b.knob_laws = self.synth_knob_laws;
         engine.synth_c.knob_laws = self.synth_knob_laws;
@@ -1836,6 +1845,9 @@ impl FirmwareOptions {
         }
         if self.synth_knob_words {
             parts.push("knob-words".into());
+        }
+        if self.synth_arp_range_law {
+            parts.push("arp-range-law".into());
         }
         if self.synth_unison_weights {
             parts.push("unison-weights".into());
