@@ -72,7 +72,7 @@ impl OrganLayer {
         } else {
             12
         };
-        let perc_gain = if self.percussion_soft { 0.06 } else { 0.12 };
+        let perc_gain = self.percussion_level();
         let [b0, b1] = buses;
         let [d0, d1] = &mut dry;
         let two = lanes >= 2;

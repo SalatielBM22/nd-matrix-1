@@ -6,7 +6,7 @@
 //! ring partial `DM 0xB3300 + fold(n - 24)` of the second harmonic voice record and
 //! `DM 0xB44CB = 2 x weight`. The speed and level edits only change the coefficient block
 //! `DM 0xB44B6 ..`. Nothing here is wired into the audio path (the native model keeps its
-//! `ASSUMED` constants, see the research note for the measured differences).
+//! `ASSUMED` constants by default; `percussion_fw_env.rs` is the opt-in firmware law).
 
 /// First and last key with a window word.
 pub(super) const FIRST_KEY: i32 = 24;
@@ -60,7 +60,8 @@ pub(super) fn perc_ring_index(key: i32) -> i32 {
 ///
 /// VERIFIED (run, `tools/arm_organ_perc.py`): enable on, harmonic 0; `fast` is `kB3PercSpeed`,
 /// `soft` is `kB3PercLevel`. Off: `0xB44C0 = 1.0` only (the other words keep the image values).
-/// The meaning of the words (decay pole, level) is `ASSUMED`; only the ratios are measured.
+/// The roles (charge and decay affine maps, level, `0xB44EB` boost) are VERIFIED on the processor,
+/// see `percussion_fw_env.rs` and `b3_bass_fw/perc_env_oracle.rs` (D465).
 pub(super) fn perc_block(enabled: bool, fast: bool, soft: bool) -> Vec<(u32, u32)> {
     if !enabled {
         return vec![(0xB44C0, 0x3F80_0000)];
