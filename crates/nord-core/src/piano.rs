@@ -61,6 +61,7 @@ mod sfz;
 mod sfz_bank;
 mod sfz_cc;
 mod slew_voice;
+mod smp_unit;
 mod soft_pedal;
 mod tail_fade;
 mod timbre_gain_tables;
@@ -845,7 +846,9 @@ pub struct PianoLayer {
     pub firmware_bus_scale: bool,
     /// Scale the sample path by the verified FX receiver path `4 G = 0.7464`
     /// (`downstream::receiver_path_sample_scale`, engine unit read as the DAC fraction, ASSUMED)
-    /// instead of the legacy 0.55; wins over `firmware_bus_scale`. Default `false` (OQ20, D22).
+    /// instead of the legacy 0.55; wins over `firmware_bus_scale`. The scale is per unit of SMP
+    /// voice gain, so every voice also takes the hold gain (`piano/smp_unit.rs`). Default
+    /// `false` (OQ20, D22).
     pub receiver_chain_scale: bool,
     /// Scale the sample path by the SMP ring float, `2.0` per `y / 8192`
     /// (`downstream::SMP_RING_SAMPLE_SCALE`, VERIFIED derivation), so the native level reads like
@@ -1490,6 +1493,7 @@ impl PianoLayer {
             _ => 1.0,
         };
 
+        let smp_gain_unit = self.smp_gain_unit();
         let mut dec_release_sample: Option<f32> = None;
         let key_up_tau = if self.firmware_key_up {
             slew_voice::key_up_decay_tau_s()
@@ -1581,7 +1585,13 @@ impl PianoLayer {
                     self.receiver_chain_scale,
                 )
             };
-            let voice_gain = v.amp * v.env * v.gain * sample_scale;
+            // Exactly 1.0 by default; see `piano/smp_unit.rs`.
+            let unit = smp_unit::voice_gain_factor(
+                smp_gain_unit,
+                v.stroke_idx.is_some(),
+                v.slew.is_active(),
+            );
+            let voice_gain = v.amp * v.env * v.gain * sample_scale * unit;
             let (slew_l, slew_r) = if v.slew.is_active() {
                 if v.releasing {
                     v.slew.release();
