@@ -1807,9 +1807,9 @@ impl FirmwareOptions {
         engine.synth_a.octave_fw_limit = self.synth_octave_limit;
         engine.synth_b.octave_fw_limit = self.synth_octave_limit;
         engine.synth_c.octave_fw_limit = self.synth_octave_limit;
-        engine.synth_a.arp_range_law = self.synth_arp_range_law;
-        engine.synth_b.arp_range_law = self.synth_arp_range_law;
-        engine.synth_c.arp_range_law = self.synth_arp_range_law;
+        engine.synth_a.set_arp_range_law(self.synth_arp_range_law);
+        engine.synth_b.set_arp_range_law(self.synth_arp_range_law);
+        engine.synth_c.set_arp_range_law(self.synth_arp_range_law);
         engine.synth_a.knob_laws = self.synth_knob_laws;
         engine.synth_b.knob_laws = self.synth_knob_laws;
         engine.synth_c.knob_laws = self.synth_knob_laws;

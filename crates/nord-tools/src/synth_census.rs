@@ -79,7 +79,8 @@ mod tests {
         assert_eq!(v.name, "uw");
         assert!(v.opts.synth_unison_weights);
         let d = parse_variant("base=").unwrap();
-        assert_eq!(d.opts, FirmwareOptions::default());
+        // `from_args` resolves the file backed defaults (D1152), `default()` reads no file
+        assert_eq!(d.opts, FirmwareOptions::from_args(&[]).unwrap());
         assert!(parse_variant("noequals").is_err());
         assert!(parse_variant("=--synth-stage3").is_err());
         assert!(parse_variant("x=--synth-unison-gain nope").is_err());
