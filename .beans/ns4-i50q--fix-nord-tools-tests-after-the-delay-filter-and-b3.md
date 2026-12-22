@@ -14,7 +14,7 @@ PR 1152 made the delay feedback filter and, with an OS update file, the B3 wheel
 cargo test -p nord-tools is green with and without the OS update file.
 
 ## Acceptance Criteria
-- [x] FX_SWITCHES no longer lists delay_fb_filter
+- [x] FX_SWITCHES lists no switch that is already on by default (done on main by PR 1208, `no_delay_fb_filter`)
 - [x] synth_census and parity_variants tests compare against the resolved default
 - [x] Passes with and without NS4_WAVE_TABLES
 
@@ -22,5 +22,5 @@ cargo test -p nord-tools is green with and without the OS update file.
 Other switches missing from FX_SWITCHES.
 
 ## Summary of Changes
-- Removed the delay_fb_filter entry and match arm in full_census/same_input.rs.
+- full_census/same_input.rs: PR 1208 fixed the switch list first; its version is kept unchanged.
 - The two tests use FirmwareOptions::from_args(&[]) as the default, so the file backed law matches.
