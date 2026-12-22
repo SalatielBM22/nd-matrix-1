@@ -11,7 +11,7 @@ use crate::load::SLOTS;
 
 impl FirmwareWorld {
     /// Like [`crate::golden::world::World::fingerprint`], with `NS4_LLE_SY_LAYERS`,
-    /// `boot_ports` and `synth_tap` passed explicitly so unit tests do not mutate process-global environment
+    /// `boot_ports`, `synth_tap` and `master_clock` passed explicitly so unit tests do not mutate process-global environment
     /// variables.
     #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn fingerprint_with_flags(
@@ -20,6 +20,7 @@ impl FirmwareWorld {
         sy_layers: bool,
         boot_ports: bool,
         synth_tap: bool,
+        master_clock: bool,
     ) -> u64 {
         let arm = self.images.arm.as_ref();
         let mut parts: Vec<&[u8]> = vec![];
@@ -104,6 +105,10 @@ impl FirmwareWorld {
         if synth_tap {
             // a pin made with the synth voice tap (unity-gain stand-in) is another run
             parts.push(b"synth_tap");
+        }
+        if master_clock {
+            // a fed Master Clock position lets an arpeggiator step: another run
+            parts.push(b"master_clock");
         }
         parts.push(b"boot_log");
         parts.push(self.boot_log.as_deref().unwrap_or(&[]));
@@ -270,13 +275,13 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         let sc = find("sy-key").unwrap();
         assert_ne!(
-            w.fingerprint_with_flags(sc, false, false, false),
-            w.fingerprint_with_flags(sc, true, false, false),
+            w.fingerprint_with_flags(sc, false, false, false, false),
+            w.fingerprint_with_flags(sc, true, false, false, false),
             "a pin made with SY layer B/C routing must not match one made without it"
         );
         assert_ne!(
-            w.fingerprint_with_flags(sc, false, false, false),
-            w.fingerprint_with_flags(sc, false, true, false),
+            w.fingerprint_with_flags(sc, false, false, false, false),
+            w.fingerprint_with_flags(sc, false, true, false, false),
             "a pin made with boot_ports must not match one made without it"
         );
         assert_eq!(
@@ -285,7 +290,8 @@ mod tests {
                 sc,
                 nord_sharc::runner::lle_system::sy_layers_enabled(),
                 false,
-                crate::golden::synth_tap::enabled()
+                crate::golden::synth_tap::enabled(),
+                crate::golden::master_clock::enabled()
             ),
             "FirmwareWorld::fingerprint must stay independent of NS4_LLE_BOOT_PORTS"
         );
@@ -299,13 +305,27 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         let sc = find("pno-key").unwrap();
         assert_ne!(
-            w.fingerprint_with_flags(sc, false, false, false),
-            w.fingerprint_with_flags(sc, false, false, true),
+            w.fingerprint_with_flags(sc, false, false, false, false),
+            w.fingerprint_with_flags(sc, false, false, true, false),
             "a pin made with the synth tap must not match one made without it"
         );
         assert_eq!(
-            w.fingerprint_with_flags(sc, false, false, false),
-            w.fingerprint_with_flags(sc, false, false, false)
+            w.fingerprint_with_flags(sc, false, false, false, false),
+            w.fingerprint_with_flags(sc, false, false, false, false)
+        );
+    }
+
+    #[test]
+    fn the_master_clock_changes_the_fingerprint_only_when_on() {
+        use crate::golden::scenario::find;
+        let dir = fake_dir("mclk");
+        let w = FirmwareWorld::open(&dir).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        let sc = find("pno-key").unwrap();
+        assert_ne!(
+            w.fingerprint_with_flags(sc, false, false, true, false),
+            w.fingerprint_with_flags(sc, false, false, true, true),
+            "a pin made with the Master Clock feed must not match one made without it"
         );
     }
 }

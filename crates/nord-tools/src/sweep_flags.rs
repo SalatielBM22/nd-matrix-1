@@ -1,5 +1,5 @@
 //! Flags and controller messages of `program_sweep` (D166): `--legacy-arp`, `--legacy-morph`,
-//! `--arp-fw-gate`, `--legacy-fx-rate` (D180), `--legacy-lp24` (D325), `--legacy-synth-resonance` (D223), `--no-synth-ladder-law` (D276), `--legacy-synth-ladder-rate` / `--legacy-synth-osc-pre-filter` (D363), `--legacy-mod-fx-laws` (D380), `--pump-clock-law` / `--chorus-ext40` (D365), and the Mod Wheel / Control Pedal / aftertouch values sent before the notes.
+//! `--arp-fw-gate`, `--legacy-fx-rate` (D180), `--legacy-lp24` (D325), `--legacy-synth-resonance` (D223), `--no-synth-ladder-law` (D276), `--legacy-synth-ladder-rate` / `--legacy-synth-osc-pre-filter` (D363), `--legacy-mod-fx-laws` (D380), `--pump-clock-law` / `--chorus-ext40` (D365), `--fx-compressor-response` (D362), and the Mod Wheel / Control Pedal / aftertouch values sent before the notes.
 
 use nord_core::midi::MidiEvent;
 use nord_core::render::TimedEvent;
@@ -116,6 +116,7 @@ pub fn apply_legacy_flags(o: &mut FirmwareOptions, args: &[String]) {
         o.fx.mod_fx_laws = false;
     }
     o.fx.pump_clock_law |= has("--pump-clock-law");
+    o.fx.compressor_response |= has("--fx-compressor-response");
     o.fx.chorus_ext40 |= has("--chorus-ext40");
     // D410: the firmware reverb routines and the `kRvbAmt` laws are the default in both modes; the
     // opt-out restores the engine FDN reverb in both.
@@ -157,15 +158,30 @@ mod tests {
     fn mod_fx_laws_are_the_default_in_both_modes_and_the_legacy_flag_turns_them_off() {
         for mut o in [FirmwareOptions::default(), FirmwareOptions::firmware_all()] {
             apply_legacy_flags(&mut o, &args(&[]));
-            assert!(o.fx.mod_fx_laws && !o.fx.pump_clock_law && !o.fx.chorus_ext40);
+            assert!(
+                o.fx.mod_fx_laws
+                    && !o.fx.pump_clock_law
+                    && !o.fx.chorus_ext40
+                    && !o.fx.compressor_response
+            );
             apply_legacy_flags(&mut o, &args(&["--legacy-mod-fx-laws"]));
             assert!(!o.fx.mod_fx_laws);
             // the old opt-in spelling switches them back on; the other two paths stay opt-in (D365)
             apply_legacy_flags(
                 &mut o,
-                &args(&["--mod-fx-laws", "--pump-clock-law", "--chorus-ext40"]),
+                &args(&[
+                    "--mod-fx-laws",
+                    "--pump-clock-law",
+                    "--chorus-ext40",
+                    "--fx-compressor-response",
+                ]),
             );
-            assert!(o.fx.mod_fx_laws && o.fx.pump_clock_law && o.fx.chorus_ext40);
+            assert!(
+                o.fx.mod_fx_laws
+                    && o.fx.pump_clock_law
+                    && o.fx.chorus_ext40
+                    && o.fx.compressor_response
+            );
         }
         // with `--legacy-fx-ports` (which resets the port set) the opt-out still lands
         let mut o = FirmwareOptions::default();
