@@ -16,7 +16,7 @@ tools/video_ref.py can extract OLED crops and WAV slices from the NS4 preset dem
 Replace ASSUMED FX constants (cabinet voicings, shelf corners, Q) with EMPIRICAL ones from hardware audio.
 
 ## Acceptance Criteria
-- [ ] Map Bank A programs to video timestamps for whole video
+- [x] Map Bank A programs to video timestamps for whole video
 - [ ] Pick programs with strong EQ / amp mode / reverb / delay
 - [ ] Render each via ns4 render-patch and compare 6-band spectrum with video_ref.py compare
 - [ ] Record results in docs/research and update provenance tags

@@ -15,7 +15,7 @@ parent: ns4-4qrk
 
 **Acceptance Criteria**
 - [ ] One hardware clip that separates the flags from the default, or the flags retired as research aids
-- [ ] Table row updated in firmware-flag-audit.md
+- [x] Table row updated in firmware-flag-audit.md
 
 **Out of Scope**: filter law factors (D132).
 

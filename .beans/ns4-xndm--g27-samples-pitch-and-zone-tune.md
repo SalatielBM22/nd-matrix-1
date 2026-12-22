@@ -20,7 +20,7 @@ Why this audibility: The pitch law is plain 12-TET from the zone root; the ARM f
 Make the fast synth engine sound like the firmware on the factory programs that use this parameter, with the LLE (ARM0 + SHARC) as the reference once SY1SY2 and SMP are driven offline (epic `ns4-lle1`).
 
 ## Acceptance Criteria
-- [ ] Spec or firmware fact found and recorded in `docs/research/` with Checked, Sources, Question, Implications, Follow-ups: Source of `[zone + 0x60]` and `[zone + 0x10]` in the sample map; writer of the pitch entry `e` (OQ22, eight hunts without result).
+- [x] Spec or firmware fact found and recorded in `docs/research/` with Checked, Sources, Question, Implications, Follow-ups: Source of `[zone + 0x60]` and `[zone + 0x10]` in the sample map; writer of the pitch entry `e` (OQ22, eight hunts without result).
 - [ ] LLE trace taken (or recorded as not needed): SMP / SY trace of the per-voice step word for 5 keys of one multisample.
 - [ ] Hardware recording compared (or recorded as not available): A sustained sample at A4 against a tuner.
 - [ ] Engine change with a unit test that fails without it and provenance tags (VERIFIED / EMPIRICAL / ASSUMED) on every new constant: Take the step from the traced word (`sinc/step_join.rs`), make the kernel key include Octave Shift.
