@@ -15,6 +15,8 @@ mod loaders;
 mod piano_bridge;
 mod piano_catalog;
 mod poll;
+#[cfg(test)]
+mod poll_sample_mode_tests;
 mod preset_export;
 mod preset_load;
 mod program;
@@ -94,6 +96,9 @@ pub struct BackupLibraryState {
     pub active_tab: BackupTab,
     pub piano_slot_b: bool,
     pub synth_layer_idx: usize,
+    /// A sample picked for Synth B or C switches that layer to Sample mode. The plugin turns it
+    /// off: its one `synth_osc_mode` parameter would switch all three layers.
+    pub switch_bc_mode_on_pick: bool,
     /// Keep the running program when a Pianos / Samples tab sound is loaded (default off: the
     /// load starts from an Init Program, see `init_load`).
     pub merge_into_program: bool,
@@ -164,6 +169,7 @@ impl BackupLibraryState {
             active_tab: BackupTab::Programs,
             piano_slot_b: false,
             synth_layer_idx: 0,
+            switch_bc_mode_on_pick: true,
             merge_into_program: false,
             pending_jobs: 0,
             pending_pick: None,
