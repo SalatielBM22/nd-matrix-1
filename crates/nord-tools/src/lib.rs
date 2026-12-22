@@ -12,6 +12,7 @@ pub mod fx_parity;
 pub mod fx_usage_census;
 pub mod keybed_link;
 pub mod leslie_probe;
+pub mod morph_engine_census;
 pub mod native_events;
 pub mod parity_metrics;
 pub mod parity_variants;
