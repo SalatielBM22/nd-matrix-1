@@ -18,7 +18,7 @@ Heavy presets render faster with unchanged sound.
 - [x] Baseline, thin, fat, `codegen-units = 1` and PGO measured (mean, p99, instructions, build time, size)
 - [x] `ns4 bench` and `render_hash` output identical to the baseline
 - [x] PGO trains on synthetic programs only and reaches CLI, GUI, standalone and plugin (Linux)
-- [ ] Release workflow dry run passes on Linux, Windows and macOS
+- [x] Release workflow dry run passes on Linux, Windows and macOS (run 50997410375)
 - [ ] LLE engine measured with PGO (needs local firmware files)
 
 ## Out of Scope

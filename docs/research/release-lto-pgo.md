@@ -73,6 +73,6 @@ Each `release.yml` build job (Linux x86_64, Windows x86_64 MSVC, macOS arm64) in
 
 ## Follow-ups
 
-- Run the release workflow as a dry run: PGO is verified on Linux only here.
+- Release dry run 50997410375 passed: training and builds succeed on Linux (9 min job), Windows (16 min) and macOS (16 min). That the profile matches symbols in the shipped binaries is checked with `nm` on Linux only.
 - Measure the LLE engine with and without PGO on a machine that has the firmware files.
 - Instruction count of `idle` rose 3 % with PGO; not investigated.
