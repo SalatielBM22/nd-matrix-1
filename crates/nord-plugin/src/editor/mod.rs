@@ -44,6 +44,7 @@ mod modern_coverage_tests;
 #[cfg(test)]
 mod modern_render_tests;
 pub mod notes;
+mod prefs;
 pub mod probe;
 pub mod readback;
 pub mod readback_menu;
@@ -85,6 +86,12 @@ pub fn create_with_meter(
     meter: Arc<nord_gui::audio::AudioMeter>,
 ) -> Option<Box<dyn Editor>> {
     let egui_state = params.editor_state.clone();
+    if let Some(path) = (!cfg!(test))
+        .then(nord_gui::modern_ui::persist::default_prefs_path)
+        .flatten()
+    {
+        prefs::restore_window(&egui_state, &path);
+    }
     // The index holds raw parameter pointers; the state below keeps `params` alive for as long
     // as the editor (and therefore the index) exists.
     // The index also tells the panel which groups a loaded program owns (`program_hold.rs`).

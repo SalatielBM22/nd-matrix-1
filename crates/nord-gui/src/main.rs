@@ -372,7 +372,7 @@ impl eframe::App for Stage4App {
                             }
                         });
                 let prefs = nord_gui::modern_ui::persist::snapshot(&self.modern, audio_dev);
-                let _ = nord_gui::modern_ui::persist::save_to(&prefs_path, &prefs);
+                let _ = nord_gui::modern_ui::shared_prefs::save_app_prefs(&prefs_path, prefs);
             }
         }
         eprintln!("[Audio] {}", self.audio_handle.meter().snapshot().summary());
@@ -387,18 +387,20 @@ impl eframe::App for Stage4App {
                 (vp.inner_rect, vp.outer_rect, vp.minimized.unwrap_or(false))
             });
             if !minimized {
+                let zoom = ctx.zoom_factor();
+                let logical =
+                    |x, y| nord_gui::modern_ui::shared_prefs::window_logical([x, y], zoom);
                 if let Some(r) = inner {
-                    if let Some(sz) = nord_gui::modern_ui::persist::sanitize_window_size(Some([
-                        r.width(),
-                        r.height(),
-                    ])) {
+                    if let Some(sz) = nord_gui::modern_ui::persist::sanitize_window_size(Some(
+                        logical(r.width(), r.height()),
+                    )) {
                         self.modern.window_size = Some(sz);
                     }
                 }
                 if let Some(r) = outer.or(inner) {
-                    if let Some(pos) =
-                        nord_gui::modern_ui::persist::sanitize_window_pos(Some([r.min.x, r.min.y]))
-                    {
+                    if let Some(pos) = nord_gui::modern_ui::persist::sanitize_window_pos(Some(
+                        logical(r.min.x, r.min.y),
+                    )) {
                         self.modern.window_pos = Some(pos);
                     }
                 }

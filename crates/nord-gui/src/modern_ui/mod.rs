@@ -18,6 +18,7 @@ pub mod layer_views;
 pub mod overlays;
 pub mod persist;
 pub mod program_mirror;
+pub mod shared_prefs;
 pub mod shortcuts;
 pub mod state;
 pub mod synth_tabs;

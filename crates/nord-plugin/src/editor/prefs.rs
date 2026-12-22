@@ -1,0 +1,154 @@
+//! What the editor remembers between sessions (issue #767): theme, layout, text size, favorites,
+//! user presets, merged banks and the window size, in the app's `modern_ui.json`. A plugin has
+//! no dependable exit hook, so each change is written once no drag is in progress.
+
+use super::draw::{EditorState, DEFAULT_SIZE};
+use nih_plug::params::persist::PersistentField;
+use nih_plug_egui::egui::Context;
+use nih_plug_egui::EguiState;
+use nord_gui::modern_ui::{persist, shared_prefs};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+/// Gives a new instance the size the user last chose. The host restores a project's own size
+/// after the editor was created, so a saved project still wins.
+pub(super) fn restore_window(egui_state: &Arc<EguiState>, path: &Path) {
+    if egui_state.size() != DEFAULT_SIZE {
+        return;
+    }
+    if let Some((w, h)) = shared_prefs::stored_plugin_window(path) {
+        if let Some(size) = Arc::into_inner(EguiState::from_size(w, h)) {
+            PersistentField::set(egui_state, size);
+        }
+    }
+}
+
+/// Loads the saved preferences into `st` and saves later changes to `path`.
+pub(super) fn restore(st: &mut EditorState, path: PathBuf) {
+    if let Some(prefs) = persist::load_from(&path) {
+        persist::apply(&prefs, &mut st.modern);
+    }
+    // Merged banks only join an open library: alone, one would become the project's library.
+    if st.modern.auto_load_banks && st.library.archive.is_some() {
+        for bank in &st.modern.extra_bank_paths {
+            let bank = Path::new(bank.trim().trim_matches('"'));
+            if bank.is_file() {
+                if let Err(err) = st.library.add_backup_path(bank) {
+                    st.library.error_message = Some(err);
+                }
+            }
+        }
+    }
+    st.saved = persist::snapshot(&st.modern, None);
+    st.prefs_path = Some(path);
+}
+
+/// Saves what changed since the last save. A failed write is retried on a later frame.
+pub(super) fn save(st: &mut EditorState, ctx: &Context, egui_state: &EguiState) {
+    // The size the editor opened with is not a choice of the user: only a later change is.
+    let size = egui_state.size();
+    let opened = *st.window.get_or_insert(size);
+    let Some(path) = &st.prefs_path else {
+        return;
+    };
+    if ctx.input(|i| i.pointer.any_down()) {
+        return;
+    }
+    if size != opened && shared_prefs::store_plugin_window(path, size).is_ok() {
+        st.window = Some(size);
+    }
+    let now = persist::snapshot(&st.modern, None);
+    if now != st.saved && shared_prefs::store_changes(path, &st.saved, &now).is_ok() {
+        st.saved = now;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::editor::notes::note_queue;
+    use nord_gui::modern_ui::state::LayoutMode;
+
+    fn state() -> EditorState {
+        let params = crate::params::Stage4Params::default();
+        let (notes, _rx) = note_queue(8);
+        let (loads, _loads_rx) = crate::loader::load_queue(8);
+        EditorState::with_library(
+            Arc::new(crate::editor::index::ParamIndex::new(&params)),
+            notes,
+            loads,
+            Arc::default(),
+            None,
+        )
+    }
+
+    fn temp(name: &str) -> PathBuf {
+        std::env::temp_dir()
+            .join(format!("ndm1-plugin-{name}-{}", std::process::id()))
+            .join("modern_ui.json")
+    }
+
+    #[test]
+    fn a_reopened_editor_gets_the_saved_preferences() {
+        let path = temp("reopen");
+        let ctx = Context::default();
+        let size = EguiState::from_size(DEFAULT_SIZE.0, DEFAULT_SIZE.1);
+        let mut first = state();
+        restore(&mut first, path.clone());
+        save(&mut first, &ctx, &size);
+        assert!(!path.exists(), "nothing changed, nothing written");
+
+        first.modern.light_mode = true;
+        first.modern.layout = LayoutMode::Stacked;
+        first.modern.toggle_favorite("A:14");
+        save(&mut first, &ctx, &size);
+
+        let mut second = state();
+        restore(&mut second, path.clone());
+        assert!(second.modern.light_mode);
+        assert_eq!(second.modern.layout, LayoutMode::Stacked);
+        assert!(second.modern.is_favorite("A:14"));
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn a_resized_window_is_the_size_of_the_next_instance() {
+        let path = temp("resize");
+        let ctx = Context::default();
+        let mut st = state();
+        restore(&mut st, path.clone());
+        save(&mut st, &ctx, &EguiState::from_size(1280, 820));
+        save(&mut st, &ctx, &EguiState::from_size(1500, 940));
+
+        let fresh = EguiState::from_size(DEFAULT_SIZE.0, DEFAULT_SIZE.1);
+        restore_window(&fresh, &path);
+        assert_eq!(fresh.size(), (1500, 940));
+        let project = EguiState::from_size(900, 700);
+        restore_window(&project, &path);
+        assert_eq!(project.size(), (900, 700), "a project's size is kept");
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn saved_extra_banks_merge_into_an_open_library_only() {
+        let extra = crate::auto_library::support::two_program_backup("prefs-extra");
+        let path = temp("banks");
+        let mut app = state().modern;
+        app.extra_bank_paths = vec![extra.display().to_string()];
+        persist::save_to(&path, &persist::snapshot(&app, None)).unwrap();
+
+        let mut empty = state();
+        restore(&mut empty, path.clone());
+        assert!(empty.library.archive.is_none());
+
+        let primary = crate::auto_library::support::two_program_backup("prefs-primary");
+        let mut open = state();
+        open.library.open_backup_path(&primary).unwrap();
+        restore(&mut open, path.clone());
+        assert_eq!(open.library.bank_paths().len(), 2);
+        for f in [extra, primary] {
+            let _ = std::fs::remove_file(f);
+        }
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+}
