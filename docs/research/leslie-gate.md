@@ -84,7 +84,7 @@ Readings (EMPIRICAL, the oracle exact port, not the hardware):
 
 - **The drum is a Doppler with no usable amplitude line.** At 110 and 220 Hz the frequency swings at the rate of the rotor word `0xB2F25`, by the same delay at both speeds. Section 2 found no AM line for it.
 - **The roles of the two words are as the engine has them:** rotor word to the low band, horn word to the treble. The hand-over of the Doppler is between 220 and 330 Hz.
-- **Horn swing** at 330 to 1,100 Hz, horn fast: 0.30 to 0.42 ms (left lane), against the engine's assumed 0.35 ms (`Normal` mic). It varies with frequency and lane (cabinet paths), so one number cannot replace it.
+- **Horn swing** at 330 to 1,100 Hz, horn fast (left lane): 0.06 to 0.42 ms over the seven sines (0.30 to 0.42 at 330, 550, 660 and 1,100 Hz; 0.06 to 0.18 at 440, 770 and 880 Hz), against the engine's assumed 0.35 ms (`Normal` mic). It varies with frequency and lane (cabinet paths), so one number cannot replace it.
 - The slow rates (0.718 and 0.787 Hz) are not separable in 7 s, so only the mixed rows are read at slow speed.
 
 ## 5. Implications

@@ -93,6 +93,8 @@ pub const FM_WINDOW: usize = 8 * BLOCK;
 
 /// Frequency of `y` minus `carrier` (Hz), one value per [`BLOCK`] frames: quadrature
 /// demodulation under a Hann window of [`FM_WINDOW`] frames, then the phase step between hops.
+/// Recovers a 6.9 Hz delay swing within 2 % up to a 4.4 kHz carrier. A deviation above about
+/// 65 Hz is attenuated (8 kHz with a 0.3 ms swing reads 22 % low).
 pub fn frequency_deviation(y: &[f32], carrier: f64, fs: f64) -> Vec<f64> {
     let window: Vec<f64> = (0..FM_WINDOW)
         .map(|k| 0.5 - 0.5 * (2.0 * PI * k as f64 / FM_WINDOW as f64).cos())
