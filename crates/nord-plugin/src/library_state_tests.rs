@@ -39,19 +39,6 @@ fn saved_project(file: &Path) -> std::collections::BTreeMap<String, String> {
     save(&a)
 }
 
-/// Blocks until the worker's program shows up in the engine (the async path).
-fn until_program(p: &mut NdMatrix1Plugin) -> Option<String> {
-    let end = Instant::now() + Duration::from_secs(10);
-    while Instant::now() < end {
-        block(p);
-        if let Some(n) = program_name(p) {
-            return Some(n);
-        }
-        std::thread::sleep(Duration::from_millis(20));
-    }
-    None
-}
-
 #[test]
 fn a_project_reopens_its_library_without_the_users_setting() {
     let file = two_program_backup("proj-path");
@@ -70,12 +57,13 @@ fn a_project_reopens_its_library_without_the_users_setting() {
 }
 
 #[test]
-fn the_blob_holds_a_path_and_a_hash_and_no_library_bytes() {
+fn the_blob_holds_a_path_a_hash_and_one_program_but_no_archive() {
     let file = two_program_backup("proj-small");
     let blob = saved_project(&file);
     let _ = std::fs::remove_file(&file);
     let text = &blob["library-state"];
-    assert!(text.len() < 400, "{} bytes: {text}", text.len());
+    // One program block (868 bytes as JSON numbers), never the archive or its samples.
+    assert!(text.len() < 4096, "{} bytes: {text}", text.len());
     assert!(text.contains("head_hash") && text.contains("size"));
 }
 
@@ -106,7 +94,11 @@ fn a_missing_library_keeps_the_state_says_so_and_loads_when_it_appears() {
     restore(&b, &blob);
     initialize(&mut b);
     block(&mut b);
-    assert_eq!(program_name(&b), None, "the built-in engine plays");
+    assert_eq!(
+        program_name(&b).as_deref(),
+        Some("First"),
+        "the project carries the program (TD-21)"
+    );
     let msg = b
         .params
         .library_state
@@ -126,10 +118,15 @@ fn a_missing_library_keeps_the_state_says_so_and_loads_when_it_appears() {
     );
 
     write_two_program_backup(&file, "First"); // mounted later
-    let loaded = until_program(&mut b);
+                                              // The program is already in; the worker retries for its sound banks.
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while b.params.library_state.status() != LibraryStatus::Ready {
+        assert!(std::time::Instant::now() < deadline, "banks not retried");
+        block(&mut b);
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
     let _ = std::fs::remove_file(&file);
-    assert_eq!(loaded.as_deref(), Some("First"));
-    assert_eq!(b.params.library_state.status(), LibraryStatus::Ready);
+    assert_eq!(program_name(&b).as_deref(), Some("First"));
 }
 
 #[test]

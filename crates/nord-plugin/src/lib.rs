@@ -53,6 +53,7 @@ pub mod program_params;
 mod reset_ped_pos_tests;
 #[cfg(test)]
 mod reset_tests;
+pub mod saved_sound;
 pub mod settings_params;
 pub mod shared_sounds;
 pub mod spare_engine;
@@ -121,6 +122,8 @@ impl Default for NdMatrix1Plugin {
         // The params sit at their final address inside the `Arc`: build the hold table now.
         let params = Arc::new(Stage4Params::default());
         params.program_hold.bind(&params);
+        // Every queued load is remembered for the project (TD-21).
+        let load_tx = load_tx.recording(params.library_state.clone());
         let telemetry = Arc::new(TelemetryCell::default());
         let engine = new_plugin_engine(44100.0, telemetry.clone());
         Self {
@@ -172,6 +175,10 @@ impl NdMatrix1Plugin {
     /// Puts what was loaded and the host parameters into an engine that has never rendered.
     fn prepare_fresh_engine(&mut self) {
         self.engine_dirty = false;
+        // Settings no program stores (and every parameter, before a load) reach the fresh engine
+        // first; the loaded sound and the host's edits go on top.
+        let (params, engine) = (&self.params, &mut self.engine);
+        params.program_hold.unheld(|| params.sync_to_engine(engine));
         self.loaded.restore(&mut self.engine);
         self.params
             .program_overrides
@@ -254,7 +261,9 @@ impl Plugin for NdMatrix1Plugin {
         // The saved sound library: the wanted program is decoded off-thread, queued, and
         // applied before the first block (the host may render at once).
         let library = self.resolve_library();
-        if self.start_library(library) {
+        if let Some(sound) = self.params.library_state.take_restored_sound() {
+            self.restore_saved_sound(library, &sound);
+        } else if self.start_library(library) {
             auto_library::report(&format!(
                 "initialize: {:?} at {} Hz, loading program {}",
                 buffer_config.process_mode,

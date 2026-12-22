@@ -5,9 +5,10 @@
 
 use super::archive::{
     bank_key, current_stamp, decode_program, index, read_entry, short_name, wanted_sounds, Indexed,
+    Wanted,
 };
 use super::handled::Handled;
-use super::{report, QUEUE_WAIT, WAVE_TABLES_WAIT};
+use super::{report, QUEUE_WAIT, RESTORE_BANKS, WAVE_TABLES_WAIT};
 use crate::library_select::{label, location};
 use crate::library_state::LibraryPersist;
 use crate::loader::{LoadJob, LoadSender, Refused};
@@ -149,6 +150,14 @@ impl Worker {
                 }
             } else if want == 0 {
                 self.unload();
+            } else if want == RESTORE_BANKS {
+                match self.restore_banks() {
+                    Ok(()) => self.note_found(),
+                    Err(e) => {
+                        report(&format!("sounds of the saved project not loaded ({e})"));
+                        self.note_missing();
+                    }
+                }
             }
         }));
         if let Err(payload) = result {
@@ -226,24 +235,73 @@ impl Worker {
         let prog = decode_program(&self.path, &lib.archive, &entry)?;
         let name = prog.name.clone();
         let (pianos, samples) = wanted_sounds(&lib.archive, &prog);
+        let program = LoadJob::Program(Box::new(prog));
+        self.queue_sounds(&lib, Some(program), pianos, samples, true)?;
+        Ok(name)
+    }
 
+    /// The banks of the sound the project saved: the hand-picked entries, else what its program
+    /// and presets name. The program itself is already in (TD-21).
+    fn restore_banks(&mut self) -> Result<(), String> {
+        let Some(sound) = self.state.as_ref().and_then(|s| s.sound()) else {
+            return Ok(());
+        };
+        let lib = self.open()?;
+        let mut pianos: [Wanted; 2] = Default::default();
+        let mut samples: [Wanted; 3] = Default::default();
+        let program = sound.program.as_ref().and_then(|p| p.decode());
+        if let Some(prog) = &program {
+            (pianos, samples) = wanted_sounds(&lib.archive, prog);
+        }
+        for (preset, _) in sound.presets.iter().filter_map(|p| p.decode()) {
+            let refs = preset.resolve_sounds(&lib.archive);
+            for (slot, named) in pianos.iter_mut().zip([refs.piano_a, refs.piano_b]) {
+                *slot = named.or(slot.take());
+            }
+            for (slot, named) in samples
+                .iter_mut()
+                .zip([refs.synth_a, refs.synth_b, refs.synth_c])
+            {
+                *slot = named.or(slot.take());
+            }
+        }
+        for (slot, picked) in pianos.iter_mut().chain(&mut samples).zip(&sound.banks) {
+            *slot = picked.clone().or(slot.take());
+        }
+        // Without a saved program the slot program's banks stay where nothing else names one.
+        self.queue_sounds(&lib, None, pianos, samples, program.is_some())
+    }
+
+    /// Decodes the banks and queues `first`, then them, then the WAVE stage.
+    fn queue_sounds(
+        &mut self,
+        lib: &Indexed,
+        first: Option<LoadJob>,
+        pianos: [Wanted; 2],
+        samples: [Wanted; 3],
+        clear_unnamed: bool,
+    ) -> Result<(), String> {
         let mut jobs: Vec<LoadJob> = Vec::with_capacity(7);
-        jobs.push(LoadJob::Program(Box::new(prog)));
+        jobs.extend(first);
         for (slot_b, want) in [(false, &pianos[0]), (true, &pianos[1])] {
             self.check_open()?;
             let sound = match want {
-                Some(e) => self.piano(&lib, e),
+                Some(e) => self.piano(lib, e),
                 None => None,
             };
-            jobs.push(LoadJob::Piano { slot_b, sound });
+            if clear_unnamed || want.is_some() {
+                jobs.push(LoadJob::Piano { slot_b, sound });
+            }
         }
         for (layer, want) in samples.iter().enumerate() {
             self.check_open()?;
             let sound = match want {
-                Some(e) => self.sample(&lib, e),
+                Some(e) => self.sample(lib, e),
                 None => None,
             };
-            jobs.push(LoadJob::Sample { layer, sound });
+            if clear_unnamed || want.is_some() {
+                jobs.push(LoadJob::Sample { layer, sound });
+            }
         }
         // Keep only what this program uses (the engine holds its own `Arc`s).
         self.pianos
@@ -259,7 +317,7 @@ impl Worker {
         for job in jobs {
             self.push(job)?;
         }
-        Ok(name)
+        Ok(())
     }
 
     fn piano(&mut self, lib: &Indexed, entry: &str) -> Option<Arc<NpnoSound>> {

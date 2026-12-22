@@ -3,6 +3,7 @@
 //! has not touched it (`program_hold.rs`, D218). Moved out of `params.rs` unchanged.
 
 use crate::params::Stage4Params;
+use crate::program_hold::Gate;
 use nord_core::engine::Stage4Engine;
 use nord_core::morph::LayerId;
 use nord_core::organ::{OrganModel, RotarySpeed};
@@ -30,8 +31,8 @@ impl Stage4Params {
     }
 
     /// Scene switch, layer enables of the active scene, and the split points.
-    pub(crate) fn sync_layers_and_splits(&self, engine: &mut Stage4Engine) {
-        engine.scene.scene_2_active = self.layer_scene_ii.value();
+    pub(crate) fn sync_layers_and_splits(&self, engine: &mut Stage4Engine, g: Gate) {
+        g.with(&self.layer_scene_ii, |v| engine.scene.scene_2_active = v);
 
         // Layer mask sync
         let target_mask = if self.layer_scene_ii.value() {
@@ -39,40 +40,50 @@ impl Stage4Params {
         } else {
             &mut engine.scene.scene_1_mask
         };
-        Self::set_mask_bit(target_mask, LayerId::OrganA, self.organ_a_enabled.value());
-        Self::set_mask_bit(target_mask, LayerId::OrganB, self.organ_b_enabled.value());
-        Self::set_mask_bit(target_mask, LayerId::PianoA, self.piano_a_enabled.value());
-        Self::set_mask_bit(target_mask, LayerId::PianoB, self.piano_b_enabled.value());
-        Self::set_mask_bit(target_mask, LayerId::SynthA, self.synth_a_enabled.value());
-        Self::set_mask_bit(target_mask, LayerId::SynthB, self.synth_b_enabled.value());
-        Self::set_mask_bit(target_mask, LayerId::SynthC, self.synth_c_enabled.value());
+        g.with(&self.organ_a_enabled, |v| {
+            Self::set_mask_bit(target_mask, LayerId::OrganA, v)
+        });
+        g.with(&self.organ_b_enabled, |v| {
+            Self::set_mask_bit(target_mask, LayerId::OrganB, v)
+        });
+        g.with(&self.piano_a_enabled, |v| {
+            Self::set_mask_bit(target_mask, LayerId::PianoA, v)
+        });
+        g.with(&self.piano_b_enabled, |v| {
+            Self::set_mask_bit(target_mask, LayerId::PianoB, v)
+        });
+        g.with(&self.synth_a_enabled, |v| {
+            Self::set_mask_bit(target_mask, LayerId::SynthA, v)
+        });
+        g.with(&self.synth_b_enabled, |v| {
+            Self::set_mask_bit(target_mask, LayerId::SynthB, v)
+        });
+        g.with(&self.synth_c_enabled, |v| {
+            Self::set_mask_bit(target_mask, LayerId::SynthC, v)
+        });
 
-        // Split enabled
-        let split_on = self.split_enabled.value();
-        let split_notes = [
-            self.split_1_note.value() as u8,
-            self.split_2_note.value() as u8,
-            self.split_3_note.value() as u8,
-        ];
-        let split_crossfades = [
-            self.split_1_crossfade.value(),
-            self.split_2_crossfade.value(),
-            self.split_3_crossfade.value(),
+        let notes = [&self.split_1_note, &self.split_2_note, &self.split_3_note];
+        let crossfades = [
+            &self.split_1_crossfade,
+            &self.split_2_crossfade,
+            &self.split_3_crossfade,
         ];
         for ((s, note), crossfade) in engine
             .split_router
             .splits
             .iter_mut()
-            .zip(split_notes)
-            .zip(split_crossfades)
+            .zip(notes)
+            .zip(crossfades)
         {
-            s.enabled = split_on;
-            s.midi_note = note;
-            s.crossfade = match crossfade {
-                1 => nord_core::morph::CrossfadeWidth::Small,
-                2 => nord_core::morph::CrossfadeWidth::Large,
-                _ => nord_core::morph::CrossfadeWidth::Off,
-            };
+            g.with(&self.split_enabled, |v| s.enabled = v);
+            g.with(note, |v| s.midi_note = v as u8);
+            g.with(crossfade, |v| {
+                s.crossfade = match v {
+                    1 => nord_core::morph::CrossfadeWidth::Small,
+                    2 => nord_core::morph::CrossfadeWidth::Large,
+                    _ => nord_core::morph::CrossfadeWidth::Off,
+                };
+            });
         }
     }
 
@@ -124,60 +135,67 @@ impl Stage4Params {
     }
 
     /// Organ model, drawbars, percussion and rotary.
-    pub(crate) fn sync_organ(&self, engine: &mut Stage4Engine) {
-        let organ_model = match self.organ_model.value() {
-            1 => OrganModel::Vox,
-            2 => OrganModel::Farfisa,
-            3 => OrganModel::Pipe1,
-            4 => OrganModel::Pipe2,
-            _ => OrganModel::B3,
-        };
-        engine.organ_a.model = organ_model;
-        engine.organ_b.model = organ_model;
+    pub(crate) fn sync_organ(&self, engine: &mut Stage4Engine, g: Gate) {
+        g.with(&self.organ_model, |v| {
+            let model = match v {
+                1 => OrganModel::Vox,
+                2 => OrganModel::Farfisa,
+                3 => OrganModel::Pipe1,
+                4 => OrganModel::Pipe2,
+                _ => OrganModel::B3,
+            };
+            engine.organ_a.model = model;
+            engine.organ_b.model = model;
+        });
 
-        let drawbars = [
-            self.drawbar_1_16.value() as u8,
-            self.drawbar_2_5_1_3.value() as u8,
-            self.drawbar_3_8.value() as u8,
-            self.drawbar_4_4.value() as u8,
-            self.drawbar_5_2_2_3.value() as u8,
-            self.drawbar_6_2.value() as u8,
-            self.drawbar_7_1_3_5.value() as u8,
-            self.drawbar_8_1_1_3.value() as u8,
-            self.drawbar_9_1.value() as u8,
+        let bars_a = [
+            &self.drawbar_1_16,
+            &self.drawbar_2_5_1_3,
+            &self.drawbar_3_8,
+            &self.drawbar_4_4,
+            &self.drawbar_5_2_2_3,
+            &self.drawbar_6_2,
+            &self.drawbar_7_1_3_5,
+            &self.drawbar_8_1_1_3,
+            &self.drawbar_9_1,
         ];
-        engine.organ_a.drawbars = drawbars;
-
-        engine.organ_b.drawbars = [
-            self.drawbar_b_1_16.value() as u8,
-            self.drawbar_b_2_5_1_3.value() as u8,
-            self.drawbar_b_3_8.value() as u8,
-            self.drawbar_b_4_4.value() as u8,
-            self.drawbar_b_5_2_2_3.value() as u8,
-            self.drawbar_b_6_2.value() as u8,
-            self.drawbar_b_7_1_3_5.value() as u8,
-            self.drawbar_b_8_1_1_3.value() as u8,
-            self.drawbar_b_9_1.value() as u8,
+        let bars_b = [
+            &self.drawbar_b_1_16,
+            &self.drawbar_b_2_5_1_3,
+            &self.drawbar_b_3_8,
+            &self.drawbar_b_4_4,
+            &self.drawbar_b_5_2_2_3,
+            &self.drawbar_b_6_2,
+            &self.drawbar_b_7_1_3_5,
+            &self.drawbar_b_8_1_1_3,
+            &self.drawbar_b_9_1,
         ];
+        for (layer, bars) in [(&mut engine.organ_a, bars_a), (&mut engine.organ_b, bars_b)] {
+            for (slot, bar) in layer.drawbars.iter_mut().zip(bars) {
+                g.with(bar, |v| *slot = v as u8);
+            }
+        }
 
-        engine.organ_a.percussion_enabled = self.organ_perc_enable.value();
-        engine.organ_a.percussion_soft = self.organ_perc_soft.value();
-        engine.organ_a.percussion_fast_decay = self.organ_perc_fast.value();
-        engine.organ_a.percussion_third_harmonic = self.organ_perc_third.value();
+        let a = &mut engine.organ_a;
+        g.with(&self.organ_perc_enable, |v| a.percussion_enabled = v);
+        g.with(&self.organ_perc_soft, |v| a.percussion_soft = v);
+        g.with(&self.organ_perc_fast, |v| a.percussion_fast_decay = v);
+        g.with(&self.organ_perc_third, |v| a.percussion_third_harmonic = v);
 
-        let spd = if self.rotary_speed_fast.value() {
-            RotarySpeed::Fast
-        } else {
-            RotarySpeed::Slow
-        };
-        engine.organ_a.rotary_speed = spd;
-        engine.organ_b.rotary_speed = spd;
-        engine.organ_a.rotary_drive = self.rotary_drive.value();
-        engine.organ_b.rotary_drive = self.rotary_drive.value();
+        for organ in [&mut engine.organ_a, &mut engine.organ_b] {
+            g.with(&self.rotary_speed_fast, |v| {
+                organ.rotary_speed = if v {
+                    RotarySpeed::Fast
+                } else {
+                    RotarySpeed::Slow
+                };
+            });
+            g.with(&self.rotary_drive, |v| organ.rotary_drive = v);
+        }
     }
 
     /// Piano category, timbre, Touch (D169), string resonance and pedal noise.
-    pub(crate) fn sync_piano(&self, engine: &mut Stage4Engine) {
+    pub(crate) fn sync_piano(&self, engine: &mut Stage4Engine, g: Gate) {
         let cat = match self.piano_category.value() {
             1 => PianoCategory::Upright,
             2 => PianoCategory::Electric,
@@ -201,18 +219,21 @@ impl Stage4Params {
             _ => VelocityTouch::Medium,
         };
 
-        engine.piano_a.category = cat;
-        engine.piano_b.category = cat;
-        engine.piano_a.timbre = timbre;
-        engine.piano_b.timbre = timbre;
-        if self.program_overrides.touch_overrides() {
-            engine.piano_a.touch = touch;
-            engine.piano_b.touch = touch;
+        for piano in [&mut engine.piano_a, &mut engine.piano_b] {
+            if g.open(&self.piano_category) {
+                piano.category = cat;
+            }
+            if g.open(&self.piano_timbre) {
+                piano.timbre = timbre;
+            }
+            if self.program_overrides.touch_overrides() {
+                piano.touch = touch;
+            }
+            g.with(&self.piano_string_res, |v| {
+                piano.string_resonance_enabled = v
+            });
+            g.with(&self.piano_pedal_noise, |v| piano.pedal_noise_enabled = v);
         }
-        engine.piano_a.string_resonance_enabled = self.piano_string_res.value();
-        engine.piano_b.string_resonance_enabled = self.piano_string_res.value();
-        engine.piano_a.pedal_noise_enabled = self.piano_pedal_noise.value();
-        engine.piano_b.pedal_noise_enabled = self.piano_pedal_noise.value();
     }
 
     /// Oscillator modes. Synth A takes `synth_osc_mode` with the Synth group. B and C take their
@@ -224,9 +245,11 @@ impl Stage4Params {
         shared_runs: bool,
         b_runs: bool,
         c_runs: bool,
+        g: Gate,
     ) {
         let shared = osc_mode(self.synth_osc_mode.value());
-        if shared_runs {
+        let shared_moved = shared_runs && g.open(&self.synth_osc_mode);
+        if shared_moved {
             engine.synth_a.osc_mode = shared;
         }
         for (own, runs, layer) in [
@@ -234,33 +257,26 @@ impl Stage4Params {
             (&self.synth_c_osc_mode, c_runs, &mut engine.synth_c),
         ] {
             match own.value() {
-                0 if shared_runs => layer.osc_mode = shared,
-                v if v > 0 && runs => layer.osc_mode = osc_mode(v - 1),
+                0 if shared_moved => layer.osc_mode = shared,
+                v if v > 0 && runs && g.open(own) => layer.osc_mode = osc_mode(v - 1),
                 _ => {}
             }
         }
     }
 
     /// The shared synth filter and envelope (all three layers).
-    pub(crate) fn sync_synth(&self, engine: &mut Stage4Engine) {
-        let cutoff = self.synth_filter_cutoff.value();
-        let resonance = self.synth_filter_resonance.value();
-        let drive = self.synth_filter_drive.value();
-        let atk = self.synth_attack.value();
-        let dec = self.synth_decay.value();
-        let rel = self.synth_release.value();
-
+    pub(crate) fn sync_synth(&self, engine: &mut Stage4Engine, g: Gate) {
         for s in [
             &mut engine.synth_a,
             &mut engine.synth_b,
             &mut engine.synth_c,
         ] {
-            s.cutoff_hz = cutoff;
-            s.resonance = resonance;
-            s.filter_drive = drive;
-            s.attack_sec = atk;
-            s.decay_sec = dec;
-            s.release_sec = rel;
+            g.with(&self.synth_filter_cutoff, |v| s.cutoff_hz = v);
+            g.with(&self.synth_filter_resonance, |v| s.resonance = v);
+            g.with(&self.synth_filter_drive, |v| s.filter_drive = v);
+            g.with(&self.synth_attack, |v| s.attack_sec = v);
+            g.with(&self.synth_decay, |v| s.decay_sec = v);
+            g.with(&self.synth_release, |v| s.release_sec = v);
         }
     }
 }
@@ -279,11 +295,11 @@ mod tests {
         e.layer_levels[0].base = 0.0;
         e.piano_a.timbre = PianoTimbre::Soft;
         e.split_router.splits[0].midi_note = 0;
-        p.sync_synth(&mut e);
-        p.sync_organ(&mut e);
+        p.sync_synth(&mut e, Gate::OPEN);
+        p.sync_organ(&mut e, Gate::OPEN);
         p.sync_levels(&mut e);
-        p.sync_piano(&mut e);
-        p.sync_layers_and_splits(&mut e);
+        p.sync_piano(&mut e, Gate::OPEN);
+        p.sync_layers_and_splits(&mut e, Gate::OPEN);
         assert_eq!(e.synth_a.cutoff_hz, 2500.0);
         assert_eq!(e.organ_a.drawbars[0], 8);
         assert!((e.layer_levels[0].base - 0.64).abs() < 1e-5);
@@ -299,7 +315,7 @@ mod tests {
         };
         let mut e = Stage4Engine::new(48_000.0);
         e.scene.scene_1_mask = 0xFF;
-        p.sync_layers_and_splits(&mut e);
+        p.sync_layers_and_splits(&mut e, Gate::OPEN);
         assert!(e.scene.scene_2_active);
         assert_eq!(e.scene.scene_1_mask, 0xFF, "scene I is left alone");
     }

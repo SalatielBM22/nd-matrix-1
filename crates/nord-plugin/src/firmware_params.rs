@@ -7,6 +7,7 @@
 //! bit-identically. These are engine behaviour flags, not program data, so the host value is always
 //! written (no program override tracking, see `program_overrides.rs`).
 
+use crate::program_hold::Gate;
 use nih_plug::prelude::*;
 use nord_core::engine::Stage4Engine;
 
@@ -49,19 +50,24 @@ impl Default for FirmwareFlagParams {
 impl FirmwareFlagParams {
     /// Plain field stores; audio-thread safe.
     pub fn sync_to_engine(&self, engine: &mut Stage4Engine) {
-        let (walk, gate) = (self.arp_walk.value(), self.arp_gate.value());
+        self.sync_gated(engine, Gate::OPEN);
+    }
+
+    /// [`Self::sync_to_engine`] writing only what `g` lets the host drive.
+    pub(crate) fn sync_gated(&self, engine: &mut Stage4Engine, g: Gate) {
         for s in [
             &mut engine.synth_a,
             &mut engine.synth_b,
             &mut engine.synth_c,
         ] {
-            s.arp_firmware_walk = walk;
-            s.arp_firmware_gate = gate;
+            g.with(&self.arp_walk, |v| s.arp_firmware_walk = v);
+            g.with(&self.arp_gate, |v| s.arp_firmware_gate = v);
         }
-        engine.firmware_morph = self.morph_law.value();
-        let curves = self.touch_curves.value();
-        engine.piano_a.firmware_touch = curves;
-        engine.piano_b.firmware_touch = curves;
+        g.with(&self.morph_law, |v| engine.firmware_morph = v);
+        g.with(&self.touch_curves, |v| {
+            engine.piano_a.firmware_touch = v;
+            engine.piano_b.firmware_touch = v;
+        });
     }
 }
 

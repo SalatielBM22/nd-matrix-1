@@ -116,6 +116,9 @@ impl BackupLibraryState {
                             audio.send_command(AudioCommand::Piano(PianoEdit::Category(c)));
                         }
                     }
+                    if !from_program {
+                        self.note_picked_bank(usize::from(slot_b), &key);
+                    }
                     if let Some(prev) = self.piano_cache.insert(key, Arc::clone(&sound)) {
                         self.retired_pianos.push(prev);
                     }
@@ -183,6 +186,9 @@ impl BackupLibraryState {
                             panel.synth_decay = l.amp_env.decay;
                             panel.synth_release = l.amp_env.release;
                         }
+                    }
+                    if !from_program {
+                        self.note_picked_bank(2 + layer_idx.min(2), &key);
                     }
                     if let Some(prev) = self.sample_cache.insert(key, Arc::clone(&sound)) {
                         self.retired_samples.push(prev);

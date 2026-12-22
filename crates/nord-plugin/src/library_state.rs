@@ -8,15 +8,21 @@
 //! restored host values as the new baseline). No library bytes are stored: only a path, a size
 //! and a short hash (D20, D128).
 //!
+//! Since TD-21 the project also carries the loaded sound itself (`saved_sound.rs`: the program
+//! and preset blocks of the user's own patch, never samples) and the names of the edited
+//! parameters, so a reopened project plays the same without the library index.
+//!
 //! Threads: the host's main thread serializes and restores ([`PersistentField`]), the editor and
 //! the library worker read and write the path and status under a mutex, and the audio thread only
 //! swaps the two re-arm masks (relaxed atomics, no lock).
 
+use crate::program_hold::MovedHandle;
+use crate::saved_sound::SavedSound;
 use nih_plug::params::persist::PersistentField;
 use serde::{Deserialize, Serialize};
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 /// Bytes hashed from the start of the file for [`Identity::head_hash`]. ASSUMED: the first
@@ -72,6 +78,12 @@ pub struct LibraryRef {
     /// Touch / Mod 2 flags of `ProgramOverrides` armed at save time.
     #[serde(default)]
     pub overrides_armed: u32,
+    /// Ids of the edited parameters. `None` (projects saved before): the whole armed groups.
+    #[serde(default)]
+    pub moved: Option<Vec<String>>,
+    /// The program, presets and sound choices loaded in this instance.
+    #[serde(default)]
+    pub sound: Option<SavedSound>,
 }
 
 /// Where the library stands, for the editor and `plugin.log`.
@@ -114,6 +126,10 @@ pub struct LibraryPersist {
     /// Masks restored from the project, applied once after the first program load.
     pending_hold: AtomicU32,
     pending_overrides: AtomicU32,
+    /// The hold table's moved flags.
+    moved: MovedHandle,
+    /// A restored sound `initialize` has not applied yet.
+    pending_sound: AtomicBool,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -121,7 +137,11 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl LibraryPersist {
-    pub fn new(hold_armed: Arc<AtomicU32>, overrides_armed: Arc<AtomicU32>) -> Self {
+    pub fn new(
+        hold_armed: Arc<AtomicU32>,
+        overrides_armed: Arc<AtomicU32>,
+        moved: MovedHandle,
+    ) -> Self {
         Self {
             data: Mutex::default(),
             status: Mutex::default(),
@@ -129,6 +149,8 @@ impl LibraryPersist {
             overrides_armed,
             pending_hold: AtomicU32::new(0),
             pending_overrides: AtomicU32::new(0),
+            moved,
+            pending_sound: AtomicBool::new(false),
         }
     }
 
@@ -146,6 +168,34 @@ impl LibraryPersist {
         d.version = VERSION;
         d.path = Some(path.display().to_string());
         d.identity = identity.or(d.identity);
+    }
+
+    /// The sound of this instance, as the project saves it.
+    pub fn sound(&self) -> Option<SavedSound> {
+        lock(&self.data).sound.clone()
+    }
+
+    /// Records a load or a sound choice. Never call it from the audio thread.
+    pub fn record(&self, change: impl FnOnce(&mut SavedSound)) {
+        let mut d = lock(&self.data);
+        d.version = VERSION;
+        change(d.sound.get_or_insert_default());
+    }
+
+    /// The restored sound, once: the caller applies it to the engine.
+    pub fn take_restored_sound(&self) -> Option<SavedSound> {
+        if !self.pending_sound.swap(false, Relaxed) {
+            return None;
+        }
+        self.sound().filter(|s| !s.is_empty())
+    }
+
+    /// The masks waiting for the first program load, `(hold, overrides)`, left in place.
+    pub fn pending_rearm(&self) -> (u32, u32) {
+        (
+            self.pending_hold.load(Relaxed),
+            self.pending_overrides.load(Relaxed),
+        )
     }
 
     /// The identity saved with the project.
@@ -175,7 +225,11 @@ impl<'a> PersistentField<'a, LibraryRef> for LibraryPersist {
         if new_value.version > VERSION {
             new_value.hold_armed = 0;
             new_value.overrides_armed = 0;
+            new_value.moved = None;
+            new_value.sound = None;
         }
+        self.moved.restore(new_value.moved.as_deref());
+        self.pending_sound.store(new_value.sound.is_some(), Relaxed);
         self.pending_hold.store(new_value.hold_armed, Relaxed);
         self.pending_overrides
             .store(new_value.overrides_armed, Relaxed);
@@ -192,6 +246,7 @@ impl<'a> PersistentField<'a, LibraryRef> for LibraryPersist {
         v.hold_armed = self.hold_armed.load(Relaxed) | self.pending_hold.load(Relaxed);
         v.overrides_armed =
             self.overrides_armed.load(Relaxed) | self.pending_overrides.load(Relaxed);
+        v.moved = self.moved.moved(self.pending_hold.load(Relaxed) != 0);
         f(&v)
     }
 }
@@ -209,61 +264,8 @@ impl<'a> PersistentField<'a, LibraryRef> for Arc<LibraryPersist> {
     }
 }
 
-/// Which file an instance opens and what to tell the user. Pure over its inputs.
-///
-/// * `env`: `NS4_LIBRARY` / `none` already resolved (`Some(None)` = disabled).
-/// * `project`: the path and identity saved with the project.
-/// * `user`: the library of the user's `config.json`.
-pub fn resolve(
-    env: Option<Option<PathBuf>>,
-    project: Option<(&Path, Option<Identity>)>,
-    user: Option<&Path>,
-) -> (Option<PathBuf>, LibraryStatus) {
-    if let Some(forced) = env {
-        let status = if forced.is_some() {
-            LibraryStatus::Ready
-        } else {
-            LibraryStatus::NoLibrary
-        };
-        return (forced, status);
-    }
-    // A damaged blob can hold an empty path: it names nothing, so the user's library applies.
-    let project = project.filter(|(p, _)| !p.as_os_str().is_empty());
-    let Some((saved, identity)) = project else {
-        return (
-            user.map(Path::to_path_buf),
-            user.map_or(LibraryStatus::NoLibrary, |_| LibraryStatus::Ready),
-        );
-    };
-    if saved.is_file() {
-        let changed = identity.is_some_and(|i| Identity::of(saved) != Some(i));
-        let status = if changed {
-            LibraryStatus::Changed
-        } else {
-            LibraryStatus::Ready
-        };
-        return (Some(saved.to_path_buf()), status);
-    }
-    // The saved path is gone (another volume name, an unmounted disk). The user's own library
-    // stands in only when it is the same file, never another library's A:11.
-    if let Some(u) = user.filter(|u| u.is_file()) {
-        let same_name = u.file_name() == saved.file_name();
-        let same_file = identity.map(|i| Identity::of(u) == Some(i));
-        let from = || saved.display().to_string();
-        match (same_file, same_name) {
-            (Some(true), _) | (None, true) => {
-                return (Some(u.to_path_buf()), LibraryStatus::Relocated(from()));
-            }
-            // The same name with other content: the user's file stands in, flagged as changed.
-            (Some(false), true) => return (Some(u.to_path_buf()), LibraryStatus::Changed),
-            _ => {}
-        }
-    }
-    (
-        Some(saved.to_path_buf()),
-        LibraryStatus::Missing(saved.display().to_string()),
-    )
-}
+mod resolve;
+pub use resolve::resolve;
 
 #[cfg(test)]
 mod tests {
@@ -271,7 +273,7 @@ mod tests {
     use crate::auto_library::support::two_program_backup;
 
     fn persist() -> LibraryPersist {
-        LibraryPersist::new(Arc::default(), Arc::default())
+        LibraryPersist::new(Arc::default(), Arc::default(), Default::default())
     }
 
     fn json(p: &LibraryPersist) -> String {
@@ -320,56 +322,6 @@ mod tests {
     }
 
     #[test]
-    fn a_found_file_is_ready_and_a_replaced_one_is_reported_changed() {
-        let f = two_program_backup("res-found");
-        let id = Identity::of(&f);
-        let (p, s) = resolve(None, Some((&f, id)), None);
-        assert_eq!((p.as_deref(), s), (Some(f.as_path()), LibraryStatus::Ready));
-        std::fs::write(&f, b"another library").unwrap();
-        let (_, s) = resolve(None, Some((&f, id)), None);
-        let _ = std::fs::remove_file(&f);
-        assert_eq!(s, LibraryStatus::Changed);
-    }
-
-    #[test]
-    fn a_missing_path_keeps_the_path_and_says_so() {
-        let gone = Path::new("/Volumes/Nord/Factory.ns4b");
-        let (p, s) = resolve(None, Some((gone, None)), None);
-        assert_eq!(p.as_deref(), Some(gone), "the worker keeps retrying it");
-        assert_eq!(s, LibraryStatus::Missing(gone.display().to_string()));
-        assert!(s
-            .message()
-            .unwrap()
-            .starts_with("library not found: /Volumes/Nord/Factory.ns4b"));
-    }
-
-    #[test]
-    fn the_same_file_at_the_users_library_stands_in_for_a_moved_volume() {
-        let f = two_program_backup("res-moved");
-        let name = f.file_name().unwrap().to_owned();
-        let gone = Path::new("/Volumes/Old").join(&name);
-        let (p, s) = resolve(None, Some((&gone, None)), Some(&f));
-        assert_eq!(p.as_deref(), Some(f.as_path()));
-        assert_eq!(s, LibraryStatus::Relocated(gone.display().to_string()));
-        // Another file name with another identity is never substituted.
-        let other = Path::new("/Volumes/Old/Other.ns4b");
-        let (p, s) = resolve(
-            None,
-            Some((
-                other,
-                Some(Identity {
-                    size: 1,
-                    head_hash: 2,
-                }),
-            )),
-            Some(&f),
-        );
-        let _ = std::fs::remove_file(&f);
-        assert_eq!(p.as_deref(), Some(other));
-        assert!(matches!(s, LibraryStatus::Missing(_)));
-    }
-
-    #[test]
     fn masks_restored_but_not_yet_applied_are_saved_again() {
         let a = persist();
         a.set(LibraryRef {
@@ -399,41 +351,5 @@ mod tests {
         assert_eq!(a.path(), Some(PathBuf::from("/a.ns4b")));
         assert_eq!(a.take_rearm(), (0, 0));
         assert_eq!(a.map(|v| v.hold_armed), 0);
-    }
-
-    #[test]
-    fn the_same_name_with_other_content_is_changed_and_an_empty_path_is_ignored() {
-        let f = two_program_backup("res-samename");
-        let gone = Path::new("/Volumes/Old").join(f.file_name().unwrap());
-        let other = Some(Identity {
-            size: 1,
-            head_hash: 2,
-        });
-        let (p, s) = resolve(None, Some((&gone, other)), Some(&f));
-        assert_eq!(
-            (p.as_deref(), s),
-            (Some(f.as_path()), LibraryStatus::Changed)
-        );
-        let (p, s) = resolve(None, Some((Path::new(""), None)), Some(&f));
-        let _ = std::fs::remove_file(&f);
-        assert_eq!((p.as_deref(), s), (Some(f.as_path()), LibraryStatus::Ready));
-    }
-
-    #[test]
-    fn nothing_saved_follows_the_users_library_and_the_environment_wins() {
-        let user = Path::new("/u/lib.ns4b");
-        assert_eq!(resolve(None, None, Some(user)).0.as_deref(), Some(user));
-        assert_eq!(resolve(None, None, None), (None, LibraryStatus::NoLibrary));
-        let env = Some(Some(PathBuf::from("/e.ns4b")));
-        let proj = Some((Path::new("/p.ns4b"), None));
-        assert_eq!(
-            resolve(env, proj, Some(user)).0,
-            Some(PathBuf::from("/e.ns4b"))
-        );
-        assert_eq!(
-            resolve(Some(None), proj, Some(user)).0,
-            None,
-            "NS4_LIBRARY=none"
-        );
     }
 }

@@ -1,0 +1,234 @@
+//! TD-21 end to end through the public plugin surface: a loaded program is saved with the host
+//! project, a reopened project plays it, and a touched control changes only its own value.
+
+use nih_plug::prelude::*;
+use nord_core::cbin::{CbinFile, OrganPresetDecoded, ProgramDecoded, SectionPreset};
+use nord_plugin::loader::LoadJob;
+use nord_plugin::NdMatrix1Plugin;
+use std::collections::{BTreeMap, VecDeque};
+use std::mem::MaybeUninit;
+use std::sync::Arc;
+
+struct Init;
+impl InitContext<NdMatrix1Plugin> for Init {
+    fn plugin_api(&self) -> PluginApi {
+        PluginApi::Clap
+    }
+    fn execute(&self, _task: ()) {}
+    fn set_latency_samples(&self, _samples: u32) {}
+    fn set_current_voice_capacity(&self, _capacity: u32) {}
+}
+
+struct Ctx {
+    transport: Transport,
+    events: VecDeque<NoteEvent<()>>,
+}
+
+impl ProcessContext<NdMatrix1Plugin> for Ctx {
+    fn plugin_api(&self) -> PluginApi {
+        PluginApi::Clap
+    }
+    fn execute_background(&self, _task: ()) {}
+    fn execute_gui(&self, _task: ()) {}
+    fn transport(&self) -> &Transport {
+        &self.transport
+    }
+    fn next_event(&mut self) -> Option<NoteEvent<()>> {
+        self.events.pop_front()
+    }
+    fn send_event(&mut self, _event: NoteEvent<()>) {}
+    fn set_latency_samples(&self, _samples: u32) {}
+    fn set_current_voice_capacity(&self, _capacity: u32) {}
+}
+
+fn new_ctx() -> Ctx {
+    // SAFETY: `Transport` is plain data; all-zero is a valid value.
+    let mut transport: Transport = unsafe { MaybeUninit::zeroed().assume_init() };
+    transport.sample_rate = 48_000.0;
+    transport.tempo = Some(120.0);
+    Ctx {
+        transport,
+        events: VecDeque::new(),
+    }
+}
+
+fn config() -> BufferConfig {
+    BufferConfig {
+        sample_rate: 48_000.0,
+        min_buffer_size: None,
+        max_buffer_size: 256,
+        process_mode: ProcessMode::Realtime,
+    }
+}
+
+fn activate() -> NdMatrix1Plugin {
+    let mut plugin = NdMatrix1Plugin::default();
+    let layout = &NdMatrix1Plugin::AUDIO_IO_LAYOUTS[0];
+    plugin.library_source = nord_plugin::auto_library::LibrarySource::None;
+    assert!(plugin.initialize(layout, &config(), &mut Init));
+    plugin
+}
+
+/// One 256-frame `process()` block; returns the summed absolute output.
+fn process(plugin: &mut NdMatrix1Plugin, ctx: &mut Ctx) -> f32 {
+    let (mut l, mut r) = (vec![0.0f32; 256], vec![0.0f32; 256]);
+    let mut buffer = Buffer::default();
+    // SAFETY: the slices outlive `buffer` and are exactly 256 frames long.
+    unsafe {
+        buffer.set_slices(256, |o| *o = vec![&mut l[..], &mut r[..]]);
+    }
+    let mut aux = AuxiliaryBuffers {
+        inputs: &mut [],
+        outputs: &mut [],
+    };
+    plugin.process(&mut buffer, &mut aux, ctx);
+    l.iter().chain(r.iter()).map(|s| s.abs()).sum()
+}
+
+fn program() -> Box<ProgramDecoded> {
+    let mut prog = ProgramDecoded {
+        name: "Mine".into(),
+        ..Default::default()
+    };
+    prog.organ.layer_a_enabled = true;
+    prog.organ.layer_a_level = 0.3;
+    prog.organ.drawbars_a = [1, 2, 3, 4, 5, 6, 7, 8, 0];
+    prog.global.synth_sustain = [false, true, false];
+    // Through a file, as the library and the editor open programs.
+    let bytes = prog.to_cbin_file(0, 0).unwrap().to_bytes();
+    let mut filed = CbinFile::parse(&bytes).unwrap().decode_program().unwrap();
+    filed.global.synth_sustain = prog.global.synth_sustain;
+    Box::new(filed)
+}
+
+/// A load the way the editor or the library worker sends one, then one block.
+fn load(plugin: &mut NdMatrix1Plugin, job: LoadJob) {
+    plugin.load_tx.push(job).unwrap();
+    process(plugin, &mut new_ctx());
+}
+
+fn save(plugin: &NdMatrix1Plugin) -> BTreeMap<String, String> {
+    plugin.params.serialize_fields()
+}
+
+/// A new instance restored from `blob`, with the host values `edit` sets, then activated.
+fn reopen(
+    blob: &BTreeMap<String, String>,
+    edit: impl FnOnce(&mut NdMatrix1Plugin),
+) -> NdMatrix1Plugin {
+    let mut plugin = NdMatrix1Plugin::default();
+    plugin.library_source = nord_plugin::auto_library::LibrarySource::None;
+    edit(&mut plugin);
+    plugin.params.deserialize_fields(blob);
+    let layout = &NdMatrix1Plugin::AUDIO_IO_LAYOUTS[0];
+    assert!(plugin.initialize(layout, &config(), &mut Init));
+    plugin
+}
+
+fn play(plugin: &mut NdMatrix1Plugin) -> f32 {
+    let mut ctx = new_ctx();
+    ctx.events.push_back(NoteEvent::NoteOn {
+        timing: 0,
+        voice_id: None,
+        channel: 0,
+        note: 60,
+        velocity: 0.8,
+    });
+    (0..8).map(|_| process(plugin, &mut ctx)).sum()
+}
+
+/// The host moves Organ A's 8' drawbar to 1.
+fn pull_drawbar(plugin: &mut NdMatrix1Plugin) {
+    let p = Arc::get_mut(&mut plugin.params).expect("no other owner of the params");
+    p.drawbar_3_8 = IntParam::new("8'", 1, IntRange::Linear { min: 0, max: 8 });
+}
+
+/// The recording load queue holds the params; `set_param`-style edits need them alone.
+fn own_params(plugin: &mut NdMatrix1Plugin) {
+    let (tx, rx) = nord_plugin::loader::load_queue(8);
+    plugin.load_tx = tx;
+    plugin.load_rx = rx;
+}
+
+#[test]
+fn a_reopened_project_plays_the_loaded_program() {
+    let mut a = activate();
+    load(&mut a, LoadJob::Program(program()));
+    let mut b = reopen(&save(&a), |_| {});
+    assert_eq!(b.engine.organ_a.drawbars, [1, 2, 3, 4, 5, 6, 7, 8, 0]);
+    assert_eq!(b.engine.layer_levels[0].base, a.engine.layer_levels[0].base);
+    assert_eq!(b.engine.pedals.sustped, a.engine.pedals.sustped);
+    let template = ProgramDecoded::default();
+    assert_eq!(
+        b.engine.export_program(&template),
+        a.engine.export_program(&template)
+    );
+    assert!(play(&mut b) > 0.0);
+    // Saving again keeps it, and a host reset does not drop it.
+    let again = reopen(&save(&b), |_| {});
+    assert_eq!(again.engine.organ_a.drawbars, b.engine.organ_a.drawbars);
+    b.reset();
+    assert_eq!(b.engine.organ_a.drawbars, [1, 2, 3, 4, 5, 6, 7, 8, 0]);
+}
+
+#[test]
+fn a_touched_drawbar_changes_that_bar_only_and_is_still_so_after_reopening() {
+    let mut a = activate();
+    load(&mut a, LoadJob::Program(program()));
+    own_params(&mut a);
+    pull_drawbar(&mut a);
+    process(&mut a, &mut new_ctx());
+    let expected = [1, 2, 1, 4, 5, 6, 7, 8, 0];
+    assert_eq!(a.engine.organ_a.drawbars, expected);
+}
+
+#[test]
+fn an_edit_saved_with_the_project_wins_again_and_nothing_else_does() {
+    let mut a = activate();
+    load(&mut a, LoadJob::Program(program()));
+    let mut blob = save(&a);
+    // The same state with the edit the hold would have recorded.
+    let state = blob.get_mut("library-state").expect("saved");
+    let mut json: serde_json::Value = serde_json::from_str(state).unwrap();
+    json["hold_armed"] = (1u32 << 2).into(); // Group::Organ
+    json["moved"] = serde_json::json!(["drawbar_3_8"]);
+    *state = json.to_string();
+    let b = reopen(&blob, pull_drawbar);
+    assert_eq!(b.engine.organ_a.drawbars, [1, 2, 1, 4, 5, 6, 7, 8, 0]);
+    assert!(save(&b)["library-state"].contains("drawbar_3_8"));
+}
+
+#[test]
+fn a_preset_load_is_saved_on_top_of_the_program() {
+    let mut a = activate();
+    load(&mut a, LoadJob::Program(program()));
+    let mut organ = OrganPresetDecoded::default();
+    organ.drawbars_a = [0, 0, 8, 8, 0, 0, 3, 0, 0];
+    load(
+        &mut a,
+        LoadJob::Preset {
+            preset: Box::new(SectionPreset::Organ(Box::new(organ))),
+            single: None,
+        },
+    );
+    let b = reopen(&save(&a), |_| {});
+    assert_eq!(b.engine.organ_a.drawbars, [0, 0, 8, 8, 0, 0, 3, 0, 0]);
+    assert_eq!(b.engine.pedals.sustped, a.engine.pedals.sustped);
+}
+
+#[test]
+fn a_project_without_a_saved_sound_loads_as_before() {
+    let a = activate();
+    let mut blob = save(&a);
+    blob.insert(
+        "library-state".into(),
+        r#"{"version":1,"hold_armed":0}"#.into(),
+    );
+    let b = reopen(&blob, |_| {});
+    let fresh = activate();
+    let template = ProgramDecoded::default();
+    assert_eq!(
+        b.engine.export_program(&template),
+        fresh.engine.export_program(&template)
+    );
+}

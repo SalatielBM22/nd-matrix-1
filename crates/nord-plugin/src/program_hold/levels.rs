@@ -32,14 +32,18 @@ impl ProgramHold {
         self.master_seen.store(plain.to_bits(), Relaxed);
     }
 
-    /// The panel shows the program's value of `id`: its group is held and, for a level, that very
-    /// parameter has not moved.
+    /// The panel shows the program's value of `id`: its group is held and that very parameter
+    /// has not moved.
     pub fn owned_by_program_param(&self, id: &str, group: Group) -> bool {
-        let bit = super::level_bit(id);
-        if bit == 0 || group != Group::Levels {
-            return self.owned_by_program(group);
+        let entry = self
+            .moved
+            .table
+            .get()
+            .and_then(|t| t.iter().find(|e| e.id == id));
+        match entry {
+            Some(e) => !self.drives(e.ptr),
+            None => self.owned_by_program(group),
         }
-        self.held.load(Relaxed) & group.bit() != 0 && self.moved_levels.load(Relaxed) & bit == 0
     }
 
     /// A load of the group: nothing moved yet, the master baseline is its current value.
@@ -57,7 +61,7 @@ impl ProgramHold {
     /// every level whose host value differs from its default as moved, so the restored edits win
     /// and the untouched levels keep the program's values.
     pub(super) fn arm_restored_levels(&self) {
-        let Some(table) = self.table.get() else {
+        let Some(table) = self.moved.table.get() else {
             return;
         };
         let mut moved = self.moved_levels.load(Relaxed);
@@ -139,6 +143,7 @@ mod tests {
         let h = &p.program_hold;
         h.hold(Group::PROGRAM);
         let default = h
+            .moved
             .table
             .get()
             .unwrap()

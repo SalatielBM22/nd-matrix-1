@@ -26,7 +26,7 @@ This document tracks deliberate trade-offs, structural compromises, temporary wo
 | **TD-18** | `crates/nord-core/src/fx/` (`modulation.rs`, `fw_mod2*.rs`, `fw_vibe_stage.rs`) | Low | The firmware Mod 2 (default since D163) has a fixed 4 frame (83 us) latency, and costs 0.05 to 0.17 ms per active chain and block | Phase 7b.4 | Partly resolved |
 | **TD-19** | `crates/nord-gui/src/panel` (`organ_strip.rs`, `bay_synth/strip.rs`) | Low | Organ and Synth SOLO (ON held) only flip a panel flag and its LED; no engine command. Piano SOLO works (scene mask) | Phase 6b | Open |
 | **TD-20** | `crates/nord-gui/src/panel/ui_state/fx` | Low | `StateEcho` / `ChainUi` do not mirror `mod2_variation` (and the firmware Mod 2 words), so after a program load the Mod 2 VAR legend shows off and the first Shift+click on the type selector writes `true`/`false` from a stale view | Phase 6b | Open |
-| **TD-21** | `crates/nord-plugin/` (`program_overrides.rs`, `lib.rs`, `editor/readback.rs`) | Medium | Loader and per-group hold exist (D218); the loaded program is not mirrored into host parameters or persisted, and a touched group collapses to host values | Phase 7 | Partly resolved |
+| **TD-21** | `crates/nord-plugin/` (`program_hold/`, `saved_sound.rs`, `editor/`) | Low | Loaded values are not pushed into host parameters (automation lanes show host values); DAW load and reopen not verified by hand | Phase 7 | Partly resolved |
 | **TD-22** | `crates/nord-arm` (`cpu/predecode.rs` 440 lines, `mem.rs` 453, `machine/fastrun.rs` 415), `crates/nord-tools/src/bin/arm_lle_bench.rs` (437, was 453 before the shared helpers moved to `arm_bench.rs`) | Low | Four files are over the 400-line rule ([code-structure](../.agents/rules/code-structure.md)); most of the excess is unit tests and the benchmark's report code | `ns4-lle3` (split with the next change to these files) | Open |
 | **TD-23** | `crates/nord-gui/src/main.rs` (1 029 lines), `crates/nord-plugin/src/editor/draw.rs` (731), `crates/nord-plugin/src/lib.rs` (507), `loader.rs` (421), `crates/nord-core/src/cbin/backup.rs` (about 665, of which about 200 are the in-file tests with the synthetic zip builder) | Low | Five plugin / app / core files are over the 400-line rule | next change that touches them | Open |
 | **TD-24** | `crates/nord-tools/src/bin/fast_vs_exact.rs` (554 lines) | Low | Over the 400-line rule ([code-structure](../.agents/rules/code-structure.md)); about 150 lines are unit tests, the rest is the comparison, the report text and the argument parser in one binary | `ns4-lle3` (split with the next change to this tool) | Open |
@@ -179,12 +179,13 @@ This document tracks deliberate trade-offs, structural compromises, temporary wo
 
 ---
 
-### TD-21: A Loaded Program Is Not Mirrored Into Host Parameters and Is Not Persisted
+### TD-21: A Loaded Program Is Not Mirrored Into Host Parameters
 
-- **Description:** D218 adds the load path (top bar, queue to the audio thread, per-group hold). Remaining gaps: (a) touching one host parameter of a group collapses that whole group to host values; (b) the editor panel and host automation lanes still show host values, not the loaded program (the panel shows the global Touch, not the per-layer one); (c) the loaded program is not stored in project state, so a reloaded project plays from host parameters only; (d) `LoadPreset` is unmapped; (e) an OS update file applies once per process; (f) loading in Reaper and Bitwig is not verified by hand (FL Studio is, see `HOST_COMPATIBILITY.md` 7.9).
-- **Impact:** After touching a control the program's other values in that group go away; reopening a project loses the program until it is loaded again.
-- **Remediation Plan:** (1) push program values into the host parameters on load (`begin_set/set/end_set` from the GUI thread) so panel, automation and persistence agree and the hold can go; (2) persist the loaded program path or bytes in `Stage4Params`; (3) map `LoadPreset`; (4) hand-test in FL Studio, Reaper and Ableton and record it in `docs/HOST_COMPATIBILITY.md`.
-- **Status:** Partly resolved by D218 (loader and hold). (c) is resolved for programs of the saved sound library: `library_program` is a host parameter and the library worker (`auto_library.rs`) reloads it with the project; a program opened by hand in the editor is still not persisted. The other items are Open.
+- **Resolved:** the loaded program, presets and hand-picked banks are saved with the DAW project, and a touched control changes only its own value (`docs/specs/daw-plugin.md`, "Loading (D218)"). `LoadPreset` is mapped.
+- **Open:** (a) loaded values are not pushed into host parameters, so automation lanes and generic host views show host values (shared parameters cannot hold per-layer program values, see the spec); (b) an OS update file applies once per process; (c) a Preset Library load forgets the edits armed before it in the groups it holds; (d) save and reopen is verified headlessly only, in no DAW (loading in FL Studio was checked before this change, `HOST_COMPATIBILITY.md` 7.9).
+- **Impact:** the sound is kept; the host's own parameter display can differ from the panel.
+- **Remediation Plan:** (1) per-layer host parameters for the shared synth and organ controls, then push loaded values into them; (2) save and reopen by hand in FL Studio, Reaper and Ableton and record it in `docs/HOST_COMPATIBILITY.md`.
+- **Status:** Partly resolved.
 
 ### TD-22: Four ARM0 files are over the 400-line rule
 

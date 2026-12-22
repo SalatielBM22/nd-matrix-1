@@ -119,6 +119,9 @@ pub struct BackupLibraryState {
     /// Flat location of the program entry loaded last from the primary backup, until the host
     /// plugin takes it (`take_loaded_slot`): the plugin saves it as its `library_program`.
     loaded_slot: Option<u16>,
+    /// Entries of the banks picked by hand (Piano A / B, Synth A / B / C), until the host plugin
+    /// takes them (`take_picked_banks`): the plugin saves them with the project.
+    picked_banks: [Option<String>; 5],
     /// The same for the Preset Library: `(section, flat location, entry path)`.
     preset_slots: Vec<(PresetSection, u16, String)>,
     /// Banks merged after the primary one (`banks.rs`).
@@ -179,6 +182,7 @@ impl BackupLibraryState {
             export_path: String::new(),
             program_slots: Vec::new(),
             loaded_slot: None,
+            picked_banks: Default::default(),
             preset_slots: Vec::new(),
             extra_banks: Vec::new(),
             origin: HashMap::new(),
