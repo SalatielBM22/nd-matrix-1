@@ -128,3 +128,22 @@ fn a_synth_preset_loaded_after_a_pick_wins_in_the_modern_view() {
         [SynthOscMode::Analog; 2]
     );
 }
+
+#[test]
+fn with_the_switch_off_a_b_or_c_pick_leaves_engine_and_views_alone() {
+    for layer in [1, 2] {
+        let mut lib = BackupLibraryState::new();
+        lib.switch_bc_mode_on_pick = false;
+        let mut panel = Stage4PanelState::default();
+        let mut modern = ModernUiState::new(false);
+        let cmds = pick(&mut lib, &mut panel, layer, false);
+        assert!(!cmds.iter().any(|c| matches!(c, AudioCommand::Synth(_))));
+        assert_eq!(engine_modes(cmds), [SynthOscMode::Analog; 3]);
+        modern.sync_program(&mut panel);
+        assert_eq!(modern.synth_view[layer - 1].osc_mode, SynthOscMode::Analog);
+        assert_eq!(
+            panel.synth_ui.layers[layer].osc_mode(),
+            SynthOscMode::Analog
+        );
+    }
+}

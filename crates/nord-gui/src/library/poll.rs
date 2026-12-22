@@ -211,13 +211,15 @@ impl BackupLibraryState {
                                 panel.synth_c_active = true;
                                 audio.send_command(AudioCommand::SetLayerActive(6, true));
                             }
-                            // The pick switches this layer to Sample mode, as for layer A.
-                            panel.synth_ui.layers[layer].sample_mode = true;
-                            panel.synth_sample_picks[layer - 1] = true;
-                            audio.send_command(AudioCommand::Synth(SynthEdit::Param(
-                                SynthTarget::Layer(layer as u8),
-                                SynthParam::OscMode(SynthOscMode::Sample),
-                            )));
+                            if self.switch_bc_mode_on_pick {
+                                // The pick switches this layer to Sample mode, as for layer A.
+                                panel.synth_ui.layers[layer].sample_mode = true;
+                                panel.synth_sample_picks[layer - 1] = true;
+                                audio.send_command(AudioCommand::Synth(SynthEdit::Param(
+                                    SynthTarget::Layer(layer as u8),
+                                    SynthParam::OscMode(SynthOscMode::Sample),
+                                )));
+                            }
                         }
                     }
                     let slot_lbl = ["Synth A", "Synth B", "Synth C"][layer_idx.min(2)];

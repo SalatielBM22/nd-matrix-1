@@ -245,10 +245,11 @@ mod tests {
         assert_eq!(sink.writer.writes.len(), 1);
     }
 
-    /// A sample picked for Synth B or C sends a per-layer mode edit (`library/poll.rs`). The
-    /// host has one mode for the three layers, so it must reach that parameter, not be dropped.
+    /// The OSC selector with Synth B or C focused sends a per-layer mode edit. The host has one
+    /// mode for the three layers, so it reaches that parameter (a sample pick sends none here,
+    /// `plugin_library`).
     #[test]
-    fn a_synth_b_or_c_sample_mode_edit_writes_the_shared_osc_mode() {
+    fn a_synth_b_or_c_mode_selector_edit_writes_the_shared_osc_mode() {
         use nord_core::synth::SynthOscMode;
         use nord_gui::audio::{SynthEdit, SynthParam, SynthTarget};
         let (tx, _rx) = note_queue(8);
