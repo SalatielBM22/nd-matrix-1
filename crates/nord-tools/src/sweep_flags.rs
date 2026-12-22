@@ -40,6 +40,9 @@ pub fn apply_legacy_flags(o: &mut FirmwareOptions, args: &[String]) {
     if has("--synth-fixed-osc-ctrl") {
         o.synth_fixed_osc_ctrl = true;
     }
+    if has("--synth-octave-limit") {
+        o.synth_octave_limit = true;
+    }
     if has("--synth-knob-words") {
         o.synth_knob_words = true;
     }
@@ -378,5 +381,14 @@ mod tests {
         assert!(!o.synth_arp_range_law);
         apply_legacy_flags(&mut o, &["--synth-arp-range-law".to_string()]);
         assert!(o.synth_arp_range_law);
+    }
+
+    #[test]
+    fn the_octave_limit_flag_is_opt_in() {
+        let mut o = FirmwareOptions::default();
+        apply_legacy_flags(&mut o, &[]);
+        assert!(!o.synth_octave_limit);
+        apply_legacy_flags(&mut o, &["--synth-octave-limit".to_string()]);
+        assert!(o.synth_octave_limit);
     }
 }

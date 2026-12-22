@@ -21,6 +21,7 @@ mod piano_preset_layout;
 pub mod piano_sample;
 pub mod presets;
 pub mod program_file;
+mod program_transpose;
 pub mod sample;
 pub mod sample_style;
 pub mod section_preset;
