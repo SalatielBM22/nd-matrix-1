@@ -445,6 +445,8 @@ pub struct LayerFxChain {
     /// needed and retyped in place afterwards.
     fw_reverb_multi: Option<Box<FwReverbMulti>>,
     fw_comp_amount: f32,
+    /// `kCmpResponse` last written to the firmware compressor (opt-in `compressor_response`).
+    fw_comp_fast: bool,
     clock_bpm: f32,
     /// Opt-in `FirmwareFx::pump_clock_law`: the PNO clock word, owned by the chain so it runs on
     /// every processed frame (Mod 1 off, PUMP type change, not yet synced) like the DSP's.
@@ -598,6 +600,7 @@ impl LayerFxChain {
             fw_reverb: None,
             fw_reverb_multi: None,
             fw_comp_amount: 0.0,
+            fw_comp_fast: false,
             clock_bpm: 120.0,
             pump_clock: fw_pump_clock::FwClock::default(),
             pump_clock_word: 0,
