@@ -19,7 +19,7 @@ use crate::fx::{
 use crate::fx_pool::FxPool;
 use crate::midi::MidiEvent;
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 /// Block length of the benchmark, in frames (a common host buffer, PRD section 5 budget row).
 pub const BLOCK_FRAMES: usize = 128;
@@ -123,6 +123,9 @@ pub struct BenchConfig {
     pub blocks: usize,
     /// Use `process_block_multi` (all four outputs) instead of `process_block`.
     pub multi_out: bool,
+    /// Start one block every block period, sleeping in between like an audio callback, so the
+    /// cost of waking a parked worker is in the times. Only the render is timed.
+    pub paced: bool,
     /// Worker threads that run the FX racks besides the caller (`fx_pool.rs`); `0` is one core.
     pub fx_workers: usize,
 }
@@ -135,6 +138,7 @@ impl Default for BenchConfig {
             blocks: 2000,
             multi_out: true,
             fx_workers: 0,
+            paced: false,
         }
     }
 }
@@ -275,7 +279,14 @@ pub fn run_engine(cfg: BenchConfig, mut e: Stage4Engine) -> BenchReport {
     let mut all_finite = true;
     let mut peak = 0.0f32;
     let outputs = if cfg.multi_out { 4 } else { 2 };
+    let period = Duration::from_secs_f64(BLOCK_FRAMES as f64 / f64::from(SAMPLE_RATE));
+    let mut deadline = Instant::now();
     for _ in 0..cfg.blocks {
+        if cfg.paced {
+            // An absolute schedule; a late block starts the next one from now.
+            deadline = (deadline + period).max(Instant::now());
+            std::thread::sleep(deadline.saturating_duration_since(Instant::now()));
+        }
         let t0 = Instant::now();
         render_block(&mut e, cfg.multi_out, &mut bufs);
         times.push(t0.elapsed().as_secs_f64() * 1000.0);
@@ -473,6 +484,21 @@ mod tests {
             });
             assert_eq!(one.hash, four.hash, "{}", scenario.name());
         }
+    }
+
+    #[test]
+    fn a_paced_run_takes_real_time_and_renders_the_same_bits() {
+        let cfg = BenchConfig {
+            warmup_blocks: 2,
+            blocks: 30,
+            fx_workers: 2,
+            ..quick()
+        };
+        let back_to_back = run(cfg);
+        let started = Instant::now();
+        let paced = run(BenchConfig { paced: true, ..cfg });
+        assert!(started.elapsed().as_secs_f64() >= 30.0 * 128.0 / 48_000.0);
+        assert_eq!(paced.hash, back_to_back.hash);
     }
 
     /// Generous guard (debug builds included): a block must stay far below an order-of-magnitude

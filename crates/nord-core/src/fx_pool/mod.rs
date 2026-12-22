@@ -61,14 +61,17 @@ impl Shared {
     fn work(&self, mut follower: Option<&mut sched::Follower>) {
         let mut t = self.ticket.load(Ordering::Acquire);
         while next_of(t) < len_of(t) {
+            if let Some(f) = follower.as_deref_mut() {
+                // Before the claim: a claimed task makes the caller wait for this thread.
+                if !f.follow(self.caller.load(Ordering::Relaxed)) {
+                    return;
+                }
+            }
             match self
                 .ticket
                 .compare_exchange_weak(t, t + 1, Ordering::AcqRel, Ordering::Acquire)
             {
                 Ok(_) => {
-                    if let Some(f) = follower.as_deref_mut() {
-                        f.follow(self.caller.load(Ordering::Relaxed));
-                    }
                     self.run_claimed(next_of(t));
                     t = self.ticket.load(Ordering::Acquire);
                 }
@@ -145,6 +148,14 @@ impl FxPool {
     /// example to raise its priority. `None` if `workers` is zero or a thread cannot start:
     /// the caller then stays on one core.
     pub fn new(workers: usize, on_start: fn()) -> Option<Self> {
+        Self::with_follower(workers, on_start, sched::Follower::default)
+    }
+
+    fn with_follower(
+        workers: usize,
+        on_start: fn(),
+        follower: fn() -> sched::Follower,
+    ) -> Option<Self> {
         let shared = Arc::new(Shared {
             ticket: AtomicU64::new(0),
             job: AtomicPtr::new(std::ptr::null_mut()),
@@ -166,7 +177,7 @@ impl FxPool {
                 .name(format!("ns4-fx-{i}"))
                 .spawn(move || {
                     on_start();
-                    let mut follower = sched::Follower::default();
+                    let mut follower = follower();
                     while !shared.stop.load(Ordering::Acquire) {
                         shared.work(Some(&mut follower));
                         // An unpark that came since the last claim makes this return at once.
@@ -310,6 +321,33 @@ mod tests {
         assert_eq!(one[0].1, 0);
         pool.shared.busy.store(false, Ordering::Release);
         assert!(pool.run(&mut one, bump));
+    }
+
+    #[test]
+    fn workers_refused_a_real_time_class_leave_every_task_to_the_caller() {
+        fn real_time(_: i32) -> Option<(i32, i32)> {
+            Some((1, 10)) // SCHED_FIFO
+        }
+        fn refuse(_: (i32, i32)) -> bool {
+            false
+        }
+        fn note(t: &mut Option<thread::ThreadId>) {
+            thread::sleep(std::time::Duration::from_micros(200));
+            *t = Some(thread::current().id());
+        }
+        let pool = FxPool::with_follower(
+            MAX_WORKERS,
+            || {},
+            || sched::Follower::new(real_time, refuse),
+        )
+        .expect("threads start");
+        for _ in 0..50 {
+            let mut ran_on = [None; 7];
+            assert!(pool.run(&mut ran_on, note));
+            if cfg!(target_os = "linux") {
+                assert_eq!(ran_on, [Some(thread::current().id()); 7]);
+            }
+        }
     }
 
     #[test]
