@@ -108,8 +108,9 @@ impl Stage4Engine {
 
     /// The FX stage of a range of `frames`: on the pool when there is one and it is worth it.
     fn run_fx_stage(&mut self, frames: usize) {
-        // Taken out so the jobs can borrow the engine; moving the `Arc` costs nothing.
-        let pool = self.fx_pool.take();
+        // A second handle so the jobs can borrow the engine (a count, no allocation); the engine
+        // keeps its own, so a panicking job never leaves the workers to be joined here.
+        let pool = self.fx_pool.clone();
         match &pool {
             Some(pool) if frames >= MIN_PARALLEL_FRAMES => {
                 let mut jobs = self.fx_jobs(frames);
@@ -121,7 +122,6 @@ impl Stage4Engine {
             }
             _ => self.fx_jobs(frames).for_each(FxJob::run),
         }
-        self.fx_pool = pool;
     }
 
     /// The morph controllers the render uses (opt-in firmware weights `v / 128`, D159; the default
@@ -275,6 +275,21 @@ mod tests {
         assert_eq!(e.fx_workers(), 3);
         e.set_fx_pool(None);
         assert_eq!(e.fx_workers(), 0);
+    }
+
+    #[test]
+    fn a_panic_in_either_stage_leaves_the_engine_its_pool() {
+        let pool = Arc::new(FxPool::new(1, || {}).expect("threads start"));
+        let mut e = busy();
+        e.set_fx_pool(Some(pool));
+        let stages: [fn(&mut Stage4Engine, usize); 2] =
+            [Stage4Engine::run_generate_stage, Stage4Engine::run_fx_stage];
+        for stage in stages {
+            // A range longer than the columns panics while the jobs are built.
+            let run = std::panic::AssertUnwindSafe(|| stage(&mut e, BLOCK_MAX + 1));
+            assert!(std::panic::catch_unwind(run).is_err());
+            assert_eq!(e.fx_workers(), 1);
+        }
     }
 
     #[test]

@@ -126,7 +126,8 @@ pub struct BenchConfig {
     /// Start one block every block period, sleeping in between like an audio callback, so the
     /// cost of waking a parked worker is in the times. Only the render is timed.
     pub paced: bool,
-    /// Worker threads that run the FX racks besides the caller (`fx_pool.rs`); `0` is one core.
+    /// Worker threads that run the layer and FX jobs besides the caller (`fx_pool/`); `0` is one
+    /// core.
     pub fx_workers: usize,
 }
 

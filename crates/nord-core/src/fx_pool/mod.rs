@@ -1,4 +1,5 @@
-//! Worker threads that run independent FX chains on several cores (issues #691, #654).
+//! Worker threads that run the independent jobs of a block, the layers and then their FX chains, on
+//! several cores (issues #691, #654).
 //!
 //! Spec: `docs/specs/fx-worker-pool.md`
 //!

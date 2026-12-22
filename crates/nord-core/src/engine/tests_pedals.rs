@@ -40,15 +40,13 @@ fn swell_cc4_scales_the_organ_output() {
 }
 
 #[test]
-fn swell_scales_only_the_organ_frames_exactly() {
+fn swell_scales_the_organ_frames_exactly() {
     let mut e = Stage4Engine::new(48_000.0);
     e.pedals.swell = 0.0;
-    let mut raw = [[1.0f32, -1.0]; 7];
-    e.apply_organ_swell(&mut raw);
-    assert_eq!(raw[0], [B3_SWELL_FLOOR, -B3_SWELL_FLOOR]);
-    assert_eq!(raw[1], raw[0]);
-    assert_eq!(raw[2], [1.0, -1.0]);
-    assert_eq!(raw[6], [1.0, -1.0]);
+    let (mut a, mut b) = ([1.0f32, -1.0], [0.5f32, -0.5]);
+    super::pedals::apply_organ_swell([&mut a, &mut b], e.organ_swell_gains());
+    assert_eq!(a, [B3_SWELL_FLOOR, -B3_SWELL_FLOOR]);
+    assert_eq!(b, [0.5 * B3_SWELL_FLOOR, -0.5 * B3_SWELL_FLOOR]);
 }
 
 #[test]
