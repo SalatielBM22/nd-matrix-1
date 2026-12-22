@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-11-23T21:40:00Z
-updated_at: 2026-11-28T20:00:00Z
+updated_at: 2026-12-21T22:00:00Z
 parent: ns4-lle1
 ---
 
@@ -66,3 +66,8 @@ The `org1` preset (PR #717), AOT or uop tiers on the loaded passes, SY and SMP v
 
 ### Summary of Changes
 `runner/pass_sched/isr.rs` (`IsrDrive`, `IsrStats`) and the `isr` field of `PassJob`; `lle_sharc_bench` accepts the `sy` and `smp` presets and prints an `isr` line per such core; `tools/lle_core_scripts.py` with `tools/tests/test_lle_core_scripts.py`; `crates/nord-lle/tests/isr_chips.rs`. Measured (interpreter, loaded host): PNO Core1 x14.6, PNO Core2 x9.4, ORG Core2 x9.5, FX x3.9 / x3.4, SY1SY2 x6.3, SMP x2.9, 50.0 budget periods for the seven cores, 59.7 with ORG Core1. No firmware, script or boot-log bytes are committed (D20, D128).
+
+## Update 2026-12-21 (D455)
+
+`lle_engine_run --fx-reverb off|0..=11` runs a firmware-installed reverb in FX Core1 on the organ key, opt-in, with a dry reference ([lle-engine-fx-effect](../docs/research/lle-engine-fx-effect.md), `crates/nord-lle/tests/fx_effect.rs`). The bean stays in progress: real tone-chip wiring, FX Core2, piano, synth and sample paths.
+

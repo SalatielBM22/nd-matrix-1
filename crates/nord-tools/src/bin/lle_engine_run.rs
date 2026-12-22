@@ -15,6 +15,9 @@
 //!                [--no-dsp-ready] [--trace-smp-voice] [--irq-tick-step N] [--trace-sy-store ADDR:LEN] [--boot-gpio-ready] [--boot-budget N]
 //!                [--sample FILE.nsmp4 [--sample-bind-after TICK]]
 //!                [--dsp-message TICK:PATH:COMM:WORD:VALUE]...
+//!                [--fx-reverb off|0..=11]
+//!   --fx-reverb  opt-in (D455): serve the FX pool sizes and run the stage pumps; a type also
+//!            selects that program reverb (v1.66 images; `off` is the dry reference)
 //!   DIR      image directory, layout in `nord_lle::load` (arm/, PNO/, ORG/, SY/, SMP/, FX/)
 //!   --ticks  ARM timer ticks to run after the boot (24,000 = 1 s of virtual time), default 2400
 //!   --runs   how many times to run the whole thing for the determinism check (default 2)
@@ -152,6 +155,7 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
             // (`docs/research/lle-flash-reads.md`); unset, the boot is unchanged
             let flash = nord_lle::library_flash::path_from_env();
             let mut flash_err = None;
+            let mut fx_err = None;
             let env_boot_ports = std::env::var(nord_lle::boot_ports::BOOT_PORTS_ENV).ok();
             let keep_boot_ports = a.boot.resolve_keep_boot_ports(env_boot_ports.as_deref())?;
             let mut arm = Arm0::boot_with_budget(
@@ -161,6 +165,9 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
                 keep_boot_ports,
                 a.boot_budget.unwrap_or(nord_lle::arm::BOOT_BUDGET),
                 |m| {
+                    if let Some(fx) = a.fx {
+                        fx_err = fx.prepare_boot(m, &images).err();
+                    }
                     if a.boot_gpio_ready {
                         m.add_hook(m.layout.gpio_poll_pc, nord_arm::machine::Hook::GpioReady);
                     }
@@ -172,6 +179,9 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
                     }
                 },
             )?;
+            if let Some(e) = fx_err {
+                return Err(e);
+            }
             if let Some(e) = flash_err {
                 return Err(format!("{}: {e}", nord_lle::library_flash::ENV));
             }
@@ -195,8 +205,12 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
                         mode => Box::new(PacedHost::new(bound, mode)),
                     }
                 }
-                (None, InputMode::Instant) => Box::new(arm),
-                (None, mode) => Box::new(PacedHost::new(arm, mode)),
+                (None, mode) => match (a.fx, mode) {
+                    (None, InputMode::Instant) => Box::new(arm),
+                    (None, mode) => Box::new(PacedHost::new(arm, mode)),
+                    (Some(fx), InputMode::Instant) => Box::new(fx.wrap(arm)),
+                    (Some(fx), mode) => Box::new(PacedHost::new(fx.wrap(arm), mode)),
+                },
             };
             a.boot.wrap(host)?
         }

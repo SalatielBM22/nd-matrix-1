@@ -28,7 +28,7 @@ Reused unchanged: `AudioBus` / `BusNode` / `CoreNode` / `SyNode` / presets (`cra
 
 The **ARM timer tick** (24 kHz, 41.67 us, D130) is the master clock. One `LleEngine::step` is one tick, in this fixed order:
 
-1. `ArmHost::tick`: ARM0 runs `Arm0::tick_insns` instructions with idle skipping, then the timer interrupt. The budget is a `TickBudget` ([`tick_budget.rs`](../../crates/nord-lle/src/tick_budget.rs), D268, `lle_engine_run --tick-budget`; `--delivery` prints the delivery digests): `Legacy` 200,000 per tick (default, ASSUMED: 4.8 G instructions per second, 10.5 x the ceiling), `Hardware` 19,000 (456 MHz / 24 kHz at CPI 1, the ceiling; the clock is a firmware constant, OQ47). Idle and key handling need a median 4.7 k per tick, so the budget is a cap there and changes nothing; the program load is one 6.5 M instruction stretch that the budget cuts into 33 (legacy) or 384 (ceiling) ticks, which moves the last decile of its messages to a later pass (2.4 x at the ceiling) and changes the digest of five of seven cores ([arm-tick-budget](../research/arm-tick-budget.md) s4).
+1. `ArmHost::tick`: ARM0 runs `Arm0::tick_insns` instructions with idle skipping, then the timer interrupt. The budget is a `TickBudget` ([`tick_budget.rs`](../../crates/nord-lle/src/tick_budget.rs), D268, `lle_engine_run --tick-budget`; `--delivery` prints the delivery digests): `Legacy` 200,000 per tick (default, ASSUMED: 4.8 G instructions per second, 10.5 x the ceiling), `Hardware` 19,000 (456 MHz / 24 kHz at CPI 1, the ceiling; the clock is a firmware constant, OQ47). Idle and key handling need a median 4.7 k per tick, so the budget is a cap there and changes nothing; the program load is one 6.5 M instruction stretch that the budget cuts into 33 (legacy) or 384 (ceiling) ticks, which moves the last decile of its messages to a later pass (2.4 x at the ceiling) and changes the digest of five of seven cores ([arm-tick-budget](../research/arm-tick-budget.md) s4). The 24 kHz tick rate is VERIFIED as the firmware declares it, the 456 MHz core clock is ASSUMED (D460).
 2. Messages completed in that tick are drained, each routed and `post`ed to its node.
 3. `clock.tick()` returns the DSP passes owed: `floor(t * 1,388,875 / 1,536,000)` cumulative (0.9042 per tick, integer, `tools/arm_dsp_link.py`). Each is one `AudioBus::run_tick` (one pass period = 2 frames at `FRAME_RATE` 43,402.34375 Hz; FX cores every 2nd tick).
 
@@ -234,6 +234,18 @@ See `crates/nord-lle/src/load/mod.rs`: `DIR/arm/{bank0_CODE.bin,bank0_SRAM.bin,e
 
 **Digests.** No committed golden or `live_audio` digest has an SMP source: the `smp-key` scenario of `golden/scenario.rs` is `pending`, and `crates/nord-lle/tests/live_audio.rs` compares two runs of an organ key against each other and skips without local data, so the route change moves no committed digest (checked by reading those files).
 
+## Program effect in FX Core1 (D455, opt-in)
+
+`lle_engine_run --fx-reverb off|0..=11` (`nord_lle::fx_effect`). Default off.
+
+| Value | Effect on the run |
+|---|---|
+| absent | unchanged engine |
+| `off` | FX pool sizes and reverb line lengths served from the DSP images (`boot_pools`), stage pumps run from ARM tick 1,000 every 50 ticks (`fx_install_at`, ASSUMED schedule). Dry reference |
+| `0..=11` | as `off`, plus `kRvbType` to the FX Core1 units L0, 1, 2, 4, 5 (`fx_unit_edit::apply_to`) |
+
+Needs the v1.66 ARM image (else the run is refused), no `--no-arm`, no `--sample`. The dry reference differs from a run without the flag, because the pumps also install the amp rows and the PNO core 1 chain. Test `crates/nord-lle/tests/fx_effect.rs` (firmware-gated): tone chip digest equal, 0 against 5 reverb stage words to FX1, tail up more than 6 dB, held note within 0.5 dB. Numbers and open items: [lle-engine-fx-effect](../research/lle-engine-fx-effect.md).
+
 ## Flash file system images (D298)
 
 `nord_lle::ffs_image` builds a mountable image at run time for a `FlashDevice` behind the SY or SMP AMI window: `Geometry` (`SY`: stride `0x8000` halfwords, header `0x40`, `0xFF80` data bytes; `SMP`: `0x10000`, `0x80`, `0x1FF00`), `lay_out(device, geometry, first_block, id, bytes)` (blocks keyed `(id, 0..n)`, byte swapped header halfwords, length-prefixed stream), `synthetic_file` (deterministic bytes, no vendor data) and `locate_all` (entry points by code signature, loud failure on another OS version). `nord_arm::machine::flash_service` holds the per-chip read service mailbox and checksum go word (SY `0xB6000/1`, claim `0x93DF6`, staging `0x93FF7`, go `0xB6510`; SMP `0xB637B/C`, staging `0x96000`, go `0x9409F`). Layout and evidence: [ffs-mount](../research/ffs-mount.md). Opt-in: nothing attaches a flash by default.
@@ -279,3 +291,5 @@ Opt-in `lle_engine_run` options, off by default, see [lle-synth-voice-path](../r
 | anything else | `pno-key` | 12,000 | |
 
 The rule is `lle_census_routing.scenario_for` (unit tests in `tools/tests/test_lle_census_routing.py`), not a list. Status of a row: `compared` when the lane chip (`smp` or `sy`) or the host is audible and a band comparison exists, `lle_silent`, `no_npno` (piano layer A does not resolve to a backup `.npno`), `audible_no_compare`. Result and the cause table: [lle-smp-census](../research/lle-smp-census.md) (93 piano and 28 sample-A programs all compare; piano native minus LLE at the lane median +7.3 dB, presence and relative only). The SMP bus is a stand-in and the piano bound is layer A only (17 programs have a layer B piano). Open: the synth key handler sends no key word `DM(0xC1DCC + slot)` for the analog layer of Ghost Melody and Memory Glitch (OQ83).
+
+The lane tap sits before the layer level: a lane gap is not a gain error, and the host reading of a piano program carries a copy of layer A through layer B's fader (harness slot layout, ASSUMED). See [lle-layer-gain-slopes](../research/lle-layer-gain-slopes.md) s3.
