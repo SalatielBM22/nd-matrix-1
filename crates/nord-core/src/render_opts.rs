@@ -1280,6 +1280,7 @@ impl FirmwareOptions {
         }
         o.fx.pump_clock_law |= has("--pump-clock-law");
         o.fx.compressor_response |= has("--fx-compressor-response");
+        o.fx.delay_line |= has("--fx-delay-line");
         o.fx.delay_swing |= has("--fx-delay-swing");
         o.fx.to_rotary_no_drive |= has("--fx-to-rotary-bypass");
         o.fx.clean_drive |= has("--fx-clean-drive");
@@ -2169,6 +2170,7 @@ impl FirmwareOptions {
             parts.push("fx-compressor-response".into());
         }
         for (on, name) in [
+            (self.fx.delay_line, "fx-delay-line"),
             (self.fx.delay_ping_pong, "fx-delay-ping-pong"),
             (self.fx.delay_swing, "fx-delay-swing"),
             (self.fx.to_rotary_no_drive, "fx-to-rotary-bypass"),

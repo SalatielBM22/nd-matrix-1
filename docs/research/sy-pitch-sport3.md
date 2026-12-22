@@ -80,6 +80,21 @@ NS4_LLE_DIR=target/lledir NS4_LLE_SAMPLE=target/smp/sample.nsmp4 cargo test --re
 NS4_LLE_DIR=$PWD/target/lledir cargo test --release -p nord-sharc --bin sharc-ref two_frames
 ```
 
+## 7. Baseline for one interrupt per pass (2026-12-22)
+
+Golden `sy-key`, 9,000 ticks, on `main` with `arm/sample.nsmp4` = the Carina Accordion 1 member and `arm/eeprom-sample.bin` = factory "Acoustic Guitar" (`tools/make_program_eeprom.py`). "Flip" is a temporary, uncommitted local patch: one SY interrupt per pass, the stand-in entry at `FPACK(word(key))`, both frames tapped.
+
+| | SY stream hash | First sample (frame) | SY peak | Host peak |
+|---|---|---:|---:|---:|
+| Today | `2e8a76c8e061c0b1` | 2062 | 0.6239 | 0.0826 |
+| Flip | `87ebbedf55e6c2e9` | 2080 | 0.6239 | 0.0826 |
+
+- Aligned at the first sample, the two SY streams differ by at most `5.96e-8` (the packed word's lost low bit) over 14,000 frames. EMPIRICAL (run).
+- The flip starts 18 frames (9 passes) later: the SY takes one ARM pair per interrupt, so messages arrive half as fast. The default flip has to settle this (D205, D275).
+- No difference from the per-interrupt rate and gain ramps is visible on note-on. Release was not exercised.
+- Not measured: release timing, the D205 voice census.
+- Three image tests fail on `main` with these inputs, unrelated to this note: the two `sy_key_*` audio tests of `sample_layer_gate.rs` and `without_the_entry_the_voice_is_a_dc_level`.
+
 ## Implications
 
 - The pitch of a sample voice is computed by the synth voice core, not by the ARM or the SY: the entry follows whatever that core does to the voice pitch.

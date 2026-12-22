@@ -147,6 +147,11 @@ pub struct FirmwareFx {
     /// `--legacy-delay-fb-filter`, `--legacy-fx-ports` and `--legacy-all` turn it off). Not in
     /// `FX_PORT_NAMES`.
     pub delay_fb_filter: bool,
+    /// Opt-in: what the firmware routine does to the samples it writes into the delay line
+    /// (`fw_delay_line`): the level ratio that makes up for the feedback filter's loss (up to
+    /// +3.5 dB) and packed 16-bit float storage. Implies the `delay_fb_filter` all-passes. Not in
+    /// `FX_PORT_NAMES`, not in `ALL`, off by default.
+    pub delay_line: bool,
     /// Opt-in (D486): a `kDlyFbkPingPong` delay uses the firmware send matrix (input to the left
     /// line, left to right at unity, right to left at the feedback; words VERIFIED). Not in
     /// `FX_PORT_NAMES`, not in `ALL`: the D22 guard scores it worse (D1152).
@@ -161,7 +166,8 @@ pub struct FirmwareFx {
     /// the hardware drive knob does anything under type 7 is unconfirmed (ASSUMED). Not in
     /// `FX_PORT_NAMES`, not in `ALL`.
     pub to_rotary_no_drive: bool,
-    /// Opt-in: with the amp off, `LP24` or `HP24`, the drive is the firmware routine `0x12500A`
+    /// Opt-in: with the amp off, `LP24` or `HP24` (organ layers: `To Rotary` too), the drive is the
+    /// firmware routine `0x12500A`
     /// after the Amp EQ (`fw_clean_drive`, bit for bit at drive 0) instead of the engine's `tanh`
     /// ahead of it. Latency: one unit block (2 or 4 DSP frames), plus the converter's with the FX
     /// rate match. Not in `FX_PORT_NAMES`, not in `ALL`, off by default.
@@ -230,6 +236,7 @@ impl FirmwareFx {
         compressor_response: false,
         chorus_ext40: false,
         delay_fb_filter: false,
+        delay_line: false,
         delay_ping_pong: false,
         delay_swing: false,
         to_rotary_no_drive: false,
@@ -273,6 +280,7 @@ impl FirmwareFx {
         compressor_response: false,
         chorus_ext40: false,
         delay_fb_filter: true,
+        delay_line: false,
         delay_ping_pong: false,
         delay_swing: false,
         to_rotary_no_drive: false,

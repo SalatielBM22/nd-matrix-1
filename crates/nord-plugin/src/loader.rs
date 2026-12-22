@@ -177,11 +177,16 @@ impl Loaded {
     /// Puts everything loaded back into a freshly built engine. Not real-time safe (clones
     /// `Arc`s into the engine); runs where the engine is rebuilt (`initialize`, `reset`). The
     /// hold state lives in the parameters and is not touched.
-    pub fn restore(&self, engine: &mut Stage4Engine) {
+    pub fn restore(&self, engine: &mut Stage4Engine, params: &Stage4Params) {
         if let Some(prog) = &self.program {
             engine.apply_program(prog);
         }
-        self.presets.restore(engine);
+        self.presets.restore(engine, params);
+        self.restore_sounds(engine);
+    }
+
+    /// The sound banks and firmware switches of [`Self::restore`]; all a spare engine needs.
+    pub fn restore_sounds(&self, engine: &mut Stage4Engine) {
         engine.piano_a.set_sound(self.pianos[0].clone());
         engine.piano_b.set_sound(self.pianos[1].clone());
         engine.synth_a.load_sample(self.samples[0].clone());
@@ -419,7 +424,7 @@ mod tests {
         );
         assert!(e.synth_c.wave_bank);
         let mut fresh = Stage4Engine::new(96_000.0);
-        loaded.restore(&mut fresh);
+        loaded.restore(&mut fresh, &p);
         assert!(fresh.synth_b.wave_bank);
         loaded.apply(LoadJob::WaveBank(false), &mut e, &p, &Bin::inline());
         assert!(!e.synth_a.wave_bank);
@@ -441,7 +446,7 @@ mod tests {
             &Bin::inline(),
         );
         let mut fresh = Stage4Engine::new(96_000.0);
-        loaded.restore(&mut fresh);
+        loaded.restore(&mut fresh, &p);
         assert_eq!(fresh.organ_a.drawbars, [8, 8, 8, 0, 0, 0, 0, 0, 0]);
         assert!(fresh.piano_a.sound.is_some());
     }

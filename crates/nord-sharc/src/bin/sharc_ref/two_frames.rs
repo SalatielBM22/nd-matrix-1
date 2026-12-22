@@ -25,6 +25,28 @@ fn a_packed_word_is_its_sample_shifted_right_by_one() {
     }
 }
 
+/// L and R of the plain slice and of the packed slice over the scenario, with the voice's output
+/// word (`rec+0x33`, `M4` of the accumulation, `sy-smp-audio.md` s5) set to `offset`.
+fn run_at(data: &[u8], offset: u32) -> [Vec<f32>; 4] {
+    // word 40 of the frame is word 0 of the second slice
+    let left = 0x9_32CA + offset;
+    let captures = format!(
+        "capture L {left:#x} 1\ncapture R {:#x} 1\ncapture PL {:#x} 1\ncapture PR {:#x} 1\n",
+        left + 1,
+        left + 40,
+        left + 41
+    );
+    let text = SCENARIO
+        .replace("loop 240\n", &format!("poke 0x92433 {offset}\nloop 240\n"))
+        .replace("capture L 0x932ca 1\ncapture R 0x932cb 1\n", &captures);
+    let mut runner = exec::Runner::new(data, false);
+    runner.exec(&script::parse_script(&text).unwrap()).unwrap();
+    ["L", "R", "PL", "PR"].map(|name| {
+        let s = runner.render.series.iter().find(|s| s.name == name);
+        s.unwrap().samples.clone()
+    })
+}
+
 #[test]
 fn the_packed_slice_holds_the_frame_halfway_to_the_next_interrupt() {
     let image = std::env::var_os("NS4_LLE_DIR")
@@ -33,30 +55,24 @@ fn the_packed_slice_holds_the_frame_halfway_to_the_next_interrupt() {
         eprintln!("SKIPPED: NS4_LLE_DIR not set or without SY/core1_sram.bin");
         return;
     };
-    // word 40 of the frame is word 0 of the second slice
-    let text = SCENARIO.replace(
-        "capture L 0x932ca 1\n",
-        "capture L 0x932ca 1\ncapture P 0x932f2 1\n",
-    );
-    let mut runner = exec::Runner::new(&data, false);
-    runner.exec(&script::parse_script(&text).unwrap()).unwrap();
-    let series = |name: &str| {
-        let s = runner.render.series.iter().find(|s| s.name == name);
-        s.unwrap().samples.clone()
-    };
-    let (l, p) = (series("L"), series("P"));
-    let (mut apart, frames) = (0.0f32, 20..230);
-    for n in frames {
-        let mid = 0.5 * (l[n] + l[n + 1]);
-        assert!(
-            (unpacked(p[n]) - mid).abs() < 6e-3,
-            "interrupt {n}: {} is not between {} and {}",
-            unpacked(p[n]),
-            l[n],
-            l[n + 1]
-        );
-        apart = apart.max((l[n + 1] - l[n]).abs());
+    // words 0, 2 and 4 of a slice: synth layers A, B and C
+    for offset in [0, 2, 4] {
+        let [l, r, pl, pr] = run_at(&data, offset);
+        for (side, plain, packed) in [("L", &l, &pl), ("R", &r, &pr)] {
+            let mut apart = 0.0f32;
+            for n in 20..230 {
+                let mid = 0.5 * (plain[n] + plain[n + 1]);
+                assert!(
+                    (unpacked(packed[n]) - mid).abs() < 6e-3,
+                    "word {offset} {side}, interrupt {n}: {} is not between {} and {}",
+                    unpacked(packed[n]),
+                    plain[n],
+                    plain[n + 1]
+                );
+                apart = apart.max((plain[n + 1] - plain[n]).abs());
+            }
+            // the frames are far enough apart for the midpoint to differ from both
+            assert!(apart > 0.08, "word {offset} {side}: {apart}");
+        }
     }
-    // the frames are far enough apart for the midpoint to be a different value from both
-    assert!(apart > 0.08, "{apart}");
 }
