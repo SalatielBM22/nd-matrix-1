@@ -1,11 +1,11 @@
 ---
 # ns4-ojc9
 title: 'Double-stacked panel layout option (issue #592)'
-status: todo
+status: scrapped
 type: task
 priority: normal
 created_at: 2026-11-24T03:30:00Z
-updated_at: 2026-11-24T03:30:00Z
+updated_at: 2026-12-22T19:11:08Z
 parent: ns4-xc5n
 blocked_by:
     - ns4-80xe
@@ -26,3 +26,6 @@ Low-vision users read the panel in a normal-sized window without panning, in the
 
 ## Out of Scope
 Rebaking or recolouring the plate art (`ns4-80xe`), a third arrangement, per-section layouts.
+
+## Reasons for Scrapping
+Owner decision 2026-12-22 ([D1207](../../docs/decisions/D1207-scrap-the-classic-25d-panel-tasks.md)): the classic 2.5D panel was removed in commit 6556cf61, so this task no longer has a target. Unticked items are not delivered.

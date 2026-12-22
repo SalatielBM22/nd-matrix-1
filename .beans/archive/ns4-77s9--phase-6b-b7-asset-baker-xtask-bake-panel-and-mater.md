@@ -1,10 +1,11 @@
 ---
 # ns4-77s9
 title: 'Phase 6b B7: asset baker (xtask bake-panel) and material/shadow system'
-status: todo
+status: scrapped
 type: task
+priority: normal
 created_at: 2026-11-12T21:36:08Z
-updated_at: 2026-11-12T21:36:08Z
+updated_at: 2026-12-22T19:11:08Z
 parent: ns4-xc5n
 blocked_by:
     - ns4-7ky2
@@ -37,3 +38,6 @@ Proof, Blender and asset side only (branch `feat/blender-panel-proof`):
 - `assets/panel/proof/`: 1x and 2x PNGs, `manifest.json`, `preview_2x.png`.
 - Measured: one of each asset 420 KB (1x) / 1.28 MB (2x); full-panel estimate 1.56 MB / 4.62 MB PNG (counts `ASSUMED` until B2). See `docs/research/panel-blender-proof.md`.
 - Not done: egui comparison (needs B4), `xtask bake-panel`, tiny-skia layers, theme tokens in code, buttons, full set.
+
+## Reasons for Scrapping
+Owner decision 2026-12-22 ([D1207](../../docs/decisions/D1207-scrap-the-classic-25d-panel-tasks.md)): the classic 2.5D panel was removed in commit 6556cf61, so this task no longer has a target. Unticked items are not delivered.

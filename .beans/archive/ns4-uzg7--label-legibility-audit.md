@@ -1,10 +1,11 @@
 ---
 # ns4-uzg7
 title: Label legibility audit
-status: in-progress
+status: scrapped
 type: task
+priority: normal
 created_at: 2026-11-14T11:56:17Z
-updated_at: 2026-11-14T11:56:17Z
+updated_at: 2026-12-22T19:11:08Z
 parent: ns4-xc5n
 ---
 
@@ -161,3 +162,6 @@ The two Vibrato-box name lists of the Synth (WHL / A.T. / DLY / PED), the touchi
 
 ### Summary of Changes
 `nord-gui`: `panel/legibility_leds.rs`, `panel/organ_model.rs`, `panel/ctl_led_tag.rs`, `panel/bay_master/rotary_speed.rs` (new); `widgets/probe.rs` (`LedSeg`), `panel/ctl.rs`, `bay_master/rotary.rs`, `bay_organ.rs`, `organ_preset.rs`, `organ_widgets.rs`, `piano_widgets.rs`, `bay_piano_select.rs`, `bay_piano_names.rs`, `organ_vib_matrix.rs`, `bay_effects/{ctx,lists}.rs`, `layout_tweaks.rs`.
+
+## Reasons for Scrapping
+Owner decision 2026-12-22 ([D1207](../../docs/decisions/D1207-scrap-the-classic-25d-panel-tasks.md)): the classic 2.5D panel was removed in commit 6556cf61, so this task no longer has a target. Unticked items are not delivered.

@@ -1,10 +1,11 @@
 ---
 # ns4-9nj8
 title: 'GUI OLED: title bar, menu body, soft buttons and popups from the real screens'
-status: in-progress
+status: scrapped
 type: task
+priority: normal
 created_at: 2026-11-14T14:50:23Z
-updated_at: 2026-11-14T14:50:23Z
+updated_at: 2026-12-22T19:11:08Z
 parent: ns4-xc5n
 ---
 
@@ -73,3 +74,6 @@ The firmware's own item strings (the dialog is still unreachable in the ARM harn
 ## Summary of Changes
 
 `telemetry.rs` (`undo_label`), `ui_state/program.rs` (`undo_op`), `bay_program.rs` (wiring), `bay_program/oled.rs` (`Undo to before` + `<name>?`).
+
+## Reasons for Scrapping
+Owner decision 2026-12-22 ([D1207](../../docs/decisions/D1207-scrap-the-classic-25d-panel-tasks.md)): the classic 2.5D panel was removed in commit 6556cf61, so this task no longer has a target. Unticked items are not delivered.
