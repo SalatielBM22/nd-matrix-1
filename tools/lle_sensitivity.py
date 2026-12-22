@@ -168,7 +168,13 @@ CORES = ("pno1", "pno2", "org1", "org2", "sy", "smp", "fx1", "fx2")
 
 
 def describe(base: dict[str, str], new: dict[str, str]) -> str:
-    """Which parts of the output moved; `same` when none did."""
+    """Which parts of the output moved; `same` when none did.
+
+    A failed engine run is no measurement. The census also exits 1 when a read is forced after
+    the boot and still prints its digest, so its status is listed with what moved.
+    """
+    if "engine_exit" in new:
+        return f"run failed (engine exit {new['engine_exit']})"
     if "host" not in new or "census_messages" not in new:
         return "run did not finish"
     moved = [k for k in ("messages", "content", "order", "host") if base.get(k) != new.get(k)]
@@ -179,48 +185,48 @@ def describe(base: dict[str, str], new: dict[str, str]) -> str:
         moved.append("census_messages")
     if base.get("boot_insns") != new.get("boot_insns"):
         moved.append(f"boot_insns={new.get('boot_insns')}")
+    if base.get("census_exit") != new.get("census_exit"):
+        moved.append(f"census_exit={new.get('census_exit', 0)}")
     if not moved and base.get("arm") != new.get("arm"):
         return "same output (ARM state hash differs)"
     return "moved: " + " ".join(moved) if moved else "same"
 
 
-def run(cmd: list[str], cwd: Path, timeout: int) -> str:
+def run(cmd: list[str], cwd: Path, timeout: int) -> tuple[int | None, str]:
+    """Exit status (`None` on timeout) and combined output."""
     try:
         p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout)
     except subprocess.TimeoutExpired:
-        return "TIMEOUT"
-    return p.stdout + p.stderr
-
-
-def build_binaries(cmd: list[str], cwd: Path, timeout: int) -> None:
-    """Runs the build and raises unless it succeeds, so an old binary is never measured."""
-    try:
-        p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout)
-    except subprocess.TimeoutExpired as e:
-        raise RuntimeError(f"build timed out after {timeout} s") from e
-    if p.returncode != 0:
-        raise RuntimeError(f"build failed:\n{(p.stdout + p.stderr)[-2000:]}")
+        return None, "TIMEOUT"
+    return p.returncode, p.stdout + p.stderr
 
 
 def measure(tree: Path, images: Path, ticks: int) -> dict[str, str]:
-    build = ["cargo", "build", "--release", "-p", "nord-tools"]
+    target = tree / "target"
+    build = ["cargo", "build", "--release", "-p", "nord-tools", "--target-dir", str(target)]
     build += ["--bin", "lle_engine_run", "--bin", "arm-poll-census"]
-    build_binaries(build, tree, 1800)
-    engine = run(
-        [str(tree / "target/release/lle_engine_run"), "--dir", str(images)]
+    code, log = run(build, tree, 1800)
+    if code != 0:
+        raise RuntimeError(f"build failed (exit {code}):\n{log[-2000:]}")
+    engine_code, engine = run(
+        [str(target / "release/lle_engine_run"), "--dir", str(images)]
         + ["--ticks", str(ticks), "--runs", "1", "--delivery"]
         + ["--note-on", "1500:60:100", "--note-off", "3000:60"],
         tree,
         600,
     )
     arm = images / "arm"
-    census = run(
-        [str(tree / "target/release/arm-poll-census")]
+    census_code, census = run(
+        [str(target / "release/arm-poll-census")]
         + [str(arm / n) for n in ("bank0_CODE.bin", "bank0_SRAM.bin", "eeprom.bin")],
         tree,
         600,
     )
-    return parse_engine(engine) | parse_census(census)
+    out = parse_engine(engine) | parse_census(census)
+    for key, status in (("engine_exit", engine_code), ("census_exit", census_code)):
+        if status != 0:
+            out[key] = "timeout" if status is None else str(status)
+    return out
 
 
 def main(argv: list[str] | None = None) -> int:

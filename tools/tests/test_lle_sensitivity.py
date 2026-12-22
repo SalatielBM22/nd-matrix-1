@@ -1,4 +1,3 @@
-import sys
 from pathlib import Path
 
 import lle_sensitivity as s
@@ -47,17 +46,45 @@ def test_reports_are_parsed_and_compared():
     assert s.describe(base, {}) == "run did not finish"
 
 
-@pytest.mark.parametrize(
-    ("code", "timeout", "message"),
-    [("raise SystemExit(1)", 60, "build failed"), ("import time; time.sleep(30)", 1, "timed out")],
-)
-def test_a_failed_or_timed_out_build_stops_the_measurement(tmp_path, code, timeout, message):
-    with pytest.raises(RuntimeError, match=message):
-        s.build_binaries([sys.executable, "-c", code], tmp_path, timeout)
+ENGINE_OK = "ARM messages 1\ndigest parts: host 60 arm ac\n"
+CENSUS_OK = "boot: StopPc pc=0 1 virtual insns\ndigest 62 messages 1\n"
 
 
-def test_a_successful_build_returns_nothing(tmp_path):
-    assert (
-        s.build_binaries([sys.executable, "-c", "print('error: not a failure')"], tmp_path, 60)
-        is None
-    )
+def fake_run(results, calls):
+    def run(cmd, cwd, timeout):
+        calls.append(cmd)
+        kind = "build" if cmd[0] == "cargo" else Path(cmd[0]).name
+        return results[kind]
+
+    return run
+
+
+def measured(monkeypatch, tmp_path, **changed):
+    results = {"build": (0, "Finished"), "lle_engine_run": (0, ENGINE_OK)}
+    results["arm-poll-census"] = (0, CENSUS_OK)
+    results |= {k.replace("_census", "-poll-census"): v for k, v in changed.items()}
+    calls = []
+    monkeypatch.setattr(s, "run", fake_run(results, calls))
+    return s.measure(tmp_path, tmp_path, 10), calls
+
+
+def test_a_failed_command_is_not_reported_as_a_measurement(monkeypatch, tmp_path):
+    base, _ = measured(monkeypatch, tmp_path)
+    assert s.describe(base, base) == "same"
+    faulted, _ = measured(monkeypatch, tmp_path, lle_engine_run=(101, ENGINE_OK))
+    assert s.describe(base, faulted) == "run failed (engine exit 101)"
+    forced, _ = measured(monkeypatch, tmp_path, arm_census=(1, CENSUS_OK))
+    assert s.describe(base, forced) == "moved: census_exit=1"
+
+
+@pytest.mark.parametrize("build", [(101, "error: x"), (None, "TIMEOUT")])
+def test_a_failed_or_timed_out_build_stops_the_run(monkeypatch, tmp_path, build):
+    with pytest.raises(RuntimeError, match="build failed"):
+        measured(monkeypatch, tmp_path, build=build)
+
+
+def test_builds_and_runs_use_the_same_target_directory(monkeypatch, tmp_path):
+    _, (build, engine, census) = measured(monkeypatch, tmp_path)
+    target = Path(build[build.index("--target-dir") + 1])
+    assert target == tmp_path / "target"
+    assert Path(engine[0]).parent == Path(census[0]).parent == target / "release"

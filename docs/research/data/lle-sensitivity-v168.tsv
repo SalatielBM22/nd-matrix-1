@@ -13,23 +13,23 @@ poll_limit_20	moved: boot_insns=231022542
 poll_limit_80	moved: boot_insns=234822541
 poll_values_reversed_head	moved: boot_insns=230422542
 pdin_idle_7	same output (ARM state hash differs)
+state_mask_7	same
+gpio_banks_4	same output (ARM state hash differs)
 spibuf_reads_1	moved: content order cores(pno1,fx1,fx2) census_messages
 flow_control_0	same
 dsp_download_1	moved: boot_insns=232422543
 dsp_download_removed	moved: boot_insns=232422542
 spi_download_block_1	same
-spi_download_block_removed	run did not finish
+spi_download_block_removed	run failed (engine exit 1)
 logger_1	same
 mmu_skip_removed	moved: boot_insns=232222541
 spi_count_check_removed	same
 spi_count_r5_1	moved: messages content order cores(pno1) census_messages
 board_config_word_1	same
-spi_transfer_answers_1	run did not finish
+spi_transfer_answers_1	run failed (engine exit 1)
 board_present_0	moved: boot_insns=231822054
 null_call_returns_1	same output (ARM state hash differs)
 cp15_cache_type_32k	same
 cp15_id_r0p0	same
 eeprom_page_64	same
 eeprom_page_256	same
-state_mask_7	same
-gpio_banks_4	same output (ARM state hash differs)
