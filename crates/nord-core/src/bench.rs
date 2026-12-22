@@ -16,7 +16,9 @@ use crate::flush_denormals::FlushDenormals;
 use crate::fx::{
     AmpCabinet, DelayFeedbackFx, DelayFilterMode, Mod1Type, Mod2Type, ReverbColor, ReverbModel,
 };
+use crate::fx_pool::FxPool;
 use crate::midi::MidiEvent;
+use std::sync::Arc;
 use std::time::Instant;
 
 /// Block length of the benchmark, in frames (a common host buffer, PRD section 5 budget row).
@@ -121,6 +123,8 @@ pub struct BenchConfig {
     pub blocks: usize,
     /// Use `process_block_multi` (all four outputs) instead of `process_block`.
     pub multi_out: bool,
+    /// Worker threads that run the FX racks besides the caller (`fx_pool.rs`); `0` is one core.
+    pub fx_workers: usize,
 }
 
 impl Default for BenchConfig {
@@ -130,6 +134,7 @@ impl Default for BenchConfig {
             warmup_blocks: 200,
             blocks: 2000,
             multi_out: true,
+            fx_workers: 0,
         }
     }
 }
@@ -258,6 +263,9 @@ pub fn run_with(cfg: BenchConfig, setup: impl FnOnce(&mut Stage4Engine)) -> Benc
 /// mode of the real-time audio threads (D441).
 pub fn run_engine(cfg: BenchConfig, mut e: Stage4Engine) -> BenchReport {
     let _flush = FlushDenormals::enable();
+    if cfg.fx_workers > 0 {
+        e.set_fx_pool(FxPool::new(cfg.fx_workers, || {}).map(Arc::new));
+    }
     let mut bufs = [[0.0f32; BLOCK_FRAMES]; 4];
     for _ in 0..cfg.warmup_blocks {
         render_block(&mut e, cfg.multi_out, &mut bufs);
@@ -413,6 +421,7 @@ mod tests {
             warmup_blocks: 20,
             blocks: 40,
             multi_out: true,
+            ..BenchConfig::default()
         }
     }
 
@@ -450,6 +459,22 @@ mod tests {
         assert_eq!(used, [true; 4], "every physical output must carry signal");
     }
 
+    #[test]
+    fn fx_workers_do_not_change_the_hash() {
+        for scenario in [Scenario::Worst, Scenario::Typical, Scenario::Release] {
+            let one = run(BenchConfig {
+                scenario,
+                ..quick()
+            });
+            let four = run(BenchConfig {
+                scenario,
+                fx_workers: 3,
+                ..quick()
+            });
+            assert_eq!(one.hash, four.hash, "{}", scenario.name());
+        }
+    }
+
     /// Generous guard (debug builds included): a block must stay far below an order-of-magnitude
     /// regression. The real numbers come from `ns4 bench` in release (docs/HOST_COMPATIBILITY.md).
     #[test]
@@ -470,6 +495,7 @@ mod tests {
             warmup_blocks: 1,
             blocks: 2,
             multi_out: false,
+            ..BenchConfig::default()
         });
         let text = format_report(BenchConfig::default(), &r);
         assert!(text.contains("realtime factor"));
