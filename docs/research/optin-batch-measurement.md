@@ -1,7 +1,7 @@
 # Batch measurement of the ready opt-ins, and #977 before and after
 
 - **Checked:** 2026-12-22, OS v1.66 and factory bank v1.66 (local, never committed), `main` at the base of this branch.
-- **Sources:** `crates/nord-tools/src/bin/optin_sweep.rs` over the 384 factory programs (C3 G3 E4 C5, velocity 100, 2 s at 48 kHz, note off at 75 %), `tools/optin_summary.py`, `tools/synth_validate.py`. Variant lists: [main](data/optin-variants-main.txt), [organ tables](data/optin-variants-tables.txt).
+- **Sources:** `crates/nord-tools/src/bin/optin_sweep.rs` over the 384 factory programs (C3 G3 E4 C5, velocity 100, 2 s at 48 kHz, note off at 75 %), `tools/optin_summary.py`, `tools/synth_validate.py`. Variant lists: [main](data/optin-variants-main.txt), [needing the update file](data/optin-variants-update-file.txt).
 - **Question:** what does each ready opt-in move against the default, what did the default change of #977 move, and which of this can be judged here?
 
 ## 1. What could and could not run
@@ -87,3 +87,66 @@ Default renders of the parent of `566e3529` against `566e3529`: 5 of 384 program
 | `synth-wave-bank` | 12 | 0.72 / 1.68 / 13.25 | 6 / 4 | 13.67 | -10.1 | 0 / 0 / 0 |
 
 `farfisa-processor` and `b3-bass-exact` read 0 because they need a companion switch (`--tone-source farfisa`, the Bass stage) that this list did not set. They were not measured.
+
+## 6. Native against the emulator (LLE), full sound
+
+`lle_engine_run --fx-routing firmware` (D482) with each program booted from an EEPROM image, one note (60, velocity 100, on at 42 ms, off at 292 ms, 0.5 s); the native side is `fx_native_render` with the program as stored (wet) and with every per-layer effect off (dry). `tools/lle_native_fx.py` normalises both sides by level.
+
+| Program | native | third-octave gap to LLE (dB) | tail after key up (dB) | L/R correlation |
+|---|---|---:|---:|---:|
+| B3 Old Forest | LLE | - | -12.1 | +0.918 |
+| | wet | 5.90 | -13.0 | +0.968 |
+| | dry | 6.16 | -94.1 | +1.000 |
+| Vintage Vox J3 | LLE | - | -12.7 | -0.323 |
+| | wet | 4.37 | -23.2 | +0.588 |
+| | dry | 9.88 | -104.8 | +1.000 |
+
+- On both programs the render with effects is closer to the LLE than the dry one, in colour, tail and width.
+- `--fx-reverb 3` gives the same host audio as `off` (equal host digests): under this routing the organ takes the ungated input and the program reverb never receives it ([lle-fx-routing](lle-fx-routing.md) s3). The LLE tail therefore comes from something else in the recalled program; which effect was not identified.
+- One note, organ programs only, routing partly ASSUMED, level not compared. This does not rank single effects and supports no default change.
+
+## 7. Proposal per switch
+
+**No default changes here.** The D22 guard (17 clips) has not run, so every "candidate" below is conditional on it and on the owner's word.
+
+| Switch | Proposal | Reason |
+|---|---|---|
+| `fx-delay-fb-filter` | candidate | VERIFIED filter (D485); 144 programs, at most 1.94 dB, no new clip |
+| `fx-delay-ping-pong` | candidate, one regression | VERIFIED matrix (D486); Program/Bank F/Synth Clarinet newly clips |
+| `chorus-ext40` | candidate | VERIFIED null against the oracle ([fx-chor5-ext40](fx-chor5-ext40.md)); residual -81 dB; CPU cost not measured |
+| `b3-wheel-law` | candidate | VERIFIED ARM law (D500); at most 0.05 dB; needs the OS update file |
+| `b3-percussion-gain`, `b3-percussion-envelope` | candidate, needs organ clips | VERIFIED firmware values (D289, D465); about 1.5 dB on 6 programs; need the OS update file |
+| `fx-compressor-response` | keep opt-in | words VERIFIED, the role of value 1 is ASSUMED (D362) |
+| `fx-compressor-first` | keep opt-in | position ASSUMED; one new clip |
+| `mod1-unit-calls` | keep opt-in | pass structure per unit ASSUMED (D186) |
+| `pump-clock-law` | keep opt-in | clock link EMPIRICAL, 32-beat span ASSUMED (D316) |
+| `fx-idle-skip`, `fx-defaults-firmware` | no case | 0 programs changed |
+| `firmware-piano-bus` | keep opt-in | moves away from the verified path (D280) |
+| `piano-slew-fw`, `firmware-piano-chain` | keep opt-in, **owner earlier preferred off by ear** | 14 dB median shift; 22 new clips with the chain |
+| `piano-smp-ring` | keep opt-in | measurement mode; 42 new clips |
+| `firmware-piano-dyn-comp`, `piano-keyup-fw`, `firmware-piano-timbre` | keep opt-in | LLE-only evidence (D450); ASSUMED unit mapping (D226, 6 new clips); EMPIRICAL family choice (D209) |
+| control laws, `synth-sustain-pedal` | not measured | the sweep sends no such events |
+| `synth-*` (stage3, unison weights, filter gain, env law, ADR law, noise row, settled rates, filter, FM, oracle), `measured-laws` | keep opt-in | known guard failures or ASSUMED / EMPIRICAL parts (D178, D210, D237, D305); the 5 clips that ran cannot clear them |
+| `sample-pitch-fw` | keep opt-in | root and sample-rate fields ASSUMED |
+| `amp-path-*`, `organ-level-*`, `rotary-drive-*`, `leslie-*`, `filter-engine-firmware`, `organ-key-click`, `b3-tail` | no change | alternatives to the default or already the default |
+| `b3-processor`, `b3-bass-processor`, `synth-wave-bank`, `farfisa-processor`, `b3-bass-exact` | keep opt-in | clip score unchanged (D288), cost (D71), one boot table (OQ22), not measured |
+
+Firmware reverb, which the owner once preferred off by ear, is already the default since D410 and was not part of this measurement.
+
+To run the guard where the clips are:
+
+```bash
+python tools/synth_validate.py run --video PartA.webm --backup factory.ns4b --workdir work --ag-dir wavs --out result.json
+```
+
+`synth_validate.py` takes switches through `--extra=<flag>` (Part A) and `--ag-extra key=value`.
+
+## Implications
+
+- Four FX and organ candidates have VERIFIED mappings; none can be flipped before the Part A clips run.
+- #977 needs no action.
+
+## Follow-ups
+
+- Run the guard for the candidates on a machine with the clips.
+- Measure the controller laws with a sweep that sends those events.
