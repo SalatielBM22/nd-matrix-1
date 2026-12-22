@@ -23,7 +23,7 @@ Ordered by programs. "Opt-in" is a switch that already replaces the item; none o
 | 3 | Delay line and loop | 148 | Engine ring with linear interpolation; no level ratio or 16-bit storage. Waveshaper and damping words are inert in Digital mode. Mix and time laws are firmware | `delay_fb_filter` (LP 36, HP 19, BP 49, Off 61), `delay_ping_pong` (84), `delay_line` ([fx-delay-line](fx-delay-line.md)) |
 | 4 | Compressor | 115 | Firmware gain computer at 48 kHz: attack and release run 1.106 times fast. `kCmpResponse` (fast, 13) is ignored | `compressor_response` for the flag, none for the rate |
 | 5 | Delay feedback effects | 65 | Ensemble, Vibe, Chorus, Flam, Space: every rate, depth and time ASSUMED, no routine decoded | none |
-| 6 | Delay analog mode | 46 | Engine `tanh(1.15 x)` and 80 ms slew, ASSUMED | none |
+| 6 | Delay analog mode | 46 | Engine `tanh(1.15 x)` and 80 ms slew, ASSUMED; the firmware turns on a fitted saturation, a low-pass per engine type and a time glide | `delay_analog_fw` ([fx-delay-analog](fx-delay-analog.md)) |
 | 7 | Drive with the amp model off | 40 of 211 | Engine `tanh((1 + 4 d) x)` ahead of the EQ | `clean_drive` ([fx-clean-drive](fx-clean-drive.md)) |
 | 8 | Spring reverb colour | up to 14 | Dark and Bright ignored on `kRvbType` 0, 1 (the colour is 5 filter words, OQ21c) | none |
 | 9 | Drive on To Rotary | 4 | Engine `tanh`. The organ unit runs `0x125371`, synth and piano units run no drive | `to_rotary_no_drive` removes it; organ: none |

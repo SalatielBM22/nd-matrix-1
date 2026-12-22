@@ -149,6 +149,12 @@ pub struct FirmwareFx {
     /// +3.5 dB) and packed 16-bit float storage. Implies the `delay_fb_filter` all-passes. Not in
     /// `FX_PORT_NAMES`, not in `ALL`, off by default.
     pub delay_line: bool,
+    /// Opt-in: what `kDlyMode` Analog does in the firmware (`fw_delay_analog`), in place of the
+    /// engine's `tanh` and 80 ms slew: a soft asymmetric saturation of the line write, a low-pass
+    /// on the wet output (cutoff per engine type) and a 74 ms time glide. Implies the
+    /// `delay_fb_filter` all-passes. No effect in Digital mode. Not in `FX_PORT_NAMES`, not in
+    /// `ALL`, off by default.
+    pub delay_analog_fw: bool,
     /// Opt-in (D486): a `kDlyFbkPingPong` delay uses the firmware send matrix (input to the left
     /// line, left to right at unity, right to left at the feedback). Not in `FX_PORT_NAMES`, not
     /// in `ALL`.
@@ -233,6 +239,7 @@ impl FirmwareFx {
         chorus_ext40: false,
         delay_fb_filter: false,
         delay_line: false,
+        delay_analog_fw: false,
         delay_ping_pong: false,
         delay_swing: false,
         to_rotary_no_drive: false,
@@ -277,6 +284,7 @@ impl FirmwareFx {
         chorus_ext40: false,
         delay_fb_filter: false,
         delay_line: false,
+        delay_analog_fw: false,
         delay_ping_pong: false,
         delay_swing: false,
         to_rotary_no_drive: false,
