@@ -92,7 +92,7 @@ impl<F: Fp> ReverbMulti<F> {
 
     /// Makes this reverb run every call, as the reference of the tests.
     #[cfg(test)]
-    pub(super) fn never_skip(&mut self) {
+    pub(in crate::fx) fn never_skip(&mut self) {
         self.catch_up();
         self.idle.silent_since_clear = false;
     }

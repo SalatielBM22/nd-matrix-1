@@ -92,7 +92,7 @@ impl B3KeyTaper {
 static CACHE: ImageCache<B3KeyTaper> = ImageCache::new();
 
 /// The taper of the file `NS4_WAVE_TABLES` names; `Ok(None)` when it is unset.
-fn from_env() -> Result<Option<Arc<B3KeyTaper>>, String> {
+pub(super) fn from_env() -> Result<Option<Arc<B3KeyTaper>>, String> {
     CACHE.get(
         std::env::var(WAVE_TABLES_ENV).ok().as_deref(),
         B3KeyTaper::from_file,
@@ -110,7 +110,7 @@ impl OrganLayer {
     /// Without an OS update file the layer keeps its default weights (D22). Setup-time call
     /// (reads the file).
     pub fn set_b3_key_weights(&mut self, on: bool) {
-        let taper = if on { from_env().ok().flatten() } else { None };
+        let taper = if on { self.parts.taper() } else { None };
         self.b3_weights.set_taper(taper);
     }
 

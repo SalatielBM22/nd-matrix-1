@@ -54,7 +54,7 @@ D291 multiplied the stage by 1.76 because it played 1.76 times under the tail pa
 
 | Item | State |
 |---|---|
-| B3 Bass (model 5) | The real note-on path does **not** call record 0's drawbar and percussion items, which the Bass captures drive. It calls two other items from the method at `0xC00BACE8`, with `(key, 256, 0)`, and they write different words (key 60: `DM 0x951FD = 0.0110` against 0.0322). So the Bass tables are not corrected here: changing the gain alone would not make them the real ones. Which items the Bass stage should follow is open (OPEN-QUESTIONS) |
+| B3 Bass (model 5) | The real note-on path does **not** call record 0's drawbar and percussion items, which the Bass captures drive. It calls two other items from the method at `0xC00BACE8`, with `(key, 256, 0)`, and they write different words (key 60: `DM 0x951FD = 0.0110` against 0.0322, with the levels still at their boot value, section 7). So the Bass tables are not corrected here: changing the gain alone would not make them the real ones. Their levels come from an update routine of their own (section 7) |
 | Vox, Farfisa | A note-on does not call `0xC00BF890` at all |
 | `organ-keydown-weights.md` and other earlier notes | Numbers read from gain-100 runs of model 0 are `100 / 256` of the firmware's |
 
@@ -71,10 +71,40 @@ One note-on of key 36, after a registration was written into one of the four org
 | Items the note-on calls | 1 (drawbars) | 2 | VERIFIED (run) |
 | Drawbars of record 0 (`000000000`, `800000000`, `080000000`) | 3 or 4 weight words change | **none changes** | VERIFIED (run) |
 | Drawbars of records 1, 2, 3 | none | none | VERIFIED (run) |
-| Item level word `+0x10 = 0` | the item's 12 words go | item 0: `0x95122`, `0x951FD`, `0x95209` and `G`; item 1: 12 words of both windows and the generator weights | VERIFIED (run) |
-| Item level word `+0x10 = 62` | no word changes | no word changes | VERIFIED (run): the word gates the item, it is not its level |
+| Item high key `+0x10 = 0` (key 36 is above it) | the item's 12 words go | item 0: `0x95122`, `0x951FD`, `0x95209` and `G`; item 1: 12 words of both windows and the generator weights | VERIFIED (run) |
+| Item high key `+0x10 = 62` | no word changes | no word changes | VERIFIED (run, listing `0xC00BF890`: `+0x0C` and `+0x10` bound the key) |
 
-So the real Bass note-on does not read the organ records that the Bass captures and the opt-in Bass stage drive (the stage takes all nine layer drawbars through record 0's items; the manual gives B3 Bass only the 16' and 8' bass drawbars). Model 0 is the control: its record 0 drawbars do reach the note. Not found: where the two items take their drawbar levels, and which edit writes it (drawbar edits `0x16D` / `0x16E` on the four organ stores of the harness left both items' `+0x10` at 127).
+So the real Bass note-on does not read the organ records that the Bass captures and the opt-in Bass stage drive (the stage takes all nine layer drawbars through record 0's items; the manual gives B3 Bass only the 16' and 8' bass drawbars). Model 0 is the control: its record 0 drawbars do reach the note. An earlier text of this table called `+0x10` a level word; it is the item's high key. The levels are in section 7.
+
+## 7. Where the two Bass items take their levels (checked 2026-12-22)
+
+```bash
+uv run --with unicorn --with capstone python tools/arm_bass_drawbars.py target/fw_unpacked/bank0_CODE.bin target/fw_unpacked/bank0_SRAM.bin keydown.snap
+```
+
+| Fact | Result | Tag |
+|---|---|---|
+| Owner of the two items | The object the note method `0xC00BACE8` runs on, items at `+0x28` and `+0x2C`. It is not one of the four organ records | VERIFIED (run) |
+| Level of an item | Array at item `+0x18`, one integer per entry, count at `+0x14`: 2 entries in the first item, 6 in the second. The key-down multiplies by it | VERIFIED (run, listing) |
+| Who writes the arrays | `0xC00BDC2C(object)`. The object stores it at `+0x3C` beside itself at `+0x38`, the pair each organ record uses for its record update `0xC00BE348` | VERIFIED (run, listing) |
+| Why every earlier run missed it | The harness does not call it (its dirty and busy bytes `+0x50` / `+0x51` stay set, the arrays stay at the 64 they boot with). The capture scripts call the record update by hand for the same reason and never called this one | VERIFIED (run) |
+| Input of the update | Three drawbar positions 0..8 at object `+0x40`, `+0x44`, `+0x48` | VERIFIED (listing, run) |
+| Which edit writes them | `Edt_Org_Preset_kDb1` (`0x16D`) writes `+0x40`; `kDb2` (`0x16E`) writes `+0x44` and `+0x48`; `0x16B`, `0x16C` and `0x16F..0x179` write none of them | VERIFIED (run, values in Q16.16) |
+
+`Db1` and `Db2` are the two bass drawbars (16' and 8') of the manual. Over all 81 pairs every level is exactly a part from 16' plus a part from 8':
+
+| Item, entry | Follows | Level at 8/8 | Weight word it drives (key 36) |
+|---|---|---|---|
+| 0, 0 | 16' | 69 | `DM 0x951FD` (and `G`) |
+| 0, 1 | 16' | 88 | `DM 0x95209` (and `G`) |
+| 1, 0 | 16' and 8' | 139 (44 + 95) | `DM 0x9524D` |
+| 1, 1 | 16' and 8' | 111 (35 + 76) | `DM 0x95259` |
+| 1, 2 | 8' | 139 | `DM 0x95260` |
+| 1, 3 | 8' | 106 | `DM 0x95265` |
+| 1, 4 | 8' | 67 | `DM 0x95269` |
+| 1, 5 | 8' | 44 | `DM 0x9526C` |
+
+So one Bass key sounds two words of the first weight window and six of the second, not the nine drawbar words the opt-in stage writes.
 
 ## Reproduction
 
@@ -95,5 +125,5 @@ python tools/organ_b3_fw_keys.py build docs/research/data/b3-fw-keys.csv b3-stat
 
 ## Follow-ups
 
-1. Find where the two Bass items take their drawbar levels (section 6), then recapture the Bass tables through the real path.
+1. Recapture the Bass tables through the real path: install model 5, set the two positions, run `0xC00BDC2C`, then call the two items of the Bass object with `(key, 256, 0)` (section 7). Then point the opt-in stage at those eight entries.
 2. Re-run the `organ_b3` clip with `--b3-processor on` where the recording is available.

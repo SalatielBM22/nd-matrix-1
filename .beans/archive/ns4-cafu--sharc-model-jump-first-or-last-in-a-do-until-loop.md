@@ -1,11 +1,11 @@
 ---
 # ns4-cafu
 title: 'SHARC model: jump first or last in a DO UNTIL loop body'
-status: in-progress
+status: completed
 type: task
 priority: normal
 created_at: 2026-11-29T03:28:39Z
-updated_at: 2026-12-22T16:00:00Z
+updated_at: 2026-12-22T18:00:00Z
 ---
 
 ## Context
@@ -17,7 +17,7 @@ PR #747 pinned 126 of 440 simulator cases where the model differs: a jump to the
 ## Acceptance Criteria
 - [x] A trace probe on the CCES simulator shows which body instructions execute for each jump position.
 - [x] `arith_loop.rs` reproduces the simulator in all 440 branch cases; the pinned-difference test becomes an exact test.
-- [ ] Firmware images (FX, PNO, ORG, SY1SY2, SMP start-up gates) run unchanged or any change is explained.
+- [x] Firmware images (FX, PNO, ORG, SY1SY2, SMP start-up gates) run unchanged or any change is explained.
 
 ## Out of Scope
 Counter (`LCE`) loops with jumps, calls in the body, conditional jumps (listed as follow-ups in sharc-loops.md).
@@ -28,4 +28,4 @@ Firmware has no plausible non-LCE `DO UNTIL` loops except the SY1SY2 boot kernel
 ## Summary of Changes
 `core/arith_jump.rs`: a jump to the next instruction as the first or second to last body instruction of an arithmetic loop ends the loop early when the condition holds. All 440 `branch` cases and 60 `trace` cases match; the pinned-difference test is now exact. A fitted rule was enough, no fetch-level loop model (`docs/research/sharc-loops.md`).
 
-Open: the firmware-images criterion. The images are not available in the cloud environment, so it has to be run on the owner's machine before this bean is completed.
+Firmware images: run by the owner on their machine (the cloud environment has none), 8 of 8 outputs identical before and after the change, start-up and idle only (PR 1176).

@@ -1,0 +1,9 @@
+### D1200. The firmware organ tables and stages are built with the reserved engine
+
+- **Status:** accepted 2026-12-22. Output unchanged.
+- **Decided by:** the repository owner asked for the fix of the audio-thread lock in the option switches (review of D1175); the design follows D483.
+- **Context:** `FirmwareOptions::apply_exact` runs on the audio thread. With an OS update file named, the B3 wheel law, key weight and percussion weight switches locked the image cache on every re-send, and the first switch of the Farfisa, B3 Bass or B3 stage built it there (84,448 allocator calls for all of them). D483 left this file read open.
+- **Decision:** `reserve_audio_stages` loads the three tables and builds the three stages of both organ layers when a file is named; a switch moves them into place. They belong to the engine: a copy of a layer carries none, and a replaced layer hands them on, with the keys of an installed stage released.
+- **Why:** The callback must not lock, allocate or read files, and `reset()` restores the loaded options into a spare engine whose builder does not know them.
+- **Alternatives:** build the stages on the control thread when an option is asked for and send them with the command (rejected: needs new message types in the standalone and the plugin and does not cover the spare engine of `reset()`); only skip the reload when already loaded (rejected: the first switch still builds on the audio thread).
+- **Impact:** `organ/firmware_parts.rs`, the six organ setters, `swap_engine_owned` (was `swap_leslie`), `render_opts.rs`, `engine/program_fx.rs`, `tests/no_alloc_organ_parts.rs`. Only with a file named: the first reserved engine of a process takes about 1.1 s longer to build and every reserved engine holds about 5 MB more. A stage reused after Layer Init keeps its filter memory (ASSUMED inaudible; not measured).
