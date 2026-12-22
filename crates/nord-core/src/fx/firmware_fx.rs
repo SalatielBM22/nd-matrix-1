@@ -110,6 +110,15 @@ pub struct FirmwareFx {
     /// synth units, the ARM's block count words times two frames) instead of
     /// `LayerFxChain::mod1_rest_frames`. Only read with `mod1`. Not in `FX_PORT_NAMES`, not in `ALL`.
     pub mod1_unit_calls: bool,
+    /// Opt-in: the Amp EQ runs the tone stack routine of the layer's unit, `0x124497` (4 frames per
+    /// call) on the synth chains and `0x1243F4` elsewhere (`LayerFxChain::mod1_unit_frames`),
+    /// instead of `LayerFxChain::eq_frames`. VERIFIED install rows (`tools/fx_tone_rows.py`). The
+    /// words stay the piano's. Only read with `eq`. Not in `FX_PORT_NAMES`, not in `ALL`.
+    pub eq_unit_calls: bool,
+    /// Opt-in: the Amp EQ words come from the ARM's laws (`fw_eq_words`) instead of the 13-point
+    /// tables and the product form of mid gain and mid frequency. VERIFIED against a full ARM
+    /// capture (`tools/fx_eq_law.py`). Only read with `eq`. Not in `FX_PORT_NAMES`, not in `ALL`.
+    pub eq_word_laws: bool,
     /// Opt-in (D214): the firmware compressor runs ahead of the amp / LP24 stage instead of after
     /// the EQ. The block-rate gain steps of the gain computer then meet the amp low-pass; after the
     /// amp they leave a broadband floor 15 to 17 dB above the hardware clip A:25 at 5 to 16 kHz
@@ -231,6 +240,8 @@ impl FirmwareFx {
         lp24: false,
         compressor_row: false,
         mod1_unit_calls: false,
+        eq_unit_calls: false,
+        eq_word_laws: false,
         compressor_first: false,
         mod_fx_laws: false,
         pump_clock_law: false,
@@ -276,6 +287,8 @@ impl FirmwareFx {
         lp24: true,
         compressor_row: true,
         mod1_unit_calls: false,
+        eq_unit_calls: false,
+        eq_word_laws: false,
         compressor_first: false,
         mod_fx_laws: true,
         pump_clock_law: false,
