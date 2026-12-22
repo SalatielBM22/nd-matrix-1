@@ -20,9 +20,12 @@ struct Kept {
     /// Piano A / B Touch right after the load: one host value covers both layers, so the layer a
     /// single-layer load left alone may carry it.
     touch: [VelocityTouch; 2],
-    /// Groups the host drove when it was loaded (`ProgramHold::running`): a rebuild writes them
-    /// again before the preset, so host edits outside what the preset writes survive.
+    /// Groups of this load the host drove (`ProgramHold::running`): a rebuild writes them again
+    /// before the preset, so host edits outside what the preset writes survive.
     host: u32,
+    /// The engine's Layer Scene I / II switches right before the load. A rebuild puts them back:
+    /// the host's current values may belong to another scene.
+    masks: [u8; 2],
 }
 
 /// A whole-section load replaces its section and a single-layer load the same layer's load in the
@@ -96,8 +99,15 @@ impl LoadedPresets {
         params: &Stage4Params,
         bin: &Bin,
     ) {
+        // A host move not synced yet would be held by this load and never reach the engine: write
+        // the host's groups first. Only groups the load holds: the block sync writes the others,
+        // and pedals act on edges, so they must not be written ahead of a replay.
+        let held = groups(&preset, single) & !Group::Levels.bit();
+        let host = params.program_hold.running() & held;
+        params.program_overrides.observe(params);
+        params.write_to_engine(engine, |g| host & g.bit() != 0);
         let scene = engine.scene.scene_2_active;
-        let host = params.program_hold.running();
+        let masks = [engine.scene.scene_1_mask, engine.scene.scene_2_mask];
         engine.load_section_preset(&preset, single);
         let touch_after = [engine.piano_a.touch, engine.piano_b.touch];
         let written = written_layers(&preset, single);
@@ -139,6 +149,7 @@ impl LoadedPresets {
                     scene,
                     touch: touch_after,
                     host: host | dropped,
+                    masks,
                 })
             }
             None => bin.put(Garbage::Preset(preset)),
@@ -154,11 +165,9 @@ impl LoadedPresets {
 
     /// Applies them again, in order, to a freshly built engine.
     pub fn restore(&self, engine: &mut Stage4Engine, params: &Stage4Params) {
-        // Levels are tracked per parameter and firmware / live values are written by the block
-        // sync that follows.
-        let skip = Group::Levels.bit() | Group::Firmware.bit() | Group::Live.bit();
         for kept in self.slots.iter().flatten() {
-            params.write_to_engine(engine, |g| kept.host & !skip & g.bit() != 0);
+            params.write_to_engine(engine, |g| kept.host & g.bit() != 0);
+            [engine.scene.scene_1_mask, engine.scene.scene_2_mask] = kept.masks;
             // A preset writes the active scene's switches: replay it in the scene it saw.
             engine.scene.scene_2_active = kept.scene;
             engine.load_section_preset(&kept.preset, kept.single);
@@ -198,7 +207,10 @@ mod tests {
 
     #[test]
     fn a_rebuild_replays_in_the_scene_of_the_load_and_keeps_other_levels() {
-        let params = Arc::new(Stage4Params::default());
+        let params = Arc::new(Stage4Params {
+            layer_scene_ii: nih_plug::prelude::BoolParam::new("Layer Scene II", true),
+            ..Default::default()
+        });
         params.program_hold.bind(&params);
         let mut engine = Stage4Engine::new(48_000.0);
         engine.scene.scene_2_active = true;
@@ -291,6 +303,71 @@ mod tests {
                 "{loads} loads"
             );
         }
+    }
+
+    fn piano_b_on() -> Arc<Stage4Params> {
+        let params = Arc::new(Stage4Params {
+            piano_b_enabled: nih_plug::prelude::BoolParam::new("Piano B Active", true),
+            ..Default::default()
+        });
+        params.program_hold.bind(&params);
+        params
+    }
+
+    fn load_organ(params: &Stage4Params, engine: &mut Stage4Engine) -> LoadedPresets {
+        let mut kept = LoadedPresets::default();
+        kept.load(organ(OrganModel::Vox), None, engine, params, &Bin::inline());
+        kept
+    }
+
+    /// The host move and the load are drained in the same block, before the block sync.
+    #[test]
+    fn a_host_move_pending_at_a_load_reaches_the_live_engine() {
+        let params = piano_b_on();
+        params.program_hold.hold(Group::PROGRAM);
+        params.program_hold.set_test_value("piano_b_enabled", 0.5);
+        let mut engine = Stage4Engine::new(48_000.0);
+        let kept = load_organ(&params, &mut engine);
+        params.sync_to_engine(&mut engine);
+        let mut fresh = Stage4Engine::new(48_000.0);
+        kept.restore(&mut fresh, &params);
+        params.sync_to_engine(&mut fresh);
+        assert_ne!(engine.scene.scene_1_mask & (1 << LayerId::PianoB as u8), 0);
+        assert_eq!(fresh.scene.scene_1_mask, engine.scene.scene_1_mask);
+    }
+
+    #[test]
+    fn a_rebuild_keeps_the_switches_in_the_scene_of_the_load() {
+        let params = piano_b_on();
+        let mut engine = Stage4Engine::new(48_000.0);
+        params.sync_to_engine(&mut engine);
+        let kept = load_organ(&params, &mut engine);
+        // The host selects Layer Scene II after the load.
+        let later = Stage4Params {
+            layer_scene_ii: nih_plug::prelude::BoolParam::new("Layer Scene II", true),
+            ..Default::default()
+        };
+        let mut fresh = Stage4Engine::new(48_000.0);
+        kept.restore(&mut fresh, &later);
+        assert_eq!(fresh.scene.scene_1_mask, engine.scene.scene_1_mask);
+    }
+
+    #[test]
+    fn a_rebuild_applies_a_held_foot_switch_after_the_replay() {
+        let mut held = Stage4Params::default();
+        held.pedals.foot_func = nih_plug::prelude::IntParam::new(
+            "Foot Switch",
+            2,
+            nih_plug::prelude::IntRange::Linear { min: 0, max: 4 },
+        );
+        let params = piano_b_on();
+        let mut engine = Stage4Engine::new(48_000.0);
+        let kept = load_organ(&params, &mut engine);
+        held.pedals.foot = nih_plug::prelude::BoolParam::new("Foot Switch Pedal", true);
+        let mut fresh = Stage4Engine::new(48_000.0);
+        kept.restore(&mut fresh, &held);
+        held.sync_to_engine(&mut fresh);
+        assert!(fresh.scene.scene_2_active, "Layer Scene toggle");
     }
 
     #[test]
