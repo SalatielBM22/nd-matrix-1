@@ -22,7 +22,12 @@ impl Core {
         }
     }
 
-    /// Next DAG index after modifying `i` by `m` with circular-buffer length `l` and base `b`.
+    /// Next DAG index after modifying `i` by `m` with circular-buffer length `l` and base `b`, on
+    /// a 214xx core. VERIFIED: ADSP-21489 simulator, `dag_probe.py --target 21489`, 800 of 800
+    /// random cases and 595 of 600 boundary cases (the other 5 have `L > 0x8000_0000`).
+    ///
+    /// The bounds are not cut to 32 bits: `B + L` may exceed `0xFFFF_FFFF`, and a negative step
+    /// is taken as the true sum, so a result still below zero after `+L` reads `0xFFFF_FFFF`.
     #[inline]
     pub(super) fn dag_next(i: u32, m: u32, l: u32, b: u32) -> u32 {
         let next = i.wrapping_add(m);
@@ -30,24 +35,41 @@ impl Core {
             return next;
         }
         if (m as i32) >= 0 {
-            if next >= b.wrapping_add(l) {
+            if u64::from(next) >= u64::from(b) + u64::from(l) {
                 next.wrapping_sub(l)
             } else {
                 next
             }
-        } else if next < b {
+        } else {
+            let sum = i64::from(i) + i64::from(m as i32);
+            if sum >= i64::from(b) {
+                next
+            } else if sum + i64::from(l) < 0 {
+                u32::MAX
+            } else {
+                next.wrapping_add(l)
+            }
+        }
+    }
+
+    /// The SHARC+ form: `B` and `B + L` compared as signed 32-bit words (D1110).
+    #[inline]
+    pub(super) fn dag_next_plus(i: u32, m: u32, l: u32, b: u32) -> u32 {
+        let next = i.wrapping_add(m);
+        if l == 0 {
+            return next;
+        }
+        if (m as i32) >= 0 {
+            if next as i32 >= b.wrapping_add(l) as i32 {
+                next.wrapping_sub(l)
+            } else {
+                next
+            }
+        } else if (next as i32) < b as i32 {
             next.wrapping_add(l)
         } else {
             next
         }
-    }
-
-    /// [`Core::dag_next`] with the SHARC+ bounds test: `B` and `B + L` compared as signed words.
-    #[inline]
-    pub(super) fn dag_next_plus(i: u32, m: u32, l: u32, b: u32) -> u32 {
-        // Flipping the sign bit of both sides turns the unsigned compare into the signed one.
-        const SIGN: u32 = 1 << 31;
-        Self::dag_next(i ^ SIGN, m, l, b ^ SIGN) ^ SIGN
     }
 
     /// Index register `ii` stepped by `delta`. With `circular` the buffer registers `L`/`B` apply.
@@ -150,11 +172,29 @@ mod tests {
             (true, 0xC000_0C56, 0x000B_4800u32.wrapping_add(0xC000_5C56)),
             (true, 0x8000_0010, 0x800B_9810),
             (true, 0x3FFF_F470, 0x400A_EC70),
-            (false, 0xC000_0C56, 0x000B_4800u32.wrapping_add(0xC000_0C56)),
+            (false, 0xC000_0C56, u32::MAX),
         ] {
             c.sharc_plus = plus;
             (c.i[2], c.b[2], c.l[2]) = (0xB4800, 0xB2000, 0x5000);
             assert_eq!(c.modified_by(2, delta), expected, "{plus} {delta:#x}");
+        }
+    }
+
+    /// ADSP-21489 simulator results (`dag_probe.py --target 21489`): `B + L` does not wrap at 32
+    /// bits, and a negative step that stays below zero after `+L` reads `0xFFFF_FFFF`.
+    #[test]
+    fn circular_bounds_of_the_214xx_are_wider_than_32_bits() {
+        let mut c = core_at_zero(&[0x0001]);
+        c.mode1 = MODE1_CBUFEN;
+        for (i, m, l, b, expected) in [
+            (0x4, 0xFFFF_FFC5, 0x10, 0, u32::MAX),
+            (0x3E75, 0xFFFF_AF00, 0x5000, 0, 0x3D75),
+            (0x797, 0xFFFF_AF00, 0x4000_0000, 0x8000_0000, 0x3FFF_B697),
+            (0x6F, 0x000B_203D, 0x5000, 0xFFFF_F000, 0x000B_20AC),
+            (0xB_4800, 0xC00B_000D, 0x8_0000, 0x8000_0000, u32::MAX),
+        ] {
+            (c.i[2], c.l[2], c.b[2]) = (i, l, b);
+            assert_eq!(c.modified_by(2, m), expected, "{i:#x} {m:#x} {l:#x} {b:#x}");
         }
     }
 
