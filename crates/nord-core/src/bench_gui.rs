@@ -10,6 +10,7 @@ use crate::bench::{
     fnv1a_f32, BLOCK_FRAMES, FNV_BASIS, KEY_RANGE, SAMPLE_RATE, STANDALONE_MASTER_VOL,
 };
 use crate::engine::Stage4Engine;
+use crate::flush_denormals::FlushDenormals;
 use crate::midi::MidiEvent;
 use crate::render_opts::FirmwareOptions;
 use std::collections::VecDeque;
@@ -161,6 +162,8 @@ pub struct Timed {
 
 /// Renders `cfg` once on the engine `setup` leaves and times every block.
 pub fn time_blocks(cfg: GuiBenchConfig, setup: impl FnOnce(&mut Stage4Engine)) -> Timed {
+    // The float mode of the standalone callback this bench stands in for (D441).
+    let _flush = FlushDenormals::enable();
     let mut e = engine(&cfg);
     setup(&mut e);
     let mut chord = Chord::new(cfg.keys);
