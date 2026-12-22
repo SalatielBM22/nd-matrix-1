@@ -149,10 +149,10 @@ Hits are over boot plus 1,900 ticks (`arm-poll-census`, v1.68; v1.66 counts are 
 | `mmu_enable_mcr` skipped | CP15 MMU enable | 1 | stub removed | boot only |
 | `dsp_download` returns 0 | DSP image download | 1 | returns 1; removed | boot only |
 | `spi_download_block` returns 0 | send a block, poll the DSP status | 4 | returns 1 | none |
-| same | | | removed | **run does not finish** |
+| same | | | removed | **run fails (engine exit 1)** |
 | `logger` returns 0 | variadic log (kind 8 blinks forever) | 88,464 | returns 1 | none |
 | `board_config_query`, `*r2 = 0` | board configuration read | 2 | `*r2 = 1` | none |
-| `spi_transfer` / `DspRead` | SPI master transfer, DSP replies | 30,021 | boot answer 1 | **run does not finish** |
+| `spi_transfer` / `DspRead` | SPI master transfer, DSP replies | 30,021 | boot answer 1 | **run fails (engine exit 1)** |
 | `spi_count_check` `r5 = 0` | transfer count test | 24 | see 5.3 | |
 | `board_attach` present | board probe | 1 | not present | boot only |
 | null calls return 0 | 25 calls into unmapped low memory | 25 | return 1 | none (ARM hash) |

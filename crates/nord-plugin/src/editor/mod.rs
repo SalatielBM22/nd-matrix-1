@@ -25,6 +25,8 @@ pub mod coverage;
 #[cfg(test)]
 mod dialog_tests;
 pub mod draw;
+#[cfg(test)]
+mod idle_repaint_tests;
 pub mod index;
 #[cfg(test)]
 mod library_open_tests;

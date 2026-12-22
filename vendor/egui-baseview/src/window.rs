@@ -9,6 +9,7 @@ use egui::{pos2, vec2, Pos2, Rect, Rgba, ViewportCommand};
 use keyboard_types::Modifiers;
 use raw_window_handle::HasRawWindowHandle;
 
+use crate::repaint_filter::{RepaintFilter, Surface};
 use crate::{renderer::Renderer, GraphicsConfig};
 
 pub struct Queue<'a> {
@@ -104,6 +105,7 @@ where
     bg_color: Rgba,
     close_requested: bool,
     repaint_after: Option<Instant>,
+    repaint_filter: RepaintFilter,
 }
 
 impl<State, U> EguiWindow<State, U>
@@ -206,6 +208,7 @@ where
             bg_color,
             close_requested,
             repaint_after: Some(start_time),
+            repaint_filter: RepaintFilter::default(),
         }
     }
 
@@ -365,15 +368,30 @@ where
         };
 
         if do_repaint_now {
-            self.renderer.render(
-                #[cfg(feature = "opengl")]
-                window,
-                self.bg_color,
-                self.physical_size,
-                full_output.pixels_per_point,
-                &mut self.egui_ctx,
-                &mut full_output,
-            );
+            let textures = &full_output.textures_delta;
+            let textures_changed = !textures.set.is_empty() || !textures.free.is_empty();
+            let surface = Surface {
+                width: self.physical_size.width,
+                height: self.physical_size.height,
+                pixels_per_point: full_output.pixels_per_point,
+                clear_color: self.bg_color.to_array(),
+            };
+            if self.repaint_filter.needs_paint(
+                now,
+                surface,
+                &full_output.shapes,
+                textures_changed,
+            ) {
+                self.renderer.render(
+                    #[cfg(feature = "opengl")]
+                    window,
+                    self.bg_color,
+                    self.physical_size,
+                    full_output.pixels_per_point,
+                    &mut self.egui_ctx,
+                    &mut full_output,
+                );
+            }
 
             self.repaint_after = None;
         } else if let Some(repaint_after) = now.checked_add(viewport_output.repaint_delay) {
