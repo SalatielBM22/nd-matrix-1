@@ -105,6 +105,14 @@ impl FwCabinet {
         self.pos = if self.pos == 0 { LEN - 1 } else { self.pos - 1 };
     }
 
+    /// Stores four silent frames without summing: the state of [`Self::process_block4`] on a
+    /// silent block. The caller knows the output (`fw_amp_idle.rs`).
+    pub(super) fn push_silent4(&mut self) {
+        for _ in 0..4 {
+            self.push([0.0; 2]);
+        }
+    }
+
     /// One stereo frame through the cabinet.
     ///
     /// The four chains (two channels, `a` and `b`) are independent, so they run in lockstep: the
