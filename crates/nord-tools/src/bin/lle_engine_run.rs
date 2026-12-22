@@ -16,7 +16,7 @@
 //!                [--sample FILE.nsmp4 [--sample-bind-after TICK]]
 //!                [--dsp-message TICK:PATH:COMM:WORD:VALUE]...
 //!                [--fx-reverb off|0..=11] [--fx-routing assumed|firmware]
-//!   --fx-routing  opt-in (D480): `firmware` wires the tone chips to the FX cores as the images'
+//!   --fx-routing  opt-in (D482): `firmware` wires the tone chips to the FX cores as the images'
 //!            SPORT DMA descriptors do; default `assumed`
 //!   --fx-reverb  opt-in (D455): serve the FX pool sizes and run the stage pumps; a type also
 //!            selects that program reverb (v1.66 images; `off` is the dry reference)

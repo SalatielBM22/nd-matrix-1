@@ -3,7 +3,7 @@
 //! * [`clock`]: the virtual-time scheduler (ARM timer ticks to DSP passes, integer exact).
 //! * [`arm`]: the ARM0 side behind the [`arm::ArmHost`] trait (real [`arm::Arm0`] or a test fake).
 //! * [`fx_effect`]: opt-in program effect (reverb) in the engine, default off (D455).
-//! * [`fw_route`]: opt-in tone chip to FX routing from the images' DMA descriptors (D480).
+//! * [`fw_route`]: opt-in tone chip to FX routing from the images' DMA descriptors (D482).
 //! * [`tick_budget`]: the ARM instruction budget of a 24 kHz tick, derived from the firmware clocks.
 //! * [`route`]: ARM message to chip/core routing.
 //! * [`smp_refill`]: SMP `.npno` page refill (descriptor detection, flash placement).

@@ -1,5 +1,5 @@
 //! Opt-in routing of the tone chips into the FX cores as the firmware's own SPORT DMA descriptors
-//! lay it out (D480, `lle_engine_run --fx-routing firmware`, `docs/research/lle-fx-routing.md`).
+//! lay it out (D482, `lle_engine_run --fx-routing firmware`, `docs/research/lle-fx-routing.md`).
 //! Default off: the engine keeps `load::default_routes` and its digests.
 //!
 //! Per FX pass, each tone chip's newest transmit half is copied word for word into its receive

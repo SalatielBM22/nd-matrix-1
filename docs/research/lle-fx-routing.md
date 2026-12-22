@@ -1,4 +1,4 @@
-# What reaches the FX cores: routing from the SPORT DMA descriptors (D480, opt-in)
+# What reaches the FX cores: routing from the SPORT DMA descriptors (D482, opt-in)
 
 - **Checked:** 2026-12-22, OS v1.66, base `main` at `37940c5` plus PR #1035 (D455), bean `ns4-lle4`.
 - **Sources (local, never committed):** the DSP images (`{PNO,ORG,FX}/core1_l2.bin` and SRAM), the factory bank (`.npno`, `.nsmp4` entries), ARM0 images with per-program EEPROM. Listing and descriptor readings cited from [lle-fx-stage-install](lle-fx-stage-install.md) rounds 30 and 41, [oq36-pno-fx-transfer](oq36-pno-fx-transfer.md).
@@ -87,5 +87,5 @@ cargo test --release -p nord-lle --lib fw_route
 
 - Why the ORG cores transmit nothing for Organ Pipe Mix (they get no key phase words, round 29 of [lle-fx-stage-install](lle-fx-stage-install.md)).
 - Who consumes the SY frame (words 0..5) on the instrument; until then samples need the default routing.
-- How many frames an FX pass takes (OQ84): the input stage copies 4 words of the 8-word ungated and SMP chunks per pass.
+- How many frames an FX pass takes (OQ89): the input stage copies 4 words of the 8-word ungated and SMP chunks per pass.
 - Why the ungated audio gets no program reverb here: whether a send stage should move it to the gated buses.

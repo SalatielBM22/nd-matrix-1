@@ -43,7 +43,7 @@ pub struct Args {
     /// none.
     pub fx: Option<FxEffect>,
     /// `--fx-routing firmware`: opt-in wiring from the images' DMA descriptors
-    /// (`nord_lle::fw_route`, D480), default the assumed `default_routes`.
+    /// (`nord_lle::fw_route`, D482), default the assumed `default_routes`.
     pub fw_routing: bool,
 }
 

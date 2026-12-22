@@ -35,7 +35,7 @@ Audio flows live from the tone-generating SHARC chips (`ORG`, `PNO`, `SY1SY2`, `
 - [ ] `nord-arm` captures the real EMIFA ports so the recorded boot log is not needed (D265 follow-up)
 - [ ] Frame exchange inside the threaded scheduler: the deterministic threaded bus exists (`ns4-thbs`, `runner/threaded_bus/`) but is not wired into `LleEngine`
 
-### Firmware routing (2026-12-22, D480, [lle-fx-routing](../docs/research/lle-fx-routing.md))
+### Firmware routing (2026-12-22, D482, [lle-fx-routing](../docs/research/lle-fx-routing.md))
 - [x] Opt-in routing of the tone chips into FX Core1/Core2 from the DMA descriptors; default digests unchanged
 - [x] PNO core 2 audio (organ and synth programs) reaches the host through FX Core1
 - [ ] ORG core 1 / core 2 and FX Core2 carry audio (zero in every run)
