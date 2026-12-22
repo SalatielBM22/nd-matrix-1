@@ -22,6 +22,7 @@ mod b3_key_taper;
 mod b3_keys;
 #[allow(dead_code)] // data only, not wired (research organ-percussion-path)
 mod b3_perc_fw;
+mod b3_perc_response;
 mod b3_perc_weights;
 mod b3_tail;
 mod b3_weights;

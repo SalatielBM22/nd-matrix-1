@@ -149,6 +149,12 @@ impl B3BassStage {
         &self.machine
     }
 
+    /// The firmware machine, writable (oracle tests).
+    #[cfg(test)]
+    pub(super) fn machine_mut(&mut self) -> &mut Machine {
+        &mut self.machine
+    }
+
     /// Key-down of `note` at the transposed `key`.
     pub(super) fn note_on(&mut self, note: usize, key: i32) {
         if !(MIN_KEY..=MAX_KEY).contains(&key) || self.keys[note] >= 0 {

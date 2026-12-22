@@ -40,7 +40,7 @@ Partial level with the option on, relative to the 4' column used by default (der
 ## Implications
 
 - `--b3-percussion-weights on` reads the table from the user's OS file (D128). Default off; the default render is byte identical (`render_hash`).
-- The absolute percussion level stays ASSUMED: the anchor is still 0.12 relative to a full 4' drawbar.
+- Superseded: the processor treats the percussion window differently from a drawbar window; the option now follows it, with no 0.12 anchor ([organ-percussion-response](organ-percussion-response.md)).
 - With the option on, keys outside the window have no percussion (2nd: below 24 and above 102; 3rd: below 17 and above 95).
 
 ## Follow-ups

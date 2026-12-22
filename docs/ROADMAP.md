@@ -305,7 +305,7 @@ The ticks below mean the model exists and is tested. Which parts match the firmw
 - [x] Percussion path (second engine family `0xC00BF890`, `0xC00BE348`), key-up and velocity source: decoded on the real ARM (per-key weight table, carrier `0xB44CB`, speed / level block, no velocity, key-up reset; `organ/b3_perc_fw.rs`, `tools/arm_organ_perc.py`, [organ-percussion-path](research/organ-percussion-path.md), D284)
 - [x] Percussion oracle render: the processor ignores the block, key weight and carrier; enable = dry gain 0.7 exactly; opt-in `--b3-percussion-gain on` ([organ-percussion-oracle](research/organ-percussion-oracle.md), D289)
 - [x] Percussion consumer of `DM 0xB44B6..0xB44C0` / `0xB44EB`: the B3 processor `0x121E2B`; pole, level and 3rd harmonic roles confirmed, opt-in `--b3-percussion-envelope on` ([organ-percussion-consumer](research/organ-percussion-consumer.md), D465)
-- [x] Percussion key weights from the ARM table, opt-in `--b3-percussion-weights on` ([organ-percussion-key-weights](research/organ-percussion-key-weights.md))
+- [x] Percussion key weights from the ARM table, opt-in `--b3-percussion-weights on` ([organ-percussion-key-weights](research/organ-percussion-key-weights.md)). [x] The same option runs the processor's path response and level words, within 0.64 dB of the stage ([organ-percussion-response](research/organ-percussion-response.md), D_PRC)
 - [ ] Percussion: hardware clip with percussion; default decision
 - [x] Native rotary cabinet colour: opt-in `--rotary-cabinet on` fitted to the D356 band deltas (D1082); default off, hardware clip pending
 - [x] Amp type 7 To Rotary: opt-in `--fx-to-rotary-bypass` skips the engine drive (drive 0.5 jump +9.19 to 0.00 dB); hardware check of the drive knob pending
