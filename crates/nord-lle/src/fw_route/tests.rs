@@ -3,6 +3,7 @@
 
 use super::desc::parse;
 use super::plan::tests::{fx_l2, tone_l2};
+use super::sy::tests::{put_tcbs, rx_l2};
 use super::*;
 use crate::arm::FakeArm;
 use crate::engine::{ChipNode, Precision};
@@ -31,9 +32,15 @@ impl BusNode for Memory {
 }
 
 const NAMES: [&str; 6] = ["pno1", "pno2", "org1", "org2", "fx1", "fx2"];
+/// The same chips with the SY after them.
+const WITH_SY: [&str; 7] = ["pno1", "pno2", "org1", "org2", "fx1", "fx2", "sy"];
 
 fn engine() -> LleEngine<FakeArm> {
-    let chips = NAMES
+    engine_of(&NAMES)
+}
+
+fn engine_of(names: &[&str]) -> LleEngine<FakeArm> {
+    let chips = names
         .iter()
         .enumerate()
         .map(|(i, n)| ChipNode {
@@ -46,7 +53,7 @@ fn engine() -> LleEngine<FakeArm> {
             }),
         })
         .collect();
-    let names: Vec<String> = NAMES.iter().map(|s| s.to_string()).collect();
+    let names: Vec<String> = names.iter().map(|s| s.to_string()).collect();
     LleEngine::new(
         FakeArm::default(),
         chips,
@@ -56,18 +63,20 @@ fn engine() -> LleEngine<FakeArm> {
     .unwrap()
 }
 
-fn plan() -> Vec<Link> {
-    plan::links(
-        &|d| {
-            parse(&if d == "ORG" {
-                tone_l2(&[0, 1])
-            } else {
-                tone_l2(&[1])
-            })
-        },
-        &parse(&fx_l2()),
-    )
-    .unwrap()
+fn plan() -> Plan {
+    let strips = |d: &str| {
+        parse(&if d == "ORG" {
+            tone_l2(&[0, 1])
+        } else {
+            tone_l2(&[1])
+        })
+    };
+    let rings = |d: &str| parse(&rx_l2(if d == "ORG" { &[0, 1] } else { &[1] }));
+    Plan {
+        links: plan::links(&strips, &parse(&fx_l2())).unwrap(),
+        sy: sy::rx_rings(&rings).unwrap(),
+        smp: smp::Slots([[0x500, 0x50A], [0x600, 0x60A]]),
+    }
 }
 
 fn dm(e: &mut LleEngine<FakeArm>, node: usize) -> &mut Core {
@@ -152,7 +161,7 @@ fn an_fx_core_2_pointer_outside_the_strip_writes_nothing() {
 fn a_missing_tone_chip_is_an_error() {
     let mut e = engine();
     let mut p = plan();
-    p[0].source = "org9";
+    p.links[0].source = "org9";
     assert!(e.set_fw_routing(p).err().unwrap().contains("org9"));
 }
 
@@ -167,16 +176,121 @@ fn the_wiring_refuses_core_aliases_and_a_missing_fx_core() {
 }
 
 #[test]
-fn only_fx_core_1_and_smp_keep_bus_routes() {
+fn the_sy_frame_reaches_each_synth_core_ring_as_two_alternating_slices() {
+    for on in [false, true] {
+        let mut e = engine_of(&WITH_SY);
+        put_tcbs(dm(&mut e, 6));
+        let levels = on.then(|| e.set_fw_routing(plan()).unwrap());
+        let frame = 0x9_32CA;
+        let _ = dm(&mut e, 6).dm_write(0x9_3590, frame);
+        // voice 0 of pno2 (word 0 and its packed twin at 40), voice 1 of org1 (words 82, 122)
+        for (at, v) in [(0, 0.5f32), (40, 0.25), (82, -0.75), (122, 0.125)] {
+            let _ = dm(&mut e, 6).dm_write(frame + at, v.to_bits());
+        }
+        run(&mut e);
+        let want = |v: f32| if on { v.to_bits() } else { 0 };
+        for half in [0x300, 0x400] {
+            assert_eq!(dm(&mut e, 1).dm_read(half), Ok(want(0.5)), "on={on}");
+            assert_eq!(dm(&mut e, 1).dm_read(half + 1), Ok(want(0.25)));
+            assert_eq!(dm(&mut e, 2).dm_read(half + 4), Ok(want(-0.75)));
+            assert_eq!(dm(&mut e, 2).dm_read(half + 5), Ok(want(0.125)));
+            assert_eq!(dm(&mut e, 3).dm_read(half), Ok(0));
+        }
+        if let Some(l) = levels {
+            assert!(
+                report(&l).contains("sy -> org1 voices   0.750000"),
+                "{}",
+                report(&l)
+            );
+        }
+    }
+}
+
+#[test]
+fn an_sy_chip_with_other_transmit_descriptors_is_refused() {
+    let mut e = engine_of(&WITH_SY);
+    assert!(e.set_fw_routing(plan()).err().unwrap().contains("SY image"));
+}
+
+#[test]
+fn only_fx_core_1_keeps_a_bus_route() {
     let names: Vec<String> = ["pno1", "smp", "fx1", "fx2"].map(String::from).into();
     let r = routes(&names).unwrap();
-    assert_eq!(r.len(), 2);
+    assert_eq!(r.len(), 1);
     assert_eq!((r[0].from, r[0].to), (2, Dest::Host));
-    assert_eq!(
-        r[1].to,
-        Dest::NodePort {
-            node: 2,
-            port: SMP_FX_PORT
-        }
+}
+
+/// An SMP chip that only has a transmit port: four units per pass, word `w` of unit `u` holding
+/// `1 + u + w / 100`.
+struct Units(Vec<Frame>);
+
+impl BusNode for Units {
+    fn in_frames(&self) -> usize {
+        0
+    }
+    fn set_unit_port(&mut self, on: bool) -> bool {
+        self.0 = (0..4 * 10)
+            .map(|p| {
+                let w = |w: usize| 1.0 + (p / 10) as f32 + w as f32 / 100.0;
+                [w(2 * (p % 10)), w(2 * (p % 10) + 1)]
+            })
+            .filter(|_| on)
+            .collect();
+        true
+    }
+    fn port_output(&self, _: u32) -> &[Frame] {
+        &self.0
+    }
+    fn run_pass(&mut self, _: &[Frame]) -> Result<Vec<Frame>, String> {
+        Ok(vec![])
+    }
+}
+
+#[test]
+fn an_smp_unit_is_split_over_the_fx_cores_and_two_units_fill_a_ring_half() {
+    let names: Vec<String> = ["pno1", "pno2", "org1", "org2", "fx1", "fx2", "smp"]
+        .map(String::from)
+        .into();
+    let chips = names
+        .iter()
+        .zip(0..)
+        .map(|(n, i)| ChipNode {
+            comm: i,
+            core: 0,
+            name: n.clone(),
+            node: if n == "smp" {
+                Box::new(Units(Vec::new())) as Box<dyn BusNode>
+            } else {
+                Box::new(Memory {
+                    core: Core::new(&[]),
+                    detached: false,
+                })
+            },
+        })
+        .collect();
+    let mut e = LleEngine::new(
+        FakeArm::default(),
+        chips,
+        routes(&names).unwrap(),
+        Precision::Exact,
+    )
+    .unwrap();
+    let levels = e.set_fw_routing(plan()).unwrap();
+    // the SMP node follows FX core 1 in the bus order, so its units land one pass later
+    run(&mut e);
+    run(&mut e);
+    let mut at = |node, dm| f32::from_bits(dm_of(&mut e, node, dm));
+    // FX core 1: words 0..10 of units 0 and 2; FX core 2: words 10..20 of the same units
+    assert_eq!((at(4, 0x500), at(4, 0x502)), (1.0, 1.02));
+    assert_eq!((at(4, 0x50A), at(4, 0x50A + 2)), (3.0, 3.02));
+    assert_eq!((at(5, 0x500), at(5, 0x50A + 9)), (1.1, 3.19));
+    assert!(
+        report(&levels).contains("smp             3.09"),
+        "{}",
+        report(&levels)
     );
+}
+
+fn dm_of(e: &mut LleEngine<FakeArm>, node: usize, at: u32) -> u32 {
+    dm(e, node).dm_read(at).unwrap()
 }

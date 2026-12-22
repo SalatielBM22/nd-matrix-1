@@ -136,6 +136,7 @@ impl Stage4Engine {
             let transpose = self.transpose;
             self.set_transpose(s.transpose);
             s.transpose = transpose;
+            swap(&mut self.stored_transpose, &mut s.stored_transpose);
             let db = self.program_level_db;
             self.set_program_level_db(s.program_level_db);
             s.program_level_db = db;

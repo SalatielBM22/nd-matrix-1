@@ -45,12 +45,24 @@ Bit identical: all nine `ns4 bench` hashes and the `render_hash` file equal the 
 
 The last four rows run no new work beyond one flag test per reverb call; the differences are host noise (single rounds spread more than that).
 
+## Amp stage at rest
+
+The firmware amp stage is skipped by a fixed point test instead of a closed form (`fx/fw_amp_idle.rs`): on a `+0.0` block with an all zero cabinet history, a drive context that a block leaves unchanged will never change. The drive rests from its second silent block. Valgrind instruction counts over 200 blocks from a cold start, against `main` with the reverb skip:
+
+| Scenario | Instructions |
+|---|---:|
+| `idle` | -15 % |
+| `typical` | +1 % |
+| `organ-bass-fast` | +0.3 % |
+| `worst` | +0.3 % |
+
+Only never-fed chains with the amp on gain. All nine `ns4 bench` hashes and the `render_hash` file equal `main`. Wall-clock timing on this host was too noisy to resolve the change (medians of the same base binary moved by more than the difference).
+
 ## Implications
 
 The deadline misses of the heavy presets (all seven chains fed) are not solved by skipping. The gain is for layers that have not sounded since the engine or the reverb type was built: idle hosts and programs that use few layers.
 
 ## Follow-ups
 
-- The firmware amp stage is now the largest cost of a silent chain (19 % of the `idle` instructions). Its drive state can be tested for a fixed point while the chain was never fed.
 - The rate converters convolve all-zero histories; returning `+0.0` for them is exact.
 - The Spring routine (`FwReverb`) is not skipped.

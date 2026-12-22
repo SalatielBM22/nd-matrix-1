@@ -5,6 +5,8 @@
 //! Per FX pass, each tone chip's newest transmit half is copied word for word into its receive
 //! block (even wire words to FX core 1, odd to FX core 2, as the receive descriptors say), and
 //! FX core 2's output goes to the FX core 1 strip words it addresses. The host is FX core 1 alone.
+//! The SY frame goes to the three synth cores before their passes ([`sy`], D1106), and the SMP's
+//! transmit units into both FX cores ([`smp`]).
 //!
 //! * VERIFIED (descriptors of the images): buffer addresses, word order, the split over the two FX
 //!   cores. VERIFIED (`oq36-pno-fx-transfer.md`): PNO core 1 writes into PNO core 2's buffers
@@ -14,18 +16,23 @@
 //!   since keeps only its newer half); FX core 2's output reaching FX core 1 one pass later.
 
 pub mod desc;
+mod levels;
 pub mod plan;
+pub mod smp;
+pub mod sy;
+
+pub use levels::{report, Levels};
 
 use crate::arm::ArmHost;
 use crate::engine::LleEngine;
 use crate::load::Images;
+use levels::FX2_ROW;
 use nord_sharc::core::Core;
 use nord_sharc::runner::audio_bus::{BusNode, Dest, PassHook, Route};
-use nord_sharc::runner::audio_bus_node::SMP_FX_PORT;
 use plan::{Link, RxHalf};
+use smp::SmpFeed;
 use std::path::Path;
-use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
-use std::sync::Arc;
+use sy::SyFeed;
 
 /// VERIFIED (`docs/research/lle-fx-stage-install.md` round 41): FX cores keep the strip base of the
 /// pass in `DM(0xC02C5)`.
@@ -42,7 +49,18 @@ const CORE1_GLOBAL: u32 = 0x0A00_0000;
 const WINDOW: std::ops::Range<u32> = 0x0A20_0000..0x0A30_0000;
 
 /// The descriptor plan of an image directory.
-pub fn read_plan(dir: &Path) -> Result<Vec<Link>, String> {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Plan {
+    /// Tone chip strips into the FX cores.
+    pub links: Vec<Link>,
+    /// The synth cores' rings for the SY frame.
+    pub sy: Vec<sy::Ring>,
+    /// The FX receive slots of the SMP units.
+    pub smp: smp::Slots,
+}
+
+/// Reads the plan from the L2 images under `dir`.
+pub fn read_plan(dir: &Path) -> Result<Plan, String> {
     let l2 = |chip: &str| {
         let p = dir.join(chip).join("core1_l2.bin");
         std::fs::read(&p)
@@ -50,49 +68,26 @@ pub fn read_plan(dir: &Path) -> Result<Vec<Link>, String> {
             .map_err(|e| format!("{}: {e}", p.display()))
     };
     let (pno, org, fx) = (l2("PNO")?, l2("ORG")?, l2("FX")?);
-    plan::links(&|d| if d == "ORG" { org.clone() } else { pno.clone() }, &fx)
+    let tone = |d: &str| if d == "ORG" { org.clone() } else { pno.clone() };
+    Ok(Plan {
+        links: plan::links(&tone, &fx)?,
+        sy: sy::rx_rings(&tone)?,
+        smp: smp::rx_slots(&fx)?,
+    })
 }
 
-/// The host routes of this wiring: FX core 1 to the host, and the SMP serial frames into its own
-/// FX core 1 receive words as before (`load::default_routes`, ASSUMED). The other sources reach the
-/// FX cores through the hook, not through the bus, and SY has no known receiver.
+/// The host routes of this wiring: FX core 1 to the host. The other sources reach the FX cores,
+/// and the SY frame the synth cores, through the hook, not through the bus.
 pub fn routes(names: &[String]) -> Result<Vec<Route>, String> {
-    let at = |n: &str| names.iter().position(|x| x == n);
-    let fx1 = at("fx1").ok_or("--fx-routing firmware needs FX core 1")?;
-    let mut r = vec![Route {
+    let fx1 = names
+        .iter()
+        .position(|x| x == "fx1")
+        .ok_or("--fx-routing firmware needs FX core 1")?;
+    Ok(vec![Route {
         from: fx1,
         to: Dest::Host,
         gain: 1.0,
-    }];
-    if let Some(smp) = at("smp") {
-        r.push(Route {
-            from: smp,
-            to: Dest::NodePort {
-                node: fx1,
-                port: SMP_FX_PORT,
-            },
-            gain: 1.0,
-        });
-    }
-    Ok(r)
-}
-
-/// Peak magnitude of the words delivered, per link and FX core, then FX core 2 to core 1.
-#[derive(Clone, Default)]
-pub struct Levels(Arc<[[AtomicU32; 2]; 4]>);
-
-impl Levels {
-    fn note(&self, row: usize, core: usize, word: u32) {
-        let x = f32::from_bits(word).abs();
-        if x.is_finite() {
-            // the bit patterns of non-negative floats order like the values
-            self.0[row][core].fetch_max(x.to_bits(), Relaxed);
-        }
-    }
-
-    pub fn peak(&self, row: usize, core: usize) -> f32 {
-        f32::from_bits(self.0[row][core].load(Relaxed))
-    }
+    }])
 }
 
 struct Wire {
@@ -105,6 +100,10 @@ struct Wire {
 
 struct Hook {
     wires: Vec<Wire>,
+    /// `None` without an SY chip.
+    sy: Option<SyFeed>,
+    /// `None` without an SMP chip.
+    smp: Option<SmpFeed>,
     /// `(PNO core 1, PNO core 2)` of the window writes.
     alias: Option<(usize, usize)>,
     fx: [Option<usize>; 2],
@@ -128,6 +127,9 @@ fn half_of<'a>(c: &mut Core, rx: &'a [RxHalf; 2], block0: &[u32; 2]) -> &'a RxHa
 
 impl PassHook for Hook {
     fn before(&mut self, node: usize, nodes: &mut [Box<dyn BusNode>]) {
+        if let Some(sy) = &self.sy {
+            sy.feed(node, nodes, &self.levels);
+        }
         let (Some(fx1), fx2) = (self.fx[0], self.fx[1]) else {
             return;
         };
@@ -135,6 +137,11 @@ impl PassHook for Hook {
             return;
         }
         let block0 = self.strip_bases();
+        if let Some(smp) = &mut self.smp {
+            let Some(c1) = core(nodes, fx1) else { return };
+            let half = usize::from(c1.dm_read(STRIP_PTR) == Ok(block0[1]));
+            smp.deliver(half, self.fx, nodes, &self.levels);
+        }
         for w in &self.wires {
             let words = w.seen[w.newest].clone();
             let Some(c1) = core(nodes, fx1) else { return };
@@ -160,6 +167,11 @@ impl PassHook for Hook {
                         let _ = c.dm_write(a - WINDOW.start, v);
                     }
                 }
+            }
+        }
+        if let Some(smp) = &mut self.smp {
+            if smp.smp == node {
+                smp.collect(nodes);
             }
         }
         for w in &mut self.wires {
@@ -220,7 +232,7 @@ impl Hook {
         };
         for (k, v) in out.into_iter().enumerate() {
             let _ = c1.dm_write(read_base + off + k as u32, v);
-            self.levels.note(3, 0, v);
+            self.levels.note(FX2_ROW, 0, v);
         }
     }
 }
@@ -228,7 +240,7 @@ impl Hook {
 impl<A: ArmHost> LleEngine<A> {
     /// Turns the firmware wiring on. The engine must have been built with [`routes`]. Refused next
     /// to the core aliases or strip transmits, which model parts of the same path.
-    pub fn set_fw_routing(&mut self, plan: Vec<Link>) -> Result<Levels, String> {
+    pub fn set_fw_routing(&mut self, plan: Plan) -> Result<Levels, String> {
         if !self.core_alias.is_empty() || !self.strip_tx.is_empty() {
             return Err("the firmware routing cannot be combined with core aliases".into());
         }
@@ -238,7 +250,36 @@ impl<A: ArmHost> LleEngine<A> {
         if fx[0].is_none() {
             return Err("the firmware routing needs FX core 1".into());
         }
+        let sy = match at("sy") {
+            None => None,
+            Some(n) => {
+                let c = self.bus.nodes_mut()[n]
+                    .core_mut()
+                    .ok_or("the firmware routing needs the SY core")?;
+                sy::check_tx(c)?;
+                let rings = plan
+                    .sy
+                    .into_iter()
+                    .filter_map(|r| Some((at(r.dest)?, r)))
+                    .collect();
+                Some(SyFeed { sy: n, rings })
+            }
+        };
+        let smp = match at("smp") {
+            None => None,
+            Some(n) => {
+                if !self.bus.nodes_mut()[n].set_unit_port(true) {
+                    return Err("the firmware routing needs the SMP transmit units".into());
+                }
+                Some(SmpFeed {
+                    smp: n,
+                    slots: plan.smp,
+                    pending: Vec::new(),
+                })
+            }
+        };
         let wires = plan
+            .links
             .into_iter()
             .map(|link| {
                 let node = at(link.source).ok_or_else(|| {
@@ -267,6 +308,8 @@ impl<A: ArmHost> LleEngine<A> {
         let levels = Levels::default();
         self.bus.set_pass_hook(Some(Box::new(Hook {
             wires,
+            sy,
+            smp,
             alias,
             fx,
             levels: levels.clone(),
@@ -275,22 +318,8 @@ impl<A: ArmHost> LleEngine<A> {
     }
 }
 
-/// Lines naming what arrived where, for the run report.
-pub fn report(levels: &Levels) -> String {
-    let mut s = String::from("firmware routing, peak |word| delivered (fx1 / fx2):\n");
-    for (row, (source, ..)) in plan::SOURCES.iter().enumerate() {
-        s.push_str(&format!(
-            "  {source:<5} block {row}  {:.6} / {:.6}\n",
-            levels.peak(row, 0),
-            levels.peak(row, 1)
-        ));
-    }
-    s.push_str(&format!("  fx2 -> fx1 strip   {:.6}\n", levels.peak(3, 0)));
-    s
-}
-
 /// Loads the plan for `images` read from `dir`; an error names the missing piece.
-pub fn plan_for(dir: &Path, images: &Images) -> Result<Vec<Link>, String> {
+pub fn plan_for(dir: &Path, images: &Images) -> Result<Plan, String> {
     if images.chips.is_empty() {
         return Err("--fx-routing firmware needs the DSP images".into());
     }
@@ -301,21 +330,20 @@ pub fn plan_for(dir: &Path, images: &Images) -> Result<Vec<Link>, String> {
 mod tests;
 
 #[cfg(test)]
-mod report_tests {
+mod strip_tests {
     use super::*;
 
     #[test]
-    fn the_report_names_every_source_and_keeps_the_peak_magnitude() {
-        let levels = Levels::default();
-        for x in [0.25f32, -0.5, f32::NAN] {
-            levels.note(2, 1, x.to_bits());
+    fn the_strip_pointer_picks_the_receive_half() {
+        let half = |base| RxHalf {
+            base,
+            words: Vec::new(),
+        };
+        let rx = [half(0x40), half(0x240)];
+        let mut c = Core::new(&[]);
+        for (pointer, want) in [(0, 0x40), (0x40, 0x40), (0x240, 0x240)] {
+            c.dm_write(STRIP_PTR, pointer).unwrap();
+            assert_eq!(half_of(&mut c, &rx, &[0x40, 0x240]).base, want);
         }
-        assert_eq!(levels.peak(2, 1), 0.5);
-        assert_eq!(levels.peak(2, 0), 0.0);
-        let text = report(&levels);
-        for (source, ..) in plan::SOURCES {
-            assert!(text.contains(source), "{source}");
-        }
-        assert!(text.contains("0.500000") && text.contains("fx2 -> fx1"));
     }
 }

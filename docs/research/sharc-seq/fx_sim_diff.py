@@ -42,7 +42,7 @@ COPY_CALLEES = {('reverb', 'FX'): [(0x120D8A, 0x251)], ('reverb', 'PNO'): [(0x12
 # Words a routine reads through pointers that its scenario does not set. Unwatched, the simulator
 # would keep what an earlier case left there while the model reads zero.
 EXTRA_WORDS = {'leslie': [(0x96990, 4), (0xB2F00, 0x100), (0xE3100, 0x500)]}
-MODE1 = 0xE10000              # PEYEN, BDCST1, BDCST9, RND32: the FX pass context
+MODE1 = 0x1E10000             # CBUFEN (set at firmware start-up), PEYEN, BDCST1, BDCST9, RND32
 PROBE_DATA = (0xB6B00, 0xB6E00)   # the tables of the `seg_l1_block1` probe (fx21_fixture.txt)
 # name -> (scenario key, [(image, core, entry pc)]); FX core 2, FX core 1 and PNO core 1 copies
 ROUTINES = {
@@ -181,10 +181,10 @@ def lines_of(path):
     return open(path).read().count('\n') if os.path.exists(path) else 0
 
 
-def run_simulator(command, output, stall=240.0, poll=5.0):
+def run_simulator(command, output, stall=480.0, poll=5.0):
     """Runs `sim_batch.py` to the end. After enough calls the cycle-accurate simulator can stop
     answering in a case that passes on its own, and its `Halt` does not end it: when `output` gets no
-    new line for `stall` seconds (the start-up takes about 140 s), the process is killed and
+    new line for `stall` seconds (the start-up takes about 140 s, over 200 s with six sessions at once), the process is killed and
     restarted with `--resume`. A case that stalls twice in a row is a real failure."""
     resume, last_stall = [], None
     while True:
