@@ -41,6 +41,9 @@ pub fn parse(spec: &str) -> Result<Window, String> {
     if len == 0 {
         return Err(bad("LEN must be at least 1".into()));
     }
+    if addr.checked_add(len).is_none() {
+        return Err(bad("ADDR + LEN runs past the 32 bit address space".into()));
+    }
     Ok(Window { addr, len })
 }
 
@@ -132,6 +135,12 @@ pub fn report<A: ArmHost>(e: &mut LleEngine<A>, armed: &Armed, out: &mut String)
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_window_that_runs_past_the_address_space_is_rejected() {
+        assert!(parse("0xfffffff0:32").is_err());
+        assert!(parse("0xfffffff0:15").is_ok());
+    }
 
     #[test]
     fn a_window_is_hex_address_and_decimal_length() {
