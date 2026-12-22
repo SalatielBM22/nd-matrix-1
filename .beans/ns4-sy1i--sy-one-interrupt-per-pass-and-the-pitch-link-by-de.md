@@ -1,7 +1,7 @@
 ---
 # ns4-sy1i
 title: 'SY: one interrupt per pass and the pitch link by default in the LLE'
-status: todo
+status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-22T00:00:00Z
@@ -36,6 +36,11 @@ The LLE is the oracle for the native core: its default must run the SY at the ha
    - Pacing decided by the census: 2 pairs per interrupt, or 1 with the longer latency.
    - Re-baseline the local pins; decision file; specs; `lle-assumptions-audit` A07.
 
+## Progress
+- [x] Step 1, baseline: [sy-pitch-sport3](../docs/research/sy-pitch-sport3.md) section 7. Not measured: release timing, the D205 census (both belong to step 3).
+- [x] Step 2, PR 1: the node taps both frames at one interrupt per pass; layers A, B, C and both channels checked on the oracle.
+- [ ] Step 3, PR 2: the flip.
+
 ## Acceptance Criteria
 - [ ] Stream position after N ticks equals the baseline
 - [ ] Default routing output matches the legacy output sample for sample, apart from the packed frame's lost low bit and envelope timing
@@ -51,4 +56,4 @@ The LLE is the oracle for the native core: its default must run the SY at the ha
 - Native engine changes. A search of `nord-core` found no time constant derived from the SY interrupt rate.
 
 ## Summary of Changes
-Plan only; nothing implemented.
+Baseline and PR 1 done (no default change); the flip is not started.
