@@ -22,9 +22,9 @@ struct Kept {
     touch: [VelocityTouch; 2],
 }
 
-/// One per section (3) plus one per single-layer target (Piano A / B, Synth A / B / C): a newer
-/// load replaces what it covers, so the slots cannot run out.
-const SLOTS: usize = 8;
+/// A whole-section load replaces its section and a single-layer load the same layer's load in the
+/// same Layer Scene, so at most: Organ 1, Piano 1 + 2 layers x 2 scenes, Synth 1 + 3 x 2.
+const SLOTS: usize = 13;
 
 /// Parameter groups the engine's preset load writes in every section.
 const SHARED: u32 = Group::Layers.bit()
@@ -104,14 +104,17 @@ impl LoadedPresets {
         params
             .program_hold
             .hold_keeping_levels(groups(&preset, single), written);
-        // A whole-section load covers every earlier load of that section.
+        // A whole-section load writes both scenes' switches, so it covers every earlier load of the
+        // section; a single-layer load writes only the active scene's.
         let section = preset.section();
         let mut next = 0;
         for i in 0..SLOTS {
             let Some(kept) = self.slots[i].take() else {
                 continue;
             };
-            if kept.preset.section() == section && (single.is_none() || kept.single == single) {
+            if kept.preset.section() == section
+                && (single.is_none() || kept.single == single && kept.scene == scene)
+            {
                 bin.put(Garbage::Preset(kept.preset));
             } else {
                 self.slots[next] = Some(kept);
@@ -221,6 +224,28 @@ mod tests {
         kept.restore(&mut fresh);
         assert_eq!(fresh.piano_a.touch, VelocityTouch::Heavy);
         assert_eq!(fresh.piano_b.touch, engine.piano_b.touch);
+    }
+
+    #[test]
+    fn a_layer_loaded_in_both_scenes_is_on_in_both_after_a_rebuild() {
+        let params = Arc::new(Stage4Params::default());
+        params.program_hold.bind(&params);
+        let mut engine = Stage4Engine::new(48_000.0);
+        let mut kept = LoadedPresets::default();
+        for scene_2 in [false, true] {
+            engine.scene.scene_2_active = scene_2;
+            kept.load(
+                Box::new(SectionPreset::Synth(Box::default())),
+                Some(LayerId::SynthB),
+                &mut engine,
+                &params,
+                &Bin::inline(),
+            );
+        }
+        let mut fresh = Stage4Engine::new(48_000.0);
+        kept.restore(&mut fresh);
+        assert_eq!(fresh.scene.scene_1_mask, engine.scene.scene_1_mask);
+        assert_eq!(fresh.scene.scene_2_mask, engine.scene.scene_2_mask);
     }
 
     #[test]
