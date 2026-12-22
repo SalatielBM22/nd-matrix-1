@@ -1,4 +1,4 @@
-//! Skip of the firmware amp stage while it is at rest (D<PR>).
+//! Skip of the firmware amp stage while it is at rest (D1114).
 //!
 //! A block is skipped when its input is `+0.0`, the cabinet history holds only `+0.0` and the last
 //! block that ran on such input left every drive context word unchanged and returned `+0.0`. The
