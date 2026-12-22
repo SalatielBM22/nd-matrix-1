@@ -4,7 +4,9 @@
 //! `n + 12 k` (`k >= 0`) whose distance from the lowest held note is below the span of the RANGE
 //! value. UP/DOWN mirrors over that pool without repeating the end points.
 //!
-//! Span rule, fitted to ARM replays of A:16 Horizon Whl layers C and A (`docs/research/arp-fw-vs-native.md`
+//! `SynthLayer::arp_range_law` replaces the span rule by the ARM's note count ([`range_steps`]).
+//!
+//! Default span rule, fitted to ARM replays of A:16 Horizon Whl layers C and A (`docs/research/arp-fw-vs-native.md`
 //! s7, `docs/research/data/arp-fw-range.json`): `span = firmware_span(raw)` semitones, strict `<`,
 //! `raw` = stored RANGE value `0..=127`. A raw value of 0 gives one octave (triad 60 64 67, single
 //! key 60), 47 gives the top root (60 64 67 72 76 79 84), 127 gives four octaves for a single key

@@ -1,0 +1,38 @@
+# Arpeggiator RANGE law
+
+- **Checked:** 2026-12-22
+- **Sources (local, never committed):** ARM image `target/fw_unpacked/bank0_CODE.bin` + `bank0_SRAM.bin` (v1.66) in the Unicorn harness, factory program A:16 `Horizon Whl`. Committed numbers: [data/arp-range-span.csv](data/arp-range-span.csv).
+- **Question:** which notes does the pool hold for each stored RANGE value (`Edt_Syn_kArpRange`, 0..127)? [arp-fw-vs-native](arp-fw-vs-native.md) s7 had brackets from 14 values.
+
+## Method
+
+`tools/arm_arp_range.py` patches layer C (RANGE, direction Down, Pattern off), holds a chromatic octave 60..71 and reads the highest note played. One process per raw value, about 100 s each.
+
+```bash
+C=target/fw_unpacked
+python tools/arm_arp_range.py run $C/bank0_CODE.bin $C/bank0_SRAM.bin "Horizon Whl.ns4p" \
+  --eeprom target/oled/eeprom.bin --raw 47 --out out/47.json
+python tools/arm_arp_range.py collect out --csv docs/research/data/arp-range-span.csv
+```
+
+`--keys` replaces the held chord; `predicted_pool` is the law.
+
+## Findings
+
+| Finding | Evidence |
+|---|---|
+| The top note changes only at multiples of 8 | 128 rows of the CSV, no failed run |
+| Pool size for 12 held notes: 12, 13, 14, 15, 24, 25, 26, 27, 36, 37, 38, 39, then 48 from raw 96 | CSV |
+| `k = min(raw / 8, 12)`: `k / 4 + 1` octaves of the chord plus its lowest `k % 4` notes one octave higher | 18 further runs: 1 to 6 keys, chords wider than an octave; the set of notes played equals `predicted_pool` in all 18 |
+| The interpolated `firmware_span` agrees on triads at the captured raws and over-counts larger chords between them | test `the_range_law_switch_changes_the_pool_of_a_large_chord` |
+
+Limits: the 18 chord runs compare the set of notes, not their order; the walk order is that of D166. One program and layer. Not heard on hardware.
+
+## Implications
+
+- `--synth-arp-range-law` plays the ARM pool. Default unchanged.
+
+## Follow-ups
+
+- Owner: flip the default, then retire `firmware_span`.
+- `arp_order.rs` models three RANGE steps per octave; the ARM has four.

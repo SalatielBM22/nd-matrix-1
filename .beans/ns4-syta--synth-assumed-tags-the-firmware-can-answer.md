@@ -21,7 +21,7 @@ A native Rust core that matches the firmware.
 - [x] Clock divisions checked against the ARM grid tables, with a test
 - [x] Tags settled by D237 / D276 corrected
 - [ ] Glide law (no reader found in idle passes)
-- [ ] Arpeggiator RANGE law between captured raws
+- [x] Arpeggiator RANGE law for all 128 raws, opt-in (D1083)
 
 ## Out of Scope
 
