@@ -115,6 +115,12 @@ def native_renders(ns: argparse.Namespace) -> None:
             subprocess.run([*cmd, "--no-dry", *flags], check=True, stdout=subprocess.DEVNULL)
 
 
+def oracle_extra(row: dict) -> tuple[str, ...]:
+    """Oracle options of one program beyond the census ones. A sample program needs the voice
+    cores' own pitch entry (`--sy-pitch-link`): the fixed entry of the census does not bend."""
+    return ("--sy-pitch-link",) if "sample" in row["engines"] else ()
+
+
 def oracle_renders(ns: argparse.Namespace, rows: list[dict]) -> None:
     exe = (ns.bin / "lle_engine_run").resolve()
     jobs = [
@@ -127,7 +133,9 @@ def oracle_renders(ns: argparse.Namespace, rows: list[dict]) -> None:
 
     def run(job: tuple[dict, str, list[str]]) -> None:
         row, name, events = job
-        result = fc.run_oracle(ns.work, ns.lle_dir, exe, row, "wet", f"-{name}", events)
+        result = fc.run_oracle(
+            ns.work, ns.lle_dir, exe, row, "wet", f"-{name}", events, oracle_extra(row)
+        )
         print(row["slug"], name, result, flush=True)
 
     with ThreadPoolExecutor(ns.jobs) as pool:

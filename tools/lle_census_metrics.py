@@ -27,7 +27,7 @@ from pathlib import Path
 import lle_census_audio as au
 import lle_full_census as fc
 
-GAPS = ("level", "colour", "low", "mid", "high", "air", "tail", "width")
+GAPS = ("level", "colour", "colour9", "low", "mid", "high", "air", "tail", "width")
 ABSOLUTE = ("level", "tail", "width")
 FIELDS = (
     ["rank", "slug", "engines", "config", "fx", "flags", "status", "group", "cause", "score"]
@@ -40,7 +40,8 @@ LIMITS = {"level": 3.0, "colour": 4.0, "tail": 10.0, "width": 10.0}
 
 
 def flags_of(row: dict) -> str:
-    flags = [k for k in ("sample_stand_in", "piano_one_of_two") if row.get(k)]
+    keys = ("sample_stand_in", "sample_octave", "piano_one_of_two")
+    flags = [k for k in keys if row.get(k)]
     if "piano" in row["engines"] and not fc.piano_only(row):
         flags.append("piano_not_compared")
     if row.get("transpose"):
@@ -120,6 +121,9 @@ def classify(row: dict, median: float) -> None:
     wet = {m: rel if m == "level" else float(row[f"wet_{m}"]) for m in LIMITS}
     score, worst = excess(wet)
     row["score"] = f"{score:.2f}"
+    if "sample_octave" in row["flags"].split():
+        row.update(group="oracle limit: sample octave", cause="")
+        return
     if row["dry_level"] == "":
         row.update(group="no dry pair", cause=worst)
         return
@@ -168,10 +172,10 @@ def summary(rows: list[dict], key: str) -> list[str]:
     by: dict[str, list[dict]] = {}
     for r in rows:
         by.setdefault(r[key], []).append(r)
-    metrics = ("level_rel", "wet_colour", "wet_tail", "wet_width")
+    metrics = ("level_rel", "wet_colour", "wet_colour9", "wet_tail", "wet_width")
     lines = [
-        f"| {key} | programs | level dB | colour dB | tail dB | width dB |",
-        "|---|---:|---:|---:|---:|---:|",
+        f"| {key} | programs | level dB | colour dB | below 9 kHz dB | tail dB | width dB |",
+        "|---|---:|---:|---:|---:|---:|---:|",
     ]
     for name, group in sorted(by.items(), key=lambda kv: -len(kv[1])):
         cells = []

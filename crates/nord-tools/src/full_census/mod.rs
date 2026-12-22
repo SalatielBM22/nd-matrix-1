@@ -3,7 +3,7 @@
 //! ARM-tick time axis. Offline tooling only.
 
 use nord_core::cbin::{FxDecoded, ProgramDecoded, ProgramSoundRefs};
-use nord_core::engine::Stage4Engine;
+use nord_core::engine::{FirmwareRouting, Stage4Engine};
 use nord_core::synth::SynthOscMode;
 
 mod dry;
@@ -50,11 +50,14 @@ pub fn make_dry(p: &mut ProgramDecoded) {
 }
 
 /// The layers that sound when the program loads: bits 0 and 1 organ A and B, 2 and 3 piano A and
-/// B, 4 to 6 synth A to C. The layer flags of a section that is switched off do not count, so
-/// this is read from the native engine after `apply_program` (scene I).
+/// B, 4 to 6 synth A to C (scene I). The layer flags of a section that is switched off do not
+/// count. Read with [`FirmwareRouting::On`], which the renders use by default
+/// (`FirmwareOptions::default`) and the oracle follows: a bare engine falls back to other layers
+/// when the scene mask is empty.
 pub fn sounding_mask(p: &ProgramDecoded) -> u8 {
     let mut engine = Stage4Engine::new(48_000.0);
     engine.apply_program(p);
+    engine.set_firmware_routing(FirmwareRouting::On);
     engine.scene.scene_1_mask
 }
 
@@ -155,6 +158,10 @@ pub struct OracleSounds {
     pub sample: Option<String>,
     /// Another enabled SAMPLE layer uses a different multisample than `sample`.
     pub sample_stand_in: bool,
+    /// A sounding SAMPLE layer has a non-zero octave. EMPIRICAL: the oracle's bound pitch entry
+    /// does not follow it (`docs/research/native-vs-lle-full-sound.md` s3), so such a program is
+    /// not comparable.
+    pub sample_octave: bool,
     pub piano: Option<String>,
     /// Piano layer of `piano`: `A` or `B`.
     pub piano_layer: char,
@@ -171,12 +178,17 @@ pub fn oracle_sounds(p: &ProgramDecoded, refs: &ProgramSoundRefs) -> OracleSound
         .filter(|(mode, _)| *mode == SynthOscMode::Sample)
         .filter_map(|(_, r)| r.as_ref())
         .collect();
+    let sample_octave = [&p.synth.layer_a, &p.synth.layer_b, &p.synth.layer_c]
+        .into_iter()
+        .enumerate()
+        .any(|(i, l)| layer_on(mask, 3 + i) && l.osc_mode == SynthOscMode::Sample && l.octave != 0);
     let (on_a, on_b) = (layer_on(mask, 1), layer_on(mask, 2));
     let a = on_a.then(|| refs.piano_a.clone()).flatten();
     let b = on_b.then(|| refs.piano_b.clone()).flatten();
     OracleSounds {
         sample: samples.first().map(|s| s.to_string()),
         sample_stand_in: samples.iter().any(|s| Some(s) != samples.first()),
+        sample_octave,
         piano_layer: if a.is_none() && b.is_some() { 'B' } else { 'A' },
         piano_one_of_two: on_a && on_b,
         piano: a.or(b),
@@ -231,6 +243,7 @@ mod tests {
             f.reverb_enabled = false;
         }
         p.global.scene_1_mask = 1 << 4;
+        p.global.section_enable_i = 0b001; // synth only, as the mask
         p
     }
 
@@ -238,6 +251,17 @@ mod tests {
     fn a_section_that_is_off_does_not_sound() {
         let mut p = program();
         p.organ.layer_a_enabled = true;
+        assert_eq!(sounding_mask(&p), 1 << 4);
+        assert_eq!(engines(&p), vec!["synth"]);
+    }
+
+    #[test]
+    fn an_empty_scene_mask_is_read_as_the_firmware_does() {
+        let mut p = program();
+        p.global.scene_1_mask = 0;
+        // layer flags of sections that are off, as in `Burning Lead`
+        p.organ.layer_a_enabled = true;
+        p.piano.layer_a.enabled = true;
         assert_eq!(sounding_mask(&p), 1 << 4);
         assert_eq!(engines(&p), vec!["synth"]);
     }
@@ -297,6 +321,12 @@ mod tests {
         assert!(s.sample_stand_in);
         assert_eq!((s.piano.as_deref(), s.piano_layer), (Some("b.npno"), 'B'));
         assert!(!s.piano_one_of_two);
+        assert!(!s.sample_octave);
+        p.synth.layer_c.octave = -1; // not sounding
+        p.synth.layer_b.octave = -1;
+        assert!(oracle_sounds(&p, &refs).sample_octave);
+        p.synth.layer_b.octave = 0;
+        assert!(!oracle_sounds(&p, &refs).sample_octave);
         p.global.scene_1_mask |= 1 << 2;
         let s = oracle_sounds(&p, &refs);
         assert_eq!((s.piano.as_deref(), s.piano_layer), (Some("a.npno"), 'A'));

@@ -171,8 +171,9 @@ def run_oracle(
     variant: str,
     tag: str = "",
     script: list[str] | None = None,
+    extra: tuple[str, ...] = (),
 ) -> dict:
-    """One oracle render to `paths(work, slug, variant + tag)`."""
+    """One oracle render to `paths(work, slug, variant + tag)`; `extra` options go last."""
     wav, status = paths(work, row["slug"], variant + tag)
     wav.parent.mkdir(parents=True, exist_ok=True)
     world = work / "world" / f"{row['slug']}.{variant}{tag}"
@@ -180,7 +181,7 @@ def run_oracle(
     try:
         build_world(world, lle_dir, row, variant)
         cmd = [str(exe), "--dir", str(world), "--wav", str(wav)]
-        cmd += oracle_config(row, variant, script)
+        cmd += [*oracle_config(row, variant, script), *extra]
         env = os.environ | ORACLE_ENV
         r = subprocess.run(
             cmd, capture_output=True, text=True, timeout=TIMEOUT_S, check=False, env=env

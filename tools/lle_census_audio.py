@@ -34,6 +34,9 @@ DRY_STOPPED_DB = -25.0
 #: Side over mid under this reads as mono. EMPIRICAL: organ renders at -36 and -54 dB are both
 #: mono (side under 0.1% of the mid power), and their 17 dB difference is not a gap (2026-12-22).
 WIDTH_FLOOR_DB = -30.0
+#: `colour9` counts the bands below this (Hz): above it the firmware routing's oracle carries
+#: content the census cannot attribute (`docs/research/native-vs-lle-full-sound.md` s3). EMPIRICAL.
+TOP_BAND_HZ = 9000.0
 #: A band counts when either side holds more than the oracle's strongest band minus this.
 BAND_RANGE_DB = 45.0
 BAND_FLOOR_DB = 60.0
@@ -113,9 +116,14 @@ def band_gap(native: dict, oracle: dict) -> tuple[np.ndarray, np.ndarray]:
 
 
 def colour(gap: np.ndarray, counted: np.ndarray) -> dict:
-    """Mean absolute band gap, and the signed mean per region (0 when no band counts)."""
+    """Mean absolute band gap (all bands, and below `TOP_BAND_HZ`), and the signed mean per region
+    (0 when no band counts)."""
     f = np.array(CENTRES)
-    out = {"colour": float(np.abs(gap[counted]).mean()) if counted.any() else 0.0}
+    low = counted & (f < TOP_BAND_HZ)
+    out = {
+        k: float(np.abs(gap[sel]).mean()) if sel.any() else 0.0
+        for k, sel in (("colour", counted), ("colour9", low))
+    }
     for name, (lo, hi) in REGIONS.items():
         sel = counted & (f >= lo) & (f < hi)
         out[name] = float(gap[sel].mean()) if sel.any() else 0.0

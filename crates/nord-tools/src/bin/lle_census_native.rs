@@ -124,6 +124,7 @@ fn render(job: &Job, entry: &str) -> Result<serde_json::Value, String> {
         "reverb_type": oracle_reverb_type(&mut prog),
         "sample": sound(&sounds.sample)?,
         "sample_stand_in": sounds.sample_stand_in,
+        "sample_octave": sounds.sample_octave,
         "piano": sound(&sounds.piano)?,
         "piano_layer": sounds.piano_layer.to_string(),
         "piano_one_of_two": sounds.piano_one_of_two,

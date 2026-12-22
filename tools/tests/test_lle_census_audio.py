@@ -91,3 +91,9 @@ def test_two_near_mono_renders_have_no_width_gap() -> None:
     faint = au.measure(tone(side=0.01))  # side/mid -40 dB
     fainter = au.measure(tone(side=0.001))  # -60 dB
     assert au.compare(faint, fainter)["width"] == 0.0
+
+
+def test_colour_below_9_khz_leaves_the_top_band_out() -> None:
+    gap = au.compare(au.measure(tone() + tone(freq=12_000.0, gain=0.03)), au.measure(tone()))
+    assert gap["colour"] > 1.0
+    assert gap["colour9"] < gap["colour"] / 3.0  # the rest is window leakage
