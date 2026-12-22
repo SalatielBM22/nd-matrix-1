@@ -13,13 +13,12 @@ const ORGAN: u8 = 0b11;
 const SETTLE_FRAMES: usize = 48_000;
 
 /// The `FirmwareFx` switches that are off by default, by field name.
-pub const FX_SWITCHES: [&str; 13] = [
+pub const FX_SWITCHES: [&str; 12] = [
     "mod1_unit_calls",
     "compressor_first",
     "pump_clock_law",
     "compressor_response",
     "chorus_ext40",
-    "delay_fb_filter",
     "delay_line",
     "delay_ping_pong",
     "delay_swing",
@@ -39,7 +38,6 @@ pub fn fx_with(names: &str) -> Result<FirmwareFx, String> {
             "pump_clock_law" => &mut fx.pump_clock_law,
             "compressor_response" => &mut fx.compressor_response,
             "chorus_ext40" => &mut fx.chorus_ext40,
-            "delay_fb_filter" => &mut fx.delay_fb_filter,
             "delay_line" => &mut fx.delay_line,
             "delay_ping_pong" => &mut fx.delay_ping_pong,
             "delay_swing" => &mut fx.delay_swing,
