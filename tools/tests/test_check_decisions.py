@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import subprocess
+
 import check_decisions as cd
 
 
@@ -67,6 +69,39 @@ def test_static_page_rejects_entries():
     assert cd.ENTRY_IN_PAGE_RE.search("# t\n\n### D5. x\n")
     assert cd.ENTRY_IN_PAGE_RE.search("| [D5](#d5) | x |\n")
     assert not cd.ENTRY_IN_PAGE_RE.search(cd.ROOT.joinpath("docs/DECISIONS.md").read_text("utf-8"))
+
+
+def test_misnamed_additions():
+    added = ["D1076-a.md", "D1076b-b.md", "D022-moved.md", "D503-c.md", "D10760-d.md", "x.md"]
+    assert cd.misnamed(added, 1076, {"22"}) == {
+        "D503-c.md not-pr-number",
+        "D10760-d.md not-pr-number",
+        "x.md bad-filename",
+    }
+
+
+def test_check_pr_reads_only_what_the_branch_adds(tmp_path):
+    def git(*args):
+        base = ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+        subprocess.run([*base, *args], check=True, capture_output=True, cwd=tmp_path)
+
+    def commit(path, text):
+        (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / path).write_text(text, encoding="utf-8")
+        git("add", "-A")
+        git("commit", "-qm", path)
+
+    git("init", "-q", "-b", "main")
+    commit("docs/DECISIONS.md", "### D22. Old\n")
+    git("checkout", "-qb", "pr")
+    commit("docs/decisions/D022-old.md", body("22"))
+    commit("docs/decisions/D007-wrong.md", body("7"))
+    commit("docs/decisions/D009-mine.md", body("9"))
+    git("checkout", "-q", "main")
+    commit("docs/decisions/D008-other-pr.md", body("8"))
+    git("checkout", "-q", "pr")
+    git("merge", "-q", "--no-edit", "main")
+    assert cd.check_pr(9, "main", root=tmp_path) == {"D007-wrong.md not-pr-number"}
 
 
 def test_baseline_parse_and_compare():

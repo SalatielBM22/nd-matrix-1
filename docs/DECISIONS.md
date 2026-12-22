@@ -18,4 +18,4 @@ python tools/decisions_index.py
 2. Create `docs/decisions/D<PR number>-short-slug.md`, starting with `### D<PR number>. Title`.
 3. A second decision in the same PR takes a letter: `D<PR number>a`, `D<PR number>b`.
 
-`python tools/check_decisions.py` checks the files.
+`python tools/check_decisions.py` checks the files. On a pull request, CI also fails a new file that is not named after that PR.

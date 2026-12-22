@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Ratchet: the decision log (`docs/decisions/`, one file per decision) stays well formed.
 
-Usage: python tools/check_decisions.py
+Usage:
+    python tools/check_decisions.py                                   # the whole log
+    python tools/check_decisions.py --pr N --base REF [--head REF]    # names of added files (CI)
 
 A new decision takes its pull request number as its `D<n>` (a second one in the same PR adds a
 letter, `D<n>a`), so parallel PRs never claim the same number or edit the same file. Violations,
@@ -23,10 +25,15 @@ Legacy violations are listed in `tools/decisions-baseline.txt` (one key per line
 Like `tools/test-baseline.txt` and `tools/fw-derived-baseline.txt` it may only shrink: the check
 fails on a violation that is not in the baseline (new) and on a baseline line that no longer
 matches a violation (stale: delete it). `python tools/decisions_index.py` prints the index.
+
+With `--pr`, only the files that the pull request adds under `docs/decisions/` are checked: each
+must be `D<PR>` or `D<PR><letter>` (`<file> not-pr-number`). A number that the base still holds in
+the single-file `docs/DECISIONS.md` is exempt: it was moved, not added.
 """
 
 from __future__ import annotations
 
+import argparse
 import re
 import subprocess
 import sys
@@ -147,6 +154,43 @@ def check_repo(root: Path = ROOT) -> set[str]:
     return found
 
 
+def misnamed(added: list[str], pr: int, moved: set[str]) -> set[str]:
+    """Violations among the decision file names `added` by pull request `pr`."""
+    found: set[str] = set()
+    for name in added:
+        m = NAME_RE.match(name)
+        if not m:
+            found.add(f"{name} bad-filename")
+            continue
+        number = number_key(m.group(1))
+        if number not in moved and number.rstrip("abcdefghijklmnopqrstuvwxyz") != str(pr):
+            found.add(f"{name} not-pr-number")
+    return found
+
+
+def _git(root: Path, *args: str) -> str:
+    return subprocess.run(
+        ["git", *args], check=True, capture_output=True, text=True, encoding="utf-8", cwd=root
+    ).stdout
+
+
+def check_pr(pr: int, base: str, head: str = "HEAD", root: Path = ROOT) -> set[str]:
+    """`misnamed` for the files that `head` adds since its merge base with `base`."""
+    diff = _git(
+        root,
+        "diff",
+        "--name-only",
+        "--find-renames",
+        "--diff-filter=A",
+        f"{base}...{head}",
+        "--",
+        "docs/decisions/*.md",
+    )
+    page = _git(root, "show", f"{base}:docs/DECISIONS.md")
+    moved = {number_key(m.group(1)) for m in map(HEADING_RE.match, unfenced(page)) if m is not None}
+    return misnamed([Path(line).name for line in diff.splitlines()], pr, moved)
+
+
 def parse_baseline(text: str) -> set[str]:
     out: set[str] = set()
     for raw in text.splitlines():
@@ -170,7 +214,21 @@ def compare(found: set[str], baseline: set[str]) -> list[str]:
     return errors
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--pr", type=int, help="pull request number; checks added file names")
+    ap.add_argument("--base", help="base commit of the pull request (with --pr)")
+    ap.add_argument("--head", default="HEAD", help="head commit of the pull request")
+    args = ap.parse_args(argv)
+    if args.pr is not None:
+        if not args.base:
+            ap.error("--pr needs --base")
+        errors = sorted(check_pr(args.pr, args.base, args.head))
+        for key in errors:
+            print(f"new violation: {key} (name it docs/decisions/D{args.pr}-slug.md)")
+        if not errors:
+            print(f"check_decisions: ok (files added by PR {args.pr} carry its number)")
+        return 1 if errors else 0
     found = check_repo()
     errors = compare(found, parse_baseline(BASELINE.read_text(encoding="utf-8")))
     for e in errors:
