@@ -25,4 +25,4 @@ Fewer deadline misses without changing any output bit.
 - Block processing, SIMD, multi-core chains
 
 ## Summary of Changes
-Never-fed multi-tap reverbs count silent calls and apply them in closed form (D511). Fed chains never reach exact zero, so scenarios with all chains fed gain nothing. Numbers in `docs/research/fx-idle-skip.md`.
+Never-fed multi-tap reverbs count silent calls and apply them in closed form (D1098). Fed chains never reach exact zero, so scenarios with all chains fed gain nothing. Numbers in `docs/research/fx-idle-skip.md`.

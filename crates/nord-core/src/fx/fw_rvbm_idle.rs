@@ -1,4 +1,4 @@
-//! Skip of the multi-tap reverb core while its delay line has never held a sample (D511).
+//! Skip of the multi-tap reverb core while its delay line has never held a sample (D1098).
 //!
 //! Until the first non-zero input word since the last buffer clear, every sample in the two rings
 //! and the six biquads is `+0.0`, so a call on a silent block returns `+0.0` and only moves the
