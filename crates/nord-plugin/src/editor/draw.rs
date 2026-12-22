@@ -213,7 +213,7 @@ pub fn draw_editor<W: ParamWriter>(
         st.visuals_initialized = true;
     }
     sync_panel_from_params(&st.index, &mut st.panel);
-    super::readback::sync_modern_from_params(&st.index, &mut st.modern, &mut st.panel);
+    super::readback_modern::sync_modern_from_params(&st.index, &mut st.modern, &mut st.panel);
     let se = st.panel.program_ui.section_edit_active();
     st.panel.synth_ui.section_edit = se;
     st.panel.fx_ui.section_edit = se;

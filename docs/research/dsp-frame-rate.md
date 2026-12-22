@@ -35,7 +35,7 @@ Everything below is `f = F * cycles_per_frame`, with `cycles_per_frame = step / 
 | Pipe bank wheel 0, table B element 0, **ARM word `0x3FA02A00`** | `fracmul(0x635300, w)` | 1 | C1 | **43,410.3 Hz** (+0.32 cent) | **C1 -0.35 cent (whole ladder)** |
 | Vox note 0, `0x62C2E7`, `m = 0.5` | `0.5 * 0x62C2E7` | 1 | C1 (key map `note - 24`, ASSUMED) | **43,402.341 Hz** (+0.0001 cent) | 32.7032 Hz, +0.0001 cent |
 
-So neither old value was a frame rate: each was the frame rate multiplied by the (unknown) fine tune word the ARM writes. The ARM table `0xC027D9D8` has a step of 0.78125 cent (1/128 semitone) and index `cents * 64 / 100 + base + 0x1F3`, so the default (cents 0, base 0 because `DM(0xC05A0464)` is BSS) is `0x1F3`, 13 steps (10.16 cent) below the unity index `0x200`. The same index feeds the B3 generator (handler `0xC011D1F4`), but the replay harness never ran the Fine Tune handler, so the B3 word stayed at the image value.
+So neither old value was a frame rate: each was the frame rate multiplied by the (unknown) fine tune word the ARM writes. The ARM table `0xC027D9D8` has a step of 0.78125 cent (1/128 semitone) and index `cents * 64 / 50 + base + 0x1F3`, so the default (cents 0, base 0 because `DM(0xC05A0464)` is BSS) is `0x1F3`, 13 steps (10.16 cent) below the unity index `0x200`. The same index feeds the B3 generator (handler `0xC011D1F4`), but the replay harness never ran the Fine Tune handler, so the B3 word stayed at the image value.
 
 ## 3. Evidence
 

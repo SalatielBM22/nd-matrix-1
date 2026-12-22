@@ -18,7 +18,7 @@
 | Bank: A4 = 440 | ASSUMED | ladder is C1 -0.35 cent at the DSP frame rate and default tune word | VERIFIED to 0.35 cent (D504) | the instrument's crystal ([dsp-frame-rate](dsp-frame-rate.md)) |
 | Bank: gain `raw / 2^23` | ASSUMED | ARM sends `0x3F7FFFFE` for `0x7FFFFF` | VERIFIED, bit exact | no |
 | Bank: table follows vibrato on/off | ASSUMED | level = vibrato-enable byte (s5) | VERIFIED (ARM side) | how audible the detune is |
-| Bank: Fine Tune value to cents | ASSUMED | index `r1 * 64 / 100 + 0x1F3` with 0.78125 cent steps: 0.5 cent per unit of `r1`; the menu value behind `r1` is not traced | stays ASSUMED | a pitch reading at two menu values |
+| Bank: Fine Tune value to cents | ASSUMED | edit `0x35` (-50..50) is cents: index `trunc(v * 64 / 50) + 0x1F3`, 0.78125 cent steps | VERIFIED: 0 index mismatches over 101 values (`tools/arm_fine_tune.py`), max 0.75 cent from the menu value | no |
 | B3 scanner V1..C3 (rate 6.85 Hz, 0.75 / 1.5 / 2.5 ms, 50 % chorus) | ASSUMED | type words are 0 for every type ([arm-bulk-tables](arm-bulk-tables.md) s4); only an on/off flag reaches the DSP | stays ASSUMED | **yes**: a held note in V1..V3, C1..C3 |
 
 ## 2. Tonewheel Mode

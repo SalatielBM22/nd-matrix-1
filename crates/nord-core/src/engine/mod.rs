@@ -89,6 +89,8 @@ mod tests_pedals;
 #[cfg(test)]
 mod tests_program;
 #[cfg(test)]
+mod tests_program_transpose;
+#[cfg(test)]
 mod tests_pump_load;
 #[cfg(test)]
 mod tests_ring_mod_rate;
@@ -101,6 +103,7 @@ mod tests_wah_pedal;
 mod undo;
 mod undo_ops;
 mod vibrato_ctrl;
+mod vox_vibrato;
 mod zone_assign;
 pub mod zone_table;
 
@@ -146,6 +149,7 @@ pub struct Stage4Engine {
     /// Vox / Farf vibrato shared by both organ layers (manual p.20-21); default off, see
     /// [`Self::apply_organ_sharing`].
     pub organ_shared_vibrato: bool,
+    vox_vibrato: vox_vibrato::VoxVibrato,
     pub piano_a: Box<PianoLayer>,
     pub piano_b: Box<PianoLayer>,
     pub synth_a: Box<SynthLayer>,
@@ -208,6 +212,11 @@ pub struct Stage4Engine {
     note_hold_counts: Box<[[[u8; 7]; 128]; 16]>,
     /// Per-program transpose in semitones (`-6..=6`, manual p.40).
     transpose: i8,
+    /// Transpose stored in the loaded program (0 when its enable is off); applied only when
+    /// `firmware_program_transpose` is on.
+    stored_transpose: i8,
+    /// Opt-in (OQ64): add the loaded program's Transpose. Default `false`.
+    pub firmware_program_transpose: bool,
     /// Transpose each held `(channel, note)` key started with, so note-off matches note-on.
     held_transpose: Box<[[i8; 128]; 16]>,
     /// Program Levels offset in dB (manual p.46) and its linear gain (`1.0` when `0 dB`).
@@ -278,6 +287,7 @@ impl Stage4Engine {
             organ_a: heap(|| OrganLayer::new(fs)),
             organ_b: heap(|| OrganLayer::new(fs)),
             organ_shared_vibrato: false,
+            vox_vibrato: Default::default(),
             piano_a: heap(|| PianoLayer::new(fs)),
             piano_b: heap(|| PianoLayer::new(fs)),
             synth_a: heap(|| SynthLayer::new(fs)),
@@ -314,6 +324,8 @@ impl Stage4Engine {
             organ_trigger: OrganTrigger::default(),
             note_hold_counts: Box::new([[[0; 7]; 128]; 16]),
             transpose: 0,
+            stored_transpose: 0,
+            firmware_program_transpose: false,
             held_transpose: Box::new([[0; 128]; 16]),
             program_level_db: 0.0,
             program_gain: 1.0,

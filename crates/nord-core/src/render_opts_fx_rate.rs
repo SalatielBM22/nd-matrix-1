@@ -104,6 +104,10 @@ mod tests {
         assert!(e.fx_chains.iter().all(|c| c.fx_rate_match()));
     }
 
+    fn from_args_no_env(a: &[String]) -> Result<FirmwareOptions, String> {
+        FirmwareOptions::from_args_with_env(a, None)
+    }
+
     #[test]
     fn flag_is_default_on_and_legacy_fx_rate_opts_out_through_apply_exact() {
         assert!(FirmwareOptions::default().fx_rate_match);
@@ -112,13 +116,12 @@ mod tests {
         let d = FirmwareOptions::default();
         assert!(!d.summary().contains("rate"), "{}", d.summary());
         // `--fx-rate-match` stays accepted and is a no-op on the default.
-        let o = FirmwareOptions::from_args(&args(&["--fx-rate-match"])).unwrap();
+        let o = from_args_no_env(&args(&["--fx-rate-match"])).unwrap();
         assert_eq!(o, d);
-        let l = FirmwareOptions::from_args(&args(&["--legacy-fx-rate"])).unwrap();
+        let l = from_args_no_env(&args(&["--legacy-fx-rate"])).unwrap();
         assert!(!l.fx_rate_match && l.summary().contains("legacy-fx-rate"));
         // The opt-out wins over the old opt-in flag.
-        let w =
-            FirmwareOptions::from_args(&args(&["--fx-rate-match", "--legacy-fx-rate"])).unwrap();
+        let w = from_args_no_env(&args(&["--fx-rate-match", "--legacy-fx-rate"])).unwrap();
         assert!(!w.fx_rate_match);
         let mut e = Stage4Engine::new(48_000.0);
         l.apply_to(&mut e);

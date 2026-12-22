@@ -28,6 +28,7 @@ pub struct ProgramState {
     pub(super) kb_zone: [u8; 7],
     pub(super) split_active: [bool; 3],
     pub(super) transpose: i8,
+    pub(super) stored_transpose: i8,
     pub(super) program_level_db: f32,
     pub(super) tempo_bpm: f32,
     pub(super) compressor_amount: f32,
@@ -118,6 +119,7 @@ impl Stage4Engine {
             kb_zone: self.routing.kb_zone,
             split_active: self.routing.split_active,
             transpose: self.transpose,
+            stored_transpose: self.stored_transpose,
             program_level_db: self.program_level_db,
             tempo_bpm: self.master_clock.bpm,
             compressor_amount: self.master_bus.compressor_amount,
@@ -152,6 +154,7 @@ impl Stage4Engine {
         self.routing.kb_zone = s.kb_zone;
         self.routing.split_active = s.split_active;
         self.set_transpose(s.transpose);
+        self.stored_transpose = s.stored_transpose;
         self.set_program_level_db(s.program_level_db);
         self.fx_sharing = s.fx_sharing;
         self.master_clock.bpm = s.tempo_bpm;

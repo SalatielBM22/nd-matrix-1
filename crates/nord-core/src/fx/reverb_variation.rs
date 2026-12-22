@@ -2,7 +2,8 @@
 //! BOOTH and ROOM a longer pre-delay. (STAGE, HALL and CATHEDRAL have CHORALE instead, see
 //! `ReverbColor::Chorale`.)
 //!
-//! No firmware DSP is decoded for either, so every number is `ASSUMED`; with
+//! These are the engine FDN fallback: the default (`FirmwareFx::reverb`) runs the ported firmware routines,
+//! which take the variation as part of the type. Every number here is `ASSUMED`; with
 //! `LayerFxChain::reverb_variation == false` (the default) none of this touches the signal, so
 //! renders stay bit-identical to the engine without the feature.
 

@@ -6,7 +6,7 @@ use crate::fx::FirmwareFx;
 use crate::organ::{OutputLevel, ToneWheelSource};
 use crate::synth::{FilterEngine, PBlock, PSpec, PTableSpec, PWave, SynthChain};
 
-/// ASSUMED: the `2 F` stage unit `2 / 1.971` (`synth::fw_filter_law::UNIT_2F`) in thousandths, the value
+/// EMPIRICAL: the old probe value of the `2 F` stage unit `2 / 1.971` (`synth::fw_filter_law::UNIT_2F`) in thousandths, the value
 /// `--synth-fw-filter` gives `--synth-filter-law`.
 const SYNTH_FW_FILTER_UNIT_MILLI: u16 = 1015;
 
@@ -362,6 +362,12 @@ pub struct FirmwareOptions {
     /// `--b3-wheel-law on|off` (`None` = off): the firmware tonewheel leakage and Click Level curve
     /// on the `B3Wheels` drawbar weights (`organ/b3_wheel_law.rs`, D500; needs `NS4_WAVE_TABLES`).
     pub b3_wheel_law: Option<bool>,
+    /// `--vox-vibrato-program on|off` (`None` = off): a Vox layer takes its vibrato depth from the
+    /// program's Vox vibrato type, not the B3 type (`engine/vox_vibrato.rs`, D1089).
+    pub vox_vibrato_program: Option<bool>,
+    /// `--vox-key-queue on|off` (`None` = off): the Vox weights of a key follow the firmware
+    /// queue order (`organ/vox_queue.rs`, D1104).
+    pub vox_key_queue: Option<bool>,
     /// `--farfisa-processor on|off` (`None` = off): the Farfisa key-down weights and measured line
     /// gain of the processor `0x122B85` on `--tone-source farfisa`-style `FarfisaWheels` layers.
     pub farfisa_processor: Option<bool>,
@@ -400,9 +406,21 @@ pub struct FirmwareOptions {
     /// `--firmware-piano-dyn-comp`: `PianoLayer::firmware_dyn_comp` (opt-in, D450; not part of
     /// `--firmware-all`, the evidence is the LLE only).
     pub piano_dyn_comp: bool,
+    /// `--firmware-program-transpose`: `Stage4Engine::firmware_program_transpose` (opt-in, OQ64;
+    /// not part of `--firmware-all`).
+    pub program_transpose: bool,
+    /// `--firmware-master-stage`: `MasterBus::firmware_output` (opt-in, D1081; not part of
+    /// `--firmware-all`).
+    pub master_stage: bool,
+    /// `--firmware-master-compressor`: `MasterBus::set_firmware_compressor_follow` (opt-in, D1081;
+    /// not part of `--firmware-all`, the master-bus position is ASSUMED).
+    pub master_compressor: bool,
     /// `--piano-keyup-fw`: `PianoLayer::firmware_key_up` (firmware key-up ratio and decay on the
     /// engine envelope path, opt-in; D226).
     pub piano_key_up: bool,
+    /// `--piano-unison-fw`: `PianoLayer::firmware_unison` (opt-in, needs the firmware piano
+    /// level law; not part of `--firmware-all`).
+    pub piano_unison: bool,
     /// `--firmware-piano-pedal-voices` / `--legacy-piano-pedal-voices`:
     /// `PianoLayer::firmware_pedal_voices` (notes struck with the damper pedal down take the
     /// firmware voice list, VERIFIED by the ARM run; on by default since D262, issue #679;
@@ -518,6 +536,10 @@ pub struct FirmwareOptions {
     pub synth_res_smooth: bool,
     /// `--synth-stage3`: `SynthLayer::fw_stage3` (raw filter type 3 runs the stage `0x1257B2`).
     pub synth_stage3: bool,
+    /// `--synth-knob-words`: `SynthLayer::knob_words` (cutoff through the firmware word, D490).
+    pub synth_knob_words: bool,
+    /// `--synth-arp-range-law`: `SynthLayer::arp_range_law` (the ARM's arpeggiator RANGE pool).
+    pub synth_arp_range_law: bool,
     /// `--synth-unison-gain <factor>`: `SynthLayer::unison_gain` (opt-in, default 1.0).
     pub synth_unison_gain_milli: Option<u16>,
     /// `--synth-unison-weights`: `SynthLayer::unison_fw_weights` (per-voice gain 1, no `1 / sqrt(N)`).
@@ -615,6 +637,9 @@ pub struct FirmwareOptions {
     /// `--leslie-drive boot|program`: `program` writes the program's Leslie drive into the drive
     /// words of the firmware Leslie as the ARM does (VERIFIED words; default `boot` = 0).
     pub leslie_drive: bool,
+    /// `--rotary-cabinet on|off`: opt-in cabinet colour on the native rotary (default off,
+    /// `docs/research/organ-rotary-cabinet.md`).
+    pub rotary_cabinet: bool,
 }
 
 /// The engine defaults: every opt-in path off, except the firmware piano level, which is the
@@ -628,6 +653,8 @@ impl Default for FirmwareOptions {
             b3_tail: None,
             organ_key_click: None,
             b3_wheel_law: None,
+            vox_vibrato_program: None,
+            vox_key_queue: None,
             farfisa_processor: None,
             b3_bass_processor: None,
             b3_bass_exact: None,
@@ -640,7 +667,11 @@ impl Default for FirmwareOptions {
             piano_touch: true,
             piano_slew: false,
             piano_dyn_comp: false,
+            program_transpose: false,
+            master_stage: false,
+            master_compressor: false,
             piano_key_up: false,
+            piano_unison: false,
             piano_pedal_voices: true,
             pedal_cc64: true,
             control_laws: ControlLaws::default(),
@@ -672,6 +703,8 @@ impl Default for FirmwareOptions {
             synth_fw_resonance: true,
             synth_res_smooth: true,
             synth_stage3: false,
+            synth_knob_words: false,
+            synth_arp_range_law: false,
             synth_unison_gain_milli: None,
             synth_unison_weights: false,
             synth_filter_gain: false,
@@ -700,6 +733,7 @@ impl Default for FirmwareOptions {
             leslie_gain_mdb: 0,
             leslie_ring: crate::fx::RingAdvance::ADVANCE,
             leslie_drive: false,
+            rotary_cabinet: false,
         }
     }
 }
@@ -716,6 +750,8 @@ impl FirmwareOptions {
             synth_fw_resonance: false,
             synth_res_smooth: false,
             synth_stage3: false,
+            synth_knob_words: false,
+            synth_arp_range_law: false,
             synth_unison_gain_milli: None,
             synth_unison_weights: false,
             synth_filter_gain: false,
@@ -765,6 +801,8 @@ impl FirmwareOptions {
             b3_tail: None,
             organ_key_click: None,
             b3_wheel_law: None,
+            vox_vibrato_program: None,
+            vox_key_queue: None,
             farfisa_processor: None,
             b3_bass_processor: None,
             b3_bass_exact: None,
@@ -777,7 +815,11 @@ impl FirmwareOptions {
             piano_touch: true,
             piano_slew: false,
             piano_dyn_comp: false,
+            program_transpose: false,
+            master_stage: false,
+            master_compressor: false,
             piano_key_up: false,
+            piano_unison: false,
             piano_pedal_voices: true,
             pedal_cc64: true,
             control_laws: ControlLaws::default(),
@@ -809,6 +851,8 @@ impl FirmwareOptions {
             synth_fw_resonance: true,
             synth_res_smooth: true,
             synth_stage3: false,
+            synth_knob_words: false,
+            synth_arp_range_law: false,
             synth_unison_gain_milli: None,
             synth_unison_weights: false,
             synth_filter_gain: false,
@@ -837,13 +881,25 @@ impl FirmwareOptions {
             leslie_gain_mdb: 0,
             leslie_ring: crate::fx::RingAdvance::ADVANCE,
             leslie_drive: false,
+            rotary_cabinet: false,
         }
     }
 
     /// Parses the shared flags from a CLI argument list; unknown arguments are ignored so a host
     /// binary can mix in its own flags. Presets (`--firmware-all`, `--legacy-all`) apply first,
-    /// then individual flags override them.
+    /// then individual flags override them. `NS4_WAVE_TABLES` turns the WAVE bank on by default
+    /// (see [`crate::render_opts_wave`]).
     pub fn from_args(args: &[String]) -> Result<Self, String> {
+        let env = std::env::var(crate::render_opts_wave::WAVE_TABLES_ENV).ok();
+        Self::from_args_with_env(args, env.as_deref())
+    }
+
+    /// [`Self::from_args`] with the value of `NS4_WAVE_TABLES` passed in for the WAVE-bank default,
+    /// so a test that compares against the defaults does not depend on the caller's environment.
+    pub(crate) fn from_args_with_env(
+        args: &[String],
+        wave_tables_env: Option<&str>,
+    ) -> Result<Self, String> {
         let has = |name: &str| args.iter().any(|a| a == name);
         let value = |name: &str| {
             args.iter()
@@ -869,6 +925,12 @@ impl FirmwareOptions {
         }
         if let Some(v) = value("--organ-key-click") {
             o.organ_key_click = Some(parse_on_off("--organ-key-click", v)?);
+        }
+        if let Some(v) = value("--vox-key-queue") {
+            o.vox_key_queue = Some(parse_on_off("--vox-key-queue", v)?);
+        }
+        if let Some(v) = value("--vox-vibrato-program") {
+            o.vox_vibrato_program = Some(parse_on_off("--vox-vibrato-program", v)?);
         }
         if let Some(v) = value("--b3-wheel-law") {
             o.b3_wheel_law = Some(parse_on_off("--b3-wheel-law", v)?);
@@ -945,8 +1007,12 @@ impl FirmwareOptions {
             o.synth_velocity_fw = false;
         }
         o.piano_slew |= has("--piano-slew-fw");
+        o.program_transpose |= has("--firmware-program-transpose");
         o.piano_dyn_comp |= has("--firmware-piano-dyn-comp");
+        o.master_stage |= has("--firmware-master-stage");
+        o.master_compressor |= has("--firmware-master-compressor");
         o.piano_key_up |= has("--piano-keyup-fw");
+        o.piano_unison |= has("--piano-unison-fw");
         o.piano_pedal_voices |= has("--firmware-piano-pedal-voices");
         if has("--legacy-piano-pedal-voices") {
             o.piano_pedal_voices = false;
@@ -1023,6 +1089,8 @@ impl FirmwareOptions {
             o.synth_p = Some(PSpec::OracleRows);
         }
         o.synth_stage3 |= has("--synth-stage3");
+        o.synth_knob_words |= has("--synth-knob-words");
+        o.synth_arp_range_law |= has("--synth-arp-range-law");
         o.synth_unison_weights |= has("--synth-unison-weights");
         o.synth_fw_env_law |= has("--synth-fw-env-law");
         o.synth_fw_lfo_law |= has("--synth-fw-lfo-law");
@@ -1104,9 +1172,7 @@ impl FirmwareOptions {
         let env_tables = crate::render_opts_wave::default_tables_path(
             value("--synth-wave-tables").is_some(),
             has("--no-synth-wave-bank"),
-            std::env::var(crate::render_opts_wave::WAVE_TABLES_ENV)
-                .ok()
-                .as_deref(),
+            wave_tables_env,
         );
         let tables_path = value("--synth-wave-tables")
             .map(std::path::PathBuf::from)
@@ -1162,6 +1228,8 @@ impl FirmwareOptions {
         o.fx.compressor_response |= has("--fx-compressor-response");
         o.fx.delay_fb_filter |= has("--fx-delay-fb-filter");
         o.fx.delay_ping_pong |= has("--fx-delay-ping-pong");
+        o.fx.delay_swing |= has("--fx-delay-swing");
+        o.fx.to_rotary_no_drive |= has("--fx-to-rotary-bypass");
         o.fx.chorus_ext40 |= has("--chorus-ext40");
         if let Some(v) = value("--amp-path") {
             o.amp_path = Some(parse_amp_path(v)?);
@@ -1187,6 +1255,13 @@ impl FirmwareOptions {
                 "program" => true,
                 "boot" => false,
                 _ => return Err(format!("invalid --leslie-drive '{v}' (boot|program)")),
+            };
+        }
+        if let Some(v) = value("--rotary-cabinet") {
+            o.rotary_cabinet = match v {
+                "on" => true,
+                "off" => false,
+                _ => return Err(format!("invalid --rotary-cabinet '{v}' (on|off)")),
             };
         }
         if let Some(v) = value("--leslie-gain-db") {
@@ -1239,14 +1314,21 @@ impl FirmwareOptions {
         apply_piano_level(engine, self.piano_firmware_level);
         engine.piano_a.firmware_bus_scale = self.piano_bus_scale;
         engine.piano_b.firmware_bus_scale = self.piano_bus_scale;
+        engine.firmware_program_transpose = self.program_transpose;
         engine.piano_a.firmware_touch = self.piano_touch;
         engine.piano_b.firmware_touch = self.piano_touch;
         engine.piano_a.firmware_slew = self.piano_slew;
         engine.piano_b.firmware_slew = self.piano_slew;
         engine.piano_a.firmware_dyn_comp = self.piano_dyn_comp;
         engine.piano_b.firmware_dyn_comp = self.piano_dyn_comp;
+        engine.master_bus.firmware_output = self.master_stage;
+        engine
+            .master_bus
+            .set_firmware_compressor_follow(self.master_compressor);
         engine.piano_a.firmware_key_up = self.piano_key_up;
         engine.piano_b.firmware_key_up = self.piano_key_up;
+        engine.piano_a.firmware_unison = self.piano_unison;
+        engine.piano_b.firmware_unison = self.piano_unison;
         engine.piano_a.firmware_pedal_voices = self.piano_pedal_voices;
         engine.piano_b.firmware_pedal_voices = self.piano_pedal_voices;
         engine.piano_a.firmware_soft_pedal = self.piano_soft_pedal;
@@ -1287,6 +1369,8 @@ impl FirmwareOptions {
         apply_b3_tail(engine, self.b3_tail);
         crate::render_opts_organ_click::apply_organ_key_click(engine, self.organ_key_click);
         crate::render_opts_organ_click::apply_b3_wheel_law(engine, self.b3_wheel_law);
+        crate::render_opts_organ_click::apply_vox_vibrato(engine, self.vox_vibrato_program);
+        crate::render_opts_organ_click::apply_vox_key_queue(engine, self.vox_key_queue);
         apply_farfisa_processor(engine, self.farfisa_processor);
         apply_b3_bass_exact(engine, self.b3_bass_exact);
         apply_b3_bass_processor(engine, self.b3_bass_processor);
@@ -1302,6 +1386,7 @@ impl FirmwareOptions {
         for organ in [&mut engine.organ_a, &mut engine.organ_b] {
             organ.leslie_fw_drive = self.leslie_drive;
         }
+        self.set_rotary_cabinet(engine);
         apply_synth_chain(engine, self.synth_chain);
         self.set_shape(engine);
         self.set_p_block(engine);
@@ -1316,6 +1401,22 @@ impl FirmwareOptions {
         apply_amp_path(engine, self.amp_path);
         self.set_rotary(engine);
         self.set_organ_level(engine);
+    }
+
+    /// Sets the opt-in rotary cabinet on both organ layers (the TO ROTARY bus mirrors it from
+    /// `organ_a` each block). The filter is a plain value: no allocation.
+    fn set_rotary_cabinet(&self, engine: &mut Stage4Engine) {
+        for organ in [&mut engine.organ_a, &mut engine.organ_b] {
+            // Keep the filter history while the option stays on: re-applying options mid-play
+            // must not restart the cabinet.
+            if !self.rotary_cabinet {
+                organ.rotary_cabinet = None;
+            } else if organ.rotary_cabinet.is_none() {
+                organ.rotary_cabinet = Some(crate::organ::rotary_cabinet::RotaryCabinet::new(
+                    organ.sample_rate,
+                ));
+            }
+        }
     }
 
     /// Sets every path to exactly this value, including back to the engine default. Runs on
@@ -1355,8 +1456,14 @@ impl FirmwareOptions {
         engine.piano_b.firmware_slew = self.piano_slew;
         engine.piano_a.firmware_dyn_comp = self.piano_dyn_comp;
         engine.piano_b.firmware_dyn_comp = self.piano_dyn_comp;
+        engine.master_bus.firmware_output = self.master_stage;
+        engine
+            .master_bus
+            .set_firmware_compressor_follow(self.master_compressor);
         engine.piano_a.firmware_key_up = self.piano_key_up;
         engine.piano_b.firmware_key_up = self.piano_key_up;
+        engine.piano_a.firmware_unison = self.piano_unison;
+        engine.piano_b.firmware_unison = self.piano_unison;
         engine.piano_a.firmware_pedal_voices = self.piano_pedal_voices;
         engine.piano_b.firmware_pedal_voices = self.piano_pedal_voices;
         engine.piano_a.firmware_soft_pedal = self.piano_soft_pedal;
@@ -1409,6 +1516,14 @@ impl FirmwareOptions {
             engine,
             Some(self.b3_wheel_law.unwrap_or(false)),
         );
+        crate::render_opts_organ_click::apply_vox_vibrato(
+            engine,
+            Some(self.vox_vibrato_program.unwrap_or(false)),
+        );
+        crate::render_opts_organ_click::apply_vox_key_queue(
+            engine,
+            Some(self.vox_key_queue.unwrap_or(false)),
+        );
         apply_b3_bass_exact(engine, self.b3_bass_exact);
         for organ in [&mut engine.organ_a, &mut engine.organ_b] {
             if organ.b3_bass_processor_on() != bass {
@@ -1430,6 +1545,7 @@ impl FirmwareOptions {
         self.set_sample_kernel(engine);
         self.set_organ_level(engine);
         self.set_leslie(engine);
+        self.set_rotary_cabinet(engine);
         for organ in [&mut engine.organ_a, &mut engine.organ_b] {
             organ.set_farfisa_processor(self.farfisa_processor == Some(true));
         }
@@ -1574,6 +1690,12 @@ impl FirmwareOptions {
         engine.synth_a.fw_stage3 = self.synth_stage3;
         engine.synth_b.fw_stage3 = self.synth_stage3;
         engine.synth_c.fw_stage3 = self.synth_stage3;
+        engine.synth_a.knob_words = self.synth_knob_words;
+        engine.synth_b.knob_words = self.synth_knob_words;
+        engine.synth_c.knob_words = self.synth_knob_words;
+        engine.synth_a.arp_range_law = self.synth_arp_range_law;
+        engine.synth_b.arp_range_law = self.synth_arp_range_law;
+        engine.synth_c.arp_range_law = self.synth_arp_range_law;
         engine.synth_a.knob_laws = self.synth_knob_laws;
         engine.synth_b.knob_laws = self.synth_knob_laws;
         engine.synth_c.knob_laws = self.synth_knob_laws;
@@ -1616,6 +1738,15 @@ impl FirmwareOptions {
         }
         if let Some(b) = self.organ_key_click {
             parts.push(format!("organ-key-click={}", if b { "on" } else { "off" }));
+        }
+        if let Some(b) = self.vox_key_queue {
+            parts.push(format!("vox-key-queue={}", if b { "on" } else { "off" }));
+        }
+        if let Some(b) = self.vox_vibrato_program {
+            parts.push(format!(
+                "vox-vibrato-program={}",
+                if b { "on" } else { "off" }
+            ));
         }
         if let Some(b) = self.b3_wheel_law {
             parts.push(format!("b3-wheel-law={}", if b { "on" } else { "off" }));
@@ -1714,6 +1845,12 @@ impl FirmwareOptions {
         if self.piano_dyn_comp {
             parts.push("piano-dyn-comp".into());
         }
+        if self.master_stage {
+            parts.push("master-stage".into());
+        }
+        if self.master_compressor {
+            parts.push("master-compressor".into());
+        }
         if self.measured_laws {
             parts.push("measured".into());
         }
@@ -1734,6 +1871,9 @@ impl FirmwareOptions {
         }
         if self.piano_key_up {
             parts.push("piano-keyup".into());
+        }
+        if self.piano_unison {
+            parts.push("piano-unison".into());
         }
         if !self.piano_pedal_voices {
             parts.push("legacy-piano-pedal-voices".into());
@@ -1825,6 +1965,12 @@ impl FirmwareOptions {
         if self.synth_stage3 {
             parts.push("stage3".into());
         }
+        if self.synth_knob_words {
+            parts.push("knob-words".into());
+        }
+        if self.synth_arp_range_law {
+            parts.push("arp-range-law".into());
+        }
         if self.synth_unison_weights {
             parts.push("unison-weights".into());
         }
@@ -1879,6 +2025,9 @@ impl FirmwareOptions {
         if self.synth_fw_fm {
             parts.push("fw-fm".into());
         }
+        if self.rotary_cabinet {
+            parts.push("rotary-cabinet=on".into());
+        }
         if self.leslie_firmware {
             parts.push(format!(
                 "leslie=firmware ring={} gain={:+.1}dB drive={}",
@@ -1930,6 +2079,8 @@ impl FirmwareOptions {
         for (on, name) in [
             (self.fx.delay_fb_filter, "fx-delay-fb-filter"),
             (self.fx.delay_ping_pong, "fx-delay-ping-pong"),
+            (self.fx.delay_swing, "fx-delay-swing"),
+            (self.fx.to_rotary_no_drive, "fx-to-rotary-bypass"),
         ] {
             if on {
                 parts.push(name.into());
@@ -2021,13 +2172,29 @@ mod tests {
         v.iter().map(|s| s.to_string()).collect()
     }
 
+    fn from_args_no_env(a: &[String]) -> Result<FirmwareOptions, String> {
+        FirmwareOptions::from_args_with_env(a, None)
+    }
+
+    #[test]
+    fn the_wave_tables_value_reaches_only_the_wave_bank_default() {
+        assert_eq!(from_args_no_env(&[]), Ok(FirmwareOptions::default()));
+        let missing = Some("no-such-os-update-file");
+        assert!(FirmwareOptions::from_args_with_env(&[], missing).is_err());
+        let off = args(&["--no-synth-wave-bank"]);
+        assert_eq!(
+            FirmwareOptions::from_args_with_env(&off, missing),
+            Ok(FirmwareOptions::default())
+        );
+    }
+
     #[test]
     fn from_args_parses_flags_presets_and_ignores_unknown() {
         assert_eq!(
-            FirmwareOptions::from_args(&args(&["gui", "--program", "x.ns4p"])),
+            from_args_no_env(&args(&["gui", "--program", "x.ns4p"])),
             Ok(FirmwareOptions::default())
         );
-        let o = FirmwareOptions::from_args(&args(&[
+        let o = from_args_no_env(&args(&[
             "--tone-source",
             "b3wheels",
             "--filter-engine",
@@ -2045,7 +2212,7 @@ mod tests {
         assert_eq!(o.b3_tail, Some(false));
         assert!(o.fx == FirmwareFx::ALL && o.piano_firmware_level && o.measured_laws);
         assert!(!o.piano_bus_scale, "the bus scale is opt-in");
-        let bus = FirmwareOptions::from_args(&args(&["--firmware-piano-bus"])).unwrap();
+        let bus = from_args_no_env(&args(&["--firmware-piano-bus"])).unwrap();
         assert!(bus.piano_bus_scale);
         assert!(
             o.piano_touch,
@@ -2061,14 +2228,14 @@ mod tests {
         assert!(e.piano_a.firmware_pedal_voices && e.piano_b.firmware_pedal_voices);
         assert!(FirmwareOptions::firmware_all().piano_pedal_voices);
         assert!(!FirmwareOptions::legacy_all().piano_pedal_voices);
-        let legacy = FirmwareOptions::from_args(&args(&["--legacy-piano-pedal-voices"])).unwrap();
+        let legacy = from_args_no_env(&args(&["--legacy-piano-pedal-voices"])).unwrap();
         assert!(
             !legacy.piano_pedal_voices && legacy.summary().contains("legacy-piano-pedal-voices")
         );
         let mut e = Stage4Engine::new(48_000.0);
         legacy.apply_to(&mut e);
         assert!(!e.piano_a.firmware_pedal_voices && !e.piano_b.firmware_pedal_voices);
-        let wins = FirmwareOptions::from_args(&args(&[
+        let wins = from_args_no_env(&args(&[
             "--firmware-piano-pedal-voices",
             "--legacy-piano-pedal-voices",
         ]))
@@ -2082,11 +2249,8 @@ mod tests {
         assert!(FirmwareOptions::firmware_all().pedal_cc64);
         assert!(!FirmwareOptions::legacy_all().pedal_cc64);
         assert!(!FirmwareOptions::legacy_all().piano_soft_pedal);
-        let l = FirmwareOptions::from_args(&args(&[
-            "--legacy-pedal-cc64",
-            "--legacy-piano-soft-pedal",
-        ]))
-        .unwrap();
+        let l =
+            from_args_no_env(&args(&["--legacy-pedal-cc64", "--legacy-piano-soft-pedal"])).unwrap();
         assert!(!l.pedal_cc64 && !l.piano_soft_pedal);
         assert!(l.summary().contains("legacy-pedal-cc64"));
         assert!(l.summary().contains("legacy-piano-soft-pedal"));
@@ -2095,7 +2259,7 @@ mod tests {
         assert!(
             !e2.firmware_cc64 && !e2.piano_a.firmware_soft_pedal && !e2.piano_b.firmware_soft_pedal
         );
-        let back = FirmwareOptions::from_args(&args(&[
+        let back = from_args_no_env(&args(&[
             "--legacy-pedal-cc64",
             "--firmware-pedal-cc64",
             "--legacy-piano-soft-pedal",
@@ -2115,13 +2279,12 @@ mod tests {
                 && FirmwareOptions::firmware_all().piano_pedal_restrike
                 && !FirmwareOptions::legacy_all().piano_pedal_restrike
         );
-        let restrike =
-            FirmwareOptions::from_args(&args(&["--legacy-piano-pedal-restrike"])).unwrap();
+        let restrike = from_args_no_env(&args(&["--legacy-piano-pedal-restrike"])).unwrap();
         assert!(
             !restrike.piano_pedal_restrike
                 && restrike.summary().contains("legacy-piano-pedal-restrike")
         );
-        let wins = FirmwareOptions::from_args(&args(&[
+        let wins = from_args_no_env(&args(&[
             "--firmware-piano-pedal-restrike",
             "--legacy-piano-pedal-restrike",
         ]))
@@ -2131,13 +2294,13 @@ mod tests {
         restrike.apply_to(&mut e);
         assert!(!e.piano_a.firmware_pedal_restrike && !e.piano_b.firmware_pedal_restrike);
         assert!(!o.piano_timbre_gain, "the firmware timbre gain is opt-in");
-        let timbre = FirmwareOptions::from_args(&args(&["--firmware-piano-timbre"])).unwrap();
+        let timbre = from_args_no_env(&args(&["--firmware-piano-timbre"])).unwrap();
         assert!(timbre.piano_timbre_gain && timbre.summary().contains("piano-timbre"));
         let mut e = Stage4Engine::new(48_000.0);
         timbre.apply_to(&mut e);
         assert!(e.piano_a.firmware_timbre_gain && e.piano_b.firmware_timbre_gain);
         assert!(!o.piano_chain_scale, "the receiver chain scale is opt-in");
-        let chain = FirmwareOptions::from_args(&args(&["--firmware-piano-chain"])).unwrap();
+        let chain = from_args_no_env(&args(&["--firmware-piano-chain"])).unwrap();
         assert!(chain.piano_chain_scale && chain.summary().contains("piano-chain"));
         let mut e = Stage4Engine::new(48_000.0);
         chain.apply_to(&mut e);
@@ -2150,10 +2313,10 @@ mod tests {
         );
         assert!(!FirmwareOptions::legacy_all().piano_layer_law);
         assert!(FirmwareOptions::firmware_all().piano_layer_law);
-        let legacy = FirmwareOptions::from_args(&args(&["--legacy-piano-layer-law"])).unwrap();
+        let legacy = from_args_no_env(&args(&["--legacy-piano-layer-law"])).unwrap();
         assert!(!legacy.piano_layer_law && legacy.summary().contains("legacy-piano-layer-law"));
         let both = ["--firmware-piano-layer-law", "--legacy-piano-layer-law"];
-        let wins = FirmwareOptions::from_args(&args(&both)).unwrap();
+        let wins = from_args_no_env(&args(&both)).unwrap();
         assert!(!wins.piano_layer_law, "the legacy flag wins");
         assert!(!FirmwareOptions::default()
             .summary()
@@ -2164,7 +2327,7 @@ mod tests {
         );
         assert!(!o.summary().contains("synth-layer"));
         assert!(!FirmwareOptions::legacy_all().synth_layer_law);
-        let sl = FirmwareOptions::from_args(&args(&["--legacy-synth-layer-law"])).unwrap();
+        let sl = from_args_no_env(&args(&["--legacy-synth-layer-law"])).unwrap();
         assert!(!sl.synth_layer_law && sl.summary().contains("legacy-synth-layer"));
         let mut e = Stage4Engine::new(48_000.0);
         assert!(
@@ -2173,16 +2336,16 @@ mod tests {
         );
         sl.apply_to(&mut e);
         assert!(!e.synth_layer_law);
-        let again = FirmwareOptions::from_args(&args(&["--firmware-synth-layer-law"])).unwrap();
+        let again = from_args_no_env(&args(&["--firmware-synth-layer-law"])).unwrap();
         again.apply_to(&mut e);
         assert!(e.synth_layer_law, "the old opt-in flag stays accepted");
         let mut e = Stage4Engine::new(48_000.0);
         bus.apply_to(&mut e);
         assert!(e.piano_a.firmware_bus_scale && e.piano_b.firmware_bus_scale);
-        let all = FirmwareOptions::from_args(&args(&["--firmware-all"])).unwrap();
+        let all = from_args_no_env(&args(&["--firmware-all"])).unwrap();
         assert_eq!(all, FirmwareOptions::firmware_all());
         assert!(!all.measured_laws);
-        let over = FirmwareOptions::from_args(&args(&[
+        let over = from_args_no_env(&args(&[
             "--firmware-all",
             "--tone-source",
             "vox",
@@ -2191,9 +2354,58 @@ mod tests {
         .unwrap();
         assert_eq!(over.tone_source, Some(ToneWheelSource::Vox));
         assert!(!over.piano_firmware_level);
-        let legacy = FirmwareOptions::from_args(&args(&["--firmware-all", "--legacy-all"]));
+        let legacy = from_args_no_env(&args(&["--firmware-all", "--legacy-all"]));
         assert_eq!(legacy, Ok(FirmwareOptions::legacy_all()));
-        assert!(FirmwareOptions::from_args(&args(&["--tone-source", "bogus"])).is_err());
+        assert!(from_args_no_env(&args(&["--tone-source", "bogus"])).is_err());
+    }
+
+    #[test]
+    fn firmware_master_flags_are_opt_in_only_and_reach_the_bus() {
+        let on = FirmwareOptions::from_args(&args(&[
+            "--firmware-master-stage",
+            "--firmware-master-compressor",
+        ]))
+        .unwrap();
+        assert!(on.master_stage && on.master_compressor);
+        assert!(on.summary().contains("master-stage"));
+        assert!(on.summary().contains("master-compressor"));
+        for o in [
+            FirmwareOptions::default(),
+            FirmwareOptions::firmware_all(),
+            FirmwareOptions::legacy_all(),
+        ] {
+            assert!(!o.master_stage && !o.master_compressor);
+        }
+        let render = |o: &FirmwareOptions, exact: bool| {
+            let mut e = Stage4Engine::new(48_000.0);
+            if exact {
+                o.apply_exact(&mut e);
+            } else {
+                o.apply_to(&mut e);
+            }
+            let out: Vec<u32> = (0..512)
+                .map(|n| {
+                    let x = (n as f32 * 0.07).sin() * 0.4;
+                    e.master_bus.process_frame([x, -x])[0].to_bits()
+                })
+                .collect();
+            (e.master_bus.firmware_output, out)
+        };
+        let mut plain = Stage4Engine::new(48_000.0);
+        let reference: Vec<u32> = (0..512)
+            .map(|n| {
+                let x = (n as f32 * 0.07).sin() * 0.4;
+                plain.master_bus.process_frame([x, -x])[0].to_bits()
+            })
+            .collect();
+        for exact in [false, true] {
+            let (flag, out) = render(&FirmwareOptions::default(), exact);
+            assert!(!flag);
+            assert_eq!(out, reference, "default master bus unchanged");
+            let (flag, out) = render(&on, exact);
+            assert!(flag);
+            assert_ne!(out, reference);
+        }
     }
 
     #[test]
@@ -2492,6 +2704,13 @@ mod tests {
     fn stage3_and_unison_gain_are_opt_in_and_reach_the_layers() {
         let d = FirmwareOptions::default();
         assert!(!d.synth_stage3 && d.synth_unison_gain_milli.is_none());
+        assert!(!d.synth_knob_words && !FirmwareOptions::firmware_all().synth_knob_words);
+        let w = FirmwareOptions::from_args(&["--synth-knob-words".into()]).unwrap();
+        assert!(w.synth_knob_words && w.summary().contains("knob-words"));
+        let mut k = Stage4Engine::new(48_000.0);
+        assert!(!k.synth_a.knob_words);
+        w.apply_to(&mut k);
+        assert!(k.synth_a.knob_words && k.synth_b.knob_words && k.synth_c.knob_words);
         let o = FirmwareOptions::from_args(&[
             "--synth-stage3".into(),
             "--synth-unison-gain".into(),
@@ -2900,7 +3119,7 @@ mod tests {
 
     #[test]
     fn firmware_reverb_flag_switches_only_the_reverb() {
-        let o = FirmwareOptions::from_args(&args(&["--firmware-reverb"])).unwrap();
+        let o = from_args_no_env(&args(&["--firmware-reverb"])).unwrap();
         assert!(o.fx.reverb && o.fx.ports_on().len() == 8 && o.fx.reverb_mix);
         let mut e = Stage4Engine::new(48_000.0);
         o.apply_to(&mut e);
@@ -2919,7 +3138,7 @@ mod tests {
             .fx_chains
             .iter()
             .all(|c| c.firmware_fx.reverb && c.firmware_fx.compressor));
-        FirmwareOptions::from_args(&args(&["--legacy-reverb"]))
+        from_args_no_env(&args(&["--legacy-reverb"]))
             .unwrap()
             .apply_exact(&mut e);
         assert!(e.fx_chains.iter().all(|c| !c.firmware_fx.reverb));
@@ -3374,6 +3593,18 @@ mod tests {
 
         d.apply_to(&mut e);
         assert!(e.fx_chains.iter().all(|c| c.firmware_fx.mod_fx_laws));
+    }
+
+    #[test]
+    fn piano_unison_is_opt_in_and_reaches_both_layers() {
+        let off = FirmwareOptions::from_args(&args(&[])).unwrap();
+        assert!(!off.piano_unison && !off.summary().contains("piano-unison"));
+        assert!(!FirmwareOptions::firmware_all().piano_unison);
+        let on = FirmwareOptions::from_args(&args(&["--piano-unison-fw"])).unwrap();
+        assert!(on.summary().contains("piano-unison"));
+        let mut engine = Stage4Engine::new(48_000.0);
+        on.apply_to(&mut engine);
+        assert!(engine.piano_a.firmware_unison && engine.piano_b.firmware_unison);
     }
 }
 

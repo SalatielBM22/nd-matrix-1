@@ -224,9 +224,9 @@ The identity stage gives 0.1866 = master gain `DM(0xB651A)` for every stage type
 
 RM, A-WAH, WAH and PUMP (types 4 to 11) mismatched the oracle by -16 to -26 dB null with the default 2 frames per call. With `mod1_rest_frames = 4` (opt-in, default unchanged) the null is -100 dB or better for all. The routines run 4 frames per live pass; whether the real chip calls them with 2 or 4 frames in the running instrument is open (OQ38).
 
-### 6.3 Amp drive 127 is silent in the port
+### 6.3 Amp drive 127 was silent in the port (fixed)
 
-At `kAmpDrive` 127 the port peak is 0 for kinds 1 to 6 (drive 10 in engine units). `fix_by` out of range returns all ones, giving table index 255 beyond the 129-entry tables. Not checked against the oracle (install failed, section 5), so it may be a port error or an input range the firmware never reaches. Not fixed (OQ38).
+At `kAmpDrive` 127 the port peak was 0 for kinds 1 to 6 (drive 10 in engine units), and the engine-against-port table of 4.6 records that state. Cause and fix: [fx-amp-drive-127](fx-amp-drive-127.md). The stage seeded its smoothed state at exactly 1.0, which the chip never reaches.
 
 ### 6.4 Reverb
 
@@ -252,7 +252,7 @@ The live stage output replaces the FX bus, and every type gives the same chain g
 
 ## 9. Follow-ups
 
-- OQ38: real Mod 1 call count, amp drive 127.
+- OQ38: real Mod 1 call count (amp drive 127 is closed, [fx-amp-drive-127](fx-amp-drive-127.md)).
 - Amp drive and Leslie need the PNO lane installed on the SHARC oracle.
 - 4-frame option for the EQ tone stack and live compare.
 - Wire `FwDelay`; port the delay feedback FX.

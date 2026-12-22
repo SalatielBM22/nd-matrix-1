@@ -31,3 +31,28 @@ def test_parse_dump_reads_hex_words_by_address():
 
 def test_gain_is_the_output_over_the_input():
     assert abs(t.gain(-0.04655, 0.25) + 0.1862) < 1e-9
+
+
+def test_interp_patterns_poke_both_smp_frames_and_the_master_level():
+    pokes = dict(t.interp_pokes("nyquist", 0.25))
+    assert [pokes[w] for w in t.SMP_WORDS] == [0.25, 0.25, -0.25, -0.25]
+    assert pokes[t.MASTER_LEVEL] == 1.0
+    assert len(t.interp_pokes("dc", 0.5)) == 5
+
+
+def test_interp_prints_input_and_output_of_every_pattern(monkeypatch, capsys):
+    one = t.f32_bits(1.0)
+
+    def fake(exe, image, passes, pokes, dumps):
+        return {addr: [one] * n for addr, n in dumps}
+
+    monkeypatch.setattr(t, "run", fake)
+    assert t.main(["img", "interp"]) == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert [line.split()[:2] for line in lines] == [
+        ["dc", "in"],
+        ["dc", "out"],
+        ["nyquist", "in"],
+        ["nyquist", "out"],
+    ]
+    assert len(lines[1].split()) == 10

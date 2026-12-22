@@ -8,9 +8,13 @@ fn args(v: &[&str]) -> Vec<String> {
     v.iter().map(|s| s.to_string()).collect()
 }
 
+fn from_args_no_env(a: &[String]) -> Result<FirmwareOptions, String> {
+    FirmwareOptions::from_args_with_env(a, None)
+}
+
 #[test]
 fn fx_ports_flag_selects_exactly_the_listed_ports() {
-    let o = FirmwareOptions::from_args(&args(&["--firmware-fx-ports", "reverb"])).unwrap();
+    let o = from_args_no_env(&args(&["--firmware-fx-ports", "reverb"])).unwrap();
     assert_eq!(
         o.fx.ports_on().len(),
         8,
@@ -19,9 +23,7 @@ fn fx_ports_flag_selects_exactly_the_listed_ports() {
     let s = o.summary();
     assert_eq!(s, "defaults", "the reverb ports are defaults since D410");
     // `--legacy-reverb` wins over a port list (D410), the PARITY ports are not options (D173).
-    let o =
-        FirmwareOptions::from_args(&args(&["--legacy-reverb", "--firmware-fx-ports", "reverb"]))
-            .unwrap();
+    let o = from_args_no_env(&args(&["--legacy-reverb", "--firmware-fx-ports", "reverb"])).unwrap();
     assert_eq!(o.fx.ports_on().len(), 6, "PARITY, the opt-out wins");
     let s = o.summary();
     assert!(s.contains("legacy-reverb"), "{s}");
@@ -31,15 +33,15 @@ fn fx_ports_flag_selects_exactly_the_listed_ports() {
         "the PARITY ports are defaults, not options (D173): {s}"
     );
     // `--legacy-fx-ports` wins over a port list, like `--legacy-mod2`.
-    let l = FirmwareOptions::from_args(&args(&[
+    let l = from_args_no_env(&args(&[
         "--firmware-fx-ports",
         "mod1,eq,compressor",
         "--legacy-fx-ports",
     ]))
     .unwrap();
     assert_eq!(l.fx.ports_on(), ["mod2"]);
-    assert!(FirmwareOptions::from_args(&args(&["--firmware-fx-ports", "x"])).is_err());
-    let all = FirmwareOptions::from_args(&args(&["--firmware-fx"])).unwrap();
+    assert!(from_args_no_env(&args(&["--firmware-fx-ports", "x"])).is_err());
+    let all = from_args_no_env(&args(&["--firmware-fx"])).unwrap();
     assert_eq!(all.fx, FirmwareFx::ALL);
     assert_eq!(
         all.summary(),
@@ -328,11 +330,8 @@ fn legacy_all_and_the_opt_out_flags_restore_every_default_flip() {
     assert!(d.fx.mod2 && d.arp_firmware && d.firmware_morph);
     let l = FirmwareOptions::legacy_all();
     assert!(!l.fx.mod2 && !l.arp_firmware && !l.firmware_morph);
-    assert_eq!(
-        FirmwareOptions::from_args(&args(&["--legacy-all"])).unwrap(),
-        l
-    );
-    let s = FirmwareOptions::from_args(&args(&["--legacy-mod2", "--legacy-arp", "--legacy-morph"]))
+    assert_eq!(from_args_no_env(&args(&["--legacy-all"])).unwrap(), l);
+    let s = from_args_no_env(&args(&["--legacy-mod2", "--legacy-arp", "--legacy-morph"]))
         .unwrap()
         .summary();
     for flag in ["legacy-mod2", "legacy-arp", "legacy-morph"] {
@@ -369,9 +368,11 @@ fn wired_word_flags_parse_summarize_and_apply() {
         "--fx-compressor-response",
         "--fx-delay-fb-filter",
         "--fx-delay-ping-pong",
+        "--fx-delay-swing",
     ];
     let o = FirmwareOptions::from_args(&args(&flags)).unwrap();
     assert!(o.fx.compressor_response && o.fx.delay_fb_filter && o.fx.delay_ping_pong);
+    assert!(o.fx.delay_swing);
     for f in flags {
         assert!(o.summary().contains(f.trim_start_matches('-')), "{f}");
     }
@@ -381,5 +382,60 @@ fn wired_word_flags_parse_summarize_and_apply() {
     o.apply_to(&mut e);
     assert!(e.fx_chains.iter().all(|c| c.firmware_fx.compressor_response
         && c.firmware_fx.delay_fb_filter
-        && c.firmware_fx.delay_ping_pong));
+        && c.firmware_fx.delay_ping_pong
+        && c.firmware_fx.delay_swing));
+}
+
+#[test]
+fn rotary_cabinet_is_off_by_default_and_reaches_both_organ_layers() {
+    let on = |v: &str| vec!["--rotary-cabinet".into(), v.into()];
+    assert!(!FirmwareOptions::default().rotary_cabinet);
+    assert!(FirmwareOptions::from_args(&on("off")).is_ok());
+    assert!(FirmwareOptions::from_args(&on("x")).is_err());
+    let o = FirmwareOptions::from_args(&on("on")).unwrap();
+    assert!(o.rotary_cabinet && o.summary().contains("rotary-cabinet=on"));
+    let mut e = Stage4Engine::new(48_000.0);
+    assert!(e.organ_a.rotary_cabinet.is_none());
+    o.apply_exact(&mut e);
+    assert!(e.organ_a.rotary_cabinet.is_some() && e.organ_b.rotary_cabinet.is_some());
+    FirmwareOptions::default().apply_exact(&mut e);
+    assert!(e.organ_a.rotary_cabinet.is_none());
+    let mut e2 = Stage4Engine::new(48_000.0);
+    o.apply_to(&mut e2);
+    assert!(e2.organ_a.rotary_cabinet.is_some());
+}
+
+#[test]
+fn reapplying_rotary_cabinet_keeps_the_filter_history() {
+    let o = FirmwareOptions::from_args(&["--rotary-cabinet".into(), "on".into()]).unwrap();
+    for exact in [true, false] {
+        let mut e = Stage4Engine::new(48_000.0);
+        o.apply_exact(&mut e);
+        let c = e.organ_a.rotary_cabinet.as_mut().unwrap();
+        let warm = c.process([1.0, 1.0]);
+        if exact {
+            o.apply_exact(&mut e);
+        } else {
+            o.apply_to(&mut e);
+        }
+        let mut fresh = crate::organ::rotary_cabinet::RotaryCabinet::new(48_000.0);
+        let _ = fresh.process([1.0, 1.0]);
+        let kept = e
+            .organ_a
+            .rotary_cabinet
+            .as_mut()
+            .unwrap()
+            .process([0.0, 0.0]);
+        assert_eq!(kept, fresh.process([0.0, 0.0]), "{warm:?}");
+    }
+}
+
+#[test]
+fn to_rotary_bypass_is_off_by_default_and_reaches_every_fx_chain() {
+    assert!(!FirmwareOptions::default().fx.to_rotary_no_drive);
+    let o = FirmwareOptions::from_args(&args(&["--fx-to-rotary-bypass"])).unwrap();
+    assert!(o.fx.to_rotary_no_drive && o.summary().contains("fx-to-rotary-bypass"));
+    let mut e = crate::engine::Stage4Engine::new(48_000.0);
+    o.apply_to(&mut e);
+    assert!(e.fx_chains.iter().all(|c| c.firmware_fx.to_rotary_no_drive));
 }

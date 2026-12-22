@@ -7,7 +7,7 @@ Canonical documentation for the **ND Matrix 1** project (interoperability, resea
 | [PRD.md](PRD.md) | Product goals, target users, scope, latency/polyphony budgets, non-goals |
 | [ROADMAP.md](ROADMAP.md) | Phased delivery plan with tracked checkboxes (`- [ ]` / `- [x]`) and parallel lanes |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | System architecture, 3-engine / 7-layer DSP pipeline, crate layout, SHARC oracle and ARM harness data flow |
-| [DECISIONS.md](DECISIONS.md) | Architectural Decision Records (`D1`–`D22`) |
+| [decisions/](decisions/) | Architectural Decision Records, one file each ([how](DECISIONS.md)) |
 | [OPEN-QUESTIONS.md](OPEN-QUESTIONS.md) | Open technical and design questions (`OQ1`–`OQ22`, answered ones removed) |
 | [TECH_DEBT.md](TECH_DEBT.md) | Technical debt register (`TD-01`..`TD-11`) |
 | [HOST_COMPATIBILITY.md](HOST_COMPATIBILITY.md) | DAW host compatibility status |

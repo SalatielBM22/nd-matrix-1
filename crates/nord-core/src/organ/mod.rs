@@ -43,6 +43,7 @@ mod percussion_fw_gain;
 mod percussion_poly;
 mod preset_live;
 mod rotary;
+pub mod rotary_cabinet;
 mod rotor_arm;
 mod rotor_choices;
 mod rotor_stop;
@@ -61,6 +62,7 @@ mod vox_image;
 mod vox_keys;
 mod vox_layer;
 mod vox_output;
+mod vox_queue;
 mod vox_shaper;
 mod vox_sines;
 mod vox_source;
@@ -187,6 +189,9 @@ pub struct OrganLayer {
     /// firmware fraction `v / 127`) goes into the four drive words of the firmware Leslie like the
     /// ARM does; `false` keeps the boot words (0). `docs/research/organ-preamp-search.md` s10.
     pub leslie_fw_drive: bool,
+    /// Opt-in cabinet colour on the native rotary output (`docs/research/organ-rotary-cabinet.md`);
+    /// `None` keeps the engine rotary byte identical.
+    pub rotary_cabinet: Option<rotary_cabinet::RotaryCabinet>,
     /// Rotary microphone placement (`false` = Normal distance with cabinet reflections, `true` = Close mic).
     pub rotary_close_mic: bool,
     /// Stereo virtual microphone separation angle in degrees (`0.0..=180.0`, default `120.0`).
@@ -337,6 +342,7 @@ impl OrganLayer {
             leslie_fw: None,
             leslie_gain: 1.0,
             leslie_fw_drive: false,
+            rotary_cabinet: None,
             rotary_close_mic: false,
             rotary_mic_angle_deg: 120.0,
             rotary_stop_mode: false,
@@ -412,6 +418,16 @@ impl OrganLayer {
     /// the legacy 1 ms tick (`--legacy-1khz-tick`).
     pub fn set_measured_tick(&mut self, on: bool) {
         self.vox_timeline.set_measured_tick(on);
+    }
+
+    /// Opt-in firmware order of the Vox key weights (`--vox-key-queue on`, `vox_queue.rs`).
+    pub fn set_vox_key_queue(&mut self, on: bool) {
+        self.vox_timeline.set_queue_order(on);
+    }
+
+    /// `true` when the Vox key weights follow the firmware queue order.
+    pub fn vox_key_queue(&self) -> bool {
+        self.vox_timeline.queue_order()
     }
 
     /// `true` when the Vox key timeline runs on the measured 24 kHz tick.

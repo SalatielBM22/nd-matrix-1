@@ -36,6 +36,7 @@ mod fw_filter_table_d;
 mod fw_filter_tables;
 mod fw_fm;
 mod fw_knob_laws;
+mod fw_knob_words;
 mod fw_ladder;
 pub mod fw_ladder_law;
 mod fw_ladder_tables;
@@ -202,6 +203,8 @@ mod tests_fw_stage_golden8;
 mod tests_fw_stage_golden9;
 #[cfg(test)]
 mod tests_hw_saw_golden;
+#[cfg(test)]
+mod tests_knob_select;
 #[cfg(test)]
 mod tests_osc_lfo;
 #[cfg(test)]
@@ -434,6 +437,11 @@ pub struct SynthLayer {
     /// stored knobs (`strip_knobs`, `fw_knob_laws.rs`: index = knob - 64, VERIFIED run) instead of
     /// the ASSUMED displayed-time search of `strip_map.rs`. Layers without knobs keep the search.
     pub knob_laws: bool,
+    /// `--synth-knob-words` (opt-in, D490): the static cutoff goes through the firmware word
+    /// (`fw_knob_words.rs`) instead of the display-Hz strip inverse. Needs the strip chain.
+    pub knob_words: bool,
+    /// Stored cutoff knob of the loaded program (`None`: built in code).
+    pub cutoff_knob: Option<u8>,
     /// Raw envelope knobs of the loaded program (set by the decoded-layer import).
     pub strip_knobs: Option<StripKnobs>,
     /// `SAMPLES` oscillator only (default on, D40): pick the 12-tap kernel with the firmware key
@@ -556,6 +564,9 @@ pub struct SynthLayer {
     /// `docs/research/arp-fw-vs-native.md`). On by default since D166; `SynthLayer::legacy` and
     /// `--legacy-arp` turn it off.
     pub arp_firmware_walk: bool,
+    /// The firmware walk builds its pool with the ARM's RANGE law (`arp_pool::counted_pool`)
+    /// instead of the interpolated span. Off by default.
+    pub arp_range_law: bool,
     /// Stored RANGE value `0..=127` of the program (`apply_arp_modes`); the firmware walk reads its
     /// span while it still projects onto `arp_octave_range` and `perf.range_extra_thirds`.
     pub arp_range_raw: u8,
@@ -613,6 +624,7 @@ impl SynthLayer {
             fw_stage3: false,
             firmware_velocity: false,
             arp_firmware_walk: false,
+            arp_range_law: false,
             arp_firmware_gate: false,
             ..Self::new(sample_rate)
         }
@@ -660,6 +672,8 @@ impl SynthLayer {
             fw_fm_voice: false,
             fw_fm_program: None,
             knob_laws: true,
+            knob_words: false,
+            cutoff_knob: None,
             strip_knobs: None,
             sample_kernel_by_key: true,
             sample_pitch_fw: false,
@@ -733,6 +747,7 @@ impl SynthLayer {
             arp_mode: ArpMode::Off,
             arp_octave_range: 1,
             arp_firmware_walk: true,
+            arp_range_law: false,
             arp_range_raw: 0,
             arp_firmware_gate: true,
             arp_rate_bpm: 120.0,

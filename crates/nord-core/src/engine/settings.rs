@@ -189,9 +189,15 @@ impl Stage4Engine {
         self.settings
     }
 
-    /// Per-program plus global transpose in semitones.
+    /// Per-program plus global transpose in semitones, plus the loaded program's own value when
+    /// `firmware_program_transpose` is on.
     pub(super) fn effective_transpose(&self) -> i8 {
-        self.transpose + self.settings.transpose
+        let stored = if self.firmware_program_transpose {
+            self.stored_transpose
+        } else {
+            0
+        };
+        self.transpose + self.settings.transpose + stored
     }
 }
 

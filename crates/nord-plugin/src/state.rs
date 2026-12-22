@@ -70,6 +70,11 @@ pub struct PluginStateSnapshot {
     pub synth_b_enabled: bool,
     pub synth_c_enabled: bool,
     pub synth_osc_mode: i32,
+    /// `0` follows `synth_osc_mode` (also what an older snapshot means).
+    #[serde(default)]
+    pub synth_b_osc_mode: i32,
+    #[serde(default)]
+    pub synth_c_osc_mode: i32,
     pub synth_filter_cutoff: f32,
     pub synth_filter_resonance: f32,
     pub synth_filter_drive: f32,
@@ -162,6 +167,8 @@ impl PluginStateSnapshot {
             synth_b_enabled: params.synth_b_enabled.value(),
             synth_c_enabled: params.synth_c_enabled.value(),
             synth_osc_mode: params.synth_osc_mode.value(),
+            synth_b_osc_mode: params.synth_b_osc_mode.value(),
+            synth_c_osc_mode: params.synth_c_osc_mode.value(),
             synth_filter_cutoff: params.synth_filter_cutoff.value(),
             synth_filter_resonance: params.synth_filter_resonance.value(),
             synth_filter_drive: params.synth_filter_drive.value(),

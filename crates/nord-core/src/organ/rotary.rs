@@ -25,6 +25,15 @@ impl OrganLayer {
         self.rotary_stop_mode = src.rotary_stop_mode;
         self.rotary_stop_angle = src.rotary_stop_angle;
         self.globals = src.globals;
+        // The opt-in cabinet follows the source layer; an existing filter keeps its history.
+        match (src.rotary_cabinet.is_some(), self.rotary_cabinet.is_some()) {
+            (true, false) => {
+                self.rotary_cabinet =
+                    Some(super::rotary_cabinet::RotaryCabinet::new(self.sample_rate));
+            }
+            (false, true) => self.rotary_cabinet = None,
+            _ => {}
+        }
     }
 
     /// Runs a mono external signal (a Piano / Synth layer routed `TO ROTARY`) through the rotary.
@@ -195,10 +204,14 @@ impl OrganLayer {
         let drum_beam_l = 0.85 + 0.15 * self.drum_phase.cos();
         let drum_beam_r = 0.85 + 0.15 * (self.drum_phase + angle_rad).cos();
 
-        [
+        let out = [
             horn_l_raw * beam_l + drum_l_raw * drum_beam_l + refl_r,
             horn_r_raw * beam_r + drum_r_raw * drum_beam_r + refl_l,
-        ]
+        ];
+        match self.rotary_cabinet.as_mut() {
+            Some(c) => c.process(out),
+            None => out,
+        }
     }
 }
 
@@ -277,6 +290,28 @@ mod tests {
             diff += (l - r).abs();
         }
         assert!(diff > 1.0, "rotary output is not stereo");
+    }
+
+    #[test]
+    fn mirror_carries_the_cabinet_and_keeps_its_history() {
+        let mut src = OrganLayer::new(48_000.0);
+        let mut bus = OrganLayer::new(48_000.0);
+        bus.mirror_rotary_settings(&src);
+        assert!(bus.rotary_cabinet.is_none());
+        src.rotary_cabinet = Some(super::super::rotary_cabinet::RotaryCabinet::new(48_000.0));
+        bus.mirror_rotary_settings(&src);
+        assert!(bus.rotary_cabinet.is_some());
+        let _ = bus.process_external_rotary(0.5);
+        let warm = bus.rotary_cabinet;
+        bus.mirror_rotary_settings(&src);
+        let (a, b) = (
+            warm.unwrap().process([0.0; 2]),
+            bus.rotary_cabinet.unwrap().process([0.0; 2]),
+        );
+        assert_eq!(a, b);
+        src.rotary_cabinet = None;
+        bus.mirror_rotary_settings(&src);
+        assert!(bus.rotary_cabinet.is_none());
     }
 
     #[test]

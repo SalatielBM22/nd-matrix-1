@@ -16,6 +16,7 @@
 //! The frame is read back from the frame buffer word `DM(0x93590)` points at (default `0x932CA`).
 use super::live_bus::BusTap;
 use super::live_smp;
+use super::sy_service_feed::{self, Ring, CHECKSUM_TEST, SERVICE_LOOP_TOP};
 use crate::core::Core;
 use std::collections::VecDeque;
 
@@ -56,9 +57,10 @@ pub const FIFO_CAP: u32 = 0x9_2180;
 /// Voice records: word 0 of voice 0 (VERIFIED `sharc-ref` `script.rs`: the state word is `+0x14`), stride.
 pub const REC_BASE: u32 = 0x9_2400;
 pub const REC_STRIDE: u32 = 0x38;
-/// Voice count (the 56 literals of the ARM record initialiser).
+/// Voice count. VERIFIED: the frame loop's `LCNTR` (`python tools/check_sy_return.py`).
 pub const VOICES: u32 = 56;
 /// ARM message address of the Stage A state of voice `k`: `REC_BASE + 0x14 + 0x38 k` (`0x92414`).
+/// VERIFIED: `python tools/check_sy_return.py`.
 pub const STATE_WORD: u32 = REC_BASE + 0x14;
 /// Stage A states the ARM sends (VERIFIED `sy-smp-audio.md` s3).
 pub const STATE_IDLE: u32 = 0x1C_07B0;
@@ -124,6 +126,15 @@ pub struct SyModel {
     /// Opt-in per-layer tap (bean `ns4-n14d`): when true, each interrupt also records words 2..3
     /// (layer B) and words 4..5 (layer C) into `layer_frames`. Default `false`.
     pub tap_layers: bool,
+    /// Opt-in (SMP only, the LLE firmware routing): each interrupt also records the whole ring half
+    /// it wrote, as 10 word pairs in `unit_pairs`. Default `false`.
+    pub tap_units: bool,
+    unit_pairs: Vec<[u32; 2]>,
+    /// Opt-in (`--sy-service-feed`): while the audio interrupt waits in the flash service loop,
+    /// keep delivering queued pairs (`sy_service_feed.rs`). Default `false`.
+    pub service_feed: bool,
+    /// Checksum jobs the service feed dropped (`sy_service_feed::skip_checksum`).
+    pub checksum_skipped: u64,
     queue: VecDeque<(u32, u32)>,
     staged: [bool; VOICES as usize],
     /// Decoded PCM feeds of the source rings (the unpacker bypassed, `pcm_feed.rs`).
@@ -150,6 +161,19 @@ pub fn run_irq_probed(
     probes: &[u32],
     hits: &mut [u64],
     snaps: &mut Vec<String>,
+) -> Result<u64, String> {
+    run_irq_hooked(core, vector, max_steps, probes, hits, snaps, |_| Ok(()))
+}
+
+/// [`run_irq_probed`] with a hook called before every instruction.
+fn run_irq_hooked(
+    core: &mut Core,
+    vector: u8,
+    max_steps: u64,
+    probes: &[u32],
+    hits: &mut [u64],
+    snaps: &mut Vec<String>,
+    mut hook: impl FnMut(&mut Core) -> Result<(), String>,
 ) -> Result<u64, String> {
     let saved = core.imask;
     if vector <= 16 {
@@ -187,6 +211,7 @@ pub fn run_irq_probed(
                 ));
             }
         }
+        hook(core)?;
         core.step()
             .map_err(|f| format!("fault in interrupt {vector}: {f:?}"))?;
         taken |= core.servicing().is_some();
@@ -216,6 +241,10 @@ impl SyModel {
             bus_file: None,
             sy_slots: 1,
             tap_layers: false,
+            tap_units: false,
+            unit_pairs: Vec::new(),
+            service_feed: false,
+            checksum_skipped: 0,
             queue: VecDeque::new(),
             staged: [false; VOICES as usize],
             pcm_feeds: Vec::new(),
@@ -391,13 +420,30 @@ impl SyModel {
         if self.smp && self.other_half {
             half = live_smp::other_half(half);
         }
-        steps += run_irq_probed(
+        let feed = self.service_feed && !self.smp;
+        let ring = Ring {
+            base: self.fifo_base,
+            index_word: FIFO_INDEX,
+            index_bias: self.index_bias,
+        };
+        let (queue, fed) = (&mut self.queue, &mut self.stats.pairs);
+        let skipped = &mut self.checksum_skipped;
+        steps += run_irq_hooked(
             core,
             AUDIO_VECTOR,
             ISR_MAX_STEPS,
             &self.probes,
             &mut self.probe_hits,
             &mut self.snaps,
+            |core| {
+                if feed && core.pc == SERVICE_LOOP_TOP {
+                    *fed += sy_service_feed::append(core, ring, queue)?;
+                }
+                if feed && core.pc == CHECKSUM_TEST {
+                    *skipped += u64::from(sy_service_feed::skip_checksum(core)?);
+                }
+                Ok(())
+            },
         )?;
         self.stats.isrs += 1;
         if let Some(tap) = self.bus_tap {
@@ -416,6 +462,9 @@ impl SyModel {
             }
         }
         if self.smp {
+            if self.tap_units {
+                self.unit_pairs.extend(live_smp::ring_unit(core, half));
+            }
             self.frames.extend(live_smp::ring_frames(core, half));
             return Ok(steps);
         }
@@ -446,11 +495,17 @@ impl SyModel {
         self.layer_frames.get(layer).map_or(&[], Vec::as_slice)
     }
 
+    /// The ring halves the last pass recorded when `tap_units` is true, 10 word pairs each.
+    pub fn unit_pairs(&self) -> &[[u32; 2]] {
+        &self.unit_pairs
+    }
+
     /// One pass (`isrs_per_pass` frames): `(steps, ok)`; an error is kept for the `P` reply.
     pub fn pass(&mut self, core: &mut Core) -> (u64, bool) {
         self.frames.clear();
         self.layer_frames[0].clear();
         self.layer_frames[1].clear();
+        self.unit_pairs.clear();
         let mut steps = 0;
         for _ in 0..self.isrs_per_pass {
             match self.frame(core) {
@@ -476,6 +531,9 @@ impl SyModel {
             s.refills,
             self.staged_voices()
         );
+        if self.service_feed {
+            out.push_str(&format!(",cks_skipped:{}", self.checksum_skipped));
+        }
         if !self.probes.is_empty() {
             let list: Vec<String> = self
                 .probes
@@ -557,6 +615,16 @@ mod tests {
         assert_eq!(SyModel::new(2).with_index_bias(0).index_bias, 0);
         let smp = SyModel::smp(2).with_index_bias(0);
         assert_eq!((smp.index_bias, smp.cap_addr), (0, live_smp::FIFO_CAP));
+    }
+
+    #[test]
+    fn the_service_feed_is_off_by_default_and_the_report_counts_it_only_when_on() {
+        let mut m = SyModel::new(1);
+        assert!(!m.service_feed);
+        assert!(!m.report().contains("cks_skipped"));
+        m.service_feed = true;
+        m.checksum_skipped = 2;
+        assert!(m.report().contains(",cks_skipped:2"), "{}", m.report());
     }
 
     #[test]

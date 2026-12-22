@@ -27,8 +27,10 @@ pub enum DrawbarLaw {
 ///
 /// VERIFIED: integer table at `bank0_CODE@0xC02B0EC0` (`0, 3, 6, 13, 22, 39, 62, 87, 127`), read
 /// from the image and confirmed by an ARM run (`python tools/arm_bank.py`,
-/// `docs/research/arm-organ-messages.md` section 7). That this array is the final gain seen by
-/// the DSP (`value / 127`) is ASSUMED: the sender of the array was not found.
+/// `docs/research/arm-organ-messages.md` section 7). VERIFIED for Pipe1 / Pipe2: the bank sender
+/// `0xC022AFC4` writes wheel words linear in this value (bit exact over 128 notes,
+/// `python tools/arm_organ_weights.py verify`, `docs/research/organ-weights.md`). ASSUMED for the
+/// other models: no sender of the record array was found for them.
 pub const FIRMWARE_DRAWBAR_CURVE: [u8; 9] = [0, 3, 6, 13, 22, 39, 62, 87, 127];
 
 /// Gain of a drawbar position `0..=8` (values above 8 clamp to 8) under the default firmware law.

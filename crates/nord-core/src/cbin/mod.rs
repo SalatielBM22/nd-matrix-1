@@ -14,12 +14,14 @@ pub mod fx_preset;
 pub mod kb_zone;
 pub mod manifest;
 pub mod organ_preset;
+mod organ_vibrato_types;
 pub mod piano_preset;
 #[cfg(test)]
 mod piano_preset_layout;
 pub mod piano_sample;
 pub mod presets;
 pub mod program_file;
+mod program_transpose;
 pub mod sample;
 pub mod sample_style;
 pub mod section_preset;

@@ -37,6 +37,12 @@ pub fn controller_events(
 /// `--no-arp-gate` turns the 2/3 gate (default since D168) off; `--legacy-arp` turns it off too.
 pub fn apply_legacy_flags(o: &mut FirmwareOptions, args: &[String]) {
     let has = |name: &str| args.iter().any(|a| a == name);
+    if has("--synth-knob-words") {
+        o.synth_knob_words = true;
+    }
+    if has("--synth-arp-range-law") {
+        o.synth_arp_range_law = true;
+    }
     if has("--arp-fw-gate") {
         o.arp_firmware_gate = true;
     }
@@ -342,5 +348,23 @@ mod tests {
             ev[2].event,
             MidiEvent::ChannelAftertouch { pressure: 64, .. }
         ));
+    }
+
+    #[test]
+    fn the_knob_words_flag_is_opt_in() {
+        let mut o = FirmwareOptions::default();
+        apply_legacy_flags(&mut o, &[]);
+        assert!(!o.synth_knob_words);
+        apply_legacy_flags(&mut o, &["--synth-knob-words".to_string()]);
+        assert!(o.synth_knob_words);
+    }
+
+    #[test]
+    fn the_arp_range_law_flag_is_opt_in() {
+        let mut o = FirmwareOptions::default();
+        apply_legacy_flags(&mut o, &[]);
+        assert!(!o.synth_arp_range_law);
+        apply_legacy_flags(&mut o, &["--synth-arp-range-law".to_string()]);
+        assert!(o.synth_arp_range_law);
     }
 }

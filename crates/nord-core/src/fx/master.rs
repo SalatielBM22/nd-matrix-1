@@ -1,15 +1,28 @@
 //! Master bus: optional firmware IIR and compressor, then the DAC reconstruction stage.
 
-use super::fw_params::compressor_for_amount;
+use super::fw_params::{compressor_for_amount, set_compressor_amount};
 use super::{fw_stage, master_iir, FwCompressor};
+
+/// VERIFIED: the clip constant of the firmware DAC loop, 0.999 (`0x3F7FBE77`), in DAC fraction
+/// (`master-stage-clamp.md` s1). ASSUMED: the engine unit is the DAC fraction (D338).
+pub const FIRMWARE_CLIP: f32 = f32::from_bits(0x3F7F_BE77);
 
 /// Global Master Compressor and Burr-Brown `PCM1791A` + JRC `NJM4580M` output reconstruction stage.
 #[derive(Debug, Clone, Copy)]
 pub struct MasterBus {
     pub compressor_amount: f32,
-    /// Run the summed bus through the firmware 4-section master IIR before the compressor
-    /// (`fw_coeffs::MASTER_IIR_WORDS`). Default `false`; the position in the chain is ASSUMED.
+    /// Run the summed bus through the firmware 2x interpolation filter (`master_iir`) after the
+    /// compressor. Default `false`.
     pub master_iir_enabled: bool,
+    /// The firmware's end of the output path (D1081, `--firmware-master-stage`): the interpolation
+    /// filter, no engine compressor, no DAC one-pole, hard clip at [`FIRMWARE_CLIP`]. Default
+    /// `false`. VERIFIED that the decoded firmware has no gain computer between the bus sum and the
+    /// DAC (`docs/research/master-stage-clamp.md` s6).
+    pub firmware_output: bool,
+    /// `--firmware-master-compressor` (D1081): `compressor_amount` drives the firmware gain
+    /// computer with the row words, following later changes. Default `false`. The routine and its
+    /// words are VERIFIED; a compressor on the master bus is the engine's own control (ASSUMED).
+    firmware_amount: Option<f32>,
     iir: master_iir::MasterIir,
     /// Opt-in firmware compressor gain computer (`fw_compressor`), 4-frame latency; replaces the
     /// peak-envelope compressor while set. Default `None`.
@@ -28,6 +41,8 @@ impl Default for MasterBus {
         Self {
             compressor_amount: 0.25,
             master_iir_enabled: false,
+            firmware_output: false,
+            firmware_amount: None,
             iir: master_iir::MasterIir::new(),
             fw_compressor: None,
             env: 0.0,
@@ -63,16 +78,51 @@ impl MasterBus {
         self.set_fw_compressor(Some(super::fw_params::compressor_for_amount_row(ui)));
     }
 
+    /// Turns the firmware master compressor on or off (`--firmware-master-compressor`).
+    pub fn set_firmware_compressor_follow(&mut self, on: bool) {
+        if !on {
+            if self.firmware_amount.take().is_some() {
+                self.fw_compressor = None;
+            }
+            return;
+        }
+        self.use_fw_compressor_amount_row();
+        self.firmware_amount = Some(self.compressor_amount);
+    }
+
     /// Processes the summed 7-layer stereo signal through the Master Compressor and DAC stage.
     pub fn process_frame(&mut self, frame: [f32; 2]) -> [f32; 2] {
-        let [l, r] = if self.master_iir_enabled {
-            self.iir.process_frame(frame)
+        let [l, r] = self.compress(frame);
+        let [l, r] = if self.master_iir_enabled || self.firmware_output {
+            self.iir.process_frame([l, r])
         } else {
-            frame
+            [l, r]
         };
+        if self.firmware_output {
+            self.clamped_frames += u64::from(l.abs() > FIRMWARE_CLIP || r.abs() > FIRMWARE_CLIP);
+            return [l, r].map(|x| Self::hard_clip(x).clamp(-FIRMWARE_CLIP, FIRMWARE_CLIP));
+        }
+        self.clamp_and_reconstruct(l, r)
+    }
+
+    /// The compressor stage: the firmware gain computer when set, else the engine's peak
+    /// compressor, which the firmware output path does not have.
+    #[inline]
+    fn compress(&mut self, [l, r]: [f32; 2]) -> [f32; 2] {
         if let Some(stage) = &mut self.fw_compressor {
-            let [cl, cr] = stage.process_frame([l, r]);
-            return self.clamp_and_reconstruct(cl, cr);
+            // a knob move glides through the stage's own smoother, as on the DSP
+            if self
+                .firmware_amount
+                .is_some_and(|a| a != self.compressor_amount)
+            {
+                self.firmware_amount = Some(self.compressor_amount);
+                let ui = super::fw_map::unit_to_ui(self.compressor_amount);
+                set_compressor_amount(stage.compressor_mut(), ui, false);
+            }
+            return stage.process_frame([l, r]);
+        }
+        if self.firmware_output {
+            return [l, r];
         }
         let peak = l.abs().max(r.abs());
         self.env = 0.99 * self.env + 0.01 * peak;
@@ -83,8 +133,7 @@ impl MasterBus {
         } else {
             1.0 + 0.15 * amt
         };
-
-        self.clamp_and_reconstruct(l * gain, r * gain)
+        [l * gain, r * gain]
     }
 
     /// The master bus hard clamp at plus or minus 1.0 (counted), then the DAC stage.
@@ -92,6 +141,17 @@ impl MasterBus {
     fn clamp_and_reconstruct(&mut self, l: f32, r: f32) -> [f32; 2] {
         self.clamped_frames += u64::from(l.abs() > 1.0 || r.abs() > 1.0);
         self.reconstruct([l.clamp(-1.0, 1.0), r.clamp(-1.0, 1.0)])
+    }
+
+    /// The Sub pairs' clip: [`Self::hard_clip`], at [`FIRMWARE_CLIP`] under the firmware output.
+    #[inline]
+    pub fn sub_clip(&self, x: f32) -> f32 {
+        let limit = if self.firmware_output {
+            FIRMWARE_CLIP
+        } else {
+            1.0
+        };
+        Self::hard_clip(x).clamp(-limit, limit)
     }
 
     /// Hard clip of the Sub pairs (outputs 3-4) at plus or minus 1.0, like the Main pair.
@@ -246,5 +306,59 @@ mod tests {
                 want[0]
             );
         }
+    }
+
+    fn sine(bus: &mut MasterBus, level: f32) -> Vec<[f32; 2]> {
+        (0..4000)
+            .map(|n| {
+                let x = (n as f32 * 0.07).sin() * level;
+                bus.process_frame([x, -x])
+            })
+            .collect()
+    }
+
+    fn peak(out: &[[f32; 2]]) -> f32 {
+        out[2000..].iter().fold(0.0, |m, f| m.max(f[0].abs()))
+    }
+
+    #[test]
+    fn firmware_output_has_no_engine_compressor_and_clips_at_0999() {
+        let mut fw = MasterBus {
+            compressor_amount: 1.0,
+            firmware_output: true,
+            ..MasterBus::default()
+        };
+        let mut plain = MasterBus {
+            compressor_amount: 1.0,
+            ..MasterBus::default()
+        };
+        // below the knee the default lifts by 1.15, the firmware path is unity
+        assert!((peak(&sine(&mut fw, 0.4)) - 0.4).abs() < 0.004);
+        assert!(peak(&sine(&mut plain, 0.4)) > 0.45);
+        assert_eq!(peak(&sine(&mut fw, 3.0)), FIRMWARE_CLIP);
+        assert!(fw.clamped_frames > 0);
+        assert_eq!(fw.sub_clip(3.0), FIRMWARE_CLIP);
+        assert_eq!(MasterBus::default().sub_clip(3.0), 1.0);
+        assert_eq!(fw.sub_clip(f32::NAN), 0.0);
+    }
+
+    #[test]
+    fn firmware_compressor_follows_the_amount_and_off_restores_the_default() {
+        let mut bus = MasterBus {
+            compressor_amount: 0.0,
+            ..MasterBus::default()
+        };
+        bus.set_firmware_compressor_follow(true);
+        let open = peak(&sine(&mut bus, 0.5));
+        bus.compressor_amount = 1.0;
+        sine(&mut bus, 0.5);
+        let shut = peak(&sine(&mut bus, 0.5));
+        assert!(shut < 0.8 * open, "{shut} vs {open}");
+        bus.set_firmware_compressor_follow(false);
+        let mut plain = MasterBus {
+            compressor_amount: 1.0,
+            ..MasterBus::default()
+        };
+        assert!((peak(&sine(&mut bus, 0.3)) - peak(&sine(&mut plain, 0.3))).abs() < 1e-3);
     }
 }

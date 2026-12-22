@@ -6,7 +6,7 @@ Specifies the 2-layer (`Piano A`, `Piano B`), 120-voice polyphonic Piano Engine,
 
 Implemented in [`crates/nord-core/src/piano.rs`](../../crates/nord-core/src/piano.rs).
 
-Until a library is loaded a layer plays a synthetic placeholder (`piano/default_grand.rs`, ASSUMED tone), built once per sample rate and shared by every layer and engine ([D478](../DECISIONS.md#d478-sample-rate-dependent-constructor-tables-are-built-once-per-rate)).
+Until a library is loaded a layer plays a synthetic placeholder (`piano/default_grand.rs`, ASSUMED tone), built once per sample rate and shared by every layer and engine ([D478](../decisions/D478-sample-rate-dependent-constructor-tables-are-built-once-per.md)).
 
 ---
 
@@ -93,6 +93,7 @@ When `Pedal Noise` is enabled and `CC64`, `CC66`, or `CC67` transitions:
 - **Sostenuto (`CC66`):** Captures notes currently active at pedal-down (`sostenuto_held`) until pedal release and triggers a lighter mechanical rod transient ($f_c = 120\text{ Hz}$).
 - **Una Corda / Soft (`CC67`):** Struck as the velocity 15 lower with a measured level residual (D279, `piano/soft_pedal.rs`; legacy flat $0.76\times$ gain with `--legacy-piano-soft-pedal`), $0.90\times$ post-shaping and triggers rail-shift noise ($f_c = 160\text{ Hz}$).
 - **Piano `UNISON` (`1, 2, 3`) & `DYN COMP` (`1, 2, 3`):** `unison` adds symmetric stereo hammer/string detune (`3.5`, `7.0`, `11.5` cents) across active voices; `dyn_comp` compresses strike velocity curves and applies fast output dynamic leveling. Both are ASSUMED. `--firmware-piano-dyn-comp` (`PianoLayer::firmware_dyn_comp`, opt-in, D450) skips both, as the LLE does ([lle-layer-gain-slopes](../research/lle-layer-gain-slopes.md) s5).
+- **Firmware Unison (opt-in, `PianoLayer::firmware_unison` / `--piano-unison-fw`):** for sounds with a level model. The note's voices play `+1 / +2 / +3` cents sharp, and one more voice from the next root up (the same root at the top) plays as many cents flat. Channel gains are `(0x5A, 0x26) / 0x70` for the note's voices and mirrored for the added one; class 4 (Clavinet) is not panned. Voices and words are VERIFIED (ARM run, [piano-unison](../research/piano-unison.md)); the linear pan law and channel order are ASSUMED. Needs `firmware_velocity_level` (default on).
 
 ---
 
@@ -222,4 +223,6 @@ The TYPE button selects one of six types (Grand, Upright, Electric, Clav, Digita
 
 ## Key-up sample law (D226)
 
-Source: [piano-release-voice](../research/piano-release-voice.md). The key-up stroke (kind 2, order 4 predictor row `(-1, 4, -6, 4)`) decodes bit for bit as on the SMP (VERIFIED run, voice 17 history ring). Firmware record: step of the note, `F15 = 0x3F7FFFFE` (0.922 at velocity 127), `F17 = 0x3F7FF38E`; gain `0.21875 * F15` against the note's `0.21875 * level` (VERIFIED, oracle trajectory test `slew_voice::tests::key_up_record_equals_the_oracle_trajectory`); time constant 0.2426 s. Engine default: amplitude `0.30 * level` (soft release 0.45), decay 1.15 s (ASSUMED). Opt-in `PianoLayer::firmware_key_up` / `--piano-keyup-fw`: amplitude `F15` in note-amplitude units (ratio `F15 / level`, capped at 8 times the note) and decay 0.2426 s on the engine envelope path; no effect with `firmware_slew`. Default `false` (D22); the unit mapping engine amplitude to record gain is ASSUMED.
+Source: [piano-release-voice](../research/piano-release-voice.md). The key-up stroke (kind 2, order 4 predictor row `(-1, 4, -6, 4)`) decodes bit for bit as on the SMP (VERIFIED run, voice 17 history ring). Firmware record: step of the note, `F15` from the law below, `F17 = 0x3F7FF38E`; gain `0.21875 * F15` against the note's `0.21875 * level` (VERIFIED, oracle trajectory test `slew_voice::tests::key_up_record_equals_the_oracle_trajectory`); time constant 0.2426 s. Engine default: amplitude `0.30 * level` (soft release 0.45), decay 1.15 s (ASSUMED). Opt-in `PianoLayer::firmware_key_up` / `--piano-keyup-fw`: amplitude `F15` in note-amplitude units (ratio `F15 / level`, capped at 8 times the note) and decay 0.2426 s on the engine envelope path; no effect with `firmware_slew`. Default `false` (D22); the unit mapping engine amplitude to record gain is ASSUMED.
+
+**Level and record (D1107, [piano-release-level](../research/piano-release-level.md), VERIFIED).** With `firmware_key_up` or `firmware_slew` and a level model, `NpnoLevel::key_up` picks the key-up stroke and `F15` as the ARM does: `p` = byte `0x33` of the note's layer-0 stroke; the layer-2 record with the largest byte `0x74` at or below `q = p`, `q += 5` while `p` exceeds its byte `0x05`; `F15 = level_q23(max(0, rec[0x5E] + 10 - 2 b))`, `b` = signed byte `0x2B8 + note` (`10 = 2 X`, `X = 5` observed, ASSUMED constant). The amplitude is then `F15` itself, without the 8x cap. Sounds without a level model keep the older rule (1.0, 0.922 at velocity 127, ASSUMED).

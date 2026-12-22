@@ -80,6 +80,15 @@ pub trait BusNode {
     fn set_pace_after(&mut self, _calls: u64, _pace: usize) -> bool {
         false
     }
+    /// Lets an SY node keep receiving queued ARM pairs while its interrupt waits in the flash
+    /// service loop (`sy_service_feed.rs`); `false` when the node is neither SY nor SMP.
+    fn set_service_feed(&mut self, _on: bool) -> bool {
+        false
+    }
+    /// Checksum jobs the service feed dropped (0 for a node without one).
+    fn checksum_skipped(&self) -> u64 {
+        0
+    }
     /// Runs one pass with `input` (exactly `in_frames()` frames) and returns the frames produced.
     fn run_pass(&mut self, input: &[Frame]) -> Result<Vec<Frame>, String>;
     /// Runs a pass with additional, separately routed frame ports. The default node ignores ports.
@@ -98,6 +107,11 @@ pub trait BusNode {
     /// Frames produced on auxiliary output port `port` during the last pass (empty by default).
     fn port_output(&self, _port: u32) -> &[Frame] {
         &[]
+    }
+    /// Opts an SMP node in or out of recording its whole transmit units on
+    /// `audio_bus_sy::SMP_UNIT_PORT`.
+    fn set_unit_port(&mut self, _on: bool) -> bool {
+        false
     }
     /// Opts an SY node in or out of recording per-layer output ports (words 2..3 and 4..5).
     fn set_layer_ports(&mut self, _on: bool) -> bool {
@@ -296,7 +310,7 @@ impl AudioBus {
     /// One tick: the due nodes run their passes, then the produced frames are routed.
     pub fn run_tick(&mut self) -> Result<(), String> {
         let mut produced: Vec<Option<Vec<Frame>>> = vec![None; self.nodes.len()];
-        for i in 0..self.nodes.len() {
+        for (i, slot) in produced.iter_mut().enumerate() {
             if !self
                 .tick
                 .is_multiple_of(u64::from(self.nodes[i].every().max(1)))
@@ -351,7 +365,7 @@ impl AudioBus {
                 self.node_levels[i].input.add(frames, self.tick);
             }
             self.node_levels[i].output.add(&out, self.tick);
-            produced[i] = Some(out);
+            *slot = Some(out);
         }
         let mut to_node: Vec<Vec<Frame>> = vec![Vec::new(); self.nodes.len()];
         let mut to_ports: Vec<std::collections::BTreeMap<u32, Vec<Frame>>> = (0..self.nodes.len())

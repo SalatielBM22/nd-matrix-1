@@ -1,0 +1,9 @@
+### D313. A synthetic piano file that passes the firmware's validator is the LLE piano select fixture; the load op `0xC00C0444` is not the gate
+
+- **Status:** accepted 2026-12-17 (research and test fixture only; no default change; renumber on merge if another branch takes D313).
+- **Decided by:** the task of the parent session (firmware LLE as the only oracle, owner's rescope; bean ns4-veju / OQ49); no flip, so no owner approval is needed.
+- **Context:** ffs-mount s4 to s7 took the select as refused by an empty pool and hunted the caller of the load op `0xC00C0444` (292 virtual call sites, a read watch, event types) without a result.
+- **Decision:** (1) The select was refused by the slot state `[slot + 0x64C0]` (3 "Piano is broken" for every earlier body), which the list add copies from the file validator `0xC00B92E4`. (2) `ffs_image::piano_file(name, len)` builds a body the validator accepts (name `.npno`, `CNSP`, `0x0464` big endian at body offsets 4, `0x16`, `0x61C`, zeros, four byte `SMP_BODY_SHIFT`); the PIANO SELECT +3 turn then makes the firmware's own select tail-call `0xC00A3988`, and a MIDI note after it sends voice start words to the SMP (29 in 1,500 ticks). (3) `Hook::CaptureEvent` logs observer event types (probe); types are {2, 3, 4, 5}, the counted type `0xB` never arrives, so no event delivery experiment is needed. (4) The pairs `DM(0x9240A..)` and audio stay open.
+- **Why:** it replaces the harness bind (load op 1 then select) as the way to reach the select with the firmware's own code, with synthetic content only (D20, D128).
+- **Alternatives:** keep hunting the load op trigger (it is not on this path); synthesise a type 0xB event (nothing is missing at the router).
+- **Impact:** `nord-lle/ffs_image.rs`, `nord-arm/machine/hooks.rs`, `tests/ffs_piano_valid.rs`, [ffs-mount](../research/ffs-mount.md) s8, OQ49, bean ns4-veju. `SMP_BODY_SHIFT` is EMPIRICAL (cause not isolated).

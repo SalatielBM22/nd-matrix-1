@@ -52,6 +52,17 @@ pub fn beats(n: usize) -> f32 {
     f32::from_bits(RATIO_BITS[n.min(16)]) * 4.0
 }
 
+/// The firmware length of `beats` when it is one of the engine's swing placeholders
+/// (`DELAY_SYNC_BEATS` entries 3, 7, 11); any other value is returned as is.
+///
+/// VERIFIED: the three lengths are `4 *` the ARM ratio entries 3, 7, 11 (see `RATIO_BITS`).
+pub fn swing_beats(b: f32) -> f32 {
+    [3, 7, 11]
+        .into_iter()
+        .find(|&n| crate::fx::DELAY_SYNC_BEATS[n] == b)
+        .map_or(b, beats)
+}
+
 /// Delay time in ms at `bpm`: `f64` arithmetic (ratio, `* 4`, `* 60000`, `/ bpm`) and a round trip
 /// through `f32` (the handler ends with `d2f` `0xC025D11C` and `f2d` `0xC025CA38`; VERIFIED by the
 /// captured low word `0x60000000` of 666.667).
@@ -140,5 +151,27 @@ mod tests {
         let f = FW_SAMPLE_RATE;
         assert_eq!(sync_echo_samples_at(0, 120.0, f), 43_404.0);
         assert_eq!(sync_echo_samples_at(0, 120.0, 2.0 * f), 86_808.0);
+    }
+
+    #[test]
+    fn swing_switch_replaces_only_the_swing_placeholders_of_the_engine_path() {
+        let bpm = 120.0;
+        let mut fx = crate::fx::LayerFxChain::new(48_000.0);
+        fx.delay_clock_sync = true;
+        for (n, &engine) in crate::fx::DELAY_SYNC_BEATS.iter().enumerate() {
+            fx.delay_sync_beats = Some(engine);
+            fx.firmware_fx.delay_swing = false;
+            let off = fx.target_delay_samples(bpm) / 24_000.0;
+            assert!((off - engine).abs() < 1e-6, "{n} off: {off} {engine}");
+            fx.firmware_fx.delay_swing = true;
+            let want = match n {
+                3 => 1.16,
+                7 => 0.58,
+                11 => 0.29,
+                _ => engine,
+            };
+            let got = fx.target_delay_samples(bpm) / 24_000.0;
+            assert!((got - want).abs() < 1e-6, "{n}: {got} {want}");
+        }
     }
 }

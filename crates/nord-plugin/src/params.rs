@@ -314,6 +314,15 @@ pub struct Stage4Params {
     #[id = "synth_osc_mode"]
     pub synth_osc_mode: IntParam, // Analog, Wavetable, FM, Samples
 
+    /// Synth B oscillator mode: `0` follows `synth_osc_mode`, `1..=4` Analog, Wavetable, FM,
+    /// Samples.
+    #[id = "synth_b_osc_mode"]
+    pub synth_b_osc_mode: IntParam,
+
+    /// Synth C oscillator mode, as `synth_b_osc_mode`.
+    #[id = "synth_c_osc_mode"]
+    pub synth_c_osc_mode: IntParam,
+
     #[id = "synth_filter_cutoff"]
     pub synth_filter_cutoff: FloatParam, // 20.0 Hz to 20,000.0 Hz
 
@@ -573,6 +582,16 @@ impl Default for Stage4Params {
             synth_b_enabled: BoolParam::new("Synth B Active", false),
             synth_c_enabled: BoolParam::new("Synth C Active", false),
             synth_osc_mode: IntParam::new("Synth Osc Mode", 0, IntRange::Linear { min: 0, max: 3 }),
+            synth_b_osc_mode: IntParam::new(
+                "Synth B Osc Mode",
+                0,
+                IntRange::Linear { min: 0, max: 4 },
+            ),
+            synth_c_osc_mode: IntParam::new(
+                "Synth C Osc Mode",
+                0,
+                IntRange::Linear { min: 0, max: 4 },
+            ),
             synth_filter_cutoff: FloatParam::new(
                 "Synth Filter Cutoff",
                 2500.0,
@@ -731,6 +750,12 @@ impl Stage4Params {
         if run(G::Synth) {
             self.sync_synth(engine);
         }
+        self.sync_synth_layer_modes(
+            engine,
+            run(G::Synth),
+            run(G::SynthModeB),
+            run(G::SynthModeC),
+        );
 
         // Per-layer extras override the global Organ/Piano blocks above.
         if run(G::OrganExtra) {
