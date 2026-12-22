@@ -78,11 +78,24 @@ pub fn links(tone: &dyn Fn(&str) -> Vec<Desc>, fx: &[Desc]) -> Result<Vec<Link>,
             .into_iter()
             .find_map(|r| Some([tx_half(&r[0], *core)?, tx_half(&r[1], *core)?]))
             .ok_or_else(|| format!("{dir} image: no 2D transmit ring on core {}", core + 1))?;
+        let rx = [half(&rx[block][0]), half(&rx[block][1])];
+        // each half must move word for word, half to each FX core: `zip` would hide a short side
+        for (t, r) in ring.iter().flat_map(|t| rx.iter().map(move |r| (t, r))) {
+            let first = r.words.iter().filter(|w| w.0 == 0).count();
+            if t.len() != r.words.len() || 2 * first != r.words.len() {
+                return Err(format!(
+                    "{source}: transmit half of {} words does not fit receive block {block} \
+                     ({} words, {first} on FX core 1)",
+                    t.len(),
+                    r.words.len()
+                ));
+            }
+        }
         out.push(Link {
             source,
             block,
             tx: ring,
-            rx: [half(&rx[block][0]), half(&rx[block][1])],
+            rx,
         });
     }
     Ok(out)
@@ -137,6 +150,20 @@ pub(crate) mod tests {
         assert_eq!(l[2].tx[0][..4], [0x10, 0x14, 0x11, 0x15]);
         assert_eq!((l[2].rx[0].base, l[2].rx[1].base), (0x60, 0xE0));
         assert_eq!(l[2].rx[0].words[..2], [(0, 0x60), (1, 0x60)]);
+    }
+
+    #[test]
+    fn a_block_of_another_size_or_split_is_refused() {
+        let short = |dir: &str| {
+            let mut d = tone(dir);
+            d.iter_mut().for_each(|x| x.ycnt -= 1);
+            d
+        };
+        let err = links(&short, &parse(&fx_l2())).unwrap_err();
+        assert!(err.contains("does not fit"), "{err}");
+        let mut uneven = parse(&fx_l2());
+        uneven.iter_mut().for_each(|x| x.ycnt -= 1);
+        assert!(links(&tone, &uneven).unwrap_err().contains("does not fit"));
     }
 
     #[test]

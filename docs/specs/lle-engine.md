@@ -307,4 +307,4 @@ The lane tap sits before the layer level: a lane gap is not a gain error, and th
 | FX core 2 | 8 output words to FX core 1 at the same strip offset | ASSUMED timing |
 | Host | FX core 1 only; SMP serial port unchanged; SY not routed | |
 
-It is refused together with core aliases and strip transmits. `BusNode::detach_input` stops a core node taking main input frames; `port_frames` keeps its auxiliary ports fed. Findings and limits (samples silent, FX core 2 and ORG inputs zero in every run, the signal enters an ungated input and gets no program reverb): [lle-fx-routing](../research/lle-fx-routing.md).
+It is refused together with core aliases and strip transmits. `BusNode::detach_input` stops a core node writing into its input block, so the `NS4_LLE_SY_LAYERS` layer ports are not delivered either; a transmit half that does not match its receive block word for word, half per FX core, is refused; `port_frames` keeps its auxiliary ports fed. Findings and limits (samples silent, FX core 2 and ORG inputs zero in every run, the signal enters an ungated input and gets no program reverb): [lle-fx-routing](../research/lle-fx-routing.md).
