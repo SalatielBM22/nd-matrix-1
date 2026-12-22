@@ -129,7 +129,7 @@ impl OrganExtraLayerParams {
 
 impl OrganExtraBank {
     /// Copy every value into the engine (no allocation; audio-thread safe).
-    /// `applies` says whether an override id is the host's right now (D1171).
+    /// `applies` says whether an override id is the host's right now (D1187).
     pub fn sync_to_engine(&self, engine: &mut Stage4Engine, applies: impl Fn(&str) -> bool) {
         self.layers[0].apply(&mut engine.organ_a, applies("organy_model_1"));
         self.layers[1].apply(&mut engine.organ_b, applies("organy_model_2"));

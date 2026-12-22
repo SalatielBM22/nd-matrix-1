@@ -37,7 +37,7 @@ pub struct PianoLayerParams {
     #[id = "touch"]
     pub touch: IntParam,
     /// TIMBRE Neutral (off) of this layer, which `piano_timbre` cannot express; wins over
-    /// `timbre` while on (D1171).
+    /// `timbre` while on (D1187).
     #[id = "neutral"]
     pub neutral: BoolParam,
 }
@@ -109,7 +109,7 @@ impl Default for PianoLayerBank {
 
 impl PianoLayerBank {
     /// Copy every value into the engine (no allocation; audio-thread safe).
-    /// `applies` says whether an override id is the host's right now (D1171).
+    /// `applies` says whether an override id is the host's right now (D1187).
     pub fn sync_to_engine(&self, engine: &mut Stage4Engine, applies: impl Fn(&str) -> bool) {
         const IDS: [[&str; 4]; PIANO_LAYERS] = [
             [

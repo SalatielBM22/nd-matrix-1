@@ -17,8 +17,8 @@ updated_at: 2026-12-22T13:00:00Z
 - [x] Organ A's model override is shown too (`organ_a_shows_its_model_override_over_the_global_model`).
 - [ ] Confirmed in a DAW with the factory bank.
 
-- [x] TIMBRE Neutral has a host switch, and a left-over override stays out after a load (D1171).
+- [x] TIMBRE Neutral has a host switch, and a left-over override stays out after a load (D1187).
 
 **Out of Scope**: The other parameters of an armed group still follow the host together (TD-21).
 
-**Summary of Changes**: `editor/readback.rs` reads `pianox_{type,timbre,touch}_1` after the global values, and `organy_model_1` after `organ_model`; `pianox_neutral_{1,2}` added; overrides tracked per parameter (`program_hold/overrides.rs`, D1171); specs updated.
+**Summary of Changes**: `editor/readback.rs` reads `pianox_{type,timbre,touch}_1` after the global values, and `organy_model_1` after `organ_model`; `pianox_neutral_{1,2}` added; overrides tracked per parameter (`program_hold/overrides.rs`, D1187); specs updated.

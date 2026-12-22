@@ -1,4 +1,4 @@
-//! Per-parameter tracking of the layer override parameters (D1171).
+//! Per-parameter tracking of the layer override parameters (D1187).
 //!
 //! `pianox_type/timbre/touch/neutral_{n}` and `organy_model_{n}` replace a value the program or
 //! preset stored. A host value left over from before a load must not come back when its group arms

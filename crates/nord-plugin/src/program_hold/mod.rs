@@ -37,7 +37,7 @@ struct Entry {
     id: String,
     ptr: ParamPtr,
     group: Group,
-    /// Bit in `moved` of a `Levels` (D328) or layer override (D1171) parameter, else 0.
+    /// Bit in `moved` of a `Levels` (D328) or layer override (D1187) parameter, else 0.
     moved_bit: u32,
     /// Normalized value (bits) at the last load of its group.
     baseline: AtomicU32,
@@ -58,7 +58,7 @@ pub struct ProgramHold {
     armed: Arc<AtomicU32>,
     /// `Levels` (bits of `level_bit`) and layer override (`override_bit`) parameters moved since
     /// the load. The group arms as a whole (for the project state), but the sync writes only
-    /// these, so one moved knob leaves the program's other values alone (D328, D1171).
+    /// these, so one moved knob leaves the program's other values alone (D328, D1187).
     moved: AtomicU32,
     /// Master level (plain, bits) the engine levels already carry, for the ratio of a master move.
     master_seen: AtomicU32,
@@ -146,7 +146,7 @@ impl ProgramHold {
         let (mut arm, mut moved) = (0, 0);
         for e in table {
             let bit = e.group.bit();
-            // Per-parameter entries keep being tracked after their group armed (D328, D1171).
+            // Per-parameter entries keep being tracked after their group armed (D328, D1187).
             if held & bit == 0 || (armed & bit != 0 && e.moved_bit == 0) {
                 continue;
             }

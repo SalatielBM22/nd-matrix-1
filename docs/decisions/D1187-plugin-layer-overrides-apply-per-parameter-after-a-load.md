@@ -1,4 +1,4 @@
-### D1171. Plugin layer overrides apply per parameter after a load
+### D1187. Plugin layer overrides apply per parameter after a load
 
 - **Status:** proposed
 - **Decided by:** ymatrix1 (asked for both fixes; review pending)
