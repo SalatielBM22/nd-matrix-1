@@ -205,6 +205,7 @@ pub(crate) use sync;
 /// STORE of a Synth layer: `dec` (the base) patched with the panel edits of `s`.
 pub fn export_decoded_layer(s: &SynthLayer, cutoff: &MorphParameter, dec: &mut SynthLayerDecoded) {
     let mut rf = SynthLayer::new(s.sample_rate);
+    rf.arp_range_law = s.arp_range_law; // decode the base the way the panel decoded it
     let mut rf_cutoff = MorphParameter::new(0.0);
     apply_decoded_layer(&mut rf, &mut rf_cutoff, dec);
     let mut inv = dec.clone();

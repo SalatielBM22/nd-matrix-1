@@ -24,7 +24,7 @@ Ship CLAP, VST3 and standalone binaries that can all be distributed under PolyFo
 - [x] Plugin crate tests, bundle build, `clap-validator` and the Steinberg `validator` run (7.10)
 - [x] HOST_COMPATIBILITY 7.10, RELEASING checklist and `docs/specs/daw-plugin.md` updated
 - [ ] Owner runs the manual VST3 host checklist (HOST_COMPATIBILITY 7.10)
-- [ ] D233 in `docs/DECISIONS.md` set to option (b), accepted, after PR #614 merges
+- [x] D233 in `docs/DECISIONS.md` set to option (b), accepted, after PR #614 merges
 
 ## Out of Scope
 LV2 export, AUv2, moving the egui version, nice-plug migration, any change to plugin behaviour, parameters or state format, legal review of the Steinberg SDK headers behind the `vst3` bindings.

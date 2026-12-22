@@ -9,6 +9,7 @@ use super::map::{
 };
 use super::write::ParamWrite as W;
 use nord_core::organ::{ScannerMode, STOP_ANGLE_COUNT};
+use nord_core::piano::PianoTimbre;
 use nord_gui::audio::{OrganEdit, PianoEdit, ANGLE_NARROW_DEG, ANGLE_WIDE_DEG};
 
 /// friends number only their own area (Organ 1..2, Piano 1..2, Synth 1..3).
@@ -170,6 +171,11 @@ pub(super) fn map_piano(e: &PianoEdit, out: &mut Vec<W>) {
                     out.push(W::layer("pianox_timbre", l, i));
                 }
             }
+            // Neutral has no timbre index: it is a switch of its own.
+            for l in [PIANO_FIRST, PIANO_FIRST + 1] {
+                let neutral = flag(t == PianoTimbre::Off);
+                out.push(W::layer("pianox_neutral", l, neutral));
+            }
         }
         PianoEdit::Touch(t) => {
             out.push(W::global("piano_touch", piano_touch_index(t)));
@@ -183,9 +189,15 @@ pub(super) fn map_piano(e: &PianoEdit, out: &mut Vec<W>) {
             piano_category_index(category),
         )),
         PianoEdit::LayerTimbre { layer, timbre } => {
+            let l = PIANO_FIRST + layer.min(1);
             if let Some(i) = piano_timbre_index(timbre) {
-                out.push(W::layer("pianox_timbre", PIANO_FIRST + layer.min(1), i));
+                out.push(W::layer("pianox_timbre", l, i));
             }
+            out.push(W::layer(
+                "pianox_neutral",
+                l,
+                flag(timbre == PianoTimbre::Off),
+            ));
         }
         PianoEdit::LayerTouch { layer, touch } => out.push(W::layer(
             "pianox_touch",
@@ -226,7 +238,6 @@ pub(super) fn map_piano(e: &PianoEdit, out: &mut Vec<W>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use nord_core::piano::PianoTimbre;
 
     fn organ(e: OrganEdit) -> Vec<W> {
         let mut v = Vec::new();
@@ -315,7 +326,9 @@ mod tests {
         map_piano(&PianoEdit::SceneMask(0xFF), &mut v);
         assert_eq!(v[0], W::global("piano_b_level", 0.3));
         assert_eq!(v[1], W::layer("pianox_unison", 1, 2.0));
-        assert_eq!(v.len(), 4, "Timbre(Off) and SceneMask write nothing");
-        assert_eq!(v[3], W::layer("ped_sustped", 4, 1.0));
+        assert_eq!(v.len(), 6, "SceneMask writes nothing");
+        assert_eq!(v[2], W::layer("pianox_neutral", 1, 1.0));
+        assert_eq!(v[3], W::layer("pianox_neutral", 2, 1.0));
+        assert_eq!(v[5], W::layer("ped_sustped", 4, 1.0));
     }
 }

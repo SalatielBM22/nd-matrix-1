@@ -14,7 +14,7 @@ parent: ns4-tg1t
 **Higher Goal**: SAMPLE programs on layers B and C are audible in the golden harness and compared with the native render using the program's own sample.
 
 **Acceptance Criteria**
-- [ ] lle_golden honours NS4_LLE_SY_LAYERS (opt-in, default off) by calling enable_sy_layer_routes on its bus; test fails first (silent without, driven with) and the matrix still equal.
+- [x] lle_golden honours NS4_LLE_SY_LAYERS (opt-in, default off) by calling enable_sy_layer_routes on its bus; test fails first (silent without, driven with) and the matrix still equal.
 - [x] sample_b and sample_bc rows host_audible true under the flag (41 of 41 with a per-program boot log, `lle-sy-layers-census.csv`, ns4-syl1).
 - [ ] Flash mount (ffs-mount) or a per-program bind so each layer uses the program's own .nsmp4; native minus LLE level recorded.
 - [ ] Find the constant 0.000421 FX1 input that does not depend on program or layer (lle-sy-layers-measured follow-up 3).

@@ -34,7 +34,7 @@ Probes `gen_loops_probe.py <dir> simd|branch` (same harness; fixtures `simd_loop
   * ASSUMED: at `q = n - 2` the last body instruction still runs when the jump decides the exit. No measured case can tell (it is a NOP there). A probe with a counter at `n - 1` and a condition that first holds just before the jump would.
   * Only the measured shape is matched: unconditional, non-delayed direct `JUMP` to the following instruction, no `(LA)`/`(CI)`. A jump as the **last** body instruction was not probed (`q <= n - 2` in every case).
 
-Firmware check (2026-11-29): the linear sweep of the five DSP images finds no plausible `DO ... UNTIL <cond>` other than `LCE` loops (the hits are data decoded as instructions, with offsets in the millions; the only real one is the SY1SY2 boot-kernel `DO ... UNTIL EQ`, `sharc-leftovers.md`). The jump rules (bean `ns4-cafu`) therefore have no known firmware use; the images were not re-run after adding them.
+Firmware check (2026-11-29): the linear sweep of the five DSP images finds no plausible `DO ... UNTIL <cond>` other than `LCE` loops (the hits are data decoded as instructions, with offsets in the millions; the only real one is the SY1SY2 boot-kernel `DO ... UNTIL EQ`, `sharc-leftovers.md`). The jump rules (bean `ns4-cafu`) therefore have no known firmware use; and the owner's local run with them (2026-12-22, OS v1.66 DSP images, `sharc-run`, 5,000,000 steps per image and core, base `fa69994f9` against `109905593`) gave identical output in 8 of 8 runs. That run covers start-up and idle only, no audio passes or interrupts ([PR 1176](https://github.com/ymatrix1/nd-matrix-1/pull/1176#issuecomment-7959920265)).
 
 ## Cycle cost, nested loops and other conditions (2026-11-30, bean ns4-gowd)
 

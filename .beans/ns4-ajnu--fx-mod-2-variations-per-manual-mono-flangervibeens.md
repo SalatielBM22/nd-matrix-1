@@ -12,9 +12,9 @@ parent: ns4-trkb
 Manual p.50: variation of FLANGER/VIBE/ENS = mono; CHORUS variation = vintage pedal; ENS = three cross-connected modulated delay lines; SPIN = neutral rotary motion, variation shifts treble to lower frequencies. Today Ensemble renders as Chorus and Spin as Vibe (ASSUMED), variation bit unused.
 
 ## Acceptance Criteria
-- [ ] Mod2Type::Ensemble and Spin with variation flag
+- [x] Mod2Type::Ensemble and Spin with variation flag
 - [ ] Mono vs stereo versions distinguishable in tests (L/R coherence)
-- [ ] Tagged constants
+- [x] Tagged constants
 
 ## Progress 2026-11-18
 The firmware ports for these FX exist (opt-in `FirmwareFx`). The ranked-distance evidence for flipping them (D163, `docs/research/program-ranking-fx.md`): `FirmwareFx::PARITY` takes the 384-program mean score from 5.35 to 1.66; default flip proposed, owner decision pending.

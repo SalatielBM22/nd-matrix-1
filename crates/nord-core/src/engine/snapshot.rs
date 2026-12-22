@@ -131,8 +131,8 @@ impl Stage4Engine {
     /// their hold counts, so later note-offs stay balanced.
     pub fn apply_state(&mut self, state: Box<ProgramState>) {
         let mut s = *state;
-        s.organ_a.swap_leslie(&mut self.organ_a);
-        s.organ_b.swap_leslie(&mut self.organ_b);
+        s.organ_a.swap_engine_owned(&mut self.organ_a);
+        s.organ_b.swap_engine_owned(&mut self.organ_b);
         self.organ_a = s.organ_a;
         self.organ_b = s.organ_b;
         self.piano_a = s.piano_a;

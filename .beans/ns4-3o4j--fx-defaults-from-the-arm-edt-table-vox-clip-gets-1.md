@@ -17,7 +17,7 @@ parent: ns4-4qrk
 - [x] Measure the preset-reset effect and the remaining reverb_mix default difference separately
 - [ ] Init-patch hardware clip or a LLE comparison for the 8 chain defaults
 - [ ] Why Vox A:84 worsens: NOT established. The render RMS of A:84 moves 2.16 dB (8 words) and 2.25 dB (7 words), so the overwrite dominates the render change, but the +1.13 is a hardware-clip band score that was not re-run (slices not on this machine); the clip-score ablation (8 words, 7 words, reverb only) is open
-- [ ] Owner decision recorded
+- [x] Owner decision recorded
 
 **Out of Scope**: reverb ports.
 
