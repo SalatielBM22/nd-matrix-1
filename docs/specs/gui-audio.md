@@ -15,7 +15,7 @@ Checked: 2026-11-19. Code: `crates/nord-gui/src/audio/{callback,meter,meter_ui,i
 
 The GUI path does not call `begin_block` (extern volume sync, FX / organ sharing), which `process_block` and `process_block_multi` run once per block. Known difference, not changed here (it would change the sound).
 
-The callback renders through `Stage4Engine::render_frames`, the same bits as frame by frame. `NS4_FX_WORKERS` runs the FX racks on worker threads ([fx-worker-pool](fx-worker-pool.md)).
+The callback renders through `Stage4Engine::render_frames`, the same bits as frame by frame. The FX racks run on worker threads (`NS4_FX_WORKERS`; on by default on Windows and Linux) ([fx-worker-pool](fx-worker-pool.md)).
 
 ## Repaint
 
