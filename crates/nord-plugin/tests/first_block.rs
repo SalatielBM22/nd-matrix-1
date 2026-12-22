@@ -5,6 +5,7 @@
 use nih_plug::prelude::*;
 use nord_core::cbin::{FxDecoded, ProgramDecoded};
 use nord_core::midi::MidiEvent;
+use nord_core::render_opts::FirmwareOptions;
 use nord_plugin::loader::LoadJob;
 use nord_plugin::NdMatrix1Plugin;
 use std::alloc::{GlobalAlloc, Layout, System};
@@ -166,4 +167,39 @@ fn process_is_allocation_free_from_the_first_block_through_program_and_reverb_ch
         }
         assert!(peak > 0.0, "silent");
     }
+}
+
+/// D483: the opt-in firmware Leslie is reserved too, so switching it on and a host reset that
+/// restores it into the spare engine (D442) make no allocator call.
+#[test]
+fn the_firmware_leslie_loads_and_resets_without_allocating() {
+    let mut plugin = NdMatrix1Plugin::default();
+    plugin.library_source = nord_plugin::auto_library::LibrarySource::None;
+    assert!(plugin.initialize(
+        &NdMatrix1Plugin::AUDIO_IO_LAYOUTS[0],
+        &BufferConfig {
+            sample_rate: 48_000.0,
+            min_buffer_size: None,
+            max_buffer_size: FRAMES as u32,
+            process_mode: ProcessMode::Realtime,
+        },
+        &mut Init,
+    ));
+    // SAFETY: `Transport` is plain data (numbers and options); all-zero is a valid value.
+    let t: Transport = unsafe { std::mem::MaybeUninit::zeroed().assume_init() };
+    let mut ctx = Ctx(t);
+    let options = FirmwareOptions {
+        leslie_firmware: true,
+        ..FirmwareOptions::default()
+    };
+    assert!(plugin.load_tx.push(LoadJob::Firmware(options)).is_ok());
+    assert_eq!(process(&mut plugin, &mut ctx).1, 0, "switching it on");
+    assert!(plugin.engine.organ_a.leslie_fw.is_some());
+    EVENTS.with(|n| n.set(0));
+    ARMED.with(|a| a.set(true));
+    plugin.reset();
+    ARMED.with(|a| a.set(false));
+    assert_eq!(EVENTS.with(Cell::get), 0, "reset");
+    assert!(plugin.engine.organ_a.leslie_fw.is_some());
+    assert_eq!(process(&mut plugin, &mut ctx).1, 0, "after the reset");
 }

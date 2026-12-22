@@ -19,13 +19,15 @@ impl Stage4Engine {
     /// Allocates the lazily built firmware Mod 1 / Mod 2 and reverb stages of every FX chain (the
     /// seven layers and the shared reverb) once, so rendering, a program load or an FX type change
     /// on the audio thread only re-initialises them in place (TD-18, D480,
-    /// `LayerFxChain::reserve_firmware_stages`). Call it where the engine is built for the
+    /// `LayerFxChain::reserve_firmware_stages`), and the opt-in firmware Leslie of both organ
+    /// layers (D483). Call it where the engine is built for the
     /// audio thread. Rendering is unchanged.
     pub fn reserve_audio_stages(&mut self) {
         for fx in self.fx_chains.iter_mut() {
             fx.reserve_firmware_stages();
         }
         self.global_reverb.reserve_firmware_stages();
+        crate::render_opts::reserve_leslie(self);
     }
 
     /// Applies a decoded program FX block to a layer chain, exactly as a program load does

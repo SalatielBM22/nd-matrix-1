@@ -94,7 +94,7 @@ impl OrganLayer {
         let drawbars = *self.active_drawbars();
         level
             * self.b3_fw.as_mut().map_or(0.0, |b| {
-                b.set_b3_drawbars(&drawbars);
+                b.set_registration(&drawbars, false);
                 b.process(fs)
             })
     }
@@ -119,14 +119,14 @@ mod tests {
         let mut o = OrganLayer::new(48_000.0);
         o.set_b3_processor_with(true, Some(&synthetic_image()));
         assert!(o.b3_firmware_loaded());
-        assert!(o.b3_fw.as_ref().is_some_and(|b| b.b3.is_some()));
+        assert!(o.b3_fw.as_ref().is_some_and(|b| b.is_b3));
     }
 
     /// A drawbar move after the key-down reaches the machine DM words (held keys are replayed).
     #[test]
     fn a_drawbar_move_while_a_key_is_held_updates_the_window_words() {
         let mut b = B3BassStage::new_b3(&synthetic_image());
-        b.set_b3_drawbars(&[8, 0, 0, 0, 0, 0, 0, 0, 0]);
+        b.set_registration(&[8, 0, 0, 0, 0, 0, 0, 0, 0], false);
         b.note_on(60, 60);
         let word = |b: &B3BassStage| b.machine().rd(0x9_51F1 + 12);
         let full = word(&b);
@@ -135,9 +135,9 @@ mod tests {
             0.0,
             "16 ft at level 8 writes window 1"
         );
-        b.set_b3_drawbars(&[0, 0, 0, 0, 0, 0, 0, 0, 0]);
+        b.set_registration(&[0, 0, 0, 0, 0, 0, 0, 0, 0], false);
         assert_eq!(f32::from_bits(word(&b)), 0.0, "level 0 removes it");
-        b.set_b3_drawbars(&[4, 0, 0, 0, 0, 0, 0, 0, 0]);
+        b.set_registration(&[4, 0, 0, 0, 0, 0, 0, 0, 0], false);
         let half = f32::from_bits(word(&b));
         assert!(
             half > 0.0 && half < f32::from_bits(full),

@@ -18,6 +18,7 @@ pub mod layer_views;
 pub mod overlays;
 pub mod persist;
 pub mod program_mirror;
+pub mod shared_prefs;
 pub mod shortcuts;
 pub mod state;
 pub mod synth_tabs;
@@ -540,6 +541,7 @@ fn render_top_bar(
             .on_hover_text("Undo last program edit")
             .clicked()
         {
+            state.restore_sample_name(audio.edit_count());
             audio.send_command(AudioCommand::Program(ProgramEdit::Undo));
             modern.show_toast("Undo", now);
         }

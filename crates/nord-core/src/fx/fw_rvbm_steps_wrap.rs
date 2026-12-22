@@ -19,208 +19,212 @@ impl<F: Fp> Core<F> {
     #[rustfmt::skip]
     pub(super) fn rvbm_wrapper(&mut self) {
         let m = self;
+        let mut rg = m.rg;
         { let d_i9 = 0x9437au32; m.i[9] = d_i9; m.tick(0x120fdb); }
         { let d_i4 = m.modimm(1, 0x12u32); m.i[4] = d_i4; m.tick(0x120fde); }
         { let d_i2 = m.modimm(1, 0xau32); m.i[2] = d_i2; m.tick(0x120fe1); }
-        { let w0 = m.ld(m.i[0]); let w4 = m.ldb(m.i[9]); let d_i0 = m.modi(0, 2); let d_i9 = m.modi(9, 9); m.rg[0] = w0; m.rg[4] = w4; m.i[0] = d_i0; m.i[9] = d_i9; m.tick(0x120fe4); }
-        { let w8 = m.fmul(m.r(0), m.r(4)); let w5 = m.ldb(m.i[9]); let d_i9 = m.modi(9, 9); m.rg[8] = w8; m.rg[5] = w5; m.i[9] = d_i9; m.tick(0x120fe6); }
-        { let w9 = m.fmul(m.r(0), m.r(5)); let w12 = m.ld(m.i[4]); let w6 = m.ldb(m.i[9]); let d_i4 = m.modi(4, 2); let d_i9 = m.modi(9, 9); m.rg[9] = w9; m.rg[12] = w12; m.rg[6] = w6; m.i[4] = d_i4; m.i[9] = d_i9; m.tick(0x120fe9); }
-        { let w10 = m.fmul(m.r(0), m.r(6)); let w7 = m.fadd(m.r(8), m.r(12)); let w13 = m.ld(m.i[4]); let d_i4 = m.modimm(4, 0xfffffffeu32); m.rg[10] = w10; m.rg[7] = w7; m.rg[13] = w13; m.i[4] = d_i4; m.tick(0x120fec); }
-        { let w9 = m.fadd(m.r(9), m.r(13)); let w2 = m.ldb(m.i[9]); let (sa0, sv0) = (m.i[2], m.r(7)); let d_i2 = m.modi(2, 2); let d_i9 = m.modi(9, 9); m.rg[9] = w9; m.rg[2] = w2; m.wr2(sa0, sv0); m.i[2] = d_i2; m.i[9] = d_i9; m.tick(0x120fef); }
-        { let w12 = m.fmul(m.r(2), m.r(7)); let w3 = m.ldb(m.i[9]); let d_i9 = m.modimm(9, 0xfffffffcu32); m.rg[12] = w12; m.rg[3] = w3; m.i[9] = d_i9; m.tick(0x120ff2); }
-        { let w13 = m.fmul(m.r(3), m.r(7)); let w0 = m.ld(m.i[0]); let d_i0 = m.modi(0, 2); m.rg[13] = w13; m.rg[0] = w0; m.i[0] = d_i0; m.tick(0x120ff5); }
-        { let w8 = m.fmul(m.r(0), m.r(4)); let w12 = m.fsub(m.r(9), m.r(12)); m.rg[8] = w8; m.rg[12] = w12; m.tick(0x120ff8); }
-        { let w9 = m.fmul(m.r(0), m.r(5)); let w13 = m.fsub(m.r(10), m.r(13)); m.rg[9] = w9; m.rg[13] = w13; m.tick(0x120ffa); }
-        { let w10 = m.fmul(m.r(0), m.r(6)); let w7 = m.fadd(m.r(8), m.r(12)); m.rg[10] = w10; m.rg[7] = w7; m.tick(0x120ffc); }
-        { let w9 = m.fadd(m.r(9), m.r(13)); let (sa0, sv0) = (m.i[2], m.r(7)); let d_i2 = m.modi(2, 2); m.rg[9] = w9; m.wr2(sa0, sv0); m.i[2] = d_i2; m.tick(0x120ffe); }
-        { let w12 = m.fmul(m.r(2), m.r(7)); m.rg[12] = w12; m.tick(0x121001); }
-        { let w13 = m.fmul(m.r(3), m.r(7)); let w0 = m.ld(m.i[0]); let d_i0 = m.modi(0, 2); m.rg[13] = w13; m.rg[0] = w0; m.i[0] = d_i0; m.tick(0x121003); }
-        { let w8 = m.fmul(m.r(0), m.r(4)); let w12 = m.fsub(m.r(9), m.r(12)); m.rg[8] = w8; m.rg[12] = w12; m.tick(0x121006); }
-        { let w9 = m.fmul(m.r(0), m.r(5)); let w13 = m.fsub(m.r(10), m.r(13)); m.rg[9] = w9; m.rg[13] = w13; m.tick(0x121008); }
-        { let w10 = m.fmul(m.r(0), m.r(6)); let w7 = m.fadd(m.r(8), m.r(12)); m.rg[10] = w10; m.rg[7] = w7; m.tick(0x12100a); }
-        { let w9 = m.fadd(m.r(9), m.r(13)); let (sa0, sv0) = (m.i[2], m.r(7)); let d_i2 = m.modi(2, 2); m.rg[9] = w9; m.wr2(sa0, sv0); m.i[2] = d_i2; m.tick(0x12100c); }
-        { let w12 = m.fmul(m.r(2), m.r(7)); m.rg[12] = w12; m.tick(0x12100f); }
-        { let w13 = m.fmul(m.r(3), m.r(7)); let w0 = m.ld(m.i[0]); let d_i0 = m.modimm(0, 0xfffffffau32); m.rg[13] = w13; m.rg[0] = w0; m.i[0] = d_i0; m.tick(0x121011); }
-        { let w8 = m.fmul(m.r(0), m.r(4)); let w12 = m.fsub(m.r(9), m.r(12)); m.rg[8] = w8; m.rg[12] = w12; m.tick(0x121014); }
-        { let w9 = m.fmul(m.r(0), m.r(5)); let w13 = m.fsub(m.r(10), m.r(13)); m.rg[9] = w9; m.rg[13] = w13; m.tick(0x121016); }
-        { let w10 = m.fmul(m.r(0), m.r(6)); let w7 = m.fadd(m.r(8), m.r(12)); m.rg[10] = w10; m.rg[7] = w7; m.tick(0x121018); }
-        { let w9 = m.fadd(m.r(9), m.r(13)); let (sa0, sv0) = (m.i[2], m.r(7)); let d_i2 = m.modimm(2, 0xfffffffau32); m.rg[9] = w9; m.wr2(sa0, sv0); m.i[2] = d_i2; m.tick(0x12101a); }
-        { let w12 = m.fmul(m.r(2), m.r(7)); m.rg[12] = w12; m.tick(0x12101d); }
-        { let w13 = m.fmul(m.r(3), m.r(7)); m.rg[13] = w13; m.tick(0x12101f); }
-        { let w12 = m.fsub(m.r(9), m.r(12)); m.rg[12] = w12; m.tick(0x121021); }
-        { let w13 = m.fsub(m.r(10), m.r(13)); let (sa0, sv0) = (m.i[4], m.r(12)); let d_i4 = m.modimm(4, 0x2u32); m.rg[13] = w13; m.wr2(sa0, sv0); m.i[4] = d_i4; m.tick(0x121023); }
-        { let (sa0, sv0) = (m.i[4], m.r(13)); let d_i4 = m.modimm(4, 0x2u32); m.wr2(sa0, sv0); m.i[4] = d_i4; m.tick(0x121026); }
-        { let w0 = m.ld(m.i[2]); let w4 = m.ldb(m.i[9]); let d_i2 = m.modi(2, 0); let d_i9 = m.modi(9, 9); m.rg[0] = w0; m.rg[4] = w4; m.i[2] = d_i2; m.i[9] = d_i9; m.tick(0x121028); }
-        { let w8 = m.fmul(m.r(0), m.r(4)); let w5 = m.ldb(m.i[9]); let d_i9 = m.modi(9, 9); m.rg[8] = w8; m.rg[5] = w5; m.i[9] = d_i9; m.tick(0x12102a); }
-        { let w9 = m.fmul(m.r(0), m.r(5)); let w12 = m.ld(m.i[4]); let w6 = m.ldb(m.i[9]); let d_i4 = m.modi(4, 2); let d_i9 = m.modi(9, 9); m.rg[9] = w9; m.rg[12] = w12; m.rg[6] = w6; m.i[4] = d_i4; m.i[9] = d_i9; m.tick(0x12102d); }
-        { let w10 = m.fmul(m.r(0), m.r(6)); let w7 = m.fadd(m.r(8), m.r(12)); let w13 = m.ld(m.i[4]); let d_i4 = m.modimm(4, 0xfffffffeu32); m.rg[10] = w10; m.rg[7] = w7; m.rg[13] = w13; m.i[4] = d_i4; m.tick(0x121030); }
-        { let w9 = m.fadd(m.r(9), m.r(13)); let w2 = m.ldb(m.i[9]); let (sa0, sv0) = (m.i[2], m.r(7)); let d_i2 = m.modi(2, 2); let d_i9 = m.modi(9, 9); m.rg[9] = w9; m.rg[2] = w2; m.wr2(sa0, sv0); m.i[2] = d_i2; m.i[9] = d_i9; m.tick(0x121033); }
-        { let w12 = m.fmul(m.r(2), m.r(7)); let w3 = m.ldb(m.i[9]); let d_i9 = m.modimm(9, 0xfffffffcu32); m.rg[12] = w12; m.rg[3] = w3; m.i[9] = d_i9; m.tick(0x121036); }
-        { let w13 = m.fmul(m.r(3), m.r(7)); let w0 = m.ld(m.i[2]); let d_i2 = m.modimm(2, 0x0u32); m.rg[13] = w13; m.rg[0] = w0; m.i[2] = d_i2; m.tick(0x121039); }
-        { let w8 = m.fmul(m.r(0), m.r(4)); let w12 = m.fsub(m.r(9), m.r(12)); m.rg[8] = w8; m.rg[12] = w12; m.tick(0x12103c); }
-        { let w9 = m.fmul(m.r(0), m.r(5)); let w13 = m.fsub(m.r(10), m.r(13)); m.rg[9] = w9; m.rg[13] = w13; m.tick(0x12103e); }
-        { let w10 = m.fmul(m.r(0), m.r(6)); let w7 = m.fadd(m.r(8), m.r(12)); m.rg[10] = w10; m.rg[7] = w7; m.tick(0x121040); }
-        { let w9 = m.fadd(m.r(9), m.r(13)); let (sa0, sv0) = (m.i[2], m.r(7)); let d_i2 = m.modimm(2, 0x2u32); m.rg[9] = w9; m.wr2(sa0, sv0); m.i[2] = d_i2; m.tick(0x121042); }
-        { let w12 = m.fmul(m.r(2), m.r(7)); m.rg[12] = w12; m.tick(0x121045); }
-        { let w13 = m.fmul(m.r(3), m.r(7)); let w0 = m.ld(m.i[2]); let d_i2 = m.modimm(2, 0x0u32); m.rg[13] = w13; m.rg[0] = w0; m.i[2] = d_i2; m.tick(0x121047); }
-        { let w8 = m.fmul(m.r(0), m.r(4)); let w12 = m.fsub(m.r(9), m.r(12)); m.rg[8] = w8; m.rg[12] = w12; m.tick(0x12104a); }
-        { let w9 = m.fmul(m.r(0), m.r(5)); let w13 = m.fsub(m.r(10), m.r(13)); m.rg[9] = w9; m.rg[13] = w13; m.tick(0x12104c); }
-        { let w10 = m.fmul(m.r(0), m.r(6)); let w7 = m.fadd(m.r(8), m.r(12)); m.rg[10] = w10; m.rg[7] = w7; m.tick(0x12104e); }
-        { let w9 = m.fadd(m.r(9), m.r(13)); let (sa0, sv0) = (m.i[2], m.r(7)); let d_i2 = m.modimm(2, 0x2u32); m.rg[9] = w9; m.wr2(sa0, sv0); m.i[2] = d_i2; m.tick(0x121050); }
-        { let w12 = m.fmul(m.r(2), m.r(7)); m.rg[12] = w12; m.tick(0x121053); }
-        { let w13 = m.fmul(m.r(3), m.r(7)); let w0 = m.ld(m.i[2]); let d_i2 = m.modimm(2, 0x0u32); m.rg[13] = w13; m.rg[0] = w0; m.i[2] = d_i2; m.tick(0x121055); }
-        { let w8 = m.fmul(m.r(0), m.r(4)); let w12 = m.fsub(m.r(9), m.r(12)); m.rg[8] = w8; m.rg[12] = w12; m.tick(0x121058); }
-        { let w9 = m.fmul(m.r(0), m.r(5)); let w13 = m.fsub(m.r(10), m.r(13)); m.rg[9] = w9; m.rg[13] = w13; m.tick(0x12105a); }
-        { let w10 = m.fmul(m.r(0), m.r(6)); let w7 = m.fadd(m.r(8), m.r(12)); m.rg[10] = w10; m.rg[7] = w7; m.tick(0x12105c); }
-        { let w9 = m.fadd(m.r(9), m.r(13)); let (sa0, sv0) = (m.i[2], m.r(7)); let d_i2 = m.modimm(2, 0xfffffffau32); m.rg[9] = w9; m.wr2(sa0, sv0); m.i[2] = d_i2; m.tick(0x12105e); }
-        { let w12 = m.fmul(m.r(2), m.r(7)); m.rg[12] = w12; m.tick(0x121061); }
-        { let w13 = m.fmul(m.r(3), m.r(7)); m.rg[13] = w13; m.tick(0x121063); }
-        { let w12 = m.fsub(m.r(9), m.r(12)); m.rg[12] = w12; m.tick(0x121065); }
-        { let w13 = m.fsub(m.r(10), m.r(13)); let (sa0, sv0) = (m.i[4], m.r(12)); let d_i4 = m.modimm(4, 0x2u32); m.rg[13] = w13; m.wr2(sa0, sv0); m.i[4] = d_i4; m.tick(0x121067); }
-        { let (sa0, sv0) = (m.i[4], m.r(13)); let d_i4 = m.modimm(4, 0x2u32); m.wr2(sa0, sv0); m.i[4] = d_i4; m.tick(0x12106a); }
-        { let w0 = m.ld(m.i[2]); let w4 = m.ldb(m.i[9]); let d_i2 = m.modi(2, 0); let d_i9 = m.modi(9, 9); m.rg[0] = w0; m.rg[4] = w4; m.i[2] = d_i2; m.i[9] = d_i9; m.tick(0x12106c); }
-        { let w8 = m.fmul(m.r(0), m.r(4)); let w5 = m.ldb(m.i[9]); let d_i9 = m.modi(9, 9); m.rg[8] = w8; m.rg[5] = w5; m.i[9] = d_i9; m.tick(0x12106e); }
-        { let w9 = m.fmul(m.r(0), m.r(5)); let w12 = m.ld(m.i[4]); let w6 = m.ldb(m.i[9]); let d_i4 = m.modi(4, 2); let d_i9 = m.modi(9, 9); m.rg[9] = w9; m.rg[12] = w12; m.rg[6] = w6; m.i[4] = d_i4; m.i[9] = d_i9; m.tick(0x121071); }
-        { let w10 = m.fmul(m.r(0), m.r(6)); let w7 = m.fadd(m.r(8), m.r(12)); let w13 = m.ld(m.i[4]); let d_i4 = m.modimm(4, 0xfffffffeu32); m.rg[10] = w10; m.rg[7] = w7; m.rg[13] = w13; m.i[4] = d_i4; m.tick(0x121074); }
-        { let w9 = m.fadd(m.r(9), m.r(13)); let w2 = m.ldb(m.i[9]); let (sa0, sv0) = (m.i[2], m.r(7)); let d_i2 = m.modi(2, 2); let d_i9 = m.modi(9, 9); m.rg[9] = w9; m.rg[2] = w2; m.wr2(sa0, sv0); m.i[2] = d_i2; m.i[9] = d_i9; m.tick(0x121077); }
-        { let w12 = m.fmul(m.r(2), m.r(7)); let w3 = m.ldb(m.i[9]); let d_i9 = m.modimm(9, 0xfffffffcu32); m.rg[12] = w12; m.rg[3] = w3; m.i[9] = d_i9; m.tick(0x12107a); }
-        { let w13 = m.fmul(m.r(3), m.r(7)); let w0 = m.ld(m.i[2]); let d_i2 = m.modimm(2, 0x0u32); m.rg[13] = w13; m.rg[0] = w0; m.i[2] = d_i2; m.tick(0x12107d); }
-        { let w8 = m.fmul(m.r(0), m.r(4)); let w12 = m.fsub(m.r(9), m.r(12)); m.rg[8] = w8; m.rg[12] = w12; m.tick(0x121080); }
-        { let w9 = m.fmul(m.r(0), m.r(5)); let w13 = m.fsub(m.r(10), m.r(13)); m.rg[9] = w9; m.rg[13] = w13; m.tick(0x121082); }
-        { let w10 = m.fmul(m.r(0), m.r(6)); let w7 = m.fadd(m.r(8), m.r(12)); m.rg[10] = w10; m.rg[7] = w7; m.tick(0x121084); }
-        { let w9 = m.fadd(m.r(9), m.r(13)); let (sa0, sv0) = (m.i[2], m.r(7)); let d_i2 = m.modimm(2, 0x2u32); m.rg[9] = w9; m.wr2(sa0, sv0); m.i[2] = d_i2; m.tick(0x121086); }
-        { let w12 = m.fmul(m.r(2), m.r(7)); m.rg[12] = w12; m.tick(0x121089); }
-        { let w13 = m.fmul(m.r(3), m.r(7)); let w0 = m.ld(m.i[2]); let d_i2 = m.modimm(2, 0x0u32); m.rg[13] = w13; m.rg[0] = w0; m.i[2] = d_i2; m.tick(0x12108b); }
-        { let w8 = m.fmul(m.r(0), m.r(4)); let w12 = m.fsub(m.r(9), m.r(12)); m.rg[8] = w8; m.rg[12] = w12; m.tick(0x12108e); }
-        { let w9 = m.fmul(m.r(0), m.r(5)); let w13 = m.fsub(m.r(10), m.r(13)); m.rg[9] = w9; m.rg[13] = w13; m.tick(0x121090); }
-        { let w10 = m.fmul(m.r(0), m.r(6)); let w7 = m.fadd(m.r(8), m.r(12)); m.rg[10] = w10; m.rg[7] = w7; m.tick(0x121092); }
-        { let w9 = m.fadd(m.r(9), m.r(13)); let (sa0, sv0) = (m.i[2], m.r(7)); let d_i2 = m.modimm(2, 0x2u32); m.rg[9] = w9; m.wr2(sa0, sv0); m.i[2] = d_i2; m.tick(0x121094); }
-        { let w12 = m.fmul(m.r(2), m.r(7)); m.rg[12] = w12; m.tick(0x121097); }
-        { let w13 = m.fmul(m.r(3), m.r(7)); let w0 = m.ld(m.i[2]); let d_i2 = m.modimm(2, 0x0u32); m.rg[13] = w13; m.rg[0] = w0; m.i[2] = d_i2; m.tick(0x121099); }
-        { let w8 = m.fmul(m.r(0), m.r(4)); let w12 = m.fsub(m.r(9), m.r(12)); m.rg[8] = w8; m.rg[12] = w12; m.tick(0x12109c); }
-        { let w9 = m.fmul(m.r(0), m.r(5)); let w13 = m.fsub(m.r(10), m.r(13)); m.rg[9] = w9; m.rg[13] = w13; m.tick(0x12109e); }
-        { let w10 = m.fmul(m.r(0), m.r(6)); let w7 = m.fadd(m.r(8), m.r(12)); m.rg[10] = w10; m.rg[7] = w7; m.tick(0x1210a0); }
-        { let w9 = m.fadd(m.r(9), m.r(13)); let (sa0, sv0) = (m.i[2], m.r(7)); let d_i2 = m.modimm(2, 0xfffffffau32); m.rg[9] = w9; m.wr2(sa0, sv0); m.i[2] = d_i2; m.tick(0x1210a2); }
-        { let w12 = m.fmul(m.r(2), m.r(7)); m.rg[12] = w12; m.tick(0x1210a5); }
-        { let w13 = m.fmul(m.r(3), m.r(7)); m.rg[13] = w13; m.tick(0x1210a7); }
-        { let w12 = m.fsub(m.r(9), m.r(12)); m.rg[12] = w12; m.tick(0x1210a9); }
-        { let w13 = m.fsub(m.r(10), m.r(13)); let (sa0, sv0) = (m.i[4], m.r(12)); let d_i4 = m.modimm(4, 0x2u32); m.rg[13] = w13; m.wr2(sa0, sv0); m.i[4] = d_i4; m.tick(0x1210ab); }
-        { let (sa0, sv0) = (m.i[4], m.r(13)); let d_i4 = m.modimm(4, 0x2u32); m.wr2(sa0, sv0); m.i[4] = d_i4; m.tick(0x1210ae); }
-        { let w12 = m.ld(m.a(2, 0)); m.rg[12] = w12; m.tick(0x1210b0); }
-        { let w14 = m.ld(m.a(2, 4)); m.rg[14] = w14; m.tick(0x1210b2); }
+        { let w0 = m.ld(m.i[0]); let w4 = m.ldb(m.i[9]); let d_i0 = m.modi(0, 2); let d_i9 = m.modi(9, 9); rg[0] = w0; rg[4] = w4; m.i[0] = d_i0; m.i[9] = d_i9; m.tick(0x120fe4); }
+        { let w8 = m.fmul(rg[0], rg[4]); let w5 = m.ldb(m.i[9]); let d_i9 = m.modi(9, 9); rg[8] = w8; rg[5] = w5; m.i[9] = d_i9; m.tick(0x120fe6); }
+        { let w9 = m.fmul(rg[0], rg[5]); let w12 = m.ld(m.i[4]); let w6 = m.ldb(m.i[9]); let d_i4 = m.modi(4, 2); let d_i9 = m.modi(9, 9); rg[9] = w9; rg[12] = w12; rg[6] = w6; m.i[4] = d_i4; m.i[9] = d_i9; m.tick(0x120fe9); }
+        { let w10 = m.fmul(rg[0], rg[6]); let w7 = m.fadd(rg[8], rg[12]); let w13 = m.ld(m.i[4]); let d_i4 = m.modimm(4, 0xfffffffeu32); rg[10] = w10; rg[7] = w7; rg[13] = w13; m.i[4] = d_i4; m.tick(0x120fec); }
+        { let w9 = m.fadd(rg[9], rg[13]); let w2 = m.ldb(m.i[9]); let (sa0, sv0) = (m.i[2], rg[7]); let d_i2 = m.modi(2, 2); let d_i9 = m.modi(9, 9); rg[9] = w9; rg[2] = w2; m.wr2(sa0, sv0); m.i[2] = d_i2; m.i[9] = d_i9; m.tick(0x120fef); }
+        { let w12 = m.fmul(rg[2], rg[7]); let w3 = m.ldb(m.i[9]); let d_i9 = m.modimm(9, 0xfffffffcu32); rg[12] = w12; rg[3] = w3; m.i[9] = d_i9; m.tick(0x120ff2); }
+        { let w13 = m.fmul(rg[3], rg[7]); let w0 = m.ld(m.i[0]); let d_i0 = m.modi(0, 2); rg[13] = w13; rg[0] = w0; m.i[0] = d_i0; m.tick(0x120ff5); }
+        { let w8 = m.fmul(rg[0], rg[4]); let w12 = m.fsub(rg[9], rg[12]); rg[8] = w8; rg[12] = w12; m.tick(0x120ff8); }
+        { let w9 = m.fmul(rg[0], rg[5]); let w13 = m.fsub(rg[10], rg[13]); rg[9] = w9; rg[13] = w13; m.tick(0x120ffa); }
+        { let w10 = m.fmul(rg[0], rg[6]); let w7 = m.fadd(rg[8], rg[12]); rg[10] = w10; rg[7] = w7; m.tick(0x120ffc); }
+        { let w9 = m.fadd(rg[9], rg[13]); let (sa0, sv0) = (m.i[2], rg[7]); let d_i2 = m.modi(2, 2); rg[9] = w9; m.wr2(sa0, sv0); m.i[2] = d_i2; m.tick(0x120ffe); }
+        { let w12 = m.fmul(rg[2], rg[7]); rg[12] = w12; m.tick(0x121001); }
+        { let w13 = m.fmul(rg[3], rg[7]); let w0 = m.ld(m.i[0]); let d_i0 = m.modi(0, 2); rg[13] = w13; rg[0] = w0; m.i[0] = d_i0; m.tick(0x121003); }
+        { let w8 = m.fmul(rg[0], rg[4]); let w12 = m.fsub(rg[9], rg[12]); rg[8] = w8; rg[12] = w12; m.tick(0x121006); }
+        { let w9 = m.fmul(rg[0], rg[5]); let w13 = m.fsub(rg[10], rg[13]); rg[9] = w9; rg[13] = w13; m.tick(0x121008); }
+        { let w10 = m.fmul(rg[0], rg[6]); let w7 = m.fadd(rg[8], rg[12]); rg[10] = w10; rg[7] = w7; m.tick(0x12100a); }
+        { let w9 = m.fadd(rg[9], rg[13]); let (sa0, sv0) = (m.i[2], rg[7]); let d_i2 = m.modi(2, 2); rg[9] = w9; m.wr2(sa0, sv0); m.i[2] = d_i2; m.tick(0x12100c); }
+        { let w12 = m.fmul(rg[2], rg[7]); rg[12] = w12; m.tick(0x12100f); }
+        { let w13 = m.fmul(rg[3], rg[7]); let w0 = m.ld(m.i[0]); let d_i0 = m.modimm(0, 0xfffffffau32); rg[13] = w13; rg[0] = w0; m.i[0] = d_i0; m.tick(0x121011); }
+        { let w8 = m.fmul(rg[0], rg[4]); let w12 = m.fsub(rg[9], rg[12]); rg[8] = w8; rg[12] = w12; m.tick(0x121014); }
+        { let w9 = m.fmul(rg[0], rg[5]); let w13 = m.fsub(rg[10], rg[13]); rg[9] = w9; rg[13] = w13; m.tick(0x121016); }
+        { let w10 = m.fmul(rg[0], rg[6]); let w7 = m.fadd(rg[8], rg[12]); rg[10] = w10; rg[7] = w7; m.tick(0x121018); }
+        { let w9 = m.fadd(rg[9], rg[13]); let (sa0, sv0) = (m.i[2], rg[7]); let d_i2 = m.modimm(2, 0xfffffffau32); rg[9] = w9; m.wr2(sa0, sv0); m.i[2] = d_i2; m.tick(0x12101a); }
+        { let w12 = m.fmul(rg[2], rg[7]); rg[12] = w12; m.tick(0x12101d); }
+        { let w13 = m.fmul(rg[3], rg[7]); rg[13] = w13; m.tick(0x12101f); }
+        { let w12 = m.fsub(rg[9], rg[12]); rg[12] = w12; m.tick(0x121021); }
+        { let w13 = m.fsub(rg[10], rg[13]); let (sa0, sv0) = (m.i[4], rg[12]); let d_i4 = m.modimm(4, 0x2u32); rg[13] = w13; m.wr2(sa0, sv0); m.i[4] = d_i4; m.tick(0x121023); }
+        { let (sa0, sv0) = (m.i[4], rg[13]); let d_i4 = m.modimm(4, 0x2u32); m.wr2(sa0, sv0); m.i[4] = d_i4; m.tick(0x121026); }
+        { let w0 = m.ld(m.i[2]); let w4 = m.ldb(m.i[9]); let d_i2 = m.modi(2, 0); let d_i9 = m.modi(9, 9); rg[0] = w0; rg[4] = w4; m.i[2] = d_i2; m.i[9] = d_i9; m.tick(0x121028); }
+        { let w8 = m.fmul(rg[0], rg[4]); let w5 = m.ldb(m.i[9]); let d_i9 = m.modi(9, 9); rg[8] = w8; rg[5] = w5; m.i[9] = d_i9; m.tick(0x12102a); }
+        { let w9 = m.fmul(rg[0], rg[5]); let w12 = m.ld(m.i[4]); let w6 = m.ldb(m.i[9]); let d_i4 = m.modi(4, 2); let d_i9 = m.modi(9, 9); rg[9] = w9; rg[12] = w12; rg[6] = w6; m.i[4] = d_i4; m.i[9] = d_i9; m.tick(0x12102d); }
+        { let w10 = m.fmul(rg[0], rg[6]); let w7 = m.fadd(rg[8], rg[12]); let w13 = m.ld(m.i[4]); let d_i4 = m.modimm(4, 0xfffffffeu32); rg[10] = w10; rg[7] = w7; rg[13] = w13; m.i[4] = d_i4; m.tick(0x121030); }
+        { let w9 = m.fadd(rg[9], rg[13]); let w2 = m.ldb(m.i[9]); let (sa0, sv0) = (m.i[2], rg[7]); let d_i2 = m.modi(2, 2); let d_i9 = m.modi(9, 9); rg[9] = w9; rg[2] = w2; m.wr2(sa0, sv0); m.i[2] = d_i2; m.i[9] = d_i9; m.tick(0x121033); }
+        { let w12 = m.fmul(rg[2], rg[7]); let w3 = m.ldb(m.i[9]); let d_i9 = m.modimm(9, 0xfffffffcu32); rg[12] = w12; rg[3] = w3; m.i[9] = d_i9; m.tick(0x121036); }
+        { let w13 = m.fmul(rg[3], rg[7]); let w0 = m.ld(m.i[2]); let d_i2 = m.modimm(2, 0x0u32); rg[13] = w13; rg[0] = w0; m.i[2] = d_i2; m.tick(0x121039); }
+        { let w8 = m.fmul(rg[0], rg[4]); let w12 = m.fsub(rg[9], rg[12]); rg[8] = w8; rg[12] = w12; m.tick(0x12103c); }
+        { let w9 = m.fmul(rg[0], rg[5]); let w13 = m.fsub(rg[10], rg[13]); rg[9] = w9; rg[13] = w13; m.tick(0x12103e); }
+        { let w10 = m.fmul(rg[0], rg[6]); let w7 = m.fadd(rg[8], rg[12]); rg[10] = w10; rg[7] = w7; m.tick(0x121040); }
+        { let w9 = m.fadd(rg[9], rg[13]); let (sa0, sv0) = (m.i[2], rg[7]); let d_i2 = m.modimm(2, 0x2u32); rg[9] = w9; m.wr2(sa0, sv0); m.i[2] = d_i2; m.tick(0x121042); }
+        { let w12 = m.fmul(rg[2], rg[7]); rg[12] = w12; m.tick(0x121045); }
+        { let w13 = m.fmul(rg[3], rg[7]); let w0 = m.ld(m.i[2]); let d_i2 = m.modimm(2, 0x0u32); rg[13] = w13; rg[0] = w0; m.i[2] = d_i2; m.tick(0x121047); }
+        { let w8 = m.fmul(rg[0], rg[4]); let w12 = m.fsub(rg[9], rg[12]); rg[8] = w8; rg[12] = w12; m.tick(0x12104a); }
+        { let w9 = m.fmul(rg[0], rg[5]); let w13 = m.fsub(rg[10], rg[13]); rg[9] = w9; rg[13] = w13; m.tick(0x12104c); }
+        { let w10 = m.fmul(rg[0], rg[6]); let w7 = m.fadd(rg[8], rg[12]); rg[10] = w10; rg[7] = w7; m.tick(0x12104e); }
+        { let w9 = m.fadd(rg[9], rg[13]); let (sa0, sv0) = (m.i[2], rg[7]); let d_i2 = m.modimm(2, 0x2u32); rg[9] = w9; m.wr2(sa0, sv0); m.i[2] = d_i2; m.tick(0x121050); }
+        { let w12 = m.fmul(rg[2], rg[7]); rg[12] = w12; m.tick(0x121053); }
+        { let w13 = m.fmul(rg[3], rg[7]); let w0 = m.ld(m.i[2]); let d_i2 = m.modimm(2, 0x0u32); rg[13] = w13; rg[0] = w0; m.i[2] = d_i2; m.tick(0x121055); }
+        { let w8 = m.fmul(rg[0], rg[4]); let w12 = m.fsub(rg[9], rg[12]); rg[8] = w8; rg[12] = w12; m.tick(0x121058); }
+        { let w9 = m.fmul(rg[0], rg[5]); let w13 = m.fsub(rg[10], rg[13]); rg[9] = w9; rg[13] = w13; m.tick(0x12105a); }
+        { let w10 = m.fmul(rg[0], rg[6]); let w7 = m.fadd(rg[8], rg[12]); rg[10] = w10; rg[7] = w7; m.tick(0x12105c); }
+        { let w9 = m.fadd(rg[9], rg[13]); let (sa0, sv0) = (m.i[2], rg[7]); let d_i2 = m.modimm(2, 0xfffffffau32); rg[9] = w9; m.wr2(sa0, sv0); m.i[2] = d_i2; m.tick(0x12105e); }
+        { let w12 = m.fmul(rg[2], rg[7]); rg[12] = w12; m.tick(0x121061); }
+        { let w13 = m.fmul(rg[3], rg[7]); rg[13] = w13; m.tick(0x121063); }
+        { let w12 = m.fsub(rg[9], rg[12]); rg[12] = w12; m.tick(0x121065); }
+        { let w13 = m.fsub(rg[10], rg[13]); let (sa0, sv0) = (m.i[4], rg[12]); let d_i4 = m.modimm(4, 0x2u32); rg[13] = w13; m.wr2(sa0, sv0); m.i[4] = d_i4; m.tick(0x121067); }
+        { let (sa0, sv0) = (m.i[4], rg[13]); let d_i4 = m.modimm(4, 0x2u32); m.wr2(sa0, sv0); m.i[4] = d_i4; m.tick(0x12106a); }
+        { let w0 = m.ld(m.i[2]); let w4 = m.ldb(m.i[9]); let d_i2 = m.modi(2, 0); let d_i9 = m.modi(9, 9); rg[0] = w0; rg[4] = w4; m.i[2] = d_i2; m.i[9] = d_i9; m.tick(0x12106c); }
+        { let w8 = m.fmul(rg[0], rg[4]); let w5 = m.ldb(m.i[9]); let d_i9 = m.modi(9, 9); rg[8] = w8; rg[5] = w5; m.i[9] = d_i9; m.tick(0x12106e); }
+        { let w9 = m.fmul(rg[0], rg[5]); let w12 = m.ld(m.i[4]); let w6 = m.ldb(m.i[9]); let d_i4 = m.modi(4, 2); let d_i9 = m.modi(9, 9); rg[9] = w9; rg[12] = w12; rg[6] = w6; m.i[4] = d_i4; m.i[9] = d_i9; m.tick(0x121071); }
+        { let w10 = m.fmul(rg[0], rg[6]); let w7 = m.fadd(rg[8], rg[12]); let w13 = m.ld(m.i[4]); let d_i4 = m.modimm(4, 0xfffffffeu32); rg[10] = w10; rg[7] = w7; rg[13] = w13; m.i[4] = d_i4; m.tick(0x121074); }
+        { let w9 = m.fadd(rg[9], rg[13]); let w2 = m.ldb(m.i[9]); let (sa0, sv0) = (m.i[2], rg[7]); let d_i2 = m.modi(2, 2); let d_i9 = m.modi(9, 9); rg[9] = w9; rg[2] = w2; m.wr2(sa0, sv0); m.i[2] = d_i2; m.i[9] = d_i9; m.tick(0x121077); }
+        { let w12 = m.fmul(rg[2], rg[7]); let w3 = m.ldb(m.i[9]); let d_i9 = m.modimm(9, 0xfffffffcu32); rg[12] = w12; rg[3] = w3; m.i[9] = d_i9; m.tick(0x12107a); }
+        { let w13 = m.fmul(rg[3], rg[7]); let w0 = m.ld(m.i[2]); let d_i2 = m.modimm(2, 0x0u32); rg[13] = w13; rg[0] = w0; m.i[2] = d_i2; m.tick(0x12107d); }
+        { let w8 = m.fmul(rg[0], rg[4]); let w12 = m.fsub(rg[9], rg[12]); rg[8] = w8; rg[12] = w12; m.tick(0x121080); }
+        { let w9 = m.fmul(rg[0], rg[5]); let w13 = m.fsub(rg[10], rg[13]); rg[9] = w9; rg[13] = w13; m.tick(0x121082); }
+        { let w10 = m.fmul(rg[0], rg[6]); let w7 = m.fadd(rg[8], rg[12]); rg[10] = w10; rg[7] = w7; m.tick(0x121084); }
+        { let w9 = m.fadd(rg[9], rg[13]); let (sa0, sv0) = (m.i[2], rg[7]); let d_i2 = m.modimm(2, 0x2u32); rg[9] = w9; m.wr2(sa0, sv0); m.i[2] = d_i2; m.tick(0x121086); }
+        { let w12 = m.fmul(rg[2], rg[7]); rg[12] = w12; m.tick(0x121089); }
+        { let w13 = m.fmul(rg[3], rg[7]); let w0 = m.ld(m.i[2]); let d_i2 = m.modimm(2, 0x0u32); rg[13] = w13; rg[0] = w0; m.i[2] = d_i2; m.tick(0x12108b); }
+        { let w8 = m.fmul(rg[0], rg[4]); let w12 = m.fsub(rg[9], rg[12]); rg[8] = w8; rg[12] = w12; m.tick(0x12108e); }
+        { let w9 = m.fmul(rg[0], rg[5]); let w13 = m.fsub(rg[10], rg[13]); rg[9] = w9; rg[13] = w13; m.tick(0x121090); }
+        { let w10 = m.fmul(rg[0], rg[6]); let w7 = m.fadd(rg[8], rg[12]); rg[10] = w10; rg[7] = w7; m.tick(0x121092); }
+        { let w9 = m.fadd(rg[9], rg[13]); let (sa0, sv0) = (m.i[2], rg[7]); let d_i2 = m.modimm(2, 0x2u32); rg[9] = w9; m.wr2(sa0, sv0); m.i[2] = d_i2; m.tick(0x121094); }
+        { let w12 = m.fmul(rg[2], rg[7]); rg[12] = w12; m.tick(0x121097); }
+        { let w13 = m.fmul(rg[3], rg[7]); let w0 = m.ld(m.i[2]); let d_i2 = m.modimm(2, 0x0u32); rg[13] = w13; rg[0] = w0; m.i[2] = d_i2; m.tick(0x121099); }
+        { let w8 = m.fmul(rg[0], rg[4]); let w12 = m.fsub(rg[9], rg[12]); rg[8] = w8; rg[12] = w12; m.tick(0x12109c); }
+        { let w9 = m.fmul(rg[0], rg[5]); let w13 = m.fsub(rg[10], rg[13]); rg[9] = w9; rg[13] = w13; m.tick(0x12109e); }
+        { let w10 = m.fmul(rg[0], rg[6]); let w7 = m.fadd(rg[8], rg[12]); rg[10] = w10; rg[7] = w7; m.tick(0x1210a0); }
+        { let w9 = m.fadd(rg[9], rg[13]); let (sa0, sv0) = (m.i[2], rg[7]); let d_i2 = m.modimm(2, 0xfffffffau32); rg[9] = w9; m.wr2(sa0, sv0); m.i[2] = d_i2; m.tick(0x1210a2); }
+        { let w12 = m.fmul(rg[2], rg[7]); rg[12] = w12; m.tick(0x1210a5); }
+        { let w13 = m.fmul(rg[3], rg[7]); rg[13] = w13; m.tick(0x1210a7); }
+        { let w12 = m.fsub(rg[9], rg[12]); rg[12] = w12; m.tick(0x1210a9); }
+        { let w13 = m.fsub(rg[10], rg[13]); let (sa0, sv0) = (m.i[4], rg[12]); let d_i4 = m.modimm(4, 0x2u32); rg[13] = w13; m.wr2(sa0, sv0); m.i[4] = d_i4; m.tick(0x1210ab); }
+        { let (sa0, sv0) = (m.i[4], rg[13]); let d_i4 = m.modimm(4, 0x2u32); m.wr2(sa0, sv0); m.i[4] = d_i4; m.tick(0x1210ae); }
+        { let w12 = m.ld(m.a(2, 0)); rg[12] = w12; m.tick(0x1210b0); }
+        { let w14 = m.ld(m.a(2, 4)); rg[14] = w14; m.tick(0x1210b2); }
         {  m.tick(0x1210b4); }
+        m.rg = rg;
         m.rvbm_core();
+        rg = m.rg;
         { let d_i2 = m.modimm(1, 0xau32); m.i[2] = d_i2; m.tick(0x1210b7); }
         { let d_i9 = 0x9437fu32; m.i[9] = d_i9; m.tick(0x1210ba); }
         { let d_i4 = m.modimm(1, 0x1eu32); m.i[4] = d_i4; m.tick(0x1210bd); }
-        { let (sa0, sv0) = (m.a(2, 0), m.r(12)); m.wr2(sa0, sv0); m.tick(0x1210c0); }
-        { let (sa0, sv0) = (m.a(2, 2), m.r(12)); m.wr2(sa0, sv0); m.tick(0x1210c2); }
-        { let (sa0, sv0) = (m.a(2, 4), m.r(14)); m.wr2(sa0, sv0); m.tick(0x1210c4); }
-        { let (sa0, sv0) = (m.a(2, 6), m.r(14)); m.wr2(sa0, sv0); m.tick(0x1210c6); }
-        { let w0 = m.ld(m.i[2]); let w4 = m.ldb(m.i[9]); let d_i2 = m.modi(2, 0); let d_i9 = m.modi(9, 9); m.rg[0] = w0; m.rg[4] = w4; m.i[2] = d_i2; m.i[9] = d_i9; m.tick(0x1210c8); }
-        { let w8 = m.fmul(m.r(0), m.r(4)); let w5 = m.ldb(m.i[9]); let d_i9 = m.modi(9, 9); m.rg[8] = w8; m.rg[5] = w5; m.i[9] = d_i9; m.tick(0x1210ca); }
-        { let w9 = m.fmul(m.r(0), m.r(5)); let w12 = m.ld(m.i[4]); let w6 = m.ldb(m.i[9]); let d_i4 = m.modi(4, 2); let d_i9 = m.modi(9, 9); m.rg[9] = w9; m.rg[12] = w12; m.rg[6] = w6; m.i[4] = d_i4; m.i[9] = d_i9; m.tick(0x1210cd); }
-        { let w10 = m.fmul(m.r(0), m.r(6)); let w7 = m.fadd(m.r(8), m.r(12)); let w13 = m.ld(m.i[4]); let d_i4 = m.modimm(4, 0xfffffffeu32); m.rg[10] = w10; m.rg[7] = w7; m.rg[13] = w13; m.i[4] = d_i4; m.tick(0x1210d0); }
-        { let w9 = m.fadd(m.r(9), m.r(13)); let w2 = m.ldb(m.i[9]); let (sa0, sv0) = (m.i[2], m.r(7)); let d_i2 = m.modi(2, 2); let d_i9 = m.modi(9, 9); m.rg[9] = w9; m.rg[2] = w2; m.wr2(sa0, sv0); m.i[2] = d_i2; m.i[9] = d_i9; m.tick(0x1210d3); }
-        { let w12 = m.fmul(m.r(2), m.r(7)); let w3 = m.ldb(m.i[9]); let d_i9 = m.modimm(9, 0xfffffffcu32); m.rg[12] = w12; m.rg[3] = w3; m.i[9] = d_i9; m.tick(0x1210d6); }
-        { let w13 = m.fmul(m.r(3), m.r(7)); let w0 = m.ld(m.i[2]); let d_i2 = m.modimm(2, 0x0u32); m.rg[13] = w13; m.rg[0] = w0; m.i[2] = d_i2; m.tick(0x1210d9); }
-        { let w8 = m.fmul(m.r(0), m.r(4)); let w12 = m.fsub(m.r(9), m.r(12)); m.rg[8] = w8; m.rg[12] = w12; m.tick(0x1210dc); }
-        { let w9 = m.fmul(m.r(0), m.r(5)); let w13 = m.fsub(m.r(10), m.r(13)); m.rg[9] = w9; m.rg[13] = w13; m.tick(0x1210de); }
-        { let w10 = m.fmul(m.r(0), m.r(6)); let w7 = m.fadd(m.r(8), m.r(12)); m.rg[10] = w10; m.rg[7] = w7; m.tick(0x1210e0); }
-        { let w9 = m.fadd(m.r(9), m.r(13)); let (sa0, sv0) = (m.i[2], m.r(7)); let d_i2 = m.modimm(2, 0x2u32); m.rg[9] = w9; m.wr2(sa0, sv0); m.i[2] = d_i2; m.tick(0x1210e2); }
-        { let w12 = m.fmul(m.r(2), m.r(7)); m.rg[12] = w12; m.tick(0x1210e5); }
-        { let w13 = m.fmul(m.r(3), m.r(7)); let w0 = m.ld(m.i[2]); let d_i2 = m.modimm(2, 0x0u32); m.rg[13] = w13; m.rg[0] = w0; m.i[2] = d_i2; m.tick(0x1210e7); }
-        { let w8 = m.fmul(m.r(0), m.r(4)); let w12 = m.fsub(m.r(9), m.r(12)); m.rg[8] = w8; m.rg[12] = w12; m.tick(0x1210ea); }
-        { let w9 = m.fmul(m.r(0), m.r(5)); let w13 = m.fsub(m.r(10), m.r(13)); m.rg[9] = w9; m.rg[13] = w13; m.tick(0x1210ec); }
-        { let w10 = m.fmul(m.r(0), m.r(6)); let w7 = m.fadd(m.r(8), m.r(12)); m.rg[10] = w10; m.rg[7] = w7; m.tick(0x1210ee); }
-        { let w9 = m.fadd(m.r(9), m.r(13)); let (sa0, sv0) = (m.i[2], m.r(7)); let d_i2 = m.modimm(2, 0x2u32); m.rg[9] = w9; m.wr2(sa0, sv0); m.i[2] = d_i2; m.tick(0x1210f0); }
-        { let w12 = m.fmul(m.r(2), m.r(7)); m.rg[12] = w12; m.tick(0x1210f3); }
-        { let w13 = m.fmul(m.r(3), m.r(7)); let w0 = m.ld(m.i[2]); let d_i2 = m.modimm(2, 0x0u32); m.rg[13] = w13; m.rg[0] = w0; m.i[2] = d_i2; m.tick(0x1210f5); }
-        { let w8 = m.fmul(m.r(0), m.r(4)); let w12 = m.fsub(m.r(9), m.r(12)); m.rg[8] = w8; m.rg[12] = w12; m.tick(0x1210f8); }
-        { let w9 = m.fmul(m.r(0), m.r(5)); let w13 = m.fsub(m.r(10), m.r(13)); m.rg[9] = w9; m.rg[13] = w13; m.tick(0x1210fa); }
-        { let w10 = m.fmul(m.r(0), m.r(6)); let w7 = m.fadd(m.r(8), m.r(12)); m.rg[10] = w10; m.rg[7] = w7; m.tick(0x1210fc); }
-        { let w9 = m.fadd(m.r(9), m.r(13)); let (sa0, sv0) = (m.i[2], m.r(7)); let d_i2 = m.modimm(2, 0xfffffffau32); m.rg[9] = w9; m.wr2(sa0, sv0); m.i[2] = d_i2; m.tick(0x1210fe); }
-        { let w12 = m.fmul(m.r(2), m.r(7)); m.rg[12] = w12; m.tick(0x121101); }
-        { let w13 = m.fmul(m.r(3), m.r(7)); m.rg[13] = w13; m.tick(0x121103); }
-        { let w12 = m.fsub(m.r(9), m.r(12)); m.rg[12] = w12; m.tick(0x121105); }
-        { let w13 = m.fsub(m.r(10), m.r(13)); let (sa0, sv0) = (m.i[4], m.r(12)); let d_i4 = m.modimm(4, 0x2u32); m.rg[13] = w13; m.wr2(sa0, sv0); m.i[4] = d_i4; m.tick(0x121107); }
-        { let (sa0, sv0) = (m.i[4], m.r(13)); let d_i4 = m.modimm(4, 0x2u32); m.wr2(sa0, sv0); m.i[4] = d_i4; m.tick(0x12110a); }
-        { let w0 = m.ld(m.i[2]); let w4 = m.ldb(m.i[9]); let d_i2 = m.modi(2, 0); let d_i9 = m.modi(9, 9); m.rg[0] = w0; m.rg[4] = w4; m.i[2] = d_i2; m.i[9] = d_i9; m.tick(0x12110c); }
-        { let w8 = m.fmul(m.r(0), m.r(4)); let w5 = m.ldb(m.i[9]); let d_i9 = m.modi(9, 9); m.rg[8] = w8; m.rg[5] = w5; m.i[9] = d_i9; m.tick(0x12110e); }
-        { let w9 = m.fmul(m.r(0), m.r(5)); let w12 = m.ld(m.i[4]); let w6 = m.ldb(m.i[9]); let d_i4 = m.modi(4, 2); let d_i9 = m.modi(9, 9); m.rg[9] = w9; m.rg[12] = w12; m.rg[6] = w6; m.i[4] = d_i4; m.i[9] = d_i9; m.tick(0x121111); }
-        { let w10 = m.fmul(m.r(0), m.r(6)); let w7 = m.fadd(m.r(8), m.r(12)); let w13 = m.ld(m.i[4]); let d_i4 = m.modimm(4, 0xfffffffeu32); m.rg[10] = w10; m.rg[7] = w7; m.rg[13] = w13; m.i[4] = d_i4; m.tick(0x121114); }
-        { let w9 = m.fadd(m.r(9), m.r(13)); let w2 = m.ldb(m.i[9]); let (sa0, sv0) = (m.i[2], m.r(7)); let d_i2 = m.modi(2, 2); let d_i9 = m.modi(9, 9); m.rg[9] = w9; m.rg[2] = w2; m.wr2(sa0, sv0); m.i[2] = d_i2; m.i[9] = d_i9; m.tick(0x121117); }
-        { let w12 = m.fmul(m.r(2), m.r(7)); let w3 = m.ldb(m.i[9]); let d_i9 = m.modimm(9, 0xfffffffcu32); m.rg[12] = w12; m.rg[3] = w3; m.i[9] = d_i9; m.tick(0x12111a); }
-        { let w13 = m.fmul(m.r(3), m.r(7)); let w0 = m.ld(m.i[2]); let d_i2 = m.modimm(2, 0x0u32); m.rg[13] = w13; m.rg[0] = w0; m.i[2] = d_i2; m.tick(0x12111d); }
-        { let w8 = m.fmul(m.r(0), m.r(4)); let w12 = m.fsub(m.r(9), m.r(12)); m.rg[8] = w8; m.rg[12] = w12; m.tick(0x121120); }
-        { let w9 = m.fmul(m.r(0), m.r(5)); let w13 = m.fsub(m.r(10), m.r(13)); m.rg[9] = w9; m.rg[13] = w13; m.tick(0x121122); }
-        { let w10 = m.fmul(m.r(0), m.r(6)); let w7 = m.fadd(m.r(8), m.r(12)); m.rg[10] = w10; m.rg[7] = w7; m.tick(0x121124); }
-        { let w9 = m.fadd(m.r(9), m.r(13)); let (sa0, sv0) = (m.i[2], m.r(7)); let d_i2 = m.modimm(2, 0x2u32); m.rg[9] = w9; m.wr2(sa0, sv0); m.i[2] = d_i2; m.tick(0x121126); }
-        { let w12 = m.fmul(m.r(2), m.r(7)); m.rg[12] = w12; m.tick(0x121129); }
-        { let w13 = m.fmul(m.r(3), m.r(7)); let w0 = m.ld(m.i[2]); let d_i2 = m.modimm(2, 0x0u32); m.rg[13] = w13; m.rg[0] = w0; m.i[2] = d_i2; m.tick(0x12112b); }
-        { let w8 = m.fmul(m.r(0), m.r(4)); let w12 = m.fsub(m.r(9), m.r(12)); m.rg[8] = w8; m.rg[12] = w12; m.tick(0x12112e); }
-        { let w9 = m.fmul(m.r(0), m.r(5)); let w13 = m.fsub(m.r(10), m.r(13)); m.rg[9] = w9; m.rg[13] = w13; m.tick(0x121130); }
-        { let w10 = m.fmul(m.r(0), m.r(6)); let w7 = m.fadd(m.r(8), m.r(12)); m.rg[10] = w10; m.rg[7] = w7; m.tick(0x121132); }
-        { let w9 = m.fadd(m.r(9), m.r(13)); let (sa0, sv0) = (m.i[2], m.r(7)); let d_i2 = m.modimm(2, 0x2u32); m.rg[9] = w9; m.wr2(sa0, sv0); m.i[2] = d_i2; m.tick(0x121134); }
-        { let w12 = m.fmul(m.r(2), m.r(7)); m.rg[12] = w12; m.tick(0x121137); }
-        { let w13 = m.fmul(m.r(3), m.r(7)); let w0 = m.ld(m.i[2]); let d_i2 = m.modimm(2, 0x0u32); m.rg[13] = w13; m.rg[0] = w0; m.i[2] = d_i2; m.tick(0x121139); }
-        { let w8 = m.fmul(m.r(0), m.r(4)); let w12 = m.fsub(m.r(9), m.r(12)); m.rg[8] = w8; m.rg[12] = w12; m.tick(0x12113c); }
-        { let w9 = m.fmul(m.r(0), m.r(5)); let w13 = m.fsub(m.r(10), m.r(13)); m.rg[9] = w9; m.rg[13] = w13; m.tick(0x12113e); }
-        { let w10 = m.fmul(m.r(0), m.r(6)); let w7 = m.fadd(m.r(8), m.r(12)); m.rg[10] = w10; m.rg[7] = w7; m.tick(0x121140); }
-        { let w9 = m.fadd(m.r(9), m.r(13)); let (sa0, sv0) = (m.i[2], m.r(7)); let d_i2 = m.modimm(2, 0xfffffffau32); m.rg[9] = w9; m.wr2(sa0, sv0); m.i[2] = d_i2; m.tick(0x121142); }
-        { let w12 = m.fmul(m.r(2), m.r(7)); m.rg[12] = w12; m.tick(0x121145); }
-        { let w13 = m.fmul(m.r(3), m.r(7)); m.rg[13] = w13; m.tick(0x121147); }
-        { let w12 = m.fsub(m.r(9), m.r(12)); m.rg[12] = w12; m.tick(0x121149); }
-        { let w13 = m.fsub(m.r(10), m.r(13)); let (sa0, sv0) = (m.i[4], m.r(12)); let d_i4 = m.modimm(4, 0x2u32); m.rg[13] = w13; m.wr2(sa0, sv0); m.i[4] = d_i4; m.tick(0x12114b); }
-        { let (sa0, sv0) = (m.i[4], m.r(13)); let d_i4 = m.modimm(4, 0x2u32); m.wr2(sa0, sv0); m.i[4] = d_i4; m.tick(0x12114e); }
-        { let w0 = m.ld(m.i[2]); let w4 = m.ldb(m.i[9]); let d_i2 = m.modi(2, 0); let d_i9 = m.modi(9, 9); m.rg[0] = w0; m.rg[4] = w4; m.i[2] = d_i2; m.i[9] = d_i9; m.tick(0x121150); }
-        { let w8 = m.fmul(m.r(0), m.r(4)); let w5 = m.ldb(m.i[9]); let d_i9 = m.modi(9, 9); m.rg[8] = w8; m.rg[5] = w5; m.i[9] = d_i9; m.tick(0x121152); }
-        { let w9 = m.fmul(m.r(0), m.r(5)); let w12 = m.ld(m.i[4]); let w6 = m.ldb(m.i[9]); let d_i4 = m.modi(4, 2); let d_i9 = m.modi(9, 9); m.rg[9] = w9; m.rg[12] = w12; m.rg[6] = w6; m.i[4] = d_i4; m.i[9] = d_i9; m.tick(0x121155); }
-        { let w10 = m.fmul(m.r(0), m.r(6)); let w7 = m.fadd(m.r(8), m.r(12)); let w13 = m.ld(m.i[4]); let d_i4 = m.modimm(4, 0xfffffffeu32); m.rg[10] = w10; m.rg[7] = w7; m.rg[13] = w13; m.i[4] = d_i4; m.tick(0x121158); }
-        { let w9 = m.fadd(m.r(9), m.r(13)); let w2 = m.ldb(m.i[9]); let (sa0, sv0) = (m.i[2], m.r(7)); let d_i2 = m.modi(2, 2); let d_i9 = m.modi(9, 9); m.rg[9] = w9; m.rg[2] = w2; m.wr2(sa0, sv0); m.i[2] = d_i2; m.i[9] = d_i9; m.tick(0x12115b); }
-        { let w12 = m.fmul(m.r(2), m.r(7)); let w3 = m.ldb(m.i[9]); let d_i9 = m.modimm(9, 0xfffffffcu32); m.rg[12] = w12; m.rg[3] = w3; m.i[9] = d_i9; m.tick(0x12115e); }
-        { let w13 = m.fmul(m.r(3), m.r(7)); let w0 = m.ld(m.i[2]); let d_i2 = m.modimm(2, 0x0u32); m.rg[13] = w13; m.rg[0] = w0; m.i[2] = d_i2; m.tick(0x121161); }
-        { let w8 = m.fmul(m.r(0), m.r(4)); let w12 = m.fsub(m.r(9), m.r(12)); m.rg[8] = w8; m.rg[12] = w12; m.tick(0x121164); }
-        { let w9 = m.fmul(m.r(0), m.r(5)); let w13 = m.fsub(m.r(10), m.r(13)); m.rg[9] = w9; m.rg[13] = w13; m.tick(0x121166); }
-        { let w10 = m.fmul(m.r(0), m.r(6)); let w7 = m.fadd(m.r(8), m.r(12)); m.rg[10] = w10; m.rg[7] = w7; m.tick(0x121168); }
-        { let w9 = m.fadd(m.r(9), m.r(13)); let (sa0, sv0) = (m.i[2], m.r(7)); let d_i2 = m.modimm(2, 0x2u32); m.rg[9] = w9; m.wr2(sa0, sv0); m.i[2] = d_i2; m.tick(0x12116a); }
-        { let w12 = m.fmul(m.r(2), m.r(7)); m.rg[12] = w12; m.tick(0x12116d); }
-        { let w13 = m.fmul(m.r(3), m.r(7)); let w0 = m.ld(m.i[2]); let d_i2 = m.modimm(2, 0x0u32); m.rg[13] = w13; m.rg[0] = w0; m.i[2] = d_i2; m.tick(0x12116f); }
-        { let w8 = m.fmul(m.r(0), m.r(4)); let w12 = m.fsub(m.r(9), m.r(12)); m.rg[8] = w8; m.rg[12] = w12; m.tick(0x121172); }
-        { let w9 = m.fmul(m.r(0), m.r(5)); let w13 = m.fsub(m.r(10), m.r(13)); m.rg[9] = w9; m.rg[13] = w13; m.tick(0x121174); }
-        { let w10 = m.fmul(m.r(0), m.r(6)); let w7 = m.fadd(m.r(8), m.r(12)); m.rg[10] = w10; m.rg[7] = w7; m.tick(0x121176); }
-        { let w9 = m.fadd(m.r(9), m.r(13)); let (sa0, sv0) = (m.i[2], m.r(7)); let d_i2 = m.modimm(2, 0x2u32); m.rg[9] = w9; m.wr2(sa0, sv0); m.i[2] = d_i2; m.tick(0x121178); }
-        { let w12 = m.fmul(m.r(2), m.r(7)); m.rg[12] = w12; m.tick(0x12117b); }
-        { let w13 = m.fmul(m.r(3), m.r(7)); let w0 = m.ld(m.i[2]); let d_i2 = m.modimm(2, 0x0u32); m.rg[13] = w13; m.rg[0] = w0; m.i[2] = d_i2; m.tick(0x12117d); }
-        { let w8 = m.fmul(m.r(0), m.r(4)); let w12 = m.fsub(m.r(9), m.r(12)); m.rg[8] = w8; m.rg[12] = w12; m.tick(0x121180); }
-        { let w9 = m.fmul(m.r(0), m.r(5)); let w13 = m.fsub(m.r(10), m.r(13)); m.rg[9] = w9; m.rg[13] = w13; m.tick(0x121182); }
-        { let w10 = m.fmul(m.r(0), m.r(6)); let w7 = m.fadd(m.r(8), m.r(12)); m.rg[10] = w10; m.rg[7] = w7; m.tick(0x121184); }
-        { let w9 = m.fadd(m.r(9), m.r(13)); let (sa0, sv0) = (m.i[2], m.r(7)); let d_i2 = m.modimm(2, 0xfffffffau32); m.rg[9] = w9; m.wr2(sa0, sv0); m.i[2] = d_i2; m.tick(0x121186); }
-        { let w12 = m.fmul(m.r(2), m.r(7)); m.rg[12] = w12; m.tick(0x121189); }
-        { let w13 = m.fmul(m.r(3), m.r(7)); m.rg[13] = w13; m.tick(0x12118b); }
-        { let w12 = m.fsub(m.r(9), m.r(12)); m.rg[12] = w12; m.tick(0x12118d); }
-        { let w13 = m.fsub(m.r(10), m.r(13)); let (sa0, sv0) = (m.i[4], m.r(12)); let d_i4 = m.modimm(4, 0x2u32); m.rg[13] = w13; m.wr2(sa0, sv0); m.i[4] = d_i4; m.tick(0x12118f); }
-        { let (sa0, sv0) = (m.i[4], m.r(13)); let d_i4 = m.modimm(4, 0x2u32); m.wr2(sa0, sv0); m.i[4] = d_i4; m.tick(0x121192); }
-        { let w4 = m.ldb(m.a(1, -28)); m.rg[4] = w4; m.tick(0x121194); }
-        { let w0 = m.ld(m.a(0, 0)); m.rg[0] = w0; m.tick(0x121196); }
-        { let w0 = m.fmul(m.r(0), m.r(4)); let w1 = m.ld(m.a(0, 2)); m.rg[0] = w0; m.rg[1] = w1; m.tick(0x121198); }
-        { let w1 = m.fmul(m.r(1), m.r(4)); let w2 = m.ld(m.a(0, 4)); m.rg[1] = w1; m.rg[2] = w2; m.tick(0x12119b); }
-        { let w2 = m.fmul(m.r(2), m.r(4)); let w3 = m.ld(m.a(0, 6)); m.rg[2] = w2; m.rg[3] = w3; m.tick(0x12119e); }
-        { let w3 = m.fmul(m.r(3), m.r(4)); let w4 = m.ld(m.a(2, 0)); m.rg[3] = w3; m.rg[4] = w4; m.tick(0x1211a1); }
-        { let w0 = m.fadd(m.r(0), m.r(4)); let w5 = m.ld(m.a(2, 2)); m.rg[0] = w0; m.rg[5] = w5; m.tick(0x1211a4); }
-        { let w1 = m.fadd(m.r(1), m.r(5)); let w6 = m.ld(m.a(2, 4)); m.rg[1] = w1; m.rg[6] = w6; m.tick(0x1211a7); }
-        { let w2 = m.fadd(m.r(2), m.r(6)); let w7 = m.ld(m.a(2, 6)); m.rg[2] = w2; m.rg[7] = w7; m.tick(0x1211aa); }
-        { let w3 = m.fadd(m.r(3), m.r(7)); m.rg[3] = w3; m.tick(0x1211ad); }
-        { let w4 = m.ldb(m.a(1, 42)); m.rg[4] = w4; m.tick(0x1211ae); }
-        { let w5 = m.ldb(m.a(1, 43)); m.rg[5] = w5; m.tick(0x1211b0); }
-        { let wx5 = m.rg[4][1]; let wy4 = m.rg[5][0]; m.rg[5][0] = wx5; m.rg[4][1] = wy4; m.tick(0x1211b2); }
-        { let w0 = m.fmul(m.r(0), m.r(5)); m.rg[0] = w0; m.tick(0x1211b4); }
-        { let w1 = m.fmul(m.r(1), m.r(5)); m.rg[1] = w1; m.tick(0x1211b5); }
-        { let w2 = m.fmul(m.r(2), m.r(5)); let (sa0, sv0) = (m.a(0, 0), m.r(0)); m.rg[2] = w2; m.wr2(sa0, sv0); m.tick(0x1211b6); }
-        { let w3 = m.fmul(m.r(3), m.r(5)); let (sa0, sv0) = (m.a(0, 2), m.r(1)); m.rg[3] = w3; m.wr2(sa0, sv0); m.tick(0x1211b9); }
-        { let (sa0, sv0) = (m.a(0, 4), m.r(2)); m.wr2(sa0, sv0); m.tick(0x1211bc); }
-        { let (sa0, sv0) = (m.a(0, 6), m.r(3)); m.wr2(sa0, sv0); m.tick(0x1211be); }
+        { let (sa0, sv0) = (m.a(2, 0), rg[12]); m.wr2(sa0, sv0); m.tick(0x1210c0); }
+        { let (sa0, sv0) = (m.a(2, 2), rg[12]); m.wr2(sa0, sv0); m.tick(0x1210c2); }
+        { let (sa0, sv0) = (m.a(2, 4), rg[14]); m.wr2(sa0, sv0); m.tick(0x1210c4); }
+        { let (sa0, sv0) = (m.a(2, 6), rg[14]); m.wr2(sa0, sv0); m.tick(0x1210c6); }
+        { let w0 = m.ld(m.i[2]); let w4 = m.ldb(m.i[9]); let d_i2 = m.modi(2, 0); let d_i9 = m.modi(9, 9); rg[0] = w0; rg[4] = w4; m.i[2] = d_i2; m.i[9] = d_i9; m.tick(0x1210c8); }
+        { let w8 = m.fmul(rg[0], rg[4]); let w5 = m.ldb(m.i[9]); let d_i9 = m.modi(9, 9); rg[8] = w8; rg[5] = w5; m.i[9] = d_i9; m.tick(0x1210ca); }
+        { let w9 = m.fmul(rg[0], rg[5]); let w12 = m.ld(m.i[4]); let w6 = m.ldb(m.i[9]); let d_i4 = m.modi(4, 2); let d_i9 = m.modi(9, 9); rg[9] = w9; rg[12] = w12; rg[6] = w6; m.i[4] = d_i4; m.i[9] = d_i9; m.tick(0x1210cd); }
+        { let w10 = m.fmul(rg[0], rg[6]); let w7 = m.fadd(rg[8], rg[12]); let w13 = m.ld(m.i[4]); let d_i4 = m.modimm(4, 0xfffffffeu32); rg[10] = w10; rg[7] = w7; rg[13] = w13; m.i[4] = d_i4; m.tick(0x1210d0); }
+        { let w9 = m.fadd(rg[9], rg[13]); let w2 = m.ldb(m.i[9]); let (sa0, sv0) = (m.i[2], rg[7]); let d_i2 = m.modi(2, 2); let d_i9 = m.modi(9, 9); rg[9] = w9; rg[2] = w2; m.wr2(sa0, sv0); m.i[2] = d_i2; m.i[9] = d_i9; m.tick(0x1210d3); }
+        { let w12 = m.fmul(rg[2], rg[7]); let w3 = m.ldb(m.i[9]); let d_i9 = m.modimm(9, 0xfffffffcu32); rg[12] = w12; rg[3] = w3; m.i[9] = d_i9; m.tick(0x1210d6); }
+        { let w13 = m.fmul(rg[3], rg[7]); let w0 = m.ld(m.i[2]); let d_i2 = m.modimm(2, 0x0u32); rg[13] = w13; rg[0] = w0; m.i[2] = d_i2; m.tick(0x1210d9); }
+        { let w8 = m.fmul(rg[0], rg[4]); let w12 = m.fsub(rg[9], rg[12]); rg[8] = w8; rg[12] = w12; m.tick(0x1210dc); }
+        { let w9 = m.fmul(rg[0], rg[5]); let w13 = m.fsub(rg[10], rg[13]); rg[9] = w9; rg[13] = w13; m.tick(0x1210de); }
+        { let w10 = m.fmul(rg[0], rg[6]); let w7 = m.fadd(rg[8], rg[12]); rg[10] = w10; rg[7] = w7; m.tick(0x1210e0); }
+        { let w9 = m.fadd(rg[9], rg[13]); let (sa0, sv0) = (m.i[2], rg[7]); let d_i2 = m.modimm(2, 0x2u32); rg[9] = w9; m.wr2(sa0, sv0); m.i[2] = d_i2; m.tick(0x1210e2); }
+        { let w12 = m.fmul(rg[2], rg[7]); rg[12] = w12; m.tick(0x1210e5); }
+        { let w13 = m.fmul(rg[3], rg[7]); let w0 = m.ld(m.i[2]); let d_i2 = m.modimm(2, 0x0u32); rg[13] = w13; rg[0] = w0; m.i[2] = d_i2; m.tick(0x1210e7); }
+        { let w8 = m.fmul(rg[0], rg[4]); let w12 = m.fsub(rg[9], rg[12]); rg[8] = w8; rg[12] = w12; m.tick(0x1210ea); }
+        { let w9 = m.fmul(rg[0], rg[5]); let w13 = m.fsub(rg[10], rg[13]); rg[9] = w9; rg[13] = w13; m.tick(0x1210ec); }
+        { let w10 = m.fmul(rg[0], rg[6]); let w7 = m.fadd(rg[8], rg[12]); rg[10] = w10; rg[7] = w7; m.tick(0x1210ee); }
+        { let w9 = m.fadd(rg[9], rg[13]); let (sa0, sv0) = (m.i[2], rg[7]); let d_i2 = m.modimm(2, 0x2u32); rg[9] = w9; m.wr2(sa0, sv0); m.i[2] = d_i2; m.tick(0x1210f0); }
+        { let w12 = m.fmul(rg[2], rg[7]); rg[12] = w12; m.tick(0x1210f3); }
+        { let w13 = m.fmul(rg[3], rg[7]); let w0 = m.ld(m.i[2]); let d_i2 = m.modimm(2, 0x0u32); rg[13] = w13; rg[0] = w0; m.i[2] = d_i2; m.tick(0x1210f5); }
+        { let w8 = m.fmul(rg[0], rg[4]); let w12 = m.fsub(rg[9], rg[12]); rg[8] = w8; rg[12] = w12; m.tick(0x1210f8); }
+        { let w9 = m.fmul(rg[0], rg[5]); let w13 = m.fsub(rg[10], rg[13]); rg[9] = w9; rg[13] = w13; m.tick(0x1210fa); }
+        { let w10 = m.fmul(rg[0], rg[6]); let w7 = m.fadd(rg[8], rg[12]); rg[10] = w10; rg[7] = w7; m.tick(0x1210fc); }
+        { let w9 = m.fadd(rg[9], rg[13]); let (sa0, sv0) = (m.i[2], rg[7]); let d_i2 = m.modimm(2, 0xfffffffau32); rg[9] = w9; m.wr2(sa0, sv0); m.i[2] = d_i2; m.tick(0x1210fe); }
+        { let w12 = m.fmul(rg[2], rg[7]); rg[12] = w12; m.tick(0x121101); }
+        { let w13 = m.fmul(rg[3], rg[7]); rg[13] = w13; m.tick(0x121103); }
+        { let w12 = m.fsub(rg[9], rg[12]); rg[12] = w12; m.tick(0x121105); }
+        { let w13 = m.fsub(rg[10], rg[13]); let (sa0, sv0) = (m.i[4], rg[12]); let d_i4 = m.modimm(4, 0x2u32); rg[13] = w13; m.wr2(sa0, sv0); m.i[4] = d_i4; m.tick(0x121107); }
+        { let (sa0, sv0) = (m.i[4], rg[13]); let d_i4 = m.modimm(4, 0x2u32); m.wr2(sa0, sv0); m.i[4] = d_i4; m.tick(0x12110a); }
+        { let w0 = m.ld(m.i[2]); let w4 = m.ldb(m.i[9]); let d_i2 = m.modi(2, 0); let d_i9 = m.modi(9, 9); rg[0] = w0; rg[4] = w4; m.i[2] = d_i2; m.i[9] = d_i9; m.tick(0x12110c); }
+        { let w8 = m.fmul(rg[0], rg[4]); let w5 = m.ldb(m.i[9]); let d_i9 = m.modi(9, 9); rg[8] = w8; rg[5] = w5; m.i[9] = d_i9; m.tick(0x12110e); }
+        { let w9 = m.fmul(rg[0], rg[5]); let w12 = m.ld(m.i[4]); let w6 = m.ldb(m.i[9]); let d_i4 = m.modi(4, 2); let d_i9 = m.modi(9, 9); rg[9] = w9; rg[12] = w12; rg[6] = w6; m.i[4] = d_i4; m.i[9] = d_i9; m.tick(0x121111); }
+        { let w10 = m.fmul(rg[0], rg[6]); let w7 = m.fadd(rg[8], rg[12]); let w13 = m.ld(m.i[4]); let d_i4 = m.modimm(4, 0xfffffffeu32); rg[10] = w10; rg[7] = w7; rg[13] = w13; m.i[4] = d_i4; m.tick(0x121114); }
+        { let w9 = m.fadd(rg[9], rg[13]); let w2 = m.ldb(m.i[9]); let (sa0, sv0) = (m.i[2], rg[7]); let d_i2 = m.modi(2, 2); let d_i9 = m.modi(9, 9); rg[9] = w9; rg[2] = w2; m.wr2(sa0, sv0); m.i[2] = d_i2; m.i[9] = d_i9; m.tick(0x121117); }
+        { let w12 = m.fmul(rg[2], rg[7]); let w3 = m.ldb(m.i[9]); let d_i9 = m.modimm(9, 0xfffffffcu32); rg[12] = w12; rg[3] = w3; m.i[9] = d_i9; m.tick(0x12111a); }
+        { let w13 = m.fmul(rg[3], rg[7]); let w0 = m.ld(m.i[2]); let d_i2 = m.modimm(2, 0x0u32); rg[13] = w13; rg[0] = w0; m.i[2] = d_i2; m.tick(0x12111d); }
+        { let w8 = m.fmul(rg[0], rg[4]); let w12 = m.fsub(rg[9], rg[12]); rg[8] = w8; rg[12] = w12; m.tick(0x121120); }
+        { let w9 = m.fmul(rg[0], rg[5]); let w13 = m.fsub(rg[10], rg[13]); rg[9] = w9; rg[13] = w13; m.tick(0x121122); }
+        { let w10 = m.fmul(rg[0], rg[6]); let w7 = m.fadd(rg[8], rg[12]); rg[10] = w10; rg[7] = w7; m.tick(0x121124); }
+        { let w9 = m.fadd(rg[9], rg[13]); let (sa0, sv0) = (m.i[2], rg[7]); let d_i2 = m.modimm(2, 0x2u32); rg[9] = w9; m.wr2(sa0, sv0); m.i[2] = d_i2; m.tick(0x121126); }
+        { let w12 = m.fmul(rg[2], rg[7]); rg[12] = w12; m.tick(0x121129); }
+        { let w13 = m.fmul(rg[3], rg[7]); let w0 = m.ld(m.i[2]); let d_i2 = m.modimm(2, 0x0u32); rg[13] = w13; rg[0] = w0; m.i[2] = d_i2; m.tick(0x12112b); }
+        { let w8 = m.fmul(rg[0], rg[4]); let w12 = m.fsub(rg[9], rg[12]); rg[8] = w8; rg[12] = w12; m.tick(0x12112e); }
+        { let w9 = m.fmul(rg[0], rg[5]); let w13 = m.fsub(rg[10], rg[13]); rg[9] = w9; rg[13] = w13; m.tick(0x121130); }
+        { let w10 = m.fmul(rg[0], rg[6]); let w7 = m.fadd(rg[8], rg[12]); rg[10] = w10; rg[7] = w7; m.tick(0x121132); }
+        { let w9 = m.fadd(rg[9], rg[13]); let (sa0, sv0) = (m.i[2], rg[7]); let d_i2 = m.modimm(2, 0x2u32); rg[9] = w9; m.wr2(sa0, sv0); m.i[2] = d_i2; m.tick(0x121134); }
+        { let w12 = m.fmul(rg[2], rg[7]); rg[12] = w12; m.tick(0x121137); }
+        { let w13 = m.fmul(rg[3], rg[7]); let w0 = m.ld(m.i[2]); let d_i2 = m.modimm(2, 0x0u32); rg[13] = w13; rg[0] = w0; m.i[2] = d_i2; m.tick(0x121139); }
+        { let w8 = m.fmul(rg[0], rg[4]); let w12 = m.fsub(rg[9], rg[12]); rg[8] = w8; rg[12] = w12; m.tick(0x12113c); }
+        { let w9 = m.fmul(rg[0], rg[5]); let w13 = m.fsub(rg[10], rg[13]); rg[9] = w9; rg[13] = w13; m.tick(0x12113e); }
+        { let w10 = m.fmul(rg[0], rg[6]); let w7 = m.fadd(rg[8], rg[12]); rg[10] = w10; rg[7] = w7; m.tick(0x121140); }
+        { let w9 = m.fadd(rg[9], rg[13]); let (sa0, sv0) = (m.i[2], rg[7]); let d_i2 = m.modimm(2, 0xfffffffau32); rg[9] = w9; m.wr2(sa0, sv0); m.i[2] = d_i2; m.tick(0x121142); }
+        { let w12 = m.fmul(rg[2], rg[7]); rg[12] = w12; m.tick(0x121145); }
+        { let w13 = m.fmul(rg[3], rg[7]); rg[13] = w13; m.tick(0x121147); }
+        { let w12 = m.fsub(rg[9], rg[12]); rg[12] = w12; m.tick(0x121149); }
+        { let w13 = m.fsub(rg[10], rg[13]); let (sa0, sv0) = (m.i[4], rg[12]); let d_i4 = m.modimm(4, 0x2u32); rg[13] = w13; m.wr2(sa0, sv0); m.i[4] = d_i4; m.tick(0x12114b); }
+        { let (sa0, sv0) = (m.i[4], rg[13]); let d_i4 = m.modimm(4, 0x2u32); m.wr2(sa0, sv0); m.i[4] = d_i4; m.tick(0x12114e); }
+        { let w0 = m.ld(m.i[2]); let w4 = m.ldb(m.i[9]); let d_i2 = m.modi(2, 0); let d_i9 = m.modi(9, 9); rg[0] = w0; rg[4] = w4; m.i[2] = d_i2; m.i[9] = d_i9; m.tick(0x121150); }
+        { let w8 = m.fmul(rg[0], rg[4]); let w5 = m.ldb(m.i[9]); let d_i9 = m.modi(9, 9); rg[8] = w8; rg[5] = w5; m.i[9] = d_i9; m.tick(0x121152); }
+        { let w9 = m.fmul(rg[0], rg[5]); let w12 = m.ld(m.i[4]); let w6 = m.ldb(m.i[9]); let d_i4 = m.modi(4, 2); let d_i9 = m.modi(9, 9); rg[9] = w9; rg[12] = w12; rg[6] = w6; m.i[4] = d_i4; m.i[9] = d_i9; m.tick(0x121155); }
+        { let w10 = m.fmul(rg[0], rg[6]); let w7 = m.fadd(rg[8], rg[12]); let w13 = m.ld(m.i[4]); let d_i4 = m.modimm(4, 0xfffffffeu32); rg[10] = w10; rg[7] = w7; rg[13] = w13; m.i[4] = d_i4; m.tick(0x121158); }
+        { let w9 = m.fadd(rg[9], rg[13]); let w2 = m.ldb(m.i[9]); let (sa0, sv0) = (m.i[2], rg[7]); let d_i2 = m.modi(2, 2); let d_i9 = m.modi(9, 9); rg[9] = w9; rg[2] = w2; m.wr2(sa0, sv0); m.i[2] = d_i2; m.i[9] = d_i9; m.tick(0x12115b); }
+        { let w12 = m.fmul(rg[2], rg[7]); let w3 = m.ldb(m.i[9]); let d_i9 = m.modimm(9, 0xfffffffcu32); rg[12] = w12; rg[3] = w3; m.i[9] = d_i9; m.tick(0x12115e); }
+        { let w13 = m.fmul(rg[3], rg[7]); let w0 = m.ld(m.i[2]); let d_i2 = m.modimm(2, 0x0u32); rg[13] = w13; rg[0] = w0; m.i[2] = d_i2; m.tick(0x121161); }
+        { let w8 = m.fmul(rg[0], rg[4]); let w12 = m.fsub(rg[9], rg[12]); rg[8] = w8; rg[12] = w12; m.tick(0x121164); }
+        { let w9 = m.fmul(rg[0], rg[5]); let w13 = m.fsub(rg[10], rg[13]); rg[9] = w9; rg[13] = w13; m.tick(0x121166); }
+        { let w10 = m.fmul(rg[0], rg[6]); let w7 = m.fadd(rg[8], rg[12]); rg[10] = w10; rg[7] = w7; m.tick(0x121168); }
+        { let w9 = m.fadd(rg[9], rg[13]); let (sa0, sv0) = (m.i[2], rg[7]); let d_i2 = m.modimm(2, 0x2u32); rg[9] = w9; m.wr2(sa0, sv0); m.i[2] = d_i2; m.tick(0x12116a); }
+        { let w12 = m.fmul(rg[2], rg[7]); rg[12] = w12; m.tick(0x12116d); }
+        { let w13 = m.fmul(rg[3], rg[7]); let w0 = m.ld(m.i[2]); let d_i2 = m.modimm(2, 0x0u32); rg[13] = w13; rg[0] = w0; m.i[2] = d_i2; m.tick(0x12116f); }
+        { let w8 = m.fmul(rg[0], rg[4]); let w12 = m.fsub(rg[9], rg[12]); rg[8] = w8; rg[12] = w12; m.tick(0x121172); }
+        { let w9 = m.fmul(rg[0], rg[5]); let w13 = m.fsub(rg[10], rg[13]); rg[9] = w9; rg[13] = w13; m.tick(0x121174); }
+        { let w10 = m.fmul(rg[0], rg[6]); let w7 = m.fadd(rg[8], rg[12]); rg[10] = w10; rg[7] = w7; m.tick(0x121176); }
+        { let w9 = m.fadd(rg[9], rg[13]); let (sa0, sv0) = (m.i[2], rg[7]); let d_i2 = m.modimm(2, 0x2u32); rg[9] = w9; m.wr2(sa0, sv0); m.i[2] = d_i2; m.tick(0x121178); }
+        { let w12 = m.fmul(rg[2], rg[7]); rg[12] = w12; m.tick(0x12117b); }
+        { let w13 = m.fmul(rg[3], rg[7]); let w0 = m.ld(m.i[2]); let d_i2 = m.modimm(2, 0x0u32); rg[13] = w13; rg[0] = w0; m.i[2] = d_i2; m.tick(0x12117d); }
+        { let w8 = m.fmul(rg[0], rg[4]); let w12 = m.fsub(rg[9], rg[12]); rg[8] = w8; rg[12] = w12; m.tick(0x121180); }
+        { let w9 = m.fmul(rg[0], rg[5]); let w13 = m.fsub(rg[10], rg[13]); rg[9] = w9; rg[13] = w13; m.tick(0x121182); }
+        { let w10 = m.fmul(rg[0], rg[6]); let w7 = m.fadd(rg[8], rg[12]); rg[10] = w10; rg[7] = w7; m.tick(0x121184); }
+        { let w9 = m.fadd(rg[9], rg[13]); let (sa0, sv0) = (m.i[2], rg[7]); let d_i2 = m.modimm(2, 0xfffffffau32); rg[9] = w9; m.wr2(sa0, sv0); m.i[2] = d_i2; m.tick(0x121186); }
+        { let w12 = m.fmul(rg[2], rg[7]); rg[12] = w12; m.tick(0x121189); }
+        { let w13 = m.fmul(rg[3], rg[7]); rg[13] = w13; m.tick(0x12118b); }
+        { let w12 = m.fsub(rg[9], rg[12]); rg[12] = w12; m.tick(0x12118d); }
+        { let w13 = m.fsub(rg[10], rg[13]); let (sa0, sv0) = (m.i[4], rg[12]); let d_i4 = m.modimm(4, 0x2u32); rg[13] = w13; m.wr2(sa0, sv0); m.i[4] = d_i4; m.tick(0x12118f); }
+        { let (sa0, sv0) = (m.i[4], rg[13]); let d_i4 = m.modimm(4, 0x2u32); m.wr2(sa0, sv0); m.i[4] = d_i4; m.tick(0x121192); }
+        { let w4 = m.ldb(m.a(1, -28)); rg[4] = w4; m.tick(0x121194); }
+        { let w0 = m.ld(m.a(0, 0)); rg[0] = w0; m.tick(0x121196); }
+        { let w0 = m.fmul(rg[0], rg[4]); let w1 = m.ld(m.a(0, 2)); rg[0] = w0; rg[1] = w1; m.tick(0x121198); }
+        { let w1 = m.fmul(rg[1], rg[4]); let w2 = m.ld(m.a(0, 4)); rg[1] = w1; rg[2] = w2; m.tick(0x12119b); }
+        { let w2 = m.fmul(rg[2], rg[4]); let w3 = m.ld(m.a(0, 6)); rg[2] = w2; rg[3] = w3; m.tick(0x12119e); }
+        { let w3 = m.fmul(rg[3], rg[4]); let w4 = m.ld(m.a(2, 0)); rg[3] = w3; rg[4] = w4; m.tick(0x1211a1); }
+        { let w0 = m.fadd(rg[0], rg[4]); let w5 = m.ld(m.a(2, 2)); rg[0] = w0; rg[5] = w5; m.tick(0x1211a4); }
+        { let w1 = m.fadd(rg[1], rg[5]); let w6 = m.ld(m.a(2, 4)); rg[1] = w1; rg[6] = w6; m.tick(0x1211a7); }
+        { let w2 = m.fadd(rg[2], rg[6]); let w7 = m.ld(m.a(2, 6)); rg[2] = w2; rg[7] = w7; m.tick(0x1211aa); }
+        { let w3 = m.fadd(rg[3], rg[7]); rg[3] = w3; m.tick(0x1211ad); }
+        { let w4 = m.ldb(m.a(1, 42)); rg[4] = w4; m.tick(0x1211ae); }
+        { let w5 = m.ldb(m.a(1, 43)); rg[5] = w5; m.tick(0x1211b0); }
+        { let wx5 = rg[4][1]; let wy4 = rg[5][0]; rg[5][0] = wx5; rg[4][1] = wy4; m.tick(0x1211b2); }
+        { let w0 = m.fmul(rg[0], rg[5]); rg[0] = w0; m.tick(0x1211b4); }
+        { let w1 = m.fmul(rg[1], rg[5]); rg[1] = w1; m.tick(0x1211b5); }
+        { let w2 = m.fmul(rg[2], rg[5]); let (sa0, sv0) = (m.a(0, 0), rg[0]); rg[2] = w2; m.wr2(sa0, sv0); m.tick(0x1211b6); }
+        { let w3 = m.fmul(rg[3], rg[5]); let (sa0, sv0) = (m.a(0, 2), rg[1]); rg[3] = w3; m.wr2(sa0, sv0); m.tick(0x1211b9); }
+        { let (sa0, sv0) = (m.a(0, 4), rg[2]); m.wr2(sa0, sv0); m.tick(0x1211bc); }
+        { let (sa0, sv0) = (m.a(0, 6), rg[3]); m.wr2(sa0, sv0); m.tick(0x1211be); }
         {  m.tick(0x1211c0); }
+        m.rg = rg;
     }
 }
 

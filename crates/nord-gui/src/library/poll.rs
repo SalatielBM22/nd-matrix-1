@@ -125,9 +125,12 @@ impl BackupLibraryState {
                             panel.piano_a_active = true;
                             audio.send_command(AudioCommand::SetLayerActive(2, true));
                         }
-                    } else if !from_program {
-                        panel.piano_b_active = true;
-                        audio.send_command(AudioCommand::SetLayerActive(3, true));
+                    } else {
+                        panel.loaded_piano_b_name = Some(sound_name.clone());
+                        if !from_program {
+                            panel.piano_b_active = true;
+                            audio.send_command(AudioCommand::SetLayerActive(3, true));
+                        }
                     }
                     let slot_lbl = if slot_b { "Piano B" } else { "Piano A" };
                     self.error_message = None;
@@ -196,13 +199,17 @@ impl BackupLibraryState {
                                 audio.send_command(AudioCommand::SetSynthLevel(0.80));
                             }
                         }
-                    } else if !from_program {
-                        if layer_idx == 1 {
-                            panel.synth_b_active = true;
-                            audio.send_command(AudioCommand::SetLayerActive(5, true));
-                        } else {
-                            panel.synth_c_active = true;
-                            audio.send_command(AudioCommand::SetLayerActive(6, true));
+                    } else {
+                        panel.loaded_sample_bc_names[(layer_idx - 1).min(1)] =
+                            Some(sound_name.clone());
+                        if !from_program {
+                            if layer_idx == 1 {
+                                panel.synth_b_active = true;
+                                audio.send_command(AudioCommand::SetLayerActive(5, true));
+                            } else {
+                                panel.synth_c_active = true;
+                                audio.send_command(AudioCommand::SetLayerActive(6, true));
+                            }
                         }
                     }
                     let slot_lbl = ["Synth A", "Synth B", "Synth C"][layer_idx.min(2)];
@@ -387,6 +394,34 @@ mod tests {
         ));
         lib.poll_results(&mut panel, &audio);
         assert_eq!(panel.piano_cat, PianoCategory::Clav);
+    }
+
+    #[test]
+    fn each_layer_keeps_its_own_sound_name() {
+        let mut lib = BackupLibraryState::new();
+        let (audio, _rx) = AudioHandle::new();
+        let mut panel = Stage4PanelState::default();
+        let _ = lib.result_tx.send(piano_outcome("a.npno", false, None));
+        lib.poll_results(&mut panel, &audio);
+        panel.loaded_piano_name = Some("Grand".into());
+        let _ = lib.result_tx.send(piano_outcome("b.npno", true, None));
+        for layer_idx in [1, 2] {
+            let ticket = lib.next_sample_ticket(layer_idx);
+            let _ = lib.result_tx.send(LibraryLoadOutcome::SynthSample {
+                key: format!("s{layer_idx}"),
+                layer_idx,
+                sound: styled_sound(),
+                from_program: false,
+                ticket,
+                apply_preset: false,
+            });
+        }
+        lib.poll_results(&mut panel, &audio);
+        assert_eq!(panel.piano_name(0), Some("Grand"), "B leaves A alone");
+        assert_eq!(panel.piano_name(1), Some("x"));
+        assert_eq!(panel.sample_name(0), None);
+        assert_eq!(panel.sample_name(1), Some("S"));
+        assert_eq!(panel.sample_name(2), Some("S"));
     }
 
     fn styled_sound() -> Arc<nord_core::synth::SynthSampleSound> {
