@@ -78,3 +78,31 @@ Compare per layer: peak and rms (dB), onset delay, release tail, with the same s
 - Local session: section 4, with the program's own sample (not the stand-in) and piano layers bound. Tracked in OQ75 and bean `ns4-sbc1`.
 - Update 2026-12-21 (D400): the LLE side was run for the 41 `sample_bc` programs with the stand-in sample and a per-program boot log, 41 of 41 compare ([lle-sy-layers-census](lle-sy-layers-census.md)). The rows of s1 and s2 that had no reproducible check (`VERIFIED (code read)`) were retagged ASSUMED, or cite the test or the `grep` that backs them. The own-sample level (s4) is still open.
 - If the offset differs between layers, add a per-layer constant behind an opt-in flag and decide with the owner (new D entry).
+
+## 5. Own-sample run: the LLE does not give B or C their own level (2026-12-22)
+
+- **Checked:** 2026-12-22, OS v1.66 images, factory backup `RevK v1.66`, release `lle_engine_run` with `NS4_LLE_SY_LAYERS=1` and a boot log captured per variant (`tools/arm_bulk_tables.py capture --eeprom`), 60,000 ticks (level law check: 6,000).
+- **Method:** one Sample layer of a factory program (settings and FX rack) moved to slot A, B or C; every other organ, piano and synth layer disabled; the program's own `.nsmp4` passed as `--sample`. The variant generator was a local script and is not committed, so every row here is EMPIRICAL.
+
+| Settings taken from | Host level, B variant minus A variant | Level of the layer left in slot A (A variant, B variant) | `40 log10` of their ratio |
+|---|---|---|---|
+| Acoustic Guitar, layer A | +2.98 dB | 0.843, 1.0 | +2.97 dB |
+| Pillow Fight, layer B | -3.98 dB | 1.0, 0.795 | -3.98 dB |
+| Pillow Fight, layer C | -0.34 dB | 0.811, 0.795 | -0.35 dB |
+| Glass Pad, layer B | -3.03 dB | 0.591, 0.496 | -3.04 dB |
+| Bell Strings, layer C | +5.41 dB | 0.732, 1.0 | +5.42 dB |
+
+| Finding | Evidence | Tag |
+|---|---|---|
+| In a single-layer B or C variant the voice does not use SY frame words 2..5: the host output is the same with the layer routes on and off | Acoustic Guitar B and C variants and Pillow Fight B variant | EMPIRICAL |
+| Its level follows the fader of the disabled layer A, not its own | B minus A variant is one constant gain (residual under -116 dB) equal to the table above; setting only the disabled layer A to level 0.3 changes a B or C variant by -20.96 dB (`(0.3)^2` = -20.92 dB) | EMPIRICAL |
+| The ARM writes each layer's `(v / 127)^2` to that layer's own word | FX core 1 boot log: `DM(0xC28D1/2)` layer A, `DM(0xC28E0/1)` layer B, `DM(0xC28EF/F0)` layer C; disabled layers hold 1.0 or their own level | EMPIRICAL |
+| The harness port offsets agree with the FX1 input stage | listing `0x121394..0x121694` of `FX/core1_sram.bin` (`tools/sharc_visa.py`, byte offsets `0x242728..0x242D28`): offsets `+0x00`, `+0x08`, `+0x10` of the block are summed into `DM(0xC0458)`, `DM(0xC0460)`, `DM(0xC0468)` | EMPIRICAL (read once) |
+| Programs with layers B and C beside an enabled layer A do reach words 2..5 | Pillow Fight unedited: silent with the routes off, -48 dBFS rms with them on | EMPIRICAL |
+| An edited variant with layers A and B both enabled gave no usable voice | Acoustic Guitar, A at level 0.3 plus B or C: silent with the routes off; with them on, -59 to -62 dBFS peak, uncorrelated with the single-layer voice | EMPIRICAL, cause unknown |
+
+Native minus LLE over the held note in the A variants, with each program's own sample: -9.4, -11.1, +3.0, -0.4, 0.0 dB (table order). The waveform correlation of `tools/compare_core_lle.py` is 0.94, 0.44, 0.16, 0.00 and 0.56 (same order), so these are not level parity figures.
+
+**Conclusion.** Section 4's pass criterion (same offset on A, B and C) cannot be tested with single-layer variants: the LLE level of B or C is layer A's. Whether the frame word of a lone B or C voice is a harness effect (the stand-in bind) or what the firmware does is not decided. No native change.
+
+**Next.** Find who sets the voice record word `rec+0x33` for a lone layer B or C voice (ARM side, or `nord-lle` `sample_bind.rs`), and check the same word on a program with A disabled and B on as stored by the hardware.
