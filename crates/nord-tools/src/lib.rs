@@ -9,6 +9,7 @@ pub mod fx_cases;
 pub mod fx_defaults_census;
 pub mod fx_defaults_cmp;
 pub mod fx_parity;
+pub mod fx_usage_census;
 pub mod keybed_link;
 pub mod leslie_probe;
 pub mod native_events;
