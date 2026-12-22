@@ -1,8 +1,9 @@
 //! Block processing of the engine: a frame range is rendered in three stages, and the middle one
 //! is seven independent jobs (issue #691; `docs/specs/effects-and-routing.md`, "Block render").
+//! The first stage is itself independent jobs (`generate/`).
 //!
-//! 1. **Generate** (`Stage4Engine::generate_frame`): control work and the seven layers, one frame
-//!    after the other (Organ B reads Organ A's wheels of the same frame).
+//! 1. **Generate** (`Stage4Engine::run_generate_stage`): per layer control work and the layers,
+//!    each over the whole range (Organ A and B together: B reads A's wheels of the same frame).
 //! 2. **FX** ([`FxJob`]): each layer's rack over the whole range. A job borrows one rack, its
 //!    signal column and its wet share column and nothing else, so jobs may run in any order.
 //! 3. **Mix** (`Stage4Engine::mix_frame`): faders, routing, rotary bus, shared reverb, master.
@@ -153,12 +154,7 @@ impl Stage4Engine {
 
     /// One pass of the three stages over `out`, at most [`BLOCK_MAX`] frames.
     pub(super) fn render_chunk(&mut self, out: &mut [[f32; 4]]) {
-        for f in 0..out.len() {
-            let raw = self.generate_frame();
-            for (column, x) in self.block.layers.iter_mut().zip(raw) {
-                column[f] = x;
-            }
-        }
+        self.run_generate_stage(out.len());
         self.run_fx_stage(out.len());
         let ctrl = self.render_controllers();
         for (f, y) in out.iter_mut().enumerate() {
@@ -221,12 +217,7 @@ mod tests {
             let mut e = busy();
             let mut out = Vec::new();
             for _ in 0..8 {
-                for f in 0..BLOCK_MAX {
-                    let raw = e.generate_frame();
-                    for (column, x) in e.block.layers.iter_mut().zip(raw) {
-                        column[f] = x;
-                    }
-                }
+                e.run_generate_stage(BLOCK_MAX);
                 let mut jobs: Vec<_> = e.fx_jobs(BLOCK_MAX).collect();
                 if reverse {
                     jobs.reverse();

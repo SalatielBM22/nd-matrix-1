@@ -54,6 +54,35 @@ impl Default for OrganTrigger {
 }
 
 impl OrganTrigger {
+    /// Advances the trigger delays by one sample and starts the notes that reached their trigger.
+    pub(super) fn tick(&mut self, organ_a: &mut OrganLayer, organ_b: &mut OrganLayer) {
+        if self.active == 0 {
+            return;
+        }
+        for i in 0..PENDING {
+            let p = &mut self.pending[i];
+            if p.left == 0 {
+                continue;
+            }
+            p.left -= 1;
+            if p.left == 0 {
+                let fire = *p;
+                self.active -= 1;
+                if fire.layer == LayerId::OrganA as u8 {
+                    organ_a.note_on_with_gain(fire.note, fire.gain);
+                } else {
+                    organ_b.note_on_with_gain(fire.note, fire.gain);
+                }
+            }
+        }
+    }
+
+    /// Note-ons waiting for their trigger.
+    #[cfg(test)]
+    pub(super) fn waiting(&self) -> u8 {
+        self.active
+    }
+
     /// Drops every waiting note-on.
     pub(super) fn clear(&mut self) {
         self.pending = [Pending::default(); PENDING];
@@ -105,29 +134,6 @@ impl Stage4Engine {
                 true
             }
             None => false,
-        }
-    }
-
-    /// Advances the trigger delays by one sample and starts the notes that reached their trigger.
-    pub(super) fn tick_organ_trigger(&mut self) {
-        if self.organ_trigger.active == 0 {
-            return;
-        }
-        for i in 0..PENDING {
-            let p = &mut self.organ_trigger.pending[i];
-            if p.left == 0 {
-                continue;
-            }
-            p.left -= 1;
-            if p.left == 0 {
-                let fire = *p;
-                self.organ_trigger.active -= 1;
-                if fire.layer == LayerId::OrganA as u8 {
-                    self.organ_a.note_on_with_gain(fire.note, fire.gain);
-                } else {
-                    self.organ_b.note_on_with_gain(fire.note, fire.gain);
-                }
-            }
         }
     }
 }
