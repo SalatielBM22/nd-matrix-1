@@ -175,21 +175,6 @@ mod tests {
     }
 
     #[test]
-    fn default_words_equal_the_committed_table() {
-        for ty in 49..=53u8 {
-            let got = fm_table_for(ty, 0, 0x80000).unwrap();
-            let want = super::super::fm_table(ty).unwrap();
-            let worst = got
-                .iter()
-                .zip(want.iter())
-                .map(|(a, b)| ulps(*a, *b))
-                .max()
-                .unwrap();
-            assert!(worst <= 1, "type {ty}: {worst} ulp");
-        }
-    }
-
-    #[test]
     fn other_types_have_no_table() {
         assert!(fm_table_for(48, 0, 0x80000).is_none());
         assert!(fm_table_for(54, 0, 0x80000).is_none());

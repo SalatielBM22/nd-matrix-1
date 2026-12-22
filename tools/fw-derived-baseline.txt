@@ -20,17 +20,13 @@ crates/nord-core/src/fx/tables.rs
 crates/nord-core/src/synth/fw_filter_tables.rs
 crates/nord-core/src/synth/fw_ladder_tables.rs
 crates/nord-core/src/synth/fw_stage3_tables.rs
-docs/research/arm-chan-tables.csv
-docs/research/arm-param-table.csv
 docs/research/data/fx-mod2-tables.csv
 docs/research/data/fx-type-words.csv
-docs/research/data/oled-strings-vs-firmware.csv
 docs/research/data/synth-env-rate-table.csv
 docs/research/data/synth-env-rates-settled.csv
 docs/research/data/synth-filter-t3-tables.csv
 docs/research/data/synth-filter-table-d.csv
 docs/research/data/synth-filter-tables.csv
-docs/research/data/synth-fm-tables.csv
 docs/research/data/synth-knob-laws.csv
 docs/research/data/synth-ladder-coef-table.csv
 docs/research/data/synth-ladder-shaper-table.csv

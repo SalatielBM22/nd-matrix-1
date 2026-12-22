@@ -41,17 +41,17 @@ Repository holds only our own work; firmware data is read from the user OS updat
 - [ ] `crates/nord-core/src/synth/fw_filter_tables.rs`
 - [ ] `crates/nord-core/src/synth/fw_ladder_tables.rs`
 - [ ] `crates/nord-core/src/synth/fw_stage3_tables.rs`
-- [ ] `docs/research/arm-chan-tables.csv`
-- [ ] `docs/research/arm-param-table.csv`
+- [x] `docs/research/arm-chan-tables.csv`
+- [x] `docs/research/arm-param-table.csv`
 - [ ] `docs/research/data/fx-mod2-tables.csv`
 - [ ] `docs/research/data/fx-type-words.csv`
-- [ ] `docs/research/data/oled-strings-vs-firmware.csv`
+- [x] `docs/research/data/oled-strings-vs-firmware.csv`
 - [ ] `docs/research/data/synth-env-rate-table.csv`
 - [ ] `docs/research/data/synth-env-rates-settled.csv`
 - [ ] `docs/research/data/synth-filter-t3-tables.csv`
 - [ ] `docs/research/data/synth-filter-table-d.csv`
 - [ ] `docs/research/data/synth-filter-tables.csv`
-- [ ] `docs/research/data/synth-fm-tables.csv`
+- [x] `docs/research/data/synth-fm-tables.csv`
 - [ ] `docs/research/data/synth-knob-laws.csv`
 - [ ] `docs/research/data/synth-ladder-coef-table.csv`
 - [ ] `docs/research/data/synth-ladder-shaper-table.csv`
@@ -67,3 +67,4 @@ History rewrite (owner decision). The ratchet itself (bean `ns4-r4tq`, done).
 **Summary of Changes**
 - 2026-11-23, first migration (Farfisa processor): new `crates/nord-core/src/dsp_image/` (five-image chain finder, loader stream reader), `organ/farfisa_fw/image.rs` and `rows.rs` (rows decoded with the `nord-sharc` VISA decoder), 48 word install delta `farfisa-fw-install-delta.csv`; removed `farfisa-fw-image.csv`, `farfisa_fw/prog_proc.rs`, `b3_bass_fw/native_farfisa.rs`; D128 update, inventory, organ spec 3.1.8. Remaining: Bass, Vox / tonewheel bank, Synth, FX and ARM tables.
 - 2026-11-24, second migration (B3 Bass chain): `organ/b3_bass_fw/image.rs` builds the generator `0x121BBE` and processor `0x122296` rows and the DM image from the user's OS update file (shared `organ/sharc_rows/`, `dsp_image/dm_text.rs`, `dsp_image/cache.rs`); the straight line code is deleted, so the compiled in place program runs (0.78 s of CPU per second of audio, was 0.38 to 0.52 s; audio hash unchanged); without the file the stage is not built (`b3_bass_firmware_loaded()`), `--b3-bass-processor on` prints the fallback. Removed `prog_gen.rs`, `prog_proc.rs`, `native_bass_gen.rs`, `native_bass_proc.rs`, `native_gen.rs`, `bass-fw-image.csv`; baseline shrunk by 5 class B paths plus `native_gen.rs`. Only OS v1.66 (`.exe`, `.dmg`) passes the guard. Remaining class B: `vox_image.rs`, `firmware_bank.rs`; then class C.
+- 2026-12-22, files with no runtime reader: removed `arm-chan-tables.csv`, `arm-param-table.csv`, `oled-strings-vs-firmware.csv` (tool output, rebuilt under `target/`) and `synth-fm-tables.csv` (`fm_table` is now the ported generator, bit exact). `render_hash` unchanged. The other groups change a default sound without the update file and wait for the owner's decision.
