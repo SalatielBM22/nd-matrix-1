@@ -42,6 +42,9 @@ pub struct Args {
     /// `--fx-reverb off|0..=11`: opt-in effect install (`nord_lle::fx_effect`, D455), default
     /// none.
     pub fx: Option<FxEffect>,
+    /// `--fx-routing firmware`: opt-in wiring from the images' DMA descriptors
+    /// (`nord_lle::fw_route`, D480), default the assumed `default_routes`.
+    pub fw_routing: bool,
 }
 
 fn parse_event(kind: &str, v: &str) -> Result<(u64, LleEvent), String> {
@@ -138,6 +141,7 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
         arm_peeks: Vec::new(),
         input: InputMode::default(),
         fx: None,
+        fw_routing: false,
     };
     let mut it = args.iter();
     while let Some(k) = it.next() {
@@ -155,6 +159,11 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
             "--fx-reverb" => {
                 a.fx = Some(FxEffect::parse(&val()?).map_err(|e| format!("--fx-reverb {e}"))?)
             }
+            "--fx-routing" => match val()?.as_str() {
+                "firmware" => a.fw_routing = true,
+                "assumed" => a.fw_routing = false,
+                v => return Err(format!("--fx-routing {v:?}: expected firmware or assumed")),
+            },
             "--tick-budget" => a.budget = Some(val()?.parse()?),
             "--delivery" => a.delivery = true,
             "--trace-smp-voice" => a.trace_smp_voice = true,
@@ -231,6 +240,15 @@ mod tests {
         assert!(parse(&v(&["--dir", "d", "--fx-reverb", "99"])).is_err());
         assert!(parse(&v(&["--dir", "d", "--no-arm", "--fx-reverb", "3"])).is_err());
         assert!(parse(&v(&["--dir", "d", "--sample", "s", "--fx-reverb", "3"])).is_err());
+    }
+
+    #[test]
+    fn the_firmware_routing_is_off_unless_asked() {
+        let v = |s: &[&str]| s.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        assert!(!parse(&v(&["--dir", "d"])).unwrap().fw_routing);
+        let on = parse(&v(&["--dir", "d", "--fx-routing", "firmware"])).unwrap();
+        assert!(on.fw_routing);
+        assert!(parse(&v(&["--dir", "d", "--fx-routing", "x"])).is_err());
     }
 
     #[test]

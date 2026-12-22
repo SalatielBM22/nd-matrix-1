@@ -7,6 +7,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 | # | Date | Decision | Status |
 |---|---|---|---|
 | [D455](#d455-lle_engine_run---fx-reverb-runs-a-firmware-installed-reverb-in-fx-core1-as-an-opt-in-with-a-dry-reference) | 2026-12-21 | `lle_engine_run --fx-reverb off\|0..=11` runs the firmware's reverb in FX Core1 of the unified engine; organ tail +10.6 dB (type 3) over the dry reference; default unchanged | proposed (renumber on merge) |
+| [D480](#d480-the-lle-engine-can-route-the-tone-chips-into-the-fx-cores-as-the-dma-descriptors-say-opt-in) | 2026-12-22 | `lle_engine_run --fx-routing firmware` wires PNO core 2 and the ORG cores into both FX cores from the images' DMA descriptors; default unchanged (proposed, renumber on merge) |
 | [D432](#d432-per-boundary-gap-lines-are-opt-in-until-measured-on-real-frames) | 2026-12-21 | One Theil-Sen line per white-key boundary; synthetic test only | proposed (renumber on merge) |
 | [D431](#d431-no-audio-x-video-combination-variant-is-adopted) | 2026-12-21 | None beats the shipped rule held out (3 folds, n = 58) | proposed (renumber on merge) |
 | [D430](#d430-key-detector-changes-are-judged-leave-one-window-out) | 2026-12-21 | Choose on the other windows, score on the held-out one | proposed (renumber on merge) |
@@ -4130,3 +4131,13 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** The `off` run makes dry against wet differ by the edit alone. Leaving the organ units (PNO core 1) and FX Core2 units out keeps the tone chip bit-equal to dry.
 - **Alternatives:** Make it the engine default (rejected: the pump schedule is ASSUMED and the routing is not the hardware's); read the golden harness variables in `LleEngine` (rejected: several variables and no dry reference); edit all 12 units (rejected: also changes the tone chip).
 - **Impact:** `crates/nord-lle/src/{fx_effect.rs,fx_unit_edit.rs,fx_install_at.rs}`, `crates/nord-lle/tests/fx_effect.rs`, `lle_engine_run`, [lle-engine](specs/lle-engine.md), [ROADMAP](ROADMAP.md), `.beans/ns4-lle4`.
+
+### D480. The LLE engine can route the tone chips into the FX cores as the DMA descriptors say (opt-in)
+
+- **Status:** proposed (renumber on merge; D480 to D484 reserved for this task; the owner has not decided). Default off, default digests unchanged.
+- **Decided by:** Gate 2a task (`ns4-lle4`).
+- **Context:** `load::default_routes` is ASSUMED (all sources into one FX core 1 block, `fx1 -> fx2` into a transmit buffer), so the LLE could not serve as an oracle for the FX input. The images hold the descriptors.
+- **Decision:** `nord_lle::fw_route` and `lle_engine_run --fx-routing firmware` (default `assumed`). Buffers, word order and the split over the two FX cores come from the descriptors; the pairing of transmitter and block and the timing are stated as ASSUMED. SMP keeps its serial port route; SY is not routed. Numbers: [lle-fx-routing](research/lle-fx-routing.md).
+- **Why:** Descriptor wiring puts the PNO core 2 audio and clock words exactly on the ungated input and clock pair that the FX listing reads. Organ and synth programs that were silent now reach the host.
+- **Alternatives:** Make it the default (rejected: digests and pins would move, samples would go silent); keep `sy -> fx1` next to the descriptor wiring (rejected: it writes into a block that belongs to another transmitter and no evidence gives SY a receiver); copy through the frame bus (rejected: it carries stereo frames, not 80-word blocks).
+- **Impact:** `crates/nord-lle/src/fw_route/`, `BusNode::{detach_input, port_frames}` in `crates/nord-sharc/src/runner/audio_bus*.rs`, `lle_engine_run`, [lle-engine](specs/lle-engine.md), [ROADMAP](ROADMAP.md), OQ84, `.beans/ns4-lle4`.

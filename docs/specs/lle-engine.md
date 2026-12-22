@@ -286,3 +286,19 @@ Opt-in `lle_engine_run` options, off by default, see [lle-synth-voice-path](../r
 | anything else | `pno-key` | 12,000 | |
 
 The rule is `lle_census_routing.scenario_for` (unit tests in `tools/tests/test_lle_census_routing.py`), not a list. Status of a row: `compared` when the lane chip (`smp` or `sy`) or the host is audible and a band comparison exists, `lle_silent`, `no_npno` (piano layer A does not resolve to a backup `.npno`), `audible_no_compare`. Result and the cause table: [lle-smp-census](../research/lle-smp-census.md) (93 piano and 28 sample-A programs all compare; piano native minus LLE at the lane median +7.3 dB, presence and relative only). The SMP bus is a stand-in and the piano bound is layer A only (17 programs have a layer B piano). Open: the synth key handler sends no key word `DM(0xC1DCC + slot)` for the analog layer of Ghost Melody and Memory Glitch (OQ83).
+
+## Firmware routing of the tone chips into the FX cores (D480, opt-in)
+
+`lle_engine_run --fx-routing firmware` (`nord_lle::fw_route`, `LleEngine::set_fw_routing`) replaces `load::default_routes` for the FX input. Default `assumed`: unchanged digests.
+
+| Item | Rule | Status |
+|---|---|---|
+| Plan | Parsed from `{PNO,ORG,FX}/core1_l2.bin`: three 2D transmit sets, three split receive rings | VERIFIED |
+| Delivery | Before an FX core 1 pass, each source's newest transmit half goes to the receive half FX core 1 reads; even wire words to core 1, odd to core 2 | split VERIFIED, timing ASSUMED |
+| Blocks | ORG core 1 `+0x00`, ORG core 2 `+0x28`, PNO core 2 `+0x50` | PNO EMPIRICAL, ORG ASSUMED |
+| PNO core 1 | `0x0A2xxxxx` window writes go to PNO core 2 after its pass | VERIFIED path |
+| FX core 2 | 8 output words to FX core 1 at the same strip offset | ASSUMED timing |
+| Host | FX core 1 only; SMP serial port unchanged; SY not routed | |
+
+It is refused together with core aliases and strip transmits. `BusNode::detach_input` stops a core node taking main input frames; `port_frames` keeps its auxiliary ports fed. Findings and limits (samples silent, FX core 2 and ORG inputs zero in every run, the signal enters an ungated input and gets no program reverb): [lle-fx-routing](../research/lle-fx-routing.md).
+

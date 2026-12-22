@@ -15,7 +15,9 @@
 //!                [--no-dsp-ready] [--trace-smp-voice]
 //!                [--sample FILE.nsmp4 [--sample-bind-after TICK]]
 //!                [--dsp-message TICK:PATH:COMM:WORD:VALUE]...
-//!                [--fx-reverb off|0..=11]
+//!                [--fx-reverb off|0..=11] [--fx-routing assumed|firmware]
+//!   --fx-routing  opt-in (D480): `firmware` wires the tone chips to the FX cores as the images'
+//!            SPORT DMA descriptors do; default `assumed`
 //!   --fx-reverb  opt-in (D455): serve the FX pool sizes and run the stage pumps; a type also
 //!            selects that program reverb (v1.66 images; `off` is the dry reference)
 //!   DIR      image directory, layout in `nord_lle::load` (arm/, PNO/, ORG/, SY/, SMP/, FX/)
@@ -137,7 +139,12 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
         "DSP booted in {:.2}s: {names:?}",
         t.elapsed().as_secs_f64()
     );
-    let routes = default_routes(&chips);
+    let (routes, fw_plan) = if a.fw_routing {
+        let plan = nord_lle::fw_route::plan_for(&a.dir, &images)?;
+        (nord_lle::fw_route::routes(&names)?, Some(plan))
+    } else {
+        (default_routes(&chips), None)
+    };
     let arm: Box<dyn ArmHost> = match (&images.arm, a.no_arm) {
         (Some(im), false) => {
             let t = Instant::now();
@@ -217,6 +224,10 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
         e.attach_handles(h)?;
     }
     e.set_tiers(tiers)?;
+    let fw_levels = match fw_plan {
+        Some(plan) => Some(e.set_fw_routing(plan)?),
+        None => None,
+    };
     if let Some(note) = a.tier.ignored_note(a.no_arm) {
         let _ = writeln!(out, "{note}");
     }
@@ -391,6 +402,9 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
                 e.msg_log_dropped, e.msg_log_cap
             );
         }
+    }
+    if let Some(l) = &fw_levels {
+        out.push_str(&nord_lle::fw_route::report(l));
     }
     let tier_report = e.tier_report();
     let _ = write!(out, "{}", tiers::report_text(&tier_report));

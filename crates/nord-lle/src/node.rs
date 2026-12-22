@@ -234,6 +234,20 @@ impl BusNode for TierNode {
         }
     }
 
+    fn port_frames(&self) -> usize {
+        match &self.body {
+            Body::Pass(n) => n.port_frames(),
+            Body::Other(n) => n.port_frames(),
+        }
+    }
+
+    fn detach_input(&mut self) -> bool {
+        match &mut self.body {
+            Body::Pass(n) => n.detach_input(),
+            Body::Other(n) => n.detach_input(),
+        }
+    }
+
     fn set_voice_tap(&mut self, on: bool) -> bool {
         match &mut self.body {
             Body::Pass(n) => n.set_voice_tap(on),

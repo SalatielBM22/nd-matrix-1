@@ -144,6 +144,8 @@ pub struct CoreNode {
     next_msg: usize,
     /// The synth voice tap (`audio_bus_voice`), off by default.
     voice: Option<VoiceTap>,
+    /// The main input block is left to someone else (`BusNode::detach_input`).
+    detached: bool,
 }
 
 impl CoreNode {
@@ -157,12 +159,21 @@ impl CoreNode {
             pass: 0,
             next_msg: 0,
             voice: None,
+            detached: false,
         }
     }
 }
 
 impl BusNode for CoreNode {
     fn in_frames(&self) -> usize {
+        if self.detached {
+            0
+        } else {
+            self.port_frames()
+        }
+    }
+
+    fn port_frames(&self) -> usize {
         self.input.map_or(0, |(_, n)| n)
     }
 
@@ -172,6 +183,11 @@ impl BusNode for CoreNode {
 
     fn core_mut(&mut self) -> Option<&mut Core> {
         Some(&mut self.job.core)
+    }
+
+    fn detach_input(&mut self) -> bool {
+        self.detached = true;
+        true
     }
 
     fn set_voice_tap(&mut self, on: bool) -> bool {
@@ -192,7 +208,7 @@ impl BusNode for CoreNode {
         self.job
             .before_pass(p, &mut self.next_msg)
             .map_err(|e| format!("{}: {e}", self.job.name))?;
-        if let Some((base, _)) = self.input {
+        if let Some((base, _)) = self.input.filter(|_| !self.detached) {
             write_frames(&mut self.job.core, base, input);
             for off in env_dup_offsets() {
                 write_frames(&mut self.job.core, base + off, input);
@@ -388,6 +404,26 @@ mod tests {
                 0,
             ]
         );
+    }
+
+    #[test]
+    fn a_detached_input_keeps_its_port_frames_but_takes_no_main_frames() {
+        let mut n = CoreNode::new(
+            job("fx", 0xB_00E1),
+            Some((0xB_0300, 4)),
+            OutTap::Lane { set: 0, pair: 0 },
+            1,
+        );
+        assert_eq!((n.in_frames(), n.port_frames()), (4, 4));
+        assert!(n.detach_input());
+        assert_eq!((n.in_frames(), n.port_frames()), (0, 4));
+        n.core_mut().unwrap().dm_write(0xB_0300, 7).unwrap();
+        let frames = [[0.1, -0.1]; 4];
+        n.run_pass_with_ports(&frames, &[(SMP_FX_PORT, &frames)])
+            .unwrap();
+        let core = n.core_mut().unwrap();
+        assert_eq!(core.dm_read(0xB_0300), Ok(7), "main input not written");
+        assert_eq!(core.dm_read(0xC_0234), Ok(0.1f32.to_bits()));
     }
 
     #[test]
