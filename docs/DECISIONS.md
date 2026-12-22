@@ -10,6 +10,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 | [D442](#d442-the-plugin-reset-swaps-in-a-spare-engine-instead-of-building-one) | 2026-12-21 | The plugin `reset()` swaps in a spare engine built off the audio thread; 18 to 29 ms and 194 allocations become 0.08 ms and none | proposed |
 | [D441](#d441-real-time-callers-of-the-engine-run-with-flush-to-zero) | 2026-12-21 | Real-time callers of the engine run with flush-to-zero; the standalone release tail drops from 16.9 to 0.83 ms per 128-frame block | proposed |
 | [D476](#d476-the-wavetable-bank-is-built-from-shared-sine-rows) | 2026-12-22 | Build the wavetable bank from shared sine rows: same bits, first engine 88 ms to 20 ms | proposed (renumber on merge) |
+| [D477](#d477-organ-lookup-tables-are-built-once-per-process-and-shared) | 2026-12-22 | B3 wheel, tonewheel x and Vox blep tables are shared: warm construction 15 ms to 11 ms | proposed (renumber on merge) |
 | [D450](#d450-dyn-comp-as-on-the-lle-is-an-opt-in-the-layer-level-law-needs-no-change) | 2026-12-21 | Dyn Comp as on the LLE (no effect) is the opt-in `--firmware-piano-dyn-comp`; layer level and piano velocity laws match the LLE by slope; no default change | accepted (renumber on merge) |
 | [D445](#d445-lle_golden-gets-an-opt-in-ns4_lle_master_clock-the-six-silent-arpeggiator-programs-sound-the-boot-log-replay-steps-them-at-120-bpm) | 2026-12-21 | Opt-in Master Clock return in the golden path: 6 of 6 silent arp programs sound; with the replayed boot log they step at 120 BPM, with the real recall at the native step | proposed (renumber on merge) |
 | [D461](#d461-the-remaining-arm-side-assumptions-are-ranked-by-a-one-value-sensitivity-run-no-default-changes) | 2026-12-21 | Remaining ARM-side `ASSUMED` values ranked by a one-value sensitivity run; `tick_step`, `PAD`, `SPIBUF` and a forced `r5 = 1` at `spi_count_check` move the lane (removing that stub does not); no default changes | accepted (renumber on merge) |
@@ -4308,6 +4309,16 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Alternatives:** make it the default (rejected, D22 and the gap above); remove the native compressor (rejected); correct the +8 to +10 dB offset (rejected: slopes cannot see it and the LLE receiver scales are ASSUMED).
 - **Impact:** default renders unchanged (`render_hash` identical to `main`). One CLI flag.
 - **Decided by:** agent, within the task's opt-in rule.
+
+### D477. Organ lookup tables are built once per process and shared
+
+- **Status:** proposed 2026-12-22 (renumber on merge). Output bit-identical.
+- **Decided by:** performance task (#691, #654).
+- **Context:** Every `OrganLayer::new` (three per engine: two layers and the rotary bus) built the same tables again: 91 B3 wheel tables of 129 points from 12 harmonics each, the 4096-point tonewheel x table and the Vox band-limited step table. They depend on no sample rate and no setting. The wheel tables alone were about a quarter of the instructions of a warm `Stage4Engine::new`.
+- **Decision:** Keep one copy of each per process in a `OnceLock<Arc<..>>` (`shared_wheel_tables`, `shared_x_table`, `shared_blep_table`), filled by the first constructor. The banks hold an `Arc`.
+- **Why:** Read-only data. The audio path reads through the same single pointer as with `Box`; it neither builds nor locks. Warm construction: about 15 ms to 11 ms, 186 to 177 allocations, 13.86 to 13.66 MB at 48 kHz.
+- **Alternatives:** `const` tables (rejected: they need `cos`, `sin`, `powf`); generated source files (rejected: `libm` differs between platforms, and derived dumps are not committed, D128).
+- **Impact:** `organ/{b3_wheels,firmware_bank,vox_shaper,vox_bank}.rs`, [organ-engine](specs/organ-engine.md).
 
 ### D476. The wavetable bank is built from shared sine rows
 
