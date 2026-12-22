@@ -167,6 +167,25 @@ mod tests {
         assert_eq!(b3_render(None), plain);
     }
 
+    #[test]
+    fn applying_the_options_again_keeps_the_installed_table() {
+        let mut e = crate::engine::Stage4Engine::new(48_000.0);
+        let table = Arc::new(B3KeyTaper::new(&[200; KEYS * FOOTAGES]));
+        for o in [&mut e.organ_a, &mut e.organ_b] {
+            o.b3_weights.set_taper(Some(table.clone()));
+        }
+        // a second `on` must not go back to the environment and the cache (audio thread)
+        crate::render_opts_organ_click::apply_b3_key_weights(&mut e, Some(true));
+        for o in [&e.organ_a, &e.organ_b] {
+            assert!(o
+                .b3_weights
+                .taper()
+                .is_some_and(|t| Arc::ptr_eq(&t, &table)));
+        }
+        crate::render_opts_organ_click::apply_b3_key_weights(&mut e, Some(false));
+        assert!(!e.organ_a.b3_key_weights_loaded() && !e.organ_b.b3_key_weights_loaded());
+    }
+
     /// Runs only where the unpacked image is present (local, never committed).
     #[test]
     fn the_image_table_reproduces_the_captured_weights() {

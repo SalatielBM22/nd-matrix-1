@@ -30,11 +30,13 @@ pub fn apply_b3_wheel_law(engine: &mut Stage4Engine, on: Option<bool>) {
     }
 }
 
-/// Applies `--b3-key-weights` to both organ layers, like [`apply_b3_wheel_law`].
+/// Applies `--b3-key-weights` to both organ layers (`None` leaves the engine untouched). A layer
+/// already in the asked state is left alone: the standalone applies its options again on the audio
+/// thread, and the setter reads the environment and locks the table cache.
 pub fn apply_b3_key_weights(engine: &mut Stage4Engine, on: Option<bool>) {
     let Some(on) = on else { return };
     for organ in [&mut engine.organ_a, &mut engine.organ_b] {
-        if on || organ.b3_key_weights_loaded() {
+        if on != organ.b3_key_weights_loaded() {
             organ.set_b3_key_weights(on);
         }
     }
