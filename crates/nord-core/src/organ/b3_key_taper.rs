@@ -105,6 +105,12 @@ pub fn firmware_status() -> Result<bool, String> {
     from_env().map(|t| t.is_some())
 }
 
+/// [`firmware_status`] for the file `path` names (the `NS4_WAVE_TABLES` text the caller was
+/// given), whatever the process environment holds.
+pub fn firmware_status_of(path: Option<&str>) -> Result<bool, String> {
+    CACHE.get(path, B3KeyTaper::from_file).map(|t| t.is_some())
+}
+
 impl OrganLayer {
     /// Switches the firmware key taper on the B3 weight path (`--b3-key-weights`; a new layer has
     /// it off, the shared firmware options turn it on when `NS4_WAVE_TABLES` is readable, D1158).
@@ -165,6 +171,13 @@ mod tests {
         let flat = B3KeyTaper::new(&[200; KEYS * FOOTAGES]);
         assert_ne!(b3_render(Some(flat)), plain);
         assert_eq!(b3_render(None), plain);
+    }
+
+    #[test]
+    fn the_status_of_a_path_ignores_the_process_environment() {
+        assert_eq!(firmware_status_of(None), Ok(false));
+        assert_eq!(firmware_status_of(Some("  ")), Ok(false));
+        assert!(firmware_status_of(Some("no-such-os-update-file")).is_err());
     }
 
     #[test]

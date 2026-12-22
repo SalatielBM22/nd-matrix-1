@@ -974,7 +974,12 @@ impl FirmwareOptions {
             o.b3_key_weights = crate::render_opts_organ_click::default_b3_key_weights(
                 has("--legacy-all"),
                 wave_tables_env,
-                || matches!(crate::organ::b3_key_weights_status(), Ok(true)),
+                || {
+                    matches!(
+                        crate::organ::b3_key_weights_status_of(wave_tables_env),
+                        Ok(true)
+                    )
+                },
             );
         }
         if let Some(v) = value("--b3-wheel-law") {
