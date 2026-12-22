@@ -181,13 +181,13 @@ The classic panel renderer for this section was removed (6556cf61). The Modern U
 
 | Stage | Work | Order |
 |---|---|---|
-| generate | clock, controllers, morph, the seven layers, organ swell | frame by frame (Organ B reads Organ A's wheels of the same frame) |
+| generate | one `GenJob` per layer (`engine/generate/`): controllers, morph, the layer; organ A and B in one job with the trigger delay and swell. Then Master Clock and triple pedal age, with the KB Sync resets the synth jobs recorded | any order of jobs; frame by frame inside a job (Organ B reads Organ A's wheels of the same frame) |
 | FX | one `FxJob` per layer rack: `apply_morph`, `process_frame_with_bpm`, `wet_share` per frame | any order of jobs: a job borrows one rack and its two columns, and is `Send` |
 | mix | faders, routing, rotary bus, shared reverb, volume, master bus | frame by frame |
 
 Invariant: the output is the frame by frame render bit for bit for every block length. It holds because morph controllers, tempo, routing and rack settings change only between render calls (MIDI and program loads), so a host that splits its buffer at an event's frame keeps the event sample accurate. No allocation or lock: the columns are allocated with the engine.
 
-With a worker pool (`NS4_FX_WORKERS`) the FX jobs run on several cores ([fx-worker-pool](fx-worker-pool.md)).
+With a worker pool (`NS4_FX_WORKERS`) the generate jobs and then the FX jobs run on several cores, one fork/join per stage ([fx-worker-pool](fx-worker-pool.md)).
 
 ## 3. Master Bus: Global Compressor & Reconstruction Stage
 
