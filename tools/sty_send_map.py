@@ -3,8 +3,8 @@
 
 `sty_apply_map.py` shows where the apply routine puts each field in the synth layer's parameter
 block. The block is split into groups, and each group object holds a reader function at `+4`. The
-harness key press does not run them, so this tool calls each one with the block address, collects
-the host-to-DSP messages, then changes one parsed field at a time and lists the DSP words that differ.
+harness key press does not run them, so this tool calls each one with the block address and
+collects the messages. It then changes one parsed field at a time and lists the words that differ.
 
     uv run --with unicorn --with capstone python tools/sty_send_map.py \\
         target/fw_unpacked/bank0_CODE.bin target/fw_unpacked/bank0_SRAM.bin \\
