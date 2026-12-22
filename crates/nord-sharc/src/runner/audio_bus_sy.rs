@@ -15,6 +15,9 @@ use crate::core::Core;
 pub const SY_LAYER_B_PORT: u32 = 1;
 /// Auxiliary output port carrying SY frame words 4..5 (synth layer C, `sample-sy-slots.md`).
 pub const SY_LAYER_C_PORT: u32 = 2;
+/// Auxiliary output port carrying the SMP's whole transmit units of the last pass, 10 word pairs
+/// per interrupt (empty unless [`BusNode::set_unit_port`] is on).
+pub const SMP_UNIT_PORT: u32 = 3;
 
 /// An SY1SY2 or SMP chip on the bus.
 pub struct SyNode {
@@ -27,6 +30,7 @@ pub struct SyNode {
     pub pass: u32,
     next_msg: usize,
     layer_ports: [Vec<Frame>; 2],
+    unit_port: Vec<Frame>,
 }
 
 impl SyNode {
@@ -41,6 +45,7 @@ impl SyNode {
             pass: 0,
             next_msg: 0,
             layer_ports: [Vec::new(), Vec::new()],
+            unit_port: Vec::new(),
         }
     }
 }
@@ -136,6 +141,13 @@ impl BusNode for SyNode {
                 );
             }
         }
+        self.unit_port.clear();
+        self.unit_port.extend(
+            self.model
+                .unit_pairs()
+                .iter()
+                .map(|f| [f32::from_bits(f[0]), f32::from_bits(f[1])]),
+        );
         Ok(self
             .model
             .frames()
@@ -153,8 +165,14 @@ impl BusNode for SyNode {
         match port {
             SY_LAYER_B_PORT => &self.layer_ports[0],
             SY_LAYER_C_PORT => &self.layer_ports[1],
+            SMP_UNIT_PORT => &self.unit_port,
             _ => &[],
         }
+    }
+
+    fn set_unit_port(&mut self, on: bool) -> bool {
+        self.model.tap_units = on;
+        true
     }
 
     fn set_layer_ports(&mut self, on: bool) -> bool {
@@ -294,6 +312,20 @@ mod tests {
             0x1234,
             "no identity table"
         );
+    }
+
+    #[test]
+    fn an_smp_node_exposes_its_whole_units_only_when_opted_in() {
+        let mut core = core_with_rti_vectors();
+        core.dm_write(0xB_2000 + 13, 0.5f32.to_bits()).unwrap();
+        let mut n = SyNode::new("smp", core, SyModel::smp(2).unpaced(), vec![], 1);
+        n.run_pass(&[]).unwrap();
+        assert!(n.port_output(SMP_UNIT_PORT).is_empty());
+        assert!(n.set_unit_port(true));
+        n.run_pass(&[]).unwrap();
+        let u = n.port_output(SMP_UNIT_PORT);
+        assert_eq!(u.len(), 20, "two interrupts, 10 pairs each");
+        assert_eq!((u[6], u[16]), ([0.0, 0.5], [0.0, 0.5]));
     }
 
     #[test]

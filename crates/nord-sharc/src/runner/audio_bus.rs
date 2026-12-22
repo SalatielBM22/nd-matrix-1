@@ -108,6 +108,11 @@ pub trait BusNode {
     fn port_output(&self, _port: u32) -> &[Frame] {
         &[]
     }
+    /// Opts an SMP node in or out of recording its whole transmit units on
+    /// `audio_bus_sy::SMP_UNIT_PORT`.
+    fn set_unit_port(&mut self, _on: bool) -> bool {
+        false
+    }
     /// Opts an SY node in or out of recording per-layer output ports (words 2..3 and 4..5).
     fn set_layer_ports(&mut self, _on: bool) -> bool {
         false
