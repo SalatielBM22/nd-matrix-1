@@ -1,4 +1,5 @@
-//! Opt-in firmware wheel law of the B3 drawbar weights: tonewheel leakage (Tonewheel Mode) and
+//! Firmware wheel law of the B3 drawbar weights (on by default wherever `NS4_WAVE_TABLES` names
+//! an OS update file, D1152; `render_opts_organ_click::default_b3_wheel_law`): tonewheel leakage (Tonewheel Mode) and
 //! the Click Level curve. Spec: `docs/specs/organ-engine.md` section 3.4.1. Research:
 //! `docs/research/organ-bleed-click.md`, decision D500.
 //!
@@ -160,8 +161,15 @@ pub fn firmware_status() -> Result<bool, String> {
     from_env().map(|l| l.is_some())
 }
 
+/// [`firmware_status`] for the file `path` names (the `NS4_WAVE_TABLES` text the caller was
+/// given), whatever the process environment holds.
+pub fn firmware_status_of(path: Option<&str>) -> Result<bool, String> {
+    CACHE.get(path, B3WheelLaw::from_file).map(|t| t.is_some())
+}
+
 impl OrganLayer {
-    /// Switches the firmware wheel law on the B3 weight path (`--b3-wheel-law`, default off). The
+    /// Switches the firmware wheel law on the B3 weight path (`--b3-wheel-law`; a new layer has it
+    /// off, the shared firmware options turn it on when `NS4_WAVE_TABLES` is readable, D1152). The
     /// mode and the click curve follow [`super::OrganGlobals`]. Without an OS update file the
     /// layer keeps its default weights (D22). Setup-time call (reads the file).
     pub fn set_b3_wheel_law(&mut self, on: bool) {
@@ -330,6 +338,29 @@ mod tests {
         };
         assert_ne!(run(1.0, false), run(0.0, false), "default keeps the bleed");
         assert_eq!(run(1.0, true), run(0.0, true));
+    }
+
+    #[test]
+    fn the_status_of_a_path_ignores_the_process_environment() {
+        assert_eq!(firmware_status_of(None), Ok(false));
+        assert_eq!(firmware_status_of(Some("  ")), Ok(false));
+        assert!(firmware_status_of(Some("no-such-os-update-file")).is_err());
+    }
+
+    #[test]
+    fn applying_the_options_again_keeps_the_installed_tables() {
+        let mut e = crate::engine::Stage4Engine::new(48_000.0);
+        let law = Arc::new(synthetic());
+        for o in [&mut e.organ_a, &mut e.organ_b] {
+            o.set_b3_wheel_law_tables(Some(law.clone()));
+        }
+        // a second `on` must not go back to the environment and the cache (audio thread)
+        crate::render_opts_organ_click::apply_b3_wheel_law(&mut e, Some(true));
+        for o in [&e.organ_a, &e.organ_b] {
+            assert!(o.b3_weights.law().is_some_and(|l| Arc::ptr_eq(&l, &law)));
+        }
+        crate::render_opts_organ_click::apply_b3_wheel_law(&mut e, Some(false));
+        assert!(!e.organ_a.b3_wheel_law_loaded() && !e.organ_b.b3_wheel_law_loaded());
     }
 
     #[test]

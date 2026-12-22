@@ -36,5 +36,5 @@ Synth, organ, sample and piano sources.
 
 ## Summary of Changes
 - Same-input harness `fx_same_input` and `tools/lle_fx_same_input.py`: 95 of 156 programs within limits before the drive fix.
-- Clean drive input scale 0.5 (D1198), on by default (D1208, owner); 96 of 156.
+- Clean drive input scale 0.5 (D1198), on by default (D1208, owner); 95 of 156 with D1152 also in.
 - Open: `Twin` / `JC` voicings (`ns4-4p0s`), `Time Warp Saw` mod 2.

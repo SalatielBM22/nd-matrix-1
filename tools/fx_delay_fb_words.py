@@ -129,8 +129,9 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - needs the 
     def apply(unit: int, name: str, v: int) -> None:
         p = params["Edt_Effects_" + name]
         word = v << 16 if name in q16 else fc.cell_word(p, v)
-        during, later, _ = cap.apply_value(emu, units[unit].address, p.edit_id, word, 400_000)
-        last.update({m.dm_word: m.word2 for m in during + later})
+        result = cap.apply_value(emu, units[unit].address, p.edit_id, word, 400_000)
+        messages = cap.checked_messages(result, f"unit {unit} {name}")
+        last.update({m.dm_word: m.word2 for m in messages})
 
     def fresh(unit: int) -> None:
         ast.restore(emu, blob)

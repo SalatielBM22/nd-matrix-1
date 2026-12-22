@@ -21,15 +21,17 @@ This removes the source differences. It does not remove the oracle's limits: the
 
 ## 2. Default chain
 
+Run on `main` with the delay feedback filter on by default (D1152).
+
 | Engine | Programs | Within limits | Level dB | Colour dB | Tail dB | Width dB |
 |---|---:|---:|---:|---:|---:|---:|
-| all | 156 | 96 | 0.0 | 2.0 | -0.3 | -0.3 |
-| organ | 23 | 16 | 0.1 | 1.6 | 0.0 | -0.2 |
+| all | 156 | 95 | 0.0 | 2.0 | -0.3 | -0.3 |
+| organ | 23 | 16 | 0.1 | 1.6 | -0.3 | -0.2 |
 | sample | 22 | 17 | 0.0 | 0.9 | -0.6 | -0.4 |
-| piano | 62 | 30 | -0.9 | 3.3 | -0.3 | -0.2 |
+| piano | 62 | 29 | -0.9 | 3.5 | -0.3 | -0.2 |
 | synth | 49 | 33 | -0.1 | 1.7 | -0.1 | -0.9 |
 
-Median gaps. Most programs match; the large ones are listed below. With the `tanh` drive of before D1208: 95 within limits.
+Median gaps. Most programs match; the large ones are listed below. With the `tanh` drive of before D1208: 94 within limits.
 
 ## 3. Which unit
 
@@ -46,6 +48,8 @@ Each outlier of the `tanh` drive chain rendered with one effect kind at a time (
 | Time Warp Saw | mod 2 | level -5.7 | open |
 
 ## 4. Switches, against the `tanh` drive chain
+
+Measured before D1152 made `delay_fb_filter` a default.
 
 | Switch | Programs changed | Better | Worse |
 |---|---:|---:|---:|
@@ -70,7 +74,7 @@ Better or worse: the summed excess over the limits moves by more than 0.1.
 | Dramatic Opening | +3.0 | -3.0 | +0.3 |
 | Time Warp Saw | -11.3 | -15.4 | -15.4 (mod 2 and others) |
 
-Level gap, dB. D1198 takes 0.5.
+Level gap, dB, measured before D1152. D1198 takes 0.5.
 
 ## Implications
 

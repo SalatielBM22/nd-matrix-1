@@ -6,7 +6,7 @@
 
 ## 1. The words of a delay unit
 
-Context of a synth unit (`c[0]` = DM `0xC1D0A`) and a piano unit (`0xC1DDC`), image values with the ARM's boot writes over them:
+Context of a synth unit (`c[0]` = DM `0xC1D0A`, FX DSP), a piano unit (`0xC1DDC`, FX DSP) and an organ unit (`0xB289A`, piano DSP core 1), image values with the ARM's boot writes over them. All three hold the same words:
 
 | Words | Value | Effect |
 |---|---|---|
@@ -15,7 +15,7 @@ Context of a synth unit (`c[0]` = DM `0xC1D0A`) and a piano unit (`0xC1DDC`), im
 | `c[0xB]` meter decay, `c[0xE]` ratio smoothing | `0x3F7FF2E4` (image) | used below |
 | `c[0x24]`, `c[0x25]` ratio clamps | 1.5, 0.25 (ARM) | used below |
 
-VERIFIED: `boot_log.jsonl`, FX core 1 writes to both rows; image words with `sharc-fx --dump`.
+VERIFIED: `boot_log.jsonl`, the ARM's ratio clamp writes; image words read from the flat SRAM image of each DSP (`tools/ns4_dsp_ldr.py --sram`, word `address * 4`).
 
 ## 2. The level ratio
 
@@ -43,8 +43,9 @@ Chain run, 48 kHz, filter Low-pass, `kDlyFbkAmt` 0.8, a 50 ms 1.5 kHz burst; ene
 ## 4. Still not the whole routine
 
 - **ASSUMED:** the two frame call of `0x1206B0` for every unit (synth units run `0x1208AF`, two blocks per call); the engine sample scale is the bus scale.
+- The words are per call, so their time in seconds follows the unit: synth units run at the DSP frame rate `F`, piano and organ units at `F/2` ([fx-delay-feedback-words](fx-delay-feedback-words.md)). The meters fall to 1/e in 0.23 s on a synth unit and 0.46 s on a piano or organ unit. The first version of this stage used `F` for every unit.
 - **Feedback effects** (`kDlyFbFxType`): the ARM installs a second stage record after the delay (`0x123798` / `0x1238EB` Chorus, the Mod 2 routines; `0x1243EF` Ensemble; `0x124562` Vibe; `0x123A3E` Flam; `0x123C0F` or `0x123ABE` Space). Both records name the same input buffer (`0xC0458` on synth unit 0). Read as a plain series chain, that would put the effect on the dry signal too, so how the DSP's stage walker routes it has to be decoded before any of them is ported. Not ported.
-- The organ unit's variant `0x1208D9` reads other time words; the stage above is unit independent.
+- The organ unit's variant `0x1208D9` reads other time words; ASSUMED: its level stage is the one above.
 
 ## Implications
 

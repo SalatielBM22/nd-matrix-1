@@ -1,8 +1,9 @@
 //! Block processing of the engine: a frame range is rendered in three stages, and the middle one
 //! is seven independent jobs (issue #691; `docs/specs/effects-and-routing.md`, "Block render").
+//! The first stage is itself independent jobs (`generate/`).
 //!
-//! 1. **Generate** (`Stage4Engine::generate_frame`): control work and the seven layers, one frame
-//!    after the other (Organ B reads Organ A's wheels of the same frame).
+//! 1. **Generate** (`Stage4Engine::run_generate_stage`): per layer control work and the layers,
+//!    each over the whole range (Organ A and B together: B reads A's wheels of the same frame).
 //! 2. **FX** ([`FxJob`]): each layer's rack over the whole range. A job borrows one rack, its
 //!    signal column and its wet share column and nothing else, so jobs may run in any order.
 //! 3. **Mix** (`Stage4Engine::mix_frame`): faders, routing, rotary bus, shared reverb, master.
@@ -12,9 +13,9 @@
 //! program loads), so a caller that splits its buffer at an event's frame keeps the event sample
 //! accurate. Allocation free; the columns are allocated with the engine.
 //!
-//! With an [`FxPool`] set ([`Stage4Engine::set_fx_pool`]) the jobs of a range run on several
-//! cores; a job only borrows its own rack and columns, so the output does not change
-//! (`docs/specs/fx-worker-pool.md`).
+//! With an [`FxPool`] set ([`Stage4Engine::set_fx_pool`]) the jobs of the first and of the second
+//! stage run on several cores, one fork/join per stage; a job only borrows its own layers or rack
+//! and columns, so the output does not change (`docs/specs/fx-worker-pool.md`).
 
 use super::*;
 use crate::fx_pool::FxPool;
@@ -23,10 +24,10 @@ use std::sync::Arc;
 /// Longest range one pass of the three stages covers; longer buffers are split.
 pub const BLOCK_MAX: usize = 64;
 /// Shorter ranges (a host splitting at MIDI events) run their jobs on the calling thread: waking
-/// the workers would cost about as much as it saves.
-/// ASSUMED: one rack takes about 2 us per frame, so 32 frames are some 60 us of work per job
-/// against a wake-up of some 10 us. Only affects timing, never the output.
-const MIN_PARALLEL_FRAMES: usize = 32;
+/// the workers would cost about as much as it saves. The generate and the FX stage share it.
+/// ASSUMED: one rack or one synth layer takes about 2 us per frame, so 32 frames are some 60 us of
+/// work per job against a wake-up of some 10 us. Only affects timing, never the output.
+pub(super) const MIN_PARALLEL_FRAMES: usize = 32;
 
 /// The seven layer signal columns (layer output in, rack output after the FX stage) and the wet
 /// share of each rack per frame.
@@ -77,14 +78,14 @@ fn run_slot(job: &mut Option<FxJob<'_>>) {
 }
 
 impl Stage4Engine {
-    /// Runs the FX jobs of the block renderers on `pool`, or on the calling thread again with
+    /// Runs the layer and FX jobs of the block renderers on `pool`, or on the calling thread again with
     /// `None`. Call it off the audio thread: dropping the last owner of a pool joins its threads.
     /// The output does not change either way.
     pub fn set_fx_pool(&mut self, pool: Option<Arc<FxPool>>) {
         self.fx_pool = pool;
     }
 
-    /// Worker threads the FX jobs run on besides the caller; `0` without a pool.
+    /// Worker threads the jobs run on besides the caller; `0` without a pool.
     pub fn fx_workers(&self) -> usize {
         self.fx_pool.as_ref().map_or(0, |p| p.workers())
     }
@@ -153,12 +154,7 @@ impl Stage4Engine {
 
     /// One pass of the three stages over `out`, at most [`BLOCK_MAX`] frames.
     pub(super) fn render_chunk(&mut self, out: &mut [[f32; 4]]) {
-        for f in 0..out.len() {
-            let raw = self.generate_frame();
-            for (column, x) in self.block.layers.iter_mut().zip(raw) {
-                column[f] = x;
-            }
-        }
+        self.run_generate_stage(out.len());
         self.run_fx_stage(out.len());
         let ctrl = self.render_controllers();
         for (f, y) in out.iter_mut().enumerate() {
@@ -241,12 +237,7 @@ mod tests {
             let mut e = busy();
             let mut out = Vec::new();
             for _ in 0..8 {
-                for f in 0..BLOCK_MAX {
-                    let raw = e.generate_frame();
-                    for (column, x) in e.block.layers.iter_mut().zip(raw) {
-                        column[f] = x;
-                    }
-                }
+                e.run_generate_stage(BLOCK_MAX);
                 let mut jobs: Vec<_> = e.fx_jobs(BLOCK_MAX).collect();
                 if reverse {
                     jobs.reverse();

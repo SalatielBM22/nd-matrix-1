@@ -3,24 +3,17 @@
 use super::*;
 use crate::synth_types::VibratoMode;
 
-impl Stage4Engine {
-    /// Copies the wheel or aftertouch position to the `vibrato_ctrl` of every Synth layer whose
-    /// vibrato mode listens to it. Pedal mode keeps its own writer (`pedal_assign.rs`). Allocation
-    /// free.
-    ///
-    /// ASSUMED: depth is linear in the controller position `v / 127` (full depth at the top, the
-    /// same depth `VibMode ON` plays); no hardware capture of the wheel to depth map exists. A
-    /// recording of the wheel at 0, 64 and 127 with `VibMode WHL` would confirm it.
-    pub(super) fn sync_vibrato_controllers(&mut self) {
-        let wheel = self.morph_controllers.mod_wheel;
-        let pressure = self.morph_controllers.aftertouch;
-        for synth in [&mut self.synth_a, &mut self.synth_b, &mut self.synth_c] {
-            match synth.vibrato_mode {
-                VibratoMode::Wheel => synth.vibrato_ctrl = wheel,
-                VibratoMode::Aftertouch => synth.vibrato_ctrl = pressure,
-                _ => {}
-            }
-        }
+/// Copies the wheel or aftertouch position to the `vibrato_ctrl` of a Synth layer whose vibrato
+/// mode listens to it. Pedal mode keeps its own writer (`pedal_assign.rs`). Allocation free.
+///
+/// ASSUMED: depth is linear in the controller position `v / 127` (full depth at the top, the same
+/// depth `VibMode ON` plays); no hardware capture of the wheel to depth map exists. A recording of
+/// the wheel at 0, 64 and 127 with `VibMode WHL` would confirm it.
+pub(super) fn follow_controller(synth: &mut SynthLayer, wheel: f32, pressure: f32) {
+    match synth.vibrato_mode {
+        VibratoMode::Wheel => synth.vibrato_ctrl = wheel,
+        VibratoMode::Aftertouch => synth.vibrato_ctrl = pressure,
+        _ => {}
     }
 }
 

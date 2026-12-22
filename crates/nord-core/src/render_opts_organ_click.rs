@@ -20,12 +20,25 @@ pub fn apply_organ_key_click(engine: &mut Stage4Engine, on: Option<bool>) {
     }
 }
 
-/// Applies `--b3-wheel-law` to both organ layers (`None` leaves the engine untouched). Unchanged
-/// layers are not touched: switching on reads the OS update file.
+/// The `--b3-wheel-law` value when no flag is given (D1152): on when `NS4_WAVE_TABLES` (`env`)
+/// names an OS update file the law can be read from, unset otherwise. `--legacy-all` keeps the
+/// native weights. `loadable` reads the file, so it is asked only when the variable is set.
+pub(crate) fn default_b3_wheel_law(
+    legacy_all: bool,
+    env: Option<&str>,
+    loadable: impl FnOnce() -> bool,
+) -> Option<bool> {
+    let named = env.is_some_and(|v| !v.trim().is_empty());
+    (!legacy_all && named && loadable()).then_some(true)
+}
+
+/// Applies `--b3-wheel-law` to both organ layers (`None` leaves the engine untouched). A layer
+/// already in the asked state is left alone: the standalone applies its options again on the audio
+/// thread, and the setter reads the environment and locks the table cache.
 pub fn apply_b3_wheel_law(engine: &mut Stage4Engine, on: Option<bool>) {
     let Some(on) = on else { return };
     for organ in [&mut engine.organ_a, &mut engine.organ_b] {
-        if on || organ.b3_wheel_law_loaded() {
+        if on != organ.b3_wheel_law_loaded() {
             organ.set_b3_wheel_law(on);
         }
     }
@@ -87,7 +100,38 @@ mod tests {
     }
 
     #[test]
-    fn the_wheel_law_is_off_by_default_and_parses() {
+    fn the_wheel_law_defaults_on_only_with_a_readable_update_file() {
+        assert_eq!(
+            default_b3_wheel_law(false, Some("os.zip"), || true),
+            Some(true)
+        );
+        assert_eq!(default_b3_wheel_law(false, Some("os.zip"), || false), None);
+        assert_eq!(default_b3_wheel_law(true, Some("os.zip"), || true), None);
+        for env in [None, Some(""), Some("  ")] {
+            assert_eq!(
+                default_b3_wheel_law(false, env, || panic!("not asked")),
+                None
+            );
+        }
+        // an explicit flag beats the default
+        let off = FirmwareOptions::from_args_with_env(&args(&["--b3-wheel-law", "off"]), None);
+        assert_eq!(off.unwrap().b3_wheel_law, Some(false));
+    }
+
+    #[test]
+    fn a_readable_update_file_turns_the_wheel_law_on_by_default() {
+        // Needs the OS update file, like the other file-gated tests here.
+        let Ok(path) = std::env::var("NS4_WAVE_TABLES") else {
+            return;
+        };
+        let parse = |a: &[&str]| FirmwareOptions::from_args_with_env(&args(a), Some(&path));
+        assert_eq!(parse(&[]).unwrap().b3_wheel_law, Some(true));
+        let off = parse(&["--b3-wheel-law", "off"]).unwrap();
+        assert_eq!(off.b3_wheel_law, Some(false));
+    }
+
+    #[test]
+    fn the_wheel_law_is_unset_without_an_update_file_and_parses() {
         assert_eq!(FirmwareOptions::default().b3_wheel_law, None);
         let o = FirmwareOptions::from_args(&args(&["--b3-wheel-law", "off"])).unwrap();
         assert_eq!(o.b3_wheel_law, Some(false));

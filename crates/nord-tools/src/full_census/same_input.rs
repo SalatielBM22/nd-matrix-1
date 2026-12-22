@@ -12,15 +12,16 @@ const ORGAN: u8 = 0b11;
 /// Frames of silence each engine renders before the signal (**ASSUMED**: a second at 48 kHz).
 const SETTLE_FRAMES: usize = 48_000;
 
-/// The changes to the default `FirmwareFx` this harness can apply: each off-by-default switch by
-/// field name, and `no_clean_drive` for the `tanh` drive of before D1208.
+/// The changes to the default `FirmwareFx` this harness can apply: the off-by-default switches of
+/// `docs/research/fx-same-input.md` s4 by field name, and `no_clean_drive` (the `tanh` drive of
+/// before D1208) and `no_delay_fb_filter` (before D1152) to take a default away.
 pub const FX_SWITCHES: [&str; 13] = [
     "mod1_unit_calls",
     "compressor_first",
     "pump_clock_law",
     "compressor_response",
     "chorus_ext40",
-    "delay_fb_filter",
+    "no_delay_fb_filter",
     "delay_line",
     "delay_ping_pong",
     "delay_swing",
@@ -40,7 +41,10 @@ pub fn fx_with(names: &str) -> Result<FirmwareFx, String> {
             "pump_clock_law" => &mut fx.pump_clock_law,
             "compressor_response" => &mut fx.compressor_response,
             "chorus_ext40" => &mut fx.chorus_ext40,
-            "delay_fb_filter" => &mut fx.delay_fb_filter,
+            "no_delay_fb_filter" => {
+                fx.delay_fb_filter = false;
+                continue;
+            }
             "delay_line" => &mut fx.delay_line,
             "delay_ping_pong" => &mut fx.delay_ping_pong,
             "delay_swing" => &mut fx.delay_swing,

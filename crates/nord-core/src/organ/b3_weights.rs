@@ -46,7 +46,7 @@ pub(super) struct B3Weights {
     seen_octave: i8,
     seen_law: DrawbarLaw,
     dirty: bool,
-    /// Opt-in firmware wheel law (`b3_wheel_law.rs`) and the Sound-menu options it follows.
+    /// Firmware wheel law (`b3_wheel_law.rs`, needs an OS update file) and the Sound-menu options it follows.
     wheel_law: Option<Arc<B3WheelLaw>>,
     wheel_options: (TonewheelMode, bool),
     /// Opt-in firmware key taper (`b3_key_taper.rs`).

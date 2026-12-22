@@ -27,6 +27,8 @@ pub const GROUPS: [(&str, Revert); GROUP_COUNT] = [
     ("fx_delay", |o, d| {
         o.fx.delay_laws = d.fx.delay_laws;
         o.fx.delay_time = d.fx.delay_time;
+        // the delay feedback filter is part of the port since D1152
+        o.fx.delay_fb_filter = d.fx.delay_fb_filter;
     }),
     ("fx_compressor", |o, d| o.fx.compressor = d.fx.compressor),
     ("fx_reverb", |o, d| {
