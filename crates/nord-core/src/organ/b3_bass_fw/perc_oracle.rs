@@ -4,6 +4,9 @@
 //! the bit exact B3 processor `0x121E2B` (D286) with the percussion block of `b3_perc_fw`, and the
 //! output of a percussion-on run is compared with the percussion-off run. Needs the user's OS
 //! update file (`NS4_WAVE_TABLES`); the tests skip without it.
+//!
+//! These runs never hold the gate `DM 0xB44C2` positive before the key-down, so the envelope
+//! `DM 0xB44B4` stays at 0 and the percussion is silent; `perc_env_oracle` charges it (D465).
 
 #![cfg(test)]
 
@@ -91,9 +94,9 @@ fn max_abs_diff(a: &[f32], b: &[f32]) -> f32 {
 }
 
 #[test]
-fn the_percussion_block_does_not_reach_the_processor_output() {
-    // VERIFIED (run): speed (fast), level (soft) and every word of `0xB44B6..0xB44BE` / `0xB44EB`
-    // leave the output of `0x121E2B` bit identical; the consumer of the block is not in this routine.
+fn with_an_uncharged_envelope_the_block_does_not_reach_the_output() {
+    // VERIFIED (run): with `DM 0xB44B4 = 0` speed, level and `0xB44EB` leave the output bit
+    // identical (the partial has gain 0).
     let Some(image) = real_image() else { return };
     let base = render(&image, "second", (true, false, false), CALLS);
     for blk in [(true, true, false), (true, false, true), (true, true, true)] {
@@ -106,9 +109,9 @@ fn the_percussion_block_does_not_reach_the_processor_output() {
 }
 
 #[test]
-fn the_percussion_key_weight_and_carrier_do_not_reach_the_processor_output() {
-    // VERIFIED (run): muting `DM 0x95241 + (n - 24) [+ 7]` and `0xB44CB` changes nothing, for the
-    // 2nd and the 3rd harmonic key-down: the audible partial is not made by this routine.
+fn with_an_uncharged_envelope_the_key_weight_and_carrier_are_silent() {
+    // VERIFIED (run): muting `DM 0x95241 + (n - 24) [+ 7]` and `0xB44CB` changes nothing while the
+    // envelope is uncharged.
     let Some(image) = real_image() else { return };
     let blk = (true, false, false);
     for (case, shift) in [("second", 0), ("third", 7)] {
@@ -133,7 +136,7 @@ fn percussion_enable_scales_the_processor_output_by_the_dry_gain_0_7() {
 }
 
 #[test]
-fn percussion_item_words_change_the_output_only_through_the_drawbar_write_rule() {
+fn with_an_uncharged_envelope_the_item_words_change_only_the_drawbar_write_rule() {
     // VERIFIED (run): the 2nd and the 3rd harmonic key-down differ from the key-down without
     // percussion by the same small amount (peak 2.6e-3 of 4.5e-2), i.e. not by the harmonic.
     let Some(image) = real_image() else { return };

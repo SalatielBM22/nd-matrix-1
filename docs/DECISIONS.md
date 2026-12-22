@@ -6,15 +6,16 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [D450](#d450-dyn-comp-as-on-the-lle-is-an-opt-in-the-layer-level-law-needs-no-change) | 2026-12-21 | Dyn Comp as on the LLE (no effect) is the opt-in `--firmware-piano-dyn-comp`; layer level and piano velocity laws match the LLE by slope; no default change | accepted (renumber on merge) |
 | [D461](#d461-the-remaining-arm-side-assumptions-are-ranked-by-a-one-value-sensitivity-run-no-default-changes) | 2026-12-21 | Remaining ARM-side `ASSUMED` values ranked by a one-value sensitivity run; `tick_step`, `PAD`, `SPIBUF` and a forced `r5 = 1` at `spi_count_check` move the lane (removing that stub does not); no default changes | accepted (renumber on merge) |
 | [D460](#d460-the-am17x-addresses-and-the-timer-clock-are-retagged-verified-from-the-public-manuals-and-the-firmware) | 2026-12-21 | AM17x addresses and bit numbers checked against the public data sheet and TRM; the 24 MHz timer input is what the firmware declares; `CPU_HZ` stays `ASSUMED` | accepted (renumber on merge) |
 | [D455](#d455-lle_engine_run---fx-reverb-runs-a-firmware-installed-reverb-in-fx-core1-as-an-opt-in-with-a-dry-reference) | 2026-12-21 | `lle_engine_run --fx-reverb off\|0..=11` runs the firmware's reverb in FX Core1 of the unified engine; organ tail +10.6 dB (type 3) over the dry reference; default unchanged | proposed (renumber on merge) |
-| [D445](#d445-lle_golden-gets-an-opt-in-ns4_lle_master_clock-the-six-silent-arpeggiator-programs-sound-the-boot-log-replay-steps-them-at-120-bpm) | 2026-12-21 | Opt-in Master Clock return in the golden path: 6 of 6 silent arp programs sound; with the replayed boot log they step at 120 BPM, with the real recall at the native step | proposed (renumber on merge) |
 | [D429](#d429-library-flash-reads-report-io-errors-checked_add-for-the-word-end) | 2026-12-21 | #1007 hygiene follow-ups | proposed |
 | [D428](#d428-the-writer-of-the-sample-pitch-entry-e-stays-open-the-sy-isr-hangs-in-the-flash-service-loop-in-the-engine) | 2026-12-21 | The SY side of a played note is not observable yet; D176 / D196 candidate unconfirmed; `with_pitch_entry` stays a model | proposed |
 | [D427](#d427-a-completed-sample-note-on-sends-no-arm-store-to-e-or-the-step-word) | 2026-12-21 | With `irq_tick_step = 1` the note adds exactly 23 ARM to SY stores, none in the `e` window or at `DM(0x9242D)` | proposed |
 | [D426](#d426-opt-in-probes-hookcaptureregs-arm0boot_with_budget-lle_engine_run-options) | 2026-12-21 | Default-off tooling for the hunt | proposed |
 | [D425](#d425-the-library-note-on-fault-is-the-frozen-tick-word-in-injected-irqs-plus-an-abandoned-handler) | 2026-12-21 | Cause of the tick 557 fault; `irq_tick_step = 1` makes the note-on complete; new `Machine::irq_unfinished` counter | proposed |
+| [D445](#d445-lle_golden-gets-an-opt-in-ns4_lle_master_clock-the-six-silent-arpeggiator-programs-sound-the-boot-log-replay-steps-them-at-120-bpm) | 2026-12-21 | Opt-in Master Clock return in the golden path: 6 of 6 silent arp programs sound; with the replayed boot log they step at 120 BPM, with the real recall at the native step | proposed (renumber on merge) |
 | [D362](#d362-kcmpresponse-writes-the-compressor-attack-and-release-pairs-opt-in---fx-compressor-response) | 2026-12-21 | `kCmpResponse` (Q16.16 cell) writes the compressor attack / release words; wired opt-in, default unchanged | proposed |
 | [D432](#d432-per-boundary-gap-lines-are-opt-in-until-measured-on-real-frames) | 2026-12-21 | One Theil-Sen line per white-key boundary; synthetic test only | proposed (renumber on merge) |
 | [D431](#d431-no-audio-x-video-combination-variant-is-adopted) | 2026-12-21 | None beats the shipped rule held out (3 folds, n = 58) | proposed (renumber on merge) |
@@ -44,6 +45,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 | [D374](#d374-native-vox-chain-agrees-with-the-lle-lane-on-two-programs-at-a-settled-swell-the-census-runs-12000-ticks) | 2026-12-21 | Native Vox `chain` minus LLE lane is -0.02 / +0.04 dB on two programs at 12,000 ticks; the 9,000 tick census was 1.1 to 1.8 dB low | accepted (renumber on merge) |
 | [D435](#d435-key-detector-a-frozen-held-out-truth-set-labelled-from-frames-only) | 2026-12-21 | Key detector: held-out truth set labelled from frames only, never tuned on; video-filter precision does not carry over | proposed (renumber on merge) |
 | [D385](#d385-spi2-peek-port-chained-descriptors-and-p6b-not-a-stall-on-the-measured-org-core1-path-unreachable-in-nord-lle-the-org-ring-is-pinned-with-its-real-cfg-words) | 2026-12-21 | SPI2 peek port, chained descriptors and P6b: no stall on the measured ORG Core1 path, unreachable in nord-lle; ORG RX ring pinned (only descriptor 1 has TRIG), no model change | accepted (renumber on merge) |
+| [D465](#d465-the-b3-percussion-law-is-read-by-0x121e2b-opt-in---b3-percussion-envelope) | 2026-12-21 | The B3 processor consumes the percussion block; opt-in `--b3-percussion-envelope` (firmware decay, recharge and level ratios) | proposed |
 | [D400](#d400-the-41-sample_bc-census-programs-get-an-opt-in-sy-key-config-with-the-sy-layer-routes-and-a-per-program-boot-log-levels-are-presence-only) | 2026-12-21 | `tools/lle_sy_layers_census.py` plays the 41 `sample_bc` programs (flag off and `NS4_LLE_SY_LAYERS=1`, boot log per program): 41 of 41 compare, 39 move with the flag, 2 do not; stand-in sample, no parity claim; no default change | accepted (renumber on merge) |
 | [D470](#d470-fx-enable-gating-is-recorded-from-the-arm-stage-pump-and-the-native-gate-stays-as-it-is) | 2026-12-21 | FX enable = unit enable AND `kFxEnable`, consumed by the ARM stage pump; type sweep and three new oracle comparisons; no native change | accepted (renumber on merge) |
 | [D375](#d375-the-351-lle-silent-census-programs-are-mostly-a-missing-harness-tap-not-an-lle-hole-lle_golden-gets-no-default-tap-here) | 2026-12-21 | 187 of 351 silent programs sound with the existing `--synth-tap` (181, plus 6 with `--master-clock`); the other groups are piano 93, sample B/C 41, wrong scenario 28, `synth` (silent even with the tap) 2 | proposed (renumber on merge) |
@@ -4259,3 +4261,23 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** A measured delta says where evidence is worth getting; a value picked to look plausible would not.
 - **Alternatives:** Environment flags for each value (rejected: more default-path code for a one-off measurement).
 - **Impact:** `tools/lle_sensitivity.py`, `machine/stubs.rs`, `arm_poll_census.rs`, [data](research/data/lle-sensitivity-v168.tsv).
+
+### D465. The B3 percussion law is read by `0x121E2B`; opt-in `--b3-percussion-envelope`
+
+- **Status:** proposed 2026-12-21 (renumber on merge). No default changes.
+- **Decided by:** task brief (ROADMAP percussion item); a default flip needs the repo owner.
+- **Context:** D289 found the B3 processor ignoring the percussion block, so its roles stayed `ASSUMED`. Its oracle never held the gate `DM 0xB44C2` positive, so the envelope `DM 0xB44B4` was 0. With a charged envelope the processor reads the block and the partial follows it ([organ-percussion-consumer](research/organ-percussion-consumer.md)).
+- **Decision:** `--b3-percussion-envelope on` (`OrganLayer::set_percussion_fw_env`, `organ/percussion_fw_env.rs`) replaces, on B3 layers with single-trigger percussion, the exponential decay by the firmware affine law with recharge, the soft / fast gains by the firmware ratios, and the envelope-following drawbar dip by the constant 0.7 of D289. Default off.
+- **Why:** the law reproduces the firmware state (max error 6e-4 over 50,000 frames) and the legacy shape, soft level and fast level differ from it.
+- **Alternatives:** flip the default (rejected: no hardware clip, D22); a fitted exponential (rejected: the curve reaches silence, an exponential does not); apply it to Poly percussion (rejected: not measured).
+- **Impact:** `organ/{percussion_fw_env,drawbar_sum,b3_weights,mod}.rs`, `render_opts.rs`, `parity_variants.rs`, `b3_bass_fw/perc_env_oracle.rs`, [organ-engine](specs/organ-engine.md) 3.1.10, OQ19, ROADMAP.
+
+### D450. Dyn Comp as on the LLE is an opt-in; the layer level law needs no change
+
+- **Status:** accepted (renumber on merge; D450 was free on `origin/main` and every open PR on 2026-12-21).
+- **Context:** the `smp` census (D395) reads native minus LLE +7.3 dB (piano) and -13.0 dB (sample) at unity-gain lane taps. [lle-layer-gain-slopes](research/lle-layer-gain-slopes.md) isolated one layer per program and compared level and velocity slopes.
+- **Decision:** (1) `PianoLayer::firmware_dyn_comp`, `ns4 render-patch --firmware-piano-dyn-comp`: Dyn Comp changes neither the strike amplitude nor the output. Default off, not part of `--firmware-all`. (2) No level or velocity law changes otherwise, and no absolute gain change.
+- **Why:** layer level slopes are 1.000 native and LLE host; piano velocity slopes agree in the median at Dyn Comp 0 (0.001 dB per step, with unexplained per-program outliers) and diverge with Dyn Comp 1 and 2; changing only that field (two programs) moves native and not the LLE, while KB Touch moves both. The LLE is the oracle, but no ARM edit word for Dyn Comp is known (OQ73) and the manual lists the function, so absence on the LLE is not proof about the hardware: opt-in only.
+- **Alternatives:** make it the default (rejected, D22 and the gap above); remove the native compressor (rejected); correct the +8 to +10 dB offset (rejected: slopes cannot see it and the LLE receiver scales are ASSUMED).
+- **Impact:** default renders unchanged (`render_hash` identical to `main`). One CLI flag.
+- **Decided by:** agent, within the task's opt-in rule.
