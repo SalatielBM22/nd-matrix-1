@@ -5,6 +5,8 @@
 //! exact no-ops in `f32`). The engine pushes one copy to each Organ layer through
 //! `Stage4Engine::set_global_settings`.
 
+use crate::engine::TonewheelMode;
+
 /// Factors and offsets applied on top of the per-layer Organ state.
 ///
 /// The four rotary speed / acceleration choices are VERIFIED (`rotor_choices.rs`). ASSUMED: the other
@@ -17,6 +19,10 @@ pub struct OrganGlobals {
     pub crosstalk_scale: f32,
     /// Multiplier on the key-click excitation (Click Level: Normal 1.0, High 2.0).
     pub click_scale: f32,
+    /// Tonewheel Mode and Click Level High as chosen; only the opt-in firmware wheel law
+    /// (`b3_wheel_law.rs`) reads them.
+    pub tonewheel_mode: TonewheelMode,
+    pub click_high: bool,
     /// Master Fine Tune in cents, added to the layer's `fine_tune_cents` (System menu 3).
     pub master_tune_cents: f32,
     /// Rotary Rotor Speed choice `0..=2` (Low / Normal / High), VERIFIED speeds in `rotor_choices`.
@@ -38,6 +44,8 @@ impl Default for OrganGlobals {
         Self {
             crosstalk_scale: 1.0,
             click_scale: 1.0,
+            tonewheel_mode: TonewheelMode::Vintage1,
+            click_high: false,
             master_tune_cents: 0.0,
             rotor_speed_choice: super::rotor_choices::NORMAL,
             horn_speed_choice: super::rotor_choices::NORMAL,

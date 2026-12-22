@@ -56,7 +56,9 @@ fn the_old_path_allocated_on_the_audio_thread() {
     let calls =
         count_allocator_calls(|| ProgramEdit::LayerInit(LayerInitTarget::All).apply(&mut e));
     eprintln!("legacy LayerInit(All) on the audio thread: {calls} allocator calls");
-    assert!(calls > 50, "legacy apply made only {calls} allocator calls");
+    // A positive control, not a budget: it only has to stay well above zero. Shared per-process
+    // tables (D476 to D478) brought the legacy path down to 50 calls.
+    assert!(calls > 10, "legacy apply made only {calls} allocator calls");
 }
 
 #[test]

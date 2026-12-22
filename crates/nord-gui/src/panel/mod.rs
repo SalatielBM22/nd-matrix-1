@@ -17,6 +17,7 @@ mod piano_mirror;
 pub mod piano_models;
 mod preset_sync;
 pub(crate) mod section_edit;
+mod sound_names;
 mod state;
 pub mod ui_state;
 
