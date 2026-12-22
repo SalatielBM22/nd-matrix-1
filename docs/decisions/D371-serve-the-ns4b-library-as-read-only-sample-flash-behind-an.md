@@ -1,0 +1,9 @@
+### D371. Serve the `.ns4b` library as read-only sample flash behind an opt-in backing (`NS4_LLE_FLASH_IMAGE`)
+
+- **Status:** accepted (renumber on merge; number assigned by the main session (2026-12-21)). Default off, default digests unchanged.
+- **Decided by:** research/implementation task (`claude/epic-turing-rt2h16`); owner approval needed to make it a default.
+- **Context:** The ARM's sector reads of the sample flash returned erased words, so the sample manager and the piano list were empty and the question of the SY pitch entry `e` writer (D176, D196) stayed open for want of a real directory read.
+- **Decision:** `FlashDevice` gets an optional read-only `FlashBacking` consulted for words the sparse array does not hold. `nord_lle::library_flash` implements it lazily over the `ZIP_STORED` `.ns4b` (pianos on the SMP chip, samples on the SY chip, FFS blocks of [ffs-mount](../research/ffs-mount.md)); `NS4_LLE_FLASH_IMAGE=<.ns4b>` installs it in the golden world and `lle_engine_run`. Results: [lle-flash-reads](../research/lle-flash-reads.md).
+- **Why:** No library byte is copied or stored (D20, D128); a positional read behind a 64 KiB chunk is enough; the zeros path stays bit-identical when unset.
+- **Alternatives:** Load the library into the sparse `HashMap` (gigabytes of entries); a raw flash dump (not available, not committed); a hook-level `Library` for the file read only (already exists, skips the block layer and the sample manager scan).
+- **Impact:** `flash_backing.rs`, `flash_dev.rs`, `library_flash.rs`, `golden/fw/mod.rs`, `fw/fingerprint.rs`, `lle_engine_run.rs`, tests, docs. The library boot needs 15x the ARM instructions of the zeros boot. Placement and ids are ASSUMED. The measured numbers are a single-run measurement on 2026-12-21, tree `04ec4c2`; repeating it needs the factory bank and OS v1.66 files that CI and reviewers do not have.

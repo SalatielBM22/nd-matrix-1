@@ -32,7 +32,7 @@ Layer Synth/Piano/Organ Output (Stereo)
 - **`Wah`:** LFO/Pedal-swept resonant 2-pole bandpass filter (350 Hz to 2.8 kHz).
 - **Firmware PUMP (default, `FirmwareFx::pump`, D134):** Mod 1 types 10, 11 run the firmware routine `0x122D2C` (`FwMod1Rest`) by default; in Master Clock sync it follows the clock (counter tick per division, 2.10 Hz at 126 BPM against the hardware 2.11 Hz of one A:25 clip, EMPIRICAL); `--legacy-pump` (`FirmwareOptions::legacy_pump`) restores the engine model below. Independent of `mod1`.
 - **Host rate (D329, [host-rate-census](../research/host-rate-census.md)):** the per-layer chain output does not depend on the host sample rate. `LayerFxChain::new(fs)` builds the chain at `CANON_RATE_HZ` = 48 kHz (`LayerFxChain::sample_rate` is the rate it runs at) and runs `process_frame_with_bpm` behind `fx::CanonRate` (Blackman windowed sinc, 16 zero crossings per side, cut-off at the lower Nyquist, about 0.4 ms latency, same on bypassed layers) for every host from about 8 to 380 kHz except 48 kHz, which builds no converter and is bit-identical to the earlier render. Inside, every stage (Mod 1 and 2, tone stack, compressor, delay, reverb, amp, `RateMatch` of D180) therefore sees 48 kHz, and the "rescaled to the engine rate" statements below mean 48 kHz. The canonical rate is ASSUMED (the rate the FX were tuned and hashed at); moving it to the firmware frame rate 43,402.34 Hz is one constant and changes every 48 kHz render (D22). `LayerFxChain::new_native(fs)` is the per-host-frame chain for oracle harnesses that run at the firmware frame rate.
-- **Converter tables ([D478](../DECISIONS.md#d478-sample-rate-dependent-constructor-tables-are-built-once-per-rate)):** the windowed-sinc tables of `CanonRate` and `RateMatch` are built by the first constructor of a rate and shared by every chain and engine; they are never built or locked on the audio path.
+- **Converter tables ([D478](../decisions/D478-sample-rate-dependent-constructor-tables-are-built-once-per.md)):** the windowed-sinc tables of `CanonRate` and `RateMatch` are built by the first constructor of a rate and shared by every chain and engine; they are never built or locked on the audio path.
 - **Firmware Mod 1 (`FirmwareFx::mod1`, on by default since D173):** all 12 `kFx1Type` values run the firmware routines: A-PAN / TREM (`FwMod1Stage`, D26) and RM, A-WAH, WAH, PUMP (`FwMod1Rest`, `fx/fw_mod1_rest.rs`, D50: oracle verified, words from the image under the ARM boot words and the 11 sample laws of `kFx1Amt` / `kFx1RateClkDiv`, 2 frame latency, phase increments scaled by `F / fs`). The WAH PED variation takes `mod1_ped_pos` through the rate value (D321: set by the load of `kFx1Type` 9 and moved by CC 11; a user edit of Mod 1 type, rate, VARIATION or PED drops the raw words so the engine model runs). Master Clock sync stays on the engine models below, except PUMP: with `mod1_sync_beats` set it stays on `FwMod1Rest`, the engine writes the counter `c[-0x15]` once per division and sets the phase increment to one cycle per division (`fx/fw_pump_clock.rs`, D134, [fx-mod-types](../research/fx-mod-types.md) s7.2; hardware writer is PNO core 1 pc `0x242368`, transferred via PNO core 2 MP-alias writes and 2D SPORT DMA descriptors to FX core 1/2 `DM(0xC0230)` / `DM(0xB00B0)`, D316, D353, [oq36-pno-fx-transfer](../research/oq36-pno-fx-transfer.md), OQ36).
 - **`AutoWah`** (`fx/mod1_dynamic.rs`, manual p.49): envelope follower (stereo-linked rectified level, attack 5 ms, release 120 ms) sets the sweep s = 1 - exp(-env * g), g = 2 * 10^(2 * norm(Rate)) (the Rate knob is SENS). Standard model: band-pass at 350 * 8^s Hz. VARIATION (different model): resonant low-pass at 150 * 24^s Hz with lower damping. AMOUNT = dry/wet. Louder input opens the filter further (test `awah_louder_input_opens_the_filter_further`).
 - **`Pump`** (`fx/mod1_dynamic.rs`, manual p.50): gain = 1 - amt * d(p); phase p advances at the Rate or, with `mod1_sync_beats`, at bpm/60/beats Hz. d rises linearly over min(4 ms * rate, 0.1) of the cycle (quick duck), then recovers as (1-u)^2 (slow recovery). PED mode: one duck per rising edge of `mod1_ped_pos` through 0.5 (re-arm below 0.4), no LFO. The manual documents no VARIATION.
@@ -173,7 +173,7 @@ Structure VERIFIED by the manual (pp. 48-53); every waveform shape constant belo
 
 `OutputRouting` (`engine/output_routing.rs`) sends each source to one of the four physical outputs. `Stage4Engine::render_frame_multi` returns all four; `render_frame` is its first two channels, so the main pair is the same in every host layout. The plugin (`nord-plugin/src/audio_out.rs`) exposes outputs 1-2 as the main stereo port and outputs 3-4 as one stereo aux output port; a source routed to 3-4 leaves the main port and appears on the aux port, and the aux port is exact zeros when nothing is routed there. The single-output choices `1` and `2` go to one channel of the main port, `3` and `4` to one channel of the aux port. Spec: [daw-plugin.md](daw-plugin.md) section Audio ports.
 
-### 2.11 Block render (`engine/block.rs`, D520)
+### 2.11 Block render (`engine/block.rs`, D1097)
 
 `process_block` / `process_block_multi` render at most `BLOCK_MAX` = 64 frames per pass, in three stages. `render_frame_multi` is a pass of one frame.
 
@@ -207,18 +207,18 @@ Code: `crates/nord-core/src/fx/biquad.rs` (`ext40_ref`, `FW_BUTTERWORTH_FS4_WORD
 Golden vectors: `python tools/fx_biquad_check.py --golden` prints the Rust arrays (derived words only, no
 firmware code); the test regenerates the input in integer arithmetic.
 
-The master bus has an optional firmware 4-section IIR (`fx/master_iir.rs`, `MasterBus::master_iir_enabled`,
-default `false`, so the render hash does not change). Sets (`fx/fw_coeffs.rs::MASTER_IIR_WORDS`, PM
-`0x945F2..0x94605`, palindromic numerators) are `VERIFIED` firmware words (20 words dumped from the Core2 flat
-SRAM image, 0 differing). Together they are a flat low pass: -0.0001 dB up to 5 kHz, about -12 dB at 12 kHz, under
--50 dB at 20 kHz at 48 kHz (`EMPIRICAL`, computed in a unit test). Not `VERIFIED`: that the four sets are a
-plain cascade in memory order and where the inline code stores to memory (`ASSUMED`; the oracle was run on
-`0x120FDB` only), and the bus position (before the compressor, `ASSUMED`). Test:
-`python tools/fx_biquad_check.py --golden-master` prints the golden words for `tests_master_golden.rs`
-(ext40 reference bit-exact; the fast f32 path stays within 1e-5 of it). The pair at `0x9437A` (fs/4
-Butterworth) is a different table, not part of the master IIR. The compressor, delays, LFOs and resonant filters
-stay as they were (`ASSUMED` or `EMPIRICAL` per their doc comments); the firmware routine classes are listed in
-[fx-dsp-map](../research/fx-dsp-map.md) and not ported.
+The master bus has an optional firmware filter (`fx/master_iir.rs`, `MasterBus::master_iir_enabled`,
+default `false`, so the render hash does not change). It is the firmware's **2x interpolator** of the summed
+bus: a zero after every frame, gain 2, four transposed direct form II sections (`fw_coeffs::MASTER_IIR_WORDS`,
+PM `0x945F2..0x94605`, `VERIFIED` words and structure, `tools/fx_input_path.py ... interp`,
+[master-output-interpolator](../research/master-output-interpolator.md), D1081). The engine runs it at twice the
+host rate and keeps one phase (`ASSUMED`). `python tools/fx_biquad_check.py --golden-master` prints the golden
+words of the sections for `tests_master_golden.rs`.
+
+| Opt-in (D1081) | Effect | Status |
+|---|---|---|
+| `--firmware-master-stage` (`MasterBus::firmware_output`) | interpolator, no engine compressor, no 0.985 one-pole, hard clip at 0.999 on Main and Sub | stages VERIFIED, host-rate mapping ASSUMED |
+| `--firmware-master-compressor` (`set_firmware_compressor_follow`) | the master amount drives the firmware gain computer with the row words, follows changes, 4 frames of latency | routine VERIFIED, master-bus position ASSUMED |
 
 ### 4.0 Firmware Amp biquad sets
 

@@ -1,7 +1,7 @@
 # Research: Blender panel proof (knob filmstrip, fader cap, atlas size)
 
 - **Checked date:** 2026-11-12
-- **Sources:** `assets/blender/build_proof.py` (scene), `tools/panel_assets.py` (pack, hash, measure), [D15](../DECISIONS.md#d15-hybrid-blender-baked-sprite--egui-painter-25d-rendering), [D16](../DECISIONS.md), [visual-style-and-panel.md](../specs/visual-style-and-panel.md). Reference photos in the owner's `.reference/` were used only to measure proportions and the rotary scale sweep; no pixels or geometry are used (D16).
+- **Sources:** `assets/blender/build_proof.py` (scene), `tools/panel_assets.py` (pack, hash, measure), [D15](../decisions/D015-hybrid-blender-baked-sprite-egui-painter-25d-rendering.md), [D16](../decisions/D016-phase-6b-scope-original-art-functional-or-stub-controls-ha88.md), [visual-style-and-panel.md](../specs/visual-style-and-panel.md). Reference photos in the owner's `.reference/` were used only to measure proportions and the rotary scale sweep; no pixels or geometry are used (D16).
 - **Question:** can a scripted headless Blender pipeline produce original, good-looking 2.5D sprites, and how big is the atlas set at 1x and 2x?
 
 ## Reproduce

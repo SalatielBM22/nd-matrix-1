@@ -18,7 +18,7 @@ A typical program comfortably inside the deadline, with unchanged output.
 - [x] `ns4 bench` hashes of all scenarios and `render_hash` equal `main`
 - [x] Test: every block length renders the frame by frame output bit for bit; jobs run in any order
 - [x] Mean, p99 and instruction counts measured
-- [x] Spec section and decision D520
+- [x] Spec section and decision D1097
 
 ## Out of Scope
 - SIMD, threads, the standalone and plugin callbacks

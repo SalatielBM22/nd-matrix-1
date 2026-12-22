@@ -76,7 +76,7 @@ fn fast_f32_master_iir_tracks_the_reference() {
     let (want, _) = run_reference(0);
     let mut iir = MasterIir::new();
     let got: Vec<f32> = (0..BLOCKS * FRAMES)
-        .map(|n| iir.process_frame([input(0, n), input(1, n)])[0])
+        .map(|n| iir.sections([input(0, n), input(1, n)])[0])
         .collect();
     let err = want
         .iter()

@@ -1,0 +1,9 @@
+### D478. Sample-rate dependent constructor tables are built once per rate
+
+- **Status:** proposed 2026-12-22 (renumber on merge). Output bit-identical.
+- **Decided by:** performance task (#691, #654).
+- **Context:** Each FX chain built its own windowed-sinc tables (`RateMatch` twice per chain, `CanonRate` twice per chain at host rates other than 48 kHz, eight chains), and each piano layer synthesised its own 1.5 s placeholder instrument. At 48 kHz the sinc tables were about half of the instructions of a warm `Stage4Engine::new` and the two pianos about a quarter.
+- **Decision:** `per_rate::PerRate` keeps one table per rate in a fixed set of 8 `OnceLock` slots, filled by the first constructor. It is used for both converter directions and for the default piano sound. Later rates are built uncached.
+- **Why:** The tables are read-only and depend only on the rate. Warm construction at 48 kHz: about 15 ms to 4.8 ms, 186 to 126 allocations, 13.86 to 10.98 MB; at 96 kHz about 36 ms to 4.9 ms, 226 to 134 allocations, 16.45 to 11.01 MB. No lock is taken once a rate is stored, so a constructor that asks for the engine's own rate never waits, and nothing is added to the audio path.
+- **Alternatives:** A `Mutex` map of `Weak` (rejected: a lock in code that constructors of chains reach, and the tables are rebuilt after every drop); passing shared tables into each constructor (rejected: changes public constructors). Sizing the delay lines down was also looked at (rejected here: they are zeroed pages that cost little until written, and every chain runs at 48 kHz).
+- **Impact:** `per_rate.rs`, `fx/{fw_rate_match,canon_rate}.rs`, `piano.rs`, `piano/default_grand.rs`, [effects-and-routing](../specs/effects-and-routing.md), [piano-engine](../specs/piano-engine.md). The cache keeps a reference to each table for the life of the process (under 1 MB per rate).

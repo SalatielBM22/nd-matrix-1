@@ -1,0 +1,9 @@
+### D315. The organ level `K` is not a firmware word for any measured engine: the LLE lane reproduces the verified chain (Vox +0.6 dB, B3 -3.5 dB); no default change
+
+- **Status:** accepted 2026-12-16 (research only; renumbered from D310 to D315 on 2026-12-17: #886 merged D310 first).
+- **Decided by:** the task of the parent session (firmware as the only oracle, owner's rescope of PR 890); no default flips, so no owner approval is needed.
+- **Context:** `K = 2.8` (EMPIRICAL, OQ24, D85, D106, D113, D189) scales the organ against the piano. PR 890 left the per-engine LLE comparison unrun.
+- **Decision:** (1) Measure 26 `pno1` organ programs (B3 16, Vox 7, Farfisa 2, Pipe2 1) with `tools/organ_level_census.py`: native `--organ-level chain` (organ FX off) against the LLE host in DAC terms. After the boot swell word (+4.15 dB) Vox is +0.6 dB (sd 1.6, n = 4) and B3 -3.5 dB (median -4.3, sd 6.0, n = 16); Farfisa is +11 dB (n = 2, its bus ignores the level law); Pipe and B3 Bass have no LLE sample. (2) No firmware word that defines an engine level or `K` was found (lane mixer, send gains, chain words, ARM writes, images). (3) `K` stays EMPIRICAL; no default changes.
+- **Why:** the firmware run produces the chain level without `K` for every engine that sounds, so the +8.9 dB lives in a term the LLE does not run (FX core 2, the gated Vox unit stage, recording) or is a clip fit.
+- **Alternatives:** a per-engine `K` table (rejected: D113, and the LLE shows no per-engine gain); porting the Farfisa chain now (deferred: n = 2).
+- **Impact:** [organ-level-per-engine](../research/organ-level-per-engine.md), `docs/research/data/organ-level-census.json`, `tools/organ_level_census.py` with tests; [audio-remaining](../research/audio-remaining.md) row 3, OQ24, ROADMAP 7b.6. Supersedes PR 890.

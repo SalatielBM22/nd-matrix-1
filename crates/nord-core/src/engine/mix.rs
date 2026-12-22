@@ -160,8 +160,8 @@ impl Stage4Engine {
         [
             main[0] * trim[0],
             main[1] * trim[1],
-            MasterBus::hard_clip(acc[2]) * trim[2],
-            MasterBus::hard_clip(acc[3]) * trim[3],
+            self.master_bus.sub_clip(acc[2]) * trim[2],
+            self.master_bus.sub_clip(acc[3]) * trim[3],
         ]
     }
 }
