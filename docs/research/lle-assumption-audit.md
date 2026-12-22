@@ -53,6 +53,8 @@ files=38 max_strokes=2196 total_strokes=20008 grid_aligned=20008 non_monotonic=0
 
 ## 4. Remaining `ASSUMED` groups on the LLE output path
 
+The ARM tick budget and ARM environment rows are updated in section 5.
+
 | Area / Bean | Remaining `ASSUMED` items | What settles it |
 |---|---|---|
 | ARM tick budget (`ns4-lla1`, A01) | `tick_budget.rs::{TIMER_HZ, CPU_HZ, CYCLES_PER_TICK, LEGACY_TICK_INSNS, HARDWARE_TICK_INSNS}`, `arm.rs::TICK_INSNS`, `boot.rs::CHUNK` | Bootloader PLL0 writes or scope measurement of SPI clock / CPI on the unit (OQ47, OQ48); owner decision on D268 default flip. |
@@ -77,3 +79,102 @@ files=38 max_strokes=2196 total_strokes=20008 grid_aligned=20008 non_monotonic=0
 2. Read `DM(0x92196)` and `DM(0x9219A)` from the SY image after init to settle `IDLE_MASK` / `RELEASE_MASK` in `dsp_return.rs`.
 3. In a dedicated PR, decide whether to include SDRAM/L2 in `core_digest` (`ns4-llac`, A22) and regenerate golden digests.
 4. Keep `ns4-lla1`..`ns4-lla9` open for the hardware-measured, TRM-backed, and DAI/SRU topology work listed in section 4.
+
+## 5. P0 rows A01, A03, A18, A19 (beans `ns4-lla1`, `ns4-lla3`)
+
+- **Checked:** 2026-12-21 (`origin/main` `667382ef`)
+- **Sources:** AM1705 data sheet SPRS657F (`sha256 f2c16110…`), AM17x TRM SPRUH94D (`sha256 63616b98…`), both downloaded to `.reference/ti/`, never committed; OS v1.66 and v1.68 updates (containers and unpacked banks git-ignored).
+- **Question:** which `ASSUMED` values of the ARM side can be settled from these, and does the lane output move when a remaining one is changed?
+
+### 5.1 How sensitivity was measured
+
+`tools/lle_sensitivity.py` changes one value in a scratch worktree, rebuilds, and runs `lle_engine_run` (OS v1.68, formatted EEPROM, 4,000 ticks, note 60 on at tick 1,500, off at 3,000) and `arm-poll-census` (1,900 ticks). Raw results: [lle-sensitivity-v168.tsv](data/lle-sensitivity-v168.tsv).
+
+| Word | Meaning |
+|---|---|
+| none | messages, delivery order and content, host buffer and all eight DSP core digests equal the baseline |
+| none (ARM hash) | the same, but the ARM state hash differs |
+| boot only | only the boot instruction count differs |
+| moved | the listed parts differ. A delta, not a cause, and not a statement about the hardware |
+
+**Limit:** the host buffer is silent in this run (no boot stream), so "host unchanged" says nothing about audio. The evidence is the ARM message stream and the DSP core digests over 4,000 ticks of boot, one key on and off.
+
+### 5.2 Retagged (now `VERIFIED`)
+
+| Item | Where | Check |
+|---|---|---|
+| `TIMER_HZ` 24,000 | `tick_budget.rs` | v1.66 and v1.68 store `PRD34 = 1000`, leave `TCR.CLKSRC12` = 0 (`AUXCLK`), and write `CFGCHIP2` with the USB PHY reference = `AUXCLK`, declared 24 MHz. `the_firmware_declares_a_24_mhz_auxclk_and_divides_it_by_1000` (needs `NS4_ARM_CODE_168`, `NS4_ARM_SRAM_168`). The crystal is not measured |
+| PSC0 / PSC1 bases, `MDSTAT`, `MDCTL`, `SYSCFG0`, `CFGCHIP2`, `PHYCLKGD`, USB0 `CTRLR` and `RESET`, SPI1 `SPIBUF` address, I2C0 base, offsets and flag bits, `ICPDIN` bit order, GPIO base and stride | `regs.rs`, `i2c.rs`, `sysbus.rs`, `tools/arm_i2c.py`, `tools/arm_boot.py` | `python tools/check_am17x.py`: 64/64 rows agree |
+| `LOAD_BASE`, `SRAM_BASE`, `HIGH_PAGE` | `boot.rs` | segment `target_address` in the OS container (`ns4 inspect --verify`) and data sheet table 3-2 (`check_am17x.py`) |
+
+Corrections found on the way: `ICPDIN` bit 0 is SCL and bit 1 SDA (the comment had them swapped; the value 3 is unchanged). `0x01E26048` is `IN_DATA23` (GPIO banks 2 and 3), not "bank 1". The unidentified block at `0x01D04000` is **McASP1** (`+0x1C` `PDIN`, bit 26 = ACLKX1 pin; `+0xC0` `XSTAT`, bit 5 = `XDATA`). PSC0 module 13, which the boot enables and waits for, is the **PRUSS**.
+
+### 5.3 Still `ASSUMED`, with sensitivity
+
+| Value (where) | Change tried | Lane | What would settle it |
+|---|---|---|---|
+| `LEGACY_TICK_INSNS` / `TICK_INSNS` 200,000 | 19,000 / 15,625 / 12,500 | moved: message count (15,335 to 15,332), order, content, cores pno1, pno2, org1, org2, smp, fx2 (not sy, fx1); [digests](data/lle-sensitivity-tick-budget-v168.txt) | OQ47 and the owner's decision on D268 |
+| same | 8,333 | moved as above, also the message count (15,335 to 15,326) | OQ47 |
+| `CPU_HZ` 456 MHz, `CYCLES_PER_TICK`, `HARDWARE_TICK_INSNS` | used only by `--tick-budget hardware`; 375 MHz is the 15,625 row | none at the default budget | OQ47. Corroboration: part suffix `4` = 456 MHz grade; `SYSCLK2` = ARM / 2 is fixed; UART divisor 456 gives 31250 baud only at 228 MHz (UART2 = DIN port is itself `ASSUMED`) |
+| `CHUNK` 200,000 | 100,000, 400,000 | boot only | boot-loop granularity; no hardware counterpart |
+| `BOOT_BUDGET` 1.5 G | 300 M | none | a bound only |
+| **`tick_step` 5,000 (boot time per tick read)** | 1,000 | **moved: content, order, cores pno1, pno2, org1, org2, fx1, fx2** | OQ84 |
+| same | 20,000 | none (ARM hash) | OQ84 |
+| **`PAD` `[1,1,1,0,0]`** | all 0 | moved: order | OQ85 |
+| same | all 1 | none (ARM hash) | OQ85 |
+| `SPIBUF` reads 0 | reads 1 | moved: content, order, cores pno1, fx1, fx2 | DSP replies on SPI1 (OQ51) |
+| `ZeroR5` (`spi_count_check`) | `r5 = 1` | moved: message count, content, order, core pno1 | OQ85 |
+| same | stub removed | none | |
+| `POLL_LIMIT` 40 | 20, 80 | boot only | breaker heuristic; replaced by device models (OQ51) |
+| `POLL_VALUES` | first two swapped | boot only | OQ51 |
+| `STATE_MASK`, `GPIO_BANKS` | `0x7`, 4 | none | |
+| `RAM_SIZE`, `FAKE_SIZE`, `HEAP_BASE` | doubled / moved | none | harness address space |
+| `PDIN_IDLE` 3 | 7 | none (ARM hash) | board pull-ups |
+| `CP15_CACHE_TYPE`, `CP15_ID` | 32 KB encoding, r0p0 | none | ARM926EJ-S TRM or a read on the unit. The data sheet agrees on 16 KB + 16 KB |
+| EEPROM `PAGE` 128 | 64, 256 | none (no store in this run) | the firmware's write split (OQ51) |
+| `mem.rs` all pages RWX | not a value | not measured | MMU tables; the harness skips the MMU enable |
+| `DEVICE_WINDOWS`, `TICK_ADDRESS`, `MD_END` | not tried | not measured | `DEVICE_WINDOWS` covers the data sheet ranges; `TICK_ADDRESS` is a firmware literal |
+| PRU bytes, McASP1 `PDIN` / `XSTAT`, GPIO pin (`poll.rs` `ALLOW`) | leave-one-out, [arm-poll-census](arm-poll-census.md) s3 | boot hangs or slows without them | PRU program, schematic (OQ51) |
+
+Not in the default lane run, so not measured: `flash_dev.rs` and `library.rs` (no flash is attached), `uart.rs` `IIR` / `LSR` bits (row A02, `ns4-lla2`), `dsp_return.rs` (rows A12 / A13, `ns4-llab`), `GpioReady` / `StatusReady` (sound bind only), `tools/arm_flash_model.py`.
+
+### 5.4 Stubs
+
+Hits are over boot plus 1,900 ticks (`arm-poll-census`, v1.68; v1.66 counts are identical).
+
+| Stub | Real function | Hits | Change tried | Lane |
+|---|---|---:|---|---|
+| `flow_control` returns 1 | DSP link flow control wait | 31,851 | returns 0 | none |
+| `operator_new` bump allocator | C++ heap | 101,576 | heap base moved | none (ARM hash) |
+| `mmu_enable_mcr` skipped | CP15 MMU enable | 1 | stub removed | boot only |
+| `dsp_download` returns 0 | DSP image download | 1 | returns 1; removed | boot only |
+| `spi_download_block` returns 0 | send a block, poll the DSP status | 4 | returns 1 | none |
+| same | | | removed | **run does not finish** |
+| `logger` returns 0 | variadic log (kind 8 blinks forever) | 88,464 | returns 1 | none |
+| `board_config_query`, `*r2 = 0` | board configuration read | 2 | `*r2 = 1` | none |
+| `spi_transfer` / `DspRead` | SPI master transfer, DSP replies | 30,021 | boot answer 1 | **run does not finish** |
+| `spi_count_check` `r5 = 0` | transfer count test | 24 | see 5.3 | |
+| `board_attach` present | board probe | 1 | not present | boot only |
+| null calls return 0 | 25 calls into unmapped low memory | 25 | return 1 | none (ARM hash) |
+| `event_insert`, `text_measure` | UI event queue, text width | 0 | not installed in the lane (`prepare_system` removes them) | |
+
+### 5.5 Device words read
+
+The census reads 90 distinct words. All lie in blocks of data sheet table 3-2: EDMA3 CC, PSC0, PLL0 (`0x01C110E4`, reset type), SYSCFG, Timer64P0, I2C0, PRUSS, SPI0, McASP1 and its AFIFO, UART2, USB0, SPI1, GPIO, EMIFA CS2 and CS3. Only the words of [arm-poll-census](arm-poll-census.md) s3 were ever forced; the others read plain memory or a board model.
+
+### 5.6 Commands
+
+```bash
+python tools/check_am17x.py            # am1705.pdf and spruh94.pdf in .reference/ti/
+```
+
+```bash
+NS4_ARM_CODE_168="$PWD/target/fw168/bank0_CODE.bin" NS4_ARM_SRAM_168="$PWD/target/fw168/bank0_SRAM.bin" \
+  NS4_ARM_CODE_166="$PWD/target/fw166/bank0_CODE.bin" NS4_ARM_SRAM_166="$PWD/target/fw166/bank0_SRAM.bin" \
+  cargo test --release -p nord-lle --lib declares_a_24_mhz
+```
+
+```bash
+git worktree add ../sens HEAD
+python tools/lle_sensitivity.py --tree ../sens --images target/lle168 --out sens.tsv
+```

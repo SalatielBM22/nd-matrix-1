@@ -1,0 +1,35 @@
+baseline	arm=ac7fe8ecf58dd8dd boot_insns=232222543 census_boot=StopPc 232222543 census_messages=622f0ce951d6e342 15311 content=2d16f7ddbf88de8e fx1=d54a8a9049850403 fx2=12b122a7ecf7a2fd host=60872a6bae954d25 messages=15335 order=6f98742b0241e031 org1=5b632570f31929c8 org2=410bb6e334b93a87 pno1=2d61dffc46fe8f44 pno2=de22966233619866 smp=49b8193b3994b672 sy=9eeb4d451b0d6ae8
+chunk_100k	moved: boot_insns=231722542
+chunk_400k	moved: boot_insns=233222542
+boot_budget_300m	same
+ram_size_32m	same
+fake_size_256k	same
+heap_base_94	same output (ARM state hash differs)
+pad_all_0	moved: order census_messages
+pad_all_1	same output (ARM state hash differs)
+tick_step_1000	moved: messages content order cores(pno1,pno2,org1,org2,fx1,fx2) census_messages boot_insns=231022542
+tick_step_20000	same output (ARM state hash differs)
+poll_limit_20	moved: boot_insns=231022542
+poll_limit_80	moved: boot_insns=234822541
+poll_values_reversed_head	moved: boot_insns=230422542
+pdin_idle_7	same output (ARM state hash differs)
+spibuf_reads_1	moved: content order cores(pno1,fx1,fx2) census_messages
+flow_control_0	same
+dsp_download_1	moved: boot_insns=232422543
+dsp_download_removed	moved: boot_insns=232422542
+spi_download_block_1	same
+spi_download_block_removed	run did not finish
+logger_1	same
+mmu_skip_removed	moved: boot_insns=232222541
+spi_count_check_removed	same
+spi_count_r5_1	moved: messages content order cores(pno1) census_messages
+board_config_word_1	same
+spi_transfer_answers_1	run did not finish
+board_present_0	moved: boot_insns=231822054
+null_call_returns_1	same output (ARM state hash differs)
+cp15_cache_type_32k	same
+cp15_id_r0p0	same
+eeprom_page_64	same
+eeprom_page_256	same
+state_mask_7	same
+gpio_banks_4	same output (ARM state hash differs)

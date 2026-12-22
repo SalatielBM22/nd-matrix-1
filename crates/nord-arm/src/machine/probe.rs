@@ -45,6 +45,7 @@ impl SysBus {
 mod tests {
     use super::*;
     use crate::cpu::Bus;
+    use crate::machine::{Hook, Machine};
 
     #[test]
     fn probing_flags_devices_unmapped_pages_and_changing_stores_only() {
@@ -69,5 +70,21 @@ mod tests {
         b.probing = false;
         b.write32(0x8000_0000, 9); // not probing: no report
         assert!(!b.impure);
+    }
+
+    #[test]
+    fn capture_regs_hook_records_the_chosen_registers_and_runs_on() {
+        let mut m = Machine::new();
+        m.cpu.r[15] = 0xC000_0000;
+        m.add_hook(0xC000_0000, Hook::CaptureRegs([7, 4, 13, 0]));
+        m.cpu.r[0] = 1;
+        m.cpu.r[4] = 0x44;
+        m.cpu.r[7] = 0x77;
+        m.cpu.r[13] = 0x7000_0000;
+        assert!(!m.run_hook(0xC000_0000));
+        assert_eq!(
+            m.call_captures[&0xC000_0000],
+            vec![[0x77, 0x44, 0x7000_0000, 1]]
+        );
     }
 }
