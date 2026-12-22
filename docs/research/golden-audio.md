@@ -262,7 +262,7 @@ The peak is the same for every hold of 3 or more, the onset moves with the hold.
 
 ## 15. OQ22 on the live run: nothing writes `e`, the step word is the SY's own zero, the one DMA chain moves no entry (2026-12-04)
 
-- **Checked:** 2026-12-04, `sy-key` at 2,500 ticks (and 9,000 for the two store watches), the golden of s14 (base: PR 809 branch, `9eb63f2ee`, not merged) built **without** `BindAtArm::with_pitch_entry` (`FirmwareWorld::build_with(sc, false)`). **Sources:** `crates/nord-lle/tests/sy_pitch_writer.rs` (four tests, store and load watches on the SY core, `Core::watch` / `rwatch`), [dsp-flash-dma-model](dsp-flash-dma-model.md), [sy-pitch-entry-writer](sy-pitch-entry-writer.md). **Question (OQ22):** in a run where the real ARM sends the real SY messages and voice 0 plays, does anything write `DM(0x9354A..0x935E9)` or `DM(0x9242D)`, and from where?
+- **Checked:** 2026-12-04, `sy-key` at 2,500 ticks (and 9,000 for the two store watches), the golden of s14 (base: PR 809 branch, `9eb63f2ee`, not merged) built **without** `BindAtArm::with_pitch_entry` (`FirmwareWorld::build_with(sc, false)`). **Sources:** `crates/nord-lle/tests/sy_pitch_writer.rs` (four tests, store and load watches on the SY core, `Core::watch` / `rwatch`), [dsp-flash-dma-model](dsp-flash-dma-model.md), [sy-pitch-entry-writer](sy-pitch-entry-writer.md). **Question (OQ22):** in a run where the real ARM sends the real SY messages and voice 0 plays, does anything write `DM(0x9354A..0x935E9)` or `DM(0x9242D)`, and from where? **Answered 2026-12-22:** the writer is the voice cores over the SY serial port 3, which this run does not model ([sy-pitch-sport3](sy-pitch-sport3.md)).
 
 | Watch (SY core) | Result | Tag |
 |---|---|---|

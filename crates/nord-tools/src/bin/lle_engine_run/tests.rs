@@ -92,3 +92,52 @@ fn the_tick_budget_and_delivery_flags_parse_and_default_off() {
     }
     assert!(parse(&v(&["--dir", "d", "--tick-budget"])).is_err());
 }
+
+/// End to end on the local images (`NS4_LLE_DIR`, with `arm/eeprom.bin` holding a program that has
+/// a sample layer) and any library sample (`NS4_LLE_SAMPLE=<.nsmp4>`); `SKIPPED` without them.
+#[test]
+fn with_the_link_the_voice_core_writes_the_sy_pitch_entry_of_the_struck_key() {
+    let (Ok(dir), Ok(sample)) = (
+        std::env::var("NS4_LLE_DIR"),
+        std::env::var("NS4_LLE_SAMPLE"),
+    ) else {
+        eprintln!("SKIPPED: NS4_LLE_DIR and NS4_LLE_SAMPLE are not both set");
+        return;
+    };
+    let report = run(&v(&[
+        "--dir",
+        &dir,
+        "--ticks",
+        "4000",
+        "--runs",
+        "1",
+        "--note-on",
+        "2000:60:100",
+        "--keep-boot-ports",
+        "--volume",
+        "127",
+        "--fx-routing",
+        "firmware",
+        "--sy-pitch-link",
+        "--sample",
+        &sample,
+        "--probe",
+        "sy:0x9354a:1",
+        "--probe",
+        "sy:0x9242d:1",
+    ]))
+    .unwrap();
+    // FPACK of the pitch word of key 60 (`step_join::entry_for_key`), and a moving step
+    let entry = nord_core::sinc::step_join::entry_for_key(60);
+    let line = |at: &str| {
+        report
+            .lines()
+            .find(|l| l.starts_with(&format!("probe sy:{at}+1")))
+            .unwrap_or_else(|| panic!("{report}"))
+    };
+    assert!(
+        line("0x9354a").ends_with(&format!("last [{entry:08x}]")),
+        "{report}"
+    );
+    assert!(!line("0x9242d").ends_with("last [00000000]"), "{report}");
+}
