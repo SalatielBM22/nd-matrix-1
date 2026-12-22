@@ -1,7 +1,7 @@
 # FX racks on several cores: what it gains (issues #691, #654)
 
 - **Checked:** 2026-12-22. Linux x86_64 KVM guest, 4 vCPUs (Intel Xeon, 2.1 GHz), release build.
-- **Sources:** `ns4 bench --scenario <s> --blocks 2000 [--fx-workers N]`, 5 rounds with the four variants alternated; `main` @ `e03305c3` against this change stacked on the block render (D1097). A temporary TSC timer around each stage of `engine/mix.rs` on `main` @ `8d0ed3bc`.
+- **Sources:** `ns4 bench --scenario <s> --blocks 2000 [--fx-workers N]`, 5 rounds with the four variants alternated; `main` @ `4ce76caf` against the same `main` merged with the block render (D1097) and this change. A temporary TSC timer around each stage of `engine/mix.rs` on `main` @ `8d0ed3bc`.
 - **Question:** How much of a block can run in parallel, and what do worker threads gain?
 
 ## 1. Parallel share
@@ -12,41 +12,25 @@
 
 Median of 5 runs, ms per block, deadline 2.667 ms. `main` and `0 workers` are one core.
 
-| Scenario | mean: main | 0 workers | 1 | 3 | p99: main | 0 workers | 1 | 3 |
-|---|---|---|---|---|---|---|---|---|
-| worst | 2.73 | 2.78 | 2.15 | 1.95 | 5.17 | 4.06 | 3.46 | 3.11 |
-| typical | 1.23 | 1.20 | 0.99 | 0.84 | 2.03 | 1.95 | 1.55 | 1.39 |
-| idle | 1.34 | 1.38 | 0.87 | 0.81 | 2.14 | 2.23 | 1.47 | 1.32 |
-| release | 1.44 | 1.37 | 0.97 | 0.79 | 2.55 | 2.38 | 1.46 | 1.38 |
-| worst-fw-chorus | 3.01 | 2.80 | 2.53 | 2.28 | 4.99 | 5.20 | 4.01 | 3.74 |
-| worst-fw-spin | 3.49 | 3.29 | 2.71 | 2.34 | 5.63 | 5.52 | 4.50 | 3.70 |
-| organ-bass | 1.33 | 1.26 | 1.08 | 0.96 | 1.94 | 2.01 | 1.70 | 1.79 |
-| organ-bass-fast | 1.41 | 1.30 | 1.11 | 0.91 | 2.13 | 2.10 | 1.76 | 1.74 |
-| organ-farfisa | 1.44 | 1.43 | 1.28 | 0.91 | 2.12 | 2.03 | 1.95 | 1.68 |
+| Scenario | mean: main | 0 workers | 1 | 3 | p99: main | 0 workers | 1 | 3 | worst block: main | 3 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| worst | 2.30 | 2.62 | 2.48 | 2.04 | 4.45 | 4.26 | 3.67 | 3.11 | 5.29 | 3.94 |
+| typical | 1.03 | 0.90 | 0.81 | 0.79 | 1.71 | 1.33 | 1.30 | 1.17 | 2.62 | 7.13 |
+| idle | 0.63 | 0.62 | 0.54 | 0.42 | 1.00 | 0.95 | 0.83 | 0.67 | 1.94 | 2.17 |
+| release | 1.42 | 1.38 | 0.98 | 0.82 | 2.26 | 2.11 | 1.52 | 1.24 | 3.15 | 2.46 |
+| worst-fw-chorus | 3.01 | 2.69 | 2.50 | 1.94 | 4.68 | 4.53 | 4.03 | 2.44 | 6.74 | 3.92 |
+| worst-fw-spin | 3.00 | 3.22 | 2.46 | 2.06 | 4.27 | 4.38 | 3.28 | 2.60 | 6.70 | 4.11 |
+| organ-bass | 0.98 | 0.92 | 0.90 | 0.78 | 1.59 | 1.56 | 1.44 | 1.08 | 2.03 | 1.72 |
+| organ-bass-fast | 0.90 | 0.92 | 0.93 | 0.86 | 1.13 | 1.57 | 1.46 | 1.18 | 1.50 | 1.71 |
+| organ-farfisa | 0.93 | 0.93 | 0.81 | 0.76 | 1.73 | 1.38 | 1.28 | 1.05 | 2.78 | 2.46 |
 
-Spread of the 5 runs for `worst`: mean `main` 2.46 to 3.53, 3 workers 1.82 to 2.47; p99 `main` 3.67 to 6.87, 3 workers 2.95 to 4.15. The guest is shared and noisy: differences under about 15 % between two rows are not significant.
-
-Worst block, median of the 5 runs, ms:
-
-| Scenario | main | 0 workers | 1 | 3 |
-|---|---|---|---|---|
-| worst | 8.46 | 6.16 | 5.22 | 6.10 |
-| typical | 4.48 | 3.68 | 3.88 | 3.22 |
-| idle | 5.92 | 3.56 | 4.26 | 3.05 |
-| release | 5.11 | 3.69 | 3.83 | 3.27 |
-| worst-fw-chorus | 7.41 | 7.57 | 6.55 | 7.39 |
-| worst-fw-spin | 9.54 | 7.85 | 6.41 | 5.85 |
-| organ-bass | 4.14 | 3.83 | 3.95 | 3.80 |
-| organ-bass-fast | 3.07 | 5.34 | 3.62 | 3.67 |
-| organ-farfisa | 4.14 | 3.03 | 4.32 | 4.34 |
-
-The worst block shows no consistent gain: it is dominated by the guest's own stalls.
+Spread of the 5 runs for `worst`: mean `main` 2.15 to 3.19, 3 workers 1.93 to 2.26; p99 `main` 3.18 to 5.72, 3 workers 2.53 to 3.28. The guest is shared and noisy: differences under about 15 % between two rows are not significant.
 
 The output hash of every scenario is the same in all four variants. `render_hash` (one core path) is byte identical to `main`.
 
 ## 3. Busy cores, and a real-time audio thread
 
-Four busy loops beside the bench, 3 runs of 1500 blocks, ms per block as `p99 (worst)` ranges.
+Measured before #1098 and #1102 were merged. Four busy loops beside the bench, 3 runs of 1500 blocks, ms per block as `p99 (worst)` ranges.
 
 | Case | Scenario | 0 workers | 3 workers |
 |---|---|---|---|
@@ -61,9 +45,9 @@ A real-time caller waiting on normal priority workers is a priority inversion, a
 
 ## Implications
 
-- 3 workers cut the mean by 24 % to 45 % and the p99 by 8 % to 46 % against `main` (`worst`: 29 % and 40 %).
-- The mean of `worst` is inside the deadline, its p99 (3.11 ms) is **not**. `worst-fw-chorus` and `worst-fw-spin` also miss it at p99. Workers alone do not fix #691.
-- One core (0 workers) is unchanged within the noise.
+- 3 workers against `main`: mean 5 % to 36 % lower, p99 30 % to 48 % lower, except `organ-bass-fast` (p99 not better). `worst`: mean 11 %, p99 30 %.
+- `worst` p99 (3.11 ms) is still **over** the deadline, so workers alone do not fix #691. `worst-fw-chorus` and `worst-fw-spin` are now just inside it (2.44 and 2.60 ms).
+- One core (0 workers) does not differ from `main` by more than the noise (`worst` mean reads 14 % higher with overlapping ranges).
 
 ## Not measured
 
