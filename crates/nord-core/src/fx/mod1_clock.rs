@@ -22,7 +22,8 @@ pub(super) struct StageClock {
     sync: Option<(f64, u32)>,
     exact: bool,
     ext_word: u32,
-    frac_frames: f64,
+    /// Position as a fraction of the span, so a tempo change keeps the phase.
+    word: ClockWord,
 }
 
 impl StageClock {
@@ -30,7 +31,7 @@ impl StageClock {
     /// and the clock restarts the word at zero.
     pub(super) fn set(&mut self, clock: Option<(f64, f32)>, exact: bool, word: u32) -> u32 {
         if clock.is_some() != self.sync.is_some() {
-            self.frac_frames = 0.0;
+            self.word.restart();
         }
         self.sync = clock.map(|(period, beats)| (period, multiplier(beats)));
         self.exact = exact;
@@ -46,13 +47,7 @@ impl StageClock {
         }
         // the word wraps once per `n` divisions
         let span = period * f64::from(n);
-        let mut word = ClockWord::default();
-        word.advance(self.frac_frames, span);
-        let out = word.advance(0.0, span);
-        if span.is_finite() && span > 0.0 {
-            self.frac_frames = (self.frac_frames + f64::from(frames)) % span;
-        }
-        Some(out)
+        Some(self.word.advance(f64::from(frames), span))
     }
 }
 
@@ -145,6 +140,21 @@ mod tests {
         assert_eq!(c.next(4), Some(0), "restarts");
         c.set(Some((1_000.0, 16.0)), true, 0x1234);
         assert_eq!(c.next(4), Some(0x1234), "the exact word is read as is");
+    }
+
+    #[test]
+    fn a_tempo_change_keeps_the_phase() {
+        let mut c = StageClock::default();
+        c.set(Some((24_000.0, 1.0)), false, 0);
+        for _ in 0..96_000 {
+            c.next(4);
+        }
+        let before = c.next(4).unwrap();
+        c.set(Some((24_000.0 * 120.0 / 140.0, 1.0)), false, 0);
+        let after = c.next(4).unwrap();
+        // one call further on, not a jump to the new tempo's position
+        let step = after.wrapping_sub(before);
+        assert!(step < 30_000, "{before:#x} then {after:#x}");
     }
 
     /// Ducks per second of a full depth tremolo at 120 BPM.
