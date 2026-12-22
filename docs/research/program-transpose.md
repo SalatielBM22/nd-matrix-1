@@ -26,7 +26,7 @@ Factory bank: all 384 programs have the enable bit 0; 382 store the value 1 (the
 ## Implications
 
 - `GlobalProgramDecoded` decodes and packs both fields.
-- `Stage4Engine::firmware_program_transpose` (`--firmware-program-transpose`) applies the value on load when enabled. Default off. Decision D1111.
+- `Stage4Engine::firmware_program_transpose` applies the value on load when enabled. Default on since the owner OK of 2026-12-22 (`--legacy-program-transpose` opts out). Decision D1111.
 - No factory program changes with the flag on, so a default flip would only affect user programs that enable Transpose.
 
 ## Follow-ups

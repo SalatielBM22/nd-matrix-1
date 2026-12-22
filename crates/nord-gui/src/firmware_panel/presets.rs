@@ -125,7 +125,10 @@ mod tests {
     fn engine_presets_compose_to_the_whole_presets() {
         for (fw, whole) in [(true, firmware()), (false, classic())] {
             let mut o = if fw { classic() } else { firmware() };
+            // engine-wide settings: only the whole presets change them
             o.firmware_routing = whole.firmware_routing;
+            o.program_transpose = whole.program_transpose;
+            o.control_laws = whole.control_laws;
             for e in ENGINES {
                 apply_engine(&mut o, e, fw);
             }
