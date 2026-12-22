@@ -415,7 +415,8 @@ pub struct SynthLayer {
     pub fw_osc_pre_filter: bool,
     /// Opt-in (default off, `--synth-fw-adr-law`, D210): the oracle envelope law of `fw_adr_law.rs`:
     /// the amp attack index of a negative word is scaled by `g / 127` (key byte `g`) per voice and
-    /// the decay records of both chains stop at the sustain level 0.5. Strip chain only.
+    /// the filter decay record stops at the sustain level 0.5. The amp decay falls as without the
+    /// switch (D1153). Strip chain only.
     pub fw_adr_law: bool,
     /// Opt-in (default off, `--synth-settled-rates`, D237): the strip chain reads the settled rate
     /// tables (`fw_env_settled.rs`) without the rest of `fw_adr_law`.

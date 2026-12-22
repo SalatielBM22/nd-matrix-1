@@ -13,9 +13,12 @@
 //!   the image default (`DM(0xC0DCE`), never written by the ARM in the recall or key streams) and
 //!   does not depend on the rate word, `g` or the key.
 //!
-//! Tags (`.agents/rules/provenance-in-code.md`): both facts are VERIFIED against the oracle (see
-//! each item). That the hardware keeps the 0.5 plateau on the audio output (the layer gain stage
-//! after the chain is not isolated) is ASSUMED. Spec: `docs/specs/synth-engine.md` s4.8.
+//! Tags (`.agents/rules/provenance-in-code.md`): both facts are VERIFIED against the oracle on
+//! the chain output (see each item). The engine does **not** apply the 0.5 floor to the amp: there
+//! the chain level is the audible gain, the stage that turns the amp chain into audio is not
+//! observed by the oracle or the LLE, and the manual has a finite Decay fade to silence
+//! (EMPIRICAL, manual p.33; `docs/research/synth-adr-sustain-consumer.md`). The filter keeps the
+//! floor: its chain level is seen at the cutoff tap. Spec: `docs/specs/synth-engine.md` s4.8.
 
 use super::fw_knob_laws::rate_index_for_knob;
 use super::fw_velocity::effective_g;
