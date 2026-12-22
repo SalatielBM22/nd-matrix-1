@@ -17,7 +17,7 @@ Replace ASSUMED LP24/HP24 and shelf topology with firmware-derived coefficients.
 ## Acceptance Criteria
 - [ ] Decode double constants (65.0, 24.0, ...) into idx formula
 - [ ] Determine row groups A,B,A',B',C,C' meaning (LP24/HP24 sections?)
-- [ ] Locate DSP image or SPI-flash source
+- [x] Locate DSP image or SPI-flash source
 
 ## Out of Scope
 Full SHARC emulation.

@@ -43,7 +43,7 @@ Open — Tier 1 ($0 quick wins):
 Open — Tier 2 ($0 high-impact engineering):
 - [ ] ns4-u8o2 Move firmware-derived files to runtime loading (**Class B code images & `native_bass_*.rs` first**, then Class C tables)
 - [ ] ns4-eh57 Second history rewrite after the firmware migrations
-- [ ] ns4-80xe Proactive trade dress mitigation: neutral non-red default panel theme
+- [x] ns4-80xe Proactive trade dress mitigation: neutral non-red default panel theme
 - [ ] ns4-pvb3 Permissive VST3 binding: DAW host checks
 
 Deferred / Optional (only if commercializing or contacted by a rights holder):
