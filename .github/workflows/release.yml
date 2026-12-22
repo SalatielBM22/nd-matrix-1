@@ -94,7 +94,7 @@ jobs:
     name: Build (${{ matrix.target }})
     needs: plan
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60 # the PGO training build roughly doubles the compile time (D506)
+    timeout-minutes: 60 # the PGO training build roughly doubles the compile time (D1127)
     strategy:
       fail-fast: false
       matrix:
@@ -174,7 +174,7 @@ jobs:
           done
 
       # Trains on synthetic programs only and sets CARGO_ENCODED_RUSTFLAGS=-Cprofile-use for the
-      # steps below (D506, docs/research/release-lto-pgo.md).
+      # steps below (D1127, docs/research/release-lto-pgo.md).
       - name: Build PGO profile
         shell: bash
         run: python tools/pgo_release.py --target "${{ matrix.target }}"

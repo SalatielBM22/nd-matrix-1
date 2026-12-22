@@ -25,4 +25,4 @@ Heavy presets render faster with unchanged sound.
 Engine render loop changes, panic strategy, `[profile.release]`.
 
 ## Summary of Changes
-`tools/pgo_release.py`, `release.yml`, `docs/research/release-lto-pgo.md`, decision entry, `docs/RELEASING.md`.
+`tools/pgo_release.py`, `release.yml`, `docs/research/release-lto-pgo.md`, D1127 (PR #1127), `docs/RELEASING.md`.
