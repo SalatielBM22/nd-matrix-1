@@ -5,6 +5,7 @@
 //! 4. Auto-Opening First-Run Quick Setup Wizard
 
 mod browser;
+mod inspector_layers;
 mod save;
 mod settings;
 mod setup;

@@ -1,8 +1,6 @@
 //! Synth engine bay (Violet): 3 layers, live scope, Osc & Filter / Env & LFO / Arp & Gate tabs.
 
-use super::{
-    bay_card, focus_layer_button, header, spaced_knob_row, sub_panel, zone_and_flags_strip,
-};
+use super::{bay_card, header, layer_controls, spaced_knob_row, sub_panel, zone_and_flags_strip};
 use crate::audio::{AudioCommand, AudioHandle, SynthEdit, SynthParam, SynthTarget};
 use crate::modern_ui::state::{BrowserScope, ModernUiState, SynthSubTab};
 use crate::modern_ui::synth_view::SynthView;
@@ -51,8 +49,7 @@ pub fn render_synth_bay(
                     .color(ACCENT_SYNTH),
             );
             let sname = state
-                .loaded_sample_name
-                .as_deref()
+                .sample_name(sf)
                 .unwrap_or("Analog Warm Saw")
                 .to_owned();
             if header::sound_header(ui, "synth", &sname, ACCENT_SYNTH, |ui| {
@@ -60,7 +57,7 @@ pub fn render_synth_bay(
                     crate::modern_ui::fx_modes::leave_modes_and_send(state, audio);
                     state.fx_focus = 2;
                 }
-                if super::init_chip(ui, audio, Section::Synth, sf, ACCENT_SYNTH) {
+                if super::init_chip(ui, state, audio, Section::Synth, sf, ACCENT_SYNTH) {
                     v = SynthView::default();
                 }
                 let synth_solo =
@@ -108,14 +105,18 @@ pub fn render_synth_bay(
                         .enumerate()
                         {
                             ui.vertical(|ui| {
-                                let foc = modern.kb.focus(Section::Synth) == idx;
-                                if focus_layer_button(ui, lbl, *act, foc, ACCENT_SYNTH).clicked()
-                                    && modern.kb.click_layer(Section::Synth, idx, *act)
-                                {
-                                    *act = !*act;
+                                if layer_controls(
+                                    ui,
+                                    lbl,
+                                    act,
+                                    &mut modern.kb,
+                                    Section::Synth,
+                                    idx,
+                                    ACCENT_SYNTH,
+                                ) {
                                     audio.send_command(AudioCommand::SetLayerActive(4 + idx, *act));
                                 }
-                                if vertical_fader(ui, lvl, ACCENT_SYNTH, 164.0) {
+                                if vertical_fader(ui, lvl, ACCENT_SYNTH, 142.0) {
                                     let cmd = match idx {
                                         0 => AudioCommand::SetSynthLevel(*lvl),
                                         1 => AudioCommand::SetSynthBLevel(*lvl),
