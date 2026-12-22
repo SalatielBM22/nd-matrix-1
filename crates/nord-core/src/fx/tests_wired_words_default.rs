@@ -1,5 +1,6 @@
-//! The opt-in firmware delay and compressor words leave the default render bit-identical: the
-//! values below were taken from the chain before the switches existed (`origin/main` 37940c5).
+//! The delay filter opt-out (`--legacy-delay-fb-filter`, D1152) with the opt-in ping-pong matrix
+//! and compressor words off reproduces the render of the chain before the switches existed: the
+//! values below were taken from it (`origin/main` 37940c5).
 //! As in `tests/golden_render.rs`, peak and RMS are checked everywhere; the exact bits only on
 //! x86-64 Linux, where they were taken (other math libraries round differently).
 
@@ -15,6 +16,7 @@ fn render_fingerprint() -> (u64, f64, f64) {
     let (mut peak, mut sum, mut count) = (0f64, 0f64, 0u32);
     for (filter, ping_pong) in [(DelayFilterMode::Off, false), (DelayFilterMode::Bp, true)] {
         let mut fx = LayerFxChain::new(48_000.0);
+        fx.firmware_fx.delay_fb_filter = false;
         fx.comp_enabled = true;
         fx.comp_fast = true;
         fx.comp_amount = 0.8;
@@ -43,7 +45,7 @@ fn render_fingerprint() -> (u64, f64, f64) {
 }
 
 #[test]
-fn default_chain_matches_the_chain_before_the_switches() {
+fn the_delay_filter_opt_out_matches_the_chain_before_the_switches() {
     let (hash, peak, rms) = render_fingerprint();
     println!("peak {peak:.9} rms {rms:.9}");
     let near = |a: f64, b: f64| (a - b).abs() <= 1e-5 * b;

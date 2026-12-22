@@ -28,7 +28,7 @@ Every Nord Stage 4 front-panel control from the manual exists in the emulator wi
 - [x] `clap-validator` run on the built CLAP: 30 of 44 pass, 1 real crash fixed, 4 failures upstream (nih-plug), details in `docs/HOST_COMPATIBILITY.md` 7.4
 - [x] Headless host-lifecycle test for the plugin (`crates/nord-plugin/tests/host_lifecycle.rs`)
 - [ ] Host smoke test with evidence in Reaper and Bitwig (no DAW available; checklist in `docs/HOST_COMPATIBILITY.md` 7.7)
-- [ ] VST3 validator run (not installable via cargo or pip)
+- [x] VST3 validator run (not installable via cargo or pip)
 
 ## Out of Scope
 - Redistributing Clavia photos, manuals or firmware; `.reference/` stays git-ignored

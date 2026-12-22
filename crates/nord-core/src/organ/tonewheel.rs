@@ -232,7 +232,7 @@ impl OrganLayer {
         }
 
         // Apply per-tonewheel pickup calibration and -42 dB generator bin crosstalk matrix.
-        // The opt-in firmware wheel law carries its own leakage, so it replaces this bleed.
+        // The firmware wheel law carries its own leakage, so it replaces this bleed.
         let bleed = if self.b3_wheel_law_active() {
             0.0
         } else {

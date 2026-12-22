@@ -18,6 +18,8 @@ pub struct SampleOpts {
     pub file: Option<PathBuf>,
     /// `--sample-bind-after TICK`: ARM tick of the bind (default [`SAMPLE_BIND_TICK`]).
     pub bind_after: Option<u64>,
+    /// `--sample-sty`: also send the sample's `sty` DSP tables (`nord_lle::sample_sty`).
+    pub sty: bool,
 }
 
 impl SampleOpts {
@@ -27,6 +29,10 @@ impl SampleOpts {
         flag: &str,
         value: &mut dyn FnMut() -> Result<String, String>,
     ) -> Result<bool, String> {
+        if flag == "--sample-sty" {
+            self.sty = true;
+            return Ok(true);
+        }
         match flag {
             "--sample" => self.file = Some(value()?.into()),
             "--sample-bind-after" => {
@@ -42,7 +48,7 @@ impl SampleOpts {
     }
 
     pub fn is_set(&self) -> bool {
-        self.file.is_some() || self.bind_after.is_some()
+        self.file.is_some() || self.bind_after.is_some() || self.sty
     }
 
     /// The bind tick: the option, else the golden scenario's tick.
@@ -54,6 +60,9 @@ impl SampleOpts {
     pub fn read(&self) -> Result<Option<Vec<u8>>, String> {
         if self.file.is_none() && self.bind_after.is_some() {
             return Err("--sample-bind-after needs --sample".into());
+        }
+        if self.file.is_none() && self.sty {
+            return Err("--sample-sty needs --sample".into());
         }
         self.file
             .as_ref()
@@ -104,6 +113,9 @@ mod tests {
         assert_eq!(o.read(), Ok(None));
         o.bind_after = Some(1);
         assert!(o.read().is_err());
+        let mut s = SampleOpts::default();
+        assert_eq!(take(&mut s, "--sample-sty", "unused"), Ok(true));
+        assert!(s.is_set() && s.read().unwrap_err().contains("--sample-sty"));
         o.file = Some("no/such.nsmp4".into());
         assert!(o.read().unwrap_err().contains("no/such.nsmp4"));
     }

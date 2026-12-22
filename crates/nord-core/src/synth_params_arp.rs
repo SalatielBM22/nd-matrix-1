@@ -55,7 +55,7 @@ pub fn apply_arp_modes(synth: &mut SynthLayer, dec: &SynthLayerDecoded) {
         // Gate mode: the RANGE value is the envelope hardness.
         perf.gate_env = dec.arp.gate_env();
     } else {
-        let thirds = dec.arp.range_thirds();
+        let thirds = synth.range_thirds_of(dec.arp.range) as u8;
         synth.arp_range_raw = dec.arp.range;
         synth.arp_octave_range = 1 + thirds / 3;
         synth.perf.range_extra_thirds = thirds % 3;
@@ -95,9 +95,8 @@ pub fn invert_arp_modes(synth: &SynthLayer, dec: &mut SynthLayerDecoded) {
         }
     } else {
         let thirds = synth.arp_octave_range.saturating_sub(1) * 3 + perf.range_extra_thirds;
-        if dec.arp.range_thirds() != thirds {
-            let n = f32::from(thirds.min(9)) / 9.0;
-            dec.arp.range = (n * 127.0).round() as u8;
+        if synth.range_thirds_of(dec.arp.range) != u32::from(thirds) {
+            dec.arp.range = synth.range_raw_for(u32::from(thirds)).round() as u8;
         }
     }
     let division = usize::from(perf.arp_division.index()).min(CLOCK_DIVISIONS - 1);
@@ -320,5 +319,64 @@ mod tests {
             n += 1;
         }
         assert_eq!(n, 2 * CLOCK_DIVISIONS);
+    }
+
+    #[test]
+    fn under_the_range_law_a_panel_range_survives_save_and_reload() {
+        let law = || {
+            let mut s = SynthLayer::new(48_000.0);
+            s.arp_range_law = true;
+            s.arp_mode = ArpMode::Up;
+            s
+        };
+        for thirds in 0..=9u8 {
+            let mut s = law();
+            s.arp_octave_range = 1 + thirds / 3;
+            s.perf.range_extra_thirds = thirds % 3;
+            let mut dec = layer(SynthArpDecoded::default(), true);
+            invert_arp_modes(&s, &mut dec);
+            let mut back = law();
+            apply_arp_modes(&mut back, &dec);
+            let got = (back.arp_octave_range, back.perf.range_extra_thirds);
+            assert_eq!(got, (s.arp_octave_range, s.perf.range_extra_thirds));
+            assert_eq!(back.panel_range_raw(), s.panel_range_raw(), "{thirds}");
+        }
+    }
+
+    #[test]
+    fn the_range_law_can_be_switched_on_after_the_program_loads() {
+        let dec = layer(
+            SynthArpDecoded {
+                range: 64,
+                ..Default::default()
+            },
+            true,
+        );
+        let mut s = applied(&dec);
+        s.set_arp_range_law(true);
+        assert_eq!((s.arp_octave_range, s.perf.range_extra_thirds), (3, 0));
+        assert_eq!(s.panel_range_raw(), 64.0);
+        s.set_arp_range_law(false);
+        assert_eq!((s.arp_octave_range, s.perf.range_extra_thirds), (2, 2));
+    }
+
+    #[test]
+    fn under_the_range_law_store_keeps_an_edit_the_old_decode_would_hide() {
+        // Raw 64 is 6 thirds under the law and 5 on the old scale: an edit to 5 must be stored.
+        let mut dec = layer(
+            SynthArpDecoded {
+                range: 64,
+                ..Default::default()
+            },
+            true,
+        );
+        let mut s = SynthLayer::new(48_000.0);
+        s.arp_range_law = true;
+        let cutoff = crate::morph::MorphParameter::new(0.0);
+        crate::synth_params::apply_decoded_layer(&mut s, &mut cutoff.clone(), &dec);
+        s.arp_octave_range = 2;
+        s.perf.range_extra_thirds = 2;
+        crate::synth_params_export::export_decoded_layer(&s, &cutoff, &mut dec);
+        assert_eq!(dec.arp.range, 56);
     }
 }

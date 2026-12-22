@@ -37,6 +37,7 @@ mod farfisa_keys_tests;
 mod farfisa_proc_gain;
 mod farfisa_wheels;
 mod firmware_bank;
+mod firmware_parts;
 mod globals;
 mod keyclick;
 mod lane_mix;
@@ -102,6 +103,7 @@ pub use b3_key_taper::firmware_status as b3_key_weights_status;
 pub use b3_keys::{A_CAPTURED_WHEELS as B3_A_CAPTURED_WHEELS, WHEEL_GAIN as B3_WHEEL_GAIN};
 pub use b3_perc_weights::firmware_status as b3_perc_weights_status;
 pub use b3_wheel_law::firmware_status as b3_wheel_law_status;
+pub use b3_wheel_law::firmware_status_of as b3_wheel_law_status_of;
 pub use b3_wheels::{
     base_step as b3_base_step, firmware_note_hz as b3_firmware_note_hz, note_hz as b3_note_hz,
     note_step as b3_note_step, B3Wheels, ARM_FINE_WORD as B3_ARM_FINE_WORD,
@@ -269,6 +271,8 @@ pub struct OrganLayer {
     /// Opt-in B3 processor stage (`set_b3_processor`, `b3_fw_stage.rs`).
     b3_fw_processor: bool,
     b3_fw: Option<Box<b3_bass_stage::B3BassStage>>,
+    /// Firmware derived tables and stages that wait for their option (`firmware_parts.rs`).
+    parts: firmware_parts::FirmwareParts,
     lane_mixer: LaneMixer,
     weight_state: WeightState,
     tonewheel_phases: [f32; NUM_TONEWHEELS],
@@ -303,10 +307,12 @@ pub struct OrganLayer {
 }
 
 impl OrganLayer {
-    /// Exchanges the firmware Leslie (processor and its option values) with `other`. It belongs to
-    /// the engine's run options, not to the program: every path that replaces an organ layer hands
-    /// the live one to the new layer (D483).
-    pub(crate) fn swap_leslie(&mut self, other: &mut OrganLayer) {
+    /// Hands what the engine owns from `old`, the layer this one replaces: the firmware Leslie
+    /// (processor and its option values, D483) and the firmware organ parts (D1200). Both belong
+    /// to the engine's run options, not to the program, so every path that replaces an organ layer
+    /// calls this.
+    pub(crate) fn swap_engine_owned(&mut self, other: &mut OrganLayer) {
+        self.take_firmware_parts(other);
         std::mem::swap(&mut self.leslie_fw, &mut other.leslie_fw);
         std::mem::swap(&mut self.leslie_gain, &mut other.leslie_gain);
         std::mem::swap(&mut self.leslie_fw_drive, &mut other.leslie_fw_drive);
@@ -387,6 +393,7 @@ impl OrganLayer {
             b3_bass: None,
             b3_fw_processor: false,
             b3_fw: None,
+            parts: Default::default(),
             lane_mixer: LaneMixer::new(sample_rate),
             weight_state: WeightState::new(sample_rate, [8, 8, 8, 0, 0, 0, 0, 0, 0]),
             tonewheel_phases: [0.0; NUM_TONEWHEELS],

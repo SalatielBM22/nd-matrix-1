@@ -167,6 +167,9 @@ pub fn sync_panel_from_params(idx: &ParamIndex, s: &mut Stage4PanelState) {
     if let Some(v) = i("pianox_timbre_1").and_then(timbre_from_index) {
         s.piano_timbre = v;
     }
+    if b("pianox_neutral_1") == Some(true) {
+        s.piano_timbre = PianoTimbre::Off;
+    }
     if let Some(v) = i("pianox_touch_1").and_then(touch_from_index) {
         s.piano_touch = v;
     }
