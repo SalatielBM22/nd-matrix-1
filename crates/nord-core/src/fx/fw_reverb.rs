@@ -25,6 +25,7 @@ pub struct Reverb<F: Fp> {
     wrap: Wrap<F>,
     core: Core<F>,
     rvb_type: usize,
+    color: usize,
     last_ui: f32,
     inp: [Frame; 4],
     out: [Frame; 4],
@@ -43,6 +44,7 @@ impl<F: Fp> Reverb<F> {
             wrap: Wrap::new(),
             core: Core::new(rvb_type),
             rvb_type: rvb_type.min(1),
+            color: 0,
             last_ui: f32::NAN,
             inp: [[0.0; 2]; 4],
             out: [[0.0; 2]; 4],
@@ -56,6 +58,7 @@ impl<F: Fp> Reverb<F> {
         self.wrap = Wrap::new();
         self.core.reset(rvb_type);
         self.rvb_type = rvb_type.min(1);
+        self.color = 0;
         self.last_ui = f32::NAN;
         self.inp = [[0.0; 2]; 4];
         self.out = [[0.0; 2]; 4];
@@ -65,6 +68,18 @@ impl<F: Fp> Reverb<F> {
     /// No [`Reverb::set_amount`] since `new` or `set_type`: the first amount must be settled.
     pub(super) fn is_fresh(&self) -> bool {
         self.last_ui.is_nan()
+    }
+
+    /// Sets `kRvbColor` (0 Normal, 1 Dark, 2 Bright; larger values are Normal): the output filter
+    /// words of the type, written into the running instance.
+    pub fn set_color(&mut self, color: usize) {
+        self.color = if color <= 2 { color } else { 0 };
+        self.core.set_colour(self.rvb_type, self.color);
+    }
+
+    /// The `kRvbColor` value in the instance.
+    pub fn color(&self) -> usize {
+        self.color
     }
 
     /// The `kRvbType` this instance runs.

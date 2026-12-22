@@ -33,7 +33,9 @@ mod fw_compressor;
 mod fw_defaults;
 mod fw_defaults_table;
 mod fw_delay;
+mod fw_delay_analog;
 mod fw_delay_fb;
+pub(crate) use fw_delay_analog::DelayUnit;
 mod fw_delay_line;
 pub mod fw_delay_sync;
 mod fw_delay_table;
@@ -41,7 +43,9 @@ pub mod fw_delay_time;
 mod fw_drive_tables;
 mod fw_ens;
 mod fw_eq;
+mod fw_eq_stack;
 mod fw_eq_tables;
+mod fw_eq_words;
 mod fw_ext40;
 mod fw_flang;
 pub mod fw_leslie;
@@ -274,7 +278,7 @@ pub use fw_delay::{ctx as fw_delay_ctx, DelayIo, FwDelay};
 pub use fw_ext40::{Fp, E40};
 pub use fw_leslie::{FwLeslie, FwLeslieE40};
 pub use fw_leslie_ring::RingAdvance;
-pub use fw_live::{live_install, LiveInstall};
+pub use fw_live::{live_install, live_install_eq, LiveInstall};
 pub use fw_map::AllpassType;
 pub use fw_params::{
     compressor_for_amount, compressor_for_amount_row, set_allpass, set_amp_drive,
@@ -436,10 +440,12 @@ pub struct LayerFxChain {
     /// Frames per call of the firmware RM / A-WAH / WAH / PUMP stage: 2 (default) or 4 (the live
     /// oracle pass, `fx_live_native --pass-frames 4`).
     pub mod1_rest_frames: usize,
-    /// Frames per call the layer's unit gives the RM / A-WAH / WAH / PUMP routines: twice the ARM's
+    /// Frames per call the layer's unit gives the RM / A-WAH / WAH / PUMP routines and the Amp EQ
+    /// tone stack (`firmware_fx.eq_unit_calls`): twice the ARM's
     /// block count word (VERIFIED boot words: 1 block for the organ and piano units, 2 for the
     /// synth units; a call processes exactly `2 x count` frames, `docs/research/fx-mod1-call-count.md`).
-    /// 2 here; the engine sets 4 on the synth chains. Used only with `firmware_fx.mod1_unit_calls`.
+    /// 2 here; the engine sets 4 on the synth chains. Used only with `firmware_fx.mod1_unit_calls`
+    /// and `firmware_fx.eq_unit_calls`.
     pub mod1_unit_frames: usize,
     /// This chain belongs to an organ layer, whose unit differs from the synth and piano ones (it
     /// keeps a drive stage under amp type 7, `clean_drive_active`). Set by the engine, never copied.
@@ -466,6 +472,10 @@ pub struct LayerFxChain {
     /// The converters while the rate match is off, so switching it back on on the audio
     /// thread allocates nothing (D481).
     fw_rate_match_parked: [Option<Box<RateMatch>>; 3],
+    /// Frames per call of the firmware Amp EQ tone stack: 2 (default, `0x1243F4`, the piano and
+    /// organ units) or 4 (`0x124497`, the routine the synth units install; 2 more frames of
+    /// latency). Used only with `firmware_fx.eq`.
+    pub eq_frames: usize,
     /// The firmware Amp EQ (`firmware_fx.eq`), built when first needed.
     fw_eq: Option<fw_eq::FwEqStage>,
     /// The firmware drive of a layer with no amp model (`firmware_fx.clean_drive`).
@@ -530,6 +540,10 @@ pub struct LayerFxChain {
     fw_delay_filter: fw_delay_fb::FeedbackFilter,
     /// Level ratio and packed storage of `FirmwareFx::delay_line`.
     fw_delay_line: fw_delay_line::FwDelayLine,
+    /// Low-pass and time glide of `FirmwareFx::delay_analog_fw`, and the engine type of the unit
+    /// (set by the engine; its low-pass cutoff differs).
+    fw_delay_analog: fw_delay_analog::FwDelayAnalog,
+    pub(crate) delay_unit: fw_delay_analog::DelayUnit,
     delay_hp_state: [f32; 2],
     fdn_bufs: Box<[[f32; FDN_BUF_LEN]; FDN_SIZE]>,
     fdn_write_indices: [usize; FDN_SIZE],
@@ -636,6 +650,7 @@ impl LayerFxChain {
             fw_rate_match_rvb: RateMatch::supports(fs).then(|| Box::new(RateMatch::new(fs))),
             fw_rate_match_tone: RateMatch::supports(fs).then(|| Box::new(RateMatch::new(fs))),
             fw_rate_match_parked: [None, None, None],
+            eq_frames: 2,
             fw_eq: None,
             fw_clean_drive: None,
             fw_lp24: None,
@@ -685,6 +700,8 @@ impl LayerFxChain {
             delay_lp_state: [0.0; 2],
             fw_delay_filter: fw_delay_fb::FeedbackFilter::default(),
             fw_delay_line: fw_delay_line::FwDelayLine::default(),
+            fw_delay_analog: fw_delay_analog::FwDelayAnalog::default(),
+            delay_unit: fw_delay_analog::DelayUnit::default(),
             delay_hp_state: [0.0; 2],
             fdn_bufs: crate::heap_array::zeroed_rows::<FDN_SIZE, FDN_BUF_LEN>(),
             fdn_write_indices: [0; FDN_SIZE],

@@ -30,8 +30,16 @@ def test_amount_words_are_the_captured_pair():
 
 def test_the_rust_table_lists_every_case():
     case = {
-        "type": 0, "send": 1, "dry": 2, "kind": "noise", "hash": 3, "nonzero": 4, "first": 0,
+        "type": 0, "color": 2, "send": 1, "dry": 2, "kind": "noise", "hash": 3, "nonzero": 4,
+        "first": 0,
         "samples": [(0, [0] * 8)],
     }  # fmt: skip
     text = g.rust([case])
+    assert "color: 2," in text
     assert "noise: true," in text and "pub(super) const GOLDEN: [Golden; 1]" in text
+
+
+def test_colour_overrides_are_empty_for_normal_and_the_filter_words_otherwise():
+    assert g.colour_overrides(0, 0) == {}
+    assert sorted(g.colour_overrides(0, 1)) == [12, 13, 14, 15, 16]
+    assert sorted(g.colour_overrides(1, 2)) == [-11, 12, 13, 14, 15, 16]

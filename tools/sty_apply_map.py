@@ -4,8 +4,8 @@
 `sty_parse_map.py` shows where each `sty` byte lands in the sample object. This tool calls the
 routine that applies the parsed struct (`object + 0xFC`) to a synth layer (`0xC01C1ACC`, OS v1.66),
 changes one struct field at a time, records the words it writes into the layer parameter block
-(`layer + 0x238`) and fits each destination to a conversion law. The routine ends in a virtual call
-that faults in this direct invocation; only the writes before it are used.
+(`layer + 0x238`) and fits each destination to a conversion law. `layer` is the synth layer object
+the apply switch itself passes, read from the table at `0xC05B028C`.
 
     uv run --with unicorn --with capstone python tools/sty_apply_map.py \\
         target/fw_unpacked/bank0_CODE.bin target/fw_unpacked/bank0_SRAM.bin \\
@@ -24,9 +24,10 @@ from pathlib import Path
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-# VERIFIED (run, this tool): the apply routine, its first argument `layer + 0x238`, the synth layer
-# A object of the settled state, and the struct inside the sample object.
-APPLY, BLOCK, LAYER, STRUCT, STRUCT_LEN = 0xC01C1ACC, 0x238, 0x90682C80, 0xFC, 0x17C
+# VERIFIED (run: `r0` of the apply switch `0xC0017088` during `Edt_Syn_kSmpId` edits is entry 0 of
+# the synth layer table, and the routine returns): the apply routine, the block offset of its first
+# argument, and the struct inside the sample object.
+APPLY, BLOCK, STRUCT, STRUCT_LEN = 0xC01C1ACC, 0x238, 0xFC, 0x17C
 BYTE_PROBES, WORD_PROBES = (1, 64, 100, 127), (10, 1000, 2000)
 CSV_HEADER = "struct_offset,sty_byte,value,dest_offset,word,law"
 FIT_TOLERANCE = 1e-6
@@ -115,17 +116,18 @@ def probe(ns: argparse.Namespace) -> dict:  # pragma: no cover - needs local fir
     if sp.load_sample(emu) != 0:
         raise SystemExit("loader failed")
     sp.bind_layer(emu, 0)
+    lay = emu.read32(sp.SYNTH_LAYER_TABLE)
     parsed = objects[0] + STRUCT
     base = bytes(emu.uc.mem_read(parsed, STRUCT_LEN))
-    layer = bytes(emu.uc.mem_read(LAYER, 0x2000))
+    layer = bytes(emu.uc.mem_read(lay, 0x1000))
     written: dict[int, int] = {}
     read: set[int] = set()
 
     def on_write(_uc, _access, address, _size, value, _data) -> None:  # noqa: ANN001
-        if address >= LAYER + BLOCK:
-            written[address - LAYER - BLOCK] = value & 0xFFFFFFFF
+        if address >= lay + BLOCK:
+            written[address - lay - BLOCK] = value & 0xFFFFFFFF
 
-    emu.uc.hook_add(unicorn.UC_HOOK_MEM_WRITE, on_write, begin=LAYER, end=LAYER + 0x1FFF)
+    emu.uc.hook_add(unicorn.UC_HOOK_MEM_WRITE, on_write, begin=lay, end=lay + 0xFFF)
     emu.uc.hook_add(
         unicorn.UC_HOOK_MEM_READ,
         lambda _uc, _a, address, *_: read.add(address - parsed),
@@ -134,15 +136,12 @@ def probe(ns: argparse.Namespace) -> dict:  # pragma: no cover - needs local fir
     )
 
     def run(offset: int | None, value: int = 0) -> dict[int, int]:
-        emu.uc.mem_write(LAYER, layer)
+        emu.uc.mem_write(lay, layer)
         emu.uc.mem_write(parsed, base)
         if offset is not None:
             emu.uc.mem_write(parsed + offset, struct.pack("<I", value))
         written.clear()
-        try:
-            ec.ast.call_preserving(emu, APPLY, LAYER + BLOCK, parsed, max_insns=5_000_000)
-        except unicorn.UcError:
-            pass  # the trailing virtual call
+        ec.ast.call_preserving(emu, APPLY, lay + BLOCK, parsed, max_insns=5_000_000)
         return dict(written)
 
     run(None)

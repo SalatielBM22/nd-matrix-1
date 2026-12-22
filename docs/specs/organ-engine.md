@@ -433,11 +433,11 @@ Research: [organ-key-taper](../research/organ-key-taper.md). The ARM holds 128 k
 Research: [organ-percussion-key-weights](../research/organ-percussion-key-weights.md). The ARM holds 128 keys x 2 harmonics (2nd, 3rd) of values; the percussion key word is `127 * value * 2^-19` (VERIFIED), and the B3 processor scales the partial by it (D465).
 
 - Off (default): the partial takes the 4' weight of the drawbar rows (ASSUMED).
-- On: the partial on the `B3Wheels` path is `A[wheel] * W_perc(key, harmonic)`. Where the ARM writes no window word (`n - 24 [+ 7]` outside 0..=78) the partial is silent (VERIFIED keys 21..108, ASSUMED outside).
-- The percussion level relative to the drawbars is unchanged (ASSUMED anchor).
+- On: the partial on the `B3Wheels` path is `A'[wheel] * W_perc(key, harmonic) * R(k)`, `k = n - 24 [+ 7]`, times the firmware level words and the envelope, added outside the dry dip. `R` is the measured response of the processor's percussion path (VERIFIED, D1189, `b3_perc_response.rs`, [organ-percussion-response](../research/organ-percussion-response.md)); `A'` is the wheel amplitude after the percussion item's write. Where the ARM writes no window word (`k` outside 0..=78) the partial is silent (VERIFIED keys 21..108, ASSUMED outside).
+- With `--b3-percussion-envelope on` it is within 0.64 dB of the `--b3-processor on` stage (keys 48, 60, 72, both harmonics, every speed and level).
 - Independent of 3.4.2 and of `--b3-percussion-envelope`.
 - The table is read at setup from `NS4_WAVE_TABLES` (D128, OS v1.66 and v1.68). Without the file `--b3-percussion-weights on` is an error; the library call keeps the default. Layer Init keeps it.
-- Tests: `b3_perc_weights::tests`, `render_opts_organ_click::tests`.
+- Tests: `b3_perc_weights::tests`, `b3_perc_response::tests`, `b3_bass_fw::perc_response_oracle` (needs the update file), `render_opts_organ_click::tests`.
 
 ### 3.5 Swell pedal (D495, opt-in)
 

@@ -20,8 +20,9 @@ mod b3_fw_stage;
 mod b3_fw_stage_tests;
 mod b3_key_taper;
 mod b3_keys;
-#[allow(dead_code)] // data only, not wired (research organ-percussion-path)
+#[allow(dead_code)] // the B3 stage uses the coefficient block; the key tables are data only
 mod b3_perc_fw;
+mod b3_perc_response;
 mod b3_perc_weights;
 mod b3_tail;
 mod b3_weights;
@@ -39,7 +40,7 @@ mod firmware_bank;
 mod globals;
 mod keyclick;
 mod lane_mix;
-mod output_level;
+pub(crate) mod output_level;
 mod percussion_fw_env;
 mod percussion_fw_gain;
 mod percussion_poly;

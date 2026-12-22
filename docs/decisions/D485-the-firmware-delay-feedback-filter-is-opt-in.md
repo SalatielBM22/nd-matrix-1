@@ -1,6 +1,7 @@
 ### D485. The firmware delay feedback filter is opt-in
 
 - **Status:** superseded by [D1152](D1152-delay-filter-and-b3-wheel-law-join-the-default.md) (the default): the filter is on by default, `--legacy-delay-fb-filter` restores the engine filter.
+- **Decided by:** the repo owner, through D1152.
 - **Context:** The engine filters only the repeats with 280 Hz / 2.2 kHz one-poles (no recorded source). The firmware filters the input and the repeats with a feedback-dependent all-pass pair, also with the filter off (s3).
 - **Decision:** `FirmwareFx::delay_fb_filter` (`--fx-delay-fb-filter`) runs that pair on what enters the line, in place of the engine filter. Corners are evaluated at the engine rate.
 - **Why:** Closed form within 2 ulp of the ARM words, kernel null 3.8e-7 against the oracle.

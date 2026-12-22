@@ -6,6 +6,7 @@
 
 pub(super) struct Golden {
     pub rvb_type: usize,
+    pub color: usize,
     pub send: u32,
     pub dry: u32,
     pub noise: bool,
@@ -18,9 +19,10 @@ pub(super) struct Golden {
 pub(super) const CALLS: usize = 3000;
 pub(super) const SEED: u32 = 0x2545f491;
 
-pub(super) const GOLDEN: [Golden; 4] = [
+pub(super) const GOLDEN: [Golden; 8] = [
     Golden {
         rvb_type: 0,
+        color: 0,
         send: 0x3f800000,
         dry: 0x00000000,
         noise: false,
@@ -74,6 +76,7 @@ pub(super) const GOLDEN: [Golden; 4] = [
     },
     Golden {
         rvb_type: 0,
+        color: 0,
         send: 0x3ec00000,
         dry: 0x3f6d517e,
         noise: true,
@@ -127,6 +130,7 @@ pub(super) const GOLDEN: [Golden; 4] = [
     },
     Golden {
         rvb_type: 1,
+        color: 0,
         send: 0x3f800000,
         dry: 0x00000000,
         noise: false,
@@ -180,6 +184,7 @@ pub(super) const GOLDEN: [Golden; 4] = [
     },
     Golden {
         rvb_type: 1,
+        color: 0,
         send: 0x3ec00000,
         dry: 0x3f6d517e,
         noise: true,
@@ -227,6 +232,222 @@ pub(super) const GOLDEN: [Golden; 4] = [
                 [
                     0xbd109218, 0xbe029311, 0xbcc0101f, 0x3d93c3ab, 0x3d3e12ea, 0x3e2de6d6,
                     0xbcd2b690, 0xbd4a1d4f,
+                ],
+            ),
+        ],
+    },
+    Golden {
+        rvb_type: 0,
+        color: 1,
+        send: 0x3f800000,
+        dry: 0x00000000,
+        noise: true,
+        hash: 0x8ccf2b4825b4a98c,
+        nonzero: 13310,
+        first: 1336,
+        samples: &[
+            (
+                1336,
+                [
+                    0x00000000, 0x00000000, 0x01a62232, 0x01a62232, 0x8088ebeb, 0x8088ebeb,
+                    0x83abff9f, 0x83abff9f,
+                ],
+            ),
+            (
+                1337,
+                [
+                    0x01782d18, 0x01782d18, 0x05d0cc1a, 0x05d0cc1a, 0x0523d71f, 0x0523d71f,
+                    0x87d5c45a, 0x87d5c45a,
+                ],
+            ),
+            (
+                1338,
+                [
+                    0x879f12d3, 0x879f12d3, 0x09c1f375, 0x09c1f375, 0x09cdf201, 0x09cdf201,
+                    0x8b9ceb44, 0x8b9ceb44,
+                ],
+            ),
+            (
+                1500,
+                [
+                    0x39a6423b, 0x39a6423b, 0xbb1471dc, 0xbb1471dc, 0xbb86803d, 0xbb86803d,
+                    0xbb966edb, 0xbb966edb,
+                ],
+            ),
+            (
+                2100,
+                [
+                    0x3beebaf7, 0x3beebaf7, 0xba4e920c, 0xba4e920c, 0xbb49cea6, 0xbb49cea6,
+                    0x39ee5a08, 0x39ee5a08,
+                ],
+            ),
+            (
+                2999,
+                [
+                    0x3cb2ad70, 0x3cbae59e, 0x3caa3a6c, 0x3cb38c20, 0x3c8f792a, 0x3c9a18f5,
+                    0x3c727f14, 0x3c854bb5,
+                ],
+            ),
+        ],
+    },
+    Golden {
+        rvb_type: 0,
+        color: 2,
+        send: 0x3f800000,
+        dry: 0x00000000,
+        noise: true,
+        hash: 0xc92756d044107636,
+        nonzero: 13312,
+        first: 1336,
+        samples: &[
+            (
+                1336,
+                [
+                    0x00f5f348, 0x00f5f348, 0x0288125a, 0x0288125a, 0x8204a963, 0x8204a963,
+                    0x84b15098, 0x84b15098,
+                ],
+            ),
+            (
+                1337,
+                [
+                    0x01cc8754, 0x01cc8754, 0x06cf51b1, 0x06cf51b1, 0x062052b5, 0x062052b5,
+                    0x88d4eec2, 0x88d4eec2,
+                ],
+            ),
+            (
+                1338,
+                [
+                    0x889dabef, 0x889dabef, 0x0ac16d34, 0x0ac16d34, 0x0accab3b, 0x0accab3b,
+                    0x8c9cb7c1, 0x8c9cb7c1,
+                ],
+            ),
+            (
+                1500,
+                [
+                    0x3b13f448, 0x3b13f448, 0xbc0e932b, 0xbc0e932b, 0xbc81070c, 0xbc81070c,
+                    0xbc8640ff, 0xbc8640ff,
+                ],
+            ),
+            (
+                2100,
+                [
+                    0xbbb2b05b, 0xbbb2b05b, 0xbd166ea2, 0xbd166ea2, 0xbd2aff00, 0xbd2aff00,
+                    0xbcaf31ab, 0xbcaf31ab,
+                ],
+            ),
+            (
+                2999,
+                [
+                    0x3d99b5b6, 0x3d9c01d0, 0x3d8121b3, 0x3d84728c, 0x3d2da231, 0x3d3684e5,
+                    0x3cd3a3c0, 0x3cea0cd5,
+                ],
+            ),
+        ],
+    },
+    Golden {
+        rvb_type: 1,
+        color: 1,
+        send: 0x3f800000,
+        dry: 0x00000000,
+        noise: true,
+        hash: 0x3148d78f7fdc6a2f,
+        nonzero: 13336,
+        first: 1333,
+        samples: &[
+            (
+                1333,
+                [
+                    0x1a94fb3c, 0x1a94fb3c, 0x1c025bd4, 0x1c025bd4, 0x9d388101, 0x9d388101,
+                    0x9ee29ecb, 0x9ee29ecb,
+                ],
+            ),
+            (
+                1334,
+                [
+                    0x1f1db7c0, 0x1f1db7c0, 0x213c6c17, 0x213c6c17, 0x1ffc1660, 0x1ffc1660,
+                    0xa34576cb, 0xa34576cb,
+                ],
+            ),
+            (
+                1335,
+                [
+                    0xa358ccfa, 0xa358ccfa, 0x250fde32, 0x250fde32, 0x25857b3b, 0x25857b3b,
+                    0xa695aa18, 0xa695aa18,
+                ],
+            ),
+            (
+                1500,
+                [
+                    0xbc86affa, 0xbc86affa, 0xbcf8da56, 0xbcf8da56, 0xbd25d26e, 0xbd25d26e,
+                    0xbd1cad18, 0xbd1cad18,
+                ],
+            ),
+            (
+                2100,
+                [
+                    0xbcddb841, 0xbcddb841, 0xbcbc9a5b, 0xbcbc9a5b, 0xbc8d3b75, 0xbc8d3b75,
+                    0xbc2b4696, 0xbc2b4696,
+                ],
+            ),
+            (
+                2999,
+                [
+                    0x3d1946b4, 0x3d1c43fa, 0x3d131660, 0x3d190d99, 0x3d42ad7e, 0x3d46613b,
+                    0x3d765582, 0x3d743d4f,
+                ],
+            ),
+        ],
+    },
+    Golden {
+        rvb_type: 1,
+        color: 2,
+        send: 0x3f800000,
+        dry: 0x00000000,
+        noise: true,
+        hash: 0xed16b7e6d6179b13,
+        nonzero: 13336,
+        first: 1333,
+        samples: &[
+            (
+                1333,
+                [
+                    0x1bb021d8, 0x1bb021d8, 0x1d1a1d9d, 0x1d1a1d9d, 0x9e5b5405, 0x9e5b5405,
+                    0xa0067c29, 0xa0067c29,
+                ],
+            ),
+            (
+                1334,
+                [
+                    0x203d5e62, 0x203d5e62, 0x22608ed6, 0x22608ed6, 0x210b7878, 0x210b7878,
+                    0xa46c63cd, 0xa46c63cd,
+                ],
+            ),
+            (
+                1335,
+                [
+                    0xa4807901, 0xa4807901, 0x262d1c77, 0x262d1c77, 0x269f895a, 0x269f895a,
+                    0xa7b540b6, 0xa7b540b6,
+                ],
+            ),
+            (
+                1500,
+                [
+                    0xbc90b32a, 0xbc90b32a, 0xbdac78b2, 0xbdac78b2, 0xbe019d66, 0xbe019d66,
+                    0xbdd263a8, 0xbdd263a8,
+                ],
+            ),
+            (
+                2100,
+                [
+                    0xbd1cd064, 0xbd1cd064, 0xbc8930e3, 0xbc8930e3, 0x3c34b8cc, 0x3c34b8cc,
+                    0x3d280b92, 0x3d280b92,
+                ],
+            ),
+            (
+                2999,
+                [
+                    0x3cbf86e5, 0x3cd1cbd6, 0x3c420f7b, 0x3c91660a, 0x3d89e93b, 0x3d8fc26f,
+                    0x3dfb8785, 0x3df2816a,
                 ],
             ),
         ],

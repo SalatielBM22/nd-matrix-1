@@ -16,7 +16,7 @@ Tags per `.agents/rules/provenance-in-code.md`. No native default, render or `re
 | 4 | SMP pair A (serial slots 0, 1) feeds bus `0xC0470` and pair B (slots 2, 3) bus `0xC0478`, both at 2.85 and both to the master output at that gain (no extra pair weight). The two frames of a block read 0.7194 and 0.2797 of it in this steady-state run, together 1.00. Which piano layer each pair carries is not traced. | VERIFIED (run), meaning open |
 | 5 | **The start-up volume word `DM(0xB6518)` is never written by the boot or by MIDI CC7 / CC11.** It is 0 (muted) until `--volume` injects the message of the panel volume event. | VERIFIED (negative: boot logs, one run each of CC7 127 / 64 and CC11 64); source open |
 | 6 | **FX1 does not explain the organ / piano spread; it widens it.** The piano words add +9.10 dB to the `--firmware-piano-chain` reading, which was already over the clips. | arithmetic on EMPIRICAL clip readings |
-| 7 | The LLE harness feeds the organ lane (PNO core 1) into the **synth layer A** slot of the first 2D block, so organ FX1 out in the LLE follows the synth fader, and is silent when the synth section is off. Which bus the organ takes on hardware is not traced. | VERIFIED (harness, census organ rows); hardware open |
+| 7 | The LLE harness feeds the organ lane (PNO core 1) into the **synth layer A** slot of the first 2D block, so organ FX1 out in the LLE follows the synth fader, and is silent when the synth section is off. **Update 2026-12-22 ([organ-fx1-bus](organ-fx1-bus.md)):** on hardware the organ takes no bus word; it enters on the ungated strip word `+0x68` at unity. | VERIFIED (harness, census organ rows); hardware answered in the update |
 
 ## 2. Stages from engine output to DAC
 
@@ -35,6 +35,8 @@ Amplitude, layer fader 127, master volume 127.
 | Analog output stage | not in firmware | | | hardware clip |
 
 **Caveat on the piano column.** The SMP ring peaks at 1.517 for a velocity 100 C4 ([piano-receiver-scale](piano-receiver-scale.md) s2). Times 1.064 is 1.61, past the DAC clip. Either the ring does not enter FX1 at the scale assumed there, the SMP post stage holds a level we have not set, or a later stage attenuates. The SMP path was not run in the engine: the SMP output gate closes in the harness ([golden-audio](golden-audio.md) s17), and `lle_engine_run --library` gave silence for White Grand.
+
+**Correction 2026-12-22 ([organ-fx1-bus](organ-fx1-bus.md) s4):** the 1.517 peak is wrong. It used the level words 0.4506 and 0.4454 as voice gains, so it left out the hold gain 0.21875, and it counted the second voice, which the SMP mutes. The measured ring peak of that stroke is 0.138, which reads 0.147 of the DAC. Nothing clips. The organ column above is also answered: unity, no per-bus word.
 
 ## 3. Evidence
 
@@ -106,7 +108,7 @@ uv run --with unicorn --with numpy python tools/lle_fx1_census.py run --work tar
 ## Implications
 
 - Compare a synth lane with a native render after `(v / 127)^2 x 0.3032` (`level_chain.rs`), not after 0.3026 by coincidence of one run: the factor is now known per stage.
-- `level_chain.rs` no longer says the native piano default is within 1 dB of the ring through FX1. Through the SMP words it is 11.8 dB under, past the DAC clip, so the default is not changed.
+- `level_chain.rs` no longer says the native piano default is within 1 dB of the ring through FX1. Through the SMP words it was read as 11.8 dB under, past the DAC clip; corrected 2026-12-22: per level word, hold gain included, the chain with the SMP words is 1.45 dB under the native default and does not clip ([organ-fx1-bus](organ-fx1-bus.md) s4). The default is not changed.
 - The master-fade reading of [core-vs-lle-audio](core-vs-lle-audio.md) s4 and `lle4-live-audio.md` s3 is superseded by finding 2.
 
 ## Follow-ups

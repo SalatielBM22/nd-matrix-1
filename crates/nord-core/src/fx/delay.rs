@@ -1,5 +1,6 @@
 //! Delay stage (tempo sync, filters, feedback FX, ping-pong) of the per-layer FX chain.
 
+use super::fw_delay_analog;
 use super::fw_delay_fb::SendMatrix;
 use super::*;
 use crate::phase_wrap::wrap_pos;
@@ -148,8 +149,17 @@ impl LayerFxChain {
         }
         let target_samples = self.target_delay_samples(bpm);
 
+        // `delay_analog_fw` replaces the engine's Analog model with what `kDlyMode` turns on in
+        // the firmware: glide, saturation of the line write and a low-pass on the wet output.
+        let fw_analog = self.delay_analog && self.firmware_fx.delay_analog_fw;
         // Smooth Analog tape pitch-slew (80 ms inertia) vs exact digital tap
-        if self.delay_analog {
+        if fw_analog {
+            self.fw_delay_analog
+                .set_rate(self.sample_rate, self.delay_unit);
+            self.delay_smoothed_samples = self
+                .fw_delay_analog
+                .time(self.delay_smoothed_samples, target_samples);
+        } else if self.delay_analog {
             self.delay_smoothed_samples +=
                 (target_samples - self.delay_smoothed_samples) * (inv_fs / 0.080).min(1.0);
         } else {
@@ -166,8 +176,10 @@ impl LayerFxChain {
 
         // Feedback loop HP / LP / BP filters
         let (mut fb_l, mut fb_r) = (dl, dr);
-        // `delay_line` meters the all-pass output, so it runs the firmware filter too.
-        let fw_filter = self.firmware_fx.delay_fb_filter || self.firmware_fx.delay_line;
+        // `delay_line` meters the all-pass output, and the routine runs the all-passes in Analog
+        // mode too (they block the DC of its asymmetric saturation).
+        let fw_filter =
+            self.firmware_fx.delay_fb_filter || self.firmware_fx.delay_line || fw_analog;
         if !fw_filter && self.delay_filter != DelayFilterMode::Off {
             let hp_a = (TAU * 280.0 * inv_fs).clamp(0.005, 0.35);
             let lp_a = (TAU * 2200.0 * inv_fs).clamp(0.02, 0.75);
@@ -188,7 +200,7 @@ impl LayerFxChain {
             }
         }
 
-        if self.delay_analog {
+        if self.delay_analog && !fw_analog {
             // ASSUMED: the firmware matrix crosses left to right at unity, so the drive is applied
             // only on the pass scaled by the feedback; with it on both, the small-signal round trip
             // is 1.15^2 * fb and grows from fb 0.76 up.
@@ -224,12 +236,19 @@ impl LayerFxChain {
         }
         if self.firmware_fx.delay_line {
             self.fw_delay_line.set_rate(self.sample_rate);
-            write = self.fw_delay_line.process(sends, write);
+            write = self.fw_delay_line.process(sends, write, fw_analog);
+        } else if fw_analog {
+            write = write.map(fw_delay_analog::shape);
         }
         self.delay_buf_l[self.delay_write_idx] = write[0].clamp(-4.0, 4.0);
         self.delay_buf_r[self.delay_write_idx] = write[1].clamp(-4.0, 4.0);
         self.delay_write_idx = (self.delay_write_idx + 1) % DELAY_LINE_LEN;
 
+        let [dl, dr] = if fw_analog {
+            self.fw_delay_analog.damp([dl, dr])
+        } else {
+            [dl, dr]
+        };
         [l * dry + dl * wet, r * dry + dr * wet]
     }
 }

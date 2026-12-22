@@ -156,6 +156,23 @@ pub(super) const TYPE_WORDS: [[(i8, u32); 39]; 2] = [
     ],
 ];
 
+/// `[type][Dark, Bright]`: the `(ctx offset, word)` pairs `kRvbColor` 1 and 2 change against
+/// the type words, the output filter `c[12..=16]` and for type 1 Bright also `c[-11]`.
+/// VERIFIED: ARM capture (`docs/research/data/fx-reverb-spring-probe.csv`), equal on an organ
+/// and two synth units; oracle response in `tests_fw_rvb_golden_data.rs`
+/// (`docs/research/fx-reverb-spring-color.md`).
+#[rustfmt::skip]
+pub(super) const COLOUR_WORDS: [[&[(i8, u32)]; 2]; 2] = [
+    [
+        &[(12, 0x3f00f9a7), (13, 0xbf592903), (14, 0x3ebb9d66), (15, 0x3fe3cdf8), (16, 0xbf4d3b46)],
+        &[(12, 0x3ffe1079), (13, 0xc0621503), (14, 0x3fcbae04), (15, 0x3fd784a8), (16, 0xbf3a323d)],
+    ],
+    [
+        &[(12, 0x3ed074a1), (13, 0xbf2d98e4), (14, 0x3e94d4dd), (15, 0x3fe55aca), (16, 0xbf4fc170)],
+        &[(-11, 0x3f3366ce), (12, 0x3ff671f7), (13, 0xc05b1504), (14, 0x3fc53735), (15, 0x3fd7d72d), (16, 0xbf3aaca6)],
+    ],
+];
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -168,5 +185,10 @@ mod tests {
         let tap = |t: usize, c: i8| TYPE_WORDS[t].iter().find(|e| e.0 == c).map(|e| e.1);
         assert_eq!(tap(0, 43), Some(0xFFFF_F59E), "line A tap -2658");
         assert_eq!(tap(1, 48), Some(0xFFFF_F01C), "line B tap -4068");
+        for words in COLOUR_WORDS.iter().flatten() {
+            assert!(words
+                .iter()
+                .all(|&(c, _)| c == -11 || (12..=16).contains(&c)));
+        }
     }
 }
