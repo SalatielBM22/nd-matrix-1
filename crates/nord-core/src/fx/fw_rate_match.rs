@@ -28,6 +28,7 @@
 
 use std::sync::Arc;
 
+use super::rate_fir::fir;
 use crate::organ::FIRMWARE_FRAME_RATE_HZ;
 
 /// Zero crossings per side of the (low-pass) kernels, measured in stage frames.
@@ -127,6 +128,18 @@ pub(super) fn row(table: &[f32], width: usize, frac: f64, i: usize) -> f32 {
     a + (b - a) * w
 }
 
+/// The two rows of `table` around fractional phase `frac` and the weight of the second one:
+/// `lo[i] + (hi[i] - lo[i]) * w` is [`row`] at tap `i`.
+#[inline(always)]
+fn rows(table: &[f32], width: usize, frac: f64) -> (&[f32], &[f32], f32) {
+    let x = frac * PHASES as f64;
+    let p = (x as usize).min(PHASES - 1);
+    let w = (x - p as f64) as f32;
+    let pair = &table[p * width..(p + 2) * width];
+    let (lo, hi) = pair.split_at(width);
+    (lo, hi, w)
+}
+
 impl RateMatch {
     /// Whether host rate `fs` is inside the supported range: at least the frame rate (below it the
     /// up kernel would alias) and a down kernel that fits the ring (about 170 kHz).
@@ -179,17 +192,12 @@ impl RateMatch {
                 break;
             }
             let frac = c - base as f64;
-            let mut acc = [0.0f32; 2];
-            for i in 0..2 * hd {
-                let m = (base + 1 + i as u64).wrapping_sub(hd as u64);
-                if base + 1 + (i as u64) < hd as u64 {
-                    continue; // before the first frame: zero history
-                }
-                let k = row(&t.down, 2 * hd, frac, i);
-                let x = xin[(m as usize) % RING];
-                acc[0] += k * x[0];
-                acc[1] += k * x[1];
-            }
+            // tap i reads host frame base + 1 + i - hd; taps before the first frame are skipped
+            // (zero history)
+            let skip = (hd as u64).saturating_sub(base + 1) as usize;
+            let (lo, hi, w) = rows(&t.down, 2 * hd, frac);
+            let first = (base + 1 + skip as u64 - hd as u64) as usize;
+            let acc = fir(&lo[skip..], &hi[skip..], w, xin, first);
             yout[(*n_y as usize) % RING] = stage(acc);
             *n_y += 1;
         }
@@ -200,17 +208,10 @@ impl RateMatch {
             return [0.0; 2];
         }
         let frac = u - q0 as f64;
-        let mut acc = [0.0f32; 2];
-        for i in 0..2 * ZC {
-            if q0 + 1 + (i as u64) < ZC as u64 {
-                continue;
-            }
-            let q = q0 + 1 + i as u64 - ZC as u64;
-            let k = row(&t.up, 2 * ZC, frac, i);
-            let y = yout[(q as usize) % RING];
-            acc[0] += k * y[0];
-            acc[1] += k * y[1];
-        }
+        let skip = (ZC as u64).saturating_sub(q0 + 1) as usize;
+        let (lo, hi, w) = rows(&t.up, 2 * ZC, frac);
+        let first = (q0 + 1 + skip as u64 - ZC as u64) as usize;
+        let acc = fir(&lo[skip..], &hi[skip..], w, yout, first);
         *n_out += 1;
         acc
     }
