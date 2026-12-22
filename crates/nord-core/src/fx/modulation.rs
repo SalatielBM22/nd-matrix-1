@@ -322,9 +322,10 @@ impl LayerFxChain {
         })
     }
 
-    /// Allocates every firmware Mod 1 / Mod 2 stage box once (the chorus, `PHAS`/`FLANG`/`ENS`/
-    /// `SPIN` law, `VIBE` and RM / WAH / PUMP stages, a few KB each) so that a program load or an
-    /// FX type change only re-initialises them in place. Called when the engine is built for the
+    /// Allocates every lazily built firmware stage once: the Mod 1 / Mod 2 boxes (the chorus,
+    /// `PHAS`/`FLANG`/`ENS`/`SPIN` law, `VIBE` and RM / WAH / PUMP stages, a few KB each) and the
+    /// two reverbs, so that rendering, a program load or an FX type change only re-initialises
+    /// them in place. Called when the engine is built for the
     /// audio thread (`standalone_engine`, the plugin); a chain that never calls it allocates the
     /// boxes on first use as before. Output is unchanged: the parked boxes are re-initialised
     /// with the constructor before use (`reserved_stages_render_like_lazy_ones`).
@@ -343,6 +344,7 @@ impl LayerFxChain {
             self.fw_mod1_rest = fw_mod1_rest::FwMod1Rest::new(4, 0, 0, fs).map(Box::new);
             self.retire_fw_mod1_rest();
         }
+        self.reserve_firmware_reverbs();
     }
 
     pub(super) fn process_mod2(&mut self, l: f32, r: f32, inv_fs: f32) -> [f32; 2] {

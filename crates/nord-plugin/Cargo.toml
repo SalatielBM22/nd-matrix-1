@@ -22,6 +22,8 @@ nord-gui = { path = "../nord-gui", default-features = false, features = ["picker
 nord-panel = { path = "../nord-panel" }
 nih_plug_egui = { git = "https://github.com/davemollen/nih-plug.git", rev = "95034d55de49b3d792289a0faf5df15b889e86d9" }
 nih_plug = { git = "https://github.com/davemollen/nih-plug.git", rev = "95034d55de49b3d792289a0faf5df15b889e86d9", features = ["vst3", "standalone"] }
+# The vendored window: the change probe that lets it skip idle egui passes (`editor/idle_probe.rs`).
+egui-baseview = { git = "https://github.com/BillyDM/egui-baseview.git", rev = "ec70c3fe6b2f070dcacbc22924431edbe24bd1c0", default-features = false }
 crossbeam-channel = "0.5"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"

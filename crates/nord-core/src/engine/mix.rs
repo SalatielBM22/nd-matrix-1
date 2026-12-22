@@ -138,7 +138,7 @@ impl Stage4Engine {
             }
         }
 
-        let volume = self.pedals.volume_gain();
+        let volume = self.master_volume_gain();
         if volume != 1.0 {
             for a in &mut acc {
                 *a *= volume;

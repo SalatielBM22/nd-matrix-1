@@ -77,3 +77,9 @@ def test_reverb_global_rows_carry_no_fader_parts():
     row = r.row_of(record() | {"reverb_global": 1})
     assert row["reverb_global"] == 1 and row["gap_census"] is not None
     assert row["chain_db"] is None and row["resid_iso"] is None
+
+
+def test_a_saved_piano_b_record_stays_out_of_the_report(tmp_path, capsys):
+    (tmp_path / "b.json").write_text('{"entry": "b", "layer": "piano_b"}')
+    assert r.main(["--work", str(tmp_path), "--out", str(tmp_path / "o.csv")]) == 1
+    assert "piano B" in capsys.readouterr().err

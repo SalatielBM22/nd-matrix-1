@@ -15,6 +15,22 @@ Checked: 2026-11-19. Code: `crates/nord-gui/src/audio/{callback,meter,meter_ui,i
 
 The GUI path does not call `begin_block` (extern volume sync, FX / organ sharing), which `process_block` and `process_block_multi` run once per block. Known difference, not changed here (it would change the sound).
 
+## Repaint
+
+The standalone app draws a frame only when something can have changed (D462, `idle_repaint.rs`). The plugin editor has its own host-driven frame loop.
+
+| Trigger | Frame |
+|---|---|
+| pointer, key, window events | egui's own |
+| MIDI-held keys, level meter crossing 0.002, engine MIDI input count (program change, pedal step) | watcher thread, sampled every 16 ms |
+| level meter audible | every frame (meter ballistics, unchanged) |
+| toast expiry, parameter hint expiry | scheduled for that moment |
+| file dialog open | 100 ms |
+| background decode | 50 ms |
+| settings drawer open (audio counters) | 200 ms |
+| `--screenshot`, `--program` load | 16 ms |
+| nothing | 1 s heartbeat |
+
 ## Meter
 
 `AudioMeter` is atomics only (no allocation, lock or I/O); the callback is the single writer. The header level meter reads `live_peak()`, the peak of the last block. The standalone callback writes it through `record`; the plugin writes it from `process()` through `record_peak` (peak of the main outputs, issue #968), and the meter shows 0 when the peak is below 0.002 (no stand-in level while keys are held). Checked: `record_peak_follows_the_last_block_and_keeps_the_session_maximum`, plugin test `test_editor_keybed_note_reaches_process_output` assertion on `meter.live_peak()`. Not checked: the drawn meter in a DAW.
@@ -35,7 +51,7 @@ The GUI shows it in the bottom bar (`late n/blocks  worst x/deadline ms  load  p
 | 7 layers, 88 keys | 1.2 to 1.4 ms | 2.0 to 2.5 | 3 to 5 | 7 to 21 |
 | 3 layers, 20 keys | 0.5 to 0.65 ms | 0.9 to 1.0 | 1.4 to 2.1 | 0 |
 
-- Flush-to-zero was tried (MXCSR FTZ+DAZ): output hash identical on and off (static chord and key churn), no timing change. No denormal cost, so no FTZ in the app.
+- Flush-to-zero: held chords and key churn show no timing difference, but the release tail costs 16 to 18 ms per 128-frame block without it and under 1 ms with it. The callback holds `FlushDenormals` (D441, [release-tail-denormals](../research/release-tail-denormals.md)); `ns4 bench --scenario release` times that case.
 - Voice start: `--churn 8` (release the oldest held key, press a free one, every 8th block; 7 layers, 88 keys, 200 warm-up blocks, 3000 blocks, same noisy host, three runs) gave press blocks mean 1.80 / 1.81 / 2.05 ms against 1.80 / 1.76 / 2.06 ms for the others, so a voice start adds no visible mean cost. Worst press block was 3.4 to 8.2 ms, in the range of the worst block of runs without churn (6 to 34 ms on this host), so one voice start is not isolated as a spike source either; the sample is small and the host was loaded. An earlier version of the bench pressed keys that were already held (fixed: the chord is tracked and keys stay inside the 21..=108 keybed).
 - Worst block index changes from run to run, also with no key held or one layer, so tail spikes are host scheduling, not a render stage. Remaining lever: device buffer size (`--audio-buffer`; a size the device rejects is reported and the default buffer is used instead, a size outside the supported range is clamped).
 - **Firmware FX load (2026-11-17, D161):** the tail of the status bar is not a render stage, but the render itself can exceed the buffer: with `--firmware-fx` a program whose seven racks run a firmware reverb (A:16 Horizon Whl) costs 12 to 15 ms per 480 frame block, against 10 ms of audio. `ns4 bench --gui --backup <.ns4b> --program <entry> --arp up --repeat 3` reproduces it (`--repeat` keeps each block's fastest time to remove host noise); `--fx-idle-skip` stops the racks of silent layers (opt-in), see [gui-audio-glitches](../research/gui-audio-glitches.md). The master bus clamps hard at 1.0 before the meter, so the meter's over-0-dB count cannot see a clipped chord.

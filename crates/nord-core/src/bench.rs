@@ -10,7 +10,9 @@
 
 use crate::bench_fw_mod2::{fw_mod2_engine, RAW_CHORUS, RAW_SPIN};
 use crate::bench_organ_fw::organ_fw_engine;
+use crate::bench_release::released_engine;
 use crate::engine::Stage4Engine;
+use crate::flush_denormals::FlushDenormals;
 use crate::fx::{
     AmpCabinet, DelayFeedbackFx, DelayFilterMode, Mod1Type, Mod2Type, ReverbColor, ReverbModel,
 };
@@ -41,6 +43,8 @@ pub enum Scenario {
     Typical,
     /// The worst-case engine with no key held (every FX rack still runs).
     Idle,
+    /// The worst case 2 s after every key was released (`bench_release.rs`, D441).
+    Release,
     /// `worst` with the firmware Mod 2 chorus (raw type 4) on every chain (D163).
     FwChorus,
     /// `worst` with the firmware Mod 2 SPIN (raw type 10) on every chain (D163).
@@ -60,6 +64,7 @@ impl Scenario {
             Self::Worst => "worst",
             Self::Typical => "typical",
             Self::Idle => "idle",
+            Self::Release => "release",
             Self::FwChorus => "worst-fw-chorus",
             Self::FwSpin => "worst-fw-spin",
             Self::OrganBass => "organ-bass",
@@ -74,6 +79,7 @@ impl Scenario {
             Self::Worst,
             Self::Typical,
             Self::Idle,
+            Self::Release,
             Self::FwChorus,
             Self::FwSpin,
             Self::OrganBass,
@@ -94,6 +100,7 @@ impl Scenario {
             }
             Self::Typical => typical_engine(sample_rate),
             Self::Idle => worst_case_engine(sample_rate),
+            Self::Release => released_engine(sample_rate),
             Self::FwChorus => fw_mod2_engine(sample_rate, RAW_CHORUS, Mod2Type::Chorus),
             Self::FwSpin => fw_mod2_engine(sample_rate, RAW_SPIN, Mod2Type::Spin),
             Self::OrganBass => organ_fw_engine(sample_rate, true, true),
@@ -247,8 +254,10 @@ pub fn run_with(cfg: BenchConfig, setup: impl FnOnce(&mut Stage4Engine)) -> Benc
     run_engine(cfg, e)
 }
 
-/// Times `cfg.blocks` blocks of an already prepared engine (keys already pressed).
+/// Times `cfg.blocks` blocks of an already prepared engine (keys already pressed), in the float
+/// mode of the real-time audio threads (D441).
 pub fn run_engine(cfg: BenchConfig, mut e: Stage4Engine) -> BenchReport {
+    let _flush = FlushDenormals::enable();
     let mut bufs = [[0.0f32; BLOCK_FRAMES]; 4];
     for _ in 0..cfg.warmup_blocks {
         render_block(&mut e, cfg.multi_out, &mut bufs);
@@ -345,6 +354,9 @@ pub fn format_report(cfg: BenchConfig, r: &BenchReport) -> String {
             KEY_RANGE.count()
         ),
         Scenario::Idle => "7 layers (Scene II), no key held, 7 FX racks + master comp".to_string(),
+        Scenario::Release => {
+            "7 layers (Scene II), all keys released, 7 FX racks + master comp".to_string()
+        }
         Scenario::Typical => "Scene I (3 layers), 10 keys held, default FX".to_string(),
         Scenario::OrganBass | Scenario::OrganBassFast | Scenario::OrganFarfisa => format!(
             "Scene I (3 layers), 10 keys held, default FX, firmware {} stage on Organ A",
@@ -475,6 +487,7 @@ mod tests {
             Scenario::OrganBass,
             Scenario::OrganBassFast,
             Scenario::OrganFarfisa,
+            Scenario::Release,
         ] {
             assert_eq!(Scenario::parse(sc.name()), Some(sc));
         }

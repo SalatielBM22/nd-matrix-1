@@ -44,3 +44,47 @@ def test_reports_are_parsed_and_compared():
     assert s.describe(base, base | {"arm": "ff"}) == "same output (ARM state hash differs)"
     assert s.describe(base, base | {"order": "1", "fx2": "2"}) == "moved: order cores(fx2)"
     assert s.describe(base, {}) == "run did not finish"
+
+
+ENGINE_OK = "ARM messages 1\ndigest parts: host 60 arm ac\n"
+CENSUS_OK = "boot: StopPc pc=0 1 virtual insns\ndigest 62 messages 1\n"
+
+
+def fake_run(results, calls):
+    def run(cmd, cwd, timeout):
+        calls.append(cmd)
+        kind = "build" if cmd[0] == "cargo" else Path(cmd[0]).name
+        return results[kind]
+
+    return run
+
+
+def measured(monkeypatch, tmp_path, **changed):
+    results = {"build": (0, "Finished"), "lle_engine_run": (0, ENGINE_OK)}
+    results["arm-poll-census"] = (0, CENSUS_OK)
+    results |= {k.replace("_census", "-poll-census"): v for k, v in changed.items()}
+    calls = []
+    monkeypatch.setattr(s, "run", fake_run(results, calls))
+    return s.measure(tmp_path, tmp_path, 10), calls
+
+
+def test_a_failed_command_is_not_reported_as_a_measurement(monkeypatch, tmp_path):
+    base, _ = measured(monkeypatch, tmp_path)
+    assert s.describe(base, base) == "same"
+    faulted, _ = measured(monkeypatch, tmp_path, lle_engine_run=(101, ENGINE_OK))
+    assert s.describe(base, faulted) == "run failed (engine exit 101)"
+    forced, _ = measured(monkeypatch, tmp_path, arm_census=(1, CENSUS_OK))
+    assert s.describe(base, forced) == "moved: census_exit=1"
+
+
+@pytest.mark.parametrize("build", [(101, "error: x"), (None, "TIMEOUT")])
+def test_a_failed_or_timed_out_build_stops_the_run(monkeypatch, tmp_path, build):
+    with pytest.raises(RuntimeError, match="build failed"):
+        measured(monkeypatch, tmp_path, build=build)
+
+
+def test_builds_and_runs_use_the_same_target_directory(monkeypatch, tmp_path):
+    _, (build, engine, census) = measured(monkeypatch, tmp_path)
+    target = Path(build[build.index("--target-dir") + 1])
+    assert target == tmp_path / "target"
+    assert Path(engine[0]).parent == Path(census[0]).parent == target / "release"

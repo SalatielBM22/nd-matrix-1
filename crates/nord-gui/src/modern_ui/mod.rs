@@ -347,6 +347,10 @@ pub fn render_modern_ui(
     // 6. Floating Toast Notification
     let now = ctx.input(|i| i.time);
     if let Some(msg) = modern.active_toast(now).map(str::to_owned) {
+        // Without input no later frame comes by itself to take the toast down (D462).
+        if let Some(left) = modern.toast_remaining(now) {
+            ctx.request_repaint_after(std::time::Duration::from_secs_f64(left));
+        }
         egui::Area::new(egui::Id::new("ndm1_toast"))
             .anchor(egui::Align2::RIGHT_BOTTOM, Vec2::new(-16.0, -16.0))
             .order(egui::Order::Tooltip)

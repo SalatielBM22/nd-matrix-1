@@ -278,6 +278,8 @@ Opt-in `lle_engine_run` options, off by default, see [lle-synth-voice-path](../r
 | `--boot-gpio-ready` | installs `Hook::GpioReady` at the layout's GPIO poll pc during boot, so the library scan runs | tooling |
 | `--boot-budget N` | ARM boot instruction budget (default 1.5 G; the library boot needs about 6.12 G) via `Arm0::boot_with_budget` | tooling |
 
+**FX1 input bus gains (D475, [fx1-stage-gains](../research/fx1-stage-gains.md)).** FX core 1 multiplies each input bus by two words the ARM writes at boot (records `0..9`, `DM(0xC2780 + 15 i)`): synth buses `0.25 x 3.25`, SMP buses `1.14 x 2.5`; the layer fader `(v / 127)^2` appears once, in record 7 or after the bus; then the master word 0.1866 (VERIFIED, `tools/fx1_bus_gains.py`, `tools/lle_fx1_census.py`). The default wiring puts the organ lane on the synth layer A bus, so the organ FX1 output of the engine follows the synth fader (ASSUMED wiring; do not read organ levels at FX1 out). `DM(0xB6518)` stays 0 without `--volume` / the harness volume message.
+
 **Layer gain, pan, FX (D343, [lle-synth-layer-gain-path](../research/lle-synth-layer-gain-path.md)).** The tap is before the layer gain: FX core 1 multiplies the pno2 output by `(v/127)^2` (VERIFIED, ratios within 0.1 % of the law). No layer pan exists in the program record; the arp step pan is the lane select inside the voice record. The program cutoff and filter envelope words are part of the ARM's boot recall and reach the chips through the replayed boot log, so that log must be captured with the program EEPROM (`tools/arm_bulk_tables.py capture --eeprom`); with a blank-EEPROM log the layer A spectrum is broadband, with the right one its peak is 40 Hz (Boxxx). `tools/lle_layer_probe.py` reproduces both checks.
 
 ## Census configs and scenario routing (D395)
@@ -293,3 +295,18 @@ Opt-in `lle_engine_run` options, off by default, see [lle-synth-voice-path](../r
 The rule is `lle_census_routing.scenario_for` (unit tests in `tools/tests/test_lle_census_routing.py`), not a list. Status of a row: `compared` when the lane chip (`smp` or `sy`) or the host is audible and a band comparison exists, `lle_silent`, `no_npno` (piano layer A does not resolve to a backup `.npno`), `audible_no_compare`. Result and the cause table: [lle-smp-census](../research/lle-smp-census.md) (93 piano and 28 sample-A programs all compare; piano native minus LLE at the lane median +7.3 dB, presence and relative only). The SMP bus is a stand-in and the piano bound is layer A only (17 programs have a layer B piano). Open: the synth key handler sends no key word `DM(0xC1DCC + slot)` for the analog layer of Ghost Melody and Memory Glitch (OQ83).
 
 The lane tap sits before the layer level: a lane gap is not a gain error, and the host reading of a piano program carries a copy of layer A through layer B's fader (harness slot layout, ASSUMED). See [lle-layer-gain-slopes](../research/lle-layer-gain-slopes.md) s3.
+
+## Firmware routing of the tone chips into the FX cores (D482, opt-in)
+
+`lle_engine_run --fx-routing firmware` (`nord_lle::fw_route`, `LleEngine::set_fw_routing`) replaces `load::default_routes` for the FX input. Default `assumed`: unchanged digests.
+
+| Item | Rule | Status |
+|---|---|---|
+| Plan | Parsed from `{PNO,ORG,FX}/core1_l2.bin`: three 2D transmit sets, three split receive rings | VERIFIED |
+| Delivery | Before an FX core 1 pass, each source's newest transmit half goes to the receive half FX core 1 reads; even wire words to core 1, odd to core 2 | split VERIFIED, timing ASSUMED |
+| Blocks | ORG core 1 `+0x00`, ORG core 2 `+0x28`, PNO core 2 `+0x50` | PNO EMPIRICAL, ORG ASSUMED |
+| PNO core 1 | `0x0A2xxxxx` window writes go to PNO core 2 after its pass | VERIFIED path |
+| FX core 2 | 8 output words to FX core 1 at the same strip offset | ASSUMED timing |
+| Host | FX core 1 only; SMP serial port unchanged; SY not routed | |
+
+It is refused together with core aliases and strip transmits. `BusNode::detach_input` stops a core node writing into its input block, so the `NS4_LLE_SY_LAYERS` layer ports are not delivered either; a transmit half that does not match its receive block word for word, half per FX core, is refused, as are another transmitter count, unit shape or block spacing and a missing tone chip; an FX core 2 output pointer outside the 260-word strip is not copied; `port_frames` keeps its auxiliary ports fed. Findings and limits (samples silent, FX core 2 and ORG inputs zero in every run, the signal enters an ungated input and gets no program reverb): [lle-fx-routing](../research/lle-fx-routing.md).
