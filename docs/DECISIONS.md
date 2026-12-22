@@ -6,6 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [D445](#d445-lle_golden-gets-an-opt-in-ns4_lle_master_clock-the-six-silent-arpeggiator-programs-sound-the-boot-log-replay-steps-them-at-120-bpm) | 2026-12-21 | Opt-in Master Clock return in the golden path: 6 of 6 silent arp programs sound; with the replayed boot log they step at 120 BPM, with the real recall at the native step | proposed (renumber on merge) |
 | [D362](#d362-kcmpresponse-writes-the-compressor-attack-and-release-pairs-opt-in---fx-compressor-response) | 2026-12-21 | `kCmpResponse` (Q16.16 cell) writes the compressor attack / release words; wired opt-in, default unchanged | proposed |
 | [D432](#d432-per-boundary-gap-lines-are-opt-in-until-measured-on-real-frames) | 2026-12-21 | One Theil-Sen line per white-key boundary; synthetic test only | proposed (renumber on merge) |
 | [D431](#d431-no-audio-x-video-combination-variant-is-adopted) | 2026-12-21 | None beats the shipped rule held out (3 folds, n = 58) | proposed (renumber on merge) |
@@ -3794,6 +3795,16 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Alternatives:** a native FX1-gain flag (rejected, above); a flat census calibration (rejected, SD 10.2 dB, correlation 0.2).
 - **Impact:** one module with tests, one research note, OQ24 and ROADMAP lines; `render_hash` unchanged. Open: the 0.811 factor of FX1 (ASSUMED) and hardware clips (follow-ups of the note).
 
+
+### D445. `lle_golden` gets an opt-in `NS4_LLE_MASTER_CLOCK`: the six silent arpeggiator programs sound; the boot-log replay steps them at 120 BPM
+
+- **Status:** proposed (renumber on merge).
+- **Decided by:** Claude, per D22; no default change.
+- **Context:** D390 left 6 arpeggiator programs silent. `lle_engine_run --master-clock` sounds them; `lle_golden` had no Master Clock return.
+- **Decision:** `NS4_LLE_MASTER_CLOCK=1|true|yes` (default off) makes `run_engine` turn on `return_feed::Feed::master_clock` through `World::master_clock()`. The firmware fingerprint gets a `master_clock` part only when set. `tools/lle_arp_census.py` writes [lle-arp-census.csv](research/data/lle-arp-census.csv). Result ([lle-arp-census](research/lle-arp-census.md)): 6 of 6 sound, six more rows than D390. The golden arp steps at 120 BPM (boot-log replay); with `--keep-boot-ports` it matches the native step (OQ87).
+- **Why:** it is the stand-in `lle_engine_run` already uses, ported with no new firmware knowledge.
+- **Alternatives:** make the feed the default (rejected: ASSUMED stand-in, would change the pins); switch the golden path to the real recall for the tempo (not done: changes every golden world, separate work).
+- **Impact:** `golden/master_clock.rs`, a `World` method, one fingerprint part, one tool, tests, a research note, one data file, spec, OQ87 and ROADMAP lines. No audio, golden digest or native default changes.
 
 ### D390. `lle_golden` gets an opt-in `NS4_LLE_SYNTH_TAP`: 181 of the 187 tap-missing programs compare; the unity-gain tap gives shape, not levels
 - **Status:** proposed (renumber on merge; D385 is the highest in open PRs on 2026-12-21, D378 on `main`).
