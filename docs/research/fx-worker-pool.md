@@ -26,7 +26,7 @@ Median of 5 runs, ms per block, deadline 2.667 ms. `main` and `0 workers` are on
 
 Spread of the 5 runs for `worst`: mean `main` 2.15 to 3.19, 3 workers 1.93 to 2.26; p99 `main` 3.18 to 5.72, 3 workers 2.53 to 3.28. The guest is shared and noisy: differences under about 15 % between two rows are not significant.
 
-The output hash of every scenario is the same in all four variants. `render_hash` (one core path) is byte identical to `main`.
+The output hash of every scenario is the same in all four variants. `render_hash` (one core path) is byte identical to `main` @ `e03305c3`.
 
 ## 3. Busy cores, and a real-time audio thread
 
