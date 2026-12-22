@@ -28,10 +28,11 @@ pub const A4_HZ: f64 = 440.0;
 /// Fine Tune range in cents: the firmware tune table (`bank0_CODE@0xC027D9D8`, step 0.78125
 /// cent) spans index 0 = -400 cent to index 1000 = +381 cent.
 ///
-/// VERIFIED: table ends from `docs/research/organ-tonewheel-bank.md` section 1; the mapping of
-/// the Fine Tune parameter onto it (cents as `r1`) is ASSUMED: the handler's index is
-/// `r1 * 64 / 100 + 0x1F3`, so one unit of `r1` moves 0.5 cent of this table, and the menu value
-/// that reaches `r1` was not traced.
+/// VERIFIED: table ends from `docs/research/organ-tonewheel-bank.md` section 1. The menu value of
+/// Fine Tune (edit `0x35`, -50..50) is cents: the handler's index is `trunc(value * 64 / 50) +
+/// 0x1F3`, one unit per 1 cent in 0.78125 cent table steps
+/// (`python tools/arm_fine_tune.py`, max 0.75 cent from the menu value). The engine applies the
+/// exact cents (ASSUMED that the sub-cent table quantisation is inaudible).
 pub const FINE_TUNE_RANGE_CENTS: (f32, f32) = (-400.0, 381.0);
 
 /// Bank-programming gains of the vibrato-enable-off case (setter indices 5..8, flag 0).
