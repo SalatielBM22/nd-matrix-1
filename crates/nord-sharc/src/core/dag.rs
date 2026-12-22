@@ -42,6 +42,14 @@ impl Core {
         }
     }
 
+    /// [`Core::dag_next`] with the SHARC+ bounds test: `B` and `B + L` compared as signed words.
+    #[inline]
+    pub(super) fn dag_next_plus(i: u32, m: u32, l: u32, b: u32) -> u32 {
+        // Flipping the sign bit of both sides turns the unsigned compare into the signed one.
+        const SIGN: u32 = 1 << 31;
+        Self::dag_next(i ^ SIGN, m, l, b ^ SIGN) ^ SIGN
+    }
+
     /// Index register `ii` stepped by `delta`. With `circular` the buffer registers `L`/`B` apply.
     #[inline]
     fn stepped(&self, ii: usize, delta: u32, circular: bool) -> u32 {
@@ -50,7 +58,11 @@ impl Core {
         } else {
             (0, 0)
         };
-        let next = Self::dag_next(self.i[ii], delta, l, b);
+        let next = if self.sharc_plus {
+            Self::dag_next_plus(self.i[ii], delta, l, b)
+        } else {
+            Self::dag_next(self.i[ii], delta, l, b)
+        };
         if circular && l != 0 {
             self.note_cb_wrap(ii, self.i[ii].wrapping_add(delta), next);
         } else if circular && self.sharc_plus {
@@ -125,6 +137,25 @@ mod tests {
         // circular buffer base 100 length 4: 103 + 1 wraps to 100, 100 - 1 wraps to 103
         assert_eq!(Core::dag_next(103, 1, 4, 100), 100);
         assert_eq!(Core::dag_next(100, 0xFFFF_FFFF, 4, 100), 103);
+    }
+
+    /// MEASURED on the ADSP-21571 simulator (400 cases, `docs/research/sharc-seq/dag_probe.py`):
+    /// SHARC+ compares the stepped index with `B` and `B + L` as signed words, so a negative step
+    /// that ends "below zero" wraps. The firmware's multi-tap reverb steps by `0xC0000C56`.
+    #[test]
+    fn sharc_plus_circular_bounds_are_compared_as_signed_words() {
+        let mut c = core_at_zero(&[0x0001]);
+        c.mode1 = MODE1_CBUFEN;
+        for (plus, delta, expected) in [
+            (true, 0xC000_0C56, 0x000B_4800u32.wrapping_add(0xC000_5C56)),
+            (true, 0x8000_0010, 0x800B_9810),
+            (true, 0x3FFF_F470, 0x400A_EC70),
+            (false, 0xC000_0C56, 0x000B_4800u32.wrapping_add(0xC000_0C56)),
+        ] {
+            c.sharc_plus = plus;
+            (c.i[2], c.b[2], c.l[2]) = (0xB4800, 0xB2000, 0x5000);
+            assert_eq!(c.modified_by(2, delta), expected, "{plus} {delta:#x}");
+        }
     }
 
     /// `4bbe 04bf` is `r9=dm(i5,m6) [pre-mod]` (FX reverb core `0x123F61`): the access is at

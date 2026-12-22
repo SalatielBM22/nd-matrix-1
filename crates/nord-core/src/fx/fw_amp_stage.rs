@@ -29,6 +29,7 @@ pub(super) struct FwAmpStage {
     /// [`FwCabinet::process_block4`]).
     cabinet_out: [[f32; 2]; 4],
     pos: usize,
+    idle: idle::Idle,
 }
 
 impl FwAmpStage {
@@ -48,6 +49,7 @@ impl FwAmpStage {
             output: silent,
             cabinet_out,
             pos: 0,
+            idle: idle::Idle::default(),
         })
     }
 
@@ -61,6 +63,7 @@ impl FwAmpStage {
         if drive_ui != self.drive_ui {
             super::fw_params::set_amp_drive(&mut self.drive, drive_ui);
             self.drive_ui = drive_ui;
+            self.idle.wake();
         }
     }
 
@@ -74,20 +77,27 @@ impl FwAmpStage {
         self.pos += 1;
         if self.pos == 4 {
             self.pos = 0;
-            let mut block: [f32; 8] = std::array::from_fn(|i| self.input[i / 2][i % 2]);
-            let tables = DriveTables {
-                a: &A,
-                b: &B,
-                c: &C,
-                c_center: C_CENTER,
-            };
-            self.drive.process(&tables, &mut block);
-            self.output = std::array::from_fn(|k| [block[2 * k], block[2 * k + 1]]);
-            self.cabinet_out = self.cabinet.process_block4(self.output);
+            self.process_block();
         }
         out
     }
+
+    fn run_block(&mut self) {
+        let mut block: [f32; 8] = std::array::from_fn(|i| self.input[i / 2][i % 2]);
+        let tables = DriveTables {
+            a: &A,
+            b: &B,
+            c: &C,
+            c_center: C_CENTER,
+        };
+        self.drive.process(&tables, &mut block);
+        self.output = std::array::from_fn(|k| [block[2 * k], block[2 * k + 1]]);
+        self.cabinet_out = self.cabinet.process_block4(self.output);
+    }
 }
+
+#[path = "fw_amp_idle.rs"]
+mod idle;
 
 #[cfg(test)]
 mod tests {
@@ -161,6 +171,16 @@ mod tests {
             twin.iter().any(|w| *w != 0) && jc != twin,
             "the vectors are not trivially silent or equal"
         );
+    }
+
+    #[test]
+    fn full_drive_sounds_like_the_oracle() {
+        use super::super::tests_amp_golden as g;
+        // At kAmpDrive 127 the phase target is 1.0; a stage seeded there overflows the FIX and
+        // is silent, the chip glides up and stops short of it (fx-amp-drive-127.md).
+        let max = run_golden(1, 127.0, &g::TWIN_MAX_FRAMES_IN);
+        let e = worst_error(&max, &g::TWIN_MAX_FRAMES_OUT);
+        assert!(e < 1.0e-3, "Twin, kAmpDrive 127: {e:e} of the peak");
     }
 
     #[test]

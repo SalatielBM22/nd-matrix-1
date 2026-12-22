@@ -350,6 +350,9 @@ pub(super) fn apply_solo(
 }
 
 #[cfg(test)]
+mod solo_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::audio::AudioHandle;

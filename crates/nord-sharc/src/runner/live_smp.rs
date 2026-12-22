@@ -39,6 +39,8 @@ pub const STATUS_VALUE: u32 = 0x40;
 pub const RING_POINTER: u32 = 0xB_2028;
 /// The two ring halves (20 words = 2 frames of a 10 word TDM frame each).
 pub const RING_HALVES: [u32; 2] = [0xB_2000, 0xB_2014];
+/// Words of one ring half: the whole unit the SMP transmits per interrupt.
+pub const UNIT_WORDS: u32 = 20;
 /// Words per TDM frame and frames per interrupt.
 pub const TDM_WORDS: u32 = 10;
 /// EMPIRICAL (run, Astoria Grand 3,000 key ticks, tap of both slots and both halves: the second
@@ -81,12 +83,31 @@ pub fn ring_frames(core: &mut Core, base: u32) -> Vec<[u32; 2]> {
         .collect()
 }
 
+/// All [`UNIT_WORDS`] words of ring half `base` as word pairs, in wire order.
+pub fn ring_unit(core: &mut Core, base: u32) -> impl Iterator<Item = [u32; 2]> + '_ {
+    (0..UNIT_WORDS / 2).map(move |k| {
+        let mut word = |o| core.dm_read(base + 2 * k + o).unwrap_or(0);
+        [word(0), word(1)]
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn core() -> Core {
         Core::new(&vec![0u8; 0x24_0000])
+    }
+
+    #[test]
+    fn ring_unit_reads_the_whole_half_in_pairs() {
+        let mut c = core();
+        for k in 0..UNIT_WORDS {
+            c.dm_write(RING_HALVES[1] + k, 100 + k).unwrap();
+        }
+        let u: Vec<[u32; 2]> = ring_unit(&mut c, RING_HALVES[1]).collect();
+        assert_eq!(u.len(), 10);
+        assert_eq!((u[0], u[9]), ([100, 101], [118, 119]));
     }
 
     #[test]

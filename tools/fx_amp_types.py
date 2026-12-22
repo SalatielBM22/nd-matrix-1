@@ -163,6 +163,16 @@ def static_image(image: str, binary: Path) -> dict[int, int]:
     return out
 
 
+def settled_phase(drive: float) -> float:
+    """The smoothed phase `c[-0x1F]` after it has glided to `drive / 127`.
+
+    The ARM writes the target word only. From below the glide stalls short of 1.0 (word
+    `0x3F7FFF94`, the oracle run of `docs/research/fx-amp-drive-127.md`), which matters because
+    exactly 1.0 overflows the routine's `FIX BY 31` and silences the stage.
+    """
+    return min(drive / 127.0, struct.unpack("<f", struct.pack("<I", 0x3F7FFF94))[0])
+
+
 def golden_cases(
     image: str, static: dict[int, int], binary: Path, words: dict[int, int], drive: float
 ) -> tuple[list[int], list[int]]:
@@ -179,7 +189,7 @@ def golden_cases(
     for off, w in words.items():
         ctx[CTX_BASE + off] = w
     ctx[CTX_BASE - 0x20] = bits(drive / 127.0)
-    ctx[CTX_BASE - 0x1F] = bits(drive / 127.0)  # settled smoother state (static setting)
+    ctx[CTX_BASE - 0x1F] = bits(settled_phase(drive))  # static setting
     sig = [bits(x) for x in test_signal()]
     sets = {"I0": IN_ADDR, "I1": CTX_BASE, "M0": 0, "M2": 2, "M9": 1}
     rt = fo.Routine("amp", 0x1228CF, 0x122A1C, sets, lambda *a: None, lambda r: {}, ctx)
@@ -213,7 +223,7 @@ def rust_golden(fx2: str, pno1: str, binary: Path, data: Path) -> str:
         f"//! only: the seeded test signal ({CALLS} calls of {WORDS_PER_CALL} words) and the oracle output.",  # noqa: E501
         "",
     ]
-    for tag, t, drive in (("TWIN", 1, 14.0), ("JC", 3, 100.0)):
+    for tag, t, drive in (("TWIN", 1, 14.0), ("JC", 3, 100.0), ("TWIN_MAX", 1, 127.0)):
         fi, fo_ = golden_cases(fx2, static, binary, types[t], drive)
         parts += [
             rust_array(
@@ -229,6 +239,7 @@ def rust_golden(fx2: str, pno1: str, binary: Path, data: Path) -> str:
         "    assert_eq!(TWIN_FRAMES_OUT.len(), TWIN_FRAMES_IN.len());",
         "    assert_eq!(JC_FRAMES_OUT.len(), JC_FRAMES_IN.len());",
         "    assert!(TWIN_FRAMES_OUT != JC_FRAMES_OUT);",
+        "    assert!(TWIN_MAX_FRAMES_OUT.iter().any(|w| *w != 0));",
         "}",
     ]
     return "\n".join(parts).rstrip() + "\n"
