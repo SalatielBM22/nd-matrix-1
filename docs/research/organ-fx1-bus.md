@@ -83,7 +83,7 @@ Two statements in older notes move with it:
 
 ## 5. Is `K` still needed?
 
-**Verdict.** `K` is not a firmware gain, and the firmware organ and piano paths do not need it to balance each other. It is still needed next to the **default** piano. Removing it alone would be wrong; this note does not support a default change.
+**Verdict.** `K` is not a firmware gain, and the firmware organ and piano paths do not need it to balance each other. It is still needed next to the **default** piano. Removing it alone would be wrong; this note does not support a default change. Decision: [D1199](../decisions/D1199-the-organ-takes-no-fx1-word-k-stays.md).
 
 ### 5.1 The two levels that follow from the traces
 
