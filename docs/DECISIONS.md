@@ -6,6 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [D477](#d477-organ-lookup-tables-are-built-once-per-process-and-shared) | 2026-12-22 | B3 wheel, tonewheel x and Vox blep tables are shared: warm construction 15 ms to 11 ms | proposed (renumber on merge) |
 | [D432](#d432-per-boundary-gap-lines-are-opt-in-until-measured-on-real-frames) | 2026-12-21 | One Theil-Sen line per white-key boundary; synthetic test only | proposed (renumber on merge) |
 | [D431](#d431-no-audio-x-video-combination-variant-is-adopted) | 2026-12-21 | None beats the shipped rule held out (3 folds, n = 58) | proposed (renumber on merge) |
 | [D430](#d430-key-detector-changes-are-judged-leave-one-window-out) | 2026-12-21 | Choose on the other windows, score on the held-out one | proposed (renumber on merge) |
@@ -4128,3 +4129,13 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** `fm_stage1`/`fm_stage2` emit 4 samples per pass (2 bus frames at `F_SY`) with `inc_k = FIX(e_k * p0 * r, 31)` wrapping mod `2^32`, so `p0 = f / F_SY` yields `f` Hz only at `2 * F_SY`. Keeping it opt-in leaves default audio unchanged (`render_hash` identical to `main`, 8,040 lines, 2026-12-21). Re-measured 2026-12-21: `Synth Clarinet` fundamental LLE 261.8 Hz, native 261.6 Hz, 130.8 Hz before (research note s6).
 - **Alternatives:** Modify `FmVoice::select` to write `arm[0]` immediately (deferred: unverified across all `FM-H`/`FM-I` categories 49..53); flip `--synth-fw-fm` or D127 (rejected: fails D22, no hardware FM/WT clip).
 - **Impact:** `crates/nord-core/src/synth/fw_fm/{stream,voice}.rs`, [lle-synth-fm-wavetable-gaps](research/lle-synth-fm-wavetable-gaps.md), [OPEN-QUESTIONS](OPEN-QUESTIONS.md), [ROADMAP](ROADMAP.md). Default audio bit-identical.
+
+### D477. Organ lookup tables are built once per process and shared
+
+- **Status:** proposed 2026-12-22 (renumber on merge). Output bit-identical.
+- **Decided by:** performance task (#691, #654).
+- **Context:** Every `OrganLayer::new` (three per engine: two layers and the rotary bus) built the same tables again: 91 B3 wheel tables of 129 points from 12 harmonics each, the 4096-point tonewheel x table and the Vox band-limited step table. They depend on no sample rate and no setting. The wheel tables alone were about a quarter of the instructions of a warm `Stage4Engine::new`.
+- **Decision:** Keep one copy of each per process in a `OnceLock<Arc<..>>` (`shared_wheel_tables`, `shared_x_table`, `shared_blep_table`), filled by the first constructor. The banks hold an `Arc`.
+- **Why:** Read-only data. The audio path reads through the same single pointer as with `Box`; it neither builds nor locks. Warm construction: about 15 ms to 11 ms, 186 to 177 allocations, 13.86 to 13.66 MB at 48 kHz.
+- **Alternatives:** `const` tables (rejected: they need `cos`, `sin`, `powf`); generated source files (rejected: `libm` differs between platforms, and derived dumps are not committed, D128).
+- **Impact:** `organ/{b3_wheels,firmware_bank,vox_shaper,vox_bank}.rs`, [organ-engine](specs/organ-engine.md).

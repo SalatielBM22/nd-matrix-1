@@ -19,8 +19,9 @@
 
 use super::lane_mix::FIRMWARE_FRAME_RATE_HZ;
 use super::vox_image as img;
-use super::vox_shaper::{blep_table, shape, TABLE_POINTS};
+use super::vox_shaper::{shape, shared_blep_table, TABLE_POINTS};
 use std::f64::consts::PI;
+use std::sync::Arc;
 
 /// Number of note oscillators.
 pub const NOTES: usize = 84;
@@ -77,7 +78,7 @@ impl NoteLowPass {
 /// The 84 note oscillators with the pitch LFO (state preallocated, no allocation per sample).
 #[derive(Debug, Clone)]
 pub struct VoxBank {
-    table: Box<[f32; TABLE_POINTS]>,
+    table: Arc<[f32; TABLE_POINTS]>,
     /// Phases, 32 integer + 32 fractional bits (a wrap of the integer part is one cycle).
     phase: [u64; NOTES],
     lfo_phase: u64,
@@ -100,7 +101,7 @@ impl VoxBank {
             *c = (COEF_BASE * (-semis).exp2()) as f32;
         }
         let mut bank = Self {
-            table: blep_table(),
+            table: shared_blep_table(),
             phase: [0; NOTES],
             lfo_phase: 0,
             rate,
