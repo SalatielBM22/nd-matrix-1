@@ -39,6 +39,24 @@ def test_candidate_keys_finds_key_under_finger():
     assert any(abs(m - 60) <= 1 for m in got), got
 
 
+WARM_WHITE_KEY = (228, 208, 183)  # median white-key front of OWQHkuJNDQ4 (research s10.9)
+
+
+def test_mask_check_flags_a_warm_lit_keyboard():
+    """With no hand in frame, warm-lit white keys pass the skin test and mark every key."""
+    img = np.full((251, 1920, 3), WARM_WHITE_KEY, dtype=np.uint8)
+    marked = kv.candidate_keys(img)
+    assert len(marked) > 60, len(marked)
+    check = kv.mask_check([marked] * 4)
+    assert check == {"keys_marked_median": float(len(marked)), "over_marked": True}
+
+
+def test_mask_check_accepts_ten_fingers():
+    assert kv.mask_check([set(range(60, 70))] * 3)["over_marked"] is False
+    assert kv.mask_check([set(range(60, 71))] * 3)["over_marked"] is True
+    assert kv.mask_check([]) == {"keys_marked_median": 0.0, "over_marked": False}
+
+
 def test_covered_keys_superset_of_finger_column():
     keys = kv.build_keys()
     target = next(k for k in keys if k.midi == 72)
