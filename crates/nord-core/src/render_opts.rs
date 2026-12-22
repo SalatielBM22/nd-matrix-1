@@ -541,6 +541,8 @@ pub struct FirmwareOptions {
     pub synth_stage3: bool,
     /// `--synth-knob-words`: `SynthLayer::knob_words` (cutoff through the firmware word, D490).
     pub synth_knob_words: bool,
+    /// `--synth-fixed-osc-ctrl`: `SynthLayer::osc_ctrl_fixed` (WAVE and PURE pulse ignore Osc Ctrl).
+    pub synth_fixed_osc_ctrl: bool,
     /// `--synth-octave-limit`: `SynthLayer::octave_fw_limit` (Octave Shift stops at +/-2).
     pub synth_octave_limit: bool,
     /// `--synth-arp-range-law`: `SynthLayer::arp_range_law` (the ARM's arpeggiator RANGE pool).
@@ -710,6 +712,7 @@ impl Default for FirmwareOptions {
             synth_res_smooth: true,
             synth_stage3: false,
             synth_knob_words: false,
+            synth_fixed_osc_ctrl: false,
             synth_octave_limit: false,
             synth_arp_range_law: false,
             synth_unison_gain_milli: None,
@@ -758,6 +761,7 @@ impl FirmwareOptions {
             synth_res_smooth: false,
             synth_stage3: false,
             synth_knob_words: false,
+            synth_fixed_osc_ctrl: false,
             synth_octave_limit: false,
             synth_arp_range_law: false,
             synth_unison_gain_milli: None,
@@ -861,6 +865,7 @@ impl FirmwareOptions {
             synth_res_smooth: true,
             synth_stage3: false,
             synth_knob_words: false,
+            synth_fixed_osc_ctrl: false,
             synth_octave_limit: false,
             synth_arp_range_law: false,
             synth_unison_gain_milli: None,
@@ -1101,6 +1106,7 @@ impl FirmwareOptions {
         }
         o.synth_stage3 |= has("--synth-stage3");
         o.synth_knob_words |= has("--synth-knob-words");
+        o.synth_fixed_osc_ctrl |= has("--synth-fixed-osc-ctrl");
         o.synth_octave_limit |= has("--synth-octave-limit");
         o.synth_arp_range_law |= has("--synth-arp-range-law");
         o.synth_unison_weights |= has("--synth-unison-weights");
@@ -1709,6 +1715,9 @@ impl FirmwareOptions {
         engine.synth_a.knob_words = self.synth_knob_words;
         engine.synth_b.knob_words = self.synth_knob_words;
         engine.synth_c.knob_words = self.synth_knob_words;
+        engine.synth_a.osc_ctrl_fixed = self.synth_fixed_osc_ctrl;
+        engine.synth_b.osc_ctrl_fixed = self.synth_fixed_osc_ctrl;
+        engine.synth_c.osc_ctrl_fixed = self.synth_fixed_osc_ctrl;
         engine.synth_a.octave_fw_limit = self.synth_octave_limit;
         engine.synth_b.octave_fw_limit = self.synth_octave_limit;
         engine.synth_c.octave_fw_limit = self.synth_octave_limit;
@@ -1986,6 +1995,9 @@ impl FirmwareOptions {
         }
         if self.synth_stage3 {
             parts.push("stage3".into());
+        }
+        if self.synth_fixed_osc_ctrl {
+            parts.push("fixed-osc-ctrl".into());
         }
         if self.synth_octave_limit {
             parts.push("octave-limit".into());
