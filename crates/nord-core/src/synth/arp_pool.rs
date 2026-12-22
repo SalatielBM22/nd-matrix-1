@@ -12,6 +12,7 @@
 //! key 60), 47 gives the top root (60 64 67 72 76 79 84), 127 gives four octaves for a single key
 //! (60 72 84 96).
 
+use super::SynthLayer;
 /// Largest pool the audio thread builds (a held chord of up to 64 notes over four octaves).
 pub(super) const POOL_MAX: usize = 256;
 
@@ -123,6 +124,49 @@ pub(super) fn range_steps(raw: f32) -> (u16, usize) {
 pub(super) fn range_raw_of_thirds(thirds: u32) -> f32 {
     let k = 4 * (thirds / 3) + [0, 1, 3][(thirds % 3) as usize];
     (8 * k.min(12)) as f32
+}
+
+/// Inverse of [`range_raw_of_thirds`]: the panel range a stored `raw` shows under the ARM law.
+/// The half position (`raw / 8 % 4 == 2`) has no panel step of its own and shows as two thirds;
+/// the walk still reads the stored `raw` there.
+fn thirds_of_range_raw(raw: u8) -> u32 {
+    let (octaves, extra) = range_steps(f32::from(raw));
+    (3 * u32::from(octaves - 1) + [0, 1, 2, 2][extra]).min(9)
+}
+
+impl SynthLayer {
+    /// The panel range (thirds of an octave above one, `0..=9`) a stored RANGE value shows:
+    /// the ARM's positions under `arp_range_law`, else the old linear scale.
+    pub(crate) fn range_thirds_of(&self, raw: u8) -> u32 {
+        if self.arp_range_law {
+            thirds_of_range_raw(raw)
+        } else {
+            (f32::from(raw.min(127)) / 127.0 * 9.0).round() as u32
+        }
+    }
+
+    /// The stored RANGE value written for a panel range of `thirds`.
+    pub(crate) fn range_raw_for(&self, thirds: u32) -> f32 {
+        if self.arp_range_law {
+            range_raw_of_thirds(thirds)
+        } else {
+            thirds.min(9) as f32 * 127.0 / 9.0
+        }
+    }
+
+    /// Switches `arp_range_law`. A panel range that still is the loaded program's is read again
+    /// from the stored value, so the order of loading and switching does not matter.
+    pub fn set_arp_range_law(&mut self, on: bool) {
+        let panel = u32::from(self.arp_octave_range.clamp(1, 4) - 1) * 3
+            + u32::from(self.perf.range_extra_thirds);
+        let unedited = self.range_thirds_of(self.arp_range_raw) == panel;
+        self.arp_range_law = on;
+        if unedited {
+            let thirds = self.range_thirds_of(self.arp_range_raw) as u8;
+            self.arp_octave_range = 1 + thirds / 3;
+            self.perf.range_extra_thirds = thirds % 3;
+        }
+    }
 }
 
 /// The pool of the ARM's RANGE law (`SynthLayer::arp_range_law`): the chord over the whole

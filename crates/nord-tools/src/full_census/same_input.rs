@@ -12,23 +12,26 @@ const ORGAN: u8 = 0b11;
 /// Frames of silence each engine renders before the signal (**ASSUMED**: a second at 48 kHz).
 const SETTLE_FRAMES: usize = 48_000;
 
-/// The `FirmwareFx` switches that are off by default, by field name.
-pub const FX_SWITCHES: [&str; 12] = [
+/// The changes to the default `FirmwareFx` this harness can apply: the off-by-default switches of
+/// `docs/research/fx-same-input.md` s4 by field name, and `no_clean_drive` (the `tanh` drive of
+/// before D1208) and `no_delay_fb_filter` (before D1152) to take a default away.
+pub const FX_SWITCHES: [&str; 13] = [
     "mod1_unit_calls",
     "compressor_first",
     "pump_clock_law",
     "compressor_response",
     "chorus_ext40",
+    "no_delay_fb_filter",
     "delay_line",
     "delay_ping_pong",
     "delay_swing",
     "to_rotary_no_drive",
-    "clean_drive",
+    "no_clean_drive",
     "eq_comp_rate",
     "mod1_rate_morph",
 ];
 
-/// The default ports with the switches of the comma separated `names` also on.
+/// The default ports with the changes of the comma separated `names` applied.
 pub fn fx_with(names: &str) -> Result<FirmwareFx, String> {
     let mut fx = FirmwareFx::DEFAULT;
     for name in names.split(',').filter(|n| !n.is_empty()) {
@@ -38,11 +41,18 @@ pub fn fx_with(names: &str) -> Result<FirmwareFx, String> {
             "pump_clock_law" => &mut fx.pump_clock_law,
             "compressor_response" => &mut fx.compressor_response,
             "chorus_ext40" => &mut fx.chorus_ext40,
+            "no_delay_fb_filter" => {
+                fx.delay_fb_filter = false;
+                continue;
+            }
             "delay_line" => &mut fx.delay_line,
             "delay_ping_pong" => &mut fx.delay_ping_pong,
             "delay_swing" => &mut fx.delay_swing,
             "to_rotary_no_drive" => &mut fx.to_rotary_no_drive,
-            "clean_drive" => &mut fx.clean_drive,
+            "no_clean_drive" => {
+                fx.clean_drive = false;
+                continue;
+            }
             "eq_comp_rate" => &mut fx.eq_comp_rate,
             "mod1_rate_morph" => &mut fx.mod1_rate_morph,
             _ => return Err(format!("unknown FX switch {name:?}")),
