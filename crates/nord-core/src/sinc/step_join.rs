@@ -16,7 +16,8 @@ use crate::fx::fw_short_float::fpack;
 ///
 /// VERIFIED: on the SY oracle the second 40 word slice of the frame holds the source at
 /// `pos + step`, halfway between the plain samples of successive interrupts
-/// (`nord-lle` test `one_sy_interrupt_renders_two_frames`).
+/// (`sharc-ref` test `the_packed_slice_holds_the_frame_halfway_to_the_next_interrupt`,
+/// `docs/research/sy-pitch-sport3.md` section 5).
 pub const FRAMES_PER_SY_INTERRUPT: f64 = 2.0;
 
 /// Ratio of a 16-bit table entry: with `E = e >> 11` (5 bits) and `m = (e & 0x7FF) / 2048`,
