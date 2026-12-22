@@ -9,6 +9,9 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 | [D443](#d443-the-plugin-editor-paints-only-when-the-picture-changes) | 2026-12-21 | The plugin editor paints only when the picture changes, with a 250 ms heartbeat; idle CPU in a software GL test falls from 249 to 52 percent of one core | proposed |
 | [D442](#d442-the-plugin-reset-swaps-in-a-spare-engine-instead-of-building-one) | 2026-12-21 | The plugin `reset()` swaps in a spare engine built off the audio thread; 18 to 29 ms and 194 allocations become 0.08 ms and none | proposed |
 | [D441](#d441-real-time-callers-of-the-engine-run-with-flush-to-zero) | 2026-12-21 | Real-time callers of the engine run with flush-to-zero; the standalone release tail drops from 16.9 to 0.83 ms per 128-frame block | proposed |
+| [D476](#d476-the-wavetable-bank-is-built-from-shared-sine-rows) | 2026-12-22 | Build the wavetable bank from shared sine rows: same bits, first engine 88 ms to 20 ms | proposed (renumber on merge) |
+| [D477](#d477-organ-lookup-tables-are-built-once-per-process-and-shared) | 2026-12-22 | B3 wheel, tonewheel x and Vox blep tables are shared: warm construction 15 ms to 11 ms | proposed (renumber on merge) |
+| [D478](#d478-sample-rate-dependent-constructor-tables-are-built-once-per-rate) | 2026-12-22 | FX converter kernels and the default piano sound are shared per sample rate | proposed (renumber on merge) |
 | [D450](#d450-dyn-comp-as-on-the-lle-is-an-opt-in-the-layer-level-law-needs-no-change) | 2026-12-21 | Dyn Comp as on the LLE (no effect) is the opt-in `--firmware-piano-dyn-comp`; layer level and piano velocity laws match the LLE by slope; no default change | accepted (renumber on merge) |
 | [D445](#d445-lle_golden-gets-an-opt-in-ns4_lle_master_clock-the-six-silent-arpeggiator-programs-sound-the-boot-log-replay-steps-them-at-120-bpm) | 2026-12-21 | Opt-in Master Clock return in the golden path: 6 of 6 silent arp programs sound; with the replayed boot log they step at 120 BPM, with the real recall at the native step | proposed (renumber on merge) |
 | [D461](#d461-the-remaining-arm-side-assumptions-are-ranked-by-a-one-value-sensitivity-run-no-default-changes) | 2026-12-21 | Remaining ARM-side `ASSUMED` values ranked by a one-value sensitivity run; `tick_step`, `PAD`, `SPIBUF` and a forced `r5 = 1` at `spi_count_check` move the lane (removing that stub does not); no default changes | accepted (renumber on merge) |
@@ -21,6 +24,8 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 | [D425](#d425-the-library-note-on-fault-is-the-frozen-tick-word-in-injected-irqs-plus-an-abandoned-handler) | 2026-12-21 | Cause of the tick 557 fault; `irq_tick_step = 1` makes the note-on complete; new `Machine::irq_unfinished` counter | proposed |
 
 | [D362](#d362-kcmpresponse-writes-the-compressor-attack-and-release-pairs-opt-in---fx-compressor-response) | 2026-12-21 | `kCmpResponse` (Q16.16 cell) writes the compressor attack / release words; wired opt-in, default unchanged | proposed |
+| [D480](#d480-the-firmware-reverbs-and-fx-stages-are-built-with-the-engine-not-on-the-first-block) | 2026-12-22 | The plugin built no FX stage ahead of time and the reserve call did not cover the reverbs, so the first `process()` block built seven multi-tap reverbs (21 allocator calls); now built with the engine, re-initialised in place, page table shared | accepted (renumber on merge) |
+| [D481](#d481-switching-the-fx-rate-match-parks-the-converters-instead-of-rebuilding-them) | 2026-12-22 | The firmware preset buttons toggled the rate match on the audio thread, building 14 converters and their sinc tables; they are now parked and reset | accepted (renumber on merge) |
 | [D432](#d432-per-boundary-gap-lines-are-opt-in-until-measured-on-real-frames) | 2026-12-21 | One Theil-Sen line per white-key boundary; synthetic test only | proposed (renumber on merge) |
 | [D431](#d431-no-audio-x-video-combination-variant-is-adopted) | 2026-12-21 | None beats the shipped rule held out (3 folds, n = 58) | proposed (renumber on merge) |
 | [D430](#d430-key-detector-changes-are-judged-leave-one-window-out) | 2026-12-21 | Choose on the other windows, score on the held-out one | proposed (renumber on merge) |
@@ -4248,6 +4253,26 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Alternatives:** Append to `key_truth.json` (rejected: mixes the two); a second labeller or an external judge first (not available without owner approval).
 - **Impact:** `docs/research/data/key_truth_heldout.json`, `key_audio/`, `key_hands/`, `key_eval_heldout_results.json`, `tools/tests/test_key_heldout.py`, research s9. No tool logic changes.
 
+### D481. Switching the FX rate match parks the converters instead of rebuilding them
+
+- **Status:** accepted 2026-12-22 (renumber on merge; D480 to D489 were given for this task, D480 is in the sibling PR). Output unchanged.
+- **Decided by:** task from the repository owner (remove worst-block spikes on the audio thread, issues #654 and #691).
+- **Context:** The firmware panel's preset buttons send `SetFirmwareOptions` / `LoadJob::Firmware`, applied on the audio thread. A change of `fx_rate_match` dropped or built two `RateMatch` converters per chain, sinc kernel tables included (56 allocator calls per switch, counted over the seven chains).
+- **Decision:** `set_fx_rate_match(false)` moves the converters aside; `true` moves them back with the stream state cleared, and builds them only if none exists for the chain's host rate.
+- **Why:** A button press must not allocate or compute tables in the callback.
+- **Alternatives:** apply the options on a helper thread (rejected: the rest of the options are plain stores and belong between blocks); never drop them and keep a flag (rejected: every render site reads the `Option`).
+- **Impact:** `fx/mod.rs`, `fx/fw_rate_match.rs`, `render_opts_fx_rate.rs`, `tests/no_alloc_rate_match_toggle.rs`. A chain that switched the match off keeps the converter memory.
+
+### D480. The firmware reverbs and FX stages are built with the engine, not on the first block
+
+- **Status:** accepted 2026-12-22 (renumber on merge; the number is from the D480 to D489 range given for this task). Output bit identical.
+- **Decided by:** task from the repository owner (remove worst-block spikes on the audio thread, issues #654 and #691).
+- **Context:** Since D410 the firmware reverb is the default on all seven chains. `LayerFxChain` built `FwReverbMulti` / `FwReverb` lazily in `process_frame`, and the plugin did not call `Stage4Engine::reserve_audio_stages` at all (TD-18), so its first block, and every block that first used a Mod 1 / Mod 2 stage, allocated. The first idle block of a fresh plugin made 21 allocator calls, seven of them about 6 MB each (the sparse page table of the multi-tap reverb's address windows). The Spring reverb was also dropped and rebuilt on every Spring 1 / Spring 2 change.
+- **Decision:** (1) `reserve_firmware_stages` also builds both reverbs; `reserve_audio_stages` also covers the shared (GLOBAL) reverb chain; the plugin calls it in `new_plugin_engine`. (2) `FwReverb::set_type` and the existing `FwReverbMulti::set_type` re-initialise in place; an instance with no amount set yet is settled, as a newly built one is. (3) The multi-tap page table is built once per process and shared.
+- **Why:** Allocation and first-touch page faults in the callback are unbounded and happen exactly when the host starts, resets or changes a program.
+- **Alternatives:** build the needed reverb on a helper thread and swap it in (rejected: the block that needs it would have no reverb, so output would differ); reserve only the type of the loaded program (rejected: a type change would allocate again).
+- **Impact:** `fx/{reverb,modulation,fw_reverb,fw_rvb_core,fw_rvbm,fw_leslie_core,fw_leslie_pages}.rs`, `engine/program_fx.rs`, `nord-plugin/src/lib.rs`, `AudioCallback` exported for tests. Measured on a Linux cloud host (release, 48 kHz, 1024 frames, four notes, 3 runs): first block 27.5 to 31.9 ms before, 10.3 to 11.9 ms after (steady p50 10.5 to 11.2 ms in both); a program load block and the steady state are unchanged within noise; `initialize` 107 to 109 ms before, 111 to 138 ms after. `ns4 bench` hashes of `worst`, `typical`, `idle`, `worst-fw-chorus` and `worst-fw-spin` are unchanged. A `--legacy-reverb` user now holds the unused reverb memory too (about 100 KB per chain plus the one table).
+
 ### D470. FX enable gating is recorded from the ARM stage pump, and the native gate stays as it is
 
 - **Status:** accepted (renumber on merge; D470 to D474 reserved for this task). No native or default change.
@@ -4307,6 +4332,36 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Alternatives:** make it the default (rejected, D22 and the gap above); remove the native compressor (rejected); correct the +8 to +10 dB offset (rejected: slopes cannot see it and the LLE receiver scales are ASSUMED).
 - **Impact:** default renders unchanged (`render_hash` identical to `main`). One CLI flag.
 - **Decided by:** agent, within the task's opt-in rule.
+
+### D478. Sample-rate dependent constructor tables are built once per rate
+
+- **Status:** proposed 2026-12-22 (renumber on merge). Output bit-identical.
+- **Decided by:** performance task (#691, #654).
+- **Context:** Each FX chain built its own windowed-sinc tables (`RateMatch` twice per chain, `CanonRate` twice per chain at host rates other than 48 kHz, eight chains), and each piano layer synthesised its own 1.5 s placeholder instrument. At 48 kHz the sinc tables were about half of the instructions of a warm `Stage4Engine::new` and the two pianos about a quarter.
+- **Decision:** `per_rate::PerRate` keeps one table per rate in a fixed set of 8 `OnceLock` slots, filled by the first constructor. It is used for both converter directions and for the default piano sound. Later rates are built uncached.
+- **Why:** The tables are read-only and depend only on the rate. Warm construction at 48 kHz: about 15 ms to 4.8 ms, 186 to 126 allocations, 13.86 to 10.98 MB; at 96 kHz about 36 ms to 4.9 ms, 226 to 134 allocations, 16.45 to 11.01 MB. No lock is taken once a rate is stored, so a constructor that asks for the engine's own rate never waits, and nothing is added to the audio path.
+- **Alternatives:** A `Mutex` map of `Weak` (rejected: a lock in code that constructors of chains reach, and the tables are rebuilt after every drop); passing shared tables into each constructor (rejected: changes public constructors). Sizing the delay lines down was also looked at (rejected here: they are zeroed pages that cost little until written, and every chain runs at 48 kHz).
+- **Impact:** `per_rate.rs`, `fx/{fw_rate_match,canon_rate}.rs`, `piano.rs`, `piano/default_grand.rs`, [effects-and-routing](specs/effects-and-routing.md), [piano-engine](specs/piano-engine.md). The cache keeps a reference to each table for the life of the process (under 1 MB per rate).
+
+### D477. Organ lookup tables are built once per process and shared
+
+- **Status:** proposed 2026-12-22 (renumber on merge). Output bit-identical.
+- **Decided by:** performance task (#691, #654).
+- **Context:** Every `OrganLayer::new` (three per engine: two layers and the rotary bus) built the same tables again: 91 B3 wheel tables of 129 points from 12 harmonics each, the 4096-point tonewheel x table and the Vox band-limited step table. They depend on no sample rate and no setting. The wheel tables alone were about a quarter of the instructions of a warm `Stage4Engine::new`.
+- **Decision:** Keep one copy of each per process in a `OnceLock<Arc<..>>` (`shared_wheel_tables`, `shared_x_table`, `shared_blep_table`), filled by the first constructor. The banks hold an `Arc`.
+- **Why:** Read-only data. The audio path reads through the same single pointer as with `Box`; it neither builds nor locks. Warm construction: about 15 ms to 11 ms, 186 to 177 allocations, 13.86 to 13.66 MB at 48 kHz.
+- **Alternatives:** `const` tables (rejected: they need `cos`, `sin`, `powf`); generated source files (rejected: `libm` differs between platforms, and derived dumps are not committed, D128).
+- **Impact:** `organ/{b3_wheels,firmware_bank,vox_shaper,vox_bank}.rs`, [organ-engine](specs/organ-engine.md).
+
+### D476. The wavetable bank is built from shared sine rows
+
+- **Status:** proposed 2026-12-22 (renumber on merge). Output bit-identical.
+- **Decided by:** performance task (#691, #654).
+- **Context:** The first `Stage4Engine::new` of a process took about 88 ms in a release build on a 4-core Xeon, and about 77% of its instructions were the `synth_wavetable.rs` bank (64 tables, 8 mip levels, 256 samples): `wavetable_harmonic_amp` (`powf`, `sin`) and one `sin` per harmonic were evaluated again for every sample of every mip level.
+- **Decision:** Evaluate each harmonic's amplitude once per table, the Lanczos factor once per harmonic of a mip level, and each sine row `sin(TAU k s / 256 + skew)` once per `(skew, k)` across the whole bank. Harmonics are still added in ascending order to every sample. The temporary rows (under 1.2 MiB) are freed after the build.
+- **Why:** The same floating-point operations in the same order, so the bank is bit-identical (`bank_is_bit_identical_to_the_per_sample_formula`). First construction: 87.5 ms to 20 ms; callgrind 1,025 M to 259 M instructions.
+- **Alternatives:** Generate the bank at build time or commit it (rejected: `libm` differs between platforms, so the output would no longer match the runtime build); a sine recurrence or indexing `k * s mod 256` (rejected: changes bits); build tables lazily on first use (rejected: initialisation on the audio path).
+- **Impact:** `synth_wavetable.rs`, [synth-engine](specs/synth-engine.md). Allocation count of the first construction rises by about 800 (the rows); later constructions are unaffected.
 
 ### D441. Real-time callers of the engine run with flush-to-zero
 - **Status:** proposed (renumber on merge; D441 was free across `origin/main` and open PRs on 2026-12-21).

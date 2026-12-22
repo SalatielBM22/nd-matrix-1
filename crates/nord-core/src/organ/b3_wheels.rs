@@ -11,6 +11,7 @@ use super::b3_tail::tail_gain;
 use super::lane_mix::FIRMWARE_FRAME_RATE_HZ;
 use super::types::NUM_TONEWHEELS;
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
+use std::sync::{Arc, OnceLock};
 
 /// MIDI note of wheel 0 (the project mapping, `drawbar::foldback_tonewheel`).
 pub const WHEEL0_NOTE: usize = 24;
@@ -153,6 +154,47 @@ fn build_table(amp: &[f64; HARMONICS], phase: &[f64; HARMONICS]) -> [f32; TABLE_
     t
 }
 
+/// Harmonics of the three firmware wheel classes, in [`wheel_table`] order.
+type ClassSet = (&'static [f64; HARMONICS], &'static [f64; HARMONICS]);
+
+fn class_sets() -> [ClassSet; 3] {
+    [
+        (&AMP_T1, &PHASE_T1),
+        (&AMP_T2, &PHASE_T2),
+        (&AMP_T3, &PHASE_T3),
+    ]
+}
+
+/// One table per wheel, with the processor tail applied when `tail` is set.
+fn build_wheel_tables(tail: bool) -> Box<[[f32; TABLE_POINTS]]> {
+    let sets = class_sets();
+    let tables = sets.map(|(a, p)| build_table(a, p));
+    (0..NUM_TONEWHEELS)
+        .map(|w| {
+            let class = wheel_table(WHEEL0_NOTE + w);
+            if !tail {
+                return tables[class];
+            }
+            let (amp, phase) = sets[class];
+            let f0 = firmware_note_hz(WHEEL0_NOTE + w);
+            let mut scaled = *amp;
+            for (h, a) in scaled.iter_mut().enumerate() {
+                *a *= f64::from(tail_gain(((h + 1) as f64 * f0) as f32));
+            }
+            build_table(&scaled, phase)
+        })
+        .collect()
+}
+
+/// [`build_wheel_tables`], built once per process and shared by every [`B3Wheels`] (D477): the
+/// tables depend on neither the sample rate nor any setting.
+fn shared_wheel_tables(tail: bool) -> Arc<[[f32; TABLE_POINTS]]> {
+    static TABLES: [OnceLock<Arc<[[f32; TABLE_POINTS]]>>; 2] = [OnceLock::new(), OnceLock::new()];
+    TABLES[usize::from(tail)]
+        .get_or_init(|| build_wheel_tables(tail).into())
+        .clone()
+}
+
 /// Bank of one phase-stepped wheel per tonewheel index (`note = 24 + w`).
 #[derive(Debug, Clone)]
 pub struct B3Wheels {
@@ -160,7 +202,7 @@ pub struct B3Wheels {
     tables: [[f32; TABLE_POINTS]; 3],
     /// Per-wheel tables: the class table with every harmonic scaled by the processor tail's
     /// gain at its frequency ([`super::b3_tail`]), or the plain class table without the tail.
-    wheel_tables: Box<[[f32; TABLE_POINTS]]>,
+    wheel_tables: Arc<[[f32; TABLE_POINTS]]>,
     phase: [u32; NUM_TONEWHEELS],
     step: [u32; NUM_TONEWHEELS],
 }
@@ -178,34 +220,10 @@ impl B3Wheels {
     }
 
     fn build(tail: bool) -> Self {
-        let mut class = [0u8; NUM_TONEWHEELS];
-        for (w, c) in class.iter_mut().enumerate() {
-            *c = wheel_table(WHEEL0_NOTE + w) as u8;
-        }
-        let sets = [
-            (&AMP_T1, &PHASE_T1),
-            (&AMP_T2, &PHASE_T2),
-            (&AMP_T3, &PHASE_T3),
-        ];
-        let tables = sets.map(|(a, p)| build_table(a, p));
-        let wheel_tables = (0..NUM_TONEWHEELS)
-            .map(|w| {
-                let (amp, phase) = sets[usize::from(class[w])];
-                if !tail {
-                    return tables[usize::from(class[w])];
-                }
-                let f0 = firmware_note_hz(WHEEL0_NOTE + w);
-                let mut scaled = *amp;
-                for (h, a) in scaled.iter_mut().enumerate() {
-                    *a *= f64::from(tail_gain(((h + 1) as f64 * f0) as f32));
-                }
-                build_table(&scaled, phase)
-            })
-            .collect();
         Self {
             #[cfg(test)]
-            tables,
-            wheel_tables,
+            tables: class_sets().map(|(a, p)| build_table(a, p)),
+            wheel_tables: shared_wheel_tables(tail),
             phase: [0; NUM_TONEWHEELS],
             step: [0; NUM_TONEWHEELS],
         }
@@ -252,6 +270,16 @@ impl Default for B3Wheels {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn wheel_tables_are_built_once_per_tail_setting_and_shared() {
+        for tail in [false, true] {
+            let (a, b) = (B3Wheels::build(tail), B3Wheels::build(tail));
+            assert!(Arc::ptr_eq(&a.wheel_tables, &b.wheel_tables));
+            assert_eq!(*a.wheel_tables, *build_wheel_tables(tail));
+        }
+        assert_ne!(*shared_wheel_tables(true), *shared_wheel_tables(false));
+    }
 
     #[test]
     fn steps_match_the_oracle_fits() {

@@ -25,7 +25,7 @@ pub mod probe;
 mod standalone;
 
 pub use apply::apply_audio_command;
-pub use callback::apply_realtime;
+pub use callback::{apply_realtime, AudioCallback};
 pub use command::AudioCommand;
 pub use edits::{
     chain_of_slot, CopyItem, FxEdit, FxFlag, FxFloat, MorphTarget, OrganEdit, PatternParam,
