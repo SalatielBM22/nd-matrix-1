@@ -8,9 +8,11 @@
 //! wait left is a spin until the tasks a worker already claimed are done. Waking a parked worker
 //! is `Thread::unpark`, which signals and returns.
 
+mod sched;
+
 use crate::flush_denormals::FlushDenormals;
 use std::panic::{catch_unwind, AssertUnwindSafe};
-use std::sync::atomic::{AtomicBool, AtomicPtr, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicPtr, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 use std::thread::{self, JoinHandle};
 
@@ -45,6 +47,8 @@ struct Shared {
     thunk: AtomicPtr<()>,
     /// The job runs with flush-to-zero (the caller's float mode, so the bits match).
     flush: AtomicBool,
+    /// Thread of the running job's caller, whose scheduling class the workers copy (`sched.rs`).
+    caller: AtomicI32,
     done: AtomicUsize,
     panicked: AtomicBool,
     /// Held by the one engine that is using the workers.
@@ -53,8 +57,8 @@ struct Shared {
 }
 
 impl Shared {
-    /// Claims and runs tasks until none is left.
-    fn work(&self) {
+    /// Claims and runs tasks until none is left; a worker passes its `follower`.
+    fn work(&self, mut follower: Option<&mut sched::Follower>) {
         let mut t = self.ticket.load(Ordering::Acquire);
         while next_of(t) < len_of(t) {
             match self
@@ -62,6 +66,9 @@ impl Shared {
                 .compare_exchange_weak(t, t + 1, Ordering::AcqRel, Ordering::Acquire)
             {
                 Ok(_) => {
+                    if let Some(f) = follower.as_deref_mut() {
+                        f.follow(self.caller.load(Ordering::Relaxed));
+                    }
                     self.run_claimed(next_of(t));
                     t = self.ticket.load(Ordering::Acquire);
                 }
@@ -143,6 +150,7 @@ impl FxPool {
             job: AtomicPtr::new(std::ptr::null_mut()),
             thunk: AtomicPtr::new(std::ptr::null_mut()),
             flush: AtomicBool::new(false),
+            caller: AtomicI32::new(0),
             done: AtomicUsize::new(0),
             panicked: AtomicBool::new(false),
             busy: AtomicBool::new(false),
@@ -158,8 +166,9 @@ impl FxPool {
                 .name(format!("ns4-fx-{i}"))
                 .spawn(move || {
                     on_start();
+                    let mut follower = sched::Follower::default();
                     while !shared.stop.load(Ordering::Acquire) {
-                        shared.work();
+                        shared.work(Some(&mut follower));
                         // An unpark that came since the last claim makes this return at once.
                         thread::park();
                     }
@@ -224,13 +233,14 @@ impl FxPool {
             .store(run_one::<T> as Thunk as *mut (), Ordering::Relaxed);
         s.flush
             .store(FlushDenormals::is_active(), Ordering::Relaxed);
+        s.caller.store(sched::current_thread(), Ordering::Relaxed);
         s.done.store(0, Ordering::Relaxed);
         let epoch = (s.ticket.load(Ordering::Relaxed) >> 32).wrapping_add(1) & 0xffff_ffff;
         s.ticket.store(ticket(epoch, len, 0), Ordering::Release);
         for w in self.workers.iter().take(len.saturating_sub(1)) {
             w.thread().unpark();
         }
-        s.work();
+        s.work(None);
         let mut spins = 0u32;
         while s.done.load(Ordering::Acquire) < len {
             if spins < SPINS_BEFORE_YIELD {

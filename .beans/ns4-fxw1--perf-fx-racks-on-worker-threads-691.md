@@ -26,4 +26,4 @@ Heavy presets inside the deadline on multi core hosts, with unchanged output.
 - Windows, macOS and DAW measurements (ROADMAP item stays open)
 
 ## Summary of Changes
-`fx_pool.rs`, `engine/block.rs` (`render_frames`, FX stage on the pool), standalone and plugin callbacks, `ns4 bench --fx-workers`. Numbers in `docs/research/fx-worker-pool.md`.
+`fx_pool/`, `engine/block.rs` (`render_frames`, FX stage on the pool), standalone and plugin callbacks, `ns4 bench --fx-workers`. Numbers in `docs/research/fx-worker-pool.md`.
