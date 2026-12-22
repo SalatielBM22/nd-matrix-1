@@ -93,6 +93,8 @@ pub(super) const KEY_W: [[f32; 4]; 24] = [
 ///
 /// ASSUMED: the taper bytes of the other five footages were not in the factory-default capture;
 /// the 4' column is the nearest captured footage, and the per-footage ratio below is measured.
+/// The ARM table that has all nine footages is used instead with `--b3-key-weights on`
+/// (`b3_key_taper.rs`).
 pub(super) const fn footage_column(j: usize) -> usize {
     match j {
         0 => 0,
