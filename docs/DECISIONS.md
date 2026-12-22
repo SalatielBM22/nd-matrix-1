@@ -24,6 +24,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 | [D425](#d425-the-library-note-on-fault-is-the-frozen-tick-word-in-injected-irqs-plus-an-abandoned-handler) | 2026-12-21 | Cause of the tick 557 fault; `irq_tick_step = 1` makes the note-on complete; new `Machine::irq_unfinished` counter | proposed |
 
 | [D362](#d362-kcmpresponse-writes-the-compressor-attack-and-release-pairs-opt-in---fx-compressor-response) | 2026-12-21 | `kCmpResponse` (Q16.16 cell) writes the compressor attack / release words; wired opt-in, default unchanged | proposed |
+| [D480](#d480-the-firmware-reverbs-and-fx-stages-are-built-with-the-engine-not-on-the-first-block) | 2026-12-22 | The plugin built no FX stage ahead of time and the reserve call did not cover the reverbs, so the first `process()` block built seven multi-tap reverbs (21 allocator calls); now built with the engine, re-initialised in place, page table shared | accepted (renumber on merge) |
 | [D432](#d432-per-boundary-gap-lines-are-opt-in-until-measured-on-real-frames) | 2026-12-21 | One Theil-Sen line per white-key boundary; synthetic test only | proposed (renumber on merge) |
 | [D431](#d431-no-audio-x-video-combination-variant-is-adopted) | 2026-12-21 | None beats the shipped rule held out (3 folds, n = 58) | proposed (renumber on merge) |
 | [D430](#d430-key-detector-changes-are-judged-leave-one-window-out) | 2026-12-21 | Choose on the other windows, score on the held-out one | proposed (renumber on merge) |
@@ -4250,6 +4251,16 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** A detector judged on the windows it was chosen on looks better than it is: at +-1, `hands30_geo` precision is 27/31 in-sample and 35/95 on these windows ([video-key-detector](research/video-key-detector.md) s9).
 - **Alternatives:** Append to `key_truth.json` (rejected: mixes the two); a second labeller or an external judge first (not available without owner approval).
 - **Impact:** `docs/research/data/key_truth_heldout.json`, `key_audio/`, `key_hands/`, `key_eval_heldout_results.json`, `tools/tests/test_key_heldout.py`, research s9. No tool logic changes.
+
+### D480. The firmware reverbs and FX stages are built with the engine, not on the first block
+
+- **Status:** accepted 2026-12-22 (renumber on merge; the number is from the D480 to D489 range given for this task). Output bit identical.
+- **Decided by:** task from the repository owner (remove worst-block spikes on the audio thread, issues #654 and #691).
+- **Context:** Since D410 the firmware reverb is the default on all seven chains. `LayerFxChain` built `FwReverbMulti` / `FwReverb` lazily in `process_frame`, and the plugin did not call `Stage4Engine::reserve_audio_stages` at all (TD-18), so its first block, and every block that first used a Mod 1 / Mod 2 stage, allocated. The first idle block of a fresh plugin made 21 allocator calls, seven of them about 6 MB each (the sparse page table of the multi-tap reverb's address windows). The Spring reverb was also dropped and rebuilt on every Spring 1 / Spring 2 change.
+- **Decision:** (1) `reserve_firmware_stages` also builds both reverbs; `reserve_audio_stages` also covers the shared (GLOBAL) reverb chain; the plugin calls it in `new_plugin_engine`. (2) `FwReverb::set_type` and the existing `FwReverbMulti::set_type` re-initialise in place; an instance with no amount set yet is settled, as a newly built one is. (3) The multi-tap page table is built once per process and shared.
+- **Why:** Allocation and first-touch page faults in the callback are unbounded and happen exactly when the host starts, resets or changes a program.
+- **Alternatives:** build the needed reverb on a helper thread and swap it in (rejected: the block that needs it would have no reverb, so output would differ); reserve only the type of the loaded program (rejected: a type change would allocate again).
+- **Impact:** `fx/{reverb,modulation,fw_reverb,fw_rvb_core,fw_rvbm,fw_leslie_core,fw_leslie_pages}.rs`, `engine/program_fx.rs`, `nord-plugin/src/lib.rs`, `AudioCallback` exported for tests. Measured on a Linux cloud host (release, 48 kHz, 1024 frames, four notes, 3 runs): first block 27.5 to 31.9 ms before, 10.3 to 11.9 ms after (steady p50 10.5 to 11.2 ms in both); a program load block and the steady state are unchanged within noise; `initialize` 107 to 109 ms before, 111 to 138 ms after. `ns4 bench` hashes of `worst`, `typical`, `idle`, `worst-fw-chorus` and `worst-fw-spin` are unchanged. A `--legacy-reverb` user now holds the unused reverb memory too (about 100 KB per chain plus the one table).
 
 ### D470. FX enable gating is recorded from the ARM stage pump, and the native gate stays as it is
 
