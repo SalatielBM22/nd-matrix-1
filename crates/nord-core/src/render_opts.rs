@@ -366,7 +366,7 @@ pub struct FirmwareOptions {
     /// program's Vox vibrato type, not the B3 type (`engine/vox_vibrato.rs`, D1089).
     pub vox_vibrato_program: Option<bool>,
     /// `--vox-key-queue on|off` (`None` = off): the Vox weights of a key follow the firmware
-    /// queue order (`organ/vox_queue.rs`, D1089).
+    /// queue order (`organ/vox_queue.rs`, D1104).
     pub vox_key_queue: Option<bool>,
     /// `--farfisa-processor on|off` (`None` = off): the Farfisa key-down weights and measured line
     /// gain of the processor `0x122B85` on `--tone-source farfisa`-style `FarfisaWheels` layers.

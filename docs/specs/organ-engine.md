@@ -254,7 +254,7 @@ output   T = sum_k w_k Y_k;  3 sections (DC blocker, two low-passes);  y = out_3
 
 Not applied on this source: percussion, the Vox "Tone" morph of `render_frame` step 3, crosstalk and pickup tables. Drawbars 1 to 7 set the footage levels (`vox_keys::levels_from_drawbars`), drawbar 9 the tone word below. The key click and the rotary speaker are unchanged.
 
-**Key queue (D1089).** By default each slot has a fixed delay (3, 17, 47 ticks). The firmware instead orders the messages by queue position, rotated by the note: opt-in `--vox-key-queue on` (`vox_queue.rs`, [organ-vox-queue](../research/organ-vox-queue.md), VERIFIED).
+**Key queue (D1104).** By default each slot has a fixed delay (3, 17, 47 ticks). The firmware instead orders the messages by queue position, rotated by the note: opt-in `--vox-key-queue on` (`vox_queue.rs`, [organ-vox-queue](../research/organ-vox-queue.md), VERIFIED).
 
 **Vibrato type (D1089).** A program stores one vibrato type per model family: organ bits 130 (B3, 3 bits), 133 (Vox, 2 bits, V1..V3) and 135 (Farfisa, 2 bits), the edits `0x168..0x16A` after recall ([organ-vibrato-types](../research/organ-vibrato-types.md), VERIFIED). The default takes the depth from the B3 type (`V`/`C` 1..3 give Vox depths 1..3). Opt-in `--vox-vibrato-program on` (`Stage4Engine::set_vox_vibrato_from_program`) takes the Vox type for a Vox layer. The Farfisa type is decoded and not used.
 

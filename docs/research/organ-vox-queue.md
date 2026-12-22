@@ -24,7 +24,7 @@ python tools/arm_vox_queue.py verify target/fw_unpacked/bank0_CODE.bin target/fw
 
 ## Implications
 
-- Opt-in `--vox-key-queue on` (D1089) applies the law; the default render is unchanged.
+- Opt-in `--vox-key-queue on` (D1104) applies the law; the default render is unchanged.
 - The audible effect is a change of which footage speaks first from key to key, over up to 167 ticks (7 ms at 24 kHz).
 
 ## Follow-ups

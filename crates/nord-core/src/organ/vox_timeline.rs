@@ -35,7 +35,7 @@ pub(super) const LEGACY_TICK_SECONDS: f32 = 0.001;
 /// for the other slots, which are zero in the default program: slots 0..1 at 3, 2..5 at 17, the
 /// rest at 47. The firmware itself orders by queue position and note, not by slot: these values
 /// hold for the default drawbars on every fourth note, and `--vox-key-queue on`
-/// (`vox_queue.rs`, D1089) follows the firmware.
+/// (`vox_queue.rs`, D1104) follows the firmware.
 pub(super) fn on_delay(slot: usize) -> u32 {
     match slot {
         0..=1 => 3,
