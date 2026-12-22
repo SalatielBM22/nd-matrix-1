@@ -112,7 +112,7 @@ fn a_layer_swapped_in_from_the_shadow_keeps_the_live_processors() {
             let mut shadow = Stage4Engine::new(48_000.0);
             shadow.layer_init(LayerInitTarget::OrganAb);
             let mut state = shadow.capture_state();
-            e.swap_state(&mut state, StateMask::PROGRAM);
+            e.swap_state(&mut state, StateMask::ALL);
         });
     }
 }
