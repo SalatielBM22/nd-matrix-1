@@ -1,4 +1,4 @@
-### D1101. SHARC+ circular-buffer bounds are signed compares
+### D1110. SHARC+ circular-buffer bounds are signed compares
 
 - **Status:** accepted 2026-12-22.
 - **Decided by:** task from the repository owner (finish the effect-routine comparison against the ADI simulator).
