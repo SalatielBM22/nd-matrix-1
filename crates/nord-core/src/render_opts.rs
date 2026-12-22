@@ -1305,6 +1305,7 @@ impl FirmwareOptions {
         o.fx.eq_comp_rate |= has("--fx-eq-comp-rate");
         o.apply_delay_args(args);
         o.fx.delay_ping_pong |= has("--fx-delay-ping-pong");
+        o.fx.mod1_clock |= has("--fx-mod1-clock");
         o.fx.mod1_rate_morph |= has("--fx-mod1-rate-morph");
         o.fx.chorus_ext40 |= has("--chorus-ext40");
         if let Some(v) = value("--amp-path") {
@@ -1368,6 +1369,7 @@ impl FirmwareOptions {
         apply_firmware_options(engine, self.tone_source, self.filter_engine, false);
         for c in engine.fx_chains.iter_mut() {
             c.firmware_fx.merge_on(&self.fx);
+            c.apply_mod1_clock();
             // On in the engine default (D187): `--legacy-compressor-row` has to switch it off.
             c.firmware_fx.compressor_row = self.fx.compressor_row;
             // On in the engine default (D325): `--legacy-lp24` and `--legacy-fx-ports` switch it off.
@@ -2212,6 +2214,7 @@ impl FirmwareOptions {
             (self.fx.eq_comp_rate, "fx-eq-comp-rate"),
             (self.fx.eq_unit_calls, "eq-unit-calls"),
             (self.fx.eq_word_laws, "eq-word-laws"),
+            (self.fx.mod1_clock, "fx-mod1-clock"),
             (self.fx.mod1_rate_morph, "fx-mod1-rate-morph"),
         ] {
             if on {

@@ -202,6 +202,11 @@ pub struct FirmwareFx {
     /// of `kRvbColor` Dark / Bright (`fw_rvb_words.rs`) instead of Normal for every colour. Not in
     /// `FX_PORT_NAMES`, not in `ALL`, off by default.
     pub spring_color: bool,
+    /// Opt-in: an A-PAN or TREM program with MST CLK follows the Master Clock in its firmware
+    /// routine (`fx/mod1_clock.rs`) instead of running free at the stored rate. Without `mod1` the
+    /// engine's auto-pan and tremolo take the tempo too.
+    /// Not in `FX_PORT_NAMES`, not in `ALL`, off by default.
+    pub mod1_clock: bool,
 }
 
 impl Default for FirmwareFx {
@@ -266,6 +271,7 @@ impl FirmwareFx {
         spring_color: false,
         eq_comp_rate: false,
         mod1_rate_morph: false,
+        mod1_clock: false,
     };
 
     /// Every firmware port except the two reverb ports: delay laws and time, compressor, Mod 1,
@@ -314,6 +320,7 @@ impl FirmwareFx {
         spring_color: false,
         eq_comp_rate: false,
         mod1_rate_morph: false,
+        mod1_clock: false,
     };
 }
 
