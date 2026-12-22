@@ -18,6 +18,7 @@ mod b3_fw_keys;
 mod b3_fw_stage;
 #[cfg(test)]
 mod b3_fw_stage_tests;
+mod b3_key_taper;
 mod b3_keys;
 #[allow(dead_code)] // data only, not wired (research organ-percussion-path)
 mod b3_perc_fw;
@@ -95,6 +96,7 @@ mod vox_golden;
 mod weight_tests;
 
 pub use b3_bass_fw::firmware_status as b3_bass_firmware_status;
+pub use b3_key_taper::firmware_status as b3_key_weights_status;
 pub use b3_keys::{A_CAPTURED_WHEELS as B3_A_CAPTURED_WHEELS, WHEEL_GAIN as B3_WHEEL_GAIN};
 pub use b3_wheel_law::firmware_status as b3_wheel_law_status;
 pub use b3_wheels::{
