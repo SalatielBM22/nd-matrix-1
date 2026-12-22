@@ -1,5 +1,5 @@
-//! Measurement helpers of the `leslie_probe` binary: amplitude modulation depth and rate of a
-//! stereo output lane, and the ARM rotor speed words.
+//! Measurement helpers of the `leslie_probe` binary: amplitude and frequency modulation (Doppler)
+//! depth and rate of a stereo output lane, and the ARM rotor speed words.
 //!
 //! The firmware Leslie (`0x1256AD`) is driven directly with test signals; nothing here reads
 //! firmware, samples or audio. Findings: `docs/research/leslie-gate.md`.
@@ -52,31 +52,84 @@ pub fn am_depth(env: &[f64]) -> f64 {
     }
 }
 
-/// Strongest envelope component in `lo..hi` Hz: `(rate Hz, depth)` with depth = 2 |X| / (N mean).
-/// `block_rate` is the envelope sample rate (`FS_DSP / BLOCK`). Direct DFT, 0.05 Hz grid.
-pub fn envelope_peak(env: &[f64], block_rate: f64, lo: f64, hi: f64) -> (f64, f64) {
-    let n = env.len() as f64;
-    let mean = env.iter().sum::<f64>() / n.max(1.0);
-    if mean <= 0.0 {
-        return (0.0, 0.0);
-    }
+/// Strongest component of `x` (sampled at `rate`, mean removed, Hann window) in `lo..hi` Hz:
+/// `(Hz, peak amplitude)`. Direct DFT, 0.05 Hz grid.
+pub fn spectral_peak(x: &[f64], rate: f64, lo: f64, hi: f64) -> (f64, f64) {
+    let n = x.len() as f64;
+    let mean = x.iter().sum::<f64>() / n.max(1.0);
     let mut best = (0.0, 0.0);
     let mut f = lo;
     while f <= hi {
         let (mut re, mut im) = (0.0, 0.0);
-        for (k, e) in env.iter().enumerate() {
+        for (k, v) in x.iter().enumerate() {
             let w = 0.5 - 0.5 * (2.0 * PI * k as f64 / n).cos();
-            let a = 2.0 * PI * f * k as f64 / block_rate;
-            re += (e - mean) * w * a.cos();
-            im += (e - mean) * w * a.sin();
+            let a = 2.0 * PI * f * k as f64 / rate;
+            re += (v - mean) * w * a.cos();
+            im += (v - mean) * w * a.sin();
         }
-        let depth = 2.0 * (re * re + im * im).sqrt() / (n * 0.5) / mean;
-        if depth > best.1 {
-            best = (f, depth);
+        let amplitude = 2.0 * (re * re + im * im).sqrt() / (n * 0.5);
+        if amplitude > best.1 {
+            best = (f, amplitude);
         }
         f += 0.05;
     }
     best
+}
+
+/// Strongest envelope component in `lo..hi` Hz: `(rate Hz, depth)`, the peak amplitude over the
+/// mean. `block_rate` is the envelope sample rate (`FS_DSP / BLOCK`).
+pub fn envelope_peak(env: &[f64], block_rate: f64, lo: f64, hi: f64) -> (f64, f64) {
+    let mean = env.iter().sum::<f64>() / (env.len() as f64).max(1.0);
+    if mean <= 0.0 {
+        return (0.0, 0.0);
+    }
+    let (hz, amplitude) = spectral_peak(env, block_rate, lo, hi);
+    (hz, amplitude / mean)
+}
+
+/// Window of the frequency demodulator, frames (about 24 ms: passes modulation up to some 10 Hz,
+/// rejects the image at twice a carrier of 100 Hz and up).
+pub const FM_WINDOW: usize = 8 * BLOCK;
+
+/// Frequency of `y` minus `carrier` (Hz), one value per [`BLOCK`] frames: quadrature
+/// demodulation under a Hann window of [`FM_WINDOW`] frames, then the phase step between hops.
+/// Recovers a 6.9 Hz delay swing within 2 % up to a 4.4 kHz carrier. A deviation above about
+/// 65 Hz is attenuated (8 kHz with a 0.3 ms swing reads 22 % low).
+pub fn frequency_deviation(y: &[f32], carrier: f64, fs: f64) -> Vec<f64> {
+    let window: Vec<f64> = (0..FM_WINDOW)
+        .map(|k| 0.5 - 0.5 * (2.0 * PI * k as f64 / FM_WINDOW as f64).cos())
+        .collect();
+    let phase = (0..y.len().saturating_sub(FM_WINDOW))
+        .step_by(BLOCK)
+        .map(|start| {
+            let (mut i, mut q) = (0.0, 0.0);
+            for (k, w) in window.iter().enumerate() {
+                let n = start + k;
+                let a = 2.0 * PI * carrier * n as f64 / fs;
+                i += w * f64::from(y[n]) * a.cos();
+                q -= w * f64::from(y[n]) * a.sin();
+            }
+            q.atan2(i)
+        });
+    let mut out = Vec::new();
+    let mut last: Option<f64> = None;
+    for p in phase {
+        if let Some(l) = last {
+            let step = (p - l + PI).rem_euclid(2.0 * PI) - PI;
+            out.push(step / (2.0 * PI) * fs / BLOCK as f64);
+        }
+        last = Some(p);
+    }
+    out
+}
+
+/// Delay excursion (ms, peak) that gives a frequency deviation of `deviation_hz` on a carrier of
+/// `carrier` Hz when the delay swings at `rate` Hz.
+pub fn delay_swing_ms(deviation_hz: f64, rate: f64, carrier: f64) -> f64 {
+    if rate <= 0.0 || carrier <= 0.0 {
+        return 0.0;
+    }
+    deviation_hz / (2.0 * PI * rate * carrier) * 1_000.0
 }
 
 #[cfg(test)]
@@ -114,5 +167,36 @@ mod tests {
         let r = block_rms(&[0.5f32; 3 * BLOCK]);
         assert_eq!(r.len(), 3);
         assert!(r.iter().all(|v| (v - 0.5).abs() < 1e-9));
+    }
+
+    /// A carrier behind a delay swinging `0.3 ms` at 6 Hz: rate, deviation and swing come back.
+    #[test]
+    fn the_demodulator_recovers_a_known_delay_modulation() {
+        let (carrier, rate, swing) = (330.0, 6.0, 0.3e-3);
+        let y: Vec<f32> = (0..(FS_DSP * 4.0) as usize)
+            .map(|k| {
+                let t = k as f64 / FS_DSP;
+                let d = swing * (2.0 * PI * rate * t).sin();
+                (2.0 * PI * carrier * (t - d)).sin() as f32
+            })
+            .collect();
+        let dev = frequency_deviation(&y, carrier, FS_DSP);
+        let (hz, amplitude) = spectral_peak(&dev, FS_DSP / BLOCK as f64, 0.3, 20.0);
+        assert!((hz - rate).abs() < 0.15, "rate {hz}");
+        let want = 2.0 * PI * rate * swing * carrier;
+        assert!((amplitude / want - 1.0).abs() < 0.1, "{amplitude} {want}");
+        let ms = delay_swing_ms(amplitude, hz, carrier);
+        assert!((ms / 0.3 - 1.0).abs() < 0.1, "{ms}");
+    }
+
+    #[test]
+    fn a_steady_carrier_has_no_deviation() {
+        let y: Vec<f32> = (0..20_000)
+            .map(|k| (2.0 * PI * 440.0 * k as f64 / FS_DSP).sin() as f32)
+            .collect();
+        let dev = frequency_deviation(&y, 440.0, FS_DSP);
+        assert!(!dev.is_empty() && dev.iter().all(|d| d.abs() < 0.01));
+        assert!(frequency_deviation(&y[..100], 440.0, FS_DSP).is_empty());
+        assert_eq!(delay_swing_ms(1.0, 0.0, 440.0), 0.0);
     }
 }

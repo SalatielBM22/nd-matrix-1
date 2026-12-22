@@ -94,3 +94,26 @@ The loader reads the chunk; a parser from about `0xC01D2440` consumes it byte by
 | `+91` | not stored | |
 
 This corrects the group start `+45 / +57 / +69` assumed above: the groups start at `+43 / +55 / +67`. The 4.2 extension at `+92..` was not probed. Which routine consumes the object fields, and so what each one does, was not traced.
+
+## What the ARM does with the parsed fields (OQ77)
+
+Checked 2026-12-22, OS v1.66, `tools/sty_apply_map.py` ([data/sty-apply-map.csv](data/sty-apply-map.csv)). Routine `0xC01C1ACC(layer + 0x238, object + 0xFC)` writes the parsed struct into a parameter block of the synth layer; one case of the ARM apply switch calls it (`0xC0019384`). The tool calls it directly on one sample and changes one field at a time (bytes 1, 64, 100, 127; the `u32` fields 10, 1000, 2000). Tag: VERIFIED (run) for destination and law at those probes.
+
+| `sty` bytes | Block offset | Written value |
+|---|---|---|
+| `u32` at `43 + 12 g` (`g` 0..2) | `0x180 + 8 g` | float `n` |
+| `u32` at `47 + 12 g` | `0x1B0 + 8 g` | float `n / 10` |
+| `u32` at `51 + 12 g` | `0x198 + 8 g` | float `n / 10` |
+| 79, 80, 81 | `0x1F4`, `0x1FC`, `0x204` | `(n - 64) << 24` |
+| 82, 83, 84, only when byte 88 is nonzero | `0x1DC`, `0x1E4`, `0x1EC` | `(n - 64) << 24` |
+| 85, 86, 87 | `0x20C`, `0x214`, `0x21C` | `(n - 64) << 24` |
+| 14, 15, 16 | `0xBC`, `0xC4`, `0xCC` | float `n / 127` |
+| 18, 19, 20 | `0xA4`, `0xAC`, `0xB4` | float `n / 127` |
+| 28, 29, 30 | `0x118`, `0x128`, `0x130` | float `n / 127` |
+| 33, 34, 38 | `0x15C`, `0x164`, `0x16C` | float `n / 127` |
+| 8; 9; 12 | `0x1C`, `0x20`; `0x2C..0x34`; `0x48` | `n` |
+| 22, 23, 24, 32, 89 | `0xD4`, `0xDC`, `0xE4`, `0x154`, `0x1C8` | `n` |
+| 26, 27 | `0x100`, `0x108` | `n + 1` |
+| 6 | `0x9`, `0x24` | flags `n == 127`, `n != 127` |
+
+Not covered: other bytes are read and change nothing at these probes on this sample (they may be gated, as 82..84 are), and which DSP parameter each block word drives was not traced.
