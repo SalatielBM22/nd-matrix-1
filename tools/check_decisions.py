@@ -44,7 +44,7 @@ DECISIONS_DIR = ROOT / "docs" / "decisions"
 BASELINE = ROOT / "tools" / "decisions-baseline.txt"
 
 FIELDS = ("Status", "Decided by", "Context", "Decision", "Why", "Alternatives", "Impact")
-NAME_RE = re.compile(r"^D(\d{3,}[a-z]?)-[a-z0-9\w-]+\.md$")
+NAME_RE = re.compile(r"^D(\d{3,}[a-z]?)-[\w-]+\.md$")
 HEADING_RE = re.compile(r"^### D(\d+[a-z]?)(?=[.:\s]|$)[.:]?\s*(.*)$")
 FIELD_RE = re.compile(r"^[-*]\s+\*\*([^*]+?)\*\*")
 FENCE_RE = re.compile(r"^\s*(```|~~~)")
