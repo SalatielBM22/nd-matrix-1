@@ -13,6 +13,7 @@
 //! what Analog mode puts there is not part of this stage. ASSUMED: the engine's sample scale is the FX bus scale (the two
 //! floors and the cap at 1 are the only scale dependent parts).
 
+use super::fw_delay_analog::shape;
 use super::fw_short_float::{fpack, funpack};
 
 /// VERIFIED: peak meter decay per call (`c[0xB]`) and ratio smoothing (`c[0xE]`) of the delay
@@ -82,13 +83,15 @@ impl FwDelayLine {
         self.ratio
     }
 
-    /// One frame: the words the line stores for `fed`, the filtered form of `sends`.
-    pub(super) fn process(&mut self, sends: [f32; 2], fed: [f32; 2]) -> [f32; 2] {
+    /// One frame: the words the line stores for `fed`, the filtered form of `sends`. With
+    /// `saturate` (Analog mode) the levelled sample goes through the shaper before it is packed.
+    pub(super) fn process(&mut self, sends: [f32; 2], fed: [f32; 2], saturate: bool) -> [f32; 2] {
         let ratio = self.step_ratio();
         std::array::from_fn(|ch| {
             self.fed_meter[ch] = (self.fed_meter[ch] * self.decay).max(fed[ch].abs());
             self.sends_meter[ch] = (self.sends_meter[ch] * self.decay).max(sends[ch].abs());
-            packed(fed[ch] * ratio[ch])
+            let v = fed[ch] * ratio[ch];
+            packed(if saturate { shape(v) } else { v })
         })
     }
 }
@@ -178,7 +181,7 @@ mod tests {
         let run = |st: &mut FwDelayLine, loss: f32| {
             for n in 0..480_000 {
                 let s = 0.5 * (n as f32 * 0.1).sin();
-                st.process([s, s], [s * loss, s * loss]);
+                st.process([s, s], [s * loss, s * loss], false);
             }
             st.ratio[0]
         };
