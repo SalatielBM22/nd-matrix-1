@@ -5,7 +5,10 @@
 use crate::fx::FirmwareFx;
 use crate::render_opts::FirmwareOptions;
 
+/// ASSUMED: the flag spellings are project-defined (no hardware counterpart); the parse and
+/// summary tests below pin them.
 const OPT_IN: &str = "--fx-delay-fb-filter";
+/// ASSUMED: project-defined like `OPT_IN`, pinned by the same tests.
 const OPT_OUT: &str = "--legacy-delay-fb-filter";
 
 impl FirmwareOptions {
