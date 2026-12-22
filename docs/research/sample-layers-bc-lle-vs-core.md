@@ -143,3 +143,15 @@ Unicorn run of the v1.66 ARM image (the `tools/arm_dsp_capture.py` rig with code
 
 A lone B or C sample layer uses the first part object. No skipped or uninitialised step was seen on this path, so the rank numbering is the ARM code's own behaviour. This revises s5.2: if the harness differs from the keyboard, the difference is downstream (something that maps part to layer for the FX chip and is absent from the captured messages, for example a path outside the DSP ports), not in the slot number. **ASSUMED** that such a mapping exists, because the manual gives each layer its own fader. No engine or LLE change is made without it.
 
+### 5.4 Search for a part-to-layer mapping on the FX side: none found
+
+A-only (`acou_0`) against B-only (`acou_1`), same stand-in sample.
+
+| Checked | Result | Tag |
+|---|---|---|
+| Readers of the part table `0xC0563664` (literal search, `0xC0100000..0xC0280000`) | `0xC01E09D4`, `0xC01E1424`, `0xC01E22C4`, `0xC01E3A98`, `0xC01ED6C8`: voice assignment, voice update and init; no FX send seen on the paths read | EMPIRICAL (static, partial) |
+| All ARM to DSP messages of a note run (`lle_engine_run --dump-msgs`, last value per address) | SY: identical. SMP and FX core 2: identical. FX core 1: 28 words, all per-layer blocks swapping | EMPIRICAL |
+| ARM stores outside RAM (Unicorn hook, boot to note) | differences in the DSP ports (`0x6200....`, the messages above), EMIFA CS2 `0x60000020/24` and SPI1 `0x01E12038`; the last two are not decoded | EMPIRICAL |
+
+So nothing decoded tells FX1 that slot 0 holds layer B. Left open: the CS2 and SPI1 writes (panel, display and FPGA side, not modelled), or the keyboard really behaving like this. A mirrored swap could also hide a per-block input select, although the FX1 input stage read here uses fixed offsets. A fader test on a keyboard settles it.
+
