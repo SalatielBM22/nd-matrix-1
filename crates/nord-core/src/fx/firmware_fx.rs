@@ -174,6 +174,10 @@ pub struct FirmwareFx {
     /// keep the stored rate word and only the engine models follow the wheel. Only read with
     /// `mod1` or `pump`. Not in `FX_PORT_NAMES`, not in `ALL`.
     pub mod1_rate_morph: bool,
+    /// Opt-in: the firmware Spring reverb (`reverb`, `kRvbType` 0, 1) runs the output filter words
+    /// of `kRvbColor` Dark / Bright (`fw_rvb_words.rs`) instead of Normal for every colour. Not in
+    /// `FX_PORT_NAMES`, not in `ALL`, off by default.
+    pub spring_color: bool,
 }
 
 impl Default for FirmwareFx {
@@ -231,6 +235,7 @@ impl FirmwareFx {
         delay_swing: false,
         to_rotary_no_drive: false,
         clean_drive: false,
+        spring_color: false,
         eq_comp_rate: false,
         mod1_rate_morph: false,
     };
@@ -274,6 +279,7 @@ impl FirmwareFx {
         delay_swing: false,
         to_rotary_no_drive: false,
         clean_drive: false,
+        spring_color: false,
         eq_comp_rate: false,
         mod1_rate_morph: false,
     };
