@@ -7,6 +7,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 | # | Date | Decision | Status |
 |---|---|---|---|
 | [D463](#d463-the-plugin-editor-skips-the-egui-pass-while-nothing-changed) | 2026-12-22 | The plugin editor runs the egui pass only on input, a due repaint, a change its probe sees or a 250 ms heartbeat; passes go from about 64/s to 4/s when idle | proposed (renumber on merge) |
+| [D502](#d502-plugin-editor-on-windows-follows-the-monitor-dpi-and-fits-the-work-area) | 2026-12-22 | Windows editor renders at the monitor DPI while the host sets no content scale, and shrinks to fit the work area (issue #994) | proposed (renumber on merge) |
 | [D443](#d443-the-plugin-editor-paints-only-when-the-picture-changes) | 2026-12-21 | The plugin editor paints only when the picture changes, with a 250 ms heartbeat; idle CPU in a software GL test falls from 249 to 52 percent of one core | proposed |
 | [D442](#d442-the-plugin-reset-swaps-in-a-spare-engine-instead-of-building-one) | 2026-12-21 | The plugin `reset()` swaps in a spare engine built off the audio thread; 18 to 29 ms and 194 allocations become 0.08 ms and none | proposed |
 | [D441](#d441-real-time-callers-of-the-engine-run-with-flush-to-zero) | 2026-12-21 | Real-time callers of the engine run with flush-to-zero; the standalone release tail drops from 16.9 to 0.83 ms per 128-frame block | proposed |
@@ -4442,6 +4443,16 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Measured:** standalone plugin build under Xvfb with llvmpipe (sRGB off for the test, 4 vCPU Linux x86_64), 20 s with no input: 249 percent of one core before, 52 percent after. Screenshots after a click and after unmap and map are identical between builds and to the first paint. Not measured on Windows, macOS, a GPU or inside a DAW.
 - **Alternatives:** `request_repaint_after` in `nih_plug_egui` (the fork reschedules the deadline on every tick, so it would never paint); a lower frame timer (slows input).
 - **Impact:** `vendor/egui-baseview/{src/repaint_filter.rs,src/window.rs}`, `nord-plugin` dev-dependency and `editor/idle_repaint_tests.rs`, [daw-plugin](specs/daw-plugin.md). The standalone `nord-gui` app (eframe) is unchanged.
+
+### D502. Plugin editor on Windows follows the monitor DPI and fits the work area
+
+- **Status:** proposed 2026-12-22 (renumber on merge). Not verified on Windows or in a host.
+- **Decided by:** bug fix for issue #994.
+- **Context:** On a 300 % 4K display the editor was tiny in one host (scale fixed at 1.0 when the host sets no content scale, or sets it after the editor opened) and clipped in Ableton Live with "Auto-Scale Plug-in Window" off (1280 x 820 at 3.0 is 3840 x 2460). The standalone app, which follows the system scale, looked right.
+- **Decision:** In `vendor/nih_plug_egui`, on Windows only: a host factor, when accepted, wins. Without one the editor renders at the monitor DPI and `Editor::size()` includes it. In both cases the logical size is shrunk per axis to 90 % of the monitor work area (`ASSUMED`) when the editor opens; dragging an open window is not limited.
+- **Why:** A DPI-unaware host gets 96 from the DPI queries, so its stretched window is unchanged. The Modern UI is responsive, so a smaller logical window stays usable.
+- **Alternatives:** Patch the `nih_plug` wrappers to detect the DPI (rejected: vendors a second crate); lower the default size (rejected: does not fix the small UI and still clips at high scales); egui zoom (rejected: does not size the host window).
+- **Impact:** `vendor/nih_plug_egui` (`dpi.rs`, `editor.rs`, `lib.rs`), [daw-plugin](specs/daw-plugin.md). macOS and Linux unchanged. A shrunk size is the one saved with the project.
 
 ### D463. The plugin editor skips the egui pass while nothing changed
 
