@@ -124,6 +124,10 @@ pub struct SyModel {
     /// Opt-in per-layer tap (bean `ns4-n14d`): when true, each interrupt also records words 2..3
     /// (layer B) and words 4..5 (layer C) into `layer_frames`. Default `false`.
     pub tap_layers: bool,
+    /// Opt-in (SMP only, the LLE firmware routing): each interrupt also records the whole ring half
+    /// it wrote, as 10 word pairs in `unit_pairs`. Default `false`.
+    pub tap_units: bool,
+    unit_pairs: Vec<[u32; 2]>,
     queue: VecDeque<(u32, u32)>,
     staged: [bool; VOICES as usize],
     /// Decoded PCM feeds of the source rings (the unpacker bypassed, `pcm_feed.rs`).
@@ -216,6 +220,8 @@ impl SyModel {
             bus_file: None,
             sy_slots: 1,
             tap_layers: false,
+            tap_units: false,
+            unit_pairs: Vec::new(),
             queue: VecDeque::new(),
             staged: [false; VOICES as usize],
             pcm_feeds: Vec::new(),
@@ -416,6 +422,9 @@ impl SyModel {
             }
         }
         if self.smp {
+            if self.tap_units {
+                self.unit_pairs.extend(live_smp::ring_unit(core, half));
+            }
             self.frames.extend(live_smp::ring_frames(core, half));
             return Ok(steps);
         }
@@ -446,11 +455,17 @@ impl SyModel {
         self.layer_frames.get(layer).map_or(&[], Vec::as_slice)
     }
 
+    /// The ring halves the last pass recorded when `tap_units` is true, 10 word pairs each.
+    pub fn unit_pairs(&self) -> &[[u32; 2]] {
+        &self.unit_pairs
+    }
+
     /// One pass (`isrs_per_pass` frames): `(steps, ok)`; an error is kept for the `P` reply.
     pub fn pass(&mut self, core: &mut Core) -> (u64, bool) {
         self.frames.clear();
         self.layer_frames[0].clear();
         self.layer_frames[1].clear();
+        self.unit_pairs.clear();
         let mut steps = 0;
         for _ in 0..self.isrs_per_pass {
             match self.frame(core) {

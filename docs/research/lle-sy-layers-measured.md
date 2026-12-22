@@ -1,5 +1,6 @@
 # `NS4_LLE_SY_LAYERS=1` measured on layer B and C SAMPLE programs (2026-12-17)
 
+- **Correction (2026-12-22, D1104):** SY frame words 2..5 are voice slots 1 and 2 of the first synth core, not layers B and C, and the frame goes to the synth cores, not to FX ([lle-fx-routing](lle-fx-routing.md) section 5). Read the layer statements below with this in mind.
 - **Checked:** 2026-12-17, OS v1.66, base `main` after PR 903, branch `feat/lle-engine-run-layer-bind`.
 - **Sources (local, never committed):** `C:/tmp/lledir3` images (`bank0_CODE.bin`, `bank0_SRAM.bin`, `boot_log.jsonl`, `PNO/`, `SMP/`, `SY/`, stand-in `arm/sample.nsmp4`) plus `FX/core1_sram.bin`, `core2_sram.bin` from `target/fw168/sram66/0_FX`; seven factory programs (`factory_programs/Program`) put into the EEPROM Store record with `tools/arm_program_load.build_image`; `ns4 render-patch` with the factory backup for the native side. Code: new `lle_engine_run --sample`, `nord_lle::sample_bind_at::BindAtArm`, `nord_lle::sample_pcm::ring_pcm`. Tools: `tools/compare_core_lle.py`. Follow-up of [sample-sy-slots](sample-sy-slots.md) (D310 opt-in route).
 - **Question:** what does the firmware's own routing of SY frame words 2..5 (flag on) change in the Rust LLE audio of a program whose SAMPLE sits on layer B or C, and does the native core need an adjustment?
