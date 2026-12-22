@@ -20,17 +20,29 @@ use super::synth_view::SynthView;
 use crate::panel::Stage4PanelState;
 use nord_core::cbin::{FxDecoded, ProgramDecoded, SectionPreset};
 use nord_core::morph::LayerId;
+use nord_core::synth::SynthOscMode;
 
 impl ModernUiState {
-    /// Mirrors the program stored by `Stage4PanelState::apply_program` once per load.
+    /// Mirrors the program stored by `Stage4PanelState::apply_program` once per load, then the
+    /// Synth B / C sample picks (`synth_sample_picks`).
     ///
     /// Also points the panel's shared Piano type, timbre and touch at layer A: `apply_program`
     /// shows the focused layer there, but the Modern UI keeps layer A in the panel state and layer
     /// B in `piano_view_b`.
     pub fn sync_program(&mut self, state: &mut Stage4PanelState) {
-        self.sync_program_load(state);
+        self.mirror_program_load(state);
         if let Some((preset, single)) = state.pending_preset.take() {
             self.mirror_preset(&preset, single);
+        }
+        // Last: a sample picked since the load switched its layer to Sample mode.
+        for (view, picked) in self
+            .synth_view
+            .iter_mut()
+            .zip(&mut state.synth_sample_picks)
+        {
+            if std::mem::take(picked) {
+                view.osc_mode = SynthOscMode::Sample;
+            }
         }
     }
 
@@ -60,7 +72,7 @@ impl ModernUiState {
         }
     }
 
-    fn sync_program_load(&mut self, state: &mut Stage4PanelState) {
+    fn mirror_program_load(&mut self, state: &mut Stage4PanelState) {
         if self.seen_program_seq == state.program_seq {
             return;
         }

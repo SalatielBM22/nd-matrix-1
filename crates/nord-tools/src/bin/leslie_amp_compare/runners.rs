@@ -45,6 +45,9 @@ pub fn run_native_rotary(
     o.rotary_close_mic = close_mic;
     o.rotary_drive = drive;
     o.rotary_drive_scaled = false;
+    if std::env::var("NS4_CAB").is_ok_and(|v| v == "on") {
+        o.rotary_cabinet = Some(nord_core::organ::rotary_cabinet::RotaryCabinet::new(fs));
+    }
     // Warm up rotor speed so slow/fast/stop comparisons measure steady state
     // (ARM ramp: horn 1.04 s, rotor 5.67 s slow->fast; rotor 0.34 s slow->stop).
     let warmup = match speed {

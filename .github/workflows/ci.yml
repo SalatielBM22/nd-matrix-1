@@ -141,6 +141,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the decision file name check diffs the PR against its base
 
       - name: Set up uv
         uses: astral-sh/setup-uv@v10.3.1
@@ -170,6 +172,14 @@ jobs:
         run: |
           uv run python tools/check_decisions.py
           uv run python tools/check_beans.py
+
+      - name: New decision files carry the PR number
+        if: github.event_name == 'pull_request'
+        run: >-
+          uv run python tools/check_decisions.py
+          --pr ${{ github.event.pull_request.number }}
+          --base ${{ github.event.pull_request.base.sha }}
+          --head ${{ github.event.pull_request.head.sha }}
 
       - name: No vendor photos tracked or embedded
         run: uv run python tools/check_no_vendor_photos.py

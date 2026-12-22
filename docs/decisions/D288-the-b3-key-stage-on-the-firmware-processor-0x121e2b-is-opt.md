@@ -1,0 +1,9 @@
+### D288. The B3 key stage on the firmware processor `0x121E2B` is opt-in (`--b3-processor on`); its dry lines equal the oracle, the clip score does not move
+
+- **Status:** proposed 2026-12-05
+- **Decided by:** task brief of the coordinating session (ROADMAP organ B3, [audio-remaining](../research/audio-remaining.md) item 9); the repo owner reviews; no default flip.
+- **Context:** D286 made `0x121E2B` bit exact; the engine still played the B3 tail table. A stage needs the key-down words of the real ARM per key and per drawbar footage.
+- **Decision:** (1) `OrganLayer::set_b3_processor` / `--b3-processor on|off` builds `B3BassStage::new_b3` on `B3` layers with `B3Wheels` (not Bass mode), replacing the B3 tail, from the user's update file (D128; without it the layer plays the stage off model). (2) The key tables are derived data ([b3-fw-keys.csv](../research/data/b3-fw-keys.csv), 85 keys by 9 footages plus the percussion window, [b3-voice-slots.csv](../research/data/b3-voice-slots.csv)); the drawbar level scales the increments by the firmware law. (3) Validation by lines, not bit equality: within 0.1 dB of the oracle on seven cases ([b3-stage-lines.csv](../research/data/b3-stage-lines.csv)); the per-press voice slot jitter is not decoded. (4) Defaults, `render_hash` and the Bass and Farfisa stages are unchanged.
+- **Why:** the dry processor is the oracle's, so the opt-in stage is as faithful as the key words; the clip score is unchanged (7.57 tail, 7.56 stage), so there is no basis to flip the default.
+- **Alternatives:** wiring by fitted table (the tail, kept as default); waiting for bit equality (the lines already match and slot order does not change the line spectrum).
+- **Impact:** `crates/nord-core/src/organ/{b3_fw_keys,b3_fw_stage,b3_bass_stage,b3_bass_voice}.rs`, `render_opts.rs`, GUI switch, tools `organ_b3_fw_keys.py`, [b3-stage-fw](../research/b3-stage-fw.md), [emu_vs_hw_b3_stage.json](../research/data/emu_vs_hw_b3_stage.json).
