@@ -148,7 +148,7 @@ When note-on events exceed the pre-allocated voice capacity (`MAX_PIANO_VOICES =
    $$
    \text{score} = \begin{cases} v_{\text{env}} \cdot 0.1 & \text{if } v_{\text{releasing}} \\ v_{\text{env}} & \text{otherwise} \end{cases}
    $$
-   The voice with the lowest score (decaying released notes first, then quietest sustaining notes) is recycled, preserving loud bass roots and active top melody notes without audible voice drops.
+   The voice with the lowest score (decaying released notes first, then quietest sustaining notes) is recycled; equal scores, the normal case for held sampled voices (`env = 1.0`), give up the oldest voice (#1217). This keeps preserving loud bass roots and active top melody notes without audible voice drops.
 
 ---
 
