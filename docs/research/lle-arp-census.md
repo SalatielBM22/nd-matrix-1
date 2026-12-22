@@ -85,7 +85,7 @@ The word is `DM(0xB016E)` of PNO core 1, written by ARM store `0xC023D7B4` ([pum
 | unset | `0x3051A1` | `0x01553C10` |
 | 95 | `0x2640A0` | `0x010E2400` (0.7917 of unset; 95 / 120 = 0.7917) |
 
-VERIFIED (run): `NS4_LLE_DM_DUMP=pno1:B0164:1,pno1:B016E:1 lle_golden --dir <images> --scenario idle --ticks 2000 --write --pins <file>`. The arp step was not measured again. The value is the caller's: `lle_golden` does not read a `.ns4p`.
+VERIFIED (run): `NS4_LLE_DM_DUMP=pno1:B0164:1,pno1:B016E:1 lle_golden --dir <images> --scenario idle --ticks 2000 --write --pins <file>`. The arp step was not measured again. The value is the caller's: `lle_golden` does not read a `.ns4p`. Decision D1121.
 
 ## Implications
 
