@@ -162,6 +162,7 @@ impl LibraryFlash {
         if c.at != start {
             c.bytes.resize(CHUNK as usize, 0);
             let mut n = 0;
+            let mut failed = false;
             while n < c.bytes.len() {
                 match self.src.read_at(&mut c.bytes[n..], start + n as u64) {
                     Ok(0) => break,
@@ -177,14 +178,16 @@ impl LibraryFlash {
                                 start + n as u64
                             );
                         }
+                        failed = true;
                         break;
                     }
                 }
             }
             c.bytes.truncate(n);
-            // a read that returned nothing (error or end of file) is not cached: the next read
-            // asks again instead of treating a transient error as the end of the archive
-            c.at = if n == 0 { u64::MAX } else { start };
+            // an error, or a read that returned nothing, is not cached: the next read asks again
+            // instead of treating a transient error as the end of the archive (the bytes read
+            // before an error are still served this once)
+            c.at = if failed || n == 0 { u64::MAX } else { start };
         }
         c.bytes.get((off - start) as usize).copied()
     }
