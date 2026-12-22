@@ -79,12 +79,13 @@ MIDI input: the bar under the panel also has a "MIDI input" group (port combo bo
 
 ## Screenshots, focus view and the legibility check
 
+The rounds below were run on the classic panel. Its renderer is gone (6556cf61), so `bay_*`, `ctl::` and `widgets/` names in them are history, not current files.
+
 ```bash
 # One PNG per section at 2x (builds once, writes target/shots/<section>.png)
 python tools/gui_shots.py [--out DIR] [--scale 2] [--sections organ,synth] [--no-build]
 # One shot by hand; sections: organ piano program synth effects master keybed (default: whole panel)
 
-The rounds below were run on the classic panel. Its renderer is gone (6556cf61), so `bay_*`, `ctl::` and `widgets/` names in them are history, not current files.
 nd-matrix-1 --screenshot out.png --screenshot-section synth --screenshot-scale 2
 ```
 

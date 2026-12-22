@@ -154,7 +154,7 @@ Structure VERIFIED by the manual (pp. 48-53); every waveform shape constant belo
 
 ### 2.9 Layer Effects panel model (`ns4-hcuh`, B8f)
 
-The classic panel renderer for this section was removed (6556cf61). The Modern UI (`crates/nord-gui/src/modern_ui/bays/effects.rs`) draws Layer Effects and sends `AudioCommand::Fx(FxEdit)` (`audio/edits/fx.rs`; allocation-free `apply`, every value clamped). The table describes the `FxUi` model (`panel/ui_state/fx/`); its button gestures (focus, Shift / hold, GROUP / GLOBAL toggles, tap tempo) have no caller in the Modern UI (TD-36).
+The classic panel renderer for this section was removed (6556cf61). The Modern UI (`crates/nord-gui/src/modern_ui/bays/effects.rs`) draws Layer Effects and sends `AudioCommand::Fx(FxEdit)` (`audio/edits/fx.rs`; allocation-free `apply`, every value clamped). The table describes the `FxUi` model (`panel/ui_state/fx/`); its button gestures (focus, Shift / hold, GROUP / GLOBAL toggles, tap tempo) have no caller in the Modern UI (TD-37).
 
 | Item | Behaviour |
 |---|---|
