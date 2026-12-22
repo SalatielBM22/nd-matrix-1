@@ -84,9 +84,9 @@ Setup as [organ-level-firmware-oracle](organ-level-firmware-oracle.md) s2 (steps
 ```bash
 python3 tools/make_program_eeprom.py $D/arm/eeprom.bin ".reference/programs/Program/Bank A/B3 Old Forest.ns4p" $D/arm/eeprom-organ.bin
 export NS4_LLE_FX_INSTALL=1000,25 NS4_LLE_FIR_ACCEL=1 NS4_LLE_CORE_ALIAS=pno1:pno2 NS4_LLE_STRIP_TX=pno2:c0000:fx1:2
-NS4_LLE_DM_RWATCH=pno1:B44B0:32:200000 NS4_LLE_DM_RWATCH_FILE=rw.txt lle_golden --dir $D --scenario pno-key --ticks 4000 --wav out
-NS4_LLE_DM_TRACE=pno1:B44B0:64 NS4_LLE_DM_TRACE_FILE=dm.txt lle_golden --dir $D --scenario pno-key --ticks 4000 --wav out
-NS4_LLE_DM_POKE=pno1:B44C0:3F333332:300,pno1:B44BE:3EB23278:300 lle_golden --dir $D --scenario pno-key --ticks 12000 --wav on
+NS4_LLE_DM_RWATCH=pno1:B44B0:32:200000 NS4_LLE_DM_RWATCH_FILE=rw.txt target/ci1100/release/lle_golden --dir $D --scenario pno-key --ticks 4000 --wav out
+NS4_LLE_DM_TRACE=pno1:B44B0:64 NS4_LLE_DM_TRACE_FILE=dm.txt target/ci1100/release/lle_golden --dir $D --scenario pno-key --ticks 4000 --wav out
+NS4_LLE_DM_POKE=pno1:B44C0:3F333332:300,pno1:B44BE:3EB23278:300 target/ci1100/release/lle_golden --dir $D --scenario pno-key --ticks 12000 --wav on
 sharc-disasm $D/PNO/core1_sram.bin 0x2442B0 0x244480          # byte address = 2 x pc
 NS4_WAVE_TABLES=<update .exe> cargo test --release -p nord-core --lib perc_env_oracle -- --nocapture
 ```
