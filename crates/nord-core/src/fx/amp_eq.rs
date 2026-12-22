@@ -105,6 +105,9 @@ impl LayerFxChain {
             0.0
         };
         let row = self.firmware_fx.compressor_row;
+        if self.fw_comp.is_none() {
+            self.fw_comp_fast = false;
+        }
         let stage = self.fw_comp.get_or_insert_with(|| {
             fw_stage::FwCompressorStage::new(if row {
                 fw_params::compressor_for_amount_row(amount)
@@ -116,6 +119,11 @@ impl LayerFxChain {
             fw_params::set_compressor_amount(stage.compressor_mut(), amount, false);
         }
         self.fw_comp_amount = amount;
+        let fast = self.firmware_fx.compressor_response && self.comp_fast;
+        if fast != self.fw_comp_fast {
+            fw_params::set_compressor_response(stage.compressor_mut(), fast);
+            self.fw_comp_fast = fast;
+        }
         stage.process_frame([l, r])
     }
 
