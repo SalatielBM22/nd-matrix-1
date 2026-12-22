@@ -89,14 +89,10 @@ impl LayerKb {
         self.focus[section.index()].min(section.layers() - 1)
     }
 
-    /// Handles a click on layer button `layer` of `section`; returns whether the layer's ON state
-    /// must flip. An off layer is turned on and focused, an on layer that is not focused only takes
-    /// the focus, and a click on the focused layer turns it off (the hardware uses a long press).
-    pub fn click_layer(&mut self, section: Section, layer: usize, active: bool) -> bool {
-        let layer = layer.min(section.layers() - 1);
-        let focused = self.focus(section) == layer;
-        self.focus[section.index()] = layer;
-        !active || focused
+    /// Gives `layer` of `section` the focus. Selecting never changes a layer's ON state: that is
+    /// the power button under the layer letter (issue #969).
+    pub fn select_layer(&mut self, section: Section, layer: usize) {
+        self.focus[section.index()] = layer.min(section.layers() - 1);
     }
 
     fn slot(&self, section: Section) -> usize {
@@ -152,49 +148,40 @@ mod tests {
     #[test]
     fn zones_belong_to_the_focused_layer() {
         let mut kb = LayerKb::default();
-        assert!(
-            kb.click_layer(Section::Synth, 1, false),
-            "off layer turns on"
-        );
+        kb.select_layer(Section::Synth, 1);
         kb.set_zones(Section::Synth, 0b1100);
         assert_eq!(kb.zones(Section::Synth), 0b1100);
-        kb.click_layer(Section::Synth, 0, true);
+        kb.select_layer(Section::Synth, 0);
         assert_eq!(kb.zones(Section::Synth), 0b1111, "layer A is untouched");
-        kb.click_layer(Section::Synth, 2, true);
+        kb.select_layer(Section::Synth, 2);
         assert_eq!(kb.zones(Section::Synth), 0b1111, "layer C is untouched");
         assert_eq!(kb.section_zones(Section::Synth), 0b1111);
-        kb.click_layer(Section::Synth, 1, true);
+        kb.select_layer(Section::Synth, 1);
         assert_eq!(kb.zones(Section::Synth), 0b1100);
         assert_eq!(kb.zones(Section::Organ), 0b1111, "other sections too");
     }
 
     #[test]
-    fn a_click_focuses_an_unfocused_layer_and_only_the_focused_one_turns_off() {
+    fn selecting_moves_the_focus_and_clamps_to_the_section() {
         let mut kb = LayerKb::default();
-        assert!(
-            !kb.click_layer(Section::Piano, 1, true),
-            "active, unfocused: focus only"
-        );
+        kb.select_layer(Section::Piano, 1);
         assert_eq!(kb.focus(Section::Piano), 1);
-        assert!(
-            kb.click_layer(Section::Piano, 1, true),
-            "focused: turns off"
-        );
-        assert!(
-            kb.click_layer(Section::Piano, 0, false),
-            "off layer: turns on"
-        );
+        kb.select_layer(Section::Piano, 1);
+        assert_eq!(kb.focus(Section::Piano), 1, "a second click keeps it");
+        kb.select_layer(Section::Piano, 5);
+        assert_eq!(kb.focus(Section::Piano), 1);
+        kb.select_layer(Section::Piano, 0);
         assert_eq!(kb.focus(Section::Piano), 0);
     }
 
     #[test]
     fn aux_flag_is_per_layer() {
         let mut kb = LayerKb::default();
-        kb.click_layer(Section::Organ, 1, true);
+        kb.select_layer(Section::Organ, 1);
         kb.set_aux(Section::Organ, true);
-        kb.click_layer(Section::Organ, 0, true);
+        kb.select_layer(Section::Organ, 0);
         assert!(!kb.aux(Section::Organ));
-        kb.click_layer(Section::Organ, 1, true);
+        kb.select_layer(Section::Organ, 1);
         assert!(kb.aux(Section::Organ));
     }
 

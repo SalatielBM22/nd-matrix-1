@@ -3,11 +3,13 @@
 
 mod effects;
 pub(super) mod header;
+mod layer_controls;
 mod organ;
 mod piano;
 mod synth;
 
 pub use effects::render_effects_bay;
+use layer_controls::{init_chip, layer_controls};
 pub use organ::render_organ_bay;
 pub use piano::render_piano_bay;
 pub use synth::render_synth_bay;
@@ -60,30 +62,7 @@ pub(super) fn sub_panel(ui: &mut Ui, add_contents: impl FnOnce(&mut Ui)) {
         });
 }
 
-/// Crisp HTML-matched square-ish Layer toggle button (`A`, `B`, `C`) above each vertical fader.
-/// Layer button that also marks the focused layer of its section with a bar under the button.
-pub(super) fn focus_layer_button(
-    ui: &mut Ui,
-    label: &str,
-    active: bool,
-    focused: bool,
-    accent: Color32,
-) -> egui::Response {
-    let resp = layer_button(ui, label, active, accent);
-    if focused {
-        let r = resp.rect;
-        ui.painter().rect_filled(
-            egui::Rect::from_min_max(
-                egui::pos2(r.left() + 3.0, r.bottom() + 1.0),
-                egui::pos2(r.right() - 3.0, r.bottom() + 3.0),
-            ),
-            CornerRadius::same(1),
-            accent,
-        );
-    }
-    resp
-}
-
+/// Crisp HTML-matched square-ish chip button (`A`, `B`, `C`), lit when `active`.
 pub(super) fn layer_button(
     ui: &mut Ui,
     label: &str,
@@ -368,29 +347,6 @@ pub(super) fn apply_solo(
     for (i, flag) in on.into_iter().enumerate() {
         audio.send_command(crate::audio::AudioCommand::SetLayerActive(i, flag));
     }
-}
-
-/// Reset chip of a section strip: Layer Init of the focused layer (manual p.43, Sound Init).
-pub(super) fn init_chip(
-    ui: &mut Ui,
-    audio: &crate::audio::AudioHandle,
-    section: super::zones::Section,
-    focus: usize,
-    accent: Color32,
-) -> bool {
-    let hint = match section {
-        super::zones::Section::Organ => "Layer Init: reset both Organ layers",
-        _ => "Layer Init: reset the focused layer",
-    };
-    let clicked = super::widgets::chip_button(ui, "Init", false, accent)
-        .on_hover_text(hint)
-        .clicked();
-    if clicked {
-        audio.send_command(crate::audio::AudioCommand::Program(
-            crate::audio::ProgramEdit::LayerInit(super::layer_ops::init_target(section, focus)),
-        ));
-    }
-    clicked
 }
 
 #[cfg(test)]
