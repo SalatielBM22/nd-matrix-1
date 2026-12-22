@@ -502,6 +502,24 @@ impl SynthLayer {
                             let (l, r) = stream.next_sample(&inp, &program.table, self.sample_rate);
                             (l, Some(r))
                         }
+                        _ if self.fm_unison && uni_count > 0 => {
+                            let (l, r) = super::fm_unison::render(
+                                v,
+                                &UNISON_VOICES[uni_level][..uni_count],
+                                super::fm_unison::FmDepths {
+                                    feedback: fm_fb_amt,
+                                    sub: fm_sub_amt,
+                                    env: fm_env_amt,
+                                    amount: fm_amt,
+                                },
+                                super::fm_unison::FmSteps {
+                                    dt,
+                                    ratio: fm_ratio,
+                                    sub_ratio: fm_sub_ratio,
+                                },
+                            );
+                            (l, Some(r))
+                        }
                         _ => Self::render_fm_placeholder(
                             v, fm_fb_amt, fm_sub_amt, fm_env_amt, fm_amt, t,
                         ),
