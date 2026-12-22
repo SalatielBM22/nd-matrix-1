@@ -19,6 +19,18 @@ pub fn apply_organ_key_click(engine: &mut Stage4Engine, on: Option<bool>) {
     }
 }
 
+/// The `--b3-wheel-law` value when no flag is given (D<PR>): on when `NS4_WAVE_TABLES` (`env`)
+/// names an OS update file the law can be read from, unset otherwise. `--legacy-all` keeps the
+/// native weights. `loadable` reads the file, so it is asked only when the variable is set.
+pub(crate) fn default_b3_wheel_law(
+    legacy_all: bool,
+    env: Option<&str>,
+    loadable: impl FnOnce() -> bool,
+) -> Option<bool> {
+    let named = env.is_some_and(|v| !v.trim().is_empty());
+    (!legacy_all && named && loadable()).then_some(true)
+}
+
 /// Applies `--b3-wheel-law` to both organ layers (`None` leaves the engine untouched). Unchanged
 /// layers are not touched: switching on reads the OS update file.
 pub fn apply_b3_wheel_law(engine: &mut Stage4Engine, on: Option<bool>) {
@@ -76,7 +88,26 @@ mod tests {
     }
 
     #[test]
-    fn the_wheel_law_is_off_by_default_and_parses() {
+    fn the_wheel_law_defaults_on_only_with_a_readable_update_file() {
+        assert_eq!(
+            default_b3_wheel_law(false, Some("os.zip"), || true),
+            Some(true)
+        );
+        assert_eq!(default_b3_wheel_law(false, Some("os.zip"), || false), None);
+        assert_eq!(default_b3_wheel_law(true, Some("os.zip"), || true), None);
+        for env in [None, Some(""), Some("  ")] {
+            assert_eq!(
+                default_b3_wheel_law(false, env, || panic!("not asked")),
+                None
+            );
+        }
+        // an explicit flag beats the default
+        let off = FirmwareOptions::from_args_with_env(&args(&["--b3-wheel-law", "off"]), None);
+        assert_eq!(off.unwrap().b3_wheel_law, Some(false));
+    }
+
+    #[test]
+    fn the_wheel_law_is_unset_without_an_update_file_and_parses() {
         assert_eq!(FirmwareOptions::default().b3_wheel_law, None);
         let o = FirmwareOptions::from_args(&args(&["--b3-wheel-law", "off"])).unwrap();
         assert_eq!(o.b3_wheel_law, Some(false));

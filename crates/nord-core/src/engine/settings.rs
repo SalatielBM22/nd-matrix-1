@@ -44,7 +44,7 @@ impl Level3 {
 
 /// B3 Organ Tonewheel Mode (manual p.58: level of tonewheel crosstalk and cable leakage).
 /// VERIFIED: the firmware leakage per mode is a wheel matrix, not one scale
-/// (`organ/b3_wheel_law.rs`, opt-in).
+/// (`organ/b3_wheel_law.rs`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum TonewheelMode {
     Clean,
@@ -140,7 +140,7 @@ impl GlobalSettings {
             tonewheel_mode: self.tonewheel_mode,
             click_high: self.organ_click_high,
             // ASSUMED: High doubles the noise-burst excitation (+6 dB). The firmware has no louder
-            // click: High is a per-wheel weight curve (`organ/b3_wheel_law.rs`, opt-in, D500).
+            // click: High is a per-wheel weight curve (`organ/b3_wheel_law.rs`, D500).
             click_scale: if self.organ_click_high { 2.0 } else { 1.0 },
             master_tune_cents: self.fine_tune_cents,
             rotor_speed_choice: self.rotor_speed.choice(),

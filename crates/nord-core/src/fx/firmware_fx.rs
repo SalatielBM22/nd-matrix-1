@@ -55,7 +55,7 @@
 ///   firmware's is 43,402 Hz, so frequencies are 1.106 times higher at 48 kHz). **Latency 2
 ///   frames** on that layer. `kCmpResponse` reaches the compressor only with
 ///   `compressor_response` (D362).
-/// * `delay_fb_filter`, `delay_ping_pong` (opt-in, D485 and D486): the `kDlyFbkFilt` all-pass pair
+/// * `delay_fb_filter` (default since D<PR>), `delay_ping_pong` (opt-in, D486): the `kDlyFbkFilt` all-pass pair
 ///   and the `kDlyFbkPingPong` send matrix (`docs/research/fx-delay-feedback-words.md`). Words
 ///   VERIFIED against the ARM, kernels against the `sharc-fx` oracle.
 ///
@@ -135,18 +135,21 @@ pub struct FirmwareFx {
     /// which the old `cell_word` capture had shown (the cell is Q16.16 for this id). Only read with
     /// `compressor`. Not in `FX_PORT_NAMES`, not in `ALL`, off by default.
     pub compressor_response: bool,
-    /// Opt-in: the CHOR variation (Mod 2 type 5) runs on 40-bit extended-precision registers
+    /// Opt-in (D365): the CHOR variation (Mod 2 type 5) runs on 40-bit extended-precision registers
     /// (`fw_chorus5x`), which the firmware has and the f32 port lacks; null against the live
     /// oracle -90 dB (f32) to the value in `docs/research/fx-chor5-ext40.md`. Only read with
-    /// `mod2`. Not in `FX_PORT_NAMES`, not in `ALL`, off by default.
+    /// `mod2`. Not in `FX_PORT_NAMES`, not in `ALL`, off by default: the 40-bit port costs about
+    /// six times the CPU of the f32 one for a difference below -80 dB (D<PR>).
     pub chorus_ext40: bool,
-    /// Opt-in (D485): the delay line input runs the firmware high-pass / low-pass all-pass pair of
-    /// `kDlyFbkFilt` (`fw_delay_fb`), in place of the engine's feedback filter. It runs for `Off`
-    /// too (5 Hz and 7.5 kHz). Not in `FX_PORT_NAMES`, not in `ALL`.
+    /// The delay line input runs the firmware high-pass / low-pass all-pass pair of `kDlyFbkFilt`
+    /// (`fw_delay_fb`, words VERIFIED), in place of the engine's feedback filter. It runs for `Off`
+    /// too (5 Hz and 7.5 kHz). On in [`Self::ALL`] and [`Self::PARITY`] (opt-in D485;
+    /// `--legacy-delay-fb-filter`, `--legacy-fx-ports` and `--legacy-all` turn it off). Not in
+    /// `FX_PORT_NAMES`.
     pub delay_fb_filter: bool,
     /// Opt-in (D486): a `kDlyFbkPingPong` delay uses the firmware send matrix (input to the left
-    /// line, left to right at unity, right to left at the feedback). Not in `FX_PORT_NAMES`, not
-    /// in `ALL`.
+    /// line, left to right at unity, right to left at the feedback; words VERIFIED). Not in
+    /// `FX_PORT_NAMES`, not in `ALL`: the D22 guard scores it worse (D<PR>).
     pub delay_ping_pong: bool,
     /// Opt-in (D1084): the engine's tempo synced delay (no `kDlyRateClkDiv` value, so no firmware
     /// time) takes the three swing divisions from the ARM ratio table (`fw_delay_sync`) instead of
@@ -263,7 +266,7 @@ impl FirmwareFx {
         pump_clock_law: false,
         compressor_response: false,
         chorus_ext40: false,
-        delay_fb_filter: false,
+        delay_fb_filter: true,
         delay_ping_pong: false,
         delay_swing: false,
         to_rotary_no_drive: false,
