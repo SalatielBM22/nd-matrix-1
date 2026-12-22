@@ -218,6 +218,10 @@ pub struct Stage4Engine {
     /// `(v / 127)^2` (`-0.05` at 0) for v = 0..127, checked by `tools/arm_layer_level.py`
     /// (D87, `docs/research/synth-layer-level-law.md`).
     pub synth_layer_law: bool,
+    /// The firmware Leslie of Organ A and B while it is switched off, or built ahead of time, so
+    /// switching it on in the audio thread allocates nothing (D483). Engine owned, so program
+    /// state, clipboards and layer swaps never copy or drop it.
+    pub(crate) leslie_parked: [Option<Box<crate::fx::FwLeslie>>; 2],
     /// Opt-in (`--synth-sustain-pedal`): the Synth layers follow the SUSTPED bit of the loaded
     /// program (`cbin::synth_sustain`), and the firmware default (on) when no program is loaded.
     pub synth_sustain_program: bool,
@@ -314,6 +318,7 @@ impl Stage4Engine {
             program_level_db: 0.0,
             program_gain: 1.0,
             synth_layer_law: true,
+            leslie_parked: [None, None],
             synth_sustain_program: false,
             clipboard: None,
             undo: undo::UndoSlot::default(),

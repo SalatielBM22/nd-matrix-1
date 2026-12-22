@@ -90,6 +90,8 @@ fn parse_cli_args<I: IntoIterator<Item = String>>(args: I) -> CliArgs {
 const SCREENSHOT_TIMEOUT_S: u64 = 20;
 
 struct Stage4App {
+    /// The preferences as loaded, to tell what this run changed.
+    prefs_at_start: nord_gui::modern_ui::persist::ModernUiPrefs,
     state: Stage4PanelState,
     library: BackupLibraryState,
     audio_handle: nord_gui::audio::AudioHandle,
@@ -195,6 +197,7 @@ impl Stage4App {
             }
         }
         let state = Stage4PanelState::default();
+        let prefs_at_start = nord_gui::modern_ui::persist::snapshot(&modern, None);
         let watcher = nord_gui::idle_repaint::watch(
             nord_gui::idle_repaint::Sources {
                 active_keys: Arc::clone(&active_keys),
@@ -229,6 +232,7 @@ impl Stage4App {
             os_update,
             modern,
             watcher,
+            prefs_at_start,
         };
         app.firmware.push(&app.audio_handle);
 
@@ -251,12 +255,7 @@ impl Stage4App {
             None
         };
         let extra_saved: Vec<PathBuf> = if app.modern.auto_load_banks {
-            app.modern
-                .extra_bank_paths
-                .iter()
-                .map(|s| PathBuf::from(s.trim().trim_matches('"')))
-                .filter(|p| p.is_file())
-                .collect()
+            nord_gui::modern_ui::persist::saved_extra_banks(&app.modern)
         } else {
             Vec::new()
         };
@@ -384,7 +383,11 @@ impl eframe::App for Stage4App {
                             }
                         });
                 let prefs = nord_gui::modern_ui::persist::snapshot(&self.modern, audio_dev);
-                let _ = nord_gui::modern_ui::persist::save_to(&prefs_path, &prefs);
+                let _ = nord_gui::modern_ui::shared_prefs::save_app_prefs(
+                    &prefs_path,
+                    &self.prefs_at_start,
+                    prefs,
+                );
             }
         }
         eprintln!("[Audio] {}", self.audio_handle.meter().snapshot().summary());
@@ -399,18 +402,20 @@ impl eframe::App for Stage4App {
                 (vp.inner_rect, vp.outer_rect, vp.minimized.unwrap_or(false))
             });
             if !minimized {
+                let zoom = ctx.zoom_factor();
+                let logical =
+                    |x, y| nord_gui::modern_ui::shared_prefs::window_logical([x, y], zoom);
                 if let Some(r) = inner {
-                    if let Some(sz) = nord_gui::modern_ui::persist::sanitize_window_size(Some([
-                        r.width(),
-                        r.height(),
-                    ])) {
+                    if let Some(sz) = nord_gui::modern_ui::persist::sanitize_window_size(Some(
+                        logical(r.width(), r.height()),
+                    )) {
                         self.modern.window_size = Some(sz);
                     }
                 }
                 if let Some(r) = outer.or(inner) {
-                    if let Some(pos) =
-                        nord_gui::modern_ui::persist::sanitize_window_pos(Some([r.min.x, r.min.y]))
-                    {
+                    if let Some(pos) = nord_gui::modern_ui::persist::sanitize_window_pos(Some(
+                        logical(r.min.x, r.min.y),
+                    )) {
                         self.modern.window_pos = Some(pos);
                     }
                 }

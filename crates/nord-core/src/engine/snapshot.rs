@@ -82,6 +82,13 @@ impl ProgramState {
     }
 }
 
+/// [`released`] for an organ layer, without the engine's firmware Leslie (D483).
+pub(super) fn released_organ(layer: &OrganLayer) -> Box<OrganLayer> {
+    let mut copy = released(layer, |l, n| l.note_off(n));
+    copy.leslie_fw = None;
+    copy
+}
+
 /// Clones `layer` onto the heap with every note released (all 128 note-offs on the copy).
 pub(super) fn released<L: Clone>(layer: &L, off: impl Fn(&mut L, u8)) -> Box<L> {
     let mut copy = Box::new(layer.clone());
@@ -95,8 +102,8 @@ impl Stage4Engine {
     /// Captures the panel state of the current program (allocates; control thread only).
     pub fn capture_state(&self) -> Box<ProgramState> {
         Box::new(ProgramState {
-            organ_a: released(&self.organ_a, |l, n| l.note_off(n)),
-            organ_b: released(&self.organ_b, |l, n| l.note_off(n)),
+            organ_a: released_organ(&self.organ_a),
+            organ_b: released_organ(&self.organ_b),
             piano_a: released(&self.piano_a, |l, n| l.note_off(n)),
             piano_b: released(&self.piano_b, |l, n| l.note_off(n)),
             synth_a: released(&self.synth_a, |l, n| l.note_off(n)),
@@ -121,7 +128,9 @@ impl Stage4Engine {
     /// Replaces the panel state with `state` (moves the layers in; no clone). Held notes keep
     /// their hold counts, so later note-offs stay balanced.
     pub fn apply_state(&mut self, state: Box<ProgramState>) {
-        let s = *state;
+        let mut s = *state;
+        s.organ_a.swap_leslie(&mut self.organ_a);
+        s.organ_b.swap_leslie(&mut self.organ_b);
         self.organ_a = s.organ_a;
         self.organ_b = s.organ_b;
         self.piano_a = s.piano_a;

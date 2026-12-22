@@ -11,6 +11,7 @@ impl Stage4PanelState {
     /// Mirrors a loaded preset onto the panel. `single` is the layer a single-layer preset went
     /// to (Piano A / B, Synth A / B / C); the shared panel controls follow layer A of a section.
     pub fn apply_section_preset(&mut self, preset: &SectionPreset, single: Option<LayerId>) {
+        self.pending_preset = Some((preset.clone(), single));
         match preset {
             SectionPreset::Organ(o) => {
                 self.organ_a_active = o.layer_a_enabled;

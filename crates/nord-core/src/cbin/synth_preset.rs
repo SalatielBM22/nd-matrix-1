@@ -120,6 +120,9 @@ pub struct SynthLayerDecoded {
     /// Raw amp and filter envelope knobs (`0..=127`) of a decoded program: the ARM writes the rate
     /// index `knob - 64` (`synth/fw_knob_laws.rs`). `None` for a layer built in code.
     pub knobs: Option<StripKnobs>,
+    /// Stored cutoff knob (`0..=127`) of a decoded program, the value the ARM hands its cutoff
+    /// sender (VERIFIED, `docs/research/synth-knob-words.md`). `None` for a layer built in code.
+    pub filter_cutoff_knob: Option<u8>,
     /// Filter envelope depth follows velocity (on/off on the panel).
     pub filter_velocity: bool,
     pub osc_env_attack_ms: f32,
@@ -228,6 +231,7 @@ impl Default for SynthLayerDecoded {
             filter_env_decay_ms: 300.0,
             filter_env_release_ms: 250.0,
             knobs: None,
+            filter_cutoff_knob: None,
             filter_velocity: false,
             osc_env_attack_ms: 10.0,
             osc_env_decay_ms: 300.0,
@@ -509,6 +513,7 @@ fn unpack_synth_layer_pair(
         filter_env_attack_ms: ENV_ATTACK_MS_TABLE[fenv_atk.min(127)],
         filter_env_decay_ms: ENV_DECAY_MS_TABLE[fenv_dcy.min(127)],
         filter_env_release_ms: ENV_RELEASE_MS_TABLE[fenv_rel.min(127)],
+        filter_cutoff_knob: Some(flt_freq_raw.min(127) as u8),
         knobs: Some(StripKnobs {
             amp: EnvKnobs {
                 attack: atk_raw.min(127) as u8,

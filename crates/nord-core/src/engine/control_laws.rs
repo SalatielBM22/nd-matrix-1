@@ -79,9 +79,10 @@ pub fn b3_swell_gain(w: f32) -> f32 {
 
 /// Organ gain of the Swell pedal at `position` (`0..=1`, taken as the MIDI value it rounds to).
 ///
-/// VERIFIED: the ARM writes `520 v^2 / 2^23` ([`swell_word`]) to the organ swell words for `CC4`
-/// = v, all 128 values bit exact (`tools/arm_control_laws.py swell`). The B3 processor adds a
-/// bleed on top ([`b3_swell_gain`]).
+/// VERIFIED: the ARM writes `520 v^2 / 2^23` ([`swell_word`]) to an organ swell word for `CC4`
+/// = v, all 128 values bit exact (`tools/arm_control_laws.py swell`, `DM 0xB450D`). The B3
+/// processor adds a bleed on top ([`b3_swell_gain`]). ASSUMED for B3: that `CC4` also reaches
+/// the word that processor reads (`DM 0xB44CD`); the harness saw it written only at boot.
 pub fn organ_swell_gain(model: OrganModel, position: f32) -> f32 {
     let w = swell_word(midi_value(position));
     match model {
@@ -132,6 +133,7 @@ impl Stage4Engine {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::render_opts::FirmwareOptions;
 
     fn db(a: f32, b: f32) -> f32 {
         20.0 * (a / b).log10()
@@ -232,5 +234,61 @@ mod tests {
         e.pedals.swell = 0.0;
         e.pedals.swell_func = SwellFunc::Volume;
         assert_eq!(e.organ_swell_gains(), [1.0; 2]);
+    }
+
+    #[test]
+    fn control_law_flags_are_opt_in_one_by_one() {
+        let mut engine = Stage4Engine::new(48_000.0);
+        for o in [
+            FirmwareOptions::default(),
+            FirmwareOptions::firmware_all(),
+            FirmwareOptions::legacy_all(),
+        ] {
+            o.apply_to(&mut engine);
+            assert_eq!(engine.control_laws, ControlLaws::default());
+            for name in ["swell-law", "volume-law", "bend-law"] {
+                assert!(!o.summary().contains(name), "{name}");
+            }
+        }
+        for (flag, name, want) in [
+            ("--firmware-swell-law", "swell-law", (true, false, false)),
+            ("--firmware-volume-law", "volume-law", (false, true, false)),
+            ("--firmware-bend-law", "bend-law", (false, false, true)),
+        ] {
+            let o = FirmwareOptions::from_args(&[flag.to_string()]).unwrap();
+            let l = o.control_laws;
+            assert_eq!((l.swell, l.volume, l.bend), want, "{flag}");
+            assert!(o.summary().contains(name), "{}", o.summary());
+            o.apply_to(&mut engine);
+            assert_eq!(engine.control_laws, o.control_laws);
+            FirmwareOptions::default().apply_exact(&mut engine);
+            assert_eq!(engine.control_laws, ControlLaws::default());
+        }
+    }
+
+    /// With every pedal and the stick at rest the laws do not change a sample.
+    #[test]
+    fn control_laws_leave_a_neutral_render_bit_identical() {
+        let render = |args_: &[&str]| {
+            let mut e = Stage4Engine::new(48_000.0);
+            let args: Vec<String> = args_.iter().map(|a| a.to_string()).collect();
+            FirmwareOptions::from_args(&args).unwrap().apply_to(&mut e);
+            e.handle_midi(crate::midi::MidiEvent::NoteOn {
+                channel: 0,
+                note: 60,
+                velocity: 100,
+            });
+            (0..4096).map(|_| e.render_frame()).collect::<Vec<_>>()
+        };
+        let base = render(&[]);
+        assert!(base.iter().any(|f| f[0] != 0.0));
+        assert_eq!(
+            base,
+            render(&[
+                "--firmware-swell-law",
+                "--firmware-volume-law",
+                "--firmware-bend-law",
+            ])
+        );
     }
 }

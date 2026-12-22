@@ -54,6 +54,20 @@ impl<F: Fp> Leslie<F> {
         }
     }
 
+    /// Returns the processor to the state of [`Leslie::with_ring`] (a set tail stays, cleared)
+    /// without allocating (D483).
+    pub fn reset(&mut self, ring: RingAdvance) {
+        self.core.reboot();
+        self.core.set_ring(ring);
+        self.held = None;
+        self.out = [[0.0; 2]; 2];
+        self.speed = None;
+        self.drive = None;
+        if let Some(tail) = &mut self.tail {
+            tail.clear();
+        }
+    }
+
     /// The processor with another history ring behaviour ([`RingAdvance::FROZEN`] reproduces the
     /// first oracle runs, about 50 dB under the input; `new()` uses [`RingAdvance::ADVANCE`]).
     pub fn with_ring(ring: RingAdvance) -> Self {
@@ -170,5 +184,23 @@ mod tests {
             last = l.process_block([0.1, 0.0, 0.1, 0.0]);
         }
         assert!(last.iter().all(|v| v.is_finite()));
+    }
+
+    #[test]
+    fn a_reset_processor_renders_like_a_new_one() {
+        let render = |l: &mut FwLeslie| -> Vec<u32> {
+            (0..4_000)
+                .map(|i| {
+                    l.set_speed_words([1_000, 2_000, 2_100]);
+                    l.process((i as f32 * 0.07).sin() * 0.4, 0.0)[0].to_bits()
+                })
+                .collect()
+        };
+        let mut used = FwLeslie::with_ring(RingAdvance::FROZEN);
+        used.set_drive(0.5);
+        render(&mut used);
+        used.reset(RingAdvance::ADVANCE);
+        let mut fresh = FwLeslie::with_ring(RingAdvance::ADVANCE);
+        assert_eq!(render(&mut used), render(&mut fresh));
     }
 }
