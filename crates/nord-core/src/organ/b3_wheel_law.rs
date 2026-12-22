@@ -174,14 +174,20 @@ impl OrganLayer {
         self.b3_weights.set_law(law);
     }
 
+    /// Takes over the tables of `old`: they are a run option, so Layer Init keeps them.
+    pub(crate) fn keep_b3_wheel_law(&mut self, old: &OrganLayer) {
+        self.set_b3_wheel_law_tables(old.b3_weights.law());
+    }
+
     /// `true` when the tables are installed on this layer, whatever its model.
     pub fn b3_wheel_law_loaded(&self) -> bool {
         self.b3_weights.has_law()
     }
 
-    /// `true` while the law shapes this layer's B3 weights (it then owns the Click Level).
+    /// `true` while the law shapes this layer's B3 weights (it then owns the leakage and the
+    /// Click Level).
     pub fn b3_wheel_law_active(&self) -> bool {
-        self.b3_weights.has_law() && self.b3_weights_active()
+        self.b3_weights.has_law() && self.b3_weights_active() && !self.b3_fw_active()
     }
 }
 
@@ -275,7 +281,12 @@ mod tests {
         let plain = b3_layer(false, OrganGlobals::default());
         // the new globals fields alone change nothing
         assert_eq!(b3_layer(false, clean), plain);
-        assert_eq!(b3_layer(true, clean), plain);
+        // Clean with the law has no leakage at all, so it also drops the native bleed
+        let no_bleed = OrganGlobals {
+            crosstalk_scale: 0.0,
+            ..clean
+        };
+        assert_eq!(b3_layer(true, clean), b3_layer(false, no_bleed));
         assert_ne!(b3_layer(true, OrganGlobals::default()), plain);
         let high = OrganGlobals {
             click_high: true,
@@ -300,6 +311,39 @@ mod tests {
         assert!(o.b3_wheel_law_active());
         o.set_b3_wheel_law_tables(None);
         assert!(!o.b3_wheel_law_active());
+    }
+
+    #[test]
+    fn the_law_replaces_the_native_bleed() {
+        let run = |crosstalk: f32, law: bool| {
+            let mut o = OrganLayer::new(48_000.0);
+            o.tonewheel_source = ToneWheelSource::B3Wheels;
+            o.rotary_enabled = false;
+            o.crosstalk_level = crosstalk;
+            if law {
+                o.set_b3_wheel_law_tables(Some(Arc::new(synthetic())));
+            }
+            o.note_on(60);
+            (0..2048)
+                .map(|_| o.render_frame()[0].to_bits())
+                .collect::<Vec<_>>()
+        };
+        assert_ne!(run(1.0, false), run(0.0, false), "default keeps the bleed");
+        assert_eq!(run(1.0, true), run(0.0, true));
+    }
+
+    #[test]
+    fn layer_init_keeps_the_law() {
+        use crate::engine::{LayerInitTarget, Stage4Engine};
+        for target in [LayerInitTarget::OrganAb, LayerInitTarget::All] {
+            let mut e = Stage4Engine::new(48_000.0);
+            for o in [&mut e.organ_a, &mut e.organ_b] {
+                o.set_b3_wheel_law_tables(Some(Arc::new(synthetic())));
+            }
+            e.layer_init(target);
+            assert!(e.organ_a.b3_wheel_law_loaded());
+            assert!(e.organ_b.b3_wheel_law_loaded());
+        }
     }
 
     /// Runs only with `NS4_WAVE_TABLES` naming an OS update file (never in CI).

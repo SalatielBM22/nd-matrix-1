@@ -388,7 +388,7 @@ Research: [organ-percussion-path](../research/organ-percussion-path.md), D284. W
 
 - **Key Click:** On note-on and note-off, a short $2.5\text{ ms}$ bandpass-filtered impulse burst ($f_c \approx 1.8\text{ kHz}$) simulates physical palladium contact bounce.
 - **Switch (D345):** `--organ-key-click on|off` (`render_opts_organ_click.rs`, default unchanged = on) switches the click of both organ layers for A/B work. Status ASSUMED (TD-04): against the LLE organ lane (the firmware chip before the FX chip) the click is 16.9 to 21.8 dB of a 32 to 41 dB gap in 2 to 8 kHz, against the hardware B3 clip the render without it is darker above 1.5 kHz ([organ-hf-gap](../research/organ-hf-gap.md)).
-- **Tonewheel Crosstalk:** Adjacent pickup coils bleed at $-42\text{ dB}$ (`vintage_level` scalable), adding subtle warm sub-harmonics. ASSUMED, Legacy tonewheel path only; the firmware law is 3.4.1.
+- **Tonewheel Crosstalk:** Adjacent pickup coils bleed at $-42\text{ dB}$ (`vintage_level` scalable), adding subtle warm sub-harmonics. ASSUMED, on the B3 model's wheel buses; with the firmware law of 3.4.1 active it is bypassed.
 
 #### 3.4.1 Firmware wheel law (`b3_wheel_law.rs`, opt-in `--b3-wheel-law on`, D500)
 
@@ -403,6 +403,7 @@ $$out_i = \Big(w_i + 2^{-s}\sum_{j \ge j_0} M_{j,i}\, w_j\Big)\, c_i$$
 | Vintage 2 | 12 | 0 |
 
 - `c` is 1 for Click Level Normal and the firmware curve (0 to -5.81 dB) for High. With the law active High does not raise the noise burst.
+- The law replaces the native bleed of 3.4, and Layer Init keeps it.
 - `M` (79 x 79 bytes) and `c` are read at setup from `NS4_WAVE_TABLES` (D128). Without the file the switch does nothing.
 - Not covered: percussion, B3 Bass, the `--b3-processor` stage, other models.
 - Tests: `b3_wheel_law::tests`, `render_opts_organ_click::tests`, `tools/tests/test_arm_b3_wheel_law.py`; ARM equality by `tools/arm_b3_wheel_law.py verify`.

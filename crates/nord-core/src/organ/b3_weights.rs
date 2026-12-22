@@ -70,6 +70,10 @@ impl B3Weights {
         self.dirty = true;
     }
 
+    pub(super) fn law(&self) -> Option<Arc<B3WheelLaw>> {
+        self.wheel_law.clone()
+    }
+
     pub(super) fn has_law(&self) -> bool {
         self.wheel_law.is_some()
     }

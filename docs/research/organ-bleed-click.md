@@ -8,7 +8,7 @@
 
 | Item | Was | Firmware says | Status, error | Needs real audio |
 |---|---|---|---|---|
-| Tonewheel bleed: law | 0.008 x (0.75 x two octaves up + 0.40 x one octave up), Legacy path only; B3 default path has none | a 79 x 79 wheel matrix added to the drawbar weights (s2) | VERIFIED: 0 differing words over 47 vectors per mode; float form within 1 unit of 2^-23 | whether the SHARC path or the analog stage adds further noise |
+| Tonewheel bleed: law | 0.008 x (0.75 x two octaves up + 0.40 x one octave up), on the B3 model's wheel buses, the default `B3Wheels` path included; the law replaces it | a 79 x 79 wheel matrix added to the drawbar weights (s2) | VERIFIED: 0 differing words over 47 vectors per mode; float form within 1 unit of 2^-23 | whether the SHARC path or the analog stage adds further noise |
 | Clean | scale 0 | no leakage | VERIFIED, exact | no |
 | Vintage 1 | scale 1.0 (-42 dB class) | matrix / 2^14, sources from 12 slots below upwards | VERIFIED (ARM words) | no |
 | Vintage 2 | scale 1.5 (+3.5 dB over V1) | matrix / 2^12 (**+12.04 dB** over V1) and all source slots | VERIFIED (ARM words) | no |
