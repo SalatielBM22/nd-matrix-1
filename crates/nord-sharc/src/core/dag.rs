@@ -139,7 +139,7 @@ mod tests {
         assert_eq!(Core::dag_next(100, 0xFFFF_FFFF, 4, 100), 103);
     }
 
-    /// MEASURED on the ADSP-21571 simulator (400 cases, `docs/research/sharc-fx-sim-diff.md`):
+    /// MEASURED on the ADSP-21571 simulator (400 cases, `docs/research/sharc-seq/dag_probe.py`):
     /// SHARC+ compares the stepped index with `B` and `B + L` as signed words, so a negative step
     /// that ends "below zero" wraps. The firmware's multi-tap reverb steps by `0xC0000C56`.
     #[test]
