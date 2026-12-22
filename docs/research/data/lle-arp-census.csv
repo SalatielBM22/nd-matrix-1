@@ -1,0 +1,7 @@
+entry,name,tempo_bpm,status_off,status_on,lle_lane_peak_dbfs,lle_lane_rms_dbfs,lle_host_peak_dbfs,lle_host_rms_dbfs,native_peak_dbfs,native_rms_dbfs,off_updater_calls,off_player_calls,off_listener_calls,off_key_handler_calls,on_updater_calls,on_player_calls,on_listener_calls,on_key_handler_calls,nokey_updater_calls,nokey_player_calls,nokey_listener_calls,nokey_key_handler_calls,native_step_ms,lle_step_ms_boot_log,lle_step_ms_boot_ports
+Program/Bank D/16th Note Bass.ns4p,16th Note Bass,95.0,silent,compared,-0.9,-12.5,-47.7,-59.4,-25.9,-36.4,3000,3,0,0,3000,4500,14,8,3000,4500,14,0,157.9,125.0,157.6
+Program/Bank F/5th Poly Arp.ns4p,5th Poly Arp,120.0,silent,audible_no_rms,-9.8,-14.4,-31.0,-35.6,,,3000,1,0,0,3000,1500,3,2,3000,1500,3,0,250.0,250.0,250.0
+Program/Bank A/Boxxx.ns4p,Boxxx,112.0,silent,compared,-4.2,-14.3,-31.7,-41.8,-15.1,-27.2,3000,3,0,0,3000,4500,4,2,3000,4500,4,0,133.7,125.0,134.0
+Program/Bank D/Dramatic Opening.ns4p,Dramatic Opening,135.0,silent,compared,-12.1,-16.9,-34.7,-39.5,-50.4,-66.1,3000,1,0,0,3000,1500,7,4,3000,1500,7,0,111.1,125.0,111.0
+Program/Bank B/Gradient Whl.ns4p,Gradient Whl,118.0,silent,compared,-6.8,-14.3,-34.3,-41.8,-7.1,-19.1,3000,2,0,2,3000,3000,14,6,3000,3000,14,0,127.1,125.0,127.0
+Program/Bank F/Rudiments.ns4p,Rudiments,112.0,silent,compared,1.4,-8.4,-24.2,-34.0,-13.3,-25.7,3000,3,0,0,3000,4500,25,12,3000,4500,25,0,66.9,62.3,67.0
