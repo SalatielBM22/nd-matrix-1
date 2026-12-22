@@ -1,6 +1,6 @@
 //! Organ engine bay (Amber): 9 harmonic drawbars, model selector, percussion, vibrato, rotary.
 
-use super::{bay_card, focus_layer_button, header, sub_panel, zone_and_flags_strip};
+use super::{bay_card, header, layer_controls, sub_panel, zone_and_flags_strip};
 use crate::audio::{AudioCommand, AudioHandle, OrganEdit};
 use crate::modern_ui::layer_views::OrganView;
 use crate::modern_ui::state::{BrowserScope, ModernUiState};
@@ -85,7 +85,7 @@ pub fn render_organ_bay(
                     .strong()
                     .color(ACCENT_ORGAN),
             );
-            let preset_lbl = format!("{:?} Classic", state.organ_model);
+            let preset_lbl = format!("{:?} Classic", ovs[of].model);
             if header::sound_header(ui, "organ", &preset_lbl, ACCENT_ORGAN, |ui| {
                 if chip_button(ui, "FX", state.fx_focus == 0, ACCENT_FX).clicked() {
                     crate::modern_ui::fx_modes::leave_modes_and_send(state, audio);
@@ -126,19 +126,23 @@ pub fn render_organ_bay(
                         ui.spacing_mut().item_spacing.x = 12.0;
                         ui.vertical(|ui| {
                             let foc = modern.kb.focus(Section::Organ) == 0;
-                            if focus_layer_button(ui, "A", state.organ_a_active, foc, ACCENT_ORGAN)
-                                .clicked()
-                                && modern
-                                    .kb
-                                    .click_layer(Section::Organ, 0, state.organ_a_active)
-                            {
-                                state.organ_a_active = !state.organ_a_active;
+                            let (select, toggled) = layer_controls(
+                                ui,
+                                "A",
+                                &mut state.organ_a_active,
+                                foc,
+                                ACCENT_ORGAN,
+                            );
+                            if select {
+                                modern.kb.select_layer(Section::Organ, 0);
+                            }
+                            if toggled {
                                 audio.send_command(AudioCommand::SetLayerActive(
                                     0,
                                     state.organ_a_active,
                                 ));
                             }
-                            if vertical_fader(ui, &mut state.organ_a_level, ACCENT_ORGAN, 164.0) {
+                            if vertical_fader(ui, &mut state.organ_a_level, ACCENT_ORGAN, 142.0) {
                                 audio
                                     .send_command(AudioCommand::SetOrganLevel(state.organ_a_level));
                                 modern.dirty = true;
@@ -146,19 +150,23 @@ pub fn render_organ_bay(
                         });
                         ui.vertical(|ui| {
                             let foc = modern.kb.focus(Section::Organ) == 1;
-                            if focus_layer_button(ui, "B", state.organ_b_active, foc, ACCENT_ORGAN)
-                                .clicked()
-                                && modern
-                                    .kb
-                                    .click_layer(Section::Organ, 1, state.organ_b_active)
-                            {
-                                state.organ_b_active = !state.organ_b_active;
+                            let (select, toggled) = layer_controls(
+                                ui,
+                                "B",
+                                &mut state.organ_b_active,
+                                foc,
+                                ACCENT_ORGAN,
+                            );
+                            if select {
+                                modern.kb.select_layer(Section::Organ, 1);
+                            }
+                            if toggled {
                                 audio.send_command(AudioCommand::SetLayerActive(
                                     1,
                                     state.organ_b_active,
                                 ));
                             }
-                            if vertical_fader(ui, &mut state.organ_b_level, ACCENT_ORGAN, 164.0) {
+                            if vertical_fader(ui, &mut state.organ_b_level, ACCENT_ORGAN, 142.0) {
                                 audio.send_command(AudioCommand::SetOrganBLevel(
                                     state.organ_b_level,
                                 ));

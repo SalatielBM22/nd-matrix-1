@@ -6,6 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [D487](#d487-modern-ui-layer-select-and-layer-onoff-are-separate-buttons) | 2026-12-21 | Modern UI: layer select and layer on/off are separate buttons | proposed |
 | [D445](#d445-lle_golden-gets-an-opt-in-ns4_lle_master_clock-the-six-silent-arpeggiator-programs-sound-the-boot-log-replay-steps-them-at-120-bpm) | 2026-12-21 | Opt-in Master Clock return in the golden path: 6 of 6 silent arp programs sound; with the replayed boot log they step at 120 BPM, with the real recall at the native step | proposed (renumber on merge) |
 | [D362](#d362-kcmpresponse-writes-the-compressor-attack-and-release-pairs-opt-in---fx-compressor-response) | 2026-12-21 | `kCmpResponse` (Q16.16 cell) writes the compressor attack / release words; wired opt-in, default unchanged | proposed |
 | [D432](#d432-per-boundary-gap-lines-are-opt-in-until-measured-on-real-frames) | 2026-12-21 | One Theil-Sen line per white-key boundary; synthetic test only | proposed (renumber on merge) |
@@ -4160,3 +4161,13 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** A detector judged on the windows it was chosen on looks better than it is: at +-1, `hands30_geo` precision is 27/31 in-sample and 35/95 on these windows ([video-key-detector](research/video-key-detector.md) s9).
 - **Alternatives:** Append to `key_truth.json` (rejected: mixes the two); a second labeller or an external judge first (not available without owner approval).
 - **Impact:** `docs/research/data/key_truth_heldout.json`, `key_audio/`, `key_hands/`, `key_eval_heldout_results.json`, `tools/tests/test_key_heldout.py`, research s9. No tool logic changes.
+
+### D487. Modern UI: layer select and layer on/off are separate buttons
+
+- **Status:** proposed (renumber on merge).
+- **Decided by:** user request (issue #969 follow-up, bean `ns4-p969`).
+- **Context:** One A / B / C button both picked the layer the strip edits and switched it on or off, so turning a layer on or off took one or two clicks depending on which layer had the focus. A user reported it as tedious.
+- **Decision:** In the Modern UI strips of Organ, Piano and Synth the letter only selects the layer and a power button under it only toggles the layer. Selecting an off layer keeps it off; toggling does not move the focus.
+- **Why:** A mouse has no long press convention, and each action should take one click whatever has the focus.
+- **Alternatives:** Keep the hardware-like single button (rejected: the reported problem); double click to toggle (rejected: not discoverable).
+- **Impact:** `modern_ui/bays/`, `modern_ui/zones.rs`, [control-inventory](specs/control-inventory.md) 9b.2. Faders are 22 px shorter. The classic panel is unchanged.

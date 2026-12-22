@@ -60,30 +60,26 @@ pub(super) fn sub_panel(ui: &mut Ui, add_contents: impl FnOnce(&mut Ui)) {
         });
 }
 
-/// Crisp HTML-matched square-ish Layer toggle button (`A`, `B`, `C`) above each vertical fader.
-/// Layer button that also marks the focused layer of its section with a bar under the button.
-pub(super) fn focus_layer_button(
+/// Controls above a layer's fader: the letter selects the layer (lit = the bay edits it), the
+/// power button under it turns the layer on and off. Returns `(select clicked, power toggled)`;
+/// the power button has already flipped `on`.
+pub(super) fn layer_controls(
     ui: &mut Ui,
     label: &str,
-    active: bool,
+    on: &mut bool,
     focused: bool,
     accent: Color32,
-) -> egui::Response {
-    let resp = layer_button(ui, label, active, accent);
-    if focused {
-        let r = resp.rect;
-        ui.painter().rect_filled(
-            egui::Rect::from_min_max(
-                egui::pos2(r.left() + 3.0, r.bottom() + 1.0),
-                egui::pos2(r.right() - 3.0, r.bottom() + 3.0),
-            ),
-            CornerRadius::same(1),
-            accent,
-        );
-    }
-    resp
+) -> (bool, bool) {
+    let selected = layer_button(ui, label, focused, accent)
+        .on_hover_text(format!("Select layer {label}"))
+        .clicked();
+    let toggled = crate::modern_ui::widgets::mini_power_button(ui, on, accent)
+        .on_hover_text(format!("Turn layer {label} on/off"))
+        .clicked();
+    (selected, toggled)
 }
 
+/// Crisp HTML-matched square-ish chip button (`A`, `B`, `C`), lit when `active`.
 pub(super) fn layer_button(
     ui: &mut Ui,
     label: &str,

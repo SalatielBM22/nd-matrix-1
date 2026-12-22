@@ -49,6 +49,8 @@ pub struct Stage4PanelState {
     pub pedal_noise: bool,
     pub piano_octave: i8,
     pub loaded_piano_name: Option<String>,
+    /// Sound of Piano B (`loaded_piano_name` is Piano A).
+    pub loaded_piano_b_name: Option<String>,
 
     // Program / Morph Section (Bay 4)
     pub prog_id: String,
@@ -78,6 +80,8 @@ pub struct Stage4PanelState {
     pub synth_release: f32,
     pub synth_octave: i8,
     pub loaded_sample_name: Option<String>,
+    /// Samples of Synth B and C (`loaded_sample_name` is Synth A).
+    pub loaded_sample_bc_names: [Option<String>; 2],
 
     // Layer Effects Section (Bay 6)
     pub fx_focus: usize,
@@ -156,6 +160,7 @@ impl Default for Stage4PanelState {
             pedal_noise: true,
             piano_octave: 0,
             loaded_piano_name: None,
+            loaded_piano_b_name: None,
 
             prog_id: "A:11".to_string(),
             prog_title: crate::branding::DEFAULT_PROGRAM_TITLE.to_string(),
@@ -183,6 +188,7 @@ impl Default for Stage4PanelState {
             synth_release: 0.25,
             synth_octave: 0,
             loaded_sample_name: None,
+            loaded_sample_bc_names: [None, None],
 
             fx_focus: 0,
             mod1_type: Mod1Type::Off,
@@ -216,6 +222,22 @@ impl Default for Stage4PanelState {
 }
 
 impl Stage4PanelState {
+    /// Name of the sound loaded on Piano layer `layer` (0 = A, else B).
+    pub fn piano_name(&self, layer: usize) -> Option<&str> {
+        match layer {
+            0 => self.loaded_piano_name.as_deref(),
+            _ => self.loaded_piano_b_name.as_deref(),
+        }
+    }
+
+    /// Name of the sample loaded on Synth layer `layer` (0 = A, 1 = B, else C).
+    pub fn sample_name(&self, layer: usize) -> Option<&str> {
+        match layer {
+            0 => self.loaded_sample_name.as_deref(),
+            n => self.loaded_sample_bc_names[(n - 1).min(1)].as_deref(),
+        }
+    }
+
     /// Synchronizes the front-panel controls with a loaded Clavia `ProgramDecoded`.
     pub fn apply_program(&mut self, prog: &nord_core::cbin::ProgramDecoded) {
         self.program_seq = self.program_seq.wrapping_add(1);
