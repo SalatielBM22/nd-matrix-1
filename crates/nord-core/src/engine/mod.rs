@@ -35,6 +35,7 @@ pub use pedals::{
 pub use pstick::{PSTICK_DEFAULT_RANGE, PSTICK_MAX_RANGE, PSTICK_MIN_RANGE, PSTICK_RANGE_LIST};
 
 mod aux_kb;
+mod block;
 mod clipboard;
 pub mod control_laws;
 mod extern_menu;
@@ -48,6 +49,7 @@ mod live_slots;
 mod midi_dispatch;
 mod midi_menu;
 mod midi_out;
+pub use block::{FxJob, BLOCK_MAX};
 mod mix;
 mod morph_clip;
 mod organ_modes;
@@ -156,6 +158,10 @@ pub struct Stage4Engine {
     pub synth_b: Box<SynthLayer>,
     pub synth_c: Box<SynthLayer>,
     pub fx_chains: Box<[LayerFxChain]>,
+    /// Workers for the FX stage of the block render; `None` (the default) is one core.
+    fx_pool: Option<std::sync::Arc<crate::fx_pool::FxPool>>,
+    /// Columns of the block render ([`block`]).
+    block: Box<block::BlockScratch>,
     /// GLOBAL / GROUP effect modes (all off by default); applied by [`Self::apply_fx_sharing`].
     pub fx_sharing: FxSharing,
     /// Shared Reverb of GLOBAL mode (after the rotary and the level faders, manual p.52).
@@ -294,6 +300,8 @@ impl Stage4Engine {
             synth_b: heap(|| SynthLayer::new(fs)),
             synth_c: heap(|| SynthLayer::new(fs)),
             fx_chains: boxed_fx_chains(fs),
+            fx_pool: None,
+            block: heap(block::BlockScratch::default),
             fx_sharing: FxSharing::default(),
             global_reverb: heap(|| LayerFxChain::new(fs)),
             rotary_bus: heap(|| OrganLayer::new(fs)),
@@ -372,10 +380,16 @@ impl Stage4Engine {
     pub fn process_block(&mut self, left: &mut [f32], right: &mut [f32]) {
         let frames = left.len().min(right.len());
         self.begin_block();
-        for i in 0..frames {
-            let [l, r] = self.render_frame();
-            left[i] = l;
-            right[i] = r;
+        let mut out = [[0.0; 4]; BLOCK_MAX];
+        for (l, r) in left[..frames]
+            .chunks_mut(BLOCK_MAX)
+            .zip(right[..frames].chunks_mut(BLOCK_MAX))
+        {
+            let n = l.len();
+            self.render_chunk(&mut out[..n]);
+            for ((l, r), f) in l.iter_mut().zip(r).zip(&out) {
+                (*l, *r) = (f[0], f[1]);
+            }
         }
         self.publish_telemetry();
     }

@@ -203,12 +203,18 @@ impl Stage4Engine {
         let frames = out.iter().map(|o| o.len()).min().unwrap_or(0);
         self.begin_block();
         let [o1, o2, o3, o4] = out;
-        for i in 0..frames {
-            let f = self.render_frame_multi();
-            o1[i] = f[0];
-            o2[i] = f[1];
-            o3[i] = f[2];
-            o4[i] = f[3];
+        let mut chunk = [[0.0; 4]; BLOCK_MAX];
+        let mut at = 0;
+        while at < frames {
+            let n = (frames - at).min(BLOCK_MAX);
+            self.render_chunk(&mut chunk[..n]);
+            for (i, f) in chunk[..n].iter().enumerate() {
+                o1[at + i] = f[0];
+                o2[at + i] = f[1];
+                o3[at + i] = f[2];
+                o4[at + i] = f[3];
+            }
+            at += n;
         }
         self.publish_telemetry();
     }

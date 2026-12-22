@@ -2829,6 +2829,7 @@ name = "nord-core"
 version = "0.1.15"
 dependencies = [
  "claxon",
+ "libc",
  "miniz_oxide 0.8.9",
  "nord-sharc",
  "serde",

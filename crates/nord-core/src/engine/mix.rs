@@ -1,4 +1,5 @@
-//! The per-frame render of `Stage4Engine`: layers, FX racks, rotary bus, output routing, master.
+//! The per-frame stages of `Stage4Engine`: the layers, and the mix after the FX racks (rotary bus,
+//! output routing, master). [`super::block`] runs them around the racks.
 //!
 //! Split out of `mod.rs` so the four-output mix (see `output_routing.rs`) has room. With the default
 //! routing every source feeds outputs 1-2 in the order of the previous stereo mix, so the Main
@@ -10,20 +11,23 @@ use super::*;
 
 impl Stage4Engine {
     /// Renders one frame of all four physical outputs `[1, 2, 3, 4]`. Outputs 1-2 are the Main
-    /// pair that [`Self::render_frame`] returns. Allocation free.
+    /// pair that [`Self::render_frame`] returns. Allocation free. A block of one frame: longer
+    /// buffers go through [`Self::process_block_multi`].
     pub fn render_frame_multi(&mut self) -> [f32; 4] {
+        let mut out = [[0.0; 4]];
+        self.render_chunk(&mut out);
+        out[0]
+    }
+
+    /// The generate stage of one frame: clock, controllers and morph, then the seven layers.
+    pub(super) fn generate_frame(&mut self) -> [[f32; 2]; 7] {
         self.master_clock.advance(self.sample_rate);
         self.pedals.triple.tick();
         self.tick_organ_trigger();
         self.sync_synth_clock();
         self.sync_vibrato_controllers();
 
-        // Opt-in firmware weights `v / 128` (D159); the default keeps `v / 127`.
-        let ctrl = if self.firmware_morph {
-            self.morph_controllers.firmware_weighted()
-        } else {
-            self.morph_controllers
-        };
+        let ctrl = self.render_controllers();
         // Apply Morphing Matrix to Synth filter cutoffs via OS v1.66 14 Hz .. 32 kHz curve
         for i in 0..3 {
             let m = &self.synth_cutoff_morph[i];
@@ -76,11 +80,12 @@ impl Stage4Engine {
             self.synth_c.render_frame(),
         ];
         self.apply_organ_swell(&mut raw_layers);
-        self.mix_outputs(raw_layers, &ctrl)
+        raw_layers
     }
 
-    /// FX racks, faders, rotary bus, routing, shared reverb, volume pedal and the Main master bus.
-    fn mix_outputs(&mut self, raw_layers: [[f32; 2]; 7], ctrl: &MorphControllers) -> [f32; 4] {
+    /// The mix stage of frame `f` of the block: faders, rotary bus, routing, shared reverb, volume
+    /// pedal and the Main master bus, on the racks' outputs.
+    pub(super) fn mix_frame(&mut self, f: usize, ctrl: &MorphControllers) -> [f32; 4] {
         let dest = self
             .output_routing
             .destinations(self.rotary_follow_source());
@@ -91,9 +96,8 @@ impl Stage4Engine {
         let mut rot_in = 0.0f32;
         let mut rot_used = false;
 
-        for (i, raw) in raw_layers.into_iter().enumerate() {
-            self.fx_chains[i].apply_morph(ctrl);
-            let [fx_l, fx_r] = self.fx_chains[i].process_frame_with_bpm(raw, self.master_clock.bpm);
+        for i in 0..7 {
+            let [fx_l, fx_r] = self.block.layers[i][f];
             let level = self.layer_levels[i].evaluate(ctrl);
             // organ layers follow the firmware level law `(v / 127)^2` when it is selected
             let level = match i {
@@ -107,7 +111,7 @@ impl Stage4Engine {
             // A rack that is bypassed (or fading, the 5 ms ramp) passes its input dry: only its wet
             // `share` takes the TO ROTARY route or feeds the shared reverb, the rest joins the mix
             // at once, so switching the power is a crossfade, not a switch.
-            let share = self.fx_chains[i].wet_share();
+            let share = self.block.wet_share[i][f];
             let skip = 1.0 - share;
             // TO ROTARY (Piano / Synth layers): the mono sum after the fader feeds the shared rotary.
             if i >= 2 && self.fx_chains[i].amp_cabinet == AmpCabinet::ToRotary {
