@@ -149,7 +149,7 @@ impl Core {
     #[inline]
     pub(super) fn finish_step(&mut self, pc: u32, kind: Kind, mut next: u32) -> u32 {
         if self.loops.last().is_some_and(|f| f.term.is_some()) {
-            next = self.arith_loop_step(pc, next);
+            next = self.arith_loop_step(pc, kind, next);
         } else if let Some(frame) = self.loops.last_mut() {
             if pc == frame.end && kind != Kind::T12a {
                 if frame.remaining > 1 {

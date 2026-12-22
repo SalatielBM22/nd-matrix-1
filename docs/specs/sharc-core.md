@@ -20,6 +20,7 @@ Run a routine of the FX, PNO, ORG, SY1SY2 or SMP image on test vectors and compa
 - Register file: `R0..R15` / `F0..F15` (PEx) and `S0..S15` (PEy, SIMD), 40-bit data with the float extension, `MRF/MRB/MSF/MSB` multiplier accumulators.
 - Data address generators: `I0..I15`, `M0..M15`, `L0..L15`, `B0..B15` (circular buffers, bit-reverse), pre-modify and post-modify addressing.
 - Sequencer: `PC`, PC stack, loop stack (`LCNTR`, `CURLCNTR`, `DO ... UNTIL LCE`), delayed branches, status stack, `MODE1`, `MODE2`, `ASTAT`, `STKY`, `USTAT1..4`, `IMASK`, `MMASK`, `IRPTL`.
+  - Arithmetic loops (`DO ... UNTIL cond`): a `JUMP` to the next instruction as the first or second to last body instruction ends the loop early when `cond` holds (VERIFIED on the simulator, rule in `core/arith_jump.rs`, [sharc-loops](../research/sharc-loops.md)). All engines run these loops through the interpreter's loop step.
 - Memory: four internal SRAM blocks as one byte array with short-word, normal-word (32-bit) and instruction-word (48-bit) views; the external delay-line window (`0x20xxxxxx` loader addresses, `0x0800_0000` data addresses) as a dense word array (`core/sdram.rs`).
 
 ## 4. Instruction scope (from the census)

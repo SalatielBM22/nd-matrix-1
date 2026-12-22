@@ -63,8 +63,21 @@ pub(super) fn perc_ring_index(key: i32) -> i32 {
 /// The roles (charge and decay affine maps, level, `0xB44EB` boost) are VERIFIED on the processor,
 /// see `percussion_fw_env.rs` and `b3_bass_fw/perc_env_oracle.rs` (D465).
 pub(super) fn perc_block(enabled: bool, fast: bool, soft: bool) -> Vec<(u32, u32)> {
+    let mut out = Vec::new();
+    for_each_perc_word(enabled, fast, soft, |word, value| out.push((word, value)));
+    out
+}
+
+/// [`perc_block`] without a heap: `write` gets every word (safe on the audio path).
+pub(super) fn for_each_perc_word(
+    enabled: bool,
+    fast: bool,
+    soft: bool,
+    mut write: impl FnMut(u32, u32),
+) {
     if !enabled {
-        return vec![(0xB44C0, 0x3F80_0000)];
+        write(0xB44C0, 0x3F80_0000);
+        return;
     }
     let level = match (fast, soft) {
         (false, false) => 0x3EB2_3278,
@@ -72,15 +85,22 @@ pub(super) fn perc_block(enabled: bool, fast: bool, soft: bool) -> Vec<(u32, u32
         (false, true) => 0x3DA4_52F0,
         (true, true) => 0x3DEE_4510,
     };
-    let mut out = vec![(0xB44B6, 0x3F7F_C654), (0xB44BA, 0x3A69_4800)];
-    if fast {
-        out.extend([(0xB44B8, 0x3F7F_FC10), (0xB44BC, 0xB866_8000)]);
+    let (pole, offset) = if fast {
+        (0x3F7F_FC10, 0xB866_8000)
     } else {
-        out.extend([(0xB44B8, 0x3F7F_FF58), (0xB44BC, 0xB7C0_0000)]);
+        (0x3F7F_FF58, 0xB7C0_0000)
+    };
+    for (word, value) in [
+        (0xB44B6, 0x3F7F_C654),
+        (0xB44BA, 0x3A69_4800),
+        (0xB44B8, pole),
+        (0xB44BC, offset),
+        (0xB44BE, level),
+        (0xB44C0, 0x3F33_3332),
+        (0xB44EB, if soft { 0x3F80_0000 } else { 0 }),
+    ] {
+        write(word, value);
     }
-    out.extend([(0xB44BE, level), (0xB44C0, 0x3F33_3332)]);
-    out.push((0xB44EB, if soft { 0x3F80_0000 } else { 0 }));
-    out
 }
 
 /// First and last key with a 3rd harmonic window word.
