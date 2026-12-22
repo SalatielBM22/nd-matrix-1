@@ -10,6 +10,7 @@ use super::fw_leslie_core::{Core, P, V};
 /// Condition flags `(AN, AZ)` of a result, per element.
 pub(super) type Flags = ([bool; 2], [bool; 2]);
 
+#[inline(always)]
 pub(super) fn lanes<F: Fp>(a: P<F>, b: P<F>, f: impl Fn(V<F>, V<F>) -> V<F>) -> P<F> {
     [f(a[0], b[0]), f(a[1], b[1])]
 }
@@ -61,12 +62,15 @@ pub(super) fn to_int_word(v: f64) -> u32 {
 }
 
 impl<F: Fp> Core<F> {
+    #[inline(always)]
     pub(super) fn fadd(&self, a: P<F>, b: P<F>) -> P<F> {
         lanes(a, b, |x, y| V::F(Self::f(x).add(Self::f(y))))
     }
+    #[inline(always)]
     pub(super) fn fsub(&self, a: P<F>, b: P<F>) -> P<F> {
         lanes(a, b, |x, y| V::F(Self::f(x).sub(Self::f(y))))
     }
+    #[inline(always)]
     pub(super) fn fmul(&self, a: P<F>, b: P<F>) -> P<F> {
         lanes(a, b, |x, y| V::F(Self::f(x).mul(Self::f(y))))
     }

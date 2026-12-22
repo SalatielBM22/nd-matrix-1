@@ -59,9 +59,11 @@ pub enum FwFilterType {
 impl FwFilterType {
     /// Stage for a panel filter model.
     ///
-    /// ASSUMED: `BandPass` and `HighPass` select `0x125913` and `0x125A50`, every other model the
-    /// low pass `0x12566E`. The firmware `kFltType` to stage selection was not observed
-    /// (`synth-stage-equations.md` section 9 item 5); the `0x1257B2` ladder-like stage is not ported.
+    /// VERIFIED: `kFltType` indexes the ARM stage table (identity, off = 6): 0 `0x1253BD` (Lp12),
+    /// 1 `0x12566E` (Lp24), 2 `0x12549D` (Ladder24), 3 `0x1257B2`, 4 `0x125913`, 5 `0x125A50`
+    /// (`synth-knob-words-recall.csv`, `synth-filter-type-link.csv`, tests `tests_knob_select.rs`).
+    /// This legacy map plays Ladder24 as Lp4 and raw 3 as Lp2; [`Self::from_model_stages`] and
+    /// `SynthLayer::fw_stage3` select the firmware stages for them.
     pub fn from_model(model: FilterModel) -> Self {
         match model {
             FilterModel::BandPass => Self::Bp4,

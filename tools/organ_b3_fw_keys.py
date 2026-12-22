@@ -21,6 +21,7 @@ from pathlib import Path
 
 FOOTAGES = 9
 PERC = 9
+PERC_THIRD = 10
 NL = chr(10)
 
 
@@ -56,11 +57,19 @@ def merge(runs: dict[int, list[tuple[int, int, int, str]]]) -> list[str]:
     return out
 
 
+def third_rows(rows: list[tuple[int, int, int, str]]) -> list[str]:
+    """Footage 10 table lines: the window 2 rows of a `--harmonic 1` run."""
+    return [f"{k},{PERC_THIRD},2,{i},{b}" for k, w, i, b in sorted(rows) if w == 2]
+
+
 def cmd_build(a: argparse.Namespace) -> int:
     runs = {}
     for path in a.runs:
         runs[footage_of(path.stem.rsplit("-", 1)[-1])] = read_state(path.read_text())
-    a.out.write_text("\n".join(merge(runs)) + "\n", encoding="utf-8", newline="\n")
+    lines = merge(runs)
+    if a.third:
+        lines += third_rows(read_state(a.third.read_text()))
+    a.out.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
     print(f"{sum(len(r) for r in runs.values())} rows -> {a.out}")
     return 0
 
@@ -114,6 +123,7 @@ def main(argv: list[str] | None = None) -> int:
     b = sub.add_parser("build")
     b.add_argument("out", type=Path)
     b.add_argument("runs", type=Path, nargs="+")
+    b.add_argument("--third", type=Path, help="state CSV of a `--harmonic 1` run (footage 10)")
     ln = sub.add_parser("lines")
     ln.add_argument("image")
     ln.add_argument("boot", type=Path)

@@ -43,6 +43,8 @@ pub fn copy_engine(dst: &mut FirmwareOptions, src: &FirmwareOptions, engine: Eng
             dst.b3_bass_processor = src.b3_bass_processor;
             dst.b3_bass_exact = src.b3_bass_exact;
             dst.b3_processor = src.b3_processor;
+            dst.b3_percussion_gain = src.b3_percussion_gain;
+            dst.b3_percussion_envelope = src.b3_percussion_envelope;
             dst.rotary_drive = src.rotary_drive;
             dst.organ_level = src.organ_level;
             dst.leslie_firmware = src.leslie_firmware;
@@ -107,6 +109,17 @@ mod tests {
     use super::*;
 
     const ENGINES: [Engine; 4] = [Engine::Organ, Engine::Piano, Engine::Synth, Engine::Fx];
+
+    #[test]
+    fn the_organ_copy_carries_the_percussion_switches() {
+        let mut src = classic();
+        src.b3_percussion_gain = Some(true);
+        src.b3_percussion_envelope = Some(true);
+        let mut dst = classic();
+        copy_engine(&mut dst, &src, Engine::Organ);
+        assert_eq!(dst.b3_percussion_gain, Some(true));
+        assert_eq!(dst.b3_percussion_envelope, Some(true));
+    }
 
     #[test]
     fn engine_presets_compose_to_the_whole_presets() {

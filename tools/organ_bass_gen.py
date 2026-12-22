@@ -92,11 +92,14 @@ def cmd_capture(a: argparse.Namespace) -> int:  # pragma: no cover - needs the A
     import arm_model_paths as mp
     import arm_steady as ast
     import organ_b3_pass as ob
+    from organ_bass_state import set_harmonic
 
     emu, _ = aec.settled_emulator(a.code, a.sram, a.cache)
     mp.ensure_scratch(emu)
     store = next(s for s in aec.first_store_per_layer(aec.find_stores(emu)) if s.kind == "organ")
     mp.install_model(emu, store, 5)
+    if a.harmonic:
+        set_harmonic(emu, store)
     rec = emu.read32(ob.RECORD_TABLE)
     for k, v in enumerate(int(c) for c in a.drawbars):
         emu.write32(rec + ob.DRAWBAR_WORDS + 4 * k, v)
@@ -141,6 +144,7 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--drawbars", default="888888888")
     c.add_argument("--first", type=int, default=24)
     c.add_argument("--last", type=int, default=108)
+    c.add_argument("--harmonic", type=int, choices=(0, 1), default=0, help="1: percussion 3rd")
     c.add_argument("--cache", type=Path)
     v = sub.add_parser("verify")
     v.add_argument("csv", type=Path)

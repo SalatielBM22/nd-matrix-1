@@ -23,9 +23,9 @@ impl LayerFxChain {
         }
     }
 
-    /// Allocates both firmware reverbs once (about 6 MB per chain, mostly the multi-tap page
-    /// table), so the first block and a type change only re-initialise them in place (D480,
-    /// called by [`LayerFxChain::reserve_firmware_stages`]). Output is unchanged
+    /// Allocates both firmware reverbs once (the multi-tap page tables, about 23 MB, are one
+    /// per process), so the first block and a type change only re-initialise them in place
+    /// (D480, called by [`LayerFxChain::reserve_firmware_stages`]). Output is unchanged
     /// (`reserved_reverbs_render_like_lazy_ones`).
     pub(super) fn reserve_firmware_reverbs(&mut self) {
         if self.fw_reverb.is_none() {

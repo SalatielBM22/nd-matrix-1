@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import ast
 import csv
+import re
 import sys
 from pathlib import Path
 
@@ -73,9 +74,29 @@ class _CallRewrite(ast.NodeTransformer):
         return node
 
 
+def local_registers(lines: list[str]) -> list[str]:
+    """Keep the 16 data registers in a local `rg` for the whole routine.
+
+    Held in the struct, the compiler reloads them around every memory store, which it cannot prove
+    apart from them. The call of the core sees the struct, so `rg` is written back around it.
+    No operation reads the struct's registers: every one takes its operands as values.
+    """
+    out = ["let mut rg = m.rg;"]
+    for ln in lines:
+        ln = re.sub(r"\bm\.r\((\d+)\)", r"rg[\1]", ln).replace("m.rg[", "rg[")
+        if "m.rvbm_core();" in ln:
+            pad = ln[: len(ln) - len(ln.lstrip())]
+            out += [f"{pad}m.rg = rg;", ln, f"{pad}rg = m.rg;"]
+        else:
+            out.append(ln)
+    out.append("m.rg = rg;")
+    return out
+
+
 def routine_file(name: str, body: list[ast.stmt], what: str, fn: str, doc: str) -> str:
     body = [_CallRewrite().visit(st) for st in body]
     lines = [ln.replace("m.callee();", "m.rvbm_core();") for ln in lrg.Emit().body(body)]
+    lines = local_registers(lines)
     uses_v = any("V::" in ln for ln in lines)
     head = header(what)
     if not uses_v:
