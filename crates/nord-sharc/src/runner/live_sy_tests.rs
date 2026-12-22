@@ -8,7 +8,7 @@ use crate::core::Core;
 
 /// A core whose vectors are all `RTI` at once (IVT at short word `0x120000`, 12 parcels
 /// per vector), so a vector run only counts the interrupt.
-fn core_with_rti_vectors() -> Core {
+pub(crate) fn core_with_rti_vectors() -> Core {
     let mut image = vec![0u8; 0x24_0000 + 2 * 12 * 20];
     for v in 0..20usize {
         let at = 0x24_0000 + 2 * 12 * v;

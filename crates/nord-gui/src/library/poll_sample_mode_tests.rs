@@ -112,6 +112,42 @@ fn a_program_loaded_after_a_pick_wins_in_the_modern_view() {
     assert_eq!(modern.synth_view[0].osc_mode, SynthOscMode::Analog);
 }
 
+fn levels(panel: &Stage4PanelState) -> [f32; 3] {
+    [
+        panel.synth_a_level,
+        panel.synth_b_level,
+        panel.synth_c_level,
+    ]
+}
+
+#[test]
+fn a_pick_raises_a_layer_only_from_zero_and_program_loads_never() {
+    for layer in 0..3 {
+        for (before, from_program, after) in
+            [(0.0, false, 0.8), (0.02, false, 0.02), (0.0, true, 0.0)]
+        {
+            let mut lib = BackupLibraryState::new();
+            let mut panel = Stage4PanelState {
+                synth_a_level: before,
+                synth_b_level: before,
+                synth_c_level: before,
+                ..Default::default()
+            };
+            let cmds = pick(&mut lib, &mut panel, layer, from_program);
+            assert_eq!(levels(&panel)[layer], after, "layer {layer}, from {before}");
+            let sent = cmds.iter().any(|c| {
+                matches!(
+                    c,
+                    AudioCommand::SetSynthLevel(_)
+                        | AudioCommand::SetSynthBLevel(_)
+                        | AudioCommand::SetSynthCLevel(_)
+                )
+            });
+            assert_eq!(sent, before != after);
+        }
+    }
+}
+
 #[test]
 fn a_synth_preset_loaded_after_a_pick_wins_in_the_modern_view() {
     use nord_core::cbin::{SectionPreset, SynthPresetDecoded};
@@ -127,23 +163,4 @@ fn a_synth_preset_loaded_after_a_pick_wins_in_the_modern_view() {
         modern.synth_view.map(|v| v.osc_mode),
         [SynthOscMode::Analog; 2]
     );
-}
-
-#[test]
-fn with_the_switch_off_a_b_or_c_pick_leaves_engine_and_views_alone() {
-    for layer in [1, 2] {
-        let mut lib = BackupLibraryState::new();
-        lib.switch_bc_mode_on_pick = false;
-        let mut panel = Stage4PanelState::default();
-        let mut modern = ModernUiState::new(false);
-        let cmds = pick(&mut lib, &mut panel, layer, false);
-        assert!(!cmds.iter().any(|c| matches!(c, AudioCommand::Synth(_))));
-        assert_eq!(engine_modes(cmds), [SynthOscMode::Analog; 3]);
-        modern.sync_program(&mut panel);
-        assert_eq!(modern.synth_view[layer - 1].osc_mode, SynthOscMode::Analog);
-        assert_eq!(
-            panel.synth_ui.layers[layer].osc_mode(),
-            SynthOscMode::Analog
-        );
-    }
 }

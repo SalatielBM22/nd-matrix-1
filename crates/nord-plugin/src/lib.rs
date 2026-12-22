@@ -57,6 +57,8 @@ pub mod shared_sounds;
 pub mod spare_engine;
 pub mod state;
 pub mod synth_gate_params;
+#[cfg(test)]
+mod synth_layer_mode_tests;
 pub mod synth_mod_params;
 pub mod synth_params;
 pub mod synth_pattern_params;

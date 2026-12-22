@@ -9,6 +9,16 @@ use nord_core::organ::{OrganModel, RotarySpeed};
 use nord_core::piano::{PianoCategory, PianoTimbre, VelocityTouch};
 use nord_core::synth::SynthOscMode;
 
+/// Engine mode of a `synth_osc_mode` value.
+pub(crate) fn osc_mode(v: i32) -> SynthOscMode {
+    match v {
+        1 => SynthOscMode::Wavetable,
+        2 => SynthOscMode::Fm,
+        3 => SynthOscMode::Sample,
+        _ => SynthOscMode::Analog,
+    }
+}
+
 impl Stage4Params {
     fn set_mask_bit(mask: &mut u8, layer: LayerId, active: bool) {
         let bit = 1 << (layer as u8);
@@ -205,14 +215,34 @@ impl Stage4Params {
         engine.piano_b.pedal_noise_enabled = self.piano_pedal_noise.value();
     }
 
-    /// The shared synth oscillator mode, filter and envelope (all three layers).
+    /// Oscillator modes. Synth A takes `synth_osc_mode` with the Synth group. B and C take their
+    /// own parameter with their own group, or follow the shared one (`0`) with the Synth group.
+    /// Atomic loads only.
+    pub(crate) fn sync_synth_layer_modes(
+        &self,
+        engine: &mut Stage4Engine,
+        shared_runs: bool,
+        b_runs: bool,
+        c_runs: bool,
+    ) {
+        let shared = osc_mode(self.synth_osc_mode.value());
+        if shared_runs {
+            engine.synth_a.osc_mode = shared;
+        }
+        for (own, runs, layer) in [
+            (&self.synth_b_osc_mode, b_runs, &mut engine.synth_b),
+            (&self.synth_c_osc_mode, c_runs, &mut engine.synth_c),
+        ] {
+            match own.value() {
+                0 if shared_runs => layer.osc_mode = shared,
+                v if v > 0 && runs => layer.osc_mode = osc_mode(v - 1),
+                _ => {}
+            }
+        }
+    }
+
+    /// The shared synth filter and envelope (all three layers).
     pub(crate) fn sync_synth(&self, engine: &mut Stage4Engine) {
-        let osc_m = match self.synth_osc_mode.value() {
-            1 => SynthOscMode::Wavetable,
-            2 => SynthOscMode::Fm,
-            3 => SynthOscMode::Sample,
-            _ => SynthOscMode::Analog,
-        };
         let cutoff = self.synth_filter_cutoff.value();
         let resonance = self.synth_filter_resonance.value();
         let drive = self.synth_filter_drive.value();
@@ -225,7 +255,6 @@ impl Stage4Params {
             &mut engine.synth_b,
             &mut engine.synth_c,
         ] {
-            s.osc_mode = osc_m;
             s.cutoff_hz = cutoff;
             s.resonance = resonance;
             s.filter_drive = drive;
