@@ -146,6 +146,12 @@ pub struct FirmwareFx {
     /// line, left to right at unity, right to left at the feedback). Not in `FX_PORT_NAMES`, not
     /// in `ALL`.
     pub delay_ping_pong: bool,
+    /// Opt-in: a layer on amp type 7 `To Rotary` skips the engine tube drive. The firmware type
+    /// switch installs no drive stage words for type 7 (VERIFIED, D148 / D195, `fw_amp_types`:
+    /// `type_for(ToRotary) == None`); the engine drive adds +9.2 dB at drive 0.5 (D356). Whether
+    /// the hardware drive knob does anything under type 7 is unconfirmed (ASSUMED). Not in
+    /// `FX_PORT_NAMES`, not in `ALL`.
+    pub to_rotary_no_drive: bool,
 }
 
 impl Default for FirmwareFx {
@@ -200,6 +206,7 @@ impl FirmwareFx {
         chorus_ext40: false,
         delay_fb_filter: false,
         delay_ping_pong: false,
+        to_rotary_no_drive: false,
     };
 
     /// Every firmware port except the two reverb ports: delay laws and time, compressor, Mod 1,
@@ -238,6 +245,7 @@ impl FirmwareFx {
         chorus_ext40: false,
         delay_fb_filter: false,
         delay_ping_pong: false,
+        to_rotary_no_drive: false,
     };
 }
 

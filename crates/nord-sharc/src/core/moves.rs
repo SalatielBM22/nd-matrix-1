@@ -5,6 +5,25 @@ use super::exec::Decoded;
 use super::{Core, Fault};
 use crate::visa::Kind;
 
+/// The PEy complement of a system register: USTAT1/2, USTAT3/4, ASTATx/y and STKYx/y.
+pub(super) fn sreg_complement(code: u8) -> Option<u8> {
+    matches!(code, 0x70 | 0x71 | 0x76..=0x79 | 0x7E | 0x7F).then_some(code ^ 1)
+}
+
+/// The second register an immediate load of `code` writes in SIMD mode.
+///
+/// VERIFIED: data registers both ways and ASTATx/STKYx into their y register (census diff); the
+/// USTAT pairs both ways (ADSP-21571 simulator, `docs/research/sharc-fx-sim-diff.md`). ASSUMED:
+/// ASTATy and STKYy do not load their x register (not measured).
+pub(super) fn simd_load_twin(code: u8) -> Option<u8> {
+    match code {
+        0..=15 => Some(0x50 | code),
+        0x50..=0x5F => Some(code & 15),
+        0x70 | 0x71 | 0x76 | 0x78 | 0x7E | 0x7F => sreg_complement(code),
+        _ => None,
+    }
+}
+
 impl Core {
     /// The values a store of `ureg` writes (PEx, and PEy for a data register), read before the
     /// instruction's compute runs: all halves of one instruction read the old registers.
@@ -128,16 +147,19 @@ impl Core {
         Ok(())
     }
 
+    /// `Ureg = immediate`, with the SIMD write of [`simd_load_twin`].
+    pub(super) fn load_imm_ureg(&mut self, code: u8, value: u32) {
+        self.write_ureg(code, value);
+        if let (true, Some(twin)) = (self.simd(), simd_load_twin(code)) {
+            self.write_ureg(twin, value);
+        }
+    }
+
     /// Executes a pre-decoded move instruction (`MoveOp`), falling back to `exec_move` for `Other`.
     pub(super) fn exec_move_op(&mut self, d: &Decoded, op: MoveOp) -> Result<(), Fault> {
         match op {
             MoveOp::LoadImm { ureg, value } => {
-                self.write_ureg(ureg, value);
-                if self.simd() && (ureg < 16 || ureg >> 4 == 5) {
-                    self.write_ureg(if ureg < 16 { 0x50 | ureg } else { ureg & 15 }, value);
-                } else if self.simd() && (ureg == 0x76 || ureg == 0x78) {
-                    self.write_ureg(ureg + 1, value);
-                }
+                self.load_imm_ureg(ureg, value);
                 Ok(())
             }
             MoveOp::DirectMem { addr, ureg, write } => self.mem_transfer(d, addr, ureg, write),

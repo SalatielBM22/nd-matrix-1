@@ -1,7 +1,10 @@
 """Single-slot probe for the firmware instruction census diff (see ../sharc-census-diff.md).
 
-usage: python gen_census_probe.py <outdir> [--plus]   -> <outdir>/cens.asm, cens.c, cens.json
-(--plus: ADSP-2157x build, C symbol `probe.`, restart loop for the cycle-accurate simulator)
+usage: python gen_census_probe.py <outdir> [--plus] [--data-section NAME]  -> <outdir>/cens.asm, cens.c, cens.json
+(--plus: ADSP-2157x build, C symbol `probe.`, restart loop for the cycle-accurate simulator;
+--data-section: linker section of the probe's tables, default `seg_dmda` (L1 block 0, whose words alias
+firmware short-word code). `seg_l1_block1` keeps them clear for `fx_sim_diff.py`; the 21571
+simulator does not read the tables from L2, checked 2026-12-21)
 
 The probe loads a complete core state from the DM table `_st` (R, S, I, M, L, B, MODE1, ASTAT x/y,
 STKY x/y, MR), runs ONE patchable instruction slot (`_slot`, 3 parcels + 3 nops), then dumps the
@@ -19,12 +22,14 @@ SYS = ['mode1', 'astat', 'astaty', 'stky', 'stkyy', 'mr0f', 'mr1f', 'mr2f', 'mr0
 N_STATE = sum(n for _, n in REGS) + len(SYS)
 
 
-def main(outdir, plus=False):
+def main(outdir, plus=False, data_section='seg_dmda'):
     names = []
     for p, n in REGS:
         names += ['%s%d' % (p, k) for k in range(n)]
     names += SYS
-    asm = ['/* census-diff probe */', '#include <asm_sprt.h>', '.section/dm seg_dmda;', '.global _st;', '.global _res;',
+    asm = ['/* census-diff probe */', '#include <asm_sprt.h>', '.section/dm %s;' % data_section] + (
+           # block 1 starts at NW 0xB0000: start above the words the FX scenarios use there
+           ['.var _pad[0x6B00];'] if data_section != 'seg_dmda' else []) + ['.global _st;', '.global _res;',
            '.global _scr;', '.global _done;', '.var _done;', '.var _st[%d];' % N_STATE, '.var _res[%d];' % N_STATE, '.var _scr[512];',
            '.section/pm seg_pmco;', '.global %s;' % ('probe.' if plus else '_probe'), '.global _slot;', '.global _probe_exit;',
            ('probe.:' if plus else '_probe:'), '    leaf_entry;', '_restart:', '    bit clr mode1 0x200000;', '    nop;', '    nop;']
@@ -77,4 +82,5 @@ def main(outdir, plus=False):
 
 
 if __name__ == '__main__':
-    main(sys.argv[1], '--plus' in sys.argv[2:])
+    rest = sys.argv[2:]
+    main(sys.argv[1], '--plus' in rest, rest[rest.index('--data-section') + 1] if '--data-section' in rest else 'seg_dmda')
