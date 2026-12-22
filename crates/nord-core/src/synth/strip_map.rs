@@ -18,8 +18,9 @@
 //! passes), the panel's 0.5 ms floor and 45 s ceiling. The displayed decay time is the time to fall
 //! 40 dB at the first knob of a plateau (`tau = display / ln 100`); [`DECAY_TAU_FRACTION`] keeps
 //! the clip-fitted 0.18 for layers without stored knobs.
-//! What stays ASSUMED is the rest of the mapping: the ARM word of a displayed cutoff (section 6 of
-//! the same note) and that the panel value of a layer without stored knobs is the display.
+//! What stays ASSUMED is the rest of the mapping: the default cutoff word (the firmware's own knob
+//! word is opt-in, `fw_knob_words.rs`, D490) and that the panel value of a layer without stored
+//! knobs is the display.
 
 use super::{
     fw_cutoff_cycles_per_sample, fw_strip_cutoff_r, RateTables, FW_CUTOFF_CLIP, LEGACY_TABLES,
