@@ -16,7 +16,7 @@
 //!
 //! * Latency: `LATENCY_FRAMES` host frames of the two kernels (about 0.8 ms at 48 kHz) plus the
 //!   stage's own latency (4 frames at `F` for the Amp stage). The first outputs are silence.
-//! * Real time: the kernel tables are built in [`RateMatch::new`] and shared (`Arc`); the
+//! * Real time: the kernel tables are built by the first [`RateMatch::new`] of a rate and shared (`Arc`, D478); the
 //!   per-frame path touches fixed rings only, no allocation, lock or I/O.
 //! * Limits: the host rate must lie in about 44.1 to 169 kHz (`2 * hd <= RING` is asserted in
 //!   [`RateMatch::new`]; below the frame rate the up kernel is cut above the host Nyquist and
@@ -29,6 +29,7 @@
 use std::sync::Arc;
 
 use crate::organ::FIRMWARE_FRAME_RATE_HZ;
+use crate::per_rate::PerRate;
 
 /// Zero crossings per side of the (low-pass) kernels, measured in stage frames.
 const ZC: usize = 16;
@@ -102,6 +103,12 @@ impl Tables {
     }
 }
 
+/// The tables of host rate `fs`, shared by every [`RateMatch`] of that rate (D478).
+fn shared_tables(fs: f64) -> Arc<Tables> {
+    static TABLES: PerRate<Tables> = PerRate::new();
+    TABLES.get(fs.to_bits(), || Tables::new(fs))
+}
+
 /// Runs a per-frame stage at the firmware frame rate inside a host-rate chain.
 #[derive(Debug, Clone)]
 pub struct RateMatch {
@@ -136,10 +143,10 @@ impl RateMatch {
         fs >= 44_000.0 && 2 * hd <= RING
     }
 
-    /// Builds the tables for host rate `fs` (allocates; call outside the audio thread).
+    /// A converter for host rate `fs` (allocates; call outside the audio thread).
     pub fn new(fs: f32) -> Self {
         Self {
-            t: Arc::new(Tables::new(f64::from(fs))),
+            t: shared_tables(f64::from(fs)),
             xin: [[0.0; 2]; RING],
             yout: [[0.0; 2]; RING],
             n_in: 0,
@@ -219,6 +226,15 @@ impl RateMatch {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn converters_of_one_rate_share_their_tables() {
+        let (a, b) = (RateMatch::new(48_000.0), RateMatch::new(48_000.0));
+        assert!(Arc::ptr_eq(&a.t, &b.t));
+        assert!(!Arc::ptr_eq(&a.t, &RateMatch::new(96_000.0).t));
+        let fresh = Tables::new(48_000.0);
+        assert_eq!((&a.t.down, &a.t.up), (&fresh.down, &fresh.up));
+    }
 
     /// Amplitude of a steady sine of `hz` through the matcher at `fs` with the per-frame stage.
     fn sine_gain(fs: f32, hz: f32, mut stage: impl FnMut([f32; 2]) -> [f32; 2]) -> f64 {
