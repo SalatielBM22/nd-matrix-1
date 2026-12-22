@@ -441,6 +441,9 @@ pub struct LayerFxChain {
     /// synth units; a call processes exactly `2 x count` frames, `docs/research/fx-mod1-call-count.md`).
     /// 2 here; the engine sets 4 on the synth chains. Used only with `firmware_fx.mod1_unit_calls`.
     pub mod1_unit_frames: usize,
+    /// This chain belongs to an organ layer, whose unit differs from the synth and piano ones (it
+    /// keeps a drive stage under amp type 7, `clean_drive_active`). Set by the engine, never copied.
+    pub(crate) organ_unit: bool,
     /// The firmware chorus (`firmware_fx.mod2`), boxed: the ring is 4 KB.
     fw_mod2: Option<Box<fw_mod2::FwMod2Stage>>,
     fw_vibe: Option<Box<fw_vibe_stage::FwVibeStage>>,
@@ -622,6 +625,7 @@ impl LayerFxChain {
             fw_mod1_rest: None,
             mod1_rest_frames: 2,
             mod1_unit_frames: 2,
+            organ_unit: false,
             fw_mod2: None,
             fw_vibe: None,
             fw_law: None,
