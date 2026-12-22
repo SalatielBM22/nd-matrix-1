@@ -6,7 +6,7 @@ Specifies the 2-layer (`Organ A`, `Organ B`) physical modeling Organ Engine and 
 
 Implemented in [`crates/nord-core/src/organ/`](../../crates/nord-core/src/organ/):
 
-The lookup tables that depend on no setting (B3 wheel tables, tonewheel x table, Vox step table) are built once per process by the first constructor and shared read-only by every layer and engine ([D477](../DECISIONS.md#d477-organ-lookup-tables-are-built-once-per-process-and-shared)).
+The lookup tables that depend on no setting (B3 wheel tables, tonewheel x table, Vox step table) are built once per process by the first constructor and shared read-only by every layer and engine ([D477](../decisions/D477-organ-lookup-tables-are-built-once-per-process-and-shared.md)).
 
 | Module | Content |
 |---|---|
@@ -254,7 +254,7 @@ output   T = sum_k w_k Y_k;  3 sections (DC blocker, two low-passes);  y = out_3
 
 Not applied on this source: percussion, the Vox "Tone" morph of `render_frame` step 3, crosstalk and pickup tables. Drawbars 1 to 7 set the footage levels (`vox_keys::levels_from_drawbars`), drawbar 9 the tone word below. The key click and the rotary speaker are unchanged.
 
-**Vibrato type (D506).** A program stores one vibrato type per model family: organ bits 130 (B3, 3 bits), 133 (Vox, 2 bits, V1..V3) and 135 (Farfisa, 2 bits), the edits `0x168..0x16A` after recall ([organ-vibrato-types](../research/organ-vibrato-types.md), VERIFIED). The default takes the depth from the B3 type (`V`/`C` 1..3 give Vox depths 1..3). Opt-in `--vox-vibrato-program on` (`Stage4Engine::set_vox_vibrato_from_program`) takes the Vox type for a Vox layer. The Farfisa type is decoded and not used.
+**Vibrato type (D1089).** A program stores one vibrato type per model family: organ bits 130 (B3, 3 bits), 133 (Vox, 2 bits, V1..V3) and 135 (Farfisa, 2 bits), the edits `0x168..0x16A` after recall ([organ-vibrato-types](../research/organ-vibrato-types.md), VERIFIED). The default takes the depth from the B3 type (`V`/`C` 1..3 give Vox depths 1..3). Opt-in `--vox-vibrato-program on` (`Stage4Engine::set_vox_vibrato_from_program`) takes the Vox type for a Vox layer. The Farfisa type is decoded and not used.
 
 Comparison with the oracle chord (C4 E4 G4, weight 1 on oscillators 36, 40, 43, `pno-pass-install-vox.script` + `pno-pass-vox-weights-c4e4g4.script`, 20,000 passes; Rust `organ_ref --mode vox --vibrato N --rate 43402.34375` (`--rate 43156.4` was used before the frame rate was settled; the table below was not re-run); `python tools/organ_vox_compare.py ORACLE.npy RUST.csv`, partial amplitudes with a Hann window at the exact 12-TET frequencies, skip 4,000 frames, 32,768 analysed; table of the last run in [organ-post-stage](../research/organ-post-stage.md) section 8):
 
@@ -421,6 +421,8 @@ With `--firmware-swell-law` the organ gain is the ARM word `520 v^2 / 2^23`; B3 
 ## 4. Model 122 Vintage Rotary Speaker Simulation
 
 Firmware strings confirm the dedicated `LeslieHorn` and `Rotary Mic Distance` parameters inside `DSPO`.
+
+**Cabinet colour (D1082, [organ-rotary-cabinet](../research/organ-rotary-cabinet.md)):** `--rotary-cabinet on` adds a high shelf (600 Hz, +12 dB) and a 4-pole low-pass (5 kHz) after the native rotary; EMPIRICAL fit to the D356 band levels, default off.
 
 **FIR0 tail (D306, [b3-leslie-fir-tail](../research/b3-leslie-fir-tail.md)):** `--leslie firmware` can add the 370 taps of the hardware cabinet convolution that the SHARC+ FIR0 computes (`NS4_LESLIE_TAIL=<file>` made by `tools/fx_leslie_tail.py`; the coefficients are firmware-derived and not tracked). EMPIRICAL over 16 B3 programs: level against LLE `pno1` -13.23 to -9.10 dB, 2-8 kHz share +8.44 to +5.18 dB. Opt-in; unset leaves renders unchanged.
 

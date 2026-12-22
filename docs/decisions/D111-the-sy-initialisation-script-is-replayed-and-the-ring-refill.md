@@ -1,0 +1,9 @@
+### D111. The SY initialisation script is replayed and the ring refill modelled; still no writer of the pitch entry; `--sample-pitch fw` stays opt-in
+
+- **Status:** accepted 2026-11-15
+- **Decided by:** Yuri Olive (follow-up task from the parent session; evidence [sy-pitch-entry-writer](../research/sy-pitch-entry-writer.md) section 7)
+- **Context:** D105 blocked the SHARC ISR sweep on the unmodelled ring refill and named the replay of the ARM initialisation script as the next step.
+- **Decision:** (1) The SY part of the script (`0xC0503740 .. 0xC05038B0`, 53 words) is replayed from the firmware by `tools/ns4_arm_init_script.py`; it supplies the unpacker pointer table `DM(0x95C7B ..)` and the scan pointer, and no record covers the pitch table. (2) The refill is modelled by `sharc-ref refill VOICE` (a valid synthetic block header in the 128-word staging buffer `DM(rec + 0x2F)`, ASSUMED), so 400 audio ISRs run through the scheduler and the unpacker without the `rec+0x10` poke. (3) Under `--watch 0x93500:0xA0`: vectors 0 to 31, the opcode handlers 1 to 15 (bodies run directly; the core does not take the call at the loop end `0x1C064B`) and 545 ARM messages (six note-ons, 3000 idle ticks) write nothing into the table. (4) `--sample-pitch fw` stays opt-in; no engine change, no golden or `render_hash` moves.
+- **Why:** D22 needs a written value verified end to end; none exists to port. The remaining unmodelled path is the real SDRAM sample stream through the external-port DMA.
+- **Alternatives:** Poke a table value (rejected, restates the model); model the real packed format first (deferred: the sweep does not need it).
+- **Impact:** New tool, `sharc-ref` commands `refill` / `dump` / `regs`, two committed scenarios, research section 7, OQ22, TD-08, ROADMAP, audio-remaining row 2; no render change.

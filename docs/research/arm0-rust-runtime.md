@@ -224,7 +224,7 @@ Idle-loop specialisation beyond WFI has nothing to act on: the heavy stretch is 
 
 ## Implications
 
-* A native interpreter with a predecode cache is enough for the mean and for key events; decision [D245](../DECISIONS.md), update [D250](../DECISIONS.md).
+* A native interpreter with a predecode cache is enough for the mean and for key events; decision [D245](../decisions/D245-arm0-runs-in-a-native-rust-armv5te-core-cratesnord-arm-not.md), update [D250](../decisions/D250-arm0-interpreter-gets-a-predecode-cache-with-page.md).
 * Idle skipping needs no firmware knowledge; it is exact on the 6 benchmark phases at four tick budgets (state and message content), not proven in general.
 * A decoupled ARM0 thread absorbs the heavy stretch in a queue of 25 to 69 ticks (derived from the instruction series), at the price of a lead: live MIDI is applied up to that many ms late while the queue is full (25 to 69 ms), and 0 to 2 underruns per 1,900 ticks remain at start-up. A lockstep design inside the 1 ms audio callback would still miss 0.2 to 0.5 % of ticks by up to 0.5 ms.
 

@@ -1,0 +1,7 @@
+### D346. OQ20: the +13 dB is not a firmware stage that the LLE runs; the piano level stays at the D331 calibration until a calibrated recording exists
+- **Status:** accepted (renumber on merge). **Decided by:** Claude, per D22 and D331, on the OQ20 task (the stage of about 13 dB between the SMP gain words and the DAC).
+- **Context:** [piano-level-decomposition](../research/piano-level-decomposition.md) left a +13 dB stage open between the SMP gain words and the recording; [piano-oq20-lle-gap](../research/piano-oq20-lle-gap.md) runs the real chain in the LLE.
+- **Decision:** no stage is added and no default moves. The LLE (unmodified ARM, SMP and FX images, SMP bus tap stand-in) puts `Astoria Grand` note 60 velocity 100 at 10.8 dB under the native default and 8.3 dB over `--piano-slew-fw` at the host (SMP lane 7.4 under, 11.7 over), so the 13 dB is a difference of references (clip gain, velocity scale, harness), not a stage of the executed code. The measurements that decide it (M1 USB capture at four velocities, M2 LLE at four velocities, M3 LLE without the tap) are written in the note.
+- **Why:** a +13 dB constant would fit the clip gain, not a firmware word (D22); the default is calibrated to six clips within 3.4 dB (D331).
+- **Alternatives:** scale `--piano-slew-fw` by +13.2 dB (rejected: ASSUMED gain, fails the guard on mean score); flip the chain (rejected: D331 guard).
+- **Impact:** docs only for the piano ([OPEN-QUESTIONS](../OPEN-QUESTIONS.md) OQ20 update); no render changes.

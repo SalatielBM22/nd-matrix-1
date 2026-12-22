@@ -36,7 +36,7 @@ python tools/arm_vibrato_types.py target/fw_unpacked/bank0_CODE.bin target/fw_un
 
 ## Implications
 
-- A Vox program with vibrato on took its depth from the B3 setting. `--vox-vibrato-program on` uses the stored Vox type; the default is unchanged (D506).
+- A Vox program with vibrato on took its depth from the B3 setting. `--vox-vibrato-program on` uses the stored Vox type; the default is unchanged (D1089).
 
 ## Follow-ups
 

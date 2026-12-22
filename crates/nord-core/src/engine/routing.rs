@@ -22,7 +22,7 @@ use crate::cbin::kb_zone;
 use crate::morph::SplitPoint;
 
 /// Layer routing mode (`ns4 render-patch --firmware-routing`). `Off` keeps the legacy behaviour
-/// and the golden `render_hash` ([D22](../../../../docs/DECISIONS.md)).
+/// and the golden `render_hash` ([D22](../../../../docs/decisions/D022-opt-in-firmware-paths-in-nord-core-defaults-change-only-when.md)).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum FirmwareRouting {
     /// Legacy: default-mask fallbacks, all layers accept all keys unless the router masks say otherwise.

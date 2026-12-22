@@ -1,0 +1,9 @@
+### D298. The FFS block layer is one format with two geometries, the SMP has its own read service and checksum go word, and mount images are built from synthetic bytes
+
+- **Status:** accepted 2026-12-07
+- **Decided by:** Claude (agent), on the parent session's task (decode the FFS format and build a mountable image)
+- **Context:** [golden-audio](../research/golden-audio.md) s21 and s23 left the FFS format undecoded, and PRs 862 and 864 mounted SY files only, from a vendor `.nsmp4` laid out by test code. The SMP, whose piano library sits behind the same block layer, mounted one block files by accident and re-classed longer ones.
+- **Decision:** (1) `crates/nord-lle/src/ffs_image.rs` builds mountable images at run time (`Geometry` SY and SMP, `header`, `lay_out`, `synthetic_file`) and locates the FFS entry points by code signature, failing loudly on another OS version. (2) `crates/nord-arm/src/machine/flash_service.rs` holds the per-chip mailbox of the DSP flash read service and checksum go word: SY unchanged, SMP `DM(0xB637B)` address, `DM(0xB637C)` count, staging `DM(0x96000..)`, no claim word, go word `DM(0x9409F)`; `DspReturn` serves and clears accordingly. (3) Tests use synthetic bytes; real files stay a local oracle only.
+- **Why:** The SMP listing shows the handler at `0x9BEE` and the job at `0x9D96`; with the mailbox modelled a two block SMP file mounts (no re-class, lookup 0) and the firmware's own library code then reads it at boot. See [ffs-mount](../research/ffs-mount.md).
+- **Alternatives:** Keep per-test layout helpers (rejected: duplicated, SY only); model the checksum job result (not needed: the mount accepts an unmodelled job).
+- **Impact:** new opt-in code only (a flash device is attached by tests and tools); no default, golden or pin changes. Follow-up s4 of the note: the piano list entry (name ends in `.npno`) and the firmware select after +3 PIANO SELECT detents; pairs and the held note stay open (OQ49).

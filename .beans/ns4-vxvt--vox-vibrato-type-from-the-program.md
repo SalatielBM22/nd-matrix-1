@@ -23,4 +23,4 @@ The native core matches the firmware.
 Farfisa type order and depths; changing the default.
 
 ## Summary of Changes
-D506, `engine/vox_vibrato.rs`, `cbin/organ_vibrato_types.rs`, `docs/research/organ-vibrato-types.md`.
+D1089, `engine/vox_vibrato.rs`, `cbin/organ_vibrato_types.rs`, `docs/research/organ-vibrato-types.md`.
