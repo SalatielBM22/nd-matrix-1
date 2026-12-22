@@ -39,6 +39,21 @@ fn b3_swell_word_scales_the_keyed_part_over_a_fixed_bleed() {
     let Some(image) = real_image() else { return };
     let (zero, one) = (render(&image, 0.0), render(&image, 1.0));
     assert!(tail_rms(&zero) > 0.0, "the bleed is missing");
+    // The law at all 128 pedal values against the two end renders, superposed. The superposition
+    // itself is checked against real renders at five values below.
+    let mut worst = 0.0f64;
+    for v in 0..=127u8 {
+        let w = swell_word(v);
+        let mix: Vec<f32> = zero
+            .iter()
+            .zip(&one)
+            .map(|(z, f)| z + w * (f - z))
+            .collect();
+        let measured = tail_rms(&mix) / tail_rms(&one);
+        let law = f64::from(b3_swell_gain(w));
+        worst = worst.max((20.0 * (law / measured).log10()).abs());
+    }
+    assert!(worst < 0.001, "max error {worst} dB");
     for v in [8u8, 32, 64, 96, 112] {
         let w = swell_word(v);
         let out = render(&image, w);

@@ -16,7 +16,7 @@ Only unanswered questions are listed. Answers move to [DECISIONS](DECISIONS.md) 
 
 | # | Question | Notes |
 |---|---|---|
-| **OQ88** (renumber on merge) | What reads the `CC11` words (Wah PED), which Aux KB curve does each "Keyboard Curve" choice pick, what are the Program Levels limits, and how large is the B3 swell bleed on other keys and registrations? | [arm-control-laws](research/arm-control-laws.md) s1, s4, s6, s7 (D495) |
+| **OQ88** (renumber on merge) | What reads the `CC11` words (Wah PED), which Aux KB curve does each "Keyboard Curve" choice pick, what are the Program Levels limits, how large is the B3 swell bleed on other keys and registrations, and does `CC4` reach the B3 word `0xB44CD` at runtime? | [arm-control-laws](research/arm-control-laws.md) s1, s2, s4, s6, s7 (D495) |
 
 ## Firmware parity (Track B)
 
