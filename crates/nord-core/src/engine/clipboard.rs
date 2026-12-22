@@ -4,7 +4,7 @@
 //! The clipboard lives in `Stage4Engine::clipboard` and survives program changes, so a copy can
 //! be pasted into another program. Everything here allocates: control thread only.
 
-use super::snapshot::released;
+use super::snapshot::{released, released_organ};
 use super::*;
 
 /// Why a paste or swap was refused.
@@ -56,8 +56,8 @@ impl Stage4Engine {
     /// Reads layer `id` with notes released (control thread).
     pub fn capture_layer(&self, id: LayerId) -> LayerClip {
         let panel = match id {
-            LayerId::OrganA => LayerPanel::Organ(released(&self.organ_a, |l, n| l.note_off(n))),
-            LayerId::OrganB => LayerPanel::Organ(released(&self.organ_b, |l, n| l.note_off(n))),
+            LayerId::OrganA => LayerPanel::Organ(released_organ(&self.organ_a)),
+            LayerId::OrganB => LayerPanel::Organ(released_organ(&self.organ_b)),
             LayerId::PianoA => LayerPanel::Piano(released(&self.piano_a, |l, n| l.note_off(n))),
             LayerId::PianoB => LayerPanel::Piano(released(&self.piano_b, |l, n| l.note_off(n))),
             LayerId::SynthA => LayerPanel::Synth(released(&self.synth_a, |l, n| l.note_off(n))),
@@ -78,8 +78,16 @@ impl Stage4Engine {
             return Err(ClipboardError::Mismatch);
         }
         match (&clip.panel, id) {
-            (LayerPanel::Organ(l), LayerId::OrganA) => self.organ_a = l.clone(),
-            (LayerPanel::Organ(l), LayerId::OrganB) => self.organ_b = l.clone(),
+            (LayerPanel::Organ(l), LayerId::OrganA) => {
+                let mut new = l.clone();
+                new.swap_leslie(&mut self.organ_a);
+                self.organ_a = new;
+            }
+            (LayerPanel::Organ(l), LayerId::OrganB) => {
+                let mut new = l.clone();
+                new.swap_leslie(&mut self.organ_b);
+                self.organ_b = new;
+            }
             (LayerPanel::Piano(l), LayerId::PianoA) => self.piano_a = l.clone(),
             (LayerPanel::Piano(l), LayerId::PianoB) => self.piano_b = l.clone(),
             (LayerPanel::Synth(l), LayerId::SynthA) => self.synth_a = l.clone(),

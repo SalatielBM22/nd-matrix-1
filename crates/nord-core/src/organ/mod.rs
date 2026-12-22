@@ -178,9 +178,6 @@ pub struct OrganLayer {
     /// engine rotary; `None` keeps the engine model. Allocated by `apply_leslie_firmware`, never
     /// in the audio path.
     pub leslie_fw: Option<Box<crate::fx::FwLeslie>>,
-    /// The processor while it is switched off, or built ahead of time, so switching it on in the
-    /// audio thread allocates nothing (D483, `Stage4Engine::reserve_audio_stages`).
-    pub(crate) leslie_fw_parked: Option<Box<crate::fx::FwLeslie>>,
     /// Linear gain after the firmware Leslie (`1.0` = the booted firmware level, about -50 dB).
     pub leslie_gain: f32,
     /// Opt-in (`--leslie-drive program`): the program's Leslie drive (`rotary_drive`, 0..1 as the
@@ -293,6 +290,15 @@ pub struct OrganLayer {
 }
 
 impl OrganLayer {
+    /// Exchanges the firmware Leslie (processor and its option values) with `other`. It belongs to
+    /// the engine's run options, not to the program: every path that replaces an organ layer hands
+    /// the live one to the new layer (D483).
+    pub(crate) fn swap_leslie(&mut self, other: &mut OrganLayer) {
+        std::mem::swap(&mut self.leslie_fw, &mut other.leslie_fw);
+        std::mem::swap(&mut self.leslie_gain, &mut other.leslie_gain);
+        std::mem::swap(&mut self.leslie_fw_drive, &mut other.leslie_fw_drive);
+    }
+
     /// Initializes the 91 tonewheel frequencies and pre-allocated state for `sample_rate`.
     pub fn new(sample_rate: f32) -> Self {
         let mut freqs = [0.0f32; NUM_TONEWHEELS];
@@ -326,7 +332,6 @@ impl OrganLayer {
             rotary_drive_unity: false,
             rotary_drive_scaled: false,
             leslie_fw: None,
-            leslie_fw_parked: None,
             leslie_gain: 1.0,
             leslie_fw_drive: false,
             rotary_close_mic: false,

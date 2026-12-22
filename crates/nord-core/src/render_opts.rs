@@ -217,9 +217,10 @@ fn new_leslie(ring: crate::fx::RingAdvance) -> crate::fx::FwLeslie {
 /// it on, or restoring the option into a fresh engine at a host reset, allocates nothing on the
 /// audio thread (D483).
 pub(crate) fn reserve_leslie(engine: &mut Stage4Engine) {
-    for organ in [&mut engine.organ_a, &mut engine.organ_b] {
-        if organ.leslie_fw.is_none() && organ.leslie_fw_parked.is_none() {
-            organ.leslie_fw_parked = Some(Box::new(new_leslie(crate::fx::RingAdvance::ADVANCE)));
+    let organs = [&engine.organ_a, &engine.organ_b];
+    for (parked, organ) in engine.leslie_parked.iter_mut().zip(organs) {
+        if organ.leslie_fw.is_none() && parked.is_none() {
+            *parked = Some(Box::new(new_leslie(crate::fx::RingAdvance::ADVANCE)));
         }
     }
 }
@@ -1425,19 +1426,17 @@ impl FirmwareOptions {
     /// identical commands keep the rotor state. A reserved engine re-initialises its parked
     /// processor; otherwise one is built here (D483).
     fn set_leslie(&self, engine: &mut Stage4Engine) {
-        for organ in [&mut engine.organ_a, &mut engine.organ_b] {
+        let organs = [&mut engine.organ_a, &mut engine.organ_b];
+        for (organ, parked) in organs.into_iter().zip(&mut engine.leslie_parked) {
             if !self.leslie_firmware {
                 if let Some(leslie) = organ.leslie_fw.take() {
-                    organ.leslie_fw_parked = Some(leslie);
+                    *parked = Some(leslie);
                 }
                 organ.leslie_gain = 1.0;
                 continue;
             }
             if organ.leslie_fw.as_ref().map(|l| l.ring()) != Some(self.leslie_ring) {
-                let built = organ
-                    .leslie_fw
-                    .take()
-                    .or_else(|| organ.leslie_fw_parked.take());
+                let built = organ.leslie_fw.take().or_else(|| parked.take());
                 organ.leslie_fw = Some(match built {
                     Some(mut leslie) => {
                         leslie.reset(self.leslie_ring);
