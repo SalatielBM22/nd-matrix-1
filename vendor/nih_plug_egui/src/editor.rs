@@ -1,5 +1,6 @@
 //! An [`Editor`] implementation for egui.
 
+use crate::dpi;
 use crate::egui::Vec2;
 use crate::egui::ViewportCommand;
 use crate::EguiState;
@@ -29,6 +30,33 @@ pub(crate) struct EguiEditor<T> {
     /// The scaling factor reported by the host, if any. On macOS this will never be set and we
     /// should use the system scaling factor instead.
     pub(crate) scaling_factor: AtomicCell<Option<f32>>,
+
+    /// NOTE (nd matrix 1): issue #994. The Windows DPI scale, used while the host set no factor.
+    /// `None` until the editor has been attached to a window.
+    pub(crate) window_scale: AtomicCell<Option<f32>>,
+    /// Work area of the monitor the editor was last attached on, in physical pixels.
+    pub(crate) work_area: AtomicCell<Option<(u32, u32)>>,
+    /// The window size `size()` last told the host, in physical pixels.
+    pub(crate) reported_size: AtomicCell<Option<(u32, u32)>>,
+}
+
+impl<T> EguiEditor<T> {
+    /// `(window scale, size() multiplier, work area)`. Before the editor is attached the values come
+    /// from the primary monitor. Only Windows reports anything; elsewhere nothing changes.
+    fn display(&self) -> (f32, f32, Option<(u32, u32)>) {
+        #[cfg(windows)]
+        let (system, work_area) = (
+            self.window_scale.load().unwrap_or_else(win32::system_scale),
+            self.work_area.load().or_else(win32::primary_work_area),
+        );
+        #[cfg(not(windows))]
+        let (system, work_area) = (
+            self.window_scale.load().unwrap_or(1.0),
+            self.work_area.load(),
+        );
+        let (window, report) = dpi::scales(self.scaling_factor.load(), system);
+        (window, report, work_area)
+    }
 }
 
 /// This version of `baseview` uses a different version of `raw_window_handle than NIH-plug, so we
@@ -71,7 +99,32 @@ where
         let state = self.user_state.clone();
         let egui_state = self.egui_state.clone();
 
-        let (unscaled_width, unscaled_height) = self.egui_state.size();
+        // NOTE (nd matrix 1): issue #994. Read the DPI and screen of the parent's monitor, shrink
+        // the window to fit, and ask the host to resize if it was told another size before.
+        #[cfg(windows)]
+        if let ParentWindowHandle::Win32Hwnd(hwnd) = parent {
+            self.window_scale.store(Some(win32::window_scale(hwnd)));
+            self.work_area.store(win32::monitor_work_area(hwnd));
+        }
+        let (window_scale, _, work_area) = self.display();
+        let (unscaled_width, unscaled_height) =
+            dpi::fit_logical(self.egui_state.size(), window_scale, work_area);
+        self.egui_state
+            .size
+            .store((unscaled_width, unscaled_height));
+        if dpi::needs_resize(
+            self.reported_size.load(),
+            (unscaled_width, unscaled_height),
+            window_scale,
+        ) {
+            self.egui_state
+                .set_requested_size((unscaled_width, unscaled_height));
+        }
+        // Windows renders at the scale `size()` was computed with; elsewhere the host's factor, or
+        // the system scale on macOS.
+        #[cfg(windows)]
+        let scaling_factor = Some(window_scale);
+        #[cfg(not(windows))]
         let scaling_factor = self.scaling_factor.load();
         let window = EguiWindow::open_parented(
             &ParentWindowHandleAdapter(parent),
@@ -157,14 +210,19 @@ where
 
     /// Size of the editor window
     fn size(&self) -> (u32, u32) {
-        let new_size = self.egui_state.requested_size.load();
+        let (window_scale, report, work_area) = self.display();
         // This method will be used to ask the host for new size.
         // If the editor is currently being resized and new size hasn't been consumed and set yet, return new requested size.
-        if let Some(new_size) = new_size {
-            new_size
-        } else {
-            self.egui_state.size()
-        }
+        let logical = dpi::logical_size(
+            self.egui_state.requested_size.load(),
+            self.egui_state.size(),
+            self.egui_state.is_open(),
+            window_scale,
+            work_area,
+        );
+        self.reported_size
+            .store(Some(dpi::scaled(logical, window_scale)));
+        dpi::scaled(logical, report)
     }
 
     fn set_scale_factor(&self, factor: f32) -> bool {
@@ -230,6 +288,79 @@ mod win32 {
     use std::ffi::c_void;
 
     use crate::close_plan::{plan, CloseStep};
+    use crate::dpi::scale_from_dpi;
+
+    const SPI_GETWORKAREA: u32 = 0x0030;
+    const MONITOR_DEFAULTTONEAREST: u32 = 2;
+
+    #[repr(C)]
+    #[derive(Default)]
+    struct Rect {
+        left: i32,
+        top: i32,
+        right: i32,
+        bottom: i32,
+    }
+
+    impl Rect {
+        fn extent(&self) -> Option<(u32, u32)> {
+            let (w, h) = (self.right - self.left, self.bottom - self.top);
+            (w > 0 && h > 0).then_some((w as u32, h as u32))
+        }
+    }
+
+    #[repr(C)]
+    #[derive(Default)]
+    struct MonitorInfo {
+        size: u32,
+        monitor: Rect,
+        work: Rect,
+        flags: u32,
+    }
+
+    #[link(name = "user32")]
+    extern "system" {
+        fn GetDpiForSystem() -> u32;
+        fn GetDpiForWindow(hwnd: *mut c_void) -> u32;
+        fn SystemParametersInfoW(action: u32, param: u32, data: *mut c_void, ini: u32) -> i32;
+        fn MonitorFromWindow(hwnd: *mut c_void, flags: u32) -> *mut c_void;
+        fn GetMonitorInfoW(monitor: *mut c_void, info: *mut MonitorInfo) -> i32;
+    }
+
+    /// Both DPI queries answer 96 to a DPI-unaware caller, whose window Windows stretches itself.
+    pub fn system_scale() -> f32 {
+        // SAFETY: takes no arguments.
+        scale_from_dpi(unsafe { GetDpiForSystem() })
+    }
+
+    pub fn window_scale(hwnd: *mut c_void) -> f32 {
+        // SAFETY: accepts any handle value and returns 0 for an invalid one.
+        scale_from_dpi(unsafe { GetDpiForWindow(hwnd) })
+    }
+
+    pub fn primary_work_area() -> Option<(u32, u32)> {
+        let mut rect = Rect::default();
+        // SAFETY: `SPI_GETWORKAREA` writes one `RECT`.
+        let ok = unsafe {
+            SystemParametersInfoW(SPI_GETWORKAREA, 0, (&mut rect as *mut Rect).cast(), 0)
+        };
+        (ok != 0).then(|| rect.extent()).flatten()
+    }
+
+    pub fn monitor_work_area(hwnd: *mut c_void) -> Option<(u32, u32)> {
+        let mut info = MonitorInfo {
+            size: std::mem::size_of::<MonitorInfo>() as u32,
+            ..Default::default()
+        };
+        // SAFETY: `info` is a `MONITORINFO` with its size set.
+        let ok = unsafe {
+            GetMonitorInfoW(
+                MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST),
+                &mut info,
+            )
+        };
+        (ok != 0).then(|| info.work.extent()).flatten()
+    }
 
     const GWLP_WNDPROC: i32 = -4;
 
