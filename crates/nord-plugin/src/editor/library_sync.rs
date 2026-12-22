@@ -15,11 +15,28 @@ pub(super) fn program_value(slot: u16) -> i32 {
 /// Runs once per editor frame, on the GUI thread.
 pub(super) fn sync(st: &mut EditorState, params: &Stage4Params, setter: &ParamSetter) {
     follow(st, params);
+    record_banks(&mut st.library, params);
     if let Some(value) = record(&mut st.library, &mut st.recorded_rev, params) {
         setter.begin_set_parameter(&params.library_program);
         setter.set_parameter(&params.library_program, value);
         setter.end_set_parameter(&params.library_program);
     }
+}
+
+/// Saves the banks picked by hand with the project (TD-21). Call after the panel's commands
+/// were pumped, so a program sent in the same frame does not drop them.
+pub(super) fn record_banks(library: &mut BackupLibraryState, params: &Stage4Params) {
+    let picked = library.take_picked_banks();
+    if picked.iter().all(Option::is_none) {
+        return;
+    }
+    params.library_state.record(|sound| {
+        for (kept, new) in sound.banks.iter_mut().zip(picked) {
+            if new.is_some() {
+                *kept = new;
+            }
+        }
+    });
 }
 
 /// Opens the project's library once it is known: the host restores the project after the editor
@@ -99,6 +116,13 @@ mod tests {
         assert!(msg.starts_with("library not found: /Volumes/X/f.ns4b"));
         assert_eq!(program_value(0), 1, "A:11");
         assert_eq!(program_value(511), 512, "H:88");
+    }
+
+    #[test]
+    fn nothing_picked_records_no_sound() {
+        let params = Stage4Params::default();
+        record_banks(&mut BackupLibraryState::new(), &params);
+        assert_eq!(params.library_state.sound(), None);
     }
 
     #[test]

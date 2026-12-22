@@ -5,6 +5,7 @@
 //! IDs are additive: `organx_<name>_1` (Organ A), `_2` (Organ B), and
 //! `organx_close_mic` / `organx_stop_mode` for the single Rotary Speaker.
 
+use crate::program_hold::Gate;
 use nih_plug::prelude::*;
 use nord_core::engine::Stage4Engine;
 use nord_core::organ::ScannerMode;
@@ -75,13 +76,18 @@ pub fn scanner_from_index(i: i32) -> ScannerMode {
 impl OrganLayerBank {
     /// Copy every value into the engine (no allocation; audio-thread safe).
     pub fn sync_to_engine(&self, engine: &mut Stage4Engine) {
+        self.sync_gated(engine, Gate::OPEN);
+    }
+
+    /// [`Self::sync_to_engine`] writing only what `g` lets the host drive.
+    pub(crate) fn sync_gated(&self, engine: &mut Stage4Engine, g: Gate) {
         let targets = [&mut engine.organ_a, &mut engine.organ_b];
         for (p, t) in self.layers.iter().zip(targets) {
-            t.b3_bass_mode = p.b3_bass.value();
-            t.octave_shift = p.octave.value() as i8;
-            t.scanner_mode = scanner_from_index(p.scanner.value());
-            t.rotary_close_mic = self.close_mic.value();
-            t.rotary_stop_mode = self.stop_mode.value();
+            g.with(&p.b3_bass, |v| t.b3_bass_mode = v);
+            g.with(&p.octave, |v| t.octave_shift = v as i8);
+            g.with(&p.scanner, |v| t.scanner_mode = scanner_from_index(v));
+            g.with(&self.close_mic, |v| t.rotary_close_mic = v);
+            g.with(&self.stop_mode, |v| t.rotary_stop_mode = v);
         }
     }
 }

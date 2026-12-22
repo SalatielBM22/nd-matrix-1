@@ -37,8 +37,8 @@ pub fn sync_modern_from_params(
 }
 
 /// The host has one filter and envelope for all three Synth layers (`sync_synth`), so the B and C
-/// views show them like layer A does. While a loaded program owns the Synth group (`shown` is
-/// `None`) they keep the program's per-layer values.
+/// views show them like layer A does. While a loaded program owns a control (`shown` is `None`)
+/// they keep the program's per-layer value.
 fn sync_synth_layer_knobs(idx: &ParamIndex, modern: &mut nord_gui::modern_ui::ModernUiState) {
     for v in &mut modern.synth_view {
         for (slot, id) in [
@@ -146,11 +146,13 @@ mod modern_sync_tests {
         assert_eq!(modern.synth_view[0].cutoff, 500.0);
         assert_eq!(modern.synth_view[1].release, 1.5);
 
-        // An edit arms the group, and the engine writes the shared values to every layer again.
+        // An edit hands only that control to the host (TD-21): the engine writes the shared
+        // cutoff to every layer, and the rest stays the program's.
         idx.arm("synth_filter_cutoff");
         sync_modern_from_params(&idx, &mut modern, &mut s);
-        assert_eq!(knobs(&modern.synth_view[0]), shared);
-        assert_eq!(knobs(&modern.synth_view[1]), shared);
+        assert_eq!(modern.synth_view[0].cutoff, shared[0]);
+        assert_eq!(modern.synth_view[1].cutoff, shared[0]);
+        assert_eq!(modern.synth_view[1].release, 1.5);
     }
 
     #[test]

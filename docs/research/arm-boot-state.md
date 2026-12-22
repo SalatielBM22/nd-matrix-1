@@ -16,7 +16,20 @@ Each core's boot log (send order, boot then settle) was replayed, then every dis
 | PNO core 2 | `sharc-org --msg-base 0 --msg-script` (PNO `core2_sram.bin`), 2 passes | 12,102 | 12,102 | strict, skipped ops 0 |
 | ORG core 1, core 2 | `sharc-org`, 2 passes | 12,102 each | 12,102 each | |
 | FX core 1, core 2 | `sharc-fx @args` with `--poke` per word, one 1-step `--call` so the dump runs, `--dump LO:N` | 2,560 / 2,555 | 2,560 / 2,555 | delivery check only; no FX routine ran |
-| SY (63 words), SMP (12 + 686 words) | path 1 words into the SY1SY2 / SMP images | | not checked | the SPI-slave boot kernel images have no pass runner here; delivery into a DM word is the same store as above |
+| SY | `sharc-live --sy` (section 1.1), 2,000 passes | 58 | 58 | 290 messages through the FIFO interrupt; 7 go to the external bus and are not data words |
+| SMP | `sharc-live --smp`, 3,000 passes | 689 | 687 | 1,540 messages; the 2 others are mailboxes the DSP stores and clears (`0x92533`, `0xB2031`) |
+
+### 1.1 SY and SMP (checked 2026-12-22)
+
+```bash
+python tools/ns4_dsp_raw.py DIR/dsp_image_3_SY1SY2.bin --sram sy.bin --other DIR/dsp_image_4_SMP.bin
+python tools/ns4_dsp_raw.py DIR/dsp_image_4_SMP.bin --sram smp.bin --other DIR/dsp_image_3_SY1SY2.bin
+cargo build --release -p nord-sharc --bin sharc-live
+python tools/sharc_boot_equality.py SY sy.bin --passes 2000
+python tools/sharc_boot_equality.py SMP smp.bin --passes 3000
+```
+
+The messages go in through the chip's own FIFO interrupt (`--fifo-pace 0`), so this checks delivery by the DSP's code, not a poke. `consumed` is read from a write watch: the sent value lands, then another instruction replaces it (`0x92533`: written at `0x1C0F6B`, cleared at `0x1C0C56`; `0xB2031`: `0x1C05EA`, `0x1C0A67`). VERIFIED (run, OS v1.66, exit code 0).
 
 **L2 / external RAM block (5,910 words per target).** The byte address `0x200C0000` lies in the SC57x L2 window (`core/periph/l2.rs`, byte addressed from `0x20000000`) and the section zero-fills 240,000 bytes there ([dsp-image-hunt](dsp-image-hunt.md) 5.x). The pass runners model data memory as normal words, so the stores were converted to word addresses (`byte >> 2`, `0x0803_0000..`) and delivered by `--msg-script`. A load watch (`sharc-org --rwatch 0x8000000:0x100000` and the byte/word variants of `0x200C0000`) over 3 ORG core 2 passes reports **no read**: the pass chains do not consume this table. The two ORG copies differ word for word (5,910 of 5,910), so they are per core data (ORG core 1 first, core 2 second: ASSUMED). The consumer is not one of the DM pass chains (DMA or a section the pass runners do not run: open). No Rust change was needed: the delivery path is the word conversion above.
 
@@ -63,7 +76,7 @@ Not done in this pass: the line-by-line error table of the Rust paths against th
 
 ## Implications
 
-- The oracle equals the ARM boot state for PNO, ORG and FX cores; SY / SMP and the L2 table are the open parts of "every core".
+- The oracle equals the ARM boot state for PNO, ORG, FX, SY and SMP (section 1); the L2 table is the open part of "every core".
 - `0xB44C0 = 1.0` now has a firmware writer (the boot): the OQ16 ASSUMED tag can become VERIFIED.
 - The Farfisa weights are key-down words, so the silent Farfisa pass is a key-down capture problem, not a boot-state one.
 - Replaying the whole boot log changes the Bass and B3 chords materially; two boot words (`DM 0xB2ECF`, `0xB2FF0`) must be explained before the ported tail table and weights are re-derived.
@@ -71,6 +84,6 @@ Not done in this pass: the line-by-line error table of the Rust paths against th
 ## Follow-ups
 
 1. Find the reader of the L2 table (it is not read by the ORG core 2 pass; check the core 1 / audio IO sections).
-2. Capture the Farfisa key-down words `0x95FFC..` (OQ19) and re-run the Farfisa chord.
-3. Add SY / SMP to the equality check once a pass runner for those images exists.
+2. (Done, [organ-output-level](organ-output-level.md) section 4: the chord sounds with those words.) Capture the Farfisa key-down words `0x95FFC..` (OQ19) and re-run the Farfisa chord.
+3. (Done 2026-12-22, section 1.1.) Add SY / SMP to the equality check.
 4. Find what the real model install does with `DM 0xB2ECF` / `0xB2FF0` (sender `0xC022E3E8`), then re-measure the B3 tail, the Bass lines and the Rust paths line by line against the new state.

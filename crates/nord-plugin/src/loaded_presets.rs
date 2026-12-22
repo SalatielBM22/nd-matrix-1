@@ -1,10 +1,10 @@
 //! Preset Library loads in the plugin: applying one on the audio thread and keeping it, so a
 //! rebuilt engine gets it back. Nothing here allocates or frees on the audio thread.
 //!
-//! The presets live for the session only: the project state does not store them.
+//! The project state keeps its own copy, by the same replacement rule (`saved_sound.rs`).
 
 use crate::params::Stage4Params;
-use crate::program_hold::Group;
+use crate::program_hold::{Driven, Gate, Group};
 use nord_core::cbin::SectionPreset;
 use nord_core::engine::Stage4Engine;
 use nord_core::morph::LayerId;
@@ -23,6 +23,8 @@ struct Kept {
     /// Groups of this load the host drove (`ProgramHold::running`): a rebuild writes them again
     /// before the preset, so host edits outside what the preset writes survive.
     host: u32,
+    /// The parameters of those groups the host drove: a held group writes only the moved ones.
+    driven: Driven,
     /// The engine's Layer Scene I / II switches right before the load. A rebuild puts them back:
     /// the host's current values may belong to another scene.
     masks: [u8; 2],
@@ -105,7 +107,9 @@ impl LoadedPresets {
         let held = groups(&preset, single) & !Group::Levels.bit();
         let host = params.program_hold.running() & held;
         params.program_overrides.observe(params);
-        params.write_to_engine(engine, |g| host & g.bit() != 0);
+        let driven = params.program_hold.driven(host);
+        let gate = Gate::new(&params.program_hold);
+        params.write_to_engine(engine, |g| host & g.bit() != 0, gate);
         let scene = engine.scene.scene_2_active;
         let masks = [engine.scene.scene_1_mask, engine.scene.scene_2_mask];
         engine.load_section_preset(&preset, single);
@@ -124,6 +128,7 @@ impl LoadedPresets {
         let mut next = 0;
         // A dropped load's host groups move to the load that now takes its place in the order.
         let mut dropped = 0;
+        let mut dropped_driven = Driven::default();
         for i in 0..SLOTS {
             let Some(kept) = self.slots[i].take() else {
                 continue;
@@ -132,15 +137,21 @@ impl LoadedPresets {
                 && (single.is_none() || kept.single == single && kept.scene == scene)
             {
                 dropped |= kept.host;
+                dropped_driven.add(&kept.driven);
                 bin.put(Garbage::Preset(kept.preset));
             } else {
+                let mut driven = kept.driven;
+                driven.add(&std::mem::take(&mut dropped_driven));
                 self.slots[next] = Some(Kept {
                     host: kept.host | std::mem::take(&mut dropped),
+                    driven,
                     ..kept
                 });
                 next += 1;
             }
         }
+        let mut driven = driven;
+        driven.add(&dropped_driven);
         match self.slots.get_mut(next) {
             Some(slot) => {
                 *slot = Some(Kept {
@@ -149,6 +160,7 @@ impl LoadedPresets {
                     scene,
                     touch: touch_after,
                     host: host | dropped,
+                    driven,
                     masks,
                 })
             }
@@ -166,7 +178,8 @@ impl LoadedPresets {
     /// Applies them again, in order, to a freshly built engine.
     pub fn restore(&self, engine: &mut Stage4Engine, params: &Stage4Params) {
         for kept in self.slots.iter().flatten() {
-            params.write_to_engine(engine, |g| kept.host & g.bit() != 0);
+            let gate = Gate::replay(&params.program_hold, &kept.driven);
+            params.write_to_engine(engine, |g| kept.host & g.bit() != 0, gate);
             [engine.scene.scene_1_mask, engine.scene.scene_2_mask] = kept.masks;
             // A preset writes the active scene's switches: replay it in the scene it saw.
             engine.scene.scene_2_active = kept.scene;

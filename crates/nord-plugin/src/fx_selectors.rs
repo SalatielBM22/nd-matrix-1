@@ -10,6 +10,7 @@
 //! defaults (4.0 / 0.8 Hz) with usable travel; confirm against the hardware rate table when decoded.
 //! Defaults equal `LayerFxChain::new` and are checked by `defaults_match_engine_defaults`.
 
+use crate::program_hold::Gate;
 use nih_plug::prelude::*;
 use nord_core::engine::Stage4Engine;
 use nord_core::fx::{
@@ -163,6 +164,18 @@ impl LayerFxSelectors {
     /// `mod2_host_wins`: write the Mod 2 type and rate and drop the loaded program's firmware
     /// words. When false the program's Mod 2 (and its raw words, D163) stays (D169).
     pub fn apply_to(&self, fx: &mut LayerFxChain, mod1_host_wins: bool, mod2_host_wins: bool) {
+        self.apply_gated(fx, mod1_host_wins, mod2_host_wins, Gate::OPEN);
+    }
+
+    /// [`Self::apply_to`] writing only what `g` lets the host drive. A Mod 1 or Mod 2 override is
+    /// one unit (D169) and is not split per parameter.
+    pub(crate) fn apply_gated(
+        &self,
+        fx: &mut LayerFxChain,
+        mod1_host_wins: bool,
+        mod2_host_wins: bool,
+        g: Gate,
+    ) {
         if mod1_host_wins {
             fx.mod1_type = self.mod1_type.value().into();
             // Ring Mod reads its audio-rate carrier from its own parameter, every other type the
@@ -182,15 +195,15 @@ impl LayerFxSelectors {
             // The firmware Mod 2 reads only the raw words (D163), so a host edit must drop them.
             fx.clear_mod2_firmware_words();
         }
-        fx.amp_cabinet = self.cabinet.value().into();
-        fx.comp_fast = self.comp_fast.value();
-        fx.delay_clock_sync = self.delay_sync.value();
-        fx.delay_subdivision = self.delay_subdivision.value().into();
-        fx.delay_ping_pong = self.delay_ping_pong.value();
-        fx.delay_filter = self.delay_filter.value().into();
-        fx.delay_fx = self.delay_fx.value().into();
-        fx.reverb_model = self.reverb_model.value().into();
-        fx.reverb_color = self.reverb_color.value().into();
+        g.with(&self.cabinet, |v| fx.amp_cabinet = v.into());
+        g.with(&self.comp_fast, |v| fx.comp_fast = v);
+        g.with(&self.delay_sync, |v| fx.delay_clock_sync = v);
+        g.with(&self.delay_subdivision, |v| fx.delay_subdivision = v.into());
+        g.with(&self.delay_ping_pong, |v| fx.delay_ping_pong = v);
+        g.with(&self.delay_filter, |v| fx.delay_filter = v.into());
+        g.with(&self.delay_fx, |v| fx.delay_fx = v.into());
+        g.with(&self.reverb_model, |v| fx.reverb_model = v.into());
+        g.with(&self.reverb_color, |v| fx.reverb_color = v.into());
     }
 }
 
@@ -213,13 +226,28 @@ impl LayerFxSelectorBank {
     /// Copies every layer's selectors into the engine; Mod 2 only where the host overrides the
     /// loaded program (`ProgramOverrides`).
     pub fn sync_to_engine(&self, engine: &mut Stage4Engine, overrides: &ProgramOverrides) {
+        self.sync_gated(engine, overrides, Gate::OPEN);
+    }
+
+    /// [`Self::sync_to_engine`] writing only what `g` lets the host drive.
+    pub(crate) fn sync_gated(
+        &self,
+        engine: &mut Stage4Engine,
+        overrides: &ProgramOverrides,
+        g: Gate,
+    ) {
         for (i, (p, fx)) in self
             .layers
             .iter()
             .zip(engine.fx_chains.iter_mut())
             .enumerate()
         {
-            p.apply_to(fx, overrides.mod1_overrides(i), overrides.mod2_overrides(i));
+            p.apply_gated(
+                fx,
+                overrides.mod1_overrides(i),
+                overrides.mod2_overrides(i),
+                g,
+            );
         }
     }
 }

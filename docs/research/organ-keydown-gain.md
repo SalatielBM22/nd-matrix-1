@@ -58,6 +58,24 @@ D291 multiplied the stage by 1.76 because it played 1.76 times under the tail pa
 | Vox, Farfisa | A note-on does not call `0xC00BF890` at all |
 | `organ-keydown-weights.md` and other earlier notes | Numbers read from gain-100 runs of model 0 are `100 / 256` of the firmware's |
 
+## 6. The Bass items on the real path (checked 2026-12-22)
+
+```bash
+uv run --with unicorn --with capstone python tools/arm_bass_real_path.py target/fw_unpacked/bank0_CODE.bin target/fw_unpacked/bank0_SRAM.bin keydown.snap
+```
+
+One note-on of key 36, after a registration was written into one of the four organ records and its record update run.
+
+| Run | Model 0 (B3) | Model 5 (B3 Bass) | Tag |
+|---|---|---|---|
+| Items the note-on calls | 1 (drawbars) | 2 | VERIFIED (run) |
+| Drawbars of record 0 (`000000000`, `800000000`, `080000000`) | 3 or 4 weight words change | **none changes** | VERIFIED (run) |
+| Drawbars of records 1, 2, 3 | none | none | VERIFIED (run) |
+| Item level word `+0x10 = 0` | the item's 12 words go | item 0: `0x95122`, `0x951FD`, `0x95209` and `G`; item 1: 12 words of both windows and the generator weights | VERIFIED (run) |
+| Item level word `+0x10 = 62` | no word changes | no word changes | VERIFIED (run): the word gates the item, it is not its level |
+
+So the real Bass note-on does not read the organ records that the Bass captures and the opt-in Bass stage drive (the stage takes all nine layer drawbars through record 0's items; the manual gives B3 Bass only the 16' and 8' bass drawbars). Model 0 is the control: its record 0 drawbars do reach the note. Not found: where the two items take their drawbar levels, and which edit writes it (drawbar edits `0x16D` / `0x16E` on the four organ stores of the harness left both items' `+0x10` at 127).
+
 ## Reproduction
 
 The nine one-drawbar runs and the merge:
@@ -77,5 +95,5 @@ python tools/organ_b3_fw_keys.py build docs/research/data/b3-fw-keys.csv b3-stat
 
 ## Follow-ups
 
-1. Find which layer object owns the two Bass items and recapture the Bass tables through the real path.
+1. Find where the two Bass items take their drawbar levels (section 6), then recapture the Bass tables through the real path.
 2. Re-run the `organ_b3` clip with `--b3-processor on` where the recording is available.

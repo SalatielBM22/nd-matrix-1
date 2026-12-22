@@ -36,7 +36,7 @@ Tags follow `.agents/rules/provenance-in-code.md`.
 
 1. Hardware clip (above). With it: decide `FirmwareFx::reverb` into `PARITY` (owner veto by ear stands, D163).
 2. Recover the field value behind the committed pointer words (the module install, [arm-part-activation](arm-part-activation.md)).
-3. Port the Spring colour words once the `FwReverb` row offset is mapped.
+3. ~~Port the Spring colour words.~~ Done 2026-12-22, opt-in: [fx-reverb-spring-color](fx-reverb-spring-color.md).
 
 ## Reproduce
 

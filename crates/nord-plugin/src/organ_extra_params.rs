@@ -6,6 +6,7 @@
 //! equal the `OrganLayer::new` defaults, so a fresh instance renders as before. These are applied
 //! after the global Organ block so the per-layer model override can win over `organ_model`.
 
+use crate::program_hold::Gate;
 use nih_plug::prelude::*;
 use nord_core::engine::Stage4Engine;
 use nord_core::organ::{clamp_stop_angle, OrganLayer, OrganModel, STOP_ANGLE_COUNT};
@@ -113,25 +114,36 @@ pub fn model_from_index(i: i32) -> Option<OrganModel> {
 }
 
 impl OrganExtraLayerParams {
-    fn apply(&self, t: &mut OrganLayer) {
-        if let Some(m) = model_from_index(self.model.value()) {
-            t.model = m;
+    /// `shared_model`: the host also moved the Organ group's model, which this layer's own
+    /// choice overrides.
+    fn apply(&self, t: &mut OrganLayer, g: Gate, shared_model: bool) {
+        if g.open(&self.model) || shared_model {
+            if let Some(m) = model_from_index(self.model.value()) {
+                t.model = m;
+            }
         }
-        t.key_click_enabled = self.key_click.value();
-        t.rotary_enabled = self.rotary_on.value();
-        t.rotary_mic_angle_deg = self.mic_angle.value();
-        t.fine_tune_cents = self.fine_tune.value();
-        t.crosstalk_level = self.crosstalk.value();
-        t.detuned_copies = self.detuned.value();
-        t.rotary_stop_angle = clamp_stop_angle(self.stop_angle.value().clamp(0, 255) as u8);
+        g.with(&self.key_click, |v| t.key_click_enabled = v);
+        g.with(&self.rotary_on, |v| t.rotary_enabled = v);
+        g.with(&self.mic_angle, |v| t.rotary_mic_angle_deg = v);
+        g.with(&self.fine_tune, |v| t.fine_tune_cents = v);
+        g.with(&self.crosstalk, |v| t.crosstalk_level = v);
+        g.with(&self.detuned, |v| t.detuned_copies = v);
+        g.with(&self.stop_angle, |v| {
+            t.rotary_stop_angle = clamp_stop_angle(v.clamp(0, 255) as u8);
+        });
     }
 }
 
 impl OrganExtraBank {
     /// Copy every value into the engine (no allocation; audio-thread safe).
     pub fn sync_to_engine(&self, engine: &mut Stage4Engine) {
-        self.layers[0].apply(&mut engine.organ_a);
-        self.layers[1].apply(&mut engine.organ_b);
+        self.sync_gated(engine, Gate::OPEN, false);
+    }
+
+    /// [`Self::sync_to_engine`] writing only what `g` lets the host drive.
+    pub(crate) fn sync_gated(&self, engine: &mut Stage4Engine, g: Gate, shared_model: bool) {
+        self.layers[0].apply(&mut engine.organ_a, g, shared_model);
+        self.layers[1].apply(&mut engine.organ_b, g, shared_model);
     }
 }
 

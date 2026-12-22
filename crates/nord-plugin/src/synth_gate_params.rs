@@ -6,6 +6,7 @@
 //! unchanged. Gate mode only takes effect while the `synthm_arp_mode` run switch is not Off
 //! (the ARP RUN button on the panel); the Gate then replaces the arpeggio.
 
+use crate::program_hold::Gate;
 use nih_plug::prelude::*;
 use nord_core::engine::Stage4Engine;
 use nord_core::synth::{ClockDivision, PATTERN_PRESET_MAX};
@@ -91,26 +92,36 @@ impl SynthGateBank {
     /// Copy every value into the engine (no allocation; audio-thread safe). Runs after the
     /// `synthm` bank so the Gate switch can refine its arp mode.
     pub fn sync_to_engine(&self, engine: &mut Stage4Engine) {
+        self.sync_gated(engine, Gate::OPEN);
+    }
+
+    /// [`Self::sync_to_engine`] writing only what `g` lets the host drive.
+    pub(crate) fn sync_gated(&self, engine: &mut Stage4Engine, g: Gate) {
         let targets = [
             &mut engine.synth_a,
             &mut engine.synth_b,
             &mut engine.synth_c,
         ];
         for (p, t) in self.layers.iter().zip(targets) {
-            if p.gate_mode.value() && t.arp_mode != ArpMode::Off {
+            // A held Gate switch leaves the program's arp mode alone.
+            if g.open(&p.gate_mode) && p.gate_mode.value() && t.arp_mode != ArpMode::Off {
                 t.arp_mode = ArpMode::Gate;
             }
             let perf = &mut t.perf;
-            perf.gate_env = p.gate_env.value();
-            perf.pattern_on = p.pattern_on.value();
-            perf.pattern_preset = p.pattern_preset.value() as u8;
-            perf.kb_hold = self.kb_hold.value();
-            perf.kb_hold_exclude = p.hold_exclude.value();
-            perf.kb_sync = p.kb_sync.value();
-            perf.arp_clock_sync = p.arp_sync.value();
-            perf.arp_division = ClockDivision::from_index(p.arp_div.value());
-            perf.lfo_clock_sync = p.lfo_sync.value();
-            perf.lfo_division = ClockDivision::from_index(p.lfo_div.value());
+            g.with(&p.gate_env, |v| perf.gate_env = v);
+            g.with(&p.pattern_on, |v| perf.pattern_on = v);
+            g.with(&p.pattern_preset, |v| perf.pattern_preset = v as u8);
+            g.with(&self.kb_hold, |v| perf.kb_hold = v);
+            g.with(&p.hold_exclude, |v| perf.kb_hold_exclude = v);
+            g.with(&p.kb_sync, |v| perf.kb_sync = v);
+            g.with(&p.arp_sync, |v| perf.arp_clock_sync = v);
+            g.with(&p.arp_div, |v| {
+                perf.arp_division = ClockDivision::from_index(v);
+            });
+            g.with(&p.lfo_sync, |v| perf.lfo_clock_sync = v);
+            g.with(&p.lfo_div, |v| {
+                perf.lfo_division = ClockDivision::from_index(v);
+            });
         }
     }
 }

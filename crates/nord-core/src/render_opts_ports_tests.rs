@@ -481,6 +481,16 @@ fn delay_line_is_off_by_default_and_reaches_every_fx_chain() {
 }
 
 #[test]
+fn spring_color_is_off_by_default_and_reaches_every_fx_chain() {
+    assert!(!FirmwareOptions::default().fx.spring_color);
+    let o = FirmwareOptions::from_args(&args(&["--fx-spring-color"])).unwrap();
+    assert!(o.fx.spring_color && o.summary().contains("fx-spring-color"));
+    let mut e = crate::engine::Stage4Engine::new(48_000.0);
+    o.apply_to(&mut e);
+    assert!(e.fx_chains.iter().all(|c| c.firmware_fx.spring_color));
+}
+
+#[test]
 fn delay_analog_is_off_by_default_and_reaches_every_fx_chain() {
     assert!(!FirmwareOptions::default().fx.delay_analog_fw);
     let o = FirmwareOptions::from_args(&args(&["--fx-delay-analog"])).unwrap();

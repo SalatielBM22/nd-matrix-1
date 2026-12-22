@@ -17,8 +17,8 @@
 
 use super::fw_ext40::Fp;
 use super::fw_rvb_words::{
-    INSTANCE, INSTANCE_PTRS, REGION_AP, REGION_LINE_A, REGION_LINE_B, REGION_PM, REGION_STATE,
-    TYPE_WORDS,
+    COLOUR_WORDS, INSTANCE, INSTANCE_PTRS, REGION_AP, REGION_LINE_A, REGION_LINE_B, REGION_PM,
+    REGION_STATE, TYPE_WORDS,
 };
 
 /// A register element: a data word or a float.
@@ -153,6 +153,23 @@ impl<F: Fp> Core<F> {
             self.set_ctx(i32::from(o), w);
         }
         self.set_amount_words(1.0, 0.0);
+    }
+
+    /// Writes the words of `kRvbColor` `colour` (0 Normal, 1 Dark, 2 Bright) over type `rvb_type`,
+    /// as the ARM does in the running instance: nothing is cleared.
+    pub(super) fn set_colour(&mut self, rvb_type: usize, colour: usize) {
+        let t = rvb_type.min(1);
+        // the words either colour can touch go back to the type's own first
+        for &(o, _) in COLOUR_WORDS[t].iter().copied().flatten() {
+            if let Some(&(_, w)) = TYPE_WORDS[t].iter().find(|e| e.0 == o) {
+                self.set_ctx(i32::from(o), w);
+            }
+        }
+        if let Some(words) = colour.checked_sub(1).and_then(|c| COLOUR_WORDS[t].get(c)) {
+            for &(o, w) in *words {
+                self.set_ctx(i32::from(o), w);
+            }
+        }
     }
 
     /// Sets the context word `c[o]`.
