@@ -13,6 +13,8 @@
 //!          mod1 / mod2  any firmware Mod 1 / Mod 2 port (`--ty N` = kFx1Type / kFx2Type,
 //!                    `--rate R --amount A` raw 0..127; mod1 `--pass-frames 4` runs the RM / A-WAH /
 //!                    WAH / PUMP routines on 4 frames per call like the live pass), the families of `tools/fx_vs_oracle.py`
+//!                    mod1 / mod2 `--mod-call-rate` runs A-Pan, Tremolo and Mod 2 on 2 frames per call
+//!                    (`FirmwareFx::mod_call_rate`, `tools/fx_mod_call_rate.py`)
 //!          comp      firmware compressor (`kCmpAmt` `--amount` 0..127), `0x120630`; `--comp-row firmware`
 //!                    uses the firmware's own gain-law words (D187) instead of the ASSUMED ones
 //!          rvbm      firmware multi-tap reverb (`kRvbType` `--ty` 2..11 = Booth, Room, Stage, Hall,
@@ -162,6 +164,7 @@ fn render(
             fx.bypass_reverb = true;
             fx.firmware_fx.mod1 = true;
             fx.firmware_fx.pump = true;
+            fx.firmware_fx.mod_call_rate = args.iter().any(|a| a == "--mod-call-rate");
             fx.mod1_type = Mod1Type::Tremolo;
             fx.mod1_type_raw = Some(opt(args, "--ty", 2u8)?);
             fx.mod1_rate_raw = Some(opt(args, "--rate", 64u8)?);
@@ -183,6 +186,7 @@ fn render(
         "mod2" => {
             let mut fx = LayerFxChain::new_native(FRAME_RATE);
             fx.firmware_fx = FirmwareFx::OFF;
+            fx.firmware_fx.mod_call_rate = args.iter().any(|a| a == "--mod-call-rate");
             fx.bypass_reverb = true;
             fx.firmware_fx.mod2 = true;
             fx.mod2_type = Mod2Type::Chorus;

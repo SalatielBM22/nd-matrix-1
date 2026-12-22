@@ -1,10 +1,14 @@
 //! Frame-by-frame adapter around the generated firmware Mod 2 routines that are driven by
 //! tabulated laws: `PHAS` ([`super::fw_phas0`], `kFx2Type` 0, 1), `FLANG` (2, 3), `ENS` (8, 9) and `SPIN` (10, 11), behind `FirmwareFx::mod2` (the default since D163; runs only for chains with the raw words).
 //!
-//! The routines run once per pass on 2 blocks of two stereo frames, so the stage collects 4
+//! The routines process whole blocks of two stereo frames; by default the stage collects 4
 //! frames and releases them one call later: **latency 4 frames (83 us at 48 kHz)**. The delay and
 //! rate words are in DSP frames at `FIRMWARE_FRAME_RATE_HZ`: phase increments are scaled by
 //! `F / fs`, the delay words listed per type by `fs / F` (a delay keeps its duration in seconds).
+//!
+//! The firmware makes one call per pass on 2 frames of 43,402.34 Hz, so the 4 frame default runs
+//! the LFO and the per call smoothers at half speed; `FirmwareFx::mod_call_rate` makes one call
+//! per 2 frames ([`super::fw_call`], `docs/research/fx-mod-call-rate.md`).
 //!
 //! Provenance (`docs/research/fx-mod2-types.md` s8, `docs/research/fx-mod2-validation.md`): the
 //! routines are VERIFIED against the oracle; the instance row and the type words are derived
@@ -15,6 +19,7 @@
 //! grid to 1e-7). `FLANG` `c[-15] = -100 - c[-16]` (VERIFIED, test
 //! `flang_center_plus_swing_is_constant`).
 
+use super::fw_call::CallFrames;
 use super::fw_chorus::{CTX_I1, RING_BASE};
 use super::fw_mod1_data as boot;
 use super::fw_mod2_data as d;
@@ -178,9 +183,7 @@ pub(super) struct FwLawStage {
     /// SPIN `c[-15]` acceleration scaled by `(F / fs)^2` and its fractional accumulator.
     spin_accel_target: f64,
     spin_accel_accum: f64,
-    input: [[f32; 2]; 4],
-    output: [[f32; 2]; 4],
-    pos: usize,
+    calls: CallFrames,
 }
 
 impl FwLawStage {
@@ -246,9 +249,7 @@ impl FwLawStage {
             delay_scale: 1.0 / ratio,
             spin_accel_target: 0.0,
             spin_accel_accum: 0.0,
-            input: [[0.0; 2]; 4],
-            output: [[0.0; 2]; 4],
-            pos: 0,
+            calls: CallFrames::default(),
         };
         me.fix_pointers(sp.routine);
         me.scale_words(&sp, false);
@@ -362,25 +363,24 @@ impl FwLawStage {
     /// Pushes one frame and returns the frame of the previous block at the same position.
     #[inline]
     pub(super) fn process_frame(&mut self, frame: [f32; 2]) -> [f32; 2] {
-        let out = self.output[self.pos];
-        self.input[self.pos] = frame;
-        self.pos += 1;
-        if self.pos == 4 {
-            self.pos = 0;
-            let routine = spec(self.ty, self.exact_laws).map_or(Routine::Ens, |s| s.routine);
-            if self.exact_laws && routine == Routine::Spin {
-                self.spin_accel_accum += self.spin_accel_target;
-                let step = self.spin_accel_accum.trunc() as i32;
-                self.spin_accel_accum -= f64::from(step);
-                self.st.ctx[index(-15)] = step as u32;
+        let (ty, exact_laws) = (self.ty, self.exact_laws);
+        let (accum, target) = (&mut self.spin_accel_accum, self.spin_accel_target);
+        let st = &mut self.st;
+        self.calls.push(frame, |block| {
+            let routine = spec(ty, exact_laws).map_or(Routine::Ens, |s| s.routine);
+            if exact_laws && routine == Routine::Spin {
+                *accum += target;
+                let step = accum.trunc() as i32;
+                *accum -= f64::from(step);
+                st.ctx[index(-15)] = step as u32;
             }
-            let mut block: [f32; 8] = std::array::from_fn(|i| self.input[i / 2][i % 2]);
-            process(routine, &mut self.st, &mut block);
-            for (i, o) in self.output.iter_mut().enumerate() {
-                *o = [block[2 * i], block[2 * i + 1]];
-            }
-        }
-        out
+            process(routine, st, block);
+        })
+    }
+
+    /// Selects the firmware call rate (`FirmwareFx::mod_call_rate`): one call per 2 frames.
+    pub(super) fn set_short_calls(&mut self, short: bool) {
+        self.calls.set_short(short);
     }
 }
 
