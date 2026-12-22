@@ -99,7 +99,9 @@ pub fn check_tx(sy: &mut Core) -> Result<(), String> {
     let words: Vec<u32> = TCBS.map(|a| sy.dm_read(a).unwrap_or(0)).collect();
     // `[next, count, modifier, index]`, `next` naming the last word of another descriptor
     let mut sent: Vec<u32> = words
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .filter(|t| TCBS.contains(&t[0]) && t[1] == SLICE && t[2] == 1)
         .map(|t| t[3])
         .collect();

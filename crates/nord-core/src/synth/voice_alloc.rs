@@ -33,6 +33,15 @@ impl SynthLayer {
         self.trigger_voice(note, velocity, gain);
     }
 
+    /// Octave shift a new note plays. With `octave_fw_limit` the ARM's limit of +/-2.
+    ///
+    /// VERIFIED (run, unsplit program): the key-down words of stored octaves -6, -3 and -2 are equal
+    /// (-24 semitones), as are 2, 3 and 6 (+24), see `docs/research/synth-octave-limit.md`.
+    fn sounding_octave(&self) -> i8 {
+        let limit = if self.octave_fw_limit { 2 } else { 3 };
+        self.octave_offset.clamp(-limit, limit)
+    }
+
     pub(super) fn trigger_voice(&mut self, note: u8, velocity: u8, gain: f32) {
         let velocity = if self.osc_mode == SynthOscMode::Sample {
             self.sample_dyn_velocity(velocity)
@@ -40,7 +49,7 @@ impl SynthLayer {
             velocity
         };
         let vel_norm = f32::from(velocity.clamp(1, 127)) / 127.0;
-        let oct = f32::from(self.octave_offset.clamp(-3, 3));
+        let oct = f32::from(self.sounding_octave());
         let freq =
             440.0 * 2.0f32.powf((f32::from(note) - 69.0) / 12.0 + oct + self.pitch_cents / 1200.0);
 
@@ -457,5 +466,18 @@ mod tests {
         s.note_on(69, 100);
         let v = s.voices.iter().find(|v| v.active).unwrap();
         assert!((v.target_freq_hz - 880.0).abs() < 0.05);
+    }
+
+    #[test]
+    fn the_firmware_octave_limit_is_opt_in_and_stops_at_two() {
+        let mut s = SynthLayer::new(48_000.0);
+        for (stored, free, limited) in [(3, 3, 2), (-3, -3, -2), (1, 1, 1), (-2, -2, -2)] {
+            s.octave_offset = stored;
+            s.octave_fw_limit = false;
+            assert_eq!(s.sounding_octave(), free);
+            s.octave_fw_limit = true;
+            assert_eq!(s.sounding_octave(), limited);
+        }
+        assert!(!SynthLayer::new(48_000.0).octave_fw_limit);
     }
 }

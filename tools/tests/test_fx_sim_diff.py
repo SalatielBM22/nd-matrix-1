@@ -10,6 +10,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "docs", "research", "sharc-seq"))
 sys.path.insert(0, os.path.join(HERE, ".."))
 
+import dag_probe as dag  # noqa: E402
 import fx_sim_cases as cases  # noqa: E402
 import fx_sim_compare as cmp  # noqa: E402
 import fx_sim_diff as diff  # noqa: E402
@@ -110,3 +111,20 @@ def test_the_spring_scenario_keeps_its_buffers_below_the_dropped_addresses():
     mem, written = cases.spring_scenario(__import__("random").Random(1), 0)
     assert written and max(set(mem) | written) < 0xB8000
     assert cases.spring_registers({"m9": 0})["i1"] == 0xB0CAE
+
+
+def test_tap_words_lose_the_flag_that_cancels_over_a_pair():
+    assert cases.tap_without_flag(0xC0000C56) == 0xC56
+    assert cases.tap_without_flag(0x3FFFF470) == 0xFFFFF470
+    assert cases.tap_without_flag(0x40000258) == 0x258
+    for untouched in (0x106, 0xFFFFFFC0, 0x3E95F619):
+        assert cases.tap_without_flag(untouched) == untouched
+
+
+def test_dag_probe_rules_differ_only_where_the_signed_bounds_matter():
+    low = (0xB4800, 0x10, 0x5000, 0xB2000)
+    assert {dag.rule(k, *low) for k in dag.RULES} == {0xB4810}
+    below_zero = (0xB4800, 0xC0000C56, 0x5000, 0xB2000)
+    assert dag.rule("signed", *below_zero) == 0xC00BA456
+    assert dag.rule("unsigned", *below_zero) == 0xC00B5456
+    assert len(dag.cases()) == 400 and {c[0] for c in dag.cases()} == {"post", "modify"}

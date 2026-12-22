@@ -406,6 +406,9 @@ pub struct FirmwareOptions {
     /// `--firmware-piano-dyn-comp`: `PianoLayer::firmware_dyn_comp` (opt-in, D450; not part of
     /// `--firmware-all`, the evidence is the LLE only).
     pub piano_dyn_comp: bool,
+    /// `--firmware-program-transpose`: `Stage4Engine::firmware_program_transpose` (opt-in, OQ64;
+    /// not part of `--firmware-all`).
+    pub program_transpose: bool,
     /// `--firmware-master-stage`: `MasterBus::firmware_output` (opt-in, D1081; not part of
     /// `--firmware-all`).
     pub master_stage: bool,
@@ -415,6 +418,9 @@ pub struct FirmwareOptions {
     /// `--piano-keyup-fw`: `PianoLayer::firmware_key_up` (firmware key-up ratio and decay on the
     /// engine envelope path, opt-in; D226).
     pub piano_key_up: bool,
+    /// `--piano-unison-fw`: `PianoLayer::firmware_unison` (opt-in, needs the firmware piano
+    /// level law; not part of `--firmware-all`).
+    pub piano_unison: bool,
     /// `--firmware-piano-pedal-voices` / `--legacy-piano-pedal-voices`:
     /// `PianoLayer::firmware_pedal_voices` (notes struck with the damper pedal down take the
     /// firmware voice list, VERIFIED by the ARM run; on by default since D262, issue #679;
@@ -534,6 +540,8 @@ pub struct FirmwareOptions {
     pub synth_knob_words: bool,
     /// `--synth-fm-unison`: `SynthLayer::fm_unison` (FM sounds play Unison).
     pub synth_fm_unison: bool,
+    /// `--synth-octave-limit`: `SynthLayer::octave_fw_limit` (Octave Shift stops at +/-2).
+    pub synth_octave_limit: bool,
     /// `--synth-arp-range-law`: `SynthLayer::arp_range_law` (the ARM's arpeggiator RANGE pool).
     pub synth_arp_range_law: bool,
     /// `--synth-unison-gain <factor>`: `SynthLayer::unison_gain` (opt-in, default 1.0).
@@ -663,9 +671,11 @@ impl Default for FirmwareOptions {
             piano_touch: true,
             piano_slew: false,
             piano_dyn_comp: false,
+            program_transpose: false,
             master_stage: false,
             master_compressor: false,
             piano_key_up: false,
+            piano_unison: false,
             piano_pedal_voices: true,
             pedal_cc64: true,
             control_laws: ControlLaws::default(),
@@ -699,6 +709,7 @@ impl Default for FirmwareOptions {
             synth_stage3: false,
             synth_knob_words: false,
             synth_fm_unison: false,
+            synth_octave_limit: false,
             synth_arp_range_law: false,
             synth_unison_gain_milli: None,
             synth_unison_weights: false,
@@ -747,6 +758,7 @@ impl FirmwareOptions {
             synth_stage3: false,
             synth_knob_words: false,
             synth_fm_unison: false,
+            synth_octave_limit: false,
             synth_arp_range_law: false,
             synth_unison_gain_milli: None,
             synth_unison_weights: false,
@@ -811,9 +823,11 @@ impl FirmwareOptions {
             piano_touch: true,
             piano_slew: false,
             piano_dyn_comp: false,
+            program_transpose: false,
             master_stage: false,
             master_compressor: false,
             piano_key_up: false,
+            piano_unison: false,
             piano_pedal_voices: true,
             pedal_cc64: true,
             control_laws: ControlLaws::default(),
@@ -847,6 +861,7 @@ impl FirmwareOptions {
             synth_stage3: false,
             synth_knob_words: false,
             synth_fm_unison: false,
+            synth_octave_limit: false,
             synth_arp_range_law: false,
             synth_unison_gain_milli: None,
             synth_unison_weights: false,
@@ -882,8 +897,19 @@ impl FirmwareOptions {
 
     /// Parses the shared flags from a CLI argument list; unknown arguments are ignored so a host
     /// binary can mix in its own flags. Presets (`--firmware-all`, `--legacy-all`) apply first,
-    /// then individual flags override them.
+    /// then individual flags override them. `NS4_WAVE_TABLES` turns the WAVE bank on by default
+    /// (see [`crate::render_opts_wave`]).
     pub fn from_args(args: &[String]) -> Result<Self, String> {
+        let env = std::env::var(crate::render_opts_wave::WAVE_TABLES_ENV).ok();
+        Self::from_args_with_env(args, env.as_deref())
+    }
+
+    /// [`Self::from_args`] with the value of `NS4_WAVE_TABLES` passed in for the WAVE-bank default,
+    /// so a test that compares against the defaults does not depend on the caller's environment.
+    pub(crate) fn from_args_with_env(
+        args: &[String],
+        wave_tables_env: Option<&str>,
+    ) -> Result<Self, String> {
         let has = |name: &str| args.iter().any(|a| a == name);
         let value = |name: &str| {
             args.iter()
@@ -991,10 +1017,12 @@ impl FirmwareOptions {
             o.synth_velocity_fw = false;
         }
         o.piano_slew |= has("--piano-slew-fw");
+        o.program_transpose |= has("--firmware-program-transpose");
         o.piano_dyn_comp |= has("--firmware-piano-dyn-comp");
         o.master_stage |= has("--firmware-master-stage");
         o.master_compressor |= has("--firmware-master-compressor");
         o.piano_key_up |= has("--piano-keyup-fw");
+        o.piano_unison |= has("--piano-unison-fw");
         o.piano_pedal_voices |= has("--firmware-piano-pedal-voices");
         if has("--legacy-piano-pedal-voices") {
             o.piano_pedal_voices = false;
@@ -1073,6 +1101,7 @@ impl FirmwareOptions {
         o.synth_stage3 |= has("--synth-stage3");
         o.synth_knob_words |= has("--synth-knob-words");
         o.synth_fm_unison |= has("--synth-fm-unison");
+        o.synth_octave_limit |= has("--synth-octave-limit");
         o.synth_arp_range_law |= has("--synth-arp-range-law");
         o.synth_unison_weights |= has("--synth-unison-weights");
         o.synth_fw_env_law |= has("--synth-fw-env-law");
@@ -1155,9 +1184,7 @@ impl FirmwareOptions {
         let env_tables = crate::render_opts_wave::default_tables_path(
             value("--synth-wave-tables").is_some(),
             has("--no-synth-wave-bank"),
-            std::env::var(crate::render_opts_wave::WAVE_TABLES_ENV)
-                .ok()
-                .as_deref(),
+            wave_tables_env,
         );
         let tables_path = value("--synth-wave-tables")
             .map(std::path::PathBuf::from)
@@ -1299,6 +1326,7 @@ impl FirmwareOptions {
         apply_piano_level(engine, self.piano_firmware_level);
         engine.piano_a.firmware_bus_scale = self.piano_bus_scale;
         engine.piano_b.firmware_bus_scale = self.piano_bus_scale;
+        engine.firmware_program_transpose = self.program_transpose;
         engine.piano_a.firmware_touch = self.piano_touch;
         engine.piano_b.firmware_touch = self.piano_touch;
         engine.piano_a.firmware_slew = self.piano_slew;
@@ -1311,6 +1339,8 @@ impl FirmwareOptions {
             .set_firmware_compressor_follow(self.master_compressor);
         engine.piano_a.firmware_key_up = self.piano_key_up;
         engine.piano_b.firmware_key_up = self.piano_key_up;
+        engine.piano_a.firmware_unison = self.piano_unison;
+        engine.piano_b.firmware_unison = self.piano_unison;
         engine.piano_a.firmware_pedal_voices = self.piano_pedal_voices;
         engine.piano_b.firmware_pedal_voices = self.piano_pedal_voices;
         engine.piano_a.firmware_soft_pedal = self.piano_soft_pedal;
@@ -1444,6 +1474,8 @@ impl FirmwareOptions {
             .set_firmware_compressor_follow(self.master_compressor);
         engine.piano_a.firmware_key_up = self.piano_key_up;
         engine.piano_b.firmware_key_up = self.piano_key_up;
+        engine.piano_a.firmware_unison = self.piano_unison;
+        engine.piano_b.firmware_unison = self.piano_unison;
         engine.piano_a.firmware_pedal_voices = self.piano_pedal_voices;
         engine.piano_b.firmware_pedal_voices = self.piano_pedal_voices;
         engine.piano_a.firmware_soft_pedal = self.piano_soft_pedal;
@@ -1676,6 +1708,9 @@ impl FirmwareOptions {
         engine.synth_a.fm_unison = self.synth_fm_unison;
         engine.synth_b.fm_unison = self.synth_fm_unison;
         engine.synth_c.fm_unison = self.synth_fm_unison;
+        engine.synth_a.octave_fw_limit = self.synth_octave_limit;
+        engine.synth_b.octave_fw_limit = self.synth_octave_limit;
+        engine.synth_c.octave_fw_limit = self.synth_octave_limit;
         engine.synth_a.arp_range_law = self.synth_arp_range_law;
         engine.synth_b.arp_range_law = self.synth_arp_range_law;
         engine.synth_c.arp_range_law = self.synth_arp_range_law;
@@ -1855,6 +1890,9 @@ impl FirmwareOptions {
         if self.piano_key_up {
             parts.push("piano-keyup".into());
         }
+        if self.piano_unison {
+            parts.push("piano-unison".into());
+        }
         if !self.piano_pedal_voices {
             parts.push("legacy-piano-pedal-voices".into());
         }
@@ -1947,6 +1985,9 @@ impl FirmwareOptions {
         }
         if self.synth_fm_unison {
             parts.push("fm-unison".into());
+        }
+        if self.synth_octave_limit {
+            parts.push("octave-limit".into());
         }
         if self.synth_knob_words {
             parts.push("knob-words".into());
@@ -2155,13 +2196,29 @@ mod tests {
         v.iter().map(|s| s.to_string()).collect()
     }
 
+    fn from_args_no_env(a: &[String]) -> Result<FirmwareOptions, String> {
+        FirmwareOptions::from_args_with_env(a, None)
+    }
+
+    #[test]
+    fn the_wave_tables_value_reaches_only_the_wave_bank_default() {
+        assert_eq!(from_args_no_env(&[]), Ok(FirmwareOptions::default()));
+        let missing = Some("no-such-os-update-file");
+        assert!(FirmwareOptions::from_args_with_env(&[], missing).is_err());
+        let off = args(&["--no-synth-wave-bank"]);
+        assert_eq!(
+            FirmwareOptions::from_args_with_env(&off, missing),
+            Ok(FirmwareOptions::default())
+        );
+    }
+
     #[test]
     fn from_args_parses_flags_presets_and_ignores_unknown() {
         assert_eq!(
-            FirmwareOptions::from_args(&args(&["gui", "--program", "x.ns4p"])),
+            from_args_no_env(&args(&["gui", "--program", "x.ns4p"])),
             Ok(FirmwareOptions::default())
         );
-        let o = FirmwareOptions::from_args(&args(&[
+        let o = from_args_no_env(&args(&[
             "--tone-source",
             "b3wheels",
             "--filter-engine",
@@ -2179,7 +2236,7 @@ mod tests {
         assert_eq!(o.b3_tail, Some(false));
         assert!(o.fx == FirmwareFx::ALL && o.piano_firmware_level && o.measured_laws);
         assert!(!o.piano_bus_scale, "the bus scale is opt-in");
-        let bus = FirmwareOptions::from_args(&args(&["--firmware-piano-bus"])).unwrap();
+        let bus = from_args_no_env(&args(&["--firmware-piano-bus"])).unwrap();
         assert!(bus.piano_bus_scale);
         assert!(
             o.piano_touch,
@@ -2195,14 +2252,14 @@ mod tests {
         assert!(e.piano_a.firmware_pedal_voices && e.piano_b.firmware_pedal_voices);
         assert!(FirmwareOptions::firmware_all().piano_pedal_voices);
         assert!(!FirmwareOptions::legacy_all().piano_pedal_voices);
-        let legacy = FirmwareOptions::from_args(&args(&["--legacy-piano-pedal-voices"])).unwrap();
+        let legacy = from_args_no_env(&args(&["--legacy-piano-pedal-voices"])).unwrap();
         assert!(
             !legacy.piano_pedal_voices && legacy.summary().contains("legacy-piano-pedal-voices")
         );
         let mut e = Stage4Engine::new(48_000.0);
         legacy.apply_to(&mut e);
         assert!(!e.piano_a.firmware_pedal_voices && !e.piano_b.firmware_pedal_voices);
-        let wins = FirmwareOptions::from_args(&args(&[
+        let wins = from_args_no_env(&args(&[
             "--firmware-piano-pedal-voices",
             "--legacy-piano-pedal-voices",
         ]))
@@ -2216,11 +2273,8 @@ mod tests {
         assert!(FirmwareOptions::firmware_all().pedal_cc64);
         assert!(!FirmwareOptions::legacy_all().pedal_cc64);
         assert!(!FirmwareOptions::legacy_all().piano_soft_pedal);
-        let l = FirmwareOptions::from_args(&args(&[
-            "--legacy-pedal-cc64",
-            "--legacy-piano-soft-pedal",
-        ]))
-        .unwrap();
+        let l =
+            from_args_no_env(&args(&["--legacy-pedal-cc64", "--legacy-piano-soft-pedal"])).unwrap();
         assert!(!l.pedal_cc64 && !l.piano_soft_pedal);
         assert!(l.summary().contains("legacy-pedal-cc64"));
         assert!(l.summary().contains("legacy-piano-soft-pedal"));
@@ -2229,7 +2283,7 @@ mod tests {
         assert!(
             !e2.firmware_cc64 && !e2.piano_a.firmware_soft_pedal && !e2.piano_b.firmware_soft_pedal
         );
-        let back = FirmwareOptions::from_args(&args(&[
+        let back = from_args_no_env(&args(&[
             "--legacy-pedal-cc64",
             "--firmware-pedal-cc64",
             "--legacy-piano-soft-pedal",
@@ -2249,13 +2303,12 @@ mod tests {
                 && FirmwareOptions::firmware_all().piano_pedal_restrike
                 && !FirmwareOptions::legacy_all().piano_pedal_restrike
         );
-        let restrike =
-            FirmwareOptions::from_args(&args(&["--legacy-piano-pedal-restrike"])).unwrap();
+        let restrike = from_args_no_env(&args(&["--legacy-piano-pedal-restrike"])).unwrap();
         assert!(
             !restrike.piano_pedal_restrike
                 && restrike.summary().contains("legacy-piano-pedal-restrike")
         );
-        let wins = FirmwareOptions::from_args(&args(&[
+        let wins = from_args_no_env(&args(&[
             "--firmware-piano-pedal-restrike",
             "--legacy-piano-pedal-restrike",
         ]))
@@ -2265,13 +2318,13 @@ mod tests {
         restrike.apply_to(&mut e);
         assert!(!e.piano_a.firmware_pedal_restrike && !e.piano_b.firmware_pedal_restrike);
         assert!(!o.piano_timbre_gain, "the firmware timbre gain is opt-in");
-        let timbre = FirmwareOptions::from_args(&args(&["--firmware-piano-timbre"])).unwrap();
+        let timbre = from_args_no_env(&args(&["--firmware-piano-timbre"])).unwrap();
         assert!(timbre.piano_timbre_gain && timbre.summary().contains("piano-timbre"));
         let mut e = Stage4Engine::new(48_000.0);
         timbre.apply_to(&mut e);
         assert!(e.piano_a.firmware_timbre_gain && e.piano_b.firmware_timbre_gain);
         assert!(!o.piano_chain_scale, "the receiver chain scale is opt-in");
-        let chain = FirmwareOptions::from_args(&args(&["--firmware-piano-chain"])).unwrap();
+        let chain = from_args_no_env(&args(&["--firmware-piano-chain"])).unwrap();
         assert!(chain.piano_chain_scale && chain.summary().contains("piano-chain"));
         let mut e = Stage4Engine::new(48_000.0);
         chain.apply_to(&mut e);
@@ -2284,10 +2337,10 @@ mod tests {
         );
         assert!(!FirmwareOptions::legacy_all().piano_layer_law);
         assert!(FirmwareOptions::firmware_all().piano_layer_law);
-        let legacy = FirmwareOptions::from_args(&args(&["--legacy-piano-layer-law"])).unwrap();
+        let legacy = from_args_no_env(&args(&["--legacy-piano-layer-law"])).unwrap();
         assert!(!legacy.piano_layer_law && legacy.summary().contains("legacy-piano-layer-law"));
         let both = ["--firmware-piano-layer-law", "--legacy-piano-layer-law"];
-        let wins = FirmwareOptions::from_args(&args(&both)).unwrap();
+        let wins = from_args_no_env(&args(&both)).unwrap();
         assert!(!wins.piano_layer_law, "the legacy flag wins");
         assert!(!FirmwareOptions::default()
             .summary()
@@ -2298,7 +2351,7 @@ mod tests {
         );
         assert!(!o.summary().contains("synth-layer"));
         assert!(!FirmwareOptions::legacy_all().synth_layer_law);
-        let sl = FirmwareOptions::from_args(&args(&["--legacy-synth-layer-law"])).unwrap();
+        let sl = from_args_no_env(&args(&["--legacy-synth-layer-law"])).unwrap();
         assert!(!sl.synth_layer_law && sl.summary().contains("legacy-synth-layer"));
         let mut e = Stage4Engine::new(48_000.0);
         assert!(
@@ -2307,16 +2360,16 @@ mod tests {
         );
         sl.apply_to(&mut e);
         assert!(!e.synth_layer_law);
-        let again = FirmwareOptions::from_args(&args(&["--firmware-synth-layer-law"])).unwrap();
+        let again = from_args_no_env(&args(&["--firmware-synth-layer-law"])).unwrap();
         again.apply_to(&mut e);
         assert!(e.synth_layer_law, "the old opt-in flag stays accepted");
         let mut e = Stage4Engine::new(48_000.0);
         bus.apply_to(&mut e);
         assert!(e.piano_a.firmware_bus_scale && e.piano_b.firmware_bus_scale);
-        let all = FirmwareOptions::from_args(&args(&["--firmware-all"])).unwrap();
+        let all = from_args_no_env(&args(&["--firmware-all"])).unwrap();
         assert_eq!(all, FirmwareOptions::firmware_all());
         assert!(!all.measured_laws);
-        let over = FirmwareOptions::from_args(&args(&[
+        let over = from_args_no_env(&args(&[
             "--firmware-all",
             "--tone-source",
             "vox",
@@ -2325,9 +2378,9 @@ mod tests {
         .unwrap();
         assert_eq!(over.tone_source, Some(ToneWheelSource::Vox));
         assert!(!over.piano_firmware_level);
-        let legacy = FirmwareOptions::from_args(&args(&["--firmware-all", "--legacy-all"]));
+        let legacy = from_args_no_env(&args(&["--firmware-all", "--legacy-all"]));
         assert_eq!(legacy, Ok(FirmwareOptions::legacy_all()));
-        assert!(FirmwareOptions::from_args(&args(&["--tone-source", "bogus"])).is_err());
+        assert!(from_args_no_env(&args(&["--tone-source", "bogus"])).is_err());
     }
 
     #[test]
@@ -3090,7 +3143,7 @@ mod tests {
 
     #[test]
     fn firmware_reverb_flag_switches_only_the_reverb() {
-        let o = FirmwareOptions::from_args(&args(&["--firmware-reverb"])).unwrap();
+        let o = from_args_no_env(&args(&["--firmware-reverb"])).unwrap();
         assert!(o.fx.reverb && o.fx.ports_on().len() == 8 && o.fx.reverb_mix);
         let mut e = Stage4Engine::new(48_000.0);
         o.apply_to(&mut e);
@@ -3109,7 +3162,7 @@ mod tests {
             .fx_chains
             .iter()
             .all(|c| c.firmware_fx.reverb && c.firmware_fx.compressor));
-        FirmwareOptions::from_args(&args(&["--legacy-reverb"]))
+        from_args_no_env(&args(&["--legacy-reverb"]))
             .unwrap()
             .apply_exact(&mut e);
         assert!(e.fx_chains.iter().all(|c| !c.firmware_fx.reverb));
@@ -3564,6 +3617,18 @@ mod tests {
 
         d.apply_to(&mut e);
         assert!(e.fx_chains.iter().all(|c| c.firmware_fx.mod_fx_laws));
+    }
+
+    #[test]
+    fn piano_unison_is_opt_in_and_reaches_both_layers() {
+        let off = FirmwareOptions::from_args(&args(&[])).unwrap();
+        assert!(!off.piano_unison && !off.summary().contains("piano-unison"));
+        assert!(!FirmwareOptions::firmware_all().piano_unison);
+        let on = FirmwareOptions::from_args(&args(&["--piano-unison-fw"])).unwrap();
+        assert!(on.summary().contains("piano-unison"));
+        let mut engine = Stage4Engine::new(48_000.0);
+        on.apply_to(&mut engine);
+        assert!(engine.piano_a.firmware_unison && engine.piano_b.firmware_unison);
     }
 }
 

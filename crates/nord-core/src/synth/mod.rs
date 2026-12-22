@@ -550,6 +550,8 @@ pub struct SynthLayer {
     /// button stops at +/-1 on a whole-keyboard layer (manual p.28, `SynthUi::octave_limit`); the
     /// per-zone limits are not in the manual. Confirm on hardware.
     pub octave_offset: i8,
+    /// New notes clamp `octave_offset` to the firmware's +/-2 instead of +/-3 (OQ79, opt-in).
+    pub octave_fw_limit: bool,
     last_freq_hz: f32,
 
     // LFO Modulation
@@ -740,6 +742,7 @@ impl SynthLayer {
             master_tune_cents: 0.0,
             vib_phase: 0.0,
             octave_offset: 0,
+            octave_fw_limit: false,
             last_freq_hz: 0.0,
 
             lfo_shape: LfoShape::Triangle,
