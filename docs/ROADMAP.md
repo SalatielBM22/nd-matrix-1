@@ -557,6 +557,7 @@ The ticks below mean the model exists and is tested. Which parts match the firmw
 - [x] AppImage runtime license notices and LGPL corresponding source (`ns4-sgro`, D242)
 - [ ] AppImage catalog compatibility: Ubuntu 22.04 build, bundled xkbcommon, catalog file name (`ns4-nyqj`, D248; needs a release, then `/retest` on appimage.github.io PR 12432)
 - [x] Offline library manager `nord-manager` (open `.ns4b` / `.ns4pbundle`, organize, save, export; `ns4-ndmg`, [spec](specs/library-manager.md)) and bundles open in the GUI (`ns4-bndl`)
+- [x] Desktop app updater: daily release check, SHA256-verified download, Windows / macOS / AppImage install (`ns4-xodh`, [spec](specs/app-updater.md))
 - [ ] Restore a manager-written backup on the keyboard and confirm the ASSUMED tags (`ns4-ktpw`); sound folder, memory meters, duplicates (`ns4-3l0e`)
 - [x] Rename `nord-plugin-standalone` to `nd-matrix-1-standalone` and fail releases that ship any `nord-` name (`ns4-b9rn`)
 - [x] Remove in-GUI sponsorship button to keep strictly non-commercial posture (`ns4-s3pn`; README badge and `.github/FUNDING.yml` removed too)
