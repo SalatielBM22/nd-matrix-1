@@ -179,6 +179,7 @@ impl PianoLayer {
             sample_step_detune: step * start.detune_ratio,
             extra: start.extra,
             firmware_pan: start.firmware_pan,
+            serial: self.take_serial(),
             ..PianoVoice::default()
         };
     }
