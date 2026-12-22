@@ -17,7 +17,7 @@ A piano setting that the instrument disables is silent in the core too.
 ## Acceptance Criteria
 - [ ] Gating by piano version, size and type, using the library metadata the loader already reads
 - [ ] EP Soft Release damps the release; Clav and Harpsichord ignore it
-- [ ] Unison mechanism decided from the firmware (OQ73) before any DSP change
+- [x] Unison mechanism decided from the firmware (OQ73) before any DSP change (opt-in `--piano-unison-fw`, [piano-unison](../docs/research/piano-unison.md))
 - [ ] Tests fail without the change; default renders of compatible pianos unchanged
 
 ## Out of Scope
