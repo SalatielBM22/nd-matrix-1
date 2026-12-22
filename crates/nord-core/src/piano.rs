@@ -1709,11 +1709,10 @@ impl PianoLayer {
             };
             self.dyn_comp_env += coeff * (peak - self.dyn_comp_env);
             let amt = f32::from(self.dyn_comp.min(3)) / 3.0;
-            let comp_gain = if self.dyn_comp_env > 0.12 {
-                1.0 / (1.0 + amt * 2.8 * (self.dyn_comp_env - 0.12))
-            } else {
-                1.0 + 0.35 * amt
-            };
+            // Make-up gain on both sides of the threshold: a step there switches the level
+            // at audio rate and crackles (#1204).
+            let over = (self.dyn_comp_env - 0.12).max(0.0);
+            let comp_gain = (1.0 + 0.35 * amt) / (1.0 + amt * 2.8 * over);
             shaped_l *= comp_gain;
             shaped_r *= comp_gain;
         }
@@ -1761,6 +1760,43 @@ impl PianoLayer {
             shaped_l + res_l * self.string_res_gain,
             shaped_r + res_r * self.string_res_gain,
         ]
+    }
+}
+
+#[cfg(test)]
+mod dyn_comp_tests {
+    use super::*;
+    use std::sync::Arc;
+
+    /// Issue #1204: the compressor gain must move smoothly, or a signal around its threshold
+    /// is amplitude-switched at audio rate (crackle).
+    #[test]
+    fn dyn_comp_gain_has_no_steps() {
+        let pcm: Vec<f32> = (0..48_000)
+            .map(|i| (std::f32::consts::TAU * 220.0 * i as f32 / 48_000.0).sin() * 0.8)
+            .collect();
+        let sound = Arc::new(NpnoSound::new_synthetic("sine", 57, &pcm, 48_000.0));
+        for dyn_comp in 1..=3 {
+            let render = |dc: u8| -> Vec<f32> {
+                let mut piano = PianoLayer::new(48_000.0);
+                piano.set_sound(Some(sound.clone()));
+                piano.string_resonance_enabled = false;
+                piano.dyn_comp = dc;
+                piano.note_on(57, 127);
+                (0..24_000).map(|_| piano.render_frame()[0]).collect()
+            };
+            let ratios: Vec<f32> = render(0)
+                .iter()
+                .zip(render(dyn_comp))
+                .filter(|(dry, _)| dry.abs() > 0.02)
+                .map(|(dry, wet)| wet / dry)
+                .collect();
+            let step = ratios
+                .windows(2)
+                .map(|w| (w[1] / w[0] - 1.0).abs())
+                .fold(0.0, f32::max);
+            assert!(step < 0.02, "dyn_comp {dyn_comp}: gain step {step}");
+        }
     }
 }
 
