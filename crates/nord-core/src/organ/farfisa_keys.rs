@@ -95,6 +95,17 @@ impl FarfisaKeys {
         }
     }
 
+    /// Releases every key and drops the pending output (a stage handed to another layer).
+    pub(super) fn release_all(&mut self) {
+        for note in 0..self.keys.len() {
+            self.note_off(note);
+        }
+        self.cooldown = 0;
+        self.pending = 0;
+        self.hist = [0.0; 4];
+        self.pos = 0.0;
+    }
+
     /// `true` while a key is held or the machine still rings down.
     pub(super) fn active(&self) -> bool {
         self.cooldown > 0 || self.pending > 0
@@ -165,7 +176,10 @@ impl OrganLayer {
     /// is not built: `farfisa_processor` stays as requested, [`Self::farfisa_firmware_loaded`] is
     /// `false` and the layer plays its non-firmware Farfisa model (D22).
     pub fn set_farfisa_processor(&mut self, on: bool) {
-        let image = if on && self.farfisa_keys.is_none() {
+        if on && self.farfisa_keys.is_none() {
+            self.farfisa_keys = self.parts.farfisa.take();
+        }
+        let image = if on && self.farfisa_keys.is_none() && self.parts.may_load() {
             from_env().ok().flatten()
         } else {
             None
