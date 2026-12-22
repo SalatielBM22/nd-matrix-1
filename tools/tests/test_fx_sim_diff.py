@@ -81,10 +81,10 @@ def test_words_under_the_probe_code_move_with_their_pointers():
     assert words == {0xB2104: 0xE1000}
 
 
-def test_every_routine_has_a_length_and_three_copies_but_the_leslie():
+def test_every_routine_has_a_length_and_three_copies_but_the_single_image_ones():
     for name, (_, copies) in diff.ROUTINES.items():
         assert name in diff.LENGTH
-        assert len(copies) == (1 if name == "leslie" else 3)
+        assert len(copies) == (1 if name in ("leslie", "spring") else 3)
 
 
 def test_case_files_are_read_back_by_the_simulator_runner(tmp_path):
@@ -104,3 +104,9 @@ def test_the_probe_tables_can_be_placed_in_another_block(tmp_path):
     a, b = (default / "cens.asm").read_text(), (moved / "cens.asm").read_text()
     assert ".section/dm seg_dmda;" in a and "_pad" not in a
     assert ".section/dm seg_l1_block1;" in b and ".var _pad[0x6B00];" in b
+
+
+def test_the_spring_scenario_keeps_its_buffers_below_the_dropped_addresses():
+    mem, written = cases.spring_scenario(__import__("random").Random(1), 0)
+    assert written and max(set(mem) | written) < 0xB8000
+    assert cases.spring_registers({"m9": 0})["i1"] == 0xB0CAE

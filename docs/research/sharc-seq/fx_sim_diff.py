@@ -33,10 +33,10 @@ from fx_sim_reloc import absolute_dm, relocate, relocation, table_addresses, tab
 # these are copied, the rest of the simulator's memory (vector table, C runtime) stays.
 LENGTH = {'delay': 0x1FF, 'delay-synth': 0x206, 'delay-ring': 0x25D, 'compressor': 0x80, 'drive': 0x14E,
           'cabinet': 0x100, 'cabinet2': 0x117, 'tremolo': 0xF3, 'tone2': 0xA3, 'tone4': 0xEF, 'lp24': 0x111,
-          'leslie': 0xCD3, 'reverb': 0x1E6,
+          'leslie': 0xCD3, 'reverb': 0x1E6, 'spring': 0x19,
           'apan': 0x8C, 'pump': 0x67, 'chor4': 0x130, 'chor5': 0x135, 'flang': 0xAC, 'phas0': 0x161, 'phas1': 0xD4, 'vibe': 0x130, 'ens': 0x155, 'spin': 0x226, 'rm': 0xAB, 'wah': 0xC9, 'awah': 0xC6}
 # Routines outside the entry range that a routine calls through `CALL (M8, I8)`.
-CALLEES = {'leslie': [(0x1237F8, 0x117)]}
+CALLEES = {'leslie': [(0x1237F8, 0x117)], 'spring': [(0x123F61, 0x21D)]}
 # `reverb`: the core the wrapper calls, at another address in the PNO copy.
 COPY_CALLEES = {('reverb', 'FX'): [(0x120D8A, 0x251)], ('reverb', 'PNO'): [(0x120BAE, 0x251)]}
 # Words a routine reads through pointers that its scenario does not set. Unwatched, the simulator
@@ -59,6 +59,7 @@ ROUTINES = {
     'lp24': ('lp24', [('FX', 2, 0x124586), ('FX', 1, 0x124EFA), ('PNO', 1, 0x125261)]),
     'leslie': ('leslie', [('PNO', 1, 0x1256AD)]),
     'reverb': ('reverb', [('FX', 2, 0x120FDB), ('FX', 1, 0x120FDB), ('PNO', 1, 0x120DFF)]),
+    'spring': ('spring', [('FX', 2, 0x12435C)]),
     # Mod 1 / Mod 2 effects (the organ and piano units run the PNO core 1 copies)
     'apan': ('apan', [('FX', 2, 0x122D93), ('FX', 1, 0x123707), ('PNO', 1, 0x123A6E)]),
     'pump': ('pump', [('FX', 2, 0x122D2C), ('FX', 1, 0x1236A0), ('PNO', 1, 0x123A07)]),
@@ -126,6 +127,10 @@ def scenarios(kind, a, rnd, regs_base):
         got = sc.reverb_scenarios(os.path.join(a.images, 'FX', 'core2_sram.bin'), REVERB_TYPES, REVERB_CALLS)
         return [({'%s%d' % (p, n): r[p][n] for p in 'rsimlb' for n in range(16)}, mem, wr) for r, mem, wr in got]
     out = []
+    if kind == 'spring':
+        for k in range(a.cases):
+            out.append((sc.spring_registers(regs_base),) + sc.spring_scenario(rnd, k % 2))
+        return out
     if kind == 'cabinet':
         import fx_amp_cabinet as amp
         from pathlib import Path

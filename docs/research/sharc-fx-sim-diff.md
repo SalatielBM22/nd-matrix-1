@@ -36,7 +36,8 @@ Each case copies the routine (and what it calls) into the simulator and the mode
 | spin | PNO | 24 | 23 exact; case 2 does not return on the simulator (also alone). The model completes, and the same scenario is exact on both FX copies. Cause unknown |
 | Leslie `0x1256AD` | PNO (only copy) | 6 (calls 0, 1, 7, 40, 200, 600) | exact |
 | multi-tap reverb wrapper `0x120FDB` / `0x120DFF` | 3 | 0 | not runnable: case 0 does not return on the simulator. With an `RTS` patched in, the wrapper returns up to the call of its core (`0x120D8A` in FX) and not after it. Cause not found |
-| piano multi-tap reverb `0x1211C1`, spring reverb | | 0 | not run: no context layout for a scenario |
+| spring reverb `0x12435C` and its core `0x123F61` | FX 2 | 24 (types 0 and 1, 16 / 24 word delay lines) | exact |
+| piano multi-tap reverb `0x1211C1` | FX 2 | 0 | not run: it calls the same core `0x120D8A` as `0x120FDB` |
 
 The same cases on a 21489-rules core (the rules of the `sharc-fx` oracle) differ from the simulator only in flag registers for every exact routine (`adsp21489_beyond_flags` 0 in the report).
 
