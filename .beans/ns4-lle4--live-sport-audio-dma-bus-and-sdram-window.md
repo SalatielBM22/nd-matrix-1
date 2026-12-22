@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-11-23T21:40:00Z
-updated_at: 2026-12-21T22:00:00Z
+updated_at: 2026-12-22T12:00:00Z
 parent: ns4-lle1
 ---
 
@@ -34,6 +34,12 @@ Audio flows live from the tone-generating SHARC chips (`ORG`, `PNO`, `SY1SY2`, `
 - [ ] FX Core2 produces output: silent in every run (stage chain is the null stub; output pointer `0x0A0B00C8` is the DMA view of local `DM(0xB00C8)`)
 - [ ] `nord-arm` captures the real EMIFA ports so the recorded boot log is not needed (D265 follow-up)
 - [ ] Frame exchange inside the threaded scheduler: the deterministic threaded bus exists (`ns4-thbs`, `runner/threaded_bus/`) but is not wired into `LleEngine`
+
+### Firmware routing (2026-12-22, D482, [lle-fx-routing](../docs/research/lle-fx-routing.md))
+- [x] Opt-in routing of the tone chips into FX Core1/Core2 from the DMA descriptors; default digests unchanged
+- [x] PNO core 2 audio (organ and synth programs) reaches the host through FX Core1
+- [ ] ORG core 1 / core 2 and FX Core2 carry audio (zero in every run)
+- [ ] SY sample voices and SMP piano voices routed from evidence (SY has no known receiver; SMP keeps the assumed port)
 
 ## Out of Scope
 ARM0 host integration (`ns4-lle5`); GUI/plugin integration (`ns4-lle7`).

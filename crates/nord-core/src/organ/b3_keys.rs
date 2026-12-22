@@ -123,24 +123,52 @@ pub(super) const fn upper_footage_ratio(j: usize) -> f32 {
 }
 
 /// Footage weights `[16', 5 1/3', 8', 4']` of any key: the captured rows, linear in the note
-/// between neighbours and flat beyond the first and last captured key.
+/// between neighbours and flat beyond the first and last captured key. Read from [`ALL_KEYS_W`]:
+/// the percussion sum asks for every held key on every frame.
 ///
 /// EMPIRICAL between the 24 captured keys (VERIFIED at them); the taper steps of the ARM table are
 /// not resolved by 24 samples, so the interpolation error is not bounded by the capture.
+#[inline]
 pub(super) fn key_footage_weights(key: i32) -> [f32; 4] {
-    let k = key.clamp(i32::from(KEY_NOTES[0]), i32::from(KEY_NOTES[23]));
-    let hi = KEY_NOTES
-        .iter()
-        .position(|&n| i32::from(n) >= k)
-        .unwrap_or(KEY_NOTES.len() - 1);
-    if i32::from(KEY_NOTES[hi]) == k || hi == 0 {
+    ALL_KEYS_W[key.clamp(0, 127) as usize]
+}
+
+/// [`interpolate_footage_weights`] of the keys 0..=127, built at compile time.
+const ALL_KEYS_W: [[f32; 4]; 128] = {
+    let mut t = [[0.0; 4]; 128];
+    let mut key = 0;
+    while key < 128 {
+        t[key] = interpolate_footage_weights(key as i32);
+        key += 1;
+    }
+    t
+};
+
+/// The rule behind [`key_footage_weights`].
+const fn interpolate_footage_weights(key: i32) -> [f32; 4] {
+    let (first, last) = (KEY_NOTES[0] as i32, KEY_NOTES[23] as i32);
+    let k = if key < first {
+        first
+    } else if key > last {
+        last
+    } else {
+        key
+    };
+    let mut hi = 0;
+    while (KEY_NOTES[hi] as i32) < k {
+        hi += 1;
+    }
+    if KEY_NOTES[hi] as i32 == k || hi == 0 {
         return KEY_W[hi];
     }
-    let (n0, n1) = (f32::from(KEY_NOTES[hi - 1]), f32::from(KEY_NOTES[hi]));
+    let (n0, n1) = (KEY_NOTES[hi - 1] as f32, KEY_NOTES[hi] as f32);
     let t = (k as f32 - n0) / (n1 - n0);
-    let mut out = [0.0f32; 4];
-    for ((o, &a), &b) in out.iter_mut().zip(&KEY_W[hi - 1]).zip(&KEY_W[hi]) {
-        *o = a + t * (b - a);
+    let (a, b) = (KEY_W[hi - 1], KEY_W[hi]);
+    let mut out = [0.0; 4];
+    let mut c = 0;
+    while c < 4 {
+        out[c] = a[c] + t * (b[c] - a[c]);
+        c += 1;
     }
     out
 }
@@ -222,5 +250,24 @@ mod tests {
         assert_eq!(footage_column(8), 3);
         assert_eq!(upper_footage_ratio(3), 1.0);
         assert!(upper_footage_ratio(6) < 0.51 && upper_footage_ratio(6) > 0.49);
+    }
+
+    #[test]
+    fn the_compile_time_key_table_equals_the_runtime_interpolation_bit_for_bit() {
+        // the iterator version the table replaced, evaluated at run time
+        let at_run_time = |key: i32| -> [f32; 4] {
+            let k = key.clamp(i32::from(KEY_NOTES[0]), i32::from(KEY_NOTES[23]));
+            let hi = KEY_NOTES.iter().position(|&n| i32::from(n) >= k).unwrap();
+            if i32::from(KEY_NOTES[hi]) == k || hi == 0 {
+                return KEY_W[hi];
+            }
+            let (n0, n1) = (f32::from(KEY_NOTES[hi - 1]), f32::from(KEY_NOTES[hi]));
+            let t = (k as f32 - n0) / (n1 - n0);
+            std::array::from_fn(|c| KEY_W[hi - 1][c] + t * (KEY_W[hi][c] - KEY_W[hi - 1][c]))
+        };
+        for key in -60..200 {
+            let got = key_footage_weights(std::hint::black_box(key)).map(f32::to_bits);
+            assert_eq!(got, at_run_time(key).map(f32::to_bits), "key {key}");
+        }
     }
 }

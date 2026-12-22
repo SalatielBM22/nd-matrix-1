@@ -15,6 +15,22 @@ Checked: 2026-11-19. Code: `crates/nord-gui/src/audio/{callback,meter,meter_ui,i
 
 The GUI path does not call `begin_block` (extern volume sync, FX / organ sharing), which `process_block` and `process_block_multi` run once per block. Known difference, not changed here (it would change the sound).
 
+## Repaint
+
+The standalone app draws a frame only when something can have changed (D462, `idle_repaint.rs`). The plugin editor has its own host-driven frame loop.
+
+| Trigger | Frame |
+|---|---|
+| pointer, key, window events | egui's own |
+| MIDI-held keys, level meter crossing 0.002, engine MIDI input count (program change, pedal step) | watcher thread, sampled every 16 ms |
+| level meter audible | every frame (meter ballistics, unchanged) |
+| toast expiry, parameter hint expiry | scheduled for that moment |
+| file dialog open | 100 ms |
+| background decode | 50 ms |
+| settings drawer open (audio counters) | 200 ms |
+| `--screenshot`, `--program` load | 16 ms |
+| nothing | 1 s heartbeat |
+
 ## Meter
 
 `AudioMeter` is atomics only (no allocation, lock or I/O); the callback is the single writer. The header level meter reads `live_peak()`, the peak of the last block. The standalone callback writes it through `record`; the plugin writes it from `process()` through `record_peak` (peak of the main outputs, issue #968), and the meter shows 0 when the peak is below 0.002 (no stand-in level while keys are held). Checked: `record_peak_follows_the_last_block_and_keeps_the_session_maximum`, plugin test `test_editor_keybed_note_reaches_process_output` assertion on `meter.live_peak()`. Not checked: the drawn meter in a DAW.

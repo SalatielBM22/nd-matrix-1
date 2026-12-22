@@ -114,3 +114,32 @@ fn matched_chain_is_finite_silent_for_silence_and_only_affects_firmware_amps() {
     };
     assert_eq!(run(true), run(false));
 }
+
+#[test]
+fn a_parked_converter_comes_back_as_a_new_one() {
+    let render = |fx: &mut LayerFxChain| -> Vec<[u32; 2]> {
+        (0..2_000)
+            .map(|i| {
+                let x = (i as f32 * 0.21).sin() * 0.5;
+                let [l, r] = fx.process_frame([x, x]);
+                [l.to_bits(), r.to_bits()]
+            })
+            .collect()
+    };
+    let chain = || {
+        let mut fx = LayerFxChain::new(48_000.0);
+        fx.amp_cabinet = AmpCabinet::Twin;
+        fx.drive_amount = 0.5;
+        fx
+    };
+    let mut used = chain();
+    render(&mut used);
+    used.set_fx_rate_match(false);
+    used.set_fx_rate_match(true);
+    let mut fresh = chain();
+    // The toggle keeps the stage and line state, so only the converters are swapped for new ones.
+    let mut expected = used.clone();
+    expected.fw_rate_match = fresh.fw_rate_match.take();
+    expected.fw_rate_match_rvb = fresh.fw_rate_match_rvb.take();
+    assert_eq!(render(&mut used), render(&mut expected));
+}

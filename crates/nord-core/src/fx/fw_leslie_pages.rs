@@ -9,6 +9,7 @@
 //! No allocation after [`PageMap::new`].
 
 use super::fw_leslie_core::MAX_WINDOWS;
+use std::sync::Arc;
 
 /// Page table of the memory windows: for every 64 word page of the span `[lo, hi)` the indices of
 /// the windows that overlap it, in window order (so the first hit equals the in order scan of
@@ -18,7 +19,9 @@ use super::fw_leslie_core::MAX_WINDOWS;
 pub(super) struct PageMap {
     pub(super) lo: u32,
     pub(super) hi: u32,
-    table: Box<[[u8; PageMap::WAYS]]>,
+    /// Shared, not copied, by clones: the reverb's table is about 6 MB and the same for every
+    /// instance (D480).
+    table: Arc<[[u8; PageMap::WAYS]]>,
     all: [u8; MAX_WINDOWS],
     pub(super) exact: bool,
 }
@@ -57,7 +60,7 @@ impl PageMap {
         PageMap {
             lo: lo << Self::SHIFT,
             hi: hi << Self::SHIFT,
-            table: table.into_boxed_slice(),
+            table: table.into(),
             all,
             exact,
         }

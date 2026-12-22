@@ -21,6 +21,7 @@ compile_error!("There's currently no software rendering support for egui");
 pub use egui_baseview::egui;
 
 mod close_plan;
+mod dpi;
 mod editor;
 #[cfg(windows)]
 mod module_pin;
@@ -54,13 +55,15 @@ where
         build: Arc::new(build),
         update: Arc::new(update),
 
-        // TODO: We can't get the size of the window when baseview does its own scaling, so if the
-        //       host does not set a scale factor on Windows or Linux we should just use a factor of
-        //       1. That may make the GUI tiny but it also prevents it from getting cut off.
-        #[cfg(target_os = "macos")]
+        // NOTE (nd matrix 1): issue #994. On Windows an unset factor means "use the DPI of the
+        // window" (`editor.rs`). Linux still assumes 1.0: baseview's scale cannot be read back.
+        #[cfg(any(target_os = "macos", windows))]
         scaling_factor: AtomicCell::new(None),
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(any(target_os = "macos", windows)))]
         scaling_factor: AtomicCell::new(Some(1.0)),
+        window_scale: AtomicCell::new(None),
+        work_area: AtomicCell::new(None),
+        reported_size: AtomicCell::new(None),
     }))
 }
 

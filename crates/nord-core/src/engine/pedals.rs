@@ -11,9 +11,11 @@ const SUSTAIN_DOWN: u8 = 64;
 /// The CC64 value of the half pedal position in the firmware law (VERIFIED, s3 of pedals-firmware).
 const HALF_CC: u8 = 64;
 /// Half-pedal band lower edge as a pedal depth. ASSUMED: dampers start lifting at 20 % travel.
+/// The ARM harness cannot settle it (analog pedal jack); the MIDI path is separate (D279, D495).
 pub const HALF_PEDAL_MIN: f32 = 0.2;
 /// Lowest Swell gain for B3 models (the swell pedal never reaches zero, manual p.22).
-/// ASSUMED: -20 dB; the manual only says "not all the way to zero".
+/// ASSUMED: -20 dB; the manual only says "not all the way to zero". The opt-in
+/// `--firmware-swell-law` replaces this law (`engine/control_laws.rs`, D495).
 pub const B3_SWELL_FLOOR: f32 = 0.1;
 
 /// Swell pedal destination (Pedal menu page 2 "FUNC").
@@ -409,7 +411,12 @@ impl Stage4Engine {
                 self.extern_forward_bend(i, norm);
                 continue;
             }
-            let cents = norm * f32::from(self.pstick_range_semitones(layer)) * 100.0;
+            let range = self.pstick_range_semitones(layer);
+            let cents = if self.control_laws.bend {
+                super::control_laws::bend_cents(norm, range)
+            } else {
+                norm * f32::from(range) * 100.0
+            };
             match layer {
                 LayerId::SynthA => self.synth_a.bend_cents = cents,
                 LayerId::SynthB => self.synth_b.bend_cents = cents,
@@ -461,10 +468,7 @@ impl Stage4Engine {
 
     /// Applies Swell to the two Organ layer outputs; a no-op at the default full-swell position.
     pub(super) fn apply_organ_swell(&self, raw: &mut [[f32; 2]; 7]) {
-        let gains = [
-            self.pedals.organ_swell_gain(self.organ_a.model),
-            self.pedals.organ_swell_gain(self.organ_b.model),
-        ];
+        let gains = self.organ_swell_gains();
         for (frame, gain) in raw.iter_mut().zip(gains) {
             if gain != 1.0 {
                 frame[0] *= gain;

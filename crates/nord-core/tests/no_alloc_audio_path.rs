@@ -296,3 +296,44 @@ fn the_canonical_rate_converter_never_touches_the_heap() {
         assert!(peak.is_finite() && peak > 0.0, "{fs} Hz host silent");
     }
 }
+
+/// D362, D485 and D486: the firmware response words, delay feedback filter and ping-pong matrix, with
+/// the mode, feedback and response changing while rendering, touch no heap.
+#[test]
+fn the_wired_delay_and_response_words_never_touch_the_heap() {
+    use nord_core::fx::{DelayFilterMode, FirmwareFx, LayerFxChain};
+    let mut fx = LayerFxChain::new(48_000.0);
+    fx.firmware_fx = FirmwareFx {
+        compressor_response: true,
+        delay_fb_filter: true,
+        delay_ping_pong: true,
+        ..FirmwareFx::DEFAULT
+    };
+    fx.comp_enabled = true;
+    fx.comp_amount = 0.8;
+    fx.delay_enabled = true;
+    fx.delay_ping_pong = true;
+    for i in 0..2_000 {
+        fx.process_frame([(i as f32 * 0.07).sin(), 0.3]);
+    }
+    let modes = [
+        DelayFilterMode::Off,
+        DelayFilterMode::Lp,
+        DelayFilterMode::Hp,
+        DelayFilterMode::Bp,
+    ];
+    let mut peak = 0.0f32;
+    let calls = count_allocator_calls(|| {
+        for i in 0..20_000 {
+            if i % 500 == 0 {
+                fx.delay_filter = modes[i / 500 % 4];
+                fx.delay_feedback = (i / 500 % 10) as f32 / 10.0;
+                fx.comp_fast = i / 500 % 2 == 0;
+            }
+            let out = fx.process_frame([(i as f32 * 0.07).sin(), 0.3]);
+            peak = peak.max(out[0].abs()).max(out[1].abs());
+        }
+    });
+    assert_eq!(calls, 0, "{calls} allocator calls");
+    assert!(peak.is_finite() && peak > 0.0);
+}
