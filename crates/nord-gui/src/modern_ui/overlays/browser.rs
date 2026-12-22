@@ -1,6 +1,7 @@
 //! In-window 4-column Kontakt/Serum-style Preset Browser overlay:
 //! Banks | Categories | Presets (with cyan ID badges, vector stars & engine dots) | Inspector.
 
+use super::inspector_layers;
 use super::paint_backdrop;
 use crate::audio::{AudioCommand, AudioHandle, OrganEdit};
 use crate::library::BackupLibraryState;
@@ -10,6 +11,7 @@ use crate::modern_ui::theme::{
     ACCENT_WARN, TEXT_MUTED,
 };
 use crate::modern_ui::widgets::{close_icon_button, star_button};
+use crate::modern_ui::zones::Section;
 use crate::panel::Stage4PanelState;
 use egui::{Color32, CornerRadius, Stroke, Ui, Vec2};
 use nord_core::cbin::PresetSection;
@@ -506,6 +508,11 @@ pub fn render_preset_browser(
                     Vec2::new(col4_w, body_h),
                     egui::Layout::top_down(egui::Align::LEFT),
                     |ui| {
+                        // Seven layer rows do not fit a short window: the column scrolls.
+                        egui::ScrollArea::vertical()
+                            .id_salt("ndm1_browser_inspector")
+                            .max_height(body_h)
+                            .show(ui, |ui| {
                         col_heading(ui, "INSPECTOR", None);
                         ui.add_space(4.0);
                         ui.label(
@@ -532,17 +539,15 @@ pub fn render_preset_browser(
                         ui.add_space(8.0);
                         ui.separator();
                         ui.add_space(6.0);
-                        let pno_name = state
-                            .loaded_piano_name
-                            .as_deref()
-                            .unwrap_or("No Piano Loaded");
-                        let syn_name = state
-                            .loaded_sample_name
-                            .as_deref()
-                            .unwrap_or("Analog Warm Saw");
-                        inspector_kv(ui, "Organ", format!("{:?}", state.organ_model), ACCENT_ORGAN);
-                        inspector_kv(ui, "Piano", pno_name.to_string(), ACCENT_PIANO);
-                        inspector_kv(ui, "Synth", syn_name.to_string(), ACCENT_SYNTH);
+                        for row in inspector_layers::rows(state, modern) {
+                            let color = match row.section {
+                                _ if !row.on => TEXT_MUTED,
+                                Section::Organ => ACCENT_ORGAN,
+                                Section::Piano => ACCENT_PIANO,
+                                Section::Synth => ACCENT_SYNTH,
+                            };
+                            inspector_kv(ui, &row.label(), row.sound.clone(), color);
+                        }
                         inspector_kv(ui, "Tempo", format!("{:.0} BPM", modern.bpm), theme::text_primary());
                         let selected_user = modern.find_user_preset(&state.prog_id).cloned();
                         if let Some(up) = &selected_user {
@@ -620,6 +625,7 @@ pub fn render_preset_browser(
                                 }
                             });
                         }
+                            });
                     },
                 );
             });
@@ -1667,11 +1673,14 @@ fn inspector_kv(ui: &mut Ui, key: &str, val: String, val_color: Color32) {
     ui.horizontal(|ui| {
         ui.label(egui::RichText::new(key).size(10.0).color(TEXT_MUTED));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.label(
-                egui::RichText::new(val)
-                    .size(10.5)
-                    .strong()
-                    .color(val_color),
+            ui.add(
+                egui::Label::new(
+                    egui::RichText::new(val)
+                        .size(10.5)
+                        .strong()
+                        .color(val_color),
+                )
+                .truncate(),
             );
         });
     });
