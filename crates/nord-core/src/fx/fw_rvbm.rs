@@ -1,8 +1,9 @@
 //! The firmware multi-tap reverb of types 2..11 (module `0xC02BB44C`): wrapper `0x120FDB` around
 //! the packed core `0x120D8A`, as an opt-in effect.
 //!
-//! [`ReverbMulti`] runs the generated instruction-level port (`fw_rvbm_steps_wrap.rs`,
-//! `fw_rvbm_steps_core.rs`) on the register machine of `fw_leslie_core.rs`, on the real instance
+//! [`ReverbMulti`] runs the wrapper as a flat kernel (`fw_rvbm_flat.rs`, equal to the generated
+//! `fw_rvbm_steps_wrap.rs`, its test reference) around the generated core
+//! (`fw_rvbm_steps_core.rs`) on the register machine of `fw_leslie_core.rs`, on the real instance
 //! of the synth unit L6 (core 2 row 0: DM `0xC1A28`, `fw_rvbm_words.rs`) with the ARM's type words
 //! of `kRvbType`. The routine takes **4 stereo frames per call**, filters them with three fs/4
 //! biquads, runs the two-ring packed multi-tap core (FPACK / FUNPACK 16:16 words, a 20,480 word
@@ -39,7 +40,7 @@ const BANKS: [u32; 2] = [0x9437A, 0x9437F];
 /// The firmware multi-tap reverb on the register number format `F`.
 #[derive(Clone, Debug)]
 pub struct ReverbMulti<F: Fp> {
-    core: Core<F>,
+    pub(super) core: Core<F>,
     rvb_type: usize,
     /// `kRvbColor`: 0 Normal, 1 Dark, 2 Bright (0 is the type's own block).
     color: usize,
@@ -224,7 +225,7 @@ impl<F: Fp> ReverbMulti<F> {
         }
         c.i[0] = IN;
         c.i[1] = words::CTX;
-        c.rvbm_wrapper();
+        c.rvbm_wrapper_flat();
         for (k, v) in frames.iter_mut().flatten().enumerate() {
             *v = f32::from_bits(c.rd(IN + k as u32));
         }
@@ -260,7 +261,6 @@ impl<F: Fp> ReverbMulti<F> {
 #[cfg(test)]
 mod tests {
     use super::super::fw_rvbm_steps_core::STATIC_STEPS_CORE;
-    use super::super::fw_rvbm_steps_wrap::STATIC_STEPS_WRAP;
     use super::*;
 
     #[test]
@@ -295,7 +295,7 @@ mod tests {
         let mut f = [[0.1, -0.1]; 4];
         r.process_block4(&mut f);
         let first = r.ticks();
-        let lines = STATIC_STEPS_CORE + STATIC_STEPS_WRAP;
+        let lines = STATIC_STEPS_CORE;
         assert!(
             first > lines,
             "the loop repeats its body: {first} against {lines} lines"
