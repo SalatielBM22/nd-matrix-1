@@ -17,8 +17,13 @@ fn num<T: std::str::FromStr>(args: &[String], flag: &str) -> Result<Option<T>, S
 /// Parses the flags of `ns4 bench --gui`. Firmware flags go through [`FirmwareOptions::from_args`],
 /// so no flag means the GUI's start-up options.
 pub fn parse(args: &[String]) -> Result<GuiBenchConfig, String> {
+    parse_with(args, FirmwareOptions::from_args(args)?)
+}
+
+/// The bench's own flags on top of already parsed firmware options.
+fn parse_with(args: &[String], options: FirmwareOptions) -> Result<GuiBenchConfig, String> {
     let mut cfg = GuiBenchConfig {
-        options: FirmwareOptions::from_args(args)?,
+        options,
         ..GuiBenchConfig::default()
     };
     cfg.layers = num(args, "--layers")?.unwrap_or(cfg.layers);
@@ -106,16 +111,21 @@ mod tests {
         v.iter().map(|s| s.to_string()).collect()
     }
 
+    fn parse_no_env(v: &[&str]) -> GuiBenchConfig {
+        let args = a(v);
+        let options = FirmwareOptions::from_args_with_env(&args, None).unwrap();
+        parse_with(&args, options).unwrap()
+    }
+
     #[test]
     fn flags_parse_and_default_to_the_gui_options() {
-        let c = parse(&a(&["bench", "--gui"])).unwrap();
+        let c = parse_no_env(&["bench", "--gui"]);
         assert_eq!((c.layers, c.keys, c.frames), (7, 88, 128));
         assert_eq!(c.options, FirmwareOptions::default());
-        let c = parse(&a(&[
+        let c = parse_no_env(&[
             "bench", "--gui", "--layers", "3", "--keys", "20", "--frames", "512", "--churn", "8",
             "--warmup", "5",
-        ]))
-        .unwrap();
+        ]);
         assert_eq!((c.layers, c.keys, c.frames, c.churn_every), (3, 20, 512, 8));
         assert_eq!(c.warmup_blocks, 5);
     }
