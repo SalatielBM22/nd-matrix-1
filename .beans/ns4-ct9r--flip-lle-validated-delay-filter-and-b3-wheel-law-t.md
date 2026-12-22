@@ -8,7 +8,7 @@ updated_at: 2026-12-22T08:43:25Z
 ---
 
 ## Context
-Owner asked (2026-12-22) to flip to the core default everything validated against the LLE, with D22 guard numbers shown before merge. Candidates of PR 1126 ([optin-batch-measurement](docs/research/optin-batch-measurement.md)): delay feedback filter, delay ping-pong, CHOR on 40-bit registers, B3 wheel law, percussion gain and percussion envelope.
+Owner asked (2026-12-22) to flip to the core default everything validated against the LLE, with D22 guard numbers shown before merge. Candidates of PR 1126 ([optin-batch-measurement](../docs/research/optin-batch-measurement.md)): delay feedback filter, delay ping-pong, CHOR on 40-bit registers, B3 wheel law, percussion gain and percussion envelope.
 
 ## Higher Goal
 The default render follows the firmware wherever that does not make the comparison with the hardware worse.

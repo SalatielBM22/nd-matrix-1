@@ -31,12 +31,13 @@ pub(crate) fn default_b3_wheel_law(
     (!legacy_all && named && loadable()).then_some(true)
 }
 
-/// Applies `--b3-wheel-law` to both organ layers (`None` leaves the engine untouched). Unchanged
-/// layers are not touched: switching on reads the OS update file.
+/// Applies `--b3-wheel-law` to both organ layers (`None` leaves the engine untouched). A layer
+/// already in the asked state is left alone: the standalone applies its options again on the audio
+/// thread, and the setter reads the environment and locks the table cache.
 pub fn apply_b3_wheel_law(engine: &mut Stage4Engine, on: Option<bool>) {
     let Some(on) = on else { return };
     for organ in [&mut engine.organ_a, &mut engine.organ_b] {
-        if on || organ.b3_wheel_law_loaded() {
+        if on != organ.b3_wheel_law_loaded() {
             organ.set_b3_wheel_law(on);
         }
     }

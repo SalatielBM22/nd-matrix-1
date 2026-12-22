@@ -335,6 +335,22 @@ mod tests {
     }
 
     #[test]
+    fn applying_the_options_again_keeps_the_installed_tables() {
+        let mut e = crate::engine::Stage4Engine::new(48_000.0);
+        let law = Arc::new(synthetic());
+        for o in [&mut e.organ_a, &mut e.organ_b] {
+            o.set_b3_wheel_law_tables(Some(law.clone()));
+        }
+        // a second `on` must not go back to the environment and the cache (audio thread)
+        crate::render_opts_organ_click::apply_b3_wheel_law(&mut e, Some(true));
+        for o in [&e.organ_a, &e.organ_b] {
+            assert!(o.b3_weights.law().is_some_and(|l| Arc::ptr_eq(&l, &law)));
+        }
+        crate::render_opts_organ_click::apply_b3_wheel_law(&mut e, Some(false));
+        assert!(!e.organ_a.b3_wheel_law_loaded() && !e.organ_b.b3_wheel_law_loaded());
+    }
+
+    #[test]
     fn layer_init_keeps_the_law() {
         use crate::engine::{LayerInitTarget, Stage4Engine};
         for target in [LayerInitTarget::OrganAb, LayerInitTarget::All] {

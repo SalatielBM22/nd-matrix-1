@@ -25,13 +25,17 @@ pub(crate) fn write(opts: &FirmwareFx, chain: &mut FirmwareFx) {
     chain.delay_fb_filter = opts.delay_fb_filter;
 }
 
-/// Names the switch when it is off, unless a preset opt-out already in `parts` covers it.
+/// Names the switch where it differs from what `parts` implies: `legacy-fx-ports` alone means off,
+/// anything else (`legacy-mod2` too, which keeps the filter) means on.
 pub(crate) fn summarize(opts: &FirmwareFx, parts: &mut Vec<String>) {
-    let covered = parts
-        .iter()
-        .any(|p| p == "legacy-fx-ports" || p == "legacy-mod2");
-    if !covered && !opts.delay_fb_filter {
-        parts.push(OPT_OUT.trim_start_matches("--").into());
+    let implied = !parts.iter().any(|p| p == "legacy-fx-ports");
+    if opts.delay_fb_filter != implied {
+        let name = if opts.delay_fb_filter {
+            OPT_IN
+        } else {
+            OPT_OUT
+        };
+        parts.push(name.trim_start_matches("--").into());
     }
 }
 
@@ -81,6 +85,37 @@ mod tests {
         assert!(all_chains(&e, false));
         parse(&[]).apply_to(&mut e);
         assert!(all_chains(&e, true));
+    }
+
+    #[test]
+    fn the_summary_names_the_filter_relative_to_the_preset() {
+        // `--legacy-mod2` keeps the filter, so its opt-out must still be named
+        let o = parse(&["--legacy-mod2", OPT_OUT]);
+        assert!(
+            o.summary().contains("legacy-delay-fb-filter"),
+            "{}",
+            o.summary()
+        );
+        let o = parse(&["--legacy-mod2"]);
+        assert!(
+            o.fx.delay_fb_filter && !o.summary().contains("delay-fb"),
+            "{}",
+            o.summary()
+        );
+        // `--legacy-fx-ports` drops it, so asking for it back must show
+        let o = parse(&["--legacy-fx-ports", OPT_IN]);
+        assert!(
+            o.summary().contains("fx-delay-fb-filter"),
+            "{}",
+            o.summary()
+        );
+        // `--legacy-all` reads as `legacy-mod2`, so the filter it drops is named
+        let o = FirmwareOptions::legacy_all();
+        assert!(
+            o.summary().contains("legacy-delay-fb-filter"),
+            "{}",
+            o.summary()
+        );
     }
 
     #[test]
