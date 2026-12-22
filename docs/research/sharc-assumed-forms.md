@@ -65,23 +65,23 @@ On the 21571 a jump to the next instruction at body index `n - 3` or `n - 2` of 
 
 - The timer is on the path: FX unmasks `TMZHI` (`bit set imask 0x800`) and all cores set `MODE2.TIMEN`.
 - `gen_core_probe.py <dir> --plus`: every `TCOUNT` read on the 21571 is 5 below the 21489 (`995 - k` against `1000 - k`), with the same slope and stop rule; the 19 `ASTAT`/`AF` words are equal. The model counts one cycle per instruction and reads 5 high (`the_sharc_plus_timer_reads_five_below_the_model`). Cycle costs are measured separately ([sharc-cycle-costs](sharc-cycle-costs.md), [sharc-stall-probes](sharc-stall-probes.md)).
-- Status push on entry (`irq_status_probe.py`, `STKYx` bit 24): `TMZHI`, `TMZLI`, `SFT0I` and `SFT3I` push the status stack; the model pushed only for the two timer vectors. **Fixed** (`vectors.rs`, `SFT1I`/`SFT2I` inferred with them). `PARI`, `ILOPI`, `CB7I`, `SOVFI`, `BKPI`, `SECI`, `CB15I`, `FIXI`, `SFT1I` and `SFT2I` do not latch from `bit set irptl` there (the entry lands on another vector), so they are not measured. `SECI` is reached on FX and needs the SEC (probe P2).
+- Status push on entry (`irq_status_probe.py`, `STKYx` bit 24): `TMZHI`, `TMZLI`, `SFT0I` and `SFT3I` push the status stack; the model pushed only for the two timer vectors. **Fixed** (`vectors.rs`, `SFT1I`/`SFT2I` inferred with them). `PARI`, `ILOPI`, `CB7I`, `SOVFI`, `BKPI`, `SECI`, `CB15I`, `FIXI`, `SFT1I` and `SFT2I` do not latch from `bit set irptl` there (the entry lands on another vector), so they are not measured. `SECI` is reached on FX: `seci_push_probe.py` raises SEC source 69 on the ADSP-21573 functional simulator and `SECI` pushes like the `SFT0I` control (`STKYx` changes one instruction after the entry; EMPIRICAL, sibling chip). **Fixed** too.
 
 ## Reproduce
 
 ```
 python gen_census_probe.py OUT --plus && cc21k -proc ADSP-21571 -si-revision any -g -O0 -o OUT/cens21.dxe OUT/cens.asm OUT/cens.c
 python assumed_probe.py OUT/cens21.dxe census21_fixture.txt --work W --easm <easm21k> --elfdump <elfdump> --census-run <sharc_census_run>
+python seci_push_probe.py --work W
 python irq_status_probe.py OUT/cens21.dxe --work W --easm <easm21k> --elfdump <elfdump>
 python gen_loops_probe.py D exit --plus        # then cc21k, sim_run.py --target 21571 --exit _probe_exit
 ```
 
 ## Implications
 
-- Three model changes: `FPACK` rounding, `RECIPS` `AUS` and the SHARC+ status push of the software interrupts.
-- The rest of the reached data forms is VERIFIED; `SECI` entry is not.
+- Three model changes: `FPACK` rounding, `RECIPS` `AUS` and the SHARC+ status push of the software interrupts and `SECI`.
+- The rest of the reached data forms is VERIFIED; the `SECI` push is EMPIRICAL.
 
 ## Follow-ups
 
-- Probe P2 (SEC): the status push of a `SECI` entry.
 - OQ37: SHARC+ arithmetic loops, `LADDR` type bits, bit FIFO undefined cases, `PX` 40-bit transfers, the timer's 5 cycles.
