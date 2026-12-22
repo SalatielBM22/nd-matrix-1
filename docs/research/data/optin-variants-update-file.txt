@@ -1,0 +1,9 @@
+base: --no-synth-wave-bank
+b3-wheel-law: --no-synth-wave-bank --b3-wheel-law on
+farfisa-processor: --no-synth-wave-bank --farfisa-processor on
+b3-percussion-gain: --no-synth-wave-bank --b3-percussion-gain on
+b3-percussion-envelope: --no-synth-wave-bank --b3-percussion-envelope on
+b3-bass-processor: --no-synth-wave-bank --b3-bass-processor on
+b3-bass-exact: --no-synth-wave-bank --b3-bass-exact on
+b3-processor: --no-synth-wave-bank --b3-processor on
+synth-wave-bank: --synth-wave-tables .reference/os166.zip
