@@ -1,7 +1,7 @@
 //! Level and stroke record of the key-up (release) sample, as the firmware computes them at
 //! note-off.
 //!
-//! VERIFIED (D511): ARM runs of OS v1.66 (`tools/arm_piano_keyup.py --scenario plain --velocity v`),
+//! VERIFIED (D1107): ARM runs of OS v1.66 (`tools/arm_piano_keyup.py --scenario plain --velocity v`),
 //! 70 of 70 `F15` words on five factory sounds; routine `0xC00A1E00` (level) and the selector
 //! `0xC00A22B0`. `docs/research/piano-release-level.md`.
 //!

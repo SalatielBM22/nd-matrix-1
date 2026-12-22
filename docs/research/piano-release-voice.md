@@ -33,7 +33,7 @@ Reading: the firmware ratio is 0 to +11.8 dB louder in the first 300 ms (Bubbles
 ## 3. Verdict and leads
 
 - The law is VERIFIED on the oracle (words, decode, record trajectory); the unit mapping from the record gain to the engine amplitude (`amp = level` against `0.21875 * level`) is ASSUMED, so the opt-in flag keeps only the **ratio** key-up / note (`F15 / level`) and the decay. It does not flip any default (D22, D103: two clips disagree on the slew path).
-- Ranked leads: (1) a hardware clip of one note off at low velocity to check the +17 dB ratio (a real key-up thump is quieter than the note, which argues against `1 / level`); (2) find why the harness tap is silent after frame 3,800 (voice list, output gate or FIFO) and capture the release in the tap; (3) the law of `F15` (answered in D511, [piano-release-level](piano-release-level.md): a step function per sound, not a ramp); (4) the pedal-down key-up placement (`0.979` records, [piano-extra-voices](piano-extra-voices.md)); (5) `layer_b` on a second core.
+- Ranked leads: (1) a hardware clip of one note off at low velocity to check the +17 dB ratio (a real key-up thump is quieter than the note, which argues against `1 / level`); (2) find why the harness tap is silent after frame 3,800 (voice list, output gate or FIFO) and capture the release in the tap; (3) the law of `F15` (answered in D1107, [piano-release-level](piano-release-level.md): a step function per sound, not a ramp); (4) the pedal-down key-up placement (`0.979` records, [piano-extra-voices](piano-extra-voices.md)); (5) `layer_b` on a second core.
 
 ## Reproduce
 
@@ -53,4 +53,4 @@ target/release/ns4 render-patch "Program/Bank A/Astoria Grand.ns4p" --backup "$B
 
 1. Hardware clip of an isolated note-off and a listening check of `--piano-keyup-fw` before any flip.
 2. Silent tap after frame 3,800 in the live harness: answered in D235 (the ring gate closes after ~2,300 frames; the bus keeps the note and the release). Open: what closes the gate.
-3. `F15` between velocity 100 and 127: answered in D511, [piano-release-level](piano-release-level.md).
+3. `F15` between velocity 100 and 127: answered in D1107, [piano-release-level](piano-release-level.md).

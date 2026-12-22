@@ -1116,7 +1116,7 @@ impl PianoLayer {
     fn spawn_release_sample(&mut self, note: u8, velocity: u8, amp: f32, gain: f32) {
         let effective_note =
             (i32::from(note) + i32::from(self.octave_shift.clamp(-2, 2)) * 12).clamp(0, 127) as u8;
-        // D511, under the two opt-ins that play the firmware key-up record: its level and stroke.
+        // D1107, under the two opt-ins that play the firmware key-up record: its level and stroke.
         let firmware = (self.firmware_key_up || self.firmware_slew)
             .then(|| {
                 let snd = self.sound.as_ref()?;

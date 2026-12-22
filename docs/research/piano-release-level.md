@@ -35,7 +35,7 @@ uv run --with unicorn python tools/arm_piano_keyup.py target/fw_unpacked/bank0_C
 
 ## Implications
 
-- `--piano-keyup-fw` and `--piano-slew-fw` now play the firmware's key-up stroke at the firmware's level (D511). The default render does not use either.
+- `--piano-keyup-fw` and `--piano-slew-fw` now play the firmware's key-up stroke at the firmware's level (D1107). The default render does not use either.
 
 ## Follow-ups
 

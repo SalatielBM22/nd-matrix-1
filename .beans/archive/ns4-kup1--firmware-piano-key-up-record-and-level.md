@@ -17,7 +17,7 @@ Resolve the ASSUMED tags of the piano and engine code that the firmware can answ
 ## Acceptance Criteria
 - [x] Law measured on the ARM and matched on five sounds
 - [x] Opt-in only, default unchanged, tests
-- [x] D511, research note, spec
+- [x] D1107, research note, spec
 
 ## Out of Scope
 The other ASSUMED tags (not measured here), the pedal-down key-up placement.

@@ -51,7 +51,7 @@ const RELEASE_SAMPLE_LEVEL: u32 = 0x3F7F_FFFE;
 const RELEASE_SAMPLE_LEVEL_127: u32 = 0x3F6C_1CEA;
 
 /// Level of the key-up sample for sounds without a level model (the others use
-/// `NpnoLevel::key_up`, D511).
+/// `NpnoLevel::key_up`, D1107).
 /// ASSUMED between the verified points: 1.0 up to velocity 100, then linear to 0.922 at 127 (what
 /// would confirm it: the ARM note-off lists at velocities 101 to 126).
 pub(super) fn release_sample_level(velocity: u8) -> f32 {
