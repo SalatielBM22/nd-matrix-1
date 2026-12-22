@@ -14,8 +14,8 @@
 //!
 //! VERIFIED: the port matches the `sharc-fx` oracle vectors of `tests_fw_clean_drive_golden.rs`
 //! (`tools/fx_clean_drive.py`), the table words equal the image's, and the scale words are the
-//! ARM's boot writes (`docs/research/fx-clean-drive.md`). ASSUMED: the engine's sample scale is
-//! the FX bus scale (as for `FwAmpDrive`); no hardware clip.
+//! ARM's boot writes (`docs/research/fx-clean-drive.md`). The scale of the engine samples at its
+//! input is EMPIRICAL (`fw_clean_drive_stage::INPUT_SCALE`, D1198); no hardware clip.
 
 use super::fw_drive_tables::{A, B, C, C_CENTER};
 use super::fw_words::{clip, fix_by, smooth};

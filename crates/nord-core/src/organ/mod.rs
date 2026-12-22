@@ -37,6 +37,7 @@ mod farfisa_keys_tests;
 mod farfisa_proc_gain;
 mod farfisa_wheels;
 mod firmware_bank;
+mod firmware_parts;
 mod globals;
 mod keyclick;
 mod lane_mix;
@@ -270,6 +271,8 @@ pub struct OrganLayer {
     /// Opt-in B3 processor stage (`set_b3_processor`, `b3_fw_stage.rs`).
     b3_fw_processor: bool,
     b3_fw: Option<Box<b3_bass_stage::B3BassStage>>,
+    /// Firmware derived tables and stages that wait for their option (`firmware_parts.rs`).
+    parts: firmware_parts::FirmwareParts,
     lane_mixer: LaneMixer,
     weight_state: WeightState,
     tonewheel_phases: [f32; NUM_TONEWHEELS],
@@ -304,10 +307,12 @@ pub struct OrganLayer {
 }
 
 impl OrganLayer {
-    /// Exchanges the firmware Leslie (processor and its option values) with `other`. It belongs to
-    /// the engine's run options, not to the program: every path that replaces an organ layer hands
-    /// the live one to the new layer (D483).
-    pub(crate) fn swap_leslie(&mut self, other: &mut OrganLayer) {
+    /// Hands what the engine owns from `old`, the layer this one replaces: the firmware Leslie
+    /// (processor and its option values, D483) and the firmware organ parts (D1200). Both belong
+    /// to the engine's run options, not to the program, so every path that replaces an organ layer
+    /// calls this.
+    pub(crate) fn swap_engine_owned(&mut self, other: &mut OrganLayer) {
+        self.take_firmware_parts(other);
         std::mem::swap(&mut self.leslie_fw, &mut other.leslie_fw);
         std::mem::swap(&mut self.leslie_gain, &mut other.leslie_gain);
         std::mem::swap(&mut self.leslie_fw_drive, &mut other.leslie_fw_drive);
@@ -388,6 +393,7 @@ impl OrganLayer {
             b3_bass: None,
             b3_fw_processor: false,
             b3_fw: None,
+            parts: Default::default(),
             lane_mixer: LaneMixer::new(sample_rate),
             weight_state: WeightState::new(sample_rate, [8, 8, 8, 0, 0, 0, 0, 0, 0]),
             tonewheel_phases: [0.0; NUM_TONEWHEELS],
