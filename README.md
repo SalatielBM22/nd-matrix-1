@@ -33,7 +33,7 @@ Read the full specification suite in [`docs/`](docs/README.md):
 | [docs/PRD.md](docs/PRD.md) | Goals, target users, latency & polyphony budgets, non-goals |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Phased milestones and parallel development lanes |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | System diagram, crate layout, and real-time audio invariants |
-| [docs/DECISIONS.md](docs/DECISIONS.md) | Architectural Decision Records (`D1`–`D10`) |
+| [docs/decisions/](docs/decisions/) | Architectural Decision Records, one file each ([how](docs/DECISIONS.md)) |
 | [docs/specs/cbin-and-presets.md](docs/specs/cbin-and-presets.md) | 48-byte `CBIN` header, `.ns4p`/`.ns4y`/`.ns4o`/`.ns4n` bitstream embedding, OS v1.66 container |
 | [docs/specs/organ-engine.md](docs/specs/organ-engine.md) | 91-tonewheel B3 math, foldback, percussion, and Model 122 Rotary Speaker |
 | [docs/specs/synth-engine.md](docs/specs/synth-engine.md) | PolyBLEP VA oscillators and Zero-Delay Feedback (`ZDF`) 4-pole Ladder filter |

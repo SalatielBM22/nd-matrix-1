@@ -9,7 +9,7 @@ updated_at: 2026-11-11T17:21:00Z
 
 ## Context
 Blocked by: none
-Decision [D12](../docs/DECISIONS.md#d12-pursue-track-b-reverse-engineering-for-cnsp-sample-codec-and-firmware-decompression) establishes Track B as a formal reverse-engineering and interoperability track. We already proved that the Nord Stage 4 OS v1.66 `CODE` segments are 100% unencrypted and compressed with Clavia LZO1X. Unpacking `ARM0` and `DSPO`/`DSPS`/`DSPF` plus differential analysis on the 233 factory `CNSP` banks solved both the `.nsmp4` and `.npno` fixed-LPC codecs.
+Decision [D12](../docs/decisions/D012-pursue-track-b-reverse-engineering-for-cnsp-sample-codec-and.md) establishes Track B as a formal reverse-engineering and interoperability track. We already proved that the Nord Stage 4 OS v1.66 `CODE` segments are 100% unencrypted and compressed with Clavia LZO1X. Unpacking `ARM0` and `DSPO`/`DSPS`/`DSPF` plus differential analysis on the 233 factory `CNSP` banks solved both the `.nsmp4` and `.npno` fixed-LPC codecs.
 
 ## Higher Goal
 Enable native, zero-allocation loading of user-supplied `.npno` (Nord Piano Library) and `.nsmp4` (Nord Sample Library 4) files directly from a user's legally owned `.ns4b` backup archive, and extract exact SHARC DSP lookup tables.

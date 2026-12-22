@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Ratchet: firmware-derived files can only shrink (D128).
 
-D128 (docs/DECISIONS.md) says raw firmware artifacts are never tracked and that
+D128 (docs/decisions/) says raw firmware artifacts are never tracked and that
 class B (code images) and class C (numeric table dumps) move to runtime loading.
 Until each migration lands, `tools/fw-derived-baseline.txt` lists every tracked
 class B and C path. This check fails when:

@@ -18,7 +18,7 @@ It is the measure. Neither the native compressor nor the LLE is involved: `fx_pa
 
 ## 2. Fix
 
-`fx_parity::nulls` renders the compressor model on the input delayed by 0 to 3 frames and takes the best aligned null ([D342](../DECISIONS.md)). The test `parity_nulls_against_the_firmware_model_and_the_engine_does_not` now asserts -120 dB for the compressor like every other family (it read -48.1 dB before the change and the limit was -40). Mod 1, Mod 2, EQ and delay are shift invariant and are unchanged. The default render, `render_hash` and the golden hashes do not change: only the test harness moved.
+`fx_parity::nulls` renders the compressor model on the input delayed by 0 to 3 frames and takes the best aligned null ([D342](../decisions/D342-the-compressor-parity-null-aligns-the-model-input-to-the.md)). The test `parity_nulls_against_the_firmware_model_and_the_engine_does_not` now asserts -120 dB for the compressor like every other family (it read -48.1 dB before the change and the limit was -40). Mod 1, Mod 2, EQ and delay are shift invariant and are unchanged. The default render, `render_hash` and the golden hashes do not change: only the test harness moved.
 
 Result of `fx_parity_null` after the fix: compressor 4 cases, parity null -329.3 to -320.1 dB (was -326.0 to -47.7), engine null unchanged at -12.4 to -4.1 dB. `cargo test -p nord-tools --all-targets --all-features` passes.
 

@@ -1,7 +1,7 @@
 # CI speed
 
 Checked: 2026-11-29.
-Sources: main CI run 46196381317 (job logs, per-binary `finished in` lines); PR #741 CI runs 46210498040 and 46212986127; the temporary "CI speed probe" run 46210498055 (old, new and new-lines side by side on the same runners at the same time; workflow removed before merge); local timing on a 4-core Linux host with `cargo test` and `cargo nextest 0.9.152`; `cargo test --unit-graph`; `Cargo.toml` profiles; `.github/workflows/ci.yml`; [D272](../DECISIONS.md).
+Sources: main CI run 46196381317 (job logs, per-binary `finished in` lines); PR #741 CI runs 46210498040 and 46212986127; the temporary "CI speed probe" run 46210498055 (old, new and new-lines side by side on the same runners at the same time; workflow removed before merge); local timing on a 4-core Linux host with `cargo test` and `cargo nextest 0.9.152`; `cargo test --unit-graph`; `Cargo.toml` profiles; `.github/workflows/ci.yml`; [D272](../decisions/D272-ci-runs-dependencies-at-opt-level-2-with-line-tables-only.md).
 Question: why does the Rust CI job take 11 to 20 minutes per OS, which changes shorten it without removing a test, a lint or a fuzz case count, and what does each change save?
 
 ## Profile of main (run 46196381317)

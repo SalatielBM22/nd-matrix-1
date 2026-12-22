@@ -2,7 +2,7 @@
 
 - **Checked:** 2026-11-23
 - **Status:** technical record of what the project does and does not do. **This is not legal advice** and not a legal opinion. It has not been reviewed by counsel. Where it names a statute it asks a question; it does not conclude.
-- **Decision:** [D232](DECISIONS.md#d232-contributions-require-dco-sign-off-legal-posture-recorded-in-docslegalmd)
+- **Decision:** [D232](decisions/D232-contributions-require-dco-sign-off-legal-posture-recorded-in.md)
 
 ## 1. What the project does and why
 
@@ -24,7 +24,7 @@ The engine is written from measurements and closed-form equations. Scope and non
 | Factory or user backup (`.ns4b`) | The user's own keyboard, via the vendor's backup function | Local, git-ignored `.reference/` |
 | Unpacked images, dumps, disassemblies | Produced locally from the files above | Local, git-ignored (`target/fw_unpacked/`, `.reference/`) |
 
-None of these are committed. [D20](DECISIONS.md#d20-derived-values-only-no-firmware-bytes-in-the-repository) allows only derived values (addresses, field widths, small integers, closed-form equations, our own measurements). [D128](DECISIONS.md#d128-raw-firmware-artifacts-are-never-tracked-derived-data-is-classified-a-to-d-b-and-c-move-to-runtime-loading) forbids tracking raw artifacts (class A) and classifies every derived file A to D in [firmware-derived-data-inventory](research/firmware-derived-data-inventory.md). `.gitignore` blocks the installer and backup names. The app takes the user's own OS update file as input, see [os-update-input](research/os-update-input.md).
+None of these are committed. [D20](decisions/D020-derived-values-only-no-firmware-bytes-in-the-repository.md) allows only derived values (addresses, field widths, small integers, closed-form equations, our own measurements). [D128](decisions/D128-raw-firmware-artifacts-are-never-tracked-derived-data-is.md) forbids tracking raw artifacts (class A) and classifies every derived file A to D in [firmware-derived-data-inventory](research/firmware-derived-data-inventory.md). `.gitignore` blocks the installer and backup names. The app takes the user's own OS update file as input, see [os-update-input](research/os-update-input.md).
 
 ### Updater terms check (v1.66)
 
@@ -79,7 +79,7 @@ Limits:
 
 The evidence in this repository is that the firmware is not protected by encryption:
 
-- [D12](DECISIONS.md#d12-pursue-track-b-reverse-engineering-for-cnsp-sample-codec-and-firmware-decompression) records that the `CODE` segment is unencrypted and compressed with a custom 16-bit LZ token scheme (`distance = token >> 3`, `length = (token & 7) + 2`).
+- [D12](decisions/D012-pursue-track-b-reverse-engineering-for-cnsp-sample-codec-and.md) records that the `CODE` segment is unencrypted and compressed with a custom 16-bit LZ token scheme (`distance = token >> 3`, `length = (token & 7) + 2`).
 - [1to1-emulation-feasibility](research/1to1-emulation-feasibility.md) section 9 ("Clavia Custom LZ Format Solved (No Encryption)") derives the token format by comparing the compressed stream with known ARM startup code. Section 1 of the same note records the earlier decision that no decryption or protection circumvention would be attempted.
 - [ns4-firmware-teardown](research/ns4-firmware-teardown.md) section 4 lists the container layout. [nkr-resource-container](research/nkr-resource-container.md) records the same for the resource container ("Not encrypted").
 
@@ -90,14 +90,14 @@ The project does not bypass, remove or defeat any access control, signature chec
 | Ships | Does not ship |
 |---|---|
 | Source code, our own measurements, closed-form equations, test fixtures built in memory | Firmware or sample bytes, factory presets, `.ns4b` backups, installers |
-| Original art and a neutral wordmark ("Art and branding" in [D16](DECISIONS.md#d16-phase-6b-scope-original-art-functional-or-stub-controls-ha88-first-additive-host-ids) | Nord logos, wordmarks, photographs or art, anything traced or sampled from them |
+| Original art and a neutral wordmark ("Art and branding" in [D16](decisions/D016-phase-6b-scope-original-art-functional-or-stub-controls-ha88.md) | Nord logos, wordmarks, photographs or art, anything traced or sampled from them |
 | Parsers and writers for the file formats | Disassembly listings of vendor code, unpacked images |
 
 Users bring their own lawfully obtained update and backup files.
 
 **Musicians.** PolyForm Noncommercial 1.0.0 counts personal use as permitted only "without any anticipated commercial application", so a paid gig or a sold recording is arguably outside it. The licensor grants an additional permission in [ADDITIONAL-PERMISSIONS.md](../ADDITIONAL-PERMISSIONS.md): making, performing, recording, broadcasting or streaming music, paid or not, is a permitted purpose; selling, renting, sublicensing, bundling or distributing the software for a fee or in a commercial product or service is not. The `LICENSE` text is unchanged (D241). The wording is a draft and has not been reviewed by counsel (`ns4-ns2j`). This is not legal advice.
 
-Every release archive and installer ships four license documents. Two are new: [ADDITIONAL-PERMISSIONS.md](../ADDITIONAL-PERMISSIONS.md) and [TRADEMARKS.md](../TRADEMARKS.md) ([D241](DECISIONS.md#d241-licensor-additional-permission-for-musicians-and-a-trademark-policy-ship-as-separate-files)). The others are our `LICENSE` (PolyForm Noncommercial 1.0.0, D231) and `THIRD_PARTY_LICENSES.html`, the copyright and license texts of the third-party crates in the binaries (D238). The notices are generated by `cargo-about` at release time from `Cargo.lock`, `about.toml` and `about.hbs`, cover the vendored `nih_plug_egui` (ISC) and the fonts of `epaint_default_fonts` (MIT, OFL-1.1, Ubuntu-font-1.0), and are checked by `tools/release_verify.py`. CI job `third-party-notices` fails when a crate license is not on the accepted list. The `.AppImage` also contains a runtime that `appimagetool` embeds, which `THIRD_PARTY_LICENSES.html` does not cover. Release builds pin it to AppImage type2-runtime `20251108` (sha256 `2fca8b44...ec260d`, [D242](DECISIONS.md#d242-the-appimage-runtime-is-pinned-and-its-notices-ship-with-the-linux-release)); its notices are in [licenses/appimage-runtime/](../licenses/appimage-runtime/README.md), shipped in the AppImage (`usr/share/doc/nd-matrix-1/appimage-runtime/`) and in the Linux archive, and checked by `tools/release_verify.py`.
+Every release archive and installer ships four license documents. Two are new: [ADDITIONAL-PERMISSIONS.md](../ADDITIONAL-PERMISSIONS.md) and [TRADEMARKS.md](../TRADEMARKS.md) ([D241](decisions/D241-licensor-additional-permission-for-musicians-and-a-trademark.md)). The others are our `LICENSE` (PolyForm Noncommercial 1.0.0, D231) and `THIRD_PARTY_LICENSES.html`, the copyright and license texts of the third-party crates in the binaries (D238). The notices are generated by `cargo-about` at release time from `Cargo.lock`, `about.toml` and `about.hbs`, cover the vendored `nih_plug_egui` (ISC) and the fonts of `epaint_default_fonts` (MIT, OFL-1.1, Ubuntu-font-1.0), and are checked by `tools/release_verify.py`. CI job `third-party-notices` fails when a crate license is not on the accepted list. The `.AppImage` also contains a runtime that `appimagetool` embeds, which `THIRD_PARTY_LICENSES.html` does not cover. Release builds pin it to AppImage type2-runtime `20251108` (sha256 `2fca8b44...ec260d`, [D242](decisions/D242-the-appimage-runtime-is-pinned-and-its-notices-ship-with-the.md)); its notices are in [licenses/appimage-runtime/](../licenses/appimage-runtime/README.md), shipped in the AppImage (`usr/share/doc/nd-matrix-1/appimage-runtime/`) and in the Linux archive, and checked by `tools/release_verify.py`.
 
 | Runtime component | Version | License | Linked |
 |---|---|---|---|
@@ -125,7 +125,7 @@ The product name is **ND Matrix 1**. "Nord", "Clavia" and "Nord Stage" are trade
 
 Videos, courses, recordings and photos or models of the hardware are used only to measure behaviour (levels, timings, layout proportions, colour values). Nothing from them is redistributed: they sit in git-ignored `.reference/`, and only the measured numbers enter the repository.
 
-- Art and branding, including photos and models as measurement-only reference: "Art and branding" in [D16](DECISIONS.md#d16-phase-6b-scope-original-art-functional-or-stub-controls-ha88-first-additive-host-ids).
+- Art and branding, including photos and models as measurement-only reference: "Art and branding" in [D16](decisions/D016-phase-6b-scope-original-art-functional-or-stub-controls-ha88.md).
 - Course footage: [dsoundman-course-findings](research/dsoundman-course-findings.md) and [dsoundman-course-organ-piano](research/dsoundman-course-organ-piano.md) (sources "local, git-ignored").
 - Video clip comparisons: [grand-pad-vs-video](research/grand-pad-vs-video.md), [b3-vox-video-gap](research/b3-vox-video-gap.md), [pipe-video-gap](research/pipe-video-gap.md), and D22.
 
