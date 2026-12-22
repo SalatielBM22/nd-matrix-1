@@ -180,6 +180,19 @@ DRAWBAR_WORDS, DIRTY, BUSY = 0x40, 0x6C, 0x6D
 SUB_DRAWBARS, SUB_PERCUSSION = 0x28, 0x2C
 
 
+def keydown_args(model: int, percussion: bool, velocity: int = 100) -> tuple[int, int]:
+    """`(gain, velocity)` (`r2`, `r3`) of `ITEM_KEYDOWN` for the drawbar or percussion item.
+
+    VERIFIED for model 0 (B3): the real note-on path calls `(key, 256, 0)` on the drawbar item and
+    `(key, 256, velocity)` on the percussion item (`docs/research/organ-keydown-gain.md`); `r2` is
+    a gain (256 = unity). Other models keep `(100, 0)`, what their tracked tables were captured
+    with: the real path of model 5 calls other items, so no gain makes these runs match it.
+    """
+    if model != 0:
+        return 100, 0
+    return 256, velocity if percussion else 0
+
+
 def capture_keys(  # pragma: no cover
     code: Path, sram: Path, cache: Path | None, key: int, drawbars: str, model: int = 0
 ) -> dict[str, list[dict]]:
@@ -202,8 +215,9 @@ def capture_keys(  # pragma: no cover
     out = {"install": install, "update": [m.to_dict() for m in emu.messages]}
     for name, off in (("drawbar_items", SUB_DRAWBARS), ("percussion_items", SUB_PERCUSSION)):
         emu.clear_messages()
+        args = keydown_args(model, off == SUB_PERCUSSION)
         ast.call_preserving(
-            emu, ITEM_KEYDOWN, emu.read32(rec + off), key, 100, 0, max_insns=20_000_000
+            emu, ITEM_KEYDOWN, emu.read32(rec + off), key, *args, max_insns=20_000_000
         )
         out[name] = [m.to_dict() for m in emu.messages]
     return out

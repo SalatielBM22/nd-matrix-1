@@ -76,3 +76,21 @@ Checked 2026-12-22. Factory program `1905 Orchestra` with the layer A field (`.n
 | 3 | `0x00000000` | VERIFIED (run) |
 
 No other message differs between the four runs (15,211 each, keys 36, 60, 84). What the word does, and whether key-time behaviour changes with a sample bound, were not checked. Value 3 writing the same word as value 0 counts against the engine's `ASSUMED` "3 = No Dyn and Fast Atk" (`synth/sample_dyn.rs`) without settling it.
+
+## ARM parser of the chunk (OQ77)
+
+Checked 2026-12-22, OS v1.66, `Carina Accordion 1_PS 4.1.nsmp4` (92 byte `sty`), `tools/sty_parse_map.py` ([data/sty-parse-map.csv](data/sty-parse-map.csv)): the real loader, one probed byte per run. Tag: VERIFIED (run).
+
+The loader reads the chunk; a parser from about `0xC01D2440` consumes it byte by byte and copies a `0x17C` byte struct to the sample object at `+0xFC` (copy at `0xC01D2988`).
+
+| `sty` bytes | Object offset | Form |
+|---|---|---|
+| `+0` | `+0x150` | one byte in a word |
+| `+1..+42` | `+0x158 + 4 (i - 1)` | one byte per word |
+| `+43..+78` | `+0x200 + 4 g + 0xC f` for the BE `u32` at `43 + 12 g + 4 f`, `g`, `f` in 0..2 | three groups of three big-endian `u32` |
+| `+79..+87` | `+0x224 + 4 (i - 79)` | one byte per word |
+| `+88`, `+90` | `+0x248`, `+0x250` | flag (nonzero is 1) |
+| `+89` | `+0x24C` | one byte |
+| `+91` | not stored | |
+
+This corrects the group start `+45 / +57 / +69` assumed above: the groups start at `+43 / +55 / +67`. The 4.2 extension at `+92..` was not probed. Which routine consumes the object fields, and so what each one does, was not traced.

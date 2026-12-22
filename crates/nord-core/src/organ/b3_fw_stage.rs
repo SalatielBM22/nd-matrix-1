@@ -12,17 +12,6 @@ use super::b3_bass_fw::{from_env, BassImage};
 use super::b3_bass_stage::B3BassStage;
 use super::{OrganLayer, OrganModel, ToneWheelSource};
 
-/// Gain of the layer output of the stage over the oracle level of `0x121E2B`.
-///
-/// EMPIRICAL: the legacy tail path (`ToneWheelSource::B3Wheels` with `b3_tail`) plays single keys
-/// 1.65 to 1.85 times (mean 1.76, +4.9 dB) the line amplitude of the oracle on the same ARM key
-/// words (measured on the layer render: 16 ft and 8 ft of key 60, 8 ft of keys 36 and 84, test
-/// `the_layer_stage_sits_at_the_tail_level_within_one_db`). The output level law `K`
-/// (`output_level.rs`) was fitted to the hardware clips with the tail, so the stage keeps the tail
-/// level; the missing gain lives after `0x121E2B` (OQ16, the Leslie chain, D286), not in the stage.
-/// Without it the `organ_b3` clip reads -7.6 dB under the hardware RMS (tail -0.7 dB).
-pub(super) const STAGE_FIT: f32 = 1.76;
-
 impl OrganLayer {
     /// Switches the B3 processor stage (setup time: allocates the stage on first use). Needs the
     /// user's OS update file (`NS4_WAVE_TABLES` or the saved app setting, D128); without it the
@@ -89,7 +78,7 @@ impl OrganLayer {
 
     /// Output of the stage (level law of the B3 weight path).
     pub(super) fn sum_b3_fw(&mut self) -> f32 {
-        let level = STAGE_FIT * super::b3_weights::DRY_GAIN * self.level_law().bus_gain();
+        let level = super::b3_weights::DRY_GAIN * self.level_law().bus_gain();
         let fs = self.sample_rate;
         let drawbars = *self.active_drawbars();
         level

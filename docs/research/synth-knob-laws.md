@@ -100,3 +100,7 @@ Re-scored in D57 (harness restored as `crates/nord-tools`, [synth-validation](sy
 2. Hardware sweep of the cutoff knob per filter type (s6).
 3. ~~Wire `kCmpResponse` and the delay feedback filter words into `FirmwareFx`~~ done opt-in: response words D362, delay words D485 and D486 ([fx-delay-feedback-words](fx-delay-feedback-words.md)).
 4. A loaded-program capture for the silent ids of s5.
+
+## Resonance on program recall (OQ46 b)
+
+Checked 2026-12-22. `tools/synth_res_recall.py` boots OS v1.66 with a factory program in the Store record and hooks the `kFltRes` apply case (`0xC001798C`). The integer in its value cell equals the stored 7-bit field (synth sound base + 252) on 111 of 111 layers of 37 programs, 53 distinct values ([synth-res-recall.csv](data/synth-res-recall.csv)). Tag: VERIFIED (run). The morph and the DSP side of a recalled word were not captured: the harness sends no resonance message at load, since the case sends only once the filter selector is set.
