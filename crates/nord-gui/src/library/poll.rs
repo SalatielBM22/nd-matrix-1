@@ -99,7 +99,15 @@ impl BackupLibraryState {
                     slot_b,
                     sound,
                     from_program,
+                    ticket,
+                    from_preset,
                 } => {
+                    // Superseded by a newer request, or its preset was undone: install nothing.
+                    if ticket != self.piano_ticket[usize::from(slot_b)]
+                        || from_preset && ticket < panel.preset_undone_at
+                    {
+                        continue;
+                    }
                     if from_program {
                         panel.program_ui.mark_clean(); // follows a program load
                     }
@@ -112,11 +120,6 @@ impl BackupLibraryState {
                         .or_else(|| PianoCategory::from_entry_path(&key));
                     // A preset already set its own layers: its sound must not write them again
                     // (in the plugin such a write hands the group back to the host values).
-                    let slot = &mut self.preset_piano_key[usize::from(slot_b)];
-                    let from_preset = slot.as_deref() == Some(key.as_str());
-                    if from_preset {
-                        *slot = None;
-                    }
                     if let Some(c) = category {
                         if slot_b == (panel.piano_ui.focus == 1) {
                             panel.piano_cat = c;
@@ -163,6 +166,8 @@ impl BackupLibraryState {
                 } => {
                     if ticket != self.sample_ticket[layer_idx.min(2)]
                         || ticket < panel.program_ui.recall_seq
+                        || ticket == self.preset_sample_ticket[layer_idx.min(2)]
+                            && ticket < panel.preset_undone_at
                     {
                         // A newer load of this layer, a program or a Synth preset superseded this
                         // request while it decoded: install nothing (the audio and its preset
@@ -400,6 +405,8 @@ mod tests {
             slot_b,
             sound: Arc::new(sound),
             from_program: false,
+            ticket: 0,
+            from_preset: false,
         }
     }
 

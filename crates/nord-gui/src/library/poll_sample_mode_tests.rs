@@ -196,7 +196,7 @@ fn a_preset_sound_leaves_the_layer_switches_and_modes_to_the_preset() {
         let mut lib = BackupLibraryState::new();
         let mut panel = Stage4PanelState::default();
         let (audio, rx) = AudioHandle::new();
-        lib.preset_piano_key[usize::from(slot_b)] = Some("Piano/P.npno".into());
+        let ticket = lib.next_piano_ticket(slot_b);
         let _ = lib.result_tx.send(LibraryLoadOutcome::Piano {
             key: "Piano/P.npno".into(),
             slot_b,
@@ -204,6 +204,8 @@ fn a_preset_sound_leaves_the_layer_switches_and_modes_to_the_preset() {
                 "P", 60, &[0.0; 8], 48_000.0,
             )),
             from_program: false,
+            ticket,
+            from_preset: true,
         });
         lib.poll_results(&mut panel, &audio);
         let cmds: Vec<_> = rx.try_iter().collect();
@@ -213,5 +215,32 @@ fn a_preset_sound_leaves_the_layer_switches_and_modes_to_the_preset() {
         );
         // The preset names this bank itself: it is not a hand pick to save.
         assert_eq!(lib.take_picked_banks(), <[Option<String>; 5]>::default());
+    }
+}
+
+#[test]
+fn a_superseded_or_undone_preset_piano_is_not_installed() {
+    for undone in [false, true] {
+        let mut lib = BackupLibraryState::new();
+        let mut panel = Stage4PanelState::default();
+        let (audio, rx) = AudioHandle::new();
+        let ticket = lib.next_piano_ticket(false);
+        if undone {
+            panel.preset_undone_at = crate::panel::ui_state::next_order();
+        } else {
+            lib.next_piano_ticket(false);
+        }
+        let _ = lib.result_tx.send(LibraryLoadOutcome::Piano {
+            key: "Piano/P.npno".into(),
+            slot_b: false,
+            sound: Arc::new(nord_core::piano::NpnoSound::new_synthetic(
+                "P", 60, &[0.0; 8], 48_000.0,
+            )),
+            from_program: false,
+            ticket,
+            from_preset: true,
+        });
+        lib.poll_results(&mut panel, &audio);
+        assert!(rx.try_iter().next().is_none(), "undone {undone}");
     }
 }

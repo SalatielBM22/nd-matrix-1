@@ -56,6 +56,10 @@ enum LibraryLoadOutcome {
         slot_b: bool,
         sound: Arc<NpnoSound>,
         from_program: bool,
+        /// `BackupLibraryState::piano_ticket` of the slot at the request: a newer one drops it.
+        ticket: u64,
+        /// A Preset Library load: the preset already set the layer.
+        from_preset: bool,
     },
     SynthSample {
         key: String,
@@ -98,8 +102,8 @@ pub struct BackupLibraryState {
     pub synth_layer_idx: usize,
     /// Ticket of the last sample a Preset Library load queued per layer (it keeps its level).
     preset_sample_ticket: [u64; 3],
-    /// The `.npno` entry a Preset Library load is decoding for Piano A / B.
-    preset_piano_key: [Option<String>; 2],
+    /// The newest piano request of Piano A / B.
+    piano_ticket: [u64; 2],
     /// Keep the running program when a Pianos / Samples tab sound is loaded (default off: the
     /// load starts from an Init Program, see `init_load`).
     pub merge_into_program: bool,
@@ -173,7 +177,7 @@ impl BackupLibraryState {
             active_tab: BackupTab::Programs,
             piano_slot_b: false,
             preset_sample_ticket: [0; 3],
-            preset_piano_key: [None, None],
+            piano_ticket: [0; 2],
             synth_layer_idx: 0,
             merge_into_program: false,
             pending_jobs: 0,
@@ -397,6 +401,8 @@ mod tests {
             slot_b: false,
             sound: Arc::clone(&sound_a),
             from_program: false,
+            ticket: 0,
+            from_preset: false,
         });
         lib.poll_results(&mut panel, &audio_handle);
         assert_eq!(panel.loaded_piano_name.as_deref(), Some("A"));
@@ -407,6 +413,8 @@ mod tests {
             slot_b: false,
             sound: Arc::clone(&sound_b),
             from_program: false,
+            ticket: 0,
+            from_preset: false,
         });
         lib.poll_results(&mut panel, &audio_handle);
         assert_eq!(lib.retired_pianos.len(), 1);

@@ -32,13 +32,7 @@ impl ModernUiState {
         if let Some(before) = self.views_before_preset.take() {
             self.organ_view_b = before.organ;
             self.piano_view_b = before.piano;
-            for (view, old) in self.synth_view.iter_mut().zip(before.synth) {
-                // The open tab is where the user is looking, not part of the sound.
-                *view = SynthView {
-                    tabs: view.tabs,
-                    ..old
-                };
-            }
+            self.synth_view = before.synth;
         }
     }
 }
@@ -64,10 +58,13 @@ mod tests {
             state.apply_section_preset(&preset, None);
             state.seal_preset_undo(5);
             modern.organ_view_b.model = before;
+            modern.synth_view[0].tabs.arp_run = false;
             modern.sync_program(&mut state);
             state.loaded_piano_b_name = Some("New".into());
+            modern.synth_view[0].tabs.arp_run = true;
             modern.undo_preset_views(&mut state, undo_at);
             assert_eq!(modern.organ_view_b.model, expected);
+            assert_eq!(modern.synth_view[0].tabs.arp_run, undo_at != 5);
         }
         assert_eq!(
             state.piano_name(1),

@@ -86,6 +86,8 @@ pub struct Stage4PanelState {
     pub init_dropped_name: Option<(usize, String, u32)>,
     /// The sound names before the last preset load, for an Undo of it.
     pub preset_undo: Option<super::sound_names::PresetUndo>,
+    /// When a preset load was last undone: its sounds still decoding are dropped.
+    pub preset_undone_at: u64,
 
     // Layer Effects Section (Bay 6)
     pub fx_focus: usize,
@@ -202,6 +204,7 @@ impl Default for Stage4PanelState {
             loaded_sample_bc_names: [None, None],
             init_dropped_name: None,
             preset_undo: None,
+            preset_undone_at: 0,
 
             fx_focus: 0,
             mod1_type: Mod1Type::Off,
