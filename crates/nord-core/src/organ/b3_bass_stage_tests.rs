@@ -107,6 +107,26 @@ fn without_an_image_the_stage_is_not_built_and_the_layer_keeps_its_tail() {
 }
 
 #[test]
+fn the_stage_follows_the_drawbars_and_the_percussion_harmonic() {
+    let mut o = layer(&synthetic_image());
+    let window = |o: &OrganLayer, base: u32| -> Vec<f32> {
+        let m = o.b3_bass.as_ref().unwrap().machine();
+        (0..56).map(|k| m.rd_f(base + k)).collect()
+    };
+    o.drawbars = [8; 9];
+    o.note_on(60);
+    let (w1, w2) = (window(&o, 0x9_51F1), window(&o, 0x9_5241));
+    o.drawbars = [0; 9];
+    render(&mut o, 4);
+    assert!(window(&o, 0x9_51F1).iter().all(|&w| w == 0.0));
+    o.drawbars = [8; 9];
+    o.percussion_third_harmonic = true;
+    render(&mut o, 4);
+    assert_eq!(window(&o, 0x9_51F1), w1);
+    assert_ne!(window(&o, 0x9_5241), w2);
+}
+
+#[test]
 fn single_key_and_chord_lines_follow_the_oracle_goldens() {
     // needs the user's OS update file (`NS4_WAVE_TABLES`); skipped with a note without it
     let Some(image) = real_image() else { return };

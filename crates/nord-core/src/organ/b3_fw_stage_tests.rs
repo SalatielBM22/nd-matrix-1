@@ -61,7 +61,7 @@ fn hann(i: usize, n: usize) -> f64 {
 fn line_pairs(image: &BassImage, case: usize) -> Vec<(f64, f32, f32)> {
     let (name, keys, drawbars) = CASES[case];
     let mut stage = B3BassStage::new_b3(image);
-    stage.b3.as_mut().unwrap().set_drawbars(&drawbars);
+    stage.tables.set_drawbars(&drawbars);
     for &k in keys {
         stage.note_on(k, k as i32);
     }

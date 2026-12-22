@@ -9,6 +9,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 | [D487](#d487-modern-ui-layer-select-and-layer-onoff-are-separate-buttons) | 2026-12-21 | Modern UI: layer select and layer on/off are separate buttons | proposed |
 | [D463](#d463-the-plugin-editor-skips-the-egui-pass-while-nothing-changed) | 2026-12-22 | The plugin editor runs the egui pass only on input, a due repaint, a change its probe sees or a 250 ms heartbeat; passes go from about 64/s to 4/s when idle | proposed (renumber on merge) |
 | [D502](#d502-plugin-editor-on-windows-follows-the-monitor-dpi-and-fits-the-work-area) | 2026-12-22 | Windows editor renders at the monitor DPI while the host sets no content scale, and shrinks to fit the work area (issue #994) | proposed (renumber on merge) |
+| [D466](#d466-the-b3-bass-stage-follows-drawbars-and-percussion-harmonic-g-stops-halving-after-three-steps) | 2026-12-22 | Opt-in Bass stage reads per footage and per harmonic key tables; `phi` capped | proposed (renumber on merge) |
 | [D443](#d443-the-plugin-editor-paints-only-when-the-picture-changes) | 2026-12-21 | The plugin editor paints only when the picture changes, with a 250 ms heartbeat; idle CPU in a software GL test falls from 249 to 52 percent of one core | proposed |
 | [D442](#d442-the-plugin-reset-swaps-in-a-spare-engine-instead-of-building-one) | 2026-12-21 | The plugin `reset()` swaps in a spare engine built off the audio thread; 18 to 29 ms and 194 allocations become 0.08 ms and none | proposed |
 | [D441](#d441-real-time-callers-of-the-engine-run-with-flush-to-zero) | 2026-12-21 | Real-time callers of the engine run with flush-to-zero; the standalone release tail drops from 16.9 to 0.83 ms per 128-frame block | proposed |
@@ -4392,6 +4393,16 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** the law reproduces the firmware state (max error 6e-4 over 50,000 frames) and the legacy shape, soft level and fast level differ from it.
 - **Alternatives:** flip the default (rejected: no hardware clip, D22); a fitted exponential (rejected: the curve reaches silence, an exponential does not); apply it to Poly percussion (rejected: not measured).
 - **Impact:** `organ/{percussion_fw_env,drawbar_sum,b3_weights,mod}.rs`, `render_opts.rs`, `parity_variants.rs`, `b3_bass_fw/perc_env_oracle.rs`, [organ-engine](specs/organ-engine.md) 3.1.10, OQ19, ROADMAP.
+
+### D466. The B3 Bass stage follows drawbars and percussion harmonic; `G` stops halving after three steps
+
+- **Status:** proposed 2026-12-22 (renumber on merge). No default changes.
+- **Decided by:** task (ROADMAP 7b.3 B3 Bass item); owner decides any default (D22).
+- **Context:** The opt-in Bass stage wrote the `888888888` key tables for every registration, and its `G = phi(S)` halved without limit.
+- **Decision:** The stage takes window words and `S` steps per drawbar footage (firmware drawbar law) and window 2 per percussion harmonic, from ARM captures ([bass-fw-keys.csv](research/data/bass-fw-keys.csv), [bass-voice-perc3.csv](research/data/bass-voice-perc3.csv)); `phi` stops halving at `2^-3` in both firmware organ stages. Evidence: [organ-bass-key-tables](research/organ-bass-key-tables.md).
+- **Why:** The mixed registrations equal the ARM run word for word; the capped law matches `DM 0xB44C9` to 3.6e-7 over 85 keys where the old one was 0.008 off.
+- **Alternatives:** Capture every registration (rejected: 9^9 settings, and the law is exact); run the ARM key-down at render time (rejected: no ARM in the native core); also follow percussion on, speed and level (rejected: they do not change the key-down words).
+- **Impact:** `organ/b3_fw_keys.rs`, `b3_bass_stage.rs`, `b3_bass_voice.rs`, `b3_bass_state.rs` (now test only), four tools and tests, spec, research. `--b3-bass-processor on` changes at registrations other than `888888888`; `--b3-processor on` changes only for chords past `S` = 2; default renders and `render_hash` unchanged.
 
 ### D450. Dyn Comp as on the LLE is an opt-in; the layer level law needs no change
 
