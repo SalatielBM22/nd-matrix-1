@@ -70,6 +70,10 @@ impl NdMatrix1Plugin {
             // Spent here, so a later program load does not arm them again.
             self.params.library_state.take_rearm();
         }
+        // The base slot above went through the recording queue, which replaced the saved sound
+        // with its own load: the project keeps what it restored. Before the worker reads it.
+        let restored = sound.clone();
+        self.params.library_state.record(|s| *s = restored);
         let Some(link) = &self.library else {
             return;
         };
