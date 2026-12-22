@@ -26,9 +26,9 @@ Power of one lane, uncorrelated oscillators: `P[16]^2 x (number of oscillators) 
 | Unison | LLE (synth tap, 1.9 s) | Native default | Switch before | Switch after |
 |---:|---:|---:|---:|---:|
 | 0 | 0 (-38.33 dBFS) | 0 | 0 | 0 |
-| 1 | +0.18 | -3.21 | -0.20 | NEW1 |
-| 2 | -0.99 | -2.65 | +3.37 | NEW2 |
-| 3 | +0.27 | -3.24 | +2.78 | NEW3 |
+| 1 | +0.18 | -3.21 | -0.20 | -0.20 |
+| 2 | -0.99 | -2.65 | +3.37 | +0.36 |
+| 3 | +0.27 | -3.24 | +2.78 | -0.23 |
 
 - The LLE values are one window of beating voices; the 0.25 s segments swing by several dB around the mean (EMPIRICAL). The tap stand-in carries no layer gain or FX ([lle-synth-voice-path](lle-synth-voice-path.md)), so only the ratios are compared.
 - The native default divides the sum by `sqrt(N)` and pans it, which leaves a channel 3 dB under one voice at every setting.
@@ -44,7 +44,14 @@ The same pull request reads the same level words for FM (0.25 for two voices, 0.
 
 ## 4. Factory sweep
 
-SWEEP_UNISON
+384 factory programs, notes 48 / 55 / 64 / 72 at velocity 100, 2 s, key release at 1.5 s, switch against default.
+
+| Build | Programs changed | Over 1 dB | Median | Max | New clip |
+|---|---:|---:|---:|---:|---|
+| before | 47 | 28 | 1.57 dB | 6.02 dB | `Ice Pad` (12 samples) |
+| after | 32 | 18 | 2.01 dB | 3.01 dB | `Ice Pad` (3 samples) |
+
+`Ice Pad` peaks at 0.92 in the default render and has a Unison 2 or 3 SUPER, wavetable and SUPER layer. It also clips under `--synth-settled-rates` and `--synth-fw-adr-law`.
 
 ## 5. Clips (not run here)
 
