@@ -61,76 +61,11 @@ impl LayerFxChain {
         true
     }
 
-    /// Runs the firmware Amp EQ on `(l, r)` when `firmware_fx.eq` is on; returns whether it did.
-    /// `LP24` / `HP24` use the Mid knob as resonance, so the mid band is neutral there.
-    fn process_fw_eq(&mut self, l: &mut f32, r: &mut f32) -> bool {
-        if !self.firmware_fx.eq {
-            self.fw_eq = None;
-            return false;
-        }
-        let mid_is_res = matches!(
-            self.amp_cabinet,
-            AmpCabinet::LpFilter | AmpCabinet::HpFilter
-        );
-        let bass = fw_eq::counts_of_db(self.eq_bass_db);
-        let mid = if mid_is_res {
-            0.0
-        } else {
-            fw_eq::counts_of_db(self.eq_mid_db)
-        };
-        let treble = fw_eq::counts_of_db(self.eq_treble_db);
-        match &mut self.fw_eq {
-            Some(st) => {
-                let freq = st.freq_index_of_hz(self.eq_mid_freq_hz);
-                st.set(bass, mid, treble, freq, false);
-            }
-            slot => {
-                let freq = fw_eq::freq_index_of_hz(self.eq_mid_freq_hz);
-                *slot = Some(fw_eq::FwEqStage::new(bass, mid, treble, freq));
-            }
-        }
-        if let Some(st) = &mut self.fw_eq {
-            [*l, *r] = st.process_frame([*l, *r]);
-        }
-        true
-    }
-
-    /// Firmware compressor stage (`FirmwareFx::compressor`) on one frame, built on first use.
-    /// It runs even while `comp_enabled` is false (amount 0, unity) so the layer latency does not
-    /// change.
-    fn process_fw_compressor(&mut self, l: f32, r: f32) -> [f32; 2] {
-        let amount = if self.comp_enabled {
-            fw_map::unit_to_ui(self.comp_amount)
-        } else {
-            0.0
-        };
-        let row = self.firmware_fx.compressor_row;
-        if self.fw_comp.is_none() {
-            self.fw_comp_fast = false;
-        }
-        let stage = self.fw_comp.get_or_insert_with(|| {
-            fw_stage::FwCompressorStage::new(if row {
-                fw_params::compressor_for_amount_row(amount)
-            } else {
-                fw_params::compressor_for_amount(amount)
-            })
-        });
-        if amount != self.fw_comp_amount {
-            fw_params::set_compressor_amount(stage.compressor_mut(), amount, false);
-        }
-        self.fw_comp_amount = amount;
-        let fast = self.firmware_fx.compressor_response && self.comp_fast;
-        if fast != self.fw_comp_fast {
-            fw_params::set_compressor_response(stage.compressor_mut(), fast);
-            self.fw_comp_fast = fast;
-        }
-        stage.process_frame([l, r])
-    }
-
     pub(super) fn process_amp_eq_comp(&mut self, mut l: f32, mut r: f32, inv_fs: f32) -> [f32; 2] {
         // Opt-in `compressor_first` (D214): the firmware gain computer runs ahead of the amp, so its
         // block-rate gain steps meet the amp / LP24 low-pass instead of the output.
         if self.firmware_fx.compressor && self.firmware_fx.compressor_first {
+            self.prepare_fw_compressor();
             [l, r] = self.process_fw_compressor(l, r);
         }
 
@@ -245,9 +180,8 @@ impl LayerFxChain {
 
         // Opt-in firmware Amp EQ (`FirmwareFx::eq`): the tone stack `0x1243F4` with the ARM words
         // replaces the three biquads below (latency 2 frames).
-        if self.process_fw_eq(&mut l, &mut r) {
-            // handled
-        } else {
+        let fw_eq = self.prepare_fw_eq();
+        if !fw_eq {
             // 3-band EQ: bass low shelf, sweepable mid peak (200 Hz .. 8 kHz), treble high shelf.
             // True 2nd-order biquads per channel (stereo image preserved); redesigned only on change.
             let eq_now = [
@@ -302,12 +236,14 @@ impl LayerFxChain {
 
         // Opt-in firmware gain computer with the `kCmpAmt` words (latency 4 frames); with
         // `compressor_first` it already ran above.
+        let fw_comp = self.firmware_fx.compressor && !self.firmware_fx.compressor_first;
+        if fw_comp {
+            self.prepare_fw_compressor();
+        }
+        // Firmware Amp EQ then firmware compressor, per DSP frame with `eq_comp_rate`.
+        [l, r] = self.process_fw_tone([l, r], fw_eq, fw_comp);
         if self.firmware_fx.compressor {
-            return if self.firmware_fx.compressor_first {
-                [l, r]
-            } else {
-                self.process_fw_compressor(l, r)
-            };
+            return [l, r];
         }
         self.fw_comp = None;
 

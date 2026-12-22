@@ -1,7 +1,7 @@
 ---
 # ns4-pn7u
 title: 'Piano: Unison mechanism, Dyn Comp / String Res / Soft Release gating by piano type'
-status: todo
+status: in-progress
 type: task
 priority: low
 created_at: 2026-12-21T00:00:00Z
@@ -15,8 +15,8 @@ Manual p.25-26: Unison uses transposed voices from neighbouring keys (stereo); D
 A piano setting that the instrument disables is silent in the core too.
 
 ## Acceptance Criteria
-- [ ] Gating by piano version, size and type, using the library metadata the loader already reads
-- [ ] EP Soft Release damps the release; Clav and Harpsichord ignore it
+- [ ] Gating by piano version, size and type, using the library metadata the loader already reads (size and type done, opt-in `--piano-type-gating`; version open)
+- [ ] EP Soft Release damps the release; Clav and Harpsichord ignore it (the Clav part is done under `--piano-type-gating`; EP needs a time the manual does not give)
 - [x] Unison mechanism decided from the firmware (OQ73) before any DSP change (opt-in `--piano-unison-fw`, [piano-unison](../docs/research/piano-unison.md))
 - [ ] Tests fail without the change; default renders of compatible pianos unchanged
 
