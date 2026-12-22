@@ -83,7 +83,7 @@ impl StripEnvRecords {
 
 impl StripEnvRecords {
     /// The settled attack coefficient of the stored attack index `word` (`fw_adr_law.rs`). The
-    /// engine's amp envelope takes only this part of the oracle law (D(PR)).
+    /// engine's amp envelope takes only this part of the oracle law (D1153).
     pub fn with_oracle_attack(mut self, attack_word: i32) -> Self {
         self.attack.b = super::fw_adr_law::attack_b(attack_word);
         self
