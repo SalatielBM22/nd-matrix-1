@@ -38,10 +38,11 @@ MASTER_GAIN = bg.MASTER_GAIN
 # right targets of record 7 (the synth A record that can carry the layer fader).
 LANE_WORD, BUS_WORD, OUT_WORD, ROW7_WORD = 0xC01BC, 0xC0458, 0xC04D8, 0xC27EA
 # EMPIRICAL (this script's run choice): note on at tick 7,000, off at 12,000 of 14,000 (24,000
-# ticks per second, `golden-audio.md` s1), so the key is held 0.208 s; the native render holds the
-# same time at 48 kHz.
+# ticks per second, `golden-audio.md` s1), so the key is held 0.208 s. The LLE peak runs to the last
+# tick, so the native render holds the same time and is read to the same end, at 48 kHz.
 TICKS, ON, OFF = 14000, 7000, 12000
 HOLD_FRAMES = (OFF - ON) * 2
+WINDOW_FRAMES = (TICKS - ON) * 2  # note on to the last LLE tick
 CHIPS = ("FX", "PNO", "ORG", "SY", "SMP")
 FIELDS = ("program", "engine", "level", "lane", "bus", "out", "row7", "input_gain", "downstream",
           "fader", "dac", "native", "gap_db")  # fmt: skip
@@ -76,6 +77,12 @@ def gains(probes: dict[int, tuple[float, list[float]]]) -> dict[str, float | Non
 def fader_law(level: float) -> float:
     """`(v / 127)^2` of a 0..1 program level (`synth-layer-level-law.md` s2)."""
     return (round(level * 127.0) / 127.0) ** 2
+
+
+def render_args(ns4: Path, prog: Path, wav: Path) -> list:
+    """The native render of `prog` over the window of the LLE run."""
+    args = [ns4, "render-patch", prog, "--note", 60, "--velocity", 100]
+    return [*args, "--frames", WINDOW_FRAMES, "--hold", HOLD_FRAMES, "--wav", wav]
 
 
 def engine_of(program: dict) -> str | None:
@@ -145,12 +152,11 @@ def one(job: tuple, a: argparse.Namespace) -> dict:  # pragma: no cover - needs 
     run += ["--note-on", f"{ON}:60:100", "--note-off", f"{OFF}:60", *probes]
     log = sh(run, d / "run.log")
     wav = d / "native.wav"
-    render = [a.bin / "ns4", "render-patch", prog, "--note", 60, "--velocity", 100]
-    sh([*render, "--frames", HOLD_FRAMES + 2000, "--hold", HOLD_FRAMES, "--wav", wav])
+    sh(render_args(a.bin / "ns4", prog, wav))
     g = gains(parse_probes(log))
     # organ lanes reach the DAC through a bus this harness does not know: no DAC figure for them
     dac = 2.0 * g["out"] if engine == "synth" else 0.0
-    native = wav_peak(wav, HOLD_FRAMES)
+    native = wav_peak(wav, WINDOW_FRAMES)
     return {
         "program": name,
         "engine": engine,

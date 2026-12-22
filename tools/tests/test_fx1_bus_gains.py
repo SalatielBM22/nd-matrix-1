@@ -27,9 +27,15 @@ def test_dac_gain_doubles_the_master_scaled_bus():
     assert abs(20 * math.log10(g) - -10.37) < 0.02
 
 
-def test_smp_pairs_carry_their_mix_weight_and_the_weights_sum_to_one():
-    assert abs(t.SMP_MIX["smp_a"] + t.SMP_MIX["smp_b"] - 1.0) < 0.002
-    assert math.isclose(t.dac_gain("smp_a"), 2 * 2.85 * 0.7211 * t.MASTER_GAIN)
+def test_each_smp_pair_is_injected_in_both_frames_of_its_own_two_slots():
+    # ten-word serial frames at 0xC0234 and 0xC023E: pair A is slots 0, 1 and pair B is slots 2, 3
+    assert t.INPUTS["smp_a"] == (0xC0234, 0xC0235, 0xC023E, 0xC023F)
+    assert t.INPUTS["smp_b"] == (0xC0236, 0xC0237, 0xC0240, 0xC0241)
+
+
+def test_smp_pairs_reach_the_master_output_at_the_bus_gain():
+    for pair in ("smp_a", "smp_b"):
+        assert math.isclose(t.dac_gain(pair), 2 * 2.85 * t.MASTER_GAIN)
 
 
 def test_format_row_prints_gain_and_db():

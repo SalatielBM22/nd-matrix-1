@@ -70,3 +70,10 @@ def test_gap_is_dac_peak_over_native_peak_in_db():
 def test_summary_reports_median_and_spread():
     assert t.summary([1.0, 2.0, 6.0]) == "n=3 median=+2.00 sd=2.65"
     assert t.summary([]) == "n=0"
+
+
+def test_the_native_render_covers_the_same_window_as_the_lle_run_after_note_on():
+    args = t.render_args(Path("ns4"), Path("p.ns4p"), Path("n.wav"))
+    opt = {args[i]: args[i + 1] for i in range(len(args) - 1)}
+    assert opt["--frames"] == (t.TICKS - t.ON) * 2 == t.WINDOW_FRAMES
+    assert opt["--hold"] == (t.OFF - t.ON) * 2

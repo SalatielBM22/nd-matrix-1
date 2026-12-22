@@ -20,14 +20,10 @@ const SYNTH_BUS_ROWS: (f32, f32) = (0.25, 3.25);
 
 /// The two records of the SMP pair A and B buses (rows `0, 1` and `5, 6`).
 ///
-/// VERIFIED: same boot log; bus 2.8497 (pair A) on `sharc-org`, `tools/fx1_bus_gains.py`.
+/// VERIFIED: same boot log; bus 2.8497 on `sharc-org` for pair A (serial slots 0, 1) and pair B
+/// (slots 2, 3), `tools/fx1_bus_gains.py`; the pair reaches the master output at the bus gain.
+/// Which piano layer each pair carries is not traced.
 const SMP_BUS_ROWS: (f32, f32) = (1.14, 2.5);
-
-/// Share of SMP pair A in the FX1 master output (pair B: 0.2805).
-///
-/// VERIFIED: `tools/fx1_bus_gains.py`, both row states. Which piano layer each pair carries is not
-/// traced (ASSUMED: pair A is layer A).
-const SMP_PAIR_A_MIX: f32 = 0.7211;
 
 /// FX1 gain from a synth voice to the master output at layer fader 1.0: `0.25 * 3.25 * 0.1866`
 /// (0.1516; the earlier one-run reading 0.1513 is this product).
@@ -49,8 +45,8 @@ fn lle_lane_to_dac_gain(level: f32) -> f32 {
     layer_gain(level, true) * fx1_synth_gain() * 2.0
 }
 
-/// DAC fraction per `y / 8192` unit and unit voice gain of the SMP ring on pair A: ring, bus rows,
-/// pair weight, master word and DAC.
+/// DAC fraction per `y / 8192` unit and unit voice gain of the SMP ring: ring, bus rows, master
+/// word and DAC.
 ///
 /// ASSUMED: the ring words enter FX1 unchanged (the transport reads unity) and the piano layer
 /// fader is 1.0. At this scale a velocity 100 C4 stroke (ring peak 1.517,
@@ -60,7 +56,6 @@ fn piano_ring_to_dac_scale() -> f32 {
     SMP_RING_SAMPLE_SCALE
         * SMP_BUS_ROWS.0
         * SMP_BUS_ROWS.1
-        * SMP_PAIR_A_MIX
         * f32::from_bits(FX_MASTER_GAIN_WORD)
         * 2.0
 }
@@ -151,12 +146,12 @@ mod tests {
     }
 
     #[test]
-    fn the_smp_path_is_8_9_db_over_the_native_default_and_past_the_dac_clip() {
+    fn the_smp_path_is_11_8_db_over_the_native_default_and_past_the_dac_clip() {
         use crate::piano::downstream::{FX_DAC_CLIP_WORD, LEGACY_SAMPLE_SCALE};
         let s = piano_ring_to_dac_scale();
-        assert!((s - 1.534).abs() < 2e-3, "{s}");
+        assert!((s - 2.127).abs() < 2e-3, "{s}");
         let d = db(s / LEGACY_SAMPLE_SCALE);
-        assert!((d - 8.91).abs() < 0.05, "{d}");
+        assert!((d - 11.75).abs() < 0.05, "{d}");
         // velocity 100 C4: ring peak 1.517 = 2 * 0.7585 of `y / 8192` times voice gain
         assert!(1.517 / SMP_RING_SAMPLE_SCALE * s > f32::from_bits(FX_DAC_CLIP_WORD));
     }

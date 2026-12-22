@@ -39,8 +39,7 @@ ROW_TARGETS = {
     9: 3.25,
 }
 # VERIFIED (boot log record pointers `+0`, and runs of this tool): the two records whose input
-# pointer is the same bus. The SMP B pair was not seen on its bus word `DM(0xC0478)` (reads 0); its
-# output still scales by the same 2.85, so its rows are ASSUMED to be 1 and 6.
+# pointer is the same bus. Each bus reads its own image and ARM-row gain on its bus word.
 BUS_ROWS = {
     "smp_a": (0, 5),
     "smp_b": (1, 6),
@@ -48,16 +47,16 @@ BUS_ROWS = {
     "synth_b": (3, 8),
     "synth_c": (4, 9),
 }
-# VERIFIED (run of this tool, both row states): share of each SMP pair in the master output; the
-# synth buses reach it at weight 1.
-SMP_MIX = {"smp_a": 0.7211, "smp_b": 0.2805}
 # VERIFIED (`docs/research/piano-receiver-scale.md` s1): the master word `DM(0xB651A)`.
 MASTER_GAIN = fip.bits_f32(0x3E3F1412)
 
-# Input pair of each run: the SMP serial words, and words +0 / +8 / +16 of the first 2D block.
+# VERIFIED (run of this tool): the inputs of each run. The SMP serial stream holds two ten-word
+# frames per block (`0xC0234`, `0xC023E`); pair A is slots 0, 1 and pair B slots 2, 3 of both
+# frames. The synth pairs are words +0 / +8 / +16 of the first 2D block.
+SMP_FRAMES = (fip.SMP_WORDS[0], fip.SMP_WORDS[2])
 INPUTS = {
-    "smp_a": fip.SMP_WORDS[:2],
-    "smp_b": fip.SMP_WORDS[2:],
+    "smp_a": tuple(f + k for f in SMP_FRAMES for k in (0, 1)),
+    "smp_b": tuple(f + k for f in SMP_FRAMES for k in (2, 3)),
     "synth_a": (0xC01BC, 0xC01BD),
     "synth_b": (0xC01C4, 0xC01C5),
     "synth_c": (0xC01CC, 0xC01CD),
@@ -83,8 +82,8 @@ def bus_gain(bus: str) -> float:
 
 
 def dac_gain(bus: str) -> float:
-    """Input float to DAC fraction: bus gain, mix weight, master word and the DAC doubling."""
-    return 2.0 * bus_gain(bus) * SMP_MIX.get(bus, 1.0) * MASTER_GAIN
+    """Input float to DAC fraction: bus gain, master word and the DAC doubling."""
+    return 2.0 * bus_gain(bus) * MASTER_GAIN
 
 
 def db(x: float) -> float:

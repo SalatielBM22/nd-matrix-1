@@ -13,29 +13,28 @@ Tags per `.agents/rules/provenance-in-code.md`. No native default, render or `re
 | 1 | **FX1 multiplies every input bus by two words the ARM writes at boot** (FX core 1 records `0..9` at `DM(0xC2780 + 15 i)`, two records per bus). Synth buses: `0.25 x 3.25` = 0.8125 (-1.80 dB). SMP (piano) buses: `1.14 x 2.5` = 2.85 (+9.10 dB). The image holds 1.0, which is why the earlier `sharc-org` run read unity. | VERIFIED (boot log of six programs, runs s3) |
 | 2 | **The 0.811 "start-up factor" is finding 1.** `0.1513 = 0.1866 x 0.8125` (0.1516). There is no fade-in or start-up volume factor. | VERIFIED |
 | 3 | **The layer fader `(v / 127)^2` appears once**: in record 7 (B3 Old Forest: `3.25 x (68/127)^2` = 0.93174) or after the bus (the synth census programs, record 7 = 3.25). | VERIFIED (19 programs, 0.0005 dB) |
-| 4 | SMP pair A reaches the master output at weight **0.7211** (-2.84 dB), pair B at **0.2805** (-11.04 dB). The earlier "SMP words: unity" poked all four words (sum 1.0016). Which piano layer each pair carries is not traced. | VERIFIED (run), meaning open |
+| 4 | SMP pair A (serial slots 0, 1) feeds bus `0xC0470` and pair B (slots 2, 3) bus `0xC0478`, both at 2.85 and both to the master output at that gain (no extra pair weight). The two frames of a block read 0.7194 and 0.2797 of it in this steady-state run, together 1.00. Which piano layer each pair carries is not traced. | VERIFIED (run), meaning open |
 | 5 | **The start-up volume word `DM(0xB6518)` is never written by the boot or by MIDI CC7 / CC11.** It is 0 (muted) until `--volume` injects the message of the panel volume event. | VERIFIED (negative: boot logs, one run each of CC7 127 / 64 and CC11 64); source open |
-| 6 | **FX1 does not explain the organ / piano spread; it widens it.** The piano words add +6.26 dB to the `--firmware-piano-chain` reading, which was already over the clips. | arithmetic on EMPIRICAL clip readings |
+| 6 | **FX1 does not explain the organ / piano spread; it widens it.** The piano words add +9.10 dB to the `--firmware-piano-chain` reading, which was already over the clips. | arithmetic on EMPIRICAL clip readings |
 | 7 | The LLE harness feeds the organ lane (PNO core 1) into the **synth layer A** slot of the first 2D block, so organ FX1 out in the LLE follows the synth fader, and is silent when the synth section is off. Which bus the organ takes on hardware is not traced. | VERIFIED (harness, census organ rows); hardware open |
 
 ## 2. Stages from engine output to DAC
 
 Amplitude, layer fader 127, master volume 127.
 
-| Stage | Synth voice | SMP pair A (piano) | Organ lane | Tag |
+| Stage | Synth voice | SMP pair (piano) | Organ lane | Tag |
 |---|---|---|---|---|
 | Per-bus words (records `i` and `i + 5`) | -1.80 dB | +9.10 dB | unknown bus (LLE: synth A, -1.80 dB x synth fader) | VERIFIED / open |
 | Layer fader `(v / 127)^2` | 0 dB | 0 dB (ASSUMED on records `5, 6`) | 0 dB in FX1; applied in PNO core 1 (`1.6 x 1.3`, D189) | VERIFIED (synth) |
-| SMP pair weight | - | -2.84 dB | - | VERIFIED |
 | FX stage chain | not installed in the LLE (null stubs, [lle-fx-stage-install](lle-fx-stage-install.md)) | same | same | open (OQ68) |
 | `DM(0xB6518)` `(volume / 127)^2 x taper` | 0 dB | 0 dB | 0 dB | VERIFIED (D48); start-up event open |
 | `DM(0xB6519)` | 0 dB (reads 1.0) | 0 dB | 0 dB | VERIFIED (run) |
 | `DM(0xB651A)` 0.1866 | -14.58 dB | -14.58 dB | -14.58 dB | VERIFIED (D39) |
 | DAC `fix(clip(2 x, 0.999))` | +6.02 dB | +6.02 dB | +6.02 dB | VERIFIED (D39, D338) |
-| **Net, voice to DAC** | **-10.36 dB** (0.3032) | **-2.30 dB** (0.767) | open | |
+| **Net, voice to DAC** | **-10.36 dB** (0.3032) | **+0.54 dB** (1.064) | open | |
 | Analog output stage | not in firmware | | | hardware clip |
 
-**Caveat on the piano column.** The SMP ring peaks at 1.517 for a velocity 100 C4 ([piano-receiver-scale](piano-receiver-scale.md) s2). Times 0.767 is 1.16, past the DAC clip. Either the ring does not enter FX1 at the scale assumed there, the SMP post stage holds a level we have not set, or a later stage attenuates. The SMP path was not run in the engine: the SMP output gate closes in the harness ([golden-audio](golden-audio.md) s17), and `lle_engine_run --library` gave silence for White Grand.
+**Caveat on the piano column.** The SMP ring peaks at 1.517 for a velocity 100 C4 ([piano-receiver-scale](piano-receiver-scale.md) s2). Times 1.064 is 1.61, past the DAC clip. Either the ring does not enter FX1 at the scale assumed there, the SMP post stage holds a level we have not set, or a later stage attenuates. The SMP path was not run in the engine: the SMP output gate closes in the harness ([golden-audio](golden-audio.md) s17), and `lle_engine_run --library` gave silence for White Grand.
 
 ## 3. Evidence
 
@@ -44,8 +43,10 @@ Bus gain by injection (`fx1_bus_gains.py`, 2,000 passes, constant 0.25 on one in
 | Input | Bus, image rows | Bus, ARM rows | Output, image rows | Output, ARM rows |
 |---|---|---|---|---|
 | synth A, B, C (2D block words +0, +8, +16) | 0.9999 | 0.8124 | -0.1866 | -0.1516 |
-| SMP pair A | 0.9999 | 2.8497 | -0.1345 | -0.3834 |
-| SMP pair B | not seen on `DM(0xC0478)` | same | -0.0523 | -0.1491 |
+| SMP pair A (slots 0, 1, both frames) | 0.9999 | 2.8497 | -0.1869 | -0.5325 |
+| SMP pair B (slots 2, 3, both frames) | 0.9999 | 2.8497 | -0.1869 | -0.5325 |
+
+Slots 4 to 9 reach neither SMP bus nor the master output.
 
 Causal pokes in the engine (Smooth Lead, `--dsp-message` on the record words; bus `DM(0xC0458)` over lane `DM(0xC01BC)` = 0.449018):
 
@@ -67,7 +68,7 @@ The probe ratios (0.8138) and the census ratios (0.81248) differ in the third di
 |---|---|---|
 | Bus over lane, all 27 sounding rows | 0.812471 to 0.812487 | VERIFIED |
 | Output over `bus x 0.1866`, 19 synth rows | equals the program's `(v / 127)^2` within 0.0005 dB | VERIFIED |
-| LLE DAC peak (`2 x` FX1 out) over native peak | median -3.8 dB, SD 9.2 dB, -17.9 to +21.1 dB (native at `main` with the firmware reverb default, #1027) | EMPIRICAL |
+| LLE DAC peak (`2 x` FX1 out) over native peak | median -3.8 dB, SD 9.1 dB, -17.9 to +21.0 dB over the same window on both sides (native at `main` with the firmware reverb default, #1027) | EMPIRICAL |
 | Organ rows | lane sounds; output 0 on 6 of 8 (synth section off), non-zero on 2 | VERIFIED (harness) |
 
 The synth spread against the native render is **not** an FX1 effect: FX1 is exact per program. It holds the voice differences, the `--synth-tap` stand-in mix (ASSUMED, `lle-engine.md`), and the program FX that the native render runs and the LLE stages do not.
@@ -82,9 +83,8 @@ The 25 dB is the clip reading of D49 under `1.6 x 0.3732` (organ, B3 -15.4 dB, V
 |---|---|---|---|
 | Master word, volume, DAC | 0 (already in both) | 0 | 25 dB |
 | Per-bus words | +9.10 dB | unknown | |
-| SMP pair A weight | -2.84 dB | - | |
 | Organ on a synth bus (LLE wiring only) | - | -1.80 dB | |
-| **Net** | **+6.26 dB** | 0 or -1.80 dB | **about 31 to 33 dB** |
+| **Net** | **+9.10 dB** | 0 or -1.80 dB | **about 34 to 36 dB** |
 
 So none of the 25 dB is explained by FX1, the fader, the master or the DAC. Candidates outside this note: the organ's real FX1 bus and its words, the SMP voice gain slew (0.21875, -13.2 dB, opt-in, D72), the SMP ring to FX1 scale, and the clips themselves. A hardware clip decides (OQ24, OQ86).
 
@@ -106,7 +106,7 @@ uv run --with unicorn --with numpy python tools/lle_fx1_census.py run --work tar
 ## Implications
 
 - Compare a synth lane with a native render after `(v / 127)^2 x 0.3032` (`level_chain.rs`), not after 0.3026 by coincidence of one run: the factor is now known per stage.
-- `level_chain.rs` no longer says the native piano default is within 1 dB of the ring through FX1. Through the SMP words it is 8.9 dB under, past the DAC clip, so the default is not changed.
+- `level_chain.rs` no longer says the native piano default is within 1 dB of the ring through FX1. Through the SMP words it is 11.8 dB under, past the DAC clip, so the default is not changed.
 - The master-fade reading of [core-vs-lle-audio](core-vs-lle-audio.md) s4 and `lle4-live-audio.md` s3 is superseded by finding 2.
 
 ## Follow-ups
