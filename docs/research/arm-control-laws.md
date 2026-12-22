@@ -63,7 +63,7 @@ Gain in dB relative to full travel:
 | Flip | Largest change | Recommendation |
 |---|---|---|
 | `--firmware-volume-law` | 19.9 dB (`v` = 7) | Flip: exact for MIDI. Check the Volume function of the pedal jack is acceptable |
-| `--firmware-swell-law` | 12 dB (Vox, Farfisa, Pipe at `v` = 32), 8.1 dB (B3) | Flip: the ARM word is bit exact; the B3 bleed level rests on one key and registration |
+| `--firmware-swell-law` | 25.2 dB at `v` = 7, 42 dB at `v` = 1 (Vox, Farfisa, Pipe: `20 log10(127 / v)`); B3 8.1 dB at `v` = 32 (lower values not measured) | Flip: the ARM word is bit exact; the B3 bleed level rests on one key and registration |
 | `--firmware-bend-law` | under 1 cent | Little audible effect; flip with the others or leave |
 
 No flip changes a render with the pedals at rest.

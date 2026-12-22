@@ -82,7 +82,7 @@ Not covered: the engine delay is not the whole routine (no waveshaper, level rat
 
 ## Implications
 
-- Flip proposals are in s7 and [DECISIONS](../DECISIONS.md) D485, D486; none is flipped here.
+- Flip proposals are in [DECISIONS](../DECISIONS.md) D485, D486; none is flipped here.
 
 ## Follow-ups
 

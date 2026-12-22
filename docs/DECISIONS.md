@@ -4266,7 +4266,7 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Decision:** `FirmwareFx::delay_fb_filter` (`--fx-delay-fb-filter`) runs that pair on what enters the line, in place of the engine filter. Corners are evaluated at the engine rate.
 - **Why:** Closed form within 2 ulp of the ARM words, kernel null 3.8e-7 against the oracle.
 - **Alternatives:** A 1,024-word table per unit kind (rejected: firmware-derived data, D128, and the closed form is exact enough); wait for the whole routine (rejected: its waveshaper and damping words are not captured).
-- **Impact:** `fx/fw_delay_fb.rs`, shared with `FwDelay`. Flip proposed, s7.
+- **Impact:** `fx/fw_delay_fb.rs`, shared with `FwDelay`. Flip proposed here.
 
 ### D486. The firmware ping-pong matrix is opt-in
 
@@ -4275,7 +4275,7 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Decision:** `FirmwareFx::delay_ping_pong` (`--fx-delay-ping-pong`) uses the ARM's matrix on ping-pong programs. On an Analog delay the engine's `tanh(1.15 x)` drive then applies only to the pass scaled by the feedback (the unity crossing uses `tanh(x)`), so the repeats fade up to the same feedback as without ping-pong (ASSUMED).
 - **Why:** Words VERIFIED on the ARM, null 7.7e-8 against the oracle sends.
 - **Alternatives:** Flip directly (rejected: D22, no default change here).
-- **Impact:** `fx/delay.rs`. Flip proposed, s7.
+- **Impact:** `fx/delay.rs`. Flip proposed here.
 
 ### D435. Key detector: a frozen held-out truth set, labelled from frames only
 
