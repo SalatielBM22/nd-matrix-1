@@ -73,6 +73,8 @@ pub(super) struct FwCabinet {
     w: usize,
     /// Ring slot of the newest sample of the equivalent circular history (`0..LEN`).
     pos: usize,
+    /// Set at construction when the CPU takes the AVX2 build of the block kernel.
+    pub(super) wide: bool,
 }
 
 impl FwCabinet {
@@ -83,11 +85,12 @@ impl FwCabinet {
             hist: [[0.0; BUF]; 2],
             w: LEN - 1,
             pos: 0,
+            wide: super::fw_cabinet_simd::wide_available(),
         })
     }
 
     /// Stores `frame` as the newest sample and moves the ring slot down by one.
-    #[inline]
+    #[inline(always)]
     fn push(&mut self, frame: [f32; 2]) {
         if self.w == BUF {
             for h in &mut self.hist {
@@ -107,7 +110,7 @@ impl FwCabinet {
     /// The four chains (two channels, `a` and `b`) are independent, so they run in lockstep: the
     /// float additions of every chain stay in the same order (bit-identical result) while the CPU
     /// overlaps their 4-cycle add latencies.
-    #[inline]
+    #[inline(always)]
     pub(super) fn process_frame(&mut self, frame: [f32; 2]) -> [f32; 2] {
         self.push(frame);
         let split = LEN - self.pos;
@@ -144,8 +147,9 @@ impl FwCabinet {
     /// frames). Frame `j` splits its sum at tap `s0 + j` (the ring slot moves by one per frame), so
     /// only the four taps from `s0` on need per-lane care. When the ring wraps inside the group (one
     /// group in a hundred) the frames go through [`Self::process_frame`] instead.
-    #[inline]
-    pub(super) fn process_block4(&mut self, frames: [[f32; 2]; 4]) -> [[f32; 2]; 4] {
+    /// The kernel behind [`FwCabinet::process_block4`], compiled once per instruction set.
+    #[inline(always)]
+    pub(super) fn block4(&mut self, frames: [[f32; 2]; 4]) -> [[f32; 2]; 4] {
         if self.pos < 4 {
             return frames.map(|f| self.process_frame(f));
         }

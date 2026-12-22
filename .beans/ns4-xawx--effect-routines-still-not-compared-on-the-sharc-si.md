@@ -18,9 +18,10 @@ Every effect routine confirmed bit for bit against the ADI simulator (CCES trial
 - [ ] Multi-tap reverb 0x120FDB: find why it does not return after the call of its core (0x120D8A), then compare
 - [ ] PNO spin 0x124232 case 2: find why it does not return (exact on both FX copies)
 - [ ] Piano multi-tap reverb 0x1211C1: build a scenario and compare
-- [ ] Spring reverb: build a scenario and compare
+- [x] Spring reverb: build a scenario and compare (24 of 24 exact)
 
 ## Out of Scope
 Peripheral timing.
 
 ## Summary of Changes
+Spring reverb exact. Reverb core stall located: load at 0x120E8C from 0xC00B555C (docs/research/sharc-fx-sim-diff.md). PNO spin case 2 not investigated.
