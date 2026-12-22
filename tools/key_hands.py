@@ -19,6 +19,7 @@ import argparse
 import json
 import sys
 from collections.abc import Callable, Sequence
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -87,6 +88,27 @@ def frame_candidates(
     return out
 
 
+def dump_candidates(
+    data: dict[str, Any],
+    geo: key_vision.Geometry,
+    unwarp: Callable[[float, float], float] | None = None,
+) -> tuple[list[float], list[set[int]]]:
+    """Frame times and fingertip MIDI sets of a ``dump`` JSON under ``geo``.
+
+    ``unwarp`` overrides the geometry's own ``front_warp`` (``key_gaplines``).
+    """
+    keys = key_vision.build_keys_geo(geo)
+    if unwarp is None and geo.front_warp is not None:
+        unwarp = partial(key_vision.unwarp_x, geo)
+    crop = tuple(data["crop"])
+    times = [f["t"] for f in data["frames"]]
+    cands = [
+        frame_candidates(f["hands"], crop, geo.crop, keys, geo.black_bottom, unwarp)
+        for f in data["frames"]
+    ]
+    return times, cands
+
+
 def slim(hands: Sequence[Sequence[Sequence[float]]]) -> list[list[Any]]:
     """Keep only the fingertip landmarks (the rest becomes ``None``): enough to rescore, small."""
     return [[lm[i] if i in FINGERTIPS else None for i in range(len(lm))] for lm in hands]
@@ -128,11 +150,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("window", help="truth window id")
     ap.add_argument("--fps", type=float, default=30.0)
     ap.add_argument("--model", type=Path)
+    ap.add_argument("--truth", type=Path, help="truth file (default: key_truth.json)")
     args = ap.parse_args(argv)
     import key_eval  # noqa: PLC0415
     import key_truth  # noqa: PLC0415
 
-    window = next(w for w in key_truth.load_truth() if w.id == args.window)
+    truth = args.truth or key_truth.DEFAULT_TRUTH
+    window = next(w for w in key_truth.load_truth(truth) if w.id == args.window)
     ctx = key_eval.WindowContext(window)
     cache_dir = ctx.cache_path().parent
     model = args.model or cache_dir.parent / "mediapipe-trial" / MODEL_NAME
