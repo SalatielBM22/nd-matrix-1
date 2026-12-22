@@ -14,6 +14,7 @@ pub mod fx_preset;
 pub mod kb_zone;
 pub mod manifest;
 pub mod organ_preset;
+mod organ_vibrato_types;
 pub mod piano_preset;
 #[cfg(test)]
 mod piano_preset_layout;
