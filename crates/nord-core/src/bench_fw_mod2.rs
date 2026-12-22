@@ -48,6 +48,7 @@ mod tests {
             warmup_blocks: 10,
             blocks: 20,
             multi_out: true,
+            ..BenchConfig::default()
         };
         let engine_path = run(cfg);
         let firmware = run_engine(cfg, e);

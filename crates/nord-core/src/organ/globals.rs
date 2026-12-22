@@ -19,7 +19,7 @@ pub struct OrganGlobals {
     pub crosstalk_scale: f32,
     /// Multiplier on the key-click excitation (Click Level: Normal 1.0, High 2.0).
     pub click_scale: f32,
-    /// Tonewheel Mode and Click Level High as chosen; only the opt-in firmware wheel law
+    /// Tonewheel Mode and Click Level High as chosen; only the firmware wheel law
     /// (`b3_wheel_law.rs`) reads them.
     pub tonewheel_mode: TonewheelMode,
     pub click_high: bool,

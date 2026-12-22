@@ -17,6 +17,7 @@ pub mod firmware;
 pub mod firmware_setting;
 pub mod flush_denormals;
 pub mod fx;
+pub mod fx_pool;
 pub mod heap_array;
 #[cfg(test)]
 mod level_chain;
@@ -38,6 +39,7 @@ pub mod program_check;
 pub mod render;
 pub mod render_opts;
 mod render_opts_arp;
+mod render_opts_delay;
 mod render_opts_fx_defaults;
 mod render_opts_fx_rate;
 mod render_opts_organ_click;

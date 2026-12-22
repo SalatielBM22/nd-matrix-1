@@ -1,0 +1,804 @@
+{
+ "description": "Held-out windows of one DSoundman video that no detector, threshold or feature was developed on. Notes read by hand from time-slice images and frame crops (picture only; frozen and committed before any detector or transcriber output of this video was read). Onsets are frame times in seconds (29.97 fps); midi is the key pressed, not the sounding pitch. Keys held at a window start are not listed. Events inside an ignore box are neither hits nor false positives. midi_range covers the keys in frame.",
+ "onset_tol_s": 0.1,
+ "windows": [
+  {
+   "id": "h_a",
+   "video": "OWQHkuJNDQ4",
+   "split": "heldout",
+   "start_s": 382.4,
+   "end_s": 394.95,
+   "midi_range": [
+    38,
+    88
+   ],
+   "geometry": "ha88_overhead",
+   "program": "EP2 Ideal Timbre + Orchestra Pad (layered)",
+   "label_geometry": {
+    "x_c_m1": -2999.0,
+    "wk": 134.18
+   },
+   "ignore": [
+    {
+     "start_s": 392.25,
+     "end_s": 392.55,
+     "midi_lo": 53,
+     "midi_hi": 60
+    }
+   ],
+   "notes": [
+    {
+     "midi": 62,
+     "onset_s": 382.5,
+     "confidence": "high"
+    },
+    {
+     "midi": 64,
+     "onset_s": 382.57,
+     "confidence": "high"
+    },
+    {
+     "midi": 62,
+     "onset_s": 382.63,
+     "confidence": "medium"
+    },
+    {
+     "midi": 60,
+     "onset_s": 382.73,
+     "confidence": "high"
+    },
+    {
+     "midi": 57,
+     "onset_s": 382.83,
+     "confidence": "high"
+    },
+    {
+     "midi": 60,
+     "onset_s": 383.1,
+     "confidence": "high"
+    },
+    {
+     "midi": 62,
+     "onset_s": 383.57,
+     "confidence": "high"
+    },
+    {
+     "midi": 64,
+     "onset_s": 383.6,
+     "confidence": "high"
+    },
+    {
+     "midi": 62,
+     "onset_s": 384.0,
+     "confidence": "high"
+    },
+    {
+     "midi": 64,
+     "onset_s": 384.07,
+     "confidence": "high"
+    },
+    {
+     "midi": 67,
+     "onset_s": 384.44,
+     "confidence": "high"
+    },
+    {
+     "midi": 62,
+     "onset_s": 384.81,
+     "confidence": "high"
+    },
+    {
+     "midi": 64,
+     "onset_s": 384.91,
+     "confidence": "high"
+    },
+    {
+     "midi": 48,
+     "onset_s": 385.97,
+     "confidence": "high"
+    },
+    {
+     "midi": 55,
+     "onset_s": 386.0,
+     "confidence": "high"
+    },
+    {
+     "midi": 60,
+     "onset_s": 386.0,
+     "confidence": "high"
+    },
+    {
+     "midi": 48,
+     "onset_s": 388.17,
+     "confidence": "high"
+    },
+    {
+     "midi": 55,
+     "onset_s": 388.2,
+     "confidence": "high"
+    },
+    {
+     "midi": 60,
+     "onset_s": 388.2,
+     "confidence": "high"
+    },
+    {
+     "midi": 64,
+     "onset_s": 388.2,
+     "confidence": "high"
+    },
+    {
+     "midi": 40,
+     "onset_s": 388.6,
+     "confidence": "high"
+    },
+    {
+     "midi": 55,
+     "onset_s": 388.63,
+     "confidence": "high"
+    },
+    {
+     "midi": 60,
+     "onset_s": 388.63,
+     "confidence": "high"
+    },
+    {
+     "midi": 64,
+     "onset_s": 388.63,
+     "confidence": "high"
+    },
+    {
+     "midi": 41,
+     "onset_s": 389.1,
+     "confidence": "high"
+    },
+    {
+     "midi": 53,
+     "onset_s": 389.1,
+     "confidence": "high"
+    },
+    {
+     "midi": 55,
+     "onset_s": 389.13,
+     "confidence": "high"
+    },
+    {
+     "midi": 60,
+     "onset_s": 389.15,
+     "confidence": "high"
+    },
+    {
+     "midi": 64,
+     "onset_s": 389.17,
+     "confidence": "high"
+    },
+    {
+     "midi": 43,
+     "onset_s": 389.87,
+     "confidence": "high"
+    },
+    {
+     "midi": 48,
+     "onset_s": 390.07,
+     "confidence": "high"
+    },
+    {
+     "midi": 55,
+     "onset_s": 390.23,
+     "confidence": "high"
+    },
+    {
+     "midi": 60,
+     "onset_s": 390.23,
+     "confidence": "high"
+    },
+    {
+     "midi": 62,
+     "onset_s": 390.23,
+     "confidence": "high"
+    },
+    {
+     "midi": 55,
+     "onset_s": 390.57,
+     "confidence": "high"
+    },
+    {
+     "midi": 60,
+     "onset_s": 390.57,
+     "confidence": "high"
+    },
+    {
+     "midi": 62,
+     "onset_s": 390.57,
+     "confidence": "high"
+    },
+    {
+     "midi": 40,
+     "onset_s": 390.97,
+     "confidence": "high"
+    },
+    {
+     "midi": 48,
+     "onset_s": 390.97,
+     "confidence": "high"
+    },
+    {
+     "midi": 52,
+     "onset_s": 390.97,
+     "confidence": "high"
+    },
+    {
+     "midi": 55,
+     "onset_s": 390.97,
+     "confidence": "high"
+    },
+    {
+     "midi": 60,
+     "onset_s": 390.97,
+     "confidence": "high"
+    },
+    {
+     "midi": 55,
+     "onset_s": 391.57,
+     "confidence": "high"
+    },
+    {
+     "midi": 60,
+     "onset_s": 391.57,
+     "confidence": "high"
+    },
+    {
+     "midi": 45,
+     "onset_s": 391.8,
+     "confidence": "high"
+    },
+    {
+     "midi": 38,
+     "onset_s": 392.0,
+     "confidence": "high"
+    },
+    {
+     "midi": 50,
+     "onset_s": 392.0,
+     "confidence": "high"
+    },
+    {
+     "midi": 53,
+     "onset_s": 392.03,
+     "confidence": "high"
+    },
+    {
+     "midi": 55,
+     "onset_s": 392.03,
+     "confidence": "high"
+    },
+    {
+     "midi": 60,
+     "onset_s": 392.03,
+     "confidence": "high"
+    },
+    {
+     "midi": 58,
+     "onset_s": 392.17,
+     "confidence": "high"
+    },
+    {
+     "midi": 65,
+     "onset_s": 392.57,
+     "confidence": "high"
+    },
+    {
+     "midi": 67,
+     "onset_s": 392.63,
+     "confidence": "high"
+    },
+    {
+     "midi": 65,
+     "onset_s": 392.73,
+     "confidence": "high"
+    },
+    {
+     "midi": 67,
+     "onset_s": 392.8,
+     "confidence": "high"
+    },
+    {
+     "midi": 72,
+     "onset_s": 392.8,
+     "confidence": "high"
+    },
+    {
+     "midi": 71,
+     "onset_s": 393.4,
+     "confidence": "high"
+    },
+    {
+     "midi": 69,
+     "onset_s": 393.47,
+     "confidence": "high"
+    },
+    {
+     "midi": 67,
+     "onset_s": 393.54,
+     "confidence": "high"
+    },
+    {
+     "midi": 65,
+     "onset_s": 393.57,
+     "confidence": "high"
+    },
+    {
+     "midi": 67,
+     "onset_s": 393.94,
+     "confidence": "high"
+    },
+    {
+     "midi": 62,
+     "onset_s": 394.7,
+     "confidence": "high"
+    },
+    {
+     "midi": 64,
+     "onset_s": 394.77,
+     "confidence": "high"
+    },
+    {
+     "midi": 60,
+     "onset_s": 394.87,
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "id": "h_b",
+   "video": "OWQHkuJNDQ4",
+   "split": "heldout",
+   "start_s": 455.3,
+   "end_s": 465.0,
+   "midi_range": [
+    38,
+    88
+   ],
+   "geometry": "ha88_overhead",
+   "program": "Room Felt Upright + Orchestra Pad (layered)",
+   "label_geometry": {
+    "x_c_m1": -2999.0,
+    "wk": 134.18
+   },
+   "ignore": [
+    {
+     "start_s": 458.04,
+     "end_s": 458.2,
+     "midi_lo": 62,
+     "midi_hi": 62
+    },
+    {
+     "start_s": 459.15,
+     "end_s": 461.85,
+     "midi_lo": 36,
+     "midi_hi": 50
+    }
+   ],
+   "notes": [
+    {
+     "midi": 41,
+     "onset_s": 455.77,
+     "confidence": "high"
+    },
+    {
+     "midi": 48,
+     "onset_s": 455.77,
+     "confidence": "high"
+    },
+    {
+     "midi": 53,
+     "onset_s": 455.8,
+     "confidence": "high"
+    },
+    {
+     "midi": 55,
+     "onset_s": 455.8,
+     "confidence": "high"
+    },
+    {
+     "midi": 60,
+     "onset_s": 455.8,
+     "confidence": "high"
+    },
+    {
+     "midi": 67,
+     "onset_s": 455.8,
+     "confidence": "high"
+    },
+    {
+     "midi": 62,
+     "onset_s": 456.57,
+     "confidence": "high"
+    },
+    {
+     "midi": 64,
+     "onset_s": 456.9,
+     "confidence": "high"
+    },
+    {
+     "midi": 43,
+     "onset_s": 457.2,
+     "confidence": "high"
+    },
+    {
+     "midi": 62,
+     "onset_s": 457.2,
+     "confidence": "high"
+    },
+    {
+     "midi": 55,
+     "onset_s": 457.23,
+     "confidence": "high"
+    },
+    {
+     "midi": 60,
+     "onset_s": 457.57,
+     "confidence": "high"
+    },
+    {
+     "midi": 45,
+     "onset_s": 457.97,
+     "confidence": "high"
+    },
+    {
+     "midi": 55,
+     "onset_s": 458.0,
+     "confidence": "high"
+    },
+    {
+     "midi": 60,
+     "onset_s": 458.0,
+     "confidence": "high"
+    },
+    {
+     "midi": 60,
+     "onset_s": 459.73,
+     "confidence": "high"
+    },
+    {
+     "midi": 53,
+     "onset_s": 459.77,
+     "confidence": "high"
+    },
+    {
+     "midi": 62,
+     "onset_s": 460.1,
+     "confidence": "high"
+    },
+    {
+     "midi": 64,
+     "onset_s": 460.47,
+     "confidence": "high"
+    },
+    {
+     "midi": 65,
+     "onset_s": 460.47,
+     "confidence": "high"
+    },
+    {
+     "midi": 53,
+     "onset_s": 460.97,
+     "confidence": "high"
+    },
+    {
+     "midi": 62,
+     "onset_s": 460.97,
+     "confidence": "high"
+    },
+    {
+     "midi": 60,
+     "onset_s": 461.63,
+     "confidence": "high"
+    },
+    {
+     "midi": 53,
+     "onset_s": 463.27,
+     "confidence": "high"
+    },
+    {
+     "midi": 58,
+     "onset_s": 463.3,
+     "confidence": "high"
+    },
+    {
+     "midi": 62,
+     "onset_s": 463.4,
+     "confidence": "high"
+    },
+    {
+     "midi": 55,
+     "onset_s": 464.07,
+     "confidence": "high"
+    },
+    {
+     "midi": 60,
+     "onset_s": 464.1,
+     "confidence": "high"
+    },
+    {
+     "midi": 64,
+     "onset_s": 464.15,
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "id": "h_c",
+   "video": "OWQHkuJNDQ4",
+   "split": "heldout",
+   "start_s": 551.6,
+   "end_s": 554.7,
+   "midi_range": [
+    38,
+    88
+   ],
+   "geometry": "ha88_overhead",
+   "program": "Cinematic Sine Pad (synth)",
+   "label_geometry": {
+    "x_c_m1": -2999.0,
+    "wk": 134.18
+   },
+   "ignore": [
+    {
+     "start_s": 552.7,
+     "end_s": 553.95,
+     "midi_lo": 38,
+     "midi_hi": 88
+    }
+   ],
+   "notes": [
+    {
+     "midi": 67,
+     "onset_s": 551.88,
+     "confidence": "high"
+    },
+    {
+     "midi": 72,
+     "onset_s": 551.88,
+     "confidence": "high"
+    },
+    {
+     "midi": 67,
+     "onset_s": 554.04,
+     "confidence": "high"
+    },
+    {
+     "midi": 72,
+     "onset_s": 554.04,
+     "confidence": "high"
+    },
+    {
+     "midi": 74,
+     "onset_s": 554.04,
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "id": "h_d",
+   "video": "OWQHkuJNDQ4",
+   "split": "heldout",
+   "start_s": 581.8,
+   "end_s": 583.35,
+   "midi_range": [
+    38,
+    88
+   ],
+   "geometry": "ha88_overhead",
+   "program": "Cinematic Sine Pad (synth)",
+   "label_geometry": {
+    "x_c_m1": -2999.0,
+    "wk": 134.18
+   },
+   "ignore": [],
+   "notes": [
+    {
+     "midi": 40,
+     "onset_s": 582.2,
+     "confidence": "high"
+    },
+    {
+     "midi": 48,
+     "onset_s": 582.2,
+     "confidence": "high"
+    },
+    {
+     "midi": 52,
+     "onset_s": 582.2,
+     "confidence": "high"
+    },
+    {
+     "midi": 55,
+     "onset_s": 582.2,
+     "confidence": "high"
+    },
+    {
+     "midi": 60,
+     "onset_s": 582.2,
+     "confidence": "high"
+    },
+    {
+     "midi": 62,
+     "onset_s": 582.2,
+     "confidence": "high"
+    },
+    {
+     "midi": 67,
+     "onset_s": 582.2,
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "id": "h_e",
+   "video": "OWQHkuJNDQ4",
+   "split": "heldout",
+   "start_s": 587.55,
+   "end_s": 590.1,
+   "midi_range": [
+    38,
+    88
+   ],
+   "geometry": "ha88_overhead",
+   "program": "Room Felt Upright + Cinematic Sine Pad (layered)",
+   "label_geometry": {
+    "x_c_m1": -2999.0,
+    "wk": 134.18
+   },
+   "ignore": [
+    {
+     "start_s": 588.3,
+     "end_s": 588.65,
+     "midi_lo": 63,
+     "midi_hi": 63
+    },
+    {
+     "start_s": 588.95,
+     "end_s": 590.1,
+     "midi_lo": 38,
+     "midi_hi": 39
+    }
+   ],
+   "notes": [
+    {
+     "midi": 39,
+     "onset_s": 587.7,
+     "confidence": "high"
+    },
+    {
+     "midi": 48,
+     "onset_s": 587.7,
+     "confidence": "high"
+    },
+    {
+     "midi": 55,
+     "onset_s": 587.7,
+     "confidence": "high"
+    },
+    {
+     "midi": 46,
+     "onset_s": 588.1,
+     "confidence": "high"
+    },
+    {
+     "midi": 58,
+     "onset_s": 588.5,
+     "confidence": "high"
+    },
+    {
+     "midi": 63,
+     "onset_s": 588.8,
+     "confidence": "high"
+    },
+    {
+     "midi": 53,
+     "onset_s": 589.0,
+     "confidence": "high"
+    },
+    {
+     "midi": 62,
+     "onset_s": 589.0,
+     "confidence": "high"
+    }
+   ]
+  },
+  {
+   "id": "h_f",
+   "video": "OWQHkuJNDQ4",
+   "split": "heldout",
+   "start_s": 592.1,
+   "end_s": 596.0,
+   "midi_range": [
+    38,
+    88
+   ],
+   "geometry": "ha88_overhead",
+   "program": "Room Felt Upright + Cinematic Sine Pad (layered)",
+   "label_geometry": {
+    "x_c_m1": -2999.0,
+    "wk": 134.18
+   },
+   "ignore": [
+    {
+     "start_s": 592.2,
+     "end_s": 592.65,
+     "midi_lo": 43,
+     "midi_hi": 45
+    },
+    {
+     "start_s": 592.3,
+     "end_s": 592.5,
+     "midi_lo": 53,
+     "midi_hi": 53
+    }
+   ],
+   "notes": [
+    {
+     "midi": 48,
+     "onset_s": 592.2,
+     "confidence": "high"
+    },
+    {
+     "midi": 39,
+     "onset_s": 592.47,
+     "confidence": "high"
+    },
+    {
+     "midi": 55,
+     "onset_s": 592.47,
+     "confidence": "high"
+    },
+    {
+     "midi": 63,
+     "onset_s": 592.47,
+     "confidence": "high"
+    },
+    {
+     "midi": 46,
+     "onset_s": 592.83,
+     "confidence": "high"
+    },
+    {
+     "midi": 53,
+     "onset_s": 593.1,
+     "confidence": "high"
+    },
+    {
+     "midi": 62,
+     "onset_s": 593.1,
+     "confidence": "high"
+    },
+    {
+     "midi": 60,
+     "onset_s": 594.3,
+     "confidence": "high"
+    },
+    {
+     "midi": 58,
+     "onset_s": 594.9,
+     "confidence": "high"
+    },
+    {
+     "midi": 60,
+     "onset_s": 595.15,
+     "confidence": "high"
+    },
+    {
+     "midi": 62,
+     "onset_s": 595.4,
+     "confidence": "high"
+    },
+    {
+     "midi": 53,
+     "onset_s": 595.67,
+     "confidence": "high"
+    }
+   ]
+  }
+ ]
+}

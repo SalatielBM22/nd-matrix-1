@@ -1103,31 +1103,46 @@ fn emit_dag_next_ir(
     b_val: cranelift_codegen::ir::Value,
 ) -> cranelift_codegen::ir::Value {
     let next = fb.ins().iadd(i_val, m_val);
-    // SHARC+ compares the bounds as signed words: flip the sign bits of both sides.
     let plus = fb.ins().load(
         types::I8,
         MemFlags::trusted(),
         core_ptr,
         offset_of!(Core, sharc_plus) as i32,
     );
-    let sign = fb.ins().iconst(types::I32, i64::from(i32::MIN));
-    let zero = fb.ins().iconst(types::I32, 0);
-    let flip = fb.ins().select(plus, sign, zero);
-    let next_key = fb.ins().bxor(next, flip);
     let l_zero = fb.ins().icmp_imm(IntCC::Equal, l_val, 0);
     let m_nonneg = fb.ins().icmp_imm(IntCC::SignedGreaterThanOrEqual, m_val, 0);
-    let b_plus_l = fb.ins().iadd(b_val, l_val);
-    let top_key = fb.ins().bxor(b_plus_l, flip);
-    let wrap_pos = fb
-        .ins()
-        .icmp(IntCC::UnsignedGreaterThanOrEqual, next_key, top_key);
     let next_minus_l = fb.ins().isub(next, l_val);
-    let pos_res = fb.ins().select(wrap_pos, next_minus_l, next);
-    let base_key = fb.ins().bxor(b_val, flip);
-    let wrap_neg = fb.ins().icmp(IntCC::UnsignedLessThan, next_key, base_key);
     let next_plus_l = fb.ins().iadd(next, l_val);
-    let neg_res = fb.ins().select(wrap_neg, next_plus_l, next);
-    let circ_res = fb.ins().select(m_nonneg, pos_res, neg_res);
+
+    // SHARC+: `B` and `B + L` compared as signed words.
+    let top = fb.ins().iadd(b_val, l_val);
+    let over_plus = fb.ins().icmp(IntCC::SignedGreaterThanOrEqual, next, top);
+    let under_plus = fb.ins().icmp(IntCC::SignedLessThan, next, b_val);
+    let pos_plus = fb.ins().select(over_plus, next_minus_l, next);
+    let neg_plus = fb.ins().select(under_plus, next_plus_l, next);
+
+    // 214xx: the same tests in 64 bits (see `Core::dag_next`).
+    let next_wide = fb.ins().uextend(types::I64, next);
+    let i_wide = fb.ins().uextend(types::I64, i_val);
+    let m_wide = fb.ins().sextend(types::I64, m_val);
+    let l_wide = fb.ins().uextend(types::I64, l_val);
+    let b_wide = fb.ins().uextend(types::I64, b_val);
+    let top_wide = fb.ins().iadd(b_wide, l_wide);
+    let over = fb
+        .ins()
+        .icmp(IntCC::SignedGreaterThanOrEqual, next_wide, top_wide);
+    let sum = fb.ins().iadd(i_wide, m_wide);
+    let under = fb.ins().icmp(IntCC::SignedLessThan, sum, b_wide);
+    let wrapped = fb.ins().iadd(sum, l_wide);
+    let below_zero = fb.ins().icmp_imm(IntCC::SignedLessThan, wrapped, 0);
+    let ones = fb.ins().iconst(types::I32, -1);
+    let stepped_up = fb.ins().select(below_zero, ones, next_plus_l);
+    let pos_res = fb.ins().select(over, next_minus_l, next);
+    let neg_res = fb.ins().select(under, stepped_up, next);
+
+    let pos = fb.ins().select(plus, pos_plus, pos_res);
+    let neg = fb.ins().select(plus, neg_plus, neg_res);
+    let circ_res = fb.ins().select(m_nonneg, pos, neg);
     fb.ins().select(l_zero, next, circ_res)
 }
 
@@ -2997,6 +3012,28 @@ mod tests {
         assert_eq!(jit2.run_jit(13), None);
         assert_eq!(jit2.r[0], interp2.r[0]);
         assert_eq!(jit2.i[2], interp2.i[2]);
+    }
+
+    #[test]
+    fn jit_214xx_wraps_by_the_wide_bounds_like_the_interpreter() {
+        // R0 = DM(I2, M0) once; (I2, M0, L2, B2, I2 after) as measured on the ADSP-21489.
+        let prog = [0x0d05u16, 0x0000, 0x0001, 0x9410];
+        for (i, m, l, b, expected) in [
+            (0x9_0204, 0xC000_0C56, 0x100, 0x9_0200, u32::MAX),
+            (0x9_0204, 0xFFFF_FFFB, 0x100, 0x9_0200, 0x9_02FF),
+            (0x9_0204, 1, 0x100, 0xFFFF_F000, 0x9_0205),
+        ] {
+            let (mut interp, mut jit) = (core_with(&prog), core_with(&prog));
+            for c in [&mut interp, &mut jit] {
+                c.mode1 = crate::core::dag::MODE1_CBUFEN;
+                c.r[5] = 1;
+                (c.i[2], c.m[0], c.l[2], c.b[2]) = (i, m, l, b);
+            }
+            assert_eq!(interp.run(2), None);
+            assert_eq!(jit.run_jit(2), None);
+            assert_eq!(interp.i[2], expected, "{m:#x} {b:#x}");
+            assert_eq!(jit.i[2], expected, "{m:#x} {b:#x}");
+        }
     }
 
     #[test]

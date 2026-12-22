@@ -19,6 +19,8 @@ Tags follow `.agents/rules/provenance-in-code.md`.
 | `LP24` / `HP24` / To Rotary | **Cannot be run in the oracle.** The type switch sends no words into the drive stage context for types 7 to 9 ([fx-type-map](fx-type-map.md) s8), and the organ unit's tone stack instance and the table `0x2f730c` consumer are unknown ([fx-eq-words](fx-eq-words.md) s5). The engine LP24 / HP24 (two Butterworth biquads) is `ASSUMED` | evidence: [fx-type-map](fx-type-map.md) s8, [fx-eq-words](fx-eq-words.md) |
 | Opt-in fix | `--fx-rate-match` / `LayerFxChain::set_fx_rate_match(true)`: the firmware amp stage runs behind a sinc converter at its own frame rate. Response in Hz within **0.13 dB** (aggregate bands) and **1.09 dB** (worst of 234 third-octave cells; 0 cells at 3 dB) of the frame-rate response. Default off | VERIFIED (run, tests) |
 
+**Update (2026-12-22 docs correction).** The `LP24` / `HP24` row above, the A:25 finding and follow-up 1 are superseded: the two types were ported later (state variable pair `0x124EFA`, `fx/fw_lp24.rs`, D188), verified against the oracle (D193, D234) and are the default since D325. Their words come from `kAmpMidFreq` / `kAmpMid`; the bank `0x2f730c` goes to the PNO core 2 and ORG chips ([fx-eq-words](fx-eq-words.md) s5). The measurements below were made with the engine filters.
+
 **Verdict.** No downstream stage that the oracle can run produces a 3 to 5 dB excess by itself. The piano clip, which uses no downstream stage, carries +3.2 dB presence and +6.3 dB brilliance on current `main`; on the Farfisa clip +10.3 of the +13.1 dB brilliance remain with every program stage switched off (section 4.2). Current `main` also reads larger excesses on the two amp clips (+13.1 and +12.7 dB) than the 3 to 5.5 dB of the 2026-11-11 and 2026-11-13 tables, which pre-date the firmware organ level and routing work. The single measurable stage error, the frame-rate mismatch of the firmware amp, adds 0.7 to 2.2 dB of brilliance on amp programs and is removed by the opt-in. The common excess is not an amp, EQ, compressor or master error. Section 5 gives what remains (source side, `LP24`).
 
 ## 2. Method
@@ -162,7 +164,7 @@ Reading:
 
 ## Follow-ups
 
-1. Find the `LP24` / `HP24` words: the consumer of the 18 x 128 table `0x2f730c` and the organ unit's tone stack instance ([fx-eq-words](fx-eq-words.md) s5), then run them in the oracle and compare with the engine two-biquad model; A:25 is the clip.
+1. (done, see the update above the verdict) Find the `LP24` / `HP24` words: the consumer of the 18 x 128 table `0x2f730c` and the organ unit's tone stack instance ([fx-eq-words](fx-eq-words.md) s5), then run them in the oracle and compare with the engine two-biquad model; A:25 is the clip.
 2. Decide the default of `--fx-rate-match` (and its latency) with the owner; if it flips, apply the same converter to the Amp EQ tone stack (error under 0.6 dB, not worth it alone) and re-run `render_hash`.
 3. Piano: a velocity-calibrated replay of piano_dry (the stage-free clip) before attributing any brilliance to the source model.
 4. A direct oracle run of the amp stage on noise (not only the per-frame golden equality) once `tools/fx_amp_cabinet.py chain` accepts a noise input; it would remove the one inference of section 2 (port equals oracle per frame, hence equal response in Hz at the frame rate).

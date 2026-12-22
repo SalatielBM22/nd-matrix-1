@@ -16,6 +16,16 @@ def test_phi_is_continuous_piecewise_linear_and_invertible() -> None:
         assert abs(bs.phi_inv(bs.phi(s)) - s) < 1e-9
 
 
+def test_phi_bends_again_above_two_and_a_quarter_and_stops_at_511_512() -> None:
+    assert abs(bs.phi(2.25) - 0.96875) < 1e-12
+    assert abs(bs.phi(2.75) - 0.984375) < 1e-12
+    assert abs(bs.phi(3.5) - 0.99609375) < 1e-12
+    assert bs.phi(3.75) == bs.phi(10.0) == 511 / 512
+    assert bs.phi_inv(511 / 512) == 3.75
+    for s in (2.0, 2.4, 3.0, 3.6):
+        assert abs(bs.phi_inv(bs.phi(s)) - s) < 1e-9
+
+
 def test_window_index_maps_both_windows_and_the_gap() -> None:
     assert bs.window_index(0x951F1) == (1, 0)
     assert bs.window_index(0x95228) == (1, 55)

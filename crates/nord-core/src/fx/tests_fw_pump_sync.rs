@@ -175,8 +175,8 @@ fn the_default_switches_run_the_firmware_pump_in_sync_and_legacy_pump_does_not()
 #[test]
 fn the_duck_rate_is_bpm_over_60_per_division_at_the_four_check_tempos() {
     // D152: native duck rate for the tempos and divisions of docs/research/pump-dsp-source.md
-    // s5. This pins the engine's own law (`N / 32` ducks per beat, span ASSUMED 32 beats); it is
-    // not a firmware measurement, the clock word writer is still open (OQ36).
+    // s5. This pins the engine's own law (`N / 32` ducks per beat). The 32 beat span is VERIFIED
+    // at the writer (D316); the default restarts the word at the sync switch, the chip never does.
     for bpm in [60.0_f32, 90.0, 126.0, 150.0] {
         for beats in [2.0_f32, 1.0, 0.5] {
             let got = hz(10, Some(beats), bpm, 8);

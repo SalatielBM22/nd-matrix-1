@@ -47,13 +47,13 @@ The word is produced by the static PNO core 1 image and the ARM tempo store; the
 
 ## Implications
 
-- OQ36 is answered for the writer, span, rate and zero point; the PNO to FX transfer of the word is the one open link.
+- OQ36 is answered for the writer, span, rate, zero point and (D353) the PNO to FX transfer of the word.
 - A program recalled on the keyboard or on the LLE shows the duck at an arbitrary phase of the beat (beats since the DSP start modulo 32 divided by the division), not on the beat of a clock start. The default native model (zero at the sync switch) is a convenience.
 - The same PNO word is the Master Clock position of the ARP (OQ39): `0xC023DE74` reads it, so OQ39's "SPI source" is this accumulator. Position units: 1 beat = `2^24 / 32` = 524,288 units of `out >> 8`, which is the `2^19` the arp capture ASSUMED ([arp-fw-vs-native](arp-fw-vs-native.md) s3); now VERIFIED by the same law.
 
 ## Follow-ups
 
-1. Decode the PNO to FX transfer of `DM(0xB03F9)` into the FX strip `0xC0230` (run PNO and FX live together, or read the SPORT descriptors at run time).
+1. ~~Decode the PNO to FX transfer of the word.~~ Done, [oq36-pno-fx-transfer](oq36-pno-fx-transfer.md) (D353).
 2. Run a runtime tempo edit (Master Clock tempo change from the panel) to see whether the ARM sends `R1` again (store `0xC023D7B4`) and whether it ever writes the position.
 3. Trace the second accumulator (`DM(0xB0168 / 0xB016F)`, default step 2,629 per pass) and the other two position entries `0xB0166`, `0xB016A`.
 4. Feed the engine's Master Clock to the arp phase with the verified law (OQ39).

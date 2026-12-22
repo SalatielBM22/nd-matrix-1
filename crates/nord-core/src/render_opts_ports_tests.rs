@@ -362,26 +362,26 @@ fn b3_bass_exact_flag_parses_and_switches_both_organ_layers() {
 fn wired_word_flags_parse_summarize_and_apply() {
     let d = FirmwareOptions::default();
     for c in [&d, &FirmwareOptions::firmware_all()] {
-        assert!(!c.fx.compressor_response && !c.fx.delay_fb_filter && !c.fx.delay_ping_pong);
+        assert!(!c.fx.compressor_response && !c.fx.delay_swing && !c.fx.delay_ping_pong);
     }
     let flags = [
         "--fx-compressor-response",
-        "--fx-delay-fb-filter",
         "--fx-delay-ping-pong",
         "--fx-delay-swing",
     ];
     let o = FirmwareOptions::from_args(&args(&flags)).unwrap();
-    assert!(o.fx.compressor_response && o.fx.delay_fb_filter && o.fx.delay_ping_pong);
-    assert!(o.fx.delay_swing);
+    assert!(o.fx.compressor_response && o.fx.delay_swing && o.fx.delay_ping_pong);
     for f in flags {
         assert!(o.summary().contains(f.trim_start_matches('-')), "{f}");
     }
     let mut e = crate::engine::Stage4Engine::new(48_000.0);
     d.apply_to(&mut e);
-    assert!(e.fx_chains.iter().all(|c| !c.firmware_fx.delay_ping_pong));
+    assert!(e
+        .fx_chains
+        .iter()
+        .all(|c| !c.firmware_fx.delay_swing && !c.firmware_fx.delay_ping_pong));
     o.apply_to(&mut e);
     assert!(e.fx_chains.iter().all(|c| c.firmware_fx.compressor_response
-        && c.firmware_fx.delay_fb_filter
         && c.firmware_fx.delay_ping_pong
         && c.firmware_fx.delay_swing));
 }
@@ -468,4 +468,14 @@ fn mod1_rate_morph_is_off_by_default_and_reaches_every_fx_chain() {
     let mut e = crate::engine::Stage4Engine::new(48_000.0);
     o.apply_to(&mut e);
     assert!(e.fx_chains.iter().all(|c| c.firmware_fx.mod1_rate_morph));
+}
+
+#[test]
+fn delay_line_is_off_by_default_and_reaches_every_fx_chain() {
+    assert!(!FirmwareOptions::default().fx.delay_line);
+    let o = FirmwareOptions::from_args(&args(&["--fx-delay-line"])).unwrap();
+    assert!(o.fx.delay_line && o.summary().contains("fx-delay-line"));
+    let mut e = crate::engine::Stage4Engine::new(48_000.0);
+    o.apply_to(&mut e);
+    assert!(e.fx_chains.iter().all(|c| c.firmware_fx.delay_line));
 }

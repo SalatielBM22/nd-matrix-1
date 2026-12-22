@@ -1,0 +1,26 @@
+{
+ "description": "Keyboard rows of the held-out video of key_truth_heldout.json, as in key_geometry_ds.json (read by eye from one frame, EMPIRICAL, about +-10 px).",
+ "frame": [
+  3840,
+  2160
+ ],
+ "sound": {
+  "h_a": "layered",
+  "h_b": "layered",
+  "h_c": "synth",
+  "h_d": "synth",
+  "h_e": "layered",
+  "h_f": "layered"
+ },
+ "videos": {
+  "OWQHkuJNDQ4": {
+   "top": 1156,
+   "black_bottom": 1716,
+   "front": 2014,
+   "band": [
+    1158,
+    1198
+   ]
+  }
+ }
+}

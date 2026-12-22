@@ -6,7 +6,7 @@
 
 * window 1 `DM 0x951F1 + k` and window 2 `DM 0x95241 + k` of the Bass processor, additively,
 * the output gain word `DM 0xB44C9` (`G`), a soft clip `G = phi(S)` of the plain sum `S` of
-  per-key steps (`phi` has slope `2^-n` on `S` in `[n/2, (n+1)/2)`).
+  per-key steps (`phi` is piecewise linear, `PHI_KNOTS`).
 
     uv run --with unicorn --with capstone --with numpy python tools/organ_bass_state.py capture \
         target/fw_unpacked/bank0_CODE.bin target/fw_unpacked/bank0_SRAM.bin \
@@ -19,7 +19,6 @@ window 0 rows (index 0) are the step of `S`. `verify` replays the rule.
 from __future__ import annotations
 
 import argparse
-import math
 import struct
 import sys
 from pathlib import Path
@@ -27,8 +26,18 @@ from pathlib import Path
 W1_BASE, W1_WORDS = 0x951F1, 56
 W2_BASE, W2_WORDS = 0x95241, 68
 G_WORD = 0xB44C9
-# VERIFIED: the slope of `G` stays 1/8 above S = 1.5 (ascending ARM run ends at 0.953440).
-MAX_HALVINGS = 3
+# VERIFIED: `(S, G, slope)` at the start of each segment of `phi` (ARM ascending run of keys
+# 24..108, `docs/research/organ-keydown-gain.md`); `G` stops at 511/512.
+PHI_KNOTS = (
+    (0.0, 0.0, 1.0),
+    (0.5, 0.5, 0.5),
+    (1.0, 0.75, 0.25),
+    (1.5, 0.875, 0.125),
+    (2.25, 0.96875, 1 / 32),
+    (2.75, 0.984375, 1 / 64),
+    (3.5, 0.99609375, 1 / 128),
+    (3.75, 0.998046875, 0.0),
+)
 
 
 def f32(bits: int) -> float:
@@ -40,15 +49,17 @@ def f32_bits(x: float) -> int:
 
 
 def phi(s: float) -> float:
-    """`G` from the plain sum `S` (VERIFIED against six ARM sequences, max error 5e-7)."""
-    n = min(math.floor(2 * s), MAX_HALVINGS)
-    return 1 - 2.0**-n + (s - n / 2) * 2.0**-n
+    """`G` from the plain sum `S` (piecewise linear over `PHI_KNOTS`)."""
+    s0, g0, slope = next((k for k in reversed(PHI_KNOTS) if s >= k[0]), PHI_KNOTS[0])
+    return g0 + (s - s0) * slope
 
 
 def phi_inv(g: float) -> float:
-    """`S` from `G` (inverse of `phi`)."""
-    n = min(math.floor(-math.log2(1 - g)), MAX_HALVINGS)
-    return n / 2 + (g - (1 - 2.0**-n)) * 2.0**n
+    """`S` from `G` (inverse of `phi`; the ceiling returns the first `S` that reaches it)."""
+    if g >= PHI_KNOTS[-1][1]:
+        return PHI_KNOTS[-1][0]
+    s0, g0, slope = next((k for k in reversed(PHI_KNOTS[:-1]) if g >= k[1]), PHI_KNOTS[0])
+    return s0 + (g - g0) / slope
 
 
 def window_index(addr: int) -> tuple[int, int] | None:
@@ -121,8 +132,9 @@ def cmd_capture(a: argparse.Namespace) -> int:  # pragma: no cover - needs the A
         words = []
         for off in (ob.SUB_DRAWBARS, ob.SUB_PERCUSSION):
             emu.clear_messages()
+            args = ob.keydown_args(a.model, off == ob.SUB_PERCUSSION)
             ast.call_preserving(
-                emu, ob.ITEM_KEYDOWN, emu.read32(rec + off), key, 100, 0, max_insns=20_000_000
+                emu, ob.ITEM_KEYDOWN, emu.read32(rec + off), key, *args, max_insns=20_000_000
             )
             words += [
                 (int(m.to_dict()["dm"], 16), int(m.to_dict()["w2"], 16))
