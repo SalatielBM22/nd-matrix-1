@@ -35,7 +35,7 @@ Each case copies the routine (and what it calls) into the simulator and the mode
 | spin | FX 2, FX 1 | 24 | exact |
 | spin | PNO | 24 | 23 exact; case 2 does not return on the simulator (also alone). The model completes, and the same scenario is exact on both FX copies. Cause unknown |
 | Leslie `0x1256AD` | PNO (only copy) | 6 (calls 0, 1, 7, 40, 200, 600) | exact |
-| multi-tap reverb wrapper `0x120FDB` / `0x120DFF` | 3 | 0 | not runnable: case 0 does not return on the simulator. With an `RTS` patched in, the wrapper returns up to the call of its core (`0x120D8A` in FX) and not after it. Cause not found |
+| multi-tap reverb wrapper `0x120FDB` / `0x120DFF` | 3 | 0 | not runnable: case 0 does not return on the simulator (see below) |
 | spring reverb `0x12435C` and its core `0x123F61` | FX 2 | 24 (types 0 and 1, 16 / 24 word delay lines) | exact |
 | piano multi-tap reverb `0x1211C1` | FX 2 | 0 | not run: it calls the same core `0x120D8A` as `0x120FDB` |
 
@@ -52,6 +52,10 @@ In SIMD mode the simulator applies system-register operations to the complement 
 | immediate load of `USTAT` | both registers, in both directions |
 
 328 bit-operation cases, 0 differences after the fix ([D1095](../decisions/D1095-simd-bit-operations-and-ustat-loads-also-act-on-the-complement.md)). Tests: `simd_bit_tests_give_pey_the_complement_registers_result`, `simd_bit_writes_apply_to_the_complement_register_too`, `simd_immediate_loads_of_the_user_status_registers_fill_both`. Not measured: `STKYy` to `STKYx`, immediate loads of `ASTATy`/`STKYy`, `USTAT` register moves and memory loads in SIMD.
+
+## Where the multi-tap reverb stops (FX core 2, case 0)
+
+`RTS` patched into the core `0x120D8A`: every cut up to `0x120E8C` returns, the cut at `0x120E90` does not, so the stall is at the delay line load `R1 = DM(I2, M4)` (`0x120E8C`). On the model `I2 = 0xC00B555C` there, outside any memory: the earlier `R0 = DM(I2, M4)` (`0x120DE8`) post-modified `I2 = 0xB4800` (the moved delay line) by `M4 = 0xC0000C56`, a tap word read with `M4 = PM(I10, M9)`. The model completes the call. Not established: whether the tap word is what the hardware reads at that point or an error of the scenario (moved addresses, unset table), and how the hardware DAG treats it.
 
 ## Limits of this simulator as a reference
 
