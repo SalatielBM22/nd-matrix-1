@@ -19,7 +19,7 @@ pub const FX_SWITCHES: [&str; 13] = [
     "pump_clock_law",
     "compressor_response",
     "chorus_ext40",
-    "delay_fb_filter",
+    "no_delay_fb_filter",
     "delay_line",
     "delay_ping_pong",
     "delay_swing",
@@ -39,7 +39,10 @@ pub fn fx_with(names: &str) -> Result<FirmwareFx, String> {
             "pump_clock_law" => &mut fx.pump_clock_law,
             "compressor_response" => &mut fx.compressor_response,
             "chorus_ext40" => &mut fx.chorus_ext40,
-            "delay_fb_filter" => &mut fx.delay_fb_filter,
+            "no_delay_fb_filter" => {
+                fx.delay_fb_filter = false;
+                continue;
+            }
             "delay_line" => &mut fx.delay_line,
             "delay_ping_pong" => &mut fx.delay_ping_pong,
             "delay_swing" => &mut fx.delay_swing,
