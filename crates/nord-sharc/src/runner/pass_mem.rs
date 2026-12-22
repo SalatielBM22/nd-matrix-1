@@ -7,8 +7,13 @@ use crate::core::Core;
 /// Words compared at once; a block without a change is skipped.
 const BLOCK: usize = 256;
 
-fn word(bytes: &[u8]) -> u32 {
-    u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]])
+/// The little-endian words of a byte slice whose length is a multiple of four.
+fn words(bytes: &[u8]) -> impl Iterator<Item = u32> + '_ {
+    bytes
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|&b| u32::from_le_bytes(b))
 }
 
 /// Every watched address, in snapshot order: SRAM, then the IOP window.
@@ -20,7 +25,7 @@ fn addresses() -> impl Iterator<Item = u32> {
 pub fn snapshot(core: &mut Core) -> Vec<u32> {
     if let Some((sram, iop)) = core.flat_words() {
         let mut out = Vec::with_capacity(sram.len() / 4 + iop.len());
-        out.extend(sram.chunks_exact(4).map(word));
+        out.extend(words(sram));
         out.extend_from_slice(iop);
         return out;
     }
@@ -37,12 +42,11 @@ pub fn diff(core: &mut Core, before: &[u32]) -> Vec<(u32, u32, u32)> {
             .zip(old_sram.chunks(BLOCK))
             .enumerate()
         {
-            let pairs = new.chunks_exact(4).zip(old);
-            if pairs.fold(0, |d, (n, &o)| d | (word(n) ^ o)) != 0 {
+            if words(new).zip(old).fold(0, |d, (n, &o)| d | (n ^ o)) != 0 {
                 let base = SRAM_WORDS.start + (k * BLOCK) as u32;
-                for (a, (n, &o)) in (base..).zip(new.chunks_exact(4).zip(old)) {
-                    if word(n) != o {
-                        out.push((a, o, word(n)));
+                for (a, (n, &o)) in (base..).zip(words(new).zip(old)) {
+                    if n != o {
+                        out.push((a, o, n));
                     }
                 }
             }
