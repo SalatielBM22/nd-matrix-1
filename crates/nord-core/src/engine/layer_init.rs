@@ -76,6 +76,7 @@ impl Stage4Engine {
         let organ = |old: &mut OrganLayer| {
             let mut o = OrganLayer::new(fs);
             o.set_measured_tick(old.measured_tick());
+            o.set_vox_key_queue(old.vox_key_queue());
             // the Classic opt-outs of the D292 and D225 firmware defaults are run options too
             o.legacy_vox = old.legacy_vox;
             o.legacy_b3 = old.legacy_b3;

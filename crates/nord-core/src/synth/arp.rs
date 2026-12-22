@@ -1,7 +1,7 @@
 //! Arpeggiator / gate engine for `SynthLayer`.
 
 use super::arp_order::pool_position;
-use super::arp_pool::{firmware_pool, firmware_span, PoolNote, POOL_MAX};
+use super::arp_pool::{counted_pool, firmware_pool, firmware_span, PoolNote, POOL_MAX};
 use super::*;
 
 impl SynthLayer {
@@ -175,8 +175,13 @@ impl SynthLayer {
     /// Plays the next note of the firmware walk over the pool of `held` (ascending keys).
     fn trigger_firmware_walk(&mut self, held: &[u8]) {
         let mut buf = [PoolNote::default(); POOL_MAX];
-        let span = firmware_span(self.firmware_range_raw());
-        let len = firmware_pool(held, span, &mut buf).max(1);
+        let raw = self.firmware_range_raw();
+        let len = if self.arp_range_law {
+            counted_pool(held, raw, &mut buf)
+        } else {
+            firmware_pool(held, firmware_span(raw), &mut buf)
+        }
+        .max(1);
         let cycle = if self.arp_mode == ArpMode::UpDown {
             (len * 2).saturating_sub(2).max(1)
         } else {
@@ -308,6 +313,24 @@ mod tests {
             }
         }
         out
+    }
+
+    #[test]
+    fn the_range_law_switch_changes_the_pool_of_a_large_chord() {
+        let keys: Vec<u8> = (60..72).collect();
+        let top = |law: bool| {
+            let mut synth = updown_layer(&keys, true);
+            synth.arp_mode = ArpMode::Down;
+            synth.arp_octave_range = 2;
+            synth.arp_range_raw = 16;
+            synth.perf.range_extra_thirds = 1;
+            synth.arp_range_law = law;
+            picked_notes(&mut synth, 1)[0]
+        };
+        // raw from the engine detent (4 thirds = 56): law 2 octaves + 3 notes, span 31.2
+        assert_eq!(top(true), 86);
+        assert_ne!(top(false), top(true));
+        assert!(!SynthLayer::new(48_000.0).arp_range_law, "default off");
     }
 
     fn updown_layer(keys: &[u8], firmware_walk: bool) -> SynthLayer {

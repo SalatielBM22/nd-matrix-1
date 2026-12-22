@@ -11,8 +11,9 @@ use crate::synth::{ArpMode, ClockDivision, SynthLayer};
 
 /// Number of Master Clock subdivisions the Rate dial selects (`1/2` .. `1/32`, with triplets).
 ///
-/// EMPIRICAL: `ns4names.ArpRateFracs` has 9 entries and `ns4decode.interpretArpRate` picks
-/// `floor(9 * raw / 128)`; the engine's list starts with the same nine (`ClockDivision`).
+/// VERIFIED: the ARM has nine Master Clock grids (`docs/research/data/arp-grid-steps.csv`) and
+/// picks entry `floor(9 * raw / 128)` (raw 90 and 96 give entry 6, `arp-fw-vs-native.md` s2, one
+/// program; the formula over the other raws is EMPIRICAL, `ns4decode.interpretArpRate`).
 const CLOCK_DIVISIONS: usize = 9;
 
 /// Engine arpeggiator mode of a stored layer (`Off` while RUN is off).
@@ -303,5 +304,21 @@ mod tests {
             gate.arp_octave_range, 1,
             "Gate leaves the octave range alone"
         );
+    }
+
+    #[test]
+    fn the_first_nine_divisions_are_the_firmware_grids() {
+        let csv = include_str!("../../../docs/research/data/arp-grid-steps.csv");
+        let mut n = 0;
+        for line in csv.lines().skip(1) {
+            let f: Vec<&str> = line.split(',').collect();
+            let (entry, points): (usize, f32) = (f[1].parse().unwrap(), f[3].parse().unwrap());
+            // 32 units per grid, two points per step, entry 6 = 1/16
+            let beats = ClockDivision::from_index(entry as i32).beats();
+            assert!((beats - 8.0 / points).abs() < 1e-5, "entry {entry}");
+            assert!(entry < CLOCK_DIVISIONS);
+            n += 1;
+        }
+        assert_eq!(n, 2 * CLOCK_DIVISIONS);
     }
 }

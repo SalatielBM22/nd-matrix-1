@@ -159,6 +159,17 @@ def move_off_probe(regs, words, written, moves=MOVES):
     return regs, {moved(a): moved(v) for a, v in words.items()}, {moved(a) for a in written}
 
 
+#: The reverb's tap lists (PM `0x9437A..`): some modify words carry `+-0x40000000`, which cancels
+#: over a pair and puts the read between them outside the simulator's memory.
+TAP_WORDS = range(0x9437A, 0x943B0)
+
+
+def tap_without_flag(word):
+    """`word` less its multiple of `0x40000000`, if what is left is a short step; else `word`."""
+    step = (word + 0x20000000) % 0x40000000 - 0x20000000
+    return step & 0xFFFFFFFF if abs(step) < 0x10000 else word
+
+
 def reverb_scenarios(fx2, types, calls):
     """Multi-tap reverb wrapper `0x120FDB`: the instance of `fx_rvbmulti.layout` per type (image row,
     ARM type words, amount), noise input, state as the Python model (word for word with the oracle)
@@ -175,6 +186,9 @@ def reverb_scenarios(fx2, types, calls):
         first = parse_traces(rc.oracle(fx2, BINARY[0], kind, frames[:1], 63, True))[0][0]
         mem = recording(rc.Mem)(Path(fx2).read_bytes(), rm.layout(fx2, kind, 63))
         mem.start_call()
+        for a in TAP_WORDS:
+            if tap_without_flag(mem[a]) != mem[a]:
+                mem[a] = tap_without_flag(mem[a])
         m = rc.entry_machine(first, mem, None)
         for k in range(wanted[-1] + 1):
             inputs = {rc.IN_ADDR + j: w for j, w in enumerate(frames[k])}

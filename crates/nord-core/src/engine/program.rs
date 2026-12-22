@@ -122,6 +122,13 @@ impl Stage4Engine {
         self.apply_synth_section(&prog.synth);
 
         // Global
+        self.stored_transpose = if prog.global.transpose_enabled {
+            prog.global
+                .transpose
+                .clamp(-super::TRANSPOSE_RANGE, super::TRANSPOSE_RANGE)
+        } else {
+            0
+        };
         self.master_clock.bpm = prog.global.tempo_bpm;
         self.master_bus.compressor_amount = (prog.global.master_compressor / 10.0).clamp(0.0, 1.0);
         for fx in self.fx_chains.iter_mut() {
