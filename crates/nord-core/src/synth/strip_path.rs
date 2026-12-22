@@ -82,12 +82,18 @@ impl StripEnvRecords {
 }
 
 impl StripEnvRecords {
-    /// The oracle envelope law (`fw_adr_law.rs`): the settled attack coefficient of the stored
-    /// attack index `word` and the decay record stopping at 0.5 (also in Hold).
-    pub fn with_oracle_law(mut self, attack_word: i32) -> Self {
+    /// The settled attack coefficient of the stored attack index `word` (`fw_adr_law.rs`). The
+    /// engine's amp envelope takes only this part of the oracle law (D(PR)).
+    pub fn with_oracle_attack(mut self, attack_word: i32) -> Self {
         self.attack.b = super::fw_adr_law::attack_b(attack_word);
-        self.decay.thr = super::fw_adr_law::FW_DECAY_SUSTAIN;
         self
+    }
+
+    /// The oracle chain law: [`Self::with_oracle_attack`] and the decay record stopping at 0.5
+    /// (also in Hold).
+    pub fn with_oracle_law(mut self, attack_word: i32) -> Self {
+        self.decay.thr = super::fw_adr_law::FW_DECAY_SUSTAIN;
+        self.with_oracle_attack(attack_word)
     }
 
     /// Records straight from the stored rate knobs (`fw_knob_laws.rs`: rate index = knob - 64,
@@ -213,7 +219,8 @@ impl SynthLayer {
         };
         let (amp, filter) = if self.fw_adr_law {
             (
-                amp.with_oracle_law(self.amp_attack_word()),
+                // The amp chain level is used as the audible gain: no 0.5 floor there.
+                amp.with_oracle_attack(self.amp_attack_word()),
                 filter.with_oracle_law(self.filter_attack_word()),
             )
         } else {

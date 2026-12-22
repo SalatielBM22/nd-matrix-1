@@ -577,8 +577,8 @@ pub struct FirmwareOptions {
     /// `--legacy-synth-osc-pre-filter` and `--legacy-all` turn it off; `--synth-osc-pre-filter`
     /// stays accepted.
     pub synth_osc_pre_filter: bool,
-    /// `--synth-fw-adr-law`: `SynthLayer::fw_adr_law` (amp attack scaled by the key velocity, decay
-    /// record sustain 0.5, oracle envelope law, D210). Strip chain only.
+    /// `--synth-fw-adr-law`: `SynthLayer::fw_adr_law` (amp attack scaled by the key velocity, filter
+    /// decay record sustain 0.5, oracle envelope law, D210, D(PR)). Strip chain only.
     pub synth_fw_adr_law: bool,
     /// `--synth-noise-row-oracle`: the PURE white-noise row of the per-wave P table takes gain 1.0
     /// (the oracle oscillator output, `docs/research/boxxx-oracle-corrections.md`) instead of the
