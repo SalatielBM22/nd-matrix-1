@@ -68,6 +68,28 @@ def build_table(captures: list[Path]) -> dict[int, list[int]]:
     return table
 
 
+def delta_lines(base: str, other: str) -> list[str]:
+    """`key,word,value` rows of the words of table `other` that differ from table `base`."""
+
+    def parse(text: str) -> dict[int, list[str]]:
+        rows = (line.split(",") for line in text.splitlines()[1:])
+        return {int(k): words.split() for k, words in rows}
+
+    a, b = parse(base), parse(other)
+    if sorted(a) != sorted(b):
+        raise ValueError("tables cover different keys")
+    out = ["key,word,value"]
+    out += [f"{k},{i},{v}" for k in sorted(b) for i, v in enumerate(b[k]) if a[k][i] != v]
+    return out
+
+
+def cmd_delta(a: argparse.Namespace) -> int:
+    lines = delta_lines(a.base.read_text(), a.other.read_text())
+    a.out.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    print(f"{len(lines) - 1} words -> {a.out}")
+    return 0
+
+
 def cmd_table(a: argparse.Namespace) -> int:
     table = build_table(list(a.captures))
     lines = ["key,words (hex, A 20 | B 4 | C 12 relocated to slot 0)"]
@@ -82,11 +104,14 @@ def cmd_capture(a: argparse.Namespace) -> int:  # pragma: no cover - needs the A
     import arm_model_paths as mp
     import arm_steady as ast
     import organ_b3_pass as ob
+    from organ_bass_state import set_harmonic
 
     emu, _ = aec.settled_emulator(a.code, a.sram, a.cache)
     mp.ensure_scratch(emu)
     store = next(s for s in aec.first_store_per_layer(aec.find_stores(emu)) if s.kind == "organ")
     mp.install_model(emu, store, a.model)
+    if a.harmonic:
+        set_harmonic(emu, store)
     rec = emu.read32(ob.RECORD_TABLE)
     for k, v in enumerate(int(c) for c in a.drawbars):
         emu.write32(rec + ob.DRAWBAR_WORDS + 4 * k, v)
@@ -120,12 +145,17 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--keys", default="24:108")
     c.add_argument("--drawbars", default="888000000")
     c.add_argument("--model", type=int, default=5)
+    c.add_argument("--harmonic", type=int, choices=(0, 1), default=0, help="1: percussion 3rd")
     c.add_argument("--cache", type=Path)
     t = sub.add_parser("table")
     t.add_argument("out", type=Path)
     t.add_argument("captures", type=Path, nargs="+")
+    d = sub.add_parser("delta")
+    d.add_argument("base", type=Path)
+    d.add_argument("other", type=Path)
+    d.add_argument("out", type=Path)
     ns = ap.parse_args(argv)
-    return cmd_capture(ns) if ns.cmd == "capture" else cmd_table(ns)
+    return {"capture": cmd_capture, "table": cmd_table, "delta": cmd_delta}[ns.cmd](ns)
 
 
 if __name__ == "__main__":

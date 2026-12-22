@@ -157,8 +157,14 @@ impl Stage4Engine {
 
     fn swap_panel(&mut self, id: LayerId, s: &mut ProgramState) {
         match id {
-            LayerId::OrganA => swap(&mut self.organ_a, &mut s.organ_a),
-            LayerId::OrganB => swap(&mut self.organ_b, &mut s.organ_b),
+            LayerId::OrganA => {
+                swap(&mut self.organ_a, &mut s.organ_a);
+                self.organ_a.swap_leslie(&mut s.organ_a);
+            }
+            LayerId::OrganB => {
+                swap(&mut self.organ_b, &mut s.organ_b);
+                self.organ_b.swap_leslie(&mut s.organ_b);
+            }
             LayerId::PianoA => swap(&mut self.piano_a, &mut s.piano_a),
             LayerId::PianoB => swap(&mut self.piano_b, &mut s.piano_b),
             LayerId::SynthA => swap(&mut self.synth_a, &mut s.synth_a),

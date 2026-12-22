@@ -76,3 +76,28 @@ Building with `lto = "fat"` and `codegen-units = 1` (`CARGO_PROFILE_RELEASE_LTO=
 - A leaner executor: keep the registers of a straight-line step in locals (a change to `tools/fx_rvbmulti_rust_gen.py`), a two-lane SIMD `E40` mul and add (SSE2 f64 pairs plus an integer round), a direct-mapped address table instead of the window search. Each must keep the pins of `tests_fw_reverb_pinned.rs`.
 - Sharing one reverb between racks with identical settings and the opt-in idle skip ([gui-audio-glitches](gui-audio-glitches.md), D161) cut more than any tuning here.
 - `samply record` hung on this host (UAC / xperf stage) on its second and later runs; a 60 line Python sampler (suspend thread, read `RIP`, `dbghelp` symbols) works without admin rights for a process of the same user.
+
+## 2026-12-21: inlined register arithmetic and a whole-page lookup (issue #691)
+
+- **Checked:** 2026-12-21, `main` @ `cac8472` (the firmware reverb is the default since D410), 4 vCPU Intel Xeon x86_64 container, release build.
+- **Sources:** `valgrind --tool=callgrind` on `ns4 bench --scenario idle|typical|worst --blocks 400`; 15 interleaved runs pinned to one core for wall time.
+- **Question:** With the reverb on by default it is about 64 % of the instructions of `typical`. Which part is overhead of the register machine rather than arithmetic?
+
+The generated steps called `fadd` / `fsub` / `fmul` / `lanes` out of line, and every load and store walked the page table's candidate list (the reverb's windows are too far apart for the direct address table).
+
+Changes, both bit-identical:
+
+1. `#[inline(always)]` on the arithmetic lanes and register accessors (`fw_leslie_ops.rs`, `fw_leslie_core.rs`).
+2. `PageMap::whole_page`: a page that lies wholly inside its first window resolves with two compares instead of the candidate scan.
+
+| `--blocks 400` | instructions before | after | wall time, median of 15, ms/block |
+|---|---|---|---|
+| idle | 13.02 G | 11.79 G (-9.5 %) | 1.88 to 1.66 |
+| typical | 12.04 G | 10.83 G (-10.0 %) | 1.73 to 1.66 |
+| worst | 24.06 G | 22.88 G (-4.9 %) | 3.47 to 3.36 |
+
+Hashes of `worst`, `typical`, `idle`, `organ-bass` and `organ-farfisa` equal a build of `main`. Wall times on this VM vary by more than the typical and worst gains, so the instruction counts are the evidence.
+
+### Tried and not adopted
+
+`#[inline(always)]` on the pair loads and stores, the flags, the conditions and the bit-field operations as well. It removed up to 16 % of the instructions (`typical` 12.04 G to 10.07 G) but grew `.text` from 4.4 MB to 6.0 MB and the wall time did not improve (`typical` median 1.71 ms to 1.72 ms). An instruction count alone overstates a gain on this code.
