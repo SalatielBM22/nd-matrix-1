@@ -1236,6 +1236,7 @@ impl FirmwareOptions {
         o.fx.delay_ping_pong |= has("--fx-delay-ping-pong");
         o.fx.delay_swing |= has("--fx-delay-swing");
         o.fx.to_rotary_no_drive |= has("--fx-to-rotary-bypass");
+        o.fx.mod1_rate_morph |= has("--fx-mod1-rate-morph");
         o.fx.chorus_ext40 |= has("--chorus-ext40");
         if let Some(v) = value("--amp-path") {
             o.amp_path = Some(parse_amp_path(v)?);
@@ -2093,6 +2094,7 @@ impl FirmwareOptions {
             (self.fx.delay_ping_pong, "fx-delay-ping-pong"),
             (self.fx.delay_swing, "fx-delay-swing"),
             (self.fx.to_rotary_no_drive, "fx-to-rotary-bypass"),
+            (self.fx.mod1_rate_morph, "fx-mod1-rate-morph"),
         ] {
             if on {
                 parts.push(name.into());

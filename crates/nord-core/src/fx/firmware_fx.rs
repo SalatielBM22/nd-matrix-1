@@ -156,6 +156,11 @@ pub struct FirmwareFx {
     /// the hardware drive knob does anything under type 7 is unconfirmed (ASSUMED). Not in
     /// `FX_PORT_NAMES`, not in `ALL`.
     pub to_rotary_no_drive: bool,
+    /// Opt-in: the Morph depth of `kFx1RateClkDiv` reaches the firmware Mod 1 stages, with the
+    /// per type fraction law of `fx::mod1_rate_morph` (VERIFIED ARM run). Without it the stages
+    /// keep the stored rate word and only the engine models follow the wheel. Only read with
+    /// `mod1` or `pump`. Not in `FX_PORT_NAMES`, not in `ALL`.
+    pub mod1_rate_morph: bool,
 }
 
 impl Default for FirmwareFx {
@@ -212,6 +217,7 @@ impl FirmwareFx {
         delay_ping_pong: false,
         delay_swing: false,
         to_rotary_no_drive: false,
+        mod1_rate_morph: false,
     };
 
     /// Every firmware port except the two reverb ports: delay laws and time, compressor, Mod 1,
@@ -252,6 +258,7 @@ impl FirmwareFx {
         delay_ping_pong: false,
         delay_swing: false,
         to_rotary_no_drive: false,
+        mod1_rate_morph: false,
     };
 }
 

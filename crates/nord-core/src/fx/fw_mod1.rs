@@ -41,6 +41,8 @@ pub(super) struct FwMod1Stage {
     core: Core,
     hard: bool,
     scale: f64,
+    /// Fraction of a step above the rate value (a Morph, `fx::mod1_rate_morph`).
+    rate_frac: f32,
     input: [[f32; 2]; 4],
     output: [[f32; 2]; 4],
     pos: usize,
@@ -74,6 +76,7 @@ impl FwMod1Stage {
             core,
             hard,
             scale,
+            rate_frac: 0.0,
             input: [[0.0; 2]; 4],
             output: [[0.0; 2]; 4],
             pos: 0,
@@ -156,9 +159,17 @@ impl FwMod1Stage {
     }
 
     /// Writes the targets of `kFx1RateClkDiv` and `kFx1Amt`; the stage's smoothers glide there.
+    /// Fraction added to the rate value by the next [`Self::set_params`].
+    pub(super) fn set_rate_fraction(&mut self, frac: f32) {
+        self.rate_frac = frac;
+    }
+
     pub(super) fn set_params(&mut self, rate: u32, amount: u32) {
         let (rate, amount) = (rate.min(127), amount.min(127));
-        let word = (f64::from(fw_map::allpass_rate(rate)) * self.scale).round() as u32;
+        // The increment is linear in the value, so a Morph fraction adds 16384 per step.
+        let increment =
+            f64::from(fw_map::allpass_rate(rate)) + 16_384.0 * f64::from(self.rate_frac);
+        let word = (increment * self.scale).round() as u32;
         let (hard, shape) = (self.hard, self.shape());
         let depth = depth_word(shape, hard, amount);
         let v = amount as f32;
