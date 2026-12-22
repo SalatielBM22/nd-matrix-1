@@ -123,6 +123,8 @@ pub struct Stage4PanelState {
         nord_core::cbin::SectionPreset,
         Option<nord_core::morph::LayerId>,
     )>,
+    /// Synth B and C got a user-picked sample that the Modern UI view has not adopted yet.
+    pub synth_sample_picks: [bool; 2],
     /// The program of the last `apply_program`, for the Modern UI mirror.
     pub loaded_program: Option<Box<nord_core::cbin::ProgramDecoded>>,
 }
@@ -225,6 +227,7 @@ impl Default for Stage4PanelState {
             leds: Default::default(),
             program_seq: 0,
             pending_preset: None,
+            synth_sample_picks: [false; 2],
             loaded_program: None,
         }
     }
@@ -234,6 +237,7 @@ impl Stage4PanelState {
     /// Synchronizes the front-panel controls with a loaded Clavia `ProgramDecoded`.
     pub fn apply_program(&mut self, prog: &nord_core::cbin::ProgramDecoded) {
         self.program_seq = self.program_seq.wrapping_add(1);
+        self.synth_sample_picks = [false; 2]; // the program's oscillator modes win
         self.loaded_program = Some(Box::new(prog.clone()));
         self.pending_preset = None;
         if !prog.name.is_empty() {

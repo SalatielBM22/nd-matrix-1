@@ -1,7 +1,7 @@
 //! Result polling: dispatches decoded background jobs to the audio thread and panel state.
 
 use super::{BackupLibraryState, LibraryLoadOutcome};
-use crate::audio::{AudioCommand, AudioHandle, PianoEdit};
+use crate::audio::{AudioCommand, AudioHandle, PianoEdit, SynthEdit, SynthParam, SynthTarget};
 use crate::panel::{LoadRequest, Stage4PanelState};
 use nord_core::cbin::PresetSection;
 use nord_core::piano::PianoCategory;
@@ -200,15 +200,26 @@ impl BackupLibraryState {
                             }
                         }
                     } else {
-                        panel.loaded_sample_bc_names[(layer_idx - 1).min(1)] =
-                            Some(sound_name.clone());
+                        let layer = layer_idx.clamp(1, 2);
+                        panel.loaded_sample_bc_names[layer - 1] = Some(sound_name.clone());
                         if !from_program {
-                            if layer_idx == 1 {
+                            if layer == 1 {
                                 panel.synth_b_active = true;
                                 audio.send_command(AudioCommand::SetLayerActive(5, true));
                             } else {
                                 panel.synth_c_active = true;
                                 audio.send_command(AudioCommand::SetLayerActive(6, true));
+                            }
+                            // The pick switches this layer to Sample mode, as for layer A. Only
+                            // in the standalone: the plugin has one mode for the three layers, so
+                            // the edit would take layer A off its oscillator too.
+                            if audio.control().is_some() {
+                                panel.synth_ui.layers[layer].sample_mode = true;
+                                panel.synth_sample_picks[layer - 1] = true;
+                                audio.send_command(AudioCommand::Synth(SynthEdit::Param(
+                                    SynthTarget::Layer(layer as u8),
+                                    SynthParam::OscMode(SynthOscMode::Sample),
+                                )));
                             }
                         }
                     }

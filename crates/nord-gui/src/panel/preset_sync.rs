@@ -52,6 +52,12 @@ impl Stage4PanelState {
                     ],
                 };
                 for (id, dec, on) in layers {
+                    // The preset's oscillator mode wins over an earlier sample pick.
+                    match id {
+                        LayerId::SynthB => self.synth_sample_picks[0] = false,
+                        LayerId::SynthC => self.synth_sample_picks[1] = false,
+                        _ => {}
+                    }
                     let (active, level) = match id {
                         LayerId::SynthB => (&mut self.synth_b_active, &mut self.synth_b_level),
                         LayerId::SynthC => (&mut self.synth_c_active, &mut self.synth_c_level),
