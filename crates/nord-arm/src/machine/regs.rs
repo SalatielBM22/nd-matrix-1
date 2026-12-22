@@ -3,54 +3,52 @@
 //! word memory holds (what the firmware wrote), so it needs no clock and no store hook: a
 //! transition the real chip finishes in some microseconds is finished at the next read.
 //!
-//! Register layouts are the TI AM1808 / OMAP-L137 family tables (the TRM is not in the repository,
-//! so the layout stays `ASSUMED`); what the firmware waits for is read from its own wait loops
-//! (`docs/research/arm-poll-census.md`), which is the check of each row.
+//! Addresses and bit numbers are those of the AM1705 data sheet (SPRS657F) and the AM17x family TRM
+//! (SPRUH94D), checked by `tools/check_am17x.py` (D460). What the firmware waits for is read from its
+//! own wait loops (`docs/research/arm-poll-census.md`). The answers the models give are still
+//! stand-ins for hardware state.
 
 use super::i2c::{I2C_BASE, I2C_PDIN};
 
-/// ASSUMED: TI PSC0 base (power and sleep controller), AM1808 memory map from memory. Would be
-/// confirmed by the TI TRM memory map, or by the boot's own PSC accesses all landing in
-/// `0x01C10000..0x01C11000` (`arm-poll-census`).
+/// VERIFIED: TI PSC0 base = data sheet SPRS657F table 3-2, checked by `tools/check_am17x.py`.
 pub const PSC0_BASE: u32 = 0x01C1_0000;
-/// ASSUMED: TI PSC1 base; same confirmation as `PSC0_BASE`.
+/// VERIFIED: TI PSC1 base, same source and check as `PSC0_BASE`.
 pub const PSC1_BASE: u32 = 0x01E2_7000;
-/// ASSUMED: module status registers `MDSTAT0..` offset (one word per module). Would be confirmed by the TRM
-/// PSC register table; the firmware wait at `0xC0069CCC` reads `base + 0x834` = module 13.
+/// VERIFIED: `MDSTAT0..` offset (one word per module), data sheet table 6-87, `tools/check_am17x.py`; the firmware
+/// wait at `0xC0069CCC` reads `base + 0x834` = module 13, the PRUSS (table 6-88).
 const MDSTAT: u32 = 0x800;
-/// ASSUMED: module control registers `MDCTL0..` offset (`NEXT` in bits 4..0). Would be confirmed by the TRM
-/// PSC register table, or by the firmware writing `MDCTL13` (`+0xA34`) before that wait.
+/// VERIFIED: `MDCTL0..` offset, same source and check as `MDSTAT`.
 const MDCTL: u32 = 0xA00;
-/// ASSUMED: end of both arrays (up to 32 modules); the TRM module count would confirm it.
+/// ASSUMED: span of both arrays the model answers (32 modules). PSC0 has 16 modules and PSC1 32
+/// (data sheet table 6-87); the extra PSC0 words are reserved and the census shows no read of them.
 const MD_END: u32 = 0x80;
-/// ASSUMED: `MDCTL.NEXT` and `MDSTAT.STATE` share one encoding (0 reset, 1 sync reset, 2 disable,
-/// 3 enable); state is `NEXT` after `PTCMD`. Would be confirmed by the TRM `MDSTAT` / `MDCTL` field
-/// tables.
+/// ASSUMED: model choice. TRM SPRUH94D: `MDCTL.NEXT` is bits 2..0 and `MDSTAT.STATE` bits 5..0
+/// with the same codes (0 reset, 1 sync reset, 2 disable, 3 enable); the model answers `NEXT` at
+/// once, with no transition time.
 const STATE_MASK: u32 = 0x1F;
-/// ASSUMED: SYSCFG0 base and `CFGCHIP2` offset (USB PHY control and status). Would be confirmed by the TRM
-/// SYSCFG0 register table.
+/// VERIFIED: SYSCFG0 base, data sheet table 3-2, `tools/check_am17x.py`.
 pub const SYSCFG0_BASE: u32 = 0x01C1_4000;
-/// ASSUMED: address of `CFGCHIP2` (`SYSCFG0_BASE + 0x184`); same confirmation as `SYSCFG0_BASE`.
+/// VERIFIED: `CFGCHIP2` address, data sheet table 4-1, `tools/check_am17x.py`.
 pub const CFGCHIP2: u32 = SYSCFG0_BASE + 0x184;
-/// ASSUMED: `CFGCHIP2.PHYCLKGD`, "PHY clock good" status bit 17; the firmware spins on it after
-/// powering the PHY (`0xC00646F4`, `tst #0x20000`; read from the firmware loop with a
-/// disassembler outside the repository). Would be confirmed by the TRM `CFGCHIP2` bit table.
+/// VERIFIED: `CFGCHIP2.USB0PHYCLKGD` is bit 17 (TRM table 10-47, `tools/check_am17x.py`); the firmware spins on it
+/// after powering the PHY (`0xC00646F4`). That the real PHY reports good is what a working USB
+/// port implies, not measured.
 pub const PHYCLKGD: u32 = 1 << 17;
 
-/// ASSUMED: `ICPDIN` of I2C0 (`i2c::I2C_BASE + i2c::I2C_PDIN`): bit 0 SDA, bit 1 SCL pin levels.
-/// Between transactions both lines are pulled up; the firmware tests both high (`tst #1`,
-/// `tst #2` at `0xC00602F4`) before it drives the bus. Would be confirmed by the TRM I2C `ICPDIN` table.
+/// VERIFIED: `ICPDIN` of I2C0 (`i2c::I2C_BASE + i2c::I2C_PDIN`); bit 0 is the SCL pin level, bit 1
+/// SDA (TRM table 23-25, `tools/check_am17x.py`). The firmware tests both high (`0xC00602F4`) before it drives the bus.
 const I2C0_PDIN: u32 = I2C_BASE + I2C_PDIN;
+/// ASSUMED: both lines read high between transactions (I2C bus pull-ups; the board is not measured).
 const PDIN_IDLE: u32 = 0x3;
-/// ASSUMED: USB0 `CTRLR` (software reset in bit 0, self clearing); the firmware sets it and spins
-/// until it reads 0 (`0xC0064628`, `tst #1`, `bne`). Would be confirmed by the TRM USB0 `CTRLR` table.
+/// VERIFIED: USB0 `CTRLR` address, data sheet USB0 register table, `tools/check_am17x.py`; the firmware sets bit 0
+/// and spins until it reads 0 (`0xC0064628`).
 const USB0_CTRLR: u32 = 0x01E0_0004;
-/// ASSUMED: `USB0 CTRLR.RESET`, bit 0; same confirmation as `USB0_CTRLR`.
+/// VERIFIED: `CTRLR.RESET` is bit 0, "the USB controller will clear this bit" (TRM table 32-32,
+/// `tools/check_am17x.py`). The model clears it at once.
 const USB0_RESET: u32 = 1;
-/// ASSUMED: SPI1 `SPIBUF` (receive buffer, TXFULL bit 29, RXEMPTY bit 31). The model reads 0 whatever
-/// was held: received data 0 (the DSP slave answers 0, like the SPI transfer stub
-/// `Hook::SpiTransfer`), RXEMPTY and TXFULL clear, so the driver neither waits nor sees an empty
-/// buffer. Would be confirmed by the TRM `SPIBUF` table and by capturing the DSP's real replies (OQ51).
+/// VERIFIED (address only): SPI1 `SPIBUF`, data sheet table 6-48, `tools/check_am17x.py` (TXFULL bit 29, TRM table
+/// 28-22). ASSUMED (the value): the model reads 0 whatever was held, as if the DSP slave answered 0
+/// (like `Hook::SpiTransfer`). Capturing the DSP's real replies would confirm it (OQ51).
 const SPI1_SPIBUF: u32 = 0x01E1_2040;
 
 /// The value a register model answers for a read of `word`, given the content `held` and a reader

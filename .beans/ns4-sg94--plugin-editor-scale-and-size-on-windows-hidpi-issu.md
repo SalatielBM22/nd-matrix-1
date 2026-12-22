@@ -28,4 +28,4 @@ Linux scale detection, host-driven resizing.
 
 ## Summary of Changes
 
-`vendor/nih_plug_egui` (`dpi.rs`, `editor.rs`, `lib.rs`), D477, `docs/specs/daw-plugin.md`.
+`vendor/nih_plug_egui` (`dpi.rs`, `editor.rs`, `lib.rs`), D502, `docs/specs/daw-plugin.md`.

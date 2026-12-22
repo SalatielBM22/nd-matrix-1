@@ -38,3 +38,4 @@ Changing HLE engines. Queue sizing of the real-time producer (`consumer.rs:90`).
 - Result: idle and keys need a median 4.7 k per tick; the 6.5 M instruction load stretch is the only place the budget decides timing (last decile of its messages 2.4 x to 4.5 x later); host audio (silent) is unchanged, 5 of 7 core digests change.
 - Required `lle-gates` changes (PR 706, not edited) are listed in the research note s5.
 - Open: D268 acceptance and the default flip, OQ47 (PLL0 and CPI), OQ48 (handlers of up to 98 k instructions).
+- 2026-12-21 (D460): `TIMER_HZ` retagged `VERIFIED` (firmware-declared 24 MHz `AUXCLK`); `CPU_HZ` stays `ASSUMED`. Budget ladder rerun on OS v1.68: order and content move, six of eight core digests move ([audit s5](../docs/research/lle-assumption-audit.md)). The open box is the owner's D268 decision.

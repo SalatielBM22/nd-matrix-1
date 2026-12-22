@@ -6,8 +6,8 @@
 //! `docs/research/fx-oracle-live.md`. Engine defaults are untouched (D22).
 //!
 //! ```text
-//! FAMILY   reverb0   Spring reverb (kRvbType 0, FwReverb, 40-bit registers) at amount words
-//!                    send 1 / dry 0 (--send S --dry D to change)
+//! FAMILY   reverb0   Spring reverb (kRvbType 0, or `--ty 1` the variation; FwReverb, 40-bit
+//!                    registers) at amount words send 1 / dry 0 (--send S --dry D to change)
 //!          chor4     Mod 2 CHOR (kFx2Type 4) through LayerFxChain with FirmwareFx::mod2
 //!                    (--rate R --amount A, raw 0..127, default 64 64)
 //!          mod1 / mod2  any firmware Mod 1 / Mod 2 port (`--ty N` = kFx1Type / kFx2Type,
@@ -52,7 +52,11 @@ fn render(
     match family {
         "reverb0" => {
             let (send, dry): (f32, f32) = (opt(args, "--send", 1.0)?, opt(args, "--dry", 0.0)?);
-            let mut rv = FwReverb::new(0);
+            let ty: usize = opt(args, "--ty", 0usize)?;
+            if ty > 1 {
+                return Err(format!("no Spring reverb type {ty}"));
+            }
+            let mut rv = FwReverb::new(ty);
             rv.set_amount_words(send, dry, true);
             for b in 0..n / 4 {
                 let mut f: [[f32; 2]; 4] = std::array::from_fn(|k| [l[4 * b + k], r[4 * b + k]]);
@@ -252,6 +256,19 @@ mod tests {
             "assumed {assumed} firmware {firmware}"
         );
         assert!(render("comp", &x, &args("nope")).is_err());
+    }
+
+    #[test]
+    fn reverb0_ty_selects_the_spring_variation() {
+        let mut x = vec![vec![0f32; 40_000]; 2];
+        x[0][0] = 0.5;
+        x[1][0] = 0.5;
+        let ty = |t: &str| {
+            let a: Vec<String> = ["--ty", t].iter().map(|s| s.to_string()).collect();
+            render("reverb0", &x, &a).map(|(l, _)| l)
+        };
+        assert_ne!(ty("0").unwrap(), ty("1").unwrap());
+        assert!(ty("2").is_err());
     }
 
     #[test]
