@@ -100,6 +100,14 @@ nord-plugin.clap and nord-plugin.vst3. The installers and the AppImage
 nord-plugin.clap and nord-plugin.vst3 so your DAW does not list two copies.
 Saved projects keep loading: the plugin identity did not change.
 
+Updates
+-------
+
+nd-matrix-1 asks GitHub once a day for a newer release and offers to install
+it (Windows setup, macOS app in /Applications, AppImage). Other installs get a
+link to the download page. Turn it off in Settings, System, or set
+NS4_NO_UPDATE_CHECK. The plugins and the other programs never go online.
+
 Run the standalone programs
 ---------------------------
 

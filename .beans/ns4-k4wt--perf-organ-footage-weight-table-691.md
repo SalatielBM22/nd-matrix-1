@@ -23,3 +23,5 @@ Cheaper blocks with bit-identical output.
 
 ## Summary of Changes
 128-entry compile-time table. Numbers in `docs/research/organ-key-table-691.md`.
+
+Follow-up: the table carries its provenance tag (review nit on #1053).

@@ -248,6 +248,8 @@ pub struct ModernUiState {
     pub extra_bank_paths: Vec<String>,
     /// Whether saved `.ns4b` banks auto-load on startup (toggled in Settings -> Library).
     pub auto_load_banks: bool,
+    /// Set by the desktop app only; `None` hides the update section (the plugin).
+    pub updater: Option<crate::update::Updater>,
     /// Last loaded archive program entry path (restored on next launch instead of default A:11).
     pub last_program_entry: Option<String>,
 
@@ -357,6 +359,7 @@ impl ModernUiState {
             bank_path_input: String::new(),
             extra_bank_paths: Vec::new(),
             auto_load_banks: true,
+            updater: None,
             last_program_entry: None,
             toast: None,
             pending_pick: None,
