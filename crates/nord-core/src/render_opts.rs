@@ -129,6 +129,14 @@ pub fn apply_b3_percussion_gain(engine: &mut Stage4Engine, on: Option<bool>) {
     }
 }
 
+/// Switches the firmware percussion envelope of both organ layers (`None` leaves the engine alone).
+pub fn apply_b3_percussion_envelope(engine: &mut Stage4Engine, on: Option<bool>) {
+    if let Some(on) = on {
+        engine.organ_a.set_percussion_fw_env(on);
+        engine.organ_b.set_percussion_fw_env(on);
+    }
+}
+
 /// Switches the B3 Bass processor stage of both organ layers (`None` leaves the engine untouched).
 pub fn apply_b3_bass_processor(engine: &mut Stage4Engine, on: Option<bool>) {
     if let Some(on) = on {
@@ -355,6 +363,9 @@ pub struct FirmwareOptions {
     /// `--b3-percussion-gain on|off` (`None` = off): the firmware percussion dry gain 0.7 (`DM
     /// 0xB44C0`, D289) instead of the legacy Normal-only 0.708 dip.
     pub b3_percussion_gain: Option<bool>,
+    /// `--b3-percussion-envelope on|off` (`None` = off): the firmware percussion envelope and
+    /// level ratios (D465) instead of the legacy exponential decay.
+    pub b3_percussion_envelope: Option<bool>,
     /// `--b3-processor on|off` (`None` = off): the B3 key stage on the firmware processor
     /// `0x121E2B` (generator `0x121BBE`, key tables per footage); needs `--tone-source b3wheels`
     /// on a B3 layer. It replaces the B3 tail like `--b3-bass-processor` does for Bass.
@@ -374,6 +385,9 @@ pub struct FirmwareOptions {
     pub piano_touch: bool,
     /// `--piano-slew-fw`: `PianoLayer::firmware_slew` (SMP voice-gain slew, opt-in; D22).
     pub piano_slew: bool,
+    /// `--firmware-piano-dyn-comp`: `PianoLayer::firmware_dyn_comp` (opt-in, D450; not part of
+    /// `--firmware-all`, the evidence is the LLE only).
+    pub piano_dyn_comp: bool,
     /// `--piano-keyup-fw`: `PianoLayer::firmware_key_up` (firmware key-up ratio and decay on the
     /// engine envelope path, opt-in; D226).
     pub piano_key_up: bool,
@@ -603,12 +617,14 @@ impl Default for FirmwareOptions {
             b3_bass_processor: None,
             b3_bass_exact: None,
             b3_percussion_gain: None,
+            b3_percussion_envelope: None,
             b3_processor: None,
             fx: FirmwareFx::DEFAULT,
             piano_firmware_level: true,
             piano_bus_scale: false,
             piano_touch: true,
             piano_slew: false,
+            piano_dyn_comp: false,
             piano_key_up: false,
             piano_pedal_voices: true,
             pedal_cc64: true,
@@ -736,12 +752,14 @@ impl FirmwareOptions {
             b3_bass_processor: None,
             b3_bass_exact: None,
             b3_percussion_gain: None,
+            b3_percussion_envelope: None,
             b3_processor: None,
             fx: FirmwareFx::ALL,
             piano_firmware_level: true,
             piano_bus_scale: false,
             piano_touch: true,
             piano_slew: false,
+            piano_dyn_comp: false,
             piano_key_up: false,
             piano_pedal_voices: true,
             pedal_cc64: true,
@@ -854,6 +872,9 @@ impl FirmwareOptions {
         if let Some(v) = value("--b3-percussion-gain") {
             o.b3_percussion_gain = Some(parse_on_off("--b3-percussion-gain", v)?);
         }
+        if let Some(v) = value("--b3-percussion-envelope") {
+            o.b3_percussion_envelope = Some(parse_on_off("--b3-percussion-envelope", v)?);
+        }
         if let Some(v) = value("--b3-bass-processor") {
             o.b3_bass_processor = Some(parse_on_off("--b3-bass-processor", v)?);
             if o.b3_bass_processor == Some(true) {
@@ -906,6 +927,7 @@ impl FirmwareOptions {
             o.synth_velocity_fw = false;
         }
         o.piano_slew |= has("--piano-slew-fw");
+        o.piano_dyn_comp |= has("--firmware-piano-dyn-comp");
         o.piano_key_up |= has("--piano-keyup-fw");
         o.piano_pedal_voices |= has("--firmware-piano-pedal-voices");
         if has("--legacy-piano-pedal-voices") {
@@ -1198,6 +1220,8 @@ impl FirmwareOptions {
         engine.piano_b.firmware_touch = self.piano_touch;
         engine.piano_a.firmware_slew = self.piano_slew;
         engine.piano_b.firmware_slew = self.piano_slew;
+        engine.piano_a.firmware_dyn_comp = self.piano_dyn_comp;
+        engine.piano_b.firmware_dyn_comp = self.piano_dyn_comp;
         engine.piano_a.firmware_key_up = self.piano_key_up;
         engine.piano_b.firmware_key_up = self.piano_key_up;
         engine.piano_a.firmware_pedal_voices = self.piano_pedal_voices;
@@ -1242,6 +1266,7 @@ impl FirmwareOptions {
         apply_b3_bass_exact(engine, self.b3_bass_exact);
         apply_b3_bass_processor(engine, self.b3_bass_processor);
         apply_b3_percussion_gain(engine, self.b3_percussion_gain);
+        apply_b3_percussion_envelope(engine, self.b3_percussion_envelope);
         apply_b3_processor(engine, self.b3_processor);
         apply_leslie_firmware_ring(
             engine,
@@ -1303,6 +1328,8 @@ impl FirmwareOptions {
         engine.piano_b.firmware_touch = self.piano_touch;
         engine.piano_a.firmware_slew = self.piano_slew;
         engine.piano_b.firmware_slew = self.piano_slew;
+        engine.piano_a.firmware_dyn_comp = self.piano_dyn_comp;
+        engine.piano_b.firmware_dyn_comp = self.piano_dyn_comp;
         engine.piano_a.firmware_key_up = self.piano_key_up;
         engine.piano_b.firmware_key_up = self.piano_key_up;
         engine.piano_a.firmware_pedal_voices = self.piano_pedal_voices;
@@ -1574,6 +1601,12 @@ impl FirmwareOptions {
                 if b { "on" } else { "off" }
             ));
         }
+        if let Some(b) = self.b3_percussion_envelope {
+            parts.push(format!(
+                "b3-percussion-envelope={}",
+                if b { "on" } else { "off" }
+            ));
+        }
         if let Some(b) = self.b3_bass_processor {
             let fallback = b && !matches!(crate::organ::b3_bass_firmware_status(), Ok(true));
             parts.push(format!(
@@ -1637,6 +1670,9 @@ impl FirmwareOptions {
         }
         if !self.piano_firmware_level {
             parts.push("legacy-piano".into());
+        }
+        if self.piano_dyn_comp {
+            parts.push("piano-dyn-comp".into());
         }
         if self.measured_laws {
             parts.push("measured".into());
@@ -2101,6 +2137,25 @@ mod tests {
         let legacy = FirmwareOptions::from_args(&args(&["--firmware-all", "--legacy-all"]));
         assert_eq!(legacy, Ok(FirmwareOptions::legacy_all()));
         assert!(FirmwareOptions::from_args(&args(&["--tone-source", "bogus"])).is_err());
+    }
+
+    #[test]
+    fn firmware_piano_dyn_comp_is_opt_in_only() {
+        let on = FirmwareOptions::from_args(&args(&["--firmware-piano-dyn-comp"])).unwrap();
+        assert!(on.piano_dyn_comp);
+        for o in [
+            FirmwareOptions::default(),
+            FirmwareOptions::firmware_all(),
+            FirmwareOptions::legacy_all(),
+        ] {
+            assert!(!o.piano_dyn_comp);
+        }
+        let mut e = Stage4Engine::new(48_000.0);
+        on.apply_to(&mut e);
+        assert!(e.piano_a.firmware_dyn_comp && e.piano_b.firmware_dyn_comp);
+        let mut x = Stage4Engine::new(48_000.0);
+        on.apply_exact(&mut x);
+        assert!(x.piano_a.firmware_dyn_comp && x.piano_b.firmware_dyn_comp);
     }
 
     #[test]
@@ -2736,6 +2791,7 @@ mod tests {
             b3_bass_processor: None,
             b3_bass_exact: None,
             b3_percussion_gain: None,
+            b3_percussion_envelope: None,
             b3_processor: None,
             ..FirmwareOptions::firmware_all()
         };
@@ -2909,6 +2965,7 @@ mod tests {
             b3_bass_processor: None,
             b3_bass_exact: None,
             b3_percussion_gain: None,
+            b3_percussion_envelope: None,
             b3_processor: None,
             ..Default::default()
         };
@@ -2943,6 +3000,20 @@ mod tests {
         assert!(FirmwareOptions::legacy_all()
             .summary()
             .contains("legacy-piano"));
+    }
+
+    #[test]
+    fn b3_percussion_envelope_switch_parses_applies_and_describes() {
+        let o = FirmwareOptions::from_args(&args(&["--b3-percussion-envelope", "on"])).unwrap();
+        assert_eq!(o.b3_percussion_envelope, Some(true));
+        assert!(o.summary().contains("b3-percussion-envelope=on"));
+        let mut e = Stage4Engine::new(48_000.0);
+        assert!(!e.organ_a.percussion_fw_env_on());
+        apply_b3_percussion_envelope(&mut e, o.b3_percussion_envelope);
+        assert!(e.organ_a.percussion_fw_env_on() && e.organ_b.percussion_fw_env_on());
+        apply_b3_percussion_envelope(&mut e, Some(false));
+        assert!(!e.organ_a.percussion_fw_env_on() && !e.organ_b.percussion_fw_env_on());
+        assert!(FirmwareOptions::from_args(&args(&["--b3-percussion-envelope", "maybe"])).is_err());
     }
 
     #[test]

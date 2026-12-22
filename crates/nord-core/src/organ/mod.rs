@@ -37,6 +37,7 @@ mod globals;
 mod keyclick;
 mod lane_mix;
 mod output_level;
+mod percussion_fw_env;
 mod percussion_fw_gain;
 mod percussion_poly;
 mod preset_live;
@@ -268,6 +269,8 @@ pub struct OrganLayer {
     note_gains: [f32; 128],
     active_key_count: usize,
     percussion_env: f32,
+    /// Opt-in firmware percussion envelope (`percussion_fw_env.rs`).
+    percussion_fw_env: percussion_fw_env::FwPercEnv,
     poly_perc: percussion_poly::PolyPercussion,
     click_env: f32,
     click_bp_state: [f32; 2],
@@ -373,6 +376,7 @@ impl OrganLayer {
             note_gains: [1.0; 128],
             active_key_count: 0,
             percussion_env: 0.0,
+            percussion_fw_env: percussion_fw_env::FwPercEnv::new(sample_rate),
             poly_perc: percussion_poly::PolyPercussion::new(),
             click_env: 0.0,
             click_bp_state: [0.0; 2],
@@ -429,7 +433,11 @@ impl OrganLayer {
         let idx = (note as usize).min(127);
         if !self.held_notes[idx] {
             if self.active_key_count == 0 && self.percussion_enabled {
-                self.percussion_env = 1.0;
+                self.percussion_env = if self.percussion_fw_env_active() {
+                    self.percussion_fw_env.gain()
+                } else {
+                    1.0
+                };
             }
             if self.percussion_poly && self.percussion_enabled {
                 self.percussion_env = 1.0;
@@ -514,6 +522,7 @@ impl OrganLayer {
         let idle = !busy && self.click_env < 1e-6 && self.click_bp_state[0].abs() < 1e-6;
         let (tw_buses, lanes) = self.render_tonewheel_lanes_sharing(inv_fs, shared, !idle);
         if idle {
+            self.advance_percussion_fw_env();
             return [0.0, 0.0];
         }
 
@@ -565,11 +574,14 @@ impl OrganLayer {
             0.55
         };
         let perc_decay = (-inv_fs / perc_tau).exp();
-        self.percussion_env *= perc_decay;
+        if !self.percussion_fw_env_active() {
+            self.percussion_env *= perc_decay;
+        }
         let poly_peak = self.poly_perc.decay(perc_decay);
         if self.percussion_poly {
             self.percussion_env = poly_peak;
         }
+        self.advance_percussion_fw_env();
 
         // 5. Hammond Scanner Vibrato & Chorus (V1-V3, C1-C3)
         let scanner_out = self.process_scanner(dry, inv_fs);

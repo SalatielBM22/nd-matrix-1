@@ -207,7 +207,7 @@ impl OrganLayer {
             } else {
                 12
             };
-            let gain = if self.percussion_soft { 0.06 } else { 0.12 } / 0.08;
+            let gain = self.percussion_level() / 0.08;
             for (note, _) in self.held_notes.iter().enumerate().filter(|(_, &h)| h) {
                 let key = note as i32 + shift;
                 let wheel = fold_wheel(key - 24 + off);
