@@ -122,6 +122,19 @@ pub struct RateMatch {
     n_y: u64,
     /// Host frames emitted.
     n_out: u64,
+    /// Frames until `xin` / `yout` hold only `+0.0` again; 0: a FIR over the ring is `+0.0`.
+    xin_live: usize,
+    yout_live: usize,
+}
+
+/// The ring's remaining non-zero lifetime after `frame` is stored; `-0.0` counts as signal.
+#[inline]
+fn live_after(live: usize, frame: [f32; 2]) -> usize {
+    if frame.map(f32::to_bits) == [0, 0] {
+        live.saturating_sub(1)
+    } else {
+        RING
+    }
 }
 
 /// Interpolated row of a `(PHASES + 1)`-row table at fractional phase `frac`.
@@ -165,6 +178,8 @@ impl RateMatch {
             n_in: 0,
             n_y: 0,
             n_out: 0,
+            xin_live: 0,
+            yout_live: 0,
         }
     }
 
@@ -180,6 +195,8 @@ impl RateMatch {
         self.n_in = 0;
         self.n_y = 0;
         self.n_out = 0;
+        self.xin_live = 0;
+        self.yout_live = 0;
     }
 
     /// Switches one converter of a chain without allocating or freeing once it was built: off
@@ -224,7 +241,10 @@ impl RateMatch {
             n_in,
             n_y,
             n_out,
+            xin_live,
+            yout_live,
         } = self;
+        *xin_live = live_after(*xin_live, frame);
         xin[(*n_in as usize) % RING] = frame;
         *n_in += 1;
         let hd = t.hd;
@@ -241,8 +261,15 @@ impl RateMatch {
             let skip = (hd as u64).saturating_sub(base + 1) as usize;
             let (lo, hi, w) = rows(&t.down, 2 * hd, frac);
             let first = (base + 1 + skip as u64 - hd as u64) as usize;
-            let acc = fir(&lo[skip..], &hi[skip..], w, xin, first);
-            yout[(*n_y as usize) % RING] = stage(acc);
+            // Every product with `+0.0` sums to `+0.0` from the `+0.0` start of `fir`.
+            let acc = if *xin_live == 0 {
+                [0.0; 2]
+            } else {
+                fir(&lo[skip..], &hi[skip..], w, xin, first)
+            };
+            let y = stage(acc);
+            *yout_live = live_after(*yout_live, y);
+            yout[(*n_y as usize) % RING] = y;
             *n_y += 1;
         }
         // stage to host: output n sits at stage position u = n / ratio
@@ -255,7 +282,11 @@ impl RateMatch {
         let skip = (ZC as u64).saturating_sub(q0 + 1) as usize;
         let (lo, hi, w) = rows(&t.up, 2 * ZC, frac);
         let first = (q0 + 1 + skip as u64 - ZC as u64) as usize;
-        let acc = fir(&lo[skip..], &hi[skip..], w, yout, first);
+        let acc = if *yout_live == 0 {
+            [0.0; 2]
+        } else {
+            fir(&lo[skip..], &hi[skip..], w, yout, first)
+        };
         *n_out += 1;
         acc
     }
@@ -264,6 +295,37 @@ impl RateMatch {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_silent_ring_skips_the_fir_with_the_same_bits() {
+        let (mut skip, mut full) = (RateMatch::new(48_000.0), RateMatch::new(48_000.0));
+        // A stage with memory that returns to exact zero a while after its input.
+        let line = || {
+            let mut d = [[0.0f32; 2]; 300];
+            let mut at = 0;
+            move |x: [f32; 2]| {
+                let y = std::mem::replace(&mut d[at], x);
+                at = (at + 1) % 300;
+                y
+            }
+        };
+        let (mut a_stage, mut b_stage) = (line(), line());
+        let mut silent_after_signal = false;
+        for n in 0..12_000usize {
+            let x = match n {
+                1000..1100 | 7000..7100 => [(n as f32 * 0.1).sin(), 0.5],
+                9000 => [-0.0, 0.0],
+                _ => [0.0; 2],
+            };
+            // never silent: the reference always convolves
+            (full.xin_live, full.yout_live) = (usize::MAX, usize::MAX);
+            let a = skip.process_frame(x, &mut a_stage).map(f32::to_bits);
+            let b = full.process_frame(x, &mut b_stage).map(f32::to_bits);
+            assert_eq!(a, b, "frame {n}");
+            silent_after_signal |= n > 1100 && skip.xin_live == 0 && skip.yout_live == 0;
+        }
+        assert!(silent_after_signal);
+    }
 
     #[test]
     fn converters_of_one_rate_share_their_tables() {
