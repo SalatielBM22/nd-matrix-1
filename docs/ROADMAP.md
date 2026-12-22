@@ -304,6 +304,7 @@ The ticks below mean the model exists and is tested. Which parts match the firmw
 - [x] Percussion consumer of `DM 0xB44B6..0xB44C0` / `0xB44EB`: the B3 processor `0x121E2B`; pole, level and 3rd harmonic roles confirmed, opt-in `--b3-percussion-envelope on` ([organ-percussion-consumer](research/organ-percussion-consumer.md), D465)
 - [ ] Percussion: hardware clip with percussion; default decision
 - [x] Native rotary cabinet colour: opt-in `--rotary-cabinet on` fitted to the D356 band deltas (D1082); default off, hardware clip pending
+- [x] Amp type 7 To Rotary: opt-in `--fx-to-rotary-bypass` skips the engine drive (drive 0.5 jump +9.19 to 0.00 dB); hardware check of the drive knob pending
 - [x] Proposed 2026-11-15: B3 processor `0x121E2B` and Leslie ring DMA are the two gaps behind the B3 presence residual (mid +3, brilliance +5 dB, one lone-note clip); see audio-remaining item 9. Both modelled and verified (processor D286 / D288, ring = FIR0 D304 / D306; re-run on OS v1.68, [b3-presence-gaps-status](research/b3-presence-gaps-status.md), D360); `[ ]` clip residual re-measure with both on (needs the local video segment) and a denser processor input set, commands in that note
 
 ### 7b.4 Effects

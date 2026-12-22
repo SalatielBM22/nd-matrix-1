@@ -427,3 +427,13 @@ fn reapplying_rotary_cabinet_keeps_the_filter_history() {
         assert_eq!(kept, fresh.process([0.0, 0.0]), "{warm:?}");
     }
 }
+
+#[test]
+fn to_rotary_bypass_is_off_by_default_and_reaches_every_fx_chain() {
+    assert!(!FirmwareOptions::default().fx.to_rotary_no_drive);
+    let o = FirmwareOptions::from_args(&args(&["--fx-to-rotary-bypass"])).unwrap();
+    assert!(o.fx.to_rotary_no_drive && o.summary().contains("fx-to-rotary-bypass"));
+    let mut e = crate::engine::Stage4Engine::new(48_000.0);
+    o.apply_to(&mut e);
+    assert!(e.fx_chains.iter().all(|c| c.firmware_fx.to_rotary_no_drive));
+}
