@@ -106,7 +106,7 @@ pub(super) fn multiplier(beats: f32) -> u32 {
 }
 
 /// Clock word generator: a 32 bit saw that wraps once every `span` engine frames.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Copy, Default)]
 pub(super) struct ClockWord {
     frac: f64,
 }

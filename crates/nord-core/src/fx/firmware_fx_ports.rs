@@ -67,6 +67,7 @@ impl FirmwareFx {
         self.clean_drive |= other.clean_drive;
         self.spring_color |= other.spring_color;
         self.eq_comp_rate |= other.eq_comp_rate;
+        self.mod1_clock |= other.mod1_clock;
         self.mod1_rate_morph |= other.mod1_rate_morph;
         for n in PORT_NAMES {
             if other.port(n) {

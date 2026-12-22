@@ -16,7 +16,7 @@ def test_curve_clamps_or_extrapolates_outside_the_anchor_keys():
 
 
 def test_predict_matches_captured_words():
-    # Carina Accordion 1: release bytes 23, 12, 23, decay 127 (top byte per key), attack gate off.
+    # Carina Accordion 1: release bytes 23, 12, 23, floor bytes 127 (top byte), attack gate off.
     assert t.predict(64, (23, 12, 23), (0, 0, 0), (64, 64, 64), False) == 0x00C0F500
     assert t.predict(48, (10, 70, 110), (20, 70, 110), (20, 64, 100), False) == 0xE2C0B000
     assert t.predict(48, (64, 64, 64), (20, 70, 110), (64, 64, 64), True) == 0x00E40000

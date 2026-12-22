@@ -18,6 +18,7 @@ use super::fw_allpass::{ctx as ap, FwAllpass};
 use super::fw_autopan::{ctx as pan, FwAutoPan};
 use super::fw_chorus::CTX_I1;
 use super::fw_map;
+use super::mod1_clock::StageClock;
 
 /// Which routine the stage runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -46,6 +47,8 @@ pub(super) struct FwMod1Stage {
     input: [[f32; 2]; 4],
     output: [[f32; 2]; 4],
     pos: usize,
+    /// Master Clock source of the LFO position (`FirmwareFx::mod1_clock`); free by default.
+    clock: StageClock,
 }
 
 /// `kFx1Amt` word of the depth: soft types `v / 254` (tremolo) or `v / 508` (auto-pan); hard types
@@ -80,6 +83,7 @@ impl FwMod1Stage {
             input: [[0.0; 2]; 4],
             output: [[0.0; 2]; 4],
             pos: 0,
+            clock: StageClock::default(),
         };
         st.set_params(rate, amount);
         st.settle();
@@ -94,15 +98,29 @@ impl FwMod1Stage {
             Core::Pan(c) => {
                 let mut w: Vec<(i32, u32)> =
                     (0..).zip(c.words()).map(|(k, &v)| (k - 0x20, v)).collect();
+                w.push((pan::SCALE, 1));
                 w.push((pan::PHASE_PTR, own_phase));
                 (0x123707, w)
             }
             Core::Trem(c) => {
                 let mut w: Vec<(i32, u32)> =
                     (0..).zip(c.words()).map(|(k, &v)| (k - 0x20, v)).collect();
+                w.push((ap::COUNTER_SCALE, 1));
                 w.push((-0x1D, own_phase));
                 (0x1235AD, w)
             }
+        }
+    }
+
+    /// Points the LFO position at the Master Clock (`Some((period, beats))`: a division of
+    /// `beats` beats lasting `period` engine frames) or back at the own phase, and writes the
+    /// multiplier word like the ARM (`N = 32 / beats`, 1 in free run). `exact` takes the chain's
+    /// never reset PNO word `word` (`FirmwareFx::pump_clock_law`).
+    pub(super) fn set_clock(&mut self, clock: Option<(f64, f32)>, exact: bool, word: u32) {
+        let n = self.clock.set(clock, exact, word);
+        match &mut self.core {
+            Core::Pan(c) => c.set_word(pan::SCALE, n),
+            Core::Trem(c) => c.set_word(ap::COUNTER_SCALE, n),
         }
     }
 
@@ -226,13 +244,15 @@ impl FwMod1Stage {
         if self.pos == 4 {
             self.pos = 0;
             let mut block: [f32; 8] = std::array::from_fn(|i| self.input[i / 2][i % 2]);
+            let position = self.clock.next(4);
             match &mut self.core {
-                Core::Pan(c) => c.process(&mut block),
+                Core::Pan(c) => c.process_at(position, &mut block),
                 Core::Trem(c) => {
                     // The pass pointer addresses the phase pair itself and the routine reads it
                     // after adding the rate.
-                    let t = c.words()[(ap::PHASE + 0x20) as usize]
+                    let own = c.words()[(ap::PHASE + 0x20) as usize]
                         .wrapping_add(c.words()[(ap::RATE + 0x20) as usize]);
+                    let t = position.unwrap_or(own);
                     c.process([t, t], &mut block);
                 }
             }
