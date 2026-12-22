@@ -309,4 +309,4 @@ The firmware amp is worth +5.3 / +10.2 dB over the engine amp and +7.5 / +15.2 d
 1. Close the part constructor chain of section 6 and sweep the four type ids.
 2. Decode the unit's other change handlers (the classes of section 2 whose slot 24 is not a no-op: `0xC01F222C`, `0xC01F06C0`, `0xC01F3BC4`, `0xC0212A18`, `0xC021A6B8`, `0xC01F9668`, `0xC01FA51C`, `0xC01FCBC8`, `0xC0218A38`, `0xC01EAC40`) with bare module objects built like `probe`.
 3. Raise the 12 x 14-row table gates of `0xC020506C` (types 4..6, 8..11) with a real directory.
-4. Organ unit EQ routines `0x124344 / 0x1239D0`, `0x124270 / 0x1238FC`, routine `0x122B1D`, a transliteration of the cabinet bank (s10); the Leslie drive nonlinearity (s9).
+4. Routine `0x122B1D` (`0x124344 / 0x1239D0` and `0x124270 / 0x1238FC` are RM and PHAS 1, ported; the organ's Amp EQ is [organ-amp-copies](organ-amp-copies.md)), a transliteration of the cabinet bank (s10); the Leslie drive nonlinearity (s9).
