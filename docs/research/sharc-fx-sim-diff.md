@@ -92,7 +92,7 @@ The multi-tap reverb had not returned on the simulator: it stalled at the delay-
 | exact arithmetic without overflow | 280 |
 | unsigned compare (the model before) | 232 |
 
-The ADSP-21489 simulator follows a different rule, now in the model for 214xx cores. The bounds are not cut to 32 bits:
+The ADSP-21489 simulator follows a different rule, now in the model for 214xx cores ([D1160](../decisions/D1160-214xx-circular-buffer-bounds-are-not-cut-to-32-bits.md)). The bounds are not cut to 32 bits:
 
 | Step | Wraps when | Result |
 |---|---|---|
