@@ -93,6 +93,13 @@ fn parse_event(kind: &str, v: &str) -> Result<(u64, LleEvent), String> {
                 value: u8::try_from(*v).map_err(|_| bad())?,
             },
         )),
+        ("--pc", [t, p]) => Ok((
+            *t,
+            LleEvent::ProgramChange {
+                channel: 0,
+                program: u8::try_from(*p).map_err(|_| bad())?,
+            },
+        )),
         _ => Err(bad()),
     }
 }
@@ -167,7 +174,7 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
             "--dir" => a.dir = val()?.into(),
             "--ticks" => a.ticks = val()?.parse().map_err(|e| format!("--ticks: {e}"))?,
             "--runs" => a.runs = val()?.parse().map_err(|e| format!("--runs: {e}"))?,
-            "--note-on" | "--note-off" | "--cc" => a.events.push(parse_event(k, &val()?)?),
+            "--note-on" | "--note-off" | "--cc" | "--pc" => a.events.push(parse_event(k, &val()?)?),
             "--dsp-message" => a.dsp_messages.push(parse_dsp_message(&val()?)?),
             "--npno" => a.npno = Some(val()?.into()),
             "--no-arm" => a.no_arm = true,
@@ -318,6 +325,22 @@ mod tests {
             )
         ));
         assert!(parse_event("--cc", "5:64:128").is_err());
+    }
+
+    #[test]
+    fn a_program_change_is_parsed_as_an_event() {
+        assert!(matches!(
+            parse_event("--pc", "6000:0").unwrap(),
+            (
+                6000,
+                LleEvent::ProgramChange {
+                    channel: 0,
+                    program: 0
+                }
+            )
+        ));
+        assert!(parse_event("--pc", "6000:128").is_err());
+        assert!(parse_event("--pc", "6000").is_err());
     }
 
     #[test]
