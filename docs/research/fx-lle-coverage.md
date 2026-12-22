@@ -14,7 +14,7 @@
 | Mod 1 RM, A-WAH, WAH, PUMP (4 to 11) | port | yes with 4-frame calls; -16.4 .. -48.8 dB in the mismatching cases at the default 2 (D186) | yes | per-unit call count |
 | Mod 2 PHAS, FLANG, CHOR, VIBE, ENS, SPIN (0 to 11) | port | yes, -156 .. -72 dB | yes | none (synth copy) |
 | Reverb Spring (0) | port (D410) | yes, -137 .. -124 dB | yes | none (synth copy) |
-| Reverb Spring variation (1) | port (D410) | **new**, -130 .. -122 dB | no | golden test |
+| Reverb Spring variation (1) | port (D410) | **new**, -130 .. -122 dB | yes | none (synth copy) |
 | Reverb Booth, Room, Stage Chorale, Hall, Cathedral (2 to 5, 7 to 11) | port (D410) | yes, -160 .. -88 dB | yes | none (synth copy) |
 | Reverb Stage (6) | port (D410) | **new**, -159 .. -89 dB | yes | none (synth copy) |
 | Compressor, ASSUMED gain-law words | no | yes, -553 .. -117 dB | yes | none |
