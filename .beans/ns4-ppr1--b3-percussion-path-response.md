@@ -24,4 +24,4 @@ The opt-in native percussion matches the firmware, with the LLE as oracle.
 Making it the default; saturation above weight 0.08; Poly percussion.
 
 ## Summary of Changes
-`organ/b3_perc_response.rs`, `b3_bass_fw/perc_response_oracle.rs`, `b3-perc-response.csv`, `b3_weights.rs`, `b3_perc_weights.rs`.
+`organ/b3_perc_response.rs`, `b3_bass_fw/perc_response_oracle.rs`, `b3-perc-response.csv`, `b3_weights.rs`, `b3_perc_weights.rs`; D1189.
