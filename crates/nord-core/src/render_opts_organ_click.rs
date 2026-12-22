@@ -19,7 +19,7 @@ pub fn apply_organ_key_click(engine: &mut Stage4Engine, on: Option<bool>) {
     }
 }
 
-/// The `--b3-wheel-law` value when no flag is given (D<PR>): on when `NS4_WAVE_TABLES` (`env`)
+/// The `--b3-wheel-law` value when no flag is given (D1152): on when `NS4_WAVE_TABLES` (`env`)
 /// names an OS update file the law can be read from, unset otherwise. `--legacy-all` keeps the
 /// native weights. `loadable` reads the file, so it is asked only when the variable is set.
 pub(crate) fn default_b3_wheel_law(

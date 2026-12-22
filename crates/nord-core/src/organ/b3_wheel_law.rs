@@ -1,5 +1,5 @@
 //! Firmware wheel law of the B3 drawbar weights (on by default wherever `NS4_WAVE_TABLES` names
-//! an OS update file, D<PR>; `render_opts_organ_click::default_b3_wheel_law`): tonewheel leakage (Tonewheel Mode) and
+//! an OS update file, D1152; `render_opts_organ_click::default_b3_wheel_law`): tonewheel leakage (Tonewheel Mode) and
 //! the Click Level curve. Spec: `docs/specs/organ-engine.md` section 3.4.1. Research:
 //! `docs/research/organ-bleed-click.md`, decision D500.
 //!
@@ -163,7 +163,7 @@ pub fn firmware_status() -> Result<bool, String> {
 
 impl OrganLayer {
     /// Switches the firmware wheel law on the B3 weight path (`--b3-wheel-law`; a new layer has it
-    /// off, the shared firmware options turn it on when `NS4_WAVE_TABLES` is readable, D<PR>). The
+    /// off, the shared firmware options turn it on when `NS4_WAVE_TABLES` is readable, D1152). The
     /// mode and the click curve follow [`super::OrganGlobals`]. Without an OS update file the
     /// layer keeps its default weights (D22). Setup-time call (reads the file).
     pub fn set_b3_wheel_law(&mut self, on: bool) {

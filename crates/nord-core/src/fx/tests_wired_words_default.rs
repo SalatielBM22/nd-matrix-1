@@ -1,4 +1,4 @@
-//! The delay filter opt-out (`--legacy-delay-fb-filter`, D<PR>) with the opt-in ping-pong matrix
+//! The delay filter opt-out (`--legacy-delay-fb-filter`, D1152) with the opt-in ping-pong matrix
 //! and compressor words off reproduces the render of the chain before the switches existed: the
 //! values below were taken from it (`origin/main` 37940c5).
 //! As in `tests/golden_render.rs`, peak and RMS are checked everywhere; the exact bits only on

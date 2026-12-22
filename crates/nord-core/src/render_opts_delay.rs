@@ -1,5 +1,5 @@
 //! The delay feedback filter of the shared firmware options. It is on in the engine default
-//! (D<PR>; opt-in D485), so it has the `--legacy-delay-fb-filter` opt-out; the old opt-in spelling
+//! (D1152; opt-in D485), so it has the `--legacy-delay-fb-filter` opt-out; the old opt-in spelling
 //! `--fx-delay-fb-filter` stays accepted.
 
 use crate::fx::FirmwareFx;

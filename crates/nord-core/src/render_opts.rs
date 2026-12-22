@@ -361,7 +361,7 @@ pub struct FirmwareOptions {
     pub organ_key_click: Option<bool>,
     /// `--b3-wheel-law on|off` (`None` = off): the firmware tonewheel leakage and Click Level curve
     /// on the `B3Wheels` drawbar weights (`organ/b3_wheel_law.rs`, D500; needs `NS4_WAVE_TABLES`).
-    /// [`Self::from_args`] turns it on when that variable names a readable file (D<PR>).
+    /// [`Self::from_args`] turns it on when that variable names a readable file (D1152).
     pub b3_wheel_law: Option<bool>,
     /// `--b3-key-weights on|off` (`None` = off): the firmware per-key, per-footage taper of the
     /// `B3Wheels` drawbar weights (`organ/b3_key_taper.rs`; needs `NS4_WAVE_TABLES`).
@@ -973,7 +973,7 @@ impl FirmwareOptions {
                 return Err("--b3-wheel-law on needs NS4_WAVE_TABLES (an OS update file)".into());
             }
         }
-        // D<PR>: the law is the default wherever `NS4_WAVE_TABLES` names a file it can be read
+        // D1152: the law is the default wherever `NS4_WAVE_TABLES` names a file it can be read
         // from; `--b3-wheel-law off` and `--legacy-all` keep the native weights.
         if o.b3_wheel_law.is_none() {
             o.b3_wheel_law = crate::render_opts_organ_click::default_b3_wheel_law(
@@ -1348,7 +1348,7 @@ impl FirmwareOptions {
             c.firmware_fx.lp24 = self.fx.lp24;
             // On in the engine default (D380): `--legacy-mod-fx-laws` has to switch it off.
             c.firmware_fx.mod_fx_laws = self.fx.mod_fx_laws;
-            // On in the engine default (D<PR>): `--legacy-delay-fb-filter` has to switch it off.
+            // On in the engine default (D1152): `--legacy-delay-fb-filter` has to switch it off.
             crate::render_opts_delay::write(&self.fx, &mut c.firmware_fx);
             // The parity ports are on in the engine default (D163, D173), so the opt-outs
             // (`--legacy-fx-ports`, `--legacy-mod2`) have to switch them off.
