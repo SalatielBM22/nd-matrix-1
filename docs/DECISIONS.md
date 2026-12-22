@@ -15,6 +15,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 | [D486](#d486-the-firmware-ping-pong-matrix-is-opt-in) | 2026-12-22 | `--fx-delay-ping-pong`: left to right at unity; flip proposed | proposed (renumber on merge) |
 | [D485](#d485-the-firmware-delay-feedback-filter-is-opt-in) | 2026-12-22 | `--fx-delay-fb-filter`: firmware all-pass pair on the delay line input; flip proposed | proposed (renumber on merge) |
 | [D495](#d495-firmware-swell-midi-volume-and-pitch-bend-laws-opt-in) | 2026-12-22 | Firmware swell, MIDI volume and pitch bend laws, opt-in | proposed (renumber on merge) |
+| [D482](#d482-the-lle-engine-can-route-the-tone-chips-into-the-fx-cores-as-the-dma-descriptors-say-opt-in) | 2026-12-22 | `lle_engine_run --fx-routing firmware` wires PNO core 2 and the ORG cores into both FX cores from the images' DMA descriptors; default unchanged | proposed (renumber on merge) |
 | [D450](#d450-dyn-comp-as-on-the-lle-is-an-opt-in-the-layer-level-law-needs-no-change) | 2026-12-21 | Dyn Comp as on the LLE (no effect) is the opt-in `--firmware-piano-dyn-comp`; layer level and piano velocity laws match the LLE by slope; no default change | accepted (renumber on merge) |
 | [D445](#d445-lle_golden-gets-an-opt-in-ns4_lle_master_clock-the-six-silent-arpeggiator-programs-sound-the-boot-log-replay-steps-them-at-120-bpm) | 2026-12-21 | Opt-in Master Clock return in the golden path: 6 of 6 silent arp programs sound; with the replayed boot log they step at 120 BPM, with the real recall at the native step | proposed (renumber on merge) |
 | [D461](#d461-the-remaining-arm-side-assumptions-are-ranked-by-a-one-value-sensitivity-run-no-default-changes) | 2026-12-21 | Remaining ARM-side `ASSUMED` values ranked by a one-value sensitivity run; `tick_step`, `PAD`, `SPIBUF` and a forced `r5 = 1` at `spi_count_check` move the lane (removing that stub does not); no default changes | accepted (renumber on merge) |
@@ -4353,6 +4354,16 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Alternatives:** make it the default (rejected, D22 and the gap above); remove the native compressor (rejected); correct the +8 to +10 dB offset (rejected: slopes cannot see it and the LLE receiver scales are ASSUMED).
 - **Impact:** default renders unchanged (`render_hash` identical to `main`). One CLI flag.
 - **Decided by:** agent, within the task's opt-in rule.
+
+### D482. The LLE engine can route the tone chips into the FX cores as the DMA descriptors say (opt-in)
+
+- **Status:** proposed (renumber on merge; D480 to D484 reserved for this task; the owner has not decided). Default off, default digests unchanged.
+- **Decided by:** Gate 2a task (`ns4-lle4`).
+- **Context:** `load::default_routes` is ASSUMED (all sources into one FX core 1 block, `fx1 -> fx2` into a transmit buffer), so the LLE could not serve as an oracle for the FX input. The images hold the descriptors.
+- **Decision:** `nord_lle::fw_route` and `lle_engine_run --fx-routing firmware` (default `assumed`). Buffers, word order and the split over the two FX cores come from the descriptors; the pairing of transmitter and block and the timing are stated as ASSUMED. SMP keeps its serial port route; SY is not routed. Numbers: [lle-fx-routing](research/lle-fx-routing.md).
+- **Why:** Descriptor wiring puts the PNO core 2 audio and clock words exactly on the ungated input and clock pair that the FX listing reads. Organ and synth programs that were silent now reach the host.
+- **Alternatives:** Make it the default (rejected: digests and pins would move, samples would go silent); keep `sy -> fx1` next to the descriptor wiring (rejected: it writes into a block that belongs to another transmitter and no evidence gives SY a receiver); copy through the frame bus (rejected: it carries stereo frames, not 80-word blocks).
+- **Impact:** `crates/nord-lle/src/fw_route/`, `BusNode::{detach_input, port_frames}` in `crates/nord-sharc/src/runner/audio_bus*.rs`, `lle_engine_run`, [lle-engine](specs/lle-engine.md), [ROADMAP](ROADMAP.md), OQ89, `.beans/ns4-lle4`.
 
 ### D495. Firmware swell, MIDI volume and pitch bend laws, opt-in
 
