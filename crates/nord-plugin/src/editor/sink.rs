@@ -15,7 +15,7 @@ use crate::loader::{LoadJob, LoadSender};
 use crossbeam_channel::Receiver;
 use nord_core::fx::Mod1Type;
 use nord_core::midi::{cc, MidiEvent};
-use nord_gui::audio::{AudioCommand, FxEdit, FxFloat};
+use nord_gui::audio::{AudioCommand, FxEdit, FxFloat, ProgramEdit};
 
 /// What a sink did with one command.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -99,6 +99,10 @@ fn load_job(cmd: &AudioCommand) -> Option<LoadJob> {
             sound: sound.clone(),
         },
         AudioCommand::SetFirmwareOptions(o) => LoadJob::Firmware(*o),
+        AudioCommand::Program(ProgramEdit::LoadPreset { preset, single }) => LoadJob::Preset {
+            preset: preset.clone(),
+            single: *single,
+        },
         _ => return None,
     })
 }
@@ -403,6 +407,12 @@ mod tests {
             Some(LoadJob::Sample { layer: 1, .. })
         ));
         assert!(matches!(load_rx.pop(), Some(LoadJob::Firmware(_))));
+        let preset = AudioCommand::Program(ProgramEdit::LoadPreset {
+            preset: Box::new(nord_core::cbin::SectionPreset::Organ(Box::default())),
+            single: None,
+        });
+        assert_eq!(sink.apply(&preset), SinkOutcome::Load);
+        assert!(matches!(load_rx.pop(), Some(LoadJob::Preset { .. })));
         assert_eq!((sink.unmapped, sink.dropped_loads), (0, 0));
     }
 
