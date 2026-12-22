@@ -20,6 +20,9 @@ Every effect routine confirmed bit for bit against the ADI simulator (CCES trial
 - [ ] PNO multi-tap reverb 0x120DFF: differs in 12 of 12 cases, find why
 - [ ] Piano multi-tap reverb 0x1211C1: build a scenario and compare
 - [x] Spring reverb: build a scenario and compare (24 of 24 exact)
+- [ ] Flagged tap words: what the hardware does with the `+-0x40000000` modify words the multi-tap rows remove
+- [ ] SIMD system registers: measure `STKYy` to `STKYx`, immediate loads of `ASTATy` / `STKYy`, `USTAT` moves and memory loads
+- [ ] ADSP-21489 circular buffers: its simulator matches the model in 338 of 400 probe cases, find its rule
 
 ## Out of Scope
 Peripheral timing.

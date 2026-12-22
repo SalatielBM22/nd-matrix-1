@@ -162,6 +162,14 @@ def move_off_probe(regs, words, written, moves=MOVES):
 #: The reverb's tap lists (PM `0x9437A..`): some modify words carry `+-0x40000000`, which cancels
 #: over a pair and puts the read between them outside the simulator's memory.
 TAP_WORDS = range(0x9437A, 0x943B0)
+#: The PNO copy of the wrapper (`0x120DFF`) reads its own copy of those lists here.
+PNO_TAP_BASE = 0x95000
+
+
+def with_pno_taps(memory):
+    """`memory` plus its tap words at the PNO copy's addresses."""
+    moved = {a - TAP_WORDS.start + PNO_TAP_BASE: v for a, v in memory.items() if a in TAP_WORDS}
+    return {**memory, **moved}
 
 
 def tap_without_flag(word):
@@ -170,7 +178,22 @@ def tap_without_flag(word):
     return step & 0xFFFFFFFF if abs(step) < 0x10000 else word
 
 
-def reverb_scenarios(fx2, types, calls):
+#: What the piano wrapper (`0x1211C1`) reads and writes beyond the core: two gains and the dry
+#: factor in the context (offsets from `I1`), and the two samples it mixes into (offsets from `I0`).
+PIANO_CTX_OFFSETS = (-28, 42, 43)
+PIANO_IO_OFFSETS = (0, 2)
+
+
+def piano_words(rnd, context, io):
+    """`(memory, written)` the piano wrapper needs on top of the multi-tap scenario."""
+    from fx_biquad_check import bits
+
+    words = {context + k: bits(rnd.uniform(-1, 1)) for k in PIANO_CTX_OFFSETS}
+    words.update({io + k: bits(rnd.uniform(-1, 1)) for k in PIANO_IO_OFFSETS})
+    return words, {io + k for k in PIANO_IO_OFFSETS}
+
+
+def reverb_scenarios(fx2, types, calls, piano=None):
     """Multi-tap reverb wrapper `0x120FDB`: the instance of `fx_rvbmulti.layout` per type (image row,
     ARM type words, amount), noise input, state as the Python model (word for word with the oracle)
     leaves it before each wanted call."""
@@ -198,7 +221,11 @@ def reverb_scenarios(fx2, types, calls):
             mem.start_call()
             model.wrapper(m)
             if k in wanted:
-                out.append(move_off_probe(regs, {**mem.seen, **inputs}, mem.written, REVERB_MOVES))
+                seen, written = with_pno_taps({**mem.seen, **inputs}), mem.written
+                if piano:
+                    extra, mixed = piano_words(piano, rm.CTX, rc.IN_ADDR)
+                    seen, written = {**seen, **extra}, set(written) | mixed
+                out.append(move_off_probe(regs, seen, written, REVERB_MOVES))
     return out
 
 

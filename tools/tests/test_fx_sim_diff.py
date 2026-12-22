@@ -128,3 +128,8 @@ def test_dag_probe_rules_differ_only_where_the_signed_bounds_matter():
     assert dag.rule("signed", *below_zero) == 0xC00BA456
     assert dag.rule("unsigned", *below_zero) == 0xC00B5456
     assert len(dag.cases()) == 400 and {c[0] for c in dag.cases()} == {"post", "modify"}
+
+
+def test_the_pno_reverb_reads_the_tap_words_at_its_own_base():
+    memory = {0x9437A: 1, 0x943AF: 2, 0xB4800: 3}
+    assert cases.with_pno_taps(memory) == {**memory, 0x95000: 1, 0x95035: 2}
