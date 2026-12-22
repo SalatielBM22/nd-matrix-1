@@ -39,12 +39,36 @@ impl BackupLibraryState {
         slot_b: bool,
         from_program: bool,
     ) {
+        self.schedule_piano(entry_name, slot_b, from_program, false);
+    }
+
+    /// The sound a Preset Library load names.
+    pub(super) fn schedule_preset_piano(&mut self, entry_name: &str, slot_b: bool) {
+        self.schedule_piano(entry_name, slot_b, false, true);
+    }
+
+    pub(super) fn next_piano_ticket(&mut self, slot_b: bool) -> u64 {
+        let t = crate::panel::ui_state::next_order();
+        self.piano_ticket[usize::from(slot_b)] = t;
+        t
+    }
+
+    fn schedule_piano(
+        &mut self,
+        entry_name: &str,
+        slot_b: bool,
+        from_program: bool,
+        from_preset: bool,
+    ) {
+        let ticket = self.next_piano_ticket(slot_b);
         if let Some(cached) = self.piano_cache.get(entry_name) {
             let _ = self.result_tx.send(LibraryLoadOutcome::Piano {
                 key: entry_name.to_string(),
                 slot_b,
                 sound: Arc::clone(cached),
                 from_program,
+                ticket,
+                from_preset,
             });
             return;
         }
@@ -80,6 +104,8 @@ impl BackupLibraryState {
                         slot_b,
                         sound: Arc::new(sound),
                         from_program,
+                        ticket,
+                        from_preset,
                     }
                 }
                 Err(e) => LibraryLoadOutcome::Error(format!("NPNO decode error: {e}")),
@@ -194,6 +220,7 @@ impl BackupLibraryState {
     /// on a background thread.
     pub fn request_piano_file(&mut self, path: PathBuf, slot_b: bool) {
         let tx = self.result_tx.clone();
+        let ticket = self.next_piano_ticket(slot_b);
         let key = path.display().to_string();
         let label = short_name(&key).to_string();
         self.pending_jobs += 1;
@@ -211,6 +238,8 @@ impl BackupLibraryState {
                         slot_b,
                         sound: Arc::new(sound),
                         from_program: false,
+                        ticket,
+                        from_preset: false,
                     }
                 }
                 Err(e) => LibraryLoadOutcome::Error(e),
@@ -259,6 +288,7 @@ impl BackupLibraryState {
         let lower = filename_hint.to_ascii_lowercase();
         if lower.ends_with(".npno") {
             let slot_b = self.piano_slot_b;
+            let ticket = self.next_piano_ticket(slot_b);
             match NpnoSound::from_npno_bytes(bytes) {
                 Ok(sound) => {
                     let _ = self.result_tx.send(LibraryLoadOutcome::Piano {
@@ -266,6 +296,8 @@ impl BackupLibraryState {
                         slot_b,
                         sound: Arc::new(sound),
                         from_program: false,
+                        ticket,
+                        from_preset: false,
                     });
                 }
                 Err(e) => {
