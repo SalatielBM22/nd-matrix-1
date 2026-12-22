@@ -180,3 +180,5 @@ cargo test -p nord-core --lib fx::
 ```
 
 **Update D152 (2026-11-17, [pump-dsp-source](pump-dsp-source.md)).** `DM(0xC0230)` is not the head of the SMP frame (frame A is `0xC0234`); the word sits in the FX strip filled by 2D receive DMA. No SMP image store and no ARM tempo word to any DSP was found in the paths run; the 32 beat span and the zero at the clock start stay ASSUMED.
+
+**Update D316 / D353 / D366 (2026-12-22 docs correction).** Superseded: the writer is a PNO core 1 accumulator ([pump-clock-writer](pump-clock-writer.md)), 32 beats per wrap (VERIFIED), starting at zero with the DSP and never reset; the word reaches the FX strip through PNO core 2 ([oq36-pno-fx-transfer](oq36-pno-fx-transfer.md)); the duck rate is checked in the oracle at five tempos ([pump-clock-oracle](pump-clock-oracle.md)).
