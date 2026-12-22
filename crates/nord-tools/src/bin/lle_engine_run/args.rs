@@ -57,6 +57,9 @@ pub struct Args {
     /// `--fx-routing firmware`: opt-in wiring from the images' DMA descriptors
     /// (`nord_lle::fw_route`, D482), default the assumed `default_routes`.
     pub fw_routing: bool,
+    /// `--sy-pitch-link`: the voice cores write the SY pitch table and the SY runs one interrupt
+    /// per pass (`nord_lle::fw_route::sy_pitch`); needs `--fx-routing firmware`. Default off.
+    pub sy_pitch_link: bool,
 }
 
 fn parse_event(kind: &str, v: &str) -> Result<(u64, LleEvent), String> {
@@ -166,6 +169,7 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
         input: InputMode::default(),
         fx: None,
         fw_routing: false,
+        sy_pitch_link: false,
     };
     let mut it = args.iter();
     while let Some(k) = it.next() {
@@ -192,6 +196,7 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
             "--delivery" => a.delivery = true,
             "--trace-smp-voice" => a.trace_smp_voice = true,
             "--boot-gpio-ready" => a.boot_gpio_ready = true,
+            "--sy-pitch-link" => a.sy_pitch_link = true,
             "--sy-service-feed" => a.sy_service_feed = true,
             "--boot-budget" => {
                 a.boot_budget = Some(val()?.parse().map_err(|e| format!("--boot-budget: {e}"))?)
@@ -233,6 +238,9 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
     }
     if a.no_arm && a.sample.is_set() {
         return Err("--sample needs the ARM (drop --no-arm)".into());
+    }
+    if a.sy_pitch_link && !a.fw_routing {
+        return Err("--sy-pitch-link needs --fx-routing firmware".into());
     }
     if a.no_arm && a.master_clock {
         return Err("--master-clock needs the ARM (drop --no-arm)".into());
@@ -284,6 +292,21 @@ mod tests {
         let on = parse(&v(&["--dir", "d", "--fx-routing", "firmware"])).unwrap();
         assert!(on.fw_routing);
         assert!(parse(&v(&["--dir", "d", "--fx-routing", "x"])).is_err());
+    }
+
+    #[test]
+    fn the_pitch_link_is_off_by_default_and_needs_the_firmware_routing() {
+        let v = |s: &[&str]| s.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        assert!(!parse(&v(&["--dir", "d"])).unwrap().sy_pitch_link);
+        assert!(parse(&v(&["--dir", "d", "--sy-pitch-link"])).is_err());
+        let on = parse(&v(&[
+            "--dir",
+            "d",
+            "--fx-routing",
+            "firmware",
+            "--sy-pitch-link",
+        ]));
+        assert!(on.unwrap().sy_pitch_link);
     }
 
     #[test]

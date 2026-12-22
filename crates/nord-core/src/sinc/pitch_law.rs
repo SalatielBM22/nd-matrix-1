@@ -124,12 +124,13 @@ pub fn zone_word(root_key: i32, rate_hz: f64) -> f32 {
     pitch_word(pitch_q16(root_key, 0, 0, 0, zone_tune_q8(rate_hz)))
 }
 
-/// SY step (read increment of Stage B) of ISR step 3 (`0x1C0679..0x1C06E6`): `ratio(e) * 0.05 /
-/// word`, where `ratio(e)` is the unpacked 16-bit table entry `DM(0x9354A + index)` and `word`
-/// the pair-block pitch word `DM(0x9219E + 8)`.
+/// SY step of ISR step 3 (`0x1C0679..0x1C06E6`) in source frames per **audio interrupt** (two
+/// output frames, `step_join`): `ratio(e) * 0.05 / word`, where `ratio(e)` is the unpacked 16-bit
+/// table entry `DM(0x9354A + voice)` and `word` the pair-block pitch word `DM(0x9219E + 8)`.
 ///
 /// VERIFIED: 8 `(e, word)` points on the SY oracle agree within 5e-5 relative (the DSP divides
-/// with `recips` plus Newton steps). OPEN: which message writes `e` (none in the note-on).
+/// with `recips` plus Newton steps). `e` is written by the SY's serial receive DMA from the voice
+/// cores (`docs/research/sy-pitch-sport3.md`).
 pub fn dsp_step(table_ratio: f64, word: f32) -> f64 {
     table_ratio * f64::from(UNITY_WORD) / f64::from(word)
 }

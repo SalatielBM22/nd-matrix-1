@@ -362,6 +362,9 @@ pub struct FirmwareOptions {
     /// `--b3-wheel-law on|off` (`None` = off): the firmware tonewheel leakage and Click Level curve
     /// on the `B3Wheels` drawbar weights (`organ/b3_wheel_law.rs`, D500; needs `NS4_WAVE_TABLES`).
     pub b3_wheel_law: Option<bool>,
+    /// `--b3-key-weights on|off` (`None` = off): the firmware per-key, per-footage taper of the
+    /// `B3Wheels` drawbar weights (`organ/b3_key_taper.rs`; needs `NS4_WAVE_TABLES`).
+    pub b3_key_weights: Option<bool>,
     /// `--vox-vibrato-program on|off` (`None` = off): a Vox layer takes its vibrato depth from the
     /// program's Vox vibrato type, not the B3 type (`engine/vox_vibrato.rs`, D1089).
     pub vox_vibrato_program: Option<bool>,
@@ -401,7 +404,8 @@ pub struct FirmwareOptions {
     /// VERIFIED by recall of every factory program). On by default since D165;
     /// `--legacy-piano-touch` and `--legacy-all` play the Medium curve for every `.npno` note.
     pub piano_touch: bool,
-    /// `--piano-slew-fw`: `PianoLayer::firmware_slew` (SMP voice-gain slew, opt-in; D22).
+    /// `--piano-slew-fw`: `PianoLayer::firmware_slew` (SMP voice-gain slew, opt-in; D22). The level
+    /// follows the unit of the sample scale in use (`piano/smp_unit.rs`).
     pub piano_slew: bool,
     /// `--firmware-piano-dyn-comp`: `PianoLayer::firmware_dyn_comp` (opt-in, D450; not part of
     /// `--firmware-all`, the evidence is the LLE only).
@@ -458,7 +462,8 @@ pub struct FirmwareOptions {
     /// the per-note gain of the firmware ROM tables, VERIFIED by the ARM run; opt-in, D22).
     pub piano_timbre_gain: bool,
     /// `--firmware-piano-chain`: `PianoLayer::receiver_chain_scale` (verified FX path 0.7464 per
-    /// `y / 8192`; opt-in, engine unit = DAC fraction ASSUMED).
+    /// `y / 8192` and unit SMP gain, hold gain applied; opt-in, engine unit = DAC fraction
+    /// ASSUMED).
     pub piano_chain_scale: bool,
     /// `--piano-smp-ring`: `PianoLayer::smp_ring_scale`, the SMP ring float scale (OQ20 measurement
     /// mode, see `render_opts_piano_ring`; opt-in).
@@ -541,6 +546,8 @@ pub struct FirmwareOptions {
     pub synth_stage3: bool,
     /// `--synth-knob-words`: `SynthLayer::knob_words` (cutoff through the firmware word, D490).
     pub synth_knob_words: bool,
+    /// `--synth-fm-unison`: `SynthLayer::fm_unison` (FM sounds play Unison).
+    pub synth_fm_unison: bool,
     /// `--synth-fixed-osc-ctrl`: `SynthLayer::osc_ctrl_fixed` (WAVE and PURE pulse ignore Osc Ctrl).
     pub synth_fixed_osc_ctrl: bool,
     /// `--synth-octave-limit`: `SynthLayer::octave_fw_limit` (Octave Shift stops at +/-2).
@@ -608,8 +615,9 @@ pub struct FirmwareOptions {
     /// firmware key rule (`sinc::key_rule`; VERIFIED run and key field, D40) instead of the
     /// ASSUMED ratio rule. On by default; `ratio` (and `--legacy-all`) selects the old rule.
     pub sample_kernel_key: bool,
-    /// `--sample-pitch fw|equal`: the `SAMPLES` oscillator step follows the ARM exponent tables
-    /// (`sinc::pitch_law`, VERIFIED law; root and sample-rate fields ASSUMED). Off by default.
+    /// `--sample-pitch fw|equal`: the `SAMPLES` oscillator step follows the firmware (the voice
+    /// cores' `FPACK` pitch entry and the ARM zone word, `sinc::step_join`; VERIFIED entry and
+    /// law, root and sample-rate fields ASSUMED). Off by default.
     pub sample_pitch_fw: bool,
     /// `--firmware-synth-velocity` / `--legacy-synth-velocity`: `SynthLayer::firmware_velocity` (amp
     /// and filter-envelope velocity laws of the ORG core 2 pass, VERIFIED against `sharc-org`; file
@@ -660,6 +668,7 @@ impl Default for FirmwareOptions {
             b3_tail: None,
             organ_key_click: None,
             b3_wheel_law: None,
+            b3_key_weights: None,
             vox_vibrato_program: None,
             vox_key_queue: None,
             farfisa_processor: None,
@@ -712,6 +721,7 @@ impl Default for FirmwareOptions {
             synth_res_smooth: true,
             synth_stage3: false,
             synth_knob_words: false,
+            synth_fm_unison: false,
             synth_fixed_osc_ctrl: false,
             synth_octave_limit: false,
             synth_arp_range_law: false,
@@ -761,6 +771,7 @@ impl FirmwareOptions {
             synth_res_smooth: false,
             synth_stage3: false,
             synth_knob_words: false,
+            synth_fm_unison: false,
             synth_fixed_osc_ctrl: false,
             synth_octave_limit: false,
             synth_arp_range_law: false,
@@ -813,6 +824,7 @@ impl FirmwareOptions {
             b3_tail: None,
             organ_key_click: None,
             b3_wheel_law: None,
+            b3_key_weights: None,
             vox_vibrato_program: None,
             vox_key_queue: None,
             farfisa_processor: None,
@@ -865,6 +877,7 @@ impl FirmwareOptions {
             synth_res_smooth: true,
             synth_stage3: false,
             synth_knob_words: false,
+            synth_fm_unison: false,
             synth_fixed_osc_ctrl: false,
             synth_octave_limit: false,
             synth_arp_range_law: false,
@@ -946,6 +959,12 @@ impl FirmwareOptions {
         }
         if let Some(v) = value("--vox-vibrato-program") {
             o.vox_vibrato_program = Some(parse_on_off("--vox-vibrato-program", v)?);
+        }
+        if let Some(v) = value("--b3-key-weights") {
+            o.b3_key_weights = Some(parse_on_off("--b3-key-weights", v)?);
+            if o.b3_key_weights == Some(true) && !crate::organ::b3_key_weights_status()? {
+                return Err("--b3-key-weights on needs NS4_WAVE_TABLES (an OS update file)".into());
+            }
         }
         if let Some(v) = value("--b3-wheel-law") {
             o.b3_wheel_law = Some(parse_on_off("--b3-wheel-law", v)?);
@@ -1106,6 +1125,7 @@ impl FirmwareOptions {
         }
         o.synth_stage3 |= has("--synth-stage3");
         o.synth_knob_words |= has("--synth-knob-words");
+        o.synth_fm_unison |= has("--synth-fm-unison");
         o.synth_fixed_osc_ctrl |= has("--synth-fixed-osc-ctrl");
         o.synth_octave_limit |= has("--synth-octave-limit");
         o.synth_arp_range_law |= has("--synth-arp-range-law");
@@ -1248,6 +1268,7 @@ impl FirmwareOptions {
         o.fx.delay_ping_pong |= has("--fx-delay-ping-pong");
         o.fx.delay_swing |= has("--fx-delay-swing");
         o.fx.to_rotary_no_drive |= has("--fx-to-rotary-bypass");
+        o.fx.clean_drive |= has("--fx-clean-drive");
         o.fx.eq_comp_rate |= has("--fx-eq-comp-rate");
         o.fx.chorus_ext40 |= has("--chorus-ext40");
         if let Some(v) = value("--amp-path") {
@@ -1390,6 +1411,7 @@ impl FirmwareOptions {
         apply_b3_tail(engine, self.b3_tail);
         crate::render_opts_organ_click::apply_organ_key_click(engine, self.organ_key_click);
         crate::render_opts_organ_click::apply_b3_wheel_law(engine, self.b3_wheel_law);
+        crate::render_opts_organ_click::apply_b3_key_weights(engine, self.b3_key_weights);
         crate::render_opts_organ_click::apply_vox_vibrato(engine, self.vox_vibrato_program);
         crate::render_opts_organ_click::apply_vox_key_queue(engine, self.vox_key_queue);
         apply_farfisa_processor(engine, self.farfisa_processor);
@@ -1538,6 +1560,10 @@ impl FirmwareOptions {
         crate::render_opts_organ_click::apply_b3_wheel_law(
             engine,
             Some(self.b3_wheel_law.unwrap_or(false)),
+        );
+        crate::render_opts_organ_click::apply_b3_key_weights(
+            engine,
+            Some(self.b3_key_weights.unwrap_or(false)),
         );
         crate::render_opts_organ_click::apply_vox_vibrato(
             engine,
@@ -1716,6 +1742,9 @@ impl FirmwareOptions {
         engine.synth_a.knob_words = self.synth_knob_words;
         engine.synth_b.knob_words = self.synth_knob_words;
         engine.synth_c.knob_words = self.synth_knob_words;
+        engine.synth_a.fm_unison = self.synth_fm_unison;
+        engine.synth_b.fm_unison = self.synth_fm_unison;
+        engine.synth_c.fm_unison = self.synth_fm_unison;
         engine.synth_a.osc_ctrl_fixed = self.synth_fixed_osc_ctrl;
         engine.synth_b.osc_ctrl_fixed = self.synth_fixed_osc_ctrl;
         engine.synth_c.osc_ctrl_fixed = self.synth_fixed_osc_ctrl;
@@ -1779,6 +1808,9 @@ impl FirmwareOptions {
         }
         if let Some(b) = self.b3_wheel_law {
             parts.push(format!("b3-wheel-law={}", if b { "on" } else { "off" }));
+        }
+        if let Some(b) = self.b3_key_weights {
+            parts.push(format!("b3-key-weights={}", if b { "on" } else { "off" }));
         }
         if let Some(b) = self.b3_tail {
             parts.push(format!("b3-tail={}", if b { "on" } else { "off" }));
@@ -1997,6 +2029,9 @@ impl FirmwareOptions {
         if self.synth_stage3 {
             parts.push("stage3".into());
         }
+        if self.synth_fm_unison {
+            parts.push("fm-unison".into());
+        }
         if self.synth_fixed_osc_ctrl {
             parts.push("fixed-osc-ctrl".into());
         }
@@ -2119,6 +2154,7 @@ impl FirmwareOptions {
             (self.fx.delay_ping_pong, "fx-delay-ping-pong"),
             (self.fx.delay_swing, "fx-delay-swing"),
             (self.fx.to_rotary_no_drive, "fx-to-rotary-bypass"),
+            (self.fx.clean_drive, "fx-clean-drive"),
             (self.fx.eq_comp_rate, "fx-eq-comp-rate"),
         ] {
             if on {

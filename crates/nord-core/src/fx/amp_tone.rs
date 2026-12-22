@@ -80,18 +80,24 @@ impl LayerFxChain {
         }
     }
 
-    /// The prepared EQ (`eq`) then compressor (`comp`) on one host frame. With `eq_comp_rate` and
+    /// The prepared EQ (`eq`), the `clean_drive` routine when active, then the compressor
+    /// (`comp`) on one host frame. With `eq_comp_rate` and
     /// the FX rate match on they run once per DSP frame behind `fw_rate_match_tone` (about 0.8 ms
     /// more latency at 48 kHz); otherwise once per host frame.
     pub(super) fn process_fw_tone(&mut self, x: [f32; 2], eq: bool, comp: bool) -> [f32; 2] {
-        if !eq && !comp {
+        let matched = self.firmware_fx.eq_comp_rate && self.fw_rate_match.is_some();
+        let target = self.prepare_clean_drive(!matched);
+        if !eq && !comp && target.is_none() {
             return x;
         }
-        let matched = self.firmware_fx.eq_comp_rate && self.fw_rate_match.is_some();
         let (eq_st, comp_st) = (&mut self.fw_eq, &mut self.fw_comp);
+        let drive_st = &mut self.fw_clean_drive;
         let mut stages = |mut f: [f32; 2]| {
             if let (true, Some(st)) = (eq, eq_st.as_mut()) {
                 f = st.process_frame(f);
+            }
+            if let (Some(t), Some(st)) = (target, drive_st.as_mut()) {
+                f = st.process_frame(t, f);
             }
             if let (true, Some(st)) = (comp, comp_st.as_mut()) {
                 f = st.process_frame(f);

@@ -24,6 +24,7 @@ mod arp_pool;
 pub mod arp_rate;
 mod dsp;
 pub mod filter_gain;
+mod fm_unison;
 mod fw_adr_chain;
 mod fw_adr_law;
 mod fw_coef_memo;
@@ -376,6 +377,8 @@ pub struct SynthLayer {
     /// per-voice weights of the firmware lane mix (`cos` / `sin` of pi/8, no `1 / sqrt(N)`), i.e.
     /// `unison_gain` is applied to a per-voice gain of `1.0` instead of `1 / sqrt(N)`.
     pub unison_fw_weights: bool,
+    /// FM sounds play Unison as detuned, panned copies (OQ80, opt-in, [`fm_unison`]).
+    pub fm_unison: bool,
     /// Opt-in (default off, `--synth-filter-gain`): the filter output is scaled by the oracle gain
     /// of its type ([`filter_gain::filter_gain`], D195).
     pub filter_type_gain: bool,
@@ -623,6 +626,7 @@ impl SynthLayer {
             filter_raw3: false,
             unison_gain: 1.0,
             unison_fw_weights: false,
+            fm_unison: false,
             filter_type_gain: false,
             fw_env_law: false,
             fw_lfo_law: false,
@@ -669,6 +673,7 @@ impl SynthLayer {
             filter_raw3: false,
             unison_gain: 1.0,
             unison_fw_weights: false,
+            fm_unison: false,
             filter_type_gain: false,
             fw_env_law: false,
             fw_lfo_law: true,

@@ -77,7 +77,17 @@ Host peak / RMS; `--keep-boot-ports --volume 127`, `--fx-reverb off` unless said
 
 "was" is the same run with a binary built from `main` at `52cb3c39`. The `--sample` runs use no `--fx-reverb` (the engine refuses the pair). Levels differ between the two routes and neither was compared with hardware.
 
-**Organ Pipe Mix has no organ layer on.** Both organ layers of the program are disabled; it is three synth layers in Sample mode. It was silent because no sample was bound and the SY frame had no receiver. The ORG cores are synth voice cores 2 and 3 (same voice code as PNO core 2, 16 voices each): with 44 held notes on the Mellotron program (6,000 ticks) the strip peaks were PNO core 2 0.307, ORG core 1 0.648, ORG core 2 0.624 (EMPIRICAL). The tonewheel B3, Vox and Farfisa audio comes from PNO core 2's strip. Which chip renders the Pipe organ models was not checked.
+**Organ Pipe Mix has no organ layer on.** Both organ layers of the program are disabled; it is three synth layers in Sample mode. It was silent because no sample was bound and the SY frame had no receiver. The ORG cores are synth voice cores 2 and 3 (same voice code as PNO core 2, 16 voices each): with 44 held notes on the Mellotron program (6,000 ticks) the strip peaks were PNO core 2 0.307, ORG core 1 0.648, ORG core 2 0.624 (EMPIRICAL). The tonewheel B3, Vox and Farfisa audio comes from PNO core 2's strip. The Pipe organ models do the same, from PNO core 1 (table below).
+
+Organ layer of three factory programs, with `section_enable_i` (global bits `284..286`) rewritten to organ only (`4`) or synth only (`1`) in a local copy (12,000 ticks, one note, `--fx-reverb off`; peaks; EMPIRICAL):
+
+| Program (model) | Organ only: PNO core 1 out | Organ only: PNO core 2 strip block into FX core 1 | Synth only: PNO core 1 out |
+|---|---|---|---|
+| Cathedral Pipes (Pipe2) | 0.0880 | 0.0876 | 0 |
+| Rehearsal Pipes (Pipe1) | 0.1683 | 0.1683 | 0 |
+| 90s Organ (Pipe1) | 0.0206 | 0.0206 | 0 |
+
+`org1` and `org2` delivered zero in the organ-only runs.
 
 **Where the PNO core 2 audio lands** (B3, 6,000 ticks, `--probe`):
 
@@ -132,7 +142,7 @@ Without images, `tests/default_digest.rs` pins the host samples of the default w
 
 A six note chord used SY words 0, 2, 4, 6, 8, 10 and PNO core 2 voice commands 0 to 5. With 44 held notes, PNO core 2 and ORG core 1 got 16 voice commands each and ORG core 2 got 12; SY word `0x50` first became non-zero with the 17th note and word `0xA0` with the 33rd. So voice `v` of core `c` is at frame word `80 c + 2 v` (EMPIRICAL, one program). Words 2 to 5 are voices 1 and 2, not synth layers B and C: the premise of [sample-sy-slots](sample-sy-slots.md) and of the `NS4_LLE_SY_LAYERS` ports does not hold.
 
-**Timing (ASSUMED).** The harness does not move `DM(0x93590)`, so one of the two SY frames of a bus tick reaches the ring, in both halves. In the Mellotron run the strongest spectral peaks of the two routes coincide (525, 788, 1052, 2367 Hz).
+**Timing (ASSUMED).** The harness does not move `DM(0x93590)`, so one of the two SY frames of a bus tick reaches the ring, in both halves. In the Mellotron run the strongest spectral peaks of the two routes coincide (525, 788, 1052, 2367 Hz). With `--sy-pitch-link` the SY runs one interrupt per pass and each interrupt renders two frames ([sy-pitch-sport3](sy-pitch-sport3.md)).
 
 ## 6. The SMP unit is split over both FX cores
 
@@ -202,4 +212,3 @@ So the reverb of D455 does receive gated audio. It does not receive the ungated 
 - A switch between two different stored programs, and which core later switches use (s7).
 - Frames per FX pass and the SY / SMP interrupt rate (OQ89).
 - Whether PNO core 1 runs the organ units' reverb in the harness (s8).
-- Which chip renders the Pipe organ models.
