@@ -382,6 +382,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 | [D2](#d2-high-level-dsp-emulation-over-low-level-sharc-instruction-emulation) | 2026-11-10 | High-Level DSP Emulation (HLE) over low-level SHARC instruction emulation | accepted |
 | [D1](#d1-rust-core-for-dsp-engines-and-cbin-parsers) | 2026-11-10 | Rust core (`nord-core`) for DSP engines and `CBIN` binary parsers | accepted |
 | [D331](#d331-piano-level-the-audits-85-db-is-the-replay-velocity-the-default-stays-slew-and-chain-stay-opt-in-guard-added) | 2026-12-18 | The audit's piano level conflict (default +8.5 dB, `--piano-slew-fw` -8.1 dB on Velvet) is the uniform-100 replay: at the played velocities the default is within 3.4 dB of six clips; no default flips (guard fails for chain and slew); `tools/piano_level_guard.py` | accepted |
+| [D501](#d501-no-simd-library-and-no-engine-block-processing-yet-a-measured-cabinet-prototype-is-bit-identical-at-13x-to-16x) | 2026-12-21 | Do not add `fearless_simd` or block processing yet: per-frame engine bookkeeping is under 2 % of instructions, and runtime dispatch on the cabinet FIR (the best candidate) is bit identical but worth about 2 % of `idle` | proposed (renumber on merge) |
 
 ---
 
@@ -4400,6 +4401,16 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Alternatives:** make it the default (rejected, D22 and the gap above); remove the native compressor (rejected); correct the +8 to +10 dB offset (rejected: slopes cannot see it and the LLE receiver scales are ASSUMED).
 - **Impact:** default renders unchanged (`render_hash` identical to `main`). One CLI flag.
 - **Decided by:** agent, within the task's opt-in rule.
+
+### D501. No SIMD library and no engine block processing yet; a measured cabinet prototype is bit identical at 1.3x to 1.6x
+
+- **Status:** proposed (renumber on merge).
+- **Decided by:** pending (owner).
+- **Context:** Issue #691 proposes block processing and runtime-dispatched SIMD through `fearless_simd`. Portable release binaries are SSE2 on x86-64.
+- **Decision:** Add neither for now. Keep removing repeated and bounds-checked work in the scalar paths.
+- **Why:** [simd-eval-691](research/simd-eval-691.md): the engine's per-frame bookkeeping is under 2 % of the instructions, so a block API alone has little to remove. The cabinet FIR runs 1.3x to 1.4x faster with AVX2 and 1.5x to 1.6x with explicit 8-lane `fearless_simd` vectors, bit identical, but it is only about 6 % of `idle`.
+- **Alternatives:** `fearless_simd` on the cabinet now (safe API, Apache-2.0 OR MIT, one new dependency); `#[target_feature(enable = "avx2")]` with runtime detection (no dependency, needs `unsafe`); block processing across the seven racks so each rack is a SIMD lane (keeps each summation order; large refactor, not prototyped).
+- **Impact:** none on code. [simd-eval-691](research/simd-eval-691.md).
 
 ### D482. The LLE engine can route the tone chips into the FX cores as the DMA descriptors say (opt-in)
 
