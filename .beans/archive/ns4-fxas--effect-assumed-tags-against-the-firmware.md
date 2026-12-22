@@ -18,7 +18,7 @@ The native core matches the firmware (ROADMAP, provenance).
 
 ## Acceptance Criteria
 
-- [x] Every effect tag outside Leslie, cabinet and master comp / EQ has a verdict
+- [x] Each constant listed in `fx-assumed-audit.md` has a verdict (Leslie, cabinet, master comp / EQ left out)
 - [x] Firmware answered audible values are opt-in, default unchanged and tested
 - [x] Stale comments corrected
 

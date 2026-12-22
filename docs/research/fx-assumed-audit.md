@@ -15,6 +15,9 @@ Many are on engine models that a loaded program no longer runs (`FirmwareFx::DEF
 | `mod2_spin.rs`, `reverb_variation.rs` "no firmware DSP is decoded" | Stale: loaded programs run `FwMod2`, and every reverb type runs a firmware routine. Comments fixed. Spin / Ensemble still play after a panel edit |
 | `modulation.rs` A-PAN / TREM shapes | Still reached under Master Clock sync and with no raw value; the firmware stage is free running only |
 | `modulation.rs` pedal CHOR and Bi-Phase variation values | Played after a panel edit and with `--legacy-mod2` |
+| `mod1_dynamic.rs` A-WAH envelope, sweep and gain; PUMP duck and pedal thresholds | Loaded programs run the VERIFIED firmware routines (`fw_awah`, `fw_pump`). These constants play after a panel edit or with the port off. They stay `ASSUMED` / `EMPIRICAL`. Stale header fixed |
+| PUMP 32 beat phase span (`fw_pump_clock.rs`, `SYNC_STEPS`) | Answered at the writer: one wrap per 32 beats ([pump-clock-writer](pump-clock-writer.md), D316). That the FX core reads this word stays `EMPIRICAL`. Stale tag fixed |
+| Remaining notes in the firmware port files (`fw_delay`, `fw_rvb_*`, `fw_pe40`, `fw_mod2`, `canon_rate` and the like) | Not retried |
 | Mod 1 LFO rate range (`mod1_rate.rs`) | Not settled: the calls per frame of the piano and organ units is open (OQ21) |
 | Delay feedback effects (`delay.rs`, `types.rs`) | Not settled: no activation path found (fx-delay-tempo s3) |
 | Sync time hand-off (`fw_delay_sync.rs`) | Not settled: the clock object does not notify the unit in the harness |

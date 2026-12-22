@@ -130,8 +130,8 @@ impl ClockWord {
 ///
 /// VERIFIED: harness run (`tools/fx_clients.py` unit 0, type 10, `kFx1ClkEnable` 1, `kFx1RateClkDiv`
 /// 0..=127, word `c[-28]`, `docs/research/data/fx-pump-sync-n.csv`): 128 of 128 values; without sync
-/// `c[-28]` is 1. ASSUMED: that the phase spans 32 beats, so `N` cycles per 32 beats = `N / 32`
-/// ducks per beat; it reproduces the one hardware clip (A:25 rate 73: `N` = 32, one beat, 2.11 Hz
+/// `c[-28]` is 1. The clock word wraps once per 32 beats (VERIFIED at the writer, see the module
+/// docs; EMPIRICAL that the FX core reads that word), so `N / 32` ducks per beat; it reproduces the one hardware clip (A:25 rate 73: `N` = 32, one beat, 2.11 Hz
 /// measured at 126 BPM, EMPIRICAL).
 const SYNC_STEPS: [(u32, f32); 15] = [
     (0, 2.0),
