@@ -103,8 +103,10 @@ mod fw_rvb_words;
 mod fw_rvb_wrap;
 mod fw_rvbm;
 mod fw_rvbm_colors;
+mod fw_rvbm_flat;
 mod fw_rvbm_ops;
 mod fw_rvbm_steps_core;
+#[cfg(test)]
 mod fw_rvbm_steps_wrap;
 mod fw_rvbm_words;
 pub(crate) mod fw_short_float;

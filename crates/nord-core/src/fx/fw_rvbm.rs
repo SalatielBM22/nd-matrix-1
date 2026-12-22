@@ -39,7 +39,7 @@ const BANKS: [u32; 2] = [0x9437A, 0x9437F];
 /// The firmware multi-tap reverb on the register number format `F`.
 #[derive(Clone, Debug)]
 pub struct ReverbMulti<F: Fp> {
-    core: Core<F>,
+    pub(super) core: Core<F>,
     rvb_type: usize,
     /// `kRvbColor`: 0 Normal, 1 Dark, 2 Bright (0 is the type's own block).
     color: usize,
@@ -224,7 +224,7 @@ impl<F: Fp> ReverbMulti<F> {
         }
         c.i[0] = IN;
         c.i[1] = words::CTX;
-        c.rvbm_wrapper();
+        c.rvbm_wrapper_flat();
         for (k, v) in frames.iter_mut().flatten().enumerate() {
             *v = f32::from_bits(c.rd(IN + k as u32));
         }
@@ -260,7 +260,6 @@ impl<F: Fp> ReverbMulti<F> {
 #[cfg(test)]
 mod tests {
     use super::super::fw_rvbm_steps_core::STATIC_STEPS_CORE;
-    use super::super::fw_rvbm_steps_wrap::STATIC_STEPS_WRAP;
     use super::*;
 
     #[test]
@@ -295,7 +294,7 @@ mod tests {
         let mut f = [[0.1, -0.1]; 4];
         r.process_block4(&mut f);
         let first = r.ticks();
-        let lines = STATIC_STEPS_CORE + STATIC_STEPS_WRAP;
+        let lines = STATIC_STEPS_CORE;
         assert!(
             first > lines,
             "the loop repeats its body: {first} against {lines} lines"

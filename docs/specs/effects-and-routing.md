@@ -188,6 +188,10 @@ Invariant: the output is the frame by frame render bit for bit for every block l
 
 With a worker pool (`NS4_FX_WORKERS`) the FX jobs run on several cores ([fx-worker-pool](fx-worker-pool.md)).
 
+### 2.12 Firmware multi-tap reverb executor (`fx/fw_rvbm_flat.rs`)
+
+The wrapper `0x120FDB` (three biquads, the core, three biquads, the mix) runs as a flat kernel that advances both channels together; the core `0x120D8A` is the generated port. Every stored word equals the generated wrapper, which is kept as the test reference. Registers and address registers that nothing reads are not written: the core takes only `R12`, `R14`, `I1` and `M9` from its caller. Measurements: [fx-chain-simd-691](../research/fx-chain-simd-691.md).
+
 ## 3. Master Bus: Global Compressor & Reconstruction Stage
 
 After summing all 7 active layers:

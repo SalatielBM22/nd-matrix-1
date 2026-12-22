@@ -28,6 +28,21 @@ pub trait Fp: Copy + Default + std::fmt::Debug {
     fn mul(self, o: Self) -> Self;
     /// `(a + b) / 2`, one rounding.
     fn avg(self, o: Self) -> Self;
+    /// [`Fp::add`] on two independent lanes.
+    #[inline(always)]
+    fn add2(a: [Self; 2], b: [Self; 2]) -> [Self; 2] {
+        [a[0].add(b[0]), a[1].add(b[1])]
+    }
+    /// [`Fp::sub`] on two independent lanes.
+    #[inline(always)]
+    fn sub2(a: [Self; 2], b: [Self; 2]) -> [Self; 2] {
+        [a[0].sub(b[0]), a[1].sub(b[1])]
+    }
+    /// [`Fp::mul`] on two independent lanes.
+    #[inline(always)]
+    fn mul2(a: [Self; 2], b: [Self; 2]) -> [Self; 2] {
+        [a[0].mul(b[0]), a[1].mul(b[1])]
+    }
 
     /// The register value as an `f64` (exact for both formats).
     fn to_f64(self) -> f64;
@@ -167,6 +182,15 @@ fn round_exact(x: f64) -> E40 {
     E40(f64::from_bits(r))
 }
 
+/// [`round_exact`] without branches: the same value for every input.
+#[inline(always)]
+fn round_lane(x: f64) -> E40 {
+    let bits = x.to_bits();
+    let r = (bits + ((1 << 20) - 1) + ((bits >> 21) & 1)) & !((1 << 21) - 1);
+    let keep = 0u64.wrapping_sub(u64::from(((r >> 52) & 0x7FF) >= (1023 - 126)));
+    E40(f64::from_bits(r & keep))
+}
+
 impl E40 {
     /// The value as an `f64` (exact).
     pub fn value(self) -> f64 {
@@ -224,6 +248,34 @@ impl Fp for E40 {
     fn avg(self, o: Self) -> Self {
         let s = self.add(o);
         E40(s.0 * 0.5)
+    }
+    #[inline(always)]
+    fn add2(a: [Self; 2], b: [Self; 2]) -> [Self; 2] {
+        // Both lanes within 20 binades (the first fast path of `add`, which also holds for two
+        // zeros): one exact sum and one rounding per lane.
+        let near = |x: E40, y: E40| {
+            let d = ((x.0.to_bits() >> 52) & 0x7FF).wrapping_sub((y.0.to_bits() >> 52) & 0x7FF);
+            d.wrapping_add(20) <= 40
+        };
+        if near(a[0], b[0]) & near(a[1], b[1]) {
+            [round_lane(a[0].0 + b[0].0), round_lane(a[1].0 + b[1].0)]
+        } else {
+            [a[0].add(b[0]), a[1].add(b[1])]
+        }
+    }
+    #[inline(always)]
+    fn sub2(a: [Self; 2], b: [Self; 2]) -> [Self; 2] {
+        Self::add2(a, [E40(-b[0].0), E40(-b[1].0)])
+    }
+    #[inline(always)]
+    fn mul2(a: [Self; 2], b: [Self; 2]) -> [Self; 2] {
+        let p = [a[0].0 * b[0].0, a[1].0 * b[1].0];
+        let tie = |x: f64| x.to_bits() & TIE_MASK == TIE;
+        if tie(p[0]) | tie(p[1]) {
+            [a[0].mul(b[0]), a[1].mul(b[1])]
+        } else {
+            [round_lane(p[0]), round_lane(p[1])]
+        }
     }
     fn to_f64(self) -> f64 {
         self.0
