@@ -196,6 +196,10 @@ impl Stage4App {
                 }
             }
         }
+        // never in a screenshot run: no network, no notice over the picture
+        if cli.screenshot_modern.is_none() {
+            modern.updater = Some(nord_gui::update::Updater::start(cc.egui_ctx.clone()));
+        }
         let state = Stage4PanelState::default();
         let prefs_at_start = nord_gui::modern_ui::persist::snapshot(&modern, None);
         let watcher = nord_gui::idle_repaint::watch(
@@ -447,6 +451,9 @@ impl eframe::App for Stage4App {
             &mut self.library,
             &mut self.os_update,
         );
+        if let Some(updater) = &mut self.modern.updater {
+            updater.show_notice(ctx);
+        }
 
         // Screenshot capture: F12 (whole window) or --screenshot / --screenshot-modern.
         if self.modern_shot_target.is_some() && !self.shot_requested && self.frame_count >= 6 {

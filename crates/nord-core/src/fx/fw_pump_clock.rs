@@ -52,7 +52,7 @@ const SPAN_BEATS: f32 = 32.0;
 /// per BPM. VERIFIED: 5 of 5 captured tempos exact
 /// (`docs/research/data/pump-clock-arm-words.csv`, test `the_arm_word_follows_the_law_at_five_tempos`).
 /// A bad tempo gives 0 (the word holds).
-pub(super) fn arm_increment(bpm: f64) -> u32 {
+pub fn arm_increment(bpm: f64) -> u32 {
     if !(bpm.is_finite() && bpm > 0.0) {
         return 0;
     }

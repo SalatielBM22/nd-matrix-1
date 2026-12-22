@@ -96,6 +96,18 @@ Per stage, Ghost Melody with `--sample`: `sy` out peak 0.592, `fx1` out 0.028 = 
 
 **What is open:** which test inside `0xC01EC690` rejects the layer. The next step is an ARM-side trace of that function (`--arm-count` on its inner calls, a conditional-branch census on the layer object) for Ghost Melody layer C against Hybrid Str Whl layer C; the interpreter harness `tools/arm_*.py` can set the layer fields one at a time. This is recorded as OQ83 (renumber on merge) and not claimed here. The two programs are the only ones of the 189 synth programs whose analog layer is silent in every variant, so the effect is 2 programs wide.
 
+### Correction, 2026-12-22 (OQ83)
+
+The ARM does send the missing key word, to the other DSP. **VERIFIED (run)**: `tools/arm_dsp_capture.py one` (keys 36, 60, 84), rows at `DM(0xC1DCC..0xC1DCD)`; bits 31..29 of the word are the layer slot.
+
+| Program | PNO core 2 | ORG (path 2, core 1) |
+|---|---|---|
+| Ghost Melody | slots 0, 1 (the sample layers) | slot 2 (the analog layer C), every key |
+| Memory Glitch | slot 0 | slot 1 (the analog layer B), every key |
+| Bell Pad, Space Bass (controls) | slots 0, 1 | none |
+
+A code hook on `0xC01EC690..0xC01ECF90` also showed one identical instruction path for every call of the four programs, so the handler rejects no layer. The table rows above that look only at PNO core 2 ("no third word", "First missing step") are therefore wrong: the silent part is that the LLE run does not play the ORG voice. What makes the ARM place a layer on ORG, and whether the ORG core renders it in the harness, were not checked.
+
 Reproduce:
 
 ```bash

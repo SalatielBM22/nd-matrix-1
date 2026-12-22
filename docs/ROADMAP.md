@@ -498,7 +498,7 @@ The ticks below mean the model exists and is tested. Which parts match the firmw
 - [x] Opt-in `smp` census config: 93 piano programs (`smp-key`, own `.npno`, SMP tap stand-in) and 28 sample-A programs (`sy-key`) compare, scenario chosen from the layers; Ghost Melody and Memory Glitch traced to a missing key word, cause open ([lle-smp-census](research/lle-smp-census.md), D395, `tools/lle_smp_census.py`, bean ns4-lsm1)
 - [x] Layer level and velocity slopes, LLE against native, 121 programs; opt-in `--firmware-piano-dyn-comp` (D450, [lle-layer-gain-slopes](research/lle-layer-gain-slopes.md)).
 - [x] Opt-in `NS4_LLE_MASTER_CLOCK` in `lle_golden` (D445, [lle-arp-census](research/lle-arp-census.md), `tools/lle_arp_census.py`): the 6 arpeggiator programs D390 left silent now sound
-- [ ] Golden-path arpeggiator tempo: the replayed boot log steps it at 120 BPM (OQ87)
+- [x] Golden-path arpeggiator tempo: opt-in `NS4_LLE_TEMPO_BPM` sends the program's tempo after the boot log (OQ87)
 - [x] Silent chain programs diagnosed ([D164](decisions/D164-silent-chain-programs-oq40-17-of-18-are-harness-artefacts-or.md), [silent-programs](research/silent-programs.md), OQ40): 5 organ programs are legitimate silences (zone or level 0), 10 synth programs lost their wavetable (Router now forwards the L2 stores), 2 more only needed a longer arp hold; native is not wrong and unchanged; open: Synth Engine (zigzag custom pattern) and the piano tap
 - [x] Chain census rerun, review fixes, Synth Engine key word and piano tap feasibility ([D170](decisions/D170-chain-census-rerun-12-synth-programs-voiced-5-organ-expected.md), [silent-programs](research/silent-programs.md) s6 and s7, [piano-chain-tap](research/piano-chain-tap.md)): 12 synth programs voice, 5 organ programs expected silent, Synth Engine open as an ARM bank bit (OQ40); piano tap blocked (OQ41, bean ns4-pnoc)
 - [x] Piano chain tap, steps 1 and 2 ([D185](decisions/D185-piano-chain-tap-a-bound-piano-sound-reaches-a-live-smp-chip.md), [piano-chain-tap-smp](research/piano-chain-tap-smp.md)): piano sound bind in the live driver, `sharc-live --smp` chip; a key reaches the SMP (70 to 117 messages, 4 programs), tap silent until the page refill
@@ -558,6 +558,7 @@ The ticks below mean the model exists and is tested. Which parts match the firmw
 - [x] AppImage runtime license notices and LGPL corresponding source (`ns4-sgro`, D242)
 - [ ] AppImage catalog compatibility: Ubuntu 22.04 build, bundled xkbcommon, catalog file name (`ns4-nyqj`, D248; needs a release, then `/retest` on appimage.github.io PR 12432)
 - [x] Offline library manager `nord-manager` (open `.ns4b` / `.ns4pbundle`, organize, save, export; `ns4-ndmg`, [spec](specs/library-manager.md)) and bundles open in the GUI (`ns4-bndl`)
+- [x] Desktop app updater: daily release check, SHA256-verified download, Windows / macOS / AppImage install (`ns4-xodh`, [spec](specs/app-updater.md))
 - [ ] Restore a manager-written backup on the keyboard and confirm the ASSUMED tags (`ns4-ktpw`); sound folder, memory meters, duplicates (`ns4-3l0e`)
 - [x] Rename `nord-plugin-standalone` to `nd-matrix-1-standalone` and fail releases that ship any `nord-` name (`ns4-b9rn`)
 - [x] Remove in-GUI sponsorship button to keep strictly non-commercial posture (`ns4-s3pn`; README badge and `.github/FUNDING.yml` removed too)
