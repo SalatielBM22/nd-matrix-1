@@ -8,9 +8,13 @@ fn args(v: &[&str]) -> Vec<String> {
     v.iter().map(|s| s.to_string()).collect()
 }
 
+fn from_args_no_env(a: &[String]) -> Result<FirmwareOptions, String> {
+    FirmwareOptions::from_args_with_env(a, None)
+}
+
 #[test]
 fn fx_ports_flag_selects_exactly_the_listed_ports() {
-    let o = FirmwareOptions::from_args(&args(&["--firmware-fx-ports", "reverb"])).unwrap();
+    let o = from_args_no_env(&args(&["--firmware-fx-ports", "reverb"])).unwrap();
     assert_eq!(
         o.fx.ports_on().len(),
         8,
@@ -19,9 +23,7 @@ fn fx_ports_flag_selects_exactly_the_listed_ports() {
     let s = o.summary();
     assert_eq!(s, "defaults", "the reverb ports are defaults since D410");
     // `--legacy-reverb` wins over a port list (D410), the PARITY ports are not options (D173).
-    let o =
-        FirmwareOptions::from_args(&args(&["--legacy-reverb", "--firmware-fx-ports", "reverb"]))
-            .unwrap();
+    let o = from_args_no_env(&args(&["--legacy-reverb", "--firmware-fx-ports", "reverb"])).unwrap();
     assert_eq!(o.fx.ports_on().len(), 6, "PARITY, the opt-out wins");
     let s = o.summary();
     assert!(s.contains("legacy-reverb"), "{s}");
@@ -31,15 +33,15 @@ fn fx_ports_flag_selects_exactly_the_listed_ports() {
         "the PARITY ports are defaults, not options (D173): {s}"
     );
     // `--legacy-fx-ports` wins over a port list, like `--legacy-mod2`.
-    let l = FirmwareOptions::from_args(&args(&[
+    let l = from_args_no_env(&args(&[
         "--firmware-fx-ports",
         "mod1,eq,compressor",
         "--legacy-fx-ports",
     ]))
     .unwrap();
     assert_eq!(l.fx.ports_on(), ["mod2"]);
-    assert!(FirmwareOptions::from_args(&args(&["--firmware-fx-ports", "x"])).is_err());
-    let all = FirmwareOptions::from_args(&args(&["--firmware-fx"])).unwrap();
+    assert!(from_args_no_env(&args(&["--firmware-fx-ports", "x"])).is_err());
+    let all = from_args_no_env(&args(&["--firmware-fx"])).unwrap();
     assert_eq!(all.fx, FirmwareFx::ALL);
     assert_eq!(
         all.summary(),
@@ -328,11 +330,8 @@ fn legacy_all_and_the_opt_out_flags_restore_every_default_flip() {
     assert!(d.fx.mod2 && d.arp_firmware && d.firmware_morph);
     let l = FirmwareOptions::legacy_all();
     assert!(!l.fx.mod2 && !l.arp_firmware && !l.firmware_morph);
-    assert_eq!(
-        FirmwareOptions::from_args(&args(&["--legacy-all"])).unwrap(),
-        l
-    );
-    let s = FirmwareOptions::from_args(&args(&["--legacy-mod2", "--legacy-arp", "--legacy-morph"]))
+    assert_eq!(from_args_no_env(&args(&["--legacy-all"])).unwrap(), l);
+    let s = from_args_no_env(&args(&["--legacy-mod2", "--legacy-arp", "--legacy-morph"]))
         .unwrap()
         .summary();
     for flag in ["legacy-mod2", "legacy-arp", "legacy-morph"] {
