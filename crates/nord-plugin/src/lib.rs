@@ -279,7 +279,7 @@ impl Plugin for NdMatrix1Plugin {
     }
 
     /// Clears voices and tails (host reset, playhead reposition). May run on the audio thread, so
-    /// once activated it neither allocates nor frees (D442).
+    /// once activated it neither allocates nor frees with the default firmware options (D442).
     fn reset(&mut self) {
         if !self.activated {
             // Not on an audio thread yet.
