@@ -4,6 +4,7 @@
 //! IDs are additive: `synthx_<name>_1..3` for Synth A, B and C. The original
 //! shared `synth_*` ids stay as they are (D16).
 
+use crate::program_hold::Gate;
 use nih_plug::prelude::*;
 use nord_core::engine::Stage4Engine;
 use nord_core::synth_types::NotePriority;
@@ -94,26 +95,34 @@ impl Default for SynthLayerBank {
 impl SynthLayerBank {
     /// Copy every value into the engine (no allocation; audio-thread safe).
     pub fn sync_to_engine(&self, engine: &mut Stage4Engine) {
+        self.sync_gated(engine, Gate::OPEN);
+    }
+
+    /// [`Self::sync_to_engine`] writing only what `g` lets the host drive.
+    pub(crate) fn sync_gated(&self, engine: &mut Stage4Engine, g: Gate) {
         let targets = [
             &mut engine.synth_a,
             &mut engine.synth_b,
             &mut engine.synth_c,
         ];
         for (p, t) in self.layers.iter().zip(targets) {
-            t.unison = p.unison.value() as u8;
-            let voice = p.voice.value();
-            t.mono = voice >= 1;
-            t.legato = voice == 2;
-            t.note_priority = match p.priority.value() {
-                1 => NotePriority::Lo,
-                2 => NotePriority::Hi,
-                _ => NotePriority::Off,
-            };
-            t.glide_sec = p.glide.value();
-            t.kb_track = p.kb_track.value() as u8;
-            t.filter_env_amount = p.filter_env_amount.value();
-            t.osc_env_amount = p.osc_env_amount.value();
-            t.osc_env_to_pitch = p.osc_env_to_pitch.value();
+            g.with(&p.unison, |v| t.unison = v as u8);
+            g.with(&p.voice, |v| {
+                t.mono = v >= 1;
+                t.legato = v == 2;
+            });
+            g.with(&p.priority, |v| {
+                t.note_priority = match v {
+                    1 => NotePriority::Lo,
+                    2 => NotePriority::Hi,
+                    _ => NotePriority::Off,
+                };
+            });
+            g.with(&p.glide, |v| t.glide_sec = v);
+            g.with(&p.kb_track, |v| t.kb_track = v as u8);
+            g.with(&p.filter_env_amount, |v| t.filter_env_amount = v);
+            g.with(&p.osc_env_amount, |v| t.osc_env_amount = v);
+            g.with(&p.osc_env_to_pitch, |v| t.osc_env_to_pitch = v);
         }
     }
 }

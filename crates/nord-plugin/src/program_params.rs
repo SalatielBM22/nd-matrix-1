@@ -3,6 +3,7 @@
 //! IDs are additive: `prog_transpose` (-6..6 semitones) and `prog_level_db` (Program Levels
 //! offset). Defaults equal the engine defaults, so an untouched host leaves sounds unchanged.
 
+use crate::program_hold::Gate;
 use nih_plug::prelude::*;
 use nord_core::engine::{Stage4Engine, PROGRAM_LEVEL_DB_RANGE, TRANSPOSE_RANGE};
 
@@ -40,8 +41,13 @@ impl Default for ProgramParams {
 impl ProgramParams {
     /// Copy every value into the engine (no allocation; audio-thread safe).
     pub fn sync_to_engine(&self, engine: &mut Stage4Engine) {
-        engine.set_transpose(self.transpose.value() as i8);
-        engine.set_program_level_db(self.level_db.value());
+        self.sync_gated(engine, Gate::OPEN);
+    }
+
+    /// [`Self::sync_to_engine`] writing only what `g` lets the host drive.
+    pub(crate) fn sync_gated(&self, engine: &mut Stage4Engine, g: Gate) {
+        g.with(&self.transpose, |v| engine.set_transpose(v as i8));
+        g.with(&self.level_db, |v| engine.set_program_level_db(v));
     }
 }
 

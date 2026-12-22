@@ -6,6 +6,7 @@
 //! `organz_drawbar_live_N` is on; `organz_sync_N` is a momentary SYNC trigger (Shift+Preset): while
 //! it is on, the physical positions are copied into the stored preset on every sync.
 
+use crate::program_hold::Gate;
 use nih_plug::prelude::*;
 use nord_core::engine::Stage4Engine;
 
@@ -72,6 +73,23 @@ impl Default for OrganLiveLayerParams {
 }
 
 impl OrganLiveLayerParams {
+    /// The host drives one of the live drawbars.
+    fn live_moved(&self, g: Gate) -> bool {
+        [
+            &self.live1,
+            &self.live2,
+            &self.live3,
+            &self.live4,
+            &self.live5,
+            &self.live6,
+            &self.live7,
+            &self.live8,
+            &self.live9,
+        ]
+        .into_iter()
+        .any(|p| g.open(p))
+    }
+
     fn live_positions(&self) -> [u8; 9] {
         [
             &self.live1,
@@ -111,16 +129,23 @@ impl OrganLiveBank {
     /// Copy every value into the engine (no allocation; audio-thread safe). SYNC copies the
     /// physical positions into the preset after they were written.
     pub fn sync_to_engine(&self, engine: &mut Stage4Engine) {
+        self.sync_gated(engine, Gate::OPEN);
+    }
+
+    /// [`Self::sync_to_engine`] writing only what `g` lets the host drive.
+    pub(crate) fn sync_gated(&self, engine: &mut Stage4Engine, g: Gate) {
         let targets = [&mut engine.organ_a, &mut engine.organ_b];
         for (p, t) in self.layers.iter().zip(targets) {
-            t.percussion_poly = p.poly_perc.value();
-            t.drawbar_live = p.drawbar_live.value();
-            t.live_drawbars = p.live_positions();
-            if p.sync.value() {
+            g.with(&p.poly_perc, |v| t.percussion_poly = v);
+            g.with(&p.drawbar_live, |v| t.drawbar_live = v);
+            if p.live_moved(g) {
+                t.live_drawbars = p.live_positions();
+            }
+            if p.sync.value() && (g.open(&p.sync) || p.live_moved(g)) {
                 t.sync_preset_to_live();
             }
         }
-        engine.organ_shared_vibrato = self.shared_vibrato.value();
+        g.with(&self.shared_vibrato, |v| engine.organ_shared_vibrato = v);
     }
 }
 

@@ -15,6 +15,7 @@ mod archive;
 mod follow;
 mod handled;
 mod log;
+mod restored;
 #[cfg(test)]
 pub(crate) mod support;
 mod worker;
@@ -41,6 +42,9 @@ pub(crate) const QUEUE_WAIT: Duration = Duration::from_secs(30);
 /// How long the first load waits for the OS update tables to finish installing. ASSUMED:
 /// above the parse time of the OS update file on a desktop (about 1 s).
 pub(crate) const WAVE_TABLES_WAIT: Duration = Duration::from_secs(5);
+/// Request value for "the sample banks of the restored project's sound" (TD-21), outside the
+/// `library_program` range.
+pub(crate) const RESTORE_BANKS: i32 = -2;
 /// Where an instance finds its library: the user's saved one (the plugin in a host), or a given
 /// path or none (tests and tools that host the plugin without wanting a multi-second load).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

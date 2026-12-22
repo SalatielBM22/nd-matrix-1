@@ -7,6 +7,7 @@
 
 use std::sync::atomic::{AtomicU32, Ordering};
 
+use crate::program_hold::Gate;
 use nih_plug::prelude::*;
 use nord_core::engine::{
     foot_switch_b_func, AuxVelocityCurve, ControlFunc, FootSwitchFunc, RightPedal, RotorFunc,
@@ -172,47 +173,63 @@ impl Default for AuxKbParams {
 impl PedalBank {
     /// Copy every value into the engine (no allocation; audio-thread safe).
     pub fn sync_to_engine(&self, engine: &mut Stage4Engine) {
+        self.sync_gated(engine, Gate::OPEN);
+    }
+
+    /// [`Self::sync_to_engine`] writing only what `g` lets the host drive.
+    pub(crate) fn sync_gated(&self, engine: &mut Stage4Engine, g: Gate) {
         let p = &mut engine.pedals;
-        p.swell_func = match self.swell_func.value() {
-            1 => SwellFunc::Volume,
-            2 => SwellFunc::WheelMorph,
-            _ => SwellFunc::Swell,
-        };
-        p.control_func = match self.ctrl_func.value() {
-            1 => ControlFunc::CtrlSwell,
-            _ => ControlFunc::Control,
-        };
-        p.right_pedal = match self.right.value() {
-            1 => RightPedal::SusRotorHold,
-            2 => RightPedal::SusRotorToggle,
-            _ => RightPedal::Sustain,
-        };
-        p.rotor_func = if self.rotor_func.value() == 1 {
-            RotorFunc::Hold
-        } else {
-            RotorFunc::Toggle
-        };
-        p.foot_switch = match self.foot_func.value() {
-            1 => FootSwitchFunc::LayerSceneHold,
-            2 => FootSwitchFunc::LayerSceneToggle,
-            3 => FootSwitchFunc::RotorHold,
-            4 => FootSwitchFunc::RotorToggle,
-            // Off: the extension picks Pump .. Program Down (menu choices 3..7, same table as SW B).
-            _ => match self.foot_func_ext.value() {
-                e @ 1..=5 => FootSwitchFunc::Triple(foot_switch_b_func(e as usize + 2)),
-                _ => FootSwitchFunc::Off,
-            },
-        };
-        p.swell_gain = self.swell_gain.value();
-        p.control_gain = self.ctrl_gain.value();
-        for (i, l) in self.layers.iter().enumerate() {
-            p.sustped[i] = l.sustped.value();
-            p.pstick[i] = l.pstick.value();
-            p.pstick_range[i] = match l.range_inv.value() {
-                1 => -12,
-                2 => -24,
-                _ => l.range.value() as i8,
+        g.with(&self.swell_func, |v| {
+            p.swell_func = match v {
+                1 => SwellFunc::Volume,
+                2 => SwellFunc::WheelMorph,
+                _ => SwellFunc::Swell,
             };
+        });
+        g.with(&self.ctrl_func, |v| {
+            p.control_func = match v {
+                1 => ControlFunc::CtrlSwell,
+                _ => ControlFunc::Control,
+            };
+        });
+        g.with(&self.right, |v| {
+            p.right_pedal = match v {
+                1 => RightPedal::SusRotorHold,
+                2 => RightPedal::SusRotorToggle,
+                _ => RightPedal::Sustain,
+            };
+        });
+        g.with(&self.rotor_func, |v| {
+            p.rotor_func = if v == 1 {
+                RotorFunc::Hold
+            } else {
+                RotorFunc::Toggle
+            };
+        });
+        if g.open(&self.foot_func) || g.open(&self.foot_func_ext) {
+            p.foot_switch = match self.foot_func.value() {
+                1 => FootSwitchFunc::LayerSceneHold,
+                2 => FootSwitchFunc::LayerSceneToggle,
+                3 => FootSwitchFunc::RotorHold,
+                4 => FootSwitchFunc::RotorToggle,
+                _ => match self.foot_func_ext.value() {
+                    e @ 1..=5 => FootSwitchFunc::Triple(foot_switch_b_func(e as usize + 2)),
+                    _ => FootSwitchFunc::Off,
+                },
+            };
+        }
+        g.with(&self.swell_gain, |v| p.swell_gain = v);
+        g.with(&self.ctrl_gain, |v| p.control_gain = v);
+        for (i, l) in self.layers.iter().enumerate() {
+            g.with(&l.sustped, |v| p.sustped[i] = v);
+            g.with(&l.pstick, |v| p.pstick[i] = v);
+            if g.open(&l.range) || g.open(&l.range_inv) {
+                p.pstick_range[i] = match l.range_inv.value() {
+                    1 => -12,
+                    2 => -24,
+                    _ => l.range.value() as i8,
+                };
+            }
         }
         let swell = self.swell.value();
         if self.last_swell.swap(swell.to_bits(), Ordering::Relaxed) != swell.to_bits() {
