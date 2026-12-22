@@ -1,4 +1,4 @@
-//! D-PRNUM: switching the OS-update-file organ options on a reserved engine (the audio thread)
+//! D1200: switching the OS-update-file organ options on a reserved engine (the audio thread)
 //! makes no allocator call. With `NS4_WAVE_TABLES` unset there is nothing to build and the switch
 //! must still be free; set it to an update file to check the stages themselves. Its own test binary
 //! with a counting `#[global_allocator]`, armed per thread.

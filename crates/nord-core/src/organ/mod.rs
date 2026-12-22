@@ -307,7 +307,7 @@ pub struct OrganLayer {
 
 impl OrganLayer {
     /// Hands what the engine owns from `old`, the layer this one replaces: the firmware Leslie
-    /// (processor and its option values, D483) and the firmware organ parts (D-PRNUM). Both belong
+    /// (processor and its option values, D483) and the firmware organ parts (D1200). Both belong
     /// to the engine's run options, not to the program, so every path that replaces an organ layer
     /// calls this.
     pub(crate) fn swap_engine_owned(&mut self, other: &mut OrganLayer) {

@@ -1574,7 +1574,7 @@ impl FirmwareOptions {
         let bass = self.b3_bass_processor == Some(true);
         // without an OS update file the stage is not built and nothing replaces the tail (D128)
         let b3 = self.b3_processor == Some(true);
-        // a reserved engine answers from what it holds (audio thread, D-PRNUM)
+        // a reserved engine answers from what it holds (audio thread, D1200)
         let stage = (bass || b3) && engine.organ_a.b3_stage_image_available();
         apply_b3_tail(engine, Some(!stage && self.b3_tail.unwrap_or(true)));
         crate::render_opts_organ_click::apply_organ_key_click(

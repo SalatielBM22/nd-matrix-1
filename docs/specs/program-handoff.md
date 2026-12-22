@@ -27,7 +27,7 @@ AudioHandle::send_command(cmd)
 | Snapshot (STORE, Live auto-store) | answered immediately from the shadow; no audio round trip |
 | Headless handles | `AudioHandle::new()` has no control link and forwards everything unchanged (tests); `AudioHandle::standalone()` is what `start_audio_and_midi` uses |
 
-## Firmware options on the audio thread (D-PRNUM)
+## Firmware options on the audio thread (D1200)
 
 `FirmwareOptions::apply_exact` runs in the callback (`SetFirmwareOptions`, the plugin's `LoadJob::Firmware`, the restore on `reset()`). On a reserved engine (`Stage4Engine::reserve_audio_stages`) a switch moves prebuilt parts; it does not read the OS update file, the environment or the image cache.
 

@@ -1,5 +1,5 @@
 //! Firmware derived organ parts, built where the engine is built, so that switching their option on
-//! between audio blocks neither reads the OS update file nor allocates (D-PRNUM).
+//! between audio blocks neither reads the OS update file nor allocates (D1200).
 //!
 //! Parts: the B3 wheel law, key taper and percussion weight tables, and the Farfisa, B3 Bass and B3
 //! processor stages. `Stage4Engine::reserve_audio_stages` fills them. A layer that was never

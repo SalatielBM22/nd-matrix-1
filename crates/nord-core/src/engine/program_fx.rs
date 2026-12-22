@@ -21,7 +21,7 @@ impl Stage4Engine {
     /// on the audio thread only re-initialises them in place (TD-18, D480,
     /// `LayerFxChain::reserve_firmware_stages`), and the opt-in firmware Leslie of both organ
     /// layers (D483), and the organ tables and stages of the OS update file, if one is named
-    /// (D-PRNUM). Call it where the engine is built for the audio thread. Rendering is unchanged.
+    /// (D1200). Call it where the engine is built for the audio thread. Rendering is unchanged.
     pub fn reserve_audio_stages(&mut self) {
         for fx in self.fx_chains.iter_mut() {
             fx.reserve_firmware_stages();
