@@ -53,13 +53,15 @@
 ///   VERIFIED; the joint mid words, the interpolation between captured indices and the
 ///   organ unit's routine layout are ASSUMED; the recurrence runs at the engine rate (the
 ///   firmware's is 43,402 Hz, so frequencies are 1.106 times higher at 48 kHz). **Latency 2
-///   frames** on that layer. The compressor (`compressor`) needs no extra switch for
-///   `kCmpResponse`: the firmware ignores it, and so does this path.
+///   frames** on that layer. `kCmpResponse` reaches the compressor only with
+///   `compressor_response` (D362).
+/// * `delay_fb_filter`, `delay_ping_pong` (opt-in, D485 and D486): the `kDlyFbkFilt` all-pass pair
+///   and the `kDlyFbkPingPong` send matrix (`docs/research/fx-delay-feedback-words.md`). Words
+///   VERIFIED against the ARM, kernels against the `sharc-fx` oracle.
 ///
 /// Not switchable yet, because the audio path needs words or tables that are not decoded: the
-/// tone stack (`FwToneStack2`, base words of the Amp type switch), the all-pass (`FwAllpass`, Fx1 type to engine `Mod1Type` map) and the
-/// delay line itself (`FwDelay` / the ring variant `0x120AB5`: ring length and routing words).
-/// Their parameter fills exist as `fw_params::set_*`.
+/// delay line itself (`FwDelay` / the ring variant `0x120AB5`: ring length, waveshaper and damping
+/// words), the 4-frame tone stack `FwToneStack4` (organ words) and the delay feedback effects.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FirmwareFx {
     /// Delay mix law of `kDlyMix`.
@@ -136,6 +138,14 @@ pub struct FirmwareFx {
     /// oracle -90 dB (f32) to the value in `docs/research/fx-chor5-ext40.md`. Only read with
     /// `mod2`. Not in `FX_PORT_NAMES`, not in `ALL`, off by default.
     pub chorus_ext40: bool,
+    /// Opt-in (D485): the delay line input runs the firmware high-pass / low-pass all-pass pair of
+    /// `kDlyFbkFilt` (`fw_delay_fb`), in place of the engine's feedback filter. It runs for `Off`
+    /// too (5 Hz and 7.5 kHz). Not in `FX_PORT_NAMES`, not in `ALL`.
+    pub delay_fb_filter: bool,
+    /// Opt-in (D486): a `kDlyFbkPingPong` delay uses the firmware send matrix (input to the left
+    /// line, left to right at unity, right to left at the feedback). Not in `FX_PORT_NAMES`, not
+    /// in `ALL`.
+    pub delay_ping_pong: bool,
 }
 
 impl Default for FirmwareFx {
@@ -188,6 +198,8 @@ impl FirmwareFx {
         pump_clock_law: false,
         compressor_response: false,
         chorus_ext40: false,
+        delay_fb_filter: false,
+        delay_ping_pong: false,
     };
 
     /// Every firmware port except the two reverb ports: delay laws and time, compressor, Mod 1,
@@ -224,6 +236,8 @@ impl FirmwareFx {
         pump_clock_law: false,
         compressor_response: false,
         chorus_ext40: false,
+        delay_fb_filter: false,
+        delay_ping_pong: false,
     };
 }
 

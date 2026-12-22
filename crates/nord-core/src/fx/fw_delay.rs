@@ -12,6 +12,7 @@
 //! target; the firmware's two pass pointers (`DM(0xC03D4)`, `DM(0xC03D5)`) become the base indices
 //! in [`DelayIo`].
 
+use super::fw_delay_fb::{cascade, SendMatrix};
 use super::fw_short_float::{fpack, lanes};
 use super::fw_words::{clip, fix_by, smooth, Words};
 
@@ -209,18 +210,12 @@ impl FwDelay {
         // two cascaded first-order all-passes over the previous sends
         let mut fed = [[0.0f32; 2]; 2];
         for ch in 0..2 {
-            let (mut s1, mut s2) = (cf(-5 + ch as i32), cf(-3 + ch as i32));
+            let mut state = [cf(-5 + ch as i32), cf(-3 + ch as i32)];
             for (n, slot) in fed[ch].iter_mut().enumerate() {
-                let v = (1.0 + a1) / 2.0 * old[2 * n + ch];
-                let y1 = s1 + v;
-                s1 = y1 * a1 - v;
-                let u = (1.0 + a2) / 2.0 * y1;
-                let y2 = s2 + u;
-                s2 = u - y2 * a2;
-                *slot = y2;
+                *slot = cascade(a1, a2, &mut state, old[2 * n + ch]);
             }
-            w.set(-5 + ch as i32, s1);
-            w.set(-3 + ch as i32, s2);
+            w.set(-5 + ch as i32, state[0]);
+            w.set(-3 + ch as i32, state[1]);
             let meter = (cf(9 + ch as i32) * cf(ctx::METER_DECAY)).max(fed[ch][0].abs());
             w.set(9 + ch as i32, meter.max(fed[ch][1].abs()));
         }
@@ -258,10 +253,18 @@ impl FwDelay {
         }
         // sends for the next call and their peak holds
         let prev = [cf(0x1D), cf(0x1E), cf(0x1F), cf(0x20)];
+        let matrix = SendMatrix {
+            g_in,
+            ll,
+            rr,
+            xl,
+            xr,
+            rl,
+            lr,
+        };
         for n in 0..2 {
-            let (l, r, pl, pr) = (x[2 * n], x[2 * n + 1], prev[2 * n], prev[2 * n + 1]);
-            io.sends[2 * n] = l * g_in + (r + l) * xl + (pl * ll + pr * rl);
-            io.sends[2 * n + 1] = r * g_in + (l + r) * xr + (pr * rr + pl * lr);
+            let [sl, sr] = matrix.sends([x[2 * n], x[2 * n + 1]], [prev[2 * n], prev[2 * n + 1]]);
+            (io.sends[2 * n], io.sends[2 * n + 1]) = (sl, sr);
         }
         for ch in 0..2 {
             let meter = (cf(7 + ch as i32) * cf(ctx::METER_DECAY)).max(io.sends[ch].abs());

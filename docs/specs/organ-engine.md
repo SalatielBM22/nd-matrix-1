@@ -392,6 +392,10 @@ Research: [organ-percussion-path](../research/organ-percussion-path.md), D284. W
 - **Switch (D345):** `--organ-key-click on|off` (`render_opts_organ_click.rs`, default unchanged = on) switches the click of both organ layers for A/B work. Status ASSUMED (TD-04): against the LLE organ lane (the firmware chip before the FX chip) the click is 16.9 to 21.8 dB of a 32 to 41 dB gap in 2 to 8 kHz, against the hardware B3 clip the render without it is darker above 1.5 kHz ([organ-hf-gap](../research/organ-hf-gap.md)).
 - **Tonewheel Crosstalk:** Adjacent pickup coils bleed at $-42\text{ dB}$ (`vintage_level` scalable), adding subtle warm sub-harmonics.
 
+### 3.5 Swell pedal (D495, opt-in)
+
+With `--firmware-swell-law` the organ gain is the ARM word `520 v^2 / 2^23`; B3 layers add the bleed of processor `0x121E2B` ([arm-control-laws](../research/arm-control-laws.md) s2, s4). Default: linear with a B3 floor of 0.1 (`ASSUMED`, [midi-and-control](midi-and-control.md) s2a).
+
 ---
 
 ## 4. Model 122 Vintage Rotary Speaker Simulation

@@ -102,6 +102,9 @@ struct Stage4App {
     firmware: FirmwarePanelState,
     os_update: nord_gui::os_update_panel::OsUpdatePanel,
     modern: nord_gui::modern_ui::ModernUiState,
+    /// Wakes the UI when MIDI keys, the output level or MIDI input change (D462). `None` only if
+    /// the thread could not start; the app then keeps the fixed frame timer.
+    watcher: Option<nord_gui::idle_repaint::Watcher>,
 }
 
 /// The backups the app opens at start: the `--backup` files win (several merge, D239), else the
@@ -192,6 +195,14 @@ impl Stage4App {
             }
         }
         let state = Stage4PanelState::default();
+        let watcher = nord_gui::idle_repaint::watch(
+            nord_gui::idle_repaint::Sources {
+                active_keys: Arc::clone(&active_keys),
+                meter: Arc::clone(audio_handle.meter()),
+                telemetry: audio_handle.telemetry.clone(),
+            },
+            cc.egui_ctx.clone(),
+        );
 
         if let Some(overlay) = cli.screenshot_modern_overlay.as_deref() {
             modern.setup_wizard_open = overlay == "setup";
@@ -217,6 +228,7 @@ impl Stage4App {
             )),
             os_update,
             modern,
+            watcher,
         };
         app.firmware.push(&app.audio_handle);
 
@@ -406,10 +418,10 @@ impl eframe::App for Stage4App {
         }
         self.library
             .poll_results(&mut self.state, &self.audio_handle);
-        if self
-            .headless_load
-            .drive(&mut self.state, &self.library, &self.audio_handle)
-        {
+        let headless_busy =
+            self.headless_load
+                .drive(&mut self.state, &self.library, &self.audio_handle);
+        if headless_busy {
             self.frame_count = 1; // a screenshot waits for the program to be loaded
         }
 
@@ -481,8 +493,16 @@ impl eframe::App for Stage4App {
             }
         }
 
-        // Request repaint if keys are pressed or audio is playing
-        ctx.request_repaint_after(std::time::Duration::from_millis(16));
+        // Input repaints by itself and the watcher covers the other threads (D462).
+        let needs = nord_gui::idle_repaint::FrameNeeds {
+            every_frame: self.watcher.is_none()
+                || headless_busy
+                || self.modern_shot_target.is_some()
+                || self.screenshot_target.is_some(),
+            busy: self.library.is_busy() || !self.state.program_ui.requests.is_empty(),
+            live_readout: self.modern.settings_open,
+        };
+        ctx.request_repaint_after(nord_gui::idle_repaint::next_wake(needs));
     }
 }
 

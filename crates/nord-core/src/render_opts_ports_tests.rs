@@ -358,3 +358,85 @@ fn b3_bass_exact_flag_parses_and_switches_both_organ_layers() {
     .apply_exact(&mut e);
     assert!(!e.organ_a.b3_bass_exact_on() && !e.organ_b.b3_bass_exact_on());
 }
+
+#[test]
+fn wired_word_flags_parse_summarize_and_apply() {
+    let d = FirmwareOptions::default();
+    for c in [&d, &FirmwareOptions::firmware_all()] {
+        assert!(!c.fx.compressor_response && !c.fx.delay_fb_filter && !c.fx.delay_ping_pong);
+    }
+    let flags = [
+        "--fx-compressor-response",
+        "--fx-delay-fb-filter",
+        "--fx-delay-ping-pong",
+    ];
+    let o = FirmwareOptions::from_args(&args(&flags)).unwrap();
+    assert!(o.fx.compressor_response && o.fx.delay_fb_filter && o.fx.delay_ping_pong);
+    for f in flags {
+        assert!(o.summary().contains(f.trim_start_matches('-')), "{f}");
+    }
+    let mut e = crate::engine::Stage4Engine::new(48_000.0);
+    d.apply_to(&mut e);
+    assert!(e.fx_chains.iter().all(|c| !c.firmware_fx.delay_ping_pong));
+    o.apply_to(&mut e);
+    assert!(e.fx_chains.iter().all(|c| c.firmware_fx.compressor_response
+        && c.firmware_fx.delay_fb_filter
+        && c.firmware_fx.delay_ping_pong));
+}
+
+#[test]
+fn control_law_flags_are_opt_in_one_by_one() {
+    let mut engine = Stage4Engine::new(48_000.0);
+    for o in [
+        FirmwareOptions::default(),
+        FirmwareOptions::firmware_all(),
+        FirmwareOptions::legacy_all(),
+    ] {
+        o.apply_to(&mut engine);
+        assert_eq!(engine.control_laws, ControlLaws::default());
+        for name in ["swell-law", "volume-law", "bend-law"] {
+            assert!(!o.summary().contains(name), "{name}");
+        }
+    }
+    for (flag, name, want) in [
+        ("--firmware-swell-law", "swell-law", (true, false, false)),
+        ("--firmware-volume-law", "volume-law", (false, true, false)),
+        ("--firmware-bend-law", "bend-law", (false, false, true)),
+    ] {
+        let o = FirmwareOptions::from_args(&args(&[flag])).unwrap();
+        let l = o.control_laws;
+        assert_eq!((l.swell, l.volume, l.bend), want, "{flag}");
+        assert!(o.summary().contains(name), "{}", o.summary());
+        o.apply_to(&mut engine);
+        assert_eq!(engine.control_laws, o.control_laws);
+        FirmwareOptions::default().apply_exact(&mut engine);
+        assert_eq!(engine.control_laws, ControlLaws::default());
+    }
+}
+
+/// With every pedal and the stick at rest the laws do not change a sample.
+#[test]
+fn control_laws_leave_a_neutral_render_bit_identical() {
+    let render = |args_: &[&str]| {
+        let mut e = Stage4Engine::new(48_000.0);
+        FirmwareOptions::from_args(&args(args_))
+            .unwrap()
+            .apply_to(&mut e);
+        e.handle_midi(crate::midi::MidiEvent::NoteOn {
+            channel: 0,
+            note: 60,
+            velocity: 100,
+        });
+        (0..4096).map(|_| e.render_frame()).collect::<Vec<_>>()
+    };
+    let base = render(&[]);
+    assert!(base.iter().any(|f| f[0] != 0.0));
+    assert_eq!(
+        base,
+        render(&[
+            "--firmware-swell-law",
+            "--firmware-volume-law",
+            "--firmware-bend-law",
+        ])
+    );
+}

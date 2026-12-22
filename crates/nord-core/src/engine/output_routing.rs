@@ -23,7 +23,7 @@ pub const SRC_ROTARY: usize = 1;
 /// Source index of each layer `0..7` (`LayerId` order: Organ A/B, Piano A/B, Synth A/B/C).
 pub(super) const LAYER_SOURCE: [usize; 7] = [0, 0, 2, 3, 4, 5, 6];
 /// Output trim range in dB. `ASSUMED`: the manual has no output trim; +/-12 dB covers any
-/// sensible level match between outputs.
+/// sensible level match between outputs. No firmware parameter exists for it (D495).
 pub const OUTPUT_TRIM_DB_RANGE: f32 = 12.0;
 
 /// Output Routing Mode (Output menu page 1).

@@ -6,6 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [D463](#d463-the-plugin-editor-skips-the-egui-pass-while-nothing-changed) | 2026-12-22 | The plugin editor runs the egui pass only on input, a due repaint, a change its probe sees or a 250 ms heartbeat; passes go from about 64/s to 4/s when idle | proposed (renumber on merge) |
 | [D502](#d502-plugin-editor-on-windows-follows-the-monitor-dpi-and-fits-the-work-area) | 2026-12-22 | Windows editor renders at the monitor DPI while the host sets no content scale, and shrinks to fit the work area (issue #994) | proposed (renumber on merge) |
 | [D443](#d443-the-plugin-editor-paints-only-when-the-picture-changes) | 2026-12-21 | The plugin editor paints only when the picture changes, with a 250 ms heartbeat; idle CPU in a software GL test falls from 249 to 52 percent of one core | proposed |
 | [D442](#d442-the-plugin-reset-swaps-in-a-spare-engine-instead-of-building-one) | 2026-12-21 | The plugin `reset()` swaps in a spare engine built off the audio thread; 18 to 29 ms and 194 allocations become 0.08 ms and none | proposed |
@@ -13,6 +14,11 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 | [D476](#d476-the-wavetable-bank-is-built-from-shared-sine-rows) | 2026-12-22 | Build the wavetable bank from shared sine rows: same bits, first engine 88 ms to 20 ms | proposed (renumber on merge) |
 | [D477](#d477-organ-lookup-tables-are-built-once-per-process-and-shared) | 2026-12-22 | B3 wheel, tonewheel x and Vox blep tables are shared: warm construction 15 ms to 11 ms | proposed (renumber on merge) |
 | [D478](#d478-sample-rate-dependent-constructor-tables-are-built-once-per-rate) | 2026-12-22 | FX converter kernels and the default piano sound are shared per sample rate | proposed (renumber on merge) |
+| [D486](#d486-the-firmware-ping-pong-matrix-is-opt-in) | 2026-12-22 | `--fx-delay-ping-pong`: left to right at unity; flip proposed | proposed (renumber on merge) |
+| [D485](#d485-the-firmware-delay-feedback-filter-is-opt-in) | 2026-12-22 | `--fx-delay-fb-filter`: firmware all-pass pair on the delay line input; flip proposed | proposed (renumber on merge) |
+| [D495](#d495-firmware-swell-midi-volume-and-pitch-bend-laws-opt-in) | 2026-12-22 | Firmware swell, MIDI volume and pitch bend laws, opt-in | proposed (renumber on merge) |
+| [D482](#d482-the-lle-engine-can-route-the-tone-chips-into-the-fx-cores-as-the-dma-descriptors-say-opt-in) | 2026-12-22 | `lle_engine_run --fx-routing firmware` wires PNO core 2 and the ORG cores into both FX cores from the images' DMA descriptors; default unchanged | proposed (renumber on merge) |
+| [D462](#d462-the-standalone-app-repaints-on-change-not-on-a-16-ms-timer) | 2026-12-22 | The standalone app repaints on input, on changes a watcher thread sees (MIDI keys, level meter edges, MIDI input) and on a 1 s heartbeat; idle CPU under Xvfb/llvmpipe 265-281 % to 11-15 % of one core | proposed (renumber on merge) |
 | [D450](#d450-dyn-comp-as-on-the-lle-is-an-opt-in-the-layer-level-law-needs-no-change) | 2026-12-21 | Dyn Comp as on the LLE (no effect) is the opt-in `--firmware-piano-dyn-comp`; layer level and piano velocity laws match the LLE by slope; no default change | accepted (renumber on merge) |
 | [D445](#d445-lle_golden-gets-an-opt-in-ns4_lle_master_clock-the-six-silent-arpeggiator-programs-sound-the-boot-log-replay-steps-them-at-120-bpm) | 2026-12-21 | Opt-in Master Clock return in the golden path: 6 of 6 silent arp programs sound; with the replayed boot log they step at 120 BPM, with the real recall at the native step | proposed (renumber on merge) |
 | [D461](#d461-the-remaining-arm-side-assumptions-are-ranked-by-a-one-value-sensitivity-run-no-default-changes) | 2026-12-21 | Remaining ARM-side `ASSUMED` values ranked by a one-value sensitivity run; `tick_step`, `PAD`, `SPIBUF` and a forced `r5 = 1` at `spi_count_check` move the lane (removing that stub does not); no default changes | accepted (renumber on merge) |
@@ -4244,6 +4250,33 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Alternatives:** Modify `FmVoice::select` to write `arm[0]` immediately (deferred: unverified across all `FM-H`/`FM-I` categories 49..53); flip `--synth-fw-fm` or D127 (rejected: fails D22, no hardware FM/WT clip).
 - **Impact:** `crates/nord-core/src/synth/fw_fm/{stream,voice}.rs`, [lle-synth-fm-wavetable-gaps](research/lle-synth-fm-wavetable-gaps.md), [OPEN-QUESTIONS](OPEN-QUESTIONS.md), [ROADMAP](ROADMAP.md). Default audio bit-identical.
 
+### D462. The standalone app repaints on change, not on a 16 ms timer
+
+- **Status:** proposed 2026-12-22 (renumber on merge; D460 and D461 are used by #1036, D465 by #1037).
+- **Context:** `Stage4App::update` asked for the next frame 16 ms later whatever happened (issue #691). Under Xvfb with Mesa llvmpipe the idle app used 265 to 281 % of one core (UI thread 32 to 36 %, the rest llvmpipe).
+- **Decision:** Window input repaints as egui already does. A watcher thread (`nord-gui/src/idle_repaint.rs`, not the audio thread) samples every 16 ms what other threads write and the UI shows: MIDI-held keys, whether the output level is above the meter's 0.002 floor, and the engine's MIDI input count. It requests a frame on a change. Time-driven items schedule their own frame: toast expiry, file dialog poll, background decode (50 ms), settings drawer meter read-out (200 ms), screenshot runs (16 ms). A 1 s heartbeat covers the rest. The level meter still repaints every frame while audible.
+- **Why:** eframe has no way to run the logic without also tessellating and painting, so idle cost can only fall if frames are not requested. Sampling atomics on a separate thread costs 0.2 % of a core and keeps MIDI-to-screen latency at the old timer's 16 ms.
+- **Alternatives:** A slower fixed timer (rejected: adds latency to MIDI keys and still paints when nothing moved). `request_repaint` from the MIDI and audio threads (rejected: `request_repaint` locks, which the audio thread must not do, and the MIDI path alone would still need the watcher for the meter). Skipping the paint of unchanged frames inside eframe (rejected: needs a vendored eframe).
+- **Impact:** `crates/nord-gui/src/{idle_repaint.rs,main.rs,modern_ui}`, [gui-audio](specs/gui-audio.md#repaint). Not measured: Windows, macOS, a real GPU, a real audio device or MIDI port.
+
+### D485. The firmware delay feedback filter is opt-in
+
+- **Status:** proposed 2026-12-22 (renumber on merge). No default change.
+- **Context:** The engine filters only the repeats with 280 Hz / 2.2 kHz one-poles (no recorded source). The firmware filters the input and the repeats with a feedback-dependent all-pass pair, also with the filter off (s3).
+- **Decision:** `FirmwareFx::delay_fb_filter` (`--fx-delay-fb-filter`) runs that pair on what enters the line, in place of the engine filter. Corners are evaluated at the engine rate.
+- **Why:** Closed form within 2 ulp of the ARM words, kernel null 3.8e-7 against the oracle.
+- **Alternatives:** A 1,024-word table per unit kind (rejected: firmware-derived data, D128, and the closed form is exact enough); wait for the whole routine (rejected: its waveshaper and damping words are not captured).
+- **Impact:** `fx/fw_delay_fb.rs`, shared with `FwDelay`. Flip proposed here.
+
+### D486. The firmware ping-pong matrix is opt-in
+
+- **Status:** proposed 2026-12-22 (renumber on merge). No default change.
+- **Context:** The engine scales both crossings by the feedback; the ARM writes `lr = 1` and `rl = fb` (s2).
+- **Decision:** `FirmwareFx::delay_ping_pong` (`--fx-delay-ping-pong`) uses the ARM's matrix on ping-pong programs. On an Analog delay the engine's `tanh(1.15 x)` drive then applies only to the pass scaled by the feedback (the unity crossing uses `tanh(x)`), so the repeats fade up to the same feedback as without ping-pong (ASSUMED).
+- **Why:** Words VERIFIED on the ARM, null 7.7e-8 against the oracle sends.
+- **Alternatives:** Flip directly (rejected: D22, no default change here).
+- **Impact:** `fx/delay.rs`. Flip proposed here.
+
 ### D435. Key detector: a frozen held-out truth set, labelled from frames only
 
 - **Status:** proposed (renumber on merge).
@@ -4334,6 +4367,25 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Impact:** default renders unchanged (`render_hash` identical to `main`). One CLI flag.
 - **Decided by:** agent, within the task's opt-in rule.
 
+### D482. The LLE engine can route the tone chips into the FX cores as the DMA descriptors say (opt-in)
+
+- **Status:** proposed (renumber on merge; D480 to D484 reserved for this task; the owner has not decided). Default off, default digests unchanged.
+- **Decided by:** Gate 2a task (`ns4-lle4`).
+- **Context:** `load::default_routes` is ASSUMED (all sources into one FX core 1 block, `fx1 -> fx2` into a transmit buffer), so the LLE could not serve as an oracle for the FX input. The images hold the descriptors.
+- **Decision:** `nord_lle::fw_route` and `lle_engine_run --fx-routing firmware` (default `assumed`). Buffers, word order and the split over the two FX cores come from the descriptors; the pairing of transmitter and block and the timing are stated as ASSUMED. SMP keeps its serial port route; SY is not routed. Numbers: [lle-fx-routing](research/lle-fx-routing.md).
+- **Why:** Descriptor wiring puts the PNO core 2 audio and clock words exactly on the ungated input and clock pair that the FX listing reads. Organ and synth programs that were silent now reach the host.
+- **Alternatives:** Make it the default (rejected: digests and pins would move, samples would go silent); keep `sy -> fx1` next to the descriptor wiring (rejected: it writes into a block that belongs to another transmitter and no evidence gives SY a receiver); copy through the frame bus (rejected: it carries stereo frames, not 80-word blocks).
+- **Impact:** `crates/nord-lle/src/fw_route/`, `BusNode::{detach_input, port_frames}` in `crates/nord-sharc/src/runner/audio_bus*.rs`, `lle_engine_run`, [lle-engine](specs/lle-engine.md), [ROADMAP](ROADMAP.md), OQ89, `.beans/ns4-lle4`.
+
+### D495. Firmware swell, MIDI volume and pitch bend laws, opt-in
+
+- **Status:** proposed 2026-12-22 (renumber on merge). No default changes.
+- **Context:** Several pedal and stick laws of the native core were `ASSUMED`. The ARM computes some of them ([arm-control-laws](research/arm-control-laws.md)).
+- **Decision:** Add `ControlLaws` (all off) with `--firmware-swell-law` (word `520 v^2 / 2^23`, B3 bleed), `--firmware-volume-law` (dB-linear between 9 knots) and `--firmware-bend-law` (whole cents, floor). Not part of `--firmware-all`. Half pedal band, output trim, Program Levels range and the Aux KB exponents stay `ASSUMED`.
+- **Why:** Swell and `CC7` are bit exact or within 2e-6 dB on the firmware run; defaults move only with owner approval (D22).
+- **Alternatives:** Flip the defaults now (rejected: owner decision, up to 20 dB of change); commit the 128-entry volume table (rejected: D128, the knot law is enough); a scalar B3 floor (rejected: 1.3 dB error).
+- **Impact:** `engine/control_laws.rs`, `render_opts.rs`, `tools/arm_control_laws.py`, [midi-and-control](specs/midi-and-control.md), [organ-engine](specs/organ-engine.md), [OPEN-QUESTIONS](OPEN-QUESTIONS.md), [ROADMAP](ROADMAP.md). `render_hash` unchanged.
+
 ### D478. Sample-rate dependent constructor tables are built once per rate
 
 - **Status:** proposed 2026-12-22 (renumber on merge). Output bit-identical.
@@ -4401,3 +4453,13 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** A DPI-unaware host gets 96 from the DPI queries, so its stretched window is unchanged. The Modern UI is responsive, so a smaller logical window stays usable.
 - **Alternatives:** Patch the `nih_plug` wrappers to detect the DPI (rejected: vendors a second crate); lower the default size (rejected: does not fix the small UI and still clips at high scales); egui zoom (rejected: does not size the host window).
 - **Impact:** `vendor/nih_plug_egui` (`dpi.rs`, `editor.rs`, `lib.rs`), [daw-plugin](specs/daw-plugin.md). macOS and Linux unchanged. A shrunk size is the one saved with the project.
+
+### D463. The plugin editor skips the egui pass while nothing changed
+
+- **Status:** proposed 2026-12-22 (renumber on merge; D462 is used by #1045).
+- **Context:** After D443 the egui pass still ran on every 15 ms tick on the host's UI thread: 1.0 ms mean wall time per pass for the Modern UI at 1280x820 on a 4 vCPU Linux container, about 64 times a second.
+- **Decision:** An application may store a `ChangeProbe` in the egui context. With one, `egui-baseview` (vendored) starts a pass only for input, a drop or resize, the delay the previous pass asked for, a change the probe reports or a 250 ms heartbeat, and `nih_plug_egui` no longer requests a repaint every tick. The plugin's probe hashes every host parameter, the telemetry snapshot without its clock step and whether the level meter shows anything.
+- **Why:** The probe costs 33 us per tick (about 0.2 % of a core) against 1.0 ms for a pass. Input and telemetry are still looked at every tick, so neither waits longer than before.
+- **Measured:** standalone plugin build under Xvfb with llvmpipe (sRGB off for the test), dummy audio backend, 20 s idle, two runs each: passes about 64/s to 4/s; editor window thread 16.1 and 16.3 % of one core before, 10.4 and 9.8 % after. The rest of that thread is the 4 heartbeat paints (about 15 ms CPU each with llvmpipe) and baseview's frame loop. A click redraws within 100 ms, a held keybed key lights, and the picture after unmap and map is identical. Not measured: Windows, macOS, a GPU, a DAW.
+- **Alternatives:** A slower frame tick (slows input). Telling the editor about parameter changes through `Editor::param_value_changed` instead of hashing (rejected: depends on each wrapper calling it for every path; the hash costs microseconds).
+- **Impact:** `vendor/egui-baseview/{src/pass_gate.rs,src/window.rs}`, `vendor/nih_plug_egui/src/editor.rs`, `nord-plugin/src/editor/{idle_probe.rs,idle_repaint_tests.rs,index.rs,draw.rs}`, `egui-baseview` moves from a dev-dependency to a dependency, [daw-plugin](specs/daw-plugin.md). Data other than parameters, telemetry and level (a load status, a device list) can show up to 250 ms late.

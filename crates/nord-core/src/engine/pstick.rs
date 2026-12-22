@@ -18,8 +18,8 @@ pub const PSTICK_DEFAULT_RANGE: u8 = 2;
 /// Range` follows at `0x2D34D8`, and the edit id range `0..9` (`docs/research/arm-edit-params.csv`)
 /// has ten entries. Checked by `tests::range_list_has_the_ten_firmware_choices` and
 /// `python tools/ns4_fw_choices.py target/fw_unpacked/bank0_CODE.bin`. The two negative entries
-/// bend the opposite way (an inverted stick, ASSUMED from the sign: no firmware or hardware trace
-/// of the bend law was made); the hardware cannot select 6, 8, 9 or 11 semitones (the panel steps
+/// bend the opposite way (an inverted stick, ASSUMED from the sign: only the positive piano
+/// range was run on the firmware, `docs/research/arm-control-laws.md` s5); the hardware cannot select 6, 8, 9 or 11 semitones (the panel steps
 /// the list, `docs/research/assumed-constants-audit.md`).
 pub const PSTICK_RANGE_LIST: [i8; 10] = [1, 2, 3, 4, 5, 7, 10, 12, -12, -24];
 /// Smallest selectable range: one semitone.
