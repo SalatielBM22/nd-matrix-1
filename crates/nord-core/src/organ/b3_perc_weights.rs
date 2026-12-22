@@ -8,6 +8,7 @@
 //! this option the partial takes the 4' weight of the captured drawbar rows. The table is read at
 //! setup time from the user's own OS update file (D128); this module stores none of it.
 
+use super::b3_perc_response::PercPath;
 use super::OrganLayer;
 use crate::dsp_image::{self, cache::ImageCache};
 use crate::render_opts_wave::WAVE_TABLES_ENV;
@@ -43,6 +44,8 @@ const TABLE_FNV: u64 = 0x238e_51d0_1963_b74f;
 /// The firmware percussion key weights.
 pub(super) struct B3PercWeights {
     values: Box<[u8]>,
+    /// What the processor does to a weight on the way out (`b3_perc_response.rs`).
+    path: PercPath,
 }
 
 // no derive: a debug dump must not print firmware table bytes
@@ -60,11 +63,18 @@ fn fnv1a64(bytes: &[u8]) -> u64 {
 
 impl B3PercWeights {
     /// Builds a table from `values`, row major by key (`KEYS * HARMONICS` entries).
-    fn new(values: &[u8]) -> Self {
+    pub(super) fn new(values: &[u8]) -> Self {
         assert_eq!(values.len(), KEYS * HARMONICS);
         Self {
             values: values.into(),
+            path: PercPath::new(),
         }
+    }
+
+    /// The processor's path gain per ring word.
+    #[inline]
+    pub(super) fn path(&self) -> &PercPath {
+        &self.path
     }
 
     /// Reads the table from an unpacked `bank0_CODE`.

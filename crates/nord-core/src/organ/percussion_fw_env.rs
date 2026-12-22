@@ -129,13 +129,19 @@ impl OrganLayer {
         if !self.percussion_fw_env_active() {
             return if self.percussion_soft { 0.06 } else { 0.12 };
         }
+        0.12 * self.percussion_level_ratio()
+    }
+
+    /// Firmware level of the speed and level settings over normal slow: the `0xB44BE` words and
+    /// the `0xB44EB` boost of Soft.
+    pub(super) fn percussion_level_ratio(&self) -> f32 {
         let (word, eb) = match (self.percussion_fast_decay, self.percussion_soft) {
             (false, false) => (LEVEL_NORMAL, 1.0),
             (true, false) => (LEVEL_FAST, 1.0),
             (false, true) => (LEVEL_SOFT, SOFT_WORD_GAIN),
             (true, true) => (LEVEL_FAST_SOFT, SOFT_WORD_GAIN),
         };
-        0.12 * eb * (f32::from_bits(word) / f32::from_bits(LEVEL_NORMAL))
+        eb * (f32::from_bits(word) / f32::from_bits(LEVEL_NORMAL))
     }
 }
 

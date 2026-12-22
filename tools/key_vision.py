@@ -9,8 +9,9 @@ to *confirm* audio-detected notes (``audio_notes.py``), not to replace them.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
+from typing import Any
 
 import numpy as np
 
@@ -24,6 +25,12 @@ DEFAULT_EDGES = (0.025, 0.979)
 # Fraction of crop height covered by black keys (EMPIRICAL: ~170/251)
 BLACK_KEY_BOTTOM = 0.68
 PANEL_STRIP = 0.11  # top strip of the crop showing the red panel edge
+
+# One player has ten fingertips: a frame that marks more keys marks things that are not fingertips.
+# The bound is that count, not fitted. EMPIRICAL check (video-key-detector.md s10.9, 4 fps): the
+# median per clip is 6 to 10 on neutral-lit truth clips framed on their keys and 19 to 69 where the
+# mask also takes warm-lit keys or what is below the keyboard; 2 neutral windows read 11 and 13.
+MAX_FINGER_KEYS = 10
 
 _WHITE_STEPS = (1, 2, 2, 1, 2, 2, 2)  # E->F, F->G, G->A, A->B, B->C, C->D, D->E
 
@@ -230,6 +237,16 @@ def candidate_keys(
         if k is not None:
             out.add(k.midi)
     return out
+
+
+def mask_check(frame_candidates: Sequence[set[int]]) -> dict[str, Any]:
+    """Whether the skin mask marks more keys per frame than one player's fingers can.
+
+    ``over_marked`` means many candidates are not fingertips, so a confirmation built on them is
+    not a reliable video check. ``False`` does not make the detector accurate (s10.4).
+    """
+    median = float(np.median([len(c) for c in frame_candidates])) if frame_candidates else 0.0
+    return {"keys_marked_median": median, "over_marked": median > MAX_FINGER_KEYS}
 
 
 def covered_keys(

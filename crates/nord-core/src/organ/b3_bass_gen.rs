@@ -80,6 +80,15 @@ impl GenWeights {
         }
     }
 
+    /// `T[note][1] / T[note][0]`: how far one more write of a wheel lowers its amplitude (1 for a
+    /// wheel the table does not repeat).
+    pub(super) fn repeat_ratio(&self, note: usize) -> f32 {
+        note.checked_sub(FIRST_NOTE)
+            .and_then(|i| self.table.get(i))
+            .and_then(|row| Some(row.get(1)? / row.first()?))
+            .unwrap_or(1.0)
+    }
+
     /// Weight word of wheel `note` (0 while no held key writes the wheel).
     pub(super) fn weight(&self, note: usize) -> f32 {
         let held = usize::from(self.held[note.min(127)]);
@@ -101,6 +110,14 @@ mod tests {
             g.key_down(k);
         }
         g
+    }
+
+    #[test]
+    fn a_second_write_lowers_the_wheel_of_note_72_to_the_percussion_amplitude() {
+        // DM 0x95122 + 36: 0.3704 alone, 0.2945 after the percussion item (b3-generator.md)
+        let g = GenWeights::new();
+        assert!((g.repeat_ratio(72) - 0.2945 / 0.3704).abs() < 1e-3);
+        assert_eq!(g.repeat_ratio(12), 1.0);
     }
 
     #[test]
