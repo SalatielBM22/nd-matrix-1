@@ -151,9 +151,9 @@ Structure VERIFIED by the manual (pp. 48-53); every waveform shape constant belo
 
 `Stage4Engine::apply_fx_sharing` runs at the start of `process_block` (field copies only). Callers that drive `render_frame` directly call it after changing settings. All modes default off, so default rendering is bit-identical (existing golden tests unchanged). Limitation: the TO ROTARY bus keeps its own rotor phase, independent of the organ's rotor.
 
-### 2.9 Standalone panel: Layer Effects bay (`ns4-hcuh`, B8f)
+### 2.9 Layer Effects panel model (`ns4-hcuh`, B8f)
 
-`crates/nord-gui/src/panel/bay_effects/` draws all 51 inventory ids of the Effects section at their `nord_panel::layout` rectangles and edits the focused FX slot through `AudioCommand::Fx(FxEdit)` (`audio/edits/fx.rs`; allocation-free `apply`, every value clamped).
+The classic panel renderer for this section was removed (6556cf61). The Modern UI (`crates/nord-gui/src/modern_ui/bays/effects.rs`) draws Layer Effects and sends `AudioCommand::Fx(FxEdit)` (`audio/edits/fx.rs`; allocation-free `apply`, every value clamped). The table describes the `FxUi` model (`panel/ui_state/fx/`); its button gestures (focus, Shift / hold, GROUP / GLOBAL toggles, tap tempo) have no caller in the Modern UI (TD-36).
 
 | Item | Behaviour |
 |---|---|
@@ -167,7 +167,7 @@ Structure VERIFIED by the manual (pp. 48-53); every waveform shape constant belo
 | Filter RES | UI `0..1`, sent as `0..10` (`eq_filter_res`, engine range). The plugin parameter `fxx_filter_res_*` is `0..1` and is written unscaled, so it only reaches the lowest tenth of the range (plugin follow-up, not changed here) |
 | Selector LEDs | Every LED of both selectors has an engine type: A-WAH, PUMP, ENS and SPIN are `Mod1Type::AutoWah`, `Pump`, `Mod2Type::Ensemble`, `Spin`. The panel keeps the printed LED order (A-PAN, TREM, RM, A-WAH, WAH, PUMP; PHAS, FLANG, CHOR, VIBE, ENS, SPIN) and maps LED to type by name, because the engine and host enums append the later types and so differ in order. Their DSP is ASSUMED (`mod1_dynamic.rs`, `mod2_spin.rs`) |
 | Still dimmed | TO ROTARY on the Organ slot (inert), Mod 1 MST CLK on RM and A-WAH (the Amp VARIATION is no longer dimmed: it has its own voicing, section 2.3) |
-| UI-only | Per-unit ON state, LAYER EFFECTS ON, focus, GROUP / GLOBAL sources and tap tempo live in `FxUi`; after a program load the legacy `mod1_type`, `delay_on`, `reverb_model` and knob fields are adopted into the focused chain (`StateEcho`), the other five slots keep their last panel view |
+| UI-only | Per-unit ON state, LAYER EFFECTS ON, focus, GROUP / GLOBAL sources and tap tempo live in `FxUi` |
 
 ### 2.10 Output buses and the plugin audio ports (`ns4-ux21`)
 

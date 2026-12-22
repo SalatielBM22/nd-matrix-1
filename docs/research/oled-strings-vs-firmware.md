@@ -43,6 +43,8 @@ Three groups that are **not** in the pool as text: the filter type names (`LP M`
 
 `python tools/ns4_oled_strings.py check target/fw_unpacked/bank0_CODE.bin --csv docs/research/data/oled-strings-vs-firmware.csv` takes every non-test string literal of `nord-panel/src` (menus, inventory), `nord-gui/src/panel` and `nord-plugin/src/fx_selectors.rs`, drops ids, paths and prose, and looks each up (exact, case, spacing, word-boundary affix, fixed words of a format string). Surfaces: `menu` (menu pages), `oled` (Program / Synth OLED composers, store, list, overlays), `table` (type, category, waveform, effect name tables), `gui` (hover text, widget captions) and `legend` (panel silkscreen, control inventory: these are printed on the panel, not on the screen, so a difference is not an error).
 
+The counts and the CSV are from a run that included the classic panel: rows under `panel/bay_synth/` name files that have since been removed.
+
 Distinct literals per surface, after the fixes of section 4:
 
 | Surface | Exact | Case only | Spacing only | Affix | Format | Not found | Total |
