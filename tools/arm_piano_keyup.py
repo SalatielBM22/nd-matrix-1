@@ -230,6 +230,13 @@ def with_cc(steps: Sequence[Step], value: int | None) -> list[Step]:
     return [(k, value if k == "cc" and v else v, t) for k, v, t in steps]
 
 
+def with_velocity(steps: Sequence[Step], value: int | None) -> list[Step]:
+    """`steps` with every note-on velocity replaced by `value` when given (release level sweep)."""
+    if value is None:
+        return list(steps)
+    return [(k, value if k == "on" else v, t) for k, v, t in steps]
+
+
 def midi_bytes(kind: str, value: int, note: int) -> bytes:
     """MIDI bytes of a scenario step (`wait` sends none)."""
     if kind == "cc":
@@ -290,6 +297,7 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - thin CLI
     )
     ap.add_argument("--scenario", action="append", choices=sorted(SCENARIOS), default=[])
     ap.add_argument("--cc", type=int, help="replace the non-zero CC64 values of the scenario")
+    ap.add_argument("--velocity", type=int, help="replace the note-on velocities of the scenario")
     ap.add_argument(
         "--tail", type=int, help="ticks to run after the last step (default per scenario)"
     )
@@ -308,7 +316,7 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - thin CLI
             install_spin_skip(rig.emu, skipped)
         clock = 0
         for i, (kind, value, ticks) in enumerate(
-            with_tail(with_cc(SCENARIOS[name], ns.cc), ns.tail)
+            with_tail(with_velocity(with_cc(SCENARIOS[name], ns.cc), ns.velocity), ns.tail)
         ):
             data = midi_bytes(kind, value, ns.note)
             if data:

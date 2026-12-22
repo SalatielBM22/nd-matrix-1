@@ -29,10 +29,16 @@
 use super::touch_curve::TouchCurve;
 use super::velocity_level::amplitude_q23;
 
+mod key_up;
+
 const KEYMAP: usize = 0xB8;
 const B1: usize = 0x138;
 const B2: usize = 0x3B8;
 const B3: usize = 0x438;
+/// Per-key signed byte of the key-up level (`key_up.rs`).
+const B_KEY_UP: usize = 0x2B8;
+/// Record byte `0x05`: the largest note position a key-up record serves (`key_up.rs`).
+const LIMIT_FIELD: usize = 0x05;
 const COUNTS: usize = 0x648;
 const RECORDS: usize = 0x75E;
 const RECORD_LEN: usize = 0x76;
@@ -56,6 +62,8 @@ struct Stroke {
     layer: u8,
     /// Record byte `0x33`: the position the layer-1 pre-selection uses.
     floor: u8,
+    /// Record byte `0x05`, see [`key_up`].
+    limit: u8,
     /// Record `i16` at `0x3C`, see [`VoiceLevel::decay`].
     decay: i16,
 }
@@ -106,6 +114,7 @@ pub struct NpnoLevel {
     b1: [i8; 128],
     b2: [i8; 128],
     b3: i8,
+    key_up_bytes: [i8; 128],
     class: u8,
     /// `(root, strokes of that root in file order)`.
     roots: Vec<(u8, Vec<Stroke>)>,
@@ -123,9 +132,11 @@ impl NpnoLevel {
         keymap.copy_from_slice(bytes.get(KEYMAP..KEYMAP + 128)?);
         let mut b1 = [0i8; 128];
         let mut b2 = [0i8; 128];
+        let mut key_up_bytes = [0i8; 128];
         for note in 0..128 {
             b1[note] = *bytes.get(B1 + note)? as i8;
             b2[note] = *bytes.get(B2 + note)? as i8;
+            key_up_bytes[note] = *bytes.get(B_KEY_UP + note)? as i8;
         }
         let b3 = *bytes.get(B3)? as i8;
         let class = *bytes.get(CLASS_BYTE)?;
@@ -147,6 +158,7 @@ impl NpnoLevel {
                 strokes.push(Stroke {
                     index: u16::try_from(index).ok()?,
                     floor: record[FLOOR_FIELD],
+                    limit: record[LIMIT_FIELD],
                     decay: i16::from_be_bytes([record[DECAY_FIELD], record[DECAY_FIELD + 1]]),
                     offset: i16::from_be_bytes([record[LEVEL_FIELD], record[LEVEL_FIELD + 1]]),
                     threshold: record[THRESHOLD_FIELD],
@@ -161,6 +173,7 @@ impl NpnoLevel {
             b1,
             b2,
             b3,
+            key_up_bytes,
             class,
             roots: list,
         })
@@ -180,6 +193,20 @@ impl NpnoLevel {
             .iter()
             .find(|(_, strokes)| strokes.iter().any(|s| s.index == record))
             .map(|(root, _)| *root)
+    }
+
+    /// Root key of the voice Unison adds: the next root above `note`'s root, the same root at
+    /// the top (`piano/unison.rs`).
+    pub fn unison_root(&self, note: u8) -> Option<u8> {
+        let root = self.root_of(note)?;
+        // `roots` is in ascending order.
+        Some(
+            self.roots
+                .iter()
+                .map(|(r, _)| *r)
+                .find(|&r| r > root)
+                .unwrap_or(root),
+        )
     }
 
     /// `b1 + b2 + b3` of `note`.
@@ -304,6 +331,19 @@ pub(crate) fn test_image(root: u8, strokes: &[(u8, i16, u8)], key_sum: i8) -> Ve
         d[r + 4] = layer;
         d[r + LEVEL_FIELD..r + LEVEL_FIELD + 2].copy_from_slice(&offset.to_be_bytes());
         d[r + THRESHOLD_FIELD] = threshold;
+    }
+    d
+}
+
+#[cfg(test)]
+/// Two roots with one stroke each (record 0 on `low`, record 1 on `high`), class byte `class`.
+pub(crate) fn two_root_image(low: u8, high: u8, class: u8) -> Vec<u8> {
+    let mut d = test_image(low, &[(0, 40, 0), (0, 40, 0)], 0);
+    d[CLASS_BYTE] = class;
+    d[KEYMAP + usize::from(high)] = high;
+    for root in [low, high] {
+        let at = COUNTS + 2 * (3 + usize::from(root));
+        d[at..at + 2].copy_from_slice(&1u16.to_be_bytes());
     }
     d
 }

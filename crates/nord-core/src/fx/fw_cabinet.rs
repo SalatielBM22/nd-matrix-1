@@ -74,6 +74,7 @@ pub(super) struct FwCabinet {
     /// Ring slot of the newest sample of the equivalent circular history (`0..LEN`).
     pos: usize,
     /// Set at construction when the CPU takes the AVX2 build of the block kernel.
+    #[cfg_attr(not(target_arch = "x86_64"), allow(dead_code))] // read by the AVX2 path only
     pub(super) wide: bool,
 }
 
@@ -103,6 +104,14 @@ impl FwCabinet {
         }
         self.w += 1;
         self.pos = if self.pos == 0 { LEN - 1 } else { self.pos - 1 };
+    }
+
+    /// Stores four silent frames without summing: the state of [`Self::process_block4`] on a
+    /// silent block. The caller knows the output (`fw_amp_idle.rs`).
+    pub(super) fn push_silent4(&mut self) {
+        for _ in 0..4 {
+            self.push([0.0; 2]);
+        }
     }
 
     /// One stereo frame through the cabinet.
