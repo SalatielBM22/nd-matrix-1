@@ -418,6 +418,9 @@ pub struct FirmwareOptions {
     /// `--piano-keyup-fw`: `PianoLayer::firmware_key_up` (firmware key-up ratio and decay on the
     /// engine envelope path, opt-in; D226).
     pub piano_key_up: bool,
+    /// `--piano-unison-fw`: `PianoLayer::firmware_unison` (opt-in, needs the firmware piano
+    /// level law; not part of `--firmware-all`).
+    pub piano_unison: bool,
     /// `--firmware-piano-pedal-voices` / `--legacy-piano-pedal-voices`:
     /// `PianoLayer::firmware_pedal_voices` (notes struck with the damper pedal down take the
     /// firmware voice list, VERIFIED by the ARM run; on by default since D262, issue #679;
@@ -535,6 +538,8 @@ pub struct FirmwareOptions {
     pub synth_stage3: bool,
     /// `--synth-knob-words`: `SynthLayer::knob_words` (cutoff through the firmware word, D490).
     pub synth_knob_words: bool,
+    /// `--synth-octave-limit`: `SynthLayer::octave_fw_limit` (Octave Shift stops at +/-2).
+    pub synth_octave_limit: bool,
     /// `--synth-arp-range-law`: `SynthLayer::arp_range_law` (the ARM's arpeggiator RANGE pool).
     pub synth_arp_range_law: bool,
     /// `--synth-unison-gain <factor>`: `SynthLayer::unison_gain` (opt-in, default 1.0).
@@ -668,6 +673,7 @@ impl Default for FirmwareOptions {
             master_stage: false,
             master_compressor: false,
             piano_key_up: false,
+            piano_unison: false,
             piano_pedal_voices: true,
             pedal_cc64: true,
             control_laws: ControlLaws::default(),
@@ -700,6 +706,7 @@ impl Default for FirmwareOptions {
             synth_res_smooth: true,
             synth_stage3: false,
             synth_knob_words: false,
+            synth_octave_limit: false,
             synth_arp_range_law: false,
             synth_unison_gain_milli: None,
             synth_unison_weights: false,
@@ -747,6 +754,7 @@ impl FirmwareOptions {
             synth_res_smooth: false,
             synth_stage3: false,
             synth_knob_words: false,
+            synth_octave_limit: false,
             synth_arp_range_law: false,
             synth_unison_gain_milli: None,
             synth_unison_weights: false,
@@ -815,6 +823,7 @@ impl FirmwareOptions {
             master_stage: false,
             master_compressor: false,
             piano_key_up: false,
+            piano_unison: false,
             piano_pedal_voices: true,
             pedal_cc64: true,
             control_laws: ControlLaws::default(),
@@ -847,6 +856,7 @@ impl FirmwareOptions {
             synth_res_smooth: true,
             synth_stage3: false,
             synth_knob_words: false,
+            synth_octave_limit: false,
             synth_arp_range_law: false,
             synth_unison_gain_milli: None,
             synth_unison_weights: false,
@@ -1007,6 +1017,7 @@ impl FirmwareOptions {
         o.master_stage |= has("--firmware-master-stage");
         o.master_compressor |= has("--firmware-master-compressor");
         o.piano_key_up |= has("--piano-keyup-fw");
+        o.piano_unison |= has("--piano-unison-fw");
         o.piano_pedal_voices |= has("--firmware-piano-pedal-voices");
         if has("--legacy-piano-pedal-voices") {
             o.piano_pedal_voices = false;
@@ -1084,6 +1095,7 @@ impl FirmwareOptions {
         }
         o.synth_stage3 |= has("--synth-stage3");
         o.synth_knob_words |= has("--synth-knob-words");
+        o.synth_octave_limit |= has("--synth-octave-limit");
         o.synth_arp_range_law |= has("--synth-arp-range-law");
         o.synth_unison_weights |= has("--synth-unison-weights");
         o.synth_fw_env_law |= has("--synth-fw-env-law");
@@ -1321,6 +1333,8 @@ impl FirmwareOptions {
             .set_firmware_compressor_follow(self.master_compressor);
         engine.piano_a.firmware_key_up = self.piano_key_up;
         engine.piano_b.firmware_key_up = self.piano_key_up;
+        engine.piano_a.firmware_unison = self.piano_unison;
+        engine.piano_b.firmware_unison = self.piano_unison;
         engine.piano_a.firmware_pedal_voices = self.piano_pedal_voices;
         engine.piano_b.firmware_pedal_voices = self.piano_pedal_voices;
         engine.piano_a.firmware_soft_pedal = self.piano_soft_pedal;
@@ -1454,6 +1468,8 @@ impl FirmwareOptions {
             .set_firmware_compressor_follow(self.master_compressor);
         engine.piano_a.firmware_key_up = self.piano_key_up;
         engine.piano_b.firmware_key_up = self.piano_key_up;
+        engine.piano_a.firmware_unison = self.piano_unison;
+        engine.piano_b.firmware_unison = self.piano_unison;
         engine.piano_a.firmware_pedal_voices = self.piano_pedal_voices;
         engine.piano_b.firmware_pedal_voices = self.piano_pedal_voices;
         engine.piano_a.firmware_soft_pedal = self.piano_soft_pedal;
@@ -1683,6 +1699,9 @@ impl FirmwareOptions {
         engine.synth_a.knob_words = self.synth_knob_words;
         engine.synth_b.knob_words = self.synth_knob_words;
         engine.synth_c.knob_words = self.synth_knob_words;
+        engine.synth_a.octave_fw_limit = self.synth_octave_limit;
+        engine.synth_b.octave_fw_limit = self.synth_octave_limit;
+        engine.synth_c.octave_fw_limit = self.synth_octave_limit;
         engine.synth_a.arp_range_law = self.synth_arp_range_law;
         engine.synth_b.arp_range_law = self.synth_arp_range_law;
         engine.synth_c.arp_range_law = self.synth_arp_range_law;
@@ -1862,6 +1881,9 @@ impl FirmwareOptions {
         if self.piano_key_up {
             parts.push("piano-keyup".into());
         }
+        if self.piano_unison {
+            parts.push("piano-unison".into());
+        }
         if !self.piano_pedal_voices {
             parts.push("legacy-piano-pedal-voices".into());
         }
@@ -1951,6 +1973,9 @@ impl FirmwareOptions {
         }
         if self.synth_stage3 {
             parts.push("stage3".into());
+        }
+        if self.synth_octave_limit {
+            parts.push("octave-limit".into());
         }
         if self.synth_knob_words {
             parts.push("knob-words".into());
@@ -3580,6 +3605,18 @@ mod tests {
 
         d.apply_to(&mut e);
         assert!(e.fx_chains.iter().all(|c| c.firmware_fx.mod_fx_laws));
+    }
+
+    #[test]
+    fn piano_unison_is_opt_in_and_reaches_both_layers() {
+        let off = FirmwareOptions::from_args(&args(&[])).unwrap();
+        assert!(!off.piano_unison && !off.summary().contains("piano-unison"));
+        assert!(!FirmwareOptions::firmware_all().piano_unison);
+        let on = FirmwareOptions::from_args(&args(&["--piano-unison-fw"])).unwrap();
+        assert!(on.summary().contains("piano-unison"));
+        let mut engine = Stage4Engine::new(48_000.0);
+        on.apply_to(&mut engine);
+        assert!(engine.piano_a.firmware_unison && engine.piano_b.firmware_unison);
     }
 }
 
