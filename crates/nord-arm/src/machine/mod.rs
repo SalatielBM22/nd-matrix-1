@@ -105,6 +105,9 @@ pub struct Machine {
     pub irq_tick_step: u64,
     /// Interrupts injected with the CPSR I bit set (`inject_irq` ignores it, as Python does).
     pub irq_while_masked: u64,
+    /// Injected handlers abandoned at their cap ([`Machine::inject_irq`]); memory keeps their
+    /// state. A counter only.
+    pub irq_unfinished: u64,
     pub null_guard: bool,
     /// Address that stops `run_idle_skip` before executing it (boot to the main loop).
     pub stop_pc: Option<u32>,
@@ -153,6 +156,7 @@ impl Machine {
             wfi: 0,
             irq_tick_step: 0,
             irq_while_masked: 0,
+            irq_unfinished: 0,
             null_guard: false,
             stop_pc: None,
             dsp_return: None,
