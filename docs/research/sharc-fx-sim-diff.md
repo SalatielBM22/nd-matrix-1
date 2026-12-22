@@ -55,7 +55,7 @@ In SIMD mode the simulator applies system-register operations to the complement 
 
 ## Circular buffers and the multi-tap reverb (D1110)
 
-The firmware sets `MODE1.CBUFEN` at start-up; the first runs of this note did not. The harness now does (`MODE1 = 0x1E10000`), and every routine was run again.
+The firmware sets `MODE1.CBUFEN` at start-up; the first runs of this note did not. The harness now does (`MODE1 = 0x1E10000`), and every routine was run again: no exact result changed.
 
 The multi-tap reverb had not returned on the simulator: it stalled at the delay-line load `R1 = DM(I2, M4)` (`0x120E8C`, found by patching `RTS` into `0x120D8A`) with `I2 = 0xC00B555C` on the model. Two causes:
 

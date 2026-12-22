@@ -85,7 +85,7 @@ def main():
     img = open(a.image, 'rb').read()
     parcels = {f: ''.join('%04X' % p for p in struct.unpack('<%dH' % n, img[at * 2:(at + n) * 2]))
                for f, (at, n, _) in FORMS.items()}
-    syms = {l.split()[1]: int(l.split()[2], 16) for l in open(a.fixture) if l.startswith('sym ')}
+    syms = {row.split()[1]: int(row.split()[2], 16) for row in open(a.fixture) if row.startswith('sym ')}
     rnd = random.Random(5)
     scr = [rnd.getrandbits(32) for _ in range(cd.SCR_WORDS)]
     made, lines = cases(), []
@@ -96,16 +96,19 @@ def main():
         word = parcels[form]
         lines.append(word + '0001' * (10 - len(word) // 4) + ' ' + ' '.join('%08X' % w for w in st))
     path = os.path.join(a.work, 'dag.txt')
-    open(path, 'w').write('plus\nscr ' + ' '.join('%08X' % w for w in scr) + '\n' + '\n'.join(lines) + '\n')
-    model = subprocess.check_output([os.path.abspath(a.census_run), a.fixture, path], universal_newlines=True)
+    head = 'plus\nscr ' + ' '.join('%08X' % w for w in scr)
+    open(path, 'w').write('\n'.join([head] + lines) + '\n')
+    model = subprocess.check_output([os.path.abspath(a.census_run), a.fixture, path],
+                                    universal_newlines=True)
     out = path + '.sim'
     if os.path.exists(out):
         os.remove(out)
-    subprocess.check_call([sys.executable, os.path.join(HERE, 'sim_batch.py'), a.dxe, path, '--output', out,
-                           '--target', '21571', '--case-timeout', '100000'])
+    batch = [sys.executable, os.path.join(HERE, 'sim_batch.py'), a.dxe, path, '--output', out]
+    subprocess.check_call(batch + ['--target', '21571', '--case-timeout', '100000'])
     k = names.index('i2')
     score, total = collections.Counter(), 0
-    for (_, i, m, length, base), s, r in zip(made, open(out).read().split('\n'), model.split('\n')):
+    sim = open(out).read().split('\n')
+    for (_, i, m, length, base), s, r in zip(made, sim, model.split('\n')):
         if not s or s.startswith(('HALT', 'FAULT')):
             continue
         total += 1
