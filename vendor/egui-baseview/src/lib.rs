@@ -1,4 +1,5 @@
 mod renderer;
+pub mod pass_gate;
 pub mod repaint_filter;
 mod translate;
 mod window;

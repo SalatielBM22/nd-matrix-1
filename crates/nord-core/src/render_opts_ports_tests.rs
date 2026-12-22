@@ -358,3 +358,28 @@ fn b3_bass_exact_flag_parses_and_switches_both_organ_layers() {
     .apply_exact(&mut e);
     assert!(!e.organ_a.b3_bass_exact_on() && !e.organ_b.b3_bass_exact_on());
 }
+
+#[test]
+fn wired_word_flags_parse_summarize_and_apply() {
+    let d = FirmwareOptions::default();
+    for c in [&d, &FirmwareOptions::firmware_all()] {
+        assert!(!c.fx.compressor_response && !c.fx.delay_fb_filter && !c.fx.delay_ping_pong);
+    }
+    let flags = [
+        "--fx-compressor-response",
+        "--fx-delay-fb-filter",
+        "--fx-delay-ping-pong",
+    ];
+    let o = FirmwareOptions::from_args(&args(&flags)).unwrap();
+    assert!(o.fx.compressor_response && o.fx.delay_fb_filter && o.fx.delay_ping_pong);
+    for f in flags {
+        assert!(o.summary().contains(f.trim_start_matches('-')), "{f}");
+    }
+    let mut e = crate::engine::Stage4Engine::new(48_000.0);
+    d.apply_to(&mut e);
+    assert!(e.fx_chains.iter().all(|c| !c.firmware_fx.delay_ping_pong));
+    o.apply_to(&mut e);
+    assert!(e.fx_chains.iter().all(|c| c.firmware_fx.compressor_response
+        && c.firmware_fx.delay_fb_filter
+        && c.firmware_fx.delay_ping_pong));
+}

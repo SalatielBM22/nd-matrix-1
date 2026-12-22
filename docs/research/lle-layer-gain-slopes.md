@@ -21,7 +21,7 @@ The remaining +8 to +10 dB is **not** shown to be a native gain error. It is a l
 
 ## 2. Method
 
-Per program, one layer isolated (the others at level 0), `ns4 render-patch` note 60 against `lle_golden` (`smp-key` for piano with the program's own `.npno`, `sy-key` for sample), held-window RMS.
+Per program, one layer isolated (the others at level 0), `ns4 render-patch` note 60 against `lle_golden` (`smp-key` for piano with the program's own `.npno`, `sy-key` for sample), held-window RMS. The tool rejects a program with only piano B enabled (`smp-key` binds and taps layer A) and a `--sample` other than the stand-in (`native_si` names it); neither case occurs in the published run.
 
 | Variant | Change |
 |---|---|
