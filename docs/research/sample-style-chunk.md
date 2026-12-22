@@ -97,7 +97,7 @@ This corrects the group start `+45 / +57 / +69` assumed above: the groups start 
 
 ## What the ARM does with the parsed fields (OQ77)
 
-Checked 2026-12-22, OS v1.66, `tools/sty_apply_map.py` ([data/sty-apply-map.csv](data/sty-apply-map.csv)). Routine `0xC01C1ACC(layer + 0x238, object + 0xFC)` writes the parsed struct into a parameter block of the synth layer; one case of the ARM apply switch calls it (`0xC0019384`). The tool calls it directly on one sample and changes one field at a time (bytes 1, 64, 100, 127; the `u32` fields 10, 1000, 2000). Tag: VERIFIED (run) for destination and law at those probes.
+Checked 2026-12-22, OS v1.66, `tools/sty_apply_map.py` ([data/sty-apply-map.csv](data/sty-apply-map.csv)). Routine `0xC01C1ACC(layer + 0x238, object + 0xFC)` writes the parsed struct into a parameter block of the synth layer; one case of the ARM apply switch calls it (`0xC0019384`). Its first argument is the block of the synth layer object the apply switch passes (entry 0 of `0xC05B028C`). The tool calls it directly on one sample and changes one field at a time (bytes 1, 64, 100, 127; the `u32` fields 10, 1000, 2000). Tag: VERIFIED (run) for destination and law at those probes.
 
 | `sty` bytes | Block offset | Written value |
 |---|---|---|
@@ -111,9 +111,30 @@ Checked 2026-12-22, OS v1.66, `tools/sty_apply_map.py` ([data/sty-apply-map.csv]
 | 18, 19, 20 | `0xA4`, `0xAC`, `0xB4` | float `n / 127` |
 | 28, 29, 30 | `0x118`, `0x128`, `0x130` | float `n / 127` |
 | 33, 34, 38 | `0x15C`, `0x164`, `0x16C` | float `n / 127` |
-| 8; 9; 12 | `0x1C`, `0x20`; `0x2C..0x34`; `0x48` | `n` |
+| 8; 9; 12 | `0x1C`; `0x2C`, `0x30`; `0x48` | `n` |
 | 22, 23, 24, 32, 89 | `0xD4`, `0xDC`, `0xE4`, `0x154`, `0x1C8` | `n` |
 | 26, 27 | `0x100`, `0x108` | `n + 1` |
 | 6 | `0x9`, `0x24` | flags `n == 127`, `n != 127` |
 
-Not covered: other bytes are read and change nothing at these probes on this sample (they may be gated, as 82..84 are), and which DSP parameter each block word drives was not traced.
+The 82..84 rows are not in the CSV: they need byte 88 set (`sty_apply_map.py ... --set-field 0x14c=1`).
+
+Correction (2026-12-22): the first version of this tool passed another object (`0x90682C80`) and saw the routine end in a fault. With the object above it returns, the laws are unchanged and four destination rows (`0x20`, `0x34`) drop out.
+
+Not covered: other bytes are read and change nothing at these probes on this sample (they may be gated, as 82..84 are).
+
+## Which DSP words the block reaches (OQ77)
+
+Checked 2026-12-22, OS v1.66, `tools/sty_send_map.py` ([data/sty-send-map.csv](data/sty-send-map.csv)). The block is split into eight groups; each group object holds a reader function at `+4`, and each reader takes the block address and sends host-to-DSP words. The tool calls the readers directly (the harness key press does not run them, and what schedules them was not traced), changes one parsed field to two values and lists the DM words that differ. Same sample, gates as the sample has them. Tag: VERIFIED (run) for "this field changes these words"; no DSP-side reader of the addresses was traced, so the sound parameter is not named.
+
+| Reader | DM words | `sty` bytes that change them | Shape |
+|---|---|---|---|
+| `0xC01BE108` | `0xB1CCE..0xB1D4D` | 47, 59, 71 (one half of the word), 51, 63, 75 (other half) | runs of up to 64 words per key range; `0x3800` halves move |
+| `0xC01BE108` | `0xB1D4F..0xB1FD2` | 43, 55, 67, 89 | float words, up to 640 |
+| `0xC01BBE4C` | `0xB16C2..0xB1742` (129 words) | 79, 80, 81, 85, 86, 87 | low 3 bytes from 79..81, high byte from 85..87 |
+| `0xC01BF400` | `0xB13BC..0xB143C` (129 words) | 26, 27 | index words |
+| `0xC01BF77C` | `0xE1202..0xE1282` (129 words) | 10, 14, 15, 16, 22, 23, 24 | fields of one packed word |
+| `0xC01BF77C`, `0xC01BC5C0` | 130 words; `0xC1B4B..0xC1B4D` | 6 (value 127 keeps them, others zero them) | gate |
+| `0xC01BC5C0` | `0xC1B4B`, `0xC1B4C`, `0xC1B4D`, `0xC1B4E` | 33, 34, 38, 32 | one scalar each; 10 flips the sign of `0xC1B4B` |
+| `0xC01BD218` | `0xC1B49`, `0xC1B4A` | 12 | float flags |
+
+A 129-word run is one word per MIDI key plus one (inferred from the length). Bytes 8, 9, 18, 19, 20, 28, 29, 30, 82..84 and 88 changed no word here.
