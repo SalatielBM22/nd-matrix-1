@@ -4,6 +4,13 @@
 use super::fw_clean_drive::FwCleanDrive;
 use super::*;
 
+/// Engine samples to the samples the routine gets, and back out by the inverse (it clips, so the
+/// scale sets its level). **EMPIRICAL** (D1188, `docs/research/fx-same-input.md`): the oracle's
+/// effects-off audio through the native racks of factory programs; with 1.0 the drive left three
+/// heavy programs 4.5 to 6.8 dB low, with 0.5 they are within 1.7 dB. Fitted on 18 programs and
+/// tied to the census level offset, not read from the firmware.
+const INPUT_SCALE: f32 = 0.5;
+
 /// The routine with its frame-by-frame buffers. The block is the unit's frames per call, so the
 /// stage adds that many DSP frames of latency, plus the converter's when the rate match is on.
 #[derive(Debug, Clone)]
@@ -53,11 +60,13 @@ impl FwCleanDriveStage {
 
     /// One frame at the caller's rate through the routine.
     pub(super) fn process_frame(&mut self, target: f32, frame: [f32; 2]) -> [f32; 2] {
+        let frame = frame.map(|x| x * INPUT_SCALE);
         let block = &mut self.block;
-        match &mut self.rate {
+        let out = match &mut self.rate {
             Some(rm) => rm.process_frame(frame, |f| block.process_frame(target, f)),
             None => block.process_frame(target, frame),
-        }
+        };
+        out.map(|x| x / INPUT_SCALE)
     }
 }
 
@@ -148,7 +157,12 @@ mod tests {
             })
             .collect();
         for block in want.chunks_mut(4) {
-            bare.process_block(fw_map::unit_to_ui(0.5) / 127.0, block);
+            let mut scaled: Vec<[f32; 2]> =
+                block.iter().map(|f| f.map(|x| x * INPUT_SCALE)).collect();
+            bare.process_block(fw_map::unit_to_ui(0.5) / 127.0, &mut scaled);
+            for (out, x) in block.iter_mut().zip(scaled) {
+                *out = x.map(|x| x / INPUT_SCALE);
+            }
         }
         assert!(got[..4].iter().all(|f| *f == [0.0; 2]));
         assert_eq!(got[4..], want[..]);
@@ -248,5 +262,21 @@ mod tests {
         run(&mut fx, 8);
         let st = fx.fw_clean_drive.as_ref().unwrap();
         assert!(st.rate.is_none() && st.block.frames == 4);
+    }
+
+    #[test]
+    fn the_stage_hands_the_routine_half_the_engine_level() {
+        let mut stage = FwCleanDriveStage::new(2, None);
+        let mut drive = FwCleanDrive::default();
+        let mut want = Vec::new();
+        let input: Vec<[f32; 2]> = (0..64).map(|i| [(i as f32 * 0.3).sin() * 0.4; 2]).collect();
+        for pair in input.chunks(2) {
+            let mut block = [pair[0].map(|x| x * 0.5), pair[1].map(|x| x * 0.5)];
+            drive.process_block(0.8, &mut block);
+            want.extend(block.map(|f| f.map(|x| x * 2.0)));
+        }
+        let got: Vec<[f32; 2]> = input.iter().map(|&x| stage.process_frame(0.8, x)).collect();
+        // one block of latency
+        assert_eq!(got[2..], want[..want.len() - 2]);
     }
 }

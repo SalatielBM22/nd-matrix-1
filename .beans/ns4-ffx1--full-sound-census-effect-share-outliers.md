@@ -1,7 +1,7 @@
 ---
 # ns4-ffx1
 title: 'FX: attribute the effect-share outliers of the full-sound census'
-status: todo
+status: in-progress
 type: task
 priority: high
 created_at: 2026-12-22T17:00:00Z
@@ -27,12 +27,14 @@ Level is relative to the median, so a constant bus or master error is also untes
 The native FX, bus and master level path matches the firmware.
 
 ## Acceptance Criteria
-- [ ] Each candidate is run with one same input signal into the native and LLE FX chains
-- [ ] Faults found are fixed or tracked, and matching chains are recorded as such
+- [x] Each candidate is run with one same input signal into the native and LLE FX chains (one-source programs; [fx-same-input](../docs/research/fx-same-input.md))
+- [x] Faults found are fixed or tracked, and matching chains are recorded as such
 - [ ] An absolute level reference for the LLE host buffer, or a statement that none exists
 
 ## Out of Scope
 Synth, organ, sample and piano sources.
 
 ## Summary of Changes
-None yet.
+- Same-input harness `fx_same_input` and `tools/lle_fx_same_input.py`: 95 of 156 programs within limits by default.
+- Clean drive input scale 0.5 (D1188), opt-in.
+- Open: `Twin` / `JC` voicings (`ns4-4p0s`), `Time Warp Saw` mod 2, whether `--fx-clean-drive` becomes the default.

@@ -53,6 +53,8 @@ RMS gain over dry, 440 Hz sine, per-frame stage (port against `tanh`):
 
 The routine clips, so its level depends on the scale of the samples it gets. **ASSUMED:** engine samples are on the FX bus scale, as for `FwAmpDrive`.
 
+**Update 2026-12-22 (D1188):** the scale is no longer 1. Fed with the oracle's effects-off audio, scale 1 left the three heavy-drive factory programs 4.5 to 6.8 dB low; scale 0.5 brings them within 1.7 dB ([fx-same-input](fx-same-input.md)). The table above is in routine input units.
+
 ## Implications
 
 - `FirmwareFx::clean_drive` (`--fx-clean-drive`, off by default) replaces the `tanh` drive on amp off, `LP24` and `HP24`, after the EQ, and on `To Rotary` for the organ layers only. Factory programs with drive up there: 40 (amp off) and 2 (`LP24`).
