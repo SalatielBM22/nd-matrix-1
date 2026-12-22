@@ -532,3 +532,19 @@ fn mod1_clock_is_off_by_default_and_reaches_every_fx_chain() {
     o.apply_to(&mut e);
     assert!(e.fx_chains.iter().all(|c| c.firmware_fx.mod1_clock));
 }
+
+#[test]
+fn delay_fb_rate_is_off_by_default_and_reaches_every_fx_chain() {
+    assert!(!FirmwareOptions::default().fx.delay_fb_unit_rate);
+    assert!(!FirmwareOptions::firmware_all().fx.delay_fb_unit_rate);
+    let o = FirmwareOptions::from_args(&args(&["--fx-delay-fb-rate"])).unwrap();
+    assert!(o.fx.delay_fb_unit_rate && o.summary().contains("fx-delay-fb-rate"));
+    let mut e = crate::engine::Stage4Engine::new(48_000.0);
+    o.apply_to(&mut e);
+    assert!(e.fx_chains.iter().all(|c| c.firmware_fx.delay_fb_unit_rate));
+    FirmwareOptions::default().apply_exact(&mut e);
+    assert!(e
+        .fx_chains
+        .iter()
+        .all(|c| !c.firmware_fx.delay_fb_unit_rate));
+}

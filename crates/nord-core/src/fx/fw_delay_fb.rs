@@ -76,6 +76,9 @@ fn pole(hz: f64, fs: f64) -> f64 {
 /// rate `fs`. Each word is linear in `fb01` between the poles of two corner frequencies; `Off` is
 /// not a bypass (5 Hz high-pass, 7.5 kHz low-pass).
 ///
+/// The table is the default filter. It reads the words at half the rate of their unit, so the
+/// firmware's corners are twice these ([`design_rate`]).
+///
 /// | mode | high-pass Hz (fb 0 .. 127) | low-pass Hz |
 /// |---|---|---|
 /// | Off | 5 | 7500 |
@@ -100,6 +103,20 @@ pub(super) fn feedback_poles(mode: DelayFilterMode, fb01: f32, fs: f32) -> (f32,
         a + (b - a) * x
     };
     (lerp(hp) as f32, -lerp(lp) as f32)
+}
+
+/// The rate the words are worked out at: the engine's `fs`, or half of it under
+/// `FirmwareFx::delay_fb_unit_rate`, which puts every corner of [`feedback_poles`] an octave up.
+///
+/// VERIFIED: the ARM writes its words for the sample rate of the unit (86,804.69 Hz synth,
+/// 43,402.34 Hz piano and organ, `docs/research/fx-unit-rates.md`), twice the rates the corner
+/// table was read at, so the firmware's corners are twice the table's.
+pub(super) fn design_rate(fs: f32, unit_rate: bool) -> f32 {
+    if unit_rate {
+        fs / 2.0
+    } else {
+        fs
+    }
 }
 
 /// State of the engine delay's firmware feedback filter: both channels and the cached words.
@@ -169,6 +186,41 @@ mod tests {
                 assert!(ulp <= 2, "{mode:?} fb {fb} fs {fs}: {got} {ulp} ulp");
             }
         }
+    }
+
+    #[test]
+    fn at_the_unit_rate_the_firmware_words_need_corners_an_octave_up() {
+        // the captured words belong to units running at twice the rate the table was read at
+        for (mode, fb, fs, a1, a2) in CAPTURED {
+            let unit_rate = 2.0 * fs;
+            let at = design_rate(unit_rate, true);
+            let (g1, g2) = feedback_poles(mode, fb as f32 / 127.0, at);
+            for (got, want) in [(g1, a1), (g2, a2)] {
+                assert!(
+                    got.to_bits().abs_diff(want) <= 2,
+                    "{mode:?} fb {fb} fs {fs}"
+                );
+            }
+        }
+        // the low-pass of `Off` is at -3 dB near 15 kHz in place of 7.5 kHz
+        let gain_at = |unit_rate: bool, hz: f32| {
+            let mut f = FeedbackFilter::default();
+            let w = std::f32::consts::TAU * hz / 48_000.0;
+            (0..4800)
+                .map(|n| {
+                    let x = [(w * n as f32).sin(); 2];
+                    f.process(
+                        DelayFilterMode::Off,
+                        0.5,
+                        design_rate(48_000.0, unit_rate),
+                        x,
+                    )[0]
+                })
+                .skip(960)
+                .fold(0.0f32, |m, v| m.max(v.abs()))
+        };
+        assert!((gain_at(false, 7500.0) - 0.707).abs() < 0.02);
+        assert!((gain_at(true, 15_000.0) - 0.707).abs() < 0.02);
     }
 
     #[test]

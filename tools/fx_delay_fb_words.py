@@ -26,15 +26,16 @@ from pathlib import Path
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-#: Frame rate of the synth units; the piano and organ units run at half of it.
-SYNTH_RATE = 43402.34
+#: Sample rate of the synth units; the piano and organ units run at half of it
+#: (`tools/fx_delay_unit_rate.py`, `docs/research/fx-unit-rates.md`).
+SYNTH_RATE = 2 * 43402.34
 #: `(high-pass Hz, low-pass Hz)` endpoints at `kDlyFbkAmt` 0 and 127, by `kDlyFbkFilt` value
 #: (0 Bypass, 1 Low-pass, 2 High-pass, 3 Band-pass).
 CORNERS = (
-    ((5.0, 5.0), (7500.0, 7500.0)),
-    ((5.0, 5.0), (750.0, 1000.0)),
-    ((87.5, 62.5), (7500.0, 7500.0)),
-    ((87.5, 50.0), (750.0, 1000.0)),
+    ((10.0, 10.0), (15000.0, 15000.0)),
+    ((10.0, 10.0), (1500.0, 2000.0)),
+    ((175.0, 125.0), (15000.0, 15000.0)),
+    ((175.0, 100.0), (1500.0, 2000.0)),
 )
 #: Context offsets of the send matrix, `g_in ll rr xl xr rl lr`.
 MATRIX_OFFSETS = (-0x1B, -0x1A, -0x19, -0x18, -0x17, -0x16, -0x15)
