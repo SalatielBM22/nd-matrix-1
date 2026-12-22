@@ -14,7 +14,10 @@ enum Stage {
     Bass {
         exact: bool,
     },
-    B3,
+    /// The B3 stage; `fast` picks the f64 routines (`--b3-processor-fast on`).
+    B3 {
+        fast: bool,
+    },
     Farfisa,
 }
 
@@ -30,8 +33,9 @@ fn layer(stage: Stage) -> OrganLayer {
             o.set_b3_bass_processor(true);
             o.b3_bass_firmware_loaded()
         }
-        Stage::B3 => {
+        Stage::B3 { fast } => {
             o.model = OrganModel::B3;
+            o.set_b3_processor_fast(fast);
             o.tonewheel_source = ToneWheelSource::B3Wheels;
             o.set_b3_processor(true);
             o.b3_firmware_loaded()
@@ -73,7 +77,8 @@ fn main() {
     for (name, stage) in [
         ("b3 bass", Stage::Bass { exact: true }),
         ("b3 bass fast", Stage::Bass { exact: false }),
-        ("b3", Stage::B3),
+        ("b3", Stage::B3 { fast: false }),
+        ("b3 fast", Stage::B3 { fast: true }),
         ("farfisa", Stage::Farfisa),
     ] {
         let t = Instant::now();
@@ -89,7 +94,12 @@ mod tests {
 
     #[test]
     fn every_stage_sounds_and_renders_deterministically() {
-        for stage in [Stage::Bass { exact: true }, Stage::B3, Stage::Farfisa] {
+        for stage in [
+            Stage::Bass { exact: true },
+            Stage::B3 { fast: false },
+            Stage::B3 { fast: true },
+            Stage::Farfisa,
+        ] {
             let (peak, hash) = render(stage, 2_000);
             assert!(peak > 0.0 && peak.is_finite(), "{stage:?}");
             assert_eq!(render(stage, 2_000), (peak, hash), "{stage:?}");

@@ -41,6 +41,25 @@ Re-checked with this change: `tools/msg_script_scan.py` over the boot L2 script 
 
 **Leslie: the L2 block is not code.** The 5,910 words the ARM writes to `0x200C0000..0x200F1CA0` (`target/bulk/pno_l2.script`, [arm-bulk-tables](arm-bulk-tables.md)) read as 11,820 int16 values of a smooth waveform table (starts -1859, -1200, -578, 0, 531, 1011; peak 16,383; mean absolute step 0.32 of the standard deviation), copied by the block copier `0xC01C0B3C` from a segment list, 5,910 words for PNO once and for ORG twice, and [arm-boot-state](arm-boot-state.md) s1 found that no pass chain reads it. It has no entry address to execute. A literal scan of the block for `0x1256AD`, `0xC2F48`, `0xC2F82`, `0xC2E06`, `0x1237F8` (three byte layouts) finds none. So candidate (a) of [b3-leslie-install-hunt](b3-leslie-install-hunt.md) (an L2 code routine that installs the chain) is refuted as stated; what stays open is the consumer of the table (DMA, [arm-boot-state](arm-boot-state.md)) and, as before, the writer of the chain head and element words.
 
+## 6. Cost and the native B3 processor (2026-12-22)
+
+The processor `0x121E2B` (1,118 rows, FNV `237b7b309a5dc1ba`) is written as equations like the Bass one (D299): `organ/b3_bass_fw/native/b3_proc.rs` calls, per frame, a 40 pair ring dot product (`b3_head::head`), eight lattice sections and the output biquads (the Bass code), the first delay line (Bass), a second ring dot product with a biquad, the shaper (`if gt`, float `clip`, `if lt`) and a filter (`b3_mid`), a second delay line of 30 pairs, the mix (`b3_head::mix`) and the last output stage (Bass).
+
+| Check | Result | Tag |
+|---|---|---|
+| Against the compiled interpreter, whole DM window and both output words after every call | equal: 600 calls of the oracle chord (from call 300 with every data register, index register and flag scrambled), 8 random windows, 24 random states including NaN and Inf (`native::tests_b3`, OS v1.66 and v1.68 files) | VERIFIED |
+| The random state reaches the shaper branches | negating the `gt` test, dropping the `lt` branch or the `clip` each fails `the_b3_processor_agrees_on_random_state` (checked by hand once) | VERIFIED |
+| Fast mode (`--b3-processor-fast on`) | -121.7 dB RMS of the signal against the exact stage over 4,000 calls of the chord with percussion on (`fast_b3_output_stays_close_to_the_exact_one`, limit -90) | VERIFIED |
+
+Cost, release build, one shared cloud host, OS v1.66 file:
+
+| Measurement | Interpreted processor | Native exact | Native fast |
+|---|---|---|---|
+| `organ_fw_bench`, s of CPU per second of audio | 0.385 to 0.397 | 0.315 | 0.075 |
+| `ns4 bench --scenario organ-b3` / `organ-b3-fast`, ms per 128 frame block (mean) | 1.72 | 1.38 to 1.44 | 0.75 to 0.76 |
+
+`f64` arithmetic inside the interpreter gives no speedup (0.224 against 0.225 s/s for the processor alone), so the dispatch is the cost of the interpreter and the 40 bit float is the cost of the native code. Exact mode stays over the 0.8 ms budget. Fast mode meets it, and stays off by default because it changes output bits.
+
 ## Implications
 
 - The B3 stage is available opt-in; a default flip needs an A/B listening and the owner's OK (D22).
