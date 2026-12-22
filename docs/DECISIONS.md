@@ -385,7 +385,8 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 | [D2](#d2-high-level-dsp-emulation-over-low-level-sharc-instruction-emulation) | 2026-11-10 | High-Level DSP Emulation (HLE) over low-level SHARC instruction emulation | accepted |
 | [D1](#d1-rust-core-for-dsp-engines-and-cbin-parsers) | 2026-11-10 | Rust core (`nord-core`) for DSP engines and `CBIN` binary parsers | accepted |
 | [D331](#d331-piano-level-the-audits-85-db-is-the-replay-velocity-the-default-stays-slew-and-chain-stay-opt-in-guard-added) | 2026-12-18 | The audit's piano level conflict (default +8.5 dB, `--piano-slew-fw` -8.1 dB on Velvet) is the uniform-100 replay: at the played velocities the default is within 3.4 dB of six clips; no default flips (guard fails for chain and slew); `tools/piano_level_guard.py` | accepted |
-| [D501](#d501-no-simd-library-and-no-engine-block-processing-yet-a-measured-cabinet-prototype-is-bit-identical-at-13x-to-16x) | 2026-12-21 | Do not add `fearless_simd` or block processing yet: per-frame engine bookkeeping is under 2 % of instructions, and runtime dispatch on the cabinet FIR (the best candidate) is bit identical but worth about 2 % of `idle` | proposed (renumber on merge) |
+| [D501](#d501-no-simd-library-and-no-engine-block-processing-yet-a-measured-cabinet-prototype-is-bit-identical-at-13x-to-16x) | 2026-12-21 | Do not add `fearless_simd` or block processing yet: per-frame engine bookkeeping is under 2 % of instructions, and runtime dispatch on the cabinet FIR (the best candidate) is bit identical but worth about 2 % of `idle` | superseded in part by D520 |
+| [D520](#d520-the-engine-renders-in-blocks-of-up-to-64-frames-the-seven-fx-racks-are-independent-jobs) | 2026-12-22 | `process_block*` renders generate, FX and mix stages over up to 64 frames; each rack is an `FxJob` that can run on another thread; output bit identical to the frame render | accepted (renumber on merge) |
 
 ---
 
@@ -4418,7 +4419,7 @@ The rate matches in all three; the score of the clock word is better than flag o
 
 ### D501. No SIMD library and no engine block processing yet; a measured cabinet prototype is bit identical at 1.3x to 1.6x
 
-- **Status:** proposed (renumber on merge).
+- **Status:** superseded (the block processing part, by D520; the SIMD part is unchanged).
 - **Decided by:** pending (owner).
 - **Context:** Issue #691 proposes block processing and runtime-dispatched SIMD through `fearless_simd`. Portable release binaries are SSE2 on x86-64.
 - **Decision:** Add neither for now. Keep removing repeated and bounds-checked work in the scalar paths.
@@ -4551,3 +4552,14 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** A mouse has no long press convention, and each action should take one click whatever has the focus.
 - **Alternatives:** Keep the hardware-like single button (rejected: the reported problem); double click to toggle (rejected: not discoverable).
 - **Impact:** `modern_ui/bays/`, `modern_ui/zones.rs`, [control-inventory](specs/control-inventory.md) 9b.2. Faders are 22 px shorter. The classic panel is unchanged.
+
+### D520. The engine renders in blocks of up to 64 frames; the seven FX racks are independent jobs
+
+- **Status:** accepted (renumber on merge).
+- **Decided by:** owner, 2026-12-22 (asked for block processing and SIMD after [simd-eval-691](research/simd-eval-691.md), relayed by the coordinating session).
+- **Context:** Heavy presets take about 3.1 ms of a 2.667 ms block. D501 measured that a block API alone removes little; running the racks on several cores needs one.
+- **Decision:** `process_block` and `process_block_multi` run three stages over at most 64 frames: layers (frame by frame), one `FxJob` per rack, mix. `render_frame_multi` is a block of one frame, so there is one code path. MIDI stays between calls.
+- **Why:** A rack owns all its state and reads only its own signal, the morph controllers and the tempo, which are constant inside a call, so jobs can run in any order with no change of output ([block-render-691](research/block-render-691.md)).
+- **Alternatives:** keep the frame loop (D501; no unit of work to hand to another core); a thread per rack with a per frame barrier (synchronisation 48,000 times a second); blocks through the generators too (Organ B depends on Organ A frame by frame, and it gains nothing alone).
+- **Impact:** `engine/{block,mix,mod,output_routing}.rs`, [effects-and-routing](specs/effects-and-routing.md) section 2.11. Callers of `render_frame` (standalone, plugin) are unchanged and see blocks of one.
+
