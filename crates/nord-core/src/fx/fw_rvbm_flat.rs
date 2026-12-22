@@ -188,6 +188,17 @@ mod tests {
                     flat.core.wr(CTX + 43, 0.4f32.to_bits());
                     port.core.wr(CTX + 43, 0.4f32.to_bits());
                 }
+                // The captured banks are equal and their `a1` is zero: distinct words show a
+                // swapped bank or a wrong `a1` term.
+                if color == 2 {
+                    let words = [
+                        0.29f32, 0.57, 0.28, -0.11, 0.17, 0.31, 0.55, 0.27, 0.13, 0.15,
+                    ];
+                    for (k, w) in words.into_iter().enumerate() {
+                        flat.core.wr(BANK[0] + k as u32, w.to_bits());
+                        port.core.wr(BANK[0] + k as u32, w.to_bits());
+                    }
+                }
                 flat.never_skip();
                 port.never_skip();
                 let mut seed = 0x1234_5677 + rvb_type as u32;
@@ -218,6 +229,52 @@ mod tests {
                     port.core.ticks() > STATIC_STEPS_WRAP,
                     "the port did not run"
                 );
+            }
+        }
+    }
+
+    /// A word with the sign of a NaN removed: the single itself, or the packed short floats of
+    /// the rings (largest magnitude). Rust leaves the sign of a computed NaN open (x86 and
+    /// aarch64 differ, and operands may be commuted), so no port can promise it.
+    fn any_nan(w: u32) -> u32 {
+        if f32::from_bits(w).is_nan() {
+            return f32::NAN.to_bits();
+        }
+        let mut w = w;
+        // (magnitude, sign) of the low and the high half
+        for (top, sign) in [(0x7FFF, 0x8000), (0x7FFF_0000, 0x8000_0000)] {
+            if w & top == top {
+                w &= !sign;
+            }
+        }
+        w
+    }
+
+    /// Infinities and NaNs against the zeros the routine multiplies by all the time: `a1` of
+    /// both banks and the dry gain at full amount. `E40::mul` gives +0 for any zero operand.
+    #[test]
+    fn non_finite_input_leaves_the_words_of_the_generated_port() {
+        use super::super::fw_ext40::E40;
+        for bad in [f32::INFINITY, f32::NEG_INFINITY, f32::NAN] {
+            let mut flat = ReverbMulti::<E40>::new(2).unwrap();
+            let mut port = ReverbMulti::<E40>::new(2).unwrap();
+            flat.never_skip();
+            port.never_skip();
+            for call in 0..40 {
+                let mut a = [[0.25, 0.0]; 4];
+                if call == 3 {
+                    a[0] = [bad, 0.0];
+                }
+                let mut b = a;
+                flat.process_block4(&mut a);
+                generated(&mut port, &mut b);
+                let bits = |x: [[f32; 2]; 4]| x.map(|f| f.map(|v| any_nan(v.to_bits())));
+                assert_eq!(bits(a), bits(b), "{bad} call {call}");
+                let at = image(&flat)
+                    .iter()
+                    .zip(image(&port))
+                    .position(|(x, y)| any_nan(*x) != any_nan(y));
+                assert_eq!(at, None, "{bad} call {call}");
             }
         }
     }

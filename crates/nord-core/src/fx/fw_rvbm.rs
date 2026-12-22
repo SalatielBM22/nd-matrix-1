@@ -1,8 +1,9 @@
 //! The firmware multi-tap reverb of types 2..11 (module `0xC02BB44C`): wrapper `0x120FDB` around
 //! the packed core `0x120D8A`, as an opt-in effect.
 //!
-//! [`ReverbMulti`] runs the generated instruction-level port (`fw_rvbm_steps_wrap.rs`,
-//! `fw_rvbm_steps_core.rs`) on the register machine of `fw_leslie_core.rs`, on the real instance
+//! [`ReverbMulti`] runs the wrapper as a flat kernel (`fw_rvbm_flat.rs`, equal to the generated
+//! `fw_rvbm_steps_wrap.rs`, its test reference) around the generated core
+//! (`fw_rvbm_steps_core.rs`) on the register machine of `fw_leslie_core.rs`, on the real instance
 //! of the synth unit L6 (core 2 row 0: DM `0xC1A28`, `fw_rvbm_words.rs`) with the ARM's type words
 //! of `kRvbType`. The routine takes **4 stereo frames per call**, filters them with three fs/4
 //! biquads, runs the two-ring packed multi-tap core (FPACK / FUNPACK 16:16 words, a 20,480 word
