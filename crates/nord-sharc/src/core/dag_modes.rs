@@ -63,11 +63,10 @@ impl Core {
     /// + L)` is empty, and a step of zero or more that ends above `B + L`, or a negative step that
     /// ends below `B`, sets CB7S / CB15S. The ADSP-21489 simulator sets nothing here (its census
     /// agreed with the model, `L = 0` there is a plain linear index).
-    /// ASSUMED: the two equality cases, the end landing exactly on `B + L = B` (`new == B` counts
-    /// as over for a step of zero or more and as inside for a negative step): no probe lands on it
-    /// (`plus_probe_gen1.py` has `L = 0` with `B` 0 or `I - 16`, steps of 0, +-1, +-4, +-32).
-    /// Pinned by `length_zero_boundary_cases_follow_the_model_rule`; a probe with `B = I + step` on
-    /// the CCES simulator would settle it.
+    /// VERIFIED (ADSP-21571, `assumed_probe.py --group modify`, 120 cases): the two equality cases,
+    /// the end landing exactly on `B + L = B` (`new == B` counts as over for a step of zero or more
+    /// and as inside for a negative step). Pinned by
+    /// `length_zero_boundary_cases_follow_the_model_rule`.
     /// ASSUMED: the interrupt `CB7I` / `CB15I` is not latched for this case (not probed).
     #[inline]
     pub(super) fn note_cb_length_zero(&self, ii: usize, old: u32, delta: u32, base: u32) {
@@ -88,8 +87,8 @@ impl Core {
     /// - VERIFIED for the register form (ADSP-21571 simulator, group `mod` of `plus_probe_gen1.py`,
     ///   replayed from `plus_probe_cases.txt`): `i7 = modify(i6, m4)` sets CB7S, the firmware forms
     ///   `i4 = modify(i7, m4)` and `i5 = modify(i7, m5)` do not.
-    /// - ASSUMED for the immediate form (Type 19, `exec_modify_imm`, which shares this function):
-    ///   the probe has `src == dst` only there; the same DAG path computes both forms. Pinned by
+    /// - VERIFIED for the immediate form (Type 19, `exec_modify_imm`, which shares this function),
+    ///   `Id != Is` included (ADSP-21571, `assumed_probe.py --group modify`). Pinned by
     ///   `immediate_modify_to_another_register_flags_the_destination`.
     pub(super) fn modify_to(&mut self, src: usize, dst: usize, delta: u32) -> u32 {
         let saved = self.cb_wrap.get();
@@ -146,7 +145,7 @@ mod tests {
         }
     }
 
-    /// Boundary of the empty buffer `[B, B + 0)` (ASSUMED equality rule, see
+    /// Boundary of the empty buffer `[B, B + 0)` (measured equality rule, see
     /// `note_cb_length_zero`).
     #[test]
     fn length_zero_boundary_cases_follow_the_model_rule() {
@@ -175,7 +174,7 @@ mod tests {
         }
     }
 
-    /// Type 19 `Id = MODIFY(Is, imm)` with `Id != Is` on SHARC+ (ASSUMED, see `modify_to`): the
+    /// Type 19 `Id = MODIFY(Is, imm)` with `Id != Is` on SHARC+ (see `modify_to`): the
     /// overflow belongs to `Id`; `i4 = modify(i7, 4)` sets nothing, `i7 = modify(i3, 4)` sets CB7S.
     #[test]
     fn immediate_modify_to_another_register_flags_the_destination() {

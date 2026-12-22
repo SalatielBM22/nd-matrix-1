@@ -39,8 +39,8 @@ impl Core {
     }
 
     /// Moves universal register `ureg` to or from data memory at `addr`. In SIMD mode a data
-    /// register transfer also moves the PEy register to or from `addr + 1` (ASSUMED from the
-    /// duplicated word pairs of the image data and the SIMD description of the reference).
+    /// register transfer also moves the PEy register to or from `addr + 1` (VERIFIED by
+    /// the SIMD states of the ADSP-21571 census, `docs/research/sharc-plus-census.md`).
     pub(super) fn mem_transfer(
         &mut self,
         d: &Decoded,

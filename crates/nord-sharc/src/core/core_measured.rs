@@ -50,3 +50,25 @@ fn model_runs_the_core_probe_like_the_simulator() {
         bad.join("\n")
     );
 }
+
+/// The same probe on the ADSP-21571. VERIFIED: ASTAT after the 19 instructions is as on the 21489,
+/// and every `TCOUNT` read is exactly 5 below it (`995 - k` against `1000 - k`): the cycle-accurate
+/// SHARC+ simulator spends 5 more cycles around `BIT SET MODE2`, with the same slope and stop rule.
+/// The model counts one cycle per instruction (`timer.rs`), so it reads 5 high there.
+#[test]
+fn the_sharc_plus_timer_reads_five_below_the_model() {
+    let f = Fixture::parse(include_str!(
+        "../../../../docs/research/sharc-seq/core21_fixture.txt"
+    ));
+    let want = measured(include_str!(
+        "../../../../docs/research/sharc-seq/core21_measured.txt"
+    ));
+    let mut c = Core::new(&[]);
+    c.sharc_plus = true;
+    let got = f.run(&mut c, 1_000_000).expect("the probe runs");
+    let timer = got.len() - 106..got.len() - 1;
+    for (i, (g, w)) in got.iter().zip(&want).enumerate() {
+        let offset = if timer.contains(&i) { 5 } else { 0 };
+        assert_eq!(*g, w + offset, "word {i}");
+    }
+}
