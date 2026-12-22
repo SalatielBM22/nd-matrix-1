@@ -19,6 +19,7 @@ mod fw_amp_types;
 mod fw_autopan;
 mod fw_awah;
 mod fw_cabinet;
+mod fw_cabinet_simd;
 mod fw_cabinet_taps;
 mod fw_chorus;
 mod fw_chorus4;
