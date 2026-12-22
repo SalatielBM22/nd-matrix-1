@@ -109,13 +109,19 @@ def probe(
         ec.ast.call_preserving(emu, am.APPLY, block, parsed, max_insns=5_000_000)
         emu.clear_messages()
         ec.ast.call_preserving(emu, SENDER, block, max_insns=5_000_000)
-        sent = {m.dm_word: m.word2 for m in emu.messages}
+        sent: dict[tuple[str, int], dict[int, int]] = {}
+        for m in emu.messages:
+            sent.setdefault((m.chip, m.core), {})[m.dm_word] = m.word2
         for k in range(WORDS):
-            word = sent.get(TABLE_DM + k, -1)
             expected = predict(k, release, attack, decay, bool(gate))
-            if word != expected:
+            differences = [
+                off_by(words.get(TABLE_DM + k, -1), expected)
+                for words in sent.values()
+                if words.get(TABLE_DM + k, -1) != expected
+            ]
+            if differences or not sent:
                 bad += 1
-                worst = max(worst, off_by(word, expected))
+                worst = max([worst, *differences]) if sent else 255
     return bad, ns.trials * WORDS, worst
 
 

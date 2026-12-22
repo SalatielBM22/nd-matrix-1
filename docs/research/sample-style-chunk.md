@@ -124,7 +124,7 @@ Not covered: other bytes are read and change nothing at these probes on this sam
 
 ## Which DSP words the block reaches (OQ77)
 
-Checked 2026-12-22, OS v1.66, `tools/sty_send_map.py` ([data/sty-send-map.csv](data/sty-send-map.csv)). The block is split into eight groups; each group object holds a reader function at `+4`, and each reader takes the block address and sends host-to-DSP words. The tool calls the readers directly (the harness key press does not run them, and what schedules them was not traced), changes one parsed field to two values and lists the DM words that differ. Same sample, gates as the sample has them. Tag: VERIFIED (run) for "this field changes these words"; no DSP-side reader of the addresses was traced, so the sound parameter is not named.
+Checked 2026-12-22, OS v1.66, `tools/sty_send_map.py` ([data/sty-send-map.csv](data/sty-send-map.csv)). The block is split into eight groups; each group object holds a reader function at `+4`, and each reader takes the block address and sends host-to-DSP words. The tool calls the readers directly (the harness key press does not run them, and what schedules them was not traced), changes one parsed field to two values and lists the DM words that differ. Same sample, gates as the sample has them. Every word goes to ORG core 1, ORG core 2 and PNO core 2 with the same value (CSV columns `chip`, `core`). Tag: VERIFIED (run) for "this field changes these words"; no DSP-side reader of the addresses was traced, so the sound parameter is not named. Eight idle passes of ORG core 2 (`sharc-org --rwatch`) load none of the per-key tables, so a reader needs a playing voice.
 
 | Reader | DM words | `sty` bytes that change them | Shape |
 |---|---|---|---|

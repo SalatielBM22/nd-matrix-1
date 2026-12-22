@@ -39,11 +39,16 @@ SENDERS = {
 }
 # Two probe values per field kind: a change that either one shows is reported.
 BYTE_PROBES, WORD_PROBES = (1, 100), (10, 2000)
-CSV_HEADER = "struct_offset,sty_byte,value,sender,first_dm,last_dm,words,example_old,example_new"
+CSV_HEADER = (
+    "struct_offset,sty_byte,value,sender,chip,core,first_dm,last_dm,words,example_old,example_new"
+)
 
 
-def changed_words(before: dict[int, int], after: dict[int, int]) -> list[tuple[int, int, int]]:
-    """`(dm word, old, new)` for every word whose last sent value differs (missing reads as -1)."""
+Dest = tuple[str, int, int]  # receiving chip, core, DM word
+
+
+def changed_words(before: dict[Dest, int], after: dict[Dest, int]) -> list[tuple[Dest, int, int]]:
+    """`(destination, old, new)` for every word whose last sent value differs (missing: -1)."""
     return [
         (a, before.get(a, -1), after.get(a, -1))
         for a in sorted(set(before) | set(after))
@@ -51,14 +56,17 @@ def changed_words(before: dict[int, int], after: dict[int, int]) -> list[tuple[i
     ]
 
 
-def csv_row(offset: int, value: int, sender: int, words: list[tuple[int, int, int]]) -> str:
-    """One CSV line summarising the changed words of one sender."""
+def csv_rows(offset: int, value: int, sender: int, words: list[tuple[Dest, int, int]]) -> list[str]:
+    """One CSV line per receiving chip and core of one sender's changed words."""
     byte = am.sty_byte(offset)
-    old, new = words[0][1], words[0][2]
-    return (
-        f"{offset:#x},{'' if byte is None else byte},{value},{sender:#010x},"
-        f"{words[0][0]:#x},{words[-1][0]:#x},{len(words)},{old:#x},{new:#x}"
-    )
+    head = f"{offset:#x},{'' if byte is None else byte},{value},{sender:#010x}"
+    by_dsp: dict[tuple[str, int], list[tuple[int, int, int]]] = {}
+    for (chip, core, dm), old, new in words:
+        by_dsp.setdefault((chip, core), []).append((dm, old, new))
+    return [
+        f"{head},{chip},{core},{w[0][0]:#x},{w[-1][0]:#x},{len(w)},{w[0][1]:#x},{w[0][2]:#x}"
+        for (chip, core), w in by_dsp.items()
+    ]
 
 
 def probe(ns: argparse.Namespace) -> list[str]:  # pragma: no cover - needs local firmware
@@ -92,7 +100,7 @@ def probe(ns: argparse.Namespace) -> list[str]:  # pragma: no cover - needs loca
         base = base[:offset] + struct.pack("<I", value) + base[offset + 4 :]
     layer = bytes(emu.uc.mem_read(lay, 0x1000))
 
-    def run(offset: int | None, value: int = 0) -> dict[int, dict[int, int]]:
+    def run(offset: int | None, value: int = 0) -> dict[int, dict[Dest, int]]:
         emu.uc.mem_write(lay, layer)
         emu.uc.mem_write(parsed, base)
         if offset is not None:
@@ -102,7 +110,7 @@ def probe(ns: argparse.Namespace) -> list[str]:  # pragma: no cover - needs loca
         for sender in SENDERS:
             emu.clear_messages()
             ec.ast.call_preserving(emu, sender, block, max_insns=5_000_000)
-            sent[sender] = {m.dm_word: m.word2 for m in emu.messages}
+            sent[sender] = {(m.chip, m.core, m.dm_word): m.word2 for m in emu.messages}
         return sent
 
     before = run(None)
@@ -117,7 +125,7 @@ def probe(ns: argparse.Namespace) -> list[str]:  # pragma: no cover - needs loca
             for sender in SENDERS:
                 words = changed_words(before[sender], after[sender])
                 if words:
-                    rows.append(csv_row(offset, value, sender, words))
+                    rows += csv_rows(offset, value, sender, words)
     print("words sent per sender:", {f"{s:#x}": len(w) for s, w in before.items()})
     return rows
 
