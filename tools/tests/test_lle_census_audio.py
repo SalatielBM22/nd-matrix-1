@@ -85,3 +85,9 @@ def test_a_source_that_stops_at_the_note_off_leaves_the_wet_tail_to_the_effects(
     assert share["tail"] == pytest.approx(9.0)
     share = au.effect_share(wet[0], dict(base, tail=-6.0), wet[1], dict(base, tail=-16.0))
     assert share["tail"] == pytest.approx(-1.0)
+
+
+def test_two_near_mono_renders_have_no_width_gap() -> None:
+    faint = au.measure(tone(side=0.01))  # side/mid -40 dB
+    fainter = au.measure(tone(side=0.001))  # -60 dB
+    assert au.compare(faint, fainter)["width"] == 0.0

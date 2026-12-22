@@ -31,7 +31,9 @@ TAIL_FLOOR_DB = -80.0
 #: A dry tail this far under the held level means the source stops at the note off. EMPIRICAL:
 #: organ dry tails read -30 to -80 dB and differ only by release length (2026-12-22 census).
 DRY_STOPPED_DB = -25.0
-WIDTH_FLOOR_DB = -60.0
+#: Side over mid under this reads as mono. EMPIRICAL: organ renders at -36 and -54 dB are both
+#: mono (side under 0.1% of the mid power), and their 17 dB difference is not a gap (2026-12-22).
+WIDTH_FLOOR_DB = -30.0
 #: A band counts when either side holds more than the oracle's strongest band minus this.
 BAND_RANGE_DB = 45.0
 BAND_FLOOR_DB = 60.0
