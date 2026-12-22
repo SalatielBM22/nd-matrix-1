@@ -263,11 +263,19 @@ mod tests {
         assert_eq!(fx_summary(&mut p), "");
         assert_eq!(oracle_reverb_type(&mut p), None);
         p.global.scene_1_mask |= 1;
-        assert_eq!(oracle_reverb_type(&mut p), Some(10), "model 5, no variation");
+        assert_eq!(
+            oracle_reverb_type(&mut p),
+            Some(10),
+            "model 5, no variation"
+        );
         p.synth.fx_a.reverb_enabled = true;
         p.synth.fx_a.reverb_type_raw = 3;
         p.synth.fx_a.amp_type_new = 0x100; // the variation bit
-        assert_eq!(oracle_reverb_type(&mut p), Some(7), "kRvbType, not the model");
+        assert_eq!(
+            oracle_reverb_type(&mut p),
+            Some(7),
+            "kRvbType, not the model"
+        );
     }
 
     #[test]
