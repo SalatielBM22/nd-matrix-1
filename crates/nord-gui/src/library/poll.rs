@@ -8,6 +8,10 @@ use nord_core::piano::PianoCategory;
 use nord_core::synth::SynthOscMode;
 use std::sync::Arc;
 
+/// ASSUMED: level a pick gives a layer at 0, the value Synth A has had since the library loader.
+/// Neither the manual nor the firmware research shows a sample load moving a level.
+const PICK_LEVEL: f32 = 0.8;
+
 impl BackupLibraryState {
     /// Hands the backup names to the Program area (LIST, Preset Library, Num order) and runs the
     /// load requests it queued (program dial, program buttons, preset browser).
@@ -194,10 +198,6 @@ impl BackupLibraryState {
                             panel.synth_osc_mode = SynthOscMode::Sample;
                             audio.send_command(AudioCommand::SetLayerActive(4, true));
                             audio.send_command(AudioCommand::SetSynthOscMode(SynthOscMode::Sample));
-                            if panel.synth_a_level < 0.05 {
-                                panel.synth_a_level = 0.80;
-                                audio.send_command(AudioCommand::SetSynthLevel(0.80));
-                            }
                         }
                     } else {
                         panel.loaded_sample_bc_names[(layer_idx - 1).min(1)] =
@@ -211,18 +211,30 @@ impl BackupLibraryState {
                                 panel.synth_c_active = true;
                                 audio.send_command(AudioCommand::SetLayerActive(6, true));
                             }
-                            if self.switch_bc_mode_on_pick {
-                                // The pick switches this layer to Sample mode, as for layer A.
-                                panel.synth_ui.layers[layer].sample_mode = true;
-                                panel.synth_sample_picks[layer - 1] = true;
-                                audio.send_command(AudioCommand::Synth(SynthEdit::Param(
-                                    SynthTarget::Layer(layer as u8),
-                                    SynthParam::OscMode(SynthOscMode::Sample),
-                                )));
-                            }
+                            // The pick switches this layer to Sample mode, as for layer A.
+                            panel.synth_ui.layers[layer].set_osc_mode(SynthOscMode::Sample);
+                            panel.synth_sample_picks[layer - 1] = true;
+                            audio.send_command(AudioCommand::Synth(SynthEdit::Param(
+                                SynthTarget::Layer(layer as u8),
+                                SynthParam::OscMode(SynthOscMode::Sample),
+                            )));
                         }
                     }
-                    let slot_lbl = ["Synth A", "Synth B", "Synth C"][layer_idx.min(2)];
+                    // A pick on a silent layer raises it. A program or preset stores its own
+                    // level, 0 included.
+                    let layer = layer_idx.min(2);
+                    if !from_program && ticket != self.preset_sample_ticket[layer] {
+                        let (level, command): (_, fn(f32) -> AudioCommand) = match layer {
+                            0 => (&mut panel.synth_a_level, AudioCommand::SetSynthLevel),
+                            1 => (&mut panel.synth_b_level, AudioCommand::SetSynthBLevel),
+                            _ => (&mut panel.synth_c_level, AudioCommand::SetSynthCLevel),
+                        };
+                        if *level == 0.0 {
+                            *level = PICK_LEVEL;
+                            audio.send_command(command(PICK_LEVEL));
+                        }
+                    }
+                    let slot_lbl = ["Synth A", "Synth B", "Synth C"][layer];
                     self.error_message = None;
                     self.status_message =
                         format!("{slot_lbl}: {sound_name} ({zones} decoded zones)");

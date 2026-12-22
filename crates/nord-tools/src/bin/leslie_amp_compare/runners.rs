@@ -88,6 +88,7 @@ pub fn run_fx(
         amp: fw_amp,
         eq: false,
         compressor: false,
+        to_rotary_no_drive: std::env::var("NS4_TR").is_ok_and(|v| v == "bypass"),
         ..Default::default()
     };
     fx.firmware_fx = opts;

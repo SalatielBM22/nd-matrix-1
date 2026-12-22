@@ -1,8 +1,8 @@
-# What reaches the FX cores: routing from the SPORT DMA descriptors (D482, D1104, opt-in)
+# What reaches the FX cores: routing from the SPORT DMA descriptors (D482, D1106, opt-in)
 
 - **Checked:** 2026-12-22, OS v1.66, base `main` at `37940c5` plus PR #1035 (D455), bean `ns4-lle4`.
 - **Sources (local, never committed):** the DSP images (`{PNO,ORG,FX}/core1_l2.bin` and SRAM), the factory bank (`.npno`, `.nsmp4` entries), ARM0 images with per-program EEPROM. Listing and descriptor readings cited from [lle-fx-stage-install](lle-fx-stage-install.md) rounds 30 and 41, [oq36-pno-fx-transfer](oq36-pno-fx-transfer.md).
-- **Update 2026-12-22 (D1104):** base `main` at `52cb3c39`. The SY frame and the whole SMP unit are wired (sections 5, 6); sections 3, 7, 8 are remeasured or new.
+- **Update 2026-12-22 (D1106):** base `main` at `52cb3c39`. The SY frame and the whole SMP unit are wired (sections 5, 6); sections 3, 7, 8 are remeasured or new.
 - **Question:** which tone chip audio reaches which FX core word through the firmware's own DMA descriptors, and what does the LLE engine hear with that wiring?
 
 Tags: **VERIFIED** = reproduced from the images or by a test below, **EMPIRICAL** = measured in this harness, **ASSUMED** = reading or choice.

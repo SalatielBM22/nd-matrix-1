@@ -1,4 +1,4 @@
-### D1104. The firmware FX routing wires the SY frame to the synth cores and the whole SMP unit to both FX cores
+### D1106. The firmware FX routing wires the SY frame to the synth cores and the whole SMP unit to both FX cores
 
 - **Status:** proposed
 - **Context:** The opt-in routing of D482 left samples silent (the SY frame had no receiver) and kept the ASSUMED piano port, which taps 2 of the 20 words the SMP sends.

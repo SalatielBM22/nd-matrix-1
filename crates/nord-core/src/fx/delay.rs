@@ -20,11 +20,13 @@ impl LayerFxChain {
         }
         let target_ms = if self.delay_clock_sync {
             let beat_ms = 60_000.0 / bpm.clamp(30.0, 300.0);
-            (beat_ms
-                * self
-                    .delay_sync_beats
-                    .unwrap_or_else(|| self.delay_subdivision.beats()))
-            .clamp(10.0, 2000.0)
+            let mut beats = self
+                .delay_sync_beats
+                .unwrap_or_else(|| self.delay_subdivision.beats());
+            if self.firmware_fx.delay_swing {
+                beats = fw_delay_sync::swing_beats(beats);
+            }
+            (beat_ms * beats).clamp(10.0, 2000.0)
         } else {
             self.delay_time_ms.clamp(10.0, 2000.0)
         };

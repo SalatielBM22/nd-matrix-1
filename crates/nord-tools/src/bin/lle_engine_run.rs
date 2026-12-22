@@ -12,11 +12,11 @@
 //!                [--cc TICK:CONTROLLER:VALUE]... [--boot-log FILE] [--volume 0..127]
 //!                [--library FILE.npno [--library-entry N]] [--library-bind-after TICK] [--library-layer A|B]
 //!                [--library-second FILE.npno [--library-entry-second N]]
-//!                [--no-dsp-ready] [--trace-smp-voice] [--irq-tick-step N] [--trace-sy-store ADDR:LEN] [--boot-gpio-ready] [--boot-budget N]
+//!                [--no-dsp-ready] [--trace-smp-voice] [--irq-tick-step N] [--trace-sy-store ADDR:LEN] [--sy-service-feed] [--boot-gpio-ready] [--boot-budget N]
 //!                [--sample FILE.nsmp4 [--sample-bind-after TICK]]
 //!                [--dsp-message TICK:PATH:COMM:WORD:VALUE]...
 //!                [--fx-reverb off|0..=11] [--fx-routing assumed|firmware]
-//!   --fx-routing  opt-in (D482, D1104): `firmware` wires the tone chips to the FX cores as the images'
+//!   --fx-routing  opt-in (D482, D1106): `firmware` wires the tone chips to the FX cores as the images'
 //!            SPORT DMA descriptors do; default `assumed`
 //!   --fx-reverb  opt-in (D455): serve the FX pool sizes and run the stage pumps; a type also
 //!            selects that program reverb (v1.66 images; `off` is the dry reference)
@@ -42,6 +42,8 @@
 //!   --irq-tick-step N  opt-in (default 0 = frozen): the tick word counts N per read inside an injected
 //!            ARM interrupt, so waits on it end (`Machine::irq_tick_step`; a Sample note on with the
 //!            served library hangs the timer handler without it, `lle-flash-reads.md` s3b)
+//!   --sy-service-feed  opt-in (default off): keep feeding the SY ring while its interrupt waits in the
+//!            ARM claimed flash service loop (`sy_service_feed.rs`)
 //!   --boot-gpio-ready  opt-in: the ASSUMED GPIO ready hook during the ARM boot, so that with
 //!            `NS4_LLE_FLASH_IMAGE` the sample manager scans the library as in `library_flash_boot`
 //!   --boot-budget N  instruction budget of the ARM boot (default 1.5 G; the library scan needs ~6.1 G)
@@ -259,6 +261,13 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
     } else {
         None
     };
+    if a.sy_service_feed {
+        let sy = e.node_names().iter().position(|n| n == "sy");
+        let set = sy.is_some_and(|i| e.bus.nodes_mut()[i].set_service_feed(true));
+        if !set {
+            return Err("--sy-service-feed requires an SY image".into());
+        }
+    }
     let sy_trace = sy_trace::arm(&mut e, &a.sy_stores)?;
     if a.irq_tick_step != 0 {
         e.arm
@@ -368,6 +377,10 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
     }
     if let Some(i) = smp_trace_node {
         smp_trace::report(&mut e, i, &mut out);
+    }
+    if a.sy_service_feed {
+        let n: u64 = e.bus.nodes_mut().iter().map(|n| n.checksum_skipped()).sum();
+        let _ = writeln!(out, "SY service feed: {n} checksum jobs skipped");
     }
     if let Some(t) = &sy_trace {
         sy_trace::report(&mut e, t, &mut out);

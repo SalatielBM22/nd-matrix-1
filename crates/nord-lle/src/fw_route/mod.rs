@@ -5,7 +5,7 @@
 //! Per FX pass, each tone chip's newest transmit half is copied word for word into its receive
 //! block (even wire words to FX core 1, odd to FX core 2, as the receive descriptors say), and
 //! FX core 2's output goes to the FX core 1 strip words it addresses. The host is FX core 1 alone.
-//! The SY frame goes to the three synth cores before their passes ([`sy`], D1104), and the SMP's
+//! The SY frame goes to the three synth cores before their passes ([`sy`], D1106), and the SMP's
 //! transmit units into both FX cores ([`smp`]).
 //!
 //! * VERIFIED (descriptors of the images): buffer addresses, word order, the split over the two FX

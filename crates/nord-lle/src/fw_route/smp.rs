@@ -1,4 +1,4 @@
-//! The SMP transmit units into both FX cores (D1104, `docs/research/lle-fx-routing.md` section 6).
+//! The SMP transmit units into both FX cores (D1106, `docs/research/lle-fx-routing.md` section 6).
 //!
 //! The SMP sends 20 words per interrupt. The FX receive ring of that serial port is eight 10 word
 //! descriptors that alternate between FX core 1 and FX core 2, so the first half of a unit is FX

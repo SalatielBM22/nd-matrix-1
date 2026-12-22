@@ -1,4 +1,4 @@
-//! The SY frame into the tone cores (D1104, `docs/research/lle-fx-routing.md` section 5).
+//! The SY frame into the tone cores (D1106, `docs/research/lle-fx-routing.md` section 5).
 //!
 //! The SY chip sends its 240 word frame as six 40 word slices. Each of the three synth voice cores
 //! (PNO core 2, ORG core 1, ORG core 2) receives two of them in one 80 word ring, one word of each

@@ -345,7 +345,8 @@ pub struct LayerFxChain {
     /// Mod 2 VARIATION (manual p.50): vintage chorus, mono flanger / vibe, Bi-Phase phaser. Default off.
     pub mod2_variation: bool,
     pub amp_cabinet: AmpCabinet,
-    /// `Type II` / `Very Small Speaker` variation flag (stored; not yet modelled, ASSUMED no DSP difference).
+    /// `Type II` / `Very Small Speaker` variation flag. It selects the II amp type of the firmware stage
+    /// (`fw_amp_types::type_for`, VERIFIED words per type, `tests_amp_golden.rs`).
     pub amp_variation: bool,
     /// Use the firmware biquad sets of the ARM Amp type switch where a mode is mapped to one
     /// (`fw_coeffs::amp_fw_case_for`, ASSUMED: `Small Speaker` only). Default `false`: RBJ voicing.

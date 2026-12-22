@@ -30,4 +30,4 @@ An LLE reference for full sound with effects, to compare native effects against.
 ## Summary of Changes
 - `crates/nord-lle/src/fw_route/`: `sy.rs`, `smp.rs`, `levels.rs`; the `smp -> fx1` route is dropped from this wiring.
 - `crates/nord-sharc/src/runner/`: opt-in SMP unit tap and `SMP_UNIT_PORT`.
-- D1104, [lle-fx-routing](../docs/research/lle-fx-routing.md), [lle-engine](../docs/specs/lle-engine.md).
+- D1106, [lle-fx-routing](../docs/research/lle-fx-routing.md), [lle-engine](../docs/specs/lle-engine.md).
