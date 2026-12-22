@@ -110,18 +110,24 @@ impl BindAtArm {
     }
 }
 
+/// The `sty` step after a bind: nothing unless `on`; an error when no layer took the sample, so a
+/// run that traced nothing does not look like a run with no readers.
+fn apply_sty(m: &mut nord_arm::machine::Machine, on: bool, layers: &[u32]) -> Result<(), String> {
+    match (on, layers) {
+        (false, _) => Ok(()),
+        (true, []) => Err("sty: no layer of this program has the SAMPLE flag".into()),
+        (true, _) => send_sty(m, layers),
+    }
+}
+
 impl ArmHost for BindAtArm {
     fn tick(&mut self) -> Result<(), String> {
         if !self.done && self.ticks >= self.at {
             self.done = true;
             let sty = self.sty;
             let machine = &mut self.inner.machine;
-            let bound = bind_samples(machine, &self.sample).and_then(|report| {
-                if sty {
-                    send_sty(machine, &report.layers)?;
-                }
-                Ok(())
-            });
+            let bound = bind_samples(machine, &self.sample)
+                .and_then(|report| apply_sty(machine, sty, &report.layers));
             if let Err(e) = bound {
                 self.error = Some(format!("sample bind at tick {}: {e}", self.ticks));
             }
@@ -298,6 +304,24 @@ mod tests {
         let mut out = Vec::new();
         a.take_messages(&mut out);
         assert_eq!(out.len(), 2);
+    }
+
+    #[test]
+    fn sty_is_sent_only_when_asked_and_its_failures_reach_tick() {
+        let mut m = Machine::new();
+        assert_eq!(apply_sty(&mut m, false, &[]), Ok(()));
+        assert!(apply_sty(&mut m, true, &[])
+            .unwrap_err()
+            .contains("SAMPLE flag"));
+        assert!(apply_sty(&mut m, true, &[0])
+            .unwrap_err()
+            .contains("layer 0"));
+
+        // this machine flags no layer, so the bind succeeds and only the `sty` step fails
+        BindAtArm::new(arm(), vec![0; 64], 0).tick().unwrap();
+        let mut a = BindAtArm::new(arm(), vec![0; 64], 0).with_sty();
+        assert!(a.tick().unwrap_err().contains("SAMPLE flag"));
+        assert!(a.tick().is_err(), "the error stays");
     }
 
     #[test]

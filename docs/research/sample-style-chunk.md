@@ -197,7 +197,9 @@ Every traced table then has a reader on PNO core 2, and none on ORG cores 1 or 2
 | `0xB13BC`, `0xB16C2`, `0xB1CCE`, `0xB1D4F` | `0x1204bc..0x120590` | once, at note on | EMPIRICAL (run) |
 | scalars `0xC1B49..0xC1B4E` | `0x124bad..0x124be7` | once | EMPIRICAL (run) |
 | `0xE1202 + key + 4` | `0x124ced` | 538 loads | EMPIRICAL (run) |
-| `0xE06EF` (the blend of bytes 47..75) | `0x124ede..0x124ef9` | 900 loads in 1,000 ticks, each site | EMPIRICAL (run) |
+| `0xE06EF`, `(blend - 1) * f` of bytes 47..75 | `0x124ede..0x124ef9` | 900 loads in 1,000 ticks, each site | EMPIRICAL (run) |
+
+The loads were listed with `--rwatch CORE:ADDR:LEN` (one window per core and run, so one run per window, with the same window on `pno2`, `org1` and `org2`): `0xB13BC:129`, `0xB16C2:129`, `0xB1CCE:773`, `0xE1202:129` and `0xC1B49:6` over `--ticks 2600`; `pno2:0xE06EF:1` over `--ticks 3000 --note-off 2600:60`.
 
 So the blended value feeds a multiply-accumulate routine that runs about once per DSP pass. What that routine does is not established: PNO core 2 is silent for a sample voice in this setup, so its effect cannot be heard or measured.
 

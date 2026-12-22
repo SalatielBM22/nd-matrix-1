@@ -41,10 +41,17 @@ fn call(m: &mut Machine, addr: u32, args: &[u32]) -> Result<(), String> {
 /// routine does not return.
 pub fn send_sty(m: &mut Machine, layers: &[u32]) -> Result<(), String> {
     for &l in layers {
+        // each pointer is checked before the next read goes through it
         let layer = m.read32(LAYER_TABLE + 4 * l);
-        let list = m.read32(layer + SLOT_LIST);
-        let sample = m.read32(list);
-        if layer == 0 || sample == 0 {
+        let list = match layer {
+            0 => 0,
+            _ => m.read32(layer + SLOT_LIST),
+        };
+        let sample = match list {
+            0 => 0,
+            _ => m.read32(list),
+        };
+        if sample == 0 {
             return Err(format!("layer {l} has no sample object to take `sty` from"));
         }
         call(m, APPLY, &[layer + BLOCK, sample + STRUCT])?;
@@ -59,8 +66,8 @@ pub fn send_sty(m: &mut Machine, layers: &[u32]) -> Result<(), String> {
 mod tests {
     use super::*;
 
-    /// A layer with one sample object; every routine is `str r1,[r0]; bx lr` (apply) or
-    /// `ldr r1,[r0]; add r1,#1; str r1,[r0]; bx lr` (senders). Synthetic, no firmware (D20).
+    /// A layer with one sample object; the apply routine is `str r1,[r0]; bx lr` and sender `i`
+    /// is `ldr r1,[r0]; add r1,#(1 << i); str r1,[r0]; bx lr`. Synthetic, no firmware (D20).
     fn machine() -> Machine {
         let mut m = Machine::new();
         m.bus.mem.map(0x9000_0000, 0x0100_0000);
@@ -71,8 +78,10 @@ mod tests {
         for (i, w) in [0xE580_1000u32, 0xE12F_FF1E].iter().enumerate() {
             m.write32(APPLY + 4 * i as u32, *w);
         }
-        for sender in SENDERS {
-            for (i, w) in [0xE590_1000u32, 0xE281_1001, 0xE580_1000, 0xE12F_FF1E]
+        for (n, sender) in SENDERS.into_iter().enumerate() {
+            // `add r1, r1, #(1 << n)`: a missing or doubled sender changes the sum
+            let add = 0xE281_1000 | (1u32 << n);
+            for (i, w) in [0xE590_1000u32, add, 0xE580_1000, 0xE12F_FF1E]
                 .iter()
                 .enumerate()
             {
@@ -87,7 +96,7 @@ mod tests {
     fn the_apply_routine_gets_the_struct_and_every_sender_runs_once() {
         let mut m = machine();
         send_sty(&mut m, &[0]).unwrap();
-        assert_eq!(m.read32(0x9000_1000 + BLOCK), 0x9000_3000 + STRUCT + 8);
+        assert_eq!(m.read32(0x9000_1000 + BLOCK), 0x9000_3000 + STRUCT + 0xFF);
     }
 
     #[test]
@@ -96,5 +105,9 @@ mod tests {
         m.write32(0x9000_2000, 0);
         assert!(send_sty(&mut m, &[0]).unwrap_err().contains("layer 0"));
         assert_eq!(send_sty(&mut m, &[]), Ok(()));
+        // a null list is not read through, whatever address 0 holds
+        m.write32(0, 0x9000_3000);
+        m.write32(0x9000_1000 + SLOT_LIST, 0);
+        assert!(send_sty(&mut m, &[0]).is_err());
     }
 }
