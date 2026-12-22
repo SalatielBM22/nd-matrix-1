@@ -129,3 +129,18 @@ fn the_default_engine_plays_the_firmware_arp_after_a_program_load() {
     legacy.apply_synth_section(&preset);
     assert!(!legacy.synth_c.arp_firmware_walk);
 }
+
+/// Under the ARM law a range set on the panel (no matching stored raw) must land on the ARM's own
+/// positions: whole octaves exactly, not one note more.
+#[test]
+fn a_panel_range_under_the_range_law_lands_on_whole_octaves() {
+    for (octaves, want) in [
+        (1, vec![60, 64, 67, 60]),
+        (2, vec![60, 64, 67, 72, 76, 79, 60]),
+    ] {
+        // A stored raw that projects onto neither range: the panel moved it.
+        let mut s = layer(ArpMode::Up, octaves, 0, 127, &[60, 64, 67]);
+        s.arp_range_law = true;
+        assert_eq!(picked(&mut s, want.len()), want, "{octaves} octaves");
+    }
+}
