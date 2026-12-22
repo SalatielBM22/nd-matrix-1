@@ -39,7 +39,7 @@ On by default on Windows and Linux, off on macOS. `NS4_FX_WORKERS` overrides it 
 | Waiting | the caller claims tasks itself, then spins (later yields) until the claimed ones are done. There is no time limit: a job cannot be taken back once started |
 | Scheduling class | Linux: before it claims a job a worker copies the caller's policy and priority (`fx_pool/sched.rs`). If the caller is real-time and that is refused, the worker claims nothing |
 | Float mode | a worker runs each job with the caller's flush-to-zero setting |
-| Panic in a job | caught on the worker, raised again on the caller |
+| Panic in a job | caught on the worker, raised again on the caller; the engine keeps its handle to the pool, so the unwind joins no worker |
 | Short ranges | under 32 frames the jobs of both stages run on the audio thread |
 
 ## Plugin hosts

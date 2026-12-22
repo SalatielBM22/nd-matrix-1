@@ -9,10 +9,11 @@
 //!
 //! The ArchDef XML (`ADSP-214xx-core.xml`, `ADSP-215xx-core.xml`, CCES 2.12.1) confirms the codes
 //! and the bit positions used here (`tools/check_cces_archdef.py`, `tools/check_cces_archdef_plus.py`,
-//! `docs/research/cces-archdef-check.md`). ASSUMED (the XML lists fields, not what a write keeps):
-//! MODE1 and MODE2 store every written bit also on SHARC+, although the XML drops `CSEL` (bits 18:17)
-//! and adds `SELPE`..`SPERREN` (bits 31:27) and `SNEN`/`SLOWLOOP`; PCSTK reads a plain address,
-//! although the SHARC+ XML gives it `ISCALL` (bit 24) and `ISINT` (bit 25).
+//! `docs/research/cces-archdef-check.md`). The XML lists fields, not what a write keeps; that is
+//! VERIFIED on the ADSP-21571 simulator ([research](../../../../docs/research/sharc-mode-pcstk.md)):
+//! a SHARC+ write keeps only part of MODE1 and MODE2, a `PCSTK` call entry keeps all 32 bits, `RTS`
+//! uses bits 23:0, a `DO` entry reads with bit 31 set, and neither a `CALL` nor an interrupt entry
+//! sets `ISCALL` or `ISINT`.
 use super::interrupts::{IRPTEN, NESTM};
 use super::stacks::{LSEM, LSOV, PCEM, PCFL, PC_STACK_DEPTH, SSEM, SSOV, STATUS_STACK_DEPTH};
 use super::timer::TIMEN;
@@ -22,6 +23,9 @@ use super::{Core, Flags};
 /// Reset value of MMASK: only `PEYEN` is set (PRM A-44), so SIMD is switched off in the service
 /// routine of an `IRQ2-0` or timer interrupt.
 pub(super) const MMASK_RESET: u32 = 1 << 21;
+/// MODE2 bits a SHARC+ write keeps. VERIFIED: ADSP-21571 simulator, `mode_pcstk_probe.py`. The
+/// simulator also reads bits 25 and 30 set whatever is written; those are not modelled.
+const MODE2_WRITABLE_PLUS: u32 = 0x0038_01F9;
 /// ASTAT bits the flag set does not model: AS, AI, MN, MV, MU, MI, AF (4-10), SF (14), CACC (24-31).
 const ASTAT_EXTRA: u32 = 0x1F << 6 | 1 << 14 | 0xFF00_0000;
 /// STKY bits a program can write.
@@ -234,6 +238,11 @@ impl Core {
             2 => self.set_mode1(v),
             3 => self.mmask = v,
             4 => {
+                let v = if self.sharc_plus {
+                    v & MODE2_WRITABLE_PLUS
+                } else {
+                    v
+                };
                 let changed = self.mode2 ^ v;
                 self.mode2 = v;
                 if changed & TIMEN != 0 {
@@ -301,6 +310,22 @@ mod tests {
         assert_eq!(c.read_ureg(0x73), 1 << 21, "MMASK has PEYEN set");
         assert_eq!(c.read_ureg(0x64), PCSTK_EMPTY);
         assert_eq!(c.read_ureg(0x65), 0);
+    }
+
+    /// ADSP-21571 simulator, `mode_pcstk_probe.py`: each single bit and all ones written to MODE1
+    /// and MODE2, then read back.
+    #[test]
+    fn sharc_plus_mode_writes_keep_only_the_implemented_bits() {
+        for (plus, mode1, mode2) in [
+            (true, 0xF9E7_FCFF, 0x0038_01F9),
+            (false, u32::MAX, u32::MAX),
+        ] {
+            let mut c = Core::new(&[]);
+            c.sharc_plus = plus;
+            c.write_ureg(0x72, u32::MAX);
+            c.write_ureg(0x74, u32::MAX);
+            assert_eq!((c.read_ureg(0x72), c.read_ureg(0x74)), (mode1, mode2));
+        }
     }
 
     #[test]

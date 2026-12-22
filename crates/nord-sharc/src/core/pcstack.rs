@@ -14,6 +14,10 @@
 //! `flush cache` `1702`); the order of loop and PC stack entries is ASSUMED from PRM 4-75/4-76.
 use super::exec::Decoded;
 use super::stacks::{PCSTK_EMPTY, PCSTK_EMPTY_PLUS};
+
+/// Address bits of a PC stack entry. VERIFIED: `RTS` ignores bits 31:24 on the ADSP-21571
+/// simulator (`pcstk_step_probe.py`: each of 24, 25, 31 and `0xFF00_0000`).
+pub(super) const RTNADDR: u32 = 0xFF_FFFF;
 use super::{Core, LoopFrame};
 use crate::visa::{bits, classify};
 
@@ -52,21 +56,24 @@ impl Core {
             PCSTK_EMPTY
         };
         match self.loops.last() {
-            Some(f) if self.loop_on_top() => f.start,
+            Some(f) if self.loop_on_top() => f.start | u32::from(f.top_high) << 24,
             _ => self.call_stack.last().copied().unwrap_or(empty),
         }
     }
 
     /// Writes the top entry of the PC stack (a return address or a top-of-loop address).
     pub(super) fn set_pcstk(&mut self, v: u32) {
-        let v = v & 0xFF_FFFF;
         if self.loop_on_top() {
             if let Some(f) = self.loops.last_mut() {
-                f.start = v;
+                // VERIFIED: a written entry reads back as written (`pcstk_step_probe.py`); the
+                // loop goes back to bits 23:0.
+                f.start = v & RTNADDR;
+                f.top_high = if self.sharc_plus { (v >> 24) as u8 } else { 0 };
             }
             self.refresh_check();
         } else if let Some(top) = self.call_stack.last_mut() {
-            *top = v;
+            // VERIFIED: a SHARC+ keeps all 32 bits (ADSP-21571 simulator, `pcstk_step_probe.py`).
+            *top = if self.sharc_plus { v } else { v & RTNADDR };
         }
     }
 
@@ -121,7 +128,7 @@ impl Core {
     fn pop_loop_stack(&mut self) {
         if let Some(f) = self.loops.pop() {
             if !f.detached {
-                self.call_stack.push(f.start);
+                self.call_stack.push(f.start | u32::from(f.top_high) << 24);
             }
         }
     }
@@ -134,6 +141,7 @@ impl Core {
                 detached: false,
                 cs_depth: depth,
                 start: next, // VERIFIED: PUSH PCSTK stores the address of the next instruction
+                top_high: 0,
                 ..*f
             };
         } else {
@@ -269,6 +277,51 @@ mod tests {
         // the boot kernel loads PCSTK right after its DO to move the top of the loop
         c.write_ureg(0x64, 0x8C003);
         assert_eq!(c.loops[0].start, 0x8C003);
+    }
+
+    /// ADSP-21571 simulator, `pcstk_step_probe.py`: a `PCSTK` entry written with bits 31:24 set
+    /// reads back whole, and `RTS` returns to bits 23:0.
+    #[test]
+    fn sharc_plus_pcstk_keeps_high_bits_and_rts_ignores_them() {
+        for engine_step in [true, false] {
+            let mut c = core_at_zero(&[0x06be, 0x0000, 0x0010, 0x0001]);
+            super::super::support::load(&mut c, 0x10, &[0x0abe, 0x0001]);
+            c.sharc_plus = true;
+            assert_eq!(c.run(1), None);
+            c.write_ureg(0x64, 0xFF00_0003);
+            assert_eq!(c.read_ureg(0x64), 0xFF00_0003);
+            if engine_step {
+                assert!(c.step().is_ok());
+            } else {
+                assert_eq!(c.run(1), None);
+            }
+            assert_eq!(c.pc, 3);
+        }
+    }
+
+    /// ADSP-21571 simulator, `pcstk_step_probe.py` (`loop-read`, `loop-00`): the top-of-loop entry
+    /// a `DO` pushes reads with bit 31 set, and a written value reads back as written.
+    #[test]
+    fn sharc_plus_loop_top_entry_reads_bit_31_until_written() {
+        for plus in [true, false] {
+            let mut c = core_at_zero(&[0x0001]);
+            c.sharc_plus = plus;
+            c.push_loop(LoopFrame {
+                start: 0x40,
+                end: 0x44,
+                remaining: 2,
+                ..LoopFrame::default()
+            });
+            assert_eq!(c.read_ureg(0x64), if plus { 0x8000_0040 } else { 0x40 });
+            // POP LOOP leaves the entry on the PC stack as it reads
+            let d = decoded(&[0x1740, 0, 0]);
+            c.exec_stack_op(&d);
+            assert_eq!(c.read_ureg(0x64), if plus { 0x8000_0040 } else { 0x40 });
+            c.push_loop(LoopFrame::default());
+            c.write_ureg(0x64, 0x41);
+            assert_eq!(c.read_ureg(0x64), 0x41);
+            assert_eq!(c.loops[0].start, 0x41);
+        }
     }
 
     #[test]
