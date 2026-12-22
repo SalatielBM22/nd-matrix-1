@@ -13,8 +13,11 @@
 | `c[5]` waveshaper mix | 0 | 1.0 | 1.0 | 1.0 |
 | `c[-1] c[0]` damping `b0 b1` | 1, 0 | 0.152520 | 0.271128 | 0.5 |
 | `c[1]` damping pole `a` | 0 | 0.694960 | 0.457742 | 0 |
-| Cutoff at `F` = 43,402 Hz | none | 2.46 kHz | 4.92 kHz | 10.85 kHz |
-| `c[0x19]` time pole | (crossfade) | not in the context | not in the context | 0.999693 (74 ms) |
+| Unit frame rate | | `F` = 43,402 Hz | `F`/2 | `F`/2 |
+| Cutoff at the unit's rate | none | 2.46 kHz | 2.46 kHz | 5.43 kHz |
+| `c[0x19]` time pole | (crossfade) | not in the context | not in the context | 0.999693 (150 ms) |
+
+VERIFIED (run): the unit frame rates come from the delay filter words, which fit `F` on the synth unit and `F`/2 on the organ and piano units within 2 ulp (`tools/fx_delay_fb_words.py`, [fx-delay-feedback-words](fx-delay-feedback-words.md) s3). A first version of this note converted every unit at `F`, which put the piano and organ cutoffs an octave high and halved the organ glide.
 
 VERIFIED (run): `python tools/fx_delay_analog.py words`. The damping words do not change with `kDlyRateClkDiv`, `kDlyMix`, `kDlyFbkAmt`, `kDlyFbkFilt` or `kDlyFbkPingPong`. A mode change on a live delay also fades the stage out (`-0.005` in the stage record) before the words are posted.
 
@@ -41,7 +44,7 @@ P(x) = 0.919995 x - 0.172017 x^2 - 0.092643 x^3 + 0.010366 x^4 + 0.011907 x^5 - 
 
 `FirmwareFx::delay_analog_fw` (`--fx-delay-analog`, off by default) in `fx/fw_delay_analog.rs` replaces the `tanh` and the 80 ms slew when the program's delay mode is Analog. It keeps the cutoffs in Hz and the time constant in seconds at any host rate. The engine picks the cutoff from the chain's engine type.
 
-- **ASSUMED:** the engine sample scale is the FX bus scale (sets how hard the shaper is driven); the organ time pole for the piano and synth units, whose time words are not in the context.
+- **ASSUMED:** the engine sample scale is the FX bus scale (sets how hard the shaper is driven); the organ time constant (150 ms) for the piano and synth units, whose time words are not in the context.
 - 46 factory programs use Analog mode ([fx-native-census](fx-native-census.md)).
 
 ## Implications

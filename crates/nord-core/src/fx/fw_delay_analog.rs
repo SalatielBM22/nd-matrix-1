@@ -19,8 +19,18 @@ pub(crate) enum DelayUnit {
 }
 
 impl DelayUnit {
+    /// VERIFIED: the rate the unit's words are written for. Synth units run at the DSP frame
+    /// rate, piano and organ units at half of it (`tools/fx_delay_fb_words.py`: their delay
+    /// filter words fit that rate within 2 ulp on units 0, 3 and 4).
+    const fn frame_rate_hz(self) -> f64 {
+        match self {
+            Self::Synth => FIRMWARE_FRAME_RATE_HZ,
+            Self::Piano | Self::Organ => FIRMWARE_FRAME_RATE_HZ / 2.0,
+        }
+    }
+
     /// VERIFIED: the damping pole `a` (`c[1]`, with `b0 = b1 = (1 - a) / 2`) the ARM writes per
-    /// unit; at the DSP frame rate 2.46, 4.92 and 10.85 kHz.
+    /// unit; at [`Self::frame_rate_hz`] 2.46, 2.46 and 5.43 kHz.
     const fn damping_pole(self) -> f32 {
         match self {
             Self::Synth => f32::from_bits(0x3F31_E8F4),
@@ -43,8 +53,8 @@ const LAW: [f32; 8] = [
 ];
 
 /// VERIFIED: the per-frame pole of the delay time (`c[0x19]`, `0x3F7FEBDF`), written by the ARM
-/// for the organ unit. ASSUMED for the piano and synth units, whose time words are not in the
-/// context.
+/// for the organ unit, so per organ frame: a time constant of 150 ms. ASSUMED: piano and synth
+/// units glide with the same time constant; their time words are not in the context.
 const TIME_POLE: f32 = f32::from_bits(0x3F7F_EBDF);
 
 /// The saturation of one sample. ASSUMED: the engine's sample scale is the FX bus scale.
@@ -72,10 +82,10 @@ impl FwDelayAnalog {
         let fs = f64::from(sample_rate.max(8000.0));
         let dsp_a = f64::from(unit.damping_pole());
         let cutoff =
-            ((1.0 - dsp_a) / (1.0 + dsp_a)).atan() * FIRMWARE_FRAME_RATE_HZ / std::f64::consts::PI;
+            ((1.0 - dsp_a) / (1.0 + dsp_a)).atan() * unit.frame_rate_hz() / std::f64::consts::PI;
         let t = (std::f64::consts::PI * (cutoff / fs).min(0.49)).tan();
         self.a = ((1.0 - t) / (1.0 + t)) as f32;
-        self.time_pole = f64::from(TIME_POLE).powf(FIRMWARE_FRAME_RATE_HZ / fs) as f32;
+        self.time_pole = f64::from(TIME_POLE).powf(DelayUnit::Organ.frame_rate_hz() / fs) as f32;
         self.made_for = (sample_rate, unit);
     }
 
@@ -139,6 +149,39 @@ mod tests {
         let digital = render(false, true);
         assert!(energy(&new) < 0.3 * energy(&digital));
         assert!(!LayerFxChain::new(48_000.0).firmware_fx.delay_analog_fw);
+    }
+
+    #[test]
+    fn the_delay_line_port_saturates_what_it_stores_in_analog_mode() {
+        use super::super::{FirmwareFx, LayerFxChain};
+        let render = |analog_fw: bool| -> Vec<f32> {
+            let mut fx = LayerFxChain::new(48_000.0);
+            fx.firmware_fx = FirmwareFx {
+                delay_fb_filter: true,
+                delay_line: true,
+                delay_analog_fw: analog_fw,
+                ..FirmwareFx::OFF
+            };
+            fx.delay_enabled = true;
+            fx.delay_analog = true;
+            fx.delay_mix = 0.8;
+            fx.delay_feedback = 0.6;
+            fx.snap_delay_time(120.0);
+            (0..48_000)
+                .map(|n| {
+                    let x = if n < 4800 {
+                        0.8 * (n as f32 * 1.05).sin()
+                    } else {
+                        0.0
+                    };
+                    fx.process_delay(x, x, 120.0, 1.0 / 48_000.0)[0]
+                })
+                .collect()
+        };
+        let (engine, firmware) = (render(false), render(true));
+        assert_ne!(engine, firmware);
+        assert!(firmware.iter().all(|s| s.is_finite()));
+        assert!(firmware[4800..].iter().any(|s| s.abs() > 1e-3), "repeats");
     }
 
     #[test]
@@ -213,8 +256,9 @@ mod tests {
     fn the_low_pass_has_the_firmware_cutoff_per_unit() {
         for (unit, hz) in [
             (DelayUnit::Synth, 2460.0),
-            (DelayUnit::Piano, 4920.0),
-            (DelayUnit::Organ, 10_850.0),
+            // piano and organ units run at half the frame rate
+            (DelayUnit::Piano, 2460.0),
+            (DelayUnit::Organ, 5425.0),
         ] {
             let mut st = FwDelayAnalog::default();
             st.set_rate(48_000.0, unit);
@@ -233,9 +277,9 @@ mod tests {
     fn the_time_glides_with_the_organ_time_constant() {
         let mut st = FwDelayAnalog::default();
         st.set_rate(48_000.0, DelayUnit::Organ);
-        // 74 ms at any host rate
+        // 150 ms at any host rate: one organ frame is two DSP frames
         let mut t = 0.0;
-        for _ in 0..(0.0743 * 48_000.0) as usize {
+        for _ in 0..(0.1501 * 48_000.0) as usize {
             t = st.time(t, 1000.0);
         }
         assert!((t - 632.0).abs() < 8.0, "{t}");
