@@ -122,6 +122,8 @@ impl B3BassStage {
         let mut s = Self::new(image);
         s.machine.load_image(B3_INSTALL_DELTA);
         s.machine.set_programs(Some(&image.gen), &image.b3);
+        // the generator is the Bass one: native; the B3 processor stays interpreted
+        s.machine.enable_native();
         s.voices = VoiceTable::new_b3();
         s.tables = B3Keys::new();
         s.is_b3 = true;
