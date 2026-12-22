@@ -6,6 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [D477](#d477-plugin-editor-on-windows-follows-the-monitor-dpi-and-fits-the-work-area) | 2026-12-22 | Windows editor renders at the monitor DPI while the host sets no content scale, and shrinks to fit the work area (issue #994) | proposed (renumber on merge) |
 | [D445](#d445-lle_golden-gets-an-opt-in-ns4_lle_master_clock-the-six-silent-arpeggiator-programs-sound-the-boot-log-replay-steps-them-at-120-bpm) | 2026-12-21 | Opt-in Master Clock return in the golden path: 6 of 6 silent arp programs sound; with the replayed boot log they step at 120 BPM, with the real recall at the native step | proposed (renumber on merge) |
 | [D362](#d362-kcmpresponse-writes-the-compressor-attack-and-release-pairs-opt-in---fx-compressor-response) | 2026-12-21 | `kCmpResponse` (Q16.16 cell) writes the compressor attack / release words; wired opt-in, default unchanged | proposed |
 | [D432](#d432-per-boundary-gap-lines-are-opt-in-until-measured-on-real-frames) | 2026-12-21 | One Theil-Sen line per white-key boundary; synthetic test only | proposed (renumber on merge) |
@@ -4160,3 +4161,13 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** A detector judged on the windows it was chosen on looks better than it is: at +-1, `hands30_geo` precision is 27/31 in-sample and 35/95 on these windows ([video-key-detector](research/video-key-detector.md) s9).
 - **Alternatives:** Append to `key_truth.json` (rejected: mixes the two); a second labeller or an external judge first (not available without owner approval).
 - **Impact:** `docs/research/data/key_truth_heldout.json`, `key_audio/`, `key_hands/`, `key_eval_heldout_results.json`, `tools/tests/test_key_heldout.py`, research s9. No tool logic changes.
+
+### D477. Plugin editor on Windows follows the monitor DPI and fits the work area
+
+- **Status:** proposed 2026-12-22 (renumber on merge). Not verified on Windows or in a host.
+- **Decided by:** bug fix for issue #994.
+- **Context:** On a 300 % 4K display the editor was tiny in one host (scale fixed at 1.0 when the host sets no content scale, or sets it after the editor opened) and clipped in Ableton Live with "Auto-Scale Plug-in Window" off (1280 x 820 at 3.0 is 3840 x 2460). The standalone app, which follows the system scale, looked right.
+- **Decision:** In `vendor/nih_plug_egui`, on Windows only: a host factor, when accepted, wins. Without one the editor renders at the monitor DPI and `Editor::size()` includes it. In both cases the logical size is shrunk per axis to 90 % of the monitor work area (`ASSUMED`).
+- **Why:** A DPI-unaware host gets 96 from the DPI queries, so its stretched window is unchanged. The Modern UI is responsive, so a smaller logical window stays usable.
+- **Alternatives:** Patch the `nih_plug` wrappers to detect the DPI (rejected: vendors a second crate); lower the default size (rejected: does not fix the small UI and still clips at high scales); egui zoom (rejected: does not size the host window).
+- **Impact:** `vendor/nih_plug_egui` (`dpi.rs`, `editor.rs`, `lib.rs`), [daw-plugin](specs/daw-plugin.md). macOS and Linux unchanged. A shrunk size is the one saved with the project.

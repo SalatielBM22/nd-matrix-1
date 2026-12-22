@@ -51,6 +51,12 @@ pub mod readback_menu;
 mod section_edit_tests;
 pub mod sharing_bake;
 pub mod sink;
+/// The vendored editor's scale and size rules (issue #994), with their tests: CI only tests
+/// workspace crates.
+#[cfg(test)]
+#[allow(dead_code)]
+#[path = "../../../../vendor/nih_plug_egui/src/dpi.rs"]
+mod vendored_dpi;
 pub mod write;
 
 use crate::params::Stage4Params;
