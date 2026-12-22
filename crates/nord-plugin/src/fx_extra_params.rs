@@ -6,6 +6,7 @@
 //! (`engine.fx_chains`: Organ A, Organ B, Piano A, Piano B, Synth A, B, C).
 //! Defaults equal `LayerFxChain::new`, so an untouched host changes nothing.
 
+use crate::program_hold::Gate;
 use nih_plug::prelude::*;
 use nord_core::engine::Stage4Engine;
 
@@ -107,21 +108,31 @@ impl LayerFxExtraBank {
     ///
     /// Mod 2 AMOUNT follows the host only where it overrides the loaded program (D169).
     pub fn sync_to_engine(&self, engine: &mut Stage4Engine, overrides: &ProgramOverrides) {
+        self.sync_gated(engine, overrides, Gate::OPEN);
+    }
+
+    /// [`Self::sync_to_engine`] writing only what `g` lets the host drive.
+    pub(crate) fn sync_gated(
+        &self,
+        engine: &mut Stage4Engine,
+        overrides: &ProgramOverrides,
+        g: Gate,
+    ) {
         for (i, (p, fx)) in self
             .layers
             .iter()
             .zip(engine.fx_chains.iter_mut())
             .enumerate()
         {
-            fx.mod1_amount = p.mod1_amount.value();
+            g.with(&p.mod1_amount, |v| fx.mod1_amount = v);
             if overrides.mod2_overrides(i) {
                 fx.mod2_amount = p.mod2_amount.value();
             }
-            fx.eq_mid_freq_hz = p.eq_mid_freq.value();
-            fx.eq_filter_res = p.filter_res.value();
-            fx.amp_variation = p.amp_variation.value();
-            fx.delay_analog = p.delay_analog.value();
-            fx.delay_fx_variation = p.delay_fx_variation.value();
+            g.with(&p.eq_mid_freq, |v| fx.eq_mid_freq_hz = v);
+            g.with(&p.filter_res, |v| fx.eq_filter_res = v);
+            g.with(&p.amp_variation, |v| fx.amp_variation = v);
+            g.with(&p.delay_analog, |v| fx.delay_analog = v);
+            g.with(&p.delay_fx_variation, |v| fx.delay_fx_variation = v);
         }
     }
 }

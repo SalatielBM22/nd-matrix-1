@@ -2,6 +2,8 @@
 //! `library_program` value, and waiting for the first program before the host's first block.
 
 use crate::library_state::{self, LibraryStatus};
+use crate::loader::LoadJob;
+use crate::saved_sound::SavedSound;
 use crate::{auto_library, library_select, NdMatrix1Plugin};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -27,6 +29,58 @@ impl NdMatrix1Plugin {
             );
         }
         self.request_library_program()
+    }
+
+    /// Puts the sound a restored project saved into the engine (TD-21): the program and presets
+    /// from the project itself, then their sample banks from the library, if there is one. A
+    /// saved program replaces the `library_program` slot, which is then not loaded over it.
+    /// Runs on the host's main or control thread.
+    pub(crate) fn restore_saved_sound(&mut self, library: Option<PathBuf>, sound: &SavedSound) {
+        // Loads queued before the restore belong to the previous state.
+        self.drain_loads();
+        let (hold, overrides) = self.params.library_state.pending_rearm();
+        let has_program = sound.program.as_ref().and_then(|p| p.decode()).is_some();
+        if has_program {
+            self.last_library_program = self.params.library_program.value();
+            self.start_library(library);
+        } else if self.start_library(library) {
+            // Presets or sound picks alone: the `library_program` slot is the base.
+            self.wait_for_library_program();
+        }
+        let mut presets = sound.presets.iter().filter(|p| p.decode().is_some());
+        let mut scene = None;
+        for job in sound.jobs() {
+            if matches!(job, LoadJob::Preset { .. }) {
+                // In the Layer Scene it was loaded in; the program's scene comes back after.
+                scene.get_or_insert(self.engine.scene.scene_2_active);
+                if let Some(p) = presets.next() {
+                    self.engine.scene.scene_2_active = p.scene_2;
+                }
+            }
+            self.loaded
+                .apply(job, &mut self.engine, &self.params, &self.bin);
+        }
+        if let Some(scene) = scene {
+            self.engine.scene.scene_2_active = scene;
+        }
+        // A preset load holds its groups again: the project's edits still win.
+        self.params.program_hold.arm(hold);
+        self.params.program_overrides.arm(overrides);
+        if has_program {
+            // Spent here, so a later program load does not arm them again.
+            self.params.library_state.take_rearm();
+        }
+        // The base slot above went through the recording queue, which replaced the saved sound
+        // with its own load: the project keeps what it restored. Before the worker reads it.
+        let restored = sound.clone();
+        self.params.library_state.record(|s| *s = restored);
+        let Some(link) = &self.library else {
+            return;
+        };
+        if link.request(auto_library::RESTORE_BANKS) {
+            link.wait_handled(auto_library::RESTORE_BANKS, LOAD_WAIT);
+        }
+        self.drain_loads();
     }
 
     /// The library file this instance opens (D264): `NS4_LIBRARY`, else the path saved with the

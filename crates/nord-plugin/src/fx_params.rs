@@ -7,6 +7,7 @@
 //! documented on `FxPreset::delay_time_ms`. Defaults equal `LayerFxChain::new` (EMPIRICAL: same
 //! constants as the engine). Selector enums (cabinet, mod types, reverb model) are not yet exposed.
 
+use crate::program_hold::Gate;
 use nih_plug::prelude::*;
 use nord_core::engine::Stage4Engine;
 use nord_core::fx::LayerFxChain;
@@ -87,17 +88,21 @@ impl Default for LayerFxParams {
 impl LayerFxParams {
     /// Writes host values into one engine FX chain (no allocation).
     pub fn apply_to(&self, fx: &mut LayerFxChain) {
-        fx.drive_amount = self.drive.value();
-        fx.eq_bass_db = self.eq_bass_db.value();
-        fx.eq_mid_db = self.eq_mid_db.value();
-        fx.eq_treble_db = self.eq_treble_db.value();
-        fx.comp_enabled = self.comp_enabled.value();
-        fx.comp_amount = self.comp_amount.value();
-        fx.delay_enabled = self.delay_enabled.value();
-        fx.delay_time_ms = self.delay_time_ms.value();
-        fx.delay_feedback = self.delay_feedback.value();
-        fx.delay_mix = self.delay_mix.value();
-        fx.reverb_mix = self.reverb_mix.value();
+        self.apply_gated(fx, Gate::OPEN);
+    }
+
+    pub(crate) fn apply_gated(&self, fx: &mut LayerFxChain, g: Gate) {
+        g.with(&self.drive, |v| fx.drive_amount = v);
+        g.with(&self.eq_bass_db, |v| fx.eq_bass_db = v);
+        g.with(&self.eq_mid_db, |v| fx.eq_mid_db = v);
+        g.with(&self.eq_treble_db, |v| fx.eq_treble_db = v);
+        g.with(&self.comp_enabled, |v| fx.comp_enabled = v);
+        g.with(&self.comp_amount, |v| fx.comp_amount = v);
+        g.with(&self.delay_enabled, |v| fx.delay_enabled = v);
+        g.with(&self.delay_time_ms, |v| fx.delay_time_ms = v);
+        g.with(&self.delay_feedback, |v| fx.delay_feedback = v);
+        g.with(&self.delay_mix, |v| fx.delay_mix = v);
+        g.with(&self.reverb_mix, |v| fx.reverb_mix = v);
     }
 }
 
@@ -119,8 +124,13 @@ impl Default for LayerFxBank {
 impl LayerFxBank {
     /// Copies every layer's FX controls into the engine.
     pub fn sync_to_engine(&self, engine: &mut Stage4Engine) {
+        self.sync_gated(engine, Gate::OPEN);
+    }
+
+    /// [`Self::sync_to_engine`] writing only what `g` lets the host drive.
+    pub(crate) fn sync_gated(&self, engine: &mut Stage4Engine, g: Gate) {
         for (p, fx) in self.layers.iter().zip(engine.fx_chains.iter_mut()) {
-            p.apply_to(fx);
+            p.apply_gated(fx, g);
         }
     }
 }
