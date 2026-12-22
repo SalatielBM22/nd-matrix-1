@@ -158,7 +158,8 @@ pub struct FirmwareFx {
     /// the hardware drive knob does anything under type 7 is unconfirmed (ASSUMED). Not in
     /// `FX_PORT_NAMES`, not in `ALL`.
     pub to_rotary_no_drive: bool,
-    /// Opt-in: with the amp off, `LP24` or `HP24`, the drive is the firmware routine `0x12500A`
+    /// Opt-in: with the amp off, `LP24` or `HP24` (organ layers: `To Rotary` too), the drive is the
+    /// firmware routine `0x12500A`
     /// after the Amp EQ (`fw_clean_drive`, bit for bit at drive 0) instead of the engine's `tanh`
     /// ahead of it. Latency: one unit block (2 or 4 DSP frames), plus the converter's with the FX
     /// rate match. Not in `FX_PORT_NAMES`, not in `ALL`, off by default.
