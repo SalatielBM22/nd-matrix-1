@@ -361,6 +361,8 @@ mod tests {
         let egui_state = EguiState::from_size(DEFAULT_SIZE.0, DEFAULT_SIZE.1);
         let raw = nih_plug_egui::egui::RawInput {
             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1280.0, 820.0))),
+            // Preferences are saved on input.
+            events: vec![nih_plug_egui::egui::Event::PointerGone],
             ..Default::default()
         };
         let _ = ctx.run(raw, |ctx| {

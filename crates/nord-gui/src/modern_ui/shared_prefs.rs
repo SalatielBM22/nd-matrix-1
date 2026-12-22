@@ -13,44 +13,95 @@ pub fn window_logical(points: [f32; 2], zoom: f32) -> [f32; 2] {
     [points[0] * zoom, points[1] * zoom]
 }
 
-/// Read-modify-write of `path`. Only a missing file starts from the app defaults (not `Default`,
-/// which turns auto-load off). An unreadable or corrupt file is left alone: overwriting it would
-/// erase the user's favorites and presets.
-fn update(path: &Path, edit: impl FnOnce(&mut ModernUiPrefs)) -> Result<(), String> {
+/// Read-modify-write of `path` under a lock shared by every process. Only a missing file starts
+/// from the app defaults (not `Default`, which turns auto-load off). An unreadable or corrupt
+/// file is left alone: overwriting it would erase the user's favorites and presets.
+fn update(path: &Path, edit: impl FnOnce(&mut ModernUiPrefs)) -> Result<ModernUiPrefs, String> {
+    let fail = |e: std::io::Error| format!("{}: {e}", path.display());
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(fail)?;
+    }
+    let lock = std::fs::File::create(path.with_extension("lock")).map_err(fail)?;
+    lock.lock().map_err(fail)?; // released when `lock` is dropped
     let mut prefs = match std::fs::read_to_string(path) {
         Ok(text) => serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
             snapshot(&ModernUiState::new(true), None)
         }
-        Err(e) => return Err(format!("{}: {e}", path.display())),
+        Err(e) => return Err(fail(e)),
     };
     edit(&mut prefs);
-    save_to(path, &prefs)
+    save_to(path, &prefs)?;
+    Ok(prefs)
 }
 
-/// Writes the plugin editor's preferences that differ between `old` and `new`.
+/// Applies what changed from `old` to `new` to `file`, keeping what others wrote meanwhile:
+/// favorites and user presets merge entry by entry.
+fn merge(file: &mut ModernUiPrefs, old: &ModernUiPrefs, new: &ModernUiPrefs) {
+    macro_rules! take_changed {
+        ($($field:ident),+) => {$(
+            if old.$field != new.$field {
+                file.$field = new.$field.clone();
+            }
+        )+};
+    }
+    take_changed!(
+        layout,
+        ui_scale,
+        light_mode,
+        extra_library_paths,
+        auto_load_banks
+    );
+
+    file.favorites
+        .retain(|f| new.favorites.contains(f) || !old.favorites.contains(f));
+    for f in &new.favorites {
+        if !old.favorites.contains(f) && !file.favorites.contains(f) {
+            file.favorites.push(f.clone());
+        }
+    }
+    file.favorites.sort();
+
+    file.next_user_seq = file.next_user_seq.max(new.next_user_seq);
+    for gone in &old.user_presets {
+        if !new.user_presets.iter().any(|p| p.id == gone.id) {
+            file.user_presets.retain(|p| p != gone);
+        }
+    }
+    // Newest first, as the app lists them.
+    for preset in new.user_presets.iter().rev() {
+        match old.user_presets.iter().find(|p| p.id == preset.id) {
+            Some(before) if before == preset => {}
+            Some(before) => {
+                if let Some(slot) = file.user_presets.iter_mut().find(|p| *p == before) {
+                    *slot = preset.clone();
+                } else {
+                    file.user_presets.insert(0, preset.clone());
+                }
+            }
+            None => {
+                let mut added = preset.clone();
+                // Two instances number their presets alike.
+                if file.user_presets.iter().any(|p| p.id == added.id) {
+                    added.id = format!("U:{:02}", file.next_user_seq);
+                    file.next_user_seq += 1;
+                }
+                file.user_presets.insert(0, added);
+            }
+        }
+    }
+}
+
+/// Writes the plugin editor's preferences that differ between `old` and `new`, and returns the
+/// merged file.
 ///
 /// The library path (`config.json`), the app's window and audio device are not touched.
-pub fn store_changes(path: &Path, old: &ModernUiPrefs, new: &ModernUiPrefs) -> Result<(), String> {
-    update(path, |file| {
-        macro_rules! take_changed {
-            ($($field:ident),+) => {$(
-                if old.$field != new.$field {
-                    file.$field = new.$field.clone();
-                }
-            )+};
-        }
-        take_changed!(
-            layout,
-            ui_scale,
-            light_mode,
-            extra_library_paths,
-            auto_load_banks,
-            favorites,
-            user_presets,
-            next_user_seq
-        );
-    })
+pub fn store_changes(
+    path: &Path,
+    old: &ModernUiPrefs,
+    new: &ModernUiPrefs,
+) -> Result<ModernUiPrefs, String> {
+    update(path, |file| merge(file, old, new))
 }
 
 /// The saved plugin editor window size, if it is a usable one.
@@ -62,13 +113,25 @@ pub fn stored_plugin_window(path: &Path) -> Option<(u32, u32)> {
 
 /// Saves the plugin editor window size.
 pub fn store_plugin_window(path: &Path, (w, h): (u32, u32)) -> Result<(), String> {
-    update(path, |file| file.plugin_window_size = Some([w, h]))
+    update(path, |file| file.plugin_window_size = Some([w, h])).map(drop)
 }
 
-/// The standalone app's save on exit: everything in `prefs`, keeping the plugin's window size.
-pub fn save_app_prefs(path: &Path, mut prefs: ModernUiPrefs) -> Result<(), String> {
-    prefs.plugin_window_size = load_from(path).and_then(|p| p.plugin_window_size);
-    save_to(path, &prefs)
+/// The standalone app's save on exit: its own fields as they are, the shared ones merged with
+/// what changed since it loaded `old`. A corrupt file is replaced.
+pub fn save_app_prefs(path: &Path, old: &ModernUiPrefs, new: ModernUiPrefs) -> Result<(), String> {
+    let merged = update(path, |file| {
+        merge(file, old, &new);
+        file.window_size = new.window_size;
+        file.window_pos = new.window_pos;
+        file.firmware_path = new.firmware_path.clone();
+        file.library_path = new.library_path.clone();
+        file.last_program_entry = new.last_program_entry.clone();
+        file.audio_output_device = new.audio_output_device.clone();
+    });
+    match merged {
+        Ok(_) => Ok(()),
+        Err(_) => save_to(path, &new),
+    }
 }
 
 #[cfg(test)]
@@ -113,7 +176,8 @@ mod tests {
         assert_eq!(stored_plugin_window(&path), None);
         store_plugin_window(&path, (1500, 940)).unwrap();
         assert!(load_from(&path).unwrap().auto_load_banks);
-        save_app_prefs(&path, snapshot(&ModernUiState::new(true), None)).unwrap();
+        let app = snapshot(&ModernUiState::new(true), None);
+        save_app_prefs(&path, &app, app.clone()).unwrap();
         assert_eq!(stored_plugin_window(&path), Some((1500, 940)));
         store_plugin_window(&path, (10, 10)).unwrap();
         assert_eq!(stored_plugin_window(&path), None, "unusable size ignored");
@@ -127,6 +191,35 @@ mod tests {
         std::fs::write(&path, "{ not json").unwrap();
         assert!(store_plugin_window(&path, (1500, 940)).is_err());
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "{ not json");
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn two_writers_keep_each_others_favorites_and_presets() {
+        let path = temp("merge");
+        let start = snapshot(&ModernUiState::new(true), None);
+        let writer = |name: &str, favorite: &str| {
+            let mut s = ModernUiState::new(true);
+            s.save_name = name.into();
+            s.save_new_user_preset([8; 9], 0.5, 0.2);
+            s.toggle_favorite(favorite);
+            snapshot(&s, None)
+        };
+        let first = writer("One", "A:11");
+        store_changes(&path, &start, &first).unwrap();
+        let merged = store_changes(&path, &start, &writer("Two", "A:12")).unwrap();
+        assert_eq!(merged.favorites, vec!["A:11", "A:12"]);
+        assert_eq!(merged.user_presets.len(), 2);
+        assert_ne!(merged.user_presets[0].id, merged.user_presets[1].id);
+
+        // The app, open since before both, exits without having changed them.
+        save_app_prefs(&path, &start, start.clone()).unwrap();
+        assert_eq!(load_from(&path).unwrap().user_presets.len(), 2);
+
+        // Removing is still a removal.
+        let removed = store_changes(&path, &first, &start).unwrap();
+        assert_eq!(removed.favorites, vec!["A:12"]);
+        assert_eq!(removed.user_presets.len(), 1);
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
 }

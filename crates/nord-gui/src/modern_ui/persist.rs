@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct StoredPreset {
-    id: String,
+    pub(super) id: String,
     name: String,
     bank: String,
     category: String,
@@ -165,6 +165,26 @@ pub fn snapshot(modern: &ModernUiState, audio_device: Option<String>) -> ModernU
     }
 }
 
+/// Replaces the favorites and user presets with the saved ones.
+pub fn apply_lists(prefs: &ModernUiPrefs, modern: &mut ModernUiState) {
+    modern.favorites = prefs.favorites.iter().cloned().collect();
+    modern.user_presets = prefs
+        .user_presets
+        .iter()
+        .map(|p| UserPresetEntry {
+            id: p.id.clone(),
+            name: p.name.clone(),
+            bank: p.bank.clone(),
+            category: p.category.clone(),
+            notes: p.notes.clone(),
+            drawbars: p.drawbars,
+            synth_cutoff: p.synth_cutoff,
+            synth_res: p.synth_res,
+        })
+        .collect();
+    modern.next_user_seq = prefs.next_user_seq.max(1);
+}
+
 /// Applies loaded preferences into `ModernUiState` and returns the saved `AudioDeviceChoice`.
 pub fn apply(prefs: &ModernUiPrefs, modern: &mut ModernUiState) -> AudioDeviceChoice {
     modern.layout = layout_from_str(&prefs.layout);
@@ -187,22 +207,7 @@ pub fn apply(prefs: &ModernUiPrefs, modern: &mut ModernUiState) -> AudioDeviceCh
     modern.extra_bank_paths = prefs.extra_library_paths.clone();
     modern.auto_load_banks = prefs.auto_load_banks;
     modern.last_program_entry = prefs.last_program_entry.clone();
-    modern.favorites = prefs.favorites.iter().cloned().collect();
-    modern.user_presets = prefs
-        .user_presets
-        .iter()
-        .map(|p| UserPresetEntry {
-            id: p.id.clone(),
-            name: p.name.clone(),
-            bank: p.bank.clone(),
-            category: p.category.clone(),
-            notes: p.notes.clone(),
-            drawbars: p.drawbars,
-            synth_cutoff: p.synth_cutoff,
-            synth_res: p.synth_res,
-        })
-        .collect();
-    modern.next_user_seq = prefs.next_user_seq.max(1);
+    apply_lists(prefs, modern);
     match &prefs.audio_output_device {
         Some(name) if !name.trim().is_empty() => AudioDeviceChoice::Named(name.clone()),
         _ => AudioDeviceChoice::SystemDefault,
@@ -221,7 +226,10 @@ pub fn save_to(path: &Path, prefs: &ModernUiPrefs) -> Result<(), String> {
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }
     let json = serde_json::to_string_pretty(prefs).map_err(|e| e.to_string())?;
-    std::fs::write(path, json).map_err(|e| e.to_string())
+    // Written aside and renamed, so a reader never sees half a file.
+    let aside = path.with_extension(format!("tmp{}", std::process::id()));
+    std::fs::write(&aside, json).map_err(|e| e.to_string())?;
+    std::fs::rename(&aside, path).map_err(|e| e.to_string())
 }
 
 #[cfg(test)]

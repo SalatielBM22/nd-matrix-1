@@ -90,6 +90,8 @@ fn parse_cli_args<I: IntoIterator<Item = String>>(args: I) -> CliArgs {
 const SCREENSHOT_TIMEOUT_S: u64 = 20;
 
 struct Stage4App {
+    /// The preferences as loaded, to tell what this run changed.
+    prefs_at_start: nord_gui::modern_ui::persist::ModernUiPrefs,
     state: Stage4PanelState,
     library: BackupLibraryState,
     audio_handle: nord_gui::audio::AudioHandle,
@@ -195,6 +197,7 @@ impl Stage4App {
             }
         }
         let state = Stage4PanelState::default();
+        let prefs_at_start = nord_gui::modern_ui::persist::snapshot(&modern, None);
         let watcher = nord_gui::idle_repaint::watch(
             nord_gui::idle_repaint::Sources {
                 active_keys: Arc::clone(&active_keys),
@@ -229,6 +232,7 @@ impl Stage4App {
             os_update,
             modern,
             watcher,
+            prefs_at_start,
         };
         app.firmware.push(&app.audio_handle);
 
@@ -379,7 +383,11 @@ impl eframe::App for Stage4App {
                             }
                         });
                 let prefs = nord_gui::modern_ui::persist::snapshot(&self.modern, audio_dev);
-                let _ = nord_gui::modern_ui::shared_prefs::save_app_prefs(&prefs_path, prefs);
+                let _ = nord_gui::modern_ui::shared_prefs::save_app_prefs(
+                    &prefs_path,
+                    &self.prefs_at_start,
+                    prefs,
+                );
             }
         }
         eprintln!("[Audio] {}", self.audio_handle.meter().snapshot().summary());

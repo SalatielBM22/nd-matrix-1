@@ -53,12 +53,17 @@ pub(super) fn restore(st: &mut EditorState, path: PathBuf) {
 
 /// Saves what changed since the last save. A failed write is not repeated until the next change.
 pub(super) fn save(st: &mut EditorState, ctx: &Context, egui_state: &EguiState) {
+    // Nothing changes without input, so an idle editor does not copy the lists to compare them.
+    if ctx.input(|i| i.pointer.any_down() || i.events.is_empty()) {
+        return;
+    }
+    write_changes(st, egui_state);
+}
+
+fn write_changes(st: &mut EditorState, egui_state: &EguiState) {
     let Some(path) = &st.prefs_path else {
         return;
     };
-    if ctx.input(|i| i.pointer.any_down()) {
-        return;
-    }
     // Only the corner handle counts: a size the host restored is not the user's choice.
     if std::mem::take(&mut st.resized) {
         let _ = shared_prefs::store_plugin_window(path, egui_state.size());
@@ -67,11 +72,15 @@ pub(super) fn save(st: &mut EditorState, ctx: &Context, egui_state: &EguiState) 
     if now == st.saved || st.failed.as_ref() == Some(&now) {
         return;
     }
-    if shared_prefs::store_changes(path, &st.saved, &now).is_ok() {
-        st.saved = now;
-        st.failed = None;
-    } else {
-        st.failed = Some(now);
+    match shared_prefs::store_changes(path, &st.saved, &now) {
+        Ok(merged) => {
+            // Take in what other instances saved, so the next comparison starts from the file.
+            persist::apply_lists(&merged, &mut st.modern);
+            st.modern.next_user_seq = merged.next_user_seq;
+            st.saved = persist::snapshot(&st.modern, None);
+            st.failed = None;
+        }
+        Err(_) => st.failed = Some(now),
     }
 }
 
@@ -103,17 +112,16 @@ mod tests {
     #[test]
     fn a_reopened_editor_gets_the_saved_preferences() {
         let path = temp("reopen");
-        let ctx = Context::default();
         let size = EguiState::from_size(DEFAULT_SIZE.0, DEFAULT_SIZE.1);
         let mut first = state();
         restore(&mut first, path.clone());
-        save(&mut first, &ctx, &size);
+        write_changes(&mut first, &size);
         assert!(!path.exists(), "nothing changed, nothing written");
 
         first.modern.light_mode = true;
         first.modern.layout = LayoutMode::Stacked;
         first.modern.toggle_favorite("A:14");
-        save(&mut first, &ctx, &size);
+        write_changes(&mut first, &size);
 
         let mut second = state();
         restore(&mut second, path.clone());
@@ -126,13 +134,12 @@ mod tests {
     #[test]
     fn a_resized_window_is_the_size_of_the_next_instance() {
         let path = temp("resize");
-        let ctx = Context::default();
         let mut st = state();
         restore(&mut st, path.clone());
-        save(&mut st, &ctx, &EguiState::from_size(900, 700));
+        write_changes(&mut st, &EguiState::from_size(900, 700));
         assert!(!path.exists(), "a size the host restored is not saved");
         st.resized = true;
-        save(&mut st, &ctx, &EguiState::from_size(1500, 940));
+        write_changes(&mut st, &EguiState::from_size(1500, 940));
 
         let fresh = EguiState::from_size(DEFAULT_SIZE.0, DEFAULT_SIZE.1);
         restore_window(&fresh, &path);

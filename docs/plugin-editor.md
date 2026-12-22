@@ -57,12 +57,12 @@ The editor shares `modern_ui.json` with the standalone app (`editor/prefs.rs`, `
 
 | Setting | Restored | Written by the editor |
 |---|---|---|
-| Theme, layout, text size, favorites, user presets, auto-load, merged banks | when the editor is created | on change, once no drag is in progress; only the changed fields |
+| Theme, layout, text size, favorites, user presets, auto-load, merged banks | when the editor is created | on input, once no drag is in progress; only what changed |
 | Primary `.ns4b` library | project path, else `config.json` (D264); the project's is opened once the host restored it | `config.json` and the project, when the user opens one |
 | Window size | project state; a new instance takes `plugin_window_size` | after the user drags the corner handle |
 | Window position | the host places plugin windows | never |
 
-Limits: instances and the app do not watch the file, so the last writer of a field wins (the app rewrites all its fields on exit). The app saves window size and position in logical pixels, not egui points, so the text size no longer changes them between launches. Not checked in a DAW host.
+Writes take a lock (`modern_ui.lock`), and favorites and user presets merge entry by entry, also when the app exits. Limits: instances and the app do not watch the file, so another writer's changes show after the next save or reopen, and the last writer of any other setting wins. The app saves window size and position in logical pixels, not egui points, so the text size no longer changes them between launches. Not checked in a DAW host.
 
 ### Modern UI editor text size (bean ns4-u1rh)
 
