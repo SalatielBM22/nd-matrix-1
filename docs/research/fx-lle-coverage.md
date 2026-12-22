@@ -14,11 +14,12 @@
 | Mod 1 RM, A-WAH, WAH, PUMP (4 to 11) | port | yes with 4-frame calls; -16.4 .. -48.8 dB in the mismatching cases at the default 2 (D186) | yes | per-unit call count |
 | Mod 2 PHAS, FLANG, CHOR, VIBE, ENS, SPIN (0 to 11) | port | yes, -156 .. -72 dB | yes | none (synth copy) |
 | Reverb Spring (0) | port (D410) | yes, -137 .. -124 dB | yes | none (synth copy) |
-| Reverb Spring variation (1) | port (D410) | **new**, -130 .. -122 dB | no | golden test |
+| Reverb Spring variation (1) | port (D410) | **new**, -130 .. -122 dB | yes | none (synth copy) |
 | Reverb Booth, Room, Stage Chorale, Hall, Cathedral (2 to 5, 7 to 11) | port (D410) | yes, -160 .. -88 dB | yes | none (synth copy) |
 | Reverb Stage (6) | port (D410) | **new**, -159 .. -89 dB | yes | none (synth copy) |
 | Compressor, ASSUMED gain-law words | no | yes, -553 .. -117 dB | yes | none |
 | Compressor, firmware row words (D187) | port | **new**, -543 .. -110 dB | chain tool only | none |
+| Compressor, `kCmpResponse` 1 words (D362) | no (opt-in) | no | no oracle output (words checked against the ARM capture, [fx-m5-m6-table](fx-m5-m6-table.md) s2) | live run |
 | Amp types 1 to 6, drive and cabinet | port | no (install fails, tables in the PNO image) | yes | live run on the PNO lane |
 | Amp To Rotary, LP24, HP24 (7 to 9) | port | no | LP24 / HP24 yes | live run |
 | Amp EQ (bass, mid, treble) | port | no (2-frame port, 4-frame pass) | tone stack yes | 4-frame live run |
