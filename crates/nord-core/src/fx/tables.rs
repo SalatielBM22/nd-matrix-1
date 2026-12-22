@@ -73,10 +73,12 @@ pub const DELAY_TIME_MS: [f32; 128] = [
 /// Beats (quarter note = 1) for the 17 `Delay Time` steps when locked to the master clock:
 /// `1/2, 1/4D, 1/2T, 1/4S, 1/4, 1/8D, 1/4T, 1/8S, 1/8, 1/16D, 1/8T, 1/16S, 1/16, 1/16T, 1/32, 1/32T, 1/64`.
 ///
-/// EMPIRICAL (labels and order): `ns4decode` `DelayTempoFracs`. VERIFIED (meaning): Nord Stage 4 User Manual
-/// p.51 lists straight, swing (`S`), triplet (`T`) and dotted (`D`) options from 1/2 to 1/32. `D` = x1.5 and
-/// `T` = x2/3 are exact; the swing ratio is not documented: the x8/7 used for `S` is an ASSUMED placeholder
-/// chosen only so the entry sorts between its neighbours.
+/// EMPIRICAL (labels): `ns4decode` `DelayTempoFracs`; the manual p.51 lists straight, swing (`S`), triplet (`T`)
+/// and dotted (`D`) options. VERIFIED (order and the 14 non-swing lengths): equal to the ARM ratio table, test
+/// `fw_delay_sync::tests::engine_beats_match_except_for_the_swing_placeholders`. The three swing entries keep an
+/// ASSUMED `8/7` placeholder that the ARM table contradicts (`0.29` of a whole note = 1.16 beats): program
+/// loaded delays already play the ARM value (`FirmwareFx::delay_time`), the engine path does with
+/// `FirmwareFx::delay_swing`.
 pub const DELAY_SYNC_BEATS: [f32; 17] = [
     2.0,
     1.5,
