@@ -2,6 +2,7 @@
 //!
 //! * [`clock`]: the virtual-time scheduler (ARM timer ticks to DSP passes, integer exact).
 //! * [`arm`]: the ARM0 side behind the [`arm::ArmHost`] trait (real [`arm::Arm0`] or a test fake).
+//! * [`fx_effect`]: opt-in program effect (reverb) in the engine, default off (D455).
 //! * [`tick_budget`]: the ARM instruction budget of a 24 kHz tick, derived from the firmware clocks.
 //! * [`route`]: ARM message to chip/core routing.
 //! * [`smp_refill`]: SMP `.npno` page refill (descriptor detection, flash placement).
@@ -27,6 +28,7 @@ pub mod engine;
 mod engine_tiers;
 pub mod fake_arm;
 pub mod ffs_image;
+pub mod fx_effect;
 pub mod fx_install_at;
 pub mod fx_unit_edit;
 pub mod golden;

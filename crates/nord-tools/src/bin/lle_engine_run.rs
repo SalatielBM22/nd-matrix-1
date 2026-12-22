@@ -12,9 +12,12 @@
 //!                [--cc TICK:CONTROLLER:VALUE]... [--boot-log FILE] [--volume 0..127]
 //!                [--library FILE.npno [--library-entry N]] [--library-bind-after TICK] [--library-layer A|B]
 //!                [--library-second FILE.npno [--library-entry-second N]]
-//!                [--no-dsp-ready] [--trace-smp-voice]
+//!                [--no-dsp-ready] [--trace-smp-voice] [--irq-tick-step N] [--trace-sy-store ADDR:LEN] [--boot-gpio-ready] [--boot-budget N]
 //!                [--sample FILE.nsmp4 [--sample-bind-after TICK]]
 //!                [--dsp-message TICK:PATH:COMM:WORD:VALUE]...
+//!                [--fx-reverb off|0..=11]
+//!   --fx-reverb  opt-in (D455): serve the FX pool sizes and run the stage pumps; a type also
+//!            selects that program reverb (v1.66 images; `off` is the dry reference)
 //!   DIR      image directory, layout in `nord_lle::load` (arm/, PNO/, ORG/, SY/, SMP/, FX/)
 //!   --ticks  ARM timer ticks to run after the boot (24,000 = 1 s of virtual time), default 2400
 //!   --runs   how many times to run the whole thing for the determinism check (default 2)
@@ -34,6 +37,14 @@
 //!   --library-second  loads a second entry through `select(core, id, 1)`; --no-dsp-ready omits the
 //!            harness's ASSUMED GPIO/status ready hooks; --trace-smp-voice watches the SMP voice
 //!            records (`smp_trace.rs`, OQ50)
+//!   --irq-tick-step N  opt-in (default 0 = frozen): the tick word counts N per read inside an injected
+//!            ARM interrupt, so waits on it end (`Machine::irq_tick_step`; a Sample note on with the
+//!            served library hangs the timer handler without it, `lle-flash-reads.md` s3b)
+//!   --boot-gpio-ready  opt-in: the ASSUMED GPIO ready hook during the ARM boot, so that with
+//!            `NS4_LLE_FLASH_IMAGE` the sample manager scans the library as in `library_flash_boot`
+//!   --boot-budget N  instruction budget of the ARM boot (default 1.5 G; the library scan needs ~6.1 G)
+//!   --trace-sy-store ADDR:LEN  opt-in store watch of SY data memory (ADDR decimal or 0x hex, LEN decimal):
+//!            writes by core pc, DMA or host alike, window before/after (`sy_trace.rs`)
 //!   --probe NODE:ADDR:COUNT  samples a DM window of one DSP core after every tick and reports
 //!            its peak (float) and first non-zero tick; repeatable (`dm_probe.rs`)
 //!   --synth-tap  opt-in stand-in for the mix the ARM stream never installs: the synth voice channel
@@ -88,6 +99,8 @@ mod sample;
 mod scheduled;
 #[path = "lle_engine_run/smp_trace.rs"]
 mod smp_trace;
+#[path = "lle_engine_run/sy_trace.rs"]
+mod sy_trace;
 #[path = "lle_engine_run/tiers.rs"]
 mod tiers;
 
@@ -142,14 +155,22 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
             // (`docs/research/lle-flash-reads.md`); unset, the boot is unchanged
             let flash = nord_lle::library_flash::path_from_env();
             let mut flash_err = None;
+            let mut fx_err = None;
             let env_boot_ports = std::env::var(nord_lle::boot_ports::BOOT_PORTS_ENV).ok();
             let keep_boot_ports = a.boot.resolve_keep_boot_ports(env_boot_ports.as_deref())?;
-            let mut arm = Arm0::boot_with_options(
+            let mut arm = Arm0::boot_with_budget(
                 &im.code,
                 &im.sram,
                 im.eeprom.as_deref(),
                 keep_boot_ports,
+                a.boot_budget.unwrap_or(nord_lle::arm::BOOT_BUDGET),
                 |m| {
+                    if let Some(fx) = a.fx {
+                        fx_err = fx.prepare_boot(m, &images).err();
+                    }
+                    if a.boot_gpio_ready {
+                        m.add_hook(m.layout.gpio_poll_pc, nord_arm::machine::Hook::GpioReady);
+                    }
                     if let Some(p) = &flash {
                         match nord_lle::library_flash::install(m, p) {
                             Ok(line) => eprintln!("{line}"),
@@ -158,6 +179,9 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
                     }
                 },
             )?;
+            if let Some(e) = fx_err {
+                return Err(e);
+            }
             if let Some(e) = flash_err {
                 return Err(format!("{}: {e}", nord_lle::library_flash::ENV));
             }
@@ -181,8 +205,12 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
                         mode => Box::new(PacedHost::new(bound, mode)),
                     }
                 }
-                (None, InputMode::Instant) => Box::new(arm),
-                (None, mode) => Box::new(PacedHost::new(arm, mode)),
+                (None, mode) => match (a.fx, mode) {
+                    (None, InputMode::Instant) => Box::new(arm),
+                    (None, mode) => Box::new(PacedHost::new(arm, mode)),
+                    (Some(fx), InputMode::Instant) => Box::new(fx.wrap(arm)),
+                    (Some(fx), mode) => Box::new(PacedHost::new(fx.wrap(arm), mode)),
+                },
             };
             a.boot.wrap(host)?
         }
@@ -220,6 +248,13 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
     } else {
         None
     };
+    let sy_trace = sy_trace::arm(&mut e, &a.sy_stores)?;
+    if a.irq_tick_step != 0 {
+        e.arm
+            .machine_dbg()
+            .ok_or("--irq-tick-step: this ARM host has no machine")?
+            .irq_tick_step = a.irq_tick_step;
+    }
     if a.dump_msgs.is_some() || a.delivery {
         e.record_messages();
     }
@@ -322,6 +357,9 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
     }
     if let Some(i) = smp_trace_node {
         smp_trace::report(&mut e, i, &mut out);
+    }
+    if let Some(t) = &sy_trace {
+        sy_trace::report(&mut e, t, &mut out);
     }
     for p in &probes {
         let _ = writeln!(out, "{}", p.line());

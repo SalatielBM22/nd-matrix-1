@@ -32,7 +32,7 @@ impl SliceBacking {
 impl FlashBacking for SliceBacking {
     fn word(&self, fa: u32) -> Option<u32> {
         let at = (fa as usize).checked_mul(2)?;
-        let b = self.bytes.get(at..at + 2)?;
+        let b = self.bytes.get(at..at.checked_add(2)?)?;
         Some((u32::from(b[0]) << 8) | u32::from(b[1]))
     }
 }
@@ -48,6 +48,16 @@ mod tests {
         assert_eq!(s.word(1), Some(0xABCD));
         assert_eq!(s.word(2), None, "a lone trailing byte is not a word");
         assert_eq!(s.word(u32::MAX), None);
+    }
+
+    #[test]
+    fn a_word_address_at_the_top_of_the_address_space_does_not_overflow() {
+        // `fa * 2 + 2` wraps in `usize` only on a 32 bit target (on 64 bit this cannot fail); the
+        // checked add returns `None` instead of panicking (debug) or wrapping (release)
+        let s = SliceBacking::new(vec![0; 4]);
+        for fa in [u32::MAX, u32::MAX - 1, (usize::MAX / 2) as u32] {
+            assert_eq!(s.word(fa), None);
+        }
     }
 
     #[test]

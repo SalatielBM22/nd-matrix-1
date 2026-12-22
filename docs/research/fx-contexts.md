@@ -16,7 +16,7 @@ Tags follow `.agents/rules/provenance-in-code.md`: **VERIFIED** = reproduced by 
 | Value scale | Continuous ids (range 12 or more) are read as **Q16.16**: the cell must hold `v << 16`. With the raw value every amount word is `65536` times too small. | VERIFIED (section 2) |
 | Closed forms found | Delay mix and feedback, compressor threshold and makeup, all-pass rate and cross-fade, Amp drive (`tools/fx_forms.py`, tested against the committed series). | VERIFIED |
 | Names | **The "table LFO" `0x1228CF` is the Amp drive stage** (its phase word is `kAmpDrive / 127`), and the "resonant filter" `0x1243F4 / 0x124497` is the Amp **tone stack** (treble, mid, bass words). The LFO role of [fx-routine-models](fx-routine-models.md) s4 is not supported. | EMPIRICAL (the id to word join) |
-| Not closed | Enable ids send nothing in isolation; `kCmpResponse`, `kDlyMode`, `kDlyFbkPingPong` do not change a word; the delay time lands in words the modelled routine does not read; reverb type tables are outside the state rows. Section 7. | open |
+| Not closed | Enable ids send nothing in isolation; `kCmpResponse` (plain-integer capture; with the Q16.16 cell it writes the attack and release pairs, [fx-m5-m6-table](fx-m5-m6-table.md) s2), `kDlyMode`, `kDlyFbkPingPong` do not change a word; the delay time lands in words the modelled routine does not read; reverb type tables are outside the state rows. Section 7. | open |
 
 ## 2. Where the FX clients are built (VERIFIED run)
 
@@ -158,7 +158,7 @@ Reading (ASSUMED): the 32-bit counter advances by `RATE` each call of 2 frames x
 |---|---|---|
 | `kCmpAmt` (0..127) | `c[-0x1B]` (right makeup target = threshold word, log2 level) | `-36 v / 127` |
 | `kCmpAmt` | `c[-0x1C]` (makeup target `T`) | `1 + 5.72 (v / 127)^2` (1.0 .. 6.72) |
-| `kCmpResponse` (0, 1) | attack pair `c[-0x20], c[-0x1F]` = `0.102071, 1.0`; release pair `c[-0x1E], c[-0x1D]` = `4.607e-4, 0.04` | **identical for both values** (the id does not change these words in any state tried) |
+| `kCmpResponse` (0, 1) | attack pair `c[-0x20], c[-0x1F]` = `0.102071, 1.0`; release pair `c[-0x1E], c[-0x1D]` = `4.607e-4, 0.04` | **identical for both values with the plain-integer cell only; superseded: the Q16.16 cell gives `0x3DD10AC8` / `0x3CBA9680` and `0x39F18800` / `0x3B16D300`** ([fx-m5-m6-table](fx-m5-m6-table.md) s2, D362) |
 
 The pair names follow the model of [fx-type-map](fx-type-map.md) s7 (attack `a` at `-0x20`, release `r` at `-0x1E`) and are EMPIRICAL (position). So `kCmpAmt` is solved (threshold and makeup); `kCmpResponse` is not (section 7).
 
@@ -170,8 +170,8 @@ Only `Edt_OrgCom_kEffectsLeslieDrv` reaches a state row: list `0xC02BB76C#0` wor
 
 | Item | Evidence | Next step |
 |---|---|---|
-| Enable ids (`kFx1Enable`, `kFx2Enable`, `kAmpEnable`, `kCmpEnable`, `kDlyEnable`, `kRvbEnable`, `kLeslieEnable`) | no DSP message in 2 M instructions; the handler (`0xC010E774..`) queues a command in the part's list (`[part + 0xC8]`, node `{-1, counter}` of 8 bytes) | run the part's command consumer (the main loop does not reach it in the window) |
-| `kCmpResponse`, `kDlyMode`, `kDlyFbkPingPong` | **corrected ([synth-knob-laws](synth-knob-laws.md) s2): with the Q16.16 cell `kCmpResponse` 0 -> 1 moves the attack pair `DM(0xB0148)` 0.10200 -> 0.02273 and the release pair `DM(0xB014A)` 4.6e-4 -> 2.3e-3, and `kDlyFbkPingPong` / `kDlyFbkFilt` change the feedback words ([data/fx-small-id-laws.csv](data/fx-small-id-laws.csv)); the capture here fed plain integers to ranges below 12 steps.** Earlier reading: words identical for every value | read the handler's branch; probably gated by the `Edt_Com_k*Global` ids, which no store owns (`value_cell` is None in all 22 stores) |
+| ~~Enable ids~~ | decoded: [fx-enable-gating](fx-enable-gating.md): `Enable AND kFxEnable` flags a stage task, the ARM pump `0xC021EEA0` installs or removes the stage | what creates the free write slots on hardware; the Leslie enable |
+| `kCmpResponse`, `kDlyMode`, `kDlyFbkPingPong` | **corrected ([synth-knob-laws](synth-knob-laws.md) s2): with the Q16.16 cell `kCmpResponse` 0 -> 1 moves the attack pair `DM(0xB0148)` 0.10200 -> 0.02273 and the release pair `DM(0xB014A)` 4.6e-4 -> 2.3e-3, and `kDlyFbkPingPong` / `kDlyFbkFilt` change the feedback words ([data/fx-small-id-laws.csv](data/fx-small-id-laws.csv)); the capture here fed plain integers to ranges below 12 steps.** Earlier reading: words identical for every value (**superseded for `kCmpResponse`: wired opt-in by D362**) | read the handler's branch; probably gated by the `Edt_Com_k*Global` ids, which no store owns (`value_cell` is None in all 22 stores) |
 | ~~Delay time words `c[0x15]`, `c[0x16]`, `c[0x19]`~~ | decoded: [fx-delay-time](fx-delay-time.md) | remaining: enable path (`c[0x14]`, ring words), tempo sync, loop period |
 | Reverb | types 2..5 and 7..11 write 54 words at DM `0x9500A..` (outside the state rows), types 0 and 1 write module `0xC02BB54C#0` | join the `0x95xxx` table to the multi-tap module `0xC0441AC4`; `kRvbColor` value 2 rewrites the 54 table words |
 | Organ units L3 / L9 differ from piano and synth in word counts of some types (for example Fx1 type 2: 3 against 5 words) | `fx-type-modules.csv` | compare the base state of the units |
@@ -182,7 +182,7 @@ Only `Edt_OrgCom_kEffectsLeslieDrv` reaches a state row: list `0xC02BB76C#0` wor
 The exported stages take the firmware's context words (`from_words`, `set_value(offset, f32)`), so the wiring is a table of `(slot, type) -> stage + word fills`:
 
 1. **New `fx/fw_map.rs`** with `enum FwStage { Delay(FwDelay), Allpass(FwAllpass), Drive(FwLfo), Tone2(FwResonant2), Tone4(FwResonant4), Compressor(FwCompressor) }` and a function `fn set_param(&mut self, id: EdtId, v: f32)` that applies the closed forms of `tools/fx_forms.py` (port them as `const fn`s next to the fields; every constant tagged per [provenance-in-code](../../.agents/rules/provenance-in-code.md): words `VERIFIED` with the series file as source, roles `EMPIRICAL`).
-2. **Compressor** (`MasterBus::set_fw_compressor`): fill `c[-0x1B] = -36 v / 127`, `c[-0x1C] = 1 + 5.72 (v/127)^2` from `kCmpAmt`; keep the attack pair `(0.102071, 1.0)` and release pair `(4.607e-4, 0.04)` as `VERIFIED` defaults. Closes the `kCmpAmt` item of [fx-type-map](fx-type-map.md) s7; `kCmpResponse` stays open.
+2. **Compressor** (`MasterBus::set_fw_compressor`): fill `c[-0x1B] = -36 v / 127`, `c[-0x1C] = 1 + 5.72 (v/127)^2` from `kCmpAmt`; keep the attack pair `(0.102071, 1.0)` and release pair `(4.607e-4, 0.04)` as `VERIFIED` defaults. Closes the `kCmpAmt` item of [fx-type-map](fx-type-map.md) s7; `kCmpResponse` was left open here; **superseded:** it is an input of the routine with the Q16.16 cell (opt-in `--fx-compressor-response`, D362, [fx-m5-m6-table](fx-m5-m6-table.md) s2).
 3. **Amp**: `FwLfo` becomes the drive stage (`c[-0x20] = v / 127`) behind the cabinet FIR (`amp_eq.rs`), `FwResonant2/4` the tone stack (words from `fx-param-fits.csv`: a 13-point table per word, interpolate linearly in dB). Rename `FwLfo` to a drive-stage name in the same change.
 4. **Fx1 types 2, 3 / Fx2 phaser** (`FwAllpass`): `RATE = 12800 + 16384 v`, wet `v / 254`, dry `1 - v / 254`; counter source is a per-call increment of the 2-frame block.
 5. **Delay**: `FwDelay` takes `g_in`, `g_d`, `m_ll`, `m_rr`, `a1`, `a2` directly from `kDlyMix` / `kDlyFbkAmt`; the time law is wired as `FirmwareFx::delay_time` (`fw_delay_time.rs`, [fx-delay-time](fx-delay-time.md)); the ring variant `0x120AB5` is not ported to `FwDelay` yet.
@@ -197,7 +197,7 @@ The exported stages take the firmware's context words (`from_words`, `set_value(
 
 ## Follow-ups
 
-1. Enable gating and the command consumer (section 7), then re-run `fx_clients.py --slots` with the effects enabled to see the active-state words (delay time, reverb).
+1. ~~Enable gating and the command consumer, and the sweep with effects enabled~~: [fx-enable-gating](fx-enable-gating.md).
 2. ~~Model `0x1208AF / 0x120AB5 / 0x120D15` and wire the delay time.~~ Time law decoded and wired ([fx-delay-time](fx-delay-time.md)); a bit-exact model of `0x120AB5` is still open.
 3. Reverb table at DM `0x9500A..` against the multi-tap module.
 

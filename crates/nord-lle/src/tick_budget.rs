@@ -8,7 +8,7 @@
 //!
 //! | Quantity | Value | Tag |
 //! |---|---|---|
-//! | tick rate | 24,000 Hz = 24 MHz / `PRD34` 1,000 | ASSUMED (the 24 MHz timer input); `PRD34 = 1,000` itself is VERIFIED (D130, `arm-tick-timers.md`; `arm-tick-census` shows the store) |
+//! | tick rate | 24,000 Hz = 24 MHz / `PRD34` 1,000 | VERIFIED as the firmware declares it (D460, see [`TIMER_HZ`]) |
 //! | CPU clock | 456,000,000 Hz | ASSUMED: the firmware's own constant, not seen programmed (no PLL0 store in one boot of bank 0) |
 //! | cycles per tick | 19,000 | ASSUMED (follows from the two rows above; the division is exact) |
 //! | ceiling | 19,000 instructions per tick (CPI 1) | ASSUMED: an upper bound only if the clock is 456 MHz |
@@ -19,8 +19,12 @@ use std::str::FromStr;
 
 /// ARM timer tick rate in Hz.
 ///
-/// ASSUMED: the 24 MHz timer input. `PRD34 = 1000` itself is VERIFIED (`docs/research/arm-tick-timers.md`
-/// s2, D130); the store is listed by `arm-tick-census run` (Timer0 `0x01C2001C`, value `0x3E8`).
+/// VERIFIED (D460): the firmware of OS v1.66 and v1.68 stores `PRD34 = 1000` (`0x01C2001C`), leaves
+/// `TCR.CLKSRC12` clear (internal clock, `AUXCLK`) and writes `CFGCHIP2` with the USB PHY reference
+/// taken from `AUXCLK` and declared as 24 MHz (`USB0REF_FREQ` = 2h, AM17x TRM SPRUH94D). Check:
+/// `the_firmware_declares_a_24_mhz_auxclk_and_divides_it_by_1000` with `NS4_ARM_CODE_168` and
+/// `NS4_ARM_SRAM_168` set, and `tools/check_am17x.py`. This is what the firmware declares; the
+/// crystal on the board has not been measured.
 pub const TIMER_HZ: u64 = 24_000;
 
 /// ARM core clock in Hz as the firmware states it.
@@ -107,6 +111,10 @@ impl fmt::Display for TickBudget {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tick_budget_clock_tests.rs"]
+mod clock_tests;
 
 #[cfg(test)]
 mod tests {
