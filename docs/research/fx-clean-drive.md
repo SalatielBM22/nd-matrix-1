@@ -18,7 +18,7 @@ The Amp type switch fills the routine slots of a unit in order. `kAmpDrive` writ
 - VERIFIED (ARM harness, units 0, 3, 4; types 0, 7, 8, 9): the words above and the drive word.
 - VERIFIED (disassembly): `0x125371` (PNO core 1) is instruction for instruction `0x12500A` (FX core 1), and FX core 2 holds a byte identical copy at `0x124696`.
 - The EQ (tone stack copy `0x124E0B` / `0x124D68`) comes **before** the drive.
-- Type 7 on the organ unit keeps a drive stage (run under `--fx-clean-drive` on the two organ chains, D@PR@), which narrows [D1096](../decisions/D1096-amp-type-7-to-rotary-gets-an-opt-in-drive-bypass.md) to synth and piano layers.
+- Type 7 on the organ unit keeps a drive stage (run under `--fx-clean-drive` on the two organ chains, D1174), which narrows [D1096](../decisions/D1096-amp-type-7-to-rotary-gets-an-opt-in-drive-bypass.md) to synth and piano layers.
 
 ## 2. The routine
 
