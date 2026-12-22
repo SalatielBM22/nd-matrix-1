@@ -392,7 +392,7 @@ Research: [organ-percussion-path](../research/organ-percussion-path.md), D284. W
 
 ### 3.5 Swell pedal (D495, opt-in)
 
-With `--firmware-swell-law` the organ gain is the ARM word `520 v^2 / 2^23`; B3 layers add the bleed of processor `0x121E2B` ([arm-control-laws](../research/arm-control-laws.md) s2, s4). Default: linear with a B3 floor of 0.1 (`ASSUMED`, [midi-and-control](midi-and-control.md) s2a).
+With `--firmware-swell-law` the organ gain is the ARM word `520 v^2 / 2^23`; B3 layers add the bleed of processor `0x121E2B` ([arm-control-laws](../research/arm-control-laws.md) s2, s4). For B3, that `CC4` reaches the word its processor reads is `ASSUMED`. Default: linear with a B3 floor of 0.1 (`ASSUMED`, [midi-and-control](midi-and-control.md) s2a).
 
 ---
 
