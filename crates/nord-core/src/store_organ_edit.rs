@@ -1,7 +1,9 @@
 //! Organ edit of `ns4 store-program`: `--drawbars 8,0,0,0,0,0,0,0,0` sets the nine drawbars of
 //! Organ layer A (16', 5 1/3', 8', 4', 2 2/3', 2', 1 3/5', 1 1/3', 1'; positions 0 to 8); `--percussion on|off`
 //! sets Organ layer A's percussion, `--vibrato on|off` its vibrato flag and `--organ-fx off` disables
-//! every Organ effect block (amp/EQ, compressor, delay, Mod1, Mod2, reverb). Used to
+//! every Organ effect block (amp/EQ, compressor, delay, Mod1, Mod2, reverb); `--organ-only` keeps
+//! only the Organ section in both scenes (`section_enable_i = section_enable_ii = 0b100`, so the
+//! decoded scene masks name Organ A alone and the Piano and Synth layers stay silent). Used to
 //! make one-drawbar programs for the core-versus-LLE drawbar sweep
 //! (`docs/research/core-vs-lle-audio.md`).
 
@@ -53,6 +55,12 @@ pub fn apply_program_organ_edits(prog: &mut ProgramDecoded, args: &[String]) -> 
             other => return Err(format!("--vibrato: expected on or off, got {other:?}")),
         }
     }
+    if args.iter().any(|a| a == "--organ-only") {
+        prog.global.section_enable_i = 0b100;
+        prog.global.section_enable_ii = 0b100;
+        prog.global.scene_1_mask = 1 << crate::morph::LayerId::OrganA as u8;
+        prog.global.scene_2_mask = 1 << crate::morph::LayerId::OrganA as u8;
+    }
     if let Some(i) = args.iter().position(|a| a == "--organ-fx") {
         match args.get(i + 1).map(String::as_str) {
             Some("off") => {
@@ -103,6 +111,27 @@ mod tests {
         apply_program_organ_edits(&mut p, &fx).unwrap();
         assert!(!p.organ.fx.reverb_enabled && !p.organ.fx.amp_enabled);
         assert!(apply_program_organ_edits(&mut p, &fx[..1]).is_err());
+    }
+
+    #[test]
+    fn organ_only_leaves_the_organ_section_in_both_scenes() {
+        let mut p = ProgramDecoded::default();
+        p.global.section_enable_i = 0b101;
+        p.global.section_enable_ii = 0b011;
+        p.global.scene_1_mask = 0b0001_0001;
+        let none: Vec<String> = ["--vibrato", "on"].map(String::from).into();
+        apply_program_organ_edits(&mut p, &none).unwrap();
+        assert_eq!(
+            (p.global.section_enable_i, p.global.section_enable_ii),
+            (0b101, 0b011)
+        );
+        let only: Vec<String> = ["--organ-only"].map(String::from).into();
+        apply_program_organ_edits(&mut p, &only).unwrap();
+        assert_eq!(
+            (p.global.section_enable_i, p.global.section_enable_ii),
+            (0b100, 0b100)
+        );
+        assert_eq!((p.global.scene_1_mask, p.global.scene_2_mask), (1, 1));
     }
 
     #[test]
