@@ -50,10 +50,10 @@ pub mod program_overrides;
 pub mod program_params;
 #[cfg(test)]
 mod reset_ped_pos_tests;
-pub mod settings_params;
-pub mod shared_sounds;
 #[cfg(test)]
 mod reset_tests;
+pub mod settings_params;
+pub mod shared_sounds;
 pub mod spare_engine;
 pub mod state;
 pub mod synth_gate_params;
