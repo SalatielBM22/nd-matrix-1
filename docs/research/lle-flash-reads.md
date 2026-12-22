@@ -158,7 +158,7 @@ The engine delivers ARM messages only between passes, so the ISR waits in the se
 
 ## Follow-ups
 
-1. Let the engine deliver the release message to a SY ISR waiting in the flash service loop (or serve the claim between steps), then rerun `--trace-sy-store 0x9354a:160` and `0x9242d:1` with a note. **Done 2026-12-22 ([sy-pitch-entry-feed](sy-pitch-entry-feed.md), D505): the interrupt runs, no writer of `e` appears.**
+1. Let the engine deliver the release message to a SY ISR waiting in the flash service loop (or serve the claim between steps), then rerun `--trace-sy-store 0x9354a:160` and `0x9242d:1` with a note. **Done 2026-12-22 ([sy-pitch-entry-feed](sy-pitch-entry-feed.md), D1085): the interrupt runs, no writer of `e` appears.**
 2. Repeat section 3 with a PIANO SELECT (stroke tables) and a SAMPLE select.
 3. Place the skipped 10 pianos and 92 samples (second SMP region, 112 blocks at `0x3F200000`, [ffs-mount](ffs-mount.md) follow-up 3).
 

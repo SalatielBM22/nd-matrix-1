@@ -1,6 +1,6 @@
 ---
 # ns4-syf5
-title: 'SY pitch entry writer: unblock the flash service loop (opt-in, D505)'
+title: 'SY pitch entry writer: unblock the flash service loop (opt-in, D1085)'
 status: completed
 type: task
 priority: normal
@@ -24,4 +24,4 @@ Firmware-true Sample pitch in the LLE engine.
 Changing any default; modelling the flash checksum job.
 
 ## Summary of Changes
-`lle_engine_run --sy-service-feed`, `runner/sy_service_feed.rs`, addresses in the `--trace-sy-store` report, D505, [sy-pitch-entry-feed](../docs/research/sy-pitch-entry-feed.md). Result: no writer; the voice reads slot 0, which stays zero.
+`lle_engine_run --sy-service-feed`, `runner/sy_service_feed.rs`, addresses in the `--trace-sy-store` report, D1085, [sy-pitch-entry-feed](../docs/research/sy-pitch-entry-feed.md). Result: no writer; the voice reads slot 0, which stays zero.

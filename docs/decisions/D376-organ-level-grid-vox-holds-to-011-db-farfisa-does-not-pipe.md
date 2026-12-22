@@ -1,0 +1,8 @@
+### D376. Organ level grid: Vox holds to 0.11 dB, Farfisa does not, Pipe parity stays open; velocities 64 and 100 leave Vox and the sounding Farfisa lane unchanged; opt-in `--velocity` and `--farfisa-processor` column
+- **Status:** accepted (renumber on merge; on 2026-12-21 D362 to D374 are taken or proposed in open PRs).
+- **Decided by:** Claude, per D22; no default change.
+- **Context:** D374 verified the Vox lane on two programs at note 60, velocity 100. The Farfisa gap (+8.7 / +10.1 dB, n = 2), the Pipe +14.4 dB and the percussion block consumer were open.
+- **Decision:** [organ-level-lle-grid](../research/organ-level-lle-grid.md). `lle_golden --velocity V` (already on `main`, used as is), `organ_level_census.py --note --velocity --farfisa-processor`, `organ_level_collect.py`. Vox: 42 rows, -0.05 to +0.11 dB. Farfisa: 10 sounding programs, +0.3 to +33 dB, the spread co-varies with the ARM words `DM 0xC2CC8..0xC2CD3 / 0xC2D5A..5E / 0xC2D76..79` and the undecoded `0xC2C2C..0xC2C3C` block (cause untested); the key weight `1/48` is constant across variants. Pipe +14.4 dB is arithmetic. Percussion block readers: pc `0x12216B..0x122189`, `0x12221E`; the enable does not reach the block on program recall.
+- **Why:** each claim is scoped to the rows measured; the host of the Vox rows is derived from the lane.
+- **Alternatives:** a Farfisa gain on the default bus (rejected: fits full-stop programs, misses single-tab ones by up to 30 dB); changing the `0.7` percussion gain (rejected: n = 1 program, enable path unresolved).
+- **Impact:** tools, docs and data (no Rust change); `render_hash` and default audio unchanged.
