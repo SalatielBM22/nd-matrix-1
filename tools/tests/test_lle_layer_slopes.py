@@ -34,6 +34,15 @@ def test_the_stand_in_sample_id_is_the_name_hash_of_its_stem():
     assert s.standin_sample_id() != 0
 
 
+def test_program_fields_follow_the_piano_layer():
+    data = p.with_piano_field(p.seal(bytes(48 + 820)), "piano_b", "dyn_comp", 2)
+    got = s.program_fields(data, "piano_b", "Piano/Grand/X 1.npno")
+    assert got == {"piano_file": "X 1", "dyn_comp": 2, "unison": 0, "touch": 0}
+    assert s.program_fields(data, "synth_a", None) == {}
+    log = 'piano_a: Some("A.npno"), piano_b: Some("B.npno")'
+    assert s.layer_member(log, "piano_b") == "B.npno"
+
+
 def test_the_peek_line_gives_the_low_byte():
     log = "arm-peek 0xC055D720>0x5B8:1 = 0x90c90318: 00000101\n"
     assert s.parse_peek(log) == 1

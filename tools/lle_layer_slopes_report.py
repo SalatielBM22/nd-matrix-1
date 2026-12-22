@@ -74,6 +74,7 @@ def row_of(rec: dict) -> dict:
         "reverb_global": rec.get("reverb_global"),
         "fx_on": "+".join(k for k, on in rec["fx"].items() if on) or "off",
     }
+    out.update({k: rec.get(k) for k in ("piano_file", "dyn_comp", "unison", "touch")})
     for name in var:
         for side in SIDES:
             if val(name, side) is not None:

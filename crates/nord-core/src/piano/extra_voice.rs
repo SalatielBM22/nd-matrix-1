@@ -234,6 +234,26 @@ mod tests {
     }
 
     #[test]
+    fn firmware_dyn_comp_leaves_both_firmware_voices_uncompressed() {
+        let image = two_voice_image();
+        let amps = |dyn_comp: u8, firmware: bool| -> Vec<f32> {
+            let mut layer = layer_with(&image, 3, true);
+            layer.dyn_comp = dyn_comp;
+            layer.firmware_dyn_comp = firmware;
+            layer.note_on(60, 64);
+            layer
+                .voices
+                .iter()
+                .filter(|v| v.active)
+                .map(|v| v.amp)
+                .collect()
+        };
+        assert_eq!(amps(0, false).len(), 2);
+        assert_ne!(amps(3, false), amps(0, false));
+        assert_eq!(amps(3, true), amps(0, false));
+    }
+
+    #[test]
     fn rendering_the_two_voices_produces_finite_audio() {
         let mut layer = layer_with(&two_voice_image(), 3, true);
         layer.note_on(60, 100);

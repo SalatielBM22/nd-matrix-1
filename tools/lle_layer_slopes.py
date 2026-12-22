@@ -181,8 +181,26 @@ def reverb_global(args: argparse.Namespace, world: Path) -> int:
     return parse_peek(cp.stdout + cp.stderr)
 
 
+def program_fields(data: bytes, layer: str, member: str | None) -> dict:
+    """The sound and the program fields of a piano `layer` (empty for a sample layer)."""
+    if not layer.startswith("piano"):
+        return {}
+    return {
+        "piano_file": Path(member).stem if member else None,
+        **{k: patch.piano_field(data, layer, k) for k in ("dyn_comp", "unison", "touch")},
+    }
+
+
+def layer_member(log: str, layer: str) -> str | None:
+    """The `.npno` backup entry `ns4 render-patch` resolved for `layer`."""
+    if layer == "piano_b":
+        m = re.search(r'piano_b:\s*Some\("([^"]+)"\)', log)
+        return m.group(1) if m else None
+    return routing.piano_member(log)
+
+
 def flags(args: argparse.Namespace, entry: str) -> None:
-    """Adds `reverb_global` to an already measured program."""
+    """Adds `reverb_global` and the piano fields to an already measured program."""
     result = args.work / f"{census.slug(entry)}.json"
     rec = json.loads(result.read_text())
     work = c.fresh_dir(args.work / "run" / census.slug(entry))
@@ -192,6 +210,9 @@ def flags(args: argparse.Namespace, entry: str) -> None:
     image = mpe.make_image(args.base_eeprom, (work / "program.ns4p").read_bytes(), "flags")
     (world / "arm" / "eeprom-piano.bin").write_bytes(image)
     rec["reverb_global"] = reverb_global(args, world)
+    log = native_render(args, work / "program.ns4p", 100, 6000, work / "probe.wav")
+    data = (work / "program.ns4p").read_bytes()
+    rec.update(program_fields(data, rec["layer"], layer_member(log, rec["layer"])))
     result.write_text(json.dumps(rec))
 
 
@@ -205,8 +226,6 @@ def measure(args: argparse.Namespace, entry: str, scenario: str, standin: int) -
     extract(args, entry, pfile)
     data = pfile.read_bytes()
     log = native_render(args, pfile, 100, 6000, work / "probe.wav")
-    piano_a = routing.piano_member(log)
-    piano_b = re.search(r'piano_b:\s*Some\("([^"]+)"\)', log)
     decoded = ns4_inspect.decode_cbin_payload("ns4p", data[patch.HEADER :])
     enabled = {k: bool(decoded["piano"][k]["enabled"]) for k in ("layer_a", "layer_b")}
     b_only = enabled["layer_b"] and not enabled["layer_a"]
@@ -215,7 +234,7 @@ def measure(args: argparse.Namespace, entry: str, scenario: str, standin: int) -
     world = work / "world"
     census.setup_world(world, args.images, args.base_eeprom, args.sample)
     if scenario == "smp-key":
-        member = piano_b.group(1) if b_only and piano_b else piano_a
+        member = layer_member(log, layer)
         if member is None:
             raise RuntimeError(f"{entry}: no .npno resolved")
         link = world / "arm" / "piano.npno"
@@ -235,6 +254,7 @@ def measure(args: argparse.Namespace, entry: str, scenario: str, standin: int) -
             if isinstance(v, dict) and "enabled" in v
         },
         "variants": {},
+        **program_fields(data, layer, layer_member(log, layer)),
     }
     for name, (prog_bytes, vel) in variants(data, layer).items():
         vfile = work / f"{name}.ns4p"
@@ -276,7 +296,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run", help="measure (or, with --flags-only, annotate) the programs")
-    r.add_argument("--flags-only", action="store_true", help="add reverb_global to measured JSON")
+    r.add_argument("--flags-only", action="store_true", help="annotate measured JSON")
     r.add_argument("--work", type=Path, required=True)
     r.add_argument("--images", type=Path, required=True)
     r.add_argument("--backup", required=True)
