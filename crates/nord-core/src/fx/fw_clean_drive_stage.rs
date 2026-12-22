@@ -5,7 +5,7 @@ use super::fw_clean_drive::FwCleanDrive;
 use super::*;
 
 /// Engine samples to the samples the routine gets, and back out by the inverse (it clips, so the
-/// scale sets its level). **EMPIRICAL** (D1188, `docs/research/fx-same-input.md`): the oracle's
+/// scale sets its level). **EMPIRICAL** (D1198, `docs/research/fx-same-input.md`): the oracle's
 /// effects-off audio through the native racks of factory programs; with 1.0 the drive left three
 /// heavy programs 4.5 to 6.8 dB low, with 0.5 they are within 1.7 dB. Fitted on 18 programs and
 /// tied to the census level offset, not read from the firmware.

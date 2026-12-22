@@ -1,7 +1,7 @@
 # The same signal through the oracle and native FX chains
 
 - **Checked:** 2026-12-22 (branch from `main` at `7ae089b7`; tables identical to the run at `cad33ed4`), OS v1.66, release build.
-- **Sources (local, never committed):** the oracle renders of [native-vs-lle-full-sound](native-vs-lle-full-sound.md); `fx_same_input`, `tools/lle_fx_same_input.py`. Data (numbers and program names only, D20, D128): [fx-same-input.csv](data/fx-same-input.csv) (default), [fx-same-input-clean-drive.csv](data/fx-same-input-clean-drive.csv) (`--fx-on clean_drive`, with D1188).
+- **Sources (local, never committed):** the oracle renders of [native-vs-lle-full-sound](native-vs-lle-full-sound.md); `fx_same_input`, `tools/lle_fx_same_input.py`. Data (numbers and program names only, D20, D128): [fx-same-input.csv](data/fx-same-input.csv) (default), [fx-same-input-clean-drive.csv](data/fx-same-input-clean-drive.csv) (`--fx-on clean_drive`, with D1198).
 - **Question:** given an identical input, where do the native effects differ from the firmware's?
 
 Every number is **EMPIRICAL**.
@@ -49,7 +49,7 @@ Each outlier rendered with one effect kind at a time (`--split`).
 
 | Switch | Programs changed | Better | Worse |
 |---|---:|---:|---:|
-| `clean_drive` (before D1188) | 18 | 6 | 3 |
+| `clean_drive` (before D1198) | 18 | 6 | 3 |
 | `delay_line` | 36 | 2 | 1 |
 | `delay_fb_filter` | 34 | 3 | 1 |
 | `compressor_first` | 26 | 3 | 7 |
@@ -70,7 +70,7 @@ Better or worse: the summed excess over the limits moves by more than 0.1.
 | Dramatic Opening | +3.0 | -3.0 | +0.3 |
 | Time Warp Saw | -11.3 | -15.4 | -15.4 (mod 2 and others) |
 
-Level gap, dB. D1188 takes 0.5.
+Level gap, dB. D1198 takes 0.5.
 
 ## Implications
 

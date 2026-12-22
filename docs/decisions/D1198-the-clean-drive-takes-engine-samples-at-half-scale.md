@@ -1,4 +1,4 @@
-### D1188. The clean drive takes engine samples at half scale
+### D1198. The clean drive takes engine samples at half scale
 
 - **Status:** accepted
 - **Decided by:** Claude, under the owner's instruction to feed both FX chains the same signal and fix the gaps (2026-12-22)
