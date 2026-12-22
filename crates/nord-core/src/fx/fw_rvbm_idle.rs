@@ -24,7 +24,9 @@ const REPLAY: u64 = 4;
 const WARMUP: u32 = 8;
 
 /// Row offsets (from `c[-32]`) of the words the closed form moves.
-const SMOOTHED_SEND: u32 = 4;
+/// The two words that glide to a target after an amount change: the send copy `c[-29]` (offset 3)
+/// and `c[-28]`. The closed form does not move them, so both must rest before a skip.
+const SMOOTHERS: [u32; 2] = [3, 4];
 const RING_PTRS: [u32; 2] = [10, 11];
 const LINE_PTRS: [u32; 2] = [19, 20];
 /// The LFO phase pair of each bank: `(step word, [first, second] phase words)`.
@@ -41,7 +43,7 @@ const LINE_STEP: u64 = 2;
 pub(super) struct Idle {
     /// No non-zero input word since the last buffer clear.
     silent_since_clear: bool,
-    /// Consecutive real silent calls that left the smoothed send word unchanged.
+    /// Consecutive real silent calls that left both smoother words unchanged.
     settled: u32,
     /// Calls counted but not run.
     pending: u64,
@@ -58,7 +60,7 @@ impl Default for Idle {
 }
 
 impl Idle {
-    /// The send words were rewritten: wait until the smoothed copy rests again.
+    /// Amount or colour words were rewritten: wait until the smoothers rest again.
     pub(super) fn unsettle(&mut self) {
         self.settled = 0;
     }
@@ -81,9 +83,9 @@ impl<F: Fp> ReverbMulti<F> {
             self.idle.pending += 1;
             return true;
         }
-        let before = self.core.rd(ROW + SMOOTHED_SEND);
+        let before = SMOOTHERS.map(|at| self.core.rd(ROW + at));
         self.run_block4(frames);
-        let rests = self.core.rd(ROW + SMOOTHED_SEND) == before;
+        let rests = SMOOTHERS.map(|at| self.core.rd(ROW + at)) == before;
         self.idle.settled = if rests { self.idle.settled + 1 } else { 0 };
         true
     }
@@ -215,6 +217,40 @@ mod tests {
             silent_then_impulse::<f32>(11, 0, calls);
         }
         silent_then_impulse::<E40>(2, 1, 2001);
+    }
+
+    /// The amount (not settled, so the smoothers glide) or the colour changes during the silence.
+    #[test]
+    fn a_change_during_silence_equals_running_every_call() {
+        let changes: [fn(&mut FwReverbMultiF32); 4] = [
+            |r| r.set_amount(100.0, false),
+            |r| r.set_amount(0.0, false),
+            |r| r.set_amount(127.0, true),
+            |r| assert!(r.set_color(2)),
+        ];
+        for (c, change) in changes.into_iter().enumerate() {
+            for wait in [0, 9, 40, 1000, 20_000] {
+                let new = || {
+                    let mut r = FwReverbMultiF32::new(8).unwrap();
+                    r.set_amount(38.0, true);
+                    r
+                };
+                let (mut skip, mut full) = (new(), new());
+                full.never_skip();
+                for k in 0..12_000 + wait + 600 {
+                    if k == 12_000 {
+                        change(&mut skip);
+                        change(&mut full);
+                    }
+                    let v = if k == 12_000 + wait { 0.7 } else { 0.0 };
+                    let (mut a, mut b) = ([[v; 2]; 4], [[v; 2]; 4]);
+                    skip.process_block4(&mut a);
+                    full.process_block4(&mut b);
+                    assert_eq!(bits(a), bits(b), "change {c}, wait {wait}, call {k}");
+                }
+                assert!(image(&skip) == image(&full), "change {c}, wait {wait}");
+            }
+        }
     }
 
     #[test]

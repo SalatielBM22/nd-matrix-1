@@ -141,6 +141,7 @@ impl<F: Fp> ReverbMulti<F> {
         }
         if let Some(k) = words::TYPES.iter().position(|&t| t == self.rvb_type) {
             self.catch_up();
+            self.idle.unsettle();
             self.write_color(k, color);
         }
         true

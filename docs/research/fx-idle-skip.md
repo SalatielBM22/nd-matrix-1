@@ -23,7 +23,7 @@ While its delay line has never held a sample, a call of the multi-tap routine ch
 | LFO phase pairs (82, 83) and (98, 99), steps `d` in 81 and 97 | `p1 += 2 p0`, then `p0 += 2 d`, modulo 2^32 |
 | Delayed copies, tap offsets, registers | functions of the above |
 
-So `n` silent calls have a closed form. The skip counts them, applies the jump and runs the last 4 or 5 calls for real (at most 5 calls, whatever the length of the sleep). It starts once the smoothed send word rests.
+So `n` silent calls have a closed form. The skip counts them, applies the jump and runs the last 4 or 5 calls for real (at most 5 calls, whatever the length of the sleep). It starts once both smoother words (offsets 3 and 4) have rested for 8 calls; an amount or colour change restarts that wait.
 
 Tests (`fx/fw_rvbm_idle.rs`) compare memory, registers and output bits with a machine that ran every call: all ten types and three colours, every wake distance from 0 to 39 calls, and 100,003 calls. A one-off run with 3,000,001 calls also passed.
 
