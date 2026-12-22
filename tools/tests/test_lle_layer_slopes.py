@@ -1,3 +1,7 @@
+import argparse
+import threading
+from concurrent.futures import ThreadPoolExecutor
+
 import lle_layer_slopes as s
 import lle_level_patch as p
 import pytest
@@ -48,3 +52,18 @@ def test_the_peek_line_gives_the_low_byte():
     assert s.parse_peek(log) == 1
     with pytest.raises(RuntimeError):
         s.parse_peek("nothing")
+
+
+def test_two_workers_caching_the_same_piano_both_get_it(tmp_path, monkeypatch):
+    both = threading.Barrier(2)
+
+    def extract(args, member, out):
+        out.write_bytes(b"npno")
+        both.wait(timeout=10)
+
+    monkeypatch.setattr(s, "extract", extract)
+    args = argparse.Namespace(work=tmp_path)
+    with ThreadPoolExecutor(2) as ex:
+        got = list(ex.map(lambda _: s.piano_file(args, "Piano/Grand/X 1.npno"), range(2)))
+    assert [p_.read_bytes() for p_ in got] == [b"npno", b"npno"]
+    assert [f.name for f in (tmp_path / "npno").iterdir()] == ["X 1.npno"]
