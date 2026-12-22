@@ -66,8 +66,9 @@ impl B3Weights {
     }
 
     pub(super) fn set_law(&mut self, law: Option<Arc<B3WheelLaw>>) {
+        // no law before and after: the targets cannot change, so do not wake the layer
+        self.dirty |= law.is_some() || self.wheel_law.is_some();
         self.wheel_law = law;
-        self.dirty = true;
     }
 
     pub(super) fn law(&self) -> Option<Arc<B3WheelLaw>> {

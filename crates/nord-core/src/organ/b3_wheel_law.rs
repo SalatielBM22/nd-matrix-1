@@ -346,6 +346,24 @@ mod tests {
         }
     }
 
+    #[test]
+    fn keeping_no_law_leaves_a_fresh_layer_untouched() {
+        let run = |keep: bool| {
+            let mut o = OrganLayer::new(48_000.0);
+            if keep {
+                o.keep_b3_wheel_law(&OrganLayer::new(48_000.0));
+            }
+            let mut out: Vec<_> = (0..512).map(|_| o.render_frame()[0].to_bits()).collect();
+            o.note_on(60);
+            out.extend((0..2048).map(|_| o.render_frame()[0].to_bits()));
+            (out, o.b3_weights.active())
+        };
+        let mut o = OrganLayer::new(48_000.0);
+        o.keep_b3_wheel_law(&OrganLayer::new(48_000.0));
+        assert!(!o.b3_weights.active(), "nothing to retarget without a law");
+        assert_eq!(run(true), run(false));
+    }
+
     /// Runs only with `NS4_WAVE_TABLES` naming an OS update file (never in CI).
     #[test]
     fn the_real_update_file_yields_the_verified_levels() {
