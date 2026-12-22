@@ -15,6 +15,11 @@ const FARFISA_BIT: usize = 135;
 
 impl OrganPresetDecoded {
     fn two_bits(&self, pos: usize) -> Option<u8> {
+        // checked first: the reader's out of range error allocates, and a program load runs on
+        // the audio thread
+        if self.raw_payload.len() * 8 < pos + 2 {
+            return None;
+        }
         let mut r = BitReader::new(&self.raw_payload);
         r.set_bit_pos(pos).ok()?;
         r.read_bits(2).ok().map(|v| v as u8)
