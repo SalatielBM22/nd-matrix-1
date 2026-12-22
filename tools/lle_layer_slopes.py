@@ -235,6 +235,9 @@ def measure(args: argparse.Namespace, entry: str, scenario: str, standin: int) -
     sid = census.slug(entry)
     result = args.work / f"{sid}.json"
     if result.exists():
+        if json.loads(result.read_text())["layer"] == "piano_b":
+            result.unlink()
+            raise RuntimeError("saved piano B result removed: smp-key binds and taps layer A")
         return
     work = c.fresh_dir(args.work / "run" / sid)
     pfile = work / "program.ns4p"
