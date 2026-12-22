@@ -76,3 +76,9 @@ def test_rust_array_formats_six_words_per_line():
     assert lines[1] == "pub const X: [u32; 9] = ["
     assert lines[2].count("0x") == 8 and lines[3].count("0x") == 1
     assert lines[-1] == "];"
+
+
+def test_settled_state_stops_short_of_one_only_at_full_drive():
+    # the oracle glide from 0 stalls at this word for a target of 1.0
+    assert at.bits(at.settled_phase(127.0)) == 0x3F7FFF94
+    assert at.settled_phase(100.0) == 100.0 / 127.0

@@ -164,6 +164,16 @@ mod tests {
     }
 
     #[test]
+    fn full_drive_sounds_like_the_oracle() {
+        use super::super::tests_amp_golden as g;
+        // At kAmpDrive 127 the phase target is 1.0; a stage seeded there overflows the FIX and
+        // is silent, the chip glides up and stops short of it (fx-amp-drive-127.md).
+        let max = run_golden(1, 127.0, &g::TWIN_MAX_FRAMES_IN);
+        let e = worst_error(&max, &g::TWIN_MAX_FRAMES_OUT);
+        assert!(e < 1.0e-3, "Twin, kAmpDrive 127: {e:e} of the peak");
+    }
+
+    #[test]
     fn drive_plus_cabinet_matches_the_oracle_chain_on_broadband_input() {
         use super::super::tests_cabinet_golden::CHAIN_OUT;
         // The seeded LCG of `tools/fx_amp_cabinet.py::chain_input`.
