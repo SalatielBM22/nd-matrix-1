@@ -9,7 +9,7 @@ updated_at: 2026-12-17T20:00:00Z
 ---
 
 ## Context
-Issue #929 (macOS arm64, standalone and AU): MOD 1 WAH and AutoWah give no wah on a bundle program (73 DarkFloydWah) and on factory A:62; CC 11 reaches Logic's Event List but the Ctrl Pedal morph indicator does not move. Evidence and causes: [D321](../docs/DECISIONS.md).
+Issue #929 (macOS arm64, standalone and AU): MOD 1 WAH and AutoWah give no wah on a bundle program (73 DarkFloydWah) and on factory A:62; CC 11 reaches Logic's Event List but the Ctrl Pedal morph indicator does not move. Evidence and causes: [D321](../docs/decisions/D321-a-loaded-programs-mod-1-follows-a-user-edit-the-ped-wah.md).
 
 ## Higher Goal
 Mod 1 edits and pedals behave like the panel on a loaded program.

@@ -1,0 +1,7 @@
+### D351. B3 brightness against the hardware: the D225 default is further on Chords n Solo and closer on Old Forest; no change, the owner decides
+- **Status:** accepted (renumber on merge). **Decided by:** Claude, per D22; the default flip stays the owner's call.
+- **Context:** [organ-hf-gap](../research/organ-hf-gap.md) found the B3 clip 9 to 11 dB darker in 1.5 to 8 kHz than the 2026-11-22 record; the cause is D225.
+- **Decision:** no change. [b3-brightness-d225](../research/b3-brightness-d225.md): on Chords n Solo the default is further from the hardware (score 7.57 against 4.04, brilliance -9.5 against +1.3 dB re RMS), on Old Forest closer (4.23 against 5.52), on the mixed Palette clip equal (1.32 against 1.09); `K` with the level law (combined ablation) costs 4.5 dB of the brilliance on Chords and the `B3Wheels` source 6.3 dB.
+- **Why:** D225's evidence was 16 programs against the LLE `pno1` lane (no click, no FX); its hardware criterion was not met on Chords. A key click that follows `K` would help Chords and hurt Old Forest presence (+8.4 against +4.9), so no opt-in is fitted to a split pair.
+- **Alternatives:** `--legacy-b3` as default again (rejected: Old Forest and the LLE table favour D225); a presence stage (rejected: D225 already rejected it, fitted to one clip).
+- **Impact:** docs and data only; the owner may decide the default with [b3-brightness-d225](../research/b3-brightness-d225.md) s2.
