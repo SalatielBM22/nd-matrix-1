@@ -1337,7 +1337,8 @@ impl FirmwareOptions {
         self.set_organ_level(engine);
     }
 
-    /// Allocates the opt-in rotary cabinet filter (control path, never in `process_block`).
+    /// Sets the opt-in rotary cabinet on both organ layers (the TO ROTARY bus mirrors it from
+    /// `organ_a` each block). The filter is a plain value: no allocation.
     fn set_rotary_cabinet(&self, engine: &mut Stage4Engine) {
         for organ in [&mut engine.organ_a, &mut engine.organ_b] {
             // Keep the filter history while the option stays on: re-applying options mid-play

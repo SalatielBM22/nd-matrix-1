@@ -15,6 +15,7 @@ Tags follow `.agents/rules/provenance-in-code.md`.
 | Band levels, dB (default / opt-in / firmware 402-tap) slow | sub -36.9 / -36.9 / -37.7; low -24.7 / -23.6 / -26.0; mid -30.9 / -23.9 / -23.5; pres -42.1 / -33.3 / -34.0; bril -65.0 / -81.9 / -78.7 | EMPIRICAL (run) |
 | Band levels, dB, fast | sub -38.0 / -38.0 / -40.0; low -25.5 / -24.4 / -25.3; mid -30.4 / -23.0 / -24.3; pres -41.0 / -32.7 / -31.2; bril -61.4 / -75.7 / -75.2 | EMPIRICAL (run) |
 | RMS, peak | RMS -23.98 to -19.93 (fw -20.99), -24.07 to -20.14 (fw -20.88); **peak -12.18 to -4.12 dB (fw -7.44)**: the stage is 3 dB hotter in peak than the oracle, because only band levels were fitted, not phase | EMPIRICAL (run) |
+| Scope | organ layers and the TO ROTARY bus (piano / synth sent to the rotary mirror the cabinet from `organ_a`) | VERIFIED (test `mirror_carries_the_cabinet_and_keeps_its_history`) |
 | Not modelled | the 402-tap phase response, the stereo width (0.515 / 0.493 against 0.495 / 0.512 fw, default 0.340 / 0.326) is a side effect, drive under type 7, and hardware | not done |
 
 Reproduce (default row and opt-in row; the firmware rows need the local tail `NS4_LESLIE_TAIL`, D306):

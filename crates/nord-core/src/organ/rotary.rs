@@ -25,6 +25,15 @@ impl OrganLayer {
         self.rotary_stop_mode = src.rotary_stop_mode;
         self.rotary_stop_angle = src.rotary_stop_angle;
         self.globals = src.globals;
+        // The opt-in cabinet follows the source layer; an existing filter keeps its history.
+        match (src.rotary_cabinet.is_some(), self.rotary_cabinet.is_some()) {
+            (true, false) => {
+                self.rotary_cabinet =
+                    Some(super::rotary_cabinet::RotaryCabinet::new(self.sample_rate));
+            }
+            (false, true) => self.rotary_cabinet = None,
+            _ => {}
+        }
     }
 
     /// Runs a mono external signal (a Piano / Synth layer routed `TO ROTARY`) through the rotary.
@@ -281,6 +290,28 @@ mod tests {
             diff += (l - r).abs();
         }
         assert!(diff > 1.0, "rotary output is not stereo");
+    }
+
+    #[test]
+    fn mirror_carries_the_cabinet_and_keeps_its_history() {
+        let mut src = OrganLayer::new(48_000.0);
+        let mut bus = OrganLayer::new(48_000.0);
+        bus.mirror_rotary_settings(&src);
+        assert!(bus.rotary_cabinet.is_none());
+        src.rotary_cabinet = Some(super::super::rotary_cabinet::RotaryCabinet::new(48_000.0));
+        bus.mirror_rotary_settings(&src);
+        assert!(bus.rotary_cabinet.is_some());
+        let _ = bus.process_external_rotary(0.5);
+        let warm = bus.rotary_cabinet;
+        bus.mirror_rotary_settings(&src);
+        let (a, b) = (
+            warm.unwrap().process([0.0; 2]),
+            bus.rotary_cabinet.unwrap().process([0.0; 2]),
+        );
+        assert_eq!(a, b);
+        src.rotary_cabinet = None;
+        bus.mirror_rotary_settings(&src);
+        assert!(bus.rotary_cabinet.is_none());
     }
 
     #[test]
