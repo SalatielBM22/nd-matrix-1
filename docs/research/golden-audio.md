@@ -535,6 +535,30 @@ New, opt-in (default off, no default flipped): `Arm0::panel` plays `PanelEvent::
 
 `sy-key`: default `1cbf4b5a5e3614b9`, legacy `5e3317cbcd5a9fc1`, same peak. The matrix is `equal` for the engine against the audio-bus and threaded replays in both modes (the replay nodes take the same switch). Gates, level and envelope are still open (s24, s25).
 
+## 27. The `sy-key` gate tests read the SY through FX1 when the image directory has `FX/` (2026-12-22)
+
+- **Checked:** 2026-12-22, OS v1.66 images, `arm/sample.nsmp4` = `Carina Accordion 1_PS 4.1`, `arm/eeprom-sample.bin` = "Acoustic Guitar" (`arm_screens.py boot`, `arm_store.py store`, `make_program_eeprom.py`), `SY/core1_sram.bin` from `ns4_dsp_raw.py` (s2's loader tool rejects that image). **Sources:** `tests/sample_layer_gate.rs`, `tests/sy_pitch_writer.rs`, temporary probe tests (not committed), [fx1-stage-gains](fx1-stage-gains.md) (D475), D343.
+- **Question:** why do three of these tests fail on `main` with local images, while CI skips them?
+
+**Cause.** `sy-key` names `sy`, `fx1`, `fx2`, but a chip loads only when its image is in the directory, and without both FX images `default_routes` sends the SY straight to the host. The tests read SY properties (pass-through hash, the oracle level, a 1e-4 threshold) from the host. With `FX/` present FX1 sits in between, so all three fail; without it all nine tests of the two files pass on the same commit.
+
+**Not a model regression.** The pass-through assertion (`2c60d4646`) fails with `FX/` and passes without it at the commit that added it. The `0.5..0.7` level assertion is the only code change of PR 811, the commit a first-parent `git bisect` with `FX/` loaded names (the test passed before it because it had no level assertion). The DC test fails on the same assertion with `FX/` at the merge that added it (`32366b6ff`).
+
+**What FX1 does to the SY lane** (`sy-key`, 9,000 ticks, `host[n + 4] = g x sy[n]`):
+
+| Run | SY peak | Host peak | Peak ratio | Predicted `g` | Tag |
+|---|---|---|---|---|---|
+| no `FX/` | 0.623894 | 0.623894 | 1 | 1 | VERIFIED (hash equality at 2,500 ticks) |
+| `FX/`, no `boot_log.jsonl` | 0.623894 | 0.082634 | 0.132449 | `0.1866 x (107/127)^2` = 0.132456 | VERIFIED |
+| `FX/` and `boot_log.jsonl` | 0.623894 | 0.067140 | 0.107615 | the same `x 0.25 x 3.25` = 0.107621 | VERIFIED |
+
+- 0.1866 is the master word (D39), 107 the program's synth layer A level (0.8425197 x 127), `0.25 x 3.25` the synth bus words that only the boot log carries (D475).
+- `g` slews up after the note: 0.101 at the onset, 0.1187 700 frames later, 0.132434 6,000 frames later (no `boot_log.jsonl`, 100 frame least squares windows). A 2,500 tick run ends before it settles (peak ratio 0.12799). EMPIRICAL; which FX1 word smooths it is not traced.
+- DC: without the pitch entry the SY output holds 0.00042086, so FX1 gives about 5.5e-5, under the test's 1e-4 "a sound" threshold. No DC removal was seen in these 2,500 ticks: the output was still rising with `g`.
+- FX2's output is all zeros in this scenario; the host is FX1 alone.
+
+**Change (tests only, no model, render or pin change).** SY level and DC are read at the SY chip's tap. The host is checked against SY: bit identical without FX; with FX, within 2e-5 of `g x sy[n - 4]` over the last 1,000 frames of the 9,000 tick run, and at 2,500 ticks a peak ratio in `0.9 g .. 1.001 g`. Negative control: a fader of 106 instead of 107 fails the long run with and without the boot log (max error 1.5e-3 and 1.2e-3).
+
 ## Implications
 
 - A tier, bus or live change that moves one sample, one message or one core register shows up as a differing row, with the digest line of the chip that moved first.

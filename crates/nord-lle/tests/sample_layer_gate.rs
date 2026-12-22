@@ -3,6 +3,8 @@
 //! (`docs/research/golden-audio.md` s7, `tools/arm_sample_probe.py`).
 //!
 //! Needs the local images (`NS4_LLE_DIR`, `arm/eeprom-sample.bin`); prints `SKIPPED` without them.
+//! The `FX/` images and `boot_log.jsonl` are optional: SY levels are read at the SY chip's output,
+//! and the host is checked against what lies between the two (`golden-audio.md` s27).
 
 use nord_lle::arm::{Arm0, ArmHost};
 use nord_lle::sample_bind::bind_samples;
@@ -15,6 +17,28 @@ const LAYER_TABLE: u32 = 0xC05B_028C;
 const SLOT_LIST: u32 = 0x4C0;
 const STATUS: u32 = 0x4BC;
 const SY_COMM: u8 = 3;
+
+/// Frames by which FX Core 1 delays the SY lane on the way to the host.
+/// EMPIRICAL: sample-level fit of the host against the SY output (`golden-audio.md` s27), checked
+/// by `sy_key_plays_note_60_once_the_sample_stream_is_fed` with `FX/` loaded.
+const FX1_DELAY: usize = 4;
+
+/// Gain from the SY chip output to the host when both FX cores are loaded (`default_routes`):
+/// master word `DM(0xB651A)` 0.1866 (VERIFIED, D39), synth layer fader `(v / 127)^2` (VERIFIED,
+/// D343) with v = 107 for the layer A of "Acoustic Guitar", and the synth bus words `0.25 x 3.25`
+/// (VERIFIED, D475), which only reach FX1 with `boot_log.jsonl` (the DSP image holds 1.0).
+/// Measured within 1e-4 relative both ways (`golden-audio.md` s27).
+fn fx1_gain(boot_log: bool) -> f64 {
+    let bus = if boot_log { 0.25 * 3.25 } else { 1.0 };
+    0.1866 * (107.0_f64 / 127.0).powi(2) * bus
+}
+
+/// Both FX cores loaded: the host is then FX1's output, not the SY lane.
+fn has_fx<S: AsRef<str>>(names: &[S]) -> bool {
+    ["fx1", "fx2"]
+        .iter()
+        .all(|fx| names.iter().any(|n| n.as_ref() == *fx))
+}
 
 fn images() -> Option<(Vec<u8>, Vec<u8>, Vec<u8>)> {
     let dir = std::env::var("NS4_LLE_DIR").ok()?;
@@ -171,9 +195,19 @@ fn sy_key_is_driven_once_the_sample_is_bound_and_the_stand_ins_run() {
         sy.first_nonzero
     );
     assert_eq!(sy.non_finite, 0);
-    assert_eq!(
-        o.pin.streams["host"].hash, sy.hash,
-        "the host carries the SY"
+    let host = &o.pin.streams["host"];
+    if !has_fx(&o.names) {
+        assert_eq!(host.hash, sy.hash, "the host carries the SY");
+        return;
+    }
+    // FX1 is still slewing its gain up at 2,500 ticks (s27): the settled value is checked by the
+    // long run below, here the peak must be within 10 % under it.
+    let gain = fx1_gain(!w.boot_messages().is_empty());
+    let ratio = f64::from(host.peak) / f64::from(sy.peak);
+    assert_eq!(host.non_finite, 0);
+    assert!(
+        (0.9 * gain..=1.001 * gain).contains(&ratio),
+        "the host carries the SY through FX1: peak ratio {ratio}, gain {gain}"
     );
 }
 
@@ -198,7 +232,7 @@ fn sy_key_plays_note_60_once_the_sample_stream_is_fed() {
     let sc = find("sy-key").unwrap();
     let Built { arm, chips, routes } = w.build(sc).expect("build");
     let TieredChips { chips, handles } = chips;
-    let (chips, _taps) = tap_chips(chips);
+    let (chips, taps) = tap_chips(chips);
     let mut e = LleEngine::new(arm, chips, routes, Precision::Exact).expect("engine");
     e.attach_handles(handles).expect("handles");
     e.set_tiers(EngineTiers::BASELINE).expect("tiers");
@@ -209,13 +243,39 @@ fn sy_key_plays_note_60_once_the_sample_stream_is_fed() {
         }
         e.step().expect("step");
     }
+    let names = e.node_names();
+    let at = names.iter().position(|n| n == "sy").expect("sy node");
+    let sy: Vec<f32> = taps[at].snapshot().frames.iter().map(|f| f[0]).collect();
     let l = &e.host().left;
     let on = l.iter().position(|x| x.abs() > 1e-4).expect("a sound");
-    // level: the oracle given the same ARM messages peaks at 0.6239 (golden-audio s15)
-    let peak = l.iter().fold(0f32, |m, x| m.max(x.abs()));
+    // level: the oracle given the same ARM messages peaks at 0.6239 at the SY output
+    // (golden-audio s16)
+    let peak = sy.iter().fold(0f32, |m, x| m.max(x.abs()));
     assert!(
         (0.5..0.7).contains(&peak),
-        "host peak {peak} is the SY level of the oracle (0.6239)"
+        "SY peak {peak} is the SY level of the oracle (0.6239)"
+    );
+    // the host is the SY lane itself, or FX1's settled gain on it over the last 1,000 frames
+    let (gain, delay) = if has_fx(names) {
+        (fx1_gain(!w.boot_messages().is_empty()), FX1_DELAY)
+    } else {
+        (1.0, 0)
+    };
+    let end = sy.len().min(l.len() - delay);
+    let tail = &sy[end - 1000..end];
+    assert!(
+        tail.iter().any(|x| x.abs() > 0.1),
+        "the voice still sounds in the compared window"
+    );
+    let err = tail
+        .iter()
+        .zip(&l[end - 1000 + delay..end + delay])
+        .fold(0f64, |m, (s, h)| {
+            m.max((f64::from(*h) - gain * f64::from(*s)).abs())
+        });
+    assert!(
+        err < 2e-5,
+        "host is {gain} x SY delayed {delay}: max error {err}"
     );
     let seg = &l[on + 500..on + 500 + 4096];
     let sr = 43_402.343_75f64;
