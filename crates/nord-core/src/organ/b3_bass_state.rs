@@ -8,7 +8,7 @@
 //!   ring slot `12 + k`) are **additive**: the state is the sum of the per-key increments of the
 //!   held keys, independent of the press order;
 //! * the output gain word `DM 0xB44C9` (`G`) is a piecewise linear soft clip of the plain sum
-//!   `S = sum inc0(key)` of the held keys: `G = phi(S)`, slope `2^-n` on `S` in `[n/2, (n+1)/2)`;
+//!   `S = sum inc0(key)` of the held keys: `G = phi(S)` (`b3_fw_keys::phi`);
 //! * the processor output is scaled by `1 - 0.84 G` and is otherwise linear in the ring, with a
 //!   measured gain per line that depends on frequency only (`bass-proc-gain.csv`).
 //!
@@ -168,10 +168,10 @@ impl BassState {
 
     /// The accumulator `G` (`DM 0xB44C9`).
     ///
-    /// VERIFIED: `G = phi(S)` with `phi(S) = 1 - 2^-n + (S - n/2) 2^-n`, `n = floor(2 S)`: the
-    /// ARM steps `G` by `inc0` at full size below 0.5, half size in 0.5..0.75, a quarter in
-    /// 0.75..0.875 and so on, and a step that crosses a breakpoint is split (key 43 of the
-    /// ascending run, 0.0203 instead of 0.0256). Replays of 6 sequences: max error 5e-7.
+    /// VERIFIED: `G = phi(S)`: the ARM steps `G` by `inc0` at full size below 0.5, half size in
+    /// 0.5..0.75, a quarter in 0.75..0.875 and so on (law and knots at `b3_fw_keys::phi`), and a
+    /// step that crosses a breakpoint is split (key 43 of the ascending Bass run, 0.0203 instead of
+    /// 0.0256). Replays of 6 sequences: max error 5e-7.
     pub(super) fn g(&self) -> f32 {
         super::b3_fw_keys::phi(self.s)
     }
