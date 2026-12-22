@@ -190,6 +190,8 @@ Probes (6,000 ticks, `firmware`): B3 lands only in the ungated chunk (`0xC0224` 
 
 So the reverb of D455 does receive gated audio. It does not receive the ungated audio: FX core 1 reads `0xC04A8` / `0xC04B0` at `0x244D02` / `0x244D46` into a separate filter block (coefficients at `0xC2862` / `0xC286A`), which was not identified as a reverb send. The B3 program has its organ reverb on, so how the instrument adds it stays open.
 
+**Why `--fx-reverb` does not change the organ.** The organ units (`L3`, `L9`, state rows `10, 11`) live in PNO core 1, not on the FX chip ([lle-program-reverb](lle-program-reverb.md) s6, [fx-reverb-leslie](fx-reverb-leslie.md): context `0xB0F28`). In the B3 Old Forest message dumps the ARM writes 40 distinct words to PNO core 1 `0xB0F00..0xB0FFF` with the option off, and `--fx-reverb 3` adds no word to PNO core 1: every extra word goes to FX core 1 (EMPIRICAL, 8,000 ticks). So the option installs reverb on the synth and piano buses only. Not checked: whether PNO core 1 runs the organ reverb in the harness, and how to change it there.
+
 ## Implications
 
 - Default off: the engine and its default digests are unchanged. `firmware` now carries organ, synth, sample and piano audio to FX core 1. It is not a complete oracle: FX core 2 runs only after a program change (s7), ungated organ audio gets no program reverb, and the SY and SMP timing drops half of their frames.
@@ -199,5 +201,5 @@ So the reverb of D455 does receive gated audio. It does not receive the ungated 
 
 - A switch between two different stored programs, and which core later switches use (s7).
 - Frames per FX pass and the SY / SMP interrupt rate (OQ89).
-- Where the instrument adds program reverb to ungated organ audio.
+- Whether PNO core 1 runs the organ units' reverb in the harness (s8).
 - Which chip renders the Pipe organ models.
