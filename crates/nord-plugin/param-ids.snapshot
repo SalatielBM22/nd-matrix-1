@@ -572,8 +572,10 @@ synth_a_level|cont|0.750000
 synth_attack|cont|0.173209
 synth_b_enabled|1|0.000000
 synth_b_level|cont|0.000000
+synth_b_osc_mode|4|0.000000
 synth_c_enabled|1|0.000000
 synth_c_level|cont|0.000000
+synth_c_osc_mode|4|0.000000
 synth_decay|cont|0.531677
 synth_filter_cutoff|cont|0.593559
 synth_filter_drive|cont|0.000000

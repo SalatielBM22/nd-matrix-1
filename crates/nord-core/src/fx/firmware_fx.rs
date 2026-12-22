@@ -150,6 +150,12 @@ pub struct FirmwareFx {
     /// time) takes the three swing divisions from the ARM ratio table (`fw_delay_sync`) instead of
     /// the `8/7` placeholders of `DELAY_SYNC_BEATS`. Not in `FX_PORT_NAMES`, not in `ALL`.
     pub delay_swing: bool,
+    /// Opt-in: a layer on amp type 7 `To Rotary` skips the engine tube drive. The firmware type
+    /// switch installs no drive stage words for type 7 (VERIFIED, D148 / D195, `fw_amp_types`:
+    /// `type_for(ToRotary) == None`); the engine drive adds +9.2 dB at drive 0.5 (D356). Whether
+    /// the hardware drive knob does anything under type 7 is unconfirmed (ASSUMED). Not in
+    /// `FX_PORT_NAMES`, not in `ALL`.
+    pub to_rotary_no_drive: bool,
 }
 
 impl Default for FirmwareFx {
@@ -205,6 +211,7 @@ impl FirmwareFx {
         delay_fb_filter: false,
         delay_ping_pong: false,
         delay_swing: false,
+        to_rotary_no_drive: false,
     };
 
     /// Every firmware port except the two reverb ports: delay laws and time, compressor, Mod 1,
@@ -244,6 +251,7 @@ impl FirmwareFx {
         delay_fb_filter: false,
         delay_ping_pong: false,
         delay_swing: false,
+        to_rotary_no_drive: false,
     };
 }
 

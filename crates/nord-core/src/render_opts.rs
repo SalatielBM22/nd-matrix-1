@@ -362,6 +362,9 @@ pub struct FirmwareOptions {
     /// `--b3-wheel-law on|off` (`None` = off): the firmware tonewheel leakage and Click Level curve
     /// on the `B3Wheels` drawbar weights (`organ/b3_wheel_law.rs`, D500; needs `NS4_WAVE_TABLES`).
     pub b3_wheel_law: Option<bool>,
+    /// `--vox-vibrato-program on|off` (`None` = off): a Vox layer takes its vibrato depth from the
+    /// program's Vox vibrato type, not the B3 type (`engine/vox_vibrato.rs`, D1089).
+    pub vox_vibrato_program: Option<bool>,
     /// `--farfisa-processor on|off` (`None` = off): the Farfisa key-down weights and measured line
     /// gain of the processor `0x122B85` on `--tone-source farfisa`-style `FarfisaWheels` layers.
     pub farfisa_processor: Option<bool>,
@@ -639,6 +642,7 @@ impl Default for FirmwareOptions {
             b3_tail: None,
             organ_key_click: None,
             b3_wheel_law: None,
+            vox_vibrato_program: None,
             farfisa_processor: None,
             b3_bass_processor: None,
             b3_bass_exact: None,
@@ -781,6 +785,7 @@ impl FirmwareOptions {
             b3_tail: None,
             organ_key_click: None,
             b3_wheel_law: None,
+            vox_vibrato_program: None,
             farfisa_processor: None,
             b3_bass_processor: None,
             b3_bass_exact: None,
@@ -889,6 +894,9 @@ impl FirmwareOptions {
         }
         if let Some(v) = value("--organ-key-click") {
             o.organ_key_click = Some(parse_on_off("--organ-key-click", v)?);
+        }
+        if let Some(v) = value("--vox-vibrato-program") {
+            o.vox_vibrato_program = Some(parse_on_off("--vox-vibrato-program", v)?);
         }
         if let Some(v) = value("--b3-wheel-law") {
             o.b3_wheel_law = Some(parse_on_off("--b3-wheel-law", v)?);
@@ -1186,6 +1194,7 @@ impl FirmwareOptions {
         o.fx.delay_fb_filter |= has("--fx-delay-fb-filter");
         o.fx.delay_ping_pong |= has("--fx-delay-ping-pong");
         o.fx.delay_swing |= has("--fx-delay-swing");
+        o.fx.to_rotary_no_drive |= has("--fx-to-rotary-bypass");
         o.fx.chorus_ext40 |= has("--chorus-ext40");
         if let Some(v) = value("--amp-path") {
             o.amp_path = Some(parse_amp_path(v)?);
@@ -1322,6 +1331,7 @@ impl FirmwareOptions {
         apply_b3_tail(engine, self.b3_tail);
         crate::render_opts_organ_click::apply_organ_key_click(engine, self.organ_key_click);
         crate::render_opts_organ_click::apply_b3_wheel_law(engine, self.b3_wheel_law);
+        crate::render_opts_organ_click::apply_vox_vibrato(engine, self.vox_vibrato_program);
         apply_farfisa_processor(engine, self.farfisa_processor);
         apply_b3_bass_exact(engine, self.b3_bass_exact);
         apply_b3_bass_processor(engine, self.b3_bass_processor);
@@ -1464,6 +1474,10 @@ impl FirmwareOptions {
         crate::render_opts_organ_click::apply_b3_wheel_law(
             engine,
             Some(self.b3_wheel_law.unwrap_or(false)),
+        );
+        crate::render_opts_organ_click::apply_vox_vibrato(
+            engine,
+            Some(self.vox_vibrato_program.unwrap_or(false)),
         );
         apply_b3_bass_exact(engine, self.b3_bass_exact);
         for organ in [&mut engine.organ_a, &mut engine.organ_b] {
@@ -1676,6 +1690,12 @@ impl FirmwareOptions {
         }
         if let Some(b) = self.organ_key_click {
             parts.push(format!("organ-key-click={}", if b { "on" } else { "off" }));
+        }
+        if let Some(b) = self.vox_vibrato_program {
+            parts.push(format!(
+                "vox-vibrato-program={}",
+                if b { "on" } else { "off" }
+            ));
         }
         if let Some(b) = self.b3_wheel_law {
             parts.push(format!("b3-wheel-law={}", if b { "on" } else { "off" }));
@@ -2003,6 +2023,7 @@ impl FirmwareOptions {
             (self.fx.delay_fb_filter, "fx-delay-fb-filter"),
             (self.fx.delay_ping_pong, "fx-delay-ping-pong"),
             (self.fx.delay_swing, "fx-delay-swing"),
+            (self.fx.to_rotary_no_drive, "fx-to-rotary-bypass"),
         ] {
             if on {
                 parts.push(name.into());

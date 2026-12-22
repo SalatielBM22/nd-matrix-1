@@ -59,6 +59,7 @@ impl FirmwareFx {
         self.delay_fb_filter |= other.delay_fb_filter;
         self.delay_ping_pong |= other.delay_ping_pong;
         self.delay_swing |= other.delay_swing;
+        self.to_rotary_no_drive |= other.to_rotary_no_drive;
         for n in PORT_NAMES {
             if other.port(n) {
                 if let Some(p) = self.port_mut(n) {

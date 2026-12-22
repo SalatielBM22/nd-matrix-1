@@ -199,6 +199,20 @@ impl Default for SynthLayerUi {
 }
 
 impl SynthLayerUi {
+    /// Selects `mode` (the current wave type stays when it already belongs to it).
+    pub fn set_osc_mode(&mut self, mode: SynthOscMode) {
+        if self.osc_mode() == mode {
+            return;
+        }
+        self.sample_mode = mode == SynthOscMode::Sample;
+        match mode {
+            SynthOscMode::Sample => {}
+            SynthOscMode::Analog => self.wave_type = 0,
+            SynthOscMode::Fm => self.wave_type = 1,
+            SynthOscMode::Wavetable => self.wave_type = 3,
+        }
+    }
+
     /// Engine oscillator mode of the current selection.
     pub fn osc_mode(&self) -> SynthOscMode {
         if self.sample_mode {
