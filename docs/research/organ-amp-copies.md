@@ -29,7 +29,7 @@ For every `kAmpTreble`, `kAmpBass`, `kAmpMid` and `kAmpMidFreq` word, the organ 
 
 ## Implications
 
-- `FirmwareFx::eq` already covers the organ: same routine, same words. Nothing new to port, no default moves. It stays opt-in (no hardware clip, D22).
+- `FirmwareFx::eq` already covers the organ: same routine, same words. It is on by default (`FirmwareFx::DEFAULT` is `ALL`), as is `FirmwareFx::lp24` for the LP24 / HP24 pair, so organ layers already run both. Nothing new to port, and this note moves no default. No hardware clip has scored the EQ.
 - The roadmap's "organ unit EQ routines `0x124344` / `0x124270`" were not an EQ: they are `kFx1Type` RM and `kFx2Type` PHAS 1 (FX pcs `0x1239D0` / `0x1238FC`), both ported (`fx/fw_rm.rs`, `fx/fw_phas1.rs`). Their organ copies were not compared here.
 - The organ output stage `0x1229B3` (Vox) is ported and on by default ([b3-vox-presence-status](b3-vox-presence-status.md)). The level constant `K` stays `EMPIRICAL` ([organ-output-law](organ-output-law.md)); it needs a hardware capture.
 

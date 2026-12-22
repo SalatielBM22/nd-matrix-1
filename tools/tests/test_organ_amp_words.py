@@ -26,6 +26,8 @@ def test_organ_words_match_piano_words_at_a_constant_offset():
             if "piano" in kinds:
                 piano[(row["id"], row["type"], ctx + SHIFT[row["list"]])] = samples
     assert len(organ) == 120 and set(organ) == set(piano)
+    assert all(set(organ[k]) == set(piano[k]) for k in organ)
+    assert sum(map(len, organ.values())) == 1408
     differ = [(k, v) for k in organ for v in organ[k] if organ[k][v] != piano[k][v]]
     # One capture artefact out of 1,408 words: the integer 1 in place of the float.
     assert differ == [(("Edt_Effects_kAmpBass", "9", -2), "-58")]
