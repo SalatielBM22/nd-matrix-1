@@ -24,3 +24,10 @@ def test_a_walk_that_is_not_chromatic_is_refused() -> None:
 def test_csv_is_sorted_by_raw() -> None:
     runs = [{"raw": 127, "notes": [106, 105]}, {"raw": 0, "notes": [70, 69]}]
     assert ar.csv_lines(runs) == [ar.CSV_HEADER, "0,71,12,2", "127,107,48,2"]
+
+
+def test_predicted_pool_adds_whole_octaves_then_single_notes() -> None:
+    assert ar.predicted_pool([64, 60, 67], 0) == [60, 64, 67]
+    assert ar.predicted_pool([60, 64, 67], 24) == [60, 64, 67, 72, 76, 79]
+    assert ar.predicted_pool([60], 16) == [60, 72]
+    assert len(ar.predicted_pool([60], 127)) == 4

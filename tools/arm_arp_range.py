@@ -25,6 +25,15 @@ CSV_HEADER = "raw,top_note,span_semitones,distinct_notes"
 DOWN = 1
 
 
+def predicted_pool(keys: list[int], raw: int) -> list[int]:
+    """The law under test: `k = min(raw // 8, 12)`, `k // 4 + 1` whole octaves of the chord, then
+    the lowest `k % 4` notes (at most one chord) of the next octave."""
+    k = min(raw // 8, 12)
+    chord = sorted(keys)
+    pool = [n + 12 * o for o in range(k // 4 + 1) for n in chord]
+    return pool + [n + 12 * (k // 4 + 1) for n in chord[: k % 4]]
+
+
 def span_of(notes: list[int]) -> tuple[int, int, int]:
     """`(top, span, distinct)` of a Down walk recorded from its second note.
 
@@ -80,14 +89,14 @@ def run(ns) -> dict:  # noqa: ANN001  # pragma: no cover - needs the local firmw
     rec.objects.clear()
     rec.restart_masters()
     ast.run_ticking(emu, ev.INSNS_PER_TICK * 3, per_tick=ev.INSNS_PER_TICK)
-    for key in KEYS:
+    for key in ns.keys:
         rig.send(kd.note_on(key, 100))
     for tick in range(int(ns.seconds * ev.TICK_HZ)):
         ast.run_ticking(emu, ev.INSNS_PER_TICK, per_tick=ev.INSNS_PER_TICK)
         sv.pump(emu)
         rec.snapshot(tick)
     notes = [n for snap in rec.voice for n in snap["notes"]]
-    return {"raw": ns.raw, "seconds": ns.seconds, "notes": notes,
+    return {"raw": ns.raw, "keys": ns.keys, "seconds": ns.seconds, "notes": notes,
             "voices": [s["notes"] for s in rec.voice]}  # fmt: skip
 
 
@@ -100,6 +109,7 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - thin CLI
     r.add_argument("program", type=Path)
     r.add_argument("--eeprom", type=Path, required=True)
     r.add_argument("--raw", type=int, required=True)
+    r.add_argument("--keys", type=lambda t: [int(k) for k in t.split(",")], default=list(KEYS))
     r.add_argument("--seconds", type=float, default=0.5)
     r.add_argument("--tempo", type=float, default=300.0)
     r.add_argument("--out", type=Path, required=True)
