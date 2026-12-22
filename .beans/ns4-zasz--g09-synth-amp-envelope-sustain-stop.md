@@ -31,3 +31,8 @@ Any other gap of the audit; flipping a default without owner approval and a hard
 
 ## Summary of Changes
 None yet: audit entry only. Related: `ns4-ael4`, `ns4-lvl1`.
+
+## Notes (2026-12-22)
+
+[synth-adr-sustain-consumer](../docs/research/synth-adr-sustain-consumer.md): `--synth-fw-adr-law` used the 0.5 chain floor as amp gain (factory jumps up to 14 dB). It now applies the floor to the filter only. No local oracle observes the amp gain: the LLE synth tap is before the amp envelope and the voice to bus stage is not installed (OQ70). The criteria above stay open.
+

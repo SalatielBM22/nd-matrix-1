@@ -20,7 +20,7 @@ Tags follow `.agents/rules/provenance-in-code.md`: **VERIFIED** = reproduced by 
 
 ## 2. The ARM names routines through channel rows (VERIFIED)
 
-`uv run python tools/pno_module_chain.py directory docs/research/arm-chan-tables.csv --check --listing 0=FX_c1.txt --listing 1=FX_c2.txt --listing 2=PNO_c1.txt --listing 3=PNO_c2.txt --listing 4=ORG_c1.txt --listing 5=ORG_c2.txt` prints:
+`uv run python tools/pno_module_chain.py directory target/arm-chan-tables.csv --check --listing 0=FX_c1.txt --listing 1=FX_c2.txt --listing 2=PNO_c1.txt --listing 3=PNO_c2.txt --listing 4=ORG_c1.txt --listing 5=ORG_c2.txt` prints:
 
 ```text
 target 0 FX c1: aligned 28      target 3 PNO c2: aligned 5
@@ -177,9 +177,9 @@ export NS4_CCES="C:/Analog Devices/CrossCore Embedded Studio 2.12.1"
 python tools/ns4_dsp_images.py target/fw_unpacked/bank0_CODE.bin --out DIR
 for i in 0_FX 1_PNO 2_ORG; do python tools/ns4_dsp_ldr.py DIR/dsp_image_$i.bin --sram DIR/sram_$i; done
 python tools/adi_dis.py DIR/sram_1_PNO/core1_sram.bin 0x240600 0x24F000 > PNO_c1.txt   # likewise FX/ORG, cores 1 and 2
-python tools/pno_module_chain.py directory docs/research/arm-chan-tables.csv --check --listing 0=FX_c1.txt --listing 1=FX_c2.txt --listing 2=PNO_c1.txt
-python tools/pno_module_chain.py directory docs/research/arm-chan-tables.csv --listing 0=FX_c1.txt --listing 1=FX_c2.txt --listing 2=PNO_c1.txt
-python tools/pno_module_chain.py shared docs/research/arm-chan-tables.csv --target 2 --listing 0=FX_c1.txt --listing 1=FX_c2.txt --listing 2=PNO_c1.txt
+python tools/pno_module_chain.py directory target/arm-chan-tables.csv --check --listing 0=FX_c1.txt --listing 1=FX_c2.txt --listing 2=PNO_c1.txt
+python tools/pno_module_chain.py directory target/arm-chan-tables.csv --listing 0=FX_c1.txt --listing 1=FX_c2.txt --listing 2=PNO_c1.txt
+python tools/pno_module_chain.py shared target/arm-chan-tables.csv --target 2 --listing 0=FX_c1.txt --listing 1=FX_c2.txt --listing 2=PNO_c1.txt
 python tools/pno_module_chain.py ids target/fw_unpacked/bank0_CODE.bin 0x2FA050 74 --listing 5=ORG_c2.txt
 uv run --with unicorn --with capstone python tools/pno_module_chain.py slots target/fw_unpacked/bank0_CODE.bin target/fw_unpacked/bank0_SRAM.bin
 ```

@@ -115,6 +115,16 @@ pub(super) fn range_steps(raw: f32) -> (u16, usize) {
     (k / 4 + 1, usize::from(k % 4))
 }
 
+/// Stored RANGE value for a panel range of `thirds` (engine octaves and thirds, 0..=9) under the
+/// ARM law, whose positions are `raw / 8` with four per octave.
+///
+/// VERIFIED: whole octaves (`thirds` 0, 3, 6, 9) are `raw` 0, 32, 64, 96 ([`range_steps`]).
+/// ASSUMED: the engine's one and two thirds map to the first and third quarter.
+pub(super) fn range_raw_of_thirds(thirds: u32) -> f32 {
+    let k = 4 * (thirds / 3) + [0, 1, 3][(thirds % 3) as usize];
+    (8 * k.min(12)) as f32
+}
+
 /// The pool of the ARM's RANGE law (`SynthLayer::arp_range_law`): the chord over the whole
 /// octaves, then its lowest extra notes one octave higher. Returns the length.
 pub(super) fn counted_pool(held: &[u8], raw: f32, out: &mut [PoolNote; POOL_MAX]) -> usize {
@@ -141,6 +151,13 @@ pub(super) fn counted_pool(held: &[u8], raw: f32, out: &mut [PoolNote; POOL_MAX]
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn panel_ranges_map_onto_the_arm_positions() {
+        let got: Vec<u16> = (0..=9).map(|t| range_raw_of_thirds(t) as u16 / 8).collect();
+        assert_eq!(got, [0, 1, 3, 4, 5, 7, 8, 9, 11, 12]);
+        assert_eq!(range_steps(range_raw_of_thirds(3)), (2, 0));
+    }
 
     fn pool(held: &[u8], raw: f32) -> Vec<u8> {
         let mut buf = [PoolNote::default(); POOL_MAX];

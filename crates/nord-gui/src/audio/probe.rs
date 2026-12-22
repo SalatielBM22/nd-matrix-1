@@ -70,6 +70,7 @@ pub fn run(args: &[String]) -> Result<String, String> {
     let bin = super::garbage::spawn_reaper();
     let build = |frames: Option<u32>| -> Result<cpal::Stream, String> {
         let mut engine = standalone_engine(rate);
+        engine.set_fx_pool(super::io::fx_pool(boost));
         cfg.options.apply_exact(&mut engine);
         if let Some(src) = &source {
             engine.scene.scene_2_active = cfg.layers > 3;

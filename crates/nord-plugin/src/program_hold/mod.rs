@@ -28,7 +28,7 @@ mod gate;
 mod group;
 mod levels;
 mod restore;
-pub use gate::Gate;
+pub use gate::{Driven, Gate};
 pub use group::{group_of, level_bit, Group};
 pub use group::{level_layer_bit, LEVEL_COMPRESSOR, LEVEL_LAYERS, LEVEL_MASTER};
 pub use restore::MovedHandle;
@@ -178,6 +178,12 @@ impl ProgramHold {
         self.bypass.load(Relaxed)
             || self.held.load(Relaxed) & bit == 0
             || self.armed.load(Relaxed) & bit != 0
+    }
+
+    /// Groups the block sync writes right now (bit per [`Group`]), after taking in the host moves.
+    pub fn running(&self) -> u32 {
+        self.observe();
+        !self.held.load(Relaxed) | self.armed.load(Relaxed)
     }
 
     /// The program owns `group` right now (held and not armed): the panel shows the program's

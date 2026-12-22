@@ -5,6 +5,8 @@ How to cut `vX.Y.Z`. The pipeline is `.github/workflows/release.yml`; packaging 
 
 ## What a release contains
 
+The desktop app updates itself from these assets ([app-updater](specs/app-updater.md)): renaming the `-setup.exe`, `.pkg`, `.AppImage` or `SHA256SUMS.txt` breaks updates for installed copies.
+
 Each platform ships a portable archive plus native OS installers (all with `.sha256` sidecars and a combined `SHA256SUMS.txt` on the release page):
 
 | Platform | Runner | Target triple | Artifacts |
@@ -104,6 +106,10 @@ so any OS produces the same file. The run fails on a license outside `accepted` 
 `failed to parse license 'GPL-3.0'` comes from a low-confidence source scan of the `nih-plug` checkout (plugins we do not build),
 not from a crate license, and does not change the output or the exit code.
 
+## Profile-guided optimization
+
+Each build job runs `tools/pgo_release.py` before it builds, so every released binary (CLI, GUI, standalone, CLAP, VST3) is compiled with `-Cprofile-use` ([research](research/release-lto-pgo.md)). The training runs synthetic programs only; the profile is made per job and per target and is never committed. It needs `rustup component add llvm-tools`. When a `cargo build -p <package>` step is added to `release.yml`, add the package to `GRAPHS` in the script (a test fails otherwise): a build with another dependency selection silently ignores the profile.
+
 ## Dry run (publishes nothing)
 
 GitHub: Actions, Release, Run workflow, branch `main`, leave **tag empty**. This builds all three platforms, packages,
@@ -114,6 +120,7 @@ Locally (any OS, after the build steps in the workflow):
 
 ```bash
 T=x86_64-pc-windows-msvc   # your host triple from the table above
+python tools/pgo_release.py --target $T   # optional; then export the printed RUSTFLAGS
 cargo build --release --locked --target $T -p nord-core --bin ns4
 cargo build --release --locked --target $T -p nord-gui --bin nd-matrix-1
 cargo build --release --locked --target $T -p nord-plugin --bin nd-matrix-1-standalone

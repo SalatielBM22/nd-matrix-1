@@ -1,6 +1,7 @@
 //! Register-to-register transfers of [`Core`]: the 40-bit extension that travels with a float
 //! register move, the capture / apply split that lets a compute in the same instruction read the
 //! old registers, conditional moves and the `Dreg <-> CDreg` swaps.
+use super::moves::sreg_complement;
 use super::Core;
 
 /// The captured source of a register transfer (see [`Core::capture_move`]).
@@ -48,10 +49,9 @@ impl Core {
         let (comp, comp_ext) = match src >> 4 {
             0 => (self.s[n], self.ext_slot(0x50 | src)),
             5 => (self.r[n], self.ext_slot(src & 15)),
-            // VERIFIED for STKY (ADSP-21489 and ADSP-21571 simulators, `corefacts_measured.rs` rows
-            // `stky.*`): the complement is STKYy
-            7 if src == 0x76 || src == 0x78 => (self.read_ureg(src + 1), None),
-            _ => (self.read_ureg(src), None),
+            // VERIFIED (`simd_sysreg_probe.py`, ADSP-21571; STKY also `corefacts_measured.rs` rows
+            // `stky.*`): a paired system register brings its complement, whichever is named
+            _ => (self.read_ureg(sreg_complement(src).unwrap_or(src)), None),
         };
         MoveSrc {
             v: self.read_ureg(src),
@@ -63,11 +63,12 @@ impl Core {
 
     /// Writes a captured transfer to `dst`. In SIMD mode the PEy side moves too:
     ///
-    /// VERIFIED (`simd_measured.rs`, census diff): `Rn = Rm` also copies `Sm` to `Sn`, `Sn = Rm`
-    /// also copies `Sm` to `Rn` (every data register has an opposite-element twin), `Rn = ASTAT`
-    /// loads `Sn` with ASTATy and `ASTAT = Rn` loads ASTATy from `Sn`. STKY likewise pairs with
-    /// STKYy (VERIFIED, `corefacts_measured.rs`). ASSUMED: a source that is no data register is broadcast (`Sn = Rn`, as for the
-    /// immediate loads).
+    /// VERIFIED (`simd_measured.rs`, census diff): `Rn = Rm` also copies `Sm` to `Sn` and `Sn = Rm`
+    /// also copies `Sm` to `Rn` (every data register has an opposite-element twin). VERIFIED
+    /// (`simd_sysreg_probe.py`, `docs/research/sharc-fx-sim-diff.md`): a paired system register
+    /// (USTAT1/2, USTAT3/4, ASTATx/y, STKYx/y) has its complement as twin, so `ASTATx = ASTATy`
+    /// swaps them; a source that is neither is broadcast; on SHARC+ (not on the 21489) a move within
+    /// the STKY pair leaves the complement with what the named register took.
     #[cfg(test)]
     pub(super) fn apply_move(&mut self, dst: u8, src: u8, cap: &MoveSrc) {
         self.apply_move_if(dst, src, cap, true, true);
@@ -92,17 +93,21 @@ impl Core {
         if !self.simd() || !y_ok {
             return;
         }
+        let stky = |code: u8| matches!(code, 0x78 | 0x79);
         let twin = match dst >> 4 {
             0 => Some(0x50 | dst),
             5 => Some(dst & 15),
-            7 if (dst == 0x76 || dst == 0x78) && src < 0x60 && src & 0x80 == 0 => Some(dst + 1),
-            _ => None,
+            _ => sreg_complement(dst),
         };
         if let Some(t) = twin {
-            if t >> 4 == 7 && src >> 4 != 0 && src >> 4 != 5 {
-                return; // only a data register carries a PEy value into ASTATy/STKYy
-            }
-            self.write_ureg(t, cap.comp);
+            // SHARC+ moves within the STKY pair one register after the other: the complement
+            // takes what the named register holds by then (VERIFIED, `simd_sysreg_probe.py`)
+            let v = if self.sharc_plus && stky(dst) && stky(src) {
+                self.read_ureg(dst)
+            } else {
+                cap.comp
+            };
+            self.write_ureg(t, v);
             if let (Some(e), true) = (cap.comp_ext, self.ext_slot(t).is_some()) {
                 self.put_ext_slot(t, e);
             }
@@ -225,5 +230,61 @@ mod tests {
         c.set_astat(1, 0xFF);
         c.move_ureg(0x76, 6); // ASTAT = R6 clears ASTATy from S6
         assert_eq!((c.astat(0), c.astat(1)), (0, 0));
+    }
+
+    /// MEASURED on the ADSP-21571 simulator (`docs/research/sharc-seq/simd_sysreg_probe.py`): in
+    /// SIMD mode the PEy side of a paired system register is its complement, whichever of the two
+    /// the instruction names.
+    #[test]
+    fn simd_moves_of_paired_system_registers_use_the_complement_on_pey() {
+        let mut c = Core::new(&[]);
+        c.mode1 = 1 << 21;
+        (c.r[3], c.s[3]) = (0x11, 0x22);
+        c.move_ureg(0x70, 3); // USTAT1 = R3: USTAT2 = S3
+        assert_eq!(c.ustat[..2], [0x11, 0x22]);
+        c.move_ureg(1, 0x71); // R1 = USTAT2: S1 = USTAT1
+        assert_eq!((c.r[1], c.s[1]), (0x22, 0x11));
+        c.move_ureg(0x7E, 0x70); // USTAT3 = USTAT1: USTAT4 = USTAT2
+        assert_eq!((c.read_ureg(0x7E), c.read_ureg(0x7F)), (0x11, 0x22));
+        c.move_ureg(0x77, 3); // ASTATy = R3: ASTATx = S3
+        assert_eq!((c.astat(0), c.astat(1)), (0x22, 0x11));
+        c.move_ureg(0x76, 0x77); // ASTATx = ASTATy swaps the pair
+        assert_eq!((c.astat(0), c.astat(1)), (0x11, 0x22));
+        c.i[0] = 0x44;
+        c.move_ureg(0x77, 0x10); // ASTATy = I0: both
+        assert_eq!((c.astat(0), c.astat(1)), (0x44, 0x44));
+    }
+
+    #[test]
+    fn simd_moves_within_the_stky_pair_are_sequential_on_sharc_plus() {
+        for plus in [true, false] {
+            let mut c = Core::new(&[]);
+            c.sharc_plus = plus;
+            c.mode1 = 1 << 21;
+            (c.r[3], c.s[3]) = (0x1, 0x2);
+            c.move_ureg(0x78, 3);
+            let (x, y) = (c.read_ureg(0x78), c.read_ureg(0x79));
+            c.move_ureg(0x78, 0x79); // STKYx = STKYy
+            assert_eq!(c.read_ureg(0x79), if plus { y } else { x }, "{plus}");
+        }
+        // STKYy = STKYx: STKYx also loses bits 19 and 20, which STKYy cannot hold
+        let mut c = Core::new(&[]);
+        (c.sharc_plus, c.mode1) = (true, 1 << 21);
+        (c.r[3], c.s[3]) = (0x18_0001, 0);
+        c.move_ureg(0x78, 3);
+        c.move_ureg(0x79, 0x78);
+        assert_eq!(c.read_ureg(0x78) & 0x18_0000, 0);
+    }
+
+    /// The same rule for the immediate, load and store forms.
+    #[test]
+    fn simd_immediates_loads_and_stores_of_paired_system_registers() {
+        let mut c = Core::new(&[]);
+        c.mode1 = 1 << 21;
+        c.load_imm_ureg(0x77, 0x55); // ASTATy = 0x55
+        assert_eq!((c.astat(0), c.astat(1)), (0x55, 0x55));
+        (c.ustat[0], c.ustat[1]) = (0xA, 0xB);
+        assert_eq!(c.capture(0x71), (0xB, 0xA)); // DM(a) = USTAT2 stores USTAT1 at a + 1
+        assert_eq!(c.capture(0x77).1, c.astat(0));
     }
 }

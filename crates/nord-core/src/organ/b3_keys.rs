@@ -93,6 +93,8 @@ pub(super) const KEY_W: [[f32; 4]; 24] = [
 ///
 /// ASSUMED: the taper bytes of the other five footages were not in the factory-default capture;
 /// the 4' column is the nearest captured footage, and the per-footage ratio below is measured.
+/// The ARM table that has all nine footages is used instead with `--b3-key-weights on`
+/// (`b3_key_taper.rs`).
 pub(super) const fn footage_column(j: usize) -> usize {
     match j {
         0 => 0,
@@ -134,6 +136,11 @@ pub(super) fn key_footage_weights(key: i32) -> [f32; 4] {
 }
 
 /// [`interpolate_footage_weights`] of the keys 0..=127, built at compile time.
+///
+/// EMPIRICAL: derived from [`KEY_W`] (VERIFIED captured writes) by linear interpolation between
+/// the 24 captured keys, flat outside them; the error between captured keys is not bounded (see
+/// [`key_footage_weights`]). Checked against the run time rule by
+/// `tests::the_compile_time_key_table_equals_the_runtime_interpolation_bit_for_bit`.
 const ALL_KEYS_W: [[f32; 4]; 128] = {
     let mut t = [[0.0; 4]; 128];
     let mut key = 0;

@@ -324,6 +324,8 @@ A user cannot find or understand a control without its name, frame or scale, so 
 
 Room for the boxes comes from `GROUP_TWEAKS` in `layout_tweaks.rs` (rows moved by 6 to 30 px so a 7.5 px legend, a border and a title fit between stacked boxes); the photo tables stay untouched. A few controls cannot sit exactly where the photo has them: the three OLED dials moved up 10 px, the Vibrato box right 5 px, the Piano TIMBRE button left 9 px.
 
+Rounds 4 to 7 record the classic panel, whose renderer is gone (6556cf61). `bay_*` paths and helper names in them are history, not current files.
+
 ### Round 4: numerals and variation lists
 
 | Section | Added |

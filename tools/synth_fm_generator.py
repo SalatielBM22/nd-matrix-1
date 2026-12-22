@@ -23,8 +23,9 @@ Listing `0xC01CB0DC .. 0xC01CBF38` (soft float calls: `0xC0270C80` `fmul`, `0xC0
 
 Per type constants `c18, c1c, c20, c24, c28` come from the firmware table at `0xC02F9E88 + 44 t`
 (offsets `0xEC, 0xF8, 0x10C, 0x110, 0x114`); they are committed as numbers below (VERIFIED run).
-Check: `python tools/synth_fm_generator.py` compares the committed capture
-(`docs/research/data/synth-fm-tables.csv`, default `a4 = 0`, `a8 = 0x80000`).
+Check: `python tools/synth_fm_generator.py <capture.csv>` compares a local capture
+(`tools/synth_fm_tables.py capture`, default `a4 = 0`, `a8 = 0x80000`). The capture itself is not
+tracked (D128); `tools/tests/test_synth_fm_tables.py` pins its fingerprint.
 """
 
 from __future__ import annotations
@@ -124,8 +125,8 @@ def table(ty: int, a4: int = 0, a8: int = 0x80000) -> list[int]:
     return [struct.unpack("<I", struct.pack("<f", float(v)))[0] for v in vals]
 
 
-def main() -> int:  # pragma: no cover - reports against the committed capture
-    path = Path(__file__).resolve().parents[1] / "docs/research/data/synth-fm-tables.csv"
+def main() -> int:  # pragma: no cover - reports against a local capture
+    path = Path(sys.argv[1])
     rows: dict[int, list[int]] = {}
     for line in path.read_text().splitlines()[1:]:
         t, dm, word, _ = line.split(",")

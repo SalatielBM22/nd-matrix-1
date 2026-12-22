@@ -12,6 +12,7 @@ pub mod modern_ui;
 pub mod os_update_panel;
 pub mod panel;
 pub mod telemetry;
+pub mod update;
 
 #[cfg(test)]
 mod identity_tests;

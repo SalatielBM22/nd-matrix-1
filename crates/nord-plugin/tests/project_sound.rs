@@ -303,3 +303,36 @@ fn a_master_level_edit_still_scales_the_program_after_a_reset_and_a_reopen() {
     a.reset();
     assert_eq!(a.engine.layer_levels[0].base, edited);
 }
+
+/// A layer the host turned on over a loaded program stays on through a preset load of another
+/// section and an engine rebuild, and the rebuild keeps the program's other values.
+#[test]
+fn a_host_edit_over_a_program_survives_a_preset_load_and_a_rebuild() {
+    let mut a = activate();
+    load(&mut a, LoadJob::Program(program()));
+    own_params(&mut a);
+    let p = Arc::get_mut(&mut a.params).expect("no other owner of the params");
+    p.piano_b_enabled = BoolParam::new("Piano B Active", !p.piano_b_enabled.value());
+    p.layer_fx.layers[2].reverb_mix =
+        FloatParam::new("Reverb", 0.7, FloatRange::Linear { min: 0.0, max: 1.0 });
+    process(&mut a, &mut new_ctx());
+    load(
+        &mut a,
+        LoadJob::Preset {
+            preset: Box::new(SectionPreset::Organ(Box::default())),
+            single: None,
+        },
+    );
+    let masks = [a.engine.scene.scene_1_mask, a.engine.scene.scene_2_mask];
+    let template = ProgramDecoded::default();
+    let before = a.engine.export_program(&template);
+    assert_eq!(a.engine.fx_chains[2].reverb_mix, 0.7);
+    let layout = &NdMatrix1Plugin::AUDIO_IO_LAYOUTS[0];
+    assert!(a.initialize(layout, &config(), &mut Init));
+    assert_eq!(
+        [a.engine.scene.scene_1_mask, a.engine.scene.scene_2_mask],
+        masks
+    );
+    assert_eq!(a.engine.fx_chains[2].reverb_mix, 0.7, "the effect edit");
+    assert_eq!(a.engine.export_program(&template), before);
+}

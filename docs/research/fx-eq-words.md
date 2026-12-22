@@ -11,7 +11,7 @@
 | EQ routine (piano, synth) | the tone stack `0x1243F4` (module `0xC04438D8#2`): bass feed `A` and pole `a`, state variable mid band `B`, `C`, `D`, treble shelf `E`, `F`. Already ported and oracle verified; now wired (s3) | VERIFIED routine and words |
 | EQ gain law | **`0.25 dB` per count on the cut side to 5 digits**, not the `0.250858 dB` ladder; the boost side is smaller: 14.77 dB at +60 (s2) | VERIFIED (words and routine) |
 | Mid sweep | `B` (step) and `C` (damping) over the index; centre about `0.2 .. 6.8 kHz` at the firmware rate (s4); not the table `0x2f730c` | VERIFIED words, ASSUMED joint law |
-| Organ unit | writes the **same 13 + 11 word values** to its own context (`0xC02BB2C4#1`); its routine layout is not decoded | words VERIFIED, routine ASSUMED equal |
+| Organ unit | writes the **same 13 + 11 word values** to its own context (`0xC02BB2C4#1`); the organ runs a byte copy of `0x1243F4` at PNO `0x1250CF` ([organ-amp-copies](organ-amp-copies.md)) | words and routine VERIFIED |
 | Synth unit | different word values (`B` and `a` about half: another sample rate or step); not wired | VERIFIED words, open |
 | Table `0x2f730c` (18 x 128 `f32`) | **not the Amp EQ**: no row equals a mid word series (s5); form is a 3-set bank of `A, B, A', B', C, C'` rows over a 128 step index, sender `0x1be108` copies words | VERIFIED (negative), role open |
 | Table `0x2ae5b4` (19 entries `10^((i-12)/20)`) | consumer still unknown; not the EQ gain (the EQ gain words are continuous in the count) | open |
@@ -53,12 +53,12 @@ No clip in `.reference/` isolates an Amp EQ setting (the video presets use the E
 ## Implications
 
 - TD-10: the EQ gain count to dB link is settled for the cut side (`0.25 dB`, VERIFIED words); keep `EQ_GAIN_DB_PER_COUNT`, do not switch to the ladder.
-- The Amp EQ of the piano and organ units has a verified implementation path (`FirmwareFx::eq`); the joint mid law and the organ layout are what remain.
+- The Amp EQ of the piano and organ units has a verified implementation path (`FirmwareFx::eq`); the joint mid law is what remains (the organ layout is settled, [organ-amp-copies](organ-amp-copies.md)).
 - OQ21's table question splits: `0x2f730c` is a swept filter bank, not the EQ.
 
 ## Follow-ups
 
 1. Run `tools/fx_eq_capture.py` (every mid index, the joint gain by frequency grid, treble and bass at every count) and replace the interpolation and the product form in `fw_eq_tables.rs`; then re-measure the response against the engine EQ.
-2. Capture the organ unit's context layout (`0xC02BB2C4#1` words other than the 13 + 11 above) and its routine; the synth unit's rate.
+2. The synth unit's rate (the organ's routine and word layout are settled, [organ-amp-copies](organ-amp-copies.md)).
 3. Find the consumer of `0x2f730c` rows (the `LP24` / `HP24` amp types are the candidate) and of `0x2ae5b4`.
 4. A hardware clip with a boosted mid or treble to score `FirmwareFx::eq`.

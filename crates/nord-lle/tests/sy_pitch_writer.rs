@@ -1,6 +1,8 @@
 //! Who writes the SY pitch entry `e` (`DM(0x9354A + index)`) and the step word `DM(0x9242D)` in the
 //! live `sy-key` run with the `BindAtArm::with_pitch_entry` stand-in OFF (`docs/research/golden-audio.md`
-//! s15, OQ22). The ARM, the SY and the stand-in sample bind are the golden's; only the ASSUMED entry
+//! s15, OQ22). The writer on the hardware is the voice cores over the SY's serial port 3, which the
+//! golden does not model (`docs/research/sy-pitch-sport3.md`); these tests hold the model without it.
+//! The ARM, the SY and the stand-in sample bind are the golden's; only the ASSUMED entry
 //! is left out. Needs the local images (`NS4_LLE_DIR`); prints `SKIPPED` without them.
 
 use nord_core::lle_io::LleInput;

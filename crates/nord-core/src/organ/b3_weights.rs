@@ -7,6 +7,7 @@
 //! tables `A` and `W` are the captured key-down values ([`super::b3_keys`]); neither depends on
 //! velocity, so held keys have no velocity gain on this path. Real-time safe: fixed arrays.
 
+use super::b3_key_taper::B3KeyTaper;
 use super::b3_keys::{
     fold_wheel, footage_column, key_footage_weights, upper_footage_ratio, WHEEL_GAIN,
 };
@@ -45,6 +46,8 @@ pub(super) struct B3Weights {
     /// Opt-in firmware wheel law (`b3_wheel_law.rs`) and the Sound-menu options it follows.
     wheel_law: Option<Arc<B3WheelLaw>>,
     wheel_options: (TonewheelMode, bool),
+    /// Opt-in firmware key taper (`b3_key_taper.rs`).
+    key_taper: Option<Arc<B3KeyTaper>>,
 }
 
 impl B3Weights {
@@ -62,7 +65,18 @@ impl B3Weights {
             dirty: false,
             wheel_law: None,
             wheel_options: (TonewheelMode::Vintage1, false),
+            key_taper: None,
         }
+    }
+
+    pub(super) fn set_taper(&mut self, taper: Option<Arc<B3KeyTaper>>) {
+        // Removing a table that was never installed must not wake an idle bank.
+        self.dirty |= self.key_taper.is_some() || taper.is_some();
+        self.key_taper = taper;
+    }
+
+    pub(super) fn taper(&self) -> Option<Arc<B3KeyTaper>> {
+        self.key_taper.clone()
     }
 
     pub(super) fn set_law(&mut self, law: Option<Arc<B3WheelLaw>>) {
@@ -103,7 +117,20 @@ impl B3Weights {
     /// Targets `A * W` of every wheel for the held keys, drawbars and octave shift. `gains` is
     /// the per-key layer gain of `note_on_with_gain` (the split crossfade, 1.0 outside it); there
     /// is no velocity on this path.
+    #[cfg(test)]
     pub(super) fn targets(
+        held: &[bool; 128],
+        gains: &[f32; 128],
+        drawbars: &[u8; 9],
+        octave_shift: i32,
+        law: DrawbarLaw,
+    ) -> [f32; NUM_TONEWHEELS] {
+        Self::targets_with(None, held, gains, drawbars, octave_shift, law)
+    }
+
+    /// [`Self::targets`] with the firmware key taper in place of the captured rows.
+    fn targets_with(
+        taper: Option<&B3KeyTaper>,
         held: &[bool; 128],
         gains: &[f32; 128],
         drawbars: &[u8; 9],
@@ -120,11 +147,17 @@ impl B3Weights {
                     continue;
                 }
                 let wheel = fold_wheel(key - 24 + off);
-                t[wheel] += key_gain
-                    * WHEEL_GAIN[wheel - 12]
-                    * w[footage_column(j)]
-                    * upper_footage_ratio(j)
-                    * drawbar_gain_law(level, law);
+                // the default product keeps its order: a regroup would move the last bit
+                let weighted = match taper {
+                    Some(table) => key_gain * WHEEL_GAIN[wheel - 12] * table.weight(key, j),
+                    None => {
+                        key_gain
+                            * WHEEL_GAIN[wheel - 12]
+                            * w[footage_column(j)]
+                            * upper_footage_ratio(j)
+                    }
+                };
+                t[wheel] += weighted * drawbar_gain_law(level, law);
             }
         }
         t
@@ -150,7 +183,8 @@ impl B3Weights {
             self.seen_drawbars = *drawbars;
             self.seen_octave = octave;
             self.seen_law = law;
-            self.target = Self::targets(held, gains, drawbars, octave_shift, law);
+            let taper = self.key_taper.as_deref();
+            self.target = Self::targets_with(taper, held, gains, drawbars, octave_shift, law);
             if let Some(l) = &self.wheel_law {
                 let (mode, high) = self.wheel_options;
                 l.apply(&mut self.target, mode, high);

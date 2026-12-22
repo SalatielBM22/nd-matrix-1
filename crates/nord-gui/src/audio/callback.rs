@@ -91,12 +91,15 @@ impl AudioCallback {
         let mut stats = BlockStats::default();
         let clamped_before = self.engine.master_bus.clamped_frames;
         let vol = self.master_vol;
-        for frame in data.chunks_mut(self.channels) {
-            let [l, r] = self.engine.render_frame();
-            let (l, r) = (l * vol, r * vol);
-            stats.push(l, r);
-            write(self.channels, l, r, frame);
-        }
+        let channels = self.channels;
+        // Blocks, so the FX racks can run on several cores when a pool is set (`NS4_FX_WORKERS`).
+        self.engine
+            .render_frames(data.len().div_ceil(channels), |i, [l, r, _, _]| {
+                let (l, r) = (l * vol, r * vol);
+                stats.push(l, r);
+                let end = data.len().min((i + 1) * channels);
+                write(channels, l, r, &mut data[i * channels..end]);
+            });
         let t2 = Instant::now();
         self.engine.publish_telemetry();
         // Program Change in and Program Up / Down presses go to the UI thread (host-owned list).
@@ -188,6 +191,32 @@ mod tests {
         let mut data = [0.0f32; 256];
         cb.run(&mut data, render_frame_to_f32);
         assert_eq!(cb.engine.fx_chains[5].drive_amount, 0.7);
+    }
+
+    #[test]
+    fn a_callback_with_fx_workers_writes_the_same_samples() {
+        let render = |workers: usize| {
+            let (mut cb, tx) = callback(2);
+            cb.engine
+                .set_fx_pool(nord_core::fx_pool::FxPool::new(workers, || {}).map(Arc::new));
+            tx.send(AudioCommand::Midi(MidiEvent::NoteOn {
+                channel: 0,
+                note: 60,
+                velocity: 100,
+            }))
+            .unwrap();
+            let mut out = Vec::new();
+            for _ in 0..8 {
+                let mut data = [0.0f32; 512];
+                cb.run(&mut data, render_frame_to_f32);
+                out.extend(data.map(f32::to_bits));
+            }
+            assert_eq!(cb.engine.fx_workers(), workers);
+            out
+        };
+        let one = render(0);
+        assert!(one.iter().any(|&s| s != 0), "silent");
+        assert!(render(3) == one);
     }
 
     #[test]

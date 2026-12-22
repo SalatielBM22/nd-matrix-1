@@ -4,7 +4,7 @@
 //! The project state keeps its own copy, by the same replacement rule (`saved_sound.rs`).
 
 use crate::params::Stage4Params;
-use crate::program_hold::Group;
+use crate::program_hold::{Driven, Gate, Group};
 use nord_core::cbin::SectionPreset;
 use nord_core::engine::Stage4Engine;
 use nord_core::morph::LayerId;
@@ -20,6 +20,14 @@ struct Kept {
     /// Piano A / B Touch right after the load: one host value covers both layers, so the layer a
     /// single-layer load left alone may carry it.
     touch: [VelocityTouch; 2],
+    /// Groups of this load the host drove (`ProgramHold::running`): a rebuild writes them again
+    /// before the preset, so host edits outside what the preset writes survive.
+    host: u32,
+    /// The parameters of those groups the host drove: a held group writes only the moved ones.
+    driven: Driven,
+    /// The engine's Layer Scene I / II switches right before the load. A rebuild puts them back:
+    /// the host's current values may belong to another scene.
+    masks: [u8; 2],
 }
 
 /// A whole-section load replaces its section and a single-layer load the same layer's load in the
@@ -93,7 +101,17 @@ impl LoadedPresets {
         params: &Stage4Params,
         bin: &Bin,
     ) {
+        // A host move not synced yet would be held by this load and never reach the engine: write
+        // the host's groups first. Only groups the load holds: the block sync writes the others,
+        // and pedals act on edges, so they must not be written ahead of a replay.
+        let held = groups(&preset, single) & !Group::Levels.bit();
+        let host = params.program_hold.running() & held;
+        params.program_overrides.observe(params);
+        let driven = params.program_hold.driven(host);
+        let gate = Gate::new(&params.program_hold);
+        params.write_to_engine(engine, |g| host & g.bit() != 0, gate);
         let scene = engine.scene.scene_2_active;
+        let masks = [engine.scene.scene_1_mask, engine.scene.scene_2_mask];
         engine.load_section_preset(&preset, single);
         let touch_after = [engine.piano_a.touch, engine.piano_b.touch];
         let written = written_layers(&preset, single);
@@ -108,6 +126,9 @@ impl LoadedPresets {
         // section; a single-layer load writes only the active scene's.
         let section = preset.section();
         let mut next = 0;
+        // A dropped load's host groups move to the load that now takes its place in the order.
+        let mut dropped = 0;
+        let mut dropped_driven = Driven::default();
         for i in 0..SLOTS {
             let Some(kept) = self.slots[i].take() else {
                 continue;
@@ -115,12 +136,22 @@ impl LoadedPresets {
             if kept.preset.section() == section
                 && (single.is_none() || kept.single == single && kept.scene == scene)
             {
+                dropped |= kept.host;
+                dropped_driven.add(&kept.driven);
                 bin.put(Garbage::Preset(kept.preset));
             } else {
-                self.slots[next] = Some(kept);
+                let mut driven = kept.driven;
+                driven.add(&std::mem::take(&mut dropped_driven));
+                self.slots[next] = Some(Kept {
+                    host: kept.host | std::mem::take(&mut dropped),
+                    driven,
+                    ..kept
+                });
                 next += 1;
             }
         }
+        let mut driven = driven;
+        driven.add(&dropped_driven);
         match self.slots.get_mut(next) {
             Some(slot) => {
                 *slot = Some(Kept {
@@ -128,6 +159,9 @@ impl LoadedPresets {
                     single,
                     scene,
                     touch: touch_after,
+                    host: host | dropped,
+                    driven,
+                    masks,
                 })
             }
             None => bin.put(Garbage::Preset(preset)),
@@ -142,8 +176,11 @@ impl LoadedPresets {
     }
 
     /// Applies them again, in order, to a freshly built engine.
-    pub fn restore(&self, engine: &mut Stage4Engine) {
+    pub fn restore(&self, engine: &mut Stage4Engine, params: &Stage4Params) {
         for kept in self.slots.iter().flatten() {
+            let gate = Gate::replay(&params.program_hold, &kept.driven);
+            params.write_to_engine(engine, |g| kept.host & g.bit() != 0, gate);
+            [engine.scene.scene_1_mask, engine.scene.scene_2_mask] = kept.masks;
             // A preset writes the active scene's switches: replay it in the scene it saw.
             engine.scene.scene_2_active = kept.scene;
             engine.load_section_preset(&kept.preset, kept.single);
@@ -183,7 +220,10 @@ mod tests {
 
     #[test]
     fn a_rebuild_replays_in_the_scene_of_the_load_and_keeps_other_levels() {
-        let params = Arc::new(Stage4Params::default());
+        let params = Arc::new(Stage4Params {
+            layer_scene_ii: nih_plug::prelude::BoolParam::new("Layer Scene II", true),
+            ..Default::default()
+        });
         params.program_hold.bind(&params);
         let mut engine = Stage4Engine::new(48_000.0);
         engine.scene.scene_2_active = true;
@@ -196,7 +236,7 @@ mod tests {
             &Bin::inline(),
         );
         let mut fresh = Stage4Engine::new(48_000.0);
-        kept.restore(&mut fresh);
+        kept.restore(&mut fresh, &params);
         assert!(fresh.scene.scene_2_active);
         assert_eq!(fresh.scene.scene_2_mask, engine.scene.scene_2_mask);
         // The host still drives the levels the preset did not write.
@@ -221,7 +261,7 @@ mod tests {
             &Bin::inline(),
         );
         let mut fresh = Stage4Engine::new(48_000.0);
-        kept.restore(&mut fresh);
+        kept.restore(&mut fresh, &params);
         assert_eq!(fresh.piano_a.touch, VelocityTouch::Heavy);
         assert_eq!(fresh.piano_b.touch, engine.piano_b.touch);
     }
@@ -243,9 +283,104 @@ mod tests {
             );
         }
         let mut fresh = Stage4Engine::new(48_000.0);
-        kept.restore(&mut fresh);
+        kept.restore(&mut fresh, &params);
         assert_eq!(fresh.scene.scene_1_mask, engine.scene.scene_1_mask);
         assert_eq!(fresh.scene.scene_2_mask, engine.scene.scene_2_mask);
+    }
+
+    /// Host Piano B on, then an Organ preset, then a host reset: the layer must stay on.
+    #[test]
+    fn host_edits_from_before_a_preset_survive_a_rebuild() {
+        for loads in [1, 2] {
+            let params = Arc::new(Stage4Params {
+                piano_b_enabled: nih_plug::prelude::BoolParam::new("Piano B Active", true),
+                ..Default::default()
+            });
+            params.program_hold.bind(&params);
+            params.program_hold.hold(Group::PROGRAM);
+            params.program_hold.set_test_value("piano_b_enabled", 0.5);
+            let mut engine = Stage4Engine::new(48_000.0);
+            params.sync_to_engine(&mut engine);
+            let mut kept = LoadedPresets::default();
+            // The second load replaces the first, and must keep what the first saw.
+            for _ in 0..loads {
+                let bin = Bin::inline();
+                kept.load(organ(OrganModel::Vox), None, &mut engine, &params, &bin);
+            }
+            params.sync_to_engine(&mut engine);
+            let mut fresh = Stage4Engine::new(48_000.0);
+            kept.restore(&mut fresh, &params);
+            params.sync_to_engine(&mut fresh);
+            assert_eq!(
+                fresh.scene.scene_1_mask, engine.scene.scene_1_mask,
+                "{loads} loads"
+            );
+        }
+    }
+
+    fn piano_b_on() -> Arc<Stage4Params> {
+        let params = Arc::new(Stage4Params {
+            piano_b_enabled: nih_plug::prelude::BoolParam::new("Piano B Active", true),
+            ..Default::default()
+        });
+        params.program_hold.bind(&params);
+        params
+    }
+
+    fn load_organ(params: &Stage4Params, engine: &mut Stage4Engine) -> LoadedPresets {
+        let mut kept = LoadedPresets::default();
+        kept.load(organ(OrganModel::Vox), None, engine, params, &Bin::inline());
+        kept
+    }
+
+    /// The host move and the load are drained in the same block, before the block sync.
+    #[test]
+    fn a_host_move_pending_at_a_load_reaches_the_live_engine() {
+        let params = piano_b_on();
+        params.program_hold.hold(Group::PROGRAM);
+        params.program_hold.set_test_value("piano_b_enabled", 0.5);
+        let mut engine = Stage4Engine::new(48_000.0);
+        let kept = load_organ(&params, &mut engine);
+        params.sync_to_engine(&mut engine);
+        let mut fresh = Stage4Engine::new(48_000.0);
+        kept.restore(&mut fresh, &params);
+        params.sync_to_engine(&mut fresh);
+        assert_ne!(engine.scene.scene_1_mask & (1 << LayerId::PianoB as u8), 0);
+        assert_eq!(fresh.scene.scene_1_mask, engine.scene.scene_1_mask);
+    }
+
+    #[test]
+    fn a_rebuild_keeps_the_switches_in_the_scene_of_the_load() {
+        let params = piano_b_on();
+        let mut engine = Stage4Engine::new(48_000.0);
+        params.sync_to_engine(&mut engine);
+        let kept = load_organ(&params, &mut engine);
+        // The host selects Layer Scene II after the load.
+        let later = Stage4Params {
+            layer_scene_ii: nih_plug::prelude::BoolParam::new("Layer Scene II", true),
+            ..Default::default()
+        };
+        let mut fresh = Stage4Engine::new(48_000.0);
+        kept.restore(&mut fresh, &later);
+        assert_eq!(fresh.scene.scene_1_mask, engine.scene.scene_1_mask);
+    }
+
+    #[test]
+    fn a_rebuild_applies_a_held_foot_switch_after_the_replay() {
+        let mut held = Stage4Params::default();
+        held.pedals.foot_func = nih_plug::prelude::IntParam::new(
+            "Foot Switch",
+            2,
+            nih_plug::prelude::IntRange::Linear { min: 0, max: 4 },
+        );
+        let params = piano_b_on();
+        let mut engine = Stage4Engine::new(48_000.0);
+        let kept = load_organ(&params, &mut engine);
+        held.pedals.foot = nih_plug::prelude::BoolParam::new("Foot Switch Pedal", true);
+        let mut fresh = Stage4Engine::new(48_000.0);
+        kept.restore(&mut fresh, &held);
+        held.sync_to_engine(&mut fresh);
+        assert!(fresh.scene.scene_2_active, "Layer Scene toggle");
     }
 
     #[test]
@@ -264,7 +399,7 @@ mod tests {
         assert!(params.program_hold.runs(Group::Piano), "other sections");
 
         let mut fresh = Stage4Engine::new(48_000.0);
-        kept.restore(&mut fresh);
+        kept.restore(&mut fresh, &params);
         assert_eq!(fresh.organ_a.model, OrganModel::Vox);
 
         kept.clear(&bin);

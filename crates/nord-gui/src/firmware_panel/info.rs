@@ -225,7 +225,7 @@ pub const PIANO_SLEW: SwitchInfo = sw(
     "--piano-slew-fw",
     "SMP gain slew",
     Mixed,
-    "Voice gain follows the firmware slew (0.21875 x level, slow decay, 44 ms release) instead of the engine envelope.",
+    "Voice envelope follows the firmware slew (slow decay, 44 ms release) instead of the engine envelope; the level stays that of the default scale.",
 );
 /// Piano receiver chain scale (`--firmware-piano-chain`).
 pub const PIANO_CHAIN: SwitchInfo = sw(
@@ -233,7 +233,7 @@ pub const PIANO_CHAIN: SwitchInfo = sw(
     "--firmware-piano-chain",
     "FX path scale",
     Mixed,
-    "Sample path scaled by the verified FX receiver path 0.7464 (engine unit = DAC fraction ASSUMED).",
+    "Sample path scaled by the verified FX receiver path 0.7464 times the SMP hold gain 0.21875 (engine unit = DAC fraction ASSUMED).",
 );
 /// Amp path (`--amp-path`).
 pub const AMP: SwitchInfo = sw(

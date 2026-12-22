@@ -9,11 +9,13 @@ use super::control::ControlLink;
 use super::frame::{render_frame_to_f32, render_frame_to_i16};
 use super::meter::AudioMeter;
 use super::midi_ports::{midi_ports, pick_port, MidiChoice, MidiCtl, MidiPortsWorker};
+use super::priority::boost_current_thread;
 use super::{standalone_engine, AudioCommand, AudioHandle};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use crossbeam_channel::{Receiver, Sender};
 use midir::{Ignore, MidiInput, MidiInputConnection};
 use nord_core::engine::TelemetryCell;
+use nord_core::fx_pool::FxPool;
 use nord_core::midi::MidiEvent;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -188,6 +190,8 @@ fn refresh_audio_output(
     let build = |frames: Option<u32>| -> Result<cpal::Stream, String> {
         let mut engine = standalone_engine(sample_rate);
         engine.attach_telemetry(Arc::clone(telemetry));
+        // Raised like the callback thread.
+        engine.set_fx_pool(fx_pool(boost));
         if let Some(link) = control {
             link.attach(sample_rate, to_audio.clone());
         }
@@ -348,6 +352,17 @@ pub fn handle_midi_bytes(message: &[u8], handle: &AudioHandle, active_keys: &[At
     }
 }
 
+/// Workers for the FX racks (`NS4_FX_WORKERS`), shared by the app and `--audio-probe`.
+pub(super) fn fx_pool(boost: bool) -> Option<Arc<FxPool>> {
+    FxPool::from_env(if boost {
+        || {
+            boost_current_thread();
+        }
+    } else {
+        || {}
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -395,5 +410,14 @@ mod tests {
                 ..
             }))
         ));
+    }
+
+    #[test]
+    fn the_app_and_the_probe_get_the_pool_the_setting_asks_for() {
+        use nord_core::fx_pool::{workers_from_setting, ENV, ON_BY_DEFAULT};
+        let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
+        let value = std::env::var(ENV).ok();
+        let want = workers_from_setting(value.as_deref(), cores, ON_BY_DEFAULT);
+        assert_eq!(fx_pool(false).map_or(0, |p| p.workers()), want);
     }
 }

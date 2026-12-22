@@ -8,6 +8,7 @@
 //! | `mode` | 136 | 2 | `0 Arp`, `1 Poly`, `2 Gate` (`Edt_Syn_kArpMode`) |
 //! | `kb_sync` | 139 | 1 | `Edt_Syn_kArpKbdSync` |
 //! | `range` | 140 | 7 | `Edt_Syn_kArpRange` raw; the envelope hardness in Gate mode |
+//! | range morph | 147 | 3 x 8 | Wheel / A.T. / Ctrl Ped depths, `raw - 127` steps (VERIFIED: the ARM cells of FM Harpies layer A, the only factory depth, `docs/research/morph-census.md`) |
 //! | `direction` | 171 | 2 | `0 UP`, `1 DOWN`, `2 UP/DOWN`, `3 RANDOM` (`Edt_Syn_kArpDir`) |
 //! | `zigzag` | 173 | 1 | `Edt_Syn_kArpZigZag` |
 //! | `mst_clk` | 174 | 1 | `Edt_Syn_kArpClkEnable` (the rate is a Master Clock subdivision) |
@@ -23,11 +24,14 @@
 
 use super::bitstream::{BitReader, BitWriter};
 use super::container::CbinError;
+use super::presets::{read_deltas, write_deltas, MorphDeltas};
 use serde::{Deserialize, Serialize};
 
 const MODE_BIT: usize = 136;
 const KB_SYNC_BIT: usize = 139;
 const RANGE_BIT: usize = 140;
+/// The morph depths follow the 7 bit range value.
+const RANGE_MORPH_BIT: usize = RANGE_BIT + 7;
 const DIRECTION_BIT: usize = 171;
 const ZIGZAG_BIT: usize = 173;
 const MST_CLK_BIT: usize = 174;
@@ -76,6 +80,25 @@ impl SynthArpDecoded {
             kb_sync,
             range,
         })
+    }
+
+    /// Reads the morph depths of the range value.
+    pub(super) fn read_range_morph(
+        r: &mut BitReader,
+        layer_base: usize,
+    ) -> Result<MorphDeltas, CbinError> {
+        r.set_bit_pos(layer_base + RANGE_MORPH_BIT)?;
+        read_deltas(r, 7, 127)
+    }
+
+    /// Writes the morph depths of the range value (inverse of [`Self::read_range_morph`]).
+    pub(super) fn write_range_morph(
+        w: &mut BitWriter,
+        layer_base: usize,
+        deltas: MorphDeltas,
+    ) -> Result<(), CbinError> {
+        w.set_bit_pos(layer_base + RANGE_MORPH_BIT)?;
+        write_deltas(w, deltas, 7, 127)
     }
 
     /// Writes the fields back (the bits between them are left as they are).

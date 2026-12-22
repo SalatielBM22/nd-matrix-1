@@ -59,6 +59,7 @@ impl LayerFxChain {
         self.mod2_variation = src.mod2_variation;
         self.mod1_type_raw = src.mod1_type_raw;
         self.mod1_rate_raw = src.mod1_rate_raw;
+        self.mod1_rate_frac = src.mod1_rate_frac;
         self.mod2_type_raw = src.mod2_type_raw;
         self.mod2_rate_raw = src.mod2_rate_raw;
         self.amp_cabinet = src.amp_cabinet;
@@ -98,6 +99,7 @@ impl LayerFxChain {
     pub fn clear_mod1_firmware_words(&mut self) {
         self.mod1_type_raw = None;
         self.mod1_rate_raw = None;
+        self.mod1_rate_frac = 0.0;
         self.retire_fw_mod1();
     }
 
