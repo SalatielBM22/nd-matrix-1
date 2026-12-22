@@ -4,6 +4,7 @@
 //!
 //! IDs are additive: `pianox_<name>_1` (Piano A) and `pianox_<name>_2` (Piano B).
 
+use crate::program_hold::Gate;
 use nih_plug::prelude::*;
 use nord_core::engine::Stage4Engine;
 use nord_core::piano::{PianoCategory, PianoTimbre, VelocityTouch};
@@ -105,21 +106,34 @@ impl Default for PianoLayerBank {
 impl PianoLayerBank {
     /// Copy every value into the engine (no allocation; audio-thread safe).
     pub fn sync_to_engine(&self, engine: &mut Stage4Engine) {
+        self.sync_gated(engine, Gate::OPEN, (false, false));
+    }
+
+    /// [`Self::sync_to_engine`] writing only what `g` lets the host drive.
+    /// `shared`: the host also moved the Piano group's category or timbre, which a layer's own
+    /// choice overrides.
+    pub(crate) fn sync_gated(&self, engine: &mut Stage4Engine, g: Gate, shared: (bool, bool)) {
         let targets = [&mut engine.piano_a, &mut engine.piano_b];
         for (p, t) in self.layers.iter().zip(targets) {
-            t.soft_release = p.soft_release.value();
-            t.unison = p.unison.value() as u8;
-            t.dyn_comp = p.dyn_comp.value() as u8;
-            t.octave_shift = p.octave.value() as i8;
-            if let Some(c) = category_from_index(p.category.value()) {
-                t.category = c;
+            g.with(&p.soft_release, |v| t.soft_release = v);
+            g.with(&p.unison, |v| t.unison = v as u8);
+            g.with(&p.dyn_comp, |v| t.dyn_comp = v as u8);
+            g.with(&p.octave, |v| t.octave_shift = v as i8);
+            if g.open(&p.category) || shared.0 {
+                if let Some(c) = category_from_index(p.category.value()) {
+                    t.category = c;
+                }
             }
-            if let Some(m) = timbre_from_index(p.timbre.value()) {
-                t.timbre = m;
+            if g.open(&p.timbre) || shared.1 {
+                if let Some(m) = timbre_from_index(p.timbre.value()) {
+                    t.timbre = m;
+                }
             }
-            if let Some(k) = touch_from_index(p.touch.value()) {
-                t.touch = k;
-            }
+            g.with(&p.touch, |v| {
+                if let Some(k) = touch_from_index(v) {
+                    t.touch = k;
+                }
+            });
         }
     }
 }

@@ -3,8 +3,9 @@
 //! Evidence: `docs/research/fx1-stage-gains.md` (and the earlier `absolute-level-chain.md`). The
 //! LLE reads the synth voice record (PNO core 2 lane) before FX core 1; FX1 multiplies it by two
 //! per-bus words that the ARM writes, by the layer fader and by the master word, and the DAC doubles
-//! the result. The native core renders at DAC-fraction scale from the voice on, so it has no lane
-//! stage. These helpers pin the stage gains that runs prove, so the tests and later comparison tools
+//! the result. The organ lane takes no per-bus word: it enters on the ungated strip word at unity
+//! (`docs/research/organ-fx1-bus.md`). The native core renders at DAC-fraction scale from the voice
+//! on, so it has no lane stage. These helpers pin the stage gains that runs prove, so the tests and later comparison tools
 //! can share one table instead of re-deriving it (no tool uses it yet).
 
 use crate::piano::downstream::{layer_gain, FX_MASTER_GAIN_WORD, SMP_RING_SAMPLE_SCALE};
@@ -22,8 +23,16 @@ const SYNTH_BUS_ROWS: (f32, f32) = (0.25, 3.25);
 ///
 /// VERIFIED: same boot log; bus 2.8497 on `sharc-org` for pair A (serial slots 0, 1) and pair B
 /// (slots 2, 3), `tools/fx1_bus_gains.py`; the pair reaches the master output at the bus gain.
-/// Which piano layer each pair carries is not traced.
+/// EMPIRICAL: pair A is piano layer A, pair B is layer B (`lle-fx-routing.md` s6).
 const SMP_BUS_ROWS: (f32, f32) = (1.14, 2.5);
+
+/// FX1 gain of the organ dry words (PNO core 2 TX word 24 = strip `+0x68`, `DM 0xC0224`) into the
+/// output accumulator `DM 0xC2862`: a plain add, no per-bus word and no gate.
+///
+/// VERIFIED (run): four distinct values poked at `DM 0xC0224..7` on `sharc-org` read back unchanged
+/// at `0xC04A8` and at `0xC2862`, and firmware-routed `lle_engine_run` runs of organ programs read
+/// the same peak at `0xC0224` and `0xC2862` (`docs/research/organ-fx1-bus.md`).
+const ORGAN_DRY_FX1_GAIN: f32 = 1.0;
 
 /// FX1 gain from a synth voice to the master output at layer fader 1.0: `0.25 * 3.25 * 0.1866`
 /// (0.1516; the earlier one-run reading 0.1513 is this product).
@@ -45,12 +54,11 @@ fn lle_lane_to_dac_gain(level: f32) -> f32 {
     layer_gain(level, true) * fx1_synth_gain() * 2.0
 }
 
-/// DAC fraction per `y / 8192` unit and unit voice gain of the SMP ring: ring, bus rows, master
-/// word and DAC.
+/// DAC fraction per `y / 8192` unit and unit SMP voice gain: ring, bus rows, master word and DAC.
 ///
 /// ASSUMED: the ring words enter FX1 unchanged (the transport reads unity) and the piano layer
-/// fader is 1.0. At this scale a velocity 100 C4 stroke (ring peak 1.517,
-/// `piano-receiver-scale.md` s2) passes the DAC clip, so one of these links is suspect.
+/// fader is 1.0. The voice gain is the hold gain 0.21875 (`piano/slew_voice.rs`) times the level
+/// word, not the level word alone.
 #[inline]
 fn piano_ring_to_dac_scale() -> f32 {
     SMP_RING_SAMPLE_SCALE
@@ -145,15 +153,34 @@ mod tests {
         const { assert!(CENSUS_LANE_OVER_NATIVE_SD_DB / 2.2 > 4.0) };
     }
 
+    /// Per level word the chain with the FX1 words is 1.45 dB under the legacy native scale, and
+    /// the loudest velocity 100 C4 ring peak of the program census (0.193, `program-ranking.csv`
+    /// `smp_peak_dbfs`, ring floats that already hold the voice gain) stays far under the DAC clip.
     #[test]
-    fn the_smp_path_is_11_8_db_over_the_native_default_and_past_the_dac_clip() {
+    fn the_smp_path_with_the_fx1_words_stays_under_the_dac_clip() {
         use crate::piano::downstream::{FX_DAC_CLIP_WORD, LEGACY_SAMPLE_SCALE};
         let s = piano_ring_to_dac_scale();
         assert!((s - 2.127).abs() < 2e-3, "{s}");
-        let d = db(s / LEGACY_SAMPLE_SCALE);
-        assert!((d - 11.75).abs() < 0.05, "{d}");
-        // velocity 100 C4: ring peak 1.517 = 2 * 0.7585 of `y / 8192` times voice gain
-        assert!(1.517 / SMP_RING_SAMPLE_SCALE * s > f32::from_bits(FX_DAC_CLIP_WORD));
+        // hold gain of `piano/slew_voice.rs`
+        let per_level_word = s * 0.218_75;
+        let d = db(per_level_word / LEGACY_SAMPLE_SCALE);
+        assert!((d + 1.45).abs() < 0.05, "{d}");
+        let dac = 0.193 / SMP_RING_SAMPLE_SCALE * s;
+        assert!((dac - 0.205).abs() < 1e-3, "{dac}");
+        assert!(dac < f32::from_bits(FX_DAC_CLIP_WORD));
+    }
+
+    /// The organ chain gain is the two PNO words and the FX output path alone: FX1 adds none.
+    #[test]
+    fn the_organ_chain_gain_has_no_fx1_bus_word() {
+        use crate::organ::output_level::{
+            organ_chain_bus_gain, ORGAN_CHAIN_GAIN_WORD, ORGAN_SECOND_GAIN_WORD,
+        };
+        let want = ORGAN_CHAIN_GAIN_WORD
+            * ORGAN_SECOND_GAIN_WORD
+            * ORGAN_DRY_FX1_GAIN
+            * fx_dac_fraction(1.0);
+        assert!((organ_chain_bus_gain() - want).abs() < 1e-6);
     }
 
     #[test]

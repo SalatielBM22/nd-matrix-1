@@ -5,6 +5,7 @@
 //! Defaults equal `SynthLayer::new`, so an untouched host leaves sounds unchanged. The custom
 //! pattern only plays while `pat_custom` is on together with the Pattern switch of `synthg`.
 
+use crate::program_hold::Gate;
 use nih_plug::prelude::*;
 use nord_core::engine::Stage4Engine;
 use nord_core::synth::{PatternPan, MAX_RANGE_EXTRA_THIRDS, PATTERN_MAX_STEPS};
@@ -91,20 +92,25 @@ impl Default for SynthPatternBank {
 impl SynthPatternBank {
     /// Copy every value into the engine (no allocation; audio-thread safe).
     pub fn sync_to_engine(&self, engine: &mut Stage4Engine) {
+        self.sync_gated(engine, Gate::OPEN);
+    }
+
+    /// [`Self::sync_to_engine`] writing only what `g` lets the host drive.
+    pub(crate) fn sync_gated(&self, engine: &mut Stage4Engine, g: Gate) {
         let targets = [
             &mut engine.synth_a,
             &mut engine.synth_b,
             &mut engine.synth_c,
         ];
         for (p, t) in self.layers.iter().zip(targets) {
-            t.perf.zigzag = p.zigzag.value();
-            t.perf.range_extra_thirds = p.range_frac.value() as u8;
-            t.perf.pattern_custom = p.pat_custom.value();
-            t.set_pattern_length(p.pat_len.value() as u8);
+            g.with(&p.zigzag, |v| t.perf.zigzag = v);
+            g.with(&p.range_frac, |v| t.perf.range_extra_thirds = v as u8);
+            g.with(&p.pat_custom, |v| t.perf.pattern_custom = v);
+            g.with(&p.pat_len, |v| t.set_pattern_length(v as u8));
             for (i, step) in p.steps.iter().enumerate() {
-                t.set_step_gate(i, step.gate.value() as u8);
-                t.set_step_accent(i, step.accent.value());
-                t.set_step_pan(i, PatternPan::from_index(step.pan.value()));
+                g.with(&step.gate, |v| t.set_step_gate(i, v as u8));
+                g.with(&step.accent, |v| t.set_step_accent(i, v));
+                g.with(&step.pan, |v| t.set_step_pan(i, PatternPan::from_index(v)));
             }
         }
     }

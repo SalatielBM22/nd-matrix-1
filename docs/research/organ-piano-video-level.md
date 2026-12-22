@@ -123,6 +123,8 @@ The assembled firmware stages do not settle the ratio either. Arithmetic on the 
 
 The second row needs no `K` and lands inside the video's range. It is a lead, not a result: the organ's FX1 bus is untraced (OQ86), the SMP reading with these words passes the DAC clip (D475), and the LLE lane moves it out again.
 
+**Update 2026-12-22 ([organ-fx1-bus](organ-fx1-bus.md)):** the organ takes no FX1 word (unity), so the second row is the firmware pair and the third does not apply. It is now rendered (`chain-fx1` variants of the spec): +1.2 / +4.3 dB, as the arithmetic said. The SMP path does not pass the DAC clip. The LLE-lane row still holds, and in two more videos the organ of the firmware pair reads 6.7 and 0.1 dB under the hardware balance, so `K` stays.
+
 ## 7. Reproduce
 
 `ns4` needs the OS update file and the factory bank configured (`ns4 firmware`, `ns4 library`).
@@ -149,6 +151,6 @@ The first run takes about 12 minutes (renders are serial). `WORK` holds vendor a
 
 ## Follow-ups
 
-1. Trace the organ's FX1 bus and the SMP path level (OQ86), render both, and re-run the tool.
+1. ~~Trace the organ's FX1 bus and the SMP path level (OQ86), render both, and re-run the tool.~~ Done: [organ-fx1-bus](organ-fx1-bus.md).
 2. A hardware recording of one organ note and one piano note at a known velocity, fader and master volume decides the ratio directly.
 3. A second video with both sections and labelled notes would test the 3.4 dB spread between the two piano passages.

@@ -20,8 +20,10 @@ mod b3_fw_stage;
 mod b3_fw_stage_tests;
 mod b3_key_taper;
 mod b3_keys;
-#[allow(dead_code)] // data only, not wired (research organ-percussion-path)
+#[allow(dead_code)] // the B3 stage uses the coefficient block; the key tables are data only
 mod b3_perc_fw;
+mod b3_perc_response;
+mod b3_perc_weights;
 mod b3_tail;
 mod b3_weights;
 mod b3_wheel_law;
@@ -38,7 +40,7 @@ mod firmware_bank;
 mod globals;
 mod keyclick;
 mod lane_mix;
-mod output_level;
+pub(crate) mod output_level;
 mod percussion_fw_env;
 mod percussion_fw_gain;
 mod percussion_poly;
@@ -98,6 +100,7 @@ mod weight_tests;
 pub use b3_bass_fw::firmware_status as b3_bass_firmware_status;
 pub use b3_key_taper::firmware_status as b3_key_weights_status;
 pub use b3_keys::{A_CAPTURED_WHEELS as B3_A_CAPTURED_WHEELS, WHEEL_GAIN as B3_WHEEL_GAIN};
+pub use b3_perc_weights::firmware_status as b3_perc_weights_status;
 pub use b3_wheel_law::firmware_status as b3_wheel_law_status;
 pub use b3_wheels::{
     base_step as b3_base_step, firmware_note_hz as b3_firmware_note_hz, note_hz as b3_note_hz,

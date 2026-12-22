@@ -156,10 +156,11 @@ pub fn build_chips(images: &Images) -> Result<Vec<ChipNode>, String> {
 /// 2026-11-28): with the ARM boot stream and a volume event, FX Core1 passes the organ signal
 /// (peak 0.1358 in, 0.0206 out: the master word 0.1866 of `piano-receiver-scale.md` times the two
 /// per-bus words 0.25 x 3.25 of the synth layer A bus, `fx1-stage-gains.md`; the organ lane lands
-/// on that bus only because of this wiring) while FX Core2 stays silent (its stage chain is the null
-/// stub and its output pointer is the DMA view `0x0A0B00C8`). With the old wiring (`fx2` only
-/// to the host) the host could therefore never be audible, so `fx1` is tapped too; if FX Core2
-/// later carries signal its output adds on the host, which is ASSUMED to be right.
+/// on that bus only because of this wiring: with `--fx-routing firmware` it takes the ungated strip
+/// word `+0x68` at unity, `docs/research/organ-fx1-bus.md`) while FX Core2 stays silent (its stage
+/// chain is the null stub and its output pointer is the DMA view `0x0A0B00C8`). With the old wiring
+/// (`fx2` only to the host) the host could therefore never be audible, so `fx1` is tapped too; if
+/// FX Core2 later carries signal its output adds on the host, which is ASSUMED to be right.
 pub fn default_routes(chips: &[ChipNode]) -> Vec<Route> {
     let at = |n: &str| chips.iter().position(|c| c.name == n);
     let all_sources: Vec<usize> = ["pno1", "pno2", "org1", "org2", "sy", "smp"]

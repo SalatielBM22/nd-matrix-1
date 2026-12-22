@@ -54,3 +54,14 @@ def test_the_pointer_words_become_regions_and_the_taps_are_the_type_words():
     text = gen.words_rust()
     assert "0x0802f000" not in text and "INSTANCE_PTRS: [(i8, u8); 11]" in text
     assert "(43, 0xfffff59e)" in text and "(48, 0xfffff01c)" in text
+
+
+def test_the_colour_words_are_the_output_filter_of_the_probe():
+    text = gen.words_rust()
+    assert "COLOUR_WORDS: [[&[(i8, u32)]; 2]; 2]" in text
+    types = gen.type_words()
+    words = gen.colour_words(types)
+    assert [[[c for c, _ in w] for w in t] for t in words] == [
+        [[12, 13, 14, 15, 16], [12, 13, 14, 15, 16]],
+        [[12, 13, 14, 15, 16], [-11, 12, 13, 14, 15, 16]],
+    ]

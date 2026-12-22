@@ -56,3 +56,17 @@ def test_interp_prints_input_and_output_of_every_pattern(monkeypatch, capsys):
         ["nyquist", "out"],
     ]
     assert len(lines[1].split()) == 10
+
+
+def test_ungated_pokes_are_four_distinct_words_and_the_master():
+    assert t.ungated_pokes(t.UNGATED_WORDS[0x68], 0.5) == [
+        (0xC0224, 0.5),
+        (0xC0225, 1.0),
+        (0xC0226, 1.5),
+        (0xC0227, 2.0),
+        (t.MASTER_LEVEL, 1.0),
+    ]
+
+
+def test_ungated_words_are_the_strip_offsets_of_the_first_buffer_set():
+    assert all(addr == t.PNO_WORDS[0] + off for off, addr in t.UNGATED_WORDS.items())

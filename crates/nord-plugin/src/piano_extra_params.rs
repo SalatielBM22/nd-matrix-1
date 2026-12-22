@@ -5,6 +5,7 @@
 //!
 //! IDs are additive: `pianoy_<name>_1` (Piano A) and `pianoy_<name>_2` (Piano B).
 
+use crate::program_hold::Gate;
 use nih_plug::prelude::*;
 use nord_core::engine::Stage4Engine;
 use nord_core::piano::PianoLayer;
@@ -48,17 +49,39 @@ impl Default for PianoExtraBank {
 }
 
 impl PianoExtraLayerParams {
-    fn apply(&self, t: &mut PianoLayer) {
-        t.string_resonance_enabled &= self.string_res.value();
-        t.pedal_noise_enabled &= self.pedal_noise.value();
+    fn apply(&self, t: &mut PianoLayer, g: Gate, global: (&BoolParam, &BoolParam)) {
+        // The layer switch and the Piano group's switch combine, so either move rewrites both.
+        if g.open(&self.string_res) || g.open(global.0) {
+            t.string_resonance_enabled = global.0.value() && self.string_res.value();
+        }
+        if g.open(&self.pedal_noise) || g.open(global.1) {
+            t.pedal_noise_enabled = global.1.value() && self.pedal_noise.value();
+        }
     }
 }
 
 impl PianoExtraBank {
     /// AND the layer switches into the engine; call after the global piano block.
+    /// `global`: the Piano group's string resonance and pedal noise switches.
+    pub(crate) fn sync_gated(
+        &self,
+        engine: &mut Stage4Engine,
+        g: Gate,
+        global: (&BoolParam, &BoolParam),
+    ) {
+        self.layers[0].apply(&mut engine.piano_a, g, global);
+        self.layers[1].apply(&mut engine.piano_b, g, global);
+    }
+
     pub fn sync_to_engine(&self, engine: &mut Stage4Engine) {
-        self.layers[0].apply(&mut engine.piano_a);
-        self.layers[1].apply(&mut engine.piano_b);
+        for (p, t) in self
+            .layers
+            .iter()
+            .zip([&mut engine.piano_a, &mut engine.piano_b])
+        {
+            t.string_resonance_enabled &= p.string_res.value();
+            t.pedal_noise_enabled &= p.pedal_noise.value();
+        }
     }
 }
 

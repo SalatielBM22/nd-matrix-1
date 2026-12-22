@@ -142,7 +142,7 @@ mod tests {
 
     #[test]
     fn bytes_map_to_the_preset_fields() {
-        // Carina Accordion 1 (factory 4.1): +3 = 2, +7 = 65, +79 = 0x28
+        // Carina Accordion 1 (factory 4.1): +3 = 2, +7 = 65; +79 = 0x28 is synthetic
         let mut c = chunk(92);
         c[3] = 2;
         c[7] = 65;

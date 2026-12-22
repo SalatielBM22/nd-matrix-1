@@ -28,14 +28,24 @@ impl LayerFxChain {
             fw_eq::counts_of_db(self.eq_mid_db)
         };
         let treble = fw_eq::counts_of_db(self.eq_treble_db);
+        let wanted = if self.firmware_fx.eq_unit_calls {
+            self.mod1_unit_frames
+        } else {
+            self.eq_frames
+        };
+        // there are two routines: anything but 4 is the 2-frame one, as in `Stack::new`
+        let frames = if wanted == 4 { 4 } else { 2 };
+        let laws = self.firmware_fx.eq_word_laws;
         match &mut self.fw_eq {
-            Some(st) => {
+            Some(st) if st.frames() == frames && st.laws() == laws => {
                 let freq = st.freq_index_of_hz(self.eq_mid_freq_hz);
                 st.set(bass, mid, treble, freq, false);
             }
             slot => {
                 let freq = fw_eq::freq_index_of_hz(self.eq_mid_freq_hz);
-                *slot = Some(fw_eq::FwEqStage::new(bass, mid, treble, freq));
+                *slot = Some(fw_eq::FwEqStage::with_words(
+                    laws, frames, bass, mid, treble, freq,
+                ));
             }
         }
         true
@@ -218,6 +228,83 @@ mod tests {
             "matched {on} ms, firmware {fw} ms"
         );
         assert!(off < 0.94 * fw, "host rate {off} ms, firmware {fw} ms");
+    }
+
+    #[test]
+    fn eq_frames_picks_the_routine_and_changes_only_the_latency() {
+        let run = |frames: usize| {
+            let mut fx = chain(false);
+            fx.firmware_fx.compressor = false;
+            fx.eq_frames = frames;
+            fx.eq_treble_db = 12.0;
+            (0..256)
+                .map(|n| {
+                    let x = 0.1 * (n as f32 * 0.4).sin();
+                    fx.process_amp_eq_comp(x, x, 1.0 / 48_000.0)[0]
+                })
+                .collect::<Vec<_>>()
+        };
+        let (two, four) = (run(2), run(4));
+        assert_eq!(&four[..4], &[0.0; 4]);
+        for n in 4..256 {
+            assert!((four[n] - two[n - 2]).abs() < 1e-6, "frame {n}");
+        }
+    }
+
+    #[test]
+    fn eq_unit_calls_takes_the_routine_of_the_units_call_length() {
+        let frames = |unit_frames: usize, on: bool| {
+            let mut fx = chain(false);
+            fx.firmware_fx.eq_unit_calls = on;
+            fx.mod1_unit_frames = unit_frames;
+            assert!(fx.prepare_fw_eq());
+            fx.fw_eq.as_ref().expect("eq stage").frames()
+        };
+        assert_eq!(
+            (frames(2, true), frames(4, true), frames(4, false)),
+            (2, 4, 2)
+        );
+    }
+
+    #[test]
+    fn an_unknown_unit_call_length_runs_the_2_frame_stack_without_rebuilding_it() {
+        let run = |unit_frames: usize| {
+            let mut fx = chain(false);
+            fx.firmware_fx.compressor = false;
+            fx.firmware_fx.eq_unit_calls = true;
+            fx.mod1_unit_frames = unit_frames;
+            fx.eq_treble_db = 12.0;
+            (0..64)
+                .map(|n| {
+                    let x = 0.1 * (n as f32 * 0.4).sin();
+                    fx.process_amp_eq_comp(x, x, 1.0 / 48_000.0)[0]
+                })
+                .collect::<Vec<_>>()
+        };
+        assert!(run(2).iter().any(|&v| v != 0.0));
+        assert_eq!(run(3), run(2));
+    }
+
+    #[test]
+    fn eq_word_laws_change_a_joint_mid_setting_and_rebuild_the_stage() {
+        let run = |laws: bool| {
+            let mut fx = chain(false);
+            fx.firmware_fx.compressor = false;
+            fx.firmware_fx.eq_word_laws = laws;
+            (fx.eq_mid_db, fx.eq_mid_freq_hz) = (-15.0, 8000.0);
+            (0..256)
+                .map(|n| {
+                    let x = 0.1 * (n as f32 * 0.4).sin();
+                    fx.process_amp_eq_comp(x, x, 1.0 / 48_000.0)[0]
+                })
+                .collect::<Vec<_>>()
+        };
+        assert_ne!(run(false), run(true));
+        let mut fx = chain(false);
+        assert!(fx.prepare_fw_eq());
+        fx.firmware_fx.eq_word_laws = true;
+        assert!(fx.prepare_fw_eq());
+        assert!(fx.fw_eq.as_ref().expect("eq stage").laws());
     }
 
     #[test]

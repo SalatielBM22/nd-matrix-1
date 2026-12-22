@@ -24,12 +24,19 @@ from pathlib import Path
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fx_biquad_check as fb
+import fx_rvbcore_gen as gen
 import fx_rvbreal as rr
 
 CALLS = 3000
 SEED = 0x2545F491
-#: (type, kRvbAmt, input kind); amount 127 = wet only, 64 = a real mix
-CASES = ((0, 127, "impulse"), (0, 64, "noise"), (1, 127, "impulse"), (1, 64, "noise"))
+#: (type, kRvbAmt, input kind, kRvbColor); amount 127 = wet only, 64 = a real mix
+CASES = (
+    (0, 127, "impulse", 0),
+    (0, 64, "noise", 0),
+    (1, 127, "impulse", 0),
+    (1, 64, "noise", 0),
+    *((t, 127, "noise", colour) for t in (0, 1) for colour in (1, 2)),
+)
 AMT_CSV = Path(__file__).resolve().parents[1] / "docs/research/data/fx-reverb-amt.csv"
 FNV_OFFSET, FNV_PRIME, M64 = 0xCBF29CE484222325, 0x100000001B3, (1 << 64) - 1
 
@@ -41,6 +48,13 @@ def amount_words(value: int) -> tuple[int, int]:
             if int(r["value"]) == value:
                 return int(r["wet_word"]), int(r["dry_word"])
     raise KeyError(value)
+
+
+def colour_overrides(rvb_type: int, colour: int) -> dict[int, int]:
+    """`{ctx offset: word}` `kRvbColor` `colour` writes over the type words (0: none)."""
+    if colour == 0:
+        return {}
+    return dict(gen.colour_words(gen.type_words())[rvb_type][colour - 1])
 
 
 def noise_words(calls: int) -> list[list[int]]:
@@ -74,11 +88,12 @@ def fnv(words) -> int:
     return h
 
 
-def run_case(image: str, binary: Path, rvb_type: int, amount: int, kind: str) -> dict:
+def run_case(image: str, binary: Path, rvb_type: int, amount: int, kind: str, colour: int) -> dict:
     frames = (impulse_words if kind == "impulse" else noise_words)(CALLS)
     mem0 = rr.real_layout(image, rvb_type, amount)
     send, dry = amount_words(amount)
     mem0.update({rr.RCTX + o: w for o, w in ((0x12, send), (0x13, dry), (0x14, send), (0x15, dry))})
+    mem0.update({rr.RCTX + o: w for o, w in colour_overrides(rvb_type, colour).items()})
     got = fb.parse_dumps(rr.run_oracle(image, binary, frames, mem0))
     rows = [[got[k][rr.IN_ADDR + j] for j in range(8)] for k in range(CALLS)]
     flat = [w for r in rows for w in r]
@@ -86,7 +101,7 @@ def run_case(image: str, binary: Path, rvb_type: int, amount: int, kind: str) ->
     first = nonzero[0] if nonzero else 0
     picks = sorted({first, first + 1, first + 2, 1500, 2100, CALLS - 1})
     return {
-        "type": rvb_type, "send": send, "dry": dry, "kind": kind, "hash": fnv(flat),
+        "type": rvb_type, "color": colour, "send": send, "dry": dry, "kind": kind, "hash": fnv(flat),
         "nonzero": sum(1 for w in flat if w & 0x7FFFFFFF), "first": first,
         "samples": [(k, [0 if w & 0x7FFFFFFF == 0 else w for w in rows[k]]) for k in picks],
     }  # fmt: skip
@@ -102,6 +117,7 @@ def rust(cases: list[dict]) -> str:
         "",
         "pub(super) struct Golden {",
         "    pub rvb_type: usize,",
+        "    pub color: usize,",
         "    pub send: u32,",
         "    pub dry: u32,",
         "    pub noise: bool,",
@@ -120,6 +136,7 @@ def rust(cases: list[dict]) -> str:
         out += [
             "    Golden {",
             f"        rvb_type: {c['type']},",
+            f"        color: {c['color']},",
             f"        send: {c['send']:#010x},",
             f"        dry: {c['dry']:#010x},",
             f"        noise: {str(c['kind'] == 'noise').lower()},",
@@ -144,7 +161,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--bin")
     a = p.parse_args(argv)
     binary = fb.find_binary(a.bin)
-    cases = [run_case(a.image, binary, t, amt, kind) for t, amt, kind in CASES]
+    cases = [run_case(a.image, binary, *case) for case in CASES]
     sys.stdout.write(rust(cases))
     return 0
 

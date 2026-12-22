@@ -45,6 +45,7 @@ impl Input {
 
 fn run<F: Fp>(g: &Golden) -> Vec<[u32; 8]> {
     let mut r = Reverb::<F>::new(g.rvb_type);
+    r.set_color(g.color);
     r.set_amount_words(f32::from_bits(g.send), f32::from_bits(g.dry), true);
     let mut input = Input {
         noise: g.noise,
@@ -72,7 +73,7 @@ fn e40_port_reproduces_the_oracle_word_for_word() {
     for g in &GOLDEN {
         let out = run::<E40>(g);
         let flat = || out.iter().flatten().copied();
-        let tag = format!("type {} noise {}", g.rvb_type, g.noise);
+        let tag = format!("type {} noise {} colour {}", g.rvb_type, g.noise, g.color);
         assert_eq!(
             flat().filter(|w| w & 0x7FFF_FFFF != 0).count(),
             g.nonzero,
@@ -107,8 +108,8 @@ fn f32_path_tracks_the_bit_exact_path() {
         }
         let snr = 10.0 * (sig / err.max(1e-300)).log10();
         println!(
-            "type {} noise {}: f32 vs ext40 SNR {snr:.1} dB, worst {worst:.2e}",
-            g.rvb_type, g.noise
+            "type {} noise {} colour {}: f32 vs ext40 SNR {snr:.1} dB, worst {worst:.2e}",
+            g.rvb_type, g.noise, g.color
         );
         assert!(snr > 60.0, "f32 path SNR {snr:.1} dB");
     }

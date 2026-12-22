@@ -50,17 +50,14 @@ impl Stage4Engine {
         } else {
             0.0
         };
-        // MST CLK of the PUMP (types 10, 11): the stored MST CLK flag switches the Master Clock
-        // on; the 7 bit rate selects the phase multiplier `N` the ARM writes to `c[-28]`, which
-        // is `N / 32` ducks per beat (`fx::sync_beats`, VERIFIED ARM run, EMPIRICAL on A:25). Only
-        // PUMP is loaded: the other Mod 1 types keep their engine models free running.
-        fx.mod1_sync_beats = (dec.mod1_enabled
-            && dec.mod1_clock_sync
-            && matches!(dec.mod1_type_raw, 10 | 11))
-        .then(|| {
+        // MST CLK: the stored flag switches the Master Clock on; the 7 bit rate selects the phase
+        // multiplier `N` the ARM writes, `N / 32` cycles per beat (`fx::sync_beats`, VERIFIED ARM
+        // run, EMPIRICAL on A:25). PUMP follows it; A-PAN and TREM only under `mod1_clock`.
+        let stored = (dec.mod1_enabled && dec.mod1_clock_sync).then(|| {
             let raw = (dec.mod1_rate.clamp(0.0, 1.0) * 127.0).round() as u32;
             crate::fx::pump_sync_beats(raw)
         });
+        fx.load_mod1_clock(dec.mod1_type_raw, stored);
         fx.mod2_type_raw = Some(dec.mod2_type_raw);
         fx.mod2_rate_raw = Some((dec.mod2_rate.clamp(0.0, 1.0) * 127.0).round() as u8);
         fx.mod2_type = dec.mod2_type();

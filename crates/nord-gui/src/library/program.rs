@@ -66,6 +66,21 @@ impl BackupLibraryState {
         self.loaded_slot.take()
     }
 
+    /// Records a bank picked by hand. Only the primary backup's entries: a merged bank's key
+    /// does not resolve after a restart.
+    pub(super) fn note_picked_bank(&mut self, slot: usize, entry: &str) {
+        if !self.origin.contains_key(entry) {
+            if let Some(picked) = self.picked_banks.get_mut(slot) {
+                *picked = Some(entry.to_string());
+            }
+        }
+    }
+
+    /// The entries of the banks picked by hand since the last call.
+    pub fn take_picked_banks(&mut self) -> [Option<String>; 5] {
+        std::mem::take(&mut self.picked_banks)
+    }
+
     /// Transmits Bank Select + Program Change for the program just loaded from a library slot
     /// (PC menu item, manual p.57), unless a received Program Change selected it.
     fn announce_program_change(&mut self, panel: &mut Stage4PanelState, audio: &AudioHandle) {
@@ -351,6 +366,18 @@ mod tests {
         )));
 
         let _ = std::fs::remove_file(&tmp_path);
+    }
+
+    #[test]
+    fn hand_picked_banks_are_taken_once() {
+        let mut lib = BackupLibraryState::new();
+        lib.note_picked_bank(1, "Pianos/b.npno");
+        lib.note_picked_bank(9, "out of range");
+        assert_eq!(
+            lib.take_picked_banks(),
+            [None, Some("Pianos/b.npno".into()), None, None, None]
+        );
+        assert_eq!(lib.take_picked_banks(), <[Option<String>; 5]>::default());
     }
 
     #[test]

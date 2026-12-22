@@ -42,6 +42,8 @@ pub struct Args {
     pub sy_stores: Vec<super::sy_trace::Window>,
     /// `--probe NODE:ADDR:COUNT`, repeatable (`dm_probe.rs`).
     pub probes: Vec<super::dm_probe::Probe>,
+    /// `--rwatch NODE:ADDR:LEN`, repeatable (`rwatch.rs`).
+    pub rwatches: Vec<super::rwatch::Watch>,
     /// `--master-clock`: feeds PNO core 1's Master Clock position to the ARM's SPI reads
     /// (`nord_lle::return_feed`), so a layer arpeggiator steps.
     pub master_clock: bool,
@@ -92,6 +94,7 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
         boot_budget: None,
         sy_stores: Vec::new(),
         probes: Vec::new(),
+        rwatches: Vec::new(),
         master_clock: false,
         synth_tap: false,
         arm_counts: Vec::new(),
@@ -149,6 +152,7 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
                 a.return_log = val()?.parse().map_err(|e| format!("--return-log: {e}"))?
             }
             "--probe" => a.probes.push(super::dm_probe::parse(&val()?)?),
+            "--rwatch" => a.rwatches.push(super::rwatch::parse(&val()?)?),
             "--input-mode" => {
                 let v = val()?;
                 a.input = InputMode::parse(&v)

@@ -5,6 +5,7 @@
 //! ASSUMED: the host range `-1.0..=1.0` and default `0.0` follow the engine's delta domain;
 //! hardware morph depth scaling is not yet verified against a Nord Stage 4 (see OPEN-QUESTIONS).
 
+use crate::program_hold::Gate;
 use nih_plug::prelude::*;
 use nord_core::engine::Stage4Engine;
 use nord_core::morph::MorphParameter;
@@ -54,9 +55,13 @@ impl MorphDeltaParams {
 
     /// Writes the three host depths into an engine morph parameter, leaving `base` untouched.
     pub fn apply_to(&self, target: &mut MorphParameter) {
-        target.delta_wheel = self.wheel.value();
-        target.delta_pedal = self.pedal.value();
-        target.delta_aftertouch = self.aftertouch.value();
+        self.apply_gated(target, Gate::OPEN);
+    }
+
+    pub(crate) fn apply_gated(&self, target: &mut MorphParameter, g: Gate) {
+        g.with(&self.wheel, |v| target.delta_wheel = v);
+        g.with(&self.pedal, |v| target.delta_pedal = v);
+        g.with(&self.aftertouch, |v| target.delta_aftertouch = v);
     }
 }
 
@@ -99,13 +104,18 @@ impl Default for MorphAssignParams {
 impl MorphAssignParams {
     /// Copies every morph depth into the engine (no allocation; safe on the audio thread).
     pub fn sync_to_engine(&self, engine: &mut Stage4Engine) {
+        self.sync_gated(engine, Gate::OPEN);
+    }
+
+    /// [`Self::sync_to_engine`] writing only what `g` lets the host drive.
+    pub(crate) fn sync_gated(&self, engine: &mut Stage4Engine, g: Gate) {
         for (p, t) in self
             .layer_level
             .targets
             .iter()
             .zip(engine.layer_levels.iter_mut())
         {
-            p.apply_to(t);
+            p.apply_gated(t, g);
         }
         for (p, t) in self
             .synth_cutoff
@@ -113,7 +123,7 @@ impl MorphAssignParams {
             .iter()
             .zip(engine.synth_cutoff_morph.iter_mut())
         {
-            p.apply_to(t);
+            p.apply_gated(t, g);
         }
     }
 }

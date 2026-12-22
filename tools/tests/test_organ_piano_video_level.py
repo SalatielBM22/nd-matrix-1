@@ -130,6 +130,35 @@ def test_measure_applies_the_variant_and_reports_the_delta():
     assert renderer.streams[0]["events"] == [{"midi": 61, "velocity": 60}]
 
 
+def test_post_gain_of_a_variant_moves_only_the_level():
+    rng = np.random.default_rng(0)
+    video = rng.normal(scale=0.1, size=(2 * m.SR, 2))
+    renderer = FakeRenderer(video)
+    window = {
+        "id": "w",
+        "section": "piano",
+        "preset": "x.ns4n",
+        "clip": [10.0, 12.0],
+        "measure": [10.0, 12.0],
+    }
+    stream = {"events": [{"midi": 60, "velocity": 50}], "pedal": []}
+    base = {"global": {}, "piano": {}}
+    plain = m.measure(renderer, window, {"label": "a"}, base, video, stream)
+    boosted = m.measure(renderer, window, {"label": "b", "gain_db": 6.0206}, base, video, stream)
+    assert boosted["delta_db"] == pytest.approx(plain["delta_db"] - 6.02, abs=0.01)
+    assert boosted["shape_db"] == pytest.approx(plain["shape_db"], abs=0.01)
+    assert boosted["crest_native_db"] == pytest.approx(plain["crest_native_db"], abs=0.01)
+
+
+def test_fx1_variants_carry_the_smp_bus_words():
+    spec = json.loads((DATA / "organ_piano_video_level.json").read_text(encoding="utf-8"))
+    fx1 = [v for v in spec["variants"]["piano"] if v["label"].startswith("chain-fx1")]
+    assert fx1
+    for v in fx1:
+        assert v["flags"] == ["--firmware-piano-chain"]
+        assert v["gain_db"] == pytest.approx(20 * np.log10(1.14 * 2.5), abs=0.001)
+
+
 def test_parser_requires_the_vendor_inputs():
     with pytest.raises(SystemExit):
         m.build_parser().parse_args([])

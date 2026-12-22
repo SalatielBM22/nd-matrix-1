@@ -53,6 +53,16 @@ MOD1 = {
     10: "PUMP0",
     11: "PUMP1",
 }
+#: Amp EQ settings `(bass, mid, treble, freq)`: knob counts -60..60 and the `kAmpMidFreq` index.
+EQ_SETTINGS = (
+    (48, 0, 0, 64),
+    (-48, 0, 0, 64),
+    (0, 48, 0, 64),
+    (0, -48, 0, 90),
+    (0, 0, 48, 64),
+    (0, 0, -48, 64),
+    (60, 60, 60, 40),
+)
 #: Parameter steps run on noise besides the default (rate, amount) = (64, 64) on every stimulus.
 STEPS = ((0, 64), (127, 64), (64, 0), (64, 127))
 
@@ -167,6 +177,17 @@ def install_words(args: argparse.Namespace, slot: int, ty: int, rate: int, amoun
     return words + live.install(pc, live.CHOR_I1)
 
 
+def eq_words(args: argparse.Namespace, frames: int, setting: int):
+    """Install words of the tone stack of `frames` frames per call, and the native arguments."""
+    bass, mid, treble, freq = EQ_SETTINGS[setting]
+    out = run([args.install, "eq", *map(str, (frames, bass, mid, treble, freq))]).splitlines()
+    pc = int(out[0].split()[1], 16)
+    words = [(int(a, 16), int(w, 16)) for a, w in (ln.split() for ln in out[1:])]
+    nat = ["eq", "--frames", str(frames), "--bass", str(bass), "--mid", str(mid)]
+    nat += ["--treble", str(treble), "--freq", str(freq)]
+    return words + live.install(pc, live.CHOR_I1), nat
+
+
 def one_case(args: argparse.Namespace, case: dict) -> dict:
     fam, slot, ty, rate, amount, stim = (
         case[k] for k in ("family", "slot", "ty", "rate", "amount", "stim")
@@ -183,6 +204,8 @@ def one_case(args: argparse.Namespace, case: dict) -> dict:
     elif fam.startswith("REVERB"):
         text = (live.REPO / "crates/nord-core/src/fx/fw_rvb_words.rs").read_text()
         words, nat = live.reverb0_words(text, rvb_type=ty), ["reverb0", "--ty", str(ty)]
+    elif fam.startswith("EQ"):
+        words, nat = eq_words(args, int(fam[2]), ty)
     elif fam.startswith("COMP"):
         kind, nat = comp_args(fam, amount)
         words = install_words(args, 3, kind, rate, amount)
@@ -218,6 +241,7 @@ def cases(only: list[str] | None) -> list[dict]:
     ]
     fams += [("COMP", 3, 0), ("COMPROW", 3, 1), ("REVERB0", 0, 0), ("REVERB1", 0, 1)]
     fams += [(f"RVBM-{t}", 0, t) for t in range(2, 12)]
+    fams += [(f"EQ{n}-S{k}", 4, k) for n in (2, 4) for k in range(len(EQ_SETTINGS))]
     out = []
     for fam, slot, ty in fams:
         if only and fam not in only:
@@ -235,7 +259,7 @@ def cases(only: list[str] | None) -> list[dict]:
                 for a in (32, 127)
                 for s in ("noise", "notes")
             ]
-        elif fam not in ("identity", "REVERB0", "REVERB1"):
+        elif fam not in ("identity", "REVERB0", "REVERB1") and not fam.startswith("EQ"):
             out += [
                 dict(family=fam, slot=slot, ty=ty, rate=r, amount=a, stim="noise") for r, a in STEPS
             ]

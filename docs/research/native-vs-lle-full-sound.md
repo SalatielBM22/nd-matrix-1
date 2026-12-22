@@ -180,7 +180,7 @@ uv run python tools/lle_controller_laws.py --work C --lle-dir DIR --backup BK.ns
 
 ## Follow-ups
 
-- Attribute the effect shares of section 4.4 (bean `ns4-ffx1`).
+- Effect shares of section 4.4: tested with the same input in both chains, [fx-same-input](fx-same-input.md). Most are the sources' doing.
 - Make the oracle's sample binding follow the layer octave, then measure the 39 programs (bean `ns4-fsm1`).
 - Attribute the 9 to 18 kHz difference of the firmware routing.
 - A piano oracle with a working release and a real post stage (bean `ns4-fsp1`).

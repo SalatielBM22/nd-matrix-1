@@ -36,7 +36,9 @@ The routine runs the sends (input and repeats) through `HP(a1)` then `LP(-a2)`, 
 | 2 High-pass | 87.5 .. 62.5 | 7500 |
 | 3 Band-pass | 87.5 .. 50 | 750 .. 1000 |
 
-"Bypass" still filters. Synth units hold the words for `F = 43,402.34 Hz`, piano and organ units for half that rate: the corners in Hz are the same. All 128 `kDlyFbkAmt` values of all four modes on a synth and a piano unit: **worst 2 ulp**. `kDlyMix` does not move the words.
+"Bypass" still filters. Synth units hold the words for `F = 43,402.34 Hz`, piano and organ units for half that rate: the corners in Hz are the same. All 128 `kDlyFbkAmt` values of all four modes on a synth, an organ and a piano unit: **worst 2 ulp**. `kDlyMix` does not move the words.
+
+Open observation (2026-12-22, same command): on the organ unit the send matrix does not change with `kDlyFbkPingPong` on (5 of 10 settings differ from the table above: it stays straight). Whether the organ delay has no ping-pong or the capture misses its write is not known; the engine applies ping-pong on every unit.
 
 ## 4. Compressor response
 

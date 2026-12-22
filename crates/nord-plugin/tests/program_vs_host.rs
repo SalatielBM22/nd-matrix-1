@@ -339,13 +339,14 @@ fn program_synth_sustain_bits_apply_on_load_and_survive_reset() {
     process(&mut plugin, &mut ctx);
     assert_eq!(plugin.engine.pedals.sustped[4..7], [false, true, false]);
 
-    // An explicit host edit to Pedals takes ownership over the program and survives reset.
+    // A host edit takes its own parameter only (the other layers stay the program's) and
+    // survives reset.
     set_param(&mut plugin, "ped_sustped_5", "Off");
     process(&mut plugin, &mut ctx);
-    assert_eq!(plugin.engine.pedals.sustped[4..7], [false, true, true]);
+    assert_eq!(plugin.engine.pedals.sustped[4..7], [false, true, false]);
     plugin.reset();
     process(&mut plugin, &mut ctx);
-    assert_eq!(plugin.engine.pedals.sustped[4..7], [false, true, true]);
+    assert_eq!(plugin.engine.pedals.sustped[4..7], [false, true, false]);
 }
 
 #[test]

@@ -3,7 +3,8 @@
 //! Spec: `docs/ARCHITECTURE.md`, `docs/specs/effects-and-routing.md`, `docs/specs/morph-and-zones.md`
 
 use crate::fx::{
-    AmpCabinet, DelayFilterMode, FxMorphSet, LayerFxChain, MasterBus, MasterClock, ReverbColor,
+    AmpCabinet, DelayFilterMode, DelayUnit, FxMorphSet, LayerFxChain, MasterBus, MasterClock,
+    ReverbColor,
 };
 use crate::midi::{cc, MidiEvent};
 use crate::morph::{
@@ -273,6 +274,12 @@ fn boxed_fx_chains(fs: f32) -> Box<[LayerFxChain]> {
             chain.mod1_unit_frames = if i >= 4 { 4 } else { 2 };
             // Chains 0 and 1 are the organ layers.
             chain.organ_unit = i < 2;
+            // chains follow `LayerId`: two organ, two piano, three synth
+            chain.delay_unit = match i {
+                0 | 1 => DelayUnit::Organ,
+                2 | 3 => DelayUnit::Piano,
+                _ => DelayUnit::Synth,
+            };
             chain
         })
         .collect()

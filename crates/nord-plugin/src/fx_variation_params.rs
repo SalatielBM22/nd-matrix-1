@@ -4,6 +4,7 @@
 //! Organ B, Piano A, Piano B, Synth A, B, C). Defaults equal `LayerFxChain::new` (free Mod 1 rate,
 //! no reverb variation), so an untouched host leaves sounds unchanged.
 
+use crate::program_hold::Gate;
 use nih_plug::prelude::*;
 use nord_core::engine::Stage4Engine;
 
@@ -49,9 +50,14 @@ impl Default for LayerFxVariationBank {
 impl LayerFxVariationBank {
     /// Copies every layer's values into the engine (no allocation; audio-thread safe).
     pub fn sync_to_engine(&self, engine: &mut Stage4Engine) {
+        self.sync_gated(engine, Gate::OPEN);
+    }
+
+    /// [`Self::sync_to_engine`] writing only what `g` lets the host drive.
+    pub(crate) fn sync_gated(&self, engine: &mut Stage4Engine, g: Gate) {
         for (p, fx) in self.layers.iter().zip(engine.fx_chains.iter_mut()) {
-            fx.mod1_sync_beats = p.mod1_beats.value().beats();
-            fx.reverb_variation = p.reverb_variation.value();
+            g.with(&p.mod1_beats, |v| fx.mod1_sync_beats = v.beats());
+            g.with(&p.reverb_variation, |v| fx.reverb_variation = v);
         }
     }
 }

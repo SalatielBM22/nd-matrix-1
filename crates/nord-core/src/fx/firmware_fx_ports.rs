@@ -51,6 +51,8 @@ impl FirmwareFx {
         self.lp24 |= other.lp24;
         self.compressor_row |= other.compressor_row;
         self.mod1_unit_calls |= other.mod1_unit_calls;
+        self.eq_unit_calls |= other.eq_unit_calls;
+        self.eq_word_laws |= other.eq_word_laws;
         self.compressor_first |= other.compressor_first;
         self.mod_fx_laws |= other.mod_fx_laws;
         self.pump_clock_law |= other.pump_clock_law;
@@ -58,11 +60,14 @@ impl FirmwareFx {
         self.chorus_ext40 |= other.chorus_ext40;
         self.delay_fb_filter |= other.delay_fb_filter;
         self.delay_line |= other.delay_line;
+        self.delay_analog_fw |= other.delay_analog_fw;
         self.delay_ping_pong |= other.delay_ping_pong;
         self.delay_swing |= other.delay_swing;
         self.to_rotary_no_drive |= other.to_rotary_no_drive;
         self.clean_drive |= other.clean_drive;
+        self.spring_color |= other.spring_color;
         self.eq_comp_rate |= other.eq_comp_rate;
+        self.mod1_clock |= other.mod1_clock;
         self.mod1_rate_morph |= other.mod1_rate_morph;
         for n in PORT_NAMES {
             if other.port(n) {
