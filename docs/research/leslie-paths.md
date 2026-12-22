@@ -57,6 +57,8 @@ Not done: the stage never executes in a linked chain, so there is nothing new to
 
 ## 7. Follow-ups
 
+> **Superseded (2026-12-22):** the items 1 to 4 below hunted what installs `0x1256AD`. D312 found it: the stage pump installs it once the pools hold the slot counts of the DSP boot images ([lle-boot-slot-counts](lle-boot-slot-counts.md)). Not re-run here. Item 5 (a second hardware clip) stays open.
+
 1. H2: run the part command consumer (list `[part + 0xC8]`, handler `0xC010E774`) with the read-back answered by the oracle; watch row 6 and the heads in the live link.
 2. H3: send the organ on/off and the rotor speed switch as UART / MIDI events in the live link (`arm_keydown.Uart2`) and read PNO core 1 for the first execution of `0x1256AD`.
 3. H4: extract the SY1SY2 and SMP images (a loader for their section format) and scan for the Leslie word reads.

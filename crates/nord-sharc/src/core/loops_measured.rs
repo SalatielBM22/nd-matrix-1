@@ -8,6 +8,8 @@
 //! the same for conditions that already hold at loop entry with six stores after the loop. The
 //! tests run the same machine code on a `Core`.
 use super::probe_fixture::{measured, Fixture};
+use super::uop::config::UopConfig;
+use super::uop::verify::compare::exact_diff;
 use super::Core;
 
 const FIXTURE: &str = include_str!("../../../../docs/research/sharc-seq/loops_fixture.txt");
@@ -80,60 +82,154 @@ fn model_runs_nested_counter_loops_like_the_simulator() {
     ));
 }
 
-const BRANCH_CASES: &str = include_str!("../../../../docs/research/sharc-seq/branch_cases.txt");
-
-/// `(n, q)` of case `i` of `branch_cases.txt` (`kind cond n p k q d`): body length and the index of
-/// the jump to the next instruction.
-fn branch_case(i: usize) -> (usize, usize) {
-    let f: Vec<&str> = BRANCH_CASES
-        .lines()
-        .nth(i)
-        .expect("case")
-        .split(' ')
-        .collect();
-    (f[2].parse().unwrap(), f[5].parse().unwrap())
-}
-
-fn branch_differences() -> Vec<(usize, String)> {
-    differing(
+/// `branch` probe: a `JUMP` to the next instruction inside the loop body (index `q <= n - 2`, 2 to
+/// 6 instruction bodies, `eq/ne/lt/le`), two stores after the loop. All 440 cases match, those with
+/// the jump first or second to last in the body included (`arith_jump.rs`).
+#[test]
+fn model_runs_jumps_inside_the_loop_body_like_the_simulator() {
+    assert_no_difference(&check(
         include_str!("../../../../docs/research/sharc-seq/branch_fixture.txt"),
         include_str!("../../../../docs/research/sharc-seq/branch_measured.txt"),
         2,
-    )
+    ));
 }
 
-/// Cases where the jump is neither first nor one of the last two body instructions.
-fn plain_branch_case(i: usize) -> bool {
-    let (n, q) = branch_case(i);
-    q != 0 && n - q >= 3
+/// A core ready to run the `branch` probe, as [`Fixture::run`] sets it up.
+fn branch_core(f: &Fixture) -> Core {
+    let mut c = Core::new(&[]);
+    f.load(&mut c).expect("fixture loads");
+    for i in 0..f.words as u32 {
+        c.dm_write(f.out + i, f.fill).expect("output is writable");
+    }
+    c.pc = f.entry;
+    c.r[4] = f.out;
+    c
 }
 
-/// `branch` probe: a `JUMP` to the next instruction inside the loop body (index `q`, 2 to 6
-/// instruction bodies, `eq/ne/lt/le`), two stores after the loop. The assembler warns (ea2019,
-/// "branches except immediate calls should not appear in a two instruction ...") when the jump is
-/// one of the last two body instructions; those cases and `q = 0` are the known differences below.
-/// Every case with `1 <= q <= n - 3` matches the simulator.
+/// The other execution engines run the `branch` probe to the same state as the interpreter: the
+/// uop engine (Tier 1, and Tier 2 with `uop-native`) and the block JIT (`jit`). All of them hand
+/// arithmetic loops to the interpreter's `finish_step`.
 #[test]
-fn model_runs_jumps_inside_the_loop_body_like_the_simulator() {
-    let bad: Vec<String> = branch_differences()
+fn the_other_engines_run_the_branch_probe_like_the_interpreter() {
+    let f = Fixture::parse(include_str!(
+        "../../../../docs/research/sharc-seq/branch_fixture.txt"
+    ));
+    let mut want = branch_core(&f);
+    while want.pc != f.exit {
+        want.step().expect("the interpreter runs the probe");
+    }
+    let steps = want.steps;
+    let ranges = [(f.entry, f.exit)];
+
+    let mut tier1 = branch_core(&f);
+    tier1
+        .enable_uop(UopConfig::default(), &ranges)
+        .expect("uop engine arms");
+    assert_eq!(tier1.run_uop(steps), None);
+    assert_eq!(exact_diff(&want, &tier1), None, "uop tier 1");
+    assert!(tier1.uop_stats().steps_uop > 0, "blocks ran");
+
+    #[cfg(feature = "uop-native")]
+    {
+        let mut native = branch_core(&f);
+        let cfg = UopConfig {
+            native: true,
+            ..UopConfig::default()
+        };
+        native
+            .enable_uop_native(cfg, &ranges)
+            .expect("native tier arms");
+        assert_eq!(native.run_uop(steps), None);
+        assert_eq!(exact_diff(&want, &native), None, "uop native tier");
+    }
+
+    #[cfg(feature = "jit")]
+    {
+        let mut jit = branch_core(&f);
+        assert_eq!(jit.run_jit(steps), None);
+        assert_eq!((jit.pc, jit.steps), (want.pc, want.steps), "jit");
+        for i in 0..f.words as u32 {
+            assert_eq!(
+                jit.dm_read(f.out + i),
+                want.dm_read(f.out + i),
+                "jit word {i}"
+            );
+        }
+    }
+}
+
+const TRACE_CASES: &str = include_str!("../../../../docs/research/sharc-seq/trace_cases.txt");
+const TRACE_MEASURED: &str = include_str!("../../../../docs/research/sharc-seq/trace_measured.txt");
+
+/// The loop of one `trace` case (`gen_loops_probe.py`, `cases_trace`) hand-assembled, because no
+/// fixture of the probe's machine code is committed: `do (pc, ..) until cond`, a body in which
+/// index `n - 1` is `r0 = r0 - 1`, index `q` a jump to the next instruction and every other index
+/// `j` is `i<j> = modify(i<j>, 1)`, then `i6 = modify(i6, 1)` and `i7 = modify(i7, 1)` after the loop
+/// in place of the probe's two stores of `r0`. Returns the eight words the probe stored.
+fn run_trace_case(cond: u16, n: usize, q: Option<usize>, k: u32) -> Vec<u32> {
+    const BASE: u32 = 0x12_0000;
+    let modify = |j: u16| [0x1600 | j, 0, 1];
+    let at = |index: usize| BASE + 3 + 3 * index as u32;
+    let mut program = vec![0x0E00 | cond << 1, 0, 3 * n as u16];
+    for j in 0..n {
+        if Some(j) == q {
+            let target = at(j + 1);
+            program.extend([0x063E, (target >> 16) as u16, target as u16]);
+        } else if j == n - 1 {
+            program.extend([0x013E, 0x0002, 0xA000]);
+        } else {
+            program.extend(modify(j as u16));
+        }
+    }
+    program.extend(modify(6));
+    program.extend(modify(7));
+    let mut c = super::support::core_with(&program);
+    c.r[0] = k;
+    let exit = BASE + program.len() as u32;
+    for _ in 0..200 {
+        if c.pc == exit {
+            break;
+        }
+        c.step().expect("the trace program runs");
+    }
+    assert_eq!(c.pc, exit, "the loop ended");
+    assert_eq!(
+        c.i[7], 1,
+        "the second instruction after the loop always runs"
+    );
+    // the probe's first store of r0 does not execute when the instruction after the loop is skipped
+    let first = if c.i[6] == 1 { c.r[0] } else { 0 };
+    [first, c.r[0]]
         .into_iter()
-        .filter(|&(i, _)| i == usize::MAX || plain_branch_case(i))
-        .map(|(_, m)| m)
-        .collect();
-    assert_no_difference(&bad);
+        .chain(c.i[..6].to_vec())
+        .collect()
 }
 
-/// KNOWN DIFFERENCE (open): in 126 of 440 cases the model differs, all with the jump as the first
-/// body instruction (`q = 0`) or in the last two (assembler-restricted): the simulator then does not
-/// execute the instruction after the loop, and for `q = 0` with a condition true at entry it does
-/// not execute the body instruction the jump lands on. Pinned by count so a model change shows up.
+/// `trace` probe: which body instructions of a loop with a jump run (60 cases, `ne/lt/eq`).
 #[test]
-fn model_differs_from_the_simulator_for_a_jump_first_or_last_in_the_loop_body() {
-    let bad = branch_differences();
-    assert!(bad
-        .iter()
-        .all(|&(i, _)| i == usize::MAX || !plain_branch_case(i)));
-    assert_eq!(bad.len(), 126);
+fn model_runs_the_same_body_instructions_as_the_trace_probe() {
+    let want = measured(TRACE_MEASURED);
+    let mut bad = Vec::new();
+    for (i, line) in TRACE_CASES.lines().enumerate() {
+        let f: Vec<&str> = line.split(' ').collect();
+        let cond = match f[1] {
+            "eq" => 0,
+            "lt" => 1,
+            "ne" => 16,
+            other => panic!("unexpected condition {other}"),
+        };
+        let n: usize = f[2].parse().unwrap();
+        let q: Option<usize> = f[5].parse().ok();
+        let got = run_trace_case(cond, n, q, f[4].parse().unwrap());
+        if got != want[8 * i..8 * i + 8] {
+            bad.push(format!(
+                "{line}: got {got:x?} want {:x?}",
+                &want[8 * i..8 * i + 8]
+            ));
+        }
+    }
+    assert_eq!(TRACE_CASES.lines().count(), 60);
+    assert_no_difference(&bad);
 }
 
 /// `simd` probe: loops run with `PEYEN` set and PEy's counter `S0` offset from PEx's by -3, 0 or 3
