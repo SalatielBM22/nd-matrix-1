@@ -65,6 +65,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 | [D369](#d369-the-synth-layer-gap-between-the-lle-lane-and-the-native-render-is-consistent-with-the-lle-only-fx1-stage-no-native-gain-and-no-flag-is-added) | 2026-12-21 | The ~16.4 dB lane gap of the 159-program census is consistent with the LLE-only FX1 stage (0.1513) that the native render does not have: residuals +0.3 (no law), +1.2 (x level) and -2.2 dB (x level^2, the like-for-like row, about 2 SE of 1.0 dB), not proven; no native gain or flag; `level_chain.rs` pins the stage constants in tests | accepted (renumber on merge) |
 | [D475](#d475-the-fx1-gains-are-two-per-bus-words-the-arm-writes-the-0811-factor-is-retagged-verified-fx1-does-not-explain-the-organ-and-piano-spread) | 2026-12-21 | FX1 multiplies synth buses by 0.25 x 3.25 (-1.80 dB, the former 0.811 factor) and SMP buses by 1.14 x 2.5 (+9.10 dB, both SMP pairs alike); the fader is applied once; the organ-piano spread is not explained (FX1 widens it); no native default or flag | accepted (renumber on merge) |
 | [D374](#d374-native-vox-chain-agrees-with-the-lle-lane-on-two-programs-at-a-settled-swell-the-census-runs-12000-ticks) | 2026-12-21 | Native Vox `chain` minus LLE lane is -0.02 / +0.04 dB on two programs at 12,000 ticks; the 9,000 tick census was 1.1 to 1.8 dB low | accepted (renumber on merge) |
+| [D506](#d506-opt-in-vox-vibrato-depth-from-the-programs-vox-vibrato-type) | 2026-12-22 | Programs store a Vox vibrato type; opt-in `--vox-vibrato-program on` uses it for the Vox depth, default unchanged |
 | [D504](#d504-the-vibrato-bank-tags-follow-the-arm-pitch-anchor-gain-conversion-and-enable-link-are-verified) | 2026-12-22 | Vibrato bank: wheel 0, A4 (0.35 cent), gain conversion and enable link VERIFIED; B3 scanner stays ASSUMED | accepted (renumber on merge) |
 | [D503](#d503-click-level-high-is-a-weight-curve-in-the-firmware-the-default-6-db-burst-stays-assumed) | 2026-12-22 | Click Level High is a per-wheel weight curve, not +6 dB; default render keeps the burst | accepted (renumber on merge) |
 | [D500](#d500-opt-in-firmware-wheel-law-for-the-b3-tonewheel-leakage-and-click-level) | 2026-12-22 | Opt-in `--b3-wheel-law`: firmware tonewheel leakage matrix and High curve, read from the user's OS file | accepted (renumber on merge) |
@@ -4325,6 +4326,16 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Alternatives:** Move A4 to the firmware's -0.35 cent (rejected: below the tune-table step and changes the default).
 - **Impact:** Doc comments and two tests. Default render unchanged.
 - **Update 2026-12-22:** Fine Tune is `VERIFIED` (value = cents, `tools/arm_fine_tune.py`). The earlier "0.5 cent per unit" reading took the divide by 50 for a divide by 100.
+
+### D506. Opt-in Vox vibrato depth from the program's Vox vibrato type
+
+- **Status:** accepted (renumber on merge).
+- **Decided by:** research task.
+- **Context:** The decoder read only the B3 vibrato type, so a Vox layer took its depth from it. The firmware recall holds a separate Vox type ([organ-vibrato-types](research/organ-vibrato-types.md)).
+- **Decision:** Read organ bits 133 (Vox) and 135 (Farfisa). `--vox-vibrato-program on` sets a Vox layer's mode to V1..V3 from the Vox type. Farfisa stays decode only.
+- **Why:** It is an audible change for user programs, so it is opt-in.
+- **Alternatives:** Change the default now (rejected: opt-in rule of the task). Add the field to the decoded struct (rejected: the stored payload already round-trips it).
+- **Impact:** Default render unchanged. No factory program has a Vox layer with vibrato on.
 
 ### D481. Switching the FX rate match parks the converters instead of rebuilding them
 

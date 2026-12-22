@@ -83,7 +83,7 @@ impl OrganModel {
     /// (the B3 Bass model is [`OrganLayer::b3_bass_mode`](super::OrganLayer) on `B3` here).
     ///
     /// VERIFIED: the model to routine map (string pool `0xC02C75F4`, chain step `0xC022F060`,
-    /// `docs/research/organ-model-paths.md`). ASSUMED: the value order matches the UI order.
+    /// `docs/research/organ-model-paths.md`): that pool holds the displayed names in value order.
     pub const fn firmware_value(self) -> u8 {
         match self {
             Self::B3 => 0,
