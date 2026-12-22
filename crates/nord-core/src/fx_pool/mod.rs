@@ -116,10 +116,17 @@ unsafe fn run_one<T>(job: *mut (), index: usize) {
 /// Environment variable that turns the workers on, in the standalone app and in the plugin.
 pub const ENV: &str = "NS4_FX_WORKERS";
 
-/// Workers for the value of [`ENV`]: `auto`, or a number capped by [`workers_for`]. Anything
-/// else, and unset, is none.
-pub fn workers_from_setting(value: Option<&str>, cores: usize) -> usize {
+/// Whether an unset [`ENV`] means `auto`: only where a worker can take the audio thread's
+/// priority (Windows: raised like the callback; Linux: `sched.rs`). Not on macOS.
+/// EMPIRICAL: Linux, 4 vCPU, `ns4 bench --fx-workers` (`docs/research/fx-worker-pool.md`
+/// section 5). ASSUMED for Windows, which is not measured; a `bench` run there would confirm it.
+pub const ON_BY_DEFAULT: bool = cfg!(any(target_os = "windows", target_os = "linux"));
+
+/// Workers for the value of [`ENV`]: `auto`, or a number capped by [`workers_for`]. Unset is
+/// `auto` when `on_by_default` and none otherwise; anything else is none.
+pub fn workers_from_setting(value: Option<&str>, cores: usize, on_by_default: bool) -> usize {
     match value.map(str::trim) {
+        None if on_by_default => workers_for(cores),
         Some("auto") => workers_for(cores),
         Some(n) => n.parse().unwrap_or(0).min(workers_for(cores)),
         None => 0,
@@ -190,12 +197,13 @@ impl FxPool {
         (!pool.workers.is_empty()).then_some(pool)
     }
 
-    /// The shared pool that [`ENV`] asks for, `None` (one core) when it is unset. Off the audio
-    /// thread only, like [`Self::shared`].
+    /// The shared pool that [`ENV`] asks for ([`ON_BY_DEFAULT`] when unset), `None` for one core.
+    /// Off the audio thread only, like [`Self::shared`].
     pub fn from_env(on_start: fn()) -> Option<Arc<Self>> {
         let cores = thread::available_parallelism().map_or(1, |n| n.get());
         let value = std::env::var(ENV).ok();
-        Self::shared(workers_from_setting(value.as_deref(), cores), on_start)
+        let workers = workers_from_setting(value.as_deref(), cores, ON_BY_DEFAULT);
+        Self::shared(workers, on_start)
     }
 
     /// The pool of this process, shared by every engine (several plugin instances in one host use
@@ -395,13 +403,25 @@ mod tests {
     }
 
     #[test]
-    fn the_setting_is_off_unless_asked_for() {
-        assert_eq!(workers_from_setting(None, 8), 0);
-        assert_eq!(workers_from_setting(Some("off"), 8), 0);
-        assert_eq!(workers_from_setting(Some("0"), 8), 0);
-        assert_eq!(workers_from_setting(Some("2"), 8), 2);
-        assert_eq!(workers_from_setting(Some("9"), 8), MAX_WORKERS);
-        assert_eq!(workers_from_setting(Some(" auto "), 2), 1);
-        assert_eq!(workers_from_setting(Some("auto"), 1), 0);
+    fn the_setting_picks_the_workers() {
+        let set = |v, cores| workers_from_setting(Some(v), cores, true);
+        assert_eq!(set("off", 8), 0);
+        assert_eq!(set("0", 8), 0);
+        assert_eq!(set("", 8), 0);
+        assert_eq!(set("2", 8), 2);
+        assert_eq!(set("9", 8), MAX_WORKERS);
+        assert_eq!(set(" auto ", 2), 1);
+        assert_eq!(workers_from_setting(Some("auto"), 1, false), 0);
+    }
+
+    #[test]
+    fn an_unset_value_follows_the_platform_default() {
+        assert_eq!(workers_from_setting(None, 8, true), MAX_WORKERS);
+        assert_eq!(workers_from_setting(None, 1, true), 0);
+        assert_eq!(workers_from_setting(None, 8, false), 0);
+        assert_eq!(
+            ON_BY_DEFAULT,
+            cfg!(any(target_os = "windows", target_os = "linux"))
+        );
     }
 }

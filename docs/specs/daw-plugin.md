@@ -28,7 +28,7 @@
 - Host parameter ids are unchanged (`param-ids.snapshot` is untouched). Allocation free: no `Vec`, no lock; test `two_bus_process_never_touches_the_heap` (counting allocator, 88 keys, everything routed to 3-4) plus the unit tests in `audio_out.rs`.
 - Port names contain no manufacturer name. Not verified in any DAW: see [HOST_COMPATIBILITY](../HOST_COMPATIBILITY.md) 7.8.
 
-`process()` renders through `Stage4Engine::render_frames`. `NS4_FX_WORKERS` (off by default) adds one worker pool per host process ([fx-worker-pool](fx-worker-pool.md), "Plugin hosts").
+`process()` renders through `Stage4Engine::render_frames`. One worker pool per host process runs the FX racks (`NS4_FX_WORKERS`; on by default on Windows and Linux) ([fx-worker-pool](fx-worker-pool.md), "Plugin hosts").
 
 ## Host parameters
 

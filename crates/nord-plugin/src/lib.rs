@@ -113,8 +113,8 @@ pub struct NdMatrix1Plugin {
     engine_dirty: bool,
     /// Set by `initialize`: from then on `reset()` may be on the audio thread.
     activated: bool,
-    /// Workers for the FX racks, shared by every instance in the host process; `None` unless
-    /// `NS4_FX_WORKERS` asks for them. Held here so no engine drop on the audio thread can be
+    /// Workers for the FX racks, shared by every instance in the host process; `None` on one
+    /// core, on macOS unless `NS4_FX_WORKERS` asks, or when it turns them off. Held here so no engine drop on the audio thread can be
     /// the one that joins the threads.
     fx_pool: Option<Arc<FxPool>>,
 }

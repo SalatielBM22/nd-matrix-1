@@ -190,7 +190,7 @@ fn refresh_audio_output(
     let build = |frames: Option<u32>| -> Result<cpal::Stream, String> {
         let mut engine = standalone_engine(sample_rate);
         engine.attach_telemetry(Arc::clone(telemetry));
-        // Opt-in (`NS4_FX_WORKERS`): workers for the FX racks, raised like the callback thread.
+        // Workers for the FX racks (`NS4_FX_WORKERS`), raised like the callback thread.
         engine.set_fx_pool(FxPool::from_env(if boost {
             || {
                 boost_current_thread();
