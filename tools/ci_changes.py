@@ -3,7 +3,7 @@
 
 Usage: python tools/ci_changes.py BASE HEAD   (writes `key=value` lines for $GITHUB_OUTPUT)
 
-Decision D272 in docs/DECISIONS.md; measurements in docs/research/ci-speed.md.
+Decision D272 in docs/decisions/; measurements in docs/research/ci-speed.md.
 
 Outputs:
 

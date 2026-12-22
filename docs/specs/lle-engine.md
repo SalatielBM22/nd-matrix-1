@@ -275,6 +275,7 @@ Opt-in `lle_engine_run` options, off by default, see [lle-synth-voice-path](../r
 | `--dump-msgs DIR` | also writes `unrouted-CHIP-coreK.msgs` for each `(chip, core)` without a node (D343, `Router::keep_unrouted`) | tooling |
 | `--irq-tick-step N` | sets `Machine::irq_tick_step` (default 0, tick word frozen in injected IRQs); 1 lets a library note-on handler return (D425) | opt-in model fix, ASSUMED step |
 | `--trace-sy-store ADDR:LEN` | core store watch on the SY node (cap 1<<20 writes, one window per run); reports writes by core pc plus before/after peek (D426) | tooling |
+| `--sy-service-feed` | keeps feeding the SY ring while its interrupt waits in the flash service loop, skips the pending checksum job and prints how many; diagnostic only, default off (D1085) | opt-in, ASSUMED stand-ins ([sy-pitch-entry-feed](../research/sy-pitch-entry-feed.md)) |
 | `--boot-gpio-ready` | installs `Hook::GpioReady` at the layout's GPIO poll pc during boot, so the library scan runs | tooling |
 | `--boot-budget N` | ARM boot instruction budget (default 1.5 G; the library boot needs about 6.12 G) via `Arm0::boot_with_budget` | tooling |
 

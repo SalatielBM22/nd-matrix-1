@@ -1,7 +1,7 @@
 # Research: 1:1 Low-Level Emulation Feasibility Checks
 
 - **Checked date:** 2026-11-10
-- **Goal:** decide whether a 1:1 (firmware-running) emulation track is feasible. See [D2](../DECISIONS.md).
+- **Goal:** decide whether a 1:1 (firmware-running) emulation track is feasible. See [D2](../decisions/D002-high-level-dsp-emulation-over-low-level-sharc-instruction.md).
 - **Sources (local):** `Update Nord Stage 4 OS v1.66.exe` (`Res 101`), `Nord Stage 4 Factory Restore RevK v1.66.ns4b`, web searches.
 
 | Blocker | Result | Status |
@@ -61,7 +61,7 @@ Method: signature scan, zlib trial decode at every header hit, entropy map in 64
 
 **What a Track B would still need**, in order: (1) ~~map the loader addresses of the decoded block stream to the SHARC address space~~ (done for internal SRAM, [dsp-image-hunt.md](dsp-image-hunt.md) 5.18; the external SDRAM window and entry semantics remain); (2) a ADSP-214xx core model (VISA, SIMD, DAGs, circular buffers) written from the Programming Reference, plus DAI/SPORT/DMA stubs; (3) the driver method and the ARM-to-DSP message protocol, to feed parameters the way the OS does; (4) the sample and piano data, which the update does not contain. Items 1 and 3 are bounded reverse-engineering; item 2 is the large cost.
 
-**Recommendation.** Keep the high-level Rust engine as the shipping path ([D2](../DECISIONS.md)). Use the DSP images as a *reference oracle* and a source of verified constants: coefficient tables, reverb and delay line lengths, DAG strides, algorithm structure. Reading the FX image for the reverb and the effect racks is the highest-value next step because it feeds Track A directly. Treat a full SHARC emulator as optional research.
+**Recommendation.** Keep the high-level Rust engine as the shipping path ([D2](../decisions/D002-high-level-dsp-emulation-over-low-level-sharc-instruction.md)). Use the DSP images as a *reference oracle* and a source of verified constants: coefficient tables, reverb and delay line lengths, DAG strides, algorithm structure. Reading the FX image for the reverb and the effect racks is the highest-value next step because it feeds Track A directly. Treat a full SHARC emulator as optional research.
 
 ## 6. Deeper analysis of the firmware containers
 
@@ -114,7 +114,7 @@ By comparing the compressed `CODE` stream against the known ARM926EJ-S startup c
 
 ## 5. Track B Action Plan (Firmware & `CNSP` Sample Codec Reverse Engineering)
 
-Per [D12](../DECISIONS.md#d12-pursue-track-b-reverse-engineering-for-cnsp-sample-codec-and-firmware-decompression), Track B is now an active research & reverse-engineering roadmap:
+Per [D12](../decisions/D012-pursue-track-b-reverse-engineering-for-cnsp-sample-codec-and.md), Track B is now an active research & reverse-engineering roadmap:
 
 1. **Step 1 — Complete Clavia Custom LZ Decompressor (`CODE` Segment):**
    - Resolve the exact control-byte / literal-run state machine connecting the `00 1b` initial literal block and the 16-bit `(distance << 3) | (length - 2)` match tokens in Image 1 (`0xC42C`, 411 KB -> 798 KB) and Image 0 (`0xFF54`, 3.51 MB -> 5.49 MB).

@@ -6,7 +6,7 @@ Specifies the 2-layer (`Organ A`, `Organ B`) physical modeling Organ Engine and 
 
 Implemented in [`crates/nord-core/src/organ/`](../../crates/nord-core/src/organ/):
 
-The lookup tables that depend on no setting (B3 wheel tables, tonewheel x table, Vox step table) are built once per process by the first constructor and shared read-only by every layer and engine ([D477](../DECISIONS.md#d477-organ-lookup-tables-are-built-once-per-process-and-shared)).
+The lookup tables that depend on no setting (B3 wheel tables, tonewheel x table, Vox step table) are built once per process by the first constructor and shared read-only by every layer and engine ([D477](../decisions/D477-organ-lookup-tables-are-built-once-per-process-and-shared.md)).
 
 | Module | Content |
 |---|---|
@@ -128,7 +128,7 @@ The ARM routine `0xC022D9F0(this, level)` programs the 184 increments from a tab
 | Vibrato level 1 | detuned table `@0x443EA8`: `DETUNE_CENTS[j]` (mean +0.11, rms 1.41, range -2.49..+2.46 cent; copies of a wheel differ 1.90 cent rms); gains `0x600000, 0x600000, 0x300000, 0x300000` (flag 0); flag-1 variants in the research doc | VERIFIED |
 | Reading of the detune | vibrato / chorus switch: the organ apply passes the vibrato-enable byte as the level ([organ-bleed-click](../research/organ-bleed-click.md) s5); manual p.21. Replaces the earlier constant `-0.945 / +0.945` cent pair (`COPY_SPREAD_CENTS`, removed) | VERIFIED |
 | Pitch anchor | wheel 0 = MIDI 24 (C1), A4 = 440 Hz; the organ is equal tempered, not Hammond gear-ratio tuned (the gear table above applies to `Legacy` only). The ARM ladder is -0.35 cent from it (D504) | VERIFIED |
-| Fine Tune | `OrganLayer::fine_tune_cents`, multiplies every frequency by `2^(cents/1200)`; clamped to the firmware tune table range -400..+381 cent (the Fine Tune handler writes the bank rate `DM 0xC27C5`) | range VERIFIED, mapping ASSUMED |
+| Fine Tune | `OrganLayer::fine_tune_cents`, multiplies every frequency by `2^(cents/1200)`; clamped to the firmware tune table range -400..+381 cent (the Fine Tune handler writes the bank rate `DM 0xC27C5`; menu -50..50 is cents, `trunc(v * 64 / 50)` table steps of 0.78125 cent) | range and mapping VERIFIED (D504 update) |
 | Copy mix | `OrganLayer::detuned_copies` selects the table. The mix stage applies the lane matrix `out_x = g5 tx + g8 ty`, `out_y = g6 ty + g7 tx` (`vibrato_bank::lane_matrix`, [3.1.3](#313-mix-stage-of-the-bank-oracle-chain)); the mono bus uses its mean: exact `[1, 0]`, detuned `[0.5625, 0.5625]` (+1.02 dB against exact for equal copies). `ToneBank::advance_lanes` gives both lanes (not routed to the stereo path) | matrix VERIFIED, mono mean is a modelling choice, int-to-float `raw / 2^23` VERIFIED |
 
 Tests: `vibrato_bank::tests` (12-TET step 100 cent, A4 anchor, Fine Tune, table statistics and spot values from the CSV rows, weights, lane matrix, smoother), `firmware_bank::tests::detuned_copies_follow_the_cent_table`, `tonewheel::tests::fine_tune_retunes_the_firmware_bank`.
@@ -252,7 +252,9 @@ output   T = sum_k w_k Y_k;  3 sections (DC blocker, two low-passes);  y = out_3
 | Sine bank (36 sines, 12 buckets, rows 84..95, `vox_sines.rs`) | `ph_j += B (1 + mod) L_j`, `B = 0x7572967D`, `L_j = 0x1AE89F99 2^(j/12)` (folded 0.75 for j 24..31, 0.63 for 32..35), gains `1 / 0.1718 / 0.1660 / 0.0841` per octave group, polynomial sine `u g p(u^2)`, bucket `j`, `j - 12`, `j - 24`, `j - 32`; weighted by the key rows 84..95. Golden max 1e-3 (`vox_golden.rs` `B_PLAIN`); chord with key 90: waveform SNR 39.9 dB against the oracle. At the image base the sines run at 4.2 to 19.5 kHz and are attenuated 50 dB or more by the output sections (not pitch carriers) | VERIFIED (golden, run) |
 | Absolute pitch | oscillator 0 is 32.7032 Hz at `F` = 43,402.34 Hz (C1 + 0.0001 cent, the word is `round(C1 / F * 2^33)`); the "9.9 cent flat of the Pipe bank" of `pno-full-pass` s4 came from reading the Pipe bank at unity tune (it is on C1 at the ARM's Fine Tune word, [dsp-frame-rate](../research/dsp-frame-rate.md) s3.6) | VERIFIED (frame rate); key map ASSUMED |
 
-Not applied on this source: drawbars (the slot map is decoded, the value law is not), percussion, the Vox "Tone" morph of `render_frame` step 3, crosstalk and pickup tables. The key click and the rotary speaker are unchanged.
+Not applied on this source: percussion, the Vox "Tone" morph of `render_frame` step 3, crosstalk and pickup tables. Drawbars 1 to 7 set the footage levels (`vox_keys::levels_from_drawbars`), drawbar 9 the tone word below. The key click and the rotary speaker are unchanged.
+
+**Vibrato type (D1089).** A program stores one vibrato type per model family: organ bits 130 (B3, 3 bits), 133 (Vox, 2 bits, V1..V3) and 135 (Farfisa, 2 bits), the edits `0x168..0x16A` after recall ([organ-vibrato-types](../research/organ-vibrato-types.md), VERIFIED). The default takes the depth from the B3 type (`V`/`C` 1..3 give Vox depths 1..3). Opt-in `--vox-vibrato-program on` (`Stage4Engine::set_vox_vibrato_from_program`) takes the Vox type for a Vox layer. The Farfisa type is decoded and not used.
 
 Comparison with the oracle chord (C4 E4 G4, weight 1 on oscillators 36, 40, 43, `pno-pass-install-vox.script` + `pno-pass-vox-weights-c4e4g4.script`, 20,000 passes; Rust `organ_ref --mode vox --vibrato N --rate 43402.34375` (`--rate 43156.4` was used before the frame rate was settled; the table below was not re-run); `python tools/organ_vox_compare.py ORACLE.npy RUST.csv`, partial amplitudes with a Hann window at the exact 12-TET frequencies, skip 4,000 frames, 32,768 analysed; table of the last run in [organ-post-stage](../research/organ-post-stage.md) section 8):
 
@@ -419,6 +421,8 @@ With `--firmware-swell-law` the organ gain is the ARM word `520 v^2 / 2^23`; B3 
 ## 4. Model 122 Vintage Rotary Speaker Simulation
 
 Firmware strings confirm the dedicated `LeslieHorn` and `Rotary Mic Distance` parameters inside `DSPO`.
+
+**Cabinet colour (D1082, [organ-rotary-cabinet](../research/organ-rotary-cabinet.md)):** `--rotary-cabinet on` adds a high shelf (600 Hz, +12 dB) and a 4-pole low-pass (5 kHz) after the native rotary; EMPIRICAL fit to the D356 band levels, default off.
 
 **FIR0 tail (D306, [b3-leslie-fir-tail](../research/b3-leslie-fir-tail.md)):** `--leslie firmware` can add the 370 taps of the hardware cabinet convolution that the SHARC+ FIR0 computes (`NS4_LESLIE_TAIL=<file>` made by `tools/fx_leslie_tail.py`; the coefficients are firmware-derived and not tracked). EMPIRICAL over 16 B3 programs: level against LLE `pno1` -13.23 to -9.10 dB, 2-8 kHz share +8.44 to +5.18 dB. Opt-in; unset leaves renders unchanged.
 
