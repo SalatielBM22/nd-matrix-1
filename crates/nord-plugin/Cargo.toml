@@ -27,5 +27,7 @@ serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 
 [dev-dependencies]
+# The vendored repaint filter, tested against real editor frames (`editor/idle_repaint_tests.rs`).
+egui-baseview = { git = "https://github.com/BillyDM/egui-baseview.git", rev = "ec70c3fe6b2f070dcacbc22924431edbe24bd1c0", default-features = false }
 # Offline-versus-live equality test (`tests/lle_offline_live.rs`): the synthetic golden world.
 nord-lle = { path = "../nord-lle" }

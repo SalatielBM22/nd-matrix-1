@@ -1390,6 +1390,8 @@ impl FirmwareOptions {
         for organ in [&mut engine.organ_a, &mut engine.organ_b] {
             organ.set_farfisa_processor(self.farfisa_processor == Some(true));
         }
+        apply_b3_percussion_gain(engine, Some(self.b3_percussion_gain == Some(true)));
+        apply_b3_percussion_envelope(engine, Some(self.b3_percussion_envelope == Some(true)));
     }
 
     /// Firmware Leslie on both organ layers, or back to the engine rotary. The processor is only
@@ -2981,6 +2983,25 @@ mod tests {
         assert!(FirmwareOptions::legacy_all()
             .summary()
             .contains("legacy-piano"));
+    }
+
+    #[test]
+    fn apply_exact_sets_and_clears_the_b3_percussion_switches() {
+        // the standalone applies options through `apply_exact` (`SetFirmwareOptions`)
+        let mut e = Stage4Engine::new(48_000.0);
+        let on = FirmwareOptions {
+            b3_percussion_gain: Some(true),
+            b3_percussion_envelope: Some(true),
+            ..FirmwareOptions::default()
+        };
+        on.apply_exact(&mut e);
+        for organ in [&e.organ_a, &e.organ_b] {
+            assert!(organ.percussion_fw_gain_on() && organ.percussion_fw_env_on());
+        }
+        FirmwareOptions::default().apply_exact(&mut e);
+        for organ in [&e.organ_a, &e.organ_b] {
+            assert!(!organ.percussion_fw_gain_on() && !organ.percussion_fw_env_on());
+        }
     }
 
     #[test]

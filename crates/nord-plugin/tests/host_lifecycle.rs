@@ -210,6 +210,27 @@ fn sample_accurate_note_timing_inside_a_block() {
 }
 
 #[test]
+fn a_reset_on_the_audio_thread_clears_the_sound_without_touching_the_allocator() {
+    let mut plugin = activate(48_000.0, 256);
+    let mut ctx = new_ctx(120.0);
+    let mut out = [vec![0.0f32; 256], vec![0.0f32; 256]];
+    // Right after activation there is nothing to clear.
+    assert_eq!(count_allocator_calls(|| plugin.reset()), 0);
+    ctx.events.push_back(note_on(0, 60));
+    for _ in 0..16 {
+        process_block(&mut plugin, &mut ctx, &mut out, 256);
+    }
+    assert!(peak(&out, 256) > 0.0);
+    assert_eq!(count_allocator_calls(|| plugin.reset()), 0);
+    process_block(&mut plugin, &mut ctx, &mut out, 256);
+    assert_eq!(peak(&out, 256), 0.0, "the note and its tails are gone");
+    // A second reset straight away may find no spare yet: still no allocator call, and no note.
+    ctx.events.push_back(note_on(0, 60));
+    process_block(&mut plugin, &mut ctx, &mut out, 256);
+    assert_eq!(count_allocator_calls(|| plugin.reset()), 0);
+}
+
+#[test]
 fn reset_and_reactivation_keep_the_plugin_sound_and_finite() {
     let mut plugin = activate(48_000.0, 256);
     let mut ctx = new_ctx(100.0);
