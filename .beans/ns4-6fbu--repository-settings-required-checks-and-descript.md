@@ -18,7 +18,7 @@ Branch protection enforces the legal gates, and public metadata matches the lice
 ## Acceptance Criteria
 - [ ] Branch protection on `main` requires: Rust DSP & CBIN Core (ubuntu, windows, macos), Python Tools & Unit-Test Ratchet, DCO sign-off on PR commits, No copyleft crate in the shipped plugin tree, Third-party license notices are complete
 - [ ] Repository description says "Source-available (non-commercial)" instead of "Open-source"
-- [ ] Repository license field on GitHub shows the PolyForm license (or "Other")
+- [x] Repository license field on GitHub shows the PolyForm license (or "Other")
 
 ## Out of Scope
 CI cost changes for macOS runners.
