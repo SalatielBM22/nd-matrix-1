@@ -1,5 +1,5 @@
 //! Flags and controller messages of `program_sweep` (D166): `--legacy-arp`, `--legacy-morph`,
-//! `--arp-fw-gate`, `--legacy-fx-rate` (D180), `--legacy-lp24` (D325), `--legacy-synth-resonance` (D223), `--no-synth-ladder-law` (D276), `--legacy-synth-ladder-rate` / `--legacy-synth-osc-pre-filter` (D363), `--legacy-mod-fx-laws` (D380), `--pump-clock-law` / `--chorus-ext40` (D365), `--fx-compressor-response` (D362), `--fx-delay-fb-filter` / `--fx-delay-ping-pong` (D485, D486), `--fx-mod1-rate-morph`, and the Mod Wheel / Control Pedal / aftertouch values sent before the notes.
+//! `--arp-fw-gate`, `--legacy-fx-rate` (D180), `--legacy-lp24` (D325), `--legacy-clean-drive` (D1198a), `--legacy-synth-resonance` (D223), `--no-synth-ladder-law` (D276), `--legacy-synth-ladder-rate` / `--legacy-synth-osc-pre-filter` (D363), `--legacy-mod-fx-laws` (D380), `--pump-clock-law` / `--chorus-ext40` (D365), `--fx-compressor-response` (D362), `--fx-delay-fb-filter` / `--fx-delay-ping-pong` (D485, D486), `--fx-mod1-rate-morph`, and the Mod Wheel / Control Pedal / aftertouch values sent before the notes.
 
 use nord_core::midi::MidiEvent;
 use nord_core::render::TimedEvent;
@@ -120,6 +120,9 @@ pub fn apply_legacy_flags(o: &mut FirmwareOptions, args: &[String]) {
     }
     // D325: the firmware LP24 / HP24 pair is the default in both modes; the opt-out turns it off in
     // both. After `--legacy-fx-ports`, whose `o.fx == DEFAULT` test the opt-out would otherwise fail.
+    if has("--legacy-clean-drive") {
+        o.fx.clean_drive = false;
+    }
     if has("--legacy-lp24") {
         o.fx.lp24 = false;
     }

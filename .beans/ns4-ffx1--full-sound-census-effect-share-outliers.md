@@ -35,6 +35,6 @@ The native FX, bus and master level path matches the firmware.
 Synth, organ, sample and piano sources.
 
 ## Summary of Changes
-- Same-input harness `fx_same_input` and `tools/lle_fx_same_input.py`: 95 of 156 programs within limits by default.
-- Clean drive input scale 0.5 (D1198), opt-in.
-- Open: `Twin` / `JC` voicings (`ns4-4p0s`), `Time Warp Saw` mod 2, whether `--fx-clean-drive` becomes the default.
+- Same-input harness `fx_same_input` and `tools/lle_fx_same_input.py`: 95 of 156 programs within limits before the drive fix.
+- Clean drive input scale 0.5 (D1198), on by default (D1198a, owner); 96 of 156.
+- Open: `Twin` / `JC` voicings (`ns4-4p0s`), `Time Warp Saw` mod 2.

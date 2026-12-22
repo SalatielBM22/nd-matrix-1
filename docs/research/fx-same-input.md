@@ -1,7 +1,7 @@
 # The same signal through the oracle and native FX chains
 
 - **Checked:** 2026-12-22 (branch from `main` at `7ae089b7`; tables identical to the run at `cad33ed4`), OS v1.66, release build.
-- **Sources (local, never committed):** the oracle renders of [native-vs-lle-full-sound](native-vs-lle-full-sound.md); `fx_same_input`, `tools/lle_fx_same_input.py`. Data (numbers and program names only, D20, D128): [fx-same-input.csv](data/fx-same-input.csv) (default), [fx-same-input-clean-drive.csv](data/fx-same-input-clean-drive.csv) (`--fx-on clean_drive`, with D1198).
+- **Sources (local, never committed):** the oracle renders of [native-vs-lle-full-sound](native-vs-lle-full-sound.md); `fx_same_input`, `tools/lle_fx_same_input.py`. Data (numbers and program names only, D20, D128): [fx-same-input.csv](data/fx-same-input.csv) (default, clean drive on since D1198a), [fx-same-input-tanh-drive.csv](data/fx-same-input-tanh-drive.csv) (`--fx-on no_clean_drive`, the default before it).
 - **Question:** given an identical input, where do the native effects differ from the firmware's?
 
 Every number is **EMPIRICAL**.
@@ -23,17 +23,17 @@ This removes the source differences. It does not remove the oracle's limits: the
 
 | Engine | Programs | Within limits | Level dB | Colour dB | Tail dB | Width dB |
 |---|---:|---:|---:|---:|---:|---:|
-| all | 156 | 95 | 0.0 | 2.0 | -0.3 | -0.3 |
+| all | 156 | 96 | 0.0 | 2.0 | -0.3 | -0.3 |
 | organ | 23 | 16 | 0.1 | 1.6 | 0.0 | -0.2 |
-| sample | 22 | 17 | 0.0 | 0.9 | -1.1 | -0.4 |
+| sample | 22 | 17 | 0.0 | 0.9 | -0.6 | -0.4 |
 | piano | 62 | 30 | -0.9 | 3.3 | -0.3 | -0.2 |
-| synth | 49 | 32 | 0.1 | 1.9 | -0.3 | -0.9 |
+| synth | 49 | 33 | -0.1 | 1.7 | -0.1 | -0.9 |
 
-Median gaps. Most programs match; the large ones are listed below.
+Median gaps. Most programs match; the large ones are listed below. With the `tanh` drive of before D1198a: 95 within limits.
 
 ## 3. Which unit
 
-Each outlier rendered with one effect kind at a time (`--split`).
+Each outlier of the `tanh` drive chain rendered with one effect kind at a time (`--split`).
 
 | Program | Unit | Gap dB | Note |
 |---|---|---|---|
@@ -45,7 +45,7 @@ Each outlier rendered with one effect kind at a time (`--split`).
 | B3 70s Rock | amp | colour 8.1 | Twin II |
 | Time Warp Saw | mod 2 | level -5.7 | open |
 
-## 4. Off-by-default switches
+## 4. Switches, against the `tanh` drive chain
 
 | Switch | Programs changed | Better | Worse |
 |---|---:|---:|---:|
@@ -62,7 +62,7 @@ Better or worse: the summed excess over the limits moves by more than 0.1.
 
 ## 5. The clean drive's input scale
 
-| Program | Default | `clean_drive`, scale 1 | `clean_drive`, scale 0.5 |
+| Program | `tanh` drive | `clean_drive`, scale 1 | `clean_drive`, scale 0.5 |
 |---|---:|---:|---:|
 | Scream Lead AT | +14.4 | -4.5 | -0.5 |
 | Burning Lead | +13.1 | -6.1 | -0.2 |
@@ -75,7 +75,7 @@ Level gap, dB. D1198 takes 0.5.
 ## Implications
 
 - The FX chain is mostly faithful; the census' effect shares were largely the sources' doing.
-- The drive with the amp off is the largest fault, and `--fx-clean-drive` now closes most of it. Turning it on by default changes the sound (D22).
+- The drive with the amp off was the largest fault. The clean drive closes most of it and is on by default (D1198a).
 - The `Twin` and `JC` voicings are still approximations (bean `ns4-4p0s`): they need the firmware cabinet, not a switch.
 
 ## Follow-ups

@@ -12,7 +12,8 @@ const ORGAN: u8 = 0b11;
 /// Frames of silence each engine renders before the signal (**ASSUMED**: a second at 48 kHz).
 const SETTLE_FRAMES: usize = 48_000;
 
-/// The `FirmwareFx` switches that are off by default, by field name.
+/// The changes to the default `FirmwareFx` this harness can apply: each off-by-default switch by
+/// field name, and `no_clean_drive` for the `tanh` drive of before D1198a.
 pub const FX_SWITCHES: [&str; 13] = [
     "mod1_unit_calls",
     "compressor_first",
@@ -24,12 +25,12 @@ pub const FX_SWITCHES: [&str; 13] = [
     "delay_ping_pong",
     "delay_swing",
     "to_rotary_no_drive",
-    "clean_drive",
+    "no_clean_drive",
     "eq_comp_rate",
     "mod1_rate_morph",
 ];
 
-/// The default ports with the switches of the comma separated `names` also on.
+/// The default ports with the changes of the comma separated `names` applied.
 pub fn fx_with(names: &str) -> Result<FirmwareFx, String> {
     let mut fx = FirmwareFx::DEFAULT;
     for name in names.split(',').filter(|n| !n.is_empty()) {
@@ -44,7 +45,10 @@ pub fn fx_with(names: &str) -> Result<FirmwareFx, String> {
             "delay_ping_pong" => &mut fx.delay_ping_pong,
             "delay_swing" => &mut fx.delay_swing,
             "to_rotary_no_drive" => &mut fx.to_rotary_no_drive,
-            "clean_drive" => &mut fx.clean_drive,
+            "no_clean_drive" => {
+                fx.clean_drive = false;
+                continue;
+            }
             "eq_comp_rate" => &mut fx.eq_comp_rate,
             "mod1_rate_morph" => &mut fx.mod1_rate_morph,
             _ => return Err(format!("unknown FX switch {name:?}")),
