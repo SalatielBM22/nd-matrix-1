@@ -6,6 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [D487](#d487-modern-ui-layer-select-and-layer-onoff-are-separate-buttons) | 2026-12-21 | Modern UI: layer select and layer on/off are separate buttons | proposed |
 | [D463](#d463-the-plugin-editor-skips-the-egui-pass-while-nothing-changed) | 2026-12-22 | The plugin editor runs the egui pass only on input, a due repaint, a change its probe sees or a 250 ms heartbeat; passes go from about 64/s to 4/s when idle | proposed (renumber on merge) |
 | [D502](#d502-plugin-editor-on-windows-follows-the-monitor-dpi-and-fits-the-work-area) | 2026-12-22 | Windows editor renders at the monitor DPI while the host sets no content scale, and shrinks to fit the work area (issue #994) | proposed (renumber on merge) |
 | [D443](#d443-the-plugin-editor-paints-only-when-the-picture-changes) | 2026-12-21 | The plugin editor paints only when the picture changes, with a 250 ms heartbeat; idle CPU in a software GL test falls from 249 to 52 percent of one core | proposed |
@@ -382,6 +383,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 | [D1](#d1-rust-core-for-dsp-engines-and-cbin-parsers) | 2026-11-10 | Rust core (`nord-core`) for DSP engines and `CBIN` binary parsers | accepted |
 | [D331](#d331-piano-level-the-audits-85-db-is-the-replay-velocity-the-default-stays-slew-and-chain-stay-opt-in-guard-added) | 2026-12-18 | The audit's piano level conflict (default +8.5 dB, `--piano-slew-fw` -8.1 dB on Velvet) is the uniform-100 replay: at the played velocities the default is within 3.4 dB of six clips; no default flips (guard fails for chain and slew); `tools/piano_level_guard.py` | accepted |
 | [D505](#d505-synth-b-and-c-get-their-own-oscillator-mode-parameter-in-the-plugin) | 2026-12-22 | Synth B and C get their own oscillator mode parameter in the plugin | proposed |
+| [D501](#d501-no-simd-library-and-no-engine-block-processing-yet-a-measured-cabinet-prototype-is-bit-identical-at-13x-to-16x) | 2026-12-21 | Do not add `fearless_simd` or block processing yet: per-frame engine bookkeeping is under 2 % of instructions, and runtime dispatch on the cabinet FIR (the best candidate) is bit identical but worth about 2 % of `idle` | proposed (renumber on merge) |
 
 ---
 
@@ -4401,6 +4403,16 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Impact:** default renders unchanged (`render_hash` identical to `main`). One CLI flag.
 - **Decided by:** agent, within the task's opt-in rule.
 
+### D501. No SIMD library and no engine block processing yet; a measured cabinet prototype is bit identical at 1.3x to 1.6x
+
+- **Status:** proposed (renumber on merge).
+- **Decided by:** pending (owner).
+- **Context:** Issue #691 proposes block processing and runtime-dispatched SIMD through `fearless_simd`. Portable release binaries are SSE2 on x86-64.
+- **Decision:** Add neither for now. Keep removing repeated and bounds-checked work in the scalar paths.
+- **Why:** [simd-eval-691](research/simd-eval-691.md): the engine's per-frame bookkeeping is under 2 % of the instructions, so a block API alone has little to remove. The cabinet FIR runs 1.3x to 1.4x faster with AVX2 and 1.5x to 1.6x with explicit 8-lane `fearless_simd` vectors, bit identical, but it is only about 6 % of `idle`.
+- **Alternatives:** `fearless_simd` on the cabinet now (safe API, Apache-2.0 OR MIT, one new dependency); `#[target_feature(enable = "avx2")]` with runtime detection (no dependency, needs `unsafe`); block processing across the seven racks so each rack is a SIMD lane (keeps each summation order; large refactor, not prototyped).
+- **Impact:** none on code. [simd-eval-691](research/simd-eval-691.md).
+
 ### D482. The LLE engine can route the tone chips into the FX cores as the DMA descriptors say (opt-in)
 
 - **Status:** proposed (renumber on merge; D480 to D484 reserved for this task; the owner has not decided). Default off, default digests unchanged.
@@ -4497,6 +4509,16 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Measured:** standalone plugin build under Xvfb with llvmpipe (sRGB off for the test), dummy audio backend, 20 s idle, two runs each: passes about 64/s to 4/s; editor window thread 16.1 and 16.3 % of one core before, 10.4 and 9.8 % after. The rest of that thread is the 4 heartbeat paints (about 15 ms CPU each with llvmpipe) and baseview's frame loop. A click redraws within 100 ms, a held keybed key lights, and the picture after unmap and map is identical. Not measured: Windows, macOS, a GPU, a DAW.
 - **Alternatives:** A slower frame tick (slows input). Telling the editor about parameter changes through `Editor::param_value_changed` instead of hashing (rejected: depends on each wrapper calling it for every path; the hash costs microseconds).
 - **Impact:** `vendor/egui-baseview/{src/pass_gate.rs,src/window.rs}`, `vendor/nih_plug_egui/src/editor.rs`, `nord-plugin/src/editor/{idle_probe.rs,idle_repaint_tests.rs,index.rs,draw.rs}`, `egui-baseview` moves from a dev-dependency to a dependency, [daw-plugin](specs/daw-plugin.md). Data other than parameters, telemetry and level (a load status, a device list) can show up to 250 ms late.
+
+### D487. Modern UI: layer select and layer on/off are separate buttons
+
+- **Status:** proposed (renumber on merge).
+- **Decided by:** user request (issue #969 follow-up, bean `ns4-p969`).
+- **Context:** One A / B / C button both picked the layer the strip edits and switched it on or off, so turning a layer on or off took one or two clicks depending on which layer had the focus. A user reported it as tedious.
+- **Decision:** In the Modern UI strips of Organ, Piano and Synth the letter only selects the layer and a power button under it only toggles the layer. Selecting an off layer keeps it off; toggling does not move the focus.
+- **Why:** A mouse has no long press convention, and each action should take one click whatever has the focus.
+- **Alternatives:** Keep the hardware-like single button (rejected: the reported problem); double click to toggle (rejected: not discoverable).
+- **Impact:** `modern_ui/bays/`, `modern_ui/zones.rs`, [control-inventory](specs/control-inventory.md) 9b.2. Faders are 22 px shorter. The classic panel is unchanged.
 
 ### D505. Synth B and C get their own oscillator mode parameter in the plugin
 

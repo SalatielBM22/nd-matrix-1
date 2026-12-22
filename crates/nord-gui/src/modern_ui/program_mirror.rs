@@ -4,7 +4,8 @@
 //! values, the Master Clock pill, the FX chips and every layer-B / layer-C control live in
 //! [`ModernUiState`] (no panel field backs them), so they kept the previous program's values.
 //! `apply_program` stores the program and bumps `program_seq`; [`ModernUiState::sync_program`]
-//! copies the stored values once per load.
+//! copies the stored values once per load. A Preset Library load leaves `pending_preset`, from which
+//! the same call refreshes Organ B, Piano B and Synth B / C.
 //!
 //! Layer A of each section stays in the panel state (and, for the Synth tabs, the flat fields of
 //! [`ModernUiState`]); layers B and C are mirrored here: Synth B and C (`synth_view[0..2]`),
@@ -17,7 +18,8 @@ use super::state::ModernUiState;
 use super::synth_tabs::SynthTabs;
 use super::synth_view::SynthView;
 use crate::panel::Stage4PanelState;
-use nord_core::cbin::{FxDecoded, ProgramDecoded};
+use nord_core::cbin::{FxDecoded, ProgramDecoded, SectionPreset};
+use nord_core::morph::LayerId;
 use nord_core::synth::SynthOscMode;
 
 impl ModernUiState {
@@ -29,7 +31,10 @@ impl ModernUiState {
     /// B in `piano_view_b`.
     pub fn sync_program(&mut self, state: &mut Stage4PanelState) {
         self.mirror_program_load(state);
-        // After the program: a sample picked since the load switched its layer to Sample mode.
+        if let Some((preset, single)) = state.pending_preset.take() {
+            self.mirror_preset(&preset, single);
+        }
+        // Last: a sample picked since the load switched its layer to Sample mode.
         for (view, picked) in self
             .synth_view
             .iter_mut()
@@ -37,6 +42,32 @@ impl ModernUiState {
         {
             if std::mem::take(picked) {
                 view.osc_mode = SynthOscMode::Sample;
+            }
+        }
+    }
+
+    /// Copies the layer B / C controls of a loaded section preset (a single-layer load takes layer
+    /// A of the file into the chosen layer). Layer A is not mirrored here: its controls follow only as far
+    /// as `apply_section_preset` sets the panel fields.
+    fn mirror_preset(&mut self, preset: &SectionPreset, single: Option<LayerId>) {
+        match preset {
+            SectionPreset::Organ(o) => self.organ_view_b = OrganView::from_decoded_b(o),
+            SectionPreset::Piano(p) => match single {
+                Some(LayerId::PianoB) => self.piano_view_b = PianoView::from_decoded(&p.layer_a),
+                Some(_) => {}
+                None => self.piano_view_b = PianoView::from_decoded(&p.layer_b),
+            },
+            SectionPreset::Synth(s) => {
+                let layers = match single {
+                    Some(LayerId::SynthB) => vec![(0, &s.layer_a)],
+                    Some(LayerId::SynthC) => vec![(1, &s.layer_a)],
+                    Some(_) => Vec::new(),
+                    None => vec![(0, &s.layer_b), (1, &s.layer_c)],
+                };
+                for (i, l) in layers {
+                    let detune = self.synth_view[i].detune;
+                    self.synth_view[i] = SynthView::from_decoded(l, detune);
+                }
             }
         }
     }
@@ -69,7 +100,10 @@ impl ModernUiState {
             let old = self.synth_view[i];
             let mut v = SynthView::from_decoded(l, old.detune);
             if !sync_knobs {
+                // The knobs stay put; the mode and filter model follow, as for layer A.
                 v = SynthView {
+                    osc_mode: v.osc_mode,
+                    filter_model: v.filter_model,
                     tabs: v.tabs,
                     ..old
                 };
@@ -97,6 +131,75 @@ impl ModernUiState {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn piano_and_whole_synth_presets_reach_the_right_layers() {
+        use nord_core::cbin::{PianoPresetDecoded, SynthPresetDecoded};
+        use nord_core::piano::PianoCategory;
+        use nord_core::synth::SynthOscMode;
+
+        let mut state = Stage4PanelState::default();
+        let mut modern = ModernUiState::new(true);
+        let mut p = PianoPresetDecoded::default();
+        p.layer_a.category = PianoCategory::Clav;
+        p.layer_b.category = PianoCategory::Upright;
+        let piano = SectionPreset::Piano(Box::new(p));
+        state.apply_section_preset(&piano, None);
+        modern.sync_program(&mut state);
+        assert_eq!(modern.piano_view_b.category, PianoCategory::Upright);
+        state.apply_section_preset(&piano, Some(LayerId::PianoB));
+        modern.sync_program(&mut state);
+        assert_eq!(modern.piano_view_b.category, PianoCategory::Clav);
+
+        let mut d = SynthPresetDecoded::default();
+        d.layer_b.osc_mode = SynthOscMode::Fm;
+        d.layer_c.osc_mode = SynthOscMode::Sample;
+        state.apply_section_preset(&SectionPreset::Synth(Box::new(d)), None);
+        modern.sync_program(&mut state);
+        assert_eq!(modern.synth_view[0].osc_mode, SynthOscMode::Fm);
+        assert_eq!(modern.synth_view[1].osc_mode, SynthOscMode::Sample);
+    }
+
+    #[test]
+    fn layer_b_and_c_modes_follow_a_program_when_the_knobs_stay() {
+        use nord_core::synth::SynthOscMode;
+
+        let mut modern = ModernUiState::new(true);
+        let mut prog = ProgramDecoded::default();
+        prog.synth.layer_b.osc_mode = SynthOscMode::Sample;
+        let cutoff = modern.synth_view[0].cutoff;
+        prog.synth.layer_b.filter_cutoff_hz = 500.0;
+        modern.mirror_program(&prog, 0, false);
+        assert_eq!(modern.synth_view[0].osc_mode, SynthOscMode::Sample);
+        assert_eq!(modern.synth_view[0].cutoff, cutoff, "the knob stays");
+    }
+
+    #[test]
+    fn a_section_preset_refreshes_the_b_and_c_views() {
+        use nord_core::cbin::{OrganPresetDecoded, SynthPresetDecoded};
+        use nord_core::organ::OrganModel;
+        use nord_core::synth::SynthOscMode;
+
+        let mut state = Stage4PanelState::default();
+        let mut modern = ModernUiState::new(true);
+        let mut o = OrganPresetDecoded::default();
+        o.model_b = OrganModel::Vox;
+        state.apply_section_preset(&SectionPreset::Organ(Box::new(o)), None);
+        modern.sync_program(&mut state);
+        assert_eq!(modern.organ_view_b.model, OrganModel::Vox);
+
+        let mut d = SynthPresetDecoded::default();
+        d.layer_a.osc_mode = SynthOscMode::Sample;
+        let preset = SectionPreset::Synth(Box::new(d));
+        state.apply_section_preset(&preset, Some(LayerId::SynthC));
+        modern.sync_program(&mut state);
+        assert_eq!(modern.synth_view[1].osc_mode, SynthOscMode::Sample);
+        assert_eq!(
+            modern.synth_view[0].osc_mode,
+            SynthOscMode::Analog,
+            "B untouched"
+        );
+    }
+
     use super::*;
     use nord_core::synth_types::{LfoDestination, LfoShape};
 

@@ -147,3 +147,20 @@ fn a_pick_raises_a_layer_only_from_zero_and_program_loads_never() {
         }
     }
 }
+
+#[test]
+fn a_synth_preset_loaded_after_a_pick_wins_in_the_modern_view() {
+    use nord_core::cbin::{SectionPreset, SynthPresetDecoded};
+    let mut lib = BackupLibraryState::new();
+    let mut panel = Stage4PanelState::default();
+    let mut modern = ModernUiState::new(false);
+    pick(&mut lib, &mut panel, 1, false);
+    pick(&mut lib, &mut panel, 2, false);
+    let preset = SectionPreset::Synth(Box::<SynthPresetDecoded>::default());
+    panel.apply_section_preset(&preset, None);
+    modern.sync_program(&mut panel);
+    assert_eq!(
+        modern.synth_view.map(|v| v.osc_mode),
+        [SynthOscMode::Analog; 2]
+    );
+}
