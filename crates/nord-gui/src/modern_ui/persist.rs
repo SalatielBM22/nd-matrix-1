@@ -11,7 +11,7 @@ pub struct StoredPreset {
     pub(super) id: String,
     name: String,
     bank: String,
-    category: String,
+    pub(super) category: String,
     notes: String,
     drawbars: [u8; 9],
     synth_cutoff: f32,

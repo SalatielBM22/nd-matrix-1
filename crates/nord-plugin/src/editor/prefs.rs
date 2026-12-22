@@ -73,10 +73,20 @@ fn write_changes(st: &mut EditorState, egui_state: &EguiState) {
         return;
     }
     match shared_prefs::store_changes(path, &st.saved, &now) {
-        Ok(merged) => {
+        Ok((merged, renumbered)) => {
             // Take in what other instances saved, so the next comparison starts from the file.
             persist::apply_lists(&merged, &mut st.modern);
-            st.modern.next_user_seq = merged.next_user_seq;
+            // What is selected follows a preset that got another id.
+            for (was, is) in &renumbered {
+                for chosen in [
+                    &mut st.modern.browser_selected,
+                    &mut st.modern.save_target_id,
+                ] {
+                    if chosen.as_ref() == Some(was) {
+                        *chosen = Some(is.clone());
+                    }
+                }
+            }
             st.saved = persist::snapshot(&st.modern, None);
             st.failed = None;
         }
