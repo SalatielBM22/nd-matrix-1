@@ -144,6 +144,11 @@ pub struct FirmwareFx {
     /// `kDlyFbkFilt` (`fw_delay_fb`), in place of the engine's feedback filter. It runs for `Off`
     /// too (5 Hz and 7.5 kHz). Not in `FX_PORT_NAMES`, not in `ALL`.
     pub delay_fb_filter: bool,
+    /// Opt-in: what the firmware routine does to the samples it writes into the delay line
+    /// (`fw_delay_line`): the level ratio that makes up for the feedback filter's loss (up to
+    /// +3.5 dB) and packed 16-bit float storage. Implies the `delay_fb_filter` all-passes. Not in
+    /// `FX_PORT_NAMES`, not in `ALL`, off by default.
+    pub delay_line: bool,
     /// Opt-in (D486): a `kDlyFbkPingPong` delay uses the firmware send matrix (input to the left
     /// line, left to right at unity, right to left at the feedback). Not in `FX_PORT_NAMES`, not
     /// in `ALL`.
@@ -227,6 +232,7 @@ impl FirmwareFx {
         compressor_response: false,
         chorus_ext40: false,
         delay_fb_filter: false,
+        delay_line: false,
         delay_ping_pong: false,
         delay_swing: false,
         to_rotary_no_drive: false,
@@ -270,6 +276,7 @@ impl FirmwareFx {
         compressor_response: false,
         chorus_ext40: false,
         delay_fb_filter: false,
+        delay_line: false,
         delay_ping_pong: false,
         delay_swing: false,
         to_rotary_no_drive: false,

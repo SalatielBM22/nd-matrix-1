@@ -20,7 +20,7 @@ Ordered by programs. "Opt-in" is a switch that already replaces the item; none o
 |---|---|---:|---|---|
 | 1 | Amp EQ (any band off neutral) | 232 | Firmware tone stack `0x1243F4`, but run once per 48 kHz frame, not per DSP frame (`F` = 43,402.34 Hz): response sits 1.106 times higher in Hz (at most 0.6 dB, [brightness-downstream-oracle](brightness-downstream-oracle.md)). Joint mid words and index interpolation ASSUMED | none |
 | 2 | Organ rotary | 202 | Engine rotary speaker | `--leslie firmware` |
-| 3 | Delay line and loop | 148 | Engine ring with linear interpolation. Ring length, waveshaper, damping words not decoded. Mix and time laws are firmware | `delay_fb_filter` (LP 36, HP 19, BP 49, Off 61), `delay_ping_pong` (84) |
+| 3 | Delay line and loop | 148 | Engine ring with linear interpolation; no level ratio or 16-bit storage. Waveshaper and damping words are inert in Digital mode. Mix and time laws are firmware | `delay_fb_filter` (LP 36, HP 19, BP 49, Off 61), `delay_ping_pong` (84), `delay_line` ([fx-delay-line](fx-delay-line.md)) |
 | 4 | Compressor | 115 | Firmware gain computer at 48 kHz: attack and release run 1.106 times fast. `kCmpResponse` (fast, 13) is ignored | `compressor_response` for the flag, none for the rate |
 | 5 | Delay feedback effects | 65 | Ensemble, Vibe, Chorus, Flam, Space: every rate, depth and time ASSUMED, no routine decoded | none |
 | 6 | Delay analog mode | 46 | Engine `tanh(1.15 x)` and 80 ms slew, ASSUMED | none |
