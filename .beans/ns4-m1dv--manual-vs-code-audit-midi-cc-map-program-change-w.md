@@ -23,7 +23,7 @@ The emulator answers the same MIDI controllers, Program Changes and pedal functi
 - [x] 6. PANIC releases Extern notes and the keyboard out notes
 - [ ] 6b. Synth arpeggiator drives Extern output (not contained, not started)
 - [x] 7. TP-1 lists no longer offer Control
-- [ ] 8. Program Transpose decoded from `.ns4p` (bit position unconfirmed, OQ64)
+- [x] 8. Program Transpose decoded from `.ns4p` (bits 30..34, ARM recall; apply is opt-in, docs/research/program-transpose.md)
 - [ ] 9. Preset browser Cancel revert and Store audition (OQ66)
 - [ ] 10. Live Mode initial copies, instant store and Modern UI LIVE chips (OQ66)
 - [ ] 11. Master Clock KBS, external MIDI clock, tempo range alignment (OQ65)

@@ -289,7 +289,10 @@ pub(super) fn midi_to_split_idx(midi: u8) -> u32 {
 pub struct GlobalProgramDecoded {
     pub tempo_bpm: f32,
     pub master_compressor: f32,
+    /// `Edt_Com_kTransposeValue`, signed semitones as stored (see `program_transpose`).
     pub transpose: i8,
+    /// `Edt_Com_kTransposeEnable`.
+    pub transpose_enabled: bool,
     pub split_enabled: bool,
     pub split_zone_enabled: [bool; 3],
     pub split_points: [u8; 3],
@@ -317,6 +320,7 @@ impl Default for GlobalProgramDecoded {
             tempo_bpm: 120.0,
             master_compressor: 0.0,
             transpose: 0,
+            transpose_enabled: false,
             split_enabled: false,
             split_zone_enabled: [false, false, false],
             split_points: [48, 65, 84],
@@ -341,6 +345,7 @@ impl PartialEq for GlobalProgramDecoded {
         self.tempo_bpm == other.tempo_bpm
             && self.master_compressor == other.master_compressor
             && self.transpose == other.transpose
+            && self.transpose_enabled == other.transpose_enabled
             && self.split_enabled == other.split_enabled
             && self.split_zone_enabled == other.split_zone_enabled
             && self.split_points == other.split_points
@@ -383,6 +388,8 @@ impl GlobalProgramDecoded {
             };
         }
 
+        let (transpose_enabled, transpose) = super::program_transpose::read(&mut r)?;
+
         r.set_bit_pos(35)?;
         let tempo_bpm = 30.0 + r.read_bits(8)? as f32;
 
@@ -400,7 +407,8 @@ impl GlobalProgramDecoded {
         Ok(Self {
             tempo_bpm,
             master_compressor: 0.0,
-            transpose: 0,
+            transpose,
+            transpose_enabled,
             split_enabled,
             split_zone_enabled,
             split_points,
@@ -435,6 +443,8 @@ impl GlobalProgramDecoded {
             };
             w.write_bits(cf_idx, 2)?;
         }
+
+        super::program_transpose::write(&mut w, self.transpose_enabled, self.transpose)?;
 
         w.set_bit_pos(35)?;
         let rate = (self.tempo_bpm - 30.0).round().clamp(0.0, 255.0) as u32;

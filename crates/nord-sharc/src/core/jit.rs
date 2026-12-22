@@ -1092,24 +1092,39 @@ fn emit_jit_compute_op(
     }
 }
 
-/// Computes `Core::dag_next(i, m, l, b)` branchlessly in Cranelift IR.
+/// Computes `Core::dag_next(i, m, l, b)`, or `dag_next_plus` on a SHARC+ core, branchlessly in
+/// Cranelift IR.
 fn emit_dag_next_ir(
     fb: &mut FunctionBuilder,
+    core_ptr: cranelift_codegen::ir::Value,
     i_val: cranelift_codegen::ir::Value,
     m_val: cranelift_codegen::ir::Value,
     l_val: cranelift_codegen::ir::Value,
     b_val: cranelift_codegen::ir::Value,
 ) -> cranelift_codegen::ir::Value {
     let next = fb.ins().iadd(i_val, m_val);
+    // SHARC+ compares the bounds as signed words: flip the sign bits of both sides.
+    let plus = fb.ins().load(
+        types::I8,
+        MemFlags::trusted(),
+        core_ptr,
+        offset_of!(Core, sharc_plus) as i32,
+    );
+    let sign = fb.ins().iconst(types::I32, i64::from(i32::MIN));
+    let zero = fb.ins().iconst(types::I32, 0);
+    let flip = fb.ins().select(plus, sign, zero);
+    let next_key = fb.ins().bxor(next, flip);
     let l_zero = fb.ins().icmp_imm(IntCC::Equal, l_val, 0);
     let m_nonneg = fb.ins().icmp_imm(IntCC::SignedGreaterThanOrEqual, m_val, 0);
     let b_plus_l = fb.ins().iadd(b_val, l_val);
+    let top_key = fb.ins().bxor(b_plus_l, flip);
     let wrap_pos = fb
         .ins()
-        .icmp(IntCC::UnsignedGreaterThanOrEqual, next, b_plus_l);
+        .icmp(IntCC::UnsignedGreaterThanOrEqual, next_key, top_key);
     let next_minus_l = fb.ins().isub(next, l_val);
     let pos_res = fb.ins().select(wrap_pos, next_minus_l, next);
-    let wrap_neg = fb.ins().icmp(IntCC::UnsignedLessThan, next, b_val);
+    let base_key = fb.ins().bxor(b_val, flip);
+    let wrap_neg = fb.ins().icmp(IntCC::UnsignedLessThan, next_key, base_key);
     let next_plus_l = fb.ins().iadd(next, l_val);
     let neg_res = fb.ins().select(wrap_neg, next_plus_l, next);
     let circ_res = fb.ins().select(m_nonneg, pos_res, neg_res);
@@ -1477,7 +1492,7 @@ fn emit_inline_sram_dag_transfer(
         };
         let zero32 = b.ins().iconst(types::I32, 0);
         let eff_l = b.ins().select(has_cbuf, l_val, zero32);
-        let next_i = emit_dag_next_ir(b, i_val, m_val, eff_l, b_val);
+        let next_i = emit_dag_next_ir(b, core_ptr, i_val, m_val, eff_l, b_val);
         if let Some(v) = ssa.and_then(|s| s.i[usize::from(ii)]) {
             b.def_var(v, next_i);
         } else {
@@ -1640,8 +1655,8 @@ fn emit_inline_dual_sram_load(
     let zero32 = b.ins().iconst(types::I32, 0);
     let eff_dm_l = b.ins().select(has_cbuf, dm_l, zero32);
     let eff_pm_l = b.ins().select(has_cbuf, pm_l, zero32);
-    let dm_next = emit_dag_next_ir(b, dm_i, dm_m, eff_dm_l, dm_b);
-    let pm_next = emit_dag_next_ir(b, pm_i, pm_m, eff_pm_l, pm_b);
+    let dm_next = emit_dag_next_ir(b, core_ptr, dm_i, dm_m, eff_dm_l, dm_b);
+    let pm_next = emit_dag_next_ir(b, core_ptr, pm_i, pm_m, eff_pm_l, pm_b);
     if let Some(v) = ssa.and_then(|s| s.i[dmi as usize]) {
         b.def_var(v, dm_next);
     } else {
@@ -2982,6 +2997,23 @@ mod tests {
         assert_eq!(jit2.run_jit(13), None);
         assert_eq!(jit2.r[0], interp2.r[0]);
         assert_eq!(jit2.i[2], interp2.i[2]);
+    }
+
+    #[test]
+    fn jit_sharc_plus_wraps_by_the_signed_bounds_like_the_interpreter() {
+        // R0 = DM(I2, M0) once with a step that leaves the buffer "below zero" (signed).
+        let prog = [0x0d05u16, 0x0000, 0x0001, 0x9410];
+        let (mut interp, mut jit) = (core_with(&prog), core_with(&prog));
+        for c in [&mut interp, &mut jit] {
+            c.sharc_plus = true;
+            c.mode1 = crate::core::dag::MODE1_CBUFEN;
+            c.r[5] = 1;
+            (c.i[2], c.m[0], c.l[2], c.b[2]) = (0x9_0204, 0xC000_0C56, 0x100, 0x9_0200);
+        }
+        assert_eq!(interp.run(2), None);
+        assert_eq!(jit.run_jit(2), None);
+        assert_eq!(interp.i[2], 0xC000_0C56u32.wrapping_add(0x9_0304));
+        assert_eq!(jit.i[2], interp.i[2]);
     }
 
     #[test]
