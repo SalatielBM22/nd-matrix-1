@@ -102,6 +102,16 @@ pub fn sanitize_window_pos(pos: Option<[f32; 2]>) -> Option<[f32; 2]> {
     Some([x, y])
 }
 
+/// The saved merged banks that still exist, as paths.
+pub fn saved_extra_banks(modern: &ModernUiState) -> Vec<PathBuf> {
+    modern
+        .extra_bank_paths
+        .iter()
+        .map(|s| PathBuf::from(s.trim().trim_matches('"')))
+        .filter(|p| p.is_file())
+        .collect()
+}
+
 /// Saves a `.ns4b` Sound Bank path to the shared `nord_core::library_setting` config
 /// (shared between standalone and VST3/CLAP plugin instances — Issue #767).
 pub fn persist_library_path(path: &Path) {

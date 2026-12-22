@@ -239,12 +239,7 @@ impl Stage4App {
             None
         };
         let extra_saved: Vec<PathBuf> = if app.modern.auto_load_banks {
-            app.modern
-                .extra_bank_paths
-                .iter()
-                .map(|s| PathBuf::from(s.trim().trim_matches('"')))
-                .filter(|p| p.is_file())
-                .collect()
+            nord_gui::modern_ui::persist::saved_extra_banks(&app.modern)
         } else {
             Vec::new()
         };

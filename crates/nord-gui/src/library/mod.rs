@@ -211,6 +211,11 @@ impl BackupLibraryState {
     }
 
     /// Indexes an `.ns4b` PKZIP archive and refreshes the sorted `.ns4p` / `.npno` / `.nsmp4` catalogs.
+    /// Changes whenever a bank is opened, merged or closed.
+    pub fn layout_rev(&self) -> u32 {
+        self.layout_rev
+    }
+
     pub fn open_backup_path(&mut self, path: &Path) -> Result<(), String> {
         let archive = Ns4BackupArchive::open(path).map_err(|e| format!("{e}"))?;
         let mut reader = BufReader::new(

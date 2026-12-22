@@ -86,10 +86,7 @@ pub fn create_with_meter(
     meter: Arc<nord_gui::audio::AudioMeter>,
 ) -> Option<Box<dyn Editor>> {
     let egui_state = params.editor_state.clone();
-    if let Some(path) = (!cfg!(test))
-        .then(nord_gui::modern_ui::persist::default_prefs_path)
-        .flatten()
-    {
+    if let Some(path) = prefs::user_prefs_path() {
         prefs::restore_window(&egui_state, &path);
     }
     // The index holds raw parameter pointers; the state below keeps `params` alive for as long
@@ -116,7 +113,7 @@ pub fn create_with_meter(
                 index: &index,
             };
             draw_editor(ctx, &size_state, &mut st.0, writer);
-            library_sync::sync(&mut st.0.library, &st.1, setter);
+            library_sync::sync(&mut st.0, &st.1, setter);
         },
     )
 }

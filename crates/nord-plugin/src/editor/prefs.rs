@@ -10,6 +10,24 @@ use nord_gui::modern_ui::{persist, shared_prefs};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+/// The user's `modern_ui.json`; `None` under test, which never reads or writes it.
+pub(super) fn user_prefs_path() -> Option<PathBuf> {
+    (!cfg!(test)).then(persist::default_prefs_path).flatten()
+}
+
+/// Merges the saved extra banks into the open library. Alone, one of them would become the
+/// project's library, so nothing happens without an open one.
+pub(super) fn merge_saved_banks(st: &mut EditorState) {
+    if !st.modern.auto_load_banks || st.library.archive.is_none() {
+        return;
+    }
+    for bank in persist::saved_extra_banks(&st.modern) {
+        if let Err(err) = st.library.add_backup_path(&bank) {
+            st.library.error_message = Some(err);
+        }
+    }
+}
+
 /// Gives a new instance the size the user last chose. The host restores a project's own size
 /// after the editor was created, so a saved project still wins.
 pub(super) fn restore_window(egui_state: &Arc<EguiState>, path: &Path) {
@@ -28,38 +46,32 @@ pub(super) fn restore(st: &mut EditorState, path: PathBuf) {
     if let Some(prefs) = persist::load_from(&path) {
         persist::apply(&prefs, &mut st.modern);
     }
-    // Merged banks only join an open library: alone, one would become the project's library.
-    if st.modern.auto_load_banks && st.library.archive.is_some() {
-        for bank in &st.modern.extra_bank_paths {
-            let bank = Path::new(bank.trim().trim_matches('"'));
-            if bank.is_file() {
-                if let Err(err) = st.library.add_backup_path(bank) {
-                    st.library.error_message = Some(err);
-                }
-            }
-        }
-    }
+    merge_saved_banks(st);
     st.saved = persist::snapshot(&st.modern, None);
     st.prefs_path = Some(path);
 }
 
-/// Saves what changed since the last save. A failed write is retried on a later frame.
+/// Saves what changed since the last save. A failed write is not repeated until the next change.
 pub(super) fn save(st: &mut EditorState, ctx: &Context, egui_state: &EguiState) {
-    // The size the editor opened with is not a choice of the user: only a later change is.
-    let size = egui_state.size();
-    let opened = *st.window.get_or_insert(size);
     let Some(path) = &st.prefs_path else {
         return;
     };
     if ctx.input(|i| i.pointer.any_down()) {
         return;
     }
-    if size != opened && shared_prefs::store_plugin_window(path, size).is_ok() {
-        st.window = Some(size);
+    // Only the corner handle counts: a size the host restored is not the user's choice.
+    if std::mem::take(&mut st.resized) {
+        let _ = shared_prefs::store_plugin_window(path, egui_state.size());
     }
     let now = persist::snapshot(&st.modern, None);
-    if now != st.saved && shared_prefs::store_changes(path, &st.saved, &now).is_ok() {
+    if now == st.saved || st.failed.as_ref() == Some(&now) {
+        return;
+    }
+    if shared_prefs::store_changes(path, &st.saved, &now).is_ok() {
         st.saved = now;
+        st.failed = None;
+    } else {
+        st.failed = Some(now);
     }
 }
 
@@ -117,7 +129,9 @@ mod tests {
         let ctx = Context::default();
         let mut st = state();
         restore(&mut st, path.clone());
-        save(&mut st, &ctx, &EguiState::from_size(1280, 820));
+        save(&mut st, &ctx, &EguiState::from_size(900, 700));
+        assert!(!path.exists(), "a size the host restored is not saved");
+        st.resized = true;
         save(&mut st, &ctx, &EguiState::from_size(1500, 940));
 
         let fresh = EguiState::from_size(DEFAULT_SIZE.0, DEFAULT_SIZE.1);

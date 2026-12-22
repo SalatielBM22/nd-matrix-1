@@ -54,8 +54,14 @@ pub struct EditorState {
     pub(super) prefs_path: Option<std::path::PathBuf>,
     /// The preferences last written to (or read from) `prefs_path`.
     pub(super) saved: ModernUiPrefs,
-    /// The window size the editor opened with or last saved.
-    pub(super) window: Option<(u32, u32)>,
+    /// The preferences whose write failed, so it is not repeated every frame.
+    pub(super) failed: Option<ModernUiPrefs>,
+    /// Whether the user dragged the resize handle since the size was last saved.
+    pub(super) resized: bool,
+    /// The project's library path the editor last followed (`library_sync.rs`).
+    pub(super) followed: Option<std::path::PathBuf>,
+    /// The library's `layout_rev` last written to the project.
+    pub(super) recorded_rev: u32,
     /// Whether `apply_modern_visuals` has been applied to the `egui::Context` yet.
     visuals_initialized: bool,
 }
@@ -122,11 +128,17 @@ impl EditorState {
             os_update,
             prefs_path: None,
             saved,
-            window: None,
+            failed: None,
+            resized: false,
+            followed: None,
+            recorded_rev: 0,
             visuals_initialized: false,
         };
-        if let Some(path) = (!cfg!(test)).then(persist::default_prefs_path).flatten() {
+        // What opened here is not the user's choice, so it is not written to the project.
+        st.recorded_rev = st.library.layout_rev();
+        if let Some(path) = super::prefs::user_prefs_path() {
             super::prefs::restore(&mut st, path);
+            st.recorded_rev = st.library.layout_rev();
         }
         st
     }
@@ -160,8 +172,10 @@ pub fn resize_target(pointer: Pos2, origin: Pos2, handle: f32, zoom: f32) -> (u3
 }
 
 /// Drag handle in the bottom-right corner, in a foreground layer above the Modern UI.
-fn resize_handle(ctx: &Context, egui_state: &EguiState, avail: Rect) {
+/// Returns whether the user is dragging it.
+fn resize_handle(ctx: &Context, egui_state: &EguiState, avail: Rect) -> bool {
     let handle = 18.0_f32;
+    let mut dragged = false;
     Area::new(Id::new("nd-matrix-1-resize"))
         .order(Order::Foreground)
         .fixed_pos(avail.max - Vec2::splat(handle))
@@ -172,10 +186,12 @@ fn resize_handle(ctx: &Context, egui_state: &EguiState, avail: Rect) {
                 if let Some(p) = resp.interact_pointer_pos() {
                     let zoom = ctx.zoom_factor();
                     egui_state.set_requested_size(resize_target(p, avail.min, handle, zoom));
+                    dragged = true;
                 }
             }
             paint_resize_corner(ui, &resp);
         });
+    dragged
 }
 
 /// Lights the keybed keys the engine holds, so host MIDI shows on screen.
@@ -222,7 +238,7 @@ pub fn draw_editor<W: ParamWriter>(
         crate::wave_tables::install_saved_in_background();
     }
 
-    resize_handle(ctx, egui_state, ctx.screen_rect());
+    st.resized |= resize_handle(ctx, egui_state, ctx.screen_rect());
     super::prefs::save(st, ctx, egui_state);
 
     let mut sink = ParamSink::new(writer, &st.notes).with_loads(&st.loads);
