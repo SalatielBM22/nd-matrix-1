@@ -55,7 +55,7 @@ So the bank has two modes selected by the ARM: B = exact 12-TET semitone ladder,
 
 | ARM literal (pool) | DM word | Writer (edit id) | Reader in PNO Core1 |
 |---|---|---|---|
-| `0xC011D1F4` | `0xB33B8` (two objects) | Fine Tune `0x35`, handler tail `0xC011CD08..0xC011D040`: value `table[0xC027D9D8][cents*64/100 + base + 0x1F3] << 8` | pc `0x121BC6` (`r7 = dm(0xb33b8)`, routine `0x121BBE`) |
+| `0xC011D1F4` | `0xB33B8` (two objects) | Fine Tune `0x35`, handler tail `0xC011CD08..0xC011D040`: value `table[0xC027D9D8][cents*64/50 + base + 0x1F3] << 8` | pc `0x121BC6` (`r7 = dm(0xb33b8)`, routine `0x121BBE`) |
 | `0xC011D20C` | `0xE20E0` | Fine Tune | pc `0x122778` (`r3 = dm(0xe20e0)`, post stage `0x12272D`) |
 | `0xC011D214` | `0xC27D4` | Fine Tune | pc `0x122AAA` (`r0 = dm(0xc27d4)`, listing `0x28aa`) |
 | `0xC0120F80` | `0xC27D7` (next to the read of `0xC27D6`) | organ Farfisa vibrato type `0x16A` (4 values): `0x2C3DB00` or `0x1600900` | post stage reads `0xC27D6`, `0xC27D8`; `0xC27D7` is the SIMD partner word (ASSUMED) |

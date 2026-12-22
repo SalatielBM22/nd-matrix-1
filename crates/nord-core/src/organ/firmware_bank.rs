@@ -95,7 +95,7 @@ pub fn cycles_per_frame(inc: u32, tune: u32) -> f64 {
 /// against [`DEFAULT_TUNE_WORD`].
 ///
 /// VERIFIED: `tools/organ_bank_ref.py defaults` prints `tune index 0x1f3: DM(0xC27C5) =
-/// 0x3fa02a00`; index = `cents * 64 / 100 + DM(0xC05A0464) + 0x1F3` with both terms 0 at the
+/// 0x3fa02a00`; index = `cents * 64 / 50 + DM(0xC05A0464) + 0x1F3` with both terms 0 at the
 /// default (`docs/research/organ-tone-source.md` section 2.3). With it, wheel 0 of the exact table
 /// is C1 at the DSP frame rate (`docs/research/dsp-frame-rate.md`).
 pub const ARM_DEFAULT_TUNE_WORD: u32 = 0x3FA0_2A00;

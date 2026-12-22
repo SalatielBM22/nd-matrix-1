@@ -6,6 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [D490](#d490-synth-cutoff-follows-the-firmware-knob-word-opt-in---synth-knob-words-the-stage-selection-is-verified) | 2026-12-22 | Stored knob to common word 1 to corner, opt-in; `kFltType` and `osc_wave` stage selection verified on 225 recalled layers | proposed (renumber on merge) |
 | [D487](#d487-modern-ui-layer-select-and-layer-onoff-are-separate-buttons) | 2026-12-21 | Modern UI: layer select and layer on/off are separate buttons | proposed |
 | [D463](#d463-the-plugin-editor-skips-the-egui-pass-while-nothing-changed) | 2026-12-22 | The plugin editor runs the egui pass only on input, a due repaint, a change its probe sees or a 250 ms heartbeat; passes go from about 64/s to 4/s when idle | proposed (renumber on merge) |
 | [D502](#d502-plugin-editor-on-windows-follows-the-monitor-dpi-and-fits-the-work-area) | 2026-12-22 | Windows editor renders at the monitor DPI while the host sets no content scale, and shrinks to fit the work area (issue #994) | proposed (renumber on merge) |
@@ -4323,6 +4324,7 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** Each upgrade has a cited word or instruction; the two left have none.
 - **Alternatives:** Move A4 to the firmware's -0.35 cent (rejected: below the tune-table step and changes the default).
 - **Impact:** Doc comments and two tests. Default render unchanged.
+- **Update 2026-12-22:** Fine Tune is `VERIFIED` (value = cents, `tools/arm_fine_tune.py`). The earlier "0.5 cent per unit" reading took the divide by 50 for a divide by 100.
 
 ### D481. Switching the FX rate match parks the converters instead of rebuilding them
 
@@ -4520,6 +4522,15 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Measured:** standalone plugin build under Xvfb with llvmpipe (sRGB off for the test), dummy audio backend, 20 s idle, two runs each: passes about 64/s to 4/s; editor window thread 16.1 and 16.3 % of one core before, 10.4 and 9.8 % after. The rest of that thread is the 4 heartbeat paints (about 15 ms CPU each with llvmpipe) and baseview's frame loop. A click redraws within 100 ms, a held keybed key lights, and the picture after unmap and map is identical. Not measured: Windows, macOS, a GPU, a DAW.
 - **Alternatives:** A slower frame tick (slows input). Telling the editor about parameter changes through `Editor::param_value_changed` instead of hashing (rejected: depends on each wrapper calling it for every path; the hash costs microseconds).
 - **Impact:** `vendor/egui-baseview/{src/pass_gate.rs,src/window.rs}`, `vendor/nih_plug_egui/src/editor.rs`, `nord-plugin/src/editor/{idle_probe.rs,idle_repaint_tests.rs,index.rs,draw.rs}`, `egui-baseview` moves from a dev-dependency to a dependency, [daw-plugin](specs/daw-plugin.md). Data other than parameters, telemetry and level (a load status, a device list) can show up to 250 ms late.
+
+### D490. Synth cutoff follows the firmware knob word (opt-in `--synth-knob-words`); the stage selection is verified
+
+- **Status:** proposed (renumber on merge)
+- **Context:** All ANALOG stage models exist, but the knob to strip word maps and the stage selection were tagged ASSUMED ([ROADMAP](ROADMAP.md) 7b.6, TD-11). The host turned the displayed cutoff into a strip word with the inverse of the idle ramp and back, which saturates at 10.9 kHz.
+- **Decision:** `SynthLayer::knob_words` (`--synth-knob-words`, default off) maps the stored cutoff knob to the corner the DSP computes from common word 1: `fc = 13.75 Hz * 2^((word / 2^24 + 52) / 12)`, `R` clipped at 1.99. It drops the round trip through `strip_cutoff_hz`. The `kFltType` identity table and the mode and wave to stage selection are tagged VERIFIED. No default changes.
+- **Why:** The real ARM hands the stored knob to the cutoff sender on 225 of 225 recalled layers and selects the same stage words as the host; the ORG core 2 pass reproduces the law for all 128 knobs within 2.8 cent after the harness offset ([synth-knob-words](research/synth-knob-words.md)). The default is not flipped because the guard scores (`synth_validate.py`) were not measured.
+- **Alternatives:** Flip the default now (rejected: no hardware clip score). Drop the fitted type and row factors together with the map (rejected: separate question, `--synth-filter-law` already does it, and D121 scored them better).
+- **Impact:** Default renders and `render_hash` are unchanged. With the flag, corners above 10.9 kHz open up to 30.5 kHz. New: `synth/fw_knob_words.rs`, `SynthLayerDecoded::filter_cutoff_knob`, `synth_knob_dump`, `tools/synth_knob_words.py`, two data CSVs.
 
 ### D483. The firmware Leslie is built with the engine and rebooted in place
 
