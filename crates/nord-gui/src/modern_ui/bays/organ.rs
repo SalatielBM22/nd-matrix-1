@@ -125,18 +125,15 @@ pub fn render_organ_bay(
                         ui.add_space(7.0);
                         ui.spacing_mut().item_spacing.x = 12.0;
                         ui.vertical(|ui| {
-                            let foc = modern.kb.focus(Section::Organ) == 0;
-                            let (select, toggled) = layer_controls(
+                            if layer_controls(
                                 ui,
                                 "A",
                                 &mut state.organ_a_active,
-                                foc,
+                                &mut modern.kb,
+                                Section::Organ,
+                                0,
                                 ACCENT_ORGAN,
-                            );
-                            if select {
-                                modern.kb.select_layer(Section::Organ, 0);
-                            }
-                            if toggled {
+                            ) {
                                 audio.send_command(AudioCommand::SetLayerActive(
                                     0,
                                     state.organ_a_active,
@@ -149,18 +146,15 @@ pub fn render_organ_bay(
                             }
                         });
                         ui.vertical(|ui| {
-                            let foc = modern.kb.focus(Section::Organ) == 1;
-                            let (select, toggled) = layer_controls(
+                            if layer_controls(
                                 ui,
                                 "B",
                                 &mut state.organ_b_active,
-                                foc,
+                                &mut modern.kb,
+                                Section::Organ,
+                                1,
                                 ACCENT_ORGAN,
-                            );
-                            if select {
-                                modern.kb.select_layer(Section::Organ, 1);
-                            }
-                            if toggled {
+                            ) {
                                 audio.send_command(AudioCommand::SetLayerActive(
                                     1,
                                     state.organ_b_active,

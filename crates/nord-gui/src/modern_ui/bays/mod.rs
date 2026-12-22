@@ -13,6 +13,7 @@ pub use piano::render_piano_bay;
 pub use synth::render_synth_bay;
 
 use super::theme::{dim_accent, TEXT_MUTED};
+use super::zones::{LayerKb, Section};
 use egui::{Color32, CornerRadius, Stroke, Ui};
 
 pub(super) fn bay_card(ui: &mut Ui, accent: Color32, add_contents: impl FnOnce(&mut Ui)) {
@@ -60,23 +61,28 @@ pub(super) fn sub_panel(ui: &mut Ui, add_contents: impl FnOnce(&mut Ui)) {
         });
 }
 
-/// Controls above a layer's fader: the letter selects the layer (lit = the bay edits it), the
-/// power button under it turns the layer on and off. Returns `(select clicked, power toggled)`;
-/// the power button has already flipped `on`.
+/// Controls above a layer's fader: the letter gives the layer the focus (lit = the bay edits it),
+/// the power button under it turns the layer on and off. Returns whether power was toggled; `on`
+/// is already flipped then.
 pub(super) fn layer_controls(
     ui: &mut Ui,
     label: &str,
     on: &mut bool,
-    focused: bool,
+    kb: &mut LayerKb,
+    section: Section,
+    layer: usize,
     accent: Color32,
-) -> (bool, bool) {
-    let selected = layer_button(ui, label, focused, accent)
+) -> bool {
+    let focused = kb.focus(section) == layer;
+    if layer_button(ui, label, focused, accent)
         .on_hover_text(format!("Select layer {label}"))
-        .clicked();
-    let toggled = crate::modern_ui::widgets::mini_power_button(ui, on, accent)
+        .clicked()
+    {
+        kb.select_layer(section, layer);
+    }
+    crate::modern_ui::widgets::mini_power_button(ui, on, accent)
         .on_hover_text(format!("Turn layer {label} on/off"))
-        .clicked();
-    (selected, toggled)
+        .clicked()
 }
 
 /// Crisp HTML-matched square-ish chip button (`A`, `B`, `C`), lit when `active`.
@@ -370,7 +376,7 @@ pub(super) fn apply_solo(
 pub(super) fn init_chip(
     ui: &mut Ui,
     audio: &crate::audio::AudioHandle,
-    section: super::zones::Section,
+    section: Section,
     focus: usize,
     accent: Color32,
 ) -> bool {
@@ -396,6 +402,53 @@ mod tests {
     use crate::library::BackupLibraryState;
     use crate::modern_ui::state::ModernUiState;
     use crate::panel::Stage4PanelState;
+
+    #[test]
+    fn the_letter_selects_and_the_power_button_toggles() {
+        let ctx = egui::Context::default();
+        let mut kb = LayerKb::default();
+        let mut on = false;
+        let mut origin = egui::Pos2::ZERO;
+        let mut frame = |events: Vec<egui::Event>, kb: &mut LayerKb, on: &mut bool| {
+            let input = egui::RawInput {
+                events,
+                ..Default::default()
+            };
+            let mut toggled = false;
+            let _ = ctx.run(input, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    origin = ui.cursor().min;
+                    let gap = ui.spacing().item_spacing.y;
+                    toggled |= layer_controls(ui, "B", on, kb, Section::Piano, 1, Color32::WHITE);
+                    ui.data_mut(|d| d.insert_temp(egui::Id::new("gap"), gap));
+                });
+            });
+            let gap: f32 = ctx
+                .data(|d| d.get_temp(egui::Id::new("gap")))
+                .unwrap_or(0.0);
+            (origin, gap, toggled)
+        };
+        let click = |pos| {
+            let button = |pressed| egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: Default::default(),
+            };
+            vec![egui::Event::PointerMoved(pos), button(true), button(false)]
+        };
+        let (at, gap, _) = frame(Vec::new(), &mut kb, &mut on);
+
+        let (_, _, toggled) = frame(click(at + egui::vec2(10.0, 9.0)), &mut kb, &mut on);
+        assert_eq!(kb.focus(Section::Piano), 1);
+        assert!(!on && !toggled, "selecting leaves the layer off");
+
+        kb.select_layer(Section::Piano, 0);
+        let power = at + egui::vec2(9.0, 18.0 + gap + 9.0);
+        let (_, _, toggled) = frame(click(power), &mut kb, &mut on);
+        assert!(on && toggled);
+        assert_eq!(kb.focus(Section::Piano), 0, "toggling keeps the focus");
+    }
 
     #[test]
     fn all_four_bays_render_without_panicking() {

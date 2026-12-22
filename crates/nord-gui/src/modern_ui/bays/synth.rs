@@ -59,6 +59,7 @@ pub fn render_synth_bay(
                 }
                 if super::init_chip(ui, audio, Section::Synth, sf, ACCENT_SYNTH) {
                     v = SynthView::default();
+                    state.clear_sample_name(sf);
                 }
                 let synth_solo =
                     (state.synth_a_active || state.synth_b_active || state.synth_c_active)
@@ -105,13 +106,15 @@ pub fn render_synth_bay(
                         .enumerate()
                         {
                             ui.vertical(|ui| {
-                                let foc = modern.kb.focus(Section::Synth) == idx;
-                                let (select, toggled) =
-                                    layer_controls(ui, lbl, act, foc, ACCENT_SYNTH);
-                                if select {
-                                    modern.kb.select_layer(Section::Synth, idx);
-                                }
-                                if toggled {
+                                if layer_controls(
+                                    ui,
+                                    lbl,
+                                    act,
+                                    &mut modern.kb,
+                                    Section::Synth,
+                                    idx,
+                                    ACCENT_SYNTH,
+                                ) {
                                     audio.send_command(AudioCommand::SetLayerActive(4 + idx, *act));
                                 }
                                 if vertical_fader(ui, lvl, ACCENT_SYNTH, 142.0) {

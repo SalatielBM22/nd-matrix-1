@@ -17,7 +17,8 @@ use super::state::ModernUiState;
 use super::synth_tabs::SynthTabs;
 use super::synth_view::SynthView;
 use crate::panel::Stage4PanelState;
-use nord_core::cbin::{FxDecoded, ProgramDecoded};
+use nord_core::cbin::{FxDecoded, ProgramDecoded, SectionPreset};
+use nord_core::morph::LayerId;
 
 impl ModernUiState {
     /// Mirrors the program stored by `Stage4PanelState::apply_program` once per load.
@@ -26,6 +27,41 @@ impl ModernUiState {
     /// shows the focused layer there, but the Modern UI keeps layer A in the panel state and layer
     /// B in `piano_view_b`.
     pub fn sync_program(&mut self, state: &mut Stage4PanelState) {
+        self.sync_program_load(state);
+        if self.seen_preset_seq != state.preset_seq {
+            self.seen_preset_seq = state.preset_seq;
+            if let Some((preset, single)) = &state.loaded_preset {
+                self.mirror_preset(preset, *single);
+            }
+        }
+    }
+
+    /// Copies the layer B / C controls of a loaded section preset (a single-layer load takes layer
+    /// A of the file into the chosen layer). Layer A follows through the panel state.
+    fn mirror_preset(&mut self, preset: &SectionPreset, single: Option<LayerId>) {
+        match preset {
+            SectionPreset::Organ(o) => self.organ_view_b = OrganView::from_decoded_b(o),
+            SectionPreset::Piano(p) => match single {
+                Some(LayerId::PianoB) => self.piano_view_b = PianoView::from_decoded(&p.layer_a),
+                Some(_) => {}
+                None => self.piano_view_b = PianoView::from_decoded(&p.layer_b),
+            },
+            SectionPreset::Synth(s) => {
+                let layers = match single {
+                    Some(LayerId::SynthB) => vec![(0, &s.layer_a)],
+                    Some(LayerId::SynthC) => vec![(1, &s.layer_a)],
+                    Some(_) => Vec::new(),
+                    None => vec![(0, &s.layer_b), (1, &s.layer_c)],
+                };
+                for (i, l) in layers {
+                    let detune = self.synth_view[i].detune;
+                    self.synth_view[i] = SynthView::from_decoded(l, detune);
+                }
+            }
+        }
+    }
+
+    fn sync_program_load(&mut self, state: &mut Stage4PanelState) {
         if self.seen_program_seq == state.program_seq {
             return;
         }
@@ -81,6 +117,33 @@ impl ModernUiState {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_section_preset_refreshes_the_b_and_c_views() {
+        use nord_core::cbin::{OrganPresetDecoded, SynthPresetDecoded};
+        use nord_core::organ::OrganModel;
+        use nord_core::synth::SynthOscMode;
+
+        let mut state = Stage4PanelState::default();
+        let mut modern = ModernUiState::new(true);
+        let mut o = OrganPresetDecoded::default();
+        o.model_b = OrganModel::Vox;
+        state.apply_section_preset(&SectionPreset::Organ(Box::new(o)), None);
+        modern.sync_program(&mut state);
+        assert_eq!(modern.organ_view_b.model, OrganModel::Vox);
+
+        let mut d = SynthPresetDecoded::default();
+        d.layer_a.osc_mode = SynthOscMode::Sample;
+        let preset = SectionPreset::Synth(Box::new(d));
+        state.apply_section_preset(&preset, Some(LayerId::SynthC));
+        modern.sync_program(&mut state);
+        assert_eq!(modern.synth_view[1].osc_mode, SynthOscMode::Sample);
+        assert_eq!(
+            modern.synth_view[0].osc_mode,
+            SynthOscMode::Analog,
+            "B untouched"
+        );
+    }
+
     use super::*;
     use nord_core::synth_types::{LfoDestination, LfoShape};
 

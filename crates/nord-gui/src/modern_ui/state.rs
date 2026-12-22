@@ -165,6 +165,8 @@ pub struct ModernUiState {
     pub bpm: f32,
     /// `Stage4PanelState::program_seq` last mirrored by `program_mirror.rs`.
     pub seen_program_seq: u32,
+    /// `Stage4PanelState::preset_seq` last mirrored by `program_mirror.rs`.
+    pub seen_preset_seq: u32,
     pub pedal_tap: bool,
 
     // Per-section strip state (zones, sustain, pitch stick, aux kb) + Piano/FX/Synth extras
@@ -289,6 +291,7 @@ impl ModernUiState {
             transpose: 0,
             bpm: 120.0,
             seen_program_seq: 0,
+            seen_preset_seq: 0,
             pedal_tap: false,
             organ_sus: true,
             organ_pb: false,

@@ -147,13 +147,15 @@ pub fn render_piano_bay(
                     ui.add_space(7.0);
                     ui.spacing_mut().item_spacing.x = 12.0;
                     ui.vertical(|ui| {
-                        let foc = modern.kb.focus(Section::Piano) == 0;
-                        let (select, toggled) =
-                            layer_controls(ui, "A", &mut state.piano_a_active, foc, ACCENT_PIANO);
-                        if select {
-                            modern.kb.select_layer(Section::Piano, 0);
-                        }
-                        if toggled {
+                        if layer_controls(
+                            ui,
+                            "A",
+                            &mut state.piano_a_active,
+                            &mut modern.kb,
+                            Section::Piano,
+                            0,
+                            ACCENT_PIANO,
+                        ) {
                             audio.send_command(AudioCommand::SetLayerActive(
                                 2,
                                 state.piano_a_active,
@@ -165,13 +167,15 @@ pub fn render_piano_bay(
                         }
                     });
                     ui.vertical(|ui| {
-                        let foc = modern.kb.focus(Section::Piano) == 1;
-                        let (select, toggled) =
-                            layer_controls(ui, "B", &mut state.piano_b_active, foc, ACCENT_PIANO);
-                        if select {
-                            modern.kb.select_layer(Section::Piano, 1);
-                        }
-                        if toggled {
+                        if layer_controls(
+                            ui,
+                            "B",
+                            &mut state.piano_b_active,
+                            &mut modern.kb,
+                            Section::Piano,
+                            1,
+                            ACCENT_PIANO,
+                        ) {
                             audio.send_command(AudioCommand::SetLayerActive(
                                 3,
                                 state.piano_b_active,
