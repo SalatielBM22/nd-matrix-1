@@ -101,7 +101,7 @@ Every custom UI widget in `crates/nord-gui` / `crates/nord-plugin` must render t
 - **Adjacent 8-Segment LED Ladder (`1..8`):**
   - Next to every drawbar slot is a white-framed vertical strip numbered `1` through `8` with 8 rectangular accent LEDs (`#35E0E8`).
   - Lights from the top down (`1..N`) to display the active drawbar registration (and any live Morph transition).
-  - Unlit while the Organ section is off and in Drawbar Live (EMPIRICAL: the hardware frame of the piano program `A:13 Felt Upright` shows no lit ladder, [D78](../DECISIONS.md)).
+  - Unlit while the Organ section is off and in Drawbar Live (EMPIRICAL: the hardware frame of the piano program `A:13 Felt Upright` shows no lit ladder, [D78](../decisions/D078-library-drawer-loads-start-from-an-init-program-the-organ.md)).
 - **Drawbar Cap Colors:**
   - Indices `0, 1` (`16'`, `5 1/3'`): Black (`#1A1C1E`)
   - Indices `2, 3` (`8'`, `4'`): White (`#ECEBE6`)
@@ -190,7 +190,7 @@ Mechanism: `ProgramUi::set_message` / `show(FwMessage)` store `(text, end_ms)` a
 
 | Item | This spec says | Manual / evidence | Status |
 |---|---|---|---|
-| Morph target display (§4.4) | Amber glowing arc around the knob | Manual p.11: green Morph LEDs at the bottom-left of the knob show morph assignment | Spec wrong; renderer to follow the manual (B8, [D15](../DECISIONS.md#d15-hybrid-blender-baked-sprite--egui-painter-25d-rendering)) |
+| Morph target display (§4.4) | Amber glowing arc around the knob | Manual p.11: green Morph LEDs at the bottom-left of the knob show morph assignment | Spec wrong; renderer to follow the manual (B8, [D15](../decisions/D015-hybrid-blender-baked-sprite-egui-painter-25d-rendering.md)) |
 | Fader LED ladder (§4.1) | 11 segments | Manual text does not state the LED count (p.18, 23, 27 only say "LED graph"); the drawbar ladders are 8 LEDs (p.21) | `ASSUMED`; needs a panel-photo count ([control inventory](control-inventory.md)) |
 | Split-point LEDs (§3, keybed) | 3 red LEDs | Manual p.15: green LEDs above the keyboard, plus L/M/H LEDs above the SPLIT ON/SET button | Spec wrong; inventory records both (`keybed.split_leds`, `split.leds`) |
 
@@ -213,7 +213,7 @@ To keep every label legible on standard 1080p/1440p/4K monitors and inside DAW p
    | `Z`, `1`-`5`, section header | Focus a section; clears the panorama |
 
    The strip (56 logical px high, panel aspect) sits under the detailed view and draws section outlines only. State is `ViewState::panorama: Option<Rect>` in logical panel px; the default view is unchanged. Not persisted: the app persists no view settings (no eframe storage), so a new session starts in the overview with the drawer closed. The library drawer slides in and out (`SidePanel::show_animated`), `L` toggles it; library logic is unchanged.
-3. **Docked `.ns4b` Archive Browser & Knob Recall Mode:** The `.ns4b` library drawer docks as a resizable left `SidePanel` before the front-panel `CentralPanel` (never overlapping hardware controls), with an `Auto-close` toggle (enabled by default) that dismisses the browser upon selecting a Program, Piano, or Sample so the full top panel remains unobstructed. Several `.ns4b` banks can be open at once ([D239](../DECISIONS.md)): the first is the primary (Organize, Export, Live import), later ones merge into the Programs / Pianos / Samples lists; exact duplicates (same name, CRC-32, size) are skipped and different bytes under a taken name are listed as `<name> [<bank>]`. `Sync Knobs on Preset` defaults to `false` to match authentic non-motorized Nord Stage 4 hardware behavior (where OLEDs, `A:11..H:88` location, LED button rings, `fx_focus`, and layer/drawbar LED meters update while potentiometer caps keep their physical angle).
+3. **Docked `.ns4b` Archive Browser & Knob Recall Mode:** The `.ns4b` library drawer docks as a resizable left `SidePanel` before the front-panel `CentralPanel` (never overlapping hardware controls), with an `Auto-close` toggle (enabled by default) that dismisses the browser upon selecting a Program, Piano, or Sample so the full top panel remains unobstructed. Several `.ns4b` banks can be open at once ([D239](../decisions/D239-several-ns4b-banks-open-at-once-merged-catalog-exact.md)): the first is the primary (Organize, Export, Live import), later ones merge into the Programs / Pianos / Samples lists; exact duplicates (same name, CRC-32, size) are skipped and different bytes under a taken name are listed as `<name> [<bank>]`. `Sync Knobs on Preset` defaults to `false` to match authentic non-motorized Nord Stage 4 hardware behavior (where OLEDs, `A:11..H:88` location, LED button rings, `fx_focus`, and layer/drawbar LED meters update while potentiometer caps keep their physical angle).
 4. **No monetization UI (`ns4-s3pn`):** neither the standalone bar nor the plugin bar carries a sponsor, donate or purchase control, and the app opens no funding URL. The project stays strictly non-commercial under PolyForm Noncommercial 1.0.0 ([LEGAL.md](../LEGAL.md)).
 
 ## 5a. Double-stacked layout (design, issue #592)

@@ -247,11 +247,18 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn master_iir_is_flat_in_band_and_cuts_the_top_octave() {
+    fn master_iir_at_twice_the_frame_rate_is_flat_in_band() {
         let sets = master_iir_sets();
-        let g = |f: f64| sets.iter().map(|s| mag(s, f, 48_000.0)).product::<f64>();
-        assert!((g(100.0) - 1.0).abs() < 1e-3 && (g(5000.0) - 1.0).abs() < 1e-3);
-        assert!(g(20_000.0) < 0.01, "{}", g(20_000.0));
+        // the interpolator of `master_iir`: the sections run at 2 x 43,402.34 Hz
+        let g = |f: f64| {
+            let fs = 2.0 * 44_444_000.0 / 1024.0;
+            sets.iter().map(|s| mag(s, f, fs)).product::<f64>()
+        };
+        for f in [100.0, 5_000.0, 16_000.0] {
+            assert!((g(f) - 1.0).abs() < 2e-3, "{f}: {}", g(f));
+        }
+        assert!((0.70..0.76).contains(&g(20_000.0)), "{}", g(20_000.0));
+        assert!(g(30_000.0) < 0.03, "{}", g(30_000.0));
     }
 
     #[test]

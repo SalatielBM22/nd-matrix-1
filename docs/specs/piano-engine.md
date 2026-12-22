@@ -6,7 +6,7 @@ Specifies the 2-layer (`Piano A`, `Piano B`), 120-voice polyphonic Piano Engine,
 
 Implemented in [`crates/nord-core/src/piano.rs`](../../crates/nord-core/src/piano.rs).
 
-Until a library is loaded a layer plays a synthetic placeholder (`piano/default_grand.rs`, ASSUMED tone), built once per sample rate and shared by every layer and engine ([D478](../DECISIONS.md#d478-sample-rate-dependent-constructor-tables-are-built-once-per-rate)).
+Until a library is loaded a layer plays a synthetic placeholder (`piano/default_grand.rs`, ASSUMED tone), built once per sample rate and shared by every layer and engine ([D478](../decisions/D478-sample-rate-dependent-constructor-tables-are-built-once-per.md)).
 
 ---
 

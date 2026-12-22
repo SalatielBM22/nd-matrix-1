@@ -103,6 +103,7 @@ class BitReader:
 SPLIT_NOTE_TABLE = [41, 48, 53, 60, 65, 72, 77, 84, 89, 96]
 ORGAN_MODELS = ["B3", "Vox", "Farfisa", "Pipe1", "Pipe2"]
 VIBRATO_TYPES = ["V1", "C1", "V2", "C2", "V3", "C3"]
+VOX_VIBRATO_TYPES = ["V1", "V2", "V3"]
 PIANO_CATEGORIES = ["Grand", "Upright", "Electric", "Clav", "Digital", "Misc"]
 PIANO_TOUCHES = ["Light", "Medium", "Heavy"]
 PIANO_TIMBRES = ["Off", "Soft", "Mid", "Bright", "Dyno1", "Dyno2"]
@@ -324,6 +325,9 @@ def decode_organ_payload(payload: bytes) -> dict:
     rot_drive = round((r.read_bits(7) / 127.0) * 10.0, 2)
     r.set_bit_pos(130)
     vib_idx = min(r.read_bits(3), 5)
+    # organ bits 133 / 135: the Vox and Farfisa types (docs/research/organ-vibrato-types.md)
+    vox_type = min(r.read_bits(2), 2)
+    farfisa_type = r.read_bits(2)
 
     la = _decode_organ_layer(r, 144, (enable_i & 0x01) != 0, lvl_a / 127.0)
     lb = _decode_organ_layer(r, 392, (enable_i & 0x02) != 0, lvl_b / 127.0)
@@ -334,7 +338,12 @@ def decode_organ_payload(payload: bytes) -> dict:
         "model": la["model"],
         "enable_ii_mask": enable_ii,
         "percussion": la["percussion"],
-        "vibrato": {"enabled": la["vibrato_on"], "type": VIBRATO_TYPES[vib_idx]},
+        "vibrato": {
+            "enabled": la["vibrato_on"],
+            "type": VIBRATO_TYPES[vib_idx],
+            "vox_type": VOX_VIBRATO_TYPES[vox_type],
+            "farfisa_type": farfisa_type,
+        },
         "rotary": {"enabled": rot_enabled, "speed": rot_speed, "drive": rot_drive},
         "layer_a": la,
         "layer_b": lb,

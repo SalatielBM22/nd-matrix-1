@@ -1,0 +1,9 @@
+### D46. The SAMPLES kernel rule by key is the default; the voice key is the effective key
+
+- **Status:** accepted 2026-11-14
+- **Decided by:** Yuri Olive (PR for `feat/arm-sy-voice-update`; evidence [synth-sample-kernel-rule](../research/synth-sample-kernel-rule.md) section 12)
+- **Context:** D22 flips a default only after an end-to-end check. D35, D37 and D38 kept `--sample-kernel key` opt-in because no SAMPLES note-on had reached the voice update, so the key field `[voice + 8]` and the kernel record write `0x9243B` were never captured.
+- **Decision:** `--sample-kernel` defaults to `key` (`FirmwareOptions::default`, `firmware_all`, `SynthLayer::new`); `--sample-kernel ratio` and `--legacy-all` keep the ASSUMED ratio rule. The GUI Firmware bar has no kernel control and follows `FirmwareOptions::default`.
+- **Why:** With the sample bound to synth layer A and the voice update run (`tools/arm_sy_voice.py`), the stores `0xC01E0A00` and `0xC01E0A10` and the record write were captured for nine keys: the stored key equals the played note, `[voice + 0x18]` is 0, and `0x9243B` equals `0xE3400 + 0xC00 k` for the kernel `k` of the rule on that key (48 and 59: 1, 60 and 71: 2, 72 and 83: 3, 84 and 95: 4, 96: 5). The ring record holds the played key plus the user's Octave Shift and global transpose, so the key is the effective key; the engine has no transposition on the synth path, so `Voice::note` is that key.
+- **Alternatives:** Keep it opt-in until the voice stores with Octave Shift or transpose are captured too (rejected: the engine does not apply them to the synth layer, the record level shows the effective key); also flip `--sample-pitch fw` (rejected, D41).
+- **Impact:** `render_hash` changes (sample section only, 96,002 of 560,000 floats differ, largest difference 1.6e-4; `b1c91b53...` becomes `31577ee1...`); `FirmwareOptions::summary` prints `sample-kernel=ratio` instead of `sample-kernel=key`; tests updated.

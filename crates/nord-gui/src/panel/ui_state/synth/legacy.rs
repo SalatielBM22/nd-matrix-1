@@ -37,21 +37,7 @@ impl SynthUi {
             let l = &mut self.layers[0];
             let diff = |f: fn(&Legacy) -> f32| s.is_none_or(|p| f(&p) != f(&now));
             if s.is_none_or(|p| p.osc_mode != now.osc_mode) {
-                match now.osc_mode {
-                    SynthOscMode::Sample => l.sample_mode = true,
-                    SynthOscMode::Analog => {
-                        l.sample_mode = false;
-                        l.wave_type = 0;
-                    }
-                    SynthOscMode::Fm => {
-                        l.sample_mode = false;
-                        l.wave_type = 1;
-                    }
-                    SynthOscMode::Wavetable => {
-                        l.sample_mode = false;
-                        l.wave_type = 3;
-                    }
-                }
+                l.set_osc_mode(now.osc_mode);
             }
             if s.is_none_or(|p| p.waveform != now.waveform) && l.wave_type == 0 {
                 let found = ANALOG.iter().enumerate().find_map(|(c, cat)| {

@@ -1,6 +1,6 @@
 # ARM0 runtime (`crates/nord-arm`)
 
-Status: v0.4 (2026-11-28), beans `ns4-lle2`, `ns4-lla1`, decisions [D245](../DECISIONS.md), [D250](../DECISIONS.md), [D254](../DECISIONS.md), [D268](../DECISIONS.md). Measurements: [arm0-rust-runtime](../research/arm0-rust-runtime.md).
+Status: v0.4 (2026-11-28), beans `ns4-lle2`, `ns4-lla1`, decisions [D245](../decisions/D245-arm0-runs-in-a-native-rust-armv5te-core-cratesnord-arm-not.md), [D250](../decisions/D250-arm0-interpreter-gets-a-predecode-cache-with-page.md), [D254](../decisions/D254-arm0-runs-on-a-decoupled-producer-thread-behind-a-bounded.md), [D268](../decisions/D268-the-engines-arm-tick-budget-is-derived-in-one-module-and.md). Measurements: [arm0-rust-runtime](../research/arm0-rust-runtime.md).
 
 Native Rust ARM926EJ-S (ARMv5TE) interpreter that boots the user's OS v1.66 or v1.68 ARM0 image with the hardware the Python harness stubbed. Opt-in crate (no dependencies, not linked by the audio engine). Firmware bytes are never committed: the tests use synthetic in-memory code.
 
@@ -31,7 +31,7 @@ Native Rust ARM926EJ-S (ARMv5TE) interpreter that boots the user's OS v1.66 or v
 
 ## OS versions
 
-Firmware addresses (flow control, comm table, `operator new`, stubbed functions, init array, application thunk, main loop, AINTC table, SPI read routines, panel detect and wait ranges, board attach: 27 in all) are **found in the image at load time** by `machine/layout/` ([D267](../DECISIONS.md), [arm-layout-discovery](../research/arm-layout-discovery.md)):
+Firmware addresses (flow control, comm table, `operator new`, stubbed functions, init array, application thunk, main loop, AINTC table, SPI read routines, panel detect and wait ranges, board attach: 27 in all) are **found in the image at load time** by `machine/layout/` ([D267](../decisions/D267-the-arm0-harness-finds-its-firmware-addresses-by-masked.md), [arm-layout-discovery](../research/arm-layout-discovery.md)):
 
 | File | Role |
 |---|---|
@@ -102,8 +102,8 @@ Capped: `null_calls` (4096, `null_call_count` counts all), `Mem::auto_mapped` (4
 | Stubs ported, no Python callbacks | done (timer, ports, SPI read return partial: `ns4-lle5` for live layers) |
 | Idle / WFI / poll fast-forward | done; state and message content equal to full execution on the 6 benchmark phases |
 | Mean below 1.0 ms/tick on real boot + load + keys | done: 0.09 to 0.13 ms (tail follow-up 2 table) (0.20 to 0.34 before the predecode cache) |
-| Every tick below 1.0 ms | NOT met at any of the four budgets (7 interleaved runs, host load 76 to 84 %): 150 k: 41 [7 .. 46] ticks of 1,900 over 1 ms, max 1.80 [1.30 .. 2.07] ms, backlog 5.4 [0.3 .. 7.3] ms; 200 k: 37 [10 .. 38], max 2.20, backlog 16.6; 300 k: 26, 2.81, 27.3; 456 k: 20, 3.86, 32.8. Cause: every over-budget tick executes the whole budget (one non-idle stretch of about 6.5 M instructions), so the tick cost is budget / rate and the criterion needs a rate of at least 150, 200, 300, 456 M insns/s against 185 to 198 M at best. Unticked ([D254](../DECISIONS.md)) |
-| Message latency through a decoupled queue | done on the real image with a producer thread ([D254](../DECISIONS.md), `arm-rt-bench`): queue 25, 42, 57, 69 ticks at 150 k, 200 k, 300 k, 456 k gives 0 to 2 underruns of 1,900 ticks per run in 5 cold-start real-time runs each (one tick per deadline; 11 in 38,000 ticks over 20 runs; with a 50 ms prefill 0 in 5 runs at 200 k); a 1-tick queue underran 0.05 to 2.7 % (up to 27 ms late). The first version (consumer took every ready tick, hidden 50 ms prefill) reported 0 underruns; that claim is withdrawn Live MIDI is applied up to the queue length late while it is full |
+| Every tick below 1.0 ms | NOT met at any of the four budgets (7 interleaved runs, host load 76 to 84 %): 150 k: 41 [7 .. 46] ticks of 1,900 over 1 ms, max 1.80 [1.30 .. 2.07] ms, backlog 5.4 [0.3 .. 7.3] ms; 200 k: 37 [10 .. 38], max 2.20, backlog 16.6; 300 k: 26, 2.81, 27.3; 456 k: 20, 3.86, 32.8. Cause: every over-budget tick executes the whole budget (one non-idle stretch of about 6.5 M instructions), so the tick cost is budget / rate and the criterion needs a rate of at least 150, 200, 300, 456 M insns/s against 185 to 198 M at best. Unticked ([D254](../decisions/D254-arm0-runs-on-a-decoupled-producer-thread-behind-a-bounded.md)) |
+| Message latency through a decoupled queue | done on the real image with a producer thread ([D254](../decisions/D254-arm0-runs-on-a-decoupled-producer-thread-behind-a-bounded.md), `arm-rt-bench`): queue 25, 42, 57, 69 ticks at 150 k, 200 k, 300 k, 456 k gives 0 to 2 underruns of 1,900 ticks per run in 5 cold-start real-time runs each (one tick per deadline; 11 in 38,000 ticks over 20 runs; with a 50 ms prefill 0 in 5 runs at 200 k); a 1-tick queue underran 0.05 to 2.7 % (up to 27 ms late). The first version (consumer took every ready tick, hidden 50 ms prefill) reported 0 underruns; that claim is withdrawn Live MIDI is applied up to the queue length late while it is full |
 | Instruction budget per ms | bounded, not measured: <= clock x IPC (300 k to 456 k); 200 k stays ASSUMED; sensitivity measured at 100 k, 200 k, 300 k, 456 k. Per 24 kHz tick: ceiling 19,000 (firmware clock 456 MHz, CPI 1, D268); the firmware needs a median 4.7 k per tick outside the load stretch (EMPIRICAL, `arm-tick-census`); CPI and the board PLL0 open (OQ47) |
 | Synthetic tests only | done |
 

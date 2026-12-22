@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fine Tune menu value to tune-table index, checked against the ARM code (v1.66).
 
-`Edt_Sys_kFineTune` (edit 0x35, -50..50, `docs/research/data/arm-edit-params.csv`) reaches the
+`Edt_Sys_kFineTune` (edit 0x35, -50..50, `docs/research/arm-edit-params.csv`) reaches the
 table `0xC027D9D8` as `trunc(value * 64 / 50) + base + 0x1F3`; the table steps by 1/128 semitone.
 
 Usage: python tools/arm_fine_tune.py <bank0_CODE.bin>   (local file, never committed)

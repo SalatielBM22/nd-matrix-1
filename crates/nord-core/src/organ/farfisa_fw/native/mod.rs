@@ -127,9 +127,9 @@ impl FarfisaNative {
     #[cfg(test)]
     pub(super) fn window_like_machine(&self) -> Win {
         let mut w = self.win.clone();
-        for f in 0..2 {
-            for (k, v) in self.ring[f].iter().enumerate() {
-                w.set_word(RING[f] + k as u32, (v >> 8) as u32);
+        for (&base, ring) in RING.iter().zip(&self.ring) {
+            for (k, v) in ring.iter().enumerate() {
+                w.set_word(base + k as u32, (v >> 8) as u32);
             }
         }
         w

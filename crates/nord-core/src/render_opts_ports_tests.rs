@@ -369,9 +369,11 @@ fn wired_word_flags_parse_summarize_and_apply() {
         "--fx-compressor-response",
         "--fx-delay-fb-filter",
         "--fx-delay-ping-pong",
+        "--fx-delay-swing",
     ];
     let o = FirmwareOptions::from_args(&args(&flags)).unwrap();
     assert!(o.fx.compressor_response && o.fx.delay_fb_filter && o.fx.delay_ping_pong);
+    assert!(o.fx.delay_swing);
     for f in flags {
         assert!(o.summary().contains(f.trim_start_matches('-')), "{f}");
     }
@@ -381,5 +383,60 @@ fn wired_word_flags_parse_summarize_and_apply() {
     o.apply_to(&mut e);
     assert!(e.fx_chains.iter().all(|c| c.firmware_fx.compressor_response
         && c.firmware_fx.delay_fb_filter
-        && c.firmware_fx.delay_ping_pong));
+        && c.firmware_fx.delay_ping_pong
+        && c.firmware_fx.delay_swing));
+}
+
+#[test]
+fn rotary_cabinet_is_off_by_default_and_reaches_both_organ_layers() {
+    let on = |v: &str| vec!["--rotary-cabinet".into(), v.into()];
+    assert!(!FirmwareOptions::default().rotary_cabinet);
+    assert!(FirmwareOptions::from_args(&on("off")).is_ok());
+    assert!(FirmwareOptions::from_args(&on("x")).is_err());
+    let o = FirmwareOptions::from_args(&on("on")).unwrap();
+    assert!(o.rotary_cabinet && o.summary().contains("rotary-cabinet=on"));
+    let mut e = Stage4Engine::new(48_000.0);
+    assert!(e.organ_a.rotary_cabinet.is_none());
+    o.apply_exact(&mut e);
+    assert!(e.organ_a.rotary_cabinet.is_some() && e.organ_b.rotary_cabinet.is_some());
+    FirmwareOptions::default().apply_exact(&mut e);
+    assert!(e.organ_a.rotary_cabinet.is_none());
+    let mut e2 = Stage4Engine::new(48_000.0);
+    o.apply_to(&mut e2);
+    assert!(e2.organ_a.rotary_cabinet.is_some());
+}
+
+#[test]
+fn reapplying_rotary_cabinet_keeps_the_filter_history() {
+    let o = FirmwareOptions::from_args(&["--rotary-cabinet".into(), "on".into()]).unwrap();
+    for exact in [true, false] {
+        let mut e = Stage4Engine::new(48_000.0);
+        o.apply_exact(&mut e);
+        let c = e.organ_a.rotary_cabinet.as_mut().unwrap();
+        let warm = c.process([1.0, 1.0]);
+        if exact {
+            o.apply_exact(&mut e);
+        } else {
+            o.apply_to(&mut e);
+        }
+        let mut fresh = crate::organ::rotary_cabinet::RotaryCabinet::new(48_000.0);
+        let _ = fresh.process([1.0, 1.0]);
+        let kept = e
+            .organ_a
+            .rotary_cabinet
+            .as_mut()
+            .unwrap()
+            .process([0.0, 0.0]);
+        assert_eq!(kept, fresh.process([0.0, 0.0]), "{warm:?}");
+    }
+}
+
+#[test]
+fn to_rotary_bypass_is_off_by_default_and_reaches_every_fx_chain() {
+    assert!(!FirmwareOptions::default().fx.to_rotary_no_drive);
+    let o = FirmwareOptions::from_args(&args(&["--fx-to-rotary-bypass"])).unwrap();
+    assert!(o.fx.to_rotary_no_drive && o.summary().contains("fx-to-rotary-bypass"));
+    let mut e = crate::engine::Stage4Engine::new(48_000.0);
+    o.apply_to(&mut e);
+    assert!(e.fx_chains.iter().all(|c| c.firmware_fx.to_rotary_no_drive));
 }

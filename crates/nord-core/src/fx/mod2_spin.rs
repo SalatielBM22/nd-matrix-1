@@ -3,7 +3,9 @@
 //! Manual (OS v1.6x p.50-51): SPIN emulates a rotating speaker with a more neutral character and without separate
 //! rotor and horn; Rate changes ramp (the speed changes gradually); VARIATION shifts the movement from mostly the
 //! treble range to lower frequencies. ENS is modelled after a vintage Eminent organ effect (three modulated delay
-//! lines, cross-connected), VARIATION = mono. No firmware DSP is decoded: every number is `ASSUMED`/`EMPIRICAL`.
+//! lines, cross-connected), VARIATION = mono. Every number here is `ASSUMED`/`EMPIRICAL`. A loaded program runs the
+//! ported firmware stages (`FirmwareFx::mod2`); these models still play after a panel edit of the type,
+//! rate or variation, which clears the program's raw words (`clear_mod2_firmware_words`).
 
 use super::*;
 use crate::phase_wrap::wrap_pos;

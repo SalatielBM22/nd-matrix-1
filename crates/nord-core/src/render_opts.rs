@@ -362,6 +362,9 @@ pub struct FirmwareOptions {
     /// `--b3-wheel-law on|off` (`None` = off): the firmware tonewheel leakage and Click Level curve
     /// on the `B3Wheels` drawbar weights (`organ/b3_wheel_law.rs`, D500; needs `NS4_WAVE_TABLES`).
     pub b3_wheel_law: Option<bool>,
+    /// `--vox-vibrato-program on|off` (`None` = off): a Vox layer takes its vibrato depth from the
+    /// program's Vox vibrato type, not the B3 type (`engine/vox_vibrato.rs`, D1089).
+    pub vox_vibrato_program: Option<bool>,
     /// `--farfisa-processor on|off` (`None` = off): the Farfisa key-down weights and measured line
     /// gain of the processor `0x122B85` on `--tone-source farfisa`-style `FarfisaWheels` layers.
     pub farfisa_processor: Option<bool>,
@@ -400,6 +403,12 @@ pub struct FirmwareOptions {
     /// `--firmware-piano-dyn-comp`: `PianoLayer::firmware_dyn_comp` (opt-in, D450; not part of
     /// `--firmware-all`, the evidence is the LLE only).
     pub piano_dyn_comp: bool,
+    /// `--firmware-master-stage`: `MasterBus::firmware_output` (opt-in, D1081; not part of
+    /// `--firmware-all`).
+    pub master_stage: bool,
+    /// `--firmware-master-compressor`: `MasterBus::set_firmware_compressor_follow` (opt-in, D1081;
+    /// not part of `--firmware-all`, the master-bus position is ASSUMED).
+    pub master_compressor: bool,
     /// `--piano-keyup-fw`: `PianoLayer::firmware_key_up` (firmware key-up ratio and decay on the
     /// engine envelope path, opt-in; D226).
     pub piano_key_up: bool,
@@ -617,6 +626,9 @@ pub struct FirmwareOptions {
     /// `--leslie-drive boot|program`: `program` writes the program's Leslie drive into the drive
     /// words of the firmware Leslie as the ARM does (VERIFIED words; default `boot` = 0).
     pub leslie_drive: bool,
+    /// `--rotary-cabinet on|off`: opt-in cabinet colour on the native rotary (default off,
+    /// `docs/research/organ-rotary-cabinet.md`).
+    pub rotary_cabinet: bool,
 }
 
 /// The engine defaults: every opt-in path off, except the firmware piano level, which is the
@@ -630,6 +642,7 @@ impl Default for FirmwareOptions {
             b3_tail: None,
             organ_key_click: None,
             b3_wheel_law: None,
+            vox_vibrato_program: None,
             farfisa_processor: None,
             b3_bass_processor: None,
             b3_bass_exact: None,
@@ -642,6 +655,8 @@ impl Default for FirmwareOptions {
             piano_touch: true,
             piano_slew: false,
             piano_dyn_comp: false,
+            master_stage: false,
+            master_compressor: false,
             piano_key_up: false,
             piano_pedal_voices: true,
             pedal_cc64: true,
@@ -703,6 +718,7 @@ impl Default for FirmwareOptions {
             leslie_gain_mdb: 0,
             leslie_ring: crate::fx::RingAdvance::ADVANCE,
             leslie_drive: false,
+            rotary_cabinet: false,
         }
     }
 }
@@ -769,6 +785,7 @@ impl FirmwareOptions {
             b3_tail: None,
             organ_key_click: None,
             b3_wheel_law: None,
+            vox_vibrato_program: None,
             farfisa_processor: None,
             b3_bass_processor: None,
             b3_bass_exact: None,
@@ -781,6 +798,8 @@ impl FirmwareOptions {
             piano_touch: true,
             piano_slew: false,
             piano_dyn_comp: false,
+            master_stage: false,
+            master_compressor: false,
             piano_key_up: false,
             piano_pedal_voices: true,
             pedal_cc64: true,
@@ -842,6 +861,7 @@ impl FirmwareOptions {
             leslie_gain_mdb: 0,
             leslie_ring: crate::fx::RingAdvance::ADVANCE,
             leslie_drive: false,
+            rotary_cabinet: false,
         }
     }
 
@@ -874,6 +894,9 @@ impl FirmwareOptions {
         }
         if let Some(v) = value("--organ-key-click") {
             o.organ_key_click = Some(parse_on_off("--organ-key-click", v)?);
+        }
+        if let Some(v) = value("--vox-vibrato-program") {
+            o.vox_vibrato_program = Some(parse_on_off("--vox-vibrato-program", v)?);
         }
         if let Some(v) = value("--b3-wheel-law") {
             o.b3_wheel_law = Some(parse_on_off("--b3-wheel-law", v)?);
@@ -951,6 +974,8 @@ impl FirmwareOptions {
         }
         o.piano_slew |= has("--piano-slew-fw");
         o.piano_dyn_comp |= has("--firmware-piano-dyn-comp");
+        o.master_stage |= has("--firmware-master-stage");
+        o.master_compressor |= has("--firmware-master-compressor");
         o.piano_key_up |= has("--piano-keyup-fw");
         o.piano_pedal_voices |= has("--firmware-piano-pedal-voices");
         if has("--legacy-piano-pedal-voices") {
@@ -1168,6 +1193,8 @@ impl FirmwareOptions {
         o.fx.compressor_response |= has("--fx-compressor-response");
         o.fx.delay_fb_filter |= has("--fx-delay-fb-filter");
         o.fx.delay_ping_pong |= has("--fx-delay-ping-pong");
+        o.fx.delay_swing |= has("--fx-delay-swing");
+        o.fx.to_rotary_no_drive |= has("--fx-to-rotary-bypass");
         o.fx.chorus_ext40 |= has("--chorus-ext40");
         if let Some(v) = value("--amp-path") {
             o.amp_path = Some(parse_amp_path(v)?);
@@ -1193,6 +1220,13 @@ impl FirmwareOptions {
                 "program" => true,
                 "boot" => false,
                 _ => return Err(format!("invalid --leslie-drive '{v}' (boot|program)")),
+            };
+        }
+        if let Some(v) = value("--rotary-cabinet") {
+            o.rotary_cabinet = match v {
+                "on" => true,
+                "off" => false,
+                _ => return Err(format!("invalid --rotary-cabinet '{v}' (on|off)")),
             };
         }
         if let Some(v) = value("--leslie-gain-db") {
@@ -1251,6 +1285,10 @@ impl FirmwareOptions {
         engine.piano_b.firmware_slew = self.piano_slew;
         engine.piano_a.firmware_dyn_comp = self.piano_dyn_comp;
         engine.piano_b.firmware_dyn_comp = self.piano_dyn_comp;
+        engine.master_bus.firmware_output = self.master_stage;
+        engine
+            .master_bus
+            .set_firmware_compressor_follow(self.master_compressor);
         engine.piano_a.firmware_key_up = self.piano_key_up;
         engine.piano_b.firmware_key_up = self.piano_key_up;
         engine.piano_a.firmware_pedal_voices = self.piano_pedal_voices;
@@ -1293,6 +1331,7 @@ impl FirmwareOptions {
         apply_b3_tail(engine, self.b3_tail);
         crate::render_opts_organ_click::apply_organ_key_click(engine, self.organ_key_click);
         crate::render_opts_organ_click::apply_b3_wheel_law(engine, self.b3_wheel_law);
+        crate::render_opts_organ_click::apply_vox_vibrato(engine, self.vox_vibrato_program);
         apply_farfisa_processor(engine, self.farfisa_processor);
         apply_b3_bass_exact(engine, self.b3_bass_exact);
         apply_b3_bass_processor(engine, self.b3_bass_processor);
@@ -1308,6 +1347,7 @@ impl FirmwareOptions {
         for organ in [&mut engine.organ_a, &mut engine.organ_b] {
             organ.leslie_fw_drive = self.leslie_drive;
         }
+        self.set_rotary_cabinet(engine);
         apply_synth_chain(engine, self.synth_chain);
         self.set_shape(engine);
         self.set_p_block(engine);
@@ -1322,6 +1362,22 @@ impl FirmwareOptions {
         apply_amp_path(engine, self.amp_path);
         self.set_rotary(engine);
         self.set_organ_level(engine);
+    }
+
+    /// Sets the opt-in rotary cabinet on both organ layers (the TO ROTARY bus mirrors it from
+    /// `organ_a` each block). The filter is a plain value: no allocation.
+    fn set_rotary_cabinet(&self, engine: &mut Stage4Engine) {
+        for organ in [&mut engine.organ_a, &mut engine.organ_b] {
+            // Keep the filter history while the option stays on: re-applying options mid-play
+            // must not restart the cabinet.
+            if !self.rotary_cabinet {
+                organ.rotary_cabinet = None;
+            } else if organ.rotary_cabinet.is_none() {
+                organ.rotary_cabinet = Some(crate::organ::rotary_cabinet::RotaryCabinet::new(
+                    organ.sample_rate,
+                ));
+            }
+        }
     }
 
     /// Sets every path to exactly this value, including back to the engine default. Runs on
@@ -1361,6 +1417,10 @@ impl FirmwareOptions {
         engine.piano_b.firmware_slew = self.piano_slew;
         engine.piano_a.firmware_dyn_comp = self.piano_dyn_comp;
         engine.piano_b.firmware_dyn_comp = self.piano_dyn_comp;
+        engine.master_bus.firmware_output = self.master_stage;
+        engine
+            .master_bus
+            .set_firmware_compressor_follow(self.master_compressor);
         engine.piano_a.firmware_key_up = self.piano_key_up;
         engine.piano_b.firmware_key_up = self.piano_key_up;
         engine.piano_a.firmware_pedal_voices = self.piano_pedal_voices;
@@ -1415,6 +1475,10 @@ impl FirmwareOptions {
             engine,
             Some(self.b3_wheel_law.unwrap_or(false)),
         );
+        crate::render_opts_organ_click::apply_vox_vibrato(
+            engine,
+            Some(self.vox_vibrato_program.unwrap_or(false)),
+        );
         apply_b3_bass_exact(engine, self.b3_bass_exact);
         for organ in [&mut engine.organ_a, &mut engine.organ_b] {
             if organ.b3_bass_processor_on() != bass {
@@ -1436,6 +1500,7 @@ impl FirmwareOptions {
         self.set_sample_kernel(engine);
         self.set_organ_level(engine);
         self.set_leslie(engine);
+        self.set_rotary_cabinet(engine);
         for organ in [&mut engine.organ_a, &mut engine.organ_b] {
             organ.set_farfisa_processor(self.farfisa_processor == Some(true));
         }
@@ -1626,6 +1691,12 @@ impl FirmwareOptions {
         if let Some(b) = self.organ_key_click {
             parts.push(format!("organ-key-click={}", if b { "on" } else { "off" }));
         }
+        if let Some(b) = self.vox_vibrato_program {
+            parts.push(format!(
+                "vox-vibrato-program={}",
+                if b { "on" } else { "off" }
+            ));
+        }
         if let Some(b) = self.b3_wheel_law {
             parts.push(format!("b3-wheel-law={}", if b { "on" } else { "off" }));
         }
@@ -1722,6 +1793,12 @@ impl FirmwareOptions {
         }
         if self.piano_dyn_comp {
             parts.push("piano-dyn-comp".into());
+        }
+        if self.master_stage {
+            parts.push("master-stage".into());
+        }
+        if self.master_compressor {
+            parts.push("master-compressor".into());
         }
         if self.measured_laws {
             parts.push("measured".into());
@@ -1891,6 +1968,9 @@ impl FirmwareOptions {
         if self.synth_fw_fm {
             parts.push("fw-fm".into());
         }
+        if self.rotary_cabinet {
+            parts.push("rotary-cabinet=on".into());
+        }
         if self.leslie_firmware {
             parts.push(format!(
                 "leslie=firmware ring={} gain={:+.1}dB drive={}",
@@ -1942,6 +2022,8 @@ impl FirmwareOptions {
         for (on, name) in [
             (self.fx.delay_fb_filter, "fx-delay-fb-filter"),
             (self.fx.delay_ping_pong, "fx-delay-ping-pong"),
+            (self.fx.delay_swing, "fx-delay-swing"),
+            (self.fx.to_rotary_no_drive, "fx-to-rotary-bypass"),
         ] {
             if on {
                 parts.push(name.into());
@@ -2206,6 +2288,55 @@ mod tests {
         let legacy = FirmwareOptions::from_args(&args(&["--firmware-all", "--legacy-all"]));
         assert_eq!(legacy, Ok(FirmwareOptions::legacy_all()));
         assert!(FirmwareOptions::from_args(&args(&["--tone-source", "bogus"])).is_err());
+    }
+
+    #[test]
+    fn firmware_master_flags_are_opt_in_only_and_reach_the_bus() {
+        let on = FirmwareOptions::from_args(&args(&[
+            "--firmware-master-stage",
+            "--firmware-master-compressor",
+        ]))
+        .unwrap();
+        assert!(on.master_stage && on.master_compressor);
+        assert!(on.summary().contains("master-stage"));
+        assert!(on.summary().contains("master-compressor"));
+        for o in [
+            FirmwareOptions::default(),
+            FirmwareOptions::firmware_all(),
+            FirmwareOptions::legacy_all(),
+        ] {
+            assert!(!o.master_stage && !o.master_compressor);
+        }
+        let render = |o: &FirmwareOptions, exact: bool| {
+            let mut e = Stage4Engine::new(48_000.0);
+            if exact {
+                o.apply_exact(&mut e);
+            } else {
+                o.apply_to(&mut e);
+            }
+            let out: Vec<u32> = (0..512)
+                .map(|n| {
+                    let x = (n as f32 * 0.07).sin() * 0.4;
+                    e.master_bus.process_frame([x, -x])[0].to_bits()
+                })
+                .collect();
+            (e.master_bus.firmware_output, out)
+        };
+        let mut plain = Stage4Engine::new(48_000.0);
+        let reference: Vec<u32> = (0..512)
+            .map(|n| {
+                let x = (n as f32 * 0.07).sin() * 0.4;
+                plain.master_bus.process_frame([x, -x])[0].to_bits()
+            })
+            .collect();
+        for exact in [false, true] {
+            let (flag, out) = render(&FirmwareOptions::default(), exact);
+            assert!(!flag);
+            assert_eq!(out, reference, "default master bus unchanged");
+            let (flag, out) = render(&on, exact);
+            assert!(flag);
+            assert_ne!(out, reference);
+        }
     }
 
     #[test]

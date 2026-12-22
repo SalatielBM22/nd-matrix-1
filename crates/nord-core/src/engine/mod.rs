@@ -101,6 +101,7 @@ mod tests_wah_pedal;
 mod undo;
 mod undo_ops;
 mod vibrato_ctrl;
+mod vox_vibrato;
 mod zone_assign;
 pub mod zone_table;
 
@@ -146,6 +147,7 @@ pub struct Stage4Engine {
     /// Vox / Farf vibrato shared by both organ layers (manual p.20-21); default off, see
     /// [`Self::apply_organ_sharing`].
     pub organ_shared_vibrato: bool,
+    vox_vibrato: vox_vibrato::VoxVibrato,
     pub piano_a: Box<PianoLayer>,
     pub piano_b: Box<PianoLayer>,
     pub synth_a: Box<SynthLayer>,
@@ -278,6 +280,7 @@ impl Stage4Engine {
             organ_a: heap(|| OrganLayer::new(fs)),
             organ_b: heap(|| OrganLayer::new(fs)),
             organ_shared_vibrato: false,
+            vox_vibrato: Default::default(),
             piano_a: heap(|| PianoLayer::new(fs)),
             piano_b: heap(|| PianoLayer::new(fs)),
             synth_a: heap(|| SynthLayer::new(fs)),
