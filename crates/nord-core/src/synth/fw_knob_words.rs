@@ -16,8 +16,10 @@
 use super::{cutoff_word_for_knob, fw_cutoff_hz_of_knob, fw_hz_of_r, FW_R_CLIP};
 use crate::cbin::FILTER_CUTOFF_HZ_TABLE;
 
-/// Index units of common word 1 (`2^24` per semitone) and the offset of the ARM law.
+/// VERIFIED: common word 1 counts `2^24` per semitone (`synth-knob-words-oracle.csv`, test
+/// `every_knob_word_gives_the_oracle_coefficient`, max err 2.8 cent).
 const WORD_UNIT: f32 = (1u32 << 24) as f32;
+/// VERIFIED: knob 52 is word 0 (same CSV and test).
 const INDEX_OFFSET: f32 = 52.0;
 
 /// Semitone cutoff index of an integer knob: `word / 2^24 + 52` (equal to the knob up to 117).

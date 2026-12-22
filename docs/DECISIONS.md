@@ -6,6 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [D490](#d490-synth-cutoff-follows-the-firmware-knob-word-opt-in---synth-knob-words-the-stage-selection-is-verified) | 2026-12-22 | Stored knob to common word 1 to corner, opt-in; `kFltType` and `osc_wave` stage selection verified on 225 recalled layers | proposed (renumber on merge) |
 | [D450](#d450-dyn-comp-as-on-the-lle-is-an-opt-in-the-layer-level-law-needs-no-change) | 2026-12-21 | Dyn Comp as on the LLE (no effect) is the opt-in `--firmware-piano-dyn-comp`; layer level and piano velocity laws match the LLE by slope; no default change | accepted (renumber on merge) |
 | [D461](#d461-the-remaining-arm-side-assumptions-are-ranked-by-a-one-value-sensitivity-run-no-default-changes) | 2026-12-21 | Remaining ARM-side `ASSUMED` values ranked by a one-value sensitivity run; `tick_step`, `PAD`, `SPIBUF` and a forced `r5 = 1` at `spi_count_check` move the lane (removing that stub does not); no default changes | accepted (renumber on merge) |
 | [D460](#d460-the-am17x-addresses-and-the-timer-clock-are-retagged-verified-from-the-public-manuals-and-the-firmware) | 2026-12-21 | AM17x addresses and bit numbers checked against the public data sheet and TRM; the 24 MHz timer input is what the firmware declares; `CPU_HZ` stays `ASSUMED` | accepted (renumber on merge) |
@@ -4281,3 +4282,12 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Alternatives:** make it the default (rejected, D22 and the gap above); remove the native compressor (rejected); correct the +8 to +10 dB offset (rejected: slopes cannot see it and the LLE receiver scales are ASSUMED).
 - **Impact:** default renders unchanged (`render_hash` identical to `main`). One CLI flag.
 - **Decided by:** agent, within the task's opt-in rule.
+
+### D490. Synth cutoff follows the firmware knob word (opt-in `--synth-knob-words`); the stage selection is verified
+
+- **Status:** proposed (renumber on merge)
+- **Context:** All ANALOG stage models exist, but the knob to strip word maps and the stage selection were tagged ASSUMED ([ROADMAP](ROADMAP.md) 7b.6, TD-11). The host turned the displayed cutoff into a strip word with the inverse of the idle ramp and back, which saturates at 10.9 kHz.
+- **Decision:** `SynthLayer::knob_words` (`--synth-knob-words`, default off) maps the stored cutoff knob to the corner the DSP computes from common word 1: `fc = 13.75 Hz * 2^((word / 2^24 + 52) / 12)`, `R` clipped at 1.99. It drops the round trip through `strip_cutoff_hz`. The `kFltType` identity table and the mode and wave to stage selection are tagged VERIFIED. No default changes.
+- **Why:** The real ARM hands the stored knob to the cutoff sender on 225 of 225 recalled layers and selects the same stage words as the host; the ORG core 2 pass reproduces the law for all 128 knobs within 2.8 cent after the harness offset ([synth-knob-words](research/synth-knob-words.md)). The default is not flipped because the guard scores (`synth_validate.py`) were not measured.
+- **Alternatives:** Flip the default now (rejected: no hardware clip score). Drop the fitted type and row factors together with the map (rejected: separate question, `--synth-filter-law` already does it, and D121 scored them better).
+- **Impact:** Default renders and `render_hash` are unchanged. With the flag, corners above 10.9 kHz open up to 30.5 kHz. New: `synth/fw_knob_words.rs`, `SynthLayerDecoded::filter_cutoff_knob`, `synth_knob_dump`, `tools/synth_knob_words.py`, two data CSVs.

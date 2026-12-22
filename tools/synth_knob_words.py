@@ -126,7 +126,9 @@ def stage_table(code: bytes, offset: int, count: int) -> list[int]:
     return list(struct.unpack_from(f"<{count}I", code, offset))
 
 
-def recall_one(job: tuple[str, str, str, str]) -> dict[int, tuple[int, int, int]]:  # pragma: no cover
+def recall_one(
+    job: tuple[str, str, str, str],
+) -> dict[int, tuple[int, int, int]]:  # pragma: no cover
     """Boot with one program and return `{layer: (cell, word1, word0)}`."""
     import arm_dsp_capture as cap
     import arm_keydown as kd
@@ -176,7 +178,8 @@ def cmd_recall(ns: argparse.Namespace) -> int:  # pragma: no cover - needs local
     ]
     with ProcessPoolExecutor(ns.jobs) as pool:
         results = list(pool.map(recall_one, jobs))
-    rows = [r for n, seen in zip(ns.names, results, strict=True) for r in recall_rows(n, seen, knobs)]
+    pairs = zip(ns.names, results, strict=True)
+    rows = [r for n, seen in pairs for r in recall_rows(n, seen, knobs)]
     write_csv(ns.csv, RECALL_HEADER, rows)
     bad = [r for r in rows if r[4] != r[11]]
     print(f"{len(ns.names)} programs, {len(rows)} layers, {len(bad)} cell mismatches")
