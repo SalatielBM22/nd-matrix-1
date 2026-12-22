@@ -445,6 +445,7 @@ impl ClapPlugin for NdMatrix1Plugin {
     ];
 }
 
+#[cfg(feature = "vst3")]
 impl Vst3Plugin for NdMatrix1Plugin {
     const VST3_CLASS_ID: [u8; 16] = *b"NDMatrix1Emulato";
     const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[
@@ -455,6 +456,7 @@ impl Vst3Plugin for NdMatrix1Plugin {
 }
 
 nih_export_clap!(NdMatrix1Plugin);
+#[cfg(feature = "vst3")]
 nih_export_vst3!(NdMatrix1Plugin);
 
 #[cfg(test)]
@@ -588,6 +590,7 @@ mod tests {
             <NdMatrix1Plugin as ClapPlugin>::CLAP_ID,
             "org.ndmatrix.nd-matrix-1"
         );
+        #[cfg(feature = "vst3")]
         assert_eq!(
             &<NdMatrix1Plugin as Vst3Plugin>::VST3_CLASS_ID,
             b"NDMatrix1Emulato"
