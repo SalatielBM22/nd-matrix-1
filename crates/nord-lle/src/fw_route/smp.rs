@@ -87,19 +87,14 @@ impl SmpFeed {
         nodes: &mut [Box<dyn BusNode>],
         levels: &Levels,
     ) {
-        let units = self.pending.as_chunks::<UNIT_PAIRS>().0;
+        let (units, _) = self.pending.as_chunks::<UNIT_PAIRS>();
         if units.is_empty() {
             return;
         }
         for (t, &dm) in self.slots.0[half].iter().enumerate() {
             let unit = units[t * units.len() / 2];
             let words: Vec<u32> = unit.iter().flatten().map(|x| x.to_bits()).collect();
-            for (k, part) in words
-                .as_chunks::<{ SLOT_WORDS as usize }>()
-                .0
-                .iter()
-                .enumerate()
-            {
+            for (k, part) in words.as_chunks::<UNIT_PAIRS>().0.iter().enumerate() {
                 let Some(c) = fx[k].and_then(|n| nodes[n].core_mut()) else {
                     continue;
                 };
