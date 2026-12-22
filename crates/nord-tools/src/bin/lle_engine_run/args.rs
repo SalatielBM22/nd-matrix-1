@@ -67,7 +67,7 @@ pub struct Args {
     /// stand-in) instead of its post stage ring, which stays silent in this engine; default off.
     pub smp_bus_tap: bool,
     /// `--legacy-sy-two-isrs`: the SY runs two interrupts per pass without the voice cores' pitch
-    /// link, as before D1149 (`nord_sharc::runner::sy_rate`). Default off.
+    /// link, as before D1213 (`nord_sharc::runner::sy_rate`). Default off.
     pub legacy_sy_two_isrs: bool,
 }
 

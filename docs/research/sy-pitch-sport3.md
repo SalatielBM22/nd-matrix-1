@@ -95,7 +95,7 @@ Golden `sy-key`, 9,000 ticks, on `main` with `arm/sample.nsmp4` = the Carina Acc
 - Not measured: release timing, the D205 voice census.
 - Three image tests fail on `main` with these inputs, unrelated to this note: the two `sy_key_*` audio tests of `sample_layer_gate.rs` and `without_the_entry_the_voice_is_a_dc_level`.
 
-## 8. The default flip (2026-12-22)
+## 8. The default flip (2026-12-22, [D1213](../decisions/D1213-sy-once-per-pass-and-pitch-link-by-default.md))
 
 The LLE now runs the SY once per pass, taps both frames of each interrupt and links the voice cores to the pitch table whenever `sy`, `pno2`, `org1` and `org2` are loaded. The SMP keeps two interrupts per pass. `--legacy-sy-two-isrs` restores the previous run.
 

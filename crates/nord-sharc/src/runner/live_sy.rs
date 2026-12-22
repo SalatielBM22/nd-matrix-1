@@ -289,7 +289,7 @@ impl SyModel {
     /// The model of a live (engine) SY or SMP node, D283: burst delivery while the boot commands
     /// arrive, then [`DEFAULT_PACE`] pairs per audio frame. Both are counted in passes: the burst
     /// lasts [`BOOT_LOG_FEEDS`] / [`FRAMES_PER_PASS`] passes and a pass takes the same number of
-    /// pairs whether the chip serves it in one interrupt (SY, D1149) or two. [`legacy_unpaced`]
+    /// pairs whether the chip serves it in one interrupt (SY, D1213) or two. [`legacy_unpaced`]
     /// keeps the burst for the whole run. Recorded replay nodes use [`Self::unpaced`] directly.
     pub fn live(self) -> Self {
         self.live_with(legacy_unpaced())

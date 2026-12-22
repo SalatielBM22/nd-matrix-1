@@ -1,4 +1,4 @@
-//! Audio interrupts of the sample chips per bus pass (D1149, `docs/research/sy-pitch-sport3.md`).
+//! Audio interrupts of the sample chips per bus pass (D1213, `docs/research/sy-pitch-sport3.md`).
 //!
 //! A pass is [`FRAMES_PER_PASS`] stereo frames. One SY interrupt renders two frames, so the SY
 //! takes one interrupt per pass. The SMP keeps one interrupt per frame.
@@ -19,12 +19,12 @@ pub const LEGACY_SY_TWO_ISRS_ENV: &str = "NS4_LLE_LEGACY_SY_TWO_ISRS";
 static LEGACY_SY_TWO_ISRS: AtomicBool = AtomicBool::new(false);
 
 /// `--legacy-sy-two-isrs` (also `NS4_LLE_LEGACY_SY_TWO_ISRS=1`): the SY runs two interrupts per
-/// pass without the voice cores' pitch link, as before D1149.
+/// pass without the voice cores' pitch link, as before D1213.
 pub fn set_legacy_sy_two_isrs(on: bool) {
     LEGACY_SY_TWO_ISRS.store(on, Ordering::Relaxed);
 }
 
-/// Whether the SY runs the pre D1149 way (flag or environment variable).
+/// Whether the SY runs the pre D1213 way (flag or environment variable).
 pub fn legacy_sy_two_isrs() -> bool {
     LEGACY_SY_TWO_ISRS.load(Ordering::Relaxed)
         || std::env::var(LEGACY_SY_TWO_ISRS_ENV).is_ok_and(|v| !v.is_empty() && v != "0")

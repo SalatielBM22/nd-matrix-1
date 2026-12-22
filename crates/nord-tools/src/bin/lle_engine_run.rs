@@ -19,7 +19,7 @@
 //!   --fx-routing  opt-in (D482, D1106): `firmware` wires the tone chips to the FX cores as the images'
 //!            SPORT DMA descriptors do; default `assumed`
 //!   --legacy-sy-two-isrs  the SY runs two interrupts per pass without the voice cores' pitch link,
-//!            as before D1149 (also `NS4_LLE_LEGACY_SY_TWO_ISRS=1`). By default it runs one, and
+//!            as before D1213 (also `NS4_LLE_LEGACY_SY_TWO_ISRS=1`). By default it runs one, and
 //!            with the three synth voice cores loaded they write its pitch table
 //!            (`docs/research/sy-pitch-sport3.md`)
 //!   --fx-reverb  opt-in (D455): serve the FX pool sizes and run the stage pumps; a type also

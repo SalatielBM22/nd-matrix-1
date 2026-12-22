@@ -67,7 +67,7 @@ impl FirmwareWorld {
             .and(smp_pace_from_env())
             .map(|(a, n)| [a.to_le_bytes(), (n as u64).to_le_bytes()].concat());
         if sc.loads("sy") && !legacy_sy_two_isrs() {
-            // one SY interrupt per pass and the pitch link (D1149): another run than the legacy one
+            // one SY interrupt per pass and the pitch link (D1213): another run than the legacy one
             parts.push(b"sy one isr per pass");
         }
         if let Some(b) = &pace_bytes {
