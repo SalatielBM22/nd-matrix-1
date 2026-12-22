@@ -46,9 +46,9 @@ impl LayerFxChain {
             self.retire_fw_mod1_rest();
             return None;
         }
-        // PUMP follows the Master Clock through a clock word (D149); every other type in sync
-        // stays on the engine model.
-        let pump_period = if matches!(ty, 10 | 11) {
+        // PUMP follows the Master Clock through a clock word (D149), A-PAN and TREM too under
+        // `mod1_clock`; every other type in sync stays on the engine model.
+        let pump_period = if self.mod1_stage_takes_clock(ty) {
             self.pump_clock_period_frames()
         } else {
             None
@@ -71,6 +71,7 @@ impl LayerFxChain {
         let amount = (self.mod1_amount.clamp(0.0, 1.0) * 127.0).round() as u32;
         let rate = u32::from(rate);
         let frac = self.mod1_rate_frac;
+        let (exact, word) = (self.firmware_fx.pump_clock_law, self.pump_clock_word);
         match &mut self.fw_mod1 {
             Some(st) if st.shape() == shape && st.hard() == hard => {
                 st.set_rate_fraction(frac);
@@ -83,7 +84,10 @@ impl LayerFxChain {
                 *slot = Some(st);
             }
         }
-        self.fw_mod1.as_mut().map(|st| st.process_frame([l, r]))
+        self.fw_mod1.as_mut().map(|st| {
+            st.set_clock(pump_period, exact, word);
+            st.process_frame([l, r])
+        })
     }
 
     /// The firmware RM / A-WAH / WAH / PUMP stages (`kFx1Type` 4 to 11). The PED variation of the

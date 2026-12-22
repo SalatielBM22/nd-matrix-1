@@ -174,6 +174,10 @@ pub struct FirmwareFx {
     /// keep the stored rate word and only the engine models follow the wheel. Only read with
     /// `mod1` or `pump`. Not in `FX_PORT_NAMES`, not in `ALL`.
     pub mod1_rate_morph: bool,
+    /// Opt-in: an A-PAN or TREM program with MST CLK follows the Master Clock in its firmware
+    /// routine (`fx/mod1_clock.rs`) instead of running free at the stored rate. Read with `mod1`.
+    /// Not in `FX_PORT_NAMES`, not in `ALL`, off by default.
+    pub mod1_clock: bool,
 }
 
 impl Default for FirmwareFx {
@@ -233,6 +237,7 @@ impl FirmwareFx {
         clean_drive: false,
         eq_comp_rate: false,
         mod1_rate_morph: false,
+        mod1_clock: false,
     };
 
     /// Every firmware port except the two reverb ports: delay laws and time, compressor, Mod 1,
@@ -276,6 +281,7 @@ impl FirmwareFx {
         clean_drive: false,
         eq_comp_rate: false,
         mod1_rate_morph: false,
+        mod1_clock: false,
     };
 }
 

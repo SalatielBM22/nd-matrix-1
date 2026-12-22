@@ -155,6 +155,26 @@ Checked 2026-11-17. Sources: the port `fw_pump.rs` (oracle verified, s7), [arm-t
 
 Engine (D149): `c[-29]` points at a clock word `c[0x2A]` (32 bit saw, wrap = `N` divisions, 0 at the clock start), `c[-28]` = `N`; the counter write and the `c[-32]` division increment of D134 are removed. The duck falls where `imul(word, N) + c[-18]` crosses the sign boundary, i.e. **on the beat** at word 0 (the D134 model put it half a division after the start; zero point ASSUMED, a clip with a known downbeat would settle it). A:25 clip: envelope line 2.098 Hz hardware, 2.097 Hz render, 2.10 Hz the law (`tools/pump_envelope_hz.py`); scores in D149 (flag off 5.90, counter model 5.01, clock word 5.33, lower is better). Probe output: [fx-pump-clock-probe.txt](data/fx-pump-clock-probe.txt) (`python tools/fx_pump_clock_probe.py CODE SRAM --cache SNAP --rate 73`). Free run is untouched (the new code writes only when `mod1_sync_beats` is set). Reproduce: `cargo test -p nord-core --lib fx::tests_fw_pump_sync fx::fw_pump_clock fx::fw_mod1_rest engine::tests_pump_load`.
 
+### 7.3 A-PAN and TREM under the Master Clock
+
+Checked 2026-12-22. Sources (local, never committed): OS v1.66 update, the `unicorn` ARM harness (`tools/fx_clients.py`), the `sharc-fx` oracle on FX core 2.
+
+`kFx1ClkEnable` = 1 with `kFx1RateClkDiv` rewrites every LFO row of the Mod 1 slot, not only the PUMP's:
+
+| Row | Position pointer | Multiplier | Free run | MST CLK |
+|---|---|---|---|---|
+| A-PAN `0x122D93` | `c[-0x1B]` | `c[-0x1A]` | own phase, 1 | clock word, `N(v)` |
+| TREM `0x122C39` | `c[-0x1D]` | `c[-0x1C]` | own phase, 1 | clock word, `N(v)` |
+| WAH | `c[-0x1D]` | `c[-0x1C]` | own phase, 1 | clock word, `N(v)` |
+| PUMP (s7.2) | `c[-29]` | `c[-28]` | own phase, 1 | clock word, `N(v)` |
+
+- VERIFIED (ARM run): the clock word is `0xC0C70` on synth and piano units (FX core 1) and `0xB03F9` on the organ unit (PNO core 1).
+- VERIFIED (ARM run): `N(v)` of A-PAN, TREM and WAH equals the PUMP table ([fx-pump-sync-n.csv](data/fx-pump-sync-n.csv)) for all 128 `v` on a synth, an organ and a piano unit.
+- VERIFIED (oracle): both ports with an external position match `sharc-fx` over 6 calls with the word moving (`tools/fx_mod1_clock.py`, `tests_mod1_clock_golden.rs`, tolerance 5e-6).
+- ASSUMED: the word restarts at the sync switch, so the cycle starts on the beat (as for the PUMP; `--pump-clock-law` uses the never reset PNO word instead).
+
+Wiring: opt-in `FirmwareFx::mod1_clock` (`--fx-mod1-clock`, `fx/mod1_clock.rs`). Off, an A-PAN / TREM program with MST CLK runs free at the stored rate, as before. On, program load sets `mod1_sync_beats = 32 / N(v)` and the firmware stage reads the clock word. WAH (types 8, 9) is not wired: its program load still ignores the flag and a host division keeps the engine model.
+
 ## Implications
 
 * The two most used Mod 1 types now have the firmware's own LFO shapes, depth laws and rate scale; the engine's 0.1 .. 15 Hz rate range for A-PAN and TREM is wrong by a factor of about 3 at the top.

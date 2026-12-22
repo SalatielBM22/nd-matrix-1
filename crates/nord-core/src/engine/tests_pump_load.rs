@@ -92,3 +92,33 @@ fn the_stored_rate_selects_the_captured_division() {
         assert_eq!(fx.mod1_sync_beats, Some(beats), "rate {rate}");
     }
 }
+
+#[test]
+fn an_auto_pan_keeps_the_stored_division_for_the_opt_in_before_or_after_the_load() {
+    let mut prog = program(73, true, true, 126.0);
+    prog.synth.fx_a.mod1_type_raw = 0;
+    let chain_of = |engine: &Stage4Engine| {
+        engine
+            .fx_chains
+            .iter()
+            .position(|c| c.mod1_type_raw == Some(0) && c.mod1_amount > 0.0)
+            .expect("the A-PAN chain")
+    };
+    let opts = crate::render_opts::FirmwareOptions::from_args(&["--fx-mod1-clock".to_string()])
+        .expect("flag");
+
+    let mut after = Stage4Engine::new(48_000.0);
+    after.apply_program(&prog);
+    let i = chain_of(&after);
+    assert_eq!(after.fx_chains[i].mod1_sync_beats, None);
+    opts.apply_to(&mut after);
+    assert_eq!(after.fx_chains[i].mod1_sync_beats, Some(1.0));
+
+    let mut before = Stage4Engine::new(48_000.0);
+    opts.apply_to(&mut before);
+    before.apply_program(&prog);
+    assert_eq!(
+        before.fx_chains[chain_of(&before)].mod1_sync_beats,
+        Some(1.0)
+    );
+}
