@@ -1,7 +1,7 @@
 ---
 # ns4-pgen
 title: Generate the engine layers as independent jobs
-status: in-progress
+status: completed
 type: task
 created_at: 2026-12-22T17:00:00Z
 updated_at: 2026-12-22T17:00:00Z
@@ -21,3 +21,6 @@ Render heavy presets faster with bit identical output.
 
 ## Out of Scope
 SIMD across FX racks, the mix stage, fusing generation with the FX stage.
+
+## Summary of Changes
+`engine/generate/` renders each layer as its own job on the FX pool, in a fork/join before the FX one, bit identical. PR #1201, D1201, [measurements](../../docs/research/fx-worker-pool.md) section 6.
