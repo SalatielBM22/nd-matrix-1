@@ -369,9 +369,11 @@ fn wired_word_flags_parse_summarize_and_apply() {
         "--fx-compressor-response",
         "--fx-delay-fb-filter",
         "--fx-delay-ping-pong",
+        "--fx-delay-swing",
     ];
     let o = FirmwareOptions::from_args(&args(&flags)).unwrap();
     assert!(o.fx.compressor_response && o.fx.delay_fb_filter && o.fx.delay_ping_pong);
+    assert!(o.fx.delay_swing);
     for f in flags {
         assert!(o.summary().contains(f.trim_start_matches('-')), "{f}");
     }
@@ -381,5 +383,6 @@ fn wired_word_flags_parse_summarize_and_apply() {
     o.apply_to(&mut e);
     assert!(e.fx_chains.iter().all(|c| c.firmware_fx.compressor_response
         && c.firmware_fx.delay_fb_filter
-        && c.firmware_fx.delay_ping_pong));
+        && c.firmware_fx.delay_ping_pong
+        && c.firmware_fx.delay_swing));
 }

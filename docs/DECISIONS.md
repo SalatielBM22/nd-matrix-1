@@ -64,6 +64,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 | [D369](#d369-the-synth-layer-gap-between-the-lle-lane-and-the-native-render-is-consistent-with-the-lle-only-fx1-stage-no-native-gain-and-no-flag-is-added) | 2026-12-21 | The ~16.4 dB lane gap of the 159-program census is consistent with the LLE-only FX1 stage (0.1513) that the native render does not have: residuals +0.3 (no law), +1.2 (x level) and -2.2 dB (x level^2, the like-for-like row, about 2 SE of 1.0 dB), not proven; no native gain or flag; `level_chain.rs` pins the stage constants in tests | accepted (renumber on merge) |
 | [D475](#d475-the-fx1-gains-are-two-per-bus-words-the-arm-writes-the-0811-factor-is-retagged-verified-fx1-does-not-explain-the-organ-and-piano-spread) | 2026-12-21 | FX1 multiplies synth buses by 0.25 x 3.25 (-1.80 dB, the former 0.811 factor) and SMP buses by 1.14 x 2.5 (+9.10 dB, both SMP pairs alike); the fader is applied once; the organ-piano spread is not explained (FX1 widens it); no native default or flag | accepted (renumber on merge) |
 | [D374](#d374-native-vox-chain-agrees-with-the-lle-lane-on-two-programs-at-a-settled-swell-the-census-runs-12000-ticks) | 2026-12-21 | Native Vox `chain` minus LLE lane is -0.02 / +0.04 dB on two programs at 12,000 ticks; the 9,000 tick census was 1.1 to 1.8 dB low | accepted (renumber on merge) |
+| [D505](#d505-the-firmware-swing-divisions-on-the-engines-synced-delay-are-opt-in) | 2026-12-22 | `--fx-delay-swing`: the engine synced delay uses the ARM swing ratios (1.16 beats) instead of 8/7 | accepted (renumber on merge) |
 | [D504](#d504-the-vibrato-bank-tags-follow-the-arm-pitch-anchor-gain-conversion-and-enable-link-are-verified) | 2026-12-22 | Vibrato bank: wheel 0, A4 (0.35 cent), gain conversion and enable link VERIFIED; B3 scanner stays ASSUMED | accepted (renumber on merge) |
 | [D503](#d503-click-level-high-is-a-weight-curve-in-the-firmware-the-default-6-db-burst-stays-assumed) | 2026-12-22 | Click Level High is a per-wheel weight curve, not +6 dB; default render keeps the burst | accepted (renumber on merge) |
 | [D500](#d500-opt-in-firmware-wheel-law-for-the-b3-tonewheel-leakage-and-click-level) | 2026-12-22 | Opt-in `--b3-wheel-law`: firmware tonewheel leakage matrix and High curve, read from the user's OS file | accepted (renumber on merge) |
@@ -4540,3 +4541,13 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** A mouse has no long press convention, and each action should take one click whatever has the focus.
 - **Alternatives:** Keep the hardware-like single button (rejected: the reported problem); double click to toggle (rejected: not discoverable).
 - **Impact:** `modern_ui/bays/`, `modern_ui/zones.rs`, [control-inventory](specs/control-inventory.md) 9b.2. Faders are 22 px shorter. The classic panel is unchanged.
+
+### D505. The firmware swing divisions on the engine's synced delay are opt-in
+
+- **Status:** accepted (renumber on merge).
+- **Decided by:** effect `ASSUMED` audit task.
+- **Context:** `DELAY_SYNC_BEATS` uses `8/7`, `4/7`, `2/7` beats for the three swing divisions; the ARM ratio table (`fx-delay-tempo.md`) gives 1.16, 0.58, 0.29. Program loaded delays already play the ARM values (`FirmwareFx::delay_time`, on by default); a delay synced without a `kDlyRateClkDiv` value (set from the panel on a fresh layer) plays the placeholders.
+- **Decision:** `FirmwareFx::delay_swing` (`--fx-delay-swing`, off by default) makes the engine path use the ARM values. `DELAY_SYNC_BEATS` is unchanged.
+- **Why:** The change is audible (1.5 % longer), so the default does not move without the owner's approval.
+- **Alternatives:** Edit the table (rejected: changes the default and the values hosts read back).
+- **Impact:** One switch. Default render unchanged.

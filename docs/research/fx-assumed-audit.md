@@ -1,0 +1,34 @@
+# Effect `ASSUMED` tags: which ones the firmware answers
+
+- **Checked:** 2026-12-22
+- **Sources:** `crates/nord-core/src/fx/` (all `ASSUMED` mentions outside Leslie, cabinet and master compressor / EQ), `firmware_fx.rs` defaults, [fx-delay-tempo](fx-delay-tempo.md), [fx-type-map](fx-type-map.md), [fx-mod-types](fx-mod-types.md), [assumed-constants-audit](assumed-constants-audit.md).
+- **Question:** which of the effect `ASSUMED` constants can the firmware settle now?
+
+## Result
+
+Most are on fallback models that the default no longer runs, because `FirmwareFx::DEFAULT` is `ALL`. That does not confirm their values, so they stay `ASSUMED`.
+
+| Constant | Verdict |
+|---|---|
+| Swing divisions (`tables.rs`) | ARM answers: 1.16 / 0.58 / 0.29 beats. Program path already uses them; engine path opt-in `--fx-delay-swing` (D505). The other 14 lengths and the order equal the ARM table |
+| `amp_variation` "no DSP difference" (`mod.rs`) | Stale comment: it selects the II amp types of the firmware stage. Comment fixed |
+| `mod2_spin.rs`, `reverb_variation.rs` "no firmware DSP is decoded" | Stale: the default runs `FwMod2` and the firmware reverb routines. Comments fixed; values are fallback only |
+| `modulation.rs` A-PAN / TREM shapes | Still reached under Master Clock sync and with no raw value; the firmware stage is free running only |
+| `modulation.rs` pedal CHOR and Bi-Phase variation values | Fallback for `--legacy-mod2` |
+| Mod 1 LFO rate range (`mod1_rate.rs`) | Not settled: the calls per frame of the piano and organ units is open (OQ21) |
+| Delay feedback effects (`delay.rs`, `types.rs`) | Not settled: no activation path found (fx-delay-tempo s3) |
+| Sync time hand-off (`fw_delay_sync.rs`) | Not settled: the clock object does not notify the unit in the harness |
+| Analog delay drive (`delay.rs`) | Not settled: waveshaper words not decoded |
+| Amp EQ shelf corners, mid Q, gain step (`tables.rs`, `fw_map.rs`) | Left to the comp / EQ sessions |
+| Model meanings (`fw_allpass`, `fw_amp_drive`, `fw_tone_stack`, `fw_coeffs`), ring sizes and per unit words (`fw_mod1_data`, `fw_mod2*`), 43.4 kHz coefficients (`fw_mod1_rest`, `fw_vibe_stage`) | Not retried: each needs its own capture |
+| `bypass.rs`, `idle_skip.rs`, `canon_rate.rs`, `fw_rate_match.rs` | Not firmware behaviour (host design choices) |
+
+## Implications
+
+- One audible difference was left between the firmware and a default-reachable path: the panel-set swing delay.
+- Deleting the duplicated fallback models would remove many of the remaining tags.
+
+## Follow-ups
+
+1. Capture the piano and organ units' Mod 1 call count (OQ21).
+2. Advance the harness time base so the clock object notifies the delay unit.

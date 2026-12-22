@@ -146,6 +146,10 @@ pub struct FirmwareFx {
     /// line, left to right at unity, right to left at the feedback). Not in `FX_PORT_NAMES`, not
     /// in `ALL`.
     pub delay_ping_pong: bool,
+    /// Opt-in (D505): the engine's tempo synced delay (no `kDlyRateClkDiv` value, so no firmware
+    /// time) takes the three swing divisions from the ARM ratio table (`fw_delay_sync`) instead of
+    /// the `8/7` placeholders of `DELAY_SYNC_BEATS`. Not in `FX_PORT_NAMES`, not in `ALL`.
+    pub delay_swing: bool,
 }
 
 impl Default for FirmwareFx {
@@ -200,6 +204,7 @@ impl FirmwareFx {
         chorus_ext40: false,
         delay_fb_filter: false,
         delay_ping_pong: false,
+        delay_swing: false,
     };
 
     /// Every firmware port except the two reverb ports: delay laws and time, compressor, Mod 1,
@@ -238,6 +243,7 @@ impl FirmwareFx {
         chorus_ext40: false,
         delay_fb_filter: false,
         delay_ping_pong: false,
+        delay_swing: false,
     };
 }
 
