@@ -12,6 +12,8 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 | [D476](#d476-the-wavetable-bank-is-built-from-shared-sine-rows) | 2026-12-22 | Build the wavetable bank from shared sine rows: same bits, first engine 88 ms to 20 ms | proposed (renumber on merge) |
 | [D477](#d477-organ-lookup-tables-are-built-once-per-process-and-shared) | 2026-12-22 | B3 wheel, tonewheel x and Vox blep tables are shared: warm construction 15 ms to 11 ms | proposed (renumber on merge) |
 | [D478](#d478-sample-rate-dependent-constructor-tables-are-built-once-per-rate) | 2026-12-22 | FX converter kernels and the default piano sound are shared per sample rate | proposed (renumber on merge) |
+| [D486](#d486-the-firmware-ping-pong-matrix-is-opt-in) | 2026-12-22 | `--fx-delay-ping-pong`: left to right at unity; flip proposed | proposed (renumber on merge) |
+| [D485](#d485-the-firmware-delay-feedback-filter-is-opt-in) | 2026-12-22 | `--fx-delay-fb-filter`: firmware all-pass pair on the delay line input; flip proposed | proposed (renumber on merge) |
 | [D450](#d450-dyn-comp-as-on-the-lle-is-an-opt-in-the-layer-level-law-needs-no-change) | 2026-12-21 | Dyn Comp as on the LLE (no effect) is the opt-in `--firmware-piano-dyn-comp`; layer level and piano velocity laws match the LLE by slope; no default change | accepted (renumber on merge) |
 | [D445](#d445-lle_golden-gets-an-opt-in-ns4_lle_master_clock-the-six-silent-arpeggiator-programs-sound-the-boot-log-replay-steps-them-at-120-bpm) | 2026-12-21 | Opt-in Master Clock return in the golden path: 6 of 6 silent arp programs sound; with the replayed boot log they step at 120 BPM, with the real recall at the native step | proposed (renumber on merge) |
 | [D461](#d461-the-remaining-arm-side-assumptions-are-ranked-by-a-one-value-sensitivity-run-no-default-changes) | 2026-12-21 | Remaining ARM-side `ASSUMED` values ranked by a one-value sensitivity run; `tick_step`, `PAD`, `SPIBUF` and a forced `r5 = 1` at `spi_count_check` move the lane (removing that stub does not); no default changes | accepted (renumber on merge) |
@@ -4242,6 +4244,24 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** `fm_stage1`/`fm_stage2` emit 4 samples per pass (2 bus frames at `F_SY`) with `inc_k = FIX(e_k * p0 * r, 31)` wrapping mod `2^32`, so `p0 = f / F_SY` yields `f` Hz only at `2 * F_SY`. Keeping it opt-in leaves default audio unchanged (`render_hash` identical to `main`, 8,040 lines, 2026-12-21). Re-measured 2026-12-21: `Synth Clarinet` fundamental LLE 261.8 Hz, native 261.6 Hz, 130.8 Hz before (research note s6).
 - **Alternatives:** Modify `FmVoice::select` to write `arm[0]` immediately (deferred: unverified across all `FM-H`/`FM-I` categories 49..53); flip `--synth-fw-fm` or D127 (rejected: fails D22, no hardware FM/WT clip).
 - **Impact:** `crates/nord-core/src/synth/fw_fm/{stream,voice}.rs`, [lle-synth-fm-wavetable-gaps](research/lle-synth-fm-wavetable-gaps.md), [OPEN-QUESTIONS](OPEN-QUESTIONS.md), [ROADMAP](ROADMAP.md). Default audio bit-identical.
+
+### D485. The firmware delay feedback filter is opt-in
+
+- **Status:** proposed 2026-12-22 (renumber on merge). No default change.
+- **Context:** The engine filters only the repeats with 280 Hz / 2.2 kHz one-poles (no recorded source). The firmware filters the input and the repeats with a feedback-dependent all-pass pair, also with the filter off (s3).
+- **Decision:** `FirmwareFx::delay_fb_filter` (`--fx-delay-fb-filter`) runs that pair on what enters the line, in place of the engine filter. Corners are evaluated at the engine rate.
+- **Why:** Closed form within 2 ulp of the ARM words, kernel null 3.8e-7 against the oracle.
+- **Alternatives:** A 1,024-word table per unit kind (rejected: firmware-derived data, D128, and the closed form is exact enough); wait for the whole routine (rejected: its waveshaper and damping words are not captured).
+- **Impact:** `fx/fw_delay_fb.rs`, shared with `FwDelay`. Flip proposed, s7.
+
+### D486. The firmware ping-pong matrix is opt-in
+
+- **Status:** proposed 2026-12-22 (renumber on merge). No default change.
+- **Context:** The engine scales both crossings by the feedback; the ARM writes `lr = 1` and `rl = fb` (s2).
+- **Decision:** `FirmwareFx::delay_ping_pong` (`--fx-delay-ping-pong`) uses the ARM's matrix on ping-pong programs. On an Analog delay the engine's `tanh(1.15 x)` drive then applies only to the pass scaled by the feedback (the unity crossing uses `tanh(x)`), so the repeats fade up to the same feedback as without ping-pong (ASSUMED).
+- **Why:** Words VERIFIED on the ARM, null 7.7e-8 against the oracle sends.
+- **Alternatives:** Flip directly (rejected: D22, no default change here).
+- **Impact:** `fx/delay.rs`. Flip proposed, s7.
 
 ### D435. Key detector: a frozen held-out truth set, labelled from frames only
 

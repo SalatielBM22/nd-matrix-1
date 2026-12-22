@@ -1128,6 +1128,8 @@ impl FirmwareOptions {
         }
         o.fx.pump_clock_law |= has("--pump-clock-law");
         o.fx.compressor_response |= has("--fx-compressor-response");
+        o.fx.delay_fb_filter |= has("--fx-delay-fb-filter");
+        o.fx.delay_ping_pong |= has("--fx-delay-ping-pong");
         o.fx.chorus_ext40 |= has("--chorus-ext40");
         if let Some(v) = value("--amp-path") {
             o.amp_path = Some(parse_amp_path(v)?);
@@ -1860,6 +1862,14 @@ impl FirmwareOptions {
         }
         if self.fx.compressor_response {
             parts.push("fx-compressor-response".into());
+        }
+        for (on, name) in [
+            (self.fx.delay_fb_filter, "fx-delay-fb-filter"),
+            (self.fx.delay_ping_pong, "fx-delay-ping-pong"),
+        ] {
+            if on {
+                parts.push(name.into());
+            }
         }
         if self.fx.chorus_ext40 {
             parts.push("chorus-ext40".into());

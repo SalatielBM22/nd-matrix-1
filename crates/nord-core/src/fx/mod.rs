@@ -29,6 +29,7 @@ mod fw_compressor;
 mod fw_defaults;
 mod fw_defaults_table;
 mod fw_delay;
+mod fw_delay_fb;
 pub mod fw_delay_sync;
 mod fw_delay_table;
 pub mod fw_delay_time;
@@ -243,6 +244,14 @@ mod tests_reserve_stages;
 mod tests_resonant_golden;
 #[cfg(test)]
 mod tests_rvb_wrap_golden;
+#[cfg(test)]
+mod tests_wired_words;
+#[cfg(test)]
+mod tests_wired_words_chain;
+#[cfg(test)]
+mod tests_wired_words_default;
+#[cfg(test)]
+mod tests_wired_words_golden;
 mod types;
 
 pub use biquad::*;
@@ -497,6 +506,8 @@ pub struct LayerFxChain {
     dfx_ap: Box<[[f32; 512]; 4]>,
     dfx_ap_idx: [usize; 4],
     delay_lp_state: [f32; 2],
+    /// Firmware feedback filter of `FirmwareFx::delay_fb_filter`.
+    fw_delay_filter: fw_delay_fb::FeedbackFilter,
     delay_hp_state: [f32; 2],
     fdn_bufs: Box<[[f32; FDN_BUF_LEN]; FDN_SIZE]>,
     fdn_write_indices: [usize; FDN_SIZE],
@@ -646,6 +657,7 @@ impl LayerFxChain {
             dfx_ap: crate::heap_array::zeroed_rows::<4, 512>(),
             dfx_ap_idx: [0; 4],
             delay_lp_state: [0.0; 2],
+            fw_delay_filter: fw_delay_fb::FeedbackFilter::default(),
             delay_hp_state: [0.0; 2],
             fdn_bufs: crate::heap_array::zeroed_rows::<FDN_SIZE, FDN_BUF_LEN>(),
             fdn_write_indices: [0; FDN_SIZE],
