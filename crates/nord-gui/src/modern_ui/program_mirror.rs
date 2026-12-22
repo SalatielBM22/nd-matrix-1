@@ -30,7 +30,7 @@ impl ModernUiState {
     /// shows the focused layer there, but the Modern UI keeps layer A in the panel state and layer
     /// B in `piano_view_b`.
     pub fn sync_program(&mut self, state: &mut Stage4PanelState) {
-        self.sync_program_load(state);
+        self.mirror_program_load(state);
         if let Some((preset, single)) = state.pending_preset.take() {
             self.mirror_preset(&preset, single);
         }
@@ -72,7 +72,7 @@ impl ModernUiState {
         }
     }
 
-    fn sync_program_load(&mut self, state: &mut Stage4PanelState) {
+    fn mirror_program_load(&mut self, state: &mut Stage4PanelState) {
         if self.seen_program_seq == state.program_seq {
             return;
         }

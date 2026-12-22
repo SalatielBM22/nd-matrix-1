@@ -23,4 +23,4 @@ A picked sample plays on the Synth layer it went into.
 Level of Synth B / C after a pick (plugin parameter default 0); a per-layer plugin oscillator mode parameter.
 
 ## Summary of Changes
-In the standalone, `poll.rs` sends a per-layer OscMode edit for B / C and flags the Modern UI view (`synth_sample_picks`). The plugin keeps its shared mode. Tests in `library/poll_sample_mode_tests.rs`. Spec rows in `synth-engine.md` and `daw-plugin.md`.
+`poll.rs` sends a per-layer OscMode edit for B / C and flags the Modern UI view (`synth_sample_picks`). Tests in `library/poll_sample_mode_tests.rs` and `editor/sink.rs`. Spec rows in `synth-engine.md` and `daw-plugin.md`.

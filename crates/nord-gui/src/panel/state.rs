@@ -118,13 +118,13 @@ pub struct Stage4PanelState {
     /// Counts `apply_program` calls; the Modern UI refreshes the values it keeps itself when it
     /// differs from the number it last saw (`modern_ui/program_mirror.rs`).
     pub program_seq: u32,
+    /// Synth B and C got a user-picked sample that the Modern UI view has not adopted yet.
+    pub synth_sample_picks: [bool; 2],
     /// The Preset Library load (preset, single layer) the Modern UI has not mirrored yet.
     pub pending_preset: Option<(
         nord_core::cbin::SectionPreset,
         Option<nord_core::morph::LayerId>,
     )>,
-    /// Synth B and C got a user-picked sample that the Modern UI view has not adopted yet.
-    pub synth_sample_picks: [bool; 2],
     /// The program of the last `apply_program`, for the Modern UI mirror.
     pub loaded_program: Option<Box<nord_core::cbin::ProgramDecoded>>,
 }
@@ -226,8 +226,8 @@ impl Default for Stage4PanelState {
             telemetry: Default::default(),
             leds: Default::default(),
             program_seq: 0,
-            pending_preset: None,
             synth_sample_picks: [false; 2],
+            pending_preset: None,
             loaded_program: None,
         }
     }

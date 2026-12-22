@@ -200,9 +200,10 @@ impl BackupLibraryState {
                             }
                         }
                     } else {
-                        let layer = layer_idx.clamp(1, 2);
-                        panel.loaded_sample_bc_names[layer - 1] = Some(sound_name.clone());
+                        panel.loaded_sample_bc_names[(layer_idx - 1).min(1)] =
+                            Some(sound_name.clone());
                         if !from_program {
+                            let layer = layer_idx.min(2);
                             if layer == 1 {
                                 panel.synth_b_active = true;
                                 audio.send_command(AudioCommand::SetLayerActive(5, true));
@@ -210,10 +211,8 @@ impl BackupLibraryState {
                                 panel.synth_c_active = true;
                                 audio.send_command(AudioCommand::SetLayerActive(6, true));
                             }
-                            // The pick switches this layer to Sample mode, as for layer A. Only
-                            // in the standalone: the plugin has one mode for the three layers, so
-                            // the edit would take layer A off its oscillator too.
-                            if audio.control().is_some() {
+                            if self.switch_bc_mode_on_pick {
+                                // The pick switches this layer to Sample mode, as for layer A.
                                 panel.synth_ui.layers[layer].sample_mode = true;
                                 panel.synth_sample_picks[layer - 1] = true;
                                 audio.send_command(AudioCommand::Synth(SynthEdit::Param(
@@ -433,6 +432,13 @@ mod tests {
         assert_eq!(panel.sample_name(0), None);
         assert_eq!(panel.sample_name(1), Some("S"));
         assert_eq!(panel.sample_name(2), Some("S"));
+    }
+
+    /// A Synth edit other than the oscillator mode, which every user pick sends.
+    fn is_preset_edit(c: &AudioCommand) -> bool {
+        use crate::audio::{SynthEdit, SynthParam};
+        matches!(c, AudioCommand::Synth(e)
+            if !matches!(e, SynthEdit::Param(_, SynthParam::OscMode(_))))
     }
 
     fn styled_sound() -> Arc<nord_core::synth::SynthSampleSound> {
@@ -735,7 +741,7 @@ mod tests {
             .iter()
             .any(|c| matches!(c, AudioCommand::LoadSynthSample { layer_idx: 1, .. })));
         assert!(
-            !cmds.iter().any(|c| matches!(c, AudioCommand::Synth(_))),
+            !cmds.iter().any(is_preset_edit),
             "the plugin owns the layer's values: {cmds:?}"
         );
     }
@@ -747,7 +753,7 @@ mod tests {
             .iter()
             .any(|c| matches!(c, AudioCommand::LoadSynthSample { layer_idx: 1, .. })));
         assert!(
-            !cmds.iter().any(|c| matches!(c, AudioCommand::Synth(_))),
+            !cmds.iter().any(is_preset_edit),
             "no preset edits: {cmds:?}"
         );
     }

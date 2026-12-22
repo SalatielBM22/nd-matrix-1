@@ -15,18 +15,7 @@ fn pick(
     layer: usize,
     from_program: bool,
 ) -> Vec<AudioCommand> {
-    let (audio, rx) = AudioHandle::standalone();
-    pick_with(lib, panel, layer, from_program, &audio);
-    std::iter::from_fn(|| rx.try_recv().ok()).collect()
-}
-
-fn pick_with(
-    lib: &mut BackupLibraryState,
-    panel: &mut Stage4PanelState,
-    layer: usize,
-    from_program: bool,
-    audio: &AudioHandle,
-) {
+    let (audio, rx) = AudioHandle::new();
     let ticket = lib.next_sample_ticket(layer);
     let _ = lib.result_tx.send(LibraryLoadOutcome::SynthSample {
         key: "Samp Lib/S.nsmp4".into(),
@@ -38,7 +27,8 @@ fn pick_with(
         ticket,
         apply_preset: false,
     });
-    lib.poll_results(panel, audio);
+    lib.poll_results(panel, &audio);
+    std::iter::from_fn(|| rx.try_recv().ok()).collect()
 }
 
 fn engine_modes(cmds: Vec<AudioCommand>) -> [SynthOscMode; 3] {
@@ -123,34 +113,37 @@ fn a_program_loaded_after_a_pick_wins_in_the_modern_view() {
 }
 
 #[test]
-fn the_plugin_keeps_its_shared_mode_on_a_b_or_c_pick() {
-    use crate::audio::{SynthEdit, SynthParam};
+fn a_synth_preset_loaded_after_a_pick_wins_in_the_modern_view() {
+    use nord_core::cbin::{SectionPreset, SynthPresetDecoded};
+    let mut lib = BackupLibraryState::new();
+    let mut panel = Stage4PanelState::default();
+    let mut modern = ModernUiState::new(false);
+    pick(&mut lib, &mut panel, 1, false);
+    pick(&mut lib, &mut panel, 2, false);
+    let preset = SectionPreset::Synth(Box::<SynthPresetDecoded>::default());
+    panel.apply_section_preset(&preset, None);
+    modern.sync_program(&mut panel);
+    assert_eq!(
+        modern.synth_view.map(|v| v.osc_mode),
+        [SynthOscMode::Analog; 2]
+    );
+}
+
+#[test]
+fn with_the_switch_off_a_b_or_c_pick_leaves_engine_and_views_alone() {
     for layer in [1, 2] {
         let mut lib = BackupLibraryState::new();
+        lib.switch_bc_mode_on_pick = false;
         let mut panel = Stage4PanelState::default();
-        // The plugin editor's handle has no control link.
-        let (audio, rx) = AudioHandle::new();
-        pick_with(&mut lib, &mut panel, layer, false, &audio);
-        assert!(!std::iter::from_fn(|| rx.try_recv().ok()).any(|c| matches!(
-            c,
-            AudioCommand::Synth(SynthEdit::Param(_, SynthParam::OscMode(_)))
-        )));
-        assert_eq!(panel.synth_sample_picks, [false; 2]);
+        let mut modern = ModernUiState::new(false);
+        let cmds = pick(&mut lib, &mut panel, layer, false);
+        assert!(!cmds.iter().any(|c| matches!(c, AudioCommand::Synth(_))));
+        assert_eq!(engine_modes(cmds), [SynthOscMode::Analog; 3]);
+        modern.sync_program(&mut panel);
+        assert_eq!(modern.synth_view[layer - 1].osc_mode, SynthOscMode::Analog);
         assert_eq!(
             panel.synth_ui.layers[layer].osc_mode(),
             SynthOscMode::Analog
         );
     }
-}
-
-#[test]
-fn a_preset_loaded_after_a_pick_wins_in_the_modern_view() {
-    let mut lib = BackupLibraryState::new();
-    let mut panel = Stage4PanelState::default();
-    let mut modern = ModernUiState::new(false);
-    pick(&mut lib, &mut panel, 1, false);
-    let preset = nord_core::cbin::SectionPreset::Synth(Default::default());
-    panel.apply_section_preset(&preset, None);
-    modern.sync_program(&mut panel);
-    assert_eq!(modern.synth_view[0].osc_mode, SynthOscMode::Analog);
 }
