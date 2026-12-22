@@ -169,6 +169,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", type=Path, required=True)
     ns = ap.parse_args(argv)
     records = [json.loads(p.read_text()) for p in sorted(ns.work.glob("*.json"))]
+    for r in [r for r in records if r["layer"] == "piano_b"]:
+        print(
+            f"{r['entry']}: left out, saved piano B result (LLE measures layer A)", file=sys.stderr
+        )
+        records.remove(r)
     rows = sorted((row_of(r) for r in records), key=lambda r: (r["scenario"], r["entry"]))
     if not rows:
         print(f"{ns.work}: no results", file=sys.stderr)

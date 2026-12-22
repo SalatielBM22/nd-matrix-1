@@ -87,3 +87,11 @@ def test_the_sample_must_be_the_stand_in_the_native_render_names(tmp_path, monke
     sample.write_bytes(b"flute")
     with pytest.raises(RuntimeError, match="stand-in"):
         s.check_standin(args)
+
+
+def test_a_saved_piano_b_record_is_removed_not_reused(tmp_path):
+    saved = tmp_path / f"{s.census.slug('Program/x.ns4p')}.json"
+    saved.write_text('{"layer": "piano_b"}')
+    with pytest.raises(RuntimeError, match="piano B"):
+        s.measure(argparse.Namespace(work=tmp_path), "Program/x.ns4p", "smp-key", 0)
+    assert not saved.exists()
