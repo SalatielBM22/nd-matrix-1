@@ -28,7 +28,14 @@ const SHARED: u32 = Group::Layers.bit()
     | Group::LayerFxVariation.bit();
 
 /// The groups a load of `preset` holds, so the block sync leaves its values in place.
-fn groups(preset: &SectionPreset) -> u32 {
+fn groups(preset: &SectionPreset, single: Option<LayerId>) -> u32 {
+    // Synth B / C keep their oscillator mode in groups of their own.
+    let modes = match single {
+        Some(LayerId::SynthA) => 0,
+        Some(LayerId::SynthB) => Group::SynthModeB.bit(),
+        Some(LayerId::SynthC) => Group::SynthModeC.bit(),
+        _ => Group::SynthModeB.bit() | Group::SynthModeC.bit(),
+    };
     SHARED
         | match preset {
             SectionPreset::Organ(_) => {
@@ -46,6 +53,7 @@ fn groups(preset: &SectionPreset) -> u32 {
                     | Group::SynthMod.bit()
                     | Group::SynthGate.bit()
                     | Group::SynthPattern.bit()
+                    | modes
             }
         }
 }
@@ -68,7 +76,7 @@ impl LoadedPresets {
     ) {
         engine.load_section_preset(&preset, single);
         params.program_overrides.rebaseline(params);
-        params.program_hold.hold(groups(&preset));
+        params.program_hold.hold(groups(&preset, single));
         // A whole-section load covers every earlier load of that section.
         let section = preset.section();
         let mut next = 0;
@@ -116,6 +124,19 @@ mod tests {
         o.model = model;
         o.drawbars_a = [1, 2, 3, 4, 5, 6, 7, 8, 0];
         Box::new(SectionPreset::Organ(Box::new(o)))
+    }
+
+    #[test]
+    fn a_synth_preset_holds_the_oscillator_mode_of_the_layers_it_writes() {
+        let synth = SectionPreset::Synth(Box::default());
+        let held = |single| {
+            let bits = groups(&synth, single);
+            [Group::SynthModeB, Group::SynthModeC].map(|g| bits & g.bit() != 0)
+        };
+        assert_eq!(held(None), [true, true]);
+        assert_eq!(held(Some(LayerId::SynthA)), [false, false]);
+        assert_eq!(held(Some(LayerId::SynthB)), [true, false]);
+        assert_eq!(held(Some(LayerId::SynthC)), [false, true]);
     }
 
     #[test]

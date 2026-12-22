@@ -164,3 +164,50 @@ fn a_synth_preset_loaded_after_a_pick_wins_in_the_modern_view() {
         [SynthOscMode::Analog; 2]
     );
 }
+
+#[test]
+fn a_preset_sound_leaves_the_layer_switches_and_modes_to_the_preset() {
+    for layer in 0..3 {
+        let mut lib = BackupLibraryState::new();
+        let mut panel = Stage4PanelState::default();
+        let (audio, rx) = AudioHandle::new();
+        let ticket = lib.next_sample_ticket(layer);
+        lib.preset_sample_ticket[layer] = ticket;
+        let _ = lib.result_tx.send(LibraryLoadOutcome::SynthSample {
+            key: "Samp Lib/S.nsmp4".into(),
+            layer_idx: layer,
+            sound: Arc::new(SynthSampleSound::new_synthetic(
+                "S", 60, &[0.0; 8], 48_000.0, None, 0,
+            )),
+            from_program: false,
+            ticket,
+            apply_preset: false,
+        });
+        lib.poll_results(&mut panel, &audio);
+        let cmds: Vec<_> = rx.try_iter().collect();
+        assert!(
+            matches!(cmds[..], [AudioCommand::LoadSynthSample { .. }]),
+            "layer {layer}: {cmds:?}"
+        );
+    }
+    for slot_b in [false, true] {
+        let mut lib = BackupLibraryState::new();
+        let mut panel = Stage4PanelState::default();
+        let (audio, rx) = AudioHandle::new();
+        lib.preset_piano_key[usize::from(slot_b)] = Some("Piano/P.npno".into());
+        let _ = lib.result_tx.send(LibraryLoadOutcome::Piano {
+            key: "Piano/P.npno".into(),
+            slot_b,
+            sound: Arc::new(nord_core::piano::NpnoSound::new_synthetic(
+                "P", 60, &[0.0; 8], 48_000.0,
+            )),
+            from_program: false,
+        });
+        lib.poll_results(&mut panel, &audio);
+        let cmds: Vec<_> = rx.try_iter().collect();
+        assert!(
+            matches!(cmds[..], [AudioCommand::LoadPianoSound { .. }]),
+            "slot_b {slot_b}: {cmds:?}"
+        );
+    }
+}
