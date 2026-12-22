@@ -77,13 +77,26 @@ A real-time caller waiting on normal priority workers is a priority inversion, a
 
 A worker that claimed a rack and then lost its core holds the block until it runs again. Four threads on 4 shared vCPUs leave no spare core. The count of slow blocks is the same, but some of them are now the pool's doing. This is why the worst block can grow (`typical` 2.62 to 7.13 ms in the earlier run, median of each run's worst). `ASSUMED`: a host with a spare core would show it less.
 
+## 5. Second run, block render and pool merged (2026-12-22)
+
+`main` before the two changes (`d67a33824`) against the merged result, `ns4 bench --scenario <s> [--fx-workers 0|3] [--paced]`, default 2000 blocks, 7 rounds with the variants alternated. Same VM type (4 vCPUs). Median of 7 runs, ms per block.
+
+| Mode | Scenario | mean: before | 0 | 3 | p99: before | 0 | 3 |
+|---|---|---|---|---|---|---|---|
+| back to back | worst | 2.16 | 2.13 | 1.51 | 2.71 | 2.74 | 2.10 |
+| back to back | typical | 0.72 | 0.69 | 0.54 | 0.84 | 0.83 | 0.71 |
+| paced | worst | 2.16 | 2.21 | 1.63 | 2.49 | 3.42 | 2.53 |
+| paced | typical | 0.72 | 0.79 | 0.63 | 0.91 | 1.32 | 1.12 |
+
+Output hashes were the same in all variants. With workers the mean is lower in all four rows and p99 is lower back to back. Paced p99 with workers is not better than before the changes. The host differs between sessions, so these numbers do not compare with section 2.
+
 ## Implications
 
 - **Mean:** lower with workers in every scenario, both modes: `worst` 33 % back to back and 30 % paced.
 - **p99: no reliable gain.** `worst` is 6 % lower back to back and 2 % lower paced in this run (30 % in the earlier one). `typical` and the organ scenarios are **worse** (up to 61 % back to back, 39 % paced).
 - **Worst block:** no better, often worse (section 4).
 - `worst` misses the deadline with and without workers, so this change does not fix #691 on this host.
-- The switch stays off by default. A dedicated multi core host has to be measured before anyone is told to turn it on.
+- The owner turned it on by default on Windows and Linux on 2026-12-22 with these limits known. A host with dedicated cores and Windows are still to be measured; `NS4_FX_WORKERS=0` turns it off.
 
 ## Not measured
 
