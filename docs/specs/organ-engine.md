@@ -423,6 +423,17 @@ Research: [organ-key-taper](../research/organ-key-taper.md). The ARM holds 128 k
 - Not covered: percussion, B3 Bass, the `--b3-processor` stage, other models.
 - Tests: `b3_key_taper::tests`, `render_opts_organ_click::tests`.
 
+#### 3.4.3 Firmware percussion key weights (`b3_perc_weights.rs`, opt-in `--b3-percussion-weights on`)
+
+Research: [organ-percussion-key-weights](../research/organ-percussion-key-weights.md). The ARM holds 128 keys x 2 harmonics (2nd, 3rd) of values; the percussion key word is `127 * value * 2^-19` (VERIFIED), and the B3 processor scales the partial by it (D465).
+
+- Off (default): the partial takes the 4' weight of the drawbar rows (ASSUMED).
+- On: the partial on the `B3Wheels` path is `A[wheel] * W_perc(key, harmonic)`. Where the ARM writes no window word (`n - 24 [+ 7]` outside 0..=78) the partial is silent (VERIFIED keys 21..108, ASSUMED outside).
+- The percussion level relative to the drawbars is unchanged (ASSUMED anchor).
+- Independent of 3.4.2 and of `--b3-percussion-envelope`.
+- The table is read at setup from `NS4_WAVE_TABLES` (D128, OS v1.66 and v1.68). Without the file `--b3-percussion-weights on` is an error; the library call keeps the default. Layer Init keeps it.
+- Tests: `b3_perc_weights::tests`, `render_opts_organ_click::tests`.
+
 ### 3.5 Swell pedal (D495, opt-in)
 
 With `--firmware-swell-law` the organ gain is the ARM word `520 v^2 / 2^23`; B3 layers add the bleed of processor `0x121E2B` ([arm-control-laws](../research/arm-control-laws.md) s2, s4). For B3, that `CC4` reaches the word its processor reads is `ASSUMED`. Default: linear with a B3 floor of 0.1 (`ASSUMED`, [midi-and-control](midi-and-control.md) s2a).
