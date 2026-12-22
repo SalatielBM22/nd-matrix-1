@@ -173,25 +173,52 @@ impl<F: Fp> Core<F> {
             #[cfg(test)]
             stray: 0,
         };
+        c.boot();
+        c
+    }
+
+    /// Returns a [`Core::new`] machine to its boot state without allocating (D483).
+    pub(super) fn reboot(&mut self) {
+        self.mem.fill(0);
+        self.rg = [[V::W(0); 2]; 16];
+        self.i = [0; 16];
+        self.m = [0; 16];
+        self.l = [0; 16];
+        self.b = [0; 16];
+        self.an = [false; 2];
+        self.az = [false; 2];
+        self.tf = [false; 2];
+        self.native = true;
+        self.ring = RingAdvance::ADVANCE;
+        self.calls = 0;
+        #[cfg(test)]
+        {
+            self.pcs.clear();
+            self.stray = 0;
+        }
+        self.boot();
+    }
+
+    /// Writes the boot memory image, registers and speed words into cleared memory.
+    fn boot(&mut self) {
         for &(base, words) in data_a::WINDOWS
             .iter()
             .chain(data_b::WINDOWS.iter())
             .chain(data_c::WINDOWS.iter())
         {
             for (k, &w) in words.iter().enumerate() {
-                c.wr(base + k as u32, w);
+                self.wr(base + k as u32, w);
             }
         }
         for n in 0..16 {
-            c.rg[n] = [V::W(data_a::ENTRY_R[n]), V::W(data_a::ENTRY_S[n])];
-            c.i[n] = data_a::ENTRY_I[n];
-            c.m[n] = data_a::ENTRY_M[n];
-            c.l[n] = data_a::ENTRY_L[n];
-            c.b[n] = data_a::ENTRY_B[n];
+            self.rg[n] = [V::W(data_a::ENTRY_R[n]), V::W(data_a::ENTRY_S[n])];
+            self.i[n] = data_a::ENTRY_I[n];
+            self.m[n] = data_a::ENTRY_M[n];
+            self.l[n] = data_a::ENTRY_L[n];
+            self.b[n] = data_a::ENTRY_B[n];
         }
-        c.wr(LIMIT, 0x7FFF_FFFF);
-        c.set_speed_words(data_a::SLOW_SPEED);
-        c
+        self.wr(LIMIT, 0x7FFF_FFFF);
+        self.set_speed_words(data_a::SLOW_SPEED);
     }
 
     /// A machine with zeroed memory windows `(base, words)` and no boot state: the multi-tap
