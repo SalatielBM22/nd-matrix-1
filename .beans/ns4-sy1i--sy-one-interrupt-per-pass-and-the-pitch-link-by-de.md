@@ -48,7 +48,7 @@ The LLE is the oracle for the native core: its default must run the SY at the ha
 - [x] Voice census still 10 of 10; boot messages all delivered before the first note (the FIFO is ordered and the note is not later); note-on latency not worse
 - [x] The opt-out reproduces the old digests
 - [x] `fw_route` runs and default runs write the same table entries
-- [ ] All AGENTS.md checks, and the SY image tests with local images (three image tests were failing before this work and still do: two `sy_key_*` of `sample_layer_gate.rs`, and `without_the_entry_the_voice_is_a_dc_level`)
+- [x] All AGENTS.md checks, and the SY image tests with local images (all `nord-lle` test targets after merging `main` of 2026-12-22, 407 passed)
 
 ## Out of Scope
 - SMP interrupt count. Its tap also skips the second TDM slot of the ring half (D200), so it may render two frames too; that needs its own oracle check.
@@ -56,4 +56,4 @@ The LLE is the oracle for the native core: its default must run the SY at the ha
 - Native engine changes. A search of `nord-core` found no time constant derived from the SY interrupt rate.
 
 ## Summary of Changes
-Baseline, PR 1 and the flip are done. The SY runs one interrupt per pass and the voice cores' pitch link is on by default; `--legacy-sy-two-isrs` restores the previous run bit for bit. It also turned out that the firmware routing had been dropping every other SY frame, and that the stand-in entry ignored the layer octave and the second and third layer. Open: the two unticked criteria.
+Baseline, PR 1 and the flip are done. The SY runs one interrupt per pass and the voice cores' pitch link is on by default; `--legacy-sy-two-isrs` restores the previous run bit for bit. It also turned out that the firmware routing had been dropping every other SY frame, and that the stand-in entry ignored the layer octave and the second and third layer. Open: the envelope criterion.
