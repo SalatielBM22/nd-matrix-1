@@ -1,6 +1,6 @@
 ### D501. No SIMD library and no engine block processing yet; a measured cabinet prototype is bit identical at 1.3x to 1.6x
 
-- **Status:** proposed (renumber on merge).
+- **Status:** superseded (the SIMD part, by D1102).
 - **Decided by:** pending (owner).
 - **Context:** Issue #691 proposes block processing and runtime-dispatched SIMD through `fearless_simd`. Portable release binaries are SSE2 on x86-64.
 - **Decision:** Add neither for now. Keep removing repeated and bounds-checked work in the scalar paths.
