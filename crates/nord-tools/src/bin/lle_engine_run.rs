@@ -15,12 +15,13 @@
 //!                [--no-dsp-ready] [--trace-smp-voice] [--irq-tick-step N] [--trace-sy-store ADDR:LEN] [--sy-service-feed] [--boot-gpio-ready] [--boot-budget N]
 //!                [--sample FILE.nsmp4 [--sample-bind-after TICK]]
 //!                [--dsp-message TICK:PATH:COMM:WORD:VALUE]...
-//!                [--fx-reverb off|0..=11] [--fx-routing assumed|firmware [--sy-pitch-link]] [--smp-bus-tap]
+//!                [--fx-reverb off|0..=11] [--fx-routing assumed|firmware] [--smp-bus-tap] [--legacy-sy-two-isrs]
 //!   --fx-routing  opt-in (D482, D1106): `firmware` wires the tone chips to the FX cores as the images'
 //!            SPORT DMA descriptors do; default `assumed`
-//!   --sy-pitch-link  opt-in, with the firmware routing: the voice cores write the SY pitch table
-//!            as its serial port 3 receives it and the SY runs one interrupt per pass; `--sample`
-//!            then binds without the stand-in entry (`docs/research/sy-pitch-sport3.md`)
+//!   --legacy-sy-two-isrs  the SY runs two interrupts per pass without the voice cores' pitch link,
+//!            as before D1149 (also `NS4_LLE_LEGACY_SY_TWO_ISRS=1`). By default it runs one, and
+//!            with the three synth voice cores loaded they write its pitch table
+//!            (`docs/research/sy-pitch-sport3.md`)
 //!   --fx-reverb  opt-in (D455): serve the FX pool sizes and run the stage pumps; a type also
 //!            selects that program reverb (v1.66 images; `off` is the dry reference)
 //!   --smp-bus-tap  opt-in: the piano chip is read at its layer bus (unity stand-in, ASSUMED level);
@@ -163,8 +164,7 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
         t.elapsed().as_secs_f64()
     );
     let (routes, fw_plan) = if a.fw_routing {
-        let mut plan = nord_lle::fw_route::plan_for(&a.dir, &images)?;
-        plan.sy_pitch = a.sy_pitch_link;
+        let plan = nord_lle::fw_route::plan_for(&a.dir, &images)?;
         (nord_lle::fw_route::routes(&names)?, Some(plan))
     } else {
         (default_routes(&chips), None)
@@ -220,8 +220,8 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
                 (Some(smp), mode) => {
                     let mut bound =
                         BindAtArm::new(arm, smp.clone(), a.sample.tick()).with_irq_delay();
-                    // with the link the firmware's own entry reaches the SY
-                    if !a.sy_pitch_link {
+                    // with the voice cores' link the firmware's own entry reaches the SY
+                    if !nord_lle::sy_pitch::links(&mut chips) {
                         bound = bound.with_pitch_entry();
                     }
                     match (a.fx, mode) {
@@ -523,6 +523,9 @@ fn check_baseline(a: &Args, first: &Outcome) -> Result<String, String> {
 
 fn run(args: &[String]) -> Result<String, String> {
     let a = parse(args)?;
+    if a.legacy_sy_two_isrs {
+        nord_sharc::runner::sy_rate::set_legacy_sy_two_isrs(true);
+    }
     let mut text = String::new();
     let mut digests = Vec::new();
     let mut first: Option<Outcome> = None;

@@ -175,11 +175,6 @@ impl BusNode for SyNode {
         true
     }
 
-    fn set_isrs_per_pass(&mut self, isrs: u32) -> bool {
-        self.model.isrs_per_pass = isrs.max(1);
-        true
-    }
-
     fn set_layer_ports(&mut self, on: bool) -> bool {
         self.model.tap_layers = on;
         true

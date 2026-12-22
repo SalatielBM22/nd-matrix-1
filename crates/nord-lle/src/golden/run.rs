@@ -4,7 +4,7 @@
 use super::digest::StreamDigest;
 use super::pin::ScenarioPin;
 use super::scenario::Scenario;
-use super::tap::{Post, Replay, Shared, Tap};
+use super::tap::{LinkWrite, Post, Replay, Shared, Tap};
 use super::world::{Built, World};
 use crate::engine::{ChipNode, LleEngine, Precision};
 use crate::telemetry::LleTierTelemetry;
@@ -23,6 +23,8 @@ pub struct Outcome {
     pub names: Vec<String>,
     /// The ARM messages each chip accepted, in bus order.
     pub posts: Vec<Vec<Post>>,
+    /// The link writes of each chip ([`super::tap::Capture::links`]).
+    pub links: Vec<Vec<LinkWrite>>,
     /// Bus ticks (DSP passes) the engine ran.
     pub bus_ticks: u64,
     /// The host stereo buffer of the run (DSP frame rate), for `lle_golden --wav`.
@@ -295,6 +297,7 @@ pub fn run_engine_keys(
             streams,
         },
         names,
+        links: caps.iter().map(|c| c.links.clone()).collect(),
         posts: caps.into_iter().map(|c| c.posts).collect(),
         bus_ticks: e.bus.tick,
         host,
@@ -376,9 +379,10 @@ pub(crate) fn replay_with_sy_layers(
     let mut flash = world.smp_flash(sc);
     let mut nodes = nodes
         .into_iter()
-        .zip(out.names.iter().zip(&out.posts))
-        .map(|(n, (name, posts))| {
-            let mut r = Replay::<dyn BusNode + Send>::new(n, posts.clone());
+        .zip(out.names.iter().zip(out.posts.iter().zip(&out.links)))
+        .map(|(n, (name, (posts, links)))| {
+            let mut r =
+                Replay::<dyn BusNode + Send>::new(n, posts.clone()).with_links(links.clone());
             if name == "smp" {
                 if let Some(npno) = flash.take() {
                     r = r.with_flash(npno)?;
@@ -660,6 +664,7 @@ mod tests {
                     streams,
                 },
                 names,
+                links: caps.iter().map(|c| c.links.clone()).collect(),
                 posts: caps.into_iter().map(|c| c.posts).collect(),
                 bus_ticks: e.bus.tick,
                 host,

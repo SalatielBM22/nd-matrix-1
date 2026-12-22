@@ -32,9 +32,10 @@ use nord_sharc::runner::audio_bus_sy::SyNode;
 use nord_sharc::runner::live_bus::BusTap;
 use nord_sharc::runner::live_presets::{boot_core, preset_named};
 use nord_sharc::runner::live_sy::SyModel;
-use nord_sharc::runner::lle_system::{tone_tap, FX_EVERY, FX_FRAMES, SY_ISRS};
+use nord_sharc::runner::lle_system::{tone_tap, FX_EVERY, FX_FRAMES};
 use nord_sharc::runner::pass_sched::{Engine, PassJob};
 use nord_sharc::runner::pcm_feed::PcmFeed;
+use nord_sharc::runner::sy_rate::{sy_isrs, SMP_ISRS_PER_PASS};
 use std::path::{Path, PathBuf};
 
 /// Environment variable naming the image directory.
@@ -291,6 +292,8 @@ impl FirmwareWorld {
             }
         }
         let routes = default_routes(&chips.chips);
+        // with the voice cores' link the firmware's own entry reaches the SY
+        let pitch_entry = pitch_entry && !crate::sy_pitch::links(&mut chips.chips);
         let arm: Box<dyn ArmHost> = match self.sample_for(sc) {
             Some(sample) => {
                 let mut arm =
@@ -377,9 +380,9 @@ impl World for FirmwareWorld {
                     boot_core(data, &p, &periph_for(preset)).map_err(|e| format!("{name}: {e}"))?;
                 if p.sy {
                     let mut model = if p.smp {
-                        SyModel::smp(SY_ISRS)
+                        SyModel::smp(SMP_ISRS_PER_PASS)
                     } else {
-                        SyModel::new(SY_ISRS)
+                        SyModel::new(sy_isrs())
                     }
                     .live();
                     if p.smp && self.piano_for(sc).is_some() {

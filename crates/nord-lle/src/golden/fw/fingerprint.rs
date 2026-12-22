@@ -8,6 +8,7 @@ use super::{FirmwareWorld, PIANO_TICK_BYTES, STAND_IN_TIMES};
 use crate::golden::scenario::{Scenario, DEFAULT_VELOCITY};
 use crate::golden::world::fingerprint;
 use crate::load::SLOTS;
+use nord_sharc::runner::sy_rate::legacy_sy_two_isrs;
 
 impl FirmwareWorld {
     /// Like [`crate::golden::world::World::fingerprint`], with `NS4_LLE_SY_LAYERS`,
@@ -65,6 +66,10 @@ impl FirmwareWorld {
             .piano_for(sc)
             .and(smp_pace_from_env())
             .map(|(a, n)| [a.to_le_bytes(), (n as u64).to_le_bytes()].concat());
+        if sc.loads("sy") && !legacy_sy_two_isrs() {
+            // one SY interrupt per pass and the pitch link (D1149): another run than the legacy one
+            parts.push(b"sy one isr per pass");
+        }
         if let Some(b) = &pace_bytes {
             // a paced SMP is another run than the burst one
             parts.push(b"smp pace after");
@@ -316,6 +321,14 @@ mod tests {
             ),
             "FirmwareWorld::fingerprint must stay independent of NS4_LLE_BOOT_PORTS"
         );
+    }
+
+    #[test]
+    fn the_sy_rate_tag_only_concerns_scenarios_that_load_the_sy() {
+        use crate::golden::scenario::find;
+        assert!(find("sy-key").unwrap().loads("sy"));
+        assert!(find("idle").unwrap().loads("sy"));
+        assert!(!find("pno-key").unwrap().loads("sy"));
     }
 
     #[test]

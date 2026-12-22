@@ -31,6 +31,15 @@ pub struct Post {
     pub word2: u32,
 }
 
+/// Words the engine's chip to chip link wrote into the node ([`BusNode::write_dm`]): they are
+/// written again before every pass from `pass` on, until another write to `at` replaces them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LinkWrite {
+    pub pass: u64,
+    pub at: u32,
+    pub words: Vec<u32>,
+}
+
 /// What a [`Tap`] saw.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Capture {
@@ -40,6 +49,8 @@ pub struct Capture {
     pub passes: u64,
     /// Messages the node accepted, in arrival order.
     pub posts: Vec<Post>,
+    /// Link writes, only where the words changed.
+    pub links: Vec<LinkWrite>,
     /// The frames the node produced; kept only after [`Shared::record`] (audio for WAV files).
     pub frames: Vec<Frame>,
     record: bool,
@@ -128,6 +139,23 @@ impl<N: BusNode + ?Sized> BusNode for Tap<N> {
         taken
     }
 
+    fn write_dm(&mut self, at: u32, words: &[u32]) -> bool {
+        let taken = self.inner.write_dm(at, words);
+        if taken {
+            let mut c = self.cap.lock();
+            let held = c.links.iter().rev().find(|l| l.at == at);
+            if held.is_none_or(|l| l.words != words) {
+                let pass = c.passes;
+                c.links.push(LinkWrite {
+                    pass,
+                    at,
+                    words: words.to_vec(),
+                });
+            }
+        }
+        taken
+    }
+
     fn port_output(&self, port: u32) -> &[Frame] {
         self.inner.port_output(port)
     }
@@ -147,6 +175,9 @@ pub struct Replay<N: BusNode + ?Sized> {
     posts: Vec<Post>,
     next: usize,
     pass: u64,
+    links: std::collections::VecDeque<LinkWrite>,
+    /// The words of each link written so far, by address.
+    held: std::collections::BTreeMap<u32, Vec<u32>>,
     /// The SMP page refill: the watcher of the bound `.npno`, run on every replayed post.
     refill: Option<SmpRefill>,
 }
@@ -159,8 +190,16 @@ impl<N: BusNode + ?Sized> Replay<N> {
             posts,
             next: 0,
             pass: 0,
+            links: Default::default(),
+            held: Default::default(),
             refill: None,
         }
+    }
+
+    /// Replays the link writes of the run (as [`Capture::links`]).
+    pub fn with_links(mut self, links: Vec<LinkWrite>) -> Self {
+        self.links = links.into();
+        self
     }
 
     /// Serves `npno` as the flash of the node's core and places strokes as the engine does.
@@ -219,12 +258,23 @@ impl<N: BusNode + ?Sized> BusNode for Replay<N> {
             self.refill_on(w1, w2);
             self.next += 1;
         }
+        while let Some(l) = self.links.front().filter(|l| l.pass <= self.pass) {
+            self.held.insert(l.at, l.words.clone());
+            self.links.pop_front();
+        }
+        for (&at, words) in &self.held {
+            self.inner.write_dm(at, words);
+        }
         self.pass += 1;
         self.inner.run_pass_with_ports(input, ports)
     }
 
     fn post(&mut self, word1: u32, word2: u32) -> bool {
         self.inner.post(word1, word2)
+    }
+
+    fn write_dm(&mut self, at: u32, words: &[u32]) -> bool {
+        self.inner.write_dm(at, words)
     }
 
     fn port_output(&self, port: u32) -> &[Frame] {
@@ -476,5 +526,41 @@ mod tests {
             vec![[0.2, -0.2]]
         );
         assert_eq!(*rep_saw.lock().unwrap(), vec![(6, vec![[0.75, -0.75]])]);
+    }
+
+    /// A node whose output is the word the link wrote, which it then clears (as a chip that
+    /// consumes its table would).
+    struct Table(Core);
+    impl BusNode for Table {
+        fn in_frames(&self) -> usize {
+            0
+        }
+        fn core_mut(&mut self) -> Option<&mut Core> {
+            Some(&mut self.0)
+        }
+        fn run_pass(&mut self, _: &[Frame]) -> Result<Vec<Frame>, String> {
+            let v = self.0.dm_read(0x9_354A).unwrap_or(0);
+            let _ = self.0.dm_write(0x9_354A, 0);
+            Ok(vec![[v as f32; 2]])
+        }
+    }
+
+    #[test]
+    fn link_writes_are_recorded_on_change_and_replayed_before_every_pass() {
+        let table = || Box::new(Table(Core::new(&vec![0u8; 0x24_0000])));
+        let (mut tap, cap) = Tap::<dyn BusNode>::new(table());
+        let mut want = Vec::new();
+        for word in [None, Some(5), Some(5), Some(9)] {
+            if let Some(w) = word {
+                assert!(tap.write_dm(0x9_354A, &[w]));
+            }
+            want.extend(tap.run_pass(&[]).unwrap());
+        }
+        let links = cap.snapshot().links;
+        assert_eq!(links.iter().map(|l| l.pass).collect::<Vec<_>>(), [1, 3]);
+        let mut replay = Replay::<dyn BusNode>::new(table(), vec![]).with_links(links);
+        let got: Vec<Frame> = (0..4).flat_map(|_| replay.run_pass(&[]).unwrap()).collect();
+        assert_eq!(got, want);
+        assert_eq!(want, [[0.0; 2], [5.0; 2], [5.0; 2], [9.0; 2]]);
     }
 }

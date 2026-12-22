@@ -61,16 +61,16 @@ The LLE ran **two** interrupts per pass (`SY_ISRS = FRAMES_PER_PASS`, ASSUMED), 
 
 ## 6. On the running model
 
-`lle_engine_run --fx-routing firmware --sy-pitch-link` (opt-in) copies the voice cores' buffers into the table before each SY pass, runs the SY once per pass and leaves the stand-in entry out.
+The runs of this section used the opt-in flag `--sy-pitch-link` (with firmware routing), which section 8 made the default: it copies the voice cores' buffers into the table before each SY pass, runs the SY once per pass and leaves the stand-in entry out.
 
 | 14,000 ticks, one note | Entry `DM(0x9354A)` | Step `DM(0x9242D)` | Partials of the output (Hz) |
 |---|---|---|---|
-| key 60, stand-in (default) | `0x316` | `0x00CEC5D9` | 261.6, 523.3, 784.9, 1308.1 |
+| key 60, stand-in (then the default) | `0x316` | `0x00CEC5D9` | 261.6, 523.3, 784.9, 1308.1 |
 | key 60, link | `0x62C` | `0x019D8BB2` | 261.6, 523.3, 784.9, 1308.1 |
 | key 67, stand-in | `0x4A0` | `0x00CE15FA` | 260.8, 521.5, 782.3, 1303.8 |
 | key 67, link | `0x940` | `0x019C2BF4` | 260.8, 521.5, 782.3, 1303.8 |
 
-EMPIRICAL (runs; the sample is the stroke for key 60, bound by the harness to every zone, so key 67 sounds the key 60 stroke at its zone's step). Runs without the flag keep their digests.
+EMPIRICAL (runs; the sample is the stroke for key 60, bound by the harness to every zone, so key 67 sounds the key 60 stroke at its zone's step). Runs without the flag kept their digests.
 
 ```bash
 NS4_LLE_DIR=target/lledir NS4_LLE_SAMPLE=target/smp/sample.nsmp4 cargo test --release -p nord-tools --bin lle_engine_run with_the_link
@@ -95,16 +95,51 @@ Golden `sy-key`, 9,000 ticks, on `main` with `arm/sample.nsmp4` = the Carina Acc
 - Not measured: release timing, the D205 voice census.
 - Three image tests fail on `main` with these inputs, unrelated to this note: the two `sy_key_*` audio tests of `sample_layer_gate.rs` and `without_the_entry_the_voice_is_a_dc_level`.
 
+## 8. The default flip (2026-12-22)
+
+The LLE now runs the SY once per pass, taps both frames of each interrupt and links the voice cores to the pitch table whenever `sy`, `pno2`, `org1` and `org2` are loaded. The SMP keeps two interrupts per pass. `--legacy-sy-two-isrs` restores the previous run.
+
+**Pacing.** The ARM pacing and the end of the boot burst were counted in interrupts (D275, D283). Both are now counted per pass, so the SY takes 2 pairs per interrupt and leaves the burst at feed 100. Ten SAMPLE programs of the factory bank (the list of [sy-fifo-pace-census](sy-fifo-pace-census.md)), all chips loaded, Carina Accordion 1 bound as the stand-in sample, note 60:
+
+| | Programs that voice | First SY sample (pass) |
+|---|---|---:|
+| Legacy (2 interrupts, 1 pair each) | 10 of 10 | 1823 |
+| 1 interrupt, 2 pairs | 10 of 10 | 1822 |
+| 1 interrupt, 1 pair (temporary local patch) | 10 of 10 | 1831 |
+
+One pair per interrupt starts the note 18 frames late. With 2 it starts 2 frames early, because the stand-in entry message is no longer sent. EMPIRICAL (runs). The real ARM pair rate on this path is unknown (ASSUMED, D275).
+
+**Same sound where nothing else changed.**
+
+| Run | Difference from legacy |
+|---|---|
+| `--legacy-sy-two-isrs` | none: golden `sy-key` 9,000 ticks matches the pin written before the change, engine digests equal |
+| Golden `sy-key`, default | same first frame (2062), same SY peak (0.6239), samples within `5.96e-8` (the packed word's low bit) |
+| Engine, all chips, default routing | same waveform 2 frames earlier, within `8.7e-7` after the shift; `1.1e-8` without a shift when the stand-in message is still sent |
+
+**Firmware routing was dropping half the SY stream.** `fw_route::sy` copies the newest SY frame into the voice cores once per pass. With two interrupts per pass, every other SY frame never arrived. Voice 0 as delivered: the mean sample step across a pass boundary was 2.91 times the step inside a pass, and is 1.01 times now. EMPIRICAL (temporary print of the delivered words). Its output therefore changes by more than a shift.
+
+**The pitch entry now carries what the voice core does.** The stand-in wrote slot 0 from the struck key. Through the link, on the same census, key 60:
+
+| Program | Table words `DM(0x9354A..)` | Legacy |
+|---|---|---|
+| Finger Bass (layer octave -1) | `0x316` (key 48) | stand-in `0x316` = half of key 60, sounds 523 Hz |
+| Choral Pad (layers +1, 0, -1) | `0xC58 0x62C 0x316` | one word in slot 0, the other layers have none |
+
+Limit: the stand-in sample feed still sends the zone data of note 60, so an octave-shifted layer sounds 261 Hz in the LLE where the keyboard would play another octave.
+
+Not measured: release timing against hardware, OS v1.68 (the link checks the v1.66 ring addresses and stays off if they differ, with a warning).
+
 ## Implications
 
 - The pitch of a sample voice is computed by the synth voice core, not by the ARM or the SY: the entry follows whatever that core does to the voice pitch.
 - `--sample-pitch fw` (native) now uses `e = FPACK(word(key))` (`sinc::step_join::entry_for_key`). The step it gives differs from the former modelled entry only by the rounding of `FPACK`. The default stays equal temperament.
 - The writer of `e` is no longer open (OQ22, [audio-remaining](audio-remaining.md) row 2).
-- Every default LLE run still executes two SY interrupts per pass, so whatever the SY counts per interrupt (step and gain slewing) runs twice as fast as this note reads the hardware.
+- The LLE runs one SY interrupt per pass since section 8, so what the SY counts per interrupt (step and gain slewing) now runs at the rate this note reads from the hardware.
 
 ## Follow-ups
 
-1. Make the link and one interrupt per pass the default of the LLE and re-baseline the SY scenarios (a default change, needs its own decision). `lle-assumptions-audit` A07.
+1. The SMP interrupt also steps over the second slot of its frame (D200). Whether it renders two frames needs its own oracle check.
 2. The native engine takes the entry from the struck key only; bend, glide and vibrato reach the sample voice through its own multipliers, not through `e`.
 3. The packed slice is unpacked by the voice core as the second frame; the native engine needs no change for it.
 4. Board wiring of the two serial inputs and the order of the ORG cores on port A: a board photo or a second program that sends distinct values per core would confirm it.
