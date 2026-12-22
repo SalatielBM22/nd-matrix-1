@@ -80,6 +80,15 @@ pub trait BusNode {
     fn set_pace_after(&mut self, _calls: u64, _pace: usize) -> bool {
         false
     }
+    /// Lets an SY node keep receiving queued ARM pairs while its interrupt waits in the flash
+    /// service loop (`sy_service_feed.rs`); `false` when the node is neither SY nor SMP.
+    fn set_service_feed(&mut self, _on: bool) -> bool {
+        false
+    }
+    /// Checksum jobs the service feed dropped (0 for a node without one).
+    fn checksum_skipped(&self) -> u64 {
+        0
+    }
     /// Runs one pass with `input` (exactly `in_frames()` frames) and returns the frames produced.
     fn run_pass(&mut self, input: &[Frame]) -> Result<Vec<Frame>, String>;
     /// Runs a pass with additional, separately routed frame ports. The default node ignores ports.
