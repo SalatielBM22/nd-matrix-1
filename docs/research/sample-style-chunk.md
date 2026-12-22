@@ -138,3 +138,17 @@ Checked 2026-12-22, OS v1.66, `tools/sty_send_map.py` ([data/sty-send-map.csv](d
 | `0xC01BD218` | `0xC1B49`, `0xC1B4A` | 12 | float flags |
 
 A 129-word run is one word per MIDI key plus one (inferred from the length). Bytes 8, 9, 18, 19, 20, 28, 29, 30, 82..84 and 88 changed no word here.
+
+## The per-key table of bytes 79..88 (OQ77)
+
+Checked 2026-12-22, OS v1.66, `tools/sty_env_table.py` (law in `predict`, firmware check in the module docstring). Reader `0xC01BBE4C` sends 129 words to `0xB16C2`, one per key index `k` (the index is taken to be the MIDI key, ASSUMED). Each of the three byte groups is a curve through keys 40, 64 and 88, rounded down.
+
+| Table byte | From | Law |
+|---|---|---|
+| 3 (top) | bytes 85, 86, 87 | `n - 64`, extrapolated past keys 40 and 88; the offset from the key-64 value saturates at -128..127 |
+| 2 | bytes 82, 83, 84 when byte 88 is set, else 0 | `n`, held flat outside keys 40..88, minus 64 |
+| 1 | bytes 79, 80, 81 | `n`, held flat outside keys 40..88, minus the largest of the three |
+
+Tag: VERIFIED (run), 38,696 of 38,700 words over 300 random field sets; 4 differ by one.
+
+Reading (ASSUMED, no DSP reader traced): the three groups are the decay, attack and release of the sample's own envelope in the `knob - 64` rate encoding, per key. Factory data fits partly (`tools/sty_env_score.py`, 213 layers). Attack knob 0 with byte 88 clear is stored by 173. The stored Amp release equals byte 79 in 137 of 213 layers and the largest of 79..81 in 138, so these do not separate the two, and `SampleStyle` is unchanged. The stored Amp decay does not follow bytes 85..87 (it is none of them in any of the 101 layers whose bytes are not all 127), which fits a table applied under the panel knob, not a panel preset. The engine does not model it.
