@@ -16,9 +16,11 @@
 use super::biquad::FW_BUTTERWORTH_FS4_WORDS;
 use super::fw_ext40::{Fp, E40};
 use super::fw_leslie_core::Core;
+use super::fw_leslie_pages::PageMap;
 use super::fw_map;
 use super::fw_rvbm_colors::COLOR_WORDS;
 use super::fw_rvbm_words as words;
+use std::sync::OnceLock;
 
 /// One stereo frame.
 pub type Frame = [f32; 2];
@@ -60,7 +62,12 @@ impl<F: Fp> ReverbMulti<F> {
     /// a type without captured words (0 and 1 are `FwReverb`, 6 has no block).
     pub fn new(rvb_type: usize) -> Option<Self> {
         let k = words::TYPES.iter().position(|&t| t == rvb_type)?;
-        let core = Core::<F>::blank(&[(words::ROW, words::ROW_WORDS), (IN, 8), PM, RING, LINE]);
+        // The windows are fixed, so the table is built once per process and shared (D480).
+        static PAGES: OnceLock<PageMap> = OnceLock::new();
+        let core = Core::<F>::blank_with(
+            &[(words::ROW, words::ROW_WORDS), (IN, 8), PM, RING, LINE],
+            |w| PAGES.get_or_init(|| PageMap::new(w)).clone(),
+        );
         let mut r = Self {
             core,
             rvb_type,
@@ -159,6 +166,11 @@ impl<F: Fp> ReverbMulti<F> {
     #[cfg(test)]
     pub(super) fn word(&self, addr: u32) -> u32 {
         self.core.rd(addr)
+    }
+
+    /// No [`ReverbMulti::set_amount`] since `new` or `set_type`: the first amount must be settled.
+    pub(super) fn is_fresh(&self) -> bool {
+        self.last_ui.is_nan()
     }
 
     /// The `kRvbType` this instance runs.

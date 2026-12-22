@@ -115,8 +115,28 @@ impl<F: Fp> Core<F> {
             #[cfg(test)]
             pcs: Vec::new(),
         };
+        c.load(rvb_type);
+        c
+    }
+
+    /// Returns the instance to the state of [`Core::new`] of `rvb_type` without allocating: a type
+    /// change on the audio thread re-initialises the reserved memory (D480).
+    pub(super) fn reset(&mut self, rvb_type: usize) {
+        self.rg = [[V::W(0); 2]; 16];
+        self.i = [0; 16];
+        self.m = [0; 16];
+        self.l = [0; 16];
+        self.b = [0; 16];
+        self.mem.fill(0);
+        #[cfg(test)]
+        self.pcs.clear();
+        self.load(rvb_type);
+    }
+
+    /// Writes the instance, pointer, type and amount words into cleared memory.
+    fn load(&mut self, rvb_type: usize) {
         for &(o, w) in &INSTANCE {
-            c.set_ctx(i32::from(o), w);
+            self.set_ctx(i32::from(o), w);
         }
         for &(o, region) in &INSTANCE_PTRS {
             let base = match region {
@@ -127,13 +147,12 @@ impl<F: Fp> Core<F> {
                 REGION_PM => PM,
                 _ => 0,
             };
-            c.set_ctx(i32::from(o), base);
+            self.set_ctx(i32::from(o), base);
         }
         for &(o, w) in &TYPE_WORDS[rvb_type.min(1)] {
-            c.set_ctx(i32::from(o), w);
+            self.set_ctx(i32::from(o), w);
         }
-        c.set_amount_words(1.0, 0.0);
-        c
+        self.set_amount_words(1.0, 0.0);
     }
 
     /// Sets the context word `c[o]`.

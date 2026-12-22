@@ -50,6 +50,23 @@ impl<F: Fp> Reverb<F> {
         }
     }
 
+    /// Switches to `rvb_type` in place: the instance ends up as [`Reverb::new`] builds it, without
+    /// allocating (D480).
+    pub fn set_type(&mut self, rvb_type: usize) {
+        self.wrap = Wrap::new();
+        self.core.reset(rvb_type);
+        self.rvb_type = rvb_type.min(1);
+        self.last_ui = f32::NAN;
+        self.inp = [[0.0; 2]; 4];
+        self.out = [[0.0; 2]; 4];
+        self.n = 0;
+    }
+
+    /// No [`Reverb::set_amount`] since `new` or `set_type`: the first amount must be settled.
+    pub(super) fn is_fresh(&self) -> bool {
+        self.last_ui.is_nan()
+    }
+
     /// The `kRvbType` this instance runs.
     pub fn rvb_type(&self) -> usize {
         self.rvb_type

@@ -16,7 +16,7 @@ Close the Edt_Effects type to handler map and port the rest of the FX routine li
 ## Acceptance Criteria
 - [x] Build the part constructor chain (0xC01177AC, unit 0xC01155EC, 0xC0014068) in the ARM harness or reach the boot steady state, sweep kFx1Type, kFx2Type, kRvbType, kDlyFbFxType (the boot builds them; docs/research/fx-contexts.md, tools/fx_clients.py)
 - [ ] Reference models verified against sharc-fx: delay 0x1206B0, table LFO 0x1228CF, phaser all-pass 0x122C39, resonant filter 0x1243F4
-- [ ] Map kCmpAmt and kCmpResponse to the 0x120630 context words (kCmpAmt done: threshold -36 v/127 and makeup 1 + 5.72 (v/127)^2; kCmpResponse words do not change with the value, open)
+- [x] Map kCmpAmt and kCmpResponse to the 0x120630 context words (kCmpAmt: threshold -36 v/127 and makeup 1 + 5.72 (v/127)^2; kCmpResponse: attack / release words, docs/research/fx-delay-feedback-words.md)
 
 ## Out of Scope
 GUI work.

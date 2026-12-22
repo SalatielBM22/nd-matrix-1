@@ -22,9 +22,14 @@ def test_variants_isolate_the_layer_and_keep_the_stored_program():
 
 
 def test_the_active_layer():
-    assert s.active_layer(b"", "smp-key", False) == "piano_a"
-    assert s.active_layer(b"", "smp-key", True) == "piano_b"
-    assert s.active_layer(b"", "sy-key", False) == "synth_a"
+    assert s.active_layer(program(), "smp-key", False) == "piano_a"
+    assert s.active_layer(program(), "sy-key", True) == "synth_a"
+
+
+def test_a_piano_b_only_program_is_rejected():
+    # smp-key binds the sound to layer A and taps layer A, so a B sweep would measure another layer
+    with pytest.raises(RuntimeError, match="piano B"):
+        s.active_layer(program(), "smp-key", True)
 
 
 def test_scenarios_follow_the_cause_primary(tmp_path):
@@ -67,3 +72,26 @@ def test_two_workers_caching_the_same_piano_both_get_it(tmp_path, monkeypatch):
         got = list(ex.map(lambda _: s.piano_file(args, "Piano/Grand/X 1.npno"), range(2)))
     assert [p_.read_bytes() for p_ in got] == [b"npno", b"npno"]
     assert [f.name for f in (tmp_path / "npno").iterdir()] == ["X 1.npno"]
+
+
+def test_the_sample_must_be_the_stand_in_the_native_render_names(tmp_path, monkeypatch):
+    def extract(args, member, out):
+        assert member == s.census.STAND_IN_SAMPLE
+        out.write_bytes(b"accordion")
+
+    monkeypatch.setattr(s, "extract", extract)
+    sample = tmp_path / "sample.nsmp4"
+    args = argparse.Namespace(work=tmp_path, sample=sample)
+    sample.write_bytes(b"accordion")
+    s.check_standin(args)
+    sample.write_bytes(b"flute")
+    with pytest.raises(RuntimeError, match="stand-in"):
+        s.check_standin(args)
+
+
+def test_a_saved_piano_b_record_is_removed_not_reused(tmp_path):
+    saved = tmp_path / f"{s.census.slug('Program/x.ns4p')}.json"
+    saved.write_text('{"layer": "piano_b"}')
+    with pytest.raises(RuntimeError, match="piano B"):
+        s.measure(argparse.Namespace(work=tmp_path), "Program/x.ns4p", "smp-key", 0)
+    assert not saved.exists()

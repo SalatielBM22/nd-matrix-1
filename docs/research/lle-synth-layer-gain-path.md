@@ -4,6 +4,8 @@
 - **Sources (local, never committed):** OS v1.66 `target/fw_unpacked` ARM image and the DSP SRAM images in `C:/tmp/llesy-noarpA` (Boxxx A:28 with layers B and C off, arp off); `lle_engine_run` (this branch); `ns4 convert` / `ns4 render-patch`; the hardware clip slice `C:/tmp/boxxx-listen/boxxx_C_hardware.wav` (`z0UQuhlwkWI`, 3 to 15 s of the 365 s slice). Background: [lle-synth-voice-path](lle-synth-voice-path.md) (D341), [synth-layer-level-law](synth-layer-level-law.md), [arp-pan-lanes](arp-pan-lanes.md), [host-scale-taps](host-scale-taps.md), [boxxx-synth-level-decomposition](boxxx-synth-level-decomposition.md).
 - **Question:** Which part of the synth layer gain, pan and FX send does the LLE harness still not provide, so that the Boxxx layer A level and spectrum can be compared with the oracle and the hardware?
 
+**Update 2026-12-21 ([fx1-stage-gains](fx1-stage-gains.md)):** the 0.1513 of finding 2 is `0.25 x 3.25 x 0.1866` (two FX1 per-bus words and the master word).
+
 Tags per `.agents/rules/provenance-in-code.md`. No default changed, no native code touched.
 
 ## 1. Short answer

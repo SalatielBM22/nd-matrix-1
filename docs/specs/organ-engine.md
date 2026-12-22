@@ -6,6 +6,8 @@ Specifies the 2-layer (`Organ A`, `Organ B`) physical modeling Organ Engine and 
 
 Implemented in [`crates/nord-core/src/organ/`](../../crates/nord-core/src/organ/):
 
+The lookup tables that depend on no setting (B3 wheel tables, tonewheel x table, Vox step table) are built once per process by the first constructor and shared read-only by every layer and engine ([D477](../DECISIONS.md#d477-organ-lookup-tables-are-built-once-per-process-and-shared)).
+
 | Module | Content |
 |---|---|
 | `mod.rs` | `OrganLayer` state, `note_on`/`note_off`, `render_frame` signal chain |
@@ -407,6 +409,10 @@ $$out_i = \Big(w_i + 2^{-s}\sum_{j \ge j_0} M_{j,i}\, w_j\Big)\, c_i$$
 - `M` (79 x 79 bytes) and `c` are read at setup from `NS4_WAVE_TABLES` (D128). Without the file `--b3-wheel-law on` is an error; the library call leaves the default weights.
 - Not covered: percussion, B3 Bass, the `--b3-processor` stage, other models.
 - Tests: `b3_wheel_law::tests`, `render_opts_organ_click::tests`, `tools/tests/test_arm_b3_wheel_law.py`; ARM equality by `tools/arm_b3_wheel_law.py verify`.
+
+### 3.5 Swell pedal (D495, opt-in)
+
+With `--firmware-swell-law` the organ gain is the ARM word `520 v^2 / 2^23`; B3 layers add the bleed of processor `0x121E2B` ([arm-control-laws](../research/arm-control-laws.md) s2, s4). Default: linear with a B3 floor of 0.1 (`ASSUMED`, [midi-and-control](midi-and-control.md) s2a).
 
 ---
 

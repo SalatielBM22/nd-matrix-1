@@ -107,7 +107,10 @@ impl ArmHost for BindAtArm {
             if let Err(e) = bind_samples(&mut self.inner.machine, &self.sample) {
                 self.error = Some(format!("sample bind at tick {}: {e}", self.ticks));
             }
-            self.inner.machine.irq_tick_step = IRQ_TICK_STEP;
+            // an explicit step chosen before the bind (`lle_engine_run --irq-tick-step N`) stays
+            if self.inner.machine.irq_tick_step == 0 {
+                self.inner.machine.irq_tick_step = IRQ_TICK_STEP;
+            }
         }
         if let Some(e) = &self.error {
             return Err(e.clone());
@@ -285,5 +288,23 @@ mod tests {
         assert!(!a.bound());
         a.tick().unwrap();
         assert!(a.bound());
+    }
+
+    #[test]
+    fn the_bind_keeps_a_tick_step_chosen_before_it_and_defaults_to_one() {
+        let mut a = BindAtArm::new(arm(), vec![0; 64], 0);
+        a.inner.machine.irq_tick_step = 3;
+        a.tick().unwrap();
+        assert_eq!(
+            a.inner.machine.irq_tick_step, 3,
+            "an explicit step survives the bind"
+        );
+        let mut d = BindAtArm::new(arm(), vec![0; 64], 0);
+        assert_eq!(d.inner.machine.irq_tick_step, 0);
+        d.tick().unwrap();
+        assert_eq!(
+            d.inner.machine.irq_tick_step, IRQ_TICK_STEP,
+            "the default is unchanged"
+        );
     }
 }

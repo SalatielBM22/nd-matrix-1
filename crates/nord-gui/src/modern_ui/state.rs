@@ -405,6 +405,14 @@ impl ModernUiState {
             .and_then(|(m, until)| (now_secs < *until).then_some(m.as_str()))
     }
 
+    /// Seconds until the showing toast is taken down; `None` when none shows.
+    pub fn toast_remaining(&self, now_secs: f64) -> Option<f64> {
+        self.toast
+            .as_ref()
+            .map(|(_, until)| until - now_secs)
+            .filter(|left| *left > 0.0)
+    }
+
     pub fn toggle_favorite(&mut self, key: &str) -> bool {
         if self.favorites.contains(key) {
             self.favorites.remove(key);
@@ -573,6 +581,15 @@ impl ModernUiState {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_toast_reports_the_time_until_it_goes() {
+        let mut m = ModernUiState::new(true);
+        assert_eq!(m.toast_remaining(1.0), None);
+        m.show_toast("x", 1.0);
+        assert!((m.toast_remaining(2.0).unwrap() - 1.4).abs() < 1e-9);
+        assert_eq!(m.toast_remaining(3.5), None);
+    }
 
     #[test]
     fn queued_load_errors_share_one_toast_and_empty_the_queue() {

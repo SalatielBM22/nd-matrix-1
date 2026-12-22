@@ -25,6 +25,9 @@ pub mod coverage;
 #[cfg(test)]
 mod dialog_tests;
 pub mod draw;
+mod idle_probe;
+#[cfg(test)]
+mod idle_repaint_tests;
 pub mod index;
 #[cfg(test)]
 mod library_open_tests;
@@ -51,6 +54,12 @@ pub mod readback_menu;
 mod section_edit_tests;
 pub mod sharing_bake;
 pub mod sink;
+/// The vendored editor's scale and size rules (issue #994), with their tests: CI only tests
+/// workspace crates.
+#[cfg(test)]
+#[allow(dead_code)]
+#[path = "../../../../vendor/nih_plug_egui/src/dpi.rs"]
+mod vendored_dpi;
 pub mod write;
 
 use crate::params::Stage4Params;
@@ -101,7 +110,7 @@ pub fn create_with_meter(
     create_egui_editor(
         egui_state,
         (st, keep_alive),
-        |_ctx, _st| {},
+        |ctx, st| idle_probe::probe(&st.0).install(ctx),
         move |ctx, setter, st| {
             let index = st.0.index.clone();
             let writer = GuiParamWriter {
