@@ -25,4 +25,4 @@ The opt-in firmware stage matches the firmware, with the LLE as oracle.
 B3 Bass tables (the real path calls other items, OQ90); re-running the `organ_b3` clip (needs the recording).
 
 ## Summary of Changes
-`tools/organ_b3_pass.keydown_args`; recaptured `b3-*.csv`; `b3_fw_keys::phi` knots; `STAGE_FIT` removed; [organ-keydown-gain](../docs/research/organ-keydown-gain.md).
+`tools/organ_b3_pass.keydown_args`; recaptured `b3-*.csv`; `b3_fw_keys::phi` knots; `STAGE_FIT` removed; [organ-keydown-gain](../docs/research/organ-keydown-gain.md); D1182.
