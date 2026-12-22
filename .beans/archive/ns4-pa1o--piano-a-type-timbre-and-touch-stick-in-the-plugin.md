@@ -14,8 +14,9 @@ updated_at: 2026-12-22T13:00:00Z
 
 **Acceptance Criteria**
 - [x] The read-back shows the Piano A overrides over the global selectors (`piano_a_shows_its_layer_overrides_over_the_global_selectors`, failed before the fix).
+- [x] Organ A's model override is shown too (`organ_a_shows_its_model_override_over_the_global_model`).
 - [ ] Confirmed in a DAW with the factory bank.
 
 **Out of Scope**: Neutral timbre has no host value; overrides left over after a preset load.
 
-**Summary of Changes**: `editor/readback.rs` reads `pianox_{type,timbre,touch}_1` after the global values; `docs/specs/daw-plugin.md` updated.
+**Summary of Changes**: `editor/readback.rs` reads `pianox_{type,timbre,touch}_1` after the global values, and `organy_model_1` after `organ_model`; `docs/specs/daw-plugin.md` updated.

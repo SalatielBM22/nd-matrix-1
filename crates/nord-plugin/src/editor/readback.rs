@@ -129,6 +129,10 @@ pub fn sync_panel_from_params(idx: &ParamIndex, s: &mut Stage4PanelState) {
     if let Some(v) = i("organ_model") {
         s.organ_model = organ_model(v);
     }
+    // Likewise Organ A's model override (`OrganExtraBank::sync_to_engine`); `-1` follows.
+    if let Some(v) = i("organy_model_1").filter(|v| *v >= 0) {
+        s.organ_model = organ_model(v);
+    }
     for (slot, id) in s.organ_drawbars.iter_mut().zip(DRAWBARS_A) {
         if let Some(v) = i(id) {
             *slot = v.clamp(0, 8) as u8;
@@ -317,6 +321,17 @@ mod tests {
         assert_eq!(s.piano_cat, PianoCategory::Clav);
         assert_eq!(s.piano_timbre, PianoTimbre::Dyno2);
         assert_eq!(s.piano_touch, VelocityTouch::Heavy);
+    }
+
+    #[test]
+    fn organ_a_shows_its_model_override_over_the_global_model() {
+        let int = |v| IntParam::new("t", v, IntRange::Linear { min: -1, max: 4 });
+        let mut p = Stage4Params::default();
+        p.organ_extra.layers[0].model = int(1);
+        let idx = ParamIndex::new(&p);
+        let mut s = Stage4PanelState::default();
+        sync_panel_from_params(&idx, &mut s);
+        assert_eq!(s.organ_model, OrganModel::Vox);
     }
 
     #[test]
