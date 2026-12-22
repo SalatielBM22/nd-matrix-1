@@ -20,6 +20,8 @@ Tags follow `.agents/rules/provenance-in-code.md`.
 
 The processor replaces the 34 point tail table by the real stage and keeps the same score: the band shape is set by what follows (rotary, amp, reverb, drive), not by the dry processor, which the line test already shows equal to the oracle. The level is 7 dB lower than the tail because the tail table carried a fitted level (D22), while the stage plays the firmware gain times `DRY_GAIN` (`organ/b3_weights.rs`) and the layer bus gain; no fit is applied. No claim of a closer clip is made.
 
+**Superseded (2026-12-22):** the key-down tables behind this section were captured with the wrong gain. With the corrected tables the `STAGE_FIT = 1.76` of section 5 is gone ([organ-keydown-gain](organ-keydown-gain.md)); the clip rows here were not re-run.
+
 ## 3. Limits
 
 - Percussion: window 2 is always written like the ARM does at key-down; the percussion on / off settings and the percussion words of D284 (`organ/b3_perc_fw.rs`, data only, effect not wired there either) are not wired here.

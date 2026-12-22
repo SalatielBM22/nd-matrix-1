@@ -34,6 +34,7 @@ mod fw_defaults;
 mod fw_defaults_table;
 mod fw_delay;
 mod fw_delay_fb;
+mod fw_delay_line;
 pub mod fw_delay_sync;
 mod fw_delay_table;
 pub mod fw_delay_time;
@@ -444,6 +445,9 @@ pub struct LayerFxChain {
     /// 2 here; the engine sets 4 on the synth chains. Used only with `firmware_fx.mod1_unit_calls`
     /// and `firmware_fx.eq_unit_calls`.
     pub mod1_unit_frames: usize,
+    /// This chain belongs to an organ layer, whose unit differs from the synth and piano ones (it
+    /// keeps a drive stage under amp type 7, `clean_drive_active`). Set by the engine, never copied.
+    pub(crate) organ_unit: bool,
     /// The firmware chorus (`firmware_fx.mod2`), boxed: the ring is 4 KB.
     fw_mod2: Option<Box<fw_mod2::FwMod2Stage>>,
     fw_vibe: Option<Box<fw_vibe_stage::FwVibeStage>>,
@@ -532,6 +536,8 @@ pub struct LayerFxChain {
     delay_lp_state: [f32; 2],
     /// Firmware feedback filter of `FirmwareFx::delay_fb_filter`.
     fw_delay_filter: fw_delay_fb::FeedbackFilter,
+    /// Level ratio and packed storage of `FirmwareFx::delay_line`.
+    fw_delay_line: fw_delay_line::FwDelayLine,
     delay_hp_state: [f32; 2],
     fdn_bufs: Box<[[f32; FDN_BUF_LEN]; FDN_SIZE]>,
     fdn_write_indices: [usize; FDN_SIZE],
@@ -627,6 +633,7 @@ impl LayerFxChain {
             fw_mod1_rest: None,
             mod1_rest_frames: 2,
             mod1_unit_frames: 2,
+            organ_unit: false,
             fw_mod2: None,
             fw_vibe: None,
             fw_law: None,
@@ -686,6 +693,7 @@ impl LayerFxChain {
             dfx_ap_idx: [0; 4],
             delay_lp_state: [0.0; 2],
             fw_delay_filter: fw_delay_fb::FeedbackFilter::default(),
+            fw_delay_line: fw_delay_line::FwDelayLine::default(),
             delay_hp_state: [0.0; 2],
             fdn_bufs: crate::heap_array::zeroed_rows::<FDN_SIZE, FDN_BUF_LEN>(),
             fdn_write_indices: [0; FDN_SIZE],

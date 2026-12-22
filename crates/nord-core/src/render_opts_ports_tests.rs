@@ -492,3 +492,13 @@ fn mod1_rate_morph_is_off_by_default_and_reaches_every_fx_chain() {
     o.apply_to(&mut e);
     assert!(e.fx_chains.iter().all(|c| c.firmware_fx.mod1_rate_morph));
 }
+
+#[test]
+fn delay_line_is_off_by_default_and_reaches_every_fx_chain() {
+    assert!(!FirmwareOptions::default().fx.delay_line);
+    let o = FirmwareOptions::from_args(&args(&["--fx-delay-line"])).unwrap();
+    assert!(o.fx.delay_line && o.summary().contains("fx-delay-line"));
+    let mut e = crate::engine::Stage4Engine::new(48_000.0);
+    o.apply_to(&mut e);
+    assert!(e.fx_chains.iter().all(|c| c.firmware_fx.delay_line));
+}

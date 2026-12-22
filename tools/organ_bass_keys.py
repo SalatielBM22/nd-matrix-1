@@ -81,8 +81,9 @@ def cmd_capture(a: argparse.Namespace) -> int:  # pragma: no cover - needs the A
     for key in range(a.first, a.last + 1):
         for off in (ob.SUB_DRAWBARS, ob.SUB_PERCUSSION):
             emu.clear_messages()
+            args = ob.keydown_args(a.model, off == ob.SUB_PERCUSSION)
             ast.call_preserving(
-                emu, ob.ITEM_KEYDOWN, emu.read32(rec + off), key, 100, 0, max_insns=20_000_000
+                emu, ob.ITEM_KEYDOWN, emu.read32(rec + off), key, *args, max_insns=20_000_000
             )
             batch = [m.to_dict() for m in emu.messages]
             msgs += batch

@@ -12,11 +12,31 @@ use crate::core::Core;
 /// Most stereo pairs the tap may sum (layers A, B, C of a scene, plus headroom).
 pub const MAX_SLOTS: u32 = 8;
 
+/// The packed slice of a frame sits this many words behind its plain slice.
+///
+/// VERIFIED: one interrupt renders two frames, `pos` in the plain slice and `pos + step` in the
+/// packed one (`sharc-ref` test `the_packed_slice_holds_the_frame_halfway_to_the_next_interrupt`,
+/// `docs/research/sy-pitch-sport3.md` section 5).
+pub const PACKED_SLICE: u32 = 40;
+
 /// Float sum of `slots` stereo pairs starting at `at` (`[L, R]` as float bits).
 ///
 /// With one slot the words are returned unchanged (bit exact with the default tap).
 pub fn tap_pairs(core: &mut Core, at: u32, slots: u32) -> [u32; 2] {
-    let mut word = |a: u32| core.dm_read(a).unwrap_or(0);
+    sum_pairs(|a| core.dm_read(a).unwrap_or(0), at, slots)
+}
+
+/// [`tap_pairs`] of the second frame of the interrupt, from the packed slice. A packed word is
+/// its sample's bits shifted right by one below a slice marker in bit 31.
+pub fn tap_packed_pairs(core: &mut Core, at: u32, slots: u32) -> [u32; 2] {
+    sum_pairs(
+        |a| core.dm_read(a).unwrap_or(0) << 1,
+        at + PACKED_SLICE,
+        slots,
+    )
+}
+
+fn sum_pairs(mut word: impl FnMut(u32) -> u32, at: u32, slots: u32) -> [u32; 2] {
     if slots <= 1 {
         return [word(at), word(at + 1)];
     }
@@ -47,6 +67,23 @@ mod tests {
             tap_pairs(&mut c, 0x9_32CA, 1),
             [0.25f32.to_bits(), (-0.5f32).to_bits()]
         );
+    }
+
+    #[test]
+    fn the_packed_tap_unpacks_every_slot_behind_the_plain_slice() {
+        let pack = |v: f32| f32::from_bits(0x8000_0000 | (v.to_bits() >> 1));
+        let mut c = core_with(&[
+            (0x9_32F2, pack(0.25)),
+            (0x9_32F3, pack(-0.5)),
+            (0x9_32F4, pack(0.125)),
+        ]);
+        assert_eq!(
+            tap_packed_pairs(&mut c, 0x9_32CA, 1),
+            [0.25f32.to_bits(), (-0.5f32).to_bits()]
+        );
+        let two = tap_packed_pairs(&mut c, 0x9_32CA, 2);
+        assert_eq!(f32::from_bits(two[0]), 0.375);
+        assert_eq!(f32::from_bits(two[1]), -0.5);
     }
 
     #[test]

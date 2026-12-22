@@ -59,6 +59,7 @@ impl FirmwareFx {
         self.compressor_response |= other.compressor_response;
         self.chorus_ext40 |= other.chorus_ext40;
         self.delay_fb_filter |= other.delay_fb_filter;
+        self.delay_line |= other.delay_line;
         self.delay_ping_pong |= other.delay_ping_pong;
         self.delay_swing |= other.delay_swing;
         self.to_rotary_no_drive |= other.to_rotary_no_drive;

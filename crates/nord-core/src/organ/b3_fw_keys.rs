@@ -29,8 +29,22 @@ const FOOTAGES: usize = 9;
 /// Footage column of the percussion rows: 2nd harmonic, 3rd harmonic.
 const PERC_SECOND: usize = 9;
 const PERC_THIRD: usize = 10;
-/// Halvings of the step after which the slope of `G` stays `1/8` (see [`phi`]).
-const MAX_HALVINGS: f32 = 3.0;
+/// Start of each segment of [`phi`]: `(S, G, slope)`. The slopes go 1, 1/2, 1/4, 1/8, then jump to
+/// 1/32, 1/64, 1/128 and `G` stops at 511/512.
+///
+/// VERIFIED: every one of the 85 words of the ARM ascending run of keys 24..108 at `888888888`
+/// (`tools/organ_bass_state.py capture --model 0`) against the sum of the single drawbar steps
+/// (`docs/research/organ-keydown-gain.md`), test `g_follows_the_arm_run_up_to_its_ceiling`.
+const PHI_KNOTS: [(f32, f32, f32); 8] = [
+    (0.0, 0.0, 1.0),
+    (0.5, 0.5, 0.5),
+    (1.0, 0.75, 0.25),
+    (1.5, 0.875, 0.125),
+    (2.25, 0.968_75, 0.031_25),
+    (2.75, 0.984_375, 0.015_625),
+    (3.5, 0.996_093_75, 0.007_812_5),
+    (3.75, 0.998_046_9, 0.0),
+];
 
 /// Increments of one key: per footage `(window 1 index, delta)` rows and the step of `S`, and the
 /// window 2 rows of the percussion item.
@@ -56,17 +70,15 @@ pub(super) struct B3Keys {
     s: f32,
 }
 
-/// `G = phi(S)`: the soft clip of the plain step sum (the Bass law, `b3_bass_state.rs`).
-///
-/// Slope `2^-n` on `S` in `[n/2, (n+1)/2)`, at most [`MAX_HALVINGS`] halvings.
-///
-/// VERIFIED (B3 and Bass): ARM ascending run of keys 24..108 (`tools/organ_bass_state.py
-/// capture`), test `the_slope_of_g_stops_halving_after_three_steps`.
+/// `G = phi(S)`: the soft clip of the plain step sum, piecewise linear over [`PHI_KNOTS`] (shared
+/// with the Bass law, `b3_bass_state.rs`).
 pub(super) fn phi(s: f32) -> f32 {
-    let n = (2.0 * s).floor().clamp(0.0, MAX_HALVINGS);
-    let p = 2.0_f32.powf(-n);
-    // ASSUMED guard: no key set reaches it (85 keys end at S = 2.13).
-    (1.0 - p + (s - 0.5 * n) * p).min(1.0)
+    let &(s0, g0, slope) = PHI_KNOTS
+        .iter()
+        .rev()
+        .find(|k| s >= k.0)
+        .unwrap_or(&PHI_KNOTS[0]);
+    g0 + (s - s0) * slope
 }
 
 impl B3Keys {
@@ -267,14 +279,24 @@ mod tests {
         assert!(off.windows().0.iter().all(|&w| w == 0.0));
     }
 
-    /// VERIFIED: the ARM ascending run of keys 24..108 at `888888888` ends at
-    /// `DM 0xB44C9 = 0.953440` (B3 and Bass), while the per drawbar steps sum to `S = 2.1275`:
-    /// the slope stops halving at `2^-3`.
+    /// VERIFIED: `DM 0xB44C9` of the ARM ascending run of keys 24..108 at `888888888` after the
+    /// keys named (B3, `tools/organ_bass_state.py capture --model 0`), ending at 511/512.
     #[test]
-    fn the_slope_of_g_stops_halving_after_three_steps() {
-        let all: Vec<u8> = (24..=108).collect();
-        let g = chord(&all, [8; 9]).g();
-        assert!((g - 0.953_44).abs() < 5e-6, "{g}");
+    fn g_follows_the_arm_run_up_to_its_ceiling() {
+        for (last, want) in [
+            (30, 0.459_940),
+            (38, 0.742_036),
+            (46, 0.875_375),
+            (57, 0.963_373),
+            (62, 0.977_801),
+            (70, 0.989_384),
+            (80, 0.997_877),
+            (108, 0.998_047),
+        ] {
+            let held: Vec<u8> = (24..=last).collect();
+            let g = chord(&held, [8; 9]).g();
+            assert!((g - want).abs() < 5e-6, "keys 24..={last}: {g} {want}");
+        }
     }
 
     fn bass(keys: &[u8], d: [u8; 9], third: bool) -> B3Keys {
@@ -337,6 +359,6 @@ mod tests {
     #[test]
     fn phi_is_the_identity_below_a_half_and_saturates() {
         assert!((phi(0.3) - 0.3).abs() < 1e-7);
-        assert_eq!(phi(10.0), 1.0);
+        assert_eq!(phi(10.0), 511.0 / 512.0);
     }
 }
