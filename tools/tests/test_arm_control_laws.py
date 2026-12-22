@@ -29,6 +29,9 @@ def test_volume_taper_is_geometric_between_the_knots():
     assert cl.volume_error_db(words) < cl.VOLUME_TOLERANCE_DB
     words[0] = word(0.5)
     assert cl.volume_error_db(words) == math.inf
+    for bad in (math.nan, math.inf):
+        assert cl.volume_error_db({64: word(bad)}) == math.inf
+        assert cl.volume_error_db({0: word(bad)}) == math.inf
 
 
 def test_bend_cents_floor_toward_minus_infinity():

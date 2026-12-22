@@ -93,7 +93,9 @@ def volume_error_db(words: dict[int, int]) -> float:
     worst = 0.0
     for v, w in words.items():
         got, law = as_float(w), volume_taper(v)
-        if law == 0.0 or got <= 0.0:
+        if not math.isfinite(got):
+            worst = math.inf
+        elif law == 0.0 or got <= 0.0:
             worst = max(worst, 0.0 if got == law else math.inf)
         else:
             worst = max(worst, abs(20.0 * math.log10(got / law)))
