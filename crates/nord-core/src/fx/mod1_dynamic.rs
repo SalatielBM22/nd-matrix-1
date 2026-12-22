@@ -3,8 +3,10 @@
 //! Manual (OS v1.6x p.49-50): A-WAH uses the signal amplitude (envelope follower) to control the filter
 //! sweep range, SENS (Rate knob) sets sensitivity and range, VARIATION is a different model. PUMP is a quick
 //! "duck" followed by a slower recovery, driven by the Rate LFO (optionally Master Clock synced) or, in PED
-//! mode, by a pedal / foot switch. No firmware DSP for either is decoded, so every number below is
-//! `ASSUMED`/`EMPIRICAL`; see `docs/specs/effects-and-routing.md`.
+//! mode, by a pedal / foot switch. Loaded programs run the firmware
+//! routines (`fw_awah`, `fw_pump`); this engine model plays after a panel edit or with the Mod 1 port off.
+//! Its numbers are not derived from the firmware and stay `ASSUMED`/`EMPIRICAL`; see
+//! `docs/specs/effects-and-routing.md`.
 
 use super::*;
 

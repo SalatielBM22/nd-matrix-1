@@ -22,9 +22,13 @@ pub(super) const VOX_DEPTHS: [f32; 3] = [
     (0x240B7u32 << 8) as f32 / 2_147_483_648.0,
 ];
 
-/// Vibrato depth (pitch fraction) for the layer's vibrato / chorus setting. ASSUMED: V1..V3 map
-/// to the three Vox depths in order, and C1..C3 to the same three (the bank has one LFO and no
-/// chorus path).
+/// Vibrato depth (pitch fraction) for the layer's vibrato / chorus setting.
+///
+/// VERIFIED: V1..V3 are the Vox types 0..2 (the firmware edit `0x169` picks the depth word in
+/// that order, `docs/research/organ-tone-source.md`; a program stores it at organ bit 133).
+/// ASSUMED: C1..C3 use the same three depths. They only arise because the engine carries the six
+/// B3 types (the default takes the B3 type of the program; `--vox-vibrato-program on` takes the
+/// Vox type).
 pub(super) fn vox_depth(mode: ScannerMode) -> f32 {
     match mode {
         ScannerMode::Off => 0.0,

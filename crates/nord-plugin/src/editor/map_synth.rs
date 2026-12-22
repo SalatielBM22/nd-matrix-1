@@ -4,6 +4,7 @@
 use super::map::{flag, osc_mode_index};
 use super::map_pattern::map_pattern;
 use super::write::ParamWrite as W;
+use nord_core::synth::SynthOscMode;
 use nord_core::synth_types::{ArpMode, LfoDestination, LfoShape, NotePriority, VibratoMode};
 use nord_gui::audio::{SynthEdit, SynthParam, SynthTarget};
 
@@ -63,6 +64,24 @@ fn synth_layers(t: SynthTarget) -> std::ops::RangeInclusive<u8> {
     }
 }
 
+/// Synth A writes the shared mode (B and C follow it unless they have their own), B and C write
+/// their own parameter (`1` + the shared index), All writes the shared one and returns B and C to
+/// Follow.
+fn map_osc_mode(target: SynthTarget, m: SynthOscMode, out: &mut Vec<W>) {
+    const OWN: [&str; 2] = ["synth_b_osc_mode", "synth_c_osc_mode"];
+    let index = osc_mode_index(m);
+    match target {
+        SynthTarget::Layer(n @ 1..) => {
+            out.push(W::global(OWN[usize::from(n.min(2)) - 1], index + 1.0));
+        }
+        SynthTarget::Layer(_) => out.push(W::global("synth_osc_mode", index)),
+        SynthTarget::All => {
+            out.push(W::global("synth_osc_mode", index));
+            out.extend(OWN.map(|id| W::global(id, 0.0)));
+        }
+    }
+}
+
 pub(super) fn map_synth(e: &SynthEdit, out: &mut Vec<W>) {
     let (target, p) = match *e {
         SynthEdit::Param(target, p) => (target, p),
@@ -117,7 +136,7 @@ pub(super) fn map_synth(e: &SynthEdit, out: &mut Vec<W>) {
     };
     use SynthParam as P;
     match p {
-        P::OscMode(m) => out.push(W::global("synth_osc_mode", osc_mode_index(m))),
+        P::OscMode(m) => map_osc_mode(target, m, out),
         P::FilterDrive(v) => out.push(W::global("synth_filter_drive", v)),
         P::Cutoff(v) => out.push(W::global("synth_filter_cutoff", v)),
         P::Resonance(v) => out.push(W::global("synth_filter_resonance", v)),
