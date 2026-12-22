@@ -6,6 +6,7 @@ use crate::morph::{MorphControllers, MorphParameter};
 use std::f32::consts::TAU;
 
 mod amp_eq;
+mod amp_tone;
 mod biquad;
 mod bypass;
 mod canon_rate;
@@ -448,9 +449,11 @@ pub struct LayerFxChain {
     /// DSP frames of `F = 43,402 Hz`, so per host frame every echo would come 10.6 % early. A second
     /// instance because the converter keeps stream state. Switched with `set_fx_rate_match`.
     fw_rate_match_rvb: Option<Box<RateMatch>>,
-    /// The two converters while the rate match is off, so switching it back on on the audio
+    /// A third converter for the Amp EQ and compressor (`FirmwareFx::eq_comp_rate`).
+    fw_rate_match_tone: Option<Box<RateMatch>>,
+    /// The converters while the rate match is off, so switching it back on on the audio
     /// thread allocates nothing (D481).
-    fw_rate_match_parked: [Option<Box<RateMatch>>; 2],
+    fw_rate_match_parked: [Option<Box<RateMatch>>; 3],
     /// The firmware Amp EQ (`firmware_fx.eq`), built when first needed.
     fw_eq: Option<fw_eq::FwEqStage>,
     /// Firmware Amp LP24 / HP24 (`FirmwareFx::lp24`), built on first use.
@@ -613,7 +616,8 @@ impl LayerFxChain {
             fw_amp: None,
             fw_rate_match: RateMatch::supports(fs).then(|| Box::new(RateMatch::new(fs))),
             fw_rate_match_rvb: RateMatch::supports(fs).then(|| Box::new(RateMatch::new(fs))),
-            fw_rate_match_parked: [None, None],
+            fw_rate_match_tone: RateMatch::supports(fs).then(|| Box::new(RateMatch::new(fs))),
+            fw_rate_match_parked: [None, None, None],
             fw_eq: None,
             fw_lp24: None,
             fw_reverb: None,
@@ -729,9 +733,10 @@ impl LayerFxChain {
     /// A host rate `RateMatch::supports` rejects keeps the per-host-frame path (`on` is ignored).
     pub fn set_fx_rate_match(&mut self, on: bool) {
         let fs = self.sample_rate;
-        let [amp, rvb] = &mut self.fw_rate_match_parked;
+        let [amp, rvb, tone] = &mut self.fw_rate_match_parked;
         RateMatch::switch(&mut self.fw_rate_match, amp, on, fs);
         RateMatch::switch(&mut self.fw_rate_match_rvb, rvb, on, fs);
+        RateMatch::switch(&mut self.fw_rate_match_tone, tone, on, fs);
     }
 
     /// Switches the idle skip (`--fx-idle-skip`, D161) on or off: a rack whose input has been
