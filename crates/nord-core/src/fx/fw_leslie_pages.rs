@@ -19,6 +19,9 @@ pub(super) struct PageMap {
     pub(super) lo: u32,
     pub(super) hi: u32,
     table: Box<[[u8; PageMap::WAYS]]>,
+    /// Per page `(mem index - address, window end)` when the first window of the page holds all of
+    /// it, so the lookup needs no scan; `end == 0` for every other page.
+    whole: Box<[(u32, u32)]>,
     all: [u8; MAX_WINDOWS],
     pub(super) exact: bool,
 }
@@ -54,13 +57,34 @@ impl PageMap {
                 }
             }
         }
+        let mut whole = vec![(0, 0); table.len()];
+        for (page, (w, cand)) in (lo..).zip(whole.iter_mut().zip(&table)) {
+            let Some(&(base, len, off)) = win.get(usize::from(cand[0])) else {
+                continue;
+            };
+            let first = page << Self::SHIFT;
+            if exact && base <= first && base + len >= first + (1 << Self::SHIFT) {
+                *w = (off.wrapping_sub(base), base + len);
+            }
+        }
         PageMap {
+            whole: whole.into_boxed_slice(),
             lo: lo << Self::SHIFT,
             hi: hi << Self::SHIFT,
             table: table.into_boxed_slice(),
             all,
             exact,
         }
+    }
+
+    /// `(mem index, words left in the window)` of `a` without a scan, when the page of `a` lies
+    /// wholly inside its first window; `None` means "scan the candidates", not "unmapped".
+    #[inline(always)]
+    pub(super) fn whole_page(&self, a: u32) -> Option<(usize, u32)> {
+        let &(delta, end) = self
+            .whole
+            .get((a.wrapping_sub(self.lo) >> Self::SHIFT) as usize)?;
+        (a < end).then(|| (a.wrapping_add(delta) as usize, end - a))
     }
 
     /// The window indices to try for address `a` (`NONE` ends the list); `None`: no window can
@@ -113,5 +137,23 @@ mod tests {
         }
         assert!(!cores[3].pages.exact, "five windows on one page: full list");
         assert!(cores[0].pages.exact && cores[1].pages.exact);
+    }
+
+    #[test]
+    fn whole_pages_answer_without_a_scan_and_partial_pages_fall_back() {
+        // one window covering words 100..=299: pages 128..192 and 192..256 lie wholly inside
+        let c = Core::<f32>::blank(&[(100, 200)]);
+        assert_eq!(c.pages.whole_page(128), Some((28, 172)));
+        assert_eq!(c.pages.whole_page(255), Some((155, 45)));
+        for a in [0, 99, 100, 127, 256, 299, 300, u32::MAX] {
+            assert_eq!(c.pages.whole_page(a), None, "address {a}");
+        }
+        // a second window inside a page that the first covers wholly never wins there
+        let o = Core::<f32>::blank(&[(0, 128), (64, 8)]);
+        assert_eq!(o.pages.whole_page(66), Some((66, 62)));
+        // and a page whose first window covers only part of it is left to the scan
+        let p = Core::<f32>::blank(&[(64, 8), (0, 128)]);
+        assert_eq!(p.pages.whole_page(66), None);
+        assert_eq!(p.slot(66), Some((2, 6)));
     }
 }
