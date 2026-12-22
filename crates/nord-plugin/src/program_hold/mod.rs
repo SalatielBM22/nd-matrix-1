@@ -162,6 +162,12 @@ impl ProgramHold {
         self.held.load(Relaxed) & bit == 0 || self.armed.load(Relaxed) & bit != 0
     }
 
+    /// Groups the block sync writes right now (bit per [`Group`]), after taking in the host moves.
+    pub fn running(&self) -> u32 {
+        self.observe();
+        !self.held.load(Relaxed) | self.armed.load(Relaxed)
+    }
+
     /// The program owns `group` right now (held and not armed): the panel shows the program's
     /// values for it instead of the host parameters.
     pub fn owned_by_program(&self, group: Group) -> bool {

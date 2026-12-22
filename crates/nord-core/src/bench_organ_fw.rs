@@ -47,6 +47,7 @@ mod tests {
             warmup_blocks: 20,
             blocks: 40,
             multi_out: true,
+            ..BenchConfig::default()
         }
     }
 

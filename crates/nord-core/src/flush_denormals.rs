@@ -72,6 +72,24 @@ pub struct FlushDenormals {
 }
 
 impl FlushDenormals {
+    /// Whether flush-to-zero is on for the current thread (`false` where there is no such mode).
+    pub fn is_active() -> bool {
+        #[cfg(any(
+            all(target_arch = "x86_64", target_feature = "sse"),
+            target_arch = "aarch64"
+        ))]
+        {
+            read_control() & FLUSH_BIT != 0
+        }
+        #[cfg(not(any(
+            all(target_arch = "x86_64", target_feature = "sse"),
+            target_arch = "aarch64"
+        )))]
+        {
+            false
+        }
+    }
+
     /// Turns flush-to-zero on for the current thread.
     pub fn enable() -> Self {
         #[cfg(any(
@@ -124,6 +142,7 @@ mod tests {
         assert!(subnormal_product() > 0.0, "tests start without flushing");
         {
             let _outer = FlushDenormals::enable();
+            assert!(FlushDenormals::is_active());
             assert_eq!(subnormal_product(), 0.0);
             drop(FlushDenormals::enable());
             assert_eq!(subnormal_product(), 0.0, "a nested guard must not restore");
