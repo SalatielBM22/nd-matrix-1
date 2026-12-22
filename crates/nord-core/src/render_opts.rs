@@ -400,10 +400,10 @@ pub struct FirmwareOptions {
     /// `--firmware-piano-dyn-comp`: `PianoLayer::firmware_dyn_comp` (opt-in, D450; not part of
     /// `--firmware-all`, the evidence is the LLE only).
     pub piano_dyn_comp: bool,
-    /// `--firmware-master-stage`: `MasterBus::firmware_output` (opt-in, D510; not part of
+    /// `--firmware-master-stage`: `MasterBus::firmware_output` (opt-in, D1081; not part of
     /// `--firmware-all`).
     pub master_stage: bool,
-    /// `--firmware-master-compressor`: `MasterBus::set_firmware_compressor_follow` (opt-in, D510;
+    /// `--firmware-master-compressor`: `MasterBus::set_firmware_compressor_follow` (opt-in, D1081;
     /// not part of `--firmware-all`, the master-bus position is ASSUMED).
     pub master_compressor: bool,
     /// `--piano-keyup-fw`: `PianoLayer::firmware_key_up` (firmware key-up ratio and decay on the

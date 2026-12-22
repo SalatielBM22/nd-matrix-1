@@ -1,0 +1,9 @@
+### D200. The oracle adds the filter envelope to the cutoff in semitones of the stage coefficient; opt-in `--synth-fw-env-law`; the envelope is DSP-pass driven
+
+- **Status:** proposed 2026-11-21
+- **Decided by:** the task of the parent session ([synth-env-oracle-trace](../research/synth-env-oracle-trace.md)); owner to confirm, and to decide any default flip.
+- **Context:** audio-remaining row 3 asked how the envelope, LFO and input gain add into the cutoff and which tick drives them. The recall stream carries no ADR, cutoff or env-amount word (the ARM edit path writes them), so D132 left the envelope term open.
+- **Decision:** (1) Measured with the ORG core 2 oracle by injecting the VERIFIED knob-law words (`tools/synth_env_trace.py`): `fc = 13.75 Hz 2^(cutoff_knob / 12) 2^(amount_knob level / 12)`, `R = min(tan(pi fc / 2F), 1.99)`, 2F = 86,804.69 Hz; base within 0.6 %, envelope rows within 0.5 % in `R`. (2) The chains are DSP-pass driven (one step per pass, 2 frames), not ARM-tick driven (D130 stays). (3) New opt-in `SynthLayer::fw_env_law` / `--synth-fw-env-law` (`synth/fw_cutoff_env.rs`) replaces `2^(amount 8 level)` with this law. (4) Amp attack index `word * g / 127` (EMPIRICAL) and the oracle decay sustain 0.5 are recorded, not implemented. LFO and input gain terms stay unmeasured. Default unchanged.
+- **Why:** The law is bit-level evidence from the oracle; the native default sweeps 96 semitones at full amount against 127 and caps at 0.48 fs.
+- **Alternatives:** Change the default (no clip score yet; owner's call). Fit the factor per program (rejected: the law is exact).
+- **Impact:** `crates/nord-core/src/synth/fw_cutoff_env.rs`, `render.rs`, `render_opts.rs` flag; `tools/synth_env_trace.py`, `nord-tools` `synth_env_native`; spec `synth-engine.md` 4.7. Renumber on merge if D200 is taken.

@@ -1,6 +1,6 @@
 //! Master 4-section filter of the FX DSP pass (optional stage of [`super::MasterBus`]).
 //!
-//! VERIFIED (D510, `tools/fx_input_path.py FX/core1_sram.bin interp`, v1.66 image in `sharc-org`):
+//! VERIFIED (D1081, `tools/fx_input_path.py FX/core1_sram.bin interp`, v1.66 image in `sharc-org`):
 //! it is a **2x interpolator** on the summed bus. Two stereo frames of the accumulator `0xC2862`
 //! give four of `0xC2872`: a zero is stuffed after every frame, the gain is 2, and the four
 //! transposed direct form II sections (`fw_coeffs::MASTER_IIR_WORDS`, PM `0x945F2..0x94605`) run at

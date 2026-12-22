@@ -72,7 +72,7 @@ def interp_pokes(pattern: str, level: float) -> list[tuple[int, float]]:
 
 
 def interp(exe: str, image: str, passes: int, level: float) -> None:
-    """Print the accumulator and the filtered bus: 2 input frames become 4 (D510)."""
+    """Print the accumulator and the filtered bus: 2 input frames become 4 (D1081)."""
     for pattern in INTERP_PATTERNS:
         got = run(
             exe, image, passes, interp_pokes(pattern, level), [(ACCUMULATOR, 4), (FILTERED, 8)]

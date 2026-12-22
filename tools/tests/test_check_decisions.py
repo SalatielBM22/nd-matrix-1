@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import subprocess
+
 import check_decisions as cd
 
 
-def body(num: str, title: str, omit: str = "") -> str:
-    fields = {
-        "Status": "accepted",
+def body(num: str, omit: str = "", status: str = "accepted") -> str:
+    values = {
+        "Status": status,
         "Decided by": "owner",
         "Context": "c",
         "Decision": "d",
@@ -13,106 +15,104 @@ def body(num: str, title: str, omit: str = "") -> str:
         "Alternatives": "a",
         "Impact": "i",
     }
-    lines = [f"- **{k}:** {v}" for k, v in fields.items() if k != omit]
-    return f"### D{num}. {title}\n\n" + "\n".join(lines) + "\n\n"
+    lines = [f"- **{k}:** {v}" for k, v in values.items() if k != omit]
+    return f"### D{num}. Title\n\n" + "\n".join(lines) + "\n"
 
 
-GOOD = (
-    """# Decisions
-
-## Index
-
-| # | Date | Decision | Status |
-|---|---|---|---|
-| [D2](#d2-second-one) | 2026-12-01 | Second | accepted |
-| [D1](#d1-first-one) | 2026-12-01 | First | accepted |
-
-## Accepted Decisions
-
-"""
-    + body("1", "First one")
-    + """### D2. Second `one`
-
-- **Status:** proposed
-- **Context:** c
-- **Decision:** d
-- **Why:** w
-- **Alternatives:** a
-- **Impact:** i
-"""
-)
+def test_clean_entries_pass():
+    entries = {"D022-a.md": body("22"), "D1074-b.md": body("1074"), "D1074a-c.md": body("1074a")}
+    assert cd.check_entries(entries) == set()
 
 
-def test_github_slug():
-    assert cd.github_slug("D1. Rust core (a/b): `x`") == "d1-rust-core-ab-x"
-    assert cd.github_slug("D9. a --flag b") == "d9-a---flag-b"
+def test_proposed_needs_no_decided_by():
+    text = body("1", omit="Decided by", status="proposed")
+    assert cd.check_entries({"D001-a.md": text}) == set()
 
 
-def test_clean_file_passes_and_proposed_needs_no_decided_by():
-    assert cd.check(GOOD) == set()
+def test_duplicate_number_and_bad_filename():
+    entries = {"D314-a.md": body("314"), "D314-b.md": body("314"), "notes.md": "x"}
+    assert cd.check_entries(entries) == {"D314 duplicate-number", "notes.md bad-filename"}
 
 
-def test_duplicate_heading():
-    text = GOOD + body("1", "First one")
-    assert "D1 duplicate-heading" in cd.check(text)
+def test_heading_mismatch():
+    for text in (body("2"), "intro\n" + body("1"), body("1") + body("3")):
+        assert "D1 heading-mismatch" in cd.check_entries({"D001-a.md": text}), text
 
 
-def test_index_row_without_heading_and_heading_without_row():
-    text = GOOD.replace("| [D1](#d1-first-one)", "| [D7](#d7-x)") + body("9", "New")
-    found = cd.check(text)
-    assert "D7 no-heading" in found
-    assert "D1 no-index-row" in found
-    assert "D9 no-index-row" in found
-
-
-def test_bad_anchor_and_duplicate_row():
-    text = GOOD.replace("#d1-first-one", "#d1-first").replace(
-        "| [D1](#d1-first) | 2026-12-01 | First | accepted |",
-        "| [D1](#d1-first) | x | x | x |\n| [D1](#d1-first-one) | x | x | x |",
-    )
-    found = cd.check(text)
-    assert "D1 bad-anchor" in found
-    assert "D1 duplicate-index-row" in found
+def test_fenced_heading_and_fields_are_ignored():
+    text = body("1") + "```\n### D55. fake\n```\n"
+    assert cd.check_entries({"D001-a.md": text}) == set()
 
 
 def test_missing_fields():
-    for field in ("Status", "Decided by", "Context", "Decision", "Why", "Alternatives", "Impact"):
-        text = GOOD.replace(body("1", "First one"), body("1", "First one", omit=field))
-        assert f"D1 missing-{field.lower().replace(' ', '-')}" in cd.check(text), field
+    for field in cd.FIELDS:
+        found = cd.check_entries({"D001-a.md": body("1", omit=field)})
+        assert f"D1 missing-{field.lower().replace(' ', '-')}" in found, field
 
 
-def test_letter_suffix_numbers_and_fenced_headings():
-    text = GOOD.replace("| [D1]", "| [D1a](#d1a-x) | d | x | y |\n| [D1]")
-    text += body("1a", "x") + "```\n### D55. fake\n```\n"
-    assert cd.check(text) == set()
+def test_links(tmp_path):
+    (tmp_path / "docs" / "decisions").mkdir(parents=True)
+    (tmp_path / "docs" / "decisions" / "D001-a.md").write_text("x", encoding="utf-8")
+    good = "[D1](decisions/D001-a.md#x) `[no](decisions/gone.md)` [o](other.md)"
+    assert cd.check_links("docs/a.md", good, tmp_path) == set()
+    assert cd.check_links("docs/a.md", "[D2](decisions/D002-b.md)", tmp_path) == {
+        "docs/a.md broken-link:decisions/D002-b.md"
+    }
+    assert cd.check_links("docs/decisions/D001-a.md", "[r](../gone.md)", tmp_path) == {
+        "docs/decisions/D001-a.md broken-link:../gone.md"
+    }
+    old = "see DECISIONS.md" + "#d22-title"
+    assert cd.check_links("crates/x.rs", old, tmp_path) == {"crates/x.rs old-link"}
+
+
+def test_static_page_rejects_entries():
+    assert cd.ENTRY_IN_PAGE_RE.search("# t\n\n### D5. x\n")
+    assert cd.ENTRY_IN_PAGE_RE.search("| [D5](#d5) | x |\n")
+    assert not cd.ENTRY_IN_PAGE_RE.search(cd.ROOT.joinpath("docs/DECISIONS.md").read_text("utf-8"))
+
+
+def test_misnamed_additions():
+    added = ["D1076-a.md", "D1076b-b.md", "D022-moved.md", "D503-c.md", "D10760-d.md", "x.md"]
+    assert cd.misnamed(added, 1076, {"22"}) == {
+        "D503-c.md not-pr-number",
+        "D10760-d.md not-pr-number",
+        "x.md bad-filename",
+    }
+
+
+def test_check_pr_reads_only_what_the_branch_adds(tmp_path):
+    def git(*args):
+        base = ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+        subprocess.run([*base, *args], check=True, capture_output=True, cwd=tmp_path)
+
+    def commit(path, text):
+        (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / path).write_text(text, encoding="utf-8")
+        git("add", "-A")
+        git("commit", "-qm", path)
+
+    git("init", "-q", "-b", "main")
+    commit("docs/DECISIONS.md", "### D22. Old\n")
+    git("checkout", "-qb", "pr")
+    commit("docs/decisions/D022-old.md", body("22"))
+    commit("docs/decisions/D007-wrong.md", body("7"))
+    commit("docs/decisions/D009-mine.md", body("9"))
+    git("checkout", "-q", "main")
+    commit("docs/decisions/D008-other-pr.md", body("8"))
+    git("checkout", "-q", "pr")
+    git("merge", "-q", "--no-edit", "main")
+    assert cd.check_pr(9, "main", root=tmp_path) == {"D007-wrong.md not-pr-number"}
 
 
 def test_baseline_parse_and_compare():
-    base = cd.parse_baseline("# c\n\nD1  bad-anchor\nD2 no-index-row\n")
-    assert base == {"D1 bad-anchor", "D2 no-index-row"}
-    assert cd.compare({"D1 bad-anchor", "D2 no-index-row"}, base) == []
-    errors = cd.compare({"D1 bad-anchor", "D3 duplicate-heading"}, base)
-    assert any("new violation: D3 duplicate-heading" in e for e in errors)
-    assert any("stale baseline entry: D2 no-index-row" in e for e in errors)
+    base = cd.parse_baseline("# c\n\nD1  missing-why\nD2 duplicate-number\n")
+    assert base == {"D1 missing-why", "D2 duplicate-number"}
+    assert cd.compare(set(base), base) == []
+    errors = cd.compare({"D1 missing-why", "D3 duplicate-number"}, base)
+    assert any("new violation: D3 duplicate-number" in e for e in errors)
+    assert any("stale baseline entry: D2 duplicate-number" in e for e in errors)
 
 
 def test_repo_decisions_match_baseline():
-    found = cd.check(cd.DECISIONS.read_text(encoding="utf-8"))
     baseline = cd.parse_baseline(cd.BASELINE.read_text(encoding="utf-8"))
-    assert cd.compare(found, baseline) == []
-
-
-def test_added_numbers_and_collisions():
-    diff = "+++ b/docs/DECISIONS.md\n+### D420. x\n ### D5. old\n+### D421a: y\n+text ### D9\n"
-    assert cd.added_numbers(diff) == {"420", "421a"}
-    out = cd.find_collisions({"5"}, {1: {"420", "5"}, 2: {"420", "7"}, 3: {"8"}})
-    assert out == [
-        "D5: already on main and added by PR 1",
-        "D420: claimed by PRs 1, 2",
-    ]
-
-
-def test_against_open_prs_skips_without_gh(monkeypatch, capsys):
-    monkeypatch.setattr(cd.shutil, "which", lambda _name: None)
-    assert cd.against_open_prs() == 0
-    assert "skipped" in capsys.readouterr().out
+    assert cd.compare(cd.check_repo(), baseline) == []

@@ -1,0 +1,8 @@
+### D490. Synth cutoff follows the firmware knob word (opt-in `--synth-knob-words`); the stage selection is verified
+
+- **Status:** proposed (renumber on merge)
+- **Context:** All ANALOG stage models exist, but the knob to strip word maps and the stage selection were tagged ASSUMED ([ROADMAP](../ROADMAP.md) 7b.6, TD-11). The host turned the displayed cutoff into a strip word with the inverse of the idle ramp and back, which saturates at 10.9 kHz.
+- **Decision:** `SynthLayer::knob_words` (`--synth-knob-words`, default off) maps the stored cutoff knob to the corner the DSP computes from common word 1: `fc = 13.75 Hz * 2^((word / 2^24 + 52) / 12)`, `R` clipped at 1.99. It drops the round trip through `strip_cutoff_hz`. The `kFltType` identity table and the mode and wave to stage selection are tagged VERIFIED. No default changes.
+- **Why:** The real ARM hands the stored knob to the cutoff sender on 225 of 225 recalled layers and selects the same stage words as the host; the ORG core 2 pass reproduces the law for all 128 knobs within 2.8 cent after the harness offset ([synth-knob-words](../research/synth-knob-words.md)). The default is not flipped because the guard scores (`synth_validate.py`) were not measured.
+- **Alternatives:** Flip the default now (rejected: no hardware clip score). Drop the fitted type and row factors together with the map (rejected: separate question, `--synth-filter-law` already does it, and D121 scored them better).
+- **Impact:** Default renders and `render_hash` are unchanged. With the flag, corners above 10.9 kHz open up to 30.5 kHz. New: `synth/fw_knob_words.rs`, `SynthLayerDecoded::filter_cutoff_knob`, `synth_knob_dump`, `tools/synth_knob_words.py`, two data CSVs.

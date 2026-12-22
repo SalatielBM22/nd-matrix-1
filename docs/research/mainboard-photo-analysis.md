@@ -24,7 +24,7 @@
 | 8 + 2 memory ICs | Visual only | Low (type unknown) |
 | Buck-converter + trimpot mods on 3 DSPs | Wired on, non-stock | High (repair mod) |
 
-Open: four DSP chips vs three firmware images (`DSPO`, `DSPS`, `DSPF`). See [ns4-firmware-teardown.md](ns4-firmware-teardown.md). The architecture treats DSP partitioning as high-level emulation ([D2](../DECISIONS.md)) so this does not block any phase.
+Open: four DSP chips vs three firmware images (`DSPO`, `DSPS`, `DSPF`). See [ns4-firmware-teardown.md](ns4-firmware-teardown.md). The architecture treats DSP partitioning as high-level emulation ([D2](../decisions/D002-high-level-dsp-emulation-over-low-level-sharc-instruction.md)) so this does not block any phase.
 
 ## 3. Panel inventory (feeds [visual-style-and-panel.md](../specs/visual-style-and-panel.md))
 

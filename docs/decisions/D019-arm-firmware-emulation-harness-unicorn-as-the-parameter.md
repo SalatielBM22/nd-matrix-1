@@ -1,0 +1,9 @@
+### D19. ARM firmware emulation harness (`unicorn`) as the parameter-stream source
+
+- **Status:** accepted 2026-11-12
+- **Decided by:** Yuri Olive (accepted by merging PR #80 and the follow-ups #85, #98, #105, #108)
+- **Context:** The DSP images are driven by ARM messages (3-word pokes `(0x28000000 + 4 w, 0, value)` and two-word controller messages, [arm-dsp-protocol](../research/arm-dsp-protocol.md), [arm-param-messages](../research/arm-param-messages.md)). Reading the ARM code statically gave wrong or incomplete maps (for example the idle B3 slot of [organ-model-paths](../research/organ-model-paths.md), corrected in [b3-tone-source](../research/b3-tone-source.md)).
+- **Decision:** Run the real host firmware (`bank0_CODE.bin`, OS v1.66, ARM926EJ-S) under `unicorn` (`tools/arm_emu.py`, `arm_boot.py`, `arm_boot_full.py`, `arm_steady.py`), boot it to the main event loop, drive edit ids through the real layer clients and capture every ARM to DSP message as `(target, address, value)`. The captured scripts replay into the oracle (`--msg-script`, `--script`). The harness stubs only what is not modelled: SPI/flash downloads, UI event queue, keybed link, DSP comm flow control.
+- **Why:** The messages are produced by the firmware's own code, so key to wheel maps, weight senders and slot owners are measured, not guessed. A state reached by the real boot also shows which installs are shared (slot allocator de-duplication).
+- **Alternatives:** Static xref only (misses state-dependent installs); a full ARM system emulator with peripherals (large effort, no extra evidence for the DSP side).
+- **Impact:** `tools/arm_*.py`; `unicorn` is pinned in the `dev` dependency group, `capstone` is added per run (`uv run --with capstone`); nothing of it is linked into `nord-core`. The stubs bound what can be captured: no key-down yet, no sample maps ([ROADMAP](../ROADMAP.md) 7b.2).

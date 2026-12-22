@@ -17,7 +17,7 @@ The native core matches the firmware where the firmware can answer.
 ## Acceptance Criteria
 - [x] Master filter structure checked against the FX image in `sharc-org`
 - [x] `--firmware-master-stage` and `--firmware-master-compressor`, default unchanged and tested
-- [x] D510, research note, spec
+- [x] D1081, research note, spec
 
 ## Out of Scope
 Absolute level (OQ20), Sub-bus filter, any default change.

@@ -14,12 +14,12 @@ pub struct MasterBus {
     /// Run the summed bus through the firmware 2x interpolation filter (`master_iir`) after the
     /// compressor. Default `false`.
     pub master_iir_enabled: bool,
-    /// The firmware's end of the output path (D510, `--firmware-master-stage`): the interpolation
+    /// The firmware's end of the output path (D1081, `--firmware-master-stage`): the interpolation
     /// filter, no engine compressor, no DAC one-pole, hard clip at [`FIRMWARE_CLIP`]. Default
     /// `false`. VERIFIED that the decoded firmware has no gain computer between the bus sum and the
     /// DAC (`docs/research/master-stage-clamp.md` s6).
     pub firmware_output: bool,
-    /// `--firmware-master-compressor` (D510): `compressor_amount` drives the firmware gain
+    /// `--firmware-master-compressor` (D1081): `compressor_amount` drives the firmware gain
     /// computer with the row words, following later changes. Default `false`. The routine and its
     /// words are VERIFIED; a compressor on the master bus is the engine's own control (ASSUMED).
     firmware_amount: Option<f32>,
